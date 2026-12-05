@@ -7,7 +7,13 @@ caps and items are shared between both consoles over local wireless.
 > **Early test build.** Expect bugs. Please report them with the
 > [issue tracker](../../issues), saying which level and what both players were doing.
 
-**Video: coming soon** (two players in Bob-omb Battlefield together, then each in a different level.)
+<p align="center"><img src="docs/screenshots/bob-omb-battlefield.png" width="640" alt="Two Yoshis together in Bob-omb Battlefield, one on each console"></p>
+
+*Bob-omb Battlefield with two players, one console on each side: something
+the base game never allowed outside VS mode. Each bottom screen shows its own
+player's head on the map, green Yoshi on the host and red Yoshi on the guest.*
+
+**Video: coming soon.**
 
 ## What it does
 
@@ -24,6 +30,35 @@ caps and items are shared between both consoles over local wireless.
   you play them on your own until you are back in the same one.
 - New co-op files skip the opening letter and start both players side by side
   on the castle grounds.
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/castle-grounds-both-consoles.png" alt="Castle grounds, both consoles"></td>
+<td width="50%"><img src="docs/screenshots/castle-different-rooms.png" alt="Each player in a different castle room"></td>
+</tr>
+<tr>
+<td><b>Castle grounds, both consoles.</b> Mario (host, left) and Luigi (guest, right) each play with their own camera; the bottom-screen map shows both heads with the real Mario and Luigi faces.</td>
+<td><b>Free to split up.</b> The two players do not have to stay together: here Mario stands by the character doors in one room while Luigi walks down another hall. Each map still shows where the other one is.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/yoshi-eggs.png" alt="Green and red Yoshi with their eggs"></td>
+<td><img src="docs/screenshots/yoshi-shell.png" alt="Yoshi riding a Koopa shell, seen on both consoles"></td>
+</tr>
+<tr>
+<td><b>Two Yoshis, two colours.</b> As in VS mode, the guest's Yoshi is red, and so are its eggs.</td>
+<td><b>Same world on both consoles.</b> The green Yoshi rides a Koopa shell: both consoles show the same moment.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/castle-together.png" alt="Mario and Luigi together in the castle"></td>
+<td><img src="docs/screenshots/partner-disconnected.png" alt="Partner disconnected message"></td>
+</tr>
+<tr>
+<td><b>Together inside the castle.</b> Mario and Luigi in Peach's castle at the same time, which the base game cannot do.</td>
+<td><b>Link lost.</b> When the other console is closed, the session ends with a clear message instead of freezing.</td>
+</tr>
+</table>
 
 ## Get it
 
@@ -50,6 +85,32 @@ instance*).
 3. Once the guest has walked in, the host touches **Touch to start**.
 
 Both consoles must run exactly the same version of the patch.
+
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/ds-menu.png" alt="DS menu"></td>
+<td width="25%"><img src="docs/screenshots/title-host-join.png" alt="Title screen with HOST and JOIN"></td>
+<td width="25%"><img src="docs/screenshots/lobby.png" alt="Lobby"></td>
+<td width="25%"><img src="docs/screenshots/you-are.png" alt="YOU ARE screen"></td>
+</tr>
+<tr>
+<td><b>1. DS menu.</b> The patched cartridge shows its own icon (Mario and Luigi) and the title <i>Super Mario 64 DS CO-OP</i>.</td>
+<td><b>2. Title screen.</b> The solo Adventure button is replaced by <b>HOST</b> and <b>JOIN</b>.</td>
+<td><b>3. Lobby.</b> Both players walk in as the characters they play in the save file, here Mario and Luigi.</td>
+<td><b>4. "YOU ARE".</b> Each console points at its own player, with that character's head and voice.</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/lobby-mario-luigi.png" alt="Lobby on both consoles"></td>
+<td width="50%"><img src="docs/screenshots/lobby-saved-characters.png" alt="Lobby keeps the saved characters"></td>
+</tr>
+<tr>
+<td><b>The lobby on both consoles.</b> Host and guest see the same lobby and the host's name.</td>
+<td><b>Characters are remembered.</b> The lobby shows the character each player last used in this save (here Mario and the red Yoshi), not two Yoshis.</td>
+</tr>
+</table>
 
 ## How it works
 

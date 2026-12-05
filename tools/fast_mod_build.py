@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""Ultra-fast incremental mod builder for sm64ds-coop.
+
+Skips re-hashing the 1,139 unchanged stock objects on /mnt/windata (NTFS):
+1. Compiles only modified mods/*.cpp files whose mtime > build/mods/*.o (or include/coop.h).
+2. Strips duplicate ancestor RTTI (_ZTI/_ZTS for dBase_c, fBase_c) from build/mods/*.o.
+3. Links with mwldarm -> build/final_link.o.
+4. Packages with dsd rom config + dsd rom build -> build/sm64ds-mod.nds.
+"""
+import io
+import os
+import pathlib
+import struct
+import subprocess
+import sys
+import time
+
+from elftools.elf.elffile import ELFFile
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+BUILD = REPO / "build"
+DSD = REPO / "tools" / "bin" / "dsd.exe"
+MW = REPO / "tools" / "mwccarm"
+CC = MW / "2004" / "b56" / "mwccarm.exe"
+LD = MW / "1.2" / "sp2p3" / "mwldarm.exe"
+INCLUDE = REPO / "include"
+CONFIG_YAML = REPO / "config" / "arm9" / "config.yaml"
+ROM_OUT = BUILD / "sm64ds-mod.nds"
+
+CFLAGS = (
+    "-O4,p -enum int -lang c++ -char signed -interworking "
+    "-proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off"
+).split()
+
+def load_arm9_rtti_symbols():
+    out = set()
+    for line in (REPO / "config" / "arm9" / "symbols.txt").read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if parts and parts[0].startswith(("_ZTI", "_ZTS")):
+            out.add(parts[0])
+    return out
+
+
+DUP_RTTI = load_arm9_rtti_symbols() | {
+    # mods/SharedFilePtr.cpp: structor variants the ROM does not carry
+    "_ZN10ModelFileBD2Ev", "_ZN10ModelFileBC2Ej", "_ZN10TexSeqFileD2Ev", "_ZN10TexSeqFileC2Ej",
+    "_ZN8AnimFileD2Ev", "_ZN8AnimFileC2Ej", "_ZN10ModelFileAD2Ev", "_ZN10ModelFileAC2Ej",
+    "_ZN8ClsnFileD2Ev", "_ZN8ClsnFileC2Ej", "_ZN13SharedFilePtrD1Ev", "_ZN13SharedFilePtrC1Ej",
+    "_ZN7Vector3D1Ev",  # owned by ARM9 0x020072c0
+    "_ZN10dScEntry_c6icon_cC2Ev",  # C2 alias the retail object does not emit
+    "_ZN12OamAnimationC2Ev",
+    "_ZN8dScene_cD2Ev",
+    "_ZN7dBase_cD2Ev",
+    "_ZN7daPly_cC2Ev",
+    "_ZN7daPly_cD2Ev",
+    "_ZN7daPly_c6ModelsD1Ev",
+    "_ZN9ColorRampC2Ev",
+    "_ZN8daCoin_cD2Ev",  # aliases the retail objects do not emit
+    "_ZN10dBgActor_cC1Ev",
+    "_ZTI10dBgActor_c",  # ov002 gap objects own these
+    "_ZTS10dBgActor_c",
+    "_ZTV10dBgActor_c",
+    "_ZTV5dCc_c",
+    "_ZN15UnknownVsPlayerC2Ev", "_ZN15UnknownVsPlayerD2Ev", "_ZN9dEntObj_cD2Ev",  # mods/d_ent_obj.cpp aliases
+    "_ZTV9dEntObj_c", "_ZTI9dEntObj_c", "_ZTS9dEntObj_c",  # ov075 gap objects own these
+}
+
+OWN_RTTI = {"d_actor.o": ("8dActor_c",)}
+
+
+# COOP_RELOC=1: relocatable link -- no retail padding, every lcf pin made
+# position-relative (tools/relative_pins.py); code may grow or shrink freely.
+RELOC = os.environ.get("COOP_RELOC", "1") == "1"
+
+
+def launcher():
+    return os.environ.get("MWCCARM_LAUNCHER", "").split()
+
+
+def entry_symbol():
+    want = "addr:0x02004800"
+    for line in (REPO / "config" / "arm9" / "symbols.txt").read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[1].startswith("kind:function") and parts[-1] == want:
+            return parts[0]
+    sys.exit("fast_mod_build: entry symbol not found")
+
+
+# mods whose retail TU puts some data in named sections (.data.foo): the
+# manifest's routes, as tubuild applies them (tools/data_section_routes.py)
+ROUTED_MODS = {"d_ent_obj.o": "config/tu_manifest.d/ov075/UnknownVsPlayer+dEntObj_c.json"}
+
+
+def route_named_sections(obj_path: pathlib.Path):
+    man = ROUTED_MODS.get(obj_path.name)
+    if man is None:
+        return False
+    import json
+    sys.path.insert(0, str(REPO / "tools"))
+    import data_section_routes as DSR
+    entry = json.loads((REPO / man).read_text(encoding="utf-8"))
+    raw, report, errors = DSR.apply(obj_path.read_bytes(), entry)
+    if errors:
+        raise SystemExit(f"{obj_path.name}: section routes: {errors}")
+    obj_path.write_bytes(raw)
+    return True
+
+
+def strip_dup_rtti(obj_path: pathlib.Path):
+    raw = bytearray(obj_path.read_bytes())
+    elf = ELFFile(io.BytesIO(raw))
+    symtab = elf.get_section_by_name(".symtab")
+    if symtab is None:
+        return False
+    e_shoff = elf.header["e_shoff"]
+    e_shentsize = elf.header["e_shentsize"]
+    sym_off = symtab["sh_offset"]
+    sym_ent = symtab["sh_entsize"]
+    drop_shndx = set()
+    changed = False
+    for idx, sym in enumerate(symtab.iter_symbols()):
+        sh = sym["st_shndx"]
+        # a TU that owns a class keeps that class's own RTTI (d_actor -> dActor_c)
+        own = OWN_RTTI.get(obj_path.name, ())
+        if isinstance(sh, int) and sym.name in DUP_RTTI and not any(c in sym.name for c in own):
+            drop_shndx.add(sh)
+            off = sym_off + idx * sym_ent
+            struct.pack_into("<I", raw, off + 4, 0)
+            struct.pack_into("<I", raw, off + 8, 0)
+            struct.pack_into("<H", raw, off + 14, 0)
+            changed = True
+    if changed:
+        for si, sec in enumerate(elf.iter_sections()):
+            if si in drop_shndx or (
+                sec["sh_type"] in ("SHT_REL", "SHT_RELA") and sec["sh_info"] in drop_shndx
+            ):
+                sh_off = e_shoff + si * e_shentsize
+                struct.pack_into("<I", raw, sh_off + 20, 0)
+        obj_path.write_bytes(raw)
+    return changed
+
+
+_T0 = time.time()
+
+
+def run(cmd, what):
+    print(f"      [{time.time() - _T0:6.1f}s] {what}", flush=True)
+    env = dict(os.environ, LM_LICENSE_FILE=str(MW / "license.dat"))
+    r = subprocess.run(cmd, cwd=REPO, env=env, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"!! {what} failed (exit {r.returncode})")
+        if r.stdout:
+            print(r.stdout)
+        if r.stderr:
+            print(r.stderr)
+        sys.exit(r.returncode)
+    return r
+
+
+import re as _re_mod
+
+
+def fix_boot_words():
+    """The words the boot code reads raw, recomputed for the relocatable layout:
+    the ARM9 module params (autoload list, autoload start, static bss range) and
+    the main arena start in OS_GetInitArenaLo (the end of the highest overlay)."""
+    syms = {}
+    with open(BUILD / "final_link.o", "rb") as f:
+        for sym in ELFFile(f).get_section_by_name(".symtab").iter_symbols():
+            if sym.name:
+                syms[sym.name] = sym["st_value"]
+    arm9 = BUILD / "build" / "arm9.bin"
+    b = bytearray(arm9.read_bytes())
+    base = 0x02004000
+    static_end = base + len(b)
+    auto_size = (BUILD / "build" / "itcm.bin").stat().st_size + (BUILD / "build" / "dtcm.bin").stat().st_size
+    i = b.find(struct.pack("<I", 0xDEC00621))
+    if i < 0x1C:
+        sys.exit("!! reloc: module params not found")
+    p = i - 0x1C
+    lst = static_end + auto_size
+    struct.pack_into("<5I", b, p, lst, lst + 0x18, static_end, syms["ARM9_BSS_START"], syms["ARM9_BSS_END"])
+    arena = max(v for k, v in syms.items() if k.startswith("OV") and k.endswith("_BSS_END"))
+    arena = (arena + 31) & ~31
+    # raw literals in source-built code (no relocation): retail value -> new value
+    for fname, old, new in (("OS_GetInitArenaLo", 0x0214EAA0, arena),      # main arena start
+                            ("FS_LoadOverlay", 0x0214EAA0, arena),         # overlay ceiling
+                            ("__call_static_initializers", 0x02086B60, syms["ARM9_CTOR_START"])):
+        fn = syms[fname] - base
+        j = b.find(struct.pack("<I", old), fn, fn + 0x200)
+        if j < 0:
+            sys.exit(f"!! reloc: literal 0x{old:08x} not found in {fname}")
+        struct.pack_into("<I", b, j, new)
+    arm9.write_bytes(bytes(b))
+    y = BUILD / "build" / "arm9.yaml"
+    yt = _re_mod.sub(r"(?m)^overlay_signatures: \d+$", f"overlay_signatures: {syms['SDK_OVERLAY_DIGEST'] - base}", y.read_text())
+    y.write_text(yt)
+    print(f"      boot words: static end 0x{static_end:08x}, bss 0x{syms['ARM9_BSS_START']:08x}-0x{syms['ARM9_BSS_END']:08x}, "
+          f"arena lo 0x{arena:08x} (retail 0x0214eaa0, {0x0214EAA0 - arena:+d} bytes)")
+
+
+def main():
+    t0 = time.time()
+    force = "--force" in sys.argv
+    coop_h = INCLUDE / "coop.h"
+    coop_h_mtime = coop_h.stat().st_mtime if coop_h.is_file() else 0.0
+
+    mod_srcs = sorted((REPO / "mods").glob("*.cpp")) + sorted((REPO / "mods" / "extra").glob("*.cpp"))
+    (BUILD / "mods" / "extra").mkdir(parents=True, exist_ok=True)
+
+    print(f"[1/4] Checking {len(mod_srcs)} mod source(s)...")
+    for src in mod_srcs:
+        obj = BUILD / "mods" / src.relative_to(REPO / "mods").with_suffix(".o")
+        need = force or not obj.is_file()
+        if not need:
+            om = obj.stat().st_mtime
+            if src.stat().st_mtime > om or coop_h_mtime > om:
+                need = True
+        if need:
+            print(f"      compiling {src.relative_to(REPO)}...")
+            run([*launcher(), str(CC), *CFLAGS, "-i", str(INCLUDE), "-c", str(src), "-o", str(obj)],
+                f"mwccarm {src.name}")
+        if strip_dup_rtti(obj):
+            print(f"      stripped duplicate ancestor RTTI in {obj.name}")
+        if route_named_sections(obj):
+            print(f"      routed named data sections in {obj.name}")
+
+    # Verify all mod .o files fit within their exact retail .text budgets
+    retail_budgets = {
+        "unit0203d7b8.o": 0x0504c,
+        "d_s_dsmt.o": 0x00b2c,
+        "d_a_ply_methods.o": 0x29f44,
+        "d_map.o": 0x0219c,
+        "d_meter.o": 0x02898,
+        "func_0201a2f8.o": 0x000ec,
+        "d_actor.o": 0x01ffc,
+        "d_a_coin.o": 0x01c4c,
+        "d_bg_actor.o": 0x00ef4,
+        "d_cc.o": 0x00640,
+        "wbt_context.o": 0x01938,
+        "wbt_api.o": 0x00bdc,
+        "SharedFilePtr.o": 0x005e4,
+        # "d_ent_obj.o": 0x01bd8,
+    }
+    for name, limit in ({} if RELOC else retail_budgets).items():
+        obj = BUILD / "mods" / name
+        with open(obj, "rb") as f:
+            elf = ELFFile(f)
+            tsize = sum(s["sh_size"] for s in elf.iter_sections() if s.name == ".text")
+        print(f"      budget {name}: .text=0x{tsize:05x} / 0x{limit:05x} (delta={tsize - limit:+d})")
+        if tsize > limit:
+            sys.exit(f"!! {name} .text exceeds retail budget by {tsize - limit} bytes!")
+
+    print("[2/4] mwldarm link...")
+    sys.path.insert(0, str(REPO / "tools"))
+    import re as _re
+    ldflags = [
+        "-proc", "arm946e", "-nostdlib", "-interworking",
+        "-m", entry_symbol(), "-map", "closure,unused",
+        "-msgstyle", "gcc", "-nodead",
+    ]
+    cache = BUILD / "linkcache"
+    # COOP_VARIANT=1: reuse the padded (retail-layout) lcf + map of the last full
+    # build -- only the relocatable passes and the final link run (~35 s, not ~125 s).
+    # Only valid while the objects are unchanged (relink tests, not code edits).
+    if os.environ.get("COOP_VARIANT") == "1" and (cache / "arm9.lcf").is_file():
+        import shutil
+        shutil.copy(cache / "arm9.lcf", BUILD / "arm9.lcf")
+        shutil.copy(cache / "final_link.o.xMAP", BUILD / "final_link.o.xMAP")
+        add_extra_objects()
+        (BUILD / "arm9.lcf").write_text(coopx_reference((BUILD / "arm9.lcf").read_text(encoding="utf-8")), encoding="utf-8")
+        print("      variant: padded link taken from build/linkcache")
+    else:
+        full_padded_link(ldflags)
+        cache.mkdir(exist_ok=True)
+        import shutil
+        shutil.copy(BUILD / "arm9.lcf", cache / "arm9.lcf")
+        shutil.copy(BUILD / "final_link.o.xMAP", cache / "final_link.o.xMAP")
+    relocatable_link(ldflags)
+
+    print("[3/4] dsd rom config...")
+    run([str(DSD), "rom", "config", "--elf", str(BUILD / "final_link.o"),
+         "--config", str(CONFIG_YAML)], "dsd rom config")
+
+    if RELOC:
+        fix_boot_words()
+
+    print("[4/4] dsd rom build...")
+    run([str(DSD), "rom", "build", "--config", str(BUILD / "build" / "rom_config.yaml"),
+         "--rom", str(ROM_OUT)], "dsd rom build")
+
+    dt = time.time() - t0
+    print(f"OK in {dt:.1f}s -> {ROM_OUT} ({ROM_OUT.stat().st_size:,} bytes)")
+
+
+COOPX_SECS = (".text", ".rodata", ".data", ".bss")
+
+
+def extra_objects():
+    """mods/extra/*.o: new code with no retail slot (native sync...)."""
+    return sorted((BUILD / "mods" / "extra").glob("*.o"))
+
+
+def add_extra_objects():
+    t = (BUILD / "objects.txt").read_text(encoding="utf-8")
+    lines = [l for l in t.splitlines() if "/mods/extra/" not in l.replace("\\", "/")]
+    lines += [str(o) for o in extra_objects()]
+    (BUILD / "objects.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def coopx_reference(lcf_text):
+    """Reference (retail-layout) links: the extra objects in a region of their
+    own above RAM, so they move nothing and need no budget."""
+    if "COOPX" in lcf_text or not extra_objects():
+        return lcf_text
+    names = [o.name for o in extra_objects()]
+    lcf_text = lcf_text.replace("MEMORY {\n", "MEMORY {\n    COOPX : ORIGIN = 0x02800000 > build/coopx.bin\n", 1)
+    body = "".join(f"        {n}({s})\n" for s in COOPX_SECS for n in names)
+    sec = "    .coopx : {\n        . = ALIGN(32);\n" + body + "        . = ALIGN(32);\n    } > COOPX\n\n"
+    return lcf_text.replace("    .arm9 : {\n", sec + "    .arm9 : {\n", 1)
+
+
+def coopx_final(lcf_text):
+    """Final link: the extra objects inside ARM9 (code+rodata after main's
+    text, data after its data, bss at the end of its bss)."""
+    import re as _re
+    if "COOPX" not in lcf_text:
+        return lcf_text
+    names = [o.name for o in extra_objects()]
+    lcf_text = lcf_text.replace("    COOPX : ORIGIN = 0x02800000 > build/coopx.bin\n", "")
+    lcf_text = _re.sub(r"    \.coopx : \{.*?\} > COOPX\n\n", "", lcf_text, count=1, flags=_re.S)
+    def ins(marker, secs):
+        nonlocal lcf_text
+        add = "".join(f"        {n}({s})\n" for s in secs for n in names)
+        assert marker in lcf_text, marker
+        lcf_text = lcf_text.replace(marker, "        . = ALIGN(4);\n" + add + marker, 1)
+    ins("        . = ALIGN(4);\n        ARM9_TEXT_END = .;", (".text", ".rodata"))
+    ins("        . = ALIGN(32);\n        ARM9_DATA_END = .;", (".data",))
+    ins("        . = ALIGN(32);\n        ARM9_BSS_END = .;", (".bss",))
+    return lcf_text
+
+
+def full_padded_link(ldflags):
+    if (BUILD / "src_arm").is_dir():  # the reference link always uses the ARM objects
+        import shutil
+        for p in (BUILD / "src_arm").rglob("*.o"):
+            dst = BUILD / "src" / p.relative_to(BUILD / "src_arm")
+            if dst.exists() and dst.stat().st_size != p.stat().st_size or (dst.exists() and dst.read_bytes() != p.read_bytes()):
+                shutil.copy2(p, dst)
+    import rombuild as RB
+    import rombuild as RB
+    import initialized_boundaries as IB
+    import lcf_interior as LI
+    run([str(DSD), "delink", "-c", str(CONFIG_YAML)], "dsd delink")  # fresh gaps (halfword pass edits them)
+    run([str(DSD), "lcf", "-c", str(CONFIG_YAML)], "dsd lcf")
+    intact_tus = RB.intact_tu_policies()
+    boundaries = IB.link_plan(list(intact_tus.values()), BUILD / "objects.txt",
+                              BUILD / "arm9.lcf", CONFIG_YAML.parent)
+    defined_interior = LI.patch(BUILD / "arm9.lcf", BUILD / "objects.txt", CONFIG_YAML.parent,
+                                initialized_prefixes=boundaries["prefixes"])
+    if defined_interior:
+        print(f"      lcf: defined {len(defined_interior)} interior row(s)")
+    # Pad each mod .text section in arm9.lcf to its EXACT retail end address so
+    # zero retail symbols or overlays shift in RAM!
+    # Pad EVERY section of each mod object to its exact retail end (from delinks),
+    # so no retail symbol in ARM9 or any overlay moves.
+    import re as _re, glob as _glob
+    lcf_path = BUILD / "arm9.lcf"
+    lcf_text = lcf_path.read_text(encoding="utf-8")
+    for dl in [CONFIG_YAML.parent / "delinks.txt", *map(pathlib.Path, _glob.glob(str(CONFIG_YAML.parent / "overlays/*/delinks.txt")))]:
+        cur = None
+        for line in dl.read_text(encoding="utf-8").splitlines():
+            m = _re.match(r"^(mods/\S+)\.(?:cpp|c):", line)
+            if m:
+                cur = pathlib.Path(m[1]).name + ".o"; continue
+            if not line.strip():
+                cur = None; continue
+            m = _re.match(r"^\s+(\.\S+)\s+start:0x([0-9a-f]+)\s+end:0x([0-9a-f]+)", line)
+            if cur and m:
+                sec, end = m[1], int(m[3], 16)
+                pat = f"{cur}({sec})"
+                if pat not in lcf_text:
+                    continue
+                if sec.count(".") > 1 and cur not in ROUTED_MODS:  # named subsection: mod emits the plain base section
+                    base = "." + sec.split(".")[1]
+                    first = f"{cur}({base})" not in lcf_text
+                    lcf_text = lcf_text.replace(pat, f"{cur}({base})" if first else "", 1)
+                    if not first:  # move the pad to the latest subsection end
+                        lcf_text = _re.sub(r"(" + _re.escape(f"{cur}({base})") + r"\n        \. = 0x)[0-9a-f]{8};",
+                                           lambda mm: f"{mm[1]}{end:08x};", lcf_text, count=1)
+                    else:
+                        lcf_text = lcf_text.replace(f"{cur}({base})", f"{cur}({base})\n        . = 0x{end:08x};", 1)
+                else:
+                    lcf_text = lcf_text.replace(pat, f"{pat}\n        . = 0x{end:08x};", 1)
+    # Define interior symbols for TUs overridden under mods/ + LevelRng::~LevelRng()
+    extra_defs = {
+        "_ZN8LevelRngD1Ev": 0x0201973c,
+        "data_020a0f9d": 0x020a0f9d,
+        "data_020a0fbe": 0x020a0fbe,
+        "data_020a15e4": 0x020a15e4,
+        "data_020a2400": 0x020a2400,
+        "data_020a2404": 0x020a2404,
+        "data_020a2408": 0x020a2408,
+        "data_020a2409": 0x020a2409,
+        "data_ov007_020ccb7d": 0x020ccb7d,
+    }
+    for k, v in extra_defs.items():  # inside their module's output section, so they can be made relative
+        if f"{k} =" in lcf_text:
+            continue
+        hdr = "    .ov007 : {\n" if k.startswith("data_ov007_") else "    .arm9 : {\n"
+        lcf_text = lcf_text.replace(hdr, hdr + f"        {k} = 0x{v:08x};\n", 1)
+    lcf_path.write_text(lcf_text, encoding="utf-8")
+    import halfword_text as HT
+    hw = HT.apply(BUILD / "arm9.lcf", BUILD / "objects.txt", CONFIG_YAML.parent)
+    print(f"      halfword: {hw['patchedObjects']} contribution(s) extended")
+    add_extra_objects()
+    lcf_path.write_text(coopx_reference(lcf_path.read_text(encoding="utf-8")), encoding="utf-8")
+    run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
+         str(BUILD / "arm9.lcf"), "-o", str(BUILD / "final_link.o")], "mwldarm")
+
+
+def relocatable_link(ldflags):
+    import re as _re
+    if RELOC:
+        import relative_pins as RP
+        def link(lcf):
+            out = BUILD / "pins_link.o"
+            run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}", str(lcf), "-o", str(out)],
+                "mwldarm (pin markers)")
+            return out
+        mod_objs = {o.name for o in (BUILD / "mods").glob("*.o")}
+        n, kept = RP.patch(BUILD / "arm9.lcf", BUILD / "final_link.o.xMAP", BUILD / "objects.txt", link, mod_objs)
+        if kept:
+            sys.exit(f"!! reloc: {len(kept)} pin(s) without a holder: {kept[:8]}")
+        gap = os.environ.get("COOP_RELOC_GAP", "")  # debug: "obj.o(.sec)=0xN" inserts N bytes after it
+        if gap:
+            t = (BUILD / "arm9.lcf").read_text(encoding="utf-8")
+            for g in gap.split(";"):
+                where, n = g.split("=")
+                assert where in t, where
+                t = t.replace(f"        {where}\n", f"        {where}\n        . = . + {n};\n", 1)
+            (BUILD / "arm9.lcf").write_text(t, encoding="utf-8")
+        if os.environ.get("COOP_THUMB") == "1":
+            swap_thumb_objects()
+        (BUILD / "arm9.lcf").write_text(coopx_final((BUILD / "arm9.lcf").read_text(encoding="utf-8")), encoding="utf-8")
+        print(f"      reloc: {n} pin(s) made relative, mod padding dropped, other padding kept as relative reservations")
+        run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
+             str(BUILD / "arm9.lcf"), "-o", str(BUILD / "final_link.o")], "mwldarm (relocatable)")
+        uniform_overlay_shift(ldflags)
+
+
+def swap_thumb_objects():
+    """COOP_THUMB: the padded (retail-layout) link and the pin offsets are made
+    with the ARM objects; the relocatable link then takes the Thumb ones
+    (build/src_thumb, made by tools/thumb_rebuild.py). Pins held inside a .text
+    that changed would be wrong, so the build refuses those."""
+    import shutil
+    n = 0
+    for p in (BUILD / "src_thumb").rglob("*.o"):
+        dst = BUILD / "src" / p.relative_to(BUILD / "src_thumb")
+        if dst.exists() and p.read_bytes() != dst.read_bytes():
+            shutil.copy2(p, dst); n += 1
+    print(f"      thumb: {n} object(s) swapped in")
+
+
+def _ov_bases(elf):
+    from elftools.elf.elffile import ELFFile
+    out = {}
+    with open(elf, "rb") as f:
+        for sec in ELFFile(f).iter_sections():
+            if sec.name.startswith("OV") and sec["sh_addr"]:
+                out[sec.name] = sec["sh_addr"]
+    return out
+
+
+def uniform_overlay_shift(ldflags):
+    """Main code holds pointers into addresses several overlays share (actor
+    spawn table: module:overlays(6,91) ...). One stored value can only be right
+    for all of them if every overlay moved by the same amount, so each overlay
+    gets ORIGIN = retail base + D, D = how far the first overlay moved."""
+    import re as _re
+    retail = _ov_bases(BUILD / "pins_link.o")  # retail layout (marker link)
+    new = _ov_bases(BUILD / "final_link.o")
+    d = new["OV000"] - retail["OV000"]
+    lcf = BUILD / "arm9.lcf"
+    t = lcf.read_text(encoding="utf-8")
+    parents = dict(_re.findall(r"^    (OV\d{3}) : ORIGIN = AFTER\(([^)]*)\)", t, _re.M))
+    t = _re.sub(r"^(    (OV\d{3}) : ORIGIN = )AFTER\([^)]*\)",
+                lambda m: f"{m[1]}0x{retail[m[2]] + d:08x}", t, flags=_re.M)
+    lcf.write_text(t, encoding="utf-8")
+    run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
+         str(lcf), "-o", str(BUILD / "final_link.o")], "mwldarm (uniform overlay shift)")
+    # an overlay that grew must not run into the ones placed after it
+    from elftools.elf.elffile import ELFFile
+    sym = {}
+    with open(BUILD / "final_link.o", "rb") as f:
+        for x in ELFFile(f).get_section_by_name(".symtab").iter_symbols():
+            if x.name.startswith("OV") and x.name.endswith(("_TEXT_START", "_BSS_END")):
+                sym[x.name] = x["st_value"]
+    bad = []
+    for child, ps in parents.items():
+        for par in [q.strip() for q in ps.split(",")]:
+            if par.startswith("OV") and sym.get(f"{par}_BSS_END", 0) > sym.get(f"{child}_TEXT_START", 1 << 32):
+                bad.append(f"{par} ends 0x{sym[par + '_BSS_END']:08x} > {child} 0x{sym[child + '_TEXT_START']:08x}")
+    if bad:
+        sys.exit("!! overlay overlap after uniform shift: " + "; ".join(bad[:6]))
+    print(f"      overlays: all shifted by {d:+#x}")
+
+
+if __name__ == "__main__":
+    main()

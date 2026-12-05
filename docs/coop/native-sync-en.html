@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Native sync</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff;font-family:'Patrick Hand',cursive;color:#1e1e1e;width:1800px}
+h1{font-family:Caveat;font-size:64px;text-align:center;margin:24px 0 4px}
+.sub{text-align:center;font-size:24px;color:#555;margin-bottom:20px}
+.cols{display:flex;gap:40px;padding:0 40px}
+.col{flex:1}
+.head{font-family:Caveat;font-size:44px;text-align:center;margin:6px 0 12px}
+.box{border:2.5px solid #1e1e1e;border-radius:14px 6px 16px 8px/8px 16px 6px 14px;padding:12px 16px;margin:0 0 6px;font-size:23px;position:relative;box-shadow:3px 3px 0 rgba(0,0,0,.08)}
+.box b{font-size:25px}
+.cost{display:inline-block;margin-top:6px;font-size:20px;padding:2px 10px;border-radius:10px 4px 10px 4px;border:2px dashed currentColor}
+.r{background:#ffe3e3}.o{background:#fff3bf}.g{background:#d3f9d8}.b{background:#d0ebff}.v{background:#e5dbff}
+.red{color:#c92a2a}.grn{color:#2b8a3e}.org{color:#d9480f}
+.arrow{text-align:center;font-size:30px;line-height:30px;margin:0 0 6px}
+.note{font-family:Caveat;font-size:30px;margin:8px 0 0}
+table{border-collapse:collapse;margin:26px 40px 10px;width:calc(100% - 80px);font-size:24px}
+td,th{border:2.5px solid #1e1e1e;padding:10px 14px;text-align:left}
+th{font-family:Caveat;font-size:34px;background:#f1f3f5}
+.legend{padding:0 40px 30px;font-size:21px;color:#555}
+.wifi{font-size:26px}
+</style></head><body>
+<h1>SM64DS co-op: today's "replication" vs native VS-mode-style sync</h1>
+<div class="sub">What each console does <b>every frame</b> (the game runs at 30 frames/s → 33 milliseconds to do everything)</div>
+<div class="cols">
+<div class="col">
+ <div class="head red">😬 Today: copy what the other player sees</div>
+ <div class="box b"><b>1. Read MY controller</b> and move MY Mario/Yoshi with the real game code.<br><span class="cost">CPU: normal</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>2. Take a "snapshot" of my character</b>: position, angle, animation, scale, transparency, hit zone, hurt zone, power-ups, stars, coins… <b>~45 fields = 72 bytes</b><br><span class="cost">CPU: low · but one line of code per detail</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>3. Snapshot of nearby enemies</b>: the console whose player is closest "owns" the enemy and sends its position/animation (3 enemies per packet, 18 bytes each, taking turns)<br><span class="cost">CPU: low · network: ↑ with every enemy</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>4. List of special events</b>: "I killed enemy #12", "I hit this block", "I spawned a coin"… every object type = <b>one hand-written case</b><br><span class="cost red">huge human cost: every new object = new code</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 ~250 bytes per frame</span></div>
+ <div class="box r"><b>5. On the other console: "paste" the snapshot</b> onto a puppet: force position, animation, collisions… field by field, and overwrite its enemies with ours<br><span class="cost red">two truths at once → jumps, teleports, desyncs</span></div>
+ <div class="note red">➜ it works, but it's a hack: the world isn't really the same on both consoles, we just paint over it.</div>
+</div>
+<div class="col">
+ <div class="head grn">😎 Hybrid native: same game when together, snapshot when apart</div>
+ <div class="box b"><b>1. Read MY controller</b> (buttons, stick, touch screen)<br><span class="cost">CPU: nothing</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>2. Are we in the same room?</b><br>• <b>Different level / room</b> → keep the <b>snapshot</b> (position, angle, animation…): it's simple, cheap, and works wherever each player is, for the map, the icons, the puppets.<br>• <b>Same room</b> → switch to native sync below.<br><span class="cost">CPU: one comparison</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 same room: send only the controller, ~16 bytes</span></div>
+ <div class="box g"><b>3. Receive the other players' controllers</b> (2 to 4 players). If one arrives late: wait a little, or guess and correct.<br><span class="cost org">cost: a small network delay to handle</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>4. Run the 2-4 characters with the REAL code</b>, like VS mode: every Mario/Luigi/Wario/Yoshi is a real player on every console, not a puppet<br><span class="cost org">CPU: + one full player per friend · RAM: + their models (Thumb frees that space)</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>5. Advance the world once, the same everywhere</b>: enemies, platforms, coins, stars. Same controllers + same "randomness" (shared seed) = same result on every console<br><span class="cost grn">no special case per object: every object in the game just works</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>6. Check now and then</b>: every ~30 frames each console sends a "fingerprint" (checksum) of its world, plus the snapshot as a safety net. If they differ → resend the faulty object's state.<br><span class="cost">CPU: low · network: a few bytes</span></div>
+ <div class="note grn">➜ harder to build at first (bit-for-bit identical), but then the WHOLE game is co-op "for free", and the snapshot still covers players in other rooms.</div>
+</div>
+</div>
+<table>
+<tr><th>Per frame (33 ms)</th><th>Today (replication)</th><th>Hybrid native</th></tr>
+<tr><td>📡 Wi-Fi sent</td><td>~250 bytes, grows with every synced object</td><td class="grn">apart: snapshot (~72 bytes) · together: ~16 bytes/player, constant</td></tr>
+<tr><td>🧠 DS CPU</td><td class="grn">low: simulate 1 player + copy</td><td class="org">higher when together: 2-4 real players (VS mode already does it)</td></tr>
+<tr><td>💾 RAM (4 MB)</td><td>light puppets</td><td class="org">one real player per friend → needs the freed RAM (relink + Thumb)</td></tr>
+<tr><td>👨‍💻 Coding work</td><td class="red">one patch per object type, forever</td><td class="grn">one big job, then almost nothing per object</td></tr>
+<tr><td>🐛 Typical bugs</td><td class="red">jumping objects, enemy dead on one side and alive on the other</td><td class="org">one desync = everything drifts, hence the fingerprint checks</td></tr>
+</table>
+<div class="legend">Numbers are orders of magnitude from the mod's current code (CoopFx packet 72 B, enemies 18 B, spawns 20 B). The original VS mode already runs 4 characters in one level: proof the console can do it.</div>
+</body></html>

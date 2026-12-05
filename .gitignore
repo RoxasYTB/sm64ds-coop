@@ -1,0 +1,26 @@
+# This repo holds only the coop's own work: mods/, our tools, the lab, docs.
+# The decomp and melonDS are separate pinned checkouts (setup.sh, lab/setup.sh),
+# in ../sm64ds-deps/: never commit them, the ROM, or anything built or extracted.
+*.nds
+*.bin
+*.sav
+*.mln
+*.ml[0-9]
+*.ml[0-9][0-9]
+*.elf
+*.o
+__pycache__/
+build
+build/
+dist/
+test/
+extracted/
+# the lab's outputs
+lab/bin/
+lab/obj/
+lab/run*/
+lab/*.out
+lab/wasm/target/
+lab/melonDS
+# Nintendo-derived menu art (kept local, never committed)
+menu_edit/

@@ -1,0 +1,362 @@
+#ifndef SM64DS_COOP_H
+#define SM64DS_COOP_H
+
+#include "types.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define COOP_MAX_PLAYERS 4
+#define COOP_BC_PLAYERS 2
+#define COOP_PORT        4
+#define COOP_GGID_LO     0x64C0
+#define COOP_GGID_HI     0x0000
+#define COOP_PKT_CHILD   0xC0
+#define COOP_PKT_PARENT  0xC1
+
+/* Lobby messages appended to the message banks (tools/add_coop_messages.py). */
+#define COOP_MSG_HOST  711
+#define COOP_MSG_GUEST 712
+
+/* Bit flags in CoopPlayerState::flags */
+#define COOP_FLAG_ACTIVE   0x01
+#define COOP_FLAG_IN_STAGE 0x02
+#define COOP_FLAG_READY    0x04
+
+/* The processed controller of a player (dScStage_c::CheckInput's
+   ControllerInput fields daPly_c reads), so a remote player runs the real
+   player code on every console. 16 bytes. */
+typedef struct CoopFx {
+    u8  headAnim;     /* 0x00: bits 0-3 Yoshi head anim (COOP_HEAD_*), bit 5 airborne, bit 6 in-air state */
+    u8  dustCnt;      /* 0x01: bumps on each running/sliding dust puff */
+    u16 headFrame;    /* 0x02: head model 3 currFrame >> 8 */
+    s16 speedY;       /* 0x04: mSpeed.y >> 8 */
+    u16 atkRadius;    /* 0x06: attack clsn radius >> 8 */
+    u32 bodyFlags;    /* 0x08: body clsn flags (0x1 = off) */
+    u32 bodyVuln;     /* 0x0C */
+    u32 atkFlags;     /* 0x10: attack clsn flags, 0 = no attack this frame */
+    u32 atkVuln;      /* 0x14 */
+    s16 bodyOfs[3];   /* 0x18: body clsn pos - mPos, >> 8 */
+    s16 atkOfs[3];    /* 0x1E: attack clsn pos - mPos, >> 8 */
+    u16 atkHeight;    /* 0x24: >> 8 */
+    u8  evSeq;        /* 0x26: bumps per interaction event */
+    u8  evType;       /* 0x27: COOP_EV_* */
+    u8  evTarget;     /* 0x28: target aid */
+    u8  evArg;        /* 0x29 */
+    s16 groundDy;     /* 0x2A: (mPos.y - mGroundY) >> 8, for the drop shadow */
+    u8  opacity;      /* 0x2C: mOpacity (0 while hidden in a mouth or an egg) */
+    u8  pstate;       /* 0x2D: bit 0 = in St_InYoshiMouth (mouth or egg) */
+    u16 status;       /* 0x2E: bit 0 no control, 1 taking damage, 2 invincible */
+    u16 scaleXZ;      /* 0x30: mScale.x >> 4 (the stomp squash) */
+    u16 scaleY;       /* 0x32: mScale.y >> 4 */
+    s16 deaths[4];    /* 0x34: last death-table ids this console killed (ring) */
+    u16 coinGain;     /* 0x3C: coins this console collected itself in this course */
+    u8  deathCnt;     /* 0x3E: bumps per death-table kill */
+    u8  starMask;     /* 0x3F: stars collected in this course (bits 0-7) */
+    u32 deathWord;    /* 0x40: one 32-id page of this console's death table... */
+    u8  deathPage;    /* 0x44: ...which page (rotates 0-15: late joiners catch up) */
+    u8  powers;       /* 0x45: drawn power-ups: 1 metal, 2 vanish, 4 wings, 8 balloon, 0x10 fire */
+    s16 shellId;      /* 0x46: the shell it rides (shared id), 0 = none */
+} CoopFx;            /* 72 bytes */
+
+/* Each enemy is run by the console whose player is nearest to it: that
+   console sends it (a rotating window per frame) and the others snap theirs. */
+typedef struct CoopEnemy {
+    s16 id;           /* shared id: death-table id, or a spawned one (<= -0x400) */
+    s16 x, y, z;      /* mPos >> 12 */
+    u8  rx, ry, rz;   /* mAngle >> 8 */
+    u8  aux;          /* bit 7: hidden (in a mouth); bits 0-6: Bob-omb fuse left */
+    u16 file;         /* its animation's FAT file id (0 = none / unknown) */
+    u16 frame;        /* currFrame >> 12 */
+    u8  st;           /* Goomba: mDeathState; Bob-omb: mState | drawn << 7 */
+    u8  pad;
+} CoopEnemy;         /* 18 bytes */
+#define COOP_ENEMIES 3
+/* Something an actor we run spawned: the others create it too, same id. */
+typedef struct CoopSpawn {
+    s16 id;           /* the child's shared id (0 = empty) */
+    s16 parent;       /* the spawner's shared id */
+    u16 actorID;
+    u8  n;            /* the spawner's child counter it used */
+    u8  age;          /* frames since it was spawned (resent while < 30) */
+    u32 param;        /* param1 */
+    s16 x, y, z;      /* mPos >> 12 */
+    s16 ry;
+} CoopSpawn;         /* 20 bytes */
+#define COOP_SPQ 8
+typedef struct CoopEnemyBlock {
+    s8  level;        /* gCurrentSublevel the block is for */
+    u8  count;
+    CoopEnemy e[COOP_ENEMIES];
+    u8  objCnt;       /* bumps per object hit (objEv ring) */
+    u8  flags;        /* bit 0: this course's cannon is open */
+    s16 objEv[4];     /* (kind << 12) | death id: a hit the local player dealt */
+    u8  spCount;
+    u8  pad2;
+    CoopSpawn sp[2];
+} CoopEnemyBlock;    /* 108 bytes */
+/* Object hits (BgChEvt): kind = the dActor_c event the level object got. */
+#define COOP_OBJ_POUND  0
+#define COOP_OBJ_ATK1   1
+#define COOP_OBJ_ATK2   2
+#define COOP_OBJ_KICK   3
+#define COOP_OBJ_PUSH   4
+#define COOP_OBJ_CANNON 5
+#define COOP_OBJ_MEGA   6
+#define COOP_OBJ_UNDER  7
+struct dActor_c;
+void Coop_ObjEv(struct dActor_c *owner, struct dActor_c *other, int kind);
+struct SharedFilePtr;
+void Coop_NoteFile(struct SharedFilePtr *f);
+int Coop_NewId(int id, struct dActor_c *a);
+/* COOP_LOG 0 (release): the debug journal and its calls compile away. */
+#ifndef COOP_LOG
+#define COOP_LOG 1
+#endif
+#if COOP_LOG
+void Coop_Log(int t, int a, int b, int c);
+#else
+#define Coop_Log(t, a, b, c) ((void)0)
+#endif
+/* COOP_PROF 1: frame/tick profile in log 14-16 every 256 frames. */
+#ifndef COOP_PROF
+#define COOP_PROF 0
+#endif
+CoopEnemyBlock *Coop_TxEnemies(void);
+const CoopEnemyBlock *Coop_RxEnemies(void);
+
+/* The latest state received for an enemy the other console runs: ours is
+   put back on it before every update (dActor_c::BeforeBehavior). */
+typedef struct CoopSnap {
+    CoopEnemy e;
+    u8  age;          /* link frames since received (stale past 30) */
+    u8  pad;
+    s32 vx, vy, vz;   /* fx32 per frame, from the last two receipts (extrapolation) */
+} CoopSnap;
+#define COOP_SNAPS 12
+struct SharedFilePtr;
+typedef struct CoopLobby {
+    u32 fp[26];      /* 13 SharedFilePtr: M/L/W x (body, head, wait, wait_end), Luigi's head BTP */
+    u8 done[2];      /* each figure set (or left a Yoshi) */
+    u32 btp[12];     /* an empty texture sequence */
+    u32 nmat[12];    /* each model's material count (0 in the file while shown) */
+} CoopLobby;
+typedef struct CoopSync {
+    u8  seenDeath[4];
+    u16 seenCoin[4];
+    u16 coinRemote;   /* coins peers added to ours this course */
+    s8  syncLevel;    /* course the counters belong to */
+    u8  pageOut;      /* next death-table page to send */
+    u16 enemyStart;   /* host: first enemy of this frame's window */
+    CoopSnap snap[COOP_SNAPS];
+    s16 hidden[6];
+    u8  pad0;
+    u8  spqNext;      /* next CoopSpawn slot to write */
+    u8  spqSend;      /* rotating send index */
+    u8  goneNext;
+    s16 gone[8];      /* spawned ids removed lately: not spawned again (for 60 frames) */
+    u16 goneF[8];
+    CoopSpawn spq[COOP_SPQ]; /* what we spawned lately (sent in turn) */
+    struct dActor_c *cur;    /* the actor whose update is running */
+    struct dActor_c *dupe[4]; /* spawned twice: removed on its first update */
+    u8  dupeNext, pendNext;
+    u16 liveNext;     /* host: spawned object sent next */
+    struct dActor_c *burstParent;
+    struct dActor_c *rep[4];  /* replaying the other's action: its spawns are theirs */
+    u8  repT[4];
+    u8  repNext, pad6;
+    s16 lastEv;       /* last object hit sent, and when (logFrame) */
+    u16 lastEvF;
+    s16 pin[4][4];    /* spawned items the owner stopped sending: id, x, y, z (kept there) */
+    u8 pinNext, pinPad;
+    u16 emF[3];       /* frame each local emitter was last kept */
+    u32 emUid[3];     /* the remote player's emitters, here */
+    u16 emPid[3];
+    u8 ptSeen, ptPad2;
+    u16 burstFrame;
+    u8  burstN, pad5;
+    u32 goneBits[16]; /* level objects gone here or there (any reason) */
+    s16 pendId[4];    /* objects the other player broke: hit here, removed if still there */
+    u8  pendT[4];
+    struct SharedFilePtr *files[128]; /* loaded files: anim pointer <-> FAT id */
+    u8  seenObj;      /* objCnt of the received block already replayed */
+    s8  objLevel;     /* course seenObj belongs to */
+    u16 dc[8];        /* debug counters (read over gdb) */
+    s16 dlast[4];
+    char dbuf[40];    /* debug-print line (main RAM: the emulator reads it there) */
+    u16 logN;         /* entries written (log[logN & 15] is next) */
+    u16 logFrame;
+    struct CoopLobby *lobby; /* lobby PoC: its files, on the lobby's heap */
+    u16 storyPal[48]; /* Mario, Luigi, Wario's story icon rows */
+    u8 storyPalOk;
+    u16 profLast, profGt, profMax; /* DEBUG profile: tick at the last game frame, its gGlobalTimer, worst frame */
+    u8 profSlow;
+    u32 prof[5];      /* frame ticks, Coop_Tick ticks, Coop_SkipActor ticks, Coop_CcSkip calls, frames */
+} CoopSync;
+CoopSync *Coop_GetSync(void);
+
+#ifndef COOP_SWEEP
+#define COOP_SWEEP 0
+#endif
+
+#define COOP_EV_NONE   0
+#define COOP_EV_BOUNCE 1 /* the target stomped someone: bounce it off */
+#define COOP_EV_EATEN  2 /* the sender's Yoshi took the target into its mouth */
+#define COOP_EV_HIDE   3 /* ...swallowed it out of sight */
+#define COOP_EV_EGG    4 /* ...laid it as an egg */
+#define COOP_EV_SPIT   5 /* ...spat it out */
+#define COOP_EV_ESCAPE 6 /* the sender mashed its way out of the target's mouth */
+
+/* 100-byte per-player state packet (4x in one 466-byte MP broadcast). */
+/* A particle effect the player's own code started: what, where (from the
+   player, >> 12) and which way. pid: bits 0-13 id, 14 via NewSimple, 15 has dir. */
+typedef struct CoopPtcl {
+    u16 pid;
+    s16 o[3];
+    s16 d[3];
+    u16 kind;         /* which Particle::System starter: 0 New/NewSimple, 1.. the water ones */
+} CoopPtcl;
+
+/* Native sync (lockstep, like VS mode): every console runs every player with
+   the real code from the same inputs. A packet carries the sender's input for
+   its last COOP_LS_N frames (redundancy: a lost packet costs nothing) and a
+   state fingerprint now and then. */
+#ifndef COOP_NATIVE
+#define COOP_NATIVE 1
+#endif
+#define COOP_LS_DELAY 3   /* input delay in frames (100 ms at 30 fps) */
+#define COOP_LS_N     6
+typedef struct CoopLsIn {
+    u16 keys;
+    u16 yaw;          /* the camera's input yaw (data_020a1040.inputYaw) */
+    u8  tx, ty, touch, pad;
+} CoopLsIn;          /* 8 bytes */
+typedef struct CoopLsOwn {   /* the sender's own player after frame f: the truth */
+    s16 f;            /* -1 = none yet */
+    s16 ry;
+    s32 x, y, z;
+    u16 anim, afr;    /* animation (mCharFileBase >> 2) and its frame (currFrame >> 8) */
+    u32 st;           /* mState */
+    u16 mouth;        /* mMouthHoldTimer: Yoshi swallows on its own when it runs out */
+    s8  area;         /* mAreaId (a change of area empties the mouth timer) */
+    u8  pad;
+} CoopLsOwn;         /* 28 bytes */
+typedef struct CoopLs {
+    u8  magic;        /* 'L' */
+    u8  epoch;        /* the session key: the level it runs (gCurrentSublevel) */
+    s16 last;         /* frame of in[COOP_LS_N - 1] */
+    CoopLsIn in[COOP_LS_N];
+    u32 hash;         /* fingerprint of the state at hashFrame */
+    s16 hashFrame;
+    s16 sry;          /* the sender's player at the session start: angle... */
+    s32 sx, sy, sz;   /* ...and position (initial state, exchanged once) */
+    u8  sch;          /* ...and character (param1 & 3), star + 1 << 2 */
+    u8  sess;         /* 1: running the lockstep session `epoch`, 0: not (left, elsewhere), 3: on its way to `epoch` */
+    u8  rng;          /* the actor random state after frame own.f (low 8 bits): desync alarm */
+    u8  ack;          /* low byte of the newest peer input frame held: the sender resends from there */
+    CoopLsOwn own;
+    u32 echoH;        /* a level change this console made: seq 3 | level 7 | entrance 8 | star+1 4 | mode 3 | return+1 7 */
+} CoopLs;            /* 108 bytes: rides in the enemy block's place (unused in native sync) */
+typedef char CoopLsFits[sizeof(CoopLs) <= sizeof(CoopEnemyBlock) ? 1 : -1];
+int Coop_Native(void);        /* native sync on (replication code stands down) */
+int Coop_NativeRunning(void); /* the lockstep is running in this stage */
+void Coop_StartFile(void);    /* the co-op adventure starts: StartFile(1, 0), intro skipped, players apart */
+void Coop_NativeBegin(void);  /* stage start: new session, same seeds everywhere */
+
+typedef struct CoopPlayerState {
+    u8  magic;        /* 0x00: COOP_PKT_CHILD */
+    u8  flags;        /* 0x01: COOP_FLAG_* */
+    u8  levelId;      /* 0x02: gCurrentSublevel */
+    u8  areaId;       /* 0x03: mAreaId */
+    s32 posX;         /* 0x04: fx32 */
+    s32 posY;         /* 0x08: fx32 */
+    s32 posZ;         /* 0x0C: fx32 */
+    s16 rotY;         /* 0x10: mAngle.y */
+    u16 animId;       /* 0x12: mCharFileBase >> 2 */
+    u16 animFrame;    /* 0x14: currFrame >> 8 (4.4 fixed) */
+    u8  character;    /* 0x16: param1 & 3 (0=Mario,1=Luigi,2=Wario,3=Yoshi) */
+    u8  hatCharacter; /* 0x17: mCharacter & 3 */
+    u16 eventSeq;     /* 0x18: monotonic event counter (Phase 2) */
+    u8  eventType;    /* 0x1A: world/enemy/star event type */
+    u8  eventParam;   /* 0x1B: event payload */
+    CoopFx fx;        /* 0x1C */
+    u8  ptSeq;        /* bumps per one-shot particle (one[]) */
+    u8  ptPad;
+    CoopPtcl em[3];   /* the emitters its player keeps alive this frame */
+    CoopPtcl one[3];  /* the last one-shot particles (ring, ptSeq) */
+} CoopPlayerState;
+
+/* 116-byte parent broadcast packet: all 4 players' latest states. */
+typedef struct CoopChildPacket {
+    CoopPlayerState st;
+    CoopEnemyBlock en;  /* the enemies nearest to this child's player */
+} CoopChildPacket;
+
+typedef struct CoopParentBroadcast {
+    u8  magic;         /* 0x00: COOP_PKT_PARENT */
+    u8  connectedMask; /* 0x01: bitmask of connected AIDs (bit 0 = host) */
+    u16 seq;           /* 0x02: broadcast sequence */
+    CoopPlayerState players[COOP_BC_PLAYERS]; /* 0x04 (two players: maxEntry 1) */
+    CoopEnemyBlock enemies;                    /* the host's enemies */
+} CoopParentBroadcast;
+
+/* Lifecycle */
+void Coop_StartHost(void);
+void Coop_StartJoin(void);
+void Coop_Stop(void);
+void Coop_Tick(void);
+
+/* Queries */
+int Coop_IsActive(void);
+void Coop_FixLifeIcon(void);
+void Coop_FixLifeIconHeads(void); /* Coop_FixLifeIcon + the story minimap heads (dMeter_c::InitResources) */
+void Coop_LobbyMario(void);  /* the lobby figures as the saved characters (mods/wbt_context.cpp) */
+int Coop_LobbyChar(int);     /* figure slot 0 host, 1 guest: its saved character, -1 not known yet */
+void Coop_EntryFrame(void);  /* Coop_Tick, every frame: Coop_LobbyMario + the "YOU ARE" screen */
+void Coop_IntroInPlace(u32, u32, u16);
+void Coop_IntroAid(void);    /* leaving "YOU ARE": data_020a0f10 back to 0 once the lobby scene is gone */ /* lobby START: "YOU ARE" in the live lobby (StartSceneFade's arguments: its fallback) */
+int Coop_PeerLinked(void);
+void Coop_EnterLobby(void); /* title menu -> VS lobby scene */
+void Coop_LobbyLink(void);  /* link mode 3 step while the co-op lobby runs */
+void Coop_LobbyLinkX(void); /* the same, then the arrival hold, the "Touch to start" gate and the guest's slot 0 name (mods/extra) */
+void Coop_LobbyStart(void); /* host: leave the lobby for the adventure */
+int Coop_MenuHook(int result);  /* main menu: VS -> co-op save select; a test ROM's role picks for it */
+int Coop_TakeAutoStart(void *menuFader); /* title menu: start the adventure after the lobby (once) */
+int Coop_LobbyGo(void);     /* this console should leave the lobby now */ /* connected and a peer packet arrived recently */
+int Coop_IsHost(void);
+int Coop_GetLocalAid(void);
+int Coop_GetConnectedMask(void);
+int Coop_GetWmState(void);
+int Coop_DbgDue(void);
+
+/* Hybrid remote players: fill player slot's ControllerInput (0x18 bytes)
+   from its peer's last input; 0 when it is not in this stage/area. */
+CoopFx *Coop_LocalFx(void);
+const CoopFx *Coop_PeerFx(int slot);
+u8 *Coop_SeenDust(int slot);
+u8 *Coop_SeenEv(int slot);
+void Coop_SendEvent(int type, int targetSlot, int arg);
+
+/* State access */
+CoopPlayerState *Coop_GetLocalState(void);
+const CoopPlayerState *Coop_GetPeerState(int aid);
+
+/* Menu state (Green Co-Op save selection screen) */
+void Coop_SetSaveSelectGreen(int enabled);
+int  Coop_IsSaveSelectGreen(void);
+void Coop_TintSubBgGreen(void);
+
+/* Puppet / color mapping helpers */
+int  Coop_PuppetToAid(int slot);
+int  Coop_ColorAid(int playerNo);
+void Coop_MapPlayerIcon(int slot, int x, int y, int big); /* minimap: the head of the character played */
+int  Coop_IsPeerInStage(int slot, u8 levelId, s8 areaId);
+int  Coop_ReadPuppetState(int slot, u8 levelId, s8 areaId, s32 *posXYZ, s16 *rotY, u16 *animId, u16 *animFrame);
+int  Coop_PublishLocalState(u8 levelId, s8 areaId, const s32 *posXYZ, s16 rotY, u16 animId, u16 animFrame, u8 ch, u8 hatCh);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SM64DS_COOP_H */

@@ -1,0 +1,104 @@
+//cpp
+/**
+ * KM1 drifting platforms (`dorifu`).
+ *
+ * No fields of its own. InitResources / CleanupResources hand this
+ * overlay's five-plank file table to daObjDorifu_c's shared
+ * overloads. Each daObjDorifuResources row is modelFile, clsnFile,
+ * clps: InitResources loads modelFile with dExtSimpleModel_c::LoadFile,
+ * clsnFile with dBgW_Kc::LoadFile, clps as CLPS into SetFile.
+ * ov043 sinit constructs those SharedFilePtrs as file IDs
+ * 1609 / 1610, 1611 / 1612, 1613 / 1614, 1615 / 1616, 1617 / 1618.
+ *
+ * The five-entry table is defined in this TU (retail places it
+ * after the profile, before the vtable).
+ *
+ * The ten file handles at 02112658..021126a8 are defined here too;
+ * mwcc emits __sinit_d_a_obj_km1_dorifu.cpp from the definitions at the
+ * bottom (retail initializer order, file IDs 0x649..0x652).
+ *
+ * daObjKm1_Dorifu_c_classInit is reconstructed (RTTI
+ * daObjKm1_Dorifu_c, KM1_DORIFU registry). Retail does not
+ * store that spelling.
+ *
+ * The CLPS names follow the km1_dorifu0..4 collision assets. Each
+ * block has two entries, both used by that asset's KCL triangles.
+ * These are inferred names; the file handles retain numeric names.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_km1_dorifu_AssetId {
+    ASSET_KM1_DORIFU0_BMD = 0x0649,
+    ASSET_KM1_DORIFU0_KCL = 0x064a,
+    ASSET_KM1_DORIFU1_BMD = 0x064b,
+    ASSET_KM1_DORIFU1_KCL = 0x064c,
+    ASSET_KM1_DORIFU2_BMD = 0x064d,
+    ASSET_KM1_DORIFU2_KCL = 0x064e,
+    ASSET_KM1_DORIFU3_BMD = 0x064f,
+    ASSET_KM1_DORIFU3_KCL = 0x0650,
+    ASSET_KM1_DORIFU4_BMD = 0x0651,
+    ASSET_KM1_DORIFU4_KCL = 0x0652
+};
+
+#include "daObjKm1_Dorifu_c.h"
+#include "SpawnInfo.h"
+#include "CLPS.h"
+
+extern ModelFile data_ov043_021126a0;
+extern ClsnFile data_ov043_02112678;
+extern CLPS_Block sKm1Dorifu0Clps;
+extern ModelFile data_ov043_02112680;
+extern ClsnFile data_ov043_02112658;
+extern CLPS_Block sKm1Dorifu1Clps;
+extern ModelFile data_ov043_02112668;
+extern ClsnFile data_ov043_02112670;
+extern CLPS_Block sKm1Dorifu2Clps;
+extern ModelFile data_ov043_02112688;
+extern ClsnFile data_ov043_02112698;
+extern CLPS_Block sKm1Dorifu3Clps;
+extern ModelFile data_ov043_02112690;
+extern ClsnFile data_ov043_02112660;
+extern CLPS_Block sKm1Dorifu4Clps;
+
+daObjKm1_Dorifu_c *daObjKm1_Dorifu_c_classInit() {
+    return new daObjKm1_Dorifu_c();
+}
+
+extern "C" SpawnInfo<daObjKm1_Dorifu_c> g_profile_KM1_DORIFU = {
+    daObjKm1_Dorifu_c_classInit,
+    0x0086, /* KM1_DORIFU registry id 134 */
+    0x00af,
+    0,
+    0x00500000,
+    0x01000000,
+    0x02000000,
+    0};
+
+daObjDorifuResources data_ov043_02112518[5] = {
+    {&data_ov043_021126a0, &data_ov043_02112678, &sKm1Dorifu0Clps},
+    {&data_ov043_02112680, &data_ov043_02112658, &sKm1Dorifu1Clps},
+    {&data_ov043_02112668, &data_ov043_02112670, &sKm1Dorifu2Clps},
+    {&data_ov043_02112688, &data_ov043_02112698, &sKm1Dorifu3Clps},
+    {&data_ov043_02112690, &data_ov043_02112660, &sKm1Dorifu4Clps}};
+
+s32 daObjKm1_Dorifu_c::InitResources() {
+    return daObjDorifu_c::InitResources(data_ov043_02112518);
+}
+
+s32 daObjKm1_Dorifu_c::CleanupResources() {
+    return daObjDorifu_c::CleanupResources(data_ov043_02112518);
+}
+
+/* Order is the retail initializer: models 0x649/0x64b/0x64d/0x64f/0x651,
+ * then collisions 0x64a/0x64c/0x64e/0x650/0x652. mwcc emits
+ * __sinit_d_a_obj_km1_dorifu.cpp from these ten definitions. */
+ModelFile data_ov043_021126a0(ASSET_KM1_DORIFU0_BMD);
+ModelFile data_ov043_02112680(ASSET_KM1_DORIFU1_BMD);
+ModelFile data_ov043_02112668(ASSET_KM1_DORIFU2_BMD);
+ModelFile data_ov043_02112688(ASSET_KM1_DORIFU3_BMD);
+ModelFile data_ov043_02112690(ASSET_KM1_DORIFU4_BMD);
+ClsnFile data_ov043_02112678(ASSET_KM1_DORIFU0_KCL);
+ClsnFile data_ov043_02112658(ASSET_KM1_DORIFU1_KCL);
+ClsnFile data_ov043_02112670(ASSET_KM1_DORIFU2_KCL);
+ClsnFile data_ov043_02112698(ASSET_KM1_DORIFU3_KCL);
+ClsnFile data_ov043_02112660(ASSET_KM1_DORIFU4_KCL);

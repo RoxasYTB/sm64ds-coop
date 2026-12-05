@@ -1,0 +1,76 @@
+#ifndef DAFEATHER_C_H
+#define DAFEATHER_C_H
+
+/* Wing cap feather (FEATHER 345). Touching it gives the player wings.
+ *
+ * The class carries the ROM's own RTTI spelling (the tree's former coined
+ * name WingFeather is gone). The factory and profile spellings
+ * (daFeather_c_classInit, g_profile_FEATHER) are Tier-B reconstructions;
+ * exact original spellings are not preserved.
+ */
+#include "types.h"
+#include "dActor_c.h"
+#include "dExtSimpleModel_c.h"
+#include "dExtShadowModel_c.h"
+#include "dCcAc_c.h"
+#include "dBgCh_Actr.h"
+
+/* 0x388 bytes per the factory's operator new(904). The four members are
+ * constructed in declaration order and torn down in reverse:
+ *
+ *   dActor_c    0x000..0x0d4  (inherited, not redeclared)
+ *   dExtSimpleModel_c        0x0d4
+ *   dCcAc_c      0x124
+ *   dBgCh_Actr   0x158
+ *   dExtShadowModel_c  0x314..0x33c
+ *   (own fields) 0x33c..0x388
+ *
+ * The vtable at ov002 0x021088a8 overrides slots 0, 3, 6, 9 and the
+ * destructor at 16/17; every other slot is inherited and not redeclared.
+ */
+struct daFeather_c : dActor_c {
+    dExtSimpleModel_c mModel;       /* 0x0d4 */
+    dCcAc_c mdCcAc_c;               /* 0x124 */
+    dBgCh_Actr mWithMeshClsn;       /* 0x158 */
+    dExtShadowModel_c mShadowModel; /* 0x314 */
+    /* The shadow matrix, rebuilt every frame by UpdateModelAndShadow out of
+       mAngle.y and the position and handed to DropShadowRadHeight. */
+    Matrix4x3 mShadowMtx; /* 0x33c */
+    u8 pad_36c[0xc];      /* 0x36c -- unread */
+    /* The float. mSwayAngle advances 0x400 per airborne frame and eases back
+       to 0 on the ground. Its sine and cosine drive mAngle.x/mAngle.z and,
+       scaled by mDriftSpeed, mHorzSpeed. mDriftSpeed itself eases toward 0x10000 every frame. */
+    s32 mDriftSpeed; /* 0x378 */
+    s16 mSwayAngle;  /* 0x37c */
+    u8 pad_37e[0x2];
+    /* Particle handle: Behavior passes the previous frame value back into
+       Particle::System::New (effect 0x4a) as its first argument and stores the
+       result. */
+    u32 mParticle; /* 0x380 */
+    /* Seeded 0xb4 (180 frames) in InitResources and counted down only while
+       the feather is ON THE GROUND; at 0 it emits particle 0xd2 and marks
+       itself for destruction. Render skips drawing on odd values below 0x2d, so
+       it blinks through its last 45 frames. */
+    u8 mLifeTimer; /* 0x384 */
+
+    /* INLINE, AND DECLARED FIRST. Out of line, mwcc emits D0 ahead of D1
+       and the cartridge has D1 first, plus a homeless D2; inline, this TU
+       emits retail D1 then D0 and no D2. The empty body owns the
+       dExtShadowModel_c, dBgCh_Actr, dCcAc_c and dExtSimpleModel_c teardowns and the chain
+       into dActor_c. With the destructor inline, InitResources becomes the
+       first out-of-line virtual -- the key function -- so the vtable and
+       the RTTI group land in the translation unit that defines it. */
+    virtual ~daFeather_c() {}
+
+    virtual s32 InitResources();    /* slot  0 */
+    virtual s32 CleanupResources(); /* slot  3 */
+    virtual s32 Behavior();         /* slot  6 */
+    virtual s32 Render();           /* slot  9 */
+
+    /* Rebuild the model matrix and drop the shadow. */
+    void UpdateModelAndShadow();
+};
+
+typedef char daFeather_c_size_must_be_0x388[sizeof(daFeather_c) == 0x388 ? 1 : -1];
+
+#endif

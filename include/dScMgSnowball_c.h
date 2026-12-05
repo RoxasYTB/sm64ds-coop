@@ -1,0 +1,271 @@
+/* class dScMgSnowball_c, real ROM name confirmed by tools/rtti_extract.py:
+ * dScMgSnowball_c : dScMgSingle3DBase_c, single edge, offset 0
+ * (build/rtti.json). Its own vtable sits at ov006:0x0214000c; the RTTI
+ * pointer one word below it is _ZTI15dScMgSnowball_c, which is what ties
+ * that table to this class rather than to a neighbour.
+ *
+ * SIZE 0xc59c, and the allocation is NOT in this class's own constructor.
+ * The constructor (_ZN15dScMgSnowball_cC1Ev) works on storage its one
+ * caller, dScMgSnowball_c_classInit, allocates with `new` (fBase_c::operator
+ * new). Deriving a size from the field span would have stopped at 0xbe94 and
+ * been 0x708 short.
+ *
+ * CONSTRUCTOR AND DESTRUCTOR AGREE MEMBER FOR MEMBER, in exact reverse
+ * order: mModel at 0xaba4, then mArray1 at 0xacd8 (0x80 elements of 8),
+ * mArray2 at 0xb5d8 (0x80 of 8), mSprays at 0xba14 (0x20 of 0x24). The
+ * destructor destroys mSprays, mArray2, mArray1, then mModel. Nothing is
+ * left over either way.
+ *
+ * mModel IS A REAL, TYPED dExtSimpleModel_c, and two independent witnesses fix it:
+ * the constructor calls `_ZN17dExtSimpleModel_cC1Ev(t + 0xaba4)` and the destructor
+ * calls `_ZN17dExtSimpleModel_cD1Ev(c + 0xaba4)`, and `sizeof(dExtSimpleModel_c)` is 0x50, which
+ * closes exactly on 0xabf4 -- the very next word the constructor writes
+ * (`*(int*)(t + 0xabf4) = 0`). That is the "two witnesses that close on
+ * each other with nothing left over" bar. The dExtSimpleModel_c destruction is
+ * therefore left COMPILER-GENERATED here rather than written out: mModel
+ * is declared before the three arrays, so reverse-declaration order puts
+ * its destructor call last, which is exactly where the ROM has it.
+ *
+ * mArray1 and mArray2 share an element ctor/dtor pair (func_0203d738 /
+ * Vector2::~Vector2), the arm9 Vector2 structors (include/Vector2.h),
+ * and both hold fx32 {x, y} pairs, so they are Vector2[0x80]. mSprays has
+ * its own pair (_ZN9SnowSprayC1Ev / _ZN9SnowSprayD1Ev), and its element
+ * fields are read back from the three SnowSpray_* helpers (SnowSpray,
+ * below). Every element structor is empty and inline, so the constructor and
+ * destructor are compiler-generated around the __cxa_vec_ctor and
+ * __cxa_vec_cleanup calls.
+ *
+ * THE 0xb0d8..0xb5d8 REGION IS FOUR PARALLEL ARRAYS, not padding, and they
+ * tile the 0x500 exactly: Snowball's own Render (src/minigames/d_s_mg_snowball.cpp)
+ * indexes 0xb0d8 as `*(int*)(c + i*4 + ...)`, 0xb2d8 and 0xb358 as
+ * `*(u8*)(c + i + ...)`, and 0xb3d8 as `*(int*)(c + i*4 + ...)`; 0x80
+ * elements each gives 0x200 + 0x80 + 0x80 + 0x200 = 0x500, landing on
+ * mArray2. the same file writes the first two the same way.
+ *
+ * 0xbe94..0xc59c IS A FIFTH ARRAY (mBits, 50 dScMgSnowball_bit), and it is
+ * why this class has NO trailing slack at all: Bit_DrawAll's view in
+ * src/minigames/d_s_mg_snowball.cpp puts a 0x24-stride `arr[50]` at exactly
+ * this offset, and 50 * 0x24 = 0x708 closes precisely on the allocation
+ * literal. The Bit_* state functions fill in the rest of the element.
+ * Unlike the other four arrays neither structor touches it, so
+ * its element type is trivially constructible -- which is exactly why the
+ * structors alone could never have found it.
+ *
+ * So the field span and the `operator new` literal now AGREE for this
+ * class. The size does not rest on the literal alone.
+ *
+ * mMenuOpen, which the old auto-generated header declared, is dScMgBase_c's
+ * own and is already declared there; it is dropped from this file, not
+ * lost. OnGraphCallback2, in src/minigames/d_s_mg_snowball.cpp, reads it through this class
+ * and keeps working because it inherits it.
+ *
+ * THE DESTRUCTOR IS NOT DEFINED INLINE -- a leaf, no RTTI descendants of
+ * its own. Defined for real in src/minigames/d_s_mg_snowball.cpp's destructor; the deleting variant
+ * carries an identical copy. No separate operator delete is needed --
+ * dScMgBase_c, two levels up, already provides one.
+ *
+ * SM64DS RTTI names the implementation dScMgSnowball_c. The reconstructed factory
+ * dScMgSnowball_c_classInit (historical alias MgSnowballSlalom_Spawn) installs this class's
+ * cartridge vtable for the MG_SNOWBALL registry profile.
+ */
+#ifndef DSCMGSNOWBALL_C_H
+#define DSCMGSNOWBALL_C_H
+#include "dScMgSingle3DBase_c.h"
+#include "dExtSimpleModel_c.h"
+#include "Vector2.h"
+
+/* One of the 0x20 snow-chunk records at 0xba14 (mSprays), named from
+   SnowSpray_DrawAll/_UpdateAll/_ClearAll. The name is coined. Its empty
+   inline structors are the ROM's own: this TU is the only user, so their
+   single vague-linkage copies sit in its .text, the destructor right after
+   ~dScMgSnowball_c's D0 (0x02125800) and the constructor right after
+   dScMgSnowball_c's C1 (0x0212968c). */
+struct SnowSpray {
+    SnowSpray() {}
+    ~SnowSpray() {}
+
+    Vector3 pos; /* 0x00 position, added to vel each tick; drawn at x >> 12.
+                    y is drawn at (y - z - mScroll.y) >> 12. z is the height
+                    above the course; the chunk dies once it is below 0 while
+                    still falling */
+    Vector3 vel; /* 0x0c; z loses 0x200 a tick (gravity) */
+    s32 life;   /* 0x18 counted down while positive; the chunk dies at 0 */
+    s32 sprite; /* 0x1c sSnowballBitSprites index, SnowSpray_DrawAll */
+    u8 active;  /* 0x20 SnowSpray_DrawAll/_UpdateAll run only live chunks */
+    u8 pad21[3];
+};
+
+typedef char SnowSpray_size_must_be_0x24[sizeof(SnowSpray) == 0x24 ? 1 : -1];
+
+/* One of the 50 snow bits at 0xbe94 (mBits). Trivial: neither structor
+   touches the array, Bit_InitAll seeds every field. */
+struct dScMgSnowball_bit {
+    s32 x;          /* 0x00 Bit_DrawAll draws at x >> 12; the drift states add vx */
+    s32 y;          /* 0x04 drawn at (y - mScroll.y) >> 12; Bit_UpdateAll respawns
+                       the bit above the view once that reaches 0xc8 */
+    s32 vx;         /* 0x08 BitA/BitB drift states ramp it, _StateDriftStop
+                       decays it to 0, _StatePause zeroes it */
+    s32 vy;         /* 0x0c added to y each drift tick; Bit_StateFallSpeedUp
+                       ramps it to fallSpeed, _StateFallSlowDown back to 0x100 */
+    s32 fallSpeed;  /* 0x10 Bit_StateFallStart picks it (0x300 + random) */
+    u16 holdTimer;  /* 0x14 the drift states count it down before steering;
+                       BitA/BitB_StatePause wait it out, then re-arm it */
+    u16 driftTimer; /* 0x16 counts down while drifting; at 0 the drift state
+                       goes to 3 (_StateDriftStop) */
+    u16 fallTimer;  /* 0x18 Bit_StateFallStart arms it; _StateFallSpeedUp and
+                       _StateFallSlowDown count it down */
+    u8 active;      /* 0x1a Bit_UpdateAll runs only active bits; Bit_InitAll
+                       sets it */
+    u8 kind;        /* 0x1b sSnowballBitKindTable index; Bit_PickKind sets it */
+    u8 driftState;  /* 0x1c sSnowballBitAStateTable / sSnowballBitBStateTable
+                       index (Bit_RunKindA, Bit_RunKindB) */
+    u8 fallState;   /* 0x1d sSnowballBitStateTable index (Bit_RunKindA); the
+                       fall states step it 0 -> 1 -> 2 -> 0 */
+    u8 visible;     /* 0x1e Bit_DrawAll draws only with it set; Bit_InitAll sets it */
+    u8 spriteA;     /* 0x1f sSnowballBitSprites index, Mg_RenderSubSpriteMtx */
+    u8 spriteB;     /* 0x20 sSnowballBitSprites index, DrawOamSprite; Bit_InitAll
+                       picks it 1..4 entries past spriteA, mod 5 */
+    u8 pad21[3];
+};
+
+typedef char dScMgSnowball_bit_size_must_be_0x24[sizeof(dScMgSnowball_bit) == 0x24 ? 1 : -1];
+
+struct dScMgSnowball_c : dScMgSingle3DBase_c {
+    dScMgSnowball_c();
+    virtual ~dScMgSnowball_c();
+
+    /* --- this class's own vtable slots, named from the table ---
+       Re-overrides of slots fBase_c already owns, NOT new virtuals: the
+       table stays the base's width and no field moves. Declared AFTER the
+       destructor so the destructor is still the first virtual declared. */
+    virtual s32 InitResources();     /* slot 0 -- ov006 0x02129268 */
+    virtual s32 CleanupResources();  /* slot 3 -- ov006 0x021291f8 */
+    virtual s32 Behavior();          /* slot 6 -- ov006 0x021283a4 */
+    virtual s32 Render();            /* slot 9 -- ov006 0x02127d10 */
+    virtual void StartRound(int arg);               /* slot 18 */
+    virtual int  OnGraphCallback0();                        /* slot 23 */
+    virtual int  OnGraphCallback2();                           /* slot 24 */
+    virtual int  OnGraphCallback3();                           /* slot 25 */
+
+    /* scene helpers */
+    void SnowSpray_DrawAll();   /* render live mSprays chunks */
+    void SnowSpray_UpdateAll(); /* step live mSprays chunks */
+    void SnowSpray_ClearAll();  /* clear the mSprays chunk records */
+    int  IsInWater(int *point); /* point vs walkable corridor */
+    int  HitsBreakable(int *point); /* point vs pickup row */
+    int  HitsWall(int *point); /* point vs solid tile ring */
+    void UpdateSnowball();           /* collision ring probes + push-out */
+    void UpdateCamera();
+    void RedrawCourse();           /* per-tick flag/sound bookkeeping */
+    void DrawCourseColumn(int col, int flag); /* tile flag at (x,z) */
+    void BuildCourse();           /* generate the course tilemap */
+    void ResetScene();           /* seed the course + sprite tables */
+
+    /* mBits records: the 50 on-course objects, dispatched by the four
+       sinit-built PMF tables at sSnowballBitStateTable/38/50/70 */
+    void Bit_DrawAll();                   /* render live mBits records */
+    void Bit_StateFallSlowDown(int idx);  /* table 02143020 entry 2: cooldown tick */
+    void Bit_StateFallSpeedUp(int idx);   /* table 02143020 entry 1 */
+    void Bit_StateFallStart(int i);       /* table 02143020 entry 0 */
+    void BitA_StateDriftStop(int idx);    /* table 02143070 entry 3 */
+    void BitA_StateDriftLeft(int i);      /* table 02143070 entry 2 */
+    void BitA_StateDriftRight(int index); /* table 02143070 entry 1 */
+    void BitA_StatePause(int i);          /* table 02143070 entry 0 */
+    void Bit_RunKindA(int i);      /* table 02143038 entry 2: dispatches 02143070 + 02143020 on elem i */
+    void BitB_StateDriftStop(int i);      /* table 02143050 entry 3 */
+    void BitB_StateDriftLeft(int idx);    /* table 02143050 entry 2 */
+    void BitB_StateDriftRight(int index); /* table 02143050 entry 1 */
+    void BitB_StatePause(int idx);        /* table 02143050 entry 0 */
+    void Bit_RunKindB(int idx);    /* table 02143038 entry 1: dispatches 02143050 on state */
+    void Bit_PickKind(int idx);    /* table 02143038 entry 0 */
+    void Bit_UpdateAll();          /* walk mBits, dispatch table 02143038 */
+    void Bit_InitAll();            /* reset the mBits records */
+
+    /* 0x4f38 -- the generated course, 0x10 lanes of 0x2e0 rows. The stride
+       is the lane's: BuildCourse writes every tile as
+       `this + 0x4f38 + lane * 0x5c0 + row * 2`, so the lane index carries
+       0x5c0 = 0x2e0 * sizeof(u16) and the row index the halfword. 0x10 lanes
+       times 0x5c0 is 0x5c00, which closes exactly on mPos. */
+    u16 mTileMap[0x10][0x2e0]; /* 0x4f38 */
+    Vector2 mPos;              /* 0xab38 -- fx32 world position of the ball */
+    Vector2 mPrevPos;          /* 0xab40 -- Behavior's copy of mPos at tick start */
+    Vector2 mDrawPos;          /* 0xab48 -- where Render puts the ball sprite */
+    Vector2 mSoundPos;         /* 0xab50 -- position of the last roll sound; a new
+                                   one fires every 0x30000 of travel */
+    s32 mUphillDebt;        /* 0xab58 -- Behavior adds every tick's backwards
+                                (+Y) travel here and pays it off from later
+                                downhill travel; only while it is 0 does the
+                                downhill travel grow mBallSize (by 1/128) */
+    s32 mGoalCenterX;       /* 0xab5c -- BuildCourse clears it, then
+                                writes the generated corridor's centre lane in
+                                fx32 on the row before the goal */
+    Vector2 mVel;           /* 0xab60 -- fx32, length capped at 0x8000 */
+    Vector2 mScroll;        /* 0xab68 -- subtracted from every world position to
+                                draw; y is mPos.y - 0x190000, clamped, and
+                                drives all four BG offsets */
+    Vector2 mTouch;         /* 0xab70 -- last stylus sample */
+    s16 mRollAngle;         /* 0xab78 -- += speed * 0x2710 / mBallSize */
+    s16 mAngleY;            /* 0xab7a -- UpdateCamera's Y rotation of
+                                the ball, after Z (mHeadingAngle) and X
+                                (mRollAngle); ResetScene zeroes it */
+    s16 mHeadingAngle;      /* 0xab7c -- atan2 of the velocity */
+    s16 mPrevRollAngle;     /* 0xab7e -- Behavior copies 0xab78..0xab7c here */
+    s16 mPrevAngleY;        /* 0xab80 -- Behavior's copy of mAngleY */
+    s16 mPrevHeadingAngle;  /* 0xab82 */
+    Vector3 mSpinAxis;      /* 0xab84 -- seeded (0, 0x1000, 0) */
+    s32   mSpinQuat[4];     /* 0xab90 -- Quaternion_FromVector3 of mSpinAxis */
+    s32 mBallSize;          /* 0xaba0 -- grows with downhill (-Y) travel (see
+                                mUphillDebt), capped 0x37000, shrinks by
+                                0x1000 a tick while melting */
+    dExtSimpleModel_c mModel; /* 0xaba4 -- 0x50, see file banner */
+    BMD_File *mBallBmd;     /* 0xabf4 -- the snowball BMD; InitResources loads it,
+                                slot 3 frees it */
+    u8    mProbeHit[0x20];  /* 0xabf8 -- one flag per 32-step angle probe: set when that probe hit solid or breakable */
+    u8    mProbePush[0x20]; /* 0xac18 -- same probe hit solid; drives the push-out */
+    u8    mProbeWater[0x20];/* 0xac38 -- same probe is inside water */
+    u8    mArray1Active[0x80]; /* 0xac58 -- 1 = this mArray1 slot is live */
+    Vector2 mArray1[0x80];     /* 0xacd8 -- fx32 positions, Render draws them */
+    s32   mArray1Kind[0x80]; /* 0xb0d8 -- 1 picks the 8-frame animated sprite
+                                table, anything else the static one */
+    u8    mArray1Hit[0x80]; /* 0xb2d8 -- HitsBreakable sets it on
+                               contact; Render then offsets the frame by 8 */
+    u8    mArray2Active[0x80]; /* 0xb358 -- 1 = this mArray2 slot is live */
+    s32   mArray2Kind[0x80]; /* 0xb3d8 -- Render switches 0..2 against 3 to
+                                pick the sprite */
+    Vector2 mArray2[0x80];   /* 0xb5d8 -- fx32 positions, as mArray1 */
+    s32   mAnimCounter;     /* 0xb9d8 -- Render bumps it, wraps at 0x20; the
+                                obstacle sprite frame is (n / 4) & 7 */
+    s32   mTimeLeft;        /* 0xb9dc -- frames; Render draws it as
+                                seconds.centiseconds, 0 ends the run */
+    s32   mScore;           /* 0xb9e0 -- +1 a tick while rolling; handed to the
+                                dMeter_c counter Mg_SubmitScore on the crash */
+    u8    mHitBreakable;    /* 0xb9e4 -- a breakable was hit this tick */
+    u8    mAllWater;        /* 0xb9e5 -- every probe was in water */
+    u8    mSoundPending;    /* 0xb9e6 */
+    u8    pad_b9e7[0x1];    /* 0xb9e7 */
+    Vector2 mHitSound;      /* 0xb9e8 -- position of the prop hit; x pans
+                                sound 0x16a */
+    s32 mMeltStarted;       /* 0xb9f0 -- Behavior sets it as it moves to state 4
+                                (water or time out); ResetScene clears it. Not
+                                read in this TU */
+    s32   mState;           /* 0xb9f4 -- 0 count-in, 1 rolling, 2/3 crash,
+                                4 melt, 5 over */
+    u8 mScreensSwapped;     /* 0xb9f8 -- set once mPos.y passes 0xe8000; swaps
+                                which physical screen shows the upper half */
+    u8    pad_b9f9[0x3];    /* 0xb9f9 */
+    s32   mCountdownTimer;  /* 0xb9fc -- 0xf1 down to 0x3c; Render draws the
+                                3-2-1 banner from it */
+    s32 mStartY;            /* 0xba00 -- mPos.y starts here (<< 12) */
+    s32   mGoalY;           /* 0xba04 -- the finish; also the progress bar's
+                                other end */
+    s32 mScrollLimit;       /* 0xba08 -- mScroll.y stops at (n << 16) - 0x1d0000 */
+    s32   mCrashTimer;      /* 0xba0c -- counts up through states 2 and 4 */
+    s32   mEndDelayTimer;   /* 0xba10 -- 0xb4 frames of state 3 */
+    SnowSpray mSprays[0x20];     /* 0xba14 */
+    static const int BIT_NUM = 50;
+    dScMgSnowball_bit mBits[BIT_NUM]; /* 0xbe94 -- 50 * 0x24, see file banner */
+};
+
+typedef char dScMgSnowball_c_size_must_be_0xc59c[sizeof(dScMgSnowball_c) == 0xc59c ? 1 : -1];
+
+#endif

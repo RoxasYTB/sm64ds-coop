@@ -1,0 +1,184 @@
+{
+  "id": "arm9/ExpandingHeapAllocator",
+  "module": "arm9",
+  "source": "src/engine/heap/ExpandingHeapAllocator.cpp",
+  "promoted_source": "src/engine/heap/ExpandingHeapAllocator.cpp",
+  "status": "promoted",
+  "boundary_confidence": "high",
+  "boundary_evidence": "Contiguous .text span 0x0204e084..0x0204e964: NitroSystem's NNS_FND_expheap.c, its public API from NNS_FndGetSizeForMBlockExpHeap down to NNS_FndCreateExpHeapEx followed by its helpers RecycleRegion..GetRegionOfMBlock, exactly the file order of pret's and the Sonic Rush Adventure decomp's copies reversed, with the unused API deadstripped. Left edge begins exactly where NestedHeapIterator's span (NNS_FND_list.c + NNS_FND_heapcommon.c) ends, right edge ends where the frame heap's NNS_FndResizeForMBlockFrmHeap begins.",
+  "sections": [
+    {
+      "name": ".text",
+      "start": "0x0204e084",
+      "end": "0x0204e964"
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "NNS_FndGetSizeForMBlockExpHeap",
+      "address": "0x0204e084",
+      "size": "0x8",
+      "ordinal": 0,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator14SizeofInternalEPv.cpp"
+    },
+    {
+      "symbol": "NNS_FndVisitAllocatedForExpHeap",
+      "address": "0x0204e08c",
+      "size": "0x54",
+      "ordinal": 1,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator13DeallocateAllEPFvPvPS_jEj.cpp"
+    },
+    {
+      "symbol": "NNS_FndGetGroupIDForExpHeap",
+      "address": "0x0204e0e0",
+      "size": "0x8",
+      "ordinal": 2,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator9GetNodeIDEv.cpp"
+    },
+    {
+      "symbol": "NNS_FndSetGroupIDForExpHeap",
+      "address": "0x0204e0e8",
+      "size": "0x10",
+      "ordinal": 3,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator9SetNodeIDEj.cpp"
+    },
+    {
+      "symbol": "NNS_FndGetAllocatableSizeForExpHeapEx",
+      "address": "0x0204e0f8",
+      "size": "0x88",
+      "ordinal": 4,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator18MaxAllocatableSizeEi.cpp"
+    },
+    {
+      "symbol": "NNS_FndGetTotalFreeSizeForExpHeap",
+      "address": "0x0204e180",
+      "size": "0x28",
+      "ordinal": 5,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator10MemoryLeftEv.cpp"
+    },
+    {
+      "symbol": "NNS_FndFreeToExpHeap",
+      "address": "0x0204e1a8",
+      "size": "0x40",
+      "ordinal": 6,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator10DeallocateEPv.cpp"
+    },
+    {
+      "symbol": "NNS_FndResizeForMBlockExpHeap",
+      "address": "0x0204e1e8",
+      "size": "0x188",
+      "ordinal": 7,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator10ReallocateEPvj.cpp"
+    },
+    {
+      "symbol": "NNS_FndAllocFromExpHeapEx",
+      "address": "0x0204e370",
+      "size": "0x44",
+      "ordinal": 8,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator8AllocateEji.cpp"
+    },
+    {
+      "symbol": "NNS_FndDestroyExpHeap",
+      "address": "0x0204e3b4",
+      "size": "0xc",
+      "ordinal": 9,
+      "legacy_source": "src/_ZN13HeapAllocator7DestroyEv.cpp"
+    },
+    {
+      "symbol": "NNS_FndCreateExpHeapEx",
+      "address": "0x0204e3c0",
+      "size": "0x4c",
+      "ordinal": 10,
+      "legacy_source": "src/_ZN5mHeap6Heap_t28CreateExpandingHeapAllocatorEPvjj.cpp"
+    },
+    {
+      "symbol": "RecycleRegion",
+      "address": "0x0204e40c",
+      "size": "0xf8",
+      "ordinal": 11,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator8FreeNodeEP10MemoryNodePNS0_6TargetE.cpp"
+    },
+    {
+      "symbol": "AllocFromTail",
+      "address": "0x0204e504",
+      "size": "0xc4",
+      "ordinal": 12,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator17AllocateBackwardsEjj.cpp"
+    },
+    {
+      "symbol": "AllocFromHead",
+      "address": "0x0204e5c8",
+      "size": "0xc8",
+      "ordinal": 13,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator16AllocateForwardsEjj.cpp"
+    },
+    {
+      "symbol": "AllocUsedBlockFromFreeBlock",
+      "address": "0x0204e690",
+      "size": "0x198",
+      "ordinal": 14,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator12AllocateNodeEP10MemoryNodeS1_Pvjt.cpp"
+    },
+    {
+      "symbol": "InitExpHeap",
+      "address": "0x0204e828",
+      "size": "0x88",
+      "ordinal": 15,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocatorC1EPvj.cpp"
+    },
+    {
+      "symbol": "InitMBlock",
+      "address": "0x0204e8b0",
+      "size": "0x30",
+      "ordinal": 16,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator10CreateNodeEPN10MemoryNode6TargetEt.cpp"
+    },
+    {
+      "symbol": "InsertMBlock",
+      "address": "0x0204e8e0",
+      "size": "0x30",
+      "ordinal": 17,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator8LinkNodeEP10MemoryNodeS1_S1_.cpp"
+    },
+    {
+      "symbol": "RemoveMBlock",
+      "address": "0x0204e910",
+      "size": "0x28",
+      "ordinal": 18,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator10UnlinkNodeEP10MemoryNodeS1_.cpp"
+    },
+    {
+      "symbol": "GetRegionOfMBlock",
+      "address": "0x0204e938",
+      "size": "0x2c",
+      "ordinal": 19,
+      "legacy_source": "src/_ZN10MemoryNode6TargetC1EPS_.cpp"
+    }
+  ],
+  "data": [],
+  "bss": [],
+  "compiler_only_output": [],
+  "notes": "Folded from twenty legacy shards; source definitions run ROM-descending because mwccarm emits .text in reverse source order. Rewritten as NNS_FND_expheap.c: the coined ExpandingHeapAllocator and MemoryNode classes are retired.",
+  "verification": {
+    "round": "tools/tubuild.py verify -- text-only, whole shadow TU compiled once",
+    "toolchain": "tools/mwccarm/2004/b56/mwccarm.exe",
+    "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+    "object": "build/tu/arm9-ExpandingHeapAllocator/ExpandingHeapAllocator.o (gitignored)",
+    "comparison": "tools/match.py extract_func+compare (bytes/relocs) AND tools/objisolate.py plan() (relocation type/addend) AND tools/reloc_audit.py check_destinations() (relocation target identity)",
+    "functions_matched": 20,
+    "functions_declared": 20,
+    "compilerOnlyOutput": {
+      "requested": [],
+      "deadstripped": [],
+      "data": [],
+      "dataExternalized": []
+    },
+    "criteria": {
+      "every_declared_function_defined": "PASS",
+      "every_declared_function_bytes_match": "PASS",
+      "declared_function_set_equals_defined_function_set": "PASS",
+      "functions_occur_in_expected_order": "PASS",
+      "relocation_destinations_verified": "PASS"
+    }
+  }
+}

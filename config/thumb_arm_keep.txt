@@ -1,0 +1,11 @@
+# COOP_THUMB=1: which source files are compiled as Thumb.
+# "+prefix" = Thumb allowed under it; plain prefix = keep ARM (hot or low-level).
+# Files with inline asm always stay ARM. SDK/runtime/math stay ARM (fast, 32-bit ITCM/IRQ paths).
++src/game/
++src/ui/
++src/unnamed/
++src/engine/sound/
++src/engine/heap/
++src/engine/path/
++src/engine/save/
++src/engine/oam/

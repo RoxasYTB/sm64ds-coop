@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Append the co-op lobby messages to the five western message banks.
+
+Messages 711 (host waiting) and 712 (guest searching) are added after the
+retail 711 entries. Idempotent: the retail bank is read from
+extracted/originals/ (backed up on first run) and rebuilt every time.
+Ids must match COOP_MSG_HOST / COOP_MSG_GUEST in include/coop.h.
+"""
+import pathlib, shutil, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import message_bank as MB
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+DIR = REPO / "extracted/dsd/files/data/message"
+ORIG = REPO / "extracted/originals/data/message"
+
+TEXT = {  # shown in game when the link to the other console is lost
+    "eng": ["Partner disconnected...\nRestart your DS to start\na new game together.",
+            "Host disconnected...\nRestart your DS to start\na new game together."],
+    "frn": ["Ton ami est déconnecté.\nRedémarre ta DS pour\nrelancer une partie.",
+            "L'hôte est déconnecté.\nRedémarre ta DS pour\nrelancer une partie."],
+}
+
+START_Q = {"eng": "Start the game?", "frn": "Lancer la partie ?", "gmn": "Spiel starten?",
+           "itl": "Avviare la partita?", "spn": "Empezar la partida?"}
+
+def main():
+    ORIG.mkdir(parents=True, exist_ok=True)
+    for lang in ["eng", "frn", "gmn", "itl", "spn"]:
+        name = f"msg_data_{lang}.bin"
+        if not (ORIG / name).exists():
+            shutil.copy2(DIR / name, ORIG / name)
+        raw = (ORIG / name).read_bytes()
+        doc = MB.parse_bank(raw, name)
+        msgs = doc["messages"]
+        assert len(msgs) == 711, len(msgs)
+        msgs[680]["text"] = START_Q[lang]  # was "Practice alone?": the lobby's start prompt
+        for t in TEXT.get(lang, TEXT["eng"]):
+            msgs.append({"index": len(msgs), "info_hex": "96000300", "text": t})
+        inf = bytearray.fromhex(doc["inf_header_hex"])
+        inf[8:10] = len(msgs).to_bytes(2, "little")
+        doc["inf_header_hex"] = inf.hex()
+        out = MB.build_bank(doc)
+        back = MB.parse_bank(out, name)["messages"]
+        assert back[680]["text"] == START_Q[lang]
+        assert [m["text"] for m in back[-2:]] == [m["text"] for m in msgs[-2:]], back[-2:]
+        (DIR / name).write_bytes(out)
+        print(name, len(raw), "->", len(out))
+
+main()

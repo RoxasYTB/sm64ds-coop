@@ -1,0 +1,65 @@
+//cpp
+/**
+ * daKpa_c in the Dark World's rickshaw cart (`kuruma`).
+ *
+ * No fields. InitResources / CleanupResources hand this overlay's
+ * model and collision files to daObjKuruma_c's shared ov002 helpers.
+ * InitResourcesFrom loads slot 0 with dExtSimpleModel_c::LoadFile, slot 1 with
+ * dBgW_Kc::LoadFile, slot 2 as CLPS into SetFile. ov043 sinit
+ * constructs those SharedFilePtrs as file IDs 1619 / 1620.
+ *
+ * daObjKm1_Kuruma_c_classInit is reconstructed (RTTI daObjKm1_Kuruma_c,
+ * KM1_KURUMA registry). Retail does not store that spelling.
+ *
+ * data_ov043_02112418 sits between this class's typeinfo and its name.
+ * g_profile_KM1_KURUMA follows the name and precedes the vtable.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_km1_kuruma_AssetId { ASSET_KM1_KURUMA_BMD = 0x0653, ASSET_KM1_KURUMA_KCL = 0x0654 };
+
+#include "daObjKm1_Kuruma_c.h"
+#include "SpawnInfo.h"
+#include "SharedFilePtr.h"
+
+extern daObjKuruma_c::Resources data_ov043_02112418;
+
+/* The CLPS block the record's third word names; it stays overlay data. */
+extern struct CLPS_Block data_ov043_02111b80;
+
+daObjKm1_Kuruma_c *daObjKm1_Kuruma_c_classInit() {
+    return new daObjKm1_Kuruma_c();
+}
+
+extern "C" SpawnInfo<daObjKm1_Kuruma_c> g_profile_KM1_KURUMA = {
+    daObjKm1_Kuruma_c_classInit,
+    0x0088, /* KM1_KURUMA registry id 136 */
+    0x00b1,
+    2,
+    0,
+    0x00200000,
+    0x01000000,
+    0};
+
+s32 daObjKm1_Kuruma_c::InitResources() {
+    return InitResourcesFrom(&data_ov043_02112418);
+}
+
+s32 daObjKm1_Kuruma_c::CleanupResources() {
+    return CleanupResourcesFrom(&data_ov043_02112418);
+}
+
+/* The two resource handles (model file 0x653, collision file 0x654), in the
+ * retail initializer's construction order: mwcc emits
+ * __sinit_d_a_obj_km1_kuruma.cpp from these definitions. No function uses
+ * them directly; the Resources record data_ov043_02112418 points at them. */
+ModelFile gKm1KurumaModelFile(ASSET_KM1_KURUMA_BMD);
+ClsnFile gKm1KurumaCollisionFile(ASSET_KM1_KURUMA_KCL);
+
+/* The resource record both InitResources and CleanupResources hand to the
+   shared ov002 helpers: model handle, collision handle, CLPS block. */
+daObjKuruma_c::Resources data_ov043_02112418 = {
+    &gKm1KurumaModelFile,
+    &gKm1KurumaCollisionFile,
+    &data_ov043_02111b80,
+};

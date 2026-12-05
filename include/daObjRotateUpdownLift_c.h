@@ -1,0 +1,100 @@
+/* class daObjRotateUpdownLift_c : dBgActor_c. Real C++ form.
+ *
+ * Base and size from the factory
+ * daObjRotateUpdownLift_c_classInit_HS_UPDOWN_LIFT:
+ * fBase_c::operator new(936) -- 0x3a8 -- then dBgActor_c::dBgActor_c(), then
+ * stores _ZTV23daObjRotateUpdownLift_c. No intermediate base: one non-base
+ * vtable store, matching the D1 destructor below.
+ *
+ * dBgActor_c ends at 0x320 (include/dBgActor_c.h). Members below that offset
+ * used to be restated here under placeholder names by the AUTO-GENERATED flat
+ * header; they are dActor_c's/dBgActor_c's own storage now (mSpawnParam ->
+ * fBase_c::param1, mActorID -> fBase_c::actorID, unk_074 -> dActor_c::mCamSpacePos,
+ * unk_0b0 -> dActor_c::mFlags), confirmed against include/dActor_c.h and
+ * include/fBase_c.h and updated at every call site.
+ *
+ * SM64DS proves this class as daObjRotateUpdownLift_c through RTTI,
+ * allocation size and vtable identity. The factory and profile spellings
+ * below are reconstructed source-style names -- evidence-bounded proposals,
+ * not recovered SM64DS symbols.
+ *
+ * daObjRotateUpdownLift_c_classInit_HS_UPDOWN_LIFT at 0x02131ba4 (historical
+ * alias RotatingUpDownPlatformUtm_Spawn) allocates 0x3a8 and installs this
+ * class's cartridge vtable. It backs the HS_UPDOWN_LIFT registry profile,
+ * whose descriptor at 0x02134c14 is reconstructed as
+ * g_profile_HS_UPDOWN_LIFT.
+ */
+#ifndef DAOBJROTATEUPDOWNLIFT_C_H
+#define DAOBJROTATEUPDOWNLIFT_C_H
+#include "types.h"
+#include "dBgW_KcMbg.h"
+
+#include "dBgActor_c.h"
+#include "dExtShadowModel_c.h"
+
+/* Three words, one per variant. Copied onto the stack and indexed by
+   mVariant. */
+struct VariantWords {
+    s32 v[3];
+};
+
+struct daObjRotateUpdownLift_c : dBgActor_c {
+    /* Named by the class's own destructor calling dExtShadowModel_c's D1 at +0x320
+       -- a relocation the ROM build checks. Was a u8 marker. */
+    dExtShadowModel_c mShadowModel;    /* 0x320 */
+    /* The drop shadow's matrix: func_ov091_02131160 builds a Y rotation here,
+       stores position >> 3 in its translation row (0x36c..0x374) and hands it
+       to dActor_c::DropShadowScaleXYZ as the Matrix4x3 & after mShadowModel.
+       Was pad_348. */
+    Matrix4x3 mShadowMat;        /* 0x348 */
+    s32 mSoundHandle;            /* 0x378 */
+    s32 mGroundY;            /* 0x37c */
+    s16 mSpawnAngleX;            /* 0x380 */
+    s16 mSpawnAngleY;            /* 0x382 */
+    s16 mSpawnAngleZ;            /* 0x384 */
+    u8  pad_386[0x2];
+    Vector3 mBasePos;              /* 0x388 */
+    u8  mWaypointIndex;            /* 0x394 */
+    u8  mVariant;            /* 0x395 */
+    u8  pad_396[0x2];
+    /* The two UPDOWN_LIFTs the param1 0xffff watcher found within 0xa0000
+       (Behavior): it reads their mIsDead and calls ResetToHome on
+       them, so these are daObjRotateUpdownLift_c pointers. Were s32. */
+    daObjRotateUpdownLift_c *mPlatform0; /* 0x398 */
+    daObjRotateUpdownLift_c *mPlatform1; /* 0x39c */
+    u8  mIsDead;            /* 0x3a0 */
+    u8  pad_3a1[0x1];
+    s16 mPitchBase;            /* 0x3a2 */
+    s16 mPitchStep;            /* 0x3a4 */
+    u8  pad_3a6[0x2];
+
+    /* --- vtable --- */
+    virtual ~daObjRotateUpdownLift_c();
+
+    /* Slot 31, dBgActor_c's own new virtual (include/dBgActor_c.h). Attributed
+       by the vtable: _ZTV23daObjRotateUpdownLift_c carries 0x02131070 at
+       slot 31, matching config/arm9/overlays/ov091/relocs.txt
+       (0x02134cd8 -> 0x02131070). NOT the key function: the destructor above
+       is declared out of line and defined identically in both D1Ev.cpp and
+       D0Ev.cpp, so those two TUs keep emitting the vtable -- checked with
+       objisolate, not assumed. */
+    virtual void Kill();              /* slot 31 */
+
+    int Behavior();
+    int CleanupResources();
+    int InitResources();
+    int Render();
+
+    void ResetToHome();
+    void func_ov091_02131160();
+    void func_ov091_02131340();
+
+    /* Slot 27, dActor_c's combat-callback override (include/dActor_c.h).
+       Attributed by the vtable: 0x02134cc8 -> 0x021310fc
+       (config/arm9/overlays/ov091/relocs.txt). */
+    void OnHitByMegaChar(daPly_c &player); /* slot 27 */
+};
+
+typedef char daObjRotateUpdownLift_c_size_must_be_0x3a8[sizeof(daObjRotateUpdownLift_c) == 0x3a8 ? 1 : -1];
+
+#endif

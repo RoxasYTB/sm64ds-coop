@@ -1,0 +1,94 @@
+    .text       start:0x02113ee0 end:0x0211b524 kind:code align:32
+    .rodata.ent_pat start:0x0211b524 end:0x0211b52c kind:rodata align:1
+    .data.ent_step start:0x0211b52c end:0x0211b534 kind:data align:2
+    .rodata     start:0x0211b534 end:0x0211b5d4 kind:rodata align:4
+    .rodata.entry_langx start:0x0211b5d4 end:0x0211b5e0 kind:rodata align:4
+    .init       start:0x0211b5e0 end:0x0211c5a4 kind:code align:4
+    .ctor       start:0x0211c5a4 end:0x0211c5b0 kind:rodata align:4
+    .data start:0x0211c5c0 end:0x0211c678 kind:data align:32
+    .data.ent_anim start:0x0211c678 end:0x0211c688 kind:data align:4
+    .data.ent_anim2 start:0x0211c688 end:0x0211c698 kind:data align:4
+    .data.gap_vt start:0x0211c698 end:0x0211c6e8 kind:data align:4
+    .data.entry_xbase start:0x0211c6e8 end:0x0211c6ec kind:data align:4
+    .data.entry_course start:0x0211c6ec end:0x0211c6f0 kind:data align:4
+    .data.entry_sprites0 start:0x0211c6f0 end:0x0211c6f8 kind:data align:4
+    .data.entry_sprite_gap0 start:0x0211c6f8 end:0x0211c708 kind:data align:4
+    .data.entry_sprites1 start:0x0211c708 end:0x0211c710 kind:data align:4
+    .data.entry_sprite_gap1 start:0x0211c710 end:0x0211c720 kind:data align:4
+    .data.entry_sprites2 start:0x0211c720 end:0x0211c728 kind:data align:4
+    .data.entry_sprite_gap2 start:0x0211c728 end:0x0211c730 kind:data align:4
+    .data.entry_sprites3 start:0x0211c730 end:0x0211c738 kind:data align:4
+    .data.entry_sprite_gap3 start:0x0211c738 end:0x0211c778 kind:data align:4
+    .data.entry_sprites4 start:0x0211c778 end:0x0211c780 kind:data align:4
+    .data.entry_sprite_gap4 start:0x0211c780 end:0x0211c7c0 kind:data align:4
+    .data.entry_sprites5 start:0x0211c7c0 end:0x0211c7c8 kind:data align:4
+    .data.entry_sprite_gap5 start:0x0211c7c8 end:0x0211c870 kind:data align:4
+    .data.entry_sprites6 start:0x0211c870 end:0x0211c878 kind:data align:4
+    .data.entry_sprite_gap6 start:0x0211c878 end:0x0211c890 kind:data align:4
+    .data.entry_sprites7 start:0x0211c890 end:0x0211c898 kind:data align:4
+    .data.entry_sprite_gap7 start:0x0211c898 end:0x0211c8e0 kind:data align:4
+    .data.entry_meta0 start:0x0211c8e0 end:0x0211c968 kind:data align:4
+    .data.entry_sprite_gap8 start:0x0211c968 end:0x0211ca1c kind:data align:4
+    .data.entry_meta2 start:0x0211ca1c end:0x0211ca4c kind:data align:4
+    .data.entry_gap2 start:0x0211ca4c end:0x0211cac4 kind:data align:4
+    .data.entry_meta3 start:0x0211cac4 end:0x0211cb84 kind:data align:4
+    .data.entry_sprite_gap9 start:0x0211cb84 end:0x0211d084 kind:data align:4
+    .data.entry_sprites11 start:0x0211d084 end:0x0211d0c4 kind:data align:4
+    .data.entry_sprite_gap10 start:0x0211d0c4 end:0x0211d144 kind:data align:4
+    .data.entry_sprites12 start:0x0211d144 end:0x0211d264 kind:data align:4
+    .data.entry_sprite_gap11 start:0x0211d264 end:0x0211d2fc kind:data align:4
+    .data.entry_meta4 start:0x0211d2fc end:0x0211d34c kind:data align:4
+    .data.entry_tail start:0x0211d34c end:0x0211d380 kind:data align:4
+    .bss        start:0x0211d380 end:0x0211d9c0 kind:bss align:32
+src/game/stages/d_ent_obj.cpp:
+    complete
+    .text start:0x02113ee0 end:0x02115ab8
+    .rodata.ent_pat start:0x0211b524 end:0x0211b52c
+    .data.ent_step start:0x0211b52c end:0x0211b534
+    .rodata start:0x0211b534 end:0x0211b5d4
+    .init start:0x0211b5e0 end:0x0211bb00
+    .ctor start:0x0211c5a4 end:0x0211c5a8
+    .data start:0x0211c5c0 end:0x0211c648
+    .data.ent_anim start:0x0211c678 end:0x0211c688
+    .data.ent_anim2 start:0x0211c688 end:0x0211c698
+    .bss start:0x0211d380 end:0x0211d5bc
+
+src/game/stages/d_s_entry.cpp:
+    complete
+    .text start:0x02115ab8 end:0x021165b0
+    .init start:0x0211bb00 end:0x0211c51c
+    .ctor start:0x0211c5a8 end:0x0211c5ac
+    .bss start:0x0211d5c0 end:0x0211d980
+    .data.entry_xbase start:0x0211c6e8 end:0x0211c6ec
+    .data.entry_course start:0x0211c6ec end:0x0211c6f0
+    .rodata.entry_langx start:0x0211b5d4 end:0x0211b5e0
+    .data.entry_sprites0 start:0x211c6f0 end:0x211c6f8
+    .data.entry_sprites1 start:0x211c708 end:0x211c710
+    .data.entry_sprites2 start:0x211c720 end:0x211c728
+    .data.entry_sprites3 start:0x211c730 end:0x211c738
+    .data.entry_sprites4 start:0x211c778 end:0x211c780
+    .data.entry_sprites5 start:0x211c7c0 end:0x211c7c8
+    .data.entry_sprites6 start:0x211c870 end:0x211c878
+    .data.entry_sprites7 start:0x211c890 end:0x211c898
+    .data.entry_meta0 start:0x211c8e0 end:0x211c968
+    .data.entry_meta2 start:0x211ca1c end:0x211ca4c
+    .data.entry_meta3 start:0x211cac4 end:0x211cb84
+    .data.entry_sprites11 start:0x211d084 end:0x211d0c4
+    .data.entry_sprites12 start:0x211d144 end:0x211d264
+    .data.entry_meta4 start:0x211d2fc end:0x211d34c
+
+src/game/stages/d_s_entry_methods.cpp:
+    complete
+    .text start:0x021165b0 end:0x0211a854
+    .data.entry_sprite_gap4 start:0x0211c790 end:0x0211c798
+    .data.entry_sprite_gap8 start:0x0211c968 end:0x0211ca1c
+    .data.entry_gap2 start:0x0211ca64 end:0x0211ca7c
+    .data.entry_sprite_gap9 start:0x0211cb84 end:0x0211cbc4
+
+src/game/stages/d_s_entry_entry.cpp:
+    complete
+    .text start:0x0211a854 end:0x0211b524
+    .init start:0x0211c51c end:0x0211c5a4
+    .ctor start:0x0211c5ac end:0x0211c5b0
+    .data.entry_tail start:0x0211d34c end:0x0211d364
+    .bss start:0x0211d980 end:0x0211d9c0

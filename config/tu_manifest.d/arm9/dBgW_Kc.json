@@ -1,0 +1,674 @@
+{
+  "id": "arm9/dBgW_Kc",
+  "module": "arm9",
+  "source": "src/engine/collision/d_bg_w_kc.cpp",
+  "promoted_source": "src/engine/collision/d_bg_w_kc.cpp",
+  "status": "promoted",
+  "boundary_confidence": "high",
+  "boundary_evidence": [
+    "CONTIGUOUS AND EXHAUSTIVE: 0x020396d8..0x020398fc is covered by exactly 12 config/arm9/symbols.txt function symbols with no gap and no overlap, all carrying `complete` in config/arm9/delinks.txt with a .text section and nothing else.",
+    "CLASS IDENTITY FROM ROM RTTI: _ZTS7dBgW_Kc sits at arm9 0x020993bc, _ZTI7dBgW_Kc at 0x020993c8 and the vtable address point at 0x020993dc, naming the members in this run (destructor triple, both constructor variants, Virtual08, SetFile, UpdateFileOffsets) as one class's. The ITCM half of the class (the DetectClsn triple and the three geometry/surface slots the same vtable points into 0x01ffb0fc..0x01ffd97c) lives in src/engine/collision/d_bg_w_kc_itcm.cpp under module itcm.",
+    "EMISSION ORDER: mwccarm 2004/b56 emits a TU's plain members in reverse source order and each lifecycle group in its fixed order, D2,D0,D1 for the destructor and C1,C2 for the constructor. The ROM holds _ZN7dBgW_KcD2Ev (0x020397fc), D0 (0x0203982c), D1 (0x02039864), then C1 (0x02039894), C2 (0x020398c8) -- exactly that layout from one destructor and one constructor definition at the head of the file.",
+    "HELPERS ARE THIS TU'S OWN: func_020396dc turns a KCL_Tri* into its triangle index off this collider's kclFile->tris and is called only by the class's three DetectClsn overrides; func_02039794/7b8/7dc are the slope-band classify, wall-facing test and near-zero divisor guard the ITCM walk and actor-collision TUs (func_02036acc, dBgCh_Actr) call by raw address -- TU-local workers, not vtable slots.",
+    "NEIGHBOURS ARE OTHER SUBJECTS: below, func_020396d0 (0x020396d0..0x020396d8) belongs to the dBgW base family's own run. Above, dBgW_KcMbg::SetFilterByMoveDir (0x020398fc..) opens derived class dBgW_KcMbg's contiguous run (vtable _ZTV10dBgW_KcMbg at 0x02099434, RTTI _ZTI10dBgW_KcMbg at 0x02099410) -- the same class the promoted d_bg_w_kc_mbg.cpp TU already claims.",
+    "static initializer: __sinit_02074fe4 (.init 0x02074fe4..0x0207501c, .ctor word 0x02086b98) constructs only data_020a0cec, a dBgPc that only dBgW_Kc's ITCM DetectClsn overrides (d_bg_w_kc_itcm.cpp) read. arm9 .init, .ctor and .bss follow .text TU order: the next initializer, 0x0207501c, is d_bg_w_kc_mbg.cpp's, the TU directly above this one (0x020398fc), and its node at 0x020a0d00 directly follows this object. The ITCM half has no .init or .bss of its own, so the main-RAM half of the class owns the object."
+  ],
+  "sections": [
+    {
+      "name": ".text",
+      "start": "0x020396d8",
+      "end": "0x020398fc"
+    },
+    {
+      "name": ".init",
+      "start": "0x02074fe4",
+      "end": "0x0207501c"
+    },
+    {
+      "name": ".ctor",
+      "start": "0x02086b98",
+      "end": "0x02086b9c"
+    },
+    {
+      "name": ".data",
+      "start": "0x020993bc",
+      "end": "0x02099410"
+    },
+    {
+      "name": ".bss",
+      "start": "0x020a0ce0",
+      "end": "0x020a0d00"
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "_ZN7dBgW_Kc9Virtual08Ev",
+      "address": "0x020396d8",
+      "size": "0x00000004",
+      "legacy_source": "src/_ZN7dBgW_Kc9Virtual08Ev.cpp",
+      "ordinal": 0
+    },
+    {
+      "symbol": "_Z13func_020396dcP7dBgW_KcP7KCL_Tri",
+      "address": "0x020396dc",
+      "size": "0x00000014",
+      "legacy_source": "src/func_020396dc.c",
+      "ordinal": 1
+    },
+    {
+      "symbol": "_ZN7dBgW_Kc7SetFileEP8KCL_FileR10CLPS_Block",
+      "address": "0x020396f0",
+      "size": "0x00000070",
+      "legacy_source": "src/_ZN7dBgW_Kc7SetFileEP8KCL_FileR10CLPS_Block.cpp",
+      "ordinal": 2
+    },
+    {
+      "symbol": "_ZN7dBgW_Kc17UpdateFileOffsetsER8KCL_File",
+      "address": "0x02039760",
+      "size": "0x00000034",
+      "legacy_source": "src/_ZN7dBgW_Kc17UpdateFileOffsetsER8KCL_File.cpp",
+      "ordinal": 3
+    },
+    {
+      "symbol": "_ZN7dBgW_Kc15ClassifyNormalYEi",
+      "address": "0x02039794",
+      "size": "0x00000024",
+      "legacy_source": "src/func_02039794.c",
+      "ordinal": 4
+    },
+    {
+      "symbol": "_ZN7dBgW_Kc12IsWallNormalEi",
+      "address": "0x020397b8",
+      "size": "0x00000024",
+      "legacy_source": "src/func_020397b8.c",
+      "ordinal": 5
+    },
+    {
+      "symbol": "_ZN7dBgW_Kc17IsNearZeroDivisorEi",
+      "address": "0x020397dc",
+      "size": "0x00000020",
+      "legacy_source": "src/func_020397dc.c",
+      "ordinal": 6
+    },
+    {
+      "symbol": "_ZN7dBgW_KcD2Ev",
+      "address": "0x020397fc",
+      "size": "0x00000030",
+      "legacy_source": "src/_ZN7dBgW_KcD2Ev.cpp",
+      "ordinal": 7
+    },
+    {
+      "symbol": "_ZN7dBgW_KcD0Ev",
+      "address": "0x0203982c",
+      "size": "0x00000038",
+      "legacy_source": "src/_ZN7dBgW_KcD0Ev.cpp",
+      "ordinal": 8
+    },
+    {
+      "symbol": "_ZN7dBgW_KcD1Ev",
+      "address": "0x02039864",
+      "size": "0x00000030",
+      "legacy_source": "src/_ZN7dBgW_KcD1Ev.cpp",
+      "ordinal": 9
+    },
+    {
+      "symbol": "_ZN7dBgW_KcC1Ev",
+      "address": "0x02039894",
+      "size": "0x00000034",
+      "legacy_source": "src/_ZN7dBgW_KcC1Ev.cpp",
+      "ordinal": 10
+    },
+    {
+      "symbol": "_ZN7dBgW_KcC2Ev",
+      "address": "0x020398c8",
+      "size": "0x00000034",
+      "legacy_source": "src/_ZN7dBgW_KcC2Ev.cpp",
+      "ordinal": 11
+    }
+  ],
+  "data": [
+    {
+      "symbol": "_ZTS7dBgW_Kc",
+      "address": "0x020993bc",
+      "size": "0x9",
+      "evidence": "compiler-emitted type-name string 7dBgW_Kc; the class spelling is already in the collision headers"
+    },
+    {
+      "symbol": "_ZTI7dBgW_Kc",
+      "address": "0x020993c8",
+      "size": "0xc",
+      "evidence": "compiler-emitted __si_class_type_info for dBgW_Kc: kind word to the si-class vtable, name word to _ZTS7dBgW_Kc, base word to _ZTI4dBgW"
+    },
+    {
+      "symbol": "_ZTV7dBgW_Kc",
+      "address": "0x020993dc",
+      "emitted_storage_address": "0x020993d4",
+      "address_point_bias": "0x8",
+      "size": "0x3c",
+      "evidence": "compiler storage includes the two-word ABI preamble at 0x020993d4; the public address point is eight bytes later. Thirteen slots: D1, D0, Virtual08, the six ITCM geometry overrides, then the four unoverridden dBgW tail slots"
+    }
+  ],
+  "bss": [
+    {
+      "symbol": "data_020a0ce0",
+      "address": "0x020a0ce0",
+      "size": "0xc",
+      "evidence": "compiler-generated destructor-registration node for data_020a0cec (mwcc emits it as @101); retail __sinit_02074fe4 passes it as the third __register_global_object argument",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "data_020a0cec",
+      "address": "0x020a0cec",
+      "size": "0x14",
+      "evidence": "the namespace-scope dBgPc surface record (sizeof 0x14); retail __sinit_02074fe4 calls _ZN5dBgPcC1Ev on it and registers _ZN5dBgPcD1Ev. Every reader is a dBgW_Kc DetectClsn override in the ITCM half of this class (d_bg_w_kc_itcm.cpp). The next .bss, 0x020a0d00, is d_bg_w_kc_mbg.cpp's registration node.",
+      "binding": "STB_GLOBAL"
+    }
+  ],
+  "notes": [
+    "Cartridge RTTI names the class dBgW_Kc (_ZTS7dBgW_Kc at arm9 0x020993bc, _ZTI at 0x020993c8, vtable address point at 0x020993dc). The licensed run is .text 0x020396d8..0x020398fc (12 functions): the Virtual08 stub, the prism-index helper, SetFile, UpdateFileOffsets, the three slope/divisor guards and the five lifecycle variants -- one TU the way the original engine file was almost certainly shaped.",
+    "Deferred codegen emits D2,D0,D1 for the destructor and C1,C2 for the constructor in that fixed order, and plain members in reverse source order, so the promoted file defines ctor and dtor first and then walks the ROM run backwards. All five lifecycle variants are cartridge-retained here: derived classes dBgW_KcMbg and dBgW_KcMbgSclY construct through C2/D2.",
+    "func_020396dc keeps its func_ name: a free worker the class's own ITCM overrides call by raw address, not a vtable slot. The three normal-Y/divisor guards at 0x02039794..0x020397dc are now the static KCL predicates ClassifyNormalY, IsWallNormal and IsNearZeroDivisor.",
+    "The DetectClsn triple, the GetNormal/GetTriangleOrigin/GetSurfaceInfo slots and the GetUnkOctreeY/GetOctreeOriginY const members are ITCM-resident (0x01ffb07c..0x01ffd97c) and live in the sibling TU src/engine/collision/d_bg_w_kc_itcm.cpp under config/arm9/itcm/ -- the same class, split the way the cartridge splits it.",
+    "Static initializer folded: data_020a0cec, the dBgPc the ITCM DetectClsn overrides fill per triangle, is now defined in this TU (it was built by the handwritten src/unnamed/arm9/0207/__sinit_02074fe4.c and declared only in d_bg_w_kc_itcm.cpp). mwcc emits __sinit_d_bg_w_kc.cpp, its .ctor word and the registration node; all of it plus the object's .bss is byte- and relocation-identical to retail. The node is renamed from the emitted @101 back to its configured data_020a0ce0, because every @NNN this file can emit is already defined in another module.",
+    "Collision property member calls replace local helper declarations. Reconciled 1 compiler-local source identities after complete before/after objects proved equal allocated payloads/types/flags/sizes/alignments, symbol attributes/order and relocation destinations (21 sections, 43 relocations). Retail destination identities are unchanged; see notes/collision-readability-1027.md.",
+    "INTACT-OBJECT .data 0x020993bc..0x02099410 is this key function own RTTI: _ZTS (0x9), _ZTI (0xc, si-class, base _ZTI4dBgW), and _ZTV (public 0x020993dc, storage 0x020993d4, bias 8, size 0x3c). The dBgW base records stay canonical-import at 0x02099370 and 0x02099378."
+  ],
+  "compiler_only_output": [
+    {
+      "symbol": "_ZN7Vector3D1Ev",
+      "disposition": "deadstrip-duplicate",
+      "canonical_module": "arm9",
+      "canonical_address": "0x020072c0",
+      "reason": "Vague-linkage copy of Vector3's empty destructor: dBgW_Kc's upAxis member is the game's Vector3, so the constructor and destructor variants defined here odr-use Vector3's inline lifecycle and mwccarm re-emits its D1. The cartridge keeps one copy at arm9:0x020072c0, kind:function(arm,size=0x4); rombuild compares this body against those bytes before discarding the duplicate."
+    }
+  ],
+  "verification": {
+    "round": "tools/tubuild.py verify -- text-only, whole shadow TU compiled once",
+    "toolchain": "tools/mwccarm/2004/b56/mwccarm.exe",
+    "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+    "object": "build/tu/arm9-dBgW_Kc/dBgW_Kc.o (gitignored)",
+    "comparison": "tools/match.py extract_func+compare (bytes/relocs) AND tools/objisolate.py plan() (relocation type/addend) AND tools/reloc_audit.py check_destinations() (relocation target identity)",
+    "functions_matched": 12,
+    "functions_declared": 12,
+    "compilerOnlyOutput": {
+      "requested": [],
+      "deadstripped": [],
+      "droppedSections": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "data": [
+        "_ZTV7dBgW_Kc",
+        "_ZTI7dBgW_Kc",
+        "_ZTS7dBgW_Kc",
+        "_ZTI4dBgW",
+        "_ZTS4dBgW"
+      ],
+      "dataExternalized": [
+        "_ZTI4dBgW",
+        "_ZTI7dBgW_Kc",
+        "_ZTS4dBgW",
+        "_ZTS7dBgW_Kc",
+        "_ZTV7dBgW_Kc"
+      ]
+    },
+    "criteria": {
+      "every_declared_function_defined": "PASS",
+      "every_declared_function_bytes_match": "PASS",
+      "declared_function_set_equals_defined_function_set": "PASS",
+      "functions_occur_in_expected_order": "PASS",
+      "relocation_destinations_verified": "PASS"
+    },
+    "linkcheck": {
+      "round": "tools/tubuild.py linkcheck -- scratch dsd delink+lcf, whole-tree mwccarm, mwldarm link, linked-range and module byte comparison, dsd check symbols --fail, full ROM build",
+      "result": "scratch-data-verified",
+      "scratch": "build/tu/arm9-dBgW_Kc/link (gitignored)",
+      "phases": {
+        "delink": true,
+        "lcf": true,
+        "compile": true,
+        "link": true,
+        "checkModules": true,
+        "checkSymbols": true,
+        "rom": true
+      },
+      "tuRange": {
+        "start": "0x020396d8",
+        "end": "0x020398fc",
+        "differingBytes": 0,
+        "firstDiff": null
+      },
+      "tuRanges": [
+        {
+          "section": ".text",
+          "start": "0x020396d8",
+          "end": "0x020398fc",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".init",
+          "start": "0x02074fe4",
+          "end": "0x0207501c",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".ctor",
+          "start": "0x02086b98",
+          "end": "0x02086b9c",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".data",
+          "start": "0x020993bc",
+          "end": "0x02099410",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".bss",
+          "start": "0x020a0ce0",
+          "end": "0x020a0d00",
+          "comparison": "NOBITS -- symbol/module gates"
+        }
+      ],
+      "objectAudit": {
+        "counts": {
+          "LICENSED": 19
+        },
+        "emittedTextOrderIsRomAscending": true,
+        "nonLicensedSymbols": [],
+        "unlicensedSections": []
+      },
+      "nontextSectionOrder": {
+        "groups": [
+          {
+            "section": ".init",
+            "original": [
+              36
+            ],
+            "desired": [
+              36
+            ]
+          },
+          {
+            "section": ".ctor",
+            "original": [
+              34
+            ],
+            "desired": [
+              34
+            ]
+          },
+          {
+            "section": ".data",
+            "original": [
+              8,
+              10,
+              13
+            ],
+            "desired": [
+              8,
+              10,
+              13
+            ]
+          },
+          {
+            "section": ".bss",
+            "original": [
+              9,
+              12
+            ],
+            "desired": [
+              9,
+              12
+            ]
+          }
+        ],
+        "objisolate": null,
+        "errors": null
+      },
+      "linkedStorageAliases": null,
+      "symbolCheckNewVsBaseline": [],
+      "symbolCheckErrors": [],
+      "symbolCheckBaselineErrors": [],
+      "moduleSetSha256": "f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b",
+      "rom": {
+        "bytes": 16777216,
+        "sha256": "d1506e90efae5e2d2cf119926a4ac2a291bd5ca78349d09d5024e1a918c478e8",
+        "matchesStockRom": true
+      },
+      "linkerOutput": null
+    }
+  },
+  "production_mode": "intact-object",
+  "init": [
+    {
+      "symbol": "__sinit_d_bg_w_kc.cpp",
+      "address": "0x02074fe4",
+      "size": "0x38",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated static initializer for data_020a0cec is raw-byte-identical to retail __sinit_02074fe4 (0x38: ctor call, one registration, three pool words)"
+    }
+  ],
+  "ctor": [
+    {
+      "symbol": ".p__sinit_d_bg_w_kc.cpp",
+      "address": "0x02086b98",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated constructor-table word relocates to the owned initializer exactly as retail"
+    }
+  ],
+  "undefined_symbol_aliases": [],
+  "symbol_binding_rewrites": [
+    {
+      "symbol": "__sinit_d_bg_w_kc.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the TU initializer local; DSD requires a configured global relocation destination at the same exact address"
+    },
+    {
+      "symbol": ".p__sinit_d_bg_w_kc.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the ctor-table object local; DSD exposes owned symbols globally and cannot encode a local symbols.txt entry"
+    },
+    {
+      "symbol": "data_020a0ce0",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local destructor-registration node is a configured initializer relocation destination at 0x020a0ce0"
+    }
+  ],
+  "defined_symbol_renames": [
+    {
+      "from": "@96",
+      "to": "data_020a0ce0",
+      "evidence": "compiler temp: the destructor-registration node for data_020a0cec. mwcc numbers it @101 here, and every source position in this file gives a number another module already defines (@101 ov095, @147 ov025, and so on), so it keeps its existing configured address name Re-keyed from @102 to @90 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @90 to @96 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    }
+  ],
+  "relocations": [
+    {
+      "section": ".init",
+      "source": "0x02074ff0",
+      "type": "R_ARM_PC24",
+      "kind": "arm_call",
+      "symbol": "_ZN5dBgPcC1Ev",
+      "addend": -8,
+      "target_module": "arm9",
+      "target_address": "0x02037eec"
+    },
+    {
+      "section": ".init",
+      "source": "0x02075000",
+      "type": "R_ARM_PC24",
+      "kind": "arm_call",
+      "symbol": "__register_global_object",
+      "addend": -8,
+      "target_module": "arm9",
+      "target_address": "0x020731dc"
+    },
+    {
+      "section": ".init",
+      "source": "0x02075010",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020a0cec",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020a0cec"
+    },
+    {
+      "section": ".init",
+      "source": "0x02075014",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5dBgPcD1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02037ee8"
+    },
+    {
+      "section": ".init",
+      "source": "0x02075018",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020a0ce0",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020a0ce0"
+    },
+    {
+      "section": ".ctor",
+      "source": "0x02086b98",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__sinit_d_bg_w_kc.cpp",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02074fe4"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993c8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTVN3abi20__si_class_type_infoE",
+      "addend": 8,
+      "target_module": "arm9",
+      "target_address": "0x0209a764"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993cc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTS7dBgW_Kc",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020993bc"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993d0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTI4dBgW",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02099378"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993d8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTI7dBgW_Kc",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020993c8"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993dc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_KcD1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02039864"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993e0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_KcD0Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203982c"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993e4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_Kc9Virtual08Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020396d8"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993e8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_Kc14GetSurfaceInfoEsR11SurfaceInfo",
+      "addend": 0,
+      "target_module": "itcm",
+      "target_address": "0x01ffd920"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993ec",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_Kc9GetNormalEsR7Vector3",
+      "addend": 0,
+      "target_module": "itcm",
+      "target_address": "0x01ffd8d8"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993f0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_Kc17GetTriangleOriginEsR7Vector3",
+      "addend": 0,
+      "target_module": "itcm",
+      "target_address": "0x01ffd890"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993f4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd",
+      "addend": 0,
+      "target_module": "itcm",
+      "target_address": "0x01ffd3f8"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993f8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_Kc10DetectClsnER9dBgCh_Lin",
+      "addend": 0,
+      "target_module": "itcm",
+      "target_address": "0x01ffb0fc"
+    },
+    {
+      "section": ".data",
+      "source": "0x020993fc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7dBgW_Kc10DetectClsnER12dBgCh_SphCrr",
+      "addend": 0,
+      "target_module": "itcm",
+      "target_address": "0x01ffb830"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099400",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN4dBgW10BeforeClsnER5dBgPiP8dActor_cR7Vector3P10Vector3_16S7_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02039438"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099404",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN4dBgW12TransformPosERK7Vector3RS0_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02039430"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099408",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN4dBgW14GetAngularVelYEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02039428"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209940c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN4dBgW11GetVelocityER7Vector3",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203940c"
+    }
+  ],
+  "externalized_output": [
+    {
+      "symbol": "_ZTS4dBgW",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0x6",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02099370",
+      "reason": "inherited vague-linkage RTTI copy; canonical definition is the dBgW record at arm9:0x02099370",
+      "relocations": []
+    },
+    {
+      "symbol": "_ZTI4dBgW",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0x8",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02099378",
+      "reason": "inherited vague-linkage RTTI copy, the primary base record; canonical definition is arm9:0x02099378",
+      "relocations": [
+        {
+          "offset": 0,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTVN3abi17__class_type_infoE",
+          "addend": 8,
+          "target_module": "arm9",
+          "target_address": "0x0209a774"
+        },
+        {
+          "offset": 4,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTS4dBgW",
+          "addend": 0,
+          "target_module": "arm9",
+          "target_address": "0x02099370"
+        }
+      ]
+    }
+  ]
+}

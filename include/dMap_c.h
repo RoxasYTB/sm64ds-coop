@@ -1,0 +1,115 @@
+#ifndef DMAP_C_H
+#define DMAP_C_H
+
+#include "types.h"
+#include "dBase_c.h"
+
+/* Derives from dBase_c: the destructor stores this class's vtable, then the
+ * base's, then destroys whatever the base owns before chaining further up.
+ * Everything this header used to restate below 0x50 belonged to the
+ * chain above and is inherited now.
+ *
+ * SIZE IS THE OBSERVED FIELD SPAN, rounded up. It guards this declaration; it
+ * is not independent evidence about the ROM.
+ */
+
+struct dMap_c : dBase_c {
+    /* The BG's 2x2 affine matrix, in the order the hardware wants it:
+       Behavior fills A and B from the sin/cos table FX_SinCosTable_ scaled by
+       mInvScale, then sets C = -B and D = A -- a rotate-and-scale -- and hands
+       &mBgMatrixA to UpdateMinimap as the four-word block. Seeded 1,0,0,1 in
+       fx32 by InitResources. D was called mPosX, which the `mBgMatrixD =
+       mBgMatrixA` in Behavior makes untenable. */
+    s32 mBgMatrixA;                      /* 0x050 */
+    s32 mBgMatrixB;                      /* 0x054 */
+    s32 mBgMatrixC;                      /* 0x058 */
+    s32 mBgMatrixD;                        /* 0x05c */
+    s32 mMapCenterX;                      /* 0x060 */
+    s32 mMapCenterY;                      /* 0x064 */
+    u8  pad_068[0x8];
+    s32 mPlayerIconX[4];                   /* 0x070 */
+    s32 mPlayerIconY[4];                   /* 0x080 */
+    /* Write-only: InitResources zeroes these four words and nothing in the
+       class reads them, so no role can be named from the code. */
+    s32 unk_090;                        /* 0x090 */
+    s32 unk_094;                        /* 0x094 */
+    s32 unk_098;                        /* 0x098 */
+    s32 unk_09c;                        /* 0x09c */
+    s32 mStarIconX[12];                 /* 0x0a0 */
+    s32 mStarIconY[12];                 /* 0x0d0 */
+    s32 mCapIconX[9];                   /* 0x100 */
+    s32 mCapIconY[9];                   /* 0x124 */
+    u8  pad_148[0x30];
+    s32 mStarKeyIconX;                      /* 0x178 */
+    s32 mStarKeyIconY;                      /* 0x17c */
+    s32 mSpikeBombIconX[8];                   /* 0x180 */
+    s32 mSpikeBombIconY[8];                   /* 0x1a0 */
+    u8  pad_1c0[0x14];
+    s32 mScale;                      /* 0x1d4 */
+    s32 mMapWidth;                      /* 0x1d8 */
+    s32 mMapCenterOffset;                      /* 0x1dc */
+    /* Where the level wants its map centred, in world coordinates. A per-level
+       constant: InitResources picks 0x258000/0/0x64000 for one level group,
+       -0x2bc000/0/-0x2bc000 for another and zero otherwise, and nothing else
+       writes it. Behavior copies it into mMapCenterWorld each frame. */
+    Vector3 mMapOrigin; /* 0x1e0 */
+    /* Write-only, like unk_090..unk_09c: InitResources zeroes it. */
+    s32 unk_1ec;                      /* 0x1ec */
+    s32 mCurrentScale;                      /* 0x1f0 */
+    /* The map centre actually used this frame, in world coordinates. Behavior
+       seeds it from mMapOrigin, converts the player's position through
+       dMap_c::GetPosOnMinimap, clamps the icon inside the visible window,
+       converts back with dMap_c::GetPosFromMinimapPos and adds the difference
+       here -- so the map scrolls only as far as it must to keep the player on
+       screen. Every icon on the map is projected relative to it. */
+    Vector3 mMapCenterWorld; /* 0x1f4 */
+    /* The direction arrow's 2x2 OAM matrix, same four-word shape as
+       mBgMatrix*: Render fills A and B from FX_SinCosTable_ scaled by
+       mArrowScale and sets C = -B, D = A, in both the VS and single-player
+       branches, immediately before drawing OAM::MM_ARROW. */
+    s32 mArrowMatrixA;                      /* 0x200 */
+    s32 mArrowMatrixB;                      /* 0x204 */
+    s32 mArrowMatrixC;                      /* 0x208 */
+    s32 mArrowMatrixD;                      /* 0x20c */
+    s32 mArrowScale;                      /* 0x210 */
+    s32 mTargetInvScale;                      /* 0x214 */
+    s32 mInvScale;                      /* 0x218 */
+    s16 mAngle;                         /* 0x21c -- map rotation, an s16 angle */
+    s8 mPlayerMapIDs[4];                    /* 0x21e */
+    s8 mStarMapIDs[12];                   /* 0x222 */
+    /* Per-star animation cursor. Render advances entry i by gFrameStep,
+       wraps it at 12, and uses `% 12 > 4` to pick between the two frames of a
+       star marker; it is reset to 0 for any star not on the current map. Was
+       flat padding. */
+    u8 mStarIconAnimFrame[12];             /* 0x22e */
+    s8 mCapMapIDs[9];                    /* 0x23a */
+    u8  pad_243[0x5];
+    s8 mStarKeyMapID;                       /* 0x248 */
+    s8 mSpikeBombMapIDs[8];                    /* 0x249 */
+    u8 mArrowType;                       /* 0x251 */
+    u8  pad_252[0x2];
+    u8 mTouchCircleTimer;                       /* 0x254 */
+    u8 mInIntroCutscene;                       /* 0x255 */
+    /* Render increments it, wraps it at 5 and draws the star key's first
+       frame while it is under 2 -- a blink. The header did not reach this far;
+       Render's own shadow of the class did. */
+    u8 mStarKeyBlinkTimer;                     /* 0x256 */
+
+    /* --- vtable --- */
+    virtual ~dMap_c();
+
+    int Behavior();
+    static void FixTHIPaintingRoomPos(Vector3 & v_);
+    static void UpdateLevelSpecific();
+    /* Types only. A named parameter here renumbers @NNN in every consumer. */
+    static void GetPosOnMinimap(Vector3 *, Vector3 *, fx32, short, Vector3 *);
+    static void GetPosFromMinimapPos(Vector3 &, Vector3 &, fx32, short, Vector3 &);
+    int InitResources();
+    int Render();
+    s32 CleanupResources();
+    void OnPendingDestroy();
+};
+
+typedef char Minimap_size_must_be_0x258[sizeof(dMap_c) == 0x258 ? 1 : -1];
+
+#endif /* DMAP_C_H */

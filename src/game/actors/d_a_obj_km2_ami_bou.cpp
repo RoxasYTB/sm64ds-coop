@@ -1,0 +1,95 @@
+//cpp
+/* What stays:
+ * - data_ov045_02112510 is the CLPS block, outside this TU. The KCL
+ *   and BMD handles are the file-scope objects at the bottom.
+ * - The destructor stays inline so D1 stays above D0.
+ *
+ * daObjKm2_Ami_Bou_c, the Fire Sea net pole. It bobs on the sine
+ * table. param1 other than 0xffff drops the spawn Y by 300 and bobs
+ * up by 7; otherwise it bobs down by 3. classInit is the KM2_AMI_BOU
+ * factory. This TU owns g_profile_KM2_AMI_BOU.
+ */
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_km2_ami_bou_AssetId { ASSET_KM2_AMI_BOU_BMD = 0x065d, ASSET_KM2_AMI_BOU_KCL = 0x065e };
+
+#include "daObjKm2_Ami_Bou_c.h"
+#include "SpawnInfo.h"
+#include "SharedFilePtr.h"
+#include "nitro/fx/fx.h"
+#include "nitro/fx/fx_trig.h"
+
+enum {
+    kUnsetParam = 0xffff,
+    kLoweredY = 0x12c000, /* 300.0 */
+    kRiseAmp = 0x7000,    /* 7.0 */
+    kFallAmp = 0x3000,    /* 3.0 */
+    kPhaseStep = 0x100,
+    kMeshScale = 0x199,
+    kCylinderRadius = 0x35555,
+    kCylinderHeight = 0x258000, /* 600.0 */
+    kClsnFlags = 0x0280000c,
+    kOnScreenRange = 0x400000 /* 1024.0 */
+};
+
+extern ClsnFile data_ov045_021131a8;  /* KCL */
+extern ModelFile data_ov045_021131b0; /* BMD */
+extern CLPS_Block data_ov045_02112510;
+/* local extern: the shared arm9 sine table has no header. */
+
+daObjKm2_Ami_Bou_c *daObjKm2_Ami_Bou_c_classInit() {
+    return new daObjKm2_Ami_Bou_c();
+}
+
+extern "C" SpawnInfo<daObjKm2_Ami_Bou_c> g_profile_KM2_AMI_BOU = {
+    daObjKm2_Ami_Bou_c_classInit,
+    0x008e, /* KM2_AMI_BOU registry id 142 */
+    0x00d5,
+    2,
+    0x00100000,
+    0x00300000,
+    0x01000000,
+    0};
+
+s32 daObjKm2_Ami_Bou_c::InitResources() {
+    mModel.SetFile(dExtSimpleModel_c::LoadFile(data_ov045_021131b0), 1, -1);
+    if (param1 != kUnsetParam)
+        mPos.y -= kLoweredY;
+    UpdateModelPosAndRotY();
+    UpdateClsnPosAndRot();
+
+    KCL_File *kcl = dBgW_Kc::LoadFile(data_ov045_021131a8);
+    mMeshCollider.SetFile(kcl, mClsnMat, kMeshScale, mAngle.y, data_ov045_02112510);
+    mdCcAc_c.Init(this, kCylinderRadius, kCylinderHeight, kClsnFlags, 0);
+    return 1;
+}
+
+s32 daObjKm2_Ami_Bou_c::Behavior() {
+    mdCcAc_c.Clear();
+    mdCcAc_c.Update();
+    if (param1 != kUnsetParam)
+        mPos.y += FX_MUL(FX_SinIdx((u16)mHeightAng >> 4), kRiseAmp);
+    else
+        mPos.y -= FX_MUL(FX_SinIdx((u16)mHeightAng >> 4), kFallAmp);
+    mHeightAng += kPhaseStep;
+    UpdateModelPosAndRotY();
+    if (IsClsnInRangeOnScreen(kOnScreenRange, 0))
+        UpdateClsnPosAndRot();
+    return 1;
+}
+
+s32 daObjKm2_Ami_Bou_c::Render() {
+    mModel.Render(0);
+    return 1;
+}
+
+s32 daObjKm2_Ami_Bou_c::CleanupResources() {
+    mMeshCollider.Disable();
+    data_ov045_021131b0.Release();
+    data_ov045_021131a8.Release();
+    return 1;
+}
+
+/* Retail construction order; the compiler registers each destructor
+ * beside its object. */
+ModelFile data_ov045_021131b0(ASSET_KM2_AMI_BOU_BMD);
+ClsnFile data_ov045_021131a8(ASSET_KM2_AMI_BOU_KCL);

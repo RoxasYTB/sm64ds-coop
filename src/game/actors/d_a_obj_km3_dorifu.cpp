@@ -1,0 +1,76 @@
+//cpp
+/**
+ * daKpa_c in the Sky's drifting stairs (`dorifu`). Twin of the BitDW
+ * leaf (`daObjKm1_Dorifu_c`).
+ *
+ * No fields of its own. InitResources / CleanupResources hand this
+ * overlay's five-plank file table to daObjDorifu_c's shared
+ * overloads. InitResources loads each slot 0 with dExtSimpleModel_c::LoadFile,
+ * slot 1 with dBgW_Kc::LoadFile, slot 2 as CLPS into SetFile.
+ * ov047 sinit constructs those SharedFilePtrs as file IDs
+ * 1647 / 1648, 1649 / 1650, 1651 / 1652, 1653 / 1654, 1655 / 1656.
+ *
+ * daObjKm3_Dorifu_c_classInit is reconstructed (RTTI
+ * daObjKm3_Dorifu_c, KM3_DORIFU registry). Retail does not
+ * store that spelling.
+ *
+ * Retail overlay data order is typeinfo, type-name, profile, five-entry
+ * file table, vtable. This TU defines the file table (data_ov047_02112508)
+ * and its ten gKm3Dan* handles; g_profile_KM3_DORIFU and the three CLPS
+ * blocks are overlay data defined outside it.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_km3_dorifu_AssetId {
+    ASSET_KM3_DAN0_BMD = 0x066f,
+    ASSET_KM3_DAN0_KCL = 0x0670,
+    ASSET_KM3_DAN1_BMD = 0x0671,
+    ASSET_KM3_DAN1_KCL = 0x0672,
+    ASSET_KM3_DAN2_BMD = 0x0673,
+    ASSET_KM3_DAN2_KCL = 0x0674,
+    ASSET_KM3_DAN3_BMD = 0x0675,
+    ASSET_KM3_DAN3_KCL = 0x0676,
+    ASSET_KM3_DAN4_BMD = 0x0677,
+    ASSET_KM3_DAN4_KCL = 0x0678
+};
+
+#include "daObjKm3_Dorifu_c.h"
+#include "SharedFilePtr.h"
+
+extern CLPS_Block data_ov047_02111a74;
+extern CLPS_Block data_ov047_02111a94;
+extern CLPS_Block data_ov047_02111bb4;
+/* Forty bytes: three resource rows and the next row's model pointer.
+   The following twenty bytes are the next symbol. */
+extern SharedFilePtr *data_ov047_02112508[10];
+
+daObjKm3_Dorifu_c *daObjKm3_Dorifu_c_classInit() {
+    return new daObjKm3_Dorifu_c();
+}
+
+s32 daObjKm3_Dorifu_c::InitResources() {
+    return daObjDorifu_c::InitResources((daObjDorifuResources *)data_ov047_02112508);
+}
+
+s32 daObjKm3_Dorifu_c::CleanupResources() {
+    return daObjDorifu_c::CleanupResources((daObjDorifuResources *)data_ov047_02112508);
+}
+
+/* Retail construction order. mwcc emits __sinit_d_a_obj_km3_dorifu.cpp. */
+ModelFile gKm3Dan0ModelFile(ASSET_KM3_DAN0_BMD);
+ModelFile gKm3Dan1ModelFile(ASSET_KM3_DAN1_BMD);
+ModelFile gKm3Dan2ModelFile(ASSET_KM3_DAN2_BMD);
+ModelFile gKm3Dan3ModelFile(ASSET_KM3_DAN3_BMD);
+ModelFile gKm3Dan4ModelFile(ASSET_KM3_DAN4_BMD);
+ClsnFile gKm3Dan0CollisionFile(ASSET_KM3_DAN0_KCL);
+ClsnFile gKm3Dan1CollisionFile(ASSET_KM3_DAN1_KCL);
+ClsnFile gKm3Dan2CollisionFile(ASSET_KM3_DAN2_KCL);
+ClsnFile gKm3Dan3CollisionFile(ASSET_KM3_DAN3_KCL);
+ClsnFile gKm3Dan4CollisionFile(ASSET_KM3_DAN4_KCL);
+
+SharedFilePtr *data_ov047_02112508[10] = {
+    &gKm3Dan0ModelFile, &gKm3Dan0CollisionFile, (SharedFilePtr *)&data_ov047_02111bb4,
+    &gKm3Dan1ModelFile, &gKm3Dan1CollisionFile, (SharedFilePtr *)&data_ov047_02111a74,
+    &gKm3Dan2ModelFile, &gKm3Dan2CollisionFile, (SharedFilePtr *)&data_ov047_02111a94,
+    &gKm3Dan3ModelFile,
+};

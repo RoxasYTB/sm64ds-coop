@@ -1,0 +1,1811 @@
+{
+  "id": "ov072/daBgSnmBdy_c",
+  "module": "ov072",
+  "source": "src/game/actors/d_a_bg_snm_bdy.cpp",
+  "promoted_source": "src/game/actors/d_a_bg_snm_bdy.cpp",
+  "status": "promoted",
+  "production_mode": "intact-object",
+  "boundary_confidence": "high",
+  "boundary_evidence": [
+    "build/tu_map.json identifies the twenty-eight-function daBgSnmBdy_c run at 0x0211f000..0x0211fedc but leaves the immediately following factory run at 0x0211fedc..0x0211ff34 unattributed",
+    "the main registry maps BIG_SNOWMAN_BODY to the 0x0212279c descriptor, whose first word relocates to daBgSnmBdy_c_classInit at 0x0211fedc",
+    "daBgSnmBdy_c_classInit allocates the factory-proven class size 0x3a8, installs _ZTV12daBgSnmBdy_c, constructs the five header-proven members, and ends exactly at daBgSnmHed_c's D1 at 0x0211ff34; the factory join is registry/factory-backed rather than tu_map-proven"
+  ],
+  "sections": [
+    {
+      "name": ".text",
+      "start": "0x0211f000",
+      "end": "0x0211ff34"
+    },
+    {
+      "name": ".init",
+      "start": "0x02122018",
+      "end": "0x021221f8"
+    },
+    {
+      "name": ".ctor",
+      "start": "0x02122708",
+      "end": "0x0212270c"
+    },
+    {
+      "name": ".data",
+      "start": "0x02122720",
+      "end": "0x0212283c"
+    },
+    {
+      "name": ".bss",
+      "start": "0x02122b20",
+      "end": "0x02122bc4"
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "_ZN12daBgSnmBdy_cD1Ev",
+      "address": "0x0211f000",
+      "size": "0x00000048",
+      "legacy_source": "src/_ZN12daBgSnmBdy_cD1Ev.cpp",
+      "ordinal": 0
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_cD0Ev",
+      "address": "0x0211f048",
+      "size": "0x0000005c",
+      "legacy_source": "src/_ZN12daBgSnmBdy_cD0Ev.cpp",
+      "ordinal": 1
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c18IsPlayerNearCenterEv",
+      "address": "0x0211f0a4",
+      "size": "0x000000b4",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c18IsPlayerNearCenterEv.cpp",
+      "ordinal": 2
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c15UpdateRollAngleEv",
+      "address": "0x0211f158",
+      "size": "0x00000084",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c15UpdateRollAngleEv.cpp",
+      "ordinal": 3
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c11AdvancePathEv",
+      "address": "0x0211f1dc",
+      "size": "0x000000a4",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c11AdvancePathEv.cpp",
+      "ordinal": 4
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c10HurtPlayerEv",
+      "address": "0x0211f280",
+      "size": "0x000000b0",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c10HurtPlayerEv.cpp",
+      "ordinal": 5
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c21UpdateGroundCollisionEP10dBgCh_Actr",
+      "address": "0x0211f330",
+      "size": "0x000000b4",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c21UpdateGroundCollisionEP10dBgCh_Actr.cpp",
+      "ordinal": 6
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c11UpdateModelEv",
+      "address": "0x0211f3e4",
+      "size": "0x000000a8",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c11UpdateModelEv.cpp",
+      "ordinal": 7
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c6State5Ev",
+      "address": "0x0211f48c",
+      "size": "0x000000ec",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c6State5Ev.cpp",
+      "ordinal": 8
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c10InitState5Ev",
+      "address": "0x0211f578",
+      "size": "0x00000020",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c10InitState5Ev.cpp",
+      "ordinal": 9
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c6State4Ev",
+      "address": "0x0211f598",
+      "size": "0x000000a4",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c6State4Ev.cpp",
+      "ordinal": 10
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c10InitState4Ev",
+      "address": "0x0211f63c",
+      "size": "0x00000020",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c10InitState4Ev.cpp",
+      "ordinal": 11
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c6State3Ev",
+      "address": "0x0211f65c",
+      "size": "0x000001a8",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c6State3Ev.cpp",
+      "ordinal": 12
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c10InitState3Ev",
+      "address": "0x0211f804",
+      "size": "0x00000018",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c10InitState3Ev.cpp",
+      "ordinal": 13
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c6State2Ev",
+      "address": "0x0211f81c",
+      "size": "0x000001a8",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c6State2Ev.cpp",
+      "ordinal": 14
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c10InitState2Ev",
+      "address": "0x0211f9c4",
+      "size": "0x00000044",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c10InitState2Ev.cpp",
+      "ordinal": 15
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c6State1Ev",
+      "address": "0x0211fa08",
+      "size": "0x000000e8",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c6State1Ev.cpp",
+      "ordinal": 16
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c10InitState1Ev",
+      "address": "0x0211faf0",
+      "size": "0x00000024",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c10InitState1Ev.cpp",
+      "ordinal": 17
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c6State0Ev",
+      "address": "0x0211fb14",
+      "size": "0x00000068",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c6State0Ev.cpp",
+      "ordinal": 18
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c10InitState0Ev",
+      "address": "0x0211fb7c",
+      "size": "0x000000c0",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c10InitState0Ev.cpp",
+      "ordinal": 19
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c17CallStateBehaviorEv",
+      "address": "0x0211fc3c",
+      "size": "0x0000003c",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c17CallStateBehaviorEv.cpp",
+      "ordinal": 20
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c13CallStateInitEv",
+      "address": "0x0211fc78",
+      "size": "0x00000038",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c13CallStateInitEv.cpp",
+      "ordinal": 21
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c8SetStateEi",
+      "address": "0x0211fcb0",
+      "size": "0x0000001c",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c8SetStateEi.cpp",
+      "ordinal": 22
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c16CleanupResourcesEv",
+      "address": "0x0211fccc",
+      "size": "0x00000024",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c16CleanupResourcesEv.cpp",
+      "ordinal": 23
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c16OnPendingDestroyEv",
+      "address": "0x0211fcf0",
+      "size": "0x00000004",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c16OnPendingDestroyEv.cpp",
+      "ordinal": 24
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c6RenderEv",
+      "address": "0x0211fcf4",
+      "size": "0x00000030",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c6RenderEv.cpp",
+      "ordinal": 25
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c8BehaviorEv",
+      "address": "0x0211fd24",
+      "size": "0x00000030",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c8BehaviorEv.cpp",
+      "ordinal": 26
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_c13InitResourcesEv",
+      "address": "0x0211fd54",
+      "size": "0x00000188",
+      "legacy_source": "src/_ZN12daBgSnmBdy_c13InitResourcesEv.cpp",
+      "ordinal": 27
+    },
+    {
+      "symbol": "_Z22daBgSnmBdy_c_classInitv",
+      "address": "0x0211fedc",
+      "size": "0x00000058",
+      "legacy_source": "src/d_a_bg_snm_bdy.c",
+      "ordinal": 28
+    }
+  ],
+  "data": [
+    {
+      "symbol": "data_ov072_02122720",
+      "address": "0x02122720",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122728",
+      "address": "0x02122728",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122730",
+      "address": "0x02122730",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122738",
+      "address": "0x02122738",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122740",
+      "address": "0x02122740",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122748",
+      "address": "0x02122748",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122750",
+      "address": "0x02122750",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122758",
+      "address": "0x02122758",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122760",
+      "address": "0x02122760",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122768",
+      "address": "0x02122768",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122770",
+      "address": "0x02122770",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "data_ov072_02122778",
+      "address": "0x02122778",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated member-pointer literal (function word plus zero adjustment) that the initializer copies into gBgSnmBdyStates; target matched to the retail .data relocation"
+    },
+    {
+      "symbol": "_ZTI12daBgSnmBdy_c",
+      "address": "0x02122780",
+      "size": "0xc",
+      "evidence": "ROM single-inheritance RTTI record naming dActor_c as the direct base; exact compiler emission"
+    },
+    {
+      "symbol": "_ZTS12daBgSnmBdy_c",
+      "address": "0x0212278c",
+      "size": "0xf",
+      "evidence": "literal ROM RTTI type-name string \"12daBgSnmBdy_c\" and exact compiler emission"
+    },
+    {
+      "symbol": "g_profile_BIG_SNOWMAN_BODY",
+      "address": "0x0212279c",
+      "size": "0x1c",
+      "evidence": "typed actor profile; direct BIG_SNOWMAN_BODY registry index, factory relocation, and all fields compared to retail"
+    },
+    {
+      "symbol": "_ZTV12daBgSnmBdy_c",
+      "address": "0x021227c0",
+      "emitted_storage_address": "0x021227b8",
+      "address_point_bias": "0x8",
+      "size": "0x84",
+      "evidence": "compiler storage has the two-word ABI preamble; the configured public address point remains unchanged at 0x021227c0"
+    }
+  ],
+  "bss": [
+    {
+      "symbol": "gBgSnmBdyModelFile",
+      "address": "0x02122b20",
+      "size": "0x8",
+      "binding": "STB_GLOBAL",
+      "evidence": "model resource handle constructed with asset 0x2ad and registered with _ZN9ModelFileD1Ev, as in retail"
+    },
+    {
+      "symbol": "data_ov072_02122b28",
+      "address": "0x02122b28",
+      "size": "0xc",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated destructor-registration node, the third __register_global_object argument at the matching retail initializer site"
+    },
+    {
+      "symbol": "data_ov072_02122b34",
+      "address": "0x02122b34",
+      "size": "0xc",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated destructor-registration node, the third __register_global_object argument at the matching retail initializer site"
+    },
+    {
+      "symbol": "gBgSnmBdyReachPoint",
+      "address": "0x02122b40",
+      "size": "0xc",
+      "binding": "STB_GLOBAL",
+      "evidence": "file-scope Vector3(-0xad0000, 0x290000, -0x9d0000); retail stores the three words and registers ~Vector3()"
+    },
+    {
+      "symbol": "data_ov072_02122b4c",
+      "address": "0x02122b4c",
+      "size": "0xc",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated destructor-registration node, the third __register_global_object argument at the matching retail initializer site"
+    },
+    {
+      "symbol": "gBgSnmBdyLandingPoint",
+      "address": "0x02122b58",
+      "size": "0xc",
+      "binding": "STB_GLOBAL",
+      "evidence": "file-scope Vector3(-0x1004000, -0x591000, 0x6fe000); retail stores the three words and registers ~Vector3(). The next configured bss symbol, 0x02122bc4, is daBgSnmHed_c's model handle"
+    },
+    {
+      "symbol": "gBgSnmBdyStates",
+      "address": "0x02122b64",
+      "size": "0x60",
+      "binding": "STB_GLOBAL",
+      "evidence": "six two-PMF state rows (init, behavior) that the initializer fills from the twelve literals; SetState indexes it at state * 0x10"
+    }
+  ],
+  "symbol_binding_rewrites": [
+    {
+      "symbol": "_ZN12daBgSnmBdy_cD1Ev",
+      "from": "STB_LOPROC",
+      "to": "STB_GLOBAL",
+      "evidence": "mwccarm emits the inline complete destructor with processor-specific binding; the one-function control and configured ROM symbol use global binding"
+    },
+    {
+      "symbol": "_ZN12daBgSnmBdy_cD0Ev",
+      "from": "STB_LOPROC",
+      "to": "STB_GLOBAL",
+      "evidence": "mwccarm emits the inline deleting destructor with processor-specific binding; the one-function control and configured ROM symbol use global binding"
+    },
+    {
+      "symbol": "__sinit_d_a_bg_snm_bdy.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the TU initializer local; DSD requires a configured global relocation destination at the same exact address"
+    },
+    {
+      "symbol": ".p__sinit_d_a_bg_snm_bdy.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the ctor-table object local; DSD exposes owned symbols globally and cannot encode a local symbols.txt entry"
+    },
+    {
+      "symbol": "data_ov072_02122720",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122728",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122730",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122738",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122740",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122748",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122750",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122758",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122760",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122768",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122770",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122778",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122b28",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122b34",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    },
+    {
+      "symbol": "data_ov072_02122b4c",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local object is a configured initializer relocation destination; changing the ELF binding preserves storage, relocations and bytes"
+    }
+  ],
+  "relocations": [
+    {
+      "section": ".data",
+      "source": "0x02122780",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTVN3abi20__si_class_type_infoE",
+      "addend": 8,
+      "target_module": "arm9",
+      "target_address": "0x0209a764"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122784",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTS12daBgSnmBdy_c",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0212278c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122788",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTI8dActor_c",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0208e390"
+    },
+    {
+      "section": ".data",
+      "source": "0x0212279c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_Z22daBgSnmBdy_c_classInitv",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fedc"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227bc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTI12daBgSnmBdy_c",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122780"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227c0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c13InitResourcesEv",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fd54"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227c4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c19BeforeInitResourcesEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011268"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227c8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c18AfterInitResourcesEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011244"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227cc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c16CleanupResourcesEv",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fccc"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227d0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c22BeforeCleanupResourcesEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011220"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227d4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c21AfterCleanupResourcesEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011214"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227d8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c8BehaviorEv",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fd24"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227dc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c14BeforeBehaviorEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010fd4"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227e0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c13AfterBehaviorEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010fc8"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227e4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c6RenderEv",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fcf4"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227e8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c12BeforeRenderEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010f78"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227ec",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c11AfterRenderEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010f6c"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227f0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c16OnPendingDestroyEv",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fcf0"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227f4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7fBase_c9Virtual34Ejj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0204357c"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227f8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7fBase_c9Virtual38Ejj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0204349c"
+    },
+    {
+      "section": ".data",
+      "source": "0x021227fc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7fBase_c13OnHeapCreatedEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02043494"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122800",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_cD1Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f000"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122804",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_cD0Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f048"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122808",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c13OnYoshiTryEatEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010160"
+    },
+    {
+      "section": ".data",
+      "source": "0x0212280c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c13OnTurnIntoEggER7daPly_c",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010154"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122810",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c9Virtual50Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0201014c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122814",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c15OnGroundPoundedERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010148"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122818",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c11OnAttacked1ERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010144"
+    },
+    {
+      "section": ".data",
+      "source": "0x0212281c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c11OnAttacked2ERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010140"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122820",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c8OnKickedERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0201013c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122824",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c8OnPushedERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010138"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122828",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c24OnHitByCannonBlastedCharERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010134"
+    },
+    {
+      "section": ".data",
+      "source": "0x0212282c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c15OnHitByMegaCharER7daPly_c",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010130"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122830",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c19OnHitFromUnderneathERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0201012c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122834",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c16OnAimedAtWithEggEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010124"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122838",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c25OnAimedAtWithEggReturnVecEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020100dc"
+    },
+    {
+      "section": ".init",
+      "source": "0x02122028",
+      "type": "R_ARM_PC24",
+      "kind": "arm_call",
+      "symbol": "_ZN9ModelFileC1Ej",
+      "addend": -8,
+      "target_module": "arm9",
+      "target_address": "0x02017acc"
+    },
+    {
+      "section": ".init",
+      "source": "0x02122038",
+      "type": "R_ARM_PC24",
+      "kind": "arm_call",
+      "symbol": "__register_global_object",
+      "addend": -8,
+      "target_module": "arm9",
+      "target_address": "0x020731dc"
+    },
+    {
+      "section": ".init",
+      "source": "0x0212215c",
+      "type": "R_ARM_PC24",
+      "kind": "arm_call",
+      "symbol": "__register_global_object",
+      "addend": -8,
+      "target_module": "arm9",
+      "target_address": "0x020731dc"
+    },
+    {
+      "section": ".init",
+      "source": "0x02122184",
+      "type": "R_ARM_PC24",
+      "kind": "arm_call",
+      "symbol": "__register_global_object",
+      "addend": -8,
+      "target_module": "arm9",
+      "target_address": "0x020731dc"
+    },
+    {
+      "section": ".init",
+      "source": "0x02122194",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gBgSnmBdyModelFile",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122b20"
+    },
+    {
+      "section": ".init",
+      "source": "0x0212219c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN9ModelFileD1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02017ab4"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221a0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122b28",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122b28"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221a4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122750",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122750"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221a8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122728",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122728"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221ac",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122720",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122720"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221b0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122730",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122730"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221b4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122748",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122748"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221b8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122738",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122738"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221bc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122740",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122740"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221c0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122778",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122778"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221c4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gBgSnmBdyStates",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122b64"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221c8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122770",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122770"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221cc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122758",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122758"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221d0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122768",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122768"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221d4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122760",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122760"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221d8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gBgSnmBdyReachPoint",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122b40"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221dc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7Vector3D1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020072c0"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221e0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122b34",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122b34"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221e8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gBgSnmBdyLandingPoint",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122b58"
+    },
+    {
+      "section": ".init",
+      "source": "0x021221f4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov072_02122b4c",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122b4c"
+    },
+    {
+      "section": ".ctor",
+      "source": "0x02122708",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__sinit_d_a_bg_snm_bdy.cpp",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x02122018"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122720",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c10InitState1Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211faf0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122728",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c6State0Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fb14"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122730",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c6State1Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fa08"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122738",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c6State2Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f81c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122740",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c10InitState3Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f804"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122748",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c10InitState2Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f9c4"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122750",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c10InitState0Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211fb7c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122758",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c6State4Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f598"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122760",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c6State5Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f48c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122768",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c10InitState5Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f578"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122770",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c10InitState4Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f63c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02122778",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN12daBgSnmBdy_c6State3Ev",
+      "addend": 0,
+      "target_module": "ov072",
+      "target_address": "0x0211f65c"
+    }
+  ],
+  "compiler_only_output": [
+    {
+      "symbol": "_ZN7Vector3D1Ev",
+      "disposition": "deadstrip-duplicate",
+      "canonical_module": "arm9",
+      "canonical_address": "0x020072c0",
+      "reason": "InitResources, HurtPlayer, UpdateGroundCollision, State1, State3, State5 and AdvancePath declare Vector3 locals, so this TU re-emits Vector3's vague-linkage D1 alongside its own text. The cartridge keeps one copy at arm9:0x020072c0 and an enrolled source already owns it; rombuild compares this object's body against those cartridge bytes and refuses anything but byte-identical vague-linkage output before discarding the duplicate."
+    }
+  ],
+  "externalized_output": [
+    {
+      "symbol": "_ZTI7fBase_c",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0x8",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086d70",
+      "reason": "inherited vague-linkage RTTI copy",
+      "relocations": [
+        {
+          "offset": 0,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTVN3abi17__class_type_infoE",
+          "addend": 8,
+          "target_module": "arm9",
+          "target_address": "0x0209a774"
+        },
+        {
+          "offset": 4,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTS7fBase_c",
+          "addend": 0,
+          "target_module": "arm9",
+          "target_address": "0x02086e60"
+        }
+      ]
+    },
+    {
+      "symbol": "_ZTS7fBase_c",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0x9",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086e60",
+      "reason": "inherited vague-linkage type-name string",
+      "relocations": []
+    },
+    {
+      "symbol": "_ZTS7dBase_c",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0x9",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086e54",
+      "reason": "inherited vague-linkage type-name string",
+      "relocations": []
+    },
+    {
+      "symbol": "_ZTS8dActor_c",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0xa",
+      "canonical_module": "arm9",
+      "canonical_address": "0x0208e384",
+      "reason": "inherited vague-linkage type-name string",
+      "relocations": []
+    },
+    {
+      "symbol": "_ZTI7dBase_c",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0xc",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086e78",
+      "reason": "inherited vague-linkage RTTI copy",
+      "relocations": [
+        {
+          "offset": 0,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTVN3abi20__si_class_type_infoE",
+          "addend": 8,
+          "target_module": "arm9",
+          "target_address": "0x0209a764"
+        },
+        {
+          "offset": 4,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTS7dBase_c",
+          "addend": 0,
+          "target_module": "arm9",
+          "target_address": "0x02086e54"
+        },
+        {
+          "offset": 8,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTI7fBase_c",
+          "addend": 0,
+          "target_module": "arm9",
+          "target_address": "0x02086d70"
+        }
+      ]
+    },
+    {
+      "symbol": "_ZTI8dActor_c",
+      "disposition": "canonical-import",
+      "section": ".data",
+      "binding": "STB_LOPROC",
+      "size": "0xc",
+      "canonical_module": "arm9",
+      "canonical_address": "0x0208e390",
+      "reason": "immediate-base vague-linkage RTTI copy",
+      "relocations": [
+        {
+          "offset": 0,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTVN3abi20__si_class_type_infoE",
+          "addend": 8,
+          "target_module": "arm9",
+          "target_address": "0x0209a764"
+        },
+        {
+          "offset": 4,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTS8dActor_c",
+          "addend": 0,
+          "target_module": "arm9",
+          "target_address": "0x0208e384"
+        },
+        {
+          "offset": 8,
+          "type": "R_ARM_ABS32",
+          "kind": "load",
+          "symbol": "_ZTI7dBase_c",
+          "addend": 0,
+          "target_module": "arm9",
+          "target_address": "0x02086e78"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "The class name daBgSnmBdy_c and the profile ID BIG_SNOWMAN_BODY survive in the cartridge. The coined spelling SnowmanBody that this tree previously carried has no cartridge attestation and was retired in the same change: ov072 0x0212278c holds the length-prefixed _ZTS payload \"12daBgSnmBdy_c\", _ZTI12daBgSnmBdy_c at 0x02122780 points its +4 word at it, and the vtable's -4 header word points back at that _ZTI. Both _ZTV11SnowmanBody and _ZTV12daBgSnmBdy_c sat at 0x021227c0 in ov072/symbols.txt; the coined alias is dropped because dsd resolves .data records by NAME and exactly one spelling may survive.",
+    "daBgSnmBdy_c_classInit, g_profile_BIG_SNOWMAN_BODY and the promoted path src/game/actors/d_a_bg_snm_bdy.cpp are source-style reconstructions supported by the registry relationship and later EAD conventions, not recovered identifiers. Historical aliases: SnowmanBody_Spawn and SnowmanBody_SpawnInfo.",
+    "The full factory join is a tested reconstruction hypothesis backed by direct registry and constructor evidence; build/tu_map.json stops the run at 0x0211fedc and does not itself label that one-function run as daBgSnmBdy_c.",
+    "The typed 0x1c profile follows its actual consumers: fBase_c reads behavior/render priorities at +0x04/+0x06; dActor_c reads actor flags at +0x08 and passes +0x0c/+0x10/+0x14/+0x18 to SetRanges as clip offset Y, clip radius, clip distance and far distance. The existing signed halfwords, scalar types, order and unchanged retail values 0x0112, 0x0085, 2, 0x82000, 0x82000, 0x01000000 and 0x01000000 are preserved. Field names describe observed use; the original declaration spelling and signedness are not recovered.",
+    "The inline destructor declared last makes mwccarm emit the exact D1 then D0 pair at the bottom of the run with no D2 body. The class-local operator new routes an ordinary `new daBgSnmBdy_c()` to the retail fBase_c allocator; the compiler emits and owns the vptr store, so no _ZTV address is spelled by hand in the source.",
+    "State<N>/InitState<N> are coined member names that claim the PMF table INDEX and nothing more. The static initializer at 0x02122018 copies twelve pointer-to-member constants into data_ov072_02122b64 in those pairs; SetState indexes it at state * 0x10, CallStateInit invokes the first of the pair and CallStateBehavior the second. The cartridge carries no descriptive identifier for any of them.",
+    "IsPlayerNearCenter, UpdateRollAngle, AdvancePath, HurtPlayer, UpdateGroundCollision, UpdateModel, CallStateInit, CallStateBehavior and SetState are truthful inferred private spellings. Their class ownership, inbound calls, bodies, relocations and codegen are proven; the exact original English names are not. UpdateGroundCollision's mangled spelling asserts a POINTER parameter (P10dBgCh_Actr); the bytes cannot distinguish a pointer from a reference here, and R10dBgCh_Actr would have matched equally well. SetState's Ei suffix chooses int for the state index; the table access and call sites do not establish the original parameter type or rule out an enum. The int spelling is inferred, not a recovered identifier or type.",
+    "Legacy per-function contribution comparison is not applicable to the final lifecycle form: the two old out-of-line destructor shards cannot compile beside the inline destructor that emits their exact replacements. The ordinary intact-object linkcheck is the production proof.",
+    "Substantial reconstruction work remains. Recounted at adopted input dc12411cff6a88cb2789e6ded97df809b499c9e3 with tiers.py's RAW_OFFSET regex: 18 of 26 out-of-line member definitions contain its raw-offset pattern, 154 occurrences across 117 source lines. The separate factory makes 27 out-of-line definitions total; the inline destructor emits the other two of the 29 function symbols. The previous report's 639 source lines were a historical snapshot; that input has 642. The TU still spells other modules' mangled symbols directly instead of calling declared C++ methods. Promotion is a packaging state, not a finished reconstruction.",
+    "Historical leftover cleanup substituted named fields and already-declared methods (LoadFile/SetFile/FromID/UpdatePos/FindWithID/FindWithActorID/IsOnGround/JustHitGround/CopyNormalTo/StartTalk/ShowMessage/GetTalkState, mShadowMat = IDENTITY_MATRIX4X3 with common.h first, State3 daBgSnmHed_c::unk_336 via include/daBgSnmHed_c.h). That historical pass recorded these remaining interfaces and alternate spellings: 6az Init/SetRanges/DropShadowRadHeight/Earthquake/RunningSlidingDustAt/Func_02015560/daPly_c::Hurt; dBgCh_Actr::Init header Fix12i vs ROM Fix12<int>; UpdateContinuous veneer; GetFloorResult not in the header; func_0203568c/84; func_0201267c; Sound::PlayLong; data_ov072_* handles; AdvancePath c+off (named members 29-word DIFF, GetNode/NumNodes methods 14-word DIFF); State1/State3 (int)this+0x3a2 mSubstate++ (named form size-DIFFs); (long long)(int) on mScaleX/mRadius. Including daBgSnmHed_c.h stops mwccarm emitting unused Matrix4x3 D1; compiler_only_output keeps only Vector3 D1.",
+    "The native-vector continuation replaces four int[3] stack stand-ins with real Vector3 locals in State1, State5 and AdvancePath. UpdateGroundCollision uses the already-declared const GetFloorResult method and the actual borrowed dBgPi.surface, rather than a char pointer plus four-byte view. The local scalar daPly_c::Hurt bridge now agrees with the current int(daPly_c*, void*, u32, int, u8, u8, u8) definition and preserves the discarded result and all argument values. Existing flat actor/home coordinates, raw AdvancePath fields, matrix-copy form, native PMF/state return contracts and other fixed-point scalar bridges remain partial reconstruction under issue2476. The earlier GetFloorResult-not-declared and int[3]-node descriptions are historical, not current constraints. The current compilation emits the existing Vector3 D1 earlier; its body, attributes and canonical duplicate policy are unchanged. No new storage, helper admission, canonical home, enrollment or shared-header change is made. Current exact proof is recorded separately in notes/experiments/snmbdy-native-vectors1015.json; the older verification block retains its original historical pin.",
+    "Static initializer folded: the model handle, the six-row state table and the two Vector3 course points are real definitions in d_a_bg_snm_bdy.cpp, replacing the handwritten src/unnamed/ov072/__sinit_ov072_02122018.c. mwcc emits __sinit_d_a_bg_snm_bdy.cpp (0x1e0), its .ctor word, the twelve PMF literals and the three registration nodes itself; all are byte- and relocation-identical to retail. Ownership: ov072 .ctor words run in .text TU order (0x02122710 is d_a_bg_snwmn's, 0x02122714 d_a_pg_bby's), so 0x02122708 and 0x0212270c are the body's and the head's; this initializer constructs asset 0x2ad (big_snowman_body.bmd) and fills the PMF table that only this TU's SetState reads.",
+    "Collision property member calls replace local helper declarations. Reconciled 15 compiler-local source identities after complete before/after objects proved equal allocated payloads/types/flags/sizes/alignments, symbol attributes/order and relocation destinations (61 sections, 203 relocations). Retail destination identities are unchanged; see notes/collision-readability-1027.md."
+  ],
+  "verification": {
+    "linkcheck": {
+      "round": "tools/tubuild.py linkcheck -- scratch dsd delink+lcf, whole-tree mwccarm, mwldarm link, linked-range and module byte comparison, dsd check symbols --fail, full ROM build",
+      "result": "scratch-data-verified",
+      "scratch": "build/tu/ov072-daBgSnmBdy_c/link (gitignored)",
+      "phases": {
+        "delink": true,
+        "lcf": true,
+        "compile": true,
+        "link": true,
+        "checkModules": true,
+        "checkSymbols": true,
+        "rom": true
+      },
+      "tuRange": {
+        "start": "0x0211f000",
+        "end": "0x0211ff34",
+        "differingBytes": 0,
+        "firstDiff": null
+      },
+      "tuRanges": [
+        {
+          "section": ".text",
+          "start": "0x0211f000",
+          "end": "0x0211ff34",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".init",
+          "start": "0x02122018",
+          "end": "0x021221f8",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".ctor",
+          "start": "0x02122708",
+          "end": "0x0212270c",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".data",
+          "start": "0x02122720",
+          "end": "0x0212283c",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".bss",
+          "start": "0x02122b20",
+          "end": "0x02122bc4",
+          "comparison": "NOBITS -- symbol/module gates"
+        }
+      ],
+      "objectAudit": {
+        "counts": {
+          "LICENSED": 54
+        },
+        "emittedTextOrderIsRomAscending": true,
+        "nonLicensedSymbols": [],
+        "unlicensedSections": []
+      },
+      "nontextSectionOrder": {
+        "groups": [
+          {
+            "section": ".init",
+            "original": [
+              104
+            ],
+            "desired": [
+              104
+            ]
+          },
+          {
+            "section": ".ctor",
+            "original": [
+              102
+            ],
+            "desired": [
+              102
+            ]
+          },
+          {
+            "section": ".data",
+            "original": [
+              5,
+              7,
+              9,
+              11,
+              13,
+              15,
+              18,
+              22,
+              24,
+              26,
+              28,
+              30,
+              35,
+              46,
+              47,
+              50
+            ],
+            "desired": [
+              18,
+              11,
+              26,
+              28,
+              30,
+              24,
+              22,
+              7,
+              5,
+              9,
+              13,
+              15,
+              35,
+              46,
+              47,
+              50
+            ]
+          },
+          {
+            "section": ".bss",
+            "original": [
+              17,
+              37,
+              40,
+              41,
+              42,
+              43,
+              49
+            ],
+            "desired": [
+              17,
+              42,
+              37,
+              40,
+              41,
+              43,
+              49
+            ]
+          }
+        ],
+        "objisolate": {
+          "reordered": [
+            {
+              "section": ".data",
+              "original": [
+                5,
+                7,
+                9,
+                11,
+                13,
+                15,
+                18,
+                22,
+                24,
+                26,
+                28,
+                30,
+                35,
+                46,
+                47,
+                50
+              ],
+              "desired": [
+                18,
+                11,
+                26,
+                28,
+                30,
+                24,
+                22,
+                7,
+                5,
+                9,
+                13,
+                15,
+                35,
+                46,
+                47,
+                50
+              ],
+              "slots": [
+                5,
+                7,
+                9,
+                11,
+                13,
+                15,
+                18,
+                22,
+                24,
+                26,
+                28,
+                30,
+                35,
+                46,
+                47,
+                50
+              ]
+            },
+            {
+              "section": ".bss",
+              "original": [
+                17,
+                37,
+                40,
+                41,
+                42,
+                43,
+                49
+              ],
+              "desired": [
+                17,
+                42,
+                37,
+                40,
+                41,
+                43,
+                49
+              ],
+              "slots": [
+                17,
+                37,
+                40,
+                41,
+                42,
+                43,
+                49
+              ]
+            }
+          ],
+          "symbolIndices": 23,
+          "sectionLinks": 0,
+          "sectionInfos": 15,
+          "error": null
+        },
+        "errors": null
+      },
+      "linkedStorageAliases": null,
+      "symbolCheckNewVsBaseline": [],
+      "symbolCheckErrors": [],
+      "symbolCheckBaselineErrors": [],
+      "moduleSetSha256": "f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b",
+      "rom": {
+        "bytes": 16777216,
+        "sha256": "d1506e90efae5e2d2cf119926a4ac2a291bd5ca78349d09d5024e1a918c478e8",
+        "matchesStockRom": true
+      },
+      "linkerOutput": null
+    },
+    "round": "tools/tubuild.py verify -- text-only, whole shadow TU compiled once",
+    "toolchain": "tools/mwccarm/2004/b56/mwccarm.exe",
+    "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+    "object": "build/tu/ov072-daBgSnmBdy_c/daBgSnmBdy_c.o (gitignored)",
+    "comparison": "tools/match.py extract_func+compare (bytes/relocs) AND tools/objisolate.py plan() (relocation type/addend) AND tools/reloc_audit.py check_destinations() (relocation target identity)",
+    "functions_matched": 29,
+    "functions_declared": 29,
+    "compilerOnlyOutput": {
+      "requested": [
+        "_ZN7Vector3D1Ev"
+      ],
+      "deadstripped": [
+        "_ZN7Vector3D1Ev"
+      ],
+      "droppedSections": [
+        33
+      ],
+      "data": [],
+      "dataExternalized": []
+    },
+    "criteria": {
+      "every_declared_function_defined": "PASS",
+      "every_declared_function_bytes_match": "PASS",
+      "declared_function_set_equals_defined_function_set": "FAIL-BY-DESIGN -- 6 unlicensed section/symbol(s), 0 compiler-only policy error(s)",
+      "functions_occur_in_expected_order": "PASS",
+      "relocation_destinations_verified": "PASS"
+    }
+  },
+  "init": [
+    {
+      "symbol": "__sinit_d_a_bg_snm_bdy.cpp",
+      "address": "0x02122018",
+      "size": "0x1e0",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated static initializer is raw-byte-identical to retail __sinit_ov072_02122018 (0x1e0) and carries the same 25 relocation sites in the same order"
+    }
+  ],
+  "ctor": [
+    {
+      "symbol": ".p__sinit_d_a_bg_snm_bdy.cpp",
+      "address": "0x02122708",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated constructor-table word relocates to the owned initializer exactly as retail"
+    }
+  ],
+  "defined_symbol_renames": [
+    {
+      "from": "@601",
+      "to": "data_ov072_02122b28",
+      "evidence": "compiler temp mapped to 0x02122b28 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x188, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @652 to @650 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @652 to @588 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @582 to @594 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @594 to @599 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @599 to @601 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @601 to @605 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @605 to @632 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @632 to @638 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @638 to @601 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@603",
+      "to": "data_ov072_02122750",
+      "evidence": "compiler temp mapped to 0x02122750 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x18c, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @654 to @652 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @654 to @590 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @584 to @596 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @596 to @601 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @601 to @603 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @603 to @607 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @607 to @634 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @634 to @640 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @640 to @603 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@605",
+      "to": "data_ov072_02122728",
+      "evidence": "compiler temp mapped to 0x02122728 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x190, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @656 to @654 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @656 to @592 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @586 to @598 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @598 to @603 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @603 to @605 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @605 to @609 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @609 to @636 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @636 to @642 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @642 to @605 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@607",
+      "to": "data_ov072_02122720",
+      "evidence": "compiler temp mapped to 0x02122720 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x194, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @658 to @656 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @658 to @594 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @588 to @600 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @600 to @605 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @605 to @607 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @607 to @611 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @611 to @638 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @638 to @644 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @644 to @607 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@609",
+      "to": "data_ov072_02122730",
+      "evidence": "compiler temp mapped to 0x02122730 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x198, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @660 to @658 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @660 to @596 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @590 to @602 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @602 to @607 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @607 to @609 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @609 to @613 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @613 to @640 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @640 to @646 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @646 to @609 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@611",
+      "to": "data_ov072_02122748",
+      "evidence": "compiler temp mapped to 0x02122748 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x19c, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @662 to @660 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @662 to @598 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @592 to @604 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @604 to @609 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @609 to @611 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @611 to @615 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @615 to @642 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @642 to @648 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @648 to @611 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@613",
+      "to": "data_ov072_02122738",
+      "evidence": "compiler temp mapped to 0x02122738 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1a0, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @664 to @662 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @664 to @600 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @594 to @606 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @606 to @611 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @611 to @613 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @613 to @617 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @617 to @644 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @644 to @650 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @650 to @613 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@615",
+      "to": "data_ov072_02122740",
+      "evidence": "compiler temp mapped to 0x02122740 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1a4, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @666 to @664 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @666 to @602 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @596 to @608 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @608 to @613 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @613 to @615 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @615 to @619 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @619 to @646 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @646 to @652 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @652 to @615 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@617",
+      "to": "data_ov072_02122778",
+      "evidence": "compiler temp mapped to 0x02122778 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1a8, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @668 to @666 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @668 to @604 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @598 to @610 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @610 to @615 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @615 to @617 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @617 to @621 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @621 to @648 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @648 to @654 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @654 to @617 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@619",
+      "to": "data_ov072_02122770",
+      "evidence": "compiler temp mapped to 0x02122770 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1b0, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @670 to @668 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @670 to @606 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @600 to @612 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @612 to @617 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @617 to @619 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @619 to @623 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @623 to @650 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @650 to @656 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @656 to @619 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@621",
+      "to": "data_ov072_02122758",
+      "evidence": "compiler temp mapped to 0x02122758 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1b4, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @672 to @670 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @672 to @608 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @602 to @614 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @614 to @619 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @619 to @621 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @621 to @625 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @625 to @652 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @652 to @658 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @658 to @621 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@623",
+      "to": "data_ov072_02122768",
+      "evidence": "compiler temp mapped to 0x02122768 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1b8, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @674 to @672 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @674 to @610 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @604 to @616 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @616 to @621 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @621 to @623 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @623 to @627 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @627 to @654 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @654 to @660 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @660 to @623 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@625",
+      "to": "data_ov072_02122760",
+      "evidence": "compiler temp mapped to 0x02122760 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1bc, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @676 to @674 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @676 to @612 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @606 to @618 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @618 to @623 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @623 to @625 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @625 to @629 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @629 to @656 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @656 to @662 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @662 to @625 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@626",
+      "to": "data_ov072_02122b34",
+      "evidence": "compiler temp mapped to 0x02122b34 by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1c8, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @677 to @675 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @677 to @613 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @607 to @619 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @619 to @624 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @624 to @626 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @626 to @630 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @630 to @657 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @657 to @663 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @663 to @626 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@627",
+      "to": "data_ov072_02122b4c",
+      "evidence": "compiler temp mapped to 0x02122b4c by the retail initializer relocation at the same pool offset; no bytes or relocations change; shared Particle header renumbers this compiler-local object; baseline and candidate .rela.init both target it at +0x1dc, preserving the configured retail destination; including math/MtxStack.h in place of local prototypes shifts this local number (#4570) Re-keyed from @678 to @676 when the TU's cstd divide calls became NitroSDK FX_ calls through nitro/fx/fx_cp.h (measured from the compiled object). Re-keyed from @678 to @614 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @608 to @620 when math/MtxStack.h gained the MTX_MultVec33/43 Vector3 overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @620 to @625 when MTX_Inverse43 and G3i_LookAt_ took NitroSDK signatures with Matrix4x3 / Vector3 overloads in math/MtxStack.h and nitro/gx/g3_util.h (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @625 to @627 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @627 to @631 after the Particle::System callbackFlags union (#821 r92) (measured from the compiled object). Re-keyed from @631 to @658 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @658 to @664 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @664 to @627 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    }
+  ]
+}

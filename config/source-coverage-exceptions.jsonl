@@ -1,0 +1,36 @@
+# Ranges that are ALLOWED to have stopped being built from source.
+#
+# tools/source_coverage.py --check fails when the bytes this repo compiles out of src/
+# go DOWN, because a range that stops being `complete` in a delinks.txt is refilled by
+# dsd with retail cartridge bytes and the ROM still matches perfectly -- no other gate
+# in the tree can see it.
+#
+# A decrease is sometimes CORRECT, though: a fakematch retracted, a file demoted to a
+# ROM-byte placeholder because its match turned out to be a relocation artefact, an
+# entry removed because the range belonged to another module. Those are the tree
+# getting more honest. Record them here rather than leaving a known-bad match enrolled
+# to keep a number up.
+#
+# One JSON object per line. Every field is required; a row with no `reason` is rejected
+# loudly, not honoured -- an unexplained waiver is exactly the failure this gate exists
+# to prevent.
+#
+#   {"module": "ov010", "section": ".text", "start": "0x021e4f00",
+#    "end": "0x021e4f80", "reason": "func_021e4f00 was a fakematch; demoted in #1234"}
+#
+# Waivers are consumed ONCE. After the decrease lands, main's own total is the new floor
+# and the row does nothing; stale rows are harmless and can be pruned in a later sweep.
+#
+{"module": "arm9", "section": ".rodata", "start": "0x02075f14", "end": "0x02082158", "reason": "particle resource is supplied from the cartridge image; source only takes its address"}
+{"module": "arm9", "section": ".data", "start": "0x0208a178", "end": "0x0208c178", "reason": "font is supplied from the cartridge image; source only takes its address"}
+{"module": "arm9", "section": ".data", "start": "0x0209289c", "end": "0x0209435c", "reason": "message tables are supplied from the cartridge image; Message3 only takes their addresses"}
+
+{"module": "ov021", "section": ".rodata", "start": "0x02114740", "end": "0x02114748", "reason": "section-kind correction: sNewsLiftPlatformYaws is mutable .data in retail (sits in the .data run immediately before the news-lift RTTI); the const spelling was the bug. The same bytes remain source-built, now honestly as .data"}
+{"module": "ov047", "section": ".rodata", "start": "0x02111ab4", "end": "0x02111ad4", "reason": "section-kind correction: gKm3KurumaClps sits physically inside the contiguous stage-map .data in retail; its bytes remain source-built as .data by the same d_s_map_ov047.c claim, so the .rodata family decrease is a reclassification, not a coverage loss"}
+{"module": "ov047", "section": ".rodata", "start": "0x02111b54", "end": "0x02111b74", "reason": "section-kind correction: gKm3KurumajikuClps sits physically inside the contiguous stage-map .data in retail; its bytes remain source-built as .data by the same d_s_map_ov047.c claim, so the .rodata family decrease is a reclassification, not a coverage loss"}
+{"module": "ov047", "section": ".rodata", "start": "0x02111bf4", "end": "0x02111c14", "reason": "section-kind correction: gKm3KaitendaiClps sits physically inside the contiguous stage-map .data in retail; its bytes remain source-built as .data by the same d_s_map_ov047.c claim, so the .rodata family decrease is a reclassification, not a coverage loss"}
+
+{"module": "arm9", "section": ".bss", "start": "0x020a4d30", "end": "0x020a7fc4", "reason": "coverage honestly narrowed: main over-claimed this unannotated bss run inside ModelComponents; the fold claims the owned ModelComponents/CaptureEffect objects but no owner is known for the gap"}
+{"module": "arm9", "section": ".bss", "start": "0x0209cee8", "end": "0x0209d3b0", "reason": "coverage honestly narrowed: main over-claimed this unannotated bss run inside Sound; the fold claims the owned sound objects but no owner is known for the gap"}
+{"module": "arm9", "section": ".bss", "start": "0x020a80c4", "end": "0x020a80c8", "reason": "coverage honestly narrowed: main over-claimed this trailing word inside FS_Rom; it belongs to DGT_Hash2 but the unpromoted multi-function shard object cannot yet license bss content"}
+{"module": "arm9", "section": ".bss", "start": "0x020a0e40", "end": "0x020a0e98", "reason": "retracted fakematch: func_0203bbc0.c modelled the touch auto-sampling ring as TPData[23] so one object tiled over other variables' words; the ROM ring is 9 entries (TP_RequestAutoSamplingStart bufSize 9, func_0203b9bc wraps at 9) (#5865). Heap.cpp now defines the heap globals at 0x020a0e98..0x020a0eb0. The rest, gActivePlayerSlot (0x020a0e40), the pad words/PadData[4] (0x020a0e44..0x020a0e68) and gScratchMtx (0x020a0e68), have no proven owner: arm9 .bss follows .text TU order and the object sizes rise from 0x020a0e40 to 0x020a0e98 after a drop from the 0x48-byte ring, so they are defined by TUs in the .text window 0x0203bc50..0x0203c1b4 (func_0203bc50, func_0203bc7c, func_0203bd24, Matrix4x3.c); func_0203bc7c is the only code that writes the pad words, but nothing in that window references gActivePlayerSlot or gScratchMtx, so relocations cannot say which of those TUs defines what"}

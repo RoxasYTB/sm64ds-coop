@@ -1,0 +1,257 @@
+{
+  "id": "arm9/GX",
+  "module": "arm9",
+  "source": "src/engine/gx/GX.cpp",
+  "promoted_source": "src/engine/gx/GX.cpp",
+  "status": "promoted",
+  "boundary_confidence": "high",
+  "boundary_evidence": [
+    "One contiguous run of the Nitro SDK's gx_load3d.c, 0x020568cc..0x02056c1c: 6 functions. pret/pokediamond's arm9/lib/NitroSDK/src/GX_load3d.c, compiled with its own pinned mwccarm 1.2/sp2p3, emits 10: the four clear-image loaders, then GX_EndLoadTexPltt 0x58, GX_LoadTexPltt 0x74, GX_BeginLoadTexPltt 0x48, GX_EndLoadTex 0x70, GX_LoadTex 0x164, GX_BeginLoadTex 0x80. The last six land here in that order, five at pret's sizes and LoadTex at 0x14c (SDK version drift). The clear-image loaders are absent because nothing in this game calls them.",
+    "BOTTOM EDGE: GX_LoadBGPltt at 0x02056870 is gx_load2d.c's last function (arm9/GXS); the edge is the file edge 0x020568cc.",
+    "TOP EDGE: Copy48BytesFixed (0x02056c1c) is a hand-assembled MI block-copy primitive.",
+    "These are NitroSDK C functions under their SDK names (extern \"C\"), not a class: no this, no vtable, no layout."
+  ],
+  "sections": [
+    {
+      "name": ".text",
+      "start": "0x020568cc",
+      "end": "0x02056c1c"
+    },
+    {
+      "name": ".rodata",
+      "start": "0x02086314",
+      "end": "0x02086384"
+    },
+    {
+      "name": ".bss",
+      "start": "0x020a60ac",
+      "end": "0x020a60c4"
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "GX_EndLoadTexPltt",
+      "address": "0x020568cc",
+      "size": "0x00000058",
+      "legacy_source": "src/_ZN2GX14EndLoadTexPlttEv.cpp",
+      "ordinal": 0
+    },
+    {
+      "symbol": "GX_LoadTexPltt",
+      "address": "0x02056924",
+      "size": "0x00000074",
+      "legacy_source": "src/_ZN2GX11LoadTexPlttEPKvjj.cpp",
+      "ordinal": 1
+    },
+    {
+      "symbol": "GX_BeginLoadTexPltt",
+      "address": "0x02056998",
+      "size": "0x00000048",
+      "legacy_source": "src/_ZN2GX16BeginLoadTexPlttEv.cpp",
+      "ordinal": 2
+    },
+    {
+      "symbol": "GX_EndLoadTex",
+      "address": "0x020569e0",
+      "size": "0x00000070",
+      "legacy_source": "src/_ZN2GX10EndLoadTexEv.cpp",
+      "ordinal": 3
+    },
+    {
+      "symbol": "GX_LoadTex",
+      "address": "0x02056a50",
+      "size": "0x0000014c",
+      "legacy_source": "src/_ZN2GX7LoadTexEPKvjj.cpp",
+      "ordinal": 4
+    },
+    {
+      "symbol": "GX_BeginLoadTex",
+      "address": "0x02056b9c",
+      "size": "0x00000080",
+      "legacy_source": "src/_ZN2GX12BeginLoadTexEv.cpp",
+      "ordinal": 5
+    }
+  ],
+  "data": [],
+  "rodata": [
+    {
+      "symbol": "data_02086314",
+      "address": "0x02086314",
+      "size": "0x10",
+      "binding": "STB_GLOBAL",
+      "evidence": "Texture-palette VRAM bases, indexed by the bank nibble."
+    },
+    {
+      "symbol": "data_02086324",
+      "address": "0x02086324",
+      "size": "0x60",
+      "binding": "STB_GLOBAL",
+      "evidence": "The 16 texture-bank combinations' LCDC slot windows, indexed by GX_ResetBankForTex's result in GX_BeginLoadTex: each row is the first and second texture block and the first block's size, all in 4 KiB units, shifted left 12 into data_020a60ac/bc/c0."
+    }
+  ],
+  "bss": [
+    {
+      "symbol": "data_020a60ac",
+      "address": "0x020a60ac",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "texture slots, first LCDC block"
+    },
+    {
+      "symbol": "data_020a60b0",
+      "address": "0x020a60b0",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "texture-palette slots, LCDC block"
+    },
+    {
+      "symbol": "data_020a60b4",
+      "address": "0x020a60b4",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "texture-palette banks taken by BeginLoadTexPltt"
+    },
+    {
+      "symbol": "data_020a60b8",
+      "address": "0x020a60b8",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "texture banks taken by BeginLoadTex"
+    },
+    {
+      "symbol": "data_020a60bc",
+      "address": "0x020a60bc",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "texture slots, second LCDC block"
+    },
+    {
+      "symbol": "data_020a60c0",
+      "address": "0x020a60c0",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "size of the first texture block"
+    }
+  ],
+  "compiler_only_output": [],
+  "verification": {
+    "round": "tools/tubuild.py verify -- text-only, whole shadow TU compiled once",
+    "toolchain": "tools/mwccarm/2004/b56/mwccarm.exe",
+    "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+    "object": "build/tu/arm9-GX/GX.o (gitignored)",
+    "comparison": "tools/match.py extract_func+compare (bytes/relocs) AND tools/objisolate.py plan() (relocation type/addend) AND tools/reloc_audit.py check_destinations() (relocation target identity)",
+    "functions_matched": 6,
+    "functions_declared": 6,
+    "compilerOnlyOutput": {
+      "requested": [],
+      "deadstripped": [],
+      "data": [],
+      "dataExternalized": []
+    },
+    "criteria": {
+      "every_declared_function_defined": "PASS",
+      "every_declared_function_bytes_match": "PASS",
+      "declared_function_set_equals_defined_function_set": "PASS",
+      "functions_occur_in_expected_order": "PASS",
+      "relocation_destinations_verified": "PASS"
+    },
+    "linkcheck": {
+      "round": "tools/tubuild.py linkcheck -- scratch dsd delink+lcf, whole-tree mwccarm, mwldarm link, linked-range and module byte comparison, dsd check symbols --fail, full ROM build",
+      "result": "data-verified",
+      "scratch": "build/tu/arm9-GX/link (gitignored)",
+      "phases": {
+        "delink": true,
+        "lcf": true,
+        "compile": true,
+        "link": true,
+        "checkModules": true,
+        "checkSymbols": true,
+        "rom": true
+      },
+      "tuRange": {
+        "start": "0x020568cc",
+        "end": "0x02056c1c",
+        "differingBytes": 0,
+        "firstDiff": null
+      },
+      "tuRanges": [
+        {
+          "section": ".text",
+          "start": "0x020568cc",
+          "end": "0x02056c1c",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".rodata",
+          "start": "0x02086314",
+          "end": "0x02086384",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".bss",
+          "start": "0x020a60ac",
+          "end": "0x020a60c4",
+          "comparison": "NOBITS -- symbol/module gates"
+        }
+      ],
+      "objectAudit": {
+        "counts": {
+          "LICENSED": 14
+        },
+        "emittedTextOrderIsRomAscending": true,
+        "nonLicensedSymbols": [],
+        "unlicensedSections": []
+      },
+      "nontextSectionOrder": {
+        "groups": [
+          {
+            "section": ".rodata",
+            "original": [
+              11,
+              12
+            ],
+            "desired": [
+              11,
+              12
+            ]
+          },
+          {
+            "section": ".bss",
+            "original": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "desired": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ]
+          }
+        ],
+        "objisolate": null,
+        "errors": null
+      },
+      "linkedStorageAliases": null,
+      "symbolCheckNewVsBaseline": [],
+      "symbolCheckErrors": [],
+      "symbolCheckBaselineErrors": [],
+      "moduleSetSha256": "f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b",
+      "rom": {
+        "bytes": 16777216,
+        "sha256": "d1506e90efae5e2d2cf119926a4ac2a291bd5ca78349d09d5024e1a918c478e8",
+        "matchesStockRom": true
+      },
+      "linkerOutput": null
+    }
+  },
+  "production_mode": "intact-object"
+}

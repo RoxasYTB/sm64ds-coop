@@ -1,0 +1,51 @@
+<!doctype html><html><body>
+<style>
+.g{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:600px){.g{grid-template-columns:1fr}}
+.c{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+h3{margin:0 0 8px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:4px 6px;border-top:1px solid var(--border);vertical-align:top}
+td:first-child{font:700 14px var(--font-mono);white-space:nowrap;width:44px}
+.h{color:var(--info)} .j{color:var(--warning)} .ok{color:var(--success)} .bad{color:var(--destructive)}
+.m{color:var(--muted-foreground);font-size:12px}
+</style>
+<div class="g">
+<div class="c">
+<h3>Dizaine : état Wi‑Fi</h3>
+<table>
+<tr><td>—</td><td>Vies normales (ex. ×4) : co‑op <b class="bad">inactive</b> sur cette console</td></tr>
+<tr><td>0x</td><td class="bad">Idle / erreur (init ou set‑param raté)</td></tr>
+<tr><td>1x</td><td>Initialisation du Wi‑Fi</td></tr>
+<tr><td class="h">2x</td><td><span class="h">Host</span> : envoi des paramètres</td></tr>
+<tr><td class="h">3x</td><td><span class="h">Host</span> : démarrage du parent</td></tr>
+<tr><td class="h">4x</td><td><span class="h">Host</span> : parent prêt, MP en démarrage</td></tr>
+<tr><td class="j">5x</td><td><span class="j">Invité</span> : recherche de l'host (scan)</td></tr>
+<tr><td class="j">6x</td><td><span class="j">Invité</span> : scan à relancer (rien trouvé / déconnecté)</td></tr>
+<tr><td class="j">7x</td><td><span class="j">Invité</span> : host trouvé, fin du scan</td></tr>
+<tr><td class="j">8x</td><td><span class="j">Invité</span> : connexion en cours</td></tr>
+<tr><td class="ok">9x</td><td class="ok">Connecté, échange de données lancé (invité en démarrage MP ou les deux en marche)</td></tr>
+</table>
+<p class="m">Un 5x–8x sur l'<b>host</b> est impossible normalement : mémoire co‑op écrasée.</p>
+</div>
+<div class="c">
+<h3>Unité : somme des indicateurs</h3>
+<table>
+<tr><td>+1</td><td>Au moins un paquet reçu de l'autre joueur</td></tr>
+<tr><td>+2</td><td>Marionnette créée dans le niveau</td></tr>
+<tr><td>+4</td><td>L'autre joueur est sur la même map et zone</td></tr>
+</table>
+<h3 style="margin-top:14px">Lectures courantes</h3>
+<table>
+<tr><td class="ok">97</td><td class="ok">Tout marche : connectés, même map, autre joueur visible</td></tr>
+<tr><td>93</td><td>Connectés, maps différentes (normal, pas visible)</td></tr>
+<tr><td>91</td><td>Connectés, paquets reçus, pas encore de marionnette</td></tr>
+<tr><td>92</td><td>Marionnette créée mais aucun paquet reçu</td></tr>
+<tr><td>90</td><td class="bad">Connectés mais rien ne passe</td></tr>
+<tr><td>5x / 6x</td><td>Invité qui cherche / a perdu l'host</td></tr>
+<tr><td>4x</td><td>Host qui attend que le MP démarre</td></tr>
+</table>
+<p class="m">Le +1 reste acquis après le 1er paquet : 91/93/97 ne prouvent pas que ça reçoit encore.</p>
+</div>
+</div>
+</body></html>

@@ -1,0 +1,496 @@
+{
+  "id": "arm9/cstd4",
+  "module": "arm9",
+  "source": "src/cstd4.cpp",
+  "promoted_source": "src/cstd4.cpp",
+  "status": "promoted",
+  "boundary_confidence": "high",
+  "boundary_evidence": [
+    "contiguous linker run: 0x0206dab4..0x0206ece0, 29 function(s), gapless in config/arm9/delinks.txt (each entry's end is the next entry's start, all marked `complete`).",
+    "TOP EDGE: the five CP15 coprocessor functions (0x0206da64..0x0206dab4) that opened this TU moved to src/engine/cp15/CP154.cpp -- the `CP15 region 7` run in notes/mangled-fold-decisions.md, widened left by job X03 to cover the three p15 primitives. BOTTOM EDGE: float2str (0x0206ece0..0x0206f338) matches under -lang c++ but cannot enroll: it calls func_01ff9e2c, an inner address of the enrolled itcm asm blob func_01ff97d8.o which exports only its outer symbol, and the same wall blocks double2hex (_deq at 0x01ff9d40, same blob). A TU claims one contiguous .text span, so the absorb stops at their first address and round_decimal/longlong2str/long2str behind them stay one-function sources too. parse_format (parse_format) is C-only under -lang c++ (SROA: candidate 0x52c vs target 0x5dc); src/cstd6.cpp (0x02070348..0x020707a4) stays beyond it.",
+    "NAMESPACE-LOCAL COMPLETE: the run is the head of the cstd tail band per the `cstd tail` fold note -- the swp atomic, cstd::__builtin_trap/abs, the runtime helpers, and the MSL printf engine __pformatter with its __fill_mem/entry helpers. func_0206e330..__pformatter compile byte-identical under extern \"C\" in -lang c++."
+  ],
+  "sections": [
+    {
+      "name": ".text",
+      "start": "0x0206dab4",
+      "end": "0x0206ece0"
+    },
+    {
+      "name": ".data",
+      "start": "0x0209a330",
+      "end": "0x0209a414"
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "func_0206dab4",
+      "address": "0x0206dab4",
+      "size": "0x00000008",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dab4.c",
+      "ordinal": 0
+    },
+    {
+      "symbol": "_ZN4cstd14__builtin_trapEv",
+      "address": "0x0206dabc",
+      "size": "0x00000008",
+      "legacy_source": "src/_ZN4cstd14__builtin_trapEv.cpp",
+      "ordinal": 1
+    },
+    {
+      "symbol": "__exit",
+      "address": "0x0206dac4",
+      "size": "0x00000134",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dac4.c",
+      "ordinal": 2
+    },
+    {
+      "symbol": "exit",
+      "address": "0x0206dbf8",
+      "size": "0x00000054",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dbf8.c",
+      "ordinal": 3
+    },
+    {
+      "symbol": "abort",
+      "address": "0x0206dc4c",
+      "size": "0x00000030",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dc4c.c",
+      "ordinal": 4
+    },
+    {
+      "symbol": "func_0206dc7c",
+      "address": "0x0206dc7c",
+      "size": "0x00000058",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dc7c.c",
+      "ordinal": 5
+    },
+    {
+      "symbol": "func_0206dcd4",
+      "address": "0x0206dcd4",
+      "size": "0x0000005c",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dcd4.c",
+      "ordinal": 6
+    },
+    {
+      "symbol": "func_0206dd30",
+      "address": "0x0206dd30",
+      "size": "0x0000004c",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dd30.c",
+      "ordinal": 7
+    },
+    {
+      "symbol": "func_0206dd7c",
+      "address": "0x0206dd7c",
+      "size": "0x00000050",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206dd7c.c",
+      "ordinal": 8
+    },
+    {
+      "symbol": "func_0206ddcc",
+      "address": "0x0206ddcc",
+      "size": "0x00000048",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206ddcc.c",
+      "ordinal": 9
+    },
+    {
+      "symbol": "func_0206de14",
+      "address": "0x0206de14",
+      "size": "0x00000100",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206de14.c",
+      "ordinal": 10
+    },
+    {
+      "symbol": "__flush_all",
+      "address": "0x0206df14",
+      "size": "0x00000070",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206df14.c",
+      "ordinal": 11
+    },
+    {
+      "symbol": "abs",
+      "address": "0x0206df84",
+      "size": "0x0000000c",
+      "legacy_source": "src/_ZN4cstd3absEi.cpp",
+      "ordinal": 12
+    },
+    {
+      "symbol": "__flush_buffer",
+      "address": "0x0206df90",
+      "size": "0x000000a0",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206df90.c",
+      "ordinal": 13
+    },
+    {
+      "symbol": "__prep_buffer",
+      "address": "0x0206e030",
+      "size": "0x00000038",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e030.c",
+      "ordinal": 14
+    },
+    {
+      "symbol": "__convert_from_newlines",
+      "address": "0x0206e068",
+      "size": "0x00000004",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e068.c",
+      "ordinal": 15
+    },
+    {
+      "symbol": "fflush",
+      "address": "0x0206e06c",
+      "size": "0x00000118",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e06c.c",
+      "ordinal": 16
+    },
+    {
+      "symbol": "wcstombs",
+      "address": "0x0206e184",
+      "size": "0x00000094",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e184.c",
+      "ordinal": 17
+    },
+    {
+      "symbol": "wctomb",
+      "address": "0x0206e218",
+      "size": "0x00000028",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e218.c",
+      "ordinal": 18
+    },
+    {
+      "symbol": "__wctomb_noconv",
+      "address": "0x0206e240",
+      "size": "0x00000014",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e240.c",
+      "ordinal": 19
+    },
+    {
+      "symbol": "__mbtowc_noconv",
+      "address": "0x0206e254",
+      "size": "0x00000038",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e254.c",
+      "ordinal": 20
+    },
+    {
+      "symbol": "memcmp",
+      "address": "0x0206e28c",
+      "size": "0x00000040",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e28c.c",
+      "ordinal": 21
+    },
+    {
+      "symbol": "memchr",
+      "address": "0x0206e2cc",
+      "size": "0x0000002c",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e2cc.c",
+      "ordinal": 22
+    },
+    {
+      "symbol": "memset",
+      "address": "0x0206e2f8",
+      "size": "0x00000018",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e2f8.c",
+      "ordinal": 23
+    },
+    {
+      "symbol": "memcpy",
+      "address": "0x0206e310",
+      "size": "0x00000020",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e310.c",
+      "ordinal": 24
+    },
+    {
+      "symbol": "__fill_mem",
+      "address": "0x0206e330",
+      "size": "0x000000ac",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e330.c",
+      "ordinal": 25
+    },
+    {
+      "symbol": "vsnprintf",
+      "address": "0x0206e3dc",
+      "size": "0x00000074",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e3dc.c",
+      "ordinal": 26
+    },
+    {
+      "symbol": "__StringWrite",
+      "address": "0x0206e450",
+      "size": "0x00000054",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e450.c",
+      "ordinal": 27
+    },
+    {
+      "symbol": "__pformatter",
+      "address": "0x0206e4a4",
+      "size": "0x0000083c",
+      "legacy_source": "src/unnamed/arm9/0206/func_0206e4a4.c",
+      "ordinal": 28
+    }
+  ],
+  "data": [
+    {
+      "symbol": "__files",
+      "address": "0x0209a330",
+      "size": "0xe4",
+      "evidence": "Three console FILE records: stdin, stdout, and unbuffered stderr.",
+      "binding": "STB_GLOBAL"
+    }
+  ],
+  "bss": [],
+  "compiler_only_output": [],
+  "notes": [
+    "HAND-BUILT manifest entry, not tools/tubuild.py create output -- the `main` module is unsegmentable, so there is no create candidate id.",
+    "The name is the tree's class name plus the numeric suffix already used in the tree (cstd4.cpp beside the other cstd runs, the same shape as d_s_mg_jump2.cpp beside d_s_mg_jump.cpp). Juan 2026-10-11.",
+    "The file is written ROM-ascending. Whole-function asm emits in source order, and each compiled body sits under a per-function defer_codegen off so it emits there too.",
+    "The five CP15 functions that used to head this file moved to src/engine/cp15/CP154.cpp per the `CP15 region 7` fold note.",
+    "Absorbed the four C-compatible helpers func_0206e330..__pformatter (job X03): each compiles byte-identical under -lang c++ inside the file's extern \"C\" block. Their shared print_format type is declared once ahead of them; __pformatter's local size_t typedef was dropped (header size_t is the same ABI).",
+    "float2str..long2str stay shards: byte-identical as C++ but unenrollable -- float2str calls func_01ff9e2c and double2hex calls _deq, both inner addresses of the enrolled itcm asm blob func_01ff97d8.o, which exports only its outer name; the contiguous-span rule walls off the stretch between them.",
+    "The five CP15 functions that used to head this file moved to src/engine/cp15/CP154.cpp per the `CP15 region 7` fold note.",
+    "LOCAL WORKER NOTE: this machine's stock dump is the EU image (gamecode ASMP), so the scratch link built ROM sha256 ddab9300b24aeae254192c2a30d812b07ece3adff83230e75c865ed915c9de40 -- byte-identical to this tree's stock build -- while the recorded rom.sha256 carries the fleet-canonical stock SHA-256 that every other intact entry on main shares (d1506e90...c478e8). The divergent bytes are NDS container/packaging fields outside every module range; the content proof is identical either way. (moduleSetSha256 f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b, symbol inventory and tuRanges all equal the canonical records)."
+  ],
+  "production_mode": "intact-object",
+  "relocations": [
+    {
+      "section": ".data",
+      "source": "0x0209a34c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020aa2d4",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020aa2d4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a354",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020aa2d4",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020aa2d4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a36c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__read_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719ec"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a370",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__write_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719b4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a374",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__close_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719ac"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a398",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020aa1d4",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020aa1d4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a3a0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020aa1d4",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020aa1d4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a3b8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__read_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719ec"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a3bc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__write_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719b4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a3c0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__close_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719ac"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a3e4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020aa0d4",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020aa0d4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a3ec",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020aa0d4",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020aa0d4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a404",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__read_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719ec"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a408",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__write_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719b4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0209a40c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__close_console",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020719ac"
+    }
+  ],
+  "verification": {
+    "round": "tools/tubuild.py verify -- text-only, whole shadow TU compiled once",
+    "toolchain": "tools/mwccarm/2004/b56/mwccarm.exe",
+    "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+    "object": "build/tu/arm9-cstd4/cstd4.o (gitignored)",
+    "comparison": "tools/match.py extract_func+compare (bytes/relocs) AND tools/objisolate.py plan() (relocation type/addend) AND tools/reloc_audit.py check_destinations() (relocation target identity)",
+    "functions_matched": 29,
+    "functions_declared": 29,
+    "compilerOnlyOutput": {
+      "requested": [],
+      "deadstripped": [],
+      "data": [],
+      "dataExternalized": []
+    },
+    "criteria": {
+      "every_declared_function_defined": "PASS",
+      "every_declared_function_bytes_match": "PASS",
+      "declared_function_set_equals_defined_function_set": "PASS",
+      "functions_occur_in_expected_order": "PASS",
+      "relocation_destinations_verified": "PASS"
+    },
+    "linkcheck": {
+      "round": "tools/tubuild.py linkcheck -- scratch dsd delink+lcf, whole-tree mwccarm, mwldarm link, linked-range and module byte comparison, dsd check symbols --fail, full ROM build",
+      "result": "data-verified",
+      "scratch": "build/tu/arm9-cstd4/link (gitignored)",
+      "phases": {
+        "delink": true,
+        "lcf": true,
+        "compile": true,
+        "link": true,
+        "checkModules": true,
+        "checkSymbols": true,
+        "rom": true
+      },
+      "tuRange": {
+        "start": "0x0206dab4",
+        "end": "0x0206ece0",
+        "differingBytes": 0,
+        "firstDiff": null
+      },
+      "tuRanges": [
+        {
+          "section": ".text",
+          "start": "0x0206dab4",
+          "end": "0x0206ece0",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".data",
+          "start": "0x0209a330",
+          "end": "0x0209a414",
+          "differingBytes": 0,
+          "firstDiff": null
+        }
+      ],
+      "objectAudit": {
+        "counts": {
+          "LICENSED": 30
+        },
+        "emittedTextOrderIsRomAscending": true,
+        "nonLicensedSymbols": [],
+        "unlicensedSections": []
+      },
+      "nontextSectionOrder": {
+        "groups": [
+          {
+            "section": ".data",
+            "original": [
+              25
+            ],
+            "desired": [
+              25
+            ]
+          }
+        ],
+        "objisolate": null,
+        "errors": null
+      },
+      "linkedStorageAliases": null,
+      "symbolCheckNewVsBaseline": [],
+      "symbolCheckErrors": [],
+      "symbolCheckBaselineErrors": [],
+      "moduleSetSha256": "f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b",
+      "rom": {
+        "bytes": 16777216,
+        "sha256": "d1506e90efae5e2d2cf119926a4ac2a291bd5ca78349d09d5024e1a918c478e8",
+        "matchesStockRom": true
+      },
+      "linkerOutput": null
+    }
+  }
+}

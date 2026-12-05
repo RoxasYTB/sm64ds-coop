@@ -1,0 +1,80 @@
+//cpp
+/**
+ * Bob-omb Battlefield's switch-operated shutter.
+ *
+ * InitResources / CleanupResources / Behavior hand this overlay's model
+ * and collision files to daObjSwdoor_c's shared ov002 helpers. Init then
+ * Enable()s the mesh. Behavior always re-syncs collision after the shared
+ * step.
+ *
+ * daObjBSwdoor_c_classInit is reconstructed (RTTI daObjBSwdoor_c,
+ * SWITCHDOOR / SHUTTER_BOB registry). Retail does not store that spelling.
+ *
+ * S41: RTTI daObjBSwdoor_c; D1 0x021111a0 size 0x50, D0 0x021111f0 size 0x64;
+ * inline ~daObjBSwdoor_c() in daObjBSwdoor_c.h emits D1 then D0, no D2.
+ *
+ * Notes:
+ * - daObjSwdoor_c::InitResourcesFrom / CleanupResourcesFrom / UpdateShutter
+ *   are the base's setup / teardown / step (the base leaves those slots
+ *   pure virtual), defined in d_a_obj_swdoor.cpp. The setup helper loads
+ *   data_ov014_021145c4 slot 0 with
+ *   dExtSimpleModel_c::LoadFile, slot 1 with dBgW_Kc::LoadFile, slot 2 as
+ *   CLPS into SetFile, and writes daObjSwdoor_c's four byte fields from
+ *   param1.
+ * - data_ov014_021145c4 and g_profile_SWITCHDOOR are overlay data this TU
+ *   does not define; the table stays an extern.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_b_swdoor_AssetId {
+    ASSET_B_ANA_SHUTTER_BMD = 0x05a3,
+    ASSET_B_ANA_SHUTTER_KCL = 0x05a4
+};
+
+#include "daObjBSwdoor_c.h"
+#include "SharedFilePtr.h"
+
+#include "ResourceDescriptor.h"
+
+extern ResourceDescriptor data_ov014_021145c4;
+
+daObjBSwdoor_c *daObjBSwdoor_c_classInit() {
+    return new daObjBSwdoor_c();
+}
+
+s32 daObjBSwdoor_c::InitResources() {
+    s32 r = InitResourcesFrom(&data_ov014_021145c4);
+    mMeshCollider.Enable(this);
+    return r;
+}
+
+s32 daObjBSwdoor_c::Behavior() {
+    s32 r = UpdateShutter();
+    UpdateClsnPosAndRot();
+    return r;
+}
+
+/* Cross-overlay tail-call. #pragma long_calls is positional in 2004/b56. */
+#pragma long_calls on
+s32 daObjBSwdoor_c::CleanupResources() {
+    return CleanupResourcesFrom(&data_ov014_021145c4);
+}
+#pragma long_calls off
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* vtable: VT0 = _ZTV14daObjBSwdoor_c; VT1 = _ZTV13daObjSwdoor_c.
+ * No definition here: the inline ~daObjBSwdoor_c() emits D0 and D1
+ * together. */
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* No definition here either: `virtual ~daObjBSwdoor_c() {}` is in
+ * include/daObjBSwdoor_c.h. Defined out of line in this file, the pair came
+ * out D0-before-D1 -- the reverse of the cartridge -- with a third, homeless
+ * D2, and objisolate refused the TU. The inline definition emits both
+ * variants here, in ROM order, and no D2. */
+
+/* Source order is construction order: model file 1443, then the collision
+ * file 1444. The compiler registers each destructor beside the object. */
+ModelFile gBAnaShutterModelFile(ASSET_B_ANA_SHUTTER_BMD);
+ClsnFile gBAnaShutterCollisionFile(ASSET_B_ANA_SHUTTER_KCL);

@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Synchro native</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fff;font-family:'Patrick Hand',cursive;color:#1e1e1e;width:1800px}
+h1{font-family:Caveat;font-size:64px;text-align:center;margin:24px 0 4px}
+.sub{text-align:center;font-size:24px;color:#555;margin-bottom:20px}
+.cols{display:flex;gap:40px;padding:0 40px}
+.col{flex:1}
+.head{font-family:Caveat;font-size:44px;text-align:center;margin:6px 0 12px}
+.box{border:2.5px solid #1e1e1e;border-radius:14px 6px 16px 8px/8px 16px 6px 14px;padding:12px 16px;margin:0 0 6px;font-size:23px;position:relative;box-shadow:3px 3px 0 rgba(0,0,0,.08)}
+.box b{font-size:25px}
+.cost{display:inline-block;margin-top:6px;font-size:20px;padding:2px 10px;border-radius:10px 4px 10px 4px;border:2px dashed currentColor}
+.r{background:#ffe3e3}.o{background:#fff3bf}.g{background:#d3f9d8}.b{background:#d0ebff}.v{background:#e5dbff}
+.red{color:#c92a2a}.grn{color:#2b8a3e}.org{color:#d9480f}
+.arrow{text-align:center;font-size:30px;line-height:30px;margin:0 0 6px}
+.note{font-family:Caveat;font-size:30px;margin:8px 0 0}
+table{border-collapse:collapse;margin:26px 40px 10px;width:calc(100% - 80px);font-size:24px}
+td,th{border:2.5px solid #1e1e1e;padding:10px 14px;text-align:left}
+th{font-family:Caveat;font-size:34px;background:#f1f3f5}
+.legend{padding:0 40px 30px;font-size:21px;color:#555}
+.wifi{font-size:26px}
+</style></head><body>
+<h1>Coop SM64DS : « réplication » aujourd'hui vs synchro native façon Mode VS</h1>
+<div class="sub">Ce que fait chaque console, <b>à chaque image</b> (le jeu tourne à 30 images/s → 33 millisecondes pour tout faire)</div>
+<div class="cols">
+<div class="col">
+ <div class="head red">😬 Aujourd'hui : on recopie ce que l'autre voit</div>
+ <div class="box b"><b>1. Lire MA manette</b> et faire bouger MON Mario/Yoshi avec le vrai code du jeu.<br><span class="cost">CPU : normal</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>2. Prendre une « photo » de mon perso</b> : position, angle, animation, taille, transparence, zone qui fait mal, zone qui encaisse, pouvoirs, étoiles, pièces… <b>~45 champs = 72 octets</b><br><span class="cost">CPU : faible · mais 1 ligne de code par détail</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>3. Photo des ennemis proches</b> : celui dont le joueur est le plus près « possède » l'ennemi et envoie sa position/anim (3 ennemis par paquet, 18 octets chacun, à tour de rôle)<br><span class="cost">CPU : faible · réseau : ↑ avec chaque ennemi</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>4. Liste des événements spéciaux</b> : « j'ai tué l'ennemi n°12 », « j'ai frappé ce bloc », « j'ai fait apparaître une pièce »… chaque type d'objet = <b>un cas codé à la main</b><br><span class="cost red">coût humain énorme : chaque nouvel objet = nouveau code</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 ~250 octets par image</span></div>
+ <div class="box r"><b>5. Chez l'autre : « coller » la photo</b> sur une marionnette : on force position, anim, collisions… champ par champ, et on écrase ses ennemis par les nôtres<br><span class="cost red">2 vérités en même temps → sauts, téléportations, désynchros</span></div>
+ <div class="note red">➜ marche, mais c'est du bricolage : le monde n'est pas vraiment le même sur les 2 consoles, on le maquille.</div>
+</div>
+<div class="col">
+ <div class="head grn">😎 Natif : tout le monde joue la même partie</div>
+ <div class="box b"><b>1. Lire MA manette</b> (boutons, stick, écran tactile)<br><span class="cost">CPU : rien</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 envoyer juste la manette : ~16 octets</span></div>
+ <div class="box g"><b>2. Recevoir les manettes des autres</b> (2 à 4 joueurs). Si une arrive en retard : on attend un peu ou on devine la suite et on corrige.<br><span class="cost org">coût : un petit délai réseau à gérer</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>3. Faire tourner les 2-4 persos avec le VRAI code</b>, comme le Mode VS : chaque Mario/Luigi/Wario/Yoshi est un vrai joueur sur chaque console, pas une marionnette<br><span class="cost org">CPU : + un joueur complet par ami · RAM : + ses modèles (le Thumb libère cette place)</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>4. Faire avancer le monde une seule fois, pareil partout</b> : ennemis, plateformes, pièces, étoiles. Mêmes manettes + même « hasard » (graine partagée) = même résultat sur chaque console<br><span class="cost grn">aucun cas spécial à coder par objet : tous les objets du jeu marchent d'office</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>5. Contrôle de temps en temps</b> : toutes les ~30 images, chaque console envoie une « empreinte » (checksum) de son monde. Si ça diffère → on renvoie l'état de l'objet fautif.<br><span class="cost">CPU : faible · réseau : quelques octets</span></div>
+ <div class="note grn">➜ plus dur à construire au départ (tout doit être identique au bit près), mais ensuite TOUT le jeu est en coop « gratuitement ».</div>
+</div>
+</div>
+<table>
+<tr><th>Par image (33 ms)</th><th>Aujourd'hui (réplication)</th><th>Natif (façon VS)</th></tr>
+<tr><td>📡 Wi-Fi envoyé</td><td>~250 octets, grandit avec chaque objet synchronisé</td><td class="grn">~16 octets par joueur, toujours pareil</td></tr>
+<tr><td>🧠 CPU de la DS</td><td class="grn">faible : on simule 1 joueur + on recopie</td><td class="org">plus élevé : on simule 2-4 vrais joueurs (comme en VS, que la DS sait déjà faire)</td></tr>
+<tr><td>💾 RAM (4 Mo)</td><td>marionnettes légères</td><td class="org">un vrai joueur par ami → besoin de la RAM libérée (réalignement + Thumb)</td></tr>
+<tr><td>👨‍💻 Travail de code</td><td class="red">un patch par type d'objet, sans fin</td><td class="grn">gros chantier une fois, puis presque rien par objet</td></tr>
+<tr><td>🐛 Bugs typiques</td><td class="red">objets qui sautent, ennemi mort d'un côté et vivant de l'autre</td><td class="org">une désynchro = tout dérive, d'où les contrôles par empreinte</td></tr>
+</table>
+<div class="legend">Chiffres = ordres de grandeur tirés du code actuel du mod (paquet CoopFx 72 o, ennemis 18 o, apparitions 20 o). Le Mode VS d'origine fait déjà tourner 4 personnages dans un niveau : c'est la preuve que la console en est capable.</div>
+</body></html>

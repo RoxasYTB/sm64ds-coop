@@ -1,0 +1,120 @@
+/* AUTO-GENERATED from matched-function evidence by tools/gen_header.py
+ * class dBgCh_Lin: 4 matched functions, 7 evidenced fields.
+ * Offsets/widths are observed, not guessed. Gaps are explicit padding.
+ * Field NAMES are placeholders - renaming cannot change codegen.
+ *
+ * HAND-EXTENDED 2026-08-06 from dBgW_Kc::DetectClsn(dBgCh_Lin&) at ITCM
+ * 0x01ffb0fc. Do not regenerate over this. Two of the generated names were
+ * contradicted by the ROM and are corrected below (mPosX was lineEnd.z, mPosY was
+ * clsnDist); 0x50 is newly named. Widths are unchanged -- the three s32 at
+ * 0x54..0x5c became one Vector3 covering the same twelve bytes, and the struct
+ * still spans 0x68. Byte-gated: _ZN9dBgCh_LinD1Ev (0x02037764) still MATCHes.
+ * The class family this belongs to is written up in
+ * notes/collision-query-classes.md.
+ *
+ * PROMOTED 2026-08-23 to a real MI declaration (notes/ctor-migration.md item
+ * 2 -- the first in the tree). The ROM's own __vmi_class_type_info record
+ * states the base list outright:
+ *
+ *     dBgCh    @ 0x00   polymorphic   (vptr store at +0)
+ *     dBgPi    @ 0x10   polymorphic   (vptr store at +0x10; secondary block
+ *                                named VTable_dBgPi_dBgCh_LinThunk)
+ *     dM3dGLin @ 0x38   NON-polymorphic (no vptr, no store)
+ *
+ * The C++ branch declares exactly that; the C branch below stays field-for-
+ * field IDENTICAL to what this header carried before promotion, because .c
+ * translation units (the destructor among them) reach into these interiors by
+ * the old member names and their code must not move.
+ */
+#ifndef DBGCH_LIN_H
+#define DBGCH_LIN_H
+#include "types.h"
+
+#include "dBgCh.h"
+#include "dBgPi.h"
+#include "dM3dGLin.h"
+#include "dM3dGSph.h"
+
+struct dActor_c;
+
+struct dBgCh_Lin : dBgCh, dBgPi, dM3dGLin {
+    /* Set to 1 on the hit path by dBgW_Kc::DetectClsn(dBgCh_Lin&)
+       (`strb r0,[r1,#0x50]`); the role dBgCh_Gnd already names at its 0x48. */
+    u8  hasClsn;            /* 0x050 */
+    u8  pad_051[0x3];
+
+    /* Was unk_054/unk_058/mPosX. ITCM DetectClsn materialises `add r5,r1,#0x54'
+       once and reads [r5], [r5,#4], [r5,#8], so these three words are one
+       Vector3 -- and the old `mPosX` at 0x5c was its z.
+
+       THIS WORD HAS TWO ROLES and the name only covers the first. Checked
+       2026-08-19 because a survey claimed the field was misnamed and should
+       be `clsnPos'; it is not misnamed, it is dual-purpose:
+
+         IN   ResetResult seeds it with the line END --
+              dM3dGLin::GetEnd() reads 0x44, the
+              dM3dGLin's second Vector3. It then sets 0x60 = Vec3_Dist(0x54,
+              start), the full segment length. dBgW_KcMbg::DetectClsn
+              relies on this, transforming 0x38 and 0x54 as the two endpoints.
+
+         OUT  on a hit, SetClsnPos copies the winning position in over the
+              end point. dBgCh_Lin::GetClsnPos (0x020375d0) reads it back and
+              calls it clsnPos, which is correct AFTER a hit and wrong before.
+
+       So both names are right at different times. Keep `lineEnd', which is the
+       value the field is initialised with and the one callers pass in. */
+    Vector3 lineEnd;        /* 0x054 -- in: line end. out: collision point. */
+
+    /* Was mPosY. Read as the search seed on entry (`ldr r1,[r0,#0x60]`) and
+       written with the winning distance on exit (`str r1,[r0,#0x60]`). */
+    fx32 clsnDist; /* 0x060 */
+
+    /* The segment's BOUNDING SPHERE, and the struct does not end at 0x65.
+       Proven three ways, all matched code:
+         C1            constructs it -- _ZN8dM3dGSphC1Ev(thiz + 0x64) stores
+                       _ZTV8dM3dGSph
+         D1            destroys it   -- the member's ~dM3dGSph
+         SetObjAndLine fills it      -- mBoundSphere.Set(midpoint,
+                       (clsnDist >> 1) + 0x1000)
+       and dBgCh_Lin::DetectClsn culls candidate colliders against it, reading
+       the centre at 0x68 and the radius at 0x74. dM3dGSph is 0x14, so this
+       member alone carries the struct to 0x78. */
+    dM3dGSph mBoundSphere;  /* 0x064 */
+
+    /* The class ends at 0x78. dActor_c::DetectRaycastClsn reserves exactly
+       0x78 bytes for a local, passes that storage to this class's constructor
+       and destructor, and has no other local whose lifetime can share the
+       slot. The former 0x0c tail came from dBgCh_Actr's embedding gap; that
+       padding belongs to the holder and now lives in dBgCh_Actr.h. */
+
+    /* --- vtable, in ROM order. Do not reorder. --- */
+    /* Defined as real C++ in src/engine/collision/d_bg_ch_lin.cpp. That TU
+     * enrolls the compiler-emitted -0x10 adjustment thunks; objisolate
+     * retains one ABI artifact per source and binds its vptr stores to ROM
+     * data. Slots: primary D1/D0 at _ZTV9dBgCh_Lin, secondary D1/D0 at
+     * VTable_dBgPi_dBgCh_LinThunk. */
+    virtual ~dBgCh_Lin();
+
+    /* DECLARED, defined out of line in src/engine/collision/d_bg_ch_lin.cpp as
+     * real C++ -- complete-object context for every ROM caller, hence C1.
+     */
+    dBgCh_Lin();
+
+    /* methods */
+    Vector3 GetClsnPos();
+    void SetClsnPos(const Vector3 &pos);
+    /* Inferred: restore the full segment endpoint/distance and clear its hit. */
+    void ResetResult();
+    void SetObjAndLine(const Vector3 &start, const Vector3 &end, dActor_c *actor);
+    bool DetectClsn();
+    /* Inferred names: DetectClsn split at collider slot 0, the stage mesh. */
+    int DetectClsnExceptSlot0();
+    int DetectClsnSlot0();
+};
+
+/* The standalone stack object in dActor_c::DetectRaycastClsn pins both
+   language views to 0x78. */
+typedef char dBgCh_Lin_size_must_be_0x78[
+    sizeof(struct dBgCh_Lin) == 0x78 ? 1 : -1];
+
+#endif /* DBGCH_LIN_H */

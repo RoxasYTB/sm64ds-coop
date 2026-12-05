@@ -1,0 +1,6 @@
+{
+ "_comment": "Symbols the pinned mwccarm cannot emit. Written by tools/name_roundtrip.py --write-baseline. Every 'proposed' spelling below was produced by the compiler, not hand-derived; more than one means the mangling alone cannot choose.",
+ "version": "2004/b56",
+ "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+ "failing": {}
+}

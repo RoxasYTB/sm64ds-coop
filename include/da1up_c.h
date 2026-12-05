@@ -1,0 +1,174 @@
+#ifndef DA1UP_C_H
+#define DA1UP_C_H
+
+/* THE CLASS NAME IS THE CARTRIDGE'S. ov002 holds the length-prefixed Itanium
+ * type-name string `7da1up_c\0` at 0x02108370, and _ZTI7da1up_c at 0x0210837c
+ * is the matching __si_class_type_info whose +8 word reaches _ZTI12dEnemyBase_c
+ * at 0x021081c0. The project used to call this class OneUpMushroom; that word
+ * is absent from every executable image in every encoding tested, so it was a
+ * coined name and is gone.
+ *
+ * RECONSTRUCTED IDENTIFIERS include the member names and signatures, plus
+ * the two factories da1up_c_classInit_ONEUPKINOKO / _SCALEUP_KINOKO and the two
+ * registry descriptors g_profile_ONEUPKINOKO / _SCALEUP_KINOKO. ONEUPKINOKO and
+ * SCALEUP_KINOKO themselves are NOT coined -- they are ROM-attested ASCII in
+ * arm9's actor debug-name table at 0x020901e8 and 0x02090658, profile ids 276
+ * and 277 -- but the `classInit` and `g_profile_` affixes are later EAD lineage,
+ * not SM64DS symbols. Every FIELD NAME below is a project invention too.
+ * Constructor/destructor calls support the owned-subobject types and offsets;
+ * the tail fields and exact base extent remain inferences as the fact file
+ * records. The RTTI class string does not recover method or parameter names.
+ */
+
+#include "types.h"
+
+/* Derives from dEnemyBase_c, and TWO INDEPENDENT WITNESSES agree on the layout: the
+ * class's own destructor `_ZN7da1up_cD1Ev` destroys each member, and
+ * `da1up_c_classInit_ONEUPKINOKO` constructs the same types at the same offsets before
+ * storing `_ZTV7da1up_c`. Everything this header used to restate below 0x110
+ * belongs to dEnemyBase_c and dActor_c and is inherited now.
+ *
+ * The members close on each other, which is what makes the layout a reading
+ * rather than a guess:
+ *
+ *     0x110 dCcAc_c         0x34    -> 0x144
+ *     0x144 dBgCh_Actr               0x1bc   -> 0x300
+ *     0x300 dExtSimpleModel_c                      0x50    -> 0x350
+ *     0x350 dExtShadowModel_c                0x28    -> 0x378
+ *
+ * SIZE IS THE ROM'S OWN: `da1up_c_classInit_ONEUPKINOKO` calls `fBase_c::operator new(920)`
+ * -- 0x398 -- and stores this class's vtable, so that literal IS this
+ * class's sizeof.
+ */
+
+#include "dEnemyBase_c.h"
+#include "dExtSimpleModel_c.h"
+#include "dCcAc_c.h"
+#include "dExtShadowModel_c.h"
+#include "dBgCh_Actr.h"
+
+/* mMushroomType, intended range 0..13 (Behavior indexes the array without a
+   bounds check), is picked from the low nibble of param1 in
+   InitResources and indexes the 14-element dispatch array Behavior calls. The
+   enumerators name what each dispatched handler DOES, not what the original
+   source called it -- no original name survives in the image. Each is spelled
+   out at its handler in src/game/actors/d_a_1up.cpp.
+   Groups the code makes visible:
+     5 / 7      stay hidden until mUnlockCount reaches 0, then pop out;
+     6 / 8      invisible and stationary (mShown stays 0); touching them
+                decrements a waiting 5 / 7
+                (UnlockTargetAndRemove);
+     11 / 12    spinning variants of 6 / 8 that also give a coin and a heal;
+     9          spawns one type 5 and two type 11 around its spawn point. */
+enum da1up_MushroomType {
+    MUSHROOM_POP_OUT_DRIFT = 0,        /* arc out, drift at 2 units a frame, blink, vanish */
+    MUSHROOM_POP_OUT_FLEE = 1,         /* arc out, then walk away from the player */
+    MUSHROOM_WAIT_THEN_ACCELERATE = 2, /* wait for the player, then speed up along mPrevAngle.y */
+    MUSHROOM_STATIONARY = 3,           /* no movement; just waits to be touched */
+    /* wait for the player, hop, then face away from him; no horizontal speed is set here */
+    MUSHROOM_WAIT_THEN_FACE_AWAY = 4,
+    MUSHROOM_HIDDEN_FLEE = 5,         /* hidden, then arc out and walk away */
+    MUSHROOM_TRIGGER_FOR_5 = 6,       /* invisible and stationary; touching it unlocks a type 5 */
+    MUSHROOM_HIDDEN_CHASE = 7,        /* hidden, then arc out and steer toward the player */
+    MUSHROOM_TRIGGER_FOR_7 = 8,       /* invisible and stationary; touching it unlocks a type 7 */
+    MUSHROOM_SPAWNER = 9,             /* spawns three mushrooms, then removes itself */
+    MUSHROOM_RISE_THEN_POP_OUT = 10,  /* rises 100 units, then continues as type 0 */
+    MUSHROOM_SPIN_TRIGGER_FOR_5 = 11, /* spinning 6, plus a coin and a heal */
+    MUSHROOM_SPIN_TRIGGER_FOR_7 = 12, /* spinning 8, plus a coin and a heal */
+    MUSHROOM_FALL_THEN_WAIT = 13      /* falls to the ground, then waits to be touched */
+};
+
+struct da1up_c : dEnemyBase_c {
+    dCcAc_c           mdCcAc_c;   /* 0x110 */
+    dBgCh_Actr                 mWithMeshClsn;         /* 0x144 */
+    dExtSimpleModel_c mModel;                         /* 0x300 */
+    dExtShadowModel_c                  mShadowModel;          /* 0x350 */
+    /* mPos as InitResources found it (the three words are copied from
+       mPos.x/.y/.z). Type 10 rises to 100 units above mSpawnPos.y; type 9 spawns
+       its three mushrooms relative to it. */
+    Vector3 mSpawnPos;                                  /* 0x378 */
+    s32                          mMushroomType;         /* 0x384 -- param1 & 0xf, see da1up_MushroomType */
+    /* Step within the current behaviour, 0..3. Handlers 0, 1, 2, 4, 5, 7 and 13
+       switch on it; the others never read it.
+       Behavior zeroes mStateTimer and mStateFrames whenever a handler changes it. */
+    s32                          mState;                /* 0x388 */
+    /* 0x38c is live and distinct from dEnemyBase_c::mStateTimer at 0x100.
+       Naming it mStateTimer shadowed the base field. Behavior advances it and
+       clears it exactly as it does mStateTimer, and UpdateRiseThenPopOut sets
+       both to 0xffff; it is the counter UpdateExpiryCountdown reads for the
+       blink-then-vanish countdown. */
+    u16                          mStateFrames;          /* 0x38c */
+    /* 0x38e: nonzero lets Render and the drop shadow run. UpdateShown
+       stores IsPlayerInRange there each frame; types 5 and 7 hold it at 0 while
+       hidden; type 10 forces it to 1. 0x38f: the blink phase, written by
+       UpdateExpiryCountdown during the final 40 frames and otherwise left at 1
+       (InitResources sets it). Render needs both. */
+    u8                           mShown;                /* 0x38e */
+    u8                           mBlinkOn;              /* 0x38f */
+    /* param1 >> 4 & 0xf. Types 5 and 7 stay hidden in state 0 while it is
+       nonzero; UnlockTargetAndRemove decrements it. Type 9 spawns a type 5 with
+       it set to 2 (spawn param 0x25) next to two type 11. */
+    s32                          mUnlockCount;          /* 0x390 */
+    /* The handle UpdateTrailEffect hands Particle::System::New and stores
+       its result back into, so one effect is carried from frame to frame. */
+    u32                          mParticleID;           /* 0x394 */
+
+    /* --- vtable ---
+       Nine own overrides, and _ZTV7da1up_c at 0x021083c8 is what says which:
+       its 31 slots relocate to this run at slot 0 (0x020b01c0), 3 (0x020affe8),
+       6 (0x020b00e8), 9 (0x020b0070), 12 (0x020b006c), 16/17 (the destructor
+       pair) and 18/19. Behavior, CleanupResources, InitResources,
+       OnPendingDestroy and Render already overrode inherited virtuals in the
+       previous header, despite its misleading non-virtual comment. Repeating
+       the virtual keyword makes their role explicit; it does not turn a
+       non-virtual function into an override or repair five vtable slots.
+
+       The destructor stays OUT OF LINE and declared FIRST, so it is this
+       class's key function: the ROM puts D1 at 0x020aee40 below D0 at
+       0x020aee88 with no D2, and out-of-line plus `#pragma defer_codegen off`
+       is the form that reproduces that order. */
+    virtual ~da1up_c();
+
+    virtual s32   InitResources();               /* slot  0 */
+    virtual s32   CleanupResources();            /* slot  3 */
+    virtual s32   Behavior();                    /* slot  6 */
+    virtual s32   Render();                      /* slot  9 */
+    virtual void  OnPendingDestroy();            /* slot 12 */
+    virtual s32   OnYoshiTryEat();               /* slot 18 */
+    virtual void OnTurnIntoEgg(daPly_c &player); /* slot 19 */
+
+    /* The fourteen mMushroomType handlers Behavior dispatches through the
+       pointer-to-member table data_ov002_0210dc00 (indices in comments) plus
+       the shared helpers they call. */
+    void UpdateTrailEffect();
+    void func_ov002_020aefa4();
+    void UpdatePhysics();
+    void SteerTowardPlayer();
+    daPly_c *GetTouchingPlayer();
+    void UpdateShown(int range);
+    int UpdateExpiryCountdown(int n);
+    void CollectOnTouch();
+    void UpdateLaunchArc();
+    void UpdateModelAndShadow();
+    void UnlockTargetAndRemove(int target, daPly_c *player);
+    void UpdateFallThenWait();     /* dispatch 13 */
+    void UpdateRiseThenPopOut();   /* dispatch 10 */
+    void UpdateSpawner();          /* dispatch  9 */
+    void UpdateSpinTriggerFor7();  /* dispatch 12 */
+    void UpdateTriggerFor7();      /* dispatch  8 */
+    void UpdateHiddenChase();      /* dispatch  7 */
+    void UpdateSpinTriggerFor5();  /* dispatch 11 */
+    void UpdateTriggerFor5();      /* dispatch  6 */
+    void UpdateHiddenFlee();       /* dispatch  5 */
+    void UpdateWaitThenFaceAway(); /* dispatch  4 */
+    void UpdateStationary();       /* dispatch  3 */
+    void AccelerateOnGround();
+    void UpdateWaitThenAccelerate(); /* dispatch  2 */
+    void WalkAwayFromPlayer();
+    void UpdatePopOutFlee();  /* dispatch  1 */
+    void UpdatePopOutDrift(); /* dispatch  0 */
+};
+
+typedef char da1up_c_size_must_be_0x398[sizeof(da1up_c) == 0x398 ? 1 : -1];
+
+#endif /* DA1UP_C_H */

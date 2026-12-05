@@ -1,0 +1,725 @@
+{
+ "_comment": "Dead path references in prose that are known and accepted: synthetic example paths in tests, paths belonging to other repositories, paths that exist only on an unlanded branch, and prose that deliberately names something historical. tools/check_dead_references.py fails on any dead reference NOT listed here. Regenerate with --update, but read the diff: a new entry is usually a rename someone forgot to follow through into the docs.",
+ "known": [
+  {
+   "file": ".github/workflows/source-coverage.yml",
+   "ref": "mods/Player_ScaleByCharFactor.c"
+  },
+  {
+   "file": "notes/actor-naming.md",
+   "ref": "include/List/ActorList.h"
+  },
+  {
+   "file": "notes/actor-naming.md",
+   "ref": "include/object_fields.h"
+  },
+  {
+   "file": "notes/actor-naming.md",
+   "ref": "include/sm64.h"
+  },
+  {
+   "file": "notes/actor-naming.md",
+   "ref": "src/Bases"
+  },
+  {
+   "file": "notes/actor-naming.md",
+   "ref": "src/game/behaviors"
+  },
+  {
+   "file": "notes/actor-naming.md",
+   "ref": "src/game/mario_step.c"
+  },
+  {
+   "file": "notes/actor-naming.md",
+   "ref": "src/objectid.hpp"
+  },
+  {
+   "file": "notes/actor-vtables.md",
+   "ref": "src/_ZN12ActorDerivedD1Ev.c"
+  },
+  {
+   "file": "notes/actor-vtables.md",
+   "ref": "src/_ZN5ActorC2Ev.cpp"
+  },
+  {
+   "file": "notes/actor-vtables.md",
+   "ref": "src/_ZN8PlatformD0Ev.cpp"
+  },
+  {
+   "file": "notes/agents/handoffs/brq-sinit1015.md",
+   "ref": "tools/tiers_ratchet.py"
+  },
+  {
+   "file": "notes/agents/handoffs/daYurei_Mucho_c-ov065.md",
+   "ref": "tools/tiers_ratchet.py"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2410-daMky_c.md",
+   "ref": "config/converted-baseline.json"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2410-humanizer-2.md",
+   "ref": "src/func_ov006_020cb030.cpp"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411-humanizer-2.md",
+   "ref": "src/_ZN5Crate13OnTurnIntoEggER7daPly_c.cpp"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411-humanizer-2.md",
+   "ref": "src_tu/actors/Actor.cpp"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411-humanizer-2.md",
+   "ref": "src_tu/actors/Koopa+KoopaSmall.cpp"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411-humanizer-2.md",
+   "ref": "tools/check_src_tu_compiles.py"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411.md",
+   "ref": "config/converted-backslide-exceptions.jsonl"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411.md",
+   "ref": "config/converted-baseline.json"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411.md",
+   "ref": "tools/check_src_tu.py"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2411.md",
+   "ref": "tools/tiers_ratchet.py"
+  },
+  {
+   "file": "notes/agents/handoffs/issue-2412-humanizer-2.md",
+   "ref": "src/func_ov006_020cb030.cpp"
+  },
+  {
+   "file": "notes/agents/handoffs/pr-2445-source-review-fixes.md",
+   "ref": "src/_ZN8dActor_cC2Ev.cpp"
+  },
+  {
+   "file": "notes/agents/handoffs/prod-snmbdy-0907.md",
+   "ref": "config/converted-baseline.json"
+  },
+  {
+   "file": "notes/agents/references/builder-v1.md",
+   "ref": "tools/check_src_tu_compiles.py"
+  },
+  {
+   "file": "notes/archive/crack-loop-runbook.md",
+   "ref": "notes/pret-idioms.md"
+  },
+  {
+   "file": "notes/archive/func_02059d8c-asm-origin.md",
+   "ref": "src/dst"
+  },
+  {
+   "file": "notes/archive/mwccarm-codegen-log.md",
+   "ref": "docs/_private/CodeWarrior/mwccarm.help.txt"
+  },
+  {
+   "file": "notes/archive/mwccarm-codegen-log.md",
+   "ref": "include/math/Fix12.h"
+  },
+  {
+   "file": "notes/archive/mwccarm-codegen-log.md",
+   "ref": "src/MTX_Copy33To44_.c"
+  },
+  {
+   "file": "notes/archive/mwccarm-codegen-log.md",
+   "ref": "src/MTX_Inverse43.cpp"
+  },
+  {
+   "file": "notes/archive/mwccarm-codegen-log.md",
+   "ref": "src/MTX_RotY33_.c"
+  },
+  {
+   "file": "notes/archive/mwccarm-codegen-log.md",
+   "ref": "src/dst"
+  },
+  {
+   "file": "notes/archive/mwccarm-codegen-log.md",
+   "ref": "tools/wallcrack.py"
+  },
+  {
+   "file": "notes/archive/n64-decomp-cross-reference.md",
+   "ref": "include/trig_tables.inc.c"
+  },
+  {
+   "file": "notes/archive/n64-decomp-cross-reference.md",
+   "ref": "src/_ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd.cpp"
+  },
+  {
+   "file": "notes/archive/n64-decomp-cross-reference.md",
+   "ref": "src/_ZN9dCamera_c14GoBehindPlayerEj.cpp"
+  },
+  {
+   "file": "notes/archive/n64-decomp-cross-reference.md",
+   "ref": "src/d_a_book_killer_book.c"
+  },
+  {
+   "file": "notes/archive/n64-decomp-cross-reference.md",
+   "ref": "src/game/mario.c"
+  },
+  {
+   "file": "notes/archive/n64-decomp-cross-reference.md",
+   "ref": "src/game/mario_step.c"
+  },
+  {
+   "file": "notes/archive/n64-decomp-cross-reference.md",
+   "ref": "src/unnamed/arm9/0203/func_02037e58.c"
+  },
+  {
+   "file": "notes/archive/plan-gen-header.md",
+   "ref": "include/Actor.h"
+  },
+  {
+   "file": "notes/archive/plan-gen-header.md",
+   "ref": "include/decl_"
+  },
+  {
+   "file": "notes/archive/plan-gen-header.md",
+   "ref": "tools/decl_headers.py"
+  },
+  {
+   "file": "notes/archive/plan-scalar-markers.md",
+   "ref": "include/G2x.h"
+  },
+  {
+   "file": "notes/archive/plan-scalar-markers.md",
+   "ref": "src/_ZN20SwitchActivatedPlank8BehaviorEv.cpp"
+  },
+  {
+   "file": "notes/archive/plan-scalar-markers.md",
+   "ref": "src/_ZN9FaderWipeC1Ev.c"
+  },
+  {
+   "file": "notes/ask-the-compiler.md",
+   "ref": "src/_ZN7dBgW_Kc10DetectClsnER12dBgCh_SphCrr.cpp"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "src/Eyerok_Spawn.cpp"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "src/FortressWallBreakable_Spawn.c"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "src/FortressWall_Spawn.c"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "src/_ZN10daIwante_c13InitResourcesEv.cpp"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "src/_ZN10daIwante_c16OnAimedAtWithEggEv.cpp"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "src/_ZN8dActor_c19UntrackAndSpawnStarERajRK7Vector3h.cpp"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "tools/check_src_tu.py"
+  },
+  {
+   "file": "notes/bgobject-provenance.md",
+   "ref": "tools/check_src_tu_compiles.py"
+  },
+  {
+   "file": "notes/collision-query-classes.md",
+   "ref": "notes/drafts-sphereclsn-detectclsn.cpp"
+  },
+  {
+   "file": "notes/collision-query-classes.md",
+   "ref": "src/_ZN12MeshCollider10DetectClsnER13RaycastGround.cpp"
+  },
+  {
+   "file": "notes/collision-query-classes.md",
+   "ref": "src/_ZN7dBgW_Kc10DetectClsnER12dBgCh_SphCrr.cpp"
+  },
+  {
+   "file": "notes/collision-query-classes.md",
+   "ref": "src/func_02037a6c.c"
+  },
+  {
+   "file": "notes/collision-system.md",
+   "ref": "notes/drafts-sphereclsn-detectclsn.cpp"
+  },
+  {
+   "file": "notes/collision-system.md",
+   "ref": "src/_ZN7dBgW_Kc10DetectClsnER12dBgCh_SphCrr.cpp"
+  },
+  {
+   "file": "notes/collision-system.md",
+   "ref": "src/_ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd.cpp"
+  },
+  {
+   "file": "notes/collision-system.md",
+   "ref": "src/_ZN7dBgW_KcD1Ev.cpp"
+  },
+  {
+   "file": "notes/ctor-migration.md",
+   "ref": "src/_ZN12dBgCh_SphCrrC1Ev.cpp"
+  },
+  {
+   "file": "notes/ctor-migration.md",
+   "ref": "src/_ZN17dExtSimpleModel_cC1Ev.cpp"
+  },
+  {
+   "file": "notes/ctor-migration.md",
+   "ref": "src/engine/collision/dBgPi.cpp"
+  },
+  {
+   "file": "notes/declaration-centralization.md",
+   "ref": "include/decl_"
+  },
+  {
+   "file": "notes/decoding-file-structure.md",
+   "ref": "include/Clipper.h"
+  },
+  {
+   "file": "notes/dscene-c-siblings-census.md",
+   "ref": "tools/deepen_rtti.py"
+  },
+  {
+   "file": "notes/dtor-migration.md",
+   "ref": "src/_ZN17dExtSimpleModel_cD1Ev.cpp"
+  },
+  {
+   "file": "notes/dtor-migration.md",
+   "ref": "src/_ZN5EnemyD0Ev.c"
+  },
+  {
+   "file": "notes/emu-trace-build.md",
+   "ref": "nearmiss/ledger"
+  },
+  {
+   "file": "notes/experiments/gameover-2711-bg1scrptr-u16.md",
+   "ref": "src/actors/dScGameOver_c.cpp"
+  },
+  {
+   "file": "notes/experiments/gameover-2711-case1-gooff-spelling.md",
+   "ref": "src/actors/dScGameOver_c.cpp"
+  },
+  {
+   "file": "notes/experiments/gameover-2711-glyph-loop-skeleton.md",
+   "ref": "src/actors/dScGameOver_c.cpp"
+  },
+  {
+   "file": "notes/experiments/gameover-2711-oam-render-fix12.md",
+   "ref": "src/actors/dScGameOver_c.cpp"
+  },
+  {
+   "file": "notes/experiments/gameover-2711-scenegate-virtual-call.md",
+   "ref": "src/actors/dScGameOver_c.cpp"
+  },
+  {
+   "file": "notes/experiments/gameover-2711-strength-pragma-bracket.md",
+   "ref": "src/actors/dScGameOver_c.cpp"
+  },
+  {
+   "file": "notes/experiments/gameover-2711-strength-reduction-off.md",
+   "ref": "src/actors/dScGameOver_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-87d0-int-temp.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-common-first-matrix.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-enterhit-pmf-assign.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-members-vector3.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-mtx-intptr-zeroing.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-scratch-vector3.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-setanim-member-form.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-statehold-flag-reuse.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/jump3d-2711-statemove-volatile-store.md",
+   "ref": "src/actors/dMgJump3DMario_c.cpp"
+  },
+  {
+   "file": "notes/experiments/piano-2712-dtor-split.md",
+   "ref": "src/game/actors/daPiano_c/d_a_piano.cpp"
+  },
+  {
+   "file": "notes/ghidra-dsd-landscape.md",
+   "ref": "assets/signatures"
+  },
+  {
+   "file": "notes/ghidra-dsd-landscape.md",
+   "ref": "lib/dsd-ghidra-src.zip"
+  },
+  {
+   "file": "notes/ghidra-dsd-landscape.md",
+   "ref": "src/Wiggler_Spawn.c"
+  },
+  {
+   "file": "notes/global-data-migration.md",
+   "ref": "src/testbss.c"
+  },
+  {
+   "file": "notes/global-data-migration.md",
+   "ref": "src/testbssmid.c"
+  },
+  {
+   "file": "notes/global-data-migration.md",
+   "ref": "src/testdata.c"
+  },
+  {
+   "file": "notes/global-data-migration.md",
+   "ref": "src/testmulti.c"
+  },
+  {
+   "file": "notes/global-data-migration.md",
+   "ref": "src/testrodata.c"
+  },
+  {
+   "file": "notes/handoff-class-skeleton.md",
+   "ref": "docs/class-reference-confidence"
+  },
+  {
+   "file": "notes/handoff-marker-typing.md",
+   "ref": "src/_ZN10FlameChomp13InitResourcesEv.cpp"
+  },
+  {
+   "file": "notes/handoff-marker-typing.md",
+   "ref": "src/_ZN3AmpD0Ev.c"
+  },
+  {
+   "file": "notes/handoff-sphereclsn-detectclsn.md",
+   "ref": "notes/drafts-sphereclsn-detectclsn.cpp"
+  },
+  {
+   "file": "notes/handoff-sphereclsn-detectclsn.md",
+   "ref": "src/_ZN7dBgW_Kc10DetectClsnER12dBgCh_SphCrr.cpp"
+  },
+  {
+   "file": "notes/libspl-tu-structure.md",
+   "ref": "lib/spl/meson.build"
+  },
+  {
+   "file": "notes/libspl-tu-structure.md",
+   "ref": "src/cstd.cpp"
+  },
+  {
+   "file": "notes/matching-style.md",
+   "ref": "src/func_ov006_020e0068.c"
+  },
+  {
+   "file": "notes/matching-style.md",
+   "ref": "src/func_ov006_02110a20.c"
+  },
+  {
+   "file": "notes/overlay-residency.md",
+   "ref": "src/_ZN8CapEnemy6AddCapEj.c"
+  },
+  {
+   "file": "notes/overlay-residency.md",
+   "ref": "src/func_ov007_020cc2cc.c"
+  },
+  {
+   "file": "notes/plan-cpp-conversion-queue.md",
+   "ref": "src/_ZN10ChillBully14UpdateRunStateEv.cpp"
+  },
+  {
+   "file": "notes/plan-cpp-conversion-queue.md",
+   "ref": "src/_ZN7dWipe_c15SetBackwardTimeEj.c"
+  },
+  {
+   "file": "notes/plan-cpp-language-mode.md",
+   "ref": "src/_ZN9ActorBaseC1Ev.cpp"
+  },
+  {
+   "file": "notes/plan-tu-merge-queue.md",
+   "ref": "src_tu/actors"
+  },
+  {
+   "file": "notes/platform-provenance.md",
+   "ref": "src/d_a_obj_rotate_updown_lift_hs_updown_lift.c"
+  },
+  {
+   "file": "notes/player-provenance.md",
+   "ref": "src_tu/actors"
+  },
+  {
+   "file": "notes/research-matching-levers.md",
+   "ref": "src/randomizer.py"
+  },
+  {
+   "file": "notes/rom-build.md",
+   "ref": "mods/Player_ScaleByCharFactor.c"
+  },
+  {
+   "file": "notes/rom-build.md",
+   "ref": "src/config"
+  },
+  {
+   "file": "notes/rom-build.md",
+   "ref": "src/func_ov091_02132a0c.c"
+  },
+  {
+   "file": "notes/rtti-reconciliation.md",
+   "ref": "src/func_ov002_020b4bfc.c"
+  },
+  {
+   "file": "notes/runbook-type-reconstruction.md",
+   "ref": "src/_ZN5Scene19BeforeInitResourcesEv.c"
+  },
+  {
+   "file": "notes/runbook-type-reconstruction.md",
+   "ref": "tools/deepen_rtti.py"
+  },
+  {
+   "file": "notes/sinit-ownership-pilot-ov002.md",
+   "ref": "src/unnamed/ov002/__sinit_ov002_02100938.c"
+  },
+  {
+   "file": "notes/sinit-wave-a-ownership.md",
+   "ref": "src/unnamed/ov002/__sinit_ov002_02100f84.c"
+  },
+  {
+   "file": "notes/smartball-provenance.md",
+   "ref": "include/cMgSmartball_"
+  },
+  {
+   "file": "notes/src-domain-buckets.md",
+   "ref": "src/unnamed/ov063"
+  },
+  {
+   "file": "notes/tu-cpp-census-2026-08.md",
+   "ref": "src/_ZN7dWipe_c15SetBackwardTimeEj.c"
+  },
+  {
+   "file": "notes/tu-reconstruction-pilot-2-report.md",
+   "ref": "include/Actor.h"
+  },
+  {
+   "file": "notes/tu-reconstruction-pilot-2-report.md",
+   "ref": "include/ActorDerived.h"
+  },
+  {
+   "file": "notes/tu-reconstruction-pilot-2-report.md",
+   "ref": "src_tu/actors"
+  },
+  {
+   "file": "notes/tu-reconstruction-pilot-2-report.md",
+   "ref": "tools/reloc_audit.check_destinations"
+  },
+  {
+   "file": "notes/tu-reconstruction-pilot-report.md",
+   "ref": "include/Model.h"
+  },
+  {
+   "file": "notes/tu-reconstruction-pilot-report.md",
+   "ref": "include/Platform.h"
+  },
+  {
+   "file": "notes/tu-reconstruction-pilot-report.md",
+   "ref": "src/unnamed/ov045/__sinit_ov045_02112214.c"
+  },
+  {
+   "file": "tools/build_pin.py",
+   "ref": "src/func_ov006_020cb030.cpp"
+  },
+  {
+   "file": "tools/check_dead_references.py",
+   "ref": "tools/foo.py"
+  },
+  {
+   "file": "tools/check_decl_agreement.py",
+   "ref": "src/func_ov065_021183c8.c"
+  },
+  {
+   "file": "tools/check_drafts_compile.py",
+   "ref": "src/_ZN11dScMgJump_c13OnYoshiTryEatEi.cpp"
+  },
+  {
+   "file": "tools/check_drafts_compile.py",
+   "ref": "src/func_ov006_020fc8c0.c"
+  },
+  {
+   "file": "tools/check_header_offsets.py",
+   "ref": "include/ClsnResult.h"
+  },
+  {
+   "file": "tools/check_header_offsets.py",
+   "ref": "include/Enemy.h"
+  },
+  {
+   "file": "tools/d0_migrate.py",
+   "ref": "src/_ZN5EnemyD0Ev.c"
+  },
+  {
+   "file": "tools/demember_calls.py",
+   "ref": "src/func_ov006_020cb030.cpp"
+  },
+  {
+   "file": "tools/evidence_history.py",
+   "ref": "src/_ZN5EnemyC2Ev.cpp"
+  },
+  {
+   "file": "tools/fieldmap.py",
+   "ref": "src/x.cpp"
+  },
+  {
+   "file": "tools/langmode_audit.py",
+   "ref": "include/ClipCallback.h"
+  },
+  {
+   "file": "tools/langmode_audit.py",
+   "ref": "src/_ZN5ActorD2Ev.cpp"
+  },
+  {
+   "file": "tools/layout_check.py",
+   "ref": "src/X"
+  },
+  {
+   "file": "tools/ledger.py",
+   "ref": "nearmiss/.lock"
+  },
+  {
+   "file": "tools/m2c_draft.py",
+   "ref": "symbols/relocs"
+  },
+  {
+   "file": "tools/match.py",
+   "ref": "config/reloc"
+  },
+  {
+   "file": "tools/nearmiss_db.py",
+   "ref": "nearmiss/.lock"
+  },
+  {
+   "file": "tools/ovsweep.py",
+   "ref": "src/FOO.c"
+  },
+  {
+   "file": "tools/ovsweep.py",
+   "ref": "src/PATH"
+  },
+  {
+   "file": "tools/permuter/batch.py",
+   "ref": "tools/permuter/import_func.setup_dir"
+  },
+  {
+   "file": "tools/pgate.py",
+   "ref": "src/a.c"
+  },
+  {
+   "file": "tools/pgate.py",
+   "ref": "src/b.cpp"
+  },
+  {
+   "file": "tools/pr_linkcheck.py",
+   "ref": "src/a.c"
+  },
+  {
+   "file": "tools/pr_linkcheck.py",
+   "ref": "src/b.cpp"
+  },
+  {
+   "file": "tools/prepush_linkcheck.py",
+   "ref": "src/a.c"
+  },
+  {
+   "file": "tools/prepush_linkcheck.py",
+   "ref": "src/b.cpp"
+  },
+  {
+   "file": "tools/rebuild_ledger.py",
+   "ref": "src/NAME.c"
+  },
+  {
+   "file": "tools/rebuild_ledger.py",
+   "ref": "tools/rebuild_ledger"
+  },
+  {
+   "file": "tools/romdata_check.py",
+   "ref": "src/a.cpp"
+  },
+  {
+   "file": "tools/rtti_vtables.py",
+   "ref": "src/_ZN12CylinderClsn7ProcessEv.cpp"
+  },
+  {
+   "file": "tools/srcpath.py",
+   "ref": "src/unnamed/ov006"
+  },
+  {
+   "file": "tools/stamp_provenance.py",
+   "ref": "src/arm9/func_02001b44.c"
+  },
+  {
+   "file": "tools/stamp_provenance.py",
+   "ref": "src/arm9/func_0200abcd.c"
+  },
+  {
+   "file": "tools/symscope.py",
+   "ref": "src/Foo.cpp"
+  },
+  {
+   "file": "tools/test_check_decl_agreement.py",
+   "ref": "src/func_ov065_021183c8.c"
+  },
+  {
+   "file": "tools/test_demember_calls.py",
+   "ref": "src/func_ov022_02111bdc.cpp"
+  },
+  {
+   "file": "tools/test_srcpath.py",
+   "ref": "mods/X.c"
+  },
+  {
+   "file": "tools/test_srcpath.py",
+   "ref": "src/unnamed/ov006"
+  },
+  {
+   "file": "tools/test_validate_merge.py",
+   "ref": "src/__destroy_arr.c"
+  },
+  {
+   "file": "tools/trace/actors.py",
+   "ref": "include/Actor/ActorBase.h"
+  },
+  {
+   "file": "tools/trace/actors.py",
+   "ref": "src/_ZN5ActorC2Ev.cpp"
+  },
+  {
+   "file": "tools/tu_manifest.py",
+   "ref": "config/tu_manifest.json"
+  },
+  {
+   "file": "tools/tubuild.py",
+   "ref": "symbols/sections"
+  }
+ ]
+}

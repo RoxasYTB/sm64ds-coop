@@ -1,0 +1,40 @@
+    .text       start:0x021111a0 end:0x021117fc kind:code align:32
+    .init       start:0x021117fc end:0x02111ae8 kind:code align:4
+    .ctor       start:0x02111ae8 end:0x02111af8 kind:rodata align:4
+    .data       start:0x02111b00 end:0x021125e0 kind:data align:32
+    .bss        start:0x021125e0 end:0x02112720 kind:bss align:32
+src/game/actors/d_a_obj_km1_ukishima.cpp:
+    complete
+    .text start:0x021111a0 end:0x021113fc
+    .init start:0x021117fc end:0x02111868
+    .ctor start:0x02111ae8 end:0x02111aec
+    .bss start:0x021125e0 end:0x02112608
+    .data start:0x02112270 end:0x02112338
+
+src/game/actors/d_a_obj_km1_kurumajiku.cpp:
+    complete
+    .text start:0x021113fc end:0x02111518
+    .init start:0x02111868 end:0x021118d4
+    .ctor start:0x02111aec end:0x02111af0
+    .bss start:0x02112608 end:0x02112630
+    .data start:0x02112338 end:0x0211240c
+
+src/game/actors/d_a_obj_km1_kuruma.cpp:
+    complete
+    .text start:0x02111518 end:0x02111630
+    .init start:0x021118d4 end:0x02111940
+    .ctor start:0x02111af0 end:0x02111af4
+    .bss start:0x02112630 end:0x02112658
+    .data start:0x0211240c end:0x021124dc
+
+src/game/actors/d_a_obj_km1_dorifu.cpp:
+    complete
+    .text start:0x02111630 end:0x021117fc
+    .data start:0x021124dc end:0x021125dc
+    .init start:0x02111940 end:0x02111ae8
+    .ctor start:0x02111af4 end:0x02111af8
+    .bss start:0x02112658 end:0x02112720
+
+src/game/stages/d_s_map_ov043.c:
+    complete
+    .data start:0x02111b00 end:0x02112270

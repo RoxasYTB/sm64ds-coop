@@ -1,0 +1,61 @@
+/* AUTO-GENERATED from matched-function evidence by tools/gen_header.py
+ * class dClipper: 7 matched functions, 4 evidenced fields.
+ * Offsets/widths are observed, not guessed. Gaps are explicit padding.
+ * Field NAMES are placeholders - renaming cannot change codegen. */
+#ifndef DCLIPPER_H
+#define DCLIPPER_H
+#include "types.h"
+#include "nitro/fx/fx.h"
+
+union Matrix4x3;
+
+struct dClipper {
+    /* 0x00 is the vptr, placed implicitly by the first virtual declaration.
+       Vtable _ZTV8dClipper lives at 0x0208e730 (named in symbols.txt). The lone
+       instance, gClipper in bss, is a file-scope object of
+       d_s_stage_methods.cpp; this header stays POD-planed and adds no method. */
+    /* The four clip-plane normals, written as a run by UpdateFrustumPlanes: it builds
+       the frustum's four corner vectors on the stack, cross-multiplies adjacent
+       pairs into 0x004/0x010/0x01c/0x028 and normalises each in place. Four
+       consecutive 0xc coordinate records are the only shape those calls can
+       be. They are the SDK's POD VecFx32, not Vector3: a Vector3[4] member
+       makes mwccarm emit __cxa_vec_cleanup in dClipper's D1/D0, and the
+       cartridge's trivial destructors prove these records have no element
+       destructor. */
+    VecFx32 mPlaneNormals[4]; /* 0x004 */
+    u8  pad_034[0x18];
+    /* SIGNED. UpdateFrustumPlanes sign-extends it into a 64-bit multiply, which a u32
+       cannot do; the only other user just stores to it, so nothing disagrees. */
+    s32 mAspectRatio;            /* 0x04c */
+    s32 mNearZ;            /* 0x050 */
+    s32 mFarZ;            /* 0x054 */
+    u16 mFovAngle;            /* 0x058 */
+    /* methods */
+
+    /* Inline, as the cartridge's D0-below-D1 order requires: d_clipper.cpp
+       pulls the two variants out in that order. D1 restores this vptr; D0
+       also takes the class-specific delete path below. No D2 in the image,
+       since nothing derives from dClipper. */
+    virtual ~dClipper() {}     /* slots 0 (D1), 1 (D0) */
+
+    /* Defined in src/engine/collision/d_clipper.cpp. */
+    dClipper();
+
+    /* Name inferred from the body: rebuild mPlaneNormals from mFovAngle,
+       mNearZ and mAspectRatio. No original name is known. */
+    void UpdateFrustumPlanes();
+    /* All five callers pass these four scalar arguments, and the body reads
+       them from r1/r2/r3/[sp]. The old address-derived `...Ev` symbol was
+       therefore impossible; this declaration lets CodeWarrior generate the
+       truthful signature and the exact ROM body. */
+    void Func_020156DC(fx32 aspectRatio, s16 fovAngle, fx32 nearZ, fx32 farZ);
+
+    /* Name inferred from the frustum-plane tests; no original name is known.
+       hint optionally caches the rejecting side plane. */
+    int ClipSphere(Vector3 &v, fx32 radius, u8 *hint);
+    /* Name inferred from use: transform the position, then test the frustum
+       with a scalar fixed-point sphere radius. No original name is known. */
+    int TransformAndClip(Matrix4x3 &mat, Vector3 &srcVec, fx32 radius, Vector3 &dstVec);
+};
+
+#endif

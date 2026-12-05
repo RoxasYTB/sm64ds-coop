@@ -1,0 +1,68 @@
+/* Ground-ray collision query: a probe position swept downward against the
+ * KCL collider registry, reporting the floor through an embedded dBgPi hit
+ * record. The ROM's __vmi_class_type_info states the base list outright:
+ *
+ *     dBgCh    @ 0x00   polymorphic
+ *     dBgPi    @ 0x10   polymorphic   (secondary block VTable_dBgPi_dBgCh_GndThunk;
+ *                                     this IS the hit record below)
+ *
+ * Layout evidence (dBgW_Kc::DetectClsn(dBgCh_Gnd&) at 0x01ffd3f8, and the
+ * KcMbg sibling): 0x38 = probe position, 0x44 = ray length in / hit height
+ * out, 0x48 = has-collision byte, 0x4c = default probe height.
+ */
+#ifndef DBGCH_GND_H
+#define DBGCH_GND_H
+#include "types.h"
+
+#include "dBgCh.h"
+#include "dBgPi.h"
+
+/* fwd */
+struct dActor_c;
+
+struct dBgCh_Gnd : dBgCh, dBgPi {
+    /* 0x10..0x37 is the dBgPi base sub-object itself -- THE HIT RECORD,
+       written by dBgW_Kc::DetectClsn through RecordHit(&ray->dBgPi, ...).
+
+       THE PROBE STATE, supplied by the caller of DetectClsn and overwritten
+       with the answer: pos is the search position (read .z, .x, .y by the
+       collider walk); clsnY is the floor height seeded on entry and the hit
+       on exit; hasClsn says whether the walk found anything at all.
+       mProbeHeight the constructor seeds 0x1f4000 -- 500.0 fixed-point, the
+       default probe height above pos. Callers override it with round <<12
+       distances (daMenbo 3000.0, daObjHatenaBlock/daStar 1000.0). */
+    Vector3 pos; /* 0x038 */
+    fx32 clsnY;  /* 0x044 */
+    u8 hasClsn;  /* 0x048 */
+    u8 pad_049[0x3];
+    fx32 mProbeHeight; /* 0x04c */
+
+    /* --- vtable, in ROM order. Do not reorder. --- */
+    /* Defined as real C++ in separate D1/D0 source files. Dedicated TUs with
+     * that same definition enroll the compiler-emitted -0x10 adjustment
+     * thunks; objisolate keeps one ABI artifact per source and binds its vptr
+     * references to the ROM's existing tables. */
+    virtual ~dBgCh_Gnd();
+
+    /* DECLARED, defined out of line in src/engine/collision/d_bg_ch_gnd.cpp
+     * as real C++ -- complete-object context for every ROM caller, hence C1.
+     * The ROM kept no C2 sibling: nothing derives from dBgCh_Gnd.
+     */
+    dBgCh_Gnd();
+
+    /* methods */
+    void SetObjAndPos(const Vector3 &pos, dActor_c *actor);
+    void GetClsnPos(Vector3 &res);
+    void SetClsnPos(const Vector3 &pos);
+    /* Inferred: clear the previous hit before scanning the registry. */
+    void ResetResult();
+    int DetectClsn();
+    /* Inferred name: query only collider-table slot zero. */
+    int DetectClsnSlot0();
+};
+
+/* Size is the flat span the .c branch spells below AND the stride the ~50
+   stack stand-ins in src/ reserve. */
+typedef char dBgCh_Gnd_size_must_be_0x50[sizeof(dBgCh_Gnd) == 0x50 ? 1 : -1];
+
+#endif

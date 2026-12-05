@@ -1,0 +1,167 @@
+/* The multiplayer entry scene object. Its two ROM destructor variants reveal
+ * the complete ownership chain: dBase_c, dPa_c, dExtSimpleModel_c,
+ * dExtAnmModel_c, and four 0x158-byte player records. The record constructor and
+ * destructor were previously anonymous address symbols; their four member
+ * constructor/destructor calls prove the typed prefix below, while the array
+ * stride proves its trailing extent.
+ *
+ * The class name is the ROM's own: _ZTS9dEntObj_c at ov075:0x0211c648, with
+ * _ZTI9dEntObj_c at 0x0211c66c and the vtable _ZTV9dEntObj_c at 0x0211c6a0.
+ * UnknownVsPlayer has no vtable and no RTTI, so the cartridge gives it no
+ * name and the project's name stays. */
+#ifndef DENTOBJ_C_H
+#define DENTOBJ_C_H
+#include "types.h"
+
+#ifdef __cplusplus
+
+#include "dBase_c.h"
+#include "dPa_c.h"
+#include "dExtSimpleModel_c.h"
+#include "dExtAnmModel_c.h"
+#include "dExtBlendAnmModel_c.h"
+#include "dExtAnmTexPat_c.h"
+#include "dExtShadowModel_c.h"
+#include "private/ov075_entry_mesh.h"
+
+/* One figure on the entry stage. mMoveState and mAnimState index the two
+ * pointer-to-member state tables in src/game/stages/d_ent_obj.cpp; the fields
+ * after them are named from what those states read and write. */
+struct UnknownVsPlayer {
+    enum MovementState {
+        MOVE_IDLE = 0,
+        MOVE_TO_SLOT,
+        MOVE_WAIT_FOR_EXIT,
+        MOVE_TURN_TO_EXIT,
+        MOVE_AT_EXIT,
+        MOVE_RUN_OFF_STAGE,
+        MOVE_FINISHED,
+        MOVE_CHOOSE_POSE,
+        MOVE_WAIT_FOR_POSE_SOUND,
+        MOVE_POSE_PARTICLES
+    };
+
+    enum AnimationState {
+        ANIM_NONE = 0,
+        ANIM_WALK_SOUNDS,
+        ANIM_WAIT_FOR_NEXT,
+        ANIM_WAIT_FOR_IDLE,
+        ANIM_SLOW_GAIT,
+        ANIM_FAST_GAIT
+    };
+
+    dExtBlendAnmModel_c mModel;       /* 0x000 */
+    dExtAnmModel_c mAnimation;        /* 0x070 */
+    dExtAnmTexPat_c mTextureSequence; /* 0x0d4 */
+    dExtShadowModel_c mShadow;        /* 0x0e8 */
+    s32 mMoveState;                   /* 0x110 */
+    s32 mAnimState;                   /* 0x114 */
+    Vector3 mPosition;                /* 0x118 */
+    Vector3 mTargetPos;               /* 0x124 - walk target */
+    Vector3 mExitPos;                 /* 0x130 - jump-off target */
+    s32 mSpeed;                       /* 0x13c */
+    s32 mMaxSpeed;                    /* 0x140 */
+    s32 mVertSpeed;                   /* 0x144 */
+    s32 mMaterialColor;               /* 0x148 - written to +0x20 of every material each
+                                          frame; materials[0]'s value + 2 * mPlayerNo */
+    u32 mParticleHandle;              /* 0x14c */
+    s16 mAngleY;                      /* 0x150 */
+    u8 mPlayerNo;                     /* 0x152 - slot in dEntObj_c::mPlayers */
+    u8 mInAir;                        /* 0x153 - also a once-flag in movement state 8 */
+    u8 mFellOff;                      /* 0x154 */
+    u8 mFellOffThisFrame;             /* 0x155 - event when crossing the exit depth */
+    u8 mWaitTimer;                    /* 0x156 */
+    u8 pad_157;
+
+    UnknownVsPlayer();
+    ~UnknownVsPlayer();
+
+    /* The mMoveState handlers (indices into sVsPlayerMoveStates). */
+    void MoveToSlot();           /* 1 */
+    void MoveWaitForExit();      /* 2 */
+    void MoveTurnToExit();       /* 3 */
+    void MoveRunOffStage();      /* 5 */
+    void MoveChoosePose();       /* 7 */
+    void MoveWaitForPoseSound(); /* 8 */
+    void MovePoseParticles();    /* 9 */
+    /* The mAnimState handlers (indices into sVsPlayerAnimStates). */
+    void AnimWalkSounds();  /* 1 */
+    void AnimWaitForNext(); /* 2 */
+    void AnimWaitForIdle(); /* 3 */
+    void AnimSlowGait();    /* 4 */
+    void AnimFastGait();    /* 5 */
+    /* The empty handler both tables' unused indices point at. */
+    void MoveNone();
+    void AnimNone();
+
+    /* Send the figure toward its exit slot at x = exitX. */
+    void GoToExit(int exitX);
+    /* The selection one-shot on this figure; returns animation state 3. */
+    int PlaySelectAnim();
+    /* Walk the figure toward x = targetX. */
+    void WalkToSlot(int targetX);
+    int IsIdle();    /* movement state == 0 (idle) */
+    int StartIdle(); /* go idle in the standing animation */
+    /* dCamera_c follow for the focused figure; nonzero when the view needs
+       rebuilding. */
+    int UpdateCamera(Vector3 *at, Vector3 *pos);
+    void StartRunOffStage();
+    int IsAtExit();
+    void RestoreBoneTranslations();
+    void Render();
+    /* One figure's frame: movement state, model matrix, animation state,
+       both animators, the shadow. */
+    void Behavior();
+    /* Set up the figure for player slot playerNo at x. */
+    int Init(unsigned char kind, unsigned char playerNo, int x);
+};
+
+typedef char UnknownVsPlayer_size_must_be_0x158[sizeof(UnknownVsPlayer) == 0x158 ? 1 : -1];
+
+struct dEntObj_c : dBase_c {
+    enum SceneState { STATE_IDLE = 0, STATE_WAIT_FOR_EXIT, STATE_RUN_OFF_STAGE };
+
+    dPa_c mParticle;                 /* 0x050 */
+    dExtSimpleModel_c mModel;        /* 0x86c */
+    dExtAnmModel_c mAnmModel;        /* 0x8bc */
+    UnknownVsPlayer mPlayers[4];     /* 0x920 */
+    EntryMesh mMesh;                 /* 0xe80 -- the entry-menu grid mesh */
+    Vector3 mCamPos;                 /* 0xf28 */
+    Vector3 mCamTarget;              /* 0xf34 */
+    u8 mAnimActive;                  /* 0xf40 */
+    u8 mState;                       /* 0xf41 */
+    u8 mFocusedPlayer;               /* 0xf42 */
+    u8 mPlayerCount;                 /* 0xf43 */
+    u8 mSuspended;                   /* 0xf44 */
+
+    virtual ~dEntObj_c();
+    virtual int InitResources();
+    virtual int CleanupResources();
+    virtual int Behavior();
+    virtual int Render();
+
+    /* Send every present figure toward its exit and pick the one the camera
+       follows. */
+    void SendPlayersToExits();
+    /* Stop the selection animation and return the chosen figure to idle. */
+    void func_ov075_0211505c();
+    /* Once every figure is idle, play the selection one-shot on player
+       playerNo's figure; returns 0 while any figure still moves. */
+    int func_ov075_02115098(int playerNo);
+    /* Walk every figure to its slot for the current player count. */
+    void func_ov075_02115134();
+    /* Put the selection model over player playerNo's figure. */
+    void SetMarkerPosition(int playerNo);
+    /* The exit-slot x for figure playerNo. */
+    int GetExitX(int playerNo);
+    /* The slot x for figure playerNo under the current player count. */
+    int GetStandingX(int playerNo);
+    /* Rebuild the projection and view from the camera eye and target. */
+    void SetCamera();
+};
+
+typedef char dEntObj_c_size_must_be_0xf48[sizeof(dEntObj_c) == 0xf48 ? 1 : -1];
+
+#endif /* __cplusplus */
+
+#endif

@@ -1,0 +1,64 @@
+//cpp
+/**
+ * daKpa_c in the Fire Sea's tilting slab.
+ *
+ * No fields. InitResources / CleanupResources hand this overlay's
+ * model and collision files to daObjGuragura_c's shared ov002 helpers.
+ *
+ * The three-word file table is defined in this TU. Retail .data
+ * order is descriptor, type-name, profile, vtable.
+ * InitResourcesFrom loads slot 0 with
+ * dExtSimpleModel_c::LoadFile, slot 1 with dBgW_Kc::LoadFile, slot 2 as CLPS
+ * into SetFile. This TU's static initializer constructs those
+ * SharedFilePtrs as file IDs 1631 / 1632.
+ *
+ * daObjKm2_Gura_c_classInit is reconstructed (RTTI daObjKm2_Gura_c,
+ * KM2_GURA registry). Retail does not store that spelling.
+ *
+ * What stays: the BMD/KCL SharedFilePtrs and CLPS_Block are still
+ * data_ov045_*.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_km2_gura_AssetId { ASSET_KM2_GURA_BMD = 0x065f, ASSET_KM2_GURA_KCL = 0x0660 };
+
+#include "daObjKm2_Gura_c.h"
+#include "SpawnInfo.h"
+#include "SharedFilePtr.h"
+
+#include "ResourceDescriptor.h"
+
+extern ModelFile data_ov045_02113220;
+extern ClsnFile data_ov045_02113228;
+extern CLPS_Block data_ov045_021124f0;
+
+extern "C" ResourceDescriptor data_ov045_02112fdc = {&data_ov045_02113220, &data_ov045_02113228,
+                                                     &data_ov045_021124f0};
+
+daObjKm2_Gura_c *daObjKm2_Gura_c_classInit() {
+    return new daObjKm2_Gura_c();
+}
+
+extern "C" SpawnInfo<daObjKm2_Gura_c> g_profile_KM2_GURA = {
+    daObjKm2_Gura_c_classInit,
+    0x008d, /* KM2_GURA registry id 141 */
+    0x00d4,
+    2,
+    0x00120000,
+    0x00200000,
+    0x02000000,
+    0,
+};
+
+s32 daObjKm2_Gura_c::InitResources() {
+    return InitResourcesFrom(&data_ov045_02112fdc);
+}
+
+s32 daObjKm2_Gura_c::CleanupResources() {
+    return CleanupResourcesFrom(&data_ov045_02112fdc);
+}
+
+/* Source order is construction order: model file 1631, then the collision
+ * file 1632. The compiler registers each destructor beside the object. */
+ModelFile data_ov045_02113220(ASSET_KM2_GURA_BMD);
+ClsnFile data_ov045_02113228(ASSET_KM2_GURA_KCL);

@@ -1,0 +1,698 @@
+//cpp
+/* leftovers:
+ * - The state steps stay func_ov072_*. The cartridge has no names
+ *   for them.
+ *
+ * daPgBby_c, the lost baby penguin (PENGUIN_BABY 256). ov072 .text
+ * 0x02120c58..0x02121ffc. RTTI names daPgBby_c. classInit is
+ * reconstructed. Six states, declared on daPgBby_c.h.
+ */
+#include "daPgBby_c.h"
+#include "SpawnInfo.h"
+#include "daPly_c.h"
+#include "SharedFilePtr.h"
+#include "dBgCh_Gnd.h"
+#include "dBgCh_Actr.h"
+#include "dClipper.h"
+#include "nitro/fx/fx.h"
+#include "Sound.h"
+#include "math/Approach.h"
+#include "nitro/fx/fx_cp.h"
+#include "nitro/fx/fx_trig.h"
+#include "math/CalcLib.h"
+#include "math/MtxStack.h"
+
+extern "C" {
+
+extern dClipper gClipper;
+extern Matrix4x3 gViewMtx;
+
+extern ModelFile gPenguinBabyModelFile;
+extern AnimFile gPenguinBabyDiveAnimationFile;
+extern AnimFile gPenguinBabyWaitAnimationFile;
+extern AnimFile gPenguinBabyStandUpAnimationFile;
+extern AnimFile gPenguinBabySlideAnimationFile;
+extern AnimFile gPenguinBabyWalkAnimationFile;
+extern SharedFilePtr *const gPenguinBabyAnimationFiles[5];
+extern Vector3 gPenguinBabyCarryOffsets[4];
+extern daPgBby_c::State gPenguinBabyStates[6];
+}
+
+daPgBby_c *daPgBby_c_classInit() {
+    return new daPgBby_c();
+}
+
+void daPgBby_c::OnTurnIntoEgg(daPly_c &player) {
+    MarkForDestruction();
+}
+
+s32 daPgBby_c::InitResources()
+{
+    BMD_File *f = dExtSimpleModel_c::LoadFile(gPenguinBabyModelFile);
+    mAnmModel.SetFile(f, 1, -1);
+    int i;
+    for (i = 0; i < 5; i++) {
+        dExtFrameCtrl_c::LoadFile(*gPenguinBabyAnimationFiles[i]);
+    }
+    if (mShadowModel.InitCylinder() == 0) return 0;
+    mCylClsn.Init(this, 0x28000, 0x50000, 0x800004, 0x9000);
+    mVertAccel = -0x2000;
+    mTerminalVelocity = -0x3c000;
+    mSpawnPos.x = mPos.x;
+    mSpawnPos.y = mPos.y;
+    mSpawnPos.z = mPos.z;
+    mScale.x = 0x400;
+    mScale.y = 0x400;
+    mScale.z = 0x400;
+    mWithMeshClsn.Init(this, 0x32000, 0x32000, 0, 0);
+    mEatingPlayer = 0;
+    mCarrier = 0;
+    ChangeState(0);
+    UpdateModelAndShadow();
+    return 1;
+}
+
+s32 daPgBby_c::Behavior()
+{
+    if (IsTooFarAwayFromPlayer(0x7d0000) && mWithMeshClsn.IsOnGround()) {
+        CheckRespawn();
+    } else {
+        if (mMother == 0)
+            mMother = FindWithActorID(0x101, 0);
+        mRespawnTimer = 900;
+        CallStateUpdate();
+        UpdateModelAndShadow();
+    }
+    return 1;
+}
+
+static inline int IsInYoshiMouth(dActor_c *actor) {
+    return (actor->mFlags & 0x40000) != 0;
+}
+
+s32 daPgBby_c::Render()
+{
+    if (IsInYoshiMouth(this))
+        return 1;
+    mAnmModel.Render(&mScale);
+    return 1;
+}
+
+void daPgBby_c::OnPendingDestroy()
+{
+}
+
+s32 daPgBby_c::CleanupResources()
+{
+    gPenguinBabyModelFile.Release();
+
+    int i = 0;
+    do {
+        gPenguinBabyAnimationFiles[i]->Release();
+        i++;
+    } while (i < 5);
+
+    return 1;
+}
+
+/* Switch to state `state` and run its enter step. */
+void daPgBby_c::ChangeState(int state) {
+    mState = &gPenguinBabyStates[state];
+    CallStateEnter();
+}
+
+/* Run the current state's enter step. */
+void daPgBby_c::CallStateEnter() {
+    StateFunc *step = &mState->enter;
+    (this->**step)();
+}
+
+/* Run the current state's per-frame update step. */
+void daPgBby_c::CallStateUpdate() {
+    StateFunc *step = &mState->update;
+    (this->**step)();
+}
+
+/* State 0, enter. */
+int daPgBby_c::StateKeepDistanceEnter() {
+    mSubState = 0;
+    mAnmModel.SetAnim((BCA_File *)gPenguinBabyWaitAnimationFile.filePtr, 0, 0x1000, 0);
+    mStateId = 0;
+    return 1;
+}
+
+/* State 0, update: keep a comfortable distance from the closest player,
+   walking away when it comes near and back when it wanders off. */
+int daPgBby_c::StateKeepDistanceUpdate() {
+    daPly_c *player;
+    int dist;
+    short angle;
+    int frame;
+
+    player = ClosestPlayer();
+    dist = Vec3_Dist(&mPos, &player->mPos);
+    switch (mSubState) {
+    case 0:
+        angle = (Vec3_HorzAngle(&mPos, &player->mPos) + 0x8000);
+        ApproachLinear(mAngle.y, angle, 0x514);
+        mPrevAngle.y = mAngle.y;
+        mHorzSpeed = 0x5000;
+        if (dist >= 0x1c2000) {
+            mSubState = 2;
+        }
+        break;
+    case 1:
+        angle = Vec3_HorzAngle(&mPos, &player->mPos);
+        ApproachLinear(mAngle.y, angle, 0x514);
+        mPrevAngle.y = mAngle.y;
+        mHorzSpeed = 0x5000;
+        if (dist > 0x384000) {
+            mSubState = 2;
+        } else if (dist < 0x1c2000) {
+            mSubState = 2;
+        }
+        break;
+    case 2:
+        mHorzSpeed = 0;
+        if (dist < 0x15e000) {
+            mSubState = 0;
+        } else if (dist >= 0x226000) {
+            if (dist < 0x384000) {
+                mSubState = 1;
+            }
+        }
+        break;
+    }
+    if (mHorzSpeed != 0) {
+        mAnmModel.SetAnim((BCA_File *)gPenguinBabyWalkAnimationFile.filePtr, 0, 0x1000, 0);
+    } else {
+        mAnmModel.SetAnim((BCA_File *)gPenguinBabyWaitAnimationFile.filePtr, 0, 0x1000, 0);
+    }
+    mAnmModel.speed = 0x1000;
+    mAnmModel.Advance();
+    CheckDive();
+    CheckNearMother();
+    UpdatePos(&mCylClsn);
+    UpdateFloorAndWalls(&mWithMeshClsn);
+    GuardStepHeight();
+    func_ov072_02120e50();
+    mCylClsn.Clear();
+    mCylClsn.Update();
+    if (mAnmModel.file == (BCA_File *)gPenguinBabyWalkAnimationFile.filePtr) {
+        frame = (((u32)mAnmModel.currFrame << 4) >> 16);
+        if (frame == 9 || frame == 0x15) {
+            func_0201267c(0xf3, &mCamSpacePos);
+        }
+    }
+    return 1;
+}
+
+/* State 1, enter: a hop. */
+int daPgBby_c::StateDiveEnter() {
+    mHorzSpeed = 0x19000;
+    mSpeed.y = 0xc000;
+    mAnmModel.SetAnim((BCA_File *)gPenguinBabyDiveAnimationFile.filePtr, 0x40000000, 0x1000, 0);
+    mSubState = 0;
+    mStateId = 1;
+    return 1;
+}
+
+/* State 1, update. */
+int daPgBby_c::StateDiveUpdate() {
+    switch (mSubState) {
+    case 0:
+        if (mAnmModel.Finished()) {
+            mAnmModel.SetAnim((BCA_File *)gPenguinBabySlideAnimationFile.filePtr, 0, 0x1000, 0);
+            mAnmModel.speed = 0x1000;
+            mSubState++;
+        }
+        break;
+    case 1:
+        mHorzSpeed -= 0x3000;
+        if (mHorzSpeed < 0) {
+            mAnmModel.SetAnim((BCA_File *)gPenguinBabyStandUpAnimationFile.filePtr, 0x40000000,
+                              0x1000, 0);
+            mHorzSpeed = 0;
+            mSubState++;
+        }
+        break;
+    case 2:
+        if (mAnmModel.Finished()) {
+            ChangeState(0);
+        }
+        break;
+    }
+    mAnmModel.Advance();
+    UpdatePos(&mCylClsn);
+    UpdateFloorAndWalls(&mWithMeshClsn);
+    GuardStepHeight();
+    func_ov072_02120e50();
+    mCylClsn.Clear();
+    mCylClsn.Update();
+    return 1;
+}
+
+/* State 2, enter: picked up. */
+int daPgBby_c::StateHeldEnter() {
+    mAnmModel.SetAnim((BCA_File *)gPenguinBabyWaitAnimationFile.filePtr, 0, 0x1000, 0);
+    mAnmModel.speed = 0x1000;
+    mStateId = 2;
+    return 1;
+}
+
+static inline int IsFlagSet(dActor_c *actor, u32 bit) {
+    return (actor->mFlags & bit) != 0;
+}
+
+/* State 2, update: face where the carrier faces; once no longer held, drop
+   to the ground under the carrier and return to state 0. */
+int daPgBby_c::StateHeldUpdate() {
+    mAngle.y = mCarrier->mAngle.y;
+    mPrevAngle.y = mAngle.y;
+    if (!IsFlagSet(this, 0x100) || IsFlagSet(this, 0x2000)) {
+        daPly_c *carrier = mCarrier;
+        Vector3 from;
+        int y = carrier->mPos.y;
+        int z = carrier->mPos.z;
+        int x = carrier->mPos.x;
+        int aboveY = y + 0x32000;
+        from.x = x;
+        from.y = aboveY;
+        from.z = z;
+        DetectRaycastClsn(from, mPos, true);
+        mCarrier = 0;
+        ChangeState(0);
+    }
+    mAnmModel.Advance();
+    mCylClsn.Clear();
+    if (param1 == 0) {
+        u32 frame = (u32)(mAnmModel.currFrame << 4) >> 16;
+        if (frame == 0x10 || frame == 0x25) {
+            func_0201267c(0xf2, &mCamSpacePos);
+        }
+    }
+    return 1;
+}
+
+/* State 3, enter. */
+int daPgBby_c::StateWalkToMotherEnter() {
+    mAnmModel.SetAnim((BCA_File *)gPenguinBabyWalkAnimationFile.filePtr, 0, 0x1000, 0);
+    mAnmModel.speed = 0x1000;
+    mHorzSpeed = 0x5000;
+    mStateId = 3;
+    return 1;
+}
+
+/* State 3, update: walk to the mother, keeping between 0xc8 and 0xdc
+   units from her. */
+int daPgBby_c::StateWalkToMotherUpdate() {
+    int dist = Vec3_Dist(&mPos, &mMother->mPos);
+    short tgt = mAngle.y;
+    if (dist > 0xdc000) {
+        tgt = Vec3_HorzAngle(&mPos, &mMother->mPos);
+    } else if (dist < 0xc8000) {
+        tgt = (Vec3_HorzAngle(&mPos, &mMother->mPos) + 0x8000);
+    }
+    ApproachLinear(mAngle.y, tgt, 0x2bc);
+    mPrevAngle.y = mAngle.y;
+    mAnmModel.Advance();
+    UpdatePos(&mCylClsn);
+    UpdateFloorAndWalls(&mWithMeshClsn);
+    GuardStepHeight();
+    func_ov072_02120e50();
+    mCylClsn.Clear();
+    mCylClsn.Update();
+    {
+        int frame = ((unsigned)(mAnmModel.currFrame << 4) >> 16);
+        if (frame == 9 || frame == 0x15) {
+            func_0201267c(0xf3, &mCamSpacePos);
+        }
+    }
+    return 1;
+}
+
+/* State 4, enter. */
+int daPgBby_c::func_ov072_02121640()
+{
+    mSubState = 0;
+    mHorzSpeed = 0;
+    mCylClsn.Clear();
+    mStateId = 4;
+    return 1;
+}
+
+/* State 4, update: the carrier's message 0xb2, then wait for the talk to
+   close and be put down. */
+int daPgBby_c::func_ov072_021214dc()
+{
+    switch (mSubState) {
+    case 0:
+    {
+        u32 flags = mFlags;
+        int inMouth = (flags & 0x40000) != 0;
+        if (inMouth) {
+            mSubState++;
+        } else {
+            int talking = (flags & 0x20000) != 0;
+            if (talking) break;
+            if (inMouth) break;
+            mEatingPlayer = 0;
+            ChangeState(0);
+        }
+        break;
+    }
+    case 1:
+    {
+        if (mCarrier->ShowMessage(*this, 0xb2, 0, 0, 0)) {
+            func_0201267c(0xf2, &mCamSpacePos);
+            mSubState++;
+        }
+        int spat = (mFlags & 0x80000) != 0;
+        if (spat) {
+            ChangeState(5);
+        }
+        break;
+    }
+    case 2:
+        if (mCarrier->GetTalkState() == -1) {
+            mCarrier->DropActor();
+            mSubState++;
+        }
+        break;
+    case 3:
+    {
+        int spat = (mFlags & 0x80000) != 0;
+        if (spat) {
+            ChangeState(5);
+        }
+        break;
+    }
+    }
+    return 1;
+}
+
+/* State 5, enter: spat out by Yoshi -- appear 0x50 units in front of the
+   eating player and raycast down from above it. The statement order below
+   is the retail schedule's. */
+int daPgBby_c::func_ov072_02121368()
+{
+    Vector3 from;
+    Vector3 *fromp;
+    daPly_c *eater;
+    s32 *posX;
+    s32 *posY;
+    s32 *posZ;
+    s16 angle;
+    u16 index;
+    int dist;
+    int round;
+    int store;
+    int x;
+    int y;
+    int z;
+    int aboveY;
+
+    mFlags &= ~0x80000;
+    mHorzSpeed = 0xa000;
+    mSpeed.y = 0;
+
+    eater = mEatingPlayer;
+    posX = &mPos.x;
+    angle = eater->mAngle.y;
+    dist = 0x50000;
+    round = 0x800;
+    mAngle.y = angle;
+    angle = mAngle.y;
+    posY = &mPos.y;
+    posZ = &mPos.z;
+    mPrevAngle.y = angle;
+
+    eater = mEatingPlayer;
+    {
+        s32 *src = &eater->mPos.x;
+        s32 srcX = src[0];
+        fromp = &from;
+        mPos.x = srcX;
+        s32 srcY = src[1];
+        store = 1;
+        mPos.y = srcY;
+        s32 srcZ = src[2];
+        mPos.z = srcZ;
+    }
+
+    index = mAngle.y;
+    angle = FX_SinIdx(index >> 4);
+    *posX = *posX + (int)(((s64)angle * dist + round) >> 12);
+    *posY = *posY + dist;
+
+    index = mAngle.y;
+    angle = FX_CosIdx(index >> 4);
+    *posZ = *posZ + (int)(((s64)angle * dist + round) >> 12);
+
+    eater = mEatingPlayer;
+    y = eater->mPos.y;
+    z = eater->mPos.z;
+    aboveY = y + dist;
+    x = eater->mPos.x;
+    from.x = x;
+    from.y = aboveY;
+    from.z = z;
+    DetectRaycastClsn(*fromp, mPos, store);
+
+    mEatingPlayer = 0;
+    mWithMeshClsn.SetLimMovFlag();
+    mStateId = 5;
+    return 1;
+}
+
+/* State 5, update: fall, bounce once at 40% and settle back into state 0. */
+int daPgBby_c::func_ov072_021212c0()
+{
+    dBgCh_Actr_UpdateContinuous_Veneer(&mWithMeshClsn);
+    if (mWithMeshClsn.JustHitGround()) {
+        mSpeed.y = (mSpeed.y * -0x28) / 100;
+    } else if (mWithMeshClsn.IsOnGround()) {
+        mSpeed.y = 0;
+        mWithMeshClsn.ClearLimMovFlag();
+        ChangeState(0);
+    }
+    UpdatePos(&mCylClsn);
+    func_ov072_02120e50();
+    mCylClsn.Clear();
+    mCylClsn.Update();
+    return 1;
+}
+
+/* Place the model: in the carrier's hands (one of four carry offsets) or at
+   the actor, then size the drop shadow by the height above the ground. */
+void daPgBby_c::UpdateModelAndShadow() {
+    int idx;
+    Matrix4x3 *carry;
+    Vector3 v;
+    int shadowHeight;
+    int shadowRadius;
+
+    if (mCarrier && IsFlagSet(this, 0x4000) && mCarrier->mCarryMatrix) {
+        idx = 0;
+        if (mCarrier->IsFrontSliding() || mCarrier->LostGrabbedObject()) {
+            idx = 1;
+        }
+        if (mCarrier->param1 == 2) {
+            idx = (idx + 2) & 0xff;
+        }
+        carry = UpdateCarry(*mCarrier, gPenguinBabyCarryOffsets[idx]);
+        mAnmModel.mat4x3 = *carry;
+    } else {
+        Matrix4x3_FromRotationY(&mAnmModel.mat4x3, mAngle.y);
+        mAnmModel.mat4x3.t.x = mPos.x >> 3;
+        mAnmModel.mat4x3.t.y = mPos.y >> 3;
+        mAnmModel.mat4x3.t.z = mPos.z >> 3;
+    }
+
+    if (IsInYoshiMouth(this)) {
+        return;
+    }
+
+    shadowHeight = 0xb4000;
+    shadowRadius = 0x5a000;
+    if (mCarrier && IsFlagSet(this, 0x4000)) {
+        v.x = mPos.x;
+        v.y = mPos.y;
+        v.z = mPos.z;
+        v.y -= 0xa000;
+        dBgCh_Gnd ground;
+        ground.SetObjAndPos(v, 0);
+        if (ground.DetectClsn()) {
+            shadowHeight = mPos.y - ground.clsnY;
+            if (shadowHeight < 0x1000) shadowHeight = 0x1000;
+            shadowRadius = shadowRadius - FX_MUL(shadowHeight, 0x180);
+            if (shadowRadius < 0x1000) shadowRadius = 0x1000;
+            if (shadowRadius > 0x5a000) shadowRadius = 0x5a000;
+            shadowHeight = shadowHeight + 0x28000;
+        }
+    }
+
+    DropShadowRadHeight(mShadowModel, mAnmModel.mat4x3, shadowRadius, shadowHeight, 0xf);
+}
+
+/* Wall/floor pass: on a slope, turn horizontal motion into vertical speed. */
+void daPgBby_c::UpdateFloorAndWalls(dBgCh_Actr *clsn) {
+    Vector3 floorNormal;
+    Vector3 wallNormal;
+    if (IsFlagSet(this, 0x4000))
+        return;
+    dBgCh_Actr_UpdateContinuous_Veneer(clsn);
+    if (clsn->IsOnGround()) {
+        clsn->GetFloorResult()->surface.CopyNormalTo(floorNormal);
+        if (floorNormal.y != 0) {
+            int x = FX_MUL(floorNormal.x, mSpeed.x);
+            int y = FX_MUL(floorNormal.z, mSpeed.z);
+            mSpeed.y = -(FX_Div(x + y, floorNormal.y) + 0x8000);
+        }
+    }
+    if (clsn->IsOnWall()) {
+        clsn->GetWallResult()->surface.CopyNormalTo(wallNormal);
+    }
+}
+
+static inline int Abs(int v) {
+    return v < 0 ? -v : v;
+}
+
+/* Refuse a step onto ground more than 0x1.9 away from the current height:
+   put the actor back where it was last frame. */
+int daPgBby_c::GuardStepHeight() {
+    Vector3 v;
+
+    if (mWithMeshClsn.IsOnGround()) {
+        dBgCh_Gnd ground;
+        {
+            int z = mPos.z;
+            int y = mPos.y + 0x1e000;
+            int x = mPos.x;
+            v.x = x;
+            v.y = y;
+            v.z = z;
+        }
+        ground.SetObjAndPos(v, this);
+        if (ground.DetectClsn() == 0 || Abs(ground.clsnY - mPos.y) > 0x1900) {
+            mPos.x = mPrevPos.x;
+            mPos.y = mPrevPos.y;
+            mPos.z = mPrevPos.z;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* Touched by the player (actor 0xbf): enter state 4 while talking, or
+   state 2 when the player grabs it. */
+int daPgBby_c::func_ov072_02120e50()
+{
+    daPly_c *a;
+    int isType;
+    int flag;
+    if (mCylClsn.otherOwner == 0) return 0;
+    a = static_cast<daPly_c *>(dActor_c::FindWithID(mCylClsn.otherOwner));
+    if (a == 0 || (isType = (a->actorID == 0xbf)) == 0) return 0;
+    flag = ((mFlags & 0x20000) != 0);
+    if (flag) {
+        mCarrier = a;
+        ChangeState(4);
+    } else if ((mCylClsn.hitFlags & 0x1000) && a->TryGrab(*this)) {
+        mCarrier = a;
+        ChangeState(2);
+    }
+    return 1;
+}
+
+/* A diving player nearby startles it into state 1. */
+void daPgBby_c::CheckDive() {
+    daPly_c *player = ClosestPlayer();
+    if (player->IsDiving())
+        ChangeState(1);
+}
+
+/* Within 0x190 of the mother: state 3. */
+void daPgBby_c::CheckNearMother() {
+    dActor_c *mother = mMother;
+    if (mother == 0)
+        return;
+    if (Vec3_Dist(&mPos, &mother->mPos) >= 0x190000)
+        return;
+    ChangeState(3);
+}
+
+/* Respawn: fallen far below the level, or far from home with the timer
+   run out, and off screen -- go back to the spawn position. */
+void daPgBby_c::CheckRespawn() {
+    Vector3 out;
+    Vector3 scaledPos;
+    if (mStateId == 3) return;
+    if ((unsigned)mPos.y > (unsigned)(-0x1800000)) {
+        if (Vec3_Dist(&mSpawnPos, &mPos) < 0x190000)
+            return;
+        if (DecIfAbove0_Short(&mRespawnTimer) != 0) return;
+    }
+    Vec3_Asr(&scaledPos, &mSpawnPos, 3);
+    if (gClipper.TransformAndClip(gViewMtx, scaledPos, 0x1f400, out) <= 0xc350000)
+        return;
+    mPos.x = mSpawnPos.x;
+    mPos.y = mSpawnPos.y;
+    mPos.z = mSpawnPos.z;
+}
+
+s32 daPgBby_c::OnYoshiTryEat()
+{
+    return 7;
+}
+
+/* NOT WRITTEN HERE ON PURPOSE. The inline destructor in the header
+   emits D1 then D0 -- the cartridge's order -- and no D2. */
+
+/* Runtime asset handles, distinct from NitroFS file IDs. Construction order
+ * follows the retail initializer, including each destructor registration. */
+enum PenguinBabyAssetId {
+    ASSET_PENGUIN_CHILD_BMD = 0x03ff,
+    ASSET_PENGUIN_DIVE_BCA = 0x0400,
+    ASSET_PENGUIN_SLIDER_BCA = 0x0403,
+    ASSET_PENGUIN_STAND_UP_BCA = 0x0405,
+    ASSET_PENGUIN_WAIT1_BCA = 0x0406,
+    ASSET_PENGUIN_WALK_BCA = 0x0408
+};
+
+ModelFile gPenguinBabyModelFile(ASSET_PENGUIN_CHILD_BMD);
+AnimFile gPenguinBabyWaitAnimationFile(ASSET_PENGUIN_WAIT1_BCA);
+AnimFile gPenguinBabyWalkAnimationFile(ASSET_PENGUIN_WALK_BCA);
+AnimFile gPenguinBabyDiveAnimationFile(ASSET_PENGUIN_DIVE_BCA);
+AnimFile gPenguinBabySlideAnimationFile(ASSET_PENGUIN_SLIDER_BCA);
+AnimFile gPenguinBabyStandUpAnimationFile(ASSET_PENGUIN_STAND_UP_BCA);
+
+SharedFilePtr *const gPenguinBabyAnimationFiles[5] = {
+    &gPenguinBabyWaitAnimationFile,    &gPenguinBabyWalkAnimationFile,
+    &gPenguinBabyDiveAnimationFile,    &gPenguinBabySlideAnimationFile,
+    &gPenguinBabyStandUpAnimationFile,
+};
+
+daPgBby_c::State gPenguinBabyStates[6] = {
+    {&daPgBby_c::StateKeepDistanceEnter, &daPgBby_c::StateKeepDistanceUpdate},
+    {&daPgBby_c::StateDiveEnter, &daPgBby_c::StateDiveUpdate},
+    {&daPgBby_c::StateHeldEnter, &daPgBby_c::StateHeldUpdate},
+    {&daPgBby_c::StateWalkToMotherEnter, &daPgBby_c::StateWalkToMotherUpdate},
+    {&daPgBby_c::func_ov072_02121640, &daPgBby_c::func_ov072_021214dc},
+    {&daPgBby_c::func_ov072_02121368, &daPgBby_c::func_ov072_021212c0},
+};
+
+Vector3 gPenguinBabyCarryOffsets[4] = {
+    Vector3(0x1c000, 0, 0x1e000),
+    Vector3(0x1c000, 0, 0x1e000),
+    Vector3(0x2b000, 0, 0x1e000),
+    Vector3(0x30000, 0, 0x32000),
+};
+
+/* The registry's typed factory and the actor profile consumed by dActor_c. */
+extern "C" {
+SpawnInfo<daPgBby_c> g_profile_PENGUIN_BABY = {
+    daPgBby_c_classInit, 0x0100, 0x0072, 0x00808282, 0x00028000, 0x00028000, 0x01000000, 0x01000000,
+};
+}

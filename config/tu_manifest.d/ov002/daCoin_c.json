@@ -1,0 +1,1531 @@
+{
+  "id": "ov002/daCoin_c",
+  "module": "ov002",
+  "source": "src/game/actors/d_a_coin.cpp",
+  "promoted_source": "src/game/actors/d_a_coin.cpp",
+  "status": "promoted",
+  "boundary_confidence": "medium",
+  "boundary_evidence": [
+    "contiguous linker run: 0x20b0f54..0x20b2a98, 28 function(s), from build/tu_map.json (tools/tu_map.py)",
+    "class label(s): daCoin_c",
+    "module sinit corroboration: 26 sinit(s) / 26 .ctor entries, sinit_vs_tu=ok, corroborated=False (module-wide, NOT narrowed to this one TU -- see notes/tu-reconstruction-pilot-report.md sec 2 for the by-hand narrowing step)",
+    "classInit tail fold (0930c): the three registry factories daCoin_c_classInit_BLUE_COIN / _RED_COIN / _COIN (0x020b2a98..0x020b2ba0) abut this TU's range with no gap, contiguous with each other, and are now inside it; tu_map cuts on symbol name and left them out. The unit is 0x020b0f54..0x020b2ba0, bounded above by src/game/actors/d_a_feather.cpp, which starts exactly at 0x020b2ba0."
+  ],
+  "sections": [
+    {
+      "name": ".text",
+      "start": "0x020b0f54",
+      "end": "0x020b2ba0"
+    },
+    {
+      "name": ".init",
+      "start": "0x02100c50",
+      "end": "0x02100d44"
+    },
+    {
+      "name": ".ctor",
+      "start": "0x021080dc",
+      "end": "0x021080e0"
+    },
+    {
+      "name": ".data",
+      "start": "0x02108730",
+      "end": "0x02108868"
+    },
+    {
+      "name": ".bss",
+      "start": "0x0210dc70",
+      "end": "0x0210dcb8"
+    },
+    {
+      "name": ".rodata",
+      "start": "0x020ff060",
+      "end": "0x020ff090"
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "_ZN8daCoin_cD1Ev",
+      "address": "0x020b0f54",
+      "size": "0x00000050",
+      "legacy_source": "src/_ZN8daCoin_cD1Ev.cpp",
+      "ordinal": 0
+    },
+    {
+      "symbol": "_ZN8daCoin_cD0Ev",
+      "address": "0x020b0fa4",
+      "size": "0x00000064",
+      "legacy_source": "src/_ZN8daCoin_cD0Ev.cpp",
+      "ordinal": 1
+    },
+    {
+      "symbol": "_ZN8daCoin_c11LinkToBlockEv",
+      "address": "0x020b1008",
+      "size": "0x00000098",
+      "legacy_source": "src/func_ov002_020b1008.c",
+      "ordinal": 2
+    },
+    {
+      "symbol": "_ZN8daCoin_c15KillIfCollectedEv",
+      "address": "0x020b10a0",
+      "size": "0x00000044",
+      "legacy_source": "src/func_ov002_020b10a0.c",
+      "ordinal": 3
+    },
+    {
+      "symbol": "_ZN8daCoin_c10ProbeFloorEv",
+      "address": "0x020b10e4",
+      "size": "0x00000208",
+      "legacy_source": "src/func_ov002_020b10e4.c",
+      "ordinal": 4
+    },
+    {
+      "symbol": "_ZN8daCoin_c17CheckInYoshiMouthEv",
+      "address": "0x020b12ec",
+      "size": "0x0000003c",
+      "legacy_source": "src/func_ov002_020b12ec.c",
+      "ordinal": 5
+    },
+    {
+      "symbol": "_ZN8daCoin_c14FindStarMarkerEv",
+      "address": "0x020b1328",
+      "size": "0x0000005c",
+      "legacy_source": "src/func_ov002_020b1328.c",
+      "ordinal": 6
+    },
+    {
+      "symbol": "_ZN8daCoin_c13BounceOffWallEv",
+      "address": "0x020b1384",
+      "size": "0x0000005c",
+      "legacy_source": "src/func_ov002_020b1384.cpp",
+      "ordinal": 7
+    },
+    {
+      "symbol": "_ZN8daCoin_c4StepEv",
+      "address": "0x020b13e0",
+      "size": "0x000000f8",
+      "legacy_source": "src/func_ov002_020b13e0.cpp",
+      "ordinal": 8
+    },
+    {
+      "symbol": "_ZN8daCoin_c17UpdateModelMatrixEv",
+      "address": "0x020b14d8",
+      "size": "0x0000019c",
+      "legacy_source": "src/func_ov002_020b14d8.c",
+      "ordinal": 9
+    },
+    {
+      "symbol": "_ZN8daCoin_c15CollectBlueCoinEP7daPly_c",
+      "address": "0x020b1674",
+      "size": "0x00000050",
+      "legacy_source": "src/func_ov002_020b1674.cpp",
+      "ordinal": 10
+    },
+    {
+      "symbol": "_ZN8daCoin_c14CollectRedCoinEP7daPly_c",
+      "address": "0x020b16c4",
+      "size": "0x000001c0",
+      "legacy_source": "src/func_ov002_020b16c4.c",
+      "ordinal": 11
+    },
+    {
+      "symbol": "_ZN8daCoin_c17CollectYellowCoinEP7daPly_c",
+      "address": "0x020b1884",
+      "size": "0x0000006c",
+      "legacy_source": "src/func_ov002_020b1884.c",
+      "ordinal": 12
+    },
+    {
+      "symbol": "_Z19func_ov002_020b18f0Pc",
+      "address": "0x020b18f0",
+      "size": "0x000000ec",
+      "legacy_source": "src/func_ov002_020b18f0.c",
+      "ordinal": 13
+    },
+    {
+      "symbol": "_ZN8daCoin_c14CheckPlayerHitEv",
+      "address": "0x020b19dc",
+      "size": "0x00000084",
+      "legacy_source": "src/func_ov002_020b19dc.c",
+      "ordinal": 14
+    },
+    {
+      "symbol": "_ZN8daCoin_c17StateFollowTargetEv",
+      "address": "0x020b1a60",
+      "size": "0x00000074",
+      "legacy_source": "src/func_ov002_020b1a60.c",
+      "ordinal": 15
+    },
+    {
+      "symbol": "_ZN8daCoin_c21StateLaunchNearPlayerEv",
+      "address": "0x020b1ad4",
+      "size": "0x00000128",
+      "legacy_source": "src/func_ov002_020b1ad4.c",
+      "ordinal": 16
+    },
+    {
+      "symbol": "_ZN8daCoin_c23StateSlideAwayFromMarioEv",
+      "address": "0x020b1bfc",
+      "size": "0x000000c4",
+      "legacy_source": "src/func_ov002_020b1bfc.cpp",
+      "ordinal": 17
+    },
+    {
+      "symbol": "_ZN8daCoin_c11StateBounceEv",
+      "address": "0x020b1cc0",
+      "size": "0x000003b0",
+      "legacy_source": "src/func_ov002_020b1cc0.c",
+      "ordinal": 18
+    },
+    {
+      "symbol": "_ZN8daCoin_c9StateRestEv",
+      "address": "0x020b2070",
+      "size": "0x00000044",
+      "legacy_source": "src/func_ov002_020b2070.cpp",
+      "ordinal": 19
+    },
+    {
+      "symbol": "_ZN8daCoin_c9StateIdleEv",
+      "address": "0x020b20b4",
+      "size": "0x0000009c",
+      "legacy_source": "src/func_ov002_020b20b4.cpp",
+      "ordinal": 20
+    },
+    {
+      "symbol": "_ZN8daCoin_c9StateDropEv",
+      "address": "0x020b2150",
+      "size": "0x00000048",
+      "legacy_source": "src/func_ov002_020b2150.cpp",
+      "ordinal": 21
+    },
+    {
+      "symbol": "_ZN8daCoin_c16CleanupResourcesEv",
+      "address": "0x020b2198",
+      "size": "0x000000ec",
+      "legacy_source": "src/_ZN8daCoin_c16CleanupResourcesEv.cpp",
+      "ordinal": 22
+    },
+    {
+      "symbol": "_ZN8daCoin_c6RenderEv",
+      "address": "0x020b2284",
+      "size": "0x000000a0",
+      "legacy_source": "src/_ZN8daCoin_c6RenderEv.cpp",
+      "ordinal": 23
+    },
+    {
+      "symbol": "_ZN8daCoin_c8BehaviorEv",
+      "address": "0x020b2324",
+      "size": "0x000001e4",
+      "legacy_source": "src/_ZN8daCoin_c8BehaviorEv.cpp",
+      "ordinal": 24
+    },
+    {
+      "symbol": "_ZN8daCoin_c13InitResourcesEv",
+      "address": "0x020b2508",
+      "size": "0x0000052c",
+      "legacy_source": "src/_ZN8daCoin_c13InitResourcesEv.cpp",
+      "ordinal": 25
+    },
+    {
+      "symbol": "_ZN8daCoin_c13OnTurnIntoEggER7daPly_c",
+      "address": "0x020b2a34",
+      "size": "0x0000005c",
+      "legacy_source": "src/_ZN8daCoin_c13OnTurnIntoEggER7daPly_c.cpp",
+      "ordinal": 26
+    },
+    {
+      "symbol": "_ZN8daCoin_c13OnYoshiTryEatEv",
+      "address": "0x020b2a90",
+      "size": "0x00000008",
+      "legacy_source": "src/_ZN8daCoin_c13OnYoshiTryEatEv.cpp",
+      "ordinal": 27
+    },
+    {
+      "symbol": "_Z28daCoin_c_classInit_BLUE_COINv",
+      "address": "0x020b2a98",
+      "size": "0x00000058",
+      "legacy_source": "src/d_a_coin_blue_coin.c",
+      "ordinal": 28
+    },
+    {
+      "symbol": "_Z27daCoin_c_classInit_RED_COINv",
+      "address": "0x020b2af0",
+      "size": "0x00000058",
+      "legacy_source": "src/d_a_coin_red_coin.c",
+      "ordinal": 29
+    },
+    {
+      "symbol": "_Z23daCoin_c_classInit_COINv",
+      "address": "0x020b2b48",
+      "size": "0x00000058",
+      "legacy_source": "src/d_a_coin_coin.c",
+      "ordinal": 30
+    }
+  ],
+  "data": [
+    {
+      "symbol": "@1543",
+      "address": "0x02108730",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b2150Ev"
+    },
+    {
+      "symbol": "@1559",
+      "address": "0x02108738",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b1a60Ev"
+    },
+    {
+      "symbol": "@1551",
+      "address": "0x02108740",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b2070Ev"
+    },
+    {
+      "symbol": "@1547",
+      "address": "0x02108748",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b1cc0Ev"
+    },
+    {
+      "symbol": "@1555",
+      "address": "0x02108750",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b1cc0Ev"
+    },
+    {
+      "symbol": "@1553",
+      "address": "0x02108758",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b1ad4Ev"
+    },
+    {
+      "symbol": "@1549",
+      "address": "0x02108760",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b1bfcEv"
+    },
+    {
+      "symbol": "@1557",
+      "address": "0x02108768",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b20b4Ev"
+    },
+    {
+      "symbol": "@1545",
+      "address": "0x02108770",
+      "size": "0x00000008",
+      "evidence": "compiler-emitted pointer-to-member image element for the sinit copy into data_ov002_0210dc70; content relocates to _ZN8daCoin_c19func_ov002_020b20b4Ev"
+    },
+    {
+      "symbol": "_ZTS8daCoin_c",
+      "address": "0x02108778",
+      "size": "0x0000000a",
+      "evidence": ""
+    },
+    {
+      "symbol": "_ZTI8daCoin_c",
+      "address": "0x02108784",
+      "size": "0x0000000c",
+      "evidence": ""
+    },
+    {
+      "symbol": "g_profile_COIN",
+      "address": "0x02108790",
+      "size": "0x0000001c",
+      "evidence": ""
+    },
+    {
+      "symbol": "g_profile_RED_COIN",
+      "address": "0x021087ac",
+      "size": "0x0000001c",
+      "evidence": ""
+    },
+    {
+      "symbol": "g_profile_BLUE_COIN",
+      "address": "0x021087c8",
+      "size": "0x0000001c",
+      "evidence": ""
+    },
+    {
+      "symbol": "_ZTV8daCoin_c",
+      "address": "0x021087ec",
+      "size": "0x00000084",
+      "emitted_storage_address": "0x021087e4",
+      "address_point_bias": "0x8",
+      "evidence": ""
+    }
+  ],
+  "bss": [
+    {
+      "symbol": "data_ov002_0210dc70",
+      "address": "0x0210dc70",
+      "size": "0x48",
+      "binding": "STB_GLOBAL",
+      "evidence": "9-element daCoin_c member-function-pointer table indexed by mBehaviorType; populated by __sinit_d_a_coin.cpp"
+    }
+  ],
+  "notes": [
+    "Generated by tools/tubuild.py create. See the file's own header comment for what was and was not reconciled, and notes/translation-unit-reconstruction-plan.md section 7.3 for what this generator does and does not attempt to resolve automatically.",
+    "tubuild create warning: RAW: src/func_ov002_020b1384.cpp (func_ov002_020b1384) did not split (the definition is inside the extern \"C\" block opened on line 2, so it was consumed as a declaration -- tubuild cannot place a block-scoped member in a TU); carried verbatim -- its own includes/declarations stay inside its member block",
+    "tubuild create warning: RAW: src/func_ov002_020b13e0.cpp (func_ov002_020b13e0) did not split (the definition is inside the extern \"C\" block opened on line 2, so it was consumed as a declaration -- tubuild cannot place a block-scoped member in a TU); carried verbatim -- its own includes/declarations stay inside its member block",
+    "tubuild create warning: RAW: src/func_ov002_020b1674.cpp (func_ov002_020b1674) did not split (the definition is inside the extern \"C\" block opened on line 2, so it was consumed as a declaration -- tubuild cannot place a block-scoped member in a TU); carried verbatim -- its own includes/declarations stay inside its member block",
+    "tubuild create warning: RAW: src/func_ov002_020b1bfc.cpp (func_ov002_020b1bfc) did not split (the definition is inside the extern \"C\" block opened on line 2, so it was consumed as a declaration -- tubuild cannot place a block-scoped member in a TU); carried verbatim -- its own includes/declarations stay inside its member block",
+    "tubuild create warning: RAW: src/func_ov002_020b2070.cpp (func_ov002_020b2070) did not split (the definition is inside the extern \"C\" block opened on line 2, so it was consumed as a declaration -- tubuild cannot place a block-scoped member in a TU); carried verbatim -- its own includes/declarations stay inside its member block",
+    "tubuild create warning: RAW: src/func_ov002_020b20b4.cpp (func_ov002_020b20b4) did not split (the definition is inside the extern \"C\" block opened on line 7, so it was consumed as a declaration -- tubuild cannot place a block-scoped member in a TU); carried verbatim -- its own includes/declarations stay inside its member block",
+    "tubuild create warning: RAW: src/func_ov002_020b2150.cpp (func_ov002_020b2150) did not split (the definition is inside the extern \"C\" block opened on line 8, so it was consumed as a declaration -- tubuild cannot place a block-scoped member in a TU); carried verbatim -- its own includes/declarations stay inside its member block",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN8dActor_c15FindWithActorIDEjPS_' differs between the legacy file that used to hold func_ov002_020b1008 and the one that held func_ov002_020b1328; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN8dActor_c24KillAndTrackInDeathTableEv' differs between the legacy file that used to hold func_ov002_020b10a0 and the one that held func_ov002_020b16c4; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration 'func_ov002_020b1328' differs between the legacy file that used to hold func_ov002_020b10a0 and the one that held func_ov002_020b16c4; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN8dActor_c24KillAndTrackInDeathTableEv' differs between the legacy file that used to hold func_ov002_020b10a0 and the one that held func_ov002_020b1884; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN5Sound9PlayBank3EjRK7Vector3' differs between the legacy file that used to hold func_ov002_020b16c4 and the one that held func_ov002_020b1884; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN7daPly_c4HealEi' differs between the legacy file that used to hold func_ov002_020b16c4 and the one that held func_ov002_020b1884; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN8daStar_c13AddStarMarkerEv' differs between the legacy file that used to hold func_ov002_020b16c4 and the one that held func_ov002_020b18f0; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN8dActor_c5SpawnEjjRK7Vector3PK10Vector3_16as' differs between the legacy file that used to hold func_ov002_020b16c4 and the one that held func_ov002_020b18f0; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN8dActor_c10FindWithIDEj' differs between the legacy file that used to hold func_ov002_020b10e4 and the one that held func_ov002_020b19dc; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration 'Vec3_Dist' differs between the legacy file that used to hold func_ov002_020b1008 and the one that held func_ov002_020b1ad4; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN5Sound9PlayBank3EjRK7Vector3' differs between the legacy file that used to hold func_ov002_020b16c4 and the one that held _ZN8daCoin_c8BehaviorEv; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration '_ZN10dBgCh_Actr13SetLimMovFlagEv' differs between the legacy file that used to hold func_ov002_020b1ad4 and the one that held _ZN8daCoin_c13InitResourcesEv; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration 'data_0209f2f8' differs between the legacy file that used to hold func_ov002_020b10e4 and the one that held _ZN8daCoin_c13InitResourcesEv; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration 'data_0209f2d8' differs between the legacy file that used to hold _ZN8daCoin_c8BehaviorEv and the one that held _ZN8daCoin_c13InitResourcesEv; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: extern declaration 'data_ov002_0210d9a8' differs between the legacy file that used to hold _ZN8daCoin_c16CleanupResourcesEv and the one that held _ZN8daCoin_c13InitResourcesEv; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: local declaration ('struct', 'BF3ae') differs between the legacy file that used to hold func_ov002_020b10e4 and the one that held func_ov002_020b14d8; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: local declaration ('typedef', 'Vector3') differs between the legacy file that used to hold func_ov002_020b1008 and the one that held func_ov002_020b16c4; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: local declaration ('typedef', 'Vector3') differs between the legacy file that used to hold func_ov002_020b1008 and the one that held func_ov002_020b1ad4; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "tubuild create warning (RESOLVED): CONFLICT: local declaration ('enum', '<anonymous enum in this file>') differs between the legacy file that used to hold func_ov002_020b14d8 and the one that held func_ov002_020b1cc0; kept the first, the other is commented out for review -- RESOLVED: each function kept the declaration it was matched with, at block scope inside its own extern \"C\" function or in the C++ member own extern \"C\" block. The two spellings are not collapsed at file scope.",
+    "classInit tail fold (0930c): folded the three per-profile registry factories daCoin_c_classInit_BLUE_COIN (0x020b2a98), _RED_COIN (0x020b2af0) and _COIN (0x020b2b48), each 0x58 bytes, into this promoted TU and widened the complete delinks.txt claim to 0x020b0f54..0x020b2ba0. Each loose source hand-called fBase_c::operator new(948), dActor_c's base constructor, stored _ZTV8daCoin_c, then constructed the two dExtCommonModel_c members, the dExtShadowModel_c, the dCcAc_c and the dBgCh_Actr. daCoin_c declares no constructor, so the implicit one emits exactly that sequence and each factory is `return new daCoin_c();`. Under `#pragma defer_codegen off` the factories are written at the end of the file in ROM order.",
+    "Collision property member calls replace local helper declarations. Reconciled 9 compiler-local source identities after complete before/after objects proved equal allocated payloads/types/flags/sizes/alignments, symbol attributes/order and relocation destinations (57 sections, 292 relocations). Retail destination identities are unchanged; see notes/collision-readability-1027.md.",
+    "#821 batch 37: the nineteen members are named. Step (020b13e0) and StateSlideAwayFromMario (020b1bfc) follow N64 coin_step and blue_coin_sliding_away_from_mario; LinkToBlock (daSCoin_c), UpdateModelMatrix and CheckPlayerHit are in-tree spellings; the other handlers of the mBehaviorType table take StateX names and the rest are coined from the bodies, with N64 analogs recorded in symbols/actor_renames.tsv. func_ov002_020b18f0 stays a free extern \"C\" (GiveCoins in another TU calls it). Member renames only: no @NNN moved."
+  ],
+  "compiler_only_output": [
+    {
+      "symbol": "_ZN8daCoin_cD2Ev",
+      "disposition": "deadstrip",
+      "reason": "Homeless. One out-of-line destructor emits D1, D0, D2 under pragma defer_codegen off, but the cartridge has only D1 at 0x020b0f54 (0x50) and D0 at 0x020b0fa4 (0x64). No symbols.txt row names a D2."
+    },
+    {
+      "symbol": "_ZN7Vector3D1Ev",
+      "disposition": "deadstrip-duplicate",
+      "canonical_module": "arm9",
+      "canonical_address": "0x020072c0",
+      "reason": "Vector3 locals odr-use the vague-linkage empty destructor. The cartridge keeps one copy at arm9:0x020072c0 (size 0x4); this TU emits a duplicate and production isolation discards it after a byte compare."
+    },
+    {
+      "symbol": "_ZTS7fBase_c",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086e60",
+      "reason": "Type-name string for fBase_c, pulled in with this key function. ROM home arm9:0x02086e60."
+    },
+    {
+      "symbol": "_ZTI7fBase_c",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086d70",
+      "reason": "Typeinfo for fBase_c. ROM home arm9:0x02086d70."
+    },
+    {
+      "symbol": "_ZTS7dBase_c",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086e54",
+      "reason": "Type-name string for dBase_c. ROM home arm9:0x02086e54."
+    },
+    {
+      "symbol": "_ZTI7dBase_c",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02086e78",
+      "reason": "Typeinfo for dBase_c. ROM home arm9:0x02086e78."
+    },
+    {
+      "symbol": "_ZTS8dActor_c",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x0208e384",
+      "reason": "Type-name string for dActor_c, this class base. ROM home arm9:0x0208e384."
+    },
+    {
+      "symbol": "_ZTI8dActor_c",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x0208e390",
+      "reason": "Typeinfo for dActor_c. ROM home arm9:0x0208e390."
+    }
+  ],
+  "relocations": [
+    {
+      "section": ".data",
+      "source": "0x02108730",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c9StateDropEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b2150"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108738",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c17StateFollowTargetEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b1a60"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108740",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c9StateRestEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b2070"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108748",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c11StateBounceEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b1cc0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108750",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c11StateBounceEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b1cc0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108758",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c21StateLaunchNearPlayerEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b1ad4"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108760",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c23StateSlideAwayFromMarioEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b1bfc"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108768",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c9StateIdleEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b20b4"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108770",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c9StateIdleEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x20b20b4"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d1c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1543",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108730"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d20",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1545",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108770"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d24",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1547",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108748"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d28",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1549",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108760"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d2c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1551",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108740"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d30",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1553",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108758"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d34",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1555",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108750"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d38",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1557",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108768"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d3c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1559",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108738"
+    },
+    {
+      "section": ".init",
+      "source": "0x02100d40",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_ov002_0210dc70",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x0210dc70"
+    },
+    {
+      "section": ".ctor",
+      "source": "0x021080dc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__sinit_d_a_coin.cpp",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02100c50"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108784",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTVN3abi20__si_class_type_infoE",
+      "addend": 8,
+      "target_module": "arm9",
+      "target_address": "0x0209a764"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108788",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTS8daCoin_c",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108778"
+    },
+    {
+      "section": ".data",
+      "source": "0x0210878c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTI8dActor_c",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0208e390"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108790",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_Z23daCoin_c_classInit_COINv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2b48"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087ac",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_Z27daCoin_c_classInit_RED_COINv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2af0"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087c8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_Z28daCoin_c_classInit_BLUE_COINv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2a98"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087e8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTI8daCoin_c",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x02108784"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087ec",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c13InitResourcesEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2508"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087f0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c19BeforeInitResourcesEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011268"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087f4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c18AfterInitResourcesEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011244"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087f8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c16CleanupResourcesEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2198"
+    },
+    {
+      "section": ".data",
+      "source": "0x021087fc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c22BeforeCleanupResourcesEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011220"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108800",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c21AfterCleanupResourcesEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02011214"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108804",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c8BehaviorEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2324"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108808",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c14BeforeBehaviorEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010fd4"
+    },
+    {
+      "section": ".data",
+      "source": "0x0210880c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c13AfterBehaviorEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010fc8"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108810",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c6RenderEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2284"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108814",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c12BeforeRenderEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010f78"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108818",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c11AfterRenderEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010f6c"
+    },
+    {
+      "section": ".data",
+      "source": "0x0210881c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7fBase_c16OnPendingDestroyEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02043ac0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108820",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7fBase_c9Virtual34Ejj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0204357c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108824",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7fBase_c9Virtual38Ejj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0204349c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108828",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7fBase_c13OnHeapCreatedEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02043494"
+    },
+    {
+      "section": ".data",
+      "source": "0x0210882c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_cD1Ev",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b0f54"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108830",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_cD0Ev",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b0fa4"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108834",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c13OnYoshiTryEatEv",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2a90"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108838",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8daCoin_c13OnTurnIntoEggER7daPly_c",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x020b2a34"
+    },
+    {
+      "section": ".data",
+      "source": "0x0210883c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c9Virtual50Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0201014c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108840",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c15OnGroundPoundedERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010148"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108844",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c11OnAttacked1ERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010144"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108848",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c11OnAttacked2ERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010140"
+    },
+    {
+      "section": ".data",
+      "source": "0x0210884c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c8OnKickedERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0201013c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108850",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c8OnPushedERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010138"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108854",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c24OnHitByCannonBlastedCharERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010134"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108858",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c15OnHitByMegaCharER7daPly_c",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010130"
+    },
+    {
+      "section": ".data",
+      "source": "0x0210885c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c19OnHitFromUnderneathERS_",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0201012c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108860",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c16OnAimedAtWithEggEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02010124"
+    },
+    {
+      "section": ".data",
+      "source": "0x02108864",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN8dActor_c25OnAimedAtWithEggReturnVecEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020100dc"
+    },
+    {
+      "section": ".rodata",
+      "source": "0x020ff060",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gCoinYellowPoly4ModelFile",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x0210da48"
+    },
+    {
+      "section": ".rodata",
+      "source": "0x020ff064",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gCoinRedPoly4ModelFile",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x0210da50"
+    },
+    {
+      "section": ".rodata",
+      "source": "0x020ff068",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gCoinBluePoly4ModelFile",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x0210da00"
+    },
+    {
+      "section": ".rodata",
+      "source": "0x020ff06c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gCoinYellowPoly32ModelFile",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x0210d9b8"
+    },
+    {
+      "section": ".rodata",
+      "source": "0x020ff070",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gCoinRedPoly32ModelFile",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x0210d9f8"
+    },
+    {
+      "section": ".rodata",
+      "source": "0x020ff074",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "gCoinBluePoly32ModelFile",
+      "addend": 0,
+      "target_module": "ov002",
+      "target_address": "0x0210d9c8"
+    }
+  ],
+  "production_mode": "intact-object",
+  "verification": {
+    "round": "tools/tubuild.py verify -- text-only, whole shadow TU compiled once",
+    "toolchain": "tools/mwccarm/2004/b56/mwccarm.exe",
+    "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+    "object": "build/tu/ov002-daCoin_c/daCoin_c.o (gitignored)",
+    "comparison": "tools/match.py extract_func+compare (bytes/relocs) AND tools/objisolate.py plan() (relocation type/addend) AND tools/reloc_audit.py check_destinations() (relocation target identity)",
+    "functions_matched": 31,
+    "functions_declared": 31,
+    "compilerOnlyOutput": {
+      "requested": [
+        "_ZN8daCoin_cD2Ev",
+        "_ZN7Vector3D1Ev"
+      ],
+      "deadstripped": [
+        "_ZN7Vector3D1Ev",
+        "_ZN8daCoin_cD2Ev"
+      ],
+      "droppedSections": [
+        9,
+        10,
+        17,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106
+      ],
+      "data": [
+        "_ZTS7fBase_c",
+        "_ZTI7fBase_c",
+        "_ZTS7dBase_c",
+        "_ZTI7dBase_c",
+        "_ZTS8dActor_c",
+        "_ZTI8dActor_c"
+      ],
+      "dataExternalized": [
+        "_ZTI7dBase_c",
+        "_ZTI7fBase_c",
+        "_ZTI8dActor_c",
+        "_ZTS7dBase_c",
+        "_ZTS7fBase_c",
+        "_ZTS8dActor_c"
+      ]
+    },
+    "criteria": {
+      "every_declared_function_defined": "PASS",
+      "every_declared_function_bytes_match": "PASS",
+      "declared_function_set_equals_defined_function_set": "FAIL-BY-DESIGN -- 20 unlicensed section/symbol(s), 1 compiler-only policy error(s)",
+      "functions_occur_in_expected_order": "PASS",
+      "relocation_destinations_verified": "PASS"
+    },
+    "linkcheck": {
+      "round": "tools/tubuild.py linkcheck -- scratch dsd delink+lcf, whole-tree mwccarm, mwldarm link, linked-range and module byte comparison, dsd check symbols --fail, full ROM build",
+      "result": "scratch-data-verified",
+      "scratch": "build/tu/ov002-daCoin_c/link (gitignored)",
+      "phases": {
+        "delink": true,
+        "lcf": true,
+        "compile": true,
+        "link": true,
+        "checkModules": true,
+        "checkSymbols": true,
+        "rom": true
+      },
+      "tuRange": {
+        "start": "0x020b0f54",
+        "end": "0x020b2ba0",
+        "differingBytes": 0,
+        "firstDiff": null
+      },
+      "tuRanges": [
+        {
+          "section": ".text",
+          "start": "0x020b0f54",
+          "end": "0x020b2ba0",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".init",
+          "start": "0x02100c50",
+          "end": "0x02100d44",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".ctor",
+          "start": "0x021080dc",
+          "end": "0x021080e0",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".data",
+          "start": "0x02108730",
+          "end": "0x02108868",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".bss",
+          "start": "0x0210dc70",
+          "end": "0x0210dcb8",
+          "comparison": "NOBITS -- symbol/module gates"
+        },
+        {
+          "section": ".rodata",
+          "start": "0x020ff060",
+          "end": "0x020ff090",
+          "differingBytes": 0,
+          "firstDiff": null
+        }
+      ],
+      "objectAudit": {
+        "counts": {
+          "LICENSED": 52
+        },
+        "emittedTextOrderIsRomAscending": true,
+        "nonLicensedSymbols": [],
+        "unlicensedSections": []
+      },
+      "nontextSectionOrder": {
+        "groups": [
+          {
+            "section": ".init",
+            "original": [
+              114
+            ],
+            "desired": [
+              114
+            ]
+          },
+          {
+            "section": ".ctor",
+            "original": [
+              112
+            ],
+            "desired": [
+              112
+            ]
+          },
+          {
+            "section": ".data",
+            "original": [
+              68,
+              70,
+              72,
+              74,
+              76,
+              78,
+              80,
+              82,
+              84,
+              86,
+              88,
+              90,
+              98,
+              100,
+              101
+            ],
+            "desired": [
+              74,
+              90,
+              82,
+              78,
+              86,
+              84,
+              80,
+              88,
+              76,
+              100,
+              101,
+              68,
+              70,
+              72,
+              98
+            ]
+          },
+          {
+            "section": ".bss",
+            "original": [
+              92
+            ],
+            "desired": [
+              92
+            ]
+          },
+          {
+            "section": ".rodata",
+            "original": [
+              93,
+              95,
+              97
+            ],
+            "desired": [
+              93,
+              95,
+              97
+            ]
+          }
+        ],
+        "objisolate": {
+          "reordered": [
+            {
+              "section": ".data",
+              "original": [
+                68,
+                70,
+                72,
+                74,
+                76,
+                78,
+                80,
+                82,
+                84,
+                86,
+                88,
+                90,
+                98,
+                100,
+                101
+              ],
+              "desired": [
+                74,
+                90,
+                82,
+                78,
+                86,
+                84,
+                80,
+                88,
+                76,
+                100,
+                101,
+                68,
+                70,
+                72,
+                98
+              ],
+              "slots": [
+                68,
+                70,
+                72,
+                74,
+                76,
+                78,
+                80,
+                82,
+                84,
+                86,
+                88,
+                90,
+                98,
+                100,
+                101
+              ]
+            }
+          ],
+          "symbolIndices": 15,
+          "sectionLinks": 0,
+          "sectionInfos": 14,
+          "error": null
+        },
+        "errors": null
+      },
+      "linkedStorageAliases": null,
+      "symbolCheckNewVsBaseline": [],
+      "symbolCheckErrors": [],
+      "symbolCheckBaselineErrors": [],
+      "moduleSetSha256": "f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b",
+      "rom": {
+        "bytes": 16777216,
+        "sha256": "d1506e90efae5e2d2cf119926a4ac2a291bd5ca78349d09d5024e1a918c478e8",
+        "matchesStockRom": true
+      },
+      "linkerOutput": null
+    }
+  },
+  "init": [
+    {
+      "symbol": "__sinit_d_a_coin.cpp",
+      "address": "0x02100c50",
+      "size": "0xf4",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated static initializer is raw-byte-identical to retail __sinit_ov002_02100c50 and carries the same 10 relocation sites"
+    }
+  ],
+  "ctor": [
+    {
+      "symbol": ".p__sinit_d_a_coin.cpp",
+      "address": "0x021080dc",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated constructor-table word relocates to the owned initializer exactly as retail"
+    }
+  ],
+  "symbol_binding_rewrites": [
+    {
+      "symbol": "__sinit_d_a_coin.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the TU initializer local; DSD requires a configured global relocation destination at the same exact address"
+    },
+    {
+      "symbol": ".p__sinit_d_a_coin.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the ctor-table object local; DSD exposes owned symbols globally and cannot encode a local symbols.txt entry"
+    },
+    {
+      "symbol": "@1543",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108730"
+    },
+    {
+      "symbol": "@1559",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108738"
+    },
+    {
+      "symbol": "@1551",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108740"
+    },
+    {
+      "symbol": "@1547",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108748"
+    },
+    {
+      "symbol": "@1555",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108750"
+    },
+    {
+      "symbol": "@1553",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108758"
+    },
+    {
+      "symbol": "@1549",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108760"
+    },
+    {
+      "symbol": "@1557",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108768"
+    },
+    {
+      "symbol": "@1545",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "compiler-local pointer-to-member image element is a configured relocation destination at 0x02108770"
+    }
+  ],
+  "defined_symbol_renames": [
+    {
+      "from": "@1643",
+      "to": "@1543",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1565 to @1562. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1543. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1595 to @1609 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1609 to @1540 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1540 to @1539 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1539 to @1537 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1532 to @1534 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1534 to @1528 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1528 to @1543 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1543 to @1541 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1541 to @1581 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1584 to @1583 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1585 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1584 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1595 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1598 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1602 to @1596 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1596 to @1671 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1671 to @1673 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1673 to @1684 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1684 to @1643 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1659",
+      "to": "@1559",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1581 to @1578. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1559. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1611 to @1625 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1625 to @1556 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1556 to @1555 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1555 to @1553 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1548 to @1550 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1550 to @1544 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1544 to @1559 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1559 to @1557 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1557 to @1597 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1600 to @1599 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1601 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1600 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1611 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1614 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1618 to @1612 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1612 to @1687 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1687 to @1689 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1689 to @1700 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1700 to @1659 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1651",
+      "to": "@1551",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1573 to @1570. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1551. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1603 to @1617 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1617 to @1548 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1548 to @1547 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1547 to @1545 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1540 to @1542 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1542 to @1536 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1536 to @1551 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1551 to @1549 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1549 to @1589 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1592 to @1591 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1593 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1592 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1603 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1606 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1610 to @1604 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1604 to @1679 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1679 to @1681 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1681 to @1692 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1692 to @1651 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1647",
+      "to": "@1547",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1569 to @1566. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1547. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1599 to @1613 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1613 to @1544 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1544 to @1543 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1543 to @1541 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1536 to @1538 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1538 to @1532 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1532 to @1547 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1547 to @1545 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1545 to @1585 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1588 to @1587 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1589 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1588 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1599 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1602 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1606 to @1600 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1600 to @1675 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1675 to @1677 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1677 to @1688 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1688 to @1647 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1655",
+      "to": "@1555",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1577 to @1574. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1555. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1607 to @1621 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1621 to @1552 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1552 to @1551 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1551 to @1549 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1544 to @1546 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1546 to @1540 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1540 to @1555 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1555 to @1553 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1553 to @1593 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1596 to @1595 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1597 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1596 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1607 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1610 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1614 to @1608 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1608 to @1683 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1683 to @1685 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1685 to @1696 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1696 to @1655 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1653",
+      "to": "@1553",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1575 to @1572. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1553. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1605 to @1619 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1619 to @1550 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1550 to @1549 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1549 to @1547 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1542 to @1544 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1544 to @1538 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1538 to @1553 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1553 to @1551 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1551 to @1591 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1594 to @1593 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1595 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1594 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1605 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1608 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1612 to @1606 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1606 to @1681 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1681 to @1683 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1683 to @1694 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1694 to @1653 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1649",
+      "to": "@1549",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1571 to @1568. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1549. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1601 to @1615 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1615 to @1546 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1546 to @1545 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1545 to @1543 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1538 to @1540 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1540 to @1534 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1534 to @1549 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1549 to @1547 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1547 to @1587 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1590 to @1589 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1591 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1590 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1601 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1604 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1608 to @1602 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1602 to @1677 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1677 to @1679 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1679 to @1690 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1690 to @1649 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1657",
+      "to": "@1557",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1579 to @1576. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1557. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1609 to @1623 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1623 to @1554 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1554 to @1553 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1553 to @1551 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1546 to @1548 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1548 to @1542 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1542 to @1557 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1557 to @1555 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1555 to @1595 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1598 to @1597 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1599 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1598 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1609 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1612 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1616 to @1610 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1610 to @1685 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1685 to @1687 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1687 to @1698 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1698 to @1657 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    },
+    {
+      "from": "@1645",
+      "to": "@1545",
+      "evidence": "Native GetClsnPos value-return initialization shifts the emitted compiler-local name from @1567 to @1564. The baseline and candidate have identical allocated sections and relocation targets by section/value/size; preserve the existing canonical binding @1545. 2026-10-22: #include \"Sound.h\" shifted file-local numbering; from-names re-pointed by symbol-index order (indices identical pre/post); re-verify linkcheck. | compiler temp; batch 5 of the Fix12 rename deletes this TU's named-parameter local externs ahead of it, lowering the per-TU @NNN uniquifier, so mwcc emits it under this name now (notes/mwccarm-codegen.md 6az) | compiler temp; removing this TU's opt_* pragma override (#821) moves the per-TU @NNN uniquifier, so mwcc emits it under this name now (from re-keyed by address) | compiler temp; cutting this TU's (int) launder casts (#821) lowers the per-TU @NNN uniquifier by 2, so mwcc emits it under this name now Re-keyed from @1597 to @1611 when the red-coin handler's volatile position and LAUNDER casts were retired (#821). Re-keyed from @1611 to @1542 when the class-scope operator delete members that forwarded to Memory::operator_delete2 gave way to the global operator delete at its real address (include/ headers lost their inline bodies) (measured from the compiled object). Re-keyed from @1542 to @1541 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1541 to @1539 when a redundant pun was removed (same section, offset, size, type and binding). Re-keyed from @1534 to @1536 when the dual-name union fields and locals of #5404 went back to one name and a visible cast at the use site (measured from the compiled object, paired by relocation reference sites). Re-keyed from @1536 to @1530 when the unused declarations kept only to hold the count were removed (measured from the compiled object). Re-keyed from @1530 to @1545 when the local class views gave way to the classes' own headers (measured from the compiled object). Re-keyed from @1545 to @1543 when the unused *_hold_ prototypes and count-holding locals were removed (measured from the compiled object). Re-keyed from @1543 to @1583 when math/CalcLib.h gained its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @1586 to @1585 pointer local folded (#821 r82) (measured from the compiled object). Re-keyed to @1587 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1586 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1597 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed to @1600 when #5609's Matrix4x3 union composed with main (each side's shift added, measured with tubuild verify). Re-keyed from @1604 to @1598 after #821 r93 (InitResources' do-while(0) became an if/else-if chain with IsVsMode). (measured from the compiled object). Re-keyed from @1598 to @1673 r110: the file's local copies of math/CalcLib.h and math/MtxStack.h declarations gave way to the headers, which renumbers its @NNN literals. (measured from the compiled object). Re-keyed from @1673 to @1675 after merging #821 r111 (Vector3 locals) with r110 (measured from the compiled object). Re-keyed from @1675 to @1686 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type). Re-keyed from @1686 to @1645 when math/CalcLib.h retired its inline Vector3 VEC_* overloads (#5207) (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    }
+  ],
+  "rodata": [
+    {
+      "symbol": "sCoinPoly4ModelFiles",
+      "address": "0x020ff060",
+      "size": "0xc"
+    },
+    {
+      "symbol": "sCoinPoly32ModelFiles",
+      "address": "0x020ff06c",
+      "size": "0xc"
+    },
+    {
+      "symbol": "data_ov002_020ff078",
+      "address": "0x020ff078",
+      "size": "0x18"
+    }
+  ]
+}

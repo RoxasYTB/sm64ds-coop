@@ -1,0 +1,1426 @@
+{
+  "id": "arm9/Heap",
+  "module": "arm9",
+  "source": "src/engine/heap/Heap.cpp",
+  "promoted_source": "src/engine/heap/Heap.cpp",
+  "status": "promoted",
+  "boundary_confidence": "high",
+  "boundary_evidence": "Contiguous .text span 0x0203c1b4..0x0203cbc0. Memory::Allocate/Deallocate occupy 0x0203c1b4..0x0203c24c and abut Heap::InitializeGameHeap. Left edge begins where Matrix4x3_ApplyInPlaceToTranslation ends. Nine Heap members tile 0x0203c24c..0x0203c33c, 43 family leftovers (SolidHeap/ExpandingHeap virtual overrides, Heap guards/statics, FreeVisitedBlock) tile 0x0203c33c..0x0203c970, and the three classes' structors plus the root-heap bootstrap tile 0x0203c970..0x0203cbc0 (config/arm9/delinks.txt, config/arm9/symbols.txt). The structor run is the plain out-of-line deferred-codegen signature of three empty destructors and three constructors in one TU: SolidHeap_t D0 D1, ExpHeap_t D0 D1, Heap_t D2 D0 D1, then SolidHeap_t C1, ExpHeap_t C1, Heap_t C2, with every homeless variant stripped. Right edge ends at func_0203cbc0, the first of the global operator new/delete veneers (not examined for membership here). .data: ~Heap_t is the family's key function, so this TU emits all three vtables and their type_info. Claimed: 0x02099d28..0x02099e18, the SolidHeap_t type-name string and the three vtables. The five records below it, 0x02099ce4..0x02099d28, are deadstrip-data against the ROM: the cartridge word-aligns each type-name string and mwccarm emits them align-1, so the 0x02099d27 pad byte cannot be reproduced. .bss: 0x020a0e98..0x020a0ec8. The six heap globals at 0x020a0e98..0x020a0eb0 (Memory::heapDamaged, rootHeapPtr, defaultHeapPtr, ROOT_HEAP_ARENA_ID, tmpHeapPtr, GAME_HEAP_PTR) are defined here: this TU's .text is the only code that references all six, and the only code at all that references heapDamaged, ROOT_HEAP_ARENA_ID and tmpHeapPtr (config/arm9/relocs.txt); rootHeapPtr, defaultHeapPtr and GAME_HEAP_PTR also have readers elsewhere in main; and mwccarm's size sort of one TU's .bss (the byte, then the words, then the 12-byte node and Vector3) reproduces the image's run 0x020a0e98..0x020a0ec8 as one object list. The claim stops at 0x020a0e98: below it, gScratchMtx (0x020a0e68) and the pad/touch words have no reference from this TU.",
+  "sections": [
+    {
+      "name": ".text",
+      "start": "0x0203c1b4",
+      "end": "0x0203cc28"
+    },
+    {
+      "name": ".data",
+      "start": "0x02099d28",
+      "end": "0x02099e18"
+    },
+    {
+      "name": ".init",
+      "start": "0x020750b8",
+      "end": "0x020750ec"
+    },
+    {
+      "name": ".ctor",
+      "start": "0x02086ba8",
+      "end": "0x02086bac"
+    },
+    {
+      "name": ".bss",
+      "start": "0x020a0e98",
+      "end": "0x020a0ec8"
+    }
+  ],
+  "functions": [
+    {
+      "symbol": "_ZN6Memory10DeallocateEPv",
+      "address": "0x0203c1b4",
+      "size": "0x00000010",
+      "ordinal": 0,
+      "legacy_source": "src/_ZN6Memory10DeallocateEPv.cpp"
+    },
+    {
+      "symbol": "_ZN6Memory8AllocateEj",
+      "address": "0x0203c1c4",
+      "size": "0x00000014",
+      "ordinal": 1,
+      "legacy_source": "src/_ZN6Memory8AllocateEj.cpp"
+    },
+    {
+      "symbol": "_ZN6Memory8AllocateEji",
+      "address": "0x0203c1d8",
+      "size": "0x00000010",
+      "ordinal": 2,
+      "legacy_source": "src/_ZN6Memory8AllocateEji.cpp"
+    },
+    {
+      "symbol": "_ZN6Memory10DeallocateEPvPN5mHeap6Heap_tE",
+      "address": "0x0203c1e8",
+      "size": "0x00000028",
+      "ordinal": 3,
+      "legacy_source": "src/_ZN6Memory10DeallocateEPvPN5mHeap6Heap_tE.cpp"
+    },
+    {
+      "symbol": "_ZN6Memory8AllocateEjiPN5mHeap6Heap_tE",
+      "address": "0x0203c210",
+      "size": "0x0000003c",
+      "ordinal": 4,
+      "legacy_source": "src/_ZN6Memory8AllocateEjiPN5mHeap6Heap_tE.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t18InitializeGameHeapEjPS0_",
+      "address": "0x0203c24c",
+      "size": "0x28",
+      "ordinal": 5,
+      "legacy_source": "src/_ZN5mHeap6Heap_t18InitializeGameHeapEjPS0_.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t7_SizeofEPv",
+      "address": "0x0203c274",
+      "size": "0xc",
+      "ordinal": 6,
+      "legacy_source": "src/_ZN5mHeap6Heap_t7_SizeofEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t11_DeallocateEPv",
+      "address": "0x0203c280",
+      "size": "0xc",
+      "ordinal": 7,
+      "legacy_source": "src/_ZN5mHeap6Heap_t11_DeallocateEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t8AllocateEj",
+      "address": "0x0203c28c",
+      "size": "0x10",
+      "ordinal": 8,
+      "legacy_source": "src/_ZN5mHeap6Heap_t8AllocateEj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t9_AllocateEji",
+      "address": "0x0203c29c",
+      "size": "0xc",
+      "ordinal": 9,
+      "legacy_source": "src/_ZN5mHeap6Heap_t9_AllocateEji.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t20RestoreFromTemporaryEv",
+      "address": "0x0203c2a8",
+      "size": "0x30",
+      "ordinal": 10,
+      "legacy_source": "src/_ZN5mHeap6Heap_t20RestoreFromTemporaryEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t28InitializeSolidHeapAsDefaultEjPS0_i",
+      "address": "0x0203c2d8",
+      "size": "0xc",
+      "ordinal": 11,
+      "legacy_source": "src/_ZN5mHeap6Heap_t28InitializeSolidHeapAsDefaultEjPS0_i.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t23SetupSolidHeapAsDefaultEjPS0_i",
+      "address": "0x0203c2e4",
+      "size": "0x40",
+      "ordinal": 12,
+      "legacy_source": "src/_ZN5mHeap6Heap_t23SetupSolidHeapAsDefaultEjPS0_i.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t10SetDefaultEv",
+      "address": "0x0203c324",
+      "size": "0x18",
+      "ordinal": 13,
+      "legacy_source": "src/_ZN5mHeap6Heap_t10SetDefaultEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t12VResizeToFitEv",
+      "address": "0x0203c33c",
+      "size": "0x4c",
+      "ordinal": 14,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t12VResizeToFitEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t12VResizeToFitEv",
+      "address": "0x0203c388",
+      "size": "0x8",
+      "ordinal": 15,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t12VResizeToFitEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t11ResizeToFitEv",
+      "address": "0x0203c390",
+      "size": "0x48",
+      "ordinal": 16,
+      "legacy_source": "src/_ZN5mHeap6Heap_t11ResizeToFitEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t10VGetNodeIDEv",
+      "address": "0x0203c3d8",
+      "size": "0x8",
+      "ordinal": 17,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t10VGetNodeIDEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t10VGetNodeIDEv",
+      "address": "0x0203c3e0",
+      "size": "0x10",
+      "ordinal": 18,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t10VGetNodeIDEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t10VSetNodeIDEj",
+      "address": "0x0203c3f0",
+      "size": "0x8",
+      "ordinal": 19,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t10VSetNodeIDEj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t10VSetNodeIDEj",
+      "address": "0x0203c3f8",
+      "size": "0x10",
+      "ordinal": 20,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t10VSetNodeIDEj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t9SetNodeIDEj",
+      "address": "0x0203c408",
+      "size": "0x20",
+      "ordinal": 21,
+      "legacy_source": "src/_ZN5mHeap6Heap_t9SetNodeIDEj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t7VSizeofEPv",
+      "address": "0x0203c428",
+      "size": "0x1c",
+      "ordinal": 22,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t7VSizeofEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t7VSizeofEPv",
+      "address": "0x0203c444",
+      "size": "0x10",
+      "ordinal": 23,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t7VSizeofEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t6SizeofEPv",
+      "address": "0x0203c454",
+      "size": "0x48",
+      "ordinal": 24,
+      "legacy_source": "src/_ZN5mHeap6Heap_t6SizeofEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t14VDeallocateAllEv",
+      "address": "0x0203c49c",
+      "size": "0x14",
+      "ordinal": 25,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t14VDeallocateAllEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t14VDeallocateAllEv",
+      "address": "0x0203c4b0",
+      "size": "0x1c",
+      "ordinal": 26,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t14VDeallocateAllEv.cpp"
+    },
+    {
+      "symbol": "_Z16FreeVisitedBlockPvP15NNSiFndHeapHeadj",
+      "address": "0x0203c4cc",
+      "size": "0x18",
+      "ordinal": 27,
+      "legacy_source": "src/_ZN22ExpandingHeapAllocator16InvokeDeallocateEPvPS_j.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t11VDeallocateEPv",
+      "address": "0x0203c4e4",
+      "size": "0x28",
+      "ordinal": 28,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t11VDeallocateEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t11VDeallocateEPv",
+      "address": "0x0203c50c",
+      "size": "0x2c",
+      "ordinal": 29,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t11VDeallocateEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t10DeallocateEPv",
+      "address": "0x0203c538",
+      "size": "0x20",
+      "ordinal": 30,
+      "legacy_source": "src/_ZN5mHeap6Heap_t10DeallocateEPv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t11VReallocateEPvj",
+      "address": "0x0203c558",
+      "size": "0x10",
+      "ordinal": 31,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t11VReallocateEPvj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t11VReallocateEPvj",
+      "address": "0x0203c568",
+      "size": "0x10",
+      "ordinal": 32,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t11VReallocateEPvj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t10ReallocateEPvj",
+      "address": "0x0203c578",
+      "size": "0x20",
+      "ordinal": 33,
+      "legacy_source": "src/_ZN5mHeap6Heap_t10ReallocateEPvj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t11VMemoryLeftEv",
+      "address": "0x0203c598",
+      "size": "0x14",
+      "ordinal": 34,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t11VMemoryLeftEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t11VMemoryLeftEv",
+      "address": "0x0203c5ac",
+      "size": "0x10",
+      "ordinal": 35,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t11VMemoryLeftEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t19VMaxAllocatableSizeEv",
+      "address": "0x0203c5bc",
+      "size": "0x14",
+      "ordinal": 36,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t19VMaxAllocatableSizeEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t19VMaxAllocatableSizeEv",
+      "address": "0x0203c5d0",
+      "size": "0x14",
+      "ordinal": 37,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t19VMaxAllocatableSizeEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t22VMaxAllocationUnitSizeEv",
+      "address": "0x0203c5e4",
+      "size": "0x14",
+      "ordinal": 38,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t22VMaxAllocationUnitSizeEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t22VMaxAllocationUnitSizeEv",
+      "address": "0x0203c5f8",
+      "size": "0x14",
+      "ordinal": 39,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t22VMaxAllocationUnitSizeEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t21MaxAllocationUnitSizeEv",
+      "address": "0x0203c60c",
+      "size": "0x20",
+      "ordinal": 40,
+      "legacy_source": "src/_ZN5mHeap6Heap_t21MaxAllocationUnitSizeEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t7VRescueEv",
+      "address": "0x0203c62c",
+      "size": "0x4",
+      "ordinal": 41,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t7VRescueEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t7VRescueEv",
+      "address": "0x0203c630",
+      "size": "0x4",
+      "ordinal": 42,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t7VRescueEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t6RescueEv",
+      "address": "0x0203c634",
+      "size": "0x20",
+      "ordinal": 43,
+      "legacy_source": "src/_ZN5mHeap6Heap_t6RescueEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t7VIntactEv",
+      "address": "0x0203c654",
+      "size": "0x8",
+      "ordinal": 44,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t7VIntactEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t7VIntactEv",
+      "address": "0x0203c65c",
+      "size": "0x8",
+      "ordinal": 45,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t7VIntactEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t6IntactEv",
+      "address": "0x0203c664",
+      "size": "0x48",
+      "ordinal": 46,
+      "legacy_source": "src/_ZN5mHeap6Heap_t6IntactEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t9VAllocateEji",
+      "address": "0x0203c6ac",
+      "size": "0x10",
+      "ordinal": 47,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t9VAllocateEji.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t9VAllocateEji",
+      "address": "0x0203c6bc",
+      "size": "0x10",
+      "ordinal": 48,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t9VAllocateEji.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t8AllocateEji",
+      "address": "0x0203c6cc",
+      "size": "0x40",
+      "ordinal": 49,
+      "legacy_source": "src/_ZN5mHeap6Heap_t8AllocateEji.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_t8VDestroyEv",
+      "address": "0x0203c70c",
+      "size": "0x20",
+      "ordinal": 50,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_t8VDestroyEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_t8VDestroyEv",
+      "address": "0x0203c72c",
+      "size": "0x20",
+      "ordinal": 51,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_t8VDestroyEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t8_DestroyEv",
+      "address": "0x0203c74c",
+      "size": "0xc",
+      "ordinal": 52,
+      "legacy_source": "src/_ZN5mHeap6Heap_t8_DestroyEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t7DestroyEv",
+      "address": "0x0203c758",
+      "size": "0x48",
+      "ordinal": 53,
+      "legacy_source": "src/_ZN5mHeap6Heap_t7DestroyEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t15CreateSolidHeapEjPS0_i",
+      "address": "0x0203c7a0",
+      "size": "0xa4",
+      "ordinal": 54,
+      "legacy_source": "src/_ZN5mHeap6Heap_t15CreateSolidHeapEjPS0_i.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t19CreateExpandingHeapEjPS0_i",
+      "address": "0x0203c844",
+      "size": "0xa4",
+      "ordinal": 55,
+      "legacy_source": "src/_ZN5mHeap6Heap_t19CreateExpandingHeapEjPS0_i.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t14CreateRootHeapEPvj",
+      "address": "0x0203c8e8",
+      "size": "0x88",
+      "ordinal": 56,
+      "legacy_source": "src/_ZN5mHeap6Heap_t14CreateRootHeapEPvj.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_tD0Ev",
+      "address": "0x0203c970",
+      "size": "0x2c",
+      "ordinal": 57,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_tD0Ev.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_tD1Ev",
+      "address": "0x0203c99c",
+      "size": "0x24",
+      "ordinal": 58,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_tD1Ev.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_tD0Ev",
+      "address": "0x0203c9c0",
+      "size": "0x2c",
+      "ordinal": 59,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_tD0Ev.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_tD1Ev",
+      "address": "0x0203c9ec",
+      "size": "0x24",
+      "ordinal": 60,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_tD1Ev.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_tD2Ev",
+      "address": "0x0203ca10",
+      "size": "0x10",
+      "ordinal": 61,
+      "legacy_source": "src/_ZN5mHeap6Heap_tD2Ev.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_tD0Ev",
+      "address": "0x0203ca20",
+      "size": "0x24",
+      "ordinal": 62,
+      "legacy_source": "src/_ZN5mHeap6Heap_tD0Ev.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_tD1Ev",
+      "address": "0x0203ca44",
+      "size": "0x10",
+      "ordinal": 63,
+      "legacy_source": "src/_ZN5mHeap6Heap_tD1Ev.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_tC1EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+      "address": "0x0203ca54",
+      "size": "0x2c",
+      "ordinal": 64,
+      "legacy_source": "src/_ZN5mHeap11SolidHeap_tC1EPvjPNS_6Heap_tEP18SolidHeapAllocator.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_tC1EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+      "address": "0x0203ca80",
+      "size": "0x2c",
+      "ordinal": 65,
+      "legacy_source": "src/_ZN5mHeap9ExpHeap_tC1EPvjPNS_6Heap_tEP22ExpandingHeapAllocator.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_tC2EPvjPS0_",
+      "address": "0x0203caac",
+      "size": "0x3c",
+      "ordinal": 66,
+      "legacy_source": "src/_ZN5mHeap6Heap_tC2EPvjPS0_.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t18InitializeRootHeapEv",
+      "address": "0x0203cae8",
+      "size": "0x1c",
+      "ordinal": 67,
+      "legacy_source": "src/_ZN5mHeap6Heap_t18InitializeRootHeapEv.cpp"
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_t13SetupRootHeapEv",
+      "address": "0x0203cb04",
+      "size": "0xbc",
+      "ordinal": 68,
+      "legacy_source": "src/_ZN5mHeap6Heap_t13SetupRootHeapEv.cpp"
+    },
+    {
+      "symbol": "_ZdaPv",
+      "address": "0x0203cbc0",
+      "size": "0x0000000c",
+      "legacy_source": "src/func_0203cbc0.c",
+      "ordinal": 69
+    },
+    {
+      "symbol": "_ZdlPv",
+      "address": "0x0203cbcc",
+      "size": "0x0000000c",
+      "legacy_source": "src/_ZN6Memory16operator_delete2EPv.cpp",
+      "ordinal": 70
+    },
+    {
+      "symbol": "_Znam",
+      "address": "0x0203cbd8",
+      "size": "0x0000000c",
+      "legacy_source": "src/_ZN6Memory13operator_new2Ej.cpp",
+      "ordinal": 71
+    },
+    {
+      "symbol": "_Znwm",
+      "address": "0x0203cbe4",
+      "size": "0x0000000c",
+      "legacy_source": "src/_Znwj.cpp",
+      "ordinal": 72
+    },
+    {
+      "symbol": "_Z13func_0203cbf0Pv",
+      "address": "0x0203cbf0",
+      "size": "0x0000001c",
+      "legacy_source": "src/_ZdlPv.cpp",
+      "ordinal": 73
+    },
+    {
+      "symbol": "_Z13func_0203cc0cj",
+      "address": "0x0203cc0c",
+      "size": "0x0000001c",
+      "legacy_source": "src/func_0203cc0c.c",
+      "ordinal": 74
+    },
+    {
+      "symbol": "__sinit_Heap.cpp",
+      "address": "0x020750b8",
+      "size": "0x34",
+      "legacy_source": "src/engine/heap/Heap.cpp",
+      "ordinal": 75
+    }
+  ],
+  "data": [
+    {
+      "symbol": "_ZTSN5mHeap11SolidHeap_tE",
+      "address": "0x02099d28",
+      "size": "0x16",
+      "evidence": "ROM type-name string 'N5mHeap11SolidHeap_tE'; emitted .data section (0x16 bytes, align 1) lands at its anchor, and the vtable storage after it aligns up to 0x02099d40"
+    },
+    {
+      "symbol": "_ZTVN5mHeap11SolidHeap_tE",
+      "address": "0x02099d48",
+      "emitted_storage_address": "0x02099d40",
+      "address_point_bias": "0x8",
+      "size": "0x48",
+      "evidence": "two-word ABI preamble (offset-to-top 0, typeinfo _ZTIN5mHeap11SolidHeap_tE 0x02099cf8) + sixteen slots: D1 D0 VDestroy VAllocate VDeallocate VDeallocateAll VIntact VRescue VReallocate VSizeof VMaxAllocationUnitSize VMaxAllocatableSize VMemoryLeft VSetNodeID VGetNodeID VResizeToFit; public address point 0x02099d48"
+    },
+    {
+      "symbol": "_ZTVN5mHeap6Heap_tE",
+      "address": "0x02099d90",
+      "emitted_storage_address": "0x02099d88",
+      "address_point_bias": "0x8",
+      "size": "0x48",
+      "evidence": "two-word ABI preamble (offset-to-top 0, typeinfo _ZTIN5mHeap6Heap_tE 0x02099ce4) + sixteen slots: D1 D0, then fourteen null words -- Heap_t's V* slots are pure; public address point 0x02099d90"
+    },
+    {
+      "symbol": "_ZTVN5mHeap9ExpHeap_tE",
+      "address": "0x02099dd8",
+      "emitted_storage_address": "0x02099dd0",
+      "address_point_bias": "0x8",
+      "size": "0x48",
+      "evidence": "two-word ABI preamble (offset-to-top 0, typeinfo _ZTIN5mHeap9ExpHeap_tE 0x02099cec) + sixteen slots: D1 D0, then the same fourteen V* overrides in Heap_t's slot order; public address point 0x02099dd8"
+    }
+  ],
+  "bss": [
+    {
+      "symbol": "_ZN6Memory11heapDamagedE",
+      "address": "0x020a0e98",
+      "size": "0x1",
+      "evidence": "Memory::heapDamaged, set once by Heap_t::Intact; written only by this TU (reloc 0x0203c6a8). The one-byte object, so the size sort puts it first; 0x020a0e99..0x020a0e9c is alignment fill before the next word.",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "_ZN6Memory11rootHeapPtrE",
+      "address": "0x020a0e9c",
+      "size": "0x4",
+      "evidence": "Memory::rootHeapPtr, written by Heap_t::SetupRootHeap (reloc 0x0203cbb8).",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "_ZN6Memory14defaultHeapPtrE",
+      "address": "0x020a0ea0",
+      "size": "0x4",
+      "evidence": "Memory::defaultHeapPtr, read and written throughout this TU (relocs 0x0203c208..0x0203cc04: Memory::Allocate/Deallocate, SetDefault, the scratch-heap pair, SetupRootHeap, func_0203cc0c/func_0203cbf0). symbols.txt carried the address name data_020a0ea0 here as well. The LCF does not define a start alias for a .bss object, so that row is retired, and the four readers that spelled it (CrashScreen.cpp, FileLoader.cpp, d_ext_model.cpp, d_s_dsmt.cpp) now name Memory::defaultHeapPtr; their bytes are unchanged.",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "ROOT_HEAP_ARENA_ID",
+      "address": "0x020a0ea4",
+      "size": "0x4",
+      "evidence": "arena id passed to the OS_*Arena calls; stored by InitializeRootHeap and read by SetupRootHeap (relocs 0x0203cafc, 0x0203cbb4), no reader outside this TU.",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "_ZN6Memory10tmpHeapPtrE",
+      "address": "0x020a0ea8",
+      "size": "0x4",
+      "evidence": "Memory::tmpHeapPtr, the scratch-heap pair's saved default (relocs 0x0203c2d4, 0x0203c320), no reader outside this TU.",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "GAME_HEAP_PTR",
+      "address": "0x020a0eac",
+      "size": "0x4",
+      "evidence": "the actor heap, created by Heap_t::InitializeGameHeap (reloc 0x0203c270); the actor/scene operator delete forwarders elsewhere only read it. The next object is the registration node @1260 at 0x020a0eb0.",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "@1260",
+      "address": "0x020a0eb0",
+      "size": "0xc",
+      "evidence": "compiler-generated destructor-registration node for data_020a0ebc. mwcc emits it as @632; ov065 already defines that name, so it is renamed to the unused @1260.",
+      "binding": "STB_GLOBAL"
+    },
+    {
+      "symbol": "data_020a0ebc",
+      "address": "0x020a0ebc",
+      "size": "0xc",
+      "evidence": "zero Vector3 registered with ~Vector3. Readers keep their existing extern spellings. The next bss symbol is data_020a0ec8.",
+      "binding": "STB_GLOBAL"
+    }
+  ],
+  "init": [
+    {
+      "symbol": "__sinit_Heap.cpp",
+      "address": "0x020750b8",
+      "size": "0x34",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated static initializer for data_020a0ebc, byte-identical to retail __sinit_020750b8 (three zero stores and a tail call through __register_global_object)"
+    }
+  ],
+  "ctor": [
+    {
+      "symbol": ".p__sinit_Heap.cpp",
+      "address": "0x02086ba8",
+      "size": "0x4",
+      "binding": "STB_GLOBAL",
+      "evidence": "compiler-generated constructor-table word relocates to __sinit_Heap.cpp"
+    }
+  ],
+  "undefined_symbol_aliases": [
+    {
+      "symbol": "__register_global_object",
+      "canonical_symbol": "__register_global_object",
+      "canonical_module": "arm9",
+      "canonical_address": "0x020731dc",
+      "evidence": "mwcc __register_global_object is the retail call to __register_global_object"
+    },
+    {
+      "symbol": "_ZN6VecOffD1Ev",
+      "canonical_symbol": "_ZN7Vector3D1Ev",
+      "canonical_module": "arm9",
+      "canonical_address": "0x020072c0",
+      "evidence": "VecOff exists so the three zero stores stay in x, y, z order. The cartridge registers ~Vector3 for this object."
+    }
+  ],
+  "defined_symbol_renames": [
+    {
+      "from": "@618",
+      "to": "@1260",
+      "evidence": "mwcc numbers the registration node @610 (@632 until the heap headers moved to nnsys/fnd.h, re-keyed +3; @635 until the coined allocator headers were retired, re-keyed -18; @617 until the class-scope operator delete forwarders gave way to the global operator delete, re-keyed -7). It is published as @1260 because ov065 defines an @632 of its own; @1260 is unused. Re-keyed from @610 to @612 when Matrix4x3 became a union of its twelve words and its r/t rows (#821) (measured from the compiled object: same section, value, size and de-numbered name). Re-keyed from @612 to @618 when Vector3 gained a memberwise copy constructor and a VecFx32 base (measured from the compiled object: paired by de-numbered name, section, value, size and type)."
+    }
+  ],
+  "symbol_binding_rewrites": [
+    {
+      "symbol": "__sinit_Heap.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the TU initializer local; DSD requires a global at this address"
+    },
+    {
+      "symbol": ".p__sinit_Heap.cpp",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "mwcc emits the ctor-table object local; DSD requires a global at this address"
+    },
+    {
+      "symbol": "@1260",
+      "from": "STB_LOCAL",
+      "to": "STB_GLOBAL",
+      "evidence": "the registration node is a configured relocation destination"
+    }
+  ],
+  "compiler_only_output": [
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_tD2Ev",
+      "disposition": "deadstrip",
+      "reason": "Base-object variant of _ZN5mHeap11SolidHeap_tD1Ev (0x0203c99c): one out-of-line ~SolidHeap_t() emits D0, D1 and D2; nothing derives from SolidHeap_t, so the cartridge keeps only D1/D0 and this copy is homeless."
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_tD2Ev",
+      "disposition": "deadstrip",
+      "reason": "Base-object variant of _ZN5mHeap9ExpHeap_tD1Ev (0x0203c9ec): one out-of-line ~ExpHeap_t() emits D0, D1 and D2; nothing derives from ExpHeap_t, so the cartridge keeps only D1/D0 and this copy is homeless."
+    },
+    {
+      "symbol": "_ZN5mHeap11SolidHeap_tC2EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+      "disposition": "deadstrip",
+      "reason": "Base-object variant of the complete-object ctor _ZN5mHeap11SolidHeap_tC1EPvjPNS_6Heap_tEP15NNSiFndHeapHead (0x0203ca54): mwcc emits both from one out-of-line ctor, the retail link kept only C1 and no configured symbol names this copy."
+    },
+    {
+      "symbol": "_ZN5mHeap9ExpHeap_tC2EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+      "disposition": "deadstrip",
+      "reason": "Base-object variant of the complete-object ctor _ZN5mHeap9ExpHeap_tC1EPvjPNS_6Heap_tEP15NNSiFndHeapHead (0x0203ca80): mwcc emits both from one out-of-line ctor, the retail link kept only C1 and no configured symbol names this copy."
+    },
+    {
+      "symbol": "_ZN5mHeap6Heap_tC1EPvjPS0_",
+      "disposition": "deadstrip",
+      "reason": "Complete-object variant of _ZN5mHeap6Heap_tC2EPvjPS0_ (0x0203caac): Heap_t is abstract, so it is only ever constructed as a base subobject; the retail link kept only C2 and no configured symbol names this copy."
+    },
+    {
+      "symbol": "_ZTIN5mHeap6Heap_tE",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02099ce4",
+      "reason": "key function ~Heap_t is defined in this TU, so it emits the family's class_type_info for the abstract base; canonical bytes verified, contribution is gap data. Not claimed: the cartridge starts each type-name string on a word (0x02099d27 is a pad byte between the ExpHeap_t and SolidHeap_t strings) and mwccarm emits them align-1, so this object cannot tile 0x02099ce4..0x02099d28."
+    },
+    {
+      "symbol": "_ZTIN5mHeap9ExpHeap_tE",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02099cec",
+      "reason": "key function ~Heap_t is defined in this TU, so it emits the family's si_class_type_info, base _ZTIN5mHeap6Heap_tE; canonical bytes verified, contribution is gap data. Not claimed: the cartridge starts each type-name string on a word (0x02099d27 is a pad byte between the ExpHeap_t and SolidHeap_t strings) and mwccarm emits them align-1, so this object cannot tile 0x02099ce4..0x02099d28."
+    },
+    {
+      "symbol": "_ZTIN5mHeap11SolidHeap_tE",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02099cf8",
+      "reason": "key function ~Heap_t is defined in this TU, so it emits the family's si_class_type_info, base _ZTIN5mHeap6Heap_tE; canonical bytes verified, contribution is gap data. Not claimed: the cartridge starts each type-name string on a word (0x02099d27 is a pad byte between the ExpHeap_t and SolidHeap_t strings) and mwccarm emits them align-1, so this object cannot tile 0x02099ce4..0x02099d28."
+    },
+    {
+      "symbol": "_ZTSN5mHeap6Heap_tE",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02099d04",
+      "reason": "key function ~Heap_t is defined in this TU, so it emits the family's type-name string 'N5mHeap6Heap_tE'; canonical bytes verified, contribution is gap data. Not claimed: the cartridge starts each type-name string on a word (0x02099d27 is a pad byte between the ExpHeap_t and SolidHeap_t strings) and mwccarm emits them align-1, so this object cannot tile 0x02099ce4..0x02099d28."
+    },
+    {
+      "symbol": "_ZTSN5mHeap9ExpHeap_tE",
+      "disposition": "deadstrip-data",
+      "canonical_module": "arm9",
+      "canonical_address": "0x02099d14",
+      "reason": "key function ~Heap_t is defined in this TU, so it emits the family's type-name string 'N5mHeap9ExpHeap_tE'; canonical bytes verified, contribution is gap data. Not claimed: the cartridge starts each type-name string on a word (0x02099d27 is a pad byte between the ExpHeap_t and SolidHeap_t strings) and mwccarm emits them align-1, so this object cannot tile 0x02099ce4..0x02099d28."
+    }
+  ],
+  "notes": [
+    "Hand-assembled, not generated by `tubuild.py create`: tu_map cannot segment arm9/main, so there was no candidate id to create from. The schema follows the arm9/ExpandingHeapAllocator entry, the sibling heap-family fold.",
+    "Heap is the abstract base of the mHeap family (cartridge RTTI `N5mHeap6Heap_tE' at 0x02099ce4): this run is the bootstrap and the veneer layer -- InitializeGameHeap carves the game heap, RestoreFromTemporary / InitializeSolidHeapAsDefault / SetupSolidHeapAsDefault are the scratch-heap pop and push pair, SetDefault installs the process-wide default, and _Sizeof/_Deallocate/_Allocate/Allocate(u32) are the guards and tail-call veneers over slots implemented by the derived heaps.",
+    "InitializeSolidHeapAsDefault is a ldr-ip/bx-ip tail-call veneer whose target SetupSolidHeapAsDefault sits twelve bytes later inside this same TU; the emitted veneer form is preserved because the call is extern-visible under -interworking.",
+    "~Heap_t is the family's key function -- the first virtual it does not define inline -- so defining the three empty destructors here makes this TU emit _ZTVN5mHeap6Heap_tE, _ZTVN5mHeap9ExpHeap_tE and _ZTVN5mHeap11SolidHeap_tE with their type_info. Their emitted spelling only agrees with the cartridge because the classes carry the ROM's own mHeap names; under the earlier coined Heap/SolidHeap/ExpandingHeap names this TU would have emitted _ZTS4Heap and siblings, which the image does not contain.",
+    "The file is written ROM-descending because mwccarm emits .text in reverse source order under default deferred codegen; the emitted object carries the nine functions ascending 0x0203c24c..0x0203c33c.",
+    "absorb/Heap: folded the 43 family leftovers at 0x0203c33c..0x0203c970 into this TU, bodies verbatim (includes merged, externs kept), prepended in descending address order so mwccarm deferred codegen still emits ascending. That fold moved no key function; the structor fold below does.",
+    "Memory::Allocate/Deallocate (0x0203c1b4..0x0203c24c) are folded here.",
+    "absorb/structors: folded the twelve shards at 0x0203c970..0x0203cbc0 -- SolidHeap_t D0/D1, ExpHeap_t D0/D1, Heap_t D2/D0/D1, SolidHeap_t C1, ExpHeap_t C1, Heap_t C2, InitializeRootHeap and SetupRootHeap -- as three empty destructors, three constructors and the two root-heap functions, written at the top of the file so deferred codegen emits them last and ascending. They were separate files because each D0/D1/D2 shard defined the same ~X(){}; one definition per class emits every variant, and the manifest deadstrips the five the cartridge never kept.",
+    "The factories' `if (heap != 0)' before each constructor call is placement new's own null test: CreateSolidHeap, CreateExpandingHeap and CreateRootHeap now write `new (heap) X(...)' against a TU-local `operator new(size_t, void*)' and drop the explicit test, which had to be spelled out while the constructors lived in other files. Keeping both costs eight bytes per factory.",
+    "absorb/global-allocation: folded the six functions at 0x0203cbc0..0x0203cc28 -- the delete veneer func_0203cbc0, Memory::operator_delete2 and operator_new2, the global operator new (_Znwm, formerly spelled _Znwj) and operator delete (_ZdlPv), and the default-heap allocator func_0203cc0c -- written at the very top of the file so deferred codegen emits them last and ascending. The run ends there: func_0203cc28 is a vector rotate over the sine table, not heap code.",
+    "global operators re-identified from the ROM's relocations: 0x0203cbf0, spelled _ZdlPv, is reached by exactly two loads -- the veneers at 0x0203cbc0 and 0x0203cbcc -- and 0x0203cc0c by the two at 0x0203cbd8 and 0x0203cbe4, so both are bodies, not operators. 0x0203cbcc, spelled Memory::operator_delete2, is called by 72 sites, every deleting destructor among them: it is operator delete(void*) (_ZdlPv). 0x0203cbc0 (func_0203cbc0) is where __cxa_vec_delete and __cxa_vec_new's cleanup release an array block, and 0x0203cbd8 (Memory::operator_new2) is what __cxa_vec_new allocates it with: operator delete[](void*) (_ZdaPv) and operator new[](size_t) (_Znam). The two bodies keep their address names, func_0203cbf0 and func_0203cc0c. With operator delete at its real address, the class-scope operator delete members that forwarded to Memory::operator_delete2 in twenty-two headers were only steering each D0 away from the mislabelled body, and are gone.",
+    "Static initializer folded: data_020a0ebc, the zero Vector3 after GAME_HEAP_PTR, is defined here (it was the handwritten src/unnamed/arm9/0207/__sinit_020750b8.c). Heap's other bss words stay extern, so this claim is only the registration node and the object. mwcc emits __sinit_Heap.cpp. VecOff is not Vector3 and not derived from it: Vector3(x, y, z) scalarizes, and a derived type would emit ~Vector3 into this object. ~VecOff is aliased to ~Vector3. The node is renamed from @632 to @1260 because ov065 already defines @632.",
+    "LOCAL WORKER NOTE: this machine's stock dump is the EU image (gamecode ASMP), so the scratch link built ROM sha256 ddab9300b24aeae254192c2a30d812b07ece3adff83230e75c865ed915c9de40, byte-identical to this tree's stock build and to the strict control, while the recorded rom.sha256 carries the fleet-canonical stock SHA-256 (d1506e90efae5e2d2cf119926a4ac2a291bd5ca78349d09d5024e1a918c478e8). The divergent bytes are NDS container fields outside every module range. moduleSetSha256 f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b.",
+    "bss/heap-globals: the six heap globals at 0x020a0e98..0x020a0eb0 were carried only as symbols.txt rows inside the gap that func_0203bbc0's former TPData[23] claim covered (#5865 shrank that claim to TPData[9] and left them unowned). They are now defined in this TU, which extends the .bss claim from 0x020a0eb0 down to 0x020a0e98. No relocation or byte changes: the code already addressed them by name. Their definition order is a layout lever, not recovered source order: of the 120 orders of the five words, one gives the image's order under mwccarm's size heapsort; objisolate would reorder the sections to the manifest addresses regardless."
+  ],
+  "relocations": [
+    {
+      "section": ".data",
+      "source": "0x02099d44",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTIN5mHeap11SolidHeap_tE",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02099cf8"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d48",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_tD1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c99c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d4c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_tD0Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c970"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d50",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t8VDestroyEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c70c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d54",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t9VAllocateEji",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c6ac"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d58",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t11VDeallocateEPv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c4e4"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d5c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t14VDeallocateAllEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c49c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d60",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t7VIntactEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c654"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d64",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t7VRescueEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c62c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d68",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t11VReallocateEPvj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c558"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d6c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t7VSizeofEPv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c428"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d70",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t22VMaxAllocationUnitSizeEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c5e4"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d74",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t19VMaxAllocatableSizeEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c5bc"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d78",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t11VMemoryLeftEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c598"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d7c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t10VSetNodeIDEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c3f0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d80",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t10VGetNodeIDEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c3d8"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d84",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap11SolidHeap_t12VResizeToFitEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c33c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d8c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTIN5mHeap6Heap_tE",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02099ce4"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d90",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap6Heap_tD1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203ca44"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099d94",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap6Heap_tD0Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203ca20"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099dd4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZTIN5mHeap9ExpHeap_tE",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x02099cec"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099dd8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_tD1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c9ec"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099ddc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_tD0Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c9c0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099de0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t8VDestroyEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c72c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099de4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t9VAllocateEji",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c6bc"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099de8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t11VDeallocateEPv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c50c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099dec",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t14VDeallocateAllEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c4b0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099df0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t7VIntactEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c65c"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099df4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t7VRescueEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c630"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099df8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t11VReallocateEPvj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c568"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099dfc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t7VSizeofEPv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c444"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099e00",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t22VMaxAllocationUnitSizeEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c5f8"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099e04",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t19VMaxAllocatableSizeEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c5d0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099e08",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t11VMemoryLeftEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c5ac"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099e0c",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t10VSetNodeIDEj",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c3f8"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099e10",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t10VGetNodeIDEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c3e0"
+    },
+    {
+      "section": ".data",
+      "source": "0x02099e14",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN5mHeap9ExpHeap_t12VResizeToFitEv",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x0203c388"
+    },
+    {
+      "section": ".init",
+      "source": "0x020750dc",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "data_020a0ebc",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020a0ebc"
+    },
+    {
+      "section": ".init",
+      "source": "0x020750e0",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__register_global_object",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020731dc"
+    },
+    {
+      "section": ".init",
+      "source": "0x020750e4",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "_ZN7Vector3D1Ev",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020072c0"
+    },
+    {
+      "section": ".init",
+      "source": "0x020750e8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "@1260",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020a0eb0"
+    },
+    {
+      "section": ".ctor",
+      "source": "0x02086ba8",
+      "type": "R_ARM_ABS32",
+      "kind": "load",
+      "symbol": "__sinit_Heap.cpp",
+      "addend": 0,
+      "target_module": "arm9",
+      "target_address": "0x020750b8"
+    }
+  ],
+  "verification": {
+    "round": "tools/tubuild.py verify -- text-only, whole shadow TU compiled once",
+    "toolchain": "tools/mwccarm/2004/b56/mwccarm.exe",
+    "flags": "-O4,p -enum int -lang c++ -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc -Cpp_exceptions off",
+    "object": "build/tu/arm9-Heap/Heap.o (gitignored)",
+    "comparison": "tools/match.py extract_func+compare (bytes/relocs) AND tools/objisolate.py plan() (relocation type/addend) AND tools/reloc_audit.py check_destinations() (relocation target identity)",
+    "functions_matched": 76,
+    "functions_declared": 76,
+    "compilerOnlyOutput": {
+      "requested": [
+        "_ZN5mHeap11SolidHeap_tD2Ev",
+        "_ZN5mHeap9ExpHeap_tD2Ev",
+        "_ZN5mHeap11SolidHeap_tC2EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+        "_ZN5mHeap9ExpHeap_tC2EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+        "_ZN5mHeap6Heap_tC1EPvjPS0_"
+      ],
+      "deadstripped": [
+        "_ZN5mHeap11SolidHeap_tC2EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+        "_ZN5mHeap11SolidHeap_tD2Ev",
+        "_ZN5mHeap6Heap_tC1EPvjPS0_",
+        "_ZN5mHeap9ExpHeap_tC2EPvjPNS_6Heap_tEP15NNSiFndHeapHead",
+        "_ZN5mHeap9ExpHeap_tD2Ev"
+      ],
+      "droppedSections": [
+        11,
+        12,
+        13,
+        14,
+        17,
+        18,
+        19,
+        20,
+        130,
+        131,
+        136,
+        137,
+        150,
+        151,
+        154,
+        155,
+        156,
+        157
+      ],
+      "data": [
+        "_ZTIN5mHeap6Heap_tE",
+        "_ZTIN5mHeap9ExpHeap_tE",
+        "_ZTIN5mHeap11SolidHeap_tE",
+        "_ZTSN5mHeap6Heap_tE",
+        "_ZTSN5mHeap9ExpHeap_tE"
+      ],
+      "dataExternalized": [
+        "_ZTIN5mHeap11SolidHeap_tE",
+        "_ZTIN5mHeap6Heap_tE",
+        "_ZTIN5mHeap9ExpHeap_tE",
+        "_ZTSN5mHeap6Heap_tE",
+        "_ZTSN5mHeap9ExpHeap_tE"
+      ],
+      "canonicalDuplicates": []
+    },
+    "criteria": {
+      "every_declared_function_defined": "PASS",
+      "every_declared_function_bytes_match": "PASS",
+      "declared_function_set_equals_defined_function_set": "PASS",
+      "functions_occur_in_expected_order": "PASS",
+      "relocation_destinations_verified": "PASS"
+    },
+    "linkcheck": {
+      "round": "tools/tubuild.py linkcheck -- scratch dsd delink+lcf, whole-tree mwccarm, mwldarm link, linked-range and module byte comparison, dsd check symbols --fail, full ROM build",
+      "result": "scratch-data-verified",
+      "scratch": "build/tu/arm9-Heap/link (gitignored)",
+      "phases": {
+        "delink": true,
+        "lcf": true,
+        "compile": true,
+        "link": true,
+        "checkModules": true,
+        "checkSymbols": true,
+        "rom": true
+      },
+      "tuRange": {
+        "start": "0x0203c1b4",
+        "end": "0x0203cc28",
+        "differingBytes": 0,
+        "firstDiff": null
+      },
+      "tuRanges": [
+        {
+          "section": ".text",
+          "start": "0x0203c1b4",
+          "end": "0x0203cc28",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".data",
+          "start": "0x02099d28",
+          "end": "0x02099e18",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".init",
+          "start": "0x020750b8",
+          "end": "0x020750ec",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".ctor",
+          "start": "0x02086ba8",
+          "end": "0x02086bac",
+          "differingBytes": 0,
+          "firstDiff": null
+        },
+        {
+          "section": ".bss",
+          "start": "0x020a0e98",
+          "end": "0x020a0ec8",
+          "comparison": "NOBITS -- symbol/module gates"
+        }
+      ],
+      "objectAudit": {
+        "counts": {
+          "LICENSED": 89
+        },
+        "emittedTextOrderIsRomAscending": true,
+        "nonLicensedSymbols": [],
+        "unlicensedSections": []
+      },
+      "nontextSectionOrder": {
+        "groups": [
+          {
+            "section": ".data",
+            "original": [
+              21,
+              22,
+              24,
+              26
+            ],
+            "desired": [
+              21,
+              22,
+              24,
+              26
+            ]
+          },
+          {
+            "section": ".init",
+            "original": [
+              178
+            ],
+            "desired": [
+              178
+            ]
+          },
+          {
+            "section": ".ctor",
+            "original": [
+              176
+            ],
+            "desired": [
+              176
+            ]
+          },
+          {
+            "section": ".bss",
+            "original": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              15,
+              16
+            ],
+            "desired": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              15,
+              16
+            ]
+          }
+        ],
+        "objisolate": null,
+        "errors": null
+      },
+      "linkedStorageAliases": null,
+      "symbolCheckNewVsBaseline": [],
+      "symbolCheckErrors": [],
+      "symbolCheckBaselineErrors": [],
+      "moduleSetSha256": "f9852ffaf80ef19662ab5535df4b13b935188ac3087b5b1d4561c089e4dd802b",
+      "rom": {
+        "bytes": 16777216,
+        "sha256": "d1506e90efae5e2d2cf119926a4ac2a291bd5ca78349d09d5024e1a918c478e8",
+        "matchesStockRom": true
+      },
+      "linkerOutput": null
+    }
+  },
+  "production_mode": "intact-object"
+}

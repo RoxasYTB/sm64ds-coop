@@ -1,0 +1,128 @@
+#ifndef DASANBO_C_H
+#define DASANBO_C_H
+
+#include "types.h"
+#include "dActor_c.h"
+#include "dExtSimpleModel_c.h"
+#include "dExtShadowModel_c.h"
+#include "dCcAc_c.h"
+#include "dBgCh_Actr.h"
+
+/* TWO WITNESSES, and they close on each other:
+ *
+ *   daSanbo_c_classInit_SANBO  fBase_c::operator new(944 = 0x3b0), dActor_c::dActor_c(), stores _ZTV9daSanbo_c,
+ *                then the four members below in this order.
+ *   ~daSanbo_c       the same members destroyed in reverse, then ~dActor_c.
+ *
+ * SIZE 0x3b0 is the factory's own literal, and the trailing byte fields close exactly on it.
+ *
+ * THE VTABLE was diffed slot by slot against _ZTV8dActor_c (relocs.txt, ov096). Only the
+ * slots declared below differ; every other slot holds the base's own word and is inherited,
+ * so it is deliberately not redeclared here.
+ *
+ * SM64DS RTTI names the implementation daSanbo_c. The reconstructed
+ * factory daSanbo_c_classInit_SANBO (historical alias
+ * Pokey_Spawn) constructs it for the SANBO
+ * registry profile.
+ */
+struct daSanbo_c : dActor_c {
+    /* The twelve state handlers leave 1 in the return register. Dispatch
+       ignores the result; int is a consistent reconstructed interface,
+       not a recovered original return-type declaration. */
+    typedef int (daSanbo_c::*StateFunc)();
+
+    dExtSimpleModel_c mModel;                      /* 0x0d4 */
+    dExtShadowModel_c mShadowModel;                /* 0x124 */
+    dCcAc_c mdCcAc_c;  /* 0x14c */
+    dBgCh_Actr mWithMeshClsn;              /* 0x180 */
+    Matrix4x3 mMatrix;                     /* 0x33c -- initialized from IDENTITY_MATRIX4X3 */
+    /* A daSanbo_c is two actors: the head (actorID 0xf0) and its body segments
+       (actorID 0xf1). The head seeds mRootPos from its OWN mPos; a segment
+       finds its previous segment with dActor_c::FindWithID(param1), and copies
+       that segment's mRootPos at this same 0x36c offset. Each segment
+       therefore inherits the head's root position through the chain.
+       [InitResources, in src/game/actors/d_a_sanbo.cpp] */
+    Vector3 mRootPos; /* 0x36c */
+    /* Segment-follow offset: sin/cos of mSegAngY * 0xe000. UpdateStackedBody
+       / UpdateStackedOnGrowingBody write it; UpdateModelAndShadow adds it to pos for
+       the model translation. */
+    Vector3 mOffset;            /* 0x378 */
+    StateFunc *mStateFunctions; /* 0x384 -- current entry/update pair */
+    dActor_c *mHitActor;        /* 0x388 */
+    /* Behavior early-outs on distance from the player UNLESS mState is 2 or 5,
+       which keep running however far away the player is.
+       [Behavior, in src/game/actors/d_a_sanbo.cpp] */
+    s32 mState;            /* 0x38c */
+    /* The head has no previous segment. Unlinking a body segment updates both
+       neighbors; finding the head requires following mPrevSegment. */
+    daSanbo_c *mPrevSegment;    /* 0x390 */
+    daSanbo_c *mNextSegment;    /* 0x394 */
+    u8  pad_398[0x8];
+    /* Particle uniqueIDs: System::New 0x13a and NewCleanParticle 0x13b in
+       UpdateKnockback / HandleAttacks. */
+    s32 mParticle0;             /* 0x3a0 */
+    s32 mParticle1;             /* 0x3a4 */
+    /* Head only. InitResources sets it; while it is set,
+       EnterLeader gives a new segment no delay and full scale
+       instead of a 90-frame wait, so the initial stack sprouts at once.
+       UpdateLeader clears it once three segments exist, so later
+       regrowth waits. */
+    u8 mInstantSprout; /* 0x3a8 */
+    u8  pad_3a9[0x1];
+    /* Heading copied from the previous segment + 0x13000; feeds the sin table
+       that fills mOffset*. */
+    s16 mSegAngY;           /* 0x3aa */
+    /* Regrowth / bounce countdown. EnterLeader stores 0 or 0x5a;
+       EnterMegaKill stores 0x2d; DecIfAbove0_Byte ends those states. */
+    u8  mTimer;             /* 0x3ac */
+    u8  pad_3ad[0x3];
+
+    /* Inline, and declared first: mwccarm emits the vague-linkage D1/D0 pair
+       from this body, in the cartridge's D1-then-D0 order, and no D2. */
+    virtual ~daSanbo_c() {
+    }
+
+
+    virtual int   OnYoshiTryEat();               /* slot 18 */
+    virtual void OnTurnIntoEgg(daPly_c &player); /* slot 19 */
+    virtual int   OnAimedAtWithEgg();            /* slot 29 */
+
+    int Behavior();
+    int CleanupResources();
+    int InitResources();
+    int Render();
+    void OnPendingDestroy();
+
+    daSanbo_c *GetHead();
+    void UnlinkSegment();
+    int GetSegmentIndex();
+    void PoofAndDestroy();
+    int CalcShyAwayAngle(int x);
+    void UpdateWanderYaw();
+    void HandleAttacks();
+    void UpdateFloorAndWalls(dBgCh_Actr *clsn);
+    void UpdateModelAndShadow();
+    int UpdateMegaKill();
+    int EnterMegaKill();
+    int UpdateStackedOnGrowingBody();
+    int EnterStackedGrowing();
+    int UpdateInMouth();
+    int EnterInMouth();
+    int UpdateKnockback();
+    int EnterKnockback();
+    int UpdateLeader();
+    int EnterLeader();
+    int UpdateStackedBody();
+    int EnterStacked();
+    void CallStateUpdate();
+    void CallStateEnter();
+    void ChangeState(int a);
+};
+
+/* Inline destructor is the key function, so this TU emits the vtable. Both
+ * factories are `return new daSanbo_c()`, which calls the inherited
+ * fBase_c::operator new (`_ZN7fBase_cnwEm`). */
+
+typedef char daSanbo_c_size_must_be_0x3b0[sizeof(daSanbo_c) == 0x3b0 ? 1 : -1];
+
+#endif /* DASANBO_C_H */

@@ -1,0 +1,543 @@
+//cpp
+/* daKinopio_c -- Toad (KINOPIO), ov085.
+ *
+ * He idles until a Mario (actor 0xbf) touches him, then turns to face the
+ * player and talks. His head tracks the closest player and he fades out at a
+ * distance. A Toad tied to a star (low byte of mAngle.x) whose star is still
+ * uncollected, while the player owns the star count data_ov085_0212f27c asks
+ * for, says his base line, spawns POWER_STAR 0xb2 after the talk and only
+ * then moves on to his next line. If the star is already collected or the
+ * player has too few stars, InitResources starts him on the next line
+ * instead. Variant 1 keeps a companion actor 0x10d keyed to the nearest
+ * player's character.
+ *
+ * leftovers:
+ * - Source is ROM-ascending under defer_codegen off; the destructor is
+ *   header-declared and defined out of line (D1 then D0, no D2).
+ * - The qualified `mAnmModel.dExtSimpleModel_c::Render(0)` is the matched
+ *   form.
+ * - The companion Spawn passes mPos itself (a real Vector3 local changes
+ *   codegen, unlike the star Spawn's).
+ * - Vec3_* helpers, func_020138dc / func_02013a44,
+ *   ObjectMessageIDToActualMessageID, IsStarCollectedInCurLevel,
+ *   NumStars and gCurrentSublevel / gSaveBlock keep linker names; the
+ *   ov002 file handles stay address-named.
+ */
+#include "common.h"
+#include "daKinopio_c.h"
+#include "SharedFilePtr.h"
+#include "daPly_c.h"
+#include "Message.h"
+#include "dCc_c.h"
+#include "dBgCh_Gnd.h"
+#include "math/Approach.h"
+#include "SpawnInfo.h"
+#include "math/MtxStack.h"
+#include "SaveBlock.h"
+#include "Sound.h"
+#include "math/CalcLib.h"
+
+struct BCA_File;
+struct BMD_File;
+
+/* The pointer-to-member state table, defined after the profile below.
+   mwccarm leaves a file-scope variable's name unmangled in C++, so this
+   names the ROM symbol as spelled. */
+extern daKinopio_c::State data_ov085_0212fe88[2];
+
+/* Runtime asset handles, distinct from the NitroFS file IDs. */
+enum daKinopio_c_AssetId {
+    ASSET_KINOPIO_BMD = 0x035c,
+    ASSET_KINOPIO_WAIT1_BCA = 0x035d,
+    ASSET_KINOPIO_WAIT2_BCA = 0x035e
+};
+
+/* This TU's file handles, in the order the retail initializer (0x0212f2a8)
+   builds them. */
+ModelFile gKinopioModelFile(ASSET_KINOPIO_BMD);
+AnimFile gKinopioIdleAnimFile(ASSET_KINOPIO_WAIT1_BCA);
+AnimFile gKinopioTalkAnimFile(ASSET_KINOPIO_WAIT2_BCA);
+
+extern "C" {
+
+/* ov085 statics */
+extern const u8 data_ov085_0212f27c[4] = {20, 40, 60, 0}; /* star-count requirement table */
+
+/* ov002 statics -- the three models the variant-1 Toad preloads */
+extern ModelFile data_ov002_0210da40;
+extern ModelFile data_ov002_0210d9a0;
+extern ModelFile data_ov002_0210d9c0;
+
+/* arm9 statics */
+extern s8 gCurrentSublevel;
+
+/* math / vector helpers. (ApproachLinear, from math/Approach.h, returns whether
+   it arrived, and that is load-bearing: St_Talk_Main tests the result to decide
+   whether the turn has finished.) */
+s32 AngleDiff(s32 a, s32 b);
+
+/* game state */
+int func_02013a44(void);
+int ObjectMessageIDToActualMessageID(s16 id);
+}
+int func_020138dc(void);
+int IsStarCollectedInCurLevel(int starID);
+u8 NumStars(void);
+
+/* Actor ID 0xbf is PLAYER. This int-returning predicate is what makes the
+ * ROM materialize 0/1 before testing it. */
+static inline int IsPlayerActor(dActor_c *actor) {
+    return actor->actorID == 0xbf;
+}
+
+#pragma defer_codegen off
+
+/* ONE definition, TWO ROM functions (D1 at 0x02129020, D0 at 0x02129060;
+ * the D2 the compiler also emits is homeless and discarded). The empty
+ * body is one vptr store plus the member destructors in reverse
+ * declaration order, then dActor_c's own; D0 adds the inline operator
+ * delete through dActor_c. */
+daKinopio_c::~daKinopio_c()
+{
+}
+
+/* Which line of dialogue this Toad says. The player's param1 (+8) shifts
+ * the id per character; the 0x32 mode overrides it entirely. */
+int daKinopio_c::GetMessageID() {
+    daPly_c *player = mTalkPlayer;
+    u16 messageID = mMessageID;
+
+    if (gCurrentSublevel == 0x32) {
+        int state = func_020138dc();
+        switch (state) {
+        case 0x1c:
+            return 0x134;
+        case 0: {
+            int message = ObjectMessageIDToActualMessageID(messageID);
+            int sum = message + player->param1;
+            return (u16)sum;
+        }
+        default:
+            return 0x133;
+        }
+    }
+
+    if (mVariant == 1 && func_02013a44() != 0) {
+        int playerParam = player->param1;
+        int message = 0xb0a;
+        message += playerParam;
+        return ObjectMessageIDToActualMessageID((u16)message);
+    }
+
+    int message = ObjectMessageIDToActualMessageID(messageID);
+    int sum = message + player->param1;
+    return (u16)sum;
+}
+
+void daKinopio_c::St_Talk_Main()
+{
+    daPly_c *player;
+    int messageID;
+    s16 angleToPlayer;
+    Vector3 playerPos;
+    Vector3 messagePos;
+    Vector3 starPos;
+    int talkState;
+
+    player = mTalkPlayer;
+    messageID = GetMessageID();
+    {
+        Vector3 *pos = &player->mPos;
+        playerPos.x = pos->x;
+        playerPos.y = pos->y;
+        playerPos.z = pos->z;
+    }
+    angleToPlayer = Vec3_HorzAngle(&mPos, &playerPos);
+    talkState = player->GetTalkState();
+    switch (talkState) {
+    case 0: {
+        if (ApproachLinear(mAngle.y, angleToPlayer, 0x800) == 0)
+            return;
+        if (gCurrentSublevel == 0x32) {
+            if ((gSaveBlock.file.flags1 & 0x40000000) == 0)
+                gSaveBlock.file.flags1 |= 0x40000000;
+        }
+        if (Sound::PlaySub(0x25, 20, 127, 0x15666, 1) == 0)
+            return;
+        {
+            int z = mPos.z;
+            int y = mPos.y + 0x46000;
+            messagePos.x = mPos.x;
+            messagePos.y = y;
+            messagePos.z = z;
+        }
+        player->ShowMessage(*this, (s16)messageID, &messagePos, 0, 0);
+        return;
+    }
+    case 1:
+        return;
+    default:
+        break;
+    }
+
+    if (mTalkFinished == 0) {
+        mTalkFinished = 1;
+        if (mStarID != 0xff && IsStarCollectedInCurLevel(mStarID) == 0) {
+            if (NumStars() >= data_ov085_0212f27c[mStarReqIndex]) {
+                starPos.x = mPos.x;
+                starPos.y = mPos.y;
+                starPos.z = mPos.z;
+                starPos.y += 0xc8000;
+                dActor_c::Spawn(
+                    0xb2, mStarID | 0x20, starPos, 0, mAreaId, -1);
+                mMessageID++;
+            }
+        }
+    }
+
+    if (mVariant == 1 && func_02013a44() != 0) {
+        u32 id = mCapUniqueID;
+        if (id != 0) {
+            dActor_c *found = dActor_c::FindWithID(id);
+            if (found != 0) {
+                found->MarkForDestruction();
+                mCapUniqueID = 0;
+                SpawnSoundObj(1);
+                {
+                    u32 param = 0x13;
+                    param |= player->mCharacter << 8;
+                    dActor_c::Spawn(0x10d, param, playerPos, 0, mAreaId, -1);
+                }
+            }
+        }
+    }
+
+    if (Sound::PlaySub(0x25, 127, 0, 0x7222, 0) == 0)
+        return;
+    Message::EndTalk();
+    SetState(0);
+}
+
+void daKinopio_c::St_Talk_Init()
+{
+    mAnmModel.SetAnim((BCA_File *)gKinopioTalkAnimFile.filePtr, 0, 0x1000, 0);
+}
+
+void daKinopio_c::St_Idle_Main()
+{
+    if ((mCollider.hitFlags & 0x08000000) == 0)
+        return;
+
+    void *actor = dActor_c::FindWithID(mCollider.otherOwner);
+    if (actor == 0)
+        return;
+    if (!IsPlayerActor((dActor_c *)actor))
+        return;
+
+    mTalkPlayer = (daPly_c *)actor;
+    if (mTalkPlayer->StartTalk(*this, 0) == 0)
+        return;
+
+    Message::PrepareTalk();
+    SetState(1);
+}
+
+void daKinopio_c::St_Idle_Init()
+{
+    mAnmModel.SetAnim((BCA_File *)gKinopioIdleAnimFile.filePtr, 0, 0x1000, 0);
+}
+
+void daKinopio_c::SetState(s32 state)
+{
+    mState = state;
+    s32 index = mState;
+    (this->*data_ov085_0212fe88[index].init)();
+}
+
+void daKinopio_c::RunState()
+{
+    s32 index = mState;
+    (this->*data_ov085_0212fe88[index].main)();
+}
+
+/* transforms[5] is the head bone. */
+void daKinopio_c::UpdateModelPose()
+{
+    Matrix4x3 *dst;
+    dActor_c *actor;
+    u32 id;
+    Vector3 capPos;
+
+    Matrix4x3_FromRotationY(&mAnmModel.mat4x3, mAngle.y);
+    mAnmModel.mat4x3.t.x = mPos.x >> 3;
+    mAnmModel.mat4x3.t.y = (mPos.y + 0x4000) >> 3;
+    mAnmModel.mat4x3.t.z = mPos.z >> 3;
+
+    gScratchMtx = mAnmModel.data.transforms[5];
+    Matrix4x3_ApplyInPlaceToRotationY(&gScratchMtx, mHeadYaw);
+    Matrix4x3_ApplyInPlaceToRotationX(&gScratchMtx, mHeadPitch);
+    mAnmModel.data.transforms[5] = gScratchMtx;
+
+    id = mCapUniqueID;
+    if (id != 0) {
+        actor = dActor_c::FindWithID(id);
+        if (actor != 0) {
+            capPos.x = 0;
+            capPos.y = 0;
+            capPos.z = 0;
+            dst = &mAnmModel.data.transforms[5];
+            MTX_Concat43(dst, &mAnmModel.mat4x3, &mCapTransform);
+
+            gScratchMtx = mCapTransform;
+            Matrix4x3_ApplyInPlaceToTranslation(&gScratchMtx, 0, 0x4000, -0xa00);
+            Matrix4x3_ApplyInPlaceToRotationXYZExt(&gScratchMtx, -0x1000, 0, 0);
+            mCapTransform = gScratchMtx;
+
+            capPos.x = gScratchMtx.t.x;
+            capPos.y = gScratchMtx.t.y;
+            capPos.z = gScratchMtx.t.z;
+            capPos.y <<= 3;
+            capPos.x <<= 3;
+            capPos.z <<= 3;
+            actor->mPos.x = capPos.x;
+            actor->mPos.y = capPos.y;
+            actor->mPos.z = capPos.z;
+            actor->mCarryMatrix = &mCapTransform;
+        }
+    }
+
+    mShadowTransform = IDENTITY_MATRIX4X3;
+    mShadowTransform.t.x = mPos.x >> 3;
+    mShadowTransform.t.y = (mPos.y - 0x8000) >> 3;
+    mShadowTransform.t.z = mPos.z >> 3;
+    DropShadowRadHeight(mShadowModel, mShadowTransform, 0x50000, 0x64000, 15);
+}
+
+/* The three ov002 handles are released only by the variant that took them. */
+int daKinopio_c::CleanupResources()
+{
+    if (mVariant == 1) {
+        data_ov002_0210da40.Release();
+        data_ov002_0210d9a0.Release();
+        data_ov002_0210d9c0.Release();
+    }
+    gKinopioModelFile.Release();
+    gKinopioIdleAnimFile.Release();
+    gKinopioTalkAnimFile.Release();
+    return 1;
+}
+
+/* One call. THE CALL IS QUALIFIED, AND THAT IS LOAD-BEARING. dExtSimpleModel_c::Render is
+ * virtual (slot 5 of _ZTV17dExtSimpleModel_c) and dExtAnmModel_c overrides it, so a plain
+ * `mAnmModel.Render(0)` emits the vtable dispatch -- three words where the ROM
+ * has one `bl`. Naming the base explicitly suppresses the dispatch and
+ * reproduces the cartridge exactly. The null argument is the scale, and passing
+ * 0 is what makes this Toad render at his own size rather than a
+ * caller-supplied one. */
+int daKinopio_c::Render()
+{
+    mAnmModel.dExtSimpleModel_c::Render(0);
+    return 1;
+}
+
+/* This Toad watches the player and turns his head; everything else in the
+ * function is bookkeeping around that.
+ *
+ * The head-turn is two smoothed axes: mHeadYaw chases mHeadYawTarget at 0x250 a
+ * frame and mHeadPitch chases mHeadPitchTarget at 0x100, and the targets are
+ * recomputed each frame from the player's direction. He only tracks while the
+ * player is inside the distance threshold AND within 0x3000 of his facing; out
+ * of range the targets go to zero and the head returns to centre.
+ *
+ * The threshold widens from 0xfa000 to 0x1f4000 when gCurrentSublevel is 0x32 -- a
+ * mode in which he also slowly rotates his whole body toward the player rather
+ * than just his head, and in which he never fades out. mAngle.y is his facing,
+ * and the ApproachLinear on it in that one branch is the only place the body
+ * turns.
+ *
+ * The opacity ramp is the other half: mTargetOpacity is the target and mOpacity
+ * the current value, stepped by 6 a frame, and the model's opacity is that value
+ * shifted right by 3. Anything that should keep him visible -- being close,
+ * having a live tracked actor, or the 0x32 mode -- writes 0xff into the
+ * target. */
+int daKinopio_c::Behavior()
+{
+    RunState();
+    mAnmModel.UpdateVerts();
+
+    daPly_c *player = ClosestPlayer();
+    if (player != 0) {
+        s32 threshold = 0xfa000;
+        if (gCurrentSublevel == 0x32)
+            threshold = 0x1f4000;
+
+        Vector3 *psrc = &player->mPos;
+        Vector3 playerPos;
+        playerPos.x = psrc->x;
+        playerPos.y = psrc->y;
+        playerPos.z = psrc->z;
+
+        s32 horzDist = Vec3_HorzDist(&mPos, &playerPos);
+
+        Vector3 lookTarget;
+        lookTarget.y = playerPos.y;
+        lookTarget.x = playerPos.x;
+        lookTarget.z = playerPos.z;
+        lookTarget.y = playerPos.y + 0x1e000;
+
+        s16 yawToPlayer = Vec3_HorzAngle(&mPos, &lookTarget);
+        s16 pitchToPlayer = Vec3_VertAngle(&mPos, &lookTarget);
+
+        if (horzDist < 0x190000)
+            mTargetOpacity = 255;
+        else
+            mTargetOpacity = 60;
+
+        if (horzDist < threshold && AngleDiff(yawToPlayer, mAngle.y) < 0x3000) {
+            mHeadYawTarget = (s16)(yawToPlayer - mAngle.y);
+            mHeadPitchTarget = pitchToPlayer;
+        } else if (gCurrentSublevel != 0x32) {
+            mHeadYawTarget = 0;
+            mHeadPitchTarget = 0;
+        } else {
+            ApproachLinear(mAngle.y, yawToPlayer, 0x100);
+            mHeadYawTarget = 0;
+            mHeadPitchTarget = 0;
+        }
+    } else {
+        mTargetOpacity = 60;
+    }
+
+    {
+        u32 id = mCapUniqueID;
+        if (id != 0) {
+            if (dActor_c::FindWithID(id) != 0)
+                mTargetOpacity = 255;
+        }
+    }
+
+    if (gCurrentSublevel == 0x32)
+        mTargetOpacity = 255;
+
+    ApproachLinear(mHeadYaw, mHeadYawTarget, 0x250);
+    ApproachLinear(mHeadPitch, mHeadPitchTarget, 0x100);
+
+    ApproachLinear2(mOpacity, mTargetOpacity, 6);
+
+    mAnmModel.Advance();
+
+    UpdateModelPose();
+
+    mAnmModel.speed = 0x1000;
+
+    mAnmModel.ApplyOpacity((u8)(mOpacity >> 3), 1);
+
+    mCollider.Clear();
+    mCollider.Update();
+
+    return 1;
+}
+
+/* Spawn-time setup, and most of it is unpacking the spawn parameter.
+ *
+ * mParam carries three things at once. The low half becomes mMessageID, the
+ * dialogue id, with 0xffff meaning "none" and normalising to 0. The TOP byte of
+ * mAngle.x becomes mVariant, which selects a variant -- value 1 is the one that
+ * preloads the three ov002 models and, in multiplayer, spawns a companion actor
+ * 0x10d keyed to the nearest player's character. The LOW byte of mAngle.x becomes
+ * mStarID, a star index; 0xff means "not tied to a star".
+ *
+ * When it IS tied to a star, the dialogue id shifts by one unless the star is
+ * already collected or the player has fewer stars than the table at
+ * data_ov085_0212f27c requires -- which is how one Toad says different things
+ * before and after you have earned what he is guarding.
+ *
+ * Finally he is dropped onto the ground: a dBgCh_Gnd is aimed 0x14000 above his
+ * spawn point and, if it hits, mPos.y is snapped to the surface. The local
+ * dBgCh_Gnd is declared at that exact mid-function construction point, so the
+ * compiler emits both its constructor and destructor naturally. */
+int daKinopio_c::InitResources()
+{
+    Vector3 objPos;
+    dExtFrameCtrl_c::LoadFile(gKinopioIdleAnimFile);
+    dExtFrameCtrl_c::LoadFile(gKinopioTalkAnimFile);
+    mAnmModel.SetFile(dExtSimpleModel_c::LoadFile(gKinopioModelFile), 1, 0x16);
+    mShadowModel.InitCylinder();
+    mCollider.Init(this, 0x78000, 0x8c000, 0x4200004, 0);
+    mOpacity = 255;
+    mTargetOpacity = 255;
+    mMessageID = param1;
+    mStarID = (u8)mAngle.x;
+    mVariant = (u8)(mAngle.x >> 8);
+    if (mMessageID == 0xffff)
+        mMessageID = 0;
+    mCapUniqueID = 0;
+    if (mVariant == 1) {
+        dExtSimpleModel_c::LoadFile(data_ov002_0210da40);
+        dExtSimpleModel_c::LoadFile(data_ov002_0210d9a0);
+        dExtSimpleModel_c::LoadFile(data_ov002_0210d9c0);
+        if (func_02013a44() != 0) {
+            daPly_c *player = ClosestPlayer();
+            if (player != 0) {
+                u32 param = 0xd;
+                param |= player->mCharacter << 8;
+                dActor_c *spawned = dActor_c::Spawn(0x10d, param, mPos, 0, mAreaId, -1);
+                if (spawned != 0)
+                    mCapUniqueID = spawned->uniqueID;
+            }
+        }
+    }
+    if (mStarID != 0xff) {
+        u16 message = mMessageID;
+        switch (message) {
+        case 0xaf5: mStarReqIndex = 0; break;
+        case 0xaf7: mStarReqIndex = 1; break;
+        case 0xaf9: mStarReqIndex = 2; break;
+        }
+        if (IsStarCollectedInCurLevel(mStarID) != 0 ||
+            NumStars() < data_ov085_0212f27c[mStarReqIndex]) {
+            mMessageID++;
+        }
+    }
+    SetState(0);
+    objPos.x = mPos.x;
+    objPos.y = mPos.y;
+    objPos.z = mPos.z;
+    objPos.y = objPos.y + 0x14000;
+    {
+        dBgCh_Gnd ground;
+        ground.SetObjAndPos(objPos, 0);
+        if (ground.DetectClsn())
+            mPos.y = ground.clsnY;
+    }
+    return 1;
+}
+
+/* The registry factory behind the KINOPIO profile: `return new` allocates
+ * 0x210 (this class's sizeof) and installs this class's vtable.
+ * Reconstructed source-style name: SM64DS proves daKinopio_c through RTTI,
+ * allocation size, vtable identity and the KINOPIO registry profile; later
+ * EAD lineage supplies classInit. The exact original spelling is not
+ * preserved. Historical alias: Toad_Spawn. */
+daKinopio_c *daKinopio_c_classInit(void) {
+    return new daKinopio_c();
+}
+
+/* The actor profile, in SpawnInfo's layout (include/SpawnInfo.h). The
+ * retail values are unchanged. */
+SpawnInfo<daKinopio_c> g_profile_KINOPIO = {
+    daKinopio_c_classInit, /* classInit */
+    0x00b9,                /* behaviorPriority */
+    0x00ab,                /* renderPriority */
+    0x00000003,            /* actorFlags */
+    0x40000,               /* clipOffsetY */
+    0x80000,               /* clipRadius */
+    0x01000000,            /* clipDistance */
+    0x01000000             /* farDistance */
+};
+
+/* SetState and RunState index this by mState: 0 idles, 1 talks. */
+daKinopio_c::State data_ov085_0212fe88[2] = {
+    {&daKinopio_c::St_Idle_Init, &daKinopio_c::St_Idle_Main, "WAIT"},
+    {&daKinopio_c::St_Talk_Init, &daKinopio_c::St_Talk_Main, "TALK"},
+};

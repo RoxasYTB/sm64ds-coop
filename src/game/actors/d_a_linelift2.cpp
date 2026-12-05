@@ -1,0 +1,306 @@
+//cpp
+/**
+ * The path lift (profiles KM2_SUSUMU and KM3_LIFT).
+ *
+ * Rides the level path named by param1's low nibble, node to node, at
+ * 10.0 a frame. It waits at the first node until something the mesh
+ * callback recognises stands on it for 20 frames, runs to the end of the
+ * path, turns round, and runs back. Resource set 0 also sinks up to 30.0
+ * while it is loaded and pauses 20 frames before each return leg; the
+ * other set loops end to end without stopping.
+ *
+ * daLinelift2_c_classInit_KM2_SUSUMU / _KM3_LIFT are reconstructed
+ * (RTTI daLinelift2_c, KM2_SUSUMU / KM3_LIFT registry profiles). Retail
+ * does not store those spellings. Historical aliases:
+ * SquareMetalNetLift_Spawn, ArrowPathLift_Spawn.
+ *
+ * _ZTS13daLinelift2_c 0x02134e70. _ZTI13daLinelift2_c 0x02134e64.
+ * _ZTV13daLinelift2_c 0x02134ec0. InitResources is the key function, first
+ * non-inline virtual: D1 at 0x02131c14, D0 at 0x02131c58.
+ *
+ * Functions run in reverse ROM order; do not reorder.
+ */
+
+// Notes:
+// - Vec3_Sub is defined on a file-local struct Vec3, so no shared header
+//   declares it yet; it is declared here. VEC_Add takes Vector3 now.
+// - Behavior lowers mPos.y by the sink offset and restores it before the
+//   model update, which the cartridge does too; the dead store is its own.
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_linelift2_AssetId {
+    ASSET_KM2_SUSUMU_BMD = 0x0669,
+    ASSET_KM2_SUSUMU_KCL = 0x066a,
+    ASSET_KM3_RIFT_BMD = 0x0683,
+    ASSET_KM3_RIFT_KCL = 0x0684
+};
+
+#include "daLinelift2_c.h"
+#include "SharedFilePtr.h"
+#include "dBgW.h"
+#include "nitro/fx/fx.h"
+#include "math/Approach.h"
+#include "math/CalcLib.h"
+#include "cstd.h"
+#include "nitro/fx/fx_trig.h"
+
+struct Vec3;
+
+typedef void (daLinelift2_c::*StateFunc)();
+
+extern ClsnFile gKm3RiftCollisionFile;
+extern ClsnFile gKm2SusumuCollisionFile;
+extern ModelFile gKm3RiftModelFile;
+extern ModelFile gKm2SusumuModelFile;
+extern SharedFilePtr *const gLinelift2CollisionFiles[2] = {
+    &gKm3RiftCollisionFile,
+    &gKm2SusumuCollisionFile,
+};
+extern SharedFilePtr *const gLinelift2ModelFiles[2] = {
+    &gKm3RiftModelFile,
+    &gKm2SusumuModelFile,
+};
+extern CLPS_Block data_ov058_02111af4;
+extern CLPS_Block data_ov056_02112610;
+CLPS_Block *gLinelift2ClpsBlocks[2] = {
+    &data_ov058_02111af4,
+    &data_ov056_02112610,
+};
+extern StateFunc gLinelift2StateFuncs[];          /* by mState */
+
+enum {
+    kPlayerActorID = 0xbf,
+    kWaitFrames = 20,
+    kRideSpeed = 0xa000, /* 10.0 */
+};
+
+/* How far the platform gives under a load, and how fast it gets there. */
+static const int cSinkDepth = 0x1e000;
+static const int cSinkRate = 0x5000;
+
+daLinelift2_c *daLinelift2_c_classInit_KM3_LIFT() {
+    return new daLinelift2_c();
+}
+
+daLinelift2_c *daLinelift2_c_classInit_KM2_SUSUMU() {
+    return new daLinelift2_c();
+}
+
+/* The collider's stood-on callback word: drop the collider, forward the
+   rider to the lift. long_calls emits the pooled `ldr ip,[pc,#8]; bx ip`
+   absolute tail-call; bracketed closed immediately because it is
+   positional. */
+#pragma long_calls on
+void daLinelift2_c::StoodOnCallback(dBgW *collider, dActor_c *lift, dActor_c *rider) {
+    ((daLinelift2_c *)lift)->OnStoodOn(rider);
+}
+#pragma long_calls off
+
+void daLinelift2_c::OnStoodOn(dActor_c *rider) {
+    unsigned char isPlayer = rider->actorID == kPlayerActorID;
+    if (isPlayer)
+        mIsPressed = 1;
+}
+
+int daLinelift2_c::InitResources() {
+    mVariant = param1 >> 8;
+    mModel.SetFile(dExtSimpleModel_c::LoadFile(*gLinelift2ModelFiles[mVariant]), 1, -1);
+
+    mMeshCollider.SetFile(dBgW_Kc::LoadFile(*gLinelift2CollisionFiles[mVariant]), mClsnMat, 0x199,
+                          mAngle.y, *gLinelift2ClpsBlocks[mVariant]);
+
+    UpdateClsnPosAndRot();
+    mMeshCollider.SetBeforeClsnCallback(&dBgW::UpdatePosWithVelocity);
+    mMeshCollider.SetStoodOnCallback(&StoodOnCallback);
+
+    mPathPtr.FromID(param1 & 15);
+    mNodeCount = mPathPtr.NumNodes();
+    mNodeIndex = 0;
+    mBasePos.x = mPos.x;
+    mBasePos.y = mPos.y;
+    mBasePos.z = mPos.z;
+    mPathPtr.GetNode(mTargetPos, mNodeIndex);
+
+    /* The first node is usually where we are standing; head for the next one. */
+    if (Vec3_Equal(&mTargetPos, &mBasePos)) {
+        mNodeIndex++;
+        mPathPtr.GetNode(mTargetPos, mNodeIndex);
+    }
+
+    mBaseAngleY = mAngle.y;
+    mSinkOffsetY = 0;
+    mIsPressed = 0;
+    return 1;
+}
+
+int daLinelift2_c::Behavior() {
+    int old = mState;
+    (this->*gLinelift2StateFuncs[old])();
+    mStateTimer += 1;
+    /* Restart the clock on a state change, and stop feeding the collider a
+       velocity while the state is switching over. */
+    if (old != mState) {
+        mStateTimer = 0;
+        mMeshCollider.SetBeforeClsnCallback(0);
+    } else {
+        mMeshCollider.SetBeforeClsnCallback(&dBgW::UpdatePosWithVelocity);
+    }
+    if (mVariant == 0) {
+        int saved = mPos.y;
+        ApproachLinear(mSinkOffsetY, mIsPressed ? cSinkDepth : 0, cSinkRate);
+        mPos.y -= mSinkOffsetY;
+        mPos.y = saved;
+    }
+    UpdateModelPosAndRotY();
+    if (IsClsnInRange(0, 0) != 0)
+        UpdateClsnPosAndRot();
+    mIsPressed = 0;
+    return 1;
+}
+
+int daLinelift2_c::Render() {
+    mModel.Render(0);
+    return 1;
+}
+
+int daLinelift2_c::CleanupResources() {
+    gLinelift2ModelFiles[mVariant]->Release();
+    gLinelift2CollisionFiles[mVariant]->Release();
+    mMeshCollider.Disable();
+    return 1;
+}
+
+/* State 0: wait at the first node until something has stood on the lift
+   for 20 frames, then set off along the path at 10.0 a frame. */
+void daLinelift2_c::StateWait() {
+    if (mIsPressed != 0) {
+        if (mStateTimer <= kWaitFrames)
+            return;
+        mState = 1;
+        mHorzSpeed = kRideSpeed;
+        Vector3 target, base;
+        target.x = mTargetPos.x;
+        target.y = mTargetPos.y;
+        target.z = mTargetPos.z;
+        base.x = mBasePos.x;
+        base.y = mBasePos.y;
+        base.z = mBasePos.z;
+        SetVelocityToward(&target, &base);
+        return;
+    }
+    mStateTimer = 0;
+}
+
+/* State 1: run forward; at the path's end, turn round (state 2). */
+void daLinelift2_c::StateForward() {
+    if (StepAlongPath() == -1) {
+        mState = 2;
+    }
+    s16 old = mAngle.y;
+    mAngle.y = mBaseAngleY;
+    if (old != mAngle.y) {
+        mMeshCollider.SetBeforeClsnCallback(0);
+    } else {
+        mMeshCollider.SetBeforeClsnCallback(&dBgW::UpdatePosWithVelocity);
+    }
+}
+
+/* State 2: run back facing the other way. Resource set 0 pauses 20 frames
+   first and settles in state 0 at the start; the other set loops. */
+void daLinelift2_c::StateReturn() {
+    s16 old = mAngle.y;
+    mAngle.y = mBaseAngleY + 0x8000;
+    if (old != mAngle.y) {
+        mMeshCollider.SetBeforeClsnCallback(0);
+    } else {
+        mMeshCollider.SetBeforeClsnCallback(&dBgW::UpdatePosWithVelocity);
+    }
+    if (mVariant == 0 && mStateTimer < kWaitFrames)
+        return;
+    if (StepAlongPath() != -1)
+        return;
+    if (mVariant != 0) {
+        mState = 1;
+        return;
+    }
+    mState = 0;
+    mAngle.y = mBaseAngleY;
+}
+
+/* One step along the path. Moves by the velocity; within half a step of the
+   target node, snaps onto it, picks the next node in the direction of travel
+   (mState 1 forward, otherwise back) and re-aims. Returns -1 when that runs
+   off either end of the path, 1 on reaching a node, 0 in between. */
+int daLinelift2_c::StepAlongPath() {
+    int result;
+    VEC_Add(&mPos, &mSpeed, &mPos);
+    if (Vec3_Dist(&mPos, &mTargetPos) < (mHorzSpeed >> 1)) {
+        result = 1;
+        mBasePos.x = mTargetPos.x;
+        mBasePos.y = mTargetPos.y;
+        mBasePos.z = mTargetPos.z;
+        mPos.x = mBasePos.x;
+        mPos.y = mBasePos.y;
+        mPos.z = mBasePos.z;
+        if (mState == 1) {
+            mNodeIndex++;
+            if (mNodeIndex >= mNodeCount) {
+                mNodeIndex = mNodeCount - 2;
+                result = -1;
+            }
+        } else {
+            mNodeIndex--;
+            if (mNodeIndex < 0) {
+                mNodeIndex = result;
+                result = -1;
+            }
+        }
+        mPathPtr.GetNode(mTargetPos, mNodeIndex);
+        {
+            Vector3 target, base;
+            target.x = mTargetPos.x;
+            target.y = mTargetPos.y;
+            target.z = mTargetPos.z;
+            base.x = mBasePos.x;
+            base.y = mBasePos.y;
+            base.z = mBasePos.z;
+            SetVelocityToward(&target, &base);
+        }
+        return result;
+    }
+    ClampPosToWorldBounds();
+    return 0;
+}
+
+/* Aim the velocity from `from` toward `to` at mHorzSpeed: pitch into
+   mPrevAngle.x, heading into mPrevAngle.y, components into mSpeed.x /
+   mSpeed.y / mSpeed.z. */
+void daLinelift2_c::SetVelocityToward(const Vector3 *to, const Vector3 *from) {
+    Vector3 d;
+    Vec3_Sub(&d, to, from);
+    mPrevAngle.y = cstd::atan2(d.x, d.z);
+    mPrevAngle.x = cstd::atan2(d.y, Vec3_HorzLen(&d));
+    s32 horz = FX_MUL(mHorzSpeed, FX_CosIdx((u16)mPrevAngle.x >> 4));
+    mSpeed.x = FX_MUL(horz, FX_SinIdx((u16)mPrevAngle.y >> 4));
+    mSpeed.y = FX_MUL(mHorzSpeed, FX_SinIdx((u16)mPrevAngle.x >> 4));
+    mSpeed.z = FX_MUL(horz, FX_CosIdx((u16)mPrevAngle.y >> 4));
+}
+
+/* NOT WRITTEN HERE ON PURPOSE. The inline destructor in the header
+   emits D1 then D0 -- the cartridge's order -- and no D2. */
+
+/* Source order is construction order: the two model files, the two
+ * collision files, then the state table. __sinit_d_a_linelift2.cpp emits
+ * the constructions, registers the destructors -- the registration nodes
+ * are compiler temporaries -- and copies the three pointer-to-member
+ * constants (compiler temporaries in .data) into the table. */
+ModelFile gKm3RiftModelFile(ASSET_KM3_RIFT_BMD);
+ModelFile gKm2SusumuModelFile(ASSET_KM2_SUSUMU_BMD);
+ClsnFile gKm3RiftCollisionFile(ASSET_KM3_RIFT_KCL);
+ClsnFile gKm2SusumuCollisionFile(ASSET_KM2_SUSUMU_KCL);
+
+StateFunc gLinelift2StateFuncs[3] = {
+    &daLinelift2_c::StateWait,
+    &daLinelift2_c::StateForward,
+    &daLinelift2_c::StateReturn,
+};

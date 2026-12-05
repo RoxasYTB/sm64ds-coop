@@ -1,0 +1,57 @@
+//cpp
+/* ov044/daObjKb1Billboard_c -- orange ball billboard.
+ *
+ * RTTI ov044:0x021115bc/_ZTS at 0x021115c8 names daObjKb1Billboard_c.
+ * overlay_actors: ORANGE_BALL_BILLBOARD(301). Profile g_profile_KB1_BILLBOARD.
+ * ov044 is this actor only.
+ *
+ * mwccarm emits function sections in reverse source order. Keep the factory
+ * first and UpdateModelTransform last. InitResources is the key function; the
+ * inline destructor emits retail D1 then D0 with this class's RTTI and vtable.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_kb1_billboard_AssetId { ASSET_KB1_BALL_BMD = 0x0622 };
+
+#include "daObjKb1Billboard_c.h"
+#include "SpawnInfo.h"
+#include "SharedFilePtr.h"
+#include "math/MtxStack.h"
+
+/* The retail static initializer constructs this 8-byte model resource handle
+ * and registers its destructor. */
+ModelFile gKb1BallModelFile(ASSET_KB1_BALL_BMD);
+
+/* Every instruction the cartridge has here falls out of the one `new`.
+ * The header's inline operator new keeps the allocation on fBase_c::operator
+ * new; without it the call relocates to the unavailable global `_Znwm`. */
+daObjKb1Billboard_c *daObjKb1Billboard_c_classInit() {
+    return new daObjKb1Billboard_c();
+}
+
+extern "C" SpawnInfo<daObjKb1Billboard_c> g_profile_KB1_BILLBOARD = {
+    daObjKb1Billboard_c_classInit, 0x012d, 0x00be, 0, 0, 0x00010000, 0, 0};
+
+int daObjKb1Billboard_c::InitResources() {
+    BMD_File *file = dExtSimpleModel_c::LoadFile(gKb1BallModelFile);
+    mModel.SetFile(file, 1, -1);
+    UpdateModelTransform();
+    return 1;
+}
+
+int daObjKb1Billboard_c::Render() {
+    mModel.Render(0);
+    return 1;
+}
+
+int daObjKb1Billboard_c::CleanupResources() {
+    gKb1BallModelFile.Release();
+    return 1;
+}
+
+void daObjKb1Billboard_c::UpdateModelTransform() {
+    Matrix4x3_FromRotationY(&mModel.mat4x3, mAngle.y);
+    mModel.mat4x3.t.x = mPos.x >> 3;
+    mModel.mat4x3.t.y = mPos.y >> 3;
+    mModel.mat4x3.t.z = mPos.z >> 3;
+}

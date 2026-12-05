@@ -1,0 +1,649 @@
+//cpp
+/**
+ * daJgm_c -- Lakitu (`jgm`, JUGEM 265), ov077.
+ *
+ * Hovers on a cloud and throws Spinies (actor 0x104), but not while four
+ * are already out (CountSpinies). Five states: hover, throw, yoshi-mouth, spit, fall. ov077
+ * is mixed (HEAVE_HO 238 / SPINY 260 / LAKITU 265). Not daC_Jugem_c
+ * (C_JUGEM 235, ov085).
+ *
+ * daJgm_c_classInit is reconstructed (RTTI daJgm_c, JUGEM registry); retail
+ * does not store that spelling. Historical aliases: Lakitu_Spawn and
+ * Lakitu_SpawnInfo.
+ *
+ * leftovers:
+ * - ROM-descending source order (factory first, OnYoshiTryEat last); the
+ *   inline destructor emits D1 then D0 with no D2. The factory stays
+ *   `return new daJgm_c()`, through the inherited fBase_c::operator new.
+ * - Vector3 locals and the Vector3 collision offset emit the inline
+ *   ~Vector3; the manifest deadstrips that copy for the ROM's canonical
+ *   D1, which __sinit registers for the offset.
+ * - dBgCh_Actr_UpdateDiscreteNoLava_veneer stays: the named
+ *   UpdateDiscreteNoLava method is WRONG-DEST (ROM 0x02038420).
+ * - dActor_c::IsTooFarAwayFromPlayer and FX_Div have no header decl,
+ *   so they are declared locally.
+ * - The manifest pins eight @NNN statics, so every named local, named
+ *   parameter ahead of __sinit counts (each advances the
+ *   counter by one, measured). Names
+ *   that also hold that count: bodyFile /
+ *   heldFile and the loop counters in InitResources / CleanupResources,
+ *   `frame` in UpdateThrowState, the `offset` references in the hover and
+ *   throw collision updates, and the parameter names on the FX_Div and
+ *   IsTooFarAwayFromPlayer prototypes.
+ * - OnTurnIntoEgg's R6Player and UpdateWallAndWater's R10dBgCh_Actr take
+ *   reference spelling; a pointer emits identical ARM. SetState's `int`
+ *   signedness is indistinguishable.
+ * - func_0201267c (throw SFX 0xd2 at +0x74, mCamSpacePos),
+ *   FX_SinCosTable_ (sin/cos pairs) and gScratchMtx (arm9 scratch
+ *   matrix) keep linker names.
+ * - This TU claims .text, the .data member-pointer constants at
+ *   0x021277e0..0x02127830, and the .bss/.rodata already enrolled.
+ *   g_profile_JUGEM stays overlay data ahead of the vtable.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_jgm_AssetId {
+    ASSET_JUGEM_BMD = 0x034c,
+    ASSET_JUGEM_THROW_BCA = 0x034d,
+    ASSET_JUGEM_THROW_BTP = 0x034e,
+    ASSET_JUGEM_WAIT_BCA = 0x034f,
+    ASSET_JUGEM_WAIT_BTP = 0x0350,
+    ASSET_PAIPO_BMD = 0x0429,
+    ASSET_TOGEZO_BMD = 0x042a
+};
+
+#include "common.h"
+#include "daJgm_c.h"
+#include "SpawnInfo.h"
+#include "dBgCh_Gnd.h"
+#include "Particle__System.h"
+#include "ParticleIds.h"
+#include "daPly_c.h"
+#include "SharedFilePtr.h"
+#include "Sound.h"
+#include "SurfaceInfo.h"
+#include "nitro/fx/fx.h"
+#include "math/Approach.h"
+#include "math/MtxStack.h"
+#include "nitro/fx/fx_cp.h"
+#include "nitro/fx/fx_trig.h"
+#include "math/CalcLib.h"
+
+/* File-scope objects at the end of this file construct the seven resource
+ * handles (model files 0x34c/0x429/0x42a, animation files 0x34f/0x34d,
+ * texture-sequence files 0x350/0x34e), fill the five-pair state table and
+ * set the collision-offset vector (0, -0x1e000, 0). mwcc emits
+ * __sinit_d_a_jgm.cpp from those definitions. */
+
+extern "C" {
+extern ModelFile data_ov077_02127b50;
+extern ModelFile data_ov077_02127b48;
+extern ModelFile data_ov077_02127b38;
+extern AnimFile data_ov077_02127b28;
+extern AnimFile data_ov077_02127b40;
+extern TexSeqFile data_ov077_02127b20;
+extern TexSeqFile data_ov077_02127b30;
+extern SharedFilePtr *const data_ov077_02127238[];
+extern TexSeqFile *const data_ov077_02127230[];
+extern DaJgmStateHandlers data_ov077_02127bc4[];
+extern Vector3 data_ov077_02127b88;
+
+}
+
+daJgm_c *daJgm_c_classInit() {
+    return new daJgm_c();
+}
+
+extern "C" SpawnInfo<daJgm_c> g_profile_JUGEM = {
+    daJgm_c_classInit, 0x0109, 0x007c, 0x10000006, 0x0001e000, 0x00064000, 0x01000000, 0x01000000};
+
+void daJgm_c::OnTurnIntoEgg(daPly_c &player) {
+    if (player.IsCollectingCap())
+        GivePlayerCoins(player, 5, 0);
+    else
+        player.RegisterEggCoinCount(5, 0, 0);
+    KillAndTrackInDeathTable();
+}
+
+s32 daJgm_c::InitResources()
+{
+    dExtSimpleModel_c::LoadFile(data_ov077_02127b38);
+    BMD_File *bodyFile = dExtSimpleModel_c::LoadFile(data_ov077_02127b50);
+    mAnmModel.SetFile(bodyFile, 1, 1);
+    BMD_File *heldFile = dExtSimpleModel_c::LoadFile(data_ov077_02127b48);
+    mModel.SetFile(heldFile, 1, 1);
+    for (int i = 0; i < 2; i++)
+        dExtFrameCtrl_c::LoadFile(*data_ov077_02127238[i]);
+    for (int i = 0; i < 2; i++) {
+        TexSeqFile *t = data_ov077_02127230[i];
+        dExtAnmTexPat_c::LoadFile(*t);
+        dExtAnmTexPat_c::Prepare(*(BMD_File *)data_ov077_02127b50.filePtr, *(BTP_File *)t->filePtr);
+    }
+    if (mShadowModel.InitCylinder() == 0)
+        return 0;
+    mdCcAcPos_c.Init(this, data_ov077_02127b88, 0x41000, 0x78000, 0x200002, 0x6eff0);
+    mWithMeshClsn.Init(this, 0x2d000, 0x2d000, 0, 0);
+
+    mVertAccel = 0;
+    mTerminalVelocity = 0;
+    mScale.x = 0x1000;
+    mScale.y = 0x1000;
+    mScale.z = 0x1000;
+    mSpawnPos = mPos;
+    mSoundHandle = 0;
+
+    SetState(0);
+    mMatrix = IDENTITY_MATRIX4X3;
+    UpdateModels();
+    return 1;
+}
+
+s32 daJgm_c::Behavior()
+{
+    int v = param1;
+    if (IsTooFarAwayFromPlayer(v ? 0x1068000 : 0x7d0000))
+        return 1;
+    UpdateState();
+    UpdateModels();
+    return 1;
+}
+
+static inline int IsInYoshiMouth(dActor_c *actor) {
+    return (actor->mFlags & 0x40000) != 0;
+}
+
+s32 daJgm_c::Render()
+{
+    if (IsInYoshiMouth(this))
+        return 1;
+    mTextureSequence.Update(mAnmModel.data);
+    mAnmModel.Render(0);
+    if (mState == 1) {
+        unsigned int v = ((unsigned int)(mAnmModel.currFrame << 4)) >> 0x10;
+        if (v >= 0x19 && v <= 0x3a)
+            mModel.Render(0);
+    }
+    return 1;
+}
+
+void daJgm_c::OnPendingDestroy()
+{
+}
+
+s32 daJgm_c::CleanupResources()
+{
+    data_ov077_02127b50.Release();
+    data_ov077_02127b48.Release();
+    data_ov077_02127b38.Release();
+
+    for (int i = 0; i < 2; i++)
+        data_ov077_02127238[i]->Release();
+
+    for (int i = 0; i < 2; i++)
+        data_ov077_02127230[i]->Release();
+
+    return 1;
+}
+
+void daJgm_c::SetState(int state)
+{
+    mStateHandlers = &data_ov077_02127bc4[state];
+    EnterState();
+}
+
+void daJgm_c::EnterState()
+{
+    DaJgmStateHandler *handler = &mStateHandlers->enter;
+    (this->**handler)();
+}
+
+void daJgm_c::UpdateState()
+{
+    DaJgmStateHandler *handler = &mStateHandlers->update;
+    (this->**handler)();
+}
+
+s32 daJgm_c::EnterHoverState()
+{
+    mHorzSpeed = 0xc000;
+    mAnmModel.SetAnim((BCA_File *)data_ov077_02127b28.filePtr, 0, 0x1000, 0);
+    mAnmModel.speed = 0x1000;
+    mTextureSequence.SetFile(*(BTP_File *)data_ov077_02127b20.filePtr, 0, 0x1000, 0);
+    mTextureSequence.speed = 0x1000;
+    mTimer = 150;
+    mState = 0;
+    return 1;
+}
+
+s32 daJgm_c::UpdateHoverState()
+{
+    mHorzSpeed = 0xc000;
+    if (DecIfAbove0_Byte(&mTimer) == 0) {
+        /* Nested on purpose: one flat && chain is 12 bytes shorter. */
+        daPly_c *p = ClosestNonVanishPlayer();
+        if (p != 0) {
+            if (p->mPos.y < mPos.y && Vec3_HorzDist(&mPos, &p->mPos) < 0x190000 &&
+                CountSpinies() < 4)
+                SetState(1);
+            else
+                mTimer = 150;
+        } else {
+            mTimer = 150;
+        }
+    }
+    UpdateFlight();
+    UpdateHoverBob();
+    mAnmModel.Advance();
+    mTextureSequence.Advance();
+    HandlePlayerCollision();
+    {
+        const Vector3 &offset = data_ov077_02127b88;
+        Vector3 pos;
+        pos.y = offset.y + mBobOffsetY;
+        pos.x = offset.x;
+        pos.z = offset.z;
+        mdCcAcPos_c.SetPosRelativeToActor(pos);
+    }
+    mdCcAcPos_c.Clear();
+    mdCcAcPos_c.Update();
+    mSoundHandle = Sound::PlayLong(mSoundHandle, 3, 0x182, mCamSpacePos, 0);
+    return 1;
+}
+
+s32 daJgm_c::EnterThrowState()
+{
+    mAnmModel.SetAnim((BCA_File *)data_ov077_02127b40.filePtr, 0, 0x1000, 0);
+    mAnmModel.SetFlags(0x40000000);
+    mAnmModel.speed = 0x1000;
+    mAnmModel.currFrame = 0;
+    mTextureSequence.SetFile(*(BTP_File *)data_ov077_02127b30.filePtr, 0, 0x1000, 0);
+    mTextureSequence.SetFlags(0x40000000);
+    mTextureSequence.speed = 0x1000;
+    mTextureSequence.currFrame = 0;
+    mState = 1;
+    return 1;
+}
+
+s32 daJgm_c::UpdateThrowState()
+{
+    unsigned int frame = (unsigned int)(mAnmModel.currFrame << 4) >> 16;
+    if (frame == 0x3a) {
+        dActor_c::Spawn(0x104, 0, mThrowPos, &mAngle, mAreaId, -1);
+        func_0201267c(0xd2, &mCamSpacePos);
+    }
+    if (mAnmModel.Finished())
+        SetState(0);
+    UpdateFlight();
+    UpdateHoverBob();
+    mAnmModel.Advance();
+    mTextureSequence.Advance();
+    HandlePlayerCollision();
+    {
+        const Vector3 &offset = data_ov077_02127b88;
+        Vector3 pos;
+        pos.y = offset.y + mBobOffsetY;
+        pos.x = offset.x;
+        pos.z = offset.z;
+        mdCcAcPos_c.SetPosRelativeToActor(pos);
+    }
+    mdCcAcPos_c.Clear();
+    mdCcAcPos_c.Update();
+    mSoundHandle = Sound::PlayLong(mSoundHandle, 3, 0x182, mCamSpacePos, 0);
+    return 1;
+}
+
+s32 daJgm_c::EnterYoshiMouthState()
+{
+    mHorzSpeed = 0;
+    mdCcAcPos_c.Clear();
+    mState = 2;
+    return 1;
+}
+
+static inline int IsFlagSet(dActor_c *actor, u32 bit) {
+    return (actor->mFlags & bit) != 0;
+}
+
+static inline int IsBeingEaten(dActor_c *actor) {
+    return (actor->mFlags & 0x20000) != 0;
+}
+
+s32 daJgm_c::UpdateYoshiMouthState()
+{
+    if (IsInYoshiMouth(this)) {
+        dActor_c *carrier = mEatingPlayer;
+        s32 *carrierPos = &carrier->mPos.x;
+        mPos.x = carrierPos[0];
+        mPos.y = carrierPos[1];
+        mPos.z = carrierPos[2];
+    }
+    if (IsFlagSet(this, 0x80000))
+        SetState(3);
+    else if (!IsBeingEaten(this) && !IsInYoshiMouth(this))
+        SetState(0);
+    return 1;
+}
+
+s32 daJgm_c::EnterSpitState()
+{
+    mFlags &= ~0x80000;
+
+    mHorzSpeed = mEatingPlayer->mHorzSpeed + 0xa000;
+    mPrevAngle.y = mEatingPlayer->mAngle.y;
+    mPos = mEatingPlayer->mPos;
+    mPos.x += FX_MUL(FX_SinIdx((u16)mPrevAngle.y >> 4), 0x50000);
+    mPos.y += 0x50000;
+    mPos.z += FX_MUL(FX_CosIdx((u16)mPrevAngle.y >> 4), 0x50000);
+
+    mAngVelY = 0x7000;
+    mTimer = 30;
+    mEatingPlayer = 0;
+    mState = 3;
+    return 1;
+}
+
+s32 daJgm_c::UpdateSpitState()
+{
+    mAngle.y = (short)(mAngle.y + mAngVelY);
+    ApproachLinear2(mAngVelY, 0, 0x300);
+    UpdatePos(&mdCcAcPos_c);
+    UpdateWallAndWater(mWithMeshClsn);
+    HandlePlayerCollision();
+    mdCcAcPos_c.Clear();
+    mdCcAcPos_c.Update();
+    if (!DecIfAbove0_Byte(&mTimer))
+        SetState(0);
+    return 1;
+}
+
+s32 daJgm_c::EnterFallState()
+{
+    Sound::PlayBank0(9, mCamSpacePos);
+    mVertAccel = -0x2000;
+    mTerminalVelocity = -0x3c000;
+    mHorzSpeed = 0xa000;
+    mSpeed.y = 0x28000;
+    mTimer = 45;
+    mAnmModel.SetAnim((BCA_File *)data_ov077_02127b28.filePtr, 0, 0x1000, 0);
+    mAnmModel.speed = 0x4000;
+    {
+        int aimHeight = OnAimedAtWithEgg();
+        Particle::System::NewSimple(kPtclKnockAwayA, mPos.x, mPos.y + aimHeight, mPos.z);
+        int aimHeightAgain = OnAimedAtWithEgg();
+        Particle::System::NewSimple(kPtclKnockAwayB, mPos.x, mPos.y + aimHeightAgain, mPos.z);
+    }
+    mState = 4;
+    return 1;
+}
+
+s32 daJgm_c::UpdateFallState()
+{
+    mAngle.x = (short)(mAngle.x - 0x1000);
+    mAnmModel.Advance();
+    UpdatePos(&mdCcAcPos_c);
+    dBgCh_Actr_UpdateDiscreteNoLava_veneer(&mWithMeshClsn);
+    if (mWithMeshClsn.JustHitGround() || !DecIfAbove0_Byte(&mTimer))
+        DieAndDropCoins();
+    return 1;
+}
+
+void daJgm_c::UpdateModels()
+{
+    if (IsInYoshiMouth(this))
+        return;
+
+    Matrix4x3_FromRotationY(&mAnmModel.mat4x3, mAngle.y);
+    mAnmModel.mat4x3.t.x = mPos.x >> 3;
+    mAnmModel.mat4x3.t.y = (mPos.y + mBobOffsetY) >> 3;
+    mAnmModel.mat4x3.t.z = mPos.z >> 3;
+
+    if (mState == 4) {
+        gScratchMtx = mAnmModel.mat4x3;
+        int y1 = OnAimedAtWithEgg() >> 3;
+        Matrix4x3_ApplyInPlaceToTranslation(&gScratchMtx, 0, y1, 0);
+        Matrix4x3_ApplyInPlaceToRotationX(&gScratchMtx, mAngle.x);
+        int y2 = (-OnAimedAtWithEgg()) >> 3;
+        Matrix4x3_ApplyInPlaceToTranslation(&gScratchMtx, 0, y2, 0);
+        mAnmModel.mat4x3 = gScratchMtx;
+    }
+
+    mMatrix.t.x = mPos.x >> 3;
+    mMatrix.t.y = mPos.y >> 3;
+    mMatrix.t.z = mPos.z >> 3;
+
+    DropShadowRadHeight(mShadowModel, mMatrix, 0x5a000, 0x320000, 0xf);
+
+    if (mState != 1)
+        return;
+
+    u32 t = (u32)(mAnmModel.currFrame << 4) >> 0x10;
+    if (t < 0x19)
+        return;
+    if (t > 0x3a)
+        return;
+
+    Vector3 offset(-0x2000, 0x1800, 0x1000);
+    Vector3 pos;
+
+    gScratchMtx = mAnmModel.mat4x3;
+    MTX_Concat43(&mAnmModel.data.transforms[3], &gScratchMtx, &gScratchMtx);
+
+    mThrowPos.x = gScratchMtx.t.x;
+    mThrowPos.y = gScratchMtx.t.y;
+    mThrowPos.z = gScratchMtx.t.z;
+
+    Vec3_LslInPlace(&mThrowPos, 3);
+    Vec3_Asr(&pos, &mThrowPos, 3);
+
+    Matrix4x3_FromTranslation(&gScratchMtx, pos.x, pos.y, pos.z);
+    Matrix4x3_ApplyInPlaceToRotationY(&gScratchMtx, mAngle.y);
+    Matrix4x3_ApplyInPlaceToTranslation(&gScratchMtx, offset.x, offset.y, offset.z);
+
+    mModel.mat4x3 = gScratchMtx;
+}
+
+void daJgm_c::UpdateWallAndWater(dBgCh_Actr &collision)
+{
+    Vector3 nrm;
+    Vector3 pos;
+
+    dBgCh_Actr_UpdateDiscreteNoLava_veneer(&collision);
+    if (collision.IsOnWall() != 0) {
+        collision.GetWallResult()->surface.CopyNormalTo(nrm);
+        mTurnDir ^= 1;
+    }
+    pos = mPos;
+    pos.y += 0x64000;
+    {
+        dBgCh_Gnd rg;
+        rg.SetObjAndPos(pos, 0);
+        rg.StartDetectingWater();
+        if (rg.DetectClsn() != 0) {
+            int yy = rg.clsnY + 0x3c000;
+            if (mPos.y < yy)
+                mPos.y = yy;
+        }
+        rg.StopDetectingWater();
+    }
+}
+
+void daJgm_c::HandlePlayerCollision()
+{
+    dActor_c *other;
+    int b;
+
+    if (FindEgg(mdCcAcPos_c) != 0) {
+        Sound::PlayBank0(9, mCamSpacePos);
+        DieAndDropCoins();
+        return;
+    }
+
+    {
+        unsigned int id = mdCcAcPos_c.otherOwner;
+        if (id == 0)
+            return;
+        other = dActor_c::FindWithID(id);
+    }
+    if (other == 0)
+        return;
+
+    b = (other->actorID == 0xbf);
+    if (b == 0)
+        return;
+
+    b = ((mFlags & 0x20000) != 0);
+    if (b != 0) {
+        SetState(2);
+        return;
+    }
+
+    daPly_c *player = (daPly_c *)other;
+    if ((mdCcAcPos_c.hitFlags & 0x66fe0)
+        || BumpedUnderneathByPlayer(*player) != 0
+        || player->IsOnShell() != 0
+        || player->mIsMetal != 0) {
+        Sound::PlayBank0(9, mCamSpacePos);
+        DieAndDropCoins();
+        return;
+    }
+
+    if (mdCcAcPos_c.hitFlags & 0x10) {
+        mPrevAngle.y = Vec3_HorzAngle(&player->mPos, &mPos);
+        mAngle.y = (short)(mPrevAngle.y + 0x8000);
+        player->IncMegaKillCount();
+        SetState(4);
+        return;
+    }
+
+    if (JumpedOnByPlayer(mdCcAcPos_c, *player) != 0) {
+        player->Bounce(0x28000);
+        DieAndDropCoins();
+        return;
+    }
+
+    if (mState == 3)
+        return;
+
+    {
+        Vector3 v = mPos;
+        player->Hurt(v, 2, 0xc000, 1, 0, 1);
+    }
+}
+
+void daJgm_c::DieAndDropCoins()
+{
+    Vector3 t = mPos;
+    SpawnCoins(t, 5, 0x3000, 0);
+    PoofDust();
+    KillAndTrackInDeathTable();
+}
+
+void daJgm_c::UpdateFlight() {
+    daPly_c *p = ClosestNonVanishPlayer();
+    const Vector3 *target;
+    int chaseRange;
+    if (p != 0) {
+        chaseRange = (param1 != 0) ? 0x1068000 : 0x7d0000;
+        for (;;) {
+            if (Vec3_HorzDist(&mSpawnPos, &p->mPos) < chaseRange) {
+                int d = mSpawnPos.y - p->mPos.y;
+                if (d < 0)
+                    d = -d;
+                if (d < 0x5dc000) {
+                    target = &p->mPos;
+                    break;
+                }
+            }
+            target = &mSpawnPos;
+            break;
+        }
+    } else {
+        target = &mSpawnPos;
+    }
+    int hd = Vec3_HorzDist(&mPos, target);
+    short ha = Vec3_HorzAngle(&mPos, target);
+    ApproachLinear(mAngle.y, ha, 0x5e8);
+    if (mTurnDir != 0)
+        mPrevAngle.y = (short)(mAngle.y - TurnOffsetFromDist(hd));
+    else
+        mPrevAngle.y = (short)(mAngle.y + TurnOffsetFromDist(hd));
+    ApproachLinear(mPos.y, target->y + 0x12c000, 0x2000);
+    UpdatePos(&mdCcAcPos_c);
+    UpdateWallAndWater(mWithMeshClsn);
+}
+
+int daJgm_c::TurnOffsetFromDist(int dist)
+{
+    if (dist > 0x190000)
+        return 0;
+    int q = FX_Div(0x4000, 0xc8000);
+    long long m = (long long)q * dist;
+    m += 0x800;
+    int r = (int)(m >> 12);
+    r = 0x8000 - r;
+    return (short)r;
+}
+
+int daJgm_c::CountSpinies()
+{
+    int count = 0;
+    dActor_c *spiny = 0;
+    do {
+        spiny = dActor_c::FindWithActorID(0x104, spiny);
+        if (spiny)
+            count++;
+    } while (spiny);
+    return count;
+}
+
+void daJgm_c::UpdateHoverBob()
+{
+    unsigned short v = mBobAngle;
+    short s = FX_SinIdx(v >> 4);
+    long long prod = (long long)s * 0x27000;
+    mBobOffsetY = (int)((prod + 0x800) >> 12);
+    mBobAngle = (short)(mBobAngle + 0x700);
+}
+
+int daJgm_c::OnAimedAtWithEgg()
+{
+    return 245760;
+}
+
+/* Static-init globals (was the handwritten __sinit_ov077_02127240 shard).
+ * Definition order is the retail initializer's construction order: the three
+ * model handles (files 0x34c/0x429/0x42a), the two animation handles (files
+ * 0x34f/0x34d), the two texture-sequence handles (files 0x350/0x34e), then
+ * the five-pair state table, whose member pointers are the .data
+ * constants at 0x021277e0, then the collision-offset vector. */
+ModelFile data_ov077_02127b50(ASSET_JUGEM_BMD);
+ModelFile data_ov077_02127b48(ASSET_PAIPO_BMD);
+ModelFile data_ov077_02127b38(ASSET_TOGEZO_BMD);
+AnimFile data_ov077_02127b28(ASSET_JUGEM_WAIT_BCA);
+AnimFile data_ov077_02127b40(ASSET_JUGEM_THROW_BCA);
+TexSeqFile data_ov077_02127b20(ASSET_JUGEM_WAIT_BTP);
+TexSeqFile data_ov077_02127b30(ASSET_JUGEM_THROW_BTP);
+DaJgmStateHandlers data_ov077_02127bc4[5] = {
+    {&daJgm_c::EnterHoverState, &daJgm_c::UpdateHoverState},
+    {&daJgm_c::EnterThrowState, &daJgm_c::UpdateThrowState},
+    {&daJgm_c::EnterYoshiMouthState, &daJgm_c::UpdateYoshiMouthState},
+    {&daJgm_c::EnterSpitState, &daJgm_c::UpdateSpitState},
+    {&daJgm_c::EnterFallState, &daJgm_c::UpdateFallState},
+};
+Vector3 data_ov077_02127b88(0, -0x1e000, 0);
+
+/* Texture-sequence handles, then animation handles. The file indexes each
+ * pair; together they are the rodata run at 0x02127230. */
+extern TexSeqFile *const data_ov077_02127230[2] = {
+    &data_ov077_02127b20,
+    &data_ov077_02127b30,
+};
+extern SharedFilePtr *const data_ov077_02127238[2] = {
+    &data_ov077_02127b28,
+    &data_ov077_02127b40,
+};
+
+int daJgm_c::OnYoshiTryEat()
+{
+    return 6;
+}

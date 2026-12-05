@@ -1,0 +1,136 @@
+//cpp
+/* Cloud platform (ov039 CLOUD / OBJ_KUMO, actor 314).
+ *
+ * A scenery model that ranks itself against the other clouds by camera-space
+ * distance and writes that rank into the model's polygon ID, so nearer
+ * clouds draw in front. Direct base is dActor_c; the only owned member is
+ * dExtSimpleModel_c at 0xd4, which closes the class on the factory's literal 0x124.
+ *
+ * daObjKumo_c_classInit is reconstructed (RTTI daObjKumo_c, OBJ_KUMO
+ * registry). Retail does not store that spelling. Historical alias
+ * Cloud_Spawn.
+ *
+ * FUNCTION ORDER IS DELIBERATELY THE REVERSE OF THE ROM'S. mwccarm 2004/b56
+ * emits one .text section per function in the REVERSE of source order, so
+ * the highest-address ROM function is written FIRST here. Do not reorder.
+ *
+ * UpdateModelMatrix is a coined name (not a vtable slot; the ROM records
+ * none): yaw rotation plus position >> 3.
+ *
+ * What stays: g_profile_OBJ_KUMO lives outside this TU (S14).
+ * What stays: inline destructor (out-of-line emits D0 before D1).
+ * What stays: data_ov039_021118e0 is this TU's own load-count int, kept as a
+ *   plain definition below; gOV039ObjKumoModelFile is the model handle the
+ *   compiler constructs at load (file ID 1141), so it is a ModelFile
+ *   object, not an extern array.
+ *   data_ov039_021118f8 pads the .bss claim to the section end; see the
+ *   definition below for the measurement.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_kumo_AssetId { ASSET_OBJ_KUMO_BMD = 0x0475 };
+
+#include "daObjKumo_c.h"
+#include "SharedFilePtr.h"
+#include "math/CalcLib.h"
+#include "math/MtxStack.h"
+
+extern ModelFile gOV039ObjKumoModelFile;
+extern int data_ov039_021118e0;
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* Every instruction the cartridge has here falls out of the one `new`.
+   0x02111380 loads 0x124 -- the class's own size -- into the header's inline
+   operator new; the implicit ctor calls dActor_c's C2, stores this class's
+   vptr, then dExtSimpleModel_c's C1 at 0xd4. The null check is the one `new` itself
+   emits. */
+daObjKumo_c *daObjKumo_c_classInit(void) {
+    return new daObjKumo_c();
+}
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+int daObjKumo_c::InitResources() {
+    BMD_File *f = dExtSimpleModel_c::LoadFile(gOV039ObjKumoModelFile);
+    mModel.SetFile(f, 1, 2);
+    UpdateModelMatrix();
+    data_ov039_021118e0++;
+    return 1;
+}
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+int daObjKumo_c::Behavior() {
+    int d = Vec3_Dist(&mCamSpacePos, &mPos);
+    int rank = 1;
+    int polyID = 2;
+    dActor_c *actor = FindWithActorID(0x13a, 0);
+    while (actor) {
+        if (actor != this) {
+            int d2 = Vec3_Dist(&mCamSpacePos, &actor->mPos);
+            if (d > d2)
+                rank++;
+        }
+        actor = FindWithActorID(0x13a, actor);
+    }
+    polyID += rank;
+    mModel.SetPolygonID(polyID & 0xff);
+    return 1;
+}
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+int daObjKumo_c::Render() {
+    mModel.Render(0);
+    return 1;
+}
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+int daObjKumo_c::CleanupResources() {
+    gOV039ObjKumoModelFile.Release();
+    return 1;
+}
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+void daObjKumo_c::UpdateModelMatrix() {
+    Matrix4x3_FromRotationY(&mModel.mat4x3, mAngle.y);
+    mModel.mat4x3.t.x = mPos.x >> 3;
+    mModel.mat4x3.t.y = mPos.y >> 3;
+    mModel.mat4x3.t.z = mPos.z >> 3;
+}
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* NOT WRITTEN HERE ON PURPOSE. The inline `~daObjKumo_c() {}` in the header is
+   the whole source of both variants: from an inline body mwcc emits D1 and
+   then D0 -- the cartridge's own order -- and no D2. Writing the body out of
+   line here instead flips them to D0-before-D1 and the isolation step rejects
+   the object.
+
+   Their bodies are one vptr store, then mModel destroyed, then ~dActor_c --
+   the direct-base chain the RTTI states. D0's trailing deallocation is the
+   inline `operator delete` it inherits, which is why nothing here names a
+   heap. */
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* The load-count InitResources bumps, then the model file handle. Defining
+ * the handle here lets the compiler emit __sinit_d_a_obj_kumo.cpp: it
+ * constructs the handle with file ID 1141 and registers its destructor,
+ * exactly the two calls the retired handwritten sinit transcribed. */
+int data_ov039_021118e0;
+ModelFile gOV039ObjKumoModelFile(ASSET_OBJ_KUMO_BMD);
+
+/* Trailing .bss the module reserves but no relocation names. MEASURED: the
+ * overlay header keeps 0x20 .bss bytes (0x021118e0..0x02111900) while the
+ * counter (4), the handle (8) and the compiler's destructor record (0xc)
+ * cover only 0x18; no relocation in the module references 0x021118f8, so
+ * the 8 bytes carry no recoverable name or type. dsd sizes a trailing
+ * symbol to the section end and the intact-object isolate refuses a claim
+ * the emissions do not tile, so the retail TU necessarily emitted these 8
+ * bytes from an anonymous global of its own. This word pair reproduces
+ * that layout and nothing else. */
+int data_ov039_021118f8[2];

@@ -1,0 +1,53 @@
+# Pre-existing layout violations that tools/layout_check.py tolerates, by check and key.
+# Modelled on config/rombuild-exclude.txt: the gate is real for anything NEW, and the
+# debt already in the tree is written down instead of silently allowed.
+#
+# Format:  <check-code> <key>
+# Lines starting with '#' are comments. This list should only ever shrink.
+
+# --- L2: one symbol, two source files --------------------------------------------
+# Fallout from the .c -> .cpp promotion passes: the old file was never removed. It is
+# not cosmetic. srcpath resolves a symbol .c-before-.cpp, so the .c SHADOWS the .cpp
+# for every tool that asks where a symbol lives, including enroll.
+#
+# _ZN18daObjBkBillboard_c8BehaviorEv is the case that shows why this matters. Its .c is a
+# `// NONMATCHING` draft and its .cpp is not marked as one, but neither is enrolled --
+# because enroll resolves the symbol to the .c, sees the NONMATCHING hatch, and skips
+# the symbol without ever considering the .cpp. A real match sitting in that .cpp would
+# be invisible. (Whether it matches is untested here: match.py could not resolve the
+# ov015 overlay base address, so this is an open question, not a known loss.)
+#
+# The other five have the .c enrolled and building, with an unenrolled .cpp duplicate
+# alongside. Clearing these means deciding per symbol which file is real and deleting
+# the other, which is a separate PR with its own verification -- not a layout change.
+L2 _ZN18daObjBkBillboard_c8BehaviorEv
+L2 _ZN16daObjCtMecha08_c8BehaviorEv
+L2 _ZN10dScStage_c7PS_InitEv
+L2 func_ov065_02116364
+L2 func_ov084_021298d0
+L2 func_ov084_0212d564
+
+# --- L3: module-wide data TU ------------------------------------------------------
+# The file carries the module base in its stem, but srcpath._UNNAMED_RE recognises
+# only func/FUN/__sinit as address-named, so a data_ stem still reads as a name to
+# L3. Teaching the pattern about data_ is a tools change; this waiver is the
+# non-tools route until then. Splitting the TU per run would defeat the one-TU
+# shape the job requires.
+# --- L3: module data TUs in an overlay address bucket -----------------------------
+# srcpath's address-stem pattern is ^(?:func|FUN|__sinit)_..., so a data_<module>
+# stem answers "not an address name" whichever bucket holds it. These TUs hold the
+# code-free #5594 groups that had no source consumer: each is one module data TU
+# whose plain arrays the module's delinks.txt claims at the cartridge addresses.
+# Naming a file after one interior row would split a run across TUs, and src/data/
+# is the retracted one-symbol campaign's shape. Teaching _UNNAMED_RE about data_ is
+# a tools change; this waiver is the non-tools route until then.
+
+# ov009/029/034/036/043: the remaining code-free #5594 groups, one array
+# per contiguous free run; the delinks map claims each run at its cartridge
+# addresses.
+
+# --- L3: address-named data in src/unnamed/<mod>/ --------------------------------
+# srcpath's address-name regex covers func_/FUN_/__sinit only, so a data shard whose
+# name is its address reads as "carries a name" to the bucket check. Same shape main
+# already banked for the retired src/unnamed/ov007/data_ov007_02103240.c.
+L3 src/unnamed/ov007/data_ov007_0210324c.c

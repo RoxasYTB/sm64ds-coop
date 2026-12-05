@@ -1,0 +1,131 @@
+//cpp
+/* Production translation unit for ov032/daObjTdWater_c, hand-curated.
+ * 7 function(s), .text 0x02112698..0x021128f0.
+ *
+ * Huge water plane (profile HUGE_WATER / TD_WATER 107). ov032 also has
+ * HUGE_COVER(106) / daObjTdFuta_c. RTTI ov032:0x02113960 names
+ * daObjTdWater_c; g_profile_TD_WATER is at 0x02113980.
+ *
+ * WHAT THE CARTRIDGE PROVES ABOUT THE NAME AND THE SHAPE:
+ *   _ZTS  ov032 0x0211396c  "14daObjTdWater_c"
+ *   _ZTI  ov032 0x02113960  __si_class_type_info; +8 -> _ZTI10dBgActor_c
+ *                           (ov002 0x021089ec), so the DIRECT base is
+ *                           dBgActor_c and nothing else.
+ *   _ZTV  ov032 0x021139a4  the ADDRESS POINT itself.
+ *   size  0x334             the factory's own literal.
+ *
+ * FUNCTION ORDER IS DELIBERATELY THE REVERSE OF THE ROM'S -- mwccarm 2004/b56
+ * emits one .text section per function in the REVERSE of source order, so the
+ * highest-address ROM function is written FIRST here. Do not reorder. The
+ * inline destructor in include/daObjTdWater_c.h emits the retail D1/D0 pair
+ * first and emits no D2 body.
+ *
+ * What stays:
+ * - data_ov032_02113afc / 02113af4 BMD / KCL handles live here; the BTA /
+ *   CLPS stage data is in d_s_map_ov032.c.
+ * - S14: g_profile_TD_WATER stays outside the licensed .text.
+ * - no daPly_c.h / dCamera_c.h.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_td_water_AssetId { ASSET_TD_OBJ_WATER_BMD = 0x06b7, ASSET_TD_OBJ_WATER_KCL = 0x06b8 };
+
+#include "common.h"
+#include "daObjTdWater_c.h"
+#include "SharedFilePtr.h"
+#include "dBgW.h"
+#include "dBgW_Kc.h"
+#include "Event.h"
+
+#include "private/BTA_File.h"
+#include "SpawnInfo.h"
+
+struct KCL_File;
+
+extern ModelFile data_ov032_02113afc; /* the water model's BMD */
+extern ClsnFile data_ov032_02113af4;  /* the collision KCL */
+
+/* Stage data owned by d_s_map_ov032.c: the water's texture animation and
+   its collision properties. */
+extern BTA_File data_ov032_02112f64;
+extern CLPS_Block data_ov032_02112fb8;
+
+/* -------------------------------------------------------------------------- */
+/* -------------------------------------------------------------------------- */
+/* Reconstructed source-style name. Historical alias: HugeWater_Spawn.
+ *
+ * Every instruction the cartridge has here falls out of the one `new`.
+ * 0x021128bc loads 820 = 0x334 -- the class's own size -- into the header's
+ * inline operator new; dBgActor_c's C2, the derived vptr store, and
+ * dExtAnmTexSRT_c at 0x320 are the implicit constructor. The null check
+ * is the one `new` itself emits. */
+daObjTdWater_c *daObjTdWater_c_classInit(void) {
+    return new daObjTdWater_c();
+}
+
+s32 daObjTdWater_c::InitResources() {
+    mModel.SetFile(dExtSimpleModel_c::LoadFile(data_ov032_02113afc), 1, 0x14);
+
+    /* The BMD the SharedFilePtr is holding: the ROM re-reads it out of the
+       descriptor rather than reusing LoadFile's return value. */
+    dExtAnmTexSRT_c::Prepare(*(BMD_File *)data_ov032_02113afc.filePtr, data_ov032_02112f64);
+    mTextureTransformer.SetFile(data_ov032_02112f64, 0, 0x1000, 0);
+
+    UpdateModelPosAndRotY();
+    UpdateClsnPosAndRot();
+
+    KCL_File *kcl = dBgW_Kc::LoadFile(data_ov032_02113af4);
+    mMeshCollider.SetFile(kcl, mClsnMat, 0x1000, mAngle.y, data_ov032_02112fb8);
+    mMeshCollider.Enable(this);
+
+    /* The water only survives the spawn while the level's event bit 0xe is
+       clear -- returning 0 makes fBase_c drop the actor on the spot. */
+    return Event::GetBit(0xe) == 0;
+}
+
+s32 daObjTdWater_c::Behavior() {
+    mTextureTransformer.speed = 0x1000;
+    mTextureTransformer.Advance();
+
+    UpdateModelPosAndRotY();
+    UpdateClsnPosAndRot();
+    return 1;
+}
+
+s32 daObjTdWater_c::Render() {
+    mTextureTransformer.Update(mModel.data);
+    mModel.Render(0);
+    return 1;
+}
+
+s32 daObjTdWater_c::CleanupResources() {
+    if (mMeshCollider.IsEnabled())
+        mMeshCollider.Disable();
+
+    data_ov032_02113afc.Release();
+    data_ov032_02113af4.Release();
+    return 1;
+}
+
+/* NOT WRITTEN HERE ON PURPOSE. The inline `~daObjTdWater_c() {}` in the
+   header is the whole source of both variants: from an inline body mwcc emits
+   D1 and then D0 -- the cartridge's own order -- and no leaf D2. Writing the
+   body out of line here instead flips them to D0-before-D1 and the isolation
+   step rejects the object.
+ */
+
+/* File-scope objects, in __sinit_d_a_obj_td_water.cpp construction order:
+ * the ModelFile, then the ClsnFile. */
+ModelFile data_ov032_02113afc(ASSET_TD_OBJ_WATER_BMD);
+ClsnFile data_ov032_02113af4(ASSET_TD_OBJ_WATER_KCL);
+
+extern "C" {
+u32 data_ov032_02113b1c[1];
+}
+
+extern "C" SpawnInfo<daObjTdWater_c> g_profile_TD_WATER = {
+    daObjTdWater_c_classInit, 107, 269, 0x00000000, 0x00064000, 0x00258000, 0x01f40000, 0x00050000};
+
+#pragma explicit_zero_data on
+extern "C" u32 data_ov032_02113a24[7] = {0, 0, 0, 0, 0, 0, 0};
+#pragma explicit_zero_data off

@@ -1,0 +1,129 @@
+/* Started life AUTO-GENERATED from matched-function evidence by
+ * tools/gen_header.py; the field names below have since been recovered from
+ * the bodies. Offsets/widths are observed, not guessed. Gaps are explicit
+ * padding. Renaming cannot change codegen.
+ *
+ * THE BUTTERFLY PUZZLE. Actor 0x150. One butterfly with param1 bits 0xc0
+ * clear is the "spawner": State4 spawns three more of actor
+ * 0x150 with a kind in bits 0xc0, one of which is kind 1. The kind-1
+ * butterfly is the one State6 turns into actor 0x114 when it
+ * has been chased long enough; the others fold their scale to 0 and switch
+ * to the still model.
+ *
+ * mState IS A DISPATCH INDEX, NOT A MOOD. daBtfly_c::Behavior reads it, looks
+ * data_ov100_02148628[mState] up as a pointer-to-member-function and calls
+ * it, so State0 through State7 -- all of them inside this
+ * class's own address range, between _ZN9daBtfly_cD0Ev and
+ * _ZN9daBtfly_c16CleanupResourcesEv -- is one of its states. Those eight are
+ * where most of the names below come from; each of them writes mState and
+ * zeroes mStateTimer to move on.
+ *
+ * 0x080..0x0a8 IS dActor_c's OWN LAYOUT, not this class's; real inheritance
+ * now supplies those fields directly. This class writes 0x0a4/0x0a8/0x0ac as
+ * an (x, vert, z) velocity triple, through dActor_c's mSpeed.x, mSpeed.y and
+ * mSpeed.z.
+ *
+ * Provenance table: notes/butterfly-tornado-provenance.md. */
+#ifndef DABTFLY_C_H
+#define DABTFLY_C_H
+#include "types.h"
+#include "dExtAnmModel_c.h"
+#include "dExtSimpleModel_c.h"
+#include "dExtShadowModel_c.h"
+#include "dBgCh_Actr.h"
+#include "dCcAcPos_c.h"
+#include "dActor_c.h"
+
+struct daBtfly_c : dActor_c {
+    /* The ROM leaves the usual derived-actor word between dActor_c and the
+       first owned subobject. */
+    /* dExtAnmModel_c member, named by _ZN14dExtAnmModel_cD1Ev at +0xd4 -- a relocation the ROM build
+       checks. D1 and not D2, so it is this type and not an inlined base. The marker's pad
+       stopped short of the object, so the member also takes over unk_0f0 (+0x1c = mat4x3),
+       mAnimation (+0x50 = the dExtFrameCtrl_c base), which the header declared separately inside
+       it. */
+    dExtAnmModel_c mAnmModel; /* 0x0d4 */
+    /* dExtSimpleModel_c member, named by _ZN17dExtSimpleModel_cD1Ev at +0x138 -- a relocation the ROM build checks.
+       D1 and not D2, so it is this type and not an inlined base. The marker's pad stopped
+       short of the object, so the member also takes over unk_154 (+0x1c = mat4x3), which
+       the header declared separately inside it. */
+    dExtSimpleModel_c mModel; /* 0x138 */
+    /* dExtShadowModel_c member, named by the class's own destructor calling
+       dExtShadowModel_c's D1 at +0x188 -- a relocation the ROM build
+       checks. Was a u8 marker. [_ZN9daBtfly_cD0Ev, now in src/game/actors/d_a_btfly.cpp] */
+    dExtShadowModel_c mShadowModel1;            /* 0x188 */
+    /* dExtShadowModel_c member, named by the class's own destructor calling
+       dExtShadowModel_c's D1 at +0x1b0 -- a relocation the ROM build
+       checks. Was a u8 marker. [_ZN9daBtfly_cD0Ev, now in src/game/actors/d_a_btfly.cpp] */
+    dExtShadowModel_c mShadowModel2;            /* 0x1b0 */
+    /* dBgCh_Actr member, named by the class's own destructor calling
+       dBgCh_Actr's D1 at +0x1d8 -- a relocation the ROM build
+       checks. Was a u8 marker. [_ZN9daBtfly_cD0Ev, now in src/game/actors/d_a_btfly.cpp] */
+    dBgCh_Actr mWithMeshClsn;            /* 0x1d8 */
+    /* dCcAcPos_c member. The cartridge's own ~daBtfly_c calls _ZN10dCcAcPos_cD1Ev at
+       +0x394 (D0/D1), a relocation the ROM build checks; recovered by
+       tools/dtor_members.py. D1 and not D2, so it is this type and not an inlined base. */
+    dCcAcPos_c mdCcAcPos_c;            /* 0x394 */
+    /* The position InitResources copies out of mPos before anything moves.
+       State3 and State2 snap mPos back to it, and State5 takes the horizontal
+       angle from mPos to it as the heading to fly home on. */
+    Vector3 mHomePos;       /* 0x3d4 */
+    s32 mScale;             /* 0x3e0 -- the single fix12 scale Behavior copies
+                                 into each axis of dActor_c::mScale. InitResources
+                                 sets 0x1000; State6 winds it from
+                                 0 up to 0x800 in 0x40 steps, or drops it to 0
+                                 for a butterfly that is not kind 1;
+                                 State7 adds a sine-table wobble
+                                 driven by mFlutterPhase. */
+    s32 mState;             /* 0x3e4 -- index into the pointer-to-member table
+                                 data_ov100_02148628 that Behavior dispatches
+                                 through; see the header comment. 4 is the
+                                 inert state -- Behavior skips the matrix work
+                                 and Render draws nothing. */
+    s32 mStateTimer;        /* 0x3e8 -- frames in the current state. Seeded to a
+                                 random 0..99 by InitResources, then zeroed by
+                                 every state that hands over; states compare it
+                                 against 0x14, 0x3c, 0x6e, 0x78, 0x9d and 100. */
+    s16 mWanderAngle;       /* 0x3ec -- a random heading State4
+                                 rolls at spawn; after 0x3c frames
+                                 State5 steers mPrevAngle.y toward
+                                 it instead of toward home. */
+    u16 mFlutterPhase;      /* 0x3ee -- a phase angle State7
+                                 advances by 0x2710 or 0xfa0 a frame and feeds
+                                 to the sine table to pump mScale. Zeroed by
+                                 State6. */
+    u8  mKind;              /* 0x3f0 -- 0 for the spawner, 1..3 for the three
+                                 butterflies State4 spawns from
+                                 param1 bits 0xc0. Only kind 1 becomes actor
+                                 0x114 in State6; Behavior skips
+                                 all movement while this is 0. */
+    u8 mUseAnimModel;       /* 0x3f1 -- 1: draw mAnmModel with mShadowModel1
+                                 and advance the animation. 0: draw mModel with
+                                 mShadowModel2 and do not. Set by
+                                 InitResources, cleared by
+                                 State6. */
+#ifdef __cplusplus
+    /* methods */
+    virtual ~daBtfly_c();
+    virtual int InitResources();
+    virtual int CleanupResources();                  /* slot  3 */
+    virtual int Behavior();
+    virtual int Render();
+    virtual void OnPendingDestroy();                 /* slot 12 -- empty body in the ROM */
+
+    /* ROM-proven member-function table order. The original descriptive names
+       are not present in the image, so preserve the evidenced state indices. */
+    void State0();
+    void State1();
+    void State2();
+    void State3();
+    void State4();
+    void State5();
+    void State6();
+    void State7();
+#endif
+};
+
+typedef char Butterfly_size_must_be_0x3f4[sizeof(struct daBtfly_c) == 0x3f4 ? 1 : -1];
+
+#endif

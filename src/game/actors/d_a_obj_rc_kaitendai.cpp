@@ -1,0 +1,64 @@
+//cpp
+/**
+ * Rainbow Ride's spinning disc.
+ *
+ * No fields. InitResources / CleanupResources hand this overlay's
+ * model and collision files to daObjKaitendai_c's shared ov002
+ * helpers. Start angle is data_ov036_02113b18, or
+ * data_ov036_02113b1c when param1's low byte is 1.
+ *
+ * daObjRc_Kaitendai_c_classInit is reconstructed (RTTI
+ * daObjRc_Kaitendai_c, RC_KAITEN registry). Retail does not store
+ * that spelling.
+ *
+ * Notes:
+ * - The two start-angle slots 02113b18 / 02113b1c and the CLPS block
+ *   02112bc8 are defined here.
+ * - g_profile_RC_KAITEN lives outside this TU.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_a_obj_rc_kaitendai_AssetId { ASSET_RC_KAITEN_BMD = 0x06a7, ASSET_RC_KAITEN_KCL = 0x06a8 };
+
+#include "daObjRc_Kaitendai_c.h"
+#include "SharedFilePtr.h"
+
+#include "ResourceDescriptor.h"
+
+/* The spinning disc's floor and wall pair. */
+extern CLPS_Block data_ov036_02112bc8;
+
+/* Start angles: the ordinary disc, and the variant param1's low byte selects.
+   Retail gives each one a 4-byte data slot; the tail halfword is zero. */
+s16 data_ov036_02113b18[2] = {0x138};
+s16 data_ov036_02113b1c[2] = {-0x270};
+
+extern ResourceDescriptor data_ov036_02113b2c;
+
+daObjRc_Kaitendai_c *daObjRc_Kaitendai_c_classInit() {
+    return new daObjRc_Kaitendai_c();
+}
+
+s32 daObjRc_Kaitendai_c::InitResources() {
+    s16 angle = data_ov036_02113b18[0];
+    if ((param1 & 0xff) == 1)
+        angle = data_ov036_02113b1c[0];
+    return InitResourcesFrom(&data_ov036_02113b2c, angle);
+}
+
+s32 daObjRc_Kaitendai_c::CleanupResources() {
+    return CleanupResourcesFrom(&data_ov036_02113b2c);
+}
+
+/* The two resource handles (model file 0x6a7, collision file 0x6a8), in the
+ * retail initializer's construction order: mwcc emits
+ * __sinit_d_a_obj_rc_kaitendai.cpp from these definitions. No function
+ * uses them directly; the descriptor data_ov036_02113b2c points at them. */
+ModelFile gRcKaitenModelFile(ASSET_RC_KAITEN_BMD);
+ClsnFile gRcKaitenCollisionFile(ASSET_RC_KAITEN_KCL);
+
+ResourceDescriptor data_ov036_02113b2c = {
+    &gRcKaitenModelFile,
+    &gRcKaitenCollisionFile,
+    &data_ov036_02112bc8,
+};

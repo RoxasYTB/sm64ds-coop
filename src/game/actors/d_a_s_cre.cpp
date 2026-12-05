@@ -1,0 +1,35 @@
+//cpp
+/**
+ * Star-create trigger.
+ *
+ * One shot: if the closest player is strictly within 100 units, spawn
+ * the star at this position. Then mark this trigger for removal either
+ * way.
+ *
+ * daSCre_c_classInit is reconstructed (RTTI daSCre_c, STAR_CREATE
+ * registry). Retail does not store that spelling.
+ *
+ */
+
+#include "daSCre_c.h"
+
+enum {
+    kPlayerRange = 0x64000, /* 100.0 */
+    kStarActorId = 0xb2,
+    kStarIndexMask = 15,
+    kStarSpawnStyle = 0x40
+};
+
+daSCre_c *daSCre_c_classInit(void) {
+    return new daSCre_c;
+}
+
+s32 daSCre_c::Behavior()
+{
+    if (DistToCPlayer() < kPlayerRange) {
+        Spawn(kStarActorId, (param1 & kStarIndexMask) | kStarSpawnStyle, mPos, 0, mAreaId,
+              -1); /* no rot, no death-table id */
+    }
+    MarkForDestruction();
+    return 1;
+}

@@ -1,0 +1,83 @@
+#ifndef DCCAC_C_H
+#define DCCAC_C_H
+
+#include "types.h"
+#include "dCc_c.h"
+
+/* A cylinder attached to an dActor_c, vtable _ZTV7dCcAc_c at
+ * 0x0208e6d4.
+ *
+ * VTABLE, 4 slots, read out of the ROM:
+ *
+ *   slot 0  0x020149a4  ~dCcAc_c (D1)
+ *   slot 1  0x02014978  ~dCcAc_c (D0)
+ *   slot 2  0x02014948  GetPos()      - `ldr r0,[r0,#0x30]' then + 0x5c
+ *   slot 3  0x0201493c  GetOwnerID()  - `ldr r0,[r0,#0x30]; ldr r0,[r0,#4]'
+ *
+ * Derives from dCc_c: its typeinfo at 0x0208e698 is the 12-byte
+ * __si_class_type_info kind whose base pointer resolves to dCc_c, and the
+ * ROM names this class dCcAc_c. C2 confirms it -- it calls dCc_c's C2,
+ * stores this vtable, then nulls the owner.
+ *
+ * THE DESTRUCTOR IS DECLARED FIRST AND D1 IS A REAL METHOD -- see
+ * include/dExtModel_c.h for the key-function rule and the objisolate exemption
+ * to it. One ~dCcAc_c() in src/engine/collision/d_cc_ac.cpp emits the ROM's
+ * D2, D0 and D1 copies.
+ *
+ * LAYOUT: the base is 0x30 and owner sits at 0x30, so the object is 0x34 --
+ * which is where dCcAcPos_c starts its own field.
+ *
+ * BOTH VIRTUALS READ THROUGH owner. GetOwnerID loads owner->uniqueID at
+ * dActor_c + 4, the same offset dBgW uses. GetPos does NOT return a
+ * field of this object at all: it returns the owner's position at dActor_c +
+ * 0x5c, so a moving cylinder tracks its dActor_c rather than storing a copy.
+ */
+
+#ifdef __cplusplus
+
+
+struct dActor_c;
+
+struct dCcAc_c : dCc_c {
+    dActor_c *owner;           /* 0x30 - nulled by C2 */
+
+    /* --- vtable, in ROM order. Do not reorder. --- */
+    virtual ~dCcAc_c();      /* slots 0 (D1), 1 (D0) */
+    virtual Vector3 &GetPos();          /* slot 2 - the owner's pos, not ours */
+    virtual u32 GetOwnerID();           /* slot 3 - owner->uniqueID */
+
+    /* DECLARED, defined out of line in src/engine/collision/d_cc_ac.cpp --
+     * one dCcAc_c() emits the ROM's C1 and C2 copies; the init list nulls
+     * owner, which is the only store past the vptr the ROM makes. */
+    dCcAc_c();
+
+    /* --- non-virtual --- */
+    void Init(dActor_c *actor, fx32 radius, fx32 height, u32 flags, u32 vulnFlags);
+};
+
+typedef char dCcAc_c_size_must_be_0x34[
+    sizeof(dCcAc_c) == 0x34 ? 1 : -1];
+
+#else
+
+struct dCcAc_c {
+    struct dCc_c base; /* 0x00 */
+    struct dActor_c *owner;      /* 0x30 */
+};
+
+/* In C the tag alone is not a type name, so an owner header that embeds a
+   dCcAc_c BY VALUE -- which the cartridge's own destructors prove several do,
+   see tools/dtor_members.py -- cannot spell the member without this. The
+   definition and the typedef have to travel together: with the definition and no
+   typedef the embed gets `undefined identifier', and then the owner's size assert
+   gets `illegal constant expression' on top of it. */
+typedef struct dCcAc_c dCcAc_c;
+
+/* The C view substitutes for the C++ class only while it is the SAME SIZE. Once
+   an owner embeds one by value the two branches lay that owner out differently if
+   they ever disagree, and nothing else in the build compares them. */
+typedef char dCcAc_c_size_must_be_0x34[sizeof(struct dCcAc_c) == 0x34 ? 1 : -1];
+
+#endif /* __cplusplus */
+
+#endif /* DCCAC_C_H */

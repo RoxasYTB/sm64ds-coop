@@ -1,0 +1,538 @@
+//cpp
+/* ov006/dScMgJump2_c -- the second jump minigame, 30 functions
+ * (.text 0x020eebe8..0x020efc0c), ending with the factory
+ * dScMgJump2_c_classInit and the Jump2Popup constructor it registers.
+ *
+ * Functions run in REVERSE of ROM order (highest address first); do not
+ * reorder. The legacy file for State_Play had
+ * `#pragma opt_propagation off`; it is not needed, and carried here it
+ * would apply to every function in the file.
+ *
+ * leftovers:
+ *   - Jump2Popup_InitPool, ..ef05c, ..eeff0, ..eef90, ..eef58 and ..ef2b8
+ *     stay free: none takes the object (they walk the element list globals
+ *     or program the light registers), so a receiver exists only to be
+ *     passed, not used. Jump2Popup's empty constructor and destructor
+ *     are also dScMgTrampoline2_c's: its hand-built factory and array
+ *     cleanup register them by their mangled names.
+ *   - The func_ov006_020cNNN and func_ov004_* externs are foreign callees
+ *     (the board objects' TUs and the minigame base), not this TU's own.
+ */
+
+/* Runtime asset handles resolved through the overlay 0 file table. */
+enum d_s_mg_jump2_AssetId {
+    ASSET_D_2D_MG_JUMP_NCL_BIN = 0x00d1,
+    ASSET_JUMP_BACK01_BMD = 0x0203,
+    ASSET_JUMP_BACK02_BMD = 0x0204
+};
+
+#include "dScMgJump2_c.h"
+#include "nitro/hw/registers.h"
+#include "nitro/gx/g3imm_cmd.h"
+#include "nitro/gx/g3imm_light.h"
+#include "dExtSimpleModel_c.h"
+#include "SharedFilePtr.h"
+#include "types.h"
+#include "decl_common.h"
+#include "Vector2.h"
+#include "Particle__System.h"
+#include "math/Approach.h"
+#include "math/CalcLib.h"
+#include "math/MtxStack.h"
+#include "nitro/gx/gx_load.h"
+#include "nitro/gx/g3x.h"
+#include "nitro/fx/fx_cp.h"
+#include "nitro/gx/gx_bgcnt.h"
+#include "SpawnInfo.h"
+
+typedef void (dScMgJump2_c::*dScMgJump2_cState)();
+
+/* File-scope objects at the end of this file construct the two model
+ * handles (files 0x203 and 0x204). mwcc emits __sinit_d_s_mg_jump2.cpp
+ * from those definitions. */
+
+extern ModelFile gOV006JumpBack01ModelFile; /* model file 0x203 */
+extern ModelFile sJump2Back02ModelFile;     /* model file 0x204 */
+
+extern "C" {
+extern struct Jump2PopupLink *sJump2PopupList;
+extern int sJump2PopupCount;
+extern struct Jump2Popup *sJump2Popups;
+extern SharedFilePtr *sJump2BackFile;
+void Mg_CommitRecords(void);
+int GetGameLanguage(void);
+struct OamAttr;
+struct Matrix2x2;
+void DrawOamSprite(OamAttr *attr, int x, int y, Matrix2x2 *mtx);
+void RenderOamMainScreen(OamAttr *a0, int a1, int a2, int a3, int a4);
+extern void Mg_SubmitScore(int);
+extern void Mg_SetSharedState(int);
+extern int sJumpComboCount;
+extern int sHeyhoUnsettledCount;
+extern int sHeyhoCount;
+extern int sJump3DMariosLeft;
+extern void *LoadFile(int handle);
+extern void DecompressLZ16(void *src, void *dst);
+
+/* Per-language NCG handles, in GetGameLanguage order. */
+int sJump2NcgByLanguage[5] = {208, 210, 205, 206, 207};
+extern OamAttr *sMgTextSpritesEnglish[];
+extern OamAttr *sMgTextSpritesSpanish[];
+extern OamAttr *sMgTextSpritesFrench[];
+extern OamAttr *sMgTextSpritesGerman[];
+extern OamAttr *sMgTextSpritesItalian[];
+OamAttr **sJump2TextSpritesByLanguage[] = {sMgTextSpritesEnglish, sMgTextSpritesSpanish,
+                                           sMgTextSpritesFrench, sMgTextSpritesGerman,
+                                           sMgTextSpritesItalian};
+extern int Mg_GetTopScreenYOffset(void);
+extern int Jump3D_InitPool(void *base, int count);
+extern u8 gMainScreenLayers;
+extern s16 data_02082614[];
+}
+void Jump2Popup_UpdateAll(void);
+extern int Jump3D_AllIdle(void);
+extern int Heyho_AllIdle(void);
+extern void Heyho_SeparateAll(void);
+extern void Jump3D_UpdateAll(void);
+extern void Heyho_SettleAll(void);
+extern void Jump3D_SetTuning(int a);
+extern void Jump3D_StartRoundLayout(void);
+extern void Jump3D_SetLowGravity(void);
+extern void Heyho_ReactAll(void);
+extern int Heyho_InitPool(Heyho *ptr, int n);
+
+/* Empty and out of line: mPopups' element constructor, which the factory
+ * below registers with __cxa_vec_ctor (dScMgTrampoline2_c's factory reuses
+ * it). Written above the factory because this TU emits .text in reverse
+ * source order, and the ROM has it directly after the factory. */
+Jump2Popup::Jump2Popup() {}
+
+/* Reconstructed source-style name. `new dScMgJump2_c` reproduces it: the
+ * inline dScMgD3DBase_c constructor (dScMgBase_c's C2, its vtable,
+ * mDrawSubScreen, the empty loop over the two cameras, mParticle), then
+ * this class's vtable and mPlayers, mHeyhos, mPopups and mModel.
+ * Historical alias: dScMgJump2_c_Spawn. */
+dScMgJump2_c *dScMgJump2_c_classInit() {
+    return new dScMgJump2_c;
+}
+
+/* The MG_JUMP2 profile. It shares one .data run (0x0213cc74..0x0213cca4)
+ * with the {fn, 0} member-pointer constants the state functions below emit
+ * for each `mState = &dScMgJump2_c::State_*`. */
+BaseSpawnInfo<dScMgJump2_c> g_profile_MG_JUMP2 = {
+    dScMgJump2_c_classInit,
+    0x175,
+    0x175,
+};
+
+/* Slot 18: resets the round and arms the start countdown. */
+void dScMgJump2_c::StartRound(int /* arg */) {
+    Jump3D_DisableInput();
+    Jump3D_Arrange(0, 0);
+    sHeyhoCount = 3;
+    Heyho_SpawnAll(0, 0);
+    Jump2Popup_ClearAll();
+    BeginIntro();
+}
+
+/* Slot 19. */
+int dScMgJump2_c::CanEndState(int /* mode */) {
+    Puff_ClearAll(0, 0);
+    return 1;
+}
+
+/* Slot 0. */
+s32 dScMgJump2_c::InitResources() {
+    void *tiles, *palette;
+    s32 fov;
+    void *bmdFile;
+
+    tiles = LoadFile(sJump2NcgByLanguage[GetGameLanguage()]);
+    palette = LoadFile(ASSET_D_2D_MG_JUMP_NCL_BIN);
+    DecompressLZ16(tiles, G2_GetOBJCharPtr());
+    GX_LoadOBJPltt(palette, 0, 0x80);
+    Deallocate(tiles);
+    Deallocate(palette);
+
+    gMainScreenLayers = DISPLAY_LAYER_BG0 | DISPLAY_LAYER_OBJ;
+    G3X_SetFog(false, 0, 2, 0x1000);
+    InitialiseVramGlobals();
+    G2_SetBG0Priority(1);
+    fov = FX_Div(0xc0000, data_02082614[0]);
+
+    this->mCameras[0].mLookAt.x = 0;
+    this->mCameras[0].mLookAt.y = -0x64000;
+    this->mCameras[0].mLookAt.z = 0;
+    this->mCameras[0].mPos.x = 0;
+    this->mCameras[0].mPos.y = 0;
+    this->mCameras[0].mPos.z = fov;
+    this->mCameras[0].mFovAngle = 0x800;
+    Camera_UpdateMatrices(&mCameras[0]);
+
+    this->mCameras[1].mLookAt.x = 0;
+    this->mCameras[1].mLookAt.y = 0x82000;
+    this->mCameras[1].mLookAt.z = 0;
+    this->mCameras[1].mPos.x = 0;
+    this->mCameras[1].mPos.y = 0;
+    this->mCameras[1].mPos.z = fov;
+    this->mCameras[1].mFovAngle = 0x800;
+    Camera_UpdateMatrices(&mCameras[1]);
+
+    if (Heyho_InitPool(mHeyhos, 6) == 0)
+        return 0;
+
+    Jump2Popup_InitPool((int)mPopups, 0x10);
+
+    sHeyhoScorePopups = 1;
+    if (Jump3D_InitPool(mPlayers, 3) == 0)
+        return 0;
+
+    sJump2BackFile = &sJump2Back02ModelFile;
+    bmdFile = dExtSimpleModel_c::LoadFile(sJump2Back02ModelFile);
+
+    if (mModel.SetFile((BMD_File *)bmdFile, 1, -1) == 0) {
+        Matrix4x3_FromTranslation(&gScratchMtx, 0, 0, 0);
+        mModel.mat4x3 = gScratchMtx;
+        return 0;
+    }
+
+    Mg_SetTopScreenYOffset(0x10);
+    StartRound(-1);
+    return 1;
+}
+
+/* The state functions: five run through mState (see the header's
+ * state-machine note); the other three are the transitions that install
+ * one and arm mStateTimer. mTextureOffsetT accumulates
+ * mTextureScrollRate >> 12 each tick and wraps at 0x1000.
+ *
+ * This one arms the countdown and installs the next state. */
+void dScMgJump2_c::BeginIntro() {
+    mStateTimer = 120;
+    mTextureOffsetT = 0;
+    mTextureScrollRate = 0x4000;
+    mState = &dScMgJump2_c::State_Intro;
+}
+
+void dScMgJump2_c::State_Intro() {
+    mStateTimer--;
+    if (mStateTimer == 0) {
+        if (mPromptBlinkCount == 0) {
+            mPromptEnabled = 1;
+            mPromptBlinkCount = 1;
+            mPromptBlinkTimer = 0;
+        }
+        Jump3D_StartRoundLayout();
+        BeginPlay();
+    }
+    Heyho_SeparateAll();
+}
+
+void dScMgJump2_c::BeginPlay() {
+    mStateTimer = 240;
+    mState = &dScMgJump2_c::State_Play;
+}
+
+void dScMgJump2_c::State_Play() {
+    s16 done;
+    int prevScore = sJumpComboCount;
+    int mode;
+
+    mTextureOffsetT += mTextureScrollRate >> 12;
+    if (mTextureOffsetT > 0x1000)
+        mTextureOffsetT -= 0x1000;
+
+    done = 0;
+    mode = sHeyhoUnsettledCount;
+    switch (mode) {
+    case 0:
+        done = 1;
+        break;
+    case 1:
+        if (ApproachLinear2(mStateTimer, 0, 2))
+            done = 1;
+        break;
+    default:
+        if (ApproachLinear2(mStateTimer, 0, 1))
+            done = 1;
+        break;
+    }
+
+    if (done != 0 && sHeyhoUnsettledCount < sHeyhoCount) {
+        int value;
+        s16 countdown;
+        Heyho_SettleAll();
+        mStateTimer = 240 - sJumpComboCount * 6;
+        countdown = mStateTimer;
+        if (countdown < 0x3c)
+            countdown = 0x3c;
+        mStateTimer = countdown;
+        value = (sJumpComboCount << 4) + 0x1600;
+        if (value > 0x2200)
+            value = 0x2200;
+        Jump3D_SetTuning(value);
+    }
+
+    Heyho_SeparateAll();
+    Jump3D_UpdateAll();
+
+    if (prevScore != sJumpComboCount) {
+        switch (sJumpComboCount) {
+        case 3:
+            sHeyhoCount = 4;
+            mPromptEnabled = 0;
+            break;
+        case 0xa:
+            sHeyhoCount = 5;
+            break;
+        case 0x14:
+            sHeyhoCount = 6;
+            break;
+        }
+        Mg_SubmitScore(sJumpComboCount);
+    }
+
+    if (sJump3DMariosLeft != 0)
+        return;
+    BeginEnd();
+}
+
+void dScMgJump2_c::BeginEnd() {
+    mStateTimer = 32;
+    mState = &dScMgJump2_c::State_End;
+}
+
+void dScMgJump2_c::State_End() {
+    mTextureOffsetT += mTextureScrollRate >> 12;
+    if (mTextureOffsetT > 0x1000)
+        mTextureOffsetT -= 0x1000;
+    Heyho_SeparateAll();
+    Jump3D_UpdateAll();
+    if (ApproachLinear2(mStateTimer, 0, 1) == 0) {
+        return;
+    }
+    Jump3D_SetLowGravity();
+    Heyho_ReactAll();
+    mState = &dScMgJump2_c::State_Result;
+}
+
+void dScMgJump2_c::State_Result() {
+    if (Jump3D_AllIdle()) {
+        if (Heyho_AllIdle()) {
+            Mg_SubmitScore(sJumpComboCount);
+            Mg_SetSharedState(MG_STATE_GAME_OVER);
+            mPromptEnabled = 0;
+            mState = &dScMgJump2_c::State_Idle;
+        }
+    }
+    Heyho_SeparateAll();
+    Jump3D_UpdateAll();
+}
+
+void dScMgJump2_c::State_Idle() {}
+
+/* Slot 6. mParticleID is a particle system's unique ID, handed to
+ * NewCleanParticle and back each frame. The object FromUniqueID returns is
+ * a Particle::System. */
+s32 dScMgJump2_c::Behavior() {
+    mParticleID =
+        Particle::System::NewCleanParticle(mParticleID, 0xf0, 0x400000, 0x800000, -0x480000, 0);
+    Particle::System *system = Particle::System::FromUniqueID(mParticleID);
+    if (system != 0) {
+        system->callbackScale = 0x4000;
+        system->emitInterval = 0x2c;
+    }
+    Jump2Popup_UpdateAll();
+    (this->*mState)();
+    return 1;
+}
+
+
+void Jump2_SetLights(void) {
+    Vector3 light0;
+    Vector3 light1;
+    G3_LightColor(GX_LIGHTID_0, GX_RGB(31, 31, 31));
+    G3_LightColor(GX_LIGHTID_1, GX_RGB(31, 31, 31));
+    light0.x = 0;
+    light0.y = 0;
+    light0.z = -0xff8;
+    func_0203cd80(&light0, 0x2000);
+    func_0203ccd4(&light0, 0);
+    G3_LightVector(GX_LIGHTID_0, light0.x, light0.y, light0.z);
+    light1.z = -0xff8;
+    light1.x = 0;
+    light1.y = 0;
+    G3_MtxMode(GX_MTXMODE_POSITION_VECTOR);
+    G3_Identity();
+    func_0203cd80(&light1, 0x2000);
+    func_0203ccd4(&light1, 0);
+    G3_LightVector(GX_LIGHTID_1, light1.x, light1.y, light1.z);
+}
+
+/* Slot 9. */
+// Consumed runtime-material prefix; this is not the BMD file record.
+struct MaterialScrollView {
+    u8 prefix[0x18];
+    s32 textureOffsetT;
+};
+
+s32 dScMgJump2_c::Render() {
+    MaterialScrollView *material;
+    int count;
+    int x;
+    int i;
+
+    Mg_DrawTopRightCounter(sJumpComboCount, 4);
+    Jump2Popup_DrawAll();
+    Jump2_SetLights();
+    Matrix4x3_FromTranslation(&gScratchMtx, 0, 0xffead000, -0xa0000);
+    mModel.mat4x3 = gScratchMtx;
+
+    /* The ROM copy-initializes the scale with one ldm/stm block move, which
+       only a POD VecFx32 gives (a Vector3 copy is memberwise). */
+    VecFx32 scale = sJump2RenderScale;
+
+    {
+        ModelComponents *components = &mModel.data;
+        material = (MaterialScrollView *)components->materials;
+        components->func_02045e44(1, 0);
+    }
+    material->textureOffsetT = mTextureOffsetT;
+    mModel.Render(&scale);
+
+    Jump3D_DrawAll();
+    Heyho_DrawAll();
+
+    if (mDrawSubScreen == 1) {
+        x = 0x6e;
+        count = sJump3DMariosLeft;
+        for (i = 0; i < 3; i++) {
+            if (i >= count) {
+                int idx = GetGameLanguage();
+                DrawOamSprite(sJump2TextSpritesByLanguage[idx][1], x, 12, 0);
+            } else {
+                RenderOamMainScreen(sJumpLifeIconSprite, x, 12, -1, -1);
+            }
+            x += 0x12;
+        }
+    }
+
+    return 1;
+}
+
+/* Slot 3. sJump2BackFile points at the model's file handle; it is
+ * released and cleared. */
+s32 dScMgJump2_c::CleanupResources() {
+    sJump2BackFile->Release();
+    sJump2BackFile = 0;
+    Mg_CommitRecords();
+    return 1;
+}
+
+void Jump2Popup_InitPool(int table, int count) {
+    sJump2Popups = (struct Jump2Popup *)table;
+    sJump2PopupCount = count;
+    data_ov006_021421b4 = 0;
+}
+
+void Jump2Popup_Spawn(int x, int y, int number) {
+    int i;
+    for (i = sJump2PopupCount - 1; i >= 0; i--) {
+        if (sJump2Popups[i].active == 0) {
+            sJump2Popups[i].Spawn(x, y, number);
+            return;
+        }
+    }
+}
+
+void Jump2Popup_ClearAll(void) {
+    int i;
+    for (i = 0; i < sJump2PopupCount; i++) {
+        sJump2Popups[i].active = 0;
+    }
+    sJump2PopupList = 0;
+}
+
+void Jump2Popup_UpdateAll(void) {
+    int i;
+    for (i = 0; i < sJump2PopupCount; i++) {
+        sJump2Popups[i].Tick();
+    }
+}
+
+void Jump2Popup_DrawAll(void) {
+    Jump2PopupLink *node;
+    for (node = sJump2PopupList; node != 0; node = node->next)
+        ((Jump2Popup *)node)->DrawNumber();
+}
+
+void Jump2PopupLink::Link() {
+    next = sJump2PopupList;
+    sJump2PopupList = this;
+}
+
+void Jump2PopupLink::Unlink() {
+    struct Jump2PopupLink *prev = sJump2PopupList;
+    if (prev == this) {
+        sJump2PopupList = this->next;
+        return;
+    }
+    struct Jump2PopupLink *cur = prev->next;
+    while (cur) {
+        if (cur == this) {
+            prev->next = this->next;
+            return;
+        }
+        prev = cur;
+        cur = cur->next;
+    }
+}
+
+void Jump2Popup ::Spawn(int startX, int startY, int value) {
+    x = startX;
+    y = startY;
+    speed.x = 0;
+    speed.y = 0x4000;
+    targetX = startX;
+    targetY = startY - 0x40000;
+    if (targetY < 0x8000 && targetY > -(Mg_GetTopScreenYOffset() << 12))
+        targetY = 0x8000;
+    else if (targetY < -0xb8000 - (Mg_GetTopScreenYOffset() << 12))
+        targetY = -0xb8000 - (Mg_GetTopScreenYOffset() << 12);
+    life = 0x80;
+    active = 1;
+    number = (short)value;
+    Link();
+}
+
+void Jump2Popup::Tick() {
+    if (active == 0)
+        return;
+    if (ApproachLinear2(life, 0, 1) != 0) {
+        Unlink();
+        active = 0;
+    }
+    ApproachLinear(x, targetX, speed.x);
+    ApproachLinear(y, targetY, speed.y);
+    speed.Scale(0xf00);
+}
+
+void Jump2Popup::DrawNumber() {
+    if (active == 0)
+        return;
+    Mg_DrawBigNumber(x >> 12, y >> 12, number, -1, -1, 0, data_ov006_021421b4);
+}
+
+/* Empty and out of line, the partner of the constructor above. */
+Jump2Popup::~Jump2Popup() {}
+
+/* Generated from the destructor below. */
+
+/* Defined in the class body in include/dScMgJump2_c.h, which explains why.
+   mwccarm emits D1 and D0 from it, in this order. */
+
+/* Static-init globals (was the handwritten __sinit_ov006_02130f00 shard).
+ * Definition order is the retail initializer's construction order: the
+ * 0x203 model handle, then the 0x204 model handle. */
+ModelFile gOV006JumpBack01ModelFile(ASSET_JUMP_BACK01_BMD);
+ModelFile sJump2Back02ModelFile(ASSET_JUMP_BACK02_BMD);

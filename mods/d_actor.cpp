@@ -311,9 +311,10 @@ int dActor_c::BeforeRender()
     return 1;
 }
 
+extern "C" void Coop_AfterRender(fBase_c *b, u32 vfSuccess);
 void dActor_c::AfterRender(u32 vfSuccess)
 {
-    fBase_c::AfterRender(vfSuccess);
+    Coop_AfterRender(this, vfSuccess); /* fBase_c's (mods/extra; timed in the perf build) */
 }
 
 dActor_c *dActor_c::FindWithID(u32 id)

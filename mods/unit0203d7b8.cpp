@@ -1165,6 +1165,8 @@ void func_0203da2c(int v) {
    with 0x1000), WM_GetLinkLevel's value, else 0. func_0203083c indexes its
    link icon table data_020927a0 with it. */
 int func_0203d9f4(void) {
+    if (Coop_IsActive())
+        return Coop_NetLevel(); /* sm64ds-coop: the co-op link's bars (mods/extra/coop_net.cpp) */
     if ((gLinkStatusFlags & 0x8000) == 0)
         return 0;
     return WM_GetLinkLevel();
@@ -1328,71 +1330,7 @@ typedef struct CoopStartScanCallback {
     u8  gameInfo[128];
 } CoopStartScanCallback;
 
-enum CoopWmState {
-    COOP_WM_IDLE = 0,
-    COOP_WM_INITING,
-    COOP_WM_HOST_SETPARAM,
-    COOP_WM_HOST_PARENT,
-    COOP_WM_HOST_MP,
-    COOP_WM_CHILD_SCAN,
-    COOP_WM_CHILD_SCAN_RETRY,
-    COOP_WM_CHILD_ENDSCAN,
-    COOP_WM_CHILD_CONNECT,
-    COOP_WM_CHILD_MP,
-    COOP_WM_RUNNING
-};
-
-typedef struct CoopRuntime {
-    /* 32-byte aligned WM DMA buffers (struct itself is allocated 32-byte aligned) */
-    u8 wmBuf[0x1300];
-    u8 sendBuf[0x240];  /* >= the 484-byte parent packet + WM header */
-    u8 recvBuf[0x4c0];  /* 2 x (484 + headers), 32-rounded */
-    u8 parentParamBuf[0x40];
-    u8 scanParamBuf[0x20];
-    u8 scanBssBuf[0xC0];
-    u8 connectBssBuf[0xC0];
-    u8 txBuf[0x200];
-
-    volatile u8 active;
-    volatile u8 isHost;
-    volatile u8 wmState;
-    volatile u8 localAid;
-    volatile u8 connectedMask;
-    volatile u8 sendBusy;
-    volatile u8 scanChanIdx;
-    volatile u8 saveSelectGreen;
-    u16 broadcastSeq;
-    u16 sendCooldown;
-
-    CoopPlayerState localState;
-    CoopPlayerState peers[COOP_MAX_PLAYERS];
-    CoopParentBroadcast broadcast;
-    u8 dbgTick;
-    u8 rxAge; /* Coop_Tick calls since the last peer packet (saturates) */
-    u8 started;     /* host: TOUCH TO START pressed in the lobby */
-    u8 hostStarted; /* guest: the host's started bit (bit 7 of its broadcast mask) */
-    u8 inLobby;     /* Coop_EnterLobby already ran (the menu repeats its result) */
-    u8 autoStart;   /* 1: the title menu starts the adventure at once */
-    u8 goDelay;     /* frames since the lobby was told to start */
-    u8 askState;    /* 1: COMMENCER touched with friends, 2: prompt open */
-    u8 askTimer;
-    u8 solo;        /* started alone: drop the link once in the castle */
-    u8 promptOpen;  /* the start prompt is up: leave its text alone */
-    u8 prevTouch;
-    u8 savedActive;
-    u8 savedFile[0x44]; /* gSaveBlock.file when the lobby started the game */
-    u32 slot0Sum;   /* checksum of the slot-0 name last drawn */
-    u8 hostAsking;  /* guest: the host's start prompt is open (bit 6) */
-    u8 introFrames; /* frames on the "YOU ARE" screen (0: not there) */
-    u8 lobbyFrames; /* link steps since the lobby opened (slot 0 redraw waits) */
-    u16 remoteHeld[COOP_MAX_PLAYERS]; /* last held keys applied per peer */
-    u8 remoteSeq[COOP_MAX_PLAYERS];   /* last input seq applied per peer */
-    u8 remoteEv[COOP_MAX_PLAYERS];    /* last event seq applied per peer */
-    u32 dbg[4];
-    CoopSync sync;
-    CoopEnemyBlock rxEnemies;
-    CoopEnemyBlock txEnemies; /* child: its own block */
-} CoopRuntime;
+#include "coop_rt.h"
 
 typedef char CoopRtFitsWfsBlock[(sizeof(CoopRuntime) <= sizeof(data_020a1fc0)) ? 1 : -1];
 
@@ -1423,14 +1361,14 @@ static WMErrCode Coop_EndScan(WMCallbackFunc cb) {
     return WM_SendCommand(WM_APIID_END_SCAN, 0);
 }
 
-static void Coop_OnSendDone(void *arg) {
-    CoopRuntime *rt = Coop_GetRt();
-    (void)arg;
-    if (rt != 0)
-        rt->sendBusy = 0;
+/* the body is Coop_OnSendDoneX (mods/extra/coop_pace.cpp): it clears
+   sendBusy, and may send the frame's packet once more */
+extern "C" void Coop_OnSendDoneX(void *arg);
+static asm void Coop_OnSendDone(void *arg) {
+    b Coop_OnSendDoneX
 }
 
-static void Coop_OnPortRecv(void *arg) {
+void Coop_OnPortRecv(void *arg) {
     WMPortRecvCallback *cb = (WMPortRecvCallback *)arg;
     CoopRuntime *rt = Coop_GetRt();
     if (rt == 0 || cb->errcode != WM_ERRCODE_SUCCESS)
@@ -1481,20 +1419,16 @@ static void Coop_OnPortRecv(void *arg) {
     }
 }
 
-static void Coop_OnStartMP(void *arg) {
-    WMStartMPCallback *cb = (WMStartMPCallback *)arg;
-    CoopRuntime *rt = Coop_GetRt();
-    if (rt == 0 || cb->errcode != WM_ERRCODE_SUCCESS)
-        return;
-    if (cb->state == WM_STATECODE_MP_START) {
-        rt->sendBusy = 0;
-        rt->wmState = COOP_WM_RUNNING;
-        if (rt->isHost)
-            rt->connectedMask |= 0x01;
-        else if (rt->localAid < COOP_MAX_PLAYERS)
-            rt->connectedMask |= (u8)(1u << rt->localAid);
-    }
+/* the body is Coop_OnStartMPX (mods/extra/coop_native.cpp): as before, plus
+   the exchanges counted in the perf build */
+extern "C" void Coop_OnStartMPX(void *arg);
+static asm void Coop_OnStartMP(void *arg) {
+    b Coop_OnStartMPX
 }
+/* 1: a failed MP exchange retried by ARM7 within its vblank (retry 1,
+   fixFreq 0) instead of waiting for the next one. Off until tried on
+   hardware (logs 27/28 in the perf build tell the losses). */
+#define COOP_WM_RETRY 0
 
 static void Coop_OnStartParent(void *arg) {
     WmStartParentCallback *cb = (WmStartParentCallback *)arg;
@@ -1507,12 +1441,12 @@ static void Coop_OnStartParent(void *arg) {
     if (cb->state == WM_STATECODE_PARENT_START) {
         rt->localAid = 0;
         rt->connectedMask = 0x01;
-        WM_SetPortCallback(COOP_PORT, Coop_OnPortRecv, 0);
+        WM_SetPortCallback(COOP_PORT, Coop_OnPortRecvX, 0);
         rt->wmState = COOP_WM_HOST_MP;
         WM_StartMPEx(Coop_OnStartMP,
                      (u16 *)rt->recvBuf, sizeof(rt->recvBuf),
                      (u16 *)rt->sendBuf, sizeof(rt->sendBuf),
-                     1, 0, 0, 0, 1, 1);
+                     1, COOP_WM_RETRY, 0, 0, !COOP_WM_RETRY, 1);
     } else if (cb->state == WM_STATECODE_CONNECTED) {
         if (cb->aid >= 1 && cb->aid < COOP_MAX_PLAYERS)
             rt->connectedMask |= (u8)(1u << cb->aid);
@@ -1551,12 +1485,12 @@ static void Coop_OnConnect(void *arg) {
     if (cb->state == WM_STATECODE_CONNECTED) {
         rt->localAid = (u8)cb->aid;
         rt->connectedMask = (u8)(0x01u | (1u << rt->localAid));
-        WM_SetPortCallback(COOP_PORT, Coop_OnPortRecv, 0);
+        WM_SetPortCallback(COOP_PORT, Coop_OnPortRecvX, 0);
         rt->wmState = COOP_WM_CHILD_MP;
         WM_StartMPEx(Coop_OnStartMP,
                      (u16 *)rt->recvBuf, sizeof(rt->recvBuf),
                      (u16 *)rt->sendBuf, sizeof(rt->sendBuf),
-                     1, 0, 0, 0, 1, 1);
+                     1, COOP_WM_RETRY, 0, 0, !COOP_WM_RETRY, 1);
     } else if (cb->state == WM_STATECODE_DISCONNECTED) {
         rt->connectedMask = 0;
         rt->wmState = COOP_WM_CHILD_SCAN_RETRY;
@@ -1722,7 +1656,7 @@ extern "C" void Coop_EntryFrame(void); /* Coop_LobbyMario + the "YOU ARE" screen
 #include "SaveData.h"
 extern "C" s16 gCurrentMsgId;
 extern "C" u8 data_0209d67c;
-void Coop_SaveSync(u8 *mine, u8 peer, int inStage);
+extern "C" void Coop_SaveSync(u8 *mine, u8 peer, int inStage); /* mods/extra/coop_native.cpp */
 
 extern "C" int SublevelToLevel(int i);
 /* Each player picked a star at the course select: a different one loads a
@@ -1740,7 +1674,7 @@ extern daPly_c *gPlayers[];
 extern "C" char data_ov100_02148904[], data_ov100_021488f4[];
 /* A character door whose character the other player is (really) now acts as
    the white door: no change, the Mamma mia. Doors mid-swing are left alone. */
-static void Coop_CharDoors(CoopRuntime *rt) {
+void Coop_CharDoors(CoopRuntime *rt) {
     dActor_c *a = 0;
     const CoopPlayerState *o = &rt->peers[rt->isHost ? 1 : 0];
     int mine, c, idx;
@@ -1813,7 +1747,7 @@ static void Coop_TickBody(CoopRuntime *rt) {
     if (rt->localState.flags & COOP_FLAG_IN_STAGE) {
         if (rt->isHost && (rt->peers[1].flags & COOP_FLAG_IN_STAGE)) /* the guest's real one (param1) */
             ((u8 *)&gSaveBlock.file)[0x43] = (u8)(0x80 | (rt->peers[1].character & 3));
-        Coop_CharDoors(rt);
+        Coop_CharDoorsX(rt); /* (not in a course: no character door there) */
         rt->autoStart = 0; /* the adventure is up: no more menu auto-start */
         rt->localState.flags &= ~COOP_FLAG_READY;
         if (rt->isHost)
@@ -1855,7 +1789,7 @@ static void Coop_TickBody(CoopRuntime *rt) {
         rt->broadcast.connectedMask = (u8)(rt->connectedMask | (rt->started << 7) | (rt->hostAsking << 6));
         rt->broadcast.seq = ++rt->broadcastSeq;
         MI_CpuCopy8(&rt->localState, &rt->broadcast.players[0], sizeof(CoopPlayerState));
-        MI_CpuCopy8(&rt->peers[1], &rt->broadcast.players[1], sizeof(CoopPlayerState) * (COOP_BC_PLAYERS - 1));
+        Coop_TxEcho(&rt->peers[1], &rt->broadcast.players[1], sizeof(CoopPlayerState) * (COOP_BC_PLAYERS - 1)); /* or the world transfer's bulk */
         MI_CpuCopy8(&rt->broadcast, rt->txBuf, sizeof(CoopParentBroadcast));
         DC_FlushRange(rt->txBuf, sizeof(CoopParentBroadcast));
         rt->sendBusy = 1;
@@ -1866,7 +1800,7 @@ static void Coop_TickBody(CoopRuntime *rt) {
         rt->localState.magic = COOP_PKT_CHILD;
         rt->localState.flags |= COOP_FLAG_ACTIVE;
         MI_CpuCopy8(&rt->localState, rt->txBuf, sizeof(CoopPlayerState));
-        MI_CpuCopy8(&rt->txEnemies, rt->txBuf + sizeof(CoopPlayerState), sizeof(CoopEnemyBlock));
+        Coop_TxTail(&rt->txEnemies, rt->txBuf + sizeof(CoopPlayerState), sizeof(CoopEnemyBlock)); /* + bulk */
         DC_FlushRange(rt->txBuf, sizeof(CoopChildPacket));
         rt->sendBusy = 1;
         if (WM_SetMPDataToPort(Coop_OnSendDone, (const u16 *)rt->txBuf, sizeof(CoopChildPacket),
@@ -2086,6 +2020,7 @@ void Coop_GuestWaitLink(void) {
     CoopRuntime *rt = Coop_GetRt();
     MBUserInfo *me = &data_020a10a4[0];
     Coop_Tick();
+    Coop_NetMb(); /* the link icon on its screen (mods/extra/coop_net.cpp) */
     /* No Download Play session runs: keep the session watchdog
        (func_02030e4c) from reporting "DS Download Play Failed!". */
     data_0209fc68 = 0;
@@ -2628,7 +2563,7 @@ void Coop_PlyApplyFx(daPly_c *p) {
 /* The local player was stomped by `other`: a puppet cannot bounce itself, so
    ask its console to (the landing dust and sounds still play here). */
 int Coop_PlyBounce(daPly_c *other) {
-    if (Coop_IsActive() && !IsVsMode() && other->mPlayerNo != 0) {
+    if (Coop_ReplOn() && !IsVsMode() && other->mPlayerNo != 0) { /* (a session: both bounce it) */
         Coop_SendEvent(COOP_EV_BOUNCE, other->mPlayerNo, 0);
         return 1;
     }
@@ -2902,6 +2837,7 @@ extern "C" u8 gCurrentEntranceId;
 extern "C" u8 sNumEntranceObjs;
 
 void Coop_FollowTo(int level);
+extern "C" void Coop_FlagsRx(const CoopPlayerState *ps); /* the other's save word, ORed into ours */
 void Coop_SyncWorld(CoopFx *fx) {
     CoopSync *rt = Coop_GetSync();
     int slot, i, mine = 0;
@@ -3006,15 +2942,8 @@ void Coop_SyncWorld(CoopFx *fx) {
         if (Coop_Native()) {
             /* native sync: each console's level is its own (a shared one runs
                in lockstep), only the save is merged, wherever each one is */
-            if (Coop_PeerLinked()) {
-                const CoopPlayerState *ps = Coop_GetPeerState(aid);
-                u32 w = pf->deathPage >> 4;
-                u32 v = ps->eventSeq | (u32)ps->eventType << 16 | (u32)ps->eventParam << 24;
-                if (w == 1)
-                    v &= ~0x0f000000; /* each player's own lost cap */
-                if (w >= 1 && w <= 11) /* flags .. stars[27] */
-                    ((u32 *)&gSaveBlock.file)[w] |= v;
-            }
+            if (Coop_PeerLinked())
+                Coop_FlagsRx(pst); /* its trigger words (mods/extra/coop_flags.cpp) */
             rt->seenDeath[aid] = pf->deathCnt;
             rt->seenCoin[aid] = 0;
             continue;
@@ -3052,15 +2981,7 @@ void Coop_SyncWorld(CoopFx *fx) {
         for (i = 0; i < 8; i++)
             if ((pf->starMask >> i) & 1 & ~(mine >> i))
                 CollectStarInCurLevel(i);
-        {
-            const CoopPlayerState *ps = Coop_GetPeerState(aid);
-            u32 w = pf->deathPage >> 4;
-            u32 v = ps->eventSeq | (u32)ps->eventType << 16 | (u32)ps->eventParam << 24;
-            if (w == 1)
-                v &= ~0x0f000000; /* each player's own lost cap */
-            if (w >= 1 && w <= 11) /* flags .. stars[27] */
-                ((u32 *)&gSaveBlock.file)[w] |= v;
-        }
+        Coop_FlagsRx(pst);
     }
     if (rt->pad0 != 0) {
         dActor_c *a = 0;
@@ -3078,32 +2999,8 @@ void Coop_SyncWorld(CoopFx *fx) {
 
 
 
-#pragma thumb on
-extern "C" s16 gCurrentMsgId;
-extern "C" u8 data_0209d67c;
-/* A save on one console saves the other too (its file got our words already):
-   the message box save (0x295 at its frame 60) or the course-clear save
-   (sSaveMenuTimer set to 120) bump ptPad; a new peer ptPad saves here 2 s later. */
-extern "C" u8 sSaveMenuTimer;
-extern "C" void Coop_SaveSync(u8 *mine, u8 peer, int inStage) {
-    CoopSync *sy = Coop_GetSync();
-    u8 t = sSaveMenuTimer;
-    if ((gCurrentMsgId == 0x295 && data_0209d67c == 60) || (t == 120 && sy->pad5 != 120))
-        (*mine)++;
-    sy->pad5 = t;
-    if (!inStage || sy->dc[3] == 0) {
-        sy->ptPad2 = peer;
-        sy->dc[3] = 1;
-        return;
-    }
-    if (peer != sy->ptPad2) {
-        sy->ptPad2 = peer;
-        sy->dc[4] = 120;
-    }
-    if (sy->dc[4] != 0 && --sy->dc[4] == 0)
-        SaveData::SaveCurrentFile();
-}
-#pragma thumb off
+/* Coop_SaveSync: mods/extra/coop_native.cpp (the mirror save waits for a
+   moment with no lockstep frame to hold) */
 
 #pragma thumb on
 /* The lobby's figures (slot 0 the host, 1 the guest): their characters in the

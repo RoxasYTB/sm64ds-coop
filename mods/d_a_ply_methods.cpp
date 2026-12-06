@@ -104,6 +104,21 @@ int Coop_PtclNew(u32, u32, fx32, fx32, fx32, const Vector3_16f *, dPa_c::level_c
 #include "math/CalcLib.h"
 #include "dCamera_c.h"
 void Coop_PoundShake(dCamera_c *cam, const Vector3 *point, int strength); /* sm64ds-coop */
+/* sm64ds-coop (mods/extra/coop_two.cpp): the other player's limbs when this
+   console does not draw it, and its teleport's screen effects */
+void Coop_PlyAnimBones(dExtAnmModel_c *m);
+void Coop_PlyBoneMtx(ModelComponents *mc);
+void Coop_TpSnap(daPly_c *p);
+void Coop_TpBright(daPly_c *p);
+void Coop_TpEnd(daPly_c *p);
+void Coop_TpArrowsOff(daPly_c *p);
+extern "C" void Coop_ZoomLook(daPly_c *p); /* mods/extra/coop_head.cpp: func_ov002_020cac60, the other player's look pitch */
+/* sm64ds-coop (mods/extra/coop_cannon.cpp): the cannon with two players */
+extern "C" short Coop_CnnYaw(int no);                          /* GetAngleToCamera; the other's shot pitch */
+extern "C" void Coop_CnnFly(dCamera_c *cam, unsigned char no);  /* SetFlyState; our pitch back */
+extern "C" void Coop_CnnInside(dCamera_c *cam, unsigned char no); /* SetInsideCannonState; an aim starts */
+extern "C" int Coop_CnnBusy(daPly_c *p);                       /* IsFlying, or the other inside a cannon here */
+extern "C" int Coop_CnnPeerGate(int slot, u8 levelId, s8 areaId); /* Coop_IsPeerInStage; the other's cannon drawn */
 #include "SaveData.h"
 #include "Timer.h"
 #include "daObj1UpLogo_c.h"
@@ -1041,6 +1056,15 @@ extern s8 gReturnSublevel;
 extern void func_02011f7c(void *a);
 extern int func_02011ee4(void *x);
 void Coop_VoiceGroup(void *g); /* sm64ds-coop: func_02011f7c, plus the other player's voice */
+/* sm64ds-coop (mods/extra/coop_music.cpp): music, volume and 2D sounds for this console's player only */
+extern "C" unsigned int Coop_SysSe(unsigned int id);
+void Coop_HatChange(daPly_c *p, bool quiet);
+void Coop_MegaStart(daPly_c *p);
+void Coop_MusicDuck(daPly_c *p);
+int Coop_MusicBack(daPly_c *p);
+void Coop_TalkBgm(daPly_c *p);
+bool Coop_GroundSub(u32 a, u32 b, u32 c, fx32 d, int e);
+int Coop_AlarmLong(u32 h, u32 a, u32 b, const Vector3 &pos, s16 e);
 
 
 class dFdColor_c;
@@ -1963,10 +1987,8 @@ void daPly_c::InitMega() {
     extern dCamera_c *gCamera;
     EndAllPowerups();
     mScaleAnimStep = 0;
-    if (mIsMega == 0) {
-        this->SetNoControlState(0xd, -1, 0);
-        func_02012790(0x2e);
-    }
+    if (mIsMega == 0)
+        Coop_MegaStart(this); /* sm64ds-coop: SetNoControlState(0xd, -1, 0) and func_02012790(0x2e), the sound ours only */
     mIsMega = 1;
     mMegaTimer = 600;
     gCamera->mFlags |= 0x80;
@@ -2012,12 +2034,10 @@ void daPly_c::SetNewHatCharacter(unsigned int p1, unsigned int p2, bool p3) {
       func_ov002_020da95c();
       this->ChangeState(data_ov002_0211013c);
   }
-  if (p3 == 0) {
-    if (p1 != mCharacter) func_02012790(0xb);
-    else func_02012790(0xc);
-  }
   param1 = mHatCharacter;
-  func_ov002_020e6350();
+  /* sm64ds-coop: unless p3, func_02012790(p1 != mCharacter ? 0xb : 0xc), then
+     func_ov002_020e6350() (the hat's power-up music group): ours only */
+  Coop_HatChange(this, p3);
   param1 = mPrevCharacter;
 }
 
@@ -3404,7 +3424,7 @@ void daPly_c::UpdateGroundSubSound() {
     }
     if (mGroundSubSoundActive == 0)
         return;
-    if (Sound::PlaySub(0x35, a1, a2, fx, 0) == 0)
+    if (Coop_GroundSub(0x35, a1, a2, fx, 0) == 0) /* sm64ds-coop: Sound::PlaySub, ours only */
         return;
     if (mGroundSoundType == 0xa) return;
     if (mGroundSoundType != 0xb)
@@ -3425,7 +3445,7 @@ void daPly_c::UpdateToxicDamage() {
                 return;
             if (this->GetHealth() <= 2)
                 mSurfaceSoundHandle =
-                    Sound::PlayLong(mSurfaceSoundHandle, 2, 0x27, mCamSpacePos, 0);
+                    Coop_AlarmLong(mSurfaceSoundHandle, 2, 0x27, mCamSpacePos, 0); /* sm64ds-coop: Sound::PlayLong, ours only */
             if (mDamageTickTimer != 0) {
                 mDamageTickTimer--;
                 return;
@@ -4837,7 +4857,7 @@ int daPly_c::TryStartLevelEntryEvent() {
     case 35:
         if (gCurrentEntranceId == 0) {
             r4val = 11;
-            func_02012790(0x18);
+            Coop_SysSe(0x18); /* sm64ds-coop: func_02012790, ours only */
         }
         break;
     case 31:
@@ -4879,7 +4899,7 @@ int daPly_c::St_Talk_Cleanup() {
     gNextActorUpdateMask &= ~0x800000;
     gCamera->mFlags &= ~8;
     if (mPlayMusicAfterTalk) {
-        Sound::LoadAndSetMusic_Layer1(0x39);
+        Coop_TalkBgm(this); /* sm64ds-coop: Sound::LoadAndSetMusic_Layer1(0x39), ours only */
         mPlayMusicAfterTalk = 0;
     }
     return 1;
@@ -4913,7 +4933,7 @@ int daPly_c::St_Talk_Main() {
     extern int gNextActorUpdateMask;
     extern dCamera_c *gCamera;
     if (mRestoreMusicVolume != 0) {
-        if (Sound::ChangeMusicVolume(0x7f, 0x7222) != 0)
+        if (Coop_MusicBack(this) != 0) /* sm64ds-coop: Sound::ChangeMusicVolume(0x7f, 0x7222), ours only */
             mRestoreMusicVolume = 0;
     }
 
@@ -6039,7 +6059,7 @@ int daPly_c::St_Teleport_Main() {
             mWaterSurfaceY = 0x80000000;
             func_02035860(&mMeshClsn, &mPos);
             mOpacity = 0;
-            gCamera->SnapToPlayer();
+            Coop_TpSnap(this); /* sm64ds-coop: gCamera->SnapToPlayer(), for this console's player only */
             Sound::PlayCharVoice(mCharacter, 0x19, mCamSpacePos);
             Sound::PlayBank0(0x19, mCamSpacePos);
             mStateStep = 1;
@@ -6078,13 +6098,12 @@ int daPly_c::St_Teleport_Main() {
                 this->ChangeState(data_ov002_0211067c);
             else
                 this->ChangeState(data_ov002_0211013c);
-            gShowTouchScreenArrows = 1;
             mTeleportTimer = 60;
-            func_02012790(0x24);
+            Coop_TpEnd(this); /* sm64ds-coop: gShowTouchScreenArrows = 1 and func_02012790(0x24), the same */
         }
         break;
     }
-    G2_SetBlendBrightness(0x3f, mStateWork);
+    Coop_TpBright(this); /* sm64ds-coop: G2_SetBlendBrightness(0x3f, mStateWork), the same */
     AdvanceAnims();
     return 1;
 }
@@ -6537,9 +6556,9 @@ int daPly_c::St_LevelEnter_Init() {
         mVertAccel = 0;
         mStateWork = 5;
         if (gCurrentSublevel == 0x18)
-            func_02012790(0x16);
+            Coop_SysSe(0x16); /* sm64ds-coop: func_02012790, ours only */
         else if (gCurrentSublevel == 0x19)
-            func_02012790(0x17);
+            Coop_SysSe(0x17); /* sm64ds-coop: func_02012790, ours only */
         break;
     }
     case 2:
@@ -6563,10 +6582,10 @@ int daPly_c::St_LevelEnter_Init() {
         u8 c2 = gCurrentEntranceId;
         if (gCurrentSublevel == 2) {
             if (c2 == 0 || (c2 == 0xe && gPrevReturnState != 1)) {
-                func_02012790(0x1d);
+                Coop_SysSe(0x1d); /* sm64ds-coop: func_02012790, ours only */
             }
         } else if (gCurrentSublevel == 1 && (c2 == 6 || c2 == 7 || (u32)(c2 - 9) <= 1)) {
-            func_02012790(0x1d);
+            Coop_SysSe(0x1d); /* sm64ds-coop: func_02012790, ours only */
         }
     }
 
@@ -6700,7 +6719,7 @@ void daPly_c::StartNoControlCamera() {
     mIsBodyClsnEnabled = 0;
     Sound::PlayCharVoice(mCharacter, 0x1c, mCamSpacePos);
     if (mStatePhase != 0) return;
-    func_02012790(0x2d);
+    Coop_SysSe(0x2d); /* sm64ds-coop: func_02012790, ours only */
 }
 
 int daPly_c::St_NoControl_Cleanup() {
@@ -6902,7 +6921,7 @@ int daPly_c::func_ov002_020c8540() {
  */
 int daPly_c::func_ov002_020c8714() {
     if (mStateArg == 0) {
-        Sound::ChangeMusicVolume(0x14, 0x15666);
+        Coop_MusicDuck(this); /* sm64ds-coop: Sound::ChangeMusicVolume(0x14, 0x15666), ours only */
         if (mStateTimer == 0) {
             this->mHorzSpeed = FX_MUL(this->mHorzSpeed, 0xf60);
             if (mIsAirborne == 0) {
@@ -7015,13 +7034,13 @@ int daPly_c::UpdateWaitBeforeWalk() {
  * player. */
 int daPly_c::UpdateUnlockStarDoor() {
     Vector3 v;
-    Sound::ChangeMusicVolume(0x14, 0x15666);
+    Coop_MusicDuck(this); /* sm64ds-coop: Sound::ChangeMusicVolume(0x14, 0x15666), ours only */
     {
         int id = GetBodyModelID(param1 & 0xff, false);
         dExtAnmModel_c *model = mModels.mBodyModels[id];
         dExtFrameCtrl_c *a = &static_cast<dExtFrameCtrl_c &>(*model);
         if (a->WillHitFrame(0x40))
-            func_02012790(0x3a);
+            Coop_SysSe(0x3a); /* sm64ds-coop: func_02012790, ours only */
     }
     if (FinishedAnim() != 0) {
         /* First entry constructs it: guard, three stores, ~Vector3() registration. */
@@ -7973,7 +7992,7 @@ void daPly_c::UpdateCameraMode() {
                 }
             }
             if (old == 0) {
-                func_02012790(0xe);
+                Coop_SysSe(0xe); /* sm64ds-coop: func_02012790, ours only */
                 mUseFarCamera = old;
                 break;
             }
@@ -8093,7 +8112,7 @@ int daPly_c::St_CameraZoom_Main() {
         if (data_0209f498[gActivePlayerSlot].pressed & 0x8f03) {
             mStateFlags &= ~4;
         }
-        func_ov002_020cac60();
+        Coop_ZoomLook(this); /* sm64ds-coop: func_ov002_020cac60() */
     }
     AdvanceAnims();
     return 1;
@@ -9816,7 +9835,7 @@ int daPly_c::UpdateSwimHealth() {
         drainPeriod = 80;
 
     if (GetHealth() <= 2) {
-        mSurfaceSoundHandle = Sound::PlayLong(mSurfaceSoundHandle, 2, 0x27, mCamSpacePos, 0);
+        mSurfaceSoundHandle = Coop_AlarmLong(mSurfaceSoundHandle, 2, 0x27, mCamSpacePos, 0); /* sm64ds-coop: Sound::PlayLong, ours only */
     }
 
     {
@@ -11530,7 +11549,8 @@ int daPly_c::St_Wait_Main() {
             }
             if (data_0209f498[gActivePlayerSlot].pressed & 2) {
                 this->ChangeState(data_ov002_0211019c);
-                r4->mFlags &= ~0x2000;
+                if (mPlayerNo == 0)
+                    r4->mFlags &= ~0x2000; /* sm64ds-coop: the sleep zoom is the local player's */
                 Sound::PlayCharVoice(mCharacter, 0x2e, mCamSpacePos);
                 return 1;
             }
@@ -11643,7 +11663,8 @@ int daPly_c::func_ov002_020d2da0() {
     }
     if (mIsAirborne == 0)
         return 0;
-    p->mFlags &= ~0x2000;
+    if (mPlayerNo == 0)
+        p->mFlags &= ~0x2000; /* sm64ds-coop: the sleep zoom is the local player's */
     ChangeState(data_ov002_021101b4);
     return 2;
 }
@@ -17303,7 +17324,7 @@ int daPly_c::St_Cannon_Main() {
             break;
 
         dCamera_c *p = gCamera;
-        mPrevAngle.y = GetAngleToCamera(mPlayerNo) + 0x8000;
+        mPrevAngle.y = Coop_CnnYaw(mPlayerNo) + 0x8000; /* sm64ds-coop: the other's own pitch */
         mAngle.y = mPrevAngle.y;
 
         int ang = (u16)p->mAngleX;
@@ -17315,7 +17336,7 @@ int daPly_c::St_Cannon_Main() {
         mOpacity = 0x1f;
         mIsBodyClsnEnabled = 1;
         mdCcAcPos_c.flags |= 0x20;
-        p->SetFlyState(mPlayerNo);
+        Coop_CnnFly(p, mPlayerNo); /* sm64ds-coop: our camera's pitch back */
         func_02012694(0x14f, &mCamSpacePos);
         Sound::PlayBank0(0xb9, mCamSpacePos);
         Sound::PlayCharVoice(mCharacter, 0xc, mCamSpacePos);
@@ -17414,7 +17435,7 @@ int func_ov002_020df300(daPly_c *player) {
     if (player->mStateStep)
         return 0;
     player->mStateStep = 1;
-    gCamera->SetInsideCannonState(player->mPlayerNo);
+    Coop_CnnInside(gCamera, player->mPlayerNo); /* sm64ds-coop: the aim starts (any player) */
     return 1;
 }
 }
@@ -17422,7 +17443,7 @@ int func_ov002_020df300(daPly_c *player) {
 
 int daPly_c::TryEnterCannonState() {
     extern dCamera_c *gCamera;
-    if (mIsNoControl != 0 || IsFlying() != 0 || IsState(data_ov002_0210ffec) != 0) {
+    if (mIsNoControl != 0 || Coop_CnnBusy(this) != 0 || IsState(data_ov002_0210ffec) != 0) { /* sm64ds-coop: one rider per cannon */
         return 0;
     }
     mStateStep = 0;
@@ -19426,7 +19447,7 @@ int daPly_c::Render() {
             return 1;
     } else if (Coop_IsActive() && mPlayerNo != 0) {
         s8 localArea = gPlayers[0] ? gPlayers[0]->mAreaId : mAreaId;
-        if (!Coop_IsPeerInStage(mPlayerNo, (u8)gCurrentSublevel, localArea))
+        if (!Coop_CnnPeerGate(mPlayerNo, (u8)gCurrentSublevel, localArea)) /* (its cannon drawn) */
             return 1;
     }
     if (this->IsState(data_ov002_021100c4)) {
@@ -19783,13 +19804,13 @@ void daPly_c::func_ov002_020e4768() {
 
     mid = GetBodyModelID(param1 & 0xff, 0);
     comp = mModels.mBodyModels[mid];
-    comp->func_020167a4();
+    Coop_PlyAnimBones(comp); /* sm64ds-coop: comp->func_020167a4(), the other player's limbs left out when not drawn here */
 
     func_ov002_020e640c();
 
     mid = GetBodyModelID(param1 & 0xff, 0);
     comp = mModels.mBodyModels[mid];
-    comp->data.UpdateVertsUsingBones();
+    Coop_PlyBoneMtx(&comp->data); /* sm64ds-coop: comp->data.UpdateVertsUsingBones(), the same */
 
     idx = GetHeadModelID(param1 & 0xff, 0);
 
@@ -19998,7 +20019,7 @@ int daPly_c::Behavior() {
     DecIfAbove0_Short(&mTeleportTimer);
 
     if (mTeleportTimer == 1)
-        gShowTouchScreenArrows = 0;
+        Coop_TpArrowsOff(this); /* sm64ds-coop: gShowTouchScreenArrows = 0, the same */
 
     if (mIsControlDisabled == 0) {
         DecIfAbove0_Short(&mBalloonTimer);
@@ -20165,7 +20186,7 @@ int daPly_c::Behavior() {
 coop_publish:
     /* sm64ds-coop: publish local player state & ensure remote puppets exist */
     if (mPlayerNo == 0) {
-        Coop_Tick(); /* link step (func_0203df40) never runs outside VS */
+        Coop_TickOutside(); /* link step (func_0203df40) never runs outside VS; in a session NsStep sends */
 #if COOP_DEBUG
         /* Debug HUD: lives counter = tens: WM state (9 = running), units: bit0 peer packet
            received, bit1 puppet actor exists, bit2 peer in same stage/area. */

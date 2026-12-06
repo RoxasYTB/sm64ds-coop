@@ -19,8 +19,12 @@ td,th{border:2.5px solid #1e1e1e;padding:10px 14px;text-align:left}
 th{font-family:Caveat;font-size:34px;background:#f1f3f5}
 .legend{padding:0 40px 30px;font-size:21px;color:#555}
 .wifi{font-size:26px}
+.sec{border-top:3px dashed #1e1e1e;margin:40px 40px 0}
+.col3 .box{margin-bottom:12px}
+code{font-size:.85em}
 </style></head><body>
 <h1>SM64DS co-op: today's "replication" vs native VS-mode-style sync</h1>
+<div class="sub">Original plan, before v1.0 · <b>what actually runs in v1.1: further down</b></div>
 <div class="sub">What each console does <b>every frame</b> (the game runs at 30 frames/s → 33 milliseconds to do everything)</div>
 <div class="cols">
 <div class="col">
@@ -61,4 +65,57 @@ th{font-family:Caveat;font-size:34px;background:#f1f3f5}
 <tr><td>🐛 Typical bugs</td><td class="red">jumping objects, enemy dead on one side and alive on the other</td><td class="org">one desync = everything drifts, hence the fingerprint checks</td></tr>
 </table>
 <div class="legend">Numbers are orders of magnitude from the mod's current code (CoopFx packet 72 B, enemies 18 B, spawns 20 B). The original VS mode already runs 4 characters in one level: proof the console can do it.</div>
+<div class="sec"></div>
+<h1>v1.1: what actually runs</h1>
+<div class="sub">Together in a level: native lockstep (both consoles compute everyone). Apart: each plays alone, the save stays shared.</div>
+<div class="cols">
+<div class="col">
+ <div class="head grn">🎮 Every frame, together</div>
+ <div class="box b"><b>1. Read MY controller.</b> A frame that waits for the other reads the controller again after the wait. Pause, message box, cutscene, level end or level change → we send <b>neutral</b> input: frozen here, my player no longer jumps on the other console.<br><span class="cost">CPU: nothing</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>2. The packet</b>: my inputs for the last 6 frames (delay <b>2 frames = 67 ms</b>), my player's "truth" (position, state, animation and frame, speeds, state timer and step, the NPC I talk to, head), my star count, one save word.<br><span class="cost">a lost packet costs 1 vblank, not a frame</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 108 bytes + 200 for the join transfer, sent twice per frame</span></div>
+ <div class="box g"><b>3. Frame F runs once both inputs are here.</b> Fine-grained wait (~0.1 ms); the console behind catches up one frame in 1 vblank (at most 1 in 4, 1 in 2 when calm).<br><span class="cost org">a wait = a frozen picture, shown by the network icon</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>4. Both players run with the REAL code</b>, on both consoles. Each level object draws its randomness from its own stream (frame + id): one object that differs no longer shifts the others.<br><span class="cost grn">no special case per object</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>5. The other's truth</b> corrects my copy (speeds included). If my copy cannot follow (ledge, pole, door, talk) → <b>held</b>: no logic of its own, the owner's animation and frame. An NPC talk begun on its console starts on mine too, and the first closed box puts both on the same frame.</div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>6. Fingerprint every 30 frames, in 3 parts</b>: randomness, level objects, spawned objects. Mismatch → log 20 with the faulty part, and a list of the objects on both sides (140-144, <code>tools/coopdump.py</code>).<br><span class="cost">a diagnosis: nothing is painted over</span></div>
+</div>
+<div class="col">
+ <div class="head grn">🚪 The other arrives mid-level</div>
+ <div class="box b"><b>1. No freeze</b>: each stays where they are (frame 0). The other appears at frame 3 on both, randomness reseeded at that same frame.</div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>2. Frame 5</b>: each console indexes its level objects by number (death id). Then 24 objects a frame: one fingerprint per 64-byte block, on the same frame on both.</div>
+ <div class="arrow">⬇ <span class="wifi">📡 fingerprints: newcomer → first one</span></div>
+ <div class="box o"><b>3. The first one</b> (there first) sends the blocks that differ, in chunks, in the 200-byte room and the second packet. Nothing is applied on receipt.<br><span class="cost">tables ~45 KB on the heap, for the transfer only</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 blocks: first one → newcomer</span></div>
+ <div class="box g"><b>4. The number of chunks to apply rides with the inputs</b>: both consoles write the same blocks on the same frame (the first one its own original copy).</div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>5. Final section</b>, same frame everywhere: each removes its dropped coins, iron balls and water bombs (spawners reset alike), then the first one's dropped coins are spawned again on both (36 at most).</div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>6. Report</b>: what only one side has, lost blocks, full tables (146/147).<br><span class="cost red">not yet: Bullet Bills, flying books</span></div>
+</div>
+<div class="col col3">
+ <div class="head org">📺 What stays per console</div>
+ <div class="box b"><b>Camera, HUD, menus, message boxes</b>: the local player's. During the other's talk, what the NPC does to my camera is undone (Bob-omb Buddy, King Bob-omb): only the talker sees the cannon pan.</div>
+ <div class="box b"><b>The other's music and system sounds</b>: its power-up music, its jingles (star, mega mushroom, star door, pipe), its volume dips, its low-health alarm, its sleep zoom: on its console only. Its cap change no longer reloads its music over mine.</div>
+ <div class="box o"><b>Drawing</b>: the other's shadows, particles and bones skipped out of my view; the other beyond 2000 units not drawn (back under 1800). The logic stays identical.</div>
+ <div class="box g"><b>Save</b>: a background thread writes only the 32-byte pages that change, primary copy then mirror (the mirror waits until the primary checks out). No more ~360 ms freeze. The other's copy: ~2 s after its save, even mid-session.</div>
+ <div class="box v"><b>Network icon</b> (top screen, bottom left): the worst of radio, waits, packet gaps and frames without a packet; drops at once, rises one bar at a time; blinks empty when the link is lost.</div>
+ <div class="box g"><b>Player animations kept in memory</b> (48 files, 96 KB, the whole table) instead of being read from the cart again (~5 ms for Yoshi's wait); given back when the heap is short.</div>
+</div>
+</div>
+<table>
+<tr><th>v1.0 → v1.1</th><th>v1.0</th><th>v1.1</th></tr>
+<tr><td>⏱️ Input delay</td><td>3 frames (100 ms)</td><td><span class="grn">2 frames (67 ms)</span></td></tr>
+<tr><td>📡 Lost packet</td><td>a frame of waiting</td><td><span class="grn">a vblank (packet sent twice)</span></td></tr>
+<tr><td>🚪 Mid-level join</td><td>gone objects and a few states only</td><td><span class="grn">every level object brought in line, no freeze</span></td></tr>
+<tr><td>💬 NPC talk of the held other</td><td>on its console only</td><td><span class="grn">on both (5 NPC types)</span></td></tr>
+<tr><td>💾 Save</td><td>~360 ms blocked (melonDS)</td><td><span class="grn">in the background, changed pages only</span></td></tr>
+<tr><td>🎞️ Animation change</td><td>read from the cart (up to ~5 ms)</td><td><span class="grn">cached</span></td></tr>
+<tr><td>🐛 Desync</td><td>one fingerprint, no detail</td><td><span class="grn">3 parts + object list</span></td></tr>
+</table>
+<div class="legend">1.1 limits: nothing of the latest pass is checked on a real DS; the big star gate opened by the other is coded but not tested; a talk met more than 8 frames after it began: nothing forced; "Saved" shows before the real write (power-off in the next 0.5-2 s loses that save, the old one stays valid); adaptive input delay not done; <code>COOP_WM_RETRY</code> off. Details: <code>CHANGELOG-1.1.md</code>, <code>optimisation.md</code> (French), <code>../coop-debug-codes.html</code> (French).</div>
 </body></html>

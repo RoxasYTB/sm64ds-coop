@@ -19,8 +19,12 @@ td,th{border:2.5px solid #1e1e1e;padding:10px 14px;text-align:left}
 th{font-family:Caveat;font-size:34px;background:#f1f3f5}
 .legend{padding:0 40px 30px;font-size:21px;color:#555}
 .wifi{font-size:26px}
+.sec{border-top:3px dashed #1e1e1e;margin:40px 40px 0}
+.col3 .box{margin-bottom:12px}
+code{font-size:.85em}
 </style></head><body>
 <h1>Coop SM64DS : « réplication » aujourd'hui vs synchro native façon Mode VS</h1>
+<div class="sub">Plan d'origine, avant la v1.0 · <b>ce qui tourne vraiment en v1.1 : plus bas</b></div>
 <div class="sub">Ce que fait chaque console, <b>à chaque image</b> (le jeu tourne à 30 images/s → 33 millisecondes pour tout faire)</div>
 <div class="cols">
 <div class="col">
@@ -37,26 +41,81 @@ th{font-family:Caveat;font-size:34px;background:#f1f3f5}
  <div class="note red">➜ marche, mais c'est du bricolage : le monde n'est pas vraiment le même sur les 2 consoles, on le maquille.</div>
 </div>
 <div class="col">
- <div class="head grn">😎 Natif : tout le monde joue la même partie</div>
+ <div class="head grn">😎 Natif hybride : même partie ensemble, photo quand on est séparés</div>
  <div class="box b"><b>1. Lire MA manette</b> (boutons, stick, écran tactile)<br><span class="cost">CPU : rien</span></div>
- <div class="arrow">⬇ <span class="wifi">📡 envoyer juste la manette : ~16 octets</span></div>
- <div class="box g"><b>2. Recevoir les manettes des autres</b> (2 à 4 joueurs). Si une arrive en retard : on attend un peu ou on devine la suite et on corrige.<br><span class="cost org">coût : un petit délai réseau à gérer</span></div>
  <div class="arrow">⬇</div>
- <div class="box g"><b>3. Faire tourner les 2-4 persos avec le VRAI code</b>, comme le Mode VS : chaque Mario/Luigi/Wario/Yoshi est un vrai joueur sur chaque console, pas une marionnette<br><span class="cost org">CPU : + un joueur complet par ami · RAM : + ses modèles (le Thumb libère cette place)</span></div>
+ <div class="box v"><b>2. Est-on dans la même salle ?</b><br>• <b>Niveau / salle différents</b> → on garde la <b>photo</b> (position, angle, animation…) : simple, pas cher, marche où que soit chacun, pour la carte, les icônes, les marionnettes.<br>• <b>Même salle</b> → on passe à la synchro native ci-dessous.<br><span class="cost">CPU : une comparaison</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 même salle : envoyer juste la manette, ~16 octets</span></div>
+ <div class="box g"><b>3. Recevoir les manettes des autres</b> (2 à 4 joueurs). Si une arrive en retard : on attend un peu, ou on devine la suite et on corrige.<br><span class="cost org">coût : un petit délai réseau à gérer</span></div>
  <div class="arrow">⬇</div>
- <div class="box g"><b>4. Faire avancer le monde une seule fois, pareil partout</b> : ennemis, plateformes, pièces, étoiles. Mêmes manettes + même « hasard » (graine partagée) = même résultat sur chaque console<br><span class="cost grn">aucun cas spécial à coder par objet : tous les objets du jeu marchent d'office</span></div>
+ <div class="box g"><b>4. Faire tourner les 2-4 persos avec le VRAI code</b>, comme le Mode VS : chaque Mario/Luigi/Wario/Yoshi est un vrai joueur sur chaque console, pas une marionnette<br><span class="cost org">CPU : + un joueur complet par ami · RAM : + ses modèles (le Thumb libère cette place)</span></div>
  <div class="arrow">⬇</div>
- <div class="box v"><b>5. Contrôle de temps en temps</b> : toutes les ~30 images, chaque console envoie une « empreinte » (checksum) de son monde. Si ça diffère → on renvoie l'état de l'objet fautif.<br><span class="cost">CPU : faible · réseau : quelques octets</span></div>
- <div class="note grn">➜ plus dur à construire au départ (tout doit être identique au bit près), mais ensuite TOUT le jeu est en coop « gratuitement ».</div>
+ <div class="box g"><b>5. Faire avancer le monde une seule fois, pareil partout</b> : ennemis, plateformes, pièces, étoiles. Mêmes manettes + même « hasard » (graine partagée) = même résultat sur chaque console<br><span class="cost grn">aucun cas spécial à coder par objet : tous les objets du jeu marchent d'office</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>6. Contrôle de temps en temps</b> : toutes les ~30 images, chaque console envoie une « empreinte » (checksum) de son monde, plus la photo en filet de sécurité. Si ça diffère → on renvoie l'état de l'objet fautif.<br><span class="cost">CPU : faible · réseau : quelques octets</span></div>
+ <div class="note grn">➜ plus dur à construire au départ (identique au bit près), mais ensuite TOUT le jeu est en coop « gratuitement », et la photo couvre toujours les joueurs dans d'autres salles.</div>
 </div>
 </div>
 <table>
-<tr><th>Par image (33 ms)</th><th>Aujourd'hui (réplication)</th><th>Natif (façon VS)</th></tr>
-<tr><td>📡 Wi-Fi envoyé</td><td>~250 octets, grandit avec chaque objet synchronisé</td><td class="grn">~16 octets par joueur, toujours pareil</td></tr>
-<tr><td>🧠 CPU de la DS</td><td class="grn">faible : on simule 1 joueur + on recopie</td><td class="org">plus élevé : on simule 2-4 vrais joueurs (comme en VS, que la DS sait déjà faire)</td></tr>
+<tr><th>Par image (33 ms)</th><th>Aujourd'hui (réplication)</th><th>Natif hybride</th></tr>
+<tr><td>📡 Wi-Fi envoyé</td><td>~250 octets, grandit avec chaque objet synchronisé</td><td class="grn">séparés : photo (~72 octets) · ensemble : ~16 octets/joueur, constant</td></tr>
+<tr><td>🧠 CPU de la DS</td><td class="grn">faible : on simule 1 joueur + on recopie</td><td class="org">plus élevé ensemble : 2-4 vrais joueurs (le Mode VS le fait déjà)</td></tr>
 <tr><td>💾 RAM (4 Mo)</td><td>marionnettes légères</td><td class="org">un vrai joueur par ami → besoin de la RAM libérée (réalignement + Thumb)</td></tr>
 <tr><td>👨‍💻 Travail de code</td><td class="red">un patch par type d'objet, sans fin</td><td class="grn">gros chantier une fois, puis presque rien par objet</td></tr>
 <tr><td>🐛 Bugs typiques</td><td class="red">objets qui sautent, ennemi mort d'un côté et vivant de l'autre</td><td class="org">une désynchro = tout dérive, d'où les contrôles par empreinte</td></tr>
 </table>
 <div class="legend">Chiffres = ordres de grandeur tirés du code actuel du mod (paquet CoopFx 72 o, ennemis 18 o, apparitions 20 o). Le Mode VS d'origine fait déjà tourner 4 personnages dans un niveau : c'est la preuve que la console en est capable.</div>
+<div class="sec"></div>
+<h1>v1.1 : ce qui tourne vraiment</h1>
+<div class="sub">Ensemble dans un niveau : lockstep natif (les deux consoles calculent tout le monde). Séparés : chacun joue seul, la sauvegarde reste partagée.</div>
+<div class="cols">
+<div class="col">
+ <div class="head grn">🎮 Chaque image, ensemble</div>
+ <div class="box b"><b>1. Lire MA manette.</b> Une image qui attend l'autre relit la manette après l'attente. Pause, boîte de message, cinématique, fin ou changement de niveau → on envoie une entrée <b>neutre</b> : figé ici, mon joueur ne saute plus chez l'autre.<br><span class="cost">CPU : rien</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>2. Le paquet</b> : mes entrées des 6 dernières images (délai <b>2 images = 67 ms</b>), la « vérité » de mon joueur (position, état, animation et frame, vitesses, minuteur et étape d'état, PNJ à qui je parle, tête), mon nombre d'étoiles, un mot de sauvegarde.<br><span class="cost">un paquet perdu coûte 1 vblank, plus une image</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 108 octets + 200 pour le transfert d'arrivée, envoyés 2 fois par image</span></div>
+ <div class="box g"><b>3. L'image F tourne quand les deux entrées sont là.</b> Attente fine (~0,1 ms) ; la console en retard rattrape une image en 1 vblank (au plus 1 sur 4, 1 sur 2 au calme).<br><span class="cost org">attente = image figée, visible sur l'icône réseau</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>4. Les deux joueurs tournent avec le VRAI code</b>, sur les deux consoles. Chaque objet du niveau tire son hasard dans son propre flux (image + numéro) : un objet qui diffère ne décale plus les autres.<br><span class="cost grn">aucun cas spécial par objet</span></div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>5. La vérité de l'autre</b> corrige ma copie (vitesses comprises). Si ma copie ne peut pas suivre (rebord, poteau, porte, dialogue) → <b>tenue</b> : pas de logique à elle, animation et frame du propriétaire. Un dialogue PNJ commencé chez lui démarre aussi chez moi, et la 1ʳᵉ boîte fermée remet les deux à la même image.</div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>6. Empreinte toutes les 30 images, en 3 parties</b> : hasard, objets du niveau, objets créés. Écart → log 20 avec la partie fautive, et liste des objets des deux côtés (140-144, <code>tools/coopdump.py</code>).<br><span class="cost">diagnostic : rien n'est maquillé</span></div>
+</div>
+<div class="col">
+ <div class="head grn">🚪 L'autre arrive en plein niveau</div>
+ <div class="box b"><b>1. Pas de gel</b> : chacun reste où il est (image 0). L'autre apparaît à l'image 3 sur les deux, le hasard est re-semé à la même image.</div>
+ <div class="arrow">⬇</div>
+ <div class="box o"><b>2. Image 5</b> : chaque console indexe ses objets du niveau par numéro (death id). Puis 24 objets par image : une empreinte par bloc de 64 octets, à la même image des deux côtés.</div>
+ <div class="arrow">⬇ <span class="wifi">📡 empreintes : nouveau → ancien</span></div>
+ <div class="box o"><b>3. L'ancien</b> (là le premier) envoie les blocs qui diffèrent, par morceaux, dans la place de 200 octets et le 2ᵉ paquet. Rien n'est appliqué à la réception.<br><span class="cost">tables ~45 Ko sur le tas, le temps du transfert</span></div>
+ <div class="arrow">⬇ <span class="wifi">📡 blocs : ancien → nouveau</span></div>
+ <div class="box g"><b>4. Le nombre de morceaux à appliquer voyage avec les entrées</b> : les deux consoles écrivent les mêmes blocs à la même image (l'ancien sa propre copie d'origine).</div>
+ <div class="arrow">⬇</div>
+ <div class="box g"><b>5. Section finale</b>, même image partout : chacun retire ses pièces lâchées, ses boulets et bombes à eau (lanceurs remis pareil), puis les pièces lâchées de l'ancien sont recréées des deux côtés (36 max).</div>
+ <div class="arrow">⬇</div>
+ <div class="box v"><b>6. Bilan</b> : ce que seul l'un des deux a, blocs perdus, tables pleines (146/147).<br><span class="cost red">pas encore : Bullet Bills, livres volants</span></div>
+</div>
+<div class="col col3">
+ <div class="head org">📺 Ce qui reste à chaque console</div>
+ <div class="box b"><b>Caméra, HUD, menus, boîtes de message</b> : ceux du joueur local. Pendant le dialogue de l'autre, ce que le PNJ fait à ma caméra est défait (Bob-omb copain, Roi Bob-omb) : seul celui qui parle voit le canon.</div>
+ <div class="box b"><b>Musique et sons système de l'autre</b> : sa musique de bonus, ses jingles (étoile, champignon géant, porte à étoiles, tuyau), ses baisses de volume, son alarme de vie, le zoom de son sommeil : chez lui seulement. Son changement de casquette ne recharge plus sa musique sur la mienne.</div>
+ <div class="box o"><b>Dessin</b> : ombres, particules et os de l'autre coupés hors de ma vue ; l'autre au-delà de 2000 unités pas dessiné (retour sous 1800). La logique, elle, reste identique.</div>
+ <div class="box g"><b>Sauvegarde</b> : un fil en arrière-plan n'écrit que les pages de 32 octets qui changent, copie principale puis miroir (le miroir attend que la principale soit bonne). Plus de gel de ~360 ms. La copie de l'autre : ~2 s après la sienne, même en session.</div>
+ <div class="box v"><b>Icône réseau</b> (écran du haut, en bas à gauche) : le pire de la radio, des attentes, des trous entre paquets et des images sans paquet ; baisse tout de suite, remonte d'une barre à la fois ; clignote vide si le lien est perdu.</div>
+ <div class="box g"><b>Animations des joueurs gardées en mémoire</b> (48 fichiers, 96 Ko, toute la table) au lieu d'être relues sur la carte (~5 ms pour l'attente de Yoshi) ; rendues si le tas manque.</div>
+</div>
+</div>
+<table>
+<tr><th>v1.0 → v1.1</th><th>v1.0</th><th>v1.1</th></tr>
+<tr><td>⏱️ Délai d'entrée</td><td>3 images (100 ms)</td><td><span class="grn">2 images (67 ms)</span></td></tr>
+<tr><td>📡 Paquet perdu</td><td>une image d'attente</td><td><span class="grn">un vblank (paquet envoyé 2 fois)</span></td></tr>
+<tr><td>🚪 Arrivée en plein niveau</td><td>objets disparus et quelques états seulement</td><td><span class="grn">tous les objets du niveau alignés, sans gel</span></td></tr>
+<tr><td>💬 Dialogue PNJ de l'autre tenu</td><td>seulement chez lui</td><td><span class="grn">chez les deux (5 types de PNJ)</span></td></tr>
+<tr><td>💾 Sauvegarde</td><td>~360 ms bloquées (melonDS)</td><td><span class="grn">en arrière-plan, pages changées seulement</span></td></tr>
+<tr><td>🎞️ Changement d'animation</td><td>relue sur la carte (jusqu'à ~5 ms)</td><td><span class="grn">en cache</span></td></tr>
+<tr><td>🐛 Désynchro</td><td>une empreinte, sans détail</td><td><span class="grn">3 parties + liste des objets</span></td></tr>
+</table>
+<div class="legend">Limites de la 1.1 : rien de la dernière passe n'est vérifié sur vraie DS ; grande porte à étoiles ouverte par l'autre codée mais pas testée ; dialogue rejoint plus de 8 images après son début : rien de forcé ; « Saved » s'affiche avant l'écriture réelle (éteindre dans les 0,5-2 s perd cette sauvegarde, l'ancienne reste valable) ; délai d'entrée adaptatif pas fait ; <code>COOP_WM_RETRY</code> désactivé. Détails : <code>CHANGELOG-1.1.md</code>, <code>optimisation.md</code>, <code>../coop-debug-codes.html</code>.</div>
 </body></html>

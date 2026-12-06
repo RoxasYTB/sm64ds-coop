@@ -11,12 +11,12 @@ pkill -9 -f "$D/(host|guest).nds"; sleep 1; mkdir -p $D
 python3 $R/tools/padcopy.py
 # JIT on for full speed (the interpreter runs the pair at ~50 fps); no gdb stub.
 # The threaded software 3D deadlocks melonDS 1.1 with two instances: off, which
-# costs speed (each emu thread draws itself). COOP_GL=1: the OpenGL 3D instead
-# (fast, no rasterizer threads); COOP_GL=0 goes back to the software one.
-case "${COOP_GL:-}" in
-  1) GLSET="3D.Renderer=1 Screen.UseGL=true" ;;
+# costs speed (each emu thread draws itself). So the OpenGL 3D by default
+# (fast, no rasterizer threads; the emulated DS's timing is the same);
+# COOP_GL=0 goes back to the software one.
+case "${COOP_GL:-1}" in
   0) GLSET="3D.Renderer=0 Screen.UseGL=false" ;;
-  *) GLSET="" ;;
+  *) GLSET="3D.Renderer=1 Screen.UseGL=true" ;;
 esac
 python3 $R/tools/melontoml.py ~/.var/app/net.kuribo64.melonDS/config/melonDS/melonDS.toml Instance0.Gdb.Enabled=false Instance1.Gdb.Enabled=false JIT.Enable=true 3D.Soft.Threaded=false $GLSET
 pgrep -f tools/padswap.py >/dev/null || (setsid python3 $R/tools/padswap.py > $D/padswap.log 2>&1 &); sleep 1

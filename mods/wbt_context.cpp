@@ -38,7 +38,11 @@ static inline int Coop_IsEnemyKind(const dActor_c *a) {
     u16 id = a->actorID;
     return (id >= 200 && id <= 202) /* Goombas */ || id == 206 /* Bob-omb */;
 }
+#if COOP_NATIVE /* Coop_Native() whenever active: the old state streaming never runs */
+static inline int Coop_On(void) { return 0; }
+#else
 static inline int Coop_On(void) { return Coop_IsActive() && !IsVsMode() && !Coop_Native(); }
+#endif
 
 /* A platform-like object (dBgActor_c: a model and a moving mesh collider,
    whose vtable sits at +0x124): the other console's copy keeps running its

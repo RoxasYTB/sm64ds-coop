@@ -140,6 +140,20 @@ def strip_dup_rtti(obj_path: pathlib.Path):
     return changed
 
 
+def check_itcm_obj(obj_path: pathlib.Path):
+    """#pragma section ITCM may hold functions only: a variable inside the
+    begin/end lands in .itcm/.itcm.bss, which the lcf does not zero or keep."""
+    with open(obj_path, "rb") as f:
+        elf = ELFFile(f)
+        secs = list(elf.iter_sections())
+        itcm = {i for i, s in enumerate(secs) if s.name == ".itcm"}
+        if any(s.name == ".itcm.bss" and s["sh_size"] for s in secs):
+            sys.exit(f"!! {obj_path.name}: variable(s) in .itcm.bss (move them outside #pragma section ITCM)")
+        for sym in elf.get_section_by_name(".symtab").iter_symbols():
+            if sym["st_shndx"] in itcm and sym["st_info"]["type"] == "STT_OBJECT":
+                sys.exit(f"!! {obj_path.name}: data {sym.name} in .itcm (move it outside #pragma section ITCM)")
+
+
 _T0 = time.time()
 
 
@@ -154,6 +168,10 @@ def run(cmd, what):
         if r.stderr:
             print(r.stderr)
         sys.exit(r.returncode)
+    if "mwldarm" in what and "(.itcm) in file" in (r.stdout or "") + (r.stderr or ""):  # placed nowhere
+        print(f"!! {what}: an input section is referenced but not placed by the lcf")
+        print(r.stdout, r.stderr)
+        sys.exit(1)
     return r
 
 
@@ -182,21 +200,38 @@ def fix_boot_words():
     struct.pack_into("<5I", b, p, lst, lst + 0x18, static_end, syms["ARM9_BSS_START"], syms["ARM9_BSS_END"])
     arena = max(v for k, v in syms.items() if k.startswith("OV") and k.endswith("_BSS_END"))
     arena = (arena + 31) & ~31
+    itcm_lo = (syms["ITCM_BSS_END"] + 31) & ~31
+    if itcm_lo > ITCM_END - ITCM_SLACK:
+        sys.exit(f"!! itcm: ends 0x{itcm_lo:08x}, over 0x{ITCM_END - ITCM_SLACK:08x} "
+                 f"({itcm_lo - (ITCM_END - ITCM_SLACK)} bytes; the top 0x{ITCM_SLACK:x} is the exception stack)")
     # raw literals in source-built code (no relocation): retail value -> new value
     for fname, old, new in (("OS_GetInitArenaLo", 0x0214EAA0, arena),      # main arena start
                             ("FS_LoadOverlay", 0x0214EAA0, arena),         # overlay ceiling
-                            ("__call_static_initializers", 0x02086B60, syms["ARM9_CTOR_START"])):
-        fn = syms[fname] - base
+                            ("OS_GetInitArenaLo", 0x01FFDF40, itcm_lo),    # ITCM arena start
+                            ("__call_static_initializers", 0x02086B60, syms["ARM9_CTOR_START"]),
+                            # _start stores the IRQ handler's address (ldr r0, =0x1ffd97c) in
+                            # the DTCM IRQ vector: it moves down with ITCM_EVICT
+                            ("_start", 0x01FFD97C, syms["OS_IrqHandler"]),
+                            # CARDi_IsInTcm (CARD_Rom.c) takes &func_01ff8000 (_dadd's alias)
+                            # as the ITCM's start; _dadd is in main RAM now (ITCM_EVICT)
+                            ("CARDi_TryReadCardDma", syms["func_01ff8000"], 0x01FF8000)):
+        if old == new:
+            continue
+        fn = (syms[fname] & ~1) - base
         j = b.find(struct.pack("<I", old), fn, fn + 0x200)
         if j < 0:
             sys.exit(f"!! reloc: literal 0x{old:08x} not found in {fname}")
         struct.pack_into("<I", b, j, new)
+    if syms["ITCM_TEXT_START"] != 0x01FF8000:
+        sys.exit(f"!! itcm: starts 0x{syms['ITCM_TEXT_START']:08x}, not 0x01ff8000 (CARDi_IsInTcm)")
     arm9.write_bytes(bytes(b))
     y = BUILD / "build" / "arm9.yaml"
     yt = _re_mod.sub(r"(?m)^overlay_signatures: \d+$", f"overlay_signatures: {syms['SDK_OVERLAY_DIGEST'] - base}", y.read_text())
     y.write_text(yt)
     print(f"      boot words: static end 0x{static_end:08x}, bss 0x{syms['ARM9_BSS_START']:08x}-0x{syms['ARM9_BSS_END']:08x}, "
-          f"arena lo 0x{arena:08x} (retail 0x0214eaa0, {0x0214EAA0 - arena:+d} bytes)")
+          f"arena lo 0x{arena:08x} (retail 0x0214eaa0, {0x0214EAA0 - arena:+d} bytes), "
+          f"itcm free {ITCM_END - itcm_lo} bytes ({ITCM_END - ITCM_SLACK - itcm_lo} usable), "
+          f"irq handler 0x{syms['OS_IrqHandler']:08x}")
 
 
 def main():
@@ -224,6 +259,7 @@ def main():
             print(f"      stripped duplicate ancestor RTTI in {obj.name}")
         if route_named_sections(obj):
             print(f"      routed named data sections in {obj.name}")
+        check_itcm_obj(obj)
 
     # Verify all mod .o files fit within their exact retail .text budgets
     retail_budgets = {
@@ -293,7 +329,90 @@ def main():
     print(f"OK in {dt:.1f}s -> {ROM_OUT} ({ROM_OUT.stat().st_size:,} bytes)")
 
 
-COOPX_SECS = (".text", ".rodata", ".data", ".bss")
+COOPX_SECS = (".text", ".rodata", ".data", ".bss", ".itcm")
+
+# Hot code in the ARM9 ITCM (0x01ff8000..0x02000000, zero wait state, never
+# misses). Final (relocatable) link only: the reference link keeps the retail
+# layout. Appended AFTER the retail ITCM objects (less ITCM_EVICT: the ones left
+# move down, fix_boot_words patches _start's raw OS_IrqHandler address). Whole
+# .text contributions of ARM9 static objects; mods/extra code goes in with
+# #pragma section ITCM. Room: the build prints "itcm free N bytes (M usable)".
+ITCM_END = 0x02000000
+ITCM_SLACK = 0x200  # OSi_ExceptionHandler's stack grows down from 0x02000000
+ITCM_OBJS = (
+    # small math, called by most actors every frame
+    "Vec3_Dist.o", "Vec3_HorzLen.o", "Vec3_HorzDist.o", "Vec3_HorzAngle.o", "Vec3_VertAngle.o",
+    "Vec3_Sub.o", "Vec3_Add.o", "Vec3_RotateYAndTranslate.o", "cstd_sqrt.o", "cstd_atan2.o",
+    "IRQ3.o",
+    # per-actor view test (BeforeBehavior/Coop_NsCull, shadows) and matrices
+    "d_clipper.o", "FX_mtx43.o",
+    # in the room ITCM_EVICT gives: helpers most actors call every frame (approach /
+    # turn, model matrices, FX_Div & co: atan2 above calls FX_Div), the per-bone
+    # matrix loads of the model draw, the BCA channel sampling (every bone of every
+    # animated model, at Behavior and again at Render)
+    "ApproachAngle.o", "Matrix4x3.o", "FX_cp.o",
+    "GX_g3imm.o", "GX_SendFifo48B.o", "func_020458a8.o", "func_0204547c.o",
+)
+# Retail ITCM objects sent to main RAM (final link only; the reference link keeps
+# them in place): the soft-double routines, called by printf's %f (float2str,
+# __num2dec, frexp, ldexp) and nothing per frame; no overlay calls them. Everything
+# after them in ITCM moves down: fix_boot_words patches _start's raw IRQ handler
+# address and CARDi_IsInTcm's ITCM start (&func_01ff8000, _dadd's alias).
+ITCM_EVICT = ("_dadd.o", "_ll_ufrom_d.o", "_dmul.o", "_dsub.o")
+_PIN_BACK = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. - 0x[0-9a-fA-F]+;$")
+_PIN_FWD = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. \+ 0x[0-9a-fA-F]+;$")
+
+
+def itcm_final(lcf_text):
+    """Move ITCM_OBJS' .text (with the relative pins that follow each, the
+    labels inside it) and the extra objects' .itcm to the end of .itcm."""
+    lines = lcf_text.split("\n")
+    a0 = lines.index("    .arm9 : {")
+    a1 = next(i for i in range(a0, len(lines)) if lines[i].startswith("    } > ARM9"))
+    moved = []
+    for obj in ITCM_OBJS:
+        key = f"        {obj}(.text)"
+        hits = [i for i in range(a0, a1) if lines[i] == key]
+        if len(hits) != 1:
+            sys.exit(f"!! itcm: {key.strip()} found {len(hits)} time(s) in .arm9")
+        i = j = hits[0]
+        j += 1
+        while j < a1 and _PIN_BACK.match(lines[j]):
+            j += 1
+        if j < a1 and _PIN_FWD.match(lines[j]):
+            sys.exit(f"!! itcm: {obj} is followed by a forward pin ({lines[j].strip()}); leave it out")
+        moved += lines[i:j]
+        del lines[i:j]
+        a1 -= j - i
+    moved += [f"        {o.name}(.itcm)" for o in extra_objects()]
+    # ITCM_EVICT: out of .itcm (with any relative pins after them), to the end of
+    # the main .text
+    i0 = lines.index("    .itcm : {")
+    i1 = next(i for i in range(i0, len(lines)) if lines[i].startswith("    } > ITCM"))
+    evicted = []
+    for obj in ITCM_EVICT:
+        key = f"        {obj}(.text)"
+        hits = [i for i in range(i0, i1) if lines[i] == key]
+        if len(hits) != 1:
+            sys.exit(f"!! itcm: {key.strip()} found {len(hits)} time(s) in .itcm")
+        i = j = hits[0]
+        j += 1
+        while j < i1 and _PIN_BACK.match(lines[j]):
+            j += 1
+        if j < i1 and _PIN_FWD.match(lines[j]):
+            sys.exit(f"!! itcm: {obj} is followed by a forward pin ({lines[j].strip()}); leave it")
+        evicted += lines[i:j]
+        del lines[i:j]
+        i1 -= j - i
+    t = "\n".join(lines)
+    marker = "        . = ALIGN(4);\n        ITCM_TEXT_END = .;"
+    assert t.count(marker) == 1, "itcm: ITCM_TEXT_END marker"
+    t = t.replace(marker, "\n".join(moved) + "\n" + marker, 1)
+    if evicted:
+        tmark = "        . = ALIGN(4);\n        ARM9_TEXT_END = .;"
+        assert t.count(tmark) == 1, "itcm: ARM9_TEXT_END marker"
+        t = t.replace(tmark, "        . = ALIGN(4);\n" + "\n".join(evicted) + "\n" + tmark, 1)
+    return t
 
 
 def extra_objects():
@@ -442,7 +561,7 @@ def relocatable_link(ldflags):
             (BUILD / "arm9.lcf").write_text(t, encoding="utf-8")
         if os.environ.get("COOP_THUMB") == "1":
             swap_thumb_objects()
-        (BUILD / "arm9.lcf").write_text(coopx_final((BUILD / "arm9.lcf").read_text(encoding="utf-8")), encoding="utf-8")
+        (BUILD / "arm9.lcf").write_text(itcm_final(coopx_final((BUILD / "arm9.lcf").read_text(encoding="utf-8"))), encoding="utf-8")
         print(f"      reloc: {n} pin(s) made relative, mod padding dropped, other padding kept as relative reservations")
         run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
              str(BUILD / "arm9.lcf"), "-o", str(BUILD / "final_link.o")], "mwldarm (relocatable)")

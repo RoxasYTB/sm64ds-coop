@@ -10,7 +10,7 @@ extern "C" {
 #define COOP_MAX_PLAYERS 4
 #define COOP_BC_PLAYERS 2
 #define COOP_PORT        4
-#define COOP_GGID_LO     0x64C0
+#define COOP_GGID_LO     0x64C2 /* +1 per packet layout change: older builds do not pair (C2: whole blob in the bulk room) */
 #define COOP_GGID_HI     0x0000
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
@@ -119,6 +119,12 @@ void Coop_Log(int t, int a, int b, int c);
 #else
 #define Coop_Log(t, a, b, c) ((void)0)
 #endif
+/* COOP_PERF 1 (measurement build, for a real DS): the bottom screen shows,
+   every 32 frames, the mean and worst game frame and the lockstep wait, in %
+   of a 30 fps frame (100 = on time, 200 = half speed), and the stalls. */
+#ifndef COOP_PERF
+#define COOP_PERF 0
+#endif
 /* COOP_PROF 1: frame/tick profile in log 14-16 every 256 frames. */
 #ifndef COOP_PROF
 #define COOP_PROF 0
@@ -225,8 +231,10 @@ typedef struct CoopPtcl {
 #ifndef COOP_NATIVE
 #define COOP_NATIVE 1
 #endif
-#define COOP_LS_DELAY 3   /* input delay in frames (100 ms at 30 fps) */
+#define COOP_LS_DELAY 2   /* input delay in frames (67 ms at 30 fps): the frame a sample is filed under */
+#define COOP_LS_MEET  3   /* the session's first common frame: the other player spawns, both reseed */
 #define COOP_LS_N     6
+typedef char CoopLsDelayOk[COOP_LS_DELAY >= 1 && COOP_LS_DELAY <= COOP_LS_MEET ? 1 : -1]; /* MEET's record is taken at frame MEET - DELAY >= 0 */
 typedef struct CoopLsIn {
     u16 keys;
     u16 yaw;          /* the camera's input yaw (data_020a1040.inputYaw) */
@@ -251,7 +259,9 @@ typedef struct CoopLs {
     s16 hashFrame;
     s16 sry;          /* the sender's player at the session start: angle... */
     s32 sx, sy, sz;   /* ...and position (initial state, exchanged once) */
-    u8  sch;          /* ...and character (param1 & 3), star + 1 << 2 */
+    u8  sch;          /* ...and character (param1 & 3), star + 1 << 2. From own.f
+                         COOP_NS_VF on, own.f's speeds (sx..sz), state timer (sry)
+                         and step (sch) instead (Coop_NsTakeV) */
     u8  sess;         /* 1: running the lockstep session `epoch`, 0: not (left, elsewhere), 3: on its way to `epoch` */
     u8  rng;          /* the actor random state after frame own.f (low 8 bits): desync alarm */
     u8  ack;          /* low byte of the newest peer input frame held: the sender resends from there */
@@ -288,10 +298,18 @@ typedef struct CoopPlayerState {
 } CoopPlayerState;
 
 /* 116-byte parent broadcast packet: all 4 players' latest states. */
+#define COOP_BULK 200 /* the world transfer's room in a packet (parent: players[1]) */
 typedef struct CoopChildPacket {
     CoopPlayerState st;
     CoopEnemyBlock en;  /* the enemies nearest to this child's player */
+    u8 bulk[COOP_BULK]; /* the world transfer (mods/extra/coop_native.cpp) */
 } CoopChildPacket;
+/* the link's sends and receives, through the world transfer's bulk room */
+void Coop_TxEcho(const void *src, void *dst, unsigned int n);
+void Coop_TxTail(const void *src, void *dst, unsigned int n);
+void Coop_OnPortRecvX(void *arg);
+int Coop_ReplOn(void); /* active, outside a lockstep session: one console acts for the other */
+void Coop_OnPortRecv(void *arg); /* the link's own (Coop_OnPortRecvX calls it first) */
 
 typedef struct CoopParentBroadcast {
     u8  magic;         /* 0x00: COOP_PKT_PARENT */
@@ -306,6 +324,7 @@ void Coop_StartHost(void);
 void Coop_StartJoin(void);
 void Coop_Stop(void);
 void Coop_Tick(void);
+void Coop_TickOutside(void); /* Coop_Tick unless a lockstep session sends (Coop_NsStep) */
 
 /* Queries */
 int Coop_IsActive(void);
@@ -351,6 +370,15 @@ void Coop_TintSubBgGreen(void);
 int  Coop_PuppetToAid(int slot);
 int  Coop_ColorAid(int playerNo);
 void Coop_MapPlayerIcon(int slot, int x, int y, int big); /* minimap: the head of the character played */
+/* The link quality icon (mods/extra/coop_net.cpp) */
+void Coop_NetRx(void);                     /* a packet of the other's came (wireless interrupt) */
+void Coop_NetFrame(void);                  /* each frame's link step (Coop_NsStep) */
+void Coop_NetHeld(int held, int count);    /* its hold; count: a session frame that judges the link */
+void Coop_NetHold(int waited, int paused); /* each vblank of a hold */
+void Coop_NetLoad(void);                   /* the HUD's sheets are in (Coop_FixLifeIconHeads) */
+void Coop_NetDraw(void);                   /* the icon, with the minimap's sprites */
+int Coop_NetLevel(void);                   /* the bars, 0-3 (the lobby's icon, func_0203d9f4) */
+void Coop_NetMb(void);                     /* the icon on "LOADING GAME DATA..." (Coop_GuestWaitLink) */
 int  Coop_IsPeerInStage(int slot, u8 levelId, s8 areaId);
 int  Coop_ReadPuppetState(int slot, u8 levelId, s8 areaId, s32 *posXYZ, s16 *rotY, u16 *animId, u16 *animFrame);
 int  Coop_PublishLocalState(u8 levelId, s8 areaId, const s32 *posXYZ, s16 rotY, u16 animId, u16 animFrame, u8 ch, u8 hatCh);

@@ -16,7 +16,7 @@ Les codes `COOP xx` sont dans `test/user/log` (format `COOP aid t code a b c`).
 ## À tester (dernière ROM)
 - 🧪 Éclats rouges quand un œuf du Yoshi rouge éclate (jeté, contre un mur, tenu)
 - 🧪 Étoile de course prise par l'autre : seul lui danse et sort, l'autre continue (codes 51/52)
-- 🧪 Rendu OpenGL : `COOP_GL=1 tools/coopplay.sh` (fluidité ; `COOP_GL=0` pour revenir au logiciel)
+- 🧪 Rendu OpenGL par défaut dans `tools/coopplay.sh` (fluidité ; `COOP_GL=0 tools/coopplay.sh` pour revenir au logiciel)
 
 ## Étoiles à passer (Bob-omb Battlefield d'abord)
 - 🧪 Étoile 1 — Roi Bob-omb : un joueur se bat, l'autre arrive pendant le combat
@@ -70,6 +70,68 @@ Les codes `COOP xx` sont dans `test/user/log` (format `COOP aid t code a b c`).
 - 🧪 YOU ARE : voix du perso (celle de la sortie de sa porte) au lieu de Yoshi ; flèche du guest reste sur son perso jusqu'au fondu
 - 🧪 Casquettes au sol : log 85 (crochet posé)
 
+## À tester (v1.1, deux consoles)
+Les captures de `docs/screenshots/` valent pour ce qu'elles montrent seulement (marqué « capture »).
+
+Dialogues PNJ avec l'autre tenu (`coop_talk.cpp`, codes 130-132)
+- ✅ (capture) Bob-omb copain rose : canon ouvert chez les deux
+- 🧪 Bob-omb copain : l'autre lui parle pendant qu'il est tenu chez moi ; la trappe s'ouvre à la même image des deux côtés (132 avec le même F x2) ; seule la caméra de celui qui parle va au canon et revient (131 chez lui)
+- 🧪 Roi Bob-omb : l'autre lui parle, ma caméra reste sur mon joueur ; le combat démarre chez les deux pour le bon joueur
+- 🧪 Toad du château qui donne une étoile : elle sort une seule fois, à la même image
+- 🧪 Pancarte sur poteau et panneau mural lus par l'autre : sa lecture chez moi, la boîte seulement chez lui (130 `F actorID death-id`)
+- ✅ (capture) Message de porte à étoiles : boîte chez celui qui lit, scène chez l'autre
+- 🧪 Arriver plus de 8 images après le début d'un dialogue : rien n'est forcé (pas de 130), aucun blocage
+
+Sauvegarde en arrière-plan (`coop_save.cpp`, codes 124/125/29)
+- 🧪 Au démarrage : `125 0 1 0` (écrivain lancé)
+- 🧪 Sauvegarder (pause, étoile, fin de niveau, message) : plus de gel ; 124 `slot pages ms`
+- 🧪 L'autre sauvegarde en pleine session : ma copie ~2 s après (29 `F attente 1`), sans à-coup
+- 🧪 Couper l'émulateur juste après « Saved », relancer : ancienne ou nouvelle sauvegarde, jamais abîmée
+- 🧪 Sélection de fichier, copie et effacement de fichier, mini-jeux : comme avant (125 `2 ms 0` = attente normale hors niveau)
+
+Cache d'animations (`coop_anim.cpp`, ROM perf : 54/57/115/116, 67)
+- 🧪 Yoshi : attendre, marcher, courir en boucle : plus de 67 pour `Y_wait`/`Y_walk`/`Y_run`
+- 🧪 Gros niveaux et château : pas d'échec d'allocation ; 116 (2ᵉ champ) > 0 si le tas est serré
+- 🧪 Arrivée de l'autre (perso différent) : ses wait/walk/run préchargés, pic de spawn plus petit (100-103)
+
+Alarme de désynchro et arrivée en cours de niveau (codes 20, 140-147)
+- 🧪 Longue session dans BoB : plus de 20 causé par les voix ou les œufs ; si 20 : `tools/coopdump.py test/user/log` nomme l'objet
+- 🧪 Arrivée après des pièces lâchées (ennemis, blocs) : mêmes pièces chez les deux (145 `pièces boulets*100+bombes créées*1000+laissées`)
+- 🧪 Arrivée près d'un lanceur de boulets et de bombes à eau : plus de boulet ni de bombe d'un seul côté (145)
+- 🧪 Fin du transfert : 146/147 listent les objets d'un seul côté
+- 🧪 Plates-formes mobiles, piliers de JRB, blocs poussés, interrupteurs « ! » : mêmes états après l'arrivée
+- ❌ Bullet Bills, livres volants : pas alignés à l'arrivée
+
+Musique et sons de l'autre (`coop_music.cpp`)
+- 🧪 L'autre change de casquette pendant ma musique de bonus (ailes, métal, invisible) : ma musique continue
+- 🧪 L'autre prend une étoile, un champignon géant, un tuyau, débloque une porte à étoiles : pas de jingle chez moi
+- 🧪 L'autre a peu de vie sous l'eau : pas d'alarme chez moi ; volume de la musique inchangé quand il rend une casquette
+- 🧪 L'autre s'endort : ma caméra ne zoome pas
+
+Tête (`coop_head.cpp`)
+- ✅ (capture) Vue première personne (R) de l'autre : sa tête suit chez moi
+- 🧪 Dialogue : la tête de celui qui parle s'incline vers son interlocuteur chez les deux
+
+Icône réseau (`coop_net.cpp`, code 121)
+- ✅ (capture) En jeu : icône en bas à gauche de l'écran du haut, 3 barres
+- 🧪 Barres qui baissent (éloigner les consoles, figer une instance), remontent une à une ; icône vide qui clignote si le lien est perdu
+- 🧪 Fin de niveau : le message « Congratulations » est intact (tuiles rendues)
+- 🧪 Invité sur « LOADING GAME DATA... » : icône au niveau radio ; lobby : plus toujours 0 barre
+
+Portes (`coop_door.cpp`, `Coop_DoorStep`, code 73)
+- ✅ (capture) Porte à clé ouverte par l'autre : s'ouvre chez moi
+- 🧪 Porte à étoiles : compte les étoiles de celui qui entre
+- 🧪 L'autre passe une porte avant que ma console l'ait rattrapé : il la passe en retard, porte au bon moment (73 6)
+- 🧪 Grande porte à étoiles (STAR_GATE) ouverte par l'autre : déblocage et ouverture chez moi (73 14 puis 11, 12) — codé, pas encore testé ni capturé
+
+États après une arrivée
+- 🧪 Partir puis revenir pendant que l'autre dort ou pend à un rebord : bonne pose et bonne frame (31) ; à vérifier en jeu, une capture ne le prouve pas
+
+Release
+- 🧪 ROM release (`COOP_LOG 0`) : aucune ligne `COOP` dans le log, tout marche
+- 🧪 Une console en 1.1 et l'autre en 1.0 : ne se voient pas (GGID `0x64C2`)
+- ❌ Rien de la dernière passe n'est vérifié sur vraie DS
+
 ## Connu, pas encore fait
 - ❌ Goombas / Boos porteurs de casquette : égalité de distance peut différer
 - ❌ Deux joueurs avec le même perso : leurs voix se coupent l'une l'autre
@@ -78,10 +140,11 @@ Les codes `COOP xx` sont dans `test/user/log` (format `COOP aid t code a b c`).
 - ❌ Grand lapin (sauvegarde 8 lapins), interrupteur de casquette, étoiles à message : réponse lue chez l'autre console aussi
 - 🧪 Boss : pas de session qui démarre pendant un combat (musique de boss), Whomps qui suivent les deux joueurs, boîte de dialogue et caméra d'intro vues pareil des deux côtés (Roi Whomp, Big Boo, Bowser), égalité de distance tranchée par aid
 - ❌ Big Boo : retour à la maison (IsAreaShowing) et timing des sons secrets encore locaux
-- ❌ Portes à étoiles, à clé, de personnage : toujours locales (l'autre passe en marionnette)
-- ❌ Plateformes mobiles, piliers de JRB, blocs poussés : état non recopié à l'arrivée
-- ❌ Interrupteurs « ! » / étoile : l'interrupteur reste levé chez l'arrivant (le drapeau, lui, est partagé)
-- ❌ Clé, champignon géant, icônes clé/bombe de la minimap (absentes de la feuille VS)
+- 🧪 Plateformes mobiles, piliers de JRB, blocs poussés, interrupteurs « ! » : la synchro d'arrivée 1.1 devrait les aligner (voir plus haut)
+- ❌ Dialogues PNJ : seulement Bob-omb copain, Roi Bob-omb, Toad, pancartes et panneaux muraux ; rien de forcé au-delà de 8 images de dialogue
+- ❌ « Saved » s'affiche avant l'écriture sur la carte : éteindre dans les 0,5-2 s perd cette sauvegarde (l'ancienne reste valable)
+- ❌ Délai d'entrée adaptatif pas fait ; `COOP_WM_RETRY` codé mais désactivé
+- ❌ Champignon géant, icône bombe de la minimap (absents de la feuille VS ; la clé du château est copiée depuis la 1.1)
 - ❌ Clés de Bowser (probable sortie de niveau chez les deux)
 - ❌ Si un Yoshi avale quelque chose dans les 0,1 s du début de session, l'œuf peut différer
 
@@ -97,6 +160,6 @@ Les codes `COOP xx` sont dans `test/user/log` (format `COOP aid t code a b c`).
 ## Release
 - Builder avec `#define COOP_LOG 0` (include/coop.h).
 - Patch : `xdelta3 -e -9 -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
-- Les deux consoles doivent avoir exactement la même version (le paquet et le blob ont changé de format).
+- Les deux consoles doivent avoir exactement la même version (le paquet et le blob ont changé de format ; 1.1 : GGID `0x64C2`, ne s'appaire pas avec la 1.0).
 - Distribuer un patch (xdelta / BPS) à appliquer sur sa propre ROM, pas la ROM.
 - Avant : passer toute cette liste, vérifier une partie complète à deux (château → une course → Bowser).

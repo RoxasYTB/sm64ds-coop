@@ -9,6 +9,10 @@ td{padding:4px 6px;border-top:1px solid var(--border);vertical-align:top}
 td:first-child{font:700 14px var(--font-mono);white-space:nowrap;width:44px}
 .h{color:var(--info)} .j{color:var(--warning)} .ok{color:var(--success)} .bad{color:var(--destructive)}
 .m{color:var(--muted-foreground);font-size:12px}
+.w{grid-column:1/-1}
+.c h4{margin:14px 0 4px;font-size:13px}
+td.f{font:12px var(--font-mono);white-space:normal;width:auto;font-weight:400}
+.t{font-size:11px;color:var(--muted-foreground)}
 </style>
 <div class="g">
 <div class="c">
@@ -46,6 +50,93 @@ td:first-child{font:700 14px var(--font-mono);white-space:nowrap;width:44px}
 <tr><td>4x</td><td>Host qui attend que le MP démarre</td></tr>
 </table>
 <p class="m">Le +1 reste acquis après le 1er paquet : 91/93/97 ne prouvent pas que ça reçoit encore.</p>
+</div>
+<div class="c w">
+<h3>Journal <code>test/user/log</code> : codes nouveaux ou changés en 1.1</h3>
+<p class="m">Ligne : <code>COOP aid image code a b c</code>. Build de test (<code>COOP_LOG 1</code>) ; la release (<code>COOP_LOG 0</code>) n'écrit rien. F = image de la session.</p>
+<h4>Synchro et session</h4>
+<table>
+<tr><td>20</td><td class="f">image parties n</td><td><span class="t">changé</span> Écart d'empreinte. parties : 1 état aléatoire des objets, 2 objets du niveau, 4 objets créés. n : n° de l'écart dans la session (3 premiers seulement). Pas compté pendant le transfert d'arrivée. Le 1er déclenche 140-144. Le tirage des joueurs n'y est plus.</td></tr>
+<tr><td>23</td><td class="f">attentes max désynchros</td><td><span class="t">changé</span> Compte aussi les attentes courtes qui coûtent un vblank.</td></tr>
+<tr><td>29</td><td class="f">F attente en-session</td><td>Sauvegarde miroir de la fiche de l'autre : ticks attendus, 1 si en session (~120 ticks avec l'écriture en arrière-plan).</td></tr>
+<tr><td>31</td><td class="f">f état étape*100000+minuteur</td><td><span class="t">changé</span> Notre copie de l'autre alignée sur sa vérité (état bas 16 bits ; étape et minuteur après coup). Une ligne sur 16.</td></tr>
+<tr><td>74</td><td class="f">F uid 0</td><td>Chomp : étape de libération finie sans joueur tenu ici.</td></tr>
+<tr><td>89</td><td class="f">attendu retenu hôte</td><td>Une fois par session : attente de la rencontre (image 0).</td></tr>
+<tr><td>98</td><td class="f">tard tout-de-suite rattrapages</td><td>Toutes les 256 images : images capturées après l'attente, envoyées aussitôt, réveils de rattrapage.</td></tr>
+<tr><td>99</td><td class="f">F dernière-reçue attente</td><td>Départ de l'autre vu pendant l'attente (il change de niveau).</td></tr>
+</table>
+<h4>Arrivée en cours de niveau (transfert)</h4>
+<table>
+<tr><td>93</td><td class="f">rôle âge âge-autre</td><td>Rôle : 1 a le monde (envoie), 2 nouveau (reçoit), 3 tous deux arrivés (rien à faire). Âges en images.</td></tr>
+<tr><td>94</td><td class="f">n objets blocs</td><td>Empreintes du nouveau toutes reçues : n, objets indexés, blocs à envoyer.</td></tr>
+<tr><td>95</td><td class="f">images octets rôle*10+échec</td><td>Fin du transfert. <code>95 0 taille x2</code> : pas de mémoire pour les tables, chacun joue seul.</td></tr>
+<tr><td>155</td><td class="f">Ko_libres Ko_après_purge Ko_requis</td><td>Place du tas racine avant l'allocation des tables du transfert (jonction en cours de niveau). Si le 2e chiffre est sous le 3e : pas de transfert (95), pas de gel.</td></tr>
+<tr><td>96</td><td class="f">reçus acquittés appliqués</td><td>Progression, toutes les 2 s.</td></tr>
+<tr><td>97</td><td class="f">appliqués reçus envoyés</td><td>Bilan des enregistrements.</td></tr>
+<tr><td>145</td><td class="f">pièces boulets*100+bombes créées*1000+laissées</td><td>Section des objets créés, appliquée à la même image des deux côtés : pièces lâchées retirées, boulets et bombes à eau retirés, pièces de l'ancien recréées (36 max ; laissées = au-delà).</td></tr>
+<tr><td>146</td><td class="f">nouveau-seul ancien-seul perdus*10+plein</td><td>Ce que le transfert laisse : objets que seul le nouveau a, que seul l'ancien a, blocs perdus (file pleine), tables pleines (1).</td></tr>
+<tr><td>147</td><td class="f">1 id actorID · 2 id actorID</td><td>Les premiers de chaque (6 max) : 1 chez le nouveau seul, 2 chez l'ancien seul (id = death id).</td></tr>
+</table>
+<h4>Vidage d'objets au 1er écart (140-144, une fois par session, <code>tools/coopdump.py</code>)</h4>
+<table>
+<tr><td>140</td><td class="f">F image-écart parties</td><td>Début du vidage, à l'image de l'écart + 60, sur les deux consoles. <code>140 -1 image-écart F</code> : écart vu trop tard, pas de vidage.</td></tr>
+<tr><td>141</td><td class="f">rng-haut rng-bas rng-joueurs</td><td>État aléatoire des objets (32 bits en deux moitiés), bas 16 bits de celui des joueurs.</td></tr>
+<tr><td>142</td><td class="f">id*1000+actorID pos16 état16</td><td>Un objet du niveau (death id). état16 : empreinte de l'objet sans caméra, pointeurs ni numéros.</td></tr>
+<tr><td>143</td><td class="f">actorID x z</td><td>Un objet créé (sans death id), position en unités.</td></tr>
+<tr><td>144</td><td class="f">lignes-niveau lignes-créés coupé</td><td>Fin : nombre de lignes (400 + 64 max), coupé 1 niveau, 2 créés.</td></tr>
+</table>
+<h4>Portes (73 <code>F valeur détail</code>)</h4>
+<table>
+<tr><td>73</td><td class="f">F 1 · 2 · 3 zone</td><td>Porte simple ou de perso : 1 ouverte, 2 finie, 3 lâchée.</td></tr>
+<tr><td>73</td><td class="f">F 4 zone · F 5 type</td><td>Porte à étoiles / à clé : 4 déblocage de l'autre, 5 déblocage forcé.</td></tr>
+<tr><td>73</td><td class="f">F 6 n</td><td><b>Nouveau</b> : l'autre entre en retard dans une porte qu'il a passée chez lui (n images de retard).</td></tr>
+<tr><td>73</td><td class="f">F 11 · 12 · 13 · 14 zone</td><td><b>Nouveau</b> : grande porte à étoiles (STAR_GATE) pour l'autre : 11 ouverte, 12 finie, 13 lâchée, 14 déblocage. Pas encore testé.</td></tr>
+</table>
+<h4>Dialogues PNJ (130-132)</h4>
+<table>
+<tr><td>130</td><td class="f">F actorID death-id</td><td>Notre copie de l'autre mise dans son dialogue (F : image de sa vérité). actorID 181 Bob-omb copain, 183 panneau mural, 184 pancarte, 185 Toad, 189 Roi Bob-omb.</td></tr>
+<tr><td>131</td><td class="f">F étape 0</td><td>Bob-omb copain : la caméra de celui qui parle est arrivée (étape 1 trappe, 3 retour).</td></tr>
+<tr><td>132</td><td class="f">F étape qui</td><td>L'étape finit (même F attendu sur les deux consoles) ; qui : 0 notre joueur parle, 1 l'autre.</td></tr>
+</table>
+<h4>Entrées, flags, réseau, sauvegarde</h4>
+<table>
+<tr><td>114</td><td class="f">F raisons avant</td><td>Verrou d'entrée changé. Bits : 1 pause, 2 boîte de message, 4 cinématique, 8 fin de niveau, 16 changement de niveau. Verrouillé : entrée neutre envoyée.</td></tr>
+<tr><td>120</td><td class="f">mot bits-haut bits-bas</td><td>Bits de sauvegarde reçus de l'autre (mot 1 flags1, 2 flags2, 3-11 lapins, canons, étoiles, 12 étoiles 28-29). <code>120 0 0 0</code> : Lakitu caché retiré.</td></tr>
+<tr><td>121</td><td class="f">état*100+wm*10+barres attente trou*1000+manqués</td><td>Icône réseau changée. état 0 cachée, 1 affichée, 2 lien perdu (clignote) ; wm niveau radio 0-3 ; barres 0-3 ; vblanks perdus à attendre ; plus long trou entre paquets (vblanks) ; images sans paquet.</td></tr>
+<tr><td>124</td><td class="f">slot pages ms</td><td>Sauvegarde écrite : slot 0-2 fiches, 3 mini-jeux ; pages réécrites (-1-n : échec après n) ; ms de la mise en file à la fin.</td></tr>
+<tr><td>125</td><td class="f">raison ms 0</td><td>Le jeu a attendu l'écriture : 1 lecture, 2 sauvegarde hors niveau, 3 couvercle fermé, 4 appel retail.</td></tr>
+<tr><td>125</td><td class="f">0 actif cause</td><td>Au démarrage : actif 1 (écriture en arrière-plan) ou 0 ; cause 0 ok, 1 pas l'EEPROM 64 Kbit, 2 déjà accroché, 3 pas de verrou, 4 pas de thread.</td></tr>
+</table>
+</div>
+<div class="c w">
+<h3>ROM perf seulement (<code>COOP_PERF 1</code>)</h3>
+<p class="m">Lecture : <code>tools/perflog.py</code>. Pourcentages d'une image à 30 i/s.</p>
+<table>
+<tr><td>17</td><td class="f">perdus pire attente%</td><td>Toutes les 64 images : vblanks perdus, pire image (vblanks), attente moyenne %.</td></tr>
+<tr><td>18</td><td class="f">logique% dessin% pire%</td><td>Part d'une image à 30 i/s.</td></tr>
+<tr><td>11</td><td class="f">pire-attente% perdus-niveau pas-coop</td><td>Pas coop en dixièmes de %.</td></tr>
+<tr><td>19</td><td class="f">contacts ombres coupées‰</td><td>Passe de contact et ombres (dixièmes de %).</td></tr>
+<tr><td>90 / 91</td><td class="f">type dixièmes% n</td><td>Toutes les 256 images : Behavior / Render par type d'objet ; type -1 = total.</td></tr>
+<tr><td>27 / 28</td><td class="f">paquets trou erreurs · échanges vcount</td><td>Radio : paquets reçus, plus long trou, erreurs MP ; échanges MP, vcount.</td></tr>
+<tr><td>35</td><td class="f">F étape durée</td><td>Chargement des voix (dixièmes de ms).</td></tr>
+<tr><td>54</td><td class="f">gardés repris sortis*1000+vidages</td><td><span class="t">changé</span> Cache d'animations, toutes les 256 images.</td></tr>
+<tr><td>57</td><td class="f">fichiers octets bloc-libre</td><td><span class="t">changé</span> Fichiers gardés (48 max), octets, plus grand bloc libre du tas racine (Ko).</td></tr>
+<tr><td>115</td><td class="f">hors-tas-racine trop-gros sans-place</td><td><span class="t">changé</span> Fichiers de joueur non gardés, par raison (3ᵉ : plus de place).</td></tr>
+<tr><td>116</td><td class="f">dernier-refusé délestages bloc-min</td><td><span class="t">changé</span> Dernier fichier refusé, délestages (tas serré), plus petit bloc libre vu (Ko).</td></tr>
+<tr><td>60</td><td class="f">chargements temps GX</td><td>Toutes les 64 images : chargements de fichiers, temps cumulé, GX moyen.</td></tr>
+<tr><td>66</td><td class="f">pile-SYS pile-IRQ peinte</td><td>Profondeur jamais touchée des piles (octets).</td></tr>
+<tr><td>67</td><td class="f">fichier temps phase</td><td>Un chargement de plus de 1 ms (8 max / 64 images).</td></tr>
+<tr><td>75-77</td><td class="f">…</td><td>Pièces (chemin ITCM, lent, rayons de sol), rejets rapides de collision, ombres 1-up / Roi évitées.</td></tr>
+<tr><td>78 / 79</td><td class="f">F loin distance · F particules ombres</td><td>L'autre loin (1) ou près (0) ; Behaviors sans particules, ombres coupées.</td></tr>
+<tr><td>80</td><td class="f">k temps n</td><td>0 objets pour l'autre seul, 1 pièces sans joueur, 2 l'autre joueur, 3/4 ses os (sautés / complets).</td></tr>
+<tr><td>82-88</td><td class="f">…</td><td>Rythme : réveils et crédits (82), attentes (83), renvois (86), vcount d'envoi (87), images en 1 vblank et avance (88).</td></tr>
+<tr><td>92</td><td class="f">distance hauteur angle</td><td>Caméra réelle contre caméra virtuelle (réglage de COOP_CAM_D).</td></tr>
+<tr><td>100-103</td><td class="f">…</td><td>Pic (image > 2 vblanks ou attente > 5 %) : 100 F vblanks total, 101 execute draw wait, 102 step loads gx, 103 other cdc dropped.</td></tr>
+<tr><td>104-109</td><td class="f">…</td><td>Échantillonneur de PC (timer 3, ~4,1 kHz) : adresses A = (adr − 0x01ff8000) / 16, seaux chauds, overlays.</td></tr>
+<tr><td>110</td><td class="f">type temps phase*10000+détail</td><td>Attente bloquante : 1 sommeil, 2 écriture EEPROM (détail fiche*1000+taille), 3 lecture d'archive son (détail fichier).</td></tr>
+<tr><td>111 / 113</td><td class="f">H0 H1 H2 · H3 H4 H5</td><td>Appelants, du plus proche : H = (adr − 0x01ff8000) / 2.</td></tr>
+<tr><td>112</td><td class="f">bloqué sommeils plus-long</td><td>Image où le fil principal a dormi plus de 2 ms dans la boucle.</td></tr>
+</table>
 </div>
 </div>
 </body></html>

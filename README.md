@@ -7,7 +7,13 @@ caps and items are shared between both consoles over local wireless.
 > **Early test build.** Expect bugs. Please report them with the
 > [issue tracker](../../issues), saying which level and what both players were doing.
 
-**Video: coming soon** (two players in Bob-omb Battlefield together, then each in a different level.)
+<p align="center"><img src="docs/screenshots/bob-omb-battlefield.png" width="640" alt="Two Yoshis together in Bob-omb Battlefield, one on each console"></p>
+
+*Bob-omb Battlefield with two players, one console on each side: something
+the base game never allowed outside VS mode. Each bottom screen shows its own
+player's head on the map, green Yoshi on the host and red Yoshi on the guest.*
+
+**Video: coming soon.**
 
 ## What it does
 
@@ -24,6 +30,69 @@ caps and items are shared between both consoles over local wireless.
   you play them on your own until you are back in the same one.
 - New co-op files skip the opening letter and start both players side by side
   on the castle grounds.
+- **New in 1.1:** talks with NPCs and signs seen on both consoles, the
+  other player's cannon seen from outside (one player per cannon), a link
+  icon in game, saves that no longer freeze the game, less input lag, and
+  joining a level the other is playing without a freeze. See the
+  [1.1 changelog](docs/coop/CHANGELOG-1.1.md). Version 1.1 does not pair
+  with 1.0.
+
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/castle-grounds-both-consoles.png" alt="Castle grounds, both consoles"></td>
+<td width="50%"><img src="docs/screenshots/castle-different-rooms.png" alt="Each player in a different castle room"></td>
+</tr>
+<tr>
+<td><b>Castle grounds, both consoles.</b> Mario (host, left) and Luigi (guest, right) each play with their own camera; the bottom-screen map shows both heads with the real Mario and Luigi faces.</td>
+<td><b>Free to split up.</b> The two players do not have to stay together: here Mario stands by the character doors in one room while Luigi walks down another hall. Each map still shows where the other one is.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/yoshi-eggs.png" alt="Green and red Yoshi with their eggs"></td>
+<td><img src="docs/screenshots/yoshi-shell.png" alt="Yoshi riding a Koopa shell, seen on both consoles"></td>
+</tr>
+<tr>
+<td><b>Two Yoshis, two colours.</b> As in VS mode, the guest's Yoshi is red, and so are its eggs.</td>
+<td><b>Same world on both consoles.</b> The green Yoshi rides a Koopa shell: both consoles show the same moment.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/castle-together.png" alt="Mario and Luigi together in the castle"></td>
+<td><img src="docs/screenshots/partner-disconnected.png" alt="Partner disconnected message"></td>
+</tr>
+<tr>
+<td><b>Together inside the castle.</b> Mario and Luigi in Peach's castle at the same time, which the base game cannot do.</td>
+<td><b>Link lost.</b> When the other console is closed, the session ends with a clear message instead of freezing.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/network-icon.png" alt="Mario and the red Yoshi sitting on the castle grounds, a link icon with full bars at the bottom left of each top screen"></td>
+<td><img src="docs/screenshots/star-door-message.png" alt="The red Yoshi reading a star door's message: the text box on its own console, the two players at the door on the other"></td>
+</tr>
+<tr>
+<td><b>Link icon (1.1).</b> The VS lobby's antenna and bars, bottom-left of each top screen, show how the link is doing; here full bars on both consoles. Mario (host, left) and the red Yoshi (guest, right) on the castle grounds.</td>
+<td><b>A message on one console, the scene on both.</b> The red Yoshi reads a star door's message: the text box and its camera are only on its own console (right), while Mario's console (left) shows both players at the door.</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/key-door.png" alt="The red Yoshi at a key door, seen from the green Yoshi's console on the left and from its own on the right"></td>
+<td><img src="docs/screenshots/bob-omb-buddy.png" alt="Both Yoshis next to the pink Bob-omb Buddy, the cannon open on both consoles"></td>
+</tr>
+<tr>
+<td><b>Key doors (1.1).</b> The red Yoshi opens a key door: the green Yoshi's console (left) plays the unlock and the door opens there too.</td>
+<td><b>The pink Bob-omb Buddy (1.1).</b> The red Yoshi talks to the Buddy: the cannon opens on both consoles on the same frame. Only the talker's camera pans to it.</td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/screenshots/cannon.png" width="640" alt="The green Yoshi aiming from a cannon in Whomp's Fortress on its console, its cannon seen out of the ground next to the red Yoshi on the other console"></td>
+</tr>
+<tr>
+<td colspan="2"><b>Cannons seen from outside (1.1).</b> In Whomp's Fortress the green Yoshi aims from a cannon (left: its own first-person aiming view, unchanged). On the red Yoshi's console (right) the cannon is out of its hole and points where the green Yoshi aims. It is solid while someone is in it, and nobody else can climb in.</td>
+</tr>
+<tr>
+<td colspan="2" align="center"><img src="docs/screenshots/first-person-view.png" width="640" alt="The green Yoshi in the first-person look on its console, seen looking around on the red Yoshi's console"></td>
+</tr>
+<tr>
+<td colspan="2"><b>First-person look on both consoles (1.1).</b> The green Yoshi looks around with R (left); on the red Yoshi's console (right) its head follows the same look, rebuilt from its controller.</td>
+</tr>
+</table>
 
 ## Get it
 
@@ -51,6 +120,32 @@ instance*).
 
 Both consoles must run exactly the same version of the patch.
 
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/ds-menu.png" alt="DS menu"></td>
+<td width="25%"><img src="docs/screenshots/title-host-join.png" alt="Title screen with HOST and JOIN"></td>
+<td width="25%"><img src="docs/screenshots/lobby.png" alt="Lobby"></td>
+<td width="25%"><img src="docs/screenshots/you-are.png" alt="YOU ARE screen"></td>
+</tr>
+<tr>
+<td><b>1. DS menu.</b> The patched cartridge shows its own icon (Mario and Luigi) and the title <i>Super Mario 64 DS CO-OP</i>.</td>
+<td><b>2. Title screen.</b> The solo Adventure button is replaced by <b>HOST</b> and <b>JOIN</b>.</td>
+<td><b>3. Lobby.</b> Both players walk in as the characters they play in the save file, here Mario and Luigi.</td>
+<td><b>4. "YOU ARE".</b> Each console points at its own player, with that character's head and voice.</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/lobby-mario-luigi.png" alt="Lobby on both consoles"></td>
+<td width="50%"><img src="docs/screenshots/lobby-saved-characters.png" alt="Lobby keeps the saved characters"></td>
+</tr>
+<tr>
+<td><b>The lobby on both consoles.</b> Host and guest see the same lobby and the host's name.</td>
+<td><b>Characters are remembered.</b> The lobby shows the character each player last used in this save (here Mario and the red Yoshi), not two Yoshis.</td>
+</tr>
+</table>
+
 ## How it works
 
 ### The idea: the same game on both consoles
@@ -66,32 +161,43 @@ platforms, coins and stars need no special network code.
 
 This is called *lockstep*. In practice:
 
-- **Inputs with a small delay.** A console's own input is applied 3 frames
-  late (100 ms at 30 fps). That gives the other console's packet time to
-  arrive, so a normal frame never waits. Each packet repeats the last 6
-  frames of input, so one lost packet costs nothing.
+- **Inputs with a small delay.** A console's own input is applied 2 frames
+  late (67 ms at 30 fps; 3 frames for the very first shared frame). That
+  gives the other console's packet time to arrive, so a normal frame never
+  waits. Each packet repeats the last 6 frames of input and is sent twice,
+  so one lost packet costs a vblank at most.
 - **Frame F only runs once both inputs for F are here.** If a packet is late,
-  the game holds the picture for a frame instead of letting the two consoles
-  drift apart. After about 5 seconds with nothing from the other side, the
-  session ends.
+  the game holds the picture instead of letting the two consoles drift
+  apart; a frame that had to wait reads your buttons after the wait. The
+  console that fell behind catches up one quick frame at a time, mostly in
+  calm moments (pause, message box, door). After about 5 seconds with
+  nothing from the other side, the session ends.
 - **Shared randomness.** The random number generators are reseeded to the same
   fixed values whenever a new scene is about to be created, and again at the
   moment the two players meet, so whatever objects roll at their creation
-  comes out the same on both consoles.
+  comes out the same on both consoles. In a session, each level object also
+  draws from its own stream (made from the frame and its ID), so one object
+  that differs does not shift the rolls of all the others.
 - **A fingerprint now and then.** Every 30 frames each console sends a checksum
-  of the level objects' positions and the random state. A mismatch means the
-  two worlds diverged; it is logged (a bug to fix), not patched over.
+  in three parts: the random state, the level objects, and the objects
+  spawned since the level began (dropped coins and the like). A mismatch
+  means the two worlds diverged; it is logged with the part that differs,
+  and both consoles list their objects so the difference can be found (a
+  bug to fix), not patched over.
 - **The other player's "truth".** Each console also sends where its own player
   really is after each frame (position, angle, animation, state, speeds). If
   the copy running on the other console differs, the difference is applied
   to the copy, speeds included, so it does not slowly drift. When the copy
-  cannot reproduce what happened (a door or a talk that only answered on the
-  owner's console), it follows the truth as a puppet until the two states
-  meet again.
+  cannot reproduce what happened (a ledge, a pole, a door or a talk that only
+  answered on the owner's console), it is *held*: it runs no logic of its
+  own and plays the owner's animation at the owner's frame until the two
+  states meet again. The truth also carries the state's timer and step
+  (sleep stages, crouch, ledge) and, in a talk, which NPC is talked to.
 
-The whole lockstep packet is 108 bytes and takes the place of the older
-per-enemy replication block, which is still in the code but stands down
-when native sync is on.
+The lockstep part of the packet is 108 bytes and takes the place of the
+older per-enemy replication block, which is still in the code but stands
+down when native sync is on. A further 200-byte room carries the mid-level
+join transfer.
 
 ### Apart, each console plays alone
 
@@ -149,9 +255,23 @@ unchanged. Everything that decides the *world* had to stop depending on
   (and its slot number) is sent to the guest, who plays that file. The guest's
   own character is stored in a spare byte of the host's file.
 - **Saving stays in step.** During play, one word of the save is sent each
-  frame and merged on the other side (flags, cannons, stars); each player's
-  lost cap stays their own. When one console saves (message box or course
-  clear), the other saves too, two seconds later.
+  frame and merged on the other side (flags, cannons, stars), in a session
+  too: a key door, a cap tutorial or Lakitu's talk done by one counts for
+  both. Each player's lost cap stays their own. When one console saves
+  (message box or course clear), the other saves its copy too, about two
+  seconds later, even mid-session.
+- **Saves in the background.** A save used to freeze the game (and so both
+  consoles) for about a third of a second. A background thread now writes
+  only the 32-byte pages of the cartridge's save chip that changed, the main
+  copy first, then the backup copy, which is not touched until the main one
+  checks out: a power cut leaves one valid save, old or new.
+- **Link icon.** The VS lobby's antenna and bars show in play at the bottom
+  left of the top screen ([screenshot](docs/screenshots/network-icon.png)).
+  The bars take the worst of the radio level, the time spent waiting for the
+  other console, the gaps between its packets and the frames with no packet;
+  they drop at once and rise one bar at a time. The empty icon blinks when
+  the link is lost. The guest's "LOADING GAME DATA..." screen and the lobby
+  show the radio level.
 
 ### Sessions that start mid-level
 
@@ -170,6 +290,12 @@ unchanged. Everything that decides the *world* had to stop depending on
 - **Object states the "gone" table does not hold** are sent too: how far a
   post or signpost has been pounded, and whether the Chain Chomp is free
   (only ever "further", never their side effects like coins or cutscenes).
+- **The rest of the level, without a freeze.** While both play, the two
+  consoles compare every level object block by block, a few objects each
+  frame. The one that was there first sends the blocks that differ, and both
+  consoles write them on the same frame. Coins dropped by enemies and blocks
+  are rebuilt the same on both (up to 36), and iron balls and water bombs
+  are cleared on both with their spawners reset.
 - **A session ends** when one player leaves the level, never shows up, or
   stops answering; the other just keeps playing alone.
 
@@ -185,12 +311,36 @@ unchanged. Everything that decides the *world* had to stop depending on
   the copy waits for the session to end.
 - **Pause and talks.** A paused player stands still on both consoles from the
   same frame. The pause state rides in the input.
+- **No input leaks.** While your pause menu, a message box, a cutscene, the
+  level-clear screen or a level change holds your player, the other console
+  gets neutral input for you. A button still held afterwards counts only
+  once released.
+- **Held poses.** Hanging from a ledge, on a pole, asleep, crouching or in a
+  door: the other player shows the right animation at the right frame, even
+  if you joined in the middle of it.
+- **The head.** The other player's first-person look (R) turns its head on
+  your screen too, rebuilt from its controller
+  ([screenshot](docs/screenshots/first-person-view.png)), and in a dialog its
+  head tilts toward who it talks to.
 - **Eggs.** A Yoshi's carried egg follows it to the meeting. The guest's
   Yoshi is red (VS colours), so its eggs and their shards are recoloured red.
 - **Counters.** Coins, red coins and stars collected in a session add up on
   both consoles.
 - **Camera shake.** The other player's ground pound shakes your camera as
   your own would.
+- **Cannons.** Retail hides the cannon while you are in it: you only see the
+  aiming view. When the other player is in a cannon, your console now draws
+  the cannon itself (the same barrel model as the Bob-omb Battlefield
+  cannon), out of its hole, turning and tilting with their aim at the same
+  frame as their console ([screenshot](docs/screenshots/cannon.png)). You
+  never see your own cannon: your aiming view is the retail one. The aim is
+  rebuilt from their controller on both consoles, the way the cannon camera
+  computes it, so the shot lands the same on both.
+- **One player per cannon.** A cannon the other player is in (or within 200
+  units of it) refuses you, the same way on both consoles; if both enter on
+  the same frame, the host's player gets it. While it is occupied the cannon
+  is solid (the Bob-omb Battlefield cannon's collision), so you bump into it
+  instead of dropping in.
 
 ### Stars
 
@@ -223,6 +373,14 @@ unchanged. Everything that decides the *world* had to stop depending on
   (the star that comes out, the key, the turn). The door's save bit is set at
   the first frame of the unlock instead of the last, so nobody finds it locked
   again mid-animation. "N stars" and "no key" refusals stay on their console.
+  A key door the other player opens opens on your console too
+  ([screenshot](docs/screenshots/key-door.png)), and a star door counts the
+  stars of the player who walks in.
+- **Late doors.** If the other player went through a door before your console
+  caught up with them, they go through it late, the door already at the
+  right point of its swing.
+- **Big star gates** now also open for the other player (implemented, not
+  tested yet).
 
 ### Caps
 
@@ -242,6 +400,15 @@ unchanged. Everything that decides the *world* had to stop depending on
   its input.
 - **Signs** read the talker's own buttons; the owl carries and narrates only
   for its own player.
+- **NPC talks on both consoles.** When the other player talks to the Bob-omb
+  Buddy, King Bob-omb, a castle Toad or a sign (on a pole or a wall), the
+  talk also starts on your console, even if their copy was held, and both
+  move on at the same frame. The Buddy's cannon opens on both on the same
+  frame and only the talker's camera pans to it
+  ([screenshot](docs/screenshots/bob-omb-buddy.png)); King Bob-omb does not
+  take the watcher's camera; Toad's star comes out once. The NPC is named in
+  the talker's truth by its level ID. A talk you meet more than 8 frames
+  after it began stays on the talker's console only.
 - **The rec room cupboard and the rabbits' keys.** The other player's answer
   was read from your console's stale message state, which could send *you*
   into the minigame menu. Now their talk ends as "no" on your side; the
@@ -260,6 +427,13 @@ unchanged. Everything that decides the *world* had to stop depending on
   the sound heap, as long as room remains for the music loaded later.
 - **"YOU ARE"** now says the line a character says walking out of its door,
   instead of VS mode's Yoshi voice, when the figure is Mario, Luigi or Wario.
+- **The other player's music is theirs.** Their power-up and state music,
+  their system jingles (star fanfare, mega mushroom, star door, pipe...),
+  their music volume dips and their low-health alarm play on their console
+  only. Their cap change no longer reloads their power-up music over yours,
+  and their sleep no longer zooms your camera.
+- **Voices load with the level**, so meeting the other player or passing a
+  character door no longer reloads them (no stutter).
 
 ### HUD and bottom-screen map
 
@@ -313,8 +487,10 @@ unchanged. Everything that decides the *world* had to stop depending on
   removed from the relocation list.
 - **Where co-op lives.** The new code (`mods/extra`) goes into the main
   binary, after its code, data and `.bss`; the overlays sit after it. In the
-  current build that moves the overlays and the start of the heap 44,512
-  bytes (about 43 KB) up from retail.
+  1.0 build that moved the overlays and the start of the heap 44,512 bytes
+  (about 43 KB) up from retail; the 1.1 build moves them
+  102,944 bytes (about 101 KB; 108,320 with the debug log). Hot code (math, matrices, coins) runs from
+  the ARM9's fast internal memory (ITCM).
 - **Size discipline.** Files that replace a retail function (`mods/*.cpp`)
   keep their retail size; only `mods/extra` can grow, and large bodies are
   moved there behind a 4-byte jump. Co-op code is compiled as Thumb where it
@@ -326,8 +502,15 @@ unchanged. Everything that decides the *world* had to stop depending on
 - Measured with two players: a steady 30 fps (17,506 timer ticks per frame on
   average for 17,476 expected, worst 17,778, no slow frame). The co-op's own
   per-frame work is about 0.6% of a frame.
-- Running the second player and not skipping off-screen objects costs CPU,
-  as in VS mode, which already runs four players.
+- Running the second player costs CPU, as in VS mode, which already runs
+  four players.
+- 1.1: objects neither player's camera sees run the game's lighter off-screen
+  path again (both consoles rebuild both cameras from the inputs, so they
+  agree); idle coins take a short path; shadows, particles and bones that
+  only the other console shows are skipped; the other player far away is not
+  drawn; player animations stay in memory (48 files) instead of being read
+  from the cartridge at every change; saves no longer block the game. The
+  last user test showed no visible frame drop (melonDS).
 
 ### Real hardware
 
@@ -336,7 +519,8 @@ unchanged. Everything that decides the *world* had to stop depending on
   change between versions.
 - The debug journal writes to an emulator-only debug port, which a real DS
   ignores; release builds (`COOP_LOG 0`) drop it entirely.
-- Testing so far has been done on two linked melonDS instances.
+- Testing so far has been done on two linked melonDS instances. None of the
+  latest 1.1 changes has been checked on a real DS yet.
 
 ### What was removed
 
@@ -360,11 +544,20 @@ unchanged. Everything that decides the *world* had to stop depending on
   read on the other console.
 - Goombas and Boos carrying a cap may pick differently when both players are
   at exactly the same distance.
-- Moving platforms, Jolly Roger Bay's pillars, pushed blocks: their state is
-  not copied to a player who arrives later. A pressed "!" switch stays raised
-  for the arriving player (the flag itself is shared).
-- The key, the giant mushroom and the map's key and bomb icons are missing
-  from the VS icon sheet.
+- Moving platforms, Jolly Roger Bay's pillars, pushed blocks and "!"
+  switches: 1.1's join transfer should now bring them in line for a player
+  who arrives later; not checked one by one yet. Other spawners (Bullet
+  Bills, the flying books) are not brought in line at a join.
+- NPC talks: only the Bob-omb Buddy, King Bob-omb, castle Toads and signs
+  are handled, and a talk met more than 8 frames after it began is not
+  started on the other console.
+- "Saved" shows before the bytes are on the cartridge: turning the console
+  off in the next 0.5 to 2 seconds loses that last save (the previous one
+  stays valid).
+- Big star gates opened by the other player: implemented, not tested yet.
+- The input delay is fixed at 2 frames (no adaptive delay yet).
+- The giant mushroom and the map's bomb icon are missing from the VS icon
+  sheet (the castle key's icon is copied in since 1.1).
 - Bowser's keys are untested (both players may leave the level).
 - In the lobby, the figures play Yoshi's idle animations.
 - If a Yoshi swallows something in the first tenth of a second of a session,
@@ -376,11 +569,18 @@ The ROM is built from the C++ in `src/` (the game) and `mods/` (the co-op),
 on top of files extracted from your own ROM. It needs the Metrowerks
 CodeWarrior for DS compiler (`mwccarm`), which is proprietary and not included,
 plus `dsd`, Python 3 and Wine or wibo. `./build.sh` writes
-`build/sm64ds-mod.nds`; the co-op settings (`COOP_LOG`, `COOP_PROF`) are in
-`include/coop.h`. Set `COOP_LOG` to 0 for a release build.
+`build/sm64ds-mod.nds`; the co-op settings (`COOP_LOG`, `COOP_PERF`,
+`COOP_PROF`) are in `include/coop.h`. Set `COOP_LOG` to 0 for a release
+build (the 1.1 release is built that way); `COOP_PERF` 1 builds the
+measurement ROM.
 
-The co-op code is in `mods/extra/coop_native.cpp`, `mods/wbt_*.cpp` and
-`mods/unit0203d7b8.cpp`; `docs/coop/` holds the design notes and the test list.
+The co-op code is in `mods/extra/` (`coop_native.cpp` for the lockstep and
+the join transfer, plus `coop_talk`, `coop_save`, `coop_anim`, `coop_spawn`,
+`coop_music`, `coop_head`, `coop_net`, `coop_lock`, `coop_door`,
+`coop_flags`, `coop_pace`, `coop_actors`, `coop_two`, `coop_prof`),
+`mods/wbt_*.cpp` and `mods/unit0203d7b8.cpp`; `docs/coop/` holds the design
+notes, the changelog and the test list, and
+[`docs/coop-debug-codes.html`](docs/coop-debug-codes.html) the debug codes.
 
 ## Credits
 
@@ -406,5 +606,12 @@ sont partagés en Wi-Fi local.
    (par exemple avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/)).
 3. L'hôte choisit **HOST** puis sa sauvegarde, l'invité choisit **JOIN**, puis
    l'hôte touche **Touch to start** une fois l'invité arrivé.
+
+Les deux consoles doivent avoir la même version : la 1.1 ne s'appaire pas
+avec la 1.0 (nouveautés : [changelog](docs/coop/CHANGELOG-1.1.md)). Nouveau
+en 1.1 entre autres : les dialogues des PNJ vus sur les deux consoles, le
+canon de l'autre joueur visible de l'extérieur (un seul joueur par canon),
+l'icône de liaison en jeu, des sauvegardes sans blocage et l'arrivée en cours
+de niveau sans gel.
 
 Version de test : signalez les bugs dans les [issues](../../issues).

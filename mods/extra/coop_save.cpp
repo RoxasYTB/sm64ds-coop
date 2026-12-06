@@ -1,0 +1,300 @@
+/* sm64ds-coop: the backup EEPROM writes, off the game thread and only where
+   the bytes changed. A mods/extra file (no retail slot).
+   Retail SaveData::SaveDataToCart (src/engine/save/SaveData2.cpp) writes a
+   slot (file s at s * 128, the mini-game block at 384) as [sum 2][magic 8]
+   [data], to the primary copy and then to the mirror at +0x1000, each as
+   three synchronous program+verify requests. SaveCurrentFile is the file
+   record (78 bytes) and the mini-game block (750 bytes): ~62 EEPROM pages of
+   32 bytes, ~360 ms with the game thread asleep, and the other console of a
+   session waits for it.
+   Here SaveDataToCart and ReadDataFromCart go to Coop_SvWrite / Coop_SvRead
+   (ldr pc, [pc, #-4] over their first two words, put in at the first frame;
+   the retail bodies stay callable from their trampolines):
+     - The image (sum and magic as retail computes them, then the data) is
+       queued per slot, the newest one for a slot replacing a queued one.
+     - A thread one priority below the game's writes it: per 32-byte page,
+       primary then mirror, ascending (retail's order: the sum's page first),
+       it reads the page back and programs + verifies it only if it differs.
+       The mirror is not touched until every primary page is right, as
+       retail: a power-off leaves one valid copy, old or new
+       (ReadDataFromCart falls back to the mirror on a bad sum).
+     - Each page is one CARD_LockBackup ... CARD_UnlockBackup: a file load
+       (CARD_LockRom) waits one page at most. The requests are the async
+       ones, their result taken in the card thread's callback while the lock
+       is held, so no ROM request can overwrite it first.
+     - In a stage (pause, star and course-clear saves, the co-op mirror save)
+       the call returns at once (0, success); elsewhere (file select, boot,
+       mini-games) it waits for its job and returns its result, as retail.
+     - Every ReadDataFromCart waits for the queue first, and so does a closed
+       lid (the sleep comes 4 s later; in a session there is none).
+     - Anything else (no EEPROM 64 Kbit, a download-play child, another
+       thread, an unknown slot or size) goes to the retail body, once the
+       queue is empty.
+   Logs (the game thread's, next frame):
+     124 slot  pages-written(-1-n: failed after n)  ms(queued to done)
+     125 why  ms-waited  0      (the game thread waited for the writer:
+                                why 1 read, 2 save outside a stage, 3 lid,
+                                4 retail call; 0 start: ms = 1 on, 0 off,
+                                then the reason 1-4) */
+#include "types.h"
+#include "coop.h"
+#include "fBase_c.h"
+#include "SaveData.h"
+#include "nitro/os/thread.h"
+#include "nitro/os/system.h"
+#include "nitro/os/spinLock.h"
+#include "nitro/os/cache.h"
+#include "nitro/os/tick.h"
+#include "nitro/mi/memory.h"
+#include "nitro/card/card_common.h"
+#include "private/card_backup_spec.h"
+
+extern "C" {
+int func_0203da3c(void); /* the link mode: 2 a download-play child (no backup) */
+u32 CARD_GetBackupTotalSize(void);
+int func_02060484(u32 dst, const void *src, u32 len, MIDmaCallback cb, void *arg, int is_async); /* backup write */
+int func_02060558(u32 src, void *dst, u32 len, MIDmaCallback cb, void *arg, int is_async);       /* backup read */
+extern struct CardBackupSpec *data_020a8760; /* the identified backup spec */
+}
+extern u8 data_020a4b40[8];         /* the save-block magic (SaveData2.cpp) */
+extern unsigned char data_0209d4ec; /* the lid state machine: 0 open */
+extern fBase_c *gCurrentScene;
+
+#define COOP_SV_HALF 0x1000 /* the mirror copy's offset */
+#define COOP_SV_PAGE 32
+#define COOP_SV_IMG 1136   /* slots 0-2: 128 bytes each; slot 3 at 384: 10 + 0x2e4, rounded */
+#define COOP_SV_STK 0x500
+
+static u8 sImg[COOP_SV_IMG]; /* the queued images, at their cart offsets */
+static u8 sWork[COOP_SV_IMG - 384];
+static u8 sRb[COOP_SV_PAGE];
+static u16 sLen[4];
+static u32 sT0[4];
+static u8 sRes[4]; /* the last job's result: 0 ok, 1 failed */
+static volatile u8 sPend;
+static volatile s8 sCur = -1;
+static u8 sOn, sInit;
+static u16 sLock;
+static OSThreadQueue sWorkQ, sIdleQ, sCbQ;
+static volatile u8 sCbDone;
+static volatile s32 sCbRes;
+static OSThread sTh;
+static u64 sStk[COOP_SV_STK / 8];
+static u32 sWrT[4], sRdT[4];
+struct CoopSvDone {
+    s8 slot;
+    s16 wr;
+    u32 dt;
+};
+static CoopSvDone sDone[4];
+static volatile u8 sDoneN;
+static u8 sWaitWhy;
+static u32 sWaitT;
+
+static inline u32 Coop_SvCap(u32 s) { return s < 3 ? 128 : COOP_SV_IMG - 384; }
+
+/* the card thread, at the end of our request: its result, before we let the
+   lock go */
+static void Coop_SvCb(void *arg) {
+    (void)arg;
+    sCbRes = cardi_common.cmd->result;
+    sCbDone = 1;
+    OS_WakeupThread(&sCbQ);
+}
+static int Coop_SvIo(int wr, u32 at, u8 *buf, u32 n) {
+    OSIntrMode m;
+    sCbDone = 0;
+    if (wr)
+        func_02060484(at, buf, n, Coop_SvCb, 0, 1);
+    else
+        func_02060558(at, buf, n, Coop_SvCb, 0, 1);
+    m = OS_DisableInterrupts();
+    while (!sCbDone)
+        OS_SleepThread(&sCbQ);
+    OS_RestoreInterrupts(m);
+    return sCbRes == CARD_RESULT_SUCCESS;
+}
+/* one slot, both copies; 0 on a failed write (the mirror is then left alone) */
+static int Coop_SvJob(u32 s, u32 n, s16 *wr) {
+    u32 c, a, b, i, base;
+    for (c = 0; c < 2; c++) {
+        base = (s << 7) + c * COOP_SV_HALF;
+        for (a = base; a < base + n; a = b) {
+            const u8 *src = sWork + (a - base);
+            int same, ok;
+            b = (a & ~(u32)(COOP_SV_PAGE - 1)) + COOP_SV_PAGE;
+            if (b > base + n)
+                b = base + n;
+            CARD_LockBackup(sLock);
+            same = Coop_SvIo(0, a, sRb, b - a);
+            for (i = 0; same && i < b - a; i++)
+                same = sRb[i] == src[i];
+            ok = same || Coop_SvIo(1, a, (u8 *)src, b - a);
+            CARD_UnlockBackup(sLock);
+            if (!ok)
+                return 0;
+            if (!same)
+                (*wr)++;
+        }
+    }
+    return 1;
+}
+static void Coop_SvMain(void *arg) {
+    (void)arg;
+    for (;;) {
+        OSIntrMode m = OS_DisableInterrupts();
+        u32 s, n, t0;
+        s16 wr = 0;
+        int ok;
+        while (sPend == 0) {
+            sCur = -1;
+            OS_WakeupThread(&sIdleQ); /* (switches to a waiter at once: look again) */
+            if (sPend == 0)
+                OS_SleepThread(&sWorkQ);
+        }
+        for (s = 0; !((sPend >> s) & 1); s++)
+            ;
+        sPend &= ~(1 << s);
+        sCur = (s8)s;
+        n = sLen[s];
+        t0 = sT0[s];
+        MI_CpuCopy8(sImg + (s << 7), sWork, n);
+        OS_RestoreInterrupts(m);
+        ok = Coop_SvJob(s, n, &wr);
+        m = OS_DisableInterrupts();
+        sRes[s] = !ok;
+        if (sDoneN < 4) {
+            CoopSvDone *d = &sDone[sDoneN++];
+            d->slot = (s8)s;
+            d->wr = ok ? wr : (s16)(-1 - wr);
+            d->dt = (u32)OS_GetTick() - t0;
+        }
+        OS_RestoreInterrupts(m);
+    }
+}
+
+/* the game thread: wait till every queued image is on the cart */
+static void Coop_SvFlush(int why) {
+    OSIntrMode m;
+    u32 t;
+    if (!sOn)
+        return;
+    m = OS_DisableInterrupts();
+    if (sPend != 0 || sCur >= 0) {
+        t = (u32)OS_GetTick();
+        while (sPend != 0 || sCur >= 0)
+            OS_SleepThread(&sIdleQ);
+        sWaitWhy = (u8)why;
+        sWaitT += (u32)OS_GetTick() - t;
+    }
+    OS_RestoreInterrupts(m);
+}
+
+typedef int (*CoopSvFn)(char *, u32, u32);
+extern "C" int Coop_SvWrite(char *data, u32 size, u32 file) {
+    u8 *p;
+    u16 sum = 0;
+    u32 i;
+    OSIntrMode m;
+    if (func_0203da3c() == 2 || file > 3 || size + 10 > Coop_SvCap(file) ||
+        OSi_ThreadInfo.current != &OSi_LauncherThread) {
+        Coop_SvFlush(4);
+        return ((CoopSvFn)(void *)sWrT)(data, size, file);
+    }
+    for (i = 0; i < 8; i++)
+        sum = (u16)(sum + data_020a4b40[i]);
+    for (i = 0; i < size; i++)
+        sum = (u16)(((sum << 1) | (sum >> 15)) ^ (u8)data[i]);
+    m = OS_DisableInterrupts(); /* (the writer copies an image out with them off) */
+    p = sImg + (file << 7);
+    p[0] = (u8)sum;
+    p[1] = (u8)(sum >> 8);
+    MI_CpuCopy8(data_020a4b40, p + 2, 8);
+    MI_CpuCopy8(data, p + 10, size);
+    sLen[file] = (u16)(size + 10);
+    sT0[file] = (u32)OS_GetTick();
+    sPend |= 1 << file;
+    OS_WakeupThread(&sWorkQ);
+    OS_RestoreInterrupts(m);
+    if (gCurrentScene != 0 && gCurrentScene->actorID == 3)
+        return 0; /* a stage: not waited for */
+    Coop_SvFlush(2);
+    return sRes[file];
+}
+extern "C" int Coop_SvRead(char *buf, u32 len, u32 slot) {
+    Coop_SvFlush(1);
+    return ((CoopSvFn)(void *)sRdT)(buf, len, slot);
+}
+
+/* the retail body's first two words to `tramp`, then a jump past them; fn
+   goes to `to`. Only over the expected words (no pc-relative one). */
+static int Coop_SvHook(void *fn, void *to, u32 *tramp, u32 w1) {
+    volatile u32 *f = (volatile u32 *)fn;
+    if (f[0] != 0xe92d4ff0u || f[1] != w1) /* stmdb sp!, {r4-r11, lr}; sub sp, sp, #n */
+        return 0;
+    tramp[0] = f[0];
+    tramp[1] = f[1];
+    tramp[2] = 0xe51ff004u;
+    tramp[3] = (u32)fn + 8;
+    DC_FlushRange(tramp, 16);
+    IC_InvalidateRange(tramp, 16);
+    f[1] = (u32)to;
+    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    DC_FlushRange((const void *)f, 8);
+    IC_InvalidateRange((void *)f, 8);
+    return 1;
+}
+static int Coop_SvStart(void) {
+    s32 id;
+    volatile u32 *w = (volatile u32 *)(void *)&SaveData::SaveDataToCart;
+    volatile u32 *r = (volatile u32 *)(void *)&SaveData::ReadDataFromCart;
+    if (data_020a8760 == 0 || CARD_GetCurrentBackupType() != 0xd01 || CARD_GetBackupTotalSize() != 0x2000)
+        return 1; /* not the EEPROM 64 Kbit the game identifies */
+    if (w[0] != 0xe92d4ff0u || w[1] != 0xe24dd02cu || r[0] != 0xe92d4ff0u || r[1] != 0xe24dd03cu)
+        return 2; /* not the retail words (hooked already) */
+    if ((id = OS_GetLockID()) < 0)
+        return 3;
+    sLock = (u16)id;
+    sTh.id = OS_THREAD_MAX_NUM;
+    OS_CreateThread(&sTh, Coop_SvMain, 0, sStk + COOP_SV_STK / 8, COOP_SV_STK,
+                    OS_GetThreadPriority(&OSi_LauncherThread) + 1);
+    if (sTh.id >= OS_THREAD_MAX_NUM || OSi_ThreadInfo.entry[sTh.id] != &sTh) {
+        OS_ReleaseLockID(sLock);
+        return 4; /* no thread id left */
+    }
+    OS_WakeupThreadDirect(&sTh); /* (it sleeps on sWorkQ at once) */
+    sOn = 1;
+    Coop_SvHook((void *)r, (void *)&Coop_SvRead, sRdT, 0xe24dd03cu);
+    Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu);
+    return 0;
+}
+extern "C" int Coop_SaveBg(void) { return sOn; }
+
+/* every frame (Coop_NsPreScene), before coop_prof's hooks */
+extern "C" void Coop_SaveFrame(void) {
+    OSIntrMode m;
+    CoopSvDone d[4];
+    int i, n;
+    if (!sInit) {
+        sInit = 1;
+        i = Coop_SvStart();
+        Coop_Log(125, 0, sOn, i);
+    }
+    if (!sOn)
+        return;
+    if (data_0209d4ec != 0)
+        Coop_SvFlush(3);
+    m = OS_DisableInterrupts();
+    n = sDoneN;
+    for (i = 0; i < n; i++)
+        d[i] = sDone[i];
+    sDoneN = 0;
+    OS_RestoreInterrupts(m);
+    for (i = 0; i < n; i++)
+        Coop_Log(124, d[i].slot, d[i].wr, (int)(d[i].dt * 2 / 1047));
+    if (sWaitWhy != 0) {
+        Coop_Log(125, sWaitWhy, (int)(sWaitT * 2 / 1047), 0);
+        sWaitWhy = 0;
+        sWaitT = 0;
+    }
+}

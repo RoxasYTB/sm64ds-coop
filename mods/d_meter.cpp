@@ -393,7 +393,7 @@ static inline void Coop_LobbyStep(void) {
     int ours;
     if (!Coop_IsActive())
         return;
-    Coop_Tick();
+    Coop_TickOutside();
     ours = data_0209d660 != 0 && (gCurrentMsgId == COOP_MSG_HOST || gCurrentMsgId == COOP_MSG_GUEST);
     if (Coop_PeerLinked()) {
         if (ours && data_0209d670 == 0)

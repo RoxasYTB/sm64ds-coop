@@ -16,7 +16,11 @@ u8 data_020a94c0[0xf60];
 
 extern "C" daPly_c *gPlayers[];
 extern "C" unsigned char gGameMode;
+#if COOP_NATIVE /* Coop_Native() whenever active: the old state streaming never runs */
+static inline int Coop_On(void) { return 0; }
+#else
 static inline int Coop_On(void) { return Coop_IsActive() && gGameMode != 1 && !Coop_Native(); }
+#endif
 
 /* sm64ds-coop: the particles our player's code starts go to the other
    console too (d_a_ply_methods calls these instead of Particle::System's). */

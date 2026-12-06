@@ -166,6 +166,7 @@ void *SharedFilePtr::LoadFile() {
 }
 
 /* Hands one reference back and frees the file when it was the last. */
+extern "C" void Coop_FileFree(SharedFilePtr *f); /* sm64ds-coop: func_02017c24, or a player animation kept (mods/extra/coop_anim.cpp) */
 void SharedFilePtr::Release() {
     gLastUsedFileID = fileID;
 
@@ -177,7 +178,7 @@ void SharedFilePtr::Release() {
     if (numRefs != 0)
         return;
 
-    func_02017c24();
+    Coop_FileFree(this);
 }
 
 ClsnFile::ClsnFile(unsigned int id) : SharedFilePtr(id) {}

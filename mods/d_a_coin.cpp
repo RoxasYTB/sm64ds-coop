@@ -36,6 +36,7 @@
 #include "daStar_c.h"
 #include "daStarBase_c.h"
 #include "daObjBlockL_c.h"
+extern "C" fx32 Coop_CoinMag(const VecFx32 *camSpace);
 #include "SurfaceInfo.h"
 #include "dExtModel_c.h"
 #include "dBgCh_Actr.h"
@@ -759,50 +760,16 @@ int daCoin_c::Render()
     return 1;
 }
 
-int daCoin_c::Behavior()
+/* Plays the launch sound once, un-binds a blue coin from its area when it
+ * appears, handles collection and Yoshi's mouth, then runs the handler
+ * selected by mBehaviorType and refreshes the collider.
+ * sm64ds-coop: the body is Coop_CoinBehavior (mods/extra/coop_actors.cpp):
+ * the idle placed coin on a short path, the same results; the rest there as
+ * it was here (the off-screen collider from the players, Coop_CoinMag). */
+extern "C" s32 Coop_CoinBehavior(daCoin_c *c);
+asm int daCoin_c::Behavior()
 {
-    /* Plays the launch sound once, un-binds a blue coin from its area when it
-     * appears, handles collection and Yoshi's mouth, then runs the handler
-     * selected by mBehaviorType and refreshes the collider. */
-    typedef void (daCoin_c::*Handler)();
-    extern Handler data_ov002_0210dc70[];
-
-    if ((unsigned int)(mCoinFlags << 0x1e) >> 0x1f) {
-        mCoinFlags &= ~2;
-        Sound::PlayBank3(0x30, mCamSpacePos);
-    }
-    if (IsBlueCoin(this)) {
-        if ((unsigned int)(mCoinFlags << 0x1f) >> 0x1f)
-            mAreaId = -1;
-    }
-    if (KillIfCollected() != 0)
-        return 1;
-    mAngle.y += 0xc00;
-    if (CheckInYoshiMouth() != 0) {
-        UpdateModelMatrix();
-        mdCc_c.Clear();
-        return 1;
-    }
-    ProbeFloor();
-    mEatingPlayer = 0;
-    if (CheckPlayerHit() != 0)
-        return 1;
-    (this->*data_ov002_0210dc70[mBehaviorType])();
-    if (!IsVsMode() && IsOffScreen(this)) {
-        mdCc_c.Clear();
-        if (mNoClsnTimer == 0 && VEC_Mag(&mCamSpacePos) < 0x64000) {
-            if (mCoinType != COIN_RED || mInBrickBlock == 0)
-                mdCc_c.Update();
-        }
-    } else {
-        UpdateModelMatrix();
-        mdCc_c.Clear();
-        if (mNoClsnTimer == 0) {
-            if (mCoinType != COIN_RED || mInBrickBlock == 0)
-                mdCc_c.Update();
-        }
-    }
-    return 1;
+    b Coop_CoinBehavior
 }
 
 extern void SetStarMarker(int i, dActor_c *actor, int v2);

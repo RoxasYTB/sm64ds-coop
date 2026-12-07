@@ -47,10 +47,28 @@
    Off again the frame of the shot (the rider's body collider comes on
    before the cannon's update). Lockstep state only: identical everywhere.
 
+   ---- Stowed after the shot ----
+   Retail's step 4 sinks the cannon in 8 frames while its Render hides it
+   (steps 3 and up). The deployment has no animation file: steps 0-2 move
+   it in code. Here it is played backwards, seen by both players: from the
+   shot's aim (the barrel as Coop_CnnShow drew it), the barrel tilts down,
+   the cannon turns back home, then sinks as slowly as it rose. Coop_CnnPre
+   takes over step 4 before its first run, as steps 5-7, which StateLoad
+   leaves alone (no case, no rider pinned) but for mTimer++ and the pose;
+   a hook on the class's Render slot draws them.
+     5  tilt to 0 in 16 frames, wait 10
+     6  turn home in 32 frames, wait 10 (sound 0x14d at its start)
+     7  sink 400 in 40 frames (0xa000 a frame, the rise's speed), quake and
+        sound 0x14c at its start; then waiting again, as step 4 ends
+   Fixed lengths: the frame it takes riders again is the same on both
+   consoles even where the shot's pitch differs (the pitch only shows).
+   mMuzzlePos (variants 0/1's) keeps the start pitch and yaw. Solid again
+   from step 5 frame 16 (the shot well away) to the sink.
+
    Log 150 F emulated real (our pitch run here differs from our camera),
    151 F aid*10+held pitch0 (an aim starts), 152 F aid pitch (a shot's
    pitch: compare the two consoles), 153 F aid otherAid (entry refused),
-   154 F cannon on (solid). */
+   154 F cannon on (solid), 156 F cannon step (stowing: a phase starts). */
 #include "common.h"
 #include "types.h"
 #include "coop.h"
@@ -61,6 +79,7 @@
 #include "math/Approach.h"
 #include "math/CalcLib.h"
 #include "nitro/fx/fx.h"
+#include "Sound.h"
 
 extern daPly_c *gPlayers[];
 extern dCamera_c *gCamera;
@@ -86,6 +105,8 @@ static u32 sCnnHeld;   /* the cannon shown for the held other */
 static s16 sCamKeep;   /* our camera's pitch, while the other's shot reads its own */
 static u8 sCamSet;
 static u8 sBusyN;
+static s16 sShotYaw[2], sShotPitch[2]; /* each slot's last shot: the barrel's yaw and pitch */
+static u8 sShotSet[2];
 
 static int Coop_CnnAid(int slot) { return (Coop_GetLocalAid() ^ slot) & 1; }
 /* inside a cannon: St_Cannon before the shot (IsInsideOfCannon also counts
@@ -178,7 +199,15 @@ extern "C" short Coop_CnnYaw(int no) {
         }
         Coop_Log(152, Coop_DoorFrame(), Coop_CnnAid(no), gCamera->mAngleX);
     }
-    return GetAngleToCamera(no);
+    {
+        short yaw = GetAngleToCamera(no);
+        if (gCamera != 0 && (u32)no < 2) { /* the barrel at the shot, for the stowing */
+            sShotYaw[no] = (s16)(yaw + 0x8000);
+            sShotPitch[no] = (s16)(0x4000 - gCamera->mAngleX);
+            sShotSet[no] = 1;
+        }
+        return yaw;
+    }
 }
 extern "C" void Coop_CnnFly(dCamera_c *cam, unsigned char no) {
     if (sCamSet) {
@@ -209,16 +238,95 @@ extern "C" int Coop_CnnBusy(daPly_c *p) {
     return 1;
 }
 
-/* Every cannon before its update (Coop_NsPre): the occupied one solid, and
-   which one the other player rides */
+/* The class's Render (vtable slot 9): steps 5-7 drawn, the rest retail's */
+typedef s32 (*CnnRenderFn)(daCnn_c *);
+static CnnRenderFn sCnnRenderOrig;
+static s32 Coop_CnnRender(daCnn_c *c) {
+    if (c->mState == 3 && c->mLoadStep >= 5) {
+        c->mModel.UpdateVerts();
+        c->mModel.Render(0);
+        return 1;
+    }
+    return sCnnRenderOrig(c);
+}
+static void Coop_CnnHook(daCnn_c *c) { /* daCnn_c's vtable (ov098 .data, reloaded with it) */
+    CnnRenderFn *vt = *(CnnRenderFn **)(void *)c;
+    if (vt[9] != Coop_CnnRender) {
+        sCnnRenderOrig = vt[9];
+        vt[9] = Coop_CnnRender;
+    }
+}
+static void Coop_CnnPhase(daCnn_c *c, int step) {
+    c->mLoadStep = (u8)step;
+    c->mTimer = 0;
+    Coop_Log(156, Coop_DoorFrame(), (int)(c->uniqueID & 0xffff), step);
+}
+/* Steps 5-7, before the cannon's update (StateLoad then counts mTimer) */
+static void Coop_CnnStow(daCnn_c *c) {
+    int t;
+    if (c->mLoadStep == 4) { /* the shot: from the barrel as it was aimed */
+        int no = c->mPlayer != 0 ? c->mPlayer->mPlayerNo : 0;
+        if ((u32)no < 2 && sShotSet[no]) {
+            c->mMuzzlePos.x = sShotPitch[no];
+            c->mMuzzlePos.y = sShotYaw[no];
+            sShotSet[no] = 0;
+        } else {
+            c->mMuzzlePos.x = c->mAngle.x;
+            c->mMuzzlePos.y = (s16)(c->mAngle.y + 0x4000); /* (step 3's yaw is the camera's + 0x4000) */
+        }
+        Coop_CnnPhase(c, 5);
+    }
+    t = c->mTimer;
+    if (c->mLoadStep == 5) {
+        int p0 = (s16)c->mMuzzlePos.x;
+        c->mAngle.x = (s16)(t >= 16 ? 0 : p0 - p0 * t / 16);
+        c->mAngle.y = (s16)c->mMuzzlePos.y;
+        if (t < 26)
+            return;
+        Coop_CnnPhase(c, 6);
+        Sound::PlayBank3(0x14d, c->mCamSpacePos);
+        t = 0;
+    }
+    if (c->mLoadStep == 6) {
+        int y0 = (s16)c->mMuzzlePos.y, d = (s16)(c->mHomeAngleY - y0);
+        c->mAngle.x = 0;
+        c->mAngle.y = (s16)(t >= 32 ? c->mHomeAngleY : y0 + d * t / 32);
+        if (t < 42)
+            return;
+        Coop_CnnPhase(c, 7);
+        c->Earthquake(c->mPos, 0x1f4000);
+        Sound::PlayBank3(0x14c, c->mCamSpacePos);
+        t = 0;
+    }
+    if (c->mLoadStep == 7) {
+        c->mAngle.x = 0;
+        c->mAngle.y = c->mHomeAngleY;
+        c->mPos.y = c->mSpawnPos.y - 0xa000 * (t > 40 ? 40 : t);
+        if (t < 40)
+            return;
+        c->mState = 2; /* as retail's step 4 ends */
+        c->mdCcAc_c.flags &= ~1;
+        c->mPos.y = c->mSpawnPos.y - 0x190000;
+        c->mPlayer = 0;
+        c->mPrevAngle.y = c->mAngle.y;
+    }
+}
+
+/* Every cannon before its update (Coop_NsPre): stowed after a shot, the
+   occupied one solid, and which one the other player rides */
 extern "C" void Coop_CnnPre(dActor_c *a) {
     daCnn_c *c = (daCnn_c *)a;
-    daPly_c *r = c->mState == 3 ? c->mPlayer : 0;
-    int run = Coop_NativeRunning(), solid;
+    daPly_c *r;
+    int run = Coop_NativeRunning(), solid, up;
     if (c->mVariant != 2)
         return;
-    solid = run && r != 0 && c->mLoadStep >= 1 && c->mLoadStep <= 3 && Coop_CnnRiding(r) &&
-            !r->mIsBodyClsnEnabled;
+    Coop_CnnHook(c);
+    if (c->mState == 3 && c->mLoadStep >= 4)
+        Coop_CnnStow(c);
+    r = c->mState == 3 ? c->mPlayer : 0;
+    up = c->mState == 3 && (c->mLoadStep == 6 || (c->mLoadStep == 5 && c->mTimer >= 16));
+    solid = run && ((r != 0 && c->mLoadStep >= 1 && c->mLoadStep <= 3 && Coop_CnnRiding(r) &&
+                     !r->mIsBodyClsnEnabled) || up);
     if (run && r != 0 && r == gPlayers[1])
         sCnnOther = c->uniqueID;
     if (c->mState == 3) {
@@ -300,3 +408,29 @@ extern "C" int Coop_CnnPeerGate(int slot, u8 levelId, s8 areaId) {
         Coop_CnnShow(c, &c->mSpawnPos);
     return 0;
 }
+
+#if COOP_DEBUG_LEVEL >= 0
+/* DEBUG (coop.h COOP_DEBUG_LEVEL): once per boot, our player in the castle with
+   control for 30 frames, this console goes to that level (Whomp's Fortress 7:
+   its cannon opened, the save's bit, kept if the game saves). Called with our
+   player's update (Coop_NsPre). Log 157 0 from to. */
+void Coop_FollowTo(int level);
+void OpenCannonInLevel(signed char level);
+extern signed char gCurrentSublevel;
+static u8 sDbgWarp, sDbgT;
+extern "C" void Coop_CnnDebugWarp(void) {
+    daPly_c *p = gPlayers[0];
+    int lv = (u8)gCurrentSublevel;
+    if (sDbgWarp || p == 0 || lv < 1 || lv > 5 || !p->HasControl()) {
+        sDbgT = 0;
+        return;
+    }
+    if (++sDbgT < 30)
+        return;
+    sDbgWarp = 1;
+    if (COOP_DEBUG_LEVEL == 7)
+        OpenCannonInLevel(7);
+    Coop_Log(157, 0, lv, COOP_DEBUG_LEVEL);
+    Coop_FollowTo(COOP_DEBUG_LEVEL);
+}
+#endif

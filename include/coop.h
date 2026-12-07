@@ -205,6 +205,12 @@ CoopSync *Coop_GetSync(void);
 #ifndef COOP_SWEEP
 #define COOP_SWEEP 0
 #endif
+/* COOP_DEBUG_LEVEL n >= 0 (debug build): each console goes to level n once
+   its player has control in the castle (coop_cannon.cpp): 0 the Test Map,
+   7 Whomp's Fortress (its cannon opened). -1: off (release). */
+#ifndef COOP_DEBUG_LEVEL
+#define COOP_DEBUG_LEVEL -1
+#endif
 
 #define COOP_EV_NONE   0
 #define COOP_EV_BOUNCE 1 /* the target stomped someone: bounce it off */

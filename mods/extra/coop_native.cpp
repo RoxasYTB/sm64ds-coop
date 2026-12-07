@@ -885,6 +885,7 @@ static void Coop_NsEnd(int why) {
 void Coop_NativeOrder(daPly_c *local);
 extern "C" void Coop_CnnFrame(const u8 *paused); /* (coop_cannon.cpp) */
 extern "C" void Coop_CnnPre(dActor_c *a);
+extern "C" void Coop_CnnDebugWarp(void);
 static void Coop_NsSpawn(void);
 static void Coop_BlobStep(void);
 static int Coop_BlobReady(void);
@@ -3017,8 +3018,12 @@ static void Coop_NsPre(dActor_c *a) {
         Coop_WhompPlayers(a);
     if (a->actorID == 0xdb && gPlayers[1] != 0) /* WANWAN: frees the one it locked */
         Coop_ChompPin(a);
-    if (a->actorID == 0xcf) /* CANNON: solid while taken (coop_cannon.cpp) */
+    if (a->actorID == 0xcf) /* CANNON: solid while taken, stowed after a shot (coop_cannon.cpp) */
         Coop_CnnPre(a);
+#if COOP_DEBUG_LEVEL >= 0
+    if (a == (dActor_c *)gPlayers[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
+        Coop_CnnDebugWarp();
+#endif
 }
 /* 1: no update */
 static int Coop_NsOwnRun(dActor_c *a) {

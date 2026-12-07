@@ -55,64 +55,93 @@ struct CoopNsV {
         s32 h, y, xz;
         u8 step, pad[3]; /* mStateStep */
 };
+/* One other console of the session: its records and our run of its player.
+   m[k] is the k-th other console in aid order; slot is its gPlayers slot. */
+struct CoopNsMem {
+        u8 aid, slot;        /* its link aid, its player's gPlayers / mPlayerNo slot */
+        u8 started, seen;    /* its start state is here / its records were seen this session */
+        u8 gone, paused;     /* it left (the session ends) / its player is paused */
+        u8 sch, egg;         /* its character (and star) / its egg at the start */
+        s32 last;            /* newest of its input frames we hold */
+        s32 ack;             /* newest of our input frames it holds */
+        CoopLsIn in[32];     /* its inputs, by frame */
+        s32 sx, sy, sz;      /* its start state: position... */
+        s16 sry;             /* ...and angle */
+        u8 stDiff;           /* truths in a row whose state our run could not take */
+        u8 lost;             /* 4-player mode: it left, its last frame unknown (the session ends here) */
+        CoopLsOwn rx;        /* its own player, newest received: its puppet here */
+        CoopLsOwn rxr[16];   /* every truth received, by frame (it can run ahead) */
+        CoopLsOwn hist[16];  /* our run of its player, by frame */
+        CoopNsV rxv[16];     /* its truth speeds, by frame */
+        CoopNsV hv[16];      /* our run of its player's speeds, by frame */
+        s32 rxDone;          /* last frame checked */
+        u16 corrOk, corrN;   /* truths that matched / needed a correction */
+        u16 stBad;           /* truths whose state differed (logged, not forced) */
+        u16 rng[16];         /* its random state after each frame (low 16 bits)... */
+        s16 rngF[16];        /* ...for this frame */
+        s32 endF;            /* 4-player mode: it left after this frame (its last input), -1 not */
+};
+#define COOP_NS_MEMS (COOP_MAX_PLAYERS - 1)
 struct CoopNs {
         u8 phase;       /* 0 off, 1 running */
         u8 epoch;       /* stage sessions started (both consoles count the same) */
         u8 desync;      /* fingerprint mismatches seen */
         u8 ordered;     /* epoch whose execute order is set */
         s32 F;          /* next frame to run */
-        s32 peerLast;   /* newest peer frame we hold */
         u16 stall, stallMax;
         CoopLsIn loc[32];
-        CoopLsIn peer[32];
         u32 hash[8];
         s32 hashF[8];
         u32 hashOut;
         s32 hashOutF;
-        u8 started, peerStarted, dump, pad2;
-        s32 sx, sy, sz, psx, psy, psz;
-        s16 sry, psry;
-        u8 sch, psch, peerSeen, peerGone;
-        u8 segg, pegg;       /* our / the peer's egg at the start (its mParamHigh, 0: none), in own.pad */
+        u8 started, dump, nm, pad2; /* nm: the other consoles in the session (m[0..nm-1]) */
+        s32 sx, sy, sz;
+        s16 sry;
+        u8 sch;
+        u8 segg;             /* our egg at the start (its mParamHigh, 0: none), in own.pad */
         CoopLsOwn me;        /* our player after frame F-1, sent */
-        CoopLsOwn rx;        /* the peer's own player, newest received: its puppet here */
-        CoopLsOwn rxr[16];   /* every truth received, by frame (the peer can run ahead) */
-        CoopLsOwn hist[16];  /* our run of the peer's player, by frame */
-        s32 rxDone;          /* last frame checked */
-        u16 corrOk, corrN;   /* truths that matched / needed a correction */
-        u16 stBad;           /* truths whose state differed (logged, not forced) */
         s32 rngF;            /* frame tag of the random states saved at the first draw */
         s32 rngA, rngB;
         u8 msgSeq, msgWas;   /* local message boxes closed so far / one open last frame */
-        u8 msgNow[2];        /* each slot's closed-message count, from the lockstep record */
-        u8 msgAns, ansNow[2]; /* the choice of the last box closed: ours, each slot's (record) */
-        u16 camYaw[2];       /* each slot's camera yaw from the lockstep record (Coop_Seen) */
-        u8 talkBase[2];      /* ...when its talk opened its message */
-        u8 paused, peerPaused;
-        u8 slotPaused[2];    /* each slot's player paused, from the lockstep record */
-        u32 lastSt[2];       /* each aid's state last frame (the transition log) */
+        u8 msgNow[COOP_MAX_PLAYERS];        /* each slot's closed-message count, from the lockstep record */
+        u8 msgAns, ansNow[COOP_MAX_PLAYERS]; /* the choice of the last box closed: ours, each slot's (record) */
+        u16 camYaw[COOP_MAX_PLAYERS];       /* each slot's camera yaw from the lockstep record (Coop_Seen) */
+        u8 talkBase[COOP_MAX_PLAYERS];      /* ...when its talk opened its message */
+        u8 paused;
+        u8 slotPaused[COOP_MAX_PLAYERS];    /* each slot's player paused, from the lockstep record */
+        u32 lastSt[COOP_MAX_PLAYERS];       /* each aid's state last frame (the transition log) */
         u8 myMode, modeSet;  /* our controller mode / the one the records last applied to slot 0 */
         u16 healN;           /* states put back on the owner's */
         u16 areaN, mouthN;   /* rooms / mouth timers put back on the owner's */
         u16 rngMine[16];     /* our random state after each frame (low 16 bits) */
-        u16 rngPeer[16];     /* the peer's, by frame... */
-        s16 rngPeerF[16];    /* ...for this frame */
         s32 rngBadF;         /* first frame the random states differed (-1: never) */
         u16 rngBadN, animN;
         u8 keyOn, keySet;    /* Lakitu's talk done (the key rabbit out), from the records / swapped in for a rabbit */
         u32 keyKeep;
-        s32 peerAck;         /* newest of our input frames the peer holds */
         CoopNsV mv;          /* our player's speeds after frame me.f, sent */
-        CoopNsV rxv[16];     /* the peer's truth speeds, by frame */
-        CoopNsV hv[16];      /* our run of the peer's player's speeds, by frame */
-        u8 stDiff;           /* truths in a row whose state our run could not take */
         u16 holdN;           /* truths followed as a puppet (log 50) */
         u16 alignN;          /* steps / state timers taken from the truth (log 31) */
+        CoopNsMem m[COOP_NS_MEMS]; /* the other consoles (aid order) */
+        u8 scan[COOP_MAX_PLAYERS]; /* aid i's player is gPlayers[scan[i]] (every scan in aid order) */
 };
 static CoopNs sNs; /* own bss: an extra object has no retail budget */
 /* the newest frame our records (loc, sWx.cmd) are written for: each frame
    once, never changed after (it may have gone out); a packet carries up to it */
 static s32 sLsW;
+/* the HUD's ping (coop_stats.cpp): when each of our input frames went out
+   (its first publish), when each console's last packet came (wireless
+   interrupt); a member's ack of frame f: one round trip */
+#if COOP_STATS
+#include "nitro/os/tick.h"
+static u32 sLsT[64];
+static volatile u32 sRxTick[COOP_MAX_PLAYERS];
+static u32 sPgSum, sPgN;
+extern "C" int Coop_PingTake(void) { /* the mean since the last call (ms), -1: none */
+    u32 n = sPgN, t = sPgSum;
+    sPgSum = sPgN = 0;
+    return n == 0 ? -1 : (int)((u64)(t / n) * 1000u / 523656u); /* (OS ticks: 33.514 MHz / 64) */
+}
+#endif
 /* A frame tag sent as s16 (the packet's room), back to 32 bits: the one
    nearest our frame. The two run within a few frames of each other, so a
    session of more than 32767 frames (18 min) goes on. A -1 ("none") stays
@@ -121,7 +150,8 @@ static s32 Coop_Uf(s32 f16) {
     return sNs.F + (s16)((s16)f16 - (s16)sNs.F);
 }
 static dActor_c *sCapFix; /* a block's cap, its heading to fix (Coop_Spawn) */
-static s32 sPeerCharF = -0x10000; /* sNs.F when a character door here changed the other (Coop_DoorChange) */
+static s32 sPeerCharFs[COOP_MAX_PLAYERS] = {-0x10000, -0x10000, -0x10000, -0x10000}; /* by slot: sNs.F when a character door here changed it (Coop_DoorChange) */
+#define sPeerCharF sPeerCharFs[1]
 extern "C" CoopEnemyBlock *Coop_TxEnemies(void);
 extern "C" const CoopEnemyBlock *Coop_RxEnemies(void);
 extern "C" void *data_020a0f7c; /* the link runtime (coop_rt.h) */
@@ -224,6 +254,8 @@ static u16 sLvAge; /* frames in this level (Coop_WxReset) */
 static void Coop_WxReset(void);
 static void Coop_WxClear(void);
 static int Coop_WxBusy(void);
+static u32 Coop_WxUnmap(u32 v);
+static void Coop_BlFor(int aid); /* the blob code's console (4-player mode; -1: the 2-player one's) */
 /* Under a session each level object draws from its own random state, made
    from the frame and its death id: an object that differs between the two
    consoles (a world on its way) does not move the others' draws. The
@@ -235,47 +267,122 @@ static s32 sRngKeep;
 static u8 sFxHid;
 static void Coop_FxBack(void);
 #define COOP_RNG_BACK() do { if (sRngOwn) { data_0209e650 = sRngKeep; sRngOwn = 0; } if (sFxHid) Coop_FxBack(); } while (0)
+/* The 4-player mode: the session's number from the host's plan (CoopPlan:
+   records of an older session in this level are not this one's), our role
+   in its world transfer, and the last number we ran (never joined again). */
+static u8 sFour;
+static u8 sNsGen, sNsRole, sNsGenDone;
+extern "C" int Coop_Four(void);
+extern "C" const CoopPlan *Coop_Plan4(void);
+extern "C" const CoopLs *Coop_Rx4Ls(int aid);
+extern "C" const CoopLs4X *Coop_Rx4X(int aid);
+static u8 Coop_SessOn(void) { return (u8)(1 | sNsGen << 3); } /* our records' sess (1 in the 2-player mode) */
+/* p is another console's player here: its gPlayers slot (1..3), else 0
+   (the 2-player mode: gPlayers[1] alone) */
+static int Coop_OtherSlot(const void *p) {
+    int s;
+    if (p == 0)
+        return 0;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++)
+        if ((const void *)gPlayers[s] == p)
+            return s;
+    return 0;
+}
+extern "C" int Coop_NsHasSlot(int slot);
+/* gPlayers[i] when it plays in our session (the 4-player mode: a console out
+   of it has a hidden puppet here at most, not on every member's console) */
+static daPly_c *Coop_SesPly(int i) { return !sFour || Coop_NsHasSlot(i) ? gPlayers[i] : 0; }
+extern "C" int Coop_SlotOfAid(int aid) {
+    int local = Coop_GetLocalAid();
+    if (aid == local)
+        return 0;
+    return aid < local ? aid + 1 : aid;
+}
+/* A member's records and our run of its player, empty (a new session). */
+static void Coop_NsMemClear(CoopNsMem *pm, int aid, int slot) {
+    int i;
+    MI_CpuClear8(pm, sizeof(CoopNsMem));
+    pm->aid = (u8)aid;
+    pm->slot = (u8)slot;
+    pm->last = COOP_LS_MEET - 1; /* (its records before the meeting are never read) */
+    pm->ack = COOP_LS_MEET - 1;
+    for (i = 0; i < 16; i++) {
+        pm->hist[i].f = pm->rxr[i].f = pm->hv[i].f = pm->rxv[i].f = -1;
+        pm->rngF[i] = -1;
+    }
+    pm->rx.f = -1;
+    pm->rxDone = -1;
+    pm->endF = -1;
+}
+/* The session's members: every other console, in aid order, its player in
+   the gPlayers slot Coop_PuppetToAid gives it. (Two consoles: one member,
+   slot 1.) */
+static void Coop_NsMembers(void) {
+    int k, slot;
+    for (k = 0; k < COOP_MAX_PLAYERS; k++)
+        sNs.scan[k] = (u8)Coop_SlotOfAid(k);
+    sNs.nm = 0;
+    for (k = 0; k < COOP_NS_MEMS; k++)
+        Coop_NsMemClear(&sNs.m[k], 0xff, 0xff);
+    if (sFour) { /* the 4-player mode: the consoles the plan gives our session's number */
+        const CoopPlan *pl = Coop_Plan4();
+        int me = Coop_GetLocalAid();
+        for (k = 0; k < COOP_MAX_PLAYERS && sNs.nm < COOP_NS_MEMS; k++)
+            if (k != me && (pl->pl[k] >> 3) == sNsGen) {
+                Coop_NsMemClear(&sNs.m[sNs.nm], k, Coop_SlotOfAid(k));
+                sNs.nm++;
+            }
+        return;
+    }
+    for (slot = 1; slot < COOP_BC_PLAYERS && sNs.nm < COOP_NS_MEMS; slot++) {
+        Coop_NsMemClear(&sNs.m[sNs.nm], Coop_PuppetToAid(slot), slot);
+        sNs.nm++;
+    }
+}
+/* The member whose player is in gPlayers slot `slot` (0: none). */
+static CoopNsMem *Coop_NsMemOf(int slot) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (sNs.m[k].slot == slot)
+            return &sNs.m[k];
+    return 0;
+}
 static void Coop_NsReset(void) {
     int i;
+    sFour = (u8)(Coop_Four() != 0);
+    if (!sFour)
+        sNsGen = sNsRole = 0;
     sNs.phase = 1;
     sNs.ordered = 0xff; /* a new session: the guest's order is set again */
     sCapFix = 0;
     sNs.epoch = (u8)gCurrentSublevel; /* both consoles in this level meet on this key */
-    sNs.peerSeen = sNs.peerGone = 0;
     sNs.desync = 0;
     sNs.keyOn = sNs.keySet = 0;
     sNs.F = 0;
-    sNs.peerLast = COOP_LS_MEET - 1; /* (its records before the meeting are never read) */
-    sNs.peerAck = COOP_LS_MEET - 1;
     sLsW = COOP_LS_MEET - 1;
     sNs.stallMax = 0;
     MI_CpuClear8(sNs.loc, sizeof(sNs.loc));
-    MI_CpuClear8(sNs.peer, sizeof(sNs.peer));
     for (i = 0; i < 8; i++)
         sNs.hashF[i] = -1;
     sNs.hashOutF = -1;
-    sNs.started = sNs.peerStarted = 0;
-    for (i = 0; i < 16; i++)
-        sNs.hist[i].f = sNs.rxr[i].f = sNs.hv[i].f = sNs.rxv[i].f = -1;
-    sNs.me.f = sNs.rx.f = sNs.mv.f = -1;
-    sNs.stDiff = 0;
+    sNs.started = 0;
+    sNs.me.f = sNs.mv.f = -1;
     sNs.holdN = sNs.alignN = 0;
-    sNs.rxDone = -1;
-    sNs.corrOk = sNs.corrN = sNs.stBad = 0;
     sNs.rngF = -1;
-    sNs.paused = sNs.peerPaused = 0;
-    sNs.slotPaused[0] = sNs.slotPaused[1] = 0;
-    sNs.lastSt[0] = sNs.lastSt[1] = 0;
+    sNs.paused = 0;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        sNs.slotPaused[i] = 0;
+        sNs.lastSt[i] = 0;
+        sNs.msgNow[i] = sNs.talkBase[i] = sNs.ansNow[i] = 0;
+    }
+    Coop_NsMembers();
     sNs.myMode = sNs.modeSet = data_0209f498[0].mode;
     sNs.healN = sNs.areaN = sNs.mouthN = sNs.rngBadN = sNs.animN = 0;
     sNs.rngBadF = -1;
-    for (i = 0; i < 16; i++)
-        sNs.rngPeerF[i] = -1;
     Coop_CrashLogOn();
-    sNs.msgNow[0] = sNs.msgNow[1] = sNs.talkBase[0] = sNs.talkBase[1] = 0;
-    sNs.msgAns = sNs.ansNow[0] = sNs.ansNow[1] = 0;
+    sNs.msgAns = 0;
     sNs.sx = sNs.sz = 0;
-    sNs.segg = sNs.pegg = 0;
+    sNs.segg = 0;
     {
         u32 go = ((CoopLs *)(void *)Coop_TxEnemies())->echoH; /* the last level change stays announced */
         MI_CpuClear8(Coop_TxEnemies(), sizeof(CoopEnemyBlock));
@@ -304,7 +411,10 @@ static void Coop_SpreadStep(void) {
     if (!sSpread || p == 0 || Coop_MyLevel() != 1)
         return;
     sSpread = 0;
-    d = (Coop_GetLocalAid() ? 150 : -150) << 12;
+    {   /* by aid: one body apart, the host's left of the first guest, then outward */
+        static const s16 sSide[COOP_MAX_PLAYERS] = {-150, 150, -450, 450};
+        d = (s32)sSide[Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1)] << 12;
+    }
     side = (u16)((u16)p->mAngle.y + 0x4000);
     p->mPos.x += FX_MUL(FX_SinIdx(side >> 4), d);
     p->mPos.z += FX_MUL(FX_CosIdx(side >> 4), d);
@@ -337,41 +447,144 @@ static u32 Coop_NsHash(void) {
     return Coop_SpHash();
 }
 
-/* Take whatever new frames the peer's latest packet holds. */
+/* A member's newest lockstep record, as the link received it (the wireless
+   IRQ writes it; read it whole with interrupts off). */
+static const CoopLs *Coop_NsRxOf(const CoopNsMem *pm) {
+    if (Coop_Four())
+        return Coop_Rx4Ls(pm->aid); /* (its ack: what it holds of ours) */
+    return (const CoopLs *)(const void *)Coop_RxEnemies();
+}
+/* The session as a whole, from its members. */
+static s32 Coop_NsMinLast(void) { /* every member's input is here up to this frame */
+    s32 m = 0x7fffffff;
+    int k;
+    for (k = 0; k < sNs.nm; k++) {
+        const CoopNsMem *pm = &sNs.m[k];
+        if (pm->endF >= 0 && pm->last >= pm->endF)
+            continue; /* (it left: all of its frames are here) */
+        if (pm->last < m)
+            m = pm->last;
+    }
+    return m;
+}
+static int Coop_NsAnyGone(void) { /* the session ends (4-player mode: one left at a frame unknown) */
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (sFour ? sNs.m[k].lost : sNs.m[k].gone)
+            return 1;
+    return 0;
+}
+static int Coop_NsAnyPaused(void) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (sNs.m[k].paused)
+            return 1;
+    return 0;
+}
+static int Coop_NsAllSeen(void) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (!sNs.m[k].seen)
+            return 0;
+    return 1;
+}
+static int Coop_NsAllStarted(void) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (!sNs.m[k].started)
+            return 0;
+    return 1;
+}
+static s32 Coop_NsMinAck(void) { /* every member holds our inputs up to this frame */
+    s32 m = 0x7fffffff;
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (sNs.m[k].ack < m)
+            m = sNs.m[k].ack;
+    return m;
+}
+/* A member started on other stars of this course than ours (other objects). */
+static int Coop_NsOtherStar(void) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (sNs.m[k].started && ((sNs.m[k].sch ^ sNs.sch) >> 2) != 0)
+            return 1;
+    return 0;
+}
+/* The newest of aid's input frames we hold, low byte (the 4-player
+   packets' acks, coop_four.cpp; 0 for a console not in the session). */
+extern "C" u8 Coop_NsAckOf(int aid) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        if (sNs.m[k].aid == aid)
+            return (u8)sNs.m[k].last;
+    return 0;
+}
+/* Take whatever new frames a member's latest packet holds. */
 static CoopLs sRxSnap;
-static void Coop_NsMerge(void) {
-    int peerAid = Coop_PuppetToAid(1);
+static CoopLs4X sRxSnapX;
+static void Coop_WxCmd4(int aid, const CoopLs4X *x);
+static void Coop_NsMergeMem(CoopNsMem *pm) {
     const CoopLs *p = &sRxSnap;
-    (void)peerAid;
     int k;
     {   /* one packet whole: the wireless IRQ overwrites the receive block,
            and fields of two packets mixed could put an input on a wrong frame */
         OSIntrMode e = OS_DisableInterrupts();
-        MI_CpuCopy8(Coop_RxEnemies(), &sRxSnap, sizeof(CoopLs));
+        MI_CpuCopy8(Coop_NsRxOf(pm), &sRxSnap, sizeof(CoopLs));
+        if (sFour)
+            MI_CpuCopy8(Coop_Rx4X(pm->aid), &sRxSnapX, sizeof(CoopLs4X));
         OS_RestoreInterrupts(e);
     }
     if (p->magic != 'L')
         return;
-    if (p->epoch != sNs.epoch || p->sess != 1) {
-        if (sNs.peerSeen)
-            sNs.peerGone = 1; /* it was here and left: stop now, no waiting */
+    if (p->epoch != sNs.epoch || p->sess != Coop_SessOn()) {
+        if (sFour) {
+            /* the 4-player mode: the others play on. Its last record says
+               the frame it stopped at: every console runs its player up to
+               there and lets it go after (Coop_NsDrop) */
+            if (pm->endF < 0 && p->epoch == sNs.epoch && p->sess == (u8)(sNsGen << 3) && pm->seen) {
+                for (k = 0; k < COOP_LS_N; k++) {
+                    s32 f = Coop_Uf(p->last) - (COOP_LS_N - 1) + k;
+                    if (f == pm->last + 1) {
+                        pm->in[f & 31] = p->in[k];
+                        pm->last = f;
+                    }
+                }
+                if (pm->last >= Coop_Uf(p->last)) {
+                    pm->endF = Coop_Uf(p->last);
+                    pm->gone = 1;
+                    Coop_Log(160, sNs.F, pm->aid, pm->endF);
+                } else if (!pm->lost) {
+                    pm->lost = 1; /* (frames of it missing: no common end) */
+                    Coop_Log(161, sNs.F, pm->aid, pm->last);
+                }
+            } else if (pm->endF < 0 && pm->seen && !pm->lost && (p->epoch != sNs.epoch || COOP_GEN(p->sess) != sNsGen)) {
+                pm->lost = 1; /* elsewhere already, its end never seen */
+                Coop_Log(161, sNs.F, pm->aid, -1);
+            }
+            return;
+        }
+        if (pm->seen)
+            pm->gone = 1; /* it was here and left: stop now, no waiting */
         return;
     }
-    if (!sNs.peerSeen && (u16)p->last > 60 && sNs.F < 30)
-        sNs.peerGone = 1;     /* it runs this level since long: its world is not ours */
-    sNs.peerSeen = 1;
-    sNs.peerPaused = p->sess == 2;
-    if (Coop_Uf(p->own.f) < COOP_NS_VF && (p->sx != 0 || p->sz != 0)) { /* later: its speeds */
-        sNs.psx = p->sx; sNs.psy = p->sy; sNs.psz = p->sz; sNs.psry = p->sry; sNs.psch = p->sch;
-        sNs.pegg = p->own.pad; /* its egg at the start (Coop_NsPublish) */
-        sNs.peerStarted = 1;
+    if (!pm->seen && (u16)p->last > 60 && sNs.F < 30) {
+        pm->gone = 1;     /* it runs this level since long: its world is not ours */
+        pm->lost = 1;
     }
-    if (Coop_Uf(p->own.f) > Coop_Uf(sNs.rx.f))
-        sNs.rx = p->own;
+    pm->seen = 1;
+    pm->paused = p->sess == 2;
+    if (Coop_Uf(p->own.f) < COOP_NS_VF && (p->sx != 0 || p->sz != 0)) { /* later: its speeds */
+        pm->sx = p->sx; pm->sy = p->sy; pm->sz = p->sz; pm->sry = p->sry; pm->sch = p->sch;
+        pm->egg = p->own.pad; /* its egg at the start (Coop_NsPublish) */
+        pm->started = 1;
+    }
+    if (Coop_Uf(p->own.f) > Coop_Uf(pm->rx.f))
+        pm->rx = p->own;
     if (Coop_Uf(p->own.f) >= 0) {
-        sNs.rxr[p->own.f & 15] = p->own;
+        pm->rxr[p->own.f & 15] = p->own;
         if (Coop_Uf(p->own.f) >= COOP_NS_VF) {
-            CoopNsV *v = &sNs.rxv[p->own.f & 15];
+            CoopNsV *v = &pm->rxv[p->own.f & 15];
             v->f = p->own.f;
             v->h = p->sx;
             v->y = p->sy;
@@ -379,21 +592,34 @@ static void Coop_NsMerge(void) {
             v->tm = (u16)p->sry;
             v->step = p->sch;
         }
-        sNs.rngPeer[p->own.f & 15] = p->rng;
-        sNs.rngPeerF[p->own.f & 15] = p->own.f;
+        pm->rng[p->own.f & 15] = p->rng;
+        pm->rngF[p->own.f & 15] = p->own.f;
     }
     {   /* what it holds of ours (within a few frames of F) */
         s32 a = sNs.F + (s8)(u8)(p->ack - (u8)sNs.F);
-        if (a > sNs.peerAck)
-            sNs.peerAck = a;
+        if (a > pm->ack) {
+#if COOP_STATS
+            if (pm->ack >= COOP_LS_MEET && a <= sLsW && sLsW - a < 48) {
+                int src = sFour && !Coop_IsHost() ? 0 : pm->aid; /* (a guest's packets all come by the host) */
+                u32 rt = sRxTick[src & (COOP_MAX_PLAYERS - 1)] - sLsT[a & 63];
+                if (rt < 523656u) { /* (under a second: a real one) */
+                    sPgSum += rt;
+                    sPgN++;
+                }
+            }
+#endif
+            pm->ack = a;
+        }
     }
     for (k = 0; k < COOP_LS_N; k++) {
         s32 f = Coop_Uf(p->last) - (COOP_LS_N - 1) + k;
-        if (f == sNs.peerLast + 1) {
-            sNs.peer[f & 31] = p->in[k];
-            sNs.peerLast = f;
+        if (f == pm->last + 1) {
+            pm->in[f & 31] = p->in[k];
+            pm->last = f;
         }
     }
+    if (sFour)
+        Coop_WxCmd4(pm->aid, &sRxSnapX); /* (the world's source: its apply counts, as its inputs) */
     if (Coop_Uf(p->hashFrame) >= 0) {
         s32 hf = Coop_Uf(p->hashFrame);
         int i = (hf / 30) & 7;
@@ -412,6 +638,11 @@ static void Coop_NsMerge(void) {
         }
     }
 }
+static void Coop_NsMerge(void) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        Coop_NsMergeMem(&sNs.m[k]);
+}
 
 static s32 sWxPubLast; /* the last frame of the inputs the packet carries (Coop_WxPublish) */
 extern "C" u8 Coop_StarsOut(s32 F); /* (coop_door.cpp) */
@@ -421,11 +652,11 @@ static void Coop_NsPublish(void) {
     int k;
     /* the inputs from the first one the peer lacks: a few lost packets
        (a console held up by a load) cannot leave a hole no packet fills */
-    if (sNs.peerAck + COOP_LS_N < last)
-        last = sNs.peerAck + COOP_LS_N;
+    if (Coop_NsMinAck() + COOP_LS_N < last)
+        last = Coop_NsMinAck() + COOP_LS_N;
     o->magic = 'L';
     o->epoch = sNs.epoch;
-    o->sess = 1;
+    o->sess = Coop_SessOn();
     o->last = (s16)last;
     sWxPubLast = last;
     if (Coop_Uf(sNs.me.f) >= COOP_NS_VF && sNs.mv.f == sNs.me.f) { /* spawned by now: our speeds, state timer and step */
@@ -442,7 +673,7 @@ static void Coop_NsPublish(void) {
        star count (a door's, Coop_DoorStars) */
     o->own.pad = Coop_Uf(sNs.me.f) < COOP_NS_VF ? sNs.segg : Coop_StarsOut(sNs.F);
     o->rng = (u8)sNs.rngMine[sNs.me.f & 15];
-    o->ack = (u8)sNs.peerLast;
+    o->ack = (u8)sNs.m[0].last; /* (one member: its inputs held; several: one ack each, the link's) */
     for (k = 0; k < COOP_LS_N; k++) {
         s32 f = last - (COOP_LS_N - 1) + k;
         if (f >= 0)
@@ -585,11 +816,11 @@ static void Coop_NsOnce(daPly_c *q, u32 tm) {
 void Coop_AnimAdopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag); /* coop_head.cpp */
 void Coop_HeadHeld(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag);
 extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base); /* coop_talk.cpp */
-static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
-    daPly_c *q = gPlayers[1];
-    CoopLsOwn *h = &sNs.hist[t->f & 15];
-    const CoopNsV *tv = &sNs.rxv[t->f & 15];
-    CoopNsV *hv = &sNs.hv[t->f & 15];
+static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
+    daPly_c *q = gPlayers[pm->slot];
+    CoopLsOwn *h = &pm->hist[t->f & 15];
+    const CoopNsV *tv = &pm->rxv[t->f & 15];
+    CoopNsV *hv = &pm->hv[t->f & 15];
     dExtAnm2Model_c *body;
     s32 dx, dy, dz, g, lag = F - 1 - tf;
     s32 dh, dvx, dvy, dvz, dfr, alen;
@@ -604,7 +835,7 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
     sp = tv->f == t->f && hv->f == t->f;
     step = Coop_NsStepOf(t->st, tv, sp, t->anim);
     meet = tf < COOP_LS_MEET + COOP_NS_MEETW;
-    if (t->st != h->st && (sNs.stBad++ & 31) == 0)
+    if (t->st != h->st && (pm->stBad++ & 31) == 0)
         Coop_Log(37, t->f, (int)(t->st & 0xffff), (int)(h->st & 0xffff)); /* states differ */
     healed = 0;
     if (t->st != h->st && (u32)q->mState == h->st && Coop_NsFreeState(t->st) && q->mEatingPlayer == 0) {
@@ -635,25 +866,25 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
     }
     /* the owner began a talk ours did not: ours begins it too, with the
        same NPC (its box's count from the record at f: coop_talk.cpp) */
-    if (sp && Coop_TkTruth(q, t->st, tv->tm, tv->step, tf, (u8)(sNs.peer[tf & 31].pad & 0x3f)))
+    if (sp && Coop_TkTruth(q, t->st, tv->tm, tv->step, tf, (u8)(pm->in[tf & 31].pad & 0x3f)))
         healed = 1;
     hold = t->st != h->st && !healed && (u32)q->mState != t->st && q->mEatingPlayer == 0;
     /* the same state at a step ours cannot take (its spawn's level entrance
        against the owner's), right after the meeting or while still held:
        held too, till they meet (Coop_NsStepOf's steps are taken instead) */
     if (!hold && !healed && sp && t->st == h->st && (u32)q->mState == t->st && tv->step != hv->step &&
-        step < 0 && !Coop_NsFreeState(t->st) && !Coop_NsTalkSt(t->st) && (meet || sNs.stDiff >= 2) &&
+        step < 0 && !Coop_NsFreeState(t->st) && !Coop_NsTalkSt(t->st) && (meet || pm->stDiff >= 2) &&
         q->mEatingPlayer == 0)
         hold = 1; /* (a talk's steps meet at its box's close, the record's) */
     /* two truths in a row (a transition one frame apart is no reason); met
        mid-way, at once */
     if (!hold)
-        sNs.stDiff = 0;
-    else if (meet && sNs.stDiff < 2)
-        sNs.stDiff = 2;
-    else if (sNs.stDiff < 255)
-        sNs.stDiff++;
-    hold = hold && sNs.stDiff >= 2;
+        pm->stDiff = 0;
+    else if (meet && pm->stDiff < 2)
+        pm->stDiff = 2;
+    else if (pm->stDiff < 255)
+        pm->stDiff++;
+    hold = hold && pm->stDiff >= 2;
     dx = t->x - h->x; dy = t->y - h->y; dz = t->z - h->z;
     da = (s16)(t->ry - h->ry);
     dm = (s16)(t->mouth - h->mouth);
@@ -703,10 +934,10 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
     adopt = t->anim != h->anim && t->anim < 0x100 && (healed || (u32)(h->anim << 2) == q->mCharFileBase);
     if ((dx | dy | dz | da | dm | dh | dvx | dvy | dvz | dfr) == 0 && t->anim == h->anim && t->area == h->area &&
         !healed && !hold && (step < 0 || step == hv->step) && !(sp && ((tv->tm ^ hv->tm) & 0x7fff))) {
-        sNs.corrOk++;
+        pm->corrOk++;
         return;
     }
-    sNs.corrN++;
+    pm->corrN++;
     if (adopt) /* (healed: the one its Init set is not the owner's either) */
         Coop_AnimAdopt(q, t->st, t->anim, t->afr, lag); /* at the owner's frame now (coop_head.cpp) */
     aligned = 0;
@@ -745,7 +976,7 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
     if (hold) {
         /* our run's own motion since f is not the owner's: the player goes
            where the truth is, carried on by its last step, at its speeds */
-        const CoopLsOwn *p = &sNs.rxr[(t->f - 1) & 15];
+        const CoopLsOwn *p = &pm->rxr[(t->f - 1) & 15];
         s32 vx = 0, vy = 0, vz = 0, n = F - 1 - tf;
         if (p->f == (s16)(t->f - 1)) {
             vx = t->x - p->x; vy = t->y - p->y; vz = t->z - p->z;
@@ -761,7 +992,7 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
             q->mSpeed.x = Coop_NsVx(tv->xz); q->mSpeed.y = tv->y; q->mSpeed.z = Coop_NsVz(tv->xz);
         }
         for (g = tf + 1; g < F; g++) {
-            h = &sNs.hist[g & 15];
+            h = &pm->hist[g & 15];
             if (h->f == (s16)g) {
                 h->x = t->x + vx * (g - tf); h->y = t->y + vy * (g - tf); h->z = t->z + vz * (g - tf);
                 h->ry = t->ry;
@@ -769,13 +1000,13 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
                 h->mouth = (u16)(h->mouth + dm);
                 h->area = t->area;
             }
-            if (sp && sNs.hv[g & 15].f == (s16)g) {
-                u16 tm = sNs.hv[g & 15].tm;
-                u8 st = sNs.hv[g & 15].step;
-                sNs.hv[g & 15] = *tv;
-                sNs.hv[g & 15].f = (s16)g;
-                sNs.hv[g & 15].tm = tm; /* (its timer and step: ours, held still) */
-                sNs.hv[g & 15].step = st;
+            if (sp && pm->hv[g & 15].f == (s16)g) {
+                u16 tm = pm->hv[g & 15].tm;
+                u8 st = pm->hv[g & 15].step;
+                pm->hv[g & 15] = *tv;
+                pm->hv[g & 15].f = (s16)g;
+                pm->hv[g & 15].tm = tm; /* (its timer and step: ours, held still) */
+                pm->hv[g & 15].step = st;
             }
         }
         if ((sNs.holdN++ & 31) == 0)
@@ -795,8 +1026,8 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
         q->mSpeed.x += dvx; q->mSpeed.y += dvy; q->mSpeed.z += dvz;
     }
     for (g = tf + 1; g < F; g++) {
-        CoopNsV *v = &sNs.hv[g & 15];
-        h = &sNs.hist[g & 15];
+        CoopNsV *v = &pm->hv[g & 15];
+        h = &pm->hist[g & 15];
         if (h->f == (s16)g) {
             h->x += dx; h->y += dy; h->z += dz; h->ry += da;
             if (h->anim == t->anim)
@@ -821,44 +1052,49 @@ static void Coop_NsFix(s32 F, const CoopLsOwn *t, s32 tf) {
             }
         }
     }
-    if ((sNs.corrN & 31) == 1)
+    if ((pm->corrN & 31) == 1)
         Coop_Log(32, t->f, (Coop_NsAbs(dx) + Coop_NsAbs(dz)) >> 12, da);
 }
 /* Every frame our run has reached and its truth is here, oldest first. */
-static void Coop_NsCorrect(s32 F) {
+static void Coop_NsCorrectMem(CoopNsMem *pm, s32 F) {
     s32 g;
-    if (gPlayers[1] == 0)
+    if (gPlayers[pm->slot] == 0)
         return;
-    for (g = sNs.rxDone + 1; g < F; g++) {
-        const CoopLsOwn *t = &sNs.rxr[g & 15];
+    for (g = pm->rxDone + 1; g < F; g++) {
+        const CoopLsOwn *t = &pm->rxr[g & 15];
         if (g < F - 15) {
-            sNs.rxDone = g; /* too old: dropped */
+            pm->rxDone = g; /* too old: dropped */
             continue;
         }
         if (t->f != (s16)g) {
-            if ((s16)(sNs.rx.f - (s16)g) <= 0)
+            if ((s16)(pm->rx.f - (s16)g) <= 0)
                 break;    /* not here yet: next time */
             /* lost (a newer one is here, none for g will come): the next
                truth holds g's difference too. Waiting stopped every
                correction until g fell out of the ring (15 frames). */
-            sNs.rxDone = g;
+            pm->rxDone = g;
             continue;
         }
-        if (g > COOP_LS_MEET && sNs.rngPeerF[g & 15] == (s16)g && sNs.rngPeer[g & 15] != sNs.rngMine[g & 15]) {
+        if (g > COOP_LS_MEET && pm->rngF[g & 15] == (s16)g && pm->rng[g & 15] != sNs.rngMine[g & 15]) {
             /* (before the meeting each drew alone: not a desync) */
             /* DESYNC: the two worlds drew differently from the random state
                (49: the first frame it happened, then every 64th frame) */
             if (sNs.rngBadF < 0) {
                 sNs.rngBadF = g;
-                Coop_Log(49, g, sNs.rngMine[g & 15], sNs.rngPeer[g & 15]);
+                Coop_Log(49, g, sNs.rngMine[g & 15], pm->rng[g & 15]);
             } else if ((sNs.rngBadN & 63) == 0) {
-                Coop_Log(47, g, sNs.rngMine[g & 15], sNs.rngPeer[g & 15]);
+                Coop_Log(47, g, sNs.rngMine[g & 15], pm->rng[g & 15]);
             }
             sNs.rngBadN++;
         }
-        Coop_NsFix(F, t, g);
-        sNs.rxDone = g;
+        Coop_NsFix(pm, F, t, g);
+        pm->rxDone = g;
     }
+}
+static void Coop_NsCorrect(s32 F) {
+    int k;
+    for (k = 0; k < sNs.nm; k++)
+        Coop_NsCorrectMem(&sNs.m[k], F);
 }
 
 /* The session ends (the other left, never came, or this console leaves the
@@ -868,17 +1104,22 @@ static void Coop_DoorsDrop(void);
 static void Coop_NsEnd(int why) {
     CoopLs *o = (CoopLs *)(void *)Coop_TxEnemies();
     if (sNs.phase != 0)
-        Coop_Log(22, sNs.F, sNs.peerLast, why);
+        Coop_Log(22, sNs.F, sNs.m[0].last, why);
     sNs.phase = 0;
     Coop_WxClear();
     Coop_DoorsDrop(); /* a door mid-swing for the other player: closed */
-    o->sess = 0;
+    o->sess = (u8)(sNsGen << 3); /* (4-player mode: our last frame is o->last, the others run us up to there) */
     /* alone from here: the other player is not shown (Coop_PuppetBehavior
        hides it) and its counters no longer add to ours */
     gNumPlayers = 1;
-    gNumCoins[1] = 0;
-    gNumRedCoins[1] = 0;
-    gNumStageStars[1] = 0;
+    {
+        int i;
+        for (i = 1; i < COOP_MAX_PLAYERS; i++) {
+            gNumCoins[i] = 0;
+            gNumRedCoins[i] = 0;
+            gNumStageStars[i] = 0;
+        }
+    }
 }
 
 /* The link step while the lockstep runs: returns 1 when it handled it. */
@@ -886,16 +1127,17 @@ void Coop_NativeOrder(daPly_c *local);
 extern "C" void Coop_CnnFrame(const u8 *paused); /* (coop_cannon.cpp) */
 extern "C" void Coop_CnnPre(dActor_c *a);
 extern "C" void Coop_CnnDebugWarp(void);
-static void Coop_NsSpawn(void);
+static void Coop_NsSpawn(CoopNsMem *pm);
 static void Coop_BlobStep(void);
 static int Coop_BlobReady(void);
-static void Coop_HpSpawn(void);
+static void Coop_HpSpawn(int slot);
 static void Coop_HpStep(s32 F);
 static int Coop_MeetNow(void);
 static void Coop_MeetSync(void);
 static void Coop_MeetCool(void);
 static int Coop_InCourse(void);
 void Coop_SetPeerChar(int c);
+void Coop_SetPeerCharOf(int slot, int c);
 int Coop_CurStar(void);
 static void Coop_CapHookIn(void);
 static void Coop_AnsRestore(void);
@@ -1217,12 +1459,17 @@ extern "C" void *data_020a0f7c; /* the link runtime (coop_rt.h) */
 #define COOP_WX_DATA (COOP_WX_EM - COOP_WX_HDR + COOP_BULK)
 #define COOP_WX_WIN 16
 #define COOP_WX_R (COOP_WX_WIN + 1)
-#define COOP_WX_RR 24     /* the other's chunks held until both apply them */
+#define COOP_WX_RR 20     /* the other's chunks held until both apply them */
 #define COOP_WX_RAW (COOP_WX_DATA + 96) /* first one: a chunk as its own values (they pack longer) */
 #define COOP_WX_MAXA 400
+/* Both in a level under 150 frames have the same world only when they came
+   within this many frames of each other: the level runs from its load, alone
+   (a follower comes 2-5 frames after). Farther apart: a transfer. */
+#define COOP_WX_SAME 15
 #define COOP_WX_MAXC 1200 /* the first one's queue of blocks to send (a ring) */
 #define COOP_WX_MAXB 6144 /* fingerprinted blocks */
 #define COOP_WX_MAXU 640
+#define COOP_WX_KILL 32   /* newcomer's level objects the first one has no more: sent to go (block 0xff) */
 #define COOP_WX_RESEND 8 /* packets after which an unacknowledged chunk goes again (two a frame: 4 frames, past the round trip) */
 #define COOP_WX_GONE 0x027ffffcu /* an actor only the first one has: a heap-looking word, kept as it is */
 #define COOP_WX_MF (COOP_LS_MEET + 2) /* the frame both index their level objects */
@@ -1244,22 +1491,25 @@ typedef struct CoopWx {
 typedef char CoopWxFits[sizeof(CoopWx) == COOP_WX_EM + COOP_BULK ? 1 : -1];
 typedef char CoopWxEm[sizeof(((CoopPlayerState *)0)->em) + sizeof(((CoopPlayerState *)0)->one) == COOP_WX_EM ? 1 : -1];
 typedef char CoopWxBulk[sizeof(CoopPlayerState) == COOP_BULK ? 1 : -1];
-typedef struct CoopWxMem { /* the transfer's tables (heap, for its time only) */
-    dActor_c *idx[COOP_WX_MAXA]; /* this console's level objects by death id (frame MF) */
-    u32 idxU[COOP_WX_MAXA];      /* ...their uniqueIDs (still that actor?), death ids, kinds */
-    s16 idxD[COOP_WX_MAXA];
-    u16 idxK[COOP_WX_MAXA];
-    u16 fOff[COOP_WX_MAXA];      /* ...their blocks' fingerprints: fp[fOff..] */
-    u8 fN[COOP_WX_MAXA];         /* ...how many (0: none taken) */
-    u16 fp[COOP_WX_MAXB];
-    u32 uid[COOP_WX_MAXU];       /* this console's actors' uniqueIDs, in order */
-    u32 mapS[COOP_WX_MAXA], mapD[COOP_WX_MAXA]; /* first one: its uniqueID -> the newcomer's */
-    u16 chgA[COOP_WX_MAXC];      /* first one: the blocks to send (idx, block) */
-    u8 chgB[COOP_WX_MAXC];
+/* The transfer's tables (heap, for its time only), one block sized at the
+   indexing to what this level has and this role uses (at most the MAX
+   above): the arrays follow the struct in it. */
+typedef struct CoopWxMem {
+    dActor_c **idx; /* this console's level objects by death id (frame MF) */
+    u32 *idxU;      /* ...their uniqueIDs (still that actor?), death ids, kinds */
+    s16 *idxD;
+    u16 *idxK;
+    u16 *fOff;      /* ...their blocks' fingerprints: fp[fOff..] */
+    u8 *fN;         /* ...how many (0: none taken) */
+    u16 *fp;
+    u32 *uid;       /* this console's actors' uniqueIDs, in order */
+    u32 *mapS, *mapD; /* first one (role 4): its uniqueID -> the newcomer's */
+    u16 *chgA;      /* first one: the blocks to send (idx, block), a ring */
+    u8 *chgB;
+    u8 (*raw)[COOP_WX_RAW]; /* first one: chunk k as our values (applied here at the same frame) */
     u16 clen[COOP_WX_R], rawl[COOP_WX_R];
-    u8 chunk[COOP_WX_R][COOP_WX_DATA]; /* chunk k as made (k % R): sent again as it was */
-    u8 raw[COOP_WX_R][COOP_WX_RAW];    /* first one: the same, our values (applied here at the same frame) */
     u16 rxl[COOP_WX_RR];
+    u8 chunk[COOP_WX_R][COOP_WX_DATA]; /* chunk k as made (k % R): sent again as it was */
     u8 rxc[COOP_WX_RR][COOP_WX_DATA];  /* the other's chunks, taken in order */
 } CoopWxMem;
 static struct {
@@ -1280,12 +1530,26 @@ static struct {
     u8 spOut;              /* first one: the spawned actors' section begun (coop_spawn.cpp) */
     u8 full;               /* a table was full: 1 objects, 2 actor numbers, 4 fingerprints */
     u16 nLost, nNew;       /* first one: blocks the full queue dropped, newcomer's objects it lacks */
+    u8 nKill;              /* first one: those it sends to go (gone here, out of the death table) */
+    s16 killId[COOP_WX_KILL];
+    u16 killKind[COOP_WX_KILL];
     u32 seen[(COOP_WX_MAXA + 31) / 32]; /* first one: idx[i] in the newcomer's fingerprints */
+    /* the 4-player mode: role 4 a member who has the world already (it
+       applies the source's chunks with them, its actors' numbers its own) */
+    u8 sAid, nAid, rcv, rHas;    /* the source's aid, the newcomer's; who takes our stream; whose acks came */
+    u16 rAck[COOP_MAX_PLAYERS], rSack[COOP_MAX_PLAYERS]; /* each one's acks of our stream */
+    u16 mNext, mTotal;           /* role 4: the newcomer's stream (its numbers), as rxNext / rxTotal */
+    u32 mHeld;
+    u8 mFin, mapDone;            /* role 4: all of it, the map sorted by the newcomer's numbers */
 } sWx;
+static int sWxRoom = COOP_WX_DATA; /* a chunk's bytes (4-player mode: COOP_WX4_DATA) */
 static CoopWxMem *sWxM;
+static u16 sWxCapA, sWxCapB, sWxCapC, sWxCapU, sWxCapM; /* its tables' lengths */
+static u32 sWxSz;
 static CoopWx sWxTx, sWxIn; /* ours, the other's (Coop_WxMerge's copy) */
-#define COOP_WX_Q 4 /* the other's parts as they came (wireless interrupt): up to two a frame, merged once */
+#define COOP_WX_Q 8 /* the other's parts as they came (wireless interrupt): up to two a frame, merged once */
 static CoopWx sWxQ[COOP_WX_Q];
+static u8 sWxQA[COOP_WX_Q]; /* (4-player mode: whose) */
 static volatile u8 sWxQw, sWxQr;
 static u8 sWxForB;     /* Coop_WxBuildB: the busy radio is the frame's packet, this part goes after it */
 static s32 sWxBk = -1; /* the chunk the second packet took, and its sentAt: put back if it did not go */
@@ -1397,21 +1661,60 @@ static int Coop_WxIndex(void) {
            full). The root heap, named; room asked first,
            the kept animation files let go if short (coop_anim.cpp); still short:
            no transfer (95), each alone as before. 155: KB free before, after, need */
-        u32 need = sizeof(CoopWxMem) + 0x4000, r0 = Memory::rootHeapPtr->VMaxAllocatableSize(), r = r0;
+        u32 nA = 0, nB = 0, nU = 0, src = sWx.role == 1, need, r0, r;
+        for (x = dActor_c::Next(0); x != 0; x = dActor_c::Next(x)) { /* (the loop below, counted) */
+            u32 z;
+            if (x->uniqueID != 0)
+                nU++;
+            if (!Coop_WxLevelObj(x) || (z = Coop_WxSize(x)) == 0)
+                continue;
+            nA++;
+            if ((z = (u32)Coop_WxNBlk(z)) <= 255)
+                nB += z;
+        }
+        sWxCapU = (u16)(nU < COOP_WX_MAXU ? nU : COOP_WX_MAXU);
+        sWxCapA = (u16)(nA < COOP_WX_MAXA ? nA : COOP_WX_MAXA);
+        sWxCapB = sWx.role == 4 ? 0 : (u16)(nB < COOP_WX_MAXB ? nB : COOP_WX_MAXB);
+        sWxCapM = sWx.role == 2 ? 0 : sWxCapA; /* (a map: the first one, role 4) */
+        sWxCapC = !src ? 0 : (u16)((nB < COOP_WX_MAXC ? nB : COOP_WX_MAXC) + COOP_WX_KILL); /* (each block goes once at most) */
+        sWxSz = sizeof(CoopWxMem) + (src ? COOP_WX_R * COOP_WX_RAW : 0) +
+                sWxCapA * (u32)(sizeof(dActor_c *) + 4 + 2 + 2 + 2 + 1) + sWxCapB * 2u + sWxCapU * 4u +
+                sWxCapM * 8u + sWxCapC * 3u + 4;
+        sWxSz = (sWxSz + 3) & ~3u;
+        need = sWxSz + 0x2000;
+        r0 = r = Memory::rootHeapPtr->VMaxAllocatableSize();
         if (r < need) {
             Coop_AnimFlush();
             r = Memory::rootHeapPtr->VMaxAllocatableSize();
         }
         Coop_Log(155, (int)(r0 >> 10), (int)(r >> 10), (int)(need >> 10));
+        Coop_Log(158, (int)nA, (int)nB, (int)nU);
         if (r >= need)
-            sWxM = (CoopWxMem *)Memory::Allocate(sizeof(CoopWxMem), 4, Memory::rootHeapPtr);
+            sWxM = (CoopWxMem *)Memory::Allocate(sWxSz, 4, Memory::rootHeapPtr);
+        if (sWxM != 0) { /* the arrays after the struct: 4-byte ones, 2-byte, then bytes */
+            u8 *p = (u8 *)(sWxM + 1);
+            sWxM->raw = (u8 (*)[COOP_WX_RAW])p;
+            p += src ? COOP_WX_R * COOP_WX_RAW : 0;
+            sWxM->idx = (dActor_c **)p, p += sWxCapA * sizeof(dActor_c *);
+            sWxM->idxU = (u32 *)p, p += sWxCapA * 4u;
+            sWxM->uid = (u32 *)p, p += sWxCapU * 4u;
+            sWxM->mapS = (u32 *)p, p += sWxCapM * 4u;
+            sWxM->mapD = (u32 *)p, p += sWxCapM * 4u;
+            sWxM->idxD = (s16 *)p, p += sWxCapA * 2u;
+            sWxM->idxK = (u16 *)p, p += sWxCapA * 2u;
+            sWxM->fOff = (u16 *)p, p += sWxCapA * 2u;
+            sWxM->fp = (u16 *)p, p += sWxCapB * 2u;
+            sWxM->chgA = (u16 *)p, p += sWxCapC * 2u;
+            sWxM->fN = p, p += sWxCapA;
+            sWxM->chgB = p;
+        }
     }
     if (sWxM == 0)
         return 0;
     sWx.nIdx = sWx.nUid = 0;
     for (x = dActor_c::Next(0); x != 0; x = dActor_c::Next(x)) {
         u32 u = x->uniqueID;
-        if (sWx.nUid < COOP_WX_MAXU && u != 0) {
+        if (sWx.nUid < sWxCapU && u != 0) {
             for (i = sWx.nUid; i > 0 && sWxM->uid[i - 1] > u; i--)
                 sWxM->uid[i] = sWxM->uid[i - 1];
             sWxM->uid[i] = u;
@@ -1421,7 +1724,7 @@ static int Coop_WxIndex(void) {
         }
         if (!Coop_WxLevelObj(x) || Coop_WxSize(x) == 0)
             continue;
-        if (sWx.nIdx >= COOP_WX_MAXA) {
+        if (sWx.nIdx >= sWxCapA) {
             sWx.full |= 1; /* left out of the transfer */
             continue;
         }
@@ -1481,6 +1784,30 @@ static void Coop_WxReset(void) {
     sWxBk = -1;
     if (sWxHeapLo == 0)
         sWxHeapLo = OS_GetInitArenaLo(0);
+    sWxRoom = sFour ? COOP_WX4_DATA : COOP_WX_DATA;
+    if (sFour) { /* the host's plan says who has the world */
+        static const u8 kRole[4] = {3, 1, 2, 4};
+        const CoopPlan *pl = Coop_Plan4();
+        int k;
+        sWx.role = kRole[sNsRole & 3];
+        sWx.sAid = sWx.nAid = 0xff;
+        for (k = 0; k < COOP_MAX_PLAYERS; k++) {
+            u8 v = pl->pl[k];
+            if ((v >> 3) != sNsGen)
+                continue;
+            if ((v & 7) == 1)
+                sWx.sAid = (u8)k;
+            else if ((v & 7) == 2)
+                sWx.nAid = (u8)k;
+        }
+        for (k = 0; k < sNs.nm; k++) /* (the source's stream and the newcomer's: every other member takes them) */
+            sWx.rcv |= (u8)(1u << sNs.m[k].aid);
+        Coop_Log(93, sWx.role, sWx.sAid, sWx.nAid * 100 + sWx.rcv);
+        if (sWx.role == 3 || sWx.sAid == 0xff || sWx.nAid == 0xff) {
+            sWx.role = 3; /* the same fresh level: nothing to send */
+            sWx.done = 1;
+        }
+    }
 }
 /* Both consoles, at the same frames: index the level objects at frame MF,
    then fingerprint them by death id, COOP_WX_K ids a frame (each object at
@@ -1493,10 +1820,14 @@ static void Coop_WxFpStep(s32 F) {
     if (sWx.tab == 0) {
         if (!Coop_WxIndex()) {
             sWx.done = sWx.fail = 2; /* no room for the tables: as before the transfer, each alone */
-            Coop_Log(95, 0, (int)sizeof(CoopWxMem), sWx.role * 10 + 2);
+            Coop_Log(95, 0, (int)sWxSz, sWx.role * 10 + 2);
             return;
         }
         sWx.tab = 1;
+        if (sWx.role == 4) { /* (it has the world: no fingerprints, the index for the chunks) */
+            sWx.tab = 2;
+            return;
+        }
     }
     lo = (F - COOP_WX_MF) * COOP_WX_K;
     hi = lo + COOP_WX_K;
@@ -1509,7 +1840,7 @@ static void Coop_WxFpStep(s32 F) {
                          now, not left out; a fingerprint of another frame than the other's) */
         size = Coop_WxSize(a);
         n = Coop_WxNBlk(size);
-        if (n > 255 || sWx.nFp + n > COOP_WX_MAXB) {
+        if (n > 255 || sWx.nFp + n > sWxCapB) {
             sWx.full |= 4; /* not compared: never sent */
             continue;
         }
@@ -1530,8 +1861,13 @@ static int Coop_WxFillMan(u16 c, u8 *out, u16 *end) {
         u32 u = sWxM->idxU[c];
         if (n == 0)
             continue;
-        if (len + 9 + 2 * n > COOP_WX_DATA)
+        if (len + 9 + 2 * n > sWxRoom) {
+            if (len == 0) { /* (one alone past a chunk: 4-player mode, a big actor, not compared) */
+                sWx.full |= 4;
+                continue;
+            }
             break;
+        }
         out[len++] = (u8)sWxM->idxD[c];
         out[len++] = (u8)(sWxM->idxD[c] >> 8);
         out[len++] = (u8)sWxM->idxK[c];
@@ -1552,12 +1888,12 @@ static int Coop_WxFillMan(u16 c, u8 *out, u16 *end) {
 }
 /* first one: block b of idx[i] goes */
 static void Coop_WxPush(int i, int b) {
-    if ((u16)(sWx.nChg - sWx.cs[sWx.genN % COOP_WX_R]) >= COOP_WX_MAXC) {
+    if ((u16)(sWx.nChg - sWx.cs[sWx.genN % COOP_WX_R]) >= sWxCapC) {
         sWx.nLost++; /* (full: lost, log 146; the hash check after shows it) */
         return;
     }
-    sWxM->chgA[sWx.nChg % COOP_WX_MAXC] = (u16)i;
-    sWxM->chgB[sWx.nChg % COOP_WX_MAXC] = (u8)b;
+    sWxM->chgA[sWx.nChg % sWxCapC] = (u16)i;
+    sWxM->chgB[sWx.nChg % sWxCapC] = (u8)b;
     sWx.nChg++;
 }
 /* a record: death id, kind, block, which words, then each word in 1..4
@@ -1592,12 +1928,29 @@ static int Coop_WxPack(u8 *out, const dActor_c *a, int blk, u16 mask, const u32 
 static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end) {
     int len = 0, rl = 0;
     for (; c != sWx.nChg; c++) {
-        int ai = sWxM->chgA[c % COOP_WX_MAXC], blk = sWxM->chgB[c % COOP_WX_MAXC];
-        dActor_c *a = sWxM->idx[ai];
+        int ai = sWxM->chgA[c % sWxCapC], blk = sWxM->chgB[c % sWxCapC];
+        dActor_c *a;
         u32 size, o = COOP_WX_OFS + (u32)blk * COOP_WX_BLK, off;
         u32 w[16], wr[16];
         u16 mask = 0;
         int n = 0, i, l1, l2;
+        if (blk == 0xff) { /* kill ai: the newcomer's object goes (a record of no words) */
+            u8 r[7];
+            r[0] = (u8)sWx.killId[ai];
+            r[1] = (u8)(sWx.killId[ai] >> 8);
+            r[2] = (u8)sWx.killKind[ai];
+            r[3] = (u8)(sWx.killKind[ai] >> 8);
+            r[4] = 0xff;
+            r[5] = r[6] = 0;
+            if (len + 7 > sWxRoom || rl + 7 > COOP_WX_RAW)
+                break;
+            MI_CpuCopy8(r, out + len, 7);
+            MI_CpuCopy8(r, raw + rl, 7);
+            len += 7;
+            rl += 7;
+            continue;
+        }
+        a = sWxM->idx[ai];
         if (!Coop_WxAlive(ai))
             continue; /* gone meanwhile (the gone rows take it there) */
         size = Coop_WxSize(a);
@@ -1617,7 +1970,7 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end) {
             mask |= (u16)(1u << i);
             w[n++] = v;
         }
-        l1 = Coop_WxPack(out + len, a, blk, mask, w, n, COOP_WX_DATA - len);
+        l1 = Coop_WxPack(out + len, a, blk, mask, w, n, sWxRoom - len);
         if (l1 < 0)
             break;
         l2 = Coop_WxPack(raw + rl, a, blk, mask, wr, n, COOP_WX_RAW - rl);
@@ -1630,6 +1983,14 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end) {
     *end = c;
     return len;
 }
+/* a level object of ours with this death id and kind (any, indexed or not) */
+static int Coop_WxHasObj(s16 id, u16 kind) {
+    dActor_c *x;
+    for (x = dActor_c::Next(0); x != 0; x = dActor_c::Next(x))
+        if (x->mDeathTableID == id && x->actorID == kind && !x->shouldBeKilled)
+            return 1;
+    return 0;
+}
 /* the first one reads the newcomer's fingerprints (once its own are all taken) */
 static void Coop_WxTakeMan(const u8 *d, int len) {
     while (len >= 9) {
@@ -1640,14 +2001,22 @@ static void Coop_WxTakeMan(const u8 *d, int len) {
         if (9 + 2 * n > len)
             break;
         i = Coop_WxFindI(id, aid);
-        if (i >= 0 && sWx.nMap < COOP_WX_MAXA) {
+        if (i >= 0 && sWx.nMap < sWxCapM) {
             sWxM->mapS[sWx.nMap] = sWxM->idxU[i]; /* (sorted once all are here) */
             sWxM->mapD[sWx.nMap++] = u;
         }
         if (i >= 0) {
             sWx.seen[i >> 5] |= 1u << (i & 31);
-        } else if (sWx.nNew++ < 6) { /* the newcomer has it, we never had (no gone bit): it stays there */
-            Coop_Log(147, 1, id, aid);
+        } else {
+            /* the newcomer has it, we have no more (gone with no death table
+               bit: a block broken, a cap taken): it goes there too */
+            if (sWx.nKill < COOP_WX_KILL && !Coop_WxHasObj(id, aid)) {
+                sWx.killId[sWx.nKill] = id;
+                sWx.killKind[sWx.nKill] = aid;
+                Coop_WxPush(sWx.nKill++, 0xff);
+            }
+            if (sWx.nNew++ < 6)
+                Coop_Log(147, 1, id, aid);
         }
         if (i >= 0 && sWxM->fN[i] != 0 && Coop_WxAlive(i)) {
             int mine = sWxM->fN[i];
@@ -1711,7 +2080,12 @@ static void Coop_WxTakeData(const u8 *d, int len) {
             }
         }
         ai = Coop_WxFindI(id, aid);
-        if (ai >= 0 && Coop_WxAlive(ai)) {
+        if (blk == 0xff) { /* the first one has it no more: it goes (no-op there) */
+            if (ai >= 0 && Coop_WxAlive(ai)) {
+                Coop_Log(159, id, aid, sWx.role);
+                sWxM->idx[ai]->MarkForDestruction();
+            }
+        } else if (ai >= 0 && Coop_WxAlive(ai)) {
             dActor_c *a = sWxM->idx[ai];
             u32 size = Coop_WxSize(a), o = COOP_WX_OFS + (u32)blk * COOP_WX_BLK;
             for (i = 0; i < 16; i++) {
@@ -1721,6 +2095,8 @@ static void Coop_WxTakeData(const u8 *d, int len) {
                     src = vals[t++];
                 if (off + 4 > size || k == 0)
                     continue;
+                if (k == 2 && sWx.role == 4)
+                    src = Coop_WxUnmap(src); /* (the newcomer's numbers: ours) */
                 dst = (u32 *)((u8 *)a + off);
                 if (k == 2 && (Coop_WxLocal(src) || Coop_WxLocal(*dst)))
                     continue;
@@ -1763,8 +2139,8 @@ extern "C" fx32 Coop_CoinMag(const VecFx32 *cs) {
     int i;
     if (!Coop_NativeRunning())
         return VEC_Mag(cs);
-    for (i = 0; i < 2; i++) {
-        const daPly_c *p = gPlayers[i];
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        const daPly_c *p = Coop_SesPly(i);
         s32 dx, dy, dz;
         if (p == 0)
             continue;
@@ -1784,9 +2160,35 @@ extern "C" fx32 Coop_CoinMag(const VecFx32 *cs) {
 }
 /* the character doors (key models 1..3) are the castle's: a course has none,
    and its every link step need not walk the actor list for them */
+/* A character door whose character another player is (really) now acts as
+   the white door: no change, the Mamma mia (every other console, by its
+   state: several Yoshis are fine, Yoshi has no door). Doors mid-swing are
+   left alone. (Coop_CharDoors in mods/unit0203d7b8.cpp, for any number.) */
+#include "daDoor_c.h"
+extern "C" char data_ov100_02148904[], data_ov100_021488f4[];
+static int Coop_CharTaken(const CoopRuntime *rt, int c) {
+    int a;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopPlayerState *o = &rt->peers[a];
+        if (a != rt->localAid && o->magic != 0 && (o->flags & COOP_FLAG_IN_STAGE) && (o->character & 3) == c)
+            return 1;
+    }
+    return 0;
+}
 extern "C" void Coop_CharDoorsX(CoopRuntime *rt) {
-    if (!Coop_InCourse())
-        Coop_CharDoors(rt);
+    dActor_c *a = 0;
+    int mine, c, idx;
+    if (Coop_InCourse() || gPlayers[0] == 0)
+        return;
+    mine = ((dActor_c *)(void *)gPlayers[0])->param1 & 3;
+    while ((a = dActor_c::FindWithActorID(353 /* DOOR */, a)) != 0) {
+        daDoor_c *d = (daDoor_c *)a;
+        idx = d->mKeyModelIdx;
+        if (idx < 1 || idx > 3 || d->mState == data_ov100_02148904 || d->mState == data_ov100_021488f4)
+            continue;
+        c = idx - 1; /* the character behind it (data_ov100_021480d0) */
+        a->param1 = (c != mine && Coop_CharTaken(rt, c)) ? 0xd : (u32)(idx + 8);
+    }
 }
 /* The whole blob (Coop_BlobStep) in the bulk room whenever the world
    transfer does not use it: the other has it from one packet, not from ~46
@@ -1874,12 +2276,20 @@ extern "C" void Coop_TxTail(const void *src, void *dst, unsigned int n) {
 }
 /* the link's receive (wireless interrupt): the other's 296 bytes kept whole,
    each packet's in the queue (a frame can bring two) */
+extern "C" void Coop_Rx4(const WMPortRecvCallback *cb); /* (coop_four.cpp) */
 extern "C" void Coop_OnPortRecvX(void *arg) {
     const WMPortRecvCallback *cb = (const WMPortRecvCallback *)arg;
     const void *em, *bulk;
     Coop_OnPortRecv(arg);
     if (cb->errcode != WM_ERRCODE_SUCCESS || cb->state != WM_STATECODE_PORT_RECV || cb->data == 0)
         return;
+#if COOP_STATS
+    sRxTick[cb->aid & (COOP_MAX_PLAYERS - 1)] = (u32)OS_GetTick();
+#endif
+    if (Coop_Four()) { /* the 4-player packets (coop_four.cpp) */
+        Coop_Rx4(cb);
+        return;
+    }
     if (cb->aid >= 1) { /* from the child: we are the parent */
         const CoopChildPacket *k = (const CoopChildPacket *)(const void *)cb->data;
         if (cb->length < sizeof(CoopChildPacket) || k->st.magic != COOP_PKT_CHILD)
@@ -1953,7 +2363,7 @@ static void Coop_WxGen(void) {
                 return;
             }
             if (c == sWx.nChg) { /* the spawned actors' section: the same bytes applied on both */
-                len = Coop_SpFill(sWxM->chunk[r], COOP_WX_DATA, !sWx.spOut);
+                len = Coop_SpFill(sWxM->chunk[r], sWxRoom, !sWx.spOut);
                 sWx.spOut = 1;
                 MI_CpuCopy8(sWxM->chunk[r], sWxM->raw[r], (u32)len);
                 sWxM->rawl[r] = (u16)len;
@@ -1998,8 +2408,8 @@ static void Coop_WxPublish(void) {
     const CoopRuntime *rt = (const CoopRuntime *)data_020a0f7c;
     CoopWx *o = &sWxTx;
     int k = -1, len = 0, i;
-    if (em == 0)
-        return;
+    if (em == 0 || (sFour && !sWxForB))
+        return; /* (4-player mode: the parts go in the frame's second packet only) */
     if (sWxBk >= 0) { /* the last second packet: its chunk did not go after all, it goes first again */
         int st = Coop_PaceBFate();
         if (st != 1) {
@@ -2039,8 +2449,29 @@ static void Coop_WxPublish(void) {
    frame's, within its vblank): the next chunk, the rest (the lockstep
    record) as the frame's packet had it. Built while that one is on the
    radio. Its length, or 0: no new chunk (the frame's packet goes again). */
+extern "C" int Coop_Wx4Pack(u8 *b, const u8 *w, int len);
+extern "C" int Coop_Wx4Pending(void);
 extern "C" int Coop_WxBuildB(u8 *b) {
     CoopRuntime *rt = (CoopRuntime *)data_020a0f7c;
+    if (rt != 0 && rt->four) { /* our part (acks too: every member's), the host's with the others' */
+        int mine = sFour && Coop_NativeRunning() && sWx.on && !sWx.done && sWx.role != 3 && sWxM != 0 &&
+                   Coop_WxOut() != 0;
+        if (!mine)
+            return rt->isHost && Coop_Wx4Pending() ? Coop_Wx4Pack(b, 0, 0) : 0;
+        sWxForB = 1;
+        Coop_WxPublish();
+        sWxForB = 0;
+        sWxTx.flags = (u8)((sWxTx.flags & 7) | (sNsGen & 31) << 3);
+        if (sWx.role == 4) { /* (no stream of its own: its acks of the newcomer's in total, cmdLast) */
+            sWxTx.total = sWx.mNext;
+            sWxTx.cmdLast = (s16)(sWx.mHeld >> 1);
+        }
+        if (sWxTx.seq != 0xffff) {
+            sWxBk = sWxTx.seq;
+            sWxBAt = sWx.sentAt[sWxTx.seq % COOP_WX_R];
+        }
+        return Coop_Wx4Pack(b, (const u8 *)&sWxTx, COOP_WX_HDR + sWxTx.len);
+    }
     if (!Coop_WxLive() || rt == 0 || Coop_WxOut() == 0)
         return 0;
     sWxForB = 1;
@@ -2107,17 +2538,228 @@ static void Coop_WxManStep(void) {
     }
 }
 static void Coop_WxMerge1(void);
+static void Coop_WxMerge4(const CoopWx *p, int aid);
 static void Coop_WxMerge(void) { /* the other's parts since the last time, in order */
     while (sWx.on) { /* (kept until the transfer is on) */
         OSIntrMode e = OS_DisableInterrupts();
+        int aid;
         if (sWxQr == sWxQw) {
             OS_RestoreInterrupts(e);
             return;
         }
         MI_CpuCopy8(&sWxQ[sWxQr & (COOP_WX_Q - 1)], &sWxIn, sizeof(CoopWx));
+        aid = sWxQA[sWxQr & (COOP_WX_Q - 1)];
         sWxQr++;
         OS_RestoreInterrupts(e);
-        Coop_WxMerge1();
+        if (sFour)
+            Coop_WxMerge4(&sWxIn, aid);
+        else
+            Coop_WxMerge1();
+    }
+}
+/* ---- the 4-player mode's transfer: one source, one newcomer, and the
+   members who have the world already (role 4). Every other member takes
+   each stream: the source's chunks are applied by all at the same frames,
+   the newcomer's numbers let a role 4 put its own actors' numbers in them.
+   A chunk counts as held once every member holds it. ---- */
+/* a console's part (coop_four.cpp, the wireless interrupt) */
+extern "C" void Coop_WxIn4(int aid, const u8 *w, int len) {
+    CoopWx *d;
+    if (len < COOP_WX_HDR || len > (int)sizeof(CoopWx))
+        return;
+    if ((u8)(sWxQw - sWxQr) >= COOP_WX_Q)
+        sWxQr++; /* full: the oldest goes */
+    d = &sWxQ[sWxQw & (COOP_WX_Q - 1)];
+    MI_CpuCopy8(w, d, (u32)len);
+    sWxQA[sWxQw & (COOP_WX_Q - 1)] = (u8)aid;
+    sWxQw++;
+}
+static int Coop_WxHeldBy(int a, u16 k) {
+    u16 d = (u16)(k - sWx.rAck[a]);
+    return d >= 0x8000 || (d != 0 && d <= 16 && ((sWx.rSack[a] >> (d - 1)) & 1));
+}
+/* our stream's acks: what every member holds */
+static void Coop_WxAckAll(void) {
+    u16 m = 0xffff, ack, sack = 0;
+    int a, i;
+    if (sWx.rcv == 0)
+        return;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        u16 d;
+        if (!((sWx.rcv >> a) & 1))
+            continue;
+        if (!((sWx.rHas >> a) & 1))
+            return; /* (none of its yet) */
+        d = (u16)(sWx.rAck[a] - sWx.txAck);
+        if (d >= 0x8000)
+            d = 0;
+        if (d < m)
+            m = d;
+    }
+    ack = (u16)(sWx.txAck + m);
+    for (i = 0; i < 16; i++) {
+        u16 k = (u16)(ack + 1 + i);
+        int all = 1;
+        for (a = 0; a < COOP_MAX_PLAYERS && all; a++)
+            if ((sWx.rcv >> a) & 1)
+                all = Coop_WxHeldBy(a, k);
+        if (all)
+            sack |= (u16)(1u << i);
+    }
+    if (ack != sWx.txAck || sack != sWx.txSack)
+        sWx.idle = 0;
+    sWx.txAck = ack;
+    sWx.txSack = sack;
+}
+/* a member left (Coop_NsDrop): it takes no stream more; the source's or the
+   newcomer's, the transfer cannot end (each alone, Coop_NsStep) */
+static void Coop_WxDropAid(int aid) {
+    if (!sFour || !sWx.on || sWx.done)
+        return;
+    sWx.rcv &= (u8)~(1u << aid);
+    if (aid == sWx.sAid || aid == sWx.nAid)
+        Coop_WxEnd(1);
+    else
+        Coop_WxAckAll();
+}
+/* the source's apply counts, from its record (Coop_NsMergeMem) */
+static void Coop_WxCmd4(int aid, const CoopLs4X *x) {
+    s32 L;
+    int i;
+    if (!sWx.on || sWx.done || aid != sWx.sAid || (sWx.role != 2 && sWx.role != 4))
+        return;
+    L = Coop_Uf(x->cmdLast);
+    for (i = 0; i < COOP_LS4_NCMD; i++) {
+        s32 f = L - (COOP_LS4_NCMD - 1) + i;
+        if (f == sWx.pcmdLast + 1) {
+            sWx.pcmd[f & 31] = x->cmd[i];
+            sWx.pcmdLast = f;
+        }
+    }
+}
+/* role 4: the newcomer's numbers for our objects (its fingerprint records) */
+static void Coop_WxMapMan(const u8 *d, int len) {
+    while (len >= 9) {
+        s16 id = (s16)(d[0] | d[1] << 8);
+        u16 kind = (u16)(d[2] | d[3] << 8);
+        u32 u = (u32)d[5] | (u32)d[6] << 8 | (u32)d[7] << 16 | (u32)d[8] << 24;
+        int n = d[4], i;
+        if (9 + 2 * n > len)
+            break;
+        i = Coop_WxFindI(id, kind);
+        if (i >= 0 && sWx.nMap < sWxCapM) {
+            sWxM->mapS[sWx.nMap] = sWxM->idxU[i];
+            sWxM->mapD[sWx.nMap++] = u;
+        }
+        d += 9 + 2 * n;
+        len -= 9 + 2 * n;
+    }
+}
+/* role 4: a newcomer's number (in the source's chunks) as ours (else the value itself) */
+static u32 Coop_WxUnmap(u32 v) {
+    int lo = 0, hi = sWx.nMap - 1;
+    while (lo <= hi) {
+        int m = (lo + hi) >> 1;
+        u32 x = sWxM->mapD[m];
+        if (x == v)
+            return sWxM->mapS[m];
+        if (x < v)
+            lo = m + 1;
+        else
+            hi = m - 1;
+    }
+    return v;
+}
+static void Coop_WxMapSort(void) { /* by the newcomer's number */
+    int i, j;
+    for (i = 1; i < sWx.nMap; i++) {
+        u32 s0 = sWxM->mapS[i], d0 = sWxM->mapD[i];
+        for (j = i; j > 0 && sWxM->mapD[j - 1] > d0; j--) {
+            sWxM->mapS[j] = sWxM->mapS[j - 1];
+            sWxM->mapD[j] = sWxM->mapD[j - 1];
+        }
+        sWxM->mapS[j] = s0;
+        sWxM->mapD[j] = d0;
+    }
+}
+/* a chunk of a stream we take, in any order (rx: the source's / the newcomer's for the source) */
+static void Coop_WxRxChunk(const CoopWx *p) {
+    u16 d = (u16)(p->seq - sWx.rxNext), keep = sWx.role == 1 ? sWx.manDone : sWx.nApp;
+    if (d < COOP_WX_WIN && (u16)(p->seq - keep) < COOP_WX_RR && !((sWx.rxHeld >> d) & 1)) {
+        int r = p->seq % COOP_WX_RR;
+        MI_CpuCopy8(p->data, sWxM->rxc[r], p->len);
+        sWxM->rxl[r] = p->len;
+        sWx.rxHeld |= 1u << d;
+        sWx.recvs++;
+        sWx.idle = 0;
+        while (sWx.rxHeld & 1) {
+            sWx.rxHeld >>= 1;
+            sWx.rxNext++;
+        }
+    }
+}
+static void Coop_WxMerge4(const CoopWx *p, int aid) {
+    int prole = p->role;
+    if (p->magic != 'W' || p->epoch != sNs.epoch || (p->flags >> 3) != (sNsGen & 31) || aid >= COOP_MAX_PLAYERS ||
+        !((sWx.rcv >> aid) & 1) || !sWx.on || sWx.done || sWxM == 0)
+        return;
+    if ((aid == sWx.sAid) != (prole == 1) || (aid == sWx.nAid) != (prole == 2))
+        return; /* (it does not see the roles our way) */
+    /* its acks of our stream */
+    if (sWx.role == 1 || sWx.role == 2) {
+        u16 ack = p->ack, sack = p->sack, d;
+        int mine = prole == 4 || prole == 3 - sWx.role;
+        if (prole == 4 && sWx.role == 2) { /* (a role 4's acks of the newcomer's stream) */
+            ack = p->total;
+            sack = (u16)p->cmdLast;
+        }
+        d = (u16)(ack - sWx.rAck[aid]);
+        if (mine && (!((sWx.rHas >> aid) & 1) || (d < 0x8000 && (u16)(ack - sWx.txAck) <= (u16)(sWx.genN - sWx.txAck)))) {
+            sWx.rAck[aid] = ack;
+            sWx.rSack[aid] = sack;
+            sWx.rHas |= (u8)(1u << aid);
+            Coop_WxAckAll();
+        }
+    }
+    if (prole == 1 && (sWx.role == 2 || sWx.role == 4)) { /* the source's stream */
+        if (sWx.role == 4 && !sWx.mapDone)
+            return; /* (its chunks once our map is whole: unacknowledged till then) */
+        if (p->flags & 1) {
+            sWx.rxFin = 1;
+            sWx.rxTotal = p->total;
+        }
+        if (p->seq != 0xffff && p->len <= COOP_WX4_DATA)
+            Coop_WxRxChunk(p);
+    } else if (prole == 2 && sWx.role == 1) { /* the newcomer's fingerprints */
+        if (p->flags & 1) {
+            sWx.rxFin = 1;
+            sWx.rxTotal = p->total;
+        }
+        if (p->seq != 0xffff && p->len <= COOP_WX4_DATA)
+            Coop_WxRxChunk(p);
+        Coop_WxManStep();
+    } else if (prole == 2 && sWx.role == 4 && sWx.tab != 0) { /* ...its numbers, for us */
+        if (p->flags & 1) {
+            sWx.mFin = 1;
+            sWx.mTotal = p->total;
+        }
+        if (p->seq != 0xffff && p->len <= COOP_WX4_DATA) {
+            u16 d = (u16)(p->seq - sWx.mNext);
+            if (d < 32 && !((sWx.mHeld >> d) & 1)) {
+                Coop_WxMapMan(p->data, p->len);
+                sWx.mHeld |= 1u << d;
+                sWx.idle = 0;
+                while (sWx.mHeld & 1) {
+                    sWx.mHeld >>= 1;
+                    sWx.mNext++;
+                }
+            }
+        }
+        if (sWx.mFin && sWx.mNext == sWx.mTotal && !sWx.mapDone) {
+            Coop_WxMapSort();
+            sWx.mapDone = 1;
+            Coop_Log(94, sWx.mNext, sWx.nIdx, sWx.nMap);
+        }
     }
 }
 static void Coop_WxMerge1(void) {
@@ -2127,8 +2769,8 @@ static void Coop_WxMerge1(void) {
     if (sWx.role == 0) { /* who has the world: the one there longer (the host on a tie) */
         u16 a = sWx.age, b = p->age;
         sWx.peerAge = b;
-        if (a < 150 && b < 150)
-            sWx.role = 3; /* both just came: the same fresh level */
+        if (a < 150 && b < 150 && a <= b + COOP_WX_SAME && b <= a + COOP_WX_SAME)
+            sWx.role = 3; /* both just came, together: the same fresh level */
         else if (a > b + 30 || (a + 30 >= b && b + 30 >= a && Coop_IsHost()))
             sWx.role = 1;
         else
@@ -2191,7 +2833,7 @@ static void Coop_WxMerge1(void) {
    made the chunk: both hold the same from here); then the fingerprints. */
 static void Coop_WxApplyAt(s32 F) {
     u8 tgt;
-    if (!sWx.on || sWx.done || (sWx.role != 1 && sWx.role != 2))
+    if (!sWx.on || sWx.done || (sWx.role != 1 && sWx.role != 2 && sWx.role != 4))
         return;
     if (sWxM == 0) { /* (the tables come with the indexing, frame MF) */
         Coop_WxFpStep(F);
@@ -2215,7 +2857,7 @@ static void Coop_WxApplyAt(s32 F) {
     Coop_WxFpStep(F);
     Coop_WxManStep();
     if ((sWx.role == 1 && sWx.txFin && sWx.nApp == sWx.txTotal) ||
-        (sWx.role == 2 && sWx.rxFin && sWx.nApp == sWx.rxTotal))
+        ((sWx.role == 2 || sWx.role == 4) && sWx.rxFin && sWx.nApp == sWx.rxTotal))
         Coop_WxEnd(0);
 }
 /* once per frame */
@@ -2253,6 +2895,38 @@ static u16 sLateN, sLateTx; /* frames whose sample waited for the hold's end, of
 extern "C" void Coop_LockIn(CoopLsIn *cur, s32 F, s32 lo, s32 hi);
 extern "C" void Coop_LockOut(s32 F, PlayerInputRecord *r);
 extern "C" void Coop_LockPly(void);
+/* The 4-player mode: members that left go after their last frame, on every
+   console at the same frame (their player is hidden from there: Coop_PuppetBehavior).
+   Returns how many went. */
+static void Coop_WxDropAid(int aid);
+static void Coop_DoorsDropSlot(int slot);
+extern "C" void Coop_GatesDropSlot(s32 F, int slot); /* (coop_door.cpp) */
+static int Coop_NsDrop(s32 F) {
+    int k = 0, n = 0, j;
+    while (k < sNs.nm) {
+        CoopNsMem *pm = &sNs.m[k];
+        int slot = pm->slot & (COOP_MAX_PLAYERS - 1);
+        if (pm->endF < 0 || F <= pm->endF) {
+            k++;
+            continue;
+        }
+        Coop_Log(162, F, pm->aid, slot);
+        Coop_WxDropAid(pm->aid);
+        Coop_DoorsDropSlot(slot); /* a door mid-swing for it: closed */
+        Coop_GatesDropSlot(F, slot);
+        gNumCoins[slot] = 0;
+        gNumRedCoins[slot] = 0;
+        gNumStageStars[slot] = 0;
+        sNs.slotPaused[slot] = 0;
+        sNs.msgNow[slot] = sNs.ansNow[slot] = 0;
+        for (j = k; j + 1 < sNs.nm; j++)
+            sNs.m[j] = sNs.m[j + 1];
+        sNs.nm--;
+        Coop_NsMemClear(&sNs.m[sNs.nm], 0xff, 0xff);
+        n++;
+    }
+    return n;
+}
 /* This frame's local sample, filed under frame F + delay: every frame after
    the last written up to there, once (sLsW). */
 static void Coop_NsCapture(s32 F) {
@@ -2287,6 +2961,9 @@ static void Coop_NsCapture(s32 F) {
     for (f = sLsW + 1; f <= want; f++) {
         sNs.loc[f & 31] = cur;
         sWx.cmd[f & 31] = cmd;
+#if COOP_STATS
+        sLsT[f & 63] = (u32)OS_GetTick();
+#endif
     }
     if (want > sLsW)
         sLsW = want;
@@ -2317,6 +2994,28 @@ extern "C" int Coop_NsStep(void) {
         data_0209d4b8 = sNs.rngB;
         sNs.rngF = -1;
     }
+    if (sFour && sNsGen != 0) {
+        /* the host's plan: this session starts over at frame fr with a
+           newcomer (every member at the same frame: our worlds stay one) */
+        const CoopPlan *pl = Coop_Plan4();
+        u8 me = pl->pl[Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1)];
+        if (pl->frOld == sNsGen && (me >> 3) != 0 && (me >> 3) != sNsGen) {
+            if (F == pl->fr) {
+                Coop_Log(163, F, me >> 3, me & 7);
+                Coop_NsEnd(10);
+                sNsGenDone = sNsGen;
+                sNsGen = (u8)(me >> 3);
+                sNsRole = (u8)(me & 7);
+                Coop_NsReset();
+                F = 0;
+            } else if (F > pl->fr) { /* too late for it: alone (the others go on without us) */
+                Coop_Log(164, F, pl->fr, 0);
+                Coop_NsEnd(8);
+                Coop_MeetCool();
+                return 0;
+            }
+        }
+    }
     if (F < 5)
         Coop_Log(33, F, gPlayers[0] != 0, gPlayers[1] != 0); /* start trace */
     /* what came since the last frame first (merged again after the send):
@@ -2329,8 +3028,8 @@ extern "C" int Coop_NsStep(void) {
        the other (behind) needs it only a delay later. No deadlock: the
        other can only wait for a record of a frame <= its own < F + delay,
        all written in earlier frames (both ways, the transfer's count too). */
-    late = F > COOP_NS_VF && !gGamePaused && !sNs.peerGone &&
-           (sNs.peerLast < F || (sWx.on && sWx.role == 2 && !sWx.done && sWx.pcmdLast < F));
+    late = F > COOP_NS_VF && !gGamePaused && !Coop_NsAnyGone() &&
+           (Coop_NsMinLast() < F || (sWx.on && (sWx.role == 2 || sWx.role == 4) && !sWx.done && sWx.pcmdLast < F));
     if (!late)
         Coop_NsCapture(F);
     if (!sNs.started && gPlayers[0] != 0) { /* our start state, sent with every packet */
@@ -2351,16 +3050,24 @@ extern "C" int Coop_NsStep(void) {
         Coop_NsTake(&sNs.me, gPlayers[0], F - 1);
         Coop_NsTakeV(&sNs.mv, gPlayers[0], F - 1);
     }
-    if (F > 0 && gPlayers[1] != 0) {
-        Coop_NsTake(&sNs.hist[(F - 1) & 15], gPlayers[1], F - 1);
-        Coop_NsTakeV(&sNs.hv[(F - 1) & 15], gPlayers[1], F - 1);
+    if (F > 0) {
+        int k;
+        for (k = 0; k < sNs.nm; k++) {
+            CoopNsMem *pm = &sNs.m[k];
+            daPly_c *q = gPlayers[pm->slot];
+            if (q == 0)
+                continue;
+            Coop_NsTake(&pm->hist[(F - 1) & 15], q, F - 1);
+            Coop_NsTakeV(&pm->hv[(F - 1) & 15], q, F - 1);
+        }
     }
-    if (F % 30 == 0 && gPlayers[1] != 0) {
+    if (F % 30 == 0 && (sFour ? sNs.nm > 0 : gPlayers[1] != 0)) {
         int i = (F / 30) & 7;
         int aid;
-        for (aid = 0; aid < 2; aid++) {
-            daPly_c *q = gPlayers[aid == (int)Coop_GetLocalAid() ? 0 : 1];
-            Coop_Log(25, aid, q->mPos.x >> 12, q->mPos.z >> 12);
+        for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
+            daPly_c *q = gPlayers[Coop_SlotOfAid(aid)];
+            if (q != 0)
+                Coop_Log(25, aid, q->mPos.x >> 12, q->mPos.z >> 12);
         }
         sNs.hash[i] = Coop_NsHash();
         if (sNs.dump)
@@ -2375,13 +3082,27 @@ extern "C" int Coop_NsStep(void) {
     {   /* the frame's send. Its pacing wants the other's frame, from its
            newest packet peeked (not merged: rx and the merges stay where
            the logic has them) */
-        const CoopLs *p = (const CoopLs *)(const void *)Coop_RxEnemies();
         const daPly_c *me = gPlayers[0];
-        int lead = -128, calm;
-        if (p->magic == 'L' && p->epoch == sNs.epoch && p->sess == 1 && F > COOP_NS_VF && !sNs.peerPaused) {
-            lead = Coop_Uf(p->own.f) + 1 - F; /* (own.f: the frame before the one it sent at) */
-            if (lead < -100 || lead > 100)
+        int lead = -128, calm, k;
+        /* (several: the least ahead of us; only the console behind them all catches up) */
+        int any = 0;
+        for (k = 0; k < sNs.nm && F > COOP_NS_VF && !Coop_NsAnyPaused(); k++) {
+            const CoopLs *p = Coop_NsRxOf(&sNs.m[k]);
+            int l;
+            if (sNs.m[k].endF >= 0)
+                continue; /* (it left: its last frames only) */
+            if (p->magic != 'L' || p->epoch != sNs.epoch || p->sess != Coop_SessOn()) {
                 lead = -128;
+                break;
+            }
+            l = Coop_Uf(p->own.f) + 1 - F; /* (own.f: the frame before the one it sent at) */
+            if (l < -100 || l > 100) {
+                lead = -128;
+                break;
+            }
+            if (!any || l < lead)
+                lead = l;
+            any = 1;
         }
         /* a still picture here: a 1-vblank frame (catch-up) does not show */
         calm = gGamePaused || data_0209d660 || gNextSublevel >= 0 ||
@@ -2391,13 +3112,13 @@ extern "C" int Coop_NsStep(void) {
     Coop_NsMerge();
     Coop_WxMerge();
     Coop_WxTick();
-    if (sWx.fail == 1) { /* the world could not come: each plays alone */
+    if (sWx.fail == 1 || sWx.fail == 2) { /* the world could not come (2: no room for its tables): each plays alone */
         Coop_NsEnd(7);
         Coop_MeetCool();
         return 0;
     }
     /* the peer's input for F not here yet: hold the game (the picture stays) */
-    if (sNs.peerGone) {
+    if (Coop_NsAnyGone()) {
         Coop_NsEnd(1);
         return 0;
     }
@@ -2411,9 +3132,9 @@ extern "C" int Coop_NsStep(void) {
     /* (frame 0: the first to start waits for the other's first packet, so
        the two begin together, not 1-3 vblanks apart: the input delay's
        slack is whole for the session) */
-    while (sNs.peerLast < F || (F == COOP_LS_MEET && !Coop_BlobReady() && waited < 10 && sWx.role != 3) ||
-           (sWx.on && sWx.role == 2 && !sWx.done && F >= COOP_LS_MEET && sWx.pcmdLast < F) ||
-           (F == 0 && !sNs.peerSeen && waited < 30)) {
+    while (Coop_NsMinLast() < F || (F == COOP_LS_MEET && !Coop_BlobReady() && waited < 10 && sWx.role != 3) ||
+           (sWx.on && (sWx.role == 2 || sWx.role == 4) && !sWx.done && F >= COOP_LS_MEET && sWx.pcmdLast < F) ||
+           (F == 0 && !Coop_NsAllSeen() && waited < 30)) {
         if (!held) {
             held = 1;
             Coop_PaceHold();
@@ -2428,22 +3149,22 @@ extern "C" int Coop_NsStep(void) {
             continue;
         }
         vt = OS_GetTickLo();
-        if (!sNs.peerPaused) {
-            ++waited; /* its pause holds us as long as it lasts */
+        if (!Coop_NsAnyPaused()) {
+            ++waited; /* a pause holds us as long as it lasts */
             if (waited % 60 == 0)
-                Coop_Log(34, F, sNs.peerLast, waited); /* still waiting */
+                Coop_Log(34, F, Coop_NsMinLast(), waited); /* still waiting */
         }
-        Coop_NetHold(waited, sNs.peerPaused); /* the link icon on the still picture */
+        Coop_NetHold(waited, Coop_NsAnyPaused()); /* the link icon on the still picture */
         /* its level is no more this one (a level change queued: a star, a
            death, a door): it will not come back, no need to wait for its
            scene's end to say so (sess 0) */
-        if (!sNs.peerGone && Coop_PeerLeft()) {
-            sNs.peerGone = 1;
-            Coop_Log(99, F, sNs.peerLast, waited);
+        if (!sFour && !sNs.m[0].gone && Coop_PeerLeft()) {
+            sNs.m[0].gone = 1;
+            Coop_Log(99, F, sNs.m[0].last, waited);
         }
         /* a meeting: the other begins within a few frames, or not at all (1 s) */
-        if (sNs.peerGone || (!sNs.peerSeen && waited > 60) || waited > 300 || !Coop_IsActive()) {
-            Coop_NsEnd(sNs.peerGone ? 1 : 2);
+        if (Coop_NsAnyGone() || (!Coop_NsAllSeen() && waited > 60) || waited > 300 || !Coop_IsActive()) {
+            Coop_NsEnd(Coop_NsAnyGone() ? 1 : 2);
             Coop_MeetCool();
             return 0;
         }
@@ -2458,7 +3179,7 @@ extern "C" int Coop_NsStep(void) {
         Coop_NsMerge();
         Coop_WxMerge();
     }
-    Coop_NetHeld(held, F > COOP_NS_VF && !sNs.peerPaused && !gGamePaused && !Coop_WxBusy());
+    Coop_NetHeld(held, F > COOP_NS_VF && !Coop_NsAnyPaused() && !gGamePaused && !Coop_WxBusy());
 #if COOP_PERF
     { u32 d = (u32)(OS_GetTick() - sPfW0); sPfWaitNow = d > 30 ? d : 0; } /* 30 ticks: no wait */
     sPfNs += (u16)(vt0 - sPfNs0);
@@ -2499,23 +3220,35 @@ extern "C" int Coop_NsStep(void) {
     if ((F & 255) == 255)
         Coop_Log(23, sNs.stall, sNs.stallMax, sNs.desync);
     if ((F & 255) == 255)
-        Coop_Log(36, F, sNs.corrOk, sNs.corrN); /* the other player: truths matched, corrected */
-    if (F == COOP_LS_MEET && sNs.peerStarted && ((sNs.psch ^ sNs.sch) >> 2) != 0 && Coop_InCourse()) {
+        Coop_Log(36, F, sNs.m[0].corrOk, sNs.m[0].corrN); /* the other player: truths matched, corrected */
+    if (sFour && Coop_NsDrop(F) && sNs.nm == 0) {
+        Coop_NsEnd(9); /* the last other one left: alone */
+        return 0;
+    }
+    if (F == COOP_LS_MEET && Coop_NsOtherStar() && Coop_InCourse()) {
         Coop_NsEnd(6); /* the same course, other stars (other objects): each alone */
         Coop_MeetCool();
         return 0;
     }
     Coop_NsCorrect(F);
     Coop_HpStep(F); /* the other's health: its owner's (blob byte 74) */
-    if (F == COOP_LS_MEET && sNs.peerStarted)
-        Coop_NsSpawn();
+    if (F == COOP_LS_MEET) {
+        int k;
+        for (k = 0; k < sNs.nm; k++)
+            if (sNs.m[k].started)
+                Coop_NsSpawn(&sNs.m[k]);
+    }
     if (F == COOP_LS_MEET)
         Coop_MeetSync(); /* after the spawn: whatever it drew does not matter */
     Coop_CnnFrame(sNs.slotPaused); /* the cannon aims after F - 1 (coop_cannon.cpp) */
     /* every player's record for frame F, slot by slot */
-    for (slot = 0; slot < 2; slot++) {
-        const CoopLsIn *in = slot == 0 ? &sNs.loc[F & 31] : &sNs.peer[F & 31];
+    for (slot = 0; slot < COOP_MAX_PLAYERS; slot++) {
+        const CoopNsMem *pm = slot == 0 ? 0 : Coop_NsMemOf(slot);
+        const CoopLsIn *in;
         PlayerInputRecord *r = &data_020a1154[slot];
+        if (slot != 0 && pm == 0)
+            continue; /* (no console's player in that slot) */
+        in = slot == 0 ? &sNs.loc[F & 31] : &pm->in[F & 31];
         r->frame = F;
         r->keys = in->keys;
         r->inputYaw = in->yaw;
@@ -2537,9 +3270,9 @@ extern "C" int Coop_NsStep(void) {
         sNs.msgNow[slot] = in->pad & 0x3f;
         sNs.ansNow[slot] = in->pad >> 6;
         /* the other one went through a character door on its console */
-        if (slot == 1 && (in->touch & 0x20) && gPlayers[1] != 0 && gPlayers[1]->mCharacter != ((in->touch >> 3) & 3) &&
-            F - sPeerCharF > COOP_LS_DELAY + 1) /* (a door here just changed it: these records predate it; its delay, the same build's) */
-            Coop_SetPeerChar((in->touch >> 3) & 3);
+        if (slot != 0 && (in->touch & 0x20) && gPlayers[slot] != 0 && gPlayers[slot]->mCharacter != ((in->touch >> 3) & 3) &&
+            F - sPeerCharFs[slot] > COOP_LS_DELAY + 1) /* (a door here just changed it: these records predate it; its delay, the same build's) */
+            Coop_SetPeerCharOf(slot, (in->touch >> 3) & 3);
         /* Lakitu talked to one of them (on its console only): the key rabbit
            comes out on both at this frame (Coop_NsCull, the rabbit's flag) */
         if ((in->touch & 0x40) && (F >= COOP_LS_MEET || slot == 0) && !sNs.keyOn) {
@@ -2558,7 +3291,7 @@ extern "C" int Coop_NsStep(void) {
        presses would repeat on this console only. Under a session the reset
        is done here (before the stage runs) for every console alike. */
     if (((gGamePaused | data_0209f20c | gVsExitScreenActive) & 0xff) != 0 || data_0209d660 != 0) {
-        for (slot = 0; slot < 2; slot++) {
+        for (slot = 0; slot < COOP_MAX_PLAYERS; slot++) {
             data_0209f498[slot].pressed = 0;
             data_0209f498[slot].held = 0;
         }
@@ -2573,14 +3306,13 @@ extern "C" int Coop_NsStep(void) {
     }
     {   /* every player's state change, by aid: both consoles' logs line up by frame */
         int aid;
-        for (aid = 0; aid < 2; aid++) {
-            int sl = aid == (int)Coop_GetLocalAid() ? 0 : 1;
-            daPly_c *q = gPlayers[sl];
+        for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
+            daPly_c *q = gPlayers[sNs.scan[aid]];
             u32 st = q ? (u32)q->mState : 0;
             if (q != 0 && st != sNs.lastSt[aid]) {
                 sNs.lastSt[aid] = st;
                 Coop_Log(38, F, aid * 100000 + (int)(st & 0xffff),
-                         (int)(data_0209f498[sl].held & 0xffff) * 100 + (q->mObjInMouth ? 1 : 0) * 10 + (q->mMouthHoldTimer > 0));
+                         (int)(data_0209f498[sNs.scan[aid]].held & 0xffff) * 100 + (q->mObjInMouth ? 1 : 0) * 10 + (q->mMouthHoldTimer > 0));
             }
         }
     }
@@ -2593,6 +3325,12 @@ extern "C" int Coop_NsStep(void) {
     Coop_WxApplyAt(F); /* the world's chunks due at F, on both (before the stage runs F) */
     COOP_PF_STEPEND(); /* perf build: the link step's end (spike log 100-103) */
     gNumPlayers = 2;
+    if (sFour) { /* (every member's slot: the stage's loops by gNumPlayers reach them all) */
+        int k;
+        for (k = 0; k < sNs.nm; k++)
+            if (sNs.m[k].slot + 1 > gNumPlayers && sNs.m[k].slot < COOP_MAX_PLAYERS)
+                gNumPlayers = (u8)(sNs.m[k].slot + 1);
+    }
     sNs.F = F + 1;
     return 1;
 }
@@ -2602,19 +3340,19 @@ extern "C" int Coop_NsStep(void) {
    other's input for that frame carries it). Players stand by aid: aid 0 where
    the host's player started, aid 1 one body to its side, both facing the
    host's way. Each console puts its own player on its aid's spot. */
-static void Coop_PeerCounters(void);
+static void Coop_PeerCounters(int slot);
 static void Coop_VoiceSync(void);
 static void Coop_RedPrep(void);
-static void Coop_NsSpawn(void) {
-    daPly_c *me = gPlayers[0], *q = gPlayers[1];
+static void Coop_NsSpawn(CoopNsMem *pm) {
+    daPly_c *me = gPlayers[0], *q = gPlayers[pm->slot];
     Vector3 other;
     Vector3_16 ang;
     if (me == 0)
         return;
     /* a meeting mid-level: each where it stands */
-    other.x = sNs.psx; other.y = sNs.psy; other.z = sNs.psz;
+    other.x = pm->sx; other.y = pm->sy; other.z = pm->sz;
     ang.x = ang.z = 0;
-    ang.y = sNs.psry;
+    ang.y = pm->sry;
     if (q != 0) { /* still here from a session before (hidden since): it comes back */
         q->mPos = other;
         q->mPrevPos = other;
@@ -2624,18 +3362,20 @@ static void Coop_NsSpawn(void) {
         q->mFlags &= ~0x38;
         q->mAreaId = me->mAreaId;
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
-        const CoopLsIn *r = &sNs.peer[COOP_LS_MEET & 31];
-        u32 real = (r->touch & 0x20) ? (u32)((r->touch >> 3) & 3) : (u32)(sNs.psch & 3);
+        const CoopLsIn *r = &pm->in[COOP_LS_MEET & 31];
+        u32 real = (r->touch & 0x20) ? (u32)((r->touch >> 3) & 3) : (u32)(pm->sch & 3);
         u8 keep = data_0209f254;
         /* the egg carried in is our own Yoshi's: InitResources (run inside
            Spawn) would give it to any Yoshi it creates */
         data_0209f254 = 0;
-        gPlayers[1] = (daPly_c *)dActor_c::Spawn(0xbf, (1u << 6) | ((u32)(sNs.psch & 3) << 3) | real, other, &ang, -1, -1);
+        gPlayers[pm->slot] = (daPly_c *)dActor_c::Spawn(0xbf, ((u32)pm->slot << 6) | ((u32)(pm->sch & 3) << 3) | real, other, &ang, -1, -1);
         data_0209f254 = keep;
     }
-    Coop_EggsGive(gPlayers[1], sNs.pegg); /* its owner's egg, here as on its console */
-    Coop_HpSpawn(); /* its owner's health, not what an earlier session left in slot 1 */
-    Coop_PeerCounters();
+    Coop_EggsGive(gPlayers[pm->slot], pm->egg); /* its owner's egg, here as on its console */
+    Coop_BlFor(sFour ? pm->aid : -1);
+    Coop_HpSpawn(pm->slot); /* its owner's health, not what an earlier session left in its slot */
+    Coop_PeerCounters(pm->slot);
+    Coop_BlFor(-1);
     Coop_VoiceSync(); /* its character's voice, here too */
     Coop_RedPrep();
     Coop_Log(26, sNs.F, other.x >> 12, other.z >> 12);
@@ -2647,8 +3387,33 @@ static void Coop_NsSpawn(void) {
 struct Absorb0204405c { struct L { void func_0204405c(void *); }; };
 extern "C" int func_0203b27c(void *list, void *node);
 void Coop_NativeOrder(daPly_c *local) {
-    
     daPly_c *o = gPlayers[1];
+    if (sFour) { /* every player of the session to the list's end, by aid, once all are alive */
+        int k, aid;
+        if (sNs.ordered == sNs.epoch || sNs.F <= COOP_LS_MEET)
+            return;
+        for (k = 0; k < sNs.nm; k++) {
+            daPly_c *q = gPlayers[sNs.m[k].slot];
+            if (q == 0 || q->aliveState != 1)
+                return;
+        }
+        sNs.ordered = sNs.epoch;
+        for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
+            daPly_c *q = 0;
+            if (aid == Coop_GetLocalAid())
+                q = local;
+            else
+                for (k = 0; k < sNs.nm; k++)
+                    if (sNs.m[k].aid == aid)
+                        q = gPlayers[sNs.m[k].slot];
+            if (q == 0)
+                continue;
+            func_0203b27c(&fManager_c::m_executeManage, &q->manager.behaviorNode);
+            ((Absorb0204405c::L *)&fManager_c::m_executeManage)->func_0204405c(&q->manager.behaviorNode);
+        }
+        Coop_Log(24, sNs.F, sNs.nm, 1);
+        return;
+    }
     if (Coop_GetLocalAid() == 0 || o == 0 || o->aliveState != 1 || sNs.ordered == sNs.epoch)
         return;
     sNs.ordered = sNs.epoch;
@@ -2719,7 +3484,7 @@ static u16 sStarPupT;
 static int Coop_StarOther(daStar_c *s) {
     daPly_c *me = gPlayers[0];
     u8 k;
-    if (s->mState != daStar_c::STATE_COLLECT_BEGIN || s->mPlayer == 0 || s->mPlayer != gPlayers[1])
+    if (s->mState != daStar_c::STATE_COLLECT_BEGIN || !Coop_OtherSlot(s->mPlayer))
         return 0;
     k = s->PickTalkState(); /* the kind Collect gave the collector */
     if (k != 0 && k != 3)
@@ -2749,7 +3514,7 @@ static int Coop_StarOther(daStar_c *s) {
    take this console out (the dance's return level, written just before, is
    put back). */
 void Coop_StarExitLevel(void) {
-    if (Coop_NativeRunning() && gPlayers[1] != 0 && sNsCur == gPlayers[1] && sStarEp == (u16)(sNs.epoch + 1)) {
+    if (Coop_NativeRunning() && Coop_OtherSlot(sNsCur) && sStarEp == (u16)(sNs.epoch + 1)) {
         sStarEp = 0;
         gReturnSublevel = sStarRet;
         gReturnEntranceId = sStarRetE;
@@ -2765,7 +3530,7 @@ void Coop_StarExitLevel(void) {
 extern "C" void KillPlayer(void);
 void HitDeathPlane(int arg);
 static int Coop_OtherDying(void) {
-    return Coop_NativeRunning() && gPlayers[1] != 0 && sNsCur == gPlayers[1];
+    return Coop_NativeRunning() && Coop_OtherSlot(sNsCur);
 }
 void Coop_KillPlayer(void) {
     if (Coop_OtherDying()) {
@@ -2791,13 +3556,17 @@ static int Coop_StarPup(daStar_c *s);
    the key): drawn in any room. (Out of ITCM: Coop_NsCull asks only for
    those actor IDs, sNsOwn.) */
 static int Coop_WithOther(dActor_c *a) {
-    daPly_c *q = gPlayers[1];
-    if (q == 0)
-        return 0;
-    if (a == (dActor_c *)(void *)q)
+    int s;
+    if (Coop_OtherSlot(a))
         return 1;
-    return ((a->actorID == 0xb2 && ((daStar_c *)a)->mKind == daStar_c::KIND_8) || a->actorID == 0x11a) &&
-           Vec3_Dist(&a->mPos, &q->mPos) < (400 << 12);
+    if (!((a->actorID == 0xb2 && ((daStar_c *)a)->mKind == daStar_c::KIND_8) || a->actorID == 0x11a))
+        return 0;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++) {
+        daPly_c *q = Coop_SesPly(s);
+        if (q != 0 && Vec3_Dist(&a->mPos, &q->mPos) < (400 << 12))
+            return 1;
+    }
+    return 0;
 }
 static void Coop_AnsRestore(void);
 static void Coop_OtherAnswer(dActor_c *a);
@@ -2820,11 +3589,11 @@ static int Coop_Abs(s32 v) { return v < 0 ? -v : v; }
 #pragma section ITCM end
 /* both players' virtual cameras for this frame, taken at its start (the same
    on every console whatever order the actors then run in) */
-static struct { s32 px, pz, cx, cz, sn, cs; u8 on; } sCv[2];
+static struct { s32 px, pz, cx, cz, sn, cs; u8 on; } sCv[COOP_MAX_PLAYERS];
 static void Coop_ViewFrame(void) {
     int i;
-    for (i = 0; i < 2; i++) {
-        daPly_c *p = gPlayers[i];
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        daPly_c *p = Coop_SesPly(i);
         sCv[i].on = p != 0;
         if (p == 0)
             continue;
@@ -2847,7 +3616,7 @@ static s32 Coop_ViewR(const dActor_c *a, s32 *own) {
     s32 best = 0x7fffffff, ax = a->mPos.x >> 12, az = a->mPos.z >> 12;
     s32 m = 250 + (a->mClipRadius >> 9);
     int i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         s32 vx, vz, depth, side;
         if (i == 1)
             *own = best;
@@ -2886,12 +3655,13 @@ extern daPly_c *data_0209b458;             /* ClosestPlayer's answer, this actor
 #include "daWanwan_c.h"
 static void Coop_ChompPin(dActor_c *a) {
     daWanwan_c *w = (daWanwan_c *)a;
-    int i, n = Coop_NativeRunning() ? 2 : 1; /* after a session: ours only */
+    int i, n = Coop_NativeRunning() ? (sFour ? COOP_MAX_PLAYERS : 2) : 1; /* after a session: ours only */
     if (w->mState != 3)
         return;
     for (i = 0; i < n; i++) {
         daPly_c *p = gPlayers[i];
-        if (p != 0 && (u32)p->mState == (u32)&data_ov002_0211022c && p->mNoCtrlKind == 4) {
+        if (p != 0 && (u32)p->mState == (u32)&data_ov002_0211022c && p->mNoCtrlKind == 4 &&
+            (i == 0 || !sFour || Coop_NsMemOf(i) != 0)) {
             data_0209b458 = p;
             return;
         }
@@ -3016,7 +3786,7 @@ static void Coop_NsPre(dActor_c *a) {
         Coop_CapGate(a);
     if (a->actorID == 0xa4 || a->actorID == 0xa5) /* BATAN, BATANKING */
         Coop_WhompPlayers(a);
-    if (a->actorID == 0xdb && gPlayers[1] != 0) /* WANWAN: frees the one it locked */
+    if (a->actorID == 0xdb && (gPlayers[1] != 0 || sFour)) /* WANWAN: frees the one it locked */
         Coop_ChompPin(a);
     if (a->actorID == 0xcf) /* CANNON: solid while taken, stowed after a shot (coop_cannon.cpp) */
         Coop_CnnPre(a);
@@ -3028,6 +3798,8 @@ static void Coop_NsPre(dActor_c *a) {
 /* 1: no update */
 static int Coop_NsOwnRun(dActor_c *a) {
     daPly_c *q1 = gPlayers[1];
+    if (q1 == 0)
+        q1 = gPlayers[2] != 0 ? gPlayers[2] : gPlayers[3]; /* (any other player: the talks find which) */
     if (a->actorID == 187) { /* MIP (the key rabbit): out when the records say, not this console's talk */
         sNs.keyKeep = gSaveBlock.file.flags2;
         sNs.keySet = 1;
@@ -3041,7 +3813,7 @@ static int Coop_NsOwnRun(dActor_c *a) {
        console at the same frame (the flag rides in the lockstep input);
        the world and the other player go on (BeforeBehavior ignores the
        pause under native sync). */
-    if (a->actorID == 0xbf && ((daPly_c *)a)->mPlayerNo < 2 && sNs.slotPaused[((daPly_c *)a)->mPlayerNo]) {
+    if (a->actorID == 0xbf && ((daPly_c *)a)->mPlayerNo < COOP_MAX_PLAYERS && sNs.slotPaused[((daPly_c *)a)->mPlayerNo]) {
         daPly_c *pl = (daPly_c *)a;
         pl->mdCcAcPos_c.Clear();     /* untouchable while paused, and no hit kept for later */
         pl->mAttackClsn.Clear();
@@ -3050,7 +3822,7 @@ static int Coop_NsOwnRun(dActor_c *a) {
     }
     /* the other's message: its outcome on its console (Coop_OtherTalk acts
        on the other player, the closet and MIP's key only) */
-    if (q1 != 0 && (a == (dActor_c *)(void *)q1 || a->actorID == 182 || a->actorID == 229) && Coop_OtherTalk(a))
+    if (q1 != 0 && (Coop_OtherSlot(a) || a->actorID == 182 || a->actorID == 229) && Coop_OtherTalk(a))
         return 1;
     if (q1 != 0 && (a->actorID == 188 || a->actorID == 259))
         Coop_OtherAnswer(a); /* a race NPC reads the other's answer */
@@ -3071,8 +3843,8 @@ static int Coop_NsOwnEnd(dActor_c *a, int boss) {
 static s32 Coop_NearD(dActor_c *a) {
     s32 d = 0x7fffffff;
     int i;
-    for (i = 0; i < 2; i++) {
-        daPly_c *p = gPlayers[i];
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        daPly_c *p = Coop_SesPly(i);
         if (p != 0) {
             s32 e = Vec3_Dist(&a->mPos, &p->mPos) >> 3;
             if (e < d)
@@ -3088,8 +3860,8 @@ static s32 Coop_NearD(dActor_c *a) {
    the shadow) and the minimap still shows it. Back under COOP_FAR_OFF (no
    flicker at the edge). Not in this console's cannon view (it looks far).
    (perf build: log 78 F far dist at each change) */
-#define COOP_FAR_ON 2000
-#define COOP_FAR_OFF 1800
+#define COOP_FAR_ON 6000
+#define COOP_FAR_OFF 5500
 static int Coop_OtherFar(dActor_c *a) {
     daPly_c *me = gPlayers[0];
     s32 lim = (CamBits(a) & 4) ? COOP_FAR_OFF : COOP_FAR_ON;
@@ -3166,7 +3938,7 @@ extern "C" u32 Coop_NsRenderFlags(dActor_c *a) {
     }
     {   /* what the far other player holds, carries or rides goes with it */
         daPly_c *q = gPlayers[1];
-        if (q != 0 && (CamBits((dActor_c *)q) & 4) && Coop_FarHeld(a))
+        if (((q != 0 && (CamBits((dActor_c *)q) & 4)) || sFour) && Coop_FarHeld(a))
             return a->mFlags | 0x38u;
     }
     return (a->mFlags & ~0x38u) | ((u32)CamBits(a) << 3);
@@ -3185,10 +3957,11 @@ int Coop_PuppetBehavior(daPly_c *p) {
     u16 aid, afr;
     s8 localArea;
     dExtAnm2Model_c *body;
-    if (!Coop_IsActive() || gGameMode == 1 || (Coop_NativeRunning() && sNs.F > COOP_LS_MEET && sNs.stDiff < 2))
+    CoopNsMem *pm = Coop_NsMemOf(p->mPlayerNo); /* its console in the session (0: none) */
+    if (!Coop_IsActive() || gGameMode == 1 || (Coop_NativeRunning() && sNs.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
         return 0; /* in a session: the other player runs its real code (VS), from
                      its spawn frame (a hidden one from before stays hidden till then) */
-    if (Coop_NativeRunning() && sNs.F > COOP_LS_MEET) {
+    if (Coop_NativeRunning() && sNs.F > COOP_LS_MEET && pm != 0) {
         /* held (Coop_NsFix): a state our run cannot take (a ledge, a pole,
            a door, met mid-action): no logic of its own till the states meet
            again, where NsFix put it, the owner's animation at its frame
@@ -3197,19 +3970,19 @@ int Coop_PuppetBehavior(daPly_c *p) {
            else the newest one carried on; its head and spine as that
            animation has them, coop_head.cpp) */
         s32 run = sNs.F - 1;
-        const CoopLsOwn *t = &sNs.rxr[run & 15];
+        const CoopLsOwn *t = &pm->rxr[run & 15];
         Vector3 off;
         if (t->f != (s16)run)
-            t = &sNs.rx;
+            t = &pm->rx;
         Coop_HeadHeld(p, t->st, t->anim, t->afr, (s16)((s16)run - t->f));
-        if (Coop_NsTalkSt(t->st) && sNs.rxv[t->f & 15].f == t->f && (sNs.rxv[t->f & 15].tm & 0x4000)) {
+        if (Coop_NsTalkSt(t->st) && pm->rxv[t->f & 15].f == t->f && (pm->rxv[t->f & 15].tm & 0x4000)) {
             /* its look up (or down) at the one it talks to, as its owner has it */
-            p->mHeadRot[0] = (s16)((s8)(u8)sNs.rxv[t->f & 15].tm << 8);
+            p->mHeadRot[0] = (s16)((s8)(u8)pm->rxv[t->f & 15].tm << 8);
             p->mHeadRot[1] = p->mHeadRot[2] = 0;
             p->mHeadRotMode = 3;
         }
-        if (sNs.rxv[t->f & 15].f == t->f)
-            Coop_NsOnce(p, sNs.rxv[t->f & 15].tm); /* (what its state's code will find on its way back) */
+        if (pm->rxv[t->f & 15].f == t->f)
+            Coop_NsOnce(p, pm->rxv[t->f & 15].tm); /* (what its state's code will find on its way back) */
         /* (no Coop_PlyApplyFx: a session sends no CoopFx, the one here is from
            before it: its cap, power-ups, eggs, cylinders) Its body still meets
            the world as its owner's does there (a Goomba into a sleeper),
@@ -3238,9 +4011,9 @@ int Coop_PuppetBehavior(daPly_c *p) {
     if (p->mOpacity == 0)
         p->mOpacity = 0x1f; /* spawned by the session, never faded in */
     localArea = gPlayers[0] ? gPlayers[0]->mAreaId : p->mAreaId;
-    if (Coop_NativeRunning() && Coop_Uf(sNs.rx.f) >= 0) {   /* the lockstep's own copy, by frame */
-        p->mPos.x = sNs.rx.x; p->mPos.y = sNs.rx.y; p->mPos.z = sNs.rx.z;
-        ry = sNs.rx.ry; aid = sNs.rx.anim; afr = sNs.rx.afr;
+    if (Coop_NativeRunning() && pm != 0 && Coop_Uf(pm->rx.f) >= 0) {   /* the lockstep's own copy, by frame */
+        p->mPos.x = pm->rx.x; p->mPos.y = pm->rx.y; p->mPos.z = pm->rx.z;
+        ry = pm->rx.ry; aid = pm->rx.anim; afr = pm->rx.afr;
     } else if (!Coop_ReadPuppetState(p->mPlayerNo, (u8)gCurrentSublevel, localArea, &p->mPos.x, &ry, &aid, &afr)) {
         p->mPos.y = -0x20000000;
         return 1;
@@ -3270,15 +4043,15 @@ int Coop_TalkLocal(daPly_c *p) {
 }
 extern "C" u8 Coop_TkBase(daPly_c *p, u8 now); /* (a talk begun late here: its owner's count, coop_talk.cpp) */
 void Coop_TalkOpened(daPly_c *p) {
-    if (p->mPlayerNo < 2)
+    if (p->mPlayerNo < COOP_MAX_PLAYERS)
         sNs.talkBase[p->mPlayerNo] = Coop_TkBase(p, sNs.msgNow[p->mPlayerNo]);
 }
 /* coop_talk.cpp: a scene step its talker's console ended (the Buddy's camera
    pans) goes out as a closed box, and each console reads a slot's count */
 extern "C" void Coop_TkBump(void) { sNs.msgSeq++; }
-extern "C" int Coop_TkMsgNow(int slot) { return sNs.msgNow[slot & 1]; }
+extern "C" int Coop_TkMsgNow(int slot) { return sNs.msgNow[slot & (COOP_MAX_PLAYERS - 1)]; }
 int Coop_TalkWaiting(daPly_c *p) {
-    if (!Coop_NativeRunning() || p->mPlayerNo > 1)
+    if (!Coop_NativeRunning() || p->mPlayerNo >= COOP_MAX_PLAYERS)
         return data_0209d660 != 0;
     return sNs.msgNow[p->mPlayerNo] == sNs.talkBase[p->mPlayerNo];
 }
@@ -3302,7 +4075,8 @@ int Coop_CamWait(void) {
    (measured from our player, which our camera follows). Render-only. */
 void Coop_PoundShake(dCamera_c *cam, const Vector3 *point, int strength) {
     cam->ShakeFromPoint(point, strength);
-    if (Coop_NativeRunning() && gPlayers[0] != 0 && gPlayers[1] != 0 && point == &gPlayers[1]->mPos)
+    if (Coop_NativeRunning() && gPlayers[0] != 0 && point != &gPlayers[0]->mPos &&
+        Coop_OtherSlot((const u8 *)point - ((const u8 *)&gPlayers[0]->mPos - (const u8 *)gPlayers[0])))
         cam->ShakeFromPoint(&gPlayers[0]->mPos, strength);
 }
 void Coop_OwlMsg(daPly_c *p) {
@@ -3320,8 +4094,12 @@ void Coop_OwlCarry(daPly_c *p) {
 #include "Ov007Work.h"
 extern "C" void Coop_SetSaveSelectGreen(int enabled);
 static int Coop_MenuNoSolo(int result); /* (the end of this file) */
+extern "C" void Coop_FourMenu(void); /* (coop_four.cpp) */
+extern "C" int Coop_MyLobbyChar(void);
 int Coop_MenuHook(int result) {
     result = Coop_MenuNoSolo(result);
+    if (Coop_IsSaveSelectGreen())
+        Coop_FourMenu(); /* R held on the save file: the 4-player mode (coop_four.cpp) */
     if (gMenuWork->pendingChoice == 6) { /* VS -> the save selector, co-op host */
         gMenuWork->pendingChoice = 9;
         Coop_SetSaveSelectGreen(1);
@@ -3336,8 +4114,8 @@ extern "C" short GetAngleToCamera(int i);
 static short Coop_ViewYawAt(const Vector3 *pos) {
     int i, best = 0;
     s32 bd = 0x7fffffff;
-    for (i = 0; i < 2; i++) {
-        daPly_c *p = gPlayers[i];
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        daPly_c *p = Coop_SesPly(i);
         s32 dx, dz, d;
         if (p == 0)
             continue;
@@ -3434,21 +4212,34 @@ static int Coop_InCourse(void) { return Coop_IsCourse(gCurrentSublevel); }
 static struct {
     u8 me[COOP_BLOB_PARTS * 3];   /* ours */
     u8 meVer, part, tick;
-    u8 rx[COOP_BLOB_PARTS * 3];   /* the peer's, being put together */
+    u16 cool;     /* after a meeting failed: not again for a while (or until the other moves) */
+    u8 coolLevel;
+} sBl;
+/* Another console's blob, by aid (the 2-player mode: the one other, Coop_Bl1). */
+struct CoopBlPeer {
+    u8 rx[COOP_BLOB_PARTS * 3];   /* being put together */
     u8 rxVer;
     u32 rxHave;
-    u8 have[COOP_BLOB_PARTS * 3]; /* the peer's, whole */
+    u8 have[COOP_BLOB_PARTS * 3]; /* whole */
     u8 haveVer, haveOk;
     u8 pLevel, pVer, pHeld, pHeldOk, pMeet, pCtl; /* its control part */
     u8 ctlAge;    /* frames since its last control part */
-    u16 cool;     /* after a meeting failed: not again for a while (or until the other moves) */
-    u8 coolLevel;
     /* gone-table sharing */
     u8 shFirst, shVer, shT, shLevel;
-    u32 shPrev[16];  /* the peer's row last seen */
+    u32 shPrev[16];  /* its row last seen */
     u32 shPend[16];  /* newly gone over there, applied at the next tick... */
     u32 shOld[16];   /* ...these at this one */
-} sBl;
+    u8 cntVer;       /* its counters last taken (Coop_BlobStep) */
+    s16 hpCur, hpWant; s32 hpAt; u16 hpN; /* its player's health here / its owner's (Coop_HpStep) */
+};
+static CoopBlPeer sBlP[COOP_MAX_PLAYERS];
+/* the other console of the 2-player mode; the 4-player mode's code sets the
+   one it works for (sBlCur, Coop_BlFor) around the blob code */
+static CoopBlPeer *sBlCur;
+static CoopBlPeer *Coop_Bl1(void) {
+    return sBlCur != 0 ? sBlCur : &sBlP[Coop_PuppetToAid(1) & (COOP_MAX_PLAYERS - 1)];
+}
+static void Coop_BlFor(int aid) { sBlCur = aid < 0 ? 0 : &sBlP[aid & (COOP_MAX_PLAYERS - 1)]; }
 static int Coop_MyLevel(void) {
     if (gPlayers[0] == 0 || gNextSublevel >= 0 || gCurrentSublevel < 0)
         return 0xff; /* not playing a level (menus, star select, leaving) */
@@ -3457,7 +4248,7 @@ static int Coop_MyLevel(void) {
 /* the other's newest control part says it is out of the session's level
    (0xff as soon as its level change is queued; the hold loop's test) */
 static int Coop_PeerLeft(void) {
-    return sBl.pCtl && sBl.pLevel != sNs.epoch;
+    return Coop_Bl1()->pCtl && Coop_Bl1()->pLevel != sNs.epoch;
 }
 /* ---- Health, owner-authoritative ----
    gPlayerHealth is by mPlayerNo: [0] ours, [1] our run of the other. Each
@@ -3468,9 +4259,7 @@ static int Coop_PeerLeft(void) {
 #define COOP_HP_HOLD 150 /* frames both must hold still, differing, before the copy takes its owner's */
 static struct {
     s16 seen; s32 seenAt; u8 out; /* ours: last value, since when, as sent */
-    s16 cur, want; s32 at;        /* the copy's here / its owner's, and the frame either last changed */
-    u16 n;
-} sHp;
+} sHp; /* (each copy's: its CoopBlPeer, hpCur..) */
 static u8 Coop_HpOut(void) {
     s16 h = gPlayerHealth[0];
     if (h != sHp.seen) {
@@ -3484,42 +4273,56 @@ static u8 Coop_HpOut(void) {
 static s16 Coop_HpIn(u8 v) { return (s16)((s32)(v - 1) << 4); }
 /* The meeting (Coop_NsSpawn, frame COOP_LS_MEET): the copy starts at its
    owner's, else full; never dead (a dying owner's console plays its own death). */
-static void Coop_HpSpawn(void) {
+static void Coop_HpSpawn(int slot) { /* (the blob: Coop_Bl1's) */
     s16 h = 0x880;
-    if (gPlayers[1] == 0)
+    CoopBlPeer *pb = Coop_Bl1();
+    if (gPlayers[slot] == 0)
         return;
-    if (Coop_BlobReady() && sBl.have[74] != 0)
-        h = Coop_HpIn(sBl.have[74]);
+    if (Coop_BlobReady() && pb->have[74] != 0)
+        h = Coop_HpIn(pb->have[74]);
     if (h <= 0)
         h = 0x100;
-    Coop_Log(70, sNs.F, gPlayerHealth[1], h);
-    gPlayerHealth[1] = h;
-    sHp.cur = sHp.want = h;
-    sHp.at = sNs.F;
+    Coop_Log(70, sNs.F, gPlayerHealth[slot], h);
+    gPlayerHealth[slot] = h;
+    pb->hpCur = pb->hpWant = h;
+    pb->hpAt = sNs.F;
 }
 /* Every session frame: a damage or a heal only this world gave the copy (or
    missed) is undone, once neither side has moved for COOP_HP_HOLD frames
    (a real change happens on both sides at the same lockstep frame; the blob
    only says so ~1-2 s later). Slot 0 is never touched; no kill from here. */
-static void Coop_HpStep(s32 F) {
+static void Coop_HpStepOf(int slot, s32 F) { /* (the blob: Coop_Bl1's) */
     s16 cur, want;
-    if (gPlayers[1] == 0 || F <= COOP_LS_MEET || !Coop_BlobReady() || sBl.have[74] == 0)
+    CoopBlPeer *pb = Coop_Bl1();
+    if (gPlayers[slot] == 0 || F <= COOP_LS_MEET || !Coop_BlobReady() || pb->have[74] == 0)
         return;
-    cur = gPlayerHealth[1];
-    want = Coop_HpIn(sBl.have[74]);
-    if (cur != sHp.cur || want != sHp.want) {
-        sHp.cur = cur;
-        sHp.want = want;
-        sHp.at = F;
+    cur = gPlayerHealth[slot];
+    want = Coop_HpIn(pb->have[74]);
+    if (cur != pb->hpCur || want != pb->hpWant) {
+        pb->hpCur = cur;
+        pb->hpWant = want;
+        pb->hpAt = F;
         return;
     }
-    if (cur == want || want <= 0 || F - sHp.at < COOP_HP_HOLD)
+    if (cur == want || want <= 0 || F - pb->hpAt < COOP_HP_HOLD)
         return;
-    gPlayerHealth[1] = want;
-    sHp.cur = want;
-    sHp.at = F;
-    if ((sHp.n++ & 7) == 0 || cur <= 0)
+    gPlayerHealth[slot] = want;
+    pb->hpCur = want;
+    pb->hpAt = F;
+    if ((pb->hpN++ & 7) == 0 || cur <= 0)
         Coop_Log(71, F, cur, want);
+}
+static void Coop_HpStep(s32 F) {
+    int k;
+    if (!sFour) {
+        Coop_HpStepOf(1, F);
+        return;
+    }
+    for (k = 0; k < sNs.nm; k++) {
+        Coop_BlFor(sNs.m[k].aid);
+        Coop_HpStepOf(sNs.m[k].slot, F);
+    }
+    Coop_BlFor(-1);
 }
 
 /* Object states the death table does not hold: how far a post or a
@@ -3671,7 +4474,7 @@ static void Coop_ObjFill(u8 *b) {
     }
 }
 static u16 Coop_ObjRec(int i) {
-    return (u16)(sBl.have[COOP_OBJ_AT + i * 2] | sBl.have[COOP_OBJ_AT + i * 2 + 1] << 8);
+    return (u16)(Coop_Bl1()->have[COOP_OBJ_AT + i * 2] | Coop_Bl1()->have[COOP_OBJ_AT + i * 2 + 1] << 8);
 }
 /* Many ids at once (a meeting, a blob tick): from the 4th lookup of a batch
    one walk fills an id table instead of a Coop_FindObj walk each. The same
@@ -3845,20 +4648,20 @@ static void Coop_BlobFill(u8 *b) {
 /* The other's control part (echoH part 31, or a whole blob's). A held blob
    stays good through its newer versions (coins, health: the newer comes
    whole in a packet or two), not through a level change of the other's. */
-static void Coop_BlobCtlIn(u32 g) {
+static void Coop_BlobCtlIn(CoopBlPeer *pb, u32 g) {
     u8 lv = (u8)(g >> 8);
-    if (sBl.pCtl && lv != sBl.pLevel)
-        sBl.haveOk = 0; /* it left, or came: its blob from before is not this visit's */
-    sBl.pLevel = lv;
-    sBl.pVer = (u8)((g >> 16) & 7);
-    sBl.pHeld = (u8)((g >> 19) & 7);
-    sBl.pHeldOk = (u8)((g >> 22) & 1);
-    sBl.pMeet = (u8)((g >> 23) & 1);
-    sBl.pCtl = 1;
-    sBl.ctlAge = 0;
-    if (sBl.pVer != sBl.rxVer)
-        sBl.rxHave = 0;
-    if (sBl.cool && sBl.pLevel != sBl.coolLevel)
+    if (pb->pCtl && lv != pb->pLevel)
+        pb->haveOk = 0; /* it left, or came: its blob from before is not this visit's */
+    pb->pLevel = lv;
+    pb->pVer = (u8)((g >> 16) & 7);
+    pb->pHeld = (u8)((g >> 19) & 7);
+    pb->pHeldOk = (u8)((g >> 22) & 1);
+    pb->pMeet = (u8)((g >> 23) & 1);
+    pb->pCtl = 1;
+    pb->ctlAge = 0;
+    if (pb->pVer != pb->rxVer)
+        pb->rxHave = 0;
+    if (sBl.cool && pb->pLevel != sBl.coolLevel)
         sBl.cool = 0; /* it moved: a meeting may be tried again */
 }
 /* the whole blob the wireless interrupt took (Coop_OnPortRecvX) */
@@ -3871,28 +4674,37 @@ static void Coop_BlobTake(void) {
     MI_CpuCopy8(&sBlPk, &k, sizeof(k));
     sBlPkNew = 0;
     OS_RestoreInterrupts(e);
-    Coop_BlobCtlIn(k.ctl);
-    MI_CpuCopy8(k.d, sBl.have, sizeof(sBl.have));
-    sBl.haveVer = k.ver;
-    sBl.haveOk = 1;
+    Coop_BlobCtlIn(Coop_Bl1(), k.ctl);
+    MI_CpuCopy8(k.d, Coop_Bl1()->have, sizeof(Coop_Bl1()->have));
+    Coop_Bl1()->haveVer = k.ver;
+    Coop_Bl1()->haveOk = 1;
 }
 static int Coop_BlobOk(void) { /* a whole blob of the other's is held (maybe a version old) */
-    return sBl.haveOk && sBl.pCtl;
+    return Coop_Bl1()->haveOk && Coop_Bl1()->pCtl;
 }
 /* ...and it is for this level. The one a packet just brought counts at once:
    at the meeting's frame (Coop_MeetSync) the packet that gave the other's
    input for it gave its blob too (frames 0..MF: no transfer in the bulk),
    so both consoles agree to apply them. */
 static int Coop_BlobReady(void) {
+    if (sFour && sBlCur == 0 && sNs.phase != 0 && sNs.nm > 0) { /* (a session's: every member's) */
+        int k, ok = 1;
+        for (k = 0; k < sNs.nm && ok; k++) {
+            Coop_BlFor(sNs.m[k].aid);
+            ok = Coop_BlobReady();
+        }
+        Coop_BlFor(-1);
+        return ok;
+    }
     Coop_BlobTake();
-    return Coop_BlobOk() && sBl.have[0] == (u8)gCurrentSublevel && gCurrentSublevel >= 0;
+    return Coop_BlobOk() && Coop_Bl1()->have[0] == (u8)gCurrentSublevel && gCurrentSublevel >= 0;
 }
 /* In a course, the other plays the same star (other stars: other objects). */
 static int Coop_SameStar(void) {
-    return !Coop_InCourse() || sBl.have[5] == gCurrentStarId;
+    return !Coop_InCourse() || Coop_Bl1()->have[5] == gCurrentStarId;
 }
 static u32 Coop_HaveWord(int w) {
-    const u8 *d = &sBl.have[10 + w * 4];
+    const u8 *d = &Coop_Bl1()->have[10 + w * 4];
     return (u32)d[0] | (u32)d[1] << 8 | (u32)d[2] << 16 | (u32)d[3] << 24;
 }
 /* This console could start a session now (alone in a level, free). */
@@ -3903,22 +4715,26 @@ static int Coop_CanMeet(void) {
 }
 static void Coop_MeetCool(void) {
     sBl.cool = 180; /* 3 s */
-    sBl.coolLevel = sBl.pLevel;
+    sBl.coolLevel = Coop_Bl1()->pLevel;
 }
 static u32 Coop_BlobCtl(void) {
     int meet = sNs.phase == 0 ? Coop_CanMeet() : sNs.F <= COOP_LS_MEET;
-    return 31u << 3 | (u32)Coop_MyLevel() << 8 | (u32)sBl.meVer << 16 | (u32)sBl.haveVer << 19 |
-           (u32)(sBl.haveOk != 0) << 22 | (u32)(meet != 0) << 23;
+    return 31u << 3 | (u32)Coop_MyLevel() << 8 | (u32)sBl.meVer << 16 | (u32)Coop_Bl1()->haveVer << 19 |
+           (u32)(Coop_Bl1()->haveOk != 0) << 22 | (u32)(meet != 0) << 23;
 }
 
 /* Objects gone over there go here: at once what it had made gone before we
    came (or it came), ~1-1.5 s late what goes later (a session runs the same
    kills on both consoles: only a real difference is left by then). */
 static void Coop_ShareReset(void) {
-    sBl.shFirst = 1;
-    sBl.shT = 0;
-    MI_CpuClear8(sBl.shPend, sizeof(sBl.shPend));
-    MI_CpuClear8(sBl.shOld, sizeof(sBl.shOld));
+    int a;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        CoopBlPeer *pb = &sBlP[a];
+        pb->shFirst = 1;
+        pb->shT = 0;
+        MI_CpuClear8(pb->shPend, sizeof(pb->shPend));
+        MI_CpuClear8(pb->shOld, sizeof(pb->shOld));
+    }
 }
 static void Coop_GoneApply(int w, u32 bits) {
     u32 *row = Coop_GoneRow();
@@ -3939,40 +4755,72 @@ static void Coop_GoneApply(int w, u32 bits) {
 static void Coop_ShareStep(void) {
     int w;
     sByIdN = 0; /* a new Coop_ObjById batch */
-    if (!Coop_BlobReady() || !Coop_SameStar() || Coop_MyLevel() == 0xff || sBl.pLevel != (u8)gCurrentSublevel) {
-        if (Coop_MyLevel() != 0xff && sBl.pCtl && sBl.pLevel != (u8)gCurrentSublevel && sBl.pLevel != 0xff)
-            sBl.shFirst = 1; /* it is elsewhere: when it comes, at once again */
+    if (!Coop_BlobReady() || !Coop_SameStar() || Coop_MyLevel() == 0xff || Coop_Bl1()->pLevel != (u8)gCurrentSublevel) {
+        if (Coop_MyLevel() != 0xff && Coop_Bl1()->pCtl && Coop_Bl1()->pLevel != (u8)gCurrentSublevel && Coop_Bl1()->pLevel != 0xff)
+            Coop_Bl1()->shFirst = 1; /* it is elsewhere: when it comes, at once again */
         return;
     }
-    Coop_ObjStep(sBl.shFirst); /* object states, the same way */
-    if (sBl.shFirst) {
-        sBl.shFirst = 0;
-        sBl.shVer = sBl.haveVer;
+    Coop_ObjStep(Coop_Bl1()->shFirst); /* object states, the same way */
+    if (Coop_Bl1()->shFirst) {
+        Coop_Bl1()->shFirst = 0;
+        Coop_Bl1()->shVer = Coop_Bl1()->haveVer;
         for (w = 0; w < 16; w++) {
-            sBl.shPrev[w] = Coop_HaveWord(w);
-            Coop_GoneApply(w, sBl.shPrev[w]);
+            Coop_Bl1()->shPrev[w] = Coop_HaveWord(w);
+            Coop_GoneApply(w, Coop_Bl1()->shPrev[w]);
         }
         return;
     }
-    if (sBl.shVer != sBl.haveVer) { /* a new blob: what went over there since */
-        sBl.shVer = sBl.haveVer;
+    if (Coop_Bl1()->shVer != Coop_Bl1()->haveVer) { /* a new blob: what went over there since */
+        Coop_Bl1()->shVer = Coop_Bl1()->haveVer;
         for (w = 0; w < 16; w++) {
             u32 v = Coop_HaveWord(w);
-            sBl.shPend[w] |= v & ~sBl.shPrev[w];
-            sBl.shPrev[w] = v;
+            Coop_Bl1()->shPend[w] |= v & ~Coop_Bl1()->shPrev[w];
+            Coop_Bl1()->shPrev[w] = v;
         }
     }
-    if (++sBl.shT >= 45) {
-        sBl.shT = 0;
+    if (++Coop_Bl1()->shT >= 45) {
+        Coop_Bl1()->shT = 0;
         for (w = 0; w < 16; w++) {
-            if (sBl.shOld[w])
-                Coop_GoneApply(w, sBl.shOld[w] & sBl.shPrev[w]);
-            sBl.shOld[w] = sBl.shPend[w];
-            sBl.shPend[w] = 0;
+            if (Coop_Bl1()->shOld[w])
+                Coop_GoneApply(w, Coop_Bl1()->shOld[w] & Coop_Bl1()->shPrev[w]);
+            Coop_Bl1()->shOld[w] = Coop_Bl1()->shPend[w];
+            Coop_Bl1()->shPend[w] = 0;
         }
     }
 }
 
+/* A control part or a blob part of another console's (its record's echoH). */
+static void Coop_BlobRx(CoopBlPeer *pb, const CoopLs *p) {
+    u32 g;
+    int idx;
+    if (pb->ctlAge < 255)
+        pb->ctlAge++;
+    if (pb == Coop_Bl1())
+        Coop_BlobTake(); /* (the 2-player mode's whole blobs) */
+    if (p->magic != 'L')
+        return;
+    g = p->echoH;
+    idx = (int)((g >> 3) & 31);
+    if (idx == 31) {
+        Coop_BlobCtlIn(pb, g);
+    } else if (idx < COOP_BLOB_PARTS && (g & 7) != 0) {
+        u8 *d = &pb->rx[idx * 3];
+        if ((g & 7) != pb->rxVer) {
+            pb->rxVer = (u8)(g & 7);
+            pb->rxHave = 0;
+        }
+        d[0] = (u8)(g >> 8);
+        d[1] = (u8)(g >> 16);
+        d[2] = (u8)(g >> 24);
+        pb->rxHave |= 1u << idx;
+        if (pb->rxHave == (1u << COOP_BLOB_PARTS) - 1) {
+            MI_CpuCopy8(pb->rx, pb->have, sizeof(pb->have));
+            pb->haveVer = pb->rxVer;
+            pb->haveOk = 1;
+            pb->rxHave = 0;
+        }
+    }
+}
 extern "C" void Coop_FlagsStep(void); /* mods/extra/coop_flags.cpp */
 static void Coop_BlobStep(void) {
     CoopLs *o;
@@ -3981,6 +4829,8 @@ static void Coop_BlobStep(void) {
     int idx;
     if (!Coop_Native())
         return;
+    if (!Coop_NativeRunning())
+        sFour = (u8)(Coop_Four() != 0); /* (a session keeps the mode it began in) */
     Coop_FlagsStep(); /* the save's trigger words, both ways in a session */
     /* Our exit is queued (a star, a death, a level door: the last frame's
        logic): the session ends here, not after the fade and the teardown
@@ -4027,93 +4877,362 @@ static void Coop_BlobStep(void) {
     o->echoH = g;
     if (sBl.cool)
         sBl.cool--;
-    if (sBl.ctlAge < 255)
-        sBl.ctlAge++;
-    Coop_BlobTake();
-    if (p->magic != 'L')
-        return;
-    g = p->echoH;
-    idx = (int)((g >> 3) & 31);
-    if (idx == 31) {
-        Coop_BlobCtlIn(g);
-    } else if (idx < COOP_BLOB_PARTS && (g & 7) != 0) {
-        u8 *d = &sBl.rx[idx * 3];
-        if ((g & 7) != sBl.rxVer) {
-            sBl.rxVer = (u8)(g & 7);
-            sBl.rxHave = 0;
-        }
-        d[0] = (u8)(g >> 8);
-        d[1] = (u8)(g >> 16);
-        d[2] = (u8)(g >> 24);
-        sBl.rxHave |= 1u << idx;
-        if (sBl.rxHave == (1u << COOP_BLOB_PARTS) - 1) {
-            MI_CpuCopy8(sBl.rx, sBl.have, sizeof(sBl.have));
-            sBl.haveVer = sBl.rxVer;
-            sBl.haveOk = 1;
-            sBl.rxHave = 0;
-        }
+    if (Coop_Four()) { /* every other console's, from its relayed record */
+        int a;
+        for (a = 0; a < COOP_MAX_PLAYERS; a++)
+            if (a != Coop_GetLocalAid())
+                Coop_BlobRx(&sBlP[a], Coop_Rx4Ls(a));
+    } else {
+        Coop_BlobRx(Coop_Bl1(), p);
+        if (p->magic != 'L')
+            return; /* (nothing of the other's yet) */
     }
-    Coop_ShareStep();
+    if (sFour) { /* (each console's blob in turn) */
+        int a;
+        for (a = 0; a < COOP_MAX_PLAYERS; a++)
+            if (a != Coop_GetLocalAid()) {
+                Coop_BlFor(a);
+                Coop_ShareStep();
+            }
+        Coop_BlFor(-1);
+    } else {
+        Coop_ShareStep();
+    }
     {   /* in a session the other's counters are its own console's: a coin
            only our world had (taken by our run of it) does not count for it */
         static u8 sCntVer;
-        if (Coop_NativeRunning() && sNs.F > COOP_LS_MEET && Coop_BlobReady() && sCntVer != sBl.haveVer) {
-            sCntVer = sBl.haveVer;
-            if (gNumCoins[1] != (short)(sBl.have[1] | sBl.have[2] << 8) || gNumRedCoins[1] != (s8)sBl.have[3])
-                Coop_Log(63, gNumCoins[1], sBl.have[1] | sBl.have[2] << 8, gNumRedCoins[1] * 10 + sBl.have[3]);
-            Coop_PeerCounters();
+        int k, nk = sFour ? sNs.nm : 1;
+        for (k = 0; k < nk && Coop_NativeRunning() && sNs.F > COOP_LS_MEET; k++) {
+            int slot = sFour ? sNs.m[k].slot : 1;
+            u8 *cv = sFour ? &sBlP[sNs.m[k].aid & (COOP_MAX_PLAYERS - 1)].cntVer : &sCntVer;
+            if (sFour)
+                Coop_BlFor(sNs.m[k].aid);
+            if (Coop_BlobReady() && *cv != Coop_Bl1()->haveVer) {
+                *cv = Coop_Bl1()->haveVer;
+                if (gNumCoins[slot] != (short)(Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8) || gNumRedCoins[slot] != (s8)Coop_Bl1()->have[3])
+                    Coop_Log(63, gNumCoins[slot], Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8, gNumRedCoins[slot] * 10 + Coop_Bl1()->have[3]);
+                Coop_PeerCounters(slot);
+            }
         }
+        Coop_BlFor(-1);
     }
 }
 /* Alone in a level the other is in too: start the session here, now. The
    guest begins first (the other free to meet); the host when it sees the
    guest waiting for it. Returns 1 when a session began. */
+static int Coop_MeetNow4(void);
 static int Coop_MeetNow(void) {
     const CoopLs *p = (const CoopLs *)(const void *)Coop_RxEnemies();
     int lv = Coop_MyLevel();
-    if (!Coop_CanMeet() || !sBl.pCtl || sBl.ctlAge > 12 || sBl.pLevel != (u8)lv || !sBl.pMeet || !Coop_PeerLinked())
+    if (Coop_Four())
+        return Coop_MeetNow4();
+    if (!Coop_CanMeet() || !Coop_Bl1()->pCtl || Coop_Bl1()->ctlAge > 12 || Coop_Bl1()->pLevel != (u8)lv || !Coop_Bl1()->pMeet || !Coop_PeerLinked())
         return 0;
     if (Coop_InCourse() && (!Coop_BlobReady() || !Coop_SameStar()))
         return 0; /* other stars, other objects: each alone (known first) */
     if (Coop_IsHost() && (p->magic != 'L' || p->sess != 1 || p->epoch != (u8)lv))
         return 0;
     Coop_NsReset();
-    Coop_Log(53, lv, Coop_IsHost(), sBl.haveOk);
+    Coop_Log(53, lv, Coop_IsHost(), Coop_Bl1()->haveOk);
     return 1;
+}
+/* ---- The 4-player mode's sessions ----
+   The host plans (Coop_NsPlanMake, every packet of its): in each level, the
+   consoles free to meet there get a session number together, and its world
+   transfer roles (the one there longest has the world). A session that runs
+   takes a newcomer by starting over, all its members at one frame fr (the
+   newest frame the host saw of them + COOP_PLAN_FR), the newcomer once one
+   of them runs the new number; one newcomer at a time, a transfer done
+   first. A console goes alone when its level changes: the others run its
+   player to its last frame and go on (Coop_NsDrop). */
+#define COOP_PLAN_FR 12     /* frames ahead for a session's start over */
+#define COOP_PLAN_WAIT 120  /* frames a planned console has to start */
+#define COOP_PLAN_FRESH 18  /* age8 under this (150 frames): a level just come to (no transfer)... */
+#define COOP_PLAN_SAME 2    /* ...when all came within this (age8: 16-23 frames, COOP_WX_SAME) */
+/* a console's blob says it plays this level, and the same star there */
+static int Coop_StarOf(int aid, int lv, u8 *star) {
+    const CoopBlPeer *pb = &sBlP[aid & (COOP_MAX_PLAYERS - 1)];
+    if (aid == Coop_GetLocalAid()) {
+        *star = gCurrentStarId;
+        return 1;
+    }
+    if (!pb->haveOk || pb->have[0] != (u8)lv)
+        return 0;
+    *star = pb->have[5];
+    return 1;
+}
+static int Coop_MeetNow4(void) {
+    const CoopPlan *pl = Coop_Plan4();
+    int me = Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1), lv = Coop_MyLevel(), a, n = 0, on = 0;
+    u8 g = (u8)(pl->pl[me] >> 3), st;
+    if (!Coop_CanMeet() || g == 0 || g == sNsGenDone)
+        return 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlPeer *pb = &sBlP[a];
+        const CoopLs *r;
+        if (a == me || (pl->pl[a] >> 3) != g)
+            continue;
+        if (!pb->pCtl || pb->ctlAge > 12 || pb->pLevel != (u8)lv)
+            return 0; /* (not here yet, or no more) */
+        if (Coop_InCourse() && (!Coop_StarOf(a, lv, &st) || st != gCurrentStarId))
+            return 0; /* other stars, other objects (known first) */
+        r = Coop_Rx4Ls(a);
+        if (r->magic == 'L' && r->epoch == (u8)lv && r->sess == (u8)(1 | g << 3))
+            on = 1;
+        n++;
+    }
+    if (n == 0 || (pl->frOld != 0 && !on))
+        return 0; /* (a start over: after its members) */
+    sNsGen = g;
+    sNsRole = (u8)(pl->pl[me] & 7);
+    sNsGenDone = g;
+    Coop_NsReset();
+    Coop_Log(53, lv, 100 + g, sNsRole * 10 + n);
+    return 1;
+}
+/* what rides along our record (coop_four.cpp) */
+extern "C" void Coop_NsLs4X(CoopLs4X *x) {
+    int i;
+    x->cmdLast = (s16)sWxPubLast;
+    for (i = 0; i < COOP_LS4_NCMD; i++)
+        x->cmd[i] = sWx.cmd[(sWxPubLast - (COOP_LS4_NCMD - 1) + i) & 31];
+    x->age8 = (u8)(sLvAge >= 255 * 8 ? 255 : sLvAge >> 3);
+    x->wxf = (u8)(Coop_NativeRunning() && Coop_WxBusy() ? 1 : 0);
+}
+/* the host's plan */
+static struct {
+    u8 g[COOP_MAX_PLAYERS], r[COOP_MAX_PLAYERS]; /* by aid: number, role */
+    u8 t[COOP_MAX_PLAYERS];                      /* frames since given, not running it */
+    u8 lv[32];                                   /* by number: its level */
+    u8 next, frOld, frT;
+    s16 fr;
+} sPlan;
+typedef struct CoopPlInfo { u8 lv, meet, run, age, busy; s32 f; } CoopPlInfo;
+static void Coop_PlInfo(int a, CoopPlInfo *o) {
+    const CoopRuntime *rt = (const CoopRuntime *)data_020a0f7c;
+    MI_CpuClear8(o, sizeof(*o));
+    o->lv = 0xff;
+    if (a == Coop_GetLocalAid()) {
+        o->lv = (u8)Coop_MyLevel();
+        o->meet = (u8)(Coop_CanMeet() != 0);
+        o->run = Coop_NativeRunning() ? sNsGen : 0;
+        o->age = (u8)(sLvAge >= 255 * 8 ? 255 : sLvAge >> 3);
+        o->busy = (u8)(Coop_NativeRunning() && Coop_WxBusy());
+        o->f = sNs.F;
+        return;
+    }
+    if (!(rt->connectedMask & (1u << a)))
+        return;
+    {
+        const CoopBlPeer *pb = &sBlP[a];
+        const CoopLs *r = Coop_Rx4Ls(a);
+        const CoopLs4X *x = Coop_Rx4X(a);
+        if (!pb->pCtl || pb->ctlAge > 30)
+            return;
+        o->lv = pb->pLevel;
+        o->meet = pb->pMeet;
+        if (r->magic == 'L' && COOP_SESS(r->sess) == 1 && r->epoch == o->lv)
+            o->run = COOP_GEN(r->sess);
+        o->age = x->age8;
+        o->busy = (u8)(x->wxf & 1);
+        o->f = Coop_Uf(r->own.f);
+    }
+}
+static u8 Coop_PlanNew(const CoopPlInfo *in) {
+    int k, a, used;
+    for (k = 0; k < 31; k++) {
+        sPlan.next = (u8)(sPlan.next % 31 + 1);
+        used = 0;
+        for (a = 0; a < COOP_MAX_PLAYERS; a++)
+            used |= sPlan.g[a] == sPlan.next || in[a].run == sPlan.next;
+        if (!used)
+            return sPlan.next;
+    }
+    return 0;
+}
+static void Coop_PlanGive(int a, u8 g, u8 r) {
+    sPlan.g[a] = g;
+    sPlan.r[a] = r;
+    sPlan.t[a] = 0;
+}
+extern "C" void Coop_NsPlanMake(CoopPlan *out) {
+    CoopPlInfo in[COOP_MAX_PLAYERS];
+    int a, b;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++)
+        Coop_PlInfo(a, &in[a]);
+    /* what was given: kept while it runs, else for COOP_PLAN_WAIT frames in its level */
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        u8 g = sPlan.g[a];
+        if (in[a].run != 0 && in[a].run != g && in[a].run != sPlan.frOld)
+            Coop_PlanGive(a, in[a].run, sPlan.r[a]); /* (it runs another: that one) */
+        else if (g != 0 && in[a].run == g)
+            sPlan.t[a] = 0;
+        else if (g != 0 && (in[a].lv != sPlan.lv[g & 31] || ++sPlan.t[a] > COOP_PLAN_WAIT) && in[a].run != sPlan.frOld)
+            sPlan.g[a] = sPlan.r[a] = 0;
+    }
+    if (sPlan.frOld != 0) { /* a start over: done when none runs the old number (or given up) */
+        int left = 0;
+        for (a = 0; a < COOP_MAX_PLAYERS; a++)
+            left |= in[a].run == sPlan.frOld;
+        if (!left || ++sPlan.frT > COOP_PLAN_WAIT)
+            sPlan.frOld = 0;
+    }
+    if (sPlan.frOld == 0) {
+        for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+            u8 lv = in[a].lv, rg = 0, st0 = 0, st;
+            int nR = 0, nC = 0, busy = 0, c[COOP_MAX_PLAYERS], src = -1, n = -1, fresh = 1, course;
+            s32 fmax = 0;
+            if (lv == 0xff)
+                continue;
+            for (b = 0; b < a; b++)
+                if (in[b].lv == lv)
+                    break;
+            if (b < a)
+                continue; /* (this level done at its lowest aid) */
+            course = Coop_IsCourse((s8)lv);
+            /* the session running here (the number most of them run) */
+            for (b = 0; b < COOP_MAX_PLAYERS; b++)
+                if (in[b].lv == lv && in[b].run != 0) {
+                    int k, cnt = 0, best = 0;
+                    for (k = 0; k < COOP_MAX_PLAYERS; k++) {
+                        cnt += in[k].lv == lv && in[k].run == in[b].run;
+                        best += in[k].lv == lv && rg != 0 && in[k].run == rg;
+                    }
+                    if (cnt > best)
+                        rg = in[b].run;
+                }
+            for (b = 0; b < COOP_MAX_PLAYERS; b++) {
+                if (in[b].lv != lv)
+                    continue;
+                if (rg != 0 && in[b].run == rg) {
+                    nR++;
+                    busy |= in[b].busy;
+                    if (src < 0 || b == Coop_GetLocalAid())
+                        src = b; /* (the host if it is one: its stream goes out direct) */
+                    if (in[b].f > fmax)
+                        fmax = in[b].f;
+                    if (in[b].age >= COOP_PLAN_FRESH)
+                        fresh = 0;
+                } else if (in[b].run == 0 && in[b].meet && sPlan.g[b] == 0) {
+                    c[nC++] = b;
+                }
+            }
+            if (course) { /* the same star only (the session's, or the first one's) */
+                int k = 0, ok = 0;
+                if (nR > 0)
+                    ok = Coop_StarOf(src, lv, &st0);
+                for (b = 0; b < nC; b++) {
+                    if (!Coop_StarOf(c[b], lv, &st))
+                        continue;
+                    if (!ok) {
+                        st0 = st;
+                        ok = 1;
+                    }
+                    if (st == st0)
+                        c[k++] = c[b];
+                }
+                nC = k;
+            }
+            if (nR >= 2) {
+                u8 g;
+                if (busy || nC == 0)
+                    continue;
+                n = c[0];
+                if (in[n].age >= COOP_PLAN_FRESH)
+                    fresh = 0;
+                for (b = 0; b < COOP_MAX_PLAYERS && fresh; b++) /* (came together with the group's) */
+                    if (in[b].lv == lv && in[b].run == rg &&
+                        (in[b].age > in[n].age + COOP_PLAN_SAME || in[n].age > in[b].age + COOP_PLAN_SAME))
+                        fresh = 0;
+                g = Coop_PlanNew(in);
+                if (g == 0)
+                    continue;
+                sPlan.lv[g] = lv;
+                for (b = 0; b < COOP_MAX_PLAYERS; b++)
+                    if (in[b].lv == lv && in[b].run == rg)
+                        Coop_PlanGive(b, g, fresh ? 0 : b == src ? 1 : 3);
+                Coop_PlanGive(n, g, fresh ? 0 : 2);
+                sPlan.frOld = rg;
+                sPlan.frT = 0;
+                sPlan.fr = (s16)(fmax + COOP_PLAN_FR);
+                Coop_Log(165, lv, g, rg * 1000 + n * 100 + src * 10 + fresh);
+            } else if (nR == 0 && nC >= 2) {
+                u8 g = Coop_PlanNew(in);
+                int k;
+                if (g == 0)
+                    continue;
+                for (k = 0; k < nC; k++)
+                    if (in[c[k]].age >= COOP_PLAN_FRESH ||
+                        in[c[k]].age > in[c[0]].age + COOP_PLAN_SAME || in[c[0]].age > in[c[k]].age + COOP_PLAN_SAME)
+                        fresh = 0; /* (old, or not come together) */
+                sPlan.lv[g] = lv;
+                if (fresh) { /* all just came: the same fresh level, no transfer */
+                    for (k = 0; k < nC; k++)
+                        Coop_PlanGive(c[k], g, 0);
+                } else { /* the one there longest has the world; one newcomer */
+                    src = c[0];
+                    for (k = 1; k < nC; k++)
+                        if (in[c[k]].age > in[src].age)
+                            src = c[k];
+                    n = src == c[0] ? c[1] : c[0];
+                    for (k = 0; k < nC; k++)
+                        if (c[k] != src && in[c[k]].age > in[n].age)
+                            n = c[k];
+                    Coop_PlanGive(src, g, 1);
+                    Coop_PlanGive(n, g, 2);
+                }
+                Coop_Log(166, lv, g, nC * 100 + fresh);
+            }
+        }
+    }
+    for (a = 0; a < COOP_MAX_PLAYERS; a++)
+        out->pl[a] = (u8)(sPlan.g[a] << 3 | sPlan.r[a]);
+    out->frOld = sPlan.frOld;
+    out->pad = 0;
+    out->fr = sPlan.fr;
 }
 /* At the meeting's first common frame, on both consoles alike. */
 static void Coop_MeetSync(void) {
     data_0209e650 = 0x5eed1234; /* the random states: the same from here */
     data_0209d4b8 = 0x0badcafe;
     data_ov002_0210e160 = 0x1234abcd;
-    if (Coop_BlobReady()) {
-        u32 ev = 0;
-        int i, w;
-        sByIdN = 0; /* a new Coop_ObjById batch */
-        for (i = 0; i < 4; i++)
-            ev |= (u32)sBl.have[6 + i] << (i * 8);
-        sEventFlags |= (s32)ev; /* the union, both sides */
-        for (w = 0; w < 16; w++)
-            Coop_GoneApply(w, Coop_HaveWord(w));
-        Coop_ObjApply(0); /* both consoles: the further state of each object */
+    {
+        int k, nk = sFour ? sNs.nm : 1;
+        for (k = 0; k < nk; k++) { /* (4-player mode: every member's, by aid) */
+            if (sFour)
+                Coop_BlFor(sNs.m[k].aid);
+            if (Coop_BlobReady()) {
+                u32 ev = 0;
+                int i, w;
+                sByIdN = 0; /* a new Coop_ObjById batch */
+                for (i = 0; i < 4; i++)
+                    ev |= (u32)Coop_Bl1()->have[6 + i] << (i * 8);
+                sEventFlags |= (s32)ev; /* the union, both sides */
+                for (w = 0; w < 16; w++)
+                    Coop_GoneApply(w, Coop_HaveWord(w));
+                Coop_ObjApply(0); /* both consoles: the further state of each object */
+            }
+        }
+        Coop_BlFor(-1);
     }
     Coop_Log(55, gCurrentSublevel, gCurrentStarId, Coop_BlobReady());
 }
 /* The other player's counters, from its blob (both consoles alike). */
-static void Coop_PeerCounters(void) {
+static void Coop_PeerCounters(int slot) { /* (the blob: Coop_Bl1's) */
     if (!Coop_BlobReady())
         return;
-    gNumCoins[1] = (short)(sBl.have[1] | sBl.have[2] << 8);
-    gNumRedCoins[1] = (s8)sBl.have[3];
-    gNumStageStars[1] = (s8)sBl.have[4];
+    gNumCoins[slot] = (short)(Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8);
+    gNumRedCoins[slot] = (s8)Coop_Bl1()->have[3];
+    gNumStageStars[slot] = (s8)Coop_Bl1()->have[4];
 }
 /* The other player's character changed (a character door on its console):
    the same body swap here. SetRealCharacter writes the save's character (put
    back) and loads the voices: in a session, ours and its new one (Coop_VoiceGroup). */
 #include "SaveBlock.h"
 void Coop_OurCharBgm(void); /* coop_music.cpp: our NCS_GRP_CHARBGM_x back in when out */
-void Coop_SetPeerChar(int c) {
-    daPly_c *q = gPlayers[1];
+void Coop_SetPeerChar(int c) { Coop_SetPeerCharOf(1, c); }
+void Coop_SetPeerCharOf(int slot, int c) {
+    daPly_c *q = gPlayers[slot & (COOP_MAX_PLAYERS - 1)];
     u8 mine = gSaveBlock.file.mCharacter;
     q->SetRealCharacter((u32)c);
     gSaveBlock.file.mCharacter = mine;
@@ -4125,16 +5244,16 @@ void Coop_SetPeerChar(int c) {
     Coop_Log(56, sNs.F, c, 0);
 }
 
-/* The red Yoshi's eggs are red-spotted, on every console: the egg model's
-   palette with its greens turned to the red Yoshi's red, put in palette VRAM
-   once per stage (it is reset at each one), and given to the materials of
-   the eggs whose Yoshi wears the red colours (aid 1: Coop_ColorAid). */
+/* A red, blue or yellow Yoshi's eggs are spotted in its colour, on every
+   console: the egg model's palette with its greens turned to that Yoshi's
+   colour, put in palette VRAM once per stage (it is reset at each one), and
+   given to the materials of its eggs (colour aid 1-3: Coop_ColorAid). */
 #include "daYegg_c.h"
 #include "BMD_File.h"
 #include "nitro/os/cache.h"
 extern u32 sVramPalStart, sVramPalEnd;
 unsigned int func_02045a50(const void *src, unsigned int size); /* palette VRAM, from the top */
-static struct { BMD_File *file; u32 pid; u32 vram; } sRedPal[4];
+static struct { BMD_File *file; u32 pid; u32 vram; u8 k; } sRedPal[12]; /* (k: the colour, 1-3) */
 static u8 sRedPalN;
 static u16 sRedBuf[256];
 static void Coop_EggReset(void) { sRedPalN = 0; }
@@ -4184,15 +5303,32 @@ static void Coop_EggsGive(daPly_c *p, u8 egg) {
 extern "C" void *LoadFile(int handle);
 extern "C" void Deallocate(void *ptr);
 extern SharedFilePtr data_ov002_0210e7d8, data_ov002_0210e3a0; /* the two egg models */
-static u32 Coop_RedPal(BMD_File *f, u32 pid) {
+/* a green made colour aid k's: 1 red (as v1.1), 2 blue, 3 yellow; 0 as is */
+static u16 Coop_ColOf(u32 c, int k) {
+    u32 r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31, hi;
+    if (k == 0 || !(g > r + 3 && g > b + 3))
+        return (u16)c;
+    hi = g + (g >> 1);
+    hi = hi > 31 ? 31 : hi;
+    if (k == 1)
+        c = hi | r << 5 | b << 10 | (c & 0x8000);
+    else if (k == 2)
+        c = r | ((g * 5) >> 3) << 5 | hi << 10 | (c & 0x8000);
+    else {
+        u32 y = g + (g >> 3);
+        c = (y > 31 ? 31 : y) | g << 5 | b << 10 | (c & 0x8000);
+    }
+    return (u16)c;
+}
+static u32 Coop_RedPal(BMD_File *f, u32 pid, int k) {
     const u16 *src;
     u32 sz, i, off;
     SharedFilePtr *h;
     char *raw;
     for (i = 0; i < sRedPalN; i++)
-        if (sRedPal[i].file == f && sRedPal[i].pid == pid)
+        if (sRedPal[i].file == f && sRedPal[i].pid == pid && sRedPal[i].k == k)
             return sRedPal[i].vram;
-    if (sRedPalN >= 4 || pid >= f->numPalettes)
+    if (sRedPalN >= 12 || pid >= f->numPalettes)
         return 0;
     /* the loaded model is trimmed to its header once its texels and palettes
        are in VRAM: the palette is read again from the ROM file */
@@ -4205,20 +5341,15 @@ static u32 Coop_RedPal(BMD_File *f, u32 pid) {
     raw = (char *)LoadFile(h->fileID);
     sRedPal[sRedPalN].file = f;
     sRedPal[sRedPalN].pid = pid;
+    sRedPal[sRedPalN].k = (u8)k;
     sRedPal[sRedPalN].vram = 0;
     if (raw == 0) {
         sRedPalN++; /* remembered (vram 0: its own palette): no ROM read again each frame this stage */
         return 0;
     }
     src = (const u16 *)(raw + off);
-    for (i = 0; i < sz / 2; i++) {
-        u32 c = src[i], r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
-        if (g > r + 3 && g > b + 3) { /* a green: the red Yoshi's red */
-            u32 nr = g + (g >> 1);
-            c = (nr > 31 ? 31 : nr) | r << 5 | b << 10 | (c & 0x8000);
-        }
-        sRedBuf[i] = (u16)c;
-    }
+    for (i = 0; i < sz / 2; i++)
+        sRedBuf[i] = Coop_ColOf(src[i], k); /* a green: that Yoshi's colour */
     Deallocate(raw);
     Coop_Log(58, off, sz, sRedBuf[1]); /* the red egg palette */
     DC_FlushRange(sRedBuf, sz);
@@ -4231,23 +5362,26 @@ static void Coop_RedPrep(void) {
     SharedFilePtr *hs[2] = {&data_ov002_0210e7d8, &data_ov002_0210e3a0};
     BMD_File *f;
     u32 i;
-    int k;
-    for (k = 0; k < 2; k++)
-        if (gPlayers[k] != 0 && (gPlayers[k]->param1 & 0xff) == 3 && (Coop_ColorAid(gPlayers[k]->mPlayerNo) & 3) == 1)
-            break;
-    if (k == 2 || !Coop_IsActive())
+    int k, s, c;
+    if (!Coop_IsActive())
         return;
-    for (k = 0; k < 2; k++)
-        if ((f = (BMD_File *)hs[k]->filePtr) != 0 && f->materials != 0)
-            for (i = 0; i < f->numMaterials; i++)
-                if (f->materials[i].paletteId < f->numPalettes && f->materials[i].textureId < f->numTextures)
-                    Coop_RedPal(f, f->materials[i].paletteId);
+    for (s = 0; s < COOP_MAX_PLAYERS; s++) { /* each Yoshi of a colour of its own here */
+        daPly_c *q = Coop_SesPly(s);
+        if (q == 0 || (q->param1 & 0xff) != 3 || (c = Coop_ColorAid(q->mPlayerNo) & 3) == 0)
+            continue;
+        for (k = 0; k < 2; k++)
+            if ((f = (BMD_File *)hs[k]->filePtr) != 0 && f->materials != 0)
+                for (i = 0; i < f->numMaterials; i++)
+                    if (f->materials[i].paletteId < f->numPalettes && f->materials[i].textureId < f->numTextures)
+                        Coop_RedPal(f, f->materials[i].paletteId, c);
+    }
 }
 struct CoopMatState { u32 textureId, paletteId; u32 pad[6]; u32 texPlttBase; u32 polyAttr, difAmb, speEmi; };
-/* the egg's Yoshi wears the red colours (aid 1) */
+/* the colours the egg's Yoshi wears (its colour aid: 0 green, 1 red, 2 blue, 3 yellow) */
 static int Coop_EggIsRed(daYegg_c *e) {
-    return e->mPlayer != 0 && (e->mPlayer->param1 & 0xff) == 3 && Coop_IsActive() &&
-           (Coop_ColorAid(e->mPlayer->mPlayerNo) & 3) == 1;
+    if (e->mPlayer == 0 || (e->mPlayer->param1 & 0xff) != 3 || !Coop_IsActive())
+        return 0;
+    return Coop_ColorAid(e->mPlayer->mPlayerNo) & 3;
 }
 static void Coop_EggColour(dActor_c *a) {
     daYegg_c *e = (daYegg_c *)a;
@@ -4263,7 +5397,7 @@ static void Coop_EggColour(dActor_c *a) {
         if (pid >= f->numPalettes || t >= f->numTextures)
             continue;
         sh = ((f->textures[t].flags >> 26) & 7) == 2 ? 3 : 4;
-        v = red ? Coop_RedPal(f, pid) : 0;
+        v = red ? Coop_RedPal(f, pid, red) : 0;
         m[i].texPlttBase = (v != 0 ? v : f->palettes[pid].vramOffset) >> sh;
     }
 }
@@ -4283,54 +5417,48 @@ static void Coop_EggColour(dActor_c *a) {
 #include "ParticleIds.h"
 typedef void (*CoopPendFn)(daYegg_c *);
 static CoopPendFn sEggPendOrig;
-static Particle::SystemDefinition sRedShard;
-static u32 sRedShardData[0x38 / 4]; /* the definition's header record */
-static u32 sRedShardRamp[0xc / 4];  /* its colour ramp (flags bit 9) */
-static u16 Coop_RedOf(u32 c) { /* a green: the red Yoshi's red (as Coop_RedPal) */
-    u32 r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31;
-    if (g > r + 3 && g > b + 3) {
-        u32 nr = g + (g >> 1);
-        c = (nr > 31 ? 31 : nr) | r << 5 | b << 10 | (c & 0x8000);
-    }
-    return (u16)c;
-}
-static Particle::SystemDefinition *Coop_RedShardDef(const Particle::SystemDefinition *g) {
+/* one per colour (k - 1: red, blue, yellow) */
+static Particle::SystemDefinition sRedShard[3];
+static u32 sRedShardData[3][0x38 / 4]; /* the definition's header record */
+static u32 sRedShardRamp[3][0xc / 4];  /* its colour ramp (flags bit 9) */
+static Particle::SystemDefinition *Coop_RedShardDef(const Particle::SystemDefinition *g, int k) {
     const u32 *src = (const u32 *)(const void *)g->data;
     u16 *h;
     int i;
     /* rebuilt at each burst: behaviors lives in this stage's particle heap */
+    k--;
     for (i = 0; i < 0x38 / 4; i++)
-        sRedShardData[i] = src[i];
-    h = (u16 *)(void *)sRedShardData;
-    h[0x12 / 2] = Coop_RedOf(h[0x12 / 2]); /* the base colour */
-    sRedShard = *g;
-    sRedShard.data = (Particle::SystemDefinition::Data *)(void *)sRedShardData;
+        sRedShardData[k][i] = src[i];
+    h = (u16 *)(void *)sRedShardData[k];
+    h[0x12 / 2] = Coop_ColOf(h[0x12 / 2], k + 1); /* the base colour */
+    sRedShard[k] = *g;
+    sRedShard[k].data = (Particle::SystemDefinition::Data *)(void *)sRedShardData[k];
     if (g->optionalB != 0) {
         src = (const u32 *)g->optionalB;
         for (i = 0; i < 0xc / 4; i++)
-            sRedShardRamp[i] = src[i];
-        h = (u16 *)(void *)sRedShardRamp;
-        h[0] = Coop_RedOf(h[0]); /* startColor */
-        h[1] = Coop_RedOf(h[1]); /* endColor */
-        sRedShard.optionalB = sRedShardRamp;
+            sRedShardRamp[k][i] = src[i];
+        h = (u16 *)(void *)sRedShardRamp[k];
+        h[0] = Coop_ColOf(h[0], k + 1); /* startColor */
+        h[1] = Coop_ColOf(h[1], k + 1); /* endColor */
+        sRedShard[k].optionalB = sRedShardRamp[k];
     }
-    return &sRedShard;
+    return &sRedShard[k];
 }
 static void Coop_EggPendingDestroy(daYegg_c *e) {
     Particle::Manager *m;
     Particle::SystemDefinition *g;
     Particle::System *s;
-    int i;
+    int i, k;
     if (sEggPendOrig != 0)
         sEggPendOrig(e);
     if (gParticleControl == 0 || (m = gParticleControl->mManager) == 0 ||
-        m->mNumDefinitions <= kPtclYoshiEggBreakC || !Coop_EggIsRed(e))
+        m->mNumDefinitions <= kPtclYoshiEggBreakC || (k = Coop_EggIsRed(e)) == 0)
         return;
     g = &m->mDefinitions[kPtclYoshiEggBreakC];
     for (s = m->mActiveSystems.head, i = 0; s != 0 && i < 4; s = s->next, i++) {
         if (s->mDefinition == g && s->age == 0 && s->position.x == e->mPos.x >> 3 &&
             s->position.y == e->mPos.y >> 3 && s->position.z == e->mPos.z >> 3) {
-            s->mDefinition = Coop_RedShardDef(g);
+            s->mDefinition = Coop_RedShardDef(g, k);
             return;
         }
     }
@@ -4438,6 +5566,7 @@ static void Coop_LoadStoryHeads(void) {
     }
     Deallocate(h);
 }
+extern "C" void Coop_StatsDraw(void);
 extern "C" void Coop_FixLifeIconHeads(void) {
     Coop_FixLifeIcon();
     Coop_LoadStoryHeads();
@@ -4503,6 +5632,10 @@ void Coop_MapPlayerIcon(int slot, int x, int y, int big) {
 #endif
     if (big)
         Coop_NetDraw(); /* the link icon (coop_net.cpp) */
+#if COOP_STATS
+    if (slot == 0 && big)
+        Coop_StatsDraw(); /* FPS and PING under the lives (coop_stats.cpp) */
+#endif
     daPly_c *p = gPlayers[slot];
     CoopSync *sy = Coop_GetSync();
     /* the character it really is (mCharacter) and the cap it wears (param1) */
@@ -4576,7 +5709,8 @@ void Coop_MapPlayerIcon(int slot, int x, int y, int big) {
    the swing. The other player's swing leaves this console's view alone: its
    camera bits 0xc00, the rooms shown (put back at the end), ChangeArea and
    GoBehindPlayer. pad_146[0] is 1 while the door swings for gPlayers[1]
-   (actors are zeroed at birth), pad_146[1] which of its two rooms were showing
+   (actors are zeroed at birth; bits 4-5: the slot - 1 it swings for, the
+   4-player mode's 2 and 3), pad_146[1] which of its two rooms were showing
    before. Returns 1 to run the retail Behavior (this console's player), 2 when
    the door was run here. Log 73: F, 1 opened / 2 done / 3 dropped, the area.
    The character doors (mKeyModelIdx 1..3, and the white one, 5) too, once
@@ -4609,7 +5743,7 @@ extern SharedFilePtr data_ov002_02110944, data_ov002_02110924; /* the star's pos
    the player is in that dance's no-control state; then it goes (or after
    5 s if the dance never comes, or when the session ends). */
 static int Coop_StarPup(daStar_c *s) {
-    daPly_c *q = gPlayers[1];
+    daPly_c *q = Coop_OtherSlot(s->mPlayer) ? s->mPlayer : 0; /* (the other player it was taken by) */
     int on = Coop_NativeRunning() && q != 0 && s->mPlayer == q && q->Unk_020c9e5c(sStarPupK);
     CamBits(s) = 0;
     s->mdCc_c.Clear();
@@ -4654,8 +5788,12 @@ static void Coop_DoorFlag(daDoor_c *d) {
    frame. Its unlock starts here now (its star or key, the door's save bit),
    later than there. */
 static int Coop_DoorLate(daPly_c *pl, int kind) {
-    const CoopLsOwn *t = &sNs.rx;
-    const CoopLsOwn *h = &sNs.hist[t->f & 15];
+    const CoopNsMem *pm = Coop_NsMemOf(pl->mPlayerNo);
+    const CoopLsOwn *t, *h;
+    if (pm == 0)
+        return 0;
+    t = &pm->rx;
+    h = &pm->hist[t->f & 15];
     if (Coop_Uf(t->f) < 0 || h->f != t->f || t->st != (u32)&data_ov002_0211022c || h->st == t->st ||
         (u32)pl->mState == t->st || t->anim != (kind == 0xe ? 0x92 : 0x93)) /* (its unlock's own animation) */
         return 0;
@@ -4670,22 +5808,32 @@ static int Coop_DoorLate(daPly_c *pl, int kind) {
    (the truths' spare byte from COOP_NS_VF on, Coop_NsPublish; ours till
    then). A held player's state is not its owner's: it decides nothing
    (Coop_DoorStep, Coop_GateStep), its truths do. (coop_door.cpp too) */
-extern "C" int Coop_DoorStars(void) {
-    return Coop_Uf(sNs.rx.f) >= COOP_NS_VF ? (int)sNs.rx.pad : (int)NumStars();
+extern "C" int Coop_DoorStars(int slot) { /* (slot: the other player's gPlayers slot) */
+    const CoopNsMem *pm = Coop_NsMemOf(slot);
+    return pm != 0 && Coop_Uf(pm->rx.f) >= COOP_NS_VF ? (int)pm->rx.pad : (int)NumStars();
 }
-extern "C" int Coop_DoorHeld(void) {
-    return sNs.stDiff >= 2;
+extern "C" int Coop_DoorHeld(int slot) {
+    const CoopNsMem *pm = Coop_NsMemOf(slot);
+    return pm != 0 && pm->stDiff >= 2;
 }
 /* The held other player's newest truth (coop_cannon.cpp): its state, 0 when
    not held; its position, its step (0xff: not sent) */
-extern "C" u32 Coop_HeldTruth(Vector3 *pos, u8 *step) {
-    const CoopLsOwn *t = &sNs.rx;
-    const CoopNsV *v = &sNs.rxv[t->f & 15];
-    if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET || sNs.stDiff < 2 || Coop_Uf(t->f) < 0)
+extern "C" u32 Coop_HeldTruth(int slot, Vector3 *pos, u8 *step) {
+    const CoopNsMem *pm = Coop_NsMemOf(slot);
+    const CoopLsOwn *t;
+    const CoopNsV *v;
+    if (pm == 0)
+        return 0;
+    t = &pm->rx;
+    v = &pm->rxv[t->f & 15];
+    if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET || pm->stDiff < 2 || Coop_Uf(t->f) < 0)
         return 0;
     pos->x = t->x; pos->y = t->y; pos->z = t->z;
     *step = v->f == t->f ? (u8)(v->step & 15) : 0xff;
     return t->st;
+}
+extern "C" int Coop_NsHasSlot(int slot) {
+    return slot == 0 || (Coop_NativeRunning() && Coop_NsMemOf(slot) != 0);
 }
 extern "C" s32 Coop_DoorFrame(void) {
     return Coop_NativeRunning() && sNs.F > COOP_LS_MEET ? sNs.F : -1;
@@ -4696,11 +5844,16 @@ extern "C" s32 Coop_DoorFrame(void) {
    and its animation as far along as there: parked first (no control kind
    0x13, the big-door flag), the step CanEnterDoor takes from any state. */
 static int Coop_DoorLateIn(daDoor_c *d, daPly_c *pl, void *st) {
-    const CoopLsOwn *t = &sNs.rx;
-    const CoopLsOwn *h = &sNs.hist[t->f & 15];
+    const CoopNsMem *pm = Coop_NsMemOf(pl->mPlayerNo);
+    const CoopLsOwn *t, *h;
     dExtAnm2Model_c *body;
     Vector3 tp;
-    s32 n = sNs.F - 1 - Coop_Uf(t->f), fr, end;
+    s32 n, fr, end;
+    if (pm == 0)
+        return 0;
+    t = &pm->rx;
+    h = &pm->hist[t->f & 15];
+    n = sNs.F - 1 - Coop_Uf(t->f);
     if (Coop_Uf(t->f) < 0 || h->f != t->f || t->st != (u32)&data_ov002_0211022c || h->st == t->st ||
         (u32)pl->mState == t->st || (t->anim != 140 && t->anim != 141) || n < 0 || n > 15)
         return 0;
@@ -4747,11 +5900,21 @@ static int Coop_DoorPlain(daDoor_c *d) {
    from the players themselves): the white door when the other one really is
    the character behind it */
 static void Coop_DoorVariant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
-    int c = d->mKeyModelIdx - 1;
+    int c = d->mKeyModelIdx - 1, s, taken;
     if (c < 0 || c > 2 || pl == 0)
         return;
-    d->param1 = (other != 0 && c != pl->mCharacter && other->mCharacter == c) ? 0xd : (u32)(c + 9);
+    taken = other != 0 && other->mCharacter == c;
+    for (s = 1; s < COOP_MAX_PLAYERS && sFour && Coop_NativeRunning(); s++) { /* (any other player of the session) */
+        daPly_c *o = gPlayers[s];
+        if (o != 0 && o != pl && Coop_NsMemOf(s) != 0 && o->mCharacter == c)
+            taken = 1;
+    }
+    if (sFour && gPlayers[0] != 0 && gPlayers[0] != pl && gPlayers[0]->mCharacter == c)
+        taken = 1;
+    d->param1 = (taken && c != pl->mCharacter) ? 0xd : (u32)(c + 9);
 }
+/* the slot a door swings for (pad_146[0] != 0) */
+static int Coop_DoorSlot(const daDoor_c *d) { return 1 + ((d->pad_146[0] >> 4) & 3); }
 /* The rooms the other player's swing showed and this console did not: hidden again */
 static void Coop_DoorRooms(daDoor_c *d) {
     s8 ax = (s8)d->mAngle.x, az = (s8)d->mAngle.z;
@@ -4797,8 +5960,8 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
             u32 ch = data_ov100_021480d0[d->mKeyModelIdx - 1];
             if (ch == pl->mCharacter) /* retail: the save's, its owner's own player there */
                 ch = 3;
-            Coop_SetPeerChar((int)ch); /* SetRealCharacter, our save and voices kept */
-            sPeerCharF = sNs.F;
+            Coop_SetPeerCharOf(pl->mPlayerNo, (int)ch); /* SetRealCharacter, our save and voices kept */
+            sPeerCharFs[pl->mPlayerNo & (COOP_MAX_PLAYERS - 1)] = sNs.F;
         } else {
             d->mTimer = 64; /* (its 2D sound and music fade: ours) */
         }
@@ -4821,9 +5984,9 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
 static int Coop_DoorUnlock(daDoor_c *d, daPly_c *pl) {
     const s8 *e = data_ov100_02148204 + (d->param1 << 4);
     u32 f = gSaveBlock.file.flags1;
-    int held = Coop_DoorHeld();
+    int held = Coop_DoorHeld(pl->mPlayerNo);
     if (e[8] >= 0) {
-        if ((f & (0x8000u << e[0xa])) != 0 || Coop_DoorStars() < e[8]) /* (its stars, not ours) */
+        if ((f & (0x8000u << e[0xa])) != 0 || Coop_DoorStars(pl->mPlayerNo) < e[8]) /* (its stars, not ours) */
             return 0;
         if ((!held && pl->TryTalkToDoor(0) != 0) || Coop_DoorLate(pl, 0xe))
             d->SetState(data_ov100_021488d4, (int)pl);
@@ -4844,54 +6007,56 @@ static int Coop_DoorStep(dActor_c *a) {
     Coop_DoorFlag(d);
     if (d->pad_146[0] != 0) {
         void *st = d->mState;
+        int ds = Coop_DoorSlot(d);
+        daPly_c *q = gPlayers[ds];
         if ((st == (void *)data_ov100_021488f4 || st == (void *)data_ov100_02148904 ||
-             st == (void *)data_ov100_021488d4 || st == (void *)data_ov100_021488e4) && gPlayers[1] != 0) {
-            Coop_DoorRel(d, gPlayers[1]);
+             st == (void *)data_ov100_021488d4 || st == (void *)data_ov100_021488e4) && q != 0) {
+            Coop_DoorRel(d, q);
             if (st == (void *)data_ov100_02148904) {
-                Coop_DoorChange(d, gPlayers[1]);
+                Coop_DoorChange(d, q);
             } else if (st == (void *)data_ov100_021488f4) {
-                Coop_DoorSwing(d, gPlayers[1]);
+                Coop_DoorSwing(d, q);
             } else if (st == (void *)data_ov100_021488d4) { /* then through (TryOpenDoor) */
                 u32 cam = gCamera->mFlags & 0xc00;
-                d->St_UnlockingWithStar_Main(gPlayers[1]);
+                d->St_UnlockingWithStar_Main(q);
                 gCamera->mFlags = (gCamera->mFlags & ~0xc00u) | cam;
             } else { /* then closed, unlocked: through from there */
-                d->St_UnlockingWithKey_Main(gPlayers[1]);
+                d->St_UnlockingWithKey_Main(q);
                 if (d->mState == (void *)data_ov100_021488b4)
-                    d->pad_146[0] = 2; /* (next frame: through, from its parked step) */
+                    d->pad_146[0] = (u8)(2 | (ds - 1) << 4); /* (next frame: through, from its parked step) */
             }
             return 2;
         }
-        unl = d->pad_146[0] == 2 && st == (void *)data_ov100_021488b4;
+        unl = (d->pad_146[0] & 15) == 2 && st == (void *)data_ov100_021488b4 ? ds : 0;
         d->pad_146[0] = 0;
     }
     if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET || d->mState != (void *)data_ov100_021488b4 ||
         data_ov100_02148704 != 0)
         return 1; /* alone (the other a hidden puppet): the retail door */
-    for (aid = 0; aid < 2; aid++) {
-        slot = aid == Coop_GetLocalAid() ? 0 : 1;
+    for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
+        slot = Coop_SlotOfAid(aid);
         pl = gPlayers[slot];
-        if (pl == 0)
-            continue;
+        if (pl == 0 || (slot != 0 && Coop_NsMemOf(slot) == 0))
+            continue; /* (a console not in the session: its hidden player) */
         Coop_DoorRel(d, pl);
         if (d->IsInFrontOfPlayer(pl) != 0)
             break;
     }
-    if (aid == 2)
+    if (aid == COOP_MAX_PLAYERS)
         return 1; /* nobody: the retail door (from gPlayers[0]) */
-    Coop_DoorVariant(d, pl, gPlayers[slot ^ 1]);
+    Coop_DoorVariant(d, pl, sFour ? 0 : gPlayers[slot ^ 1]);
     if (slot == 0)
         return 1; /* ours first: the retail door, with its variant */
     if (!Coop_DoorPlain(d)) {
         d->pad_146[1] = (u8)((IsAreaShowing((s8)d->mAngle.x) ? 1 : 0) | (IsAreaShowing((s8)d->mAngle.z) ? 2 : 0));
         if (Coop_DoorUnlock(d, pl)) {
             if (d->mState != (void *)data_ov100_021488b4) {
-                d->pad_146[0] = 1;
+                d->pad_146[0] = (u8)(1 | (slot - 1) << 4);
                 Coop_Log(73, sNs.F, 4, pl->mAreaId);
             }
             return 2;
         }
-        Coop_DoorVariant(d, gPlayers[0], gPlayers[1]); /* a message: our player's alone, as before */
+        Coop_DoorVariant(d, gPlayers[0], sFour ? 0 : gPlayers[1]); /* a message: our player's alone, as before */
         return 1;
     }
     {   /* the other player first (and only it, even when it cannot enter: the
@@ -4899,12 +6064,12 @@ static int Coop_DoorStep(dActor_c *a) {
         u32 cam = gCamera->mFlags & 0xc00;
         u8 was = (u8)((IsAreaShowing((s8)d->mAngle.x) ? 1 : 0) | (IsAreaShowing((s8)d->mAngle.z) ? 2 : 0));
         void *to = d->mKeyModelIdx != 0 ? data_ov100_02148904 : data_ov100_021488f4;
-        if ((u32)pl->mState == (u32)&data_ov002_0211022c && !unl)
+        if ((u32)pl->mState == (u32)&data_ov002_0211022c && unl != slot)
             return 2; /* parked in its door (CanEnterDoor's step 0x13): its console's, not again here
                          (but for its key unlock's end here: St_StayClosed_Main sends it through) */
-        if ((!Coop_DoorHeld() && d->TryOpenDoor(to, pl) != 0) || Coop_DoorLateIn(d, pl, to)) {
+        if ((!Coop_DoorHeld(pl->mPlayerNo) && d->TryOpenDoor(to, pl) != 0) || Coop_DoorLateIn(d, pl, to)) {
             gCamera->mFlags = (gCamera->mFlags & ~0xc00u) | cam;
-            d->pad_146[0] = 1;
+            d->pad_146[0] = (u8)(1 | (slot - 1) << 4);
             d->pad_146[1] = was;
             Coop_Log(73, sNs.F, 1, pl->mAreaId);
         }
@@ -4915,12 +6080,17 @@ static int Coop_DoorStep(dActor_c *a) {
    on) closes, so the retail swing does not finish it for ours (the star
    gates too, coop_door.cpp) */
 extern "C" void Coop_GatesDrop(s32 F);
+static void Coop_DoorsDropSlot(int slot);
 static void Coop_DoorsDrop(void) {
-    dActor_c *a = 0;
     Coop_GatesDrop(sNs.F);
+    Coop_DoorsDropSlot(0);
+}
+/* (slot 0: every other player's) */
+static void Coop_DoorsDropSlot(int slot) {
+    dActor_c *a = 0;
     while ((a = dActor_c::FindWithActorID(353, a)) != 0) {
         daDoor_c *d = (daDoor_c *)a;
-        if (d->pad_146[0] == 0)
+        if (d->pad_146[0] == 0 || (slot != 0 && Coop_DoorSlot(d) != slot))
             continue;
         d->pad_146[0] = 0;
         if (d->mState == (void *)data_ov100_021488f4 || d->mState == (void *)data_ov100_02148904 ||
@@ -5012,23 +6182,24 @@ static void Coop_EntryVoice(dScEntry_c *s); /* (the end of this file) */
 #include "nitro/gx/gx_load.h"
 /* The star select's face (dScStarSel_c, scene 4): InitResources puts
    d_2d_player_select_yoshi_8bit_ncl (0x249, 256 colours) in sub OBJ ext
-   palette slot 0, once. The red Yoshi (colour aid 1) gets it again with its
-   greens made red (Coop_RedOf), once per scene, under its fade-in. */
+   palette slot 0, once. A red, blue or yellow Yoshi (colour aid 1-3) gets it
+   again with its greens in its colour (Coop_ColOf), once per scene, under
+   its fade-in. */
 static u32 sStarSelUid;
 static void Coop_StarSelFace(void) {
     fBase_c *sc = gCurrentScene;
     u16 *q;
-    int i;
+    int i, k = Coop_ColorAid(0) & 3;
     if (sc == 0 || sc->actorID != 4 || sc->aliveState != 1 || sc->uniqueID == sStarSelUid)
         return;
     sStarSelUid = sc->uniqueID;
-    if (!Coop_IsActive() || (Coop_ColorAid(0) & 3) != 1 || (gSaveBlock.file.mCharacter & 3) != 3)
+    if (!Coop_IsActive() || k == 0 || (gSaveBlock.file.mCharacter & 3) != 3)
         return;
     q = (u16 *)LoadFile(0x0249);
     if (q == 0)
         return;
     for (i = 0; i < 256; i++)
-        q[i] = Coop_RedOf(q[i]);
+        q[i] = Coop_ColOf(q[i], k);
     DC_FlushRange(q, 0x200); /* the load is a DMA */
     GXS_BeginLoadOBJExtPltt();
     GXS_LoadOBJExtPltt(q, 0, 0x200);
@@ -5071,7 +6242,7 @@ extern "C" void Coop_EntryFrame(void) {
         s->mStepDelay = 60;
     /* Bottom */
     sIntroFace = 0;
-    c = Coop_LobbyChar(Coop_IsHost() ? 0 : 1);
+    c = Coop_MyLobbyChar();
     if (c < 0 || c > 2)
         return; /* not known yet, or a real Yoshi: the retail head */
     {
@@ -5143,6 +6314,8 @@ extern dScEntry_c::StepSet data_ov075_0211d888; /* recruit ("Touch to start") */
 static dScEntry_c *sJoinScene;
 static u8 sJoinT, sJoinOk, sStartGate;
 static u16 sJoinWait; /* host: frames the guest is linked (a fallback: 10 s) */
+static u8 sJoinTa[COOP_MAX_PLAYERS], sJoinOka[COOP_MAX_PLAYERS]; /* host: each guest's (by aid) */
+static u16 sJoinWaita[COOP_MAX_PLAYERS];
 static u32 sSlot0Sum;
 extern "C" void Coop_LobbyLinkX(void) {
     dScEntry_c *s;
@@ -5157,30 +6330,44 @@ extern "C" void Coop_LobbyLinkX(void) {
         sJoinOk = 0;
         sStartGate = 0;
         sSlot0Sum = 0;
+        for (i = 0; i < COOP_MAX_PLAYERS; i++)
+            sJoinTa[i] = sJoinOka[i] = 0, sJoinWaita[i] = 0;
     }
     if (s == 0 || !Coop_IsActive())
         return;
-    /* Arrival (two players: COOP_BC_PLAYERS) */
+    /* Arrival: each guest (by aid; the seats go in aid order) */
     if (Coop_IsHost()) {
-        ps = Coop_GetPeerState(1);
-        if (!Coop_PeerLinked() || ps == 0) {
-            sJoinT = 0; /* nobody joined, or gone: the count is 1 anyway */
-            sJoinWait = 0;
-            sJoinOk = 0;
-        } else if (!sJoinOk) {
-            if ((ps->flags >> 4) == 1 && !(ps->flags & COOP_FLAG_IN_STAGE) && ++sJoinT >= COOP_JOIN_HOLD)
-                sJoinOk = 1;
-            if (++sJoinWait >= 600) /* its phase never came: let it in anyway */
-                sJoinOk = 1;
+        int seats = 1, mask = COOP_RT->connectedMask, a;
+        hold = 0;
+        for (a = 1; a < COOP_MAX_PLAYERS; a++) {
+            ps = Coop_GetPeerState(a);
+            if (!(mask & (1 << a)) || !Coop_PeerLinked() || ps == 0) {
+                sJoinTa[a] = 0; /* nobody joined there, or gone */
+                sJoinWaita[a] = 0;
+                sJoinOka[a] = 0;
+                continue;
+            }
+            if (!sJoinOka[a]) {
+                if ((ps->flags >> 4) == 1 && !(ps->flags & COOP_FLAG_IN_STAGE) && ++sJoinTa[a] >= COOP_JOIN_HOLD)
+                    sJoinOka[a] = 1;
+                if (++sJoinWaita[a] >= 600) /* its phase never came: let it in anyway */
+                    sJoinOka[a] = 1;
+            }
+            if (!sJoinOka[a])
+                hold = 1; /* (the seats before it stay: its own and the ones after wait) */
+            else if (!hold)
+                seats++;
         }
-        hold = Coop_PeerLinked() && !sJoinOk;
+        sJoinOk = !hold;
+        if (hold && data_020a0f08 > seats)
+            data_020a0f08 = (u8)seats;
     } else {
         if (!sJoinOk && (Coop_LobbyGo() || ++sJoinT >= COOP_JOIN_HOLD))
             sJoinOk = 1;
         hold = !sJoinOk;
+        if (hold && data_020a0f08 > 1)
+            data_020a0f08 = 1;
     }
-    if (hold && data_020a0f08 > 1)
-        data_020a0f08 = 1;
     if (s->mEntObj == 0 || !Coop_SameStep(&s->mBehaviorStep, &data_ov075_0211d888.behavior)) {
         sStartGate = 0;
         return;
@@ -5276,11 +6463,19 @@ static void Coop_AnsSlow(void) {
 /* (bit 1 of sAnsSet: the ITCM gate of Coop_AnsRestore unchanged) */
 static void Coop_TkLater(void) { sAnsSet |= 2; }
 static void Coop_OtherAnswer(dActor_c *a) {
-    daPly_c *q = gPlayers[1];
-    if (q == 0 || (a->actorID != 188 && a->actorID != 259) || (dActor_c *)q->mTalkActor != a || q->GetTalkState() != 2)
+    daPly_c *q = 0;
+    int slot;
+    if (a->actorID != 188 && a->actorID != 259)
+        return;
+    for (slot = 1; slot < COOP_MAX_PLAYERS; slot++) { /* (the other player talking to it) */
+        q = gPlayers[slot];
+        if (q != 0 && (dActor_c *)q->mTalkActor == a && q->GetTalkState() == 2)
+            break;
+    }
+    if (slot >= COOP_MAX_PLAYERS)
         return;
     sAnsKeep = data_0209d684;
-    sAnsPut = sNs.ansNow[1];
+    sAnsPut = sNs.ansNow[slot];
     data_0209d684 = sAnsPut;
     sAnsSet = 1;
     Coop_Log(81, sNs.F, 2, sAnsPut);
@@ -5306,8 +6501,8 @@ static void Coop_BossView(dActor_c *a) {
     if (!Coop_IsBoss(a->actorID))
         return;
     sLogic = a;
-    for (i = 0; i < 2; i++) {
-        daPly_c *p = gPlayers[i];
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        daPly_c *p = Coop_SesPly(i);
         if (p == 0 || (dActor_c *)p->mTalkActor != a || (u32)p->mState != (u32)&data_ov002_0211046c)
             continue;
         sMsgKeep = data_0209d660;
@@ -5319,9 +6514,17 @@ static void Coop_BossView(dActor_c *a) {
 }
 static void Coop_WhompPlayers(dActor_c *a) {
     daBtn_c *w = (daBtn_c *)a;
-    int me = Coop_GetLocalAid() & 1;
-    w->mPlayers[me] = gPlayers[0];
-    w->mPlayers[me ^ 1] = Coop_NativeRunning() ? gPlayers[1] : 0;
+    int me = Coop_GetLocalAid() & 1, aid;
+    if (!sFour) {
+        w->mPlayers[me] = gPlayers[0];
+        w->mPlayers[me ^ 1] = Coop_NativeRunning() ? gPlayers[1] : 0;
+        return;
+    }
+    for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) { /* by aid: the session's players, the same list everywhere */
+        int slot = Coop_SlotOfAid(aid);
+        w->mPlayers[aid] = aid == Coop_GetLocalAid() ? gPlayers[0]
+                           : Coop_NativeRunning() && Coop_NsMemOf(slot) != 0 ? gPlayers[slot] : 0;
+    }
 }
 extern "C" char _ZN5Sound22LoadAndSetMusic_Layer3Ej[];
 static int Coop_BossOn(void) { /* its first ldr rX, [pc, #n] names sLayer3Music */
@@ -5377,11 +6580,9 @@ static int Coop_OtherBoxUp(daPly_c *q) {
     return (u32)q->mState == (u32)&data_ov002_0211022c && (q->mStateStep != 0x15 || Coop_TalkWaiting(q));
 }
 static int Coop_OtherTalk(dActor_c *a) {
-    daPly_c *q = gPlayers[1];
+    daPly_c *q = Coop_OtherSlot(a) ? (daPly_c *)a : 0;
     int j, k;
-    if (q == 0)
-        return 0;
-    if (a == q) { /* its no-control message */
+    if (q != 0) { /* its no-control message */
         if ((u32)q->mState != (u32)&data_ov002_0211022c)
             return 0;
         if (q->mStateStep == 0x14) { /* OpenNoControlMessage: on its console only */
@@ -5398,7 +6599,7 @@ static int Coop_OtherTalk(dActor_c *a) {
     if (a->actorID == 182) { /* PL_CLOSET */
         daObjCloset_c *c = (daObjCloset_c *)a;
         daPly_c *t = c->mTalkingPlayer;
-        if (t != q)
+        if (!Coop_OtherSlot(t))
             return 0;
         k = t->GetTalkState();
         if (k == 0 || k == 1)
@@ -5425,6 +6626,9 @@ static int Coop_OtherTalk(dActor_c *a) {
     if (a->actorID == 229) { /* OBJ_MIP_KEY */
         daObj_Mip_Key_c *m = (daObj_Mip_Key_c *)a;
         k = m->mTalkState;
+        q = Coop_OtherSlot(m->mPlayer) ? m->mPlayer : 0;
+        if (q == 0)
+            return 0;
         /* 0 and 6 fall into the answer once their jingle has started */
         if (m->mState != &data_ov085_0213072c || m->mPlayer != q || (k != 0 && k != 1 && k != 2 && k != 3 && k != 6))
             return 0;
@@ -5505,6 +6709,28 @@ static int Coop_VoPeer(void) {
         return -1;
     return ps->hatCharacter & 3;
 }
+/* The other characters whose voices go above ours (group g), each once:
+   the 2-player mode's one (Coop_VoPeer), the 4-player mode's session players
+   in slot order (none out of a session). Their count. */
+static int Coop_VoPeers(int *pcs, int g) {
+    int s, n = 0, j, c;
+    if (!sFour) {
+        c = Coop_VoPeer();
+        if (c >= 0 && 0x30 + c != g)
+            pcs[n++] = c;
+        return n;
+    }
+    for (s = 1; s < COOP_MAX_PLAYERS; s++) {
+        daPly_c *q = Coop_NativeRunning() ? Coop_SesPly(s) : 0;
+        if (q == 0 || q == gPlayers[0] || 0x30 + (c = q->mCharacter & 3) == g)
+            continue;
+        for (j = 0; j < n && pcs[j] != c; j++)
+            ;
+        if (j == n)
+            pcs[n++] = c;
+    }
+    return n;
+}
 /* daPly_c::PlayCharacterSound's func_02011f7c (any player's: SetRealCharacter).
    In the co-op: always ours, read again only when it is not in (a level
    load, our own character change); then the other's voice when missing.
@@ -5514,7 +6740,7 @@ void Coop_VoiceGroup(void *g) {
     daPly_c *me = gPlayers[0];
     const u32 *l;
     u32 res = 0, n;
-    int i, k = 0, s, og, pc, full = 0;
+    int i, k = 0, s, og = 0, full = 0, pcs[3], np, j;
     int co = Coop_IsActive() && Coop_Native();
 #if COOP_PERF
     u32 vt0 = (u32)OS_GetTick();
@@ -5526,9 +6752,10 @@ void Coop_VoiceGroup(void *g) {
         g = (void *)(0x30 + (me->mCharacter & 3)); /* data_ov002_020ff0f0: always ours */
     if (co && func_0203d974() == 0 && sVoLvl > 0 && sVoG == (u8)(int)g && sPlayerVoiceGroup == sVoG &&
         data_0209b488 >= sVoLvl && Coop_GroupNeed((int)g) == 0) {
-        pc = Coop_VoPeer();
-        og = 0x30 + pc;
-        if (pc < 0 || og == (int)g || Coop_GroupNeed(og) == 0)
+        np = Coop_VoPeers(pcs, (int)g);
+        for (j = 0; j < np && Coop_GroupNeed(0x30 + pcs[j]) == 0; j++)
+            ;
+        if (j == np)
             return; /* all in: nothing read, the music above kept */
         NNS_SndHeapLoadState(sSndHeap, sVoLvl); /* the other's old voice and the music only */
         data_0209b488 = sVoLvl;
@@ -5539,34 +6766,38 @@ void Coop_VoiceGroup(void *g) {
         full = 1;
         if (!co || func_0203d974() != 0 || sPlayerVoiceGroup != sVoG)
             return;
-        pc = Coop_VoPeer();
-        og = 0x30 + pc;
-        if (pc < 0 || og == (int)g) {
+        np = Coop_VoPeers(pcs, (int)g);
+        if (np == 0) {
             COOP_VO_T(1000);
             return;
         }
     }
-    l = (const u32 *)NNS_SndArcGetGroupInfo(og);
-    if (l == 0)
-        return;
     for (i = 0x34; i < 0x38; i++) { /* NCS_GRP_CHARBGM_*: room for the largest */
         n = Coop_GroupNeed(i);
         if (n > res)
             res = n;
     }
     res += 0x100; /* the level record and section NNS_SndHeapSaveState adds */
-    for (i = (int)l[0] - 1; i >= 0; i--) {
-        if ((l[1 + i * 2] & 0xff) != 2 || (n = Coop_WarNeed(l[2 + i * 2])) == 0)
+    for (j = 0; j < np; j++) { /* each other's voice in turn, while there is room */
+        og = 0x30 + pcs[j];
+        l = (const u32 *)NNS_SndArcGetGroupInfo(og);
+        if (l == 0)
             continue;
-        if (n + res > NNS_SndHeapGetFreeSize(sSndHeap))
-            break;
-        s = func_0201a9ec(&gWatchdog); /* as func_020134d8 loads a group */
-        n = (u32)func_020518a0(l[2 + i * 2], sSndHeap);
-        func_0201a9fc(&gWatchdog);
-        func_0201a96c(&gWatchdog, s);
-        if (n == 0)
-            break;
-        k++;
+        for (i = (int)l[0] - 1; i >= 0; i--) {
+            if ((l[1 + i * 2] & 0xff) != 2 || (n = Coop_WarNeed(l[2 + i * 2])) == 0)
+                continue;
+            if (n + res > NNS_SndHeapGetFreeSize(sSndHeap))
+                break;
+            s = func_0201a9ec(&gWatchdog); /* as func_020134d8 loads a group */
+            n = (u32)func_020518a0(l[2 + i * 2], sSndHeap);
+            func_0201a9fc(&gWatchdog);
+            func_0201a96c(&gWatchdog, s);
+            if (n == 0)
+                break;
+            k++;
+        }
+        if (i >= 0)
+            break; /* no room left (or a load failed): the next ones neither */
     }
     if (k != 0 && (s = NNS_SndHeapSaveState(sSndHeap)) >= 0)
         data_0209b488 = s;
@@ -5579,7 +6810,16 @@ void Coop_VoiceGroup(void *g) {
    its archives and the music are read: ours stays. */
 static void Coop_VoiceSync(void) {
     daPly_c *me = gPlayers[0], *o = gPlayers[1];
-    if (me == 0 || o == 0 || sPlayerVoiceGroup != 0x30 + (me->mCharacter & 3) ||
+    if (sFour) { /* (any session player's voice still missing) */
+        int pcs[3], np, j;
+        if (me == 0 || sPlayerVoiceGroup != 0x30 + (me->mCharacter & 3))
+            return;
+        np = Coop_VoPeers(pcs, sPlayerVoiceGroup);
+        for (j = 0; j < np && Coop_GroupNeed(0x30 + pcs[j]) == 0; j++)
+            ;
+        if (j == np)
+            return;
+    } else if (me == 0 || o == 0 || sPlayerVoiceGroup != 0x30 + (me->mCharacter & 3) ||
         (o->mCharacter & 3) == (me->mCharacter & 3) || Coop_GroupNeed(0x30 + (o->mCharacter & 3)) == 0)
         return;
     me->PlayCharacterSound();  /* Coop_VoiceGroup: its, above ours */
@@ -5679,7 +6919,7 @@ extern "C" void CapIconMgr_DispatchVs(void);
 extern unsigned char gShowTouchScreenArrows;
 static u16 Coop_CapCollecting(void) {
     int i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = gPlayers[i];
         if (p != 0 && (i == 0 || Coop_NativeRunning()) && p->IsCollectingCap())
             return 1; /* mCapFlags 1: IsCollectingCap */
@@ -5747,9 +6987,9 @@ extern "C" void Coop_CapTick(void) {
    A player's lost cap is for that player only. */
 static int Coop_CapRefused(daPly_c *p, int c) {
     int i;
-    for (i = 0; i < 2 && Coop_NativeRunning(); i++) {
+    for (i = 0; i < COOP_MAX_PLAYERS && Coop_NativeRunning(); i++) {
         daPly_c *q = gPlayers[i];
-        if (q != 0 && q != p && q->mCharacter == c && q->HasNoCap())
+        if (q != 0 && q != p && q->mCharacter == c && q->HasNoCap() && (!sFour || Coop_NsHasSlot(i)))
             return 1;
     }
     if (p->HasNoCap())
@@ -5772,7 +7012,7 @@ static void Coop_CapGate(dActor_c *a) {
         Coop_GoneRow()[a->mDeathTableID >> 5] |= 1u << (a->mDeathTableID & 31);
     if (who == 0 || (unsigned)(cap->mType - 6) <= 3) /* vanish / metal: for anyone */
         return;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = gPlayers[i];
         if (p != 0 && p->uniqueID == who) {
             if (Coop_CapRefused(p, cap->mModelIndex))
@@ -5839,7 +7079,8 @@ extern "C" char _ZN8dActor_c22ClosestNonVanishPlayerEv[];
 extern daPly_c *data_0209b458, *data_0209b450;
 extern "C" int data_0208e37c, data_0208e380;
 #include "cstd.h"
-static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, int flip);
+static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, const u8 *scan);
+static const u8 sScanId[4] = {0, 1, 2, 3}; /* no session: slot order */
 /* Vec3_Dist's square: the same s32 differences, the same 64-bit wrap */
 static inline u64 Coop_Sq(const Vector3 *a, const Vector3 *b) {
     s32 dx = a->x - b->x, dy = a->y - b->y, dz = a->z - b->z;
@@ -5854,16 +7095,17 @@ static daPly_c *Coop_Closest(dActor_c *a, int novanish) {
     daPly_c *n, *f, *first;
     u64 sn, sf;
     s32 dn;
-    int i, c, flip;
+    int i, c;
+    const u8 *scan;
     if (data_0209b458 != 0)
         return data_0209b458;
-    flip = Coop_NativeRunning() ? COOP_RT->localAid & 1 : 0;
+    scan = Coop_NativeRunning() ? sNs.scan : sScanId; /* (aid i's player: gPlayers[scan[i]]) */
     c = 0;
     for (i = 0; i < 4; i++) {
-        daPly_c *p = gPlayers[i < 2 ? i ^ flip : i];
+        daPly_c *p = gPlayers[scan[i]];
         u64 s;
-        if (p == 0 || (novanish && p->mIsVanish))
-            continue;
+        if (p == 0 || (novanish && p->mIsVanish) || (sFour && !Coop_NsHasSlot(scan[i])))
+            continue; /* (4 players: a console out of the session is not there) */
         s = Coop_Sq(&a->mPos, &p->mPos);
         if (c++ == 0) {
             first = n = f = p;
@@ -5878,7 +7120,7 @@ static daPly_c *Coop_Closest(dActor_c *a, int novanish) {
     }
     /* none, a third, or >= 2^60 apart (the root's s32 wraps): the old scan */
     if ((u32)(c - 1) > 1 || (u32)(sf >> 32) >= 1u << 28)
-        return Coop_ClosestAll(a, novanish, flip);
+        return Coop_ClosestAll(a, novanish, scan);
     dn = cstd::sqrt(sn);
     if (4 * sf < (u64)(u32)(2 * dn + 1) * (u32)(2 * dn + 1))
         n = f = first;
@@ -5887,14 +7129,14 @@ static daPly_c *Coop_Closest(dActor_c *a, int novanish) {
     return data_0209b458 = n;
 }
 #pragma section ITCM end
-static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, int flip) {
+static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, const u8 *scan) {
     int i;
     data_0208e380 = 0x7fffffff;
     data_0208e37c = (int)0x80000000;
     for (i = 0; i < 4; i++) {
-        daPly_c *p = gPlayers[i < 2 ? i ^ flip : i];
+        daPly_c *p = gPlayers[scan[i]];
         s32 d;
-        if (p == 0 || (novanish && p->mIsVanish))
+        if (p == 0 || (novanish && p->mIsVanish) || (sFour && !Coop_NsHasSlot(scan[i])))
             continue;
         d = Vec3_Dist(&a->mPos, &p->mPos);
         if (d < data_0208e380) {
@@ -6130,14 +7372,18 @@ static void Coop_ShadowRenderAll(void) {
    its ridden shell, its eggs, a Bob-omb or baby penguin it holds (their
    Render only draws the model). Drawing only. */
 static int Coop_FarHeld(dActor_c *a) {
-    daPly_c *q = gPlayers[1];
-    if (q == 0 || !(CamBits((dActor_c *)q) & 4))
-        return 0;
-    if (a == (dActor_c *)(void *)q || a == (dActor_c *)(void *)q->mRidingShell)
-        return 1;
-    if (a->actorID == 9)
-        return ((daYegg_c *)a)->mPlayer == q;
-    return a == q->mHeldObj && (a->actorID == 0xce || a->actorID == 0x100);
+    int s;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++) { /* (the 2-player mode: slot 1 alone) */
+        daPly_c *q = gPlayers[s];
+        if (q == 0 || !(CamBits((dActor_c *)q) & 4))
+            continue;
+        if (a == (dActor_c *)(void *)q || a == (dActor_c *)(void *)q->mRidingShell)
+            return 1;
+        if (a->actorID == 9 ? ((daYegg_c *)a)->mPlayer == q
+                            : a == q->mHeldObj && (a->actorID == 0xce || a->actorID == 0x100))
+            return 1;
+    }
+    return 0;
 }
 /* dActor_c::DropShadow*: retail leaves the shadow out at mFlags 0x10, which
    BeforeBehavior took from the camera (far 0x10, culled 0x18, room 0x38).
@@ -6186,7 +7432,7 @@ static void Coop_FxHide(dActor_c *a, int boss) {
     sPfOthA = a; /* (log 80: an update for the other player alone) */
 #endif
     if (boss || sFxHid || id == 0xf0 || id == 0xf1 || id == 0x106 || id == 0x107 ||
-        (id == 0xbf && (a != (dActor_c *)(void *)gPlayers[1] || !(CamBits(a) & 1))))
+        (id == 0xbf && (!Coop_OtherSlot(a) || !(CamBits(a) & 1))))
         return;
     if (gParticleControl == 0 || (m = gParticleControl->mManager) == 0)
         return;
@@ -6308,7 +7554,7 @@ static void Coop_EntryVoice(dScEntry_c *s) {
         sVoiceTried = 0;
         sVoiceSaid = 0;
     }
-    c = Coop_LobbyChar(Coop_IsHost() ? 0 : 1);
+    c = Coop_MyLobbyChar();
     ok = c >= 0 && c <= 2;
     if (ok && !sVoiceTried) {
         sVoiceTried = 1;

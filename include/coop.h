@@ -14,6 +14,19 @@ extern "C" {
 #define COOP_GGID_HI     0x0000
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
+/* The 4-player mode (the host held R on its save file): its own game id, so
+   a 2-player build or host never pairs with it, and compact packets for 3
+   children (MP: 330 + 4 (P + 38) + n (112 + 4 (C + 32)) <= 5600 us,
+   src/engine/wm/WM_Standard.c; and the runtime's 0x4c0 receive buffer). The
+   2-player mode keeps the v1.1 link byte for byte. */
+#define COOP_GGID4_LO    0x64D2
+#define COOP_P4          512   /* parent packet */
+#define COOP_C4          180   /* child packet */
+#define COOP_PKT4_CHILD  0xC2
+#define COOP_PKT4_PARENT 0xC3
+#define COOP_PKT4_WXC    0xC4  /* a child's world transfer part (the frame's second packet) */
+#define COOP_PKT4_WXP    0xC5  /* the host's: every console's, relayed */
+#define COOP_WX4_DATA    152   /* a world transfer chunk's bytes there (COOP_C4 - 4 - its 24-byte head) */
 
 /* Lobby messages appended to the message banks (tools/add_coop_messages.py). */
 #define COOP_MSG_HOST  711
@@ -110,9 +123,20 @@ void Coop_ObjEv(struct dActor_c *owner, struct dActor_c *other, int kind);
 struct SharedFilePtr;
 void Coop_NoteFile(struct SharedFilePtr *f);
 int Coop_NewId(int id, struct dActor_c *a);
+/* COOP_DEBUG: the one switch between a test build (1) and the release (0).
+   1: the debug journal (COOP_LOG), the FPS / PING counter on the touch
+   screen (coop_stats.cpp) and the debug warp (COOP_DEBUG_LEVEL); 0: none
+   of them. Each can still be set alone (-D...). */
+#ifndef COOP_DEBUG
+#define COOP_DEBUG 0
+#endif
 /* COOP_LOG 0 (release): the debug journal and its calls compile away. */
 #ifndef COOP_LOG
-#define COOP_LOG 1
+#define COOP_LOG COOP_DEBUG
+#endif
+/* COOP_STATS 1: "FPS : NN" and "PING : NN" under the lives (coop_stats.cpp) */
+#ifndef COOP_STATS
+#define COOP_STATS COOP_DEBUG
 #endif
 #if COOP_LOG
 void Coop_Log(int t, int a, int b, int c);
@@ -144,7 +168,7 @@ typedef struct CoopSnap {
 struct SharedFilePtr;
 typedef struct CoopLobby {
     u32 fp[26];      /* 13 SharedFilePtr: M/L/W x (body, head, wait, wait_end), Luigi's head BTP */
-    u8 done[2];      /* each figure set (or left a Yoshi) */
+    u8 done[4];      /* each figure set (or left a Yoshi) */
     u32 btp[12];     /* an empty texture sequence */
     u32 nmat[12];    /* each model's material count (0 in the file while shown) */
 } CoopLobby;
@@ -209,7 +233,11 @@ CoopSync *Coop_GetSync(void);
    its player has control in the castle (coop_cannon.cpp): 0 the Test Map,
    7 Whomp's Fortress (its cannon opened). -1: off (release). */
 #ifndef COOP_DEBUG_LEVEL
+#if COOP_DEBUG
+#define COOP_DEBUG_LEVEL 0
+#else
 #define COOP_DEBUG_LEVEL -1
+#endif
 #endif
 
 #define COOP_EV_NONE   0
@@ -275,6 +303,32 @@ typedef struct CoopLs {
     u32 echoH;        /* a level change this console made: seq 3 | level 7 | entrance 8 | star+1 4 | mode 3 | return+1 7 */
 } CoopLs;            /* 108 bytes: rides in the enemy block's place (unused in native sync) */
 typedef char CoopLsFits[sizeof(CoopLs) <= sizeof(CoopEnemyBlock) ? 1 : -1];
+/* The 4-player mode (mods/extra/coop_four.cpp): a record as the host relays
+   it, with what rides along it frame by frame. sess there is the state
+   (bits 0-1) | the session's number << 3 (the host's plan; 0 in the
+   2-player mode, whose bytes stay the v1.1 ones). */
+#define COOP_LS4_NCMD 4
+typedef struct CoopLs4X {
+    s16 cmdLast;              /* the world transfer's source: the frame of cmd[NCMD - 1] */
+    u8  cmd[COOP_LS4_NCMD];   /* ...its apply counts by frame (as CoopWx's) */
+    u8  age8;                 /* frames in this level / 8 (255: more) */
+    u8  wxf;                  /* bit 0: a world transfer runs here */
+} CoopLs4X;                   /* 8 bytes */
+typedef struct CoopLs4 {
+    CoopLs ls;                /* its console's record (ls.ack: ours, set on receipt) */
+    u8 ack[COOP_MAX_PLAYERS]; /* low byte of the newest input frame it holds of each aid */
+    CoopLs4X x;
+} CoopLs4;                    /* 120 bytes */
+/* The host's plan (every parent packet): which consoles form a session. */
+typedef struct CoopPlan {
+    u8  pl[COOP_MAX_PLAYERS]; /* by aid: its session's number << 3 | its role (0 none / both fresh,
+                                 1 the world's source, 2 the newcomer, 3 a member who has the world) */
+    u8  frOld;                /* the session that starts over at its frame fr (0: none) */
+    u8  pad;
+    s16 fr;
+} CoopPlan;                   /* 8 bytes */
+#define COOP_SESS(s) ((s) & 3)
+#define COOP_GEN(s)  ((u8)(s) >> 3)
 int Coop_Native(void);        /* native sync on (replication code stands down) */
 int Coop_NativeRunning(void); /* the lockstep is running in this stage */
 void Coop_StartFile(void);    /* the co-op adventure starts: StartFile(1, 0), intro skipped, players apart */
@@ -374,6 +428,7 @@ void Coop_TintSubBgGreen(void);
 
 /* Puppet / color mapping helpers */
 int  Coop_PuppetToAid(int slot);
+int  Coop_SlotOfAid(int aid);  /* its player's gPlayers slot: 0 ours, the others in aid order (Coop_PuppetToAid's inverse) */
 int  Coop_ColorAid(int playerNo);
 void Coop_MapPlayerIcon(int slot, int x, int y, int big); /* minimap: the head of the character played */
 /* The link quality icon (mods/extra/coop_net.cpp) */

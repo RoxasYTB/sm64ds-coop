@@ -98,10 +98,11 @@ static int Coop_TkReady(dActor_c *a, daPly_c *q) {
     return 0;
 }
 
-static s32 sTkFreeF = -0x10000; /* the owner's last truth not in a talk */
-static s32 sTkLastF;
-static u8 sTkArm;              /* 1 + the record count the forced talk's first box waits from */
-static dActor_c *sTkArmA;
+/* by the player's slot (mPlayerNo): */
+static s32 sTkFreeFs[4] = {-0x10000, -0x10000, -0x10000, -0x10000}; /* the owner's last truth not in a talk */
+static s32 sTkLastFs[4];
+static u8 sTkArms[4];              /* 1 + the record count the forced talk's first box waits from */
+static dActor_c *sTkArmAs[4];
 /* Coop_NsFix, every truth with its speeds (tm, step: Coop_NsTakeV's), before
    its hold: 1 = our run of the other player was put in the owner's talk.
    base: the other's closed-box count in the record of frame tf. */
@@ -109,6 +110,11 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
     dActor_c *a;
     Vector3 pos;
     u32 id;
+    int sl = q->mPlayerNo & 3;
+#define sTkFreeF sTkFreeFs[sl]
+#define sTkLastF sTkLastFs[sl]
+#define sTkArm sTkArms[sl]
+#define sTkArmA sTkArmAs[sl]
     if (tf < sTkLastF)
         sTkFreeF = -0x10000; /* a new session */
     sTkLastF = tf;
@@ -142,15 +148,20 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
     sTkArmA = a;
     Coop_Log(130, tf, a->actorID, (int)id - 1);
     return 1;
+#undef sTkFreeF
+#undef sTkLastF
+#undef sTkArm
+#undef sTkArmA
 }
 /* Coop_TalkOpened: the count a talker's box waits to move from (now: this
    frame's record), the forced talk's first one counted from its owner's. */
 extern "C" u8 Coop_TkBase(daPly_c *p, u8 now) {
-    u8 b = sTkArm;
-    if (b == 0 || p != gPlayers[1])
+    int sl = p->mPlayerNo & 3;
+    u8 b = sTkArms[sl];
+    if (b == 0 || sl == 0 || p != gPlayers[sl])
         return now;
-    sTkArm = 0;
-    return (dActor_c *)(void *)p->mTalkActor == sTkArmA ? (u8)(b - 1) : now;
+    sTkArms[sl] = 0;
+    return (dActor_c *)(void *)p->mTalkActor == sTkArmAs[sl] ? (u8)(b - 1) : now;
 }
 
 /* its talk cylinder met q (dCc_c::Process's talk bit), read by its idle */
@@ -206,7 +217,7 @@ static int Coop_TkBuddy(daRedBombhei_c *b, daPly_c *q, int start) {
     if (b->mState != 2 || t == 0 || (t != gPlayers[0] && t != q))
         return 0;
     local = t == gPlayers[0];
-    now = Coop_TkMsgNow(local ? 0 : 1);
+    now = Coop_TkMsgNow(local ? 0 : t->mPlayerNo);
     if (!local) {
         Coop_TkGuard(); /* its scene's camera is its talker's console's */
         r = 1;
@@ -252,7 +263,7 @@ static int Coop_TkBuddy(daRedBombhei_c *b, daPly_c *q, int start) {
             sh->StartOpening();
         }
         b->mCutsceneStep = (u8)(step + 1);
-        Coop_Log(132, Coop_DoorFrame(), step, local ? 0 : 1);
+        Coop_Log(132, Coop_DoorFrame(), step, local ? 0 : t->mPlayerNo);
         return r;
     }
     sTkPark = b;
@@ -264,8 +275,17 @@ static int Coop_TkBuddy(daRedBombhei_c *b, daPly_c *q, int start) {
 /* Coop_NsOwnRun, before the update of an actor of ours (in a session):
    1 = Coop_TkAfter after it. */
 extern "C" int Coop_TkNpc(dActor_c *a) {
-    daPly_c *q = gPlayers[1];
-    int talk, start;
+    daPly_c *q = 0;
+    int talk, start, sl;
+    for (sl = 1; sl < 4 && q == 0; sl++) { /* the other player in this NPC's talk (else the first one here) */
+        daPly_c *c = gPlayers[sl];
+        if (c != 0 && ((dActor_c *)(void *)c->mTalkActor == a ||
+                       (a->actorID == TK_BUDDY && ((daRedBombhei_c *)a)->mTalkPlayer == c) ||
+                       (a->actorID == TK_KING && ((daBombking_c *)a)->mTalkingPlayer == c)))
+            q = c;
+    }
+    for (sl = 1; sl < 4 && q == 0; sl++)
+        q = gPlayers[sl];
     if (q == 0)
         return 0;
     talk = Coop_TkTalking(q) && (dActor_c *)(void *)q->mTalkActor == a;

@@ -67,6 +67,7 @@ typedef struct CoopRuntime {
     CoopSync sync;
     CoopEnemyBlock rxEnemies;
     CoopEnemyBlock txEnemies; /* child: its own block */
+    u8 four;        /* the 4-player mode (COOP_GGID4_LO, compact packets: mods/extra/coop_four.cpp) */
 } CoopRuntime;
 #ifdef __cplusplus
 extern "C" {

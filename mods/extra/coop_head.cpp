@@ -30,11 +30,15 @@ extern daPly_c::State data_ov002_0211064c; /* St_CameraZoom */
    FX_MUL(ny, 0x200) a frame, clamped to +-0x1c00, after the players' update.
    Here the look starts at pitch 0 (where that turn eases it) and adds the
    other player's ny from its first frame. */
-static s16 sZoomPitch;
-static s16 sZoomNy;
-static s32 sZoomF = -2; /* the lockstep frame of the last look */
+static s16 sZoomPitchs[4]; /* (per slot: any other player) */
+static s16 sZoomNys[4];
+static s32 sZoomFs[4] = {-2, -2, -2, -2}; /* the lockstep frame of the last look */
 static void Coop_ZoomPitch(daPly_c *p) {
-    s32 f = data_020a1154[1].frame;
+    int sl = p->mPlayerNo & 3;
+    s32 f = data_020a1154[sl].frame;
+#define sZoomPitch sZoomPitchs[sl]
+#define sZoomNy sZoomNys[sl]
+#define sZoomF sZoomFs[sl]
     if (f == sZoomF + 1) {
         s32 a = sZoomPitch + FX_MUL(sZoomNy, 0x200);
         if (a < -0x1c00)
@@ -46,15 +50,18 @@ static void Coop_ZoomPitch(daPly_c *p) {
         sZoomPitch = 0; /* a new look */
     }
     sZoomF = f;
-    sZoomNy = data_0209f498[p->mPlayerNo & 3].ny;
+    sZoomNy = data_0209f498[sl].ny;
     p->mHeadRot[2] = (s16)FX_MUL(0x4000 - sZoomPitch, 0xc00); /* LookAtCamera's */
+#undef sZoomPitch
+#undef sZoomNy
+#undef sZoomF
 }
 /* St_CameraZoom_Main's func_ov002_020cac60() (the castle's look at the sun):
    it still reads the retail pitch (the other player never warps us), then
    the other player's head gets its owner's. */
 extern "C" void Coop_ZoomLook(daPly_c *p) {
     p->func_ov002_020cac60();
-    if (Coop_NativeRunning() && p == gPlayers[1])
+    if (Coop_NativeRunning() && p != gPlayers[0] && (p->mPlayerNo & 3) != 0)
         Coop_ZoomPitch(p);
 }
 

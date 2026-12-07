@@ -118,9 +118,16 @@ static int Coop_MirrorSees(daPly_c *q) {
 /* 0: whole; else the bones to leave out. 1 in bit 31: the other player's
    body (perf timers). */
 static u32 Coop_LimbMask(ModelComponents *mc) {
-    daPly_c *q = gPlayers[1];
-    if (q == 0 || !Coop_NativeRunning() ||
-        mc != &q->mModels.mBodyModels[q->GetBodyModelID(q->param1 & 0xff, 0)]->data)
+    daPly_c *q = 0;
+    int s;
+    if (!Coop_NativeRunning())
+        return 0;
+    for (s = 1; s < 4 && q == 0; s++) { /* (the other player whose body this is) */
+        daPly_c *c = gPlayers[s];
+        if (c != 0 && mc == &c->mModels.mBodyModels[c->GetBodyModelID(c->param1 & 0xff, 0)]->data)
+            q = c;
+    }
+    if (q == 0)
         return 0;
     if (Coop_CamB(q) != 3 || !Coop_LimbRig(mc))
         return 0x80000000u;

@@ -1526,8 +1526,9 @@ static void Coop_OnScan(void *arg) {
         return;
     if (cb->state == WM_STATECODE_PARENT_FOUND) {
         bss = (WMBssDesc *)rt->scanBssBuf;
-        if (cb->gameInfo[4] == (COOP_GGID_LO & 0xff) && cb->gameInfo[5] == (COOP_GGID_LO >> 8)
-            && cb->gameInfo[6] == 0 && cb->gameInfo[7] == 0) {
+        u16 gg = (u16)(cb->gameInfo[4] | cb->gameInfo[5] << 8);
+        if ((gg == COOP_GGID_LO || gg == COOP_GGID4_LO) && cb->gameInfo[6] == 0 && cb->gameInfo[7] == 0) {
+            rt->four = gg == COOP_GGID4_LO; /* the host's mode */
             DC_InvalidateRange(bss, 0xc0);
             MI_CpuCopy8(bss, rt->connectBssBuf, sizeof(WMBssDesc));
             rt->wmState = COOP_WM_CHILD_ENDSCAN;
@@ -1555,6 +1556,11 @@ static void Coop_StartNextScan(CoopRuntime *rt) {
         rt->wmState = COOP_WM_CHILD_SCAN_RETRY;
 }
 
+extern "C" int Coop_WantFour(void); /* (mods/extra/coop_four.cpp) */
+extern "C" void Coop_SaveGuestChars(CoopRuntime *rt);
+extern "C" int Coop_SavedCharOf(const u8 *f, int aid);
+extern "C" int Coop_SeatAid(int seat);
+extern "C" void Coop_Tx4(void);
 static void Coop_OnInitDone(void *arg) {
     WMCallback *cb = (WMCallback *)arg;
     CoopRuntime *rt = Coop_GetRt();
@@ -1567,18 +1573,19 @@ static void Coop_OnInitDone(void *arg) {
     if (rt->isHost) {
         WMParentParam *pp = (WMParentParam *)rt->parentParamBuf;
         MI_CpuClear8(pp, sizeof(WMParentParam));
-        pp->ggid[0] = COOP_GGID_LO;
+        rt->four = (u8)Coop_WantFour(); /* R held on the save file (coop_four.cpp) */
+        pp->ggid[0] = rt->four ? COOP_GGID4_LO : COOP_GGID_LO;
         pp->ggid[1] = COOP_GGID_HI;
         pp->tgid = 1;
         pp->entryFlag = 1;
-        pp->maxEntry = 1; /* two players: room for the world sync */
+        pp->maxEntry = rt->four ? 3 : 1; /* two players: room for the world sync */
         pp->multiBootFlag = 0;
         pp->KS_Flag = 0;
         pp->CS_Flag = 1;
         pp->beaconPeriod = 100;
         pp->channel = 1;
-        pp->parentMaxSize = sizeof(CoopParentBroadcast);
-        pp->childMaxSize = sizeof(CoopChildPacket);
+        pp->parentMaxSize = rt->four ? COOP_P4 : sizeof(CoopParentBroadcast);
+        pp->childMaxSize = rt->four ? COOP_C4 : sizeof(CoopChildPacket);
         rt->wmState = COOP_WM_HOST_SETPARAM;
         WM_SetParentParameter(Coop_OnSetParentParam, pp);
     } else {
@@ -1745,8 +1752,8 @@ static void Coop_TickBody(CoopRuntime *rt) {
 
     Coop_SaveSync(&rt->localState.ptPad, rt->peers[rt->isHost ? 1 : 0].ptPad, rt->localState.flags & COOP_FLAG_IN_STAGE);
     if (rt->localState.flags & COOP_FLAG_IN_STAGE) {
-        if (rt->isHost && (rt->peers[1].flags & COOP_FLAG_IN_STAGE)) /* the guest's real one (param1) */
-            ((u8 *)&gSaveBlock.file)[0x43] = (u8)(0x80 | (rt->peers[1].character & 3));
+        if (rt->isHost) /* the guests' real ones (param1): mods/extra/coop_four.cpp */
+            Coop_SaveGuestChars(rt);
         Coop_CharDoorsX(rt); /* (not in a course: no character door there) */
         rt->autoStart = 0; /* the adventure is up: no more menu auto-start */
         rt->localState.flags &= ~COOP_FLAG_READY;
@@ -1780,6 +1787,10 @@ static void Coop_TickBody(CoopRuntime *rt) {
         return;
     }
     rt->sendCooldown = 0;
+    if (rt->four) { /* the 4-player packets (mods/extra/coop_four.cpp) */
+        Coop_Tx4();
+        return;
+    }
 
     if (rt->isHost) {
         u16 childMask = (u16)(rt->connectedMask & 0x0Eu);
@@ -2130,7 +2141,7 @@ int Coop_TakeAutoStart(void *menuFader) {
                (the game's own), 0x43 the guest's (bit 7 once known) */
             u8 *f = (u8 *)&gSaveBlock.file;
             if (!rt->isHost)
-                f[0x41] = (f[0x43] & 0x80) ? (f[0x43] & 3) : 3;
+                f[0x41] = (u8)Coop_SavedCharOf(f, rt->localAid);
         }
         Coop_StartFile(); /* StartFile(1, 0), no intro (mods/extra) */
         rt->localState.flags = (u8)((rt->localState.flags & 0x0f) | 0x50); /* DEBUG phase */
@@ -3016,9 +3027,10 @@ extern "C" int Coop_LobbyChar(int slot) {
         f = (const u8 *)&rt->peers[0].fx;
     else
         return -1;
-    if (slot == 0)
-        return f[0x41] & 3;
-    return (f[0x43] & 0x80) ? (f[0x43] & 3) : 3;
+    slot = Coop_SeatAid(slot); /* (the seats in aid order) */
+    if (slot < 0)
+        return -1;
+    return Coop_SavedCharOf(f, slot);
 }
 #pragma thumb off
 

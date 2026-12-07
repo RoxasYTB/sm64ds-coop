@@ -46,6 +46,7 @@ static const u8 *sTxReBuf;
 static volatile u8 sTxBSt;          /* sTxB: 1 armed, 2 sent, 3 did not go (Coop_PaceBFate) */
 static u8 sTxB[sizeof(CoopParentBroadcast)] __attribute__((aligned(32))); /* the second packet (the radio reads it) */
 extern "C" int Coop_WxBuildB(u8 *b);
+extern "C" int Coop_Tx4Len(void); /* the 4-player packets (coop_four.cpp) */
 static u8 sVbOn;
 #if COOP_PERF
 static volatile u16 sPcGiven, sPcCatch, sPcOneVb;  /* P1 wakes, catch-up wakes, frames done in one vblank */
@@ -215,7 +216,8 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
     e = OS_DisableInterrupts();
     if (rt->sendBusy && sVbN == sVbWake) { /* sent, not done yet */
         sTxReBuf = len != 0 ? sTxB : rt->txBuf;
-        sTxReLen = len != 0 ? (u16)len : (u16)(rt->isHost ? sizeof(CoopParentBroadcast) : sizeof(CoopChildPacket));
+        sTxReLen = len != 0 ? (u16)len : rt->four ? (u16)Coop_Tx4Len() :
+                   (u16)(rt->isHost ? sizeof(CoopParentBroadcast) : sizeof(CoopChildPacket));
         sTxReMask = mask;
         sTxReVb = sVbN;
         sTxRe = 1;

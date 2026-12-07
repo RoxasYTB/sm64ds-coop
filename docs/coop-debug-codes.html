@@ -70,12 +70,26 @@ td.f{font:12px var(--font-mono);white-space:normal;width:auto;font-weight:400}
 <tr><td>93</td><td class="f">rôle âge âge-autre</td><td>Rôle : 1 a le monde (envoie), 2 nouveau (reçoit), 3 tous deux arrivés (rien à faire). Âges en images.</td></tr>
 <tr><td>94</td><td class="f">n objets blocs</td><td>Empreintes du nouveau toutes reçues : n, objets indexés, blocs à envoyer.</td></tr>
 <tr><td>95</td><td class="f">images octets rôle*10+échec</td><td>Fin du transfert. <code>95 0 taille x2</code> : pas de mémoire pour les tables, chacun joue seul.</td></tr>
-<tr><td>155</td><td class="f">Ko_libres Ko_après_purge Ko_requis</td><td>Place du tas racine avant l'allocation des tables du transfert (jonction en cours de niveau). Si le 2e chiffre est sous le 3e : pas de transfert (95), pas de gel.</td></tr>
+<tr><td>155</td><td class="f">Ko_libres Ko_après_purge Ko_requis</td><td>Place du tas racine (marge de 8 Ko comprise) avant l'allocation des tables du transfert (jonction en cours de niveau). Si le 2e chiffre est sous le 3e : pas de transfert (95), pas de gel.</td></tr>
 <tr><td>96</td><td class="f">reçus acquittés appliqués</td><td>Progression, toutes les 2 s.</td></tr>
 <tr><td>97</td><td class="f">appliqués reçus envoyés</td><td>Bilan des enregistrements.</td></tr>
 <tr><td>145</td><td class="f">pièces boulets*100+bombes créées*1000+laissées</td><td>Section des objets créés, appliquée à la même image des deux côtés : pièces lâchées retirées, boulets et bombes à eau retirés, pièces de l'ancien recréées (36 max ; laissées = au-delà).</td></tr>
 <tr><td>146</td><td class="f">nouveau-seul ancien-seul perdus*10+plein</td><td>Ce que le transfert laisse : objets que seul le nouveau a, que seul l'ancien a, blocs perdus (file pleine), tables pleines (1).</td></tr>
 <tr><td>147</td><td class="f">1 id actorID · 2 id actorID</td><td>Les premiers de chaque (6 max) : 1 chez le nouveau seul, 2 chez l'ancien seul (id = death id).</td></tr>
+<tr><td>158</td><td class="f">objets blocs acteurs</td><td>Taille réelle du niveau au moment des tables du transfert (elles sont allouées à cette taille).</td></tr>
+<tr><td>159</td><td class="f">id actorID rôle</td><td>Un objet que le nouveau avait encore et que l'ancien n'a plus (bloc cassé, casquette prise) : retiré chez le nouveau, à la même image.</td></tr>
+</table>
+<h4>Mode 4 joueurs : sessions (160-166)</h4>
+<table>
+<tr><td>53</td><td class="f">niveau 100+n rôle*10+membres</td><td>Mode 4 : session n du plan de l'hôte commencée (rôle 0 rien, 1 source, 2 nouveau, 3 a déjà le monde).</td></tr>
+<tr><td>93</td><td class="f">rôle aid_source aid_nouveau*100+masque</td><td>Mode 4 : rôles du transfert (4 = a déjà le monde, applique les blocs de la source).</td></tr>
+<tr><td>160</td><td class="f">F aid dernière_image</td><td>Un membre est parti : on joue son joueur jusqu'à sa dernière image, puis il est retiré.</td></tr>
+<tr><td>161</td><td class="f">F aid dernière_reçue</td><td>Un membre est parti sans qu'on connaisse sa dernière image : la session se termine ici.</td></tr>
+<tr><td>162</td><td class="f">F aid slot</td><td>Membre retiré de la session (son joueur caché), sur toutes les consoles à la même image.</td></tr>
+<tr><td>163</td><td class="f">F n rôle</td><td>La session repart à l'image F avec un nouveau venu (nouvelle session n).</td></tr>
+<tr><td>164</td><td class="f">F fr 0</td><td>Plan reçu trop tard (déjà passé l'image fr) : on joue seul.</td></tr>
+<tr><td>165</td><td class="f">niveau n ancienne*1000+nouveau*100+source*10+frais</td><td>Hôte : la session qui tourne reprend avec un nouveau venu.</td></tr>
+<tr><td>166</td><td class="f">niveau n candidats*100+frais</td><td>Hôte : nouvelle session entre consoles libres du même niveau.</td></tr>
 </table>
 <h4>Vidage d'objets au 1er écart (140-144, une fois par session, <code>tools/coopdump.py</code>)</h4>
 <table>

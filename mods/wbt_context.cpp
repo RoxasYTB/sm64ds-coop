@@ -693,7 +693,7 @@ extern "C" void Coop_LobbyMario(void) {
         }
         for (i = 0; i < 13; i++)
             if (m[i].filePtr == 0) {
-                l->done[0] = l->done[1] = 1; /* (missing: the Yoshis stay) */
+                l->done[0] = l->done[1] = l->done[2] = l->done[3] = 1; /* (missing: the Yoshis stay) */
                 return;
             }
         dExtAnmTexPat_c::Prepare(*(BMD_File *)m[5].filePtr, *(BTP_File *)m[12].filePtr);
@@ -702,7 +702,7 @@ extern "C" void Coop_LobbyMario(void) {
     }
     l = sy->lobby;
     m = (SharedFilePtr *)l->fp;
-    for (p = 0; p < 2; p++) {
+    for (p = 0; p < 4; p++) {
         f = &e->mPlayers[p];
         if (l->done[p] || f->mModel.data.modelFile == 0 || f->mAnimation.data.modelFile == 0)
             continue;

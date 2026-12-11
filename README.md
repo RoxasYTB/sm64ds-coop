@@ -4,6 +4,11 @@ Play the whole Super Mario 64 DS adventure with a friend: two DS consoles, one
 castle, one save file. Each player keeps their own character, and stars, doors,
 caps and items are shared between both consoles over local wireless.
 
+**Community: [SM64DS Modding Discord](https://discord.gg/xntXAtprnr).** This
+co-op edition is one more in the long line of Super Mario 64 DS mods made by
+the community. Join us to share your own mods and hacks, ask questions, report
+what you find in co-op and follow what comes next.
+
 > **Early test build.** Expect bugs. Please report them with the
 > [issue tracker](../../issues), saying which level and what both players were doing.
 

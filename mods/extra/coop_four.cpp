@@ -161,9 +161,20 @@ extern "C" u32 Coop_AckTick(int aid) {
 static u8 sAge4[COOP_MAX_PLAYERS];  /* host: its sends since aid's last packet */
 static u8 sDead4[COOP_MAX_PLAYERS], sDeadSess[COOP_MAX_PLAYERS], sDeadEp[COOP_MAX_PLAYERS];
 static u8 sSelfMag, sSelfSess, sSelfEp; /* child: our own record as the host relays it */
+#if COOP_DEBUG
+static u8 sAgeMax4;
+static u16 sAgeTk4;
+#endif
 static void Coop_Gone4Tick(void) { /* (host, each send: interrupts on) */
     const CoopRuntime *rt = COOP_RT;
     int a;
+#if COOP_DEBUG
+    if (++sAgeTk4 >= 600) { /* (probe, log 248: the longest silence of a live console, host sends) */
+        Coop_Log(248, sAgeMax4, rt->connectedMask, 0);
+        sAgeTk4 = 0;
+        sAgeMax4 = 0;
+    }
+#endif
     for (a = 1; a < COOP_MAX_PLAYERS; a++) {
         CoopLs *r = &sRx4[a].ls;
         OSIntrMode e;
@@ -174,6 +185,10 @@ static void Coop_Gone4Tick(void) { /* (host, each send: interrupts on) */
         e = OS_DisableInterrupts();
         if (sAge4[a] < 255)
             sAge4[a]++;
+#if COOP_DEBUG
+        if (sAge4[a] > sAgeMax4) /* (probe) the longest silence of a live console */
+            sAgeMax4 = sAge4[a];
+#endif
         if (sAge4[a] > COOP_GONE_TX) {
             sDead4[a] = 1;
             sDeadSess[a] = r->sess;

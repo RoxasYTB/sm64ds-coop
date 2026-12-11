@@ -4658,6 +4658,10 @@ extern "C" int Coop_NsStep(void) {
     sPfS[4] = OS_GetTickLo();
 #endif
     vt = vt0 = OS_GetTickLo();
+#if COOP_DEBUG
+    if (F <= 6) /* (probe, log 249) a session's first frames: start time (64 ticks = 0.12 ms), inputs and truths there */
+        Coop_Log(249, F, (int)((u32)(OS_GetTick() >> 6) % 1000000u), Coop_NsMinLast() * 10 + (F == COOP_LS_MEET ? Coop_NsMeetTruths() : 9));
+#endif
 #if COOP_PERF
     s64 sPfW0 = OS_GetTick();
 #endif

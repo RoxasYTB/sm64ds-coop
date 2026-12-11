@@ -130,6 +130,11 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_DEBUG
 #define COOP_DEBUG 0
 #endif
+/* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
+   coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
+#ifndef COOP_PROBE
+#define COOP_PROBE 0
+#endif
 /* COOP_LOG 0 (release): the debug journal and its calls compile away. */
 #ifndef COOP_LOG
 #define COOP_LOG COOP_DEBUG
@@ -137,6 +142,10 @@ int Coop_NewId(int id, struct dActor_c *a);
 /* COOP_STATS 1: "FPS : NN" and "PING : NN" under the lives (coop_stats.cpp) */
 #ifndef COOP_STATS
 #define COOP_STATS COOP_DEBUG
+#endif
+/* COOP_STATS_DRAW 1: and drawn (0: only counted, for log 180 and the lab) */
+#ifndef COOP_STATS_DRAW
+#define COOP_STATS_DRAW 0
 #endif
 #if COOP_LOG
 void Coop_Log(int t, int a, int b, int c);
@@ -217,7 +226,7 @@ typedef struct CoopSync {
     char dbuf[40];    /* debug-print line (main RAM: the emulator reads it there) */
     u16 logN;         /* entries written (log[logN & 15] is next) */
     u16 logFrame;
-    struct CoopLobby *lobby; /* lobby PoC: its files, on the lobby's heap */
+    struct CoopLobby *lobby; /* the lobby figures' files (root heap; Coop_LobbyDrop frees them) */
     u16 storyPal[48]; /* Mario, Luigi, Wario's story icon rows */
     u8 storyPalOk;
     u16 profLast, profGt, profMax; /* DEBUG profile: tick at the last game frame, its gGlobalTimer, worst frame */
@@ -232,9 +241,19 @@ CoopSync *Coop_GetSync(void);
 /* COOP_DEBUG_LEVEL n >= 0 (debug build): each console goes to level n once
    its player has control in the castle (coop_cannon.cpp): 0 the Test Map,
    7 Whomp's Fortress (its cannon opened). -1: off (release). */
+/* COOP_START_LEVEL: where the co-op adventure starts (Coop_StartFile):
+   1 the castle grounds (release), 2 inside the castle, at the course exits'
+   entrance 0 (the debug build: no walk in for each test). */
+#ifndef COOP_START_LEVEL
+#if COOP_DEBUG
+#define COOP_START_LEVEL 2
+#else
+#define COOP_START_LEVEL 1
+#endif
+#endif
 #ifndef COOP_DEBUG_LEVEL
 #if COOP_DEBUG
-#define COOP_DEBUG_LEVEL 0
+#define COOP_DEBUG_LEVEL -1 /* 0: Test Map */
 #else
 #define COOP_DEBUG_LEVEL -1
 #endif
@@ -265,10 +284,13 @@ typedef struct CoopPtcl {
 #ifndef COOP_NATIVE
 #define COOP_NATIVE 1
 #endif
-#define COOP_LS_DELAY 2   /* input delay in frames (67 ms at 30 fps): the frame a sample is filed under */
+#define COOP_LS_DELAY 3   /* input delay in frames (100 ms at 30 fps): the frame a sample is filed under, 4 players */
+#define COOP_LS_DELAY2 2  /* ...2 players (67 ms): one hop. With 4 a client's input reaches the other
+                             clients through the host's relay (ping 50-100 ms): at 2 the game held
+                             for inputs every few frames (~22 fps), at 3 it keeps its 30 */
 #define COOP_LS_MEET  3   /* the session's first common frame: the other player spawns, both reseed */
 #define COOP_LS_N     6
-typedef char CoopLsDelayOk[COOP_LS_DELAY >= 1 && COOP_LS_DELAY <= COOP_LS_MEET ? 1 : -1]; /* MEET's record is taken at frame MEET - DELAY >= 0 */
+typedef char CoopLsDelayOk[COOP_LS_DELAY2 >= 1 && COOP_LS_DELAY2 <= COOP_LS_DELAY && COOP_LS_DELAY <= COOP_LS_MEET ? 1 : -1]; /* MEET's record is taken at frame MEET - DELAY >= 0 */
 typedef struct CoopLsIn {
     u16 keys;
     u16 yaw;          /* the camera's input yaw (data_020a1040.inputYaw) */

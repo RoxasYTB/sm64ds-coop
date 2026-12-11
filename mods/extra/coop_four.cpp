@@ -1,9 +1,8 @@
 /* sm64ds-coop: the 4-player mode's link (host + up to 3 children). A
    mods/extra file (no retail slot).
-   The host picks the mode: R held on its co-op save file. It then uses its
-   own game id (COOP_GGID4_LO: a 2-player host or build never pairs with
-   it), maxEntry 3 and compact packets; the 2-player mode keeps the v1.1
-   link byte for byte (mods/unit0203d7b8.cpp, coop_native.cpp).
+   Every host makes this link (2 to 4 players): its own game id
+   (COOP_GGID4_LO: a v1.1 host or build never pairs with it), maxEntry 3
+   and compact packets.
    Children hear only the host, so the host relays: every packet of its
    carries every console's lockstep record (CoopLs4, by aid), each with the
    newest input frame its console holds of every other (ack). A player
@@ -32,8 +31,19 @@
 #include "nitro/wm/wm.h"
 #include "nitro/wm/wm_api.h"
 #include "nitro/pad/pad.h"
+#include "SaveBlock.h"
+#include "nitro/os/tick.h"
+/* MI_CpuCopy8 copies a byte a time; when both ends and the size are word
+   aligned MIi_CpuCopy32 writes the same bytes (no copy here overlaps) */
+static inline void Coop_Cpy(const void *s, void *d, u32 n) {
+    if ((((u32)s | (u32)d | n) & 3) == 0)
+        MIi_CpuCopy32(s, d, n);
+    else
+        MI_CpuCopy8(s, d, n);
+}
 extern "C" {
 extern void *data_020a0f7c; /* the link runtime */
+void Coop_NsRxTouch(void); /* (coop_native.cpp) */
 void Coop_OnSendDoneX(void *arg); /* coop_pace.cpp: every link send's end */
 void DC_FlushRange(const void *startAddr, u32 nBytes);
 u8 Coop_NsAckOf(int aid); /* coop_native.cpp: the newest input frame of aid's we hold (low byte) */
@@ -44,11 +54,14 @@ void Coop_WxIn4(int aid, const u8 *w, int len); /* ...a console's transfer part 
 #define COOP_SL 16 /* a slice's bytes */
 #define COOP_SLN ((sizeof(CoopPlayerState) + COOP_SL - 1) / COOP_SL)
 typedef struct CoopSlice {
-    u8 aid;       /* whose state (0xff: none) */
-    u8 idx;       /* which slice: bytes idx * COOP_SL.. */
-    u8 pad[2];
+    u8 ai;        /* whose state << 4 | which slice (bytes idx * COOP_SL..); 0xff: none */
+    u8 fl;        /* a save word's half, whole here (coop_flags.cpp): whose << 6 | half + 1 (1..24; 0 none) */
+    u16 fv;       /* ...its 16 bits (half h: word h / 2 + 1, the high bits if h is odd) */
     u8 d[COOP_SL];
 } CoopSlice;      /* 20 bytes */
+typedef char CoopSlFits[COOP_SLN <= 15 ? 1 : -1];
+#define COOP_SL_AID(sl) ((sl)->ai >> 4)
+#define COOP_SL_IDX(sl) ((sl)->ai & 15)
 typedef struct CoopPk4Child {
     u8 magic;     /* COOP_PKT4_CHILD */
     u8 aid;
@@ -85,18 +98,21 @@ typedef char CoopPk4TxOk[COOP_P4 <= sizeof(((CoopRuntime *)0)->txBuf) ? 1 : -1];
 static CoopLs4 sRx4[COOP_MAX_PLAYERS];
 static u8 sSlOut, sSlAid; /* the next slice we send: its index, whose (host: rotates over aids) */
 
-/* ---- the mode ---- */
-static u8 sFourWant; /* R held on the co-op save select (Coop_FourMenu) */
+/* ---- the mode ----
+   One link for 2 to 4 players (the user's choice, 2026-12-07: one code to
+   keep, not a 2-player one besides): every host makes this one. The
+   2-player link's code is still there, unused, until it goes. */
 extern "C" void Coop_FourMenu(void) {
-    sFourWant = (PAD_Read() & PAD_BUTTON_R) != 0;
 }
 extern "C" int Coop_WantFour(void) {
-    return sFourWant;
+    return 1;
 }
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 extern "C" int Coop_Four(void) {
     const CoopRuntime *rt = COOP_RT;
     return rt != 0 && rt->active && rt->four;
 }
+#pragma section ITCM end
 
 /* ---- the lockstep records ---- */
 /* aid's newest record, its ack ours (a member's: Coop_NsRxOf) */
@@ -105,7 +121,9 @@ extern "C" const CoopLs *Coop_Rx4Ls(int aid) {
 }
 static void Coop_Ls4Out(CoopLs4 *o) {
     int a;
-    MI_CpuCopy8(&COOP_RT->txEnemies, &o->ls, sizeof(CoopLs));
+    /* our record where the link step writes it (Coop_TxEnemies: the host's
+       is in its broadcast, a child's in txEnemies) */
+    Coop_Cpy(Coop_TxEnemies(), &o->ls, sizeof(CoopLs));
     for (a = 0; a < COOP_MAX_PLAYERS; a++)
         o->ack[a] = Coop_NsAckOf(a);
     Coop_NsLs4X(&o->x);
@@ -119,10 +137,173 @@ static CoopPlan sPlan4;
 extern "C" const CoopPlan *Coop_Plan4(void) {
     return &sPlan4;
 }
+#if COOP_STATS
+/* when each console's ack of our inputs last moved on (the PING: its
+   round trip ends there, not at a later copy of the same packet) */
+static volatile u32 sAckTk[COOP_MAX_PLAYERS];
+extern "C" u32 Coop_AckTick(int aid) {
+    return sAckTk[aid & (COOP_MAX_PLAYERS - 1)];
+}
+#endif
+/* ---- a console gone silent in a session (off, out of range) ----
+   It sends a record every frame, waiting or not: none from it for
+   COOP_GONE_TX of the host's sends while it ran our session, and the host
+   lets it go as if it had left there. Its newest record, the frame it
+   stopped at, goes on to everyone as its last one (sess 0, the same
+   session's number): every console runs its player up to that frame and
+   drops it after (Coop_NsDrop), the others play on. Children hear its
+   records only through the host: none holds a frame of it past the
+   host's. If it comes back still in that session, its records are not
+   taken (the others have dropped it); it sees its own relayed record say
+   it left and ends its session (Coop_Dropped4). Before: everyone waited
+   10 s for its frame (log 34), then the session ended for all (3P L32). */
+#define COOP_GONE_TX 20
+static u8 sAge4[COOP_MAX_PLAYERS];  /* host: its sends since aid's last packet */
+static u8 sDead4[COOP_MAX_PLAYERS], sDeadSess[COOP_MAX_PLAYERS], sDeadEp[COOP_MAX_PLAYERS];
+static u8 sSelfMag, sSelfSess, sSelfEp; /* child: our own record as the host relays it */
+static void Coop_Gone4Tick(void) { /* (host, each send: interrupts on) */
+    const CoopRuntime *rt = COOP_RT;
+    int a;
+    for (a = 1; a < COOP_MAX_PLAYERS; a++) {
+        CoopLs *r = &sRx4[a].ls;
+        OSIntrMode e;
+        if (!(rt->connectedMask & (1u << a)) || sDead4[a] || r->magic != 'L' || COOP_SESS(r->sess) != 1) {
+            sAge4[a] = 0;
+            continue;
+        }
+        e = OS_DisableInterrupts();
+        if (sAge4[a] < 255)
+            sAge4[a]++;
+        if (sAge4[a] > COOP_GONE_TX) {
+            sDead4[a] = 1;
+            sDeadSess[a] = r->sess;
+            sDeadEp[a] = r->epoch;
+            r->sess = (u8)(r->sess & 0xf8); /* (left, its session's number kept) */
+            OS_RestoreInterrupts(e);
+            Coop_NsRxTouch(); /* (a receive record written here: Coop_NsMerge takes it) */
+            Coop_Log(245, a, r->last, r->epoch);
+            continue;
+        }
+        OS_RestoreInterrupts(e);
+    }
+}
+/* we were let go (the host heard nothing of ours): our session ends here */
+extern "C" int Coop_Dropped4(u8 sess, u8 epoch) {
+    return !COOP_RT->isHost && sSelfMag == 'L' && sSelfEp == epoch && sSelfSess == (u8)(sess & 0xf8);
+}
 static void Coop_Ls4In(int aid, const CoopLs4 *in) {
     CoopLs4 *r = &sRx4[aid & (COOP_MAX_PLAYERS - 1)];
-    MI_CpuCopy8(in, r, sizeof(CoopLs4));
-    r->ls.ack = in->ack[COOP_RT->localAid & (COOP_MAX_PLAYERS - 1)];
+    u8 nack = in->ack[COOP_RT->localAid & (COOP_MAX_PLAYERS - 1)];
+    if (COOP_RT->isHost && sDead4[aid & (COOP_MAX_PLAYERS - 1)]) {
+        if (in->ls.magic == 'L' && in->ls.sess == sDeadSess[aid & (COOP_MAX_PLAYERS - 1)] && in->ls.epoch == sDeadEp[aid & (COOP_MAX_PLAYERS - 1)])
+            return; /* (back, still in the session it was let go from: its last record stays) */
+        sDead4[aid & (COOP_MAX_PLAYERS - 1)] = 0;
+    }
+#if COOP_STATS
+    if ((u8)(nack - r->ls.ack) - 1u < 127u)
+        sAckTk[aid & (COOP_MAX_PLAYERS - 1)] = (u32)OS_GetTick();
+#endif
+    Coop_Cpy(in, r, sizeof(CoopLs4));
+    r->ls.ack = nack;
+}
+
+/* ---- the save's trigger words (coop_flags.cpp) ----
+   The 2-player link sent them in the player state, word and number apart:
+   here the state comes a slice at a time, and the two from different
+   frames (or the lobby's name) ORed wrong bits into wrong words (stars,
+   doors). Now a 16-bit half and its number, whole in the slice's head:
+   each console sends its own in turn (24 halves); the host keeps every
+   console's halves and relays them in turn with its own, one a packet.
+   Taken in the interrupt into a queue; the frame ORs them into the file. */
+#define COOP_FL_H 24
+#define COOP_FLQ 16
+static u16 sFlTab[COOP_MAX_PLAYERS][COOP_FL_H]; /* host: each console's halves as it sent them */
+static u32 sFlHas[COOP_MAX_PLAYERS];             /* ...bit h: half h held */
+static u8 sFlMine, sFlRel;                       /* our next half; the host's next (aid, half) relayed */
+static volatile u8 sFlQw, sFlQr;
+static u8 sFlQa[COOP_FLQ], sFlQh[COOP_FLQ];
+static u16 sFlQv[COOP_FLQ];
+#if COOP_LOG
+static volatile u16 sFlRx, sFlDrop; /* (debug: log 179) halves taken, dropped (queue full) */
+#endif
+static int Coop_FlMineOk(void) { /* our file is the one played (not the lobby's name in the state) */
+    return (COOP_RT->localState.flags & COOP_FLAG_IN_STAGE) != 0;
+}
+static u16 Coop_FlHalf(int h) {
+    u32 v = ((const u32 *)&gSaveBlock.file)[h / 2 + 1];
+    return (u16)((h & 1) ? v >> 16 : v);
+}
+static void Coop_FlOut(CoopSlice *sl) {
+    const CoopRuntime *rt = COOP_RT;
+    int k;
+    sl->fl = 0;
+    sl->fv = 0;
+    if (!rt->isHost) {
+        if (!Coop_FlMineOk())
+            return;
+        sFlMine = (u8)((sFlMine + 1) % COOP_FL_H);
+        sl->fl = (u8)(rt->localAid << 6 | (sFlMine + 1));
+        sl->fv = Coop_FlHalf(sFlMine);
+        return;
+    }
+    for (k = 0; k < COOP_MAX_PLAYERS * COOP_FL_H; k++) {
+        int a, h;
+        sFlRel = (u8)((sFlRel + 1) % (COOP_MAX_PLAYERS * COOP_FL_H));
+        a = sFlRel / COOP_FL_H;
+        h = sFlRel % COOP_FL_H;
+        if (a == rt->localAid) {
+            if (!Coop_FlMineOk())
+                continue;
+            sl->fv = Coop_FlHalf(h);
+        } else if (!(rt->connectedMask & (1u << a))) {
+            sFlHas[a] = 0; /* (gone: a new console there sends its own) */
+            continue;
+        } else if (!((sFlHas[a] >> h) & 1)) {
+            continue;
+        } else {
+            sl->fv = sFlTab[a][h];
+        }
+        sl->fl = (u8)(a << 6 | (h + 1));
+        return;
+    }
+}
+static void Coop_FlIn(const CoopSlice *sl) { /* (wireless interrupt) */
+    int h = (sl->fl & 63) - 1;
+    u8 w = sFlQw;
+    if (h < 0 || h >= COOP_FL_H || (sl->fl >> 6) == COOP_RT->localAid)
+        return;
+    if ((u8)(w - sFlQr) >= COOP_FLQ) {
+#if COOP_LOG
+        sFlDrop++;
+#endif
+        return;
+    }
+    sFlQa[w % COOP_FLQ] = (u8)(sl->fl >> 6);
+    sFlQh[w % COOP_FLQ] = (u8)h;
+    sFlQv[w % COOP_FLQ] = sl->fv;
+    sFlQw = (u8)(w + 1);
+#if COOP_LOG
+    sFlRx++;
+#endif
+}
+/* the next half another console gave (1), 0: none. The host keeps it to relay. */
+extern "C" int Coop_Flag4Take(int *aid, int *h, u16 *v) {
+    OSIntrMode e = OS_DisableInterrupts();
+    u8 r = sFlQr;
+    if (r == sFlQw) {
+        OS_RestoreInterrupts(e);
+        return 0;
+    }
+    *aid = sFlQa[r % COOP_FLQ];
+    *h = sFlQh[r % COOP_FLQ];
+    *v = sFlQv[r % COOP_FLQ];
+    sFlQr = (u8)(r + 1);
+    OS_RestoreInterrupts(e);
+    if (COOP_RT->isHost && *aid < COOP_MAX_PLAYERS) {
+        sFlTab[*aid][*h] = *v;
+        sFlHas[*aid] |= 1u << *h;
+    }
+    return 1;
 }
 
 /* ---- the player states ---- */
@@ -130,18 +311,27 @@ static void Coop_SliceOut(CoopSlice *sl, int aid) {
     const CoopRuntime *rt = COOP_RT;
     const u8 *st = aid == rt->localAid ? (const u8 *)&rt->localState : (const u8 *)&rt->peers[aid];
     u32 o = (u32)sSlOut * COOP_SL, n = sizeof(CoopPlayerState) - o;
-    sl->aid = (u8)aid;
-    sl->idx = sSlOut;
-    MI_CpuCopy8(st + o, sl->d, n < COOP_SL ? n : COOP_SL);
+    sl->ai = (u8)(aid << 4 | sSlOut);
+    Coop_FlOut(sl);
+    Coop_Cpy(st + o, sl->d, n < COOP_SL ? n : COOP_SL);
 }
+#if COOP_LOG
+static volatile u16 sSlN[COOP_MAX_PLAYERS]; /* (debug: log 171) slices taken, by aid */
+static volatile u16 sTx4N, sTx4Skip, sTx4Fail; /* (debug: log 172) */
+#endif
 static void Coop_SliceIn(const CoopSlice *sl) {
     CoopRuntime *rt = COOP_RT;
     u32 o, n;
-    if (sl->aid >= COOP_MAX_PLAYERS || sl->aid == rt->localAid || sl->idx >= COOP_SLN)
+    int aid = COOP_SL_AID(sl), idx = COOP_SL_IDX(sl);
+    Coop_FlIn(sl);
+    if (sl->ai == 0xff || aid >= COOP_MAX_PLAYERS || aid == rt->localAid || idx >= COOP_SLN)
         return;
-    o = (u32)sl->idx * COOP_SL;
+#if COOP_LOG
+    sSlN[aid]++;
+#endif
+    o = (u32)idx * COOP_SL;
     n = sizeof(CoopPlayerState) - o;
-    MI_CpuCopy8(sl->d, (u8 *)&rt->peers[sl->aid] + o, n < COOP_SL ? n : COOP_SL);
+    Coop_Cpy(sl->d, (u8 *)&rt->peers[aid] + o, n < COOP_SL ? n : COOP_SL);
 }
 /* the next slice: ours in turn (child); every connected console's in turn (host) */
 static int Coop_SliceNext(void) {
@@ -165,23 +355,86 @@ static int Coop_SliceNext(void) {
     return aid;
 }
 
+/* The host's frame packet goes out a second time (coop_pace.cpp, in the
+   send-done interrupt): the children's records as they are now, not as
+   they were at the frame's start. A child's record that came in this
+   exchange reaches the others one exchange sooner (a vblank of a relayed
+   pair's margin back). (Wireless interrupt; the receive is one too.) */
+extern "C" void Coop_Tx4Relay(void) {
+    CoopRuntime *rt = COOP_RT;
+    CoopPk4Parent *o = (CoopPk4Parent *)(void *)rt->txBuf;
+    int a;
+    if (!rt->four || !rt->isHost || o->magic != COOP_PKT4_PARENT)
+        return;
+    for (a = 1; a < COOP_MAX_PLAYERS; a++)
+        if (rt->connectedMask & (1u << a))
+            Coop_Cpy(&sRx4[a], &o->ls[a], sizeof(CoopLs4));
+    DC_FlushRange(rt->txBuf, COOP_P4);
+}
+
 /* ---- the frame's send (Coop_Tick in mods/unit0203d7b8.cpp, the 4-player mode) ---- */
 extern "C" int Coop_Tx4Len(void) {
     return COOP_RT->isHost ? COOP_P4 : COOP_C4;
 }
 static u16 sSeq4;
 extern "C" void Coop_Wx4Tick(void);
+extern "C" int Coop_WxBuildB(u8 *b); /* coop_native.cpp: our transfer part, as a WXC packet */
+extern "C" int Coop_PaceBDry(void);  /* coop_pace.cpp */
+extern "C" void Coop_PaceBFed(void);
+/* ---- WM events (log 186): a child linked or gone, from the WM callbacks.
+   The 4th console that took aid 1 again was a MAC clash: melonDS's instance 1
+   booted firmware.bin.2, a copy with its MAC already shifted, and shifted it
+   again (by 1) onto instance 3's (tools/coopplay.sh sets those copies aside). */
+static volatile u8 sWmEvW, sWmEvR;
+static u16 sWmEv[8]; /* state << 8 | aid, from the WM callbacks */
+extern "C" void Coop_WmEvent(int state, int aid) { /* (WM callback) */
+    sWmEv[sWmEvW & 7] = (u16)((state & 0xff) << 8 | (aid & 0xff));
+    sWmEvW++;
+}
+static void Coop_WmEvFlush(void) {
+    while (sWmEvR != sWmEvW) {
+        u16 e = sWmEv[sWmEvR & 7];
+        sWmEvR++;
+        Coop_Log(186, e >> 8, e & 0xff, COOP_RT->connectedMask * 10 + COOP_RT->isHost);
+    }
+}
 extern "C" void Coop_Tx4(void) {
     CoopRuntime *rt = COOP_RT;
     u16 mask;
     int len;
+    Coop_WmEvFlush();
     if (rt->isHost) {
         CoopPk4Parent *o = (CoopPk4Parent *)(void *)rt->txBuf;
         int a;
         mask = (u16)(rt->connectedMask & 0x0e);
+        Coop_Gone4Tick();
         Coop_Wx4Tick();
-        if (mask == 0)
+        if (mask == 0) {
+#if COOP_LOG
+            sTx4Skip++;
+#endif
             return;
+        }
+        if (Coop_PaceBDry() >= 2 && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
+            /* (no second packet for 2 frames: the transfer's parts go as this one, as a
+               child's do. The host's record went in the MP period after the one its send
+               just missed, every frame, its end a vblank late: no room for the second.
+               The records carry COOP_LS_N frames, the next one covers this.) */
+            Coop_PaceBFed();
+            DC_FlushRange(rt->txBuf, (u32)len);
+            rt->sendBusy = 1;
+#if COOP_LOG
+            sTx4N++;
+#endif
+            if (WM_SetMPDataToPort(Coop_OnSendDoneX, (const u16 *)rt->txBuf, (u16)len, mask, COOP_PORT,
+                                   WM_PRIORITY_NORMAL) != WM_ERRCODE_OPERATING) {
+                rt->sendBusy = 0;
+#if COOP_LOG
+                sTx4Fail++;
+#endif
+            }
+            return;
+        }
         o->magic = COOP_PKT4_PARENT;
         o->mask = (u8)(rt->connectedMask | (rt->started << 7) | (rt->hostAsking << 6));
         o->seq = ++sSeq4;
@@ -189,13 +442,13 @@ extern "C" void Coop_Tx4(void) {
         for (a = 1; a < COOP_MAX_PLAYERS; a++) {
             OSIntrMode e = OS_DisableInterrupts();
             if (rt->connectedMask & (1u << a))
-                MI_CpuCopy8(&sRx4[a], &o->ls[a], sizeof(CoopLs4));
+                Coop_Cpy(&sRx4[a], &o->ls[a], sizeof(CoopLs4));
             else
                 MI_CpuClear8(&o->ls[a], sizeof(CoopLs4));
             OS_RestoreInterrupts(e);
         }
         Coop_NsPlanMake(&sPlan4);
-        MI_CpuCopy8(&sPlan4, &o->plan, sizeof(CoopPlan));
+        Coop_Cpy(&sPlan4, &o->plan, sizeof(CoopPlan));
         Coop_SliceOut(&o->sl, Coop_SliceNext());
         len = COOP_P4;
     } else {
@@ -203,18 +456,30 @@ extern "C" void Coop_Tx4(void) {
         rt->localState.magic = COOP_PKT_CHILD;
         rt->localState.flags |= COOP_FLAG_ACTIVE;
         mask = 0x0001;
-        o->magic = COOP_PKT4_CHILD;
-        o->aid = rt->localAid;
-        o->seq = ++sSeq4;
-        Coop_Ls4Out(&o->ls);
-        Coop_SliceOut(&o->sl, Coop_SliceNext());
-        len = COOP_C4;
+        if (Coop_PaceBDry() >= 2 && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
+            Coop_PaceBFed(); /* (no second packet for 2 frames: the part goes as this one, coop_pace.cpp) */
+            len = COOP_C4;
+        } else {
+            o->magic = COOP_PKT4_CHILD;
+            o->aid = rt->localAid;
+            o->seq = ++sSeq4;
+            Coop_Ls4Out(&o->ls);
+            Coop_SliceOut(&o->sl, Coop_SliceNext());
+            len = COOP_C4;
+        }
     }
     DC_FlushRange(rt->txBuf, (u32)len);
     rt->sendBusy = 1;
+#if COOP_LOG
+    sTx4N++;
+#endif
     if (WM_SetMPDataToPort(Coop_OnSendDoneX, (const u16 *)rt->txBuf, (u16)len, mask, COOP_PORT,
-                           WM_PRIORITY_NORMAL) != WM_ERRCODE_OPERATING)
+                           WM_PRIORITY_NORMAL) != WM_ERRCODE_OPERATING) {
         rt->sendBusy = 0;
+#if COOP_LOG
+        sTx4Fail++;
+#endif
+    }
 }
 
 /* ---- the world transfer's parts (the frame's second packet) ----
@@ -233,7 +498,7 @@ static void Coop_WxRelayIn(int aid, const u8 *w, int len) { /* (host, interrupt)
     int n = COOP_WX4_HEAD + Coop_Wx4Len(w);
     if (n > len || n > COOP_WX4_PART)
         return;
-    MI_CpuCopy8(w, sWxR[aid], (u32)n);
+    Coop_Cpy(w, sWxR[aid], (u32)n);
     sWxRLen[aid] = (u8)n;
     sWxRNew[aid] = 1;
     sWxRAge[aid] = 0;
@@ -262,7 +527,7 @@ extern "C" int Coop_Wx4Pack(u8 *b, const u8 *w, int len) {
         o->magic = COOP_PKT4_WXC;
         o->aid = rt->localAid;
         o->seq = ++sWxSeq;
-        MI_CpuCopy8(w, o->w, (u32)len);
+        Coop_Cpy(w, o->w, (u32)len);
         return 4 + len;
     }
     {
@@ -273,7 +538,7 @@ extern "C" int Coop_Wx4Pack(u8 *b, const u8 *w, int len) {
         if (w != 0 && len >= COOP_WX4_HEAD) {
             b[at] = 0;
             b[at + 1] = (u8)len;
-            MI_CpuCopy8(w, b + at + 2, (u32)len);
+            Coop_Cpy(w, b + at + 2, (u32)len);
             at += 2 + len;
             n++;
         }
@@ -286,7 +551,7 @@ extern "C" int Coop_Wx4Pack(u8 *b, const u8 *w, int len) {
                 if (at + 2 + l <= COOP_P4) {
                     b[at] = (u8)a;
                     b[at + 1] = (u8)l;
-                    MI_CpuCopy8(sWxR[a], b + at + 2, (u32)l);
+                    Coop_Cpy(sWxR[a], b + at + 2, (u32)l);
                     if (l == COOP_WX4_HEAD) { /* (no chunk in it) */
                         b[at + 2 + 6] = b[at + 2 + 7] = 0xff; /* seq */
                         b[at + 2 + 14] = b[at + 2 + 15] = 0;  /* len */
@@ -302,6 +567,18 @@ extern "C" int Coop_Wx4Pack(u8 *b, const u8 *w, int len) {
         b[1] = (u8)n;
         return n != 0 ? at : 0;
     }
+}
+/* the host's second part of its own after the packet Coop_Wx4Pack made
+   (at bytes): the parent packet has room for two of its chunks (a source's
+   stream twice as fast) once the children's parts are in. Its length. */
+extern "C" int Coop_Wx4Append(u8 *b, int at, const u8 *w, int len) {
+    if (at < 4 || len < COOP_WX4_HEAD || len > COOP_WX4_PART || at + 2 + len > COOP_P4)
+        return at;
+    b[at] = 0;
+    b[at + 1] = (u8)len;
+    Coop_Cpy(w, b + at + 2, (u32)len);
+    b[1]++;
+    return at + 2 + len;
 }
 /* once a frame: the host's parts age */
 extern "C" void Coop_Wx4Tick(void) {
@@ -321,22 +598,55 @@ extern "C" int Coop_Wx4Pending(void) {
 
 /* ---- the receive (Coop_OnPortRecvX, the wireless interrupt) ---- */
 extern "C" void Coop_NetRx(void);
+#if COOP_LOG
+static volatile u16 sRx4Ok, sRx4Bad, sRx4BadLen, sRx4BadMag; /* (debug: log 167) */
+#define COOP_RX4_BAD(cb, m) (sRx4Bad++, sRx4BadLen = (u16)(cb)->length, sRx4BadMag = (u16)(m))
+#else
+#define COOP_RX4_BAD(cb, m) ((void)0)
+#endif
+/* once a frame (debug): what came, every 128 frames */
+extern "C" void Coop_Rx4Diag(int F) {
+#if COOP_LOG
+    if ((F & 127) == 0 && Coop_Four()) {
+        Coop_Log(167, sRx4Ok, sRx4Bad, sRx4BadLen * 1000 + (sRx4BadMag & 0xff));
+        Coop_Log(168, COOP_RT->connectedMask, COOP_RT->localAid, sPlan4.pl[0] * 1000 + sPlan4.pl[1]);
+        Coop_Log(170, sPlan4.pl[2] * 1000 + sPlan4.pl[3], sPlan4.fr, sPlan4.frOld);
+        Coop_Log(171, sSlN[0] * 1000 + sSlN[1], sSlN[2] * 1000 + sSlN[3], COOP_RT->isHost);
+        Coop_Log(172, sTx4N, sTx4Skip, sTx4Fail);
+        Coop_Log(179, sFlRx, sFlDrop, (int)(sFlHas[1] & 0xffffff) ^ (int)(sFlHas[2] & 0xff) << 24);
+        sFlRx = sFlDrop = 0;
+        sRx4Ok = sRx4Bad = 0;
+        sSlN[0] = sSlN[1] = sSlN[2] = sSlN[3] = 0;
+        sTx4N = sTx4Skip = sTx4Fail = 0;
+    }
+#else
+    (void)F;
+#endif
+}
 extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
     CoopRuntime *rt = COOP_RT;
     if (rt->isHost) {
         const CoopPk4Child *k = (const CoopPk4Child *)(const void *)cb->data;
-        if (cb->aid < 1 || cb->aid >= COOP_MAX_PLAYERS)
+        if (cb->aid < 1 || cb->aid >= COOP_MAX_PLAYERS) {
+            COOP_RX4_BAD(cb, 0xfe);
             return;
+        }
+        sAge4[cb->aid] = 0;
         if (k->magic == COOP_PKT4_WXC && cb->length >= 4 + COOP_WX4_HEAD) {
             Coop_WxRelayIn(cb->aid, ((const CoopPk4WxC *)(const void *)k)->w, cb->length - 4);
             rt->rxAge = 0;
             Coop_NetRx();
             return;
         }
-        if (cb->length < COOP_C4 || k->magic != COOP_PKT4_CHILD)
+        if (cb->length < COOP_C4 || k->magic != COOP_PKT4_CHILD) {
+            COOP_RX4_BAD(cb, k->magic);
             return;
+        }
+#if COOP_LOG
+        sRx4Ok++;
+#endif
         Coop_Ls4In(cb->aid, &k->ls);
-        if (k->sl.aid == cb->aid) /* (its own state only) */
+        if (COOP_SL_AID(&k->sl) == cb->aid && (k->sl.fl == 0 || (k->sl.fl >> 6) == cb->aid)) /* (its own state and words only) */
             Coop_SliceIn(&k->sl);
         rt->peers[cb->aid].magic = COOP_PKT_CHILD;
         rt->connectedMask |= (u8)(1u << cb->aid);
@@ -344,16 +654,23 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
     } else {
         const CoopPk4Parent *b = (const CoopPk4Parent *)(const void *)cb->data;
         int a;
-        if (cb->aid != 0)
+        if (cb->aid != 0) {
+            COOP_RX4_BAD(cb, 0xfd);
             return;
+        }
         if (b->magic == COOP_PKT4_WXP) {
             Coop_WxPartsIn(cb->data, cb->length);
             rt->rxAge = 0;
             Coop_NetRx();
             return;
         }
-        if (cb->length < COOP_P4 || b->magic != COOP_PKT4_PARENT)
+        if (cb->length < COOP_P4 || b->magic != COOP_PKT4_PARENT) {
+            COOP_RX4_BAD(cb, b->magic);
             return;
+        }
+#if COOP_LOG
+        sRx4Ok++;
+#endif
         rt->connectedMask = (u8)(b->mask & 0x3f);
         rt->hostAsking = (u8)((b->mask >> 6) & 1);
         rt->hostStarted = (u8)(b->mask >> 7);
@@ -361,7 +678,13 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
         for (a = 0; a < COOP_MAX_PLAYERS; a++)
             if (a != rt->localAid)
                 Coop_Ls4In(a, &b->ls[a]);
-        MI_CpuCopy8(&b->plan, &sPlan4, sizeof(CoopPlan));
+        {
+            const CoopLs *me = &b->ls[rt->localAid & (COOP_MAX_PLAYERS - 1)].ls;
+            sSelfMag = me->magic;
+            sSelfSess = me->sess;
+            sSelfEp = me->epoch;
+        }
+        Coop_Cpy(&b->plan, &sPlan4, sizeof(CoopPlan));
         Coop_SliceIn(&b->sl);
     }
     Coop_NetRx(); /* the link icon's counts (coop_net.cpp) */

@@ -54,9 +54,13 @@ extern "C" void Coop_FlagsLakitu(void) {
 
 /* The other's word, as its last packet has it (read with the interrupts off:
    the radio's callback writes the packet). */
+extern "C" int Coop_Four(void);
+extern "C" int Coop_Flag4Take(int *aid, int *h, u16 *v);
 extern "C" void Coop_FlagsRx(const CoopPlayerState *ps) {
     OSIntrMode e;
     u32 w, v, *f = (u32 *)&gSaveBlock.file;
+    if (Coop_Four())
+        return; /* (the 4-player link: whole halves, Coop_Flags4) */
     if (ps == 0 || ps->magic == 0 || !(ps->flags & COOP_FLAG_IN_STAGE))
         return; /* (in the lobby these fields hold its name) */
     e = OS_DisableInterrupts();
@@ -73,8 +77,33 @@ extern "C" void Coop_FlagsRx(const CoopPlayerState *ps) {
 /* In a session (Coop_SyncWorld stands down): ours out, one word a frame
    (1..12, ~0.4 s for all), and the other's in. Every frame, from the link
    step (Coop_BlobStep). */
+/* The 4-player link (coop_four.cpp): the halves the others gave, each
+   whole with its number, ORed in at once, session or not, once our own
+   file is the one played. */
+static void Coop_Flags4(void) {
+    int a, h;
+    u16 hv;
+    u32 *f = (u32 *)&gSaveBlock.file;
+    CoopPlayerState *ls = Coop_GetLocalState();
+    int on = ls != 0 && (ls->flags & COOP_FLAG_IN_STAGE);
+    while (Coop_Flag4Take(&a, &h, &hv)) {
+        u32 w = (u32)h / 2 + 1, v = (u32)hv << ((h & 1) * 16);
+        if (!on)
+            continue;
+        v &= Coop_FlagsMask(w) & ~f[w];
+        if (v == 0)
+            continue;
+        f[w] |= v;
+        Coop_Log(120, (int)w, (int)(v >> 16), (int)(v & 0xffff) + a * 100000); /* (+ whose * 100000) */
+    }
+}
 static u8 sTxW;
 extern "C" void Coop_FlagsStep(void) {
+    if (Coop_Four()) {
+        Coop_Flags4();
+        Coop_FlagsLakitu();
+        return;
+    }
     if (Coop_NativeRunning() && Coop_PeerLinked()) {
         CoopPlayerState *ls = Coop_GetLocalState();
         u32 w, v;

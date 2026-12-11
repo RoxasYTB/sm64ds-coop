@@ -100,7 +100,7 @@ int Coop_AlarmLong(u32 h, u32 a, u32 b, const Vector3 &pos, s16 e) {
 }
 
 /* Our player's NCS_GRP_CHARBGM_x (data_ov002_020ff0f4: 0x34 + param1) back in
-   after the other's character change (Coop_SetPeerChar) or its voice load
+   after the other's character change (Coop_SetPeerCharOf) or its voice load
    (Coop_VoiceSync), only when a wave archive of it is out: a reload frees it
    first and cuts a power-up music of ours that is playing. */
 extern "C" {

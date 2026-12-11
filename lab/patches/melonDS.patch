@@ -1,0 +1,874 @@
+diff --git a/src/ARM.cpp b/src/ARM.cpp
+index 827fcb0..b610baa 100644
+--- a/src/ARM.cpp
++++ b/src/ARM.cpp
+@@ -609,6 +609,7 @@ void ARMv5::Execute()
+         }
+         else
+         {
++            if (NDS.ARM9Timestamp < NDS.ARM9Target) NDS.LabIdle9 += NDS.ARM9Target - NDS.ARM9Timestamp; // (lab: the game's CPU time)
+             NDS.ARM9Timestamp = NDS.ARM9Target;
+             return;
+         }
+@@ -647,6 +648,7 @@ void ARMv5::Execute()
+                     if ((Halted == 1 || IdleLoop) && NDS.ARM9Timestamp < NDS.ARM9Target)
+                     {
+                         Cycles = 0;
++                        NDS.LabIdle9 += NDS.ARM9Target - NDS.ARM9Timestamp;
+                         NDS.ARM9Timestamp = NDS.ARM9Target;
+                     }
+                     IdleLoop = 0;
+@@ -657,6 +659,13 @@ void ARMv5::Execute()
+         else
+ #endif
+         {
++            u32 labPa = R[15] - ((CPSR&0x20)?2:4); // (lab: the instruction about to run)
++            LabPC = labPa;
++            if (labPa == NDS.LabCallee && NDS.LabProfC)
++            {
++                u32 lr = R[14] & ~1u, o = lr - 0x02000000;
++                NDS.LabProfC[o < 0x400000 ? o >> 2 : lr - 0x01FF8000 < 0x8000 ? 0x100000 + ((lr - 0x01FF8000) >> 2) : 0x102000]++;
++            }
+             if (CPSR & 0x20) // THUMB
+             {
+                 if constexpr (mode == CPUExecuteMode::InterpreterGDB)
+@@ -703,6 +712,7 @@ void ARMv5::Execute()
+             {
+                 if (Halted == 1 && NDS.ARM9Timestamp < NDS.ARM9Target)
+                 {
++                    NDS.LabIdle9 += NDS.ARM9Target - NDS.ARM9Timestamp;
+                     NDS.ARM9Timestamp = NDS.ARM9Target;
+                 }
+                 break;
+@@ -714,6 +724,34 @@ void ARMv5::Execute()
+             }*/
+             if (IRQ) TriggerIRQ();
+ 
++            if (NDS.LabProf)
++            {
++                bool take = true;
++                if (NDS.LabProfAct)
++                {
++                    // buckets: actorID (execute phase, the actor Coop_NsCull last took; + 0x200 off our camera), 0x400 + phase
++                    // outside execute, 0x408 our player, 0x409 another player
++                    u32 cur; memcpy(&cur, &DTCM[NDS.LabProfActCfg[0] & (DTCMPhysicalSize - 1)], 4);
++                    u32 ph; memcpy(&ph, &NDS.MainRAM[NDS.LabProfActCfg[1] & NDS.MainRAMMask], 4);
++                    u32 bk = 0x400 + (ph & 7);
++                    if ((ph & 7) == 3 && cur - 0x02000000 < 0x400000)
++                    {
++                        u32 p0; memcpy(&p0, &NDS.MainRAM[NDS.LabProfActCfg[2] & NDS.MainRAMMask], 4);
++                        u16 id; memcpy(&id, &NDS.MainRAM[(cur + 0xc) & NDS.MainRAMMask], 2);
++                        u8 cb = NDS.MainRAM[(cur + 0xc5) & NDS.MainRAMMask]; // CamBits: 1 off our camera
++                        bk = cur == p0 ? 0x408 : id == 0xbf ? 0x409 : (id & 0x1ff) | ((cb & 1) << 9);
++                    }
++                    NDS.LabProfAct[bk] += Cycles;
++                    // the per-address profile of one bucket only (0x7ff: every level actor's, < 0x400; 0x7fe: those off our camera, 0x7fd: on it)
++                    u32 sel = NDS.LabProfActCfg[3];
++                    take = !sel || bk == sel || (sel == 0x7ff && bk < 0x400) || (sel == 0x7fe && bk - 0x200 < 0x200) || (sel == 0x7fd && bk < 0x200);
++                }
++                u32 o = labPa - 0x02000000;
++                if (!take) ;
++                else if (o < 0x400000) NDS.LabProf[o >> 2] += Cycles;
++                else if (labPa - 0x01FF8000 < 0x8000) NDS.LabProf[0x100000 + ((labPa - 0x01FF8000) >> 2)] += Cycles;
++                else NDS.LabProf[0x102000] += Cycles;
++            }
+         }
+ 
+         NDS.ARM9Timestamp += Cycles;
+diff --git a/src/ARM.h b/src/ARM.h
+index 96ed66f..8eb0543 100644
+--- a/src/ARM.h
++++ b/src/ARM.h
+@@ -342,6 +342,24 @@ public:
+     u32 ICacheTags[64*4];
+     u8 ICacheCount[64];
+ 
++    // (lab, LAB_CACHE=1) the ARM946E-S caches' tags only, for timing: 8 KB
++    // instruction (64 sets x 4 ways), 4 KB data (32 sets x 4, write-back where
++    // the PU says so), 32-byte lines, round-robin or random as CP15 says. The
++    // data still comes from memory: no effect on what runs, only on its time.
++    bool LabCache = false;
++    u32 LabICTag[64*4];
++    u8 LabICRR[64];
++    u32 LabDCTag[32*4];
++    u8 LabDCDirty[32*4];
++    u8 LabDCRR[32];
++    u64 LabICMiss = 0, LabDCMiss = 0, LabDCWb = 0;
++    u32 LabPC = 0; // (lab) the instruction running (D-cache miss attribution)
++    int LabLineCost(u32 addr);
++    int LabIC(u32 addr);                    // 0 hit, else the line fill's cycles
++    int LabDC(u32 addr, bool write, int hit); // the access's cycles
++    void LabDCOp(u32 id, u32 val);          // CP15 c7 data cache operations
++    void LabCacheReset();
++
+     u32 PU_CodeCacheable;
+     u32 PU_DataCacheable;
+     u32 PU_DataCacheWrite;
+diff --git a/src/CP15.cpp b/src/CP15.cpp
+index 06ab545..aa72b9d 100644
+--- a/src/CP15.cpp
++++ b/src/CP15.cpp
+@@ -59,6 +59,7 @@ void ARMv5::CP15Reset()
+     memset(ICache, 0, 0x2000);
+     ICacheInvalidateAll();
+     memset(ICacheCount, 0, 64);
++    LabCacheReset();
+ 
+     PU_CodeCacheable = 0;
+     PU_DataCacheable = 0;
+@@ -406,6 +407,7 @@ void ARMv5::ICacheLookup(u32 addr)
+ 
+ void ARMv5::ICacheInvalidateByAddr(u32 addr)
+ {
++    { u32 t = addr & 0xFFFFF800, i = ((addr >> 5) & 0x3F) << 2; for (int k = 0; k < 4; k++) if (LabICTag[i+k] == t) LabICTag[i+k] = 1; }
+     u32 tag = addr & 0xFFFFF800;
+     u32 id = (addr >> 5) & 0x3F;
+ 
+@@ -436,6 +438,92 @@ void ARMv5::ICacheInvalidateAll()
+ {
+     for (int i = 0; i < 64*4; i++)
+         ICacheTags[i] = 1;
++    for (int i = 0; i < 64*4; i++)
++        LabICTag[i] = 1;
++}
++
++void ARMv5::LabCacheReset()
++{
++    static const bool on = getenv("LAB_CACHE") && atoi(getenv("LAB_CACHE"));
++    LabCache = on;
++    for (int i = 0; i < 64*4; i++) LabICTag[i] = 1;
++    for (int i = 0; i < 32*4; i++) { LabDCTag[i] = 1; LabDCDirty[i] = 0; }
++    memset(LabICRR, 0, sizeof(LabICRR));
++    memset(LabDCRR, 0, sizeof(LabDCRR));
++    RNGSeed = 44203; // (the random line replacement's generator: no savestate's either, each load from the same)
++}
++
++int ARMv5::LabLineCost(u32 addr)
++{
++    // a 32-byte line over the bus: one nonsequential 32-bit access, 7 sequential
++    return (NDS.ARM9MemTimings[addr >> 14][2] + NDS.ARM9MemTimings[addr >> 14][3] * 7) << NDS.ARM9ClockShift;
++}
++
++static inline u32 LabIdx(u32 a)
++{
++    u32 o = a - 0x02000000;
++    if (o < 0x400000) return o >> 2;
++    if (a - 0x01FF8000 < 0x8000) return 0x100000 + ((a - 0x01FF8000) >> 2);
++    return 0x102000;
++}
++int ARMv5::LabIC(u32 addr)
++{
++    u32 tag = addr & 0xFFFFF800;
++    u32 set = (addr >> 5) & 0x3F, id = set << 2;
++    if (LabICTag[id] == tag || LabICTag[id+1] == tag || LabICTag[id+2] == tag || LabICTag[id+3] == tag)
++        return 0;
++    u32 w = (CP15Control & (1<<14)) ? (LabICRR[set]++ & 3) : RandomLineIndex();
++    LabICTag[id + w] = tag;
++    LabICMiss++;
++    if (NDS.LabProfI) NDS.LabProfI[LabIdx(addr)]++;
++    return LabLineCost(addr);
++}
++
++int ARMv5::LabDC(u32 addr, bool write, int hit)
++{
++    u8 pu = PU_Map[addr >> 12];
++    u32 tag = addr & 0xFFFFFC00;
++    u32 set = (addr >> 5) & 0x1F, id = set << 2;
++    for (int k = 0; k < 4; k++)
++        if (LabDCTag[id+k] == tag)
++        {
++            if (write && (pu & 0x20)) LabDCDirty[id+k] = 1;
++            return hit; // (a write-through hit goes on to the write buffer: not waited for)
++        }
++    if (write) // no allocation on a write miss: the write buffer takes it
++        return 2 << NDS.ARM9ClockShift;
++    u32 w = (CP15Control & (1<<14)) ? (LabDCRR[set]++ & 3) : RandomLineIndex();
++    int c = LabLineCost(addr);
++    if (LabDCDirty[id+w]) { c += LabLineCost(LabDCTag[id+w]); LabDCWb++; } // the line it evicts, written back first
++    LabDCTag[id+w] = tag;
++    LabDCDirty[id+w] = 0;
++    LabDCMiss++;
++    if (NDS.LabProfD) NDS.LabProfD[LabIdx(LabPC)]++;
++    return c;
++}
++
++void ARMv5::LabDCOp(u32 id, u32 val)
++{
++    // c7,c6,0 invalidate all; c7,c6,1 invalidate line (MVA); c7,c10,1/2 clean line (MVA / set-way);
++    // c7,c14,1/2 clean+invalidate line (MVA / set-way)
++    if (!LabCache) return;
++    int slot = -1;
++    if (id == 0x760) { for (int i = 0; i < 32*4; i++) { LabDCTag[i] = 1; LabDCDirty[i] = 0; } return; }
++    if (id == 0x761 || id == 0x7A1 || id == 0x7E1)
++    {
++        u32 tag = val & 0xFFFFFC00, set = (val >> 5) & 0x1F;
++        for (int k = 0; k < 4; k++) if (LabDCTag[(set<<2)+k] == tag) slot = (set<<2)+k;
++    }
++    else if (id == 0x762 || id == 0x7A2 || id == 0x7E2)
++        slot = (int)(((val >> 5) & 0x1F) << 2 | (val >> 30));
++    if (slot < 0) return;
++    if (id != 0x761 && id != 0x762 && LabDCDirty[slot] && LabDCTag[slot] != 1)
++    {
++        Cycles += LabLineCost(LabDCTag[slot] | ((u32)(slot >> 2) << 5));
++        LabDCWb++;
++    }
++    LabDCDirty[slot] = 0;
++    if (id == 0x761 || id == 0x762 || id == 0x7E1 || id == 0x7E2) LabDCTag[slot] = 1;
+ }
+ 
+ 
+@@ -620,20 +708,30 @@ void ARMv5::CP15Write(u32 id, u32 val)
+ 
+ 
+     case 0x761:
++        LabDCOp(0x761, val);
+         //printf("inval data cache %08X\n", val);
+         return;
+     case 0x762:
++        LabDCOp(0x762, val);
+         //printf("inval data cache SI\n");
+         return;
+ 
+     case 0x7A1:
++        LabDCOp(0x7A1, val);
+         //printf("flush data cache %08X\n", val);
+         return;
+     case 0x7A2:
++        LabDCOp(0x7A2, val);
+         //printf("flush data cache SI\n");
+         return;
+ 
+ 
++    case 0x760:
++    case 0x7E1:
++    case 0x7E2:
++        LabDCOp(id, val);
++        return;
++
+     case 0x910:
+         DTCMSetting = val & 0xFFFFF03E;
+         UpdateDTCMSetting();
+@@ -802,7 +900,7 @@ u32 ARMv5::CodeRead32(u32 addr, bool branch)
+     if (CodeCycles == 0xFF) // cached memory. hax
+     {
+         if (branch || !(addr & 0x1F))
+-            CodeCycles = kCodeCacheTiming;//ICacheLookup(addr);
++            CodeCycles = kCodeCacheTiming + (LabCache ? LabIC(addr) : 0);//ICacheLookup(addr);
+         else
+             CodeCycles = 1;
+ 
+@@ -840,6 +938,7 @@ void ARMv5::DataRead8(u32 addr, u32* val)
+ 
+     *val = BusRead8(addr);
+     DataCycles = MemTimings[addr >> 12][1];
++    if (LabCache && (PU_Map[addr >> 12] & 0x10)) DataCycles = LabDC(addr, false, DataCycles);
+ }
+ 
+ void ARMv5::DataRead16(u32 addr, u32* val)
+@@ -869,6 +968,7 @@ void ARMv5::DataRead16(u32 addr, u32* val)
+ 
+     *val = BusRead16(addr);
+     DataCycles = MemTimings[addr >> 12][1];
++    if (LabCache && (PU_Map[addr >> 12] & 0x10)) DataCycles = LabDC(addr, false, DataCycles);
+ }
+ 
+ void ARMv5::DataRead32(u32 addr, u32* val)
+@@ -898,6 +998,7 @@ void ARMv5::DataRead32(u32 addr, u32* val)
+ 
+     *val = BusRead32(addr);
+     DataCycles = MemTimings[addr >> 12][2];
++    if (LabCache && (PU_Map[addr >> 12] & 0x10)) DataCycles = LabDC(addr, false, DataCycles);
+ }
+ 
+ void ARMv5::DataRead32S(u32 addr, u32* val)
+@@ -918,7 +1019,7 @@ void ARMv5::DataRead32S(u32 addr, u32* val)
+     }
+ 
+     *val = BusRead32(addr);
+-    DataCycles += MemTimings[addr >> 12][3];
++    DataCycles += (LabCache && (PU_Map[addr >> 12] & 0x10)) ? LabDC(addr, false, 1) : MemTimings[addr >> 12][3];
+ }
+ 
+ void ARMv5::DataWrite8(u32 addr, u8 val)
+@@ -947,6 +1048,7 @@ void ARMv5::DataWrite8(u32 addr, u8 val)
+ 
+     BusWrite8(addr, val);
+     DataCycles = MemTimings[addr >> 12][1];
++    if (LabCache && (PU_Map[addr >> 12] & 0x10)) DataCycles = LabDC(addr, true, DataCycles);
+ }
+ 
+ void ARMv5::DataWrite16(u32 addr, u16 val)
+@@ -977,6 +1079,7 @@ void ARMv5::DataWrite16(u32 addr, u16 val)
+ 
+     BusWrite16(addr, val);
+     DataCycles = MemTimings[addr >> 12][1];
++    if (LabCache && (PU_Map[addr >> 12] & 0x10)) DataCycles = LabDC(addr, true, DataCycles);
+ }
+ 
+ void ARMv5::DataWrite32(u32 addr, u32 val)
+@@ -1007,6 +1110,7 @@ void ARMv5::DataWrite32(u32 addr, u32 val)
+ 
+     BusWrite32(addr, val);
+     DataCycles = MemTimings[addr >> 12][2];
++    if (LabCache && (PU_Map[addr >> 12] & 0x10)) DataCycles = LabDC(addr, true, DataCycles);
+ }
+ 
+ void ARMv5::DataWrite32S(u32 addr, u32 val)
+@@ -1030,7 +1134,7 @@ void ARMv5::DataWrite32S(u32 addr, u32 val)
+     }
+ 
+     BusWrite32(addr, val);
+-    DataCycles += MemTimings[addr >> 12][3];
++    DataCycles += (LabCache && (PU_Map[addr >> 12] & 0x10)) ? LabDC(addr, true, 1) : MemTimings[addr >> 12][3];
+ }
+ 
+ void ARMv5::GetCodeMemRegion(u32 addr, MemRegion* region)
+diff --git a/src/GPU2D_Soft.cpp b/src/GPU2D_Soft.cpp
+index 2f8afcb..bced82f 100644
+--- a/src/GPU2D_Soft.cpp
++++ b/src/GPU2D_Soft.cpp
+@@ -105,6 +105,11 @@ u32 SoftRenderer::ColorComposite(int i, u32 val1, u32 val2) const
+ void SoftRenderer::DrawScanline(u32 line, Unit* unit)
+ {
+     CurUnit = unit;
++    if (LabSkip && !(unit->Num == 0 && (unit->CaptureCnt & (1u << 31))))
++    {
++        CurUnit->UpdateMosaicCounters(GPU.VCount);
++        return;
++    }
+ 
+     int stride = GPU.GPU3D.IsRendererAccelerated() ? (256*3 + 1) : 256;
+     u32* dst = &Framebuffer[CurUnit->Num][stride * line];
+@@ -1588,6 +1593,15 @@ void SoftRenderer::InterleaveSprites(u32 prio)
+ void SoftRenderer::DrawSprites(u32 line, Unit* unit)
+ {
+     CurUnit = unit;
++    if (LabSkip && !(unit->Num == 0 && (unit->CaptureCnt & (1u << 31))))
++    {
++        if (line == 0)
++        {
++            CurUnit->OBJMosaicY = 0;
++            CurUnit->OBJMosaicYCount = 0;
++        }
++        return;
++    }
+ 
+     if (line == 0)
+     {
+diff --git a/src/GPU2D_Soft.h b/src/GPU2D_Soft.h
+index 4beaf8f..8de8637 100644
+--- a/src/GPU2D_Soft.h
++++ b/src/GPU2D_Soft.h
+@@ -17,6 +17,7 @@
+ */
+ 
+ #pragma once
++#include <atomic>
+ 
+ #include "GPU2D.h"
+ 
+@@ -36,6 +37,9 @@ public:
+     void DrawScanline(u32 line, Unit* unit) override;
+     void DrawSprites(u32 line, Unit* unit) override;
+     void VBlankEnd(Unit* unitA, Unit* unitB) override;
++    // (Coop Lab) a console nobody watches: no picture composed, unless a display
++    // capture reads it back into VRAM (the game would see it)
++    std::atomic_bool LabSkip{false};
+ private:
+     melonDS::GPU& GPU;
+     alignas(8) u32 BGOBJLine[256*3];
+diff --git a/src/GPU3D_Soft.cpp b/src/GPU3D_Soft.cpp
+index 9f6e2d7..669b423 100644
+--- a/src/GPU3D_Soft.cpp
++++ b/src/GPU3D_Soft.cpp
+@@ -61,9 +61,11 @@ void SoftRenderer::SetupRenderThread(GPU& gpu)
+         Platform::Semaphore_Reset(Sema_RenderStart);
+ 
+         // "Oh, sorry, were you already in the middle of a frame from the last iteration?"
+-        if (RenderThreadRendering)
+-            // "Tell me when you're done, I'll wait here."
+-            Platform::Semaphore_Wait(Sema_RenderDone);
++        // (Coop Lab: VCount144 may already have taken RenderDone while the
++        // flag is still up: wait for the flag, not for a second post.)
++        while (RenderThreadRendering)
++            if (Platform::Semaphore_TryWait(Sema_RenderDone, 1))
++                break;
+ 
+         // "All good? Okay, let me give you your training."
+         // "(Maybe you're still the same thread, but I have to tell you this stuff anyway.)"
+@@ -1748,7 +1750,7 @@ void SoftRenderer::RenderFrame(GPU& gpu)
+     bool textureChanged = gpu.MakeVRAMFlat_TextureCoherent(textureDirty);
+     bool texPalChanged = gpu.MakeVRAMFlat_TexPalCoherent(texPalDirty);
+ 
+-    FrameIdentical = !(textureChanged || texPalChanged) && gpu.GPU3D.RenderFrameIdentical;
++    FrameIdentical = LabSkip || (!(textureChanged || texPalChanged) && gpu.GPU3D.RenderFrameIdentical);
+ 
+     if (RenderThreadRunning.load(std::memory_order_relaxed))
+     {
+diff --git a/src/GPU3D_Soft.h b/src/GPU3D_Soft.h
+index a201c6a..a0d1603 100644
+--- a/src/GPU3D_Soft.h
++++ b/src/GPU3D_Soft.h
+@@ -34,6 +34,8 @@ public:
+     void Reset(GPU& gpu) override;
+ 
+     void SetThreaded(bool threaded, GPU& gpu) noexcept;
++    // Coop Lab: nobody looks at this console: keep the last image, draw nothing
++    std::atomic_bool LabSkip{false};
+     [[nodiscard]] bool IsThreaded() const noexcept { return Threaded; }
+ 
+     void VCount144(GPU& gpu) override;
+diff --git a/src/NDS.h b/src/NDS.h
+index 17e656e..0a2db37 100644
+--- a/src/NDS.h
++++ b/src/NDS.h
+@@ -265,6 +265,12 @@ public: // TODO: Encapsulate the rest of these members
+ 
+     // no need to worry about those overflowing, they can keep going for atleast 4350 years
+     u64 ARM9Timestamp, ARM9Target;
++    u64 LabSysT() const { return SysTimestamp; } // (lab) emulated time since the boot, system clock cycles
++    u32 *LabProfI = nullptr, *LabProfD = nullptr, *LabProfC = nullptr; // (+ callers of LabCallee by return address)
++    u32 LabCallee = 0; // (lab) I-cache misses by fetched word, D-cache misses by the instruction
++    u64 *LabProfAct = nullptr; u32 LabProfActCfg[4] = {}; // (lab) cycles by the actor whose update runs: [0] its pointer's address (DTCM), [1] m_nowLoopProc, [2] gPlayers, [3] the bucket the per-address profile keeps (0: all)
++    u32 *LabProf = nullptr; // (lab) ARM9 cycles by instruction word: main RAM 0x02000000 + 4 MB, then ITCM (32 KB), then the rest
++    u64 LabIdle9 = 0; // (lab) ARM9 time spent halted / in an idle loop: the rest is the game's CPU
+     u64 ARM7Timestamp, ARM7Target;
+     u32 ARM9ClockShift;
+ 
+diff --git a/src/Wifi.cpp b/src/Wifi.cpp
+index a054928..7b0265d 100644
+--- a/src/Wifi.cpp
++++ b/src/Wifi.cpp
+@@ -1693,6 +1693,13 @@ bool Wifi::CheckRX(int type) // 0=regular 1=MP replies 2=MP host frames
+         // timestamp it came with
+         // we also need to determine how far we can run after having received this frame
+ 
++        LabRxN++;
++        if (timestamp < USTimestamp)
++        {
++            LabLateN++;
++            LabLateUs += USTimestamp - timestamp;
++            if (USTimestamp - timestamp > 64) LabLateBigN++;
++        }
+         RXTimestamp = timestamp;
+         if (RXTimestamp < USTimestamp) RXTimestamp = USTimestamp;
+         NextSync = RXTimestamp + (framelen * (txrate==0x14 ? 4:8));
+diff --git a/src/Wifi.h b/src/Wifi.h
+index 70bfa9b..a3bd071 100644
+--- a/src/Wifi.h
++++ b/src/Wifi.h
+@@ -173,6 +173,14 @@ public:
+     const u8* GetMAC() const;
+     const u8* GetBSSID() const;
+ 
++    // (Coop Lab) the emulated wifi clock and MP role, read by the lab's
++    // hardware-time waits (another console's thread: a racy but whole u64 read)
++    u64 LabUS() const { return USTimestamp; }
++    bool LabMPClient() const { return IsMPClient; }
++    bool LabMP() const { return IsMP; }
++    // (lab) MP client frames received, and those that came after their time (late: the sender's thread behind)
++    u64 LabRxN = 0, LabLateN = 0, LabLateBigN = 0, LabLateUs = 0;
++
+ private:
+     melonDS::NDS& NDS;
+     u8 RAM[0x2000];
+diff --git a/src/net/LocalMP.cpp b/src/net/LocalMP.cpp
+index 2707db7..7f416c5 100644
+--- a/src/net/LocalMP.cpp
++++ b/src/net/LocalMP.cpp
+@@ -69,6 +69,43 @@ void LocalMP::Begin(int inst)
+     Semaphore_Reset(SemPool[inst]);
+     Semaphore_Reset(SemPool[16 + inst]);
+     MPStatus.ConnectedBitmask |= (1 << inst);
++    {
++        u64 t = 0;
++        if (LabNow) LabNow(inst, &t);
++        LabBeginT[inst] = t; // (lab: what was sent before is not for this radio)
++    }
++    Mutex_Unlock(MPQueueLock);
++}
++
++void LocalMP::LabFlush(int inst) noexcept
++{
++    Mutex_Lock(MPQueueLock);
++    for (int i = 0; i < 16; i++)
++    {
++        if (inst >= 0 && i != inst) continue;
++        PacketReadOffset[i] = MPStatus.PacketWriteOffset;
++        ReplyReadOffset[i] = MPStatus.ReplyWriteOffset;
++        Semaphore_Reset(SemPool[i]);
++        Semaphore_Reset(SemPool[16 + i]);
++        LabQ[i].clear();
++        LabSeen[i] = 0;
++        LabCmdTs[i] = 0;
++        LabHostOf[i] = -1;
++    }
++    if (inst < 0)
++    {
++        // a state loaded on every console: each one's radio as the state has it, on (a new
++        // lab process had not started them: Begin comes from the game's power-on, long past)
++        u16 m = 0;
++        for (int k = 0; k < 16; k++)
++        {
++            u64 t;
++            if (LabNow && LabNow(k, &t)) { m |= (u16)(1 << k); LabBeginT[k] = t; }
++        }
++        if (LabNow) MPStatus.ConnectedBitmask = m;
++        MPStatus.MPReplyBitmask = 0;
++    }
++    else MPStatus.ConnectedBitmask &= ~(1 << inst); // (its radio off until the game starts it again: Begin)
+     Mutex_Unlock(MPQueueLock);
+ }
+ 
+@@ -149,6 +186,19 @@ void LocalMP::FIFOWrite(int inst, int fifo, void* buf, int len) noexcept
+     else           MPStatus.ReplyWriteOffset = offset;
+ }
+ 
++bool LocalMP::LabLose(int inst, int sender, u64 ts) noexcept
++{
++    u32 ppm = LabLossPpm.load(std::memory_order_relaxed);
++    if (ppm == 0) return false;
++    u64 z = LabLossSeed.load(std::memory_order_relaxed) ^ (ts * 0x9E3779B97F4A7C15ull) ^ ((u64)inst << 56) ^ ((u64)sender << 48);
++    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
++    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
++    z ^= z >> 31;
++    if (z % 1000000 >= ppm) return false;
++    LabLost++;
++    return true;
++}
++
+ int LocalMP::SendPacketGeneric(int inst, u32 type, u8* packet, int len, u64 timestamp) noexcept
+ {
+     if (len > kMaxFrameSize)
+@@ -172,9 +222,35 @@ int LocalMP::SendPacketGeneric(int inst, u32 type, u8* packet, int len, u64 time
+ 
+     type &= 0xFFFF;
+     int nfifo = (type == 2) ? 1 : 0;
+-    FIFOWrite(inst, nfifo, &pktheader, sizeof(pktheader));
+-    if (len)
+-        FIFOWrite(inst, nfifo, packet, len);
++    bool gated = nfifo == 0 && LabGate && LabNow;
++    if (gated)
++    {
++        // (lab) every other console's own list, by emulated send time; none of the FIFO
++        // (its read offset jumps at power-on, by the wall clock: frames sent before it in
++        // wall time but after it in emulated time were lost)
++        u64 lt = 0;
++        LabNow(inst, &lt);
++        for (int k = 0; k < 16; k++)
++        {
++            u64 u;
++            if (k == inst || !LabNow(k, &u)) continue;
++            auto &q = LabQ[k];
++            if (q.size() >= 512) q.erase(q.begin());
++            q.push_back({lt, (u32)inst, pktheader.Type, timestamp, std::vector<u8>(packet, packet + len)});
++        }
++        mask = 0xFFFF;
++    }
++    else
++    {
++        FIFOWrite(inst, nfifo, &pktheader, sizeof(pktheader));
++        if (nfifo == 0)
++        {
++            u64 lt = 0;
++            FIFOWrite(inst, 0, &lt, 8);
++        }
++        if (len)
++            FIFOWrite(inst, nfifo, packet, len);
++    }
+ 
+     if (type == 1)
+     {
+@@ -194,13 +270,15 @@ int LocalMP::SendPacketGeneric(int inst, u32 type, u8* packet, int len, u64 time
+ 
+     if (type == 2)
+     {
+-        Semaphore_Post(SemPool[16 +  MPStatus.MPHostinst]);
++        int h = LabHostOf[inst & 15];
++        Semaphore_Post(SemPool[16 + (h >= 0 ? h : MPStatus.MPHostinst)]);
+     }
+     else
+     {
+         for (int i = 0; i < 16; i++)
+         {
+-            if (mask & (1<<i))
++            u64 u;
++            if ((mask & (1<<i)) && (mask != 0xFFFF || (i != inst && LabNow(i, &u))))
+                 Semaphore_Post(SemPool[i]);
+         }
+     }
+@@ -208,12 +286,138 @@ int LocalMP::SendPacketGeneric(int inst, u32 type, u8* packet, int len, u64 time
+     return len;
+ }
+ 
++// (lab) every frame waiting in the queue taken into this receiver's own list
++void LocalMP::LabDrain(int inst) noexcept
++{
++    while (Semaphore_TryWait(SemPool[inst], 0)) {}
++    // (power-on: frames sent before it in emulated time never reach a radio that was off)
++    u64 b = LabBeginT[inst];
++    auto &q = LabQ[inst];
++    for (size_t i = 0; i < q.size();)
++        if (q[i].t < b) q.erase(q.begin() + i);
++        else i++;
++}
++void LocalMP::LabDrainFIFO(int inst) noexcept
++{
++    while (Semaphore_TryWait(SemPool[inst], 0))
++    {
++        Mutex_Lock(MPQueueLock);
++        MPPacketHeader h = {};
++        FIFORead(inst, 0, &h, sizeof(h));
++        u64 lt = 0;
++        FIFORead(inst, 0, &lt, 8);
++        if (h.Magic != 0x4946494E)
++        {
++            Log(LogLevel::Warn, "PACKET FIFO OVERFLOW\n");
++            PacketReadOffset[inst] = MPStatus.PacketWriteOffset;
++            Semaphore_Reset(SemPool[inst]);
++            Mutex_Unlock(MPQueueLock);
++            return;
++        }
++        if (h.SenderID == (u32)inst)
++        {
++            PacketReadOffset[inst] += h.Length;
++            if (PacketReadOffset[inst] >= kPacketQueueSize)
++                PacketReadOffset[inst] -= kPacketQueueSize;
++            Mutex_Unlock(MPQueueLock);
++            continue;
++        }
++        LabPend p{lt, h.SenderID, h.Type, h.Timestamp, std::vector<u8>(h.Length)};
++        if (h.Length) FIFORead(inst, 0, p.data.data(), h.Length);
++        Mutex_Unlock(MPQueueLock);
++        if (LabQ[inst].size() < 256) LabQ[inst].push_back(std::move(p));
++    }
++}
++int LocalMP::LabPick(int inst) noexcept
++{
++    int b = -1;
++    auto &q = LabQ[inst];
++    for (int i = 0; i < (int)q.size(); i++)
++        if (b < 0 || q[i].t < q[b].t || (q[i].t == q[b].t && q[i].sender < q[b].sender)) b = i;
++    return b;
++}
++bool LocalMP::LabAllPast(int inst, u64 t) noexcept
++{
++    for (int k = 0; k < 16; k++)
++    {
++        u64 u;
++        if (k != inst && LabNow(k, &u) && u < t && !LabSynced(inst, k)) return false; // (an MP partner's frames go by its timestamps)
++    }
++    return true;
++}
++int LocalMP::LabRecv(int inst, u8* packet, bool block, u64* timestamp) noexcept
++{
++    const u64 L = LabLatency.load(std::memory_order_relaxed);
++    for (;;)
++    {
++        Mutex_Lock(MPQueueLock);
++        LabDrain(inst);
++        u64 now = 0;
++        LabNow(inst, &now);
++        int b = LabPick(inst);
++        Mutex_Unlock(MPQueueLock);
++        bool unsynced = false; // (a console outside our MP exchange: its frames come by emulated time)
++        for (int k = 0; k < 16 && !unsynced; k++)
++        {
++            u64 u;
++            if (k != inst && LabNow(k, &u) && !LabSynced(inst, k)) unsynced = true;
++        }
++        if (b >= 0)
++        {
++            Mutex_Lock(MPQueueLock);
++            u64 pt = LabQ[inst][b].t;
++            u32 ps = LabQ[inst][b].sender;
++            Mutex_Unlock(MPQueueLock);
++            u64 J = LabJitter.load(std::memory_order_relaxed), jt = 0;
++            if (J)
++            {
++                u64 z = pt * 0x9E3779B97F4A7C15ull ^ ((u64)ps << 56 | (u64)inst << 48);
++                z ^= z >> 31; z *= 0xBF58476D1CE4E5B9ull; z ^= z >> 29;
++                jt = z % (J + 1);
++            }
++            bool due = LabSynced(inst, (int)ps) || pt + L + jt <= now;
++            if (due && (!unsynced || LabAllPast(inst, pt + 1)))
++            {
++                Mutex_Lock(MPQueueLock);
++                b = LabPick(inst); // (all frames older than p are in: the oldest now)
++                LabPend q = std::move(LabQ[inst][b]);
++                LabQ[inst].erase(LabQ[inst].begin() + b);
++                Mutex_Unlock(MPQueueLock);
++                if (LabLose(inst, (int)q.sender, q.ts)) continue;
++                if (q.data.size()) memcpy(packet, q.data.data(), q.data.size());
++                if (q.type == 1) { LastHostID = (int)q.sender; LabHostOf[inst & 15] = (int)q.sender; }
++                if (timestamp) *timestamp = q.ts;
++                return (int)q.data.size();
++            }
++            if (due) { if (LabStall(inst)) continue; }
++        }
++        // nothing due: "none" holds only once every other console is past now - L
++        if (unsynced && now > L && !LabAllPast(inst, now - L))
++        {
++            if (LabStall(inst)) continue;
++            return 0;
++        }
++        if (!block) return 0;
++        if (!Semaphore_TryWait(SemPool[inst], RecvTimeout))
++        {
++            if (LabWaitMore && LabWaitMore(inst, 0, LabHostOf[inst & 15] >= 0 ? LabHostOf[inst & 15].load() : MPStatus.MPHostinst, 0))
++                continue;
++            return 0;
++        }
++        Semaphore_Post(SemPool[inst]); // (LabDrain takes it)
++    }
++}
++
+ int LocalMP::RecvPacketGeneric(int inst, u8* packet, bool block, u64* timestamp) noexcept
+ {
++    if (LabGate && LabNow && LabSynced && LabStall)
++        return LabRecv(inst, packet, block, timestamp);
+     for (;;)
+     {
+         if (!Semaphore_TryWait(SemPool[inst], block ? RecvTimeout : 0))
+         {
++            if (block && LabWaitMore && LabWaitMore(inst, 0, LabHostOf[inst & 15] >= 0 ? LabHostOf[inst & 15].load() : MPStatus.MPHostinst, 0))
++                continue;
+             return 0;
+         }
+ 
+@@ -221,6 +425,8 @@ int LocalMP::RecvPacketGeneric(int inst, u8* packet, bool block, u64* timestamp)
+ 
+         MPPacketHeader pktheader = {};
+         FIFORead(inst, 0, &pktheader, sizeof(pktheader));
++        u64 labt;
++        FIFORead(inst, 0, &labt, 8);
+ 
+         if (pktheader.Magic != 0x4946494E)
+         {
+@@ -252,6 +458,14 @@ int LocalMP::RecvPacketGeneric(int inst, u8* packet, bool block, u64* timestamp)
+ 
+         if (timestamp) *timestamp = pktheader.Timestamp;
+         Mutex_Unlock(MPQueueLock);
++        if ((pktheader.Type & 0xFFFF) == 1)
++        {
++            LabHostOf[inst & 15] = (int)pktheader.SenderID;
++            if (pktheader.Timestamp > LabSeen[inst])
++                LabSeen[inst] = pktheader.Timestamp;
++        }
++        if (LabLose(inst, pktheader.SenderID, pktheader.Timestamp))
++            continue; // (lost on the air)
+         return pktheader.Length;
+     }
+ }
+@@ -268,6 +482,7 @@ int LocalMP::RecvPacket(int inst, u8* packet, u64* timestamp)
+ 
+ int LocalMP::SendCmd(int inst, u8* packet, int len, u64 timestamp)
+ {
++    LabCmdTs[inst & 15] = timestamp;
+     return SendPacketGeneric(inst, 1, packet, len, timestamp);
+ }
+ 
+@@ -312,7 +527,11 @@ u16 LocalMP::RecvReplies(int inst, u8* packets, u64 timestamp, u16 aidmask)
+     {
+         if (!Semaphore_TryWait(SemPool[16+inst], RecvTimeout))
+         {
++            if (LabWaitMore && LabWaitMore(inst, 1, -1, timestamp))
++                continue;
+             // no more replies available
++            LabReplyN++;
++            if ((ret & aidmask) != aidmask) LabReplyMiss++;
+             return ret;
+         }
+ 
+@@ -342,6 +561,16 @@ u16 LocalMP::RecvReplies(int inst, u8* packets, u64 timestamp, u16 aidmask)
+             continue;
+         }
+ 
++        if (LabLose(inst, pktheader.SenderID, pktheader.Timestamp))
++        {
++            // lost on the air: skipped
++            ReplyReadOffset[inst] += pktheader.Length;
++            if (ReplyReadOffset[inst] >= kReplyQueueSize)
++                ReplyReadOffset[inst] -= kReplyQueueSize;
++            Mutex_Unlock(MPQueueLock);
++            continue;
++        }
++
+         if (pktheader.Length)
+         {
+             u32 aid = (pktheader.Type >> 16);
+@@ -356,6 +585,7 @@ u16 LocalMP::RecvReplies(int inst, u8* packets, u64 timestamp, u16 aidmask)
+             // all the clients have sent their reply
+ 
+             Mutex_Unlock(MPQueueLock);
++            LabReplyN++;
+             return ret;
+         }
+ 
+diff --git a/src/net/LocalMP.h b/src/net/LocalMP.h
+index 4e72da7..6395e29 100644
+--- a/src/net/LocalMP.h
++++ b/src/net/LocalMP.h
+@@ -19,6 +19,8 @@
+ #ifndef LOCALMP_H
+ #define LOCALMP_H
+ 
++#include <atomic>
++#include <vector>
+ #include "types.h"
+ #include "Platform.h"
+ #include "MPInterface.h"
+@@ -60,6 +62,38 @@ public:
+     int SendAck(int inst, u8* data, int len, u64 timestamp);
+     int RecvHostPacket(int inst, u8* data, u64* timestamp);
+     u16 RecvReplies(int inst, u8* data, u64 timestamp, u16 aidmask);
++    // (Coop Lab) after a wait of RecvTimeout ms for nothing: true waits again.
++    // kind 0: a client for its host's frame (other: the host); 1: a host for
++    // its clients' replies to its frame of emulated time ts
++    bool (*LabWaitMore)(int inst, int kind, int other, u64 ts) = nullptr;
++    // (lab) radio loss: a packet's receiver drops it with this chance (ppm), from a hash of
++    // (seed, receiver, sender, its timestamp): the same packets lost on every run
++    std::atomic<u32> LabLossPpm{0};
++    std::atomic<u64> LabLossSeed{0x5eed};
++    std::atomic<u64> LabLost{0};
++    bool LabLose(int inst, int sender, u64 ts) noexcept;
++    // (lab) emulated-time delivery of the frames sent outside an MP exchange (the lobby's
++    // beacons, auth, association: each console's own clock): a frame stamped with its
++    // sender's emulated time (LabNow, system cycles since the boot) is delivered once the
++    // receiver's time is LabLatency past it, oldest first, and only when every other
++    // console is past that point too (none can still send an older one): the same frames
++    // at the same emulated times on every run, whatever the PC does. nullptr: off.
++    // LabNow(k, &t): false when k does not run. LabSynced(a, b): both in an MP exchange
++    // (their frames go by melonDS's own timestamps). LabStall(): one wait step, false
++    // when the wait went on too long (a console stopped).
++    bool (*LabNow)(int inst, u64 *t) = nullptr;
++    bool (*LabSynced)(int a, int b) = nullptr;
++    bool (*LabStall)(int inst) = nullptr;
++    std::atomic<u64> LabLatency{134056}; // 4 ms
++    std::atomic<int> LabHostOf[16] {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}; // (lab) the host whose CMD this console took last: its replies' (two MP games at once: a console reset hosts its own)
++    std::atomic<u64> LabCmdTs[16] {}; // (lab) this host's last CMD frame's timestamp
++    std::atomic<u64> LabSeen[16] {}; // (lab) the latest host frame's timestamp this console took, or lost on the air
++    std::atomic<u64> LabJitter{0}; // (lab) up to this much more per frame, from its sender and time: the same every run, order kept
++    std::atomic<bool> LabGate{false};
++    std::atomic<u64> LabReplyMiss{0}, LabReplyN{0}; // (lab) MP exchanges whose replies did not all come
++    // (lab) a savestate loaded on every console: what the queues held came from the run before
++    // (its last frames), not from the state; each load starts from the same empty air
++    void LabFlush(int inst = -1) noexcept; // (-1: every console; one: its own queues, a console reset)
+ 
+ private:
+     void FIFORead(int inst, int fifo, void* buf, int len) noexcept;
+@@ -74,6 +108,14 @@ private:
+     u32 PacketReadOffset[16] {};
+     u32 ReplyReadOffset[16] {};
+ 
++    struct LabPend { u64 t; u32 sender, type; u64 ts; std::vector<u8> data; };
++    std::vector<LabPend> LabQ[16];
++    void LabDrain(int inst) noexcept;
++    void LabDrainFIFO(int inst) noexcept;
++    u64 LabBeginT[16] {};
++    int LabPick(int inst) noexcept;
++    bool LabAllPast(int inst, u64 t) noexcept;
++    int LabRecv(int inst, u8* packet, bool block, u64* timestamp) noexcept;
+     int LastHostID = -1;
+     Platform::Semaphore* SemPool[32] {};
+ };

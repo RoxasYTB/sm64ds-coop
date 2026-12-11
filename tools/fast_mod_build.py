@@ -321,6 +321,8 @@ def main():
     if RELOC:
         fix_boot_words()
 
+    stage_rom_files()
+
     print("[4/4] dsd rom build...")
     run([str(DSD), "rom", "build", "--config", str(BUILD / "build" / "rom_config.yaml"),
          "--rom", str(ROM_OUT)], "dsd rom build")
@@ -341,8 +343,8 @@ ITCM_END = 0x02000000
 ITCM_SLACK = 0x200  # OSi_ExceptionHandler's stack grows down from 0x02000000
 ITCM_OBJS = (
     # small math, called by most actors every frame
-    "Vec3_Dist.o", "Vec3_HorzLen.o", "Vec3_HorzDist.o", "Vec3_HorzAngle.o", "Vec3_VertAngle.o",
-    "Vec3_Sub.o", "Vec3_Add.o", "Vec3_RotateYAndTranslate.o", "cstd_sqrt.o", "cstd_atan2.o",
+    "Vec3_Dist.o", "Vec3_HorzDist.o",
+    "Vec3_Sub.o", "Vec3_RotateYAndTranslate.o", "cstd_sqrt.o",
     "IRQ3.o",
     # per-actor view test (BeforeBehavior/Coop_NsCull, shadows) and matrices
     "d_clipper.o", "FX_mtx43.o",
@@ -350,15 +352,30 @@ ITCM_OBJS = (
     # turn, model matrices, FX_Div & co: atan2 above calls FX_Div), the per-bone
     # matrix loads of the model draw, the BCA channel sampling (every bone of every
     # animated model, at Behavior and again at Render)
-    "ApproachAngle.o", "Matrix4x3.o", "FX_cp.o",
-    "GX_g3imm.o", "GX_SendFifo48B.o", "func_020458a8.o", "func_0204547c.o",
+    "FX_cp.o",
+    "GX_g3imm.o", "GX_SendFifo48B.o", "func_0204547c.o",
+    # (2026-12-10: ApproachAngle, Matrix4x3, atan2, OS_Message and the small Vec3/angle
+    # helpers went back to main RAM: least I-cache misses per byte in a 4P session; their
+    # room went to the moving-mesh collision, the ground-probe memo, shadows, bones)
+    # in the room the soft-float eviction gives (ITCM_EVICT): the static objects with the
+    # most I-cache misses per byte in a 4-player session (lab LAB_CACHE profile, line
+    # fills by code word): collision checkers, the memory copies, small helpers
+    "d_bg_ch.o", "d_bg_ch_lin.o", "d_m3d_g_sph.o", "d_bg_ch_gnd.o", "DecIfAbove0_Byte.o",
+    "DecIfAbove0_Short.o", "GetLevelPart.o", "SublevelToLevel.o", "CP_Context.o",
+    "MI_Memory.o", "CP15.o",
 )
 # Retail ITCM objects sent to main RAM (final link only; the reference link keeps
 # them in place): the soft-double routines, called by printf's %f (float2str,
 # __num2dec, frexp, ldexp) and nothing per frame; no overlay calls them. Everything
 # after them in ITCM moves down: fix_boot_words patches _start's raw IRQ handler
 # address and CARDi_IsInTcm's ITCM start (&func_01ff8000, _dadd's alias).
-ITCM_EVICT = ("_dadd.o", "_ll_ufrom_d.o", "_dmul.o", "_dsub.o")
+ITCM_EVICT = ("_dadd.o", "_ll_ufrom_d.o", "_dmul.o", "_dsub.o",
+              # the soft-float / 64-bit division runtime and the soft-double blob: cold in
+              # every level (lab LAB_CACHE profile: < 0.01 % of the DS's time together),
+              # their 6.9 KB of ITCM is worth more to the per-actor code (ITCM_OBJS)
+              "_fadd.o", "func_01ff97d8.o", "_ffix.o", "_ffltu.o", "_fflt.o", "_fsub.o",
+              "_ll_udiv.o", "_ull_mod.o", "_ll_sdiv.o", "_u32_div_f.o", "_fp_init.o")
+              # (_s32_div_f.o stays: __aeabi_idiv, hot; heat tools miss it under that alias)
 _PIN_BACK = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. - 0x[0-9a-fA-F]+;$")
 _PIN_FWD = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. \+ 0x[0-9a-fA-F]+;$")
 
@@ -415,9 +432,137 @@ def itcm_final(lcf_text):
     return t
 
 
-def extra_objects():
-    """mods/extra/*.o: new code with no retail slot (native sync...)."""
-    return sorted((BUILD / "mods" / "extra").glob("*.o"))
+def stage_rom_files():
+    """config/coop-rom-blank.txt: the ROM's files tree as hard links, with those
+    files emptied (a NARC: an empty archive), and rom_config.yaml pointed at it."""
+    import pathlib, shutil, struct
+    root = pathlib.Path(__file__).resolve().parent.parent
+    lst = root / "config" / "coop-rom-blank.txt"
+    if not lst.is_file():
+        return
+    names = [l.split("#", 1)[0].strip() for l in lst.read_text(encoding="utf-8").splitlines()]
+    names = [n for n in names if n]
+    src = root / "extracted" / "dsd" / "files"
+    dst = BUILD / "romfiles"
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, copy_function=os.link)
+    # (no files; the name table: the root directory, its empty listing)
+    narc = (b"NARC" + struct.pack("<HHIHH", 0xFFFE, 0x0100, 16 + 12 + 20 + 8, 16, 3)
+            + b"BTAF" + struct.pack("<IHH", 12, 0, 0)
+            + b"BTNF" + struct.pack("<IIHH", 20, 8, 0, 1) + b"\0\0\0\0"
+            + b"GMIF" + struct.pack("<I", 8))
+    assert len(narc) == 56
+    freed = 0
+    for n in names:
+        f = dst / n
+        if not f.is_file():
+            sys.exit(f"!! rom blank: {n} not in the ROM's files")
+        freed += f.stat().st_size
+        f.unlink()  # (a hard link: the extracted original stays)
+        f.write_bytes(narc if n.lower().endswith(".narc") else b"")
+    cfg = BUILD / "build" / "rom_config.yaml"
+    t = cfg.read_text(encoding="utf-8")
+    t2 = _re_mod.sub(r"^files_dir: .*$", "files_dir: ../romfiles", t, count=1, flags=_re_mod.M)
+    assert t2 != t or "files_dir: ../romfiles" in t, "rom_config.yaml: files_dir"
+    cfg.write_text(t2, encoding="utf-8")
+    print(f"      rom: {len(names)} file(s) emptied ({freed:,} bytes)")
+
+
+def drop_config():
+    """config/coop-drop.txt: (objects to leave out, objects whose trailing hole goes)."""
+    import pathlib
+    f = pathlib.Path(__file__).resolve().parent.parent / "config" / "coop-drop.txt"
+    objs, holes = set(), set()
+    if f.is_file():
+        for l in f.read_text(encoding="utf-8").splitlines():
+            l = l.split("#", 1)[0].strip()
+            if l.startswith("hole "):
+                holes.add(l[5:].strip())
+            elif l and not l.startswith("final "):
+                objs.add(l)
+    return objs, holes
+
+
+def final_only():
+    """config/coop-drop.txt `final X.o`: a mods/extra object of the final link
+    only (it stands in for dropped retail code under the same names, which the
+    reference links still hold)."""
+    import pathlib
+    f = pathlib.Path(__file__).resolve().parent.parent / "config" / "coop-drop.txt"
+    out = set()
+    if f.is_file():
+        for l in f.read_text(encoding="utf-8").splitlines():
+            l = l.split("#", 1)[0].split()
+            if len(l) == 2 and l[0] == "final":
+                out.add(l[1])
+    return out
+
+
+
+def drop_final(lcf_text):
+    """Final link only: the dropped objects' sections (with the backward pins
+    after each: their own labels) and the holes' forward pins + reservation."""
+    import re as _re
+    objs, holes = drop_config()
+    if not objs and not holes:
+        return lcf_text
+    lines = lcf_text.split("\n")
+    out, i, n_sec, n_hole, freed = [], 0, 0, 0, 0
+    sec_re = _re.compile(r"^        ([\w.$@-]+\.o)\((\.[\w.]+)\)$")
+    res_re = _re.compile(r"^        \. = \. \+ (0x[0-9a-fA-F]+|\d+);$")
+    while i < len(lines):
+        l = lines[i]
+        m = sec_re.match(l)
+        if m and m[1] in objs:
+            i += 1
+            while i < len(lines) and _PIN_BACK.match(lines[i]):
+                i += 1
+            if i < len(lines) and _PIN_FWD.match(lines[i]):
+                sys.exit(f"!! drop: {m[1]}({m[2]}) is followed by a forward pin ({lines[i].strip()})")
+            n_sec += 1
+            continue
+        out.append(l)
+        i += 1
+        if m and m[1] in holes and m[2] == ".text":
+            while i < len(lines) and _PIN_BACK.match(lines[i]):
+                out.append(lines[i]); i += 1
+            j = i
+            while j < len(lines) and _PIN_FWD.match(lines[j]) and not res_re.match(lines[j]):
+                j += 1
+            r = res_re.match(lines[j]) if j < len(lines) else None
+            if not r:
+                sys.exit(f"!! drop: no reservation after {m[1]}(.text)'s forward pins")
+            freed += int(r[1], 0)
+            i = j + 1
+            n_hole += 1
+    found = {sec_re.match(l)[1] for l in lines if sec_re.match(l)}
+    missing = (objs | holes) - found
+    if missing:
+        sys.exit(f"!! drop: not in the lcf: {sorted(missing)}")
+    print(f"      drop: {n_sec} section(s) of {len(objs)} object(s), {n_hole} hole(s) ({freed} bytes)")
+    return "\n".join(out)
+
+
+def final_objects():
+    """objects.txt without the dropped objects (the relocatable links)."""
+    objs, _ = drop_config()
+    src = BUILD / "objects.txt"
+    if not objs:
+        return src
+    import pathlib
+    keep = [l for l in src.read_text(encoding="utf-8").splitlines() if pathlib.PurePath(l.strip()).name not in objs]
+    keep += [str(o) for o in extra_objects(final=True) if o.name in final_only()]
+    dst = BUILD / "objects_final.txt"
+    dst.write_text("\n".join(keep) + "\n", encoding="utf-8")
+    return dst
+
+
+def extra_objects(final=False):
+    """mods/extra/*.o: new code with no retail slot (native sync...); the
+    final-only ones (final_only) with final=True."""
+    fo = set() if final else final_only()
+    return sorted(o for o in (BUILD / "mods" / "extra").glob("*.o") if o.name not in fo)
 
 
 def add_extra_objects():
@@ -445,7 +590,7 @@ def coopx_final(lcf_text):
     import re as _re
     if "COOPX" not in lcf_text:
         return lcf_text
-    names = [o.name for o in extra_objects()]
+    names = [o.name for o in extra_objects(final=True)]
     lcf_text = lcf_text.replace("    COOPX : ORIGIN = 0x02800000 > build/coopx.bin\n", "")
     lcf_text = _re.sub(r"    \.coopx : \{.*?\} > COOPX\n\n", "", lcf_text, count=1, flags=_re.S)
     def ins(marker, secs):
@@ -516,7 +661,6 @@ def full_padded_link(ldflags):
         "_ZN8LevelRngD1Ev": 0x0201973c,
         "data_020a0f9d": 0x020a0f9d,
         "data_020a0fbe": 0x020a0fbe,
-        "data_020a15e4": 0x020a15e4,
         "data_020a2400": 0x020a2400,
         "data_020a2404": 0x020a2404,
         "data_020a2408": 0x020a2408,
@@ -561,9 +705,9 @@ def relocatable_link(ldflags):
             (BUILD / "arm9.lcf").write_text(t, encoding="utf-8")
         if os.environ.get("COOP_THUMB") == "1":
             swap_thumb_objects()
-        (BUILD / "arm9.lcf").write_text(itcm_final(coopx_final((BUILD / "arm9.lcf").read_text(encoding="utf-8"))), encoding="utf-8")
+        (BUILD / "arm9.lcf").write_text(drop_final(itcm_final(coopx_final((BUILD / "arm9.lcf").read_text(encoding="utf-8")))), encoding="utf-8")
         print(f"      reloc: {n} pin(s) made relative, mod padding dropped, other padding kept as relative reservations")
-        run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
+        run([*launcher(), str(LD), *ldflags, f"@{final_objects()}",
              str(BUILD / "arm9.lcf"), "-o", str(BUILD / "final_link.o")], "mwldarm (relocatable)")
         uniform_overlay_shift(ldflags)
 
@@ -607,7 +751,7 @@ def uniform_overlay_shift(ldflags):
     t = _re.sub(r"^(    (OV\d{3}) : ORIGIN = )AFTER\([^)]*\)",
                 lambda m: f"{m[1]}0x{retail[m[2]] + d:08x}", t, flags=_re.M)
     lcf.write_text(t, encoding="utf-8")
-    run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
+    run([*launcher(), str(LD), *ldflags, f"@{final_objects()}",
          str(lcf), "-o", str(BUILD / "final_link.o")], "mwldarm (uniform overlay shift)")
     # an overlay that grew must not run into the ones placed after it
     from elftools.elf.elffile import ELFFile

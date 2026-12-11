@@ -1,0 +1,2782 @@
+{
+"1": {
+"sites": [
+{
+"at": "mods/wbt_context.cpp:256",
+"fn": "Coop_ObjEv",
+"args": [
+"kind",
+"owner->mDeathTableID",
+"owner->actorID"
+],
+"note": ""
+}
+]
+},
+"2": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:2738",
+"fn": "Coop_SyncEnemies",
+"args": [
+"0xff",
+"ev & 0xfff",
+"-1"
+],
+"note": ""
+},
+{
+"at": "mods/unit0203d7b8.cpp:2746",
+"fn": "Coop_SyncEnemies",
+"args": [
+"(ev >> 12) & 7",
+"ev & 0xfff",
+"sy->dlast[2]"
+],
+"note": ""
+}
+]
+},
+"3": {
+"sites": [
+{
+"at": "mods/wbt_context.cpp:384",
+"fn": "Coop_NoteGone",
+"args": [
+"1",
+"a->mDeathTableID",
+"a->actorID"
+],
+"note": ""
+},
+{
+"at": "mods/wbt_context.cpp:387",
+"fn": "Coop_NoteGone",
+"args": [
+"0",
+"a->mDeathTableID",
+"a->actorID"
+],
+"note": ""
+}
+]
+},
+"4": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:2813",
+"fn": "Coop_ApplyDeath",
+"args": [
+"Coop_IsBg(a)",
+"id",
+"a->actorID"
+],
+"note": ""
+}
+]
+},
+"5": {
+"sites": [
+{
+"at": "mods/wbt_context.cpp:168",
+"fn": "Coop_NewId",
+"args": [
+"n",
+"id",
+"a->actorID"
+],
+"note": ""
+}
+]
+},
+"6": {
+"sites": [
+{
+"at": "mods/wbt_context.cpp:209",
+"fn": "Coop_ApplySpawn",
+"args": [
+"q->parent == -1",
+"q->id",
+"q->actorID"
+],
+"note": ""
+}
+]
+},
+"7": {
+"sites": [
+{
+"at": "mods/wbt_context.cpp:320",
+"fn": "Coop_SkipActorBody",
+"args": [
+"0",
+"a->mDeathTableID",
+"a->actorID"
+],
+"note": "the host keeps the list of what exists: gone there, gone here"
+}
+]
+},
+"9": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:2945",
+"fn": "Coop_SyncWorld",
+"args": [
+"0",
+"rt->pendId[i]",
+"o->actorID"
+],
+"note": ""
+}
+]
+},
+"11": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1434",
+"fn": "Coop_PerfFrame",
+"args": [
+"sPfShow[3]",
+"sPfShow[7]",
+"(int)(sPfNs / (COOP_PF_WIN * 17))"
+],
+"note": "worst wait %, lost in the level, co-op step (tenths of %)"
+}
+],
+"fields": "pire-attente% perdus-niveau pas-coop",
+"doc": "Pas coop en dixièmes de %."
+},
+"12": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:2869",
+"fn": "Coop_SyncWorld",
+"args": [
+"k",
+"dx",
+"dz"
+],
+"note": ""
+}
+]
+},
+"13": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:2925",
+"fn": "Coop_SyncWorld",
+"args": [
+"lv",
+"(int)(Memory::rootHeapPtr->VMaxAllocatableSize() >> 10)",
+"(int)(Memory::rootHeapPtr->VMemoryLeft() >> 10)"
+],
+"note": ""
+}
+]
+},
+"14": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:1735",
+"fn": "Coop_Tick",
+"args": [
+"sy->profSlow",
+"(int)(sy->prof[0] >> 8)",
+"sy->profMax"
+],
+"note": ""
+}
+]
+},
+"15": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:1736",
+"fn": "Coop_Tick",
+"args": [
+"0",
+"(int)(sy->prof[1] >> 8)",
+"(int)(sy->prof[2] >> 8)"
+],
+"note": ""
+}
+]
+},
+"16": {
+"sites": [
+{
+"at": "mods/unit0203d7b8.cpp:1737",
+"fn": "Coop_Tick",
+"args": [
+"0",
+"(int)(sy->prof[3] >> 8)",
+"0"
+],
+"note": ""
+}
+]
+},
+"17": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1432",
+"fn": "Coop_PerfFrame",
+"args": [
+"sPfShow[0]",
+"sPfShow[1]",
+"sPfShow[2]"
+],
+"note": "vblanks lost, worst frame, mean wait %"
+}
+],
+"fields": "perdus pire attente%",
+"doc": "Toutes les 64 images : vblanks perdus, pire image (vblanks), attente moyenne %."
+},
+"18": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1433",
+"fn": "Coop_PerfFrame",
+"args": [
+"sPfShow[4]",
+"sPfShow[5]",
+"sPfShow[6]"
+],
+"note": "logic %, draw %, worst logic+draw %"
+}
+],
+"fields": "logique% dessin% pire%",
+"doc": "Part d'une image à 30 i/s."
+},
+"19": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1337",
+"fn": "Coop_AcDump",
+"args": [
+"(int)(sPfCc / 4474)",
+"(int)(sPfSh / 4474)",
+"(int)(sPfShCut * 1000 / (sPfShN + 1))"
+],
+"note": ""
+}
+],
+"fields": "contacts ombres coupées‰",
+"doc": "Passe de contact et ombres (dixièmes de %)."
+},
+"20": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:653",
+"fn": "Coop_NsMergeMem",
+"args": [
+"hf",
+"parts",
+"sNs.desync"
+],
+"note": ""
+}
+],
+"fields": "image parties n",
+"doc": "Écart d'empreinte. parties : 1 état aléatoire des objets, 2 objets du niveau, 4 objets créés. n : n° de l'écart dans la session (3 premiers seulement). Pas compté pendant le transfert d'arrivée. Le 1er déclenche 140-144. Le tirage des joueurs n'y est plus."
+},
+"21": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:399",
+"fn": "Coop_NsReset",
+"args": [
+"sNs.epoch",
+"(u8)gCurrentSublevel",
+"(int)((u32)data_0209e650 >> 16)"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:444",
+"fn": "Coop_NativeBegin",
+"args": [
+"0xff",
+"(u8)gCurrentSublevel",
+"0"
+],
+"note": ""
+}
+]
+},
+"22": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1139",
+"fn": "Coop_NsEnd",
+"args": [
+"sNs.F",
+"sNs.m[0].last",
+"why"
+],
+"note": ""
+}
+]
+},
+"23": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3432",
+"fn": "Coop_NsStep",
+"args": [
+"sNs.stall",
+"sNs.stallMax",
+"sNs.desync"
+],
+"note": ""
+}
+],
+"fields": "attentes max désynchros",
+"doc": "Compte aussi les attentes courtes qui coûtent un vblank."
+},
+"24": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3625",
+"fn": "Coop_NativeOrder",
+"args": [
+"sNs.F",
+"sNs.nm",
+"1"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:3633",
+"fn": "Coop_NativeOrder",
+"args": [
+"sNs.F",
+"0",
+"0"
+],
+"note": ""
+}
+]
+},
+"25": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3219",
+"fn": "Coop_NsStep",
+"args": [
+"aid",
+"q->mPos.x >> 12",
+"q->mPos.z >> 12"
+],
+"note": ""
+}
+]
+},
+"26": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3592",
+"fn": "Coop_NsSpawn",
+"args": [
+"sNs.F",
+"other.x >> 12",
+"other.z >> 12"
+],
+"note": ""
+}
+]
+},
+"27": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2334",
+"fn": "Coop_RadioPf",
+"args": [
+"sRxN",
+"sRxGap",
+"sMpErr"
+],
+"note": ""
+}
+]
+},
+"28": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2335",
+"fn": "Coop_RadioPf",
+"args": [
+"sMpOk",
+"(sMpVc0 > 999 ? 999 : sMpVc0) * 1000 + sMpVc1",
+"0"
+],
+"note": ""
+}
+]
+},
+"29": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:7314",
+"fn": "Coop_SaveSync",
+"args": [
+"sNs.F",
+"w",
+"Coop_NativeRunning()"
+],
+"note": "the mirror save: ticks waited, in a session"
+}
+],
+"fields": "F attente en-session",
+"doc": "Sauvegarde miroir de la fiche de l'autre : ticks attendus, 1 si en session (~120 ticks avec l'écriture en arrière-plan)."
+},
+"30": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3652",
+"fn": "Coop_NsPreScene",
+"args": [
+"gNextSceneId",
+"(int)(data_0209e650 & 0xffff)",
+"0"
+],
+"note": ""
+}
+]
+},
+"31": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1006",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"(int)(t->st & 0xffff)",
+"(int)q->mStateStep * 100000 + q->mStateTimer"
+],
+"note": ""
+}
+],
+"fields": "f état étape*100000+minuteur",
+"doc": "Notre copie de l'autre alignée sur sa vérité (état bas 16 bits ; étape et minuteur après coup). Une ligne sur 16."
+},
+"32": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1088",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"(Coop_NsAbs(dx) + Coop_NsAbs(dz)) >> 12",
+"da"
+],
+"note": ""
+}
+]
+},
+"33": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3169",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"gPlayers[0] != 0",
+"gPlayers[1] != 0"
+],
+"note": "start trace"
+}
+]
+},
+"34": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3331",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"Coop_NsMinLast()",
+"waited"
+],
+"note": "still waiting"
+}
+]
+},
+"35": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:7184",
+"fn": "Coop_VoiceGroup",
+"args": [
+"sNs.F",
+"(w)",
+"(int)(((u32)OS_GetTick() - vt0) / 52)"
+],
+"note": "(tenths of ms)"
+}
+],
+"fields": "F étape durée",
+"doc": "Chargement des voix (dixièmes de ms)."
+},
+"36": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3434",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"sNs.m[0].corrOk",
+"sNs.m[0].corrN"
+],
+"note": "the other player: truths matched, corrected"
+}
+]
+},
+"37": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:859",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"(int)(t->st & 0xffff)",
+"(int)(h->st & 0xffff)"
+],
+"note": "states differ"
+}
+]
+},
+"38": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3525",
+"fn": "",
+"args": [
+"F",
+"aid * 100000 + (int)(st & 0xffff)",
+"(int)(data_0209f498[sNs.scan[aid]].held & 0xffff) * 100 + (q->mObjInMouth ? 1 : 0) * 10 + (q->mMouthHoldTimer > 0)"
+],
+"note": ""
+}
+]
+},
+"39": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:200",
+"fn": "Coop_ExHandler",
+"args": [
+"(int)(c[16] >> 16)",
+"(int)(c[16] & 0xffff)",
+"(int)(c[0] & 0xff)"
+],
+"note": ""
+}
+]
+},
+"40": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:201",
+"fn": "Coop_ExHandler",
+"args": [
+"(int)(c[15] >> 16)",
+"(int)(c[15] & 0xffff)",
+"(int)(c[14] & 0xffff)"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:226",
+"fn": "Coop_VbWatch",
+"args": [
+"(int)(m->pc_plus4 >> 16)",
+"(int)(m->pc_plus4 & 0xffff)",
+"(int)(m->lr & 0xffff)"
+],
+"note": ""
+}
+]
+},
+"41": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:202",
+"fn": "Coop_ExHandler",
+"args": [
+"(int)(c[1] >> 16)",
+"(int)(c[1] & 0xffff)",
+"(int)(c[29] & 0x1f)"
+],
+"note": ""
+}
+]
+},
+"42": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:203",
+"fn": "Coop_ExHandler",
+"args": [
+"(int)sNs.F",
+"(int)(data_0209d50c & 0xff)",
+"0"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:225",
+"fn": "Coop_VbWatch",
+"args": [
+"(int)sNs.F",
+"(int)(data_0209d50c & 0xff)",
+"sWdSaid"
+],
+"note": ""
+}
+]
+},
+"43": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:224",
+"fn": "Coop_VbWatch",
+"args": [
+"(int)(ipc >> 16)",
+"(int)(ipc & 0xffff)",
+"(int)((u32)OSi_ThreadInfo.current & 0xffff)"
+],
+"note": ""
+}
+]
+},
+"44": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:884",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"(int)(t->st & 0xffff)",
+"(int)(h->st & 0xffff)"
+],
+"note": ""
+}
+]
+},
+"45": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:922",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"t->area",
+"h->area"
+],
+"note": "its room as its owner has it (a room trigger moves only the"
+}
+]
+},
+"46": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:930",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"t->mouth",
+"h->mouth"
+],
+"note": ""
+}
+]
+},
+"47": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1118",
+"fn": "Coop_NsCorrectMem",
+"args": [
+"g",
+"sNs.rngMine[g & 15]",
+"pm->rng[g & 15]"
+],
+"note": ""
+}
+]
+},
+"48": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:933",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"t->anim",
+"h->anim"
+],
+"note": "DESYNC: an animation the owner plays and our run does not"
+}
+]
+},
+"49": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1116",
+"fn": "Coop_NsCorrectMem",
+"args": [
+"g",
+"sNs.rngMine[g & 15]",
+"pm->rng[g & 15]"
+],
+"note": "DESYNC: the two worlds drew differently from the random state"
+}
+]
+},
+"50": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1045",
+"fn": "Coop_NsFix",
+"args": [
+"t->f",
+"(Coop_NsAbs(dx) + Coop_NsAbs(dz)) >> 12",
+"(int)(t->st & 0xffff)"
+],
+"note": ""
+}
+]
+},
+"51": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3721",
+"fn": "Coop_StarOther",
+"args": [
+"sNs.F",
+"s->mStarID",
+"k"
+],
+"note": ""
+}
+]
+},
+"52": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3733",
+"fn": "Coop_StarExitLevel",
+"args": [
+"sNs.F",
+"0",
+"0"
+],
+"note": ""
+}
+]
+},
+"53": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5157",
+"fn": "Coop_MeetNow",
+"args": [
+"lv",
+"Coop_IsHost()",
+"Coop_Bl1()->haveOk"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:5254",
+"fn": "Coop_MeetNow4",
+"args": [
+"lv",
+"100 + g",
+"sNsRole * 10 + n"
+],
+"note": ""
+}
+],
+"fields": "niveau 100+n rôle*10+membres",
+"doc": "Mode 4 : session n du plan de l'hôte commencée (rôle 0 rien, 1 source, 2 nouveau, 3 a déjà le monde)."
+},
+"54": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:334",
+"fn": "Coop_AnimTick",
+"args": [
+"(int)sAnKept",
+"(int)sAnHit",
+"(int)(sAnOut * 1000 + sAnFlush)"
+],
+"note": ""
+}
+],
+"fields": "gardés repris sortis*1000+vidages",
+"doc": "Cache d'animations, toutes les 256 images."
+},
+"55": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5487",
+"fn": "Coop_MeetSync",
+"args": [
+"gCurrentSublevel",
+"gCurrentStarId",
+"Coop_BlobReady()"
+],
+"note": ""
+}
+]
+},
+"56": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5513",
+"fn": "Coop_SetPeerCharOf",
+"args": [
+"sNs.F",
+"c",
+"0"
+],
+"note": ""
+}
+]
+},
+"57": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:335",
+"fn": "Coop_AnimTick",
+"args": [
+"sAnN",
+"(int)b",
+"Memory::rootHeapPtr != 0 ? (int)(Memory::rootHeapPtr->VMaxAllocatableSize() >> 10) : -1"
+],
+"note": ""
+}
+],
+"fields": "fichiers octets bloc-libre",
+"doc": "Fichiers gardés (48 max), octets, plus grand bloc libre du tas racine (Ko)."
+},
+"58": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5633",
+"fn": "Coop_RedPal",
+"args": [
+"off",
+"sz",
+"sRedBuf[1]"
+],
+"note": "the red egg palette"
+}
+]
+},
+"59": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4971",
+"fn": "Coop_GoneApply",
+"args": [
+"id",
+"a != 0 ? a->actorID : -1",
+"sNs.phase"
+],
+"note": ""
+}
+]
+},
+"60": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:500",
+"fn": "Coop_ProfFrame",
+"args": [
+"(int)sLdWinN",
+"Coop_PfT(sLdWinT)",
+"Coop_PfT(sGxWin / 64)"
+],
+"note": ""
+}
+],
+"fields": "chargements temps GX",
+"doc": "Toutes les 64 images : chargements de fichiers, temps cumulé, GX moyen."
+},
+"61": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5571",
+"fn": "Coop_EggsGive",
+"args": [
+"sNs.F",
+"egg",
+"0"
+],
+"note": ""
+}
+]
+},
+"62": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:6046",
+"fn": "Coop_MapPlayerIcon",
+"args": [
+"slot",
+"ch * 10 + form",
+"heads"
+],
+"note": ""
+}
+]
+},
+"63": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5134",
+"fn": "Coop_BlobStep",
+"args": [
+"gNumCoins[slot]",
+"Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8",
+"gNumRedCoins[slot] * 10 + Coop_Bl1()->have[3]"
+],
+"note": "cv = Coop_Bl1()->haveVer;"
+}
+]
+},
+"64": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4739",
+"fn": "Coop_ObjApply",
+"args": [
+"id",
+"a->actorID",
+"v * 10 + Coop_ObjState(a)"
+],
+"note": ""
+}
+]
+},
+"65": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4674",
+"fn": "Coop_ObjFill",
+"args": [
+"r[COOP_OBJ_N] & 0x1ff",
+"r[COOP_OBJ_N] >> 9",
+"a->actorID"
+],
+"note": "full: the highest id left out"
+}
+]
+},
+"66": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:458",
+"fn": "Coop_PcDump",
+"args": [
+"(int)Coop_StkFree(sStkLo, sStkPainted)",
+"(int)Coop_StkFree(COOP_IRQ_STK_LO, HW_DTCM_IRQ_STACK_END - COOP_IRQ_STK_LO)",
+"(int)sStkPainted"
+],
+"note": ""
+}
+],
+"fields": "pile-SYS pile-IRQ peinte",
+"doc": "Profondeur jamais touchée des piles (octets)."
+},
+"67": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:318",
+"fn": "Coop_PfLoadFile",
+"args": [
+"f->fileID",
+"Coop_PfT(t)",
+"(int)fManager_c::m_nowLoopProc"
+],
+"note": ""
+}
+],
+"fields": "fichier temps phase",
+"doc": "Un chargement de plus de 1 ms (8 max / 64 images)."
+},
+"68": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4804",
+"fn": "Coop_SilverTag",
+"args": [
+"best->mDeathTableID",
+"best->actorID",
+"(int)bd"
+],
+"note": ""
+}
+]
+},
+"69": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4826",
+"fn": "Coop_SilverStep",
+"args": [
+"sSlv[i].src",
+"1",
+"st"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:4837",
+"fn": "Coop_SilverStep",
+"args": [
+"sSlv[i].src",
+"0",
+"st"
+],
+"note": ""
+}
+]
+},
+"70": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4497",
+"fn": "Coop_HpSpawn",
+"args": [
+"sNs.F",
+"gPlayerHealth[slot]",
+"h"
+],
+"note": ""
+}
+]
+},
+"71": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4525",
+"fn": "Coop_HpStepOf",
+"args": [
+"F",
+"cur",
+"want"
+],
+"note": ""
+}
+]
+},
+"72": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3749",
+"fn": "Coop_KillPlayer",
+"args": [
+"sNs.F",
+"0",
+"0"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:3756",
+"fn": "Coop_HitDeathPlane",
+"args": [
+"sNs.F",
+"1",
+"arg"
+],
+"note": ""
+}
+]
+},
+"73": {
+"sites": [
+{
+"at": "mods/extra/coop_door.cpp:91",
+"fn": "Coop_GateOpen",
+"args": [
+"F",
+"11",
+"pl->mAreaId"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_door.cpp:111",
+"fn": "Coop_GateSwing",
+"args": [
+"F",
+"12",
+"pl->mAreaId"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_door.cpp:173",
+"fn": "Coop_GateStep",
+"args": [
+"F",
+"14",
+"pl->mAreaId"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_door.cpp:202",
+"fn": "Coop_GatesDropSlot",
+"args": [
+"F",
+"13",
+"0"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6229",
+"fn": "Coop_DoorLate",
+"args": [
+"sNs.F",
+"5",
+"kind"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6302",
+"fn": "Coop_DoorLateIn",
+"args": [
+"sNs.F",
+"6",
+"n"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6361",
+"fn": "Coop_DoorSwing",
+"args": [
+"sNs.F",
+"2",
+"pl->mAreaId"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6480",
+"fn": "Coop_DoorStep",
+"args": [
+"sNs.F",
+"4",
+"pl->mAreaId"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6499",
+"fn": "Coop_DoorStep",
+"args": [
+"sNs.F",
+"1",
+"pl->mAreaId"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6527",
+"fn": "Coop_DoorsDropSlot",
+"args": [
+"sNs.F",
+"3",
+"0"
+],
+"note": ""
+}
+],
+"fields": "F 11 · 12 · 13 · 14 zone",
+"doc": "Nouveau : grande porte à étoiles (STAR_GATE) pour l'autre : 11 ouverte, 12 finie, 13 lâchée, 14 déblocage. Pas encore testé."
+},
+"74": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3885",
+"fn": "Coop_ChompPin",
+"args": [
+"sNs.F",
+"a->uniqueID & 0xffff",
+"0"
+],
+"note": "nobody locked here (a truth healed it): step 8 has nobody to free, end it"
+}
+],
+"fields": "F uid 0",
+"doc": "Chomp : étape de libération finie sans joueur tenu ici."
+},
+"75": {
+"sites": [
+{
+"at": "mods/extra/coop_actors.cpp:461",
+"fn": "Coop_ActorHooks",
+"args": [
+"(int)(sAcCoinMain % 1000000)",
+"(int)(sAcCoinSlow % 1000000)",
+"(int)(sAcCoinRay % 1000000)"
+],
+"note": ""
+}
+]
+},
+"76": {
+"sites": [
+{
+"at": "mods/extra/coop_actors.cpp:462",
+"fn": "Coop_ActorHooks",
+"args": [
+"(int)(sAcFarCut % 1000000)",
+"(int)(sAcFarSqrt % 1000000)",
+"0"
+],
+"note": ""
+}
+]
+},
+"77": {
+"sites": [
+{
+"at": "mods/extra/coop_actors.cpp:463",
+"fn": "Coop_ActorHooks",
+"args": [
+"(int)(sAcShCut1up % 1000000)",
+"(int)(sAcShCutKing % 1000000)",
+"0"
+],
+"note": ""
+}
+]
+},
+"78": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4083",
+"fn": "Coop_OtherFar",
+"args": [
+"sNs.F",
+"1",
+"Vec3_Dist(&a->mPos, &me->mPos) >> 12"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:4089",
+"fn": "Coop_OtherFar",
+"args": [
+"sNs.F",
+"0",
+"me != 0 ? Vec3_Dist(&a->mPos, &me->mPos) >> 12 : -1"
+],
+"note": ""
+}
+]
+},
+"79": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4123",
+"fn": "Coop_FirstDraw",
+"args": [
+"sNs.F",
+"sFxN",
+"sShOff"
+],
+"note": "the other Yoshi's Behavior wrote its own egg there too (after ours on the host)"
+}
+]
+},
+"80": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1295",
+"fn": "Coop_PfTwoLog",
+"args": [
+"k",
+"(int)(sPf2T[k] / 4474)",
+"(int)(sPf2N[k] * 10 / 256)"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:1297",
+"fn": "Coop_PfTwoLog",
+"args": [
+"4 - k",
+"gCoopLimbN[k] ? (int)(gCoopLimbT[k] / gCoopLimbN[k]) : 0",
+"gCoopLimbN[k]"
+],
+"note": ""
+}
+],
+"fields": "k temps n",
+"doc": "0 objets pour l'autre seul, 1 pièces sans joueur, 2 l'autre joueur, 3/4 ses os (sautés / complets)."
+},
+"81": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:6918",
+"fn": "Coop_OtherAnswer",
+"args": [
+"sNs.F",
+"2",
+"sAnsPut"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:7060",
+"fn": "Coop_OtherTalk",
+"args": [
+"sNs.F",
+"0",
+"k"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:7076",
+"fn": "Coop_OtherTalk",
+"args": [
+"sNs.F",
+"1",
+"k"
+],
+"note": ""
+}
+]
+},
+"82": {
+"sites": [
+{
+"at": "mods/extra/coop_pace.cpp:383",
+"fn": "Coop_PacePf",
+"args": [
+"sPcGiven",
+"sPcCatch",
+"sPcCredit"
+],
+"note": ""
+}
+]
+},
+"83": {
+"sites": [
+{
+"at": "mods/extra/coop_pace.cpp:384",
+"fn": "Coop_PacePf",
+"args": [
+"sPcHold",
+"sPcHoldVb",
+"sPcLateVb"
+],
+"note": ""
+}
+]
+},
+"84": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:7241",
+"fn": "Coop_VoiceGroup",
+"args": [
+"sNs.F",
+"og * 10 + k",
+"(int)(NNS_SndHeapGetFreeSize(sSndHeap) >> 10)"
+],
+"note": ""
+}
+]
+},
+"85": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:7985",
+"fn": "Coop_CapHookIn",
+"args": [
+"(int)(u32)f",
+"(int)f[0]",
+"(int)(u32)(void *)&Coop_CapTick"
+],
+"note": "the hook goes in"
+}
+]
+},
+"86": {
+"sites": [
+{
+"at": "mods/extra/coop_pace.cpp:385",
+"fn": "Coop_PacePf",
+"args": [
+"sPcSent",
+"sPcRe",
+"sPcBusy"
+],
+"note": ""
+}
+]
+},
+"87": {
+"sites": [
+{
+"at": "mods/extra/coop_pace.cpp:386",
+"fn": "Coop_PacePf",
+"args": [
+"(sPcVcS0 > 999 ? 999 : sPcVcS0) * 1000 + sPcVcS1",
+"(sPcVcD0 > 999 ? 999 : sPcVcD0) * 1000 + sPcVcD1",
+"sPcDoneLate"
+],
+"note": ""
+}
+]
+},
+"88": {
+"sites": [
+{
+"at": "mods/extra/coop_pace.cpp:388",
+"fn": "Coop_PacePf",
+"args": [
+"sPcOneVb",
+"sPcLeadMin",
+"sPcLeadMax"
+],
+"note": ""
+}
+]
+},
+"89": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3422",
+"fn": "Coop_NsStep",
+"args": [
+"waited",
+"held",
+"Coop_IsHost()"
+],
+"note": "the meeting's wait (periods)"
+}
+],
+"fields": "attendu retenu hôte",
+"doc": "Une fois par session : attente de la rencontre (image 0)."
+},
+"92": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1353",
+"fn": "Coop_AcDump",
+"args": [
+"(int)r",
+"(c->y - q->mPos.y) >> 12",
+"(int)(s16)(Vec3_HorzAngle(&q->mPos, c) - (s16)sNs.camYaw[0])"
+],
+"note": ""
+}
+],
+"fields": "distance hauteur angle",
+"doc": "Caméra réelle contre caméra virtuelle (réglage de COOP_CAM_D)."
+},
+"93": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1860",
+"fn": "Coop_WxReset",
+"args": [
+"sWx.role",
+"sWx.sAid",
+"sWx.nAid * 100 + sWx.rcv"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:2917",
+"fn": "Coop_WxMerge1",
+"args": [
+"sWx.role",
+"sWx.age",
+"b"
+],
+"note": ""
+}
+],
+"fields": "rôle aid_source aid_nouveau*100+masque",
+"doc": "Mode 4 : rôles du transfert (4 = a déjà le monde, applique les blocs de la source)."
+},
+"94": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2666",
+"fn": "Coop_WxManStep",
+"args": [
+"sWx.manDone",
+"sWx.nIdx",
+"sWx.nChg"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:2900",
+"fn": "Coop_WxMerge4",
+"args": [
+"sWx.mNext",
+"sWx.nIdx",
+"sWx.nMap"
+],
+"note": ""
+}
+],
+"fields": "n objets blocs",
+"doc": "Empreintes du nouveau toutes reçues : n, objets indexés, blocs à envoyer."
+},
+"95": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1878",
+"fn": "Coop_WxFpStep",
+"args": [
+"0",
+"(int)sWxSz",
+"sWx.role * 10 + 2"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:2640",
+"fn": "Coop_WxEnd",
+"args": [
+"sWx.t",
+"(int)sWx.bytes",
+"sWx.role * 10 + fail"
+],
+"note": ""
+}
+],
+"fields": "images octets rôle*10+échec",
+"doc": "Fin du transfert. 95 0 taille x2 : pas de mémoire pour les tables, chacun joue seul."
+},
+"96": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3011",
+"fn": "Coop_WxTick",
+"args": [
+"sWx.rxNext",
+"sWx.txAck",
+"sWx.nApp"
+],
+"note": "progress, every 2 s"
+}
+],
+"fields": "reçus acquittés appliqués",
+"doc": "Progression, toutes les 2 s."
+},
+"97": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2641",
+"fn": "Coop_WxEnd",
+"args": [
+"sWx.nApplied",
+"sWx.recvs",
+"sWx.sends"
+],
+"note": ""
+}
+],
+"fields": "appliqués reçus envoyés",
+"doc": "Bilan des enregistrements."
+},
+"98": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3400",
+"fn": "Coop_NsStep",
+"args": [
+"sLateN",
+"sLateTx",
+"(int)Coop_PaceCatchN()"
+],
+"note": ""
+}
+],
+"fields": "tard tout-de-suite rattrapages",
+"doc": "Toutes les 256 images : images capturées après l'attente, envoyées aussitôt, réveils de rattrapage."
+},
+"99": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3339",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"sNs.m[0].last",
+"waited"
+],
+"note": ""
+}
+],
+"fields": "F dernière-reçue attente",
+"doc": "Départ de l'autre vu pendant l'attente (il change de niveau)."
+},
+"100": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1243",
+"fn": "Coop_PfSpike",
+"args": [
+"F",
+"(int)d",
+"Coop_PfT(tot)"
+],
+"note": ""
+}
+]
+},
+"101": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1244",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT(sPfFrE)",
+"Coop_PfT(sPfFrD)",
+"Coop_PfT(wait)"
+],
+"note": ""
+}
+]
+},
+"102": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1245",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT(step)",
+"Coop_PfT(ld)",
+"Coop_PfT(gx)"
+],
+"note": ""
+}
+]
+},
+"103": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1246",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT(oth)",
+"Coop_PfT(sPfFrC)",
+"(int)(sPfSpDrop % 1000000)"
+],
+"note": ""
+}
+]
+},
+"104": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:392",
+"fn": "Coop_PcDump",
+"args": [
+"(int)sPcN",
+"(int)sPcOut",
+"(int)sPcBios"
+],
+"note": ""
+}
+]
+},
+"105": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:411",
+"fn": "Coop_PcDump",
+"args": [
+"Coop_PfA(adr[k])",
+"cnt[k]",
+"Coop_OvAt(adr[k])"
+],
+"note": ""
+}
+]
+},
+"106": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:428",
+"fn": "Coop_PcDump",
+"args": [
+"Coop_PfA(0x02000000u + ((u32)sPcWatch[w] << 9) + (b1 << 5))",
+"sPcFine[w][b1]",
+"w"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_prof.cpp:430",
+"fn": "Coop_PcDump",
+"args": [
+"Coop_PfA(0x02000000u + ((u32)sPcWatch[w] << 9) + (b2 << 5))",
+"sPcFine[w][b2]",
+"w"
+],
+"note": ""
+}
+]
+},
+"107": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:393",
+"fn": "Coop_PcDump",
+"args": [
+"(int)sPcPh[fManager_c::EXECUTE]",
+"(int)sPcPh[fManager_c::DRAW]",
+"(int)sPcPh[fManager_c::NONE]"
+],
+"note": ""
+}
+]
+},
+"108": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:394",
+"fn": "Coop_PcDump",
+"args": [
+"(int)(sPcPh[fManager_c::CREATE] + sPcPh[fManager_c::DELETE])",
+"(int)sPcPh[fManager_c::CONNECT]",
+"sHooks"
+],
+"note": ""
+}
+]
+},
+"109": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:456",
+"fn": "Coop_PcDump",
+"args": [
+"gLoadedOverlays[i].id",
+"Coop_PfA((u32)gLoadedOverlays[i].start)",
+"gLoadedOverlays[i].size"
+],
+"note": ""
+}
+]
+},
+"110": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:489",
+"fn": "Coop_ProfFrame",
+"args": [
+"e->kind",
+"Coop_PfT(e->t)",
+"(int)e->c"
+],
+"note": ""
+}
+],
+"fields": "type temps phase*10000+détail",
+"doc": "Attente bloquante : 1 sommeil, 2 écriture EEPROM (détail fiche*1000+taille), 3 lecture d'archive son (détail fichier)."
+},
+"111": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:490",
+"fn": "Coop_ProfFrame",
+"args": [
+"Coop_PfH(e->h[0])",
+"Coop_PfH(e->h[1])",
+"Coop_PfH(e->h[2])"
+],
+"note": ""
+}
+]
+},
+"112": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:495",
+"fn": "Coop_ProfFrame",
+"args": [
+"Coop_PfT(sBlkFr)",
+"(int)sBlkN",
+"Coop_PfT(sBlkMax)"
+],
+"note": ""
+}
+],
+"fields": "bloqué sommeils plus-long",
+"doc": "Image où le fil principal a dormi plus de 2 ms dans la boucle."
+},
+"113": {
+"sites": [
+{
+"at": "mods/extra/coop_prof.cpp:491",
+"fn": "Coop_ProfFrame",
+"args": [
+"Coop_PfH(e->h[3])",
+"Coop_PfH(e->h[4])",
+"Coop_PfH(e->h[5])"
+],
+"note": ""
+}
+]
+},
+"114": {
+"sites": [
+{
+"at": "mods/extra/coop_lock.cpp:50",
+"fn": "Coop_LockIn",
+"args": [
+"F",
+"(int)why",
+"sLkWhy"
+],
+"note": "114 F reasons-now reasons-before"
+}
+],
+"fields": "F raisons avant",
+"doc": "Verrou d'entrée changé. Bits : 1 pause, 2 boîte de message, 4 cinématique, 8 fin de niveau, 16 changement de niveau. Verrouillé : entrée neutre envoyée."
+},
+"115": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:337",
+"fn": "Coop_AnimTick",
+"args": [
+"sAnNo[0]",
+"sAnNo[1]",
+"sAnNo[2]"
+],
+"note": ""
+}
+],
+"fields": "hors-tas-racine trop-gros sans-place",
+"doc": "Fichiers de joueur non gardés, par raison (3ᵉ : plus de place)."
+},
+"116": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:338",
+"fn": "Coop_AnimTick",
+"args": [
+"sAnNoId",
+"(int)sAnShed",
+"sAnRoomMin"
+],
+"note": ""
+}
+],
+"fields": "dernier-refusé délestages bloc-min",
+"doc": "Dernier fichier refusé, délestages (tas serré), plus petit bloc libre vu (Ko)."
+},
+"120": {
+"sites": [
+{
+"at": "mods/extra/coop_flags.cpp:50",
+"fn": "Coop_FlagsLakitu",
+"args": [
+"0",
+"0",
+"0"
+],
+"note": "(word \"0\": the hidden Lakitu gone)"
+},
+{
+"at": "mods/extra/coop_flags.cpp:74",
+"fn": "Coop_FlagsRx",
+"args": [
+"(int)w",
+"(int)(v >> 16)",
+"(int)(v & 0xffff)"
+],
+"note": "the bits it gave, in halves"
+},
+{
+"at": "mods/extra/coop_flags.cpp:97",
+"fn": "Coop_Flags4",
+"args": [
+"(int)w",
+"(int)(v >> 16)",
+"(int)(v & 0xffff) + a * 100000"
+],
+"note": "(+ whose * 100000)"
+}
+],
+"fields": "mot bits-haut bits-bas(+aid*100000)",
+"doc": "Bits de sauvegarde reçus d'une autre console (mot 1 flags1, 2 flags2, 3-11 lapins, canons, étoiles, 12 étoiles 28-29). Mode 4 joueurs : + l'aid qui les a donnés × 100000. 120 0 0 0 : Lakitu caché retiré."
+},
+"121": {
+"sites": [
+{
+"at": "mods/extra/coop_net.cpp:141",
+"fn": "Coop_NetSet",
+"args": [
+"state * 100 + sNet.wm * 10 + shown",
+"sNet.lost",
+"sNet.gap * 1000 + sNet.miss"
+],
+"note": ""
+}
+],
+"fields": "état*100+wm*10+barres attente trou*1000+manqués",
+"doc": "Icône réseau changée. état 0 cachée, 1 affichée, 2 lien perdu (clignote) ; wm niveau radio 0-3 ; barres 0-3 ; vblanks perdus à attendre ; plus long trou entre paquets (vblanks) ; images sans paquet."
+},
+"124": {
+"sites": [
+{
+"at": "mods/extra/coop_save.cpp:294",
+"fn": "Coop_SaveFrame",
+"args": [
+"d[i].slot",
+"d[i].wr",
+"(int)(d[i].dt * 2 / 1047)"
+],
+"note": ""
+}
+],
+"fields": "slot pages ms",
+"doc": "Sauvegarde écrite : slot 0-2 fiches, 3 mini-jeux ; pages réécrites (-1-n : échec après n) ; ms de la mise en file à la fin."
+},
+"125": {
+"sites": [
+{
+"at": "mods/extra/coop_save.cpp:281",
+"fn": "Coop_SaveFrame",
+"args": [
+"0",
+"sOn",
+"i"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_save.cpp:296",
+"fn": "Coop_SaveFrame",
+"args": [
+"sWaitWhy",
+"(int)(sWaitT * 2 / 1047)",
+"0"
+],
+"note": ""
+}
+],
+"fields": "0 actif cause",
+"doc": "Au démarrage : actif 1 (écriture en arrière-plan) ou 0 ; cause 0 ok, 1 pas l'EEPROM 64 Kbit, 2 déjà accroché, 3 pas de verrou, 4 pas de thread."
+},
+"130": {
+"sites": [
+{
+"at": "mods/extra/coop_talk.cpp:149",
+"fn": "Coop_TkTruth",
+"args": [
+"tf",
+"a->actorID",
+"(int)id - 1"
+],
+"note": ""
+}
+],
+"fields": "F actorID death-id",
+"doc": "Notre copie de l'autre mise dans son dialogue (F : image de sa vérité). actorID 181 Bob-omb copain, 183 panneau mural, 184 pancarte, 185 Toad, 189 Roi Bob-omb."
+},
+"131": {
+"sites": [
+{
+"at": "mods/extra/coop_talk.cpp:251",
+"fn": "Coop_TkBuddy",
+"args": [
+"Coop_DoorFrame()",
+"step",
+"0"
+],
+"note": ""
+}
+],
+"fields": "F étape 0",
+"doc": "Bob-omb copain : la caméra de celui qui parle est arrivée (étape 1 trappe, 3 retour)."
+},
+"132": {
+"sites": [
+{
+"at": "mods/extra/coop_talk.cpp:266",
+"fn": "Coop_TkBuddy",
+"args": [
+"Coop_DoorFrame()",
+"step",
+"local ? 0 : t->mPlayerNo"
+],
+"note": ""
+}
+],
+"fields": "F étape qui",
+"doc": "L'étape finit (même F attendu sur les deux consoles) ; qui : 0 notre joueur parle, 1 l'autre."
+},
+"140": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:103",
+"fn": "Coop_SpDump",
+"args": [
+"F",
+"sDmpHf",
+"sDmpParts"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_spawn.cpp:133",
+"fn": "Coop_SpDumpArm",
+"args": [
+"-1",
+"hf",
+"F"
+],
+"note": ""
+}
+],
+"fields": "F image-écart parties",
+"doc": "Début du vidage, à l'image de l'écart + 60, sur les deux consoles. 140 -1 image-écart F : écart vu trop tard, pas de vidage."
+},
+"141": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:104",
+"fn": "Coop_SpDump",
+"args": [
+"(int)((u32)data_0209e650 >> 16)",
+"data_0209e650 & 0xffff",
+"data_ov002_0210e160 & 0xffff"
+],
+"note": ""
+}
+],
+"fields": "rng-haut rng-bas rng-joueurs",
+"doc": "État aléatoire des objets (32 bits en deux moitiés), bas 16 bits de celui des joueurs."
+},
+"142": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:114",
+"fn": "Coop_SpDump",
+"args": [
+"a->mDeathTableID * 1000 + a->actorID % 1000",
+"Coop_SpFold16(Coop_SpPosV(a))",
+"Coop_SpState16(a, lo, hi, heapLo)"
+],
+"note": ""
+}
+],
+"fields": "id*1000+actorID pos16 état16",
+"doc": "Un objet du niveau (death id). état16 : empreinte de l'objet sans caméra, pointeurs ni numéros."
+},
+"143": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:122",
+"fn": "Coop_SpDump",
+"args": [
+"a->actorID",
+"a->mPos.x >> 12",
+"a->mPos.z >> 12"
+],
+"note": ""
+}
+],
+"fields": "actorID x z",
+"doc": "Un objet créé (sans death id), position en unités."
+},
+"144": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:125",
+"fn": "Coop_SpDump",
+"args": [
+"nl",
+"ns",
+"cut"
+],
+"note": ""
+}
+],
+"fields": "lignes-niveau lignes-créés coupé",
+"doc": "Fin : nombre de lignes (400 + 64 max), coupé 1 niveau, 2 créés."
+},
+"145": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:325",
+"fn": "Coop_SpTake",
+"args": [
+"nc",
+"nb",
+"ns * 1000 + sSpLost"
+],
+"note": "coins purged, balls*100+bombs purged, spawned*1000+left out"
+}
+],
+"fields": "pièces boulets*100+bombes créées*1000+laissées",
+"doc": "Section des objets créés, appliquée à la même image des deux côtés : pièces lâchées retirées, boulets et bombes à eau retirés, pièces de l'ancien recréées (36 max ; laissées = au-delà)."
+},
+"146": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2674",
+"fn": "Coop_WxManStep",
+"args": [
+"sWx.nNew",
+"k",
+"sWx.nLost * 10 + sWx.full"
+],
+"note": ""
+}
+],
+"fields": "nouveau-seul ancien-seul perdus*10+plein",
+"doc": "Ce que le transfert laisse : objets que seul le nouveau a, que seul l'ancien a, blocs perdus (file pleine), tables pleines (1)."
+},
+"147": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2101",
+"fn": "Coop_WxTakeMan",
+"args": [
+"1",
+"id",
+"aid"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:2673",
+"fn": "Coop_WxManStep",
+"args": [
+"2",
+"sWxM->idxD[i]",
+"sWxM->idxK[i]"
+],
+"note": ""
+}
+],
+"fields": "1 id actorID · 2 id actorID",
+"doc": "Les premiers de chaque (6 max) : 1 chez le nouveau seul, 2 chez l'ancien seul (id = death id)."
+},
+"150": {
+"sites": [
+{
+"at": "mods/extra/coop_cannon.cpp:195",
+"fn": "Coop_CnnFrame",
+"args": [
+"Coop_DoorFrame()",
+"a->pitch",
+"gCamera->mAngleX"
+],
+"note": ""
+}
+]
+},
+"151": {
+"sites": [
+{
+"at": "mods/extra/coop_cannon.cpp:144",
+"fn": "Coop_CnnInside",
+"args": [
+"Coop_DoorFrame()",
+"Coop_CnnAid(no) * 10",
+"a->pitch"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_cannon.cpp:183",
+"fn": "Coop_CnnFrame",
+"args": [
+"Coop_DoorFrame()",
+"Coop_CnnAid(s) * 10 + 1",
+"a->pitch"
+],
+"note": ""
+}
+]
+},
+"152": {
+"sites": [
+{
+"at": "mods/extra/coop_cannon.cpp:210",
+"fn": "Coop_CnnYaw",
+"args": [
+"Coop_DoorFrame()",
+"Coop_CnnAid(no)",
+"gCamera->mAngleX"
+],
+"note": ""
+}
+]
+},
+"153": {
+"sites": [
+{
+"at": "mods/extra/coop_cannon.cpp:250",
+"fn": "Coop_CnnBusy",
+"args": [
+"Coop_DoorFrame()",
+"Coop_CnnAid(p->mPlayerNo & 3)",
+"Coop_CnnAid(s)"
+],
+"note": ""
+}
+]
+},
+"154": {
+"sites": [
+{
+"at": "mods/extra/coop_cannon.cpp:350",
+"fn": "Coop_CnnPre",
+"args": [
+"Coop_DoorFrame()",
+"(int)(c->uniqueID & 0xffff)",
+"solid"
+],
+"note": ""
+}
+]
+},
+"155": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1741",
+"fn": "Coop_WxIndex",
+"args": [
+"(int)(r0 >> 10)",
+"(int)(r >> 10)",
+"(int)(need >> 10)"
+],
+"note": ""
+}
+],
+"fields": "Ko_libres Ko_après_purge Ko_requis",
+"doc": "Place du tas racine (marge de 8 Ko comprise) avant l'allocation des tables du transfert (jonction en cours de niveau). Si le 2e chiffre est sous le 3e : pas de transfert (95), pas de gel."
+},
+"156": {
+"sites": [
+{
+"at": "mods/extra/coop_cannon.cpp:277",
+"fn": "Coop_CnnPhase",
+"args": [
+"Coop_DoorFrame()",
+"(int)(c->uniqueID & 0xffff)",
+"step"
+],
+"note": ""
+}
+]
+},
+"157": {
+"sites": [
+{
+"at": "mods/extra/coop_cannon.cpp:451",
+"fn": "Coop_CnnDebugWarp",
+"args": [
+"0",
+"lv",
+"COOP_DEBUG_LEVEL"
+],
+"note": ""
+}
+]
+},
+"158": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1742",
+"fn": "Coop_WxIndex",
+"args": [
+"(int)nA",
+"(int)nB",
+"(int)nU"
+],
+"note": ""
+}
+],
+"fields": "objets blocs acteurs",
+"doc": "Taille réelle du niveau au moment des tables du transfert (elles sont allouées à cette taille)."
+},
+"159": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2190",
+"fn": "Coop_WxTakeData",
+"args": [
+"id",
+"aid",
+"sWx.role"
+],
+"note": ""
+}
+],
+"fields": "id actorID rôle",
+"doc": "Un objet que le nouveau avait encore et que l'ancien n'a plus (bloc cassé, casquette prise) : retiré chez le nouveau, à la même image."
+},
+"160": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:571",
+"fn": "Coop_NsMergeMem",
+"args": [
+"sNs.F",
+"pm->aid",
+"pm->endF"
+],
+"note": ""
+}
+],
+"fields": "F aid dernière_image",
+"doc": "Un membre est parti : on joue son joueur jusqu'à sa dernière image, puis il est retiré."
+},
+"161": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:574",
+"fn": "Coop_NsMergeMem",
+"args": [
+"sNs.F",
+"pm->aid",
+"pm->last"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:578",
+"fn": "Coop_NsMergeMem",
+"args": [
+"sNs.F",
+"pm->aid",
+"-1"
+],
+"note": ""
+}
+],
+"fields": "F aid dernière_reçue",
+"doc": "Un membre est parti sans qu'on connaisse sa dernière image : la session se termine ici."
+},
+"162": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3060",
+"fn": "Coop_NsDrop",
+"args": [
+"F",
+"pm->aid",
+"slot"
+],
+"note": ""
+}
+],
+"fields": "F aid slot",
+"doc": "Membre retiré de la session (son joueur caché), sur toutes les consoles à la même image."
+},
+"163": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3153",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"me >> 3",
+"me & 7"
+],
+"note": ""
+}
+],
+"fields": "F n rôle",
+"doc": "La session repart à l'image F avec un nouveau venu (nouvelle session n)."
+},
+"164": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3161",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"pl->fr",
+"0"
+],
+"note": ""
+}
+],
+"fields": "F fr 0",
+"doc": "Plan reçu trop tard (déjà passé l'image fr) : on joue seul."
+},
+"165": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5427",
+"fn": "Coop_NsPlanMake",
+"args": [
+"lv",
+"g",
+"rg * 1000 + n * 100 + src * 10 + fresh"
+],
+"note": ""
+}
+],
+"fields": "niveau n ancienne*1000+nouveau*100+source*10+frais",
+"doc": "Hôte : la session qui tourne reprend avec un nouveau venu."
+},
+"166": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5453",
+"fn": "Coop_NsPlanMake",
+"args": [
+"lv",
+"g",
+"nC * 100 + fresh"
+],
+"note": ""
+}
+],
+"fields": "niveau n candidats*100+frais",
+"doc": "Hôte : nouvelle session entre consoles libres du même niveau."
+},
+"167": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:520",
+"fn": "Coop_Rx4Diag",
+"args": [
+"sRx4Ok",
+"sRx4Bad",
+"sRx4BadLen * 1000 + (sRx4BadMag & 0xff)"
+],
+"note": "once a frame (debug): what came, every 128 frames"
+}
+],
+"fields": "ok refusés longueur*1000+magic",
+"doc": "Debug, toutes les 128 images : paquets du lien 4 joueurs acceptés, refusés, et le dernier refusé (longueur reçue, octet magic ; 253 invité reçu d'un autre que l'hôte, 254 aid hors limites)."
+},
+"168": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:521",
+"fn": "Coop_Rx4Diag",
+"args": [
+"COOP_RT->connectedMask",
+"COOP_RT->localAid",
+"sPlan4.pl[0] * 1000 + sPlan4.pl[1]"
+],
+"note": ""
+}
+],
+"fields": "masque aid_local plan0*1000+plan1",
+"doc": "Consoles connectées vues d'ici, notre aid, plan de l'hôte pour les aids 0 et 1 (session<<3 | rôle)."
+},
+"169": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5219",
+"fn": "Coop_MeetNo",
+"args": [
+"why",
+"a",
+"b"
+],
+"note": ""
+}
+],
+"fields": "raison a b",
+"doc": "Pourquoi on ne rejoint pas la session de l'hôte : 1 pas en état (a : tests ratés 1 pas natif, 2 pas de niveau, 4 pause, 8 boîte de message, 16 attente, 32 boss (musique couche 3), 64 pas de place ici, + phase×1000 ; b : attente), 2 plan absent ou déjà fait (n, fait), 3 l'autre pas là (aid*1000+ctl*100+âge, son niveau*1000+le nôtre), 4 autre étoile (aid, la nôtre), 5 personne / reprise (n, frOld*10+lancée)."
+},
+"170": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:522",
+"fn": "Coop_Rx4Diag",
+"args": [
+"sPlan4.pl[2] * 1000 + sPlan4.pl[3]",
+"sPlan4.fr",
+"sPlan4.frOld"
+],
+"note": ""
+}
+],
+"fields": "plan2*1000+plan3 fr frOld",
+"doc": "La suite du plan de l'hôte."
+},
+"171": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:523",
+"fn": "Coop_Rx4Diag",
+"args": [
+"sSlN[0] * 1000 + sSlN[1]",
+"sSlN[2] * 1000 + sSlN[3]",
+"COOP_RT->isHost"
+],
+"note": ""
+}
+],
+"fields": "tranches aid0*1000+aid1 aid2*1000+aid3 hôte",
+"doc": "Morceaux d'état joueur reçus par aid depuis la dernière ligne."
+},
+"172": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:524",
+"fn": "Coop_Rx4Diag",
+"args": [
+"sTx4N",
+"sTx4Skip",
+"sTx4Fail"
+],
+"note": ""
+}
+],
+"fields": "envoyés sautés échecs",
+"doc": "Paquets envoyés, sautés (hôte sans invité), refusés par le WM."
+},
+"173": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5201",
+"fn": "Coop_Diag4",
+"args": [
+"a * 1000 + pb->pCtl * 100 + (pb->ctlAge > 99 ? 99 : pb->ctlAge)",
+"pb->pLevel * 1000 + (pb->haveOk ? pb->have[5] : 255)",
+"pb->haveOk * 100 + pb->haveVer"
+],
+"note": ""
+}
+],
+"fields": "aid*1000+ctl*100+âge niveau*1000+étoile ok*100+version",
+"doc": "L'état de niveau (blob) d'une autre console vu d'ici."
+},
+"174": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5207",
+"fn": "Coop_Diag4",
+"args": [
+"s * 100 + aid",
+"(gPlayers[s] != 0) * 10 + (Coop_IsPeerInStage(s, (u8)gCurrentSublevel, gCurrentAreaId) != 0)",
+"st->levelId * 1000 + (u8)st->areaId"
+],
+"note": ""
+}
+],
+"fields": "slot*100+aid joueur*10+même_niveau niveau*1000+zone",
+"doc": "Chaque emplacement de joueur : son aid, s'il existe, s'il est dans notre niveau, et le niveau et la zone que sa console annonce."
+},
+"175": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5338",
+"fn": "Coop_NsPlanMake",
+"args": [
+"a",
+"g",
+"in[a].lv * 1000 + sPlan.lv[g & 31]"
+],
+"note": "(frOld 0 is no start over: a console running nothing loses its"
+}
+],
+"fields": "aid n son_niveau*1000+niveau_de_n",
+"doc": "Hôte : le numéro de session n est retiré à cette console (elle a changé de niveau, ou ne l'a pas lancé à temps). Une nouvelle session peut alors lui être donnée (166)."
+},
+"176": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2675",
+"fn": "Coop_WxManStep",
+"args": [
+"sWx.chgPk",
+"sWxCapC",
+"sWx.nChg"
+],
+"note": ""
+}
+],
+"fields": "blocs mots items",
+"doc": "Fin du transfert, source : blocs différents à envoyer (bitmap, sans perte), mots du bitmap, items du flux (kills + blocs empreints)."
+},
+"177": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3343",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"sWx.sAid",
+"waited"
+],
+"note": "a meeting: the other begins within a few frames, or not at all (1 s)"
+}
+],
+"fields": "F aid_source attente",
+"doc": "Le nouveau (ou un membre qui a déjà le monde) attendait le transfert mais la source est partie : session finie tout de suite (fin 11), sans le gel de 5 s."
+},
+"178": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3270",
+"fn": "Coop_NsStep",
+"args": [
+"sNoRoomLv",
+"(int)(sWxSz >> 10)",
+"(int)(Memory::rootHeapPtr->VMaxAllocatableSize() >> 10)"
+],
+"note": ""
+}
+],
+"fields": "niveau Ko_tables Ko_libres",
+"doc": "Pas de place pour les tables du transfert : plus de session pour cette console dans ce niveau jusqu'à ce qu'elle en sorte (pas de gel en boucle)."
+},
+"179": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:525",
+"fn": "Coop_Rx4Diag",
+"args": [
+"sFlRx",
+"sFlDrop",
+"(int)(sFlHas[1] & 0xffffff) ^ (int)(sFlHas[2] & 0xff) << 24"
+],
+"note": ""
+}
+],
+"fields": "reçus perdus demi-mots_aid1(+aid2<<24)",
+"doc": "Debug, toutes les 128 images : moitiés de mots de sauvegarde (16 bits, entières avec leur numéro) reçues, perdues (file pleine), et sur l'hôte lesquelles des 24 il garde des aids 1 et 2 pour les relayer."
+},
+"180": {
+"sites": [
+{
+"at": "mods/extra/coop_stats.cpp:143",
+"fn": "Coop_StatsDraw",
+"args": [
+"sStFps * 1000 + (miss > 999 ? 999 : miss)",
+"sStLate * 1000 + sStQuick",
+"sStLost * 10 + (sStLong > 9 ? 9 : sStLong)"
+],
+"note": ""
+}
+],
+"fields": "fps*1000+vblanks_perdus écarts(3+*1000+1) écarts_perdus*10+plus_long",
+"doc": "Chaque seconde où un vblank a été perdu (sinon 1 sur 8) : images par seconde et vblanks perdus (l'image pas finie quand son réveil était dû : la ligne LAG). Les écarts entre deux appels de l'affichage ne sont qu'indicatifs (l'appel bouge dans l'image). Ne voit pas un ralentissement de l'émulateur lui-même."
+},
+"181": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3404",
+"fn": "Coop_NsStep",
+"args": [
+"Coop_PaceLateTake()",
+"(int)sHoldN",
+"(int)(sHoldMs * 1000 + (sHoldMax > 999 ? 999 : sHoldMax))"
+],
+"note": "181 late-frames(in-hold*1000+in-work) holds hold-ms*1000+longest-ms (per 256 frames)"
+}
+],
+"fields": "tard_attente*1000+tard_calcul attentes ms_total*1000+plus_longue_ms",
+"doc": "Debug, toutes les 256 images de session : images devenues en retard (au 2e vblank la boucle ne dort pas encore) pendant l'attente des entrées des autres (réseau) ou pendant le travail de l'image (CPU) ; nombre d'attentes, leur durée totale et la plus longue (ms)."
+},
+"182": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3412",
+"fn": "Coop_NsStep",
+"args": [
+"Coop_CrC(0) * 1000 + Coop_CrC(1)",
+"Coop_CrC(2) * 1000 + Coop_CrC(3)",
+"Coop_CrC(4) * 1000 + Coop_CrC(5)"
+],
+"note": "182 corrections by cause: position*1000+speed animframe*1000+timer step*1000+anim/area/mouth"
+}
+],
+"fields": "position*1000+vitesse frame_anim*1000+minuteur étape*1000+anim/zone/bouche",
+"doc": "Debug, toutes les 256 images : corrections du joueur d'une autre console, comptées par ce qui différait (une correction peut compter plusieurs fois)."
+},
+"183": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3413",
+"fn": "Coop_NsStep",
+"args": [
+"Coop_CrC(6) * 1000 + Coop_CrC(7)",
+"0",
+"0"
+],
+"note": "182 corrections by cause: position*1000+speed animframe*1000+timer step*1000+anim/area/mouth"
+}
+],
+"fields": "état_pris_ou_tenu*1000+anim_adoptée 0 0",
+"doc": "Suite de 182 : corrections qui ont changé ou tenu l'état, ou repris l'animation du propriétaire (les plus coûteuses)."
+},
+"184": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3373",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"sHoldWhy * 1000 + (waited > 999 ? 999 : waited)",
+"(int)ms"
+],
+"note": ""
+}
+],
+"fields": "image raison*1000+vblanks ms",
+"doc": "Une attente de 40 ms ou plus : image, raisons (1 entrées absentes, 2 blob, 4 comptes d'application du transfert, 8 pas encore tous vus au départ, 16 un transfert tourne)×1000 + vblanks attendus, durée."
+},
+"185": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3408",
+"fn": "Coop_NsStep",
+"args": [
+"a",
+"b",
+"c"
+],
+"note": ""
+}
+],
+"fields": "pas-tenté envoyés-armés partis*1000+perdus",
+"doc": "Toutes les 256 images : seconds paquets (transfert) non tentés (paquet de l'image déjà parti×1000 + hors de son vblank), armés, partis×1000 + ratés."
+},
+"186": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:333",
+"fn": "Coop_WmEvFlush",
+"args": [
+"e >> 8",
+"e & 0xff",
+"COOP_RT->connectedMask * 10 + COOP_RT->isHost"
+],
+"note": ""
+}
+],
+"fields": "état aid connectés*10+hôte",
+"doc": "Événement WM (connexion/déconnexion). Hôte : état 7 connecté / 9 déconnecté pour cet aid. Invité : 0x80|état à sa connexion."
+}
+}

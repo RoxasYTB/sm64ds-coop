@@ -20187,17 +20187,6 @@ coop_publish:
     /* sm64ds-coop: publish local player state & ensure remote puppets exist */
     if (mPlayerNo == 0) {
         Coop_TickOutside(); /* link step (func_0203df40) never runs outside VS; in a session NsStep sends */
-#if COOP_DEBUG
-        /* Debug HUD: lives counter = tens: WM state (9 = running), units: bit0 peer packet
-           received, bit1 puppet actor exists, bit2 peer in same stage/area. */
-        if (Coop_IsActive()) {
-            extern signed char gNumLives;
-            /* DEBUG: tens = the guest's last phase, units = 1 if its packets still come. */
-            const CoopPlayerState *pe = Coop_GetPeerState(Coop_PuppetToAid(1));
-            int ph = pe != 0 ? (pe->flags >> 4) : 0;
-            gNumLives = (signed char)(ph == 3 ? ((pe->eventParam & 0x80) ? (pe->eventParam & 0x7f) : 60 + (pe->eventParam & 31)) : ph * 10 + (Coop_PeerLinked() ? 1 : 0));
-        }
-#endif
     }
     if (Coop_IsActive() && !IsVsMode() && mPlayerNo == 0)
         Coop_PlyPublishFx(this);

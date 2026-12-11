@@ -1,0 +1,10 @@
+# ROM files emptied at build time (VS mode only: never read by the adventure
+# or the co-op). Paths under extracted/dsd/files. Never deleted or renamed:
+# ov000 resolves every path at boot and file ids must not move. A .narc
+# becomes an empty archive, anything else 0 bytes.
+ARCHIVE/vs1.narc
+ARCHIVE/vs2.narc
+ARCHIVE/vs4.narc
+data/picture/for_vs_cross.bmd
+data/picture/for_vs_island.bmd
+data/Y_vs_wait_1P.bca

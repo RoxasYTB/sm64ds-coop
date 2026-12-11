@@ -606,29 +606,10 @@ extern "C" OamAttr data_ov001_020ab968[], data_ov001_020ab988[], data_ov001_020a
 
 /* Every frame: the shown character's icon colours. Yoshi: this player's VS row
    (the star select reloads the story palettes: its row p back); Mario, Luigi,
-   Wario: their story row, in row 11 on both engines, which their icons use. */
+   Wario: their story row, in row p on both engines (Coop_FixStarSelIconX). */
+extern "C" void Coop_FixStarSelIconX(void); /* mods/extra/coop_native.cpp: row p, not 11 (4 players) */
 extern "C" void Coop_FixStarSelIcon(void) {
-    int i, p = data_020a94c0[0xf20], ch, star;
-    CoopSync *sy = Coop_GetSync();
-    star = gCurrentScene != 0 && *(u16 *)((u8 *)gCurrentScene + 0xc) == 4;
-    if (!star && gPlayers[0] == 0)
-        return; /* (menus: not our palettes) */
-    ch = gPlayers[0] != 0 && !star ? gPlayers[0]->mCharacter & 3 : gSaveBlock.file.mCharacter & 3;
-    if (ch == 3) {
-        if (p >= 10 && star)
-            for (i = 0; i < 8; i++)
-                ((volatile u32 *)(0x05000200 + p * 32))[i] = ((u32 *)(data_020a94c0 + 0xf00))[i];
-        return;
-    }
-    if (!sy->storyPalOk)
-        return;
-    for (i = 0; i < 16; i++)
-        ((volatile u16 *)0x05000760)[i] = ((volatile u16 *)0x05000360)[i] = sy->storyPal[ch * 16 + i];
-    {
-        OamAttr *l = ch == 0 ? data_ov001_020ab988 : ch == 1 ? data_ov001_020ab9a8 : data_ov001_020ab968;
-        for (i = 0; i < 4; i++) /* (no table: a mod's .rodata does not survive the link) */
-            l[i].attr2 = (u16)((l[i].attr2 & 0x0fff) | (11 << 12));
-    }
+    Coop_FixStarSelIconX();
 }
 #pragma thumb off
 
@@ -656,6 +637,7 @@ static u16 Coop_LobbyFile(u32 i) {
     }
 }
 extern "C" int Coop_LobbyChar(int slot);
+extern "C" void Coop_LobbyDrop(void); /* mods/extra/coop_anim.cpp */
 extern "C" void Coop_LobbyMario(void) {
     SharedFilePtr *m;
     CoopSync *sy;
@@ -667,7 +649,7 @@ extern "C" void Coop_LobbyMario(void) {
     int p, c;
     if (sc == 0 || *(u16 *)(sc + 0xc) != 6 || (e = *(dEntObj_c **)(sc + 0x50)) == 0) {
         if (data_020a0f7c != 0)
-            Coop_GetSync()->lobby = 0; /* the lobby heap is gone */
+            Coop_LobbyDrop(); /* its 13 files (80 KB on the root heap) go */
         return;
     }
     if (data_020a0f7c == 0)

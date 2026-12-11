@@ -76,13 +76,19 @@ u16 gCoopLimbN[2]; /* frames of each */
 static u16 sLimbT0;
 static u8 sLimbOn; /* this pass is the other player's body */
 #endif
-/* every bone of a left-out subtree is left out (no kept bone below one) */
+/* every bone of a left-out subtree is left out (no kept bone below one);
+   the files that passed kept (sRigOk: a body's bones do not change in a
+   stage; emptied at each, Coop_LimbRigReset) */
+static const BMD_File *sRigOk[4];
+extern "C" void Coop_LimbRigReset(void) { sRigOk[0] = sRigOk[1] = sRigOk[2] = sRigOk[3] = 0; }
 static int Coop_LimbRig(const ModelComponents *mc) {
     const BMD_File *f = mc->modelFile;
     const u8 *p;
     u32 i, all = COOP_LIMB_LEGS | COOP_LIMB_ARM;
     if (f == 0 || f->numBones != 16)
         return 0;
+    if (f == sRigOk[0] || f == sRigOk[1] || f == sRigOk[2] || f == sRigOk[3])
+        return 1;
     p = (const u8 *)f->bones;
     for (i = 0; i < 16; i++, p += sizeof(BMD_Bone)) {
         const CoopBn *n = (const CoopBn *)p;
@@ -92,6 +98,10 @@ static int Coop_LimbRig(const ModelComponents *mc) {
         if ((all >> par & 1) && !(all >> i & 1))
             return 0;
     }
+    sRigOk[3] = sRigOk[2];
+    sRigOk[2] = sRigOk[1];
+    sRigOk[1] = sRigOk[0];
+    sRigOk[0] = f;
     return 1;
 }
 /* Mirror rooms (func_ov002_020e3e00): daPly_c::Render also draws the
@@ -120,6 +130,7 @@ static int Coop_MirrorSees(daPly_c *q) {
 static u32 Coop_LimbMask(ModelComponents *mc) {
     daPly_c *q = 0;
     int s;
+    u8 v;
     if (!Coop_NativeRunning())
         return 0;
     for (s = 1; s < 4 && q == 0; s++) { /* (the other player whose body this is) */
@@ -129,10 +140,12 @@ static u32 Coop_LimbMask(ModelComponents *mc) {
     }
     if (q == 0)
         return 0;
-    if (Coop_CamB(q) != 3 || !Coop_LimbRig(mc))
+    v = Coop_CamB(q); /* 3 off screen, 7 far (not drawn either: Coop_OtherFar) */
+    if ((v != 3 && v != 7) || !Coop_LimbRig(mc))
         return 0x80000000u;
     if (Coop_MirrorSees(q)) {
-        Coop_CamB(q) = 0;
+        if (v == 3)
+            Coop_CamB(q) = 0; /* (far: whole bones, still not drawn) */
         return 0x80000000u;
     }
     return 0x80000000u | (q->mHasWings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
@@ -196,6 +209,7 @@ void Coop_PlyAnimBones(dExtAnmModel_c *m) {
         Coop_LimbSample(&m->data, m->data.modelFile->bones, m->file, (u32)(m->currFrame << 4) >> 16);
 }
 /* ...and its comp->data.UpdateVertsUsingBones(), with the sampling pass's choice */
+#pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
 void Coop_PlyBoneMtx(ModelComponents *mc) {
     u32 skip = mc == sLimbMc ? sLimb : 0;
     sLimbMc = 0;
@@ -215,6 +229,7 @@ void Coop_PlyBoneMtx(ModelComponents *mc) {
     sLimbOn = 0;
 #endif
 }
+#pragma section ITCM end
 
 /* ---- The other player's teleport (St_Teleport_Main) ----
    Each console runs both players' teleports; the screen's white-out, the

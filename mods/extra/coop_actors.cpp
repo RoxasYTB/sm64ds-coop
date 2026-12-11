@@ -19,7 +19,14 @@
 #include "dBgCh_SphCrr.h"
 #include "dBgCh_Gnd.h"
 #include "dBgW.h"
+#include "dBgW_KcMbg.h"
+#include "dBgPi.h"
 #include "Sound.h"
+#include "daPicGate_c.h"
+#include "nitro/fx/fx_trig.h"
+#include "nitro/fx/fx_cp.h"
+#include "nitro/cp/divider.h"
+#include "nitro/cp/sqrt.h"
 
 extern "C" fx32 Coop_CoinMag(const VecFx32 *camSpace);
 extern unsigned char gGameMode;
@@ -34,6 +41,8 @@ static u32 sAcCoinMain, sAcCoinSlow, sAcCoinRay; /* coins past the ITCM path, sl
 static u32 sAcFarCut, sAcFarSqrt;                /* collider pre-tests: answered without the root, with it */
 static u32 sAcShCut1up, sAcShCutKing;            /* shadow probes left out */
 static u16 sAcLogFr;
+static u32 sAcPgT, sAcPgN, sAcPgC; /* the picture's normals: ticks, calls, cells (log 78) */
+extern "C" u16 OS_GetTickLo(void);
 #endif
 
 /* ---- the coin (log 75) ----
@@ -76,6 +85,7 @@ extern "C" s32 Coop_CoinBehavior(daCoin_c *c) {
     return Coop_CoinOff(c);
 }
 #pragma section ITCM end
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static s32 Coop_CoinOff(daCoin_c *c) { /* off view: ProbeFloor returned, the collider near a player */
     c->mdCc_c.Clear();
     if (c->mNoClsnTimer == 0 && Coop_CoinMag(&c->mCamSpacePos) < 0x64000 &&
@@ -83,7 +93,28 @@ static s32 Coop_CoinOff(daCoin_c *c) { /* off view: ProbeFloor returned, the col
         c->mdCc_c.Update();
     return 1;
 }
+#pragma section ITCM end
 static s32 Coop_CoinSlow(daCoin_c *c);
+/* UpdateModelMatrix for an idle coin this console does not draw this frame
+   (Coop_NsCull's view of it, which BeforeRender reads: a room not shown, or
+   off screen with the profile's skip bit): its matrices and shadow are the
+   drawing's alone, a coin seen by another player only (4P L21: 0.8 % of the
+   DS's time). Its clip radius is the logic's (the players' views): set as
+   UpdateModelMatrix sets it. */
+static void Coop_CoinMtx(daCoin_c *c) {
+    u8 cb = ((const u8 *)c)[0xc5], fs;
+    if (!Coop_NativeRunning() || !((cb & 4) || ((cb & 1) && (c->mFlags & 2)))) {
+        c->UpdateModelMatrix();
+        return;
+    }
+    if ((c->mFlags & 0x40000) || !(c->mCoinFlags & 1) || (c->mCoinType == 1 && c->mInBrickBlock))
+        return;
+    fs = c->mCoinFlags >> 5;
+    if (fs == 0) /* FLOOR_DYNAMIC */
+        c->mClipRadius = 0x3e800;
+    else if (fs == 1) /* FLOOR_FIXED */
+        c->mClipRadius = (c->mPos.y - c->mFloorPosY + 0x50000) >> 3;
+}
 static s32 Coop_CoinMain(daCoin_c *c) {
     u32 fl = c->mFlags;
 #if COOP_PERF
@@ -101,7 +132,7 @@ static s32 Coop_CoinMain(daCoin_c *c) {
 #endif
         c->ProbeFloor();
     }
-    c->UpdateModelMatrix();
+    Coop_CoinMtx(c);
     c->mdCc_c.Clear();
     if (c->mNoClsnTimer == 0 && (c->mCoinType != 1 || c->mInBrickBlock == 0))
         c->mdCc_c.Update();
@@ -158,22 +189,40 @@ static s32 Coop_CoinSlow(daCoin_c *c) {
    a root of at least 2r + 2, a distance of at least r + 1. Only while every
    axis is under 2^29, where Vec3_Dist's square, shift and s32 result cannot
    wrap; else it is asked. The scans are src's, copied with the test put in. */
+/* dBgW's GetActor / GetActorUniqueID / GetClipRadius / GetClipOffsetY are
+   one-field getters and dBgCh::IsOwnedBy two compares; read here in place
+   (the same fields, the same answers) instead of a call per collider. */
+static inline int Coop_OwnBy(const dBgCh *q, const dActor_c *a) { /* dBgCh::IsOwnedBy */
+    return a != 0 && q->mOwner == a && q->mOwnerUniqueID == (s32)a->uniqueID;
+}
 static inline int Coop_AcNear(s32 d) { return (u32)d + 0x1fffffffu < 0x3fffffffu; } /* |d| < 2^29 */
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_AcFar(const Vector3 *a, const Vector3 *b, s32 r) {
     s32 dx = (s32)((u32)a->x - (u32)b->x), dy = (s32)((u32)a->y - (u32)b->y);
     s32 dz = (s32)((u32)a->z - (u32)b->z); /* (Vec3_Dist's own s32 differences) */
-    if (Coop_AcNear(dx) && Coop_AcNear(dy) && Coop_AcNear(dz) &&
-        (dx > r || -dx > r || dy > r || -dy > r || dz > r || -dz > r)) {
+    if (Coop_AcNear(dx) && Coop_AcNear(dy) && Coop_AcNear(dz)) {
+        u64 sq;
+        if (dx > r || -dx > r || dy > r || -dy > r || dz > r || -dz > r) {
 #if COOP_PERF
-        sAcFarCut++;
+            sAcFarCut++;
 #endif
-        return 1;
+            return 1;
+        }
+#if COOP_PERF
+        sAcFarSqrt++;
+#endif
+        /* Vec3_Dist = (floor(sqrt(4 sq)) + 1) >> 1 (sq < 2^60 here) is over
+           r exactly when 4 sq >= (2r + 1)^2: its answer without the root
+           (r >= 0 here: one axis's |d| is not over it) */
+        if (r >= 1 << 30)
+            return 0; /* ((2r + 1)^2 > 2^62 > 4 sq) */
+        sq = (u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz);
+        return 4 * sq >= (u64)(u32)(2 * r + 1) * (u32)(2 * r + 1);
     }
-#if COOP_PERF
-    sAcFarSqrt++;
-#endif
     return Vec3_Dist(a, b) > r;
 }
+#pragma section ITCM end
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_AcHorzFar(const Vector3 *a, const Vector3 *b, s32 r) { /* Vec3_HorzDist's, the same way */
     s32 dx = (s32)((u32)a->x - (u32)b->x), dz = (s32)((u32)a->z - (u32)b->z);
     if (Coop_AcNear(dx) && Coop_AcNear(dz) && (dx > r || -dx > r || dz > r || -dz > r)) {
@@ -187,23 +236,27 @@ static int Coop_AcHorzFar(const Vector3 *a, const Vector3 *b, s32 r) { /* Vec3_H
 #endif
     return Vec3_HorzDist(a, b) > r;
 }
+#pragma section ITCM end
 /* the owner's clip sphere (centre into p, radius returned), as every scan reads it */
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_AcClip(dBgW *o, dActor_c *owner, Vector3 *p) {
     int clipDist;
     p->x = owner->mPos.x;
     p->y = owner->mPos.y;
     p->z = owner->mPos.z;
-    clipDist = o->GetClipRadius();
+    clipDist = o->clipRadius;
     if (clipDist == -0x1000) {
         int clipOffsetY = owner->mClipOffsetY;
         int clipRadius = owner->mClipRadius;
         p->y += clipOffsetY;
         clipDist = clipRadius << 3;
     } else {
-        p->y += o->GetClipOffsetY();
+        p->y += o->clipOffsetY;
     }
     return clipDist;
 }
+#pragma section ITCM end
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_LinScan(dBgCh_Lin *q, int result) { /* slots 1..23 */
     Vector3 *base = &q->mBoundSphere.centre;
     int reach = q->mBoundSphere.radius;
@@ -213,8 +266,8 @@ static int Coop_LinScan(dBgCh_Lin *q, int result) { /* slots 1..23 */
         dActor_c *owner;
         if (o == 0)
             continue;
-        owner = o->GetActor();
-        if (q->IsOwnedBy(owner))
+        owner = o->owner;
+        if (Coop_OwnBy(q, owner))
             continue;
         if (owner != 0 && (owner->mFlags & 2) != 0) {
             Vector3 ownerPos;
@@ -223,33 +276,39 @@ static int Coop_LinScan(dBgCh_Lin *q, int result) { /* slots 1..23 */
                 continue;
         }
         if (o->DetectClsn(*q) != 0) {
-            q->dBgPi::SetCollider(i, o->GetActorUniqueID(), o->GetActor(), o);
+            q->dBgPi::SetCollider(i, o->ownerUniqueID, o->owner, o);
             result = 1;
         }
     }
     return result;
 }
+#pragma section ITCM end
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static bool Coop_LinClsn(dBgCh_Lin *q) { /* dBgCh_Lin::DetectClsn */
     int result = 0;
     dBgW *e = gActiveMeshColliders[0];
-    if (e != 0 && !q->IsOwnedBy(e->GetActor()) && e->DetectClsn(*q) != 0) {
-        q->dBgPi::SetCollider(0, e->GetActorUniqueID(), e->GetActor(), e);
+    if (e != 0 && !Coop_OwnBy(q, e->owner) && e->DetectClsn(*q) != 0) {
+        q->dBgPi::SetCollider(0, e->ownerUniqueID, e->owner, e);
         result = 1;
     }
     return Coop_LinScan(q, result) != 0;
 }
+#pragma section ITCM end
 static int Coop_LinClsnX0(dBgCh_Lin *q) { /* dBgCh_Lin::DetectClsnExceptSlot0 */
     return Coop_LinScan(q, 0);
 }
+#pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
 static void Coop_SphHit(dBgCh_SphCrr *q, int i, dBgW *o, int hits) {
-    q->dBgPi::SetCollider(i, o->GetActorUniqueID(), o->GetActor(), o);
+    q->dBgPi::SetCollider(i, o->ownerUniqueID, o->owner, o);
     if (hits & 1)
-        q->SetFloorCollider(i, o->GetActorUniqueID(), o->GetActor(), o);
+        q->SetFloorCollider(i, o->ownerUniqueID, o->owner, o);
     if (hits & 2)
-        q->SetWallCollider(i, o->GetActorUniqueID(), o->GetActor(), o);
+        q->SetWallCollider(i, o->ownerUniqueID, o->owner, o);
     if (hits & 4)
-        q->SetUnderCollider(i, o->GetActorUniqueID(), o->GetActor(), o);
+        q->SetUnderCollider(i, o->ownerUniqueID, o->owner, o);
 }
+#pragma section ITCM end
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_SphScan(dBgCh_SphCrr *q, int result) { /* slots 1..23, then the displacement */
     Vector3 *centre = &((dM3dGSph &)*q).centre;
     int reach = ((dM3dGSph &)*q).radius + 0x1000;
@@ -260,8 +319,8 @@ static int Coop_SphScan(dBgCh_SphCrr *q, int result) { /* slots 1..23, then the 
         int hits;
         if (o == 0)
             continue;
-        owner = o->GetActor();
-        if (q->IsOwnedBy(owner))
+        owner = o->owner;
+        if (Coop_OwnBy(q, owner))
             continue;
         if (owner != 0 && (owner->mFlags & 2) != 0) {
             Vector3 ownerPos;
@@ -278,10 +337,12 @@ static int Coop_SphScan(dBgCh_SphCrr *q, int result) { /* slots 1..23, then the 
     q->UpdateDisplacement();
     return result;
 }
+#pragma section ITCM end
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_SphClsn(dBgCh_SphCrr *q) { /* dBgCh_SphCrr::DetectClsn */
     int result = 0;
     dBgW *e = gActiveMeshColliders[0];
-    if (e != 0 && !q->IsOwnedBy(e->GetActor())) {
+    if (e != 0 && !Coop_OwnBy(q, e->owner)) {
         int hits = e->DetectClsn(*q);
         if (hits != 0) {
             Coop_SphHit(q, 0, e, hits);
@@ -290,16 +351,138 @@ static int Coop_SphClsn(dBgCh_SphCrr *q) { /* dBgCh_SphCrr::DetectClsn */
     }
     return Coop_SphScan(q, result);
 }
+#pragma section ITCM end
 static int Coop_SphClsnX0(dBgCh_SphCrr *q) { /* dBgCh_SphCrr::DetectClsnExceptSlot0 */
     return Coop_SphScan(q, 0);
 }
+/* ---- the level mesh's ground probes, remembered ----
+   dBgW_Kc::DetectClsn(dBgCh_Gnd&) on the level's own mesh (slot 0, a plain
+   dBgW_Kc) reads the probe's pos >> 6, clsnY >> 6 and mDetectFlags (the
+   ShouldPassThroughImpl rules), the KCL file and the mesh's surface table,
+   which do not change while the level runs; it writes clsnY, hasClsn and,
+   through RecordHit (the last one wins: triangleID and the surface copy),
+   the hit record. A probe that stands still asks the same every frame and
+   walks the octree down to its bottom each time (KCL data: D-cache misses).
+   Its answer is kept by those inputs (64 entries) and written back the same
+   way; the table is emptied whenever slot 0, its file, the file's pointers
+   or the surface table change (a level change), checked every frame. */
+struct CoopGm {
+    s32 x, y, z, b;
+    dBgW *o;
+    u8 f, ret;
+    u16 tri;
+    fx32 cy;
+    u32 s[5];
+};
+#define COOP_GM_N 64
+static CoopGm sGm[COOP_GM_N];
+static u32 sGmSig[7];
+#if COOP_PERF || COOP_GM_VERIFY
+u32 gCoopGmHit, gCoopGmMiss, gCoopGmBad; /* (lab: read in RAM) */
+#endif
+#ifndef COOP_GM_VERIFY
+#define COOP_GM_VERIFY 0 /* 1: a hit is computed again and compared (gCoopGmBad: lab) */
+#endif
+extern "C" char _ZTV7dBgW_Kc[];
+static void Coop_GmCheck(void) { /* every frame (Coop_ActorHooks) */
+    dBgW *o = gActiveMeshColliders[0];
+    u32 sig[7];
+    int i, same = 1;
+    sig[0] = (u32)o;
+    sig[1] = sig[2] = sig[3] = sig[4] = sig[5] = sig[6] = 0;
+    if (o != 0 && *(char **)o == _ZTV7dBgW_Kc) { /* (mwcc: the vptr is the table's address) */
+        const KCL_File *f = ((dBgW_Kc *)o)->kclFile;
+        sig[1] = (u32)f;
+        if (f != 0) {
+            sig[2] = (u32)f->positions;
+            sig[3] = (u32)f->tris;
+            sig[4] = (u32)f->octree;
+            sig[5] = (u32)f->origin.y ^ f->yMask;
+            sig[6] = *(const u32 *)&((dBgW_Kc *)o)->clps; /* (the surface table) */
+        }
+    }
+    for (i = 0; i < 7; i++)
+        if (sig[i] != sGmSig[i])
+            same = 0;
+    if (same && sig[1] != 0)
+        return;
+    for (i = 0; i < 7; i++)
+        sGmSig[i] = sig[i];
+    for (i = 0; i < COOP_GM_N; i++)
+        sGm[i].o = 0;
+    if (sig[1] == 0)
+        sGmSig[0] = 0; /* (off: no entry matches o == 0's key, none is filled) */
+}
+#pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
+static int Coop_GmProbe(dBgW *o, dBgCh_Gnd *q) {
+    s32 x = q->pos.x >> 6, y = q->pos.y >> 6, z = q->pos.z >> 6, b = q->clsnY >> 6;
+    u8 f = ((dBgCh *)q)->mDetectFlags;
+    u32 h = (u32)x * 0x9e3779b1u ^ (u32)y * 0x85ebca6bu ^ (u32)z * 0xc2b2ae35u ^ f;
+    CoopGm *e = &sGm[(h ^ h >> 15) & (COOP_GM_N - 1)];
+    dBgPi &pi = *q;
+    int r;
+    if ((u32)o != sGmSig[0] || sGmSig[1] == 0)
+        return o->DetectClsn(*q);
+    if (e->o == o && e->x == x && e->y == y && e->z == z && e->b == b && e->f == f) {
+#if COOP_PERF || COOP_GM_VERIFY
+        gCoopGmHit++;
+#endif
+#if COOP_GM_VERIFY
+        {
+            const u32 *d = (const u32 *)&pi.surface;
+            r = o->DetectClsn(*q);
+            if (r != e->ret || (r && (q->clsnY != e->cy || q->hasClsn != 1 || pi.triangleID != e->tri ||
+                                      d[0] != e->s[0] || d[1] != e->s[1] || d[2] != e->s[2] || d[3] != e->s[3] ||
+                                      d[4] != e->s[4])))
+                gCoopGmBad++;
+            return r;
+        }
+#endif
+        if (e->ret) {
+            u32 *d = (u32 *)&pi.surface;
+            q->clsnY = e->cy;
+            q->hasClsn = 1;
+            pi.triangleID = e->tri;
+            d[0] = e->s[0];
+            d[1] = e->s[1];
+            d[2] = e->s[2];
+            d[3] = e->s[3];
+            d[4] = e->s[4];
+        }
+        return e->ret;
+    }
+#if COOP_PERF || COOP_GM_VERIFY
+    gCoopGmMiss++;
+#endif
+    r = o->DetectClsn(*q);
+    e->o = o;
+    e->x = x;
+    e->y = y;
+    e->z = z;
+    e->b = b;
+    e->f = f;
+    e->ret = (u8)r;
+    if (r) {
+        const u32 *d = (const u32 *)&pi.surface;
+        e->cy = q->clsnY;
+        e->tri = pi.triangleID;
+        e->s[0] = d[0];
+        e->s[1] = d[1];
+        e->s[2] = d[2];
+        e->s[3] = d[3];
+        e->s[4] = d[4];
+    }
+    return r;
+}
+#pragma section ITCM end
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_GndClsn(dBgCh_Gnd *q) { /* dBgCh_Gnd::DetectClsn */
     int ret = 0, i;
     dBgW *o;
     q->ResetResult();
     o = gActiveMeshColliders[0];
-    if (o != 0 && !q->IsOwnedBy(o->GetActor()) && o->DetectClsn(*q) != 0) {
-        q->dBgPi::SetCollider(0, o->GetActorUniqueID(), o->GetActor(), o);
+    if (o != 0 && !Coop_OwnBy(q, o->owner) && Coop_GmProbe(o, q) != 0) {
+        q->dBgPi::SetCollider(0, o->ownerUniqueID, o->owner, o);
         ret = 1;
     }
     for (i = 1; i < 24; i++) {
@@ -307,8 +490,8 @@ static int Coop_GndClsn(dBgCh_Gnd *q) { /* dBgCh_Gnd::DetectClsn */
         o = gActiveMeshColliders[i];
         if (o == 0)
             continue;
-        owner = o->GetActor();
-        if (q->IsOwnedBy(owner))
+        owner = o->owner;
+        if (Coop_OwnBy(q, owner))
             continue;
         if (owner != 0 && (owner->mFlags & 2) != 0) {
             Vector3 ownerPos;
@@ -319,12 +502,151 @@ static int Coop_GndClsn(dBgCh_Gnd *q) { /* dBgCh_Gnd::DetectClsn */
                 continue;
         }
         if (o->DetectClsn(*q) != 0) {
-            q->dBgPi::SetCollider(i, o->GetActorUniqueID(), o->GetActor(), o);
+            q->dBgPi::SetCollider(i, o->ownerUniqueID, o->owner, o);
             ret = 1;
         }
     }
     return ret;
 }
+#pragma section ITCM end
+
+/* ---- moving meshes' line and ground tests ----
+   dBgW_KcMbg::DetectClsn(Gnd / Lin) takes the query into the mesh's own
+   space, builds a local line in its scratch (data_020a0d0c: SetObjAndLine,
+   a square root among it) and hands it to dBgW_Kc::DetectClsn(Lin), whose
+   first step returns 0 when the line's box, widened by 0x40, misses the
+   KCL octree's box (no write anywhere). Every query meets every such mesh
+   its owner's clip test lets through (~150 a frame in 4 players). That
+   box test is made here first, on the same two local points, and on a miss
+   it is retail's 0: the scratch is set up before each use (its only
+   readers are these functions, after their SetObjAndLine). Else the rest
+   is src's body. */
+extern dBgCh_Lin data_020a0d0c;
+/* one coordinate of MTX_MultVec43(v, m): its own sum, shift and add */
+static inline s32 Coop_Mv(const Vector3 &v, const fx32 *m, int j) {
+    return (fx32)(((s64)v.x * m[j] + (s64)v.y * m[3 + j] + (s64)v.z * m[6 + j]) >> 12) + m[9 + j];
+}
+/* dBgW_Kc::DetectClsn(dBgCh_Lin&)'s box test on one axis (local a, b; the
+   octree's origin and mask on it): 1 = its return 0 */
+static inline int Coop_KcAx(s32 a, s32 b, s32 o, u32 mask) {
+    s32 s = a >> 6, e = b >> 6, mn = s, mx = s, lo, hi;
+    if (s > e) mn = e; else mx = e;
+    lo = (mn - 0x40 - o) >> 6;
+    if (lo < 0) lo = 0;
+    hi = (mx + 0x40 - o) >> 6;
+    if (hi > (s32)~mask) hi = ~mask;
+    return lo >= hi;
+}
+/* the same for dBgW_Kc::DetectClsn(dBgCh_SphCrr&) (local centre c, radius >> 6) */
+static inline int Coop_KcSx(s32 c, s32 rad6, s32 o, u32 mask) {
+    s32 d = (c >> 6) - o, lo, hi;
+    lo = (d - (rad6 + 0x40)) >> 6;
+    if (lo < 0) lo = 0;
+    hi = (d + (rad6 + 0x40)) >> 6;
+    if (hi > (s32)~mask) hi = ~mask;
+    return lo >= hi;
+}
+/* The two points into the mesh's space (WorldToLocalPosition's arithmetic)
+   an axis at a time, the box tested on each as it comes: 1 = out (retail's
+   0), else ls, le hold both whole. */
+#pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
+static int Coop_MbgLocal(const dBgW_KcMbg *w, const Vector3 &p, const Vector3 &q, Vector3 &ls, Vector3 &le) {
+    const fx32 *m = w->invScaledMat.m;
+    const KCL_File *f = w->kclFile;
+    ls.x = Coop_Mv(p, m, 0);
+    le.x = Coop_Mv(q, m, 0);
+    if (Coop_KcAx(ls.x, le.x, f->origin.x, f->xMask))
+        return 1;
+    ls.z = Coop_Mv(p, m, 2);
+    le.z = Coop_Mv(q, m, 2);
+    if (Coop_KcAx(ls.z, le.z, f->origin.z, f->zMask))
+        return 1;
+    ls.y = Coop_Mv(p, m, 1);
+    le.y = Coop_Mv(q, m, 1);
+    return Coop_KcAx(ls.y, le.y, f->origin.y, f->yMask);
+}
+static int Coop_MbgGnd(dBgW_KcMbg *w, dBgCh_Gnd &ray) { /* dBgW_KcMbg::DetectClsn(dBgCh_Gnd&) */
+    Vector3 localStart;
+    Vector3 probePos;
+    Vector3 localEnd;
+    Vector3 lineEnd;
+    Vector3 worldPos;
+    int probeHeight, hit;
+
+    ray.GetClsnPos(probePos);
+    lineEnd = probePos;
+    probeHeight = ray.mProbeHeight;
+    if (ray.hasClsn != 0) {
+        int distanceToHit = probePos.y - ray.clsnY;
+        if (distanceToHit < probeHeight)
+            probeHeight = distanceToHit;
+    }
+    lineEnd.y -= probeHeight;
+    if (Coop_MbgLocal(w, probePos, lineEnd, localStart, localEnd))
+        return 0;
+    data_020a0d0c.SetObjAndLine(localStart, localEnd, 0);
+    (dBgCh &)data_020a0d0c = ray;
+    hit = w->dBgW_Kc::DetectClsn(data_020a0d0c);
+    if (hit != 0) {
+        w->LocalToWorldPosition(data_020a0d0c.lineEnd, worldPos);
+        (dBgPi &)ray = (data_020a0d0c);
+        ray.clsnY = worldPos.y;
+        ray.hasClsn = 1;
+    }
+    return hit;
+}
+static int Coop_MbgLin(dBgW_KcMbg *w, dBgCh_Lin &ray) { /* dBgW_KcMbg::DetectClsn(dBgCh_Lin&) */
+    Vector3 start;
+    Vector3 end;
+    Vector3 worldPos;
+    u8 hadClsn;
+    int hit;
+
+    if (Coop_MbgLocal(w, ray.start, ray.lineEnd, start, end))
+        return 0;
+    hadClsn = ray.hasClsn;
+    data_020a0d0c.SetObjAndLine(start, end, 0);
+    if (hadClsn != 0)
+        data_020a0d0c.hasClsn = 1;
+    (dBgCh &)data_020a0d0c = ray;
+    hit = w->dBgW_Kc::DetectClsn(data_020a0d0c);
+    if (hit != 0) {
+        fx32 distance = data_020a0d0c.clsnDist;
+        w->LocalToWorldPosition(data_020a0d0c.lineEnd, worldPos);
+        ray.SetClsnPos(worldPos);
+        ray.clsnDist = distance;
+        (dBgPi &)ray = data_020a0d0c;
+        ray.hasClsn = 1;
+    }
+    return hit;
+}
+/* dBgW_KcMbg::DetectClsn(dBgCh_SphCrr&): the sphere into the mesh's space
+   (centre, radius * invScale) as a whole dBgCh_SphCrr built on the stack
+   (its constructors, SetObjAndSphere, the copies), then dBgW_Kc's, whose
+   first step is the same box test with the radius: 0 with no write. That
+   test first, here, an axis at a time; else the retail body (sMbgSphT: its
+   first two words, then back into it). */
+#pragma section ITCM end
+static u32 sMbgSphT[4];
+#pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
+static int Coop_MbgSph(dBgW_KcMbg *w, dBgCh_SphCrr &sphere) {
+    const Vector3 &c = ((dM3dGSph &)sphere).centre;
+    const fx32 *m = w->invScaledMat.m;
+    const KCL_File *f = w->kclFile;
+    s32 rad6 = FX_MUL(((dM3dGSph &)sphere).radius, w->invScale) >> 6;
+    if (Coop_KcSx(Coop_Mv(c, m, 0), rad6, f->origin.x, f->xMask) ||
+        Coop_KcSx(Coop_Mv(c, m, 2), rad6, f->origin.z, f->zMask) ||
+        Coop_KcSx(Coop_Mv(c, m, 1), rad6, f->origin.y, f->yMask))
+        return 0;
+    return ((int (*)(dBgW_KcMbg *, dBgCh_SphCrr &))(void *)sMbgSphT)(w, sphere);
+}
+#pragma section ITCM end
+extern "C" char _ZN10dBgW_KcMbg10DetectClsnER12dBgCh_SphCrr[];
+static const u32 sAcWMbgSph[] = {0xe92d4070u, 0xe24ddf56u, 0xe1a06000u, 0xe28d0048u, 0xe1a05001u};
+extern "C" char _ZN10dBgW_KcMbg10DetectClsnER9dBgCh_Gnd[];
+extern "C" char _ZN10dBgW_KcMbg10DetectClsnER9dBgCh_Lin[];
+static const u32 sAcWMbgGnd[] = {0xe92d4070u, 0xe24dd040u, 0xe1a04001u, 0xe1a05000u, 0xe28d100cu, 0xe1a00004u};
+static const u32 sAcWMbgLin[] = {0xe92d40f0u, 0xe24dd024u, 0xe1a04001u, 0xe28d2000u, 0xe2841038u, 0xe1a07000u};
 
 /* ---- shadow-only ground probes (log 77) ----
    A dBgCh_Gnd probe whose only use is the radius and depth handed to
@@ -411,6 +733,98 @@ extern "C" void Coop_KingShadow(daBombking_c *k) { /* daBombking_c::UpdateShadow
     k->DropShadowRadHeight(k->mShadowModel, k->mShadowMtx, scale, ip + 0x28000, 0xf);
 }
 
+/* ---- the rippling picture (daPicGate_c, ov080: Hazy Maze Cave's, the castle's) ----
+   Every frame of a ripple, every cell (up to 30 x 30) is given its height
+   (RippleHeight) and its normal (BuildNormals). RippleHeight's two FX_Div,
+   and in the proximity state two integer divisions, depend on the wave
+   only, not on the cell: worked out once per frame here (the same values,
+   so the same heights). BuildNormals' calls (two subtractions, the cross
+   product, VEC_Normalize) are here in line, the same arithmetic. */
+struct CoopPgK {
+    const daPicGate_c *g;
+    const daPicGate_c::WaveParams *w;
+    u32 param1;
+    u16 timer;
+    s16 phase;
+    u8 front;  /* state 0: past the wavefront, flat */
+    s32 lim, speed, amp, fall;
+};
+static CoopPgK sPgK;
+static s32 Coop_PgRipple(daPicGate_c *g, s32 r6) { /* daPicGate_c::RippleHeight */
+    CoopPgK *k = &sPgK;
+    const daPicGate_c::WaveParams *w = g->mWaveParams;
+    u16 r4 = g->mWaveTimer;
+    s32 r5res, sum;
+    if (r4 == 0)
+        return 0;
+    if (k->g != g || k->w != w || k->timer != r4 || k->phase != g->mWavePhase || k->param1 != g->param1) {
+        k->g = g;
+        k->w = w;
+        k->timer = r4;
+        k->phase = g->mWavePhase;
+        k->param1 = g->param1;
+        k->front = ((unsigned char)((g->param1 >> 13) & 3)) == 0;
+        if (k->front) {
+            int a = 0xffff / w->phaseStep;
+            int b = w->wavelength / a;
+            k->lim = b * (w->duration - r4);
+        }
+        k->speed = FX_Div(0xffff, w->wavelength); /* WavePhase's */
+        {
+            int r = w->amplitude / w->duration; /* WaveAmplitude(duration - timer) */
+            k->amp = w->amplitude - r * (w->duration - r4);
+        }
+        k->fall = FX_Div(k->amp, w->radius);
+    }
+    if (k->front && r6 > k->lim)
+        return 0;
+    r5res = (s16)(FX_MUL(r6, k->speed) - k->phase);
+    sum = k->amp + FX_MUL(-k->fall, r6);
+    if (sum < 0)
+        sum = 0;
+    return FX_MUL(FX_SinIdx((unsigned short)r5res >> 4), sum);
+}
+/* s64 * s32 as the compiler's s64 * s64 gives it (mod 2^64), with one UMULL
+   and one MUL in place of the runtime's 64-bit multiply */
+static inline s64 Coop_PgMul(s64 a, s32 b) {
+    u32 lo = (u32)a, hi = (u32)((u64)a >> 32);
+    u64 p = (u64)lo * (u32)b;
+    u32 ph = (u32)(p >> 32) + hi * (u32)b - (b < 0 ? lo : 0u);
+    return (s64)((u64)ph << 32 | (u32)p);
+}
+/* (main RAM: the ITCM has no room left for it) */
+static void Coop_PgNormals(daPicGate_c *g) { /* daPicGate_c::BuildNormals */
+    daPicGate_c::Vertex *p = g->mCells;
+    int rows = g->mRows, cols = g->mCols, i, j;
+#if COOP_PERF
+    u16 t0 = OS_GetTickLo();
+    sAcPgN++;
+    sAcPgC += (u32)(rows * cols);
+#endif
+    for (i = 0; i < rows; i++) {
+        const daPicGate_c::Vertex *u = i == 0 ? p : p - rows, *d = i != 0 && i == rows - 1 ? p : p + rows;
+        for (j = 0; j < cols; j++, p++, u++, d++) {
+            const daPicGate_c::Vertex *l = j == 0 ? p : p - 1, *r = j != 0 && j == cols - 1 ? p : p + 1; /* (j == 0 first, as there) */
+            s32 ax = l->pos.x - r->pos.x, ay = l->pos.y - r->pos.y, az = l->pos.z - r->pos.z; /* ej */
+            s32 bx = u->pos.x - d->pos.x, by = u->pos.y - d->pos.y, bz = u->pos.z - d->pos.z; /* ei */
+            s32 nx = (s32)(((s64)ay * bz - (s64)az * by + 0x800) >> 12);
+            s32 ny = (s32)(((s64)az * bx - (s64)ax * bz + 0x800) >> 12);
+            s32 nz = (s32)(((s64)ax * by - (s64)ay * bx + 0x800) >> 12) >> 1;
+            s64 sq = (s64)nx * nx + (s64)ny * ny + (s64)nz * nz, scale;
+            CP_SetDiv64_64((u64)0x1000000 << 32, (u64)sq); /* VEC_Normalize's */
+            CP_SetSqrt64((u64)(sq << 2));
+            scale = Coop_PgMul(CP_GetDivResult64(), (s32)CP_GetSqrtResult32());
+            nx = (s32)((Coop_PgMul(scale, nx) + (1LL << 44)) >> 45);
+            ny = (s32)((Coop_PgMul(scale, ny) + (1LL << 44)) >> 45);
+            nz = (s32)((Coop_PgMul(scale, nz) + (1LL << 44)) >> 45);
+            p->normal = (u32)(nx >> 3 & 0x3ff) | (u32)(ny >> 3 & 0x3ff) << 10 | (u32)(nz >> 3 & 0x3ff) << 20;
+        }
+    }
+#if COOP_PERF
+    sAcPgT += (u16)(OS_GetTickLo() - t0);
+#endif
+}
+
 /* ---- the hooks ----
    ldr pc, [pc, #-4] and the address over the first two words, once the
    leading words are the retail ones: an overlay's slot holds another
@@ -429,6 +843,122 @@ static const u32 sAcWSph[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe59f1318u, 0xe1a09000u
 static const u32 sAcWSphX0[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe1a09000u, 0xe5990048u};
 static const u32 sAcWGnd[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe3a01000u, 0xe1a0a000u, 0xe58d1004u};
 static const u32 sAcW1up[] = {0xe92d4070u, 0xe24dd070u, 0xe1a05000u, 0xe5950384u, 0xe240000bu, 0xe3500001u};
+extern "C" char _ZN11daPicGate_c12RippleHeightEi[]; /* ov080 */
+/* The picture's mesh (heights, normals, border) feeds only its drawing, and
+   is a function of the wave's state alone (phase, timer, origin): the update
+   keeps its logic (the hit test, the slide, the timer, the phase) and the
+   mesh is worked out where it is drawn, from the phase and timer its update
+   had, once per picture drawn. In a session a picture runs for every player
+   near it (every console runs the same logic), so pictures off our screen
+   rebuilt a 15x15 mesh every frame: ~45 % of a 2-player frame in the castle
+   with the caches' cost (lab LAB_CACHE). The same mesh, the same picture. */
+struct CoopPgP {
+    daPicGate_c *g;
+    daPicGate_c::Vertex *cells;
+    s16 phase;
+    u16 timer;
+    u8 on;
+};
+#define COOP_PG_N 16
+static CoopPgP sPgP[COOP_PG_N];
+static u32 sPgOrig[4]; /* UpdateProximityRipple, UpdateContinuousRipple, DrawRippleImage, DrawRippleEnvMapped */
+typedef void (*CoopPgFn)(daPicGate_c *);
+static CoopPgP *Coop_PgSlot(daPicGate_c *g, int make) {
+    int i, fr = -1;
+    for (i = 0; i < COOP_PG_N; i++) {
+        if (sPgP[i].g == g && sPgP[i].cells == g->mCells)
+            return &sPgP[i];
+        if (fr < 0 && !sPgP[i].on)
+            fr = i;
+    }
+    if (!make || fr < 0)
+        return 0;
+    sPgP[fr].g = g;
+    sPgP[fr].cells = g->mCells;
+    return &sPgP[fr];
+}
+extern "C" void Coop_LimbRigReset(void); /* (coop_two.cpp) */
+extern "C" void Coop_PgReset(void) { /* a new stage */
+    Coop_LimbRigReset();
+    int i;
+    for (i = 0; i < COOP_PG_N; i++)
+        sPgP[i].g = 0, sPgP[i].on = 0;
+}
+static void Coop_PgUpd(daPicGate_c *g, int k) {
+    s16 ph = g->mWavePhase;
+    u16 n = g->mNumCells;
+    u8 rows = g->mRows;
+    CoopPgP *sl = Coop_PgSlot(g, 1);
+    if (sl == 0) { /* (no slot: as it was) */
+        ((CoopPgFn)sPgOrig[k])(g);
+        return;
+    }
+    g->mNumCells = 0; /* its cell loops run none */
+    g->mRows = 0;
+    ((CoopPgFn)sPgOrig[k])(g);
+    g->mNumCells = n;
+    g->mRows = rows;
+    if (g->mWavePhase != ph) { /* it went through its mesh: that one is due */
+        sl->phase = ph;
+        sl->timer = g->mWaveTimer;
+        sl->on = 1;
+    }
+}
+static void Coop_PgDraw(daPicGate_c *g, int k) {
+    CoopPgP *sl = Coop_PgSlot(g, 0);
+    if (sl != 0 && sl->on) {
+        s16 ph = g->mWavePhase;
+        u16 t = g->mWaveTimer;
+        int i;
+        g->mWavePhase = sl->phase;
+        g->mWaveTimer = sl->timer;
+        for (i = 0; i < g->mNumCells; i++)
+            g->mCells[i].pos.z = Coop_PgRipple(g, g->mCells[i].dist);
+        Coop_PgNormals(g);
+        g->FlattenFrame();
+        g->mWavePhase = ph;
+        g->mWaveTimer = t;
+        sl->on = 0;
+    }
+    ((CoopPgFn)sPgOrig[k])(g);
+}
+static void Coop_PgUpdP(daPicGate_c *g) { Coop_PgUpd(g, 0); }
+static void Coop_PgUpdC(daPicGate_c *g) { Coop_PgUpd(g, 1); }
+static void Coop_PgDrawI(daPicGate_c *g) { Coop_PgDraw(g, 2); }
+static void Coop_PgDrawE(daPicGate_c *g) { Coop_PgDraw(g, 3); }
+extern "C" char _ZN11daPicGate_c21UpdateProximityRippleEv[], _ZN11daPicGate_c22UpdateContinuousRippleEv[];
+extern "C" char _ZN11daPicGate_c15DrawRippleImageEv[], _ZN11daPicGate_c19DrawRippleEnvMappedEv[];
+extern "C" u32 sStates[24]; /* ov080 .bss: 4 rows of 3 member pointers (function, adjust) */
+static const u32 sAcWPgUpP[] = {0xe92d41f0u, 0xe1a05000u, 0xebfffb4cu, 0xe59f0084u};
+static const u32 sAcWPgUpC[] = {0xe92d41f0u, 0xe1a05000u, 0xe5950008u, 0xe1a00420u};
+/* every frame: the state table's handlers ours, once ov080 is the overlay
+   there (its code is checked first: another overlay's .bss shares the address) */
+static void Coop_PgTable(void) {
+    const u32 *a = (const u32 *)(void *)_ZN11daPicGate_c21UpdateProximityRippleEv, *b = (const u32 *)(void *)_ZN11daPicGate_c22UpdateContinuousRippleEv;
+    u32 orig[4], to[4];
+    int i, k;
+    for (i = 0; i < 4; i++)
+        if (a[i] != sAcWPgUpP[i] || b[i] != sAcWPgUpC[i])
+            return;
+    orig[0] = (u32)a;
+    orig[1] = (u32)b;
+    orig[2] = (u32)(void *)_ZN11daPicGate_c15DrawRippleImageEv;
+    orig[3] = (u32)(void *)_ZN11daPicGate_c19DrawRippleEnvMappedEv;
+    to[0] = (u32)&Coop_PgUpdP;
+    to[1] = (u32)&Coop_PgUpdC;
+    to[2] = (u32)&Coop_PgDrawI;
+    to[3] = (u32)&Coop_PgDrawE;
+    for (i = 0; i < 24; i++)
+        for (k = 0; k < 4; k++)
+            if (sStates[i] == orig[k]) {
+                sPgOrig[k] = orig[k];
+                sStates[i] = to[k];
+            }
+}
+
+extern "C" char _ZN11daPicGate_c12BuildNormalsEv[];
+static const u32 sAcWPgRip[] = {0xe92d40f0u, 0xe24dd004u, 0xe1a07000u, 0xe2870c01u, 0xe1d04bb6u, 0xe1a06001u};
+static const u32 sAcWPgNrm[] = {0xe92d4ff0u, 0xe24dd02cu, 0xe1a0a000u, 0xe5da01bbu, 0xe59a91a0u, 0xe3a08000u};
 static const u32 sAcWKing[] = {0xe92d41f0u, 0xe24dd058u, 0xe1a04000u, 0xe2840e11u, 0xe5945060u};
 static void Coop_AcHook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;
@@ -444,23 +974,123 @@ static void Coop_AcHook(void *fn, void *to, const u32 *w, int n) {
     IC_InvalidateRange((void *)f, 8);
 }
 #define COOP_AC_HOOK(fn, to, w) Coop_AcHook((void *)(fn), (void *)&(to), (w), sizeof(w) / sizeof((w)[0]))
+/* the same, the function's first two words (no pc-relative one) kept in
+   `tramp` with a jump back past them: its retail body, callable */
+static void Coop_AcHookT(void *fn, void *to, const u32 *w, int n, u32 *tramp) {
+    volatile u32 *f = (volatile u32 *)fn;
+    int i;
+    if (f[0] == 0xe51ff004u)
+        return;
+    for (i = 0; i < n; i++)
+        if (f[i] != w[i])
+            return;
+    tramp[0] = f[0];
+    tramp[1] = f[1];
+    tramp[2] = 0xe51ff004u;
+    tramp[3] = (u32)fn + 8;
+    DC_FlushRange(tramp, 16);
+    IC_InvalidateRange(tramp, 16);
+    Coop_AcHook(fn, to, w, n);
+}
+/* dBgW_Kc::DetectClsn(dBgCh_Gnd&) (ITCM): each floor prism's plane height
+   under the probe, H = vtx.y + dy, is known right after its FX_Div, but
+   retail tests it (above the octree's floor, above the best so far, below
+   the probe) only after the 3 edge dots, the front-side test, the surface
+   lookup and ShouldPassThroughImpl: the probe walks down to the octree's
+   bottom, so most prisms are lower floors that fail it. Those tests are
+   pure but for GetSurfaceInfo's fill of the scratch data_020a0cec.surface,
+   which every reader fills first. Patched at +0x25c (after dy = r6): a jump
+   to sKcGndT, the H tests (continue = +0x418), the displaced ldrh, back. */
+extern "C" char _ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd[];
+/* the trampoline's 14 words, in the ITCM (no I-cache miss): written at the patch */
+#pragma section ITCM begin
+extern "C" asm void Coop_KcGndT(void) {
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+}
+#pragma section ITCM end
+static const u32 sAcWKcGnd[] = {0xe1a00140u, 0xe2606000u, 0xe1d710b8u, 0xe3a02006u}; /* +0x254 */
+static const u32 sAcWKcGndH[] = {0xe59b1004u, 0xe5990018u, 0xe0861001u, 0xe1510000u, 0xba00000fu,
+                                 0xe59d0014u, 0xe1500001u, 0xaa00000cu, 0xe59d0028u, 0xe1500001u}; /* +0x3c4 */
+static u32 Coop_ArmB(u32 at, u32 to, u32 cond) {
+    return cond << 28 | 0x0a000000u | (((to - (at + 8)) >> 2) & 0xffffffu);
+}
+static void Coop_KcGndPatch(void) {
+    volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd;
+    u32 base = (u32)f, *t = (u32 *)(void *)&Coop_KcGndT;
+    int i;
+    if (f[0x25c / 4] != sAcWKcGnd[2])
+        return; /* (patched, or not this body) */
+    for (i = 0; i < 4; i++)
+        if (f[0x254 / 4 + i] != sAcWKcGnd[i])
+            return;
+    for (i = 0; i < 10; i++)
+        if (f[0x3c4 / 4 + i] != sAcWKcGndH[i])
+            return;
+    t[0] = 0xe59b1004u;  /* ldr r1, [fp, #4]     vtx.y */
+    t[1] = 0xe5990018u;  /* ldr r0, [sb, #0x18]  origin.y */
+    t[2] = 0xe0861001u;  /* add r1, r6, r1       H */
+    t[3] = 0xe1510000u;  /* cmp r1, r0 */
+    t[4] = 0xba000007u;  /* blt t[13] */
+    t[5] = 0xe59d0014u;  /* ldr r0, [sp, #0x14]  bestY */
+    t[6] = 0xe1500001u;  /* cmp r0, r1 */
+    t[7] = 0xaa000004u;  /* bge t[13] */
+    t[8] = 0xe59d0028u;  /* ldr r0, [sp, #0x28]  rawY */
+    t[9] = 0xe1500001u;  /* cmp r0, r1 */
+    t[10] = 0xda000001u; /* ble t[13] */
+    t[11] = 0xe1d710b8u; /* ldrh r1, [r7, #8]    (displaced) */
+    t[12] = Coop_ArmB((u32)&t[12], base + 0x260, 0xe);
+    t[13] = Coop_ArmB((u32)&t[13], base + 0x418, 0xe);
+    DC_FlushRange(t, 14 * 4);
+    IC_InvalidateRange(t, 14 * 4);
+    f[0x25c / 4] = Coop_ArmB(base + 0x25c, (u32)t, 0xe);
+    DC_FlushRange((const void *)&f[0x25c / 4], 4);
+    IC_InvalidateRange((void *)&f[0x25c / 4], 4);
+}
 /* every frame (Coop_CapHookIn) */
 extern "C" void Coop_AnimTick(void); /* coop_anim.cpp: the kept animation files */
+extern "C" void Coop_AiTick(void); /* coop_alist.cpp: the actor list's index */
+extern "C" void Coop_FastTick(void); /* coop_fast.cpp: faster retail hot spots */
 extern "C" void Coop_ActorHooks(void) {
     Coop_AnimTick();
+    Coop_AiTick();
+    Coop_FastTick();
     COOP_AC_HOOK(_ZN9dBgCh_Lin10DetectClsnEv, Coop_LinClsn, sAcWLin);
     COOP_AC_HOOK(_ZN9dBgCh_Lin21DetectClsnExceptSlot0Ev, Coop_LinClsnX0, sAcWLinX0);
     COOP_AC_HOOK(_ZN12dBgCh_SphCrr10DetectClsnEv, Coop_SphClsn, sAcWSph);
     COOP_AC_HOOK(_ZN12dBgCh_SphCrr21DetectClsnExceptSlot0Ev, Coop_SphClsnX0, sAcWSphX0);
     COOP_AC_HOOK(_ZN9dBgCh_Gnd10DetectClsnEv, Coop_GndClsn, sAcWGnd);
+    COOP_AC_HOOK(_ZN10dBgW_KcMbg10DetectClsnER9dBgCh_Gnd, Coop_MbgGnd, sAcWMbgGnd);
+    COOP_AC_HOOK(_ZN10dBgW_KcMbg10DetectClsnER9dBgCh_Lin, Coop_MbgLin, sAcWMbgLin);
+    Coop_AcHookT((void *)_ZN10dBgW_KcMbg10DetectClsnER12dBgCh_SphCrr, (void *)&Coop_MbgSph, sAcWMbgSph,
+                 sizeof(sAcWMbgSph) / sizeof(sAcWMbgSph[0]), sMbgSphT);
     COOP_AC_HOOK(_ZN7da1up_c20UpdateModelAndShadowEv, Coop_1upPose, sAcW1up);
     COOP_AC_HOOK(_ZN12daBombking_c12UpdateShadowEv, Coop_KingShadow, sAcWKing);
+    COOP_AC_HOOK(_ZN11daPicGate_c12RippleHeightEi, Coop_PgRipple, sAcWPgRip);
+    COOP_AC_HOOK(_ZN11daPicGate_c12BuildNormalsEv, Coop_PgNormals, sAcWPgNrm);
+    Coop_KcGndPatch();
+    Coop_GmCheck();
+    Coop_PgTable();
 #if COOP_PERF
     if (++sAcLogFr >= 256) { /* totals over 256 frames */
         sAcLogFr = 0;
         Coop_Log(75, (int)(sAcCoinMain % 1000000), (int)(sAcCoinSlow % 1000000), (int)(sAcCoinRay % 1000000));
         Coop_Log(76, (int)(sAcFarCut % 1000000), (int)(sAcFarSqrt % 1000000), 0);
         Coop_Log(77, (int)(sAcShCut1up % 1000000), (int)(sAcShCutKing % 1000000), 0);
+        Coop_Log(78, (int)(sAcPgT % 1000000), (int)sAcPgN, (int)(sAcPgC % 1000000)); /* 78 normals: ticks calls cells */
+        sAcPgT = sAcPgN = sAcPgC = 0;
         sAcCoinMain = sAcCoinSlow = sAcCoinRay = 0;
         sAcFarCut = sAcFarSqrt = 0;
         sAcShCut1up = sAcShCutKing = 0;

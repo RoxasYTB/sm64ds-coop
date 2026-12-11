@@ -90,6 +90,26 @@ td.f{font:12px var(--font-mono);white-space:normal;width:auto;font-weight:400}
 <tr><td>164</td><td class="f">F fr 0</td><td>Plan reçu trop tard (déjà passé l'image fr) : on joue seul.</td></tr>
 <tr><td>165</td><td class="f">niveau n ancienne*1000+nouveau*100+source*10+frais</td><td>Hôte : la session qui tourne reprend avec un nouveau venu.</td></tr>
 <tr><td>166</td><td class="f">niveau n candidats*100+frais</td><td>Hôte : nouvelle session entre consoles libres du même niveau.</td></tr>
+<tr><td>167</td><td class="f">ok refusés longueur*1000+magic</td><td>Debug, toutes les 128 images : paquets du lien 4 joueurs acceptés, refusés, et le dernier refusé (longueur reçue, octet magic ; 253 invité reçu d'un autre que l'hôte, 254 aid hors limites).</td></tr>
+<tr><td>168</td><td class="f">masque aid_local plan0*1000+plan1</td><td>Consoles connectées vues d'ici, notre aid, plan de l'hôte pour les aids 0 et 1 (session&lt;&lt;3 | rôle).</td></tr>
+<tr><td>169</td><td class="f">raison a b</td><td>Pourquoi on ne rejoint pas la session de l'hôte : 1 pas en état (a : tests ratés 1 pas natif, 2 pas de niveau, 4 pause, 8 boîte de message, 16 attente, 32 boss (musique couche 3), 64 pas de place ici, + phase×1000 ; b : attente), 2 plan absent ou déjà fait (n, fait), 3 l'autre pas là (aid*1000+ctl*100+âge, son niveau*1000+le nôtre), 4 autre étoile (aid, la nôtre), 5 personne / reprise (n, frOld*10+lancée).</td></tr>
+<tr><td>170</td><td class="f">plan2*1000+plan3 fr frOld</td><td>La suite du plan de l'hôte.</td></tr>
+<tr><td>171</td><td class="f">tranches aid0*1000+aid1 aid2*1000+aid3 hôte</td><td>Morceaux d'état joueur reçus par aid depuis la dernière ligne.</td></tr>
+<tr><td>172</td><td class="f">envoyés sautés échecs</td><td>Paquets envoyés, sautés (hôte sans invité), refusés par le WM.</td></tr>
+<tr><td>173</td><td class="f">aid*1000+ctl*100+âge niveau*1000+étoile ok*100+version</td><td>L'état de niveau (blob) d'une autre console vu d'ici.</td></tr>
+<tr><td>174</td><td class="f">slot*100+aid joueur*10+même_niveau niveau*1000+zone</td><td>Chaque emplacement de joueur : son aid, s'il existe, s'il est dans notre niveau, et le niveau et la zone que sa console annonce.</td></tr>
+<tr><td>175</td><td class="f">aid n son_niveau*1000+niveau_de_n</td><td>Hôte : le numéro de session n est retiré à cette console (elle a changé de niveau, ou ne l'a pas lancé à temps). Une nouvelle session peut alors lui être donnée (166).</td></tr>
+<tr><td>176</td><td class="f">blocs mots items</td><td>Fin du transfert, source : blocs différents à envoyer (bitmap, sans perte), mots du bitmap, items du flux (kills + blocs empreints).</td></tr>
+<tr><td>177</td><td class="f">F aid_source attente</td><td>Le nouveau (ou un membre qui a déjà le monde) attendait le transfert mais la source est partie : session finie tout de suite (fin 11), sans le gel de 5 s.</td></tr>
+<tr><td>178</td><td class="f">niveau Ko_tables Ko_libres</td><td>Pas de place pour les tables du transfert : plus de session pour cette console dans ce niveau jusqu'à ce qu'elle en sorte (pas de gel en boucle).</td></tr>
+<tr><td>179</td><td class="f">reçus perdus demi-mots_aid1(+aid2&lt;&lt;24)</td><td>Debug, toutes les 128 images : moitiés de mots de sauvegarde (16 bits, entières avec leur numéro) reçues, perdues (file pleine), et sur l'hôte lesquelles des 24 il garde des aids 1 et 2 pour les relayer.</td></tr>
+<tr><td>180</td><td class="f">fps*1000+vblanks_perdus écarts(3+*1000+1) écarts_perdus*10+plus_long</td><td>Chaque seconde où un vblank a été perdu (sinon 1 sur 8) : images par seconde et vblanks perdus (l'image pas finie quand son réveil était dû : la ligne LAG). Les écarts entre deux appels de l'affichage ne sont qu'indicatifs (l'appel bouge dans l'image). Ne voit pas un ralentissement de l'émulateur lui-même.</td></tr>
+<tr><td>181</td><td class="f">tard_attente*1000+tard_calcul attentes ms_total*1000+plus_longue_ms</td><td>Debug, toutes les 256 images de session : images devenues en retard (au 2e vblank la boucle ne dort pas encore) pendant l'attente des entrées des autres (réseau) ou pendant le travail de l'image (CPU) ; nombre d'attentes, leur durée totale et la plus longue (ms).</td></tr>
+<tr><td>182</td><td class="f">position*1000+vitesse frame_anim*1000+minuteur étape*1000+anim/zone/bouche</td><td>Debug, toutes les 256 images : corrections du joueur d'une autre console, comptées par ce qui différait (une correction peut compter plusieurs fois).</td></tr>
+<tr><td>183</td><td class="f">état_pris_ou_tenu*1000+anim_adoptée 0 0</td><td>Suite de 182 : corrections qui ont changé ou tenu l'état, ou repris l'animation du propriétaire (les plus coûteuses).</td></tr>
+<tr><td>184</td><td class="f">image raison*1000+vblanks ms</td><td>Une attente de 40 ms ou plus : image, raisons (1 entrées absentes, 2 blob, 4 comptes d'application du transfert, 8 pas encore tous vus au départ, 16 un transfert tourne)×1000 + vblanks attendus, durée.</td></tr>
+<tr><td>185</td><td class="f">pas-tenté envoyés-armés partis*1000+perdus</td><td>Toutes les 256 images : seconds paquets (transfert) non tentés (paquet de l'image déjà parti×1000 + hors de son vblank), armés, partis×1000 + ratés.</td></tr>
+<tr><td>186</td><td class="f">état aid connectés*10+hôte</td><td>Événement WM (connexion/déconnexion). Hôte : état 7 connecté / 9 déconnecté pour cet aid. Invité : 0x80|état à sa connexion.</td></tr>
 </table>
 <h4>Vidage d'objets au 1er écart (140-144, une fois par session, <code>tools/coopdump.py</code>)</h4>
 <table>
@@ -115,7 +135,7 @@ td.f{font:12px var(--font-mono);white-space:normal;width:auto;font-weight:400}
 <h4>Entrées, flags, réseau, sauvegarde</h4>
 <table>
 <tr><td>114</td><td class="f">F raisons avant</td><td>Verrou d'entrée changé. Bits : 1 pause, 2 boîte de message, 4 cinématique, 8 fin de niveau, 16 changement de niveau. Verrouillé : entrée neutre envoyée.</td></tr>
-<tr><td>120</td><td class="f">mot bits-haut bits-bas</td><td>Bits de sauvegarde reçus de l'autre (mot 1 flags1, 2 flags2, 3-11 lapins, canons, étoiles, 12 étoiles 28-29). <code>120 0 0 0</code> : Lakitu caché retiré.</td></tr>
+<tr><td>120</td><td class="f">mot bits-haut bits-bas(+aid*100000)</td><td>Bits de sauvegarde reçus d'une autre console (mot 1 flags1, 2 flags2, 3-11 lapins, canons, étoiles, 12 étoiles 28-29). Mode 4 joueurs : + l'aid qui les a donnés × 100000. <code>120 0 0 0</code> : Lakitu caché retiré.</td></tr>
 <tr><td>121</td><td class="f">état*100+wm*10+barres attente trou*1000+manqués</td><td>Icône réseau changée. état 0 cachée, 1 affichée, 2 lien perdu (clignote) ; wm niveau radio 0-3 ; barres 0-3 ; vblanks perdus à attendre ; plus long trou entre paquets (vblanks) ; images sans paquet.</td></tr>
 <tr><td>124</td><td class="f">slot pages ms</td><td>Sauvegarde écrite : slot 0-2 fiches, 3 mini-jeux ; pages réécrites (-1-n : échec après n) ; ms de la mise en file à la fin.</td></tr>
 <tr><td>125</td><td class="f">raison ms 0</td><td>Le jeu a attendu l'écriture : 1 lecture, 2 sauvegarde hors niveau, 3 couvercle fermé, 4 appel retail.</td></tr>

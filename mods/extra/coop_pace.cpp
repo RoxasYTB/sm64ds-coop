@@ -44,10 +44,27 @@ static u32 sTxReVb;                 /* ...if that is still in this vblank (sVbN)
 static u16 sTxReLen, sTxReMask;
 static const u8 *sTxReBuf;
 static volatile u8 sTxBSt;          /* sTxB: 1 armed, 2 sent, 3 did not go (Coop_PaceBFate) */
+static volatile u16 sBGone;         /* second packets that went (ever) */
+static u16 sBGoneSeen;
+static u8 sBDry;                    /* frames since one went (Coop_PaceBDry) */
 static u8 sTxB[sizeof(CoopParentBroadcast)] __attribute__((aligned(32))); /* the second packet (the radio reads it) */
 extern "C" int Coop_WxBuildB(u8 *b);
 extern "C" int Coop_Tx4Len(void); /* the 4-player packets (coop_four.cpp) */
+extern "C" void Coop_Tx4Relay(void);
 static u8 sVbOn;
+#if COOP_STATS
+static volatile u16 sMissVb; /* vblanks lost (the frame not done when due) */
+#endif
+#if COOP_LOG
+/* (debug, log 181) a frame turns late at the second vblank after its wake
+   with the main loop not waiting yet: in the lockstep's hold (the others'
+   input not here: the network), or in the frame's own work (the CPU) */
+static volatile u8 sInHold;
+static volatile u16 sLtHold, sLtCpu;
+/* (log 185) second packets: the frame's packet already done / not in the
+   wake's vblank (no B tried), B armed, B went, B did not go */
+static volatile u16 sBNoDone, sBNoVb, sBArm, sBWent, sBLost;
+#endif
 #if COOP_PERF
 static volatile u16 sPcGiven, sPcCatch, sPcOneVb;  /* P1 wakes, catch-up wakes, frames done in one vblank */
 static u16 sPcCredit, sPcHold, sPcHoldVb, sPcLateVb;
@@ -63,6 +80,111 @@ static volatile u16 sPcVcS0 = 999, sPcVcS1, sPcVcD0 = 999, sPcVcD1;
 #ifndef COOP_PACE_CATCH
 #define COOP_PACE_CATCH 1
 #endif
+/* ---- a late frame's next one at once (COOP_PACE_EARLY) ----
+   A frame done after its second vblank (a heavy one: 2.1 vblanks of work)
+   made retail sleep to the third (func_0201a4bc, woken at a vblank only):
+   every such frame a 3-vblank one, 20 fps at 105 % of the budget. Under a
+   session the loop then goes on at once (the next frame is due two vblanks
+   after the last vblank seen, never sooner: never above 30 fps, each
+   picture shown, its 3D swapped at the vblank after its G3_SwapBuffers as
+   ever). What the wake commits at its vblank (func_02019144: OAM, visible
+   planes, BG offsets, the stage's minimap affine) is that frame's state: it
+   is kept here and committed at the next vblank, the one retail would have
+   woken at, as retail does it (the next frame has begun by then). Timing
+   only: frames and their inputs are the same; the stage's graph callback
+   alone (other scenes: retail's wait). */
+#ifndef COOP_PACE_EARLY
+#define COOP_PACE_EARLY 1
+#endif
+#if COOP_PACE_EARLY
+#include "nitro/gx/gx.h"
+#include "nitro/gx/g2.h"
+#include "nitro/gx/g3x.h"
+#include "nitro/gx/gx_load.h"
+#include "nitro/hw/registers.h"
+#include "nitro/os/cache.h"
+#include "nitro/os/thread.h"
+#include "OAM.h"
+#include "Matrix2x2.h"
+extern u8 gMainScreenLayers, gSubScreenLayers;
+extern short gBg0HOffset, gBg0VOffset, gBg1HOffset, gBg1VOffset, gBg2HOffset, gBg2VOffset, gBg3HOffset, gBg3VOffset;
+extern short gSubBg0HOffset, gSubBg0VOffset, gSubBg1HOffset, gSubBg1VOffset, gSubBg2HOffset, gSubBg2VOffset,
+    gSubBg3HOffset, gSubBg3VOffset;
+extern void *gGraphCallback;
+struct CoopStageCb { /* dScStage_c::graphCallback_c */
+    void *vt;
+    Matrix2x2 matrix;
+    volatile u32 originX, originY, targetX, targetY;
+};
+extern CoopStageCb sStageGraphCallback;
+extern "C" OSThreadQueue data_0209d500; /* the main loop's frame wait */
+extern "C" u8 data_0209e660[];          /* OAM's single-buffer select */
+extern "C" char func_0201a4bc[];        /* the main loop's sleep on it */
+static struct {
+    u32 oamMain[0x100], oamSub[0x100];
+    Matrix2x2 m;
+    u32 ox, oy, tx, ty;
+    s16 bg[16];
+    u8 main, sub, single;
+} sEw __attribute__((aligned(32)));
+static volatile u8 sEwDue; /* a frame's commit for the next vblank */
+/* the last frame began early (a late one's next): its count runs from its
+   commit vblank, so this one done within its second vblank is late as well
+   (2.2 vblanks of work: woken 2 frames in 5, 24 fps, for 27 the work allows);
+   it begins the next at once too and is committed at the next vblank, its
+   second one. Out of such a run (a frame done within its first) as before. */
+static u8 sEwChain;
+/* the frame held (the others' input late, Coop_PaceHold): out of step with
+   them, the run ends (it woke at the vblank: in step again). Run on by one
+   console alone, ahead of the others, its next frames held in turn (4P L6
+   28.4 -> 23.2 fps, holds 25 -> 100) */
+static volatile u8 sEwHeld;
+/* and its own work more than two vblanks (OS ticks, 523656 a second): late
+   wherever it had begun. One that began early and is late only for that
+   (its work fit, 4P L6/L22: 1.9 vblanks) waits for its vblank as before,
+   in step with the others (L22 25.3 -> 21.4 fps when it ran on) */
+#define COOP_EW_WORK 17506u
+#include "nitro/os/tick.h"
+static u32 sEwT0; /* the frame's start: its wake or its early start */
+static u8 sEwFrame;        /* the frame now under way began before that vblank */
+static u8 sEw3dDue;        /* its 3D reset (func_0200f4b4) waits for its DRAW phase */
+struct CoopFader { void *vt; s32 currInterp, speed; }; /* dFader_c */
+extern "C" CoopFader *data_0209d4ac, *data_0209d4b0; /* the scene's fader, the transition's */
+extern CoopFader *gSoftResetFader;
+/* a fader whose next AdvanceFade writes MASTER_BRIGHT (frame start, func_02019390) */
+static int Coop_EwFading(const CoopFader *f) {
+    return f != 0 && f->speed != 0 && f->currInterp != (f->speed >= 0 ? 0x1000 : 0);
+}
+u32 gCoopEwN;              /* early wakes (lab: read in RAM) */
+/* func_02019144 with the kept state (from the vblank) */
+static void Coop_EwCommit(void) {
+    if (sEw.single) {
+        GX_LoadOAM(sEw.oamMain, 0, 0x400);
+    } else if (GX_GetDispSelect() == GX_DISP_SELECT_MAIN_SUB) {
+        GX_LoadOAM(sEw.oamMain, 0, 0x400);
+        GXS_LoadOAM(sEw.oamSub, 0, 0x400);
+    } else {
+        GX_LoadOAM(sEw.oamSub, 0, 0x400);
+        GXS_LoadOAM(sEw.oamMain, 0, 0x400);
+    }
+    G2S_SetBG3Affine(&sEw.m, sEw.ox, sEw.oy, sEw.tx, sEw.ty); /* (the stage's GraphCallback2, first) */
+    GX_SetVisiblePlane(sEw.main);
+    GXS_SetVisiblePlane(sEw.sub);
+    if (!(REG_DISPCNT & 8)) {
+        G2_SetBG0Offset(sEw.bg[0], sEw.bg[1]);
+    } else {
+        G3X_SetHOffset(sEw.bg[0]);
+    }
+    G2_SetBG1Offset(sEw.bg[2], sEw.bg[3]);
+    G2_SetBG2Offset(sEw.bg[4], sEw.bg[5]);
+    G2_SetBG3Offset(sEw.bg[6], sEw.bg[7]);
+    G2S_SetBG0Offset(sEw.bg[8], sEw.bg[9]);
+    G2S_SetBG1Offset(sEw.bg[10], sEw.bg[11]);
+    G2S_SetBG2Offset(sEw.bg[12], sEw.bg[13]);
+    G2S_SetBG3Offset(sEw.bg[14], sEw.bg[15]);
+}
+#include "nitro/mi/memory.h" /* (MI_CpuCopyFast: 8 words a ldm/stm) */
+#endif
 #define COOP_CU_EVERY 4  /* a 1-vblank frame, then 3 whole ones at least */
 #define COOP_CU_CALM 2   /* ...1 while the picture stands still */
 #define COOP_CU_WAIT 30  /* frames a small gap (lead 0) waits for a still picture */
@@ -72,7 +194,25 @@ static u8 sCuAge = 0xff;    /* frames since the last catch-up wake */
 static u8 sCuSmall;         /* frames in a row with lead 0 */
 static void Coop_VbPace(void) {
     u32 n = sVbN + 1;
+#if COOP_PACE_EARLY
+    u8 ew = sEwDue;
+#endif
     sVbN = n;
+#if COOP_PACE_EARLY
+    if (ew) {
+        sEwDue = 0;
+        sVbCatch = 0; /* (no catch-up wake here: the next frame's commit would hide this one's) */
+        Coop_EwCommit();
+    }
+#endif
+#if COOP_LOG
+    if (sPaceOn && gFrameStep == 2 && n - sVbWake == 2 && data_0209d4f0 == 0) {
+        if (sInHold)
+            sLtHold++;
+        else
+            sLtCpu++;
+    }
+#endif
     if (sPaceOn && gFrameStep == 2 && data_0209d4f0 != 0 && data_0209d514 == 0) {
         if (n - sVbWake >= 2) {
             data_0209d514 = 1; /* the link step's reset dropped the vblank(s) its hold ran through */
@@ -93,12 +233,148 @@ static void Coop_VbPace(void) {
         sPcOneVb++;
 #endif
     sVbCatch = 0; /* (one vblank's credit) */
+#if COOP_STATS
+    /* a vblank that should wake the loop (its count due) while the frame is
+       not done (the loop not waiting yet): one lost, the picture stays a
+       vblank longer (the LAG line, coop_stats.cpp) */
+    if (gFrameStep == 2 && data_0209d514 + 1 >= gFrameStep && data_0209d4f0 == 0)
+        sMissVb++;
+#endif
+#if COOP_PACE_EARLY
+    if (ew) /* the last frame's picture shows from this vblank on: the count from here, as from a wake
+               (counted from the early start, the next frame woke a vblank on and showed this one for
+               one vblank only: 31-34 fps, the consoles ahead of each other, holds) */
+        data_0209d514 = -1;
+#endif
     sVbNext();    /* counts, wakes the loop at gFrameStep (only if it waits) */
+#if COOP_PACE_EARLY
+    if (ew)
+        sVbWake = n; /* (the session's pacing goes on: sPaceOn is this frame's link step's) */
+    else
+#endif
     if (data_0209d514 == 0) { /* (zeroed only when it woke the loop) */
         sVbWake = n;
         sPaceOn = 0;
     }
 }
+#if COOP_PACE_EARLY
+/* func_0201a4bc's body (OS_SleepThread(&data_0209d500)), the late case first */
+extern "C" void Coop_FrameWait(void) {
+    OSIntrMode e = OS_DisableInterrupts();
+    u8 held = sEwHeld;
+    u32 t = (u32)OS_GetTick(), work = t - sEwT0;
+    sEwHeld = 0;
+    if (sPaceOn && gFrameStep == 2 && data_0209d4f0 != 0 && (sVbN - sVbWake >= 2 || (sEwChain && !held && work > COOP_EW_WORK && sVbN - sVbWake == 1)) && !sEwDue &&
+        gGraphCallback == (void *)&sStageGraphCallback && data_0209d4b0 == 0 && !Coop_EwFading(data_0209d4ac) &&
+        !Coop_EwFading(gSoftResetFader)) {
+        /* (what the wake would commit, from this frame) */
+        MI_CpuCopyFast((const void *)OAM::bufferMain, sEw.oamMain, 0x400);
+        MI_CpuCopyFast((const void *)OAM::bufferSub, sEw.oamSub, 0x400);
+        DC_FlushRange(&sEw, sizeof(sEw.oamMain) + sizeof(sEw.oamSub));
+        sEw.single = data_0209e660[0];
+        sEw.m = sStageGraphCallback.matrix;
+        sEw.ox = sStageGraphCallback.originX;
+        sEw.oy = sStageGraphCallback.originY;
+        sEw.tx = sStageGraphCallback.targetX;
+        sEw.ty = sStageGraphCallback.targetY;
+        sEw.main = gMainScreenLayers;
+        sEw.sub = gSubScreenLayers;
+        sEw.bg[0] = gBg0HOffset; sEw.bg[1] = gBg0VOffset; sEw.bg[2] = gBg1HOffset; sEw.bg[3] = gBg1VOffset;
+        sEw.bg[4] = gBg2HOffset; sEw.bg[5] = gBg2VOffset; sEw.bg[6] = gBg3HOffset; sEw.bg[7] = gBg3VOffset;
+        sEw.bg[8] = gSubBg0HOffset; sEw.bg[9] = gSubBg0VOffset; sEw.bg[10] = gSubBg1HOffset;
+        sEw.bg[11] = gSubBg1VOffset; sEw.bg[12] = gSubBg2HOffset; sEw.bg[13] = gSubBg2VOffset;
+        sEw.bg[14] = gSubBg3HOffset; sEw.bg[15] = gSubBg3VOffset;
+        sEwDue = 1;
+        sEwFrame = 1;
+        sEwChain = 1;
+        sEwT0 = t;
+        sCuAge = 0; /* (and no catch-up wake for COOP_CU_EVERY frames: the lead it reads assumes wakes at a
+                       vblank; with early ones it saw the others behind, every console caught up: 32 fps) */
+        /* (the wake: VBlankHandler's count and Coop_VbPace's) */
+        data_0209d514 = 0;
+        sVbWake = sVbN;
+        sPaceOn = 0;
+        gCoopEwN++;
+    } else {
+        sEwChain = 0;
+        OS_SleepThread(&data_0209d500);
+        sEwT0 = (u32)OS_GetTick(); /* (woken: interrupts are back off here) */
+    }
+    OS_RestoreInterrupts(e);
+}
+/* The frame start's 3D reset (func_02019390: func_0200f4b4, G3X_Reset's
+   wait for the geometry engine, i.e. for the last frame's swap at the
+   vblank) put off to the DRAW phase on a frame begun early: its logic runs
+   meanwhile. No geometry command before DRAW (they are Render's: camera,
+   models, particles); the toon table is a register. */
+extern "C" void _Z13func_0200f4b4v(void);
+extern "C" char _ZN14Absorb02043fdc21ProcessListDescriptor13func_02043fdcEv[];
+extern "C" char _Z13func_02019390v[], _ZN10fManager_c8mainLoopEv[];
+extern "C" void Coop_Ew3dReset(void) {
+    if (sEw3dDue) { /* (a frame without its DRAW phase) */
+        sEw3dDue = 0;
+        _Z13func_0200f4b4v();
+    }
+    if (sEwFrame) {
+        sEwFrame = 0;
+        if (sEwDue) { /* (the swap still ahead) */
+            sEw3dDue = 1;
+            return;
+        }
+    }
+    _Z13func_0200f4b4v();
+}
+extern "C" int Coop_EwDraw(void *list) {
+    if (sEw3dDue) {
+        sEw3dDue = 0;
+        _Z13func_0200f4b4v();
+    }
+    return ((int (*)(void *))(void *)_ZN14Absorb02043fdc21ProcessListDescriptor13func_02043fdcEv)(list);
+}
+/* the k-th (0-based) BL of fn (n words) to `to`, made a BL to `by`; 1: done */
+static int Coop_EwBl(char *fn, int n, char *to, int k, void *by) {
+    u32 *f = (u32 *)(void *)fn;
+    int i, c = 0, at = -1;
+    for (i = 0; i < n; i++)
+        if ((f[i] & 0xff000000u) == 0xeb000000u &&
+            (u32)&f[i] + 8 + ((s32)(f[i] << 8) >> 6) == (u32)to && c++ == k)
+            at = i;
+    if (at < 0)
+        return 0;
+    f[at] = 0xeb000000u | ((((u32)by - ((u32)&f[at] + 8)) >> 2) & 0xffffffu);
+    DC_FlushRange(&f[at], 4);
+    IC_InvalidateRange(&f[at], 4);
+    return 1;
+}
+static const u32 sPcWWait[] = {0xe59fc004u, 0xe59f0004u, 0xe12fff1cu};
+static void Coop_EwHook(void) {
+    volatile u32 *f = (volatile u32 *)(void *)func_0201a4bc;
+    int i;
+    for (i = 0; i < 3; i++)
+        if (f[i] != sPcWWait[i])
+            return;
+    /* (the DRAW phase's: mainLoop's 4th call of the list walk; the reset: func_02019390's one) */
+    {
+        u32 *m = (u32 *)(void *)_ZN10fManager_c8mainLoopEv;
+        int j, c = 0;
+        for (j = 0; j < 39; j++)
+            if ((m[j] & 0xff000000u) == 0xeb000000u &&
+                (u32)&m[j] + 8 + ((s32)(m[j] << 8) >> 6) == (u32)_ZN14Absorb02043fdc21ProcessListDescriptor13func_02043fdcEv)
+                c++;
+        if (c != 4)
+            return;
+    }
+    if (!Coop_EwBl(_Z13func_02019390v, 29, (char *)(void *)&_Z13func_0200f4b4v, 0, (void *)&Coop_Ew3dReset))
+        return;
+    if (!Coop_EwBl(_ZN10fManager_c8mainLoopEv, 39, _ZN14Absorb02043fdc21ProcessListDescriptor13func_02043fdcEv, 3,
+                   (void *)&Coop_EwDraw))
+        return;
+    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[1] = (u32)&Coop_FrameWait;
+    DC_FlushRange((const void *)f, 8);
+    IC_InvalidateRange((void *)f, 8);
+}
+#endif
 static void Coop_VbPaceOn(void) {
     OSIntrMode e;
     if (sVbOn)
@@ -106,6 +382,9 @@ static void Coop_VbPaceOn(void) {
     sVbOn = 1;
     e = OS_DisableInterrupts();
     sVbWake = sVbN; /* (installed from the link step: the loop just woke) */
+#if COOP_PACE_EARLY
+    Coop_EwHook();
+#endif
     sVbNext = OS_GetIrqFunction(OS_IE_V_BLANK);
     OS_SetIrqFunction(OS_IE_V_BLANK, Coop_VbPace);
     OS_RestoreInterrupts(e);
@@ -125,6 +404,10 @@ extern "C" void Coop_OnSendDoneX(void *arg) {
     sTxRe = 0;
     if (re == 1 && sTxReBuf == sTxB)
         sTxBSt = 3; /* (unless it goes, below) */
+#if COOP_LOG
+    if (re == 1 && sTxReBuf == sTxB && (sVbN != sTxReVb || rt->wmState != COOP_WM_RUNNING))
+        sBLost++;
+#endif
 #if COOP_PERF
     if (re == 1) {
         u16 vc = COOP_VCOUNT;
@@ -138,13 +421,20 @@ extern "C" void Coop_OnSendDoneX(void *arg) {
         return; /* (late: the next frame's send must find the radio free) */
     sTxRe = 2;
     rt->sendBusy = 1;
+    if (sTxReBuf == rt->txBuf)
+        Coop_Tx4Relay(); /* (4-player host: the relayed records as they are now) */
     if (WM_SetMPDataToPort(Coop_OnSendDoneX, (const u16 *)sTxReBuf, sTxReLen, sTxReMask, COOP_PORT,
                            WM_PRIORITY_NORMAL) != WM_ERRCODE_OPERATING) {
         rt->sendBusy = 0;
         sTxRe = 0;
     } else {
-        if (sTxReBuf == sTxB)
+        if (sTxReBuf == sTxB) {
             sTxBSt = 2;
+            sBGone++;
+#if COOP_LOG
+            sBWent++;
+#endif
+        }
 #if COOP_PERF
         sPcRe++;
 #endif
@@ -174,6 +464,11 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
             sCuSmall++;
     } else
         sCuSmall = 0;
+    if (sBGone != sBGoneSeen) {
+        sBGoneSeen = sBGone;
+        sBDry = 0;
+    } else if (sBDry < 0xff)
+        sBDry++;
     e = OS_DisableInterrupts();
     sPaceOn = 1;
     Coop_PaceDisarm(); /* (an older send's resend is no more wanted) */
@@ -189,6 +484,10 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
            : lead == 0 ? sCuAge + 1 >= (calm ? COOP_CU_CALM : COOP_CU_EVERY) && (calm || sCuSmall >= COOP_CU_WAIT)
                        : 0;
     cu = COOP_PACE_CATCH && want && sVbN == sVbWake; /* (in the wake's vblank: the next one is the early wake) */
+    if (cu)
+        sCuAge = 0; /* (the next try COOP_CU_EVERY frames on, whether this one is done within the vblank
+                       or not: a frame that never is, a heavy level, would else try every frame and its
+                       second packet never go: a 4-player world transfer then stalls for good) */
     sVbCatch = cu;
     busy0 = rt == 0 || rt->sendBusy;
     OS_RestoreInterrupts(e);
@@ -207,6 +506,14 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
     }
 #endif
     Coop_Tick();
+#if COOP_LOG
+    if (rt != 0 && !busy0 && !cu && rt->wmState == COOP_WM_RUNNING) {
+        if (!rt->sendBusy)
+            sBNoDone++;
+        else if (sVbN != sVbWake)
+            sBNoVb++;
+    }
+#endif
     if (rt == 0 || busy0 || cu || !rt->sendBusy || sVbN != sVbWake || rt->wmState != COOP_WM_RUNNING)
         return; /* (radio busy before: txBuf is not this frame's; or no time left) */
     mask = rt->isHost ? (u16)(rt->connectedMask & 0x0e) : (u16)0x0001;
@@ -225,15 +532,82 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
             sTxBSt = 1;
     } else if (len != 0)
         sTxBSt = 3;
+#if COOP_LOG
+    if (len != 0)
+        sBArm++;
+#endif
     OS_RestoreInterrupts(e);
 }
 /* the frame holds (Coop_NsStep): no resend, the hold sends from what it
-   holds every period, and a duplicate on the radio would put that off */
+   holds every period, and a duplicate on the radio would put that off.
+   The second packet stays armed: it is no duplicate (the transfer's next
+   part). Disarmed, a 4-player transfer whose frames all held a little (the
+   inputs a few ms late, every frame) never had its host's relay go: the
+   members waited for the newcomer's numbers 20 s, log 185 armed 256 went 0. */
 extern "C" void Coop_PaceHold(void) {
     OSIntrMode e = OS_DisableInterrupts();
-    Coop_PaceDisarm();
+    if (!(sTxRe == 1 && sTxReBuf == sTxB))
+        Coop_PaceDisarm();
+    sEwHeld = 1;
+#if COOP_LOG
+    sInHold = 1;
+#endif
     OS_RestoreInterrupts(e);
 }
+#if COOP_STATS
+/* the vblank hook on (it also runs outside a session: only counts there) */
+extern "C" void Coop_PaceWatch(void) {
+    Coop_VbPaceOn();
+}
+/* vblanks lost since the last call */
+extern "C" int Coop_PaceMissTake(void) {
+    OSIntrMode e = OS_DisableInterrupts();
+    int n = sMissVb;
+    sMissVb = 0;
+    OS_RestoreInterrupts(e);
+    return n;
+}
+#endif
+/* the hold is over (debug: log 181) */
+extern "C" void Coop_PaceHoldEnd(void) {
+#if COOP_LOG
+    sInHold = 0;
+#endif
+}
+/* frames turned late since the last call: in a hold * 1000 + in the frame's work */
+extern "C" int Coop_PaceLateTake(void) {
+#if COOP_LOG
+    OSIntrMode e = OS_DisableInterrupts();
+    int r = (sLtHold > 999 ? 999 : sLtHold) * 1000 + (sLtCpu > 999 ? 999 : sLtCpu);
+    sLtHold = sLtCpu = 0;
+    OS_RestoreInterrupts(e);
+    return r;
+#else
+    return 0;
+#endif
+}
+/* (log 185) the second packets' counts since the last call */
+extern "C" void Coop_PaceBTake(int *a, int *b, int *c) {
+#if COOP_LOG
+    OSIntrMode e = OS_DisableInterrupts();
+    *a = (sBNoDone > 999 ? 999 : sBNoDone) * 1000 + (sBNoVb > 999 ? 999 : sBNoVb);
+    *b = sBArm;
+    *c = (sBWent > 999 ? 999 : sBWent) * 1000 + (sBLost > 999 ? 999 : sBLost);
+    sBNoDone = sBNoVb = sBArm = sBWent = sBLost = 0;
+    OS_RestoreInterrupts(e);
+#else
+    *a = *b = *c = 0;
+#endif
+}
+/* A 4-player child's second packet goes only when the host's poll takes
+   its frame's within the wake's vblank: with the two clocks in an unlucky
+   phase, never (a newcomer's fingerprints stuck at their 5th chunk, the
+   transfer given up after 30 s, everyone held). Frames since one went;
+   the frame's send (coop_four.cpp Coop_Tx4) then sends the part in place
+   of the record now and then (the record carries COOP_LS_N frames: the
+   next one covers it). Timing only. */
+extern "C" int Coop_PaceBDry(void) { return sBDry; }
+extern "C" void Coop_PaceBFed(void) { sBDry = 0; }
 /* the second packet built last (Coop_WxBuildB): 1 still to go, 2 went,
    3 did not (its chunk goes again first), 0 none; 2 and 3 are told once */
 extern "C" int Coop_PaceBFate(void) {

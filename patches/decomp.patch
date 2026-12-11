@@ -2565,7 +2565,7 @@ index 752367a..b258d33 100644
 +    0x3c184d4a, 0x3a3b3540, 0x1fff3a31, 0x1647483f, 0x1c1e0d18, 0x0d170e4d, 0xffff260e, 0xffffffff,
 +};
 diff --git a/tools/initialized_boundaries.py b/tools/initialized_boundaries.py
-index cdb9c4c..573b298 100644
+index cdb9c4c..61a5975 100644
 --- a/tools/initialized_boundaries.py
 +++ b/tools/initialized_boundaries.py
 @@ -303,8 +303,9 @@ def prepared_receipt(raw, entry, claims, owned_report):
@@ -2580,6 +2580,199 @@ index cdb9c4c..573b298 100644
      return dict(
          objectSha256=hashlib.sha256(raw).hexdigest(),
          manifestSha256=json_digest(entry),
+@@ -344,6 +345,48 @@ def layout_extent_matches(layout, claim, proof):
+     )
+ 
+ 
++_DEFINITIONS = {}
++
++
++def _population_definitions(raw_objects):
++    """{name: [(path, elf, symbol)]}: the global definitions of the link
++    population, built once per population (the six prefix licenses share it)."""
++    hit = _DEFINITIONS.get(id(raw_objects))
++    if hit is not None and hit[0] is raw_objects and hit[1] == len(raw_objects):
++        return hit[2]
++    definitions = {}
++    for path, raw in raw_objects:
++        elf = ELFFile(io.BytesIO(raw))
++        if (
++            elf.elfclass != 32
++            or not elf.little_endian
++            or elf["e_machine"] != "EM_ARM"
++            or elf["e_type"] != "ET_REL"
++        ):
++            raise ValueError("prepared32-bit little-endian ARM object required")
++        symtab = elf.get_section_by_name(".symtab")
++        tables = [
++            section
++            for section in elf.iter_sections()
++            if section["sh_type"] == "SHT_SYMTAB"
++        ]
++        if symtab is None or len(tables) != 1 or tables[0].name != ".symtab":
++            raise ValueError("one canonical symbol table required")
++        for symbol in symtab.iter_symbols():
++            index = symbol["st_shndx"]
++            if isinstance(index, int) and not 0 <= index < elf.num_sections():
++                raise ValueError("invalid symbol section index")
++            if (
++                symbol.name
++                and symbol["st_shndx"] != "SHN_UNDEF"
++                and symbol["st_info"]["bind"] != "STB_LOCAL"
++            ):
++                definitions.setdefault(symbol.name, []).append((path, elf, symbol))
++    _DEFINITIONS.clear()
++    _DEFINITIONS[id(raw_objects)] = (raw_objects, len(raw_objects), definitions)
++    return definitions
++
++
+ def prefix_storage_license(
+     raw_objects,
+     entry,
+@@ -414,34 +457,7 @@ def prefix_storage_license(
+         (module, integer(rtti_rows[0]["address"]))
+     ]:
+         raise ValueError("unique owned same-class RTTI required")
+-    definitions = {}
+-    for path, raw in raw_objects:
+-        elf = ELFFile(io.BytesIO(raw))
+-        if (
+-            elf.elfclass != 32
+-            or not elf.little_endian
+-            or elf["e_machine"] != "EM_ARM"
+-            or elf["e_type"] != "ET_REL"
+-        ):
+-            raise ValueError("prepared32-bit little-endian ARM object required")
+-        symtab = elf.get_section_by_name(".symtab")
+-        tables = [
+-            section
+-            for section in elf.iter_sections()
+-            if section["sh_type"] == "SHT_SYMTAB"
+-        ]
+-        if symtab is None or len(tables) != 1 or tables[0].name != ".symtab":
+-            raise ValueError("one canonical symbol table required")
+-        for symbol in symtab.iter_symbols():
+-            index = symbol["st_shndx"]
+-            if isinstance(index, int) and not 0 <= index < elf.num_sections():
+-                raise ValueError("invalid symbol section index")
+-            if (
+-                symbol.name
+-                and symbol["st_shndx"] != "SHN_UNDEF"
+-                and symbol["st_info"]["bind"] != "STB_LOCAL"
+-            ):
+-                definitions.setdefault(symbol.name, []).append((path, elf, symbol))
++    definitions = _population_definitions(raw_objects)
+     if (
+         alias in definitions
+         or len(definitions.get(vtable, [])) != 1
+@@ -706,6 +722,9 @@ def config_population(config_root):
+     return homes, extents, relocations
+ 
+ 
++_MODULE_VIEWS = {}
++
++
+ def finalize_layout(entry, claim, layout, config_root, target_reader, population=None):
+     """Append only licensed linker fill to the comparison view, never the ELF."""
+     if terminal_policy(claim) is None:
+@@ -724,19 +743,45 @@ def finalize_layout(entry, claim, layout, config_root, target_reader, population
+     if len(sections) != 1:
+         raise ValueError("terminal fill requires one logical module section")
+     _, symbols, relocations = population or config_population(config_root)
+-    selected = [row for row in symbols if row["module"] == module]
+-    refs = [
+-        dict(
+-            site=row["site"] if row["module"] == module else -8,
+-            size=row["size"],
+-            target=row["target"]
+-            if module in row["targetModules"] or "none" in row["targetModules"]
+-            else -8,
+-        )
+-        for row in relocations
+-    ]
++    # the module's census views, built once per census (read-only rows)
++    key = (id(symbols), id(relocations), module)
++    hit = _MODULE_VIEWS.get(key)
++    if hit is not None and hit[0] is symbols and hit[1] is relocations:
++        selected, refs = hit[2], hit[3]
++    else:
++        selected = [row for row in symbols if row["module"] == module]
++        refs = [
++            dict(
++                site=row["site"] if row["module"] == module else -8,
++                size=row["size"],
++                target=row["target"]
++                if module in row["targetModules"] or "none" in row["targetModules"]
++                else -8,
++            )
++            for row in relocations
++        ]
++        # A row neither in nor into this module (site and target -8, size 1..4)
++        # can never fail license_terminal_fill for an emitted end >= 0: left out.
++        refs = [
++            r for r in refs
++            if not (r["site"] == -8 and r["target"] == -8 and type(r["size"]) is int and 0 < r["size"] <= 4)
++        ]
++        if len(_MODULE_VIEWS) > 64:
++            _MODULE_VIEWS.clear()
++        _MODULE_VIEWS[key] = (symbols, relocations, selected, refs)
+     start, end = integer(claim["start"]), integer(claim["end"])
+     emitted_end = start + len(layout["bytes"])
++    if emitted_end < 0:  # (never: addresses) the rows left out above count again
++        refs = [
++            dict(
++                site=row["site"] if row["module"] == module else -8,
++                size=row["size"],
++                target=row["target"]
++                if module in row["targetModules"] or "none" in row["targetModules"]
++                else -8,
++            )
++            for row in relocations
++        ]
+     amount = terminal_extent(claim, emitted_end)
+     fill = target_reader(module, emitted_end, amount)
+     evidence = license_terminal_fill(
+diff --git a/tools/lcf_interior.py b/tools/lcf_interior.py
+index 17ae7f7..955e17c 100644
+--- a/tools/lcf_interior.py
++++ b/tools/lcf_interior.py
+@@ -148,6 +148,9 @@ def _source_storage_interior_rows(config_root, objects_txt, definitions, bss=Fal
+                 continue
+             objects.setdefault(symbol.name, []).append((path, section.name, size))
+ 
++    claims_at = {}  # (module, section) -> its claims, in order (same matches, no full scan)
++    for claim in claims:
++        claims_at.setdefault((claim[0], claim[2]), []).append(claim)
+     owners = []
+     for name, rows in objects.items():
+         locations = homes.get(name, [])
+@@ -159,13 +162,16 @@ def _source_storage_interior_rows(config_root, objects_txt, definitions, bss=Fal
+         if not is_data or (((bss and declared_size is not None) or declared_size)
+                            and declared_size != size):
+             continue
+-        matching = [(source, start, end) for mod, source, sec, start, end in claims
++        matching = [(source, start, end) for mod, source, sec, start, end in claims_at.get((module, section), ())
+                     if mod == module and sec == section
+                     and start <= address and address + size <= end
+                     and path.resolve().as_posix().endswith("/" + str(
+                         pathlib.PurePosixPath(source).with_suffix(".o")))]
+         if len(matching) == 1:
+             owners.append((name, module, address, size))
++    owners_in = {}  # module -> its owners, in order
++    for owner in owners:
++        owners_in.setdefault(owner[1], []).append(owner)
+     out = []
+     for name, locations in sorted(homes.items()):
+         if name in definitions or len(locations) != 1:
+@@ -173,7 +179,7 @@ def _source_storage_interior_rows(config_root, objects_txt, definitions, bss=Fal
+         module, address, is_data, declared_size = locations[0]
+         if not is_data:
+             continue
+-        enclosing = [(owner, base) for owner, mod, base, size in owners
++        enclosing = [(owner, base) for owner, mod, base, size in owners_in.get(module, ())
+                      if mod == module and base <= address < base + size
+                      and (not bss or base < address)
+                      and address + (declared_size or 0) <= base + size]
 diff --git a/tools/rombuild.py b/tools/rombuild.py
 index 91652a5..b417908 100644
 --- a/tools/rombuild.py

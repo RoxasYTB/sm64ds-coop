@@ -38,7 +38,13 @@ if [[ "${1:-}" == "--full" ]]; then
     shift
     exec "${VENV_PY}" tools/rombuild.py --profile mods --no-check --no-data-check -j "$(nproc)" "$@"
 else
-    # Use native Linux wibo for fast mod compiles + mwldarm link (~15-20s)
+    # Use native Linux wibo for fast mod compiles + mwldarm links. wibo-i686 (the same
+    # wibo release, 32-bit build; setup.sh fetches it) runs the 32-bit tools without a
+    # CPU mode switch per kernel32 call: links ~2x faster, same output bytes.
     export MWCCARM_LAUNCHER="${DECOMP}/tools/bin/wibo"
+    if [[ "${COOP_WIBO32:-1}" == 1 && -x "${DECOMP}/tools/bin/wibo-i686" ]] \
+        && "${DECOMP}/tools/bin/wibo-i686" --version >/dev/null 2>&1; then
+        export MWCCARM_LAUNCHER="${DECOMP}/tools/bin/wibo-i686"
+    fi
     exec "${VENV_PY}" tools/fast_mod_build.py "$@"
 fi

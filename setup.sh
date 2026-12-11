@@ -38,5 +38,19 @@ fi
 [[ -n "${MW}" ]] && rsync -a "${MW}/" "${DECOMP}/tools/mwccarm/"
 [[ -n "${BIN}" ]] && rsync -a "${BIN}/" "${DECOMP}/tools/bin/"
 [[ -n "${BLD}" ]] && rsync -a "${BLD}/" "${DECOMP}/build/"
+# wibo-i686: the 32-bit build of wibo 1.2.0 (MIT), ~2x faster links than the x86_64 one
+WIBO32_URL=https://github.com/decompals/wibo/releases/download/1.2.0/wibo-i686
+WIBO32_SHA256=2575d3b0a2f408b2c2b0850db56f1af5d005a138394a6774eba77b6708ecc304
+if [[ ! -x "${DECOMP}/tools/bin/wibo-i686" ]]; then
+    mkdir -p "${DECOMP}/tools/bin"
+    tmp="${DECOMP}/tools/bin/.wibo-i686.part"
+    if curl -fsSL -o "${tmp}" "${WIBO32_URL}" && echo "${WIBO32_SHA256}  ${tmp}" | sha256sum -c --quiet; then
+        chmod +x "${tmp}" && mv "${tmp}" "${DECOMP}/tools/bin/wibo-i686"
+        echo "wibo-i686 1.2.0 in ${DECOMP}/tools/bin"
+    else
+        rm -f "${tmp}"
+        echo "!! wibo-i686 not fetched: builds use tools/bin/wibo (slower links)" >&2
+    fi
+fi
 [[ -e "${REPO_DIR}/build" ]] || ln -s "${DECOMP}/build" "${REPO_DIR}/build"
 echo "then: ./build.sh"

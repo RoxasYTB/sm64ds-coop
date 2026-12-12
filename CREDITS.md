@@ -2,10 +2,6 @@
 
 This decompilation builds on reverse-engineering knowledge from the SM64DS community.
 
-## Project lead
-- **tangosdev / Tango** (https://github.com/tangosdev) - most of the matched
-  functions, the tooling and CI, and tangOS Console.
-
 ## Symbol names & struct layouts
 - **SplattyDS / DynamicAllocationDecomp** (https://github.com/SplattyDS/DynamicAllocationDecomp),
   source of verified function and data symbol names (`symbols.x`) and struct and
@@ -97,13 +93,6 @@ repo. If you contribute, keep this separation: import knowledge, write code.
   and ran the phase 1 to 8 passes that link the overlay and data symbols named in the
   provenance and reference notes to the records they stand for (PRs #2123, #2166, #2180,
   #2305, #2381, #2643, #2675, #2724).
-
-## tangOS Console contributions
-- **Andrew Boudreau** (https://github.com/andrewboudreau) - the asm-transcription classifier
-  and the guard that stops a raw assembly transcription from being credited, banked or
-  shipped as a match (tangOS PR #10).
-- **lunavyqo** (https://github.com/lunavyqo) - match conventions, the Prior tries view and
-  attempt-tree logging (tangOS PR #2).
 
 ## Inspiration
 - **Chris Lewis** - the `tools/coddog.py` similarity scheduler came out of his

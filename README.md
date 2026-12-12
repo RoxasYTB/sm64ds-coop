@@ -589,12 +589,12 @@ notes, the changelog and the test list, and
 
 ## Credits
 
-Built on the [SM64DS decompilation](https://github.com/tangosdev/sm64ds-decomp)
-by tangosdev and its contributors (see [CREDITS.md](CREDITS.md)).
+See [CREDITS.md](CREDITS.md).
 
 ## License
 
-The original code here is under the MIT License (see [LICENSE](LICENSE)). It
+The original code here is under the MIT License (see [LICENSE](LICENSE), which
+also carries the notice the third-party files require). It
 grants no rights to any Nintendo material, none of which is included.
 
 ---

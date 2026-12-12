@@ -439,8 +439,10 @@ static dActor_c *Coop_SpRingMaker(const dActor_c *a, u32 **ids, dActor_c ***hit)
    in the transfer, its shots did not (Hazy Maze Cave 4P: one on the first
    one alone, COOP 20). Purged on both like the bubbles below; made again
    from a snapshot they would come back after their burst (the section is
-   applied ~20 frames after it is made: two shots fired again, L33 4P). */
-static int Coop_SpShot(const dActor_c *a) { return a->actorID == 0xe9 && Coop_SpFree(a); }
+   applied ~20 frames after it is made: two shots fired again, L33 4P).
+   Bowser's flames (KOOPAFIRE 0x118) the same way: his breath came whole in
+   the transfer, its flames did not (Bowser in the Sky battle 4P, COOP 20). */
+static int Coop_SpShot(const dActor_c *a) { return (a->actorID == 0xe9 || a->actorID == 0x118) && Coop_SpFree(a); }
 /* a flock's follower nothing else holds, its leader a level object */
 static daSBird_c *Coop_SpFlock(dActor_c *a) {
     daSBird_c *b = (daSBird_c *)a, *l;

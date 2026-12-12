@@ -1,8 +1,9 @@
 # Super Mario 64 DS - Co-op Edition
 
-Play the whole Super Mario 64 DS adventure with a friend: two DS consoles, one
-castle, one save file. Each player keeps their own character, and stars, doors,
-caps and items are shared between both consoles over local wireless.
+Play the whole Super Mario 64 DS adventure with friends: two to four DS
+consoles, one castle, one save file. Each player keeps their own character, and
+stars, doors, caps and items are shared between every console over local
+wireless.
 
 **Community: [SM64DS Modding Discord](https://discord.gg/xntXAtprnr).** This
 co-op edition is one more in the long line of Super Mario 64 DS mods made by
@@ -12,21 +13,22 @@ what you find in co-op and follow what comes next.
 > **Early test build.** Expect bugs. Please report them with the
 > [issue tracker](../../issues), saying which level and what both players were doing.
 
-<p align="center"><img src="docs/screenshots/bob-omb-battlefield.png" width="640" alt="Two Yoshis together in Bob-omb Battlefield, one on each console"></p>
+<p align="center"><img src="docs/screenshots/four-players.png" width="720" alt="Four players on the castle grounds, the top screen of each of the four consoles"></p>
 
-*Bob-omb Battlefield with two players, one console on each side: something
-the base game never allowed outside VS mode. Each bottom screen shows its own
-player's head on the map, green Yoshi on the host and red Yoshi on the guest.*
+*Version 1.2: four players on the castle grounds, the top screen of each of
+the four consoles. Mario and three Yoshis, one colour per console.*
 
 **Video: coming soon.**
 
 ## What it does
 
-- **Two players only (v1).** This first version supports exactly two players,
-  host and guest. More players may come later.
-- **Two players in the adventure.** The host plays on their own save file, the
-  guest joins it. Each player picks their own character (Yoshi, Mario, Luigi,
-  Wario) through the character doors, as in the base game.
+- **Two to four players (1.2).** One host and up to three guests. Players in
+  the same level and star play it together, in groups of 2, 3 or 4; the others
+  play their own level, and anyone can join them at any time.
+- **One adventure, one save.** The host plays on their own save file, the
+  guests join it. Each player picks their own character through the character
+  doors: one Mario, one Luigi, one Wario, and any number of Yoshis, one colour
+  per console.
 - **Shared progress.** Stars, silver stars, coins, key and star doors,
   caps, signposts and the minigames are kept in step between the two consoles.
 - **The other player is drawn live**: their animations, voice, cap, and their
@@ -35,6 +37,10 @@ player's head on the map, green Yoshi on the host and red Yoshi on the guest.*
   you play them on your own until you are back in the same one.
 - New co-op files skip the opening letter and start both players side by side
   on the castle grounds.
+- **New in 1.2:** up to four players, the cannon going back down after a shot,
+  many more objects kept the same on every console, and faster 4-player
+  levels. See the [1.2 changelog](docs/coop/CHANGELOG-1.2.md). Version 1.2
+  does not pair with 1.1.
 - **New in 1.1:** talks with NPCs and signs seen on both consoles, the
   other player's cannon seen from outside (one player per cannon), a link
   icon in game, saves that no longer freeze the game, less input lag, and
@@ -45,6 +51,14 @@ player's head on the map, green Yoshi on the host and red Yoshi on the guest.*
 ## Screenshots
 
 <table>
+<tr>
+<td width="50%"><img src="docs/screenshots/four-bob.png" alt="Four players by the cannon in Bob-omb Battlefield, the top screen of each of the four consoles"></td>
+<td width="50%"><img src="docs/screenshots/four-aquarium.png" alt="Four players swimming in the Secret Aquarium, both screens of each console, each map showing its own player"></td>
+</tr>
+<tr>
+<td><b>Four players, four consoles (1.2).</b> Mario and three Yoshis in green, blue and yellow at the start of Bob-omb Battlefield, each console with its own camera.</td>
+<td><b>Each player has their own map.</b> In the Secret Aquarium the bottom screen of each console shows its own player's head and life icon, in that player's colour.</td>
+</tr>
 <tr>
 <td width="50%"><img src="docs/screenshots/castle-grounds-both-consoles.png" alt="Castle grounds, both consoles"></td>
 <td width="50%"><img src="docs/screenshots/castle-different-rooms.png" alt="Each player in a different castle room"></td>
@@ -115,13 +129,13 @@ No ROM is provided here, and none will be.
 
 ## Play
 
-Both players need the patched ROM, on two DS consoles (flashcart) or two
+Every player needs the patched ROM, on two to four DS consoles (flashcart) or
 emulator instances linked for local wireless (melonDS: *Multiplayer > Launch new
 instance*).
 
 1. **Host:** in the main menu, choose **HOST**, then your save file.
-2. **Guest:** choose **JOIN**.
-3. Once the guest has walked in, the host touches **Touch to start**.
+2. **Guests (up to three):** choose **JOIN**.
+3. Once everyone has walked in, the host touches **Touch to start**.
 
 Both consoles must run exactly the same version of the patch.
 

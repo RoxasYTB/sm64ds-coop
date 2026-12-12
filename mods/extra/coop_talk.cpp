@@ -49,6 +49,7 @@
 #include "daObjTatefuda_c.h"
 #include "daBombking_c.h"
 #include "daObjCannonShutter_c.h"
+#include "daKpa_c.h"
 
 extern daPly_c *gPlayers[];
 extern dCamera_c *gCamera;
@@ -153,6 +154,82 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
 #undef sTkArm
 #undef sTkArmA
 }
+/* ---- Bowser's intro talk (RunIntroTalk) ----
+   His first update's StartTalk(b_ 1) takes the player nearest, before the
+   meeting: each console's own (the copies are not there yet), so each froze
+   its own player and the copies spawned out of the talk (St_Talk is no free
+   state: Coop_NsSpawn). At the meeting a copy whose owner's truth is in that
+   talk, still at step 0, enters it too: every player frozen on every
+   console, as alone. His message then goes to his target (ClosestPlayer, the
+   same everywhere), its box on the target's console, its close the same frame
+   everywhere (Coop_TalkWaiting); the others, still at step 0, are let go once
+   his talk is over (mTalkStep 3: Coop_TkKoopaFree, each frame's start, the
+   same frame on every console). His defeat talk starts again from mTalkStep
+   0 with his target alone. */
+#define TK_KOOPA 0x117
+extern "C" int Coop_TkMeet(daPly_c *c, u32 st) {
+    dActor_c *a;
+    Vector3 pos;
+    /* (no truth speeds before COOP_NS_VF, so no talk id: the level's
+       Bowser, in his intro talk. Ours may not be in it: a newcomer whose
+       Bowser came after its player's landing; the transfer brings his) */
+    if (st != (u32)&data_ov002_0211046c || Coop_TkTalking(c))
+        return 0;
+    a = dActor_c::FindWithActorID(TK_KOOPA, 0);
+    if (a == 0 || ((daKpa_c *)a)->mTalkStep >= 3)
+        return 0;
+    pos = c->mPos;
+    c->mPreClsnPos = pos; /* (St_Talk_Init puts the player there) */
+    c->mStateStep = 0;
+    c->ChangeState(data_ov002_0211046c);
+    if (!Coop_TkTalking(c))
+        return 0;
+    c->mPos = pos;
+    c->mTalkActor = a; /* as StartTalk */
+    c->mStateStep = 0;
+    Coop_Log(134, c->mPlayerNo, a->actorID, a->mDeathTableID); /* log 134 slot actorID death-id */
+    return 1;
+}
+/* A copy met in his talk at step 0 whose owner has his box open (his
+   target, a newcomer meeting the others mid-box: here his message went out
+   before the transfer brought him): at the box's step too, its close
+   counted from the owner's record of the truth's frame (Coop_TkTruth's
+   base), so it ends on the frame it ends everywhere. Coop_NsFix, every
+   truth with its speeds. */
+extern "C" void Coop_TkSetBase(int slot, u8 b);
+extern "C" void Coop_TkStep(daPly_c *q, u32 st, u8 step, u8 base) {
+    dActor_c *a;
+    if (st != (u32)&data_ov002_0211046c || (step & 15) != 2 || !Coop_TkTalking(q) || q->mStateStep != 0)
+        return;
+    a = (dActor_c *)(void *)q->mTalkActor;
+    if (a == 0 || a->actorID != TK_KOOPA || ((daKpa_c *)a)->mTalkStep != 2)
+        return;
+    q->mStateArg = 0; /* (RunIntroTalk's ShowMessage: d 0, e 0) */
+    q->mStateStep = 2;
+    Coop_TkSetBase(q->mPlayerNo, (u8)(base & 0x3f));
+    Coop_Log(138, q->mPlayerNo, a->actorID, base & 0x3f); /* log 138 slot actorID base */
+}
+extern daPly_c::State data_ov002_0211013c; /* St_Walk: a talk's own end (St_Talk_Main step 6) */
+extern "C" u8 gActivePlayerSlot;
+extern "C" void Coop_TkKoopaFree(void) {
+    int i;
+    for (i = 0; i < 4; i++) {
+        daPly_c *p = gPlayers[i];
+        dActor_c *a;
+        u8 slot;
+        if (p == 0 || !Coop_TkTalking(p) || p->mStateStep != 0)
+            continue;
+        a = (dActor_c *)(void *)p->mTalkActor;
+        if (a == 0 || a->actorID != TK_KOOPA || ((daKpa_c *)a)->mTalkStep < 3)
+            continue;
+        slot = gActivePlayerSlot;
+        gActivePlayerSlot = p->mPlayerNo;
+        p->ChangeState(data_ov002_0211013c);
+        gActivePlayerSlot = slot;
+        Coop_Log(137, i, a->actorID, 0); /* log 137 slot actorID */
+    }
+}
+
 /* Coop_TalkOpened: the count a talker's box waits to move from (now: this
    frame's record), the forced talk's first one counted from its owner's. */
 extern "C" u8 Coop_TkBase(daPly_c *p, u8 now) {

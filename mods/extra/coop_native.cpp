@@ -289,12 +289,22 @@ struct CoopHot {
     u64 lzS;
     u8 farN;   /* the far other players this frame's drawing, farP[3k..3k+2] (Coop_FirstDraw) */
     dActor_c *farP[3 * (COOP_MAX_PLAYERS - 1)]; /* each: the player, its ridden shell, what it holds */
+    u8 pre;    /* sNs.F < COOP_LS_MEET: the logic's view held (Coop_ViewFrame) */
+    u8 padS[3];
+    u8 scan[COOP_MAX_PLAYERS]; /* sNs.scan, written with it (Coop_NsMembers): Coop_ClosestA */
+    s32 F, rngF; /* sNs.F and sNs.rngF, written with them: the per-actor reads (Coop_NsCull, Coop_NsRenderFlags) */
 };
 #define COOP_HOT (*(CoopHot *)0x023c0100)
 /* the DTCM block's map: 0x023c0100 COOP_HOT (<= 0x300), 0x023c0400 sCcF
    (Coop_CcProcess's flag and height snapshot, COOP_CC_N * 16 = 0xc00), up
    to 0x023c1000 (the stack's low water: 0x023c2000) */
 typedef char CoopHot_fits[sizeof(CoopHot) <= 0x300 ? 1 : -1];
+/* (the asm's offsets: Coop_ViewRA, Coop_ClosestA) */
+#define COOP_OFS(t, f) ((u32)(&((t *)0)->f))
+typedef char CoopHot_asm[COOP_OFS(CoopHot, run) == 0 && COOP_OFS(CoopHot, four) == 1 && COOP_OFS(CoopHot, mem) == 9 &&
+                         COOP_OFS(CoopHot, lzOn) == 0xc4 && COOP_OFS(CoopHot, lzS) == 0xc8 && COOP_OFS(CoopHot, scan) == 0xfc &&
+                         sizeof(CoopHot::CoopCv) == 0x1c && COOP_OFS(CoopHot::CoopCv, on) == 0x18 &&
+                         COOP_OFS(CoopHot::CoopCv, cs) == 0x14 ? 1 : -1];
 /* Coop_AnsRestore: inline, the three flags (ansSet, msgSet, keySet: bytes
    5-7, the word at ownOk without its low byte) in one read */
 static void Coop_AnsSlow(void);
@@ -497,7 +507,7 @@ static void Coop_HotMem(void);
 static void Coop_NsMembers(void) {
     int k, slot;
     for (k = 0; k < COOP_MAX_PLAYERS; k++)
-        sNs.scan[k] = (u8)Coop_SlotOfAid(k);
+        COOP_HOT.scan[k] = sNs.scan[k] = (u8)Coop_SlotOfAid(k);
     sNs.nm = 0;
     for (k = 0; k < COOP_NS_MEMS; k++)
         Coop_NsMemClear(&sNs.m[k], 0xff, 0xff);
@@ -551,7 +561,7 @@ static void Coop_NsReset(void) {
     sNs.epoch = (u8)gCurrentSublevel; /* both consoles in this level meet on this key */
     sNs.desync = 0;
     sNs.keyOn = COOP_HOT.keySet = 0;
-    sNs.F = 0;
+    COOP_HOT.F = sNs.F = 0;
     sLsW = COOP_LS_MEET - 1;
     sNs.stallMax = 0;
     MI_CpuClear8(sNs.loc, sizeof(sNs.loc));
@@ -561,7 +571,7 @@ static void Coop_NsReset(void) {
     sNs.started = 0;
     sNs.me.f = sNs.mv.f = -1;
     sNs.holdN = sNs.alignN = 0;
-    sNs.rngF = -1;
+    COOP_HOT.rngF = sNs.rngF = -1;
     sNs.paused = 0;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         sNs.slotPaused[i] = 0;
@@ -998,6 +1008,9 @@ extern daPly_c::State data_ov002_0211046c; /* St_Talk */
    the step's bits 4-7, name the one talked to (coop_talk.cpp, Coop_TkId). */
 static int Coop_NsTalkSt(u32 st) { return st == (u32)&data_ov002_0211046c; }
 extern "C" u32 Coop_TkId(const daPly_c *p);
+extern "C" int Coop_TkMeet(daPly_c *c, u32 st);
+extern "C" void Coop_TkKoopaFree(void);
+extern "C" void Coop_TkStep(daPly_c *q, u32 st, u8 step, u8 base);
 static void Coop_NsTakeV(CoopNsV *v, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->mModels.mBodyModels[p->GetBodyModelID(p->param1 & 0xff, 0)];
     u32 tm = p->mStateTimer > 0x7fff ? 0x7fff : p->mStateTimer;
@@ -1166,6 +1179,8 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
        same NPC (its box's count from the record at f: coop_talk.cpp) */
     if (sp && Coop_TkTruth(q, t->st, tv->tm, tv->step, tf, (u8)(pm->in[tf & 31].pad & 0x3f)))
         healed = 1;
+    if (sp)
+        Coop_TkStep(q, t->st, tv->step, (u8)(pm->in[tf & 31].pad & 0x3f)); /* (Bowser's box, a newcomer's copy) */
     hold = t->st != h->st && !healed && (u32)q->mState != t->st && q->mEatingPlayer == 0;
     /* the same state at a step ours cannot take (its spawn's level entrance
        against the owner's), right after the meeting or while still held:
@@ -4200,6 +4215,15 @@ static void Coop_WxTick(void) {
 static int Coop_WxBusy(void) {
     return sWx.on && !sWx.done && sWx.role != 3;
 }
+/* x->wxf's bit 0 (the host's plan starts no arrival while it is set): a
+   transfer runs here, or one ended under 8 frames ago, or an arrival's
+   second pass is asked and not begun (60 frames at most: an ask none
+   takes stops no arrival). The host reads its own live (Coop_NsPlanMake):
+   its record is a frame old, and it is the source. */
+static int Coop_WxfNow(void) {
+    return Coop_NativeRunning() &&
+           (Coop_WxBusy() || sNs.F - sWxEndF < 8 || (sRepWant && sRepJoin && sNs.F - sWxEndF < 60));
+}
 static void Coop_ViewFrame(void);
 /* frame pacing and the frame's send (coop_pace.cpp): timing only */
 extern "C" void Coop_PaceTick(int lead, int calm);
@@ -4464,7 +4488,7 @@ extern "C" int Coop_NsStep(void) {
     if (sNs.rngF == F) { /* whatever the last drawing drew from the random states is undone */
         data_0209e650 = sNs.rngA;
         data_0209d4b8 = sNs.rngB;
-        sNs.rngF = -1;
+        COOP_HOT.rngF = sNs.rngF = -1;
     }
     if (sFour && sNsGen != 0) {
         /* the host's plan: this session starts over at frame fr with a
@@ -4927,6 +4951,7 @@ extern "C" int Coop_NsStep(void) {
         data_020a1154[0].touch = data_020a1040.touch;
         data_020a1154[0].inputYaw = data_020a1040.inputYaw;
     }
+    Coop_TkKoopaFree(); /* the players Bowser's intro talk left (coop_talk.cpp) */
     {   /* every player's state change, by aid: both consoles' logs line up by frame */
         int aid;
         for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
@@ -4968,7 +4993,7 @@ extern "C" int Coop_NsStep(void) {
             if (sNs.m[k].slot + 1 > gNumPlayers && sNs.m[k].slot < COOP_MAX_PLAYERS)
                 gNumPlayers = (u8)(sNs.m[k].slot + 1);
     }
-    sNs.F = F + 1;
+    COOP_HOT.F = sNs.F = F + 1;
     return 1;
 }
 
@@ -5043,6 +5068,12 @@ static void Coop_NsSpawn(CoopNsMem *pm) {
             u8 slot = gActivePlayerSlot;
             gActivePlayerSlot = c->mPlayerNo;
             c->ChangeState(*(daPly_c::State *)st);
+            gActivePlayerSlot = slot;
+        } else if (c != 0 && st != 0 && (u32)c->mState != st) {
+            /* in Bowser's intro talk (coop_talk.cpp) */
+            u8 slot = gActivePlayerSlot;
+            gActivePlayerSlot = c->mPlayerNo;
+            Coop_TkMeet(c, st);
             gActivePlayerSlot = slot;
         }
 #if COOP_DEBUG
@@ -5282,6 +5313,13 @@ static int Coop_IsBoss(int id);
 #define sCv COOP_HOT.cv
 static void Coop_ViewFrame(void) {
     int i;
+    /* Before a session's meeting no console has the others' records: their
+       players stand where each console last put them and their yaws are
+       stale, our own camera is ours alone. Cameras from those differ per
+       console (a Goomba ran 3 frames on three of four, the fourth kept it
+       still, a repair 600 frames later). Until COOP_LS_MEET each actor keeps
+       the logic view it had, the same everywhere when the session began. */
+    COOP_HOT.pre = sNs.F < COOP_LS_MEET;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = Coop_SesPly(i);
         sCv[i].on = p != 0;
@@ -5308,7 +5346,194 @@ static void Coop_ViewFrame(void) {
    compared with thresholds >= `stop` (Coop_NsCull: the far and clip
    distances): a camera at <= stop ends the scan (same comparisons). */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
-static s32 Coop_ViewR(const dActor_c *a, s32 *own, s32 stop) {
+/* (in ARM asm: the C's every step, its constants kept in registers, the
+   camera's six words in one ldm, the near box as |v| < 300 (the same test as
+   (u32)(v + 299) < 599 for every s32 v), depth < -m as depth + m < 0 (no
+   wrap: |depth| <= 2^19, |m| <= 2^22 + 250), and no clamp to 0x3fffff:
+   (-(s32)) >> 12 is < 2^19, the near depth 1000. c: sCv) */
+extern "C" asm s32 Coop_ViewRA(const dActor_c *a, s32 *own, s32 stop, const CoopHot::CoopCv *c) {
+    stmdb   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    ldr     r4, [r0, #0x5c]
+    ldr     r5, [r0, #0x64]
+    ldr     r6, [r0, #0xb8]
+    mvn     r0, #0x80000000
+    mov     lr, #0
+    mov     r4, r4, asr #12
+    mov     r5, r5, asr #12
+    mov     r6, r6, asr #9
+    add     r6, r6, #250
+VR_cam:
+    cmp     lr, #1
+    streq   r0, [r1]
+    ldrb    r7, [r3, #0x18]
+    cmp     r7, #0
+    beq     VR_next
+    ldmia   r3, {r7, r8, r9, r10, r11, r12}
+    subs    r7, r4, r7
+    rsbmi   r7, r7, #0
+    cmp     r7, #300
+    blo     VR_nearz
+VR_far:
+    sub     r9, r4, r9
+    sub     r10, r5, r10
+    mul     r7, r9, r12
+    mul     r8, r10, r11
+    sub     r7, r7, r8
+    mul     r8, r9, r11
+    mla     r8, r10, r12, r8
+    rsb     r8, r8, #0
+    mov     r8, r8, asr #12
+    movs    r7, r7, asr #12
+    rsbmi   r7, r7, #0
+    cmn     r8, r6
+    blt     VR_next
+    add     r9, r8, r8, asr #2
+    add     r9, r9, r6
+    cmp     r7, r9
+    bgt     VR_next
+    cmp     r8, #0
+    movlt   r8, #0
+VR_have:
+    mov     r8, r8, lsl #9
+    cmp     r8, r0
+    movlt   r0, r8
+    cmp     r0, r2
+    bgt     VR_next
+    cmp     lr, #0
+    streq   r0, [r1]
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+VR_nearz:
+    subs    r8, r5, r8
+    rsbmi   r8, r8, #0
+    cmp     r8, #300
+    bhs     VR_far
+    mov     r8, #1000
+    b       VR_have
+VR_next:
+    add     lr, lr, #1
+    add     r3, r3, #0x1c
+    cmp     lr, #4
+    blt     VR_cam
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+}
+#pragma section ITCM end
+#define Coop_ViewR(a, own, stop) Coop_ViewRA(a, own, stop, sCv)
+/* The retail cached-plane ClipSphere (dClipper::ClipSphere with a hint),
+   step for step: depth = -v.z out of [mNearZ - r, mFarZ + r] is out; then
+   the side planes from the hint's (*h & 3) round to it again, each
+   (x * n.x + y * n.y + z * n.z + 0x800) >> 12 as a 64-bit sum (smull/smlal:
+   the same sum mod 2^64 as retail's umull/mla sign-extended products, in
+   any order), out when r < that (64-bit signed); a plane out other than
+   the hint's own is the new hint. Same arguments as the member call. */
+#pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+extern "C" asm int Coop_ClipC(const dClipper *c, const Vector3 *v, s32 r, u8 *h) {
+    stmdb   sp!, {r4, r5, r6, r7, r8, r9, r11, lr}
+    ldr     r8, [r1, #8]
+    add     r4, r0, #0x50
+    ldmia   r4, {r4, r5}
+    rsb     r12, r8, #0
+    sub     r4, r4, r2
+    cmp     r12, r4
+    blt     CC_out
+    add     r5, r5, r2
+    cmp     r12, r5
+    bgt     CC_out
+    ldmia   r1, {r6, r7}
+    ldrb    r9, [r3]
+    and     r9, r9, #3
+    mov     lr, r9
+CC_plane:
+    add     r11, lr, lr, lsl #1
+    add     r11, r0, r11, lsl #2
+    ldmib   r11, {r1, r4, r5}
+    smull   r11, r12, r6, r1
+    smlal   r11, r12, r7, r4
+    smlal   r11, r12, r8, r5
+    adds    r11, r11, #0x800
+    adc     r12, r12, #0
+    mov     r11, r11, lsr #12
+    orr     r11, r11, r12, lsl #20
+    mov     r12, r12, asr #12
+    subs    r11, r2, r11
+    rscs    r12, r12, r2, asr #31
+    blt     CC_side
+    add     lr, lr, #1
+    and     lr, lr, #3
+    cmp     lr, r9
+    bne     CC_plane
+    rsb     r0, r8, #0
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r11, pc}
+CC_side:
+    cmp     lr, r9
+    strneb  lr, [r3]
+CC_out:
+    mvn     r0, #0x80000000
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r11, pc}
+}
+#pragma section ITCM end
+/* NsCull's camera-space position: sp = (x >> 3, (y + mClipOffsetY) >> 3,
+   z >> 3), then MTX_MultVec43(&sp, m, cs) inline, step for step: each
+   component (sp.x * m[j] + sp.y * m[3 + j] + sp.z * m[6 + j]) as a 64-bit
+   sum (smull/smlal, the same sum mod 2^64 in any order), its low word >> 12
+   (lsr | high << 20), + m[9 + j]; written to cs and to a->mCamSpacePos (as
+   the copy after the call did). The three components side by side: the
+   matrix by rows in four ldm (a cached word read in sequence is cheaper than
+   one ldr each). */
+#pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+extern "C" asm void Coop_CamSp(const dActor_c *a, const Matrix4x3 *m, Vector3 *cs) {
+    stmdb   sp!, {r0, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    add     r12, r0, #0x5c
+    ldmia   r12, {r3, r4, r6}
+    ldr     r5, [r0, #0xb4]
+    mov     r3, r3, asr #3
+    add     r4, r4, r5
+    mov     r4, r4, asr #3
+    mov     r6, r6, asr #3
+    ldmia   r1!, {r0, r2, r5}
+    smull   r7, r8, r3, r0
+    smull   r9, r10, r3, r2
+    smull   r11, r12, r3, r5
+    ldmia   r1!, {r0, r2, r5}
+    smlal   r7, r8, r4, r0
+    smlal   r9, r10, r4, r2
+    smlal   r11, r12, r4, r5
+    ldmia   r1!, {r0, r2, r5}
+    smlal   r7, r8, r6, r0
+    smlal   r9, r10, r6, r2
+    smlal   r11, r12, r6, r5
+    ldmia   r1, {r0, r2, r5}
+    mov     r7, r7, lsr #12
+    orr     r7, r7, r8, lsl #20
+    add     r7, r7, r0
+    mov     r9, r9, lsr #12
+    orr     r9, r9, r10, lsl #20
+    add     r9, r9, r2
+    mov     r11, r11, lsr #12
+    orr     r11, r11, r12, lsl #20
+    add     r11, r11, r5
+    ldmia   sp!, {r0, r2}
+    stmia   r2, {r7, r9, r11}
+    add     r0, r0, #0x74
+    stmia   r0, {r7, r9, r11}
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+}
+#pragma section ITCM end
+#ifndef COOP_O1_VERIFY
+#define COOP_O1_VERIFY 0 /* 1: Coop_ViewRA, Coop_ClipC, Coop_ClosestA and the DTCM copies checked
+                            against the C / retail they replace (lab: log 250 k*100000+bad, n) */
+#endif
+#if COOP_O1_VERIFY
+static u32 sO1N[6], sO1Bad[6];
+static void Coop_O1Tick(int k, int bad) {
+    sO1N[k]++;
+    if (bad)
+        sO1Bad[k]++;
+    if (sO1N[k] >= 4096) {
+        Coop_Log(250, sNs.F, k * 100000 + (int)sO1Bad[k], (int)sO1N[k]);
+        sO1N[k] = sO1Bad[k] = 0;
+    }
+}
+static s32 Coop_ViewRC(const dActor_c *a, s32 *own, s32 stop) {
     s32 best = 0x7fffffff, ax = a->mPos.x >> 12, az = a->mPos.z >> 12;
     s32 m = 250 + (a->mClipRadius >> 9);
     const CoopHot::CoopCv *c = sCv; /* (one pointer: the per-field induction pointers spilled) */
@@ -5346,7 +5571,36 @@ static s32 Coop_ViewR(const dActor_c *a, s32 *own, s32 stop) {
     }
     return best;
 }
-#pragma section ITCM end
+static s32 Coop_O1ViewV(const dActor_c *a, s32 *own, s32 stop) {
+    s32 o1 = 0x5a5a5a5a, o2 = 0x5a5a5a5a;
+    s32 r1 = Coop_ViewRC(a, &o1, stop);
+    s32 r2 = Coop_ViewRA(a, &o2, stop, sCv);
+    Coop_O1Tick(1, r1 != r2 || o1 != o2);
+    *own = o2;
+    return r2;
+}
+static int Coop_O1ClipV(const dClipper *c, Vector3 *v, s32 r, u8 *h) {
+    u8 h1 = *h;
+    int r1 = ((dClipper *)c)->ClipSphere(*v, r, &h1);
+    int r2 = Coop_ClipC(c, v, r, h);
+    Coop_O1Tick(0, r1 != r2 || h1 != *h);
+    return r2;
+}
+static void Coop_O1CamV(const dActor_c *a, const Matrix4x3 *m, Vector3 *cs) {
+    Vector3 sp, ref;
+    sp.x = a->mPos.x >> 3;
+    sp.y = (a->mPos.y + a->mClipOffsetY) >> 3;
+    sp.z = a->mPos.z >> 3;
+    MTX_MultVec43(&sp, m, &ref);
+    Coop_CamSp(a, m, cs);
+    Coop_O1Tick(3, cs->x != ref.x || cs->y != ref.y || cs->z != ref.z || a->mCamSpacePos.x != ref.x ||
+                       a->mCamSpacePos.y != ref.y || a->mCamSpacePos.z != ref.z);
+}
+#define Coop_CamSp(a, m, cs) Coop_O1CamV(a, m, cs)
+#undef Coop_ViewR
+#define Coop_ViewR(a, own, stop) Coop_O1ViewV(a, own, stop)
+#define Coop_ClipC(c, v, r, h) Coop_O1ClipV(c, v, r, h)
+#endif
 static void Coop_WhompPlayers(dActor_c *a);
 /* The Chain Chomp's release (daWanwan_c state 3): retail locks
    ClosestPlayer() at the start (no-control kind 4) and frees ClosestPlayer()
@@ -5425,7 +5679,7 @@ extern "C" int Coop_NsCull(dActor_c *a) {
     if ((a->mDeathTableID >= 0 && a->actorID != 0xbf) || (a->actorID == 0x158 && a->mDeathTableID < 0)) {
         /* (a school fish, spawned: each console's own, out of the fingerprint
            (Coop_SpOwnView): its draws by its own id, off the shared stream) */
-        u32 h = (u32)sNs.F * 0x9e3779b1u ^ (a->mDeathTableID >= 0 ? (u32)(u16)a->mDeathTableID : a->uniqueID) * 0x85ebca6bu ^ a->actorID;
+        u32 h = (u32)COOP_HOT.F * 0x9e3779b1u ^ (a->mDeathTableID >= 0 ? (u32)(u16)a->mDeathTableID : a->uniqueID) * 0x85ebca6bu ^ a->actorID;
         h ^= h >> 16;
         h *= 0x7feb352du;
         h ^= h >> 15;
@@ -5440,6 +5694,7 @@ extern "C" int Coop_NsCull(dActor_c *a) {
     if (own && Coop_NsOwnRun(a))
         return 2;
     thresh = lth = a->mClipDistance; /* (the logic's: the same on both consoles) */
+
     if (data_0209f274)
         thresh <<= 1; /* this console's cannon view: its camera only */
     /* the camera's view (drawing only); the other player is drawn in any room
@@ -5450,17 +5705,12 @@ extern "C" int Coop_NsCull(dActor_c *a) {
     } else {
         Vector3 cs;
         if (a->mClipRadius != 0) {
-            Vector3 sp;
-            sp.x = a->mPos.x >> 3;
-            sp.y = (a->mPos.y + a->mClipOffsetY) >> 3;
-            sp.z = a->mPos.z >> 3;
-            MTX_MultVec43(&sp, &gViewMtx, &cs); /* (a local: no store-reload through the actor) */
-            a->mCamSpacePos = cs;
+            Coop_CamSp(a, &gViewMtx, &cs); /* (MTX_MultVec43 of the 1/8 position, into cs and mCamSpacePos) */
         } else {
             cs = a->mCamSpacePos;
         }
         if (a->mFlags & 0x10003) {
-            int r = gClipper.ClipSphere(cs, a->mClipRadius, &a->mClipResult);
+            int r = Coop_ClipC(&gClipper, &cs, a->mClipRadius, &a->mClipResult);
             if (r > thresh)
                 cam = 0x18;
             else if (r > a->mFarDistance)
@@ -5482,6 +5732,8 @@ extern "C" int Coop_NsCull(dActor_c *a) {
             logic = 0x18;
         else if (d > a->mFarDistance)
             logic = 0x10;
+        if (COOP_HOT.pre)
+            logic = a->mFlags & 0x38; /* (Coop_ViewFrame) */
     }
     a->mFlags = (a->mFlags & ~0x38u) | logic;
     if (logic == 0x18 && (a->mFlags & 0x10000))
@@ -5636,7 +5888,7 @@ static u16 sFxN, sShOff; /* updates with their particles held, shadows left out 
 /* the first draw of the frame: the logic is done (once a frame: out of ITCM) */
 static void Coop_FirstDraw(void) {
     COOP_RNG_BACK();
-    sNs.rngF = sNs.F;
+    COOP_HOT.rngF = sNs.rngF = sNs.F;
     sNs.rngA = data_0209e650;
     sNs.rngB = data_0209d4b8;
     /* the other Yoshi's Behavior wrote its own egg there too (after ours on the host) */
@@ -5705,7 +5957,7 @@ extern "C" u32 Coop_NsRenderFlags(dActor_c *a) {
         Coop_EggColour(a);
     if (!Coop_NativeRunning())
         return a->mFlags;
-    if (sNs.rngF != sNs.F)
+    if (COOP_HOT.rngF != COOP_HOT.F) /* (sNs.rngF != sNs.F, from the DTCM) */
         Coop_FirstDraw();
     /* a few move themselves (or their collision) in Render: drawn on every
        console alike, whatever this camera sees (King Bob-omb and Chuckya
@@ -5839,6 +6091,7 @@ void Coop_TalkOpened(daPly_c *p) {
    pans) goes out as a closed box, and each console reads a slot's count */
 extern "C" void Coop_TkBump(void) { sNs.msgSeq++; }
 extern "C" int Coop_TkMsgNow(int slot) { return sNs.msgNow[slot & (COOP_MAX_PLAYERS - 1)]; }
+extern "C" void Coop_TkSetBase(int slot, u8 b) { sNs.talkBase[slot & (COOP_MAX_PLAYERS - 1)] = b; }
 int Coop_TalkWaiting(daPly_c *p) {
     if (!Coop_NativeRunning() || p->mPlayerNo >= COOP_MAX_PLAYERS)
         return data_0209d660 != 0;
@@ -6898,7 +7151,14 @@ extern "C" void Coop_NsLs4X(CoopLs4X *x) {
     for (i = 0; i < COOP_LS4_NCMD; i++)
         x->cmd[i] = sWx.cmd[(sWxPubLast - (COOP_LS4_NCMD - 1) + i) & 31];
     x->age8 = (u8)(sLvAge >= 255 * 8 ? 255 : sLvAge >> 3);
-    x->wxf = (u8)(Coop_NativeRunning() && Coop_WxBusy() ? 1 : 0);
+    /* busy too from an arrival's first pass to its second (asked at the
+       first's end, Coop_WxEnd; the frames Coop_WxRepair waits for the ask
+       to be in every record): the host's plan saw a gap there and let the
+       next arrival start a new session, which cut the second pass short,
+       its console kept what moved meanwhile (L8 4P: a goomba on aid 1,
+       COOP 20 360 frames later). (60 frames at most: an ask none takes
+       stops no arrival.) */
+    x->wxf = (u8)Coop_WxfNow();
 }
 /* the host's plan */
 static struct {
@@ -7012,7 +7272,7 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                     continue;
                 if (rg != 0 && in[b].run == rg) {
                     nR++;
-                    busy |= in[b].busy;
+                    busy |= in[b].busy || (b == Coop_GetLocalAid() && Coop_WxfNow());
                     if (src < 0 || b == Coop_GetLocalAid())
                         src = b; /* (the host if it is one: its stream goes out direct) */
                     if (in[b].f > fmax)
@@ -9267,15 +9527,208 @@ static inline int Coop_SqApart(u64 s, u64 t) {
     return (u64)(u32)g * (u32)g >= 4 * t;
 }
 static daPly_c *Coop_ClosestN(daPly_c *const *pl, const u64 *sq, int c, u64 sn, u64 sf); /* (out of ITCM: ties) */
+/* Coop_ClosestC (below, the reference: COOP_O1_VERIFY) in ARM asm, step for
+   step: the same scan (COOP_HOT.scan: sNs.scan's copy), the same squares
+   (smull/smlal: the same 64-bit sums), the first least and first greatest
+   square as its strict < / > keep them, then its two Coop_SqApart loops:
+   by index up to the nearest's / farthest's (its pl[i] != n stops there:
+   pl[] holds each player once, a repeat would have the same square and be
+   first), the same umull and 64-bit compares. The same stores (lzS, lzOn,
+   data_0209b450, data_0209b458) and the same calls for the rest:
+   Coop_ClosestAll (scan: the copy or sScanId), Coop_ClosestN (lzOn 0 first;
+   mwcc's arguments: sn's low word in r3, its high word and sf on the stack).
+   Frame: [sp] the call's words, +12 pl[4], +28 sq[4] (low, high), +60 a,
+   +64 novanish. */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
-static daPly_c *Coop_Closest(dActor_c *a, int novanish) {
+extern "C" asm daPly_c *Coop_ClosestA(dActor_c *a, int novanish) {
+    ldr     r2, =data_0209b458
+    ldr     r3, [r2]
+    cmp     r3, #0
+    movne   r0, r3
+    bxne    lr
+    stmdb   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, lr}
+    sub     sp, sp, #68
+    str     r0, [sp, #60]
+    str     r1, [sp, #64]
+    ldr     r12, =0x023c0100
+    ldr     r4, =0x03020100
+    ldrb    r2, [r12, #0]
+    ldrb    r5, [r12, #1]
+    cmp     r2, #0
+    ldrne   r4, [r12, #0xfc]
+    ldr     r11, =gPlayers
+    ldr     r6, [r0, #0x5c]
+    ldr     r7, [r0, #0x60]
+    ldr     r8, [r0, #0x64]
+    mov     r9, #0
+    mov     r10, #4
+CL_scan:
+    and     r3, r4, #0xff
+    mov     r4, r4, lsr #8
+    ldr     lr, [r11, r3, lsl #2]
+    cmp     lr, #0
+    beq     CL_skip
+    cmp     r1, #0
+    beq     CL_vanok
+    ldrb    r2, [lr, #0x6fb]
+    cmp     r2, #0
+    bne     CL_skip
+CL_vanok:
+    cmp     r5, #0
+    beq     CL_take
+    cmp     r3, #0
+    beq     CL_take
+    ldrb    r2, [r12, #0]
+    cmp     r2, #0
+    beq     CL_skip
+    add     r2, r12, r3
+    ldrb    r2, [r2, #9]
+    cmp     r2, #0
+    beq     CL_skip
+CL_take:
+    ldr     r3, [lr, #0x5c]
+    sub     r3, r6, r3
+    smull   r0, r2, r3, r3
+    ldr     r3, [lr, #0x60]
+    sub     r3, r7, r3
+    smlal   r0, r2, r3, r3
+    ldr     r3, [lr, #0x64]
+    sub     r3, r8, r3
+    smlal   r0, r2, r3, r3
+    add     r3, sp, #12
+    str     lr, [r3, r9, lsl #2]
+    add     r3, sp, #28
+    add     r3, r3, r9, lsl #3
+    stmia   r3, {r0, r2}
+    add     r9, r9, #1
+CL_skip:
+    subs    r10, r10, #1
+    bne     CL_scan
+    cmp     r9, #0
+    beq     CL_all
+    ldr     r0, [sp, #28]
+    ldr     r1, [sp, #32]
+    mov     r2, r0
+    mov     r3, r1
+    mov     r4, #0
+    mov     r5, #0
+    mov     r10, #1
+CL_mm:
+    cmp     r10, r9
+    bge     CL_mmend
+    add     lr, sp, #28
+    add     lr, lr, r10, lsl #3
+    ldmia   lr, {r6, r7}
+    cmp     r7, r1
+    cmpeq   r6, r0
+    bhs     CL_mmf
+    mov     r0, r6
+    mov     r1, r7
+    mov     r4, r10
+    b       CL_mmn
+CL_mmf:
+    cmp     r7, r3
+    cmpeq   r6, r2
+    movhi   r2, r6
+    movhi   r3, r7
+    movhi   r5, r10
+CL_mmn:
+    add     r10, r10, #1
+    b       CL_mm
+CL_mmend:
+    cmp     r3, #0x10000000
+    bhs     CL_all
+    mov     r10, #0
+CL_v1:
+    cmp     r10, r4
+    bge     CL_v2s
+    add     lr, sp, #28
+    add     lr, lr, r10, lsl #3
+    ldmia   lr, {r6, r7}
+    subs    r8, r6, r0
+    sbcs    r11, r7, r1
+    bne     CL_v1n
+    umull   r11, lr, r8, r8
+    mov     r7, r7, lsl #2
+    orr     r7, r7, r6, lsr #30
+    cmp     lr, r7
+    cmpeq   r11, r6, lsl #2
+    blo     CL_n
+CL_v1n:
+    add     r10, r10, #1
+    b       CL_v1
+CL_v2s:
+    mov     r10, #0
+    mov     r8, r3, lsl #2
+    orr     r8, r8, r2, lsr #30
+CL_v2:
+    cmp     r10, r5
+    bge     CL_fast
+    add     lr, sp, #28
+    add     lr, lr, r10, lsl #3
+    ldmia   lr, {r6, r7}
+    subs    r6, r2, r6
+    sbcs    r7, r3, r7
+    bne     CL_v2n
+    umull   r7, lr, r6, r6
+    cmp     lr, r8
+    cmpeq   r7, r2, lsl #2
+    blo     CL_n
+CL_v2n:
+    add     r10, r10, #1
+    b       CL_v2
+CL_fast:
+    ldr     r12, =0x023c0100
+    str     r0, [r12, #0xc8]
+    str     r1, [r12, #0xcc]
+    mov     r6, #1
+    strb    r6, [r12, #0xc4]
+    add     lr, sp, #12
+    ldr     r6, [lr, r4, lsl #2]
+    ldr     r7, [lr, r5, lsl #2]
+    ldr     r8, =data_0209b450
+    str     r7, [r8]
+    ldr     r8, =data_0209b458
+    str     r6, [r8]
+    mov     r0, r6
+    add     sp, sp, #68
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+CL_n:
+    ldr     r12, =0x023c0100
+    mov     r6, #0
+    strb    r6, [r12, #0xc4]
+    str     r1, [sp, #0]
+    str     r2, [sp, #4]
+    str     r3, [sp, #8]
+    mov     r3, r0
+    add     r0, sp, #12
+    add     r1, sp, #28
+    mov     r2, r9
+    bl      Coop_ClosestN
+    add     sp, sp, #68
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+CL_all:
+    ldr     r12, =0x023c0100
+    ldr     r2, =sScanId
+    ldrb    r3, [r12, #0]
+    cmp     r3, #0
+    addne   r2, r12, #0xfc
+    ldr     r0, [sp, #60]
+    ldr     r1, [sp, #64]
+    bl      Coop_ClosestAll
+    add     sp, sp, #68
+    ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
+}
+#pragma section ITCM end
+#if COOP_O1_VERIFY
+static daPly_c *Coop_ClosestC(dActor_c *a, int novanish) {
     daPly_c *n, *f, *pl[4];
     u64 sn, sf, sq[4];
     int i, c;
     const u8 *scan;
     if (data_0209b458 != 0)
         return data_0209b458;
-    scan = Coop_NativeRunning() ? sNs.scan : sScanId; /* (aid i's player: gPlayers[scan[i]]) */
+    scan = Coop_NativeRunning() ? COOP_HOT.scan : sScanId; /* (aid i's player: gPlayers[scan[i]]) */
     c = 0;
     for (i = 0; i < 4; i++) {
         daPly_c *p = gPlayers[scan[i]];
@@ -9324,7 +9777,7 @@ static daPly_c *Coop_Closest(dActor_c *a, int novanish) {
     COOP_HOT.lzOn = 0; /* (data_0208e37c, the farthest's distance, is never read: only the retail pair, hooked away) */
     return Coop_ClosestN(pl, sq, c, sn, sf);
 }
-#pragma section ITCM end
+#endif
 static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, const u8 *scan) {
     int i;
     COOP_HOT.lzOn = 0;
@@ -9369,23 +9822,46 @@ static daPly_c *Coop_ClosestN(daPly_c *const *pl, const u64 *sq, int c, u64 sn, 
     data_0209b450 = f;
     return data_0209b458 = n;
 }
+#if COOP_O1_VERIFY
+extern "C" daPly_c *Coop_O1CloV(dActor_c *a, int nv) {
+    daPly_c *b458 = data_0209b458, *b450 = data_0209b450, *r1, *r2, *x458, *x450;
+    s32 e380 = data_0208e380, e37c = data_0208e37c, x380, x37c;
+    u8 lz = COOP_HOT.lzOn, xlz;
+    u64 lzs = COOP_HOT.lzS, xlzs;
+    int i, bad = 0;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++)
+        bad |= COOP_HOT.scan[i] != sNs.scan[i];
+    bad |= COOP_HOT.F != sNs.F || COOP_HOT.rngF != sNs.rngF;
+    Coop_O1Tick(5, bad);
+    r1 = Coop_ClosestC(a, nv);
+    x458 = data_0209b458; x450 = data_0209b450; x380 = data_0208e380; x37c = data_0208e37c;
+    xlz = COOP_HOT.lzOn; xlzs = COOP_HOT.lzS;
+    data_0209b458 = b458; data_0209b450 = b450; data_0208e380 = e380; data_0208e37c = e37c;
+    COOP_HOT.lzOn = lz; COOP_HOT.lzS = lzs;
+    r2 = Coop_ClosestA(a, nv);
+    Coop_O1Tick(2, r1 != r2 || data_0209b458 != x458 || data_0209b450 != x450 || data_0208e380 != x380 ||
+                       data_0208e37c != x37c || COOP_HOT.lzOn != xlz || COOP_HOT.lzS != xlzs);
+    return r2;
+}
+#define Coop_ClosestA Coop_O1CloV
+#endif
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 extern "C" asm daPly_c *Coop_ClosestPlayer(dActor_c *a) { /* a tail call: 8 bytes */
     mov r1, #0
-    b Coop_Closest
+    b Coop_ClosestA
 }
 #pragma section ITCM end
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 extern "C" asm daPly_c *Coop_ClosestNonVanish(dActor_c *a) {
     mov r1, #1
-    b Coop_Closest
+    b Coop_ClosestA
 }
 #pragma section ITCM end
 /* dActor_c::DistToCPlayer: the nearest's distance, its root taken now when
    Coop_Closest left it (the same value: the same square) */
 extern "C" char _ZN8dActor_c13DistToCPlayerEv[];
 extern "C" s32 Coop_DistToC(dActor_c *a) {
-    Coop_Closest(a, 0);
+    Coop_ClosestA(a, 0);
     if (COOP_HOT.lzOn) {
         COOP_HOT.lzOn = 0;
         data_0208e380 = cstd::sqrt(COOP_HOT.lzS);

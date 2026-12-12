@@ -1527,8 +1527,10 @@ static void Coop_OnScan(void *arg) {
     if (cb->state == WM_STATECODE_PARENT_FOUND) {
         bss = (WMBssDesc *)rt->scanBssBuf;
         u16 gg = (u16)(cb->gameInfo[4] | cb->gameInfo[5] << 8);
-        if ((gg == COOP_GGID_LO || gg == COOP_GGID4_LO) && cb->gameInfo[6] == 0 && cb->gameInfo[7] == 0) {
-            rt->four = gg == COOP_GGID4_LO; /* the host's mode */
+        /* (every host runs the 2-4 player mode, Coop_WantFour: a v1.1 host's
+           COOP_GGID_LO is not joined, its link is not this build's) */
+        if (gg == COOP_GGID4_LO && cb->gameInfo[6] == 0 && cb->gameInfo[7] == 0) {
+            rt->four = 1; /* the host's mode */
             DC_InvalidateRange(bss, 0xc0);
             MI_CpuCopy8(bss, rt->connectBssBuf, sizeof(WMBssDesc));
             rt->wmState = COOP_WM_CHILD_ENDSCAN;

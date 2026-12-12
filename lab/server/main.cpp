@@ -553,6 +553,38 @@ static double ThreadCpuMs() {
 // explains (ceil(busy / vblank) - 2) are the CPU's, the rest a wait (the
 // lockstep's hold for the others' input, a load's).
 static std::atomic<u32> gHwWin{0};
+// /api/watch?did=N&f0=&f1=: after every emulated frame, the level object of death id N (its first 0x480
+// bytes) appended to run/watch_<console>.bin with the session frame and the vblank count, read by the server
+// alone (nothing runs on the DS: its timing stays the same). Record: u32 'WTCH', s32 F, u32 vbl, u32 len, bytes.
+static std::atomic<int> gWatchDid{-1};
+static std::atomic<int> gWatchF0{0}, gWatchF1{100000};
+static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + gPlayers[4] and their mPos
+static FILE *gWatchF[8];
+static void WatchFrame(LabInst &in);
+static void WatchFrame(LabInst &in) {
+    LabBox b;
+    if (!LabRead(in, b) || b.F < gWatchF0 || b.F > gWatchF1) return;
+    u32 node = R32(in, b.actList), hit = 0;
+    for (int guard = 0; InRam(node) && guard < 1200; guard++) {
+        u32 a = R32(in, node + 8);
+        node = R32(in, node + 4);
+        if (InRam(a) && R16(in, a + 0x0c) != 0xbf && (s16)R16(in, a + 0xce) == gWatchDid && !Ram(in, a + 0x0f)[0]) { hit = a; break; }
+    }
+    if (!hit || !InRam(hit + 0x480)) return;
+    if (!gWatchF[in.id & 7]) gWatchF[in.id & 7] = fopen((gRun + "/watch_" + std::to_string(in.id) + ".bin").c_str(), "wb");
+    FILE *f = gWatchF[in.id & 7];
+    if (!f) return;
+    u32 extra = (gWatchHot ? 0x100 : 0) + (gWatchPly ? 64 : 0);
+    u32 h[4] = {0x48435457u, (u32)b.F, b.vbl, 0x480 + extra};
+    fwrite(h, 4, 4, f);
+    fwrite(Ram(in, hit), 1, 0x480, f);
+    if (gWatchHot) { u8 t[0x100]; for (u32 k = 0; k < 0x100; k++) t[k] = Mem9(in, gWatchHot + k); fwrite(t, 1, 0x100, f); }
+    if (gWatchPly) {
+        u32 t[16];
+        for (int k = 0; k < 4; k++) { u32 q = R32(in, gWatchPly + 4 * k); t[4 * k] = q; t[4 * k + 1] = R32(in, q + 0x5c); t[4 * k + 2] = R32(in, q + 0x60); t[4 * k + 3] = R32(in, q + 0x64); }
+        fwrite(t, 4, 16, f);
+    }
+}
 static void HwFrame(LabInst &in) {
     NDS &n = *in.nds;
     u64 ts = n.ARM9Timestamp, id = n.LabIdle9;
@@ -720,6 +752,7 @@ static void Inst_Frame(LabInst &in) {
     double c0 = ThreadCpuMs();
     in.nds->RunFrame();
     HwFrame(in);
+    if (gWatchDid >= 0) WatchFrame(in);
     in.cpuMs = in.cpuMs * 0.95 + 0.05 * (ThreadCpuMs() - c0);
     in.frameMs = in.frameMs * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
     in.frames++;
@@ -1862,6 +1895,18 @@ int main(int argc, char **argv) {
         res.set_content("{\"sent\":" + std::to_string(done) + "}", "application/json");
     });
     // memory and video memory, raw: kind=ram addr len | pal | oam | aobj | bobj | tex | texpal
+    sv.Post("/api/watch", [](const httplib::Request &r, httplib::Response &res) {
+        if (r.has_param("f0")) gWatchF0 = atoi(r.get_param_value("f0").c_str());
+        if (r.has_param("f1")) gWatchF1 = atoi(r.get_param_value("f1").c_str());
+        if (r.has_param("did")) {
+            for (auto &f : gWatchF) if (f) { fclose(f); f = nullptr; }
+            gWatchDid = atoi(r.get_param_value("did").c_str());
+        }
+        if (r.has_param("hot")) gWatchHot = (u32)strtoul(r.get_param_value("hot").c_str(), nullptr, 0);
+        if (r.has_param("ply")) gWatchPly = (u32)strtoul(r.get_param_value("ply").c_str(), nullptr, 0);
+        if (r.has_param("flush")) for (auto &f : gWatchF) if (f) fflush(f);
+        res.set_content("{\"did\":" + std::to_string(gWatchDid.load()) + "}", "application/json");
+    });
     sv.Get("/api/mem", [](const httplib::Request &r, httplib::Response &res) {
         LabInst *in = Pick(r);
         if (!in) {

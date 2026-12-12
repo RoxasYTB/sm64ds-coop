@@ -196,8 +196,78 @@ static inline int Coop_OwnBy(const dBgCh *q, const dActor_c *a) { /* dBgCh::IsOw
     return a != 0 && q->mOwner == a && q->mOwnerUniqueID == (s32)a->uniqueID;
 }
 static inline int Coop_AcNear(s32 d) { return (u32)d + 0x1fffffffu < 0x3fffffffu; } /* |d| < 2^29 */
+/* Coop_AcFar (Coop_AcFarC below, the reference: COOP_O1_VERIFY) in ARM asm,
+   step for step: |d| < 2^29 as d < 2^29 and d + 2^29 > 0 (the same s32 set
+   as (u32)d + 0x1fffffff < 0x3fffffff), -d > r as d + r < 0 (signed flags:
+   exact), then its square test and Vec3_Dist. */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
-static int Coop_AcFar(const Vector3 *a, const Vector3 *b, s32 r) {
+extern "C" asm int Coop_AcFarA(const Vector3 *a, const Vector3 *b, s32 r) {
+    stmdb   sp!, {r4, r5, lr}
+    ldmia   r0, {r3, r4, r5}
+    ldmia   r1, {r12, lr}
+    sub     r3, r3, r12
+    sub     r4, r4, lr
+    ldr     r12, [r1, #8]
+    cmp     r3, #0x20000000
+    bge     AF_dist
+    cmn     r3, #0x20000000
+    ble     AF_dist
+    sub     r5, r5, r12
+    cmp     r4, #0x20000000
+    bge     AF_dist
+    cmn     r4, #0x20000000
+    ble     AF_dist
+    cmp     r5, #0x20000000
+    bge     AF_dist
+    cmn     r5, #0x20000000
+    ble     AF_dist
+    cmp     r3, r2
+    bgt     AF_one
+    cmn     r3, r2
+    blt     AF_one
+    cmp     r4, r2
+    bgt     AF_one
+    cmn     r4, r2
+    blt     AF_one
+    cmp     r5, r2
+    bgt     AF_one
+    cmn     r5, r2
+    blt     AF_one
+    cmp     r2, #0x40000000
+    movge   r0, #0
+    ldmgeia sp!, {r4, r5, pc}
+    smull   r12, lr, r4, r4
+    smlal   r12, lr, r3, r3
+    smlal   r12, lr, r5, r5
+    mov     r2, r2, lsl #1
+    add     r2, r2, #1
+    umull   r3, r4, r2, r2
+    mov     lr, lr, lsl #2
+    orr     lr, lr, r12, lsr #30
+    mov     r12, r12, lsl #2
+    cmp     lr, r4
+    cmpeq   r12, r3
+    movhs   r0, #1
+    movlo   r0, #0
+    ldmia   sp!, {r4, r5, pc}
+AF_one:
+    mov     r0, #1
+    ldmia   sp!, {r4, r5, pc}
+AF_dist:
+    mov     r4, r2
+    bl      Vec3_Dist
+    cmp     r0, r4
+    movgt   r0, #1
+    movle   r0, #0
+    ldmia   sp!, {r4, r5, pc}
+}
+#pragma section ITCM end
+#define Coop_AcFar(a, b, r) Coop_AcFarA(a, b, r)
+#ifndef COOP_O1_VERIFY
+#define COOP_O1_VERIFY 0 /* 1: Coop_AcFarA checked against Coop_AcFarC (lab: log 250 400000+bad, n) */
+#endif
+#if COOP_O1_VERIFY
+static int Coop_AcFarC(const Vector3 *a, const Vector3 *b, s32 r) {
     s32 dx = (s32)((u32)a->x - (u32)b->x), dy = (s32)((u32)a->y - (u32)b->y);
     s32 dz = (s32)((u32)a->z - (u32)b->z); /* (Vec3_Dist's own s32 differences) */
     if (Coop_AcNear(dx) && Coop_AcNear(dy) && Coop_AcNear(dz)) {
@@ -221,7 +291,21 @@ static int Coop_AcFar(const Vector3 *a, const Vector3 *b, s32 r) {
     }
     return Vec3_Dist(a, b) > r;
 }
-#pragma section ITCM end
+static u32 sO1AfN, sO1AfBad;
+static int Coop_O1AfV(const Vector3 *a, const Vector3 *b, s32 r) {
+    int r1 = Coop_AcFarC(a, b, r), r2 = Coop_AcFarA(a, b, r);
+    sO1AfN++;
+    if (r1 != r2)
+        sO1AfBad++;
+    if (sO1AfN >= 4096) {
+        Coop_Log(250, 0, 400000 + (int)sO1AfBad, (int)sO1AfN);
+        sO1AfN = sO1AfBad = 0;
+    }
+    return r2;
+}
+#undef Coop_AcFar
+#define Coop_AcFar(a, b, r) Coop_O1AfV(a, b, r)
+#endif
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_AcHorzFar(const Vector3 *a, const Vector3 *b, s32 r) { /* Vec3_HorzDist's, the same way */
     s32 dx = (s32)((u32)a->x - (u32)b->x), dz = (s32)((u32)a->z - (u32)b->z);

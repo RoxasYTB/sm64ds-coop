@@ -2340,6 +2340,22 @@ static int Coop_WxAlive(int i) {
     dActor_c *a = sWxM->idx[i];
     return Coop_WxSize(a) != 0 && a->uniqueID == sWxM->idxU[i] && !a->shouldBeKilled;
 }
+/* Coop_WxAlive and still in the actor list, for a write or a kill: a dead
+   one's heap block, merged into the free one before it, keeps its 'UD' and
+   its number (L13 4P: a fallen rock indexed at the repair's start, written
+   on three consoles of four, the star rock on the fourth: COOP 20). One
+   search per actor and chunk (sWxLvI: the last one found, per TakeData). */
+static int sWxLvI = -1;
+static int Coop_WxIdxLive(int i) {
+    if (!Coop_WxAlive(i))
+        return 0;
+    if (i == sWxLvI)
+        return 1;
+    if (dActor_c::FindWithID(sWxM->idxU[i]) != sWxM->idx[i])
+        return 0;
+    sWxLvI = i;
+    return 1;
+}
 #define COOP_WX_MK 8
 static dActor_c *sWxMkA[COOP_WX_MK]; /* the ones made here this transfer (not indexed: their blocks follow) */
 static u32 sWxMkU[COOP_WX_MK];
@@ -2642,6 +2658,14 @@ static int Coop_WxIsFile(const u32 *mo, int nm, u8 two, u32 off) {
             return 1;
     return 0;
 }
+/* A late rock's records (Coop_WxFillLate) go by its rank when packed, past
+   COOP_WX_SPID + COOP_WX_LATE: an index's id is a rank at the index's frame,
+   and the rock that had it then may be gone (fallen) or another one. */
+#define COOP_WX_LATE 32
+static u8 sWxPkLate;
+static int Coop_WxIsLate(s16 id, u16 aid) {
+    return (aid & 0xfff) == 0xdd && id >= COOP_WX_SPID + COOP_WX_LATE && id < COOP_WX_SPID + 64;
+}
 static int Coop_WxPack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, const u32 *w, int n, int room) {
     u8 tag[4] = {0, 0, 0, 0}, body[64];
     int bl = 0, i, len = 0, need;
@@ -2657,6 +2681,8 @@ static int Coop_WxPack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, 
         return -1;
     {
         s16 d = Coop_WxDid(a);
+        if (sWxPkLate && d >= COOP_WX_SPID && d < COOP_WX_SPID + COOP_WX_LATE)
+            d += COOP_WX_LATE; /* (a late rock: its rank now, never an index's) */
         out[len++] = (u8)d;
         out[len++] = (u8)(d >> 8);
     }
@@ -2740,6 +2766,7 @@ static int Coop_WxFillLate(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
     int len = 0, rl = 0;
     *cut = 0;
     sAmA = 0;
+    sWxPkLate = 1;
     while (!sWxLtDone) {
         dActor_c *a = sWxLtA;
         u32 size;
@@ -2801,6 +2828,7 @@ static int Coop_WxFillLate(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
         sWxLtLast = sWxLtU;
         sWxLtA = 0;
     }
+    sWxPkLate = 0;
     *rawLen = (u16)rl;
     return len;
 }
@@ -3103,7 +3131,12 @@ static void Coop_WxMake(s16 id, u16 kind, const u32 *v) {
    this transfer, else a rolling rock by its kind and rank (Coop_WxFillLate) */
 static dActor_c *Coop_WxTarget(int ai, s16 id, u16 aid) {
     dActor_c *m;
-    if (ai >= 0 && Coop_WxAlive(ai))
+    if (Coop_WxIsLate(id, aid)) { /* made here this transfer, else the one of that rank now */
+        if (sWxMkN != 0 && (m = Coop_WxMkFind(id, aid)) != 0)
+            return m;
+        return Coop_WxObj((s16)(id - COOP_WX_LATE), aid);
+    }
+    if (ai >= 0 && Coop_WxIdxLive(ai))
         return sWxM->idx[ai];
     if (sWxMkN != 0 && (m = Coop_WxMkFind(id, aid)) != 0)
         return m;
@@ -3113,6 +3146,7 @@ static dActor_c *Coop_WxTarget(int ai, s16 id, u16 aid) {
 }
 static void Coop_WxTakeData(const u8 *d, int len) {
     sAmA = 0; /* (its models looked for again: a chunk's actors may be new ones) */
+    sWxLvI = -1;
     while (len >= 4) {
         s16 id = (s16)(d[0] | d[1] << 8);
         u16 aid = (u16)(d[2] | d[3] << 8);
@@ -3181,7 +3215,7 @@ static void Coop_WxTakeData(const u8 *d, int len) {
                         ((daSanbo_c *)pv)->mNextSegment = (daSanbo_c *)sWxMkA[sWxMkN - 1];
                 }
             } else if (n == 6 && (id >= 0 || ((aid & 0xfff) == 0xdd && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)) &&
-                !Coop_WxHasObj(id, aid)) {
+                !Coop_WxHasObj(Coop_WxIsLate(id, aid) ? (s16)(id - COOP_WX_LATE) : id, aid)) {
 #if COOP_PERF
                 u32 pk0 = OS_GetTickLo();
                 Coop_WxMake(id, aid, vals);
@@ -3191,12 +3225,15 @@ static void Coop_WxTakeData(const u8 *d, int len) {
 #endif
             }
         } else if (blk == 0xff) { /* the first one has it no more: it goes (no-op there) */
-            if (ai >= 0 && Coop_WxAlive(ai)) {
+            if (ai >= 0 && Coop_WxIdxLive(ai)) {
                 Coop_Log(159, id, aid, sWx.role);
                 Coop_SyncKill(sWxM->idx[ai]);
             }
         } else if ((a0 = Coop_WxTarget(ai, id, aid)) != 0) {
             dActor_c *a = a0;
+#if COOP_DEBUG
+            int nW251 = 0;
+#endif
 #if COOP_PERF
             u32 pk0 = OS_GetTickLo();
             sPfK[3]++;
@@ -3266,6 +3303,9 @@ static void Coop_WxTakeData(const u8 *d, int len) {
                     sTrDump = 3; /* (probe: its words after this apply and the next frames, Coop_TrY) */
 #endif
                 *dst = src;
+#if COOP_DEBUG
+                nW251++;
+#endif
 #if COOP_PERF
                 sPfB[2]++;
 #endif
@@ -3283,12 +3323,20 @@ static void Coop_WxTakeData(const u8 *d, int len) {
                 if ((u32)*fr >> 12 >= nfr)
                     *fr = 0;
             }
+#if COOP_DEBUG
+            if ((aid & 0xfff) == 0xdd && id < 0) /* (debug) a rolling rock's block: frame*10+role, its number, block*1000+words written, branch */
+                Coop_Log(251, sNs.F * 10 + sWx.role, (int)(a->uniqueID & 0xffff), blk * 1000 + nW251);
+#endif
             sWx.bytes += rl;
             sWx.nApplied++;
 #if COOP_PERF
             sPfK[2] += OS_GetTickLo() - pk0;
 #endif
         }
+#if COOP_DEBUG
+        else if (blk != 0xff && blk != 0xfe && (aid & 0xfff) == 0xdd && id < 0)
+            Coop_Log(252, sNs.F * 10 + sWx.role, id, blk); /* (debug) a rock's block with no target here */
+#endif
         d += rl;
         len -= rl;
     }
@@ -3784,6 +3832,28 @@ static void Coop_WxManStep(void) {
             }
         }
         sWx.nChg = (u16)(sWx.nKill + sWx.nMake + sWx.nFp); /* (its items: the kills, the makes, then every fingerprinted block) */
+        {   /* late rocks (Coop_WxFillLate) only when a rolling-rock spawner
+               differs here: one alike since before the index (a repair, the
+               spawner sent with the first pass) made the same rocks on every
+               console, and a late rock's record, packed now and applied a few
+               seconds later, put a rolling rock back where it was then (L13 4P) */
+            int sp = sWx.nLost != 0, b;
+            for (i = 0; i < sWx.nIdx && !sp; i++) {
+                const dActor_c *x = sWxM->idx[i];
+                if (!Coop_WxAlive(i) || x->actorID != 0xdd || x->mDeathTableID < 0 || (x->param1 & 0xf) >= 2)
+                    continue;
+                if (!((sWx.seen[i >> 5] >> (i & 31)) & 1))
+                    sp = 1;
+                for (b = 0; b < sWxM->fN[i] && !sp; b++) {
+                    u32 g = (u32)sWxM->fOff[i] + (u32)b;
+                    if (g < sWx.nFp && g < (u32)sWxCapC * 32u && ((sWxM->dirty[g >> 5] >> (g & 31)) & 1))
+                        sp = 1;
+                }
+            }
+            if (!sp)
+                sWxLtDone = 1;
+            Coop_Log(253, sWxRep, sp, sWx.nLost);
+        }
         for (i = 1; i < sWx.nMap; i++) { /* the numbers, in order (Coop_WxMapUid) */
             u32 s = sWxM->mapS[i], dd = sWxM->mapD[i];
             for (j = i; j > 0 && sWxM->mapS[j - 1] > s; j--) {

@@ -11,6 +11,7 @@
 #include "daSBird_c.h"
 #include "daBtfly_c.h"
 #include "daWater_Ring_c.h"
+#include "daYegg_c.h"
 #include "daWater_Hakidasi_c.h"
 #include "daManta_c.h"
 extern "C" int data_0209e650, data_ov002_0210e160, data_0209d4b8;
@@ -71,6 +72,11 @@ extern "C" u32 Coop_SpHash(void) {
                 continue;
             l += pv = Coop_SpPosV(a);
             key = a->mDeathTableID & 0x7fff;
+        } else if (a->actorID == 9 && ((daYegg_c *)a)->mState == daYegg_STATE_FOLLOW_PLAYER) {
+            /* an egg trailing its Yoshi eases after the player as each console
+               has it (a copy, corrected late): there, not where (L20 4P) */
+            s += pv = 9u * 0x9e3779b1u;
+            key = 0x8000 | a->actorID;
         } else if (!Coop_SpOwnView(a->actorID)) {
             s += pv = Coop_SpPosV(a);
             key = 0x8000 | a->actorID;

@@ -561,10 +561,26 @@ static std::atomic<int> gWatchF0{0}, gWatchF1{100000};
 static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + gPlayers[4] and their mPos
 static FILE *gWatchF[8];
 static void WatchFrame(LabInst &in);
+static std::atomic<int> gWatchAct{-1}; // act=ID: every live object of that actorID, list order ('WTCA' records)
 static void WatchFrame(LabInst &in) {
     LabBox b;
     if (!LabRead(in, b) || b.F < gWatchF0 || b.F > gWatchF1) return;
     u32 node = R32(in, b.actList), hit = 0;
+    if (gWatchAct >= 0) {
+        if (!gWatchF[in.id & 7]) gWatchF[in.id & 7] = fopen((gRun + "/watch_" + std::to_string(in.id) + ".bin").c_str(), "wb");
+        FILE *f = gWatchF[in.id & 7];
+        if (!f) return;
+        for (int guard = 0; InRam(node) && guard < 1200; guard++) {
+            u32 a = R32(in, node + 8);
+            node = R32(in, node + 4);
+            if (InRam(a) && InRam(a + 0x480) && R16(in, a + 0x0c) == (u32)gWatchAct && !Ram(in, a + 0x0f)[0]) {
+                u32 h[4] = {0x41435457u, (u32)b.F, b.vbl, 0x480};
+                fwrite(h, 4, 4, f);
+                fwrite(Ram(in, a), 1, 0x480, f);
+            }
+        }
+        return;
+    }
     for (int guard = 0; InRam(node) && guard < 1200; guard++) {
         u32 a = R32(in, node + 8);
         node = R32(in, node + 4);
@@ -752,7 +768,7 @@ static void Inst_Frame(LabInst &in) {
     double c0 = ThreadCpuMs();
     in.nds->RunFrame();
     HwFrame(in);
-    if (gWatchDid >= 0) WatchFrame(in);
+    if (gWatchDid >= 0 || gWatchAct >= 0) WatchFrame(in);
     in.cpuMs = in.cpuMs * 0.95 + 0.05 * (ThreadCpuMs() - c0);
     in.frameMs = in.frameMs * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
     in.frames++;
@@ -1901,6 +1917,10 @@ int main(int argc, char **argv) {
         if (r.has_param("did")) {
             for (auto &f : gWatchF) if (f) { fclose(f); f = nullptr; }
             gWatchDid = atoi(r.get_param_value("did").c_str());
+        }
+        if (r.has_param("act")) {
+            for (auto &f : gWatchF) if (f) { fclose(f); f = nullptr; }
+            gWatchAct = (int)strtol(r.get_param_value("act").c_str(), nullptr, 0);
         }
         if (r.has_param("hot")) gWatchHot = (u32)strtoul(r.get_param_value("hot").c_str(), nullptr, 0);
         if (r.has_param("ply")) gWatchPly = (u32)strtoul(r.get_param_value("ply").c_str(), nullptr, 0);

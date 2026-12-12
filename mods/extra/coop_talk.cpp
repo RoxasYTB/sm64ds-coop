@@ -107,6 +107,8 @@ static dActor_c *sTkArmAs[4];
 /* Coop_NsFix, every truth with its speeds (tm, step: Coop_NsTakeV's), before
    its hold: 1 = our run of the other player was put in the owner's talk.
    base: the other's closed-box count in the record of frame tf. */
+#define TK_KOOPA 0x117
+extern "C" int Coop_TkMeet(daPly_c *c, u32 st);
 extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base) {
     dActor_c *a;
     Vector3 pos;
@@ -124,6 +126,16 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
         if (!Coop_TkTalking(q))
             sTkArm = 0;
         return 0;
+    }
+    /* Bowser's intro talk, met before he came here (a newcomer: the transfer
+       brought him after its meeting, Coop_TkMeet found none): ours enters it
+       now, still at step 0 (Coop_TkStep then takes his box's step), or the
+       copy stays out of it and his talk's end parts (L36 4P) */
+    if (!Coop_TkTalking(q) && (step & 15) <= 2 && q->mEatingPlayer == 0) {
+        id = ((tm >> 8) & 0x3fu) | (u32)(step >> 4) << 6;
+        a = dActor_c::FindWithActorID(TK_KOOPA, 0);
+        if (a != 0 && (id == 0 || (int)id - 1 == a->mDeathTableID) && Coop_TkMeet(q, st))
+            return 1;
     }
     /* (a talk met mid-way, or its box already up long: not started again here) */
     if (Coop_TkTalking(q) || tf - sTkFreeF > COOP_TK_FRESH || (step & 15) > 2 || q->mEatingPlayer != 0)
@@ -166,7 +178,6 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
    his talk is over (mTalkStep 3: Coop_TkKoopaFree, each frame's start, the
    same frame on every console). His defeat talk starts again from mTalkStep
    0 with his target alone. */
-#define TK_KOOPA 0x117
 extern "C" int Coop_TkMeet(daPly_c *c, u32 st) {
     dActor_c *a;
     Vector3 pos;

@@ -94,8 +94,8 @@ speed (a DS Lite's 67 MHz CPU with its caches), not on a real console.
 - **With 2 players, every level runs at 30 fps** (at least 29.7 fps over a
   full run of all 40 levels, players standing and moving).
 - **With 4 players, 36 of the 40 levels run at 29.3 fps or more.** The
-  largest run below it: Hazy Maze Cave about 25 fps, Wet-Dry World and
-  Jolly Roger Bay about 27, Lethal Lava Land 29.2 (players standing at the
+  largest run below it: Hazy Maze Cave about 26 fps, Wet-Dry World and
+  Jolly Roger Bay about 27, Tick Tock Clock 28 to 29 (players standing at the
   level's start; it varies with what they do). In this game every console
   runs every player and every object of the level, so four players cost
   far more than two. The first test builds of the 4-player code ran these
@@ -146,6 +146,18 @@ speed (a DS Lite's 67 MHz CPU with its caches), not on a real console.
     the newcomer's.
   - An object brought in line over two frames could run one frame half
     old, half new, and stay off for good (Grindel in the pyramid).
+  - **Rolling rocks in Hazy Maze Cave with 3 or 4 players.** When a player
+    joined, the catch-up could write a rock's state into a rock that had
+    already fallen off the level (its memory was free by then), or into
+    another rock on one console only, and one console then had a rock (or
+    the star rock) somewhere else. The catch-up now checks that an object
+    is still in the game before it writes into it or removes it, finds
+    rocks made during the catch-up by their place among the rocks at that
+    moment, and no longer re-sends rocks that every console already made
+    the same way. In the test runs Hazy Maze Cave with 4 players went from
+    a disagreement in about one run in three to none in 13 runs, and the
+    Grindel in the Shifting Sand Land pyramid with 2 players from one in
+    every run to none.
 - **Bowser's opening speech in his three battle arenas.** Bowser starts
   talking on the level's first frame, before the consoles have met, so on
   each console he spoke to that console's own player, and the other players
@@ -154,7 +166,16 @@ speed (a DS Lite's 67 MHz CPU with its caches), not on a real console.
   held for the speech on every console, as in the base game. The player
   Bowser faces reads it, and everyone is let go on the same frame when it
   is closed. This also works for a player who arrives while the speech
-  box is open.
+  box is open, and for a console that gets Bowser from the catch-up only
+  after it met the others (with 4 players its copies of the others stayed
+  out of the speech, and the consoles disagreed about Bowser when it
+  ended, in about one test run in three; none in 6 runs now).
+- **A Yoshi carrying an egg into a level with 3 or 4 players.** The egg
+  trails Yoshi as each console has him (another player's Yoshi is a copy,
+  corrected a little late), so it stood a few steps apart on each console
+  and the consoles' check found them different every 5 seconds, each time
+  bringing the level back in line for nothing. The check now counts an egg
+  that trails its Yoshi without its place.
 - **A crash when Yoshi had an object in its mouth** at the moment the
   catch-up removed that object.
 - **Running out of memory with four players.** In Bob-omb Battlefield and
@@ -172,17 +193,18 @@ speed (a DS Lite's 67 MHz CPU with its caches), not on a real console.
 ## Known issues
 
 - **Not checked on a real DS yet.**
-- **4 players in the largest levels run below 30 fps** (about 25 to 29,
+- **4 players in the largest levels run below 30 fps** (about 26 to 29,
   see Performance).
 - **Rare disagreements between consoles**, found by the test runs: now and
-  then one object (a butterfly, a rolling rock, a Snufit's shot, a Tox Box
-  in the pyramid) ends up different on one console, mostly right after a
-  player joins, dies or leaves the level. The consoles notice it within a
-  few seconds and fix it themselves (the level is brought back in line, as
-  described under Added), so play goes on, but the object can jump once.
-  In the final test runs (every level, several runs) it showed up on a few
-  levels with 4 players, mostly while players died or left, and on one
-  with 2 players (the Tox Box in the Shifting Sand Land pyramid).
+  then one object (a Koopa in Tiny-Huge Island, a Goomba in Tick Tock
+  Clock, a Snufit's shot, a butterfly) ends up different on one console,
+  mostly while players die or leave the level. The consoles notice it
+  within a few seconds and fix it themselves (the level is brought back in
+  line, as described under Added), so play goes on, but the object can
+  jump once. In the final test runs (every level, several runs) it showed
+  up on about six levels with 4 players, and on none with 2 players.
+- **After a repair in a game of 4**, the console brought back in line can
+  take up to about 20 seconds before its next check (no effect on play).
 - **A short pause when someone joins or leaves a game of 3 or 4**: about a
   tenth of a second when a player arrives in a level others are playing,
   about half a second when a guest switches off. A shorter wait could drop

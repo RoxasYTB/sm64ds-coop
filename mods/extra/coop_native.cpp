@@ -5725,10 +5725,16 @@ static int Coop_OtherFar(dActor_c *a);
 static s32 Coop_NearD(dActor_c *a);
 static int Coop_NsOwnEnd(dActor_c *a, int boss);
 static void Coop_FxHide(dActor_c *a, int boss);
+#ifndef COOP_DTH4
+#define COOP_DTH4 10 /* 3-4 players: the drawing's reach, in 16ths of retail's (16: retail's) */
+#endif
+#ifndef COOP_LTH4
+#define COOP_LTH4 10 /* 3-4 players: the logic view's reach, in 16ths of retail's (16: retail's) */
+#endif
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 extern "C" int Coop_NsCull(dActor_c *a) {
     u32 cam = 0, logic = 0, id = a->actorID;
-    s32 thresh, lth, d, me = 0x7fffffff;
+    s32 thresh, lth, far, d, me = 0x7fffffff;
     int own, boss = 0;
     data_0209b458 = 0; /* (BeforeBehavior's: ClosestPlayer's answer, fresh) */
     if (!COOP_HOT.ownOk)
@@ -5764,9 +5770,21 @@ extern "C" int Coop_NsCull(dActor_c *a) {
     if (own && Coop_NsOwnRun(a))
         return 2;
     thresh = lth = a->mClipDistance; /* (the logic's: the same on both consoles) */
+    far = a->mFarDistance;
+#if COOP_LTH4 < 16
+    if (sFour && sNs.nm >= 2 && id != 0xbf) { /* 3-4 players in the session (the plan's members, the same on
+                                                 every member: not gPlayers[2], a hidden puppet on some): the logic's view nearer (COOP_LTH4/16) */
+        lth = lth * COOP_LTH4 >> 4;
+        far = far * COOP_LTH4 >> 4;
+    }
+#endif
 
     if (data_0209f274)
         thresh <<= 1; /* this console's cannon view: its camera only */
+#if COOP_DTH4 < 16
+    else if (sFour && sNs.nm >= 2 && id != 0xbf) /* 3-4 players: drawn nearer (COOP_DTH4/16 of retail's reach) */
+        thresh = thresh * COOP_DTH4 >> 4;
+#endif
     /* the camera's view (drawing only); the other player is drawn in any room
        (retail hides whatever stands in a room not shown: one room, ours) */
     if (a->mAreaId >= 0 && !IsAreaShowing(a->mAreaId) && !(own && Coop_WithOther(a))) {
@@ -5797,10 +5815,10 @@ extern "C" int Coop_NsCull(dActor_c *a) {
     if (own)
         boss = Coop_IsBoss(id);
     if (a->mFlags & 0x10003) {
-        d = (id != 0xbf && !boss) ? Coop_ViewR(a, &me, a->mFarDistance < lth ? a->mFarDistance : lth) : Coop_NearD(a);
+        d = (id != 0xbf && !boss) ? Coop_ViewR(a, &me, far < lth ? far : lth) : Coop_NearD(a);
         if (d > lth)
             logic = 0x18;
-        else if (d > a->mFarDistance)
+        else if (d > far)
             logic = 0x10;
         if (COOP_HOT.pre)
             logic = a->mFlags & 0x38; /* (Coop_ViewFrame) */

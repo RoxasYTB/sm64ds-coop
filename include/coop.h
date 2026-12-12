@@ -19,7 +19,7 @@ extern "C" {
    children (MP: 330 + 4 (P + 38) + n (112 + 4 (C + 32)) <= 5600 us,
    src/engine/wm/WM_Standard.c; and the runtime's 0x4c0 receive buffer). The
    2-player mode keeps the v1.1 link byte for byte. */
-#define COOP_GGID4_LO    0x64D2
+#define COOP_GGID4_LO    0x64D3 /* D3: v1.3, the 3-4 player reach (a v1.2 game of 4 never pairs) */
 #define COOP_P4          512   /* parent packet */
 #define COOP_C4          180   /* child packet */
 #define COOP_PKT4_CHILD  0xC2

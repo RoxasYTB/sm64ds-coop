@@ -758,3 +758,84 @@ extern "C" int Coop_MyLobbyChar(void) {
         return -1;
     return Coop_SavedCharOf(f, rt->localAid);
 }
+
+/* ---- the link taken down for good (issue #8, log 255) ----
+   Coop_Stop (mods/unit0203d7b8.cpp, its body here) called WM_End, which only
+   works from IDLE: from MP (parent or child) it failed and the radio stayed
+   up, the library initialized. A Save & Quit to the title kept the co-op
+   active too (nothing stopped it), so the next HOST or JOIN skipped its
+   reset, the title faded out with no scene to go to (a white screen), or its
+   WM_Initialize failed (WM_Init: ILLEGAL_STATE) and waited for good. Now:
+   WM_Reset (any state to IDLE), then WM_End (IDLE to READY; on success
+   WmReceiveFifo calls WM_Finish), from their callbacks (PXI interrupt). The
+   others see us silent: the guests of a host that left get "Host
+   disconnected", the host of a guest that left plays on. */
+static volatile u8 sWmDown; /* 1: WM_Reset sent, 2: WM_End sent, 0: done */
+static void Coop_DownEnd(void *arg) { /* (WM callback) WM_Finish follows */
+    (void)arg;
+    sWmDown = 0;
+}
+static void Coop_DownReset(void *arg) { /* (WM callback) */
+    (void)arg;
+    sWmDown = 2;
+    if (WM_End(Coop_DownEnd) != WM_ERRCODE_OPERATING)
+        sWmDown = 0;
+}
+static void Coop_WmDown(void) {
+    (void)WM_SetPortCallback(COOP_PORT, 0, 0);
+    sWmDown = 1;
+    if (WM_Reset(Coop_DownReset) == WM_ERRCODE_OPERATING)
+        return;
+    sWmDown = 2; /* (already IDLE, or not initialized at all) */
+    if (WM_End(Coop_DownEnd) != WM_ERRCODE_OPERATING)
+        sWmDown = 0;
+}
+extern "C" u8 gCoopStopped; /* (coop_native.cpp: the next title clears the rest) */
+/* (Coop_Stop) */
+extern "C" void Coop_StopX(void) {
+    CoopRuntime *rt = COOP_RT;
+    if (rt == 0 || !rt->active)
+        return;
+    gCoopStopped = 1;
+    rt->active = 0;
+    rt->isHost = 0;
+    rt->connectedMask = 0;
+    rt->saveSelectGreen = 0;
+    rt->wmState = COOP_WM_IDLE;
+    Coop_WmDown();
+}
+/* 1 while the radio is still going down; waits up to `ms` for it (the WM
+   callbacks come from the PXI interrupt, so they run meanwhile) */
+extern "C" int Coop_WmDownWait(int ms) {
+    u32 t0 = (u32)OS_GetTick();
+    while (sWmDown != 0 && (u32)OS_GetTick() - t0 < (u32)ms * 33514u / 64u)
+        ;
+    return sWmDown != 0;
+}
+/* this file's link state as at boot (a new HOST or JOIN after a quit) */
+extern "C" void Coop_FourReset(void) {
+    int i;
+    MI_CpuClear8(sRx4, sizeof(sRx4));
+    sSlOut = sSlAid = 0;
+    MI_CpuClear8(&sPlan4, sizeof(sPlan4));
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+#if COOP_STATS
+        sAckTk[i] = 0;
+#endif
+        sAge4[i] = sDead4[i] = sDeadSess[i] = sDeadEp[i] = 0;
+        sWxRLen[i] = sWxRNew[i] = 0;
+        sWxRAge[i] = 0xff;
+    }
+    sSelfMag = sSelfSess = sSelfEp = 0;
+#if COOP_DEBUG
+    sAgeMax4 = 0;
+    sAgeTk4 = 0;
+#endif
+    MI_CpuClear8(sFlTab, sizeof(sFlTab));
+    MI_CpuClear8(sFlHas, sizeof(sFlHas));
+    sFlMine = sFlRel = 0;
+    sFlQw = sFlQr = 0;
+    sWmEvW = sWmEvR = 0;
+    sSeq4 = 0;
+    sWxSeq = 0;
+}

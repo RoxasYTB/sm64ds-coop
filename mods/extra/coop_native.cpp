@@ -1987,6 +1987,7 @@ static u32 Coop_WxSize(const dActor_c *a) {
     s = *(const u32 *)(p - 12);
     return s > 0x1400 ? 0x1400 : s & ~3u;
 }
+extern "C" char _ZTV10dBgW_KcMbg[]; /* (mods/wbt_context.cpp Coop_IsBg: a dBgActor_c's vtable at +0x124) */
 /* 0: never (the camera's view of it, per console; a coin's spin), 1: always
    (dActor_c's plain values), 2: unless it looks like a pointer on either
    console (a uniqueID: the newcomer's number) */
@@ -1998,6 +1999,11 @@ static inline int Coop_WxKind(const dActor_c *a, u32 off) {
         return 0;
     if (off < 0xd0 && !(off >= 0xc8 && off < 0xcc))
         return 1;
+    if (off >= 0x128 && off < 0x13c && *(const u32 *)((const u8 *)a + 0x124) == (u32)_ZTV10dBgW_KcMbg)
+        return 0; /* a dBgActor_c's mesh collider (+0x124) registration: owner, its uniqueID,
+                     clip, slotIdx (+0x138, its gActiveMeshColliders entry): each console's own
+                     table (a copied slot index cleared another object's entry or left an
+                     enabled-looking collider out of the table: walked through, issue #6b) */
     if (a->actorID == 0xf8 && ((off >= 0x3cc && off < 0x478) || (off >= 0x6f8 && off < 0x708)))
         return 1; /* the Wiggler's segments (positions, scales, s16 angles, spacings, timers): plain,
                      an angle pair can look like a heap pointer (0x02yyxxxx) and stay ours (L26) */
@@ -5113,6 +5119,14 @@ static void Coop_NsSpawn(CoopNsMem *pm) {
         q->mSpeed.x = q->mSpeed.y = q->mSpeed.z = 0;
         q->mFlags &= ~0x38;
         q->mAreaId = me->mAreaId;
+        if ((q->param1 & 3) != (pm->sch & 3u)) {
+            /* (issue #6a) the form its owner wears now: hidden since, it kept the
+               cap form it had (its owner lost it, a death), the real character's
+               animations played through that model. A fresh copy gets it at its
+               Spawn (sch); here the cap change, quiet (log 257) */
+            Coop_Log(257, sNs.F, q->param1 & 3, pm->sch & 3);
+            q->SetNewHatCharacter(pm->sch & 3u, 0, 1);
+        }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
         const CoopLsIn *r = &pm->in[COOP_LS_MEET & 31];
         u32 real = (r->touch & 0x20) ? (u32)((r->touch >> 3) & 3) : (u32)(pm->sch & 3);
@@ -5720,6 +5734,7 @@ static void Coop_HotOwn(void) { /* (out of ITCM: once) */
 }
 static void Coop_NsPre(dActor_c *a);
 static int Coop_NsOwnRun(dActor_c *a);
+static void Coop_MipPre(dActor_c *a);
 static u32 Coop_OtherCam(dActor_c *a);
 static int Coop_OtherFar(dActor_c *a);
 static s32 Coop_NearD(dActor_c *a);
@@ -5847,6 +5862,100 @@ extern "C" int Coop_NsCull(dActor_c *a) {
     return 3;
 }
 #pragma section ITCM end
+/* ---- the key rabbit and its key in a session (issues #3, #4, log 254) ----
+   Retail binds both to ClosestPlayer(), right with one player only: the
+   rabbit a Yoshi swallows talks to (and freezes, mStateFlags 0x800) its
+   nearest player, not the eater (d_a_mip.cpp Behavior, mTalkingPlayer); its
+   key flies to the nearest player 10 frames after the spit (StateLoose) and
+   unfreezes only that one (FinishConversation). With another player closer,
+   that one took the key and the catcher stayed frozen for good (#3); and a
+   rabbit swallowed again after its key was taken froze its eater while the
+   second key flew to the first player (#4). Here, the same on every console
+   (lockstep state only): the eater talks, the key goes to the rabbit's
+   talker (the catcher), and a catcher still frozen once the rabbit is free
+   and no key of it is left is let go. (out of ITCM) */
+#include "daMip_c.h"
+#include "daObj_Mip_Key_c.h"
+extern MipKeyState data_ov085_0213071c; /* the key loose (StateLoose) */
+extern "C" char data_ov085_021306bc[]; /* the rabbit released (its MipStatePair) */
+static daPly_c *sMipCatcher;
+static u32 sMipUid;
+static int Coop_MipIsPlayer(daPly_c *p) {
+    int i;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++)
+        if (p != 0 && gPlayers[i] == p)
+            return 1;
+    return 0;
+}
+/* ---- a player left in a Yoshi's mouth (issue #7, log 256) ----
+   St_InYoshiMouth step 0 waits for its eater's swallow (HideInYoshiMouth at
+   St_YoshiPower frame 0xa) with no timeout; step 1 already spits it out when
+   the eater's mouth holds something else. In a session each console decides
+   a lick on its own: a Yoshi copy licking our player here while its owner
+   missed is set back by the owner's truth (its St_YoshiPower cleanup empties
+   the mouth, no spit), and the player stayed in the mouth for good: frozen,
+   no collision, only the level's exit worked. Here (steps 0 and 1): an eater
+   whose mouth does not hold it spits it out, as step 1 does. */
+extern daPly_c::State data_ov002_02110064; /* St_InYoshiMouth */
+static void Coop_MouthFree(daPly_c *p) {
+    daPly_c *e;
+    if ((u32)p->mState != (u32)&data_ov002_02110064 || p->mStateStep > 1)
+        return;
+    e = p->mEatingPlayer;
+    if (e != 0 && e->mObjInMouth == (dActor_c *)p)
+        return;
+    Coop_Log(256, sNs.F, p->mPlayerNo, e != 0 ? 1 : 0);
+    p->mFlags &= ~0x20000u;
+    if (e != 0 && p->BeSpitOut())
+        return;
+    p->mEatingPlayer = 0;
+    p->ChangeState(data_ov002_0211013c); /* (St_Walk: its cleanup gives the collision back) */
+}
+static void Coop_MipPre(dActor_c *a) {
+    if (a->actorID == 0xbf) {
+        Coop_MouthFree((daPly_c *)a);
+        return;
+    }
+    if (a->actorID == 187) { /* MIP: out when the records say, not this console's talk */
+        daMip_c *m = (daMip_c *)a;
+        sNs.keyKeep = gSaveBlock.file.flags2;
+        COOP_HOT.keySet = 1;
+        gSaveBlock.file.flags2 = (gSaveBlock.file.flags2 & ~0x20000u) | (sNs.keyOn ? 0x20000u : 0);
+        if ((a->mFlags & 0x40000) && m->mTalkState == 0 && Coop_MipIsPlayer(a->mEatingPlayer) &&
+            m->mTalkingPlayer != a->mEatingPlayer) {
+            m->mTalkingPlayer = a->mEatingPlayer; /* in a Yoshi's mouth: the eater talks */
+            Coop_Log(254, sNs.F, 1, (int)(a->uniqueID & 0xffffff));
+        }
+        if (m->mTalkingPlayer != 0) {
+            sMipCatcher = m->mTalkingPlayer;
+            sMipUid = a->uniqueID;
+        } else if (sMipCatcher != 0 && sMipUid == a->uniqueID && (u32)m->mState == (u32)data_ov085_021306bc &&
+                   !(a->mFlags & 0x40000)) {
+            dActor_c *k = 0;
+            while ((k = dActor_c::FindWithActorID(229, k)) != 0)
+                if (((daObj_Mip_Key_c *)k)->unk_190 == (s32)sMipUid)
+                    break;
+            if (k == 0) { /* free, no key of it left: its catcher's freeze ends (FinishConversation's) */
+                if (Coop_MipIsPlayer(sMipCatcher) && (sMipCatcher->mStateFlags & 0x800) &&
+                    sMipCatcher->GetTalkState() == -1) {
+                    sMipCatcher->mStateFlags &= ~0x800;
+                    Coop_Log(254, sNs.F, 3, (int)(a->uniqueID & 0xffffff));
+                }
+                sMipCatcher = 0;
+            }
+        }
+        return;
+    }
+    { /* OBJ_MIP_KEY loose: to the rabbit's catcher (StateLoose reads ClosestPlayer) */
+        daObj_Mip_Key_c *k = (daObj_Mip_Key_c *)a;
+        if (k->mState == &data_ov085_0213071c && sMipCatcher != 0 && k->unk_190 == (s32)sMipUid &&
+            Coop_MipIsPlayer(sMipCatcher)) {
+            data_0209b458 = sMipCatcher;
+            if (k->mStateTimer == 1)
+                Coop_Log(254, sNs.F, 2, (int)(a->uniqueID & 0xffffff));
+        }
+    }
+}
 /* Coop_NsCull's cases for its own actor IDs (sNsOwn), in its order. */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static void Coop_NsPre(dActor_c *a) {
@@ -5870,11 +5979,8 @@ static int Coop_NsOwnRun(dActor_c *a) {
     daPly_c *q1 = gPlayers[1];
     if (q1 == 0)
         q1 = gPlayers[2] != 0 ? gPlayers[2] : gPlayers[3]; /* (any other player: the talks find which) */
-    if (a->actorID == 187) { /* MIP (the key rabbit): out when the records say, not this console's talk */
-        sNs.keyKeep = gSaveBlock.file.flags2;
-        COOP_HOT.keySet = 1;
-        gSaveBlock.file.flags2 = (gSaveBlock.file.flags2 & ~0x20000u) | (sNs.keyOn ? 0x20000u : 0);
-    }
+    if (a->actorID == 187 || a->actorID == 229 || a->actorID == 0xbf) /* MIP (the key rabbit), OBJ_MIP_KEY, players (Coop_MipPre) */
+        Coop_MipPre(a);
     if (a->actorID == 0xb2 && Coop_StarOther((daStar_c *)a)) /* ACTOR_STAR */
         return 1;
     if (a == (dActor_c *)(void *)gPlayers[0])
@@ -6226,7 +6332,47 @@ extern "C" void Coop_SetSaveSelectGreen(int enabled);
 static int Coop_MenuNoSolo(int result); /* (the end of this file) */
 extern "C" void Coop_FourMenu(void); /* (coop_four.cpp) */
 extern "C" int Coop_MyLobbyChar(void);
+/* ---- back at the title (issue #8, log 255) ----
+   A Save & Quit (or a game over) comes back to the title with the co-op
+   still active, the link up and the lobby flags set: the next HOST or JOIN
+   skipped its reset and the title faded out to a white screen. At each new
+   title (not the "YOU ARE" pass through it, autoStart): the link down for
+   good (Coop_StopX) and the runtime and link state as at boot, once the
+   radio is down (before any HOST / JOIN result is used). */
+extern "C" void Coop_StopX(void);
+extern "C" int Coop_WmDownWait(int ms);
+extern "C" void Coop_FourReset(void);
+extern "C++" fBase_c *gCurrentScene;
+static u32 sTitleUid;
+static u8 sTitleClear;
+static void Coop_JoinForget(void); /* (below, by sJoinScene) */
+extern "C" u8 gCoopStopped;
+u8 gCoopStopped; /* Coop_StopX ran (practice alone, a lost link, the lobby left): the next title clears */
+static void Coop_TitleQuit(int result) {
+    CoopRuntime *rt = (CoopRuntime *)data_020a0f7c;
+    if (gCurrentScene != 0 && gCurrentScene->uniqueID != sTitleUid) { /* a new title */
+        sTitleUid = gCurrentScene->uniqueID;
+        if (rt != 0 && rt->active && rt->autoStart == 0) {
+            Coop_Log(255, 1, rt->isHost * 16 + rt->connectedMask, rt->wmState);
+            Coop_StopX();
+        }
+        if (gCoopStopped)
+            sTitleClear = 1;
+    }
+    if (!sTitleClear)
+        return;
+    if (Coop_WmDownWait(((u32)(result - 3) <= 2 || result == 7) ? 500 : 0))
+        return; /* (the radio not down yet: the next frame) */
+    sTitleClear = 0;
+    gCoopStopped = 0;
+    if (rt != 0)
+        MI_CpuClear8(rt, sizeof(CoopRuntime)); /* (as Coop_EnsureRt makes it) */
+    Coop_FourReset();
+    Coop_JoinForget();
+    Coop_Log(255, 2, 0, 0);
+}
 int Coop_MenuHook(int result) {
+    Coop_TitleQuit(result);
     result = Coop_MenuNoSolo(result);
     if (Coop_IsSaveSelectGreen())
         Coop_FourMenu(); /* R held on the save file: the 4-player mode (coop_four.cpp) */
@@ -8742,6 +8888,7 @@ extern "C" MBUserInfo data_020a10fc[4];
 extern dScEntry_c::StepSet data_ov075_0211d888; /* recruit ("Touch to start") */
 #define COOP_JOIN_HOLD 30
 static dScEntry_c *sJoinScene;
+static void Coop_JoinForget(void) { sJoinScene = 0; } /* (a quit: the next lobby is new, wherever it is) */
 static u8 sJoinT, sJoinOk, sStartGate;
 static u16 sJoinWait; /* host: frames the guest is linked (a fallback: 10 s) */
 static u8 sJoinTa[COOP_MAX_PLAYERS], sJoinOka[COOP_MAX_PLAYERS]; /* host: each guest's (by aid) */
@@ -9007,9 +9154,48 @@ extern "C" void Coop_AfterBehavior(fBase_c *b, u32 vfSuccess) {
 /* Coop_Tick from the player's and the HUD's updates: under a session the
    lockstep step sends (Coop_NsStep); a second send queued after it made the
    next frame's fresh input wait behind a stale copy. */
+/* ---- the link lost (issue #8, log 255 3) ----
+   With no other console linked, dMeter_c's Coop_LobbyStep holds the game
+   under message 711 (host: "Partner disconnected") or 712 (guest: "Host
+   disconnected") until packets flow again. It said "Restart your DS": a dead
+   end when the other had quit (Save & Quit). Now A, pressed at least 1.5 s
+   into the box, closes it: the host plays on alone (the link down, a plain
+   adventure from here, as "practice alone"); a guest goes back to the title
+   (its progress is the host's file), where HOST and JOIN work again. */
+extern "C" u8 data_0209d660, data_0209d670; /* a message up; its close request */
+extern "C" s16 gCurrentMsgId;
+extern "C" void Coop_StopX(void);
+extern "C" int Coop_PeerLinked(void);
+static u16 sLostN;
+static u8 sLostA;
+static void Coop_LinkLost(void) {
+    u16 k;
+    if (data_0209d660 == 0 || (gCurrentMsgId != COOP_MSG_HOST && gCurrentMsgId != COOP_MSG_GUEST) ||
+        Coop_PeerLinked()) {
+        sLostN = 0;
+        sLostA = 1;
+        return;
+    }
+    if (sLostN < 0xffff)
+        sLostN++; /* (two calls a frame: the player's and the HUD's updates) */
+    k = PAD_Read();
+    if (!(k & PAD_BUTTON_A)) {
+        sLostA = 0;
+        return;
+    }
+    if (sLostA || sLostN < 180)
+        return; /* (A held from before the box, or the box just up) */
+    sLostA = 1;
+    Coop_Log(255, 3, gCurrentMsgId, 0);
+    data_0209d670 = 1; /* the box closes (UpdateWindow: the actors run again) */
+    Coop_StopX();
+    if (gCurrentMsgId == COOP_MSG_GUEST)
+        dScene_c::StartSceneFade(1, 0, 0); /* to the title, as Save & Quit */
+}
 void Coop_TickOutside(void) {
     if (!Coop_NativeRunning())
         Coop_Tick();
+    Coop_LinkLost();
 }
 #if !COOP_PERF /* (the diagnostic build's timers: no room) */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */

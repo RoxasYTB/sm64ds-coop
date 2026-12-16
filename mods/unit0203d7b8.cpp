@@ -1646,16 +1646,11 @@ void Coop_StartJoin(void) {
     Coop_ResetState(0);
 }
 
-void Coop_Stop(void) {
-    CoopRuntime *rt = Coop_GetRt();
-    if (rt == 0 || !rt->active)
-        return;
-    rt->active = 0;
-    rt->isHost = 0;
-    rt->connectedMask = 0;
-    rt->saveSelectGreen = 0;
-    rt->wmState = COOP_WM_IDLE;
-    WM_End(0);
+/* the body is Coop_StopX (mods/extra/coop_four.cpp): the same, and the radio
+   taken down from any state (WM_End alone fails out of IDLE, issue #8) */
+extern "C" void Coop_StopX(void);
+asm void Coop_Stop(void) {
+    b Coop_StopX
 }
 
 void Coop_Stop(void);

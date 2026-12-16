@@ -1,10 +1,11 @@
-# ROM files emptied at build time (VS mode only: never read by the adventure
-# or the co-op). Paths under extracted/dsd/files. Never deleted or renamed:
-# ov000 resolves every path at boot and file ids must not move. A .narc
-# becomes an empty archive, anything else 0 bytes.
-# Not the for_vs_*.bmd pictures: the rec room (playroom, level 0x32) loads
-# them, and SharedFilePtr::Load calls OS_Terminate on a file of 8 bytes or
-# less (issue #1, black screen at the rec room door).
-ARCHIVE/vs1.narc
-ARCHIVE/vs2.narc
-ARCHIVE/vs4.narc
+# ROM files emptied at build time. Paths under extracted/dsd/files. Never
+# deleted or renamed: ov000 resolves every path at boot and file ids must not
+# move. A .narc becomes an empty archive, anything else 0 bytes.
+# EMPTY on purpose: no file of the ROM is VS-mode only.
+# - the for_vs_*.bmd pictures: the rec room (playroom, level 50) loads them,
+#   and SharedFilePtr::Load calls OS_Terminate on a file of 8 bytes or less
+#   (issue #1, black screen at the rec room door);
+# - ARCHIVE/vs1.narc (vs_main, level 51), vs2.narc (vs_island, level 43) and
+#   vs4.narc (vs_cross, level 42): the adventure's secret courses use these
+#   stages too (issue #2, white screen when entering Sunshine Isles).
+# The ROM fits 16 MiB with them (used 0xf8xxxx of 0x1000000).

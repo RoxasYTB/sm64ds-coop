@@ -17,6 +17,12 @@ import time
 
 from elftools.elf.elffile import ELFFile
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import elf_fast  # noqa: E402  (pyelftools, same results, struct-based)
+
+if os.environ.get("COOP_ELF_FAST", "1") == "1":
+    elf_fast.install()
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 BUILD = REPO / "build"
 DSD = REPO / "tools" / "bin" / "dsd.exe"
@@ -157,10 +163,37 @@ def check_itcm_obj(obj_path: pathlib.Path):
 _T0 = time.time()
 
 
+def start(cmd, what):
+    """run() in the background: finish(start(...)) == run(...). Output goes to
+    temporary files (a full pipe would stall a job nobody reads yet)."""
+    import tempfile
+    print(f"      [{time.time() - _T0:6.1f}s] {what}", flush=True)
+    env = dict(os.environ, LM_LICENSE_FILE=str(MW / "license.dat"))
+    out, err = tempfile.TemporaryFile("w+"), tempfile.TemporaryFile("w+")
+    p = subprocess.Popen(cmd, cwd=REPO, env=env, stdout=out, stderr=err, text=True)
+    p.coop_out = (out, err)
+    return what, p
+
+
+def finish(job):
+    what, p = job
+    p.wait()
+    texts = []
+    for f in p.coop_out:
+        f.seek(0)
+        texts.append(f.read())
+        f.close()
+    return _checked(subprocess.CompletedProcess(p.args, p.returncode, *texts), what)
+
+
 def run(cmd, what):
     print(f"      [{time.time() - _T0:6.1f}s] {what}", flush=True)
     env = dict(os.environ, LM_LICENSE_FILE=str(MW / "license.dat"))
     r = subprocess.run(cmd, cwd=REPO, env=env, capture_output=True, text=True)
+    return _checked(r, what)
+
+
+def _checked(r, what):
     if r.returncode != 0:
         print(f"!! {what} failed (exit {r.returncode})")
         if r.stdout:
@@ -244,6 +277,7 @@ def main():
     (BUILD / "mods" / "extra").mkdir(parents=True, exist_ok=True)
 
     print(f"[1/4] Checking {len(mod_srcs)} mod source(s)...")
+    todo = []
     for src in mod_srcs:
         obj = BUILD / "mods" / src.relative_to(REPO / "mods").with_suffix(".o")
         need = force or not obj.is_file()
@@ -253,8 +287,18 @@ def main():
                 need = True
         if need:
             print(f"      compiling {src.relative_to(REPO)}...")
-            run([*launcher(), str(CC), *CFLAGS, "-i", str(INCLUDE), "-c", str(src), "-o", str(obj)],
-                f"mwccarm {src.name}")
+            todo.append((src, obj))
+    # COOP_JOBS (default 3) compiles at once; each object is the same as alone
+    jobs, n = [], max(1, int(os.environ.get("COOP_JOBS", "3")))
+    for src, obj in todo:
+        while sum(p.poll() is None for _, p in jobs) >= n:
+            time.sleep(0.02)
+        jobs.append(start([*launcher(), str(CC), *CFLAGS, "-i", str(INCLUDE), "-c", str(src), "-o", str(obj)],
+                          f"mwccarm {src.name}"))
+    for job in jobs:  # (failures reported in source order, as before)
+        finish(job)
+    for src in mod_srcs:
+        obj = BUILD / "mods" / src.relative_to(REPO / "mods").with_suffix(".o")
         if strip_dup_rtti(obj):
             print(f"      stripped duplicate ancestor RTTI in {obj.name}")
         if route_named_sections(obj):
@@ -321,6 +365,8 @@ def main():
     if RELOC:
         fix_boot_words()
 
+    stage_rom_files()
+
     print("[4/4] dsd rom build...")
     run([str(DSD), "rom", "build", "--config", str(BUILD / "build" / "rom_config.yaml"),
          "--rom", str(ROM_OUT)], "dsd rom build")
@@ -341,8 +387,8 @@ ITCM_END = 0x02000000
 ITCM_SLACK = 0x200  # OSi_ExceptionHandler's stack grows down from 0x02000000
 ITCM_OBJS = (
     # small math, called by most actors every frame
-    "Vec3_Dist.o", "Vec3_HorzLen.o", "Vec3_HorzDist.o", "Vec3_HorzAngle.o", "Vec3_VertAngle.o",
-    "Vec3_Sub.o", "Vec3_Add.o", "Vec3_RotateYAndTranslate.o", "cstd_sqrt.o", "cstd_atan2.o",
+    "Vec3_Dist.o", "Vec3_HorzDist.o",
+    "Vec3_Sub.o", "Vec3_RotateYAndTranslate.o", "cstd_sqrt.o",
     "IRQ3.o",
     # per-actor view test (BeforeBehavior/Coop_NsCull, shadows) and matrices
     "d_clipper.o", "FX_mtx43.o",
@@ -350,15 +396,30 @@ ITCM_OBJS = (
     # turn, model matrices, FX_Div & co: atan2 above calls FX_Div), the per-bone
     # matrix loads of the model draw, the BCA channel sampling (every bone of every
     # animated model, at Behavior and again at Render)
-    "ApproachAngle.o", "Matrix4x3.o", "FX_cp.o",
-    "GX_g3imm.o", "GX_SendFifo48B.o", "func_020458a8.o", "func_0204547c.o",
+    "FX_cp.o",
+    "GX_g3imm.o", "GX_SendFifo48B.o", "func_0204547c.o",
+    # (2026-12-10: ApproachAngle, Matrix4x3, atan2, OS_Message and the small Vec3/angle
+    # helpers went back to main RAM: least I-cache misses per byte in a 4P session; their
+    # room went to the moving-mesh collision, the ground-probe memo, shadows, bones)
+    # in the room the soft-float eviction gives (ITCM_EVICT): the static objects with the
+    # most I-cache misses per byte in a 4-player session (lab LAB_CACHE profile, line
+    # fills by code word): collision checkers, the memory copies, small helpers
+    "d_bg_ch.o", "d_bg_ch_lin.o", "d_m3d_g_sph.o", "d_bg_ch_gnd.o", "DecIfAbove0_Byte.o",
+    "DecIfAbove0_Short.o", "GetLevelPart.o", "SublevelToLevel.o", "CP_Context.o",
+    "MI_Memory.o", "CP15.o",
 )
 # Retail ITCM objects sent to main RAM (final link only; the reference link keeps
 # them in place): the soft-double routines, called by printf's %f (float2str,
 # __num2dec, frexp, ldexp) and nothing per frame; no overlay calls them. Everything
 # after them in ITCM moves down: fix_boot_words patches _start's raw IRQ handler
 # address and CARDi_IsInTcm's ITCM start (&func_01ff8000, _dadd's alias).
-ITCM_EVICT = ("_dadd.o", "_ll_ufrom_d.o", "_dmul.o", "_dsub.o")
+ITCM_EVICT = ("_dadd.o", "_ll_ufrom_d.o", "_dmul.o", "_dsub.o",
+              # the soft-float / 64-bit division runtime and the soft-double blob: cold in
+              # every level (lab LAB_CACHE profile: < 0.01 % of the DS's time together),
+              # their 6.9 KB of ITCM is worth more to the per-actor code (ITCM_OBJS)
+              "_fadd.o", "func_01ff97d8.o", "_ffix.o", "_ffltu.o", "_fflt.o", "_fsub.o",
+              "_ll_udiv.o", "_ull_mod.o", "_ll_sdiv.o", "_u32_div_f.o", "_fp_init.o")
+              # (_s32_div_f.o stays: __aeabi_idiv, hot; heat tools miss it under that alias)
 _PIN_BACK = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. - 0x[0-9a-fA-F]+;$")
 _PIN_FWD = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. \+ 0x[0-9a-fA-F]+;$")
 
@@ -415,9 +476,137 @@ def itcm_final(lcf_text):
     return t
 
 
-def extra_objects():
-    """mods/extra/*.o: new code with no retail slot (native sync...)."""
-    return sorted((BUILD / "mods" / "extra").glob("*.o"))
+def stage_rom_files():
+    """config/coop-rom-blank.txt: the ROM's files tree as hard links, with those
+    files emptied (a NARC: an empty archive), and rom_config.yaml pointed at it."""
+    import pathlib, shutil, struct
+    root = pathlib.Path(__file__).resolve().parent.parent
+    lst = root / "config" / "coop-rom-blank.txt"
+    if not lst.is_file():
+        return
+    names = [l.split("#", 1)[0].strip() for l in lst.read_text(encoding="utf-8").splitlines()]
+    names = [n for n in names if n]
+    src = root / "extracted" / "dsd" / "files"
+    dst = BUILD / "romfiles"
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, copy_function=os.link)
+    # (no files; the name table: the root directory, its empty listing)
+    narc = (b"NARC" + struct.pack("<HHIHH", 0xFFFE, 0x0100, 16 + 12 + 20 + 8, 16, 3)
+            + b"BTAF" + struct.pack("<IHH", 12, 0, 0)
+            + b"BTNF" + struct.pack("<IIHH", 20, 8, 0, 1) + b"\0\0\0\0"
+            + b"GMIF" + struct.pack("<I", 8))
+    assert len(narc) == 56
+    freed = 0
+    for n in names:
+        f = dst / n
+        if not f.is_file():
+            sys.exit(f"!! rom blank: {n} not in the ROM's files")
+        freed += f.stat().st_size
+        f.unlink()  # (a hard link: the extracted original stays)
+        f.write_bytes(narc if n.lower().endswith(".narc") else b"")
+    cfg = BUILD / "build" / "rom_config.yaml"
+    t = cfg.read_text(encoding="utf-8")
+    t2 = _re_mod.sub(r"^files_dir: .*$", "files_dir: ../romfiles", t, count=1, flags=_re_mod.M)
+    assert t2 != t or "files_dir: ../romfiles" in t, "rom_config.yaml: files_dir"
+    cfg.write_text(t2, encoding="utf-8")
+    print(f"      rom: {len(names)} file(s) emptied ({freed:,} bytes)")
+
+
+def drop_config():
+    """config/coop-drop.txt: (objects to leave out, objects whose trailing hole goes)."""
+    import pathlib
+    f = pathlib.Path(__file__).resolve().parent.parent / "config" / "coop-drop.txt"
+    objs, holes = set(), set()
+    if f.is_file():
+        for l in f.read_text(encoding="utf-8").splitlines():
+            l = l.split("#", 1)[0].strip()
+            if l.startswith("hole "):
+                holes.add(l[5:].strip())
+            elif l and not l.startswith("final "):
+                objs.add(l)
+    return objs, holes
+
+
+def final_only():
+    """config/coop-drop.txt `final X.o`: a mods/extra object of the final link
+    only (it stands in for dropped retail code under the same names, which the
+    reference links still hold)."""
+    import pathlib
+    f = pathlib.Path(__file__).resolve().parent.parent / "config" / "coop-drop.txt"
+    out = set()
+    if f.is_file():
+        for l in f.read_text(encoding="utf-8").splitlines():
+            l = l.split("#", 1)[0].split()
+            if len(l) == 2 and l[0] == "final":
+                out.add(l[1])
+    return out
+
+
+
+def drop_final(lcf_text):
+    """Final link only: the dropped objects' sections (with the backward pins
+    after each: their own labels) and the holes' forward pins + reservation."""
+    import re as _re
+    objs, holes = drop_config()
+    if not objs and not holes:
+        return lcf_text
+    lines = lcf_text.split("\n")
+    out, i, n_sec, n_hole, freed = [], 0, 0, 0, 0
+    sec_re = _re.compile(r"^        ([\w.$@-]+\.o)\((\.[\w.]+)\)$")
+    res_re = _re.compile(r"^        \. = \. \+ (0x[0-9a-fA-F]+|\d+);$")
+    while i < len(lines):
+        l = lines[i]
+        m = sec_re.match(l)
+        if m and m[1] in objs:
+            i += 1
+            while i < len(lines) and _PIN_BACK.match(lines[i]):
+                i += 1
+            if i < len(lines) and _PIN_FWD.match(lines[i]):
+                sys.exit(f"!! drop: {m[1]}({m[2]}) is followed by a forward pin ({lines[i].strip()})")
+            n_sec += 1
+            continue
+        out.append(l)
+        i += 1
+        if m and m[1] in holes and m[2] == ".text":
+            while i < len(lines) and _PIN_BACK.match(lines[i]):
+                out.append(lines[i]); i += 1
+            j = i
+            while j < len(lines) and _PIN_FWD.match(lines[j]) and not res_re.match(lines[j]):
+                j += 1
+            r = res_re.match(lines[j]) if j < len(lines) else None
+            if not r:
+                sys.exit(f"!! drop: no reservation after {m[1]}(.text)'s forward pins")
+            freed += int(r[1], 0)
+            i = j + 1
+            n_hole += 1
+    found = {sec_re.match(l)[1] for l in lines if sec_re.match(l)}
+    missing = (objs | holes) - found
+    if missing:
+        sys.exit(f"!! drop: not in the lcf: {sorted(missing)}")
+    print(f"      drop: {n_sec} section(s) of {len(objs)} object(s), {n_hole} hole(s) ({freed} bytes)")
+    return "\n".join(out)
+
+
+def final_objects():
+    """objects.txt without the dropped objects (the relocatable links)."""
+    objs, _ = drop_config()
+    src = BUILD / "objects.txt"
+    if not objs:
+        return src
+    import pathlib
+    keep = [l for l in src.read_text(encoding="utf-8").splitlines() if pathlib.PurePath(l.strip()).name not in objs]
+    keep += [str(o) for o in extra_objects(final=True) if o.name in final_only()]
+    dst = BUILD / "objects_final.txt"
+    dst.write_text("\n".join(keep) + "\n", encoding="utf-8")
+    return dst
+
+
+def extra_objects(final=False):
+    """mods/extra/*.o: new code with no retail slot (native sync...); the
+    final-only ones (final_only) with final=True."""
+    fo = set() if final else final_only()
+    return sorted(o for o in (BUILD / "mods" / "extra").glob("*.o") if o.name not in fo)
 
 
 def add_extra_objects():
@@ -445,7 +634,7 @@ def coopx_final(lcf_text):
     import re as _re
     if "COOPX" not in lcf_text:
         return lcf_text
-    names = [o.name for o in extra_objects()]
+    names = [o.name for o in extra_objects(final=True)]
     lcf_text = lcf_text.replace("    COOPX : ORIGIN = 0x02800000 > build/coopx.bin\n", "")
     lcf_text = _re.sub(r"    \.coopx : \{.*?\} > COOPX\n\n", "", lcf_text, count=1, flags=_re.S)
     def ins(marker, secs):
@@ -457,6 +646,60 @@ def coopx_final(lcf_text):
     ins("        . = ALIGN(32);\n        ARM9_DATA_END = .;", (".data",))
     ins("        . = ALIGN(32);\n        ARM9_BSS_END = .;", (".bss",))
     return lcf_text
+
+
+def _define_in_section_fast(text, nl, section, name, address, what):
+    r"""lcf_interior._define_in_section without a regex scan of the whole lcf
+    per row (2800 rows): same matches (`^[ \t]*\.<section>[ \t]*:[ \t]*\{`,
+    multiline), same result, same error."""
+    needle, n, at = "." + section, len(text), []
+    i = text.find(needle)
+    while i >= 0:
+        ls = text.rfind("\n", 0, i) + 1
+        if not text[ls:i].strip(" \t"):
+            j = i + len(needle)
+            while j < n and text[j] in " \t":
+                j += 1
+            if j < n and text[j] == ":":
+                j += 1
+                while j < n and text[j] in " \t":
+                    j += 1
+                if j < n and text[j] == "{":
+                    at.append(j + 1)
+        i = text.find(needle, i + 1)
+    if len(at) != 1:
+        raise ValueError(f"{what} {name} requires exactly one .{section} "
+                         "output section")
+    return text[:at[0]] + f"{nl}        {name} = 0x{address:08x};" + text[at[0]:]
+
+
+def link_check_speedups(IB, LI, TB):
+    """Same link-check results, a fraction of the time (COOP_ELF_FAST=0: off):
+    one parse per distinct object content, the configured census read once per
+    config tree state, and the interior rows inserted without rescanning the lcf
+    per row. Returns the undo function."""
+    if os.environ.get("COOP_ELF_FAST", "1") != "1":
+        return lambda: None
+    undo_parse = elf_fast.share_parsed([IB, LI, TB])
+    orig_pop, orig_def = IB.config_population, LI._define_in_section
+    memo = {}
+
+    def config_population(config_root):
+        root = pathlib.Path(config_root)
+        files = sorted(root.rglob("symbols.txt")) + sorted(root.rglob("relocs.txt"))
+        key = (str(root.resolve()),) + tuple((str(p), s.st_mtime_ns, s.st_size) for p in files for s in (p.stat(),))
+        if key not in memo:
+            memo.clear()
+            memo[key] = orig_pop(config_root)
+        return memo[key]
+    IB.config_population, LI._define_in_section = config_population, _define_in_section_fast
+
+    def undo():
+        undo_parse()
+        IB.config_population, LI._define_in_section = orig_pop, orig_def
+        for memo_name in ("_DEFINITIONS", "_MODULE_VIEWS"):  # (patches/decomp.patch) free the parsed objects
+            getattr(IB, memo_name, {}).clear()
+    return undo
 
 
 def full_padded_link(ldflags):
@@ -472,11 +715,16 @@ def full_padded_link(ldflags):
     import lcf_interior as LI
     run([str(DSD), "delink", "-c", str(CONFIG_YAML)], "dsd delink")  # fresh gaps (halfword pass edits them)
     run([str(DSD), "lcf", "-c", str(CONFIG_YAML)], "dsd lcf")
-    intact_tus = RB.intact_tu_policies()
-    boundaries = IB.link_plan(list(intact_tus.values()), BUILD / "objects.txt",
-                              BUILD / "arm9.lcf", CONFIG_YAML.parent)
-    defined_interior = LI.patch(BUILD / "arm9.lcf", BUILD / "objects.txt", CONFIG_YAML.parent,
-                                initialized_prefixes=boundaries["prefixes"])
+    import tubuild as TB
+    undo = link_check_speedups(IB, LI, TB)
+    try:
+        intact_tus = RB.intact_tu_policies()
+        boundaries = IB.link_plan(list(intact_tus.values()), BUILD / "objects.txt",
+                                  BUILD / "arm9.lcf", CONFIG_YAML.parent)
+        defined_interior = LI.patch(BUILD / "arm9.lcf", BUILD / "objects.txt", CONFIG_YAML.parent,
+                                    initialized_prefixes=boundaries["prefixes"])
+    finally:
+        undo()
     if defined_interior:
         print(f"      lcf: defined {len(defined_interior)} interior row(s)")
     # Pad each mod .text section in arm9.lcf to its EXACT retail end address so
@@ -516,7 +764,6 @@ def full_padded_link(ldflags):
         "_ZN8LevelRngD1Ev": 0x0201973c,
         "data_020a0f9d": 0x020a0f9d,
         "data_020a0fbe": 0x020a0fbe,
-        "data_020a15e4": 0x020a15e4,
         "data_020a2400": 0x020a2400,
         "data_020a2404": 0x020a2404,
         "data_020a2408": 0x020a2408,
@@ -534,8 +781,57 @@ def full_padded_link(ldflags):
     print(f"      halfword: {hw['patchedObjects']} contribution(s) extended")
     add_extra_objects()
     lcf_path.write_text(coopx_reference(lcf_path.read_text(encoding="utf-8")), encoding="utf-8")
+    global _REF_MARKED
+    _REF_MARKED = None
+    if RELOC and MERGED_REF:
+        # one link for the reference layout AND relative_pins' markers: a
+        # `__pinend_<line> = .;` after every contribution (a superset of the
+        # holders relative_pins asks for) and `__padpre_<line> = .;` before
+        # every padding row. Symbol rows move nothing: same layout, same xMAP
+        # contributions as the plain reference link, which is not run.
+        text = lcf_path.read_text(encoding="utf-8")
+        marked = BUILD / "arm9.marked.lcf"
+        marked.write_text(mark_all_contributions(text), encoding="utf-8")
+        run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
+             str(marked), "-o", str(BUILD / "pins_link.o")], "mwldarm (reference + pin markers)")
+        import shutil
+        shutil.copyfile(BUILD / "pins_link.o.xMAP", BUILD / "final_link.o.xMAP")
+        _REF_MARKED = text
+        return
     run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
          str(BUILD / "arm9.lcf"), "-o", str(BUILD / "final_link.o")], "mwldarm")
+
+
+# COOP_MERGED_REF=0: the reference link and the pin-markers link as two links
+MERGED_REF = os.environ.get("COOP_MERGED_REF", "1") == "1"
+# COOP_SPEC_SHIFT=0: no speculative uniform-shift link next to the relocatable one
+SPEC_SHIFT = os.environ.get("COOP_SPEC_SHIFT", "1") == "1"
+_REF_MARKED = None  # the reference lcf text the merged link marked
+
+
+def mark_all_contributions(text):
+    """relative_pins.patch's markers lcf, with a marker after EVERY contribution
+    of an output section (its holders are a subset of those lines)."""
+    import relative_pins as RP
+    lines = text.splitlines()
+    holders, sec = set(), None
+    for i, l in enumerate(lines):
+        m = RP.SEC_HDR.match(l)
+        if m:
+            sec = m[1]
+            continue
+        m = RP.CONTRIB.match(l)
+        if m and sec:
+            holders.add(i)
+    out = []
+    for i, l in enumerate(lines):
+        m = RP.PIN.match(l)
+        if m and m[2] == ".":
+            out.append(f"        __padpre_{i} = .;")
+        out.append(l)
+        if i in holders:
+            out.append(f"        __pinend_{i} = .;")
+    return "\n".join(out) + "\n"
 
 
 def relocatable_link(ldflags):
@@ -544,6 +840,11 @@ def relocatable_link(ldflags):
         import relative_pins as RP
         def link(lcf):
             out = BUILD / "pins_link.o"
+            # the merged reference link already holds every marker, if it
+            # marked this very lcf (COOP_VARIANT / COOP_MERGED_REF=0: link now)
+            if _REF_MARKED is not None and _REF_MARKED == (BUILD / "arm9.lcf").read_text(encoding="utf-8"):
+                print("      pin markers: taken from the reference link")
+                return out
             run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}", str(lcf), "-o", str(out)],
                 "mwldarm (pin markers)")
             return out
@@ -561,11 +862,18 @@ def relocatable_link(ldflags):
             (BUILD / "arm9.lcf").write_text(t, encoding="utf-8")
         if os.environ.get("COOP_THUMB") == "1":
             swap_thumb_objects()
-        (BUILD / "arm9.lcf").write_text(itcm_final(coopx_final((BUILD / "arm9.lcf").read_text(encoding="utf-8"))), encoding="utf-8")
+        (BUILD / "arm9.lcf").write_text(drop_final(itcm_final(coopx_final((BUILD / "arm9.lcf").read_text(encoding="utf-8")))), encoding="utf-8")
         print(f"      reloc: {n} pin(s) made relative, mod padding dropped, other padding kept as relative reservations")
-        run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
-             str(BUILD / "arm9.lcf"), "-o", str(BUILD / "final_link.o")], "mwldarm (relocatable)")
-        uniform_overlay_shift(ldflags)
+        objs = final_objects()
+        spec = start_spec_shift(ldflags, objs)
+        try:
+            run([*launcher(), str(LD), *ldflags, f"@{objs}",
+                 str(BUILD / "arm9.lcf"), "-o", str(BUILD / "final_link.o")], "mwldarm (relocatable)")
+            uniform_overlay_shift(ldflags, spec)
+        finally:
+            if spec and spec["job"][1].poll() is None:
+                spec["job"][1].kill()
+                spec["job"][1].wait()
 
 
 def swap_thumb_objects():
@@ -592,7 +900,43 @@ def _ov_bases(elf):
     return out
 
 
-def uniform_overlay_shift(ldflags):
+def _shifted_lcf(t, retail, d):
+    import re as _re
+    return _re.sub(r"^(    (OV\d{3}) : ORIGIN = )AFTER\([^)]*\)",
+                   lambda m: f"{m[1]}0x{retail[m[2]] + d:08x}", t, flags=_re.M)
+
+
+SPEC_DIR = BUILD / "spec"
+SHIFT_CACHE = BUILD / "linkcache" / "overlay_shift.txt"
+
+
+def start_spec_shift(ldflags, objs):
+    """The uniform-shift link started next to the relocatable one, with the
+    shift D of the last build: when the relocatable link gives the same D, its
+    lcf is the very text uniform_overlay_shift writes and this link is taken
+    (one link time instead of two). It links into build/spec/ (the lcf's
+    `> build/*.bin` are relative to the output), so the relocatable link's files
+    are untouched; a wrong guess is killed and costs nothing but a core."""
+    if not SPEC_SHIFT or not SHIFT_CACHE.is_file():
+        return None
+    import shutil
+    try:
+        d = int(SHIFT_CACHE.read_text().strip(), 0)
+    except ValueError:
+        return None
+    retail = _ov_bases(BUILD / "pins_link.o")
+    text = _shifted_lcf((BUILD / "arm9.lcf").read_text(encoding="utf-8"), retail, d)
+    shutil.rmtree(SPEC_DIR, ignore_errors=True)
+    (SPEC_DIR / "build").mkdir(parents=True)
+    (SPEC_DIR / "arm9.lcf").write_text(text, encoding="utf-8")
+    shutil.copyfile(objs, SPEC_DIR / "objects.txt")  # final_objects() rewrites objs later
+    job = start([*launcher(), str(LD), *ldflags, f"@{SPEC_DIR / 'objects.txt'}",
+                 str(SPEC_DIR / "arm9.lcf"), "-o", str(SPEC_DIR / "final_link.o")],
+                f"mwldarm (uniform overlay shift, speculative D {d:+#x})")
+    return dict(d=d, text=text, objs=pathlib.Path(objs).read_text(encoding="utf-8"), job=job)
+
+
+def uniform_overlay_shift(ldflags, spec=None):
     """Main code holds pointers into addresses several overlays share (actor
     spawn table: module:overlays(6,91) ...). One stored value can only be right
     for all of them if every overlay moved by the same amount, so each overlay
@@ -604,11 +948,27 @@ def uniform_overlay_shift(ldflags):
     lcf = BUILD / "arm9.lcf"
     t = lcf.read_text(encoding="utf-8")
     parents = dict(_re.findall(r"^    (OV\d{3}) : ORIGIN = AFTER\(([^)]*)\)", t, _re.M))
-    t = _re.sub(r"^(    (OV\d{3}) : ORIGIN = )AFTER\([^)]*\)",
-                lambda m: f"{m[1]}0x{retail[m[2]] + d:08x}", t, flags=_re.M)
+    t = _shifted_lcf(t, retail, d)
     lcf.write_text(t, encoding="utf-8")
-    run([*launcher(), str(LD), *ldflags, f"@{BUILD / 'objects.txt'}",
-         str(lcf), "-o", str(BUILD / "final_link.o")], "mwldarm (uniform overlay shift)")
+    objs = final_objects()
+    if spec and spec["d"] == d and spec["text"] == t and spec["objs"] == pathlib.Path(objs).read_text(encoding="utf-8"):
+        # same lcf text, same objects: the speculative link IS this link
+        finish(spec["job"])
+        import shutil
+        for f in (SPEC_DIR / "build").iterdir():
+            os.replace(f, BUILD / "build" / f.name)
+        os.replace(SPEC_DIR / "final_link.o", BUILD / "final_link.o")
+        os.replace(SPEC_DIR / "final_link.o.xMAP", BUILD / "final_link.o.xMAP")
+        print(f"      [{time.time() - _T0:6.1f}s] uniform overlay shift: speculative link taken (D {d:+#x})")
+    else:
+        if spec:
+            spec["job"][1].kill()
+            spec["job"][1].wait()
+            print(f"      uniform overlay shift: speculative D {spec['d']:+#x} != {d:+#x}, linking")
+        run([*launcher(), str(LD), *ldflags, f"@{objs}",
+             str(lcf), "-o", str(BUILD / "final_link.o")], "mwldarm (uniform overlay shift)")
+    SHIFT_CACHE.parent.mkdir(exist_ok=True)
+    SHIFT_CACHE.write_text(f"{d:#x}\n")
     # an overlay that grew must not run into the ones placed after it
     from elftools.elf.elffile import ELFFile
     sym = {}

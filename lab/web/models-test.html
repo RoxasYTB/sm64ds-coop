@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coop Lab · modèles</title>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<style>
+  :root { --bg: #21252b; --fg: #d7dae0; --panel: #000a; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 13px system-ui, sans-serif; }
+  header { display: flex; gap: 14px; align-items: center; padding: 8px 12px; flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  select, button, input { font: inherit; }
+  .view { position: relative; margin: 0 12px 12px; border-radius: 8px; overflow: hidden; background: #000; }
+  .view canvas { display: block; width: 100%; height: 100%; }
+  .view .cap { position: absolute; left: 8px; top: 6px; background: var(--panel); padding: 3px 8px; border-radius: 5px; pointer-events: none; }
+  #chars { height: 380px; }
+  #actors { height: 860px; }
+  #sky { height: 300px; }
+  .lbl { position: absolute; transform: translate(-50%, 0); font: 10px ui-monospace, monospace; color: #fff; background: #0008; padding: 0 3px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+  #info { white-space: pre; font: 12px ui-monospace, monospace; padding: 0 12px 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Modèles du jeu</h1>
+  <label>Animation <select id="anim"></select></label>
+  <label><input type="checkbox" id="metal"> métal</label>
+  <label><input type="checkbox" id="nocap"> sans casquette</label>
+  <label><input type="checkbox" id="vanish"> Luigi invisible</label>
+  <label>Ciel <select id="skysel"></select></label>
+  <label>Acteurs <select id="filter"><option value="all">tous</option><option value="enemy">ennemis</option><option value="normal">objets</option><option value="special">décors</option></select></label>
+  <label>Page <select id="page"></select></label>
+</header>
+<div class="view" id="chars"><div class="cap">4 personnages × 4 AID (lignes : AID 0-3)</div></div>
+<div class="view" id="actors"><div class="cap" id="actcap">acteurs</div></div>
+<div class="view" id="sky"><div class="cap" id="skycap">ciel</div></div>
+<div id="info">chargement…</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { initModels, createCharacter, createActor, actorName, createSkybox, listActors, fileId, filePath, stats } from './models.js';
+import { STAGE_OF_LEVEL, loadLevel } from './level.js';
+
+const $ = s => document.querySelector(s);
+const qv = k => Q.get(k) ? new THREE.Vector3(...Q.get(k).split(',').map(Number)) : null;
+const Q = new URLSearchParams(location.search);
+const log = [];
+const info = (...a) => { log.push(a.join(' ')); $('#info').textContent = log.join('\n'); };
+
+function makeView(el, camPos, target, far = 1e6) {
+  const r = new THREE.WebGLRenderer({ antialias: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  el.prepend(r.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#5d7fa8');
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(0.4, 1, 0.7); scene.add(sun);
+  const cam = new THREE.PerspectiveCamera(40, 1, 5, far);
+  cam.position.copy(camPos);
+  const ctl = new OrbitControls(cam, r.domElement);
+  ctl.target.copy(target); ctl.update();
+  const size = () => { const w = el.clientWidth, h = el.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  size(); addEventListener('resize', size);
+  return { r, scene, cam, ctl, el };
+}
+
+
+async function getRom() { return new Uint8Array(await (await fetch(Q.get('rom') || '/api/rom')).arrayBuffer()); }
+
+// ?live=<console>: the console's level, players and actors from /api/state (read-only)
+async function live(i) {
+  document.querySelectorAll('.view, header').forEach(e => e.style.display = 'none');
+  const el = document.createElement('div');
+  el.className = 'view'; el.style.cssText = 'position:fixed;inset:0;margin:0;border-radius:0';
+  document.body.prepend(el);
+  $('#info').style.cssText = 'position:fixed;left:8px;bottom:8px;background:#000a;padding:6px 8px;border-radius:6px;z-index:2';
+  const V = makeView(el, new THREE.Vector3(0, 800, 1500), new THREE.Vector3(), 4e5);
+  const rom = await getRom();
+  await initModels(rom);
+  const st = await (await fetch('/api/state')).json();
+  const s0 = st.inst[i];
+  let ram = null;
+  try { const m = await fetch(`/api/mem?i=${i}&kind=ram&addr=0x02000000&len=0x400000`); if (m.ok) ram = new Uint8Array(await m.arrayBuffer()); } catch {}
+  const lvl = await loadLevel({ rom, ram, levelId: s0.level });
+  V.scene.add(lvl.group);
+  const sky = createSkybox(s0.level, lvl.name);
+  if (sky) V.scene.add(sky);
+  info(`console ${i} · niveau ${s0.level} ${lvl.name} (${lvl.how}) · ciel ${sky ? sky.name : '-'}`);
+  const players = new Map(), actors = new Map();
+  const ph = new THREE.BoxGeometry(60, 60, 60), pm = new THREE.MeshBasicMaterial({ color: 0xff00ff, wireframe: true });
+  let first = true, nAct = 0, nPh = 0;
+  async function poll() {
+    const S = (await (await fetch('/api/state')).json()).inst[i];
+    (S.pl || []).forEach((p, k) => {
+      const key = k;
+      let c = players.get(key);
+      const sig = `${p.bm}:${p.aid}`;
+      if (!p.on) { if (c) c.object.visible = false; return; }
+      if (!c || c.sig !== sig) {
+        if (c) c.dispose();
+        c = createCharacter(p.bm & 3, { aid: p.aid, metal: p.bm === 4 });
+        c.sig = sig; players.set(key, c); V.scene.add(c.object);
+      }
+      c.object.visible = true;
+      c.object.position.set(p.x, p.y, p.z);
+      c.object.rotation.y = p.ry / 65536 * Math.PI * 2;
+      c.setPose(p.bca, p.fr);
+      if (first && k === (+Q.get('follow') || 0)) { const o = qv('off') || new THREE.Vector3(300, 350, 700); V.ctl.target.set(p.x, p.y + 80, p.z); V.cam.position.set(p.x + o.x, p.y + o.y, p.z + o.z); first = false; }
+    });
+    const act = typeof S.act === 'string' ? JSON.parse(S.act) : (S.act || []);
+    const seen = new Set();
+    for (const [uid, aid, x, y, z, ry] of act) {
+      seen.add(uid);
+      let a = actors.get(uid);
+      if (!a) {
+        const o = createActor(aid, { stage: lvl.name });
+        a = o ? o : { object: new THREE.Mesh(ph, pm) };
+        if (o) nAct++; else nPh++;
+        a.object.userData.actor = aid;
+        actors.set(uid, a); V.scene.add(a.object);
+      }
+      a.object.position.set(x, y, z);
+      a.object.rotation.y = ry / 65536 * Math.PI * 2;
+    }
+    for (const [uid, a] of actors) if (!seen.has(uid)) { a.object.removeFromParent(); actors.delete(uid); }
+    $('#info').textContent = `console ${i} · niveau ${S.level} ${lvl.name} · ciel ${sky ? sky.name : '-'} · joueurs ${[...players.values()].filter(c => c.object.visible).length} · acteurs ${actors.size} (${nAct} modèles, ${nPh} cubes)`;
+  }
+  await poll();
+  setInterval(() => poll().catch(() => {}), 100);
+  let last = performance.now();
+  (function tick() {
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+    for (const a of actors.values()) a.tick?.(dt);
+    V.ctl.update(); V.r.render(V.scene, V.cam);
+    requestAnimationFrame(tick);
+  })();
+  window.__ready = true;
+}
+
+if (Q.has('live')) await live(+Q.get('live') || 0);
+else await gallery();
+
+async function gallery() {
+const t0 = performance.now();
+const rom = await getRom();
+const tRom = performance.now();
+const fi = await initModels(rom);
+const tInit = performance.now();
+info(`ROM ${(rom.length / 1048576).toFixed(1)} Mo en ${(tRom - t0).toFixed(0)} ms · initModels ${(tInit - tRom).toFixed(0)} ms (${fi.files} fichiers)`);
+
+// ---- characters: 4 x 4 ----
+const qv0 = k => Q.get(k) ? new THREE.Vector3(...Q.get(k).split(',').map(Number)) : null;
+if (Q.get('ch')) $('#chars').style.height = Q.get('ch') + 'px';
+const CV = makeView($('#chars'), qv('cam') || new THREE.Vector3(0, 260, 1150), qv('tgt') || new THREE.Vector3(0, 90, 0));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1000), new THREE.MeshLambertMaterial({ color: 0x4b6b3a }));
+floor.rotation.x = -Math.PI / 2; CV.scene.add(floor);
+let chars = [];
+function buildChars() {
+  for (const c of chars) c.dispose();
+  chars = [];
+  const t = performance.now();
+  for (let aid = 0; aid < 4; aid++) for (let ch = 0; ch < 4; ch++) {
+    const c = createCharacter(ch, { aid, metal: $('#metal').checked, cap: !$('#nocap').checked, vanish: $('#vanish').checked });
+    c.object.position.set((ch - 1.5) * 300 + (aid - 1.5) * 55, 0, (aid - 1.5) * -150);
+    c.object.rotation.y = 0.35;
+    CV.scene.add(c.object);
+    chars.push(c);
+  }
+  return performance.now() - t;
+}
+const anims = [];
+// the player's BCAs (archive arc0 and FAT data/player/)
+for (const g of [...Array(0x10000).keys()]) { const p = filePath(g); if (p && p.startsWith('data/player/') && p.endsWith('.bca')) anims.push([g, p.slice(12, -4)]); }
+anims.sort((a, b) => a[1].localeCompare(b[1]));
+$('#anim').innerHTML = '<option value="65535">(pose de repos)</option>' + anims.map(([g, n]) => `<option value="${g}">${n} · 0x${g.toString(16)}</option>`).join('');
+const want = anims.find(a => a[1] === (Q.get('anim') || 'wait'));
+if (want) $('#anim').value = want[0];
+let tc1 = buildChars();
+let tc2 = buildChars(); // cached models
+info(`createCharacter ×16 : ${tc1.toFixed(1)} ms (1re fois, décodage) puis ${tc2.toFixed(1)} ms (cache)`);
+for (const k of ['metal', 'nocap', 'vanish']) { if (Q.get(k)) $('#' + k).checked = true; $('#' + k).onchange = () => buildChars(); }
+if (Q.get('metal') || Q.get('nocap') || Q.get('vanish')) buildChars();
+
+// setPose cost
+{
+  const g = +$('#anim').value, c = chars[0];
+  c.setPose(g, 0);
+  const n = 20000, t = performance.now();
+  for (let i = 0; i < n; i++) chars[i & 15].setPose(g, i % 60);
+  const dt = performance.now() - t;
+  info(`setPose : ${(dt / n * 1000).toFixed(2)} µs/appel (${n} appels, 16 personnages, anim ${filePath(g)})`);
+}
+
+// ---- actors grid ----
+const AV = makeView($('#actors'), qv('acam') || new THREE.Vector3(0, 1900, 2350), qv('atgt') || new THREE.Vector3(0, 0, 80), 3e5);
+const labels = [];
+let actorObjs = [];
+function buildActors() {
+  for (const a of actorObjs) a.o.object.removeFromParent();
+  for (const l of labels) l.el.remove();
+  labels.length = 0; actorObjs = [];
+  const f = $('#filter').value;
+  const dir = { enemy: '/enemy/', normal: '/normal_obj/', special: '/special_obj/' }[f];
+  const only = Q.get('only') ? Q.get('only').split(',').map(Number) : null;
+  const list = listActors().filter(a => a.model && (!dir || a.paths.some(p => p.includes(dir))) && (!only || only.includes(a.id)));
+  const t = performance.now();
+  const made = []; let nul = 0;
+  for (const a of list) {
+    const o = createActor(a.id, { stage: 'bombhei_map' });
+    if (!o) { nul++; continue; }
+    made.push({ a, o });
+  }
+  const tm = performance.now() - t;
+  const cols = 8, rows = 5, cell = 420, per = cols * rows;
+  const pages = Math.max(1, Math.ceil(made.length / per));
+  const pg = Math.min(+$('#page').value || 0, pages - 1);
+  $('#page').innerHTML = [...Array(pages).keys()].map(i => `<option value="${i}">${i + 1}/${pages}</option>`).join('');
+  $('#page').value = pg;
+  let k = 0;
+  for (const m of made.slice(pg * per, pg * per + per)) {
+    const src = m.o.object;
+    const box = new THREE.Box3().setFromObject(src);
+    const sz = box.getSize(new THREE.Vector3());
+    const big = Math.max(sz.x, sz.y, sz.z);
+    const kk = big > cell * 0.8 ? cell * 0.8 / big : 1;
+    const holder = new THREE.Group();
+    holder.add(src);
+    holder.scale.setScalar(kk);
+    const x = (k % cols - (cols - 1) / 2) * cell, z = (Math.floor(k / cols) - (rows - 1) / 2) * cell;
+    // centred on its cell, standing on the ground
+    src.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+    holder.position.set(x, 0, z);
+    AV.scene.add(holder);
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.textContent = `${m.a.id} ${actorName(m.a.id)}${kk < 1 ? ' ×' + kk.toFixed(2) : ''}`;
+    AV.el.appendChild(el);
+    labels.push({ el, p: new THREE.Vector3(x, 0, z + cell * 0.42) });
+    actorObjs.push(m);
+    k++;
+  }
+  $('#actcap').textContent = `${made.length} acteurs avec modèle (createActor : ${tm.toFixed(0)} ms, ${nul} null) · ${list.length} dans la table`;
+  info(`createActor ×${list.length} : ${tm.toFixed(0)} ms (${made.length} objets, ${nul} null) · modèles décodés ${stats.models} en ${stats.msModels.toFixed(0)} ms, bakes ${stats.bakes} en ${stats.msBakes.toFixed(0)} ms`);
+}
+if (Q.get('filter')) $('#filter').value = Q.get('filter');
+$('#page').innerHTML = `<option value="${+Q.get('page') || 0}">${(+Q.get('page') || 0) + 1}</option>`;
+$('#page').onchange = buildActors;
+buildActors();
+$('#filter').onchange = () => { $('#page').value = 0; buildActors(); };
+
+// ---- skybox ----
+const SV = makeView($('#sky'), new THREE.Vector3(0, 0, 0.01), new THREE.Vector3(0, 0, 0), 1e5);
+SV.ctl.enableZoom = false; SV.ctl.rotateSpeed = -0.4;
+const lv = Object.entries(STAGE_OF_LEVEL);
+$('#skysel').innerHTML = lv.map(([l, s]) => `<option value="${l}">${l} ${s}</option>`).join('');
+$('#skysel').value = Q.get('sky') || '6';
+let sky = null;
+function buildSky() {
+  if (sky) sky.removeFromParent();
+  const l = +$('#skysel').value;
+  sky = createSkybox(l, STAGE_OF_LEVEL[l]);
+  if (sky) SV.scene.add(sky);
+  $('#skycap').textContent = sky ? `ciel ${sky.name} (niveau ${l} ${STAGE_OF_LEVEL[l]})` : `niveau ${l} : pas de ciel`;
+}
+buildSky();
+$('#skysel').onchange = buildSky;
+SV.cam.lookAt(0, 3, -10);
+
+// ---- loop ----
+let last = performance.now(), frame = 0;
+const v = new THREE.Vector3();
+function tick() {
+  const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+  frame += dt * 30;
+  const g = +$('#anim').value;
+  for (const c of chars) c.setPose(g, frame);
+  for (const m of actorObjs) m.o.tick?.(dt);
+  for (const V of [CV, AV, SV]) { V.ctl.update(); V.r.render(V.scene, V.cam); }
+  const w = AV.el.clientWidth, h = AV.el.clientHeight;
+  for (const l of labels) {
+    v.copy(l.p).project(AV.cam);
+    const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+    l.el.style.display = vis ? '' : 'none';
+    if (vis) { l.el.style.left = ((v.x + 1) / 2 * w) + 'px'; l.el.style.top = ((1 - v.y) / 2 * h) + 'px'; }
+  }
+  requestAnimationFrame(tick);
+}
+tick();
+info(`total ${(performance.now() - t0).toFixed(0)} ms`);
+window.__ready = true;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+# Dead retail objects left out of the FINAL (relocatable) link, by object name.
+# The padded reference link and the pin-marker link keep them (retail layout,
+# pin offsets); only the shipped main shrinks, and every overlay and the heap
+# arena move down with it. mwldarm stops on any symbol still needed, so a
+# wrong entry fails the build rather than the game.
+#
+# Download Play (multiboot): only the retail WFS/WBT code called it (stubbed).
+MB_WmBase.o
+MB_Parent.o
+MB_FileInfo.o
+MB_GameInfo.o
+mb_block.o
+MB_ReadMultiBootParentBssDesc.o
+MB_Common.o
+#
+# "hole X.o": the forward pins and the `. = . + N` reservation after X.o(.text),
+# kept for the retail code that object replaced (WFS / WBT): nothing names them.
+hole unit0203d7b8.o
+hole wbt_context.o
+hole wbt_api.o
+#
+# The IS-NITRO debugger (no debugger on a DS: its registry returns 0 at once):
+# mods/extra/coop_isd.cpp (final link only) answers the overlay loader's two calls.
+isdoverlay.o
+isdprintf.o
+isdconsole.o
+final coop_isd.o
+cstd3.o
+func_0206ce90.o
+func_0206cec0.o
+func_0206cee0.o
+func_0206cf7c.o
+func_0206d9cc.o
+func_0206da18.o
+#
+# trial: the C++ exception runtime
+func_02071790.o
+func_0207180c.o
+func_02071844.o
+func_02071864.o
+func_02071910.o
+func_02071a50.o
+ReadSignedVarInt.o
+__end__catch.o
+func_02071be8.o
+func_02071ccc.o
+func_02071d3c.o
+func_02071f1c.o
+func_02071f88.o
+func_02072014.o
+func_02072168.o
+func_020729f4.o
+func_02072d90.o
+func_02072dac.o
+func_02072ed0.o
+__throw_catch_compare.o

@@ -15,10 +15,10 @@ DIR = REPO / "extracted/dsd/files/data/message"
 ORIG = REPO / "extracted/originals/data/message"
 
 TEXT = {  # shown in game when the link to the other console is lost
-    "eng": ["Partner disconnected...\nRestart your DS to start\na new game together.",
-            "Host disconnected...\nRestart your DS to start\na new game together."],
-    "frn": ["Ton ami est déconnecté.\nRedémarre ta DS pour\nrelancer une partie.",
-            "L'hôte est déconnecté.\nRedémarre ta DS pour\nrelancer une partie."],
+    "eng": ["Partner disconnected...\nPress A to go on\nplaying alone.",
+            "Host disconnected...\nPress A to go back\nto the title screen."],
+    "frn": ["Ton ami est déconnecté.\nAppuie sur A pour\ncontinuer seul.",
+            "L'hôte est déconnecté.\nAppuie sur A pour\nrevenir à l'écran titre."],
 }
 
 START_Q = {"eng": "Start the game?", "frn": "Lancer la partie ?", "gmn": "Spiel starten?",

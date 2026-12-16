@@ -17,7 +17,8 @@
    truths), its character for "is Mario" (retail: its save's), the save bit
    (both saves alike: mods/extra/coop_flags.cpp). Its messages ("N stars",
    "only Mario") stay its console's. pad_115[0] is 1 while the gate opens
-   for gPlayers[1] (actors are zeroed at birth), 2 while it unlocks for it;
+   for gPlayers[1] (actors are zeroed at birth), 2 while it unlocks for it
+   (bits 4-5: the slot - 1, the 4-player mode's 2 and 3);
    pad_115[1] which of its two rooms were showing before. Returns 1 to run
    the retail Behavior (this console's player), 2 when the gate was run here.
    Log 73: F, 11 opened / 12 done / 13 dropped / 14 unlock, the area. */
@@ -44,8 +45,9 @@ void Vec3_RotateYAndTranslate(Vector3 *, const Vector3 *, short, const Vector3 *
 unsigned char DecIfAbove0_Byte(unsigned char *);
 extern u8 data_0209f20c, gVsExitScreenActive;
 s32 Coop_DoorFrame(void); /* sNs.F once the other player runs here, else -1 (coop_native.cpp) */
-int Coop_DoorStars(void); /* the other player's star count (coop_native.cpp) */
-int Coop_DoorHeld(void);  /* the other player held: its state is not its owner's (coop_native.cpp) */
+int Coop_DoorStars(int slot); /* the other player's star count (coop_native.cpp) */
+int Coop_DoorHeld(int slot);  /* the other player held: its state is not its owner's (coop_native.cpp) */
+int Coop_NsHasSlot(int slot); /* that slot's player is in the session (coop_native.cpp) */
 }
 
 /* Our star count for the truths' spare byte (Coop_NsPublish), counted again
@@ -85,7 +87,7 @@ static int Coop_GateOpen(daStarGate_c *g, daPly_c *pl, s32 F) {
         return 0;
     g->ChangeState(&daStarGate_c::ST_OPEN_CLOSE, pl);
     gCamera->mFlags = cam;
-    g->pad_115[0] = 1;
+    g->pad_115[0] = (u8)(1 | ((pl->mPlayerNo - 1) & 3) << 4);
     Coop_Log(73, F, 11, pl->mAreaId);
     return 1;
 }
@@ -117,7 +119,7 @@ static void Coop_GateSwing(daStarGate_c *g, daPly_c *pl, s32 F) {
 extern "C" int Coop_GateStep(dActor_c *a) {
     daStarGate_c *g = (daStarGate_c *)a;
     const daStarGateInfo *e;
-    daPly_c *pl = 0, *q = gPlayers[1];
+    daPly_c *pl = 0, *q = gPlayers[1 + ((g->pad_115[0] >> 4) & 3)];
     s32 F = Coop_DoorFrame();
     int aid, slot = 0, special, enough, mario;
     if (((data_0209f20c | gVsExitScreenActive) & 0xff) != 0)
@@ -125,11 +127,11 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     if (g->pad_115[0] != 0) {
         if (q != 0 && F >= 0) {
             Coop_GateRel(g, q);
-            if (g->pad_115[0] == 1 && g->mState == &daStarGate_c::ST_OPEN_CLOSE) {
+            if ((g->pad_115[0] & 15) == 1 && g->mState == &daStarGate_c::ST_OPEN_CLOSE) {
                 Coop_GateSwing(g, q, F);
                 return 2;
             }
-            if (g->pad_115[0] == 2 && g->mState == &daStarGate_c::ST_UNLOCKING) {
+            if ((g->pad_115[0] & 15) == 2 && g->mState == &daStarGate_c::ST_UNLOCKING) {
                 if (!q->IsOpeningDoorWithStar()) { /* St_Unlocking_Main */
                     gSaveBlock.file.flags1 |= 0x8000u << data_ov100_02148390[g->param1].saveFlag;
                     Coop_GateOpen(g, q, F);
@@ -141,23 +143,24 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     }
     if (F < 0 || g->mState != &daStarGate_c::ST_WAIT)
         return 1; /* alone, or busy with our player: the retail gate */
-    for (aid = 0; aid < 2; aid++) {
-        slot = aid == Coop_GetLocalAid() ? 0 : 1;
+    for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
+        int me = Coop_GetLocalAid();
+        slot = aid == me ? 0 : aid < me ? aid + 1 : aid;
         pl = gPlayers[slot];
-        if (pl == 0)
+        if (pl == 0 || !Coop_NsHasSlot(slot))
             continue;
         Coop_GateRel(g, pl);
         if (g->IsInFrontOfPlayer(pl))
             break;
     }
-    if (aid == 2 || slot == 0)
+    if (aid == COOP_MAX_PLAYERS || slot == 0)
         return 1; /* nobody, or ours first: the retail gate (CalculateRelativePlayerPos again) */
-    if (Coop_DoorHeld())
+    if (Coop_DoorHeld(slot))
         return 2; /* its state here is not its owner's: no decision from it */
     /* St_Wait_Main for the other player, from its console's view */
     e = &data_ov100_02148390[g->param1];
     special = e->numStars == 0x50;
-    enough = Coop_DoorStars() >= e->numStars;
+    enough = Coop_DoorStars(slot) >= e->numStars;
     mario = pl->mCharacter == 0;
     g->pad_115[1] = Coop_GateShown(g);
     if (!(gSaveBlock.file.flags1 & (0x8000u << e->saveFlag)) &&
@@ -166,7 +169,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
             return 2; /* its message: its console's */
         if (pl->TryTalkToDoor(1) != 0) {
             g->ChangeState(&daStarGate_c::ST_UNLOCKING, pl); /* (OpenBigDoor) */
-            g->pad_115[0] = 2;
+            g->pad_115[0] = (u8)(2 | (slot - 1) << 4);
             Coop_Log(73, F, 14, pl->mAreaId);
             return 2;
         }
@@ -176,11 +179,16 @@ extern "C" int Coop_GateStep(dActor_c *a) {
 }
 /* The session ends: a gate opening for the other player (a puppet from now
    on) closes, so the retail one does not finish it for ours */
+extern "C" void Coop_GatesDropSlot(s32 F, int slot);
 extern "C" void Coop_GatesDrop(s32 F) {
+    Coop_GatesDropSlot(F, 0);
+}
+/* (slot 0: every other player's) */
+extern "C" void Coop_GatesDropSlot(s32 F, int slot) {
     dActor_c *a = 0;
     while ((a = dActor_c::FindWithActorID(354, a)) != 0) {
         daStarGate_c *g = (daStarGate_c *)a;
-        if (g->pad_115[0] == 0)
+        if (g->pad_115[0] == 0 || (slot != 0 && 1 + ((g->pad_115[0] >> 4) & 3) != slot))
             continue;
         g->pad_115[0] = 0;
         if (g->mState == &daStarGate_c::ST_OPEN_CLOSE || g->mState == &daStarGate_c::ST_UNLOCKING) {

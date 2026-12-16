@@ -234,18 +234,17 @@ int dActor_c::BeforeBehavior()
         return 0;
 #endif
 
-    data_0209b458 = 0;
     /* sm64ds-coop native sync: what the game logic sees as off screen/far is
        measured from the players (the same everywhere), the camera's view is
-       kept apart for the drawing (Coop_NsCull, Coop_NsRenderFlags). */
+       kept apart for the drawing; the whole gate there (Coop_NsCull: 2 stop,
+       3 run, 0 retail's below; Coop_NsRenderFlags). */
     int nc = Coop_NsCull(this);
-    if (nc == 2)
-        return 0;
-    int vsLike = data_0209fc68 | nc;
+    if (nc != 0)
+        return nc & 1;
+    int vsLike = data_0209fc68;
 
     signed char areaId = mAreaId;
-    if (nc) {
-    } else if (areaId >= 0 && !IsAreaShowing(areaId)) {
+    if (areaId >= 0 && !IsAreaShowing(areaId)) {
         mFlags |= 0x38;
         mCamSpacePos.x = 0x7fffffff;
         mCamSpacePos.y = 0x7fffffff;
@@ -279,7 +278,7 @@ int dActor_c::BeforeBehavior()
         }
     }
 
-    if ((((gGamePaused & (nc - 1)) | data_0209f20c | gVsExitScreenActive) & 0xff) != 0 ||
+    if (((gGamePaused | data_0209f20c | gVsExitScreenActive) & 0xff) != 0 ||
         (((mFlags & 9) == 9 || (gActorUpdateMask != 0 && (mFlags & gActorUpdateMask) == 0)) &&
          !vsLike))
         return 0;

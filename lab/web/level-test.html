@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coop Lab · niveau 3D</title>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #21252b; color: #d7dae0; font: 13px system-ui, sans-serif; overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  #info { position: fixed; left: 10px; top: 10px; background: #000a; padding: 8px 10px; border-radius: 6px; white-space: pre; font: 12px ui-monospace, monospace; }
+  #bar { position: fixed; right: 10px; top: 10px; background: #000a; padding: 6px 10px; border-radius: 6px; display: flex; gap: 10px; align-items: center; }
+  select, button { font: inherit; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="info">chargement…</div>
+<div id="bar">
+  <label>Console <select id="inst"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+  <label>Étape <select id="stage"><option value="">(détectée)</option></select></label>
+  <label><input type="checkbox" id="kcl"> KCL</label>
+  <button id="reload">↻</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadLevel, listStages, showCollision } from './level.js';
+
+const $ = s => document.querySelector(s);
+const info = $('#info');
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(devicePixelRatio);
+$('#view').appendChild(r.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#7fb0e0');
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2));
+const cam = new THREE.PerspectiveCamera(55, 1, 10, 200000);
+const ctl = new OrbitControls(cam, r.domElement);
+ctl.enableDamping = true;
+const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+addEventListener('resize', size); size();
+(function tick() { ctl.update(); r.render(scene, cam); requestAnimationFrame(tick); })();
+
+let rom = null, cur = null;
+const Q = new URLSearchParams(location.search); // ?stage=castle_1f&kcl=1&far=1
+const marks = new THREE.Group(); scene.add(marks);
+const PC = [0xff3030, 0xff3030, 0xff3030, 0xff3030];
+
+async function go(first, refit = first) {
+  try {
+    info.textContent = 'chargement…';
+    const i = +$('#inst').value;
+    const t0 = performance.now();
+    if (!rom) rom = new Uint8Array(await (await fetch('/api/rom')).arrayBuffer());
+    const tr = performance.now();
+    const st = await (await fetch('/api/state')).json();
+    const s = st.inst[i] || {};
+    let ram = null;
+    try {
+      const m = await fetch(`/api/mem?i=${i}&kind=ram&addr=0x02000000&len=0x400000`);
+      if (m.ok) { ram = new Uint8Array(await m.arrayBuffer()); if (ram.length !== 0x400000) ram = null; }
+    } catch {}
+    if (first) {
+      for (const g of await listStages(rom)) $('#stage').insertAdjacentHTML('beforeend', `<option>${g.name}</option>`);
+      if (Q.get('stage')) $('#stage').value = Q.get('stage');
+      if (Q.get('kcl')) $('#kcl').checked = true;
+    }
+    // slots with a position (on = 0 drawn darker: not active right now)
+    const players = (s.pl || []).filter(p => p && (p.on || p.x || p.y || p.z));
+    const lvl = await loadLevel({ rom, ram, levelId: s.level, players, name: $('#stage').value || undefined });
+    if (cur) scene.remove(cur.group);
+    cur = lvl; scene.add(lvl.group);
+    showCollision(lvl, $('#kcl').checked);
+    marks.clear();
+    const ray = new THREE.Raycaster();
+    const lines = [];
+    lvl.group.updateMatrixWorld(true);
+    players.forEach((p, k) => {
+      const sph = new THREE.Mesh(new THREE.SphereGeometry(45, 20, 14), new THREE.MeshBasicMaterial({ color: p.on ? PC[k] : 0x902020 }));
+      sph.position.set(p.x, p.y + 45, p.z);
+      marks.add(sph);
+      // floor under the player (KCL raycast from above)
+      ray.set(new THREE.Vector3(p.x, p.y + 200, p.z), new THREE.Vector3(0, -1, 0));
+      const h = lvl.collision ? ray.intersectObject(lvl.collision)[0] : null;
+      lines.push(`P${k + 1}${p.on ? '' : ' (off)'} ${p.x.toFixed(0)} ${p.y.toFixed(0)} ${p.z.toFixed(0)}  sol ${h ? h.point.y.toFixed(1) : '—'}`);
+    });
+    if (refit) {
+      const c = players.length ? new THREE.Vector3(players[0].x, players[0].y, players[0].z) : lvl.bounds.getCenter(new THREE.Vector3());
+      const sz = lvl.bounds.getSize(new THREE.Vector3()).length();
+      ctl.target.copy(c);
+      cam.position.copy(c).add(new THREE.Vector3(0.25, 0.3, 0.35).multiplyScalar(players.length && !Q.get('far') ? 6000 : sz));
+      cam.far = sz * 4 + 20000; cam.updateProjectionMatrix();
+    }
+    const b = lvl.bounds;
+    info.textContent = [
+      `console ${i} · niveau ${s.level} → ${lvl.name} (${lvl.how})`,
+      `${lvl.info.meshes} matériaux · ${lvl.info.textures} textures · KCL ${lvl.info.kclTris} triangles`,
+      `wasm ${lvl.ms.wasm} ms · three ${lvl.ms.build} ms · total ${lvl.ms.total} ms (ROM ${(tr - t0).toFixed(0)} ms)`,
+      `bornes x ${b.min.x.toFixed(0)}..${b.max.x.toFixed(0)} y ${b.min.y.toFixed(0)}..${b.max.y.toFixed(0)} z ${b.min.z.toFixed(0)}..${b.max.z.toFixed(0)}`,
+      ...lines,
+    ].join('\n');
+    console.log('level-test', info.textContent);
+  } catch (e) {
+    info.textContent = 'erreur : ' + e.message;
+    console.error(e);
+  }
+}
+$('#reload').onclick = () => go(false);
+$('#inst').onchange = () => go(false);
+$('#stage').onchange = () => go(false, true);
+$('#kcl').onchange = () => cur && showCollision(cur, $('#kcl').checked);
+go(true);
+</script>
+</body>
+</html>

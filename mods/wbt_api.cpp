@@ -11,7 +11,11 @@ extern "C" char _ZN3OAM12MM_CAP_ICONSE[], _ZN3OAM15MM_VS_CAP_ICONSE[];
 extern "C" {
 int data_0209a070 = -1;
 int data_0209a074 = -1;
-u8 data_020a94c0[0xf60];
+/* The retail range's bss: +0..+0x86c was the WBT work (now only the Yoshi life icon's
+   row, +0 and +0x20); +0x86c.. holds live retail labels the full build places inside this
+   object (CTRDGi_Work, the C runtime's __cs / atexit / signal_funcs, the destructor chain):
+   it keeps its 0xf60 */
+u8 data_020a94c0[0xf60] __attribute__((aligned(4)));
 }
 
 extern "C" daPly_c *gPlayers[];
@@ -204,8 +208,8 @@ void Coop_FixLifeIcon(void) {
         ((void **)Coop_MmCapIcons)[i] = ((void **)Coop_MmVsCapIcons)[i];
     /* the same row on the main engine: the icon is drawn there when the HUD is on the top screen */
     for (i = 0; i < 16; i++)
-        ((volatile u16 *)0x05000200)[p * 16 + i] = ((u16 *)(data_020a94c0 + 0xf00))[i] = obj[p * 16 + i];
-    data_020a94c0[0xf20] = (u8)p;
+        ((volatile u16 *)0x05000200)[p * 16 + i] = ((u16 *)(data_020a94c0 + 0))[i] = obj[p * 16 + i];
+    data_020a94c0[0x20] = (u8)p;
     {   /* Mario, Luigi and Wario's own rows (the story palette, rows 10..12):
            kept to show their icons in row 11 (a VS row two players leave free) */
         u16 *h = (u16 *)LoadFile(0x022a); /* d_2d_btm_icon_ncl.bin (rows 9..15) */

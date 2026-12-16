@@ -49,7 +49,27 @@ extern "C" unsigned int Coop_SysSe(unsigned int id) {
    (any power-up music of ours playing lost its waves) and left its own in
    (ours then played with the wrong ones). InitResources loads it for
    gLocalPlayerId only, as here. */
+/* (issue #5) The face of the form a change goes to: the texture pattern
+   SetAnim gives it for the animation playing (mCharFileBase = animation id
+   * 4), as when param1 is that form. A form's pattern changes only in
+   SetAnim while it is worn: a Mario cap taken again after a hit (St_Hurt's
+   SetAnim ran as Mario, then the cap flew) showed the hurt face, frozen
+   until the next animation change. All 100 patterns are loaded with the
+   player (InitResources). Visual only. */
+#include "SharedFilePtr.h"
+#include "private/BTP_File.h"
+extern SharedFilePtr *const data_ov002_020ff2f0[100];
+static void Coop_HatFace(daPly_c *p) {
+    u32 c = p->mHatCharacter & 3;
+    s32 t = p->mCharFileBase;
+    if (t >= 0x60)
+        t = 0x60;
+    t += (s32)c;
+    p->mModels.mTexSeqBody[c].SetFile(*(BTP_File *)data_ov002_020ff2f0[t]->filePtr, (t >> 2) == 1 ? 0x40000000 : 0,
+                                      0x1000, 0);
+}
 void Coop_HatChange(daPly_c *p, bool quiet) {
+    Coop_HatFace(p);
     if (!quiet && !Coop_MuNotOurs(p))
         func_02012790(p->mHatCharacter != p->mCharacter ? 0xb : 0xc);
     if (p->mPlayerNo == gLocalPlayerId)
@@ -100,7 +120,7 @@ int Coop_AlarmLong(u32 h, u32 a, u32 b, const Vector3 &pos, s16 e) {
 }
 
 /* Our player's NCS_GRP_CHARBGM_x (data_ov002_020ff0f4: 0x34 + param1) back in
-   after the other's character change (Coop_SetPeerChar) or its voice load
+   after the other's character change (Coop_SetPeerCharOf) or its voice load
    (Coop_VoiceSync), only when a wave archive of it is out: a reload frees it
    first and cuts a power-up music of ours that is playing. */
 extern "C" {

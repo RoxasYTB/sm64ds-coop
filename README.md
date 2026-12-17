@@ -199,8 +199,12 @@ or one melonDS window each.
    when window is not in focus* in *Config > Interface settings*: the consoles
    wait for each other, so one paused window stops everyone.
 
-melonDS also has *Host LAN game* and *Join LAN game* for several PCs: the
-co-op has not been tested that way yet. If you try it, tell us how it went.
+### On several PCs, with melonDS (LAN)
+
+This works too (tested by the author): on one PC choose **System >
+Multiplayer > Host LAN game**, on the others **System > Multiplayer > Join
+LAN game**, with the same patched ROM version on every PC. Then host and
+join in the game as below.
 
 ### On real DS consoles
 
@@ -812,6 +816,10 @@ le même dossier, pour retrouver vos sauvegardes.
   programmes séparés : les fenêtres ne se voient que si elles viennent de
   *Launch new instance*. Chaque fenêtre a sa sauvegarde à côté de la ROM :
   `nom.sav`, puis `nom.sav.2`, `.sav.3`, `.sav.4`.
+- **Plusieurs PC en réseau local** : ça marche aussi (testé par l'auteur).
+  Sur un PC, **System > Multiplayer > Host LAN game**, sur les autres
+  **System > Multiplayer > Join LAN game**, avec la même version de la ROM
+  patchée partout.
 - **Vraies consoles** : une carte flash par DS, avec la même ROM patchée (pas
   de Téléchargement DS). La coop tourne sur de vraies DS, même entre modèles
   différents : merci à Madelaine (madelaine_ sur le Discord) pour sa partie à

@@ -13,10 +13,16 @@ Wet-Dry World, L27 Tick Tock Clock, ...).
 
 ## Bugs
 
-### Not checked on a real DS
+### Real hardware: 4 consoles together less tested
 
-Nothing here has run on hardware yet. The lab's timing model (cycles,
-caches, radio) is the reference for every number below.
+The co-op has now been played on real consoles, also between
+different models: a game of 3 on a New 2DS XL, an original DS and a DS Lite
+(Madelaine, on the Discord), and the reports with photos in issues
+[#8](https://github.com/RoxasYTB/sm64ds-coop/issues/8) to
+[#10](https://github.com/RoxasYTB/sm64ds-coop/issues/10) (CodeThokk). A game
+of 4 real consoles is less tested. The numbers below still come from the
+lab: its timing model (cycles, caches, radio) is the reference for each of
+them.
 
 ### Rare disagreements between consoles (4 players only)
 

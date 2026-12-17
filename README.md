@@ -777,22 +777,60 @@ grants no rights to any Nintendo material, none of which is included.
 
 ## En français
 
-Super Mario 64 DS en coopération à deux (deux joueurs seulement pour la v1) : deux consoles, un château, une
-sauvegarde. Chacun garde son personnage ; étoiles, portes, casquettes et objets
-sont partagés en Wi-Fi local.
+Super Mario 64 DS en coopération de **2 à 4 joueurs** : une console par
+joueur, un château, une sauvegarde. Chacun garde son personnage ; étoiles,
+portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
+[la chaîne YouTube](https://www.youtube.com/@RoxasYTB), à commencer par
+[celle de la coop](https://youtu.be/_yII69C8Voo).
 
-1. Il faut votre propre ROM **Super Mario 64 DS (Europe) (En,Fr,De,Es,It)**
-   (SHA-1 `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`).
-2. Téléchargez le `.xdelta` dans [Releases](../../releases) et appliquez-le
-   (par exemple avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/)).
-3. L'hôte choisit **HOST** puis sa sauvegarde, l'invité choisit **JOIN**, puis
-   l'hôte touche **Touch to start** une fois l'invité arrivé.
+**Installer**
 
-Les deux consoles doivent avoir la même version : la 1.1 ne s'appaire pas
-avec la 1.0 (nouveautés : [changelog](docs/coop/CHANGELOG-1.1.md)). Nouveau
-en 1.1 entre autres : les dialogues des PNJ vus sur les deux consoles, le
-canon de l'autre joueur visible de l'extérieur (un seul joueur par canon),
-l'icône de liaison en jeu, des sauvegardes sans blocage et l'arrivée en cours
-de niveau sans gel.
+1. **Dumpez votre propre cartouche** (par exemple avec une 3DS ou une DSi
+   moddée). Aucune ROM n'est fournie ici, et il n'y en aura jamais.
+2. **Version européenne uniquement** : **Super Mario 64 DS (Europe)
+   (En,Fr,De,Es,It)**, code `ASMP` sur l'étiquette, SHA-1
+   `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`. Une ROM américaine,
+   japonaise ou tronquée ne marche pas et peut planter n'importe où.
+3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest)
+   (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
+   avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
+   du résultat est dans les notes de chaque version (v1.3.2 :
+   `ad24bfc57a4e3944459db0590a5ff7d1e21d1801`).
+4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
+   rangée sous ce nom.
 
-Version de test : signalez les bugs dans les [issues](../../issues).
+**Mettre à jour** : repatchez votre **dump européen d'origine**, jamais
+l'ancienne ROM patchée, et ce sur **toutes** les consoles (la 1.3.2 ne
+s'appaire pas avec la 1.3 ni la 1.3.1). Gardez le même nom de fichier, dans
+le même dossier, pour retrouver vos sauvegardes.
+
+**Jouer**
+
+- **melonDS 1.1** ou plus récent : ouvrez la ROM patchée, puis pour chaque
+  joueur en plus **System > Multiplayer > Launch new instance**, et ouvrez la
+  même ROM dans chaque fenêtre. Ne lancez pas melonDS deux fois comme deux
+  programmes séparés : les fenêtres ne se voient que si elles viennent de
+  *Launch new instance*. Chaque fenêtre a sa sauvegarde à côté de la ROM :
+  `nom.sav`, puis `nom.sav.2`, `.sav.3`, `.sav.4`.
+- **Vraies consoles** : une carte flash par DS, avec la même ROM patchée (pas
+  de Téléchargement DS). La coop tourne sur de vraies DS, même entre modèles
+  différents : merci à Madelaine (madelaine_ sur le Discord) pour sa partie à
+  3 sur New 2DS XL, DS et DS Lite, et à CodeThokk pour ses rapports avec
+  photos (issues #8 à #10). Une partie sur 4 vraies consoles est moins
+  testée.
+- L'hôte choisit **HOST** puis la sauvegarde, les invités (jusqu'à trois)
+  choisissent **JOIN**, puis l'hôte touche **Touch to start** quand tout le
+  monde est arrivé. Toutes les consoles doivent avoir exactement la même
+  version.
+
+Nouveautés : [1.3.2](docs/coop/CHANGELOG-1.3.2.md) (écran blanc à
+Sunshine Isles, HOST/JOIN après Save & Quit, le lapin à clé, issues #2
+à #8), [1.3.1](docs/coop/CHANGELOG-1.3.1.md) (écran noir dans la salle de
+jeux), [1.3](docs/coop/CHANGELOG-1.3.md) (parties à 3 et 4 plus rapides),
+[1.2](docs/coop/CHANGELOG-1.2.md) (jusqu'à 4 joueurs).
+
+Version de test : signalez les bugs dans les
+[issues](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md)
+(un bug par issue : version, émulateur ou vraie DS, nombre de joueurs,
+niveau, ce que faisait chacun, et si possible une vidéo), ou sur le
+[Discord](https://discord.gg/xntXAtprnr).

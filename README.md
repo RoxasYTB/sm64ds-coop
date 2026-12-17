@@ -17,6 +17,11 @@ with [I Turned SUPER MARIO 64 DS Into a CO-OP Adventure!](https://youtu.be/_yII6
 > [issue tracker](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md): see
 > [Report a bug](#report-a-bug) for what to write.
 
+<p align="center"><img src="docs/screenshots/real-hardware-four-ds.jpg" width="360" alt="Four real consoles running the co-op: a DS Lite, a New 2DS XL, an original DS and a DSi, four Yoshis on the castle grounds"> <img src="docs/screenshots/real-hardware-playing.jpg" width="360" alt="The same four consoles, a player pressing the buttons of the original DS"></p>
+
+*On real hardware: four different consoles, a DS Lite, a New 2DS XL, an original DS
+and a DSi, in the same game. From a video by Madelaine (@madelaine_ on the Discord).*
+
 <p align="center"><img src="docs/screenshots/four-players.png" width="720" alt="Four players on the castle grounds, the top screen of each of the four consoles"></p>
 
 *Version 1.2: four players on the castle grounds, the top screen of each of
@@ -780,6 +785,11 @@ grants no rights to any Nintendo material, none of which is included.
 ---
 
 ## En français
+
+<p align="center"><img src="docs/screenshots/real-hardware-four-ds.jpg" width="480" alt="Quatre vraies consoles : une DS Lite, une New 2DS XL, une DS originale et une DSi, quatre Yoshis dans la cour du château"></p>
+
+*Sur de vraies consoles : une DS Lite, une New 2DS XL, une DS originale et une DSi,
+dans la même partie. Tiré d'une vidéo de Madelaine (@madelaine_ sur le Discord).*
 
 Super Mario 64 DS en coopération de **2 à 4 joueurs** : une console par
 joueur, un château, une sauvegarde. Chacun garde son personnage ; étoiles,

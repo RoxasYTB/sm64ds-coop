@@ -10,19 +10,21 @@ co-op edition is one more in the long line of Super Mario 64 DS mods made by
 the community. Join us to share your own mods and hacks, ask questions, report
 what you find in co-op and follow what comes next.
 
-> **Early test build.** Expect bugs. Please report them with the
-> [issue tracker](../../issues), saying which level and what both players were doing.
+**Videos: [the YouTube channel](https://www.youtube.com/@RoxasYTB).** Start
+with [I Turned SUPER MARIO 64 DS Into a CO-OP Adventure!](https://youtu.be/_yII69C8Voo).
+
+> **Test build.** Expect bugs. Please report them in the
+> [issue tracker](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md): see
+> [Report a bug](#report-a-bug) for what to write.
 
 <p align="center"><img src="docs/screenshots/four-players.png" width="720" alt="Four players on the castle grounds, the top screen of each of the four consoles"></p>
 
 *Version 1.2: four players on the castle grounds, the top screen of each of
 the four consoles. Mario and three Yoshis, one colour per console.*
 
-**Video: coming soon.**
-
 ## What it does
 
-- **Two to four players (1.2).** One host and up to three guests. Players in
+- **Two to four players.** One host and up to three guests. Players in
   the same level and star play it together, in groups of 2, 3 or 4; the others
   play their own level, and anyone can join them at any time.
 - **One adventure, one save.** The host plays on their own save file, the
@@ -30,23 +32,47 @@ the four consoles. Mario and three Yoshis, one colour per console.*
   doors: one Mario, one Luigi, one Wario, and any number of Yoshis, one colour
   per console.
 - **Shared progress.** Stars, silver stars, coins, key and star doors,
-  caps, signposts and the minigames are kept in step between the two consoles.
-- **The other player is drawn live**: their animations, voice, cap, and their
-  head on the bottom-screen map.
+  caps, signposts and the minigames are kept in step between every console.
+- **The other players are drawn live**: their animations, voice, cap, and their
+  heads on the bottom-screen map.
 - **Separate stars stay separate.** If you pick different stars of a course,
   you play them on your own until you are back in the same one.
-- New co-op files skip the opening letter and start both players side by side
+- New co-op files skip the opening letter and start the players side by side
   on the castle grounds.
-- **New in 1.2:** up to four players, the cannon going back down after a shot,
+
+## What's new
+
+Each release has its own notes on the [Releases](../../releases) page, and a
+full changelog in [`docs/coop/`](docs/coop).
+
+- **1.3.2 (latest):** no more white screen in Sunshine Isles; HOST and JOIN
+  work again after Save & Quit; the "disconnected" message closes with A (the
+  host plays on alone, a guest goes back to the title screen); the key
+  rabbit's talk and key go to the player who caught it; fixes for the face
+  after a second cap, a player shown with an old cap, and a player frozen
+  after another Yoshi's tongue (issues #2 to #8). **1.3.2 does not pair with
+  1.3 or 1.3.1.** See the [1.3.2 changelog](docs/coop/CHANGELOG-1.3.2.md).
+- **1.3.1:** no more black screen when entering the rec room, the 1-star door
+  on the castle's first floor (issue #1). Same game code as 1.3, so it pairs
+  with 1.3. See the [1.3.1 changelog](docs/coop/CHANGELOG-1.3.1.md).
+- **1.3:** faster games of 3 and 4 players in the biggest levels: with three
+  or four players, objects far from every player rest and are not drawn. With
+  2 players nothing changes. In a game of 3 or 4, 1.3 does not pair with 1.2.
+  See the [1.3 changelog](docs/coop/CHANGELOG-1.3.md).
+- **1.2:** up to four players, the cannon going back down after a shot,
   many more objects kept the same on every console, and faster 4-player
   levels. See the [1.2 changelog](docs/coop/CHANGELOG-1.2.md). Version 1.2
   does not pair with 1.1.
-- **New in 1.1:** talks with NPCs and signs seen on both consoles, the
+- **1.1:** talks with NPCs and signs seen on both consoles, the
   other player's cannon seen from outside (one player per cannon), a link
   icon in game, saves that no longer freeze the game, less input lag, and
   joining a level the other is playing without a freeze. See the
   [1.1 changelog](docs/coop/CHANGELOG-1.1.md). Version 1.1 does not pair
   with 1.0.
+
+What is still wrong: the [open issues](../../issues),
+[KNOWN-ISSUES.md](docs/coop/KNOWN-ISSUES.md), and the known bugs listed in
+the [v1.3 release notes](../../releases/tag/v1.3) (still true in 1.3.2).
 
 ## Screenshots
 
@@ -115,29 +141,82 @@ the four consoles. Mario and three Yoshis, one colour per console.*
 
 ## Get it
 
-1. You need your own dump of **Super Mario 64 DS (Europe) (En,Fr,De,Es,It)**.
-   It must match this SHA-1: `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`.
-2. Download `Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta`
-   from the [Releases](../../releases) page.
-3. Apply it with an xdelta tool, for example
-   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser, or:
+1. **Dump your own cartridge.** No ROM is provided here, and none will be:
+   don't ask for one, and don't post links to ROMs in the issues. Dump your
+   own cartridge, for example with a modded 3DS or DSi.
+2. **Europe only.** It must be **Super Mario 64 DS (Europe) (En,Fr,De,Es,It)**,
+   game code `ASMP` on the cartridge label, with this SHA-1:
+   `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`.
+   Any other version (USA, Japan...) or a trimmed dump will not work, and can
+   crash anywhere. Rom Patcher JS (below) shows your file's SHA-1.
+3. **Download the `.xdelta`** from the
+   [Latest release](../../releases/latest), under *Assets*. Its name carries
+   the version, for example
+   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.2.Europe.En.Fr.De.Es.It.xdelta`.
+   It is not the game, only the list of changes to make to your dump.
+4. **Apply it** with an xdelta tool, for example
+   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser
+   (ROM file, Patch file, Apply patch), or:
    ```
-   xdelta3 -d -s "Super Mario 64 DS (Europe) (En,Fr,De,Es,It).nds" "Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta" "Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).nds"
+   xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
+5. **Check the result.** Each release's notes give the SHA-1 of the patched
+   ROM. For v1.3.2: `ad24bfc57a4e3944459db0590a5ff7d1e21d1801`.
+6. **Give the patched ROM a short name and keep it** (for example
+   `sm64ds-coop.nds`). Your save is stored under that name (see
+   [Saves](#saves)).
 
-No ROM is provided here, and none will be.
+### Updating to a new version
+
+- **Patch your original EU dump again**, the one with SHA-1 `1367529f...6cd7`,
+  with the new `.xdelta`. Never apply a new `.xdelta` to an already patched
+  ROM: it will not work.
+- **Update every console.** Versions often do not pair with each other
+  (1.3.2 does not pair with 1.3 or 1.3.1).
+- **Keep the same file name, in the same folder**, so the emulator finds your
+  save again. Keep a copy of your `.sav` files first: this is a test build.
 
 ## Play
 
-Every player needs the patched ROM, on two to four DS consoles (flashcart) or
-emulator instances linked for local wireless (melonDS: *Multiplayer > Launch new
-instance*).
+Every player needs the same patched ROM: one DS each with its own flashcart,
+or one melonDS window each.
 
-1. **Host:** in the main menu, choose **HOST**, then your save file.
-2. **Guests (up to three):** choose **JOIN**.
-3. Once everyone has walked in, the host touches **Touch to start**.
+### On one PC, with melonDS
 
-Both consoles must run exactly the same version of the patch.
+1. Use **melonDS 1.1** or newer, from the
+   [official site](https://melonds.kuribo64.net/) (1.1 is the version the
+   co-op is tested with).
+2. Open the patched ROM with *File > Open ROM...*.
+3. For each extra player, choose **System > Multiplayer > Launch new
+   instance** (up to four windows), and open the same patched ROM in each new
+   window.
+4. **Do not start melonDS twice as two separate programs.** The windows only
+   see each other's local wireless when they come from *Launch new instance*.
+5. The keyboard only controls the window you clicked last. For several
+   players, plug in controllers and, in each window, pick a different one in
+   *Config > Input and hotkeys*, *Joystick* list.
+6. If every window stops when you click another one, untick *Pause emulation
+   when window is not in focus* in *Config > Interface settings*: the consoles
+   wait for each other, so one paused window stops everyone.
+
+melonDS also has *Host LAN game* and *Join LAN game* for several PCs: the
+co-op has not been tested that way yet. If you try it, tell us how it went.
+
+### On real DS consoles
+
+Each DS needs its own flashcart with the same patched ROM. Download Play is
+not used: each DS runs its own copy of the game. The co-op runs on real DS
+consoles, also between different models (see [Real hardware](#real-hardware)).
+
+### Host and join
+
+1. **Host:** in the main menu, choose **HOST**, then the save file everyone
+   will play on.
+2. **Guests (up to three):** choose **JOIN**, wait on the *LOADING GAME
+   DATA...* screen until the host has picked a file, then walk into the lobby.
+   Guests play on the host's save, not on their own.
+3. Once every figure stands still at its place, the host touches **Touch to
+   start**.
 
 <table>
 <tr>
@@ -165,7 +244,79 @@ Both consoles must run exactly the same version of the patch.
 </tr>
 </table>
 
+Every console must run exactly the same version of the patch. If JOIN never
+finds the host, check that first, then (in melonDS) that every window came
+from *Launch new instance*.
+
+If a console leaves or stops answering for about five seconds, the others get
+*Partner disconnected*: press A, the host plays on alone and a guest goes back
+to the title screen. If the host quits, everyone starts over: a DS game cannot
+pass the host role to another console.
+
+### Saves
+
+- The host's save file is the one everyone plays; it is sent to the guests in
+  the lobby, and every console keeps its own copy in step.
+- **melonDS** writes the save next to the ROM, under the ROM's name:
+  `sm64ds-coop.sav` for the first window, then `sm64ds-coop.sav.2`,
+  `.sav.3`, `.sav.4` for the windows from *Launch new instance*. That is why
+  the patched ROM must keep the same name after an update: a new name starts
+  with no save. (A save folder set in melonDS's *Path settings* is used
+  instead of the ROM's folder.)
+- **On a flashcart**, the save is usually a `.sav` named after the ROM (where
+  it goes depends on the flashcart and its menu), so keep the name there too.
+- When the game says *Saved*, wait about 2 seconds before turning the console
+  off, or that last save can be lost (the previous one stays valid).
+
+## Real hardware
+
+**The co-op runs on real DS consoles, also between different models.** Thanks
+to the community for testing it:
+
+- **Madelaine** (madelaine_ on the [Discord](https://discord.gg/xntXAtprnr))
+  played a game of 3 on a New 2DS XL, an original DS and a DS Lite, and
+  shared a photo of it on the Discord.
+- **[CodeThokk](https://github.com/CodeThokk)** reported bugs found on real
+  consoles, with photos, in issues [#8](../../issues/8), [#9](../../issues/9)
+  and [#10](../../issues/10).
+
+Each console needs its own flashcart with the same patched ROM. Games of 2
+and 3 on real hardware have been reported; **4 real consoles together are
+less tested**. The frame rates in the release notes come from the Coop Lab
+(four emulated consoles at a DS Lite's own timing), not from a real DS.
+Reports from real hardware are very welcome.
+
+## Report a bug
+
+Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md),
+**one bug per issue**, titled with what happens and where. The template asks
+for:
+
+1. The version of the co-op (v1.3.2...) and that the ROM is the **Europe**
+   one (SHA-1 `1367529f...6cd7` before patching).
+2. Where it runs: emulator and its version (melonDS 1.1...) and how the
+   players were started (*Launch new instance*, several PCs), or real DS
+   (which models, which flashcarts).
+3. How many players, and which characters.
+4. Where and how to make it happen again (level, star, what each player was
+   doing), every time or sometimes, new save file or not.
+5. What you see, and on which console: black or white screen, freeze, reset,
+   melonDS closing; and what the other consoles show.
+6. **A video of every screen or window**, even filmed with a phone: it helps
+   the most. Issue #1 was reproduced and fixed the same day thanks to one.
+
+After a fix, patch **every** console again from your original EU dump, with
+the same ROM file name to keep your save.
+
+You can also ask on the [Discord](https://discord.gg/xntXAtprnr).
+
 ## How it works
+
+The sections below were first written for two players (1.0 and 1.1), so they
+often say "both consoles" and "the other player". From 1.2 the same design
+runs with up to four: the host's console relays every guest's input to the
+others, and each console runs every player of its level. The
+[1.2 changelog](docs/coop/CHANGELOG-1.2.md) has the details.
 
 ### The idea: the same game on both consoles
 
@@ -257,8 +408,9 @@ unchanged. Everything that decides the *world* had to stop depending on
 ### Networking and link
 
 - **A new wireless layer.** Co-op runs its own link on the DS wireless
-  library (parent/child "MP" mode, its own game ID, port 4, room for two
-  players). The retail VS wireless functions are left as empty stubs.
+  library (parent/child "MP" mode, its own game ID, port 4). From 1.2 the
+  host takes up to three children, and relays what each sends to the
+  others. The retail VS wireless functions are left as empty stubs.
 - **No Download Play.** Each DS runs its own copy of the game. The retail
   Download Play file share (WFS) and the wireless block transfer (WBT) code
   are stubbed, and the space they used now holds the co-op runtime and part
@@ -531,15 +683,15 @@ unchanged. Everything that decides the *world* had to stop depending on
   from the cartridge at every change; saves no longer block the game. The
   last user test showed no visible frame drop (melonDS).
 
-### Real hardware
+### Hardware notes
 
 - Each DS boots its own copy from its own card; Download Play is not used.
-- Both consoles must run exactly the same build: the packet and blob formats
+- Every console must run exactly the same build: the packet and blob formats
   change between versions.
 - The debug journal writes to an emulator-only debug port, which a real DS
-  ignores; release builds (`COOP_LOG 0`) drop it entirely.
-- Testing so far has been done on two linked melonDS instances. None of the
-  latest 1.1 changes has been checked on a real DS yet.
+  ignores; release builds (`COOP_DEBUG 0`) drop it entirely.
+- See [Real hardware](#real-hardware) above for what was played on real
+  consoles.
 
 ### What was removed
 
@@ -555,6 +707,10 @@ unchanged. Everything that decides the *world* had to stop depending on
   profile (`COOP_PROF`, off).
 
 ### Known limitations
+
+This list dates from 1.1. The current one is in
+[KNOWN-ISSUES.md](docs/coop/KNOWN-ISSUES.md), the latest release notes and
+the [open issues](../../issues).
 
 - Bosses can go out of sync.
 - Two players with the same character cut each other's voices; in the castle
@@ -574,7 +730,8 @@ unchanged. Everything that decides the *world* had to stop depending on
   off in the next 0.5 to 2 seconds loses that last save (the previous one
   stays valid).
 - Big star gates opened by the other player: implemented, not tested yet.
-- The input delay is fixed at 2 frames (no adaptive delay yet).
+- The input delay is fixed: 2 frames with 2 players in a level, 3 frames
+  (100 ms) with 3 or 4 (no adaptive delay yet).
 - The giant mushroom and the map's bomb icon are missing from the VS icon
   sheet (the castle key's icon is copied in since 1.1).
 - Bowser's keys are untested (both players may leave the level).
@@ -584,19 +741,24 @@ unchanged. Everything that decides the *world* had to stop depending on
 
 ## Build from source
 
-The ROM is built from the C++ in `src/` (the game) and `mods/` (the co-op),
-on top of files extracted from your own ROM. It needs the Metrowerks
-CodeWarrior for DS compiler (`mwccarm`), which is proprietary and not included,
-plus `dsd`, Python 3 and Wine or wibo. `./build.sh` writes
-`build/sm64ds-mod.nds`; the co-op settings (`COOP_LOG`, `COOP_PERF`,
-`COOP_PROF`) are in `include/coop.h`. Set `COOP_LOG` to 0 for a release
-build (the 1.1 release is built that way); `COOP_PERF` 1 builds the
-measurement ROM.
+This repository holds only the co-op's own files. `./setup.sh` fetches the
+[sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp) at a pinned
+commit into `../sm64ds-deps/decomp` and applies `patches/decomp.patch`; the
+game's files come from your own ROM
+(`./setup.sh --rom "<your EU dump>.nds" --mwccarm DIR --bin DIR`). It needs
+the Metrowerks CodeWarrior for DS compiler (`mwccarm`), which is proprietary
+and not included, plus `dsd`, Python 3 and Wine or wibo. `./build.sh` copies
+the co-op's files into that checkout, builds there and writes
+`build/sm64ds-mod.nds`. The co-op settings are in `include/coop.h`:
+`COOP_DEBUG` 0 for a release build (no debug journal, no FPS counter),
+`COOP_PERF` 1 for the measurement ROM. The Coop Lab (`lab/`, four linked
+melonDS 1.1 cores in a web page) has its own `lab/setup.sh`.
 
 The co-op code is in `mods/extra/` (`coop_native.cpp` for the lockstep and
 the join transfer, plus `coop_talk`, `coop_save`, `coop_anim`, `coop_spawn`,
 `coop_music`, `coop_head`, `coop_net`, `coop_lock`, `coop_door`,
-`coop_flags`, `coop_pace`, `coop_actors`, `coop_two`, `coop_prof`),
+`coop_flags`, `coop_pace`, `coop_actors`, `coop_two`, `coop_four` for the
+4-player link, `coop_prof`...),
 `mods/wbt_*.cpp` and `mods/unit0203d7b8.cpp`; `docs/coop/` holds the design
 notes, the changelog and the test list, and
 [`docs/coop-debug-codes.html`](docs/coop-debug-codes.html) the debug codes.

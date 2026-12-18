@@ -18,6 +18,20 @@ Chaque optimisation a son interrupteur dans `include/coop.h` (1 par défaut,
 | `COOP_OPT_BONE_TREE` | `ModelComponents::SampleBoneTree` / `ModelComponents::func_020453c0` et `ModelComponents::ComposeBoneTree` / `ModelComponents::func_02045074` | Même ordre des os, même override `anim`/`animFrame` transmis aux enfants et aux frères. L'appel au frère était la dernière instruction : ici une boucle. Sampler et matrice de rotation en ligne (voir les deux autres lignes). L'os racine (parent à l'offset 0) a pour parent lui-même, qu'UpdateVertsUsingBones vient de mettre à l'identité. `MTX_Concat43(m, I, out)` donne m mot pour mot, donc m est copié. On vérifie à chaque fois que la matrice est bien l'identité, sinon c'est le Concat43 retail. | Par os, 2 appels de moins (sampler, rotation). Un Concat43 de moins par modèle. ~0,3 à 0,5 % à 4P HMC (SampleBoneTree 0,78 + ComposeBoneTree 0,57 + une part de Concat43 3,02). | Diviseur, racine, RNG, sons, spawns : aucun. Fuzz du Concat43 par l'identité : exact. Pile : moins profonde que retail (frères en boucle). Cache I : 0x274 + 0x380 octets en RAM principale, à la place de 0xbc + 0x104 + 0x1a4 (sans compter le sampler en ITCM). |
 | `COOP_OPT_ROT_TR` | `Matrix4x3_FromRotationTranslation` / `func_02045178` (hook global, sert aussi à ComposeBoneTree en ligne) | Mêmes produits. Si l'index de table de l'angle x est 0 (sinus 0, cosinus 0x1000, vérifié au hook : `sBoneRot0`), alors `(0x1000*c)>>12 == c` et `FX_MUL(b,0) == 0`, et 5 des 10 produits disparaissent. Si les trois angles sont d'index 0, la rotation est l'identité. Fuzz : 1 M matrices, les 3 chemins identiques à l'original. | Petit, ~0,2 à 0,4 % (la fonction fait 1,24 % à 4P HMC). Beaucoup d'os ne tournent que sur y/z, ou pas du tout. | Diviseur, racine, RNG, sons, spawns : aucun. Rien d'autre. |
 
+## A/B à chaud (build COOP_DEBUG seulement)
+
+La commande lab 5 (`gCoopPerfAB`, définie dans coop_memo.cpp de perf/cpu) remet chaque optimisation sur le chemin retail sans rebuild :
+
+- bit 0x10 = BONE_TREE ;
+- bit 0x20 = BCA_FUSE ;
+- bit 0x40 = ROT_TR.
+
+Le hook est retiré : ses deux mots d'origine sont gardés et remis. Les parcours appellent alors le sampler ou la rotation retail.
+
+La release n'a pas ce code : les raccourcis y sont fixes.
+
+Un build debug de perf/actors seule ne linke pas sans perf/cpu, qui définit `gCoopPerfAB`. Vérifié avec un stub temporaire, non commité.
+
 ## Vérifications faites
 
 - Build release (COOP_DEBUG 0, COOP_DEBUG_LEVEL -1) : compile et linke (`./build.sh`, 41 s). ITCM inchangée (704 octets libres, 192 utilisables).

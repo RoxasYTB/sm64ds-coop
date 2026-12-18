@@ -33,6 +33,25 @@ extern "C" const u8 data_02099f84[3]; /* the angle interpolator's */
 extern "C" void func_02048234(Matrix4x3 *out, int sa, int sb, int sc, u16 ax, u16 ay, u16 az, int tx, int ty,
                               int tz); /* Matrix4x3_FromScaleRotationTranslation */
 
+/* COOP_DEBUG builds: lab command 5 (gCoopPerfAB, perf/cpu's coop_memo.cpp)
+   turns each one back to the retail path while the game runs (A/B on one
+   saved state): 0x10 BONE_TREE, 0x20 BCA_FUSE, 0x40 ROT_TR. The release
+   has the shortcuts on, fixed. */
+#if COOP_DEBUG
+extern "C" u32 gCoopPerfAB;
+static u8 sBoBcaOn = 1, sBoRotOn = 1; /* (the walks' inline sampler, rotation) */
+#define COOP_BO_BCA_ON sBoBcaOn
+#define COOP_BO_ROT_ON sBoRotOn
+struct Ctx;
+struct Src;
+struct Dst;
+void func_0204547c(Ctx *a, Src *b, int c, Dst *elem); /* BCA_SampleBone */
+void func_02045178(Matrix4x3 *out, int ax, int ay, int az, int tx, int ty, int tz); /* Matrix4x3_FromRotationTranslation */
+#else
+#define COOP_BO_BCA_ON 1
+#define COOP_BO_ROT_ON 1
+#endif
+
 /* the BMD file bone's walk links (ModelComponents.cpp's Node prefix) */
 struct CoopBoneNode {
     s16 index;  /* f0: this bone */
@@ -202,7 +221,12 @@ extern "C" void Coop_BoneSampleTree(ModelComponents *mc, BMD_Bone *fileBone, BCA
             file = bone->anim;
             frame = bone->animFrame;
         }
-        Coop_BcaBone(file, &file->boneTracks[n->index], frame, bone);
+#if COOP_DEBUG
+        if (!COOP_BO_BCA_ON)
+            func_0204547c((Ctx *)file, (Src *)&file->boneTracks[n->index], frame, (Dst *)bone);
+        else
+#endif
+            Coop_BcaBone(file, &file->boneTracks[n->index], frame, bone);
         bone->scaled |= bone[n->parent].scaled;
         if (n->child != 0)
             Coop_BoneSampleTree(mc, fileBone + n->child, file, frame);
@@ -226,6 +250,11 @@ extern "C" void Coop_BoneComposeTree(ModelComponents *mc, BMD_Bone *fileBone) {
         int a = n->index;
         const ModelBone *bone = &mc->bones[a];
         Matrix4x3 m;
+#if COOP_DEBUG
+        if (bone->scaled == 0 && !COOP_BO_ROT_ON)
+            func_02045178(&m, bone->rotX, bone->rotY, bone->rotZ, bone->transX, bone->transY, bone->transZ);
+        else
+#endif
         if (bone->scaled == 0)
             Coop_BoneRot(&m, bone->rotX, bone->rotY, bone->rotZ, bone->transX, bone->transY, bone->transZ);
         else
@@ -266,21 +295,55 @@ extern "C" char _ZN15ModelComponents13func_02045074EP8BMD_Bone[];              /
 extern "C" char _Z13func_02045178P9Matrix4x3iiiiii[];                         /* Matrix4x3_FromRotationTranslation */
 /* the sampler's first words (its build: no branch among them) */
 static const u32 sBoWSample[] = {0xe92d41f0u, 0xe24dd008u, 0xe1a08000u, 0xe1d840b2u};
+#if COOP_DEBUG
+/* a hook that can be taken off again: the two words it covers kept */
+struct CoopBoHk {
+    u32 w[2];
+    u8 saved;
+};
+static CoopBoHk sBoHk[4];
+static void Coop_BoneSet(CoopBoHk *h, void *fn, void *to, const u32 *w, int n, int want) {
+    volatile u32 *f = (volatile u32 *)fn;
+    if (want) {
+        int i;
+        if (f[0] == 0xe51ff004u)
+            return;
+        for (i = 0; i < n; i++)
+            if (f[i] != w[i])
+                return;
+        h->w[0] = f[0];
+        h->w[1] = f[1];
+        h->saved = 1;
+        Coop_BoneHook(fn, to, w, n);
+    } else if (h->saved && f[0] == 0xe51ff004u && f[1] == (u32)to) {
+        f[0] = h->w[0];
+        f[1] = h->w[1];
+        DC_FlushRange((const void *)f, 8);
+        IC_InvalidateRange((void *)f, 8);
+    }
+}
+#define COOP_BO_SET(k, fn, to, w, n, bit) Coop_BoneSet(&sBoHk[k], (void *)(fn), (void *)(to), (w), (n), !(gCoopPerfAB & (bit)))
+#else
+#define COOP_BO_SET(k, fn, to, w, n, bit) Coop_BoneHook((void *)(fn), (void *)(to), (w), (n))
+#endif
 /* every frame (Coop_ActorHooks); a hooked function is left as it is */
 extern "C" void Coop_BonesTick(void) {
+#if COOP_DEBUG
+    sBoBcaOn = !(gCoopPerfAB & 0x20);
+    sBoRotOn = !(gCoopPerfAB & 0x40);
+#endif
 #if COOP_OPT_BCA_FUSE
-    Coop_BoneHook((void *)_Z13func_0204547cP3CtxP3SrciP3Dst, (void *)&Coop_BcaSample, sBoWSample,
-                  sizeof(sBoWSample) / sizeof(sBoWSample[0]));
+    COOP_BO_SET(0, _Z13func_0204547cP3CtxP3SrciP3Dst, &Coop_BcaSample, sBoWSample,
+                sizeof(sBoWSample) / sizeof(sBoWSample[0]), 0x20);
 #endif
 #if COOP_OPT_BONE_TREE || COOP_OPT_ROT_TR
     sBoneRot0 = FX_SinCosTable_[0] == 0 && FX_SinCosTable_[1] == 0x1000;
 #endif
 #if COOP_OPT_ROT_TR
-    Coop_BoneHook((void *)_Z13func_02045178P9Matrix4x3iiiiii, (void *)&Coop_BoneRotFn, 0, 0);
+    COOP_BO_SET(1, _Z13func_02045178P9Matrix4x3iiiiii, &Coop_BoneRotFn, 0, 0, 0x40);
 #endif
 #if COOP_OPT_BONE_TREE
-    Coop_BoneHook((void *)_ZN15ModelComponents13func_020453c0EP8BMD_BoneP8BCA_Filei,
-                  (void *)&Coop_BoneSampleTree, 0, 0);
-    Coop_BoneHook((void *)_ZN15ModelComponents13func_02045074EP8BMD_Bone, (void *)&Coop_BoneComposeTree, 0, 0);
+    COOP_BO_SET(2, _ZN15ModelComponents13func_020453c0EP8BMD_BoneP8BCA_Filei, &Coop_BoneSampleTree, 0, 0, 0x10);
+    COOP_BO_SET(3, _ZN15ModelComponents13func_02045074EP8BMD_Bone, &Coop_BoneComposeTree, 0, 0, 0x10);
 #endif
 }

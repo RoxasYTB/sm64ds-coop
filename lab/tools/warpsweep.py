@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""warpsweep.py: the warp sweep. The players are not sent into levels directly
+(that never meets the bugs players report): each one is put on a warp of the
+level (scene exits = paintings, pipes, holes, sub-area doors; castle doors, star
+doors, key doors; teleports; stars; the pause menu's exit; a fall out), one
+after the other, and the game does the transition itself.
+
+usage: warpsweep.py [--port 8200] [--n 2] [--order host,guest] LEVEL[:kinds] ...
+  kinds: exit,door,tele,star,pause,death (default exit,door,tele)
+One line per (level, warp, order): where each player went, the session after,
+crash / stall / divergence (COOP 20) / never-together; the summary at the end
+counts the bad lines. A crash or a stall stops it (STOPPED L #k, exit 2):
+tools/wsweep.sh then starts a fresh lab and goes on from the next warp.
+Lab artifacts to know: the lab's place (cmd 2) moves a player on its own
+console only (a COOP 20 when done inside a session), and a locked key door
+next to a stairs exit (castle 1F/2F) sends the mover through the exit.
+
+Each warp: everyone back to LEVEL (the lab's direct warp, the reset), the
+session formed, then the movers one by one (order host: console 0 first, then
+the others; guest: the last console first, the host last), each waiting for its
+level or area to change (or 12 s), then all together in the destination.
+"""
+import json, math, sys, time, urllib.request, argparse
+
+EXIT, ROOM, DOOR, GATE, TELE, STAR, SILVER = 0x15d, 0x15c, 0x161, 0x162, 0x15b, 178, 179
+KINDS = {'exit': (EXIT,), 'door': (ROOM, DOOR, GATE), 'tele': (TELE,), 'star': (STAR,)}
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--port', type=int, default=8200)
+ap.add_argument('--n', type=int, default=2)
+ap.add_argument('--order', default='host,guest')
+ap.add_argument('--max', type=int, default=99, help='warps per level')
+ap.add_argument('--only', default='', help='indexes of the warps to run (a,b,c)')
+ap.add_argument('--star', type=int, default=0)
+ap.add_argument('--from', dest='frm', type=int, default=0, help='first warp index (a resumed sweep)')
+ap.add_argument('levels', nargs='+')
+A = ap.parse_args()
+H = 'http://127.0.0.1:%d' % A.port
+
+
+def get(path, t=6):
+    try:
+        with urllib.request.urlopen(H + path, timeout=t) as r:
+            return json.loads(r.read())
+    except Exception:
+        return None
+
+
+def post(path, t=6):
+    try:
+        req = urllib.request.Request(H + path, data=b'', method='POST')
+        with urllib.request.urlopen(req, timeout=t) as r:
+            return json.loads(r.read() or b'{}')
+    except Exception:
+        return None
+
+
+def state(acts=False):
+    for _ in range(5):
+        s = get('/api/state' + ('' if acts else '?acts=0'))
+        if s and 'inst' in s:
+            return s['inst']
+        time.sleep(1)
+    return []
+
+
+def press(i, keys, frames=6, gap=0):
+    post('/api/press?i=%d&keys=%s&frames=%d&gap=%d' % (i, keys, frames, gap))
+
+
+def place(i, x, y, z, ang=None):
+    q = '/api/lab?i=%d&cmd=2&x=%g&y=%g&z=%g' % (i, x, y, z)
+    if ang is not None:
+        q += '&arg=%d' % (ang & 0xffff)
+    post(q)
+
+
+LOGN = {}
+
+
+def coop_lines(i):
+    out = []
+    while True:
+        r = get('/api/log?i=%d&coop=1&after=%d&max=2000' % (i, LOGN.get(i, 0)))
+        if not r:
+            break
+        for n, fr, t, s in r:
+            LOGN[i] = n
+            out.append(s)
+        if len(r) < 2000:
+            break
+    return out
+
+
+def drain():
+    for i in range(A.n):
+        coop_lines(i)
+
+
+def together(I, L):
+    return all(x.get('lab') and x.get('level') == L and x.get('phase') == 1 and x.get('nm') == A.n - 1
+               and x['pl'][0]['on'] for x in I)
+
+
+def crashes(I):
+    return [x['i'] for x in I if x.get('crash')]
+
+
+def warp_all(L, star):
+    post('/api/lab?all=1&cmd=1&arg=%d' % (L | (star + 1) << 16))
+    time.sleep(3)
+    t0 = time.time()
+    while time.time() - t0 < 90:
+        I = state()
+        if crashes(I):
+            return 'CRASH'
+        if together(I, L):
+            return 'OK'
+        for x in I:  # the star select: A only on a console with no player yet
+            if not (x.get('pl') and x['pl'][0]['on'] and x.get('level') == L):
+                press(x['i'], 'A', 4)
+                if time.time() - t0 > 20:  # (a Game Over screen: CONTINUE, lives spent by the sweep's falls)
+                    post('/api/press?i=%d&tx=128&ty=71&frames=4' % x['i'])
+        time.sleep(1.5)
+    return 'wait'
+
+
+def warps(L, kinds):
+    I = state(True)
+    acts = I[0].get('act', []) if I else []
+    want = set()
+    for k in kinds:
+        want.update(KINDS.get(k, ()))
+    seen, out = set(), []
+    for a in acts:
+        uid, aid, x, y, z, ay = a[0], a[1], a[2], a[3], a[4], a[5]
+        prm = a[7] if len(a) > 7 else 0
+        if aid not in want:
+            continue
+        key = (aid, x // 50, y // 50, z // 50)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(dict(kind=aid, x=x, y=y, z=z, ay=ay, prm=prm, ax=a[8] if len(a) > 9 else 0))
+    if 'pause' in kinds:
+        out.append(dict(kind='pause'))
+    if 'death' in kinds:
+        out.append(dict(kind='death'))
+    return out
+
+
+def name(w):
+    k = w['kind']
+    if k == 'pause' or k == 'death':
+        return k
+    n = {EXIT: 'exit', ROOM: 'room', DOOR: 'door', GATE: 'stargate', TELE: 'tele', STAR: 'star'}.get(k, str(k))
+    if k == EXIT:
+        n += '>L%d.%d' % ((w['prm'] >> 24) & 0xff, (w['prm'] >> 16) & 0xff)
+    return '%s(%d,%d,%d)' % (n, w['x'], w['y'], w['z'])
+
+
+def act_on(i, w, I):
+    """put console i's player on the warp"""
+    k = w['kind']
+    if k == 'pause':  # START, then the menu's exit course (down, A), as a player does
+        press(i, 'START', 4, 30)
+        post('/api/press?i=%d&tx=128&ty=160&frames=4' % i)  # EXIT COURSE (touch screen)
+        return
+    if k == 'death':
+        p = I[i]['pl'][0]
+        place(i, p['x'], -20000, p['z'])
+        return
+    x, y, z = w['x'], w['y'], w['z']
+    if k in (ROOM, DOOR, GATE):
+        # in front of the door, facing it, then walk in; the other side when nothing happened
+        lv0, ar0 = I[i].get('level'), I[i].get('area')
+        a = w['ay'] * math.pi / 32768
+        dx, dz = math.sin(a), math.cos(a)
+        for side in ((1, -1) if i % 2 == 0 else (-1, 1)):
+            px, pz = x + dx * 90 * side, z + dz * 90 * side
+            ang = int(math.atan2(-dx * side, -dz * side) * 32768 / math.pi)
+            place(i, px, y + 5, pz, ang)
+            time.sleep(0.3)
+            press(i, 'UP', 50)
+            time.sleep(2.5)
+            J = state()
+            if J and (J[i].get('level') != lv0 or J[i].get('area') != ar0 or J[i]['pl'][0]['on'] == 0):
+                break
+        return
+    if k == STAR:
+        place(i, x, y - 40, z)
+        return
+    if k == EXIT:
+        # through the exit's plane (daChScene_c: the sign of the local z changes in its box)
+        ax = w.get('ax', 0) * math.pi / 32768
+        a = w['ay'] * math.pi / 32768
+        n = (-math.cos(ax) * math.sin(a), math.sin(ax), math.cos(ax) * math.cos(a))
+        place(i, x + 45 * n[0], y + 45 * n[1], z + 45 * n[2])
+        time.sleep(0.35)
+        place(i, x - 45 * n[0], y - 45 * n[1], z - 45 * n[2])
+        return
+    place(i, x, y + 10, z)
+
+
+def run_one(L, w, order):
+    drain()
+    r = warp_all(L, A.star)
+    if r != 'OK':
+        return 'reset:%s' % r, None
+    I = state()
+    movers = list(range(A.n)) if order == 'host' else list(range(A.n - 1, -1, -1))
+    went, t_all = [], time.time()
+    for i in movers:
+        I = state()
+        lv0, ar0 = I[i].get('level'), I[i].get('area')
+        act_on(i, w, I)
+        t0, dest, again = time.time(), None, 1
+        while time.time() - t0 < 12:
+            J = state()
+            if again and time.time() - t0 > 5 and J[i]['pl'][0]['on'] and J[i].get('level') == lv0 and J[i].get('area') == ar0:
+                # (not on a star select or a load: a placement now would wait in the mailbox and land in the next level)
+                # still here: a box this placement opened (a locked door next to the warp) closed, then once more
+                again = 0
+                press(i, 'A', 4, 20)
+                press(i, 'A', 4, 20)
+                time.sleep(1.5)
+                act_on(i, w, state())
+            time.sleep(0.7)
+            I = state()
+            if crashes(I):
+                return 'CRASH %s' % [I[c].get('crash') for c in crashes(I)], I
+            x = I[i]
+            if x['pl'][0]['on'] == 0 and time.time() - t0 > 2:
+                press(i, 'A', 4)  # a painting's star select: the first star, as a player picks one
+            if x.get('level') != lv0 or x.get('area') != ar0:
+                dest = '%s.%s' % (x.get('level'), x.get('area'))
+                # the level, when it is one: wait for this console's load
+                break
+        went.append('P%d>%s' % (i + 1, dest or 'stay'))
+        time.sleep(2.5)
+    # all together where they went (or where they stayed)
+    t0, last_tick, frozen = time.time(), {}, {}
+    res = 'apart'
+    while time.time() - t0 < 60:
+        I = state()
+        if crashes(I):
+            return 'CRASH %s' % [I[c].get('crash') for c in crashes(I)], I
+        for x in I:
+            tk = x.get('tick')
+            if tk == last_tick.get(x['i']):
+                frozen[x['i']] = frozen.get(x['i'], 0) + 1
+            else:
+                frozen[x['i']] = 0
+            last_tick[x['i']] = tk
+        if any(v >= 12 for v in frozen.values()):
+            res = 'STALL P%s' % ','.join(str(k + 1) for k, v in frozen.items() if v >= 12)
+            break
+        for x in I:
+            if x['pl'][0]['on'] == 0 and time.time() - t0 > 3:
+                press(x['i'], 'A', 4)
+        lv = {x.get('level') for x in I}
+        if len(lv) == 1 and together(I, lv.pop()):
+            res = 'together'
+            break
+        time.sleep(1)
+    # a few seconds together: the first divergence shows by then
+    time.sleep(4)
+    I = state()
+    div = []
+    for i in range(A.n):
+        for s in coop_lines(i):
+            p = s.split()
+            if len(p) > 3 and p[3] == '20':
+                div.append('P%d:%s' % (i + 1, ' '.join(p[2:7])))
+    out = '%s | %s | L%s' % (' '.join(went), res, '/'.join(str(x.get('level')) for x in I))
+    if div:
+        out += ' | DIV %d %s' % (len(div), div[0])
+    return out, I
+
+
+bad = 0
+for spec in A.levels:
+    L, _, ks = spec.partition(':')
+    L = int(L)
+    kinds = (ks or 'exit,door,tele').split(',')
+    r = warp_all(L, A.star)
+    if r != 'OK':
+        print('L%d: no session (%s)' % (L, r), flush=True)
+        bad += 1
+        continue
+    W = warps(L, kinds)[:A.max]
+    only = {int(v) for v in A.only.split(',') if v != ''}
+    print('L%d: %d warps: %s' % (L, len(W), ', '.join('%d=%s' % (k, name(w)) for k, w in enumerate(W))), flush=True)
+    for k, w in enumerate(W):
+        if (only and k not in only) or k < A.frm:
+            continue
+        for order in A.order.split(','):
+            res, I = run_one(L, w, order)
+            flag = any(t in res for t in ('CRASH', 'STALL', 'DIV', 'apart', 'reset'))
+            bad += flag
+            print('%s L%d #%d %-34s %-5s %s' % ('!!' if flag else 'ok', L, k, name(w), order, res), flush=True)
+            if res.startswith('CRASH') or 'STALL' in res:
+                print('STOPPED L%d #%d' % (L, k), flush=True)
+                sys.exit(2)
+print('DONE bad=%d' % bad)

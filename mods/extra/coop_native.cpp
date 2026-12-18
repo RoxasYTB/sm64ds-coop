@@ -5752,14 +5752,30 @@ static void Coop_ChompPin(dActor_c *a) {
         Coop_Log(74, sNs.F, a->uniqueID & 0xffff, 0);
     }
 }
+/* ---- the castle grounds' Lakitu (issue #11) ----
+   C_JUGEM variant 1 is each console's own (out of the fingerprint and the
+   transfer: Coop_SpLvView, Coop_WxMakeOk): the locked main door's message
+   sets "Lakitu, come" (flags2 0x10000) on the reader's console only
+   (Coop_FlagsMask). Retail binds the rest to ClosestPlayer(): StateHidden
+   freezes the nearest player once it is past the bridge, StateFlyToPlayer
+   flies to whoever is nearest then and talks to it. With another player
+   nearer, the door's reader got no message while Lakitu hovered talking to
+   the other's copy (its box never opens on a copy), or the frozen reader
+   stayed frozen for good when the other stepped onto the bridge as Lakitu
+   came down. Here its nearest player is this console's own, always. */
+#include "daC_Jugem_c.h"
+static void Coop_JugemPre(dActor_c *a) {
+    if (((daC_Jugem_c *)a)->mVariant == 1 && gPlayers[0] != 0)
+        data_0209b458 = gPlayers[0];
+}
 /* Actor IDs with a case of their own in Coop_NsCull: the cap 0x10d, Whomps
    0xa4/0xa5, the chomp 0xdb, MIP 0xbb, the star 0xb2, players 0xbf, the
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses
    (Coop_IsBoss), the door 0x161, the star gate 0x162, the door key 0x11a
    (Coop_WithOther), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (Coop_TkNpc), the
-   cannon 0xcf (Coop_CnnPre). Every other actor skips those tests at one
-   lookup; their code is out of ITCM. */
-static const u32 sNsOwn[12] = {0, 0, 0, 0, 0, 0xbbe40030u, 0x08168000u, 0x00000020u,
+   cannon 0xcf (Coop_CnnPre), Lakitu 0xeb (Coop_JugemPre). Every other actor
+   skips those tests at one lookup; their code is out of ITCM. */
+static const u32 sNsOwn[12] = {0, 0, 0, 0, 0, 0xbbe40030u, 0x08168000u, 0x00000820u,
                                0x04802008u, 0, 0, 0x00000006u};
 static void Coop_HotOwn(void) { /* (out of ITCM: once) */
     int i;
@@ -6002,6 +6018,8 @@ static void Coop_NsPre(dActor_c *a) {
         Coop_ChompPin(a);
     if (a->actorID == 0xcf) /* CANNON: solid while taken, stowed after a shot (coop_cannon.cpp) */
         Coop_CnnPre(a);
+    if (a->actorID == 0xeb) /* C_JUGEM: the castle grounds' Lakitu, ours only (issue #11) */
+        Coop_JugemPre(a);
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)gPlayers[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         Coop_CnnDebugWarp();

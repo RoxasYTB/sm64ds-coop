@@ -5042,6 +5042,20 @@ extern "C" int Coop_NsStep(void) {
     }
     Coop_ViewFrame(); /* the logic culling's cameras for frame F */
     Coop_LockOut(F, &data_020a1154[0]); /* a lock on: our menus read our real pad (coop_lock.cpp) */
+    {   /* Issue #11: a player's talk (St_Talk_Main) sets the 0x800000 bit of
+           gNextActorUpdateMask on every console running that player, and the
+           stage opens its pause menu only with the mask clear: nobody could
+           pause during another player's message. Our START with no box of ours
+           open: the bit is hidden from the stage's check and put back before
+           the first actor runs (Coop_AnsSlow), the actors' gates as on every
+           console. */
+        extern unsigned int gNextActorUpdateMask;
+        if (!gGamePaused && !data_0209d660 && gNextActorUpdateMask == 0x800000 && (data_020a1154[0].keys & 8)) {
+            gNextActorUpdateMask = 0;
+            COOP_HOT.ansSet |= 4;
+            Coop_Log(260, F, 0, 0);
+        }
+    }
     if (gGamePaused && sNs.slotPaused[0]) {
         /* our player stands still: the pause menu reads the live input (no delay) */
         data_020a1154[0].keys = data_020a1040.keys;
@@ -9066,6 +9080,11 @@ static void Coop_AnsSlow(void) {
         sMsgSet = 0;
         if (data_0209d660 == sMsgPut)
             data_0209d660 = sMsgKeep;
+    }
+    if (sAnsSet & 4) { /* the other's talk bit, hidden from our pause check (Coop_NsStep) */
+        sAnsSet &= ~4;
+        gNextActorUpdateMask |= 0x800000;
+        gActorUpdateMask |= 0x800000;
     }
     if (sAnsSet & 2) { /* an NPC's talk with the other player: our camera, its step (coop_talk.cpp) */
         sAnsSet &= ~2;

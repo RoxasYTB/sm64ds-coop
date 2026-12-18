@@ -1,0 +1,72 @@
+# Super Mario 64 DS - Co-op Edition: v1.3.3 (draft)
+
+Changes since v1.3.2 (tag `v1.3.2`, commit `071d874`). A fix release for the
+issues reported on v1.3.1 and v1.3.2. The game code changes: v1.3.3 does not
+pair with v1.3.2 or older, every console needs it.
+
+## Fixed
+
+- **A guest's console overwrote its own save files with the host's**
+  ([#10](https://github.com/RoxasYTB/sm64ds-coop/issues/10)). A guest plays on
+  the host's file, but every save on the guest (the pause menu's Save, a star,
+  the copy made after each host save) went to the same slot of the guest's own
+  cartridge: its file there was replaced by the host's, or an empty slot got a
+  copy of it. Present since v1.0. The guest's cartridge now keeps its own three
+  files: a save of the lent file is not written there, the host saves its own
+  file instead. Checked in the Coop Lab with 2 and 4 consoles, the save files
+  compared byte by byte.
+- **Red coins, silver stars and coins lost when a player leaves**
+  ([#16](https://github.com/RoxasYTB/sm64ds-coop/issues/16),
+  [#15](https://github.com/RoxasYTB/sm64ds-coop/issues/15)). What each player
+  collects is counted apart and summed. When a player left the level (a death,
+  a star, the pause menu's exit, a door or a pipe), its part was dropped on the
+  consoles that stayed, while the objects it took were gone: with red coins or
+  silver stars taken by two players, the star could never appear. The leaving
+  player's counts now go to the players who stay. Checked in the Coop Lab
+  (leaving by a warp, the pause menu and a fall).
+- **No pause menu while another player reads a message**
+  ([#11](https://github.com/RoxasYTB/sm64ds-coop/issues/11)). A sign or an NPC
+  read by one player blocked START for everyone in the level. The pause menu
+  now opens, the other player's message goes on.
+- **Softlock with Lakitu in front of the castle** (#11). The locked main door
+  calls Lakitu for the player who read it, but Lakitu went to the player
+  nearest to it: with another player nearer, the reader got no message while
+  Lakitu talked to the other one, or the reader stayed frozen for good when
+  the other one stepped onto the bridge as Lakitu came down. Lakitu now always
+  comes to the player of its own console (each console has its own Lakitu).
+  Reproduced and checked in the Coop Lab with 2 and 4 consoles, both orders.
+- **Endless cap grab** ([#14](https://github.com/RoxasYTB/sm64ds-coop/issues/14),
+  #15). A player could take a cap of the character it already is (in Big
+  Boo's Haunt, or a Yoshi wearing Mario's cap): the cap came back inside the
+  player at once, was taken again, and the grab animation never ended. A
+  player can no longer take a cap of the character it is now.
+- **A guest stuck in the lobby after the host left**
+  ([#9](https://github.com/RoxasYTB/sm64ds-coop/issues/9)). When the host's
+  console went back to the title (or was switched off) while a guest waited in
+  the lobby, the guest kept a dead lobby: its own name in the host's place,
+  the host's figure gone, and no way out (a guest's lobby takes no keys). A
+  new HOST then found nobody and started alone ("YOU ARE" with one Yoshi)
+  while the guest still showed the old lobby. Two seconds after the host is
+  gone, a guest now goes back to the title screen, where JOIN works again.
+  Reproduced and checked in the Coop Lab with 2 and 4 consoles: the host
+  restarted in the lobby, every guest back at the title, then HOST and JOIN
+  again and the game started together.
+
+## Not reproduced
+
+- **Crash after King Whomp** ([#13](https://github.com/RoxasYTB/sm64ds-coop/issues/13)).
+  Tried in the Coop Lab (2 and 4 consoles): a player falls off the fortress
+  (into the void, or onto the ground below) during the fight, the other one
+  beats the king and takes its star; the fallen player also coming back into
+  the level during the fight. No crash. More details asked on the issue.
+- **Sunshine Isles** ([#17](https://github.com/RoxasYTB/sm64ds-coop/issues/17)).
+  The white screen there is #2, fixed in v1.3.2. Checked again with 2 and 4
+  consoles, arriving together and one after the other: no crash.
+- From #15: the Big Boo fight (beaten as Yoshi, the dialogue stuck and no
+  Luigi key) and moving platforms out of place after a player joins a level.
+  Not reproduced yet.
+
+## Good to know
+
+- v1.3.3 does not pair with v1.3.2 or older: every console must update.
+- Everything else (known bugs included) is as in v1.3.2.

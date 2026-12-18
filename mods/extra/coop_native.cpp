@@ -4581,6 +4581,9 @@ static void Coop_LabTp(s32 F) {
     Coop_Log(262, F, sLabTpAid, sLabTpX >> 12);
 }
 #endif
+#if COOP_LOG
+extern "C" u32 gCoopPerfAB; /* (coop_memo.cpp: the lab's A/B, log 272) */
+#endif
 extern "C" int Coop_NsStep(void) {
 
     s32 F;
@@ -4718,6 +4721,10 @@ extern "C" int Coop_NsStep(void) {
             sNs.dump--;
         sNs.hashF[i] = F;
         sNs.hashOut = sNs.hash[i];
+#if COOP_LOG
+        if (gCoopPerfAB & 0x100)
+            Coop_Log(272, F, (int)sNs.hash[i], (int)gCoopPerfAB);
+#endif
         /* one taken while our transfer still applies goes to no one: we skip
            theirs then, but in 4-player mode a third console, out of it, would
            compare it (L30 4P: the two others saw a desync at the arrival) */
@@ -11138,6 +11145,7 @@ static void Coop_MbBeep(void) {
    cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
    cmd 3: play character arg & 3 (the file's), this level loaded again.
    cmd 4: trace the level object of death id arg (0xffff: none), log 136.
+   cmd 5: gCoopPerfAB = arg (coop_memo.cpp: optimizations off, log 272).
    cmd 7: as cmd 2 for the player of aid (arg >> 16) & 3, on every console at
           session frame arg & 0xffff (Coop_LabTp, log 262), angle arg >> 18 << 4.
    hold != 0: our player kept at (ax, ay, az) every frame (the bench's drag). */
@@ -11200,6 +11208,10 @@ static void Coop_LabTick(void) {
             gNextActorUpdateMask |= 0x40000000; /* (as Coop_FollowTo) */
             gActorUpdateMask = gNextActorUpdateMask;
         }
+#if COOP_LOG
+        if (l->cmd == 5)
+            gCoopPerfAB = a; /* (coop_memo.cpp: the CPU work's A/B) */
+#endif
         if (l->cmd == 4)
         {
             sLabTrDid = (s32)(s16)(u16)a; /* (0xffff: off) */

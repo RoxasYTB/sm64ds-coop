@@ -8937,6 +8937,7 @@ extern "C" void Coop_EntryFrame(void) {
    Coop_LobbyLink just put in data_020a10fc[0], is drawn over it in the same
    frame (under the scene's fade-in), then again whenever it changes. */
 #include "private/mb_views.h"
+#include "private/arm9_archive_table.h"
 extern "C" u8 data_020a0f08;
 extern "C" u8 data_0209fc50; /* the seated player count */
 extern "C" MBUserInfo data_020a10fc[4];
@@ -8944,7 +8945,7 @@ extern dScEntry_c::StepSet data_ov075_0211d888; /* recruit ("Touch to start") */
 #define COOP_JOIN_HOLD 30
 static dScEntry_c *sJoinScene;
 static void Coop_JoinForget(void) { sJoinScene = 0; } /* (a quit: the next lobby is new, wherever it is) */
-static u8 sJoinT, sJoinOk, sStartGate;
+static u8 sJoinT, sJoinOk, sStartGate, sHostGone;
 static u16 sJoinWait; /* host: frames the guest is linked (a fallback: 10 s) */
 static u8 sJoinTa[COOP_MAX_PLAYERS], sJoinOka[COOP_MAX_PLAYERS]; /* host: each guest's (by aid) */
 static u16 sJoinWaita[COOP_MAX_PLAYERS];
@@ -8973,6 +8974,7 @@ extern "C" void Coop_LobbyLinkX(void) {
         sJoinWait = 0;
         sJoinOk = 0;
         sStartGate = 0;
+        sHostGone = 0;
         sSlot0Sum = 0;
         for (i = 0; i < COOP_MAX_PLAYERS; i++)
             sJoinTa[i] = sJoinOka[i] = 0, sJoinWaita[i] = 0;
@@ -9017,6 +9019,25 @@ extern "C" void Coop_LobbyLinkX(void) {
         if (hold && data_020a0f08 > seats)
             data_020a0f08 = (u8)seats;
     } else {
+        /* The host gone (issue #9): it went back to its title (its radio
+           down) or lost the link. Its slot went to this console (the slots
+           are packed from connectedMask) and the guest, whose lobby takes no
+           keys, stayed there for good. After 2 s without it: the link down
+           and back to the title, as from a level (Coop_LinkLost), where JOIN
+           works again. Log 261: the mask, the link state, rxAge. */
+        if (!Coop_LobbyGo() && !(Coop_PeerLinked() && (COOP_RT->connectedMask & 1))) {
+            if (++sHostGone >= 120) {
+                const CoopRuntime *rt = COOP_RT;
+                sHostGone = 0;
+                Coop_Log(261, rt->connectedMask, rt->wmState, rt->rxAge);
+                Coop_StopX();
+                gArchiveTable[7].archive = 0; /* (as Coop_IntroLink: the child heap's, gone) */
+                dScene_c::StartSceneFade(1, 0, 0x7fff);
+                return;
+            }
+        } else {
+            sHostGone = 0;
+        }
         if (!sJoinOk && (Coop_LobbyGo() || ++sJoinT >= COOP_JOIN_HOLD))
             sJoinOk = 1;
         hold = !sJoinOk;

@@ -67,7 +67,7 @@ extern u8 gCurrentStarId;
 extern "C" int SublevelToLevel(int i);
 int IsStarCollected(int level, int star);
 extern "C" {
-extern u8 data_0209f20c;
+extern u8 gLevelClearScreenActive;
 extern u8 gGamePaused;
 extern u8 gVsExitScreenActive;
 extern u8 gLocalPlayerId;
@@ -85,21 +85,21 @@ extern u8 gShowRedCoinMarkers;
    CapIconMgr_SetMapIconShown), and the character it shows (0 M, 1 L, 2 W). */
 extern u8 gMapCapIconShown[];
 extern u8 gMapCapIconCharacters[];
-extern u8 data_0209d660;
+extern u8 gMsgBoxOpen;
 extern s32 gGlobalTimer;
 extern dFdBrightness_c *gSceneFader;
 extern dCamera_c *gCamera;
 extern u32 gNextActorUpdateMask;
 extern u8 gCameraPressState[];
 extern s8 gNextSublevel;
-extern u8 data_0209f204;
+extern u8 gGameOverScreenActive;
 extern u8 gVsExitingCourse;
-extern ControllerInput data_0209f498[];
+extern ControllerInput gControllerInputs[];
 extern u8 gSubScreenLayers;
 extern u8 gMapIntroRotating;
 extern u8 gMapIntroZooming;
 extern dActor_c *STAR_MARKERS[12];
-extern int data_0209f3e8[];
+extern int gMapCapIconOwners[];
 extern dActor_c *gSpikeBombs[];
 extern dActor_c *gCastleKeyRabbit;
 extern void SetSubBg2Offset(s32 a, s32 b);
@@ -368,7 +368,7 @@ static inline int IsVsMode(void) {
 }
 
 int dMap_c::Render() {
-    u8 flag20c = data_0209f20c;
+    u8 flag20c = gLevelClearScreenActive;
     u8 flag2c4 = gGamePaused;
     u8 flag294 = 0;
     int i;
@@ -513,7 +513,7 @@ int dMap_c::Render() {
             if (this->mStarKeyBlinkTimer >= 5)
                 this->mStarKeyBlinkTimer = 0;
             if (this->mStarKeyMapID >= 0) {
-                if (data_0209d660 == 0 || !(gGlobalTimer & 8)) {
+                if (gMsgBoxOpen == 0 || !(gGlobalTimer & 8)) {
                     int sel = this->mStarKeyBlinkTimer < 2;
                     OAM::Render(true, OAM::MM_STAR_KEYS[sel], this->mStarKeyIconX,
                                 this->mStarKeyIconY, -1, 2, 0);
@@ -554,27 +554,27 @@ s32 dMap_c::Behavior() {
     focus = 0;
 
     if (gSceneFader->IsAtStart() != 0 && !(gNextActorUpdateMask & ACTOR_UPDATE_MASK_STAGE_ENDING) &&
-        data_0209d4b0 == 0 && gCameraPressState[gLocalPlayerId] == 0 &&
-        player->Unk_020ca8f8() != 1) {
+        gTransitionFader == 0 && gCameraPressState[gLocalPlayerId] == 0 &&
+        player->GetCameraZoomState() != 1) {
         u8 touching;
 
         if (this->mTouchCircleTimer != 0) {
             this->mTouchCircleTimer -= gFrameStep;
         }
 
-        flagsOr = gGamePaused | data_0209f20c;
-        if (!(u8)flagsOr && gNextSublevel < 0 && data_0209f204 == 0 && gVsExitingCourse == 0 &&
-            data_0209d660 == 0 &&
-            ((touching = data_0209f498[gActivePlayerSlot].touching) != 0 ||
+        flagsOr = gGamePaused | gLevelClearScreenActive;
+        if (!(u8)flagsOr && gNextSublevel < 0 && gGameOverScreenActive == 0 && gVsExitingCourse == 0 &&
+            gMsgBoxOpen == 0 &&
+            ((touching = gControllerInputs[gActivePlayerSlot].touching) != 0 ||
              this->mTouchCircleTimer != 0)) {
             gSubScreenLayers |= 4;
             if (touching != 0) {
                 this->mTouchCircleTimer = 30;
-                SetSubBg2Offset(256 - data_0209f498[gActivePlayerSlot].tx,
-                                128 - data_0209f498[gActivePlayerSlot].ty);
+                SetSubBg2Offset(256 - gControllerInputs[gActivePlayerSlot].tx,
+                                128 - gControllerInputs[gActivePlayerSlot].ty);
             }
             G2S_SetBlendAlpha(4, 0x28, 4, 0xd);
-            if (data_0209f498[gActivePlayerSlot].mode != 2)
+            if (gControllerInputs[gActivePlayerSlot].mode != 2)
                 G2S_SetBG2ControlText(GX_BG_SCRSIZE_TEXT_512x256, GX_BG_COLORMODE_16,
                                       GX_BG_SCRBASE_0x9800, GX_BG_CHARBASE_0x00000);
             else
@@ -591,7 +591,7 @@ s32 dMap_c::Behavior() {
             }
         }
     } else {
-        if ((gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) || data_0209d4b0 != 0)
+        if ((gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) || gTransitionFader != 0)
             gSubScreenLayers &= ~4;
     }
 
@@ -609,7 +609,7 @@ s32 dMap_c::Behavior() {
                 if ((u16)this->mAngle >= 0x8000)
                     gMapIntroRotating = 0;
             }
-        } else if (data_0209d660 == 0 && !(cam->mFlags & 0xc000) && !(cam->mFlags & 8)) {
+        } else if (gMsgBoxOpen == 0 && !(cam->mFlags & 0xc000) && !(cam->mFlags & 8)) {
             this->mAngle = (cam->mAngleY & 0xffe0);
         }
         /* The camera's target player is what the map follows. */
@@ -626,7 +626,7 @@ s32 dMap_c::Behavior() {
                     gMapIntroRotating = 1;
                 }
             }
-        } else if (data_0209d660 != 0) {
+        } else if (gMsgBoxOpen != 0) {
             if (this->mInvScale < 0xbb8)
                 this->mInvScale += 0x1c;
         } else if (this->mTargetInvScale > this->mInvScale) {
@@ -744,7 +744,7 @@ s32 dMap_c::Behavior() {
         }
 
         for (i = 0; i < 9; i++) {
-            dActor_c *o = (dActor_c *)data_0209f3e8[i];
+            dActor_c *o = (dActor_c *)gMapCapIconOwners[i];
             if (o != 0) {
                 GetPosOnMinimap(&o->mPos, &this->mMapCenterWorld, this->mCurrentScale, this->mAngle,
                                 &miniPos);
@@ -822,7 +822,7 @@ void DecompressLZ16(void *src, void *dst);
 extern "C" void Deallocate(void *ptr);
 int GetMinimapPaletteFile(void);
 
-int func_0202a958(void);
+int GetLevelMinimapScale(void);
 extern "C" {
 extern u8 gNumMinimapTileObjs;
 extern u16 *gMinimapTileObjs;
@@ -942,14 +942,14 @@ int dMap_c::InitResources() {
     mArrowMatrixB = 0;
     mArrowMatrixC = 0;
     mArrowMatrixD = 0x1000;
-    unk_1ec = 0;
+    mUnk1ec = 0;
     mArrowScale = 0x1000;
-    unk_090 = 0;
-    unk_094 = 0;
-    unk_098 = 0;
-    unk_09c = 0;
+    mUnk90 = 0;
+    mUnk94 = 0;
+    mUnk98 = 0;
+    mUnk9c = 0;
 
-    mScale = func_0202a958();
+    mScale = GetLevelMinimapScale();
     mScale = ((mMapWidth) << 12) / (mScale) / 10;
 
     return 1;

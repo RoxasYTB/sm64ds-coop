@@ -38,21 +38,21 @@
 | 3 | `MTX_Concat43` | (même nom) | 2.33 | 1.19 | 3.02 | 1.79 |
 | 4 | `fBase_c::Process` | (même nom) | 2.70 | 2.61 | 2.79 | 2.64 |
 | 5 | `Coop_ViewRA` | (même nom) | 1.46 | 1.15 | 2.11 | 1.71 |
-| 6 | `Absorb02043fdc::ProcessListDescriptor::func_02043fdc` | `Absorb02043fdc::ProcessListDescriptor::RunEachNode` | 1.71 | 1.64 | 1.76 | 1.67 |
+| 6 | `Absorb02043fdc::ProcessListDescriptor::RunEachNode` | `Absorb02043fdc::ProcessListDescriptor::RunEachNode` | 1.71 | 1.64 | 1.76 | 1.67 |
 | 7 | `Coop_WidenLoop` | (même nom) | 1.53 | 1.52 | 1.66 | 1.55 |
 | 8 | `fBase_c::connectProc` | (même nom) | 1.42 | 1.40 | 1.43 | 1.41 |
-| 9 | `func_0204547c` | `BCA_SampleBone` | 0.97 | 0.51 | 1.41 | 0.94 |
-| 10 | `ModelComponents::func_0204488c` | `ModelComponents::DrawDisplayList` | 1.14 | 1.15 | 1.40 | 1.28 |
-| 11 | `func_02045178` | `Matrix4x3_FromRotationTranslation` | 0.86 | 0.52 | 1.24 | 0.89 |
+| 9 | `BCA_SampleBone` | `BCA_SampleBone` | 0.97 | 0.51 | 1.41 | 0.94 |
+| 10 | `ModelComponents::DrawDisplayList` | `ModelComponents::DrawDisplayList` | 1.14 | 1.15 | 1.40 | 1.28 |
+| 11 | `Matrix4x3_FromRotationTranslation` | `Matrix4x3_FromRotationTranslation` | 0.86 | 0.52 | 1.24 | 0.89 |
 | 12 | `ModelComponents::Render` | (même nom) | 1.01 | 0.54 | 1.16 | 0.64 |
 | 13 | `Coop_ClosestA` | (même nom) | 0.65 | 0.60 | 1.08 | 0.94 |
 | 14 | `Coop_NsRenderFlags` | (même nom) | 0.96 | 1.12 | 0.97 | 1.14 |
 | 15 | `Coop_AcClip` | (même nom) | 0.36 | 0.48 | 0.88 | 0.51 |
 | 16 | `MTX_Inverse43` | (même nom) | 0.77 | 0.00 | 0.82 | 0.00 |
 | 17 | `Coop_LinScan` | (même nom) | 0.42 | 0.36 | 0.82 | 0.38 |
-| 18 | `ModelComponents::func_020453c0` | `ModelComponents::SampleBoneTree` | 0.58 | 0.28 | 0.78 | 0.47 |
+| 18 | `ModelComponents::SampleBoneTree` | `ModelComponents::SampleBoneTree` | 0.58 | 0.28 | 0.78 | 0.47 |
 | 19 | `dBgW_KcMbg::Transform` | (même nom) | 0.70 | 0.00 | 0.76 | 0.00 |
-| 20 | `func_020456a0` | `BCA_InterpolateAngle` | 0.54 | 0.31 | 0.75 | 0.53 |
+| 20 | `BCA_InterpolateAngle` | `BCA_InterpolateAngle` | 0.54 | 0.31 | 0.75 | 0.53 |
 | 21 | `Coop_GndClsn` | (même nom) | 0.35 | 0.39 | 0.74 | 0.51 |
 | 22 | `OAM::Render` | (même nom) | 0.65 | 0.69 | 0.71 | 0.74 |
 | 23 | `GX_SendFifo48B` | (même nom) | 0.56 | 0.48 | 0.70 | 0.56 |
@@ -63,9 +63,9 @@
 | 28 | `DecompressLZ16` | (même nom) | 0.40 | 0.41 | 0.62 | 0.51 |
 | 29 | `fBase_c::drawPack` | (même nom) | 0.58 | 0.55 | 0.59 | 0.56 |
 | 30 | `Coop_NsStep` | (même nom) | 0.50 | 0.50 | 0.57 | 0.56 |
-| 31 | `ModelComponents::func_02045074` | `ModelComponents::ComposeBoneTree` | 0.43 | 0.23 | 0.57 | 0.39 |
+| 31 | `ModelComponents::ComposeBoneTree` | `ModelComponents::ComposeBoneTree` | 0.43 | 0.23 | 0.57 | 0.39 |
 | 32 | `Coop_CoinBehavior` | (même nom) | 0.56 | 0.83 | 0.56 | 0.82 |
-| 33 | `TreeNd::func_0203b394` | `TreeNd::GetTreeNext` | 0.54 | 0.53 | 0.55 | 0.54 |
+| 33 | `TreeNd::GetTreeNext` | `TreeNd::GetTreeNext` | 0.54 | 0.53 | 0.55 | 0.54 |
 | 34 | `cstd::sqrt` | (même nom) | 0.38 | 0.36 | 0.51 | 0.45 |
 | 35 | `FX_GetDivResult` | (même nom) | 0.33 | 0.38 | 0.49 | 0.53 |
 | 36 | `Coop_AcFarA` | (même nom) | 0.19 | 0.17 | 0.46 | 0.17 |

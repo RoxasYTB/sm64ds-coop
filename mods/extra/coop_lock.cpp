@@ -16,14 +16,14 @@
 #include "private/player_input_record.h"
 #include "private/controller_input.h"
 extern "C" {
-extern ControllerInput data_0209f498[];
-extern PadData data_020a0e58[];   /* each slot's buttons, from its record (func_0203bc7c) */
+extern ControllerInput gControllerInputs[];
+extern PadData gPadData[];   /* each slot's buttons, from its record (UpdatePadData) */
 extern u8 gGamePaused;
-extern u8 data_0209d660;          /* a message box is open (this console's own) */
-extern u8 data_0209f20c;          /* the level-clear screen (every actor stops here) */
+extern u8 gMsgBoxOpen;          /* a message box is open (this console's own) */
+extern u8 gLevelClearScreenActive;          /* the level-clear screen (every actor stops here) */
 extern u8 gVsExitScreenActive;
 extern u8 *gRunningKuppaScript;   /* a cutscene script (CheckInput zeroes every controller) */
-extern s16 data_020756b0[];       /* CheckInput's d-pad angles: [0] with none held */
+extern s16 sDPadAngles[];       /* CheckInput's d-pad angles: [0] with none held */
 }
 extern s8 gNextSublevel;
 
@@ -35,8 +35,8 @@ static u8 sLkPly;                 /* this frame: our player's controller to put 
 
 /* bit 0 pause, 1 message box, 2 cutscene script, 3 level-clear screen, 4 level change */
 static u32 Coop_LockWhy(void) {
-    return (gGamePaused ? 1u : 0) | (data_0209d660 ? 2u : 0) | (gRunningKuppaScript ? 4u : 0) |
-           (((data_0209f20c | gVsExitScreenActive) & 0xff) ? 8u : 0) | (gNextSublevel >= 0 ? 16u : 0);
+    return (gGamePaused ? 1u : 0) | (gMsgBoxOpen ? 2u : 0) | (gRunningKuppaScript ? 4u : 0) |
+           (((gLevelClearScreenActive | gVsExitScreenActive) & 0xff) ? 8u : 0) | (gNextSublevel >= 0 ? 16u : 0);
 }
 
 /* Coop_NsCapture: `cur`, this frame's sample, goes under frames lo..hi (and
@@ -90,7 +90,7 @@ extern "C" void Coop_LockOut(s32 F, PlayerInputRecord *r) {
 /* Coop_NsOwnRun, before our player's update: its controller as the neutral
    record makes it on the other console (CheckInput with nothing held). */
 extern "C" void Coop_LockPly(void) {
-    ControllerInput *c = &data_0209f498[0];
+    ControllerInput *c = &gControllerInputs[0];
     if (!sLkPly)
         return;
     sLkPly = 0;
@@ -99,8 +99,8 @@ extern "C" void Coop_LockPly(void) {
     c->mag = 0;
     c->nx = 0;
     c->ny = 0;
-    c->ang = data_020756b0[0];
+    c->ang = sDPadAngles[0];
     c->touching = 0;
-    data_020a0e58[0].held = 0; /* (CountMashInputs reads the d-pad's presses there) */
-    data_020a0e58[0].pressed = 0;
+    gPadData[0].held = 0; /* (CountMashInputs reads the d-pad's presses there) */
+    gPadData[0].pressed = 0;
 }

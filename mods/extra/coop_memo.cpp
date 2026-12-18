@@ -237,12 +237,12 @@ void Deallocate(void *ptr);
 } // namespace Memory
 extern "C" {
 extern unsigned int gLastUsedFileID;
-unsigned char *func_020186c0(unsigned int id); /* the file in a mounted archive, or 0 */
-int func_02018568(const void *a);              /* LZ77-tagged */
-unsigned int func_02018ac4(const void *p);     /* the LZ header's size */
+unsigned char *GetArchivedFileData(unsigned int id); /* the file in a mounted archive, or 0 */
+int IsLZ77Tagged(const void *a);              /* LZ77-tagged */
+unsigned int GetLZDecompressedSize(const void *p);     /* the LZ header's size */
 void DecompressLZ16(void *src, void *dst);
-int func_020185c0(void *file, unsigned int id); /* FS_OpenFileFast */
-void func_02018770(void);
+int OpenGameFile(void *file, unsigned int id); /* FS_OpenFileFast */
+void UnloadAutoMountedArchive(void);
 int myFS_ReadFile(void *file, void *dst, int size);
 }
 struct CoopLzEnt {
@@ -323,24 +323,24 @@ static void Coop_LzLoad(u32 id, u32 size, void *src, void *dst) {
 extern "C" void *Coop_FileLoad(SharedFilePtr *f) {
     unsigned char *p;
     gLastUsedFileID = f->fileID;
-    p = func_020186c0(f->fileID);
+    p = GetArchivedFileData(f->fileID);
     if (p != 0) {
         unsigned int size;
         void *mem;
-        if (func_02018568(p)) {
+        if (IsLZ77Tagged(p)) {
             unsigned char *q = p + 4;
-            size = func_02018ac4(q);
+            size = GetLZDecompressedSize(q);
             mem = Memory::Allocate(size);
             Coop_LzLoad(f->fileID, size, q, mem);
         } else {
             FSFile obj;
-            func_020185c0(&obj, f->fileID);
+            OpenGameFile(&obj, f->fileID);
             size = FS_GetLength(&obj);
             FS_CloseFile(&obj);
             mem = Memory::Allocate(size, 0x20);
             MI_CpuCopy8(p, mem, size);
         }
-        func_02018770();
+        UnloadAutoMountedArchive();
         DC_StoreRange(mem, size);
         f->filePtr = mem;
         return f->filePtr;
@@ -351,7 +351,7 @@ extern "C" void *Coop_FileLoad(SharedFilePtr *f) {
         unsigned int csize;
         unsigned char *raw;
         int fsize;
-        func_020185c0(&obj2, f->fileID);
+        OpenGameFile(&obj2, f->fileID);
         fsize = FS_GetLength(&obj2);
         if (fsize <= 8)
             OS_Terminate();
@@ -360,12 +360,12 @@ extern "C" void *Coop_FileLoad(SharedFilePtr *f) {
         if (myFS_ReadFile(&obj2, raw, fsize) != fsize)
             return 0;
         FS_CloseFile(&obj2);
-        func_02018770();
-        if (func_02018568(raw) != 0) {
+        UnloadAutoMountedArchive();
+        if (IsLZ77Tagged(raw) != 0) {
             unsigned int t;
             void *compressed;
             cp = raw + 4;
-            t = func_02018ac4(cp);
+            t = GetLZDecompressedSize(cp);
             csize = fsize - 4;
             fsize = t;
             compressed = Memory::Allocate(csize);

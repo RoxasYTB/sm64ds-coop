@@ -29,7 +29,7 @@ static inline s32 Coop_Sat16(s32 v) {
     return v;
 }
 
-/* func_020499bc, the stereo widener (sound capture effect kind 1, both
+/* CaptureEffect_ApplySurround, the stereo widener (sound capture effect kind 1, both
    capture buffers, ~3 % of the DS's time in every level): each sample i
    >= 2 gets d = L[i-2] - R[i-2] (the samples' values before this call)
    added to L and taken from R, saturated to 16 bits (retail's per-sign
@@ -168,6 +168,6 @@ extern "C" void Coop_FastTick(void) {
         return;
     hooked = 1;
     e = OS_DisableInterrupts(); /* (the capture callback runs from an interrupt) */
-    Coop_FastHook((void *)&func_020499bc, (void *)&Coop_Widen, sFaWWiden, sizeof(sFaWWiden) / sizeof(sFaWWiden[0]));
+    Coop_FastHook((void *)&CaptureEffect_ApplySurround, (void *)&Coop_Widen, sFaWWiden, sizeof(sFaWWiden) / sizeof(sFaWWiden[0]));
     OS_RestoreInterrupts(e);
 }

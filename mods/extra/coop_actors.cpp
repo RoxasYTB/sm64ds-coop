@@ -32,9 +32,9 @@ extern "C" fx32 Coop_CoinMag(const VecFx32 *camSpace);
 extern unsigned char gGameMode;
 extern signed char gCurrentSublevel;
 extern u32 sActorDeathTable[3][16];        /* d_s_stage_methods.cpp's (a global symbol) */
-extern const signed char data_02075264[];  /* GetLevelPart's table */
+extern const signed char sLevelPartTable[];  /* GetLevelPart's table */
 typedef void (daCoin_c::*CoopCoinFn)();
-extern CoopCoinFn data_ov002_0210dc70[9];  /* mods/d_a_coin.cpp's handlers, by mBehaviorType */
+extern CoopCoinFn sCoinStates[9];  /* mods/d_a_coin.cpp's handlers, by mBehaviorType */
 
 #if COOP_PERF
 static u32 sAcCoinMain, sAcCoinSlow, sAcCoinRay; /* coins past the ITCM path, slow ones; ProbeFloor rays */
@@ -68,7 +68,7 @@ static inline int Coop_CoinIdle(const daCoin_c *c, u32 fl) {
     return (bt == 1 || bt == 7) && (c->mCoinFlags & 3) == 1 && (fl & 0xe0000) == 0 &&
            c->mdCc_c.otherOwner == 0 && c->actorID != 0x122 && (c->mCoinType != 1 || c->mBlockScanned) &&
            gGameMode != 1 && /* DeathTable_GetBit(id) == 0, inline: */
-           (id < 0 || (sActorDeathTable[data_02075264[gCurrentSublevel]][id >> 5] & (1u << (id & 0x1f))) == 0);
+           (id < 0 || (sActorDeathTable[sLevelPartTable[gCurrentSublevel]][id >> 5] & (1u << (id & 0x1f))) == 0);
 }
 static s32 Coop_CoinMain(daCoin_c *c);
 static s32 Coop_CoinOff(daCoin_c *c);
@@ -163,7 +163,7 @@ static s32 Coop_CoinSlow(daCoin_c *c) {
     c->mEatingPlayer = 0;
     if (c->CheckPlayerHit() != 0)
         return 1;
-    (c->*data_ov002_0210dc70[c->mBehaviorType])();
+    (c->*sCoinStates[c->mBehaviorType])();
     if (gGameMode != 1 && (c->mFlags & 8) != 0) {
         c->mdCc_c.Clear();
         if (c->mNoClsnTimer == 0 && Coop_CoinMag(&c->mCamSpacePos) < 0x64000) {
@@ -626,7 +626,7 @@ static int Coop_GndClsn(dBgCh_Gnd *q) { /* dBgCh_Gnd::DetectClsn */
 
 /* ---- moving meshes' line and ground tests ----
    dBgW_KcMbg::DetectClsn(Gnd / Lin) takes the query into the mesh's own
-   space, builds a local line in its scratch (data_020a0d0c: SetObjAndLine,
+   space, builds a local line in its scratch (gKcMbgScratchLine: SetObjAndLine,
    a square root among it) and hands it to dBgW_Kc::DetectClsn(Lin), whose
    first step returns 0 when the line's box, widened by 0x40, misses the
    KCL octree's box (no write anywhere). Every query meets every such mesh
@@ -635,7 +635,7 @@ static int Coop_GndClsn(dBgCh_Gnd *q) { /* dBgCh_Gnd::DetectClsn */
    it is retail's 0: the scratch is set up before each use (its only
    readers are these functions, after their SetObjAndLine). Else the rest
    is src's body. */
-extern dBgCh_Lin data_020a0d0c;
+extern dBgCh_Lin gKcMbgScratchLine;
 /* one coordinate of MTX_MultVec43(v, m): its own sum, shift and add */
 static inline s32 Coop_Mv(const Vector3 &v, const fx32 *m, int j) {
     return (fx32)(((s64)v.x * m[j] + (s64)v.y * m[3 + j] + (s64)v.z * m[6 + j]) >> 12) + m[9 + j];
@@ -698,12 +698,12 @@ static int Coop_MbgGnd(dBgW_KcMbg *w, dBgCh_Gnd &ray) { /* dBgW_KcMbg::DetectCls
     lineEnd.y -= probeHeight;
     if (Coop_MbgLocal(w, probePos, lineEnd, localStart, localEnd))
         return 0;
-    data_020a0d0c.SetObjAndLine(localStart, localEnd, 0);
-    (dBgCh &)data_020a0d0c = ray;
-    hit = w->dBgW_Kc::DetectClsn(data_020a0d0c);
+    gKcMbgScratchLine.SetObjAndLine(localStart, localEnd, 0);
+    (dBgCh &)gKcMbgScratchLine = ray;
+    hit = w->dBgW_Kc::DetectClsn(gKcMbgScratchLine);
     if (hit != 0) {
-        w->LocalToWorldPosition(data_020a0d0c.lineEnd, worldPos);
-        (dBgPi &)ray = (data_020a0d0c);
+        w->LocalToWorldPosition(gKcMbgScratchLine.lineEnd, worldPos);
+        (dBgPi &)ray = (gKcMbgScratchLine);
         ray.clsnY = worldPos.y;
         ray.hasClsn = 1;
     }
@@ -719,17 +719,17 @@ static int Coop_MbgLin(dBgW_KcMbg *w, dBgCh_Lin &ray) { /* dBgW_KcMbg::DetectCls
     if (Coop_MbgLocal(w, ray.start, ray.lineEnd, start, end))
         return 0;
     hadClsn = ray.hasClsn;
-    data_020a0d0c.SetObjAndLine(start, end, 0);
+    gKcMbgScratchLine.SetObjAndLine(start, end, 0);
     if (hadClsn != 0)
-        data_020a0d0c.hasClsn = 1;
-    (dBgCh &)data_020a0d0c = ray;
-    hit = w->dBgW_Kc::DetectClsn(data_020a0d0c);
+        gKcMbgScratchLine.hasClsn = 1;
+    (dBgCh &)gKcMbgScratchLine = ray;
+    hit = w->dBgW_Kc::DetectClsn(gKcMbgScratchLine);
     if (hit != 0) {
-        fx32 distance = data_020a0d0c.clsnDist;
-        w->LocalToWorldPosition(data_020a0d0c.lineEnd, worldPos);
+        fx32 distance = gKcMbgScratchLine.clsnDist;
+        w->LocalToWorldPosition(gKcMbgScratchLine.lineEnd, worldPos);
         ray.SetClsnPos(worldPos);
         ray.clsnDist = distance;
-        (dBgPi &)ray = data_020a0d0c;
+        (dBgPi &)ray = gKcMbgScratchLine;
         ray.hasClsn = 1;
     }
     return hit;
@@ -766,7 +766,7 @@ static const u32 sAcWMbgLin[] = {0xe92d40f0u, 0xe24dd024u, 0xe1a04001u, 0xe28d20
    A dBgCh_Gnd probe whose only use is the radius and depth handed to
    DropShadowRadHeight, which returns at once while mFlags has 0x10 (beyond
    the far distance: no drop shadow). Then the probe is left out; it writes
-   only its own stack query (the KCL scratch, data_020a0cec / data_020a0d0c,
+   only its own stack query (the KCL scratch, gKcScratchPc / gKcMbgScratchLine,
    is filled before every read). The rest of each body is src's. */
 extern "C" void Coop_1upPose(da1up_c *u) { /* da1up_c::UpdateModelAndShadow */
     int depth, radius;
@@ -1112,7 +1112,7 @@ static void Coop_AcHookT(void *fn, void *to, const u32 *w, int n, u32 *tramp) {
    the probe) only after the 3 edge dots, the front-side test, the surface
    lookup and ShouldPassThroughImpl: the probe walks down to the octree's
    bottom, so most prisms are lower floors that fail it. Those tests are
-   pure but for GetSurfaceInfo's fill of the scratch data_020a0cec.surface,
+   pure but for GetSurfaceInfo's fill of the scratch gKcScratchPc.surface,
    which every reader fills first. Patched at +0x25c (after dy = r6): a jump
    to sKcGndT, the H tests (continue = +0x418), the displaced ldrh, back. */
 extern "C" char _ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd[];

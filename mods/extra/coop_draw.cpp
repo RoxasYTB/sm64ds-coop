@@ -2,7 +2,7 @@
    picture (a mods/extra file: no retail slot). Rendering only: nothing here
    reads or writes the game's state, so the lockstep is untouched.
 
-   ModelComponents::func_0204488c (Render's display-list submitter, every
+   ModelComponents::DrawDisplayList (Render's display-list submitter, every
    bone of every model drawn) builds each bone's two matrices this way:
 
        MTX_MODE   position & vector
@@ -33,11 +33,11 @@
    G3_MultMtx33 calls fewer on the CPU. The products are the same sums of
    the same terms (the added terms are 0, and x I is exact in fixed point),
    so the stored matrices are the same bit for bit. A scaled bone (its
-   vector matrix built from func_020458a8's normalized rows) keeps the
+   vector matrix built from Matrix3x3_NormalizeRows's normalized rows) keeps the
    retail sequence. The geometry engine is left in position mode, as retail
    leaves it.
 
-   ModelComponents::func_02044b30 (BindMaterial: Render calls it before each
+   ModelComponents::BindMaterial (BindMaterial: Render calls it before each
    display list) builds a TEXCOORD material's texture matrix from its SRT:
    a sine, a cosine, 4 products and 2 divisions per draw, for a matrix that
    changes only with the material (a scrolling texture, each frame). Each
@@ -71,14 +71,14 @@ void G3_MultMtx43(void *m);
 void G3_LoadTexMtxEnv(int *m);
 void MTX_Concat33(void *a, void *b, void *dst);
 void MTX_Copy33To44_(void *a, void *b);
-void func_020458a8(void *src, void *dst); /* a scaled bone's rows, normalized */
+void Matrix3x3_NormalizeRows(void *src, void *dst); /* a scaled bone's rows, normalized */
 void MI_SendGXCommand(unsigned int dma, const void *src, unsigned int size);
 }
-extern void *data_020a4bd0; /* the model's render matrix (4x3) */
-extern int data_020a4bd4;   /* the model's render scale */
-extern u8 data_020a4bbc;    /* the bound material's texgen mode */
-extern s16 data_020a4bc0;   /* its texture's half width */
-extern s16 data_020a4bc4;   /* its texture's half height, negated */
+extern void *gModelRenderMatrix; /* the model's render matrix (4x3) */
+extern int gModelRenderScale;   /* the model's render scale */
+extern u8 gTexCoordGenMode;    /* the bound material's texgen mode */
+extern s16 gTexGenScaleS;   /* its texture's half width */
+extern s16 gTexGenScaleT;   /* its texture's half height, negated */
 
 #ifndef COOP_DRAW_VERIFY
 #define COOP_DRAW_VERIFY 0 /* 1 (lab): each short sequence's clip and vector
@@ -106,7 +106,7 @@ extern "C" void Coop_DrawVerifyTick(void) {
 }
 #endif
 
-/* func_0204488c's records (displayListGroups[index]) */
+/* DrawDisplayList's records (displayListGroups[index]) */
 struct CoopDlPart {
     int count; /* bones */
     u8 *cmd;   /* each one's transform id, 0xff: none */
@@ -130,8 +130,8 @@ extern "C" void Coop_DrawDL(ModelComponents *mc, int index, const VecFx32 *scale
     s32 N[16];
     const CoopDlGroup *e = &((const CoopDlGroup *)mc->modelFile->displayListGroups)[index];
     const CoopDlPart *part = e->parts;
-    void *render = data_020a4bd0;
-    int rs = data_020a4bd4;
+    void *render = gModelRenderMatrix;
+    int rs = gModelRenderScale;
     void *lastMat = 0; /* retail's: kept from part to part */
     int i;
 
@@ -152,7 +152,7 @@ extern "C" void Coop_DrawDL(ModelComponents *mc, int index, const VecFx32 *scale
                 G3_Identity();
                 G3_MultMtx33(render);
                 if (mc->bones[fp].scaled) {
-                    func_020458a8(partMtx, M);
+                    Matrix3x3_NormalizeRows(partMtx, M);
                     G3_MultMtx33(M);
                     lastMat = M;
                 } else {
@@ -199,15 +199,15 @@ extern "C" void Coop_DrawDL(ModelComponents *mc, int index, const VecFx32 *scale
             G3_StoreMtx(j);
         }
 
-        if (data_020a4bbc == 2) {
+        if (gTexCoordGenMode == 2) {
             int sx, sy;
             MTX_Concat33(lastMat, render, M);
             MTX_Copy33To44_(M, N);
-            sx = data_020a4bc0;
+            sx = gTexGenScaleS;
             N[0] = M[0] * sx;
             N[4] = M[3] * sx;
             N[8] = M[6] * sx;
-            sy = data_020a4bc4;
+            sy = gTexGenScaleT;
             N[1] = M[1] * sy;
             N[5] = M[4] * sy;
             N[9] = M[7] * sy;
@@ -219,7 +219,7 @@ extern "C" void Coop_DrawDL(ModelComponents *mc, int index, const VecFx32 *scale
     }
 }
 
-/* ---- BindMaterial (func_02044b30) ---- */
+/* ---- BindMaterial (BindMaterial) ---- */
 /* its runtime material record (0x30 bytes, ModelComponents::materials) */
 struct CoopMat {
     u32 textureId;
@@ -245,7 +245,7 @@ struct CoopTexSlot {
 };
 #define COOP_TEX_SLOTS 64 /* (a power of 2) */
 static CoopTexSlot *sTex; /* from Coop_ExHeap (none: computed each time) */
-static const s16 sTexHalf[8] = {4, 8, 16, 32, 64, 128, 256, 512}; /* (retail's data_02099f94) */
+static const s16 sTexHalf[8] = {4, 8, 16, 32, 64, 128, 256, 512}; /* (retail's sTextureHalfSizes) */
 
 /* retail's texture matrix, its words not 0 into m */
 static void Coop_TexCalc(const CoopMat *mat, int width, int height, s32 *m) {
@@ -298,7 +298,7 @@ static void Coop_TexMtx(const CoopMat *mat, const BMD_Texture *tex, s32 *mtx) {
     mtx[9] = m[4];
     mtx[10] = m[5];
 }
-/* func_02044b30's body, the matrix from Coop_TexMtx */
+/* BindMaterial's body, the matrix from Coop_TexMtx */
 extern "C" void Coop_BindMat(ModelComponents *mc, int idx) {
     const CoopMat *mat = &((const CoopMat *)mc->materials)[idx];
     u32 texImageParam;
@@ -308,8 +308,8 @@ extern "C" void Coop_BindMat(ModelComponents *mc, int idx) {
     reg_G3_TEXPLTT_BASE = mat->texPlttBase;
     texImageParam = mat->texImageParam;
     reg_G3_TEXIMAGE_PARAM = texImageParam;
-    data_020a4bbc = (u8)(texImageParam >> 30);
-    switch (data_020a4bbc) {
+    gTexCoordGenMode = (u8)(texImageParam >> 30);
+    switch (gTexCoordGenMode) {
     case GX_TEXGEN_TEXCOORD: {
         s32 mtx[12];
         G3_MtxMode(GX_MTXMODE_TEXTURE);
@@ -318,8 +318,8 @@ extern "C" void Coop_BindMat(ModelComponents *mc, int idx) {
         break;
     }
     case GX_TEXGEN_NORMAL:
-        data_020a4bc0 = sTexHalf[(texImageParam >> 20) & 7];
-        data_020a4bc4 = -sTexHalf[(texImageParam >> 23) & 7];
+        gTexGenScaleS = sTexHalf[(texImageParam >> 20) & 7];
+        gTexGenScaleT = -sTexHalf[(texImageParam >> 23) & 7];
         G3_TexCoord(mat->texTransS, mat->texTransT);
         break;
     }
@@ -327,8 +327,8 @@ extern "C" void Coop_BindMat(ModelComponents *mc, int idx) {
 
 /* ---- the hooks ---- */
 extern "C" mHeap::Heap_t *Coop_ExHeap(void); /* coop_anim.cpp: the ARM7 arena's heap */
-extern "C" char _ZN15ModelComponents13func_0204488cEiPK7VecFx32[]; /* DrawDisplayList */
-extern "C" char _ZN15ModelComponents13func_02044b30Ei[];           /* BindMaterial */
+extern "C" char _ZN15ModelComponents15DrawDisplayListEiPK7VecFx32[]; /* DrawDisplayList */
+extern "C" char _ZN15ModelComponents12BindMaterialEi[];           /* BindMaterial */
 static const u32 sDrawWDL[] = {0xe92d4ff0u, 0xe24dd08cu, 0xe1a0a000u, 0xe59a0000u, 0xe1a09002u, 0xe5903010u};
 static const u32 sDrawWMat[] = {0xe92d47f0u, 0xe24dd040u, 0xe5903004u, 0xe3a02030u, 0xe0273291u, 0xe5973024u};
 /* fn's first words, if they are retail's w: a jump to `to` (ldr pc, [pc, #-4]) */
@@ -351,7 +351,7 @@ extern "C" void Coop_DrawTick(void) {
     Coop_DrawVerifyTick();
 #endif
 #if COOP_OPT_DRAW_DL
-    Coop_DrawHook(_ZN15ModelComponents13func_0204488cEiPK7VecFx32, (void *)&Coop_DrawDL, sDrawWDL, 6);
+    Coop_DrawHook(_ZN15ModelComponents15DrawDisplayListEiPK7VecFx32, (void *)&Coop_DrawDL, sDrawWDL, 6);
 #endif
 #if COOP_OPT_TEX_MTX
     if (sTex == 0) {
@@ -364,6 +364,6 @@ extern "C" void Coop_DrawTick(void) {
             sTex = (CoopTexSlot *)p;
         }
     }
-    Coop_DrawHook(_ZN15ModelComponents13func_02044b30Ei, (void *)&Coop_BindMat, sDrawWMat, 6);
+    Coop_DrawHook(_ZN15ModelComponents12BindMaterialEi, (void *)&Coop_BindMat, sDrawWMat, 6);
 #endif
 }

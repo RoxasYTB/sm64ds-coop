@@ -1,12 +1,12 @@
 /* sm64ds-coop: the link quality icon during play (the VS lobby's antenna
    and bars), where the lobby has it: top screen, bottom left (x 0..15,
-   y 176..191, func_0203083c's 8,184). A mods/extra file (no retail slot).
+   y 176..191, Session_DrawLinkIcon's 8,184). A mods/extra file (no retail slot).
    No other top-screen sprite there in play (the HUD's are all at y < 48,
    the health meter centred; the bouncing arrows: level clear, pause).
    Tiles: engine A's OBJ bank (G, 16 KB) is full (cmn icon 0..0xff, cee 14
    0x100..0x1ff), so one 2x2 slot is borrowed: tiles 0x1d6 0x1d7 0x1f6
    0x1f7, a piece of LC_CONGRATULATIONS (the five languages': 0x1d0..0x1de
-   in each), drawn by dScStage_c::LC_Render only while data_0209f20c
+   in each), drawn by dScStage_c::LC_Render only while gLevelClearScreenActive
    (level clear) is set. No other sprite of a level, the castle or its
    courtyards uses them (every template in the ROM checked: the others are
    VS, the touch screen, the star select, minigames, the lobby). Only the
@@ -14,7 +14,7 @@
    bytes); the sheet's own are kept and put back at a level clear (the
    icon off first), or found back when the sheet is loaded again.
    Graphics: the download-play scene's copy of the lobby icons (arm9
-   data_0209446c, LZ, OBJ tiles 0x94..), recoloured once into rows the
+   sMultibootObjTilesLz, LZ, OBJ tiles 0x94..), recoloured once into rows the
    game leaves alone in play: 8 (cee 10's, the same in every language:
    0 and 1 bar, red/orange, cream unlit bars) and 9 (c2d 15's: 2 and 3
    bars, green, pale green unlit). No palette is touched.
@@ -48,11 +48,11 @@
 #include "dScMB_c.h"
 extern dScMB_c::graphCallback_c sMBGraphCallback; /* (d_s_mb.cpp) */
 extern "C" {
-extern OamAttr *data_020927a0[]; /* the lobby's link icons, 0-3 bars (func_0203083c) */
-extern int data_0209fc68;        /* the retail session state (0 in co-op) */
-extern u8 data_0209446c[];  /* dScMB_c's link icons: LZ, 0x540 bytes from OBJ tile 0x94 */
-extern void *data_020a0f7c; /* the link runtime */
-extern u8 data_0209f20c;    /* the level clear (LC_Render draws its message) */
+extern OamAttr *gLinkIconOamTable[]; /* the lobby's link icons, 0-3 bars (Session_DrawLinkIcon) */
+extern int gSessionState;        /* the retail session state (0 in co-op) */
+extern u8 sMultibootObjTilesLz[];  /* dScMB_c's link icons: LZ, 0x540 bytes from OBJ tile 0x94 */
+extern void *gMbSegmentBuffer; /* the link runtime */
+extern u8 gLevelClearScreenActive;    /* the level clear (LC_Render draws its message) */
 void DecompressLZ16(void *src, void *dst);
 }
 
@@ -145,7 +145,7 @@ static void Coop_NetGive(void);
 
 /* each frame's link step (Coop_NsStep's start): the last frame's counts */
 extern "C" void Coop_NetFrame(void) {
-    const CoopRuntime *rt = (const CoopRuntime *)data_020a0f7c;
+    const CoopRuntime *rt = (const CoopRuntime *)gMbSegmentBuffer;
     u32 v = OS_GetVBlankCount(), dv = v - sNet.vb, rx, gap, quiet;
     int held = sNet.held, count = sNet.count, hold = sNet.hold, r;
     OSIntrMode e;
@@ -153,7 +153,7 @@ extern "C" void Coop_NetFrame(void) {
     sNet.held = sNet.count = 0;
     sNet.oam = sNet.oamNow; /* (the last frame's OAM is the one shown) */
     sNet.oamNow = -1;
-    if (data_0209f20c != 0)
+    if (gLevelClearScreenActive != 0)
         Coop_NetGive(); /* (also if its frame drew no map) */
     e = OS_DisableInterrupts();
     rx = sNetRxN;
@@ -277,7 +277,7 @@ static void Coop_NetGive(void) {
    turns empty, then blinks. Not for the other's pause. */
 extern "C" void Coop_NetHold(int waited, int paused) {
     volatile u16 *o;
-    if (paused || waited < 8 || sNet.state != 1 || data_0209f20c != 0 || (o = Coop_NetHw()) == 0)
+    if (paused || waited < 8 || sNet.state != 1 || gLevelClearScreenActive != 0 || (o = Coop_NetHw()) == 0)
         return;
     Coop_NetShow(0);
     o[0] = (u16)((o[0] & ~0x0200) | (waited >= 30 && (waited & 8) ? 0x0200 : 0)); /* (bit 9: off) */
@@ -294,7 +294,7 @@ extern "C" void Coop_NetLoad(void) {
     s = (u16 *)Memory::Allocate(0x540);
     if (s == 0)
         return;
-    DecompressLZ16(data_0209446c, s);
+    DecompressLZ16(sMultibootObjTilesLz, s);
     for (L = 0; L < 4; L++) {
         const u8 *m = sNetPal[L] == 8 ? sNetMap8 : sNetMap9;
         for (q = 0; q < 4; q++) {
@@ -313,7 +313,7 @@ extern "C" void Coop_NetLoad(void) {
 /* with the minimap's sprites (Coop_MapPlayerIcon, every frame of play) */
 extern "C" void Coop_NetDraw(void) {
     int L, ix;
-    if (sNet.state == 0 || !sNetOk || data_0209f20c != 0) {
+    if (sNet.state == 0 || !sNetOk || gLevelClearScreenActive != 0) {
         Coop_NetGive(); /* (the level clear: its message) */
         return;
     }
@@ -330,7 +330,7 @@ extern "C" void Coop_NetDraw(void) {
         sNet.oamNow = (s16)ix;
 }
 
-/* the lobby's icon (func_0203d9f4, co-op): in play the bars shown, else
+/* the lobby's icon (Link_GetSignalLevel, co-op): in play the bars shown, else
    the radio's level while the other is there */
 extern "C" int Coop_NetLevel(void) {
     if (!Coop_PeerLinked())
@@ -341,9 +341,9 @@ extern "C" int Coop_NetLevel(void) {
 }
 
 /* The guest's "LOADING GAME DATA..." (dScMB_c): retail draws the lobby's
-   icon there (func_0203083c from its graph callback's slot 3, in the vblank
+   icon there (Session_DrawLinkIcon from its graph callback's slot 3, in the vblank
    interrupt, with the sheet's tiles 0x94.. and palette 5 that the scene
-   loads), but only while data_0209fc68 is set, which Coop_GuestWaitLink
+   loads), but only while gSessionState is set, which Coop_GuestWaitLink
    keeps at 0 (no Download Play session: its watchdog). Slot 3 is ours (the
    vptr of sMBGraphCallback, a static object: ours until the next boot):
    the scene's, then the same icon at the same place, sent again (OAM::Load).
@@ -352,9 +352,9 @@ static u32 sNetMbVt[6]; /* its vtable (header + 4 slots) */
 static u32 sNetMbGc3;   /* ...the scene's slot 3 */
 static int Coop_NetMbGc3(void *self) {
     int r = ((int (*)(void *))sNetMbGc3)(self), L;
-    if (Coop_IsActive() && data_0209fc68 == 0) {
+    if (Coop_IsActive() && gSessionState == 0) {
         L = (int)WM_GetLinkLevel();
-        OAM::Render(false, data_020927a0[L > 3 ? 3 : L], 8, 184, -1, -1, 0x1000, 0x1000, 0, -1);
+        OAM::Render(false, gLinkIconOamTable[L > 3 ? 3 : L], 8, 184, -1, -1, 0x1000, 0x1000, 0, -1);
         OAM::Flush();
         OAM::Load();
     }

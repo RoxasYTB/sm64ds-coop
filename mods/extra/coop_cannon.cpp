@@ -5,7 +5,7 @@
    The cannon waits sunk 400 under its lid (state 2); the first player its
    collider reports climbs in (TryEnterCannonState), it rises, turns, tilts
    to 0x2000 and hands the player to the camera's first-person aim
-   (func_ov002_020df300). Its Render skips load steps 3-4, so the rider
+   (Player_StartCannonAim). Its Render skips load steps 3-4, so the rider
    never sees it. The aim is the camera's own: yaw from the input record
    (GetAngleToCamera, lockstep), pitch mAngleX from its stick integration
    (dCamera_c::InsideCannonState_Main), read by St_Cannon_Main at the shot.
@@ -13,7 +13,7 @@
    ---- The other player's aim ----
    Its pitch was this console's camera's. Each slot's pitch is now run here
    as InsideCannonState_Main runs it, from the slot's controller record
-   (data_0209f498, lockstep): set where the camera's Init takes it (the
+   (gControllerInputs, lockstep): set where the camera's Init takes it (the
    rider's mAngle.x, Coop_CnnInside), stepped once per game frame in the
    link step (Coop_CnnFrame: the controllers still hold the last frame's,
    which the camera, last in the execute order, used). The other player's
@@ -83,9 +83,9 @@
 
 extern daPly_c *gPlayers[];
 extern dCamera_c *gCamera;
-extern daPly_c::State data_ov002_021102d4; /* St_Cannon */
+extern daPly_c::State St_Cannon; /* St_Cannon */
 extern "C" {
-extern ControllerInput data_0209f498[];
+extern ControllerInput gControllerInputs[];
 short GetAngleToCamera(int i);
 s32 Coop_DoorFrame(void); /* sNs.F in a session, else -1 (coop_native.cpp) */
 u32 Coop_HeldTruth(int slot, Vector3 *pos, u8 *step); /* the held other's truth state (coop_native.cpp) */
@@ -122,17 +122,17 @@ static int Coop_CnnSlot(const daPly_c *p) {
 /* inside a cannon: St_Cannon before the shot (IsInsideOfCannon also counts
    step 3, the wing cap's flight out) */
 static int Coop_CnnRiding(daPly_c *p) {
-    return (u32)p->mState == (u32)&data_ov002_021102d4 && p->mStateStep < 2;
+    return (u32)p->mState == (u32)&St_Cannon && p->mStateStep < 2;
 }
 /* the held other's truths: inside a cannon, at its step (-1: not) */
 static int Coop_CnnTruthIn(int slot, Vector3 *at) {
     u8 step;
-    if (Coop_HeldTruth(slot, at, &step) != (u32)&data_ov002_021102d4 || step >= 2)
+    if (Coop_HeldTruth(slot, at, &step) != (u32)&St_Cannon || step >= 2)
         return -1;
     return step;
 }
 
-/* func_ov002_020df300's SetInsideCannonState: the aim starts (the camera's
+/* Player_StartCannonAim's SetInsideCannonState: the aim starts (the camera's
    Init: mAngleX = the rider's mAngle.x, mInputScale 0) */
 extern "C" void Coop_CnnInside(dCamera_c *cam, unsigned char no) {
     if (no < CNN_N && gPlayers[no] != 0) {
@@ -172,7 +172,7 @@ extern "C" void Coop_CnnFrame(const u8 *paused) {
         daPly_c *p = gPlayers[s];
         CnnAim *a = &sAim[s];
         Vector3 at;
-        int in = p != 0 && (u32)p->mState == (u32)&data_ov002_021102d4 && p->mStateStep == 1;
+        int in = p != 0 && (u32)p->mState == (u32)&St_Cannon && p->mStateStep == 1;
         if (!in && s != 0 && p != 0 && Coop_CnnTruthIn(s, &at) == 1) {
             in = 1; /* held: from its truths, from 45 degrees */
             if (!a->on || !a->held) {
@@ -189,7 +189,7 @@ extern "C" void Coop_CnnFrame(const u8 *paused) {
         }
         if (!a->on || paused[s])
             continue;
-        Coop_CnnAimStep(a, &data_0209f498[s]);
+        Coop_CnnAimStep(a, &gControllerInputs[s]);
         if (s == 0 && gCamera != 0 && a->pitch != gCamera->mAngleX) {
             if ((a->bad++ & 31) == 0)
                 Coop_Log(150, Coop_DoorFrame(), a->pitch, gCamera->mAngleX);

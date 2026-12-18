@@ -400,7 +400,7 @@ typedef struct CoopPtcl {
 typedef char CoopLsDelayOk[COOP_LS_DELAY2 >= 1 && COOP_LS_DELAY2 <= COOP_LS_DELAY && COOP_LS_DELAY <= COOP_LS_MEET ? 1 : -1]; /* MEET's record is taken at frame MEET - DELAY >= 0 */
 typedef struct CoopLsIn {
     u16 keys;
-    u16 yaw;          /* the camera's input yaw (data_020a1040.inputYaw) */
+    u16 yaw;          /* the camera's input yaw (gLocalInputRecord.inputYaw) */
     u8  tx, ty, touch, pad;
 } CoopLsIn;          /* 8 bytes */
 typedef struct CoopLsOwn {   /* the sender's own player after frame f: the truth */
@@ -523,7 +523,7 @@ void Coop_LobbyMario(void);  /* the lobby figures as the saved characters (mods/
 int Coop_LobbyChar(int);     /* figure slot 0 host, 1 guest: its saved character, -1 not known yet */
 void Coop_EntryFrame(void);  /* Coop_Tick, every frame: Coop_LobbyMario + the "YOU ARE" screen */
 void Coop_IntroInPlace(u32, u32, u16);
-void Coop_IntroAid(void);    /* leaving "YOU ARE": data_020a0f10 back to 0 once the lobby scene is gone */ /* lobby START: "YOU ARE" in the live lobby (StartSceneFade's arguments: its fallback) */
+void Coop_IntroAid(void);    /* leaving "YOU ARE": gLinkLocalPlayerId back to 0 once the lobby scene is gone */ /* lobby START: "YOU ARE" in the live lobby (StartSceneFade's arguments: its fallback) */
 int Coop_PeerLinked(void);
 void Coop_EnterLobby(void); /* title menu -> VS lobby scene */
 void Coop_LobbyLink(void);  /* link mode 3 step while the co-op lobby runs */
@@ -567,7 +567,7 @@ void Coop_NetHeld(int held, int count);    /* its hold; count: a session frame t
 void Coop_NetHold(int waited, int paused); /* each vblank of a hold */
 void Coop_NetLoad(void);                   /* the HUD's sheets are in (Coop_FixLifeIconHeads) */
 void Coop_NetDraw(void);                   /* the icon, with the minimap's sprites */
-int Coop_NetLevel(void);                   /* the bars, 0-3 (the lobby's icon, func_0203d9f4) */
+int Coop_NetLevel(void);                   /* the bars, 0-3 (the lobby's icon, Link_GetSignalLevel) */
 void Coop_NetMb(void);                     /* the icon on "LOADING GAME DATA..." (Coop_GuestWaitLink) */
 int  Coop_IsPeerInStage(int slot, u8 levelId, s8 areaId);
 int  Coop_ReadPuppetState(int slot, u8 levelId, s8 areaId, s32 *posXYZ, s16 *rotY, u16 *animId, u16 *animFrame);

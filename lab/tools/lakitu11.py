@@ -15,11 +15,11 @@ ap.add_argument('--who', type=int, default=0); ap.add_argument('--other', defaul
 ap.add_argument('--shots', default='')
 A = ap.parse_args()
 oth = [int(v) for v in A.other.split(',')] if A.other else [i for i in range(A.n) if i != A.who]
-S = {k: sym(k) for k in ('gSaveBlock', 'gPlayers', 'sActorList', 'data_ov002_0211022c', 'data_ov002_0211046c',
-                         'data_0209d660', 'data_ov085_021307e0', 'data_ov085_02130800', 'data_ov085_02130810',
-                         'data_ov085_02130830', 'data_ov085_02130790')}
-LST = {S['data_ov085_021307e0']: 'hidden', S['data_ov085_02130800']: 'fly', S['data_ov085_02130810']: 'talk',
-       S['data_ov085_02130830']: 'leave', S['data_ov085_02130790']: 'arrive'}
+S = {k: sym(k) for k in ('gSaveBlock', 'gPlayers', 'sActorList', 'St_NoControl', 'St_Talk',
+                         'gMsgBoxOpen', 'sHiddenState', 'sFlyToPlayerState', 'sTalkState',
+                         'sLeaveState', 'sArriveState')}
+LST = {S['sHiddenState']: 'hidden', S['sFlyToPlayerState']: 'fly', S['sTalkState']: 'talk',
+       S['sLeaveState']: 'leave', S['sArriveState']: 'arrive'}
 SB = S['gSaveBlock']
 def plst(i):
     out = []
@@ -27,7 +27,7 @@ def plst(i):
         p = r32(i, S['gPlayers'] + 4 * s)
         if not p: out.append(None); continue
         st_ = r32(i, p + 0x370); b = mem(i, p + 0x708, 4)
-        nm = {S['data_ov002_0211022c']: 'NoCtl', S['data_ov002_0211046c']: 'Talk'}.get(st_, '%x' % (st_ & 0xffff))
+        nm = {S['St_NoControl']: 'NoCtl', S['St_Talk']: 'Talk'}.get(st_, '%x' % (st_ & 0xffff))
         if nm == 'NoCtl': nm += '%x' % b[2]
         out.append((p, nm))
     return out
@@ -50,7 +50,7 @@ def show(tag):
             who = 'P?'
             for s, q in enumerate(pl):
                 if q and q[0] == lk[1]: who = 'slot%d' % s
-        msg = mem(i, S['data_0209d660'], 1)[0]
+        msg = mem(i, S['gMsgBoxOpen'], 1)[0]
         line.append('C%d[msg%d lak=%s/%s ts%s | %s]' % (i + 1, msg, lk[0] if lk else None, who, lk[2] if lk else '',
                     ' '.join(q[1] if q else '.' for q in pl)))
     print(tag, brief(I)); print('   ', ' '.join(line)); sys.stdout.flush()
@@ -74,7 +74,7 @@ def door(i):
     place(i, 0, 790, -930, 0x8000); time.sleep(0.4)
     for k in range(6):
         press(i, 'UP', 30); time.sleep(1.0)
-        if mem(i, S['data_0209d660'], 1)[0]: return True
+        if mem(i, S['gMsgBoxOpen'], 1)[0]: return True
     return False
 def bridge(i, z=300, x=0):
     place(i, x, 1150, z, 0x8000)   # (the bridge: y 790-970 for z 0..1600; the moat below)
@@ -87,14 +87,14 @@ if A.mode == 2:
     time.sleep(3)
     show('others on bridge +3s')
     for k in range(10):
-        if not mem(A.who, S['data_0209d660'], 1)[0]: break
+        if not mem(A.who, S['gMsgBoxOpen'], 1)[0]: break
         press(A.who, 'A', 4); time.sleep(1.2)
     show('door closed')
     bridge(A.who, 100)
 elif A.mode == 1:
     print('door msg', door(A.who)); time.sleep(1)
     for k in range(10):
-        if not mem(A.who, S['data_0209d660'], 1)[0]: break
+        if not mem(A.who, S['gMsgBoxOpen'], 1)[0]: break
         press(A.who, 'A', 4); time.sleep(1.2)
     show('door closed')
     bridge(A.who, 100)
@@ -111,7 +111,7 @@ for k in range(26):
     I = show('t%02d' % k)
     if A.shots and k in (3, 10, 20):
         for x in I: shot(int(x['i']), '%s_t%02d_c%d.png' % (A.shots, k, int(x['i']) + 1))
-    m = mem(A.who, S['data_0209d660'], 1)[0]
+    m = mem(A.who, S['gMsgBoxOpen'], 1)[0]
     lk = lak(A.who)
     me = r32(A.who, S['gPlayers'])
     if lk and lk[1] == me and (lk[0] == 'leave' or (lk[0] == 'talk' and lk[2] >= 1)): got = True  # its box went up for WHO

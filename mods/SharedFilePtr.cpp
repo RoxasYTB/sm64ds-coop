@@ -15,7 +15,7 @@
  * gives an empty body over a base: push {r4, lr} / mov r4, r0 / bl <base> /
  * mov r0, r4 -- the constructor returns `this` and enters the base's C2, the
  * destructor enters its D2. The file ID rides in r1 untouched down to
- * func_02017e0c. mwcc emits all four variants of each; the ones the cartridge
+ * InitHandle. mwcc emits all four variants of each; the ones the cartridge
  * does not carry are deadstripped compiler output in the manifest.
  *
  * Layout: +0x0 u16 fileID, +0x2 u8 numRefs, +0x4 void *filePtr, as
@@ -47,20 +47,20 @@ extern "C" {
    so a crash mid-load names the file. */
 extern unsigned int gLastUsedFileID;
 
-unsigned int func_02018a24(unsigned int);
-unsigned char *func_020186c0(unsigned int val);
-int func_02018568(const void *a);
-unsigned int func_02018ac4(const void *p);
+unsigned int GetAssetFileID(unsigned int);
+unsigned char *GetArchivedFileData(unsigned int val);
+int IsLZ77Tagged(const void *a);
+unsigned int GetLZDecompressedSize(const void *p);
 void DecompressLZ16(void *src, void *dst);
-int func_020185c0(void *buf, unsigned int x);
-void func_02018770(void);
+int OpenGameFile(void *buf, unsigned int x);
+void UnloadAutoMountedArchive(void);
 int myFS_ReadFile(void *a, void *b, int c);
 }
 
 unsigned int TrimModelFile(void *file);
 
 SharedFilePtr::SharedFilePtr(unsigned int id) {
-    func_02017e0c(id);
+    InitHandle(id);
 }
 
 /* Publishes the file ID, like every entry point; freeing is Release's job. */
@@ -69,11 +69,11 @@ SharedFilePtr::~SharedFilePtr() {
 }
 
 /* Stamps a fresh handle: no file, no holders, and the FAT file ID that
-   func_02018a24 resolves from the overlay-0 file ID. */
-void SharedFilePtr::func_02017e0c(unsigned int id) {
+   GetAssetFileID resolves from the overlay-0 file ID. */
+void SharedFilePtr::InitHandle(unsigned int id) {
     filePtr = 0;
     numRefs = 0;
-    fileID = func_02018a24(id);
+    fileID = GetAssetFileID(id);
 }
 
 /* Resolve fileID to its bytes, either already resident in the overlay-file
@@ -81,24 +81,24 @@ void SharedFilePtr::func_02017e0c(unsigned int id) {
    and stash and return the buffer. */
 void *SharedFilePtr::Load() {
     gLastUsedFileID = fileID;
-    unsigned char *p = func_020186c0(fileID);
+    unsigned char *p = GetArchivedFileData(fileID);
     if (p != 0) {
         unsigned int size;
         void *mem;
-        if (func_02018568(p)) {
+        if (IsLZ77Tagged(p)) {
             unsigned char *q = p + 4;
-            size = func_02018ac4(q);
+            size = GetLZDecompressedSize(q);
             mem = Memory::Allocate(size);
             DecompressLZ16(q, mem);
         } else {
             FSFile obj;
-            func_020185c0(&obj, fileID);
+            OpenGameFile(&obj, fileID);
             size = FS_GetLength(&obj);
             FS_CloseFile(&obj);
             mem = Memory::Allocate(size, 0x20);
             MI_CpuCopy8(p, mem, size);
         }
-        func_02018770();
+        UnloadAutoMountedArchive();
         DC_StoreRange(mem, size);
         filePtr = mem;
         return filePtr;
@@ -110,7 +110,7 @@ void *SharedFilePtr::Load() {
     unsigned char *raw;
     int fsize;
 
-    func_020185c0(&obj2, fileID);
+    OpenGameFile(&obj2, fileID);
     fsize = FS_GetLength(&obj2);
     if (fsize <= 8)
         OS_Terminate();
@@ -120,11 +120,11 @@ void *SharedFilePtr::Load() {
     if (r != fsize)
         return 0;
     FS_CloseFile(&obj2);
-    func_02018770();
-    if (func_02018568(raw) != 0) {
+    UnloadAutoMountedArchive();
+    if (IsLZ77Tagged(raw) != 0) {
         unsigned int t;
         cp = raw + 4;
-        t = func_02018ac4(cp);
+        t = GetLZDecompressedSize(cp);
         csize = fsize - 4;
         fsize = t;
         void *compressed = Memory::Allocate(csize);
@@ -140,7 +140,7 @@ void *SharedFilePtr::Load() {
 }
 
 /* Frees the file once the last holder lets go. */
-void SharedFilePtr::func_02017c24() {
+void SharedFilePtr::FreeFile() {
     gLastUsedFileID = fileID;
     Memory::Deallocate(filePtr);
     filePtr = 0;
@@ -166,7 +166,7 @@ void *SharedFilePtr::LoadFile() {
 }
 
 /* Hands one reference back and frees the file when it was the last. */
-extern "C" void Coop_FileFree(SharedFilePtr *f); /* sm64ds-coop: func_02017c24, or a player animation kept (mods/extra/coop_anim.cpp) */
+extern "C" void Coop_FileFree(SharedFilePtr *f); /* sm64ds-coop: FreeFile, or a player animation kept (mods/extra/coop_anim.cpp) */
 void SharedFilePtr::Release() {
     gLastUsedFileID = fileID;
 
@@ -228,7 +228,7 @@ ModelFileA::~ModelFileA() {}
 
 /* Loads a BMD through the handle and gives it to a dExtModel_c. If SetFile
    refuses it, the reference is handed back. */
-int SharedFilePtr::func_020179b4(dExtModel_c *model, int arg) {
+int SharedFilePtr::SetModelFileOf(dExtModel_c *model, int arg) {
     int result = 0;
     if (model) {
         BMD_File *file = dExtSimpleModel_c::LoadFile(*this);
@@ -281,7 +281,7 @@ ModelFileB::~ModelFileB() {}
 
 /* A BMD LoadFile that rebases the file but, unlike dExtSimpleModel_c::LoadFile, neither
    registers it in the common model data array nor trims its allocation. */
-void *SharedFilePtr::func_0201787c() {
+void *SharedFilePtr::LoadBmdRebased() {
     BMD_File *loaded;
     LoadFile();
     loaded = (BMD_File *)filePtr;

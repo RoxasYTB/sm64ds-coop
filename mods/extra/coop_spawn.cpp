@@ -14,7 +14,7 @@
 #include "daYegg_c.h"
 #include "daWater_Hakidasi_c.h"
 #include "daManta_c.h"
-extern "C" int data_0209e650, data_ov002_0210e160, data_0209d4b8;
+extern "C" int gActorRng, sPlayerRng, gMinigameRng;
 extern "C" u32 OS_GetInitArenaLo(int id);
 
 /* Actors each console has its own way (its camera, the HUD's meter and
@@ -42,7 +42,7 @@ static u32 Coop_SpPosV(const dActor_c *a) {
                  check, 47/49, sees only its low 8)
      bits 12-23  the level objects (death id >= 0), an order-free sum
      bits  0-11  the spawned ones (no death id), the same way
-   The players' random state (data_ov002_0210e160) is left out: its only
+   The players' random state (sPlayerRng) is left out: its only
    draws (St_Walk_Init, St_SlideKick_Init, St_Dive_Init, StartPunchKickStep,
    PlayJumpSound, GetEggWobble; relocs of ov002) pick a voice clip or a Yoshi
    egg's tilt, and a held player (Coop_PuppetBehavior) or a healed one
@@ -59,7 +59,7 @@ static s32 sSpRF = -1;
 extern "C" void Coop_SpRingF(s32 F) { sSpRF = F; }
 #endif
 extern "C" u32 Coop_SpHash(void) {
-    u32 r = (u32)data_0209e650, l = 0, s = 0;
+    u32 r = (u32)gActorRng, l = 0, s = 0;
     dActor_c *a;
 #if COOP_LOG
     int ri = sSpRF >= 0 ? (sSpRF / 30) & 1 : -1;
@@ -156,7 +156,7 @@ static void Coop_SpDump(s32 F) {
         if (a->uniqueID != 0 && a->uniqueID < lo)
             lo = a->uniqueID;
     Coop_Log(140, F, sDmpHf, sDmpParts);
-    Coop_Log(141, (int)((u32)data_0209e650 >> 16), data_0209e650 & 0xffff, data_ov002_0210e160 & 0xffff);
+    Coop_Log(141, (int)((u32)gActorRng >> 16), gActorRng & 0xffff, sPlayerRng & 0xffff);
     for (a = dActor_c::Next(0); a != 0; a = dActor_c::Next(a)) {
         if (a->actorID == 0xbf)
             continue;
@@ -424,7 +424,7 @@ typedef struct CoopSpRing {
 } CoopSpRing;
 static CoopSpRing sSpW[COOP_SP_WN];
 static u8 sSpWN, sSpWCur;
-extern daWater_Ring_c::State data_ov064_0211c944; /* the ring's passed state */
+extern daWater_Ring_c::State sPassedState; /* the ring's passed state */
 /* a ring nothing else holds and its maker, a level object; its list (20) and its passed ring */
 static dActor_c *Coop_SpRingMaker(const dActor_c *a, u32 **ids, dActor_c ***hit) {
     const daWater_Ring_c *r = (const daWater_Ring_c *)a;
@@ -515,7 +515,7 @@ static void Coop_SpSnap(void) {
             q->param = (u16)a->param1;
             q->maker = (s16)mk->mDeathTableID;
             q->area = a->mAreaId;
-            q->flags = (u8)((w->mState == &data_ov064_0211c944) | (*hit == a) << 1);
+            q->flags = (u8)((w->mState == &sPassedState) | (*hit == a) << 1);
             q->slot = 0xff;
             for (i = 0; i < 20; i++)
                 if (ids[i] == a->uniqueID)
@@ -1016,7 +1016,7 @@ static int Coop_SpRingMake(const u8 *d) {
     w->mTextureTransformer.currFrame = (fx32)((u32)d[66] << 12 | (u32)d[67] << 20);
     w->mOpacity = d[9];
     if (d[5] & 1)
-        w->mState = &data_ov064_0211c944; /* (its init done there: the timer and the maker's ring) */
+        w->mState = &sPassedState; /* (its init done there: the timer and the maker's ring) */
     if (d[8] < 20) {
         u32 *l = m->actorID == 0xf5 ? ((daWater_Hakidasi_c *)m)->mSpawnedIDs : (u32 *)((daManta_c *)m)->mRingIDs;
         l[d[8]] = w->uniqueID;
@@ -1078,8 +1078,8 @@ extern "C" int Coop_SpTake(const u8 *d, int len) {
         Coop_SpPurge(&nc, &nb);
         /* the random states too: from the meeting to here each world drew
            for what was its own (its fish), and every draw after follows */
-        data_0209e650 = 0x5eed1234;
-        data_0209d4b8 = 0x0badcafe;
+        gActorRng = 0x5eed1234;
+        gMinigameRng = 0x0badcafe;
     }
     for (rl = 4, i = 0; i < n; i++) {
         u16 id = (u16)(d[rl] | d[rl + 1] << 8);

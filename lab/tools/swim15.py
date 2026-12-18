@@ -18,8 +18,8 @@ ap.add_argument('--depth', type=int, default=300, help='under the surface')
 ap.add_argument('--still', action='store_true', help='P1 floats still (no strokes) when the others come')
 ap.add_argument('--lakitu', type=int, default=0, help='P1 under the Lakitu (JUGEM 0x109) for this many s first: its Spinies (TOGEZO 0x104) out before the others come')
 A = ap.parse_args()
-S = {k: sym(k) for k in ('gPlayers', 'gWaterHeight', 'data_ov002_0211067c')}
-SWIM = S['data_ov002_0211067c']
+S = {k: sym(k) for k in ('gPlayers', 'gWaterHeight', 'St_Swim')}
+SWIM = S['St_Swim']
 def ply(i, s=0):
     p = r32(i, S['gPlayers'] + 4 * s)
     if not p: return None

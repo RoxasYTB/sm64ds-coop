@@ -5,9 +5,9 @@
 #include "coop.h"
 #include "daShl_c.h"
 extern "C" {
-int data_0209a064 = -1;
-int data_0209a068 = -1;
-int data_0209a06c = -1;
+int sLastSentSeqNo = -1;
+int sLastSentBlockId = -1;
+int sPrevSentSeqNo = -1;
 }
 extern "C" daPly_c *gPlayers[];
 extern "C" unsigned char gGameMode;
@@ -32,7 +32,7 @@ extern "C" char OV075_TEXT_START[], OV075_BSS_END[];
 #include "daStar_c.h"
 extern "C" signed char gNumStageStars[];
 #include "SaveBlock.h"
-extern "C" u8 data_020a94c0[];
+extern "C" u8 sWbtBssTail[];
 
 static inline int Coop_IsEnemyKind(const dActor_c *a) {
     u16 id = a->actorID;
@@ -491,7 +491,7 @@ void Coop_MarkReplay(dActor_c *o) {
     sy->repT[i] = 120;
 }
 
-extern SharedFilePtr *const data_ov002_020ff480[196];
+extern SharedFilePtr *const gPlayerAnimFiles[196];
 void Coop_PtclOut(void);
 void Coop_PtclIn(daPly_c *p, const CoopFx *fx);
 /* sm64ds-coop: the power-ups and the ridden shell, on the puppet */
@@ -557,10 +557,10 @@ extern "C++" void Coop_PowersIn(daPly_c *p, const CoopFx *fx) {
                 on = 0, w &= ~1;
             else if (on && !p->mIsMetal)
                 p->mModels.mBodyModels[4]->Copy(*p->mModels.mBodyModels[v],
-                    (char *)data_ov002_020ff480[p->mCharFileBase + v]->filePtr, 0);
+                    (char *)gPlayerAnimFiles[p->mCharFileBase + v]->filePtr, 0);
             else if (!on && p->mIsMetal)
                 p->mModels.mBodyModels[v]->Copy(*p->mModels.mBodyModels[4],
-                    (char *)data_ov002_020ff480[p->mCharFileBase + v]->filePtr, 0);
+                    (char *)gPlayerAnimFiles[p->mCharFileBase + v]->filePtr, 0);
             p->mIsMetal = (u8)on;
             p->mDrawnIsMetal = (u8)(on & w);
         }
@@ -596,12 +596,12 @@ extern "C++" void Coop_PowersIn(daPly_c *p, const CoopFx *fx) {
     }
 }
 
-extern "C" u8 data_020a94c0[];
+extern "C" u8 sWbtBssTail[];
 
 /* the star select reloads the story palettes: its life icon (the co-op
    Yoshi entry) gets this player's VS row back, every frame (arm9: runs in menus) */
 extern void *gCurrentScene;
-extern "C" OamAttr data_ov001_020ab968[], data_ov001_020ab988[], data_ov001_020ab9a8[];
+extern "C" OamAttr gLifeIconWario[], gLifeIconMario[], gLifeIconLuigi[];
 #pragma thumb on
 
 /* Every frame: the shown character's icon colours. Yoshi: this player's VS row
@@ -624,7 +624,7 @@ extern "C" void Coop_FixStarSelIcon(void) {
 #include "dEntObj_c.h"
 #include "SharedFilePtr.h"
 #pragma thumb on
-extern void *data_020a0f7c;
+extern void *gMbSegmentBuffer;
 /* The co-op lobby shows each player as the character saved in the host's file
    (arc0 body + cap head, and the unused per-character lobby waits). Files: per character M, L, W: body, head, wait, wait_end;
    then Luigi's head BTP. (code, not a table: a mod's .rodata does not survive the link) */
@@ -648,11 +648,11 @@ extern "C" void Coop_LobbyMario(void) {
     u32 i, k;
     int p, c;
     if (sc == 0 || *(u16 *)(sc + 0xc) != 6 || (e = *(dEntObj_c **)(sc + 0x50)) == 0) {
-        if (data_020a0f7c != 0)
+        if (gMbSegmentBuffer != 0)
             Coop_LobbyDrop(); /* its 13 files (80 KB on the root heap) go */
         return;
     }
-    if (data_020a0f7c == 0)
+    if (gMbSegmentBuffer == 0)
         return;
     sy = Coop_GetSync();
     if (sy->lobby == 0) {
@@ -665,7 +665,7 @@ extern "C" void Coop_LobbyMario(void) {
         sy->lobby = l;
         m = (SharedFilePtr *)l->fp;
         for (i = 0; i < 13; i++) {
-            m[i].func_02017e0c(Coop_LobbyFile(i));
+            m[i].InitHandle(Coop_LobbyFile(i));
             if (i == 12)
                 dExtAnmTexPat_c::LoadFile(m[i]);
             else if ((i & 3) >= 2)

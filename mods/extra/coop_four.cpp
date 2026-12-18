@@ -42,7 +42,7 @@ static inline void Coop_Cpy(const void *s, void *d, u32 n) {
         MI_CpuCopy8(s, d, n);
 }
 extern "C" {
-extern void *data_020a0f7c; /* the link runtime */
+extern void *gMbSegmentBuffer; /* the link runtime */
 void Coop_NsRxTouch(void); /* (coop_native.cpp) */
 void Coop_OnSendDoneX(void *arg); /* coop_pace.cpp: every link send's end */
 void DC_FlushRange(const void *startAddr, u32 nBytes);
@@ -92,7 +92,7 @@ typedef char CoopPk4ChildOk[sizeof(CoopPk4Child) == COOP_C4 ? 1 : -1];
 typedef char CoopPk4ParentOk[sizeof(CoopPk4Parent) == COOP_P4 ? 1 : -1];
 typedef char CoopPk4TxOk[COOP_P4 <= sizeof(((CoopRuntime *)0)->txBuf) ? 1 : -1];
 
-#define COOP_RT ((CoopRuntime *)data_020a0f7c)
+#define COOP_RT ((CoopRuntime *)gMbSegmentBuffer)
 
 /* every console's newest record, by aid (the wireless IRQ writes them) */
 static CoopLs4 sRx4[COOP_MAX_PLAYERS];
@@ -387,7 +387,7 @@ extern "C" void Coop_Tx4Relay(void) {
     DC_FlushRange(rt->txBuf, COOP_P4);
 }
 
-/* ---- the frame's send (Coop_Tick in mods/unit0203d7b8.cpp, the 4-player mode) ---- */
+/* ---- the frame's send (Coop_Tick in mods/Link.cpp, the 4-player mode) ---- */
 extern "C" int Coop_Tx4Len(void) {
     return COOP_RT->isHost ? COOP_P4 : COOP_C4;
 }
@@ -771,7 +771,7 @@ extern "C" int Coop_MyLobbyChar(void) {
 }
 
 /* ---- the link taken down for good (issue #8, log 255) ----
-   Coop_Stop (mods/unit0203d7b8.cpp, its body here) called WM_End, which only
+   Coop_Stop (mods/Link.cpp, its body here) called WM_End, which only
    works from IDLE: from MP (parent or child) it failed and the radio stayed
    up, the library initialized. A Save & Quit to the title kept the co-op
    active too (nothing stopped it), so the next HOST or JOIN skipped its

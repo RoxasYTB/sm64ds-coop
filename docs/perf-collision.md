@@ -60,7 +60,7 @@ En build debug (COOP_LOG), un bit de `gCoopPerfAB` (cmd 5 du lab) coupe chaque o
   - Ce n'est pas prouvé exact. Avec la tolérance des bords (0x20000), un prisme listé dans une cellule plus basse peut avoir H > bestY sous la sonde.
   - Ça dépend du générateur de KCL. À tenter seulement avec un auto-contrôle de type COOP_GM_VERIFY sur un sweep complet.
 - **Feuille identique à la précédente** dans la colonne du Gnd.
-  - Exact : tout prisme y retesté est rejeté, et seul le scratch data_020a0cec.surface diffère, alors que tous ses lecteurs le remplissent d'abord.
+  - Exact : tout prisme y retesté est rejeté, et seul le scratch gKcScratchPc.surface diffère, alors que tous ses lecteurs le remplissent d'abord.
   - Gain inconnu : il faut d'abord compter dans le lab la part de feuilles répétées non vides.
 - **Descente de l'octree** : repartir du nœud parent plutôt que de la racine quand la cellule suivante est une sœur. C'est exact (navigation pure) mais il faut un patch asm plus gros de la boucle.
 - **`dBgW_Kc::DetectClsn(dBgCh_Lin&)`** : `Vec3_Dist` (racine) par candidat touché, avant `bestDist <= dist`.

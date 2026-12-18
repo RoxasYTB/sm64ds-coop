@@ -16,7 +16,7 @@
 //   showCollision(level, on)  draws the KCL as a coloured wireframe overlay
 import * as THREE from 'three';
 
-// gCurrentSublevel -> stage, read out of the ROM: data_02092208[level] is the
+// gCurrentSublevel -> stage, read out of the ROM: gLevelInfoTable[level] is the
 // level record in overlay 8 + level, its u16 at +8 the model's overlay-0 file
 // id (sAssetPaths). 29, 42, 43 and 51 live in the vs1-vs4 NARCs.
 export const STAGE_OF_LEVEL = {

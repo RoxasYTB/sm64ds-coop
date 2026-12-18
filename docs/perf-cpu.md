@@ -78,8 +78,8 @@ Fonctions en tête (4P HMC, % du temps occupé) :
 | Piste | Fonction (lisible / tangosdev) | Coût 2P / 4P | Pourquoi c'est inutile | Gain mesuré 2P / 4P | Risque de désync | Statut |
 |---|---|---|---|---|---|---|
 | coop_memo | `dBgW_KcMbg::Transform` (même nom) → `MTX_Inverse43` | Transform+Inverse43 : 1,9 % / 1,6 % | Une plateforme au repos redemande les 3 mêmes inverses à chaque image. Une plateforme qui bouge redemande l'inverse que la 3ᵉ inverse de l'image d'avant a déjà calculé. | lot : voir A/B | Clé = les 12 mots d'entrée, sortie copiée. VERIFY : 0 écart sur 430 000 appels (4P HMC/TTC/BoB). Mais l'A/B montre des hashes qui divergent (voir plus bas). Cause probable : le diviseur matériel, que MTX_Inverse43 laisse sur FX_InvAsync(det). Correctif : un hit relance FX_InvAsync(det). | écrit, à revérifier en A/B |
-| coop_draw, matrices de texture | `ModelComponents::BindMaterial` / `ModelComponents::func_02044b30` | 0,37 % / 0,37 % | Par matériau TEXCOORD et par dessin : sin, cos, 4 produits et 2 divisions, pour une matrice qui ne change qu'avec le SRT du matériau. Le résultat est gardé par enregistrement de matériau, avec toutes ses entrées comme clé. | non mesuré | aucun, dessin seul | écrit, compile |
-| coop_draw | `ModelComponents::DrawDisplayList` / `ModelComponents::func_0204488c` | DrawDL+MI_Copy36B+G3_MultMtx33 : 2,3 % / 2,2 % | Par os sans échelle, IDENTITY + 2×MULT_3x3 refont la matrice vecteur que LOAD_4x3 + MULT_4x3 en mode position & vecteur donnent déjà. Cela fait 21 mots GX et ~90 cycles GE de moins par os. | lot : voir A/B | aucun, dessin seul. VERIFY : matrices clip 4×4 et vecteur 3×3 relues et identiques sur 1,9 million d'os (4P HMC/BoB). | fait |
+| coop_draw, matrices de texture | `ModelComponents::BindMaterial` / `ModelComponents::BindMaterial` | 0,37 % / 0,37 % | Par matériau TEXCOORD et par dessin : sin, cos, 4 produits et 2 divisions, pour une matrice qui ne change qu'avec le SRT du matériau. Le résultat est gardé par enregistrement de matériau, avec toutes ses entrées comme clé. | non mesuré | aucun, dessin seul | écrit, compile |
+| coop_draw | `ModelComponents::DrawDisplayList` / `ModelComponents::DrawDisplayList` | DrawDL+MI_Copy36B+G3_MultMtx33 : 2,3 % / 2,2 % | Par os sans échelle, IDENTITY + 2×MULT_3x3 refont la matrice vecteur que LOAD_4x3 + MULT_4x3 en mode position & vecteur donnent déjà. Cela fait 21 mots GX et ~90 cycles GE de moins par os. | lot : voir A/B | aucun, dessin seul. VERIFY : matrices clip 4×4 et vecteur 3×3 relues et identiques sur 1,9 million d'os (4P HMC/BoB). | fait |
 
 ### A/B du lot (coop_memo + coop_draw)
 
@@ -129,9 +129,9 @@ Le relevé compte :
 | Fonction (lisible / tangosdev) | Type | Gain attendu | Risque | Statut |
 |---|---|---|---|---|
 | `dBgW_KcMbg::Transform` → `MTX_Inverse43` ×3 | calcul refait d'une image à l'autre | ~0,5 % CPU | nul (clé exacte) | fait |
-| `ModelComponents::DrawDisplayList` / `func_0204488c` | commandes GX redondantes | ~1 % CPU, moins de travail GE | nul (dessin) | fait |
-| `ModelComponents::BindMaterial` / `func_02044b30` | sin/cos + 2 divisions par matériau TEXCOORD et par dessin, pour une matrice de texture qui ne change que si le matériau change | ≤0,2 % (0,37 % en tout, dont les écritures de registres) | nul (dessin) | fait (`COOP_OPT_TEX_MTX`) |
-| `BCA_SampleBone` / `func_0204547c` + `BCA_InterpolateAngle` + `Matrix4x3_FromRotationTranslation` | échantillonneur fusionné en asm | 0,5 à 0,8 % (2,5 % en tout) | à prouver (logique : les joueurs lisent les os) | à faire |
+| `ModelComponents::DrawDisplayList` / `DrawDisplayList` | commandes GX redondantes | ~1 % CPU, moins de travail GE | nul (dessin) | fait |
+| `ModelComponents::BindMaterial` / `BindMaterial` | sin/cos + 2 divisions par matériau TEXCOORD et par dessin, pour une matrice de texture qui ne change que si le matériau change | ≤0,2 % (0,37 % en tout, dont les écritures de registres) | nul (dessin) | fait (`COOP_OPT_TEX_MTX`) |
+| `BCA_SampleBone` / `BCA_SampleBone` + `BCA_InterpolateAngle` + `Matrix4x3_FromRotationTranslation` | échantillonneur fusionné en asm | 0,5 à 0,8 % (2,5 % en tout) | à prouver (logique : les joueurs lisent les os) | à faire |
 | `IsAreaShowing` (même nom) | lecture `sStageAreas[i].mShowing` en DTCM | ~0,2 % (0,39 %) | nul, mais il faut suivre ShowArea/HideArea | à faire (appelé par Coop_NsCull, zone W1) |
 | son (Sound, CaptureEffect) | — | Aucune fonction du son dans les 80 premières du profil | — | pas rentable |
 | `OAM::Render` (0,7 %), `src/engine/oam/OAM.cpp` | un appel par sprite du HUD (icônes de carte, compteurs) | — | — | pas rentable, voir ci-dessous |
@@ -153,7 +153,7 @@ Le détail de ces lignes :
     les copies avant d'y renoncer.
   - *Diviseur, racine, RNG* : DecompressLZ16 n'écrit que dst.
 - **MTX_Concat43.**
-  - Les appelants chauds sont ComposeBoneTree (`func_02045074`, os × parent,
+  - Les appelants chauds sont ComposeBoneTree (`ComposeBoneTree`, os × parent,
     zone W1) et le modèle × vue de dExtSimpleModel_c / dExtCommonModel_c::Render.
   - Le modèle × vue change dès que la caméra ou l'objet bouge. Comparer 24
     mots coûte presque autant que 36 multiplications.

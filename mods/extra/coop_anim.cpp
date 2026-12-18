@@ -4,13 +4,13 @@
    nothing else holds them, so every animation change frees a file and
    LZ-decompresses another (~0.6 ms, ~5 ms for Y/L/W_wait, for each player
    on both consoles). SharedFilePtr::Release now ends in Coop_FileFree
-   instead of func_02017c24: a player animation file whose last holder lets
+   instead of FreeFile: a player animation file whose last holder lets
    go is kept, with one reference of its own, so its next LoadFile only
    counts it (1 -> 2; the offsets were rebased by its first load and are not
    rebased again). The bytes are the file's, decompressed once, as a fresh
    load would give: a pure cache, nothing a frame computes changes.
-     - The player's files: the handles of data_ov002_020ff480 (anims 0-48)
-       AND of data_ov002_020ff790 right after it (anims 49-183: wait, walk,
+     - The player's files: the handles of gPlayerAnimFiles (anims 0-48)
+       AND of gPlayerAnimFilesPart2 right after it (anims 49-183: wait, walk,
        run...). SetAnim indexes the two as one table, anim * 4 + character.
      - Bounded: COOP_AN_N files, COOP_AN_BYTES kept while unused, and only
        while the root heap keeps a free block of COOP_AN_ROOM; the one
@@ -23,7 +23,7 @@
        character (the other's too), the first frames it is seen in a scene.
      - Let go (every kept reference handed back, so the last holder frees
        as retail does) as soon as a scene change is asked (gNextSceneId)
-       or no scene is alive (data_02092660), before the stage's actors go
+       or no scene is alive (gSceneAlive), before the stage's actors go
        and the next scene loads. A handle reset under it (its overlay
        reloaded) leaves the block to it alone: freed. */
 #include "types.h"
@@ -37,12 +37,12 @@
 #include "nitro/os/system.h"
 #include "nitro/mi/memory.h"
 
-extern SharedFilePtr *const data_ov002_020ff480[196];
-extern SharedFilePtr *const data_ov002_020ff790[540]; /* (AnimFile) the same table's rest */
+extern SharedFilePtr *const gPlayerAnimFiles[196];
+extern SharedFilePtr *const gPlayerAnimFilesPart2[540]; /* (AnimFile) the same table's rest */
 extern "C" char OV002_TEXT_START[], OV002_BSS_END[];
 extern "C" unsigned int gLastUsedFileID;
 extern "C" u16 gNextSceneId;
-extern "C" u8 data_02092660;
+extern "C" u8 gSceneAlive;
 extern "C" char _ZN5mHeap6Heap_t8AllocateEji[];
 extern "C" char _ZN5mHeap6Heap_t10DeallocateEPv[];
 extern "C" char _ZN5mHeap6Heap_t10ReallocateEPvj[];
@@ -84,7 +84,7 @@ static u16 sAnNo[3], sAnNoId; /* (log 115) a player file not kept: not the root 
 #endif
 
 static SharedFilePtr *Coop_AnTab(int i) {
-    return i < 196 ? data_ov002_020ff480[i] : data_ov002_020ff790[i - 196];
+    return i < 196 ? gPlayerAnimFiles[i] : gPlayerAnimFilesPart2[i - 196];
 }
 /* still the handle we keep: the same file, the same block, held */
 static int Coop_AnOk(const CoopAnEnt *e) {
@@ -92,7 +92,7 @@ static int Coop_AnOk(const CoopAnEnt *e) {
     return f->filePtr == e->ptr && f->fileID == e->id && f->numRefs != 0;
 }
 static int Coop_AnLetGo(void) {
-    return gNextSceneId != 0x187 || data_02092660 == 0;
+    return gNextSceneId != 0x187 || gSceneAlive == 0;
 }
 static void Coop_AnFree(void *p) {
     Memory::Deallocate(p, Memory::rootHeapPtr);
@@ -482,7 +482,7 @@ extern "C" void Coop_FileFree(SharedFilePtr *f) {
         sAnNoId = (u16)f->fileID;
     }
 #endif
-    f->func_02017c24();
+    f->FreeFile();
 }
 /* One file a frame: wait, walk, run of each player's character not read
    ahead yet in this scene (a level load, a session start, a new character). */

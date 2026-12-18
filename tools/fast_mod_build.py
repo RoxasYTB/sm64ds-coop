@@ -237,22 +237,30 @@ def fix_boot_words():
     if itcm_lo > ITCM_END - ITCM_SLACK:
         sys.exit(f"!! itcm: ends 0x{itcm_lo:08x}, over 0x{ITCM_END - ITCM_SLACK:08x} "
                  f"({itcm_lo - (ITCM_END - ITCM_SLACK)} bytes; the top 0x{ITCM_SLACK:x} is the exception stack)")
-    # raw literals in source-built code (no relocation): retail value -> new value
-    for fname, old, new in (("OS_GetInitArenaLo", 0x0214EAA0, arena),      # main arena start
-                            ("FS_LoadOverlay", 0x0214EAA0, arena),         # overlay ceiling
-                            ("OS_GetInitArenaLo", 0x01FFDF40, itcm_lo),    # ITCM arena start
-                            ("__call_static_initializers", 0x02086B60, syms["ARM9_CTOR_START"]),
-                            # _start stores the IRQ handler's address (ldr r0, =0x1ffd97c) in
-                            # the DTCM IRQ vector: it moves down with ITCM_EVICT
-                            ("_start", 0x01FFD97C, syms["OS_IrqHandler"]),
-                            # CARDi_IsInTcm (CARD_Rom.c) takes &func_01ff8000 (_dadd's alias)
-                            # as the ITCM's start; _dadd is in main RAM now (ITCM_EVICT)
-                            ("CARDi_TryReadCardDma", syms["func_01ff8000"], 0x01FF8000)):
-        if old == new:
-            continue
+    # the words the boot code reads the layout from: retail value -> new value. On the
+    # tangosdev decomp they are raw literals in source-built code (no relocation); the
+    # readable decomp spells them as link symbols (its tools/modbuild/lcfsyms.py), which
+    # the relocatable link resolves: then the word holds the symbol's linked value, and
+    # it is set to the same value as on tangosdev (the link symbol is the 4th column).
+    for fname, old, new, link_sym in (
+            ("OS_GetInitArenaLo", 0x0214EAA0, arena, "SDK_MAIN_ARENA_LO"),           # main arena start
+            ("FS_LoadOverlay", 0x0214EAA0, arena, "SDK_MAIN_ARENA_LO"),              # overlay ceiling
+            ("OS_GetInitArenaLo", 0x01FFDF40, itcm_lo, "SDK_SECTION_ARENA_ITCM_START"),  # ITCM arena start
+            ("__call_static_initializers", 0x02086B60, syms["ARM9_CTOR_START"], "ARM9_CTOR_START"),
+            # _start stores the IRQ handler's address (ldr r0, =0x1ffd97c) in
+            # the DTCM IRQ vector: it moves down with ITCM_EVICT
+            ("_start", 0x01FFD97C, syms["OS_IrqHandler"], "OS_IrqHandler"),
+            # CARDi_IsInTcm (CARD_Rom.c) takes &_dadd as the ITCM's start on
+            # tangosdev; _dadd is in main RAM now (ITCM_EVICT).
+            # The readable decomp spells it ITCM_TEXT_START, already 0x01ff8000.
+            ("CARDi_TryReadCardDma", syms["_dadd"], 0x01FF8000, "ITCM_TEXT_START")):
         fn = (syms[fname] & ~1) - base
         j = b.find(struct.pack("<I", old), fn, fn + 0x200)
+        if j < 0 and link_sym in syms:
+            j = b.find(struct.pack("<I", syms[link_sym]), fn, fn + 0x200)
         if j < 0:
+            if old == new:
+                continue
             sys.exit(f"!! reloc: literal 0x{old:08x} not found in {fname}")
         struct.pack_into("<I", b, j, new)
     if syms["ITCM_TEXT_START"] != 0x01FF8000:
@@ -307,12 +315,12 @@ def main():
 
     # Verify all mod .o files fit within their exact retail .text budgets
     retail_budgets = {
-        "unit0203d7b8.o": 0x0504c,
+        "Link.o": 0x0504c,
         "d_s_dsmt.o": 0x00b2c,
         "d_a_ply_methods.o": 0x29f44,
         "d_map.o": 0x0219c,
         "d_meter.o": 0x02898,
-        "func_0201a2f8.o": 0x000ec,
+        "RunBootJob.o": 0x000ec,
         "d_actor.o": 0x01ffc,
         "d_a_coin.o": 0x01c4c,
         "d_bg_actor.o": 0x00ef4,
@@ -397,7 +405,7 @@ ITCM_OBJS = (
     # matrix loads of the model draw, the BCA channel sampling (every bone of every
     # animated model, at Behavior and again at Render)
     "FX_cp.o",
-    "GX_g3imm.o", "GX_SendFifo48B.o", "func_0204547c.o",
+    "GX_g3imm.o", "GX_SendFifo48B.o", "BCA_SampleBone.o",
     # (2026-12-10: ApproachAngle, Matrix4x3, atan2, OS_Message and the small Vec3/angle
     # helpers went back to main RAM: least I-cache misses per byte in a 4P session; their
     # room went to the moving-mesh collision, the ground-probe memo, shadows, bones)
@@ -412,12 +420,12 @@ ITCM_OBJS = (
 # them in place): the soft-double routines, called by printf's %f (float2str,
 # __num2dec, frexp, ldexp) and nothing per frame; no overlay calls them. Everything
 # after them in ITCM moves down: fix_boot_words patches _start's raw IRQ handler
-# address and CARDi_IsInTcm's ITCM start (&func_01ff8000, _dadd's alias).
+# address and CARDi_IsInTcm's ITCM start (&_dadd).
 ITCM_EVICT = ("_dadd.o", "_ll_ufrom_d.o", "_dmul.o", "_dsub.o",
               # the soft-float / 64-bit division runtime and the soft-double blob: cold in
               # every level (lab LAB_CACHE profile: < 0.01 % of the DS's time together),
               # their 6.9 KB of ITCM is worth more to the per-actor code (ITCM_OBJS)
-              "_fadd.o", "func_01ff97d8.o", "_ffix.o", "_ffltu.o", "_fflt.o", "_fsub.o",
+              "_fadd.o", "SoftFp_Compare3Way.o", "_ffix.o", "_ffltu.o", "_fflt.o", "_fsub.o",
               "_ll_udiv.o", "_ull_mod.o", "_ll_sdiv.o", "_u32_div_f.o", "_fp_init.o")
               # (_s32_div_f.o stays: __aeabi_idiv, hot; heat tools miss it under that alias)
 _PIN_BACK = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. - 0x[0-9a-fA-F]+;$")
@@ -702,6 +710,21 @@ def link_check_speedups(IB, LI, TB):
     return undo
 
 
+def lcf_syms(lcf_path):
+    """The readable decomp's boot code reads the layout through link symbols that its
+    own build adds to the lcf (tools/modbuild/lcfsyms.py: SDK_MAIN_ARENA_LO, the TCM
+    arena starts). The reference link gets them at their retail values; the
+    relocatable links keep them, and fix_boot_words sets the words they fill exactly as
+    on tangosdev. (tangosdev: no such file, nothing to add.)"""
+    f = REPO / "tools" / "modbuild" / "lcfsyms.py"
+    if f.is_file():   # (by path: tools/modbuild/ also holds a relative_pins.py, not ours)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("lcfsyms", f)
+        lcfsyms = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lcfsyms)
+        lcfsyms.apply(lcf_path)
+
+
 def full_padded_link(ldflags):
     if (BUILD / "src_arm").is_dir():  # the reference link always uses the ARM objects
         import shutil
@@ -745,40 +768,44 @@ def full_padded_link(ldflags):
             m = _re.match(r"^\s+(\.\S+)\s+start:0x([0-9a-f]+)\s+end:0x([0-9a-f]+)", line)
             if cur and m:
                 sec, end = m[1], int(m[3], 16)
+                # whole lcf lines only: "Link.o(.text)" is also the end of "StartLink.o(.text)"
                 pat = f"{cur}({sec})"
-                if pat not in lcf_text:
+                line_of = lambda c: f"\n        {c}\n"
+                if line_of(pat) not in lcf_text:
                     continue
                 if sec.count(".") > 1 and cur not in ROUTED_MODS:  # named subsection: mod emits the plain base section
                     base = "." + sec.split(".")[1]
-                    first = f"{cur}({base})" not in lcf_text
-                    lcf_text = lcf_text.replace(pat, f"{cur}({base})" if first else "", 1)
+                    first = line_of(f"{cur}({base})") not in lcf_text
+                    lcf_text = lcf_text.replace(line_of(pat), line_of(f"{cur}({base})") if first else "\n", 1)
                     if not first:  # move the pad to the latest subsection end
-                        lcf_text = _re.sub(r"(" + _re.escape(f"{cur}({base})") + r"\n        \. = 0x)[0-9a-f]{8};",
+                        lcf_text = _re.sub(r"(\n        " + _re.escape(f"{cur}({base})") + r"\n        \. = 0x)[0-9a-f]{8};",
                                            lambda mm: f"{mm[1]}{end:08x};", lcf_text, count=1)
                     else:
-                        lcf_text = lcf_text.replace(f"{cur}({base})", f"{cur}({base})\n        . = 0x{end:08x};", 1)
+                        lcf_text = lcf_text.replace(line_of(f"{cur}({base})"),
+                                                    f"\n        {cur}({base})\n        . = 0x{end:08x};\n", 1)
                 else:
-                    lcf_text = lcf_text.replace(pat, f"{pat}\n        . = 0x{end:08x};", 1)
+                    lcf_text = lcf_text.replace(line_of(pat), f"\n        {pat}\n        . = 0x{end:08x};\n", 1)
     # Define interior symbols for TUs overridden under mods/ + LevelRng::~LevelRng()
-    extra_defs = {
-        "_ZN8LevelRngD1Ev": 0x0201973c,
-        "data_020a0f9d": 0x020a0f9d,
-        "data_020a0fbe": 0x020a0fbe,
-        "data_020a2400": 0x020a2400,
-        "data_020a2404": 0x020a2404,
-        "data_020a2408": 0x020a2408,
-        "data_020a2409": 0x020a2409,
-        "data_ov007_020ccb7d": 0x020ccb7d,
+    extra_defs = {  # name: (its module's output section, address)
+        "_ZN8LevelRngD1Ev": (".arm9", 0x0201973c),
+        "gDownloadPlayChildAcceptedFromAid1": (".arm9", 0x020a0f9d),
+        "gDownloadPlayMacAddressesFromAid1": (".arm9", 0x020a0fbe),
+        "gWfsWorkContext": (".arm9", 0x020a2400),
+        "gWfsRecvMsgArgs": (".arm9", 0x020a2404),
+        "gWfsRecvMsgPacketLows": (".arm9", 0x020a2408),
+        "gWfsRecvMsgTailBytes": (".arm9", 0x020a2409),
+        "sItemNodeSpritesAnimCount": (".ov007", 0x020ccb7d),
     }
-    for k, v in extra_defs.items():  # inside their module's output section, so they can be made relative
+    for k, (sec, v) in extra_defs.items():  # inside their module's output section, so they can be made relative
         if f"{k} =" in lcf_text:
             continue
-        hdr = "    .ov007 : {\n" if k.startswith("data_ov007_") else "    .arm9 : {\n"
+        hdr = f"    {sec} : {{\n"
         lcf_text = lcf_text.replace(hdr, hdr + f"        {k} = 0x{v:08x};\n", 1)
     lcf_path.write_text(lcf_text, encoding="utf-8")
     import halfword_text as HT
     hw = HT.apply(BUILD / "arm9.lcf", BUILD / "objects.txt", CONFIG_YAML.parent)
     print(f"      halfword: {hw['patchedObjects']} contribution(s) extended")
+    lcf_syms(lcf_path)
     add_extra_objects()
     lcf_path.write_text(coopx_reference(lcf_path.read_text(encoding="utf-8")), encoding="utf-8")
     global _REF_MARKED

@@ -32,18 +32,18 @@ static int Coop_MuNotOurs(daPly_c *p) {
     return Coop_NativeRunning() && p != gPlayers[0];
 }
 
-/* func_02012790 (Sound::Play2D(2, id), NCS_SEQARC_SYSTEM) from a state:
+/* Sound_PlayBank2_2D (Sound::Play2D(2, id), NCS_SEQARC_SYSTEM) from a state:
    0x18 KUPPA_LAUGH (level entry), 0x16 DOKAN_IN / 0x17 POWER_UP / 0x1d
    RETURN_CASTLE (St_LevelEnter_Init), 0x2d GET_STAR (the star dance,
    StartNoControlCamera), 0x3a STARDOOR_UNLOCK, 0xe BUZZER (the far camera) */
 extern "C" unsigned int Coop_SysSe(unsigned int id) {
     if (Coop_MuOther())
         return 0;
-    return func_02012790(id);
+    return Sound_PlayBank2_2D(id);
 }
 
 /* SetNewHatCharacter's 2D sound (CHANGE_CHAR / RETURN_CHAR, quiet: none) and
-   func_ov002_020e6350, which reloads NCS_GRP_CHARBGM_x for the new hat: the
+   LoadCharacterVoices, which reloads NCS_GRP_CHARBGM_x for the new hat: the
    power-up music's wave archive (Mario: BALLOON, Luigi: MUTEKI, Wario:
    METAL, Yoshi: FIRE). For the other player it freed ours in the sound heap
    (any power-up music of ours playing lost its waves) and left its own in
@@ -58,32 +58,32 @@ extern "C" unsigned int Coop_SysSe(unsigned int id) {
    player (InitResources). Visual only. */
 #include "SharedFilePtr.h"
 #include "private/BTP_File.h"
-extern SharedFilePtr *const data_ov002_020ff2f0[100];
+extern SharedFilePtr *const gPlayerTexSeqFiles[100];
 static void Coop_HatFace(daPly_c *p) {
     u32 c = p->mHatCharacter & 3;
     s32 t = p->mCharFileBase;
     if (t >= 0x60)
         t = 0x60;
     t += (s32)c;
-    p->mModels.mTexSeqBody[c].SetFile(*(BTP_File *)data_ov002_020ff2f0[t]->filePtr, (t >> 2) == 1 ? 0x40000000 : 0,
+    p->mModels.mTexSeqBody[c].SetFile(*(BTP_File *)gPlayerTexSeqFiles[t]->filePtr, (t >> 2) == 1 ? 0x40000000 : 0,
                                       0x1000, 0);
 }
 void Coop_HatChange(daPly_c *p, bool quiet) {
     Coop_HatFace(p);
     if (!quiet && !Coop_MuNotOurs(p))
-        func_02012790(p->mHatCharacter != p->mCharacter ? 0xb : 0xc);
+        Sound_PlayBank2_2D(p->mHatCharacter != p->mCharacter ? 0xb : 0xc);
     if (p->mPlayerNo == gLocalPlayerId)
-        p->func_ov002_020e6350();
+        p->LoadCharacterVoices();
 }
 
 /* InitMega: SetNoControlState(0xd) and 0x2e SYS_BIG, ours only */
 void Coop_MegaStart(daPly_c *p) {
     p->SetNoControlState(0xd, -1, 0);
     if (!Coop_MuNotOurs(p))
-        func_02012790(0x2e);
+        Sound_PlayBank2_2D(0x2e);
 }
 
-/* The music ducked to 0x14 (func_ov002_020c8714: a character's cap given
+/* The music ducked to 0x14 (UpdateDoorReward: a character's cap given
    back or a star; UpdateUnlockStarDoor), and put back to 0x7f by St_Talk_Main
    (mRestoreMusicVolume): ours only. The other's flag clears at once. */
 void Coop_MusicDuck(daPly_c *p) {
@@ -119,7 +119,7 @@ int Coop_AlarmLong(u32 h, u32 a, u32 b, const Vector3 &pos, s16 e) {
     return Sound::PlayLong(h, a, b, pos, e);
 }
 
-/* Our player's NCS_GRP_CHARBGM_x (data_ov002_020ff0f4: 0x34 + param1) back in
+/* Our player's NCS_GRP_CHARBGM_x (sCharacterVoiceGroups: 0x34 + param1) back in
    after the other's character change (Coop_SetPeerCharOf) or its voice load
    (Coop_VoiceSync), only when a wave archive of it is out: a reload frees it
    first and cuts a power-up music of ours that is playing. */
@@ -142,7 +142,7 @@ void Coop_OurCharBgm(void) {
             continue;
         w = (const u32 *)NNS_SndArcGetWaveArcInfo((int)l[2 + i * 2]);
         if (w == 0 || NNS_SndArcGetFileAddress(*w) == 0) {
-            me->func_ov002_020e6350();
+            me->LoadCharacterVoices();
             return;
         }
     }

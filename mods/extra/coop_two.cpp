@@ -25,20 +25,20 @@ extern signed char gCurrentSublevel;
 extern "C++" s8 gCurrentAreaId;
 extern "C++" Matrix4x3 gViewMtx;
 extern "C++" dClipper gClipper;
-extern "C++" u8 data_0209f274; /* this console's cannon view */
+extern "C++" u8 gInCannonView; /* this console's cannon view */
 extern "C" {
 void MTX_MultVec43(const Vector3 *v, const Matrix4x3 *m, Vector3 *out);
 void MTX_Concat43(const Matrix4x3 *a, const Matrix4x3 *b, Matrix4x3 *out);
 void MTX_Identity43_(Matrix4x3 *m);
-void func_02048234(Matrix4x3 *out, int sa, int sb, int sc, u16 ax, u16 ay, u16 az, int tx, int ty, int tz);
+void Matrix4x3_FromScaleRotationTranslation(Matrix4x3 *out, int sa, int sb, int sc, u16 ax, u16 ay, u16 az, int tx, int ty, int tz);
 }
 /* ModelComponents.cpp's (C++ names): the BCA sampler of one bone and the
    unscaled bone matrix */
 struct Ctx;
 struct Src;
 struct Dst;
-void func_0204547c(Ctx *a, Src *b, int c, Dst *elem);
-void func_02045178(Matrix4x3 *out, int ax, int ay, int az, int tx, int ty, int tz);
+void BCA_SampleBone(Ctx *a, Src *b, int c, Dst *elem);
+void Matrix4x3_FromRotationTranslation(Matrix4x3 *out, int ax, int ay, int az, int tx, int ty, int tz);
 
 /* coop_native.cpp's CamBits: this console's view of an actor (drawing only),
    written by Coop_NsCull before the actor's update. For the other player
@@ -52,15 +52,15 @@ static inline u8 &Coop_CamB(daPly_c *p) { return ((u8 *)p)[0xc5]; }
    1 skl_root, 2-4 left leg, 5-7 right leg (parent 1), 8 spin (parent 1),
    9-11 left arm, 12-14 right arm, 15 face_1 (parent 8).
    What reads the body's bones (grep of src/ and mods/): the samples of 1
-   (root motion), 8 and 15 (func_ov002_020e640c); the matrices of 14 (the
-   held object: func_ov002_020e4768, dActor_c::UpdateCarry, the sign), 15
+   (root motion), 8 and 15 (UpdateBoneRotations); the matrices of 14 (the
+   held object: UpdateBoneMatrices, dActor_c::UpdateCarry, the sign), 15
    (head, Yoshi's head and tongue, the water test, dizzy stars), 8 (wings,
    Jumbo Star particles) and 11 (the wing flight's trail particle); the
    mirror Luigi copies them all, from gPlayers[gLocalPlayerId] (our own).
    Everything else is daPly_c::Render, which draws with these matrices as
    Behavior left them (dExtSimpleModel_c::Render: no update). So the legs,
    and the left arm unless it has wings, only feed this console's drawing.
-   Every bone is sampled afresh each frame (func_0204547c rewrites the pose
+   Every bone is sampled afresh each frame (BCA_SampleBone rewrites the pose
    and `scaled`), so the next drawn frame, whose Behavior runs it all again
    (its CamBits is written before its update), is whole. */
 #define COOP_LIMB_LEGS 0x00fcu /* 2-7 */
@@ -104,7 +104,7 @@ static int Coop_LimbRig(const ModelComponents *mc) {
     sRigOk[0] = f;
     return 1;
 }
-/* Mirror rooms (func_ov002_020e3e00): daPly_c::Render also draws the
+/* Mirror rooms (Player_RenderMirrorReflection): daPly_c::Render also draws the
    reflection, x mirrored. Its body off screen, its reflection may not be:
    drawn then (CamBits 0), as on its own console. */
 static int Coop_MirrorSees(daPly_c *q) {
@@ -121,7 +121,7 @@ static int Coop_MirrorSees(daPly_c *q) {
     sp.z = q->mPos.z >> 3;
     MTX_MultVec43(&sp, &gViewMtx, &vp);
     thresh = q->mClipDistance; /* as Coop_NsCull */
-    if (data_0209f274)
+    if (gInCannonView)
         thresh <<= 1;
     return gClipper.ClipSphere(vp, q->mClipRadius, 0) <= thresh;
 }
@@ -142,7 +142,7 @@ extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: 0x100000 = this one off; coop_memo.c
 static u8 sPupWhole[4]; /* each slot's last update sampled every bone (a left-out one follows only those) */
 static int Coop_PupFar(daPly_c *q) {
     Vector3 sp, vp;
-    if (!COOP_PUP_ON || data_0209f274) /* (the cannon's view: its own camera) */
+    if (!COOP_PUP_ON || gInCannonView) /* (the cannon's view: its own camera) */
         return 0;
     sp.x = q->mPos.x >> 3;
     sp.y = (q->mPos.y + 0x60000) >> 3;
@@ -190,7 +190,7 @@ static u32 Coop_LimbMask(ModelComponents *mc) {
     }
     return 0x80000000u | (q->mHasWings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
 }
-/* func_020453c0 (UpdateBones' walk) without the left-out subtrees; an
+/* SampleBoneTree (UpdateBones' walk) without the left-out subtrees; an
    override met on one (bone->anim) still goes on to its siblings, as there */
 static void Coop_LimbSample(ModelComponents *mc, BMD_Bone *fb, BCA_File *anim, int frame) {
     for (;;) {
@@ -202,7 +202,7 @@ static void Coop_LimbSample(ModelComponents *mc, BMD_Bone *fb, BCA_File *anim, i
             frame = b->animFrame;
         }
         if (!(sLimb >> i & 1)) {
-            func_0204547c((Ctx *)anim, (Src *)&anim->boneTracks[i], frame, (Dst *)b);
+            BCA_SampleBone((Ctx *)anim, (Src *)&anim->boneTracks[i], frame, (Dst *)b);
             b->scaled |= b[n->parent].scaled;
             if (n->child != 0)
                 Coop_LimbSample(mc, fb + n->child, anim, frame);
@@ -212,7 +212,7 @@ static void Coop_LimbSample(ModelComponents *mc, BMD_Bone *fb, BCA_File *anim, i
         fb += n->sibling;
     }
 }
-/* func_02045074 (UpdateVertsUsingBones' walk), the same subtrees left out */
+/* ComposeBoneTree (UpdateVertsUsingBones' walk), the same subtrees left out */
 static void Coop_LimbCompose(ModelComponents *mc, BMD_Bone *fb) {
     for (;;) {
         const CoopBn *n = (const CoopBn *)fb;
@@ -221,9 +221,9 @@ static void Coop_LimbCompose(ModelComponents *mc, BMD_Bone *fb) {
             ModelBone *b = &mc->bones[i];
             Matrix4x3 m;
             if (b->scaled == 0)
-                func_02045178(&m, b->rotX, b->rotY, b->rotZ, b->transX, b->transY, b->transZ);
+                Matrix4x3_FromRotationTranslation(&m, b->rotX, b->rotY, b->rotZ, b->transX, b->transY, b->transZ);
             else
-                func_02048234(&m, b->scaleX, b->scaleY, b->scaleZ, b->rotX, b->rotY, b->rotZ, b->transX,
+                Matrix4x3_FromScaleRotationTranslation(&m, b->scaleX, b->scaleY, b->scaleZ, b->rotX, b->rotY, b->rotZ, b->transX,
                               b->transY, b->transZ);
             MTX_Concat43(&m, &mc->transforms[i + n->parent], &mc->transforms[i]);
             if (n->child != 0)
@@ -234,7 +234,7 @@ static void Coop_LimbCompose(ModelComponents *mc, BMD_Bone *fb) {
         fb += n->sibling;
     }
 }
-/* daPly_c::func_ov002_020e4768's comp->func_020167a4() */
+/* daPly_c::UpdateBoneMatrices's comp->UpdateBonesOnly() */
 void Coop_PlyAnimBones(dExtAnmModel_c *m) {
     u32 k = Coop_LimbMask(&m->data);
 #if COOP_PERF
@@ -244,7 +244,7 @@ void Coop_PlyAnimBones(dExtAnmModel_c *m) {
     sLimb = k & 0xffff;
     sLimbMc = &m->data;
     if (sLimb == 0)
-        m->func_020167a4();
+        m->UpdateBonesOnly();
     else
         Coop_LimbSample(&m->data, m->data.modelFile->bones, m->file, (u32)(m->currFrame << 4) >> 16);
 }
@@ -292,7 +292,7 @@ void Coop_TpBright(daPly_c *p) {
 void Coop_TpEnd(daPly_c *p) {
     if (!Coop_TpOther(p)) {
         gShowTouchScreenArrows = 1;
-        func_02012790(0x24);
+        Sound_PlayBank2_2D(0x24);
     }
 }
 void Coop_TpArrowsOff(daPly_c *p) {

@@ -296,7 +296,9 @@ for spec in A.levels:
             continue
         for order in A.order.split(','):
             res, I = run_one(L, w, order)
-            flag = any(t in res for t in ('CRASH', 'STALL', 'DIV', 'apart', 'reset'))
+            # (a star, a death, the pause menu's exit take out the one who does it: the others stay, apart is right)
+            bad_t = ('CRASH', 'STALL', 'DIV', 'reset') + (() if w['kind'] in ('pause', 'death', STAR) else ('apart',))
+            flag = any(t in res for t in bad_t)
             bad += flag
             print('%s L%d #%d %-34s %-5s %s' % ('!!' if flag else 'ok', L, k, name(w), order, res), flush=True)
             if res.startswith('CRASH') or 'STALL' in res:

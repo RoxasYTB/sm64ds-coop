@@ -9745,7 +9745,11 @@ static int Coop_CapRefused(daPly_c *p, int c) {
     }
     if (p->HasNoCap())
         return c != p->mCharacter;
-    return 0;
+    /* Issues #14, #15: wearing that very cap already (a Yoshi who took Mario's
+       is Mario now: param1, not mCharacter). Retail keeps such a cap dormant;
+       taken, a respawning cap came back inside the player, taken again, and
+       the cap grab never ended (BBH, THI). */
+    return (int)(p->param1 & 0xff) == c;
 }
 /* Before a cap's update (Coop_NsCull): CheckTouch takes the touch dCc_c::Process
    left in its collider (the toucher's uniqueID), so a touch by a player that

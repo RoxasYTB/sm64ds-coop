@@ -290,9 +290,14 @@ struct CoopHot {
     u8 farN;   /* the far other players this frame's drawing, farP[3k..3k+2] (Coop_FirstDraw) */
     dActor_c *farP[3 * (COOP_MAX_PLAYERS - 1)]; /* each: the player, its ridden shell, what it holds */
     u8 pre;    /* sNs.F < COOP_LS_MEET: the logic's view held (Coop_ViewFrame) */
-    u8 padS[3];
+    u8 reach;  /* the logic's and the drawing's reach this frame, 16ths of retail's (0, 16: retail's; Coop_HotFrame) */
+    u8 areas;  /* IsAreaShowing(i) of the frame's start, bit i (Coop_HotFrame) */
+    u8 ab;     /* gCoopPerfAB >> 12 (debug builds: the lab's A/B of COOP_OPT_REACH...) */
     u8 scan[COOP_MAX_PLAYERS]; /* sNs.scan, written with it (Coop_NsMembers): Coop_ClosestA */
     s32 F, rngF; /* sNs.F and sNs.rngF, written with them: the per-actor reads (Coop_NsCull, Coop_NsRenderFlags) */
+    s32 hotF;  /* the frame areas and pp[] are of (F once the step is done: else the live reads) */
+    u8 ppN, padP[3];
+    s32 pp[COOP_MAX_PLAYERS][3]; /* the session's players' positions at the frame's start (Coop_CoinMag) */
 };
 #define COOP_HOT (*(CoopHot *)0x023c0100)
 /* the DTCM block's map: 0x023c0100 COOP_HOT (<= 0x300), 0x023c0400 sCcF
@@ -305,6 +310,14 @@ typedef char CoopHot_asm[COOP_OFS(CoopHot, run) == 0 && COOP_OFS(CoopHot, four) 
                          COOP_OFS(CoopHot, lzOn) == 0xc4 && COOP_OFS(CoopHot, lzS) == 0xc8 && COOP_OFS(CoopHot, scan) == 0xfc &&
                          sizeof(CoopHot::CoopCv) == 0x1c && COOP_OFS(CoopHot::CoopCv, on) == 0x18 &&
                          COOP_OFS(CoopHot::CoopCv, cs) == 0x14 ? 1 : -1];
+/* the lab's A/B (debug builds, cmd 5: gCoopPerfAB): bit b (>= 0x1000) set =
+   that COOP_OPT_* off, read from the DTCM copy Coop_HotFrame takes. Release:
+   always on. */
+#if COOP_LOG
+#define COOP_AB_OFF(b) (COOP_HOT.ab & ((b) >> 12))
+#else
+#define COOP_AB_OFF(b) 0
+#endif
 /* Coop_AnsRestore: inline, the three flags (ansSet, msgSet, keySet: bytes
    5-7, the word at ownOk without its low byte) in one read */
 static void Coop_AnsSlow(void);
@@ -3412,13 +3425,41 @@ static void Coop_WxClear(void) { /* nothing of an old session read as this one's
    its view space): under native sync the camera is each console's own, the
    coin's collider would join the list on one console only; the nearer
    player stands for it, the same on both */
+static fx32 Coop_CoinMagLive(const dActor_c *a);
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 extern "C" fx32 Coop_CoinMag(const VecFx32 *cs) {
     const dActor_c *a = (const dActor_c *)(const void *)((const u8 *)cs - 0x74); /* mCamSpacePos */
-    s32 best = 0x7fffffff;
+#if COOP_OPT_COIN_SNAP
+    const s32 *q;
     int i;
     if (!Coop_NativeRunning())
         return VEC_Mag(cs);
+    if (COOP_HOT.hotF != COOP_HOT.F || COOP_AB_OFF(0x4000))
+        return Coop_CoinMagLive(a);
+    /* the frame's start positions (Coop_HotFrame), the same tests */
+    for (q = COOP_HOT.pp[0], i = COOP_HOT.ppN; i > 0; i--, q += 3) {
+        s32 dx = a->mPos.x - q[0], dy = a->mPos.y - q[1], dz = a->mPos.z - q[2];
+        if ((u32)(dx + 0x31ffff) >= 0x63ffffu || (u32)(dy + 0x31ffff) >= 0x63ffffu ||
+            (u32)(dz + 0x31ffff) >= 0x63ffffu)
+            continue; /* (|d| >= 800 units on one axis) */
+        if ((u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz) < 0x9c3ffce0001ull)
+            return 0;
+    }
+    return 0x7fffffff;
+#else
+    if (!Coop_NativeRunning())
+        return VEC_Mag(cs);
+    return Coop_CoinMagLive(a);
+#endif
+}
+#pragma section ITCM end
+/* the live players (out of ITCM with COOP_OPT_COIN_SNAP) */
+#if !COOP_OPT_COIN_SNAP
+#pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#endif
+static fx32 Coop_CoinMagLive(const dActor_c *a) {
+    s32 best = 0x7fffffff;
+    int i;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         const daPly_c *p = Coop_SesPly(i);
         s32 dx, dy, dz;
@@ -3438,7 +3479,9 @@ extern "C" fx32 Coop_CoinMag(const VecFx32 *cs) {
     }
     return best;
 }
+#if !COOP_OPT_COIN_SNAP
 #pragma section ITCM end
+#endif
 /* the character doors (key models 1..3) are the castle's: a course has none,
    and its every link step need not walk the actor list for them */
 /* A character door whose character another player is (really) now acts as
@@ -4346,6 +4389,7 @@ static int Coop_WxfNow(void) {
            (Coop_WxBusy() || sNs.F - sWxEndF < 8 || (sRepWant && sRepJoin && sNs.F - sWxEndF < 60));
 }
 static void Coop_ViewFrame(void);
+static void Coop_HotFrame(s32 F);
 /* frame pacing and the frame's send (coop_pace.cpp): timing only */
 extern "C" void Coop_PaceTick(int lead, int calm);
 extern "C" u32 Coop_PaceLate(void);
@@ -5172,6 +5216,7 @@ extern "C" int Coop_NsStep(void) {
             if (sNs.m[k].slot + 1 > gNumPlayers && sNs.m[k].slot < COOP_MAX_PLAYERS)
                 gNumPlayers = (u8)(sNs.m[k].slot + 1);
     }
+    Coop_HotFrame(F); /* the per-actor reads' values for the frame that runs next */
     COOP_HOT.F = sNs.F = F + 1;
     return 1;
 }
@@ -5865,11 +5910,78 @@ static void Coop_FxHide(dActor_c *a, int boss);
 #ifndef COOP_LTH4
 #define COOP_LTH4 10 /* 3-4 players: the logic view's reach, in 16ths of retail's (16: retail's) */
 #endif
+/* The per-actor reads' values for the frame about to run (F + 1), taken
+   once at the end of its step (Coop_NsStep), the same on every console:
+   - reach: the logic's view (and the drawing's, never farther: nothing drawn
+     stands still) in 16ths of retail's, from the session's player count
+     (the plan's members, sNs.nm: not gPlayers[], a hidden puppet on some);
+   - areas: IsAreaShowing of the eight areas (the drawing only: a door that
+     shows a room during the frame is seen from the next one, as retail's
+     actors ahead of it in the list see it);
+   - pp[]: the session's players' positions (Coop_CoinMag's near test). */
+static void Coop_HotFrame(s32 F) {
+    int i, n = 0;
+#if COOP_LOG
+    COOP_HOT.ab = (u8)(gCoopPerfAB >> 12);
+#endif
+#if COOP_OPT_REACH
+    if (COOP_AB_OFF(0x1000))
+        COOP_HOT.reach = (u8)(sFour && sNs.nm >= 2 ? COOP_LTH4 : 16); /* (v1.3's) */
+    else
+        COOP_HOT.reach = (u8)(sNs.nm >= 2 ? COOP_REACH4 : sNs.nm == 1 ? COOP_REACH2 : 16);
+#endif
+#if COOP_OPT_AREA_SNAP
+    {
+        u32 m = 0;
+        for (i = 0; i < 8; i++)
+            if (IsAreaShowing(i))
+                m |= 1u << i;
+        COOP_HOT.areas = (u8)m;
+    }
+#endif
+#if COOP_OPT_COIN_SNAP
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        const daPly_c *p = Coop_SesPly(i);
+        if (p != 0) {
+            COOP_HOT.pp[n][0] = p->mPos.x;
+            COOP_HOT.pp[n][1] = p->mPos.y;
+            COOP_HOT.pp[n][2] = p->mPos.z;
+            n++;
+        }
+    }
+    COOP_HOT.ppN = (u8)n;
+#endif
+    (void)n;
+    (void)i;
+    COOP_HOT.hotF = F + 1;
+}
+/* An actor with a death id (or a spawned school fish: each console's own,
+   out of the fingerprint (Coop_SpOwnView)) draws from a stream of its own
+   during its update, seeded by its id and the frame, off the shared one
+   (put back by COOP_RNG_BACK at the next actor). */
+#pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+static void Coop_NsRng(const dActor_c *a) {
+    u32 h = (u32)COOP_HOT.F * 0x9e3779b1u ^ (a->mDeathTableID >= 0 ? (u32)(u16)a->mDeathTableID : a->uniqueID) * 0x85ebca6bu ^ a->actorID;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    h *= 0x846ca68bu;
+    sRngKeep = data_0209e650;
+    sRngOwn = 1;
+    data_0209e650 = (s32)(h ^ h >> 16);
+}
+#pragma section ITCM end
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 extern "C" int Coop_NsCull(dActor_c *a) {
     u32 cam = 0, logic = 0, id = a->actorID;
     s32 thresh, lth, far, d, me = 0x7fffffff;
     int own, boss = 0;
+#if COOP_OPT_REACH
+    int reach;
+#endif
+#if COOP_OPT_RNG_LATE
+    int rk;
+#endif
     data_0209b458 = 0; /* (BeforeBehavior's: ClosestPlayer's answer, fresh) */
     if (!COOP_HOT.ownOk)
         Coop_HotOwn();
@@ -5886,18 +5998,18 @@ extern "C" int Coop_NsCull(dActor_c *a) {
         Coop_NsPre(a); /* the cap, Whomps, the chomp */
     if (!Coop_NativeRunning())
         return 0;
-    if ((a->mDeathTableID >= 0 && a->actorID != 0xbf) || (a->actorID == 0x158 && a->mDeathTableID < 0)) {
-        /* (a school fish, spawned: each console's own, out of the fingerprint
-           (Coop_SpOwnView): its draws by its own id, off the shared stream) */
-        u32 h = (u32)COOP_HOT.F * 0x9e3779b1u ^ (a->mDeathTableID >= 0 ? (u32)(u16)a->mDeathTableID : a->uniqueID) * 0x85ebca6bu ^ a->actorID;
-        h ^= h >> 16;
-        h *= 0x7feb352du;
-        h ^= h >> 15;
-        h *= 0x846ca68bu;
-        sRngKeep = data_0209e650;
-        sRngOwn = 1;
-        data_0209e650 = (s32)(h ^ h >> 16);
+#if COOP_OPT_RNG_LATE
+    /* (its own seed only once it runs: an actor the logic's view stops
+       below draws nothing; one of ours, or a cap to fix, takes it here) */
+    rk = (a->mDeathTableID >= 0 && id != 0xbf) || (id == 0x158 && a->mDeathTableID < 0);
+    if (rk && (own || sCapFix != 0 || COOP_AB_OFF(0x10000))) {
+        Coop_NsRng(a);
+        rk = 0;
     }
+#else
+    if ((a->mDeathTableID >= 0 && a->actorID != 0xbf) || (a->actorID == 0x158 && a->mDeathTableID < 0))
+        Coop_NsRng(a);
+#endif
     if (sCapFix != 0)
         Coop_CapFix(a);
     sNsCur = a;
@@ -5905,7 +6017,16 @@ extern "C" int Coop_NsCull(dActor_c *a) {
         return 2;
     thresh = lth = a->mClipDistance; /* (the logic's: the same on both consoles) */
     far = a->mFarDistance;
-#if COOP_LTH4 < 16
+#if COOP_OPT_REACH
+    if (own)
+        boss = Coop_IsBoss(id); /* (a boss keeps retail's reach, as players: its fight never stops) */
+    reach = (u32)COOP_HOT.reach - 1 < 15u && id != 0xbf && !boss; /* (0 before the first step, 16: retail's) */
+    if (reach) { /* the session's reach (Coop_HotFrame): the logic's view nearer, players' kept */
+        u32 k = COOP_HOT.reach;
+        lth = (lth >> 4) * (s32)k; /* (no overflow: a clip distance is fx32 >> 3) */
+        far = (far >> 4) * (s32)k;
+    }
+#elif COOP_LTH4 < 16
     if (sFour && sNs.nm >= 2 && id != 0xbf) { /* 3-4 players in the session (the plan's members, the same on
                                                  every member: not gPlayers[2], a hidden puppet on some): the logic's view nearer (COOP_LTH4/16) */
         lth = lth * COOP_LTH4 >> 4;
@@ -5915,13 +6036,24 @@ extern "C" int Coop_NsCull(dActor_c *a) {
 
     if (data_0209f274)
         thresh <<= 1; /* this console's cannon view: its camera only */
-#if COOP_DTH4 < 16
+#if COOP_OPT_REACH
+    else if (reach) /* drawn no farther than the logic runs */
+        thresh = (thresh >> 4) * (s32)COOP_HOT.reach;
+#elif COOP_DTH4 < 16
     else if (sFour && sNs.nm >= 2 && id != 0xbf) /* 3-4 players: drawn nearer (COOP_DTH4/16 of retail's reach) */
         thresh = thresh * COOP_DTH4 >> 4;
 #endif
     /* the camera's view (drawing only); the other player is drawn in any room
        (retail hides whatever stands in a room not shown: one room, ours) */
-    if (a->mAreaId >= 0 && !IsAreaShowing(a->mAreaId) && !(own && Coop_WithOther(a))) {
+#if COOP_OPT_AREA_SNAP
+    /* (the frame's start flags, Coop_HotFrame: no call to main RAM per actor) */
+#define Coop_AreaShown(i)                                                                                    \
+    ((u32)(i) < 8u && COOP_HOT.hotF == COOP_HOT.F && !COOP_AB_OFF(0x8000) ? (COOP_HOT.areas >> (i)) & 1    \
+                                                                           : IsAreaShowing(i))
+#else
+#define Coop_AreaShown(i) IsAreaShowing(i)
+#endif
+    if (a->mAreaId >= 0 && !Coop_AreaShown(a->mAreaId) && !(own && Coop_WithOther(a))) {
         cam = 0x38;
         a->mCamSpacePos.x = a->mCamSpacePos.y = a->mCamSpacePos.z = 0x7fffffff;
     } else {
@@ -5946,8 +6078,10 @@ extern "C" int Coop_NsCull(dActor_c *a) {
     CamBits(a) = (u8)(cam >> 3);
     /* the logic's view: retail's, from both players' virtual cameras; players
        and bosses from the nearest player, as before */
+#if !COOP_OPT_REACH
     if (own)
         boss = Coop_IsBoss(id);
+#endif
     if (a->mFlags & 0x10003) {
         d = (id != 0xbf && !boss) ? Coop_ViewR(a, &me, far < lth ? far : lth) : Coop_NearD(a);
         if (d > lth)
@@ -5965,6 +6099,10 @@ extern "C" int Coop_NsCull(dActor_c *a) {
        players' view above it is the same on every console. */
     if ((a->mFlags & 9) == 9)
         return 2;
+#if COOP_OPT_RNG_LATE
+    if (rk)
+        Coop_NsRng(a);
+#endif
     /* an update for the other player alone: a room not shown here, or out of
        this camera and either retail would not run it here (0x10000 / 0x01)
        or our player's view does not hold it. Its new particles go
@@ -6139,11 +6277,33 @@ static int Coop_NsOwnEnd(dActor_c *a, int boss) {
     return 1;
 }
 #pragma section ITCM end
-/* players and bosses: the logic's distance from the nearest player */
+/* players and bosses: the logic's distance from the nearest player (with
+   COOP_OPT_NEARD_SQ out of ITCM: a few calls a frame, one root each) */
+#include "cstd.h"
+#if !COOP_OPT_NEARD_SQ
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#endif
 static s32 Coop_NearD(dActor_c *a) {
     s32 d = 0x7fffffff;
     int i;
+#if COOP_OPT_NEARD_SQ
+    /* Vec3_Dist is cstd::sqrt of the square (the same s32 differences, the
+       same 64-bit sum: Coop_Sq), a rounding root that never goes down as the
+       square goes up: the least root is the least square's. One root. */
+    if (!COOP_AB_OFF(0x2000)) {
+        u64 best = ~0ull; /* (no square reaches it: each is under 2^60) */
+        for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+            daPly_c *p = Coop_SesPly(i);
+            if (p != 0) {
+                s32 dx = a->mPos.x - p->mPos.x, dy = a->mPos.y - p->mPos.y, dz = a->mPos.z - p->mPos.z;
+                u64 q = (u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz);
+                if (q < best)
+                    best = q;
+            }
+        }
+        return best != ~0ull ? cstd::sqrt(best) >> 3 : d;
+    }
+#endif
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = Coop_SesPly(i);
         if (p != 0) {
@@ -6154,7 +6314,9 @@ static s32 Coop_NearD(dActor_c *a) {
     }
     return d;
 }
+#if !COOP_OPT_NEARD_SQ
 #pragma section ITCM end
+#endif
 /* The other player beyond COOP_FAR_ON units (fx32 >> 12; Mario is 150 tall)
    from ours is not drawn on this console (0x38, CamBits 7): its model, its
    shadow, what it holds (Coop_FarHeld), its new particles. Its logic runs

@@ -30,6 +30,10 @@
 #include "nitro/os/cache.h"
 #include "nitro/fx/fx_cp.h"
 #include "nitro/hw/registers.h"
+#include "SharedFilePtr.h"
+#include "nitro/mi/memory.h"
+#include "nitro/os/system.h"
+#include "nitro/fs/file.h"
 
 extern "C" mHeap::Heap_t *Coop_ExHeap(void); /* coop_anim.cpp: the ARM7 arena's heap */
 
@@ -51,7 +55,8 @@ struct CoopInvSlot {
 };
 #if COOP_LOG
 /* (lab, cmd 5) bit 0: coop_draw.cpp's short sequence off, bit 1: this memo
-   off, bit 8: log 272 (F, the state's hash) every 30 frames. The same saved
+   off, bit 2: coop_draw.cpp's texture matrices off, bit 3: the kept file
+   copies off, bit 8: log 272 (F, the state's hash) every 30 frames. The same saved
    state run with and without: the cost of each, and the same hashes */
 extern "C" u32 gCoopPerfAB;
 u32 gCoopPerfAB;
@@ -206,6 +211,191 @@ static void Coop_MbgPatch(void) {
     sMbgPatched = 1;
 }
 
+/* ---- SharedFilePtr::Load: a file's decompressed bytes kept (COOP_OPT_LZ_FILE) ----
+   Every model, animation, texture... of an actor comes through Load when
+   its first holder takes it, and goes when the last one lets go: an object
+   spawned again (a coin's sparkle, a bullet, a respawned enemy) or a player
+   animation coop_anim.cpp does not keep (over COOP_AN_MAX) is decompressed
+   again, LZ16 at each load. A FAT file ID is one ROM file: its decompressed
+   bytes are the same at every load. Coop_FileLoad is Load's body, the same
+   calls in the same order (the root heap's blocks as retail's, the card
+   read as retail's), but for DecompressLZ16(src, dst): the kept bytes of
+   that file ID copied, else decompressed and kept. DecompressLZ16 writes
+   dst only (no divider, no square root, no RNG). The kept copies live in
+   Coop_ExHeap, at most COOP_LZ_BYTES, and only while it keeps COOP_LZ_ROOM
+   free for the root's overflow (Coop_AnHeapAlloc sheds them first). */
+#ifndef COOP_OPT_LZ_FILE
+#define COOP_OPT_LZ_FILE 1
+#endif
+#define COOP_LZ_BYTES 0xc000 /* kept bytes, at most */
+#define COOP_LZ_MAX 0x6000   /* a bigger file is not kept */
+#define COOP_LZ_ROOM 0x18000 /* Coop_ExHeap's largest free block left after a copy */
+namespace Memory {
+void *Allocate(u32 size);
+void *Allocate(u32 size, int align);
+void Deallocate(void *ptr);
+} // namespace Memory
+extern "C" {
+extern unsigned int gLastUsedFileID;
+unsigned char *func_020186c0(unsigned int id); /* the file in a mounted archive, or 0 */
+int func_02018568(const void *a);              /* LZ77-tagged */
+unsigned int func_02018ac4(const void *p);     /* the LZ header's size */
+void DecompressLZ16(void *src, void *dst);
+int func_020185c0(void *file, unsigned int id); /* FS_OpenFileFast */
+void func_02018770(void);
+int myFS_ReadFile(void *file, void *dst, int size);
+}
+struct CoopLzEnt {
+    CoopLzEnt *next;
+    u32 id, size, used;
+    /* the bytes follow */
+};
+static CoopLzEnt *sLz;
+static u32 sLzBytes, sLzClock;
+#if COOP_LOG
+static u32 sLzHit, sLzMiss; /* (log 273) */
+#endif
+/* every kept copy let go (the root's overflow needs the room): the count */
+extern "C" int Coop_LzShed(void) {
+    mHeap::Heap_t *x = Coop_ExHeap();
+    int n = 0;
+    while (sLz != 0) {
+        CoopLzEnt *e = sLz;
+        sLz = e->next;
+        x->VDeallocate(e);
+        n++;
+    }
+    sLzBytes = 0;
+    return n;
+}
+static void Coop_LzDrop(mHeap::Heap_t *x) { /* the copy unused longest */
+    CoopLzEnt **pp, **old = 0;
+    for (pp = &sLz; *pp != 0; pp = &(*pp)->next)
+        if (old == 0 || (*pp)->used < (*old)->used)
+            old = pp;
+    if (old != 0) {
+        CoopLzEnt *e = *old;
+        *old = e->next;
+        sLzBytes -= e->size;
+        x->VDeallocate(e);
+    }
+}
+/* DecompressLZ16(src, dst) for file `id` of `size` bytes */
+static void Coop_LzLoad(u32 id, u32 size, void *src, void *dst) {
+    mHeap::Heap_t *x = Coop_ExHeap();
+    CoopLzEnt *e;
+    if (x == 0 || COOP_PERF_OFF(8)) {
+        DecompressLZ16(src, dst);
+        return;
+    }
+    sLzClock++;
+    for (e = sLz; e != 0; e = e->next)
+        if (e->id == id && e->size == size) {
+            e->used = sLzClock;
+            MI_CpuCopy8(e + 1, dst, size);
+#if COOP_LOG
+            sLzHit++;
+#endif
+            return;
+        }
+#if COOP_LOG
+    sLzMiss++;
+#endif
+    DecompressLZ16(src, dst);
+    if (size > COOP_LZ_MAX)
+        return;
+    while (sLz != 0 && sLzBytes + size > COOP_LZ_BYTES)
+        Coop_LzDrop(x);
+    if (x->VMaxAllocatableSize() < size + sizeof(CoopLzEnt) + COOP_LZ_ROOM)
+        return;
+    e = (CoopLzEnt *)x->VAllocate(size + sizeof(CoopLzEnt), 4);
+    if (e == 0)
+        return;
+    e->id = id;
+    e->size = size;
+    e->used = sLzClock;
+    MI_CpuCopy8(dst, e + 1, size);
+    e->next = sLz;
+    sLz = e;
+    sLzBytes += size;
+}
+/* SharedFilePtr::Load, retail's body (SharedFilePtr.cpp) with Coop_LzLoad */
+extern "C" void *Coop_FileLoad(SharedFilePtr *f) {
+    unsigned char *p;
+    gLastUsedFileID = f->fileID;
+    p = func_020186c0(f->fileID);
+    if (p != 0) {
+        unsigned int size;
+        void *mem;
+        if (func_02018568(p)) {
+            unsigned char *q = p + 4;
+            size = func_02018ac4(q);
+            mem = Memory::Allocate(size);
+            Coop_LzLoad(f->fileID, size, q, mem);
+        } else {
+            FSFile obj;
+            func_020185c0(&obj, f->fileID);
+            size = FS_GetLength(&obj);
+            FS_CloseFile(&obj);
+            mem = Memory::Allocate(size, 0x20);
+            MI_CpuCopy8(p, mem, size);
+        }
+        func_02018770();
+        DC_StoreRange(mem, size);
+        f->filePtr = mem;
+        return f->filePtr;
+    }
+    {
+        FSFile obj2;
+        void *cp;
+        unsigned int csize;
+        unsigned char *raw;
+        int fsize;
+        func_020185c0(&obj2, f->fileID);
+        fsize = FS_GetLength(&obj2);
+        if (fsize <= 8)
+            OS_Terminate();
+        raw = (unsigned char *)Memory::Allocate(fsize, 0x20);
+        DC_FlushRange(raw, fsize);
+        if (myFS_ReadFile(&obj2, raw, fsize) != fsize)
+            return 0;
+        FS_CloseFile(&obj2);
+        func_02018770();
+        if (func_02018568(raw) != 0) {
+            unsigned int t;
+            void *compressed;
+            cp = raw + 4;
+            t = func_02018ac4(cp);
+            csize = fsize - 4;
+            fsize = t;
+            compressed = Memory::Allocate(csize);
+            MI_CpuCopy8(cp, compressed, csize);
+            Memory::Deallocate(raw);
+            raw = (unsigned char *)Memory::Allocate(fsize);
+            Coop_LzLoad(f->fileID, fsize, compressed, raw);
+            Memory::Deallocate(compressed);
+        }
+        DC_StoreRange(raw, fsize);
+        f->filePtr = raw;
+        return f->filePtr;
+    }
+}
+extern "C" char _ZN13SharedFilePtr4LoadEv[];
+static const u32 sLzWLoad[] = {0xe92d43f0u, 0xe24dd08cu, 0xe1a04000u, 0xe1d410b0u, 0xe59f019cu, 0xe5801000u};
+static void Coop_LzHook(void) {
+    volatile u32 *f = (volatile u32 *)_ZN13SharedFilePtr4LoadEv;
+    int i;
+    if (f[0] == 0xe51ff004u)
+        return;
+    for (i = 0; i < 6; i++)
+        if (f[i] != sLzWLoad[i])
+            return;
+    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[1] = (u32)&Coop_FileLoad;
+    DC_FlushRange((const void *)f, 8);
+    IC_InvalidateRange((void *)f, 8);
+}
+
 /* every frame (Coop_ActorHooks): the memo's room once the ARM7 arena's heap
    is there, then the patch */
 extern "C" void Coop_MemoTick(void) {
@@ -215,7 +405,13 @@ extern "C" void Coop_MemoTick(void) {
         fr = 0;
         Coop_Log(270, (int)sMbgHit, (int)sMbgMiss, (int)sMbgBad * 10 + sMbgPatched);
         sMbgHit = sMbgMiss = 0;
+        Coop_Log(273, (int)sLzHit, (int)sLzMiss, (int)sLzBytes);
+        sLzHit = sLzMiss = 0;
     }
+#endif
+#if COOP_OPT_LZ_FILE
+    if (Coop_ExHeap() != 0)
+        Coop_LzHook(); /* (Coop_LzLoad's copies want the heap) */
 #endif
 #if COOP_OPT_MBG_MEMO
     if (sMbgPatched != 0)

@@ -442,13 +442,9 @@ static int Coop_SphClsnX0(dBgCh_SphCrr *q) { /* dBgCh_SphCrr::DetectClsnExceptSl
 /* (lab, cmd 5, debug builds) gCoopPerfAB bits that turn the COOP_OPT_*
    collision switches off at run time, retail's path back: 0x80
    KCGND_DIV, 0x200 KCGND_NZ, 0x400 CC_HORZSQ (coop_native.cpp), 0x800
-   GM_BIG. Release: always on. gCoopPerfAB is perf/cpu's (coop_memo.cpp,
-   cmd 5): defined here only while that branch is not merged. */
+   GM_BIG. Release: always on. gCoopPerfAB is coop_memo.cpp's (cmd 5). */
 #if COOP_LOG
 extern "C" u32 gCoopPerfAB;
-#ifndef COOP_PERFAB_ELSEWHERE
-u32 gCoopPerfAB; /* (merge with perf/cpu: drop this one, coop_memo.cpp defines it) */
-#endif
 #define COOP_COLL_OFF(b) (gCoopPerfAB & (b))
 #else
 #define COOP_COLL_OFF(b) 0

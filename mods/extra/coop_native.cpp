@@ -1473,6 +1473,21 @@ static void Coop_PupIn(void) {
     }
 }
 extern "C" int Coop_Dropped4(u8 sess, u8 epoch); /* coop_four.cpp */
+/* A player leaves the level we stay in (a star, a death, an exit, a door to
+   another level): what it collected here stays collected (the coins, red
+   coins and silver stars are gone from the world on every console), so its
+   counters come to ours instead of going with it. Without this, the red coin
+   or silver star star could no longer appear (issue #16, #15) and the coin
+   count dropped. Not when we are the one leaving (our next level counts anew). */
+extern s8 gNextSublevel;
+static void Coop_FoldSlot(int slot) {
+    if (slot <= 0 || slot >= COOP_MAX_PLAYERS || gNextSublevel >= 0)
+        return;
+    Coop_Log(259, slot, gNumCoins[slot], gNumRedCoins[slot] * 10 + gNumStageStars[slot]);
+    gNumCoins[0] = (short)(gNumCoins[0] + gNumCoins[slot] > 255 ? 255 : gNumCoins[0] + gNumCoins[slot]);
+    gNumRedCoins[0] = (s8)(gNumRedCoins[0] + gNumRedCoins[slot]);
+    gNumStageStars[0] = (s8)(gNumStageStars[0] + gNumStageStars[slot]);
+}
 static void Coop_NsEnd(int why) {
     CoopLs *o = (CoopLs *)(void *)Coop_TxEnemies();
     if (sNs.phase != 0)
@@ -1490,6 +1505,8 @@ static void Coop_NsEnd(int why) {
     {
         int i;
         for (i = 1; i < COOP_MAX_PLAYERS; i++) {
+            if (gPlayers[i] != 0 || gNumCoins[i] != 0 || gNumRedCoins[i] != 0 || gNumStageStars[i] != 0)
+                Coop_FoldSlot(i);
             gNumCoins[i] = 0;
             gNumRedCoins[i] = 0;
             gNumStageStars[i] = 0;
@@ -4348,6 +4365,7 @@ static int Coop_NsDrop(s32 F) {
         Coop_WxDropAid(pm->aid);
         Coop_DoorsDropSlot(slot); /* a door mid-swing for it: closed */
         Coop_GatesDropSlot(F, slot);
+        Coop_FoldSlot(slot);
         gNumCoins[slot] = 0;
         gNumRedCoins[slot] = 0;
         gNumStageStars[slot] = 0;

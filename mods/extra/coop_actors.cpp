@@ -1149,12 +1149,14 @@ extern "C" void Coop_AiTick(void); /* coop_alist.cpp: the actor list's index */
 extern "C" void Coop_FastTick(void); /* coop_fast.cpp: faster retail hot spots */
 extern "C" void Coop_MemoTick(void); /* coop_memo.cpp: results kept between frames */
 extern "C" void Coop_DrawTick(void); /* coop_draw.cpp: the draw path's hooks */
+extern "C" void Coop_BonesTick(void); /* coop_bones.cpp: the bone-tree walks */
 extern "C" void Coop_ActorHooks(void) {
     Coop_AnimTick();
     Coop_AiTick();
     Coop_FastTick();
     Coop_MemoTick();
     Coop_DrawTick();
+    Coop_BonesTick();
     COOP_AC_HOOK(_ZN9dBgCh_Lin10DetectClsnEv, Coop_LinClsn, sAcWLin);
     COOP_AC_HOOK(_ZN9dBgCh_Lin21DetectClsnExceptSlot0Ev, Coop_LinClsnX0, sAcWLinX0);
     COOP_AC_HOOK(_ZN12dBgCh_SphCrr10DetectClsnEv, Coop_SphClsn, sAcWSph);

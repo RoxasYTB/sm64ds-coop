@@ -339,3 +339,44 @@ extern "C" void Coop_SaveFrame(void) {
         sWaitT = 0;
     }
 }
+
+/* The file the lobby starts (Coop_LobbyLink, at its go): rt->savedFile and
+   rt->savedActive. The host plays its own. A guest plays the host's, as its
+   state slices bring it (fx and byte 0x46, its slot) while the host is in
+   the lobby. A guest that joins a game already running (issue #18: a fourth
+   console turned on while three played) found the host in a stage, whose fx
+   is its player's collisions and events: that was taken as the file, its
+   random bits went into every console's file by the save word halves
+   (coop_flags.cpp, ORed, saved by the host), the star counter read 37
+   everywhere. Its own file instead (the host's state not in yet, a race)
+   put its own stars in everyone's the same way. Such a guest starts from a
+   blank file instead (our slot, never written: Coop_SvLend), its own
+   controller mode kept; the host's words come in a second or so by the
+   halves. Log 271 how (0 own, 1 the
+   host's, 2 blank), slot, stars of the file taken. */
+extern "C" void Coop_GuestFile(CoopRuntime *rt) {
+    FileSaveData *f = (FileSaveData *)(void *)rt->savedFile;
+    int how = 0, i, n = 0;
+    u8 mode = gSaveBlock.file.controllerMode;
+    MI_CpuCopy8(&gSaveBlock.file, rt->savedFile, sizeof(gSaveBlock.file));
+    rt->savedActive = gSaveBlock.activeFile;
+    if (!rt->isHost) {
+        if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE)) { /* the host's file and slot */
+            MI_CpuCopy8(&rt->peers[0].fx, rt->savedFile, sizeof(gSaveBlock.file));
+            rt->savedActive = ((const u8 *)&rt->peers[0].fx)[0x46];
+            how = 1;
+        } else {
+            SaveData::SetDefaultValues(f);
+            f->controllerMode = mode;
+            if (rt->savedActive > 2) /* (no file chosen at its title: JOIN from there) */
+                rt->savedActive = 0;
+            how = 2;
+        }
+    }
+    for (i = 0; i < 30; i++) {
+        u32 b = f->stars[i];
+        for (; b != 0; b &= b - 1)
+            n++;
+    }
+    Coop_Log(271, how, rt->savedActive, n);
+}

@@ -393,6 +393,7 @@ extern "C" int Coop_Tx4Len(void) {
 }
 static u16 sSeq4;
 extern "C" void Coop_Wx4Tick(void);
+extern "C" int Coop_Wx4Pending(void);
 extern "C" int Coop_WxBuildB(u8 *b); /* coop_native.cpp: our transfer part, as a WXC packet */
 extern "C" int Coop_PaceBDry(void);  /* coop_pace.cpp */
 extern "C" void Coop_PaceBFed(void);
@@ -413,10 +414,11 @@ static void Coop_WmEvFlush(void) {
         Coop_Log(186, e >> 8, e & 0xff, COOP_RT->connectedMask * 10 + COOP_RT->isHost);
     }
 }
+static u8 sTx4IdleB; /* the last frame's packet was the parts (a host in no session) */
 extern "C" void Coop_Tx4(void) {
     CoopRuntime *rt = COOP_RT;
     u16 mask;
-    int len;
+    int len, idle, run;
     Coop_WmEvFlush();
     if (rt->isHost) {
         CoopPk4Parent *o = (CoopPk4Parent *)(void *)rt->txBuf;
@@ -430,11 +432,20 @@ extern "C" void Coop_Tx4(void) {
 #endif
             return;
         }
-        if (Coop_PaceBDry() >= 2 && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
+        /* (issue #18) a host in no session sends no second packet (coop_pace.cpp
+           Coop_PaceTick is a session's), and sBDry stood still: the parts of two
+           children's world transfer (a meeting of theirs, the host elsewhere) never
+           went on, the meeting given up at F900 and made again, for good (lag, the
+           coins out of step). It sends them in place of its record every other frame. */
+        run = Coop_NativeRunning();
+        idle = !run && Coop_Wx4Pending() && !sTx4IdleB;
+        sTx4IdleB = 0;
+        if ((run ? Coop_PaceBDry() >= 2 : idle) && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
             /* (no second packet for 2 frames: the transfer's parts go as this one, as a
                child's do. The host's record went in the MP period after the one its send
                just missed, every frame, its end a vblank late: no room for the second.
                The records carry COOP_LS_N frames, the next one covers this.) */
+            sTx4IdleB = (u8)idle;
             Coop_PaceBFed();
             DC_FlushRange(rt->txBuf, (u32)len);
             rt->sendBusy = 1;
@@ -752,8 +763,8 @@ extern "C" int Coop_MyLobbyChar(void) {
         return -1;
     if (rt->isHost)
         f = (const u8 *)&gSaveBlock.file;
-    else if (rt->peers[0].magic != 0)
-        f = (const u8 *)&rt->peers[0].fx;
+    else if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE))
+        f = (const u8 *)&rt->peers[0].fx; /* (a host in a stage sends no file: issue #18) */
     else
         return -1;
     return Coop_SavedCharOf(f, rt->localAid);

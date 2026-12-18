@@ -1559,6 +1559,7 @@ static void Coop_StartNextScan(CoopRuntime *rt) {
 }
 
 extern "C" int Coop_WantFour(void); /* (mods/extra/coop_four.cpp) */
+extern "C" void Coop_GuestFile(CoopRuntime *rt); /* (mods/extra/coop_save.cpp, issue #18) */
 extern "C" void Coop_SaveGuestChars(CoopRuntime *rt);
 extern "C" int Coop_SavedCharOf(const u8 *f, int aid);
 extern "C" int Coop_SeatAid(int seat);
@@ -1971,12 +1972,7 @@ void Coop_LobbyLink(void) {
         /* A started session (link mode 1): this same lobby scene is on its
            "YOU ARE" step by now (Coop_EntryFrame took it instead of "One
            moment please"); Coop_IntroLink leaves for the adventure. */
-        MI_CpuCopy8(&gSaveBlock.file, rt->savedFile, sizeof(gSaveBlock.file));
-        rt->savedActive = gSaveBlock.activeFile;
-        if (!rt->isHost && rt->peers[0].magic != 0) { /* the host's file and slot */
-            MI_CpuCopy8(&rt->peers[0].fx, rt->savedFile, sizeof(gSaveBlock.file));
-            rt->savedActive = ((const u8 *)&rt->peers[0].fx)[0x46];
-        }
+        Coop_GuestFile(rt); /* the file played: ours, the host's (its slot too), a late guest's blank one (coop_save.cpp) */
         rt->introFrames = 1;
         rt->askTimer = 0;
         rt->localState.flags = (u8)((rt->localState.flags & 0x0f) | 0x20); /* DEBUG phase */

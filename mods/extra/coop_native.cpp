@@ -607,7 +607,10 @@ static void Coop_NsReset(void) {
 static u8 sSpread;
 static int Coop_MyLevel(void);
 extern "C" void StartFile(s8 levelID, u8 entranceID);
+extern "C" void Coop_SvLend(int on); /* (coop_save.cpp) */
 void Coop_StartFile(void) {
+    /* a guest plays the host's file (and slot): never written here (issue #10) */
+    Coop_SvLend(COOP_RT != 0 && COOP_RT->active && !COOP_RT->isHost);
     gSaveBlock.file.flags2 |= FILE_FLAGS2_INTRO_DONE;
     sSpread = 1;
     StartFile(COOP_START_LEVEL, 0); /* (debug build: inside the castle, coop.h) */
@@ -6374,6 +6377,8 @@ static void Coop_TitleQuit(int result) {
 int Coop_MenuHook(int result) {
     Coop_TitleQuit(result);
     result = Coop_MenuNoSolo(result);
+    if ((u32)(result - 3) <= 2 || result == 7)
+        Coop_SvLend(0); /* one of our files becomes the current one (a file picked, JOIN's file A) */
     if (Coop_IsSaveSelectGreen())
         Coop_FourMenu(); /* R held on the save file: the 4-player mode (coop_four.cpp) */
     if (gMenuWork->pendingChoice == 6) { /* VS -> the save selector, co-op host */
@@ -9499,9 +9504,12 @@ static void Coop_VoiceSync(void) {
    by the EEPROM write (no session, or our exit queued: the session ends
    there), ~1-2 min at the latest. Only the file record: the other's save
    changes nothing else (not the mini-game block). dc[4]: ticks pending + 1.
+   A guest's console writes nothing (its file is the host's: coop_save.cpp);
+   its own saves bump ptPad there, so the host saves.
    With coop_save.cpp's writer on, the 2 s are the only wait. */
 #include "SaveData.h"
 extern "C" int Coop_SaveBg(void);
+extern "C" int Coop_SvLentNow(void);
 extern "C" s16 gCurrentMsgId;
 extern "C" u8 data_0209d67c;
 extern "C" u8 sSaveMenuTimer;
@@ -9539,8 +9547,9 @@ extern "C" void Coop_SaveSync(u8 *mine, u8 peer, int inStage) {
     if (w <= 120 || (Coop_NativeRunning() && gNextSublevel < 0 && w <= 3600 && !Coop_SaveBg()))
         return; /* (Coop_SaveBg: written by coop_save.cpp's thread, held nowhere) */
     sy->dc[4] = 0;
-    SaveData::SaveFile(gSaveBlock.activeFile, &gSaveBlock.file);
-    Coop_Log(29, sNs.F, w, Coop_NativeRunning()); /* the mirror save: ticks waited, in a session */
+    if (!Coop_SvLentNow()) /* (a guest's copy of the host's file: the host's console has it, issue #10) */
+        SaveData::SaveFile(gSaveBlock.activeFile, &gSaveBlock.file);
+    Coop_Log(29, sNs.F, w, Coop_NativeRunning() + 2 * Coop_SvLentNow()); /* the mirror save: ticks waited, in a session (+2: a guest, not written) */
 }
 
 /* The main menu without "Adventure" (the solo story: item 0). Its button is

@@ -260,7 +260,9 @@ pass the host role to another console.
 ### Saves
 
 - The host's save file is the one everyone plays; it is sent to the guests in
-  the lobby, and every console keeps its own copy in step.
+  the lobby and only the host's console writes it. A guest's own save files
+  are never touched (up to 1.3.2 a guest's save wrote the host's file over
+  the guest's file in the same slot, issue #10).
 - **melonDS** writes the save next to the ROM, under the ROM's name:
   `sm64ds-coop.sav` for the first window, then `sm64ds-coop.sav.2`,
   `.sav.3`, `.sav.4` for the windows from *Launch new instance*. That is why
@@ -428,13 +430,17 @@ unchanged. Everything that decides the *world* had to stop depending on
   are freed right away, because keeping them corrupted the heap later.
 - **The host's save goes to the guest.** In the lobby, the host's save file
   (and its slot number) is sent to the guest, who plays that file. The guest's
-  own character is stored in a spare byte of the host's file.
+  own character is stored in a spare byte of the host's file. The guest's
+  console never writes that file to its own cartridge: its own three files
+  stay as they were (up to 1.3.2 a guest's save, or the save that followed
+  the host's, wrote the host's file over the guest's file in the same slot,
+  issue #10).
 - **Saving stays in step.** During play, one word of the save is sent each
   frame and merged on the other side (flags, cannons, stars), in a session
   too: a key door, a cap tutorial or Lakitu's talk done by one counts for
-  both. Each player's lost cap stays their own. When one console saves
-  (message box or course clear), the other saves its copy too, about two
-  seconds later, even mid-session.
+  both. Each player's lost cap stays their own. When a guest saves (message
+  box, course clear or Save & Quit), the host saves the shared file too,
+  about two seconds later, even mid-session.
 - **Saves in the background.** A save used to freeze the game (and so both
   consoles) for about a third of a second. A background thread now writes
   only the 32-byte pages of the cartridge's save chip that changed, the main

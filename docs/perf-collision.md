@@ -31,6 +31,22 @@ Base : `origin/unstable` a6d16d4. Profil : `docs/perf-profile.md` de perf/cpu.
     - +0x208 doit valoir `e3500008` ;
     - +0x250 doit être un `bl` vers `Coop_KcGndDiv`.
 
+## Coupure à chaud (debug seulement)
+
+En build debug (COOP_LOG), un bit de `gCoopPerfAB` (cmd 5 du lab) coupe chaque optimisation et remet le chemin retail.
+
+| Bit | Interrupteur |
+|---|---|
+| 0x80 | KCGND_DIV : le `bl FX_Div` d'origine est réécrit à +0x250 |
+| 0x200 | KCGND_NZ : les 3 mots d'origine sont réécrits à +0x208 |
+| 0x400 | CC_HORZSQ |
+| 0x800 | GM_BIG : 64 entrées ; le mémo est vidé à chaque changement de taille |
+
+- Les patchs sont posés ou retirés dans `Coop_ActorHooks`, à chaque image.
+- En release, ces bits n'existent pas.
+- `gCoopPerfAB` est défini dans coop_actors.cpp tant que perf/cpu n'est pas mergé.
+  - **Au merge avec perf/cpu**, coop_memo.cpp le définit aussi : supprimer la définition de coop_actors.cpp, ou compiler avec `-DCOOP_PERFAB_ELSEWHERE`.
+
 ## Pour le test du lot (intégrateur)
 
 - Si la mesure A/B ne montre rien sur HMC, vérifier d'abord que les patchs sont posés (ci-dessus).

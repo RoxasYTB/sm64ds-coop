@@ -32,18 +32,18 @@
 
 extern daPly_c *gPlayers[];
 extern dCamera_c *gCamera;
-extern daStarGateInfo data_ov100_02148390[];
+extern daStarGateInfo sStarGateInfos[];
 extern "C++" unsigned char NumStars(void);
 extern "C++" u8 IsAreaShowing(int areaId);
 extern "C++" void HideArea(int idx);
 extern "C++" s8 gCurrentAreaId;
-extern "C++" Vector3 data_020a0ebc;
+extern "C++" Vector3 gZeroVector3;
 extern "C++" void func_02012694(unsigned int a, const Vector3 *b);
 extern "C" {
 void Vec3_Sub(Vector3 *, const Vector3 *, const Vector3 *);
 void Vec3_RotateYAndTranslate(Vector3 *, const Vector3 *, short, const Vector3 *);
 unsigned char DecIfAbove0_Byte(unsigned char *);
-extern u8 data_0209f20c, gVsExitScreenActive;
+extern u8 gLevelClearScreenActive, gVsExitScreenActive;
 s32 Coop_DoorFrame(void); /* sNs.F once the other player runs here, else -1 (coop_native.cpp) */
 int Coop_DoorStars(int slot); /* the other player's star count (coop_native.cpp) */
 int Coop_DoorHeld(int slot);  /* the other player held: its state is not its owner's (coop_native.cpp) */
@@ -66,7 +66,7 @@ extern "C" u8 Coop_StarsOut(s32 F) {
 static void Coop_GateRel(daStarGate_c *g, daPly_c *p) {
     Vector3 v;
     Vec3_Sub(&v, &p->mPos, &g->mPos);
-    Vec3_RotateYAndTranslate(&g->mScale, &data_020a0ebc, (short)-g->mAngle.y, &v);
+    Vec3_RotateYAndTranslate(&g->mScale, &gZeroVector3, (short)-g->mAngle.y, &v);
 }
 static u8 Coop_GateShown(daStarGate_c *g) {
     return (u8)((IsAreaShowing((s8)g->mAngle.x) ? 1 : 0) | (IsAreaShowing((s8)g->mAngle.z) ? 2 : 0));
@@ -111,10 +111,10 @@ static void Coop_GateSwing(daStarGate_c *g, daPly_c *pl, s32 F) {
             Coop_Log(73, F, 12, pl->mAreaId);
         }
     }
-    v.x = g->mHorzSpeed; /* (data_ov100_02148948: y and z stay 0) */
+    v.x = g->mHorzSpeed; /* (sStarGateLocalSpeed: y and z stay 0) */
     v.y = 0;
     v.z = 0;
-    Vec3_RotateYAndTranslate(&g->mSpeed, &data_020a0ebc, g->mAngle.y, &v);
+    Vec3_RotateYAndTranslate(&g->mSpeed, &gZeroVector3, g->mAngle.y, &v);
 }
 extern "C" int Coop_GateStep(dActor_c *a) {
     daStarGate_c *g = (daStarGate_c *)a;
@@ -122,7 +122,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     daPly_c *pl = 0, *q = gPlayers[1 + ((g->pad_115[0] >> 4) & 3)];
     s32 F = Coop_DoorFrame();
     int aid, slot = 0, special, enough, mario;
-    if (((data_0209f20c | gVsExitScreenActive) & 0xff) != 0)
+    if (((gLevelClearScreenActive | gVsExitScreenActive) & 0xff) != 0)
         return 1; /* BeforeBehavior's own gate stops it */
     if (g->pad_115[0] != 0) {
         if (q != 0 && F >= 0) {
@@ -133,7 +133,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
             }
             if ((g->pad_115[0] & 15) == 2 && g->mState == &daStarGate_c::ST_UNLOCKING) {
                 if (!q->IsOpeningDoorWithStar()) { /* St_Unlocking_Main */
-                    gSaveBlock.file.flags1 |= 0x8000u << data_ov100_02148390[g->param1].saveFlag;
+                    gSaveBlock.file.flags1 |= 0x8000u << sStarGateInfos[g->param1].saveFlag;
                     Coop_GateOpen(g, q, F);
                 }
                 return 2;
@@ -158,7 +158,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     if (Coop_DoorHeld(slot))
         return 2; /* its state here is not its owner's: no decision from it */
     /* St_Wait_Main for the other player, from its console's view */
-    e = &data_ov100_02148390[g->param1];
+    e = &sStarGateInfos[g->param1];
     special = e->numStars == 0x50;
     enough = Coop_DoorStars(slot) >= e->numStars;
     mario = pl->mCharacter == 0;

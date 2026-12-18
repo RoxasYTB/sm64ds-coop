@@ -6,7 +6,7 @@
    unlock, a star door, a character's unlock or Lakitu's talk never plays
    again here, and the next save (this console's own or the mirror one,
    Coop_SaveSync) writes them. Outside a session Coop_SyncWorld sends the
-   words (mods/unit0203d7b8.cpp) and hands what comes to Coop_FlagsRx; in a
+   words (mods/Link.cpp) and hands what comes to Coop_FlagsRx; in a
    session it stands down, so Coop_FlagsStep sends and takes them.
    Each player's own things are not shared: its lost cap, the cap a Toad
    holds, the character, the coin records. */
@@ -17,7 +17,7 @@
 #include "daC_Jugem_c.h"
 #include "nitro/os/system.h"
 
-extern daC_Jugem_c::StateFn data_ov085_021307e0[2]; /* Lakitu's hidden state */
+extern daC_Jugem_c::StateFn sHiddenState[2]; /* Lakitu's hidden state */
 
 /* the bits of save word w (u32 index in FileSaveData) the other's file gives */
 static u32 Coop_FlagsMask(u32 w) {
@@ -45,7 +45,7 @@ extern "C" void Coop_FlagsLakitu(void) {
         return;
     while ((a = dActor_c::FindWithActorID(235 /* C_JUGEM */, a)) != 0) {
         daC_Jugem_c *j = (daC_Jugem_c *)a;
-        if (j->mVariant == 1 && j->mState == data_ov085_021307e0 && !a->shouldBeKilled) {
+        if (j->mVariant == 1 && j->mState == sHiddenState && !a->shouldBeKilled) {
             a->MarkForDestruction();
             Coop_Log(120, 0, 0, 0); /* (word "0": the hidden Lakitu gone) */
         }

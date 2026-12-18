@@ -14,7 +14,7 @@ ap.add_argument('--nostart', action='store_true')  # (the control: no START)
 ap.add_argument('--actor', type=int, default=184)  # (a sign)
 A = ap.parse_args()
 H = 'http://127.0.0.1:%d' % A.port
-NAMES = ('gGamePaused', 'gNextActorUpdateMask', 'data_0209d660')
+NAMES = ('gGamePaused', 'gNextActorUpdateMask', 'gMsgBoxOpen')
 sym = {}
 for line in open(A.map, errors='ignore'):
     m = re.match(r'(?:#>|\s+)([0-9A-F]{8})\s.*?\b(\w+)\b', line)
@@ -43,7 +43,7 @@ def rd(i, name, n):
 
 
 def vals(i):
-    return 'paused %d mask %08x box %d' % (rd(i, 'gGamePaused', 1), rd(i, 'gNextActorUpdateMask', 4), rd(i, 'data_0209d660', 1))
+    return 'paused %d mask %08x box %d' % (rd(i, 'gGamePaused', 1), rd(i, 'gNextActorUpdateMask', 4), rd(i, 'gMsgBoxOpen', 1))
 
 
 def coop_lines(i):
@@ -94,7 +94,7 @@ time.sleep(1)
 for _ in range(4):
     post('/api/press?i=1&keys=A&frames=4')
     time.sleep(0.8)
-    if rd(1, 'data_0209d660', 1):
+    if rd(1, 'gMsgBoxOpen', 1):
         break
 time.sleep(1)
 print('P2 reads  P1', vals(0), '| P2', vals(1))
@@ -108,7 +108,7 @@ if p1:
     post('/api/press?i=0&keys=START&frames=4')  # (closes it)
     time.sleep(2)
 for _ in range(12):
-    if not rd(1, 'data_0209d660', 1):
+    if not rd(1, 'gMsgBoxOpen', 1):
         break
     post('/api/press?i=1&keys=A&frames=4')
     time.sleep(0.8)

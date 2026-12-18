@@ -53,10 +53,10 @@
 
 extern daPly_c *gPlayers[];
 extern dCamera_c *gCamera;
-extern daPly_c::State data_ov002_0211046c; /* St_Talk */
-extern daPly_c::State data_ov002_0211022c; /* St_NoControl */
-extern daPly_c *data_0209b458;             /* ClosestPlayer's answer, this actor */
-extern "C++" u8 data_0209f274;              /* this console's cannon view */
+extern daPly_c::State St_Talk; /* St_Talk */
+extern daPly_c::State St_NoControl; /* St_NoControl */
+extern daPly_c *gClosestPlayerCache;             /* ClosestPlayer's answer, this actor */
+extern "C++" u8 gInCannonView;              /* this console's cannon view */
 dActor_c *Coop_FindObj(int id);             /* (mods/wbt_context.cpp) */
 extern "C" {
 void Coop_TkBump(void);     /* a closed box more in our record (coop_native.cpp) */
@@ -72,7 +72,7 @@ s32 Coop_DoorFrame(void);    /* sNs.F once the other player runs here, else -1 *
 #define TK_PARK   0x80 /* a Buddy scene step no case runs (parked till the record moves) */
 #define COOP_TK_FRESH 8
 
-static int Coop_TkTalking(const daPly_c *p) { return (u32)p->mState == (u32)&data_ov002_0211046c; }
+static int Coop_TkTalking(const daPly_c *p) { return (u32)p->mState == (u32)&St_Talk; }
 
 /* The truth's name for the one it talks to: death-table id + 1, 0 = none. */
 extern "C" u32 Coop_TkId(const daPly_c *p) {
@@ -121,7 +121,7 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
     if (tf < sTkLastF)
         sTkFreeF = -0x10000; /* a new session */
     sTkLastF = tf;
-    if (st != (u32)&data_ov002_0211046c) {
+    if (st != (u32)&St_Talk) {
         sTkFreeF = tf;
         if (!Coop_TkTalking(q))
             sTkArm = 0;
@@ -147,11 +147,11 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
     if (a == 0 || !Coop_TkReady(a, q))
         return 0;
     pos = q->mPos;
-    if ((u32)q->mState == (u32)&data_ov002_0211022c && q->mNoCtrlKind != 0x11)
+    if ((u32)q->mState == (u32)&St_NoControl && q->mNoCtrlKind != 0x11)
         q->mIsNoControl = 0; /* (ChangeState leaves it only for a walk or a swim) */
     q->mPreClsnPos = pos;    /* (St_Talk_Init puts the player there) */
     q->mStateStep = 0;
-    q->ChangeState(data_ov002_0211046c);
+    q->ChangeState(St_Talk);
     if (!Coop_TkTalking(q))
         return 0;
     q->mPos = pos;
@@ -184,7 +184,7 @@ extern "C" int Coop_TkMeet(daPly_c *c, u32 st) {
     /* (no truth speeds before COOP_NS_VF, so no talk id: the level's
        Bowser, in his intro talk. Ours may not be in it: a newcomer whose
        Bowser came after its player's landing; the transfer brings his) */
-    if (st != (u32)&data_ov002_0211046c || Coop_TkTalking(c))
+    if (st != (u32)&St_Talk || Coop_TkTalking(c))
         return 0;
     a = dActor_c::FindWithActorID(TK_KOOPA, 0);
     if (a == 0 || ((daKpa_c *)a)->mTalkStep >= 3)
@@ -192,7 +192,7 @@ extern "C" int Coop_TkMeet(daPly_c *c, u32 st) {
     pos = c->mPos;
     c->mPreClsnPos = pos; /* (St_Talk_Init puts the player there) */
     c->mStateStep = 0;
-    c->ChangeState(data_ov002_0211046c);
+    c->ChangeState(St_Talk);
     if (!Coop_TkTalking(c))
         return 0;
     c->mPos = pos;
@@ -210,7 +210,7 @@ extern "C" int Coop_TkMeet(daPly_c *c, u32 st) {
 extern "C" void Coop_TkSetBase(int slot, u8 b);
 extern "C" void Coop_TkStep(daPly_c *q, u32 st, u8 step, u8 base) {
     dActor_c *a;
-    if (st != (u32)&data_ov002_0211046c || (step & 15) != 2 || !Coop_TkTalking(q) || q->mStateStep != 0)
+    if (st != (u32)&St_Talk || (step & 15) != 2 || !Coop_TkTalking(q) || q->mStateStep != 0)
         return;
     a = (dActor_c *)(void *)q->mTalkActor;
     if (a == 0 || a->actorID != TK_KOOPA || ((daKpa_c *)a)->mTalkStep != 2)
@@ -220,7 +220,7 @@ extern "C" void Coop_TkStep(daPly_c *q, u32 st, u8 step, u8 base) {
     Coop_TkSetBase(q->mPlayerNo, (u8)(base & 0x3f));
     Coop_Log(138, q->mPlayerNo, a->actorID, base & 0x3f); /* log 138 slot actorID base */
 }
-extern daPly_c::State data_ov002_0211013c; /* St_Walk: a talk's own end (St_Talk_Main step 6) */
+extern daPly_c::State St_Walk; /* St_Walk: a talk's own end (St_Talk_Main step 6) */
 extern "C" u8 gActivePlayerSlot;
 extern "C" void Coop_TkKoopaFree(void) {
     int i;
@@ -235,7 +235,7 @@ extern "C" void Coop_TkKoopaFree(void) {
             continue;
         slot = gActivePlayerSlot;
         gActivePlayerSlot = p->mPlayerNo;
-        p->ChangeState(data_ov002_0211013c);
+        p->ChangeState(St_Walk);
         gActivePlayerSlot = slot;
         Coop_Log(137, i, a->actorID, 0); /* log 137 slot actorID */
     }
@@ -273,7 +273,7 @@ static void Coop_TkGuard(void) {
     sTkLook[0] = c->lookAt.x; sTkLook[1] = c->lookAt.y; sTkLook[2] = c->lookAt.z;
     sTkPos[0] = c->pos.x; sTkPos[1] = c->pos.y; sTkPos[2] = c->pos.z;
     sTkHold = c->mFlags & 8;
-    sTkView = data_0209f274;
+    sTkView = gInCannonView;
 }
 /* (Coop_AnsSlow, right after the NPC's update) */
 extern "C" void Coop_TkAfter(void) {
@@ -283,7 +283,7 @@ extern "C" void Coop_TkAfter(void) {
         c->lookAt.x = sTkLook[0]; c->lookAt.y = sTkLook[1]; c->lookAt.z = sTkLook[2];
         c->pos.x = sTkPos[0]; c->pos.y = sTkPos[1]; c->pos.z = sTkPos[2];
         c->mFlags = (c->mFlags & ~8u) | sTkHold;
-        data_0209f274 = sTkView;
+        gInCannonView = sTkView;
     }
     if (sTkPark != 0) {
         if (sTkPark->mCutsceneStep == TK_PARK)
@@ -396,7 +396,7 @@ extern "C" int Coop_TkNpc(dActor_c *a) {
     case TK_KING: {
         daBombking_c *k = (daBombking_c *)a;
         if (start && k->mIntroTalked == 0)
-            data_0209b458 = q; /* its nearest player: the one its owner's console found */
+            gClosestPlayerCache = q; /* its nearest player: the one its owner's console found */
         if (k->mTalkingPlayer != q)
             return 0;
         Coop_TkGuard(); /* its talks hold the camera on their talker's console only */

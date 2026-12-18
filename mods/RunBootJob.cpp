@@ -6,13 +6,13 @@
 #include "nitro/mb/mb.h"
 #include "coop.h"
 
-extern void func_0201fec8(void);
+extern void StartLink(void);
 extern "C" {
 
-extern void func_02018aa4(void);
+extern void InitFileSystem(void);
 }
 
-extern void func_020134c8(void);
+extern void InitSound(void);
 extern "C" {
 
 extern int GetSoundMode(void);
@@ -31,23 +31,23 @@ extern "C" void LoadFont(unsigned char id);
 
 extern int OVERLAY_0_ID;
 extern int OVERLAY_1_ID;
-extern char data_0208ee5c[];
+extern char sRomArchiveName[];
 
 /* The boot job (dScBoot_c and the download-play scene start it through
- * func_0201a244). A download-play child first runs the start-up steps
- * func_0201a054 left out: the link start (func_0201fec8), the file system
- * (func_02018aa4) and func_020134c8, then reapplies the sound mode. A card
+ * AsyncJob_Start). A download-play child first runs the start-up steps
+ * InitGame left out: the link start (StartLink), the file system
+ * (InitFileSystem) and InitSound, then reapplies the sound mode. A card
  * boot loads the FS table into a heap block for the duration. Overlay 0
  * builds the asset handle table and is unloaded again, and overlay 1 stays.
  * A child loads sound group 0x2f with bank 0x36 and no font; a card boot
  * loads the initial sound group and font 0. */
-extern "C" void func_0201a2f8(int unused) {
+extern "C" void RunBootJob(int unused) {
     int isChild = MB_IsMultiBootChild();
     void *ptr = 0;
     if (isChild) {
-        func_0201fec8();
-        func_02018aa4();
-        func_020134c8();
+        StartLink();
+        InitFileSystem();
+        InitSound();
         /* (the retail child reapplied the sound mode here; this ROM has no
            Download Play child, and the co-op check needs the room) */
     } else {
@@ -63,7 +63,7 @@ extern "C" void func_0201a2f8(int unused) {
     InitializeAssetHandleTable();
     UnloadOverlay((int)&OVERLAY_0_ID);
     if (ptr != 0) {
-        FS_UnloadArchiveTables(FS_FindArchive(data_0208ee5c, 3));
+        FS_UnloadArchiveTables(FS_FindArchive(sRomArchiveName, 3));
         Memory::Deallocate(ptr);
     }
     LoadOverlay((int)&OVERLAY_1_ID);

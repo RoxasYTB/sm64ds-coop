@@ -10,7 +10,7 @@
    index answers them, the same answers:
      - a hash of uniqueID -> node (ids are never reused: one node each);
      - per actor ID, the nodes in list order (a node only ever joins at the
-       list's end, func_0203b244, and leaves anywhere, func_0203b27c: each
+       list's end, LinkedList_PushBack, and leaves anywhere, LinkedList_Remove: each
        ID's chain keeps the list's relative order).
    The two list functions are taken over (the same list work, then the
    index's, for sActorList alone); the index is built from the list when
@@ -139,7 +139,7 @@ static void Coop_AiBuild(void) {
         }
 }
 
-/* func_0203b244: append to a list (any list) */
+/* LinkedList_PushBack: append to a list (any list) */
 struct CoopAiL {
     fLiNdBa_c *head;
     fLiNdBa_c *tail;
@@ -160,7 +160,7 @@ static int Coop_AiAppend(CoopAiL *l, fLiNdBa_c *n) {
         sAiOn = 0;
     return 1;
 }
-/* func_0203b27c: take out of a list (any list) */
+/* LinkedList_Remove: take out of a list (any list) */
 static int Coop_AiRemove(CoopAiL *l, fLiNdBa_c *n) {
     if (n == 0)
         return 0;
@@ -218,8 +218,8 @@ static dActor_c *Coop_AiFindKind(u32 actorID, dActor_c *after) {
     return 0;
 }
 
-extern "C" int func_0203b244(void *l, void *n);
-extern "C" int func_0203b27c(void *l, void *n);
+extern "C" int LinkedList_PushBack(void *l, void *n);
+extern "C" int LinkedList_Remove(void *l, void *n);
 extern "C" char _ZN8dActor_c10FindWithIDEj[], _ZN8dActor_c15FindWithActorIDEjPS_[];
 static void Coop_AiPatch(void *fn, void *to) {
     volatile u32 *f = (volatile u32 *)fn;
@@ -235,8 +235,8 @@ extern "C" void Coop_AiTick(void) {
         OSIntrMode e = OS_DisableInterrupts();
         hooked = 1;
         Coop_AiBuild(); /* (the list as it is, before the first append through ours) */
-        Coop_AiPatch((void *)&func_0203b244, (void *)&Coop_AiAppend);
-        Coop_AiPatch((void *)&func_0203b27c, (void *)&Coop_AiRemove);
+        Coop_AiPatch((void *)&LinkedList_PushBack, (void *)&Coop_AiAppend);
+        Coop_AiPatch((void *)&LinkedList_Remove, (void *)&Coop_AiRemove);
         Coop_AiPatch((void *)_ZN8dActor_c10FindWithIDEj, (void *)&Coop_AiFindId);
         Coop_AiPatch((void *)_ZN8dActor_c15FindWithActorIDEjPS_, (void *)&Coop_AiFindKind);
         OS_RestoreInterrupts(e);

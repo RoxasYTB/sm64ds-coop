@@ -2,10 +2,10 @@
 //!
 //! Units: game units (mPos / 4096). An object model is drawn with
 //! Mobj (translation mPos >> 3) * bone * Scale(2^scaleShift) (ModelComponents::
-//! func_0204488c), so one matrix unit is 8 game units:
+//! DrawDisplayList), so one matrix unit is 8 game units:
 //!   vertex  = fx16 / 4096 * 2^scaleShift * 8   (in its bone's space)
 //!   bone translation = fx32 / 4096 * 8
-//! Bone local matrix: T * Rz * Ry * Rx * S (func_02045178, row-vector SDK
+//! Bone local matrix: T * Rz * Ry * Rx * S (Matrix4x3_FromRotationTranslation, row-vector SDK
 //! matrices), world = parent world * local; angles 4096 = one turn.
 //!
 //! JS protocol (results in the shared output buffer, see lib.rs):
@@ -44,7 +44,7 @@ fn srt(s: [f32; 3], r: [f32; 3], t: [f32; 3]) -> M4 {
     let (sx, cx) = (r[0] * k).sin_cos();
     let (sy, cy) = (r[1] * k).sin_cos();
     let (sz, cz) = (r[2] * k).sin_cos();
-    // columns = rows of the SDK matrix (func_02045178)
+    // columns = rows of the SDK matrix (Matrix4x3_FromRotationTranslation)
     let c0 = [cy * cz, cy * sz, -sy];
     let c1 = [sy * sx * cz - cx * sz, cx * cz + sy * sx * sz, cy * sx];
     let c2 = [sx * sz + sy * cx * cz, sy * cx * sz - sx * cz, cy * cx];

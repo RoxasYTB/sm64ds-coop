@@ -156,7 +156,7 @@ différer.
 - Log perf : 78 (passage loin/près : image, état, distance), 79 (toutes les
   256 images : Behaviors sans particules, ombres coupées).
 
-**Rythme et radio** (`mods/extra/coop_pace.cpp`, `mods/unit0203d7b8.cpp`,
+**Rythme et radio** (`mods/extra/coop_pace.cpp`, `mods/Link.cpp`,
 `coop_native.cpp`)
 - P1 : le réveil suivant est compté depuis le réveil précédent, plus depuis
   la fin de l'attente. Une petite attente ne coûte plus un vblank entier.
@@ -201,7 +201,7 @@ Rapports : `opt2/latency.md`, `engine.md`, `twoplayer.md`, `wifi.md`,
   Sans rattrapage, l'écart reste au maximum : l'hôte joue avec ses entrées
   lues avant l'attente (sensation de lourdeur).
 - À-coup n°1 suspecté : rechargement des voix (`Coop_VoiceSync` →
-  `func_02011f7c`) à chaque début de session et porte de personnage,
+  `Sound_LoadVoiceGroup`) à chaque début de session et porte de personnage,
   230-300 Ko lus sur la carte.
 - Radio peu chargée (~140 o utiles par paquet), jamais en retard dans melonDS.
 
@@ -261,8 +261,8 @@ ROMs incompatibles avec les précédentes (GGID `0x64C2`).
   meilleures ; clignote si lien perdu. Log 121 à chaque changement
   (`état*100+wm*10+barres`, vblanks perdus en attente, `trou*1000+images sans paquet`).
   Sur « LOADING GAME DATA... » (dScMB_c, invité) : l'icône du lobby
-  (data_020927a0, niveau radio WM), que func_0203083c saute car co-op garde
-  data_0209fc68 à 0 ; dessinée par notre slot 3 du graph callback (`Coop_NetMb`).
+  (gLinkIconOamTable, niveau radio WM), que Session_DrawLinkIcon saute car co-op garde
+  gSessionState à 0 ; dessinée par notre slot 3 du graph callback (`Coop_NetMb`).
 - Reste : le `SetNewHatCharacter` de l'autre recharge sa musique de bonus
   (et remplace la nôtre), dans `d_a_ply_methods.cpp`.
 
@@ -271,7 +271,7 @@ ROMs incompatibles avec les précédentes (GGID `0x64C2`).
   `_ll_ufrom_d` (4984 o) sortis d'ITCM ; adresse du gestionnaire d'IRQ et
   début d'ITCM de la carte patchés.
 - Nouveaux `ITCM_OBJS` : `ApproachAngle`, `Matrix4x3`, `FX_cp`, `GX_g3imm`,
-  `GX_SendFifo48B`, `func_020458a8`, `func_0204547c` (4132 o).
+  `GX_SendFifo48B`, `Matrix3x3_NormalizeRows`, `BCA_SampleBone` (4132 o).
 - `Coop_Closest` : une seule racine (vérifié sur 300 000 cas contre l'ancien).
 - Cache des animations du joueur (`mods/extra/coop_anim.cpp`, appel de
   `SharedFilePtr::Release` dévié) : 16 fichiers / 32 Ko, vidé à chaque
@@ -382,7 +382,7 @@ les portes et les entrées bloquées.
   `Coop_SpHash`) : 8 bits pour l'état aléatoire des objets (ses 32 bits,
   le contrôle 47/49 n'en voit que 8), 12 pour les objets du niveau, 12 pour
   les objets créés (sans death id). Le tirage aléatoire des joueurs
-  (`data_ov002_0210e160`) en sort : il ne choisit qu'une voix ou
+  (`sPlayerRng`) en sort : il ne choisit qu'une voix ou
   l'inclinaison d'un œuf, et un joueur tenu ou corrigé le tire d'un seul côté.
   Log `20 image parties n` (1 aléatoire, 2 niveau, 4 créés).
 - **Vidage** au premier écart : les deux consoles listent tous les objets à

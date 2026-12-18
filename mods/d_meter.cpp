@@ -106,10 +106,10 @@ struct OamAttr;
 extern daPly_c *gPlayers[];
 extern u8 gZoomButtonActiveTimer;
 extern dCamera_c *gCamera;
-extern ControllerInput data_0209f498[];
+extern ControllerInput gControllerInputs[];
 extern int gFrameStep;
 extern u32 gNextActorUpdateMask;
-extern u8 data_0209d660;
+extern u8 gMsgBoxOpen;
 extern signed char gNumStageStars[];
 extern unsigned char gGameMode;
 extern unsigned char gPrevReturnState;
@@ -120,12 +120,12 @@ extern signed char gNumRedCoins[];
 extern signed char gCurrentSublevel;
 extern int SublevelToLevel(int i);
 extern unsigned char gGamePaused;
-extern unsigned char data_0209f20c;
+extern unsigned char gLevelClearScreenActive;
 extern unsigned char gVsExitScreenActive;
-extern unsigned char data_0209f204;
+extern unsigned char gGameOverScreenActive;
 extern int GetOwnerLanguage(void);
 
-extern unsigned char data_0209f2bc;
+extern unsigned char gVsCountdownNumber;
 extern unsigned short gVsTimerTickTimer;
 extern unsigned char gSubScreenLayers;
 extern unsigned char gMeterShownHealth;
@@ -174,7 +174,7 @@ extern "C" BaseSpawnInfo<dMeter_c> g_profile_METER = {
 
 /* Place values CalculateDigits divides by. Volatile so each iteration reloads
    the divisor instead of folding it across the division call. */
-extern "C" volatile unsigned short data_ov002_0210c208[4] = {100, 10, 1, 0};
+extern "C" volatile unsigned short gMeterDecimalDivisors[4] = {100, 10, 1, 0};
 
 OamAttr *OAM::HEALTH_METERS[9] = {
     &OAM::HEALTH_METER_0, &OAM::HEALTH_METER_1, &OAM::HEALTH_METER_2,
@@ -183,44 +183,44 @@ OamAttr *OAM::HEALTH_METERS[9] = {
 };
 
 extern "C" {
-extern OamAttr data_ov002_0210d588;
-extern OamAttr data_ov002_0210d558;
-extern OamAttr data_ov002_0210d548;
-extern OamAttr data_ov002_0210d5b8;
-extern OamAttr data_ov002_0210d528;
-extern OamAttr data_ov002_0210d570;
-extern OamAttr data_ov002_0210d518;
-extern OamAttr data_ov002_0210d5a0;
-extern OamAttr data_ov002_0210d538;
-extern OamAttr data_ov002_0210d4a8;
-extern OamAttr data_ov002_0210d478;
-extern OamAttr data_ov002_0210d468;
-extern OamAttr data_ov002_0210d4d8;
-extern OamAttr data_ov002_0210d448;
-extern OamAttr data_ov002_0210d490;
-extern OamAttr data_ov002_0210d438;
-extern OamAttr data_ov002_0210d4c0;
-extern OamAttr data_ov002_0210d458;
+extern OamAttr gHealthMeterEs0;
+extern OamAttr gHealthMeterEs1;
+extern OamAttr gHealthMeterEs2;
+extern OamAttr gHealthMeterEs3;
+extern OamAttr gHealthMeterEs4;
+extern OamAttr gHealthMeterEs5;
+extern OamAttr gHealthMeterEs6;
+extern OamAttr gHealthMeterEs7;
+extern OamAttr gHealthMeterEs8;
+extern OamAttr gHealthMeterFrIt0;
+extern OamAttr gHealthMeterFrIt1;
+extern OamAttr gHealthMeterFrIt2;
+extern OamAttr gHealthMeterFrIt3;
+extern OamAttr gHealthMeterFrIt4;
+extern OamAttr gHealthMeterFrIt5;
+extern OamAttr gHealthMeterFrIt6;
+extern OamAttr gHealthMeterFrIt7;
+extern OamAttr gHealthMeterFrIt8;
 }
 
 OamAttr *OAM::HEALTH_METERS_ES[9] = {
-    &data_ov002_0210d588, &data_ov002_0210d558, &data_ov002_0210d548,
-    &data_ov002_0210d5b8, &data_ov002_0210d528, &data_ov002_0210d570,
-    &data_ov002_0210d518, &data_ov002_0210d5a0, &data_ov002_0210d538,
+    &gHealthMeterEs0, &gHealthMeterEs1, &gHealthMeterEs2,
+    &gHealthMeterEs3, &gHealthMeterEs4, &gHealthMeterEs5,
+    &gHealthMeterEs6, &gHealthMeterEs7, &gHealthMeterEs8,
 };
 
 OamAttr *OAM::HEALTH_METERS_FR_IT[9] = {
-    &data_ov002_0210d4a8, &data_ov002_0210d478, &data_ov002_0210d468,
-    &data_ov002_0210d4d8, &data_ov002_0210d448, &data_ov002_0210d490,
-    &data_ov002_0210d438, &data_ov002_0210d4c0, &data_ov002_0210d458,
+    &gHealthMeterFrIt0, &gHealthMeterFrIt1, &gHealthMeterFrIt2,
+    &gHealthMeterFrIt3, &gHealthMeterFrIt4, &gHealthMeterFrIt5,
+    &gHealthMeterFrIt6, &gHealthMeterFrIt7, &gHealthMeterFrIt8,
 };
 
 /* Palette-bank offsets indexed by the health shown. */
-extern "C" int data_ov002_0210c29c[9] = {
+extern "C" int gHealthMeterPaletteOffsets[9] = {
     0x30, 0x30, 0x30, 0x20, 0x20, 0x10, 0x10, 0, 0,
 };
 
-extern "C" short data_ov002_0210c310[64] = {
+extern "C" short gHealthMeterPalettes[64] = {
     0x2ebf, 0x29f1, 0x2884, 0x3cc3, 0x60c1, 0x6ce1, 0x5942, 0x7d01, 0x6d61, 0x7d61, 0x79a1,
     0x7e01, 0x7e61, 0x7ec1, 0x7fe5, 0x7fec, 0x2ebf, 0x29aa, 0x04e1, 0x0501, 0x0541, 0x09a2,
     0x0e23, 0x0681, 0x0aa4, 0x06e1, 0x0b22, 0x0761, 0x07a1, 0x07c1, 0x07e1, 0x1b87, 0x2ebf,
@@ -285,8 +285,8 @@ int dMeter_c::InitResources() {
             Coop_FixLifeIconHeads();
     }
 
-    unk62 = 0;
-    unk64 = 0xB4;
+    mUnk62 = 0;
+    mUnk64 = 0xB4;
     mVsTimerY = 0xA;
     if (IsVsMode()) {
         if (gCurrentSublevel == 0x33)
@@ -324,7 +324,7 @@ int dMeter_c::InitResources() {
     gMeterShownHealth = gPlayers[gLocalPlayerId]->GetHealth();
     if (gMeterShownHealth == 8) {
         mHealthMeterY = -0x18;
-        unk72 = 0;
+        mUnk72 = 0;
         mHealthMeterState = 0;
     } else {
         mHealthMeterY = 0x18;
@@ -376,16 +376,16 @@ int dMeter_c::InitResources() {
 
 /* ROM ordinal 17 -- dMeter_c::Behavior(), 0x020fd7a4, size 0x260 */
 /* sm64ds-coop lobby: while no partner is linked, hold the game under a
-   message box that the buttons cannot close (data_0209d654 skips
-   Message::Update; data_0209d67c = 0 never times out) and freeze the actors
+   message box that the buttons cannot close (gMsgSaving skips
+   Message::Update; gMsgAutoCloseTimer = 0 never times out) and freeze the actors
    (update mask bit 31, which UpdateWindow clears when the box closes). The
    box closes itself once packets flow again, and reopens on a disconnect.
    Coop_Tick runs here too, so the link keeps going while the player is
    frozen. */
 extern "C" {
-extern u8 data_0209d654;
-extern u8 data_0209d670;
-extern u8 data_0209d67c;
+extern u8 gMsgSaving;
+extern u8 gMsgClosing;
+extern u8 gMsgAutoCloseTimer;
 extern s16 gCurrentMsgId;
 extern u8 gGamePaused;
 }
@@ -394,23 +394,23 @@ static inline void Coop_LobbyStep(void) {
     if (!Coop_IsActive())
         return;
     Coop_TickOutside();
-    ours = data_0209d660 != 0 && (gCurrentMsgId == COOP_MSG_HOST || gCurrentMsgId == COOP_MSG_GUEST);
+    ours = gMsgBoxOpen != 0 && (gCurrentMsgId == COOP_MSG_HOST || gCurrentMsgId == COOP_MSG_GUEST);
     if (Coop_PeerLinked()) {
-        if (ours && data_0209d670 == 0)
-            data_0209d670 = 1;
+        if (ours && gMsgClosing == 0)
+            gMsgClosing = 1;
         return;
     }
     if (ours) {
         gNextActorUpdateMask |= 0x80000000u;
         return;
     }
-    if (data_0209d660 != 0 || gGamePaused != 0 || gNextActorUpdateMask != 0 ||
+    if (gMsgBoxOpen != 0 || gGamePaused != 0 || gNextActorUpdateMask != 0 ||
         gPlayers[gLocalPlayerId] == 0 || gSceneFader->IsAtStart() == 0 ||
         (gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) == 0)
         return;
     Message::OpenMessage(Coop_IsHost() ? COOP_MSG_HOST : COOP_MSG_GUEST);
-    data_0209d654 = 1;
-    data_0209d67c = 0;
+    gMsgSaving = 1;
+    gMsgAutoCloseTimer = 0;
     gNextActorUpdateMask |= 0x80000000u;
 }
 
@@ -513,20 +513,20 @@ int dMeter_c::Behavior() {
 /* ROM ordinal 16 -- dMeter_c::Render(), 0x020fd5e0, size 0x1c4 */
 int dMeter_c::Render() {
     if (IsVsMode()) {
-        if (data_0209fc9c == 0) {
-            if (((gGamePaused | data_0209f20c | gVsExitScreenActive) & 0xff) == 0) {
+        if (gVsMsgBoxOpen == 0) {
+            if (((gGamePaused | gLevelClearScreenActive | gVsExitScreenActive) & 0xff) == 0) {
                 RenderVsTimer();
                 RenderStarCount();
                 RenderCoinCount();
                 RenderCameraButtons();
             } else {
-                if (data_0209f204 != 0) {
+                if (gGameOverScreenActive != 0) {
                     RenderVsTimer();
                 }
             }
         }
     } else if ((gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) != 0) {
-        unsigned char v = data_0209f20c;
+        unsigned char v = gLevelClearScreenActive;
         if (((gGamePaused | v | gVsExitScreenActive) & 0xff) == 0) {
             RenderHealthMeter();
             if (Event::GetBit(EVENT_COLLECTING_STAR) == 0) {
@@ -544,7 +544,7 @@ int dMeter_c::Render() {
                 RenderStarCount();
             }
         }
-        unsigned char v2 = data_0209f20c;
+        unsigned char v2 = gLevelClearScreenActive;
         if (((gGamePaused | v2 | gVsExitScreenActive) & 0xff) == 0 ||
             (v2 != 0 && gLevelClearStep < 3)) {
             RenderStarCount();
@@ -575,7 +575,7 @@ void dMeter_c::UpdateHealthMeter() {
     int chr = gLocalPlayerId;
     daPly_c *player = gPlayers[chr];
     unsigned int health = (gPlayerHealth[chr] >> 8) & 0xff;
-    if ((unsigned char)(gGamePaused | data_0209f20c | gVsExitScreenActive) != 0)
+    if ((unsigned char)(gGamePaused | gLevelClearScreenActive | gVsExitScreenActive) != 0)
         return;
     if (mHealthMeterHoldTimer != 0)
         mHealthMeterHoldTimer -= gFrameStep;
@@ -618,12 +618,12 @@ void dMeter_c::UpdateHealthMeter() {
             if (cur < health) {
                 if ((int)(health - cur) > 1) {
                     gMeterShownHealth = cur + 1;
-                    func_02012790(0xd);
+                    Sound_PlayBank2_2D(0xd);
                     mHealthTickTimer = 16;
                     return;
                 }
                 gMeterShownHealth = health;
-                func_02012790(0xd);
+                Sound_PlayBank2_2D(0xd);
                 if (player->mIsUnderwater != 0)
                     return;
                 if (health != 8)
@@ -667,7 +667,7 @@ void dMeter_c::UpdateHealthMeter() {
         if (mHealthMeterHoldTimer != 0)
             return;
         GiveLives(-1);
-        func_02012790(0x40);
+        Sound_PlayBank2_2D(0x40);
         gMeterCounterSlideState = 5;
         mHealthMeterHoldTimer = 60;
         mHealthMeterState = 4;
@@ -712,22 +712,22 @@ void dMeter_c::RenderHealthMeter() {
         OAM::Render(0, &OAM::HEALTH_METER_BG, 0x80, mHealthMeterY, -1, 1, 0x1000, 0x1000, 0, -1);
     }
 
-    GX_LoadOBJPltt(&data_ov002_0210c310[data_ov002_0210c29c[gMeterShownHealth]], 0x60, 0x20);
+    GX_LoadOBJPltt(&gHealthMeterPalettes[gHealthMeterPaletteOffsets[gMeterShownHealth]], 0x60, 0x20);
 }
 
 /* ROM ordinal 11 -- dMeter_c::UpdateVsTimer(), 0x020fce9c, size 0x150 */
 void dMeter_c::UpdateVsTimer() {
     unsigned int v;
 
-    if (data_0209f2bc != 0)
+    if (gVsCountdownNumber != 0)
         return;
-    if (((gGamePaused | data_0209f20c | gVsExitScreenActive) & 0xff) != 0)
+    if (((gGamePaused | gLevelClearScreenActive | gVsExitScreenActive) & 0xff) != 0)
         return;
 
     if (gVsTimerTickTimer != 0)
         gVsTimerTickTimer = gVsTimerTickTimer - gFrameStep;
 
-    if (data_0209f204 != 0)
+    if (gGameOverScreenActive != 0)
         return;
 
     if (gVsTimerTickTimer == 0) {
@@ -735,11 +735,11 @@ void dMeter_c::UpdateVsTimer() {
         mVsTimer -= 1;
         v = mVsTimer;
         if (v <= 3 && v != 0)
-            func_02012790(0x28);
+            Sound_PlayBank2_2D(0x28);
         if (mVsTimer == 0) {
-            data_0209f204 = 1;
+            gGameOverScreenActive = 1;
             gVsTimerTickTimer = 60;
-            func_02012790(0x29);
+            Sound_PlayBank2_2D(0x29);
             gSubScreenLayers &= ~4;
         }
     }
@@ -776,7 +776,7 @@ void dMeter_c::UpdateVsTimer() {
 void dMeter_c::RenderVsTimer() {
     int t = mVsTimer;
 
-    if ((unsigned char)(gGamePaused | data_0209f20c | gVsExitScreenActive) == 0) {
+    if ((unsigned char)(gGamePaused | gLevelClearScreenActive | gVsExitScreenActive) == 0) {
         if (GetOwnerLanguage() == 5) {
             OAM::Render(0, &OAM::VS_TIME_ES, 0x84, 9, -1, -1, 0x1000, 0x1000, 0, -1);
         } else if (GetOwnerLanguage() == 4) {
@@ -790,7 +790,7 @@ void dMeter_c::RenderVsTimer() {
         }
     }
 
-    if (data_0209f204 == 0) {
+    if (gGameOverScreenActive == 0) {
         int pal = (mVsTimer <= 5) ? 0xb : -1;
         unsigned short tens = t / 10;
         if (tens != 0) {
@@ -980,7 +980,7 @@ void dMeter_c::RenderSilverStars() {
  * never reads it, which is why the legacy source could spell it static. */
 void dMeter_c::RenderCameraButtons() {
     int idx = gActivePlayerSlot;
-    u8 mode = data_0209f498[idx].mode;
+    u8 mode = gControllerInputs[idx].mode;
     dCamera_c *cam = gCamera;
     u8 t = gZoomButtonActiveTimer;
 
@@ -992,14 +992,14 @@ void dMeter_c::RenderCameraButtons() {
 
     if (cam->mFlags & 0x1000) {
         if (mode == 0) {
-            if (data_0209f498[idx].held & 0x200) {
+            if (gControllerInputs[idx].held & 0x200) {
                 OAM::RenderSub(&OAM::CAM_BUTTON_L_PRESSED, 0x19, 0xa5, -1, 1);
                 OAM::RenderSub(&OAM::CAM_BUTTON_L_PRESSED, 0xbf, 0xa5, -1, 1);
             } else {
                 OAM::RenderSub(&OAM::CAM_BUTTON_L, 0x19, 0xa5, -1, 1);
                 OAM::RenderSub(&OAM::CAM_BUTTON_L, 0xbf, 0xa5, -1, 1);
             }
-            if (data_0209f498[gActivePlayerSlot].held & 0x100) {
+            if (gControllerInputs[gActivePlayerSlot].held & 0x100) {
                 OAM::RenderSub(&OAM::CAM_BUTTON_R_PRESSED, 0x41, 0xa5, -1, 1);
                 OAM::RenderSub(&OAM::CAM_BUTTON_R_PRESSED, 0xe7, 0xa5, -1, 1);
             } else {
@@ -1007,12 +1007,12 @@ void dMeter_c::RenderCameraButtons() {
                 OAM::RenderSub(&OAM::CAM_BUTTON_R, 0xe7, 0xa5, -1, 1);
             }
         } else if (mode == 2) {
-            if (data_0209f498[idx].held & 0x200) {
+            if (gControllerInputs[idx].held & 0x200) {
                 OAM::RenderSub(&OAM::S_CAM_BUTTON_L_PRESSED, 0xbf, 0xad, -1, 1);
             } else {
                 OAM::RenderSub(&OAM::S_CAM_BUTTON_L, 0xbf, 0xad, -1, 1);
             }
-            if (data_0209f498[gActivePlayerSlot].held & 0x100) {
+            if (gControllerInputs[gActivePlayerSlot].held & 0x100) {
                 OAM::RenderSub(&OAM::S_CAM_BUTTON_R_PRESSED, 0xe7, 0xad, -1, 1);
             } else {
                 OAM::RenderSub(&OAM::S_CAM_BUTTON_R, 0xe7, 0xad, -1, 1);
@@ -1022,7 +1022,7 @@ void dMeter_c::RenderCameraButtons() {
 
     if (mode == 0)
         return;
-    if (data_0209d660 != 0)
+    if (gMsgBoxOpen != 0)
         return;
 
     int y = (mode == 1) ? 0xa5 : 0x85;
@@ -1088,21 +1088,21 @@ void dMeter_c::RenderLifeCount() {
  * it forces the 100/10/1 loads to be re-read per iteration instead of folded
  * into immediates, which is what makes this a loop at all.
  * r63: a plain or const table keeps the divisor in a register across the
- * division call, so the modulo's reload of data_ov002_0210c208[i] is lost
+ * division call, so the modulo's reload of gMeterDecimalDivisors[i] is lost
  * (0x94 against 0x8c).
  */
 void dMeter_c::CalculateDigits(unsigned short value) {
     int flag = 0;
     int i;
     for (i = 0; i < 3; i++) {
-        int digit = value / data_ov002_0210c208[i];
+        int digit = value / gMeterDecimalDivisors[i];
         if (digit == 0 && flag == 0 && i != 2) {
             mDigits[i] = -1;
         } else {
             mDigits[i] = digit;
             flag = 1;
         }
-        value = value % data_ov002_0210c208[i];
+        value = value % gMeterDecimalDivisors[i];
     }
 }
 

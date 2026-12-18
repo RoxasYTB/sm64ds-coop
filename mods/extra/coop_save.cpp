@@ -69,15 +69,15 @@
 #include "private/card_backup_spec.h"
 
 extern "C" {
-int func_0203da3c(void); /* the link mode: 2 a download-play child (no backup) */
+int Link_GetMode(void); /* the link mode: 2 a download-play child (no backup) */
 u32 CARD_GetBackupTotalSize(void);
-int func_02060484(u32 dst, const void *src, u32 len, MIDmaCallback cb, void *arg, int is_async); /* backup write */
-int func_02060558(u32 src, void *dst, u32 len, MIDmaCallback cb, void *arg, int is_async);       /* backup read */
-extern struct CardBackupSpec *data_020a8760; /* the identified backup spec */
+int CARDi_WriteAndVerifyBackup(u32 dst, const void *src, u32 len, MIDmaCallback cb, void *arg, int is_async); /* backup write */
+int CARDi_ReadBackup(u32 src, void *dst, u32 len, MIDmaCallback cb, void *arg, int is_async);       /* backup read */
+extern struct CardBackupSpec *gCurrentBackupSpec; /* the identified backup spec */
 }
-extern u8 data_020a4b40[8];         /* the save-block magic (SaveData2.cpp) */
-extern unsigned char data_0209d4ec; /* the lid state machine: 0 open */
-extern "C" void *data_020a0f7c;     /* the link runtime (coop_rt.h) */
+extern u8 gSaveMagic[8];         /* the save-block magic (SaveData2.cpp) */
+extern unsigned char gLidState; /* the lid state machine: 0 open */
+extern "C" void *gMbSegmentBuffer;     /* the link runtime (coop_rt.h) */
 #include "coop_rt.h"
 extern fBase_c *gCurrentScene;
 
@@ -128,9 +128,9 @@ static int Coop_SvIo(int wr, u32 at, u8 *buf, u32 n) {
     OSIntrMode m;
     sCbDone = 0;
     if (wr)
-        func_02060484(at, buf, n, Coop_SvCb, 0, 1);
+        CARDi_WriteAndVerifyBackup(at, buf, n, Coop_SvCb, 0, 1);
     else
-        func_02060558(at, buf, n, Coop_SvCb, 0, 1);
+        CARDi_ReadBackup(at, buf, n, Coop_SvCb, 0, 1);
     m = OS_DisableInterrupts();
     while (!sCbDone)
         OS_SleepThread(&sCbQ);
@@ -222,25 +222,25 @@ extern "C" int Coop_SvWrite(char *data, u32 size, u32 file) {
     if (sLent && file < 3 && data == (char *)&gSaveBlock.file) {
         if (sLentN < 0xffff)
             sLentN++;
-        if (data_020a0f7c != 0) /* the host saves its file instead (Coop_SaveSync there) */
-            ((CoopRuntime *)data_020a0f7c)->localState.ptPad++;
+        if (gMbSegmentBuffer != 0) /* the host saves its file instead (Coop_SaveSync there) */
+            ((CoopRuntime *)gMbSegmentBuffer)->localState.ptPad++;
         Coop_Log(258, (int)file, gSaveBlock.activeFile, sLentN);
         return 0;
     }
-    if (!sOn || func_0203da3c() == 2 || file > 3 || size + 10 > Coop_SvCap(file) ||
+    if (!sOn || Link_GetMode() == 2 || file > 3 || size + 10 > Coop_SvCap(file) ||
         OSi_ThreadInfo.current != &OSi_LauncherThread) {
         Coop_SvFlush(4);
         return ((CoopSvFn)(void *)sWrT)(data, size, file);
     }
     for (i = 0; i < 8; i++)
-        sum = (u16)(sum + data_020a4b40[i]);
+        sum = (u16)(sum + gSaveMagic[i]);
     for (i = 0; i < size; i++)
         sum = (u16)(((sum << 1) | (sum >> 15)) ^ (u8)data[i]);
     m = OS_DisableInterrupts(); /* (the writer copies an image out with them off) */
     p = sImg + (file << 7);
     p[0] = (u8)sum;
     p[1] = (u8)(sum >> 8);
-    MI_CpuCopy8(data_020a4b40, p + 2, 8);
+    MI_CpuCopy8(gSaveMagic, p + 2, 8);
     MI_CpuCopy8(data, p + 10, size);
     sLen[file] = (u16)(size + 10);
     sT0[file] = (u32)OS_GetTick();
@@ -281,7 +281,7 @@ static int Coop_SvStart(void) {
     volatile u32 *r = (volatile u32 *)(void *)&SaveData::ReadDataFromCart;
     if (w[0] != 0xe92d4ff0u || w[1] != 0xe24dd02cu || r[0] != 0xe92d4ff0u || r[1] != 0xe24dd03cu)
         return 2; /* not the retail words (hooked already) */
-    if (data_020a8760 == 0 || CARD_GetCurrentBackupType() != 0xd01 || CARD_GetBackupTotalSize() != 0x2000)
+    if (gCurrentBackupSpec == 0 || CARD_GetCurrentBackupType() != 0xd01 || CARD_GetBackupTotalSize() != 0x2000)
         return 1 + 4 * Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu); /* not the EEPROM 64 Kbit the game identifies: the lent-file check alone */
     if ((id = OS_GetLockID()) < 0)
         return 3 + 4 * Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu);
@@ -323,7 +323,7 @@ extern "C" void Coop_SaveFrame(void) {
     }
     if (!sOn)
         return;
-    if (data_0209d4ec != 0)
+    if (gLidState != 0)
         Coop_SvFlush(3);
     m = OS_DisableInterrupts();
     n = sDoneN;

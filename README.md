@@ -751,15 +751,44 @@ the [open issues](../../issues).
 
 ## Build from source
 
-This repository holds only the co-op's own files. `./setup.sh` fetches the
-[sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp) at a pinned
-commit into `../sm64ds-deps/decomp` and applies `patches/decomp.patch`; the
-game's files come from your own ROM
-(`./setup.sh --rom "<your EU dump>.nds" --mwccarm DIR --bin DIR`). It needs
-the Metrowerks CodeWarrior for DS compiler (`mwccarm`), which is proprietary
-and not included, plus `dsd`, Python 3 and Wine or wibo. `./build.sh` copies
-the co-op's files into that checkout, builds there and writes
-`build/sm64ds-mod.nds`. The co-op settings are in `include/coop.h`:
+This repository holds only the co-op's own files. The decompilation they build
+on is a separate checkout, set up once by `./setup.sh`. The game's files come
+from your own ROM (`./setup.sh --rom "<your EU dump>.nds" --mwccarm DIR --bin DIR`).
+It needs the Metrowerks CodeWarrior for DS compiler (`mwccarm`), which is
+proprietary and not included, plus `dsd`, Python 3 and Wine or wibo.
+`./build.sh` copies the co-op's files into that checkout, builds there and
+writes `build/sm64ds-mod.nds`.
+
+The co-op's files use the names of the readable decompilation
+(sm64ds-decomp-readable, the [sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp)
+fork where the `func_0201a4bc` / `data_0209d514` placeholders have real names:
+`WaitForNextFrame`, `gVBlanksThisFrame`). Two ways to build, the same ROM but
+for one word: overlay 30's type info of `daObjHmMaruta_c` points to its base
+class's at its moved address on the readable decompilation (a relocation
+tangosdev's lacks, so it keeps the retail address there). Nothing reads type
+info at run time (no `dynamic_cast`, `typeid` or `throw` in the game), so both
+ROMs play the same:
+
+- **On the readable decompilation** (the default). That repository is private
+  until its video is out:
+  `./setup.sh --readable <its path or URL>` puts it in
+  `../sm64ds-deps/decomp-readable` at the pinned commit with
+  `patches/decomp-readable.patch`; then `./build.sh`.
+- **On tangosdev's sm64ds-decomp**, which is public: `./setup.sh` puts it in
+  `../sm64ds-deps/decomp` with `patches/decomp.patch`; then
+  `SM64DS_DECOMP=../sm64ds-deps/decomp ./build.sh`. The build gives the copies
+  of our files the tangosdev names back (`tools/readable_port.py tangos`, from
+  `config/readable-names.tsv`: the readable names our files use, each with the
+  tangosdev name it replaces) and writes the link map with the readable names,
+  so the lab and the tools read the same names either way.
+
+`tools/readable_port.py` is how the names got there: it replays the readable
+decompilation's rename registers (`symbols/renames/*.tsv`) on our files,
+nothing renamed by hand (`names`, `rebase` for the `mods/*.cpp` files,
+`export` for the table). It is idempotent: on a newer co-op tree or newer
+registers, run it again.
+
+The co-op settings are in `include/coop.h`:
 `COOP_DEBUG` 0 for a release build (no debug journal, no FPS counter),
 `COOP_PERF` 1 for the measurement ROM. The Coop Lab (`lab/`, four linked
 melonDS 1.1 cores in a web page) has its own `lab/setup.sh`.
@@ -769,7 +798,7 @@ the join transfer, plus `coop_talk`, `coop_save`, `coop_anim`, `coop_spawn`,
 `coop_music`, `coop_head`, `coop_net`, `coop_lock`, `coop_door`,
 `coop_flags`, `coop_pace`, `coop_actors`, `coop_two`, `coop_four` for the
 4-player link, `coop_prof`...),
-`mods/wbt_*.cpp` and `mods/unit0203d7b8.cpp`; `docs/coop/` holds the design
+`mods/wbt_*.cpp` and `mods/Link.cpp`; `docs/coop/` holds the design
 notes, the changelog and the test list, and
 [`docs/coop-debug-codes.html`](docs/coop-debug-codes.html) the debug codes.
 

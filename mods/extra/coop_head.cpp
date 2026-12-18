@@ -1,7 +1,7 @@
 /* sm64ds-coop: the other player's head and pose on this console. A mods/extra
    file (no retail slot).
    Bone 15 (face_1, the head) and bone 8 (spin, the spine) are the animation's
-   pose plus mHeadRot / mSpineRot as mHeadRotMode says (func_ov002_020e640c,
+   pose plus mHeadRot / mSpineRot as mHeadRotMode says (UpdateBoneRotations,
    in Behavior). The state that runs writes them: the walk's lean
    (TiltBodyWalking), the butt slide's, the shell's, the talk's look at its
    partner, Lakitu's, Yoshi's tongue aim, and St_CameraZoom's look at the
@@ -22,8 +22,8 @@
 #include "private/player_input_record.h"
 
 extern daPly_c *gPlayers[];
-extern ControllerInput data_0209f498[];
-extern daPly_c::State data_ov002_0211064c; /* St_CameraZoom */
+extern ControllerInput gControllerInputs[];
+extern daPly_c::State St_CameraZoom; /* St_CameraZoom */
 
 /* ---- St_CameraZoom's head pitch, for the other player ----
    The owner's camera turns behind its player first (ny not read), then adds
@@ -35,7 +35,7 @@ static s16 sZoomNys[4];
 static s32 sZoomFs[4] = {-2, -2, -2, -2}; /* the lockstep frame of the last look */
 static void Coop_ZoomPitch(daPly_c *p) {
     int sl = p->mPlayerNo & 3;
-    s32 f = data_020a1154[sl].frame;
+    s32 f = gPlayerInputRecords[sl].frame;
 #define sZoomPitch sZoomPitchs[sl]
 #define sZoomNy sZoomNys[sl]
 #define sZoomF sZoomFs[sl]
@@ -50,17 +50,17 @@ static void Coop_ZoomPitch(daPly_c *p) {
         sZoomPitch = 0; /* a new look */
     }
     sZoomF = f;
-    sZoomNy = data_0209f498[sl].ny;
+    sZoomNy = gControllerInputs[sl].ny;
     p->mHeadRot[2] = (s16)FX_MUL(0x4000 - sZoomPitch, 0xc00); /* LookAtCamera's */
 #undef sZoomPitch
 #undef sZoomNy
 #undef sZoomF
 }
-/* St_CameraZoom_Main's func_ov002_020cac60() (the castle's look at the sun):
+/* St_CameraZoom_Main's TryEnterEndingFromZoom() (the castle's look at the sun):
    it still reads the retail pitch (the other player never warps us), then
    the other player's head gets its owner's. */
 extern "C" void Coop_ZoomLook(daPly_c *p) {
-    p->func_ov002_020cac60();
+    p->TryEnterEndingFromZoom();
     if (Coop_NativeRunning() && p != gPlayers[0] && (p->mPlayerNo & 3) != 0)
         Coop_ZoomPitch(p);
 }
@@ -166,7 +166,7 @@ void Coop_HeadHeld(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
     if (body)
         body->currFrame = Coop_FrameOn(body, afr, lag);
     p->ResetHeadAndSpineRot();
-    if (st == (u32)&data_ov002_0211064c) {
+    if (st == (u32)&St_CameraZoom) {
         p->LookAtCamera();
         Coop_ZoomPitch(p);
     }

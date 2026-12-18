@@ -1,4 +1,4 @@
-/* sm64ds-coop: the link runtime (mods/unit0203d7b8.cpp), shared with mods/extra
+/* sm64ds-coop: the link runtime (mods/Link.cpp), shared with mods/extra
    (its send state, for the world transfer). Layout only, no code. */
 #ifndef SM64DS_COOP_RT_H
 #define SM64DS_COOP_RT_H

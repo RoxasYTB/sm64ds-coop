@@ -17,7 +17,7 @@
 // - GetClsnPos keeps the free (res, self) spelling: the real member returns
 //   Vector3 by value. GetWallResult and GetFloorResult have no header member.
 //   dBgCh_Lin and dBgPi C1/D1 run on raw char buffers.
-// - func_ov002_020b18f0 stays a free extern "C": GiveCoins passes a daPly_c,
+// - SpawnHundredCoinStar stays a free extern "C": GiveCoins passes a daPly_c,
 //   not a coin.
 // - DiscreteNoLava_veneer keeps a local extern. Its definition drops the r0
 //   it forwards.
@@ -373,7 +373,7 @@ void daCoin_c::CollectRedCoin(daPly_c *player) {
         pos.y += 0x64000;
         popupPos = pos;
         SpawnNumber(popupPos, NumRedCoins(), 0, 0, 0);
-        func_02012790(NumRedCoins() + 0x2f);
+        Sound_PlayBank2_2D(NumRedCoins() + 0x2f);
     }
 
     GiveCoins(player->mPlayerNo, 2);
@@ -413,7 +413,7 @@ void daCoin_c::CollectYellowCoin(daPly_c *player) {
  * below 0xf and the player's coin total has reached 100, spawns a STAR (0xb2,
  * param 0x20) 300 units above the player, sets the event bit and gives the
  * star a marker. */
-void func_ov002_020b18f0(char *raw) {
+void SpawnHundredCoinStar(char *raw) {
     extern signed char gCurrentSublevel;
     extern short NumCoins(void);
 
@@ -554,11 +554,11 @@ void daCoin_c::StateSlideAwayFromMario() {
  * to its height, and otherwise off the floor. Each bounce bumps the bounce
  * count and scales the vertical speed by an fx32 factor that shrinks with it
  * (2/3, 1/3, then 0x555/0x1000) and halves the horizontal speed. On a sloped
- * floor it accelerates along the surface normal by data_ov002_020ff078 for the
+ * floor it accelerates along the surface normal by sSlopeAccelByFloorClass for the
  * floor's class, caps the speed at 0x1c000 and steers toward the slope. The
  * coin settles (BEHAVIOR_RESTING) once its vertical speed is spent. */
 void daCoin_c::StateBounce() {
-    extern const int data_ov002_020ff078[];
+    extern const int sSlopeAccelByFloorClass[];
 
     Vector3 normal;
     dBgPi *floor;
@@ -624,7 +624,7 @@ void daCoin_c::StateBounce() {
     }
 
     if (normal.x != 0 || normal.z != 0) {
-        int slide = data_ov002_020ff078[floorClass];
+        int slide = sSlopeAccelByFloorClass[floorClass];
         mSpeed.x += normal.x * slide;
         mSpeed.z += normal.z * slide;
         mHorzSpeed = Vec3_HorzLen(&mSpeed);
@@ -713,13 +713,13 @@ s32 daCoin_c::CleanupResources()
      * star-tracking slot, decrements the live-coin count on the FL_COIN puzzle
      * manager that spawned it and, unless it is disappearing on a timer, puts up
      * the collection sparkle a little above itself. */
-    extern ModelFile data_ov002_0210d9a8;
+    extern ModelFile gNumberModelFile;
     extern SharedFilePtr *const sCoinPoly32ModelFiles[];
     extern SharedFilePtr *const sCoinPoly4ModelFiles[];
 
     dActor_c *manager;
     if (IsActorID(this, 0x121))
-        data_ov002_0210d9a8.Release();
+        gNumberModelFile.Release();
     if (mCoinType == COIN_BLUE) {
         sCoinPoly32ModelFiles[mCoinType]->Release();
         sCoinPoly4ModelFiles[mCoinType]->Release();
@@ -795,7 +795,7 @@ s32 daCoin_c::InitResources()
     extern u8 gGameMode;
     extern SharedFilePtr *const sCoinPoly32ModelFiles[];
     extern SharedFilePtr *const sCoinPoly4ModelFiles[];
-    extern ModelFile data_ov002_0210d9a8;
+    extern ModelFile gNumberModelFile;
 
     s32 ccRadius;
     s32 ccHeight;
@@ -856,7 +856,7 @@ s32 daCoin_c::InitResources()
         isRed = (isRed == 0x121);
         if (isRed) {
             mSpawnFilter = ((param1 >> 4) & 7);
-            dExtSimpleModel_c::LoadFile(data_ov002_0210d9a8);
+            dExtSimpleModel_c::LoadFile(gNumberModelFile);
             mCoinType = COIN_RED;
             if (SublevelToLevel(gCurrentSublevel) == 0x13 || mSpawnFilter == gCurrentStarId) {
                 if (GetBitInDeathTable() == 0) {
@@ -1015,7 +1015,7 @@ extern "C" SpawnInfo<daCoin_c> g_profile_BLUE_COIN = {
 /* Per-behavior handler table (indexed by mBehaviorType). */
 typedef void (daCoin_c::*CoinHandler)();
 
-CoinHandler data_ov002_0210dc70[9] = {
+CoinHandler sCoinStates[9] = {
     &daCoin_c::StateDrop,        &daCoin_c::StateIdle,
     &daCoin_c::StateBounce,      &daCoin_c::StateSlideAwayFromMario,
     &daCoin_c::StateRest,        &daCoin_c::StateLaunchNearPlayer,
@@ -1039,4 +1039,4 @@ extern SharedFilePtr *const sCoinPoly32ModelFiles[3] = {
     &gCoinRedPoly32ModelFile,
     &gCoinBluePoly32ModelFile,
 };
-extern const int data_ov002_020ff078[6] = {5, 0, 0, 10, 15, 20};
+extern const int sSlopeAccelByFloorClass[6] = {5, 0, 0, 10, 15, 20};

@@ -16,7 +16,7 @@
 "2": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2738",
+"at": "mods/Link.cpp:2738",
 "fn": "Coop_SyncEnemies",
 "args": [
 "0xff",
@@ -26,7 +26,7 @@
 "note": ""
 },
 {
-"at": "mods/unit0203d7b8.cpp:2746",
+"at": "mods/Link.cpp:2746",
 "fn": "Coop_SyncEnemies",
 "args": [
 "(ev >> 12) & 7",
@@ -64,7 +64,7 @@
 "4": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2813",
+"at": "mods/Link.cpp:2813",
 "fn": "Coop_ApplyDeath",
 "args": [
 "Coop_IsBg(a)",
@@ -120,7 +120,7 @@
 "9": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2945",
+"at": "mods/Link.cpp:2945",
 "fn": "Coop_SyncWorld",
 "args": [
 "0",
@@ -150,7 +150,7 @@
 "12": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2869",
+"at": "mods/Link.cpp:2869",
 "fn": "Coop_SyncWorld",
 "args": [
 "k",
@@ -164,7 +164,7 @@
 "13": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2925",
+"at": "mods/Link.cpp:2925",
 "fn": "Coop_SyncWorld",
 "args": [
 "lv",
@@ -178,7 +178,7 @@
 "14": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:1735",
+"at": "mods/Link.cpp:1735",
 "fn": "Coop_Tick",
 "args": [
 "sy->profSlow",
@@ -192,7 +192,7 @@
 "15": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:1736",
+"at": "mods/Link.cpp:1736",
 "fn": "Coop_Tick",
 "args": [
 "0",
@@ -206,7 +206,7 @@
 "16": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:1737",
+"at": "mods/Link.cpp:1737",
 "fn": "Coop_Tick",
 "args": [
 "0",
@@ -289,7 +289,7 @@
 "args": [
 "sNs.epoch",
 "(u8)gCurrentSublevel",
-"(int)((u32)data_0209e650 >> 16)"
+"(int)((u32)gActorRng >> 16)"
 ],
 "note": ""
 },
@@ -438,7 +438,7 @@
 "fn": "Coop_NsPreScene",
 "args": [
 "gNextSceneId",
-"(int)(data_0209e650 & 0xffff)",
+"(int)(gActorRng & 0xffff)",
 "0"
 ],
 "note": ""
@@ -555,7 +555,7 @@
 "args": [
 "F",
 "aid * 100000 + (int)(st & 0xffff)",
-"(int)(data_0209f498[sNs.scan[aid]].held & 0xffff) * 100 + (q->mObjInMouth ? 1 : 0) * 10 + (q->mMouthHoldTimer > 0)"
+"(int)(gControllerInputs[sNs.scan[aid]].held & 0xffff) * 100 + (q->mObjInMouth ? 1 : 0) * 10 + (q->mMouthHoldTimer > 0)"
 ],
 "note": ""
 }
@@ -620,7 +620,7 @@
 "fn": "Coop_ExHandler",
 "args": [
 "(int)sNs.F",
-"(int)(data_0209d50c & 0xff)",
+"(int)(gMainLoopStep & 0xff)",
 "0"
 ],
 "note": ""
@@ -630,7 +630,7 @@
 "fn": "Coop_VbWatch",
 "args": [
 "(int)sNs.F",
-"(int)(data_0209d50c & 0xff)",
+"(int)(gMainLoopStep & 0xff)",
 "sWdSaid"
 ],
 "note": ""
@@ -2065,9 +2065,9 @@
 "at": "mods/extra/coop_spawn.cpp:104",
 "fn": "Coop_SpDump",
 "args": [
-"(int)((u32)data_0209e650 >> 16)",
-"data_0209e650 & 0xffff",
-"data_ov002_0210e160 & 0xffff"
+"(int)((u32)gActorRng >> 16)",
+"gActorRng & 0xffff",
+"sPlayerRng & 0xffff"
 ],
 "note": ""
 }

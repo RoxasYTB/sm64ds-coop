@@ -11037,6 +11037,12 @@ static void Coop_LabTick(void) {
             sLabTrDid = (s32)(s16)(u16)a; /* (0xffff: off) */
             sLabTrF = (a >> 16) != 0 ? (s32)(a >> 16) : 128; /* (debug: the traced frames' start) */
         }
+        if (l->cmd == 6 && (a & 3) == 0 && a >= 0x02000000 && a < 0x02400000) {
+            /* a word poked (debug: save flags, a boss's hit points): (old & ay) | ax */
+            u32 *w = (u32 *)a;
+            *w = (*w & (u32)l->ay) | (u32)l->ax;
+            DC_FlushRange(w, 4);
+        }
         if (l->cmd == 2 && gPlayers[0] != 0) {
             daPly_c *p = gPlayers[0];
             p->mPos.x = p->mPrevPos.x = l->ax;

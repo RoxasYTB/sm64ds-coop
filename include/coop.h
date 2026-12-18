@@ -215,6 +215,47 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_OPT_GM_BIG
 #define COOP_OPT_GM_BIG 1
 #endif
+/* The actor loop's rest by distance and its per-actor scans (Coop_NsCull,
+   mods/extra/coop_native.cpp). Each one decides from the lockstep state only
+   (the players' positions and record yaws, the plan's members), the same on
+   every console; a debug build's lab A/B (gCoopPerfAB bit, cmd 5) turns it
+   off at run time. */
+/* the logic's and the drawing's reach, in 16ths of retail's mClipDistance /
+   mFarDistance, from the session's player count (sNs.nm + 1): 2 players
+   COOP_REACH2, 3-4 COOP_REACH4 (players themselves keep retail's). Taken
+   once a frame into the DTCM (Coop_ViewFrame). Off (bit 0x1000): v1.3's,
+   2 players retail's, 3-4 10/16. */
+#ifndef COOP_OPT_REACH
+#define COOP_OPT_REACH 1
+#endif
+#ifndef COOP_REACH2
+#define COOP_REACH2 12
+#endif
+#ifndef COOP_REACH4
+#define COOP_REACH4 8
+#endif
+/* the nearest player's distance for players and bosses (Coop_NearD): the
+   least square, then one root (cstd::sqrt rounds, a monotonic map: the same
+   answer as the least of the roots). Bit 0x2000. */
+#ifndef COOP_OPT_NEARD_SQ
+#define COOP_OPT_NEARD_SQ 1
+#endif
+/* an off-screen coin's collider test (Coop_CoinMag): the players' positions
+   of the frame's start, copied once into the DTCM (Coop_ViewFrame), in place
+   of a main RAM read of gPlayers and of each player per coin. Bit 0x4000. */
+#ifndef COOP_OPT_COIN_SNAP
+#define COOP_OPT_COIN_SNAP 1
+#endif
+/* the rooms shown (IsAreaShowing, the drawing only): the eight areas' flags
+   of the frame's start in one DTCM byte, no call per actor. Bit 0x8000. */
+#ifndef COOP_OPT_AREA_SNAP
+#define COOP_OPT_AREA_SNAP 1
+#endif
+/* an actor's own RNG seed (its death id's hash) made only once it is sure to
+   run, not for one the logic's view stops. Bit 0x10000. */
+#ifndef COOP_OPT_RNG_LATE
+#define COOP_OPT_RNG_LATE 1
+#endif
 CoopEnemyBlock *Coop_TxEnemies(void);
 const CoopEnemyBlock *Coop_RxEnemies(void);
 

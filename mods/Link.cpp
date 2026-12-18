@@ -51,22 +51,22 @@ static inline int FS_IsBusy(const FSFile *p_file) {
    their accessors, the per-frame step for each link mode (Link_Step:
    local only, wireless, download-play parent), and below them the WM
    parent/child state machine, the measured-channel pick, data sharing, the
-   WBT file share and the child's "rom" archive over it. The name is coined
-   from the first address; no file name for it survives in the ROM.
+   WBT file share and the child's "rom" archive over it. No file name for it
+   survives in the ROM: Link.cpp is coined.
 
-   One translation unit, 0x0203d7b8..0x02042804, 121 functions:
-   - Start: cstd::sqrt (0x0203d744..0x0203d7b8) is its own unit with its
-     own .init and .ctors, and Link_HasFileReadFailed is the first function after it.
-   - End: SaveData2 (0x02042804..0x02042fe4) is its own unit; its private
-     magic gSaveMagic is used by its three functions and nothing else.
-   - Data: the bss run from 0x020a0ef0 (the status words, the send packet
-     gLinkSendPacket, the two input records, the parent parameters
-     gLinkParentParamTemplate and the download-play profiles gPlayerProfiles/10fc) is
-     used by the link half and the wireless half alike, their words
-     interleaved.
+   One translation unit, 121 functions:
+   - Start: cstd::sqrt is its own unit with its own .init and .ctors, and
+     Link_HasFileReadFailed is the first function after it.
+   - End: SaveData2 is its own unit; its private magic gSaveMagic is used
+     by its three functions and nothing else.
+   - Data: the bss run from gLinkInitialized (the status words, the send
+     packet gLinkSendPacket, the two input records, the parent parameters
+     gLinkParentParamTemplate and the profiles gPlayerProfiles and
+     gDownloadPlayProfiles) is used by the link half and the wireless half
+     alike, their words interleaved.
    - Static init: sEmptyInit's empty constructor gives the file its .init
-     (the bx lr at 0x02075150) and .ctors word (0x02086bb4). Both sit
-     directly after cstd::sqrt's (0x0207511c, 0x02086bb0), the unit before.
+     (a bx lr) and .ctors word. Both sit directly after cstd::sqrt's, the
+     unit before.
    - Order: mwccarm emits a file's functions in reverse source order, so
      the file runs from the highest address (OS_InitTick_Veneer) down.
      Link_StepWireless also carries ClearLinkErrors inlined, and only a
@@ -77,7 +77,6 @@ static inline int FS_IsBusy(const FSFile *p_file) {
    file-scope object. */
 
 #define HW_SYSTEM_CLOCK 33514000
-#define gGameCardSentinel   gWfsStat
 
 typedef struct {
     int start;
@@ -171,7 +170,7 @@ u8 gLinkLocalPlayerId;
 unsigned short gLinkBufferMode;
 s16 gChannelMeasureOutcome;
 u16 gLinkStatusFlags;
-u16 gParentTgid; /* 0x020a0f20 - counter */
+u16 gParentTgid;
 unsigned short gWirelessAid;
 unsigned short gLinkChannel;
 unsigned short gWirelessEntryOpen;
@@ -340,8 +339,8 @@ void OS_InitTick_Veneer(void);
 void WFS_Init(int isParent, int port, void (*stateCallback)(int),
                    void *(*allocFunc)(void *arg, unsigned int size, void *ptr), void *allocArg);
 
-/* OS_InitTick_Veneer @ 0x20427f8 (arm9) -- tail-call veneer to OS_InitTick (0x2059788).
- * ldr ip, [pc]; bx ip; .word 0x2059788
+/* OS_InitTick_Veneer -- tail-call veneer to OS_InitTick:
+ * ldr ip, [pc]; bx ip; then the target's address.
  */
 
 void OS_InitTick_Veneer(void) {
@@ -368,8 +367,8 @@ u64 Tick_GetMicroseconds(void) {
     return OS_GetTick() * 64000ULL / (HW_SYSTEM_CLOCK / 1000);
 }
 
-/* WaitForVBlank_Veneer @ 0x2042778 (arm9) -- tail-call veneer to WaitForVBlank (0x201a4d0).
- * ldr ip, [pc]; bx ip; .word 0x201a4d0
+/* WaitForVBlank_Veneer -- tail-call veneer to WaitForVBlank:
+ * ldr ip, [pc]; bx ip; then the target's address.
  */
 
 void WaitForVBlank_Veneer(void) {
@@ -556,9 +555,9 @@ void Wireless_OnPowerOff(void *arg) { /* sm64ds-coop: retail VS wireless, unused
 void Wireless_OnIndication(void *arg) {}
 
 /* A file-scope object with an empty inline constructor. mwcc emits the
-   4-byte bx lr at 0x02075150. The object stays static so the linker drops
+   4-byte bx lr. The object stays static so the linker drops
    it: the cartridge has no storage for it, since this file's .bss run
-   starts at 0x020a0ef0, right after cstd_sqrt's. */
+   starts, right after cstd_sqrt's. */
 static EmptyInit sEmptyInit;
 
 /* The callback Wireless_Reset hands WM_Reset (command 1).
@@ -705,7 +704,7 @@ int Wireless_StartConnect(void) {
     return WM_StartConnect(Wireless_OnStartConnect, gParentBssDesc, 0) == WM_ERRCODE_OPERATING;
 }
 
-/* Wireless_StartMP at 0x0203faa8 (arm9), size 0xb4
+/* Wireless_StartMP
  * Compiler mwccarm 1.2/sp2p3, flags:
  * -O4,p -enum int -lang c99 -char signed -interworking -proc arm946e -gccext,on -msgstyle gcc
  * The ne-path must be textually first: plain ==/!= return spellings canonicalize to
@@ -822,24 +821,18 @@ void ChannelMeasure_Report(int x) {
     fn(&reply);
 }
 
-/* Link_OnWfsStateChanged @ 0x203f644 (arm9) -- tail-call veneer to WFS_GetStatus (0x2040a94).
- * ldr ip, [pc]; bx ip; .word 0x2040a94
+/* Link_OnWfsStateChanged -- the WFS state callback: a tail-call veneer to
+ * WFS_GetStatus (ldr ip, [pc]; bx ip; then the target's address). The
+ * state argument is unused.
  */
 
 void Link_OnWfsStateChanged(int state) {
     WFS_GetStatus();
 }
 
-/* Link_AllocateOrFree at 0x0203f604
- *
- * Combined allocate/free helper. r0 (first arg) is unused.
- *   if (ptr == 0) return Memory::Allocate(size, 0x20);
- *   Memory::Deallocate(ptr);
- *   return 0;
- *
- *   0x0203c1d8 = Memory::Allocate(u32 size, s32 align)
- *   0x0203c1b4 = Memory::Deallocate(void *ptr)
- */
+/* The allocator callback the link hands its users: allocate `size` bytes
+ * (32-byte aligned) when ptr is 0, else free ptr and return 0. The first
+ * argument is unused. */
 
 void *Link_AllocateOrFree(void *arg, unsigned int size, void *ptr) {
     if (ptr == 0)
@@ -893,8 +886,8 @@ void Link_StepDownloadPlayParent(void) { Link_StepLocal(); }
    player records of gPlayerInputRecords. Each field is copied with one chained
    assignment, record 3 first: the cartridge reads every record back before
    it stores the next, which is how mwccarm evaluates a = b = c, and takes
-   the touch samples of records 3, 2 and 1 from their own addresses (the
-   pool's 0x020a11c4, 0x020a11a0 and 0x020a117c). The byte loop runs 0x11
+   the touch samples of records 3, 2 and 1 from their own addresses (three
+   literal-pool words, one per record). The byte loop runs 0x11
    times, over every settings byte. */
 void Link_StepLocal(void) {
     int i;

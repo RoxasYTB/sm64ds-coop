@@ -1,17 +1,17 @@
 //cpp
-/* Mario, Luigi, Wario and Yoshi. ov002, 0x020bccfc..0x020e6a08, plus
- * the static initializer at 0x021019d0. ~daPly_c() is the key function, so this file
+/* Mario, Luigi, Wario and Yoshi: the player actor in ov002, plus its static
+ * initializer. ~daPly_c() is the key function, so this file
  * emits daPly_c's vtable, typeinfo and type name.
  * defer_codegen stays off, keeping .text in source order.
  * Local optimization pragmas and some copy/reload forms are load-bearing.
  * Evidence: config/tu_manifest.d/ov002/daPly_c.json, notes/data/class-facts/daPly_c.json; measured limits: notes/experiments/player-readability-1014.json.
  *
  * Leftover:
- * - Sound::PlayBank0(0xb9, c + 0x74) still passes the camera-space vector
+ * - Sound::PlayBank0(NCS_SE_PT_GO_UP, c + 0x74) still passes the camera-space vector
  *   as a raw pointer. The following mStateArg store is an int-cast of the
  *   address; the member spelling of that store is short.
  * - One ChangeState passes (int)St_Fall.
- * - __register_global_object (arm9 0x020731dc) is the C++ runtime's
+ * - __register_global_object is the C++ runtime's
  *   destructor registration. Five function-local Vector3 offsets are real statics;
  *   mwcc emits their guards, stores and ~Vector3() registration.
  * - Helpers whose r0 is the player are daPly_c members, still named by
@@ -22,8 +22,8 @@
  *   a dynamic initializer. Player_RenderMirrorReflection takes a model, not the player.
  *   Player_RotateToonTable rotates
  *   sRainbowToonTable, which has no recovered name.
- * - The byte at 0x6da is pad_6da. InitResources writes it and nothing reads
- *   it; it has no honest name.
+ * - pad_6da is a byte InitResources writes and nothing reads; it has no
+ *   honest name.
  * - The eight `MTX_MultVec43(&bone->t, ...)` calls read a bone matrix's
  *   translation row t, which is the SDK's POD VecFx32 (math/Matrix.h), and
  *   write a Vector3 local. The file's own MTX_MultVec43 declaration takes
@@ -196,25 +196,25 @@ extern const u8 sStuckInGroundPopOutFrames[4] = {40, 30, 36, 0};
 extern const unsigned char sCharacterSoundGroups[4] = {0x30, 0x31, 0x32, 0x33};
 extern const unsigned char sCharacterVoiceGroups[4] = {0x34, 0x35, 0x36, 0x37};
 extern const u8 sEatSuccessStartFrames[8] = {11, 10, 9, 8, 7, 0, 0, 0};
-extern const int sDiveVoices[2] = {14, 15};
+extern const int sDiveVoices[2] = {NCS_SE_VO_JUMP_SL0, NCS_SE_VO_JUMP_SL1};
 extern const s16 sFirstChangeMessages[4] = {383, 384, 385, 383};
 extern const u16 sFirstChangeMessageFrames[4] = {40, 44, 55, 40};
-extern const unsigned int sEnterDoorAnims[2] = {140, 141};
-extern const int sHurtVoices[2] = {6, 7};
+extern const unsigned int sEnterDoorAnims[2] = {PLAYER_ANIM_DOOR_PUSH, PLAYER_ANIM_DOOR_PULL};
+extern const int sHurtVoices[2] = {NCS_SE_VO_DAMAGE_S, NCS_SE_VO_DAMAGE_H};
 extern const u16 sCharacterDamagePercents[4] = {150, 150, 80, 200};
-extern const int sSlideKickVoices[2] = {14, 15};
+extern const int sSlideKickVoices[2] = {NCS_SE_VO_JUMP_SL0, NCS_SE_VO_JUMP_SL1};
 extern const u16 sFirstChangeCapOffFrames[2] = {17, 11};
 extern const u16 sFirstChangeCapOnFrames[2] = {70, 34};
 extern const unsigned short sCharacterVertSpeedFactors[6] = {0x1000, 0x1000, 0xd1e, 0xe66, 0x1000, 0x0};
 extern const u8 sCharacterChangeTimes[12] = {20, 10, 30, 15, 15, 31, 21, 21, 21, 10, 0, 0};
 extern const unsigned short sCharacterSwimSpeedFactors[6] = {0x1000, 0x1800, 0xa66, 0xe66, 0x1000, 0x0};
-extern const int sOnWallAnims[3] = {92, 93, 101};
+extern const int sOnWallAnims[3] = {PLAYER_ANIM_WALL_WALK_L, PLAYER_ANIM_WALL_WALK_R, PLAYER_ANIM_PUSH};
 extern const unsigned short sCharacterSpeedFactors[6] = {0xe66, 0xccc, 0xc00, 0xccc, 0xe66, 0x1333};
 extern const int sCrazedCrateBounceVertSpeeds[3] = {0x2d000, 0x3c000, 0x6e000};
 extern const int sCrazedCrateBounceHorzSpeeds[3] = {0x24000, 0x36000, 0x44000};
-extern const int sPunchKickVoices[3] = {8, 9, 10};
+extern const int sPunchKickVoices[3] = {NCS_SE_VO_PUNCH, NCS_SE_VO_PUNCH2, NCS_SE_VO_KICK};
 extern const short sStarCountMessages[8] = {376, 377, 378, 379, 380, 381, 382, 0};
-extern const int sDashVoices[4] = {30, 31, 32, 31};
+extern const int sDashVoices[4] = {NCS_SE_VO_DASH0, NCS_SE_VO_DASH1, NCS_SE_VO_DASH2, NCS_SE_VO_DASH1};
 extern const int sCharacterHoldLightSpeeds[4] = {0x11000, 0xc000, 0x1e000, 0x11000};
 extern const int sCharacterHoldHeavySpeeds[4] = {0x4000, 0x2000, 0x18000, 0x4000};
 extern const int sCharacterWaterSinkSpeeds[4] = {0x1000, 0xccc, 0x1800, 0xb33};
@@ -224,10 +224,17 @@ extern const s32 sCurrentFlowScales[4] = {0x400, 0x800, 0xc00, 0x1400};
 extern const int sScaleAnimRates[4] = {0x100, 0x200, 0x180, 0x300};
 extern const unsigned char sLevelEnterKindByEntrance[20] = {0,  1,  2,  3,  4, 4, 4, 4,  8, 8,
                                                       10, 11, 11, 13, 0, 4, 8, 17, 0, 0};
-extern const int sHoldHeavyAnims[6] = {142, 47, 144, 51, 143, 72};
+extern const int sHoldHeavyAnims[6] = {
+    PLAYER_ANIM_H_CARRY_START,
+    PLAYER_ANIM_CARRY_START,
+    PLAYER_ANIM_H_CARRY_WAIT,
+    PLAYER_ANIM_CARRY_WAIT,
+    PLAYER_ANIM_H_CARRY_WALK,
+    PLAYER_ANIM_WALK,
+};
 extern const short sEventMessages[12] = {397, 398, 399, 400, 401, 403,
                                               352, 353, 355, 360, 369, 371};
-extern const unsigned int sJumpVoices[6] = {0, 1, 2, 3, 4, 5};
+extern const unsigned int sJumpVoices[6] = {NCS_SE_VO_JUMP_S0, NCS_SE_VO_JUMP_S1, NCS_SE_VO_JUMP_M0, NCS_SE_VO_JUMP_M1, NCS_SE_VO_JUMP_B0, NCS_SE_VO_JUMP_B1};
 extern const unsigned short sPlayerVsPlayerKnockback[18] = {
     0x0,    0x1800, 0xccc,  0x2000, 0x1800, 0x0,   0xccc, 0x2000, 0x4000,
     0x4000, 0x0,    0x4000, 0xccc,  0xccc,  0xccc, 0x0,   0x4000, 0xa66};
@@ -752,10 +759,19 @@ u8 sHurtLandFrames[] = {24, 24, 9, 10, 46, 18, 0, 0};
 u8 sHurtFallStartFrames[] = {9, 10, 0, 0, 0, 0, 0, 0};
 extern int sHurtWaterAnims[];
 extern u32 sDeadHitDieAnims[];
-int sStuckInGroundStartAnims[3] = {116, 124, 120};
-u32 sStuckInGroundWaitAnims[3] = {117, 123, 121};
-u32 sStuckInGroundEndAnims[3] = {118, 122, 119};
+int sStuckInGroundStartAnims[3] = {PLAYER_ANIM_SDROP_LEG, PLAYER_ANIM_SDROP_HEAD, PLAYER_ANIM_SDROP_HIP};
+u32 sStuckInGroundWaitAnims[3] = {PLAYER_ANIM_SDROP_LEG_WAIT, PLAYER_ANIM_SDROP_HEAD_WAIT, PLAYER_ANIM_SDROP_HIP_WAIT};
+u32 sStuckInGroundEndAnims[3] = {PLAYER_ANIM_SDROP_LEG_END, PLAYER_ANIM_SDROP_HEAD_END, PLAYER_ANIM_SDROP_HIP_END};
 }
+
+/* The SCENE (archive 3) and SYSTEM (archive 2) sounds this file plays, named
+   after the sound archive's symbol block. */
+enum PlayerSceneSoundId {
+    NCS_SE_SCL_BLOWUP_WIND = 0x90, /* archive 3 */
+    NCS_SE_SCT_1UP = 0x6e, /* archive 3 */
+    NCS_SE_SCT_BIGBUBBLE = 0x0b, /* archive 3 */
+    NCS_SE_SYS_ALARM_LV = 0x27  /* archive 2 */
+};
 
 static inline int IsHoldingObject(daPly_c *player) {
     return player->mHeldObj != 0;
@@ -769,8 +785,35 @@ static inline int HasObjInMouth(daPly_c *player) {
     return player->mObjInMouth != 0;
 }
 
+/* The actors the player tests for or spawns, by the actor id the profile
+   table gives them; the names are the game's own debug names. */
+enum PlayerActorId {
+    daPly_ACTOR_YOSHI_EGG     = 0x009,
+    daPly_ACTOR_HATENA_BLOCK  = 0x014, /* the yellow "?" block */
+    daPly_ACTOR_ITEM_BLOCK    = 0x015,
+    daPly_ACTOR_DOSUN         = 0x0a1, /* Thwomp */
+    daPly_ACTOR_BATAN         = 0x0a4, /* Whomp */
+    daPly_ACTOR_BATANKING     = 0x0a5, /* Whomp King */
+    daPly_ACTOR_STAR          = 0x0b2,
+    daPly_ACTOR_SILVER_STAR   = 0x0b3,
+    daPly_ACTOR_BOMBKING      = 0x0bd, /* King Bob-omb */
+    daPly_ACTOR_HOLHEI        = 0x0be,
+    daPly_ACTOR_PLAYER        = 0x0bf,
+    daPly_ACTOR_BATTA_BLOCK   = 0x0c1,
+    daPly_ACTOR_BLOCK_S       = 0x0c2,
+    daPly_ACTOR_BOMBHEI       = 0x0ce, /* Bob-omb */
+    daPly_ACTOR_MONKEY_THIEF  = 0x10b, /* Ukiki, the cap thief */
+    daPly_ACTOR_MONKEY_STAR   = 0x10c, /* Ukiki, the one with a star */
+    daPly_ACTOR_OBJ_MARIO_CAP = 0x10d, /* a cap lying on the ground */
+    daPly_ACTOR_KOOPATAIL     = 0x116, /* Bowser's tail */
+    daPly_ACTOR_OBJ_KEY       = 0x11a,
+    daPly_ACTOR_DOKAN         = 0x12a, /* a warp pipe */
+    daPly_ACTOR_POWER_UP_ITEM = 0x132,
+    daPly_ACTOR_OBJ_1UPLOGO   = 0x14b
+};
+
 static inline int IsPlayerActor(dActor_c *actor) {
-    return actor->actorID == 0xbf;
+    return actor->actorID == daPly_ACTOR_PLAYER;
 }
 
 static inline int IsVsMode(void) {
@@ -854,7 +897,12 @@ extern "C" int SublevelToLevel(int);
 extern int SurfaceInfo_TestFlag0x20(int *);
 extern "C" {
 extern signed char gCurrentSublevel;
-extern const unsigned int sSignAnims[4] = {71, 72, 45, 100};
+extern const unsigned int sSignAnims[4] = {
+    PLAYER_ANIM_WAIT,
+    PLAYER_ANIM_WALK,
+    PLAYER_ANIM_SQUAT_START,
+    PLAYER_ANIM_CRAWL_START,
+};
 extern SharedFilePtr *const gPlayerAnimFiles[196] = {
     &gEdKissWaitAnimationFile,    &gEdKissWaitAnimationFile,   &gEdKissWaitAnimationFile,
     &gEdKissWaitAnimationFile,    &gEdKissToPoseAnimationFile, &gLEdAmazedAnimationFile,
@@ -1220,7 +1268,7 @@ int daPly_c::TurnToAngle(unsigned char *params, int beginFrame, int endFrame) {
         this->mStateWork = (u8)dt;
         this->mAnimScriptId = 0;
         this->mAnimScriptStep = 0;
-        this->SetAnim(0x48, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
 
     cur = this->mAngleYSpeed;
@@ -1234,7 +1282,7 @@ int daPly_c::TurnToAngle(unsigned char *params, int beginFrame, int endFrame) {
  * Scalar SetAnim/particle ABI calls and the raw spawned-prop view remain. */
 
 /* One step of a Player animation script: w[0] is the SetAnim id (0 ends the
- * script), w[1] its argument (0x40000000 or 0). An array, not two named
+ * script), w[1] its PlayerAnimFlags. An array, not two named
  * fields: named fields move UpdateAnimScript's stack copy of the step. */
 extern "C" {
 typedef struct {
@@ -1243,9 +1291,9 @@ typedef struct {
 
 /* The data records between the state-handler literals: animation steps,
  * two-id tables and the two-word P2 records. */
-int sHurtWaterAnims[2] = {0xad, 0xad};
-AnimScriptStep sAnimScriptOpWait[1] = {{0xb3, 0}};
-u32 sDeadHitDieAnims[2] = {4, 3};
+int sHurtWaterAnims[2] = {PLAYER_ANIM_SWIM_DAMAGE, PLAYER_ANIM_SWIM_DAMAGE};
+AnimScriptStep sAnimScriptOpWait[1] = {{PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_LOOP}};
+u32 sDeadHitDieAnims[2] = {PLAYER_ANIM_S_DIE, PLAYER_ANIM_SHF_DIE};
 }
 
 struct P2 {
@@ -1258,10 +1306,10 @@ extern AnimFile gYHeadEatSuccessAnimationFile;
 
 struct P2 sTongueEndHeadAnims = {{&gYHeadEatFailAnimationFile, &gYHeadEatSuccessAnimationFile}};
 extern "C" {
-AnimScriptStep sAnimScriptEdWait[1] = {{0xb7, 0}};
+AnimScriptStep sAnimScriptEdWait[1] = {{PLAYER_ANIM_ED_WAIT, PLAYER_ANIM_FLAG_LOOP}};
 }
 
-struct P2 sTongueEndAnims = {{(void *)0x6e, (void *)0x6f}};
+struct P2 sTongueEndAnims = {{(void *)PLAYER_ANIM_Y_EAT_FAIL, (void *)PLAYER_ANIM_Y_EAT_SUCCESS}};
 
 /* A 32-entry RGB555 ramp and the blended copy Player_BlendToonTable builds
  * behind it. */
@@ -1295,12 +1343,12 @@ PlayerFreePmf pmf_Player_LevelEnterFindWater = {Player_LevelEnterFindWater};
 extern "C" {
 /* Non-PMF records in the descriptor band and the free cleanup handler's PMF
  * record. */
-AnimScriptStep sAnimScriptEdKissPose[] = {{1, 0}};
-int sDeadHitFallAnims[] = {19, 21};
-AnimScriptStep sAnimScriptEdPutUpWait[] = {{188, 0}};
+AnimScriptStep sAnimScriptEdKissPose[] = {{PLAYER_ANIM_ED_KISS_TO_POSE, PLAYER_ANIM_FLAG_LOOP}};
+int sDeadHitFallAnims[] = {PLAYER_ANIM_BKDWN, PLAYER_ANIM_JFDWN};
+AnimScriptStep sAnimScriptEdPutUpWait[] = {{PLAYER_ANIM_ED_PUTUP_WAIT, PLAYER_ANIM_FLAG_LOOP}};
 void Player_UpdateLuigiScuttle(daPly_c *);
 PlayerFreePmf pmf_Player_UpdateLuigiScuttle = {Player_UpdateLuigiScuttle};
-AnimScriptStep sAnimScriptEdWave[] = {{191, 0}};
+AnimScriptStep sAnimScriptEdWave[] = {{PLAYER_ANIM_ED_WAVE, PLAYER_ANIM_FLAG_LOOP}};
 
 /* Player animation scripts, frame windows, hurt tables, and body-model
  * pointer tables. All values and pointer targets are read by the state
@@ -1319,46 +1367,46 @@ extern ModelFile gWarioHeadNocapModelFile;
 extern ModelFile gYoshiHeadFillModelFile;
 
 int sJumpComboSpeeds[3] = {0x2a000, 0x34000, 0x45000};
-int sJumpComboAnims[3] = {83, 79, 75};
-int sJumpComboLandAnims[3] = {82, 81, 76};
-int sPunchKickAnims[3] = {56, 57, 58};
+int sJumpComboAnims[3] = {PLAYER_ANIM_JUMP, PLAYER_ANIM_2JMP1, PLAYER_ANIM_ROLL_JUMP};
+int sJumpComboLandAnims[3] = {PLAYER_ANIM_JMPED, PLAYER_ANIM_2JMPED, PLAYER_ANIM_ROLL_JUMP_END};
+int sPunchKickAnims[3] = {PLAYER_ANIM_ATTACK1, PLAYER_ANIM_ATTACK2, PLAYER_ANIM_ATTACK3};
 u16 sPunchKickHitFrames[8] = {5, 7, 6, 8, 2, 6, 3, 13};
 u16 sPunchKickGuardFrames[8] = {5, 9, 6, 10, 2, 8, 0, 0};
 AnimScriptStep sAnimScriptEdFlyStart[2] = {
-    {192, 0x40000000},
+    {PLAYER_ANIM_ED_FLY_START, PLAYER_ANIM_FLAG_ONCE},
     {0, 0},
 };
 AnimScriptStep sAnimScriptEdFly[2] = {
-    {193, 0x40000000},
+    {PLAYER_ANIM_ED_FLY, PLAYER_ANIM_FLAG_ONCE},
     {0, 0},
 };
-u32 sCeilingGrateAnims[4] = {88, 87, 89, 90};
+u32 sCeilingGrateAnims[4] = {PLAYER_ANIM_MONKEY_WAIT_R, PLAYER_ANIM_MONKEY_WAIT_L, PLAYER_ANIM_MONKEY_L_TO_R, PLAYER_ANIM_MONKEY_R_TO_L};
 AnimScriptStep sAnimScriptOpGo[2] = {
-    {178, 0x40000000},
+    {PLAYER_ANIM_OP_GO, PLAYER_ANIM_FLAG_ONCE},
     {0, 0},
 };
 AnimScriptStep sAnimScriptEdLookLeft2[2] = {
-    {184, 0x40000000},
-    {185, 0},
+    {PLAYER_ANIM_ED_LOOK_LEFT, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_ED_LOOK_LEFT_WAIT, PLAYER_ANIM_FLAG_LOOP},
 };
 AnimScriptStep sAnimScriptOpPoint[2] = {
-    {182, 0x40000000},
+    {PLAYER_ANIM_W_OP_POINT, PLAYER_ANIM_FLAG_ONCE},
     {0, 0},
 };
 AnimScriptStep sAnimScriptEdLookLeft[2] = {
-    {184, 0x40000000},
-    {185, 0},
+    {PLAYER_ANIM_ED_LOOK_LEFT, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_ED_LOOK_LEFT_WAIT, PLAYER_ANIM_FLAG_LOOP},
 };
 AnimScriptStep sAnimScriptEdCapOffWait[2] = {
-    {190, 0x40000000},
-    {188, 0},
+    {PLAYER_ANIM_ED_CAP_OFF_WAIT, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_ED_PUTUP_WAIT, PLAYER_ANIM_FLAG_LOOP},
 };
 AnimScriptStep sAnimScriptEdCapOff[2] = {
-    {189, 0x40000000},
-    {190, 0},
+    {PLAYER_ANIM_ED_CAP_OFF, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_ED_CAP_OFF_WAIT, PLAYER_ANIM_FLAG_LOOP},
 };
 AnimScriptStep sAnimScriptEdKissToPose[2] = {
-    {1, 0x40000000},
+    {PLAYER_ANIM_ED_KISS_TO_POSE, PLAYER_ANIM_FLAG_ONCE},
     {0, 0},
 };
 SharedFilePtr *sBodyModelFiles[4] = {
@@ -1380,12 +1428,12 @@ SharedFilePtr *sHeadNoCapModelFiles[4] = {
     &gYoshiHeadFillModelFile,
 };
 AnimScriptStep sAnimScriptEdBrake[3] = {
-    {54, 0x40000000},
-    {55, 0x40000000},
-    {183, 0},
+    {PLAYER_ANIM_BRAKE, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_BREND, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_ED_WAIT, PLAYER_ANIM_FLAG_LOOP},
 };
-u32 sHurtAnims[6] = {105, 106, 18, 20, 19, 21};
-int sHurtFallAnims[6] = {18, 20, 0, 0, 0, 0};
+u32 sHurtAnims[6] = {PLAYER_ANIM_SFBDN, PLAYER_ANIM_SFFDN, PLAYER_ANIM_SDOWN, PLAYER_ANIM_SHFDN, PLAYER_ANIM_BKDWN, PLAYER_ANIM_JFDWN};
+int sHurtFallAnims[6] = {PLAYER_ANIM_SDOWN, PLAYER_ANIM_SHFDN, 0, 0, 0, 0};
 
 /* PLAYER's registry descriptor: the factory and the draw/update priorities
  * the actor framework reads from gActorInfoTable[PLAYER]. */
@@ -1403,16 +1451,16 @@ SpawnInfo<daPly_c> g_profile_PLAYER = {
 extern AnimScriptStep sAnimScriptEdKissWait[];
 
 AnimScriptStep sAnimScriptOpStandUp[4] = {
-    {181, 0x40000000},
-    {180, 0x40000000},
-    {178, 0x40000000},
-    {179, 0},
+    {PLAYER_ANIM_Y_OP_STAND_WAIT, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_Y_OP_SIT_WAIT, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_OP_GO, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_LOOP},
 };
 AnimScriptStep sAnimScriptEdNod[4] = {
-    {186, 0x40000000},
-    {71, 0x40000000},
-    {187, 0x40000000},
-    {188, 0},
+    {PLAYER_ANIM_ED_LOOK_LEFT_END, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_ED_NOD, PLAYER_ANIM_FLAG_ONCE},
+    {PLAYER_ANIM_ED_PUTUP_WAIT, PLAYER_ANIM_FLAG_LOOP},
 };
 /* The 32-colour RGB555 toon table: Player_RotateToonTable rotates it two
  * entries per call and Player_BlendToonTable blends the player ramp toward it
@@ -1432,10 +1480,28 @@ AnimScriptStep *sAnimScripts[] = {
 };
 
 /* Level-enter SetAnim ids, indexed by mStateStep. St_LevelEnter_Init
- * rewrites 133 to 165 when the cap is lost. The vtable storage begins
+ * rewrites PLAYER_ANIM_RETURN_STAR to PLAYER_ANIM_RETURN_NOCAP when the cap is lost. The vtable storage begins
  * at the next word. */
 u32 sLevelEnterAnims[] = {
-    71, 168, 74, 86, 84, 16, 84, 84, 133, 16, 86, 133, 16, 83, 83, 133, 133, 83, 133,
+    PLAYER_ANIM_WAIT,
+    PLAYER_ANIM_SWIM_WAIT,
+    PLAYER_ANIM_JUMP_TO_FLY,
+    PLAYER_ANIM_ROLL,
+    PLAYER_ANIM_LAND,
+    PLAYER_ANIM_RETURN_DOWN,
+    PLAYER_ANIM_LAND,
+    PLAYER_ANIM_LAND,
+    PLAYER_ANIM_RETURN_STAR,
+    PLAYER_ANIM_RETURN_DOWN,
+    PLAYER_ANIM_ROLL,
+    PLAYER_ANIM_RETURN_STAR,
+    PLAYER_ANIM_RETURN_DOWN,
+    PLAYER_ANIM_JUMP,
+    PLAYER_ANIM_JUMP,
+    PLAYER_ANIM_RETURN_STAR,
+    PLAYER_ANIM_RETURN_STAR,
+    PLAYER_ANIM_JUMP,
+    PLAYER_ANIM_RETURN_STAR,
 };
 }
 void daPly_c::UpdateAnimScript() {
@@ -1453,13 +1519,13 @@ void daPly_c::UpdateAnimScript() {
 
     this->SetAnim(cur.w[0], cur.w[1], 0x1000, 0);
 
-    if (cur.w[0] == 0xbd) {
+    if (cur.w[0] == PLAYER_ANIM_ED_CAP_OFF) {
         id = this->GetBodyModelID(this->param1 & 0xff, 0);
         anim = &static_cast<dExtFrameCtrl_c &>(*this->mModels.mBodyModels[id]);
         if (anim->WillHitFrame(0xc)) {
             this->mHasNoCap = 1;
         }
-    } else if (cur.w[0] == 1) {
+    } else if (cur.w[0] == PLAYER_ANIM_ED_KISS_TO_POSE) {
         id = this->GetBodyModelID(this->param1 & 0xff, 0);
         anim = &static_cast<dExtFrameCtrl_c &>(*this->mModels.mBodyModels[id]);
         if (anim->WillHitFrame(0x5d)) {
@@ -1471,13 +1537,13 @@ void daPly_c::UpdateAnimScript() {
                 Vector3 ptclPos(this->mPos.x, this->mPos.y + 0x50000, this->mPos.z);
                 Coop_PtclSimple(0x37, ptclPos.x, ptclPos.y, ptclPos.z);
 
-                Sound::PlayCharVoice(this->mCharacter, 0x33, this->mCamSpacePos);
+                Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_KP_THROW_1, this->mCamSpacePos);
             }
         }
     }
 
-    if (this->param1 == 0) {
-        if (cur.w[0] == 0xbb) {
+    if (this->param1 == PLAYER_CHAR_MARIO) {
+        if (cur.w[0] == PLAYER_ANIM_ED_NOD) {
             anim = &static_cast<dExtFrameCtrl_c &>(
                 *this->mModels.mBodyModels[this->GetBodyModelID(this->param1 & 0xff, 0)]);
             frame = (unsigned int)(anim->currFrame << 4) >> 0x10;
@@ -1486,7 +1552,7 @@ void daPly_c::UpdateAnimScript() {
             if (frame >= 0x1e)
                 goto particle;
         }
-        if (cur.w[0] == 0xbc) {
+        if (cur.w[0] == PLAYER_ANIM_ED_PUTUP_WAIT) {
         particle:
             Vector3 ptclPos(this->mPos.x, this->mPos.y + 0x4b000, this->mPos.z);
             this->mParticle1 = Coop_PtclNew(this->mParticle1, 0x36, ptclPos.x, ptclPos.y,
@@ -1522,7 +1588,7 @@ void daPly_c::ChangeAnimScript(unsigned int state2) {
 
     switch (this->mAnimScriptId) {
     case 8:
-        if (this->param1 != 0) {
+        if (this->param1 != PLAYER_CHAR_MARIO) {
             this->mHasNoCap = 0;
         }
         /* fallthrough */
@@ -1559,10 +1625,10 @@ void daPly_c::ChangeAnimScript(unsigned int state2) {
         this->mRootMotionMode = 1;
         break;
     case 2:
-        Sound::PlayBank0(0xdc, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_OP_LETSGO_M, mCamSpacePos);
         break;
     case 4:
-        Sound::PlayBank0(0xe1, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_OP_CASTLE_W, mCamSpacePos);
         break;
     default:
         break;
@@ -1573,7 +1639,7 @@ void daPly_c::ChangeAnimScript(unsigned int state2) {
         return;
 
     flag |= this->param1 << 8;
-    this->mCapActor = Spawn(0x10d, flag, mPos, 0, this->mAreaId, -1);
+    this->mCapActor = Spawn(daPly_ACTOR_OBJ_MARIO_CAP, flag, mPos, 0, this->mAreaId, -1);
 
     {
         dActor_c *p2 = this->mCapActor;
@@ -1593,7 +1659,7 @@ int daPly_c::SetAnimScript(unsigned char *params, int beginFrame, int endFrame) 
 }
 
 /* Kuppa-script command 9: faces the record's angle and Hurt()s the player from 0x50000 ahead,
- * kicking him up (mSpeed.y 0x20000). Luigi (param1 1) also spawns kPtclKnockAwayA/B. */
+ * kicking him up (mSpeed.y 0x20000). Luigi also spawns kPtclKnockAwayA/B. */
 int daPly_c::KnockAway(unsigned char *params, int beginFrame, int endFrame) {
     Vector3 out1, off1, out2, off2, v;
     this->mAngle.y = ReadUnalignedShort(params);
@@ -1609,7 +1675,7 @@ int daPly_c::KnockAway(unsigned char *params, int beginFrame, int endFrame) {
     this->Hurt(v, 0, 0xc000, 1, 0, 1);
     this->mSpeed.y = 0x20000;
     this->mHorzSpeed = 0xc000;
-    if (param1 == 1) {
+    if (param1 == PLAYER_CHAR_LUIGI) {
         off2.x = 0;
         off2.y = 0x64000;
         off2.z = 0x32000;
@@ -1620,6 +1686,8 @@ int daPly_c::KnockAway(unsigned char *params, int beginFrame, int endFrame) {
     return 1;
 }
 
+/* Kuppa script command 8: gives the player wings (with a 408-frame powerup timer when none
+ * runs) and starts the fall at -2.0. */
 int daPly_c::GiveWingsCommand(unsigned char *params, int beginFrame, int endFrame) {
 
     if (beginFrame == gKuppaScriptFrame) {
@@ -1669,6 +1737,7 @@ int daPly_c::FallAsleepCommand(unsigned char *params, int beginFrame, int endFra
     return 1;
 }
 
+/* Kuppa script command 2: sets two mFlags bits and nothing else. */
 int daPly_c::SetActorFlagsCommand(unsigned char *params, int beginFrame, int endFrame) {
     mFlags |= 0x24000000;
     return 1;
@@ -1833,7 +1902,7 @@ int daPly_c::HasNoCap() {
     if (!IsCastleFallCutsceneRunning() && !this->IsState(St_EndingFly) && !IsVsMode() &&
         SaveData::HasPlayerLostCap())
         return 1;
-    if (param1 == 3)
+    if (param1 == PLAYER_CHAR_YOSHI)
         return 0;
     return mHasNoCap != 0;
 }
@@ -1887,7 +1956,7 @@ void daPly_c::IncMegaKillCount() {
     ++mMegaKillCount;
     if (mMegaKillCount >= 8) {
         mMegaKillCount = 8;
-        Sound::PlayBank3(0x6e, mCamSpacePos);
+        Sound::PlayBank3(NCS_SE_SCT_1UP, mCamSpacePos);
         GiveLives(1);
     }
     v.x = mPos.x;
@@ -1895,7 +1964,7 @@ void daPly_c::IncMegaKillCount() {
     v.y = y;
     v.z = mPos.z;
     v.y = y + 0x190000;
-    logo = (daObj1UpLogo_c *)Spawn(0x14b, mMegaKillCount, v, 0, mAreaId, -1);
+    logo = (daObj1UpLogo_c *)Spawn(daPly_ACTOR_OBJ_1UPLOGO, mMegaKillCount, v, 0, mAreaId, -1);
     if (logo == 0) {
         return;
     }
@@ -2011,8 +2080,8 @@ void daPly_c::ApplyPendingHatCharacter() {
         if (r5 == param1)
             return;
         SetNewHatCharacter(r5 & 0xff, 0, 0);
-        SetNoControlState(8, -1, 0);
-        dActor_c::Spawn(0x10d, (r5 << 8) | 0xa, mPos, 0, mAreaId, -1);
+        SetNoControlState(PLAYER_NOCTRL_CHANGE_CAP, -1, 0);
+        dActor_c::Spawn(daPly_ACTOR_OBJ_MARIO_CAP, (r5 << 8) | 0xa, mPos, 0, mAreaId, -1);
         gStarSelectPickedCharacter = -1;
     }
 }
@@ -2233,7 +2302,7 @@ void daPly_c::UpdateCharacterChange() {
             mCapFlags++;
             mCapTimer = sCharacterChangeTimes[timerRow + 4];
             if (mHatCharacter != mCharacter && this->IsState(St_LevelEnter) == 0) {
-                Sound::PlayCharVoice(mCharacter, 0x21, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_AFTER_CHG, mCamSpacePos);
             }
         }
         break;
@@ -2308,7 +2377,7 @@ void daPly_c::ReleaseVsAnimFiles() {}
 
 void daPly_c::LoadVsAnimFiles() {}
 
-/* IsAnim on one of the four sign anims in sSignAnims {71, 72, 45, 100}. Its only
+/* IsAnim on one of the four sign anims in sSignAnims. Its only
  * caller is daObjTatefuda_c; SetSignAnim starts the same anims. */
 int daPly_c::IsSignAnim(unsigned int i) {
     return this->IsAnim(sSignAnims[i]);
@@ -2375,8 +2444,8 @@ void daPly_c::AdvanceAnims() {
     dExtAnmModel_c *model = mModels.mBodyModels[modelID];
     model->Advance();
 
-    if (IsAnim(0x9a) || IsAnim(0x19) || IsAnim(0xac) || IsAnim(0x6b) || IsAnim(0x85) ||
-        IsAnim(0x94) || IsAnim(0x98) || IsAnim(0x99)) {
+    if (IsAnim(PLAYER_ANIM_SCALE_UP) || IsAnim(PLAYER_ANIM_STAR_GET) || IsAnim(PLAYER_ANIM_SWIM_STAR_GET) || IsAnim(PLAYER_ANIM_PUTON_CAP) || IsAnim(PLAYER_ANIM_RETURN_STAR) ||
+        IsAnim(PLAYER_ANIM_KEY_GET) || IsAnim(PLAYER_ANIM_PUTON_T_CAP) || IsAnim(PLAYER_ANIM_FIRST_CHANGE)) {
         mModels.mTexSeqBody[param1].currFrame = 0;
     }
     mModels.mTexSeqBody[param1].Advance();
@@ -2443,9 +2512,9 @@ void daPly_c::SetAnim(u32 animId, int flags, fx32 speed, u16 startFrame) {
     if (texIdx >= 0x60)
         texIdx = 0x60;
     texIdx += character & 3;
-    texFlags = 0;
+    texFlags = PLAYER_ANIM_FLAG_LOOP;
     if ((texIdx >> 2) == 1)
-        texFlags = 0x40000000;
+        texFlags = PLAYER_ANIM_FLAG_ONCE;
     mModels.mTexSeqBody[character].SetFile(*(BTP_File *)gPlayerTexSeqFiles[texIdx]->filePtr,
                                            texFlags, 0x1000, 0);
 
@@ -2459,7 +2528,7 @@ void daPly_c::UpdateYoshiTrail() {
        destructor, so the object keeps an address it never uses). */
     int vel; int* dst; short s, cs; int ang; int r6, flags;
     Vector3 v;
-    if (param1 != 3)
+    if (param1 != PLAYER_CHAR_YOSHI)
         return;
     dst = (int *)mTrailPos;
     if (dst == 0) return;
@@ -2505,17 +2574,17 @@ int daPly_c::ScaleByStickMag(int speed, int minSpeed) {
     return speed;
 }
 
-/* Scales a gravity value per character: unchanged while Mega, Yoshi (param1 3) x0.9, param1 1
+/* Scales a gravity value per character: unchanged while Mega, Yoshi x0.9, Luigi
  * a quarter. Its callers store the result in mVertAccel. */
 int daPly_c::ScaleGravityByCharFactor(int value) {
     int character = param1;
     int isYoshi;
     if (mIsMega != 0)
         return value;
-    isYoshi = (character == 3);
+    isYoshi = (character == PLAYER_CHAR_YOSHI);
     if (isYoshi != 0)
         return value * 0x5a / 100;
-    if (character == 1)
+    if (character == PLAYER_CHAR_LUIGI)
         value >>= 2;
     return value;
 }
@@ -2566,13 +2635,13 @@ void daPly_c::UpdatePosWithSurfaceForces(dCc_c *clsn) {
 }
 
 /* Surface type 18, tested from CheckGroundEvents: with fewer than 80 stars (or any character
- * but param1 0) shifts the player and the camera (dCamera_c::Warp, whose only caller this is)
+ * but Mario) shifts the player and the camera (dCamera_c::Warp, whose only caller this is)
  * by the constant sEndlessStairsOffset, then re-probes the ground below. */
 int daPly_c::LoopEndlessStairs() {
     extern dCamera_c *gCamera;
     Vector3 pos;
     Vector3 off;
-    if (NumStars() < 0x50 || param1 != 0) {
+    if (NumStars() < 0x50 || param1 != PLAYER_CHAR_MARIO) {
         VEC_Add(&mPos, &sEndlessStairsOffset, &mPos);
         off.x = sEndlessStairsOffset.x;
         off.y = sEndlessStairsOffset.y;
@@ -2646,7 +2715,7 @@ void daPly_c::SpawnMegaFootstep() {
         return;
 
     flag = 0;
-    if (this->IsAnim(0x9e) || this->IsAnim(0xa4)) {
+    if (this->IsAnim(PLAYER_ANIM_SU_WALK) || this->IsAnim(PLAYER_ANIM_SU_RUN)) {
         id = this->GetBodyModelID(param1 & 0xff, 0);
         if (mModels.mBodyModels[id]->WillHitFrame(0xe) ||
             mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]->WillHitFrame(0x1c))
@@ -2672,7 +2741,7 @@ void daPly_c::SpawnMegaFootstep() {
         Coop_PtclSimple(kPtclHeavyStep, out.x, out.y, out.z);
     }
 
-    Sound::PlayBank0(0xd0, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_BIG_WALK, mCamSpacePos);
 
     if (mIsInShallowWater != 0 && mIsUnderwater == 0) {
         newId = Coop_NewCheckWaterRipple(mParticle1, kPtclHeavyStepRipple,
@@ -2795,7 +2864,7 @@ int daPly_c::ApplyCurrentFlow() {
         dir.x = FX_MUL(COS(vert), SIN(horz));
         dir.z = FX_MUL(COS(vert), COS(horz));
         SpawnCurrentFlowParticle(dir);
-        mSurfaceSoundHandle = Sound::PlayLong(mSurfaceSoundHandle, 3, 0x90, mCamSpacePos, 0);
+        mSurfaceSoundHandle = Sound::PlayLong(mSurfaceSoundHandle, 3, NCS_SE_SCL_BLOWUP_WIND, mCamSpacePos, 0);
         if (mIsMetal != 0 || mIsNoControl != 0 || IsFlying() != 0)
             return 0;
         if (mIsAirborne == 0) {
@@ -2985,7 +3054,7 @@ void daPly_c::BeginSliding(u32 arg) {
         this->ChangeState(St_ButtSlide);
     } else {
         this->ChangeState(St_StomachSlide);
-        this->SetAnim(0x43, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     }
 }
 
@@ -3097,6 +3166,8 @@ int daPly_c::SnapToSlideGround() {
     return 0;
 }
 
+/* Ground slide: the floor's slope push plus stick steering. Returns 0 once the player is below
+ * the stop speed on a floor that is not slippery. */
 int daPly_c::UpdateSliding(int arg) {
     extern ControllerInput gControllerInputs[];
     Vector3 slide;
@@ -3358,7 +3429,7 @@ int daPly_c::CheckGroundEvents() {
         }
         {
             Vector3 pos(mPos.x, mPos.y + 0x82000, mPos.z);
-            Spawn(0xb2, 0x42, pos, 0, this->mAreaId, -1);
+            Spawn(daPly_ACTOR_STAR, 0x42, pos, 0, this->mAreaId, -1);
         }
         break;
     }
@@ -3458,7 +3529,7 @@ void daPly_c::UpdateToxicDamage() {
                 if (!this->Hurt(v, 0, 0, 1, 0, 0))
                     return;
             }
-            Sound::PlayCharVoice(mCharacter, 6, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_S, mCamSpacePos);
             if (TakeDamage(0x100, 0) != 0 && this->GetHealth() == 0)
                 Die(5);
             mDamageTickTimer = 64;
@@ -3684,7 +3755,7 @@ int daPly_c::TryEnterOnWall(int ang) {
     return 0;
 }
 
-/* Airborne and moving horizontally at 0x3000 or more without rising: Mario (param1 0) enters
+/* Airborne and moving horizontally at 0x3000 or more without rising: Mario enters
  * St_WallSlide when a wall is ahead, other characters bounce back into St_Fall. Called from
  * CheckWallHit. */
 int daPly_c::TryEnterWallSlide(int arg) {
@@ -3713,7 +3784,7 @@ int daPly_c::TryEnterWallSlide(int arg) {
     this->mAngle.y = (s16)a;
     this->mPrevAngle.y = this->mAngle.y;
 
-    if (param1 == 0) {
+    if (param1 == PLAYER_CHAR_MARIO) {
         if (this->IsWallAhead(0x3c, 0x78))
             this->ChangeState(St_WallSlide);
     } else {
@@ -3728,6 +3799,8 @@ int daPly_c::TryEnterWallSlide(int arg) {
 }
 
 extern "C" {
+/* Bounces the move angle off the wall (mirrored about the wall angle) and keeps 7/8 of the
+ * speed, at least 4.0. */
 int Player_ReflectOffWall(daPly_c *p, int x) {
     p->mPrevAngle.y = (short)((x << 1) - p->mPrevAngle.y + 0x8000);
     p->mHorzSpeed = FX_MUL(p->mHorzSpeed, 0xe00);
@@ -3745,7 +3818,7 @@ void daPly_c::StartWallBonk(int dmg) {
     Vector3 offset;
     Vector3_16 vec;
 
-    Sound::PlayBank0(0x13, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_WALL_HIT, mCamSpacePos);
     mAngle.y = mPrevAngle.y;
     mAngle.z = 0;
     mAngle.x = mAngle.z;
@@ -3875,7 +3948,7 @@ int daPly_c::SnapToFloor() {
     if (mWaterSurfaceY != (s32)0x80000000)
         return 0;
 
-    if (this->IsState(St_Walk) || this->IsState(St_TurnAround) || this->IsState(St_Shell) || (this->IsState(St_HoldLight) && (this->IsAnim(0x33) | this->IsAnim(0x87)) == 0) || this->IsState(St_Crouch) || this->IsState(St_Crawl) || this->IsState(St_BurnFire))
+    if (this->IsState(St_Walk) || this->IsState(St_TurnAround) || this->IsState(St_Shell) || (this->IsState(St_HoldLight) && (this->IsAnim(PLAYER_ANIM_CARRY_WAIT) | this->IsAnim(PLAYER_ANIM_N_CARRY_WAIT)) == 0) || this->IsState(St_Crouch) || this->IsState(St_Crawl) || this->IsState(St_BurnFire))
     {
         if (mFloorClass == 1 && mFloorNormal.y < 0xfff) {
             p644 = mGroundY;
@@ -4032,10 +4105,10 @@ void daPly_c::UpdateMeshCollision(int arg1) {
         return;
 }
 
-/* Luigi (param1 1), not Mega: at run speed in St_Walk, or in St_Fall within 0x64000 of the
+/* Luigi, not Mega: at run speed in St_Walk, or in St_Fall within 0x64000 of the
  * peak, arms mQuicksandRunTimer 30, which makes UpdateQuicksand skip sinking. */
 void daPly_c::ArmQuicksandRunTimer() {
-    if (param1 != 1)
+    if (param1 != PLAYER_CHAR_LUIGI)
         return;
     if (this->mIsMega != 0) return;
     unsigned char flags = mQuicksandRunFlags;
@@ -4062,12 +4135,12 @@ void daPly_c::ArmQuicksandRunTimer() {
     }
 }
 
-/* Luigi (param1 1), not Mega: arms mWaterRunTimer (0x3c or 0x1e) while he runs on a water
+/* Luigi, not Mega: arms mWaterRunTimer (0x3c or 0x1e) while he runs on a water
  * floor and latches mWaterRunLatch. */
 void daPly_c::ArmWaterRunTimer() {
     Vector3 v;
 
-    if (param1 != 1)
+    if (param1 != PLAYER_CHAR_LUIGI)
         return;
     if (mIsMega != 0)
         return;
@@ -4090,7 +4163,7 @@ void daPly_c::ArmWaterRunTimer() {
     }
 
     if (mWaterRunTimer != 0) {
-        // combining the ground tests with || reorders 73 words from +0xd4
+        // kept as separate ifs: combining the ground tests with || does not match
         if (!mMeshClsn.IsOnGround())
             goto clear_timer;
         if (!SurfaceInfo_TestFlag0x20((int *)&mMeshClsn.GetFloorResult()->surface.clps))
@@ -4234,14 +4307,14 @@ void daPly_c::PlayLandingSoundOnce() {
         return;
     this->mLandSoundPlayed = 1;
     if (this->mIsMetal) {
-        Sound::PlayBank0(0xa1, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_METAL_LAND, mCamSpacePos);
         return;
     }
     if (this->mIsMega) {
-        Sound::PlayBank0(0xd2, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_BIG_LAND, mCamSpacePos);
         return;
     }
-    Sound::PlayBank0(this->mGroundSoundType + 0x40, mCamSpacePos);
+    Sound::PlayBank0(this->mGroundSoundType + NCS_SE_PT_LAND_NOCODE, mCamSpacePos);
 }
 
 /* The states of Super Mario 64's spline animation. The ends of a path
@@ -4396,7 +4469,7 @@ void daPly_c::JumboStarCutsceneFlying() {
     splinePos.z = 0;
     switch (mStateWork) {
     case 0:
-        this->SetAnim(0xc1, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_ED_FLY, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         mRootMotionMode = 0;
         AnimSplineInit();
         mModelOffsetY = -0x20000;
@@ -4461,10 +4534,10 @@ int daPly_c::JumboStarCutsceneTakingOff() {
         }
         switch (r5) {
         case 0x77:
-            Sound::PlayCharVoice(mCharacter, 2, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JUMP_M0, mCamSpacePos);
             break;
         case 0x97:
-            Sound::PlayCharVoice(mCharacter, 4, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JUMP_B0, mCamSpacePos);
             break;
         }
         mAttachOffsetY -= 0x21000;
@@ -4491,14 +4564,14 @@ void daPly_c::JumboStarCutsceneFalling() {
     this->mHorzSpeed = 0;
     this->mVertAccel = -0x2000;
     if (mIsAirborne == 0){
-        this->SetAnim(0x55, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         this->mStateWork += 1;
     }
   } else {
     if (this->FinishedAnim()){
         KuppaScript::StartEndingCutscene();
         AdvanceCutsceneStep();
-        this->SetAnim(0xc0, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_ED_FLY_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mRootMotionMode = 3;
         mSkipGroundUpdate = 1;
         mIsBodyClsnEnabled = 0;
@@ -4517,7 +4590,7 @@ void daPly_c::AdvanceCutsceneStep() {
 }
 
 /* The per-tick handler for the ending flight,
- * dispatching on a phase counter at 0x6e6 to one of three ov002 workers.
+ * dispatching on a phase counter to one of three workers.
  *
  * THE FALLTHROUGH IS DELIBERATE. Phase 1 runs its worker and, when that
  * returns non-zero, falls into phase 2's -- so the frame that finishes phase 1
@@ -4528,10 +4601,6 @@ void daPly_c::AdvanceCutsceneStep() {
  * workers are the N64 decomp's jumbo_star_cutscene_falling, _taking_off and
  * _flying, and AdvanceCutsceneStep is its advance_cutscene_step. Their
  * bodies match statement for statement, in fixed point.
- *
- * This file carried the placeholder name func_ov002_020c3d1c until the symbol
- * was moved here from ov007, where it had been sitting on an unrelated 0x50
- * function that ov007 calls from 46 places. See the commit and daPly_c.h.
  */
 int daPly_c::St_EndingFly_Main() {
     switch (mStatePhase) {
@@ -4553,7 +4622,7 @@ int daPly_c::St_EndingFly_Init() {
     mIsControlDisabled = 1;
     mStatePhase = 0;
     mStateWork = mStatePhase;
-    this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     return 1;
 }
 
@@ -4565,7 +4634,7 @@ int daPly_c::St_OpeningWakeUp_Main() {
     switch (mStateStep) {
     case 0:
         if (this->FinishedAnim()) {
-            this->SetAnim(0xb4, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_Y_OP_SIT_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mStateStep += 1;
         }
         break;
@@ -4573,7 +4642,7 @@ int daPly_c::St_OpeningWakeUp_Main() {
         break;
     case 2:
         if (this->FinishedAnim()) {
-            this->SetAnim(0xb5, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_Y_OP_STAND_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mStateStep += 1;
         }
         break;
@@ -4588,20 +4657,22 @@ void daPly_c::StartWalk() {
     this->ChangeState(St_Walk);
 }
 
+/* The opening Lakitu (daC_Jugem_c) calls it at its frame 50: plays op_wait. */
 int daPly_c::StartOpeningWait() {
-    this->SetAnim(0xb3, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 2;
     return 2;
 }
 
 int daPly_c::St_OpeningWakeUp_Init() {
     mSleepStage = 0;
-    this->SetAnim(0xb2, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_OP_GO, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     return 1;
 }
 
 extern "C" {
+/* The opening Lakitu calls it at its frame 90: wakes the player (Yoshi's wake-up effect). */
 void Player_WakeUpForOpening(daPly_c *player) {
     player->mStatePhase = 1;
     (player)->PlayYoshiWakeUpEffect();
@@ -4626,7 +4697,7 @@ int daPly_c::St_Respawn_Main() {
             }
         } else {
             if (mIsAirborne == 0) {
-                this->SetAnim(0x55, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 mStateStep += 1;
             }
         }
@@ -4634,7 +4705,7 @@ int daPly_c::St_Respawn_Main() {
     }
     case 1:
         if (this->FinishedAnim() != 0) {
-            this->SetAnim(0x47, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mStateStep += 1;
         }
         break;
@@ -4672,7 +4743,7 @@ int daPly_c::St_Respawn_Init() {
     if (mPlayerNo == gLocalPlayerId) {
         gCamera->ResetCamera();
     }
-    this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     mPeakY = mPos.y;
     mHorzSpeed = 0;
@@ -4872,7 +4943,7 @@ int daPly_c::TryStartLevelEntryEvent() {
         return 0;
     }
 
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     StartEvent(r4val & 0xff);
     return 0;
 }
@@ -4882,7 +4953,7 @@ int daPly_c::TryStartLevelEntryEvent() {
  * clear bit 3 on gCamera+0x154; and restore music layer 1 if this state
  * had overridden it.
  *
- * mTalkActor is the actor being talked to; +0xb0 through it is dActor_c's
+ * mTalkActor is the actor being talked to; the bit lives in its dActor_c
  * mFlags. The field is typed fBase_c * (StartTalk's argument type), so the
  * bit is cleared through a cast, the same way daPly_c::St_Talk_Main reaches it.
  */
@@ -4947,12 +5018,12 @@ int daPly_c::St_Talk_Main() {
     }
 
     switch (mStateStep) {
-    case 0:
+    case PLAYER_TALK_STEP_TURN:
         if (mStateWork != 0)
             TurnTowardStateTarget();
         break;
-    case 1:
-        if (!this->IsAnim(0x64)) {
+    case PLAYER_TALK_STEP_OPEN_MESSAGE:
+        if (!this->IsAnim(PLAYER_ANIM_CRAWL_START)) {
             if (!TurnTowardStateTarget())
                 break;
         }
@@ -4981,27 +5052,27 @@ int daPly_c::St_Talk_Main() {
             break;
         switch (mStateArg & 3) {
         case 0:
-            mStateStep = 4;
+            mStateStep = PLAYER_TALK_STEP_END;
             break;
         case 1:
-            mStateStep = 3;
+            mStateStep = PLAYER_TALK_STEP_HELD_BY_ACTOR;
             break;
         case 2:
-            mStateStep = 8;
+            mStateStep = PLAYER_TALK_STEP_FADE_MUSIC;
             break;
         }
         break;
-    case 8:
+    case PLAYER_TALK_STEP_FADE_MUSIC:
         if (daDoor_c::FadeOutKuppaMsgBgm() != 0)
-            mStateStep = 4;
+            mStateStep = PLAYER_TALK_STEP_END;
         break;
-    case 4:
-    case 5:
+    case PLAYER_TALK_STEP_END:
+    case PLAYER_TALK_STEP_END_DELAYED:
         if (ApproachLinear2(mHeadRot[0], 0, 0x200) != 0) {
-            if (mStateStep != 5)
-                mStateStep = 6;
+            if (mStateStep != PLAYER_TALK_STEP_END_DELAYED)
+                mStateStep = PLAYER_TALK_STEP_RELEASE;
             else
-                mStateStep = 7;
+                mStateStep = PLAYER_TALK_STEP_RELEASE_DELAYED;
             mStateWork = 0;
             mPrevAngle.y = mAngle.y;
             if (Coop_TalkLocal(this)) {
@@ -5012,17 +5083,17 @@ int daPly_c::St_Talk_Main() {
             mHeadRotMode = 4;
         }
         break;
-    case 7:
+    case PLAYER_TALK_STEP_RELEASE_DELAYED:
         if (mStateWaitTimer != 0)
             break;
     case 6:
         if (Coop_CamWait())
             break; /* sm64ds-coop: in a session the local camera must not time the talker */
         if (mIsOpeningBigDoor != 0) {
-            mNoCtrlKind = 0x13;
+            mNoCtrlKind = PLAYER_NOCTRL_WAIT_FOR_BIG_DOOR;
             this->ChangeState(St_NoControl);
-            mStateStep = 0x13;
-        } else if (this->IsAnim(0x64)) {
+            mStateStep = PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR;
+        } else if (this->IsAnim(PLAYER_ANIM_CRAWL_START)) {
             this->ChangeState(St_Crawl);
         } else {
             this->ChangeState(St_Walk);
@@ -5037,7 +5108,7 @@ int daPly_c::St_Talk_Main() {
 int daPly_c::St_Talk_Init() {
     mIsControlDisabled = 1;
     DisableInteraction();
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mAngleYSpeed = 0;
     mHorzSpeed = 0;
     mNoCtrlKind = 0;
@@ -5066,7 +5137,7 @@ int daPly_c::ShowMessage2(fBase_c &actor_, unsigned int msg, const Vector3 *pos,
 
     if (IsState(St_Talk)) {
         u8 sub = mStateStep;
-        if (!(sub == 0 || sub == 3))
+        if (!(sub == PLAYER_TALK_STEP_TURN || sub == PLAYER_TALK_STEP_HELD_BY_ACTOR))
             return 0;
     } else {
         r7 = 0;
@@ -5079,8 +5150,10 @@ int daPly_c::ShowMessage2(fBase_c &actor_, unsigned int msg, const Vector3 *pos,
 
         if (IsState(St_NoControl)) {
             u8 v = mNoCtrlKind;
-            if (!(v == 0 || v == 1 || v == 3 || v == 2 || v == 0xd)) {
-                if (v != 8)
+            if (!(v == PLAYER_NOCTRL_STAR_EXIT || v == PLAYER_NOCTRL_STAR_STAY ||
+                  v == PLAYER_NOCTRL_KEY_EXIT || v == PLAYER_NOCTRL_COLLECT ||
+                  v == PLAYER_NOCTRL_MEGA_GROW)) {
+                if (v != PLAYER_NOCTRL_CHANGE_CAP)
                     r7 = 1;
             }
         }
@@ -5138,7 +5211,7 @@ extern daPly_c::State St_Talk;
 
 int daPly_c::HasFinishedTalking() {
 
-    if (this->IsState(St_Talk) && mStateStep == 3) {
+    if (this->IsState(St_Talk) && mStateStep == PLAYER_TALK_STEP_HELD_BY_ACTOR) {
         mStateStep = 4;
         return 1;
     }
@@ -5149,9 +5222,11 @@ extern "C" {
 extern daPly_c::State St_Talk;
 }
 
+/* Before a race (daRNk_c, daPgRcer_c): a player held in St_Talk waits `delay` frames, then
+ * leaves. */
 int daPly_c::ReleaseFromTalk(unsigned short x) {
 
-    if (this->IsState(St_Talk) && mStateStep == 3) {
+    if (this->IsState(St_Talk) && mStateStep == PLAYER_TALK_STEP_HELD_BY_ACTOR) {
         mStateWaitTimer = x;
         mStateStep = 5;
         return 1;
@@ -5175,7 +5250,7 @@ int daPly_c::StartTalk(fBase_c &actor_, bool b_) {
     if (b_ && gCoopBossHold)
         return 0; /* (the boss asks again next frame) */
     if (IsState(St_Talk)) {
-        if (actor == mTalkActor && mStateStep == 0)
+        if (actor == mTalkActor && mStateStep == PLAYER_TALK_STEP_TURN)
             return 1;
         return 0;
     }
@@ -5190,7 +5265,7 @@ int daPly_c::StartTalk(fBase_c &actor_, bool b_) {
         if (((gControllerInputs[Coop_InputSlot(this, gActivePlayerSlot)].pressed) & 3) &&
             ((IsState(St_Walk) && mHorzSpeed < 0x8000) ||
              IsState(St_OnWall) || IsState(daPly_c::ST_WAIT))) {
-            mStateStep = 0;
+            mStateStep = PLAYER_TALK_STEP_TURN;
             ChangeState(St_Talk);
             mTalkActor = actor;
             return 1;
@@ -5201,7 +5276,7 @@ int daPly_c::StartTalk(fBase_c &actor_, bool b_) {
             return 0;
         }
 
-        mStateStep = 0;
+        mStateStep = PLAYER_TALK_STEP_TURN;
         ChangeState(St_Talk);
         mTalkActor = actor;
         return 1;
@@ -5215,13 +5290,14 @@ int daPly_c::StartTalk(fBase_c &actor_, bool b_) {
 int daPly_c::SetTalkLookTarget(Vector3 *st) {
     if (!this->IsState(St_Talk))
         return 0;
-    if (this->mStateStep != 0)
+    if (this->mStateStep != PLAYER_TALK_STEP_TURN)
         return 0;
     this->mStateTarget = *st;
     this->mStateWork = 1;
     return 1;
 }
 
+/* The cancel check St_Walk, ST_WAIT, St_HoldLight and St_OnWall call first; empty in retail. */
 int daPly_c::TryUnusedCancel() {
     return 0;
 }
@@ -5235,11 +5311,11 @@ int daPly_c::GetTalkState() {
     if (!this->IsState(St_Talk))
         return -1;
     unsigned char v = mStateStep;
-    if (v == 0)
+    if (v == PLAYER_TALK_STEP_TURN)
         return 0;
-    if (v == 3)
+    if (v == PLAYER_TALK_STEP_HELD_BY_ACTOR)
         return 2;
-    if (v == 5 || v == 7)
+    if (v == PLAYER_TALK_STEP_END_DELAYED || v == PLAYER_TALK_STEP_RELEASE_DELAYED)
         return 3;
     return 1;
 }
@@ -5249,7 +5325,7 @@ int daPly_c::St_StuckInGround_Main() {
     switch (mStateWork) {
     case 0:
         if (this->FinishedAnim()) {
-            this->SetAnim(sStuckInGroundWaitAnims[mStateStep], 0x40000000, 0x1000, 0);
+            this->SetAnim(sStuckInGroundWaitAnims[mStateStep], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             mStateWork++;
             return 1;
         }
@@ -5259,14 +5335,14 @@ int daPly_c::St_StuckInGround_Main() {
             if ((gControllerInputs[gActivePlayerSlot].pressed & 2) == 0)
                 break;
         }
-        this->SetAnim(sStuckInGroundEndAnims[mStateStep], 0x40000000, 0x1000, 0);
+        this->SetAnim(sStuckInGroundEndAnims[mStateStep], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mStateWork++;
         break;
     case 2: {
         dExtAnmModel_c *anim = mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)];
         if (anim->WillHitFrame(sStuckInGroundPopOutFrames[mStateStep])) {
             SpawnStuckInGroundParticles();
-            Sound::PlayBank0(0xb4, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_OUT_OF_GROUND, mCamSpacePos);
         }
     }
         if (this->FinishedAnim()) {
@@ -5306,8 +5382,8 @@ int daPly_c::St_StuckInGround_Init() {
     DisableInteraction();
     ReleaseHeldActor();
     unsigned char idx = mStateStep;
-    this->SetAnim(sStuckInGroundStartAnims[idx], 0x40000000, 0x1000, 0);
-    Sound::PlayBank0(mGroundSoundType + 0x80, mCamSpacePos);
+    this->SetAnim(sStuckInGroundStartAnims[idx], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    Sound::PlayBank0(mGroundSoundType + NCS_SE_PT_SINK_NOCODE, mCamSpacePos);
     SpawnStuckInGroundParticles();
     mSpeed.y = 0;
     mHorzSpeed = 0;
@@ -5351,9 +5427,9 @@ int daPly_c::St_BowserEarthquake_Main() {
 
 int daPly_c::St_BowserEarthquake_Init() {
     if (mStateStep == 0) {
-        this->SetAnim(0x12, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SDOWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     } else {
-        this->SetAnim(0x47, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         mStateTimer = 48;
     }
     return 1;
@@ -5411,7 +5487,7 @@ int daPly_c::St_DeadPit_Main() {
         break;
     case 3: {
         ApplyFloorPathPush(0);
-        u32 snd = Sound::PlayLong(mLoopingSoundHandle, 0, 0x10a, mCamSpacePos, 0);
+        u32 snd = Sound::PlayLong(mLoopingSoundHandle, 0, NCS_SE_PL_SANDSINK, mCamSpacePos, 0);
         int *p = &mSinkDepth;
         mLoopingSoundHandle = snd;
         *p += 0x5000;
@@ -5423,7 +5499,7 @@ int daPly_c::St_DeadPit_Main() {
                 *p += 0x2000;
                 if (mStateArg == 0) {
                     if (mSinkDepth >= 0x64) {
-                        Sound::PlayCharVoice(mCharacter, 0x25, mCamSpacePos);
+                        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_ARIJIGOKU, mCamSpacePos);
                         mStateArg = 1;
                     }
                 }
@@ -5507,31 +5583,31 @@ int daPly_c::St_DeadPit_Init() {
             mSkipGroundUpdate = 1;
             break;
         case 2:
-            this->SetAnim(7, 0x40000000, 0x1000, t);
+            this->SetAnim(PLAYER_ANIM_FALL_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
             mSpeed.y = 0xa000;
             mHorzSpeed >>= 1;
             mIsAirborne = 1;
             mLandSoundPlayed = 0;
-            Sound::PlayCharVoice(mCharacter, 0xb, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DOWN, mCamSpacePos);
             break;
         case 3:
-            this->SetAnim(0x82, 0x40000000, 0x1000, t);
+            this->SetAnim(PLAYER_ANIM_FALL_SAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
             mSpeed.y = 0;
             mHorzSpeed = 0;
             mStateArg = 0;
             break;
         case 4:
-            this->SetAnim(2, 0x40000000, 0x1000, t);
+            this->SetAnim(PLAYER_ANIM_E_DOWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
             mStateTimer = 100;
             mSpeed.y = 0;
             mHorzSpeed = 0;
-            Sound::PlayCharVoice(mCharacter, 0xb, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DOWN, mCamSpacePos);
             break;
         case 5:
-            this->SetAnim(6, 0x40000000, 0x1000, t);
+            this->SetAnim(PLAYER_ANIM_GAS_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
             mSpeed.y = 0;
             mHorzSpeed = 0;
-            Sound::PlayCharVoice(mCharacter, 0xb, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DOWN, mCamSpacePos);
             break;
         case 6:
             mStateTimer = 60;
@@ -5540,20 +5616,20 @@ int daPly_c::St_DeadPit_Init() {
             mVertAccel = t;
             break;
         case 7:
-            this->SetAnim(0x84, 0x40000000, 0x1000, t);
+            this->SetAnim(PLAYER_ANIM_DROWN_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
             mVertAccel = 0;
             mTerminalVelocity = -0x1800;
             mSpeed.y = 0;
             mHorzSpeed = 0;
-            Sound::PlayCharVoice(mCharacter, 0x34, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DROWN, mCamSpacePos);
             break;
         case 8:
-            this->SetAnim(0x83, 0x40000000, 0x1000, t);
+            this->SetAnim(PLAYER_ANIM_SWIM_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
             mVertAccel = 0;
             mTerminalVelocity = -0x1800;
             break;
         case 9:
-            Sound::PlayCharVoice(mCharacter, 0x36, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_UZUSHIO, mCamSpacePos);
             break;
         }
     }
@@ -5644,8 +5720,8 @@ int daPly_c::St_DeadHit_Main() {
             t = mStateStep & 0xf0;
             if (t == 0 || t == 0x10)
                 DropStar();
-            Sound::PlayBank0(mGroundSoundType + 0x50, mCamSpacePos);
-            Sound::PlayCharVoice(mCharacter, 0x11, mCamSpacePos);
+            Sound::PlayBank0(mGroundSoundType + NCS_SE_PT_BOUND_NOCODE, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_FALL_BUT, mCamSpacePos);
             mStateArg = 1;
         }
         ApproachLinear(mHorzSpeed, 0, 0x1800);
@@ -5661,8 +5737,8 @@ int daPly_c::St_DeadHit_Main() {
         if (mIsAirborne != 0) break;
         if (mStateArg == 0) break;
         if (mHorzSpeed != 0) break;
-        this->SetAnim(sDeadHitDieAnims[mStateStep & 1], 0x40000000, 0x1000, 0);
-        Sound::PlayCharVoice(mCharacter, 0xb, mCamSpacePos);
+        this->SetAnim(sDeadHitDieAnims[mStateStep & 1], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DOWN, mCamSpacePos);
         mStateWork = 2;
         break;
     case 2:
@@ -5686,13 +5762,15 @@ int daPly_c::St_DeadHit_Init() {
     DisableInteraction();
     mIsBodyClsnEnabled = 0;
     int idx = mStateStep & 1;
-    this->SetAnim(sDeadHitFallAnims[idx], 0x40000000, 0x1000, 0);
+    this->SetAnim(sDeadHitFallAnims[idx], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateArg = 0;
     mStateWork = 0;
     gCamera->StartRollShake();
     return 1;
 }
 
+/* Casts a vertical line at (x, z) from fromY to toY. Gives the hit height and actor; returns 1
+ * or 2 when that actor carries one of two collision flags. */
 int daPly_c::CastVerticalLine(int p1, int p2, int *outptr) {
     mLineClsnActor = 0;
     *outptr = (int)0x80000000;
@@ -5796,6 +5874,8 @@ int daPly_c::TryEnterSquishState() {
     return 1;
 }
 
+/* Height of the ceiling above the player in whole units (a line from 30 below to 170 above),
+ * -64 when there is none. */
 int daPly_c::GetCeilingHeight(int y) {
     Vector3 v1;
     Vector3 v2;
@@ -5877,7 +5957,7 @@ int daPly_c::St_Squish_Main() {
                     break;
                 if (mStatePhase != 2)
                     break;
-                Sound::PlayCharVoice(mCharacter, 7, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_H, mCamSpacePos);
                 mScale.y = 0x100;
                 mStateStep = 2;
                 mStateArg = 1;
@@ -5888,7 +5968,7 @@ int daPly_c::St_Squish_Main() {
                 {
                     dActor_c *a = mAttachedActor;
                     if (a != 0) {
-                        if (IsActorID(a, 0xa4) || IsActorID(a, 0xa5))
+                        if (IsActorID(a, daPly_ACTOR_BATAN) || IsActorID(a, daPly_ACTOR_BATANKING))
                             /* daBtn_c::unk_407: daBtn_c.h is not included here (it would
                                renumber this file's compiler-generated names). */
                             *((u8 *)a + 0x407) = 1;
@@ -5953,6 +6033,7 @@ int daPly_c::St_Squish_Main() {
     return 1;
 }
 
+/* St_Squish: snaps back to the ground, or falls when there is none. */
 int daPly_c::CheckSquishGround() {
 
     if (mStateWork == 1) {
@@ -5975,7 +6056,7 @@ int daPly_c::CheckSquishGround() {
 
 int daPly_c::St_Squish_Init() {
     ReleaseHeldActor();
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mStateWork = 0;
     mStatePhase = 0;
     mHorzSpeed = 0;
@@ -5988,6 +6069,8 @@ int daPly_c::St_Squish_Init() {
     return 1;
 }
 
+/* A boss lands on the player (King Bob-omb, King Whomp, Goomboss): damage, a voice and 30
+ * frames squished. */
 int daPly_c::CrushFromAbove(unsigned int arg_) {
     u32 arg = arg_;
 
@@ -6004,7 +6087,7 @@ int daPly_c::CrushFromAbove(unsigned int arg_) {
             flag = 0;
     }
 
-    Sound::PlayCharVoice(mCharacter, 7, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_H, mCamSpacePos);
     this->ChangeState(St_Squish);
     mScale.y = 0x100;
     mStateStep = 4;
@@ -6116,8 +6199,8 @@ int daPly_c::St_Teleport_Init() {
     mStateWork = 0;
     mStateStep = 0;
     mHorzSpeed = 0;
-    this->SetAnim(0x47, 0, 0x1000, 0);
-    Sound::PlayBank0(0x19, mCamSpacePos);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    Sound::PlayBank0(NCS_SE_PT_WARP, mCamSpacePos);
     return 1;
 }
 
@@ -6194,23 +6277,27 @@ int daPly_c::St_LevelEnter_Main() {
     return 1;
 }
 
+/* Level-enter step 6, after key_get: the voice and the key flag at their frames, then the wait
+ * anim. */
 void daPly_c::UpdateLevelEnterShowKey() {
     int id;
 
     id = this->GetBodyModelID(this->param1 & 0xff, 0);
     if (mModels.mBodyModels[id]->WillHitFrame(0x58))
-        Sound::PlayCharVoice(mCharacter, 0x35, mCamSpacePos);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_RETURN, mCamSpacePos);
 
     id = this->GetBodyModelID(this->param1 & 0xff, 0);
     if (mModels.mBodyModels[id]->WillHitFrame(0x75))
         gLevelClearScreenActive = 1;
 
     if (this->FinishedAnim()) {
-        this->SetAnim(0x47, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         mStateWork = 2;
     }
 }
 
+/* Level-enter step 5: once mStateTimer runs out, launches the player at the speed of his
+ * entrance kind. */
 void daPly_c::LaunchLevelEnter() {
     if (mStateTimer != 0) {
         this->mSpeed.y = 0;
@@ -6252,6 +6339,7 @@ extern "C" {
 extern daPly_c::State St_Fly;
 }
 
+/* Level-enter step 3 (flying in): when the anim ends, the entry event or St_Fly. */
 void daPly_c::UpdateLevelEnterFlyIn() {
 
     if (this->FinishedAnim() == 0)
@@ -6290,6 +6378,7 @@ void daPly_c::FinishLevelEnter() {
 }
 
 extern "C" {
+/* Level-enter step 4: finds the water surface above the player, then finishes the entry. */
 void Player_LevelEnterFindWater(daPly_c *player) {
     dBgCh_Gnd rg;
     Vector3 v;
@@ -6314,8 +6403,8 @@ void Player_LevelEnterFindWater(daPly_c *player) {
 }
 
 /* Level-enter step 1 (mStateWork index 1 of the table St_LevelEnter_Main dispatches): once
- * grounded it plays the landing voices at their anim frames (anim 0x10 at 0x52, 0x85 at 0x20,
- * 0xa5 at 0x23) and, when the anim ends, either spawns the key actor 0x11a for entrance steps
+ * grounded it plays the landing voices at their anim frames (RETURN_DOWN at frame 0x52,
+ * RETURN_STAR at 0x20, RETURN_NOCAP at 0x23) and, when the anim ends, either spawns the key actor 0x11a for entrance steps
  * 0x10/0x12 (work 6) or hands over to step 2, FinishLevelEnter. */
 void daPly_c::UpdateLevelEnterLanding() {
     typedef unsigned char u8;
@@ -6327,30 +6416,30 @@ void daPly_c::UpdateLevelEnterLanding() {
     if (mIsAirborne != 0)
         return;
 
-    if (this->IsAnim(0x10)) {
+    if (this->IsAnim(PLAYER_ANIM_RETURN_DOWN)) {
         id = this->GetBodyModelID(param1 & 0xff, 0);
         if (mModels.mBodyModels[id]->WillHitFrame(0x52)) {
-            Sound::PlayCharVoice(mCharacter, 0x27, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_MAMMAMIA, mCamSpacePos);
         }
     }
 
-    if (this->IsAnim(0x85)) {
+    if (this->IsAnim(PLAYER_ANIM_RETURN_STAR)) {
         id = this->GetBodyModelID(param1 & 0xff, 0);
         if (mModels.mBodyModels[id]->WillHitFrame(0x20)) {
-            Sound::PlayCharVoice(mCharacter, 0x35, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_RETURN, mCamSpacePos);
         }
     }
 
-    if (this->IsAnim(0xa5)) {
+    if (this->IsAnim(PLAYER_ANIM_RETURN_NOCAP)) {
         id = this->GetBodyModelID(param1 & 0xff, 0);
         if (mModels.mBodyModels[id]->WillHitFrame(0x23)) {
-            Sound::PlayCharVoice(mCharacter, 0x37, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_RET_NOCAP, mCamSpacePos);
         }
     }
 
     id = this->GetBodyModelID(param1 & 0xff, 0);
     if (mModels.mBodyModels[id]->WillHitFrame(0x8e)) {
-        if (this->IsAnim(0xa5)) {
+        if (this->IsAnim(PLAYER_ANIM_RETURN_NOCAP)) {
             gLevelClearScreenActive = 1;
         }
     }
@@ -6362,9 +6451,9 @@ void daPly_c::UpdateLevelEnterLanding() {
         u8 st = mStateStep;
         if (st == 0x10 || st == 0x12) {
             void *actor;
-            this->SetAnim(0x94, 0x40000000, 0x1000, 0);
-            actor = Spawn(0x11a, mKeyModelId, mPos, &mAngle, this->mAreaId, -1);
-            if (param1 == 2) {
+            this->SetAnim(PLAYER_ANIM_KEY_GET, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            actor = Spawn(daPly_ACTOR_OBJ_KEY, mKeyModelId, mPos, &mAngle, this->mAreaId, -1);
+            if (param1 == PLAYER_CHAR_WARIO) {
                 ((daObjKey_c *)actor)->SetCollectAnim(4);
             } else {
                 ((daObjKey_c *)actor)->SetCollectAnim(1);
@@ -6374,13 +6463,13 @@ void daPly_c::UpdateLevelEnterLanding() {
         }
     }
 
-    if (this->IsAnim(0x85)) {
+    if (this->IsAnim(PLAYER_ANIM_RETURN_STAR)) {
         gLevelClearScreenActive = 1;
     }
 
     if (IsVsMode() ||
         ((gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) && !IsCastleFallCutsceneRunning()))
-        this->SetAnim(0x47, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
 
     mStateWork = 2;
 }
@@ -6393,11 +6482,11 @@ void daPly_c::UpdateLevelEnterLanding() {
 void daPly_c::UpdateLevelEnterFall() {
     extern void PlayBank3SoundAtPosition(unsigned int id, const Vector3 *);
     extern u8 gPrevReturnState;
-    if (this->IsAnim(0x56))
+    if (this->IsAnim(PLAYER_ANIM_ROLL))
     {
         int model = this->GetBodyModelID(param1 & 0xff, 0);
         if (mModels.mBodyModels[model]->WillHitFrame(0)) {
-            Sound::PlayBank0(6, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_ROLL, mCamSpacePos);
         }
     }
 
@@ -6413,11 +6502,11 @@ void daPly_c::UpdateLevelEnterFall() {
         {
         case 3:
         case 10:
-            this->SetAnim(0x51, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_2JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             break;
         case 4:
             this->mHorzSpeed = 0;
-            this->SetAnim(0x55, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             break;
         case 6:
         case 7:
@@ -6426,7 +6515,7 @@ void daPly_c::UpdateLevelEnterFall() {
             this->mHorzSpeed >>= 2;
             this->mSpeed.y = -(this->mSpeed.y >> 2);
             mStateArg = 0;
-            this->SetAnim(0x13, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_BKDWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             break;
         case 5:
         case 8:
@@ -6441,11 +6530,11 @@ void daPly_c::UpdateLevelEnterFall() {
         case 17:
         case 18:
             this->mHorzSpeed = 0;
-            this->SetAnim(0x52, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             break;
         }
         if (gPrevReturnState == 2) {
-            Sound::PlayCharVoice(mCharacter, 0x24, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_OUT, mCamSpacePos);
         }
     }
     else
@@ -6466,13 +6555,13 @@ int daPly_c::St_LevelEnter_Init() {
 
     u32 anim = sLevelEnterAnims[mStateStep];
     if (SaveData::HasPlayerLostCap() != 0) {
-        if (anim == 0x85) anim = 0xa5;
+        if (anim == PLAYER_ANIM_RETURN_STAR) anim = PLAYER_ANIM_RETURN_NOCAP;
     }
-    this->SetAnim(anim, 0, 0x1000, 0);
+    this->SetAnim(anim, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
 
     u8 st = mStateStep;
     if (st != 3 && st != 0xa && st != 0) {
-        mModels.mBodyModels[this->GetBodyModelID((u8)param1, 0)]->SetFlags(0x40000000);
+        mModels.mBodyModels[this->GetBodyModelID((u8)param1, 0)]->SetFlags(PLAYER_ANIM_FLAG_ONCE);
         if (mStateStep == 2) {
             dExtFrameCtrl_c *p =
                 &(dExtFrameCtrl_c &)*mModels.mBodyModels[this->GetBodyModelID((u8)param1, 0)];
@@ -6565,9 +6654,9 @@ int daPly_c::St_LevelEnter_Init() {
         break;
     }
     case 2:
-        if (param1 != 0) {
+        if (param1 != PLAYER_CHAR_MARIO) {
             mStateStep = 0xa;
-            this->SetAnim(sLevelEnterAnims[mStateStep], 0, 0x1000, 0);
+            this->SetAnim(sLevelEnterAnims[mStateStep], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         } else {
             this->InitWingFeathers(0);
             mStateWork = 3;
@@ -6612,7 +6701,7 @@ int daPly_c::TryLoadReturnedKeyModel() {
         if (mKeyModelId >= 0) {
             LoadKeyModels(mKeyModelId);
             mLoadedResourceFlags |= 0x10;
-            this->SetAnim(0x53, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             return 1;
         }
     }
@@ -6663,11 +6752,15 @@ int daPly_c::IsStateEnteringLevel() {
     return this->IsState(St_DebugFly);
 }
 
+/* A no-control player landing in water: the splash, the underwater flag and the no-control
+ * camera. */
 int daPly_c::TryNoControlSplash() {
     unsigned char v;
-    if (this->IsState(St_NoControl) && mStateStep == 0) {
+    if (this->IsState(St_NoControl) && mStateStep == PLAYER_NOCTRL_STEP_LAND) {
         v = mNoCtrlKind;
-        if (v == 0 || v == 1 || v == 0x11 || (unsigned char)(v + 0xfe) <= 1) {
+        /* (u8)(v - 2) <= 1: PLAYER_NOCTRL_COLLECT or PLAYER_NOCTRL_KEY_EXIT. */
+        if (v == PLAYER_NOCTRL_STAR_EXIT || v == PLAYER_NOCTRL_STAR_STAY ||
+            v == PLAYER_NOCTRL_WHITE_DOOR_STAR || (unsigned char)(v + 0xfe) <= 1) {
             if (mStateArg == 0) {
                 SpawnWaterSplash();
                 this->mVertAccel = 0;
@@ -6676,51 +6769,51 @@ int daPly_c::TryNoControlSplash() {
                 StartNoControlCamera();
                 return 1;
             }
-        } else if (v == 8) {
+        } else if (v == PLAYER_NOCTRL_CHANGE_CAP) {
             SpawnWaterSplash();
             this->mVertAccel = 0;
             mIsUnderwater = 1;
-            this->SetAnim(0x6b, 0x40000000, 0x1000, 0);
-            mStateStep = 9;
+            this->SetAnim(PLAYER_ANIM_PUTON_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            mStateStep = PLAYER_NOCTRL_STEP_CHANGE_CAP;
         }
     }
     return 0;
 }
 
-/* Picks the camera for a no-control kind: StartDanceCutscene(-1) for kinds 0, 1 and 0x11,
- * StartDanceCutscene(5) for kind 3, otherwise dCamera_c::SetNoControlState. Also starts
+/* Picks the camera for a no-control kind: StartDanceCutscene(-1) for the star dances and the
+ * white-door star, StartDanceCutscene(5) for KEY_EXIT, otherwise dCamera_c::SetNoControlState. Also starts
  * anim 0x19 (0xac underwater), zeroes the vertical speed and skips the ground update.
  * Called from TryNoControlSplash, UpdateDoorReward and WaitForNoControlLanding. */
 void daPly_c::StartNoControlCamera() {
     extern dCamera_c *gCamera;
     u8 s = mNoCtrlKind;
     dCamera_c *g = gCamera;
-    if (s == 0 || s == 1 || s == 0x11) {
+    if (s == PLAYER_NOCTRL_STAR_EXIT || s == PLAYER_NOCTRL_STAR_STAY || s == PLAYER_NOCTRL_WHITE_DOOR_STAR) {
         g->StartDanceCutscene(mPlayerNo, -1);
-    } else if (s == 3) {
+    } else if (s == PLAYER_NOCTRL_KEY_EXIT) {
         g->StartDanceCutscene(mPlayerNo, 5);
     } else {
         g->SetNoControlState(mPlayerNo);
     }
     if (mIsUnderwater != 0) {
-        this->SetAnim(0xac, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SWIM_STAR_GET, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         this->mVertAccel = 0;
     } else {
-        this->SetAnim(0x19, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_STAR_GET, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     }
     {
         u8 t = mNoCtrlKind;
-        if (t == 0 || t == 3) {
-            mStateStep = 1;
+        if (t == PLAYER_NOCTRL_STAR_EXIT || t == PLAYER_NOCTRL_KEY_EXIT) {
+            mStateStep = PLAYER_NOCTRL_STEP_STAR_EXIT;
         } else {
-            mStateStep = 2;
+            mStateStep = PLAYER_NOCTRL_STEP_COLLECT_END;
         }
     }
     this->mSpeed.y = 0;
     this->mVertAccel = this->mSpeed.y;
     mSkipGroundUpdate = 1;
     mIsBodyClsnEnabled = 0;
-    Sound::PlayCharVoice(mCharacter, 0x1c, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JOY, mCamSpacePos);
     if (mStatePhase != 0) return;
     Coop_SysSe(0x2d); /* sm64ds-coop: Sound_PlayBank2_2D, ours only */
 }
@@ -6732,14 +6825,14 @@ int daPly_c::St_NoControl_Cleanup() {
     mScale.x = v;
     mScale.y = v;
     mScale.z = v;
-    if (mNoCtrlKind == 0x11)
+    if (mNoCtrlKind == PLAYER_NOCTRL_WHITE_DOOR_STAR)
         KuppaScript::End();
     return 1;
 }
 
 int daPly_c::St_NoControl_Main() {
     u8 mode = mNoCtrlKind;
-    if (mode == 0 || mode == 1 || (mode == 0x11 && mStateStep != 0x18)) {
+    if (mode == PLAYER_NOCTRL_STAR_EXIT || mode == PLAYER_NOCTRL_STAR_STAY || (mode == PLAYER_NOCTRL_WHITE_DOOR_STAR && mStateStep != PLAYER_NOCTRL_STEP_DOOR_REWARD)) {
         if (KuppaScript::IsDanceRotateCutsceneRunning() == 0) {
             mAngle.y = GetAngleToCamera(mPlayerNo);
             mPrevAngle.y = mAngle.y;
@@ -6747,84 +6840,84 @@ int daPly_c::St_NoControl_Main() {
     }
 
     switch (mStateStep) {
-    case 0:
+    case PLAYER_NOCTRL_STEP_LAND:
         WaitForNoControlLanding();
         break;
-    case 1:
+    case PLAYER_NOCTRL_STEP_STAR_EXIT:
         if (UpdateStarExit() != 0)
             return 1;
         break;
-    case 2:
-    case 9:
+    case PLAYER_NOCTRL_STEP_COLLECT_END:
+    case PLAYER_NOCTRL_STEP_CHANGE_CAP:
         UpdateCollectEnd();
         break;
-    case 10:
+    case PLAYER_NOCTRL_STEP_FIRST_CAP_EVENT:
         UpdateFirstCapEvent();
         break;
-    case 20:
+    case PLAYER_NOCTRL_STEP_OPEN_MESSAGE:
         OpenNoControlMessage();
         return 1;
-    case 21:
+    case PLAYER_NOCTRL_STEP_WAIT_MESSAGE:
         if (WaitNoControlMessage() != 0)
             return 1;
         break;
-    case 3:
-    case 6:
+    case PLAYER_NOCTRL_STEP_STAND_AFTER_LANDING:
+    case PLAYER_NOCTRL_STEP_STAND:
         if (mStateWaitTimer == 0)
             mHorzSpeed = 0;
-        if (mNoCtrlKind == 6 && mIsUnderwater != 0) {
+        if (mNoCtrlKind == PLAYER_NOCTRL_WARP && mIsUnderwater != 0) {
             mVertAccel = 0;
             mSpeed.y = 0;
         } else {
             FloatToWaterSurface();
         }
-        if (mNoCtrlKind == 0 || mNoCtrlKind == 3)
+        if (mNoCtrlKind == PLAYER_NOCTRL_STAR_EXIT || mNoCtrlKind == PLAYER_NOCTRL_KEY_EXIT)
             return 1;
         break;
-    case 4:
-    case 5:
+    case PLAYER_NOCTRL_STEP_HEAD_TURN:
+    case PLAYER_NOCTRL_STEP_HEAD_TURN_END:
         if (UpdateNoControlHeadTurn() != 0)
             return 1;
         break;
-    case 7:
-    case 8:
+    case PLAYER_NOCTRL_STEP_ENTER_DOOR_PUSH:
+    case PLAYER_NOCTRL_STEP_ENTER_DOOR_PULL:
         UpdateEnterDoor();
         break;
-    case 11:
+    case PLAYER_NOCTRL_STEP_BOO_CAGE_RISE:
         UpdateBooCageRise();
         break;
-    case 12:
+    case PLAYER_NOCTRL_STEP_BOO_CAGE_SHRINK:
         UpdateBooCageShrink();
         break;
-    case 13:
+    case PLAYER_NOCTRL_STEP_BOO_CAGE_FALL:
         UpdateBooCageFall();
         break;
-    case 14:
+    case PLAYER_NOCTRL_STEP_WAIT_BEFORE_WALK:
         UpdateWaitBeforeWalk();
         break;
-    case 15:
+    case PLAYER_NOCTRL_STEP_WALK_INTO_STAR_DOOR:
         UpdateWalkIntoStarDoor();
         break;
-    case 16:
+    case PLAYER_NOCTRL_STEP_UNLOCK_KEY_DOOR:
         UpdateUnlockKeyDoor();
         break;
-    case 17:
+    case PLAYER_NOCTRL_STEP_MEGA_GROW:
         UpdateMegaGrow();
         break;
-    case 18:
+    case PLAYER_NOCTRL_STEP_UNLOCK_STAR_DOOR:
         UpdateUnlockStarDoor();
         break;
-    case 19:
+    case PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR:
         if (mIsOpeningBigDoor == 0)
             this->ChangeState(St_Walk);
         break;
-    case 22:
+    case PLAYER_NOCTRL_STEP_PUT_CAP_ON_LAND:
         if (mIsAirborne == 0) {
-            this->SetAnim(0x98, 0x40000000, 0x1000, 0);
-            mStateStep = 0x17;
+            this->SetAnim(PLAYER_ANIM_PUTON_T_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            mStateStep = PLAYER_NOCTRL_STEP_PUT_CAP_ON;
         }
         break;
-    case 23: {
+    case PLAYER_NOCTRL_STEP_PUT_CAP_ON: {
         int id = this->GetBodyModelID(param1 & 0xff, 0);
         if (mModels.mBodyModels[id]->WillHitFrame(0x1c))
             mHasNoCap = 0;
@@ -6832,14 +6925,14 @@ int daPly_c::St_NoControl_Main() {
             this->ChangeState(St_Walk);
         break;
     }
-    case 24:
+    case PLAYER_NOCTRL_STEP_DOOR_REWARD:
         UpdateDoorReward();
         break;
-    case 25:
+    case PLAYER_NOCTRL_STEP_FIRST_CHANGE:
         if (UpdateFirstChange() != 0)
             return 1;
         break;
-    case 26:
+    case PLAYER_NOCTRL_STEP_HEAD_TRACK:
         if (UpdateHeadTrackTarget() != 0)
             return 1;
         break;
@@ -6867,6 +6960,8 @@ unsigned char daPly_c::UpdateHeadTrackTarget() {
     return 0;
 }
 
+/* PLAYER_NOCTRL_STEP_FIRST_CHANGE: the first_change anim takes the cap off and puts it back
+ * on, then the character's message opens. */
 int daPly_c::UpdateFirstChange() {
     extern int gNextActorUpdateMask;
     u32 s8;
@@ -6916,8 +7011,7 @@ int daPly_c::UpdateFirstChange() {
     return 0;
 }
 
-/* UpdateDoorReward @ 0x020c8714 (ov002, size 0x268)
- * daPly_c cap-power ending update: while active, ducks the music, damps the
+/* St_NoControl step DOOR_REWARD: while active, ducks the music, damps the
  * forward speed (or launches on variant 1), and streams the sparkle trail;
  * when the anim finishes either spawns the cap-return actor with the level
  * fanfare (mode 0x10) or spawns the star and hands the player to it.
@@ -6930,11 +7024,11 @@ int daPly_c::UpdateDoorReward() {
             if (mIsAirborne == 0) {
                 this->mHorzSpeed = 0;
                 this->mSpeed.y = 0;
-                this->SetAnim(0x51, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_2JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 mStateArg = 1;
             }
         } else if (mStateTimer == 1) {
-            this->SetAnim(0x56, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             this->mHorzSpeed = 0x1a000;
             this->mSpeed.y = 0x38000;
             mIsAirborne = 1;
@@ -6944,22 +7038,22 @@ int daPly_c::UpdateDoorReward() {
         v.y = mPos.y + 0x3c000;
         mParticle1 = Coop_PtclNew(mParticle1, 0x27, v.x, v.y, v.z, 0, 0);
     } else if (this->FinishedAnim() != 0) {
-        if (mNoCtrlKind == 0x10) {
-            mStateStep = 0x19;
-            this->SetAnim(0x99, 0x40000000, 0x1000, 0);
+        if (mNoCtrlKind == PLAYER_NOCTRL_CHARACTER_INTRO) {
+            mStateStep = PLAYER_NOCTRL_STEP_FIRST_CHANGE;
+            this->SetAnim(PLAYER_ANIM_FIRST_CHANGE, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             mTalkActor = 0;
-            if (this->param1 <= 1) {
-                mTalkActor = Spawn(0x10d, (this->param1 << 8) | 0xf, mPos, 0, this->mAreaId, -1);
+            if (this->param1 <= PLAYER_CHAR_LUIGI) {
+                mTalkActor = Spawn(daPly_ACTOR_OBJ_MARIO_CAP, (this->param1 << 8) | 0xf, mPos, 0, this->mAreaId, -1);
             }
             switch (this->param1) {
-            case 0:
-                Sound::PlayBank0(0xd9, mCamSpacePos);
+            case PLAYER_CHAR_MARIO:
+                Sound::PlayBank0(NCS_SE_PT_DEBUT_MARIO, mCamSpacePos);
                 break;
-            case 1:
-                Sound::PlayBank0(0xda, mCamSpacePos);
+            case PLAYER_CHAR_LUIGI:
+                Sound::PlayBank0(NCS_SE_PT_DEBUT_LUIGI, mCamSpacePos);
                 break;
-            case 2:
-                Sound::PlayBank0(0xdb, mCamSpacePos);
+            case PLAYER_CHAR_WARIO:
+                Sound::PlayBank0(NCS_SE_PT_DEBUT_WARIO, mCamSpacePos);
                 break;
             }
         } else {
@@ -6967,7 +7061,7 @@ int daPly_c::UpdateDoorReward() {
             this->mSpeed.y = 0;
             mAttachOffsetY = 0x187;
             StartNoControlCamera();
-            st = (daStar_c *)Spawn(0xb2, 0x6f, mPos, &mAngle, this->mAreaId, -1);
+            st = (daStar_c *)Spawn(daPly_ACTOR_STAR, 0x6f, mPos, &mAngle, this->mAreaId, -1);
             if (st != 0)
                 st->CollectNoPose(this);
         }
@@ -6992,7 +7086,7 @@ int daPly_c::UpdateUnlockKeyDoor() {
             PlayBank3SoundAtPosition(0x42, &mCamSpacePos);
         } else if (this->FinishedAnim()) {
             FinishDoorSequence();
-            this->SetAnim(0x47, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mRootMotionMode = 0;
         }
     }
@@ -7005,7 +7099,7 @@ int daPly_c::UpdateUnlockKeyDoor() {
 int daPly_c::UpdateWalkIntoStarDoor() {
     int spd = this->mHorzSpeed >> 3;
     if (spd < 0x400) spd = 0x400;
-    this->SetAnim(0x48, 0, spd, 0);
+    this->SetAnim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, spd, 0);
     this->mPrevAngle.y = Vec3_HorzAngle(&mPos, &mStateTarget);
     this->mAngle.y = this->mPrevAngle.y;
     if (VEC_Distance(&mPos, &mStateTarget) < 0xa000) {
@@ -7026,7 +7120,7 @@ int daPly_c::UpdateWalkIntoStarDoor() {
 int daPly_c::UpdateWaitBeforeWalk() {
     if (mStateTimer == 0) {
         this->mHorzSpeed = 0xa000;
-        mStateStep = 0xf;
+        mStateStep = PLAYER_NOCTRL_STEP_WALK_INTO_STAR_DOOR;
     }
     return 0;
 }
@@ -7075,7 +7169,7 @@ int daPly_c::UpdateEnterDoor() {
             mIsOpeningBigDoor = 1;
         FinishDoorSequence();
         mRootMotionMode = 0;
-        this->SetAnim(0x47, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     return 0;
 }
@@ -7150,7 +7244,7 @@ int daPly_c::UpdateBooCageFall() {
     }
     if (mIsAirborne == 0) {
         EnterBigBoosHaunt();
-        mStateStep = 6;
+        mStateStep = PLAYER_NOCTRL_STEP_STAND;
     }
     return 0;
 }
@@ -7169,11 +7263,11 @@ int daPly_c::UpdateBooCageShrink() {
         if (this->mStateArg == 0) {
             this->mStateArg = 1;
         } else {
-            this->SetAnim(0x43, 0x40000000, 0x1000, 0);
-            this->mStateStep = 0xd;
+            this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->mStateStep = PLAYER_NOCTRL_STEP_BOO_CAGE_FALL;
             this->mVertAccel = -0x4000;
             mAngle.x = 0x4000;
-            Sound::PlayBank0(0x1a, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_KAGO, mCamSpacePos);
         }
     }
     return 0;
@@ -7191,22 +7285,24 @@ int daPly_c::UpdateBooCageRise() {
     ApproachLinear(this->mPos.z, this->mStateTarget.z, 0x8000);
     if (Math_Function_0203b14c(&mPos.y, (this->mGroundY) + 0x190000, 0x200, 0x64000, 0x10000) ==
         0) {
-        this->mStateStep = 0xc;
-        this->SetAnim(0x56, 0, 0x1000, 0);
+        this->mStateStep = PLAYER_NOCTRL_STEP_BOO_CAGE_SHRINK;
+        this->SetAnim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         this->mStateArg = 0;
     }
-    if (this->IsAnim(0x56) != 0) {
+    if (this->IsAnim(PLAYER_ANIM_ROLL) != 0) {
         mid = this->GetBodyModelID((param1) & 0xff, 0);
         if (mModels.mBodyModels[mid]->WillHitFrame(0) != 0) {
-            Sound::PlayBank0(6, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_ROLL, mCamSpacePos);
         }
     }
     return 0;
 }
 
+/* PLAYER_NOCTRL_STEP_HEAD_TURN(_END): turns the head with mAngleYSpeed; HEAD_TURN_END ends in
+ * St_Walk. */
 int daPly_c::UpdateNoControlHeadTurn() {
 
-    if (mStateStep == 4) {
+    if (mStateStep == PLAYER_NOCTRL_STEP_HEAD_TURN) {
         ApproachLinear2(mAngleYSpeed, 0x1000, 0x400);
     } else {
         if (ApproachLinear2(mAngleYSpeed, 0x4000, 0x100)) {
@@ -7242,11 +7338,13 @@ int daPly_c::WaitNoControlMessage() {
 int daPly_c::OpenNoControlMessage() {
     if (mStateTimer == 0) {
         Message::OpenMessage((short)mAttachOffsetY);
-        mStateStep = 0x15;
+        mStateStep = PLAYER_NOCTRL_STEP_WAIT_MESSAGE;
     }
     return 0;
 }
 
+/* PLAYER_NOCTRL_STEP_FIRST_CAP_EVENT: starts event 6 once the cap change is over, then swims
+ * or walks. */
 int daPly_c::UpdateFirstCapEvent() {
 
     if (!IsChangingCap()) {
@@ -7262,6 +7360,8 @@ int daPly_c::UpdateFirstCapEvent() {
     return 0;
 }
 
+/* PLAYER_NOCTRL_STEP_COLLECT_END and CHANGE_CAP: opens the message at frame 0x20, or
+ * swims/walks when the anim ends. */
 int daPly_c::UpdateCollectEnd() {
     extern int gNextActorUpdateMask;
     extern dCamera_c *gCamera;
@@ -7280,7 +7380,7 @@ int daPly_c::UpdateCollectEnd() {
 
     if (flag != 0) {
         mStateTimer = 20;
-        mStateStep = 0x14;
+        mStateStep = PLAYER_NOCTRL_STEP_OPEN_MESSAGE;
         this->mSpeed.y = 0;
         mFlags |= 0x800000;
         gNextActorUpdateMask |= 0x800000;
@@ -7288,12 +7388,12 @@ int daPly_c::UpdateCollectEnd() {
     }
 
     if (this->FinishedAnim()) {
-        if (mStateStep == 9) {
+        if (mStateStep == PLAYER_NOCTRL_STEP_CHANGE_CAP) {
             if (!IsVsMode()) {
                 if ((gSaveBlock.file.flags2 & 0x10000000) == 0 &&
-                    SaveData::IsCharacterUnlocked(0) == 0 && mHatCharacter == 0 &&
-                    mPrevCharacter == 3) {
-                    mStateStep = 0xa;
+                    SaveData::IsCharacterUnlocked(PLAYER_CHAR_MARIO) == 0 && mHatCharacter == PLAYER_CHAR_MARIO &&
+                    mPrevCharacter == PLAYER_CHAR_YOSHI) {
+                    mStateStep = PLAYER_NOCTRL_STEP_FIRST_CAP_EVENT;
                     mStatePhase = 0;
                     gCamera->SetLookTargetState(mPlayerNo, 0);
                     return 0;
@@ -7308,6 +7408,8 @@ int daPly_c::UpdateCollectEnd() {
     return 0;
 }
 
+/* PLAYER_NOCTRL_STEP_STAR_EXIT: 60 frames after the dance, leaves the level (STAR_EXIT) or
+ * goes back to the castle (KEY_EXIT). */
 int daPly_c::UpdateStarExit() {
     extern s8 gReturnSublevel;
     unsigned short st;
@@ -7376,16 +7478,17 @@ int daPly_c::WaitForNoControlLanding() {
         if (st == 0 || st == 1 || st == 0x11 || (u8)(st + 0xfe) <= 1) {
             StartNoControlCamera();
         } else if (st == 8) {
-            this->SetAnim(0x6b, 0x40000000, 0x1000, 0);
-            mStateStep = 9;
+            this->SetAnim(PLAYER_ANIM_PUTON_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            mStateStep = PLAYER_NOCTRL_STEP_CHANGE_CAP;
         } else {
-            this->SetAnim(0x47, 0, 0x1000, 0);
-            mStateStep = 3;
+            this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            mStateStep = PLAYER_NOCTRL_STEP_STAND_AFTER_LANDING;
         }
     }
     return 0;
 }
 
+/* Underwater: the idle vertical speed, kept 80 below the water surface. */
 void daPly_c::FloatToWaterSurface() {
     int r2;
     if (mIsUnderwater == 0)
@@ -7416,7 +7519,7 @@ int daPly_c::St_NoControl_Init() {
  * accept that step while mIsOpeningBigDoor is set, and St_NoControl_Main returns to the walk
  * state once the flag clears. FinishDoorSequence parks at the same step. */
 void daPly_c::StartWaitForBigDoor() {
-    mStateStep = 19;
+    mStateStep = PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR;
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
 }
@@ -7425,29 +7528,33 @@ void daPly_c::StartWaitForBigDoor() {
  * 0x1a and stands the player still in anim 0x47 so UpdateHeadTrackTarget can follow
  * mStateTarget. */
 void daPly_c::StartHeadTrackTarget() {
-    mStateStep = 0x1a;
+    mStateStep = PLAYER_NOCTRL_STEP_HEAD_TRACK;
     mAngleYSpeed = 0;
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
 }
 
+/* Starts PLAYER_NOCTRL_WHITE_DOOR_STAR: wait anim, a voice, then
+ * PLAYER_NOCTRL_STEP_DOOR_REWARD. */
 void daPly_c::StartWhiteDoorReward() {
     mHasNoCap = 0;
-    mStateStep = 0x18;
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    mStateStep = PLAYER_NOCTRL_STEP_DOOR_REWARD;
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mStateTimer = 2;
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
     mStateArg = 0;
-    Sound::PlayCharVoice(mCharacter, 4, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JUMP_B0, mCamSpacePos);
 }
 
+/* Starts PLAYER_NOCTRL_CHARACTER_INTRO (daDoor_c): wait anim, camera focus, then
+ * PLAYER_NOCTRL_STEP_DOOR_REWARD. */
 void daPly_c::StartCharacterIntro() {
     extern dCamera_c *gCamera;
     mHasNoCap = 0;
-    mStateStep = 0x18;
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    mStateStep = PLAYER_NOCTRL_STEP_DOOR_REWARD;
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mStateTimer = 2;
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
@@ -7462,24 +7569,24 @@ void daPly_c::StartCharacterIntro() {
 void daPly_c::StartPutOnCap() {
     this->mHasNoCap = 1;
     if (this->mIsAirborne) {
-        this->mStateStep = 0x16;
-        this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+        this->mStateStep = PLAYER_NOCTRL_STEP_PUT_CAP_ON_LAND;
+        this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     } else {
-        this->mStateStep = 0x17;
-        this->SetAnim(0x98, 0x40000000, 0x1000, 0);
+        this->mStateStep = PLAYER_NOCTRL_STEP_PUT_CAP_ON;
+        this->SetAnim(PLAYER_ANIM_PUTON_T_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     }
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
-    Sound::PlayCharVoice(this->mCharacter, 0x29, this->mCamSpacePos);
+    Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_GET_CAP, this->mCamSpacePos);
 }
 
 /* NoControl kind 0xe init (TryTalkToDoor, daDoor_c's St_UnlockingWithStar): step 0x12, anim
  * 0x92, spawns actor 0xb2 (daStar_c) at the player and stands still; UpdateUnlockStarDoor runs
  * from there. */
 void daPly_c::StartUnlockStarDoor() {
-    this->mStateStep = 0x12;
-    this->SetAnim(0x92, 0x40000000, 0x1000, 0);
-    dActor_c::Spawn(0xb2, 0xffff, this->mPos, &this->mAngle, this->mAreaId, -1);
+    this->mStateStep = PLAYER_NOCTRL_STEP_UNLOCK_STAR_DOOR;
+    this->SetAnim(PLAYER_ANIM_STAR_OPEN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    dActor_c::Spawn(daPly_ACTOR_STAR, 0xffff, this->mPos, &this->mAngle, this->mAreaId, -1);
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
 }
@@ -7489,8 +7596,8 @@ void daPly_c::StartUnlockStarDoor() {
 void daPly_c::StartMegaGrow() {
     Vector3 v;
 
-    mStateStep = 0x11;
-    this->SetAnim(0x9a, 0x40000000, 0x1000, 0);
+    mStateStep = PLAYER_NOCTRL_STEP_MEGA_GROW;
+    this->SetAnim(PLAYER_ANIM_SCALE_UP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
 
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
@@ -7514,15 +7621,15 @@ void daPly_c::StartUnlockKeyDoor() {
     this->mVertAccel = 0;
     this->mHorzSpeed = 0;
     this->mSpeed.y = 0;
-    mStateStep = 0x10;
-    this->SetAnim(0x93, 0x40000000, 0x1000, 0);
+    mStateStep = PLAYER_NOCTRL_STEP_UNLOCK_KEY_DOOR;
+    this->SetAnim(PLAYER_ANIM_KEY_OPEN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
 }
 
 /* NoControl kind 0xc init and the tail of StartEnterStarDoor: step 0xe, anim 0x47, mStateTimer
  * 20, standing still; UpdateWaitBeforeWalk starts the walk when the timer runs out. */
 void daPly_c::StartWaitBeforeWalk() {
-    mStateStep=0xe;
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    mStateStep = PLAYER_NOCTRL_STEP_WAIT_BEFORE_WALK;
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mStateTimer = 20;
     this->mHorzSpeed=0;
     this->mSpeed.y = 0;
@@ -7540,13 +7647,13 @@ void daPly_c::StartEnterStarDoor() {
 /* NoControl kind 9 init (JumpIntoBooCage): step 0xb with body collision off; airborne it plays
  * anim 0x56 and sound 6, otherwise anim 0x4f and PlayJumpSound. */
 void daPly_c::StartBooCageJump() {
-    this->mStateStep = 0xb;
+    this->mStateStep = PLAYER_NOCTRL_STEP_BOO_CAGE_RISE;
     this->mIsBodyClsnEnabled = 0;
     if (this->mIsAirborne) {
-        this->SetAnim(0x56, 0, 0x1000, 0);
-        Sound::PlayBank0(6, this->mCamSpacePos);
+        this->SetAnim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        Sound::PlayBank0(NCS_SE_PT_ROLL, this->mCamSpacePos);
     } else {
-        this->SetAnim(0x4f, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_2JMP1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         this->PlayJumpSound(0);
     }
     this->mVertAccel = 0;
@@ -7554,11 +7661,12 @@ void daPly_c::StartBooCageJump() {
     this->mSpeed.y = 0;
 }
 
+/* Starts PLAYER_NOCTRL_CHANGE_CAP (daObjMarioCap_c): lands first when airborne. */
 void daPly_c::StartChangeCap() {
     if(mIsAirborne!=0){
-        this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     }
-    mStateStep=0;
+    mStateStep = PLAYER_NOCTRL_STEP_LAND;
     this->mHorzSpeed=0;
     this->mSpeed.y = 0;
 }
@@ -7567,7 +7675,7 @@ void daPly_c::StartChangeCap() {
  * door anim sEnterDoorAnims[side] and moves to step 7 + side, UpdateEnterDoor, with root
  * motion on and ground update and body collision off. */
 void daPly_c::StartEnterDoor() {
-    this->SetAnim(sEnterDoorAnims[mStateStep], 0x40000000, 0x1000, 0);
+    this->SetAnim(sEnterDoorAnims[mStateStep], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     this->mStateStep += 7;
     mRootMotionMode = 1;
     mSkipGroundUpdate = 1;
@@ -7577,9 +7685,11 @@ void daPly_c::StartEnterDoor() {
     this->mSpeed.y = 0;
 }
 
+/* Starts PLAYER_NOCTRL_WARP (daChScene_c): no ground update, no body collision; hidden in two
+ * sublevels. */
 void daPly_c::StartWarp() {
     mStateWaitTimer = 3;
-    mStateStep = 6;
+    mStateStep = PLAYER_NOCTRL_STEP_STAND;
     mSkipGroundUpdate = 1;
     mIsBodyClsnEnabled = 0;
     if (this->mSpeed.y >= 0x14000)
@@ -7588,10 +7698,12 @@ void daPly_c::StartWarp() {
         mOpacity = 0;
 }
 
+/* Starts PLAYER_NOCTRL_WATCH_EVENT (daDossy_c, daIwante_c): wait anim and a fast head turn
+ * toward the event. */
 void daPly_c::StartWatchEvent() {
-    mStateStep=4;
+    mStateStep = PLAYER_NOCTRL_STEP_HEAD_TURN;
     mAngleYSpeed=0x4000;
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     this->mHorzSpeed=0;
     this->mSpeed.y = 0;
 }
@@ -7601,17 +7713,19 @@ void daPly_c::StartWatchEvent() {
  * starting anim 0x54 first if airborne or riding a shell. */
 void daPly_c::StartNoControlFacingCamera() {
     if (mIsAirborne != 0 || IsRidingShell(this)) {
-        this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     }
     this->mAngle.y = GetAngleToCamera(mPlayerNo);
     this->mPrevAngle.y = this->mAngle.y;
-    mStateStep = 0;
+    mStateStep = PLAYER_NOCTRL_STEP_LAND;
     mStateArg = 0;
     this->mHorzSpeed = 0;
 }
 
 // leftover: member form DIFFs
 extern "C" {
+/* Starts the collect kinds (stars and keys): ends metal, vanish, mega and fire, then faces the
+ * camera. */
 void Player_StartCollect(daPly_c *player) {
     player->EndMetal();
     player->EndVanish();
@@ -7633,6 +7747,8 @@ void daPly_c::DisableInteraction() {
     mdCcAcPos_c.flags |= 4u;
 }
 
+/* Whether the player is in St_NoControl of kind `h` (a PlayerNoControlKind) and in one of that
+ * kind's waiting steps. */
 int daPly_c::IsInNoControlKind(unsigned char h) {
     if (!IsState(St_NoControl))
         return 0;
@@ -7739,9 +7855,11 @@ void daPly_c::FinishDoorSequence() {
 
 /* Flags the player as opening a big door. */
 void daPly_c::OpenBigDoor() {
-    mIsOpeningBigDoor = 1; /* +0x70b */
+    mIsOpeningBigDoor = 1;
 }
 
+/* daWanwan_c (FACE_CAMERA: back to St_Walk) and daDossy_c (WATCH_EVENT:
+ * PLAYER_NOCTRL_STEP_HEAD_TURN_END). */
 int daPly_c::EndWatchEvent(unsigned char a) {
     if (IsState(St_NoControl)) {
         if (a == 4) {
@@ -7798,7 +7916,7 @@ int daPly_c::JumpIntoBooCage(Vector3 &v_) {
         if (mSpeed.y < 0)
             return 0;
     }
-    if (!this->SetNoControlState(9, -1, 0))
+    if (!this->SetNoControlState(PLAYER_NOCTRL_BOO_CAGE, -1, 0))
         return 0;
     mStateTarget = *v;
     mAngle.y = Vec3_HorzAngle(v, &mPos) + 0x8000;
@@ -7809,7 +7927,7 @@ int daPly_c::TryTalkToDoor(unsigned char a) {
     if (this->IsState(St_Walk) || this->IsState(ST_WAIT) ||
         this->IsState(St_OnWall)) {
         mStateArg = a;
-        this->SetNoControlState(0xe, -1, 0);
+        this->SetNoControlState(PLAYER_NOCTRL_UNLOCK_STAR_DOOR, -1, 0);
         return 1;
     }
     return 0;
@@ -7822,14 +7940,13 @@ int daPly_c::IsOpeningDoorWithStar() {
 int daPly_c::TryTalkToKeyDoor() {
     if (this->IsState(St_Walk) || this->IsState(ST_WAIT) ||
         this->IsState(St_OnWall)) {
-        this->SetNoControlState(0xb, -1, 0);
+        this->SetNoControlState(PLAYER_NOCTRL_UNLOCK_KEY_DOOR, -1, 0);
         return 1;
     }
     return 0;
 }
 
-/* daPly_c::IsUnlockingKeyDoor() @ 0x20ca488 (ov002) -- tail-call veneer to daPly_c::IsInNoControlKind(unsigned char) (0x20c9e5c) with r1=11.
- */
+/* Whether the player is in St_NoControl unlocking a key door. */
 int daPly_c::IsUnlockingKeyDoor() {
     return this->IsInNoControlKind(11);
 }
@@ -7841,7 +7958,7 @@ int daPly_c::IsUnlockingKeyDoor() {
 
 int daPly_c::TryEnterStarDoor(Vector3 &pos_, short kind) {
     if (IsState(St_Walk) || IsState(daPly_c::ST_WAIT) || IsState(St_OnWall)) {
-        if (this->SetNoControlState(0xa, -1, 0)) {
+        if (this->SetNoControlState(PLAYER_NOCTRL_ENTER_STAR_DOOR, -1, 0)) {
             mStateAnchor = pos_;
             mAngleXSpeed = kind;
             mStateArg = 0;
@@ -7856,7 +7973,7 @@ int daPly_c::TryEnterStarDoor(Vector3 &pos_, short kind) {
 }
 
 // daPly_c::CanEnterDoor(unsigned char door)
-// The +0x48 vcall on the held actor is dActor_c::OnYoshiTryEat (slot 18), and
+// The virtual call on the held actor is dActor_c::OnYoshiTryEat (slot 18), and
 // it must be spelled as a real C++ virtual call: the C function-pointer cast
 // perturbs callee-saved homing rank to this=r4/door=r5, while virtual dispatch
 // keeps the natural reverse-arg homing (door=r4, this=r5) the ROM has. See
@@ -7880,14 +7997,14 @@ int daPly_c::CanEnterDoor(unsigned char door) {
             return 0;
         }
         mStateStep = door;
-        if (this->SetNoControlState(7, -1, 1) != 0)
+        if (this->SetNoControlState(PLAYER_NOCTRL_ENTER_DOOR, -1, 1) != 0)
             return 1;
     }
     return 0;
 }
 
 void daPly_c::PlayMammaMiaSound() {
-    Sound::PlayCharVoice(mCharacter, 0x27, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_MAMMAMIA, mCamSpacePos);
 }
 
 int daPly_c::TryExitWhiteDoorWithStar() {
@@ -7895,15 +8012,17 @@ int daPly_c::TryExitWhiteDoorWithStar() {
         if (mStateStep != 0x13 || mIsOpeningBigDoor == 0)
             return 0;
     }
-    return this->SetNoControlState(0x11, -1, 1) != 0;
+    return this->SetNoControlState(PLAYER_NOCTRL_WHITE_DOOR_STAR, -1, 1) != 0;
 }
 
+/* daDoor_c: SetNoControlState(PLAYER_NOCTRL_CHARACTER_INTRO) unless the player already waits
+ * at the big door. */
 int daPly_c::TryStartCharacterIntro() {
     if (this->IsState(St_NoControl)) {
         if (this->mStateStep != 0x13 || this->mIsOpeningBigDoor == 0)
             return 0;
     }
-    return this->SetNoControlState(0x10, -1, 1) != 0;
+    return this->SetNoControlState(PLAYER_NOCTRL_CHARACTER_INTRO, -1, 1) != 0;
 }
 
 int daPly_c::St_DebugFly_Main() {
@@ -7950,6 +8069,7 @@ extern daPly_c::State St_CameraZoom;
 extern daPly_c::State St_Null;
 }
 
+/* For dMap_c: 1 in St_CameraZoom, 2 in St_Null, otherwise 0. */
 int daPly_c::GetCameraZoomState() {
     if (IsState(St_CameraZoom))
         return 1;
@@ -8057,13 +8177,8 @@ s32 daPly_c::St_Null_Main() {
  * `int (daPly_c::*)()` members, ChangeState calls mInit last on the state
  * being entered, and a handler returns 1 for success. A state called Null
  * whose Init does nothing but succeed is exactly eight bytes. ov002 reaches
- * this address by `kind:load ... module:overlay(2)` from 0x0210a17c, which
- * sits in the eight-byte-stride pointer-to-member run that holds those
+ * this function by a `kind:load` relocation from a word that sits in the eight-byte-stride pointer-to-member run that holds those
  * State objects.
- *
- * This file carried the placeholder name func_ov002_020cac30 until the symbol
- * was moved here from ov006, where it had been sitting on an unrelated 0x6c
- * function at the same shared address. See the commit and include/daPly_c.h.
  */
 int daPly_c::St_Null_Init() {
     return 1;
@@ -8075,6 +8190,8 @@ int daPly_c::St_CameraZoom_Cleanup() {
     return 1;
 }
 
+/* St_CameraZoom_Main: looking at the camera on the ending surface with enough stars loads the
+ * ending with a white fade. */
 int daPly_c::TryEnterEndingFromZoom() {
     short ang;
     short angle;
@@ -8148,7 +8265,7 @@ int daPly_c::St_CameraZoom_Init() {
     int pid = mPlayerNo;
     cam->ZoomIn(pid);
     cam->SetCameraZoomState(mPlayerNo);
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     data_0209f28c = 0;
     return 1;
 }
@@ -8208,7 +8325,7 @@ int daPly_c::St_Headstand_Main() {
     switch (st) {
     case 2:
         if (this->FinishedAnim()) {
-            this->SetAnim(0x1d, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_HANDSTAND_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mStateStep = 3;
         }
         break;
@@ -8216,7 +8333,7 @@ int daPly_c::St_Headstand_Main() {
         s16 val = gControllerInputs[gActivePlayerSlot].ny;
         u16 mag = gControllerInputs[gActivePlayerSlot].held;
         if (val > 0x200) {
-            this->SetAnim(0x1f, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_HANDSTAND_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             mStateStep = 4;
         }
         UpdateClimbTurn(mag);
@@ -8241,7 +8358,7 @@ int daPly_c::St_Headstand_Main() {
 
 int daPly_c::St_Headstand_Init() {
     extern dCamera_c *gCamera;
-    this->SetAnim(0x1e, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_HANDSTAND_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 2;
     mVertAccel = 0;
     mHorzSpeed = 0;
@@ -8252,16 +8369,16 @@ int daPly_c::St_Headstand_Init() {
 }
 
 int daPly_c::PlayClimbStepSound() {
-    int a = IsAnim(0x24);
+    int a = IsAnim(PLAYER_ANIM_TREE_CLIMB);
     if (a == 0) return a;
     dExtFrameCtrl_c &anim = *mModels.mBodyModels[GetBodyModelID(param1 & 0xff, 0)];
     if ((int)((unsigned int)(anim.currFrame << 4) >> 0x10) < 8) {
         unsigned char f = mStateArg;
         if (f != 0) return f;
-        if (mClimbClsn->flags & 0x1000000)
-            Sound::PlayBank0(0xd, mCamSpacePos);
+        if (mClimbClsn->flags & 0x1000000) /* a tree */
+            Sound::PlayBank0(NCS_SE_PT_TREE_UP, mCamSpacePos);
         else
-            Sound::PlayBank0(0xb0, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_POLE_UP, mCamSpacePos);
         mStateArg = 1;
         return 1;
     }
@@ -8273,9 +8390,9 @@ int daPly_c::PlayClimbSlideSound() {
     int v = mAngleYSpeed / 16;
     if (v >= 0x100)
         v = 0x100;
-    int code = 0x107;
-    if (mClimbClsn->flags & 0x1000000)
-        code = 0x105;
+    int code = NCS_SE_PL_POLEDOWN;
+    if (mClimbClsn->flags & 0x1000000) /* a tree */
+        code = NCS_SE_PL_TREE_DOWN;
     int r = Sound_KeepLoopingAtWithPitch(mLoopingSoundHandle, 0, code, 3, v, &mCamSpacePos, 0);
     mLoopingSoundHandle = r;
     return r;
@@ -8315,7 +8432,7 @@ int daPly_c::St_Climb_Cleanup() {
   return 1;
 }
 
-/* daPly_c::St_Climb_Main (ov002:0x020cb5bc, 0x778).
+/* St_Climb_Main.
  *
  * UpdateClimbTurn takes the pad-held halfword as an argument it never
  * reads (the matched St_Headstand_Main passes it too). Dropping it recolors the whole
@@ -8342,7 +8459,7 @@ int daPly_c::St_Climb_Main() {
         pos.y = p.y;
         pos.z = p.z;
     }
-    if (param1 == 2) {
+    if (param1 == PLAYER_CHAR_WARIO) {
         off.y = 0;
         off.x = 0;
         off.z = -0x10000;
@@ -8366,15 +8483,15 @@ int daPly_c::St_Climb_Main() {
     }
 
     switch (mStateStep) {
-    case 0:
+    case PLAYER_CLIMB_STEP_GRAB:
         ApproachAngle(&this->mAngleYSpeed, 0, 8, 0x2000, 0x200);
         if (FinishedAnim()) {
-            this->SetAnim(0x26, 0, 0x1000, 0);
-            mStateStep = 1;
+            this->SetAnim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            mStateStep = PLAYER_CLIMB_STEP_HOLD;
         }
         break;
 
-    case 1: {
+    case PLAYER_CLIMB_STEP_HOLD: {
         s16 v;
         u16 flagsE = gControllerInputs[gActivePlayerSlot].pressed;
         u16 flagsC = gControllerInputs[gActivePlayerSlot].held;
@@ -8415,7 +8532,7 @@ int daPly_c::St_Climb_Main() {
                         av = -av;
                     s32 fx = FX_MUL(mag, av);
                     AddClamped(&this->mSpeed.y, 0x800, fx);
-                    this->SetAnim(0x24, 0, 0x1000, 0);
+                    this->SetAnim(PLAYER_ANIM_TREE_CLIMB, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
                     s32 fx2 = FX_MUL(fx, 0x500);
                     if (fx2 >= 0x4000)
                         fx2 = 0x4000;
@@ -8448,8 +8565,8 @@ int daPly_c::St_Climb_Main() {
                         av = mAngleYSpeed;
                     mAngleYSpeed = av;
                 }
-                if (!IsAnim(0x25)) {
-                    this->SetAnim(0x25, 0, 0x1000, 0);
+                if (!IsAnim(PLAYER_ANIM_TREE_POSE)) {
+                    this->SetAnim(PLAYER_ANIM_TREE_POSE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
                 }
                 if (mAttachOffsetY < -0x64000) {
                     this->ChangeState(St_Fall);
@@ -8459,8 +8576,8 @@ int daPly_c::St_Climb_Main() {
                 mStateTimer = 30;
                 mSpeed.y = 0;
                 UpdateClimbTurn(flagsC);
-                if (!IsAnim(0x26)) {
-                    this->SetAnim(0x26, 0, 0x1000, 0);
+                if (!IsAnim(PLAYER_ANIM_TREE_WAIT)) {
+                    this->SetAnim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
                 }
             }
         }
@@ -8495,7 +8612,7 @@ int daPly_c::St_Climb_Main() {
             mAttachOffsetY = t2;
         }
     }
-    if (mJumpComboTimer != 0 || (mSpeed.y != 0 && mStateStep == 1)) {
+    if (mJumpComboTimer != 0 || (mSpeed.y != 0 && mStateStep == PLAYER_CLIMB_STEP_HOLD)) {
         SpawnClimbSlideParticle();
     }
     {
@@ -8527,15 +8644,15 @@ int daPly_c::St_Climb_Init() {
 
     if (mHorzSpeed <= 0xa000) {
         mAngleYSpeed = 0;
-        this->SetAnim(0x26, 0, 0x1000, 0);
-        mStateStep = 1;
+        this->SetAnim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        mStateStep = PLAYER_CLIMB_STEP_HOLD;
     } else {
         int val = mHorzSpeed / 16;
         mAngleYSpeed = (short)val;
         if (mAngleYSpeed >= 0x3000)
             mAngleYSpeed = 0x3000;
-        this->SetAnim(0x27, 0x40000000, 0x1000, 0);
-        mStateStep = 0;
+        this->SetAnim(PLAYER_ANIM_TREE_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        mStateStep = PLAYER_CLIMB_STEP_GRAB;
     }
 
     Vector3 &res = mClimbClsn->GetPos();
@@ -8547,7 +8664,7 @@ int daPly_c::St_Climb_Init() {
     mHorzSpeed = 0;
     mSpeed.y = 0;
 
-    Sound::PlayCharVoice(mCharacter, 0xd, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_HOLD_TREE, mCamSpacePos);
 
     mStateWork = 0;
     mWalkTimer = 3;
@@ -8569,6 +8686,7 @@ int daPly_c::St_Climb_Init() {
 
 #define LA(p) ((int)(p))
 
+/* Two players on one climb collider push each other's mAttachOffsetY apart. */
 int daPly_c::PushApartClimbingPlayers() {
     daPly_c *o;
     int amt;
@@ -8612,6 +8730,7 @@ int daPly_c::PushApartClimbingPlayers() {
 
 #undef LA
 
+/* While mWalkTimer still runs: St_Fall. */
 int daPly_c::TryFallOffClimb() {
     if (mWalkTimer == 0)
         return 0;
@@ -8712,7 +8831,7 @@ int daPly_c::St_Shell_Main() {
         if (res->GetClsnID() != -1) {
             dActor_c *a = dActor_c::FindWithID(res->GetClsnID());
             if (a) {
-                if (IsActorID(a, 0x14) || IsActorID(a, 0x15)) {
+                if (IsActorID(a, daPly_ACTOR_HATENA_BLOCK) || IsActorID(a, daPly_ACTOR_ITEM_BLOCK)) {
                     ((BgChEvt *)&mMeshClsn)->NotifyCeilingHitFromUnderneath(this);
                     flag = 0;
                 }
@@ -8803,13 +8922,14 @@ int daPly_c::St_Shell_Main() {
         }
     }
 
-    if (this->FinishedAnim() && this->IsAnim(0x35)) {
-        this->SetAnim(0x34, 0, 0x1000, 0);
+    if (this->FinishedAnim() && this->IsAnim(PLAYER_ANIM_RIDE_START)) {
+        this->SetAnim(PLAYER_ANIM_RIDE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     AdvanceAnims();
     return 1;
 }
 
+/* St_Shell_Main: spine and head lean from the turn and the speed; the model rides 70 higher. */
 void daPly_c::UpdateShellLean(int angle) {
     s16 v, w;
     int delta;
@@ -8836,7 +8956,7 @@ void daPly_c::UpdateShellLean(int angle) {
 
 int daPly_c::St_Shell_Init() {
     ReleaseHeldActor();
-    this->SetAnim(0x35, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_RIDE_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     StartStateMusic(0x33);
     return 1;
@@ -8881,7 +9001,7 @@ int daPly_c::St_HurtWater_Main() {
 int daPly_c::St_HurtWater_Init() {
     extern dCamera_c *gCamera;
     unsigned a = sHurtWaterAnims[mStateStep & 1];
-    this->SetAnim(a, 0x40000000, 0x1000, 0);
+    this->SetAnim(a, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateWork = 0;
     mStateArg = 0;
     mVertAccel = 0;
@@ -8944,7 +9064,7 @@ int daPly_c::St_MetalWaterWater_Main() {
             mTerminalVelocity = -0x4b000;
         }
         if (mIsAirborne == 0) {
-            Sound::PlayBank0(0xa9, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_METAL_LAND_W, mCamSpacePos);
             Vector3 pos = mPos;
             if (mIsMega != 0) {
                 pos.y += 0x19000;
@@ -8958,9 +9078,9 @@ int daPly_c::St_MetalWaterWater_Main() {
             } else {
                 mHorzSpeed = 0;
                 if (mStateStep != 0)
-                    this->SetAnim(0x52, 0x40000000, 0x1000, 0);
+                    this->SetAnim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 else
-                    this->SetAnim(0x55, 0x40000000, 0x1000, 0);
+                    this->SetAnim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 mStateWork = 1;
             }
         }
@@ -8981,11 +9101,11 @@ int daPly_c::St_MetalWaterWater_Init() {
     mLandSoundPlayed = 0;
     if (mStateStep == 0) {
         SetVertSpeedByCharFactor(0x20000);
-        this->SetAnim(0x53, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     } else {
-        this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     }
-    Sound::PlayBank0(0xa8, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_METAL_JUMP_W, mCamSpacePos);
     mStateWork = 0;
     return 1;
 }
@@ -9024,26 +9144,26 @@ int daPly_c::St_MetalWaterGround_Main() {
     mAngle.y = mPrevAngle.y;
     if(mIsMega != 0){
         if(mHorzSpeed == 0){
-            this->SetAnim(0xa0, 0, 0x1000, 0);
-        }else if(this->IsAnim(0xa0) != 0){
-            this->SetAnim(0x9f, 0x40000000, 0x1000, 0);
-        }else if(this->IsAnim(0x9f) != 0){
+            this->SetAnim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        }else if(this->IsAnim(PLAYER_ANIM_SU_WAIT) != 0){
+            this->SetAnim(PLAYER_ANIM_SU_WALK_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        }else if(this->IsAnim(PLAYER_ANIM_SU_WALK_START) != 0){
             if(this->FinishedAnim() != 0){
-                this->SetAnim(0x9e, 0, gControllerInputs[gActivePlayerSlot].mag * 2, 0);
+                this->SetAnim(PLAYER_ANIM_SU_WALK, PLAYER_ANIM_FLAG_LOOP, gControllerInputs[gActivePlayerSlot].mag * 2, 0);
             }
-        }else if(this->IsAnim(0x9f) == 0){
+        }else if(this->IsAnim(PLAYER_ANIM_SU_WALK_START) == 0){
             int v = gControllerInputs[gActivePlayerSlot].mag;
             if(v != 0){
-                this->SetAnim(0x9e, 0, v * 2, 0);
+                this->SetAnim(PLAYER_ANIM_SU_WALK, PLAYER_ANIM_FLAG_LOOP, v * 2, 0);
                 SpawnMegaFootstep();
             }else{
-                this->SetAnim(0x9d, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_SU_WALK_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             }
         }
     }else if(mHorzSpeed == 0){
-        this->SetAnim(0x47, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }else{
-        this->SetAnim(0x48, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         int r5 = (int)((((long long)mHorzSpeed << 9) + 0x800) >> 12);
         if(r5 < 0x400) r5 = 0x400;
         dExtFrameCtrl_c &anim =
@@ -9063,13 +9183,13 @@ int daPly_c::St_MetalWaterGround_Main() {
 int daPly_c::St_MetalWaterGround_Init() {
     dActor_c *p = mHeldObj;
     if (IsHoldingObject(this)) {
-        if (IsActorID(p, 0x10c) || IsActorID(p, 0x10b)) {
+        if (IsActorID(p, daPly_ACTOR_MONKEY_STAR) || IsActorID(p, daPly_ACTOR_MONKEY_THIEF)) {
             p->mFlags &= ~0x4000;
             mHeldObj->mFlags &= ~0x100;
             mHeldObj = 0;
         }
     }
-    Sound::PlayCharVoice(mCharacter, 0x2e, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_STOP, mCamSpacePos);
     mVertAccel = -0x1800;
     mTerminalVelocity = -0x14000;
     if (mHorzSpeed >= 0x14000) mHorzSpeed = 0x14000;
@@ -9102,47 +9222,54 @@ void daPly_c::SplitSpeedByPitch(int v, int *out1, int *out2) {
     *out2 = -FX_MUL(v, FX_SinCosTable_[((unsigned short)mPrevAngle.x >> 4) * 2]);
 }
 
+/* Starts holding an object underwater: the swim_carry anim. */
 int daPly_c::StartSwimCarry() {
-    this->SetAnim(0xaf, 0x40000000, 0x1000, 0);
-    this->mStateStep = 7;
+    this->SetAnim(PLAYER_ANIM_SWIM_CARRY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->mStateStep = PLAYER_SWIM_STEP_GRAB;
     return 7;
 }
 
+/* Back to treading water: the paddle_end anim. */
 void daPly_c::StartPaddleEnd() {
-    SetAnim(0xab, 0x40000000, 0x1000, 0);
-    mStateStep = 1;
+    SetAnim(PLAYER_ANIM_PADDLE_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    mStateStep = PLAYER_SWIM_STEP_IDLE;
     mStateTimer = 0;
 }
 
+/* The swim_attack anim, for 16 frames. */
 void daPly_c::StartSwimAttackAnim() {
-    SetAnim(0xae, 0x40000000, 0x1000, 0);
-    mStateStep = 6;
+    SetAnim(PLAYER_ANIM_SWIM_ATTACK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    mStateStep = PLAYER_SWIM_STEP_ATTACK;
     mStateTimer = 16;
     mStateWork &= 0xa;
 }
 
+/* St_Swim_Main: the punch collider, for 2 frames before the attack anim. */
 void daPly_c::StartSwimAttack() {
     SetPunchAttackClsn();
     mAttackClsn.Clear();
     mAttackClsn.Update();
     mStateTimer = 2;
-    mStateStep = 5;
+    mStateStep = PLAYER_SWIM_STEP_ATTACK_START;
 }
 
+/* The second paddle stroke. */
 void daPly_c::StartPaddleStroke2() {
-    SetAnim(0xaa, 0x40000000, 0x1000, 0);
-    mStateStep = 4;
+    SetAnim(PLAYER_ANIM_PADDLE2, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    mStateStep = PLAYER_SWIM_STEP_STROKE2;
     mStateTimer = 7;
 }
 
+/* The first paddle stroke and its sound. */
 void daPly_c::StartPaddleStroke1() {
-    SetAnim(0xa9, 0x40000000, 0x1000, 0);
-    mStateStep = 2;
+    SetAnim(PLAYER_ANIM_PADDLE1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    mStateStep = PLAYER_SWIM_STEP_STROKE1;
     mStateTimer = 15;
     mStateWork &= 0xfe;
-    Sound::PlayBank0(0x14, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_SWIM_HAND, mCamSpacePos);
 }
 
+/* Pitch against the floor or ceiling, roll from mAngleXSpeed. */
 void daPly_c::UpdateSwimTilt() {
     extern ControllerInput gControllerInputs[];
     unsigned char fl;
@@ -9346,30 +9473,30 @@ int daPly_c::St_Swim_Main() {
     }
 
     switch (mStateStep) {
-    case 0:
+    case PLAYER_SWIM_STEP_ENTER:
         mPrevAngle.x = -0x4000;
         mPrevAngle.z = 0;
         mAngle.x = 0;
         mAngle.z = 0;
         mAngleYSpeed = 0;
         ApproachLinear(mPrevVertSpeed, 0, 0x5000);
-        if (this->IsAnim(0xa8) == 0 && this->FinishedAnim() != 0) {
-            this->SetAnim(0xa8, 0, 0x1000, 0);
+        if (this->IsAnim(PLAYER_ANIM_SWIM_WAIT) == 0 && this->FinishedAnim() != 0) {
+            this->SetAnim(PLAYER_ANIM_SWIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         }
         if (mPrevVertSpeed == 0) {
-            mStateStep = 1;
+            mStateStep = PLAYER_SWIM_STEP_IDLE;
             mPrevAngle.x = 0;
             mStateTimer = 30;
         }
         break;
-    case 1:
+    case PLAYER_SWIM_STEP_IDLE:
         speedStep = 0x800;
         if (mStateTimer != 0)
             speedStep = 0x200;
         ApproachLinear(mPrevVertSpeed, 0, speedStep);
-        if (this->IsAnim(0xa8) == 0) {
+        if (this->IsAnim(PLAYER_ANIM_SWIM_WAIT) == 0) {
             if (this->FinishedAnim() != 0) {
-                this->SetAnim(0xa8, 0, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_SWIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             }
         } else if (mAngle.x >= 0x1000) {
             dExtFrameCtrl_c &anim =
@@ -9404,7 +9531,7 @@ int daPly_c::St_Swim_Main() {
             StartPaddleStroke1();
         }
         break;
-    case 2:
+    case PLAYER_SWIM_STEP_STROKE1:
         a4 = mStateTimer;
         if (a4 >= 0xa)
             strokeStep = 0x800;
@@ -9416,45 +9543,45 @@ int daPly_c::St_Swim_Main() {
         if (mStateTimer < 10 && t4 == 0) {
             mStateWork |= 1;
         }
-        if (mStateTimer == 0 && this->IsAnim(0xa9) != 0 && this->FinishedAnim() != 0) {
+        if (mStateTimer == 0 && this->IsAnim(PLAYER_ANIM_PADDLE1) != 0 && this->FinishedAnim() != 0) {
             if (!(mStateWork & 1)) {
-                mStateStep = 3;
+                mStateStep = PLAYER_SWIM_STEP_KICK;
             } else {
                 StartPaddleStroke2();
             }
         }
         break;
-    case 3:
+    case PLAYER_SWIM_STEP_KICK:
         ApproachLinear(mPrevVertSpeed, ScaleSwimSpeed(0xc000), 0x200);
         if (TryEnterWaterJumpState() != 0)
             return 1;
         if (t4 != 0) {
-            this->SetAnim(0xa6, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SWIM, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             if (mModels.mBodyModels[this->GetBodyModelID((unsigned char)param1, 0)]->WillHitFrame(
                     0) != 0) {
-                Sound::PlayBank0(0x15, mCamSpacePos);
+                Sound::PlayBank0(NCS_SE_PT_SWIM_FOOT, mCamSpacePos);
             }
         } else {
             StartPaddleStroke2();
         }
         break;
-    case 4:
+    case PLAYER_SWIM_STEP_STROKE2:
         ApproachLinear(mPrevVertSpeed, 0, 0x400);
         if (TryEnterWaterJumpState() != 0)
             return 1;
         if (mStateTimer == 0 && t4 != 0) {
             StartPaddleStroke1();
         }
-        if (this->FinishedAnim() != 0 && this->IsAnim(0xaa) != 0) {
+        if (this->FinishedAnim() != 0 && this->IsAnim(PLAYER_ANIM_PADDLE2) != 0) {
             StartPaddleEnd();
         }
         break;
-    case 5:
+    case PLAYER_SWIM_STEP_ATTACK_START:
         if (mStateTimer == 0) {
             StartSwimAttackAnim();
         }
         break;
-    case 6:
+    case PLAYER_SWIM_STEP_ATTACK:
         SetFirstPunchAttackClsn();
         targetSpeed = ScaleSwimSpeed(0x10000);
         a4 = mStateTimer;
@@ -9468,10 +9595,10 @@ int daPly_c::St_Swim_Main() {
         ApproachLinear(mPrevVertSpeed, targetSpeed, speedStep);
         if (this->FinishedAnim() != 0) {
             if (IsHoldingObject(this)) {
-                mStateStep = 8;
+                mStateStep = PLAYER_SWIM_STEP_CARRY;
                 mStateTimer = 240;
                 mHeldObj->mFlags |= 0x4000;
-                this->SetAnim(0xb0, 0, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_PADDLE_CARRY, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             } else {
                 StartPaddleEnd();
             }
@@ -9486,21 +9613,21 @@ int daPly_c::St_Swim_Main() {
             mAttackClsn.Update();
         }
         break;
-    case 7:
+    case PLAYER_SWIM_STEP_GRAB:
         if (this->FinishedAnim() != 0) {
-            mStateStep = 8;
+            mStateStep = PLAYER_SWIM_STEP_CARRY;
             mStateTimer = 240;
-            this->SetAnim(0xb0, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_PADDLE_CARRY, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mHeldObj->mFlags |= 0x4000;
             StartStateMusic(0x33);
             mSwimMusicPushed = 1;
         }
         break;
-    case 8:
+    case PLAYER_SWIM_STEP_CARRY:
         ApproachLinear(mPrevVertSpeed, ScaleSwimSpeed(0x1e000), 0x400);
         if ((gControllerInputs[gActivePlayerSlot].pressed) & 1) {
-            this->SetAnim(0xb1, 0x40000000, 0x1000, 0);
-            mStateStep = 9;
+            this->SetAnim(PLAYER_ANIM_SWIM_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            mStateStep = PLAYER_SWIM_STEP_THROW;
             EndStateMusic(0x33);
         }
         if (mStateTimer == 0 || !IsHoldingObject(this)) {
@@ -9511,10 +9638,10 @@ int daPly_c::St_Swim_Main() {
         }
         if (mModels.mBodyModels[this->GetBodyModelID((unsigned char)param1, 0)]->WillHitFrame(0) !=
             0) {
-            Sound::PlayBank0(0x15, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_SWIM_FOOT, mCamSpacePos);
         }
         break;
-    case 9:
+    case PLAYER_SWIM_STEP_THROW:
         if (mModels.mBodyModels[this->GetBodyModelID((unsigned char)param1, 0)]->WillHitFrame(
                 0xd) != 0) {
             ThrowHeldObj();
@@ -9602,9 +9729,9 @@ int daPly_c::TryEnterWaterJumpState() {
 int daPly_c::St_Swim_Init() {
     extern dCamera_c *gCamera;
     ReleaseHeldActor();
-    Sound::PlayCharVoice(mCharacter, 0x2e, mCamSpacePos);
-    this->SetAnim(0xa7, 0x40000000, 0x1000, 0);
-    mStateStep = 0;
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_STOP, mCamSpacePos);
+    this->SetAnim(PLAYER_ANIM_SWIM_IN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    mStateStep = PLAYER_SWIM_STEP_ENTER;
     mVertAccel = 0;
     mTerminalVelocity = -0xc000;
     mIsUnderwater = 1;
@@ -9654,7 +9781,7 @@ int daPly_c::UpdateSwimWaterSurface() {
     if (IsHeadUnderwater() == 0) {
         if (mStateArg == 0) {
             mStateArg |= 1;
-            Sound::PlayBank0(0x17, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_FACE_UP, mCamSpacePos);
             mParticle1 = 0;
         }
         SpawnWaterSurfaceEffect(mPrevVertSpeed);
@@ -9679,7 +9806,7 @@ int daPly_c::UpdateSwimWaterSurface() {
     if (pos.y < gWaterHeight - 0x1e000) {
         Coop_NewBubble(pos);
         if (mStateWaitTimer == 0) {
-            Sound::PlayBank3(0xb, mCamSpacePos);
+            Sound::PlayBank3(NCS_SE_SCT_BIGBUBBLE, mCamSpacePos);
             mStateWaitTimer = 10;
         }
     }
@@ -9765,9 +9892,9 @@ void daPly_c::SpawnWaterSplash() {
         Coop_NewBigSplash(mPos.x, gWaterHeight, mPos.z);
 
     if (mIsMega)
-        Sound::PlayBank0(0xd4, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_BIG_DIVE, mCamSpacePos);
     else
-        Sound::PlayBank0(0x16, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_DIVE_WATER, mCamSpacePos);
 }
 
 /* Vertical speed while treading water: 0x1800 (up) when less than 0x1f4000 below the surface
@@ -9864,6 +9991,8 @@ fx32 daPly_c::ScaleSwimSpeed(fx32 a) {
     return FX_MUL(a, t);
 }
 
+/* St_Swim_Main: whether there is still water above the player; finds the surface again when it
+ * is lost. */
 int daPly_c::IsWaterBelowSurface() {
     Vector3 v;
     int y = mPos.y;
@@ -9909,6 +10038,8 @@ int daPly_c::IsWaterBelowSurface() {
     return 1;
 }
 
+/* While rising: grabs a ceiling grate (St_CeilingGrate) or bonks the actor above
+ * (OnHitFromUnderneath). */
 int daPly_c::CheckCeilingHit() {
     Vector3 v1, v2;
     int lim;
@@ -9931,7 +10062,7 @@ int daPly_c::CheckCeilingHit() {
     v2.y = y2 + 0x96000;
     lim = 0x8c000;
     if (IsHoldingObject(this)) {
-        if (param1 == 2) {
+        if (param1 == PLAYER_CHAR_WARIO) {
             v2.y += 0x32000;
             lim = 0xb4000;
         }
@@ -10043,7 +10174,7 @@ int daPly_c::St_CeilingGrate_Main() {
         StopMoving();
         if (this->FinishedAnim() != 0) {
             mStateStep = 1;
-            this->SetAnim(sCeilingGrateAnims[mStateWork & 1], 0, 0x1000, 0);
+            this->SetAnim(sCeilingGrateAnims[mStateWork & 1], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         }
         {
             dExtFrameCtrl_c &anim = *mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)];
@@ -10058,7 +10189,7 @@ int daPly_c::St_CeilingGrate_Main() {
             spd = mHorzSpeed >> 3;
             if (spd < 0x800)
                 spd = 0x800;
-            this->SetAnim(sCeilingGrateAnims[(mStateWork & 1) + 2], 0x40000000, spd, 0);
+            this->SetAnim(sCeilingGrateAnims[(mStateWork & 1) + 2], PLAYER_ANIM_FLAG_ONCE, spd, 0);
         }
         break;
     case 2:
@@ -10071,13 +10202,13 @@ int daPly_c::St_CeilingGrate_Main() {
             anim.speed = spd;
         }
         if (this->FinishedAnim() != 0) {
-            Sound::PlayBank0(0xb2, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_UNTEI, mCamSpacePos);
             if (gControllerInputs[gActivePlayerSlot].mag != 0) {
                 mStateWork ^= 1;
-                this->SetAnim(sCeilingGrateAnims[(mStateWork & 1) + 2], 0x40000000, 0x1000, 0);
+                this->SetAnim(sCeilingGrateAnims[(mStateWork & 1) + 2], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             } else {
                 mStateStep = 1;
-                this->SetAnim(sCeilingGrateAnims[mStateWork & 1], 0, 0x1000, 0);
+                this->SetAnim(sCeilingGrateAnims[mStateWork & 1], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             }
         }
         break;
@@ -10092,7 +10223,7 @@ int daPly_c::St_CeilingGrate_Init() {
     StopMoving();
     mStateStep = 0;
     mStateWork = 0;
-    this->SetAnim(0x5b, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_MONKEY_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     return 1;
 }
 
@@ -10163,19 +10294,19 @@ int daPly_c::St_OnWall_Main() {
             u32 anim;
             if ((s16)a2 == (s16)(mDesiredAngleY + d)) {
                 mPrevAngle.y = ang + 0x4000;
-                anim = 0x5d;
+                anim = PLAYER_ANIM_WALL_WALK_R;
             } else {
                 mPrevAngle.y = ang - 0x4000;
-                anim = 0x5c;
+                anim = PLAYER_ANIM_WALL_WALK_L;
             }
             fx32 spd = FX_MUL(mHorzSpeed, 0x600);
             if (spd < 0x400)
                 spd = 0x400;
-            this->SetAnim(anim, 0, spd, 0);
+            this->SetAnim(anim, PLAYER_ANIM_FLAG_LOOP, spd, 0);
             UpdateGroundSpeed(ScaleByStickMag(0x6000, 0x1000), 0x1000);
         } else {
             mHorzSpeed = 0;
-            this->SetAnim(0x5e, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_WALL_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         }
     }
     AdvanceAnims();
@@ -10184,14 +10315,15 @@ int daPly_c::St_OnWall_Main() {
 
 int daPly_c::St_OnWall_Init() {
   int r3=0x1000;
-  if(param1==2){
+  if(param1==PLAYER_CHAR_WARIO){
     if(mStateStep==2) r3=0x2000;
   }
-  this->SetAnim(sOnWallAnims[mStateStep], 0, r3, 0);
+  this->SetAnim(sOnWallAnims[mStateStep], PLAYER_ANIM_FLAG_LOOP, r3, 0);
   mHorzSpeed=0;
   return 1;
 }
 
+/* St_LedgeHang_Main: a vertical line 32 behind the player across his height. */
 int daPly_c::HasLedgeWall() {
     dBgCh_Lin line;
     Vector3 v1;
@@ -10221,6 +10353,7 @@ int daPly_c::HasLedgeWall() {
     return 0;
 }
 
+/* St_LedgeHang_Main: drops off an actor's collider, or falls when the ledge ends. */
 int daPly_c::CheckLedgeHangFall() {
     Vector3 pts[3];
     int idx = (unsigned short)(short)(mAngle.y + 0x8000) >> 4;
@@ -10270,6 +10403,7 @@ int daPly_c::CheckLedgeHangFall() {
     return 0;
 }
 
+/* Whether the line a-b hits a collider owned by an actor (other than one actor id). */
 int daPly_c::LineHitsActorCollider(Vector3 *a, Vector3 *b) {
     dBgCh_Lin line;
     dBgPi result;
@@ -10284,7 +10418,7 @@ int daPly_c::LineHitsActorCollider(Vector3 *a, Vector3 *b) {
         if (result.GetClsnID() != -1) {
             void *act = dActor_c::FindWithID(result.GetClsnID());
             if (act != 0) {
-                if (!IsActorID((dActor_c *)act, 0x12a)) {
+                if (!IsActorID((dActor_c *)act, daPly_ACTOR_DOKAN)) {
                     return 1;
                 }
             }
@@ -10585,11 +10719,11 @@ int daPly_c::TryGrabLedgeBehind() {
 int daPly_c::St_LedgeGrab_Main() {
     if (this->FinishedAnim())
         this->ChangeState(St_Walk);
-    if (this->IsAnim(0x20)) {
+    if (this->IsAnim(PLAYER_ANIM_HANG_JUMP_UP)) {
         int id = this->GetBodyModelID(param1 & 0xff, 0);
         dExtAnmModel_c *anim = mModels.mBodyModels[id];
         if (anim->WillHitFrame(0x1e))
-            Sound::PlayBank0(mGroundSoundType + 0x40, mCamSpacePos);
+            Sound::PlayBank0(mGroundSoundType + NCS_SE_PT_LAND_NOCODE, mCamSpacePos);
     }
     AdvanceAnims();
     return 1;
@@ -10598,11 +10732,11 @@ int daPly_c::St_LedgeGrab_Main() {
 int daPly_c::St_LedgeGrab_Init() {
 
     if (mStateStep) {
-        this->SetAnim(0x20, 0x40000000, 0x1000, 0);
-        Sound::PlayCharVoice(mCharacter, 0x1a, mCamSpacePos);
+        this->SetAnim(PLAYER_ANIM_HANG_JUMP_UP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_CLIMB_S, mCamSpacePos);
     } else {
-        this->SetAnim(0x23, 0x40000000, 0x1000, 0);
-        Sound::PlayCharVoice(mCharacter, 0x17, mCamSpacePos);
+        this->SetAnim(PLAYER_ANIM_HANG_UP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_CLIMB, mCamSpacePos);
     }
     return 1;
 }
@@ -10661,7 +10795,7 @@ int daPly_c::St_LedgeHang_Main() {
 
     if (mStateStep == 0) {
         if (this->FinishedAnim()) {
-            this->SetAnim(0x21, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_HANG_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mStateStep++;
         }
     } else {
@@ -10704,16 +10838,16 @@ int daPly_c::St_LedgeHang_Init() {
 
     mStateWaitTimer = 0;
     if (mStateStep == 0) {
-        this->SetAnim(0x22, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_HANG_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     } else {
-        this->SetAnim(0x21, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_HANG_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     mStateWaitTimer = 2;
     mPrevAngle.y = mAngle.y;
     mSpeed.y = 0;
     mHorzSpeed = 0;
     mIsAirborne = 0;
-    Sound::PlayCharVoice(mCharacter, 0x16, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_HOLD_GRD, mCamSpacePos);
     {
         VecFx32 z3 = {0, 0, 0};
         Vector3 off;
@@ -10765,7 +10899,7 @@ int daPly_c::St_WallSlide_Main() {
 
 int daPly_c::St_WallSlide_Init() {
 
-    this->SetAnim(0x29, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WSLD, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mHorzSpeed = 0;
     if (mSpeed.y >= 0)
         mSpeed.y = 0;
@@ -10783,7 +10917,7 @@ int daPly_c::St_Crawl_Main() {
     case 3:
         if (this->FinishedAnim()) {
             mStateStep = 4;
-            this->SetAnim(0x63, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_CRAWL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         }
         break;
     case 4: {
@@ -10794,7 +10928,7 @@ int daPly_c::St_Crawl_Main() {
             dExtAnmModel_c *anim = mModels.mBodyModels[id];
             if (anim->WillHitFrame(0xe) ||
                 mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]->WillHitFrame(0x1c)) {
-                Sound::PlayBank0(mGroundSoundType + 0xc0, mCamSpacePos);
+                Sound::PlayBank0(mGroundSoundType + NCS_SE_PT_CRAWL_NOCODE, mCamSpacePos);
             }
             int shifted = mHorzSpeed >> 2;
             dExtFrameCtrl_c &anim3 = *mModels.mBodyModels[GetBodyModelID(param1 & 0xff, 0)];
@@ -10811,7 +10945,7 @@ int daPly_c::St_Crawl_Main() {
         } else {
             mHorzSpeed = 0;
             mStateStep = 5;
-            this->SetAnim(0x62, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_CRAWL_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         }
         break;
     }
@@ -10831,7 +10965,7 @@ int daPly_c::St_Crawl_Main() {
 int daPly_c::St_Crawl_Init() {
 
     mStateStep = 3;
-    this->SetAnim(0x64, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_CRAWL_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     return 1;
 }
 
@@ -10906,8 +11040,8 @@ int daPly_c::St_Crouch_Main() {
 
     switch (mStateStep) {
     case 0:
-        if (this->IsAnim(0x2d) && this->FinishedAnim()) {
-            this->SetAnim(0x2c, 0, 0x1000, 0);
+        if (this->IsAnim(PLAYER_ANIM_SQUAT_START) && this->FinishedAnim()) {
+            this->SetAnim(PLAYER_ANIM_SQUAT_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mStateStep = 1;
         }
         if (TryCrouchAttack())
@@ -10934,7 +11068,7 @@ int daPly_c::St_Crouch_Main() {
                 return 1;
             }
         } else {
-            this->SetAnim(0x2e, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SQUAT_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             mStateStep = 2;
         }
         if (TryCrouchAttack())
@@ -10943,7 +11077,7 @@ int daPly_c::St_Crouch_Main() {
             return 1;
         break;
     case 2:
-        if (this->IsAnim(0x2e) && this->FinishedAnim()) {
+        if (this->IsAnim(PLAYER_ANIM_SQUAT_END) && this->FinishedAnim()) {
             this->ChangeState(St_Walk);
             mCrouchTimer = 10;
         } else {
@@ -10960,7 +11094,7 @@ int daPly_c::St_Crouch_Init() {
     extern unsigned char gControllerInputsHeld[];
 
     if (mDashBoostTimer) {
-        Sound::PlayCharVoice(mCharacter, 0x2e, mCamSpacePos);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_STOP, mCamSpacePos);
     }
     mStateTimer = 30;
     if (gControllerInputs[gActivePlayerSlot].held & 2) {
@@ -10968,10 +11102,10 @@ int daPly_c::St_Crouch_Init() {
             return 1;
     }
     if (mStateStep == 0) {
-        this->SetAnim(0x2d, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SQUAT_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mPrevAngle.y = mAngle.y;
     } else if (mStateStep == 1) {
-        this->SetAnim(0x2c, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SQUAT_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     return 1;
 }
@@ -11044,7 +11178,7 @@ int daPly_c::St_HoldHeavy_Main() {
 
         if (mHorzSpeed == 0) {
             mAngle.y = mPrevAngle.y;
-        } else if (param1 == 1) {
+        } else if (param1 == PLAYER_CHAR_LUIGI) {
             ApproachAngle(&mAngle.y, mPrevAngle.y, 0x10, 0x1000, 0x100);
         } else {
             ApproachAngle(&mAngle.y, mPrevAngle.y, 8, 0x2000, 0x400);
@@ -11053,7 +11187,7 @@ int daPly_c::St_HoldHeavy_Main() {
         if (mHorzSpeed == 0) {
             if (this->FinishedAnim() ||
                 !mModels.mBodyModels[this->GetBodyModelID((u8)param1, 0)]->GetFlags()) {
-                this->SetAnim(sHoldHeavyAnims[mStateWork + 2], 0, 0x1000, 0);
+                this->SetAnim(sHoldHeavyAnims[mStateWork + 2], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             }
         } else {
             UpdateCarryWalkAnim(sHoldHeavyAnims[mStateWork + 4]);
@@ -11066,8 +11200,8 @@ int daPly_c::St_HoldHeavy_Main() {
 int daPly_c::St_HoldHeavy_Init() {
 
   mStateWork=0;
-  this->SetAnim(sHoldHeavyAnims[mStateWork], 0x40000000, 0x1000, 0);
-  Sound::PlayCharVoice(mCharacter, 0x12, mCamSpacePos);
+  this->SetAnim(sHoldHeavyAnims[mStateWork], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+  Sound::PlayCharVoice(mCharacter, NCS_SE_VO_GRASP, mCamSpacePos);
   return 1;
 }
 
@@ -11103,7 +11237,7 @@ int daPly_c::St_HoldLight_Main() {
 
     if (mStateStep == 0) {
         ApproachLinear(mHorzSpeed, 0, 0x800);
-        if (this->IsAnim(0x2f) || this->IsAnim(0x86)) {
+        if (this->IsAnim(PLAYER_ANIM_CARRY_START) || this->IsAnim(PLAYER_ANIM_N_CARRY_START)) {
             if (this->FinishedAnim()) {
                 if (TryEnterCrazedCrateState(mHeldObj)) {
                     return 1;
@@ -11195,18 +11329,18 @@ int daPly_c::St_HoldLight_Main() {
             if (this->FinishedAnim() ||
                 !mModels.mBodyModels[this->GetBodyModelID((u8)param1, 0)]->GetFlags()) {
                 dActor_c *light = mHeldObj;
-                u32 animId = 0x33;
+                u32 animId = PLAYER_ANIM_CARRY_WAIT;
                 if (light != 0) {
                     if (IsFlagSet(light, 0x8000)) {
-                        animId = 0x87;
-                        if (param1 == 2) {
-                            if (IsActorID(light, 0xce)) {
-                                animId = 0x33;
+                        animId = PLAYER_ANIM_N_CARRY_WAIT;
+                        if (param1 == PLAYER_CHAR_WARIO) {
+                            if (IsActorID(light, daPly_ACTOR_BOMBHEI)) {
+                                animId = PLAYER_ANIM_CARRY_WAIT;
                             }
                         }
                     }
                 }
-                this->SetAnim(animId, 0, 0x1000, 0);
+                this->SetAnim(animId, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             }
         } else {
             UpdateCarryWalkAnim(0x48);
@@ -11223,18 +11357,18 @@ int daPly_c::St_HoldLight_Init() {
     }
     if (mStateStep == 0) {
         dActor_c *held = mHeldObj;
-        unsigned int anim = 0x2f;
+        unsigned int anim = PLAYER_ANIM_CARRY_START;
         if (held != 0) {
             if (IsFlagSet(held, 0x8000)) {
-                anim = 0x86;
-                if (param1 == 2) {
-                    if (IsActorID(held, 0xce))
-                        anim = 0x2f;
+                anim = PLAYER_ANIM_N_CARRY_START;
+                if (param1 == PLAYER_CHAR_WARIO) {
+                    if (IsActorID(held, daPly_ACTOR_BOMBHEI))
+                        anim = PLAYER_ANIM_CARRY_START;
                 }
             }
         }
-        this->SetAnim(anim, 0x40000000, 0x1000, 0);
-        Sound::PlayCharVoice(mCharacter, 0x12, mCamSpacePos);
+        this->SetAnim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_GRASP, mCamSpacePos);
     }
     mStateWork = 0;
     mAngleYSpeed = 0;
@@ -11265,18 +11399,18 @@ void daPly_c::UpdateCarryWalkAnim(u32 param) {
             flag = 1;
     }
 
-    if (param1 == 2 && flag == 0) {
+    if (param1 == PLAYER_CHAR_WARIO && flag == 0) {
         dExtFrameCtrl_c &anim = *mModels.mBodyModels[GetBodyModelID(param1 & 0xff, 0)];
         w = anim.currFrame;
         /* The whole frame of the 20.12 counter; the u16 parameter's narrowing
            folds with the shift into the ROM's lsl #4 / lsr #16. */
-        SetAnim(0x3f, 0, 0x2800, w >> 12);
+        SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x2800, w >> 12);
     } else {
         int v = mHorzSpeed;
         int shift = v >> 3;
         if (shift < 0x400)
             shift = 0x400;
-        SetAnim(param, 0, shift, 0);
+        SetAnim(param, PLAYER_ANIM_FLAG_LOOP, shift, 0);
     }
 
     id = GetBodyModelID(param1 & 0xff, 0);
@@ -11319,7 +11453,7 @@ int daPly_c::St_WaitQuicksand_Main() {
         return 1;
     }
     if (v >= 0x46000) {
-        this->SetAnim(0x82, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_FALL_SAND, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     if (mSinkDepth >= 0xb4000) {
         if (Die(3))
@@ -11332,16 +11466,16 @@ int daPly_c::St_WaitQuicksand_Main() {
 
 int daPly_c::St_WaitQuicksand_Init() {
 
-    this->SetAnim(0x47, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mStateWork = 0;
     return 1;
 }
 
-/* True for Yoshi (param1 3) in sleep stage 2 with mStatePhase 0. Render draws the sleep
+/* True for Yoshi in sleep stage 2 with mStatePhase 0. Render draws the sleep
  * bubble on it and UpdatePlayerMatrices positions the bubble model. */
 int daPly_c::HasSleepBubble() {
 
-    if (param1 == 3 && mSleepStage == 2 && mStatePhase == 0)
+    if (param1 == PLAYER_CHAR_YOSHI && mSleepStage == 2 && mStatePhase == 0)
         return 1;
     return 0;
 }
@@ -11349,7 +11483,7 @@ int daPly_c::HasSleepBubble() {
 void daPly_c::FallAsleep() {
 
     ChangeState(daPly_c::ST_WAIT);
-    SetAnim(9, 0, 0x1000, 0);
+    SetAnim(PLAYER_ANIM_LIE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mStateStep = 4;
     mSleepBubbleScale.x = 0;
     mSleepBubbleScale.y = 0;
@@ -11416,13 +11550,13 @@ int daPly_c::St_Wait_Main() {
         default:
             break;
 
-        case 8: {
+        case PLAYER_WAIT_STEP_TIRED: {
             if (!(gControllerInputs[gActivePlayerSlot].held & 0x800) &&
                 mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]->WillHitFrame(0)) {
-                Sound::PlayCharVoice(mCharacter, 0x2c, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_TIRED, mCamSpacePos);
             }
         }
-        case 0: {
+        case PLAYER_WAIT_STEP_STAND: {
             if (!IsVsMode() && (!(gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) ||
                                 IsCastleFallCutsceneRunning()))
                 (this)->UpdateAnimScript();
@@ -11445,10 +11579,10 @@ int daPly_c::St_Wait_Main() {
             break;
         }
 
-        case 10: {
+        case PLAYER_WAIT_STEP_IN_GAS: {
             if (mIsMetal != 0 || mIsVanish != 0) {
-                mStateStep = 0;
-                this->SetAnim(0x47, 0, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_STAND;
+                this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
                 mStateTimer = 900;
             }
             {
@@ -11468,61 +11602,61 @@ int daPly_c::St_Wait_Main() {
             break;
         }
 
-        case 1: {
+        case PLAYER_WAIT_STEP_FALL_ASLEEP: {
             if (this->FinishedAnim()) {
-                this->SetAnim(0xc, 0, 0x1000, 0);
-                mStateStep = 2;
+                this->SetAnim(PLAYER_ANIM_SLEEP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_ASLEEP;
             }
             {
                 unsigned int x1 = param1;
                 switch (x1) {
                 default:
                     break;
-                case 0: {
+                case PLAYER_CHAR_MARIO: {
                     int idA = this->GetBodyModelID(x1 & 0xff, 0);
                     dExtAnmModel_c *animA = mModels.mBodyModels[idA];
                     if (animA->WillHitFrame(0x5a)) {
-                        Sound::PlayCharVoice(mCharacter, 0x2d, mCamSpacePos);
+                        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_AKUBI, mCamSpacePos);
                     } else if (mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]
                                    ->WillHitFrame(0x3a) ||
                                mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]
                                    ->WillHitFrame(0x44)) {
-                        Sound::PlayBank0(4, mCamSpacePos);
+                        Sound::PlayBank0(NCS_SE_PT_MARIO_TAPWAIST, mCamSpacePos);
                     }
                     break;
                 }
-                case 1: {
+                case PLAYER_CHAR_LUIGI: {
                     int idD = this->GetBodyModelID(x1 & 0xff, 0);
                     dExtAnmModel_c *animD = mModels.mBodyModels[idD];
                     if (animD->WillHitFrame(0x6e)) {
-                        Sound::PlayCharVoice(mCharacter, 0x2d, mCamSpacePos);
+                        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_AKUBI, mCamSpacePos);
                     } else {
                         int idE = this->GetBodyModelID(param1 & 0xff, 0);
                         dExtAnmModel_c *animE = mModels.mBodyModels[idE];
                         if (animE->WillHitFrame(0x32)) {
-                            Sound::PlayBank0(0xb1, mCamSpacePos);
+                            Sound::PlayBank0(NCS_SE_PT_HANDRUB, mCamSpacePos);
                         }
                     }
                     break;
                 }
-                case 2: {
+                case PLAYER_CHAR_WARIO: {
                     int idF = this->GetBodyModelID(x1 & 0xff, 0);
                     dExtAnmModel_c *animF = mModels.mBodyModels[idF];
                     if (animF->WillHitFrame(0x20)) {
-                        Sound::PlayBank0(2, mCamSpacePos);
+                        Sound::PlayBank0(NCS_SE_PT_WARIO_NECK, mCamSpacePos);
                     } else if (mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]
                                    ->WillHitFrame(0x47) ||
                                mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]
                                    ->WillHitFrame(0x60)) {
-                        Sound::PlayBank0(3, mCamSpacePos);
+                        Sound::PlayBank0(NCS_SE_PT_WARIO_SHOULDER, mCamSpacePos);
                     }
                     break;
                 }
-                case 3: {
+                case PLAYER_CHAR_YOSHI: {
                     int idI = this->GetBodyModelID(x1 & 0xff, 0);
                     dExtAnmModel_c *animI = mModels.mBodyModels[idI];
                     if (animI->WillHitFrame(0xad)) {
-                        Sound::PlayBank0(0x50, mCamSpacePos);
+                        Sound::PlayBank0(NCS_SE_PT_BOUND_NOCODE, mCamSpacePos);
                     }
                     break;
                 }
@@ -11536,18 +11670,18 @@ int daPly_c::St_Wait_Main() {
             break;
         }
 
-        case 2: {
+        case PLAYER_WAIT_STEP_ASLEEP: {
             if (mMuteSleepVoice == 0 &&
                 mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]->WillHitFrame(1)) {
-                Sound::PlayCharVoice(mCharacter, 0x2a, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_SLEEP0, mCamSpacePos);
             }
             if (!IsVsMode() && ((gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) == 0 ||
                                 IsCastleFallCutsceneRunning()))
                 break;
             if (mStateTimer == 0) {
-                Sound::PlayCharVoice(mCharacter, 0x2e, mCamSpacePos);
-                this->SetAnim(0xa, 0x40000000, 0x1000, 0);
-                mStateStep = 3;
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_STOP, mCamSpacePos);
+                this->SetAnim(PLAYER_ANIM_SLEEP_TO_LIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_LIE_DOWN;
                 mSleepStage = 1;
             }
             if (gControllerInputs[gActivePlayerSlot].pressed & 2) {
@@ -11558,16 +11692,16 @@ int daPly_c::St_Wait_Main() {
                 return 1;
             }
             if (CheckWakeUpInput() == 1 || (unsigned short)(mStateFlags & 4) != 0) {
-                this->SetAnim(0xb, 0x40000000, 0x1000, 0);
-                mStateStep = 9;
+                this->SetAnim(PLAYER_ANIM_SLEEP_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_END;
             }
             break;
         }
 
-        case 3: {
+        case PLAYER_WAIT_STEP_LIE_DOWN: {
             if (this->FinishedAnim()) {
-                this->SetAnim(9, 0, 0x1000, 0);
-                mStateStep = 4;
+                this->SetAnim(PLAYER_ANIM_LIE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_LYING;
                 mSleepBubbleScale.x = 0;
                 mSleepBubbleScale.y = 0;
                 mSleepBubbleScale.z = 0;
@@ -11581,22 +11715,22 @@ int daPly_c::St_Wait_Main() {
             break;
         }
 
-        case 5: {
+        case PLAYER_WAIT_STEP_SHIVER_START: {
             if (this->FinishedAnim()) {
-                mStateStep = 6;
-                this->SetAnim(0x96, 0, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_SHIVER;
+                this->SetAnim(PLAYER_ANIM_COLD_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             }
             CheckWaitCancels(0);
             break;
         }
 
-        case 4: {
+        case PLAYER_WAIT_STEP_LYING: {
             if (mStatePhase == 0) {
                 UpdateSleepBubble();
                 if (mMuteSleepVoice == 0 &&
                     mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)]->WillHitFrame(
                         0xd)) {
-                    Sound::PlayCharVoice(mCharacter, 0x2b, mCamSpacePos);
+                    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_SLEEP1, mCamSpacePos);
                 }
             }
             {
@@ -11607,25 +11741,25 @@ int daPly_c::St_Wait_Main() {
                     mIsInShallowWater != 0 || (unsigned short)(mStateFlags & 4)) {
                     (this)->PlayYoshiWakeUpEffect();
                     mSleepStage = 0;
-                    this->SetAnim(8, 0x40000000, 0x1000, 0);
-                    mStateStep = 9;
+                    this->SetAnim(PLAYER_ANIM_LIE_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                    mStateStep = PLAYER_WAIT_STEP_END;
                 }
             }
             break;
         }
 
-        case 6: {
+        case PLAYER_WAIT_STEP_SHIVER: {
             if (CheckWakeUpInput() == 1) {
-                this->SetAnim(0x97, 0x40000000, 0x1000, 0);
-                mStateStep = 9;
+                this->SetAnim(PLAYER_ANIM_COLD_WAIT_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_END;
             }
             break;
         }
 
-        case 7: {
+        case PLAYER_WAIT_STEP_TIRED_START: {
             if (this->FinishedAnim()) {
-                this->SetAnim(0xf, 0, 0x1000, 0);
-                mStateStep = 8;
+                this->SetAnim(PLAYER_ANIM_DAMAGE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_TIRED;
             }
             if ((unsigned short)(mStateFlags & 0x800) == 0) {
                 CheckWaitCancels(0);
@@ -11633,7 +11767,7 @@ int daPly_c::St_Wait_Main() {
             break;
         }
 
-        case 9: {
+        case PLAYER_WAIT_STEP_END: {
             if (this->FinishedAnim()) {
                 this->ChangeState(St_Walk);
             }
@@ -11646,6 +11780,8 @@ int daPly_c::St_Wait_Main() {
     return 1;
 }
 
+/* Asleep in ST_WAIT: returns 1 when the stick or a button wakes the player, 2 when he is
+ * airborne (St_Fall). */
 int daPly_c::CheckWakeUpInput() {
     struct E18 {
         short v;
@@ -11678,10 +11814,10 @@ void daPly_c::PlayYoshiWakeUpEffect() {
     Vector3 off;
     if (this->mIsInShallowWater != 0)
         return;
-    if (this->param1 != 3)
+    if (this->param1 != PLAYER_CHAR_YOSHI)
         return;
-    Sound::PlayBank0(0xbc, this->mCamSpacePos);
-    Sound::PlayCharVoice(this->mCharacter, 0x2f, this->mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_YOSSY_BUBBLE, this->mCamSpacePos);
+    Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_SLEEP_STOP, this->mCamSpacePos);
     off.x = 0;
     off.y = 0x1e000;
     off.z = 0x64000;
@@ -11722,6 +11858,7 @@ void daPly_c::UpdateSleepBubble() {
     mSleepBubbleScale.z = r4;
 }
 
+/* ST_WAIT: the Y-button dash charge, or the idle anims (cold, then asleep after 1800 frames). */
 int daPly_c::UpdateWaitAnim() {
     typedef struct { u16 flags; char pad[22]; } Entry24;
     extern Entry24 gControllerInputsHeld[];
@@ -11751,7 +11888,7 @@ int daPly_c::UpdateWaitAnim() {
             }
         }
 
-        SetAnim(0x3f, 0, r5, 0);
+        SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, r5, 0);
 
         id = GetBodyModelID(param1 & 0xff, 0);
         if (mModels.mBodyModels[id]->WillHitFrame(4) ||
@@ -11767,33 +11904,33 @@ int daPly_c::UpdateWaitAnim() {
         if (gGameMode == 1)
             flag = 1;
         if (flag != 0) {
-            SetAnim(0x47, 0, 0x1000, 0);
+            SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             return 0;
         }
     }
 
     if (mSinkDepth > 0x32000) {
-        SetAnim(0x7d, 0, 0x1000, 0);
+        SetAnim(PLAYER_ANIM_SDROP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         return 0;
     }
 
-    if (mStateStep == 0) {
-        SetAnim(0x47, 0, 0x1000, 0);
+    if (mStateStep == PLAYER_WAIT_STEP_STAND) {
+        SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         if (mStateTimer == 0) {
             char v = gCurrentSublevel;
             if (v == 0x13 || v == 0xa || (unsigned)(v - 0x30) <= 1) {
-                SetAnim(0x95, 0x40000000, 0x1000, 0);
-                mStateStep = 5;
+                SetAnim(PLAYER_ANIM_COLD_WAIT_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_SHIVER_START;
             } else {
                 mStateTimer = 1800;
-                SetAnim(0xd, 0x40000000, 0x1000, 0);
-                mStateStep = 1;
+                SetAnim(PLAYER_ANIM_SLEEP_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                mStateStep = PLAYER_WAIT_STEP_FALL_ASLEEP;
             }
             if (mPlayerNo == 0)
                 gCamera->mFlags |= 0x2000; /* sm64ds-coop: the sleep zoom is the local player's */
         }
     } else {
-        SetAnim(0xf, 0, 0x1000, 0);
+        SetAnim(PLAYER_ANIM_DAMAGE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     return 0;
 }
@@ -11802,33 +11939,33 @@ int daPly_c::St_Wait_Init() {
     mStatePhase = 0;
     if (!IsVsMode() &&
         ((gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) == 0 || IsCastleFallCutsceneRunning())) {
-        this->SetAnim(0xb3, 0, 0x1000, 0);
-        mStateStep = 0;
+        this->SetAnim(PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        mStateStep = PLAYER_WAIT_STEP_STAND;
         return 1;
     }
 
     if (mIsMega != 0) {
         if (!IsVsMode() && !(gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE))
-            this->SetAnim(0xa0, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         mStateTimer = 900;
         return 1;
     }
 
     if (mToxicSurfaceY != 0x80000000 && mPos.y < mToxicSurfaceY - 0x64000 && mIsMetal == 0 &&
         mIsVanish == 0) {
-        mStateStep = 0xa;
-        this->SetAnim(5, 0, 0x1000, 0);
+        mStateStep = PLAYER_WAIT_STEP_IN_GAS;
+        this->SetAnim(PLAYER_ANIM_GAS_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         return 1;
     }
 
-    mStateStep = 0;
+    mStateStep = PLAYER_WAIT_STEP_STAND;
     if (mSinkDepth > 0x32000) {
-        this->SetAnim(0x7d, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SDROP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     } else if (this->GetHealth() <= 2) {
-        mStateStep = 7;
-        this->SetAnim(0xe, 0x40000000, 0x1000, 0);
+        mStateStep = PLAYER_WAIT_STEP_TIRED_START;
+        this->SetAnim(PLAYER_ANIM_DAMAGE_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     } else {
-        this->SetAnim(0x47, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     mStateTimer = 900;
     return 1;
@@ -11871,8 +12008,8 @@ int daPly_c::St_TurnAround_Main() {
     } else if (mIsAirborne != 0) {
         this->ChangeState(St_Fall);
     } else if (mHorzSpeed <= 0x12000) {
-        if (!this->IsAnim(0x45))
-            this->SetAnim(0x45, 0x40000000, 0x1000, 0);
+        if (!this->IsAnim(PLAYER_ANIM_TRNED))
+            this->SetAnim(PLAYER_ANIM_TRNED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         if (this->FinishedAnim()) {
             TurnAround();
             this->ChangeState(St_Walk);
@@ -11889,7 +12026,7 @@ int daPly_c::St_TurnAround_Main() {
 
 int daPly_c::St_TurnAround_Init() {
 
-    this->SetAnim(0x46, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_TURN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     return 1;
 }
@@ -11967,18 +12104,18 @@ int daPly_c::St_Walk_Main() {
     }
 
     if (mIsBraking != 0) {
-        if (!this->IsAnim(0x37)) {
+        if (!this->IsAnim(PLAYER_ANIM_BREND)) {
             int result = Sound_KeepLoopingAtScaled(mLoopingSoundHandle, 0, mGroundSoundType + 0xe2,
                                        &mCamSpacePos, mHorzSpeed, 0);
             mLoopingSoundHandle = result;
         }
         if (this->FinishedAnim()) {
-            if (this->IsAnim(0x36)) {
+            if (this->IsAnim(PLAYER_ANIM_BRAKE)) {
                 if (mHorzSpeed == 0) {
-                    this->SetAnim(0x37, 0x40000000, 0x1000, 0);
+                    this->SetAnim(PLAYER_ANIM_BREND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 }
             } else {
-                if (this->IsAnim(0x37)) {
+                if (this->IsAnim(PLAYER_ANIM_BREND)) {
                     ClearBraking();
                 }
             }
@@ -11989,7 +12126,7 @@ int daPly_c::St_Walk_Main() {
                         (mIsWalkPace << 7) ||
                 (u16)(mStateFlags & 0xc) != 0)) {
         if (mIsMega != 0) {
-            if (this->FinishedAnim() && this->IsAnim(0x9d)) {
+            if (this->FinishedAnim() && this->IsAnim(PLAYER_ANIM_SU_WALK_END)) {
                 this->ChangeState(daPly_c::ST_WAIT);
                 mStateWork = 1;
                 TryEnterCameraZoomState();
@@ -12090,7 +12227,7 @@ int daPly_c::UpdateWalkingSpeed() {
             }
         }
         mModelOffsetY = 0;
-        if ((param1) == 1) {
+        if ((param1) == PLAYER_CHAR_LUIGI) {
             u16 h = mWaterRunTimer;
             if (((h != 0) && (mWaterRunLatch != 0)) && (h < 30)) {
                 int a = ScaleByCharFactor(0x28000);
@@ -12235,9 +12372,9 @@ int daPly_c::St_Walk_Init() {
         if (IsVsMode() ||
             ((gSaveBlock.file.flags2 & FILE_FLAGS2_INTRO_DONE) && !IsCastleFallCutsceneRunning())) {
             if (mIsMega != 0) {
-                this->SetAnim(0xa0, 0, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             } else {
-                this->SetAnim(0x47, 0, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             }
         }
     } else {
@@ -12281,14 +12418,14 @@ int daPly_c::St_Walk_Init() {
         }
     }
 
-    if (param1 == 1) {
+    if (param1 == PLAYER_CHAR_LUIGI) {
         if (mIsInShallowWater == 0) {
             mDetectWater = 1;
         }
     }
 
     if (mIsMega != 0 && mScale.x != 0x3000) {
-        this->SetNoControlState(0xd, -1, 0);
+        this->SetNoControlState(PLAYER_NOCTRL_MEGA_GROW, -1, 0);
     }
     return 1;
 }
@@ -12303,7 +12440,7 @@ void daPly_c::StartBraking() {
     if (mHorzSpeed > ScaleByCharFactor(0x10000))
         mHorzSpeed = ScaleByCharFactor(0x10000);
     mIsBraking = 1;
-    SetAnim(0x36, 0x40000000, 0x1000, 0);
+    SetAnim(PLAYER_ANIM_BRAKE, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
 }
 
 void daPly_c::UpdateRunDust() {
@@ -12371,7 +12508,7 @@ void daPly_c::UpdateWalkAnim() {
     if (this->mIsMega != 0) {
         short v;
         this->SpawnMegaFootstep();
-        if (this->IsAnim(0x9f) != 0)
+        if (this->IsAnim(PLAYER_ANIM_SU_WALK_START) != 0)
             return;
         v = gControllerInputs[gActivePlayerSlot].mag;
         if (v != 0) {
@@ -12382,14 +12519,14 @@ void daPly_c::UpdateWalkAnim() {
                 } else {
                     spd = v * 3;
                 }
-                SetAnim(0x9e, 0, spd, 0);
+                SetAnim(PLAYER_ANIM_SU_WALK, PLAYER_ANIM_FLAG_LOOP, spd, 0);
                 return;
             } else {
-                SetAnim(0xa4, 0, 0x2000, 0);
+                SetAnim(PLAYER_ANIM_SU_RUN, PLAYER_ANIM_FLAG_LOOP, 0x2000, 0);
                 return;
             }
         } else {
-            SetAnim(0x9d, 0x40000000, 0x1000, 0);
+            SetAnim(PLAYER_ANIM_SU_WALK_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             return;
         }
     } else {
@@ -12407,10 +12544,10 @@ void daPly_c::UpdateWalkAnim() {
         }
 
         if (this->mSinkDepth > 0x32000) {
-            SetAnim(0x7e, 0, gControllerInputs[gActivePlayerSlot].mag, BodyAnimFrame(this));
+            SetAnim(PLAYER_ANIM_SDROP_WALK, PLAYER_ANIM_FLAG_LOOP, gControllerInputs[gActivePlayerSlot].mag, BodyAnimFrame(this));
         } else if (this->mStateStep >= 0x17) {
             this->mStateStep = 0x17;
-            SetAnim(0x61, 0, 0x1000, BodyAnimFrame(this));
+            SetAnim(PLAYER_ANIM_SOFT_STEP, PLAYER_ANIM_FLAG_LOOP, 0x1000, BodyAnimFrame(this));
         } else if (this->mFloorClass == 4 && gControllerInputs[gActivePlayerSlot].mag == 0) {
             Coop_DustAt(this->mPos.x, this->mPos.y, this->mPos.z);
             SetAnim(0x47, 0, 0x1000, 0);
@@ -12419,7 +12556,7 @@ void daPly_c::UpdateWalkAnim() {
             int spd = this->mHorzSpeed >> 3;
             if (spd < 0x400)
                 spd = 0x400;
-            SetAnim(0x48, 0, spd, s5);
+            SetAnim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, spd, s5);
         } else {
             int t = 0x1000 - this->mFloorNormal.y;
             int f = (int)((((long long)t << 10) + 0x800) >> 12);
@@ -12428,7 +12565,7 @@ void daPly_c::UpdateWalkAnim() {
             v = FX_MUL(diff, f);
             if (v < 0)
                 v = 0;
-            SetAnim(0x3f, 0, v + 0x2800, BodyAnimFrame(this));
+            SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, v + 0x2800, BodyAnimFrame(this));
         }
 
         if (BodyAnim(this).WillHitFrame(4) != 0 || BodyAnim(this).WillHitFrame(0x13) != 0) {
@@ -12444,12 +12581,12 @@ void daPly_c::PlayLandingEffects() {
                                                            mPos.x, gWaterHeight, mPos.z, 0);
     }
     if (mSinkDepth > 0x32000) {
-        Sound::PlayBank0(0xb3, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_DEEPSANDWALK, mCamSpacePos);
     } else if (mStateStep >= 0x1e) {
         if (mIsMetal == 0) {
-            Sound::PlayBank0(mGroundSoundType + 0x70, mCamSpacePos);
+            Sound::PlayBank0(mGroundSoundType + NCS_SE_PT_SLOWWALK_NOCODE, mCamSpacePos);
         } else {
-            Sound::PlayBank0(0xa4, mCamSpacePos);
+            Sound::PlayBank0(NCS_SE_PT_METAL_SLOWWALK, mCamSpacePos);
         }
     } else {
         if (mIsMetal == 0) {
@@ -12504,8 +12641,8 @@ int daPly_c::St_Bonk_Main() {
             }
 
             if (mStateArg == 0) {
-                Sound::PlayBank0(mGroundSoundType + 0x50, mCamSpacePos);
-                Sound::PlayCharVoice(mCharacter, 0x11, mCamSpacePos);
+                Sound::PlayBank0(mGroundSoundType + NCS_SE_PT_BOUND_NOCODE, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_FALL_BUT, mCamSpacePos);
                 mStateArg = 1;
             }
 
@@ -12542,7 +12679,7 @@ int daPly_c::St_Bonk_Main() {
 }
 
 int daPly_c::St_Bonk_Init() {
-    this->SetAnim(0x13, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_BKDWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateTimer = 16;
     mHorzSpeed = 0x40;
     mSpeed.y = 0xa000;
@@ -12607,7 +12744,7 @@ int daPly_c::St_BurnLava_Main() {
         if (mIsAirborne == 0) {
             mStateWork++;
             if (mStateWork >= 3) {
-                this->SetAnim(0x17, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_FJPEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 mHorzSpeed = 0;
                 mStateStep++;
             } else {
@@ -12640,7 +12777,7 @@ int daPly_c::St_BurnLava_Init() {
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
     mIsTakingDamage = 1;
-    this->SetAnim(0x16, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_FIREJMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mHorzSpeed = 0;
     mSpeed.y = 0x64000;
     mStateWork = 0;
@@ -12649,7 +12786,7 @@ int daPly_c::St_BurnLava_Init() {
         mStateArg = 0;
     }
     TakeDamage(0x300, 1);
-    Sound::PlayCharVoice(mCharacter, 0x23, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_FIRE, mCamSpacePos);
     return 1;
 }
 
@@ -12717,12 +12854,12 @@ int daPly_c::St_BurnFire_Main() {
 
     switch (mStateStep) {
     case 0:
-        if (this->IsAnim(0x53) != 0) {
+        if (this->IsAnim(PLAYER_ANIM_JUMP) != 0) {
             this->mStateWork += 1;
         }
         if (mIsAirborne == 0) {
             mStateStep = 1;
-            this->SetAnim(0x3f, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             dExtFrameCtrl_c &anim = *mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)];
             anim.speed = 0x4000;
         }
@@ -12731,7 +12868,7 @@ int daPly_c::St_BurnFire_Main() {
         {
         if ((gControllerInputs[gActivePlayerSlot].pressed & 2) != 0) {
             mStateStep = 0;
-            this->SetAnim(0x53, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mIsAirborne = 1;
             mLandSoundPlayed = 0;
             mSpeed.y = 0x1e000;
@@ -12740,12 +12877,12 @@ int daPly_c::St_BurnFire_Main() {
         }
         if (mIsAirborne != 0) {
             mStateStep = 0;
-            this->SetAnim(0x54, 0, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mIsAirborne = 1;
             mLandSoundPlayed = 0;
             break;
         }
-        this->SetAnim(0x3f, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         {
             dExtFrameCtrl_c &anim = *mModels.mBodyModels[this->GetBodyModelID(param1 & 0xff, 0)];
             anim.speed = 0x4000;
@@ -12769,7 +12906,7 @@ int daPly_c::St_BurnFire_Init() {
     mIsTakingDamage = 1;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x16, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_FIREJMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mStateStep = 0;
     mStateTimer = 81;
     /* mFloorClass == 1 is the class SetFloorSurfaceInfo latches on (see the
@@ -12782,7 +12919,7 @@ int daPly_c::St_BurnFire_Init() {
     }
     mHorzSpeed = 0;
     mStateWork = 0;
-    Sound::PlayCharVoice(mCharacter, 0x23, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_FIRE, mCamSpacePos);
     return 1;
 }
 
@@ -12810,7 +12947,7 @@ int daPly_c::Burn() {
 int daPly_c::St_Electrocute_Main() {
     Vector3 pos;
 
-    mLoopingSoundHandle = Sound::PlayLong(mLoopingSoundHandle, 0, 0x10b, mCamSpacePos, 0);
+    mLoopingSoundHandle = Sound::PlayLong(mLoopingSoundHandle, 0, NCS_SE_PL_SPARK, mCamSpacePos, 0);
 
     pos = mPos;
     pos.y += 0x32000;
@@ -12852,8 +12989,8 @@ int daPly_c::St_Electrocute_Init() {
     mHorzSpeed = 0;
     mSpeed.y = 0;
     mVertAccel = 0;
-    this->SetAnim(0x11, 0, 0x1000, 0);
-    Sound::PlayCharVoice(mCharacter, 7, mCamSpacePos);
+    this->SetAnim(PLAYER_ANIM_E_SHOCK, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_H, mCamSpacePos);
     return 1;
 }
 
@@ -12912,17 +13049,18 @@ int daPly_c::TurnIntoYoshiEgg() {
     this->mPos.y = pos.y;
     this->mPos.z = pos.z;
 
-    spawned = dActor_c::Spawn(9, 2, pos, 0, this->mAreaId, -1);
+    spawned = dActor_c::Spawn(daPly_ACTOR_YOSHI_EGG, 2, pos, 0, this->mAreaId, -1);
     ((daYegg_c *)spawned)->mPlayer = this;
     this->mOpacity = 0;
     this->mStateTimer = 210;
     this->mdCcAcPos_c.flags &= ~2;
-    this->mStateStep = 3;
+    this->mStateStep = PLAYER_MOUTH_STEP_IN_EGG;
     this->mPrevVertSpeed = 0;
     this->mEatingPlayer = 0;
     return 1;
 }
 
+/* Back to St_YoshiPower while a hidden player is still in Yoshi's mouth. */
 int daPly_c::TryResumeMouthful() {
     void* p;
     u16 f = mStateFlags & 2;
@@ -12953,7 +13091,7 @@ int daPly_c::BeSpitOut() {
 
     if (player->IsState(St_InYoshiMouth) == 0)
         return 0;
-    player->SetAnim(0x56, 0x40000000, 0x1000, 0);
+    player->SetAnim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
 
     d0 = player->mEatingPlayer;
     m = &d0->mAngle.x;
@@ -12990,7 +13128,7 @@ int daPly_c::BeSpitOut() {
     }
     player->mOpacity = 0x1f;
     player->mdCcAcPos_c.flags &= ~2;
-    player->mStateStep = 2;
+    player->mStateStep = PLAYER_MOUTH_STEP_SPAT_OUT;
     player->mStateTimer = 4;
     player->mIsTakingDamage = 1;
     player->mEatingPlayer = 0;
@@ -12998,7 +13136,7 @@ int daPly_c::BeSpitOut() {
 }
 
 /* Called on a player Yoshi has just taken into his mouth: if he is not in St_InYoshiMouth the
- * eater link is dropped and he returns to the walk state; otherwise step 1 with a 90 frame timer
+ * eater link is dropped and he returns to the walk state; otherwise PLAYER_MOUTH_STEP_HIDDEN with a 90 frame timer
  * and mOpacity 0 (see IsHiddenInYoshiMouth). */
 int daPly_c::HideInYoshiMouth() {
 
@@ -13007,7 +13145,7 @@ int daPly_c::HideInYoshiMouth() {
         this->ChangeState(St_Walk);
         return 0;
     }
-    this->mStateStep = 1;
+    this->mStateStep = PLAYER_MOUTH_STEP_HIDDEN;
     this->mStateTimer = 90;
     this->mOpacity = 0;
     return 1;
@@ -13019,19 +13157,19 @@ int daPly_c::EatenByYoshi(daPly_c *yoshi) {
     if (mEatingPlayer != 0)
         return 0;
     mEatingPlayer = yoshi;
-    SetAnim(0x3f, 0, 0x3000, 0);
-    mStateStep = 0;
+    SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x3000, 0);
+    mStateStep = PLAYER_MOUTH_STEP_EATEN;
     ChangeState(St_InYoshiMouth);
     return 1;
 }
 
-/* daYegg_c asks its player each frame: while the player is inside the egg (St_InYoshiMouth step
- * 3) and mStateWork is non-zero it returns 1 with a random 0..3 in *a (which tilt pair to use)
+/* daYegg_c asks its player each frame: while the player is inside the egg (St_InYoshiMouth,
+ * PLAYER_MOUTH_STEP_IN_EGG) and mStateWork is non-zero it returns 1 with a random 0..3 in *a (which tilt pair to use)
  * and mStateWork in *b (the tilt scale). */
 int daPly_c::GetEggWobble(unsigned char *a, unsigned char *b) {
     extern LevelRng sPlayerRng;
 
-    if (this->IsState(St_InYoshiMouth) && this->mStateStep == 3 && this->mStateWork != 0) {
+    if (this->IsState(St_InYoshiMouth) && this->mStateStep == PLAYER_MOUTH_STEP_IN_EGG && this->mStateWork != 0) {
         *a = ((unsigned)RandomIntInternal(&sPlayerRng.value) >> 4) & 3;
         *b = this->mStateWork;
         return 1;
@@ -13039,11 +13177,11 @@ int daPly_c::GetEggWobble(unsigned char *a, unsigned char *b) {
     return 0;
 }
 
-/* 1 while the player is in St_InYoshiMouth step 1, the hidden stage HideInYoshiMouth starts.
+/* 1 while the player is hidden in St_InYoshiMouth (PLAYER_MOUTH_STEP_HIDDEN), the stage HideInYoshiMouth starts.
  * Asked by TryResumeMouthful. */
 int daPly_c::IsHiddenInYoshiMouth() {
     if (this->IsState(St_InYoshiMouth)) {
-        if (this->mStateStep == 1)
+        if (this->mStateStep == PLAYER_MOUTH_STEP_HIDDEN)
             return 1;
     }
     return 0;
@@ -13056,7 +13194,7 @@ extern daPly_c::State St_InYoshiMouth;
 int daPly_c::IsInsideEgg() {
 
     if (this->IsState(St_InYoshiMouth)) {
-        if (this->mStateStep == 3)
+        if (this->mStateStep == PLAYER_MOUTH_STEP_IN_EGG)
             return 1;
     }
     return 0;
@@ -13069,20 +13207,15 @@ int daPly_c::IsInsideEgg() {
  * state being left, and TESTS the result -- a 0 vetoes the transition. So this
  * handler's return value is what lets the player leave Yoshi's mouth at all.
  *
- * The word at 0x2ec used to be a daPly_c field called mBodyClsnFlags. It is
- * not one: it is the body collider's own `flags` -- dCc_c's, at +0x18
- * -- reached through mdCcAcPos_c now that the member has its
- * real type. Clearing 0x2000 and 0x2 in it is what a cleanup of a carried
- * state looks like. The other two writes are still unnamed offsets -- 0x713
- * and 0x6f5 -- and are left as such rather than guessed at.
+ * The flags cleared here are the body collider's own `flags` (dCc_c's),
+ * reached through mdCcAcPos_c. Clearing 0x2000 and 0x2 in it is what a
+ * cleanup of a carried state looks like; the collider is then re-enabled and
+ * the player made fully opaque again.
  *
  * THE TWO CLEARS DO NOT MERGE. `*p &= ~0x2002` is one instruction shorter and
  * changes the size, so the ROM really does mask twice; measured, not assumed.
  * The `(long long)` round-trip the placeholder body carried was free, and is
  * gone.
- *
- * This file carried the placeholder name func_ov002_020d6084 until the symbol
- * was moved here from ov006. See the commit and include/daPly_c.h.
  */
 int daPly_c::St_InYoshiMouth_Cleanup() {
     unsigned int *p = &mdCcAcPos_c.flags;
@@ -13095,9 +13228,9 @@ int daPly_c::St_InYoshiMouth_Cleanup() {
 
 int daPly_c::St_InYoshiMouth_Main() {
     switch (mStateStep) {
-    case 0:
+    case PLAYER_MOUTH_STEP_EATEN:
         break;
-    case 1:
+    case PLAYER_MOUTH_STEP_HIDDEN:
         {
         daPly_c *r4 = mEatingPlayer;
         daPly_c *eater = r4;
@@ -13142,7 +13275,7 @@ int daPly_c::St_InYoshiMouth_Main() {
             eater->mMouthHoldTimer = (s16)t;
             break;
         }
-    case 2:
+    case PLAYER_MOUTH_STEP_SPAT_OUT:
         if (mStateTimer == 0)
             mdCcAcPos_c.flags |= 0x2000;
         if (this->FinishedAnim()) {
@@ -13151,7 +13284,7 @@ int daPly_c::St_InYoshiMouth_Main() {
             this->ChangeState(St_Hurt);
         }
         break;
-    case 3: {
+    case PLAYER_MOUTH_STEP_IN_EGG: {
         int d = CountMashInputs();
         mStateTimer -= (d << 2);
         mStateWork = d;
@@ -13204,7 +13337,7 @@ void daPly_c::SpawnEgg() {
     rot.z = 0;
     rot.y = rotY;
 
-    daYegg_c *spawned = (daYegg_c *)dActor_c::Spawn(9, mEggParams << 4, pos, &rot, mAreaId, -1);
+    daYegg_c *spawned = (daYegg_c *)dActor_c::Spawn(daPly_ACTOR_YOSHI_EGG, mEggParams << 4, pos, &rot, mAreaId, -1);
     spawned->mPlayer = this;
     AddToHeldObjQueue(spawned);
     mEggParams = 0;
@@ -13226,20 +13359,20 @@ int daPly_c::St_Swallow_Main() {
                 p360->mAngle.z = mAngle.z;
                 Coop_PlyFwd((daPly_c *)(void *)mObjInMouth, COOP_EV_EGG);
                 ((daPly_c *)(void *)mObjInMouth)->TurnIntoYoshiEgg();
-                Sound::PlayCharVoice(0, 0x100, mCamSpacePos);
+                Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_EGG, mCamSpacePos);
             } else {
                 p360->OnTurnIntoEgg(*this);
                 void *q = mObjInMouth;
                 if (((dActor_c *)q)->OnYoshiTryEat() != 1 &&
                     (unsigned short)(mStateFlags & 0x1000) == 0) {
                     unsigned char flag = 0;
-                    if (IsActorID(mObjInMouth, 0xc2) ||
+                    if (IsActorID(mObjInMouth, daPly_ACTOR_BLOCK_S) ||
                         *(int *)((char *)gDebugSettings + 0x238) != 0) {
                         flag |= 1;
                     }
                     mEggParams |= (flag + 1);
                     SpawnEgg();
-                    Sound::PlayCharVoice(0, 0x100, mCamSpacePos);
+                    Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_EGG, mCamSpacePos);
                 }
             }
         }
@@ -13270,7 +13403,7 @@ int daPly_c::St_Swallow_Init() {
             return 1;
         }
     }
-    this->SetAnim(0x70, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_Y_LAY_EGG, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     return 1;
 }
 
@@ -13293,6 +13426,8 @@ int daPly_c::HasSwallowableMouthObj() {
     return o->OnYoshiTryEat() == 6;
 }
 
+/* When mMouthHoldTimer runs out: eats, lays an egg, breathes fire, swallows or spits, as the
+ * mouthful allows. */
 int daPly_c::ReleaseMouthful() {
     if (mMouthHoldTimer != 0)
         return 0;
@@ -13323,7 +13458,7 @@ int daPly_c::ReleaseMouthful() {
         Player_TurnMouthfulIntoEgg(*this);
         break;
     case 5: {
-        if (IsActorID(mObjInMouth, 0x132)) {
+        if (IsActorID(mObjInMouth, daPly_ACTOR_POWER_UP_ITEM)) {
             InitFire();
         }
         mObjInMouth->OnTurnIntoEgg(*this);
@@ -13349,6 +13484,7 @@ int daPly_c::ReleaseMouthful() {
     return 0;
 }
 
+/* St_YoshiPower_Main: what the tongue hit (a wall, a player or an edible actor). */
 int daPly_c::CheckTongueHit() {
     typedef int (*VFunc)(void*);
     s16 saved;
@@ -13357,7 +13493,7 @@ int daPly_c::CheckTongueHit() {
 
     if (IsChangingCap()) {
         if (IsCollectingCap() != 0) return 0;
-        if (this->mHatCharacter != 3) return 0;
+        if (this->mHatCharacter != PLAYER_CHAR_YOSHI) return 0;
     }
     {
         u16 flag = (u16)(this->mStateFlags & 0x1000);
@@ -13383,7 +13519,7 @@ int daPly_c::CheckTongueHit() {
             if (other != 0 && other != this) {
                 if (IsCollectingCap() == 0 && other->OnYoshiTryEat() != 0) {
                     if (IsPlayerActor(other)) {
-                        if (other->param1 == 3) {
+                        if (other->param1 == PLAYER_CHAR_YOSHI) {
                             if (TrySwallowPlayer((daPly_c *)other) != 0)
                                 return 1;
                         } else {
@@ -13423,7 +13559,7 @@ int daPly_c::CheckTongueHit() {
                 }
                 if ((this->mAttackClsn.hitFlags & 2) == 0) {
                     EndTongue(2);
-                    Sound::PlayCharVoice(0, 0xfe, mCamSpacePos);
+                    Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_PACHIN, mCamSpacePos);
                     return 1;
                 }
             }
@@ -13436,8 +13572,8 @@ int daPly_c::CheckTongueHit() {
 }
 
 /* Yoshi (this) tries to swallow another player that his attack hit (called from
- * CheckTongueHit for a player actor with param1 3): needs it vulnerable and nobody in
- * the mouth, then either swallows a spawned cap actor 0x10d (when its mCharacter differs
+ * CheckTongueHit for a player actor playing Yoshi): needs it vulnerable and nobody in
+ * the mouth, then either swallows a spawned cap actor, OBJ_MARIO_CAP (when its mCharacter differs
  * from its param1) or calls EatenByYoshi. */
 int daPly_c::TrySwallowPlayer(daPly_c *other) {
     Vector3 v;
@@ -13453,7 +13589,7 @@ int daPly_c::TrySwallowPlayer(daPly_c *other) {
         v.y = y;
         v.z = mPos.z;
         v.y = y + 0x64000;
-        sp = dActor_c::Spawn(0x10d, (other->param1 << 8) | 5, v, &mAngle, mAreaId, -1);
+        sp = dActor_c::Spawn(daPly_ACTOR_OBJ_MARIO_CAP, (other->param1 << 8) | 5, v, &mAngle, mAreaId, -1);
         if (sp != 0) {
             TakeIntoMouth(sp);
             other->SetNewHatCharacter(mCharacter, 0, 0);
@@ -13513,7 +13649,7 @@ int daPly_c::TongueWallProbe() {
 
     dBgPi res(rl);
     actor = dActor_c::FindWithID(res.GetClsnID());
-    if (actor != 0 && IsActorID(actor, 0xc2)) {
+    if (actor != 0 && IsActorID(actor, daPly_ACTOR_BLOCK_S)) {
         return 0;
     }
 
@@ -13600,7 +13736,7 @@ void daPly_c::ResetYoshiMouthAnim() {
     extern struct G gYHeadEatAnimationFile;
     this->mUseAltBodyModel = 0;
     ((dExtAnmModel_c *)mModels.mHeadModels[3])
-        ->SetAnim((BCA_File *)((void *)gYHeadEatAnimationFile.w[1]), 0x40000000, 0x1000, 0);
+        ->SetAnim((BCA_File *)((void *)gYHeadEatAnimationFile.w[1]), PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     ((dExtAnmModel_c *)mModels.mHeadModels[3])->currFrame = 0;
 }
 
@@ -13621,12 +13757,12 @@ void daPly_c::EndTongue(int animIdx) {
         shifted = ((u32)anim.currFrame << 4) >> 0x10;
         slot[0] = sTongueEndAnims;
         slot[1] = sTongueEndHeadAnims;
-        SetAnim((int)slot[0].w[animIdx], 0x40000000, 0x1000, 0);
+        SetAnim((int)slot[0].w[animIdx], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
 
         if (mUseAltBodyModel == 0) {
             SharedFilePtr *file = (SharedFilePtr *)slot[1].w[animIdx];
             ((dExtAnmModel_c *)mModels.mHeadModels[3])
-                ->SetAnim((BCA_File *)file->filePtr, 0x40000000, 0x1000, 0);
+                ->SetAnim((BCA_File *)file->filePtr, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         }
 
         if (animIdx == 1) {
@@ -13637,14 +13773,14 @@ void daPly_c::EndTongue(int animIdx) {
             ((dExtAnmModel_c *)mModels.mHeadModels[3])->currFrame = val;
         }
 
-        mStateStep = 1;
+        mStateStep = PLAYER_YOSHI_STEP_TONGUE_BACK;
         return;
     }
 
-    SetAnim(0x6c, 0x40000000, -0x1000, 0);
+    SetAnim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, -0x1000, 0);
     ((dExtAnmModel_c *)mModels.mHeadModels[3])
-        ->SetAnim((BCA_File *)gYHeadEatAnimationFile.w[1], 0x40000000, -0x1000, 0);
-    mStateStep = 2;
+        ->SetAnim((BCA_File *)gYHeadEatAnimationFile.w[1], PLAYER_ANIM_FLAG_ONCE, -0x1000, 0);
+    mStateStep = PLAYER_YOSHI_STEP_TONGUE_REWIND;
     mStateTimer = 10;
 }
 
@@ -13673,6 +13809,7 @@ int daPly_c::St_YoshiPower_Cleanup() {
 
 // State globals still have incompatible declarations across the legacy callers.
 extern "C" {
+/* Hurts Yoshi when the mouthful says so, otherwise turns it into an egg. */
 void Player_TurnMouthfulIntoEgg(daPly_c &player) {
     dActor_c *mouthActor = player.mObjInMouth;
     if (mouthActor->OnYoshiTryEat() == 2) {
@@ -13690,7 +13827,7 @@ void Player_TurnMouthfulIntoEgg(daPly_c &player) {
         player.ChangeState(St_Walk);
     }
     player.ClearMouthObject();
-    Sound::PlayCharVoice(0, 0xfd, player.mCamSpacePos);
+    Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_GOKUN, player.mCamSpacePos);
 }
 }
 
@@ -13716,7 +13853,7 @@ int daPly_c::St_YoshiPower_Main() {
     }
 
     switch (mStateStep) {
-    case 0: {
+    case PLAYER_YOSHI_STEP_TONGUE_OUT: {
         if (mStateArg == 0) {
             u32 t4 = (((dExtAnmModel_c *)mModels.mHeadModels[3])->currFrame >> 0xc) << 0x10;
             dExtFrameCtrl_c &anim0 = *mModels.mBodyModels[GetBodyModelID(this->param1 & 0xff, 0)];
@@ -13732,7 +13869,7 @@ int daPly_c::St_YoshiPower_Main() {
         break;
     }
 
-    case 1: {
+    case PLAYER_YOSHI_STEP_TONGUE_BACK: {
         ApproachLinear2(mHeadRot[1], 0, 0x200);
         ApproachLinear2(mHeadRot[2], 0, 0x200);
         int flag = 1;
@@ -13771,11 +13908,11 @@ int daPly_c::St_YoshiPower_Main() {
                     (o)->mFlags |= 0x40000;
                     mObjInMouth->mFlags &= ~0x20000;
                     if (mObjInMouth->OnYoshiTryEat() == 4 || mObjInMouth->OnYoshiTryEat() == 2) {
-                        mStateStep = 3;
+                        mStateStep = PLAYER_YOSHI_STEP_SWALLOW;
                         int f2 = 1;
                         mUseAltBodyModel = f2;
                         mStateTimer = 8;
-                        if (mObjInMouth->actorID != 0x10d)
+                        if (mObjInMouth->actorID != daPly_ACTOR_OBJ_MARIO_CAP)
                             f2 = 0;
                         if (f2 != 0)
                             mStateTimer = 12;
@@ -13788,7 +13925,7 @@ int daPly_c::St_YoshiPower_Main() {
                 if (mModels.mBodyModels[id3]->WillHitFrame(0xc) != 0) {
                     mUseAltBodyModel = 1;
                     if (mObjInMouth->OnYoshiTryEat() == 5) {
-                        if (IsActorID(mObjInMouth, 0x132)) {
+                        if (IsActorID(mObjInMouth, daPly_ACTOR_POWER_UP_ITEM)) {
                             InitFire();
                         }
                         mObjInMouth->OnTurnIntoEgg(*this);
@@ -13820,7 +13957,7 @@ int daPly_c::St_YoshiPower_Main() {
         break;
     }
 
-    case 2: {
+    case PLAYER_YOSHI_STEP_TONGUE_REWIND: {
         ApproachLinear2(mHeadRot[1], 0, 0x200);
         ApproachLinear2(mHeadRot[2], 0, 0x200);
         mHeadRotMode = 1;
@@ -13839,7 +13976,7 @@ int daPly_c::St_YoshiPower_Main() {
         break;
     }
 
-    case 3:
+    case PLAYER_YOSHI_STEP_SWALLOW:
         if (mStateTimer == 0) {
             if (mObjInMouth == 0) {
                 if (mIsUnderwater != 0) {
@@ -13854,7 +13991,7 @@ int daPly_c::St_YoshiPower_Main() {
         }
         break;
 
-    case 4: {
+    case PLAYER_YOSHI_STEP_SPIT: {
         int id5 = this->GetBodyModelID(this->param1 & 0xff, 0);
         if (mModels.mBodyModels[id5]->WillHitFrame(3) != 0) {
             int z = 0;
@@ -13865,7 +14002,7 @@ int daPly_c::St_YoshiPower_Main() {
                 /* The u16 startFrame takes the whole frame, currFrame >> 12;
                    its narrowing folds into the ROM's lsl #4 / lsr #16. */
                 ((dExtAnmModel_c *)mModels.mHeadModels[3])
-                    ->SetAnim((BCA_File *)gYHeadEatOutAnimationFile[1], 0x40000000, 0x1000,
+                    ->SetAnim((BCA_File *)gYHeadEatOutAnimationFile[1], PLAYER_ANIM_FLAG_ONCE, 0x1000,
                               anim6.currFrame >> 12);
             }
         }
@@ -13883,7 +14020,7 @@ int daPly_c::St_YoshiPower_Main() {
                 }
             }
             mObjInMouth = 0;
-            Sound::PlayCharVoice(0, 0xff, mCamSpacePos);
+            Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_HAKU, mCamSpacePos);
         }
         if (this->FinishedAnim() != 0) {
             this->ChangeState(St_Walk);
@@ -13892,7 +14029,7 @@ int daPly_c::St_YoshiPower_Main() {
         break;
     }
 
-    case 5: {
+    case PLAYER_YOSHI_STEP_BREATHE_FIRE: {
         if (mStateTimer != 0) {
             dExtFrameCtrl_c &anim8 = *mModels.mBodyModels[GetBodyModelID(this->param1 & 0xff, 0)];
             if (((unsigned int)(anim8.currFrame << 4) >> 0x10) >= 4) {
@@ -13918,7 +14055,7 @@ int daPly_c::St_YoshiPower_Main() {
                     dExtFrameCtrl_c &anim9 =
                         *mModels.mBodyModels[GetBodyModelID(this->param1 & 0xff, 0)];
                     ((dExtAnmModel_c *)mModels.mHeadModels[3])
-                        ->SetAnim((BCA_File *)gYHeadEatOutAnimationFile[1], 0x40000000, 0x1000,
+                        ->SetAnim((BCA_File *)gYHeadEatOutAnimationFile[1], PLAYER_ANIM_FLAG_ONCE, 0x1000,
                                   anim9.currFrame >> 12);
                 }
                 return 1;
@@ -13931,7 +14068,7 @@ int daPly_c::St_YoshiPower_Main() {
         break;
     }
 
-    case 6: {
+    case PLAYER_YOSHI_STEP_THROW_EGG: {
         dActor_c *p = mHeldObj;
         if (p != 0) {
             ApproachAngle(&mAngle.y, p->mAngle.y, 4, 0x2000, 0x10);
@@ -13940,7 +14077,7 @@ int daPly_c::St_YoshiPower_Main() {
         int id10 = this->GetBodyModelID(this->param1 & 0xff, 0);
         if (mModels.mBodyModels[id10]->WillHitFrame(6) != 0) {
             this->ThrowHeldObj();
-            Sound::PlayCharVoice(0, 0x102, mCamSpacePos);
+            Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_THROW_EGG, mCamSpacePos);
             break;
         }
         if (this->FinishedAnim() != 0) {
@@ -13955,7 +14092,7 @@ int daPly_c::St_YoshiPower_Main() {
     }
 
     AdvanceAnims();
-    if (mUseAltBodyModel == 0 && mStateStep != 6) {
+    if (mUseAltBodyModel == 0 && mStateStep != PLAYER_YOSHI_STEP_THROW_EGG) {
         ((dExtAnmModel_c *)mModels.mHeadModels[3])->Advance();
     }
     return 1;
@@ -13973,29 +14110,29 @@ int daPly_c::St_YoshiPower_Init() {
     }
     if (mHeldObjQueue[0] == 0) {
         if (mFireBreaths != 0) {
-            this->SetAnim(0x6d, 0x40000000, 0x1000, 0);
-            mStateStep = 5;
+            this->SetAnim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            mStateStep = PLAYER_YOSHI_STEP_BREATHE_FIRE;
             mStateTimer = 30;
             mFireBreaths -= 1;
-            Sound::PlayCharVoice(0, 0x101, mCamSpacePos);
+            Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_FIRE, mCamSpacePos);
         } else if (mObjInMouth == 0) {
-            this->SetAnim(0x6c, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             if (mUseAltBodyModel != 0) {
                 ResetYoshiMouthAnim();
             }
-            mStateStep = 0;
+            mStateStep = PLAYER_YOSHI_STEP_TONGUE_OUT;
             mStateArg = 0;
             mAttackClsn.Clear();
             FindEatTarget();
-            Sound::PlayCharVoice(0, 0xfc, mCamSpacePos);
+            Sound::PlayCharVoice(0, NCS_SE_PT_YOSSY_PERON, mCamSpacePos);
         } else {
-            this->SetAnim(0x6d, 0x40000000, 0x1000, 0);
-            mStateStep = 4;
+            this->SetAnim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            mStateStep = PLAYER_YOSHI_STEP_SPIT;
         }
     } else {
         int i;
-        this->SetAnim(0x30, 0x40000000, 0x1000, 0);
-        mStateStep = 6;
+        this->SetAnim(PLAYER_ANIM_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        mStateStep = PLAYER_YOSHI_STEP_THROW_EGG;
         mHeldObj = mHeldObjQueue[0];
         mHeldObj->mFlags |= 0x100;
         ((daYegg_c *)mHeldObj)->ChangeYeggState(1);
@@ -14035,7 +14172,7 @@ void daPly_c::InitFire() {
  * InitFire, sets mFireBreaths to 1, clears the held queue and switches to the alternate body
  * model. */
 void daPly_c::TryBecomeFireYoshi() {
-    if (param1 != 3) {
+    if (param1 != PLAYER_CHAR_YOSHI) {
         mStateFlags &= ~0x1000;
         return;
     }
@@ -14106,6 +14243,8 @@ int daPly_c::IsVulnerable() {
     return 1;
 }
 
+/* Hit by another player's attack: a clash, or hurt and knocked back by
+ * sPlayerVsPlayerKnockback. */
 int daPly_c::TakePlayerAttack(daPly_c *other, unsigned int flags) {
 
     {
@@ -14183,6 +14322,7 @@ int daPly_c::TakePlayerAttack(daPly_c *other, unsigned int flags) {
     }
 }
 
+/* Returns 0 only while this player's punch or kick guards the side facing the attacker. */
 int daPly_c::IsOpenToAttackFrom(dActor_c *o) {
     if (IsState(St_PunchKick)) {
         int j = (mPunchKickStep << 1) & 0xff;
@@ -14197,8 +14337,9 @@ int daPly_c::IsOpenToAttackFrom(dActor_c *o) {
     return 1;
 }
 
+/* A dizzy or hurt player touched by Wario's grab gets carried. */
 int daPly_c::TryGrabbedByWario(daPly_c *arg, int flags) {
-    if ((flags & 0x1000) && arg->param1 == 2 &&
+    if ((flags & 0x1000) && arg->param1 == PLAYER_CHAR_WARIO &&
         (this->IsState(St_DizzyStars) ||
          (this->IsState(St_Hurt) && this->mStateTimer != 0)) &&
         arg->TryGrab(*this)) {
@@ -14208,6 +14349,7 @@ int daPly_c::TryGrabbedByWario(daPly_c *arg, int flags) {
     return 0;
 }
 
+/* Behavior: player against player (attacks, Wario's grab, head bounces). */
 int daPly_c::UpdatePlayerContact() {
     daPly_c *other;
     u32 flags;
@@ -14263,6 +14405,7 @@ void daPly_c::MarkHitLevelObject() {
     this->mStateFlags |= 0x20;
 }
 
+/* UpdatePunchKickAttack: a clash with another player's attack, or the hit effect. */
 void daPly_c::HandleAttackHit() {
     daPly_c *other = (daPly_c *)dActor_c::FindWithID(mAttackClsn.otherOwner);
     if (other == 0)
@@ -14389,7 +14532,7 @@ void daPly_c::UpdatePunchKickAttack(int which) {
     }
 
     mStateFlags &= ~0x20;
-    Sound::PlayBank0(0xb5, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_ENEMY_HIT, mCamSpacePos);
 
     {
         u16 ang = mAngle.y;
@@ -14460,7 +14603,7 @@ int daPly_c::Hurt(const Vector3 &a, u32 b, fx32 dmg, u8 scaleByChar, u8 arg5, u8
 
     hasCap = this->HasNoCap();
     if (hasCap == 0 && this->mCharacter != this->param1 && this->mIsMetal == 0 && b != 0) {
-        Sound::PlayCharVoice(this->mCharacter, 0x22, this->mCamSpacePos);
+        Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_DAMAGE_CHG, this->mCamSpacePos);
     } else {
         int t = 0;
         if ((int)b > 1) t = 1;
@@ -14592,7 +14735,7 @@ int daPly_c::TakeDamage(int damage, int doPre) {
 int daPly_c::BounceOffPlayer() {
     if (this->IsState(St_GroundPound))
         return 0;
-    Sound::PlayCharVoice(this->mCharacter, 0x14, this->mCamSpacePos);
+    Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_STEP, this->mCamSpacePos);
     if (this->IsState(St_BurnLava)) {
         this->mSpeed.y = 0x40000;
         return 1;
@@ -14611,8 +14754,8 @@ void daPly_c::Bounce(fx32 f) {
         return;
     this->ChangeState(St_Jump);
     this->mSpeed.y = f;
-    Sound::PlayCharVoice(this->mCharacter, 0x14, this->mCamSpacePos);
-    Sound::PlayBank0(0xb6, this->mCamSpacePos);
+    Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_STEP, this->mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_STEP_HIT, this->mCamSpacePos);
 }
 
 int daPly_c::BlowOffCap() {
@@ -14624,7 +14767,7 @@ int daPly_c::BlowOffCap() {
 
     if (!this->HasNoCap()) {
         chr = this->param1 & 0xff;
-        if (this->mCharacter != chr && chr != 3) {
+        if (this->mCharacter != chr && chr != PLAYER_CHAR_YOSHI) {
             this->SetNewHatCharacter(this->mCharacter, 0, false);
             this->mHasNoCap = 1;
 
@@ -14635,7 +14778,7 @@ int daPly_c::BlowOffCap() {
             pos.x = xv;
             pos.y = sum;
             pos.z = zv;
-            spawned = Spawn(0x10d, (chr << 8) | 5, pos, 0, this->mAreaId, -1);
+            spawned = Spawn(daPly_ACTOR_OBJ_MARIO_CAP, (chr << 8) | 5, pos, 0, this->mAreaId, -1);
             if (spawned != 0) {
                 if (!IsVsMode()) {
                     ang = GetAngleToCamera(this->mPlayerNo);
@@ -14685,9 +14828,9 @@ int daPly_c::DropStar() {
         pos.z = zv;
 
         if (IsVsMode())
-            spawned = Spawn(0xb2, 0x10, pos, 0, this->mAreaId, -1);
+            spawned = Spawn(daPly_ACTOR_STAR, 0x10, pos, 0, this->mAreaId, -1);
         else
-            spawned = Spawn(0xb3, 0x10, pos, 0, this->mAreaId, -1);
+            spawned = Spawn(daPly_ACTOR_SILVER_STAR, 0x10, pos, 0, this->mAreaId, -1);
 
         if (spawned != 0) {
             ((daStar_c *)spawned)->SeekNewMarker(this, 0);
@@ -14712,7 +14855,7 @@ int daPly_c::DropStar() {
     return 0;
 }
 
-// daPly_c::St_Hurt_Cleanup - clear flag bit 0x80 in the u32 at this+0xb0, return 1.
+/* Leaving the hurt state clears bit 0x80 of the actor flags. */
 int daPly_c::St_Hurt_Cleanup() {
     mFlags &= ~0x80;
     return 1;
@@ -14740,8 +14883,8 @@ int daPly_c::St_Hurt_Main() {
         UpdateHurtKnockback();
         mStateTimer = 0;
         if ((mStateStep & 7) >= 2) {
-            Sound::PlayBank0((u32)mGroundSoundType + 0x50, mCamSpacePos);
-            Sound::PlayCharVoice(mCharacter, 0x11, mCamSpacePos);
+            Sound::PlayBank0((u32)mGroundSoundType + NCS_SE_PT_BOUND_NOCODE, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_FALL_BUT, mCamSpacePos);
         }
         if (mHurtDamage != 0) {
             u32 masked = mStateStep & 0xf0;
@@ -14835,11 +14978,12 @@ void daPly_c::StartHurtFallAnim() {
         return;
     idx = mStateStep;
     if (idx > 1) return;
-    SetAnim(sHurtFallAnims[idx & 7], 0x40000000, 0x1000, (u16)(sHurtFallStartFrames[idx] + 1));
+    SetAnim(sHurtFallAnims[idx & 7], PLAYER_ANIM_FLAG_ONCE, 0x1000, (u16)(sHurtFallStartFrames[idx] + 1));
     mStateStep += 2;
     mStateWork |= 1;
 }
 
+/* St_Hurt_Main: marks mStateWork at the hurt anim's landing frame. */
 void daPly_c::CheckHurtLandFrame() {
     int idx = GetBodyModelID(param1 & 0xff, 0);
     dExtAnmModel_c *anim = mModels.mBodyModels[idx];
@@ -14879,7 +15023,7 @@ int daPly_c::St_Hurt_Init() {
     int mid;
     char *m;
     u8 old;
-    this->SetAnim(sHurtAnims[mStateStep & 7], 0x40000000, 0x1000, 0);
+    this->SetAnim(sHurtAnims[mStateStep & 7], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mid = this->GetBodyModelID(param1 & 0xff, 0);
     m = (char *)mModels.mBodyModels[mid];
     /* r19: the ROM forms the dExtFrameCtrl_c base (+0x50) in a register and
@@ -14979,7 +15123,7 @@ int daPly_c::TryStartSwingPlayer() {
     extern s16 gControllerInputsMag[];
     dActor_c *p;
 
-    if (param1 != 2)
+    if (param1 != PLAYER_CHAR_WARIO)
         return 0;
 
     p = mHeldObj;
@@ -15056,7 +15200,7 @@ int daPly_c::St_SwingPlayer_Main() {
     switch (this->mStateStep) {
     case 0:
         if (this->FinishedAnim()) {
-            SetAnim(0x6d, 0x40000000, 0x1000, 0);
+            SetAnim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             this->mStateStep = 1;
         }
         this->mAngle.y += this->mAngleYSpeed;
@@ -15070,7 +15214,7 @@ int daPly_c::St_SwingPlayer_Main() {
                 if (!IsFlagSet(p, 0x200)) {
                     ThrowSwungObj();
                     DropHeldObject();
-                    SetAnim(0x6e, 0x40000000, 0x1000, 0);
+                    SetAnim(PLAYER_ANIM_Y_EAT_FAIL, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                     this->mStateStep = 3;
                 } else {
                     DropHeldObj();
@@ -15108,13 +15252,13 @@ int daPly_c::St_SwingPlayer_Main() {
                     id = 0x133;
                 mParticle1 = Coop_PtclNew(mParticle1, id, *&v.x, *&v.y, *&v.z, 0, 0);
                 mLoopingSoundHandle =
-                    Sound::PlayLong(mLoopingSoundHandle, 0, 0x1c, mCamSpacePos, 0);
+                    Sound::PlayLong(mLoopingSoundHandle, 0, NCS_SE_PT_WARIO_SWING_LV, mCamSpacePos, 0);
             }
             if (this->mAngleYSpeed != 0)
                 this->mStateTimer = 10;
         }
         if (this->mStateTimer == 0) {
-            SetAnim(0x6f, 0x40000000, 0x1000, 0);
+            SetAnim(PLAYER_ANIM_Y_EAT_SUCCESS, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             this->mStateStep = 2;
         }
         {
@@ -15122,7 +15266,7 @@ int daPly_c::St_SwingPlayer_Main() {
             this->mAngle.y += this->mAngleYSpeed;
             if ((this->mAngleYSpeed <= -0x100 && before < this->mAngle.y) ||
                 (this->mAngleYSpeed >= 0x100 && before > this->mAngle.y))
-                Sound::PlayBank0(0x1b, mCamSpacePos);
+                Sound::PlayBank0(NCS_SE_PT_WARIO_SWING, mCamSpacePos);
         }
         offset.x = 0;
         offset.y = 0x32000;
@@ -15148,7 +15292,7 @@ int daPly_c::St_SwingPlayer_Main() {
 
 int daPly_c::St_SwingPlayer_Init() {
     mHorzSpeed = 0;
-    this->SetAnim(0x6c, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     mAngleYSpeed = mAngle.y - mPreClsnAngleY;
     {
@@ -15171,22 +15315,22 @@ int daPly_c::St_GrabBowserTail_Main() {
     /* Raw on purpose: gDebugSettings (untyped arm9 .bss, 8 TUs) has no recovered layout. */
     extern char gDebugSettings[];
     switch (mStateStep) {
-    case 0:
+    case PLAYER_KOOPA_STEP_GRAB:
         if (this->FinishedAnim()) {
-            mStateStep = 1;
-            this->SetAnim(0x80, 0, 0x1000, 0);
+            mStateStep = PLAYER_KOOPA_STEP_SWING;
+            this->SetAnim(PLAYER_ANIM_P_KOOPA_H_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         }
         break;
-    case 1:
+    case PLAYER_KOOPA_STEP_SWING:
         if ((gControllerInputs[gActivePlayerSlot].pressed & 1) != 0) {
             s16 x = mAngleYSpeed;
             if (x < 0) x = -x;
             if (x > 0xe00)
-                Sound::PlayCharVoice(mCharacter, 0x32, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_KP_THROW_0, mCamSpacePos);
             else
-                Sound::PlayCharVoice(mCharacter, 0x33, mCamSpacePos);
-            mStateStep = 2;
-            this->SetAnim(0x7f, 0x40000000, 0x1000, 0);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_KP_THROW_1, mCamSpacePos);
+            mStateStep = PLAYER_KOOPA_STEP_THROW;
+            this->SetAnim(PLAYER_ANIM_P_KOOPA_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             ThrowHeldObj();
             return 1;
         }
@@ -15196,8 +15340,8 @@ int daPly_c::St_GrabBowserTail_Main() {
             u8 v = mStateWork;
             (this->mStateWork)++;
             if (v > 0x78) {
-                mStateStep = 2;
-                this->SetAnim(0x7f, 0x40000000, 0x1000, 0);
+                mStateStep = PLAYER_KOOPA_STEP_THROW;
+                this->SetAnim(PLAYER_ANIM_P_KOOPA_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 ThrowHeldObj();
                 return 1;
             }
@@ -15239,7 +15383,7 @@ int daPly_c::St_GrabBowserTail_Main() {
                 mAngle.x = sp;
         }
         break;
-    case 2:
+    case PLAYER_KOOPA_STEP_THROW:
         if (this->FinishedAnim())
             this->ChangeState(daPly_c::ST_WAIT);
         break;
@@ -15251,8 +15395,8 @@ int daPly_c::St_GrabBowserTail_Main() {
 
 int daPly_c::St_GrabBowserTail_Init() {
     extern dCamera_c *gCamera;
-    this->SetAnim(0x81, 0x40000000, 0x1000, 0);
-    mStateStep = 0;
+    this->SetAnim(PLAYER_ANIM_P_KOOPA_HOLD, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    mStateStep = PLAYER_KOOPA_STEP_GRAB;
     mAngleYSpeed = 0;
     mStateWork = 0;
     mStateArg = 0;
@@ -15385,8 +15529,8 @@ int daPly_c::TryGrab(dActor_c &actor_) {
         return 1;
     }
     {
-        if (!IsActorID(actor, 0xbd)) {
-            if (!IsActorID(actor, 0xbe)) {
+        if (!IsActorID(actor, daPly_ACTOR_BOMBKING)) {
+            if (!IsActorID(actor, daPly_ACTOR_HOLHEI)) {
                 if (IsState(St_Dive)) {
                     StartHolding(actor);
                     return 1;
@@ -15408,14 +15552,14 @@ int daPly_c::StartHolding(dActor_c *actor) {
     if (mIsUnderwater != 0) {
         (this)->StartSwimCarry();
     } else {
-        if (IsActorID(mHeldObj, 0x116)) {
+        if (IsActorID(mHeldObj, daPly_ACTOR_KOOPATAIL)) {
             mStateStep = 0;
             ChangeState(St_GrabBowserTail);
             return 1;
         }
         if (!IsState(St_Dive)) {
             mStateStep = 0;
-            if (IsActorID(mHeldObj, 0xbd) || IsActorID(mHeldObj, 0xbe))
+            if (IsActorID(mHeldObj, daPly_ACTOR_BOMBKING) || IsActorID(mHeldObj, daPly_ACTOR_HOLHEI))
                 ChangeState(St_HoldHeavy);
             else
                 ChangeState(St_HoldLight);
@@ -15427,8 +15571,8 @@ int daPly_c::StartHolding(dActor_c *actor) {
         int offset = 0xc4;
         if (IsFlagSet(a2, 0x8000)) {
             offset = 0x224;
-            if (param1 == 2) {
-                if (IsActorID(a2, 0xce))
+            if (param1 == PLAYER_CHAR_WARIO) {
+                if (IsActorID(a2, daPly_ACTOR_BOMBHEI))
                     offset = 0xc4;
             }
         }
@@ -15456,7 +15600,7 @@ int daPly_c::St_Throw_Main() {
                 r4 = 0;
         }
         dActor_c *q = mHeldObj;
-        if (IsActorID(q, 0xbd) || IsActorID(q, 0xbe)) {
+        if (IsActorID(q, daPly_ACTOR_BOMBKING) || IsActorID(q, daPly_ACTOR_HOLHEI)) {
             r4 = 7;
         } else if (IsFlagSet(q, 0x200)) {
             r4 = 0xd;
@@ -15476,26 +15620,25 @@ int daPly_c::St_Throw_Main() {
     return 1;
 }
 
-/* mHeldObj is an actor pointer: this reads fBase_c's mFlags (+0xb0) and
- * actorID (+0xc) through it. dActor_c IDs 0xbd
- * and 0xbe get the alternate throw animation.
+/* mHeldObj is an actor pointer: this reads its mFlags and actorID.
+ * King Bob-omb (BOMBKING) and HOLHEI get the heavy throw animation.
  */
 int daPly_c::St_Throw_Init() {
     dActor_c *held = mHeldObj;
     if (!IsFlagSet(held, 0x200)) {
-        if (IsActorID(held, 0xbd) || IsActorID(held, 0xbe)) {
-            this->SetAnim(0x91, 0x40000000, 0x1000, 0);
+        if (IsActorID(held, daPly_ACTOR_BOMBKING) || IsActorID(held, daPly_ACTOR_HOLHEI)) {
+            this->SetAnim(PLAYER_ANIM_H_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         } else {
-            this->SetAnim(0x30, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         }
-        Sound::PlayCharVoice(mCharacter, 0x13, mCamSpacePos);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_THROW, mCamSpacePos);
     } else {
-        this->SetAnim(0x8a, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_N_CARRY_PUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     }
     return 1;
 }
 
-// daPly_c::St_Thrown_Cleanup - clear flag bit 0x2000 in the u32 at this+0x2ec, return 1.
+/* Leaving the thrown state clears bit 0x2000 of the body collider flags. */
 int daPly_c::St_Thrown_Cleanup() {
     mdCcAcPos_c.flags &= ~0x2000;
     return 1;
@@ -15516,7 +15659,7 @@ int daPly_c::St_Thrown_Main() {
             UpdateSliding(0x8000);
             if (mStateArg == 0) {
                 mStateArg = 1;
-                Sound::PlayCharVoice(mCharacter, 6, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_S, mCamSpacePos);
             }
             int r5 = CheckFallDamage();
             if (r5 != 2 && mIsInShallowWater == 0) {
@@ -15569,8 +15712,8 @@ int daPly_c::St_Thrown_Main() {
 int daPly_c::St_Thrown_Init() {
     if (IsFlagSet(this, 0x400))
         mStateTimer = 4;
-    Sound::PlayCharVoice(mCharacter, 0x1d, mCamSpacePos);
-    this->SetAnim(0x15, 0x40000000, 0x1000, 0x12);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_FALL, mCamSpacePos);
+    this->SetAnim(PLAYER_ANIM_JFDWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0x12);
     mStateStep = 0;
     mStateWork = 0;
     mAngle.y = mPrevAngle.y;
@@ -15579,13 +15722,13 @@ int daPly_c::St_Thrown_Init() {
 }
 
 /* Clears bit 1 of the body-collision flags, then if something is holding the
- * player at +0x35c and its actorID is 0xbf, tells it to drop and clears the
+ * player (mGrabbedByActor) is another player, tells it to drop and clears the
  * slot. Note the callee is daPly_c::DropActor() --
- * invoked with THAT actor as its this, not the player's: whatever occupies
- * 0x35c is itself a daPly_c. Kept as an extern "C" call rather than a method
+ * invoked with THAT actor as its this, not the player's: whatever holds the
+ * player here is itself a daPly_c. Kept as an extern "C" call rather than a method
  * call so the source does not assert a type this function cannot evidence.
  *
- * 0x35c is mGrabbedByActor, NOT mHeldObj at 0x358 -- those are different slots; the
+ * mGrabbedByActor is NOT mHeldObj -- those are different slots: the
  * object the player holds and the actor holding the player.
  */
 int daPly_c::St_Grabbed_Cleanup() {
@@ -15654,8 +15797,8 @@ int daPly_c::St_Grabbed_Init() {
     mdCcAcPos_c.flags |= 2;
     mIsBodyClsnEnabled = 0;
     mSkipGroundUpdate = 1;
-    Sound::PlayCharVoice(mCharacter, 6, mCamSpacePos);
-    this->SetAnim(0x71, 0, 0x1000, 0);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_S, mCamSpacePos);
+    this->SetAnim(PLAYER_ANIM_STRUGGLE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mHideShadow = 1;
     mStateStep = 0;
     return 1;
@@ -15704,7 +15847,7 @@ int daPly_c::GrabbedBy(dActor_c *arg) {
 int daPly_c::KnockBack(int a1, int a2, int a3) {
     if (this->IsVulnerable() == 0)
         return 0;
-    Sound::PlayCharVoice(this->mCharacter, 0x1d, this->mCamSpacePos);
+    Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_FALL, this->mCamSpacePos);
     this->mPrevAngle.y = a3;
     this->mAngle.y = a3 + 0x8000;
     this->mHorzSpeed = a1;
@@ -15827,7 +15970,7 @@ void daPly_c::SetStomachSlideAttackClsn() {
         v.x = 0;
         v.y = 0;
         r2 = r3;
-        if (param1 == 2) {
+        if (param1 == PLAYER_CHAR_WARIO) {
             v.z = 0xa0000;
             r2 = 0x78000;
         }
@@ -15839,7 +15982,7 @@ void daPly_c::SetStomachSlideAttackClsn() {
         r2 = 0xc0000;
     }
     a5 = 0x1400;
-    if (param1 == 3)
+    if (param1 == PLAYER_CHAR_YOSHI)
         a5 = 0x400;
     SetAttackClsn(&v, r2, r3, a5, 0);
 }
@@ -15861,7 +16004,7 @@ void daPly_c::SetSlideKickAttackClsn() {
         v.x = 0;
         v.y = 0;
         r2 = r3;
-        if (param1 == 2) {
+        if (param1 == PLAYER_CHAR_WARIO) {
             v.z = 0xa0000;
             r2 = 0x78000;
         }
@@ -15892,7 +16035,7 @@ void daPly_c::SetSweepKickAttackClsn() {
         v.x = 0;
         v.y = 0;
         r2 = r3;
-        if (param1 == 2) {
+        if (param1 == PLAYER_CHAR_WARIO) {
             v.z = 0xa0000;
             r2 = 0x78000;
         }
@@ -15913,7 +16056,7 @@ void daPly_c::SetGroundPoundAttackClsn() {
         v.x = 0;
         v.y = -0x32000;
         v.z = 0;
-        if (param1 == 2)
+        if (param1 == PLAYER_CHAR_WARIO)
             r2 = 0xc8000;
         SetAttackClsn(&v, r2, 0x5a000, 0x20, 0);
     } else if (mIsMega == 0) {
@@ -15945,7 +16088,7 @@ void daPly_c::SetKickAttackClsn() {
         v.z = 0x64000;
         r2 = 0x50000;
         r3 = 0xbe000;
-        if (param1 == 2) {
+        if (param1 == PLAYER_CHAR_WARIO) {
             v.z = 0x8c000;
             r2 = 0x78000;
         }
@@ -15975,7 +16118,7 @@ void daPly_c::SetSecondPunchAttackClsn() {
         v.z = 0x5a000;
         r2 = 0x46000;
         r3 = 0x82000;
-        if (param1 == 2) {
+        if (param1 == PLAYER_CHAR_WARIO) {
             v.z = 0x78000;
             r2 = 0x64000;
         }
@@ -16004,7 +16147,7 @@ void daPly_c::SetFirstPunchAttackClsn() {
         v.z = 0x50000;
         r2 = 0x3c000;
         r3 = 0x46000;
-        if (param1 == 2) {
+        if (param1 == PLAYER_CHAR_WARIO) {
             v.z = 0x6e000;
             r2 = 0x5a000;
         }
@@ -16090,8 +16233,8 @@ int daPly_c::St_SlideKick_Main() {
 
     if (mHorzSpeed == 0) {
         if (this->FinishedAnim() != 0) {
-            if (this->IsAnim(0x67) != 0) {
-                this->SetAnim(0x66, 0x40000000, 0x1000, 0);
+            if (this->IsAnim(PLAYER_ANIM_SLIDING_KICK) != 0) {
+                this->SetAnim(PLAYER_ANIM_SLIDING_KICK_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             } else {
                 mPrevAngle.y = mAngle.y;
                 mStateStep = 1;
@@ -16146,10 +16289,10 @@ int daPly_c::St_SlideKick_Main() {
 
 int daPly_c::St_SlideKick_Init() {
     extern LevelRng sPlayerRng;
-    Sound::PlayBank0(0x11, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_SIDE_JUMP_ROLL, mCamSpacePos);
     unsigned int r = RandomIntInternal(&sPlayerRng.value);
     Sound::PlayCharVoice(mCharacter, sSlideKickVoices[(r >> 4) & 1], mCamSpacePos);
-    this->SetAnim(0x67, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_SLIDING_KICK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     int *yv = &mHorzSpeed;
     mSpeed.y = 0x14000;
     yv[0] += 0xf000;
@@ -16175,10 +16318,10 @@ int daPly_c::St_SweepKick_Main() {
 }
 
 int daPly_c::St_SweepKick_Init() {
-    this->SetAnim(0x68, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_ROLL_KICK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mHorzSpeed = 0;
     mAttackClashed = 0;
-    Sound::PlayCharVoice(mCharacter, 0xa, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_KICK, mCamSpacePos);
     return 1;
 }
 
@@ -16283,7 +16426,7 @@ int daPly_c::St_ButtSlide_Main() {
         if (mIsAirborne == 0) {
             if (mLandSoundPlayed == 0) {
                 mLandSoundPlayed = 1;
-                Sound::PlayBank0(mGroundSoundType + 0x50, mCamSpacePos);
+                Sound::PlayBank0(mGroundSoundType + NCS_SE_PT_BOUND_NOCODE, mCamSpacePos);
             }
             if (mStateWork == 0 && mFloorNormal.y >= 0xfc1) {
                 mSpeed.y = -mPrevVertSpeed / 2;
@@ -16306,7 +16449,7 @@ int daPly_c::St_ButtSlide_Main() {
         mAngle.z = 0;
         mAngle.x = mAngle.z;
         if (mStateWork == 0) {
-            this->SetAnim(0x42, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SLIPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             mPrevAngle.y = mAngle.y;
             mStateWork = 1;
         } else if (this->FinishedAnim() != 0) {
@@ -16323,7 +16466,7 @@ int daPly_c::St_ButtSlide_Main() {
 
 int daPly_c::St_ButtSlide_Init() {
     extern dCamera_c *gCamera;
-    this->SetAnim(0x41, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_SLIP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     if (mSlideType) {
         gCamera->SetSlideState(mPlayerNo);
@@ -16410,8 +16553,8 @@ int daPly_c::St_StomachSlide_Main() {
             if (TryEnterBigFallLanding()) {
                 return 1;
             }
-            if (this->IsAnim(0x40) && this->FinishedAnim()) {
-                this->SetAnim(0x43, 0x40000000, 0x1000, 0);
+            if (this->IsAnim(PLAYER_ANIM_SLDCT) && this->FinishedAnim()) {
+                this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             }
             {
                 u16 flags = gControllerInputs[gActivePlayerSlot].pressed;
@@ -16432,7 +16575,7 @@ int daPly_c::St_StomachSlide_Main() {
                     }
                 }
                 PlayJumpSound(0);
-                this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             }
         }
         SetStomachSlideAttackClsn();
@@ -16448,7 +16591,7 @@ int daPly_c::St_StomachSlide_Main() {
             mStatePhase = 0;
             mSpeed.y = 0;
             mStateStep = 0;
-            this->SetAnim(0x43, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             break;
         }
         UpdateSlideSteering();
@@ -16469,18 +16612,18 @@ int daPly_c::St_StomachSlide_Main() {
         if (mStateStep == 0) {
             dActor_c *light = mHeldObj;
             if (IsHoldingObject(this)) {
-                u32 animId = 0x18;
+                u32 animId = PLAYER_ANIM_CARRY_LOST;
                 if (IsFlagSet(light, 0x8000)) {
-                    animId = 0x8b;
-                    if (param1 == 2) {
-                        if (IsActorID(light, 0xce)) {
-                            animId = 0x18;
+                    animId = PLAYER_ANIM_N_CARRY_LOST;
+                    if (param1 == PLAYER_CHAR_WARIO) {
+                        if (IsActorID(light, daPly_ACTOR_BOMBHEI)) {
+                            animId = PLAYER_ANIM_CARRY_LOST;
                         }
                     }
                 }
-                this->SetAnim(animId, 0x40000000, 0x1000, 0);
+                this->SetAnim(animId, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             } else {
-                this->SetAnim(0x3e, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_LOST, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             }
             mPrevAngle.y = mAngle.y;
             {
@@ -16511,7 +16654,7 @@ int daPly_c::St_StomachSlide_Main() {
 
 int daPly_c::St_StomachSlide_Init() {
     extern dCamera_c *gCamera;
-    this->SetAnim(0x40, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_SLDCT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     if (mSlideType) {
         gCamera->SetSlideState(mPlayerNo);
@@ -16526,10 +16669,10 @@ int daPly_c::St_StomachSlide_Init() {
 
 int daPly_c::St_Dive_Init() {
     extern LevelRng sPlayerRng;
-    Sound::PlayBank0(0x11, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_SIDE_JUMP_ROLL, mCamSpacePos);
     unsigned int r = RandomIntInternal(&sPlayerRng.value);
     Sound::PlayCharVoice(mCharacter, sDiveVoices[(r >> 4) & 1], mCamSpacePos);
-    this->SetAnim(0x40, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_SLDCT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateStep = 0;
     int *yv = &mHorzSpeed;
     mSpeed.y = 0x1e000;
@@ -16555,11 +16698,11 @@ int daPly_c::IsDiving() {
 }
 
 int daPly_c::LostGrabbedObject() {
-    return ((this))->IsAnim(0x18) || ((this))->IsAnim(0x8b);
+    return ((this))->IsAnim(PLAYER_ANIM_CARRY_LOST) || ((this))->IsAnim(PLAYER_ANIM_N_CARRY_LOST);
 }
 
 int daPly_c::IsFrontSliding() {
-    return ((this))->IsAnim(0x43) || ((this))->IsAnim(0x40);
+    return ((this))->IsAnim(PLAYER_ANIM_SLPBK) || ((this))->IsAnim(PLAYER_ANIM_SLDCT);
 }
 
 int daPly_c::DeflectSlideOffWall() {
@@ -16634,7 +16777,7 @@ int daPly_c::St_PunchKick_Main() {
                     u8 idx2 = gActivePlayerSlot;
                     s16 val = gControllerInputs[idx2].mag;
                     if (val == 0 && mPunchKickStep == 2) {
-                        this->SetAnim(0x52, 0x40000000, 0x1000, 0);
+                        this->SetAnim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                         mPrevAngle.y = mAngle.y;
                         mHorzSpeed = 0;
                     }
@@ -16663,7 +16806,7 @@ void daPly_c::StartPunchKickStep() {
     if (gControllerInputs[gActivePlayerSlot].held & 2) {
         mPunchKickStep = 2;
     }
-    SetAnim(sPunchKickAnims[mPunchKickStep], 0x40000000, 0x1000, 0);
+    SetAnim(sPunchKickAnims[mPunchKickStep], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     model = GetBodyModelID(param1 & 0xff, 0);
     dExtFrameCtrl_c *ctrl = &(dExtFrameCtrl_c &)*mModels.mBodyModels[model];
     if ((this && this) && this) {
@@ -16688,13 +16831,13 @@ void daPly_c::StartPunchKickStep() {
     }
     Sound::PlayCharVoice(mCharacter, sPunchKickVoices[idx], mCamSpacePos);
     if ((mIsMega) != 0) {
-        Sound::PlayBank0(0xd5, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_BIG_PUNCHKICK, mCamSpacePos);
         return;
     }
     if ((mPunchKickStep) != 2) {
-        Sound::PlayBank0(7, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_PUNCH_SWING, mCamSpacePos);
     } else {
-        Sound::PlayBank0(8, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_KICK_SWING, mCamSpacePos);
     }
 }
 
@@ -16748,7 +16891,7 @@ void daPly_c::FallOffClimb() {
  * horizontally of the pound is dropped into St_Fall. */
 void daPly_c::KnockOffClimbingPlayers() {}
 
-// daPly_c::St_GroundPound_Cleanup - clear flag bit 0x20 in the u32 at this+0x2ec, return 1.
+/* Leaving the ground pound clears bit 0x20 of the body collider flags. */
 int daPly_c::St_GroundPound_Cleanup() {
     mdCcAcPos_c.flags &= ~0x20;
     return 1;
@@ -16772,15 +16915,15 @@ int daPly_c::St_GroundPound_Main() {
         if (FinishedAnim() != 0) {
             mStateStep -= 1;
             if (mStateStep != 0) {
-                u32 anim = 0x3c;
-                if (mIsMega != 0) anim = 0xa2;
-                this->SetAnim(anim, 0x40000000, 0x1000, 0);
+                u32 anim = PLAYER_ANIM_HIPAT;
+                if (mIsMega != 0) anim = PLAYER_ANIM_SU_HIPAT;
+                this->SetAnim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             } else {
-                u32 anim = 0x3d;
-                if (mIsMega != 0) anim = 0xa1;
-                this->SetAnim(anim, 0x40000000, 0x1000, 0);
+                u32 anim = PLAYER_ANIM_HIPED;
+                if (mIsMega != 0) anim = PLAYER_ANIM_SU_HIPED;
+                this->SetAnim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 mSpeed.y = -0x32000;
-                Sound::PlayCharVoice(mCharacter, 0x15, mCamSpacePos);
+                Sound::PlayCharVoice(mCharacter, NCS_SE_VO_HIP_ATK, mCamSpacePos);
                 mPeakY = mPos.y;
             }
         }
@@ -16791,7 +16934,7 @@ int daPly_c::St_GroundPound_Main() {
         if (st != 0) {
             if (st == 1) {
                 PlayLandingSoundOnce();
-                this->SetAnim(0x42, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_SLIPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
                 mStateStep = 0xff;
                 *&mdCcAcPos_c.flags &= ~0x20;
             }
@@ -16808,9 +16951,9 @@ int daPly_c::St_GroundPound_Main() {
                     return 1;
                 KnockOffClimbingPlayers();
                 if (mIsMega != 0) {
-                    Sound::PlayBank0(0xd3, mCamSpacePos);
+                    Sound::PlayBank0(NCS_SE_PT_BIG_HIPATTACK, mCamSpacePos);
                 } else {
-                    Sound::PlayBank0((u32)mGroundSoundType + 0x90, mCamSpacePos);
+                    Sound::PlayBank0((u32)mGroundSoundType + NCS_SE_PT_HIPATTACK_NOCODE, mCamSpacePos);
                 }
                 {
                     Vector3 v;
@@ -16832,7 +16975,7 @@ int daPly_c::St_GroundPound_Main() {
                             v.y = y2;
                             Coop_PtclSimple(kPtclMegaGroundPoundDryB, xx, y2, zz);
                         }
-                    } else if (param1 != 2) {
+                    } else if (param1 != PLAYER_CHAR_WARIO) {
                         int yy = mPos.y + 0xa000;
                         v.y = yy;
                         Coop_PtclSimple(kPtclGroundPound, x, yy, z);
@@ -16885,12 +17028,12 @@ int daPly_c::St_GroundPound_Init() {
   mSpeed.y = 0;
   mHorzSpeed = 0;
   mPrevAngle.y = mAngle.y;
-  anim=0x3b;
+  anim=PLAYER_ANIM_HIPSR;
   if (mIsMega)
-      anim = 0xa3;
-  this->SetAnim(anim, 0x40000000, 0x1000, 0);
+      anim = PLAYER_ANIM_SU_HIPSR;
+  this->SetAnim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
   mStateStep = 2;
-  Sound::PlayBank0(6, mCamSpacePos);
+  Sound::PlayBank0(NCS_SE_PT_ROLL, mCamSpacePos);
   mdCcAcPos_c.flags |= 0x20;
   return 1;
 }
@@ -16901,7 +17044,7 @@ int daPly_c::BeginAttack() {
         ChangeState(St_Throw);
         return 1;
     }
-    if (param1 == 3 && mIsMega == 0) {
+    if (param1 == PLAYER_CHAR_YOSHI && mIsMega == 0) {
         ChangeState(St_YoshiPower);
         return 1;
     }
@@ -16923,7 +17066,7 @@ int daPly_c::BeginAttack() {
 /* Being carried up a tornado. The player orbits mAttachedActor: the horizontal
  * offset is rotated by an ever-increasing mAngleYSpeed while mAttachOffsetY
  * climbs at mSpeed.y. Leaving happens at the tornado's own height limit
- * (+0xdc on it) or on a collision bit. A dBgCh_Gnd from 0x64000 above the
+ * (a field of the tornado actor) or on a collision bit. A dBgCh_Gnd from 0x64000 above the
  * candidate position decides whether the player is placed there or clamped to
  * mGroundY.
  */
@@ -16988,14 +17131,14 @@ int daPly_c::St_TornadoSpin_Main() {
 int daPly_c::St_TornadoSpin_Init() {
     extern dCamera_c *gCamera;
     ReleaseHeldActor();
-    this->SetAnim(0x5f, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_SPIN_JUMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mSpeed.y = 0;
     mVertAccel = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
     gCamera->SetCarriedState(mPlayerNo);
     mAttachOffsetY = mPos.y - mAttachedActor->mPos.y;
-    Sound::PlayCharVoice(mCharacter, 0x26, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_TATSUMAKI, mCamSpacePos);
     return 1;
 }
 
@@ -17039,7 +17182,7 @@ void daPly_c::UpdateBalloonWobble(short *r1, short *r2) {
 void daPly_c::PlayBalloonBounceSound() {
     if (mStateArg)
         return;
-    Sound::PlayBank0(0xbd, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_BALOON_BOUND, mCamSpacePos);
     mStateArg = 0x1e;
 }
 
@@ -17089,7 +17232,7 @@ s32 daPly_c::St_Balloon_Main() {
             if (mSpeed.y > 0xc000)
                 mSpeed.y = 0xc000;
         }
-        Sound::PlayBank0(0xbe, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_BALOON_JUMP, mCamSpacePos);
         mStateTimer = 8;
     }
 
@@ -17163,7 +17306,7 @@ int daPly_c::St_Balloon_Init() {
     mAngleYSpeed = 0x100;
     mAngleXSpeed = 0x100;
     mPrevVertSpeed = mSpeed.y;
-    mModels.mAnmModel1.SetAnim((BCA_File *)((void *)gBMarioStartAnimationFile[1]), 0x40000000,
+    mModels.mAnmModel1.SetAnim((BCA_File *)((void *)gBMarioStartAnimationFile[1]), PLAYER_ANIM_FLAG_ONCE,
                                0x1000, 0);
     mModels.mAnmModel1.currFrame = 0;
     return 1;
@@ -17207,7 +17350,7 @@ void daPly_c::InitBalloonMario() {
     Coop_PtclSimple(kPtclBalloonPowerA, v.x, v.y, v.z);
     Coop_PtclSimple(kPtclBalloonPowerB, v.x, v.y, v.z);
 
-    Sound::PlayBank0(0xd7, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_BALOON_CHG, mCamSpacePos);
 }
 
 int daPly_c::St_WindCarry_Main() {
@@ -17215,7 +17358,7 @@ int daPly_c::St_WindCarry_Main() {
     if (mIsAirborne == 0) {
         this->PlayLandingSoundOnce();
         this->ChangeState(St_Dive);
-        this->SetAnim(0x43, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mSpeed.y = 0;
         return 1;
     }
@@ -17239,7 +17382,7 @@ int daPly_c::St_WindCarry_Main() {
     }
 
     if (mStateStep == 0 && FinishedAnim() != 0) {
-        this->SetAnim(0x73, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SHOOT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         {
             u8* q = &this->mStateStep;
             *q = *q + 1;
@@ -17252,7 +17395,7 @@ int daPly_c::St_WindCarry_Main() {
 int daPly_c::St_WindCarry_Init() {
     extern dCamera_c *gCamera;
     DropHeldObj();
-    this->SetAnim(0x4a, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_JUMP_TO_FLY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mSpeed.y = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
@@ -17260,6 +17403,7 @@ int daPly_c::St_WindCarry_Init() {
     return 1;
 }
 
+/* In a wind column: flow particle and sound, and St_WindCarry when airborne. */
 int daPly_c::TryEnterWindCarry() {
     int t = mPos.y + 0x514000;
     if (t < -0x2134000)
@@ -17271,7 +17415,7 @@ int daPly_c::TryEnterWindCarry() {
         v.x = v.z;
         SpawnCurrentFlowParticle(v);
     }
-    mSurfaceSoundHandle = Sound::PlayLong(mSurfaceSoundHandle, 3, 0x90, mCamSpacePos, 0);
+    mSurfaceSoundHandle = Sound::PlayLong(mSurfaceSoundHandle, 3, NCS_SE_SCL_BLOWUP_WIND, mCamSpacePos, 0);
     if (IsState(St_WindCarry) || IsState(St_Cannon) || IsState(daPly_c::ST_OWL) ||
         mIsMetal || mIsMega || mIsNoControl || mIsAirborne == 0)
         return 0;
@@ -17301,7 +17445,7 @@ int daPly_c::St_JumpQuicksand_Main() {
 
 int daPly_c::St_JumpQuicksand_Init() {
     mJumpedFromQuicksand = 1;
-    this->SetAnim(0x53, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mStateWork = 0;
     mSpeed.y = 0;
     mIsAirborne = 1;
@@ -17309,7 +17453,7 @@ int daPly_c::St_JumpQuicksand_Init() {
     return 1;
 }
 
-// daPly_c::St_Cannon_Cleanup - clear flag bit 0x20 in the u32 at this+0x2ec, return 1.
+/* Leaving the cannon clears bit 0x20 of the body collider flags. */
 int daPly_c::St_Cannon_Cleanup() {
     mdCcAcPos_c.flags &= ~0x20;
     return 1;
@@ -17341,8 +17485,8 @@ int daPly_c::St_Cannon_Main() {
         mdCcAcPos_c.flags |= 0x20;
         Coop_CnnFly(p, mPlayerNo); /* sm64ds-coop: our camera's pitch back */
         PlayBank3SoundAtPosition(0x14f, &mCamSpacePos);
-        Sound::PlayBank0(0xb9, mCamSpacePos);
-        Sound::PlayCharVoice(mCharacter, 0xc, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_GO_UP, mCamSpacePos);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JUMP_T0, mCamSpacePos);
         ClearNoControl();
         mIsControlDisabled = 0;
         break;
@@ -17364,7 +17508,7 @@ int daPly_c::St_Cannon_Main() {
             return 1;
         }
         if (mHasWings != 0 && mSpeed.y < 0) {
-            this->SetAnim(0x72, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SHOOT_TO_FLY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             mStateStep = 3;
             return 1;
         }
@@ -17397,7 +17541,7 @@ int daPly_c::St_Cannon_Init() {
     mLandSoundPlayed = 0;
     ReleaseHeldActor();
     mStateStep = 0;
-    this->SetAnim(0x73, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_SHOOT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mVertAccel = -0x1200;
     mOpacity = 0;
     mIsBodyClsnEnabled = 0;
@@ -17542,7 +17686,7 @@ int daPly_c::St_Owl_Main() {
     }
 
     if (this->FinishedAnim()) {
-        this->SetAnim(0x58, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_MONKEY_WAIT_R, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     mPrevAngle.y = mAngle.y;
     AdvanceAnims();
@@ -17555,7 +17699,7 @@ int daPly_c::St_Owl_Init() {
     mVertAccel = 0;
     mStateStep = 0;
     mHorzSpeed = 0;
-    this->SetAnim(0x5b, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_MONKEY_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     gCamera->SetCarriedState(mPlayerNo);
     StartStateMusic(0x2f);
     return 1;
@@ -17569,6 +17713,7 @@ int daPly_c::ReleaseOwl() {
     return 1;
 }
 
+/* daOwl_c: -1 when the player does not hang from it, else whether he lets go. */
 int daPly_c::GetOwlGripState() {
     if (!this->IsState(daPly_c::ST_OWL) || this->mHeldObj == 0)
         return -1;
@@ -17753,12 +17898,12 @@ int daPly_c::St_Fly_Main() {
     if (mIsAirborne == 0) {
         this->PlayLandingSoundOnce();
         this->ChangeState(St_Dive);
-        this->SetAnim(0x43, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mSpeed.y = 0;
         return 1;
     }
 
-    if (this->IsAnim(0x4a) != 0) {
+    if (this->IsAnim(PLAYER_ANIM_JUMP_TO_FLY) != 0) {
         if (mSpeed.y > 0x20000) {
             mVertAccel = -0x3400;
             if (mSpeed.y >= 0) {
@@ -17772,7 +17917,7 @@ int daPly_c::St_Fly_Main() {
             if (this->FinishedAnim() != 0) {
                 mVertAccel = 0;
                 mTerminalVelocity = -0x4b000;
-                this->SetAnim(0x49, 0, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_FLY_POSE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             }
         } else {
             mVertAccel = 0;
@@ -17802,7 +17947,7 @@ int daPly_c::St_Fly_Main() {
     if (mPrevVertSpeed >= 0x30000) {
         if (mPrevAngle.x > 0x800) {
             if (mStateArg == 0) {
-                Sound::PlayBank0(0xb9, mCamSpacePos);
+                Sound::PlayBank0(NCS_SE_PT_GO_UP, mCamSpacePos);
                 PlayJumpSound(2);
                 mStateArg++;
             }
@@ -17839,7 +17984,7 @@ int daPly_c::St_Fly_Main() {
         if (r1 >= 0x100) {
             r1 = 0x100;
         }
-        mLoopingSoundHandle = Sound_KeepLoopingAtWithPitch(mLoopingSoundHandle, 0, 0x104, 3, r1, &mCamSpacePos, 0);
+        mLoopingSoundHandle = Sound_KeepLoopingAtWithPitch(mLoopingSoundHandle, 0, NCS_SE_PL_FLY_LV, 3, r1, &mCamSpacePos, 0);
     }
     AdvanceAnims();
     return 1;
@@ -17856,11 +18001,11 @@ int daPly_c::St_Fly_Init() {
     ReleaseHeldActor();
     if (mStateStep == 0) {
         mSpeed.y = 0x5d000;
-        this->SetAnim(0x4a, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_JUMP_TO_FLY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mTerminalVelocity = -0x4000;
     } else {
         mVertAccel = 0;
-        this->SetAnim(0x49, 0, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_FLY_POSE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
     gCamera->SetFlyState(mPlayerNo);
     return 1;
@@ -17883,7 +18028,7 @@ void daPly_c::InitWingFeathers(bool b_) {
     int b = b_;
 
     if (!IsVsMode()) {
-        if (param1 != 0) return;
+        if (param1 != PLAYER_CHAR_MARIO) return;
     }
     EndMega();
     mHasWings = 1;
@@ -17929,7 +18074,7 @@ int daPly_c::St_Land_Main() {
                 this->ChangeState(St_LongJump);
                 return 1;
             }
-            if (this->IsAnim(0x4e) != 0) {
+            if (this->IsAnim(PLAYER_ANIM_TJMP2) != 0) {
                 mAngle.y = mPrevAngle.y;
             }
             if (IsHoldingObject(this)) {
@@ -17956,10 +18101,10 @@ int daPly_c::St_Land_Main() {
 
     if (mStateTimer == 0) {
         if ((gControllerInputs[gActivePlayerSlot].mag != 0) || (this->FinishedAnim() != 0)) {
-            if (this->IsAnim(0x1b) != 0) {
-                this->SetAnim(0x2e, 0x40000000, 0x1000, 0);
+            if (this->IsAnim(PLAYER_ANIM_BROAD_JUMP_END) != 0) {
+                this->SetAnim(PLAYER_ANIM_SQUAT_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             } else {
-                if (this->IsAnim(0x4e) != 0) {
+                if (this->IsAnim(PLAYER_ANIM_TJMP2) != 0) {
                     mAngle.y = (s16)(mAngle.y + 0x8000);
                 }
                 if ((gControllerInputs[gActivePlayerSlot].mag != 0) &&
@@ -18025,11 +18170,11 @@ int daPly_c::St_Land_Init() {
         r1 = 0x52;
     }
 
-    this->SetAnim(r1, 0x40000000, 0x1000, 0);
+    this->SetAnim(r1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
 
     int idx = gActivePlayerSlot;
     short sval = gControllerInputs[idx].mag;
-    if (sval == 0 && (IsAnim(0x2b) || IsAnim(0x4c))) {
+    if (sval == 0 && (IsAnim(PLAYER_ANIM_BACK_JUMP_END) || IsAnim(PLAYER_ANIM_ROLL_JUMP_END))) {
         (this)->PlayLandVoice();
     }
     mStateStep = 0;
@@ -18046,7 +18191,7 @@ int daPly_c::St_Land_Init() {
 }
 
 int daPly_c::GetLandingAnim() {
-    if (IsAnim(0x54) == 0)
+    if (IsAnim(PLAYER_ANIM_LAND) == 0)
         mJumpComboTimer = 8;
     if (mIsMega != 0)
         return 0x9b;
@@ -18069,7 +18214,7 @@ int daPly_c::St_SmallLaunchUp_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x56, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mSpeed.y = 0x2a000;
     mHorzSpeed = 0;
     mAngle.x = mPrevAngle.x;
@@ -18087,7 +18232,7 @@ int daPly_c::St_SlopeJump_Main() {
     if (gControllerInputs[gActivePlayerSlot].pressed & 1) {
         mPrevAngle.y = mAngle.y;
         if (mIsMega == 0) {
-            if (param1 == 3) {
+            if (param1 == PLAYER_CHAR_YOSHI) {
                 this->ChangeState(St_YoshiPower);
             } else {
                 this->ChangeState(St_Dive);
@@ -18107,7 +18252,7 @@ int daPly_c::St_SlopeJump_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x53, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mSpeed.y = 0x2a000;
     ApplyQuicksandToJump();
     if (mHorzSpeed > 0) {
@@ -18120,7 +18265,7 @@ int daPly_c::St_SlopeJump_Init() {
 int daPly_c::TryEnterCrazedCrateState(dActor_c *held) {
     if (held == 0)
         return 0;
-    if (!IsActorID(held, 0xc1))
+    if (!IsActorID(held, daPly_ACTOR_BATTA_BLOCK))
         return 0;
     ChangeState(St_CrazedCrate);
     return 1;
@@ -18153,7 +18298,7 @@ int daPly_c::St_CrazedCrate_Main() {
             mJumpComboStage++;
             BounceOnCrazedCrate(this->mJumpComboStage);
         } else {
-            if (param1 == 3) {
+            if (param1 == PLAYER_CHAR_YOSHI) {
                 if (mObjInMouth != 0) {
                     ((fBase_c *)mObjInMouth)->MarkForDestruction();
                 }
@@ -18167,7 +18312,7 @@ int daPly_c::St_CrazedCrate_Main() {
                 ReleaseHeldActor();
             }
             this->ChangeState(St_StomachSlide);
-            this->SetAnim(0x43, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         }
     }
 
@@ -18197,7 +18342,7 @@ int daPly_c::St_CrazedCrate_Init() {
   mJumpComboStage = 0;
   mIsAirborne = 1;
   mLandSoundPlayed = 0;
-  this->SetAnim(0x43, 0x40000000, 0x1000, 0);
+  this->SetAnim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
   BounceOnCrazedCrate(mJumpComboStage);
   mPrevAngle.y = mAngle.y;
   mdCcAcPos_c.flags |= 0x20;
@@ -18210,8 +18355,8 @@ void daPly_c::SpinBounce(fx32 f) {
     if (this->GetHealth() == 0)
         return;
     this->mSpeed.y = f;
-    Sound::PlayCharVoice(this->mCharacter, 0x28, this->mCamSpacePos);
-    Sound::PlayBank0(0xb6, this->mCamSpacePos);
+    Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_POIN, this->mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_STEP_HIT, this->mCamSpacePos);
     this->mStatePhase = 1;
     this->ChangeState(St_Spin);
 }
@@ -18256,7 +18401,7 @@ int daPly_c::St_Spin_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x5f, 0, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_SPIN_JUMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     mTerminalVelocity = -0x10000;
     if (mStatePhase) {
         mSpeed.y = 0x50000;
@@ -18302,7 +18447,7 @@ int daPly_c::St_LongJump_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x1a, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_BROAD_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mSpeed.y = 0x1e000;
     ApplyQuicksandToJump();
     mVertAccel = -0x2000;
@@ -18311,11 +18456,11 @@ int daPly_c::St_LongJump_Init() {
         mHorzSpeed = 0x3c000;
     }
     if (mIsMetal == 0) {
-        Sound::PlayBank0((u32)mGroundSoundType + 0x30, mCamSpacePos);
+        Sound::PlayBank0((u32)mGroundSoundType + NCS_SE_PT_JUMP_NOCODE, mCamSpacePos);
     } else {
-        Sound::PlayBank0(0xa0, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_METAL_JUMP, mCamSpacePos);
     }
-    Sound::PlayCharVoice(mCharacter, 4, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JUMP_B0, mCamSpacePos);
     return 1;
 }
 
@@ -18348,7 +18493,7 @@ int daPly_c::St_SideFlip_Main() {
             }
         } else {
             if (this->FinishedAnim()) {
-                this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+                this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
             }
         }
 
@@ -18361,7 +18506,7 @@ int daPly_c::St_SideFlip_Main() {
                 mVertAccel = -0x3400;
             }
         } else {
-            if (param1 == 1 && IsState(St_BackFlip)) {
+            if (param1 == PLAYER_CHAR_LUIGI && IsState(St_BackFlip)) {
                 mStatePhase = 0;
                 this->ChangeState(St_Spin);
                 return 1;
@@ -18372,7 +18517,7 @@ int daPly_c::St_SideFlip_Main() {
             dExtFrameCtrl_c &anim = *mModels.mBodyModels[GetBodyModelID(param1 & 0xff, 0)];
             u32 w = anim.currFrame;
             if ((u16)(w >> 12) == 0x10) {
-                Sound::PlayBank0(0xf, mCamSpacePos);
+                Sound::PlayBank0(NCS_SE_PT_ROLL_SWING, mCamSpacePos);
             }
         }
     }
@@ -18388,10 +18533,10 @@ int daPly_c::St_WaterJump_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x53, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mSpeed.y = 0x2a000;
     mHorzSpeed = 0x12000;
-    Sound::PlayBank0(0x18, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_JUMP_FROM_WATER, mCamSpacePos);
     PlayJumpSound(0);
     return 1;
 }
@@ -18403,10 +18548,10 @@ int daPly_c::St_HeadstandJump_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x1c, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_HANDSTAND_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mSpeed.y = 0x3e000;
     mHorzSpeed = 0x18000;
-    Sound::PlayCharVoice(mCharacter, 0xc, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JUMP_T0, mCamSpacePos);
     return 1;
 }
 
@@ -18460,8 +18605,8 @@ int daPly_c::St_WallJump_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x28, 0x40000000, 0x1000, 0);
-    if (param1 == 2) {
+    this->SetAnim(PLAYER_ANIM_WJMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    if (param1 == PLAYER_CHAR_WARIO) {
         mSpeed.y = 0x2aa00;
     } else {
         SetVertSpeedByCharFactor(0x3e000);
@@ -18471,7 +18616,7 @@ int daPly_c::St_WallJump_Init() {
     mPrevAngle.y = mAngle.y;
     mStateWork = 1;
     mStateStep = 0;
-    Sound::PlayCharVoice(mCharacter, 0xc, mCamSpacePos);
+    Sound::PlayCharVoice(mCharacter, NCS_SE_VO_JUMP_T0, mCamSpacePos);
     return 1;
 }
 
@@ -18488,9 +18633,9 @@ int daPly_c::St_BackFlip_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    this->SetAnim(0x2a, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_BACK_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mSpeed.y = 0x3e000;
-    if (param1 == 1)
+    if (param1 == PLAYER_CHAR_LUIGI)
         mSpeed.y = 0x4c000;
     ApplyQuicksandToJump();
     mHorzSpeed = 0x10000;
@@ -18508,9 +18653,9 @@ int daPly_c::St_SlideKickRecover_Init() {
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
     mSpeed.y = 0x20000;
-    this->SetAnim(0x56, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     PlayJumpSound(0);
-    Sound::PlayBank0(0xf, mCamSpacePos);
+    Sound::PlayBank0(NCS_SE_PT_ROLL_SWING, mCamSpacePos);
     return 1;
 }
 
@@ -18530,7 +18675,7 @@ int daPly_c::St_SideFlip_Init() {
     mHorzSpeed = 0x8000;
     mSpeed.y = 0x3e000;
     ApplyQuicksandToJump();
-    this->SetAnim(0x4d, 0x40000000, 0x1000, 0);
+    this->SetAnim(PLAYER_ANIM_TJMP1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     mPrevAngle.y = mDesiredAngleY;
     mAngle.y = mDesiredAngleY + 0x8000;
     PlayJumpSound(0);
@@ -18557,11 +18702,11 @@ int daPly_c::St_Fall_Init() {
     mJumpComboStage = 0;
     mIsAirborne = 1;
     mLandSoundPlayed = 0;
-    if (this->IsAnim(0x41)) {
-        this->SetAnim(0x44, 0x40000000, 0x1000, 0);
+    if (this->IsAnim(PLAYER_ANIM_SLIP)) {
+        this->SetAnim(PLAYER_ANIM_SLPLA, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mStateStep = 1;
     } else {
-        this->SetAnim(0x54, 0x40000000, 0x1000, 0);
+        this->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         mStateStep = 0;
     }
     mPeakY = mPos.y;
@@ -18601,7 +18746,7 @@ void daPly_c::UpdateYoshiFlutter() {
         }
         mStateStep = 0;
         mStateWork = 0;
-        SetAnim(0x54, 0x40000000, 0x1000, 0);
+        SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         return;
     }
 
@@ -18622,7 +18767,7 @@ void daPly_c::UpdateYoshiFlutter() {
         if ((mStateWork) == 1) {
             mStateStep = 1;
             mVertAccel = 0;
-            SetAnim(0x3f, 0, 0x1000, 0);
+            SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             dExtFrameCtrl_c &anim = *mModels.mBodyModels[GetBodyModelID(param1 & 0xff, 0)];
             anim.speed = 0x4000;
         }
@@ -18631,6 +18776,7 @@ void daPly_c::UpdateYoshiFlutter() {
 
 // leftover: member form DIFFs
 extern "C" {
+/* Luigi's air handler: holding B while falling plays the scuttle and cuts gravity. */
 void Player_UpdateLuigiScuttle(daPly_c *player) {
     extern unsigned char gControllerInputsHeld[];
     player->mVertAccel = -0x4000;
@@ -18645,7 +18791,7 @@ void Player_UpdateLuigiScuttle(daPly_c *player) {
         return;
     }
     if ((gControllerInputs[gActivePlayerSlot].held) & 2) {
-        player->SetAnim(0x3f, 0, 0x1000, 0);
+        player->SetAnim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         dExtFrameCtrl_c &anim =
             *player->mModels.mBodyModels[player->GetBodyModelID(player->param1 & 0xff, 0)];
         anim.speed = 0x4000;
@@ -18657,14 +18803,15 @@ void Player_UpdateLuigiScuttle(daPly_c *player) {
         } else {
             player->mVertAccel = player->ScaleGravityByCharFactor(-0x4000);
         }
-    } else if (player->IsAnim(0x3f) != 0) {
-        player->SetAnim(0x54, 0, 0x1000, 0);
+    } else if (player->IsAnim(PLAYER_ANIM_RUN) != 0) {
+        player->SetAnim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
 }
 }
 
 // leftover: member form DIFFs
 extern "C" {
+/* Mario's and Wario's air handler: hold-jump gravity and the wing glide. */
 void Player_UpdateJumpGravity(daPly_c *player) {
     extern unsigned char gControllerInputsHeld[];
     player->mVertAccel = player->ScaleGravityByCharFactor(-0x4000);
@@ -18677,7 +18824,7 @@ void Player_UpdateJumpGravity(daPly_c *player) {
     if (player->mSpeed.y >= 0)
         return;
     if (player->mJumpComboStage == 1)
-        player->SetAnim(0x50, 0x40000000, 0x1000, 0);
+        player->SetAnim(PLAYER_ANIM_2JMP2, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
     if ((gControllerInputs[gActivePlayerSlot].held & 2) == 0)
         return;
     if (player->mHasWings == 0)
@@ -18723,7 +18870,7 @@ int daPly_c::St_Jump_Main() {
                 u32 w = anim.currFrame;
                 u16 t = (u16)(w >> 12);
                 if (t == 4 || t == 0x18 || t == 0x2c) {
-                    Sound::PlayBank0(0xf, mCamSpacePos);
+                    Sound::PlayBank0(NCS_SE_PT_ROLL_SWING, mCamSpacePos);
                 }
             }
         } else {
@@ -18791,9 +18938,9 @@ int daPly_c::St_Jump_Init() {
         }
         ApplyQuicksandToJump();
         if (mIsMega == 0) {
-            this->SetAnim(sJumpComboAnims[mJumpComboStage], 0x40000000, 0x1000, 0);
+            this->SetAnim(sJumpComboAnims[mJumpComboStage], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         } else {
-            this->SetAnim(0x9c, 0x40000000, 0x1000, 0);
+            this->SetAnim(PLAYER_ANIM_SU_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
         }
         if (mHorzSpeed > ScaleByCharFactor(0x64000)) {
             mHorzSpeed = ScaleByCharFactor(0x64000);
@@ -18801,7 +18948,7 @@ int daPly_c::St_Jump_Init() {
     }
 
     mStateWork = 0;
-    if (param1 == 3) {
+    if (param1 == PLAYER_CHAR_YOSHI) {
         if (mJumpComboStage != 2)
             mStateWork = 1;
     }
@@ -18827,7 +18974,7 @@ int daPly_c::St_Jump_Init() {
 /* recovered: shared common types */
 
 void daPly_c::PlayLandVoice() {
-    Sound::PlayCharVoice(this->mCharacter, 0x10, this->mCamSpacePos);
+    Sound::PlayCharVoice(this->mCharacter, NCS_SE_VO_LAND_H, this->mCamSpacePos);
 }
 
 extern "C" {
@@ -18841,7 +18988,7 @@ void daPly_c::PlayJumpSound(int jumpStage) {
     if ((mIsMetal) == 0) {
         Sound::PlayBank0((mGroundSoundType) + 0x30, mCamSpacePos);
     } else {
-        Sound::PlayBank0(0xa0, mCamSpacePos);
+        Sound::PlayBank0(NCS_SE_PT_METAL_JUMP, mCamSpacePos);
     }
     int voice = (jumpStage * 2) + (inline_fn(&sPlayerRng.value) & 1);
     Sound::PlayCharVoice(mCharacter, sJumpVoices[voice], mCamSpacePos);
@@ -18892,7 +19039,7 @@ int daPly_c::CheckAirCancels() {
             mPrevAngle.y = mAngle.y;
 
             if (mIsMega == 0) {
-                if (param1 == 3) {
+                if (param1 == PLAYER_CHAR_YOSHI) {
                     ChangeState(St_YoshiPower);
                 } else {
                     ChangeState(St_Dive);
@@ -18913,7 +19060,7 @@ void daPly_c::UpdateAirMovement(int accel, int decel) {
     extern s16 gControllerInputsMag[];
     int targetSpeed;
 
-    if (param1 == 1)
+    if (param1 == PLAYER_CHAR_LUIGI)
         accel <<= 1;
 
     if (gControllerInputs[gActivePlayerSlot].mag != 0) {
@@ -19046,7 +19193,7 @@ int daPly_c::CheckFallDamage() {
 
         gCamera->ShakeFromPoint(&mPos, 0x7d0000);
         mIsFallScreaming = 0;
-        Sound::PlayCharVoice(mCharacter, 7, mCamSpacePos);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_H, mCamSpacePos);
     } else if (fallHeight > 0x47e000) {
         if (FloorIsSlippery() == 0) {
             if (TakeDamage(0x200, 1) != 0) {
@@ -19066,7 +19213,7 @@ int daPly_c::CheckFallDamage() {
             mSpeed.y = 0;
             gCamera->ShakeFromPoint(&mPos, 0x7d0000);
             mIsFallScreaming = 0;
-            Sound::PlayCharVoice(mCharacter, 7, mCamSpacePos);
+            Sound::PlayCharVoice(mCharacter, NCS_SE_VO_DAMAGE_H, mCamSpacePos);
         }
     }
 
@@ -19123,7 +19270,7 @@ int daPly_c::TryEnterBigFallLanding() {
 
 void daPly_c::ShakeCameraOnWarioLanding() {
     extern dCamera_c *gCamera;
-    if (param1 != 2)
+    if (param1 != PLAYER_CHAR_WARIO)
         return;
     if (mPeakY - mPos.y < 0x190000)
         return;
@@ -19488,7 +19635,7 @@ int daPly_c::Render() {
                 }
             }
             bodyMdl->dExtSimpleModel_c::Render(&mScale);
-            if (param1 == 1) {
+            if (param1 == PLAYER_CHAR_LUIGI) {
                 mModels.mTexSeqPlayer[0].Update(mModels.mBodyModels[1]->data);
                 mModels.mTexSeqPlayer[0].currFrame = mPlayerTexFrame << 12;
             }
@@ -19537,7 +19684,7 @@ int daPly_c::Render() {
                     *dst = *src;
                     ((VObj *)(char *)mModels.mHeadModels[i])->m14(&mScale);
                 }
-                if (param1 == 1) {
+                if (param1 == PLAYER_CHAR_LUIGI) {
                     mModels.mTexSeqPlayer[1].Update(mModels.mHeadModels[1]->data);
                     mModels.mTexSeqPlayer[1].currFrame = mPlayerTexFrame << 12;
                 }
@@ -19565,14 +19712,7 @@ int daPly_c::Render() {
    why no gate ever noticed: an uncompilable file is dropped by all of them.
    Only two declarations were ever needed from the header; they are restated
    below under their real names. */
-/* Were spelled `func_02111b64` / `func_02111b6c` -- invented names that
-       exist in no symbols.txt anywhere in config/. ov002's own relocs record
-       both sites as `kind:load` to an address claimed by 17 and 13 modules
-       respectively (config/arm9/overlays/ov002/relocs.txt:6676-6677). A `load`
-       cannot answer a function, which rules out ov012/ov025/ov045/ov052; of
-       the data claimants that remain, ov055 alone declares BOTH addresses
-       unambiguous `kind:bss`. ov017 and ov033 are clean at 0x02111b6c but
-       ambiguous at 0x02111b64; every other candidate is ambiguous at both. */
+/* The two ov055 data words below are named by the module that declares them. */
 
 extern "C" void Player_RenderMirrorReflection(dExtSimpleModel_c *obj, Vector3 *vec, unsigned int opacity) {
     extern Matrix4x3 gScratchMtx;
@@ -19623,6 +19763,7 @@ extern "C" void Player_RenderMirrorReflection(dExtSimpleModel_c *obj, Vector3 *v
     *src = saved;
 }
 
+/* While held by a player or an actor: the pose from its carry matrix. */
 int daPly_c::UpdateGrabbedPose() {
     extern Matrix4x3 gScratchMtx;
     Vector3s angs;
@@ -19674,7 +19815,7 @@ int daPly_c::UpdateGrabbedPose() {
         Matrix4x3_ApplyInPlaceToRotationX(&gScratchMtx, mAngle.x);
         Matrix4x3_ApplyInPlaceToRotationZ(&gScratchMtx, mAngle.z);
     } else {
-        if (IsActorID(p, 0xbd)) {
+        if (IsActorID(p, daPly_ACTOR_BOMBKING)) {
             Matrix4x3_ApplyInPlaceToTranslation(&gScratchMtx, 0x5800, -0x6800, -0x2000);
             Matrix4x3_ApplyInPlaceToRotationXYZExt(&gScratchMtx, 0x3c71, 0x38e, -0x4e38);
         } else {
@@ -19723,6 +19864,7 @@ void daPly_c::GetShadowSize(int *p1, int *p2) {
     *p1 += 0x28000;
 }
 
+/* Body, head and bubble matrices from mPos and the angles, then the drop shadow. */
 void daPly_c::UpdatePlayerMatrices() {
     extern union Matrix4x3 gScratchMtx;
     int depth, radius;
@@ -19784,7 +19926,7 @@ void daPly_c::UpdatePlayerMatrices() {
         if (fr->GetClsnID() != -1) {
             void *a = dActor_c::FindWithID(fr->GetClsnID());
             if (a != 0) {
-                if (IsActorID((dActor_c *)a, 0xa1)) {
+                if (IsActorID((dActor_c *)a, daPly_ACTOR_DOSUN)) {
                     depth += 0x3c000;
                 }
             }
@@ -19799,6 +19941,7 @@ void daPly_c::UpdatePlayerMatrices() {
 
 // local extern: include-free shard, the call passes the object as an untyped pointer so it cannot use the header member
 
+/* The bone pass, then the held object's and the head's matrices. */
 void daPly_c::UpdateBoneMatrices() {
     extern Matrix4x3 gScratchMtx;
     unsigned int mid;
@@ -19853,23 +19996,25 @@ dExtAnm2Model_c *daPly_c::GetBodyModel() {
     return mModels.mBodyModels[id];
 }
 
+/* Sets the hands' model flag while carrying outside the carry anims. */
 int daPly_c::UpdateCarryHandPose() {
     int id;
     id = GetBodyModelID(param1 & 0xff, 0);
     mModels.mBodyModels[id]->ReleaseBoneToMainAnim(8);
     if (!IsHoldingObject(this))
         return 0;
-    if (IsAnim(0x30) || IsAnim(0x2f) || IsAnim(0x33) || IsAnim(0x18) || IsAnim(0x8a) ||
-        IsAnim(0x87) || IsAnim(0x8b) || IsAnim(0x6d) || IsAnim(0x6f) || IsAnim(0x6c) ||
-        IsAnim(0x91) || IsAnim(0x8e) || IsAnim(0x90) || IsAnim(0x8f) || IsAnim(0x43) ||
-        IsAnim(0x5b) || IsAnim(0x58) || IsAnim(0x81) || IsAnim(0x80) || IsAnim(0xaf) ||
-        IsAnim(0xb0))
+    if (IsAnim(PLAYER_ANIM_CARRY_THROW) || IsAnim(PLAYER_ANIM_CARRY_START) || IsAnim(PLAYER_ANIM_CARRY_WAIT) || IsAnim(PLAYER_ANIM_CARRY_LOST) || IsAnim(PLAYER_ANIM_N_CARRY_PUT) ||
+        IsAnim(PLAYER_ANIM_N_CARRY_WAIT) || IsAnim(PLAYER_ANIM_N_CARRY_LOST) || IsAnim(PLAYER_ANIM_Y_EAT_OUT) || IsAnim(PLAYER_ANIM_Y_EAT_SUCCESS) || IsAnim(PLAYER_ANIM_Y_EAT) ||
+        IsAnim(PLAYER_ANIM_H_CARRY_THROW) || IsAnim(PLAYER_ANIM_H_CARRY_START) || IsAnim(PLAYER_ANIM_H_CARRY_WAIT) || IsAnim(PLAYER_ANIM_H_CARRY_WALK) || IsAnim(PLAYER_ANIM_SLPBK) ||
+        IsAnim(PLAYER_ANIM_MONKEY_START) || IsAnim(PLAYER_ANIM_MONKEY_WAIT_R) || IsAnim(PLAYER_ANIM_P_KOOPA_HOLD) || IsAnim(PLAYER_ANIM_P_KOOPA_H_WAIT) || IsAnim(PLAYER_ANIM_SWIM_CARRY) ||
+        IsAnim(PLAYER_ANIM_PADDLE_CARRY))
         return 0;
     id = GetBodyModelID(param1 & 0xff, 0);
     mModels.mBodyModels[id]->PoseBoneFromOtherAnim(8);
     return 1;
 }
 
+/* Behavior: blinking powerups, the matrices, and the mDrawn* copies Render reads. */
 void daPly_c::PrepareDraw() {
     u8 save_6fd;
     u8 save_6f9;
@@ -20085,13 +20230,13 @@ int daPly_c::Behavior() {
         mPeakY = mPos.y;
 
     if (mIsAirborne == 0 && mIsFallScreaming != 0) {
-        Sound::PlayCharVoice(mCharacter, 0x2e, mCamSpacePos);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_STOP, mCamSpacePos);
         mIsFallScreaming = 0;
     }
     if (mIsAirborne != 0 && mIsFallScreaming == 0 && IsState(St_Spin) == 0 &&
         (mPeakY - mPos.y) > 0x47e000) {
         mIsFallScreaming = 1;
-        Sound::PlayCharVoice(mCharacter, 0x1d, mCamSpacePos);
+        Sound::PlayCharVoice(mCharacter, NCS_SE_VO_FALL, mCamSpacePos);
     }
 
     if (mIsInShallowWater != 0 && mIsUnderwater == 0 && mIsAirborne == 0)
@@ -20180,7 +20325,7 @@ int daPly_c::Behavior() {
     }
 
     gCarriedYoshiEggParams = 0;
-    if (param1 == 3) {
+    if (param1 == PLAYER_CHAR_YOSHI) {
         void *p = mHeldObjQueue[0];
         if (p != 0)
             gCarriedYoshiEggParams = ((daYegg_c *)p)->mParamHigh;
@@ -20217,7 +20362,7 @@ coop_publish:
 
 #undef LAU
 
-// Match: daPly_c::InitResources (ov002:0x020e558c).
+// daPly_c::InitResources.
 // The 0x14-byte block allocated for mHeldObjQueue is zeroed in place with
 // mwccarm's __builtin__clear intrinsic: that is the compiler's inline CLEAR
 // (5 x 4 strb post-inc, subs/bne) aimed at the heap pointer itself. Value-
@@ -20298,7 +20443,7 @@ s32 daPly_c::InitResources() {
     mPrevAreaId = mAreaId;
     f254 = gCarriedYoshiEggParams;
     if (f254 != 0) {
-        if (param1 == 3) {
+        if (param1 == PLAYER_CHAR_YOSHI) {
             mEggParams = f254;
             SpawnEgg();
             if ((f254 & 0x80) != 0) {
@@ -20370,15 +20515,15 @@ void daPly_c::LoadModelsAndAnims() {
         s32 a = mCharacter;
         if (a != b) {
         switch (b) {
-        case 0:
+        case PLAYER_CHAR_MARIO:
             dExtSimpleModel_c::LoadFile(gMarioCapModelFile);
             mLoadedResourceFlags |= 2;
             break;
-        case 1:
+        case PLAYER_CHAR_LUIGI:
             dExtSimpleModel_c::LoadFile(gLuigiCapModelFile);
             mLoadedResourceFlags |= 4;
             break;
-        case 2:
+        case PLAYER_CHAR_WARIO:
             dExtSimpleModel_c::LoadFile(gWarioCapModelFile);
             mLoadedResourceFlags |= 8;
             break;
@@ -20492,7 +20637,7 @@ void daPly_c::LoadModelsAndAnims() {
             mModels.mHeadModels[i]->SetFile(dExtSimpleModel_c::LoadFile(*sHeadCapModelFiles[i]), 1,
                                             1);
             ((dExtAnmModel_c *)mModels.mHeadModels[i])
-                ->SetAnim((BCA_File *)gYHeadEatAnimationFile.filePtr, 0, 0x1000, 0);
+                ->SetAnim((BCA_File *)gYHeadEatAnimationFile.filePtr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         } else {
             mModels.mHeadModels[i] = new dExtSimpleModel_c;
             mModels.mHeadModels[i]->SetFile(dExtSimpleModel_c::LoadFile(*sHeadCapModelFiles[i]), 1,
@@ -20527,13 +20672,13 @@ void daPly_c::LoadModelsAndAnims() {
             mModels.mBodyModels[4]->Func_020162C4((BCA_File *)gPlayerAnimFiles[0xC6]->filePtr, 0,
                                                   0x1000, 0);
             mModels.mAnmModel1.SetFile(dExtSimpleModel_c::LoadFile(gBMarioAllModelFile), 1, 1);
-            mModels.mAnmModel1.SetAnim((BCA_File *)gBMarioStartAnimationFile.filePtr, 0, 0x1000, 0);
+            mModels.mAnmModel1.SetAnim((BCA_File *)gBMarioStartAnimationFile.filePtr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
             mModels.mAnmModel2.SetFile(dExtSimpleModel_c::LoadFile(gWingModelFile), 1, 1);
-            mModels.mAnmModel2.SetAnim((BCA_File *)gWingFlutterAnimationFile.filePtr, 0, 0x1000, 0);
+            mModels.mAnmModel2.SetAnim((BCA_File *)gWingFlutterAnimationFile.filePtr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
         }
     } else {
         mModels.mAnmModel2.SetFile(dExtSimpleModel_c::LoadFile(gWingModelFile), 1, 1);
-        mModels.mAnmModel2.SetAnim((BCA_File *)gWingFlutterAnimationFile.filePtr, 0, 0x1000, 0);
+        mModels.mAnmModel2.SetAnim((BCA_File *)gWingFlutterAnimationFile.filePtr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
     }
 
     mShadowModel.InitCylinder();
@@ -21074,7 +21219,191 @@ enum PlayerAssetId {
     ASSET_Y_TX_RETURN_DOWN_BTP = 0x0583,
     ASSET_Y_TX_SLEEP_END_BTP = 0x0584,
     ASSET_Y_TX_SLEEP_START_BTP = 0x0585,
-    ASSET_Y_TX_SLEEP_TO_LIE_BTP = 0x0586
+    ASSET_Y_TX_SLEEP_TO_LIE_BTP = 0x0586,
+    /* Files inside an archive: 0x8000 | archive << 10 | index in it.
+       Archive 0 is ARCHIVE/arc0.narc, archive 1 ARCHIVE/en1.narc. */
+    ASSET_2JMP1_BCA = 0x801d,
+    ASSET_2JMP2_BCA = 0x801e,
+    ASSET_2JMPED_BCA = 0x801f,
+    ASSET_L_RUN_BCA = 0x8020,
+    ASSET_L_TX_BKDWN_BTP = 0x8021,
+    ASSET_L_TX_BODYTRANS_BTP = 0x8022,
+    ASSET_L_TX_FIREJMP_BTP = 0x8023,
+    ASSET_L_TX_FJPEND_BTP = 0x8024,
+    ASSET_L_TX_HEADTRANS_BTP = 0x8025,
+    ASSET_L_TX_JFDWN_BTP = 0x8026,
+    ASSET_L_TX_SDOWN_BTP = 0x8027,
+    ASSET_L_TX_WAIT_BTP = 0x8028,
+    ASSET_L_WAIT_BCA = 0x8029,
+    ASSET_L_WALK_BCA = 0x802a,
+    ASSET_W_CARRY_LOST_BCA = 0x802b,
+    ASSET_W_CARRY_POSE_BCA = 0x802c,
+    ASSET_W_CARRY_START_BCA = 0x802d,
+    ASSET_W_CARRY_THROW_BCA = 0x802e,
+    ASSET_W_CARRY_WAIT_BCA = 0x802f,
+    ASSET_W_GSWING_END_BCA = 0x8030,
+    ASSET_W_GSWING_POSE_BCA = 0x8031,
+    ASSET_W_GSWING_START_BCA = 0x8032,
+    ASSET_W_GSWING_THROW_BCA = 0x8033,
+    ASSET_W_RUN_BCA = 0x8034,
+    ASSET_W_TX_BKDWN_BTP = 0x8035,
+    ASSET_W_TX_FIREJMP_BTP = 0x8036,
+    ASSET_W_TX_FJPEND_BTP = 0x8037,
+    ASSET_W_TX_JFDWN_BTP = 0x8038,
+    ASSET_W_TX_SDOWN_BTP = 0x8039,
+    ASSET_W_TX_WAIT_BTP = 0x803a,
+    ASSET_W_WAIT_BCA = 0x803b,
+    ASSET_W_WALK_BCA = 0x803c,
+    ASSET_Y_EAT_BCA = 0x803d,
+    ASSET_Y_EAT_FAIL_BCA = 0x803e,
+    ASSET_Y_EAT_OUT_BCA = 0x803f,
+    ASSET_Y_EAT_SUCCESS_BCA = 0x8040,
+    ASSET_Y_ENTRY_WAIT_BCA = 0x8041,
+    ASSET_Y_ENTRY_WAIT_END_BCA = 0x8042,
+    ASSET_Y_HEAD_EAT_BCA = 0x8043,
+    ASSET_Y_HEAD_EAT_FAIL_BCA = 0x8044,
+    ASSET_Y_HEAD_EAT_OUT_BCA = 0x8045,
+    ASSET_Y_HEAD_EAT_SUCCESS_BCA = 0x8046,
+    ASSET_Y_LAY_EGG_BCA = 0x8047,
+    ASSET_Y_RUN_BCA = 0x8048,
+    ASSET_Y_TX_BKDWN_BTP = 0x8049,
+    ASSET_Y_TX_FIREJMP_BTP = 0x804a,
+    ASSET_Y_TX_FJPEND_BTP = 0x804b,
+    ASSET_Y_TX_JFDWN_BTP = 0x804c,
+    ASSET_Y_TX_SDOWN_BTP = 0x804d,
+    ASSET_Y_TX_SLEEP_WAIT_BTP = 0x804e,
+    ASSET_Y_TX_WAIT_BTP = 0x804f,
+    ASSET_Y_WAIT_BCA = 0x8050,
+    ASSET_Y_WALK_BCA = 0x8051,
+    ASSET_ATTACK_1_BCA = 0x8052,
+    ASSET_ATTACK_2_BCA = 0x8053,
+    ASSET_ATTACK_3_BCA = 0x8054,
+    ASSET_BACK_JUMP_BCA = 0x8055,
+    ASSET_BACK_JUMP_END_BCA = 0x8056,
+    ASSET_BKDWN_BCA = 0x8057,
+    ASSET_BRAKE_BCA = 0x8058,
+    ASSET_BREND_BCA = 0x8059,
+    ASSET_BROAD_JUMP_BCA = 0x805a,
+    ASSET_BROAD_JUMP_END_BCA = 0x805b,
+    ASSET_CARRY_LOST_BCA = 0x805c,
+    ASSET_CARRY_POSE_BCA = 0x805d,
+    ASSET_CARRY_START_BCA = 0x805e,
+    ASSET_CARRY_THROW_BCA = 0x805f,
+    ASSET_CARRY_WAIT_BCA = 0x8060,
+    ASSET_CARRY_WALK_BCA = 0x8061,
+    ASSET_CRAWL_BCA = 0x8062,
+    ASSET_CRAWL_END_BCA = 0x8063,
+    ASSET_CRAWL_START_BCA = 0x8064,
+    ASSET_E_SHOCK_BCA = 0x8065,
+    ASSET_ENTRY_REPLY_BCA = 0x8066,
+    ASSET_ENTRY_REPLY_END_BCA = 0x8067,
+    ASSET_FIREJMP_BCA = 0x8068,
+    ASSET_FJPEND_BCA = 0x8069,
+    ASSET_FLY_POSE_BCA = 0x806a,
+    ASSET_HANDSTAND_END_BCA = 0x806b,
+    ASSET_HANDSTAND_JUMP_BCA = 0x806c,
+    ASSET_HANDSTAND_START_BCA = 0x806d,
+    ASSET_HANDSTAND_WAIT_BCA = 0x806e,
+    ASSET_HANG_JUMP_UP_BCA = 0x806f,
+    ASSET_HANG_START_BCA = 0x8070,
+    ASSET_HANG_UP_BCA = 0x8071,
+    ASSET_HANG_WAIT_BCA = 0x8072,
+    ASSET_HIPAT_BCA = 0x8073,
+    ASSET_HIPED_BCA = 0x8074,
+    ASSET_HIPSR_BCA = 0x8075,
+    ASSET_JFDWN_BCA = 0x8076,
+    ASSET_JMPED_BCA = 0x8077,
+    ASSET_JUMP_BCA = 0x8078,
+    ASSET_JUMP_TO_FLY_BCA = 0x8079,
+    ASSET_LAEND_BCA = 0x807a,
+    ASSET_LAND_BCA = 0x807b,
+    ASSET_LOSE_BCA = 0x807c,
+    ASSET_LOST_BCA = 0x807d,
+    ASSET_LUIGI_HEAD_CAP_BMD = 0x807e,
+    ASSET_LUIGI_HEAD_NOCAP_BMD = 0x807f,
+    ASSET_LUIGI_MODEL_BMD = 0x8080,
+    ASSET_MARIO_HEAD_CAP_BMD = 0x8081,
+    ASSET_MARIO_HEAD_NOCAP_BMD = 0x8082,
+    ASSET_MARIO_MODEL_BMD = 0x8083,
+    ASSET_MONKEY_L_TO_R_BCA = 0x8084,
+    ASSET_MONKEY_R_TO_L_BCA = 0x8085,
+    ASSET_MONKEY_START_BCA = 0x8086,
+    ASSET_MONKEY_WAIT_L_BCA = 0x8087,
+    ASSET_MONKEY_WAIT_R_BCA = 0x8088,
+    ASSET_PUSH_BCA = 0x8089,
+    ASSET_PUTON_CAP_BCA = 0x808a,
+    ASSET_RIDE_BCA = 0x808b,
+    ASSET_RIDE_START_BCA = 0x808c,
+    ASSET_ROLL_BCA = 0x808d,
+    ASSET_ROLL_JUMP_BCA = 0x808e,
+    ASSET_ROLL_JUMP_END_BCA = 0x808f,
+    ASSET_ROLL_KICK_BCA = 0x8090,
+    ASSET_RUN_BCA = 0x8091,
+    ASSET_SDOWN_BCA = 0x8092,
+    ASSET_SFBDN_BCA = 0x8093,
+    ASSET_SFFDN_BCA = 0x8094,
+    ASSET_SHFDN_BCA = 0x8095,
+    ASSET_SLDCT_BCA = 0x8096,
+    ASSET_SLIDING_KICK_BCA = 0x8097,
+    ASSET_SLIDING_KICK_END_BCA = 0x8098,
+    ASSET_SLIP_BCA = 0x8099,
+    ASSET_SLIPED_BCA = 0x809a,
+    ASSET_SLPBK_BCA = 0x809b,
+    ASSET_SLPLA_BCA = 0x809c,
+    ASSET_SOFT_STEP_BCA = 0x809d,
+    ASSET_SPIN_JUMP_BCA = 0x809e,
+    ASSET_SPIN_JUMP_END_BCA = 0x809f,
+    ASSET_SQUAT_END_BCA = 0x80a0,
+    ASSET_SQUAT_START_BCA = 0x80a1,
+    ASSET_SQUAT_WAIT_BCA = 0x80a2,
+    ASSET_STAR_GET_BCA = 0x80a3,
+    ASSET_STRUGGLE_BCA = 0x80a4,
+    ASSET_TJMP1_BCA = 0x80a5,
+    ASSET_TJMP2_BCA = 0x80a6,
+    ASSET_TREE_CLIMB_BCA = 0x80a7,
+    ASSET_TREE_POSE_BCA = 0x80a8,
+    ASSET_TREE_START_BCA = 0x80a9,
+    ASSET_TREE_WAIT_BCA = 0x80aa,
+    ASSET_TRNED_BCA = 0x80ab,
+    ASSET_TURN_BCA = 0x80ac,
+    ASSET_TX_BKDWN_BTP = 0x80ad,
+    ASSET_TX_FIREJMP_BTP = 0x80ae,
+    ASSET_TX_FJPEND_BTP = 0x80af,
+    ASSET_TX_JFDWN_BTP = 0x80b0,
+    ASSET_TX_SDOWN_BTP = 0x80b1,
+    ASSET_TX_WAIT_BTP = 0x80b2,
+    ASSET_WAIT_BCA = 0x80b3,
+    ASSET_WALK_BCA = 0x80b4,
+    ASSET_WALL_WAIT_BCA = 0x80b5,
+    ASSET_WALL_WALK_L_BCA = 0x80b6,
+    ASSET_WALL_WALK_R_BCA = 0x80b7,
+    ASSET_WARIO_HEAD_CAP_BMD = 0x80b8,
+    ASSET_WARIO_HEAD_NOCAP_BMD = 0x80b9,
+    ASSET_WARIO_MODEL_BMD = 0x80ba,
+    ASSET_WIN_BCA = 0x80bb,
+    ASSET_WING_FLUTTER_BCA = 0x80bc,
+    ASSET_WING_MODEL_BMD = 0x80bd,
+    ASSET_WJMP_BCA = 0x80be,
+    ASSET_WSLD_BCA = 0x80bf,
+    ASSET_YOSHI_CUBE_EGG_BMD = 0x80c0,
+    ASSET_YOSHI_EGG_BMD = 0x80c1,
+    ASSET_YOSHI_HEAD_BMD = 0x80c2,
+    ASSET_YOSHI_HEAD_FILL_BMD = 0x80c3,
+    ASSET_YOSHI_MODEL_BMD = 0x80c4,
+    ASSET_Y_VS_HAND_UP_BCA = 0x8419,
+    ASSET_Y_VS_HANDUP_WAIT_BCA = 0x841a,
+    ASSET_Y_VS_LOSE_A_BCA = 0x841b,
+    ASSET_Y_VS_LOSE_B_BCA = 0x841c,
+    ASSET_Y_VS_LOSE_C_BCA = 0x841d,
+    ASSET_Y_VS_WAIT_1P_BCA = 0x841e,
+    ASSET_Y_VS_WAIT_1P_END_BCA = 0x841f,
+    ASSET_Y_VS_WAIT_2P_BCA = 0x8420,
+    ASSET_Y_VS_WAIT_2P_END_BCA = 0x8421,
+    ASSET_Y_VS_WAIT_3P_BCA = 0x8422,
+    ASSET_Y_VS_WAIT_3P_END_BCA = 0x8423,
+    ASSET_Y_VS_WAIT_4P_BCA = 0x8424,
+    ASSET_Y_VS_WAIT_4P_END_BCA = 0x8425,
+    ASSET_Y_VS_WIN_WAIT_BCA = 0x8426
 };
 
 extern "C" void RandomState_Seed(int *p, int v);
@@ -21092,25 +21421,25 @@ LevelRng sPlayerRng(1234);
 ModelFile gBMarioAllModelFile(ASSET_B_MARIO_ALL_BMD);
 ModelFile gBMarioBodyModelFile(ASSET_B_MARIO_BODY_BMD);
 ModelFile gBMarioHeadCapModelFile(ASSET_B_MARIO_HEAD_CAP_BMD);
-ModelFile gLuigiHeadCapModelFile(0x807e);
-ModelFile gLuigiHeadNocapModelFile(0x807f);
-ModelFile gLuigiModelFile(0x8080);
-ModelFile gMarioHeadCapModelFile(0x8081);
-ModelFile gMarioHeadNocapModelFile(0x8082);
-ModelFile gMarioModelFile(0x8083);
-ModelFile gWarioHeadCapModelFile(0x80b8);
-ModelFile gWarioHeadNocapModelFile(0x80b9);
+ModelFile gLuigiHeadCapModelFile(ASSET_LUIGI_HEAD_CAP_BMD);
+ModelFile gLuigiHeadNocapModelFile(ASSET_LUIGI_HEAD_NOCAP_BMD);
+ModelFile gLuigiModelFile(ASSET_LUIGI_MODEL_BMD);
+ModelFile gMarioHeadCapModelFile(ASSET_MARIO_HEAD_CAP_BMD);
+ModelFile gMarioHeadNocapModelFile(ASSET_MARIO_HEAD_NOCAP_BMD);
+ModelFile gMarioModelFile(ASSET_MARIO_MODEL_BMD);
+ModelFile gWarioHeadCapModelFile(ASSET_WARIO_HEAD_CAP_BMD);
+ModelFile gWarioHeadNocapModelFile(ASSET_WARIO_HEAD_NOCAP_BMD);
 ModelFile gWarioMetalModelFile(ASSET_WARIO_METAL_MODEL_BMD);
-ModelFile gWarioModelFile(0x80ba);
-ModelFile gWingModelFile(0x80bd);
-ModelFile gYoshiCubeEggModelFile(0x80c0);
-ModelFile gYoshiEggModelFile(0x80c1);
-ModelFile gYoshiHeadModelFile(0x80c2);
-ModelFile gYoshiHeadFillModelFile(0x80c3);
-ModelFile gYoshiModelFile(0x80c4);
-AnimFile g2jmp1AnimationFile(0x801d);
-AnimFile g2jmp2AnimationFile(0x801e);
-AnimFile g2jmpedAnimationFile(0x801f);
+ModelFile gWarioModelFile(ASSET_WARIO_MODEL_BMD);
+ModelFile gWingModelFile(ASSET_WING_MODEL_BMD);
+ModelFile gYoshiCubeEggModelFile(ASSET_YOSHI_CUBE_EGG_BMD);
+ModelFile gYoshiEggModelFile(ASSET_YOSHI_EGG_BMD);
+ModelFile gYoshiHeadModelFile(ASSET_YOSHI_HEAD_BMD);
+ModelFile gYoshiHeadFillModelFile(ASSET_YOSHI_HEAD_FILL_BMD);
+ModelFile gYoshiModelFile(ASSET_YOSHI_MODEL_BMD);
+AnimFile g2jmp1AnimationFile(ASSET_2JMP1_BCA);
+AnimFile g2jmp2AnimationFile(ASSET_2JMP2_BCA);
+AnimFile g2jmpedAnimationFile(ASSET_2JMPED_BCA);
 AnimFile gLEdAmazedAnimationFile(ASSET_L_ED_AMAZED_BCA);
 AnimFile gLEdCapOffAnimationFile(ASSET_L_ED_CAP_OFF_BCA);
 AnimFile gLEdCapOffWaitAnimationFile(ASSET_L_ED_CAP_OFF_WAIT_BCA);
@@ -21126,20 +21455,20 @@ AnimFile gLLieWaitAnimationFile(ASSET_L_LIE_WAIT_BCA);
 AnimFile gLOpLookWarioAnimationFile(ASSET_L_OP_LOOK_WARIO_BCA);
 AnimFile gLOpNodAnimationFile(ASSET_L_OP_NOD_BCA);
 AnimFile gLOpTurnAnimationFile(ASSET_L_OP_TURN_BCA);
-AnimFile gLRunAnimationFile(0x8020);
+AnimFile gLRunAnimationFile(ASSET_L_RUN_BCA);
 AnimFile gLSleepEndAnimationFile(ASSET_L_SLEEP_END_BCA);
 AnimFile gLSleepStartAnimationFile(ASSET_L_SLEEP_START_BCA);
 AnimFile gLSleepToLieAnimationFile(ASSET_L_SLEEP_TO_LIE_BCA);
 AnimFile gLSleepWaitAnimationFile(ASSET_L_SLEEP_WAIT_BCA);
-AnimFile gLWaitAnimationFile(0x8029);
-AnimFile gLWalkAnimationFile(0x802a);
+AnimFile gLWaitAnimationFile(ASSET_L_WAIT_BCA);
+AnimFile gLWalkAnimationFile(ASSET_L_WALK_BCA);
 AnimFile gMEntryWaitAnimationFile(ASSET_M_ENTRY_WAIT_BCA);
 AnimFile gMEntryWaitEndAnimationFile(ASSET_M_ENTRY_WAIT_END_BCA);
-AnimFile gWCarryLostAnimationFile(0x802b);
-AnimFile gWCarryPoseAnimationFile(0x802c);
-AnimFile gWCarryStartAnimationFile(0x802d);
-AnimFile gWCarryThrowAnimationFile(0x802e);
-AnimFile gWCarryWaitAnimationFile(0x802f);
+AnimFile gWCarryLostAnimationFile(ASSET_W_CARRY_LOST_BCA);
+AnimFile gWCarryPoseAnimationFile(ASSET_W_CARRY_POSE_BCA);
+AnimFile gWCarryStartAnimationFile(ASSET_W_CARRY_START_BCA);
+AnimFile gWCarryThrowAnimationFile(ASSET_W_CARRY_THROW_BCA);
+AnimFile gWCarryWaitAnimationFile(ASSET_W_CARRY_WAIT_BCA);
 AnimFile gWEdAmazedWairAnimationFile(ASSET_W_ED_AMAZED_WAIR_BCA);
 AnimFile gWEdCapOffAnimationFile(ASSET_W_ED_CAP_OFF_BCA);
 AnimFile gWEdCapOffWaitAnimationFile(ASSET_W_ED_CAP_OFF_WAIT_BCA);
@@ -21149,10 +21478,10 @@ AnimFile gWEdWaveAnimationFile(ASSET_W_ED_WAVE_BCA);
 AnimFile gWEntryWaitAnimationFile(ASSET_W_ENTRY_WAIT_BCA);
 AnimFile gWEntryWaitEndAnimationFile(ASSET_W_ENTRY_WAIT_END_BCA);
 AnimFile gWFirstChangeAnimationFile(ASSET_W_FIRST_CHANGE_BCA);
-AnimFile gWGswingEndAnimationFile(0x8030);
-AnimFile gWGswingPoseAnimationFile(0x8031);
-AnimFile gWGswingStartAnimationFile(0x8032);
-AnimFile gWGswingThrowAnimationFile(0x8033);
+AnimFile gWGswingEndAnimationFile(ASSET_W_GSWING_END_BCA);
+AnimFile gWGswingPoseAnimationFile(ASSET_W_GSWING_POSE_BCA);
+AnimFile gWGswingStartAnimationFile(ASSET_W_GSWING_START_BCA);
+AnimFile gWGswingThrowAnimationFile(ASSET_W_GSWING_THROW_BCA);
 AnimFile gWKeyGetAnimationFile(ASSET_W_KEY_GET_BCA);
 AnimFile gWLieEndAnimationFile(ASSET_W_LIE_END_BCA);
 AnimFile gWLieWaitAnimationFile(ASSET_W_LIE_WAIT_BCA);
@@ -21160,17 +21489,17 @@ AnimFile gWOpLookLuigiAnimationFile(ASSET_W_OP_LOOK_LUIGI_BCA);
 AnimFile gWOpNodAnimationFile(ASSET_W_OP_NOD_BCA);
 AnimFile gWOpPointAnimationFile(ASSET_W_OP_POINT_BCA);
 AnimFile gWOpTurnAnimationFile(ASSET_W_OP_TURN_BCA);
-AnimFile gWRunAnimationFile(0x8034);
+AnimFile gWRunAnimationFile(ASSET_W_RUN_BCA);
 AnimFile gWSleepEndAnimationFile(ASSET_W_SLEEP_END_BCA);
 AnimFile gWSleepStartAnimationFile(ASSET_W_SLEEP_START_BCA);
 AnimFile gWSleepToLieAnimationFile(ASSET_W_SLEEP_TO_LIE_BCA);
 AnimFile gWSleepWaitAnimationFile(ASSET_W_SLEEP_WAIT_BCA);
-AnimFile gWWaitAnimationFile(0x803b);
-AnimFile gWWalkAnimationFile(0x803c);
-AnimFile gYEatAnimationFile(0x803d);
-AnimFile gYEatFailAnimationFile(0x803e);
-AnimFile gYEatOutAnimationFile(0x803f);
-AnimFile gYEatSuccessAnimationFile(0x8040);
+AnimFile gWWaitAnimationFile(ASSET_W_WAIT_BCA);
+AnimFile gWWalkAnimationFile(ASSET_W_WALK_BCA);
+AnimFile gYEatAnimationFile(ASSET_Y_EAT_BCA);
+AnimFile gYEatFailAnimationFile(ASSET_Y_EAT_FAIL_BCA);
+AnimFile gYEatOutAnimationFile(ASSET_Y_EAT_OUT_BCA);
+AnimFile gYEatSuccessAnimationFile(ASSET_Y_EAT_SUCCESS_BCA);
 AnimFile gYEdLookCamAnimationFile(ASSET_Y_ED_LOOK_CAM_BCA);
 AnimFile gYEdLookupWaitAnimationFile(ASSET_Y_ED_LOOKUP_WAIT_BCA);
 AnimFile gYEdShyToWaitAnimationFile(ASSET_Y_ED_SHY_TO_WAIT_BCA);
@@ -21179,70 +21508,70 @@ AnimFile gYEdTurnAnimationFile(ASSET_Y_ED_TURN_BCA);
 AnimFile gYEdWaitAnimationFile(ASSET_Y_ED_WAIT_BCA);
 AnimFile gYEggRunAnimationFile(ASSET_Y_EGG_RUN_BCA);
 AnimFile gYEggWaitAnimationFile(ASSET_Y_EGG_WAIT_BCA);
-AnimFile gYEntryWaitAnimationFile(0x8041);
-AnimFile gYEntryWaitEndAnimationFile(0x8042);
-AnimFile gYHeadEatAnimationFile(0x8043);
-AnimFile gYHeadEatFailAnimationFile(0x8044);
-AnimFile gYHeadEatOutAnimationFile(0x8045);
-AnimFile gYHeadEatSuccessAnimationFile(0x8046);
-AnimFile gYLayEggAnimationFile(0x8047);
+AnimFile gYEntryWaitAnimationFile(ASSET_Y_ENTRY_WAIT_BCA);
+AnimFile gYEntryWaitEndAnimationFile(ASSET_Y_ENTRY_WAIT_END_BCA);
+AnimFile gYHeadEatAnimationFile(ASSET_Y_HEAD_EAT_BCA);
+AnimFile gYHeadEatFailAnimationFile(ASSET_Y_HEAD_EAT_FAIL_BCA);
+AnimFile gYHeadEatOutAnimationFile(ASSET_Y_HEAD_EAT_OUT_BCA);
+AnimFile gYHeadEatSuccessAnimationFile(ASSET_Y_HEAD_EAT_SUCCESS_BCA);
+AnimFile gYLayEggAnimationFile(ASSET_Y_LAY_EGG_BCA);
 AnimFile gYLieEndAnimationFile(ASSET_Y_LIE_END_BCA);
 AnimFile gYLieWaitAnimationFile(ASSET_Y_LIE_WAIT_BCA);
 AnimFile gYOpLieToSitAnimationFile(ASSET_Y_OP_LIE_TO_SIT_BCA);
 AnimFile gYOpSitToStandAnimationFile(ASSET_Y_OP_SIT_TO_STAND_BCA);
 AnimFile gYOpSitWaitAnimationFile(ASSET_Y_OP_SIT_WAIT_BCA);
 AnimFile gYOpStandWaitAnimationFile(ASSET_Y_OP_STAND_WAIT_BCA);
-AnimFile gYRunAnimationFile(0x8048);
+AnimFile gYRunAnimationFile(ASSET_Y_RUN_BCA);
 AnimFile gYSleepEndAnimationFile(ASSET_Y_SLEEP_END_BCA);
 AnimFile gYSleepStartAnimationFile(ASSET_Y_SLEEP_START_BCA);
 AnimFile gYSleepToLieAnimationFile(ASSET_Y_SLEEP_TO_LIE_BCA);
 AnimFile gYSleepWaitAnimationFile(ASSET_Y_SLEEP_WAIT_BCA);
-AnimFile gYVsHandUpAnimationFile(0x8419);
-AnimFile gYVsHandupWaitAnimationFile(0x841a);
-AnimFile gYVsLoseAAnimationFile(0x841b);
-AnimFile gYVsLoseBAnimationFile(0x841c);
-AnimFile gYVsLoseCAnimationFile(0x841d);
-AnimFile gYVsWait1PAnimationFile(0x841e);
-AnimFile gYVsWait1PEndAnimationFile(0x841f);
-AnimFile gYVsWait2PAnimationFile(0x8420);
-AnimFile gYVsWait2PEndAnimationFile(0x8421);
-AnimFile gYVsWait3PAnimationFile(0x8422);
-AnimFile gYVsWait3PEndAnimationFile(0x8423);
-AnimFile gYVsWait4PAnimationFile(0x8424);
-AnimFile gYVsWait4PEndAnimationFile(0x8425);
-AnimFile gYVsWinWaitAnimationFile(0x8426);
-AnimFile gYWaitAnimationFile(0x8050);
-AnimFile gYWalkAnimationFile(0x8051);
-AnimFile gAttack1AnimationFile(0x8052);
-AnimFile gAttack2AnimationFile(0x8053);
-AnimFile gAttack3AnimationFile(0x8054);
+AnimFile gYVsHandUpAnimationFile(ASSET_Y_VS_HAND_UP_BCA);
+AnimFile gYVsHandupWaitAnimationFile(ASSET_Y_VS_HANDUP_WAIT_BCA);
+AnimFile gYVsLoseAAnimationFile(ASSET_Y_VS_LOSE_A_BCA);
+AnimFile gYVsLoseBAnimationFile(ASSET_Y_VS_LOSE_B_BCA);
+AnimFile gYVsLoseCAnimationFile(ASSET_Y_VS_LOSE_C_BCA);
+AnimFile gYVsWait1PAnimationFile(ASSET_Y_VS_WAIT_1P_BCA);
+AnimFile gYVsWait1PEndAnimationFile(ASSET_Y_VS_WAIT_1P_END_BCA);
+AnimFile gYVsWait2PAnimationFile(ASSET_Y_VS_WAIT_2P_BCA);
+AnimFile gYVsWait2PEndAnimationFile(ASSET_Y_VS_WAIT_2P_END_BCA);
+AnimFile gYVsWait3PAnimationFile(ASSET_Y_VS_WAIT_3P_BCA);
+AnimFile gYVsWait3PEndAnimationFile(ASSET_Y_VS_WAIT_3P_END_BCA);
+AnimFile gYVsWait4PAnimationFile(ASSET_Y_VS_WAIT_4P_BCA);
+AnimFile gYVsWait4PEndAnimationFile(ASSET_Y_VS_WAIT_4P_END_BCA);
+AnimFile gYVsWinWaitAnimationFile(ASSET_Y_VS_WIN_WAIT_BCA);
+AnimFile gYWaitAnimationFile(ASSET_Y_WAIT_BCA);
+AnimFile gYWalkAnimationFile(ASSET_Y_WALK_BCA);
+AnimFile gAttack1AnimationFile(ASSET_ATTACK_1_BCA);
+AnimFile gAttack2AnimationFile(ASSET_ATTACK_2_BCA);
+AnimFile gAttack3AnimationFile(ASSET_ATTACK_3_BCA);
 AnimFile gBMarioStartAnimationFile(ASSET_B_MARIO_START_BCA);
-AnimFile gBackJumpAnimationFile(0x8055);
-AnimFile gBackJumpEndAnimationFile(0x8056);
-AnimFile gBkdwnAnimationFile(0x8057);
-AnimFile gBrakeAnimationFile(0x8058);
-AnimFile gBrendAnimationFile(0x8059);
-AnimFile gBroadJumpAnimationFile(0x805a);
-AnimFile gBroadJumpEndAnimationFile(0x805b);
-AnimFile gCarryLostAnimationFile(0x805c);
-AnimFile gCarryPoseAnimationFile(0x805d);
-AnimFile gCarryStartAnimationFile(0x805e);
-AnimFile gCarryThrowAnimationFile(0x805f);
-AnimFile gCarryWaitAnimationFile(0x8060);
-AnimFile gCarryWalkAnimationFile(0x8061);
+AnimFile gBackJumpAnimationFile(ASSET_BACK_JUMP_BCA);
+AnimFile gBackJumpEndAnimationFile(ASSET_BACK_JUMP_END_BCA);
+AnimFile gBkdwnAnimationFile(ASSET_BKDWN_BCA);
+AnimFile gBrakeAnimationFile(ASSET_BRAKE_BCA);
+AnimFile gBrendAnimationFile(ASSET_BREND_BCA);
+AnimFile gBroadJumpAnimationFile(ASSET_BROAD_JUMP_BCA);
+AnimFile gBroadJumpEndAnimationFile(ASSET_BROAD_JUMP_END_BCA);
+AnimFile gCarryLostAnimationFile(ASSET_CARRY_LOST_BCA);
+AnimFile gCarryPoseAnimationFile(ASSET_CARRY_POSE_BCA);
+AnimFile gCarryStartAnimationFile(ASSET_CARRY_START_BCA);
+AnimFile gCarryThrowAnimationFile(ASSET_CARRY_THROW_BCA);
+AnimFile gCarryWaitAnimationFile(ASSET_CARRY_WAIT_BCA);
+AnimFile gCarryWalkAnimationFile(ASSET_CARRY_WALK_BCA);
 AnimFile gColdWaitAnimationFile(ASSET_COLD_WAIT_BCA);
 AnimFile gColdWaitEndAnimationFile(ASSET_COLD_WAIT_END_BCA);
 AnimFile gColdWaitStartAnimationFile(ASSET_COLD_WAIT_START_BCA);
-AnimFile gCrawlAnimationFile(0x8062);
-AnimFile gCrawlEndAnimationFile(0x8063);
-AnimFile gCrawlStartAnimationFile(0x8064);
+AnimFile gCrawlAnimationFile(ASSET_CRAWL_BCA);
+AnimFile gCrawlEndAnimationFile(ASSET_CRAWL_END_BCA);
+AnimFile gCrawlStartAnimationFile(ASSET_CRAWL_START_BCA);
 AnimFile gDamageStartAnimationFile(ASSET_DAMAGE_START_BCA);
 AnimFile gDamageWaitAnimationFile(ASSET_DAMAGE_WAIT_BCA);
 AnimFile gDoorPullAnimationFile(ASSET_DOOR_PULL_BCA);
 AnimFile gDoorPushAnimationFile(ASSET_DOOR_PUSH_BCA);
 AnimFile gDrownDieAnimationFile(ASSET_DROWN_DIE_BCA);
 AnimFile gEDownAnimationFile(ASSET_E_DOWN_BCA);
-AnimFile gEShockAnimationFile(0x8065);
+AnimFile gEShockAnimationFile(ASSET_E_SHOCK_BCA);
 AnimFile gEdCapOffAnimationFile(ASSET_ED_CAP_OFF_BCA);
 AnimFile gEdCapOffWaitAnimationFile(ASSET_ED_CAP_OFF_WAIT_BCA);
 AnimFile gEdFlyAnimationFile(ASSET_ED_FLY_BCA);
@@ -21256,48 +21585,48 @@ AnimFile gEdNodAnimationFile(ASSET_ED_NOD_BCA);
 AnimFile gEdPutupWaitAnimationFile(ASSET_ED_PUTUP_WAIT_BCA);
 AnimFile gEdWaitAnimationFile(ASSET_ED_WAIT_BCA);
 AnimFile gEdWaveAnimationFile(ASSET_ED_WAVE_BCA);
-AnimFile gEntryReplyAnimationFile(0x8066);
-AnimFile gEntryReplyEndAnimationFile(0x8067);
+AnimFile gEntryReplyAnimationFile(ASSET_ENTRY_REPLY_BCA);
+AnimFile gEntryReplyEndAnimationFile(ASSET_ENTRY_REPLY_END_BCA);
 AnimFile gFallDieAnimationFile(ASSET_FALL_DIE_BCA);
 AnimFile gFallSandAnimationFile(ASSET_FALL_SAND_BCA);
-AnimFile gFirejmpAnimationFile(0x8068);
+AnimFile gFirejmpAnimationFile(ASSET_FIREJMP_BCA);
 AnimFile gFirstChangeAnimationFile(ASSET_FIRST_CHANGE_BCA);
-AnimFile gFjpendAnimationFile(0x8069);
-AnimFile gFlyPoseAnimationFile(0x806a);
+AnimFile gFjpendAnimationFile(ASSET_FJPEND_BCA);
+AnimFile gFlyPoseAnimationFile(ASSET_FLY_POSE_BCA);
 AnimFile gGasDieAnimationFile(ASSET_GAS_DIE_BCA);
 AnimFile gGasWaitAnimationFile(ASSET_GAS_WAIT_BCA);
 AnimFile gHCarryStartAnimationFile(ASSET_H_CARRY_START_BCA);
 AnimFile gHCarryThrowAnimationFile(ASSET_H_CARRY_THROW_BCA);
 AnimFile gHCarryWaitAnimationFile(ASSET_H_CARRY_WAIT_BCA);
 AnimFile gHCarryWalkAnimationFile(ASSET_H_CARRY_WALK_BCA);
-AnimFile gHandstandEndAnimationFile(0x806b);
-AnimFile gHandstandJumpAnimationFile(0x806c);
-AnimFile gHandstandStartAnimationFile(0x806d);
-AnimFile gHandstandWaitAnimationFile(0x806e);
-AnimFile gHangJumpUpAnimationFile(0x806f);
-AnimFile gHangStartAnimationFile(0x8070);
-AnimFile gHangUpAnimationFile(0x8071);
-AnimFile gHangWaitAnimationFile(0x8072);
-AnimFile gHipatAnimationFile(0x8073);
-AnimFile gHipedAnimationFile(0x8074);
-AnimFile gHipsrAnimationFile(0x8075);
-AnimFile gJfdwnAnimationFile(0x8076);
-AnimFile gJmpedAnimationFile(0x8077);
-AnimFile gJumpAnimationFile(0x8078);
-AnimFile gJumpToFlyAnimationFile(0x8079);
+AnimFile gHandstandEndAnimationFile(ASSET_HANDSTAND_END_BCA);
+AnimFile gHandstandJumpAnimationFile(ASSET_HANDSTAND_JUMP_BCA);
+AnimFile gHandstandStartAnimationFile(ASSET_HANDSTAND_START_BCA);
+AnimFile gHandstandWaitAnimationFile(ASSET_HANDSTAND_WAIT_BCA);
+AnimFile gHangJumpUpAnimationFile(ASSET_HANG_JUMP_UP_BCA);
+AnimFile gHangStartAnimationFile(ASSET_HANG_START_BCA);
+AnimFile gHangUpAnimationFile(ASSET_HANG_UP_BCA);
+AnimFile gHangWaitAnimationFile(ASSET_HANG_WAIT_BCA);
+AnimFile gHipatAnimationFile(ASSET_HIPAT_BCA);
+AnimFile gHipedAnimationFile(ASSET_HIPED_BCA);
+AnimFile gHipsrAnimationFile(ASSET_HIPSR_BCA);
+AnimFile gJfdwnAnimationFile(ASSET_JFDWN_BCA);
+AnimFile gJmpedAnimationFile(ASSET_JMPED_BCA);
+AnimFile gJumpAnimationFile(ASSET_JUMP_BCA);
+AnimFile gJumpToFlyAnimationFile(ASSET_JUMP_TO_FLY_BCA);
 AnimFile gKeyGetAnimationFile(ASSET_KEY_GET_BCA);
 AnimFile gKeyOpenAnimationFile(ASSET_KEY_OPEN_BCA);
-AnimFile gLaendAnimationFile(0x807a);
-AnimFile gLandAnimationFile(0x807b);
+AnimFile gLaendAnimationFile(ASSET_LAEND_BCA);
+AnimFile gLandAnimationFile(ASSET_LAND_BCA);
 AnimFile gLieEndAnimationFile(ASSET_LIE_END_BCA);
 AnimFile gLieWaitAnimationFile(ASSET_LIE_WAIT_BCA);
-AnimFile gLoseAnimationFile(0x807c);
-AnimFile gLostAnimationFile(0x807d);
-AnimFile gMonkeyLToRAnimationFile(0x8084);
-AnimFile gMonkeyRToLAnimationFile(0x8085);
-AnimFile gMonkeyStartAnimationFile(0x8086);
-AnimFile gMonkeyWaitLAnimationFile(0x8087);
-AnimFile gMonkeyWaitRAnimationFile(0x8088);
+AnimFile gLoseAnimationFile(ASSET_LOSE_BCA);
+AnimFile gLostAnimationFile(ASSET_LOST_BCA);
+AnimFile gMonkeyLToRAnimationFile(ASSET_MONKEY_L_TO_R_BCA);
+AnimFile gMonkeyRToLAnimationFile(ASSET_MONKEY_R_TO_L_BCA);
+AnimFile gMonkeyStartAnimationFile(ASSET_MONKEY_START_BCA);
+AnimFile gMonkeyWaitLAnimationFile(ASSET_MONKEY_WAIT_L_BCA);
+AnimFile gMonkeyWaitRAnimationFile(ASSET_MONKEY_WAIT_R_BCA);
 AnimFile gNCarryLostAnimationFile(ASSET_N_CARRY_LOST_BCA);
 AnimFile gNCarryPoseAnimationFile(ASSET_N_CARRY_POSE_BCA);
 AnimFile gNCarryPutAnimationFile(ASSET_N_CARRY_PUT_BCA);
@@ -21313,22 +21642,22 @@ AnimFile gPaddle1AnimationFile(ASSET_PADDLE_1_BCA);
 AnimFile gPaddle2AnimationFile(ASSET_PADDLE_2_BCA);
 AnimFile gPaddleCarryAnimationFile(ASSET_PADDLE_CARRY_BCA);
 AnimFile gPaddleEndAnimationFile(ASSET_PADDLE_END_BCA);
-AnimFile gPushAnimationFile(0x8089);
-AnimFile gPutonCapAnimationFile(0x808a);
+AnimFile gPushAnimationFile(ASSET_PUSH_BCA);
+AnimFile gPutonCapAnimationFile(ASSET_PUTON_CAP_BCA);
 AnimFile gPutonTCapAnimationFile(ASSET_PUTON_T_CAP_BCA);
 AnimFile gReturnDownAnimationFile(ASSET_RETURN_DOWN_BCA);
 AnimFile gReturnNocapAnimationFile(ASSET_RETURN_NOCAP_BCA);
 AnimFile gReturnStarAnimationFile(ASSET_RETURN_STAR_BCA);
-AnimFile gRideAnimationFile(0x808b);
-AnimFile gRideStartAnimationFile(0x808c);
-AnimFile gRollAnimationFile(0x808d);
-AnimFile gRollJumpAnimationFile(0x808e);
-AnimFile gRollJumpEndAnimationFile(0x808f);
-AnimFile gRollKickAnimationFile(0x8090);
-AnimFile gRunAnimationFile(0x8091);
+AnimFile gRideAnimationFile(ASSET_RIDE_BCA);
+AnimFile gRideStartAnimationFile(ASSET_RIDE_START_BCA);
+AnimFile gRollAnimationFile(ASSET_ROLL_BCA);
+AnimFile gRollJumpAnimationFile(ASSET_ROLL_JUMP_BCA);
+AnimFile gRollJumpEndAnimationFile(ASSET_ROLL_JUMP_END_BCA);
+AnimFile gRollKickAnimationFile(ASSET_ROLL_KICK_BCA);
+AnimFile gRunAnimationFile(ASSET_RUN_BCA);
 AnimFile gSDieAnimationFile(ASSET_S_DIE_BCA);
 AnimFile gScaleUpAnimationFile(ASSET_SCALE_UP_BCA);
-AnimFile gSdownAnimationFile(0x8092);
+AnimFile gSdownAnimationFile(ASSET_SDOWN_BCA);
 AnimFile gSdropHeadAnimationFile(ASSET_SDROP_HEAD_BCA);
 AnimFile gSdropHeadEndAnimationFile(ASSET_SDROP_HEAD_END_BCA);
 AnimFile gSdropHeadWaitAnimationFile(ASSET_SDROP_HEAD_WAIT_BCA);
@@ -21340,32 +21669,32 @@ AnimFile gSdropLegEndAnimationFile(ASSET_SDROP_LEG_END_BCA);
 AnimFile gSdropLegWaitAnimationFile(ASSET_SDROP_LEG_WAIT_BCA);
 AnimFile gSdropWaitAnimationFile(ASSET_SDROP_WAIT_BCA);
 AnimFile gSdropWalkAnimationFile(ASSET_SDROP_WALK_BCA);
-AnimFile gSfbdnAnimationFile(0x8093);
-AnimFile gSffdnAnimationFile(0x8094);
+AnimFile gSfbdnAnimationFile(ASSET_SFBDN_BCA);
+AnimFile gSffdnAnimationFile(ASSET_SFFDN_BCA);
 AnimFile gShfDieAnimationFile(ASSET_SHF_DIE_BCA);
-AnimFile gShfdnAnimationFile(0x8095);
+AnimFile gShfdnAnimationFile(ASSET_SHFDN_BCA);
 AnimFile gShootAnimationFile(ASSET_SHOOT_BCA);
 AnimFile gShootToFlyAnimationFile(ASSET_SHOOT_TO_FLY_BCA);
-AnimFile gSldctAnimationFile(0x8096);
+AnimFile gSldctAnimationFile(ASSET_SLDCT_BCA);
 AnimFile gSleepEndAnimationFile(ASSET_SLEEP_END_BCA);
 AnimFile gSleepStartAnimationFile(ASSET_SLEEP_START_BCA);
 AnimFile gSleepToLieAnimationFile(ASSET_SLEEP_TO_LIE_BCA);
 AnimFile gSleepWaitAnimationFile(ASSET_SLEEP_WAIT_BCA);
-AnimFile gSlidingKickAnimationFile(0x8097);
-AnimFile gSlidingKickEndAnimationFile(0x8098);
-AnimFile gSlipAnimationFile(0x8099);
-AnimFile gSlipedAnimationFile(0x809a);
-AnimFile gSlpbkAnimationFile(0x809b);
-AnimFile gSlplaAnimationFile(0x809c);
-AnimFile gSoftStepAnimationFile(0x809d);
-AnimFile gSpinJumpAnimationFile(0x809e);
-AnimFile gSpinJumpEndAnimationFile(0x809f);
-AnimFile gSquatEndAnimationFile(0x80a0);
-AnimFile gSquatStartAnimationFile(0x80a1);
-AnimFile gSquatWaitAnimationFile(0x80a2);
-AnimFile gStarGetAnimationFile(0x80a3);
+AnimFile gSlidingKickAnimationFile(ASSET_SLIDING_KICK_BCA);
+AnimFile gSlidingKickEndAnimationFile(ASSET_SLIDING_KICK_END_BCA);
+AnimFile gSlipAnimationFile(ASSET_SLIP_BCA);
+AnimFile gSlipedAnimationFile(ASSET_SLIPED_BCA);
+AnimFile gSlpbkAnimationFile(ASSET_SLPBK_BCA);
+AnimFile gSlplaAnimationFile(ASSET_SLPLA_BCA);
+AnimFile gSoftStepAnimationFile(ASSET_SOFT_STEP_BCA);
+AnimFile gSpinJumpAnimationFile(ASSET_SPIN_JUMP_BCA);
+AnimFile gSpinJumpEndAnimationFile(ASSET_SPIN_JUMP_END_BCA);
+AnimFile gSquatEndAnimationFile(ASSET_SQUAT_END_BCA);
+AnimFile gSquatStartAnimationFile(ASSET_SQUAT_START_BCA);
+AnimFile gSquatWaitAnimationFile(ASSET_SQUAT_WAIT_BCA);
+AnimFile gStarGetAnimationFile(ASSET_STAR_GET_BCA);
 AnimFile gStarOpenAnimationFile(ASSET_STAR_OPEN_BCA);
-AnimFile gStruggleAnimationFile(0x80a4);
+AnimFile gStruggleAnimationFile(ASSET_STRUGGLE_BCA);
 AnimFile gSuHipatAnimationFile(ASSET_SU_HIPAT_BCA);
 AnimFile gSuHipedAnimationFile(ASSET_SU_HIPED_BCA);
 AnimFile gSuHipsrAnimationFile(ASSET_SU_HIPSR_BCA);
@@ -21385,93 +21714,93 @@ AnimFile gSwimInAnimationFile(ASSET_SWIM_IN_BCA);
 AnimFile gSwimStarGetAnimationFile(ASSET_SWIM_STAR_GET_BCA);
 AnimFile gSwimThrowAnimationFile(ASSET_SWIM_THROW_BCA);
 AnimFile gSwimWaitAnimationFile(ASSET_SWIM_WAIT_BCA);
-AnimFile gTjmp1AnimationFile(0x80a5);
-AnimFile gTjmp2AnimationFile(0x80a6);
-AnimFile gTreeClimbAnimationFile(0x80a7);
-AnimFile gTreePoseAnimationFile(0x80a8);
-AnimFile gTreeStartAnimationFile(0x80a9);
-AnimFile gTreeWaitAnimationFile(0x80aa);
-AnimFile gTrnedAnimationFile(0x80ab);
-AnimFile gTurnAnimationFile(0x80ac);
-AnimFile gWaitAnimationFile(0x80b3);
-AnimFile gWalkAnimationFile(0x80b4);
-AnimFile gWallWaitAnimationFile(0x80b5);
-AnimFile gWallWalkLAnimationFile(0x80b6);
-AnimFile gWallWalkRAnimationFile(0x80b7);
-AnimFile gWinAnimationFile(0x80bb);
-AnimFile gWingFlutterAnimationFile(0x80bc);
-AnimFile gWjmpAnimationFile(0x80be);
-AnimFile gWsldAnimationFile(0x80bf);
-TexSeqFile gLTxBkdwnTexSeqFile(0x8021);
-TexSeqFile gLTxBodytransTexSeqFile(0x8022);
+AnimFile gTjmp1AnimationFile(ASSET_TJMP1_BCA);
+AnimFile gTjmp2AnimationFile(ASSET_TJMP2_BCA);
+AnimFile gTreeClimbAnimationFile(ASSET_TREE_CLIMB_BCA);
+AnimFile gTreePoseAnimationFile(ASSET_TREE_POSE_BCA);
+AnimFile gTreeStartAnimationFile(ASSET_TREE_START_BCA);
+AnimFile gTreeWaitAnimationFile(ASSET_TREE_WAIT_BCA);
+AnimFile gTrnedAnimationFile(ASSET_TRNED_BCA);
+AnimFile gTurnAnimationFile(ASSET_TURN_BCA);
+AnimFile gWaitAnimationFile(ASSET_WAIT_BCA);
+AnimFile gWalkAnimationFile(ASSET_WALK_BCA);
+AnimFile gWallWaitAnimationFile(ASSET_WALL_WAIT_BCA);
+AnimFile gWallWalkLAnimationFile(ASSET_WALL_WALK_L_BCA);
+AnimFile gWallWalkRAnimationFile(ASSET_WALL_WALK_R_BCA);
+AnimFile gWinAnimationFile(ASSET_WIN_BCA);
+AnimFile gWingFlutterAnimationFile(ASSET_WING_FLUTTER_BCA);
+AnimFile gWjmpAnimationFile(ASSET_WJMP_BCA);
+AnimFile gWsldAnimationFile(ASSET_WSLD_BCA);
+TexSeqFile gLTxBkdwnTexSeqFile(ASSET_L_TX_BKDWN_BTP);
+TexSeqFile gLTxBodytransTexSeqFile(ASSET_L_TX_BODYTRANS_BTP);
 TexSeqFile gLTxDamageStartTexSeqFile(ASSET_L_TX_DAMAGE_START_BTP);
 TexSeqFile gLTxDamageWaitTexSeqFile(ASSET_L_TX_DAMAGE_WAIT_BTP);
 TexSeqFile gLTxEdAmazedTexSeqFile(ASSET_L_TX_ED_AMAZED_BTP);
-TexSeqFile gLTxFirejmpTexSeqFile(0x8023);
-TexSeqFile gLTxFjpendTexSeqFile(0x8024);
+TexSeqFile gLTxFirejmpTexSeqFile(ASSET_L_TX_FIREJMP_BTP);
+TexSeqFile gLTxFjpendTexSeqFile(ASSET_L_TX_FJPEND_BTP);
 TexSeqFile gLTxGasWaitTexSeqFile(ASSET_L_TX_GAS_WAIT_BTP);
-TexSeqFile gLTxHeadtransTexSeqFile(0x8025);
-TexSeqFile gLTxJfdwnTexSeqFile(0x8026);
+TexSeqFile gLTxHeadtransTexSeqFile(ASSET_L_TX_HEADTRANS_BTP);
+TexSeqFile gLTxJfdwnTexSeqFile(ASSET_L_TX_JFDWN_BTP);
 TexSeqFile gLTxLieEndTexSeqFile(ASSET_L_TX_LIE_END_BTP);
 TexSeqFile gLTxLieWaitTexSeqFile(ASSET_L_TX_LIE_WAIT_BTP);
 TexSeqFile gLTxReturnDownTexSeqFile(ASSET_L_TX_RETURN_DOWN_BTP);
-TexSeqFile gLTxSdownTexSeqFile(0x8027);
+TexSeqFile gLTxSdownTexSeqFile(ASSET_L_TX_SDOWN_BTP);
 TexSeqFile gLTxSleepEndTexSeqFile(ASSET_L_TX_SLEEP_END_BTP);
 TexSeqFile gLTxSleepStartTexSeqFile(ASSET_L_TX_SLEEP_START_BTP);
 TexSeqFile gLTxSleepToLieTexSeqFile(ASSET_L_TX_SLEEP_TO_LIE_BTP);
 TexSeqFile gLTxSleepWaitTexSeqFile(ASSET_L_TX_SLEEP_WAIT_BTP);
-TexSeqFile gLTxWaitTexSeqFile(0x8028);
-TexSeqFile gWTxBkdwnTexSeqFile(0x8035);
+TexSeqFile gLTxWaitTexSeqFile(ASSET_L_TX_WAIT_BTP);
+TexSeqFile gWTxBkdwnTexSeqFile(ASSET_W_TX_BKDWN_BTP);
 TexSeqFile gWTxDamageStartTexSeqFile(ASSET_W_TX_DAMAGE_START_BTP);
 TexSeqFile gWTxDamageWaitTexSeqFile(ASSET_W_TX_DAMAGE_WAIT_BTP);
 TexSeqFile gWTxEdAmazedTexSeqFile(ASSET_W_TX_ED_AMAZED_BTP);
-TexSeqFile gWTxFirejmpTexSeqFile(0x8036);
-TexSeqFile gWTxFjpendTexSeqFile(0x8037);
+TexSeqFile gWTxFirejmpTexSeqFile(ASSET_W_TX_FIREJMP_BTP);
+TexSeqFile gWTxFjpendTexSeqFile(ASSET_W_TX_FJPEND_BTP);
 TexSeqFile gWTxGasWaitTexSeqFile(ASSET_W_TX_GAS_WAIT_BTP);
-TexSeqFile gWTxJfdwnTexSeqFile(0x8038);
+TexSeqFile gWTxJfdwnTexSeqFile(ASSET_W_TX_JFDWN_BTP);
 TexSeqFile gWTxLieEndTexSeqFile(ASSET_W_TX_LIE_END_BTP);
 TexSeqFile gWTxLieWaitTexSeqFile(ASSET_W_TX_LIE_WAIT_BTP);
 TexSeqFile gWTxReturnDownTexSeqFile(ASSET_W_TX_RETURN_DOWN_BTP);
-TexSeqFile gWTxSdownTexSeqFile(0x8039);
+TexSeqFile gWTxSdownTexSeqFile(ASSET_W_TX_SDOWN_BTP);
 TexSeqFile gWTxSleepEndTexSeqFile(ASSET_W_TX_SLEEP_END_BTP);
 TexSeqFile gWTxSleepStartTexSeqFile(ASSET_W_TX_SLEEP_START_BTP);
 TexSeqFile gWTxSleepToLieTexSeqFile(ASSET_W_TX_SLEEP_TO_LIE_BTP);
 TexSeqFile gWTxSleepWaitTexSeqFile(ASSET_W_TX_SLEEP_WAIT_BTP);
-TexSeqFile gWTxWaitTexSeqFile(0x803a);
-TexSeqFile gYTxBkdwnTexSeqFile(0x8049);
+TexSeqFile gWTxWaitTexSeqFile(ASSET_W_TX_WAIT_BTP);
+TexSeqFile gYTxBkdwnTexSeqFile(ASSET_Y_TX_BKDWN_BTP);
 TexSeqFile gYTxDamageStartTexSeqFile(ASSET_Y_TX_DAMAGE_START_BTP);
 TexSeqFile gYTxDamageWaitTexSeqFile(ASSET_Y_TX_DAMAGE_WAIT_BTP);
-TexSeqFile gYTxFirejmpTexSeqFile(0x804a);
-TexSeqFile gYTxFjpendTexSeqFile(0x804b);
+TexSeqFile gYTxFirejmpTexSeqFile(ASSET_Y_TX_FIREJMP_BTP);
+TexSeqFile gYTxFjpendTexSeqFile(ASSET_Y_TX_FJPEND_BTP);
 TexSeqFile gYTxGasWaitTexSeqFile(ASSET_Y_TX_GAS_WAIT_BTP);
-TexSeqFile gYTxJfdwnTexSeqFile(0x804c);
+TexSeqFile gYTxJfdwnTexSeqFile(ASSET_Y_TX_JFDWN_BTP);
 TexSeqFile gYTxLieEndTexSeqFile(ASSET_Y_TX_LIE_END_BTP);
 TexSeqFile gYTxLieWaitTexSeqFile(ASSET_Y_TX_LIE_WAIT_BTP);
 TexSeqFile gYTxReturnDownTexSeqFile(ASSET_Y_TX_RETURN_DOWN_BTP);
-TexSeqFile gYTxSdownTexSeqFile(0x804d);
+TexSeqFile gYTxSdownTexSeqFile(ASSET_Y_TX_SDOWN_BTP);
 TexSeqFile gYTxSleepEndTexSeqFile(ASSET_Y_TX_SLEEP_END_BTP);
 TexSeqFile gYTxSleepStartTexSeqFile(ASSET_Y_TX_SLEEP_START_BTP);
 TexSeqFile gYTxSleepToLieTexSeqFile(ASSET_Y_TX_SLEEP_TO_LIE_BTP);
-TexSeqFile gYTxSleepWaitTexSeqFile(0x804e);
-TexSeqFile gYTxWaitTexSeqFile(0x804f);
-TexSeqFile gTxBkdwnTexSeqFile(0x80ad);
+TexSeqFile gYTxSleepWaitTexSeqFile(ASSET_Y_TX_SLEEP_WAIT_BTP);
+TexSeqFile gYTxWaitTexSeqFile(ASSET_Y_TX_WAIT_BTP);
+TexSeqFile gTxBkdwnTexSeqFile(ASSET_TX_BKDWN_BTP);
 TexSeqFile gTxDamageStartTexSeqFile(ASSET_TX_DAMAGE_START_BTP);
 TexSeqFile gTxDamageWaitTexSeqFile(ASSET_TX_DAMAGE_WAIT_BTP);
 TexSeqFile gTxEdKissToPoseTexSeqFile(ASSET_TX_ED_KISS_TO_POSE_BTP);
 TexSeqFile gTxEdKissWaitTexSeqFile(ASSET_TX_ED_KISS_WAIT_BTP);
-TexSeqFile gTxFirejmpTexSeqFile(0x80ae);
-TexSeqFile gTxFjpendTexSeqFile(0x80af);
+TexSeqFile gTxFirejmpTexSeqFile(ASSET_TX_FIREJMP_BTP);
+TexSeqFile gTxFjpendTexSeqFile(ASSET_TX_FJPEND_BTP);
 TexSeqFile gTxGasWaitTexSeqFile(ASSET_TX_GAS_WAIT_BTP);
-TexSeqFile gTxJfdwnTexSeqFile(0x80b0);
+TexSeqFile gTxJfdwnTexSeqFile(ASSET_TX_JFDWN_BTP);
 TexSeqFile gTxLieEndTexSeqFile(ASSET_TX_LIE_END_BTP);
 TexSeqFile gTxLieWaitTexSeqFile(ASSET_TX_LIE_WAIT_BTP);
 TexSeqFile gTxReturnDownTexSeqFile(ASSET_TX_RETURN_DOWN_BTP);
-TexSeqFile gTxSdownTexSeqFile(0x80b1);
+TexSeqFile gTxSdownTexSeqFile(ASSET_TX_SDOWN_BTP);
 TexSeqFile gTxSleepEndTexSeqFile(ASSET_TX_SLEEP_END_BTP);
 TexSeqFile gTxSleepStartTexSeqFile(ASSET_TX_SLEEP_START_BTP);
 TexSeqFile gTxSleepToLieTexSeqFile(ASSET_TX_SLEEP_TO_LIE_BTP);
 TexSeqFile gTxSleepWaitTexSeqFile(ASSET_TX_SLEEP_WAIT_BTP);
-TexSeqFile gTxWaitTexSeqFile(0x80b2);
+TexSeqFile gTxWaitTexSeqFile(ASSET_TX_WAIT_BTP);
 
 /* The states, each its Init, Main and Cleanup handlers. The initializer
  * copies every pointer to member from its .data constant. */
@@ -21642,7 +21971,7 @@ void (daPly_c::*sLevelEnterSteps[7])() = {
  * allocation size, vtable identity, and the PLAYER registry profile;
  * later EAD lineage supplies classInit. Exact original spelling is not
  * preserved. Historical alias: Player_Spawn. Defined last so it ends the
- * object at 0x020e6c0c under defer_codegen off. */
+ * object under defer_codegen off. */
 daPly_c *daPly_c_classInit() {
     return new daPly_c;
 }

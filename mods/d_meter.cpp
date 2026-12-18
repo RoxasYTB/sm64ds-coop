@@ -1,5 +1,5 @@
 //cpp
-/* dMeter_c -- the in-game HUD (METER), ov002 0x020fb8f8..0x020fe190.
+/* dMeter_c -- the in-game HUD (METER), ov002.
  *
  * One translation unit, twenty functions, the way the cartridge's own build
  * had it: nineteen members, which replaced nineteen one-function shards, plus
@@ -10,22 +10,22 @@
  * field names, and the destructor is inline in the header.
  *
  * dMeter_c derives from dBase_c, and the cartridge says so itself: the
- * __si_class_type_info record _ZTI8dMeter_c at ov002:0x0210c224 points its name
- * word at _ZTS8dMeter_c (0x0210c218, the ten bytes "8dMeter_c" and a NUL) and
- * its base word at arm9:0x02086e78, which is _ZTI7dBase_c. So the class name is
+ * __si_class_type_info record _ZTI8dMeter_c points its name
+ * word at _ZTS8dMeter_c (the ten bytes "8dMeter_c" and a NUL) and
+ * its base word, which is _ZTI7dBase_c. So the class name is
  * the ROM's own, not a coinage. _ZTV8dMeter_c is an eighteen-slot table, the
  * fBase_c shape dBase_c passes down unchanged, and six of those slots plus both
  * destructor variants resolve into this range.
  *
  * THIS TU OWNS THE CLASS VTABLE. The destructor is inline in the class body, so
  * the key function is InitResources -- the first virtual this class declares out
- * of line -- and that anchors _ZTV8dMeter_c (ov002 public address point
- * 0x0210c2c8, storage 0x0210c2c0) here, together with the typeinfo and type-name
+ * of line -- and that anchors _ZTV8dMeter_c (its ov002 storage, 8 bytes before
+ * the public address point) here, together with the typeinfo and type-name
  * records it drags in for the whole ancestor chain (dMeter_c, dBase_c, fBase_c).
  * None of that data lies inside this entry's licensed .text range, and it could
  * not be licensed as one interval even if it were: the cartridge puts four
- * unnamed sprite tables between this class's typeinfo pair at 0x0210c218 and the
- * vtable storage at 0x0210c2c0, and g_profile_METER immediately below the pair.
+ * unnamed sprite tables between this class's typeinfo pair and the
+ * vtable storage, and g_profile_METER immediately below the pair.
  * So dsd keeps supplying the cartridge's own bytes and production isolation
  * discards the emitted duplicates; the manifest's compiler_only_output block
  * licenses each one at its measured ROM home.
@@ -35,10 +35,10 @@
  * the licensed .text is no longer ROM-ascending; inlining additionally deletes
  * the homeless D2 that no module gives a symbol to.
  *
- * The registry factory dMeter_c_classInit (0x020fe154..0x020fe190) closes the
+ * The registry factory dMeter_c_classInit closes the
  * unit, written as `return new dMeter_c();`. dMap_c's translation unit ends
- * immediately below, at 0x020fb8f8; src/game/stages/LevelObjects.cpp starts
- * immediately above, at 0x020fe190.
+ * immediately below; src/game/stages/LevelObjects.cpp starts
+ * immediately above.
  *
  * FUNCTION ORDER IS THE REVERSE OF THE ROM'S -- mwccarm 2004/b56 emits one
  * .text section per function in reverse source order, so the highest-address ROM
@@ -157,7 +157,7 @@ static inline int StarCountVisible(void) {
     return 1;
 }
 
-/* ROM ordinal 19 -- dMeter_c_classInit, 0x020fe154, size 0x3c.
+/* ROM ordinal 19 -- dMeter_c_classInit, size 0x3c.
  * Reconstructed source-style name: SM64DS proves dMeter_c through RTTI,
  * allocation size, vtable identity, and the METER registry profile;
  * later EAD lineage supplies classInit. Exact original spelling is not
@@ -229,7 +229,7 @@ extern "C" short gHealthMeterPalettes[64] = {
     0x082a, 0x042d, 0x084d, 0x0432, 0x1095, 0x043b, 0x149b, 0x14bf, 0x18df,
 };
 
-/* ROM ordinal 18 -- dMeter_c::InitResources(), 0x020fda04, size 0x750 */
+/* ROM ordinal 18 -- dMeter_c::InitResources(), size 0x750 */
 int dMeter_c::InitResources() {
     /* sm64ds-coop: VS mode removed; co-op loads the VS bottom-screen icon set. */
     {
@@ -292,7 +292,7 @@ int dMeter_c::InitResources() {
         if (gCurrentSublevel == 0x33)
             mVsTimer = 30;
         else if (gCurrentSublevel == 0x2B)
-            /* Kept (#821, measured 2026-11-16 against ov002 0x020fda04,
+            /* Kept (#821, measured 2026-11-16 against ov002,
                0x750). The ROM keeps three separate 30-stores (strheq,
                strheq, strhne) after cmp #0x33 and cmp #0x2b.
                  plain `mVsTimer = 30` here: 0x740, -4 words (this arm
@@ -510,7 +510,7 @@ int dMeter_c::Behavior() {
     return 1;
 }
 
-/* ROM ordinal 16 -- dMeter_c::Render(), 0x020fd5e0, size 0x1c4 */
+/* ROM ordinal 16 -- dMeter_c::Render(), size 0x1c4 */
 int dMeter_c::Render() {
     if (IsVsMode()) {
         if (gVsMsgBoxOpen == 0) {
@@ -555,14 +555,14 @@ int dMeter_c::Render() {
     return 1;
 }
 
-/* ROM ordinal 15 -- dMeter_c::OnPendingDestroy(), 0x020fd5dc, size 0x4 */
-/* dMeter_c::OnPendingDestroy() at 0x020fd5dc (ov002) -- vtable slot 12.
+/* ROM ordinal 15 -- dMeter_c::OnPendingDestroy(), size 0x4 */
+/* dMeter_c::OnPendingDestroy() (ov002) -- vtable slot 12.
  * Empty override; the dMeter_c does nothing when marked for destruction.
  */
 void dMeter_c::OnPendingDestroy() {}
 
-/* ROM ordinal 14 -- dMeter_c::CleanupResources(), 0x020fd5d4, size 0x8 */
-/* dMeter_c::CleanupResources() at 0x020fd5d4 (ov002) -- vtable slot 3.
+/* ROM ordinal 14 -- dMeter_c::CleanupResources(), size 0x8 */
+/* dMeter_c::CleanupResources() (ov002) -- vtable slot 3.
  * Returns VS_FAIL (1); the dMeter_c holds no SharedFilePtr/heap resources to
  * release on death. dMeter_c : dBase_c : fBase_c.
  */
@@ -570,7 +570,7 @@ s32 dMeter_c::CleanupResources() {
     return 1;
 }
 
-/* ROM ordinal 13 -- dMeter_c::UpdateHealthMeter(), 0x020fd218, size 0x3bc */
+/* ROM ordinal 13 -- dMeter_c::UpdateHealthMeter(), size 0x3bc */
 void dMeter_c::UpdateHealthMeter() {
     int chr = gLocalPlayerId;
     daPly_c *player = gPlayers[chr];
@@ -692,7 +692,7 @@ void dMeter_c::UpdateHealthMeter() {
     }
 }
 
-/* ROM ordinal 12 -- dMeter_c::RenderHealthMeter(), 0x020fcfec, size 0x22c */
+/* ROM ordinal 12 -- dMeter_c::RenderHealthMeter(), size 0x22c */
 void dMeter_c::RenderHealthMeter() {
     if (gPlayers[gLocalPlayerId]->IsInsideOfCannon())
         return;
@@ -715,7 +715,7 @@ void dMeter_c::RenderHealthMeter() {
     GX_LoadOBJPltt(&gHealthMeterPalettes[gHealthMeterPaletteOffsets[gMeterShownHealth]], 0x60, 0x20);
 }
 
-/* ROM ordinal 11 -- dMeter_c::UpdateVsTimer(), 0x020fce9c, size 0x150 */
+/* ROM ordinal 11 -- dMeter_c::UpdateVsTimer(), size 0x150 */
 void dMeter_c::UpdateVsTimer() {
     unsigned int v;
 
@@ -753,7 +753,7 @@ void dMeter_c::UpdateVsTimer() {
     }
 }
 
-/* ROM ordinal 10 -- dMeter_c::RenderVsTimer(), 0x020fca18, size 0x484 */
+/* ROM ordinal 10 -- dMeter_c::RenderVsTimer(), size 0x484 */
 /* The VS-mode countdown: a localised "TIME" caption, and below it either the
  * remaining seconds or a localised "TIME UP".
  *
@@ -819,7 +819,7 @@ void dMeter_c::RenderVsTimer() {
     }
 }
 
-/* ROM ordinal 9 -- dMeter_c::RenderCoinCount(), 0x020fc81c, size 0x1fc */
+/* ROM ordinal 9 -- dMeter_c::RenderCoinCount(), size 0x1fc */
 void dMeter_c::RenderCoinCount() {
     if (IsVsMode()) {
         int sb = 0xf0;
@@ -851,7 +851,7 @@ void dMeter_c::RenderCoinCount() {
     }
 }
 
-/* ROM ordinal 8 -- dMeter_c::RenderRedCoins(), 0x020fc77c, size 0xa0 */
+/* ROM ordinal 8 -- dMeter_c::RenderRedCoins(), size 0xa0 */
 /* Draws one sprite per red coin collected so far, stepping 0xb across from
  * x=0x10. Both the count (gNumRedCoins) and the row selector (gNumStageStars)
  * are indexed by the same gLocalPlayerId.
@@ -878,7 +878,7 @@ void dMeter_c::RenderRedCoins() {
     }
 }
 
-/* ROM ordinal 7 -- dMeter_c::RenderStarCount(), 0x020fc458, size 0x324 */
+/* ROM ordinal 7 -- dMeter_c::RenderStarCount(), size 0x324 */
 /* Draws the star counter: the star icon, an "x", and up to three digits laid
  * out RIGHT to LEFT from mStarCountX, skipping the -1 slots CalculateDigits
  * blanked.
@@ -949,7 +949,7 @@ void dMeter_c::RenderStarCount() {
     OAM::Render(true, &OAM::POWER_STAR, x - 16, 10, -1, 1, 0);
 }
 
-/* ROM ordinal 6 -- dMeter_c::RenderSilverStars(), 0x020fc3c4, size 0x94 */
+/* ROM ordinal 6 -- dMeter_c::RenderSilverStars(), size 0x94 */
 /* Draws one sprite per silver star collected, in a row starting at x=0x10 and
  * stepping 0x11 across at y=0xa. The count comes from gNumStageStars indexed by
  * gLocalPlayerId -- the same byte dMeter_c::RenderRedCoins reads, where a non-zero
@@ -975,7 +975,7 @@ void dMeter_c::RenderSilverStars() {
     }
 }
 
-/* ROM ordinal 5 -- dMeter_c::RenderCameraButtons(), 0x020fc04c, size 0x378 */
+/* ROM ordinal 5 -- dMeter_c::RenderCameraButtons(), size 0x378 */
 /* Takes the object only because its caller in this TU passes it; the body
  * never reads it, which is why the legacy source could spell it static. */
 void dMeter_c::RenderCameraButtons() {
@@ -1041,7 +1041,7 @@ void dMeter_c::RenderCameraButtons() {
     OAM::RenderSub(&OAM::S_CAM_ZOOM_BUTTON, 0xe7, y, -1, 1);
 }
 
-/* ROM ordinal 4 -- dMeter_c::RenderLifeCount(), 0x020fbe38, size 0x214 */
+/* ROM ordinal 4 -- dMeter_c::RenderLifeCount(), size 0x214 */
 void dMeter_c::RenderLifeCount() {
     unsigned char idx = gLocalPlayerId;
     daPly_c *player = gPlayers[idx];
@@ -1076,7 +1076,7 @@ void dMeter_c::RenderLifeCount() {
     }
 }
 
-/* ROM ordinal 3 -- dMeter_c::CalculateDigits(unsigned short), 0x020fbdac, size 0x8c */
+/* ROM ordinal 3 -- dMeter_c::CalculateDigits(unsigned short), size 0x8c */
 /* Splits a count into the three decimal digits the dMeter_c draws, most significant
  * first, and blanks leading zeros by writing -1 rather than a digit.
  *
@@ -1106,7 +1106,7 @@ void dMeter_c::CalculateDigits(unsigned short value) {
     }
 }
 
-/* ROM ordinal 2 -- dMeter_c::RenderTimeTimer(), 0x020fb96c, size 0x440 */
+/* ROM ordinal 2 -- dMeter_c::RenderTimeTimer(), size 0x440 */
 void dMeter_c::RenderTimeTimer() {
     unsigned long long t;
     unsigned long long min;
@@ -1152,7 +1152,7 @@ void dMeter_c::RenderTimeTimer() {
     OAM::Render(false, OAM::NUMBERS[centi % 10], 0xf0, 0x16, -1, 1, 0);
 }
 
-/* ROM ordinal 1 -- dMeter_c::~dMeter_c() (deleting, D0), 0x020fb928, size 0x44 */
+/* ROM ordinal 1 -- dMeter_c::~dMeter_c() (deleting, D0), size 0x44 */
 /* No body here, and none is possible: D0 is the deleting destructor and the
  * compiler writes all of it. The inline `~dMeter_c() {}` in include/dMeter_c.h
  * is the whole source, and mwccarm emits D1 and D0 from it in that order, which
@@ -1160,20 +1160,20 @@ void dMeter_c::RenderTimeTimer() {
  *
  * What the cartridge's 0x44 bytes do: the same two vptr stores and the same
  * fBase_c chain call as D1 below, then `ldr r1, =GAME_HEAP_PTR; ldr r1, [r1]`
- * and `bl Memory::Deallocate(void*, mHeap::Heap_t*)` (arm9 0x0203c1e8) before returning
+ * and `bl Memory::Deallocate(void*, mHeap::Heap_t*)` (arm9) before returning
  * the object in r0. So the deallocation is fBase_c's operator delete inlined
  * here, and it does name a heap -- the global game heap, loaded from
- * arm9 0x020a0eac.
+ * arm9.
  */
 
-/* ROM ordinal 0 -- dMeter_c::~dMeter_c() (complete, D1), 0x020fb8f8, size 0x30 */
+/* ROM ordinal 0 -- dMeter_c::~dMeter_c() (complete, D1), size 0x30 */
 /* No body here either, for the same reason. The cartridge's 0x30 bytes are two
  * vtable stores and one call, and every one of the three follows from
  * `struct dMeter_c : dBase_c`:
  *
- *     str r2, [r4]     ; _ZTV8dMeter_c   0x0210c2c8
- *     str r1, [r4]     ; _ZTV7dBase_c    0x0208e4b8  -- dBase_c's dtor, INLINED
- *     bl  0x02043d48   ; fBase_c::~fBase_c() (base, D2)
+ *     str r2, [r4]     ; _ZTV8dMeter_c
+ *     str r1, [r4]     ; _ZTV7dBase_c   -- dBase_c's dtor, INLINED
+ *     bl  _ZN7fBase_cD2Ev   ; fBase_c::~fBase_c() (base, D2)
  *
  * The second store is there because include/dBase_c.h defines that class's
  * destructor in its class body, so it inlines into every derived destructor.

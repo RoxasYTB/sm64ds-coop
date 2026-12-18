@@ -1,6 +1,6 @@
 //cpp
 /* arm9/SharedFilePtr -- the shared file handle, its card loader, and the
- * per-format LoadFile wrappers built on it. .text 0x0201787c..0x02017e60.
+ * per-format LoadFile wrappers built on it.
  *
  * A SharedFilePtr is an eight-byte handle to one file that several actors
  * share: the first LoadFile reads the file in, later ones only count

@@ -1,5 +1,5 @@
 //cpp
-/* dActor_c -- the base class of every actor, arm9 0x0200f658..0x02011654
+/* dActor_c -- the base class of every actor
  * (97 functions).
  *
  * Source order is the reverse of the ROM's: mwccarm emits one .text section per
@@ -7,11 +7,11 @@
  * the leaf helpers end it.
  *
  * ROM evidence: ~dActor_c is the key function, so one out-of-line definition
- * emits D2 0x020112c8, D0 0x02011314 and D1 0x02011374, and the object emits
- * this class's _ZTS8dActor_c (0x0208e384), _ZTI8dActor_c (0x0208e390) and
- * _ZTV8dActor_c (0x0208e3a4). The manifest keeps those three as deadstrip-data
+ * emits D2, D0 and D1, and the object emits
+ * this class's _ZTS8dActor_c, _ZTI8dActor_c and
+ * _ZTV8dActor_c. The manifest keeps those three as deadstrip-data
  * at their symbols.txt homes, so the linked table is the cartridge's.
- * dActor_c::dActor_c() emits C1 0x020113c0 and C2 0x0201150c.
+ * dActor_c::dActor_c() emits C1 and C2.
  *
  * Merged from 91 legacy one-function sources. The declarations are their union,
  * reconciled to the headers that own each type (fBase_c, dBase_c, dCc_c,
@@ -23,7 +23,7 @@
  *
  * Measured spellings kept for the bytes:
  * - The constructor runs an unreachable Vector3s[2], which odr-uses
- *   _ZN8Vector3sD1Ev into its helper slot (0x02011508, four bytes) between C1
+ *   _ZN8Vector3sD1Ev into its helper slot (four bytes) between C1
  *   and C2. The union and dBase_c destructors mwcc emits in the same slot have
  *   no ROM home and are deadstripped.
  */
@@ -597,7 +597,7 @@ s16 dActor_c::GetPitchAlongHeading(Vector3 *v, s16 angle) {
     return cstd::atan2(FX_MUL(horzLen, FX_CosIdx((u16)angle >> 4)), v->y);
 }
 
-/* count is SIGNED, although the old mangled name claimed unsigned: 0x02010734
+/* count is SIGNED, although the old mangled name claimed unsigned: the body
    branches with `ble` and the loop closes with `blt`, which an unsigned count
    assembles as `bls`/`blo`. */
 void dActor_c::SpawnCoins(const Vector3 &pos, s32 count, fx32 spread, s16 angle) {
@@ -649,7 +649,6 @@ void dActor_c::SpawnCoins(const Vector3 &pos, s32 count, fx32 spread, s16 angle)
 extern const u16 sCoinActorIDs[4] = {0x120, 0x121, 0x122, 0};
 extern const u32 sCoinValues[3] = {1, 2, 5};
 void GiveCoins(s32 playerNo, s32 amount);
-/* 0x0202a7b8 */
 
 void dActor_c::GivePlayerCoins(daPly_c &player, u8 count, u32 coinKind) {
     /* Null-tested on purpose: the mangled name says R6Player and the ROM's
@@ -931,7 +930,6 @@ extern u8 gCurrentStarId;
 extern s8 gCurrentSublevel;
 /* the current sublevel id */
 extern dActor_c *STAR_MARKERS[12];
-/* 0x0209f40c */
 void SetStarMarker(s32 slot, dActor_c *actor, s32 markerType);
 int IsStarCollectedInCurLevel(s32 starIdx);
 

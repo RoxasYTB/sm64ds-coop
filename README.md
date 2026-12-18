@@ -759,34 +759,21 @@ proprietary and not included, plus `dsd`, Python 3 and Wine or wibo.
 `./build.sh` copies the co-op's files into that checkout, builds there and
 writes `build/sm64ds-mod.nds`.
 
-The co-op's files use the names of the readable decompilation
-(sm64ds-decomp-readable, the [sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp)
-fork where the `func_0201a4bc` / `data_0209d514` placeholders have real names:
-`WaitForNextFrame`, `gVBlanksThisFrame`). Two ways to build, the same ROM but
-for one word: overlay 30's type info of `daObjHmMaruta_c` points to its base
-class's at its moved address on the readable decompilation (a relocation
-tangosdev's lacks, so it keeps the retail address there). Nothing reads type
-info at run time (no `dynamic_cast`, `typeid` or `throw` in the game), so both
-ROMs play the same:
-
-- **On the readable decompilation** (the default). That repository is private
-  until its video is out:
-  `./setup.sh --readable <its path or URL>` puts it in
-  `../sm64ds-deps/decomp-readable` at the pinned commit with
-  `patches/decomp-readable.patch`; then `./build.sh`.
-- **On tangosdev's sm64ds-decomp**, which is public: `./setup.sh` puts it in
-  `../sm64ds-deps/decomp` with `patches/decomp.patch`; then
-  `SM64DS_DECOMP=../sm64ds-deps/decomp ./build.sh`. The build gives the copies
-  of our files the tangosdev names back (`tools/readable_port.py tangos`, from
-  `config/readable-names.tsv`: the readable names our files use, each with the
-  tangosdev name it replaces) and writes the link map with the readable names,
-  so the lab and the tools read the same names either way.
+The co-op builds on the readable decompilation (sm64ds-decomp-readable, the
+[sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp) fork where the
+`func_0201a4bc` / `data_0209d514` placeholders have real names:
+`WaitForNextFrame`, `gVBlanksThisFrame`). Our files use its names, and each
+`mods/*.cpp` is the readable file it replaces with our changes. That
+repository is private until its video is out:
+`./setup.sh --readable <its path or URL>` puts it in
+`../sm64ds-deps/decomp-readable` at the pinned commit with
+`patches/decomp-readable.patch`; then `./build.sh`.
 
 `tools/readable_port.py` is how the names got there: it replays the readable
 decompilation's rename registers (`symbols/renames/*.tsv`) on our files,
-nothing renamed by hand (`names`, `rebase` for the `mods/*.cpp` files,
-`export` for the table). It is idempotent: on a newer co-op tree or newer
-registers, run it again.
+nothing renamed by hand. It is idempotent: on a branch still written in the
+tangosdev names, or on newer registers, run `names` on the files again
+(`check` lists the old names left).
 
 The co-op settings are in `include/coop.h`:
 `COOP_DEBUG` 0 for a release build (no debug journal, no FPS counter),

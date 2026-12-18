@@ -1,12 +1,6 @@
 //cpp
 /* daCoin_c -- the coin actor: yellow, red (actor 0x121) and blue (0x122).
  *
- * ROM evidence: _ZTS8daCoin_c at ov002:0x02108778, _ZTI8daCoin_c at 0x02108784,
- * _ZTV8daCoin_c at 0x021087ec. The coined vtable name _ZTV4Coin was the same
- * object; this TU keeps the ROM name. The run is 0x020b0f54..0x020b2ba0, 31
- * functions, ending with the three registry factories
- * (daCoin_c_classInit_BLUE_COIN, _RED_COIN, _COIN), each `new daCoin_c()`.
- *
  * One out-of-line destructor is the key function. Under defer_codegen off
  * it emits D1, D0, then a D2 the cartridge does not keep, and .text follows
  * source order.

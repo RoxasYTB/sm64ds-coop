@@ -705,7 +705,7 @@ def link_check_speedups(IB, LI, TB):
     def undo():
         undo_parse()
         IB.config_population, LI._define_in_section = orig_pop, orig_def
-        for memo_name in ("_DEFINITIONS", "_MODULE_VIEWS"):  # (patches/decomp.patch) free the parsed objects
+        for memo_name in ("_DEFINITIONS", "_MODULE_VIEWS"):  # (patches/decomp-readable.patch) free the parsed objects
             getattr(IB, memo_name, {}).clear()
     return undo
 

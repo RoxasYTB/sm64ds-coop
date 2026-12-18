@@ -1,9 +1,9 @@
 //cpp
 /* dMap_c -- the touch-screen minimap actor (ov002). It derives from dBase_c; the class
- * name is the cartridge's RTTI spelling (_ZTS6dMap_c at 0x0210c158, _ZTI6dMap_c
- * at 0x0210c168, _ZTV6dMap_c at 0x0210c1c0).
+ * name is the cartridge's RTTI spelling (_ZTS6dMap_c, _ZTI6dMap_c,
+ * _ZTV6dMap_c).
  *
- * One translation unit, twelve functions, 0x020f975c..0x020fb8f8: the
+ * One translation unit, twelve functions, from ~dMap_c up to dMeter_c's: the
  * destructor pair, the two coordinate helpers FixTHIPaintingRoomPos and
  * UpdateLevelSpecific, the five fBase_c/dBase_c virtuals it overrides
  * (InitResources, CleanupResources, OnPendingDestroy, Render, Behavior), the
@@ -350,7 +350,7 @@ void dMap_c::UpdateLevelSpecific() {
     }
 }
 
-/* dMap_c::CleanupResources() at 0x020f9e8c (ov002) -- vtable slot 3.
+/* dMap_c::CleanupResources() (ov002) -- vtable slot 3.
  * Returns VS_FAIL (1); the minimap holds no SharedFilePtr/heap resources
  * to release on death. dMap_c : dBase_c : fBase_c.
  */
@@ -358,7 +358,7 @@ s32 dMap_c::CleanupResources() {
     return 1;
 }
 
-/* dMap_c::OnPendingDestroy() at 0x020f9e94 (ov002) -- vtable slot 12.
+/* dMap_c::OnPendingDestroy() (ov002) -- vtable slot 12.
  * Empty override; the minimap does nothing when marked for destruction.
  */
 void dMap_c::OnPendingDestroy() {}

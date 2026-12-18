@@ -1,9 +1,9 @@
 //cpp
-/* unit020b413c -- ov007 unit 0x020b413c..0x020b58e4: 13 functions, .text only.
+/* dsmt_item_view -- ov007 unit: 13 functions, .text only.
  *
  * The title menu's items. ov007 is the title and file-select menu program
  * that dScDSMT_c hosts; outside dScDSMT_c it has no ROM RTTI or vtable, so no
- * class name is claimed and the file keeps the unit<addr> name.
+ * class name is claimed and the file is named after its module.
  *
  * What the code does. Each menu item is an Ov007ItemView: the 0x2c-byte item
  * record Item_Create allocates and the sprite that places it.
@@ -23,15 +23,16 @@
  * read the item-0x16/0x17 choice word, gChoiceState.
  *
  * Edges. The .rodata tables the functions read interleave:
- * NumberSprite_Create reads gNumberSpriteTexS, 020d75e4, 020d75f0,
- * 020d75f1, 020d761c and 020d761e, ItemView_Create reads 020d75e8,
- * 020d75f8, 020d7600 and 020d7608, and ItemView_DrawNumber reads 020d7610.
+ * NumberSprite_Create reads gNumberSpriteTexS, gNumberSpriteTexT, gNumberSpriteSizes,
+ * gNumberSpriteSizesHeight, gNumberSpritePositions and gNumberSpritePositionsY, ItemView_Create reads gItemTexSFiles,
+ * gItemTexTFiles, gItemTexTModes and gItemTexSModes, and ItemView_DrawNumber reads gDigitWidths.
  * A TU's .rodata is contiguous, so those three functions are one TU. The
  * bss word gChoiceState is referenced by Choice_Open,
  * Choice_GetResult and ItemView_UpdateChosen and nothing else, so they are
  * one TU too. The two runs overlap and .text is contiguous per TU, so
- * 0x020b413c..0x020b58e4 is one unit. The previous function,
- * FileCache_Init, ends unit020b3edc (bss 0x02103368..0x02103428). The
+ * ItemView_DrawNumber up to ItemView_PickItemState is one unit. The previous
+ * function, FileCache_Init, ends dsmt_file_cache (bss gFileCacheLoadHook up
+ * to gChoiceState). The
  * unit may run on past ItemView_UpdateChosen (ItemView_Update calls
  * ItemView_PickItemState and ItemView_UpdateLook), but calls are not evidence,
  * so those stay one-function sources until a private data reference ties

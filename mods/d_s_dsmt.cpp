@@ -1,12 +1,12 @@
 //cpp
-/* dScDSMT_c -- the DS Multi-Play ("DS MulTi") scene, ov007: the host side of
- * single-card download play. It brings the engines up, registers a
- * graphCallback_c with the graph, pumps the session state machine every
- * frame, answers the client's command codes (sound mode, backlight,
- * erase/copy save files, minigame records) and leaves for a save file, the
- * minigame overlays or the minigame menu when the session ends.
+/* dScDSMT_c -- the main menu scene, ov007. It brings the engines up,
+ * registers a graphCallback_c with the graph, starts the touch-screen menu
+ * module (Menu_*) and pumps it every frame, answers its command codes (sound
+ * mode, backlight, erase/copy save files, music, minigame records) and leaves
+ * when the menu returns: save file A, B or C, the VS scene (overlays 100 and
+ * 102), the minigame menu, or back to scene 1.
  *
- * 20 functions, .text 0x020cc028..0x020ccb54, one TU: the seven dScene_c
+ * 20 functions, one TU: the seven dScene_c
  * slots it overrides (0, 3, 6, 9, 12, 16, 17 -- the class adds no new
  * virtual), two slots of the nested dScDSMT_c::graphCallback_c, four small
  * free helpers (DSMT_GetFileBuffer, DSMT_SetFileBuffers, DSMT_SetPendingMusic
@@ -85,7 +85,7 @@ FileSaveData *DSMT_GetFileBuffer(int slot);
 void DSMT_SetFileBuffers(FileSaveData *files);
 int DSMT_SetPendingMusic(int musicId, unsigned int delayFrames);
 void DSMT_UpdateBootArgs(u32 saveSlot);
-int Menu_Update(u16 a0, u16 a1, u16 a2, u16 a3, int arg4);
+int Menu_Update(u16 x, u16 y, u16 touch, u16 validity, int keys);
 int Menu_UpdateDisplay(void);
 int IsStarCollected(int course, int star);
 void StartMinigameMenu(u8 returnToRecRoom);
@@ -108,10 +108,12 @@ void *DSMT_MenuAlloc(u32 size) {
     return Memory::defaultHeapPtr->Allocate(size);
 }
 
+/* The menu's free hook. */
 void DSMT_MenuFree(void *ptr) {
     Memory::defaultHeapPtr->_Deallocate(ptr);
 }
 
+/* The menu's largest-allocation hook. */
 void DSMT_MenuMaxAllocSize(void) {
     Memory::defaultHeapPtr->MaxAllocationUnitSize();
 }
@@ -119,9 +121,11 @@ void DSMT_MenuMaxAllocSize(void) {
 /* File-op veneers: `#pragma long_calls` emits the pooled absolute tail call. */
 #pragma long_calls on
 extern "C" void *LoadFile(int);
+/* The menu's file loading hook. */
 void *DSMT_MenuLoadFile(int fileId) {
     return LoadFile(fileId);
 }
+/* The menu's file release hook. */
 void DSMT_MenuReleaseFile(void *file) {
     Deallocate(file);
 }
@@ -400,7 +404,7 @@ Ov007MenuHooks sDsmtMenuHooks = {
 extern unsigned short gPendingMusicDelay;
 }
 
-/* Animation-index bytes, ROM order, one array from 0x020ccb54 up to
+/* Animation-index bytes, ROM order, one array that runs up to
  * sItemNodeSprites. ItemNode_Create reaches a row only through that
  * table's animIndices word. */
 extern "C" const u8 sItemNodeAnimIndices[40] = {

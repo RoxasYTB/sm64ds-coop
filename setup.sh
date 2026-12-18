@@ -1,22 +1,17 @@
 #!/usr/bin/env bash
 # setup.sh: the decomp checkout the coop builds in, once per machine.
-#   ./setup.sh [--readable SRC] [--rom ROM.nds] [--mwccarm DIR] [--bin DIR] [--build DIR]
-# Default: tangosdev/sm64ds-decomp at the pinned commit below, shallow (its history is not
-# ours), into $SM64DS_DECOMP (default ../sm64ds-deps/decomp), with patches/decomp.patch (our
-# few edits to its config, data and build tools) applied. Build there with
-#   SM64DS_DECOMP=../sm64ds-deps/decomp ./build.sh
-# --readable SRC: the readable decomp (sm64ds-decomp-readable: a path or a git URL; private
-# for now) at its pinned commit, into $SM64DS_DECOMP (default ../sm64ds-deps/decomp-readable),
-# with patches/decomp-readable.patch. build.sh builds there by default.
+#   ./setup.sh --readable SRC [--rom ROM.nds] [--mwccarm DIR] [--bin DIR] [--build DIR]
+# The readable decomp (sm64ds-decomp-readable: a path or a git URL; private for now) at
+# its pinned commit, into $SM64DS_DECOMP (default ../sm64ds-deps/decomp-readable), with
+# patches/decomp-readable.patch (our few edits to its config and build tools) applied.
+# build.sh builds there.
 # The retail ROM, the toolchain (tools/mwccarm) and the binaries (tools/bin: wibo, dsd.exe)
 # are not redistributable: copied from the paths given, or put there by hand (see the
 # decomp's README).
 # --build: a build/ to start from (the decomp objects; rombuild --full needs the policy fix).
 set -euo pipefail
 
-PIN=d26f276caeaccad3985a2b30b7bfa8ca252616db
-URL=https://github.com/tangosdev/sm64ds-decomp.git
-READABLE_PIN=eb022e27aecf54964c9c0da007da79d167e24e49
+PIN=a67d82518f56bf3b03a374f808ddb81ff082cac5
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM="" MW="" BIN="" BLD="" READABLE=""
 while [[ $# -gt 0 ]]; do
@@ -30,25 +25,17 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ -n "${READABLE}" ]]; then
-    DECOMP="${SM64DS_DECOMP:-$(cd "${REPO_DIR}/.." && pwd)/sm64ds-deps/decomp-readable}"
-    PIN="${READABLE_PIN}" PATCH="${REPO_DIR}/patches/decomp-readable.patch"
-else
-    DECOMP="${SM64DS_DECOMP:-$(cd "${REPO_DIR}/.." && pwd)/sm64ds-deps/decomp}"
-    PATCH="${REPO_DIR}/patches/decomp.patch"
-fi
-if [[ ! -d "${DECOMP}/.git" && -n "${READABLE}" ]]; then
+DECOMP="${SM64DS_DECOMP:-$(cd "${REPO_DIR}/.." && pwd)/sm64ds-deps/decomp-readable}"
+PATCH="${REPO_DIR}/patches/decomp-readable.patch"
+if [[ ! -d "${DECOMP}/.git" ]]; then
+    if [[ -z "${READABLE}" ]]; then
+        echo "!! no decomp in ${DECOMP}: ./setup.sh --readable <sm64ds-decomp-readable path or URL>" >&2
+        exit 2
+    fi
     git clone -q --no-checkout "${READABLE}" "${DECOMP}"
     git -C "${DECOMP}" checkout -q "${PIN}"
     git -C "${DECOMP}" apply "${PATCH}"
     echo "readable decomp ${PIN:0:7} + ${PATCH##*/} in ${DECOMP}"
-elif [[ ! -d "${DECOMP}/.git" ]]; then
-    git init -q "${DECOMP}"
-    git -C "${DECOMP}" remote add origin "${URL}"
-    git -C "${DECOMP}" fetch -q --depth 1 origin "${PIN}"
-    git -C "${DECOMP}" checkout -q FETCH_HEAD
-    git -C "${DECOMP}" apply "${PATCH}"
-    echo "decomp ${PIN:0:7} + ${PATCH##*/} in ${DECOMP}"
 else
     echo "decomp already in ${DECOMP} ($(git -C "${DECOMP}" rev-parse --short HEAD))"
 fi
@@ -71,4 +58,4 @@ if [[ ! -x "${DECOMP}/tools/bin/wibo-i686" ]]; then
     fi
 fi
 [[ -e "${REPO_DIR}/build" ]] || ln -s "${DECOMP}/build" "${REPO_DIR}/build"
-if [[ -n "${READABLE}" ]]; then echo "then: ./build.sh"; else echo "then: SM64DS_DECOMP=${DECOMP} ./build.sh"; fi
+echo "then: ./build.sh"

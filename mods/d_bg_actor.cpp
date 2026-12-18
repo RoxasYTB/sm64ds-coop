@@ -8,7 +8,7 @@
  * KillByMegaChar/UpdateKillByMegaChar; IsClsnInRange* toggle the collider by
  * camera distance. Size is asserted in include/dBgActor_c.h (0x320).
  * The TU ends with the collision events a mover sends to the object whose
- * collider it hit (0x020eea84..0x020ef320, first in this file).
+ * collider it hit (first in this file).
  *
  * Written last-to-first: mwccarm emits one .text section per function in
  * reverse source order. Do not reorder.
@@ -33,7 +33,7 @@
 #include "math/CalcLib.h"
 #include "nitro/fx/fx_trig.h"
 
-/* --- Collision events, 0x020eea84..0x020ef320. ------------------------------
+/* --- Collision events. ------------------------------
  *
  * The character side of a hit on a level object: given the mover's dBgCh_Actr
  * (its mesh collider checker) and the mover, find the actor that owns the

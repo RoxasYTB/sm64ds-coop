@@ -5,15 +5,8 @@
 # (its build tools refuse symlinked sources), then it builds there; build/ here is a
 # link to its build/.
 #
-# Two decomps, the same ROM but for one unused word (ov030's daObjHmMaruta_c type info: the
-# readable decomp relocates its base-class pointer, tangosdev's keeps the retail address):
-#   * the readable decomp (sm64ds-decomp-readable, default ../sm64ds-deps/decomp-readable,
-#     patches/decomp-readable.patch): our files use its names, they are copied as they are;
-#   * tangosdev/sm64ds-decomp (../sm64ds-deps/decomp, patches/decomp.patch), for as long as
-#     the readable one is private: SM64DS_DECOMP=../sm64ds-deps/decomp ./build.sh. The
-#     copies get the tangosdev names back (tools/readable_port.py tangos, with
-#     config/readable-names.tsv), and the link map gets the readable names (the lab
-#     reads it).
+# The decomp is the readable one (sm64ds-decomp-readable, default
+# ../sm64ds-deps/decomp-readable, patches/decomp-readable.patch): our files use its names.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,8 +18,10 @@ if [[ ! -f "${DECOMP}/tools/rombuild.py" ]]; then
     echo "!! no decomp checkout at ${DECOMP}: run ./setup.sh first" >&2
     exit 1
 fi
-READABLE=0
-[[ -d "${DECOMP}/symbols/renames" ]] && READABLE=1
+if [[ ! -d "${DECOMP}/symbols/renames" ]]; then
+    echo "!! ${DECOMP} is not the readable decomp (sm64ds-decomp-readable): run ./setup.sh --readable" >&2
+    exit 1
+fi
 
 # our files into the decomp tree (mtimes kept: the incremental builds stay incremental)
 cd "${REPO_DIR}"
@@ -35,15 +30,6 @@ rsync -a --delete menu_edit/ "${DECOMP}/menu_edit/"
 rsync -a include/coop.h include/coop_rt.h "${DECOMP}/include/"
 rsync -a config/coop-drop.txt config/coop-rom-blank.txt config/thumb_arm_keep.txt "${DECOMP}/config/"
 rsync -a tools/ "${DECOMP}/tools/"
-if [[ "${READABLE}" == 0 ]]; then
-    # tangosdev: its names in the copies (a moved file takes its old name back; the
-    # mtimes stay those of our files)
-    (cd "${DECOMP}" && "${VENV_PY}" "${REPO_DIR}/tools/readable_port.py" tangos \
-        --table "${REPO_DIR}/config/readable-names.tsv" \
-        mods/*.cpp mods/extra/*.cpp include/coop.h include/coop_rt.h \
-        config/coop-drop.txt config/coop-rom-blank.txt config/thumb_arm_keep.txt \
-        $(cd "${REPO_DIR}" && git ls-files tools | grep -v '^tools/readable_port.py$'))
-fi
 # build/ here: the link to the decomp the last build used
 [[ -e build && ! -L build ]] || ln -sfn "${DECOMP}/build" build
 
@@ -74,9 +60,4 @@ else
         export MWCCARM_LAUNCHER="${DECOMP}/tools/bin/wibo-i686"
     fi
     "${VENV_PY}" tools/fast_mod_build.py "$@"
-fi
-if [[ "${READABLE}" == 0 && -f build/final_link.o.xMAP ]]; then
-    # the lab and our tools read the readable names in the link map
-    "${VENV_PY}" "${REPO_DIR}/tools/readable_port.py" readable \
-        --table "${REPO_DIR}/config/readable-names.tsv" build/final_link.o.xMAP >/dev/null
 fi

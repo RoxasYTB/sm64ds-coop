@@ -12,29 +12,17 @@ This tool reads those registers and applies them to files that are not in the de
 mods/, mods/extra/, include/coop*.h, config/, tools/, lab/. Nothing is renamed by hand.
 
     readable_port.py names [--decomp DIR] FILE...     rewrite FILEs in place
-    readable_port.py rebase [--decomp DIR] [--tangos DIR] [--apply] [--merge]
-        each mods/*.cpp on the readable version of the decomp file it replaces: the
-        names replayed, and a moved file takes its new name (mods/func_0201a2f8.cpp ->
-        mods/RunBootJob.cpp, git mv). The table it prints: names replaced, how many
-        lines the readable file changed besides its names (comments, enums), and the
-        conflicts a three-way merge would have. --merge takes those changes too (base:
-        the tangosdev file with the names replayed, ours: the mods file with the names
-        replayed, theirs: the readable file; ours wins a conflict); without it the mods
-        file still builds on tangosdev (build.sh), which the merge would break (the
-        readable headers' new enums).
     readable_port.py check [--decomp DIR] FILE...     list the old names left in FILEs
     readable_port.py stats [--decomp DIR]             what the registers hold
-    readable_port.py export FILE...                   config/readable-names.tsv: the rows
-        whose new names FILEs use (the build on tangosdev needs only those)
-    readable_port.py tangos [--table T] FILE...       config/readable-names.tsv backwards:
-        FILEs (copies in a tangosdev checkout) in the tangosdev names, a moved mods file
-        renamed back, mtimes kept (build.sh does it)
-    readable_port.py readable [--table T] FILE...     the table forwards, without the
-        decomp (build.sh: a tangosdev link map in the readable names)
+
+The co-op builds on the readable decomp only: mods/*.cpp are its files with our changes
+(their tangosdev originals were merged with the readable ones once, in the port). A
+branch still written in the tangosdev names (one started before the port) is brought
+over with `names` on its files, before or after the merge.
 
 Replaying is idempotent: every old name goes to its final name, and no final name is an
 old name, so a second run changes nothing. Newer registers or a newer co-op tree: run
-`names` again on the files, then `export`.
+`names` again on the files.
 
 How a register row is replayed (the same rules as the decomp's tools/readable/rename.py):
   * a symbol: its exact old spelling (mangled C++ included) becomes the new one, and its
@@ -51,16 +39,12 @@ readable decomp gives that address (`stats` prints the count).
 """
 import argparse
 import collections
-import os
 import pathlib
 import re
-import subprocess
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_DECOMP = REPO.parent / "sm64ds-deps" / "decomp-readable"
-DEFAULT_TANGOS = REPO.parent / "sm64ds-deps" / "decomp"
-TANGOS_PIN = "d26f276caeaccad3985a2b30b7bfa8ca252616db"
 
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -146,16 +130,12 @@ def read_rows(files):
 
 
 class Registers:
-    """The renames, from the decomp's registers (Registers(decomp)) or from rows
-    (Registers(rows=..., reverse=True): config/readable-names.tsv read backwards)."""
-    def __init__(self, decomp=None, rows=None, reverse=False):
-        self.decomp = pathlib.Path(decomp) if decomp else None
-        if rows is None:
-            rows = read_rows(sorted((self.decomp / "symbols" / "renames").glob("*.tsv")))
-            if not rows:
-                sys.exit(f"!! no registers in {self.decomp}/symbols/renames")
-        if reverse:
-            rows = [[p[0], p[1], p[3], p[2], *p[4:]] for p in rows]
+    """The renames, from the decomp's registers."""
+    def __init__(self, decomp):
+        self.decomp = pathlib.Path(decomp)
+        rows = read_rows(sorted((self.decomp / "symbols" / "renames").glob("*.tsv")))
+        if not rows:
+            sys.exit(f"!! no registers in {self.decomp}/symbols/renames")
         self.rows = rows
         # symbols: per (module, address), compose the chain old -> ... -> final
         by_key = collections.defaultdict(list)
@@ -177,7 +157,7 @@ class Registers:
                     self.key_of[new] = key
         self.types = self._compose(types)
         self.moves = self._compose(moves)
-        # one row per renamed thing, first name -> final name (config/readable-names.tsv)
+        # one row per renamed thing, first name -> final name
         self.final_rows = []
         for (mod, addr), chain in sorted(by_key.items()):
             news = {n for _, n in chain}
@@ -311,97 +291,14 @@ def rewrite_files(reg, files, dry=False):
     return changed, total
 
 
-# ---- the mods/*.cpp rebase ------------------------------------------------------------
-
-def tangos_sources(tangos):
-    """{basename stem: path} of the tangosdev sources at the pin."""
-    out = git(tangos, "ls-tree", "-r", "--name-only", TANGOS_PIN, "--", "src").split()
-    return out
-
-
-def git(repo, *args, check=True, input=None):
-    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, input=input)
-    if check and r.returncode:
-        sys.exit(f"!! git {' '.join(args)}: {r.stderr.strip()}")
-    return r.stdout
-
-
-def mods_originals(tangos):
-    """{mods/X.cpp: tangosdev source it replaces}: the delinks entries patches/decomp.patch
-    points at mods/ (a .c original became a .cpp mod)."""
-    out = {}
-    patch = (REPO / "patches" / "decomp.patch").read_text(encoding="utf-8")
-    cur_minus = None
-    for line in patch.splitlines():
-        m = re.match(r"^-(src/\S+):$", line)
-        if m:
-            cur_minus = m[1]
-            continue
-        m = re.match(r"^\+(mods/\S+):$", line)
-        if m and cur_minus:
-            out[m[1]] = cur_minus
-        cur_minus = None if not line.startswith("-") else cur_minus
-    return out
-
-
-def rebase(reg, tangos, apply, merge=False):
-    origs = mods_originals(tangos)
-    report = []
-    for mod, orig in sorted(origs.items()):
-        new_path = reg.moves.get(orig, orig)
-        mod_new = f"mods/{pathlib.PurePosixPath(new_path).stem}.cpp"
-        base = git(tangos, "show", f"{TANGOS_PIN}:{orig}")
-        theirs_p = reg.decomp / new_path
-        theirs = theirs_p.read_text(encoding="utf-8")
-        if not (REPO / mod).exists() and (REPO / mod_new).exists():
-            mod = mod_new          # already rebased once: replaying is idempotent
-        ours = (REPO / mod).read_text(encoding="utf-8")
-        base_r, _ = reg.rewrite(base)
-        ours_r, hits = reg.rewrite(ours)
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            d = pathlib.Path(d)
-            (d / "ours").write_text(ours_r, encoding="utf-8")
-            (d / "base").write_text(base_r, encoding="utf-8")
-            (d / "theirs").write_text(theirs, encoding="utf-8")
-            r = subprocess.run(["git", "merge-file", "-p", "--ours", str(d / "ours"), str(d / "base"), str(d / "theirs")],
-                               capture_output=True, text=True)
-            merged = r.stdout
-            r2 = subprocess.run(["git", "merge-file", "-p", str(d / "ours"), str(d / "base"), str(d / "theirs")],
-                                capture_output=True, text=True)
-            conflicts = max(r2.returncode, 0) if r2.returncode < 128 else -1
-        # what the readable file changed beyond the replayed names
-        theirs_delta = sum(1 for l in difflines(base_r, theirs))
-        report.append((mod, mod_new, orig, new_path, sum(hits.values()), theirs_delta, conflicts))
-        if apply:
-            if mod_new != mod:
-                git(REPO, "mv", mod, mod_new)
-            (REPO / mod_new).write_text(merged if merge else ours_r, encoding="utf-8")
-    print(f"{'mods file':32} {'now':28} {'names':>6} {'readable delta':>14} {'conflicts (ours)':>16}")
-    for mod, mod_new, orig, new_path, n, delta, c in report:
-        print(f"{mod:32} {mod_new:28} {n:6d} {delta:14d} {c:16d}")
-    return report
-
-
-def difflines(a, b):
-    import difflib
-    return [l for l in difflib.unified_diff(a.splitlines(), b.splitlines(), lineterm="", n=0)
-            if l[:1] in "+-" and not l.startswith(("+++", "---"))]
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("names", "rebase", "check", "stats", "export", "tangos", "readable"))
+    ap.add_argument("cmd", choices=("names", "check", "stats"))
     ap.add_argument("files", nargs="*")
     ap.add_argument("--decomp", default=str(DEFAULT_DECOMP))
-    ap.add_argument("--tangos", default=str(DEFAULT_TANGOS), help="a tangosdev checkout holding the pin")
-    ap.add_argument("--apply", action="store_true", help="rebase: write the merged files")
-    ap.add_argument("--merge", action="store_true",
-                    help="rebase: also take the readable file's other changes (three-way merge)")
-    ap.add_argument("--table", default=str(REPO / "config" / "readable-names.tsv"))
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    reg = Registers(a.decomp) if a.cmd not in ("tangos", "readable") else None
+    reg = Registers(a.decomp)
     if a.cmd == "stats":
         sym_ok = check_symbols(reg)
         print(f"register rows {len(reg.rows)}: {len(reg.symbols)} symbols ({len(reg.words)} source names), "
@@ -421,65 +318,6 @@ def main():
                 print(f"{f}: {w} x{n}")
                 bad += 1
         sys.exit(1 if bad else 0)
-    elif a.cmd == "rebase":
-        rebase(reg, a.tangos, a.apply, a.merge)
-    elif a.cmd == "export":
-        rows = used_rows(reg, a.files)
-        out = REPO / "config" / "readable-names.tsv"
-        head = ("# The readable decomp's names the co-op's files use, with the tangosdev name each\n"
-                "# replaces (rows of the decomp's symbols/renames registers, chains composed).\n"
-                "# Written by tools/readable_port.py export; read backwards by build.sh to build\n"
-                "# on a tangosdev checkout (tools/readable_port.py tangos).\n"
-                "module\taddr\told\tnew\n")
-        out.write_text(head + "".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
-        print(f"{out.relative_to(REPO)}: {len(rows)} row(s)")
-    elif a.cmd in ("tangos", "readable"):
-        rev = Registers(rows=read_rows([a.table]), reverse=a.cmd == "tangos")
-        changed, hits, moved = 0, collections.Counter(), 0
-        for f in a.files:
-            p = pathlib.Path(f)
-            st = p.stat()
-            try:
-                txt = p.read_text(encoding="utf-8")
-            except UnicodeDecodeError:
-                continue
-            t2, h = rev.rewrite(txt)
-            hits.update(h)
-            stem = rev.stems.get(p.stem) if a.cmd == "tangos" else None
-            dst = p.with_name(stem + p.suffix) if stem and p.suffix in (".c", ".cpp") else p
-            if t2 != txt or dst != p:
-                changed += 1
-                dst.write_text(t2, encoding="utf-8")
-                if dst != p:
-                    p.unlink()
-                    moved += 1
-                os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))   # incremental builds stay incremental
-        print(f"{a.cmd} names: {changed} file(s), {sum(hits.values())} use(s), {moved} file(s) renamed")
-
-
-def used_rows(reg, files):
-    """The final rows whose new name the files spell (symbol, its source name, a type or
-    member, a moved file's path or name)."""
-    tokens = set()
-    for f in files:
-        try:
-            txt = pathlib.Path(f).read_text(encoding="utf-8")
-        except (UnicodeDecodeError, IsADirectoryError):
-            continue
-        tokens.update(WORD.findall(txt))
-        tokens.update(re.findall(r"[A-Za-z0-9_./]+", txt))
-        tokens.update(re.findall(r"[A-Za-z0-9_.]+", txt))
-    out = []
-    for r in reg.final_rows:
-        new = r[3]
-        if r[0] == "move":
-            q = pathlib.PurePosixPath(new)
-            hit = any(x in tokens for x in (new, str(q.with_suffix("")), q.stem + ".o", q.name))
-        else:
-            hit = new in tokens or (r[0] != "type" and leaf(new) in tokens)
-        if hit:
-            out.append(r)
-    return out
 
 
 def check_symbols(reg):

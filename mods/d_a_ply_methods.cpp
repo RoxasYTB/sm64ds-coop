@@ -5168,9 +5168,12 @@ int daPly_c::Unk_020c4f40(unsigned short x) {
  * is mangled FROM the declared types.
  */
 
+extern "C" u8 gCoopBossHold; /* sm64ds-coop (issue #12): a boss arena's intro waits (coop_native.cpp) */
 int daPly_c::StartTalk(fBase_c &actor_, bool b_) {
     extern u8 data_0209f49e[];
     fBase_c *actor = &actor_;
+    if (b_ && gCoopBossHold)
+        return 0; /* (the boss asks again next frame) */
     if (IsState(data_ov002_0211046c)) {
         if (actor == mTalkActor && mStateStep == 0)
             return 1;

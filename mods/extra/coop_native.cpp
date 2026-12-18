@@ -415,6 +415,16 @@ extern "C" u8 data_0209f254; /* the egg Yoshi takes to the next level (player Be
 static void Coop_ShareReset(void);
 /* A session starts (Coop_MeetNow): mid-level, wherever each player stands. */
 static u16 sLvAge; /* frames in this level (Coop_WxReset) */
+/* a boss arena's fight waits for the players on their way (issue #12, Coop_BossStep) */
+extern "C" u8 gCoopBossHold; /* daPly_c::StartTalk: the boss's intro refused this frame */
+u8 gCoopBossHold;
+static u8 sBossGo;  /* this visit's boss let go */
+static u8 sBossBegun; /* ...and its fight begun: its talk's box or its music seen (Coop_BossStep) */
+static u8 sBossW;   /* a player is on its way (Coop_BossWant) */
+static u8 sBossPrev, sBossLast = 0xff; /* the level we came from; the last one played */
+static void Coop_BossStep(void);
+static int Coop_BossAsk(s32 F);
+static void Coop_BossSess(s32 F, int ask);
 static void Coop_WxReset(void);
 static void Coop_WxClear(void);
 static int Coop_WxBusy(void);
@@ -691,6 +701,10 @@ void Coop_NativeBegin(void) {
     sNsPend = 0;
     sNs.started = 0;
     sLvAge = 0;
+    sBossGo = 0; /* (a boss arena's fight: a new visit, issue #12) */
+    sBossBegun = 0;
+    sBossPrev = sBossLast;
+    gCoopBossHold = 0;
     sEntSpread = 1; /* (its first frame: Coop_EntSpread) */
     Coop_WxClear();
     ((CoopLs *)(void *)Coop_TxEnemies())->sess = 0;
@@ -4413,6 +4427,8 @@ static void Coop_NsCapture(s32 F) {
     }
     if (sRepWant) /* a repair asked, of aid sRepT (no buttons: PAD_ALL_MASK 0x2fff; past the lock) */
         cur.keys |= (u16)(0x8000 | (sRepT & 1) << 12 | (sRepT & 2) << 13);
+    else if (Coop_BossAsk(F))
+        cur.keys |= 0x4000; /* a boss arena's intro waits (issue #12, Coop_BossSess) */
     /* before the other player is here (frame COOP_LS_MEET) our own runs
        only on this console: it keeps its live input, no gap at a meeting
        (the other never reads our records before MEET) */
@@ -4542,7 +4558,7 @@ static int Coop_NsPendStep(void) { /* each frame while pending: 1 begin now */
 extern "C" int Coop_NsStep(void) {
 
     s32 F;
-    int slot, waited = 0, held = 0, late;
+    int slot, waited = 0, held = 0, late, bossAsk;
     u16 vt, vt0;
     Coop_HotRun();
     Coop_TrY(0);
@@ -4568,6 +4584,7 @@ extern "C" int Coop_NsStep(void) {
     if (Coop_MyLevel() != 0xff && sLvAge < 0xffff)
         sLvAge++;
     Coop_BlobStep(); /* the level, counters and objects gone, both ways */
+    Coop_BossStep(); /* a boss arena's intro: wait for the players on their way (issue #12) */
 #if COOP_PERF
     sPfS[1] = OS_GetTickLo();
 #endif
@@ -4984,6 +5001,7 @@ extern "C" int Coop_NsStep(void) {
 #endif
     Coop_CnnFrame(sNs.slotPaused); /* the cannon aims after F - 1 (coop_cannon.cpp) */
     /* every player's record for frame F, slot by slot */
+    bossAsk = 0;
     for (slot = 0; slot < COOP_MAX_PLAYERS; slot++) {
         const CoopNsMem *pm = slot == 0 ? 0 : Coop_NsMemOf(slot);
         const CoopLsIn *in;
@@ -4994,6 +5012,8 @@ extern "C" int Coop_NsStep(void) {
         r->frame = F;
         if (in->keys & 0x8000)
             sRepSeen = 1;
+        else if (in->keys & 0x4000)
+            bossAsk = 1; /* (a boss arena's intro waits: Coop_BossSess) */
         r->keys = in->keys & 0x2fff;
         r->inputYaw = in->yaw;
         sNs.camYaw[slot] = in->yaw; /* (kept: a pause puts the live yaw in the record) */
@@ -5029,6 +5049,7 @@ extern "C" int Coop_NsStep(void) {
         if (slot == 0)
             sNs.modeSet = data_0209f498[slot].mode;
     }
+    Coop_BossSess(F, bossAsk);
     /* The stage's CheckCameraInput starts every player's buttons from zero,
        but not while this console has a message box or its pause menu open:
        CheckInput then ORs this frame's onto the last, and the other player's
@@ -6561,6 +6582,7 @@ struct CoopBlPeer {
     u8 pStar;      /* ...its star + 1 (0: not said), with its level: known in a
                       packet or three, its whole blob some 45 later */
     u8 ctlAge;    /* frames since its last control part */
+    u8 pNextA, pBossGo; /* (issue #12) the boss arena it goes to, its arena's fight begun (Coop_BossWant) */
     /* gone-table sharing */
     u8 shFirst, shVer, shT, shLevel;
     u32 shPrev[16];  /* its row last seen */
@@ -6997,6 +7019,8 @@ static void Coop_BlobCtlIn(CoopBlPeer *pb, u32 g) {
     pb->pHeldOk = (u8)((g >> 22) & 1);
     pb->pMeet = (u8)((g >> 23) & 1);
     pb->pStar = (u8)((g >> 24) & 15);
+    pb->pNextA = (u8)((g >> 28) & 7);
+    pb->pBossGo = (u8)(g >> 31);
     pb->pCtl = 1;
     pb->ctlAge = 0;
     if (pb->pVer != pb->rxVer)
@@ -7059,20 +7083,23 @@ static int Coop_Entering(void) {
 }
 /* This console could start a session now (alone in a level, free). */
 static int Coop_BossOn(void);
+static int Coop_BossFight(void);
 static int Coop_CanMeet(void) {
     return Coop_Native() && sNs.phase == 0 && Coop_MyLevel() != 0xff && !gGamePaused && !data_0209d660 && !sBl.cool &&
-           !Coop_BossOn() && Coop_MyLevel() != sNoRoomLv && !Coop_Entering();
+           !Coop_BossOn() && Coop_MyLevel() != sNoRoomLv && !Coop_Entering() && !Coop_BossFight();
 }
 #if COOP_LOG
 /* (log 169 why 1) which of Coop_CanMeet's tests fail: 1 not native, 2 no
    level, 4 paused, 8 a message box, 16 cool, 32 a boss (layer 3 music),
-   64 no room here, 128 entering; + phase * 1000 */
+   64 no room here, 128 entering, 256 a boss fight begun here (ours or
+   another's); + phase * 1000 */
 static int Coop_CanMeetWhy(void) {
     return (Coop_Native() ? 0 : 1) | (Coop_MyLevel() != 0xff ? 0 : 2) | (gGamePaused ? 4 : 0) | (data_0209d660 ? 8 : 0) |
            (sBl.cool ? 16 : 0) | (Coop_BossOn() ? 32 : 0) | (Coop_MyLevel() != sNoRoomLv ? 0 : 64) | (Coop_Entering() ? 128 : 0) |
-           sNs.phase * 1000;
+           (Coop_BossFight() ? 256 : 0) | sNs.phase * 1000;
 }
 #endif
+static u32 Coop_BossCtl(void);
 static void Coop_MeetCool(void) {
     sBl.cool = 180; /* 3 s */
     sBl.coolLevel = Coop_Bl1()->pLevel;
@@ -7081,7 +7108,117 @@ static u32 Coop_BlobCtl(void) {
     int meet = sNs.phase == 0 ? Coop_CanMeet() : sNs.F <= COOP_LS_MEET;
     return 31u << 3 | (u32)Coop_MyLevel() << 8 | (u32)sBl.meVer << 16 | (u32)Coop_Bl1()->haveVer << 19 |
            (u32)(Coop_Bl1()->haveOk != 0) << 22 | (u32)(meet != 0) << 23 |
-           (u32)((gCurrentStarId + 1) & 15) << 24;
+           (u32)((gCurrentStarId + 1) & 15) << 24 | (u32)Coop_BossCtl() << 28;
+}
+
+/* ---- A boss arena's fight waits for the players on their way (issue #12) ----
+   In the six boss arenas (Bowser's three, Goomboss, King Boo, Chief Chilly)
+   the boss starts its fight with his intro talk (daPly_c::StartTalk(b_ 1):
+   the box, then the layer 3 music). From then on that console could meet no
+   one (Coop_CanMeet: a box, a boss), so two players who went in half a second
+   apart each fought their own boss. Now the intro waits (StartTalk refused,
+   the boss asks again each frame) while another player is on its way: in
+   this arena with its boss not let go, on its way into it (its control part
+   names the arena it goes to), or still in the level we came from (it may
+   follow, COOP_BOSS_FOLLOW). At most COOP_BOSS_WAIT frames after we came.
+   The meeting then forms before any boss moved, and the fight runs once, in
+   the session, on every console. Alone that is our own choice; in a session
+   it must be the same frame everywhere: each member's record asks it (bit
+   0x4000 of the keys, never with the repair's 0x8000) while it wants it, or
+   while its session is young or its world transfer runs, and the boss waits
+   while any member's record of the frame asks (frames and records only).
+   Once let go (sBossGo) it never waits again in this visit: a player who
+   comes after the fight began plays its own fight, as before (no meeting
+   in the middle of a fight: the boss's state, the camera's and the music's
+   would have to be copied). Logs 270 (held: F, members' ask, why). */
+#define COOP_BOSS_WAIT 300   /* frames after our arrival (10 s) */
+#define COOP_BOSS_FOLLOW 240 /* ...for one still in the level we came from (8 s: the next one through the pipe) */
+#define COOP_BOSS_SETTLE (COOP_WX_MF + 4) /* a session's first frames: asked anyway */
+static int Coop_ArenaOf(int lv) {
+    switch (lv) {
+    case 36: return 1; /* Bowser in the Dark World's fight */
+    case 38: return 2; /* ...the Fire Sea's */
+    case 40: return 3; /* ...the Sky's */
+    case 45: return 4; /* Goomboss */
+    case 47: return 5; /* King Boo */
+    case 49: return 6; /* Chief Chilly */
+    }
+    return 0;
+}
+static u32 Coop_BossCtl(void) { /* bits 28-30: the arena our level change goes to; 31: our arena's fight begun */
+    int lv = Coop_MyLevel();
+    u32 c = gNextSublevel >= 0 ? (u32)Coop_ArenaOf(gNextSublevel) : 0;
+    if (lv != 0xff && Coop_ArenaOf(lv) && sBossBegun)
+        c |= 8;
+    return c;
+}
+static int Coop_BossWant(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int lv = Coop_MyLevel(), ar = Coop_ArenaOf(lv), a, me = Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1);
+    if (sBossGo || lv == 0xff || ar == 0 || sLvAge > COOP_BOSS_WAIT || rt == 0 || !Coop_Native())
+        return 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlPeer *pb = &sBlP[a];
+        if (a == me || !(rt->connectedMask & (1u << a)) || !pb->pCtl || (Coop_NativeRunning() && Coop_NsHasAid(a)))
+            continue;
+        if (pb->pLevel == (u8)lv && !pb->pBossGo)
+            return 1; /* here, its fight not begun: we meet first */
+        if (pb->pLevel == 0xff && pb->pNextA == ar)
+            return 2; /* on its way in */
+        if (pb->pLevel == sBossPrev && sBossPrev != 0xff && sLvAge < COOP_BOSS_FOLLOW)
+            return 3; /* where we came from: it may follow */
+    }
+    return 0;
+}
+/* A fight begun in this arena, ours or another's there (no session with
+   it: Coop_CanMeet): no meeting then. A newcomer to a session in the middle
+   of a fight (the 4-player start over) had its own boss's intro open its box
+   before the start over's frame, never began, the session broke (log 22
+   why 2) with the others in their intro: the boss's state is not copied. */
+static int Coop_BossFight(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int lv = Coop_MyLevel(), a, me = Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1);
+    if (lv == 0xff || !Coop_ArenaOf(lv))
+        return 0;
+    if (sBossBegun)
+        return 1;
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++)
+        if (a != me && (rt->connectedMask & (1u << a)) && sBlP[a].pCtl && sBlP[a].pLevel == (u8)lv && sBlP[a].pBossGo)
+            return 1;
+    return 0;
+}
+/* every frame, before the session's step (Coop_NsStep) */
+static void Coop_BossStep(void) {
+    int lv = Coop_MyLevel();
+    if (sBossGo && lv != 0xff && Coop_ArenaOf(lv) && (data_0209d660 || Coop_BossOn()))
+        sBossBegun = 1; /* (King Boo's begins once a player comes near: let go long before) */
+    sBossW = (u8)Coop_BossWant();
+    if (lv != 0xff)
+        sBossLast = (u8)lv;
+    if (Coop_NativeRunning())
+        return; /* (the session's frame decides: Coop_BossSess) */
+    gCoopBossHold = (u8)(sBossW != 0);
+    if (!sBossW && lv != 0xff && Coop_ArenaOf(lv) && !Coop_Entering() && !sBossGo) {
+        sBossGo = 1;
+        Coop_Log(270, -1, 0, sLvAge);
+    }
+}
+/* the session's frame F: held while any member's record asks (the same on all) */
+static int Coop_BossAsk(s32 F) { /* our record's ask, filed for frame F + delay */
+    return Coop_ArenaOf(gCurrentSublevel) && !sBossGo && (sBossW || F < COOP_BOSS_SETTLE || Coop_WxfNow());
+}
+static void Coop_BossSess(s32 F, int ask) {
+    int h;
+    if (!Coop_ArenaOf(gCurrentSublevel)) {
+        gCoopBossHold = 0;
+        return;
+    }
+    h = F < COOP_LS_MEET ? !sBossGo : ask; /* (before the meeting each its own world, the transfer after) */
+    if (h != gCoopBossHold || (h && (F & 31) == 0))
+        Coop_Log(270, F, h * 10 + ask, sBossW * 10 + sBossGo);
+    gCoopBossHold = (u8)h;
+    if (!h && F >= COOP_LS_MEET)
+        sBossGo = 1;
 }
 
 /* Objects gone over there go here: at once what it had made gone before we

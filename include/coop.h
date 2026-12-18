@@ -185,6 +185,19 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_OPT_ROT_TR
 #define COOP_OPT_ROT_TR 1
 #endif
+/* The other players as puppets where only this console's drawing reads them
+   (mods/extra/coop_two.cpp, Coop_LimbMask). Their logic, collision, state
+   and every bone the world reads still run each frame on every console (the
+   owner's truth comes COOP_LS delay frames too late to stand in for them in
+   lockstep); a remote player drawn beyond COOP_PUP_LOD units of the camera
+   samples its legs (and its left arm without wings) every other frame, the
+   bones only daPly_c::Render reads. Debug builds: gCoopPerfAB 0x100000 = off. */
+#ifndef COOP_OPT_PUPPET
+#define COOP_OPT_PUPPET 1
+#endif
+#ifndef COOP_PUP_LOD
+#define COOP_PUP_LOD 2000
+#endif
 /* COOP_PROF 1: frame/tick profile in log 14-16 every 256 frames. */
 #ifndef COOP_PROF
 #define COOP_PROF 0

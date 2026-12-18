@@ -125,6 +125,32 @@ static int Coop_MirrorSees(daPly_c *q) {
         thresh <<= 1;
     return gClipper.ClipSphere(vp, q->mClipRadius, 0) <= thresh;
 }
+/* ---- COOP_OPT_PUPPET: the other player drawn far from the camera ----
+   The limbs above feed only daPly_c::Render. Drawn beyond COOP_PUP_LOD
+   units of this console's camera (a figure of a few pixels), they are
+   sampled every other update of that player and keep the pose of the one
+   before in between, the kept bones (root motion, spine, right arm and the
+   held object, head) still every frame. Nothing the logic reads changes,
+   so the consoles may each choose for their own camera. */
+#if COOP_OPT_PUPPET
+#if COOP_LOG
+extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: 0x100000 = this one off; coop_memo.cpp) */
+#define COOP_PUP_ON (!(gCoopPerfAB & 0x100000u))
+#else
+#define COOP_PUP_ON 1
+#endif
+static u8 sPupWhole[4]; /* each slot's last update sampled every bone (a left-out one follows only those) */
+static int Coop_PupFar(daPly_c *q) {
+    Vector3 sp, vp;
+    if (!COOP_PUP_ON || data_0209f274) /* (the cannon's view: its own camera) */
+        return 0;
+    sp.x = q->mPos.x >> 3;
+    sp.y = (q->mPos.y + 0x60000) >> 3;
+    sp.z = q->mPos.z >> 3;
+    MTX_MultVec43(&sp, &gViewMtx, &vp); /* (as Coop_OtherCam: view space, 1/8 units, looking down -z) */
+    return -vp.z > ((s32)COOP_PUP_LOD << 9);
+}
+#endif
 /* 0: whole; else the bones to leave out. 1 in bit 31: the other player's
    body (perf timers). */
 static u32 Coop_LimbMask(ModelComponents *mc) {
@@ -141,6 +167,20 @@ static u32 Coop_LimbMask(ModelComponents *mc) {
     if (q == 0)
         return 0;
     v = Coop_CamB(q); /* 3 off screen, 7 far (not drawn either: Coop_OtherFar) */
+#if COOP_OPT_PUPPET
+    s = (s - 1) & 3; /* (its slot) */
+    if (v == 0) {
+        /* drawn: every other update when far (after a whole one only, so
+           the limbs it shows are at most one update old) */
+        if (sPupWhole[s] && Coop_PupFar(q) && Coop_LimbRig(mc) && !Coop_MirrorSees(q)) {
+            sPupWhole[s] = 0;
+            return 0x80000000u | (q->mHasWings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
+        }
+        sPupWhole[s] = 1;
+        return 0x80000000u;
+    }
+    sPupWhole[s] = 0; /* (left out below, or whole but not shown: drawn again, whole first) */
+#endif
     if ((v != 3 && v != 7) || !Coop_LimbRig(mc))
         return 0x80000000u;
     if (Coop_MirrorSees(q)) {

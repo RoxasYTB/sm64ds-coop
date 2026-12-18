@@ -12,7 +12,10 @@ crash / stall / divergence (COOP 20) / never-together; the summary at the end
 counts the bad lines. A crash or a stall stops it (STOPPED L #k, exit 2):
 tools/wsweep.sh then starts a fresh lab and goes on from the next warp.
 Lab artifacts to know: the lab's place (cmd 2) moves a player on its own
-console only (a COOP 20 when done inside a session), and a locked key door
+console only (a COOP 20 when done inside a session: the copies elsewhere
+follow a truth later, a door or a room's objects ran apart meanwhile), so a
+mover in a session goes by cmd 7 (every console of it, the same session
+frame; --sync 0: cmd 2 as before); and a locked key door
 next to a stairs exit (castle 1F/2F) sends the mover through the exit.
 
 Each warp: everyone back to LEVEL (the lab's direct warp, the reset), the
@@ -33,6 +36,7 @@ ap.add_argument('--max', type=int, default=99, help='warps per level')
 ap.add_argument('--only', default='', help='indexes of the warps to run (a,b,c)')
 ap.add_argument('--star', type=int, default=0)
 ap.add_argument('--from', dest='frm', type=int, default=0, help='first warp index (a resumed sweep)')
+ap.add_argument('--sync', type=int, default=1, help='1: a player placed in a session moves on every console at once (cmd 7)')
 ap.add_argument('levels', nargs='+')
 A = ap.parse_args()
 H = 'http://127.0.0.1:%d' % A.port
@@ -69,6 +73,23 @@ def press(i, keys, frames=6, gap=0):
 
 
 def place(i, x, y, z, ang=None):
+    """console i's player to (x, y, z). In a session: on every console of it at the same
+    session frame (cmd 7; the debug ROM's Coop_LabTp), else the copies follow a truth later
+    and what they passed meanwhile runs apart (a divergence of the bench's own). Alone: cmd 2."""
+    I = state()
+    me = I[i] if i < len(I) else {}
+    mates = [x_ for x_ in I if x_.get('level') == me.get('level') and x_.get('phase') == 1 and x_.get('nm', 0) > 0]
+    if A.sync and me.get('phase') == 1 and me.get('nm', 0) > 0 and len(mates) > 1:
+        if ang is None:
+            ang = int(me['pl'][0]['ry'])
+        tf = max(int(x_['F']) for x_ in mates) + 20
+        arg = (tf & 0xffff) | (int(me['aid']) & 3) << 16 | ((ang & 0xffff) >> 4) << 18
+        for x_ in mates:
+            post('/api/lab?i=%d&cmd=7&x=%g&y=%g&z=%g&arg=%d' % (x_['i'], x, y, z, arg))
+        t0 = time.time()
+        while time.time() - t0 < 6 and int((state()[i] or {}).get('F', 0)) <= tf:
+            time.sleep(0.2)
+        return
     q = '/api/lab?i=%d&cmd=2&x=%g&y=%g&z=%g' % (i, x, y, z)
     if ang is not None:
         q += '&arg=%d' % (ang & 0xffff)

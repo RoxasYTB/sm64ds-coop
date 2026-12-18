@@ -35,6 +35,17 @@ def place(i, x, y, z, ang=None):
     q = '/api/lab?i=%d&cmd=2&x=%g&y=%g&z=%g' % (i, x, y, z)
     if ang is not None: q += '&arg=%d' % (ang & 0xffff)
     post(q)
+def place_sync(i, x, y, z, ang=None, ahead=20):
+    """console i's player to (x, y, z) on every console of its session at once (cmd 7, session frame F + ahead)"""
+    I = st(); me = I[i]
+    mates = [m for m in I if m.get('level') == me.get('level') and m.get('phase') == 1]
+    if ang is None: ang = int(me['pl'][0]['ry'])
+    tf = max(int(m['F']) for m in mates) + ahead
+    arg = (tf & 0xffff) | (int(me['aid']) & 3) << 16 | ((ang & 0xffff) >> 4) << 18
+    for m in mates:
+        post('/api/lab?i=%d&cmd=7&x=%g&y=%g&z=%g&arg=%d' % (int(m['i']), x, y, z, arg))
+    t0 = time.time()
+    while time.time() - t0 < 6 and int(st()[i].get('F', 0)) <= tf: time.sleep(0.2)
 def warp(level, star=0, ent=0, i=None):
     a = level | ent << 8 | (star + 1) << 16
     post('/api/lab?%s&cmd=1&arg=%d' % ('all=1' if i is None else 'i=%d' % i, a))

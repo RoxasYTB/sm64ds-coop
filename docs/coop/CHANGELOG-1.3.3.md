@@ -77,6 +77,10 @@ pair with v1.3.2 or older, every console needs it.
   Checked in the Coop Lab with the issue's setup (one player in the castle
   grounds, two in Bob-omb Battlefield, then a fourth console joining).
 
+- Coop Lab: the warp sweep's teleports now move a player at the same session
+  frame on every console (the debug ROM's cmd 7), instead of on its own
+  console only.
+
 ## Not reproduced
 
 - **Crash after King Whomp** ([#13](https://github.com/RoxasYTB/sm64ds-coop/issues/13)).

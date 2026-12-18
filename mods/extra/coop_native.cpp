@@ -4555,6 +4555,32 @@ static int Coop_NsPendStep(void) { /* each frame while pending: 1 begin now */
     Coop_NsPendPub();
     return 0;
 }
+#if COOP_DEBUG
+/* (debug) the lab's cmd 7: a player put somewhere at session frame F on
+   every console (Coop_LabTick), the same frame everywhere. cmd 2 moves our
+   own player alone, at once: its copies follow a truth later, and what they
+   passed meanwhile (a door, a room's objects) ran apart, a divergence of the
+   test bench's own (the warp sweep's doors). */
+static s32 sLabTpF = -1, sLabTpX, sLabTpY, sLabTpZ;
+static u8 sLabTpAid;
+static s16 sLabTpRy;
+static void Coop_LabTp(s32 F) {
+    daPly_c *p;
+    if (sLabTpF < 0 || (F & 0xffff) != sLabTpF)
+        return;
+    sLabTpF = -1;
+    p = gPlayers[Coop_SlotOfAid(sLabTpAid)];
+    if (p == 0)
+        return;
+    p->mPos.x = p->mPrevPos.x = sLabTpX;
+    p->mPos.y = p->mPrevPos.y = sLabTpY;
+    p->mPos.z = p->mPrevPos.z = sLabTpZ;
+    p->mSpeed.x = p->mSpeed.y = p->mSpeed.z = 0;
+    p->mHorzSpeed = 0;
+    p->mAngle.y = p->mPrevAngle.y = sLabTpRy;
+    Coop_Log(262, F, sLabTpAid, sLabTpX >> 12);
+}
+#endif
 extern "C" int Coop_NsStep(void) {
 
     s32 F;
@@ -5061,6 +5087,9 @@ extern "C" int Coop_NsStep(void) {
             data_0209f498[slot].held = 0;
         }
     }
+#if COOP_DEBUG
+    Coop_LabTp(F); /* (the lab's cmd 7) */
+#endif
     Coop_ViewFrame(); /* the logic culling's cameras for frame F */
     Coop_LockOut(F, &data_020a1154[0]); /* a lock on: our menus read our real pad (coop_lock.cpp) */
     {   /* Issue #11: a player's talk (St_Talk_Main) sets the 0x800000 bit of
@@ -11109,6 +11138,8 @@ static void Coop_MbBeep(void) {
    cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
    cmd 3: play character arg & 3 (the file's), this level loaded again.
    cmd 4: trace the level object of death id arg (0xffff: none), log 136.
+   cmd 7: as cmd 2 for the player of aid (arg >> 16) & 3, on every console at
+          session frame arg & 0xffff (Coop_LabTp, log 262), angle arg >> 18 << 4.
    hold != 0: our player kept at (ax, ay, az) every frame (the bench's drag). */
 #include "nitro/os/interrupt_vblank.h"
 extern "C" void LoadLevelNoReturn(int levelID, u32 entranceID, u32 starID, u32 loadMode);
@@ -11179,6 +11210,12 @@ static void Coop_LabTick(void) {
             u32 *w = (u32 *)a;
             *w = (*w & (u32)l->ay) | (u32)l->ax;
             DC_FlushRange(w, 4);
+        }
+        if (l->cmd == 7) { /* aid (bits 16-17)'s player to (ax, ay, az) at session frame arg & 0xffff, angle arg >> 18 << 4 */
+            sLabTpF = (s32)(a & 0xffff);
+            sLabTpAid = (u8)((a >> 16) & 3);
+            sLabTpRy = (s16)(u16)((a >> 18) << 4);
+            sLabTpX = l->ax; sLabTpY = l->ay; sLabTpZ = l->az;
         }
         if (l->cmd == 2 && gPlayers[0] != 0) {
             daPly_c *p = gPlayers[0];

@@ -77,7 +77,7 @@ static inline int FS_IsBusy(const FSFile *p_file) {
    file-scope object. */
 
 #define HW_SYSTEM_CLOCK 33514000
-#define gGameCardSentinel   data_020a0f38
+#define gGameCardSentinel   gWfsStat
 
 typedef struct {
     int start;
@@ -162,13 +162,13 @@ char sWfsRomArchiveName[] = "rom";
 u8 gLinkInitialized;
 u8 gChannelMeasureCandidateCount;
 u8 gProfileExchangeCountdown;
-u8 data_020a0efc;
+u8 gLinkResyncCountdown;
 u8 gOwnerLanguage;
 u8 gLinkMode;
 u8 gLinkPostedPlayerCount;
 unsigned char gChannelMeasureDone;
 u8 gLinkLocalPlayerId;
-unsigned short data_020a0f14;
+unsigned short gLinkBufferMode;
 s16 gChannelMeasureOutcome;
 u16 gLinkStatusFlags;
 u16 gParentTgid; /* 0x020a0f20 - counter */
@@ -177,7 +177,7 @@ unsigned short gLinkChannel;
 unsigned short gWirelessEntryOpen;
 u16 gLinkHandshakePassed;
 unsigned short gChannelMeasureBestRatio;
-int data_020a0f38;
+int gWfsStat;
 void *gMbWorkBuffer;
 s32 gDownloadPlayStopRequest;
 
@@ -186,7 +186,7 @@ WMParentParam *gWirelessParentParam;
 
 void *data_020a0f48;
 void *gWmSystemBuffer;
-s32 data_020a0f50;
+s32 gDownloadPlayParentStep;
 WMBssDesc *gParentBssDesc;
 unsigned int gMpSendBufferSize;
 int gWirelessTargetMode;
@@ -205,11 +205,11 @@ int gWfsWakeupCardCounter;
 ChannelMeasureCallback gChannelMeasureCallback;
 int gWirelessStatus;
 int gPrevLinkMode;
-u8 gDownloadPlayChildAccepted[4]; /* slot 0 is unused; uses start at data_020a0f9d */
-extern u8 data_020a0f9d[];
+u8 gDownloadPlayChildAccepted[4]; /* slot 0 is unused; uses start at gDownloadPlayChildAcceptedFromAid1 */
+extern u8 gDownloadPlayChildAcceptedFromAid1[];
 u16 gPlayerMacAddresses[4][3];
 u16 gDownloadPlayMacAddresses[4][3];
-extern u16 data_020a0fbe[][3];
+extern u16 gDownloadPlayMacAddressesFromAid1[][3];
 u16 gChannelMeasureCandidates[0xe];
 MBGameRegistry gLinkGameRegistry;
 
@@ -241,10 +241,10 @@ PlayerInputRecord gPlayerInputRecords[4];
 /* (gWfsTaskBlock, the WFS task block with its OSThread at +0x400, and
    gWmStatus, the WFS WMStatus: gone with the file share, nothing names them) */
 WFSWork gWfsWork __attribute__((aligned(32)));
-extern char data_020a2400[];
-extern char data_020a2404[];
-extern u8 data_020a2408[];
-extern u8 data_020a2409[];
+extern char gWfsWorkContext[];
+extern char gWfsRecvMsgArgs[];
+extern u8 gWfsRecvMsgPacketLows[];
+extern u8 gWfsRecvMsgTailBytes[];
 
 int Wireless_Reset(void);
 int Link_PollHandshake(void);
@@ -576,8 +576,8 @@ void Wireless_OnReset(void *arg) { /* sm64ds-coop: retail VS wireless, unused (c
 void Wireless_OnSetParentParameter(void *arg) { /* sm64ds-coop: retail VS wireless, unused (co-op runs its own WM link) */ }
 
 /* The parent's WM_StartParent callback. A connecting child stays only when
- * its MAC address equals one of the three entries of data_020a0fbe whose
- * data_020a0f9d flag is set (MacAddress_Equals compares the three halfwords);
+ * its MAC address equals one of the three entries of gDownloadPlayMacAddressesFromAid1 whose
+ * gDownloadPlayChildAcceptedFromAid1 flag is set (MacAddress_Equals compares the three halfwords);
  * gPlayerMacAddresses[aid] then takes the address. Any other child is
  * disconnected (WM_Disconnect). */
 void Wireless_OnStartParent(void *arg) { /* sm64ds-coop: retail VS wireless, unused (co-op runs its own WM link) */ }
@@ -719,10 +719,10 @@ int Wireless_StartMP(void) { return 0; /* sm64ds-coop: retail VS wireless, unuse
 /* Start data sharing once MP is running: WM_StartDataSharing
    on the 0x420-byte WMDataSharingInfo Link_AllocateBuffers allocates
    into gDataSharingInfo, port 0xc, the four AIDs 0..3 (0xf), 0x20 bytes per
-   station, and double mode when data_020a0f14 (Link_AllocateBuffers's argument) is
+   station, and double mode when gLinkBufferMode (Link_AllocateBuffers's argument) is
    at most 1. 1 when it succeeds, 0 when it fails. */
 int Wireless_StartDataSharing(void) {
-    int flag = (data_020a0f14 <= 1) ? 1 : 0;
+    int flag = (gLinkBufferMode <= 1) ? 1 : 0;
     if (WM_StartDataSharing(gDataSharingInfo, 0xc, 0xf, 0x20, flag) != WM_ERRCODE_SUCCESS)
         return 0;
     return 1;
@@ -2066,7 +2066,7 @@ void Coop_GuestWaitLink(void) {
     }
 }
 extern void *gCurrentScene;
-extern u8 data_02092660;
+extern u8 gSceneAlive;
 extern u16 gNextSceneId;
 extern dFdBrightness_c *gSceneFader;
 void Coop_IntroLink(void) {

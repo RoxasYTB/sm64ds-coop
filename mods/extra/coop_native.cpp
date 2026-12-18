@@ -5267,7 +5267,7 @@ void Coop_NativeOrder(daPly_c *local) {
    Seed the random states there, so whatever the new scene's objects draw at
    their creation is the same on every console. */
 extern "C" u16 gNextSceneId;
-extern "C" u8 data_02092660;
+extern "C" u8 gSceneAlive;
 static void Coop_CapEnemyHook(void);
 extern "C" void Coop_SaveFrame(void); /* coop_save.cpp: the backup writer */
 extern "C" void Coop_NsPreScene(void) {
@@ -5275,7 +5275,7 @@ extern "C" void Coop_NsPreScene(void) {
     MI_CpuClear8(sKillA, sizeof(sKillA)); /* (the scene's actors go) */
     if (Coop_IsActive())
         Coop_CapEnemyHook(); /* (before the stage's enemies are made) */
-    if (!Coop_Native() || gNextSceneId == 0x187 || data_02092660 != 0)
+    if (!Coop_Native() || gNextSceneId == 0x187 || gSceneAlive != 0)
         return;
     Coop_NsEnd(3); /* this console leaves the level */
     sNoRoomLv = 0xff; /* (a new level: its room is asked again) */
@@ -5968,7 +5968,7 @@ static void Coop_MipPre(dActor_c *a) {
                    !(a->mFlags & 0x40000)) {
             dActor_c *k = 0;
             while ((k = dActor_c::FindWithActorID(229, k)) != 0)
-                if (((daObj_Mip_Key_c *)k)->unk_190 == (s32)sMipUid)
+                if (((daObj_Mip_Key_c *)k)->mMipUniqueId == (s32)sMipUid)
                     break;
             if (k == 0) { /* free, no key of it left: its catcher's freeze ends (FinishConversation's) */
                 if (Coop_MipIsPlayer(sMipCatcher) && (sMipCatcher->mStateFlags & 0x800) &&
@@ -5983,7 +5983,7 @@ static void Coop_MipPre(dActor_c *a) {
     }
     { /* OBJ_MIP_KEY loose: to the rabbit's catcher (StateLoose reads ClosestPlayer) */
         daObj_Mip_Key_c *k = (daObj_Mip_Key_c *)a;
-        if (k->mState == &sMipKeyLooseState && sMipCatcher != 0 && k->unk_190 == (s32)sMipUid &&
+        if (k->mState == &sMipKeyLooseState && sMipCatcher != 0 && k->mMipUniqueId == (s32)sMipUid &&
             Coop_MipIsPlayer(sMipCatcher)) {
             gClosestPlayerCache = sMipCatcher;
             if (k->mStateTimer == 1)
@@ -8338,12 +8338,12 @@ extern "C" unsigned char DecIfAbove0_Byte(unsigned char *);
 extern "C" void Vec3_Sub(Vector3 *, const Vector3 *, const Vector3 *); /* (math/CalcLib.h: its Vec3_Dist clashes with ours) */
 extern "C" void Vec3_RotateYAndTranslate(Vector3 *, const Vector3 *, short, const Vector3 *);
 extern "C" char sStayClosedState[], sOpenCloseState[]; /* closed / swinging */
-extern "C" s8 data_ov100_02148204[]; /* DoorVariantInfo[19], 16 bytes: starsNeeded +8, keyIndex +9, flagShift +0xa */
-extern "C" u8 data_ov100_02148704;   /* the character-intro latch */
+extern "C" s8 gDoorVariantTable[]; /* DoorVariantInfo[19], 16 bytes: starsNeeded +8, keyIndex +9, flagShift +0xa */
+extern "C" u8 gDoorCharacterIntroActive;   /* the character-intro latch */
 extern "C++" Vector3 gZeroVector3;
 extern "C++" void HideArea(int idx);
 extern "C++" s8 gCurrentAreaId;
-extern "C++" void func_02012694(unsigned int a, const Vector3 *b);
+extern "C++" void PlayBank3SoundAtPosition(unsigned int a, const Vector3 *b);
 extern daPly_c::State St_NoControl; /* St_NoControl */
 extern SharedFilePtr gPowerStarGetAnimationFile, gPowerStarSwimGetAnimationFile; /* the star's pose (under water) */
 /* The other player's star (Coop_StarOther): what StateCollectBegin/Hold/Talk
@@ -8385,7 +8385,7 @@ static int Coop_StarPup(daStar_c *s) {
    last), whoever unlocks it: the other player cannot find it locked again
    while the unlock still plays, nor after a session that ends mid-way */
 static void Coop_DoorFlag(daDoor_c *d) {
-    const s8 *e = data_ov100_02148204 + (d->param1 << 4);
+    const s8 *e = gDoorVariantTable + (d->param1 << 4);
     if (d->mState == (void *)sUnlockingWithStarState)
         gSaveBlock.file.flags1 |= 0x8000u << e[0xa];
     else if (d->mState == (void *)sUnlockingWithKeyState)
@@ -8499,9 +8499,9 @@ static void Coop_DoorRel(daDoor_c *d, daPly_c *p) {
 /* St_StayClosed_Main would send anyone in front straight through (TryOpenDoor;
    a character door into St_CharChange) */
 static int Coop_DoorPlain(daDoor_c *d) {
-    const s8 *e = data_ov100_02148204 + (d->param1 << 4);
+    const s8 *e = gDoorVariantTable + (d->param1 << 4);
     u32 f = gSaveBlock.file.flags1;
-    if (data_ov100_02148704 != 0)
+    if (gDoorCharacterIntroActive != 0)
         return 0;
     if (e[8] >= 0)
         return (f & (0x8000u << e[0xa])) != 0;
@@ -8545,7 +8545,7 @@ static void Coop_DoorSwing(daDoor_c *d, daPly_c *pl) {
         d->pad_146[0] = 0;
         pl->mAreaId = (s8)(d->mScale.z < 0 ? d->mAngle.x : d->mAngle.z);
         Coop_DoorRooms(d); /* not ChangeArea, nor the camera bits: ours */
-        func_02012694(d->param1 == 0x10 ? 7 : 5, &d->mCamSpacePos);
+        PlayBank3SoundAtPosition(d->param1 == 0x10 ? 7 : 5, &d->mCamSpacePos);
         Coop_Log(73, sNs.F, 2, pl->mAreaId);
     } else if (d->mKeyModelIdx != 0) {
         if (d->mModel.WillHitFrame((u16)(d->mModel.GetFrameCount() - 0x1c)) != 0) {
@@ -8578,7 +8578,7 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
         } else {
             d->mTimer = 64; /* (its 2D sound and music fade: ours) */
         }
-        func_02012694(d->param1 == 0x10 ? 7 : 5, &d->mCamSpacePos);
+        PlayBank3SoundAtPosition(d->param1 == 0x10 ? 7 : 5, &d->mCamSpacePos);
     }
     if (DecIfAbove0_Byte(&d->mTimer) == 0) {
         u32 cam = gCamera->mFlags & 0xc00;
@@ -8595,7 +8595,7 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
    key") and a character door's first unlock (the intro latch) stay its
    console's: 0. 1: done as there (started, or refused: nothing). */
 static int Coop_DoorUnlock(daDoor_c *d, daPly_c *pl) {
-    const s8 *e = data_ov100_02148204 + (d->param1 << 4);
+    const s8 *e = gDoorVariantTable + (d->param1 << 4);
     u32 f = gSaveBlock.file.flags1;
     int held = Coop_DoorHeld(pl->mPlayerNo);
     if (e[8] >= 0) {
@@ -8644,7 +8644,7 @@ static int Coop_DoorStep(dActor_c *a) {
         d->pad_146[0] = 0;
     }
     if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET || d->mState != (void *)sStayClosedState ||
-        data_ov100_02148704 != 0)
+        gDoorCharacterIntroActive != 0)
         return 1; /* alone (the other a hidden puppet): the retail door */
     for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
         slot = Coop_SlotOfAid(aid);

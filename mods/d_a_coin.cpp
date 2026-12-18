@@ -90,7 +90,7 @@ extern "C" int SublevelToLevel(int i);
 extern void GiveCoins(int idx, int amount);
 extern int GiveRedCoins(int i, int amt);
 extern s8 NumRedCoins(void);
-extern void func_02012694(unsigned int id, const Vector3 *v);
+extern void PlayBank3SoundAtPosition(unsigned int id, const Vector3 *v);
 extern int SurfaceInfo_TestFlag0x20(int *p);
 
 extern unsigned char gGameMode;
@@ -283,7 +283,7 @@ void daCoin_c::Step() {
         return;
     if (mSpeed.y > 0)
         return;
-    func_02012694(0xe2, &mCamSpacePos);
+    PlayBank3SoundAtPosition(0xe2, &mCamSpacePos);
     Particle::System::NewBigSplash(mPos.x, mPos.y, mPos.z);
     mHorzSpeed = 0;
     mVertAccel = -0x800;
@@ -340,7 +340,7 @@ void daCoin_c::UpdateModelMatrix() {
 void daCoin_c::CollectBlueCoin(daPly_c *player) {
     mDisappearTimer = 0;
     KillAndTrackInDeathTable();
-    func_02012694(0x1c, &mCamSpacePos);
+    PlayBank3SoundAtPosition(0x1c, &mCamSpacePos);
     GiveCoins(player->mPlayerNo, 5);
     player->Heal(0x500);
 }

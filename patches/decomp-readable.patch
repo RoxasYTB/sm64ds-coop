@@ -112,7 +112,7 @@ index a40c98f..d23878c 100644
      .text start:0x020fb8f8 end:0x020fe190
      .data.w10bb7c start:0x0210c208 end:0x0210c390
 diff --git a/config/arm9/overlays/ov002/relocs.txt b/config/arm9/overlays/ov002/relocs.txt
-index 5a0d564..a58b94d 100644
+index 795f495..b3ea58c 100644
 --- a/config/arm9/overlays/ov002/relocs.txt
 +++ b/config/arm9/overlays/ov002/relocs.txt
 @@ -5631,10 +5631,10 @@ from:0x020dc5c8 kind:arm_call to:0x01ffa344 module:itcm
@@ -166,7 +166,7 @@ index 1f91e8c..5018b5d 100644
  from:0x02120510 kind:arm_call to:0x01ffa344 module:itcm
  from:0x02120534 kind:arm_call to:0x0203b14c module:main
 diff --git a/config/arm9/relocs.txt b/config/arm9/relocs.txt
-index 78c1ff3..433ca4a 100644
+index bb9f425..65ed8ff 100644
 --- a/config/arm9/relocs.txt
 +++ b/config/arm9/relocs.txt
 @@ -6972,8 +6972,8 @@ from:0x0203b530 kind:arm_call to:0x02053258 module:main
@@ -318,7 +318,7 @@ index 5ac606e..2c558bb 100644
          alias in definitions
          or len(definitions.get(vtable, [])) != 1
 diff --git a/tools/lcf_interior.py b/tools/lcf_interior.py
-index 17ae7f7..955e17c 100644
+index 53943c2..b4ee9af 100644
 --- a/tools/lcf_interior.py
 +++ b/tools/lcf_interior.py
 @@ -148,6 +148,9 @@ def _source_storage_interior_rows(config_root, objects_txt, definitions, bss=Fal
@@ -359,7 +359,7 @@ index 17ae7f7..955e17c 100644
                       and (not bss or base < address)
                       and address + (declared_size or 0) <= base + size]
 diff --git a/tools/rombuild.py b/tools/rombuild.py
-index 3561054..1e6d755 100644
+index 30d9502..c1ed06f 100644
 --- a/tools/rombuild.py
 +++ b/tools/rombuild.py
 @@ -378,6 +378,37 @@ def _isolate(obj, rel, syms, data_sink=None, compiler_only=None, intact_tus=None

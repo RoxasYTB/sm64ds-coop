@@ -38,7 +38,7 @@ extern "C++" u8 IsAreaShowing(int areaId);
 extern "C++" void HideArea(int idx);
 extern "C++" s8 gCurrentAreaId;
 extern "C++" Vector3 gZeroVector3;
-extern "C++" void func_02012694(unsigned int a, const Vector3 *b);
+extern "C++" void PlayBank3SoundAtPosition(unsigned int a, const Vector3 *b);
 extern "C" {
 void Vec3_Sub(Vector3 *, const Vector3 *, const Vector3 *);
 void Vec3_RotateYAndTranslate(Vector3 *, const Vector3 *, short, const Vector3 *);
@@ -101,7 +101,7 @@ static void Coop_GateSwing(daStarGate_c *g, daPly_c *pl, s32 F) {
                 g->mCloseDoorTimer = 28;
             } else if (DecIfAbove0_Byte(&g->mCloseDoorTimer) == 0) {
                 g->mTerminalVelocity = 0;
-                func_02012694(0x4f, &g->mCamSpacePos);
+                PlayBank3SoundAtPosition(0x4f, &g->mCamSpacePos);
             } /* (at 8 not GoBehindPlayer: the camera follows our player) */
         } else {
             g->ChangeState(&daStarGate_c::ST_WAIT, pl);

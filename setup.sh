@@ -16,7 +16,7 @@ set -euo pipefail
 
 PIN=d26f276caeaccad3985a2b30b7bfa8ca252616db
 URL=https://github.com/tangosdev/sm64ds-decomp.git
-READABLE_PIN=8627db8dd3f7c350c180d0644994fdb7be11b159
+READABLE_PIN=eb022e27aecf54964c9c0da007da79d167e24e49
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM="" MW="" BIN="" BLD="" READABLE=""
 while [[ $# -gt 0 ]]; do

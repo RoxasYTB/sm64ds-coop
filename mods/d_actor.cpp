@@ -978,7 +978,7 @@ dActor_c *dActor_c::UntrackAndSpawnStar(s8 &trackStarID, u32 starID,
                  mAreaId, -1);
 }
 
-extern unsigned char gClockTowerSetting;
+extern unsigned char gLevelEntryBand;
 /* WDW's water level, 0..2 */
 /* WDW's water heights by level, in 20.12; GetWaterHeightWDW indexes it by
    the level. */
@@ -995,7 +995,7 @@ s32 dActor_c::GetWaterHeightWDW()
 {
     s32 height = mPos.y;
     if (gCurrentSublevel == 0x15 && mAreaId == 0) {
-        unsigned int level = gClockTowerSetting;
+        unsigned int level = gLevelEntryBand;
         if (level >= 3)
             level = 2;
         height = sWdwWaterHeights[level];
@@ -1220,7 +1220,7 @@ int PlaySmallSecretSound(dActor_c *actor, u16 *counter) {
 }
 }
 
-int func_0200f7f0(dActor_c *actor, u16 *counter) {
+int PlayStarSound(dActor_c *actor, u16 *counter) {
     if (*counter < 105) {
         Sound::PlaySub(0x21, 0x14, 0x7f, 0x6b000, 0);
         *counter += 1;

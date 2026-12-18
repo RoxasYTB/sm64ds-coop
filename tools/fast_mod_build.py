@@ -250,9 +250,10 @@ def fix_boot_words():
             # _start stores the IRQ handler's address (ldr r0, =0x1ffd97c) in
             # the DTCM IRQ vector: it moves down with ITCM_EVICT
             ("_start", 0x01FFD97C, syms["OS_IrqHandler"], "OS_IrqHandler"),
-            # CARDi_IsInTcm (CARD_Rom.c) takes &func_01ff8000 (_dadd's alias)
-            # as the ITCM's start; _dadd is in main RAM now (ITCM_EVICT)
-            ("CARDi_TryReadCardDma", syms["func_01ff8000"], 0x01FF8000, None)):
+            # CARDi_IsInTcm (CARD_Rom.c) takes &_dadd as the ITCM's start on
+            # tangosdev; _dadd is in main RAM now (ITCM_EVICT).
+            # The readable decomp spells it ITCM_TEXT_START, already 0x01ff8000.
+            ("CARDi_TryReadCardDma", syms["_dadd"], 0x01FF8000, "ITCM_TEXT_START")):
         fn = (syms[fname] & ~1) - base
         j = b.find(struct.pack("<I", old), fn, fn + 0x200)
         if j < 0 and link_sym in syms:
@@ -419,12 +420,12 @@ ITCM_OBJS = (
 # them in place): the soft-double routines, called by printf's %f (float2str,
 # __num2dec, frexp, ldexp) and nothing per frame; no overlay calls them. Everything
 # after them in ITCM moves down: fix_boot_words patches _start's raw IRQ handler
-# address and CARDi_IsInTcm's ITCM start (&func_01ff8000, _dadd's alias).
+# address and CARDi_IsInTcm's ITCM start (&_dadd).
 ITCM_EVICT = ("_dadd.o", "_ll_ufrom_d.o", "_dmul.o", "_dsub.o",
               # the soft-float / 64-bit division runtime and the soft-double blob: cold in
               # every level (lab LAB_CACHE profile: < 0.01 % of the DS's time together),
               # their 6.9 KB of ITCM is worth more to the per-actor code (ITCM_OBJS)
-              "_fadd.o", "func_01ff97d8.o", "_ffix.o", "_ffltu.o", "_fflt.o", "_fsub.o",
+              "_fadd.o", "SoftFp_Compare3Way.o", "_ffix.o", "_ffltu.o", "_fflt.o", "_fsub.o",
               "_ll_udiv.o", "_ull_mod.o", "_ll_sdiv.o", "_u32_div_f.o", "_fp_init.o")
               # (_s32_div_f.o stays: __aeabi_idiv, hot; heat tools miss it under that alias)
 _PIN_BACK = _re_mod.compile(r"^        [A-Za-z_.$@][\w.$@]* = \. - 0x[0-9a-fA-F]+;$")
@@ -787,12 +788,12 @@ def full_padded_link(ldflags):
     # Define interior symbols for TUs overridden under mods/ + LevelRng::~LevelRng()
     extra_defs = {  # name: (its module's output section, address)
         "_ZN8LevelRngD1Ev": (".arm9", 0x0201973c),
-        "data_020a0f9d": (".arm9", 0x020a0f9d),
-        "data_020a0fbe": (".arm9", 0x020a0fbe),
-        "data_020a2400": (".arm9", 0x020a2400),
-        "data_020a2404": (".arm9", 0x020a2404),
-        "data_020a2408": (".arm9", 0x020a2408),
-        "data_020a2409": (".arm9", 0x020a2409),
+        "gDownloadPlayChildAcceptedFromAid1": (".arm9", 0x020a0f9d),
+        "gDownloadPlayMacAddressesFromAid1": (".arm9", 0x020a0fbe),
+        "gWfsWorkContext": (".arm9", 0x020a2400),
+        "gWfsRecvMsgArgs": (".arm9", 0x020a2404),
+        "gWfsRecvMsgPacketLows": (".arm9", 0x020a2408),
+        "gWfsRecvMsgTailBytes": (".arm9", 0x020a2409),
         "sItemNodeSpritesAnimCount": (".ov007", 0x020ccb7d),
     }
     for k, (sec, v) in extra_defs.items():  # inside their module's output section, so they can be made relative

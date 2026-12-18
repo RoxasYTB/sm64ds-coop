@@ -23,7 +23,7 @@
        character (the other's too), the first frames it is seen in a scene.
      - Let go (every kept reference handed back, so the last holder frees
        as retail does) as soon as a scene change is asked (gNextSceneId)
-       or no scene is alive (data_02092660), before the stage's actors go
+       or no scene is alive (gSceneAlive), before the stage's actors go
        and the next scene loads. A handle reset under it (its overlay
        reloaded) leaves the block to it alone: freed. */
 #include "types.h"
@@ -42,7 +42,7 @@ extern SharedFilePtr *const gPlayerAnimFilesPart2[540]; /* (AnimFile) the same t
 extern "C" char OV002_TEXT_START[], OV002_BSS_END[];
 extern "C" unsigned int gLastUsedFileID;
 extern "C" u16 gNextSceneId;
-extern "C" u8 data_02092660;
+extern "C" u8 gSceneAlive;
 extern "C" char _ZN5mHeap6Heap_t8AllocateEji[];
 extern "C" char _ZN5mHeap6Heap_t10DeallocateEPv[];
 extern "C" char _ZN5mHeap6Heap_t10ReallocateEPvj[];
@@ -92,7 +92,7 @@ static int Coop_AnOk(const CoopAnEnt *e) {
     return f->filePtr == e->ptr && f->fileID == e->id && f->numRefs != 0;
 }
 static int Coop_AnLetGo(void) {
-    return gNextSceneId != 0x187 || data_02092660 == 0;
+    return gNextSceneId != 0x187 || gSceneAlive == 0;
 }
 static void Coop_AnFree(void *p) {
     Memory::Deallocate(p, Memory::rootHeapPtr);

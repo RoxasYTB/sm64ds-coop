@@ -118,7 +118,7 @@ struct CoopStageCb { /* dScStage_c::graphCallback_c */
 };
 extern CoopStageCb sStageGraphCallback;
 extern "C" OSThreadQueue gFrameThreadQueue; /* the main loop's frame wait */
-extern "C" u8 data_0209e660[];          /* OAM's single-buffer select */
+extern "C" u8 gOamMainScreenOnly[];          /* OAM's single-buffer select */
 extern "C" char WaitForNextFrame[];        /* the main loop's sleep on it */
 static struct {
     u32 oamMain[0x100], oamSub[0x100];
@@ -271,7 +271,7 @@ extern "C" void Coop_FrameWait(void) {
         MI_CpuCopyFast((const void *)OAM::bufferMain, sEw.oamMain, 0x400);
         MI_CpuCopyFast((const void *)OAM::bufferSub, sEw.oamSub, 0x400);
         DC_FlushRange(&sEw, sizeof(sEw.oamMain) + sizeof(sEw.oamSub));
-        sEw.single = data_0209e660[0];
+        sEw.single = gOamMainScreenOnly[0];
         sEw.m = sStageGraphCallback.matrix;
         sEw.ox = sStageGraphCallback.originX;
         sEw.oy = sStageGraphCallback.originY;

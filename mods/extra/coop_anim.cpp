@@ -301,6 +301,7 @@ static void Coop_ExHeapIn(void) { /* (the main loop's first frame: NNS heap call
         sExHeap = mHeap::Heap_t::CreateRootHeap((void *)lo, hi - lo);
     Coop_Log(194, (int)(lo & 0xffffff), (int)(hi - lo), sExHeap != 0);
 }
+extern "C" int Coop_LzShed(void); /* coop_memo.cpp: its kept file copies let go (their count) */
 static Heap *Coop_AnHeapOf(Heap *h, const void *p) {
     Heap *g = GAME_HEAP_PTR, *x = sExHeap;
     if (x != 0 && h != x && (u32)p - (u32)x->heapStart < x->heapSize)
@@ -316,7 +317,8 @@ static void *Coop_AnHeapAlloc(Heap *h, u32 size, int align) {
         p = h->VAllocate(size, align);
     if (p == 0 && (h->flags & 0x4000)) {
         Heap *g = GAME_HEAP_PTR, *x;
-        if (h == Memory::rootHeapPtr && (x = Coop_ExHeap()) != 0 && (p = x->VAllocate(size, align)) != 0) {
+        if (h == Memory::rootHeapPtr && (x = Coop_ExHeap()) != 0 &&
+            ((p = x->VAllocate(size, align)) != 0 || (Coop_LzShed() != 0 && (p = x->VAllocate(size, align)) != 0))) {
             if ((sExN++ & 63) == 0)
                 Coop_Log(195, (int)size, (int)h->VMaxAllocatableSize(), (int)x->VMaxAllocatableSize());
         } else if (h == Memory::rootHeapPtr && g != 0 && g->VMaxAllocatableSize() >= size + COOP_AN_GAMEKEEP &&

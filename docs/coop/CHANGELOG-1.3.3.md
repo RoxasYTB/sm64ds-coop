@@ -4,6 +4,12 @@ Changes since v1.3.2 (tag `v1.3.2`, commit `071d874`). A fix release for the
 issues reported on v1.3.1 and v1.3.2. The game code changes: v1.3.3 does not
 pair with v1.3.2 or older, every console needs it.
 
+## Faster
+
+- 3-4 players: about 1.5 more fps standing in a busy level (Hazy Maze Cave, 4 players: 27.6 to 29.2 fps, measured in the lab in DS-time from one saved state). Objects far from every player now rest a little nearer at 3-4 players, and also at 2 players; coins and room flags read the players' positions once per frame; Bob-omb and Goomba checks skip work that never changes their decision.
+- Drawing: shorter display-list setup for every model (about 1 % of a frame at 2 and 4 players).
+- Every speed-up keeps the consoles in step: the lab's same-state test compares the world fingerprint with each one on and off, with 0 difference.
+
 ## Fixed
 
 - **A guest's console overwrote its own save files with the host's**

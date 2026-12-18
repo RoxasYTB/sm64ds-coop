@@ -6,7 +6,7 @@ pair with v1.3.2 or older, every console needs it.
 
 ## Faster
 
-- 3-4 players: about 1.5 more fps standing in a busy level (Hazy Maze Cave, 4 players: 27.6 to 29.2 fps, measured in the lab in DS-time from one saved state). Objects far from every player now rest a little nearer at 3-4 players, and also at 2 players; coins and room flags read the players' positions once per frame; Bob-omb and Goomba checks skip work that never changes their decision.
+- 3-4 players: about 1.5 more fps standing in a busy level (Hazy Maze Cave, 4 players: 27.6 to 29.2 fps, measured in the lab in DS-time from one saved state). Objects far from every player now rest a little nearer at 3-4 players, and also at 2 players; coins and room flags read the players' positions once per frame; the nearest-player distance is compared squared, without a square root; the random draw is taken only when it is used.
 - Drawing: shorter display-list setup for every model (about 1 % of a frame at 2 and 4 players).
 - Every speed-up keeps the consoles in step: the lab's same-state test compares the world fingerprint with each one on and off, with 0 difference.
 

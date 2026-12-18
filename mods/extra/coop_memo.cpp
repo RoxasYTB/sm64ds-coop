@@ -65,7 +65,7 @@ u32 gCoopPerfAB;
 #define COOP_PERF_OFF(b) 0
 #endif
 #ifndef COOP_OPT_MBG_MEMO
-#define COOP_OPT_MBG_MEMO 1 /* 0: Transform's three calls left to MTX_Inverse43 (not patched) */
+#define COOP_OPT_MBG_MEMO 0 /* (18/12 A/B: a loss) 0: Transform's three calls left to MTX_Inverse43 (not patched) */
 #endif
 #ifndef COOP_MEMO_VERIFY
 #define COOP_MEMO_VERIFY 0 /* 1 (lab): every hit computed again and compared, log 270 every 256 frames */
@@ -225,7 +225,7 @@ static void Coop_MbgPatch(void) {
    Coop_ExHeap, at most COOP_LZ_BYTES, and only while it keeps COOP_LZ_ROOM
    free for the root's overflow (Coop_AnHeapAlloc sheds them first). */
 #ifndef COOP_OPT_LZ_FILE
-#define COOP_OPT_LZ_FILE 1
+#define COOP_OPT_LZ_FILE 0 /* (18/12 A/B: no gain standing) */
 #endif
 #define COOP_LZ_BYTES 0xc000 /* kept bytes, at most */
 #define COOP_LZ_MAX 0x6000   /* a bigger file is not kept */

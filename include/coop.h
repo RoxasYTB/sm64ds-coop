@@ -173,17 +173,17 @@ void Coop_Log(int t, int a, int b, int c);
    docs/perf-actors.md), one switch each, 0 = the retail path. */
 /* the BCA sampler with its 9 track interpolations in line (same arithmetic) */
 #ifndef COOP_OPT_BCA_FUSE
-#define COOP_OPT_BCA_FUSE 1
+#define COOP_OPT_BCA_FUSE 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 /* ModelComponents' bone-tree walks: the sampler and the rotation matrix in
    line, the sibling call a loop, the root's product by identity a copy */
 #ifndef COOP_OPT_BONE_TREE
-#define COOP_OPT_BONE_TREE 1
+#define COOP_OPT_BONE_TREE 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 /* Matrix4x3_FromRotationTranslation's other callers: the same products, the
    ones by sine 0 / cosine 1.0 left out (exact) */
 #ifndef COOP_OPT_ROT_TR
-#define COOP_OPT_ROT_TR 1
+#define COOP_OPT_ROT_TR 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 /* COOP_PROF 1: frame/tick profile in log 14-16 every 256 frames. */
 #ifndef COOP_PROF
@@ -197,23 +197,23 @@ void Coop_Log(int t, int a, int b, int c);
    the octree's bottom, not below the probe) is left before its FX_Div:
    the bound is |FX_Div - exact| < 1, with a margin of 3 (Coop_KcGndDiv). */
 #ifndef COOP_OPT_KCGND_DIV
-#define COOP_OPT_KCGND_DIV 1
+#define COOP_OPT_KCGND_DIV 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 /* the same function's IsNearZeroDivisor(ny) call, made where ny > 0 is
    already known: |ny| <= 8 is ny <= 8, a compare in place of the call. */
 #ifndef COOP_OPT_KCGND_NZ
-#define COOP_OPT_KCGND_NZ 1
+#define COOP_OPT_KCGND_NZ 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 /* dCc_c pairs (Coop_CcProcess): overlap = r1 + r2 - Vec3_HorzLen <= 0 is
    known from the square, 4 * (x^2 + z^2) >= (2R - 1)^2, the exact form of
    cstd::sqrt's rounding: no hardware root for a pair that cannot touch. */
 #ifndef COOP_OPT_CC_HORZSQ
-#define COOP_OPT_CC_HORZSQ 1
+#define COOP_OPT_CC_HORZSQ 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 /* the level mesh's ground probe memo (Coop_GmProbe): 128 entries instead
    of 64 (4 players and their objects overflowed it); same key, same answer. */
 #ifndef COOP_OPT_GM_BIG
-#define COOP_OPT_GM_BIG 1
+#define COOP_OPT_GM_BIG 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 CoopEnemyBlock *Coop_TxEnemies(void);
 const CoopEnemyBlock *Coop_RxEnemies(void);

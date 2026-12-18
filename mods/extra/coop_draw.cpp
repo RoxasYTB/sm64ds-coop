@@ -61,7 +61,7 @@
 #define COOP_OPT_DRAW_DL 1 /* DrawDisplayList's short sequence */
 #endif
 #ifndef COOP_OPT_TEX_MTX
-#define COOP_OPT_TEX_MTX 1 /* BindMaterial's texture matrices kept */
+#define COOP_OPT_TEX_MTX 0 /* (18/12 A/B: no gain) BindMaterial's texture matrices kept */
 #endif
 
 extern "C" {

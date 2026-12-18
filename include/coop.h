@@ -162,6 +162,32 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_PROF
 #define COOP_PROF 0
 #endif
+/* Collision and map CPU switches (docs/perf-collision.md). Each one gives
+   the same collision results, bit for bit, on every console; 0 = the code
+   as it was before it. */
+/* dBgW_Kc::DetectClsn(dBgCh_Gnd&): a floor prism whose plane height under
+   the probe is sure to fail the height tests (not above the best floor or
+   the octree's bottom, not below the probe) is left before its FX_Div:
+   the bound is |FX_Div - exact| < 1, with a margin of 3 (Coop_KcGndDiv). */
+#ifndef COOP_OPT_KCGND_DIV
+#define COOP_OPT_KCGND_DIV 1
+#endif
+/* the same function's IsNearZeroDivisor(ny) call, made where ny > 0 is
+   already known: |ny| <= 8 is ny <= 8, a compare in place of the call. */
+#ifndef COOP_OPT_KCGND_NZ
+#define COOP_OPT_KCGND_NZ 1
+#endif
+/* dCc_c pairs (Coop_CcProcess): overlap = r1 + r2 - Vec3_HorzLen <= 0 is
+   known from the square, 4 * (x^2 + z^2) >= (2R - 1)^2, the exact form of
+   cstd::sqrt's rounding: no hardware root for a pair that cannot touch. */
+#ifndef COOP_OPT_CC_HORZSQ
+#define COOP_OPT_CC_HORZSQ 1
+#endif
+/* the level mesh's ground probe memo (Coop_GmProbe): 128 entries instead
+   of 64 (4 players and their objects overflowed it); same key, same answer. */
+#ifndef COOP_OPT_GM_BIG
+#define COOP_OPT_GM_BIG 1
+#endif
 CoopEnemyBlock *Coop_TxEnemies(void);
 const CoopEnemyBlock *Coop_RxEnemies(void);
 

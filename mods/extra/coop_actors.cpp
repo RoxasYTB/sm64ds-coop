@@ -458,7 +458,11 @@ struct CoopGm {
     fx32 cy;
     u32 s[5];
 };
+#if COOP_OPT_GM_BIG
+#define COOP_GM_N 128 /* (a power of two: the index mask) */
+#else
 #define COOP_GM_N 64
+#endif
 static CoopGm sGm[COOP_GM_N];
 static u32 sGmSig[7];
 #if COOP_PERF || COOP_GM_VERIFY
@@ -1143,6 +1147,97 @@ static void Coop_KcGndPatch(void) {
     DC_FlushRange((const void *)&f[0x25c / 4], 4);
     IC_InvalidateRange((void *)&f[0x25c / 4], 4);
 }
+#if COOP_OPT_KCGND_DIV
+/* The same function, one step earlier: each floor prism's
+   dy = -(FX_Div(N, ny) >> 2) (+0x250: N in r0, ny in r1, ny >= 9 there), then
+   H = vtx.y + dy must pass H >= origin.y, H > bestY and H < rawY, or the
+   prism is left (continue = +0x418), all three pure. FX_Div is
+   (trunc(N << 32 / ny) + 2^19) >> 20, within 1 of X = 4096 N / ny while
+   |X| < 2^31 (|N| < 2^20 here), so with L = max(bestY, origin.y - 1):
+     ny * (vtx.y - L + 4) <= 1024 N      gives H <= L - 3 (fails the first two),
+     ny * (vtx.y - rawY - 4) >= 1024 N   gives H >= rawY + 4 (fails the last),
+   in 64 bits. Either one: the prism goes on as retail's continue, before
+   the division (nothing else written: dx, dz kept, r6 rewritten by the next
+   prism). Else FX_Div itself, its result back at +0x254. The hardware
+   divider then holds the last division made: the same on every console,
+   since the bound reads only the probe and the prism. */
+extern "C" fx32 FX_Div(fx32, fx32);
+extern "C" asm void Coop_KcGndDiv(void) {
+    add     r2, r0, #0x100000
+    cmp     r2, #0x200000
+    bhs     GD_div
+    cmp     r1, #9
+    blt     GD_div
+    stmdb   sp!, {r4, r5}
+    ldr     r2, [r11, #4]
+    ldr     r3, [sp, #0x1c]
+    ldr     r12, [r9, #0x18]
+    sub     r12, r12, #1
+    cmp     r3, r12
+    movlt   r3, r12
+    sub     r3, r2, r3
+    add     r3, r3, #4
+    smull   r4, r5, r3, r1
+    mov     r12, r0, asr #22
+    mov     r3, r0, lsl #10
+    subs    r3, r3, r4
+    sbcs    r12, r12, r5
+    bge     GD_out
+    ldr     r3, [sp, #0x30]
+    sub     r3, r2, r3
+    sub     r3, r3, #4
+    smull   r4, r5, r3, r1
+    mov     r12, r0, asr #22
+    mov     r3, r0, lsl #10
+    subs    r4, r4, r3
+    sbcs    r5, r5, r12
+    bge     GD_out
+    ldmia   sp!, {r4, r5}
+GD_div:
+    b       FX_Div
+GD_out:
+    ldmia   sp!, {r4, r5}
+    add     pc, lr, #0x1c4
+}
+/* bl FX_Div at +0x250 becomes bl Coop_KcGndDiv (its neighbours checked) */
+static u32 Coop_ArmBl(u32 at, u32 to) {
+    return 0xeb000000u | (((to - (at + 8)) >> 2) & 0xffffffu);
+}
+static void Coop_KcGndDivPatch(void) {
+    volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd;
+    u32 at = (u32)f + 0x250;
+    if (f[0x24c / 4] != 0xe0800003u || f[0x254 / 4] != 0xe1a00140u || f[0x258 / 4] != 0xe2606000u)
+        return; /* (not this body) */
+    if (f[0x250 / 4] != Coop_ArmBl(at, (u32)&FX_Div))
+        return; /* (patched already) */
+    f[0x250 / 4] = Coop_ArmBl(at, (u32)(void *)&Coop_KcGndDiv);
+    DC_FlushRange((const void *)&f[0x250 / 4], 4);
+    IC_InvalidateRange((void *)&f[0x250 / 4], 4);
+}
+#endif
+#if COOP_OPT_KCGND_NZ
+/* The same function's IsNearZeroDivisor(ny) at +0x208 (bl, then cmp r0, #0
+   and bne continue at +0x418), every floor prism: ny > 0 there (ble at
+   +0x1d8), so |ny| <= 8 is ny <= 8: cmp r0, #8 (r0 = ny), ble continue,
+   a nop. r0..r3 and r12 are written before they are read again after it
+   (+0x214..+0x230), as after the call. */
+extern "C" char _ZN7dBgW_Kc17IsNearZeroDivisorEi[];
+static void Coop_KcGndNzPatch(void) {
+    volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc10DetectClsnER9dBgCh_Gnd;
+    u32 base = (u32)f;
+    if (f[0x1d0 / 4] != 0xe1d000f2u || f[0x1d4 / 4] != 0xe3500000u || f[0x1d8 / 4] != 0xda00008eu)
+        return; /* (not this body) */
+    if (f[0x208 / 4] != (0xeb000000u | ((((u32)_ZN7dBgW_Kc17IsNearZeroDivisorEi - (base + 0x208 + 8)) >> 2) &
+                                        0xffffffu)) ||
+        f[0x20c / 4] != 0xe3500000u || f[0x210 / 4] != 0x1a000080u)
+        return; /* (patched already) */
+    f[0x208 / 4] = 0xe3500008u;                                /* cmp r0, #8 */
+    f[0x20c / 4] = Coop_ArmB(base + 0x20c, base + 0x418, 0xd); /* ble +0x418 */
+    f[0x210 / 4] = 0xe1a00000u;                                /* mov r0, r0 */
+    DC_FlushRange((const void *)&f[0x208 / 4], 12);
+    IC_InvalidateRange((void *)&f[0x208 / 4], 12);
+}
+#endif
 /* every frame (Coop_CapHookIn) */
 extern "C" void Coop_AnimTick(void); /* coop_anim.cpp: the kept animation files */
 extern "C" void Coop_AiTick(void); /* coop_alist.cpp: the actor list's index */
@@ -1165,6 +1260,12 @@ extern "C" void Coop_ActorHooks(void) {
     COOP_AC_HOOK(_ZN11daPicGate_c12RippleHeightEi, Coop_PgRipple, sAcWPgRip);
     COOP_AC_HOOK(_ZN11daPicGate_c12BuildNormalsEv, Coop_PgNormals, sAcWPgNrm);
     Coop_KcGndPatch();
+#if COOP_OPT_KCGND_DIV
+    Coop_KcGndDivPatch();
+#endif
+#if COOP_OPT_KCGND_NZ
+    Coop_KcGndNzPatch();
+#endif
     Coop_GmCheck();
     Coop_PgTable();
 #if COOP_PERF

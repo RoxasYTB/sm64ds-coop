@@ -10537,6 +10537,29 @@ static int Coop_CcGather(void) {
     }
     return np + no;
 }
+#if COOP_OPT_CC_HORZSQ
+/* 1: Vec3_HorzLen(sep) >= R for sure, i.e. overlap = R - it <= 0, from the
+   square alone: cstd::sqrt(s) is (floor(sqrt(4s)) + 1) >> 1, and that is
+   >= R (R >= 1) exactly when 4s >= (2R - 1)^2. Only for R < 2^27, after
+   the box test (|x|, |z| <= R + 2): 4s < 2^58, nothing wraps, the same
+   s32 root retail takes. Else 0: the root as before. */
+static inline int Coop_CcApart(const Vector3 &sep, fx32 R) {
+    u64 s, k;
+    if (R < 1 || R >= 0x8000000)
+        return 0;
+    s = (u64)((s64)sep.x * sep.x + (s64)sep.z * sep.z);
+    k = (u64)(2 * R - 1);
+    return (s << 2) >= k * k;
+}
+#if COOP_DEBUG
+/* (log 223's pairs still take the root: the log line as it was) */
+static inline int Coop_CcLogged(u32 a, u32 b) {
+    return Coop_NativeRunning() && sNs.F < 240 && (sNs.F & 3) == 0 && Coop_PlayerAid(a) >= 0 && Coop_PlayerAid(b) >= 0;
+}
+#else
+#define Coop_CcLogged(a, b) 0
+#endif
+#endif
 static void Coop_CcProcess(void) {
     u32 ownerID, sharedFlags, oid;
     fx32 verticalOverlap, horizontalDistance, overlap, reach;
@@ -10573,6 +10596,10 @@ static void Coop_CcProcess(void) {
                 oid = g->o;
                 if ((ownerID != 0 && ownerID == oid) || (skip && Coop_CcSkip(ownerID, oid)))
                     continue;
+#if COOP_OPT_CC_HORZSQ
+                if (Coop_CcApart(separation, reach - 2) && !Coop_CcLogged(ownerID, oid))
+                    continue; /* (overlap <= 0 below) */
+#endif
                 horizontalDistance = Vec3_HorzLen(&separation);
                 if (horizontalDistance == 0) {
                     horizontalDistance = 0x1000;
@@ -10632,6 +10659,10 @@ static void Coop_CcProcess(void) {
             oid = other->GetOwnerID(); /* after the pure geometric rejects: most pairs stop there */
             if ((ownerID != 0 && ownerID == oid) || (skip && Coop_CcSkip(ownerID, oid)))
                 continue;
+#if COOP_OPT_CC_HORZSQ
+            if (Coop_CcApart(separation, reach - 2) && !Coop_CcLogged(ownerID, oid))
+                continue; /* (overlap <= 0 below) */
+#endif
             horizontalDistance = Vec3_HorzLen(&separation);
             if (horizontalDistance == 0) {
                 horizontalDistance = 0x1000;

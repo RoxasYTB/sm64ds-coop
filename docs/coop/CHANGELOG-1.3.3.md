@@ -51,6 +51,31 @@ pair with v1.3.2 or older, every console needs it.
   Reproduced and checked in the Coop Lab with 2 and 4 consoles: the host
   restarted in the lobby, every guest back at the title, then HOST and JOIN
   again and the game started together.
+- **Two players entering a boss room a moment apart each fought their own
+  boss** ([#12](https://github.com/RoxasYTB/sm64ds-coop/issues/12)). A boss
+  starts its intro the moment a player lands in its arena, and no two games
+  merge once a fight has begun: half a second was enough. In the six boss
+  arenas (Bowser's three, Goomboss, King Boo, Chief Chilly) the boss now waits
+  before its intro while another player is on the way (warping in, standing
+  in the arena with its boss not started, or still in the room just left, up
+  to 8 seconds; 10 seconds at most), then starts on the same frame on every
+  console: one fight together. A player who comes after the fight began
+  plays its own fight, as before, and no longer tries to join the running
+  one (in 4 players that could break the group's session during Bowser's
+  intro). Checked in the Coop Lab with 2 and 4 consoles arriving one after
+  the other, and by walking through the pipes one player at a time.
+- **A console joining a running game: lag, coins out of step, the star
+  counter raised for everyone**
+  ([#18](https://github.com/RoxasYTB/sm64ds-coop/issues/18)). A console that
+  joined once the host was in a level took the host's in-game data as its
+  save file, and the star sharing then added its random stars to every
+  console's file. A late console now starts from a blank file and gets the
+  others' stars by the sharing. And when two guests met while the host
+  played alone elsewhere, the world data between them never got through the
+  host: the meeting was given up after 30 seconds and made again, over and
+  over (the lag, the coins). The host now passes it on even when alone.
+  Checked in the Coop Lab with the issue's setup (one player in the castle
+  grounds, two in Bob-omb Battlefield, then a fourth console joining).
 
 ## Not reproduced
 

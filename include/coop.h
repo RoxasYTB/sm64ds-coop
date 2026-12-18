@@ -158,6 +158,22 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_PERF
 #define COOP_PERF 0
 #endif
+/* COOP_OPT_*: the actor loop's exact shortcuts (mods/extra/coop_bones.cpp,
+   docs/perf-actors.md), one switch each, 0 = the retail path. */
+/* the BCA sampler with its 9 track interpolations in line (same arithmetic) */
+#ifndef COOP_OPT_BCA_FUSE
+#define COOP_OPT_BCA_FUSE 1
+#endif
+/* ModelComponents' bone-tree walks: the sampler and the rotation matrix in
+   line, the sibling call a loop, the root's product by identity a copy */
+#ifndef COOP_OPT_BONE_TREE
+#define COOP_OPT_BONE_TREE 1
+#endif
+/* Matrix4x3_FromRotationTranslation's other callers: the same products, the
+   ones by sine 0 / cosine 1.0 left out (exact) */
+#ifndef COOP_OPT_ROT_TR
+#define COOP_OPT_ROT_TR 1
+#endif
 /* COOP_PROF 1: frame/tick profile in log 14-16 every 256 frames. */
 #ifndef COOP_PROF
 #define COOP_PROF 0

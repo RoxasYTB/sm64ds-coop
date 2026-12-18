@@ -130,6 +130,17 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_DEBUG
 #define COOP_DEBUG 0
 #endif
+/* COOP_FIX_SPINY 1: the Spinies a Lakitu threw (TOGEZO 0x104) go with the
+   world to a player who comes later, made there as the rolling rocks are
+   (coop_native.cpp Coop_WxMakeKind); 0: as v1.3.2 (none there). */
+#ifndef COOP_FIX_SPINY
+#define COOP_FIX_SPINY 1
+#endif
+/* COOP_FIX_SNDOBJ 1: the music cue objects (SOUND_OBJ 0x167) are out of the
+   state fingerprint (coop_spawn.cpp Coop_SpOwnView); 0: in it, as v1.3.2. */
+#ifndef COOP_FIX_SNDOBJ
+#define COOP_FIX_SNDOBJ 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

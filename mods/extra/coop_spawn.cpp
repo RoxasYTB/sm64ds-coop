@@ -22,7 +22,13 @@ extern "C" u32 OS_GetInitArenaLo(int id);
 static int Coop_SpOwnView(u32 id) {
     /* (school fish 0x158 too: no collision, nothing reads them; they follow
        the nearest player as each console has it, their draws their own: Coop_NsCull) */
-    return id == 0xbf || (id >= 0x14c && id <= 0x14f) || id == 0x158;
+    /* (SOUND_OBJ 0x167 too, COOP_FIX_SNDOBJ: a music cue, no collision, no
+       draw; it lives as the sound engine does, each console's own: its
+       InitResources ends the others while gSubSoundID is one of its list,
+       its Behavior ends it on gSubSoundID, gSubVolume, gMusicVolume and
+       Sound::PlaySub's answer. Castle 2F, a player put by a door: the
+       spawned part apart, COOP 20 at +420/+480, in v1.3.2 too) */
+    return id == 0xbf || (id >= 0x14c && id <= 0x14f) || id == 0x158 || (COOP_FIX_SNDOBJ && id == 0x167);
 }
 /* Level objects the same way: the mirror room's Lakitu (C_JUGEM, its
    StateHoverMain puts it where the camera is, mirrored) */

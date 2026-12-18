@@ -2138,10 +2138,21 @@ static u16 Coop_WxBlkHash(const dActor_c *a, u32 size, int b) {
    butterfly makes (ONEUPKINOKO 0x114, SCALEUP_KINOKO 0x115), the rocks a
    rolling-rock spawner makes on its random clock (GORO_ROCK 0xdd: each
    console's rolled before the meeting; those the newcomer lacks are made
-   there, Coop_WxManStep) */
+   there, Coop_WxManStep), the Spinies a Lakitu throws (TOGEZO 0x104, from
+   JUGEM 0x109, Sunshine Isles, issue #15: the newcomer had none of the
+   first one's, so its Lakitu's CountSpinies() < 4 threw on another clock
+   and the first one's Spinies drew from the shared random state alone
+   (St_Walk_Init), COOP 20 every 150 frames, the throw period; made there
+   as the rocks are; COOP_FIX_SPINY). The Lakitu's own state (its throw
+   timer, state, throw animation's frame, bob) is in its body, copied with
+   it; its target is the closest player each frame, it draws nothing. */
+static int Coop_WxMakeKind(u32 k) { /* (its ranks made where they lack) */
+    return k == 0xdd || (COOP_FIX_SPINY && k == 0x104);
+}
 static int Coop_WxSpKind(const dActor_c *a) {
     return (a->actorID == 0xd1 || a->actorID == 0xf1 || a->actorID == 0xa9 || a->actorID == 0x65 ||
-            a->actorID == 0x150 || a->actorID == 0x114 || a->actorID == 0x115 || a->actorID == 0xdd) && a->mDeathTableID < 0 && !a->shouldBeKilled && a->mEatingPlayer == 0 &&
+            a->actorID == 0x150 || a->actorID == 0x114 || a->actorID == 0x115 || a->actorID == 0xdd ||
+            (COOP_FIX_SPINY && a->actorID == 0x104)) && a->mDeathTableID < 0 && !a->shouldBeKilled && a->mEatingPlayer == 0 &&
            !(a->mFlags & 0x60000);
 }
 /* A Pokey's body part goes by its head (a level object: its death id) and
@@ -3180,7 +3191,7 @@ static dActor_c *Coop_WxTarget(int ai, s16 id, u16 aid) {
         return sWxM->idx[ai];
     if (sWxMkN != 0 && (m = Coop_WxMkFind(id, aid)) != 0)
         return m;
-    if (((aid & 0xfff) == 0xdd || (aid & 0xfff) == 0xf1) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)
+    if ((Coop_WxMakeKind(aid & 0xfff) || (aid & 0xfff) == 0xf1) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)
         return Coop_WxObj(id, aid);
     return 0;
 }
@@ -3254,7 +3265,7 @@ static void Coop_WxTakeData(const u8 *d, int len) {
                         ((daSanbo_c *)pv)->mNextSegment == 0)
                         ((daSanbo_c *)pv)->mNextSegment = (daSanbo_c *)sWxMkA[sWxMkN - 1];
                 }
-            } else if (n == 6 && (id >= 0 || ((aid & 0xfff) == 0xdd && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)) &&
+            } else if (n == 6 && (id >= 0 || (Coop_WxMakeKind(aid & 0xfff) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)) &&
                 !Coop_WxHasObj(Coop_WxIsLate(id, aid) ? (s16)(id - COOP_WX_LATE) : id, aid)) {
 #if COOP_PERF
                 u32 pk0 = OS_GetTickLo();
@@ -3835,7 +3846,7 @@ static void Coop_WxManStep(void) {
            not that character: L7 COOP 20 every second, log 147) */
         for (i = 0; i < sWx.nIdx && sWx.nMake < COOP_WX_MAKE; i++)
             if (!((sWx.seen[i >> 5] >> (i & 31)) & 1) && Coop_WxAlive(i) &&
-                (sWxM->idx[i]->mDeathTableID >= 0 || sWxM->idx[i]->actorID == 0xdd) && Coop_WxMakeOk(sWxM->idx[i])) {
+                (sWxM->idx[i]->mDeathTableID >= 0 || Coop_WxMakeKind(sWxM->idx[i]->actorID)) && Coop_WxMakeOk(sWxM->idx[i])) {
                 int b;
                 sWx.makeI[sWx.nMake++] = (u16)i;
                 for (b = 0; b < sWxM->fN[i]; b++)

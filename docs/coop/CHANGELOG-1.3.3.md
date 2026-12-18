@@ -77,6 +77,15 @@ pair with v1.3.2 or older, every console needs it.
   Checked in the Coop Lab with the issue's setup (one player in the castle
   grounds, two in Bob-omb Battlefield, then a fourth console joining).
 
+- Sunshine Isles ([#15](https://github.com/RoxasYTB/sm64ds-coop/issues/15)):
+  a player who came while Lakitu had thrown Spinies got none of them, so the
+  two Lakitus threw on different clocks and the game ran apart again every
+  few seconds. The Spinies now come with the rest of the level.
+
+- Castle, upper floor: the objects that only cue the music no longer count
+  in the consoles' state check, since each console's sound engine ends them
+  at its own time (false divergences near the doors, also in v1.3.2).
+
 - Coop Lab: the warp sweep's teleports now move a player at the same session
   frame on every console (the debug ROM's cmd 7), instead of on its own
   console only.

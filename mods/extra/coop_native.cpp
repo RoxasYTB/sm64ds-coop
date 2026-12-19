@@ -64,9 +64,15 @@ static int Coop_PlyHas(const dActor_c *a) {
     }
     return 0;
 }
+#if COOP_FIX_SANBOKILL
+static void Coop_SanboCut(dActor_c *a); /* (a Pokey's part out of its chain first) */
+#else
+#define Coop_SanboCut(a) ((void)0)
+#endif
 static void Coop_SyncKill(dActor_c *a) {
     int i;
     if (!Coop_PlyHas(a)) {
+        Coop_SanboCut(a);
         a->MarkForDestruction();
         return;
     }
@@ -88,6 +94,7 @@ static void Coop_KillStep(void) { /* (every frame: those let go now go) */
         if (x != 0 && x->uniqueID == sKillU[i] && !x->shouldBeKilled) {
             if (Coop_PlyHas(x))
                 continue;
+            Coop_SanboCut(x);
             x->MarkForDestruction();
         }
         sKillA[i] = 0;
@@ -2185,6 +2192,24 @@ static u32 Coop_WxSanboKey(const dActor_c *a) {
         return (u32)s->mDeathTableID << 8 | (u32)k;
     return 0xff000000u | (a->uniqueID & 0xffffffu);
 }
+#if COOP_FIX_SANBOKILL
+/* A body part removed here leaves its Pokey's chain as UnlinkSegment does
+   (retail's knock-offs: the part above points past it, the one below hangs
+   from the one above), only where the links still name it (a part already
+   knocked off kept its own two). Its own pointers stay: it may run a last
+   frame before it goes. */
+static void Coop_SanboCut(dActor_c *a) {
+    daSanbo_c *s = (daSanbo_c *)a, *p, *n;
+    if (a->actorID != 0xf1 || a->shouldBeKilled)
+        return;
+    p = s->mPrevSegment;
+    n = s->mNextSegment;
+    if (p != 0 && p->mNextSegment == s)
+        p->mNextSegment = n;
+    if (n != 0 && n->mPrevSegment == s)
+        n->mPrevSegment = p;
+}
+#endif
 /* the part (or head) it hangs from, alive, else 0 */
 static const dActor_c *Coop_WxSanboPrev(const dActor_c *a) {
     const daSanbo_c *p = ((const daSanbo_c *)a)->mPrevSegment;
@@ -2835,7 +2860,8 @@ static int Coop_WxFillLate(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
         dActor_c *a = sWxLtA;
         u32 size;
         int nb;
-        if (a != 0 && (Coop_WxSize(a) == 0 || a->uniqueID != sWxLtU || a->shouldBeKilled)) {
+        if (a != 0 && (Coop_WxSize(a) == 0 || a->uniqueID != sWxLtU || a->shouldBeKilled ||
+                       (COOP_FIX_WXDEAD && dActor_c::FindWithID(sWxLtU) != a))) {
             sWxLtLast = sWxLtU; /* (gone meanwhile: its records so far are no-ops there) */
             sWxLtA = a = 0;
         }
@@ -2899,6 +2925,9 @@ static int Coop_WxFillLate(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
 static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *cut) {
     int len = 0, rl = 0, ci = 0, lastAi = -1, lastBlk = 0;
     sAmA = 0; /* (Coop_WxAnimMods: found again) */
+#if COOP_FIX_WXDEAD
+    sWxLvI = -1; /* (Coop_WxIdxLive: found again, this chunk) */
+#endif
     int oC = -1, oLen = 0, oRl = 0, oAi = -1, oBlk = 0; /* where the object being packed began in this chunk */
     for (; c < sWx.nChg; c++) {
         int ai, blk;
@@ -2912,7 +2941,7 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
             u32 mw[6];
             int ml;
             ai = sWx.makeI[c - sWx.nKill];
-            if (!Coop_WxAlive(ai))
+            if (!(COOP_FIX_WXDEAD ? Coop_WxIdxLive(ai) : Coop_WxAlive(ai)))
                 continue;
             a = sWxM->idx[ai];
             mw[0] = a->param1;
@@ -2975,7 +3004,7 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
             continue;
         }
         a = sWxM->idx[ai];
-        if (!Coop_WxAlive(ai))
+        if (!(COOP_FIX_WXDEAD ? Coop_WxIdxLive(ai) : Coop_WxAlive(ai)))
             continue; /* gone meanwhile (the gone rows take it there) */
         size = Coop_WxSize(a);
         {
@@ -8702,6 +8731,7 @@ extern "C" unsigned char DecIfAbove0_Byte(unsigned char *);
 extern "C" void Vec3_Sub(Vector3 *, const Vector3 *, const Vector3 *); /* (math/CalcLib.h: its Vec3_Dist clashes with ours) */
 extern "C" void Vec3_RotateYAndTranslate(Vector3 *, const Vector3 *, short, const Vector3 *);
 extern "C" char sStayClosedState[], sOpenCloseState[]; /* closed / swinging */
+extern "C" char sTalkingToPlayerState[], sWaitState[]; /* our player's message / its music's end */
 extern "C" s8 gDoorVariantTable[]; /* DoorVariantInfo[19], 16 bytes: starsNeeded +8, keyIndex +9, flagShift +0xa */
 extern "C" u8 gDoorCharacterIntroActive;   /* the character-intro latch */
 extern "C++" Vector3 gZeroVector3;
@@ -8903,6 +8933,10 @@ static void Coop_DoorRooms(daDoor_c *d) {
 /* St_OpenClose_Main of a plain door (no latch, no mKeyModelIdx), for the other
    player: what its console runs, less this console's view */
 static void Coop_DoorSwing(daDoor_c *d, daPly_c *pl) {
+#if COOP_FIX_DOORMSG
+    if (!daDoor_c::IsKuppaMsgBgmOver())
+        daDoor_c::FadeOutKuppaMsgBgm(); /* (our player's message music, when the door left it for this: music only) */
+#endif
     d->mModel.Advance();
     if (d->mModel.Finished() != 0) {
         d->mState = sStayClosedState; /* SetState: the closed door has no enter member */
@@ -8978,7 +9012,7 @@ static int Coop_DoorUnlock(daDoor_c *d, daPly_c *pl) {
 static int Coop_DoorStep(dActor_c *a) {
     daDoor_c *d = (daDoor_c *)a;
     daPly_c *pl = 0;
-    int aid, slot = 0, unl = 0;
+    int aid, slot = 0, unl = 0, busy;
     if (((gLevelClearScreenActive | gVsExitScreenActive) & 0xff) != 0)
         return 1; /* BeforeBehavior's own gate stops it */
     Coop_DoorFlag(d);
@@ -9007,7 +9041,15 @@ static int Coop_DoorStep(dActor_c *a) {
         unl = (d->pad_146[0] & 15) == 2 && st == (void *)sStayClosedState ? ds : 0;
         d->pad_146[0] = 0;
     }
-    if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET || d->mState != (void *)sStayClosedState ||
+    /* (busy: showing our player its message, sTalkingToPlayerState then
+       sWaitState till its music fades. That is this console's alone:
+       elsewhere the door stays closed and serves whoever comes, so here
+       too, COOP_FIX_DOORMSG; nothing for the other one: the retail state
+       for ours goes on, 1) */
+    busy = d->mState != (void *)sStayClosedState;
+    if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET ||
+        (busy && !(COOP_FIX_DOORMSG && (d->mState == (void *)sTalkingToPlayerState ||
+                                        d->mState == (void *)sWaitState))) ||
         gDoorCharacterIntroActive != 0)
         return 1; /* alone (the other a hidden puppet): the retail door */
     for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
@@ -9026,12 +9068,14 @@ static int Coop_DoorStep(dActor_c *a) {
         return 1; /* ours first: the retail door, with its variant */
     if (!Coop_DoorPlain(d)) {
         d->pad_146[1] = (u8)((IsAreaShowing((s8)d->mAngle.x) ? 1 : 0) | (IsAreaShowing((s8)d->mAngle.z) ? 2 : 0));
+        void *st0 = d->mState;
         if (Coop_DoorUnlock(d, pl)) {
-            if (d->mState != (void *)sStayClosedState) {
+            if (d->mState != st0) {
                 d->pad_146[0] = (u8)(1 | (slot - 1) << 4);
                 Coop_Log(73, sNs.F, 4, pl->mAreaId);
+                return 2;
             }
-            return 2;
+            return busy ? 1 : 2;
         }
         Coop_DoorVariant(d, gPlayers[0], sFour ? 0 : gPlayers[1]); /* a message: our player's alone, as before */
         return 1;
@@ -9042,13 +9086,15 @@ static int Coop_DoorStep(dActor_c *a) {
         u8 was = (u8)((IsAreaShowing((s8)d->mAngle.x) ? 1 : 0) | (IsAreaShowing((s8)d->mAngle.z) ? 2 : 0));
         void *to = d->mKeyModelIdx != 0 ? sCharChangeState : sOpenCloseState;
         if ((u32)pl->mState == (u32)&St_NoControl && unl != slot)
-            return 2; /* parked in its door (CanEnterDoor's step 0x13): its console's, not again here
+            return busy ? 1 : 2; /* parked in its door (CanEnterDoor's step 0x13): its console's, not again here
                          (but for its key unlock's end here: St_StayClosed_Main sends it through) */
         if ((!Coop_DoorHeld(pl->mPlayerNo) && d->TryOpenDoor(to, pl) != 0) || Coop_DoorLateIn(d, pl, to)) {
             gCamera->mFlags = (gCamera->mFlags & ~0xc00u) | cam;
             d->pad_146[0] = (u8)(1 | (slot - 1) << 4);
             d->pad_146[1] = was;
             Coop_Log(73, sNs.F, 1, pl->mAreaId);
+        } else if (busy) {
+            return 1;
         }
     }
     return 2;
@@ -9058,6 +9104,9 @@ static int Coop_DoorStep(dActor_c *a) {
    gates too, coop_door.cpp) */
 extern "C" void Coop_GatesDrop(s32 F);
 static void Coop_DoorsDropSlot(int slot);
+#if COOP_FIX_TPSYNC
+extern "C" void Coop_TpDrop(int slot); /* (coop_two.cpp) */
+#endif
 static void Coop_DoorsDrop(void) {
     Coop_GatesDrop(sNs.F);
     Coop_DoorsDropSlot(0);
@@ -9065,6 +9114,14 @@ static void Coop_DoorsDrop(void) {
 /* (slot 0: every other player's) */
 static void Coop_DoorsDropSlot(int slot) {
     dActor_c *a = 0;
+#if COOP_FIX_TPSYNC
+    {   /* (its warp request too; slot 0: everyone's) */
+        int s;
+        for (s = 0; s < COOP_MAX_PLAYERS; s++)
+            if (slot == 0 || s == slot)
+                Coop_TpDrop(s);
+    }
+#endif
     while ((a = dActor_c::FindWithActorID(353, a)) != 0) {
         daDoor_c *d = (daDoor_c *)a;
         if (d->pad_146[0] == 0 || (slot != 0 && Coop_DoorSlot(d) != slot))
@@ -11520,4 +11577,5 @@ static void Coop_LabTick(void) {
     l->tabB = (u32)gPlayerAnimFilesPart2;
     DC_FlushRange(l, sizeof(*l)); /* (the bench reads RAM) */
 }
+extern "C" void Coop_LabSolo(void) { Coop_LabTick(); }
 #endif

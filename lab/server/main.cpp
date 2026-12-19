@@ -496,6 +496,7 @@ static bool Inst_Boot(LabInst &in) {
         for (size_t k = 0; k < nm.size(); k++) name[k] = nm[k];
         memcpy(u.Nickname, name, nm.size() * 2);
         u.NameLength = (u8)nm.size();
+        if (const char *lg = getenv("LAB_LANG")) u.Settings = (u16)((u.Settings & ~7) | (atoi(lg) & 7)); // (0 JP 1 EN 2 FR 3 DE 4 IT 5 ES)
         u.UpdateChecksum();
     }
     args.Firmware = std::move(fw);

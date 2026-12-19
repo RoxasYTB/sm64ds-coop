@@ -26,6 +26,7 @@
 #include "coop.h"
 #include "daPly_c.h"
 #include "daStarGate_c.h"
+#include "daDoor_c.h"
 #include "dCamera_c.h"
 #include "SaveBlock.h"
 #include "math/Approach.h"
@@ -95,6 +96,9 @@ static int Coop_GateOpen(daStarGate_c *g, daPly_c *pl, s32 F) {
    console's view */
 static void Coop_GateSwing(daStarGate_c *g, daPly_c *pl, s32 F) {
     Vector3 v;
+#if COOP_FIX_DOORMSG
+    daDoor_c::FadeOutKuppaMsgBgm(); /* (our player's message music, when the gate left it for this: music only) */
+#endif
     if (ApproachLinear(g->mHorzSpeed, g->mTerminalVelocity, 0x8000) != 0) {
         if (g->mTerminalVelocity != 0) {
             if (g->mCloseDoorTimer == 0) {
@@ -121,7 +125,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     const daStarGateInfo *e;
     daPly_c *pl = 0, *q = gPlayers[1 + ((g->pad_115[0] >> 4) & 3)];
     s32 F = Coop_DoorFrame();
-    int aid, slot = 0, special, enough, mario;
+    int aid, slot = 0, special, enough, mario, busy;
     if (((gLevelClearScreenActive | gVsExitScreenActive) & 0xff) != 0)
         return 1; /* BeforeBehavior's own gate stops it */
     if (g->pad_115[0] != 0) {
@@ -141,8 +145,17 @@ extern "C" int Coop_GateStep(dActor_c *a) {
         }
         g->pad_115[0] = 0;
     }
-    if (F < 0 || g->mState != &daStarGate_c::ST_WAIT)
-        return 1; /* alone, or busy with our player: the retail gate */
+    if (F < 0)
+        return 1; /* alone: the retail gate */
+    /* busy with our player: the retail gate. Its message to our player
+       (ST_TALKING_TO_PLAYER, then ST_STAY_CLOSED till the message's music
+       fades) is this console's alone: elsewhere the gate waits, and serves
+       whoever comes (COOP_FIX_DOORMSG), so here too. Nothing for the other
+       one: the retail state for ours goes on (1). */
+    busy = g->mState != &daStarGate_c::ST_WAIT;
+    if (busy && !(COOP_FIX_DOORMSG && (g->mState == &daStarGate_c::ST_TALKING_TO_PLAYER ||
+                                       g->mState == &daStarGate_c::ST_STAY_CLOSED)))
+        return 1;
     for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
         int me = Coop_GetLocalAid();
         slot = aid == me ? 0 : aid < me ? aid + 1 : aid;
@@ -156,7 +169,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     if (aid == COOP_MAX_PLAYERS || slot == 0)
         return 1; /* nobody, or ours first: the retail gate (CalculateRelativePlayerPos again) */
     if (Coop_DoorHeld(slot))
-        return 2; /* its state here is not its owner's: no decision from it */
+        return busy ? 1 : 2; /* its state here is not its owner's: no decision from it */
     /* St_Wait_Main for the other player, from its console's view */
     e = &sStarGateInfos[g->param1];
     special = e->numStars == 0x50;
@@ -166,7 +179,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     if (!(gSaveBlock.file.flags1 & (0x8000u << e->saveFlag)) &&
         (!special || (g->mScale.z > 0 && (!enough || !mario)))) {
         if (!(mario && !special && enough))
-            return 2; /* its message: its console's */
+            return busy ? 1 : 2; /* its message: its console's */
         if (pl->TryTalkToDoor(1) != 0) {
             g->ChangeState(&daStarGate_c::ST_UNLOCKING, pl); /* (OpenBigDoor) */
             g->pad_115[0] = (u8)(2 | (slot - 1) << 4);
@@ -174,7 +187,8 @@ extern "C" int Coop_GateStep(dActor_c *a) {
             return 2;
         }
     }
-    Coop_GateOpen(g, pl, F);
+    if (!Coop_GateOpen(g, pl, F) && busy)
+        return 1;
     return 2;
 }
 /* The session ends: a gate opening for the other player (a puppet from now

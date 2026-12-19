@@ -91,7 +91,11 @@ pair with v1.3.2 or older, every console needs it.
 - Castle, upper floor: the objects that only cue the music no longer count
   in the consoles' state check, since each console's sound engine ends them
   at its own time (false divergences near the doors, also in v1.3.2).
+- Castle doors, star doors and teleporters in a group: a door showing one player its message (too few stars, no key, "only Mario") no longer ignores the other players on that console, so a star door's unlock now happens on every console instead of on one (an extra unlock star). Teleporters (Bob-omb Battlefield's warps) now move every player on the same frame on all consoles; before, another player's copy waited a few frames for its owner's position. A console joining while Hazy Maze Cave's rocks rolled no longer gets a fallen rock's data copied onto a live rock, which crashed it (4 players). Checked with the Coop Lab warp sweep on 2 and 4 consoles.
+- Shifting Sand Land, 4 players: a console joining near the Pokeys sometimes had a Pokey's body part removed to match the other consoles, but the Pokey still pointed at it, and leaving the level then crashed that console. The part now leaves its Pokey first, as when it is knocked off.
 
+- Coop Lab: the debug ROM's mailbox also runs in a game played alone, and
+  LAB_LANG sets the consoles' firmware language (2: French).
 - Coop Lab: the warp sweep's teleports now move a player at the same session
   frame on every console (the debug ROM's cmd 7), instead of on its own
   console only.
@@ -102,10 +106,14 @@ pair with v1.3.2 or older, every console needs it.
   Tried in the Coop Lab (2 and 4 consoles): a player falls off the fortress
   (into the void, or onto the ground below) during the fight, the other one
   beats the king and takes its star; the fallen player also coming back into
-  the level during the fight. No crash. More details asked on the issue.
+  the level during the fight, with Mario, Luigi, Wario and Yoshi in both
+  roles. No crash. More details asked on the issue.
 - **Sunshine Isles** ([#17](https://github.com/RoxasYTB/sm64ds-coop/issues/17)).
-  The white screen there is #2, fixed in v1.3.2. Checked again with 2 and 4
-  consoles, arriving together and one after the other: no crash.
+  The white screen there is #2, fixed in v1.3.2. Checked again through its
+  painting in the room next to Mario's painting (the game in French), alone
+  with each of the four characters and with 2 and 4 consoles, arriving
+  together and one after the other, the five silver stars taken (2
+  consoles), then back in: no crash.
 - From #15: the Big Boo fight (beaten as Yoshi, the dialogue stuck and no
   Luigi key) and moving platforms out of place after a player joins a level.
   Not reproduced yet.

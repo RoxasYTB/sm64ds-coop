@@ -299,3 +299,87 @@ void Coop_TpArrowsOff(daPly_c *p) {
     if (!Coop_TpOther(p))
         gShowTouchScreenArrows = 0;
 }
+
+/* ---- Every player's warp request, the same on every console ----
+   A teleport (daWarpkun_c) posts its destination with WarpPlayer(player,
+   n); the player's CheckWarpRequest takes it (IsPlayerWarping) and
+   St_Teleport_Main clears it (ClearPlayerWarp). Retail keeps it in the link
+   settings byte of this console's own player only: WarpPlayer and
+   ClearPlayerWarp do nothing for another one, and IsPlayerWarping reads the
+   other's byte, which the co-op's link never fills. So the other player's
+   copy here never teleported: it stood on the pad while its owner was
+   already at the other end, put there two truths later (a held state). Its
+   position at frame F was then not the same everywhere, nor the logic
+   culling's cameras built from it (Coop_ViewFrame): an object near either
+   place ran on one console only (Bob-omb Battlefield, its 4
+   pads: COOP 20 at each, part 2, a Bob-omb's position). In a session
+   (COOP_FIX_TPSYNC) each slot's request is kept here, posted and cleared
+   by whatever runs it, local player or copy, at the same frame on every
+   console. A write is seen from the next session frame on, whatever order
+   the actors run in (the pad posts it, the player reads it: their order in
+   the actor list is each console's). Retail's byte is still written for
+   our own player. Hooked at run time (Coop_ActorHooks). */
+#include "LinkSettings.h"
+#include "nitro/mi/memory.h"
+#if COOP_FIX_TPSYNC
+extern "C" s32 Coop_DoorFrame(void); /* sNs.F in a session, else -1 (coop_native.cpp) */
+extern "C" int Coop_NsHasSlot(int slot);
+static struct {
+    u8 cur, pend;
+    s32 pendF;
+} sTpW[COOP_MAX_PLAYERS];
+static s8 sTpOn; /* a session's requests are kept (0: none since its end) */
+/* the slot's request as seen at frame F (-1: not in a session) */
+static int Coop_TpSlot(int player, s32 F) {
+    if (F < 0) {
+        if (sTpOn) {
+            MI_CpuClear8(sTpW, sizeof(sTpW));
+            sTpOn = 0;
+        }
+        return -1;
+    }
+    sTpOn = 1;
+    if ((u32)player >= COOP_MAX_PLAYERS || !Coop_NsHasSlot(player))
+        return -1;
+    if (sTpW[player].pendF < F || sTpW[player].pendF > F + 1) /* (a write before F: seen now) */
+        sTpW[player].cur = sTpW[player].pend;
+    return player;
+}
+static void Coop_TpPut(int s, s32 F, u8 v) {
+    sTpW[s].pend = v;
+    sTpW[s].pendF = F;
+}
+extern "C" u8 Coop_TpIsWarping(int player) { /* IsPlayerWarping */
+    int s = Coop_TpSlot(player, Coop_DoorFrame());
+    if (s >= 0)
+        return sTpW[s].cur;
+    return (GetLinkByte(player, LINK_BYTE_PLAYER) & LINK_PLAYER_WARP_MASK) >> LINK_PLAYER_WARP_SHIFT;
+}
+extern "C" void Coop_TpWarp(int player, int destination) { /* WarpPlayer */
+    s32 F = Coop_DoorFrame();
+    int s = Coop_TpSlot(player, F), v;
+    if (s >= 0)
+        Coop_TpPut(s, F, (u8)(destination & 7));
+    if (player != GetLocalPlayerId())
+        return;
+    v = GetLinkByte(player, LINK_BYTE_PLAYER);
+    SetLinkByte(LINK_BYTE_PLAYER, (u8)((v & ~LINK_PLAYER_WARP_MASK) | (destination << LINK_PLAYER_WARP_SHIFT)));
+}
+extern "C" void Coop_TpClear(int player) { /* ClearPlayerWarp */
+    s32 F = Coop_DoorFrame();
+    int s = Coop_TpSlot(player, F), v;
+    if (s >= 0)
+        Coop_TpPut(s, F, 0);
+    if (player != GetLocalPlayerId())
+        return;
+    v = GetLinkByte(player, LINK_BYTE_PLAYER);
+    SetLinkByte(LINK_BYTE_PLAYER, (u8)(v & ~LINK_PLAYER_WARP_MASK));
+}
+/* a session ends or a slot's player leaves: nothing of it is kept */
+extern "C" void Coop_TpDrop(int slot) {
+    if ((u32)slot < COOP_MAX_PLAYERS) {
+        sTpW[slot].cur = sTpW[slot].pend = 0;
+        sTpW[slot].pendF = 0;
+    }
+}
+#endif

@@ -1692,6 +1692,9 @@ void Coop_CharDoors(CoopRuntime *rt) {
 #pragma thumb off
 #pragma thumb on
 static void Coop_TickBody(CoopRuntime *rt);
+#if COOP_DEBUG
+extern "C" void Coop_LabSolo(void);
+#endif
 /* DEBUG profile (log 14/15 every 256 game frames, ticks of 1.9 us; a 30 fps
    frame is 17476): game frame (gGlobalTimer step) mean and worst, frames over
    1.5x, Coop_Tick, Coop_SkipActor, Coop_CcSkip calls. */
@@ -1700,8 +1703,12 @@ void Coop_Tick(void) {
     CoopRuntime *rt = Coop_GetRt();
     CoopSync *sy;
     u16 t0, d;
-    if (rt == 0 || !rt->active)
+    if (rt == 0 || !rt->active) {
+#if COOP_DEBUG
+        Coop_LabSolo(); /* (the lab's mailbox in a game alone too) */
+#endif
         return;
+    }
     sy = &rt->sync;
 #if COOP_PROF
     t0 = (u16)OS_GetTickLo();

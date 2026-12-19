@@ -141,6 +141,42 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_SNDOBJ
 #define COOP_FIX_SNDOBJ 1
 #endif
+/* COOP_FIX_TPSYNC 1: every player's teleport request (WarpPlayer,
+   IsPlayerWarping, ClearPlayerWarp) is kept per slot in a session, so the
+   other player's copy teleports on its own at the owner's frame
+   (coop_two.cpp); 0: our player's only, as v1.3.2 (the copy follows its
+   truths late, a COOP 20 at every pad). */
+#ifndef COOP_FIX_TPSYNC
+#define COOP_FIX_TPSYNC 1
+#endif
+/* COOP_FIX_DOORMSG 1: a door or star gate that is showing our player its
+   message ("N stars", "only Mario", "no key") still lets the others' players
+   through as on their consoles, where it is waiting (coop_native.cpp
+   Coop_DoorStep, coop_door.cpp Coop_GateStep); 0: as v1.3.2 (it served our
+   player alone till the message's music faded: the others' unlock or
+   opening ran on their consoles only, a COOP 20 and an unlock star on one). */
+#ifndef COOP_FIX_DOORMSG
+#define COOP_FIX_DOORMSG 1
+#endif
+/* COOP_FIX_WXDEAD 1: the join transfer packs only objects still in the
+   actor list (coop_native.cpp Coop_WxFillData, Coop_WxFillLate): a rolling
+   rock that fell between two chunks keeps its heap block's 'UD' and its
+   number, and its destroyed image (its collider's vtable reset to dCc_c's)
+   went onto the live rock of its rank on the other consoles, whose next
+   collision pass called a pure virtual (L13 4P, a crash); 0: as v1.3.2. */
+#ifndef COOP_FIX_WXDEAD
+#define COOP_FIX_WXDEAD 1
+#endif
+/* COOP_FIX_SANBOKILL 1: a Pokey's body part the co-op removes (the join
+   transfer's gone rows, the gone-table share: coop_native.cpp Coop_SyncKill)
+   leaves its chain first, as retail's knock-offs do (UnlinkSegment): its
+   head's next pointer went on to its freed block, and the head's end
+   (OnPendingDestroy, the level left) poofed whatever lay there (Shifting
+   Sand Land 4P, warp sweep L4 #11: a crash on the consoles that had parts
+   to remove); 0: as v1.3.2. */
+#ifndef COOP_FIX_SANBOKILL
+#define COOP_FIX_SANBOKILL 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

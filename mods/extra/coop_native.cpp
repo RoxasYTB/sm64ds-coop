@@ -64,9 +64,15 @@ static int Coop_PlyHas(const dActor_c *a) {
     }
     return 0;
 }
+#if COOP_FIX_SANBOKILL
+static void Coop_SanboCut(dActor_c *a); /* (a Pokey's part out of its chain first) */
+#else
+#define Coop_SanboCut(a) ((void)0)
+#endif
 static void Coop_SyncKill(dActor_c *a) {
     int i;
     if (!Coop_PlyHas(a)) {
+        Coop_SanboCut(a);
         a->MarkForDestruction();
         return;
     }
@@ -88,6 +94,7 @@ static void Coop_KillStep(void) { /* (every frame: those let go now go) */
         if (x != 0 && x->uniqueID == sKillU[i] && !x->shouldBeKilled) {
             if (Coop_PlyHas(x))
                 continue;
+            Coop_SanboCut(x);
             x->MarkForDestruction();
         }
         sKillA[i] = 0;
@@ -2185,6 +2192,24 @@ static u32 Coop_WxSanboKey(const dActor_c *a) {
         return (u32)s->mDeathTableID << 8 | (u32)k;
     return 0xff000000u | (a->uniqueID & 0xffffffu);
 }
+#if COOP_FIX_SANBOKILL
+/* A body part removed here leaves its Pokey's chain as UnlinkSegment does
+   (retail's knock-offs: the part above points past it, the one below hangs
+   from the one above), only where the links still name it (a part already
+   knocked off kept its own two). Its own pointers stay: it may run a last
+   frame before it goes. */
+static void Coop_SanboCut(dActor_c *a) {
+    daSanbo_c *s = (daSanbo_c *)a, *p, *n;
+    if (a->actorID != 0xf1 || a->shouldBeKilled)
+        return;
+    p = s->mPrevSegment;
+    n = s->mNextSegment;
+    if (p != 0 && p->mNextSegment == s)
+        p->mNextSegment = n;
+    if (n != 0 && n->mPrevSegment == s)
+        n->mPrevSegment = p;
+}
+#endif
 /* the part (or head) it hangs from, alive, else 0 */
 static const dActor_c *Coop_WxSanboPrev(const dActor_c *a) {
     const daSanbo_c *p = ((const daSanbo_c *)a)->mPrevSegment;

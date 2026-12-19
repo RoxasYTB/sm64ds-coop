@@ -167,6 +167,16 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_WXDEAD
 #define COOP_FIX_WXDEAD 1
 #endif
+/* COOP_FIX_SANBOKILL 1: a Pokey's body part the co-op removes (the join
+   transfer's gone rows, the gone-table share: coop_native.cpp Coop_SyncKill)
+   leaves its chain first, as retail's knock-offs do (UnlinkSegment): its
+   head's next pointer went on to its freed block, and the head's end
+   (OnPendingDestroy, the level left) poofed whatever lay there (Shifting
+   Sand Land 4P, warp sweep L4 #11: a crash on the consoles that had parts
+   to remove); 0: as v1.3.2. */
+#ifndef COOP_FIX_SANBOKILL
+#define COOP_FIX_SANBOKILL 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

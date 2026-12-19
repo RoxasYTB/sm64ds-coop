@@ -10259,6 +10259,24 @@ static void Coop_CapEnemyHook(void) {
 }
 /* An arm9 function sent elsewhere for good: ldr pc, [pc, #-4] and the
    address. With `tramp`, its first two words (no pc-relative ones) go there
+#if COOP_FIX_EATNOCTL
+/* (issue #19) daPly_c::TrySwallowPlayer: no swallowing (and no cap taken)
+   of a player out of its own control: in a key's or a star's dance, a
+   message, a door (a key door's unlock: St_NoControl), a warp, a cannon,
+   a death. Swallowed in the key's dance,
+   its camera and freeze never ended: both players stuck for good. The same
+   on every console (the player's state, the lockstep's). */
+extern daPly_c::State St_NoControl, St_Talk, St_LevelEnter, St_Teleport, St_Cannon;
+extern daPly_c::State St_DeadHit, St_DeadPit, St_Respawn;
+extern "C" int Coop_EatRefused(daPly_c *o) {
+    u32 st = (u32)o->mState;
+    if (!Coop_IsActive())
+        return 0;
+    return st == (u32)&St_NoControl || st == (u32)&St_Talk || st == (u32)&St_LevelEnter ||
+           st == (u32)&St_Teleport || st == (u32)&St_Cannon || st == (u32)&St_DeadHit || st == (u32)&St_DeadPit ||
+           st == (u32)&St_Respawn;
+}
+#endif
    first, then a jump back past them: the retail body, callable. */
 static void Coop_Hook(void *fn, void *to, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;

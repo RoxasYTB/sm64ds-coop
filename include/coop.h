@@ -177,6 +177,14 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_SANBOKILL
 #define COOP_FIX_SANBOKILL 1
 #endif
+/* COOP_FIX_EATNOCTL 1: a Yoshi's tongue does not swallow a player that is
+   in a cutscene or out of its own control (a key or star dance, a message,
+   a door, a warp, a cannon, a death: coop_native.cpp Coop_EatRefused).
+   Swallowed in the key's dance, the dance's camera and freeze never ended
+   and both players stayed stuck (issue #19); 0: as v1.3.2. */
+#ifndef COOP_FIX_EATNOCTL
+#define COOP_FIX_EATNOCTL 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

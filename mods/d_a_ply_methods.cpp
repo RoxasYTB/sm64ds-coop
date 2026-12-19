@@ -69,6 +69,11 @@ int Coop_InputSlot(daPly_c *p, int active);
 int Coop_PlyBounce(daPly_c *other);
 void Coop_PlyNoteDust(daPly_c *p);
 void Coop_PlyFwd(daPly_c *target, int ev);
+#if COOP_FIX_EATNOCTL
+extern "C" int Coop_EatRefused(daPly_c *o); /* sm64ds-coop: coop_native.cpp (issue #19) */
+#else
+#define Coop_EatRefused(o) 0
+#endif
 void Coop_StarExitLevel(void); /* ExitLevel, unless the other's star dance in a session */
 void Coop_KillPlayer(void);     /* KillPlayer, unless the other player's death in a session */
 void Coop_HitDeathPlane(int);   /* HitDeathPlane, same */
@@ -13573,7 +13578,7 @@ int daPly_c::TrySwallowPlayer(daPly_c *other) {
     int b;
     int y;
     dActor_c *sp;
-    if (other->IsVulnerable() == 0 || HasObjInMouth(other))
+    if (other->IsVulnerable() == 0 || HasObjInMouth(other) || Coop_EatRefused(other)) /* sm64ds-coop: #19 */
         return 0;
     b = (other->mCharacter != other->param1);
     if (b != 0) {

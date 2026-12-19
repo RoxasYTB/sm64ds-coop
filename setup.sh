@@ -11,7 +11,7 @@
 # --build: a build/ to start from (the decomp objects; rombuild --full needs the policy fix).
 set -euo pipefail
 
-PIN=a67d82518f56bf3b03a374f808ddb81ff082cac5
+PIN=2ebebfb0f7f800727ac3b8307a04d208c20364f8
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM="" MW="" BIN="" BLD="" READABLE=""
 while [[ $# -gt 0 ]]; do

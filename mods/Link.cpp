@@ -183,7 +183,7 @@ s32 gDownloadPlayStopRequest;
 /* The WMParentParam Wireless_SetParentParameter hands to WM_SetParentParameter. */
 WMParentParam *gWirelessParentParam;
 
-void *data_020a0f48;
+void *gLinkUnusedBuffer;
 void *gWmSystemBuffer;
 s32 gDownloadPlayParentStep;
 WMBssDesc *gParentBssDesc;
@@ -192,14 +192,14 @@ int gWirelessTargetMode;
 void *gMpSendBuffer;
 unsigned int gMpRecvBufferSize;
 void *gMpRecvBuffer;
-s32 data_020a0f6c;
+s32 gDownloadPlayUnusedStep;
 int gDownloadPlayWaitReleased;
 WMDataSharingInfo *gDataSharingInfo;
-s32 data_020a0f78;
+s32 gDownloadPlayAllBootable;
 void *gMbSegmentBuffer;
 WMDataSet *gDataSharingSet;
 int gWfsInitialized;
-int data_020a0f88;
+int gWfsUnusedFlag;
 int gWfsWakeupCardCounter;
 ChannelMeasureCallback gChannelMeasureCallback;
 int gWirelessStatus;

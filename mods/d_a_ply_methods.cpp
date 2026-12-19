@@ -186,7 +186,7 @@ extern unsigned char gNumPlayers;
 extern u8 gLocalPlayerId;
 extern u8 gCarriedYoshiEggParams;
 extern u8 gCurrentEntranceId;
-extern unsigned char data_0209f28c;
+extern unsigned char gCameraZoomUnusedFlag;
 extern unsigned char gNewStarCollected;
 extern ControllerInput gControllerInputs[];
 extern u8 gControllerInputsCnt[];
@@ -764,14 +764,7 @@ u32 sStuckInGroundWaitAnims[3] = {PLAYER_ANIM_SDROP_LEG_WAIT, PLAYER_ANIM_SDROP_
 u32 sStuckInGroundEndAnims[3] = {PLAYER_ANIM_SDROP_LEG_END, PLAYER_ANIM_SDROP_HEAD_END, PLAYER_ANIM_SDROP_HIP_END};
 }
 
-/* The SCENE (archive 3) and SYSTEM (archive 2) sounds this file plays, named
-   after the sound archive's symbol block. */
-enum PlayerSceneSoundId {
-    NCS_SE_SCL_BLOWUP_WIND = 0x90, /* archive 3 */
-    NCS_SE_SCT_1UP = 0x6e, /* archive 3 */
-    NCS_SE_SCT_BIGBUBBLE = 0x0b, /* archive 3 */
-    NCS_SE_SYS_ALARM_LV = 0x27  /* archive 2 */
-};
+/* The SCENE and SYSTEM sounds this file plays: sound_data.h (through daPly_c.h). */
 
 static inline int IsHoldingObject(daPly_c *player) {
     return player->mHeldObj != 0;
@@ -890,7 +883,7 @@ extern "C" void KillPlayer(void);
 extern void LoadKeyModels(int idx);
 extern void LoadSilverStarAndNumber(void);
 extern "C" {
-extern int Math_Function_0203b14c(void *, int a, int b, int c, int d);
+extern int ApproachAsymptoticMinStep(void *, int a, int b, int c, int d);
 }
 
 extern "C" int SublevelToLevel(int);
@@ -2133,7 +2126,7 @@ void daPly_c::SetRealCharacter(unsigned int chr_) {
     mModels.mBodyModels[m1]->Copy(*mModels.mBodyModels[m2],
                                   (char *)gPlayerAnimFiles[mCharFileBase + chr]->filePtr, 0);
     m1 = this->GetBodyModelID(chr, 0);
-    mModels.mBodyModels[m1]->Func_020162C4((BCA_File *)gPlayerAnimFiles[chr + 0xc4]->filePtr, 0,
+    mModels.mBodyModels[m1]->SetOtherAnim((BCA_File *)gPlayerAnimFiles[chr + 0xc4]->filePtr, 0,
                                            0x1000, 0);
 }
 
@@ -2276,7 +2269,7 @@ void daPly_c::UpdateCharacterChange() {
                 Player_RestoreTexImageParams(mModels.mHeadModels[h2], mModels.mHeadTexParams[h2]);
             }
             mm = this->param1;
-            mModels.mBodyModels[this->GetBodyModelID((u8)mm, 0)]->Func_020162C4(
+            mModels.mBodyModels[this->GetBodyModelID((u8)mm, 0)]->SetOtherAnim(
                 (BCA_File *)gPlayerAnimFilesPart2[mm]->filePtr, 0, 0x1000, 0);
             gPlayerAnimFiles[mCharFileBase + mPrevCharacter]->Release();
             mLoadedResourceFlags &= ~0x40;
@@ -7283,7 +7276,7 @@ int daPly_c::UpdateBooCageRise() {
     int mid;
     ApproachLinear(this->mPos.x, this->mStateTarget.x, 0x8000);
     ApproachLinear(this->mPos.z, this->mStateTarget.z, 0x8000);
-    if (Math_Function_0203b14c(&mPos.y, (this->mGroundY) + 0x190000, 0x200, 0x64000, 0x10000) ==
+    if (ApproachAsymptoticMinStep(&mPos.y, (this->mGroundY) + 0x190000, 0x200, 0x64000, 0x10000) ==
         0) {
         this->mStateStep = PLAYER_NOCTRL_STEP_BOO_CAGE_SHRINK;
         this->SetAnim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
@@ -8266,7 +8259,7 @@ int daPly_c::St_CameraZoom_Init() {
     cam->ZoomIn(pid);
     cam->SetCameraZoomState(mPlayerNo);
     this->SetAnim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-    data_0209f28c = 0;
+    gCameraZoomUnusedFlag = 0;
     return 1;
 }
 
@@ -13916,7 +13909,7 @@ int daPly_c::St_YoshiPower_Main() {
                             f2 = 0;
                         if (f2 != 0)
                             mStateTimer = 12;
-                        unk_6ee = 1;
+                        mUnusedYoshiPowerFlag = 1;
                         break;
                     }
                 }
@@ -14100,7 +14093,7 @@ int daPly_c::St_YoshiPower_Main() {
 
 int daPly_c::St_YoshiPower_Init() {
     mStateFlags |= 0x200;
-    unk_6ee = 0;
+    mUnusedYoshiPowerFlag = 0;
     mEggParams = 0;
     if (mFireTimer != 0) {
         mFireBreaths = 2;
@@ -15581,7 +15574,7 @@ int daPly_c::StartHolding(dActor_c *actor) {
             int model_idx = GetBodyModelID(player_var & 0xff, 0);
             dExtAnm2Model_c *model = mModels.mBodyModels[model_idx];
             BCA_File *j = (BCA_File *)gPlayerAnimFiles[offset + player_var]->filePtr;
-            model->Func_020162C4(j, 0, 0x1000, 0);
+            model->SetOtherAnim(j, 0, 0x1000, 0);
         }
     }
     return 1;
@@ -18955,7 +18948,7 @@ int daPly_c::St_Jump_Init() {
 
     mStateStep = 0;
     mStateArg = 0;
-    unk_6cc = 0;
+    mUnusedJumpWord = 0;
     PlayJumpSound(mJumpComboStage);
 
     mHorzSpeed = FX_MUL(mHorzSpeed, 0xccc);
@@ -20622,7 +20615,7 @@ void daPly_c::LoadModelsAndAnims() {
     do {
         mModels.mBodyModels[i] = new dExtAnm2Model_c;
         mModels.mBodyModels[i]->SetFile(dExtSimpleModel_c::LoadFile(*sBodyModelFiles[i]), 1, 1);
-        mModels.mBodyModels[i]->Func_020162C4((BCA_File *)gPlayerAnimFiles[i + 0xC4]->filePtr, 0,
+        mModels.mBodyModels[i]->SetOtherAnim((BCA_File *)gPlayerAnimFiles[i + 0xC4]->filePtr, 0,
                                               0x1000, 0);
         mModels.mBodyTexParams[i] = Player_SaveTexImageParams(mModels.mBodyModels[i]);
         i++;
@@ -20669,7 +20662,7 @@ void daPly_c::LoadModelsAndAnims() {
             mModels.mBodyModels[4] = new dExtAnm2Model_c;
             mModels.mBodyModels[4]->SetFile(dExtSimpleModel_c::LoadFile(gWarioMetalModelFile), 1,
                                             -1);
-            mModels.mBodyModels[4]->Func_020162C4((BCA_File *)gPlayerAnimFiles[0xC6]->filePtr, 0,
+            mModels.mBodyModels[4]->SetOtherAnim((BCA_File *)gPlayerAnimFiles[0xC6]->filePtr, 0,
                                                   0x1000, 0);
             mModels.mAnmModel1.SetFile(dExtSimpleModel_c::LoadFile(gBMarioAllModelFile), 1, 1);
             mModels.mAnmModel1.SetAnim((BCA_File *)gBMarioStartAnimationFile.filePtr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);

@@ -942,12 +942,12 @@ int dMap_c::InitResources() {
     mArrowMatrixB = 0;
     mArrowMatrixC = 0;
     mArrowMatrixD = 0x1000;
-    mUnk1ec = 0;
+    mUnusedMapWord = 0;
     mArrowScale = 0x1000;
-    mUnk90 = 0;
-    mUnk94 = 0;
-    mUnk98 = 0;
-    mUnk9c = 0;
+    mUnusedWord0 = 0;
+    mUnusedWord1 = 0;
+    mUnusedWord2 = 0;
+    mUnusedWord3 = 0;
 
     mScale = GetLevelMinimapScale();
     mScale = ((mMapWidth) << 12) / (mScale) / 10;

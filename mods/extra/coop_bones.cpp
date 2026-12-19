@@ -28,8 +28,8 @@
 #include "nitro/fx/fx_trig.h"
 #include "nitro/os/cache.h"
 
-extern "C" const u8 data_02099f80[3]; /* the track interpolator's spacing table (1 << shift) */
-extern "C" const u8 data_02099f84[3]; /* the angle interpolator's */
+extern "C" const u8 sBcaTrackKeyStride[3]; /* the track interpolator's spacing table (1 << shift) */
+extern "C" const u8 sBcaAngleKeyStride[3]; /* the angle interpolator's */
 extern "C" void Matrix4x3_FromScaleRotationTranslation(Matrix4x3 *out, int sa, int sb, int sc, u16 ax, u16 ay, u16 az, int tx, int ty,
                               int tz); /* Matrix4x3_FromScaleRotationTranslation */
 
@@ -77,7 +77,7 @@ static inline int Coop_BcaTrack(int v, int idx, int shift, int flag, const int *
     hi = tbl[t + 1];
     rem = idx - (t << shift);
     if (rem != 0)
-        return (lo * (data_02099f80[shift] - rem) + hi * rem) >> shift;
+        return (lo * (sBcaTrackKeyStride[shift] - rem) + hi * rem) >> shift;
     return lo;
 }
 /* BCA_InterpolateAngle (BCA_InterpolateAngle), as it is */
@@ -95,7 +95,7 @@ static inline unsigned short Coop_BcaAngle(int a0, int a1, int shift, int a3, co
     lo = tbl[i];
     hi = tbl[i + 1];
     sfrac = (short)(a1 - (i << shift));
-    srange = (short)(data_02099f84[shift] - sfrac);
+    srange = (short)(sBcaAngleKeyStride[shift] - sfrac);
     if (sfrac == 0)
         return (unsigned short)lo;
     d = lo - hi;

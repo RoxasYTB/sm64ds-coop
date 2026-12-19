@@ -285,8 +285,8 @@ int dMeter_c::InitResources() {
             Coop_FixLifeIconHeads();
     }
 
-    mUnk62 = 0;
-    mUnk64 = 0xB4;
+    mUnusedVsCount = 0;
+    mUnusedVsTickTimer = 0xB4;
     mVsTimerY = 0xA;
     if (IsVsMode()) {
         if (gCurrentSublevel == 0x33)
@@ -324,7 +324,7 @@ int dMeter_c::InitResources() {
     gMeterShownHealth = gPlayers[gLocalPlayerId]->GetHealth();
     if (gMeterShownHealth == 8) {
         mHealthMeterY = -0x18;
-        mUnk72 = 0;
+        mUnusedHealthFlag = 0;
         mHealthMeterState = 0;
     } else {
         mHealthMeterY = 0x18;

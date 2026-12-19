@@ -32,6 +32,9 @@ How a register row is replayed (the same rules as the decomp's tools/readable/re
     every old name goes straight to its final one, in one pass (no rename is applied
     twice);
   * a type or member: the word, and the length-prefixed component of mangled names;
+  * a member registered with its class (daPly_c::unk_6ee): the bare member, only in a
+    file that defines methods of that class (the same placeholder is in several classes,
+    each renamed its own way; a file defining two that disagree keeps it);
   * a move: the path (any extension of the same stem: .c, .cpp, .o), and the bare file
     name or object name (func_0204547c.o) when it names only that file.
 The decomp's own symbols.txt is the check: every final name must be the name the
@@ -179,6 +182,15 @@ class Registers:
                     sys.exit(f"!! {lo} renamed two ways: {self.words[lo]} and {ln}")
                 self.words[lo] = ln
         self.type_words = {o: n for o, n in self.types.items() if o != n}
+        # members registered with their class (Class::unk_6ee): the same placeholder can be
+        # in several classes, each renamed its own way, so the bare member is renamed only
+        # in a file that defines methods of that class (and of no other class renaming it
+        # another way)
+        self.scoped = collections.defaultdict(dict)
+        for o, n in self.type_words.items():
+            if "::" in o and "::" not in n:
+                cls, mem = o.rsplit("::", 1)
+                self.scoped[cls.replace("__", "::")][mem] = n
         # file stems: a bare file/object name maps when its stem names one moved file
         stems = collections.defaultdict(set)
         for old, new in self.moves.items():
@@ -213,6 +225,7 @@ class Registers:
         hits = collections.Counter()
         text = self._rewrite_paths(text, hits)
         words = dict(self.type_words)
+        words.update(self._scoped_words(text))
         words.update(self.words)
 
         def token(m):
@@ -238,6 +251,18 @@ class Registers:
             return w
 
         return WORD.sub(token, text), hits
+
+    def _scoped_words(self, text):
+        """{member: new} of the classes whose methods text defines (one way only)."""
+        out, bad = {}, set()
+        for cls, mems in self.scoped.items():
+            if not re.search(r"(?m)^[^\n;]*\b" + re.escape(cls) + r"::~?[A-Za-z_]\w*\s*\(", text):
+                continue
+            for m, n in mems.items():
+                if out.get(m, n) != n:
+                    bad.add(m)
+                out[m] = n
+        return {m: n for m, n in out.items() if m not in bad}
 
     def _rewrite_paths(self, text, hits):
         if not self.paths and not self.stems:
@@ -266,9 +291,10 @@ class Registers:
     def leftovers(self, text):
         """Old names (symbols, members, files) still spelled in text."""
         left = collections.Counter()
+        scoped = self._scoped_words(text)
         for m in WORD.finditer(text):
             w = m.group(0)
-            if w in self.words or w in self.symbols:
+            if w in self.words or w in self.symbols or w in scoped:
                 left[w] += 1
         return left
 

@@ -770,6 +770,38 @@ extern "C" int Coop_MyLobbyChar(void) {
     return Coop_SavedCharOf(f, rt->localAid);
 }
 
+/* The lobby's figures (slot 0 the host, 1 the guest): their characters in the
+   host's file, -1 while the guest has not got it yet. A guest joining a game
+   already running (issue #21): a host in a stage sends no file (its fx there
+   is its player's collisions and events), and their random bits gave the
+   host's figure a character it may not have (Mario on a new file). There a
+   console in a stage shows the character it plays (its state's), ours the
+   blank file's Yoshi it starts with (Coop_GuestFile), and one not in yet
+   stays unknown (the lobby's Yoshi). */
+extern "C" int Coop_LobbyChar(int slot) {
+    const CoopRuntime *rt = COOP_RT;
+    const u8 *f;
+    if (rt == 0)
+        return -1;
+    if (rt->isHost)
+        f = (const u8 *)&gSaveBlock.file;
+    else if (rt->peers[0].magic != 0)
+        f = (const u8 *)&rt->peers[0].fx;
+    else
+        return -1;
+    slot = Coop_SeatAid(slot); /* (the seats in aid order) */
+    if (slot < 0)
+        return -1;
+    if (!rt->isHost && (rt->peers[0].flags & COOP_FLAG_IN_STAGE)) {
+        if (slot == rt->localAid)
+            return 3;
+        if (rt->peers[slot].magic != 0 && (rt->peers[slot].flags & COOP_FLAG_IN_STAGE))
+            return rt->peers[slot].character & 3;
+        return -1;
+    }
+    return Coop_SavedCharOf(f, slot);
+}
+
 /* ---- the link taken down for good (issue #8, log 255) ----
    Coop_Stop (mods/Link.cpp, its body here) called WM_End, which only
    works from IDLE: from MP (parent or child) it failed and the radio stayed

@@ -3006,26 +3006,7 @@ void Coop_SyncWorld(CoopFx *fx) {
 /* Coop_SaveSync: mods/extra/coop_native.cpp (the mirror save waits for a
    moment with no lockstep frame to hold) */
 
-#pragma thumb on
-/* The lobby's figures (slot 0 the host, 1 the guest): their characters in the
-   host's file, -1 while the guest has not got it yet. */
-extern "C" int Coop_LobbyChar(int slot) {
-    CoopRuntime *rt = Coop_GetRt();
-    const u8 *f;
-    if (rt == 0)
-        return -1;
-    if (rt->isHost)
-        f = (const u8 *)&gSaveBlock.file;
-    else if (rt->peers[0].magic != 0)
-        f = (const u8 *)&rt->peers[0].fx;
-    else
-        return -1;
-    slot = Coop_SeatAid(slot); /* (the seats in aid order) */
-    if (slot < 0)
-        return -1;
-    return Coop_SavedCharOf(f, slot);
-}
-#pragma thumb off
+/* Coop_LobbyChar: mods/extra/coop_four.cpp (issue #21) */
 
 #if COOP_THUMB_RUNTIME
 /* Thumb runtime helper: mwccarm Thumb code calls it, the ARM-only retail never did. */

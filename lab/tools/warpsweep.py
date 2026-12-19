@@ -15,13 +15,15 @@ Lab artifacts to know: the lab's place (cmd 2) moves a player on its own
 console only (a COOP 20 when done inside a session: the copies elsewhere
 follow a truth later, a door or a room's objects ran apart meanwhile), so a
 mover in a session goes by cmd 7 (every console of it, the same session
-frame; --sync 0: cmd 2 as before); and a locked key door
-next to a stairs exit (castle 1F/2F) sends the mover through the exit.
+frame; --sync 0: cmd 2 as before).
 
 Each warp: everyone back to LEVEL (the lab's direct warp, the reset), the
 session formed, then the movers one by one (order host: console 0 first, then
 the others; guest: the last console first, the host last), each waiting for its
 level or area to change (or 12 s), then all together in the destination.
+A door that only shows its message (no key, too few stars: the box holds the
+mover) is 'locked' for that mover: the others still go, and the result line
+says P<n>>locked.
 """
 import json, math, sys, time, urllib.request, argparse
 
@@ -193,20 +195,45 @@ def act_on(i, w, I):
         return
     x, y, z = w['x'], w['y'], w['z']
     if k in (ROOM, DOOR, GATE):
-        # in front of the door, facing it, then walk in; the other side when nothing happened
+        # in front of the door, facing it, then walk in; the other side when nothing happened.
+        # A player that did not take a step was held by the door's message box (locked: a key
+        # door without its key, a star door short of stars, a character door): the box closed
+        # (B), the same side once more with a short walk (an unlock's box: the door opens now);
+        # still shut, the door is locked for this player: 'locked', no other side and no retry
+        # (a walk at a shut door slid the mover into the stairs exit next to it, castle 1F/2F,
+        # or met the door's message music still fading: the players apart, an artefact). Known
+        # artefact left: the basement key doors at the foot of the 1F stairs (L2 #11/#12, L4 #1/#2)
+        # have no floor on one side; a mover put there first is out of bounds, lost a life later
+        # (the castle grounds): apart, no divergence
         lv0, ar0 = I[i].get('level'), I[i].get('area')
         a = w['ay'] * math.pi / 32768
         dx, dz = math.sin(a), math.cos(a)
+
+        def gone(J):
+            return J and (J[i].get('level') != lv0 or J[i].get('area') != ar0 or J[i]['pl'][0]['on'] == 0)
+
         for side in ((1, -1) if i % 2 == 0 else (-1, 1)):
             px, pz = x + dx * 90 * side, z + dz * 90 * side
             ang = int(math.atan2(-dx * side, -dz * side) * 32768 / math.pi)
-            place(i, px, y + 5, pz, ang)
-            time.sleep(0.3)
-            press(i, 'UP', 50)
-            time.sleep(2.5)
-            J = state()
-            if J and (J[i].get('level') != lv0 or J[i].get('area') != ar0 or J[i]['pl'][0]['on'] == 0):
-                break
+            held = False
+            for walk in (50, 15):
+                place(i, px, y + 5, pz, ang)
+                time.sleep(0.3)
+                J0 = state()
+                press(i, 'UP', walk)
+                time.sleep(2.5)
+                J = state()
+                if gone(J):
+                    return
+                p0, p1 = J0[i]['pl'][0], J[i]['pl'][0]
+                if abs(p1['x'] - p0['x']) + abs(p1['z'] - p0['z']) > 2:
+                    break  # it walked and nothing happened: the other side
+                held = True
+                press(i, 'B', 4, 20)
+                press(i, 'B', 4, 20)
+                time.sleep(1.5)
+            if held:
+                return 'locked'
         return
     if k == STAR:
         place(i, x, y - 40, z)
@@ -234,7 +261,9 @@ def run_one(L, w, order):
     for i in movers:
         I = state()
         lv0, ar0 = I[i].get('level'), I[i].get('area')
-        act_on(i, w, I)
+        if act_on(i, w, I) == 'locked':
+            went.append('P%d>locked' % (i + 1))
+            continue
         t0, dest, again = time.time(), None, 1
         while time.time() - t0 < 12:
             J = state()
@@ -279,6 +308,8 @@ def run_one(L, w, order):
         for x in I:
             if x['pl'][0]['on'] == 0 and time.time() - t0 > 3:
                 press(x['i'], 'A', 4)
+            elif x['pl'][0]['on'] and x.get('phase') != 1 and time.time() - t0 > 8 and int(time.time() - t0) % 3 == 0:
+                press(x['i'], 'B', 4)  # a sign read at arrival (the A presses above): its box holds the session
         lv = {x.get('level') for x in I}
         if len(lv) == 1 and together(I, lv.pop()):
             res = 'together'
@@ -287,6 +318,15 @@ def run_one(L, w, order):
     # a few seconds together: the first divergence shows by then
     time.sleep(4)
     I = state()
+    lk = [k for k, g in enumerate(went) if g.endswith('>locked')]
+    if res == 'apart' and lk:
+        # a door locked for some movers (their message only): they stay, the others went, as in
+        # the game; right when the locked ones are all still here and the others all in one place
+        mv = [movers[k] for k in range(len(went)) if k not in lk]
+        here = {I[movers[k]].get('level') for k in lk}
+        there = {I[i].get('level') for i in mv}
+        if here == {L} and len(there) <= 1:
+            res = 'split:locked'
     div = []
     for i in range(A.n):
         for s in coop_lines(i):

@@ -12,7 +12,14 @@ for L in "$@"; do
 import json,sys; I=json.load(sys.stdin)['inst']
 c=[x['i'] for x in I if x.get('crash')]
 print('CRASH' if c else ('OK' if all(x.get('level')==$L and x.get('phase')==1 and x.get('nm')==$N-1 for x in I) else 'wait'))" 2>/dev/null)
-    case "$st" in OK|CRASH) break;; esac; sleep 2
+    case "$st" in OK|CRASH) break;; esac
+    # a console still out of the session after 10 s: A, for a message box the warp's own A
+    # opened on a sign by the entrance (no meeting while one reads, CanMeetWhy 8)
+    [ $((SECONDS-t0)) -ge 10 ] && for i in $(curl -s -m 4 "$H/api/state" | python3 -c "
+import json,sys; I=json.load(sys.stdin)['inst']
+print(' '.join(str(x['i']) for x in I if x.get('level')==$L and (x.get('phase')!=1 or x.get('nm')!=$N-1)))" 2>/dev/null); do
+      curl -s -d '' -m 3 -XPOST "$H/api/press?i=$i&keys=A&frames=4" >/dev/null; done
+    sleep 2
   done
   sleep 3
   curl -s -m 4 $H/api/ds > $SP/dsw_arr$P.json

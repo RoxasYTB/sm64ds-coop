@@ -8,10 +8,17 @@ pair with v1.3.2 or older, every console needs it.
 
 - 3-4 players: about 1.5 more fps standing in a busy level (Hazy Maze Cave, 4 players: 27.6 to 29.2 fps, measured in the lab in DS-time from one saved state). Objects far from every player now rest a little nearer at 3-4 players, and also at 2 players; coins and room flags read the players' positions once per frame; the nearest player is found on squared distances, with one square root at the end instead of one per player; an object's random seed is made only once it is sure to run this frame.
 - Drawing: shorter display-list setup for every model (about 1 % of a frame at 2 and 4 players).
+- Fewer detours in the session code: the collision list is built without moving the players' entries every frame, our hooks into the game jump straight to their code, and the particle, object-event and collision wrappers left from the old network mode are gone (a few tenths of a percent of a frame, Hazy Maze Cave, 4 players).
 - Every speed-up keeps the consoles in step: the lab's same-state test compares the world fingerprint with each one on and off, with 0 difference.
 
 ## Fixed
 
+- **Softlock when a Yoshi swallows a player in an animation**
+  ([#19](https://github.com/RoxasYTB/sm64ds-coop/issues/19)). Another
+  player's Yoshi could swallow a player collecting a key or a star, reading
+  a message, entering the level, in a cannon or dying: the swallowed player
+  stayed frozen and the Yoshi stuck with its tongue out. A player in one of
+  these moments can no longer be swallowed.
 - **A guest's console overwrote its own save files with the host's**
   ([#10](https://github.com/RoxasYTB/sm64ds-coop/issues/10)). A guest plays on
   the host's file, but every save on the guest (the pause menu's Save, a star,
@@ -99,6 +106,10 @@ pair with v1.3.2 or older, every console needs it.
 - Coop Lab: the warp sweep's teleports now move a player at the same session
   frame on every console (the debug ROM's cmd 7), instead of on its own
   console only.
+- Coop Lab: a teleport asked by the warp sweep (cmd 7) is dropped when the
+  level changes, and accepted only in a running session: one left pending
+  moved a player in the next level on one console (a false divergence in
+  the 4-player sweep, Shifting Sand Land).
 
 ## Not reproduced
 

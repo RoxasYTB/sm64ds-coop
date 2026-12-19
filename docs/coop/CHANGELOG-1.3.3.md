@@ -91,6 +91,7 @@ pair with v1.3.2 or older, every console needs it.
 - Castle, upper floor: the objects that only cue the music no longer count
   in the consoles' state check, since each console's sound engine ends them
   at its own time (false divergences near the doors, also in v1.3.2).
+- Castle doors, star doors and teleporters in a group: a door showing one player its message (too few stars, no key, "only Mario") no longer ignores the other players on that console, so a star door's unlock now happens on every console instead of on one (an extra unlock star). Teleporters (Bob-omb Battlefield's warps) now move every player on the same frame on all consoles; before, another player's copy waited a few frames for its owner's position. A console joining while Hazy Maze Cave's rocks rolled no longer gets a fallen rock's data copied onto a live rock, which crashed it (4 players). Checked with the Coop Lab warp sweep on 2 and 4 consoles.
 
 - Coop Lab: the debug ROM's mailbox also runs in a game played alone, and
   LAB_LANG sets the consoles' firmware language (2: French).

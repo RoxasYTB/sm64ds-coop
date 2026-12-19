@@ -1290,6 +1290,18 @@ extern "C" void Coop_FastTick(void); /* coop_fast.cpp: faster retail hot spots *
 extern "C" void Coop_MemoTick(void); /* coop_memo.cpp: results kept between frames */
 extern "C" void Coop_DrawTick(void); /* coop_draw.cpp: the draw path's hooks */
 extern "C" void Coop_BonesTick(void); /* coop_bones.cpp: the bone-tree walks */
+#if COOP_FIX_TPSYNC
+/* every player's warp request kept in a session (coop_two.cpp): LinkSettings' three */
+extern "C" u8 IsPlayerWarping(int);
+extern "C" void WarpPlayer(int, int);
+extern "C" void ClearPlayerWarp(int);
+extern "C" u8 Coop_TpIsWarping(int player);
+extern "C" void Coop_TpWarp(int player, int destination);
+extern "C" void Coop_TpClear(int player);
+static const u32 sAcWTpIs[] = {0xe92d4000u, 0xe24dd004u};
+static const u32 sAcWTpWarp[] = {0xe92d4030u, 0xe24dd004u};
+static const u32 sAcWTpClr[] = {0xe92d4010u, 0xe1a04000u};
+#endif
 extern "C" void Coop_ActorHooks(void) {
     Coop_AnimTick();
     Coop_AiTick();
@@ -1310,6 +1322,11 @@ extern "C" void Coop_ActorHooks(void) {
     COOP_AC_HOOK(_ZN12daBombking_c12UpdateShadowEv, Coop_KingShadow, sAcWKing);
     COOP_AC_HOOK(_ZN11daPicGate_c12RippleHeightEi, Coop_PgRipple, sAcWPgRip);
     COOP_AC_HOOK(_ZN11daPicGate_c12BuildNormalsEv, Coop_PgNormals, sAcWPgNrm);
+#if COOP_FIX_TPSYNC
+    COOP_AC_HOOK(IsPlayerWarping, Coop_TpIsWarping, sAcWTpIs);
+    COOP_AC_HOOK(WarpPlayer, Coop_TpWarp, sAcWTpWarp);
+    COOP_AC_HOOK(ClearPlayerWarp, Coop_TpClear, sAcWTpClr);
+#endif
     Coop_KcGndPatch();
 #if COOP_OPT_KCGND_DIV
     Coop_KcGndDivPatch();

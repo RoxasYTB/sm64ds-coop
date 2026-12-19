@@ -11520,4 +11520,5 @@ static void Coop_LabTick(void) {
     l->tabB = (u32)data_ov002_020ff790;
     DC_FlushRange(l, sizeof(*l)); /* (the bench reads RAM) */
 }
+extern "C" void Coop_LabSolo(void) { Coop_LabTick(); }
 #endif

@@ -88,7 +88,11 @@ int BgChEvt::NotifyFloorGroundPounded(dActor_c *other) {
         if (hit->GetClsnID() != -1) {
             dActor_c *owner = dActor_c::FindWithID(hit->GetClsnID());
             if (owner != 0) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                owner->OnGroundPounded(*other);
+#else
                 Coop_ObjEv(owner, other, COOP_OBJ_POUND);
+#endif
                 return 1;
             }
         }
@@ -103,7 +107,11 @@ int BgChEvt::NotifyWallAttacked1(dActor_c *other) {
         if (hit->GetClsnID() != -1) {
             dActor_c *owner = dActor_c::FindWithID(hit->GetClsnID());
             if (owner != 0) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                owner->OnAttacked1(*other);
+#else
                 Coop_ObjEv(owner, other, COOP_OBJ_ATK1);
+#endif
                 return 1;
             }
         }
@@ -142,7 +150,11 @@ int BgChEvt::NotifyFrontAttacked2(dActor_c *mover) {
         if (hit.GetClsnID() != -1) {
             dActor_c *owner = dActor_c::FindWithID(hit.GetClsnID());
             if (owner) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                owner->OnAttacked2(*mover);
+#else
                 Coop_ObjEv(owner, mover, COOP_OBJ_ATK2);
+#endif
                 return 1;
             }
         }
@@ -184,7 +196,11 @@ int BgChEvt::NotifyFrontKicked(dActor_c *mover) {
         if (hit.GetClsnID() != -1) {
             dActor_c *owner = dActor_c::FindWithID(hit.GetClsnID());
             if (owner) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                owner->OnKicked(*mover);
+#else
                 Coop_ObjEv(owner, mover, COOP_OBJ_KICK);
+#endif
                 return 1;
             }
         }
@@ -215,7 +231,11 @@ int BgChEvt::NotifyWallHitByCannonBlastedChar(dActor_c *other) {
         if (hit->GetClsnID() != -1) {
             dActor_c *owner = dActor_c::FindWithID(hit->GetClsnID());
             if (owner != 0) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                owner->OnHitByCannonBlastedChar(*other);
+#else
                 Coop_ObjEv(owner, other, COOP_OBJ_CANNON);
+#endif
                 return 1;
             }
         }
@@ -232,7 +252,11 @@ int BgChEvt::NotifyHitByMegaChar(daPly_c *player) {
         if (hit->GetClsnID() != -1) {
             owner = dActor_c::FindWithID(hit->GetClsnID());
             if (owner) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                owner->OnHitByMegaChar(*player);
+#else
                 Coop_ObjEv(owner, (dActor_c *)player, COOP_OBJ_MEGA);
+#endif
                 return 1;
             }
         }
@@ -247,7 +271,11 @@ int BgChEvt::NotifyCeilingHitFromUnderneath(dActor_c *other) {
         if (hit->GetClsnID() != -1) {
             dActor_c *owner = dActor_c::FindWithID(hit->GetClsnID());
             if (owner != 0) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                owner->OnHitFromUnderneath(*other);
+#else
                 Coop_ObjEv(owner, other, COOP_OBJ_UNDER);
+#endif
                 return 1;
             }
         }

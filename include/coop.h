@@ -313,6 +313,30 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_OPT_RNG_LATE
 #define COOP_OPT_RNG_LATE 1
 #endif
+/* the collider pass's gather (coop_native.cpp Coop_CcGather): the players'
+   colliders put just below index 12 and the rest from 12 on, the walk
+   starting at the first one, instead of every other collider moved up
+   behind the players each frame. Same order, same pairs. Debug builds:
+   gCoopPerfAB 0x200000 = off. */
+#ifndef COOP_OPT_CC_NOSHIFT
+#define COOP_OPT_CC_NOSHIFT 1
+#endif
+/* the hooks with no retail body kept (coop_native.cpp Coop_Hook: the
+   nearest player, the collider pass, the shadows...): one ARM `b` over
+   the first word, not ldr pc, [pc, #-4] and its literal (no data read on
+   each of their calls). Debug builds: gCoopPerfAB 0x400000 = off. */
+#ifndef COOP_OPT_HOOK_B
+#define COOP_OPT_HOOK_B 1
+#endif
+/* COOP_NATIVE's wrappers that stand down in it, called no more: the
+   particles (wbt_api.cpp Coop_Ptcl*, d_a_ply_methods.cpp, d_actor.cpp), the
+   level objects' hits (wbt_context.cpp Coop_ObjEv, d_bg_actor.cpp), the
+   collider pass's puppet filter (Coop_CcSkip), fBase_c's empty AfterRender
+   (d_actor.cpp, kept in COOP_PERF builds: its timer) and the 4-player
+   receive counters' log (coop_four.cpp Coop_Rx4Diag, COOP_LOG builds). */
+#ifndef COOP_OPT_NATIVE_DIRECT
+#define COOP_OPT_NATIVE_DIRECT 1
+#endif
 CoopEnemyBlock *Coop_TxEnemies(void);
 const CoopEnemyBlock *Coop_RxEnemies(void);
 

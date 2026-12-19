@@ -4688,7 +4688,9 @@ extern "C" int Coop_NsStep(void) {
     if (Coop_IsActive())
         Coop_UidBase();
     Coop_NetFrame(); /* the link icon: the last frame's counts (coop_net.cpp) */
+#if COOP_LOG || !COOP_OPT_NATIVE_DIRECT
     Coop_Rx4Diag(sLvAge); /* (debug: log 167-172) */
+#endif
     Coop_Diag4();         /* (debug: log 173-174) */
     Coop_AnsRestore();
 #if COOP_PERF
@@ -10257,8 +10259,6 @@ static void Coop_CapEnemyHook(void) {
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
-/* An arm9 function sent elsewhere for good: ldr pc, [pc, #-4] and the
-   address. With `tramp`, its first two words (no pc-relative ones) go there
 #if COOP_FIX_EATNOCTL
 /* (issue #19) daPly_c::TrySwallowPlayer: no swallowing (and no cap taken)
    of a player out of its own control: in a key's or a star's dance, a
@@ -10277,9 +10277,44 @@ extern "C" int Coop_EatRefused(daPly_c *o) {
            st == (u32)&St_Respawn;
 }
 #endif
+/* An arm9 function sent elsewhere for good: ldr pc, [pc, #-4] and the
+   address. With `tramp`, its first two words (no pc-relative ones) go there
    first, then a jump back past them: the retail body, callable. */
+#if COOP_OPT_HOOK_B
+#if COOP_LOG
+extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x400000, this one off: ldr pc again) */
+#define COOP_HOOK_B_ON (!(gCoopPerfAB & 0x400000))
+#else
+#define COOP_HOOK_B_ON 1
+#endif
+#endif
 static void Coop_Hook(void *fn, void *to, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;
+#if COOP_OPT_HOOK_B
+    /* (no body kept: one `b to` over the first word, to within 32 MB; a
+       debug build's A/B turns it back into the ldr pc pair, and back) */
+    s32 off = (s32)((u32)to - ((u32)fn + 8));
+    u32 b = 0xea000000u | (((u32)off >> 2) & 0xffffffu);
+    if (tramp == 0 && (((u32)fn | (u32)to) & 3) == 0 && off >= -0x2000000 && off < 0x2000000) {
+        if (COOP_HOOK_B_ON) {
+            if (f[0] == b)
+                return;
+            if (f[0] == 0xe51ff004u && f[1] != (u32)to)
+                return; /* (someone else's hook) */
+            f[0] = b;
+            DC_FlushRange((const void *)f, 4);
+            IC_InvalidateRange((void *)f, 4);
+            return;
+        }
+        if (f[0] == b) {
+            f[1] = (u32)to;
+            f[0] = 0xe51ff004u;
+            DC_FlushRange((const void *)f, 8);
+            IC_InvalidateRange((void *)f, 8);
+            return;
+        }
+    }
+#endif
     if (f[0] == 0xe51ff004u)
         return;
     if (tramp != 0) {
@@ -10872,7 +10907,9 @@ static const CoopCcF *Coop_CcScan(const CoopCcF *q, const CoopCcF *e, const Coop
 #pragma section ITCM end
 static struct CoopCcG { fx32 x, y, z, h, r; u32 o; } sCcG[COOP_CC_N];
 static dCc_c *sCcL[COOP_CC_N];
-static u32 sCcO[COOP_CC_N]; /* (the owners Coop_CcGather read) */
+#if !COOP_OPT_CC_NOSHIFT || COOP_LOG
+static u32 sCcO[COOP_CC_N]; /* (the owners Coop_CcGatherShift read) */
+#endif
 /* GetPos and GetOwnerID without the virtual call for the two collider
    classes there are (dCcAc_c: its owner's mPos; dCcAcPos_c: its own pos at
    0x34; both: the owner's (0x30) uniqueID), any other through its vtable */
@@ -10905,16 +10942,16 @@ static void Coop_CcPut(int i, dCc_c *c, u32 o) {
     sCcG[i].r = c->radius;
     sCcG[i].o = o;
 }
-static void Coop_CcSnap(int n) {
-    int i;
-    for (i = 0; i < n; i++)
+static void Coop_CcSnap(int i, int n) {
+    for (; i < n; i++)
         Coop_CcPut(i, sCcL[i], Coop_CcOwn(sCcL[i]));
 }
 /* The list into sCcL as Coop_CcCanon then the walk would leave it (native
    sync: the players' colliders first, by aid, stable, at most 12; the rest
    in list order), each owner read once (sCcO), the list itself untouched;
    -1 when it holds more than COOP_CC_N (the list walk: Coop_CcCanon). */
-static int Coop_CcGather(void) {
+#if !COOP_OPT_CC_NOSHIFT || COOP_LOG
+static int Coop_CcGatherShift(void) {
     dCc_c *pl[12], *c;
     u32 po[12], uid[4];
     int aid[12], ua[4], np = 0, no = 0, s, j, a, canon = Coop_NativeRunning();
@@ -10966,6 +11003,74 @@ static int Coop_CcGather(void) {
     }
     return np + no;
 }
+#endif
+#if COOP_OPT_CC_NOSHIFT
+#if COOP_LOG
+extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x200000, this one off; coop_memo.cpp) */
+#define COOP_CC_NOSHIFT_ON (!(gCoopPerfAB & 0x200000))
+#else
+#define COOP_CC_NOSHIFT_ON 1
+#endif
+/* The same order without the move (COOP_OPT_CC_NOSHIFT): the others from
+   index 12 on as the list has them, the players (at most 12, by aid,
+   stable) at 12 - np .. 11, just below; *start = 12 - np, the first index
+   the pass walks. More others than COOP_CC_N - 12: -1, the list walk (as
+   the gather above past COOP_CC_N). */
+static int Coop_CcGather(int *start) {
+    dCc_c *pl[12], *c;
+    u32 po[12], uid[4];
+    int aid[12], ua[4], np = 0, no = 12, s, j, a, canon;
+#if COOP_LOG
+    if (!COOP_CC_NOSHIFT_ON) {
+        *start = 0;
+        return Coop_CcGatherShift();
+    }
+#endif
+    canon = Coop_NativeRunning();
+    if (canon)
+        for (s = 0; s < 4; s++) {
+            CoopNsMem *pm = s != 0 ? Coop_NsMemOf(s) : 0;
+            uid[s] = gPlayers[s] != 0 ? gPlayers[s]->uniqueID : 0;
+            ua[s] = s == 0 ? Coop_GetLocalAid() : pm != 0 ? pm->aid : -1;
+        }
+    for (c = dCc_c::listHead; c != 0; c = c->next) {
+        u32 o = Coop_CcOwn(c);
+        a = -1;
+        if (canon && np < 12)
+            for (s = 0; s < 4; s++)
+                if (o != 0 && o == uid[s])
+                    a = ua[s];
+        if (a < 0) { /* (its snapshot now, the collider's lines just read) */
+            if (no >= COOP_CC_N)
+                return -1;
+            sCcL[no] = c;
+            Coop_CcPut(no, c, o);
+            no++;
+            continue;
+        }
+        for (j = np; j > 0 && aid[j - 1] > a; j--) {
+            pl[j] = pl[j - 1];
+            po[j] = po[j - 1];
+            aid[j] = aid[j - 1];
+        }
+        pl[j] = c;
+        po[j] = o;
+        aid[j] = a;
+        np++;
+    }
+    *start = 12 - np;
+    for (j = 0; j < np; j++) {
+        sCcL[12 - np + j] = pl[j];
+        Coop_CcPut(12 - np + j, pl[j], po[j]);
+    }
+    return no;
+}
+#else
+static int Coop_CcGather(int *start) {
+    *start = 0;
+    return Coop_CcGatherShift();
+}
+#endif
 #if COOP_OPT_CC_HORZSQ
 #if COOP_LOG
 extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x400, this one off; coop_actors.cpp) */
@@ -11000,13 +11105,18 @@ static void Coop_CcProcess(void) {
     fx32 verticalOverlap, horizontalDistance, overlap, reach;
     Vector3 *position, separation;
     dCc_c *head, *other;
-    int skip = !Coop_Native(), n = 0, i, j;
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+    const int skip = 0; /* (Coop_CcSkip: 0 whenever COOP_NATIVE, its Coop_On() is) */
+#else
+    int skip = !Coop_Native();
+#endif
+    int n = 0, i, j, i0;
 #if COOP_PERF
     u16 t0 = OS_GetTickLo();
 #endif
-    n = Coop_CcGather(); /* (with the first snapshot) */
+    n = Coop_CcGather(&i0); /* (with the first snapshot) */
     if (n >= 0) {
-        for (i = 0; i < n; i++) {
+        for (i = i0; i < n; i++) {
             u32 hf = sCcF[i].f, hv = sCcF[i].v;
             fx32 hx = sCcG[i].x, hy = sCcG[i].y, hz = sCcG[i].z, hh = sCcG[i].h, hr = sCcG[i].r + 2;
             ownerID = sCcG[i].o;
@@ -11049,7 +11159,7 @@ static void Coop_CcProcess(void) {
                     continue;
                 if (Coop_CcTouch(sCcL[i], sCcL[j], ownerID, oid, sharedFlags, separation, verticalOverlap,
                                  horizontalDistance, overlap)) {
-                    Coop_CcSnap(n);
+                    Coop_CcSnap(i0, n);
                     hf = sCcF[i].f;
                     hv = sCcF[i].v;
                     hx = sCcG[i].x;
@@ -11288,11 +11398,21 @@ static void Coop_BossHooks(void) {
 #endif
 }
 extern "C" void Coop_ActorHooks(void); /* coop_actors.cpp: its hooks, each frame */
+#if COOP_OPT_HOOK_B && COOP_LOG
+static u32 sHookBAb; /* (the A/B bit Coop_BossHooks last ran with) */
+#endif
 static void Coop_CapHookIn(void) {
     fBase_c *sc = (fBase_c *)gCurrentScene;
     volatile u32 *f = (volatile u32 *)(void *)&CapIconMgr_Update;
     Coop_ActorHooks();
     Coop_LoadFileHook();
+#if COOP_OPT_HOOK_B && COOP_LOG
+    if (f[0] == 0xe51ff004u && (gCoopPerfAB & 0x400000) != sHookBAb) {
+        sHookBAb = gCoopPerfAB & 0x400000; /* (lab, cmd 5: in a stage, b or ldr pc again as that bit says) */
+        Coop_BossHooks();
+        return;
+    }
+#endif
     if (!Coop_IsActive() || sc == 0 || sc->actorID != 3 || f[0] == 0xe51ff004u)
         return;
     Coop_Log(85, (int)(u32)f, (int)f[0], (int)(u32)(void *)&Coop_CapTick); /* the hook goes in */
@@ -11301,6 +11421,9 @@ static void Coop_CapHookIn(void) {
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
     Coop_CapEnemyHook();
+#if COOP_OPT_HOOK_B && COOP_LOG
+    sHookBAb = gCoopPerfAB & 0x400000;
+#endif
     Coop_BossHooks();
     {   /* the stage's first frame ran the retail tick for our player alone:
            its own character's caps were set aside (state 2, never looked at

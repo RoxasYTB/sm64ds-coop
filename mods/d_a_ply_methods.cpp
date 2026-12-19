@@ -91,6 +91,18 @@ void Coop_HitDeathPlane(int);   /* HitDeathPlane, same */
 #include "LevelRng.h"
 #include "PathPtr.h"
 #include "Particle__System.h"
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+#define Coop_PtclSimple Particle::System::NewSimple
+#define Coop_PtclNew Particle::System::New
+#define Coop_DustAt Particle::RunningSlidingDustAt
+#define Coop_MegaDustAt Particle::MegaRunningSlidingDustAt
+#define Coop_NewFitWater Particle::System::NewFitWater
+#define Coop_NewCheckWaterRipple Particle::System::NewCheckWaterRipple
+#define Coop_NewFitWaterRaised Particle::System::NewFitWaterRaised
+#define Coop_NewCheckWater Particle::System::NewCheckWater
+#define Coop_NewSplash Particle::System::NewSplash
+#define Coop_NewBigSplash Particle::System::NewBigSplash
+#else
 void *Coop_PtclSimple(u32, fx32, fx32, fx32); /* sm64ds-coop */
 void Coop_DustAt(fx32, fx32, fx32);
 u32 Coop_NewCheckWaterRipple(u32, u32, fx32, fx32, fx32, const Vector3_16f *);
@@ -101,6 +113,7 @@ u32 Coop_NewSplash(fx32, fx32, fx32);
 void Coop_NewBigSplash(fx32, fx32, fx32);
 void Coop_MegaDustAt(fx32, fx32, fx32);
 int Coop_PtclNew(u32, u32, fx32, fx32, fx32, const Vector3_16f *, dPa_c::level_c::callback_c *);
+#endif
 #include "SurfaceInfo.h"
 #include "dBgCh_Gnd.h"
 #include "dBgCh_Lin.h"
@@ -10087,7 +10100,11 @@ int daPly_c::CheckCeilingHit() {
                 dBgPi hit(line);
                 dActor_c *a = dActor_c::FindWithID(hit.GetClsnID());
                 if (a) /* sm64ds-coop: shared like the other hits */
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+                    a->OnHitFromUnderneath(*this);
+#else
                     Coop_ObjEv(a, this, COOP_OBJ_UNDER);
+#endif
             }
         }
     }

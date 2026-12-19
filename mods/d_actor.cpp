@@ -313,7 +313,11 @@ int dActor_c::BeforeRender()
 extern "C" void Coop_AfterRender(fBase_c *b, u32 vfSuccess);
 void dActor_c::AfterRender(u32 vfSuccess)
 {
+#if COOP_PERF || !COOP_OPT_NATIVE_DIRECT
     Coop_AfterRender(this, vfSuccess); /* fBase_c's (mods/extra; timed in the perf build) */
+#else
+    (void)vfSuccess;
+#endif
 }
 
 dActor_c *dActor_c::FindWithID(u32 id)
@@ -1023,7 +1027,11 @@ void dActor_c::PoofDust()
     pos.z = mPos.z;
     PoofDustAt(pos);
 }
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+#define Coop_PtclSimple Particle::System::NewSimple
+#else
 void *Coop_PtclSimple(u32, fx32, fx32, fx32); /* sm64ds-coop: our player's dust goes to the others */
+#endif
 
 void dActor_c::PoofDustAt(const Vector3 &pos)
 {

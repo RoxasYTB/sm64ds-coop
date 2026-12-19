@@ -31,7 +31,7 @@ export WINEPREFIX="/home/yohan/.local/share/sm64ds-coop-wineprefix"
 export MWCCARM_LAUNCHER="${WINE_BIN}/wine"
 
 # Keep wineserver warm for fast compiles/links
-"${WINE_BIN}/wineserver" -p60 2>/dev/null || true
+"${WINE_BIN}/wineserver" -p60 9>&- 2>/dev/null || true
 
 cd "${DECOMP}"
 if [[ "${1:-}" == "--full" ]]; then

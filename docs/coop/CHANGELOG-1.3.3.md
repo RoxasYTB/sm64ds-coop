@@ -36,7 +36,8 @@ pair with v1.3.2 or older, every console needs it.
   consoles that stayed, while the objects it took were gone: with red coins or
   silver stars taken by two players, the star could never appear. The leaving
   player's counts now go to the players who stay. Checked in the Coop Lab
-  (leaving by a warp, the pause menu and a fall).
+  (leaving by a warp, the pause menu and a fall, and the issue's case: the
+  eight red coins taken by both players, then the star by one of them).
 - **No pause menu while another player reads a message**
   ([#11](https://github.com/RoxasYTB/sm64ds-coop/issues/11)). A sign or an NPC
   read by one player blocked START for everyone in the level. The pause menu
@@ -89,6 +90,17 @@ pair with v1.3.2 or older, every console needs it.
   over (the lag, the coins). The host now passes it on even when alone.
   Checked in the Coop Lab with the issue's setup (one player in the castle
   grounds, two in Bob-omb Battlefield, then a fourth console joining).
+- **A console joining a running game: 21 stars on a new file, and the host
+  shown as Mario** ([#21](https://github.com/RoxasYTB/sm64ds-coop/issues/21)).
+  Reported on v1.3.2, and the same cause as #18: the late console took the
+  host's in-game data as its save file, so random stars (21 there, 7 in the
+  lab) and characters' unlocks went into every console's file. That part is
+  fixed with #18. One more place still read that data: the lobby's figures
+  on the joining console, where the host's figure could show Mario on a new
+  file. They now show the character each player plays. Checked in the Coop
+  Lab with new files (3 consoles, the third joining once the others played;
+  a guest switched off and joining again): v1.3.2 gave 7 stars and Mario
+  unlocked in every file, now 0 stars and the host's own Yoshi in the lobby.
 
 - Sunshine Isles ([#15](https://github.com/RoxasYTB/sm64ds-coop/issues/15)):
   a player who came while Lakitu had thrown Spinies got none of them, so the
@@ -106,6 +118,11 @@ pair with v1.3.2 or older, every console needs it.
 - Coop Lab: the warp sweep's teleports now move a player at the same session
   frame on every console (the debug ROM's cmd 7), instead of on its own
   console only.
+- Coop Lab: the fast sweep used an old copy of its warp script, without the
+  fixes for the Castle Courtyard (its Continue) and the entrances of Dire,
+  Dire Docks and the Tower of the Wing Cap: those levels and Lethal Lava Land (its
+  entrance faces a sign, read by the warp's own A) were "wait" in every
+  sweep, never measured. Harness only, not the game: they are measured now.
 - Coop Lab: a teleport asked by the warp sweep (cmd 7) is dropped when the
   level changes, and accepted only in a running session: one left pending
   moved a player in the next level on one console (a false divergence in

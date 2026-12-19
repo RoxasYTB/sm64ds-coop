@@ -579,8 +579,14 @@ static CoopNsMem *Coop_NsMemOf(int slot) {
             return &sNs.m[k];
     return 0;
 }
+#if COOP_DEBUG
+static void Coop_LabTpClear(void);
+#else
+#define Coop_LabTpClear() ((void)0)
+#endif
 static void Coop_NsReset(void) {
     int i;
+    Coop_LabTpClear(); /* (a lab teleport still due: not into the next level) */
     sFour = (u8)(Coop_Four() != 0);
     if (!sFour)
         sNsGen = sNsRole = 0;
@@ -1524,6 +1530,7 @@ static void Coop_FoldSlot(int slot) {
 }
 static void Coop_NsEnd(int why) {
     CoopLs *o = (CoopLs *)(void *)Coop_TxEnemies();
+    Coop_LabTpClear();
     if (sNs.phase != 0)
         Coop_Log(22, sNs.F, sNs.m[0].last, why);
     sNs.phase = 0;
@@ -4648,6 +4655,7 @@ static int Coop_NsPendStep(void) { /* each frame while pending: 1 begin now */
 static s32 sLabTpF = -1, sLabTpX, sLabTpY, sLabTpZ;
 static u8 sLabTpAid;
 static s16 sLabTpRy;
+static void Coop_LabTpClear(void) { sLabTpF = -1; }
 static void Coop_LabTp(s32 F) {
     daPly_c *p;
     if (sLabTpF < 0 || (F & 0xffff) != sLabTpF)
@@ -11490,7 +11498,7 @@ static void Coop_LabTick(void) {
             *w = (*w & (u32)l->ay) | (u32)l->ax;
             DC_FlushRange(w, 4);
         }
-        if (l->cmd == 7) { /* aid (bits 16-17)'s player to (ax, ay, az) at session frame arg & 0xffff, angle arg >> 18 << 4 */
+        if (l->cmd == 7 && sNs.phase == 1) { /* aid (bits 16-17)'s player to (ax, ay, az) at session frame arg & 0xffff, angle arg >> 18 << 4 */
             sLabTpF = (s32)(a & 0xffff);
             sLabTpAid = (u8)((a >> 16) & 3);
             sLabTpRy = (s16)(u16)((a >> 18) << 4);

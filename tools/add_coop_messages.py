@@ -6,7 +6,7 @@ retail 711 entries. Idempotent: the retail bank is read from
 extracted/originals/ (backed up on first run) and rebuilt every time.
 Ids must match COOP_MSG_HOST / COOP_MSG_GUEST in include/coop.h.
 """
-import pathlib, shutil, sys
+import os, pathlib, shutil, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import message_bank as MB
 
@@ -44,7 +44,12 @@ def main():
         back = MB.parse_bank(out, name)["messages"]
         assert back[680]["text"] == START_Q[lang]
         assert [m["text"] for m in back[-2:]] == [m["text"] for m in msgs[-2:]], back[-2:]
-        (DIR / name).write_bytes(out)
-        print(name, len(raw), "->", len(out))
+        dst = DIR / name
+        if dst.is_file() and dst.read_bytes() == out:
+            continue  # (its mtime kept: the build stays incremental)
+        tmp = dst.with_name(name + ".part")
+        tmp.write_bytes(out)
+        os.replace(tmp, dst)  # (a new file: the ROM stage hard-links these)
+        print(name, len(raw), "->", len(out), "written")
 
 main()

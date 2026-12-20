@@ -9,6 +9,8 @@
 # are not redistributable: copied from the paths given, or put there by hand (see the
 # decomp's README).
 # --build: a build/ to start from (the decomp objects and its relocatable lcf).
+# With the ROM and dsd there, the ROM is extracted (extracted/dsd): build.sh puts our
+# messages, banner and menu art in from assets/.
 set -euo pipefail
 
 PIN=932010026892f78f324b38996a74e976b233e9bd
@@ -43,6 +45,12 @@ fi
 [[ -n "${MW}" ]] && rsync -a "${MW}/" "${DECOMP}/tools/mwccarm/"
 [[ -n "${BIN}" ]] && rsync -a "${BIN}/" "${DECOMP}/tools/bin/"
 [[ -n "${BLD}" ]] && rsync -a "${BLD}/" "${DECOMP}/build/"
+# the retail ROM's files, which build.sh patches (tools/coop_assets.py, assets/)
+RETAIL="${DECOMP}/Super Mario 64 DS (Europe) (En,Fr,De,Es,It).nds"
+if [[ ! -d "${DECOMP}/extracted/dsd" && -f "${RETAIL}" && -x "${DECOMP}/tools/bin/dsd.exe" ]]; then
+    "${DECOMP}/tools/bin/dsd.exe" rom extract -r "${RETAIL}" -o "${DECOMP}/extracted/dsd"
+    echo "retail ROM extracted in ${DECOMP}/extracted/dsd"
+fi
 # wibo-i686: the 32-bit build of wibo 1.2.0 (MIT), ~2x faster links than the x86_64 one
 WIBO32_URL=https://github.com/decompals/wibo/releases/download/1.2.0/wibo-i686
 WIBO32_SHA256=2575d3b0a2f408b2c2b0850db56f1af5d005a138394a6774eba77b6708ecc304

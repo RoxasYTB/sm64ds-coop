@@ -22,7 +22,7 @@ pub(crate) struct File {
     pub(crate) start: usize,
     pub(crate) end: usize,
     /// the game's file id: FAT id below 0x8000, archived files from 0x8000 up
-    /// (gArchiveTable: archive first id + index in the NARC)
+    /// (g_archive_table: archive first id + index in the NARC)
     pub(crate) gid: u32,
 }
 
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn set_rom(p: *mut u8, n: usize) -> i32 {
     if fnt >= rom.len() || fat >= rom.len() { return -1; }
     let mut files = Vec::new();
     walk(rom, fnt, fat, &mut files, 0xf000, "", 0);
-    // the thirteen NARCs of gArchiveTable (include/private/arm9_archive_table.h)
+    // the thirteen NARCs of g_archive_table (include/engine/file/archive_table.h)
     const ARCS: [(&str, u32); 13] = [
         ("arc0", 0x8000), ("en1", 0x8400), ("vs1", 0x8800), ("vs2", 0x8c00), ("vs3", 0x9000), ("vs4", 0x9400),
         ("c2d", 0x9800), ("ar1", 0x9c00), ("cee", 0xa000), ("cef", 0xa400), ("ceg", 0xa800), ("cei", 0xac00), ("ces", 0xb000),

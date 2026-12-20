@@ -494,7 +494,7 @@ export class World {
     st.ms = st.ms * 0.9 + (performance.now() - r0) * 0.1; st.n++;
     if (now - st.t > 1000) { S.world3d = { fps: st.n * 1000 / (now - st.t), ms: st.ms, calls: this.r.info.render.calls, tris: this.r.info.render.triangles }; st.n = 0; st.t = now; }
   }
-  // the game's own camera (telemetry "cam": gViewMtx 4x3 + the GPU's projection, fx32; the GPU's
+  // the game's own camera (telemetry "cam": g_view_mtx 4x3 + the GPU's projection, fx32; the GPU's
   // world is ours >> 3): the picture of that console's top screen, to check the placement
   gameCam() {
     const on = $('wGameCam') && $('wGameCam').checked;

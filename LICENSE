@@ -23,8 +23,9 @@ SOFTWARE.
 ---
 
 Third-party notice: the files in mods/ outside mods/extra/, and
-patches/decomp.patch, are modified copies of files from a third-party SM64DS
-decompilation, distributed under this license:
+patches/decomp-readable.patch, are modified copies of files from a third-party
+SM64DS decompilation (tangosdev/sm64ds-decomp, through its readable fork
+sm64ds-decomp-readable), distributed under this license:
 
 MIT License
 

@@ -2,12 +2,12 @@
 "1": {
 "sites": [
 {
-"at": "mods/wbt_context.cpp:256",
+"at": "mods/wbt_state.cpp:256",
 "fn": "Coop_ObjEv",
 "args": [
 "kind",
-"owner->mDeathTableID",
-"owner->actorID"
+"owner->m_death_table_id",
+"owner->actor_id_value"
 ],
 "note": ""
 }
@@ -16,7 +16,7 @@
 "2": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2738",
+"at": "mods/wireless_session.cpp:2727",
 "fn": "Coop_SyncEnemies",
 "args": [
 "0xff",
@@ -26,7 +26,7 @@
 "note": ""
 },
 {
-"at": "mods/unit0203d7b8.cpp:2746",
+"at": "mods/wireless_session.cpp:2735",
 "fn": "Coop_SyncEnemies",
 "args": [
 "(ev >> 12) & 7",
@@ -40,22 +40,22 @@
 "3": {
 "sites": [
 {
-"at": "mods/wbt_context.cpp:384",
+"at": "mods/wbt_state.cpp:384",
 "fn": "Coop_NoteGone",
 "args": [
 "1",
-"a->mDeathTableID",
-"a->actorID"
+"a->m_death_table_id",
+"a->actor_id_value"
 ],
 "note": ""
 },
 {
-"at": "mods/wbt_context.cpp:387",
+"at": "mods/wbt_state.cpp:387",
 "fn": "Coop_NoteGone",
 "args": [
 "0",
-"a->mDeathTableID",
-"a->actorID"
+"a->m_death_table_id",
+"a->actor_id_value"
 ],
 "note": ""
 }
@@ -64,12 +64,12 @@
 "4": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2813",
+"at": "mods/wireless_session.cpp:2802",
 "fn": "Coop_ApplyDeath",
 "args": [
 "Coop_IsBg(a)",
 "id",
-"a->actorID"
+"a->actor_id_value"
 ],
 "note": ""
 }
@@ -78,12 +78,12 @@
 "5": {
 "sites": [
 {
-"at": "mods/wbt_context.cpp:168",
+"at": "mods/wbt_state.cpp:168",
 "fn": "Coop_NewId",
 "args": [
 "n",
 "id",
-"a->actorID"
+"a->actor_id_value"
 ],
 "note": ""
 }
@@ -92,12 +92,12 @@
 "6": {
 "sites": [
 {
-"at": "mods/wbt_context.cpp:209",
+"at": "mods/wbt_state.cpp:209",
 "fn": "Coop_ApplySpawn",
 "args": [
 "q->parent == -1",
 "q->id",
-"q->actorID"
+"q->actor_id_value"
 ],
 "note": ""
 }
@@ -106,12 +106,12 @@
 "7": {
 "sites": [
 {
-"at": "mods/wbt_context.cpp:320",
+"at": "mods/wbt_state.cpp:320",
 "fn": "Coop_SkipActorBody",
 "args": [
 "0",
-"a->mDeathTableID",
-"a->actorID"
+"a->m_death_table_id",
+"a->actor_id_value"
 ],
 "note": "the host keeps the list of what exists: gone there, gone here"
 }
@@ -120,12 +120,12 @@
 "9": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2945",
+"at": "mods/wireless_session.cpp:2934",
 "fn": "Coop_SyncWorld",
 "args": [
 "0",
 "rt->pendId[i]",
-"o->actorID"
+"o->actor_id_value"
 ],
 "note": ""
 }
@@ -134,7 +134,7 @@
 "11": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1434",
+"at": "mods/extra/coop_native.cpp:1851",
 "fn": "Coop_PerfFrame",
 "args": [
 "sPfShow[3]",
@@ -150,7 +150,7 @@
 "12": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2869",
+"at": "mods/wireless_session.cpp:2858",
 "fn": "Coop_SyncWorld",
 "args": [
 "k",
@@ -164,12 +164,12 @@
 "13": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:2925",
+"at": "mods/wireless_session.cpp:2914",
 "fn": "Coop_SyncWorld",
 "args": [
 "lv",
-"(int)(Memory::rootHeapPtr->VMaxAllocatableSize() >> 10)",
-"(int)(Memory::rootHeapPtr->VMemoryLeft() >> 10)"
+"(int)(Memory::root_heap_ptr->v_max_allocatable_size() >> 10)",
+"(int)(Memory::root_heap_ptr->v_memory_left() >> 10)"
 ],
 "note": ""
 }
@@ -178,7 +178,7 @@
 "14": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:1735",
+"at": "mods/wireless_session.cpp:1729",
 "fn": "Coop_Tick",
 "args": [
 "sy->profSlow",
@@ -192,7 +192,7 @@
 "15": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:1736",
+"at": "mods/wireless_session.cpp:1730",
 "fn": "Coop_Tick",
 "args": [
 "0",
@@ -206,7 +206,7 @@
 "16": {
 "sites": [
 {
-"at": "mods/unit0203d7b8.cpp:1737",
+"at": "mods/wireless_session.cpp:1731",
 "fn": "Coop_Tick",
 "args": [
 "0",
@@ -220,7 +220,7 @@
 "17": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1432",
+"at": "mods/extra/coop_native.cpp:1849",
 "fn": "Coop_PerfFrame",
 "args": [
 "sPfShow[0]",
@@ -236,7 +236,7 @@
 "18": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1433",
+"at": "mods/extra/coop_native.cpp:1850",
 "fn": "Coop_PerfFrame",
 "args": [
 "sPfShow[4]",
@@ -252,7 +252,7 @@
 "19": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1337",
+"at": "mods/extra/coop_native.cpp:1754",
 "fn": "Coop_AcDump",
 "args": [
 "(int)(sPfCc / 4474)",
@@ -268,7 +268,7 @@
 "20": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:653",
+"at": "mods/extra/coop_native.cpp:954",
 "fn": "Coop_NsMergeMem",
 "args": [
 "hf",
@@ -284,21 +284,21 @@
 "21": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:399",
+"at": "mods/extra/coop_native.cpp:630",
 "fn": "Coop_NsReset",
 "args": [
 "sNs.epoch",
-"(u8)gCurrentSublevel",
-"(int)((u32)data_0209e650 >> 16)"
+"(u8)g_current_sublevel",
+"(int)((u32)g_actor_rng >> 16)"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:444",
+"at": "mods/extra/coop_native.cpp:739",
 "fn": "Coop_NativeBegin",
 "args": [
 "0xff",
-"(u8)gCurrentSublevel",
+"(u8)g_current_sublevel",
 "0"
 ],
 "note": ""
@@ -308,7 +308,7 @@
 "22": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1139",
+"at": "mods/extra/coop_native.cpp:1535",
 "fn": "Coop_NsEnd",
 "args": [
 "sNs.F",
@@ -322,8 +322,8 @@
 "23": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3432",
-"fn": "Coop_NsStep",
+"at": "mods/extra/coop_native.cpp:5094",
+"fn": "",
 "args": [
 "sNs.stall",
 "sNs.stallMax",
@@ -338,7 +338,7 @@
 "24": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3625",
+"at": "mods/extra/coop_native.cpp:5406",
 "fn": "Coop_NativeOrder",
 "args": [
 "sNs.F",
@@ -348,7 +348,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:3633",
+"at": "mods/extra/coop_native.cpp:5414",
 "fn": "Coop_NativeOrder",
 "args": [
 "sNs.F",
@@ -362,38 +362,38 @@
 "25": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3219",
+"at": "mods/extra/coop_native.cpp:4806",
 "fn": "Coop_NsStep",
 "args": [
-"aid",
-"q->mPos.x >> 12",
-"q->mPos.z >> 12"
+"F * 10 + aid",
+"q->m_pos.x",
+"q->m_pos.z"
 ],
-"note": ""
+"note": "(F: the consoles line up; fx32)"
 }
 ]
 },
 "26": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3592",
+"at": "mods/extra/coop_native.cpp:5373",
 "fn": "Coop_NsSpawn",
 "args": [
 "sNs.F",
 "other.x >> 12",
 "other.z >> 12"
 ],
-"note": ""
+"note": "202 the meeting's spawn: body, the rest, voice, red coins (tenths of % of a frame)"
 }
 ]
 },
 "27": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2334",
+"at": "mods/extra/coop_native.cpp:3578",
 "fn": "Coop_RadioPf",
 "args": [
-"sRxN",
+"sRxPfN",
 "sRxGap",
 "sMpErr"
 ],
@@ -404,7 +404,7 @@
 "28": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2335",
+"at": "mods/extra/coop_native.cpp:3579",
 "fn": "Coop_RadioPf",
 "args": [
 "sMpOk",
@@ -418,14 +418,14 @@
 "29": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:7314",
+"at": "mods/extra/coop_native.cpp:10127",
 "fn": "Coop_SaveSync",
 "args": [
 "sNs.F",
 "w",
-"Coop_NativeRunning()"
+"Coop_NativeRunning() + 2 * Coop_SvLentNow()"
 ],
-"note": "the mirror save: ticks waited, in a session"
+"note": "the mirror save: ticks waited, in a session (+2: a guest, not written)"
 }
 ],
 "fields": "F attente en-session",
@@ -434,11 +434,11 @@
 "30": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3652",
+"at": "mods/extra/coop_native.cpp:5434",
 "fn": "Coop_NsPreScene",
 "args": [
-"gNextSceneId",
-"(int)(data_0209e650 & 0xffff)",
+"g_next_scene_id",
+"(int)(g_actor_rng & 0xffff)",
 "0"
 ],
 "note": ""
@@ -448,12 +448,12 @@
 "31": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1006",
+"at": "mods/extra/coop_native.cpp:1349",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
 "(int)(t->st & 0xffff)",
-"(int)q->mStateStep * 100000 + q->mStateTimer"
+"(int)q->m_state_step * 100000 + q->m_state_timer"
 ],
 "note": ""
 }
@@ -464,7 +464,7 @@
 "32": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1088",
+"at": "mods/extra/coop_native.cpp:1432",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
@@ -478,12 +478,12 @@
 "33": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3169",
+"at": "mods/extra/coop_native.cpp:4761",
 "fn": "Coop_NsStep",
 "args": [
 "F",
-"gPlayers[0] != 0",
-"gPlayers[1] != 0"
+"g_players[0] != 0",
+"g_players[1] != 0"
 ],
 "note": "start trace"
 }
@@ -492,7 +492,7 @@
 "34": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3331",
+"at": "mods/extra/coop_native.cpp:4980",
 "fn": "Coop_NsStep",
 "args": [
 "F",
@@ -506,7 +506,7 @@
 "35": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:7184",
+"at": "mods/extra/coop_native.cpp:9991",
 "fn": "Coop_VoiceGroup",
 "args": [
 "sNs.F",
@@ -522,8 +522,8 @@
 "36": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3434",
-"fn": "Coop_NsStep",
+"at": "mods/extra/coop_native.cpp:5096",
+"fn": "",
 "args": [
 "F",
 "sNs.m[0].corrOk",
@@ -536,7 +536,7 @@
 "37": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:859",
+"at": "mods/extra/coop_native.cpp:1193",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
@@ -550,12 +550,12 @@
 "38": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3525",
+"at": "mods/extra/coop_native.cpp:5224",
 "fn": "",
 "args": [
 "F",
 "aid * 100000 + (int)(st & 0xffff)",
-"(int)(data_0209f498[sNs.scan[aid]].held & 0xffff) * 100 + (q->mObjInMouth ? 1 : 0) * 10 + (q->mMouthHoldTimer > 0)"
+"(int)(g_controller_inputs[sNs.scan[aid]].held & 0xffff) * 100 + (q->m_obj_in_mouth ? 1 : 0) * 10 + (q->m_mouth_hold_timer > 0)"
 ],
 "note": ""
 }
@@ -564,7 +564,7 @@
 "39": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:200",
+"at": "mods/extra/coop_native.cpp:382",
 "fn": "Coop_ExHandler",
 "args": [
 "(int)(c[16] >> 16)",
@@ -578,7 +578,7 @@
 "40": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:201",
+"at": "mods/extra/coop_native.cpp:383",
 "fn": "Coop_ExHandler",
 "args": [
 "(int)(c[15] >> 16)",
@@ -588,7 +588,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:226",
+"at": "mods/extra/coop_native.cpp:408",
 "fn": "Coop_VbWatch",
 "args": [
 "(int)(m->pc_plus4 >> 16)",
@@ -602,7 +602,7 @@
 "41": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:202",
+"at": "mods/extra/coop_native.cpp:384",
 "fn": "Coop_ExHandler",
 "args": [
 "(int)(c[1] >> 16)",
@@ -616,21 +616,21 @@
 "42": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:203",
+"at": "mods/extra/coop_native.cpp:385",
 "fn": "Coop_ExHandler",
 "args": [
 "(int)sNs.F",
-"(int)(data_0209d50c & 0xff)",
+"(int)(g_main_loop_step & 0xff)",
 "0"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:225",
+"at": "mods/extra/coop_native.cpp:407",
 "fn": "Coop_VbWatch",
 "args": [
 "(int)sNs.F",
-"(int)(data_0209d50c & 0xff)",
+"(int)(g_main_loop_step & 0xff)",
 "sWdSaid"
 ],
 "note": ""
@@ -640,7 +640,7 @@
 "43": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:224",
+"at": "mods/extra/coop_native.cpp:406",
 "fn": "Coop_VbWatch",
 "args": [
 "(int)(ipc >> 16)",
@@ -654,7 +654,7 @@
 "44": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:884",
+"at": "mods/extra/coop_native.cpp:1218",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
@@ -668,7 +668,7 @@
 "45": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:922",
+"at": "mods/extra/coop_native.cpp:1258",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
@@ -682,12 +682,12 @@
 "46": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:930",
+"at": "mods/extra/coop_native.cpp:1266",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
-"t->mouth",
-"h->mouth"
+"t->mouth & 0x7fff",
+"h->mouth & 0x7fff"
 ],
 "note": ""
 }
@@ -696,7 +696,7 @@
 "47": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1118",
+"at": "mods/extra/coop_native.cpp:1462",
 "fn": "Coop_NsCorrectMem",
 "args": [
 "g",
@@ -710,7 +710,7 @@
 "48": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:933",
+"at": "mods/extra/coop_native.cpp:1269",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
@@ -724,7 +724,7 @@
 "49": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1116",
+"at": "mods/extra/coop_native.cpp:1460",
 "fn": "Coop_NsCorrectMem",
 "args": [
 "g",
@@ -738,7 +738,7 @@
 "50": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1045",
+"at": "mods/extra/coop_native.cpp:1389",
 "fn": "Coop_NsFix",
 "args": [
 "t->f",
@@ -752,7 +752,7 @@
 "51": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3721",
+"at": "mods/extra/coop_native.cpp:5503",
 "fn": "Coop_StarOther",
 "args": [
 "sNs.F",
@@ -766,7 +766,7 @@
 "52": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3733",
+"at": "mods/extra/coop_native.cpp:5515",
 "fn": "Coop_StarExitLevel",
 "args": [
 "sNs.F",
@@ -780,7 +780,7 @@
 "53": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5157",
+"at": "mods/extra/coop_native.cpp:7766",
 "fn": "Coop_MeetNow",
 "args": [
 "lv",
@@ -790,7 +790,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:5254",
+"at": "mods/extra/coop_native.cpp:7880",
 "fn": "Coop_MeetNow4",
 "args": [
 "lv",
@@ -806,7 +806,7 @@
 "54": {
 "sites": [
 {
-"at": "mods/extra/coop_anim.cpp:334",
+"at": "mods/extra/coop_anim.cpp:550",
 "fn": "Coop_AnimTick",
 "args": [
 "(int)sAnKept",
@@ -822,11 +822,11 @@
 "55": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5487",
+"at": "mods/extra/coop_native.cpp:8137",
 "fn": "Coop_MeetSync",
 "args": [
-"gCurrentSublevel",
-"gCurrentStarId",
+"g_current_sublevel",
+"g_current_star_id",
 "Coop_BlobReady()"
 ],
 "note": ""
@@ -836,7 +836,7 @@
 "56": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5513",
+"at": "mods/extra/coop_native.cpp:8162",
 "fn": "Coop_SetPeerCharOf",
 "args": [
 "sNs.F",
@@ -850,12 +850,12 @@
 "57": {
 "sites": [
 {
-"at": "mods/extra/coop_anim.cpp:335",
+"at": "mods/extra/coop_anim.cpp:551",
 "fn": "Coop_AnimTick",
 "args": [
 "sAnN",
 "(int)b",
-"Memory::rootHeapPtr != 0 ? (int)(Memory::rootHeapPtr->VMaxAllocatableSize() >> 10) : -1"
+"Memory::root_heap_ptr != 0 ? (int)(Memory::root_heap_ptr->v_max_allocatable_size() >> 10) : -1"
 ],
 "note": ""
 }
@@ -866,7 +866,7 @@
 "58": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5633",
+"at": "mods/extra/coop_native.cpp:8291",
 "fn": "Coop_RedPal",
 "args": [
 "off",
@@ -880,11 +880,11 @@
 "59": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4971",
+"at": "mods/extra/coop_native.cpp:7558",
 "fn": "Coop_GoneApply",
 "args": [
 "id",
-"a != 0 ? a->actorID : -1",
+"a != 0 ? a->actor_id_value : -1",
 "sNs.phase"
 ],
 "note": ""
@@ -910,7 +910,7 @@
 "61": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5571",
+"at": "mods/extra/coop_native.cpp:8220",
 "fn": "Coop_EggsGive",
 "args": [
 "sNs.F",
@@ -924,7 +924,7 @@
 "62": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:6046",
+"at": "mods/extra/coop_native.cpp:8712",
 "fn": "Coop_MapPlayerIcon",
 "args": [
 "slot",
@@ -938,12 +938,12 @@
 "63": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5134",
+"at": "mods/extra/coop_native.cpp:7729",
 "fn": "Coop_BlobStep",
 "args": [
-"gNumCoins[slot]",
+"g_num_coins[slot]",
 "Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8",
-"gNumRedCoins[slot] * 10 + Coop_Bl1()->have[3]"
+"g_num_red_coins[slot] * 10 + Coop_Bl1()->have[3]"
 ],
 "note": "cv = Coop_Bl1()->haveVer;"
 }
@@ -952,11 +952,11 @@
 "64": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4739",
+"at": "mods/extra/coop_native.cpp:7198",
 "fn": "Coop_ObjApply",
 "args": [
 "id",
-"a->actorID",
+"a->actor_id_value",
 "v * 10 + Coop_ObjState(a)"
 ],
 "note": ""
@@ -966,12 +966,12 @@
 "65": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4674",
+"at": "mods/extra/coop_native.cpp:7133",
 "fn": "Coop_ObjFill",
 "args": [
 "r[COOP_OBJ_N] & 0x1ff",
 "r[COOP_OBJ_N] >> 9",
-"a->actorID"
+"a->actor_id_value"
 ],
 "note": "full: the highest id left out"
 }
@@ -1001,7 +1001,7 @@
 "args": [
 "f->fileID",
 "Coop_PfT(t)",
-"(int)fManager_c::m_nowLoopProc"
+"(int)FManagerC::m_now_loop_proc"
 ],
 "note": ""
 }
@@ -1012,11 +1012,11 @@
 "68": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4804",
+"at": "mods/extra/coop_native.cpp:7263",
 "fn": "Coop_SilverTag",
 "args": [
-"best->mDeathTableID",
-"best->actorID",
+"best->m_death_table_id",
+"best->actor_id_value",
 "(int)bd"
 ],
 "note": ""
@@ -1026,7 +1026,7 @@
 "69": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4826",
+"at": "mods/extra/coop_native.cpp:7285",
 "fn": "Coop_SilverStep",
 "args": [
 "sSlv[i].src",
@@ -1036,7 +1036,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:4837",
+"at": "mods/extra/coop_native.cpp:7296",
 "fn": "Coop_SilverStep",
 "args": [
 "sSlv[i].src",
@@ -1050,11 +1050,11 @@
 "70": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4497",
+"at": "mods/extra/coop_native.cpp:6954",
 "fn": "Coop_HpSpawn",
 "args": [
 "sNs.F",
-"gPlayerHealth[slot]",
+"g_player_health[slot]",
 "h"
 ],
 "note": ""
@@ -1064,7 +1064,7 @@
 "71": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4525",
+"at": "mods/extra/coop_native.cpp:6982",
 "fn": "Coop_HpStepOf",
 "args": [
 "F",
@@ -1078,7 +1078,7 @@
 "72": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3749",
+"at": "mods/extra/coop_native.cpp:5531",
 "fn": "Coop_KillPlayer",
 "args": [
 "sNs.F",
@@ -1088,7 +1088,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:3756",
+"at": "mods/extra/coop_native.cpp:5538",
 "fn": "Coop_HitDeathPlane",
 "args": [
 "sNs.F",
@@ -1102,37 +1102,37 @@
 "73": {
 "sites": [
 {
-"at": "mods/extra/coop_door.cpp:91",
+"at": "mods/extra/coop_door.cpp:92",
 "fn": "Coop_GateOpen",
 "args": [
 "F",
 "11",
-"pl->mAreaId"
+"pl->m_area_id"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_door.cpp:111",
+"at": "mods/extra/coop_door.cpp:115",
 "fn": "Coop_GateSwing",
 "args": [
 "F",
 "12",
-"pl->mAreaId"
+"pl->m_area_id"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_door.cpp:173",
+"at": "mods/extra/coop_door.cpp:186",
 "fn": "Coop_GateStep",
 "args": [
 "F",
 "14",
-"pl->mAreaId"
+"pl->m_area_id"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_door.cpp:202",
+"at": "mods/extra/coop_door.cpp:216",
 "fn": "Coop_GatesDropSlot",
 "args": [
 "F",
@@ -1142,7 +1142,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:6229",
+"at": "mods/extra/coop_native.cpp:8896",
 "fn": "Coop_DoorLate",
 "args": [
 "sNs.F",
@@ -1152,7 +1152,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:6302",
+"at": "mods/extra/coop_native.cpp:8973",
 "fn": "Coop_DoorLateIn",
 "args": [
 "sNs.F",
@@ -1162,37 +1162,37 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:6361",
+"at": "mods/extra/coop_native.cpp:9036",
 "fn": "Coop_DoorSwing",
 "args": [
 "sNs.F",
 "2",
-"pl->mAreaId"
+"pl->m_area_id"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:6480",
+"at": "mods/extra/coop_native.cpp:9164",
 "fn": "Coop_DoorStep",
 "args": [
 "sNs.F",
 "4",
-"pl->mAreaId"
+"pl->m_area_id"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:6499",
+"at": "mods/extra/coop_native.cpp:9184",
 "fn": "Coop_DoorStep",
 "args": [
 "sNs.F",
 "1",
-"pl->mAreaId"
+"pl->m_area_id"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:6527",
+"at": "mods/extra/coop_native.cpp:9225",
 "fn": "Coop_DoorsDropSlot",
 "args": [
 "sNs.F",
@@ -1208,11 +1208,11 @@
 "74": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3885",
+"at": "mods/extra/coop_native.cpp:5904",
 "fn": "Coop_ChompPin",
 "args": [
 "sNs.F",
-"a->uniqueID & 0xffff",
+"a->unique_id & 0xffff",
 "0"
 ],
 "note": "nobody locked here (a truth healed it): step 8 has nobody to free, end it"
@@ -1224,7 +1224,7 @@
 "75": {
 "sites": [
 {
-"at": "mods/extra/coop_actors.cpp:461",
+"at": "mods/extra/coop_actors.cpp:1342",
 "fn": "Coop_ActorHooks",
 "args": [
 "(int)(sAcCoinMain % 1000000)",
@@ -1238,7 +1238,7 @@
 "76": {
 "sites": [
 {
-"at": "mods/extra/coop_actors.cpp:462",
+"at": "mods/extra/coop_actors.cpp:1343",
 "fn": "Coop_ActorHooks",
 "args": [
 "(int)(sAcFarCut % 1000000)",
@@ -1252,7 +1252,7 @@
 "77": {
 "sites": [
 {
-"at": "mods/extra/coop_actors.cpp:463",
+"at": "mods/extra/coop_actors.cpp:1344",
 "fn": "Coop_ActorHooks",
 "args": [
 "(int)(sAcShCut1up % 1000000)",
@@ -1266,22 +1266,32 @@
 "78": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4083",
+"at": "mods/extra/coop_actors.cpp:1345",
+"fn": "Coop_ActorHooks",
+"args": [
+"(int)(sAcPgT % 1000000)",
+"(int)sAcPgN",
+"(int)(sAcPgC % 1000000)"
+],
+"note": "78 normals: ticks calls cells"
+},
+{
+"at": "mods/extra/coop_native.cpp:6436",
 "fn": "Coop_OtherFar",
 "args": [
 "sNs.F",
 "1",
-"Vec3_Dist(&a->mPos, &me->mPos) >> 12"
+"vec3_dist(&a->m_pos, &me->m_pos) >> 12"
 ],
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:4089",
+"at": "mods/extra/coop_native.cpp:6442",
 "fn": "Coop_OtherFar",
 "args": [
 "sNs.F",
 "0",
-"me != 0 ? Vec3_Dist(&a->mPos, &me->mPos) >> 12 : -1"
+"me != 0 ? vec3_dist(&a->m_pos, &me->m_pos) >> 12 : -1"
 ],
 "note": ""
 }
@@ -1290,21 +1300,21 @@
 "79": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:4123",
+"at": "mods/extra/coop_native.cpp:6491",
 "fn": "Coop_FirstDraw",
 "args": [
 "sNs.F",
 "sFxN",
 "sShOff"
 ],
-"note": "the other Yoshi's Behavior wrote its own egg there too (after ours on the host)"
+"note": ""
 }
 ]
 },
 "80": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1295",
+"at": "mods/extra/coop_native.cpp:1712",
 "fn": "Coop_PfTwoLog",
 "args": [
 "k",
@@ -1314,7 +1324,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:1297",
+"at": "mods/extra/coop_native.cpp:1714",
 "fn": "Coop_PfTwoLog",
 "args": [
 "4 - k",
@@ -1330,7 +1340,7 @@
 "81": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:6918",
+"at": "mods/extra/coop_native.cpp:9651",
 "fn": "Coop_OtherAnswer",
 "args": [
 "sNs.F",
@@ -1340,7 +1350,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:7060",
+"at": "mods/extra/coop_native.cpp:9838",
 "fn": "Coop_OtherTalk",
 "args": [
 "sNs.F",
@@ -1350,7 +1360,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:7076",
+"at": "mods/extra/coop_native.cpp:9854",
 "fn": "Coop_OtherTalk",
 "args": [
 "sNs.F",
@@ -1364,7 +1374,7 @@
 "82": {
 "sites": [
 {
-"at": "mods/extra/coop_pace.cpp:383",
+"at": "mods/extra/coop_pace.cpp:658",
 "fn": "Coop_PacePf",
 "args": [
 "sPcGiven",
@@ -1378,7 +1388,7 @@
 "83": {
 "sites": [
 {
-"at": "mods/extra/coop_pace.cpp:384",
+"at": "mods/extra/coop_pace.cpp:659",
 "fn": "Coop_PacePf",
 "args": [
 "sPcHold",
@@ -1392,12 +1402,12 @@
 "84": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:7241",
+"at": "mods/extra/coop_native.cpp:10050",
 "fn": "Coop_VoiceGroup",
 "args": [
 "sNs.F",
 "og * 10 + k",
-"(int)(NNS_SndHeapGetFreeSize(sSndHeap) >> 10)"
+"(int)(NNS_SndHeapGetFreeSize(s_snd_heap) >> 10)"
 ],
 "note": ""
 }
@@ -1406,7 +1416,7 @@
 "85": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:7985",
+"at": "mods/extra/coop_native.cpp:11504",
 "fn": "Coop_CapHookIn",
 "args": [
 "(int)(u32)f",
@@ -1420,7 +1430,7 @@
 "86": {
 "sites": [
 {
-"at": "mods/extra/coop_pace.cpp:385",
+"at": "mods/extra/coop_pace.cpp:660",
 "fn": "Coop_PacePf",
 "args": [
 "sPcSent",
@@ -1434,7 +1444,7 @@
 "87": {
 "sites": [
 {
-"at": "mods/extra/coop_pace.cpp:386",
+"at": "mods/extra/coop_pace.cpp:661",
 "fn": "Coop_PacePf",
 "args": [
 "(sPcVcS0 > 999 ? 999 : sPcVcS0) * 1000 + sPcVcS1",
@@ -1448,7 +1458,7 @@
 "88": {
 "sites": [
 {
-"at": "mods/extra/coop_pace.cpp:388",
+"at": "mods/extra/coop_pace.cpp:663",
 "fn": "Coop_PacePf",
 "args": [
 "sPcOneVb",
@@ -1462,8 +1472,8 @@
 "89": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3422",
-"fn": "Coop_NsStep",
+"at": "mods/extra/coop_native.cpp:5084",
+"fn": "",
 "args": [
 "waited",
 "held",
@@ -1478,12 +1488,12 @@
 "92": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1353",
+"at": "mods/extra/coop_native.cpp:1770",
 "fn": "Coop_AcDump",
 "args": [
 "(int)r",
-"(c->y - q->mPos.y) >> 12",
-"(int)(s16)(Vec3_HorzAngle(&q->mPos, c) - (s16)sNs.camYaw[0])"
+"(c->y - q->m_pos.y) >> 12",
+"(int)(s16)(vec3_horz_angle(&q->m_pos, c) - (s16)sNs.camYaw[0])"
 ],
 "note": ""
 }
@@ -1494,7 +1504,7 @@
 "93": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1860",
+"at": "mods/extra/coop_native.cpp:2505",
 "fn": "Coop_WxReset",
 "args": [
 "sWx.role",
@@ -1504,7 +1514,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:2917",
+"at": "mods/extra/coop_native.cpp:4250",
 "fn": "Coop_WxMerge1",
 "args": [
 "sWx.role",
@@ -1520,7 +1530,7 @@
 "94": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2666",
+"at": "mods/extra/coop_native.cpp:3996",
 "fn": "Coop_WxManStep",
 "args": [
 "sWx.manDone",
@@ -1530,10 +1540,10 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:2900",
+"at": "mods/extra/coop_native.cpp:4233",
 "fn": "Coop_WxMerge4",
 "args": [
-"sWx.mNext",
+"sWx.m_next",
 "sWx.nIdx",
 "sWx.nMap"
 ],
@@ -1546,7 +1556,7 @@
 "95": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1878",
+"at": "mods/extra/coop_native.cpp:2532",
 "fn": "Coop_WxFpStep",
 "args": [
 "0",
@@ -1556,7 +1566,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:2640",
+"at": "mods/extra/coop_native.cpp:3907",
 "fn": "Coop_WxEnd",
 "args": [
 "sWx.t",
@@ -1572,7 +1582,7 @@
 "96": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3011",
+"at": "mods/extra/coop_native.cpp:4410",
 "fn": "Coop_WxTick",
 "args": [
 "sWx.rxNext",
@@ -1588,7 +1598,7 @@
 "97": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2641",
+"at": "mods/extra/coop_native.cpp:3908",
 "fn": "Coop_WxEnd",
 "args": [
 "sWx.nApplied",
@@ -1604,7 +1614,7 @@
 "98": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3400",
+"at": "mods/extra/coop_native.cpp:5062",
 "fn": "Coop_NsStep",
 "args": [
 "sLateN",
@@ -1620,7 +1630,7 @@
 "99": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3339",
+"at": "mods/extra/coop_native.cpp:4988",
 "fn": "Coop_NsStep",
 "args": [
 "F",
@@ -1636,7 +1646,7 @@
 "100": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1243",
+"at": "mods/extra/coop_native.cpp:1649",
 "fn": "Coop_PfSpike",
 "args": [
 "F",
@@ -1650,7 +1660,7 @@
 "101": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1244",
+"at": "mods/extra/coop_native.cpp:1650",
 "fn": "Coop_PfSpike",
 "args": [
 "Coop_PfT(sPfFrE)",
@@ -1664,7 +1674,7 @@
 "102": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1245",
+"at": "mods/extra/coop_native.cpp:1651",
 "fn": "Coop_PfSpike",
 "args": [
 "Coop_PfT(step)",
@@ -1678,7 +1688,7 @@
 "103": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1246",
+"at": "mods/extra/coop_native.cpp:1652",
 "fn": "Coop_PfSpike",
 "args": [
 "Coop_PfT(oth)",
@@ -1747,9 +1757,9 @@
 "at": "mods/extra/coop_prof.cpp:393",
 "fn": "Coop_PcDump",
 "args": [
-"(int)sPcPh[fManager_c::EXECUTE]",
-"(int)sPcPh[fManager_c::DRAW]",
-"(int)sPcPh[fManager_c::NONE]"
+"(int)sPcPh[FManagerC::EXECUTE]",
+"(int)sPcPh[FManagerC::DRAW]",
+"(int)sPcPh[FManagerC::NONE]"
 ],
 "note": ""
 }
@@ -1761,8 +1771,8 @@
 "at": "mods/extra/coop_prof.cpp:394",
 "fn": "Coop_PcDump",
 "args": [
-"(int)(sPcPh[fManager_c::CREATE] + sPcPh[fManager_c::DELETE])",
-"(int)sPcPh[fManager_c::CONNECT]",
+"(int)(sPcPh[FManagerC::CREATE] + sPcPh[FManagerC::DELETE])",
+"(int)sPcPh[FManagerC::CONNECT]",
 "sHooks"
 ],
 "note": ""
@@ -1775,9 +1785,9 @@
 "at": "mods/extra/coop_prof.cpp:456",
 "fn": "Coop_PcDump",
 "args": [
-"gLoadedOverlays[i].id",
-"Coop_PfA((u32)gLoadedOverlays[i].start)",
-"gLoadedOverlays[i].size"
+"g_loaded_overlays[i].id",
+"Coop_PfA((u32)g_loaded_overlays[i].start)",
+"g_loaded_overlays[i].size"
 ],
 "note": ""
 }
@@ -1862,7 +1872,7 @@
 "115": {
 "sites": [
 {
-"at": "mods/extra/coop_anim.cpp:337",
+"at": "mods/extra/coop_anim.cpp:553",
 "fn": "Coop_AnimTick",
 "args": [
 "sAnNo[0]",
@@ -1878,7 +1888,7 @@
 "116": {
 "sites": [
 {
-"at": "mods/extra/coop_anim.cpp:338",
+"at": "mods/extra/coop_anim.cpp:554",
 "fn": "Coop_AnimTick",
 "args": [
 "sAnNoId",
@@ -1894,7 +1904,7 @@
 "120": {
 "sites": [
 {
-"at": "mods/extra/coop_flags.cpp:50",
+"at": "mods/extra/coop_flags.cpp:52",
 "fn": "Coop_FlagsLakitu",
 "args": [
 "0",
@@ -1904,7 +1914,7 @@
 "note": "(word \"0\": the hidden Lakitu gone)"
 },
 {
-"at": "mods/extra/coop_flags.cpp:74",
+"at": "mods/extra/coop_flags.cpp:76",
 "fn": "Coop_FlagsRx",
 "args": [
 "(int)w",
@@ -1914,7 +1924,7 @@
 "note": "the bits it gave, in halves"
 },
 {
-"at": "mods/extra/coop_flags.cpp:97",
+"at": "mods/extra/coop_flags.cpp:99",
 "fn": "Coop_Flags4",
 "args": [
 "(int)w",
@@ -1946,7 +1956,7 @@
 "124": {
 "sites": [
 {
-"at": "mods/extra/coop_save.cpp:294",
+"at": "mods/extra/coop_save.cpp:335",
 "fn": "Coop_SaveFrame",
 "args": [
 "d[i].slot",
@@ -1962,7 +1972,7 @@
 "125": {
 "sites": [
 {
-"at": "mods/extra/coop_save.cpp:281",
+"at": "mods/extra/coop_save.cpp:322",
 "fn": "Coop_SaveFrame",
 "args": [
 "0",
@@ -1972,7 +1982,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_save.cpp:296",
+"at": "mods/extra/coop_save.cpp:337",
 "fn": "Coop_SaveFrame",
 "args": [
 "sWaitWhy",
@@ -1988,11 +1998,11 @@
 "130": {
 "sites": [
 {
-"at": "mods/extra/coop_talk.cpp:149",
+"at": "mods/extra/coop_talk.cpp:162",
 "fn": "Coop_TkTruth",
 "args": [
 "tf",
-"a->actorID",
+"a->actor_id_value",
 "(int)id - 1"
 ],
 "note": ""
@@ -2004,7 +2014,7 @@
 "131": {
 "sites": [
 {
-"at": "mods/extra/coop_talk.cpp:251",
+"at": "mods/extra/coop_talk.cpp:339",
 "fn": "Coop_TkBuddy",
 "args": [
 "Coop_DoorFrame()",
@@ -2020,12 +2030,12 @@
 "132": {
 "sites": [
 {
-"at": "mods/extra/coop_talk.cpp:266",
+"at": "mods/extra/coop_talk.cpp:354",
 "fn": "Coop_TkBuddy",
 "args": [
 "Coop_DoorFrame()",
 "step",
-"local ? 0 : t->mPlayerNo"
+"local ? 0 : t->m_player_no"
 ],
 "note": ""
 }
@@ -2033,10 +2043,94 @@
 "fields": "F étape qui",
 "doc": "L'étape finit (même F attendu sur les deux consoles) ; qui : 0 notre joueur parle, 1 l'autre."
 },
+"134": {
+"sites": [
+{
+"at": "mods/extra/coop_talk.cpp:201",
+"fn": "Coop_TkMeet",
+"args": [
+"c->m_player_no",
+"a->actor_id_value",
+"a->m_death_table_id"
+],
+"note": "log 134 slot actor_id_value death-id"
+}
+]
+},
+"135": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:323",
+"fn": "Coop_SpTrace",
+"args": [
+"F",
+"(int)off",
+"(int)v"
+],
+"note": ""
+}
+]
+},
+"136": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:306",
+"fn": "Coop_SpTrace",
+"args": [
+"F",
+"(int)(off >> 6)",
+"Coop_SpFold16(h)"
+],
+"note": ""
+}
+]
+},
+"137": {
+"sites": [
+{
+"at": "mods/extra/coop_talk.cpp:240",
+"fn": "Coop_TkKoopaFree",
+"args": [
+"i",
+"a->actor_id_value",
+"0"
+],
+"note": "log 137 slot actor_id_value"
+}
+]
+},
+"138": {
+"sites": [
+{
+"at": "mods/extra/coop_talk.cpp:221",
+"fn": "Coop_TkStep",
+"args": [
+"q->m_player_no",
+"a->actor_id_value",
+"base & 0x3f"
+],
+"note": "log 138 slot actor_id_value base"
+}
+]
+},
+"139": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:315",
+"fn": "Coop_SpTrace",
+"args": [
+"F",
+"(int)off",
+"(int)*(const u32 *)((const u8 *)a + off)"
+],
+"note": ""
+}
+]
+},
 "140": {
 "sites": [
 {
-"at": "mods/extra/coop_spawn.cpp:103",
+"at": "mods/extra/coop_spawn.cpp:159",
 "fn": "Coop_SpDump",
 "args": [
 "F",
@@ -2046,7 +2140,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_spawn.cpp:133",
+"at": "mods/extra/coop_spawn.cpp:197",
 "fn": "Coop_SpDumpArm",
 "args": [
 "-1",
@@ -2062,12 +2156,22 @@
 "141": {
 "sites": [
 {
-"at": "mods/extra/coop_spawn.cpp:104",
+"at": "mods/extra/coop_native.cpp:4572",
+"fn": "Coop_NsCapture",
+"args": [
+"sNs.F * 10 + tag",
+"(int)o",
+"(int)*(const u32 *)((const u8 *)x + o)"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_spawn.cpp:160",
 "fn": "Coop_SpDump",
 "args": [
-"(int)((u32)data_0209e650 >> 16)",
-"data_0209e650 & 0xffff",
-"data_ov002_0210e160 & 0xffff"
+"(int)((u32)g_actor_rng >> 16)",
+"g_actor_rng & 0xffff",
+"s_player_rng & 0xffff"
 ],
 "note": ""
 }
@@ -2078,10 +2182,10 @@
 "142": {
 "sites": [
 {
-"at": "mods/extra/coop_spawn.cpp:114",
+"at": "mods/extra/coop_spawn.cpp:172",
 "fn": "Coop_SpDump",
 "args": [
-"a->mDeathTableID * 1000 + a->actorID % 1000",
+"a->m_death_table_id * 1000 + a->actor_id_value % 1000",
 "Coop_SpFold16(Coop_SpPosV(a))",
 "Coop_SpState16(a, lo, hi, heapLo)"
 ],
@@ -2094,12 +2198,12 @@
 "143": {
 "sites": [
 {
-"at": "mods/extra/coop_spawn.cpp:122",
+"at": "mods/extra/coop_spawn.cpp:180",
 "fn": "Coop_SpDump",
 "args": [
-"a->actorID",
-"a->mPos.x >> 12",
-"a->mPos.z >> 12"
+"a->actor_id_value",
+"a->m_pos.x >> 12",
+"a->m_pos.z >> 12"
 ],
 "note": ""
 }
@@ -2110,7 +2214,7 @@
 "144": {
 "sites": [
 {
-"at": "mods/extra/coop_spawn.cpp:125",
+"at": "mods/extra/coop_spawn.cpp:183",
 "fn": "Coop_SpDump",
 "args": [
 "nl",
@@ -2126,7 +2230,7 @@
 "145": {
 "sites": [
 {
-"at": "mods/extra/coop_spawn.cpp:325",
+"at": "mods/extra/coop_spawn.cpp:1094",
 "fn": "Coop_SpTake",
 "args": [
 "nc",
@@ -2142,7 +2246,7 @@
 "146": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2674",
+"at": "mods/extra/coop_native.cpp:4004",
 "fn": "Coop_WxManStep",
 "args": [
 "sWx.nNew",
@@ -2158,7 +2262,7 @@
 "147": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2101",
+"at": "mods/extra/coop_native.cpp:3120",
 "fn": "Coop_WxTakeMan",
 "args": [
 "1",
@@ -2168,7 +2272,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:2673",
+"at": "mods/extra/coop_native.cpp:4003",
 "fn": "Coop_WxManStep",
 "args": [
 "2",
@@ -2181,6 +2285,20 @@
 "fields": "1 id actorID · 2 id actorID",
 "doc": "Les premiers de chaque (6 max) : 1 chez le nouveau seul, 2 chez l'ancien seul (id = death id)."
 },
+"149": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:1096",
+"fn": "Coop_SpTake",
+"args": [
+"n",
+"ns",
+"(int)(d[4] | d[5] << 8)"
+],
+"note": "records, made, the first one's kind"
+}
+]
+},
 "150": {
 "sites": [
 {
@@ -2189,7 +2307,7 @@
 "args": [
 "Coop_DoorFrame()",
 "a->pitch",
-"gCamera->mAngleX"
+"g_camera->m_angle_x"
 ],
 "note": ""
 }
@@ -2227,7 +2345,7 @@
 "args": [
 "Coop_DoorFrame()",
 "Coop_CnnAid(no)",
-"gCamera->mAngleX"
+"g_camera->m_angle_x"
 ],
 "note": ""
 }
@@ -2240,7 +2358,7 @@
 "fn": "Coop_CnnBusy",
 "args": [
 "Coop_DoorFrame()",
-"Coop_CnnAid(p->mPlayerNo & 3)",
+"Coop_CnnAid(p->m_player_no & 3)",
 "Coop_CnnAid(s)"
 ],
 "note": ""
@@ -2254,7 +2372,7 @@
 "fn": "Coop_CnnPre",
 "args": [
 "Coop_DoorFrame()",
-"(int)(c->uniqueID & 0xffff)",
+"(int)(c->unique_id & 0xffff)",
 "solid"
 ],
 "note": ""
@@ -2264,7 +2382,7 @@
 "155": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1741",
+"at": "mods/extra/coop_native.cpp:2339",
 "fn": "Coop_WxIndex",
 "args": [
 "(int)(r0 >> 10)",
@@ -2284,7 +2402,7 @@
 "fn": "Coop_CnnPhase",
 "args": [
 "Coop_DoorFrame()",
-"(int)(c->uniqueID & 0xffff)",
+"(int)(c->unique_id & 0xffff)",
 "step"
 ],
 "note": ""
@@ -2308,7 +2426,7 @@
 "158": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:1742",
+"at": "mods/extra/coop_native.cpp:2340",
 "fn": "Coop_WxIndex",
 "args": [
 "(int)nA",
@@ -2324,7 +2442,7 @@
 "159": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2190",
+"at": "mods/extra/coop_native.cpp:3329",
 "fn": "Coop_WxTakeData",
 "args": [
 "id",
@@ -2340,7 +2458,7 @@
 "160": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:571",
+"at": "mods/extra/coop_native.cpp:870",
 "fn": "Coop_NsMergeMem",
 "args": [
 "sNs.F",
@@ -2356,7 +2474,7 @@
 "161": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:574",
+"at": "mods/extra/coop_native.cpp:873",
 "fn": "Coop_NsMergeMem",
 "args": [
 "sNs.F",
@@ -2366,7 +2484,7 @@
 "note": ""
 },
 {
-"at": "mods/extra/coop_native.cpp:578",
+"at": "mods/extra/coop_native.cpp:877",
 "fn": "Coop_NsMergeMem",
 "args": [
 "sNs.F",
@@ -2382,7 +2500,7 @@
 "162": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3060",
+"at": "mods/extra/coop_native.cpp:4469",
 "fn": "Coop_NsDrop",
 "args": [
 "F",
@@ -2398,7 +2516,7 @@
 "163": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3153",
+"at": "mods/extra/coop_native.cpp:4743",
 "fn": "Coop_NsStep",
 "args": [
 "F",
@@ -2414,7 +2532,7 @@
 "164": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3161",
+"at": "mods/extra/coop_native.cpp:4753",
 "fn": "Coop_NsStep",
 "args": [
 "F",
@@ -2430,7 +2548,7 @@
 "165": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5427",
+"at": "mods/extra/coop_native.cpp:8077",
 "fn": "Coop_NsPlanMake",
 "args": [
 "lv",
@@ -2446,7 +2564,7 @@
 "166": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5453",
+"at": "mods/extra/coop_native.cpp:8103",
 "fn": "Coop_NsPlanMake",
 "args": [
 "lv",
@@ -2462,7 +2580,7 @@
 "167": {
 "sites": [
 {
-"at": "mods/extra/coop_four.cpp:520",
+"at": "mods/extra/coop_four.cpp:648",
 "fn": "Coop_Rx4Diag",
 "args": [
 "sRx4Ok",
@@ -2478,7 +2596,7 @@
 "168": {
 "sites": [
 {
-"at": "mods/extra/coop_four.cpp:521",
+"at": "mods/extra/coop_four.cpp:649",
 "fn": "Coop_Rx4Diag",
 "args": [
 "COOP_RT->connectedMask",
@@ -2494,7 +2612,7 @@
 "169": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5219",
+"at": "mods/extra/coop_native.cpp:7845",
 "fn": "Coop_MeetNo",
 "args": [
 "why",
@@ -2510,7 +2628,7 @@
 "170": {
 "sites": [
 {
-"at": "mods/extra/coop_four.cpp:522",
+"at": "mods/extra/coop_four.cpp:650",
 "fn": "Coop_Rx4Diag",
 "args": [
 "sPlan4.pl[2] * 1000 + sPlan4.pl[3]",
@@ -2526,7 +2644,7 @@
 "171": {
 "sites": [
 {
-"at": "mods/extra/coop_four.cpp:523",
+"at": "mods/extra/coop_four.cpp:651",
 "fn": "Coop_Rx4Diag",
 "args": [
 "sSlN[0] * 1000 + sSlN[1]",
@@ -2542,7 +2660,7 @@
 "172": {
 "sites": [
 {
-"at": "mods/extra/coop_four.cpp:524",
+"at": "mods/extra/coop_four.cpp:652",
 "fn": "Coop_Rx4Diag",
 "args": [
 "sTx4N",
@@ -2558,7 +2676,7 @@
 "173": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5201",
+"at": "mods/extra/coop_native.cpp:7824",
 "fn": "Coop_Diag4",
 "args": [
 "a * 1000 + pb->pCtl * 100 + (pb->ctlAge > 99 ? 99 : pb->ctlAge)",
@@ -2574,11 +2692,11 @@
 "174": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5207",
+"at": "mods/extra/coop_native.cpp:7830",
 "fn": "Coop_Diag4",
 "args": [
 "s * 100 + aid",
-"(gPlayers[s] != 0) * 10 + (Coop_IsPeerInStage(s, (u8)gCurrentSublevel, gCurrentAreaId) != 0)",
+"(g_players[s] != 0) * 10 + (Coop_IsPeerInStage(s, (u8)g_current_sublevel, g_current_area_id) != 0)",
 "st->levelId * 1000 + (u8)st->areaId"
 ],
 "note": ""
@@ -2590,7 +2708,7 @@
 "175": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:5338",
+"at": "mods/extra/coop_native.cpp:7971",
 "fn": "Coop_NsPlanMake",
 "args": [
 "a",
@@ -2606,7 +2724,7 @@
 "176": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:2675",
+"at": "mods/extra/coop_native.cpp:4005",
 "fn": "Coop_WxManStep",
 "args": [
 "sWx.chgPk",
@@ -2622,7 +2740,7 @@
 "177": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3343",
+"at": "mods/extra/coop_native.cpp:4992",
 "fn": "Coop_NsStep",
 "args": [
 "F",
@@ -2638,12 +2756,12 @@
 "178": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3270",
+"at": "mods/extra/coop_native.cpp:4903",
 "fn": "Coop_NsStep",
 "args": [
 "sNoRoomLv",
 "(int)(sWxSz >> 10)",
-"(int)(Memory::rootHeapPtr->VMaxAllocatableSize() >> 10)"
+"(int)(Memory::root_heap_ptr->v_max_allocatable_size() >> 10)"
 ],
 "note": ""
 }
@@ -2654,7 +2772,7 @@
 "179": {
 "sites": [
 {
-"at": "mods/extra/coop_four.cpp:525",
+"at": "mods/extra/coop_four.cpp:653",
 "fn": "Coop_Rx4Diag",
 "args": [
 "sFlRx",
@@ -2670,7 +2788,7 @@
 "180": {
 "sites": [
 {
-"at": "mods/extra/coop_stats.cpp:143",
+"at": "mods/extra/coop_stats.cpp:155",
 "fn": "Coop_StatsDraw",
 "args": [
 "sStFps * 1000 + (miss > 999 ? 999 : miss)",
@@ -2686,7 +2804,7 @@
 "181": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3404",
+"at": "mods/extra/coop_native.cpp:5066",
 "fn": "Coop_NsStep",
 "args": [
 "Coop_PaceLateTake()",
@@ -2702,7 +2820,7 @@
 "182": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3412",
+"at": "mods/extra/coop_native.cpp:5074",
 "fn": "Coop_NsStep",
 "args": [
 "Coop_CrC(0) * 1000 + Coop_CrC(1)",
@@ -2718,7 +2836,7 @@
 "183": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3413",
+"at": "mods/extra/coop_native.cpp:5075",
 "fn": "Coop_NsStep",
 "args": [
 "Coop_CrC(6) * 1000 + Coop_CrC(7)",
@@ -2734,7 +2852,7 @@
 "184": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3373",
+"at": "mods/extra/coop_native.cpp:5034",
 "fn": "Coop_NsStep",
 "args": [
 "F",
@@ -2750,7 +2868,7 @@
 "185": {
 "sites": [
 {
-"at": "mods/extra/coop_native.cpp:3408",
+"at": "mods/extra/coop_native.cpp:5070",
 "fn": "Coop_NsStep",
 "args": [
 "a",
@@ -2766,7 +2884,7 @@
 "186": {
 "sites": [
 {
-"at": "mods/extra/coop_four.cpp:333",
+"at": "mods/extra/coop_four.cpp:425",
 "fn": "Coop_WmEvFlush",
 "args": [
 "e >> 8",
@@ -2778,5 +2896,1179 @@
 ],
 "fields": "état aid connectés*10+hôte",
 "doc": "Événement WM (connexion/déconnexion). Hôte : état 7 connecté / 9 déconnecté pour cet aid. Invité : 0x80|état à sa connexion."
+},
+"187": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2325",
+"fn": "Coop_WxIndex",
+"args": [
+"(int)((u32)sWxM & 0xffffff)",
+"(int)sWxSz",
+"-1"
+],
+"note": "(the ARM7 arena's heap first: the root stays the game's)"
+},
+{
+"at": "mods/extra/coop_native.cpp:2330",
+"fn": "Coop_WxIndex",
+"args": [
+"(int)((u32)sWxM & 0xffffff)",
+"(int)sWxSz",
+"(int)(r >> 10)"
+],
+"note": "(the actors' heap: ~54 KB free in Bob-omb Battlefield with every"
+},
+{
+"at": "mods/extra/coop_native.cpp:2333",
+"fn": "Coop_WxIndex",
+"args": [
+"(int)((u32)sWxM & 0xffffff)",
+"(int)sWxSz",
+"(int)(r >> 10)"
+],
+"note": ""
+}
+]
+},
+"188": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2280",
+"fn": "Coop_WxGapCheck",
+"args": [
+"(int)((u32)sWxM & 0xffffff)",
+"(int)sWxSz",
+"0"
+],
+"note": ""
+}
+]
+},
+"189": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:178",
+"fn": "Coop_GapPurge",
+"args": [
+"(int)(sGapA[i] & 0xffffff)",
+"(int)sGapZ[i]",
+"0"
+],
+"note": ""
+}
+]
+},
+"190": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:245",
+"fn": "Coop_GapAlloc",
+"args": [
+"(int)(best & 0xffffff)",
+"(int)size",
+"(int)(bestN >> 10)"
+],
+"note": ""
+}
+]
+},
+"191": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:328",
+"fn": "Coop_AnHeapAlloc",
+"args": [
+"(int)size",
+"(int)h->v_max_allocatable_size()",
+"h == Memory::root_heap_ptr"
+],
+"note": ""
+}
+]
+},
+"192": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:240",
+"fn": "Coop_GapAlloc",
+"args": [
+"(int)size",
+"(int)big",
+"(int)bigP"
+],
+"note": ""
+}
+]
+},
+"193": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:326",
+"fn": "Coop_AnHeapAlloc",
+"args": [
+"(int)size",
+"(int)h->v_max_allocatable_size()",
+"(int)g->v_max_allocatable_size()"
+],
+"note": ""
+}
+]
+},
+"194": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:302",
+"fn": "Coop_ExHeapIn",
+"args": [
+"(int)(lo & 0xffffff)",
+"(int)(hi - lo)",
+"sExHeap != 0"
+],
+"note": ""
+}
+]
+},
+"195": {
+"sites": [
+{
+"at": "mods/extra/coop_anim.cpp:323",
+"fn": "Coop_AnHeapAlloc",
+"args": [
+"(int)size",
+"(int)h->v_max_allocatable_size()",
+"(int)x->v_max_allocatable_size()"
+],
+"note": ""
+}
+]
+},
+"199": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4353",
+"fn": "Coop_WxRepair",
+"args": [
+"F",
+"sWxRep * 10 + T",
+"S * 10 + sWx.role"
+],
+"note": "(the apply counts of frames up to F + delay went out before this: none"
+}
+]
+},
+"200": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:693",
+"fn": "Coop_EntSpread",
+"args": [
+"e",
+"aid",
+"ea->x"
+],
+"note": "200 entrance, aid, x: our player on its spot"
+}
+]
+},
+"201": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1653",
+"fn": "Coop_PfSpike",
+"args": [
+"F",
+"Coop_PfT(sPfIx)",
+"Coop_PfT(sPfFp)"
+],
+"note": "201 F index fingerprints"
+}
+]
+},
+"202": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5370",
+"fn": "Coop_NsSpawn",
+"args": [
+"Coop_PfT((u16)(pt1 - pt0))",
+"Coop_PfT((u16)(pt2 - pt1)) * 1000 + Coop_PfT((u16)(OS_GetTickLo() - pt3)) % 1000",
+"Coop_PfT((u16)(pt3 - pt2))"
+],
+"note": "202 the meeting's spawn: body, the rest, voice, red coins (tenths of % of a frame)"
+}
+]
+},
+"203": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5123",
+"fn": "",
+"args": [
+"F",
+"Coop_PfT((u16)(OS_GetTickLo() - mt0))",
+"0"
+],
+"note": "203 the meeting's sync"
+}
+]
+},
+"204": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3228",
+"fn": "Coop_WxMake",
+"args": [
+"id",
+"kind",
+"a == 0 ? -1 : a->should_be_killed ? 0 : 1"
+],
+"note": "made: death id, kind, 1 alive (0 its init said no)"
+}
+]
+},
+"206": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:191",
+"fn": "Coop_SpDumpArm",
+"args": [
+"hf",
+"sSpR[ri].key[i]",
+"sSpR[ri].v[i]"
+],
+"note": ""
+}
+]
+},
+"207": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3136",
+"fn": "Coop_WxTakeMan",
+"args": [
+"sNs.F",
+"diff",
+"mine * 100 + n"
+],
+"note": "(traced) its fingerprints compared: blocks apart, ours*100+its"
+},
+{
+"at": "mods/extra/coop_native.cpp:3141",
+"fn": "Coop_WxTakeMan",
+"args": [
+"sNs.F",
+"-1",
+"i"
+],
+"note": ""
+}
+]
+},
+"208": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3343",
+"fn": "Coop_WxTakeData",
+"args": [
+"sNs.F",
+"blk",
+"mask"
+],
+"note": "(traced) a block of it written"
+}
+]
+},
+"209": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4540",
+"fn": "Coop_NsCapture",
+"args": [
+"sNs.F",
+"sWx.okAck",
+"sWx.txAck"
+],
+"note": ""
+}
+]
+},
+"210": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3755",
+"fn": "Coop_WxGen",
+"args": [
+"sWx.genN",
+"(int)c | (int)end << 16",
+"sWx.cut[r] | len << 8"
+],
+"note": ""
+}
+]
+},
+"211": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4548",
+"fn": "Coop_NsCapture",
+"args": [
+"sNs.F",
+"sWx.okAck",
+"sWx.txAck"
+],
+"note": ""
+}
+]
+},
+"212": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1655",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT((u16)(sPfS[1] - sPfS[0]))",
+"Coop_PfT((u16)(sPfS[2] - sPfS[1]))",
+"Coop_PfT((u16)(sPfS[3] - sPfS[2]))"
+],
+"note": "212-214 the step's parts: blob, capture, hash | send+merge+tick, after-wait, players | meeting, records..repair, apply"
+}
+]
+},
+"213": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1656",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT((u16)(sPfS[4] - sPfS[3]))",
+"Coop_PfT((u16)(sPfS[6] - sPfS[5]))",
+"0"
+],
+"note": "212-214 the step's parts: blob, capture, hash | send+merge+tick, after-wait, players | meeting, records..repair, apply"
+}
+]
+},
+"214": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1657",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT((u16)(sPfS[7] - sPfS[6]))",
+"Coop_PfT((u16)(sPfS[8] - sPfS[7]))",
+"Coop_PfT((u16)(sPfS[9] - sPfS[8]))"
+],
+"note": "212-214 the step's parts: blob, capture, hash | send+merge+tick, after-wait, players | meeting, records..repair, apply"
+}
+]
+},
+"215": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1658",
+"fn": "Coop_PfSpike",
+"args": [
+"(int)sPfW[0] * 10000 + Coop_PfT(sPfW[1])",
+"Coop_PfT(sPfW[2])",
+"Coop_PfT(sPfW[3])"
+],
+"note": "212-214 the step's parts: blob, capture, hash | send+merge+tick, after-wait, players | meeting, records..repair, apply"
+},
+{
+"at": "mods/extra/coop_native.cpp:3401",
+"fn": "Coop_WxTakeData",
+"args": [
+"(int)off | sNs.F << 12",
+"(int)*dst",
+"(int)src"
+],
+"note": ""
+}
+]
+},
+"216": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4581",
+"fn": "Coop_NsCapture",
+"args": [
+"sNs.F * 10 + tag",
+"(int)x->m_pos.y",
+"(int)(u32)x"
+],
+"note": ""
+}
+]
+},
+"217": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:260",
+"fn": "Coop_SpTrace",
+"args": [
+"F << 12 | a->actor_id_value",
+"n",
+"Coop_SpState16(a, ulo, hi, heapLo)"
+],
+"note": ""
+}
+]
+},
+"218": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:243",
+"fn": "Coop_SpTrace",
+"args": [
+"a->actor_id_value << 8 | n",
+"(int)o",
+"(int)v"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_spawn.cpp:271",
+"fn": "Coop_SpTrace",
+"args": [
+"a->actor_id_value << 8 | n",
+"(int)o",
+"(int)v"
+],
+"note": ""
+}
+]
+},
+"219": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5607",
+"fn": "Coop_ViewFrame",
+"args": [
+"sNs.F * 10 + i",
+"sCv[i].px << 16 | (sCv[i].pz & 0xffff)",
+"(int)sNs.camYaw[i]"
+],
+"note": ""
+}
+]
+},
+"221": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1303",
+"fn": "Coop_NsFix",
+"args": [
+"t->f * 10 + pm->slot",
+"dx >> 6",
+"dz >> 6"
+],
+"note": ""
+}
+]
+},
+"222": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1304",
+"fn": "Coop_NsFix",
+"args": [
+"t->f * 10 + pm->slot",
+"dy >> 6",
+"da | (int)(hold ? 1 << 20 : 0) | (int)(t->st != h->st ? 1 << 21 : 0)"
+],
+"note": ""
+}
+]
+},
+"223": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:11242",
+"fn": "Coop_CcProcess",
+"args": [
+"sNs.F * 100 + Coop_PlayerAid(ownerID) * 10 + Coop_PlayerAid(oid)",
+"horizontal_distance >> 6",
+"overlap >> 6"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:11305",
+"fn": "Coop_CcProcess",
+"args": [
+"sNs.F * 100 + Coop_PlayerAid(ownerID) * 10 + Coop_PlayerAid(oid)",
+"horizontal_distance >> 6",
+"overlap >> 6"
+],
+"note": ""
+}
+]
+},
+"224": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2969",
+"fn": "Coop_WxFillData",
+"args": [
+"sWxM->idxD[ai]",
+"sWxM->idxK[ai]",
+"ml"
+],
+"note": ""
+}
+]
+},
+"225": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3302",
+"fn": "Coop_WxTakeData",
+"args": [
+"id",
+"aid",
+"n * 10 + Coop_WxHasObj(id, aid)"
+],
+"note": ""
+}
+]
+},
+"226": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1659",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT(sPfK[0])",
+"Coop_PfT(sPfK[1])",
+"(int)sPfK[3] * 10000 + Coop_PfT(sPfK[2])"
+],
+"note": ""
+}
+]
+},
+"227": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1661",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT((u16)(sPfM[1] - sPfS[3])) * 1000 + Coop_PfT((u16)(sPfM[2] - sPfM[1]))",
+"Coop_PfT((u16)(sPfM[3] - sPfM[2])) * 1000 + Coop_PfT((u16)(sPfM[4] - sPfM[3]))",
+"Coop_PfT((u16)(sPfS[4] - sPfM[4]))"
+],
+"note": ""
+}
+]
+},
+"228": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1660",
+"fn": "Coop_PfSpike",
+"args": [
+"Coop_PfT(sPfB[0]) * 1000 + Coop_PfT(sPfB[1])",
+"(int)sPfB[2]",
+"(int)sPfB[3]"
+],
+"note": ""
+}
+]
+},
+"229": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:225",
+"fn": "Coop_SpTrace",
+"args": [
+"F",
+"0",
+"0"
+],
+"note": "(the dump's frame)"
+}
+]
+},
+"230": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:2906",
+"fn": "Coop_WxFillLate",
+"args": [
+"(int)(sWxLtU & 0xffff)",
+"Coop_WxDid(a)",
+"nb"
+],
+"note": ""
+}
+]
+},
+"231": {
+"sites": [
+{
+"at": "mods/extra/coop_spawn.cpp:311",
+"fn": "Coop_SpTrace",
+"args": [
+"(int)(x->unique_id & 0xffffff)",
+"x->actor_id_value",
+"x->m_death_table_id"
+],
+"note": ""
+}
+]
+},
+"233": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5351",
+"fn": "Coop_NsSpawn",
+"args": [
+"(tr != 0 ? Coop_Uf(tr->f) : -1) * 10 + pm->aid",
+"(int)(st & 0xffff)",
+"c ? (int)((u32)c->m_state & 0xffff) : -1"
+],
+"note": ""
+}
+]
+},
+"237": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4338",
+"fn": "Coop_WxRepair",
+"args": [
+"F",
+"T",
+"S"
+],
+"note": ""
+}
+]
+},
+"238": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:7750",
+"fn": "Coop_MeetNow",
+"args": [
+"Coop_CanMeet() | (Coop_Bl1()->pCtl != 0) << 1 | (Coop_Bl1()->pMeet != 0) << 2 | (Coop_PeerLinked() != 0) << 3 |\n                              (Coop_InCourse() != 0) << 4 | (Coop_BlobReady() != 0) << 5 | (Coop_SameStar() != 0) << 6 | Coop_IsHost() << 7 | lv << 8",
+"Coop_Bl1()->ctlAge | Coop_Bl1()->pLevel << 8",
+"p->sess | p->epoch << 8 | (p->magic == 'L') << 16"
+],
+"note": ""
+}
+]
+},
+"239": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:7754",
+"fn": "Coop_MeetNow",
+"args": [
+"Coop_CanMeetWhy()",
+"sNs.nm",
+"sNs.F"
+],
+"note": ""
+}
+]
+},
+"240": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4631",
+"fn": "Coop_NsPendStep",
+"args": [
+"sNsPendN",
+"me",
+"Coop_NsAnyGone()"
+],
+"note": ""
+}
+]
+},
+"241": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4640",
+"fn": "Coop_NsPendStep",
+"args": [
+"sNsPendN",
+"sNsGen",
+"sNs.nm"
+],
+"note": ""
+}
+]
+},
+"243": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:6522",
+"fn": "Coop_FarHeldC",
+"args": [
+"sNs.F",
+"sFhBad",
+"sFhN"
+],
+"note": ""
+}
+]
+},
+"244": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:6820",
+"fn": "Coop_Spawn",
+"args": [
+"sNs.F",
+"(int)actor_id_value | (o != 0) << 16",
+"pos->x >> 12"
+],
+"note": ""
+}
+]
+},
+"245": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:199",
+"fn": "Coop_Gone4Tick",
+"args": [
+"a",
+"r->last",
+"r->epoch"
+],
+"note": ""
+}
+]
+},
+"246": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4915",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"sNs.epoch",
+"0"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:5004",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"sNs.epoch",
+"waited"
+],
+"note": ""
+}
+]
+},
+"247": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4998",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"((const CoopRuntime *)g_mb_segment_buffer)->rxAge",
+"waited"
+],
+"note": "the host silent (off, out of range): no one relays, each alone"
+}
+]
+},
+"248": {
+"sites": [
+{
+"at": "mods/extra/coop_four.cpp:173",
+"fn": "Coop_Gone4Tick",
+"args": [
+"sAgeMax4",
+"rt->connectedMask",
+"0"
+],
+"note": ""
+}
+]
+},
+"249": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4928",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"(int)((u32)(OS_GetTick() >> 6) % 1000000u)",
+"Coop_NsMinLast() * 10 + (F == COOP_LS_MEET ? Coop_NsMeetTruths() : 9)"
+],
+"note": ""
+}
+]
+},
+"250": {
+"sites": [
+{
+"at": "mods/extra/coop_actors.cpp:301",
+"fn": "Coop_O1AfV",
+"args": [
+"0",
+"400000 + (int)sO1AfBad",
+"(int)sO1AfN"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:5803",
+"fn": "Coop_O1Tick",
+"args": [
+"sNs.F",
+"k * 100000 + (int)sO1Bad[k]",
+"(int)sO1N[k]"
+],
+"note": ""
+}
+]
+},
+"251": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3428",
+"fn": "Coop_WxTakeData",
+"args": [
+"sNs.F * 10 + sWx.role",
+"(int)(a->unique_id & 0xffff)",
+"blk * 1000 + nW251"
+],
+"note": "fr = 0;"
+}
+]
+},
+"252": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3438",
+"fn": "Coop_WxTakeData",
+"args": [
+"sNs.F * 10 + sWx.role",
+"id",
+"blk"
+],
+"note": "(debug) a rock's block with no target here"
+}
+]
+},
+"253": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:3985",
+"fn": "Coop_WxManStep",
+"args": [
+"sWxRep",
+"sp",
+"sWx.nLost"
+],
+"note": ""
+}
+]
+},
+"254": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:6285",
+"fn": "Coop_MipPre",
+"args": [
+"sNs.F",
+"1",
+"(int)(a->unique_id & 0xffffff)"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6300",
+"fn": "Coop_MipPre",
+"args": [
+"sNs.F",
+"3",
+"(int)(a->unique_id & 0xffffff)"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6313",
+"fn": "Coop_MipPre",
+"args": [
+"sNs.F",
+"2",
+"(int)(a->unique_id & 0xffffff)"
+],
+"note": ""
+}
+]
+},
+"255": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:6740",
+"fn": "Coop_TitleQuit",
+"args": [
+"1",
+"rt->isHost * 16 + rt->connectedMask",
+"rt->wmState"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:6756",
+"fn": "Coop_TitleQuit",
+"args": [
+"2",
+"0",
+"0"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:9769",
+"fn": "Coop_LinkLost",
+"args": [
+"3",
+"g_current_msg_id",
+"0"
+],
+"note": ""
+}
+]
+},
+"256": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:6265",
+"fn": "Coop_MouthFree",
+"args": [
+"sNs.F",
+"p->m_player_no",
+"e != 0 ? 1 : 0"
+],
+"note": ""
+}
+]
+},
+"257": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5314",
+"fn": "Coop_NsSpawn",
+"args": [
+"sNs.F",
+"q->param1 & 3",
+"pm->sch & 3"
+],
+"note": "(issue #6a) the form its owner wears now: hidden since, it kept the"
+}
+]
+},
+"258": {
+"sites": [
+{
+"at": "mods/extra/coop_save.cpp:227",
+"fn": "Coop_SvWrite",
+"args": [
+"(int)file",
+"g_save_block.active_file",
+"sLentN"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_save.cpp:310",
+"fn": "Coop_SvLend",
+"args": [
+"-1",
+"on",
+"sLentN"
+],
+"note": ""
+}
+]
+},
+"259": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:1526",
+"fn": "Coop_FoldSlot",
+"args": [
+"slot",
+"g_num_coins[slot]",
+"g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]"
+],
+"note": ""
+}
+]
+},
+"260": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:5207",
+"fn": "",
+"args": [
+"F",
+"0",
+"0"
+],
+"note": ""
+}
+]
+},
+"261": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:9527",
+"fn": "Coop_LobbyLinkX",
+"args": [
+"rt->connectedMask",
+"rt->wmState",
+"rt->rxAge"
+],
+"note": ""
+}
+]
+},
+"262": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4673",
+"fn": "Coop_LabTp",
+"args": [
+"F",
+"sLabTpAid",
+"sLabTpX >> 12"
+],
+"note": ""
+}
+]
+},
+"270": {
+"sites": [
+{
+"at": "mods/extra/coop_memo.cpp:406",
+"fn": "Coop_MemoTick",
+"args": [
+"(int)sMbgHit",
+"(int)sMbgMiss",
+"(int)sMbgBad * 10 + sMbgPatched"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:7513",
+"fn": "Coop_BossStep",
+"args": [
+"-1",
+"0",
+"sLvAge"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_native.cpp:7528",
+"fn": "Coop_BossSess",
+"args": [
+"F",
+"h * 10 + ask",
+"sBossW * 10 + sBossGo"
+],
+"note": ""
+}
+]
+},
+"271": {
+"sites": [
+{
+"at": "mods/extra/coop_draw.cpp:103",
+"fn": "Coop_DrawVerifyTick",
+"args": [
+"(int)sDrawN",
+"(int)sDrawBad",
+"0"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_save.cpp:444",
+"fn": "Coop_GuestFile",
+"args": [
+"how",
+"rt->savedActive",
+"n"
+],
+"note": ""
+}
+]
+},
+"272": {
+"sites": [
+{
+"at": "mods/extra/coop_native.cpp:4820",
+"fn": "Coop_NsStep",
+"args": [
+"F",
+"(int)sNs.hash[i]",
+"(int)gCoopPerfAB"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_save.cpp:403",
+"fn": "Coop_HostFileWait",
+"args": [
+"sHfWait",
+"(int)(gCoopHostHas & 0xfff)",
+"(int)(gCoopHostHas >> 12)"
+],
+"note": ""
+},
+{
+"at": "mods/extra/coop_save.cpp:436",
+"fn": "Coop_GuestFile",
+"args": [
+"sHfWait",
+"(int)(has & 0xfff)",
+"(int)(has >> 12)"
+],
+"note": ""
+}
+]
+},
+"273": {
+"sites": [
+{
+"at": "mods/extra/coop_memo.cpp:408",
+"fn": "Coop_MemoTick",
+"args": [
+"(int)sLzHit",
+"(int)sLzMiss",
+"(int)sLzBytes"
+],
+"note": ""
+}
+]
+},
+"274": {
+"sites": [
+{
+"at": "mods/extra/coop_talk.cpp:439",
+"fn": "Coop_ShowMessage",
+"args": [
+"t->m_player_no",
+"((dActor_c *)a)->actor_id_value",
+"(int)msg"
+],
+"note": "log 274 slot actor_id_value msg"
+}
+]
 }
 }

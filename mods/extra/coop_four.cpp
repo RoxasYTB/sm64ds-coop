@@ -21,18 +21,18 @@
    Sizes: MP 330 + 4 (512 + 38) + 3 (112 + 4 (180 + 32)) = 5410 us of the
    5600; the parent's receive buffer 2 x ((8 + 3 (12 + 180) + 31) & ~31) =
    0x4c0, the runtime's. */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
 #include "coop_rt.h"
-#include "nitro/os/interrupt.h"
-#include "nitro/os/system.h"
-#include "private/wm_views.h"
-#include "nitro/mi/memory.h"
-#include "nitro/wm/wm.h"
-#include "nitro/wm/wm_api.h"
-#include "nitro/pad/pad.h"
-#include "SaveBlock.h"
-#include "nitro/os/tick.h"
+#include "nitro/os/os_interrupts.h"
+#include "nitro/os/os_cpu_mode.h"
+#include "nitro/wm/wm_internal_views.h"
+#include "nitro/mi/mi_memory_ops.h"
+#include "nitro/wm/wm_types.h"
+#include "nitro/wm/wm_functions.h"
+#include "nitro/pad/pad_input.h"
+#include "engine/save/save_section.h"
+#include "nitro/os/os_ticks.h"
 /* MI_CpuCopy8 copies a byte a time; when both ends and the size are word
    aligned MIi_CpuCopy32 writes the same bytes (no copy here overlaps) */
 static inline void Coop_Cpy(const void *s, void *d, u32 n) {
@@ -42,7 +42,7 @@ static inline void Coop_Cpy(const void *s, void *d, u32 n) {
         MI_CpuCopy8(s, d, n);
 }
 extern "C" {
-extern void *data_020a0f7c; /* the link runtime */
+extern void *g_mb_segment_buffer; /* the link runtime */
 void Coop_NsRxTouch(void); /* (coop_native.cpp) */
 void Coop_OnSendDoneX(void *arg); /* coop_pace.cpp: every link send's end */
 void DC_FlushRange(const void *startAddr, u32 nBytes);
@@ -92,7 +92,7 @@ typedef char CoopPk4ChildOk[sizeof(CoopPk4Child) == COOP_C4 ? 1 : -1];
 typedef char CoopPk4ParentOk[sizeof(CoopPk4Parent) == COOP_P4 ? 1 : -1];
 typedef char CoopPk4TxOk[COOP_P4 <= sizeof(((CoopRuntime *)0)->txBuf) ? 1 : -1];
 
-#define COOP_RT ((CoopRuntime *)data_020a0f7c)
+#define COOP_RT ((CoopRuntime *)g_mb_segment_buffer)
 
 /* every console's newest record, by aid (the wireless IRQ writes them) */
 static CoopLs4 sRx4[COOP_MAX_PLAYERS];
@@ -245,7 +245,7 @@ static int Coop_FlMineOk(void) { /* our file is the one played (not the lobby's 
     return (COOP_RT->localState.flags & COOP_FLAG_IN_STAGE) != 0;
 }
 static u16 Coop_FlHalf(int h) {
-    u32 v = ((const u32 *)&gSaveBlock.file)[h / 2 + 1];
+    u32 v = ((const u32 *)&g_save_block.file)[h / 2 + 1];
     return (u16)((h & 1) ? v >> 16 : v);
 }
 static void Coop_FlOut(CoopSlice *sl) {
@@ -282,11 +282,14 @@ static void Coop_FlOut(CoopSlice *sl) {
         return;
     }
 }
+extern "C" void Coop_HostHalfIn(int h, u16 v);
 static void Coop_FlIn(const CoopSlice *sl) { /* (wireless interrupt) */
     int h = (sl->fl & 63) - 1;
     u8 w = sFlQw;
     if (h < 0 || h >= COOP_FL_H || (sl->fl >> 6) == COOP_RT->localAid)
         return;
+    if ((sl->fl >> 6) == 0) /* the host's own: a late guest's file (coop_save.cpp) */
+        Coop_HostHalfIn(h, sl->fv);
     if ((u8)(w - sFlQr) >= COOP_FLQ) {
 #if COOP_LOG
         sFlDrop++;
@@ -334,16 +337,24 @@ static void Coop_SliceOut(CoopSlice *sl, int aid) {
 static volatile u16 sSlN[COOP_MAX_PLAYERS]; /* (debug: log 171) slices taken, by aid */
 static volatile u16 sTx4N, sTx4Skip, sTx4Fail; /* (debug: log 172) */
 #endif
+/* the slices of each console's state taken since the title (or this lobby:
+   Coop_HostFileWait): its state is whole once all are in (Coop_LobbyChar) */
+volatile u16 gCoopSlGot[COOP_MAX_PLAYERS];
+#define COOP_SL_ALL ((1u << COOP_SLN) - 1)
+static int Coop_StateWhole(int aid) {
+    return (gCoopSlGot[aid & (COOP_MAX_PLAYERS - 1)] & COOP_SL_ALL) == COOP_SL_ALL;
+}
 static void Coop_SliceIn(const CoopSlice *sl) {
     CoopRuntime *rt = COOP_RT;
     u32 o, n;
     int aid = COOP_SL_AID(sl), idx = COOP_SL_IDX(sl);
     Coop_FlIn(sl);
-    if (sl->ai == 0xff || aid >= COOP_MAX_PLAYERS || aid == rt->localAid || idx >= COOP_SLN)
+    if (sl->ai == 255 || aid >= COOP_MAX_PLAYERS || aid == rt->localAid || idx >= COOP_SLN)
         return;
 #if COOP_LOG
     sSlN[aid]++;
 #endif
+    gCoopSlGot[aid] |= (u16)(1u << idx);
     o = (u32)idx * COOP_SL;
     n = sizeof(CoopPlayerState) - o;
     Coop_Cpy(sl->d, (u8 *)&rt->peers[aid] + o, n < COOP_SL ? n : COOP_SL);
@@ -387,12 +398,13 @@ extern "C" void Coop_Tx4Relay(void) {
     DC_FlushRange(rt->txBuf, COOP_P4);
 }
 
-/* ---- the frame's send (Coop_Tick in mods/unit0203d7b8.cpp, the 4-player mode) ---- */
+/* ---- the frame's send (Coop_Tick in mods/Link.cpp, the 4-player mode) ---- */
 extern "C" int Coop_Tx4Len(void) {
     return COOP_RT->isHost ? COOP_P4 : COOP_C4;
 }
 static u16 sSeq4;
 extern "C" void Coop_Wx4Tick(void);
+extern "C" int Coop_Wx4Pending(void);
 extern "C" int Coop_WxBuildB(u8 *b); /* coop_native.cpp: our transfer part, as a WXC packet */
 extern "C" int Coop_PaceBDry(void);  /* coop_pace.cpp */
 extern "C" void Coop_PaceBFed(void);
@@ -403,20 +415,21 @@ extern "C" void Coop_PaceBFed(void);
 static volatile u8 sWmEvW, sWmEvR;
 static u16 sWmEv[8]; /* state << 8 | aid, from the WM callbacks */
 extern "C" void Coop_WmEvent(int state, int aid) { /* (WM callback) */
-    sWmEv[sWmEvW & 7] = (u16)((state & 0xff) << 8 | (aid & 0xff));
+    sWmEv[sWmEvW & 7] = (u16)((state & U8_MAX) << 8 | (aid & U8_MAX));
     sWmEvW++;
 }
 static void Coop_WmEvFlush(void) {
     while (sWmEvR != sWmEvW) {
         u16 e = sWmEv[sWmEvR & 7];
         sWmEvR++;
-        Coop_Log(186, e >> 8, e & 0xff, COOP_RT->connectedMask * 10 + COOP_RT->isHost);
+        Coop_Log(186, e >> 8, e & U8_MAX, COOP_RT->connectedMask * 10 + COOP_RT->isHost);
     }
 }
+static u8 sTx4IdleB; /* the last frame's packet was the parts (a host in no session) */
 extern "C" void Coop_Tx4(void) {
     CoopRuntime *rt = COOP_RT;
     u16 mask;
-    int len;
+    int len, idle, run;
     Coop_WmEvFlush();
     if (rt->isHost) {
         CoopPk4Parent *o = (CoopPk4Parent *)(void *)rt->txBuf;
@@ -430,11 +443,20 @@ extern "C" void Coop_Tx4(void) {
 #endif
             return;
         }
-        if (Coop_PaceBDry() >= 2 && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
+        /* (issue #18) a host in no session sends no second packet (coop_pace.cpp
+           Coop_PaceTick is a session's), and sBDry stood still: the parts of two
+           children's world transfer (a meeting of theirs, the host elsewhere) never
+           went on, the meeting given up at F900 and made again, for good (lag, the
+           coins out of step). It sends them in place of its record every other frame. */
+        run = Coop_NativeRunning();
+        idle = !run && Coop_Wx4Pending() && !sTx4IdleB;
+        sTx4IdleB = 0;
+        if ((run ? Coop_PaceBDry() >= 2 : idle) && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
             /* (no second packet for 2 frames: the transfer's parts go as this one, as a
                child's do. The host's record went in the MP period after the one its send
                just missed, every frame, its end a vblank late: no room for the second.
                The records carry COOP_LS_N frames, the next one covers this.) */
+            sTx4IdleB = (u8)idle;
             Coop_PaceBFed();
             DC_FlushRange(rt->txBuf, (u32)len);
             rt->sendBusy = 1;
@@ -470,7 +492,7 @@ extern "C" void Coop_Tx4(void) {
         CoopPk4Child *o = (CoopPk4Child *)(void *)rt->txBuf;
         rt->localState.magic = COOP_PKT_CHILD;
         rt->localState.flags |= COOP_FLAG_ACTIVE;
-        mask = 0x0001;
+        mask = 1;
         if (Coop_PaceBDry() >= 2 && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
             Coop_PaceBFed(); /* (no second packet for 2 frames: the part goes as this one, coop_pace.cpp) */
             len = COOP_C4;
@@ -504,7 +526,7 @@ extern "C" void Coop_Tx4(void) {
 #define COOP_WX4_KEEP 60
 static u8 sWxR[COOP_MAX_PLAYERS][COOP_WX4_PART]; /* host: by aid, the newest part */
 static u8 sWxRLen[COOP_MAX_PLAYERS], sWxRNew[COOP_MAX_PLAYERS];
-static u8 sWxRAge[COOP_MAX_PLAYERS] = {0xff, 0xff, 0xff, 0xff};
+static u8 sWxRAge[COOP_MAX_PLAYERS] = {255, 255, 255, 255};
 static u16 sWxSeq;
 static u16 Coop_Wx4Len(const u8 *w) { /* its data's length, from the head (CoopWx.len) */
     return (u16)(w[14] | w[15] << 8);
@@ -568,7 +590,7 @@ extern "C" int Coop_Wx4Pack(u8 *b, const u8 *w, int len) {
                     b[at + 1] = (u8)l;
                     Coop_Cpy(sWxR[a], b + at + 2, (u32)l);
                     if (l == COOP_WX4_HEAD) { /* (no chunk in it) */
-                        b[at + 2 + 6] = b[at + 2 + 7] = 0xff; /* seq */
+                        b[at + 2 + 6] = b[at + 2 + 7] = 255; /* seq */
                         b[at + 2 + 14] = b[at + 2 + 15] = 0;  /* len */
                     } else {
                         sWxRNew[a] = 0;
@@ -599,7 +621,7 @@ extern "C" int Coop_Wx4Append(u8 *b, int at, const u8 *w, int len) {
 extern "C" void Coop_Wx4Tick(void) {
     int a;
     for (a = 0; a < COOP_MAX_PLAYERS; a++)
-        if (sWxRAge[a] < 0xff)
+        if (sWxRAge[a] < 255)
             sWxRAge[a]++;
 }
 /* the host has a part to send on (its second packet is worth it) */
@@ -623,12 +645,12 @@ static volatile u16 sRx4Ok, sRx4Bad, sRx4BadLen, sRx4BadMag; /* (debug: log 167)
 extern "C" void Coop_Rx4Diag(int F) {
 #if COOP_LOG
     if ((F & 127) == 0 && Coop_Four()) {
-        Coop_Log(167, sRx4Ok, sRx4Bad, sRx4BadLen * 1000 + (sRx4BadMag & 0xff));
+        Coop_Log(167, sRx4Ok, sRx4Bad, sRx4BadLen * 1000 + (sRx4BadMag & U8_MAX));
         Coop_Log(168, COOP_RT->connectedMask, COOP_RT->localAid, sPlan4.pl[0] * 1000 + sPlan4.pl[1]);
         Coop_Log(170, sPlan4.pl[2] * 1000 + sPlan4.pl[3], sPlan4.fr, sPlan4.frOld);
         Coop_Log(171, sSlN[0] * 1000 + sSlN[1], sSlN[2] * 1000 + sSlN[3], COOP_RT->isHost);
         Coop_Log(172, sTx4N, sTx4Skip, sTx4Fail);
-        Coop_Log(179, sFlRx, sFlDrop, (int)(sFlHas[1] & 0xffffff) ^ (int)(sFlHas[2] & 0xff) << 24);
+        Coop_Log(179, sFlRx, sFlDrop, (int)(sFlHas[1] & 0xffffff) ^ (int)(sFlHas[2] & U8_MAX) << 24);
         sFlRx = sFlDrop = 0;
         sRx4Ok = sRx4Bad = 0;
         sSlN[0] = sSlN[1] = sSlN[2] = sSlN[3] = 0;
@@ -643,7 +665,7 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
     if (rt->isHost) {
         const CoopPk4Child *k = (const CoopPk4Child *)(const void *)cb->data;
         if (cb->aid < 1 || cb->aid >= COOP_MAX_PLAYERS) {
-            COOP_RX4_BAD(cb, 0xfe);
+            COOP_RX4_BAD(cb, 254);
             return;
         }
         sAge4[cb->aid] = 0;
@@ -670,7 +692,7 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
         const CoopPk4Parent *b = (const CoopPk4Parent *)(const void *)cb->data;
         int a;
         if (cb->aid != 0) {
-            COOP_RX4_BAD(cb, 0xfd);
+            COOP_RX4_BAD(cb, 253);
             return;
         }
         if (b->magic == COOP_PKT4_WXP) {
@@ -710,25 +732,25 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
    and bits 0-1, as in the 2-player mode; aid 2 bits 2-3 and aid 3 bits 4-5,
    stored ^ 3 so a file that never had them reads Yoshi (an unknown aid 1's
    default). The seats of the lobby go in aid order over the consoles here. */
-#include "SaveBlock.h"
+#include "engine/save/save_section.h"
 extern "C" int Coop_SavedCharOf(const u8 *f, int aid) {
     if (aid <= 0)
-        return f[0x41] & 3;
+        return f[65] & 3;
     if (aid == 1)
-        return (f[0x43] & 0x80) ? (f[0x43] & 3) : 3;
-    return ((f[0x43] >> (2 * aid - 2)) & 3) ^ 3;
+        return (f[67] & 0x80) ? (f[67] & 3) : 3;
+    return ((f[67] >> (2 * aid - 2)) & 3) ^ 3;
 }
-/* the guests' real characters (param1), the host once they play */
+/* the guests' real characters (create_param), the host once they play */
 extern "C" void Coop_SaveGuestChars(CoopRuntime *rt) {
-    u8 *f = (u8 *)&gSaveBlock.file;
-    u8 v = f[0x43];
+    u8 *f = (u8 *)&g_save_block.file;
+    u8 v = f[67];
     int a;
     if (rt->peers[1].flags & COOP_FLAG_IN_STAGE)
         v = (u8)((v & ~0x83) | 0x80 | (rt->peers[1].character & 3));
     for (a = 2; a < COOP_MAX_PLAYERS; a++)
         if ((rt->connectedMask & (1u << a)) && (rt->peers[a].flags & COOP_FLAG_IN_STAGE))
             v = (u8)((v & ~(3u << (2 * a - 2))) | (((rt->peers[a].character & 3) ^ 3u) << (2 * a - 2)));
-    f[0x43] = v;
+    f[67] = v;
 }
 /* the aid seated at lobby seat `seat` (-1: none) */
 extern "C" int Coop_SeatAid(int seat) {
@@ -751,23 +773,59 @@ extern "C" int Coop_MyLobbyChar(void) {
     if (rt == 0)
         return -1;
     if (rt->isHost)
-        f = (const u8 *)&gSaveBlock.file;
-    else if (rt->peers[0].magic != 0)
-        f = (const u8 *)&rt->peers[0].fx;
+        f = (const u8 *)&g_save_block.file;
+    else if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE))
+        f = (const u8 *)&rt->peers[0].fx; /* (a host in a stage sends no file: issue #18) */
     else
         return -1;
     return Coop_SavedCharOf(f, rt->localAid);
 }
 
+/* The lobby's figures (slot 0 the host, 1 the guest): their characters in the
+   host's file, -1 while the guest has not got it yet. A guest joining a game
+   already running (issue #21): a host in a stage sends no file (its fx there
+   is its player's collisions and events), and their random bits gave the
+   host's figure a character it may not have (Mario on a new file). There a
+   console in a stage shows the character it plays (its state's), ours the
+   Yoshi it starts with (Coop_GuestFile: the host's words on a blank file),
+   and one not in yet stays unknown (the lobby's Yoshi). A figure is made
+   once: a state taken only in part (its slices come one a packet, flags
+   before the character) gave the host's figure a Mario it does not play,
+   so the state must be whole first (Coop_StateWhole). */
+extern "C" int Coop_LobbyChar(int slot) {
+    const CoopRuntime *rt = COOP_RT;
+    const u8 *f;
+    if (rt == 0)
+        return -1;
+    if (rt->isHost)
+        f = (const u8 *)&g_save_block.file;
+    else if (rt->peers[0].magic != 0 && (!rt->four || Coop_StateWhole(0)))
+        f = (const u8 *)&rt->peers[0].fx; /* (a state half in: its slices from two states, issue #21) */
+    else
+        return -1;
+    slot = Coop_SeatAid(slot); /* (the seats in aid order) */
+    if (slot < 0)
+        return -1;
+    if (!rt->isHost && (rt->peers[0].flags & COOP_FLAG_IN_STAGE)) {
+        if (slot == rt->localAid)
+            return 3;
+        if (rt->peers[slot].magic != 0 && (rt->peers[slot].flags & COOP_FLAG_IN_STAGE) &&
+            (!rt->four || Coop_StateWhole(slot)))
+            return rt->peers[slot].character & 3;
+        return -1;
+    }
+    return Coop_SavedCharOf(f, slot);
+}
+
 /* ---- the link taken down for good (issue #8, log 255) ----
-   Coop_Stop (mods/unit0203d7b8.cpp, its body here) called WM_End, which only
+   Coop_Stop (mods/Link.cpp, its body here) called WM_End, which only
    works from IDLE: from MP (parent or child) it failed and the radio stayed
    up, the library initialized. A Save & Quit to the title kept the co-op
    active too (nothing stopped it), so the next HOST or JOIN skipped its
    reset, the title faded out with no scene to go to (a white screen), or its
    WM_Initialize failed (WM_Init: ILLEGAL_STATE) and waited for good. Now:
    WM_Reset (any state to IDLE), then WM_End (IDLE to READY; on success
-   WmReceiveFifo calls WM_Finish), from their callbacks (PXI interrupt). The
+   wm_receive_fifo calls WM_Finish), from their callbacks (PXI interrupt). The
    others see us silent: the guests of a host that left get "Host
    disconnected", the host of a guest that left plays on. */
 static volatile u8 sWmDown; /* 1: WM_Reset sent, 2: WM_End sent, 0: done */
@@ -817,6 +875,8 @@ extern "C" void Coop_FourReset(void) {
     int i;
     MI_CpuClear8(sRx4, sizeof(sRx4));
     sSlOut = sSlAid = 0;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++)
+        gCoopSlGot[i] = 0;
     MI_CpuClear8(&sPlan4, sizeof(sPlan4));
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
 #if COOP_STATS
@@ -824,7 +884,7 @@ extern "C" void Coop_FourReset(void) {
 #endif
         sAge4[i] = sDead4[i] = sDeadSess[i] = sDeadEp[i] = 0;
         sWxRLen[i] = sWxRNew[i] = 0;
-        sWxRAge[i] = 0xff;
+        sWxRAge[i] = 255;
     }
     sSelfMag = sSelfSess = sSelfEp = 0;
 #if COOP_DEBUG

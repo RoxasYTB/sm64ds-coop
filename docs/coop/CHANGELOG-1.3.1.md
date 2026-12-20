@@ -6,7 +6,7 @@ v1.3.1 pairs with v1.3 in any game.
 
 ## Fixed
 
-- **Black screen when entering the rec room** (the 1-star door on the castle's
+- Black screen when entering the rec room (the 1-star door on the castle's
   first floor, [issue #1](https://github.com/RoxasYTB/sm64ds-coop/issues/1)).
   The build emptied two pictures it took for VS-mode-only files,
   `data/picture/for_vs_cross.bmd` and `data/picture/for_vs_island.bmd`, but

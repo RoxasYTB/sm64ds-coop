@@ -1,0 +1,83 @@
+diff --git a/config/rom/main/pointers.txt b/config/rom/main/pointers.txt
+index bb9f4251..65ed8fff 100644
+--- a/config/rom/main/pointers.txt
++++ b/config/rom/main/pointers.txt
+@@ -6972,8 +6972,8 @@ from:0x0203b530 kind:arm_call to:0x02053258 module:main
+ from:0x0203b550 kind:arm_call to:0x02053258 module:main
+ from:0x0203b580 kind:arm_call to:0x02053258 module:main
+ from:0x0203b59c kind:arm_call to:0x02053258 module:main
+-from:0x0203b5bc kind:arm_call to:0x01ffa4bc module:none
+-from:0x0203b5c4 kind:arm_call to:0x01ff98f4 module:none
++from:0x0203b5bc kind:arm_call to:0x01ffa4bc module:itcm
++from:0x0203b5c4 kind:arm_call to:0x01ff98f4 module:itcm
+ from:0x0203b5e0 kind:arm_call to:0x02053258 module:main
+ from:0x0203b604 kind:arm_call to:0x02053258 module:main
+ from:0x0203b630 kind:arm_call to:0x02053258 module:main
+@@ -11311,7 +11311,7 @@ from:0x0206eb18 kind:arm_call to:0x02070788 module:main
+ from:0x0206ecd8 kind:load to:0x0209a5e4 module:main
+ from:0x0206ecdc kind:load to:0x0209a5e8 module:main
+ from:0x0206ed28 kind:arm_call to:0x02070b98 module:main
+-from:0x0206eda8 kind:arm_call to:0x01ff9e2c module:none
++from:0x0206eda8 kind:arm_call to:0x01ff9e2c module:itcm
+ from:0x0206edf0 kind:arm_call to:0x020706b0 module:main
+ from:0x0206ee00 kind:arm_call to:0x020706b0 module:main
+ from:0x0206ee44 kind:arm_call to:0x020706b0 module:main
+@@ -11334,7 +11334,7 @@ from:0x0206f324 kind:load to:0x0209a614 module:main
+ from:0x0206f328 kind:load to:0x0209a618 module:main
+ from:0x0206f4c8 kind:arm_call to:0x02070b98 module:main
+ from:0x0206f4d4 kind:arm_call to:0x020707cc module:main
+-from:0x0206f4e8 kind:arm_call to:0x01ff9d40 module:none
++from:0x0206f4e8 kind:arm_call to:0x01ff9d40 module:itcm
+ from:0x0206f500 kind:arm_call to:0x020706b0 module:main
+ from:0x0206f544 kind:arm_call to:0x020706b0 module:main
+ from:0x0206f554 kind:arm_call to:0x020706b0 module:main
+@@ -11370,7 +11370,7 @@ from:0x020704c0 kind:load to:0x020a9fd8 module:main
+ from:0x020704c4 kind:load to:0x020a9ffc module:main
+ from:0x020704c8 kind:load to:0x020aa3d4 module:main
+ from:0x02070850 kind:arm_call to:0x01ff8708 module:itcm
+-from:0x0207094c kind:arm_call to:0x01ff9d40 module:none
++from:0x0207094c kind:arm_call to:0x01ff9d40 module:itcm
+ from:0x020709b8 kind:arm_call to:0x01ff8708 module:itcm
+ from:0x020709f0 kind:arm_call to:0x01ff8708 module:itcm
+ from:0x02070a20 kind:arm_call to:0x01ff8000 module:itcm
+@@ -11383,7 +11383,7 @@ from:0x02070b1c kind:arm_call to:0x01ff8708 module:itcm
+ from:0x02070b50 kind:arm_call to:0x01ff8708 module:itcm
+ from:0x02070bac kind:arm_call to:0x02070c68 module:main
+ from:0x02070bd4 kind:arm_call to:0x020715e0 module:main
+-from:0x02070ca4 kind:arm_call to:0x01ff9d40 module:none
++from:0x02070ca4 kind:arm_call to:0x01ff9d40 module:itcm
+ from:0x02070e04 kind:arm_call to:0x01ff8e10 module:itcm
+ from:0x02070e1c kind:arm_call to:0x020707f4 module:main
+ from:0x02070e40 kind:arm_call to:0x02071708 module:main
+diff --git a/config/rom/ov002/pointers.txt b/config/rom/ov002/pointers.txt
+index 795f4954..b3ea58cd 100644
+--- a/config/rom/ov002/pointers.txt
++++ b/config/rom/ov002/pointers.txt
+@@ -5631,10 +5631,10 @@ from:0x020dc5c8 kind:arm_call to:0x01ffa344 module:itcm
+ from:0x020dc624 kind:arm_call to:0x0203ae58 module:main
+ from:0x020dc6a0 kind:arm_call to:0x0203b0e8 module:main
+ from:0x020dc6d0 kind:arm_call to:0x0203b008 module:main
+-from:0x020dc6d8 kind:arm_call to:0x01ffa4bc module:none
+-from:0x020dc6e0 kind:arm_call to:0x01ff99a4 module:none
+-from:0x020dc6fc kind:arm_call to:0x01ffa4bc module:none
+-from:0x020dc708 kind:arm_call to:0x01ff98f4 module:none
++from:0x020dc6d8 kind:arm_call to:0x01ffa4bc module:itcm
++from:0x020dc6e0 kind:arm_call to:0x01ff99a4 module:itcm
++from:0x020dc6fc kind:arm_call to:0x01ffa4bc module:itcm
++from:0x020dc708 kind:arm_call to:0x01ff98f4 module:itcm
+ from:0x020dc730 kind:load to:0x020a0e40 module:main
+ from:0x020dc734 kind:load to:0x0209f4a0 module:main
+ from:0x020dc73c kind:load to:0x02082214 module:main
+diff --git a/config/rom/ov074/pointers.txt b/config/rom/ov074/pointers.txt
+index 1f91e8ca..5018b5da 100644
+--- a/config/rom/ov074/pointers.txt
++++ b/config/rom/ov074/pointers.txt
+@@ -166,7 +166,7 @@ from:0x021204bc kind:load to:0x02122e04 module:overlay(74)
+ from:0x021204e0 kind:arm_call to:0x01ffa594 module:itcm
+ from:0x021204e4 kind:arm_call to:0x01ffa344 module:itcm
+ from:0x021204f0 kind:arm_call to:0x02053258 module:main
+-from:0x021204f4 kind:arm_call to:0x01ffa4bc module:none
++from:0x021204f4 kind:arm_call to:0x01ffa4bc module:itcm
+ from:0x0212050c kind:arm_call to:0x01ff9378 module:itcm
+ from:0x02120510 kind:arm_call to:0x01ffa344 module:itcm
+ from:0x02120534 kind:arm_call to:0x0203b14c module:main

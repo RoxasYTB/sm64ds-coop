@@ -21,12 +21,12 @@
    "LAG" line's L and A in other tiles there spoilt the lives' icons; its
    count is log 180's). They are written again each frame shown (a scene
    loads the sheet again over them). */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
-#include "OAM.h"
-#include "OamAttr.h"
+#include "engine/render/sprite_oam.h"
+#include "engine/render/sprite_attributes.h"
 #if COOP_STATS
-#include "nitro/os/interrupt_vblank.h"
+#include "nitro/os/os_irq_vblank.h"
 extern "C" int Coop_PingTake(void);
 extern "C" void Coop_PaceWatch(void);
 extern "C" int Coop_PaceMissTake(void);
@@ -43,8 +43,8 @@ static const u8 kGlyph[G_NUM][12] = {
     {0x3f, 0x3f, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x0c, 0x3f, 0x3f}, /* I */
     {0x33, 0x3b, 0x3b, 0x3f, 0x3f, 0x37, 0x37, 0x33, 0x33, 0x33, 0x33, 0x33}, /* N */
     {0x1f, 0x3f, 0x30, 0x30, 0x30, 0x37, 0x37, 0x33, 0x33, 0x33, 0x3f, 0x1e}, /* G */
-    {0x00, 0x00, 0x0c, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x0c, 0x0c, 0x00, 0x00}, /* : */
-    {0x00, 0x00, 0x00, 0x00, 0x00, 0x3f, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00}, /* - */
+    {0, 0, 0x0c, 0x0c, 0, 0, 0, 0, 0x0c, 0x0c, 0, 0}, /* : */
+    {0, 0, 0, 0, 0, 0x3f, 0x3f, 0, 0, 0, 0, 0}, /* - */
 };
 static u16 sStGl[G_NUM][32]; /* each glyph's two tiles, as VRAM holds them */
 #endif
@@ -84,7 +84,7 @@ static void Coop_StMake(void) {
     sStOk = 1;
 }
 static void Coop_StPut(void) {
-    volatile u16 *obj = (volatile u16 *)0x06600000;
+    volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
     int g, k;
     for (g = 0; g < G_NUM; g++)
         for (k = 0; k < 16; k++) {
@@ -93,12 +93,12 @@ static void Coop_StPut(void) {
         }
 }
 static void Coop_StGlyph(int g, int x, int y) {
-    OamAttr e;
-    e.attr0 = 0x8000; /* tall, 8x16 */
-    e.attr1 = 0x0000;
+    OamEntry e;
+    e.attr0 = 32768; /* tall, 8x16 */
+    e.attr1 = 0;
     e.attr2 = (u16)(0x1000 | COOP_ST_TILE(g)); /* palette 1: the digits' */
-    e.attr3 = 0xffff;
-    OAM::Render(true, &e, x, y, -1, 1, 0);
+    e.attr3 = 65535;
+    g_oam::render(true, &e, x, y, -1, 1, 0);
 }
 static int Coop_StNum(int v, int x, int y) { /* -1: "--" */
     int d[3], n = 0, i;
@@ -114,7 +114,7 @@ static int Coop_StNum(int v, int x, int y) { /* -1: "--" */
         v /= 10;
     } while (v != 0 && n < 3);
     for (i = n - 1; i >= 0; i--, x += 8)
-        OAM::Render(true, OAM::NUMBERS[d[i]], x, y, -1, 1, 0);
+        g_oam::render(true, g_oam::g_numbers[d[i]], x, y, -1, 1, 0);
     return x;
 }
 #endif

@@ -42,9 +42,9 @@ for r in $(seq 1 $R); do
   LI=-1; [ -n "$OFFAT" ] && { LI=${OFFAT%@*}; curl -s -d '' -m 3 -XPOST "$H/api/press?i=$LI&keys=&frames=${OFFAT#*@}" >/dev/null; curl -s -d '' -m 3 -XPOST "$H/api/press?i=$LI&keys=OFF&frames=1" >/dev/null; }
   for rr in 1 2 3 4; do for i in $(seq 0 $((N-1))); do [ $i = $LI ] && continue; eval p=\$pat$i
     for st in $p; do k=${st%%:*}; f=${st##*:}; curl -s -d '' -m 3 -XPOST "$H/api/press?i=$i&keys=$k&frames=$f" >/dev/null; done; done; done
-  if [ -n "$PROF" ] && [ $r = 1 ]; then # (m_nowLoopProc and gPlayers move with each build: from its xMAP)
+  if [ -n "$PROF" ] && [ $r = 1 ]; then # (m_now_loop_proc and g_players move with each build: from its xMAP)
     X="${RM%/*}/final_link.o.xMAP"; [ -f "$X" ] || X=/home/yohan/Projets/sm64ds-coop/build/final_link.o.xMAP
-    PA=${PROFACT:-23c0118,$(awk '/ fManager_c::m_nowLoopProc\t/{print $1} / gPlayers\t/{print $1}' "$X" | head -2 | tr 'A-F\n' 'a-f,' | sed 's/,$//')${PROFSEL:+,$PROFSEL}}
+    PA=${PROFACT:-23c0118,$(awk '/ FManagerC::m_now_loop_proc\t/{print $1} / g_players\t/{print $1}' "$X" | head -2 | tr 'A-F\n' 'a-f,' | sed 's/,$//')${PROFSEL:+,$PROFSEL}}
     echo "prof act=$PA"
     for i in $(seq 0 $((N-1))); do curl -s -XPOST -d '' "$H/api/prof?i=$i&on=1&act=$PA" >/dev/null; done
   fi

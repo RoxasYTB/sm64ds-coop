@@ -85,6 +85,17 @@ struct HwAcc {
     u32 holdN = 0, holdMs = 0, holdMax = 0, hold40 = 0, holdWhy = 0; // lockstep holds (mailbox, log 184)
     u32 div = 0, spikes = 0;     // log 20 (fingerprints apart), log 100 (COOP_PERF spike)
 };
+struct TrS {
+    u64 fr;        // emulated frame (vblank) of this console
+    u32 vbl, tick, keys, cmd; // the game's vblank count, tick; the keys fed; a lab command's number (0: none)
+    s32 F;
+    s8 level, area;
+    u8 phase, nm, on, conn;
+    u16 hN;
+    u32 hMs;
+    s32 p[4][3];   // each slot's player position (fx32)
+    u8 aid[4], son; // ...its aid, on bits
+};
 struct LabInst {
     int id = 0;
     NDS *nds = nullptr;
@@ -115,7 +126,7 @@ struct LabInst {
     double fps = 0, frameMs = 0, waitMs = 0;
     // lab mailbox
     u32 lab = 0;
-    u32 arcTab = 0; // the game's archive table (FileLoader gArchiveTable: 13 x 20 bytes)
+    u32 arcTab = 0; // the game's archive table (FileLoader g_archive_table: 13 x 20 bytes)
     // commands run between frames
     std::mutex cmdLock;
     std::vector<std::function<void(LabInst &)>> cmds;
@@ -148,12 +159,18 @@ struct LabInst {
     std::deque<Sched> sched;   // a replay's, by frame
     // "DS réelle": what a real DS would show, in emulated time only (see HwFrame)
     std::mutex hwMx;
-    HwAcc hw[66]; // by level (gCurrentSublevel 0-63, session frames only), [64] all, [65] all session frames
+    HwAcc hw[66]; // by level (g_current_sublevel 0-63, session frames only), [64] all, [65] all session frames
     u64 hwTs = 0, hwIdle = 0, hwFBusy = 0;
     u32 hwTick = 0, hwVbl = 0, hwHoldN = 0, hwHoldMs = 0;
     s32 hwF = -1; // the session frame the last game frame ended on
     bool hwOn = false, hwSes = false;
     int hwLv = 64;
+    // the timeline (/api/tr): one sample per game frame (the mailbox's tick moved), a lab
+    // command or a change of the keys fed: for the transition and input-latency benches
+    std::mutex trMx;
+    std::vector<struct TrS> tr;
+    u64 trN = 0;
+    u32 trTick = 0, trKeys = 0, trCmd = 0;
 };
 
 static LabInst gInst[4];
@@ -304,7 +321,7 @@ struct LabBox {
     u8 hold, ver;
     u16 pad;
     LabAnm anim[4];
-    u32 actList; // &sActorList: {first, last}, nodes at actor+0x50 {prev, next, owner}
+    u32 actList; // &s_actor_list: {first, last}, nodes at actor+0x50 {prev, next, owner}
     u32 tabA, tabB; // SharedFilePtr *[196], [540]: u16 fileID at +0
     u32 heapMax, heapLeft; // the root heap (every 16 ticks)
 };
@@ -395,10 +412,10 @@ static void LabAnim(LabInst &in, const LabBox &b, int s, int &fid, double &fr, i
         nfr = (int)(R32(in, m.body + 0x54) & 0x3fffffff);
     }
 }
-// the level's actors, walking sActorList (players 0xbf left out)
+// the level's actors, walking s_actor_list (players 0xbf left out)
 static void SymLoadOnce();
-static u32 gPartCtl; // gParticleControl (the xMAP's): the scene's dPa_c
-static u32 gViewMtxA; // gViewMtx (the xMAP's): the live view matrix (Matrix4x3, fx32, world >> 3)
+static u32 gPartCtl; // g_particle_control (the xMAP's): the scene's dPa_c
+static u32 gViewMtxA; // g_view_mtx (the xMAP's): the live view matrix (Matrix4x3, fx32, world >> 3)
 // the game's camera: [view 4x3 (fx32, rows), the GPU's projection 4x4 (fx32)], for the 3D World's
 // "game camera" view (the same picture as the top screen, to compare the actors' placement)
 static void LabCamera(LabInst &in, std::ostringstream &o) {
@@ -409,7 +426,7 @@ static void LabCamera(LabInst &in, std::ostringstream &o) {
     for (int k = 0; k < 16; k++) o << "," << p[k];
     o << "]";
 }
-// the live particles: gParticleControl -> dPa_c -> +4 Particle::Manager; its
+// the live particles: g_particle_control -> dPa_c -> +4 Particle::Manager; its
 // active systems (+4 head, each +0 next, +8/+0x10 two particle lists, +0x18 its
 // definition), each particle (+0 next) at basePosition (+8) + offset (+0x14),
 // fx32 >> 3 of the world. Out: [[definition, x, y, z, rgb555], ...], at most 400.
@@ -496,6 +513,7 @@ static bool Inst_Boot(LabInst &in) {
         for (size_t k = 0; k < nm.size(); k++) name[k] = nm[k];
         memcpy(u.Nickname, name, nm.size() * 2);
         u.NameLength = (u8)nm.size();
+        if (const char *lg = getenv("LAB_LANG")) u.Settings = (u16)((u.Settings & ~7) | (atoi(lg) & 7)); // (0 JP 1 EN 2 FR 3 DE 4 IT 5 ES)
         u.UpdateChecksum();
     }
     args.Firmware = std::move(fw);
@@ -558,10 +576,11 @@ static std::atomic<u32> gHwWin{0};
 // alone (nothing runs on the DS: its timing stays the same). Record: u32 'WTCH', s32 F, u32 vbl, u32 len, bytes.
 static std::atomic<int> gWatchDid{-1};
 static std::atomic<int> gWatchF0{0}, gWatchF1{100000};
-static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + gPlayers[4] and their mPos
+static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + g_players[4] and their mPos
 static FILE *gWatchF[8];
 static void WatchFrame(LabInst &in);
 static std::atomic<int> gWatchAct{-1}; // act=ID: every live object of that actorID, list order ('WTCA' records)
+static std::atomic<u32> gWatchLen{0x480}; // len=: the bytes of each object act= writes (a player is 0x768)
 static void WatchFrame(LabInst &in) {
     LabBox b;
     if (!LabRead(in, b) || b.F < gWatchF0 || b.F > gWatchF1) return;
@@ -573,10 +592,11 @@ static void WatchFrame(LabInst &in) {
         for (int guard = 0; InRam(node) && guard < 1200; guard++) {
             u32 a = R32(in, node + 8);
             node = R32(in, node + 4);
-            if (InRam(a) && InRam(a + 0x480) && R16(in, a + 0x0c) == (u32)gWatchAct && !Ram(in, a + 0x0f)[0]) {
-                u32 h[4] = {0x41435457u, (u32)b.F, b.vbl, 0x480};
+            u32 len = gWatchLen;
+            if (InRam(a) && InRam(a + len) && R16(in, a + 0x0c) == (u32)gWatchAct && !Ram(in, a + 0x0f)[0]) {
+                u32 h[4] = {0x41435457u, (u32)b.F, b.vbl, len};
                 fwrite(h, 4, 4, f);
-                fwrite(Ram(in, a), 1, 0x480, f);
+                fwrite(Ram(in, a), 1, len, f);
             }
         }
         return;
@@ -686,6 +706,7 @@ static void HwJson(std::ostringstream &o, const HwAcc &a) {
 }
 static void LabCmd(LabInst &in, u32 cmd, u32 arg, const s32 pos[3]) {
     if (!LabFind(in)) return;
+    in.trCmd = cmd | 0x100; // (the timeline's next sample says a command went in)
     {
         std::lock_guard<std::mutex> l(in.recMx);
         in.rec.push_back({in.frames.load(), 'C', cmd, arg, pos[0], pos[1], pos[2]});
@@ -698,6 +719,27 @@ static void LabCmd(LabInst &in, u32 cmd, u32 arg, const s32 pos[3]) {
     memcpy(b + 8, &cmd, 4);
     ack++;
     memcpy(b + 16, &ack, 4);
+}
+// one timeline sample (after the emulated frame): a game frame ran, the keys fed changed, a command
+static void TrFrame(LabInst &in, u32 keys) {
+    LabBox b;
+    if (!in.lab || !LabRead(in, b)) return;
+    if (b.tick == in.trTick && keys == in.trKeys && !in.trCmd) return;
+    TrS t{};
+    t.fr = in.frames.load();
+    t.vbl = b.vbl; t.tick = b.tick; t.keys = keys; t.cmd = in.trCmd; t.F = b.F;
+    t.level = b.level; t.area = b.area; t.phase = b.phase; t.nm = b.nm; t.on = b.pl[0].on; t.conn = b.connected;
+    t.hN = (u16)b.holdN; t.hMs = b.holdMs;
+    for (int k = 0; k < 4; k++) {
+        t.p[k][0] = b.pl[k].x; t.p[k][1] = b.pl[k].y; t.p[k][2] = b.pl[k].z;
+        t.aid[k] = b.pl[k].aid;
+        t.son |= (u8)((b.pl[k].on ? 1 : 0) << k);
+    }
+    in.trTick = b.tick; in.trKeys = keys; in.trCmd = 0;
+    std::lock_guard<std::mutex> l(in.trMx);
+    if (in.tr.size() >= (1u << 18)) in.tr.erase(in.tr.begin(), in.tr.begin() + (1u << 16));
+    in.tr.push_back(t);
+    in.trN++;
 }
 static void Inst_Frame(LabInst &in) {
     {
@@ -768,6 +810,7 @@ static void Inst_Frame(LabInst &in) {
     double c0 = ThreadCpuMs();
     in.nds->RunFrame();
     HwFrame(in);
+    TrFrame(in, keys);
     if (gWatchDid >= 0 || gWatchAct >= 0) WatchFrame(in);
     in.cpuMs = in.cpuMs * 0.95 + 0.05 * (ThreadCpuMs() - c0);
     in.frameMs = in.frameMs * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
@@ -822,9 +865,11 @@ static void SymLoad() {
     std::string line;
     int ov = -1;
     while (std::getline(f, line)) {
-        if (line.rfind("#>", 0) == 0 && line.find(" gParticleControl ") != std::string::npos)
+        // a label: "#>ADDR name" (pinned by the lcf) or "  ADDR SIZE .bss name\t(obj)" (published by its unit)
+        bool pin = line.rfind("#>", 0) == 0, bss = line.size() > 28 && line.compare(0, 2, "  ") == 0 && line.compare(20, 5, ".bss ") == 0;
+        if ((pin && line.find(" g_particle_control ") != std::string::npos) || (bss && line.find(" g_particle_control\t") != std::string::npos))
             gPartCtl = (u32)strtoul(line.c_str() + 2, nullptr, 16);
-        if (line.rfind("#>", 0) == 0 && line.find(" gViewMtx ") != std::string::npos)
+        if ((pin && line.find(" g_view_mtx ") != std::string::npos) || (bss && line.find(" g_view_mtx\t") != std::string::npos))
             gViewMtxA = (u32)strtoul(line.c_str() + 2, nullptr, 16);
         if (line.rfind("#>", 0) == 0) {
             auto k = line.find("_TEXT_START");
@@ -1666,6 +1711,34 @@ int main(int argc, char **argv) {
         o << "{\"tot\":" << tot << "}";
         res.set_content(o.str(), "application/json");
     });
+    // the timeline: /api/tr?i=I&from=FRAME: one line per sample,
+    // "fr vbl tick keys cmd F level area phase nm on conn holdN holdMs son aid0..3 x0 y0 z0 .. x3 y3 z3"
+    sv.Get("/api/tr", [](const httplib::Request &r, httplib::Response &res) {
+        int i = r.has_param("i") ? atoi(r.get_param_value("i").c_str()) : 0;
+        u64 from = r.has_param("from") ? strtoull(r.get_param_value("from").c_str(), nullptr, 10) : 0;
+        if (i < 0 || i >= gN) { res.set_content("", "text/plain"); return; }
+        LabInst &in = gInst[i];
+        std::ostringstream o;
+        std::lock_guard<std::mutex> l(in.trMx);
+        auto it = std::lower_bound(in.tr.begin(), in.tr.end(), from, [](const TrS &a, u64 f) { return a.fr < f; });
+        for (; it != in.tr.end(); ++it) {
+            const TrS &t = *it;
+            o << t.fr << ' ' << t.vbl << ' ' << t.tick << ' ' << t.keys << ' ' << t.cmd << ' ' << t.F << ' ' << (int)t.level << ' '
+              << (int)t.area << ' ' << (int)t.phase << ' ' << (int)t.nm << ' ' << (int)t.on << ' ' << (int)t.conn << ' ' << t.hN << ' '
+              << t.hMs << ' ' << (int)t.son;
+            for (int k = 0; k < 4; k++) o << ' ' << (int)t.aid[k];
+            for (int k = 0; k < 4; k++) o << ' ' << t.p[k][0] << ' ' << t.p[k][1] << ' ' << t.p[k][2];
+            o << '\n';
+        }
+        res.set_content(o.str(), "text/plain");
+    });
+    sv.Get("/api/trnow", [](const httplib::Request &, httplib::Response &res) { // each console's emulated frame now
+        std::ostringstream o;
+        o << "[";
+        for (int i = 0; i < gN; i++) o << (i ? "," : "") << gInst[i].frames.load();
+        o << "]";
+        res.set_content(o.str(), "application/json");
+    });
     sv.Post("/api/ds/reset", [](const httplib::Request &r, httplib::Response &res) {
         gHwWin = r.has_param("win") ? (u32)atoi(r.get_param_value("win").c_str()) : 0; // win=N: the first N game frames only
         HwReset();
@@ -1862,6 +1935,7 @@ int main(int argc, char **argv) {
                  r.has_param("ty") ? atoi(r.get_param_value("ty").c_str()) : -1};
         int gap = r.has_param("gap") ? atoi(r.get_param_value("gap").c_str()) : 0;
         std::lock_guard<std::mutex> l(in->scLock);
+        if (r.has_param("clear") && r.get_param_value("clear") == "1") in->script.clear(); // (the queue dropped first)
         in->script.push_back(s);
         if (gap > 0) in->script.push_back({0, gap, -1, -1});
         res.set_content("{\"queued\":" + std::to_string(in->script.size()) + "}", "application/json");
@@ -1922,6 +1996,7 @@ int main(int argc, char **argv) {
             for (auto &f : gWatchF) if (f) { fclose(f); f = nullptr; }
             gWatchAct = (int)strtol(r.get_param_value("act").c_str(), nullptr, 0);
         }
+        if (r.has_param("len")) gWatchLen = std::min<u32>(std::max<u32>((u32)strtoul(r.get_param_value("len").c_str(), nullptr, 0) & ~3u, 0x100), 0x2000);
         if (r.has_param("hot")) gWatchHot = (u32)strtoul(r.get_param_value("hot").c_str(), nullptr, 0);
         if (r.has_param("ply")) gWatchPly = (u32)strtoul(r.get_param_value("ply").c_str(), nullptr, 0);
         if (r.has_param("flush")) for (auto &f : gWatchF) if (f) fflush(f);

@@ -1,4 +1,4 @@
-/* sm64ds-coop: the link runtime (mods/unit0203d7b8.cpp), shared with mods/extra
+/* sm64ds-coop: the link runtime (mods/Link.cpp), shared with mods/extra
    (its send state, for the world transfer). Layout only, no code. */
 #ifndef SM64DS_COOP_RT_H
 #define SM64DS_COOP_RT_H
@@ -21,7 +21,7 @@ typedef struct CoopRuntime {
     /* 32-byte aligned WM DMA buffers (struct itself is allocated 32-byte aligned) */
     u8 wmBuf[0x1300];
     u8 sendBuf[0x240];  /* >= the 512-byte parent / 508-byte child packet + WM header */
-    u8 recvBuf[0x4c0];  /* 2 x (512 + headers), 32-rounded */
+    u8 recv_buf[0x4c0];  /* 2 x (512 + headers), 32-rounded */
     u8 parentParamBuf[0x40];
     u8 scanParamBuf[0x20];
     u8 scanBssBuf[0xC0];
@@ -55,7 +55,7 @@ typedef struct CoopRuntime {
     u8 promptOpen;  /* the start prompt is up: leave its text alone */
     u8 prevTouch;
     u8 savedActive;
-    u8 savedFile[0x44]; /* gSaveBlock.file when the lobby started the game */
+    u8 savedFile[0x44]; /* g_save_block.file when the lobby started the game */
     u32 slot0Sum;   /* checksum of the slot-0 name last drawn */
     u8 hostAsking;  /* guest: the host's start prompt is open (bit 6) */
     u8 introFrames; /* frames on the "YOU ARE" screen (0: not there) */

@@ -1,13 +1,13 @@
 /* sm64ds-coop: the backup EEPROM writes, off the game thread and only where
    the bytes changed. A mods/extra file (no retail slot).
-   Retail SaveData::SaveDataToCart (src/engine/save/SaveData2.cpp) writes a
+   Retail SaveImage::save_data_to_cart (src/engine/save/SaveData2.cpp) writes a
    slot (file s at s * 128, the mini-game block at 384) as [sum 2][magic 8]
    [data], to the primary copy and then to the mirror at +0x1000, each as
-   three synchronous program+verify requests. SaveCurrentFile is the file
+   three synchronous program+verify requests. save_current_file is the file
    record (78 bytes) and the mini-game block (750 bytes): ~62 EEPROM pages of
    32 bytes, ~360 ms with the game thread asleep, and the other console of a
    session waits for it.
-   Here SaveDataToCart and ReadDataFromCart go to Coop_SvWrite / Coop_SvRead
+   Here save_data_to_cart and read_data_from_cart go to Coop_SvWrite / Coop_SvRead
    (ldr pc, [pc, #-4] over their first two words, put in at the first frame;
    the retail bodies stay callable from their trampolines):
      - The image (sum and magic as retail computes them, then the data) is
@@ -17,7 +17,7 @@
        it reads the page back and programs + verifies it only if it differs.
        The mirror is not touched until every primary page is right, as
        retail: a power-off leaves one valid copy, old or new
-       (ReadDataFromCart falls back to the mirror on a bad sum).
+       (read_data_from_cart falls back to the mirror on a bad sum).
      - Each page is one CARD_LockBackup ... CARD_UnlockBackup: a file load
        (CARD_LockRom) waits one page at most. The requests are the async
        ones, their result taken in the card thread's callback while the lock
@@ -25,40 +25,61 @@
      - In a stage (pause, star and course-clear saves, the co-op mirror save)
        the call returns at once (0, success); elsewhere (file select, boot,
        mini-games) it waits for its job and returns its result, as retail.
-     - Every ReadDataFromCart waits for the queue first, and so does a closed
+     - Every read_data_from_cart waits for the queue first, and so does a closed
        lid (the sleep comes 4 s later; in a session there is none).
      - Anything else (no EEPROM 64 Kbit, a download-play child, another
        thread, an unknown slot or size) goes to the retail body, once the
        queue is empty.
+   A guest never writes the host's file (issue #10). The lobby gives a guest
+   the host's file and its slot number (g_save_block.active_file), so every
+   save of the current file there (the pause menu's Save, a star, a course
+   clear, and the mirror save after the host's, Coop_SaveSync) wrote the
+   host's file over the guest's own file in that slot, or into it when it
+   was empty. While the current file is lent (sLent: Coop_StartFile on a
+   guest, Coop_SvLend), a write of g_save_block.file to a file slot is not
+   made and reports success, and the host is asked to save its own file
+   instead (our ptPad bumped: Coop_SaveSync there; the pause menu's Save
+   did not bump it before, only a message box or a course clear); the
+   guest's mirror save is not tried (Coop_SvLentNow). The
+   mini-game block (slot 3) is the guest's own and is still written. The
+   title menu clears it when it loads one of this console's own files (a
+   file picked, JOIN). The save_data_to_cart hook is put in for this even when
+   the background writer cannot run (another backup type: the retail
+   writes then).
    Logs (the game thread's, next frame):
      124 slot  pages-written(-1-n: failed after n)  ms(queued to done)
      125 why  ms-waited  0      (the game thread waited for the writer:
                                 why 1 read, 2 save outside a stage, 3 lid,
                                 4 retail call; 0 start: ms = 1 on, 0 off,
-                                then the reason 1-4) */
-#include "types.h"
+                                then the reason 1-4, + 4 when the
+                                lent-file check alone was put in)
+     258 slot  active_file  writes-refused  (at once: a lent file's write not
+                                made; 258 -1 lent 0 when sLent changes) */
+#include "base_types.h"
 #include "coop.h"
-#include "fBase_c.h"
-#include "SaveData.h"
-#include "nitro/os/thread.h"
-#include "nitro/os/system.h"
-#include "nitro/os/spinLock.h"
-#include "nitro/os/cache.h"
-#include "nitro/os/tick.h"
-#include "nitro/mi/memory.h"
-#include "nitro/card/card_common.h"
-#include "private/card_backup_spec.h"
+#include "game/framework/process_root.h"
+#include "engine/save/save_file.h"
+#include "nitro/os/os_threads.h"
+#include "nitro/os/os_cpu_mode.h"
+#include "nitro/os/os_spin_locks.h"
+#include "nitro/os/os_cache_ops.h"
+#include "nitro/os/os_ticks.h"
+#include "nitro/mi/mi_memory_ops.h"
+#include "nitro/card/card_core.h"
+#include "nitro/card/card_save_memory_spec.h"
 
 extern "C" {
-int func_0203da3c(void); /* the link mode: 2 a download-play child (no backup) */
+int link_get_mode(void); /* the link mode: 2 a download-play child (no backup) */
 u32 CARD_GetBackupTotalSize(void);
-int func_02060484(u32 dst, const void *src, u32 len, MIDmaCallback cb, void *arg, int is_async); /* backup write */
-int func_02060558(u32 src, void *dst, u32 len, MIDmaCallback cb, void *arg, int is_async);       /* backup read */
-extern struct CardBackupSpec *data_020a8760; /* the identified backup spec */
+int CARDi_WriteAndVerifyBackup(u32 dst, const void *src, u32 len, MIDmaCallback cb, void *arg, int is_async); /* backup write */
+int CARDi_ReadBackup(u32 src, void *dst, u32 len, MIDmaCallback cb, void *arg, int is_async);       /* backup read */
+extern struct CardBackupDesc *gCurrentBackupSpec; /* the identified backup spec */
 }
-extern u8 data_020a4b40[8];         /* the save-block magic (SaveData2.cpp) */
-extern unsigned char data_0209d4ec; /* the lid state machine: 0 open */
-extern fBase_c *gCurrentScene;
+extern u8 g_save_magic[8];         /* the save-block magic (SaveData2.cpp) */
+extern unsigned char g_lid_state; /* the lid state machine: 0 open */
+extern "C" void *g_mb_segment_buffer;     /* the link runtime (coop_rt.h) */
+#include "coop_rt.h"
+extern fBase_c *g_current_scene;
 
 #define COOP_SV_HALF 0x1000 /* the mirror copy's offset */
 #define COOP_SV_PAGE 32
@@ -90,6 +111,8 @@ static CoopSvDone sDone[4];
 static volatile u8 sDoneN;
 static u8 sWaitWhy;
 static u32 sWaitT;
+static u8 sLent;   /* g_save_block.file is another console's (a guest's copy of the host's) */
+static u16 sLentN; /* its writes refused */
 
 static inline u32 Coop_SvCap(u32 s) { return s < 3 ? 128 : COOP_SV_IMG - 384; }
 
@@ -97,7 +120,7 @@ static inline u32 Coop_SvCap(u32 s) { return s < 3 ? 128 : COOP_SV_IMG - 384; }
    lock go */
 static void Coop_SvCb(void *arg) {
     (void)arg;
-    sCbRes = cardi_common.cmd->result;
+    sCbRes = g_card_common.cmd->result;
     sCbDone = 1;
     OS_WakeupThread(&sCbQ);
 }
@@ -105,9 +128,9 @@ static int Coop_SvIo(int wr, u32 at, u8 *buf, u32 n) {
     OSIntrMode m;
     sCbDone = 0;
     if (wr)
-        func_02060484(at, buf, n, Coop_SvCb, 0, 1);
+        CARDi_WriteAndVerifyBackup(at, buf, n, Coop_SvCb, 0, 1);
     else
-        func_02060558(at, buf, n, Coop_SvCb, 0, 1);
+        CARDi_ReadBackup(at, buf, n, Coop_SvCb, 0, 1);
     m = OS_DisableInterrupts();
     while (!sCbDone)
         OS_SleepThread(&sCbQ);
@@ -196,27 +219,35 @@ extern "C" int Coop_SvWrite(char *data, u32 size, u32 file) {
     u16 sum = 0;
     u32 i;
     OSIntrMode m;
-    if (func_0203da3c() == 2 || file > 3 || size + 10 > Coop_SvCap(file) ||
+    if (sLent && file < 3 && data == (char *)&g_save_block.file) {
+        if (sLentN < 65535)
+            sLentN++;
+        if (g_mb_segment_buffer != 0) /* the host saves its file instead (Coop_SaveSync there) */
+            ((CoopRuntime *)g_mb_segment_buffer)->localState.ptPad++;
+        Coop_Log(258, (int)file, g_save_block.active_file, sLentN);
+        return 0;
+    }
+    if (!sOn || link_get_mode() == 2 || file > 3 || size + 10 > Coop_SvCap(file) ||
         OSi_ThreadInfo.current != &OSi_LauncherThread) {
         Coop_SvFlush(4);
         return ((CoopSvFn)(void *)sWrT)(data, size, file);
     }
     for (i = 0; i < 8; i++)
-        sum = (u16)(sum + data_020a4b40[i]);
+        sum = (u16)(sum + g_save_magic[i]);
     for (i = 0; i < size; i++)
         sum = (u16)(((sum << 1) | (sum >> 15)) ^ (u8)data[i]);
     m = OS_DisableInterrupts(); /* (the writer copies an image out with them off) */
     p = sImg + (file << 7);
     p[0] = (u8)sum;
     p[1] = (u8)(sum >> 8);
-    MI_CpuCopy8(data_020a4b40, p + 2, 8);
+    MI_CpuCopy8(g_save_magic, p + 2, 8);
     MI_CpuCopy8(data, p + 10, size);
     sLen[file] = (u16)(size + 10);
     sT0[file] = (u32)OS_GetTick();
     sPend |= 1 << file;
     OS_WakeupThread(&sWorkQ);
     OS_RestoreInterrupts(m);
-    if (gCurrentScene != 0 && gCurrentScene->actorID == 3)
+    if (g_current_scene != 0 && g_current_scene->actor_id_value == 3)
         return 0; /* a stage: not waited for */
     Coop_SvFlush(2);
     return sRes[file];
@@ -246,21 +277,21 @@ static int Coop_SvHook(void *fn, void *to, u32 *tramp, u32 w1) {
 }
 static int Coop_SvStart(void) {
     s32 id;
-    volatile u32 *w = (volatile u32 *)(void *)&SaveData::SaveDataToCart;
-    volatile u32 *r = (volatile u32 *)(void *)&SaveData::ReadDataFromCart;
-    if (data_020a8760 == 0 || CARD_GetCurrentBackupType() != 0xd01 || CARD_GetBackupTotalSize() != 0x2000)
-        return 1; /* not the EEPROM 64 Kbit the game identifies */
+    volatile u32 *w = (volatile u32 *)(void *)&SaveImage::save_data_to_cart;
+    volatile u32 *r = (volatile u32 *)(void *)&SaveImage::read_data_from_cart;
     if (w[0] != 0xe92d4ff0u || w[1] != 0xe24dd02cu || r[0] != 0xe92d4ff0u || r[1] != 0xe24dd03cu)
         return 2; /* not the retail words (hooked already) */
+    if (gCurrentBackupSpec == 0 || CARD_GetCurrentBackupType() != 3329 || CARD_GetBackupTotalSize() != 8192)
+        return 1 + 4 * Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu); /* not the EEPROM 64 Kbit the game identifies: the lent-file check alone */
     if ((id = OS_GetLockID()) < 0)
-        return 3;
+        return 3 + 4 * Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu);
     sLock = (u16)id;
     sTh.id = OS_THREAD_MAX_NUM;
     OS_CreateThread(&sTh, Coop_SvMain, 0, sStk + COOP_SV_STK / 8, COOP_SV_STK,
                     OS_GetThreadPriority(&OSi_LauncherThread) + 1);
     if (sTh.id >= OS_THREAD_MAX_NUM || OSi_ThreadInfo.entry[sTh.id] != &sTh) {
         OS_ReleaseLockID(sLock);
-        return 4; /* no thread id left */
+        return 4 + 4 * Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu); /* no thread id left */
     }
     OS_WakeupThreadDirect(&sTh); /* (it sleeps on sWorkQ at once) */
     sOn = 1;
@@ -269,6 +300,16 @@ static int Coop_SvStart(void) {
     return 0;
 }
 extern "C" int Coop_SaveBg(void) { return sOn; }
+/* g_save_block.file lent (1: a guest's copy of the host's file, Coop_StartFile)
+   or this console's own (0: the host's start, a file loaded by the title menu) */
+extern "C" int Coop_SvLentNow(void) { return sLent; }
+extern "C" void Coop_SvLend(int on) {
+    on = on != 0;
+    if (on != sLent) {
+        sLent = (u8)on;
+        Coop_Log(258, -1, on, sLentN);
+    }
+}
 
 /* every frame (Coop_NsPreScene), before coop_prof's hooks */
 extern "C" void Coop_SaveFrame(void) {
@@ -282,7 +323,7 @@ extern "C" void Coop_SaveFrame(void) {
     }
     if (!sOn)
         return;
-    if (data_0209d4ec != 0)
+    if (g_lid_state != 0)
         Coop_SvFlush(3);
     m = OS_DisableInterrupts();
     n = sDoneN;
@@ -297,4 +338,108 @@ extern "C" void Coop_SaveFrame(void) {
         sWaitWhy = 0;
         sWaitT = 0;
     }
+}
+
+/* The file the lobby starts (Coop_LobbyLink, at its go): rt->savedFile and
+   rt->savedActive. The host plays its own. A guest plays the host's, as its
+   state slices bring it (fx and byte 0x46, its slot) while the host is in
+   the lobby. A guest that joins a game already running (a fourth console
+   turned on while three play) finds the host in a stage, whose fx is its
+   player's collisions and events, not a file: taken as one, its random bits
+   went into every console's file by the save word halves (coop_flags.cpp,
+   ORed, saved by the host: 52 stars > 65, issue #18), and a blank file in
+   its place started the guest at 0 stars, its doors shut. Such a guest
+   plays the host's file as the host sends its save words while it plays:
+   the link's halves (coop_four.cpp Coop_FlOut, the host's own: aid 0; every
+   host runs the 2-4 player link). They are kept here from the lobby's first
+   frame (Coop_HostHalfIn, Coop_HostFileWait),
+   its go held until all 24 halves are in (10 s at most), and laid over a
+   blank file with the bits the halves share (Coop_FlagsMaskOf: no lost
+   caps, no "Lakitu, come", no coin records): the stars, the characters,
+   the doors, keys and cannons of the host's file and nothing else (the
+   words are the host's live file, what the halves give every console
+   anyway). Our slot, never written (Coop_SvLend), our controller mode.
+   Log 271 how (0 own, 1 the host's, 2 blank, 3 the host's words), slot,
+   stars of the file taken; 272 the go held (frames), halves held. */
+extern "C" u32 Coop_FlagsMaskOf(u32 w); /* coop_flags.cpp */
+u16 gCoopHostHalf[24];   /* the host's save words (1..12), by halves, as it sends them */
+volatile u32 gCoopHostHas; /* ...bit h: half h in (written in the wireless interrupt too) */
+static u16 sHfWait;
+static void *sHfScene;
+#define COOP_HF_ALL 0xffffffu
+#define COOP_HF_MAX 600 /* frames the lobby's go waits for the halves */
+extern volatile u16 gCoopSlGot[4]; /* coop_four.cpp: the states' slices taken */
+static void Coop_HostFileReset(void) {
+    OSIntrMode e = OS_DisableInterrupts();
+    int a;
+    gCoopHostHas = 0;
+    for (a = 0; a < 4; a++)
+        gCoopSlGot[a] = 0; /* (the lobby's figures wait for whole states) */
+    OS_RestoreInterrupts(e);
+    sHfWait = 0;
+}
+/* 4 players: a half of the host's own, from Coop_FlIn (wireless interrupt) */
+extern "C" void Coop_HostHalfIn(int h, u16 v) {
+    if (h < 0 || h >= 24)
+        return;
+    gCoopHostHalf[h] = v;
+    gCoopHostHas |= 1u << h;
+}
+/* Each lobby frame, before Coop_LobbyLink (coop_native.cpp Coop_LobbyLinkX):
+   1 while a guest's go must wait for the host's words (the caller holds it). */
+extern "C" int Coop_HostFileWait(void *scene) {
+    CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
+    if (scene != sHfScene) { /* a new lobby: the words of this one's host */
+        sHfScene = scene;
+        Coop_HostFileReset();
+    }
+    if (rt == 0 || !rt->active || rt->isHost || rt->introFrames)
+        return 0;
+    if (rt->peers[0].magic == 0 || !(rt->peers[0].flags & COOP_FLAG_IN_STAGE) || !Coop_LobbyGo())
+        return 0;
+    if (gCoopHostHas == COOP_HF_ALL || sHfWait >= COOP_HF_MAX)
+        return 0;
+    if (++sHfWait == 1 || sHfWait == COOP_HF_MAX)
+        Coop_Log(272, sHfWait, (int)(gCoopHostHas & 0xfff), (int)(gCoopHostHas >> 12));
+    return 1;
+}
+extern "C" void Coop_GuestFile(CoopRuntime *rt) {
+    u32 blank[sizeof(SaveFileData) / 4]; /* (rt->savedFile is not word-aligned: the file is made here) */
+    SaveFileData *f = (SaveFileData *)(void *)blank;
+    const u8 *sf = rt->savedFile;
+    int how = 0, i, n = 0;
+    u8 mode = g_save_block.file.controller_mode;
+    MI_CpuCopy8(&g_save_block.file, rt->savedFile, sizeof(g_save_block.file));
+    rt->savedActive = g_save_block.active_file;
+    if (!rt->isHost) {
+        if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE)) { /* the host's file and slot */
+            MI_CpuCopy8(&rt->peers[0].fx, rt->savedFile, sizeof(g_save_block.file));
+            rt->savedActive = ((const u8 *)&rt->peers[0].fx)[70];
+            how = 1;
+        } else {
+            u32 has;
+            OSIntrMode e;
+            SaveImage::set_default_values(f);
+            f->controller_mode = mode;
+            if (rt->savedActive > 2) /* (no file chosen at its title: JOIN from there) */
+                rt->savedActive = 0;
+            how = 2;
+            e = OS_DisableInterrupts();
+            has = rt->peers[0].magic != 0 ? gCoopHostHas : 0;
+            for (i = 0; i < 24; i++)
+                if ((has >> i) & 1)
+                    blank[i / 2 + 1] |= ((u32)gCoopHostHalf[i] << ((i & 1) * 16)) & Coop_FlagsMaskOf((u32)i / 2 + 1);
+            OS_RestoreInterrupts(e);
+            if (has != 0)
+                how = 3;
+            MI_CpuCopy8(blank, rt->savedFile, sizeof(SaveFileData));
+            Coop_Log(272, sHfWait, (int)(has & 0xfff), (int)(has >> 12));
+        }
+    }
+    for (i = 0; i < 30; i++) {
+        u32 b = sf[20 + i];
+        for (; b != 0; b &= b - 1)
+            n++;
+    }
+    Coop_Log(271, how, rt->savedActive, n);
 }

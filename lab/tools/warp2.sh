@@ -2,9 +2,11 @@
 # warp2.sh <level> [star]: every console to the level; A pressed only on a console
 # with no player yet (the star select): none lands in the level as a jump. E=n: entrance n (default 0)
 H=localhost:${P:-8100}; L=$1; S=${2:-0}
-# entrance 0 of DDD (18) lands on the whirlpool and of the rainbow sky (31) falls past the tower:
-# an idle player leaves the course in seconds (retail); 4 / 1 are entries a player stays at
-[ -z "$E" ] && case $L in 18) E=4;; 31) E=1;; esac
+# entrance 0 of DDD (18) lands on the whirlpool and of the Tower of the Wing Cap (31) falls past the tower:
+# an idle player leaves the course in seconds (retail); 4 / 1 are entries a player stays at.
+# Lethal Lava Land's entrance 0 faces a sign: an A for the star select that comes after the
+# player is in reads it, and no session forms while a player reads (14: entrance 1 instead)
+[ -z "$E" ] && case $L in 14) E=1;; 18) E=4;; 31) E=1;; esac
 curl -s -d '' -m 4 -XPOST "$H/api/lab?all=1&cmd=1&arg=$(( L | ${E:-0}<<8 | (S+1)<<16 ))" >/dev/null
 sleep 3
 for k in $(seq 1 16); do

@@ -1,56 +1,49 @@
-# Dead retail objects left out of the FINAL (relocatable) link, by object name.
-# The padded reference link and the pin-marker link keep them (retail layout,
-# pin offsets); only the shipped main shrinks, and every overlay and the heap
-# arena move down with it. mwldarm stops on any symbol still needed, so a
-# wrong entry fails the build rather than the game.
+# Dead retail objects left out of the link, by object name (the link is by
+# position: main shrinks, and every overlay and the heap arena move down with it).
+# mwldarm stops on any symbol still needed, so a wrong entry fails the build
+# rather than the game.
 #
 # Download Play (multiboot): only the retail WFS/WBT code called it (stubbed).
-MB_WmBase.o
-MB_Parent.o
-MB_FileInfo.o
-MB_GameInfo.o
-mb_block.o
-MB_ReadMultiBootParentBssDesc.o
-MB_Common.o
-#
-# "hole X.o": the forward pins and the `. = . + N` reservation after X.o(.text),
-# kept for the retail code that object replaced (WFS / WBT): nothing names them.
-hole unit0203d7b8.o
-hole wbt_context.o
-hole wbt_api.o
+mb_wireless_base.o
+mb_host.o
+mb_file_table.o
+mb_beacon_info.o
+mb_transfer_blocks.o
+mb_parent_bss_desc.o
+mb_shared.o
 #
 # The IS-NITRO debugger (no debugger on a DS: its registry returns 0 at once):
-# mods/extra/coop_isd.cpp (final link only) answers the overlay loader's two calls.
-isdoverlay.o
-isdprintf.o
-isdconsole.o
+# mods/extra/coop_isd.cpp answers the overlay loader's two calls.
+isd_overlay_notify.o
+isd_formatted_print.o
+isd_console_output.o
 final coop_isd.o
-cstd3.o
-func_0206ce90.o
-func_0206cec0.o
-func_0206cee0.o
-func_0206cf7c.o
-func_0206d9cc.o
-func_0206da18.o
+isd_assert_output.o
+isd_cartridge_unlock.o
+isd_cartridge_lock.o
+isd_cartridge_try_lock.o
+isd_debugger_present.o
+os_fiq_disable.o
+os_irq_disable.o
 #
 # trial: the C++ exception runtime
-func_02071790.o
-func_0207180c.o
-func_02071844.o
-func_02071864.o
-func_02071910.o
-func_02071a50.o
-ReadSignedVarInt.o
-__end__catch.o
-func_02071be8.o
-func_02071ccc.o
-func_02071d3c.o
-func_02071f1c.o
-func_02071f88.o
-func_02072014.o
-func_02072168.o
-func_020729f4.o
-func_02072d90.o
-func_02072dac.o
-func_02072ed0.o
-__throw_catch_compare.o
+eh_landing_pad.o
+eh_action_header.o
+eh_index_bounds.o
+eh_frame_header.o
+eh_frame_unwind.o
+eh_unsigned_leb128.o
+eh_signed_leb128.o
+eh_catch_end.o
+eh_throw.o
+eh_catch_setup.o
+eh_handler_search.o
+eh_unexpected.o
+eh_exception_spec.o
+eh_rethrow_info.o
+eh_action_unwind.o
+eh_action_advance.o
+eh_action_current.o
+eh_action_table_lookup.o
+eh_index_search.o
+eh_catch_match.o

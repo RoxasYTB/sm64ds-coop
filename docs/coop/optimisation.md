@@ -1,4 +1,4 @@
-# SM64DS co-op — optimisation (v1.1)
+# SM64DS co-op : optimisation (v1.1)
 
 Objectif : le moins de vblanks perdus et d'attentes possible, avec une synchro
 en temps réel exacte (lockstep natif : les deux consoles simulent tout le
@@ -25,7 +25,7 @@ Relevé du 6 décembre (château + Bataille Bob-omb, deux joueurs) :
 - Behavior de tous les objets : 23 à 31 % d'une image en moyenne, 47 % au pire.
 - Render des objets : 5 à 8 %.
 - Types d'objets les plus coûteux (Behavior) :
-  1. pièce jaune (`0x120`) — de loin le premier poste (~40 % du Behavior sur un relevé)
+  1. pièce jaune (`0x120`), de loin le premier poste (~40 % du Behavior sur un relevé)
   2. joueur (`0xbf`)
   3. Bob-omb (`0xce`)
   4. Goomba (`0xc8`)
@@ -35,15 +35,15 @@ Relevé du 6 décembre (château + Bataille Bob-omb, deux joueurs) :
 
 ## Déjà fait
 
-- **Code chaud en ITCM** (mémoire rapide du processeur) : calculs de vecteurs,
+- Code chaud en ITCM (mémoire rapide du processeur) : calculs de vecteurs,
   racine carrée, `atan2`, clipper, matrices, hooks par objet de la coop.
   Environ 7 Ko libérés en RAM principale. Il reste ~700 octets d'ITCM
   (ROM normale). Dans la ROM perf, `Coop_AfterBehavior`/`Coop_AfterRender`
   restent hors ITCM (leurs chronomètres ne rentrent pas).
-- **Attente fine** : la boucle d'attente des entrées de l'autre regarde toutes
+- Attente fine : la boucle d'attente des entrées de l'autre regarde toutes
   les ~0,1 ms au lieu d'attendre un vblank entier.
-- **Synchro d'arrivée progressive (sans gel)** — voir plus bas.
-- **Tirage aléatoire par objet** : sous session, chaque objet du niveau
+- Synchro d'arrivée progressive (sans gel) : voir plus bas.
+- Tirage aléatoire par objet : sous session, chaque objet du niveau
   (`mDeathTableID >= 0`, pas les joueurs) tire ses nombres aléatoires d'un état
   propre, fait de l'image et de son numéro, rendu après son Behavior
   (`COOP_RNG_BACK`). Un objet qui diffère entre les deux consoles ne décale plus
@@ -75,10 +75,10 @@ mémoire pour les tables (~45 Ko), chacun joue seul.
 
 ## Plan
 
-### Phase 0 — mesurer
+### Phase 0 : mesurer
 ROM perf dans un niveau chargé : solo, ensemble, très éloignés. Codes 17/18/11/90/91.
 
-### Phase 1 — gains sûrs (sans risque pour la synchro)
+### Phase 1 : gains sûrs (sans risque pour la synchro)
 - Côté visuel des objets calculés seulement pour l'autre joueur : ombres,
   particules, sons.
 - L'autre joueur au-delà de 900 unités : ni modèle ni ombre ; il reste sur la mini-carte.
@@ -86,24 +86,24 @@ ROM perf dans un niveau chargé : solo, ensemble, très éloignés. Codes 17/18/
 - Logs coupés dans la version publique (`COOP_LOG 0`).
 - Plus de code chaud en ITCM.
 
-### Phase 2 — attentes radio
+### Phase 2 : attentes radio
 - Envoi à chaque vblank (60/s au lieu de 30) : paquet perdu rattrapé deux fois
   plus vite, débit du transfert d'arrivée doublé.
 - Rattrapage : une console en retard revient à l'heure dans un moment calme.
 - Délai d'entrée adaptatif (3 à 5 images) selon la radio.
 
-### Phase 3 — objets coûteux
+### Phase 3 : objets coûteux
 Pièces d'abord, puis panneaux, Goombas, Bob-ombs (voir le relevé).
 
-### Phase 4 — refonte par zones
+### Phase 4 : refonte par zones
 Seulement si la mesure montre que le calcul des deux zones pèse quand les
 joueurs sont éloignés, après les phases 1 à 3.
 
 ## Journal
 
-### 6 décembre — passe d'optimisation (non testée en jeu)
+### 6 décembre : passe d'optimisation (non testée en jeu)
 
-Études : 5 agents en lecture seule (rapports dans le scratchpad de la session :
+Études : 5 agents en lecture seule (rapports non versionnés :
 `opt/visual.md`, `player.md`, `overhead.md`, `network.md`, `actors.md`).
 Implémentation : 4 agents sur des zones distinctes, compilation fichier par
 fichier, puis une compilation complète. Tous les budgets de taille retail
@@ -116,7 +116,7 @@ Règle : tout ce que la logique lit reste identique sur les deux consoles ;
 seuls le dessin, les ombres, les particules et le moment du réveil peuvent
 différer.
 
-**Pièces et collisions** (`mods/extra/coop_actors.cpp`, `mods/d_a_coin.cpp`
+Pièces et collisions (`mods/extra/coop_actors.cpp`, `mods/d_a_coin.cpp`
 → `asm b Coop_CoinBehavior`)
 - Pièce posée au repos : chemin court en ITCM (180 octets), qui ne fait que ce
   que le jeu change vraiment, dans le même ordre. Tout autre cas : copie
@@ -130,7 +130,7 @@ différer.
 - Log perf : 75 (pièces hors chemin ITCM, chemin lent, rayons de sol),
   76 (rejets rapides, appels complets), 77 (sondages 1-up / Roi évités).
 
-**Surcoût de la coop** (`coop_native.cpp`)
+Surcoût de la coop (`coop_native.cpp`)
 - `Coop_WxIsUid` : sortie immédiate hors de [plus petit, plus grand] uid
   (empreintes du transfert ~3-4× plus rapides).
 - `Coop_CcProcess` : propriétaire lu après les tests de position.
@@ -140,7 +140,7 @@ différer.
 - `Coop_RedPal` : un échec de chargement n'est plus retenté chaque image.
 - Pas fait : une seule racine dans `Coop_Closest` (+190 octets d'ITCM).
 
-**Visuel** (`coop_native.cpp`)
+Visuel (`coop_native.cpp`)
 - Ombres : coupées selon la caméra de cette console (`CamBits & 2`) pour les
   objets que seule la vue de l'autre fait tourner (hook de `DropShadow*`).
 - Particules : pendant le Behavior de ces objets, la liste libre du
@@ -156,7 +156,7 @@ différer.
 - Log perf : 78 (passage loin/près : image, état, distance), 79 (toutes les
   256 images : Behaviors sans particules, ombres coupées).
 
-**Rythme et radio** (`mods/extra/coop_pace.cpp`, `mods/unit0203d7b8.cpp`,
+Rythme et radio (`mods/extra/coop_pace.cpp`, `mods/Link.cpp`,
 `coop_native.cpp`)
 - P1 : le réveil suivant est compté depuis le réveil précédent, plus depuis
   la fin de l'attente. Une petite attente ne coûte plus un vblank entier.
@@ -179,7 +179,7 @@ différer.
   en 1 vblank. Le chronomètre de la course de glissade dépend du temps réel
   (déjà vrai avant).
 
-**Premier test (17 h)** : framerate jugé mauvais, même hors niveaux ; le
+Premier test (17 h) : framerate jugé mauvais, même hors niveaux ; le
 log (ROM normale, sans mesures perf) montre le transfert d'arrivée bloqué à
 zéro (95 `901 0 x1`, 97 `0 0 0`) : `Coop_WxApplyAt` sortait tant que les
 tables n'existaient pas, or c'est lui qui les crée (bug de la synchro
@@ -189,19 +189,19 @@ Rattrapage (P3) désactivé par défaut (`COOP_PACE_CATCH 0` dans
 `coop_pace.cpp`) : une image en 1 vblank se voit comme un à-coup ; le
 log 88 (avance min/max) dira s'il est utile.
 
-### 6 décembre — recherche n°2 (5 agents, lecture seule)
+### 6 décembre : recherche n°2 (5 agents, lecture seule)
 
 Rapports : `opt2/latency.md`, `engine.md`, `twoplayer.md`, `wifi.md`,
 `hitches.md` (scratchpad de la session). Constats principaux :
 
 - Coût permanent faible (logique 8-12 %, dessin 10-14 %) ; les chutes
-  viennent de **pics d'une image** (50-80 ms), souvent sur une seule console.
-- Log perf de 17 h 52 : l'hôte attend à **chaque** image (83 `256 256`,
+  viennent de pics d'une image (50-80 ms), souvent sur une seule console.
+- Log perf de 17 h 52 : l'hôte attend à chaque image (83 `256 256`,
   attente moyenne 74 %), l'invité tourne 3 images derrière (88 `-4 -4`).
   Sans rattrapage, l'écart reste au maximum : l'hôte joue avec ses entrées
   lues avant l'attente (sensation de lourdeur).
 - À-coup n°1 suspecté : rechargement des voix (`Coop_VoiceSync` →
-  `func_02011f7c`) à chaque début de session et porte de personnage,
+  `Sound_LoadVoiceGroup`) à chaque début de session et porte de personnage,
   230-300 Ko lus sur la carte.
 - Radio peu chargée (~140 o utiles par paquet), jamais en retard dans melonDS.
 
@@ -223,13 +223,13 @@ Pistes retenues (gain / risque) :
 | Profileur + chronos de chargement (ROM perf) | trouve les pics | aucun |
 | Os des jambes/bras de l'autre non dessiné | ~0,3 % | faible |
 
-### 6 décembre — passe n°2 (4 agents, non testée en jeu)
+### 6 décembre : passe n°2 (4 agents, non testée en jeu)
 
 Compilation : ROM normale ITCM 1312 octets utilisables, RAM principale
 -75 392 octets contre le retail (perf : -98 912). Budgets retail tenus.
 ROMs incompatibles avec les précédentes (GGID `0x64C2`).
 
-**Réactivité** (`coop_native.cpp` `Coop_NsStep`/`NsPublish`/`NsCapture`, `coop_pace.cpp`)
+Réactivité (`coop_native.cpp` `Coop_NsStep`/`NsPublish`/`NsCapture`, `coop_pace.cpp`)
 - Rattrapage réactivé (`COOP_PACE_CATCH 1`) : au plus une image en 1 vblank
   sur 4 (sur 2 dans un moment calme : pause, message, fondu, St_NoControl,
   animation scriptée) ; écart faible : seulement au calme ou après 30 images.
@@ -241,7 +241,7 @@ ROMs incompatibles avec les précédentes (GGID `0x64C2`).
 - Départ de l'autre vu dans la boucle d'attente (`Coop_PeerLeft`, log 99).
 - Log 98 (256 images) : images capturées tard, envoyées tout de suite, réveils de rattrapage.
 
-**À-coups**
+À-coups
 - Voix : notre groupe n'est plus relu ; voix de l'autre préchargée au
   chargement du niveau (`Coop_VoPeer`). Log 84 au chargement, 35 (perf) durée.
 - Blob entier (108 o + somme de contrôle) dans la place libre du paquet ;
@@ -261,23 +261,23 @@ ROMs incompatibles avec les précédentes (GGID `0x64C2`).
   meilleures ; clignote si lien perdu. Log 121 à chaque changement
   (`état*100+wm*10+barres`, vblanks perdus en attente, `trou*1000+images sans paquet`).
   Sur « LOADING GAME DATA... » (dScMB_c, invité) : l'icône du lobby
-  (data_020927a0, niveau radio WM), que func_0203083c saute car co-op garde
-  data_0209fc68 à 0 ; dessinée par notre slot 3 du graph callback (`Coop_NetMb`).
+  (gLinkIconOamTable, niveau radio WM), que Session_DrawLinkIcon saute car co-op garde
+  gSessionState à 0 ; dessinée par notre slot 3 du graph callback (`Coop_NetMb`).
 - Reste : le `SetNewHatCharacter` de l'autre recharge sa musique de bonus
   (et remplace la nôtre), dans `d_a_ply_methods.cpp`.
 
-**Moteur / ITCM**
+Moteur / ITCM
 - `ITCM_EVICT` (`fast_mod_build.py`) : `_dadd`, `_dmul`, `_dsub`,
   `_ll_ufrom_d` (4984 o) sortis d'ITCM ; adresse du gestionnaire d'IRQ et
   début d'ITCM de la carte patchés.
 - Nouveaux `ITCM_OBJS` : `ApproachAngle`, `Matrix4x3`, `FX_cp`, `GX_g3imm`,
-  `GX_SendFifo48B`, `func_020458a8`, `func_0204547c` (4132 o).
+  `GX_SendFifo48B`, `Matrix3x3_NormalizeRows`, `BCA_SampleBone` (4132 o).
 - `Coop_Closest` : une seule racine (vérifié sur 300 000 cas contre l'ancien).
 - Cache des animations du joueur (`mods/extra/coop_anim.cpp`, appel de
   `SharedFilePtr::Release` dévié) : 16 fichiers / 32 Ko, vidé à chaque
   changement de scène et avant le transfert. Logs perf 54, 57.
 
-**Mesures et joueurs** (`mods/extra/coop_prof.cpp`, `coop_two.cpp`)
+Mesures et joueurs (`mods/extra/coop_prof.cpp`, `coop_two.cpp`)
 - Spike log (perf) quand une image dépasse 2 vblanks ou attend > 5 % :
   100 `F vblanks total`, 101 `execute draw wait`, 102 `step loads gx`,
   103 `other cdc dropped` (dixièmes de % d'une image à 30 i/s). Au plus 4 par
@@ -300,7 +300,7 @@ ROMs incompatibles avec les précédentes (GGID `0x64C2`).
 Bugs repérés au passage (non vérifiés) : téléportation de l'autre → fondu et
 caméra sur notre console ; reflet de l'autre absent dans les salles à miroir.
 
-**À tester**
+À tester
 - Synchro : codes 20 / 49 dans BoB, avec boss, MIP, portes, PNJ de course,
   pause de l'un des deux.
 - Pièces : ramassage, rouges dans les blocs, étoile rouge, bleues, dans la
@@ -311,7 +311,7 @@ caméra sur notre console ; reflet de l'autre absent dans les salles à miroir.
 - Arrivée : codes 93-97, durée (95) attendue ~2× plus courte.
 - ROM perf : `tools/coopplay.sh test/user/perf.nds`.
 
-### 6 décembre — log de 19 h 08, attentes bloquantes (ROM perf)
+### 6 décembre : log de 19 h 08, attentes bloquantes (ROM perf)
 
 Lecture du log (`tools/perflog.py`, nouvelle vue « avant le pic ») :
 
@@ -343,33 +343,33 @@ Retour de test : perfs sans drop visible ; manquaient les états et animations
 de l'autre joueur après un join en cours de niveau, les flags déjà déclenchés,
 les portes et les entrées bloquées.
 
-- **Joueur tenu = marionnette** (`Coop_PuppetBehavior`, `Coop_NsFix`) : un état
+- Joueur tenu = marionnette (`Coop_PuppetBehavior`, `Coop_NsFix`) : un état
   que notre copie ne peut pas prendre (rebord, poteau, porte, élan...) n'exécute
   plus sa logique et affiche l'animation et la frame du propriétaire. Son
   collider reste actif. Au join, la tenue est immédiate pendant 30 vérités.
   Accroupi et ramper deviennent des états « libres ».
-- **Étape et minuteur d'état** (sommeil = étapes de St_Wait, accroupi, ramper,
+- Étape et minuteur d'état (sommeil = étapes de St_Wait, accroupi, ramper,
   rebord) : transmis dans `sry`/`sch` après la frame 10, sans octet en plus.
   Log 31.
-- **Frame d'animation** corrigée par différence (`dfr`), et animation adoptée
+- Frame d'animation corrigée par différence (`dfr`), et animation adoptée
   à la frame actuelle du propriétaire (`coop_head.cpp`, `Coop_AnimAdopt`).
-- **Tête** : le regard caméra (R) de l'autre est reconstruit depuis ses
+- Tête : le regard caméra (R) de l'autre est reconstruit depuis ses
   entrées (`Coop_ZoomLook`). Une marionnette garde une tête neutre plus le
   regard.
-- **Flags** (`coop_flags.cpp`) : intro, Lakitu, tutoriels de casquettes,
+- Flags (`coop_flags.cpp`) : intro, Lakitu, tutoriels de casquettes,
   Bob-omb copain, portes à clé et à étoiles, clés, interrupteurs, lapins,
   canons et étoiles sont unis en session aussi, un mot par frame. Le Lakitu
   caché est retiré si l'autre a déjà parlé. Log 120.
-- **Entrées bloquées** (`coop_lock.cpp`) : pause, boîte de message,
+- Entrées bloquées (`coop_lock.cpp`) : pause, boîte de message,
   cinématique, écran de sauvegarde et changement de niveau envoient une
   entrée neutre. Log 114 (bits 1 pause, 2 boîte, 4 cinématique, 8 fin de
   niveau, 16 changement).
-- **Portes** (`coop_door.cpp`, `Coop_DoorStep`) :
+- Portes (`coop_door.cpp`, `Coop_DoorStep`) :
   - une porte à clé ouverte par l'autre s'ouvre enfin ici ;
   - les étoiles du propriétaire sont prises dans `own.pad` après la frame 10 ;
   - la porte peut s'ouvrir en retard (log 73 6) ;
   - grandes portes à étoiles synchronisées (73 11-14).
-- **Perf** : instrumentation des attentes bloquantes (110-113), du cache
+- Perf : instrumentation des attentes bloquantes (110-113), du cache
   d'animations (115/116), et perflog.py réécrit. Le pic de F 1633 est une
   sauvegarde EEPROM (~360 ms), et les attentes à F 470 et F 1877 sont des
   trous radio de 7 vblanks.
@@ -378,17 +378,17 @@ les portes et les entrées bloquées.
 
 ## Alarme de désynchro et objets créés en cours de niveau (6 déc., nuit)
 
-- **Empreinte (code 20) en trois parties** (`mods/extra/coop_spawn.cpp`,
+- Empreinte (code 20) en trois parties (`mods/extra/coop_spawn.cpp`,
   `Coop_SpHash`) : 8 bits pour l'état aléatoire des objets (ses 32 bits,
   le contrôle 47/49 n'en voit que 8), 12 pour les objets du niveau, 12 pour
   les objets créés (sans death id). Le tirage aléatoire des joueurs
-  (`data_ov002_0210e160`) en sort : il ne choisit qu'une voix ou
+  (`sPlayerRng`) en sort : il ne choisit qu'une voix ou
   l'inclinaison d'un œuf, et un joueur tenu ou corrigé le tire d'un seul côté.
   Log `20 image parties n` (1 aléatoire, 2 niveau, 4 créés).
-- **Vidage** au premier écart : les deux consoles listent tous les objets à
+- Vidage au premier écart : les deux consoles listent tous les objets à
   l'image de l'écart + 60 (140-144) ; `tools/coopdump.py test/user/log`
   nomme ce qui diffère.
-- **Arrivée en cours de niveau** : le flux de l'ancien finit par une section
+- Arrivée en cours de niveau : le flux de l'ancien finit par une section
   (death id -2) appliquée à la même image des deux côtés : chacun détruit
   ses pièces lâchées, les boulets d'un lanceur (compteur et minuteur du
   lanceur remis pareil) et les bombes à eau lâchées ; puis les pièces de

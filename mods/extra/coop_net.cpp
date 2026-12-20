@@ -1,12 +1,12 @@
 /* sm64ds-coop: the link quality icon during play (the VS lobby's antenna
    and bars), where the lobby has it: top screen, bottom left (x 0..15,
-   y 176..191, func_0203083c's 8,184). A mods/extra file (no retail slot).
+   y 176..191, session_draw_link_icon's 8,184). A mods/extra file (no retail slot).
    No other top-screen sprite there in play (the HUD's are all at y < 48,
    the health meter centred; the bouncing arrows: level clear, pause).
    Tiles: engine A's OBJ bank (G, 16 KB) is full (cmn icon 0..0xff, cee 14
    0x100..0x1ff), so one 2x2 slot is borrowed: tiles 0x1d6 0x1d7 0x1f6
-   0x1f7, a piece of LC_CONGRATULATIONS (the five languages': 0x1d0..0x1de
-   in each), drawn by dScStage_c::LC_Render only while data_0209f20c
+   0x1f7, a piece of g_lc_congratulations (the five languages': 0x1d0..0x1de
+   in each), drawn by dScStage_c::lc_render only while g_level_clear_screen_active
    (level clear) is set. No other sprite of a level, the castle or its
    courtyards uses them (every template in the ROM checked: the others are
    VS, the touch screen, the star select, minigames, the lobby). Only the
@@ -14,7 +14,7 @@
    bytes); the sheet's own are kept and put back at a level clear (the
    icon off first), or found back when the sheet is loaded again.
    Graphics: the download-play scene's copy of the lobby icons (arm9
-   data_0209446c, LZ, OBJ tiles 0x94..), recoloured once into rows the
+   s_multiboot_obj_tiles_lz, LZ, OBJ tiles 0x94..), recoloured once into rows the
    game leaves alone in play: 8 (cee 10's, the same in every language:
    0 and 1 bar, red/orange, cream unlit bars) and 9 (c2d 15's: 2 and 3
    bars, green, pale green unlit). No palette is touched.
@@ -34,26 +34,26 @@
    blinks. While a hold freezes the picture, the icon on screen turns
    empty (0.13 s), then blinks (0.5 s): the frozen OAM entry is patched.
    Log 121 on a change: state*100+wm*10+bars, held vblanks, gap*1000+misses. */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
 #include "coop_rt.h"
-#include "OAM.h"
-#include "OamAttr.h"
-#include "Memory.h"
-#include "nitro/os/interrupt.h"
-#include "nitro/os/interrupt_vblank.h"
-#include "nitro/os/system.h"
-#include "nitro/wm/wm.h"
-#include "nitro/wm/wm_api.h"
-#include "dScMB_c.h"
-extern dScMB_c::graphCallback_c sMBGraphCallback; /* (d_s_mb.cpp) */
+#include "engine/render/sprite_oam.h"
+#include "engine/render/sprite_attributes.h"
+#include "engine/heap/memory_api.h"
+#include "nitro/os/os_interrupts.h"
+#include "nitro/os/os_irq_vblank.h"
+#include "nitro/os/os_cpu_mode.h"
+#include "nitro/wm/wm_types.h"
+#include "nitro/wm/wm_functions.h"
+#include "game/scene/download_play_scene.h"
+extern dScMB_c::graphCallback_c s_mb_graph_callback; /* (d_s_mb.cpp) */
 extern "C" {
-extern OamAttr *data_020927a0[]; /* the lobby's link icons, 0-3 bars (func_0203083c) */
-extern int data_0209fc68;        /* the retail session state (0 in co-op) */
-extern u8 data_0209446c[];  /* dScMB_c's link icons: LZ, 0x540 bytes from OBJ tile 0x94 */
-extern void *data_020a0f7c; /* the link runtime */
-extern u8 data_0209f20c;    /* the level clear (LC_Render draws its message) */
-void DecompressLZ16(void *src, void *dst);
+extern OamEntry *g_link_icon_oam_table[]; /* the lobby's link icons, 0-3 bars (session_draw_link_icon) */
+extern int g_session_state;        /* the retail session state (0 in co-op) */
+extern u8 s_multiboot_obj_tiles_lz[];  /* dScMB_c's link icons: LZ, 0x540 bytes from OBJ tile 0x94 */
+extern void *g_mb_segment_buffer; /* the link runtime */
+extern u8 g_level_clear_screen_active;    /* the level clear (lc_render draws its message) */
+void decompress_lz16(void *src, void *dst);
 }
 
 #define NET_T0 0x1d6 /* the slot: main OBJ tiles NET_T0, +1 and +32, +33 */
@@ -68,12 +68,12 @@ static const u8 sNetSrc[4] = {0, 2, 4, 8};
 static const u8 sNetPal[4] = {8, 8, 9, 9};
 /* VS palette 5 -> row 8 / 9: f black, 5 white, 6 unlit bar (cream / pale
    green), 4 red, 1 orange, b green (the frame) */
-static const u8 sNetMap8[16] = {0, 3, 0, 0, 6, 0xb, 0xc, 0, 0, 0, 0, 0, 0, 0, 0, 1};
-static const u8 sNetMap9[16] = {0, 0, 0, 0, 0, 2, 0xf, 0, 0, 0, 0, 0xd, 0, 0, 0, 1};
+static const u8 sNetMap8[16] = {0, 3, 0, 0, 6, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+static const u8 sNetMap9[16] = {0, 0, 0, 0, 0, 2, 15, 0, 0, 0, 0, 13, 0, 0, 0, 1};
 static u16 sNetPx[4][64];  /* each level's four tiles (TL TR BL BR), recoloured */
 static u16 sNetOrig[64];   /* the sheet's own, while ours are in */
 static u8 sNetOk;
-static OamAttr sNetOam = {0x00f8, 0x41f8, 0, 0xffff}; /* 16x16 at -8,-8 (the lobby's) */
+static OamEntry sNetOam = {248, 16888, 0, 65535}; /* 16x16 at -8,-8 (the lobby's) */
 
 static volatile u16 sNetRxN;  /* the other's packets since the last frame (wireless interrupt) */
 static volatile u8 sNetRxGap; /* ...the longest gap between two (vblanks) */
@@ -145,7 +145,7 @@ static void Coop_NetGive(void);
 
 /* each frame's link step (Coop_NsStep's start): the last frame's counts */
 extern "C" void Coop_NetFrame(void) {
-    const CoopRuntime *rt = (const CoopRuntime *)data_020a0f7c;
+    const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
     u32 v = OS_GetVBlankCount(), dv = v - sNet.vb, rx, gap, quiet;
     int held = sNet.held, count = sNet.count, hold = sNet.hold, r;
     OSIntrMode e;
@@ -153,7 +153,7 @@ extern "C" void Coop_NetFrame(void) {
     sNet.held = sNet.count = 0;
     sNet.oam = sNet.oamNow; /* (the last frame's OAM is the one shown) */
     sNet.oamNow = -1;
-    if (data_0209f20c != 0)
+    if (g_level_clear_screen_active != 0)
         Coop_NetGive(); /* (also if its frame drew no map) */
     e = OS_DisableInterrupts();
     rx = sNetRxN;
@@ -277,13 +277,13 @@ static void Coop_NetGive(void) {
    turns empty, then blinks. Not for the other's pause. */
 extern "C" void Coop_NetHold(int waited, int paused) {
     volatile u16 *o;
-    if (paused || waited < 8 || sNet.state != 1 || data_0209f20c != 0 || (o = Coop_NetHw()) == 0)
+    if (paused || waited < 8 || sNet.state != 1 || g_level_clear_screen_active != 0 || (o = Coop_NetHw()) == 0)
         return;
     Coop_NetShow(0);
-    o[0] = (u16)((o[0] & ~0x0200) | (waited >= 30 && (waited & 8) ? 0x0200 : 0)); /* (bit 9: off) */
+    o[0] = (u16)((o[0] & ~0x0200) | (waited >= 30 && (waited & 8) ? 512 : 0)); /* (bit 9: off) */
 }
 
-/* the four icons, recoloured (once: the HUD's InitResources, co-op; the
+/* the four icons, recoloured (once: the HUD's init_resources, co-op; the
    sheet is in again: the slot is its own) */
 extern "C" void Coop_NetLoad(void) {
     u16 *s;
@@ -291,10 +291,10 @@ extern "C" void Coop_NetLoad(void) {
     sNet.slot = -1;
     if (sNetOk)
         return;
-    s = (u16 *)Memory::Allocate(0x540);
+    s = (u16 *)Memory::allocate(1344);
     if (s == 0)
         return;
-    DecompressLZ16(data_0209446c, s);
+    decompress_lz16(s_multiboot_obj_tiles_lz, s);
     for (L = 0; L < 4; L++) {
         const u8 *m = sNetPal[L] == 8 ? sNetMap8 : sNetMap9;
         for (q = 0; q < 4; q++) {
@@ -307,13 +307,13 @@ extern "C" void Coop_NetLoad(void) {
             }
         }
     }
-    Memory::Deallocate(s);
+    Memory::deallocate(s);
     sNetOk = 1;
 }
 /* with the minimap's sprites (Coop_MapPlayerIcon, every frame of play) */
 extern "C" void Coop_NetDraw(void) {
     int L, ix;
-    if (sNet.state == 0 || !sNetOk || data_0209f20c != 0) {
+    if (sNet.state == 0 || !sNetOk || g_level_clear_screen_active != 0) {
         Coop_NetGive(); /* (the level clear: its message) */
         return;
     }
@@ -324,13 +324,13 @@ extern "C" void Coop_NetDraw(void) {
     if (sNet.state == 2 && (OS_GetVBlankCount() & 16))
         return; /* lost: blinks */
     sNetOam.attr2 = (u16)(sNetPal[L] << 12 | NET_T0);
-    ix = OAM::objCountMain;
-    OAM::Render(false, &sNetOam, NET_X, NET_Y, -1, -1, 0x1000, 0x1000, 0, -1);
-    if (OAM::objCountMain > ix)
+    ix = g_oam::obj_count_main;
+    g_oam::render(false, &sNetOam, NET_X, NET_Y, -1, -1, FX32_CONST(1), FX32_CONST(1), 0, -1);
+    if (g_oam::obj_count_main > ix)
         sNet.oamNow = (s16)ix;
 }
 
-/* the lobby's icon (func_0203d9f4, co-op): in play the bars shown, else
+/* the lobby's icon (link_get_signal_level, co-op): in play the bars shown, else
    the radio's level while the other is there */
 extern "C" int Coop_NetLevel(void) {
     if (!Coop_PeerLinked())
@@ -341,28 +341,28 @@ extern "C" int Coop_NetLevel(void) {
 }
 
 /* The guest's "LOADING GAME DATA..." (dScMB_c): retail draws the lobby's
-   icon there (func_0203083c from its graph callback's slot 3, in the vblank
+   icon there (session_draw_link_icon from its graph callback's slot 3, in the vblank
    interrupt, with the sheet's tiles 0x94.. and palette 5 that the scene
-   loads), but only while data_0209fc68 is set, which Coop_GuestWaitLink
+   loads), but only while g_session_state is set, which Coop_GuestWaitLink
    keeps at 0 (no Download Play session: its watchdog). Slot 3 is ours (the
-   vptr of sMBGraphCallback, a static object: ours until the next boot):
-   the scene's, then the same icon at the same place, sent again (OAM::Load).
+   vptr of s_mb_graph_callback, a static object: ours until the next boot):
+   the scene's, then the same icon at the same place, sent again (OAM::load).
    No session yet: the radio's level. (code, not a table) */
 static u32 sNetMbVt[6]; /* its vtable (header + 4 slots) */
 static u32 sNetMbGc3;   /* ...the scene's slot 3 */
 static int Coop_NetMbGc3(void *self) {
     int r = ((int (*)(void *))sNetMbGc3)(self), L;
-    if (Coop_IsActive() && data_0209fc68 == 0) {
+    if (Coop_IsActive() && g_session_state == 0) {
         L = (int)WM_GetLinkLevel();
-        OAM::Render(false, data_020927a0[L > 3 ? 3 : L], 8, 184, -1, -1, 0x1000, 0x1000, 0, -1);
-        OAM::Flush();
-        OAM::Load();
+        g_oam::render(false, g_link_icon_oam_table[L > 3 ? 3 : L], 8, 184, -1, -1, 4096, 4096, 0, -1);
+        g_oam::Flush();
+        g_oam::load();
     }
     return r;
 }
 /* each frame of the guest's wait (Coop_GuestWaitLink) */
 extern "C" void Coop_NetMb(void) {
-    u32 **o = (u32 **)(void *)&sMBGraphCallback;
+    u32 **o = (u32 **)(void *)&s_mb_graph_callback;
     int i;
     if (*o == &sNetMbVt[2])
         return;

@@ -5,15 +5,14 @@ consoles, one castle, one save file. Each player keeps their own character, and
 stars, doors, caps and items are shared between every console over local
 wireless.
 
-**Community: [SM64DS Modding Discord](https://discord.gg/xntXAtprnr).** This
-co-op edition is one more in the long line of Super Mario 64 DS mods made by
-the community. Join us to share your own mods and hacks, ask questions, report
-what you find in co-op and follow what comes next.
+This co-op edition is one more Super Mario 64 DS mod from the community around
+the [SM64DS Modding Discord](https://discord.gg/xntXAtprnr), where you can share
+your own mods and hacks, ask questions, report what you find in co-op and
+follow what comes next. Videos about it are on
+[the YouTube channel](https://www.youtube.com/@RoxasYTB); start with
+[I Turned SUPER MARIO 64 DS Into a CO-OP Adventure!](https://youtu.be/_yII69C8Voo).
 
-**Videos: [the YouTube channel](https://www.youtube.com/@RoxasYTB).** Start
-with [I Turned SUPER MARIO 64 DS Into a CO-OP Adventure!](https://youtu.be/_yII69C8Voo).
-
-> **Test build.** Expect bugs. Please report them in the
+> This is a test build, so expect bugs. Please report them in the
 > [issue tracker](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md): see
 > [Report a bug](#report-a-bug) for what to write.
 
@@ -29,46 +28,55 @@ the four consoles. Mario and three Yoshis, one colour per console.*
 
 ## What it does
 
-- **Two to four players.** One host and up to three guests. Players in
-  the same level and star play it together, in groups of 2, 3 or 4; the others
-  play their own level, and anyone can join them at any time.
-- **One adventure, one save.** The host plays on their own save file, the
-  guests join it. Each player picks their own character through the character
-  doors: one Mario, one Luigi, one Wario, and any number of Yoshis, one colour
-  per console.
-- **Shared progress.** Stars, silver stars, coins, key and star doors,
-  caps, signposts and the minigames are kept in step between every console.
-- **The other players are drawn live**: their animations, voice, cap, and their
-  heads on the bottom-screen map.
-- **Separate stars stay separate.** If you pick different stars of a course,
-  you play them on your own until you are back in the same one.
-- New co-op files skip the opening letter and start the players side by side
-  on the castle grounds.
+One host and up to three guests play together. Players in the same level and
+star play it together, in groups of 2, 3 or 4; the others play their own level,
+and anyone can join them at any time.
+
+The host plays on their own save file and the guests join it. Each player picks
+a character through the character doors: one Mario, one Luigi, one Wario, and any
+number of Yoshis, one colour per console. Stars, silver stars, coins, key and
+star doors, caps, signposts and the minigames are kept in step between every
+console. The other players are drawn live, with their animations, voice and cap,
+and their heads are on the bottom-screen map. If you pick different stars of a
+course, you play them on your own until you are back in the same one.
+
+New co-op files skip the opening letter and start the players side by side on
+the castle grounds.
 
 ## What's new
 
 Each release has its own notes on the [Releases](../../releases) page, and a
 full changelog in [`docs/coop/`](docs/coop).
 
-- **1.3.2 (latest):** no more white screen in Sunshine Isles; HOST and JOIN
+- 1.3.3 (latest): fixes for issues #9 to #23: a guest's console no longer
+  writes the host's file over its own saves, and a console joining a running
+  game plays the host's file (no more random stars, the right figures in the
+  lobby); red coins, silver stars and coins kept when a player leaves; one
+  boss fight for players arriving a moment apart; the pause menu while
+  another player reads a message; Lakitu in front of the castle; the endless
+  cap grab; a Yoshi swallowing a player in an animation; Jolly Roger Bay's
+  water; the Boo with Luigi's key; a guest stuck in the lobby after the host
+  left. 3-4 player joins are faster. **1.3.3 does not pair with 1.3.2 or
+  older.** See the [1.3.3 changelog](docs/coop/CHANGELOG-1.3.3.md).
+- 1.3.2: no more white screen in Sunshine Isles; HOST and JOIN
   work again after Save & Quit; the "disconnected" message closes with A (the
   host plays on alone, a guest goes back to the title screen); the key
   rabbit's talk and key go to the player who caught it; fixes for the face
   after a second cap, a player shown with an old cap, and a player frozen
   after another Yoshi's tongue (issues #2 to #8). **1.3.2 does not pair with
   1.3 or 1.3.1.** See the [1.3.2 changelog](docs/coop/CHANGELOG-1.3.2.md).
-- **1.3.1:** no more black screen when entering the rec room, the 1-star door
+- 1.3.1: no more black screen when entering the rec room, the 1-star door
   on the castle's first floor (issue #1). Same game code as 1.3, so it pairs
   with 1.3. See the [1.3.1 changelog](docs/coop/CHANGELOG-1.3.1.md).
-- **1.3:** faster games of 3 and 4 players in the biggest levels: with three
+- 1.3: faster games of 3 and 4 players in the biggest levels: with three
   or four players, objects far from every player rest and are not drawn. With
   2 players nothing changes. In a game of 3 or 4, 1.3 does not pair with 1.2.
   See the [1.3 changelog](docs/coop/CHANGELOG-1.3.md).
-- **1.2:** up to four players, the cannon going back down after a shot,
+- 1.2: up to four players, the cannon going back down after a shot,
   many more objects kept the same on every console, and faster 4-player
   levels. See the [1.2 changelog](docs/coop/CHANGELOG-1.2.md). Version 1.2
   does not pair with 1.1.
-- **1.1:** talks with NPCs and signs seen on both consoles, the
+- 1.1: talks with NPCs and signs seen on both consoles, the
   other player's cannon seen from outside (one player per cannon), a link
   icon in game, saves that no longer freeze the game, less input lag, and
   joining a level the other is playing without a freeze. See the
@@ -77,7 +85,8 @@ full changelog in [`docs/coop/`](docs/coop).
 
 What is still wrong: the [open issues](../../issues),
 [KNOWN-ISSUES.md](docs/coop/KNOWN-ISSUES.md), and the known bugs listed in
-the [v1.3 release notes](../../releases/tag/v1.3) (still true in 1.3.2).
+the [v1.3 release notes](../../releases/tag/v1.3) and in the
+[1.3.3 changelog](docs/coop/CHANGELOG-1.3.3.md#known-issues).
 
 ## Screenshots
 
@@ -146,39 +155,39 @@ the [v1.3 release notes](../../releases/tag/v1.3) (still true in 1.3.2).
 
 ## Get it
 
-1. **Dump your own cartridge.** No ROM is provided here, and none will be:
+1. Dump your own cartridge. No ROM is provided here, and none will be:
    don't ask for one, and don't post links to ROMs in the issues. Dump your
    own cartridge, for example with a modded 3DS or DSi.
-2. **Europe only.** It must be **Super Mario 64 DS (Europe) (En,Fr,De,Es,It)**,
+2. Europe only. It must be Super Mario 64 DS (Europe) (En,Fr,De,Es,It),
    game code `ASMP` on the cartridge label, with this SHA-1:
    `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`.
    Any other version (USA, Japan...) or a trimmed dump will not work, and can
    crash anywhere. Rom Patcher JS (below) shows your file's SHA-1.
-3. **Download the `.xdelta`** from the
+3. Download the `.xdelta` from the
    [Latest release](../../releases/latest), under *Assets*. Its name carries
    the version, for example
-   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.2.Europe.En.Fr.De.Es.It.xdelta`.
+   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.3.Europe.En.Fr.De.Es.It.xdelta`.
    It is not the game, only the list of changes to make to your dump.
-4. **Apply it** with an xdelta tool, for example
+4. Apply it with an xdelta tool, for example
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser
    (ROM file, Patch file, Apply patch), or:
    ```
    xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
-5. **Check the result.** Each release's notes give the SHA-1 of the patched
-   ROM. For v1.3.2: `ad24bfc57a4e3944459db0590a5ff7d1e21d1801`.
-6. **Give the patched ROM a short name and keep it** (for example
+5. Check the result. Each release's notes give the SHA-1 of the patched
+   ROM. For v1.3.3: `0953f232285d0b44ea6e83d8a881271f756514de`.
+6. Give the patched ROM a short name and keep it (for example
    `sm64ds-coop.nds`). Your save is stored under that name (see
    [Saves](#saves)).
 
 ### Updating to a new version
 
-- **Patch your original EU dump again**, the one with SHA-1 `1367529f...6cd7`,
+- Patch your original EU dump again, the one with SHA-1 `1367529f...6cd7`,
   with the new `.xdelta`. Never apply a new `.xdelta` to an already patched
   ROM: it will not work.
-- **Update every console.** Versions often do not pair with each other
-  (1.3.2 does not pair with 1.3 or 1.3.1).
-- **Keep the same file name, in the same folder**, so the emulator finds your
+- Update every console. Versions often do not pair with each other
+  (1.3.3 does not pair with 1.3.2 or older).
+- Keep the same file name, in the same folder, so the emulator finds your
   save again. Keep a copy of your `.sav` files first: this is a test build.
 
 ## Play
@@ -188,12 +197,12 @@ or one melonDS window each.
 
 ### On one PC, with melonDS
 
-1. Use **melonDS 1.1** or newer, from the
+1. Use melonDS 1.1 or newer, from the
    [official site](https://melonds.kuribo64.net/) (1.1 is the version the
    co-op is tested with).
 2. Open the patched ROM with *File > Open ROM...*.
-3. For each extra player, choose **System > Multiplayer > Launch new
-   instance** (up to four windows), and open the same patched ROM in each new
+3. For each extra player, choose *System > Multiplayer > Launch new
+   instance* (up to four windows), and open the same patched ROM in each new
    window.
 4. **Do not start melonDS twice as two separate programs.** The windows only
    see each other's local wireless when they come from *Launch new instance*.
@@ -206,9 +215,9 @@ or one melonDS window each.
 
 ### On several PCs, with melonDS (LAN)
 
-This works too (tested by the author): on one PC choose **System >
-Multiplayer > Host LAN game**, on the others **System > Multiplayer > Join
-LAN game**, with the same patched ROM version on every PC. Then host and
+This works too (tested by the author): on one PC choose *System >
+Multiplayer > Host LAN game*, on the others *System > Multiplayer > Join
+LAN game*, with the same patched ROM version on every PC. Then host and
 join in the game as below.
 
 ### On real DS consoles
@@ -219,13 +228,13 @@ consoles, also between different models (see [Real hardware](#real-hardware)).
 
 ### Host and join
 
-1. **Host:** in the main menu, choose **HOST**, then the save file everyone
+1. Host: in the main menu, choose HOST, then the save file everyone
    will play on.
-2. **Guests (up to three):** choose **JOIN**, wait on the *LOADING GAME
+2. Guests (up to three): choose JOIN, wait on the *LOADING GAME
    DATA...* screen until the host has picked a file, then walk into the lobby.
    Guests play on the host's save, not on their own.
-3. Once every figure stands still at its place, the host touches **Touch to
-   start**.
+3. Once every figure stands still at its place, the host touches *Touch to
+   start*.
 
 <table>
 <tr>
@@ -265,43 +274,45 @@ pass the host role to another console.
 ### Saves
 
 - The host's save file is the one everyone plays; it is sent to the guests in
-  the lobby, and every console keeps its own copy in step.
-- **melonDS** writes the save next to the ROM, under the ROM's name:
+  the lobby and only the host's console writes it. A guest's own save files
+  are never touched (up to 1.3.2 a guest's save wrote the host's file over
+  the guest's file in the same slot, issue #10).
+- melonDS writes the save next to the ROM, under the ROM's name:
   `sm64ds-coop.sav` for the first window, then `sm64ds-coop.sav.2`,
   `.sav.3`, `.sav.4` for the windows from *Launch new instance*. That is why
   the patched ROM must keep the same name after an update: a new name starts
   with no save. (A save folder set in melonDS's *Path settings* is used
   instead of the ROM's folder.)
-- **On a flashcart**, the save is usually a `.sav` named after the ROM (where
+- On a flashcart, the save is usually a `.sav` named after the ROM (where
   it goes depends on the flashcart and its menu), so keep the name there too.
 - When the game says *Saved*, wait about 2 seconds before turning the console
   off, or that last save can be lost (the previous one stays valid).
 
 ## Real hardware
 
-**The co-op runs on real DS consoles, also between different models.** Thanks
+The co-op runs on real DS consoles, also between different models. Thanks
 to the community for testing it:
 
-- **Madelaine** (madelaine_ on the [Discord](https://discord.gg/xntXAtprnr))
+- Madelaine (madelaine_ on the [Discord](https://discord.gg/xntXAtprnr))
   played a game of 3 on a New 2DS XL, an original DS and a DS Lite, and
   shared a photo of it on the Discord.
-- **[CodeThokk](https://github.com/CodeThokk)** reported bugs found on real
+- [CodeThokk](https://github.com/CodeThokk) reported bugs found on real
   consoles, with photos, in issues [#8](../../issues/8), [#9](../../issues/9)
   and [#10](../../issues/10).
 
 Each console needs its own flashcart with the same patched ROM. Games of 2
-and 3 on real hardware have been reported; **4 real consoles together are
-less tested**. The frame rates in the release notes come from the Coop Lab
+and 3 on real hardware have been reported; 4 real consoles together are
+less tested. The frame rates in the release notes come from the Coop Lab
 (four emulated consoles at a DS Lite's own timing), not from a real DS.
 Reports from real hardware are very welcome.
 
 ## Report a bug
 
 Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md),
-**one bug per issue**, titled with what happens and where. The template asks
+one bug per issue, titled with what happens and where. The template asks
 for:
 
-1. The version of the co-op (v1.3.2...) and that the ROM is the **Europe**
+1. The version of the co-op (v1.3.3...) and that the ROM is the Europe
    one (SHA-1 `1367529f...6cd7` before patching).
 2. Where it runs: emulator and its version (melonDS 1.1...) and how the
    players were started (*Launch new instance*, several PCs), or real DS
@@ -311,10 +322,10 @@ for:
    doing), every time or sometimes, new save file or not.
 5. What you see, and on which console: black or white screen, freeze, reset,
    melonDS closing; and what the other consoles show.
-6. **A video of every screen or window**, even filmed with a phone: it helps
+6. A video of every screen or window, even filmed with a phone: it helps
    the most. Issue #1 was reproduced and fixed the same day thanks to one.
 
-After a fix, patch **every** console again from your original EU dump, with
+After a fix, patch every console again from your original EU dump, with
 the same ROM file name to keep your save.
 
 You can also ask on the [Discord](https://discord.gg/xntXAtprnr).
@@ -331,8 +342,8 @@ others, and each console runs every player of its level. The
 
 Super Mario 64 DS already knows how to run several real players in one level:
 VS mode does it with up to four Yoshis. The co-op build uses the same
-approach in the adventure. When both players are in the same level, **each
-console runs both players with the real player code**, and the only thing
+approach in the adventure. When both players are in the same level, each
+console runs both players with the real player code, and the only thing
 that travels over the air every frame is each player's controller (buttons,
 stick, touch screen, camera angle). Same inputs, same starting state and the
 same "random" numbers mean both consoles compute the same world: enemies,
@@ -340,30 +351,30 @@ platforms, coins and stars need no special network code.
 
 This is called *lockstep*. In practice:
 
-- **Inputs with a small delay.** A console's own input is applied 2 frames
+- Inputs with a small delay. A console's own input is applied 2 frames
   late (67 ms at 30 fps; 3 frames for the very first shared frame). That
   gives the other console's packet time to arrive, so a normal frame never
   waits. Each packet repeats the last 6 frames of input and is sent twice,
   so one lost packet costs a vblank at most.
-- **Frame F only runs once both inputs for F are here.** If a packet is late,
+- Frame F only runs once both inputs for F are here. If a packet is late,
   the game holds the picture instead of letting the two consoles drift
   apart; a frame that had to wait reads your buttons after the wait. The
   console that fell behind catches up one quick frame at a time, mostly in
   calm moments (pause, message box, door). After about 5 seconds with
   nothing from the other side, the session ends.
-- **Shared randomness.** The random number generators are reseeded to the same
+- Shared randomness. The random number generators are reseeded to the same
   fixed values whenever a new scene is about to be created, and again at the
   moment the two players meet, so whatever objects roll at their creation
   comes out the same on both consoles. In a session, each level object also
   draws from its own stream (made from the frame and its ID), so one object
   that differs does not shift the rolls of all the others.
-- **A fingerprint now and then.** Every 30 frames each console sends a checksum
+- A fingerprint now and then. Every 30 frames each console sends a checksum
   in three parts: the random state, the level objects, and the objects
   spawned since the level began (dropped coins and the like). A mismatch
   means the two worlds diverged; it is logged with the part that differs,
   and both consoles list their objects so the difference can be found (a
   bug to fix), not patched over.
-- **The other player's "truth".** Each console also sends where its own player
+- The other player's "truth". Each console also sends where its own player
   really is after each frame (position, angle, animation, state, speeds). If
   the copy running on the other console differs, the difference is applied
   to the copy, speeds included, so it does not slowly drift. When the copy
@@ -382,7 +393,7 @@ join transfer.
 
 The two players do not have to stay together. When they are in different
 levels, each console plays its own level alone and the other player simply
-is not there. What is shared at all times is the **save file**: stars, flags,
+is not there. What is shared at all times is the save file: stars, flags,
 opened doors, cannons. A console also broadcasts a small description of its
 level (a "blob", three bytes per frame): which level, coins, red coins,
 silver stars, which star it is playing, the level's event flags, and what
@@ -392,60 +403,64 @@ has been collected, killed or broken.
 
 The game was written for one local player: `gPlayers[0]`. The camera, HUD,
 pause menu, message boxes and many objects look only at that slot. The
-co-op keeps that rule: **on each console, `gPlayers[0]` is that console's own
-player**, and the other one is `gPlayers[1]`. The screens and menus then work
+co-op keeps that rule: on each console, `gPlayers[0]` is that console's own
+player, and the other one is `gPlayers[1]`. The screens and menus then work
 unchanged. Everything that decides the *world* had to stop depending on
 "which slot is local", and instead use a fixed order shared by both consoles
 (the wireless ID: host 0, guest 1):
 
-- **Update order.** On the guest, its own player is moved behind the other
+- Update order. On the guest, its own player is moved behind the other
   one in the execute list, so both consoles update host first, then guest,
   and collisions between the two players resolve the same way.
-- **Off-screen culling.** Retail freezes or skips objects that are off screen
+- Off-screen culling. Retail freezes or skips objects that are off screen
   or far from the camera. Each console has its own camera, so under co-op
   this is decided from the distance to the nearest player, and nothing is
   skipped just for being out of view (as in VS). The camera's own result is
   kept for drawing only.
-- **"Towards the camera".** Items that pop out of a `?` block (a cap, a
+- "Towards the camera". Items that pop out of a `?` block (a cap, a
   feather) are aimed using the camera. They now use the camera angle of the
   player nearest to the block, which both consoles know from the inputs.
-- **The fingerprint, spawn spots and doors** are all ordered by wireless ID,
+- The fingerprint, spawn spots and doors are all ordered by wireless ID,
   not by local slot.
 
 ## What we changed
 
 ### Networking and link
 
-- **A new wireless layer.** Co-op runs its own link on the DS wireless
+- A new wireless layer. Co-op runs its own link on the DS wireless
   library (parent/child "MP" mode, its own game ID, port 4). From 1.2 the
   host takes up to three children, and relays what each sends to the
   others. The retail VS wireless functions are left as empty stubs.
-- **No Download Play.** Each DS runs its own copy of the game. The retail
+- No Download Play. Each DS runs its own copy of the game. The retail
   Download Play file share (WFS) and the wireless block transfer (WBT) code
   are stubbed, and the space they used now holds the co-op runtime and part
   of the world sync, so the game's main `.bss` keeps its retail size.
-- **The VS lobby, reused.** The VS lobby screens (recruit screen, player
+- The VS lobby, reused. The VS lobby screens (recruit screen, player
   slots, nicknames) now run over the co-op link. Nicknames travel in the
   lobby packets. The guest sees the host's lobby but cannot operate it.
-- **The guest's waiting screen.** The guest shows the Download Play "LOADING
+- The guest's waiting screen. The guest shows the Download Play "LOADING
   GAME DATA..." screen until the host has picked its file, with the lobby's
   connecting beep looping. The VS course archive and heap that screen loads
   are freed right away, because keeping them corrupted the heap later.
-- **The host's save goes to the guest.** In the lobby, the host's save file
+- The host's save goes to the guest. In the lobby, the host's save file
   (and its slot number) is sent to the guest, who plays that file. The guest's
-  own character is stored in a spare byte of the host's file.
-- **Saving stays in step.** During play, one word of the save is sent each
+  own character is stored in a spare byte of the host's file. The guest's
+  console never writes that file to its own cartridge: its own three files
+  stay as they were (up to 1.3.2 a guest's save, or the save that followed
+  the host's, wrote the host's file over the guest's file in the same slot,
+  issue #10).
+- Saving stays in step. During play, one word of the save is sent each
   frame and merged on the other side (flags, cannons, stars), in a session
   too: a key door, a cap tutorial or Lakitu's talk done by one counts for
-  both. Each player's lost cap stays their own. When one console saves
-  (message box or course clear), the other saves its copy too, about two
-  seconds later, even mid-session.
-- **Saves in the background.** A save used to freeze the game (and so both
+  both. Each player's lost cap stays their own. When a guest saves (message
+  box, course clear or Save & Quit), the host saves the shared file too,
+  about two seconds later, even mid-session.
+- Saves in the background. A save used to freeze the game (and so both
   consoles) for about a third of a second. A background thread now writes
   only the 32-byte pages of the cartridge's save chip that changed, the main
   copy first, then the backup copy, which is not touched until the main one
   checks out: a power cut leaves one valid save, old or new.
-- **Link icon.** The VS lobby's antenna and bars show in play at the bottom
+- Link icon. The VS lobby's antenna and bars show in play at the bottom
   left of the top screen ([screenshot](docs/screenshots/network-icon.png)).
   The bars take the worst of the radio level, the time spent waiting for the
   other console, the gaps between its packets and the frames with no packet;
@@ -455,60 +470,60 @@ unchanged. Everything that decides the *world* had to stop depending on
 
 ### Sessions that start mid-level
 
-- **No reload and no waiting room.** Entering a level, a console starts
+- No reload and no waiting room. Entering a level, a console starts
   playing it alone at once. When the other console is in the same level, a
   *session* starts right there: the guest begins, the host joins as soon as
   it sees the guest waiting.
-- **Each player stays where they are.** Frame 0 of the session is wherever
+- Each player stays where they are. Frame 0 of the session is wherever
   each player stands. The other player appears 3 frames later on both
   consoles, and the random generators are reseeded at that same frame.
-- **Catching up.** What the other console made disappear before you arrived
+- Catching up. What the other console made disappear before you arrived
   (coins, red coins, 1-ups, defeated enemies, broken boxes) disappears here at
   once; later differences are applied about a second late, once both have
   had time to run the same events. The arriving player also takes the star
   already loaded by the other.
-- **Object states the "gone" table does not hold** are sent too: how far a
+- Object states the "gone" table does not hold are sent too: how far a
   post or signpost has been pounded, and whether the Chain Chomp is free
   (only ever "further", never their side effects like coins or cutscenes).
-- **The rest of the level, without a freeze.** While both play, the two
+- The rest of the level, without a freeze. While both play, the two
   consoles compare every level object block by block, a few objects each
   frame. The one that was there first sends the blocks that differ, and both
   consoles write them on the same frame. Coins dropped by enemies and blocks
   are rebuilt the same on both (up to 36), and iron balls and water bombs
   are cleared on both with their spawners reset.
-- **A session ends** when one player leaves the level, never shows up, or
+- A session ends when one player leaves the level, never shows up, or
   stops answering; the other just keeps playing alone.
 
 ### Players
 
-- **The other player is a real player** in a session, not a copy pasted from
+- The other player is a real player in a session, not a copy pasted from
   packets. Outside a session it is hidden.
-- **Health is the owner's.** Each player's health comes from their own
+- Health is the owner's. Each player's health comes from their own
   console. A damage or heal that only one world gave the copy is undone once
   both sides have been stable for a moment.
-- **Death is the owner's.** Retail kills the level for everyone when any
+- Death is the owner's. Retail kills the level for everyone when any
   player dies. Now the other player's death restarts only their console; here
   the copy waits for the session to end.
-- **Pause and talks.** A paused player stands still on both consoles from the
+- Pause and talks. A paused player stands still on both consoles from the
   same frame. The pause state rides in the input.
-- **No input leaks.** While your pause menu, a message box, a cutscene, the
+- No input leaks. While your pause menu, a message box, a cutscene, the
   level-clear screen or a level change holds your player, the other console
   gets neutral input for you. A button still held afterwards counts only
   once released.
-- **Held poses.** Hanging from a ledge, on a pole, asleep, crouching or in a
+- Held poses. Hanging from a ledge, on a pole, asleep, crouching or in a
   door: the other player shows the right animation at the right frame, even
   if you joined in the middle of it.
-- **The head.** The other player's first-person look (R) turns its head on
+- The head. The other player's first-person look (R) turns its head on
   your screen too, rebuilt from its controller
   ([screenshot](docs/screenshots/first-person-view.png)), and in a dialog its
   head tilts toward who it talks to.
-- **Eggs.** A Yoshi's carried egg follows it to the meeting. The guest's
+- Eggs. A Yoshi's carried egg follows it to the meeting. The guest's
   Yoshi is red (VS colours), so its eggs and their shards are recoloured red.
-- **Counters.** Coins, red coins and stars collected in a session add up on
+- Counters. Coins, red coins and stars collected in a session add up on
   both consoles.
-- **Camera shake.** The other player's ground pound shakes your camera as
+- Camera shake. The other player's ground pound shakes your camera as
   your own would.
-- **Cannons.** Retail hides the cannon while you are in it: you only see the
+- Cannons. Retail hides the cannon while you are in it: you only see the
   aiming view. When the other player is in a cannon, your console now draws
   the cannon itself (the same barrel model as the Bob-omb Battlefield
   cannon), out of its hole, turning and tilting with their aim at the same
@@ -516,7 +531,7 @@ unchanged. Everything that decides the *world* had to stop depending on
   never see your own cannon: your aiming view is the retail one. The aim is
   rebuilt from their controller on both consoles, the way the cannon camera
   computes it, so the shot lands the same on both.
-- **One player per cannon.** A cannon the other player is in (or within 200
+- One player per cannon. A cannon the other player is in (or within 200
   units of it) refuses you, the same way on both consoles; if both enter on
   the same frame, the host's player gets it. While it is occupied the cannon
   is solid (the Bob-omb Battlefield cannon's collision), so you bump into it
@@ -524,63 +539,63 @@ unchanged. Everything that decides the *world* had to stop depending on
 
 ### Stars
 
-- **Same star or different stars.** Picking a different star of the same
+- Same star or different stars. Picking a different star of the same
   course loads a different set of objects, so the two cannot share it: each
   plays alone until both are in the same star again. The castle and courses
   without a star select always match.
-- **The other player grabs a star.** Only the collector dances and leaves the
+- The other player grabs a star. Only the collector dances and leaves the
   level. On your console the star vanishes, the collect freeze is undone, the
   other player's dance is still shown (with the star in their hands), and the
   level goes on.
-- **Silver stars and message stars** stay in lockstep. Silver stars carried by
+- Silver stars and message stars stay in lockstep. Silver stars carried by
   an actor (Jango's, the one on the Chain Chomp's chain) have no ID of their
   own, so they are tracked through their carrier: one taken over there is gone
   here.
-- **Peach's castle stars** show their "save?" message only to the collector.
+- Peach's castle stars show their "save?" message only to the collector.
 
 ### Doors
 
-- **Plain doors.** Retail doors only serve the local player, so the other
+- Plain doors. Retail doors only serve the local player, so the other
   player's door opening never happened on your console and their copy
   drifted. A plain door now takes whichever player reaches it first (ties by
   wireless ID), identically on both consoles, and the other player's door
   swing does not move your camera or change which rooms you see.
-- **Character doors.** They also run for the other player: the swap to the
+- Character doors. They also run for the other player: the swap to the
   new character, then the swing. A door whose character the other player
   already is acts as the white door (no change), so the two cannot pick the
   same character through doors.
-- **Star and key doors.** The other player's unlock plays on your console too
+- Star and key doors. The other player's unlock plays on your console too
   (the star that comes out, the key, the turn). The door's save bit is set at
   the first frame of the unlock instead of the last, so nobody finds it locked
   again mid-animation. "N stars" and "no key" refusals stay on their console.
   A key door the other player opens opens on your console too
   ([screenshot](docs/screenshots/key-door.png)), and a star door counts the
   stars of the player who walks in.
-- **Late doors.** If the other player went through a door before your console
+- Late doors. If the other player went through a door before your console
   caught up with them, they go through it late, the door already at the
   right point of its swing.
-- **Big star gates** now also open for the other player (implemented, not
+- Big star gates now also open for the other player (implemented, not
   tested yet).
 
 ### Caps
 
-- **Caps on the ground.** The cap manager decided which caps exist by
+- Caps on the ground. The cap manager decided which caps exist by
   looking at `gPlayers[0]` only, so each console showed the other player's
   caps and hid its own. It now sees a neutral player, so every cap shows on
   both consoles (and on the map); who may take a cap is decided per player at
   the moment they touch it. A cap taken by one player is gone for the other.
-- **Caps on Goombas and Boos.** Retail does not create a cap-wearing enemy
+- Caps on Goombas and Boos. Retail does not create a cap-wearing enemy
   whose cap belongs to the nearest player. In co-op they are always created.
 
 ### Dialogs, NPCs and minigames
 
-- **Message boxes are local.** A box opens only for the player who talks, and
+- Message boxes are local. A box opens only for the player who talks, and
   the camera follows only them. When the box closes, the talker moves on at
   the same frame on both consoles: each console counts its closed boxes in
   its input.
-- **Signs** read the talker's own buttons; the owl carries and narrates only
+- Signs read the talker's own buttons; the owl carries and narrates only
   for its own player.
-- **NPC talks on both consoles.** When the other player talks to the Bob-omb
+- NPC talks on both consoles. When the other player talks to the Bob-omb
   Buddy, King Bob-omb, a castle Toad or a sign (on a pole or a wall), the
   talk also starts on your console, even if their copy was held, and both
   move on at the same frame. The Buddy's cannon opens on both on the same
@@ -589,45 +604,45 @@ unchanged. Everything that decides the *world* had to stop depending on
   take the watcher's camera; Toad's star comes out once. The NPC is named in
   the talker's truth by its level ID. A talk you meet more than 8 frames
   after it began stays on the talker's console only.
-- **The rec room cupboard and the rabbits' keys.** The other player's answer
+- The rec room cupboard and the rabbits' keys. The other player's answer
   was read from your console's stale message state, which could send *you*
   into the minigame menu. Now their talk ends as "no" on your side; the
   minigame menu and the save banner belong to the talker's console, and the
   session ends when that console changes scene.
-- **Yes/no NPCs that start something for everyone** (Koopa the Quick, the
+- Yes/no NPCs that start something for everyone (Koopa the Quick, the
   racing penguin): the talker's answer travels with its closed-box count, and
   the NPC reads it on the other console too, so the race starts on both at the
   same frame.
 
 ### Voices and sounds
 
-- **The other player's voice.** The game only loads the local player's voice
+- The other player's voice. The game only loads the local player's voice
   files, so the other one was silent unless both played the same character.
   In a session, the other character's voice files are loaded above yours in
   the sound heap, as long as room remains for the music loaded later.
-- **"YOU ARE"** now says the line a character says walking out of its door,
+- "YOU ARE" now says the line a character says walking out of its door,
   instead of VS mode's Yoshi voice, when the figure is Mario, Luigi or Wario.
-- **The other player's music is theirs.** Their power-up and state music,
+- The other player's music is theirs. Their power-up and state music,
   their system jingles (star fanfare, mega mushroom, star door, pipe...),
   their music volume dips and their low-health alarm play on their console
   only. Their cap change no longer reloads their power-up music over yours,
   and their sleep no longer zooms your camera.
-- **Voices load with the level**, so meeting the other player or passing a
+- Voices load with the level, so meeting the other player or passing a
   character door no longer reloads them (no stutter).
 
 ### HUD and bottom-screen map
 
-- **Icon sheet.** Co-op loads the VS bottom-screen icon sheet, whose player
+- Icon sheet. Co-op loads the VS bottom-screen icon sheet, whose player
   icons are Yoshis coloured per player. A real Yoshi keeps them.
-- **Real heads.** For a Mario, Luigi or Wario, the story-mode map heads are
+- Real heads. For a Mario, Luigi or Wario, the story-mode map heads are
   copied into tiles the VS sheet leaves empty. Your head is drawn big, the
   other player's at half size.
-- **Cap composition.** An icon is two aligned 32x32 layers: the head (with its
+- Cap composition. An icon is two aligned 32x32 layers: the head (with its
   own hair colours) and, when wearing someone else's cap, that cap in its
   owner's colours. Both layers scale together, so nothing slips at small
   size. The story sheet's "Mario in Luigi's cap" overlays do not fit, so the
   VS cap of that colour is used instead.
-- **Life icon** in the player's colour (host green, guest red), with the
+- Life icon in the player's colour (host green, guest red), with the
   story palettes kept in a free palette row for Mario, Luigi and Wario.
 
 ### Lobby and "YOU ARE"
@@ -638,7 +653,7 @@ unchanged. Everything that decides the *world* had to stop depending on
   "Touch to start" stays locked until every figure stands idle at its slot.
 - The guest sees the host's name on the first line from the start, not its own.
 - "Practice alone?" is replaced by "Start the game?" where the text fits.
-- **"YOU ARE"** now appears directly in the live lobby: no "One moment
+- "YOU ARE" now appears directly in the live lobby: no "One moment
   please...", no fade, the same dressed figures. The local figure raises
   its hand under the arrow; the bottom screen shows the star select's big
   head for Mario, Luigi or Wario. The guest's arrow stays on its own figure
@@ -646,18 +661,18 @@ unchanged. Everything that decides the *world* had to stop depending on
 
 ### Main menu and new files
 
-- **No "Adventure" button.** Solo adventure is gone: its button is moved off
-  screen and made untouchable, and the d-pad only moves between **HOST** (the
-  old VS button) and **JOIN** (the old Rec Room button). A file picked any
+- No "Adventure" button. Solo adventure is gone: its button is moved off
+  screen and made untouchable, and the d-pad only moves between HOST (the
+  old VS button) and JOIN (the old Rec Room button). A file picked any
   other way starts as the co-op host.
-- **HOST** opens the save selector in a green co-op mode, then the lobby.
-- **New co-op files skip the intro** (the "Dear Mario" letter and Lakitu), and
+- HOST opens the save selector in a green co-op mode, then the lobby.
+- New co-op files skip the intro (the "Dear Mario" letter and Lakitu), and
   the two players start 300 units apart on the castle grounds instead of one
   inside the other.
 
 ### Memory
 
-- **Relocatable link.** The decompilation's build kept every object at its
+- Relocatable link. The decompilation's build kept every object at its
   retail address, so code could not grow. The build now turns the ~2900
   fixed addresses into offsets relative to their neighbours (byte-identical to
   retail before anything moves), links freely, then shifts every overlay by
@@ -665,17 +680,16 @@ unchanged. Everything that decides the *world* had to stop depending on
   relocate (overlay ceiling, heap start, static constructors). Two "pointers"
   inside a particle texture that were really texture bytes had to be
   removed from the relocation list.
-- **Where co-op lives.** The new code (`mods/extra`) goes into the main
+- Where co-op lives. The new code (`mods/extra`) goes into the main
   binary, after its code, data and `.bss`; the overlays sit after it. In the
   1.0 build that moved the overlays and the start of the heap 44,512 bytes
   (about 43 KB) up from retail; the 1.1 build moves them
   102,944 bytes (about 101 KB; 108,320 with the debug log). Hot code (math, matrices, coins) runs from
   the ARM9's fast internal memory (ITCM).
-- **Size discipline.** Files that replace a retail function (`mods/*.cpp`)
+- Size discipline. Files that replace a retail function (`mods/*.cpp`)
   keep their retail size; only `mods/extra` can grow, and large bodies are
   moved there behind a 4-byte jump. Co-op code is compiled as Thumb where it
-  is not speed-critical, and a build option compiles most of the game's own
-  code as Thumb to free more room.
+  is not speed-critical.
 
 ### Performance
 
@@ -750,15 +764,40 @@ the [open issues](../../issues).
 
 ## Build from source
 
-This repository holds only the co-op's own files. `./setup.sh` fetches the
-[sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp) at a pinned
-commit into `../sm64ds-deps/decomp` and applies `patches/decomp.patch`; the
-game's files come from your own ROM
-(`./setup.sh --rom "<your EU dump>.nds" --mwccarm DIR --bin DIR`). It needs
-the Metrowerks CodeWarrior for DS compiler (`mwccarm`), which is proprietary
-and not included, plus `dsd`, Python 3 and Wine or wibo. `./build.sh` copies
-the co-op's files into that checkout, builds there and writes
-`build/sm64ds-mod.nds`. The co-op settings are in `include/coop.h`:
+This repository holds only the co-op's own files. The decompilation they build
+on is a separate checkout, set up once by `./setup.sh`. The game's files come
+from your own ROM (`./setup.sh --rom "<your EU dump>.nds" --mwccarm DIR --bin DIR`).
+It needs the Metrowerks CodeWarrior for DS compiler (`mwccarm`), which is
+proprietary and not included, plus `dsd`, Python 3 and Wine or wibo.
+`./build.sh` copies the co-op's files into that checkout, builds there and
+writes `build/sm64ds-mod.nds`.
+
+The co-op builds on the readable decompilation (sm64ds-decomp-readable, the
+[sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp) fork where the
+`func_0201a4bc` / `data_0209d514` placeholders have real names:
+`WaitForNextFrame`, `gVBlanksThisFrame`). Our files use its names, and each
+`mods/*.cpp` is the readable file it replaces with our changes. That
+repository is private until its video is out:
+`./setup.sh --readable <its path or URL>` puts it in
+`../sm64ds-deps/decomp-readable` at the pinned commit with
+`patches/decomp-readable.patch`; then `./build.sh`.
+
+`tools/readable_port.py` is how the names got there: it replays the readable
+decompilation's rename registers (`symbols/renames/*.tsv`) on our files,
+nothing renamed by hand. `names` applies the first registers (it is
+idempotent; `check` lists the old names left). `port` applies the later
+ones (`R*.tsv`: file moves, then the snake_case names and their link
+names, with the mangled names the tables miss found by address): each
+register is a renaming of all its names at once, so `port` runs once per
+decompilation commit and writes that commit to `config/readable-names.txt`.
+
+The build is the decompilation's own (`tools/build`): `build.sh` builds the
+stock objects once, then `tools/fast_mod_build.py` compiles our files, swaps
+them in for their units and links the ROM the way the decompilation's
+`build.sh mod` does (a relocatable link, the overlays moved up behind the
+grown main binary, their signatures recomputed).
+
+The co-op settings are in `include/coop.h`:
 `COOP_DEBUG` 0 for a release build (no debug journal, no FPS counter),
 `COOP_PERF` 1 for the measurement ROM. The Coop Lab (`lab/`, four linked
 melonDS 1.1 cores in a web page) has its own `lab/setup.sh`.
@@ -768,7 +807,7 @@ the join transfer, plus `coop_talk`, `coop_save`, `coop_anim`, `coop_spawn`,
 `coop_music`, `coop_head`, `coop_net`, `coop_lock`, `coop_door`,
 `coop_flags`, `coop_pace`, `coop_actors`, `coop_two`, `coop_four` for the
 4-player link, `coop_prof`...),
-`mods/wbt_*.cpp` and `mods/unit0203d7b8.cpp`; `docs/coop/` holds the design
+`mods/wbt_*.cpp` and `mods/wireless_session.cpp`; `docs/coop/` holds the design
 notes, the changelog and the test list, and
 [`docs/coop-debug-codes.html`](docs/coop-debug-codes.html) the debug codes.
 
@@ -791,57 +830,61 @@ grants no rights to any Nintendo material, none of which is included.
 *Sur de vraies consoles : une DS Lite, une New 2DS XL, une DS originale et une DSi,
 dans la même partie. Tiré d'une vidéo de Madelaine (@madelaine_ sur le Discord).*
 
-Super Mario 64 DS en coopération de **2 à 4 joueurs** : une console par
+Super Mario 64 DS en coopération de 2 à 4 joueurs : une console par
 joueur, un château, une sauvegarde. Chacun garde son personnage ; étoiles,
 portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
 [la chaîne YouTube](https://www.youtube.com/@RoxasYTB), à commencer par
 [celle de la coop](https://youtu.be/_yII69C8Voo).
 
-**Installer**
+### Installer
 
-1. **Dumpez votre propre cartouche** (par exemple avec une 3DS ou une DSi
+1. Dumpez votre propre cartouche (par exemple avec une 3DS ou une DSi
    moddée). Aucune ROM n'est fournie ici, et il n'y en aura jamais.
-2. **Version européenne uniquement** : **Super Mario 64 DS (Europe)
-   (En,Fr,De,Es,It)**, code `ASMP` sur l'étiquette, SHA-1
+2. Version européenne uniquement : Super Mario 64 DS (Europe)
+   (En,Fr,De,Es,It), code `ASMP` sur l'étiquette, SHA-1
    `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`. Une ROM américaine,
    japonaise ou tronquée ne marche pas et peut planter n'importe où.
 3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest)
    (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
    avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
-   du résultat est dans les notes de chaque version (v1.3.2 :
-   `ad24bfc57a4e3944459db0590a5ff7d1e21d1801`).
+   du résultat est dans les notes de chaque version (v1.3.3 :
+   `0953f232285d0b44ea6e83d8a881271f756514de`).
 4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
    rangée sous ce nom.
 
-**Mettre à jour** : repatchez votre **dump européen d'origine**, jamais
-l'ancienne ROM patchée, et ce sur **toutes** les consoles (la 1.3.2 ne
-s'appaire pas avec la 1.3 ni la 1.3.1). Gardez le même nom de fichier, dans
+Mettre à jour : repatchez votre dump européen d'origine, jamais
+l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.3 ne
+s'apparie pas avec la 1.3.2 ni les plus anciennes). Gardez le même nom de fichier, dans
 le même dossier, pour retrouver vos sauvegardes.
 
-**Jouer**
+### Jouer
 
-- **melonDS 1.1** ou plus récent : ouvrez la ROM patchée, puis pour chaque
-  joueur en plus **System > Multiplayer > Launch new instance**, et ouvrez la
+- melonDS 1.1 ou plus récent : ouvrez la ROM patchée, puis pour chaque
+  joueur en plus *System > Multiplayer > Launch new instance*, et ouvrez la
   même ROM dans chaque fenêtre. Ne lancez pas melonDS deux fois comme deux
   programmes séparés : les fenêtres ne se voient que si elles viennent de
   *Launch new instance*. Chaque fenêtre a sa sauvegarde à côté de la ROM :
   `nom.sav`, puis `nom.sav.2`, `.sav.3`, `.sav.4`.
-- **Plusieurs PC en réseau local** : ça marche aussi (testé par l'auteur).
-  Sur un PC, **System > Multiplayer > Host LAN game**, sur les autres
-  **System > Multiplayer > Join LAN game**, avec la même version de la ROM
+- Plusieurs PC en réseau local : ça marche aussi (testé par l'auteur).
+  Sur un PC, *System > Multiplayer > Host LAN game*, sur les autres
+  *System > Multiplayer > Join LAN game*, avec la même version de la ROM
   patchée partout.
-- **Vraies consoles** : une carte flash par DS, avec la même ROM patchée (pas
+- Vraies consoles : une carte flash par DS, avec la même ROM patchée (pas
   de Téléchargement DS). La coop tourne sur de vraies DS, même entre modèles
   différents : merci à Madelaine (madelaine_ sur le Discord) pour sa partie à
   3 sur New 2DS XL, DS et DS Lite, et à CodeThokk pour ses rapports avec
   photos (issues #8 à #10). Une partie sur 4 vraies consoles est moins
   testée.
-- L'hôte choisit **HOST** puis la sauvegarde, les invités (jusqu'à trois)
-  choisissent **JOIN**, puis l'hôte touche **Touch to start** quand tout le
+- L'hôte choisit HOST puis la sauvegarde, les invités (jusqu'à trois)
+  choisissent JOIN, puis l'hôte touche *Touch to start* quand tout le
   monde est arrivé. Toutes les consoles doivent avoir exactement la même
   version.
 
-Nouveautés : [1.3.2](docs/coop/CHANGELOG-1.3.2.md) (écran blanc à
+Nouveautés : [1.3.3](docs/coop/CHANGELOG-1.3.3.md) (issues #9 à #23 :
+la sauvegarde d'un invité n'écrase plus ses propres fichiers, une console qui
+rejoint une partie en cours joue le fichier de l'hôte, pièces rouges et
+étoiles d'argent gardées quand un joueur part, un seul combat de boss,
+arrivées plus rapides à 3 et 4), [1.3.2](docs/coop/CHANGELOG-1.3.2.md) (écran blanc à
 Sunshine Isles, HOST/JOIN après Save & Quit, le lapin à clé, issues #2
 à #8), [1.3.1](docs/coop/CHANGELOG-1.3.1.md) (écran noir dans la salle de
 jeux), [1.3](docs/coop/CHANGELOG-1.3.md) (parties à 3 et 4 plus rapides),

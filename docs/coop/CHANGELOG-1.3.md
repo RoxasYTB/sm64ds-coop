@@ -1,14 +1,14 @@
 # Super Mario 64 DS - Co-op Edition: v1.3
 
-Changes since v1.2 (tag `v1.2`, commit `1571023`). The headline: **faster
-games of 3 and 4 players** in the biggest levels.
+Changes since v1.2 (tag `v1.2`, commit `1571023`). Games of 3 and 4
+players are faster in the biggest levels.
 
 Measured in the Coop Lab (four melonDS consoles at a DS Lite's own timing,
 the same scripted moves on every run), not on a real DS.
 
 ## Changed
 
-- **3 and 4 players: objects far away rest and are not drawn.** With three
+- 3 and 4 players: objects far away rest and are not drawn. With three
   or four players, an object farther than about 60 % of the distance the
   base game uses is neither updated nor drawn (players and bosses are not
   touched; nor are the objects the base game always runs). Every console

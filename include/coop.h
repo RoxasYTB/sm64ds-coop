@@ -248,6 +248,15 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_WXSPLIT
 #define COOP_FIX_WXSPLIT 1
 #endif
+/* COOP_FIX_FLPUZZLE 1: the world transfer copies a Lethal Lava Land puzzle
+   piece's script step, timer, state and kind as plain values (coop_native.cpp
+   Coop_WxKind): the timer, state and kind share a word, and the piece of kind
+   6 (death id 40) has 0x0601tttt there, a VRAM-looking word kept as it was on
+   the newcomer (the piece slid 5 frames off the others') or written 0 (its
+   kind then 0); 0: as v1.3.2. */
+#ifndef COOP_FIX_FLPUZZLE
+#define COOP_FIX_FLPUZZLE 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

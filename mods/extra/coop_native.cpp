@@ -2101,6 +2101,12 @@ static inline int Coop_WxKind(const dActor_c *a, u32 off) {
     if (a->actor_id_value == 0xa8 && (off == 0xe4 || (off >= 0x1180 && off < 0x118c) || (off >= 0x1194 && off < 0x11b8) ||
                                (off >= 0x150 && off < 0xf50 && ((off - 0x150) & 0x1ff) >= 0x1f8)))
         return 1; /* Dorrie's s16 fields (head, ring angle, its platforms' rotations), home and ring (L13) */
+#if COOP_FIX_FLPUZZLE
+    if (a->actor_id_value == 0x4e && off >= 0x328 && off < 0x33c)
+        return 1; /* a Lethal Lava Land puzzle piece's script step, shake, and its step timer (u16), state
+                     and kind in one word: kind 6's word 0x0601tttt looked like VRAM at every 4th tick,
+                     stayed the newcomer's (its slides 5 frames off) or became 0 there (kind 0, L14) */
+#endif
     return 2;
 }
 static int Coop_WxNBlk(u32 size) {

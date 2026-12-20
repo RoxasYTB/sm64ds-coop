@@ -9374,11 +9374,14 @@ static void Coop_UidBase(void) {
     if (fBase_c::m_rootUniqueID < COOP_UID_BASE)
         fBase_c::m_rootUniqueID = COOP_UID_BASE;
 }
+extern "C" int Coop_HostFileWait(void *scene);
 extern "C" void Coop_LobbyLinkX(void) {
     dScEntry_c *s;
     const CoopPlayerState *ps;
     int i, hold, block;
     Coop_UidBase();
+    if (Coop_HostFileWait(Coop_EntryScene())) /* a late guest: the host's file first (coop_save.cpp) */
+        ((CoopRuntime *)gMbSegmentBuffer)->goDelay = 0;
     Coop_LobbyLink();
     s = Coop_EntryScene();
     if (s != sJoinScene) { /* a new lobby (or none) */

@@ -343,19 +343,70 @@ extern "C" void Coop_SaveFrame(void) {
 /* The file the lobby starts (Coop_LobbyLink, at its go): rt->savedFile and
    rt->savedActive. The host plays its own. A guest plays the host's, as its
    state slices bring it (fx and byte 0x46, its slot) while the host is in
-   the lobby. A guest that joins a game already running (issue #18: a fourth
-   console turned on while three played) found the host in a stage, whose fx
-   is its player's collisions and events: that was taken as the file, its
-   random bits went into every console's file by the save word halves
-   (coop_flags.cpp, ORed, saved by the host), the star counter read 37
-   everywhere. Its own file instead (the host's state not in yet, a race)
-   put its own stars in everyone's the same way. Such a guest starts from a
-   blank file instead (our slot, never written: Coop_SvLend), its own
-   controller mode kept; the host's words come in a second or so by the
-   halves. Log 271 how (0 own, 1 the
-   host's, 2 blank), slot, stars of the file taken. */
+   the lobby. A guest that joins a game already running (a fourth console
+   turned on while three play) finds the host in a stage, whose fx is its
+   player's collisions and events, not a file: taken as one, its random bits
+   went into every console's file by the save word halves (coop_flags.cpp,
+   ORed, saved by the host: 52 stars > 65, issue #18), and a blank file in
+   its place started the guest at 0 stars, its doors shut. Such a guest
+   plays the host's file as the host sends its save words while it plays:
+   the link's halves (coop_four.cpp Coop_FlOut, the host's own: aid 0; every
+   host runs the 2-4 player link). They are kept here from the lobby's first
+   frame (Coop_HostHalfIn, Coop_HostFileWait),
+   its go held until all 24 halves are in (10 s at most), and laid over a
+   blank file with the bits the halves share (Coop_FlagsMaskOf: no lost
+   caps, no "Lakitu, come", no coin records): the stars, the characters,
+   the doors, keys and cannons of the host's file and nothing else (the
+   words are the host's live file, what the halves give every console
+   anyway). Our slot, never written (Coop_SvLend), our controller mode.
+   Log 271 how (0 own, 1 the host's, 2 blank, 3 the host's words), slot,
+   stars of the file taken; 272 the go held (frames), halves held. */
+extern "C" u32 Coop_FlagsMaskOf(u32 w); /* coop_flags.cpp */
+u16 gCoopHostHalf[24];   /* the host's save words (1..12), by halves, as it sends them */
+volatile u32 gCoopHostHas; /* ...bit h: half h in (written in the wireless interrupt too) */
+static u16 sHfWait;
+static void *sHfScene;
+#define COOP_HF_ALL 0xffffffu
+#define COOP_HF_MAX 600 /* frames the lobby's go waits for the halves */
+extern volatile u16 gCoopSlGot[4]; /* coop_four.cpp: the states' slices taken */
+static void Coop_HostFileReset(void) {
+    OSIntrMode e = OS_DisableInterrupts();
+    int a;
+    gCoopHostHas = 0;
+    for (a = 0; a < 4; a++)
+        gCoopSlGot[a] = 0; /* (the lobby's figures wait for whole states) */
+    OS_RestoreInterrupts(e);
+    sHfWait = 0;
+}
+/* 4 players: a half of the host's own, from Coop_FlIn (wireless interrupt) */
+extern "C" void Coop_HostHalfIn(int h, u16 v) {
+    if (h < 0 || h >= 24)
+        return;
+    gCoopHostHalf[h] = v;
+    gCoopHostHas |= 1u << h;
+}
+/* Each lobby frame, before Coop_LobbyLink (coop_native.cpp Coop_LobbyLinkX):
+   1 while a guest's go must wait for the host's words (the caller holds it). */
+extern "C" int Coop_HostFileWait(void *scene) {
+    CoopRuntime *rt = (CoopRuntime *)gMbSegmentBuffer;
+    if (scene != sHfScene) { /* a new lobby: the words of this one's host */
+        sHfScene = scene;
+        Coop_HostFileReset();
+    }
+    if (rt == 0 || !rt->active || rt->isHost || rt->introFrames)
+        return 0;
+    if (rt->peers[0].magic == 0 || !(rt->peers[0].flags & COOP_FLAG_IN_STAGE) || !Coop_LobbyGo())
+        return 0;
+    if (gCoopHostHas == COOP_HF_ALL || sHfWait >= COOP_HF_MAX)
+        return 0;
+    if (++sHfWait == 1 || sHfWait == COOP_HF_MAX)
+        Coop_Log(272, sHfWait, (int)(gCoopHostHas & 0xfff), (int)(gCoopHostHas >> 12));
+    return 1;
+}
 extern "C" void Coop_GuestFile(CoopRuntime *rt) {
-    FileSaveData *f = (FileSaveData *)(void *)rt->savedFile;
+    u32 blank[sizeof(FileSaveData) / 4]; /* (rt->savedFile is not word-aligned: the file is made here) */
+    FileSaveData *f = (FileSaveData *)(void *)blank;
+    const u8 *sf = rt->savedFile;
     int how = 0, i, n = 0;
     u8 mode = gSaveBlock.file.controllerMode;
     MI_CpuCopy8(&gSaveBlock.file, rt->savedFile, sizeof(gSaveBlock.file));
@@ -366,15 +417,27 @@ extern "C" void Coop_GuestFile(CoopRuntime *rt) {
             rt->savedActive = ((const u8 *)&rt->peers[0].fx)[0x46];
             how = 1;
         } else {
+            u32 has;
+            OSIntrMode e;
             SaveData::SetDefaultValues(f);
             f->controllerMode = mode;
             if (rt->savedActive > 2) /* (no file chosen at its title: JOIN from there) */
                 rt->savedActive = 0;
             how = 2;
+            e = OS_DisableInterrupts();
+            has = rt->peers[0].magic != 0 ? gCoopHostHas : 0;
+            for (i = 0; i < 24; i++)
+                if ((has >> i) & 1)
+                    blank[i / 2 + 1] |= ((u32)gCoopHostHalf[i] << ((i & 1) * 16)) & Coop_FlagsMaskOf((u32)i / 2 + 1);
+            OS_RestoreInterrupts(e);
+            if (has != 0)
+                how = 3;
+            MI_CpuCopy8(blank, rt->savedFile, sizeof(FileSaveData));
+            Coop_Log(272, sHfWait, (int)(has & 0xfff), (int)(has >> 12));
         }
     }
     for (i = 0; i < 30; i++) {
-        u32 b = f->stars[i];
+        u32 b = sf[0x14 + i];
         for (; b != 0; b &= b - 1)
             n++;
     }

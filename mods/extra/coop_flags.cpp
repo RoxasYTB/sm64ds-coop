@@ -30,6 +30,8 @@ static u32 Coop_FlagsMask(u32 w) {
     return w >= 3 && w <= 11 ? ~0u : 0; /* minigame rabbits, cannons, stars[0..27] */
 }
 
+extern "C" u32 Coop_FlagsMaskOf(u32 w) { return Coop_FlagsMask(w); } /* (a late guest's file: coop_save.cpp) */
+
 /* Lakitu (C_JUGEM variant 1) spawns only while its talk is not done, then
    hides until the main door sets 0x10000. The talk done elsewhere (the
    other's word, the lockstep record) after it spawned: the hidden one goes,

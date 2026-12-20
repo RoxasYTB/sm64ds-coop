@@ -83,8 +83,12 @@ pair with v1.3.2 or older, every console needs it.
   ([#18](https://github.com/RoxasYTB/sm64ds-coop/issues/18)). A console that
   joined once the host was in a level took the host's in-game data as its
   save file, and the star sharing then added its random stars to every
-  console's file. A late console now starts from a blank file and gets the
-  others' stars by the sharing. And when two guests met while the host
+  console's file. A late console now plays the host's file from its first
+  frame, as a console that joined in the lobby does: the same stars,
+  characters, doors, keys and cannons (its lobby waits a second or so for
+  the host's save data), with no star added anywhere. Its own save files
+  stay untouched, and its saves go to the host's file on the host's console
+  (#10). And when two guests met while the host
   played alone elsewhere, the world data between them never got through the
   host: the meeting was given up after 30 seconds and made again, over and
   over (the lag, the coins). The host now passes it on even when alone.
@@ -97,7 +101,8 @@ pair with v1.3.2 or older, every console needs it.
   lab) and characters' unlocks went into every console's file. That part is
   fixed with #18. One more place still read that data: the lobby's figures
   on the joining console, where the host's figure could show Mario on a new
-  file. They now show the character each player plays. Checked in the Coop
+  file. They now show the character each player plays (a figure waits until
+  that player's data is all in: half of it could still show Mario). Checked in the Coop
   Lab with new files (3 consoles, the third joining once the others played;
   a guest switched off and joining again): v1.3.2 gave 7 stars and Mario
   unlocked in every file, now 0 stars and the host's own Yoshi in the lobby.

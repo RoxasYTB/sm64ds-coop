@@ -282,11 +282,14 @@ static void Coop_FlOut(CoopSlice *sl) {
         return;
     }
 }
+extern "C" void Coop_HostHalfIn(int h, u16 v);
 static void Coop_FlIn(const CoopSlice *sl) { /* (wireless interrupt) */
     int h = (sl->fl & 63) - 1;
     u8 w = sFlQw;
     if (h < 0 || h >= COOP_FL_H || (sl->fl >> 6) == COOP_RT->localAid)
         return;
+    if ((sl->fl >> 6) == 0) /* the host's own: a late guest's file (coop_save.cpp) */
+        Coop_HostHalfIn(h, sl->fv);
     if ((u8)(w - sFlQr) >= COOP_FLQ) {
 #if COOP_LOG
         sFlDrop++;
@@ -334,6 +337,13 @@ static void Coop_SliceOut(CoopSlice *sl, int aid) {
 static volatile u16 sSlN[COOP_MAX_PLAYERS]; /* (debug: log 171) slices taken, by aid */
 static volatile u16 sTx4N, sTx4Skip, sTx4Fail; /* (debug: log 172) */
 #endif
+/* the slices of each console's state taken since the title (or this lobby:
+   Coop_HostFileWait): its state is whole once all are in (Coop_LobbyChar) */
+volatile u16 gCoopSlGot[COOP_MAX_PLAYERS];
+#define COOP_SL_ALL ((1u << COOP_SLN) - 1)
+static int Coop_StateWhole(int aid) {
+    return (gCoopSlGot[aid & (COOP_MAX_PLAYERS - 1)] & COOP_SL_ALL) == COOP_SL_ALL;
+}
 static void Coop_SliceIn(const CoopSlice *sl) {
     CoopRuntime *rt = COOP_RT;
     u32 o, n;
@@ -344,6 +354,7 @@ static void Coop_SliceIn(const CoopSlice *sl) {
 #if COOP_LOG
     sSlN[aid]++;
 #endif
+    gCoopSlGot[aid] |= (u16)(1u << idx);
     o = (u32)idx * COOP_SL;
     n = sizeof(CoopPlayerState) - o;
     Coop_Cpy(sl->d, (u8 *)&rt->peers[aid] + o, n < COOP_SL ? n : COOP_SL);
@@ -776,8 +787,11 @@ extern "C" int Coop_MyLobbyChar(void) {
    is its player's collisions and events), and their random bits gave the
    host's figure a character it may not have (Mario on a new file). There a
    console in a stage shows the character it plays (its state's), ours the
-   blank file's Yoshi it starts with (Coop_GuestFile), and one not in yet
-   stays unknown (the lobby's Yoshi). */
+   Yoshi it starts with (Coop_GuestFile: the host's words on a blank file),
+   and one not in yet stays unknown (the lobby's Yoshi). A figure is made
+   once: a state taken only in part (its slices come one a packet, flags
+   before the character) gave the host's figure a Mario it does not play,
+   so the state must be whole first (Coop_StateWhole). */
 extern "C" int Coop_LobbyChar(int slot) {
     const CoopRuntime *rt = COOP_RT;
     const u8 *f;
@@ -785,8 +799,8 @@ extern "C" int Coop_LobbyChar(int slot) {
         return -1;
     if (rt->isHost)
         f = (const u8 *)&gSaveBlock.file;
-    else if (rt->peers[0].magic != 0)
-        f = (const u8 *)&rt->peers[0].fx;
+    else if (rt->peers[0].magic != 0 && (!rt->four || Coop_StateWhole(0)))
+        f = (const u8 *)&rt->peers[0].fx; /* (a state half in: its slices from two states, issue #21) */
     else
         return -1;
     slot = Coop_SeatAid(slot); /* (the seats in aid order) */
@@ -795,7 +809,8 @@ extern "C" int Coop_LobbyChar(int slot) {
     if (!rt->isHost && (rt->peers[0].flags & COOP_FLAG_IN_STAGE)) {
         if (slot == rt->localAid)
             return 3;
-        if (rt->peers[slot].magic != 0 && (rt->peers[slot].flags & COOP_FLAG_IN_STAGE))
+        if (rt->peers[slot].magic != 0 && (rt->peers[slot].flags & COOP_FLAG_IN_STAGE) &&
+            (!rt->four || Coop_StateWhole(slot)))
             return rt->peers[slot].character & 3;
         return -1;
     }
@@ -860,6 +875,8 @@ extern "C" void Coop_FourReset(void) {
     int i;
     MI_CpuClear8(sRx4, sizeof(sRx4));
     sSlOut = sSlAid = 0;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++)
+        gCoopSlGot[i] = 0;
     MI_CpuClear8(&sPlan4, sizeof(sPlan4));
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
 #if COOP_STATS

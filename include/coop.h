@@ -302,6 +302,17 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_FLPUZZLE
 #define COOP_FIX_FLPUZZLE 1
 #endif
+/* COOP_FIX_TRSPOSE 1: a Boo's (daTrs_c, TERESA and BOSS_TERESA) model pose
+   is made before its update, from its animation frame, whenever its render
+   would make it (coop_native.cpp Coop_TrsPose): update_clsn_offset reads the
+   root bone's matrix that only dExtAnmModel_c::render writes, so its body's
+   collision offset (m_clsn_off, the hit box at full opacity, m_cap_pos) came
+   from the last frame THIS console drew it, each console's camera its own:
+   the courtyard's Boos 1 or 2 units apart in height, 2-3 4P runs in 5 a
+   COOP 20 (lab act-watch, offsets 0x534-0x53c and 0x568); 0: as v1.3.2. */
+#ifndef COOP_FIX_TRSPOSE
+#define COOP_FIX_TRSPOSE 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

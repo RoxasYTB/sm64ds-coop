@@ -9801,10 +9801,31 @@ static int Coop_IsBoss(int id) {
     return id == PROFILE_BATANKING || id == PROFILE_TERESA || id == PROFILE_BOSS_TERESA || id == PROFILE_T_BASKET || id == PROFILE_KOOPA;
 }
 #pragma section ITCM end
+#if COOP_FIX_TRSPOSE
+#include "game/actors/enemy/boo.h"
+#include "game/actor/enemy_defeat_ids.h"
+#define COOP_TRS_DYING 3       /* boo.cpp's BOO_STATE_DYING: drawn without the animation */
+#define COOP_TRS_MIN_OPACITY 8 /* boo.cpp's TRS_MIN_VISIBLE_OPACITY: not drawn below */
+/* A Boo's pose as its render would leave it (daTrs_c::render's gates, the
+   same frame): before its update, so update_clsn_offset reads the same root
+   matrix on every console, drawn here or not (COOP_FIX_TRSPOSE). Where this
+   console draws it the render makes the same one again. */
+static void Coop_TrsPose(dActor_c *a) {
+    daTrs_c *t = (daTrs_c *)a;
+    if ((a->actor_id_value != PROFILE_TERESA && a->actor_id_value != PROFILE_BOSS_TERESA) || (a->m_flags & MFLAG_YOSHI_MOUTH_B) ||
+        !t->m_boo_flags.visible || t->m_opacity < COOP_TRS_MIN_OPACITY ||
+        (t->m_death_state != ENEMY_DEATH_INVINCIBLE_CHAR && t->m_state == COOP_TRS_DYING))
+        return;
+    t->m_anm_model.update_verts();
+}
+#endif
 static void Coop_BossView(dActor_c *a) {
     int i;
     if (!Coop_IsBoss(a->actor_id_value))
         return;
+#if COOP_FIX_TRSPOSE
+    Coop_TrsPose(a);
+#endif
     sLogic = a;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = Coop_SesPly(i);
@@ -11828,6 +11849,8 @@ extern SharedFileRef *const g_player_anim_files[196];
 extern SharedFileRef *const g_player_char_anim_files[540];
 struct ActorList;
 extern ActorList s_actor_list;
+extern "C++" s8 g_num_lives;
+#define COOP_LAB_LIVES 4 /* stage_scene.cpp START_NUM_LIVES */
 static void Coop_LabTick(void) {
     CoopLab *l = &gCoopLab;
     const CoopRuntime *rt = COOP_RT;
@@ -11844,6 +11867,12 @@ static void Coop_LabTick(void) {
                    courtyard's Boos) then drowned it in the bay's ship, a death
                    to the castle grounds on that console alone (4P sweep L10/L11) */
                 g_player_health[0] = 2176;
+                /* ...and lives back to the start's: a 4P bench's walks and jumps
+                   fell off level after level (Bowser in the Dark World's start, the
+                   Tiny-Huge Island) until the GAME OVER scene, where no player is
+                   left for the next warp: every later level "wait" (lab pbench) */
+                if (g_num_lives < COOP_LAB_LIVES)
+                    g_num_lives = COOP_LAB_LIVES;
             }
             load_level_no_return((int)(a & U8_MAX), (a >> 8) & U8_MAX, (u32)(int)(((a >> 16) & U8_MAX) - 1), 0);
             g_next_actor_update_mask |= ACTOR_UPDATE_MASK_STAGE_ENDING; /* (as Coop_FollowTo) */

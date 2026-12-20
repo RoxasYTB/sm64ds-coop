@@ -43,7 +43,17 @@ the castle grounds.
 Each release has its own notes on the [Releases](../../releases) page, and a
 full changelog in [`docs/coop/`](docs/coop).
 
-- 1.3.2 (latest): no more white screen in Sunshine Isles; HOST and JOIN
+- 1.3.3 (latest): fixes for issues #9 to #23: a guest's console no longer
+  writes the host's file over its own saves, and a console joining a running
+  game plays the host's file (no more random stars, the right figures in the
+  lobby); red coins, silver stars and coins kept when a player leaves; one
+  boss fight for players arriving a moment apart; the pause menu while
+  another player reads a message; Lakitu in front of the castle; the endless
+  cap grab; a Yoshi swallowing a player in an animation; Jolly Roger Bay's
+  water; the Boo with Luigi's key; a guest stuck in the lobby after the host
+  left. 3-4 player joins are faster. **1.3.3 does not pair with 1.3.2 or
+  older.** See the [1.3.3 changelog](docs/coop/CHANGELOG-1.3.3.md).
+- 1.3.2: no more white screen in Sunshine Isles; HOST and JOIN
   work again after Save & Quit; the "disconnected" message closes with A (the
   host plays on alone, a guest goes back to the title screen); the key
   rabbit's talk and key go to the player who caught it; fixes for the face
@@ -70,7 +80,8 @@ full changelog in [`docs/coop/`](docs/coop).
 
 What is still wrong: the [open issues](../../issues),
 [KNOWN-ISSUES.md](docs/coop/KNOWN-ISSUES.md), and the known bugs listed in
-the [v1.3 release notes](../../releases/tag/v1.3) (still true in 1.3.2).
+the [v1.3 release notes](../../releases/tag/v1.3) and in the
+[1.3.3 changelog](docs/coop/CHANGELOG-1.3.3.md#known-issues).
 
 ## Screenshots
 
@@ -150,7 +161,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) (still true in 1.3.2).
 3. Download the `.xdelta` from the
    [Latest release](../../releases/latest), under *Assets*. Its name carries
    the version, for example
-   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.2.Europe.En.Fr.De.Es.It.xdelta`.
+   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.3.Europe.En.Fr.De.Es.It.xdelta`.
    It is not the game, only the list of changes to make to your dump.
 4. Apply it with an xdelta tool, for example
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser
@@ -159,7 +170,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) (still true in 1.3.2).
    xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
 5. Check the result. Each release's notes give the SHA-1 of the patched
-   ROM. For v1.3.2: `ad24bfc57a4e3944459db0590a5ff7d1e21d1801`.
+   ROM. For v1.3.3: `0953f232285d0b44ea6e83d8a881271f756514de`.
 6. Give the patched ROM a short name and keep it (for example
    `sm64ds-coop.nds`). Your save is stored under that name (see
    [Saves](#saves)).
@@ -170,7 +181,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) (still true in 1.3.2).
   with the new `.xdelta`. Never apply a new `.xdelta` to an already patched
   ROM: it will not work.
 - Update every console. Versions often do not pair with each other
-  (1.3.2 does not pair with 1.3 or 1.3.1).
+  (1.3.3 does not pair with 1.3.2 or older).
 - Keep the same file name, in the same folder, so the emulator finds your
   save again. Keep a copy of your `.sav` files first: this is a test build.
 
@@ -296,7 +307,7 @@ Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=b
 one bug per issue, titled with what happens and where. The template asks
 for:
 
-1. The version of the co-op (v1.3.2...) and that the ROM is the Europe
+1. The version of the co-op (v1.3.3...) and that the ROM is the Europe
    one (SHA-1 `1367529f...6cd7` before patching).
 2. Where it runs: emulator and its version (melonDS 1.1...) and how the
    players were started (*Launch new instance*, several PCs), or real DS
@@ -826,14 +837,14 @@ portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
 3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest)
    (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
    avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
-   du résultat est dans les notes de chaque version (v1.3.2 :
-   `ad24bfc57a4e3944459db0590a5ff7d1e21d1801`).
+   du résultat est dans les notes de chaque version (v1.3.3 :
+   `0953f232285d0b44ea6e83d8a881271f756514de`).
 4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
    rangée sous ce nom.
 
 Mettre à jour : repatchez votre dump européen d'origine, jamais
-l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.2 ne
-s'apparie pas avec la 1.3 ni la 1.3.1). Gardez le même nom de fichier, dans
+l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.3 ne
+s'apparie pas avec la 1.3.2 ni les plus anciennes). Gardez le même nom de fichier, dans
 le même dossier, pour retrouver vos sauvegardes.
 
 ### Jouer
@@ -859,7 +870,11 @@ le même dossier, pour retrouver vos sauvegardes.
   monde est arrivé. Toutes les consoles doivent avoir exactement la même
   version.
 
-Nouveautés : [1.3.2](docs/coop/CHANGELOG-1.3.2.md) (écran blanc à
+Nouveautés : [1.3.3](docs/coop/CHANGELOG-1.3.3.md) (issues #9 à #23 :
+la sauvegarde d'un invité n'écrase plus ses propres fichiers, une console qui
+rejoint une partie en cours joue le fichier de l'hôte, pièces rouges et
+étoiles d'argent gardées quand un joueur part, un seul combat de boss,
+arrivées plus rapides à 3 et 4), [1.3.2](docs/coop/CHANGELOG-1.3.2.md) (écran blanc à
 Sunshine Isles, HOST/JOIN après Save & Quit, le lapin à clé, issues #2
 à #8), [1.3.1](docs/coop/CHANGELOG-1.3.1.md) (écran noir dans la salle de
 jeux), [1.3](docs/coop/CHANGELOG-1.3.md) (parties à 3 et 4 plus rapides),

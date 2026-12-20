@@ -1,8 +1,9 @@
-# Super Mario 64 DS - Co-op Edition: v1.3.3 (draft)
+# Super Mario 64 DS - Co-op Edition: v1.3.3
 
 Changes since v1.3.2 (tag `v1.3.2`, commit `071d874`). A fix release for the
-issues reported on v1.3.1 and v1.3.2. The game code changes: v1.3.3 does not
-pair with v1.3.2 or older, every console needs it.
+issues reported on v1.3.1 and v1.3.2 (#9 to #23), and faster joins with 3 and
+4 players. The game code changes: v1.3.3 does not pair with v1.3.2 or older,
+every console needs it.
 
 ## Faster
 
@@ -107,7 +108,6 @@ pair with v1.3.2 or older, every console needs it.
   Lab with new files (3 consoles, the third joining once the others played;
   a guest switched off and joining again): v1.3.2 gave 7 stars and Mario
   unlocked in every file, now 0 stars and the host's own Yoshi in the lobby.
-
 - Jolly Roger Bay: walking under water
   ([#22](https://github.com/RoxasYTB/sm64ds-coop/issues/22)). The game keeps
   one water height for the level, and every player's check wrote it. A
@@ -127,19 +127,16 @@ pair with v1.3.2 or older, every console needs it.
   Luigi in that level copies each console's own player, which the consoles'
   state check counted as a difference: it is now left out. Checked in the Coop Lab with Mario and
   Yoshi (Yoshi talking, Mario beside the Boo).
-
 - Sunshine Isles ([#15](https://github.com/RoxasYTB/sm64ds-coop/issues/15)):
   a player who came while Lakitu had thrown Spinies got none of them, so the
   two Lakitus threw on different clocks and the game ran apart again every
   few seconds. The Spinies now come with the rest of the level.
-
 - Castle, upper floor: the objects that only cue the music no longer count
   in the consoles' state check, since each console's sound engine ends them
   at its own time (false divergences near the doors, also in v1.3.2).
 - Castle doors, star doors and teleporters in a group: a door showing one player its message (too few stars, no key, "only Mario") no longer ignores the other players on that console, so a star door's unlock now happens on every console instead of on one (an extra unlock star). Teleporters (Bob-omb Battlefield's warps) now move every player on the same frame on all consoles; before, another player's copy waited a few frames for its owner's position. A console joining while Hazy Maze Cave's rocks rolled no longer gets a fallen rock's data copied onto a live rock, which crashed it (4 players). Checked with the Coop Lab warp sweep on 2 and 4 consoles.
 - Shifting Sand Land, 4 players: a console joining near the Pokeys sometimes had a Pokey's body part removed to match the other consoles, but the Pokey still pointed at it, and leaving the level then crashed that console. The part now leaves its Pokey first, as when it is knocked off.
 - Lethal Lava Land: a console joining the level sometimes had one puzzle piece (the one at death id 40) sliding 5 frames off the other consoles, or with the wrong piece kind, and the consoles then went out of step. The piece's timer, state and kind share one word, which the world transfer mistook for a video memory pointer and did not copy. They are now copied as plain values. Checked with 10 joins in the Coop Lab, all pieces equal on both consoles, and the warp sweep on 2 and 4 consoles.
-
 - Castle Courtyard, 4 players: the Boos went out of step in 2-3 sessions out
   of 5 (also in v1.3.2). A Boo's hit box follows its body's animation, and
   the game computes that pose only while the Boo is drawn: each console's
@@ -147,18 +144,18 @@ pair with v1.3.2 or older, every console needs it.
   last frame it drew them (1-2 units apart in height). The pose is now made
   from the Boo's animation frame every frame, drawn or not, the same on
   every console. Checked in the Coop Lab (4 consoles, the courtyard 10
-  times: 3 sessions out of 10 still out of step, see below).
-  Still there now and then right after the meeting: a player met in the
-  middle of a jump is "held" on the other consoles (shown where its owner
-  says it is, newest position received), one frame older on a console its
-  packets reach later; a Boo choosing between two players at almost the
-  same distance can then fly to another one there. Not fixed in v1.3.3.
-- Coop Lab: the debug ROM's mailbox also runs in a game played alone, and
+  times: 3 sessions out of 10 still out of step, see Known issues).
+
+## Coop Lab
+
+The test harness only, not the game.
+
+- The debug ROM's mailbox also runs in a game played alone, and
   LAB_LANG sets the consoles' firmware language (2: French).
-- Coop Lab: the warp sweep's teleports now move a player at the same session
+- The warp sweep's teleports now move a player at the same session
   frame on every console (the debug ROM's cmd 7), instead of on its own
   console only.
-- Coop Lab: the fast sweep used an old copy of its warp script, without the
+- The fast sweep used an old copy of its warp script, without the
   fixes for the Castle Courtyard (its Continue) and the entrances of Dire,
   Dire Docks and the Tower of the Wing Cap: those levels and Lethal Lava Land (its
   entrance faces a sign, read by the warp's own A) were "wait" in every
@@ -167,7 +164,7 @@ pair with v1.3.2 or older, every console needs it.
   level changes, and accepted only in a running session: one left pending
   moved a player in the next level on one console (a false divergence in
   the 4-player sweep, Shifting Sand Land).
-- Coop Lab: the play bench lost Bowser's levels and Tiny-Huge Island
+- The play bench lost Bowser's levels and Tiny-Huge Island
   ("wait" there and in every level after): its walks and jumps made the
   players fall off level after level until the GAME OVER screen, where no
   player is left for the next warp. A lab warp now gives the lives back
@@ -178,17 +175,13 @@ pair with v1.3.2 or older, every console needs it.
   death's fade, which the lab drops (asked again after 6 s). Harness only,
   not the game: the 4 players meet in every Bowser level and on Tiny-Huge
   Island.
-- Coop Lab: exit4.py, the pause menu's Exit Course in a session (2 and 4
+- exit4.py, the pause menu's Exit Course in a session (2 and 4
   consoles, the host or a guest leaving): the leaver lands in the castle,
   the others play on together (no difference when a guest leaves, and
   with 2 consoles), and the leaver joins them again when it comes back.
   It picks the first star at the star select (its cursor starts on the
   save's first missing star: a console back at another star meets no one,
   as it should, other objects there).
-  Found there, not fixed in v1.3.3 (the same before this release): when
-  the host leaves, its castle loading keeps it silent for more than 30
-  vblanks, the three others end their session (log 247) and start a new
-  one together, which went out of step in 3 runs of 5.
 
 ## Not reproduced
 
@@ -207,12 +200,34 @@ pair with v1.3.2 or older, every console needs it.
 - From #15: moving platforms out of place after a player joins a level.
   Not reproduced yet. (The stuck Big Boo dialogue as Yoshi is #23, fixed.)
 
+## Known issues
+
+- Castle Courtyard, 4 players: the Boos can still go out of step right
+  after the players meet (3 sessions out of 10 in the lab). A player met in
+  the middle of a jump is "held" on the other consoles (shown at the newest
+  position its owner sent), one frame older on a console its packets reach
+  later; a Boo choosing between two players at almost the same distance can
+  then fly to a different one there.
+- 4 players, the host leaves with the pause menu's Exit Course: its castle
+  loading keeps it silent for more than 30 vblanks, the three others end
+  their session (log 247) and start a new one together, which went out of
+  step in 3 runs of 5 in the lab. The same in v1.3.2. A guest leaving, or
+  2 players, is fine.
+- An original DS (DS Phat) hosting through nds-bootstrap (TWiLight Menu++)
+  can crash in Bob-omb Battlefield when a guest's Yoshi swallows a Goomba
+  ([#20](https://github.com/RoxasYTB/sm64ds-coop/issues/20)). Not seen in
+  melonDS, nor on a DSpico without TWiLight Menu++.
+- Everything else in [KNOWN-ISSUES.md](KNOWN-ISSUES.md) is as in v1.3.2.
+
 ## Good to know
 
 - v1.3.3 does not pair with v1.3.2 or older: every console must update.
+- Saves: every player plays the host's save file, and only the host's
+  console writes it. A guest's own three files stay untouched, whether it
+  joined in the lobby or during the game, and a save made on a guest (the
+  pause menu, a star) is written to the host's file on the host's console.
 - Built on the readable decompilation's new tree (commit `9320100`): our
   files use its new file, symbol and variable names (`tools/readable_port.py
   port`, then `follow`, from its rename registers) and its own build. The game is the same: checked in
   the Coop Lab against the previous build (same-state test, fast and warp
   sweeps, 2 and 4 consoles).
-- Everything else (known bugs included) is as in v1.3.2.

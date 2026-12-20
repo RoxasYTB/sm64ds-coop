@@ -56,149 +56,149 @@
 #include "game/stage/area_ids.h"
 #include "nitro/pad/pad_key_masks.h"
 
-#define SLEEP_BUBBLE_GROW_LAST_FRAME 0x3a
+#define SLEEP_BUBBLE_GROW_LAST_FRAME 58
 
-#define LEVEL_ENTER_PAINTING_LOST_LIFE 0xc
+#define LEVEL_ENTER_PAINTING_LOST_LIFE 12
 #define LEVEL_ENTER_RETURN_WITH_KEY 0x10
 #define LEVEL_ENTER_PAINTING_WITH_KEY 0x12
 #define PLAYER_RES_OTHER_CHAR_ANIMS 0x40
-#define MARIO_CAP_KIND_ED_KISS_WAIT            0x15
-#define MARIO_CAP_KIND_ED_KISS_TO_POSE         0x16
+#define MARIO_CAP_KIND_ED_KISS_WAIT            21
+#define MARIO_CAP_KIND_ED_KISS_TO_POSE         22
 #define RACE_STAR_TIME_LIMIT_SECONDS           20
 #define CURRENT_FLOW_PARTICLE_BACK_OFFSET      0x2bc
-#define ANIM_ED_CAP_OFF_CAP_REMOVED_FRAME      0xc
-#define ANIM_ED_KISS_CAP_BACK_FRAME            0x5d
-#define ANIM_RETURN_CLEAR_SCREEN_FRAME         0x75
-#define ANIM_RETURN_DOWN_MAMMAMIA_FRAME        0x52
-#define ANIM_RETURN_STAR_VOICE_FRAME           0x20
-#define ANIM_RETURN_NOCAP_VOICE_FRAME          0x23
-#define ANIM_RETURN_NOCAP_CLEAR_SCREEN_FRAME   0x8e
-#define ANIM_DOOR_UNLOCK_SOUND_FRAME           0x5f
+#define ANIM_ED_CAP_OFF_CAP_REMOVED_FRAME      12
+#define ANIM_ED_KISS_CAP_BACK_FRAME            93
+#define ANIM_RETURN_CLEAR_SCREEN_FRAME         117
+#define ANIM_RETURN_DOWN_MAMMAMIA_FRAME        82
+#define ANIM_RETURN_STAR_VOICE_FRAME           32
+#define ANIM_RETURN_NOCAP_VOICE_FRAME          35
+#define ANIM_RETURN_NOCAP_CLEAR_SCREEN_FRAME   142
+#define ANIM_DOOR_UNLOCK_SOUND_FRAME           95
 #define ANIM_DOOR_KEY_SET_SOUND_FRAME          0x3c
-#define ANIM_STAR_DOOR_UNLOCK_SOUND_FRAME      0x40
-#define ANIM_STAR_DOOR_TIMER_START_FRAME       0x20
-#define ANIM_HANG_JUMP_UP_LAND_SOUND_FRAME     0x1e
-#define ANIM_MARIO_YAWN_VOICE_FRAME            0x5a
-#define ANIM_MARIO_TAPWAIST_FRAME_A            0x3a
-#define ANIM_MARIO_TAPWAIST_FRAME_B            0x44
-#define ANIM_LUIGI_YAWN_VOICE_FRAME            0x6e
-#define ANIM_WARIO_SHOULDER_FRAME_A            0x47
-#define ANIM_WARIO_SHOULDER_FRAME_B            0x60
-#define YOSHI_EAT_OBJ_TO_BODY_FRAME            0xa
-#define SLIDE_FLAT_NORMAL_Y_SLIPPERY 0xf04
-#define SLIDE_FLAT_NORMAL_Y_VERY_SLIPPERY 0xf74
-#define SLIDE_FLAT_NORMAL_Y_DEFAULT 0xddb
+#define ANIM_STAR_DOOR_UNLOCK_SOUND_FRAME      64
+#define ANIM_STAR_DOOR_TIMER_START_FRAME       32
+#define ANIM_HANG_JUMP_UP_LAND_SOUND_FRAME     30
+#define ANIM_MARIO_YAWN_VOICE_FRAME            90
+#define ANIM_MARIO_TAPWAIST_FRAME_A            58
+#define ANIM_MARIO_TAPWAIST_FRAME_B            68
+#define ANIM_LUIGI_YAWN_VOICE_FRAME            110
+#define ANIM_WARIO_SHOULDER_FRAME_A            71
+#define ANIM_WARIO_SHOULDER_FRAME_B            96
+#define YOSHI_EAT_OBJ_TO_BODY_FRAME            10
+#define SLIDE_FLAT_NORMAL_Y_SLIPPERY 3844
+#define SLIDE_FLAT_NORMAL_Y_VERY_SLIPPERY 3956
+#define SLIDE_FLAT_NORMAL_Y_DEFAULT 3547
 #define BALLOON_BOUNCE_SOUND_FRAMES 30
-#define BOWSER_TAIL_FAST_SPIN_SPEED 0xe00
+#define BOWSER_TAIL_FAST_SPIN_SPEED 3584
 #define PLAYER_ANIM_CARRY_POSE_FILE (PLAYER_ANIM_CARRY_POSE * PLAYER_ANIM_FILES_PER_ANIM)
 #define PLAYER_ANIM_N_CARRY_POSE_FILE (PLAYER_ANIM_N_CARRY_POSE * PLAYER_ANIM_FILES_PER_ANIM)
-#define SLEEP_BUBBLE_SHRINK_LAST_FRAME 0x1c
-#define SLEEP_BUBBLE_GROW_FIRST_FRAME 0x24
+#define SLEEP_BUBBLE_SHRINK_LAST_FRAME 28
+#define SLEEP_BUBBLE_GROW_FIRST_FRAME 36
 #define DEBUG_SETTING_RESET_STATE_WORK 0x24c
-#define RETURN_ENTRANCE_EX_WARIO_2F 0xb
-#define DOOR_REWARD_STAR_SPAWN_PARAM 0x6f
-#define STAR_DOOR_UNLOCK_MESSAGE_ALT 0x29
+#define RETURN_ENTRANCE_EX_WARIO_2F 11
+#define DOOR_REWARD_STAR_SPAWN_PARAM 111
+#define STAR_DOOR_UNLOCK_MESSAGE_ALT 41
 #define LINE_CLSN_ACTOR_FLAG_KIND_1 0x1000000
 #define LINE_CLSN_ACTOR_FLAG_KIND_2 0x2000000
 
-#define STICK_LOW_DUAL                         0x555
-#define STICK_HIGH_DUAL                        0xaaa
-#define STICK_SCALE_DUAL                       0x30
-#define STICK_LOSPD_DUAL                       0x10
-#define STICK_HISPD_DUAL                       0x20
-#define STICK_FULL_DUAL                        0xe00
-#define JUMBO_STAR_DUST_FRAME_B                0x8d
-#define PLAYER_ANIM_VS_END                     0x72
-#define HABATAKE_RETURN_ENTRANCE 0xe
+#define STICK_LOW_DUAL                         1365
+#define STICK_HIGH_DUAL                        2730
+#define STICK_SCALE_DUAL                       48
+#define STICK_LOSPD_DUAL                       16
+#define STICK_HISPD_DUAL                       32
+#define STICK_FULL_DUAL                        3584
+#define JUMBO_STAR_DUST_FRAME_B                141
+#define PLAYER_ANIM_VS_END                     114
+#define HABATAKE_RETURN_ENTRANCE 14
 
 #define MFLAG_FAR_AWAY 0x10
 #define MFLAG_YOSHI_MOUTH_A 0x20000
 #define MFLAG_YOSHI_MOUTH_B 0x40000
-#define LEVEL_ENTER_FLY_ROLL 0xa
-#define LEVEL_ENTER_PAINTING 0xb
-#define LEVEL_ENTER_FALL_WITH_STAR 0xf
-#define LEVEL_ENTER_JUMP_OUT_SHORT 0x11
+#define LEVEL_ENTER_FLY_ROLL 10
+#define LEVEL_ENTER_PAINTING 11
+#define LEVEL_ENTER_FALL_WITH_STAR 15
+#define LEVEL_ENTER_JUMP_OUT_SHORT 17
 #define PLAYER_RES_KEY_MODELS       0x10
 #define PLAYER_RES_POWERUP_MODELS   0x20
 #define CAP_FLAG_OTHER_CHAR 0x8000
 #define ANIM_SCRIPT_ED_FLY 15
 #define QUICKSAND_RUN_LATCHED 0x80
-#define TELEPORT_FADE_FRAMES 0x10
+#define TELEPORT_FADE_FRAMES 16
 #define PLY_NO_FLOOR_Y 0x80000000
 #define ENDLESS_STAIRS_STAR_COUNT              80
-#define GROUND_SOUND_SUBMUSIC_A                0xa
-#define GROUND_SOUND_SUBMUSIC_B                0xb
-#define DASH_ANIM_SPEED_STEP                   0x111
+#define GROUND_SOUND_SUBMUSIC_A                10
+#define GROUND_SOUND_SUBMUSIC_B                11
+#define DASH_ANIM_SPEED_STEP                   273
 #define MARIO_CAP_KIND_ED_CAP_OFF              0x14
-#define MARIO_CAP_KIND_CHANGE                  0xa
-#define MARIO_CAP_KIND_DOOR_REWARD             0xf
-#define PLAYER_HEALTH_FULL                     0x880
-#define PLAYER_TEXSEQ_VS_FIRST                 0x11
-#define PLAYER_TEXSEQ_END                      0x19
+#define MARIO_CAP_KIND_CHANGE                  10
+#define MARIO_CAP_KIND_DOOR_REWARD             15
+#define PLAYER_HEALTH_FULL                     2176
+#define PLAYER_TEXSEQ_VS_FIRST                 17
+#define PLAYER_TEXSEQ_END                      25
 #define RGB555_R_MASK                          0x1f
 #define RGB555_G_MASK                          0x3e0
 #define RGB555_B_MASK                          0x7c00
 #define CONTROLLER_INPUT_STRIDE                0x18
-#define STICK_LOW_SINGLE                       0x471
-#define STICK_HIGH_SINGLE                      0x955
-#define STICK_SCALE_SINGLE                     0x24
-#define STICK_LOSPD_SINGLE                     0xa
-#define STICK_HISPD_SINGLE                     0x15
-#define STICK_FULL_SINGLE                      0xdc7
-#define PLAYER_OPACITY_MAX                     0x1f
+#define STICK_LOW_SINGLE                       1137
+#define STICK_HIGH_SINGLE                      2389
+#define STICK_SCALE_SINGLE                     36
+#define STICK_LOSPD_SINGLE                     10
+#define STICK_HISPD_SINGLE                     21
+#define STICK_FULL_SINGLE                      3527
+#define PLAYER_OPACITY_MAX                     31
 #define EGG_PARAM_COUNT_MASK                   0xf
 #define RACE_TIMER_CLOCK_HZ                    33514000
-#define PLAYER_HEALTH_UNIT                     0x100
-#define JUMBO_STAR_DUST_FRAME_A                0x6d
-#define JUMBO_STAR_VOICE_FRAME_A               0x77
-#define JUMBO_STAR_VOICE_FRAME_B               0x97
-#define FIRST_CAP_SOUND_ID                     0x2a
+#define PLAYER_HEALTH_UNIT                     256
+#define JUMBO_STAR_DUST_FRAME_A                109
+#define JUMBO_STAR_VOICE_FRAME_A               119
+#define JUMBO_STAR_VOICE_FRAME_B               151
+#define FIRST_CAP_SOUND_ID                     42
 #define KUPPA_MSG_BGM_FRAMES                   30
-#define ANIM_ED_NOD_PARTICLE_FRAME             0x1e
+#define ANIM_ED_NOD_PARTICLE_FRAME             30
 #define PLAYER_ANIM_FILES_PER_ANIM             4
-#define PLAYER_ANIM_VS_FIRST                   0x11
-#define ANIM_ED_KISS_THROW_FRAME               0x45
-#define PLY_CRAWL_STEP_FRAME_A                 0xe
-#define PLY_CRAWL_STEP_FRAME_B                 0x1c
-#define PLY_FOOTSTEP_FRAME_B                   0x13
-#define ANIM_RETURN_VOICE_FRAME                0x58
-#define ANIM_PUT_CAP_ON_FRAME                  0x1c
-#define ANIM_MEGA_GROW_END_FRAME               0x2f
-#define ANIM_LUIGI_HANDRUB_FRAME               0x32
-#define ANIM_WARIO_NECK_FRAME                  0x20
-#define ANIM_YOSHI_BOUND_FRAME                 0xad
-#define YOSHI_EAT_TRY_FRAME                    0xc
-#define SQUISH_SCAN_MAX 0xa0
-#define SQUISH_FLATTEN_START 0x20
+#define PLAYER_ANIM_VS_FIRST                   17
+#define ANIM_ED_KISS_THROW_FRAME               69
+#define PLY_CRAWL_STEP_FRAME_A                 14
+#define PLY_CRAWL_STEP_FRAME_B                 28
+#define PLY_FOOTSTEP_FRAME_B                   19
+#define ANIM_RETURN_VOICE_FRAME                88
+#define ANIM_PUT_CAP_ON_FRAME                  28
+#define ANIM_MEGA_GROW_END_FRAME               47
+#define ANIM_LUIGI_HANDRUB_FRAME               50
+#define ANIM_WARIO_NECK_FRAME                  32
+#define ANIM_YOSHI_BOUND_FRAME                 173
+#define YOSHI_EAT_TRY_FRAME                    12
+#define SQUISH_SCAN_MAX 160
+#define SQUISH_FLATTEN_START 32
 #define SQUISH_HURT_UNITS 3
 #define PLAYER_FALL_DAMAGE_BIG 4
 #define PLAYER_FALL_DAMAGE_MEDIUM 2
-#define PLY_SHADOW_ALPHA 0xf
-#define FLY_LOOP_PITCH_MAX 0x100
+#define PLY_SHADOW_ALPHA 15
+#define FLY_LOOP_PITCH_MAX 256
 #define DCC_STUN_HIT 0x10000
-#define BALLOON_WOBBLE_LIMIT 0x100
-#define BALLOON_WOBBLE_DAMP 0x20
-#define BALLOON_WOBBLE_PULL 0x10
-#define SWING_FAST_SPIN_SPEED 0xf99
-#define SWING_SLOW_SPIN_SPEED 0x800
-#define BOWSER_TAIL_IDLE_FRAMES 0x78
-#define THROW_PUT_DOWN_FRAME 0xd
-#define SLIDE_BOUNCE_MIN_NORMAL_Y 0xfc1
-#define SLIDE_FALL_STEPS 0x1e
+#define BALLOON_WOBBLE_LIMIT 256
+#define BALLOON_WOBBLE_DAMP 32
+#define BALLOON_WOBBLE_PULL 16
+#define SWING_FAST_SPIN_SPEED 3993
+#define SWING_SLOW_SPIN_SPEED 2048
+#define BOWSER_TAIL_IDLE_FRAMES 120
+#define THROW_PUT_DOWN_FRAME 13
+#define SLIDE_BOUNCE_MIN_NORMAL_Y 4033
+#define SLIDE_FALL_STEPS 30
 #define FIND_EAT_TARGET_ANGLE DEG(50)
 #define PLAYER_ATTACK_HIT_MASK 0x27fe0
-#define STAR_DROP_SPAWN_PARAM 0x10
+#define STAR_DROP_SPAWN_PARAM 16
 #define HURT_WORK_ANIM_MASK 0xf
 #define HURT_WORK_VARIANT_MASK 0xf0
-#define SLEEP_BUBBLE_POP_FRAME 0x3b
-#define SLEEP_BUBBLE_STEP 0x180
-#define SLEEP_BUBBLE_FAST_STEP 0x300
-#define SLEEP_BUBBLE_FAST_FROM 0x2800
-#define SLEEP_BUBBLE_POP_STEP 0x10
+#define SLEEP_BUBBLE_POP_FRAME 59
+#define SLEEP_BUBBLE_STEP 384
+#define SLEEP_BUBBLE_FAST_STEP 768
+#define SLEEP_BUBBLE_FAST_FROM 10240
+#define SLEEP_BUBBLE_POP_STEP 16
 #define TURN_DIVISOR_MAX 16
-#define WALK_SOFT_STEP_FRAMES 0x17
-#define WALK_SLOW_SOUND_FRAMES 0x1e
-#define BURN_WORK_END 0xa0
+#define WALK_SOFT_STEP_FRAMES 23
+#define WALK_SLOW_SOUND_FRAMES 30
+#define BURN_WORK_END 160
 #define LEDGE_REACH 64
 #define LEDGE_REACH_MEGA 208
 #define LEDGE_PROBE_HEIGHT 200
@@ -206,21 +206,21 @@
 #define LEDGE_TOP_MIN_HEIGHT 100
 #define LEDGE_TOP_MIN_HEIGHT_MEGA 400
 #define LEDGE_TOP_WINDOW 100
-#define SLEEP_VOICE_FRAME 0xd
-#define SWIM_TURN_ACCEL 0x40
+#define SLEEP_VOICE_FRAME 13
+#define SWIM_TURN_ACCEL 64
 #define DEBUG_SETTING_EGG_FLAG 0x238
 #define DEBUG_SETTING_SLOPE_PUSH 0x244
 #define DEBUG_SETTING_NO_DAMAGE 0x248
 #define SWIM_THROW_RELEASE_FRAME 13
 #define LIGHT_BEAM_MIN_STARS 14
-#define RETURN_ENTRANCE_KOOPA1_1F 0xa
-#define DOOR_REWARD_STAR_MESSAGE 0x187
-#define STAR_DOOR_UNLOCK_MESSAGE 0x188
-#define LEVEL_ENTRY_EVENT_MESSAGE 0x177
+#define RETURN_ENTRANCE_KOOPA1_1F 10
+#define DOOR_REWARD_STAR_MESSAGE 391
+#define STAR_DOOR_UNLOCK_MESSAGE 392
+#define LEVEL_ENTRY_EVENT_MESSAGE 375
 #define YOSHI_TRAIL_FLAG_AIRBORNE 0x80
 #define YOSHI_TRAIL_FLAG_MOVING 0x40
-#define SUBMUSIC_A_MUSIC_VOLUME 0x2d
-#define SUBMUSIC_A_SUB_VOLUME 0x28
+#define SUBMUSIC_A_MUSIC_VOLUME 45
+#define SUBMUSIC_A_SUB_VOLUME 40
 struct daPly_c;
 void Coop_PlyApplyFx(daPly_c *p);
 void Coop_NativeOrder(daPly_c *local);
@@ -391,9 +391,9 @@ extern const u16 s_character_damage_percents[4] = {150, 150, 80, 200};
 extern const int s_slide_kick_voices[2] = {NCS_SE_VO_JUMP_SL0, NCS_SE_VO_JUMP_SL1};
 extern const u16 s_first_change_cap_off_frames[2] = {17, 11};
 extern const u16 s_first_change_cap_on_frames[2] = {70, 34};
-extern const unsigned short s_character_vert_speed_factors[6] = {0x1000, 0x1000, 0xd1e, 0xe66, 0x1000, 0x0};
+extern const unsigned short s_character_vert_speed_factors[6] = {0x1000, 0x1000, 0xd1e, 0xe66, 0x1000, 0};
 extern const u8 s_character_change_times[12] = {20, 10, 30, 15, 15, 31, 21, 21, 21, 10, 0, 0};
-extern const unsigned short s_character_swim_speed_factors[6] = {0x1000, 0x1800, 0xa66, 0xe66, 0x1000, 0x0};
+extern const unsigned short s_character_swim_speed_factors[6] = {0x1000, 0x1800, 0xa66, 0xe66, 0x1000, 0};
 extern const int s_on_wall_anims[3] = {PLAYER_ANIM_WALL_WALK_L, PLAYER_ANIM_WALL_WALK_R, PLAYER_ANIM_PUSH};
 extern const unsigned short s_character_speed_factors[6] = {0xe66, 0xccc, 0xc00, 0xccc, 0xe66, 0x1333};
 extern const int s_crazed_crate_bounce_vert_speeds[3] = {0x2d000, 0x3c000, 0x6e000};
@@ -422,8 +422,8 @@ extern const short s_event_messages[12] = {397, 398, 399, 400, 401, 403,
                                               352, 353, 355, 360, 369, 371};
 extern const unsigned int s_jump_voices[6] = {NCS_SE_VO_JUMP_S0, NCS_SE_VO_JUMP_S1, NCS_SE_VO_JUMP_M0, NCS_SE_VO_JUMP_M1, NCS_SE_VO_JUMP_B0, NCS_SE_VO_JUMP_B1};
 extern const unsigned short s_player_vs_player_knockback[18] = {
-    0x0,    0x1800, 0xccc,  0x2000, 0x1800, 0x0,   0xccc, 0x2000, 0x4000,
-    0x4000, 0x0,    0x4000, 0xccc,  0xccc,  0xccc, 0x0,   0x4000, 0xa66};
+    0,    0x1800, 0xccc,  0x2000, 0x1800, 0,   0xccc, 0x2000, 0x4000,
+    0x4000, 0,    0x4000, 0xccc,  0xccc,  0xccc, 0,   0x4000, 0xa66};
 extern const int s_scale_anim_targets[12] = {0x800, 0xd00, 0x880, 0xf00, 0x900, 0x1000,
                                             0x400, 0xc00, 0x600, 0xe00, 0x800, 0x1000};
 extern TexPatternFileRef g_tx_ed_kiss_wait_tex_seq_file;
@@ -967,28 +967,28 @@ static inline int has_obj_in_mouth(daPly_c *player) {
 /* The actors the player tests for or spawns, by the actor id the profile
    table gives them; the names are the game's own debug names. */
 enum PlayerActorId {
-    da_ply_actor_yoshi_egg     = 0x009,
-    da_ply_actor_hatena_block  = 0x014, /* the yellow "?" block */
-    da_ply_actor_item_block    = 0x015,
-    da_ply_actor_dosun         = 0x0a1, /* Thwomp */
-    da_ply_actor_batan         = 0x0a4, /* Whomp */
-    da_ply_actor_batanking     = 0x0a5, /* Whomp King */
-    da_ply_actor_star          = 0x0b2,
-    da_ply_actor_silver_star   = 0x0b3,
-    da_ply_actor_bombking      = 0x0bd, /* King Bob-omb */
-    da_ply_actor_holhei        = 0x0be,
-    da_ply_actor_player        = 0x0bf,
-    da_ply_actor_batta_block   = 0x0c1,
-    da_ply_actor_block_s       = 0x0c2,
-    da_ply_actor_bombhei       = 0x0ce, /* Bob-omb */
-    da_ply_actor_monkey_thief  = 0x10b, /* Ukiki, the cap thief */
-    da_ply_actor_monkey_star   = 0x10c, /* Ukiki, the one with a star */
-    da_ply_actor_obj_mario_cap = 0x10d, /* a cap lying on the ground */
-    da_ply_actor_koopatail     = 0x116, /* Bowser's tail */
+    da_ply_actor_yoshi_egg     = 9,
+    da_ply_actor_hatena_block  = 20, /* the yellow "?" block */
+    da_ply_actor_item_block    = 21,
+    da_ply_actor_dosun         = 161, /* Thwomp */
+    da_ply_actor_batan         = 164, /* Whomp */
+    da_ply_actor_batanking     = 165, /* Whomp King */
+    da_ply_actor_star          = 178,
+    da_ply_actor_silver_star   = 179,
+    da_ply_actor_bombking      = 189, /* King Bob-omb */
+    da_ply_actor_holhei        = 190,
+    da_ply_actor_player        = 191,
+    da_ply_actor_batta_block   = 193,
+    da_ply_actor_block_s       = 194,
+    da_ply_actor_bombhei       = 206, /* Bob-omb */
+    da_ply_actor_monkey_thief  = 267, /* Ukiki, the cap thief */
+    da_ply_actor_monkey_star   = 268, /* Ukiki, the one with a star */
+    da_ply_actor_obj_mario_cap = 269, /* a cap lying on the ground */
+    da_ply_actor_koopatail     = 278, /* Bowser's tail */
     da_ply_actor_obj_key       = 0x11a,
-    da_ply_actor_dokan         = 0x12a, /* a warp pipe */
-    da_ply_actor_power_up_item = 0x132,
-    da_ply_actor_obj_1_uplogo   = 0x14b
+    da_ply_actor_dokan         = 298, /* a warp pipe */
+    da_ply_actor_power_up_item = 306,
+    da_ply_actor_obj_1_uplogo   = 331
 };
 
 static inline int is_player_actor(dActor_c *actor) {
@@ -1317,12 +1317,12 @@ struct CameraRaw;
  * ([basic.link]) does not, and neither does the host front end.  Each shape
  * below is the body's own, moved out unchanged, and the body keeps its own
  * declaration of the object. */
-struct Entry18 { s16 val; /* 0x0 */ char _pad[0x16]; };
+struct Entry18 { s16 val; /* 0x0 */ char _pad[22]; };
 extern EndingFlightPoint g_jumbo_star_keyframes[];
 struct ObjTeleport { s16 x, y, z; u16 param; };
 struct State2I { int a; int b; };
-struct S18A { short f0; char pad[0x16]; };
-struct S18B { u16 f0; char pad[0x16]; };
+struct S18A { short f0; char pad[22]; };
+struct S18B { u16 f0; char pad[22]; };
 struct S18B2 { short a; short b; int c[5]; };
 /* The Kuppa-script command table at the head of the file holds pointers to
  * members of one signature. */
@@ -1617,7 +1617,7 @@ SpawnInfo<daPly_c> g_profile_player = {
     da_ply_c_class_init,
     191,        /* behavior priority */
     18,         /* render priority */
-    0x00000002, /* actor_flags */
+    2, /* actor_flags */
     0x000fa000,
     0x000fa000,
     0x02ee0000,
@@ -1722,7 +1722,7 @@ void daPly_c::update_anim_script() {
         if (cur.w[0] == PLAYER_ANIM_ED_NOD) {
             anim = &static_cast<dExtFrameCtrl_c &>(
                 *this->m_models.m_body_models[this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)]);
-            frame = (unsigned int)(anim->curr_frame << 4) >> 0x10;
+            frame = (unsigned int)(anim->curr_frame << 4) >> 16;
             // a spawn flag grows the function 0x27c -> 0x288. Kept (#821 r93): the
             // frame test folded into one `(0xbb && frame >= 0x1e) || 0xbc` is 0x278.
             if (frame >= ANIM_ED_NOD_PARTICLE_FRAME)
@@ -4704,7 +4704,7 @@ int daPly_c::jumbo_star_cutscene_taking_off() {
         particle_offset.z = 0;
         spawn_jumbo_star_fly_particles(&particle_offset);
         dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-        r5 = (unsigned int)(anim.curr_frame << 4) >> 0x10;
+        r5 = (unsigned int)(anim.curr_frame << 4) >> 16;
         if (r5 == JUMBO_STAR_DUST_FRAME_A || r5 == JUMBO_STAR_DUST_FRAME_B) {
             Coop_DustAt(this->m_pos.x, this->m_pos.y, this->m_pos.z);
         }
@@ -7389,7 +7389,7 @@ int daPly_c::update_mega_grow() {
     }
 
     dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-    if ((unsigned int)(anim.curr_frame << 4) >> 0x10 >= ANIM_MEGA_GROW_END_FRAME) {
+    if ((unsigned int)(anim.curr_frame << 4) >> 16 >= ANIM_MEGA_GROW_END_FRAME) {
         if (m_is_underwater == 0) {
             if (check_wait_cancels(0))
                 return 0;
@@ -8550,7 +8550,7 @@ int daPly_c::play_climb_step_sound() {
     int a = is_anim(PLAYER_ANIM_TREE_CLIMB);
     if (a == 0) return a;
     dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-    if ((int)((unsigned int)(anim.curr_frame << 4) >> 0x10) < 8) {
+    if ((int)((unsigned int)(anim.curr_frame << 4) >> 16) < 8) {
         unsigned char f = m_state_arg;
         if (f != 0) return f;
         if (m_climb_clsn->flags & DCC_TREE) /* a tree */
@@ -9642,7 +9642,7 @@ int daPly_c::st_swim_main() {
             vec.y = 0;
             at = at + DEG(180);
             yaw = (short)at;
-            vec.z = (*(int *)((char *)g_debug_settings + DEBUG_SETTING_SLOPE_PUSH)) << 0xc;
+            vec.z = (*(int *)((char *)g_debug_settings + DEBUG_SETTING_SLOPE_PUSH)) << 12;
             vec3_rotate_y_and_translate(&out, &m_pos, yaw, &vec);
             m_pos.x = out.x;
             m_pos.y = out.y;
@@ -9785,7 +9785,7 @@ int daPly_c::st_swim_main() {
         {
             dExtFrameCtrl_c &anim =
                 *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
-            t5 = ((unsigned int)anim.curr_frame << 4) >> 0x10;
+            t5 = ((unsigned int)anim.curr_frame << 4) >> 16;
         }
         if (t5 >= 5 && t5 <= 7) {
             m_attack_clsn.refresh_frame();
@@ -10360,7 +10360,7 @@ int daPly_c::st_ceiling_grate_main() {
         }
         {
             dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-            if ((u32)(anim.curr_frame << 4) >> 0x10 < 0x21)
+            if ((u32)(anim.curr_frame << 4) >> 16 < 0x21)
                 break;
         }
     case 1:
@@ -11967,7 +11967,7 @@ int daPly_c::st_wait_main() {
 int daPly_c::check_wake_up_input() {
     struct E18 {
         short v;
-        char pad[0x16];
+        char pad[22];
     };
     extern struct E18 g_controller_inputs_mag[];
     extern struct E18 g_controller_inputs_pressed[];
@@ -12020,7 +12020,7 @@ void daPly_c::update_sleep_bubble() {
     r4 = m_sleep_bubble_scale.x;
     {
         dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(id & PLAYER_PARAM_CHAR_MASK, 0)];
-        v = (u32)(anim.curr_frame << 4) >> 0x10;
+        v = (u32)(anim.curr_frame << 4) >> 16;
     }
 
     if (v >= 6 && v <= SLEEP_BUBBLE_SHRINK_LAST_FRAME) {
@@ -13936,7 +13936,7 @@ void daPly_c::end_tongue(int anim_idx) {
 
     if (anim_idx != 2) {
         dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-        shifted = ((u32)anim.curr_frame << 4) >> 0x10;
+        shifted = ((u32)anim.curr_frame << 4) >> 16;
         slot[0] = s_tongue_end_anims;
         slot[1] = s_tongue_end_head_anims;
         set_anim((int)slot[0].w[anim_idx], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
@@ -13950,7 +13950,7 @@ void daPly_c::end_tongue(int anim_idx) {
         if (anim_idx == 1) {
             val = s_eat_success_start_frames[shifted];
             dExtFrameCtrl_c &body = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-            val = (val << 0x10) >> 4;
+            val = (val << 16) >> 4;
             body.curr_frame = val;
             ((dExtAnmModel_c *)m_models.m_head_models[3])->curr_frame = val;
         }
@@ -14037,7 +14037,7 @@ int daPly_c::st_yoshi_power_main() {
     switch (m_state_step) {
     case PLAYER_YOSHI_STEP_TONGUE_OUT: {
         if (m_state_arg == 0) {
-            u32 t4 = (((dExtAnmModel_c *)m_models.m_head_models[3])->curr_frame >> 0xc) << 0x10;
+            u32 t4 = (((dExtAnmModel_c *)m_models.m_head_models[3])->curr_frame >> 12) << 16;
             dExtFrameCtrl_c &anim0 = *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             anim0.curr_frame = t4 >> 4;
             m_state_arg = 1;
@@ -14147,7 +14147,7 @@ int daPly_c::st_yoshi_power_main() {
             return 1;
         }
         dExtFrameCtrl_c &anim4 = *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-        if ((unsigned short)(anim4.curr_frame >> 0xc) == 0) {
+        if ((unsigned short)(anim4.curr_frame >> 12) == 0) {
             if (m_is_airborne != 0) {
                 this->change_state(st_fall);
             } else {
@@ -14214,7 +14214,7 @@ int daPly_c::st_yoshi_power_main() {
     case PLAYER_YOSHI_STEP_BREATHE_FIRE: {
         if (m_state_timer != 0) {
             dExtFrameCtrl_c &anim8 = *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-            if (((unsigned int)(anim8.curr_frame << 4) >> 0x10) >= 4) {
+            if (((unsigned int)(anim8.curr_frame << 4) >> 16) >= 4) {
                 int i2 = ((u16)m_angle.y >> 4) * 2;
                 const short *tbl = FX_SinCosTable_;
                 int zv = m_pos.z + (int)(((((long long)tbl[i2 + 1]) << 18) + 0x800) >> 12);
@@ -19459,7 +19459,7 @@ void daPly_c::shake_camera_on_wario_landing() {
     g_camera->shake_from_point(&m_pos, FX32_CONST(800));
 }
 
-struct Player3078 { char p[0x400]; };
+struct Player3078 { char p[1024]; };
 int daPly_c::was_state(void *s) {
     return m_prev_state == s;
 }
@@ -20274,7 +20274,7 @@ int daPly_c::behavior() {
     struct C3;
     typedef int (C3::*PMF)();
     struct GEe90 {
-        char pad[0x26c];
+        char pad[620];
         s32 flag26c;
     };
     extern GEe90 g_debug_settings;
@@ -21096,7 +21096,7 @@ int color_interp(int unused, int from, int to, int t) {
     g = color_lerp(to & RGB555_G_MASK, t, g);
     b = color_lerp(to & RGB555_B_MASK, t, b);
     out = ((r | g) | b) << 4;
-    return out >> 0x10;
+    return out >> 16;
 }
 }
 
@@ -21135,14 +21135,14 @@ blend_color_ramp::blend_color_ramp() {
  * at +0x08 (material count at +0x24) and its runtime materials at +0x0c,
  * 0x30 bytes each with TEXIMAGE_PARAM at +0x1c. */
 struct ModelMaterialRes {
-    char pad[0x24];
+    char pad[36];
     unsigned int num_materials; /* 0x24 */
 };
 
 struct ModelMaterial {
-    char pad[0x1c];
+    char pad[28];
     unsigned int tex_image_param; /* 0x1c */
-    char pad2[0x10];
+    char pad2[16];
 };
 extern "C" {
 /* Zeroes every material's TEXIMAGE_PARAM (the untextured cap flash). */
@@ -21205,14 +21205,14 @@ enum PlayerAssetId {
     ASSET_B_MARIO_BODY_BMD = 0x04bf,
     ASSET_B_MARIO_HEAD_CAP_BMD = 0x04c0,
     ASSET_B_MARIO_START_BCA = 0x04c1,
-    ASSET_COLD_WAIT_BCA = 0x04c2,
-    ASSET_COLD_WAIT_END_BCA = 0x04c3,
-    ASSET_COLD_WAIT_START_BCA = 0x04c4,
+    ASSET_COLD_WAIT_BCA = 1218,
+    ASSET_COLD_WAIT_END_BCA = 1219,
+    ASSET_COLD_WAIT_START_BCA = 1220,
     ASSET_DAMAGE_START_BCA = 0x04c5,
     ASSET_DAMAGE_WAIT_BCA = 0x04c6,
     ASSET_DOOR_PULL_BCA = 0x04c7,
     ASSET_DOOR_PUSH_BCA = 0x04c8,
-    ASSET_DROWN_DIE_BCA = 0x04c9,
+    ASSET_DROWN_DIE_BCA = 1225,
     ASSET_ED_CAP_OFF_BCA = 0x04ca,
     ASSET_ED_CAP_OFF_WAIT_BCA = 0x04cb,
     ASSET_ED_FLY_BCA = 0x04cc,
@@ -21233,7 +21233,7 @@ enum PlayerAssetId {
     ASSET_GAS_DIE_BCA = 0x04db,
     ASSET_GAS_WAIT_BCA = 0x04dc,
     ASSET_H_CARRY_START_BCA = 0x04dd,
-    ASSET_H_CARRY_THROW_BCA = 0x04de,
+    ASSET_H_CARRY_THROW_BCA = 1246,
     ASSET_H_CARRY_WAIT_BCA = 0x04df,
     ASSET_H_CARRY_WALK_BCA = 0x04e0,
     ASSET_KEY_GET_BCA = 0x04e1,
@@ -21287,7 +21287,7 @@ enum PlayerAssetId {
     ASSET_PUTON_T_CAP_BCA = 0x0511,
     ASSET_P_KOOPA_HOLD_BCA = 0x0512,
     ASSET_P_KOOPA_H_WAIT_BCA = 0x0513,
-    ASSET_P_KOOPA_THROW_BCA = 0x0514,
+    ASSET_P_KOOPA_THROW_BCA = 1300,
     ASSET_RETURN_DOWN_BCA = 0x0515,
     ASSET_RETURN_NOCAP_BCA = 0x0516,
     ASSET_RETURN_STAR_BCA = 0x0517,
@@ -21328,7 +21328,7 @@ enum PlayerAssetId {
     ASSET_SWIM_DIE_BCA = 0x053a,
     ASSET_SWIM_IN_BCA = 0x053b,
     ASSET_SWIM_STAR_GET_BCA = 0x053c,
-    ASSET_SWIM_THROW_BCA = 0x053d,
+    ASSET_SWIM_THROW_BCA = 1341,
     ASSET_SWIM_WAIT_BCA = 0x053e,
     ASSET_S_DIE_BCA = 0x053f,
     ASSET_TX_DAMAGE_START_BTP = 0x0540,
@@ -21375,33 +21375,33 @@ enum PlayerAssetId {
     ASSET_W_TX_SLEEP_START_BTP = 0x0569,
     ASSET_W_TX_SLEEP_TO_LIE_BTP = 0x056a,
     ASSET_W_TX_SLEEP_WAIT_BTP = 0x056b,
-    ASSET_Y_ED_LOOKUP_WAIT_BCA = 0x056c,
-    ASSET_Y_ED_LOOK_CAM_BCA = 0x056d,
-    ASSET_Y_ED_SHY_TO_WAIT_BCA = 0x056e,
-    ASSET_Y_ED_SHY_WAIT_BCA = 0x056f,
-    ASSET_Y_ED_TURN_BCA = 0x0570,
-    ASSET_Y_ED_WAIT_BCA = 0x0571,
-    ASSET_Y_EGG_RUN_BCA = 0x0572,
-    ASSET_Y_EGG_WAIT_BCA = 0x0573,
-    ASSET_Y_LIE_END_BCA = 0x0574,
-    ASSET_Y_LIE_WAIT_BCA = 0x0575,
-    ASSET_Y_OP_LIE_TO_SIT_BCA = 0x0576,
-    ASSET_Y_OP_SIT_TO_STAND_BCA = 0x0577,
-    ASSET_Y_OP_SIT_WAIT_BCA = 0x0578,
-    ASSET_Y_OP_STAND_WAIT_BCA = 0x0579,
-    ASSET_Y_SLEEP_END_BCA = 0x057a,
-    ASSET_Y_SLEEP_START_BCA = 0x057b,
-    ASSET_Y_SLEEP_TO_LIE_BCA = 0x057c,
-    ASSET_Y_SLEEP_WAIT_BCA = 0x057d,
-    ASSET_Y_TX_DAMAGE_START_BTP = 0x057e,
-    ASSET_Y_TX_DAMAGE_WAIT_BTP = 0x057f,
-    ASSET_Y_TX_GAS_WAIT_BTP = 0x0580,
-    ASSET_Y_TX_LIE_END_BTP = 0x0581,
-    ASSET_Y_TX_LIE_WAIT_BTP = 0x0582,
-    ASSET_Y_TX_RETURN_DOWN_BTP = 0x0583,
-    ASSET_Y_TX_SLEEP_END_BTP = 0x0584,
-    ASSET_Y_TX_SLEEP_START_BTP = 0x0585,
-    ASSET_Y_TX_SLEEP_TO_LIE_BTP = 0x0586,
+    ASSET_Y_ED_LOOKUP_WAIT_BCA = 1388,
+    ASSET_Y_ED_LOOK_CAM_BCA = 1389,
+    ASSET_Y_ED_SHY_TO_WAIT_BCA = 1390,
+    ASSET_Y_ED_SHY_WAIT_BCA = 1391,
+    ASSET_Y_ED_TURN_BCA = 1392,
+    ASSET_Y_ED_WAIT_BCA = 1393,
+    ASSET_Y_EGG_RUN_BCA = 1394,
+    ASSET_Y_EGG_WAIT_BCA = 1395,
+    ASSET_Y_LIE_END_BCA = 1396,
+    ASSET_Y_LIE_WAIT_BCA = 1397,
+    ASSET_Y_OP_LIE_TO_SIT_BCA = 1398,
+    ASSET_Y_OP_SIT_TO_STAND_BCA = 1399,
+    ASSET_Y_OP_SIT_WAIT_BCA = 1400,
+    ASSET_Y_OP_STAND_WAIT_BCA = 1401,
+    ASSET_Y_SLEEP_END_BCA = 1402,
+    ASSET_Y_SLEEP_START_BCA = 1403,
+    ASSET_Y_SLEEP_TO_LIE_BCA = 1404,
+    ASSET_Y_SLEEP_WAIT_BCA = 1405,
+    ASSET_Y_TX_DAMAGE_START_BTP = 1406,
+    ASSET_Y_TX_DAMAGE_WAIT_BTP = 1407,
+    ASSET_Y_TX_GAS_WAIT_BTP = 1408,
+    ASSET_Y_TX_LIE_END_BTP = 1409,
+    ASSET_Y_TX_LIE_WAIT_BTP = 1410,
+    ASSET_Y_TX_RETURN_DOWN_BTP = 1411,
+    ASSET_Y_TX_SLEEP_END_BTP = 1412,
+    ASSET_Y_TX_SLEEP_START_BTP = 1413,
+    ASSET_Y_TX_SLEEP_TO_LIE_BTP = 1414,
     /* Files inside an archive: 0x8000 | archive << 10 | index in it.
        Archive 0 is ARCHIVE/arc0.narc, archive 1 ARCHIVE/en1.narc. */
     ASSET_2JMP1_BCA = 0x801d,
@@ -21421,12 +21421,12 @@ enum PlayerAssetId {
     ASSET_W_CARRY_LOST_BCA = 0x802b,
     ASSET_W_CARRY_POSE_BCA = 0x802c,
     ASSET_W_CARRY_START_BCA = 0x802d,
-    ASSET_W_CARRY_THROW_BCA = 0x802e,
+    ASSET_W_CARRY_THROW_BCA = 32814,
     ASSET_W_CARRY_WAIT_BCA = 0x802f,
     ASSET_W_GSWING_END_BCA = 0x8030,
     ASSET_W_GSWING_POSE_BCA = 0x8031,
     ASSET_W_GSWING_START_BCA = 0x8032,
-    ASSET_W_GSWING_THROW_BCA = 0x8033,
+    ASSET_W_GSWING_THROW_BCA = 32819,
     ASSET_W_RUN_BCA = 0x8034,
     ASSET_W_TX_BKDWN_BTP = 0x8035,
     ASSET_W_TX_FIREJMP_BTP = 0x8036,
@@ -21436,27 +21436,27 @@ enum PlayerAssetId {
     ASSET_W_TX_WAIT_BTP = 0x803a,
     ASSET_W_WAIT_BCA = 0x803b,
     ASSET_W_WALK_BCA = 0x803c,
-    ASSET_Y_EAT_BCA = 0x803d,
-    ASSET_Y_EAT_FAIL_BCA = 0x803e,
-    ASSET_Y_EAT_OUT_BCA = 0x803f,
-    ASSET_Y_EAT_SUCCESS_BCA = 0x8040,
-    ASSET_Y_ENTRY_WAIT_BCA = 0x8041,
-    ASSET_Y_ENTRY_WAIT_END_BCA = 0x8042,
-    ASSET_Y_HEAD_EAT_BCA = 0x8043,
-    ASSET_Y_HEAD_EAT_FAIL_BCA = 0x8044,
-    ASSET_Y_HEAD_EAT_OUT_BCA = 0x8045,
-    ASSET_Y_HEAD_EAT_SUCCESS_BCA = 0x8046,
-    ASSET_Y_LAY_EGG_BCA = 0x8047,
-    ASSET_Y_RUN_BCA = 0x8048,
-    ASSET_Y_TX_BKDWN_BTP = 0x8049,
-    ASSET_Y_TX_FIREJMP_BTP = 0x804a,
-    ASSET_Y_TX_FJPEND_BTP = 0x804b,
-    ASSET_Y_TX_JFDWN_BTP = 0x804c,
-    ASSET_Y_TX_SDOWN_BTP = 0x804d,
-    ASSET_Y_TX_SLEEP_WAIT_BTP = 0x804e,
-    ASSET_Y_TX_WAIT_BTP = 0x804f,
-    ASSET_Y_WAIT_BCA = 0x8050,
-    ASSET_Y_WALK_BCA = 0x8051,
+    ASSET_Y_EAT_BCA = 32829,
+    ASSET_Y_EAT_FAIL_BCA = 32830,
+    ASSET_Y_EAT_OUT_BCA = 32831,
+    ASSET_Y_EAT_SUCCESS_BCA = 32832,
+    ASSET_Y_ENTRY_WAIT_BCA = 32833,
+    ASSET_Y_ENTRY_WAIT_END_BCA = 32834,
+    ASSET_Y_HEAD_EAT_BCA = 32835,
+    ASSET_Y_HEAD_EAT_FAIL_BCA = 32836,
+    ASSET_Y_HEAD_EAT_OUT_BCA = 32837,
+    ASSET_Y_HEAD_EAT_SUCCESS_BCA = 32838,
+    ASSET_Y_LAY_EGG_BCA = 32839,
+    ASSET_Y_RUN_BCA = 32840,
+    ASSET_Y_TX_BKDWN_BTP = 32841,
+    ASSET_Y_TX_FIREJMP_BTP = 32842,
+    ASSET_Y_TX_FJPEND_BTP = 32843,
+    ASSET_Y_TX_JFDWN_BTP = 32844,
+    ASSET_Y_TX_SDOWN_BTP = 32845,
+    ASSET_Y_TX_SLEEP_WAIT_BTP = 32846,
+    ASSET_Y_TX_WAIT_BTP = 32847,
+    ASSET_Y_WAIT_BCA = 32848,
+    ASSET_Y_WALK_BCA = 32849,
     ASSET_ATTACK_1_BCA = 0x8052,
     ASSET_ATTACK_2_BCA = 0x8053,
     ASSET_ATTACK_3_BCA = 0x8054,
@@ -21470,7 +21470,7 @@ enum PlayerAssetId {
     ASSET_CARRY_LOST_BCA = 0x805c,
     ASSET_CARRY_POSE_BCA = 0x805d,
     ASSET_CARRY_START_BCA = 0x805e,
-    ASSET_CARRY_THROW_BCA = 0x805f,
+    ASSET_CARRY_THROW_BCA = 32863,
     ASSET_CARRY_WAIT_BCA = 0x8060,
     ASSET_CARRY_WALK_BCA = 0x8061,
     ASSET_CRAWL_BCA = 0x8062,
@@ -21532,7 +21532,7 @@ enum PlayerAssetId {
     ASSET_SLIPED_BCA = 0x809a,
     ASSET_SLPBK_BCA = 0x809b,
     ASSET_SLPLA_BCA = 0x809c,
-    ASSET_SOFT_STEP_BCA = 0x809d,
+    ASSET_SOFT_STEP_BCA = 32925,
     ASSET_SPIN_JUMP_BCA = 0x809e,
     ASSET_SPIN_JUMP_END_BCA = 0x809f,
     ASSET_SQUAT_END_BCA = 0x80a0,
@@ -21572,20 +21572,20 @@ enum PlayerAssetId {
     ASSET_YOSHI_HEAD_BMD = 0x80c2,
     ASSET_YOSHI_HEAD_FILL_BMD = 0x80c3,
     ASSET_YOSHI_MODEL_BMD = 0x80c4,
-    ASSET_Y_VS_HAND_UP_BCA = 0x8419,
-    ASSET_Y_VS_HANDUP_WAIT_BCA = 0x841a,
-    ASSET_Y_VS_LOSE_A_BCA = 0x841b,
-    ASSET_Y_VS_LOSE_B_BCA = 0x841c,
-    ASSET_Y_VS_LOSE_C_BCA = 0x841d,
-    ASSET_Y_VS_WAIT_1P_BCA = 0x841e,
-    ASSET_Y_VS_WAIT_1P_END_BCA = 0x841f,
-    ASSET_Y_VS_WAIT_2P_BCA = 0x8420,
-    ASSET_Y_VS_WAIT_2P_END_BCA = 0x8421,
-    ASSET_Y_VS_WAIT_3P_BCA = 0x8422,
-    ASSET_Y_VS_WAIT_3P_END_BCA = 0x8423,
-    ASSET_Y_VS_WAIT_4P_BCA = 0x8424,
-    ASSET_Y_VS_WAIT_4P_END_BCA = 0x8425,
-    ASSET_Y_VS_WIN_WAIT_BCA = 0x8426
+    ASSET_Y_VS_HAND_UP_BCA = 33817,
+    ASSET_Y_VS_HANDUP_WAIT_BCA = 33818,
+    ASSET_Y_VS_LOSE_A_BCA = 33819,
+    ASSET_Y_VS_LOSE_B_BCA = 33820,
+    ASSET_Y_VS_LOSE_C_BCA = 33821,
+    ASSET_Y_VS_WAIT_1P_BCA = 33822,
+    ASSET_Y_VS_WAIT_1P_END_BCA = 33823,
+    ASSET_Y_VS_WAIT_2P_BCA = 33824,
+    ASSET_Y_VS_WAIT_2P_END_BCA = 33825,
+    ASSET_Y_VS_WAIT_3P_BCA = 33826,
+    ASSET_Y_VS_WAIT_3P_END_BCA = 33827,
+    ASSET_Y_VS_WAIT_4P_BCA = 33828,
+    ASSET_Y_VS_WAIT_4P_END_BCA = 33829,
+    ASSET_Y_VS_WIN_WAIT_BCA = 33830
 };
 
 extern "C" void random_state_seed(int *p, int v);

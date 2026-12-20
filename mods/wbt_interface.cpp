@@ -15,7 +15,7 @@ int sOwnAid = -1;
    row, +0 and +0x20); +0x86c.. holds live retail labels the full build places inside this
    object (CTRDGi_Work, the C runtime's __cs / atexit / s_signal_handlers, the destructor chain):
    it keeps its 0xf60 */
-u8 sWbtBssTail[0xf60] __attribute__((aligned(4)));
+u8 sWbtBssTail[3936] __attribute__((aligned(4)));
 }
 
 extern "C" daPly_c *g_players[];
@@ -209,7 +209,7 @@ void Coop_FixLifeIcon(void) {
     /* the same row on the main engine: the icon is drawn there when the HUD is on the top screen */
     for (i = 0; i < 16; i++)
         ((volatile u16 *)0x05000200)[p * 16 + i] = ((u16 *)(sWbtBssTail + 0))[i] = obj[p * 16 + i];
-    sWbtBssTail[0x20] = (u8)p;
+    sWbtBssTail[32] = (u8)p;
     {   /* Mario, Luigi and Wario's own rows (the story palette, rows 10..12):
            kept to show their icons in row 11 (a VS row two players leave free) */
         u16 *h = (u16 *)load_file(0x022a); /* d_2d_btm_icon_ncl.bin (rows 9..15) */

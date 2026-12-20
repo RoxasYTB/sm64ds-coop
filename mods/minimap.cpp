@@ -52,7 +52,7 @@
 
 #define DMAP_BG3CNT_KEEP      0x43
 #define DMAP_BG_PLTT_BYTES       0x200
-#define DMAP_CIRCLE_BLEND_EV2    0xd
+#define DMAP_CIRCLE_BLEND_EV2    13
 
 #define DMAP_SMALL_BOX_LEFT   96
 #define DMAP_SMALL_BOX_RIGHT  160
@@ -62,7 +62,7 @@
 #define DMAP_BOX_RIGHT        220
 #define DMAP_BOX_TOP          36
 #define DMAP_BOX_BOTTOM       156
-#define DMAP_ZOOM_STEP        0x1c
+#define DMAP_ZOOM_STEP        28
 #define DMAP_MSGBOX_INV_SCALE 0xbb8
 #define DMAP_EVENT_WATER_GONE 0xe
 #define DMAP_MAP_SCREEN_BASE_BLOCKS 0x1f
@@ -81,9 +81,9 @@
 #define DMAP_TIBI_DEKA_D_BACK 0x752
 #define DMAP_TIBI_DEKA_D_TILE 0x3be
 #define DMAP_TIBI_DEKA_T_BACK 0x712
-#define DMAP_PATCH_ROW_ENTRIES   0x10
-#define DMAP_B1_PATCH_ROW_ENTRIES 0x20
-#define DMAP_TILE_SHEET_ROW      0x20
+#define DMAP_PATCH_ROW_ENTRIES   16
+#define DMAP_B1_PATCH_ROW_ENTRIES 32
+#define DMAP_TILE_SHEET_ROW      32
 #define DMAP_THI_FAR_Z_SCALE FX32_CONST(0.125)
 #define DMAP_THI_NEAR_X_SCALE FX32_CONST(0.25)
 #define DMAP_THI_NEAR_Z_SCALE FX32_CONST(0.875)
@@ -102,8 +102,8 @@ struct Event {
 };
 
 /* An icon is drawn when it lies within 16 pixels of the 256x192 screen. */
-#define ICON_X_VISIBLE(x) ((u16)((x) + 0x10) < 0x120)
-#define ICON_Y_VISIBLE(y) ((u16)((y) + 0x10) < 0xe0)
+#define ICON_X_VISIBLE(x) ((u16)((x) + 16) < 288)
+#define ICON_Y_VISIBLE(y) ((u16)((y) + 16) < 224)
 
 extern "C" {
 extern signed char g_current_sublevel;

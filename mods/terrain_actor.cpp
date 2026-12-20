@@ -33,12 +33,12 @@
 #include "engine/math/calc.h"
 #include "nitro/fx/fx_trigonometry.h"
 
-#define BG_ACTOR_ID_PLAYER    0xbf
-#define BG_ACTOR_ID_KI_HASIRA 0x3a
-#define BG_ACTOR_ID_SLIDE_BOX 0x139
-#define BG_PUNCH_REACH        0x64
-#define BG_KICK_REACH         0x96
-#define BG_WARIO_REACH        0x82
+#define BG_ACTOR_ID_PLAYER    191
+#define BG_ACTOR_ID_KI_HASIRA 58
+#define BG_ACTOR_ID_SLIDE_BOX 313
+#define BG_PUNCH_REACH        100
+#define BG_KICK_REACH         150
+#define BG_WARIO_REACH        130
 
 /* --- Collision events. ------------------------------
  *

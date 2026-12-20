@@ -83,7 +83,7 @@ void dCc_c::unlink() {
 /* Resolve a collider hit owner and, only when it is the player, offer it the
  * collider to climb. IsPlayer returns int: the ROM materialises the 0/1 before
  * testing it, and a bool predicate or a direct compare folds that away. */
-#define PLAYER_ACTOR_ID 0xbf
+#define PLAYER_ACTOR_ID 191
 static inline int IsPlayer(dActor_c *actor) {
     return actor->actor_id_value == PLAYER_ACTOR_ID;
 }

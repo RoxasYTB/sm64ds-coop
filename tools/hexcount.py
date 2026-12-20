@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """hexcount.py [dir...]: the raw hex literals left in the co-op's code (comments and
 strings left out), per file and in all. Default: mods/ and include/coop*.h.
+The second column leaves out the literals that are a name's own value (the right-hand
+side of a #define or of an enumerator): those are named constants, not magic numbers.
   --top N   the N most frequent values; --file F  one file's literals with line numbers."""
 import pathlib, re, sys, collections
 
@@ -10,6 +12,13 @@ TOK = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'
 def code_only(text):
     # comments and string/char literals blanked, line breaks kept
     return TOK.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+DEFLINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+\w+(?:\([^)]*\))?[^\n]*$", re.M)
+ENUMBODY = re.compile(r"\benum\b[^{;()]*\{[^{}]*\}", re.S)
+
+def in_definitions(code):
+    """spans of #define lines and enum bodies"""
+    return [m.span() for m in DEFLINE.finditer(code)] + [m.span() for m in ENUMBODY.finditer(code)]
 
 def main(argv):
     top = 0; one = None; roots = []
@@ -25,7 +34,7 @@ def main(argv):
     for r in map(pathlib.Path, roots):
         files += sorted(r.rglob("*")) if r.is_dir() else [r]
     files = [f for f in files if f.suffix in (".c", ".cpp", ".h", ".hpp", ".inc")]
-    total = 0; vals = collections.Counter(); per = []
+    total = 0; total_free = 0; vals = collections.Counter(); per = []
     for f in files:
         code = code_only(f.read_text(errors="replace"))
         if one and not str(f).endswith(one):
@@ -33,11 +42,13 @@ def main(argv):
         hits = [(code.count("\n", 0, m.start()) + 1, m.group(0)) for m in HEX.finditer(code)]
         if one:
             for ln, v in hits: print(f"{ln}: {v}")
-        per.append((len(hits), f)); total += len(hits)
+        spans = in_definitions(code)
+        free = [m for m in HEX.finditer(code) if not any(a <= m.start() < b for a, b in spans)]
+        per.append((len(hits), len(free), f)); total += len(hits); total_free += len(free)
         vals.update(v.lower().rstrip("ul") for _, v in hits)
-    for n, f in sorted(per, reverse=True):
-        if n: print(f"{n:6d}  {f.relative_to(repo) if f.is_relative_to(repo) else f}")
-    print(f"{total:6d}  TOTAL raw hex literals in code")
+    for n, nf, f in sorted(per, key=lambda x: (x[1], x[0]), reverse=True):
+        if n: print(f"{n:6d} {nf:6d}  {f.relative_to(repo) if f.is_relative_to(repo) else f}")
+    print(f"{total:6d} {total_free:6d}  TOTAL raw hex literals in code (all / outside named definitions)")
     for v, n in vals.most_common(top): print(f"   {n:5d} {v}")
 
 main(sys.argv[1:])

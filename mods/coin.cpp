@@ -35,8 +35,8 @@
 #define ACTOR_KAITENDAI 156
 
 #define ACTOR_RC_KAITEN 129
-#define COIN_STAR_NO_MARKER_PARAM 0x40
-#define COIN_STAR_100_PARAM 0x20
+#define COIN_STAR_NO_MARKER_PARAM 64
+#define COIN_STAR_100_PARAM 32
 
 #define MFLAG_YOSHI_MOUTH_B 0x40000
 #define ACTOR_BC_SWITCH 10
@@ -51,16 +51,16 @@
 #define COIN_YOSHI_MOUTH_BITS 0xe0000
 #define COIN_BOUNCES_MASK 0x1c
 #define COIN_FLOOR_STATE_MASK 0xe0
-#define COIN_HEAL_PER_COIN 0x100
+#define COIN_HEAL_PER_COIN 256
 #define COIN_BLUE_VALUE 5
 #define COIN_RED_VALUE 2
-#define COIN_NO_FILTER 0xff
-#define COIN_EVENT_100_STAR 0x1f
+#define COIN_NO_FILTER 255
+#define COIN_EVENT_100_STAR 31
 #define COIN_BEHAVIOR_MASK 0xf
 #define COIN_PARAM_ANGLE_MASK 0x70
-#define COIN_SHADOW_ALPHA 0xf
-#define COIN_TIMER_FOREVER 0xffff
-#define COIN_TIMER_LONG 0xf000
+#define COIN_SHADOW_ALPHA 15
+#define COIN_TIMER_FOREVER 65535
+#define COIN_TIMER_LONG 61440
 extern "C" fx32 Coop_CoinMag(const VecFx32 *camSpace);
 #include "engine/collision/surface_attributes.h"
 #include "engine/model/model_base.h"
@@ -1030,7 +1030,7 @@ extern "C" SpawnInfo<daCoin_c> g_profile_blue_coin = {
     da_coin_c_class_init_blue_coin,
     0x0122,
     0x009c,
-    0x00000002,
+    2,
     0x00028000,
     0x00028000,
     0x01000000,

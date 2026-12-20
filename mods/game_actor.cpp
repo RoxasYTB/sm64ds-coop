@@ -56,22 +56,22 @@
 #include "engine/math/matrix_stack.h"
 #include "game/stage/area_ids.h"
 
-#define OBJ_NUMBER_SHOWN_PARAM    0x10
+#define OBJ_NUMBER_SHOWN_PARAM    16
 
 #define OBJ_NUMBER_VALUE_MASK     0xf
 
 #define LANDING_FLAGS_HEAVY       0x380
 #define LANDING_FLAGS_LIGHT       0x40
 #define EGG_AIM_DISTANCE          FX32_CONST(20)
-#define ACTOR_DIST_MAX 0x7fffffff
+#define ACTOR_DIST_MAX 2147483647
 #define ACTOR_DIST_MIN 0x80000000
-#define ACTOR_WORLD_LIMIT 0x7d00000
-#define ACTOR_ID_STAR        0xb2
-#define ACTOR_ID_PLAYER      0xbf
-#define ACTOR_ID_FPAKUN_BALL 0xfe
-#define ACTOR_ID_COIN        0x120
-#define ACTOR_ID_OBJ_NUMBER  0x14a
-#define ACTOR_ID_SOUND_OBJ   0x167
+#define ACTOR_WORLD_LIMIT 131072000
+#define ACTOR_ID_STAR        178
+#define ACTOR_ID_PLAYER      191
+#define ACTOR_ID_FPAKUN_BALL 254
+#define ACTOR_ID_COIN        288
+#define ACTOR_ID_OBJ_NUMBER  330
+#define ACTOR_ID_SOUND_OBJ   359
 namespace CoreLib {
 s16 atan2(s32, s32);
 }
@@ -1324,5 +1324,5 @@ bool dActor_c::detect_raycast_clsn(FxVec3 &start, FxVec3 &end, bool store_hit_po
    CutsceneScript's state and the actor list: the title cursor and list, the
    minigame menu row and page, the view matrix and its inverse, the actor
    update masks. Interior labels keep their symbols.txt addresses. */
-u8 g_vs_course_index[0x184];
+u8 g_vs_course_index[388];
 

@@ -31,7 +31,7 @@
 #include "engine/model/model_texture_pattern.h"
 #include "engine/collision/terrain_mesh.h"
 
-#define FILE_ALLOC_ALIGN  0x20
+#define FILE_ALLOC_ALIGN  32
 
 namespace Memory {
 void *allocate(u32 size);

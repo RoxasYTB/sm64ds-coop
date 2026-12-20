@@ -97,7 +97,7 @@ struct Pair {
     int f4;
 };
 typedef struct {
-    char stack[0x400];
+    char stack[1024];
     OSThread thread;
     /* 0x494, just past the OSThread (0x94 bytes in this SDK). In this SDK a
        thread queue is a u16 bitmask, and OS_InitThreadQueue is a store of 0,
@@ -209,7 +209,7 @@ extern u8 g_download_play_child_accepted_from_aid1[];
 u16 g_player_mac_addresses[4][3];
 u16 g_download_play_mac_addresses[4][3];
 extern u16 g_download_play_mac_addresses_from_aid1[][3];
-u16 g_channel_measure_candidates[0xe];
+u16 g_channel_measure_candidates[14];
 MBGameRegistry g_link_game_registry;
 
 /* g_link_send_packet is the packet this console sends each frame, packed from
@@ -219,7 +219,7 @@ MBGameRegistry g_link_game_registry;
    0x11 bytes at the record's 0x12. While g_profile_exchange_countdown counts down it
    carries instead a chunk index at +0x2 and one of the 0x16-byte chunks at
    g_player_profiles at +0x3. */
-u8 g_link_send_packet[0x20] __attribute__((aligned(32)));
+u8 g_link_send_packet[32] __attribute__((aligned(32)));
 
 /* The WMParentParam template link_init keeps. */
 WMParentParam g_link_parent_param_template;
@@ -918,7 +918,7 @@ int Coop_NsStep(void);
 void Coop_NsPreScene(void);
 extern "C" int g_session_state;
 extern "C" u8 g_session_abort_requested;
-#define COOP_SCENE_MULTIBOOT 0x168 /* g_profile_multiboot's id (dScMB_c) */
+#define COOP_SCENE_MULTIBOOT 360 /* g_profile_multiboot's id (dScMB_c) */
 void link_step(void) {
     TPData sample;
     u8 sel;
@@ -1430,7 +1430,7 @@ static void Coop_OnStartParent(void *arg) {
 
     if (cb->state == WM_STATECODE_PARENT_START) {
         rt->localAid = 0;
-        rt->connectedMask = 0x01;
+        rt->connectedMask = 1;
         WM_SetPortCallback(COOP_PORT, Coop_OnPortRecvX, 0);
         rt->wmState = COOP_WM_HOST_MP;
         WM_StartMPEx(Coop_OnStartMP,
@@ -1477,7 +1477,7 @@ static void Coop_OnConnect(void *arg) {
     if (cb->state == WM_STATECODE_CONNECTED) {
         Coop_WmEvent(0x80 | cb->state, cb->aid);
         rt->localAid = (u8)cb->aid;
-        rt->connectedMask = (u8)(0x01u | (1u << rt->localAid));
+        rt->connectedMask = (u8)(1u | (1u << rt->localAid));
         WM_SetPortCallback(COOP_PORT, Coop_OnPortRecvX, 0);
         rt->wmState = COOP_WM_CHILD_MP;
         WM_StartMPEx(Coop_OnStartMP,
@@ -1603,7 +1603,7 @@ static void Coop_ResetState(int asHost) {
     rt->localState.flags = COOP_FLAG_ACTIVE;
     rt->isHost = (u8)(asHost ? 1 : 0);
     rt->localAid = 0;
-    rt->connectedMask = asHost ? 0x01 : 0x00;
+    rt->connectedMask = asHost ? 1 : 0;
     rt->sendBusy = 0;
     rt->broadcastSeq = 0;
     rt->sendCooldown = 0;
@@ -1813,7 +1813,7 @@ static void Coop_TickBody(CoopRuntime *rt) {
         DC_FlushRange(rt->txBuf, sizeof(CoopChildPacket));
         rt->sendBusy = 1;
         if (WM_SetMPDataToPort(Coop_OnSendDone, (const u16 *)rt->txBuf, sizeof(CoopChildPacket),
-                               0x0001, COOP_PORT, WM_PRIORITY_NORMAL) != WM_ERRCODE_OPERATING)
+                               1, COOP_PORT, WM_PRIORITY_NORMAL) != WM_ERRCODE_OPERATING)
             rt->sendBusy = 0;
     }
 }
@@ -1921,7 +1921,7 @@ void Coop_LobbyLink(void) {
         ls->eventParam = me->nameLength;
         if (rt->isHost) { /* the host's file: the guest plays it too */
             MI_CpuCopy8(&g_save_block.file, &ls->fx, sizeof(g_save_block.file));
-            ((u8 *)&ls->fx)[0x46] = g_save_block.active_file;
+            ((u8 *)&ls->fx)[70] = g_save_block.active_file;
         }
     }
     /* Slots in AID order: the host (AID 0) first, then each guest at its
@@ -2134,7 +2134,7 @@ int Coop_TakeAutoStart(void *menuFader) {
                (the game's own), 0x43 the guest's (bit 7 once known) */
             u8 *f = (u8 *)&g_save_block.file;
             if (!rt->isHost)
-                f[0x41] = (u8)Coop_SavedCharOf(f, rt->localAid);
+                f[65] = (u8)Coop_SavedCharOf(f, rt->localAid);
         }
         Coop_StartFile(); /* start_file(COOP_START_LEVEL, 0), no intro (mods/extra) */
         rt->localState.flags = (u8)((rt->localState.flags & 0x0f) | 0x50); /* DEBUG phase */

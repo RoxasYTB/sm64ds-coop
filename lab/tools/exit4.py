@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""exit4.py [--port P] [--n 4] [--level 6] [--who 1] [--back]: the pause menu's Exit Course in a session.
-Every console in LEVEL together; console WHO presses START and taps Exit Course (the course page's
+"""exit4.py [--port P] [--n 4] [--level 6] [--who 1] [--back] [--map XMAP] [--shots DIR]: the pause menu's
+Exit Course in a session. Every console in LEVEL together; console WHO presses START (again till
+g_game_paused, with --map) and taps Exit Course (the course page's
 4th button, stage_scene.cpp MENU_ROW_Y(24, 3) = y 144..175). Checks, at once and 20 s on:
   the leaver   in the castle's 1st floor (level 2, exit_course's load_level_no_return), its player on,
                no crash, its pause closed;
@@ -15,11 +16,25 @@ ap.add_argument('--n', type=int, default=4)
 ap.add_argument('--level', type=int, default=6)
 ap.add_argument('--who', type=int, default=1)
 ap.add_argument('--back', action='store_true')
+ap.add_argument('--map', default='', help='the ROM\'s xMAP: the leaver\'s pause gates printed before START')
+ap.add_argument('--shots', default='', help='a directory: the leaver\'s screens after START and after the taps')
 A = ap.parse_args()
 H = 'http://127.0.0.1:%d' % A.port
 CASTLE_1F = 2
 EXIT_TAP = (128, 160)  # (the button's middle: x 8..247, y 144..175)
 LOGN = {}
+GATES = ('g_game_paused', 'g_next_actor_update_mask', 'g_msg_box_open', 'g_next_sublevel', 'g_level_clear_screen_active',
+         'g_transition_fader', 's_pause_input_lockout', 'g_local_player_id', 'g_active_player_slot')
+SIZE = {'g_next_actor_update_mask': 4, 'g_transition_fader': 4, 's_pause_input_lockout': 2}
+SYM = {}
+if A.map:
+    import re
+    for ln in open(A.map, errors='ignore'):
+        for rx in (r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.\w+\s+(\w+)\s', r'(?:#>|\s+)([0-9A-F]{8})\s.*?\b(\w+)\b'):
+            m = re.match(rx, ln)
+            if m and m.group(2) in GATES:
+                SYM.setdefault(m.group(2), int(m.group(1), 16))
+                break
 
 
 def get(p, raw=False):
@@ -109,12 +124,48 @@ if g != 'OK':
 time.sleep(3)
 for i in everyone:
     coop(i)  # (what came before)
-post('/api/press?i=%d&keys=START&frames=4' % A.who)
-time.sleep(1.5)
+def gates(i):
+    out = []
+    for k in GATES:
+        if k in SYM:
+            n = SIZE.get(k, 1)
+            b = get('/api/mem?i=%d&kind=ram&addr=%d&len=%d' % (i, SYM[k], n), raw=True) or b''
+            v = int.from_bytes(b, 'little', signed=(k == 'g_next_sublevel'))
+            out.append('%s=%x' % (k[2:], v))
+    return ' '.join(out)
+
+
+def paused(i):
+    b = get('/api/mem?i=%d&kind=ram&addr=%d&len=1' % (i, SYM['g_game_paused']), raw=True) or b'\0'
+    return b[0] != 0
+
+
+def shot(tag):
+    if A.shots:
+        b = get('/api/shot?i=%d' % A.who, raw=True)
+        if b:
+            open('%s/exit_w%d_%s.png' % (A.shots, A.who, tag), 'wb').write(b)
+
+
+if SYM:
+    print('gates before', gates(A.who), flush=True)
+# START until the pause is open (with --map: g_game_paused read back; a player hit, in the air or
+# with no control cannot pause, daPly_c::can_pause / is_pause_disabled, and an idle one in a course
+# is hit now and then), at most 20 s; without --map one START
+for k in range(10):
+    post('/api/press?i=%d&keys=START&frames=4' % A.who)
+    time.sleep(1.5)
+    if not SYM or paused(A.who):
+        break
+    time.sleep(0.5)
+shot('start')
+if SYM:
+    print('gates after START (%d tries)' % (k + 1), gates(A.who), flush=True)
 t0 = time.time()
 while time.time() - t0 < 20 and st()[A.who].get('level') == A.level:
     post('/api/press?i=%d&tx=%d&ty=%d&frames=4' % (A.who, EXIT_TAP[0], EXIT_TAP[1]))
     time.sleep(1.0)
+shot('tap')
 time.sleep(20)
 I = st()
 print('after exit', line(I), flush=True)
@@ -123,6 +174,8 @@ if any(x.get('crash') for x in I):
 x = I[A.who]
 if x.get('level') != CASTLE_1F or not on(x):
     bad.append('leaver not in the castle 1F (level %s on %d)' % (x.get('level'), int(on(x))))
+if SYM and paused(A.who):
+    bad.append('the leaver\'s pause still open')
 if A.n > 2 and not together(I, A.level, others):
     bad.append('the others not together (%s)' % line([I[i] for i in others]))
 if A.n == 2 and not (I[others[0]].get('level') == A.level and on(I[others[0]])):

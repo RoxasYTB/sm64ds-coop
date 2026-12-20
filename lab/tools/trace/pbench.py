@@ -257,6 +257,10 @@ for L in A.levels:
     if A.ab >= 0:
         post('/api/lab?all=1&cmd=5&arg=%d' % A.ab)
     line = 'L%-2d %-5s' % (L, st)
+    if st == 'wait':  # (who is where: level/star/phase/nm/on; level 0 off the stage, e.g. the GAME OVER scene)
+        I = state()
+        rec['who'] = [(x['i'], x.get('level'), x.get('star'), x.get('phase'), x.get('nm'), int(bool(x.get('pl')) and x['pl'][0]['on'])) for x in I]
+        line += ' | %s' % ' '.join('%d:%s/%s/%s/%s/%d' % w for w in rec['who'])
     if st == 'OK':
         time.sleep(2)
         if 'arrival' not in SKIP:

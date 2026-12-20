@@ -22,6 +22,8 @@
 #include "game/player/player_actor.h"
 #include "nitro/fx/fx_coprocessor.h"
 
+#define DCC_BIT_28 0x10000000
+
 /* C2, the base-subobject constructor. The vptr store is the compiler's; the
  * body is only what the ROM's constructor actually writes -- both intrusive
  * list links zeroed, an unlinked node. */
@@ -138,8 +140,8 @@ void dCc_c::process() {
             horizontal_distance = vec3_horz_len(&separation);
             // Coincident centers need a nonzero separation for division.
             if (horizontal_distance == 0) {
-                horizontal_distance = 0x1000;
-                separation.x = 0x1000;
+                horizontal_distance = FX32_ONE;
+                separation.x = FX32_ONE;
             }
 
             overlap = s_list_head->radius + other->radius - horizontal_distance;
@@ -151,10 +153,10 @@ void dCc_c::process() {
             s_list_head->other_owner = oid;
             other->other_owner = ownerID;
 
-            if (shared_flags & 0x4000000) {
-                s_list_head->hit_flags |= 0x8000000;
-                overlap -= 0x50000;
-                other->hit_flags |= 0x8000000;
+            if (shared_flags & DCC_TOUCH) {
+                s_list_head->hit_flags |= DCC_TOUCHED;
+                overlap -= FX32_CONST(80);
+                other->hit_flags |= DCC_TOUCHED;
                 if (overlap < 0)
                     continue;
             }
@@ -220,7 +222,7 @@ void dCc_c::process() {
                     s_list_head->pushback.z = -FX_MUL(separation.z, overlap);
                     other->pushback.x = 0;
                     other->pushback.z = 0;
-                } else if (!(flags & 0x10000000) && !(other_flags & 0x10000000)) {
+                } else if (!(flags & DCC_BIT_28) && !(other_flags & DCC_BIT_28)) {
                     if (separation.y < 0) {
                         fx32 half_vertical_overlap = vertical_overlap >> 1;
                         s_list_head->pushback.y = half_vertical_overlap;

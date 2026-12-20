@@ -31,6 +31,8 @@
 #include "engine/model/model_texture_pattern.h"
 #include "engine/collision/terrain_mesh.h"
 
+#define FILE_ALLOC_ALIGN  0x20
+
 namespace Memory {
 void *allocate(u32 size);
 void *allocate(u32 size, int align);
@@ -95,7 +97,7 @@ void *SharedFileRef::load() {
             open_game_file(&obj, fileID);
             size = FS_GetLength(&obj);
             FS_CloseFile(&obj);
-            mem = Memory::allocate(size, 0x20);
+            mem = Memory::allocate(size, FILE_ALLOC_ALIGN);
             MI_CpuCopy8(p, mem, size);
         }
         unload_auto_mounted_archive();
@@ -114,7 +116,7 @@ void *SharedFileRef::load() {
     fsize = FS_GetLength(&obj2);
     if (fsize <= 8)
         OS_Terminate();
-    raw = (unsigned char *)Memory::allocate(fsize, 0x20);
+    raw = (unsigned char *)Memory::allocate(fsize, FILE_ALLOC_ALIGN);
     DC_FlushRange(raw, fsize);
     int r = myFS_ReadFile(&obj2, raw, fsize);
     if (r != fsize)

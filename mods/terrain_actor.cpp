@@ -33,6 +33,13 @@
 #include "engine/math/calc.h"
 #include "nitro/fx/fx_trigonometry.h"
 
+#define BG_ACTOR_ID_PLAYER    0xbf
+#define BG_ACTOR_ID_KI_HASIRA 0x3a
+#define BG_ACTOR_ID_SLIDE_BOX 0x139
+#define BG_PUNCH_REACH        0x64
+#define BG_KICK_REACH         0x96
+#define BG_WARIO_REACH        0x82
+
 /* --- Collision events. ------------------------------
  *
  * The character side of a hit on a level object: given the mover's dBgCh_Actr
@@ -133,18 +140,18 @@ int TerrainContactEvent::notify_front_attacked2(dActor_c *mover) {
     end.x = x;
     end.z = z;
     start.z = z;
-    start.y = y + 0x3c000;
-    end.y = y + 0x3c000;
+    start.y = y + FX32_CONST(60);
+    end.y = y + FX32_CONST(60);
 
-    int reach = 0x64;
+    int reach = BG_PUNCH_REACH;
     if (mover->param1 == 2)
-        reach = 0x82;
+        reach = BG_WARIO_REACH;
     end.x += reach * FX_SinIdx((u16)mover->m_angle.y >> 4);
     end.z += reach * FX_CosIdx((u16)mover->m_angle.y >> 4);
 
     line.set_obj_and_line(start, end, mover);
     if (line.detect_clsn()) {
-        if (is_actor_id(mover, 0xbf))
+        if (is_actor_id(mover, BG_ACTOR_ID_PLAYER))
             ((daPly_c *)mover)->mark_hit_level_object();
         dBgPi hit(line);
         if (hit.get_clsn_id() != -1) {
@@ -176,12 +183,12 @@ int TerrainContactEvent::notify_front_kicked(dActor_c *mover) {
     end.x = x;
     end.z = z;
     start.z = z;
-    start.y = y + 0x3c000;
-    end.y = y + 0x3c000;
+    start.y = y + FX32_CONST(60);
+    end.y = y + FX32_CONST(60);
 
-    int reach = 0x96;
+    int reach = BG_KICK_REACH;
     if (mover->param1 == 2)
-        reach = 0x82;
+        reach = BG_WARIO_REACH;
 
     end.x += reach * FX_SinIdx((u16)mover->m_angle.y >> 4);
     end.z += reach * FX_CosIdx((u16)mover->m_angle.y >> 4);
@@ -189,7 +196,7 @@ int TerrainContactEvent::notify_front_kicked(dActor_c *mover) {
     line.set_obj_and_line(start, end, mover);
 
     if (line.detect_clsn()) {
-        if (is_actor_id(mover, 0xbf))
+        if (is_actor_id(mover, BG_ACTOR_ID_PLAYER))
             ((daPly_c *)mover)->mark_hit_level_object();
 
         dBgPi hit(line);
@@ -295,14 +302,14 @@ int TerrainContactEvent::check_hazard_surfaces(dActor_c *player) {
     dBgCh_Actr *clsn = (dBgCh_Actr *)this;
     dActor_c *owner;
 
-    if (!is_actor_id(player, 0xbf))
+    if (!is_actor_id(player, BG_ACTOR_ID_PLAYER))
         return 0;
 
     if (d_bg_ch_actr_is_on_ceiling(clsn)) {
         dBgPi hit(*(const dBgPi *)d_bg_ch_actr_get_under_result(clsn));
         if (hit.get_clsn_id() != -1) {
             owner = dActor_c::find_with_id(hit.get_clsn_id());
-            if (owner != 0 && is_actor_id(owner, 0x3a)) {
+            if (owner != 0 && is_actor_id(owner, BG_ACTOR_ID_KI_HASIRA)) {
                 FxVec3 hurt_from;
                 {
                     FxVec3 *from = &player->m_pos;
@@ -310,7 +317,7 @@ int TerrainContactEvent::check_hazard_surfaces(dActor_c *player) {
                     hurt_from.y = from->y;
                     hurt_from.z = from->z;
                 }
-                ((daPly_c *)player)->hurt(hurt_from, 3, 0xc000, 1, 0, 1);
+                ((daPly_c *)player)->hurt(hurt_from, 3, FX32_CONST(12), 1, 0, 1);
                 return 1;
             }
         }
@@ -320,7 +327,7 @@ int TerrainContactEvent::check_hazard_surfaces(dActor_c *player) {
         dBgPi *wall_hit = clsn->get_wall_result();
         if (wall_hit->get_clsn_id() != -1) {
             owner = dActor_c::find_with_id(wall_hit->get_clsn_id());
-            if (owner != 0 && is_actor_id(owner, 0x139)) {
+            if (owner != 0 && is_actor_id(owner, BG_ACTOR_ID_SLIDE_BOX)) {
                 FxVec3 hurt_from2;
                 {
                     FxVec3 *from = &owner->m_pos;
@@ -328,8 +335,8 @@ int TerrainContactEvent::check_hazard_surfaces(dActor_c *player) {
                     hurt_from2.y = from->y;
                     hurt_from2.z = from->z;
                 }
-                if (((daPly_c *)player)->hurt(hurt_from2, 1, 0xc000, 1, 0, 1) != 0)
-                    Audio::play_bank0(0xb5, owner->m_cam_space_pos);
+                if (((daPly_c *)player)->hurt(hurt_from2, 1, FX32_CONST(12), 1, 0, 1) != 0)
+                    Audio::play_bank0(NCS_SE_PT_ENEMY_HIT, owner->m_cam_space_pos);
                 return 1;
             }
         }
@@ -440,7 +447,7 @@ int dBgActor_c::update_kill_by_mega_char(s16 ang_step_x, s16 ang_step_y, s16 ang
 
     probe.x = 0;
     probe.y = 0;
-    probe.z = 0xc8000;
+    probe.z = FX32_CONST(200);
     ray_end.x = 0;
     ray_end.y = 0;
     ray_end.z = 0;
@@ -452,7 +459,7 @@ int dBgActor_c::update_kill_by_mega_char(s16 ang_step_x, s16 ang_step_y, s16 ang
     dBgCh_Lin ray;
     ray.set_obj_and_line(m_pos, ray_end, this);
     if (ray.detect_clsn())
-        m_prev_angle.y += 0x8000;
+        m_prev_angle.y += DEG(180);
     m_angle.x += ang_step_x;
     m_angle.y += ang_step_y;
     m_angle.z += ang_step_z;
@@ -487,7 +494,7 @@ void dBgActor_c::kill()
     FxVec3 pos;
     FxVec3 dust_pos;
     fx32 x = m_pos.x;
-    fx32 y = m_pos.y + 0x64000;
+    fx32 y = m_pos.y + FX32_CONST(100);
     fx32 z = m_pos.z;
     pos.x = x;
     pos.y = y;
@@ -497,7 +504,7 @@ void dBgActor_c::kill()
     dust_pos.y = pos.y;
     dust_pos.z = pos.z;
     poof_dust_at(dust_pos);
-    Audio::play_bank3(0x41, m_cam_space_pos);
+    Audio::play_bank3(NCS_SE_SCT_BLOCK_BURST, m_cam_space_pos);
     mark_for_destruction();
 }
 
@@ -509,12 +516,12 @@ void dBgActor_c::kill_by_mega_char(daPly_c &player) {
     v.x = m_pos.x;
     v.y = m_pos.y;
     v.z = m_pos.z;
-    earthquake(v, 0x5dc000);
+    earthquake(v, FX32_CONST(1500));
     m_mega_knockback = 1;
-    m_vert_accel = -0x2000;
-    m_terminal_velocity = -0x3c000;
-    m_horz_speed = 0x14000;
-    m_speed.y = 0x1e000;
+    m_vert_accel = -FX32_CONST(2);
+    m_terminal_velocity = -FX32_CONST(60);
+    m_horz_speed = FX32_CONST(20);
+    m_speed.y = FX32_CONST(30);
     m_prev_angle.y = vec3_horz_angle(&player.m_pos, &m_pos);
     m_mega_knockback_timer = 30;
     if (m_mesh_collider.is_enabled())

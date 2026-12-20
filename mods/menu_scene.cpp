@@ -55,6 +55,7 @@
 #include "menu/core/settings_screen.h"
 #include "menu/item/item_state.h"
 #include "engine/link/wireless_session.h"
+#include "audio/sound_ids.h"
 
 extern "C" {
 extern SaveFileData *g_dsmt_save_files;
@@ -186,9 +187,9 @@ u8 dsmt_menu_callback(s32 command) {
             failed = 1;
         copy_file_save_data(1, dsmt_get_file_buffer(1), -1, &g_save_block.file);
     } else if (command == 17) {
-        dsmt_set_pending_music(0x37, 8);
+        dsmt_set_pending_music(NCS_BGM_TITLE, 8);
     } else if (command == 18) {
-        dsmt_set_pending_music(0x38, 8);
+        dsmt_set_pending_music(NCS_BGM_SELECT, 8);
     } else if (command == 20) {
         SaveFileData *files = new SaveFileData[3];
         u32 save_slot;
@@ -302,7 +303,7 @@ s32 dScDSMT_c::behavior() {
     } else if (result == 2) {
         Coop_SetSaveSelectGreen(0);
         Coop_Stop();
-        dScene_c::start_scene_fade(1, 0, 0x7fff);
+        dScene_c::start_scene_fade(1, 0, FADE_COLOR_WHITE);
     }
 
     dScene_c::set_faders(&fader);
@@ -345,7 +346,7 @@ void dsmt_update_boot_args(u32 save_slot) {
         character--;
     } while (character >= 0);
     g_dsmt_boot_args_highest_unlocked_plus_one[save_slot] = highest_unlocked_plus_one;
-    for (course = 0; course < 0xf; course++) {
+    for (course = 0; course < SAVE_NUM_MAIN_COURSES; course++) {
         g_dsmt_boot_args.first_star[save_slot][course] = is_star_collected(course, 0) != 0;
         g_dsmt_boot_args.other_stars[save_slot][course] =
             count_stars_collected_in_level_to_display(course) - g_dsmt_boot_args.first_star[save_slot][course];

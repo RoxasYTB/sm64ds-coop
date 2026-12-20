@@ -53,6 +53,174 @@
 #include "game/game_common.h"
 #include "game/player/player_actor.h"
 #include "coop.h"
+#include "game/stage/area_ids.h"
+#include "nitro/pad/pad_key_masks.h"
+
+#define SLEEP_BUBBLE_GROW_LAST_FRAME 0x3a
+
+#define LEVEL_ENTER_PAINTING_LOST_LIFE 0xc
+#define LEVEL_ENTER_RETURN_WITH_KEY 0x10
+#define LEVEL_ENTER_PAINTING_WITH_KEY 0x12
+#define PLAYER_RES_OTHER_CHAR_ANIMS 0x40
+#define MARIO_CAP_KIND_ED_KISS_WAIT            0x15
+#define MARIO_CAP_KIND_ED_KISS_TO_POSE         0x16
+#define RACE_STAR_TIME_LIMIT_SECONDS           20
+#define CURRENT_FLOW_PARTICLE_BACK_OFFSET      0x2bc
+#define ANIM_ED_CAP_OFF_CAP_REMOVED_FRAME      0xc
+#define ANIM_ED_KISS_CAP_BACK_FRAME            0x5d
+#define ANIM_RETURN_CLEAR_SCREEN_FRAME         0x75
+#define ANIM_RETURN_DOWN_MAMMAMIA_FRAME        0x52
+#define ANIM_RETURN_STAR_VOICE_FRAME           0x20
+#define ANIM_RETURN_NOCAP_VOICE_FRAME          0x23
+#define ANIM_RETURN_NOCAP_CLEAR_SCREEN_FRAME   0x8e
+#define ANIM_DOOR_UNLOCK_SOUND_FRAME           0x5f
+#define ANIM_DOOR_KEY_SET_SOUND_FRAME          0x3c
+#define ANIM_STAR_DOOR_UNLOCK_SOUND_FRAME      0x40
+#define ANIM_STAR_DOOR_TIMER_START_FRAME       0x20
+#define ANIM_HANG_JUMP_UP_LAND_SOUND_FRAME     0x1e
+#define ANIM_MARIO_YAWN_VOICE_FRAME            0x5a
+#define ANIM_MARIO_TAPWAIST_FRAME_A            0x3a
+#define ANIM_MARIO_TAPWAIST_FRAME_B            0x44
+#define ANIM_LUIGI_YAWN_VOICE_FRAME            0x6e
+#define ANIM_WARIO_SHOULDER_FRAME_A            0x47
+#define ANIM_WARIO_SHOULDER_FRAME_B            0x60
+#define YOSHI_EAT_OBJ_TO_BODY_FRAME            0xa
+#define SLIDE_FLAT_NORMAL_Y_SLIPPERY 0xf04
+#define SLIDE_FLAT_NORMAL_Y_VERY_SLIPPERY 0xf74
+#define SLIDE_FLAT_NORMAL_Y_DEFAULT 0xddb
+#define BALLOON_BOUNCE_SOUND_FRAMES 30
+#define BOWSER_TAIL_FAST_SPIN_SPEED 0xe00
+#define PLAYER_ANIM_CARRY_POSE_FILE (PLAYER_ANIM_CARRY_POSE * PLAYER_ANIM_FILES_PER_ANIM)
+#define PLAYER_ANIM_N_CARRY_POSE_FILE (PLAYER_ANIM_N_CARRY_POSE * PLAYER_ANIM_FILES_PER_ANIM)
+#define SLEEP_BUBBLE_SHRINK_LAST_FRAME 0x1c
+#define SLEEP_BUBBLE_GROW_FIRST_FRAME 0x24
+#define DEBUG_SETTING_RESET_STATE_WORK 0x24c
+#define RETURN_ENTRANCE_EX_WARIO_2F 0xb
+#define DOOR_REWARD_STAR_SPAWN_PARAM 0x6f
+#define STAR_DOOR_UNLOCK_MESSAGE_ALT 0x29
+#define LINE_CLSN_ACTOR_FLAG_KIND_1 0x1000000
+#define LINE_CLSN_ACTOR_FLAG_KIND_2 0x2000000
+
+#define STICK_LOW_DUAL                         0x555
+#define STICK_HIGH_DUAL                        0xaaa
+#define STICK_SCALE_DUAL                       0x30
+#define STICK_LOSPD_DUAL                       0x10
+#define STICK_HISPD_DUAL                       0x20
+#define STICK_FULL_DUAL                        0xe00
+#define JUMBO_STAR_DUST_FRAME_B                0x8d
+#define PLAYER_ANIM_VS_END                     0x72
+#define HABATAKE_RETURN_ENTRANCE 0xe
+
+#define MFLAG_FAR_AWAY 0x10
+#define MFLAG_YOSHI_MOUTH_A 0x20000
+#define MFLAG_YOSHI_MOUTH_B 0x40000
+#define LEVEL_ENTER_FLY_ROLL 0xa
+#define LEVEL_ENTER_PAINTING 0xb
+#define LEVEL_ENTER_FALL_WITH_STAR 0xf
+#define LEVEL_ENTER_JUMP_OUT_SHORT 0x11
+#define PLAYER_RES_KEY_MODELS       0x10
+#define PLAYER_RES_POWERUP_MODELS   0x20
+#define CAP_FLAG_OTHER_CHAR 0x8000
+#define ANIM_SCRIPT_ED_FLY 15
+#define QUICKSAND_RUN_LATCHED 0x80
+#define TELEPORT_FADE_FRAMES 0x10
+#define PLY_NO_FLOOR_Y 0x80000000
+#define ENDLESS_STAIRS_STAR_COUNT              80
+#define GROUND_SOUND_SUBMUSIC_A                0xa
+#define GROUND_SOUND_SUBMUSIC_B                0xb
+#define DASH_ANIM_SPEED_STEP                   0x111
+#define MARIO_CAP_KIND_ED_CAP_OFF              0x14
+#define MARIO_CAP_KIND_CHANGE                  0xa
+#define MARIO_CAP_KIND_DOOR_REWARD             0xf
+#define PLAYER_HEALTH_FULL                     0x880
+#define PLAYER_TEXSEQ_VS_FIRST                 0x11
+#define PLAYER_TEXSEQ_END                      0x19
+#define RGB555_R_MASK                          0x1f
+#define RGB555_G_MASK                          0x3e0
+#define RGB555_B_MASK                          0x7c00
+#define CONTROLLER_INPUT_STRIDE                0x18
+#define STICK_LOW_SINGLE                       0x471
+#define STICK_HIGH_SINGLE                      0x955
+#define STICK_SCALE_SINGLE                     0x24
+#define STICK_LOSPD_SINGLE                     0xa
+#define STICK_HISPD_SINGLE                     0x15
+#define STICK_FULL_SINGLE                      0xdc7
+#define PLAYER_OPACITY_MAX                     0x1f
+#define EGG_PARAM_COUNT_MASK                   0xf
+#define RACE_TIMER_CLOCK_HZ                    33514000
+#define PLAYER_HEALTH_UNIT                     0x100
+#define JUMBO_STAR_DUST_FRAME_A                0x6d
+#define JUMBO_STAR_VOICE_FRAME_A               0x77
+#define JUMBO_STAR_VOICE_FRAME_B               0x97
+#define FIRST_CAP_SOUND_ID                     0x2a
+#define KUPPA_MSG_BGM_FRAMES                   30
+#define ANIM_ED_NOD_PARTICLE_FRAME             0x1e
+#define PLAYER_ANIM_FILES_PER_ANIM             4
+#define PLAYER_ANIM_VS_FIRST                   0x11
+#define ANIM_ED_KISS_THROW_FRAME               0x45
+#define PLY_CRAWL_STEP_FRAME_A                 0xe
+#define PLY_CRAWL_STEP_FRAME_B                 0x1c
+#define PLY_FOOTSTEP_FRAME_B                   0x13
+#define ANIM_RETURN_VOICE_FRAME                0x58
+#define ANIM_PUT_CAP_ON_FRAME                  0x1c
+#define ANIM_MEGA_GROW_END_FRAME               0x2f
+#define ANIM_LUIGI_HANDRUB_FRAME               0x32
+#define ANIM_WARIO_NECK_FRAME                  0x20
+#define ANIM_YOSHI_BOUND_FRAME                 0xad
+#define YOSHI_EAT_TRY_FRAME                    0xc
+#define SQUISH_SCAN_MAX 0xa0
+#define SQUISH_FLATTEN_START 0x20
+#define SQUISH_HURT_UNITS 3
+#define PLAYER_FALL_DAMAGE_BIG 4
+#define PLAYER_FALL_DAMAGE_MEDIUM 2
+#define PLY_SHADOW_ALPHA 0xf
+#define FLY_LOOP_PITCH_MAX 0x100
+#define DCC_STUN_HIT 0x10000
+#define BALLOON_WOBBLE_LIMIT 0x100
+#define BALLOON_WOBBLE_DAMP 0x20
+#define BALLOON_WOBBLE_PULL 0x10
+#define SWING_FAST_SPIN_SPEED 0xf99
+#define SWING_SLOW_SPIN_SPEED 0x800
+#define BOWSER_TAIL_IDLE_FRAMES 0x78
+#define THROW_PUT_DOWN_FRAME 0xd
+#define SLIDE_BOUNCE_MIN_NORMAL_Y 0xfc1
+#define SLIDE_FALL_STEPS 0x1e
+#define FIND_EAT_TARGET_ANGLE DEG(50)
+#define PLAYER_ATTACK_HIT_MASK 0x27fe0
+#define STAR_DROP_SPAWN_PARAM 0x10
+#define HURT_WORK_ANIM_MASK 0xf
+#define HURT_WORK_VARIANT_MASK 0xf0
+#define SLEEP_BUBBLE_POP_FRAME 0x3b
+#define SLEEP_BUBBLE_STEP 0x180
+#define SLEEP_BUBBLE_FAST_STEP 0x300
+#define SLEEP_BUBBLE_FAST_FROM 0x2800
+#define SLEEP_BUBBLE_POP_STEP 0x10
+#define TURN_DIVISOR_MAX 16
+#define WALK_SOFT_STEP_FRAMES 0x17
+#define WALK_SLOW_SOUND_FRAMES 0x1e
+#define BURN_WORK_END 0xa0
+#define LEDGE_REACH 64
+#define LEDGE_REACH_MEGA 208
+#define LEDGE_PROBE_HEIGHT 200
+#define LEDGE_PROBE_HEIGHT_MEGA 500
+#define LEDGE_TOP_MIN_HEIGHT 100
+#define LEDGE_TOP_MIN_HEIGHT_MEGA 400
+#define LEDGE_TOP_WINDOW 100
+#define SLEEP_VOICE_FRAME 0xd
+#define SWIM_TURN_ACCEL 0x40
+#define DEBUG_SETTING_EGG_FLAG 0x238
+#define DEBUG_SETTING_SLOPE_PUSH 0x244
+#define DEBUG_SETTING_NO_DAMAGE 0x248
+#define SWIM_THROW_RELEASE_FRAME 13
+#define LIGHT_BEAM_MIN_STARS 14
+#define RETURN_ENTRANCE_KOOPA1_1F 0xa
+#define DOOR_REWARD_STAR_MESSAGE 0x187
+#define STAR_DOOR_UNLOCK_MESSAGE 0x188
+#define LEVEL_ENTRY_EVENT_MESSAGE 0x177
+#define YOSHI_TRAIL_FLAG_AIRBORNE 0x80
+#define YOSHI_TRAIL_FLAG_MOVING 0x40
+#define SUBMUSIC_A_MUSIC_VOLUME 0x2d
+#define SUBMUSIC_A_SUB_VOLUME 0x28
 struct daPly_c;
 void Coop_PlyApplyFx(daPly_c *p);
 void Coop_NativeOrder(daPly_c *local);
@@ -844,7 +1012,7 @@ static inline int is_actor_id(dActor_c *actor, int id) {
 }
 
 static inline int is_being_eaten(dActor_c *actor) {
-    return (actor->m_flags & 0x20000) != 0;
+    return (actor->m_flags & MFLAG_YOSHI_MOUTH_A) != 0;
 }
 
 /* 20.12 offset added before the camera update: (0, -205.0, 410.0). The SDK's
@@ -1263,7 +1431,7 @@ int daPly_c::despawn(unsigned char *params, int beginFrame, int end_frame) {
 /* Kuppa-script command 12 (run_command table): sets m_horz_speed to
  * scale_by_char_factor(0xa000), the per-frame step walk_to_pos (command 1) advances by. */
 int daPly_c::set_walk_speed(unsigned char *params, int beginFrame, int end_frame) {
-    m_horz_speed = scale_by_char_factor(0xa000);
+    m_horz_speed = scale_by_char_factor(FX32_CONST(10));
     return 1;
 }
 
@@ -1276,7 +1444,7 @@ int daPly_c::turn_to_angle(unsigned char *params, int beginFrame, int end_frame)
         this->m_state_work = (u8)dt;
         this->m_anim_script_id = 0;
         this->m_anim_script_step = 0;
-        this->set_anim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
 
     cur = this->m_angle_y_speed;
@@ -1525,25 +1693,25 @@ void daPly_c::update_anim_script() {
     base = s_anim_scripts[this->m_anim_script_id - 1];
     cur = base[this->m_anim_script_step];
 
-    this->set_anim(cur.w[0], cur.w[1], 0x1000, 0);
+    this->set_anim(cur.w[0], cur.w[1], FX32_ONE, 0);
 
     if (cur.w[0] == PLAYER_ANIM_ED_CAP_OFF) {
-        id = this->get_body_model_id(this->param1 & 0xff, 0);
+        id = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
         anim = &static_cast<dExtFrameCtrl_c &>(*this->m_models.m_body_models[id]);
-        if (anim->will_hit_frame(0xc)) {
+        if (anim->will_hit_frame(ANIM_ED_CAP_OFF_CAP_REMOVED_FRAME)) {
             this->m_has_no_cap = 1;
         }
     } else if (cur.w[0] == PLAYER_ANIM_ED_KISS_TO_POSE) {
-        id = this->get_body_model_id(this->param1 & 0xff, 0);
+        id = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
         anim = &static_cast<dExtFrameCtrl_c &>(*this->m_models.m_body_models[id]);
-        if (anim->will_hit_frame(0x5d)) {
+        if (anim->will_hit_frame(ANIM_ED_KISS_CAP_BACK_FRAME)) {
             this->m_has_no_cap = 0;
         } else {
-            id = this->get_body_model_id(this->param1 & 0xff, 0);
+            id = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
             anim = &static_cast<dExtFrameCtrl_c &>(*this->m_models.m_body_models[id]);
-            if (anim->will_hit_frame(0x45)) {
-                FxVec3 ptcl_pos(this->m_pos.x, this->m_pos.y + 0x50000, this->m_pos.z);
-                Coop_PtclSimple(0x37, ptcl_pos.x, ptcl_pos.y, ptcl_pos.z);
+            if (anim->will_hit_frame(ANIM_ED_KISS_THROW_FRAME)) {
+                FxVec3 ptcl_pos(this->m_pos.x, this->m_pos.y + FX32_CONST(80), this->m_pos.z);
+                Coop_PtclSimple(PTCL_ED_KISS_THROW, ptcl_pos.x, ptcl_pos.y, ptcl_pos.z);
 
                 Audio::play_char_voice(this->m_character, NCS_SE_VO_KP_THROW_1, this->m_cam_space_pos);
             }
@@ -1553,17 +1721,17 @@ void daPly_c::update_anim_script() {
     if (this->param1 == PLAYER_CHAR_MARIO) {
         if (cur.w[0] == PLAYER_ANIM_ED_NOD) {
             anim = &static_cast<dExtFrameCtrl_c &>(
-                *this->m_models.m_body_models[this->get_body_model_id(this->param1 & 0xff, 0)]);
+                *this->m_models.m_body_models[this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)]);
             frame = (unsigned int)(anim->curr_frame << 4) >> 0x10;
             // a spawn flag grows the function 0x27c -> 0x288. Kept (#821 r93): the
             // frame test folded into one `(0xbb && frame >= 0x1e) || 0xbc` is 0x278.
-            if (frame >= 0x1e)
+            if (frame >= ANIM_ED_NOD_PARTICLE_FRAME)
                 goto particle;
         }
         if (cur.w[0] == PLAYER_ANIM_ED_PUTUP_WAIT) {
         particle:
-            FxVec3 ptcl_pos(this->m_pos.x, this->m_pos.y + 0x4b000, this->m_pos.z);
-            this->m_particle1 = Coop_PtclNew(this->m_particle1, 0x36, ptcl_pos.x, ptcl_pos.y,
+            FxVec3 ptcl_pos(this->m_pos.x, this->m_pos.y + FX32_CONST(75), this->m_pos.z);
+            this->m_particle1 = Coop_PtclNew(this->m_particle1, PTCL_ED_PUTUP_WAIT, ptcl_pos.x, ptcl_pos.y,
                                                      ptcl_pos.z, 0, 0);
         }
     }
@@ -1616,13 +1784,13 @@ void daPly_c::change_anim_script(unsigned int state2_value) {
 
     switch (state2_value) {
     case 8:
-        flag = 0x14;
+        flag = MARIO_CAP_KIND_ED_CAP_OFF;
         break;
     case 9:
-        flag = 0x15;
+        flag = MARIO_CAP_KIND_ED_KISS_WAIT;
         break;
     case 10:
-        flag = 0x16;
+        flag = MARIO_CAP_KIND_ED_KISS_TO_POSE;
         break;
     case 5:
         if (!this->is_state(daPly_c::s_state_wait)) {
@@ -1673,20 +1841,20 @@ int daPly_c::knock_away(unsigned char *params, int beginFrame, int end_frame) {
     this->m_angle.y = read_unaligned_short(params);
     off1.x = 0;
     off1.y = 0;
-    off1.z = 0x50000;
+    off1.z = FX32_CONST(80);
     vec3_rotate_y_and_translate(&out1, &m_pos, this->m_angle.y, &off1);
     this->m_is_airborne = 1;
     this->m_land_sound_played = 0;
     v.x = out1.x;
     v.y = out1.y;
     v.z = out1.z;
-    this->hurt(v, 0, 0xc000, 1, 0, 1);
-    this->m_speed.y = 0x20000;
-    this->m_horz_speed = 0xc000;
+    this->hurt(v, 0, FX32_CONST(12), 1, 0, 1);
+    this->m_speed.y = FX32_CONST(32);
+    this->m_horz_speed = FX32_CONST(12);
     if (param1 == PLAYER_CHAR_LUIGI) {
         off2.x = 0;
-        off2.y = 0x64000;
-        off2.z = 0x32000;
+        off2.y = FX32_CONST(100);
+        off2.z = FX32_CONST(50);
         vec3_rotate_y_and_translate(&out2, &m_pos, this->m_angle.y, &off2);
         Coop_PtclSimple(PTCL_KNOCK_AWAY_A, out2.x, out2.y, out2.z);
         Coop_PtclSimple(PTCL_KNOCK_AWAY_B, out2.x, out2.y, out2.z);
@@ -1703,7 +1871,7 @@ int daPly_c::give_wings_command(unsigned char *params, int beginFrame, int end_f
         if (this->m_powerup_timer == 0)
             this->m_powerup_timer = 408;
     }
-    this->m_speed.y = -0x20000;
+    this->m_speed.y = -FX32_CONST(32);
     this->m_peak_y = this->m_pos.y;
     return 1;
 }
@@ -1747,7 +1915,7 @@ int daPly_c::fall_asleep_command(unsigned char *params, int beginFrame, int end_
 
 /* Kuppa script command 2: sets two m_flags bits and nothing else. */
 int daPly_c::set_actor_flags_command(unsigned char *params, int beginFrame, int end_frame) {
-    m_flags |= 0x24000000;
+    m_flags |= (ACTOR_UPDATE_MASK_KUPPA_SCRIPT | ACTOR_UPDATE_MASK_STAR_CUTSCENE);
     return 1;
 }
 
@@ -1779,7 +1947,7 @@ int daPly_c::walk_to_pos(unsigned char *data, int beginFrame, int end_frame) {
         s16 v6 = read_unaligned_short(data + 6);
         g_controller_inputs[this->m_player_no].mag = v6;
         g_controller_inputs[this->m_player_no].touching = 1;
-        g_controller_inputs[this->m_player_no].held = g_controller_inputs[g_active_player_slot].held | 0x800;
+        g_controller_inputs[this->m_player_no].held = g_controller_inputs[g_active_player_slot].held | PLAYER_INPUT_DASH;
         return 1;
     }
 }
@@ -1905,7 +2073,7 @@ void daPly_c::end_all_powerups() {
 }
 
 int daPly_c::has_no_cap() {
-    if (g_current_sublevel == 0x1f)
+    if (g_current_sublevel == SUBLEVEL_HABATAKE)
         return 0;
     if (!is_castle_fall_cutscene_running() && !this->is_state(st_ending_fly) && !IsVsMode() &&
         SaveImage::has_player_lost_cap())
@@ -1971,7 +2139,7 @@ void daPly_c::inc_mega_kill_count() {
     y = m_pos.y;
     v.y = y;
     v.z = m_pos.z;
-    v.y = y + 0x190000;
+    v.y = y + FX32_CONST(400);
     logo = (daObj1UpLogo_c *)spawn(da_ply_actor_obj_1_uplogo, m_mega_kill_count, v, 0, m_area_id, -1);
     if (logo == 0) {
         return;
@@ -1985,9 +2153,9 @@ void daPly_c::end_mega() {
     if (this->m_is_mega == 1) {
         start_scale_anim(3);
         {
-            g_camera->m_flags &= ~0x80;
+            g_camera->m_flags &= ~CAMERA_FLAG_MEGA;
         }
-        this->end_powerup_music(0x31);
+        this->end_powerup_music(NCS_BGM_BIG);
         this->m_water_still_particle = 0;
         this->m_water_move_particle = this->m_water_still_particle;
         this->m_particle1 = 0;
@@ -2001,10 +2169,10 @@ void daPly_c::end_metal() {
         return;
     m_is_metal = 0;
     unsigned int v = this->param1;
-    int id = this->get_body_model_id(v & 0xff, 0);
+    int id = this->get_body_model_id(v & PLAYER_PARAM_CHAR_MASK, 0);
     SharedFileRef *t = g_player_anim_files[m_char_file_base + v];
     m_models.m_body_models[id]->copy_state_from(*m_models.m_body_models[4], (char *)t->file_ptr, 0);
-    end_powerup_music(0x34);
+    end_powerup_music(NCS_BGM_METAL);
 }
 
 void daPly_c::init_metal_wario() {
@@ -2026,12 +2194,12 @@ void daPly_c::init_metal_wario() {
     m_is_metal = 1;
 
     v = param1;
-    id = this->get_body_model_id(v & 0xff, 0);
+    id = this->get_body_model_id(v & PLAYER_PARAM_CHAR_MASK, 0);
     m_models.m_body_models[id]->copy_state_from(*m_models.m_body_models[v],
                                   (char *)g_player_anim_files[m_char_file_base + v]->file_ptr, 0);
 
     m_powerup_timer = 600;
-    start_powerup_music(0x34);
+    start_powerup_music(NCS_BGM_METAL);
     start_event(4);
 }
 
@@ -2043,7 +2211,7 @@ void daPly_c::end_vanish() {
     m_models.m_tex_seq_player[0].curr_frame = 0;
     m_models.m_tex_seq_player[1].curr_frame = 0;
     m_is_vanish = 0;
-    end_powerup_music(0x33);
+    end_powerup_music(NCS_BGM_MUTEKI);
 }
 
 /* Starts the vanish cap: sets the flag, arms m_powerup_timer to 0x258 (the same 600
@@ -2056,7 +2224,7 @@ void daPly_c::init_vanish_luigi() {
     end_all_powerups();
     m_is_vanish = 1;
     m_powerup_timer = 600;
-    start_powerup_music(0x33);
+    start_powerup_music(NCS_BGM_MUTEKI);
     start_event(3);
 }
 
@@ -2068,8 +2236,8 @@ void daPly_c::init_mega() {
         Coop_MegaStart(this); /* sm64ds-coop: set_no_control_state(0xd, -1, 0) and sound_play_bank2_2_d(0x2e), the sound ours only */
     m_is_mega = 1;
     m_mega_timer = 600;
-    g_camera->m_flags |= 0x80;
-    start_powerup_music(0x31);
+    g_camera->m_flags |= CAMERA_FLAG_MEGA;
+    start_powerup_music(NCS_BGM_BIG);
 }
 
 /* Applies the character picked on the star-select screen: g_star_select_picked_character is written when a cap is
@@ -2087,9 +2255,9 @@ void daPly_c::apply_pending_hat_character() {
             return;
         if (r5 == param1)
             return;
-        set_new_hat_character(r5 & 0xff, 0, 0);
+        set_new_hat_character(r5 & PLAYER_PARAM_CHAR_MASK, 0, 0);
         set_no_control_state(PLAYER_NOCTRL_CHANGE_CAP, -1, 0);
-        dActor_c::spawn(da_ply_actor_obj_mario_cap, (r5 << 8) | 0xa, m_pos, 0, m_area_id, -1);
+        dActor_c::spawn(da_ply_actor_obj_mario_cap, (r5 << 8) | MARIO_CAP_KIND_CHANGE, m_pos, 0, m_area_id, -1);
         g_star_select_picked_character = -1;
     }
 }
@@ -2102,7 +2270,7 @@ void daPly_c::set_new_hat_character(unsigned int p1, unsigned int p2, bool p3) {
   m_hat_character = (unsigned char)p1;
   m_cap_flags = 1;
   if (p1 != m_character) {
-    this->m_cap_flags |= 0x8000;
+    this->m_cap_flags |= CAP_FLAG_OTHER_CHAR;
   }
   release_held_and_mouth_objs(p2);
   end_all_powerups();
@@ -2133,16 +2301,16 @@ void daPly_c::set_real_character(unsigned int chr_) {
     g_save_block.file.m_character = (u8)param1;
     dExtFrameCtrl_c::load_file(*g_player_anim_files[m_char_file_base + (param1 & 3)]);
     play_character_sound();
-    this->heal(0x880);
+    this->heal(PLAYER_HEALTH_FULL);
     m_cap_flags = 0;
 
     m1 = this->get_body_model_id(chr, 0);
-    m2 = this->get_body_model_id(param1 & 0xff, 0);
+    m2 = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     m_models.m_body_models[m1]->copy_state_from(*m_models.m_body_models[m2],
                                   (char *)g_player_anim_files[m_char_file_base + chr]->file_ptr, 0);
     m1 = this->get_body_model_id(chr, 0);
-    m_models.m_body_models[m1]->set_other_anim((BCAFile *)g_player_anim_files[chr + 0xc4]->file_ptr, 0,
-                                           0x1000, 0);
+    m_models.m_body_models[m1]->set_other_anim((BCAFile *)g_player_anim_files[chr + (PLAYER_ANIM_CARRY_POSE * PLAYER_ANIM_FILES_PER_ANIM)]->file_ptr, 0,
+                                           FX32_ONE, 0);
 }
 
 void daPly_c::turn_off_toon_shading(unsigned int j) {
@@ -2170,7 +2338,7 @@ void daPly_c::update_character_change() {
     cap_flags = m_cap_flags;
     flicker_period = 3;
     timer_row = 0;
-    if (cap_flags & 0x8000) {
+    if (cap_flags & CAP_FLAG_OTHER_CHAR) {
         flicker_period = 2;
         timer_row = 5;
     }
@@ -2194,8 +2362,8 @@ void daPly_c::update_character_change() {
     }
     case 2:
         m_cap_palette_blend += 0x199;
-        if ((u32)m_cap_palette_blend >= 0x1000) {
-            m_cap_palette_blend = 0x1000;
+        if ((u32)m_cap_palette_blend >= FX32_CONST(1)) {
+            m_cap_palette_blend = FX32_CONST(1);
         }
         if (m_cap_timer == 0) {
             m_cap_flags++;
@@ -2243,7 +2411,7 @@ void daPly_c::update_character_change() {
                     *m_models.m_body_models[this->get_body_model_id(m_prev_character, 0)],
                     (char *)g_player_anim_files[m_char_file_base + m_hat_character]->file_ptr, 0);
             }
-            m_loaded_resource_flags |= 0x40;
+            m_loaded_resource_flags |= PLAYER_RES_OTHER_CHAR_ANIMS;
         }
         this->param1 = m_prev_character;
         break;
@@ -2285,9 +2453,9 @@ void daPly_c::update_character_change() {
             }
             mm = this->param1;
             m_models.m_body_models[this->get_body_model_id((u8)mm, 0)]->set_other_anim(
-                (BCAFile *)g_player_anim_files_part2[mm]->file_ptr, 0, 0x1000, 0);
+                (BCAFile *)g_player_anim_files_part2[mm]->file_ptr, 0, FX32_ONE, 0);
             g_player_anim_files[m_char_file_base + m_prev_character]->release();
-            m_loaded_resource_flags &= ~0x40;
+            m_loaded_resource_flags &= ~PLAYER_RES_OTHER_CHAR_ANIMS;
             release_held_and_mouth_objs(0);
         } else {
             u8 a, b;
@@ -2316,7 +2484,7 @@ void daPly_c::update_character_change() {
         break;
     case 6: {
         int divv = s_character_change_times[timer_row + 4];
-        m_cap_palette_blend -= 0x1000 / divv;
+        m_cap_palette_blend -= FX32_CONST(1) / divv;
         if ((s16)m_cap_palette_blend < 0) {
             m_cap_palette_blend = 0;
         }
@@ -2356,12 +2524,12 @@ int daPly_c::is_collecting_cap() {
 void daPly_c::start_cap_change() {
     m_cap_flags = 5;
     m_cap_timer = 47;
-    m_cap_palette_blend = 0x1000;
+    m_cap_palette_blend = FX32_CONST(1);
     this->m_prev_character = this->m_character;
     this->m_hat_character = this->m_prev_character;
     unsigned int id = get_body_model_id(this->m_character, 0);
     m_models.m_body_models[id]->set_polygon_mode(2);
-    unsigned int id2 = get_head_model_id(param1 & 0xff, 0);
+    unsigned int id2 = get_head_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     m_models.m_head_models[id2]->set_polygon_mode(2);
 }
 
@@ -2373,11 +2541,11 @@ int daPly_c::count_mash_inputs() {
   unsigned short f = g_controller_inputs[idx].pressed;
   if (f & 1) count++;
   if (f & 2) count++;
-  if (f & 0x400) count++;
-  if (f & 0x800) count++;
-  if (g_pad_data[idx].pressed & 0xf0)
+  if (f & PLAYER_INPUT_CROUCH) count++;
+  if (f & PLAYER_INPUT_DASH) count++;
+  if (g_pad_data[idx].pressed & PAD_PLUS_KEY_MASK)
       count++;
-  if (angle_delta(m_prev_desired_angle_y, m_desired_angle_y) >= 0x4000) count += 8;
+  if (angle_delta(m_prev_desired_angle_y, m_desired_angle_y) >= DEG(90)) count += 8;
   return count;
 }
 
@@ -2441,14 +2609,14 @@ int daPly_c::get_head_model_id(int v, int arg2) {
 }
 
 int daPly_c::finished_anim() {
-    unsigned int model_id = get_body_model_id(param1 & 0xff, 0);
+    unsigned int model_id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     // get_body_model_id can return 4; the shared array currently declares four slots.
     dExtAnmModel_c *model = m_models.m_body_models[model_id];
     return model->finished() != 0;
 }
 
 void daPly_c::advance_anims() {
-    unsigned int model_id = get_body_model_id(param1 & 0xff, 0);
+    unsigned int model_id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     dExtAnmModel_c *model = m_models.m_body_models[model_id];
     model->advance();
 
@@ -2463,7 +2631,7 @@ int daPly_c::is_anim(unsigned int a) {
   int ip = param1;
   SharedFileRef *p = g_player_anim_files[ip + a * 4];
   BCAFile *v = (BCAFile *)p->file_ptr;
-  unsigned int id = this->get_body_model_id(ip&0xff, 0);
+  unsigned int id = this->get_body_model_id(ip&PLAYER_PARAM_CHAR_MASK, 0);
   dExtAnmModel_c *model = m_models.m_body_models[id];
   /* Kept (#821 r93): the ROM materializes the compare twice. `return model->file == v;`
      and if/return forms are 0x54 of 0x60; a file-local int predicate on the compare,
@@ -2482,8 +2650,8 @@ void daPly_c::set_anim(u32 animId, int flags, fx32 speed, u16 start_frame) {
     dExtAnmModel_c *body;
 
     if (IsVsMode()) {
-        if ((int)animId < 0x11 || (int)animId >= 0x72) {
-            m_state_flags |= 0x80;
+        if ((int)animId < PLAYER_ANIM_VS_FIRST || (int)animId >= PLAYER_ANIM_VS_END) {
+            m_state_flags |= PLAYER_SF_ANIM_CHANGED;
             return;
         }
     }
@@ -2493,7 +2661,7 @@ void daPly_c::set_anim(u32 animId, int flags, fx32 speed, u16 start_frame) {
         g_player_anim_files[m_char_file_base + (param1 & 3)]->release();
         dExtFrameCtrl_c::load_file(*g_player_anim_files[file_base + (param1 & 3)]);
 
-        body = m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+        body = m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         body->file = 0;
 
         if ((m_cap_flags & 7) == 4) {
@@ -2504,7 +2672,7 @@ void daPly_c::set_anim(u32 animId, int flags, fx32 speed, u16 start_frame) {
             g_player_anim_files[m_char_file_base + cap_char]->release();
             cap_file = g_player_anim_files[file_base + cap_char];
             dExtFrameCtrl_c::load_file(*cap_file);
-            m_models.m_body_models[get_body_model_id(cap_char & 0xff, 0)]->set_anim(
+            m_models.m_body_models[get_body_model_id(cap_char & PLAYER_PARAM_CHAR_MASK, 0)]->set_anim(
                 (BCAFile *)cap_file->file_ptr, flags, speed, start_frame);
             m_cap_timer++;
         }
@@ -2512,7 +2680,7 @@ void daPly_c::set_anim(u32 animId, int flags, fx32 speed, u16 start_frame) {
 
     character = param1;
     tex_idx = animId * 4;
-    m_models.m_body_models[get_body_model_id(character & 0xff, 0)]->set_anim(
+    m_models.m_body_models[get_body_model_id(character & PLAYER_PARAM_CHAR_MASK, 0)]->set_anim(
         (BCAFile *)g_player_anim_files[(character & 3) + animId * 4]->file_ptr, flags, speed,
         start_frame);
 
@@ -2524,7 +2692,7 @@ void daPly_c::set_anim(u32 animId, int flags, fx32 speed, u16 start_frame) {
     if ((tex_idx >> 2) == 1)
         tex_flags = PLAYER_ANIM_FLAG_ONCE;
     m_models.m_tex_seq_body[character].set_file(*(BTPFile *)g_player_tex_seq_files[tex_idx]->file_ptr,
-                                           tex_flags, 0x1000, 0);
+                                           tex_flags, FX32_ONE, 0);
 
     m_char_file_base = file_base;
 }
@@ -2543,7 +2711,7 @@ void daPly_c::update_yoshi_trail() {
     vel = this->m_horz_speed;
     ang = this->m_angle.y;
     {
-        int idx = (unsigned short)(short)(ang + 0x8000) >> 4;
+        int idx = (unsigned short)(short)(ang + DEG(180)) >> 4;
         s = FX_SinCosTable_[idx * 2];
         cs = FX_SinCosTable_[idx * 2 + 1];
     }
@@ -2553,18 +2721,18 @@ void daPly_c::update_yoshi_trail() {
     v.x = s * 0x78 + v.x;
     v.z = cs * 0x78 + v.z;
     r6 = vel >> 5;
-    if (r6 > 0x1000) r6 = 0x1000;
+    if (r6 > FX32_CONST(1)) r6 = FX32_CONST(1);
     if (r6 < 0) r6 = 0;
     {
         unsigned char f6de = m_is_airborne;
-        int ip = (r6 + 0x1000) >> 8;
+        int ip = (r6 + FX32_CONST(1)) >> 8;
         flags = ip & 0xff;
         if (f6de != 0)
-            flags = (flags | 0x80) & 0xff;
+            flags = (flags | YOSHI_TRAIL_FLAG_AIRBORNE) & 0xff;
         if (vel != 0)
-            flags = (flags | 0x40) & 0xff;
+            flags = (flags | YOSHI_TRAIL_FLAG_MOVING) & 0xff;
         dst[0] = v.x;
-        dst[1] = v.y + 0xc000;
+        dst[1] = v.y + FX32_CONST(12);
         dst[2] = v.z;
         *m_trail_flags = (unsigned char)flags;
     }
@@ -2604,7 +2772,7 @@ void daPly_c::set_vert_speed_by_char_factor(fx32 speed) {
 }
 
 fx32 daPly_c::scale_by_char_factor(fx32 a) {
-    int idx = param1 & 0xff;
+    int idx = param1 & PLAYER_PARAM_CHAR_MASK;
     fx32 t = s_character_speed_factors[idx];
     return FX_MUL(a, t);
 }
@@ -2649,7 +2817,7 @@ int daPly_c::loop_endless_stairs() {
     extern dCamera_c *g_camera;
     FxVec3 pos;
     FxVec3 off;
-    if (count_stars() < 0x50 || param1 != PLAYER_CHAR_MARIO) {
+    if (count_stars() < ENDLESS_STAIRS_STAR_COUNT || param1 != PLAYER_CHAR_MARIO) {
         VEC_Add(&m_pos, &s_endless_stairs_offset, &m_pos);
         off.x = s_endless_stairs_offset.x;
         off.y = s_endless_stairs_offset.y;
@@ -2660,7 +2828,7 @@ int daPly_c::loop_endless_stairs() {
             int py = this->m_pos.y;
             int pz = this->m_pos.z;
             pos.x = this->m_pos.x;
-            pos.y = py + 0xa0000;
+            pos.y = py + FX32_CONST(160);
             pos.z = pz;
         }
         rg.set_obj_and_pos(pos, this);
@@ -2698,11 +2866,11 @@ int daPly_c::get_slope_decel(int decel_coef) {
         break;
     default:
     case 0:
-        factor = 0x1000;
+        factor = FX32_CONST(1);
         break;
     case 1:
     case 2:
-        factor = 0x1000;
+        factor = FX32_CONST(1);
         break;
     }
     return FX_MUL(decel_coef, factor);
@@ -2724,22 +2892,22 @@ void daPly_c::spawn_mega_footstep() {
 
     flag = 0;
     if (this->is_anim(PLAYER_ANIM_SU_WALK) || this->is_anim(PLAYER_ANIM_SU_RUN)) {
-        id = this->get_body_model_id(param1 & 0xff, 0);
-        if (m_models.m_body_models[id]->will_hit_frame(0xe) ||
-            m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(0x1c))
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (m_models.m_body_models[id]->will_hit_frame(PLY_CRAWL_STEP_FRAME_A) ||
+            m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(PLY_CRAWL_STEP_FRAME_B))
             flag = 1;
     }
     if (!flag)
         return;
 
-    id = this->get_body_model_id(param1 & 0xff, 0);
-    if (m_models.m_body_models[id]->will_hit_frame(0x1c)) {
-        src.x = 0x40000;
+    id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+    if (m_models.m_body_models[id]->will_hit_frame(PLY_CRAWL_STEP_FRAME_B)) {
+        src.x = FX32_CONST(64);
     } else {
-        src.x = -0x40000;
+        src.x = -FX32_CONST(64);
     }
-    src.y = 0x1b000;
-    src.z = 0x40000;
+    src.y = FX32_CONST(27);
+    src.z = FX32_CONST(64);
 
     vec3_rotate_y_and_translate(&out, &m_pos, this->m_angle.y, &src);
 
@@ -2762,12 +2930,12 @@ void daPly_c::spawn_mega_footstep() {
     if (state != 6) {
         if (state != 8) {
             if (state == 9)
-                target = 0xe6;
+                target = PTCL_MEGA_FOOTSTEP_FLOWER;
         } else {
-            target = 0xe4;
+            target = PTCL_MEGA_FOOTSTEP_SAND;
         }
     } else {
-        target = 0xe5;
+        target = PTCL_MEGA_FOOTSTEP_SNOW;
     }
 
     if (target == -1)
@@ -2780,13 +2948,13 @@ void daPly_c::spawn_mega_footstep() {
 /* Starts PTCL_CURRENT_FLOW 0x2bc behind the player along the flow direction. Called from
  * apply_current_flow and try_enter_wind_carry. */
 void daPly_c::spawn_current_flow_particle(Vector316f v) {
-    FxVec3 pos(m_pos.x - v.x * 0x2bc, m_pos.y - v.y * 0x2bc, m_pos.z - v.z * 0x2bc);
+    FxVec3 pos(m_pos.x - v.x * CURRENT_FLOW_PARTICLE_BACK_OFFSET, m_pos.y - v.y * CURRENT_FLOW_PARTICLE_BACK_OFFSET, m_pos.z - v.z * CURRENT_FLOW_PARTICLE_BACK_OFFSET);
     m_particle1 = Coop_PtclNew(m_particle1, PTCL_CURRENT_FLOW, pos.x, pos.y, pos.z, &v, 0);
 }
 
 void daPly_c::spawn_ground_dust() {
     if (m_is_in_shallow_water) return;
-    if (g_sub_sound_id == 0x2e)
+    if (g_sub_sound_id == NCS_BGM_MUGEN)
         return;
     if (m_is_mega)
         Coop_MegaDustAt(this->m_pos.x, this->m_pos.y, this->m_pos.z);
@@ -2798,7 +2966,7 @@ void daPly_c::play_slide_sound_and_dust() {
     if (this->m_horz_speed == 0) return;
     if (m_is_airborne != 0) return;
     if (m_is_in_shallow_water != 0) return;
-    if (g_sub_sound_id == 0x2e)
+    if (g_sub_sound_id == NCS_BGM_MUGEN)
         return;
 
     if (m_is_mega != 0)
@@ -2806,7 +2974,7 @@ void daPly_c::play_slide_sound_and_dust() {
     else
         { Coop_DustAt(this->m_pos.x, this->m_pos.y, this->m_pos.z); }
 
-    m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + 0xe2,
+    m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                         &m_cam_space_pos, this->m_horz_speed, 0);
 }
 
@@ -2815,7 +2983,7 @@ void daPly_c::play_slide_sound_and_dust() {
  * st_punch_kick_main. */
 void daPly_c::spawn_mega_landing_puff() {
     FxVec3 v;
-    if (g_sub_sound_id == 0x2e)
+    if (g_sub_sound_id == NCS_BGM_MUGEN)
         return;
     if (m_is_mega == 0) {
         spawn_ground_puff_here(0);
@@ -2825,10 +2993,10 @@ void daPly_c::spawn_mega_landing_puff() {
     v.y = this->m_pos.y;
     v.z = this->m_pos.z;
     if (m_is_in_shallow_water != 0) {
-        v.y += 0x19000;
+        v.y += FX32_CONST(25);
         Coop_PtclSimple(PTCL_MEGA_GROUND_PUFF_WATER, v.x, v.y, v.z);
     } else {
-        v.y += 0x23000;
+        v.y += FX32_CONST(35);
         Coop_PtclSimple(PTCL_MEGA_GROUND_PUFF, v.x, v.y, v.z);
     }
 }
@@ -2853,8 +3021,8 @@ int daPly_c::apply_current_flow() {
     s32 k;
     s32 scale;
 
-    if (m_surface_type != 0xb) return 0;
-    if (m_floor_path_id != 0xff) {
+    if (m_surface_type != SURFACE_TYPE_CURRENT) return 0;
+    if (m_floor_path_id != CLPS_NO_PATH) {
         PathRef path;
         Vector316f dir;
         FxVec3 nodes[2];
@@ -2881,7 +3049,7 @@ int daPly_c::apply_current_flow() {
                 this->is_state(st_crawl) || this->is_state(st_crouch) ||
                 this->is_state(st_hold_light) || this->is_state(st_camera_zoom)) {
                 if (m_horz_speed <= 0) {
-                    k = 0x8000;
+                    k = FX32_CONST(8);
                 } else {
                     scale = s_current_flow_scales[idx];
                     k = FX_MUL(scale, m_horz_speed);
@@ -2892,9 +3060,9 @@ int daPly_c::apply_current_flow() {
         } else {
             if (this->is_state(st_fall) || this->is_state(st_cannon)) return 1;
             vel.x = FX_MUL(m_horz_speed, SIN(m_prev_angle.y));
-            vel.x += FX_MUL(dir.x, 0x2800);
+            vel.x += FX_MUL(dir.x, FX32_CONST(2.5));
             vel.z = FX_MUL(m_horz_speed, COS(m_prev_angle.y));
-            vel.z += FX_MUL(dir.z, 0x2800);
+            vel.z += FX_MUL(dir.z, FX32_CONST(2.5));
             m_prev_angle.y = CoreLib::atan2(vel.x, vel.z);
             m_horz_speed = vec3_horz_len(&vel);
         }
@@ -2933,9 +3101,9 @@ int daPly_c::update_quicksand() {
         return 0;
     }
 
-    inc = 0x400;
+    inc = FX32_CONST(0.25);
     if (this->is_state(daPly_c::s_state_wait) || this->is_state(st_wait_quicksand)) {
-        inc = 0x800;
+        inc = FX32_CONST(0.5);
     }
 
     if (this->is_state(st_land)) {
@@ -2944,20 +3112,20 @@ int daPly_c::update_quicksand() {
         }
     }
 
-    if (m_sink_depth < 0x1100) m_sink_depth = 0x1100;
+    if (m_sink_depth < FX32_CONST(1.0625)) m_sink_depth = FX32_CONST(1.0625);
 
     switch (state) {
     case 6:
         m_sink_depth += inc;
-        if (m_sink_depth >= 0xa000) m_sink_depth = 0xa000;
+        if (m_sink_depth >= FX32_CONST(10)) m_sink_depth = FX32_CONST(10);
         break;
     case 7:
         m_sink_depth += inc;
-        if (m_sink_depth >= 0x3c000) m_sink_depth = 0x3c000;
+        if (m_sink_depth >= FX32_CONST(60)) m_sink_depth = FX32_CONST(60);
         break;
     case 8:
         m_sink_depth += inc;
-        if (m_sink_depth < 0xa0000)
+        if (m_sink_depth < FX32_CONST(160))
             break;
         /* fallthrough */
     case 9:
@@ -2983,10 +3151,10 @@ int daPly_c::apply_floor_path_push(int p1) {
     if (this->m_is_metal != 0 || (this->m_is_no_control != 0 && p1 != 0) || this->is_state(st_shell) || this->is_state(st_debug_fly))
         return 0;
 
-    if (this->m_surface_type == 0xb)
+    if (this->m_surface_type == SURFACE_TYPE_CURRENT)
         return 0;
 
-    if (m_floor_path_id != 0xff) {
+    if (m_floor_path_id != CLPS_NO_PATH) {
         s32 s;
         s32 i_x, i_y;
         s32 w;
@@ -3036,7 +3204,7 @@ extern daPly_c::MachineState st_crawl;
 int daPly_c::get_floor_class() {
 
     int r4 = this->m_floor_class;
-    if (this->is_state(st_crawl) && this->m_floor_normal.y > 0x800) {
+    if (this->is_state(st_crawl) && this->m_floor_normal.y > FX32_CONST(0.5)) {
         if (r4 == 0)
             r4 = 2;
     }
@@ -3051,7 +3219,7 @@ void daPly_c::begin_sliding(u32 arg) {
 
     butt_slide = 0;
     if (arg == 3) {
-        if (angle_delta(this->m_floor_angle, this->m_angle.y) < 0x4000)
+        if (angle_delta(this->m_floor_angle, this->m_angle.y) < DEG(90))
             butt_slide = 1;
     } else {
         if (arg & 1)
@@ -3062,7 +3230,7 @@ void daPly_c::begin_sliding(u32 arg) {
         this->change_state(st_butt_slide);
     } else {
         this->change_state(st_stomach_slide);
-        this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
 }
 
@@ -3080,7 +3248,7 @@ int daPly_c::should_begin_sliding() {
 }
 
 int daPly_c::is_facing_downhill() {
-    return angle_delta(m_floor_angle, this->m_angle.y) <= 0x4000;
+    return angle_delta(m_floor_angle, this->m_angle.y) <= DEG(90);
 }
 
 int daPly_c::apply_slope_accel() {
@@ -3131,15 +3299,15 @@ int daPly_c::apply_slope_accel() {
         break;
     }
 
-    speed = this->m_horz_speed - 0x13000;
-    if (speed < 0x1000)
-        speed = 0x1000;
-    if (speed >= 0x1800)
-        speed = 0x1800;
+    speed = this->m_horz_speed - FX32_CONST(19);
+    if (speed < FX32_CONST(1.0))
+        speed = FX32_CONST(1.0);
+    if (speed >= FX32_CONST(1.5))
+        speed = FX32_CONST(1.5);
 
     accel = FX_MUL(slope_accel, speed);
 
-    if (ang_diff < 0x4000) {
+    if (ang_diff < DEG(90)) {
         int *p = &this->m_horz_speed;
         int v = *p + FX_MUL(accel, horz_len);
         *p = v;
@@ -3160,13 +3328,13 @@ int daPly_c::snap_to_slide_ground() {
         return 1;
     if (m_slide_type != 0) {
         int d = this->m_pos.y - m_ground_y;
-        if (d < 0xb4000 && d >= 0) {
+        if (d < FX32_CONST(180) && d >= 0) {
             this->m_pos.y = m_ground_y;
             return 1;
         }
     } else if (m_is_sliding_on_ground != 0) {
         int d = this->m_pos.y - m_ground_y;
-        if (d < 0x28000) {
+        if (d < FX32_CONST(40)) {
             this->m_pos.y = m_ground_y;
             return 1;
         }
@@ -3198,7 +3366,7 @@ int daPly_c::update_sliding(int arg) {
 
     a = 0;
     b = a;
-    if (g_controller_inputs[g_active_player_slot].mag >= 0x200) {
+    if (g_controller_inputs[g_active_player_slot].mag >= FX32_CONST(0.125)) {
         s16 d = (s16)(this->m_desired_angle_y - this->m_prev_angle.y);
         int j = ((u16)d >> 4) * 2;
         a = FX_SinCosTable_[j + 1];
@@ -3220,14 +3388,14 @@ int daPly_c::update_sliding(int arg) {
         if (g_controller_inputs[g_active_player_slot].touching != 0) {
             int m = (b < 0) ? -b : b;
             s16 s2;
-            if (m < 0x100)
+            if (m < FX32_CONST(0.0625))
                 b = 0;
             s2 = g_controller_inputs[g_active_player_slot].mag;
-            if (s2 < 0x400)
+            if (s2 < FX32_CONST(0.25))
                 m_angle_y_speed = FX_MUL(b, 0x64);
-            else if (s2 < 0x800)
+            else if (s2 < FX32_CONST(0.5))
                 m_angle_y_speed = FX_MUL(b, 0xC8);
-            else if (s2 < 0xC00)
+            else if (s2 < FX32_CONST(0.75))
                 m_angle_y_speed = FX_MUL(b, 0x190);
             else
                 m_angle_y_speed = FX_MUL(b, 0x300);
@@ -3246,7 +3414,7 @@ int daPly_c::update_sliding(int arg) {
         slide.z = FX_MUL(slide.z, len);
     }
 
-    if ((this->m_clsn_flags & 2) != 0 && (u16)(this->m_state_flags & 1) == 0 && this->m_horz_speed <= 0x10000) {
+    if ((this->m_clsn_flags & 2) != 0 && (u16)(this->m_state_flags & 1) == 0 && this->m_horz_speed <= FX32_CONST(16)) {
         int r6b = CoreLib::atan2(slide.x, slide.z);
         dBgCh_Lin ray;
         {
@@ -3257,14 +3425,14 @@ int daPly_c::update_sliding(int arg) {
             int p60 = this->m_pos.y;
             VecFx32 t;
             t.x = p5c;
-            t.y = p60 + 0x32000;
+            t.y = p60 + FX32_CONST(50);
             t.z = p64;
             ray_start.x = t.x;
             ray_start.y = t.y;
             ray_start.z = t.z;
             tx = FX_SinCosTable_[j] * 0x46 + this->m_pos.x;
             tz = FX_SinCosTable_[j + 1] * 0x46 + this->m_pos.z;
-            ty = this->m_pos.y + 0x32000;
+            ty = this->m_pos.y + FX32_CONST(50);
             ray_end.x = tx;
             ray_end.y = ty;
             ray_end.z = tz;
@@ -3286,14 +3454,14 @@ int daPly_c::update_sliding(int arg) {
         ang = CoreLib::atan2(fx, fz);
     }
     this->m_horz_speed = vec3_horz_len(&vel);
-    if (this->m_horz_speed > 0x64000)
-        this->m_horz_speed = 0x64000;
+    if (this->m_horz_speed > FX32_CONST(100))
+        this->m_horz_speed = FX32_CONST(100);
     this->m_prev_angle.y = (s16)(ang + this->m_angle_y_speed);
     {
         s16 cur = this->m_prev_angle.y;
-        if (angle_delta(cur, this->m_angle.y) >= 0x4000)
-            cur = (s16)(this->m_prev_angle.y + 0x8000);
-        approach_angle(&this->m_angle.y, cur, 8, 0x4000, 0x10);
+        if (angle_delta(cur, this->m_angle.y) >= DEG(90))
+            cur = (s16)(this->m_prev_angle.y + DEG(180));
+        approach_angle(&this->m_angle.y, cur, 8, DEG(90), 0x10);
     }
     {
         int s = this->m_horz_speed;
@@ -3319,7 +3487,7 @@ int daPly_c::floor_is_slippery() {
     floorDist = m_ground_y - this->m_pos.y;
     if (floorDist < 0)
         floorDist = -floorDist;
-    if (floorDist >= 0x50000)
+    if (floorDist >= FX32_CONST(80))
         return 0;
     switch (get_floor_class()) {
     case 4: t = 0xfc1; break;
@@ -3344,10 +3512,10 @@ int daPly_c::check_water_entry(int y) {
     int flag = (this->m_is_in_shallow_water != 0);
 
     this->m_is_in_shallow_water = 0;
-    if (y == (int)0x80000000) return 0;
+    if (y == (int)PLY_NO_FLOOR_Y) return 0;
 
     if (this->m_is_underwater != 0) flag = 1;
-    if (y >= this->m_pos.y + 0xa000) {
+    if (y >= this->m_pos.y + FX32_CONST(10)) {
         this->m_is_in_shallow_water = 1;
     }
 
@@ -3362,7 +3530,7 @@ int daPly_c::check_water_entry(int y) {
         }
     }
 
-    if (((y - 0x64000) >> 12) < (this->m_pos.y >> 12))
+    if (((y - FX32_CONST(100)) >> 12) < (this->m_pos.y >> 12))
         return 0;
     if (this->m_speed.y > 0)
         return 0;
@@ -3431,20 +3599,20 @@ int daPly_c::check_ground_events() {
         g_race_timer.stop_timer();
         {
             unsigned long long t = g_race_timer.get_time();
-            if (((t << 6) / 0x1ff6210) > 0x14) {
+            if (((t << 6) / RACE_TIMER_CLOCK_HZ) > RACE_STAR_TIME_LIMIT_SECONDS) {
                 break;
             }
         }
         {
-            FxVec3 pos(m_pos.x, m_pos.y + 0x82000, m_pos.z);
+            FxVec3 pos(m_pos.x, m_pos.y + FX32_CONST(130), m_pos.z);
             spawn(da_ply_actor_star, 0x42, pos, 0, this->m_area_id, -1);
         }
         break;
     }
 
-    if (g_current_sublevel == 0x26) {
-        if ((this->m_pos.y) < (-0x3e8000)) {
-            this->m_pos.y = -0x3e8000;
+    if (g_current_sublevel == SUBLEVEL_KOOPA2_BOSS) {
+        if ((this->m_pos.y) < (-FX32_CONST(1000))) {
+            this->m_pos.y = -FX32_CONST(1000);
             if ((r = this->try_enter_burn_lava_state()) != 0) {
                 return r;
             }
@@ -3456,7 +3624,7 @@ int daPly_c::check_ground_events() {
             if (d < 0) {
                 d = -d;
             }
-            if (d < 0x2000) {
+            if (d < FX32_CONST(2)) {
                 if ((r = this->try_enter_burn_lava_state()) != 0) {
                     return r;
                 }
@@ -3480,33 +3648,33 @@ int daPly_c::check_ground_events() {
 void daPly_c::update_ground_sub_sound() {
     unsigned int a1, a2;
     int fx;
-    if (g_current_sublevel != 0xc && g_current_sublevel != 0x2e)
+    if (g_current_sublevel != SUBLEVEL_TERESA_HOUSE && g_current_sublevel != SUBLEVEL_EX_L_MAP)
         return;
     switch (m_ground_sound_type) {
-    case 0xa:
-        a1 = 0x2d;
-        a2 = 0x28;
-        fx = (g_sub_volume >> 12 > 0x28) ? 0x8b33 : 0xd1e;
+    case GROUND_SOUND_SUBMUSIC_A:
+        a1 = SUBMUSIC_A_MUSIC_VOLUME;
+        a2 = SUBMUSIC_A_SUB_VOLUME;
+        fx = (g_sub_volume >> 12 > SUBMUSIC_A_SUB_VOLUME) ? FX32_CONST(8.7) : FX32_CONST(0.8198);
         m_ground_sub_sound_active = 1;
         break;
-    case 0xb:
+    case GROUND_SOUND_SUBMUSIC_B:
         m_ground_sub_sound_active = 1;
         a1 = 0;
-        a2 = 0x7f;
-        fx = 0x8b33;
+        a2 = SOUND_VOLUME_MAX;
+        fx = FX32_CONST(8.7);
         break;
     default:
-        fx = 0x1451;
-        a1 = 0x7f;
+        fx = FX32_CONST(1.2698);
+        a1 = SOUND_VOLUME_MAX;
         a2 = 0;
         break;
     }
     if (m_ground_sub_sound_active == 0)
         return;
-    if (Coop_GroundSub(0x35, a1, a2, fx, 0) == 0) /* sm64ds-coop: Sound::play_sub, ours only */
+    if (Coop_GroundSub(NCS_BGM_MERRY, a1, a2, fx, 0) == 0) /* sm64ds-coop: Sound::play_sub, ours only */
         return;
-    if (m_ground_sound_type == 0xa) return;
-    if (m_ground_sound_type != 0xb)
+    if (m_ground_sound_type == GROUND_SOUND_SUBMUSIC_A) return;
+    if (m_ground_sound_type != GROUND_SOUND_SUBMUSIC_B)
         m_ground_sub_sound_active = 0;
 }
 
@@ -3517,14 +3685,14 @@ void daPly_c::update_toxic_damage() {
     if (m_is_metal != 0) return;
     {
         int lim = m_toxic_surface_y;
-        if (lim != (int)0x80000000 && this->m_pos.y < lim - 0x64000) {
+        if (lim != (int)PLY_NO_FLOOR_Y && this->m_pos.y < lim - FX32_CONST(100)) {
             if (!is_vulnerable())
                 return;
             if (m_is_airborne != 0)
                 return;
             if (this->get_health() <= 2)
                 m_surface_sound_handle =
-                    Coop_AlarmLong(m_surface_sound_handle, 2, 0x27, m_cam_space_pos, 0); /* sm64ds-coop: Sound::play_long, ours only */
+                    Coop_AlarmLong(m_surface_sound_handle, 2, NCS_SE_SYS_ALARM_LV, m_cam_space_pos, 0); /* sm64ds-coop: Sound::play_long, ours only */
             if (m_damage_tick_timer != 0) {
                 m_damage_tick_timer--;
                 return;
@@ -3538,7 +3706,7 @@ void daPly_c::update_toxic_damage() {
                     return;
             }
             Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_S, m_cam_space_pos);
-            if (take_damage(0x100, 0) != 0 && this->get_health() == 0)
+            if (take_damage(PLAYER_HEALTH_UNIT, 0) != 0 && this->get_health() == 0)
                 die(5);
             m_damage_tick_timer = 64;
             return;
@@ -3555,23 +3723,23 @@ void daPly_c::probe_surfaces() {
     FxVec3 pos;
     int saved_y;
 
-    saved_y = 0x80000000;
-    if (is_in_no_control_kind(7) || is_in_no_control_kind(0xa) || is_in_no_control_kind(0xb) || is_in_no_control_kind(0xe))
+    saved_y = PLY_NO_FLOOR_Y;
+    if (is_in_no_control_kind(7) || is_in_no_control_kind(PLAYER_NOCTRL_ENTER_STAR_DOOR) || is_in_no_control_kind(PLAYER_NOCTRL_UNLOCK_KEY_DOOR) || is_in_no_control_kind(PLAYER_NOCTRL_UNLOCK_STAR_DOOR))
         saved_y = m_pos.y;
-    m_probed_ground_y = 0x80000000;
+    m_probed_ground_y = PLY_NO_FLOOR_Y;
     m_ground_y = m_probed_ground_y;
-    m_water_surface_y = 0x80000000;
+    m_water_surface_y = PLY_NO_FLOOR_Y;
     {
-        int t = m_pos.y + 0xa0000;
+        int t = m_pos.y + FX32_CONST(160);
         if (t >= m_toxic_surface_y)
-            m_toxic_surface_y = 0x80000000;
+            m_toxic_surface_y = PLY_NO_FLOOR_Y;
     }
     m_probed_surface_type = 0;
     m_surface_type = m_probed_surface_type;
     m_floor_class = 0;
     {
         int z = m_pos.z;
-        int y = m_pos.y + 0xa0000;
+        int y = m_pos.y + FX32_CONST(160);
         int x = m_pos.x;
         pos.x = x;
         pos.y = y;
@@ -3588,7 +3756,7 @@ void daPly_c::probe_surfaces() {
         m_probed_surface_type = m_surface_type;
     }
 
-    pos.y = m_pos.y + 0x12c000;
+    pos.y = m_pos.y + FX32_CONST(300);
     rg.start_detecting_water();
     rg.start_detecting_toxic();
     rg.stop_detecting_ordinary();
@@ -3607,7 +3775,7 @@ void daPly_c::probe_surfaces() {
     m_state_flags &= ~0x10;
     update_toxic_damage();
 
-    if (saved_y != (int)0x80000000)
+    if (saved_y != (int)PLY_NO_FLOOR_Y)
         m_ground_y = saved_y;
 }
 
@@ -3644,7 +3812,7 @@ int daPly_c::get_slope_angle(int angle) {
     dBgCh_Gnd rg;
     {
         int z = m_pos.z + oy;
-        int y = m_pos.y + 0x64000;
+        int y = m_pos.y + FX32_CONST(100);
         int x = m_pos.x + ox;
         v1.x = x;
         v1.y = y;
@@ -3655,7 +3823,7 @@ int daPly_c::get_slope_angle(int angle) {
     {
         int z = m_pos.z - oy;
         int x = m_pos.x - ox;
-        int y = m_pos.y + 0x64000;
+        int y = m_pos.y + FX32_CONST(100);
         v2.x = x;
         v2.y = y;
         v2.z = z;
@@ -3663,7 +3831,7 @@ int daPly_c::get_slope_angle(int angle) {
     rg.set_obj_and_pos(v2, this);
     if (rg.detect_clsn()) y2 = rg.clsn_y;
     {
-        int r = CoreLib::atan2(y1 - y2, 0xa000);
+        int r = CoreLib::atan2(y1 - y2, DEG(225));
         return r;
     }
 }
@@ -3686,11 +3854,11 @@ void daPly_c::tilt_to_floor(int p1) {
         v.y = sinv;
         v.z = nz;
         m_angle.x = get_pitch_along_heading(&v, m_angle.y);
-        m_angle.z = get_pitch_along_heading(&v, (short)(m_angle.y - 0x4000));
+        m_angle.z = get_pitch_along_heading(&v, (short)(m_angle.y - DEG(90)));
     }
     if (p1 == 0) return;
     {
-        int r0v = scale_by_char_factor(0x28000);
+        int r0v = scale_by_char_factor(FX32_CONST(40));
         int divr = (m_horz_speed << 12) / r0v;
         m_angle.x = (short)FX_MUL(m_angle.x, divr);
         m_angle.z = (short)FX_MUL(m_angle.z, divr);
@@ -3737,10 +3905,10 @@ int daPly_c::try_enter_on_wall(int ang) {
     if (this->is_wall_ahead(0x50, 0x32) == 0)
         return 0;
 
-    a = (int)(a + 0x8000);
+    a = (int)(a + DEG(180));
     d = angle_delta(this->m_desired_angle_y, (s16)a);
-    if (d < 0x4000) {
-        if (d < 0x1555) {
+    if (d < DEG(90)) {
+        if (d < DEG(30)) {
             if (this->is_state(st_on_wall)) {
                 if (this->m_state_step == 2) return 0;
             }
@@ -3770,23 +3938,23 @@ int daPly_c::try_enter_wall_slide(int arg) {
     int a;
     int p;
 
-    if ((u16)(this->m_state_flags & 0x200) || !this->m_is_airborne || (this)->is_hanging_from_ceiling() ||
+    if ((u16)(this->m_state_flags & PLAYER_SF_NO_WALL_SLIDE) || !this->m_is_airborne || (this)->is_hanging_from_ceiling() ||
         this->m_is_mega || is_flying() || this->m_eating_player || this->m_is_underwater)
         return 0;
 
-    if (angle_delta(arg, this->m_prev_angle.y) < 0x6000)
+    if (angle_delta(arg, this->m_prev_angle.y) < DEG(135))
         return 0;
 
     if (this->is_state(st_water_jump) || m_is_taking_damage || this->m_is_no_control)
         return 0;
 
-    if (this->m_horz_speed < 0x3000)
+    if (this->m_horz_speed < FX32_CONST(3))
         return 0;
 
     if (this->m_speed.y > 0)
         return 0;
 
-    a = arg + 0x8000;
+    a = arg + DEG(180);
     p = this->m_prev_angle.y;
     this->m_angle_y_speed = (s16)(p - (s16)(p - a) * 2);
     this->m_angle.y = (s16)a;
@@ -3797,7 +3965,7 @@ int daPly_c::try_enter_wall_slide(int arg) {
             this->change_state(st_wall_slide);
     } else {
         if (this->is_wall_ahead(0x64, 0x96)) {
-            this->m_horz_speed = -0x12000;
+            this->m_horz_speed = -FX32_CONST(18);
             this->change_state(st_fall);
         } else {
             this->m_horz_speed = 0;
@@ -3810,10 +3978,10 @@ extern "C" {
 /* Bounces the move angle off the wall (mirrored about the wall angle) and keeps 7/8 of the
  * speed, at least 4.0. */
 int player_reflect_off_wall(daPly_c *p, int x) {
-    p->m_prev_angle.y = (short)((x << 1) - p->m_prev_angle.y + 0x8000);
-    p->m_horz_speed = FX_MUL(p->m_horz_speed, 0xe00);
+    p->m_prev_angle.y = (short)((x << 1) - p->m_prev_angle.y + DEG(180));
+    p->m_horz_speed = FX_MUL(p->m_horz_speed, FX32_CONST(0.875));
     if (p->m_horz_speed < 0x4000)
-        p->m_horz_speed = 0x4000;
+        p->m_horz_speed = FX32_CONST(4);
     return 1;
 }
 }
@@ -3835,16 +4003,16 @@ void daPly_c::start_wall_bonk(int dmg) {
         m_state_step += 2;
     }
     m_angle.y = (short)(dmg * 2 - m_angle.y);
-    m_prev_angle.y = (short)(m_angle.y + 0x8000);
-    m_horz_speed = 0xa000;
+    m_prev_angle.y = (short)(m_angle.y + DEG(180));
+    m_horz_speed = FX32_CONST(10);
     m_state_step |= 0x20;
     m_hurt_damage = 0;
     this->change_state(st_hurt);
 
     offset.x = 0;
-    offset.y = 0x32000;
-    offset.z = 0x28000;
-    vec3_rotate_y_and_translate(&out, &m_pos, (short)(dmg + 0x8000), &offset);
+    offset.y = FX32_CONST(50);
+    offset.z = FX32_CONST(40);
+    vec3_rotate_y_and_translate(&out, &m_pos, (short)(dmg + DEG(180)), &offset);
 
     {
         int idx = ((unsigned short)dmg >> 4);
@@ -3870,7 +4038,7 @@ int daPly_c::try_wall_bonk(int arg) {
     if (this->is_state(st_dive) || this->is_state(st_stomach_slide) ||
         this->is_state(st_butt_slide) || this->is_state(st_long_jump) ||
         this->is_being_shot_out_of_cannon() || this->is_state(st_fly)) {
-        if (this->m_horz_speed <= 0x10000)
+        if (this->m_horz_speed <= FX32_CONST(16))
             return 0;
 
         if (this->is_being_shot_out_of_cannon())
@@ -3894,7 +4062,7 @@ int daPly_c::check_wall_hit() {
     if (m_climb_clsn || m_is_taking_damage)
         return 0;
     ang = CoreLib::atan2(this->m_wall_normal.x, this->m_wall_normal.z);
-    if (angle_delta(ang, this->m_prev_angle.y) < 0x6000)
+    if (angle_delta(ang, this->m_prev_angle.y) < DEG(135))
         return 0;
     if (this->try_wall_bonk(ang))
         return 1;
@@ -3938,7 +4106,7 @@ int daPly_c::snap_to_ground() {
 
     f70f = m_snap_to_floor;
 
-    if (m_ground_y == (s32)0x80000000) {
+    if (m_ground_y == (s32)PLY_NO_FLOOR_Y) {
         if (f70f == 0)
             return 0;
 
@@ -3949,11 +4117,11 @@ int daPly_c::snap_to_ground() {
         VEC_Add(&m_pre_clsn_pos, &half_step, &m_pos);
         probe_surfaces();
 
-        if (m_ground_y == (s32)0x80000000)
+        if (m_ground_y == (s32)PLY_NO_FLOOR_Y)
             return 0;
     }
 
-    if (m_water_surface_y != (s32)0x80000000)
+    if (m_water_surface_y != (s32)PLY_NO_FLOOR_Y)
         return 0;
 
     if (this->is_state(st_walk) || this->is_state(st_turn_around) || this->is_state(st_shell) || (this->is_state(st_hold_light) && (this->is_anim(PLAYER_ANIM_CARRY_WAIT) | this->is_anim(PLAYER_ANIM_N_CARRY_WAIT)) == 0) || this->is_state(st_crouch) || this->is_state(st_crawl) || this->is_state(st_burn_fire))
@@ -3963,14 +4131,14 @@ int daPly_c::snap_to_ground() {
             p60 = this->m_pos.y;
             d = p60 - p644;
             if (d < 0) d = -d;
-            if (d < 0xc8000) {
+            if (d < FX32_CONST(200)) {
                 this->m_pos.y = p644;
                 m_snap_to_floor = 1;
                 return 1;
             }
 
             if (f70f == 0) {
-                idx = (u16)(s16)(this->m_prev_angle.y + 0x8000) >> 4;
+                idx = (u16)(s16)(this->m_prev_angle.y + DEG(180)) >> 4;
                 zz = FX_SinCosTable_[idx * 2 + 1] * 0x50 + this->m_pos.z;
                 xx = FX_SinCosTable_[idx * 2] * 0x50 + this->m_pos.x;
                 pos.x = xx;
@@ -3984,7 +4152,7 @@ int daPly_c::snap_to_ground() {
         if (f70f == 1) {
             d = this->m_pos.y - m_ground_y;
             if (d < 0) d = -d;
-            if (d < 0xc8000)
+            if (d < FX32_CONST(200))
                 this->m_pos.y = m_ground_y;
         }
     }
@@ -4042,7 +4210,7 @@ void daPly_c::update_mesh_collision(int arg1) {
     if (m_is_mega)
         ((TerrainContactEvent *)&m_mesh_clsn)->notify_hit_by_mega_char(this);
 
-    if (m_speed.y > 0x1e000)
+    if (m_speed.y > FX32_CONST(30))
         m_mesh_clsn.clear_ground_flag();
 
     if (m_mesh_clsn.is_on_ground())
@@ -4071,7 +4239,7 @@ void daPly_c::update_mesh_collision(int arg1) {
             fr->surface.copy_normal_to(v);
             if (v.y != 0) {
                 int t = FX_Div(FX_MUL(v.x, m_speed.x) + FX_MUL(v.z, m_speed.z), v.y);
-                t = -(t + 0x8000);
+                t = -(t + DEG(180));
                 if (t < 0)
                     m_speed.y = t;
             }
@@ -4084,7 +4252,7 @@ void daPly_c::update_mesh_collision(int arg1) {
         m_is_airborne = 1;
         m_land_sound_played = 0;
         if (d_bg_ch_actr_is_on_ceiling(&m_mesh_clsn) && m_speed.y > 0)
-            m_speed.y = -0x1000;
+            m_speed.y = -FX32_ONE;
         check_ceiling_hit();
     }
 
@@ -4120,17 +4288,17 @@ void daPly_c::arm_quicksand_run_timer() {
         return;
     if (this->m_is_mega != 0) return;
     unsigned char flags = m_quicksand_run_flags;
-    if ((flags & 1) && !(flags & 0x80)) {
-        if (this->m_horz_speed >= scale_by_char_factor(0x28000)) {
+    if ((flags & 1) && !(flags & QUICKSAND_RUN_LATCHED)) {
+        if (this->m_horz_speed >= scale_by_char_factor(FX32_CONST(40))) {
             if (this->is_state(st_walk)) {
                 m_quicksand_run_timer = 30;
             } else if (this->is_state(st_fall) && this->m_speed.y < 0 &&
-                       (this->m_peak_y - this->m_pos.y) < 0x64000) {
+                       (this->m_peak_y - this->m_pos.y) < FX32_CONST(100)) {
                 m_quicksand_run_timer = 30;
             }
         }
-        m_quicksand_run_flags = 0x80;
-    } else if (flags & 0x80) {
+        m_quicksand_run_flags = QUICKSAND_RUN_LATCHED;
+    } else if (flags & QUICKSAND_RUN_LATCHED) {
         if (m_mesh_clsn.is_on_ground()) {
             int r = m_mesh_clsn.get_floor_result()->surface.clps.get_surface_type();
             if (r >= 6 && r <= 9) return;
@@ -4161,7 +4329,7 @@ void daPly_c::arm_water_run_timer() {
         if (!surface_info_test_flag0_x20((int *)&m_mesh_clsn.get_floor_result()->surface.clps))
             return;
 
-        limit = scale_by_char_factor(0x20000);
+        limit = scale_by_char_factor(FX32_CONST(32));
         if (m_horz_speed >= limit)
             m_water_run_timer = 60;
         else
@@ -4179,7 +4347,7 @@ void daPly_c::arm_water_run_timer() {
 
         m_is_in_shallow_water = 1;
 
-        if (m_water_run_timer == 0 || m_horz_speed < 0x1000) {
+        if (m_water_run_timer == 0 || m_horz_speed < FX32_CONST(1.0)) {
             m_water_run_timer = 0;
             m_pos.y += m_model_offset_y;
             if (m_pos.y < m_ground_y)
@@ -4187,7 +4355,7 @@ void daPly_c::arm_water_run_timer() {
             return;
         }
 
-        int limit2 = scale_by_char_factor(0x28000);
+        int limit2 = scale_by_char_factor(FX32_CONST(40));
 
         if (m_horz_speed < limit2) {
             if (m_water_run_timer >= 30)
@@ -4198,14 +4366,14 @@ void daPly_c::arm_water_run_timer() {
         {
             int t = m_floor_normal.z;
             m_floor_normal.x = t;
-            m_floor_normal.y = 0x1000;
+            m_floor_normal.y = FX32_ONE;
         }
 
         {
             int yy = m_pos.y;
             int zz = m_pos.z;
             int xx = m_pos.x;
-            int yy2 = yy + 0x64000;
+            int yy2 = yy + FX32_CONST(100);
             v.x = xx;
             v.y = yy2;
             v.z = zz;
@@ -4255,7 +4423,7 @@ void daPly_c::update_ground_collision() {
     if (m_floor_class == 5)
         m_slide_type = 1;
     if (snap_to_ground() == 0) {
-        d_bg_ch_actr_set_max_normal_y(&m_mesh_clsn, 0x1000);
+        d_bg_ch_actr_set_max_normal_y(&m_mesh_clsn, FX32_CONST(1));
         update_mesh_collision(0);
     } else {
         d_bg_ch_actr_set_max_normal_y(&m_mesh_clsn, 0);
@@ -4355,9 +4523,9 @@ int daPly_c::anim_spline_poll(int *out) {
     }
 
     m_spline_keyframe_fraction += (row[0].speed << 12) / 1000;
-    if (m_spline_keyframe_fraction >= 0x1000) {
+    if (m_spline_keyframe_fraction >= FX32_CONST(1)) {
         m_spline_keyframe++;
-        m_spline_keyframe_fraction -= 0x1000;
+        m_spline_keyframe_fraction -= FX32_CONST(1);
         switch (m_spline_state) {
         case CURVE_END_2:
             ret = 1;
@@ -4394,7 +4562,7 @@ static inline int FX(int a, int b) {
    caller passes a fx32[4]. */
 void daPly_c::spline_get_weights(fx32 *out) {
     int t = m_spline_keyframe_fraction;
-    int u = 0x1000 - t;
+    int u = FX32_CONST(1) - t;
     int u2 = FX(u, u);
     int u3 = FX(u2, u);
     int t2 = FX(t, t);
@@ -4446,13 +4614,13 @@ void daPly_c::spline_get_weights(fx32 *out) {
 /* Transforms body bone 8 by the offset and starts PTCL_JUMBO_STAR_FLY_A/B there. Called from
  * jumbo_star_cutscene_flying and jumbo_star_cutscene_taking_off. */
 void daPly_c::spawn_jumbo_star_fly_particles(const FxVec3 *offset) {
-    unsigned int id = this->get_body_model_id(param1 & 0xff, 0);
+    unsigned int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     Mat4x3 *bone = &m_models.m_body_models[id]->data.transforms[8];
-    unsigned int id2 = this->get_body_model_id(param1 & 0xff, 0);
+    unsigned int id2 = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     FxVec3 v;
     FxVec3 s;
     MTX_MultVec43(&bone->t, &m_models.m_body_models[id2]->mat4x3, &v);
-    vec3_mul_scalar(&s, &v, 0x8000);
+    vec3_mul_scalar(&s, &v, FX32_CONST(8));
     v = s;
     vec3_rotate_y_and_translate(&v, &v, this->m_angle.y, offset);
     m_particle1 = Coop_PtclNew(m_particle1, PTCL_JUMBO_STAR_FLY_A, v.x, v.y, v.z, 0, 0);
@@ -4467,20 +4635,20 @@ void daPly_c::jumbo_star_cutscene_flying() {
 
     start_offset.x = 0;
     start_offset.y = 0;
-    start_offset.z = 0x60000;
+    start_offset.z = FX32_CONST(96);
     particle_offset.x = 0;
     particle_offset.y = 0;
-    particle_offset.z = 0x60000;
+    particle_offset.z = FX32_CONST(96);
     spawn_jumbo_star_fly_particles(&particle_offset);
     spline_pos.x = 0;
     spline_pos.y = 0;
     spline_pos.z = 0;
     switch (m_state_work) {
     case 0:
-        this->set_anim(PLAYER_ANIM_ED_FLY, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_ED_FLY, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         m_root_motion_mode = 0;
         anim_spline_init();
-        m_model_offset_y = -0x20000;
+        m_model_offset_y = -FX32_CONST(32);
         p = &this->m_state_work;
         *p = *p + 1;
         /* fallthrough */
@@ -4504,7 +4672,7 @@ void daPly_c::jumbo_star_cutscene_flying() {
             return;
         }
         this->m_angle.x = -CoreLib::atan2(delta.y, hlen);
-        approach_linear2(this->m_angle.z, 0x2000, 0x10);
+        approach_linear2(this->m_angle.z, DEG(45), 0x10);
         this->m_angle.y = ang;
         break;
     case 2:
@@ -4520,7 +4688,7 @@ int daPly_c::jumbo_star_cutscene_taking_off() {
 
     if (m_state_work == 0) {
         m_attach_offset_y = 0;
-        id = this->get_body_model_id(param1 & 0xff, 0);
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id]->will_hit_frame(0x5a)) {
             Coop_DustAt(this->m_pos.x, this->m_pos.y, this->m_pos.z);
             Audio::play_char_voice(m_character, 0, m_cam_space_pos);
@@ -4535,20 +4703,20 @@ int daPly_c::jumbo_star_cutscene_taking_off() {
         particle_offset.y = 0;
         particle_offset.z = 0;
         spawn_jumbo_star_fly_particles(&particle_offset);
-        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         r5 = (unsigned int)(anim.curr_frame << 4) >> 0x10;
-        if (r5 == 0x6d || r5 == 0x8d) {
+        if (r5 == JUMBO_STAR_DUST_FRAME_A || r5 == JUMBO_STAR_DUST_FRAME_B) {
             Coop_DustAt(this->m_pos.x, this->m_pos.y, this->m_pos.z);
         }
         switch (r5) {
-        case 0x77:
+        case JUMBO_STAR_VOICE_FRAME_A:
             Audio::play_char_voice(m_character, NCS_SE_VO_JUMP_M0, m_cam_space_pos);
             break;
-        case 0x97:
+        case JUMBO_STAR_VOICE_FRAME_B:
             Audio::play_char_voice(m_character, NCS_SE_VO_JUMP_B0, m_cam_space_pos);
             break;
         }
-        m_attach_offset_y -= 0x21000;
+        m_attach_offset_y -= FX32_CONST(33);
         if (this->finished_anim()) {
             advance_cutscene_step();
             return 1;
@@ -4565,27 +4733,27 @@ void daPly_c::jumbo_star_cutscene_falling() {
   if (m_state_work == 0){
     m_has_wings = 1;
     m_powerup_timer = 1800;
-    this->m_prev_angle.y = -0x8000;
+    this->m_prev_angle.y = -DEG(180);
     this->m_angle.y = this->m_prev_angle.y;
     this->m_pos.z = 0;
     this->m_pos.x = this->m_pos.z;
     this->m_horz_speed = 0;
-    this->m_vert_accel = -0x2000;
+    this->m_vert_accel = -FX32_CONST(2);
     if (m_is_airborne == 0){
-        this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         this->m_state_work += 1;
     }
   } else {
     if (this->finished_anim()){
         CutsceneScript::start_ending_cutscene();
         advance_cutscene_step();
-        this->set_anim(PLAYER_ANIM_ED_FLY_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_ED_FLY_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_root_motion_mode = 3;
         m_skip_ground_update = 1;
         m_is_body_clsn_enabled = 0;
         this->m_speed.y = 0;
         this->m_vert_accel = 0;
-        this->m_pos.y = 0x15e000;
+        this->m_pos.y = FX32_CONST(350);
     }
   }
   advance_anims();
@@ -4630,7 +4798,7 @@ int daPly_c::st_ending_fly_init() {
     m_is_control_disabled = 1;
     m_state_phase = 0;
     m_state_work = m_state_phase;
-    this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     return 1;
 }
 
@@ -4642,7 +4810,7 @@ int daPly_c::st_opening_wake_up_main() {
     switch (m_state_step) {
     case 0:
         if (this->finished_anim()) {
-            this->set_anim(PLAYER_ANIM_Y_OP_SIT_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_Y_OP_SIT_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step += 1;
         }
         break;
@@ -4650,7 +4818,7 @@ int daPly_c::st_opening_wake_up_main() {
         break;
     case 2:
         if (this->finished_anim()) {
-            this->set_anim(PLAYER_ANIM_Y_OP_STAND_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_Y_OP_STAND_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step += 1;
         }
         break;
@@ -4667,14 +4835,14 @@ void daPly_c::start_walk() {
 
 /* The opening Lakitu (daC_Jugem_c) calls it at its frame 50: plays op_wait. */
 int daPly_c::start_opening_wait() {
-    this->set_anim(PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 2;
     return 2;
 }
 
 int daPly_c::st_opening_wake_up_init() {
     m_sleep_stage = 0;
-    this->set_anim(PLAYER_ANIM_OP_GO, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_OP_GO, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
     return 1;
 }
@@ -4697,7 +4865,7 @@ int daPly_c::st_respawn_main() {
         u16 t = m_state_timer;
         if (t != 0) {
             if (t == 1) {
-                m_vert_accel = -0x4000;
+                m_vert_accel = -FX32_CONST(4);
                 if (m_player_no == g_local_player_id) {
                     open_circle_wipe();
                     m_state_wait_timer = 38;
@@ -4705,7 +4873,7 @@ int daPly_c::st_respawn_main() {
             }
         } else {
             if (m_is_airborne == 0) {
-                this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_step += 1;
             }
         }
@@ -4713,7 +4881,7 @@ int daPly_c::st_respawn_main() {
     }
     case 1:
         if (this->finished_anim() != 0) {
-            this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step += 1;
         }
         break;
@@ -4739,7 +4907,7 @@ int daPly_c::st_respawn_init() {
     extern dCamera_c *g_camera;
     disable_interaction();
     m_pos = m_spawn_pos;
-    m_pos.y += 0x3e8000;
+    m_pos.y += FX32_CONST(1000);
     d_bg_ch_actr_set_actor_pos(&m_mesh_clsn, &m_pos);
     m_prev_pos.x = m_pos.x;
     m_prev_pos.y = m_pos.y;
@@ -4751,7 +4919,7 @@ int daPly_c::st_respawn_init() {
     if (m_player_no == g_local_player_id) {
         g_camera->reset_camera();
     }
-    this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
     m_peak_y = m_pos.y;
     m_horz_speed = 0;
@@ -4789,8 +4957,8 @@ int daPly_c::update_event() {
             return 0;
         }
     case 1:
-        m_flags |= 0x800000;
-        g_next_actor_update_mask |= 0x800000;
+        m_flags |= ACTOR_UPDATE_MASK_TALK;
+        g_next_actor_update_mask |= ACTOR_UPDATE_MASK_TALK;
         m_event_wait = 10;
         m_event_step++;
         break;
@@ -4810,27 +4978,27 @@ int daPly_c::update_event() {
             break;
         }
         m_event_step++;
-        m_flags &= ~0x800000;
-        g_next_actor_update_mask &= ~0x800000;
+        m_flags &= ~ACTOR_UPDATE_MASK_TALK;
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
         if (mEventId >= 7) {
             p->m_flags &= ~8;
         }
         p->set_default_state(m_player_no);
         if (mEventId == 6) {
             daSoundObj_c *obj = (daSoundObj_c *)m_attached_actor;
-            if (obj->m_sound_id == 0x2a) {
+            if (obj->m_sound_id == FIRST_CAP_SOUND_ID) {
                 obj->m_counter_limit = 0;
             }
         }
         break;
     case 4:
-        if (p->m_flags & 0x8000) {
+        if (p->m_flags & CAMERA_FLAG_TALK_RESTORE) {
             break;
         }
         mEventId = 0;
         m_event_step = 0;
-        m_flags &= ~0x800000;
-        g_next_actor_update_mask &= ~0x800000;
+        m_flags &= ~ACTOR_UPDATE_MASK_TALK;
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
         break;
     }
 
@@ -4845,34 +5013,34 @@ void daPly_c::start_event(unsigned int idx) {
         return; /* sm64ds-coop: the hint's 'seen' flag is per save, so the consoles would disagree */
     switch (idx) {
     case 1:
-        if (g_save_block.file.flags2 & 0x400)
+        if (g_save_block.file.flags2 & FILE_FLAGS2_WING_CAP_EVENT_DONE)
             return;
-        g_save_block.file.flags2 |= 0x400;
+        g_save_block.file.flags2 |= FILE_FLAGS2_WING_CAP_EVENT_DONE;
         break;
     case 2:
-        if (g_save_block.file.flags2 & 0x800)
+        if (g_save_block.file.flags2 & FILE_FLAGS2_BALLOON_EVENT_DONE)
             return;
-        g_save_block.file.flags2 |= 0x800;
+        g_save_block.file.flags2 |= FILE_FLAGS2_BALLOON_EVENT_DONE;
         break;
     case 3:
-        if (g_save_block.file.flags2 & 0x1000)
+        if (g_save_block.file.flags2 & FILE_FLAGS2_VANISH_EVENT_DONE)
             return;
-        g_save_block.file.flags2 |= 0x1000;
+        g_save_block.file.flags2 |= FILE_FLAGS2_VANISH_EVENT_DONE;
         break;
     case 4:
-        if (g_save_block.file.flags2 & 0x2000)
+        if (g_save_block.file.flags2 & FILE_FLAGS2_METAL_EVENT_DONE)
             return;
-        g_save_block.file.flags2 |= 0x2000;
+        g_save_block.file.flags2 |= FILE_FLAGS2_METAL_EVENT_DONE;
         break;
     case 5:
-        if (g_save_block.file.flags2 & 0x4000)
+        if (g_save_block.file.flags2 & FILE_FLAGS2_FIRE_EVENT_DONE)
             return;
-        g_save_block.file.flags2 |= 0x4000;
+        g_save_block.file.flags2 |= FILE_FLAGS2_FIRE_EVENT_DONE;
         break;
     case 6:
-        if (g_save_block.file.flags2 & 0x10000000)
+        if (g_save_block.file.flags2 & FILE_FLAGS2_FIRST_CAP_EVENT_DONE)
             return;
-        g_save_block.file.flags2 |= 0x10000000;
+        g_save_block.file.flags2 |= FILE_FLAGS2_FIRST_CAP_EVENT_DONE;
         break;
     case 0:
         break;
@@ -4904,15 +5072,15 @@ int daPly_c::try_start_level_entry_event() {
 
     switch (state) {
     case 2:
-        if ((g_save_block.file.flags2 & 0x200) == 0) {
-            g_save_block.file.flags2 |= 0x200;
+        if ((g_save_block.file.flags2 & FILE_FLAGS2_CASTLE_1F_INTRO_DONE) == 0) {
+            g_save_block.file.flags2 |= FILE_FLAGS2_CASTLE_1F_INTRO_DONE;
             /* First entry constructs it: guard, three stores, ~FxVec3() registration. */
-            static FxVec3 s_level_intro_off(0, 0x96000, 0x64000);
+            static FxVec3 s_level_intro_off(0, FX32_CONST(150), FX32_CONST(100));
             vec3_rotate_y_and_translate(&pos, &m_pos, this->m_angle.y, &s_level_intro_off);
-            this->show_message(*this, 0x177, &pos, 2, 2);
-            daDoor_c::start_kuppa_msg_bgm(0x1e);
+            this->show_message(*this, LEVEL_ENTRY_EVENT_MESSAGE, &pos, 2, 2);
+            daDoor_c::start_kuppa_msg_bgm(KUPPA_MSG_BGM_FRAMES);
             daDoor_c::update_kuppa_msg_bgm();
-            play_bank3_sound_at_position(0xb8, &m_cam_space_pos);
+            play_bank3_sound_at_position(NCS_SE_SCT_KPP_MESSAGE_MUTE, &m_cam_space_pos);
             m_play_music_after_talk = 1;
             return 1;
         }
@@ -4936,11 +5104,11 @@ int daPly_c::try_start_level_entry_event() {
     case 35:
         if (g_current_entrance_id == 0) {
             r4val = 11;
-            Coop_SysSe(0x18); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+            Coop_SysSe(NCS_SE_SYS_KUPPA_LAUGH); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
         }
         break;
     case 31:
-        if (g_save_block.file.flags1 & 0x80000000) {
+        if (g_save_block.file.flags1 & FILE_FLAGS1_QUESTION_SWITCH_PRESSED) {
             return 0;
         }
         r4val = 12;
@@ -4951,7 +5119,7 @@ int daPly_c::try_start_level_entry_event() {
         return 0;
     }
 
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     start_event(r4val & 0xff);
     return 0;
 }
@@ -4971,11 +5139,11 @@ int daPly_c::st_talk_cleanup() {
     extern dCamera_c *g_camera;
     dActor_c *p = (dActor_c *)m_talk_actor;
     if (p) {
-        p->m_flags &= ~0x800000;
+        p->m_flags &= ~ACTOR_UPDATE_MASK_TALK;
         m_talk_actor = 0;
     }
-    m_flags &= ~0x800000;
-    g_next_actor_update_mask &= ~0x800000;
+    m_flags &= ~ACTOR_UPDATE_MASK_TALK;
+    g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
     g_camera->m_flags &= ~8;
     if (m_play_music_after_talk) {
         Coop_TalkBgm(this); /* sm64ds-coop: Sound::load_and_set_music_layer1(0x39), ours only */
@@ -4995,13 +5163,13 @@ int daPly_c::turn_toward_state_target() {
     y = this->m_pos.y;
     vec.y = y;
     vec.z = this->m_pos.z;
-    vec.y = y + 0x64000;
+    vec.y = y + FX32_CONST(100);
     m_head_rot[0] = 0;
     m_head_rot[1] = 0;
-    r = approach_linear2(m_angle_y_speed, (short)(-vec3_vert_angle(&m_state_target, &vec)), 0x200);
+    r = approach_linear2(m_angle_y_speed, (short)(-vec3_vert_angle(&m_state_target, &vec)), DEG(2.8125));
     m_head_rot[0] = m_angle_y_speed;
-    a = approach_angle(&this->m_angle.y, (short)(vec3_horz_angle(&m_state_target, &vec) + 0x8000), 4,
-                      0x1000, 0x200);
+    a = approach_angle(&this->m_angle.y, (short)(vec3_horz_angle(&m_state_target, &vec) + DEG(180)), 4,
+                      DEG(22.5), DEG(2.8125));
     m_head_rot_mode = 3;
     if (r != 0 && a == 0)
         return 1;
@@ -5019,9 +5187,9 @@ int daPly_c::st_talk_main() {
     if (m_no_ctrl_kind == 0) {
         dActor_c *p = (dActor_c *)m_talk_actor;
         if (p != 0)
-            p->m_flags |= 0x800000;
-        m_flags |= 0x800000;
-        g_next_actor_update_mask |= 0x800000;
+            p->m_flags |= ACTOR_UPDATE_MASK_TALK;
+        m_flags |= ACTOR_UPDATE_MASK_TALK;
+        g_next_actor_update_mask |= ACTOR_UPDATE_MASK_TALK;
         m_no_ctrl_kind = 1;
     }
 
@@ -5076,7 +5244,7 @@ int daPly_c::st_talk_main() {
         break;
     case PLAYER_TALK_STEP_END:
     case PLAYER_TALK_STEP_END_DELAYED:
-        if (approach_linear2(m_head_rot[0], 0, 0x200) != 0) {
+        if (approach_linear2(m_head_rot[0], 0, DEG(2.8125)) != 0) {
             if (m_state_step != PLAYER_TALK_STEP_END_DELAYED)
                 m_state_step = PLAYER_TALK_STEP_RELEASE;
             else
@@ -5116,7 +5284,7 @@ int daPly_c::st_talk_main() {
 int daPly_c::st_talk_init() {
     m_is_control_disabled = 1;
     disable_interaction();
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_angle_y_speed = 0;
     m_horz_speed = 0;
     m_no_ctrl_kind = 0;
@@ -5177,7 +5345,7 @@ int daPly_c::show_message2(fBase_c &actor_, unsigned int msg, const FxVec3 *pos,
     *(&m_state_arg) |= (e & 3) << 2;
 
     /* First entry constructs it: guard, three stores, ~FxVec3() registration. */
-    static FxVec3 s_talk_off(0, 0x64000, 0x64000);
+    static FxVec3 s_talk_off(0, FX32_CONST(100), FX32_CONST(100));
 
     vec3_rotate_y_and_translate(&m_state_target, &m_pos, m_angle.y, &s_talk_off);
 
@@ -5272,7 +5440,7 @@ int daPly_c::start_talk(fBase_c &actor_, bool b_) {
 
     if (b_ == 0) {
         if (((g_controller_inputs[Coop_InputSlot(this, g_active_player_slot)].pressed) & 3) &&
-            ((is_state(st_walk) && m_horz_speed < 0x8000) ||
+            ((is_state(st_walk) && m_horz_speed < FX32_CONST(8)) ||
              is_state(st_on_wall) || is_state(daPly_c::s_state_wait))) {
             m_state_step = PLAYER_TALK_STEP_TURN;
             change_state(st_talk);
@@ -5281,7 +5449,7 @@ int daPly_c::start_talk(fBase_c &actor_, bool b_) {
         }
     } else {
         if (is_state(st_land) || is_state(st_ground_pound)) {
-            this->m_state_flags |= 0x40;
+            this->m_state_flags |= PLAYER_SF_TALK_PENDING;
             return 0;
         }
 
@@ -5334,7 +5502,7 @@ int daPly_c::st_stuck_in_ground_main() {
     switch (m_state_work) {
     case 0:
         if (this->finished_anim()) {
-            this->set_anim(s_stuck_in_ground_wait_anims[m_state_step], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(s_stuck_in_ground_wait_anims[m_state_step], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_work++;
             return 1;
         }
@@ -5344,11 +5512,11 @@ int daPly_c::st_stuck_in_ground_main() {
             if ((g_controller_inputs[g_active_player_slot].pressed & 2) == 0)
                 break;
         }
-        this->set_anim(s_stuck_in_ground_end_anims[m_state_step], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(s_stuck_in_ground_end_anims[m_state_step], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_state_work++;
         break;
     case 2: {
-        dExtAnmModel_c *anim = m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)];
+        dExtAnmModel_c *anim = m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         if (anim->will_hit_frame(s_stuck_in_ground_pop_out_frames[m_state_step])) {
             spawn_stuck_in_ground_particles();
             Audio::play_bank0(NCS_SE_PT_OUT_OF_GROUND, m_cam_space_pos);
@@ -5372,16 +5540,16 @@ void daPly_c::spawn_stuck_in_ground_particles() {
     v.x = this->m_pos.x;
     v.y = this->m_pos.y;
     v.z = this->m_pos.z;
-    v.y = this->m_pos.y + 0x14000;
+    v.y = this->m_pos.y + FX32_CONST(20);
     unsigned char b = m_state_arg;
     if (b == 0) {
-        Coop_PtclSimple(0xdb, v.x, v.y, v.z);
-        Coop_PtclSimple(0xdc, v.x, v.y, v.z);
+        Coop_PtclSimple(PTCL_STUCK_IN_GROUND_DUST_A, v.x, v.y, v.z);
+        Coop_PtclSimple(PTCL_STUCK_IN_GROUND_DUST_B, v.x, v.y, v.z);
         return;
     }
     if (b == 1) {
-        Coop_PtclSimple(0xd8, v.x, v.y, v.z);
-        Coop_PtclSimple(0xd9, v.x, v.y, v.z);
+        Coop_PtclSimple(PTCL_STUCK_IN_GROUND_DUST_C, v.x, v.y, v.z);
+        Coop_PtclSimple(PTCL_STUCK_IN_GROUND_DUST_D, v.x, v.y, v.z);
         return;
     }
     Coop_PtclSimple(PTCL_STUCK_IN_GROUND, v.x, v.y, v.z);
@@ -5391,7 +5559,7 @@ int daPly_c::st_stuck_in_ground_init() {
     disable_interaction();
     release_held_actor();
     unsigned char idx = m_state_step;
-    this->set_anim(s_stuck_in_ground_start_anims[idx], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(s_stuck_in_ground_start_anims[idx], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_SINK_NOCODE, m_cam_space_pos);
     spawn_stuck_in_ground_particles();
     m_speed.y = 0;
@@ -5402,7 +5570,7 @@ int daPly_c::st_stuck_in_ground_init() {
 
 int daPly_c::st_bowser_earthquake_main() {
     if (m_state_step == 0) {
-        approach_linear(m_horz_speed, 0, 0x1800);
+        approach_linear(m_horz_speed, 0, FX32_CONST(1.5));
         if (this->finished_anim()) {
             this->change_state(st_walk);
         }
@@ -5413,7 +5581,7 @@ int daPly_c::st_bowser_earthquake_main() {
 
         m_horz_speed = 0;
 
-        int radius = 0x4000 + ((0x6000 - ((t << 12) / 8)) << 3);
+        int radius = FX32_CONST(4) + ((FX32_CONST(6) - ((t << 12) / 8)) << 3);
 
         m_speed.y = 0;
 
@@ -5436,9 +5604,9 @@ int daPly_c::st_bowser_earthquake_main() {
 
 int daPly_c::st_bowser_earthquake_init() {
     if (m_state_step == 0) {
-        this->set_anim(PLAYER_ANIM_SDOWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SDOWN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     } else {
-        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         m_state_timer = 48;
     }
     return 1;
@@ -5451,7 +5619,7 @@ int daPly_c::hit_by_bowser_landing(unsigned char arg) {
     if (this->is_vulnerable() == 0)
         return 0;
     this->m_state_step = arg;
-    if (this->m_state_step == 0 && this->take_damage(0x300, 1) != 0) {
+    if (this->m_state_step == 0 && this->take_damage((3 * PLAYER_HEALTH_UNIT), 1) != 0) {
         this->change_state(st_dead_hit);
         return 1;
     }
@@ -5499,13 +5667,13 @@ int daPly_c::st_dead_pit_main() {
         u32 snd = Audio::play_long(m_looping_sound_handle, 0, NCS_SE_PL_SANDSINK, m_cam_space_pos, 0);
         int *p = &m_sink_depth;
         m_looping_sound_handle = snd;
-        *p += 0x5000;
+        *p += FX32_CONST(5);
         if (m_state_work == 0) {
-            if (m_sink_depth >= 0xb4000) {
+            if (m_sink_depth >= FX32_CONST(180)) {
                 m_state_work = 1;
                 Coop_KillPlayer();
             } else {
-                *p += 0x2000;
+                *p += FX32_CONST(2);
                 if (m_state_arg == 0) {
                     if (m_sink_depth >= 0x64) {
                         Audio::play_char_voice(m_character, NCS_SE_VO_ARIJIGOKU, m_cam_space_pos);
@@ -5519,8 +5687,8 @@ int daPly_c::st_dead_pit_main() {
     case 6: {
         FxVec3 src;
         src.x = 0;
-        src.y = -0x1e000;
-        src.z = 0x64000;
+        src.y = -FX32_CONST(30);
+        src.z = FX32_CONST(100);
         dActor_c *q = m_attached_actor;
         s16 angle = q->m_angle.y;
         vec3_rotate_y_and_translate(&m_pos, &q->m_pos, angle, &src);
@@ -5564,9 +5732,9 @@ int daPly_c::st_dead_pit_init() {
             m_obj_in_mouth->m_eating_player = 0;
         }
         m_use_alt_body_model = 0;
-        m_obj_in_mouth->m_flags |= 0x80000;
-        m_obj_in_mouth->m_flags &= ~0x40000;
-        m_obj_in_mouth->m_flags &= ~0x20000;
+        m_obj_in_mouth->m_flags |= ACTOR_FLAG_SPAT_OUT;
+        m_obj_in_mouth->m_flags &= ~MFLAG_YOSHI_MOUTH_B;
+        m_obj_in_mouth->m_flags &= ~MFLAG_YOSHI_MOUTH_A;
         m_obj_in_mouth = 0;
     }
     disable_interaction();
@@ -5592,28 +5760,28 @@ int daPly_c::st_dead_pit_init() {
             m_skip_ground_update = 1;
             break;
         case 2:
-            this->set_anim(PLAYER_ANIM_FALL_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
-            m_speed.y = 0xa000;
+            this->set_anim(PLAYER_ANIM_FALL_DIE, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, t);
+            m_speed.y = FX32_CONST(10);
             m_horz_speed >>= 1;
             m_is_airborne = 1;
             m_land_sound_played = 0;
             Audio::play_char_voice(m_character, NCS_SE_VO_DOWN, m_cam_space_pos);
             break;
         case 3:
-            this->set_anim(PLAYER_ANIM_FALL_SAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
+            this->set_anim(PLAYER_ANIM_FALL_SAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, t);
             m_speed.y = 0;
             m_horz_speed = 0;
             m_state_arg = 0;
             break;
         case 4:
-            this->set_anim(PLAYER_ANIM_E_DOWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
+            this->set_anim(PLAYER_ANIM_E_DOWN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, t);
             m_state_timer = 100;
             m_speed.y = 0;
             m_horz_speed = 0;
             Audio::play_char_voice(m_character, NCS_SE_VO_DOWN, m_cam_space_pos);
             break;
         case 5:
-            this->set_anim(PLAYER_ANIM_GAS_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
+            this->set_anim(PLAYER_ANIM_GAS_DIE, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, t);
             m_speed.y = 0;
             m_horz_speed = 0;
             Audio::play_char_voice(m_character, NCS_SE_VO_DOWN, m_cam_space_pos);
@@ -5625,17 +5793,17 @@ int daPly_c::st_dead_pit_init() {
             m_vert_accel = t;
             break;
         case 7:
-            this->set_anim(PLAYER_ANIM_DROWN_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
+            this->set_anim(PLAYER_ANIM_DROWN_DIE, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, t);
             m_vert_accel = 0;
-            m_terminal_velocity = -0x1800;
+            m_terminal_velocity = -FX32_CONST(1.5);
             m_speed.y = 0;
             m_horz_speed = 0;
             Audio::play_char_voice(m_character, NCS_SE_VO_DROWN, m_cam_space_pos);
             break;
         case 8:
-            this->set_anim(PLAYER_ANIM_SWIM_DIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, t);
+            this->set_anim(PLAYER_ANIM_SWIM_DIE, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, t);
             m_vert_accel = 0;
-            m_terminal_velocity = -0x1800;
+            m_terminal_velocity = -FX32_CONST(1.5);
             break;
         case 9:
             Audio::play_char_voice(m_character, NCS_SE_VO_UZUSHIO, m_cam_space_pos);
@@ -5661,10 +5829,10 @@ int daPly_c::eaten_by_bubba(dActor_c *bubba) {
 
 int daPly_c::check_death_barrier() {
     u16 *p;
-    if (this->m_pos.y - m_ground_y >= 0x100000)
+    if (this->m_pos.y - m_ground_y >= FX32_CONST(256))
         return 0;
     p = &this->m_state_flags;
-    *p |= 0x400;
+    *p |= PLAYER_SF_RELEASE_NO_CONTROL;
     return die(1);
 }
 
@@ -5680,11 +5848,11 @@ void daPly_c::check_fell_out_of_world() {
         if (this->m_state_step == 1)
             return;
     }
-    if (this->m_pos.y >= -0x7530000)
+    if (this->m_pos.y >= -FX32_CONST(30000))
         return;
     if (this->is_state(st_in_yoshi_mouth))
         return;
-    (this->m_state_flags) |= 0x400;
+    (this->m_state_flags) |= PLAYER_SF_RELEASE_NO_CONTROL;
     this->die(1);
 }
 
@@ -5723,22 +5891,22 @@ int daPly_c::st_dead_hit_main() {
         if (m_state_arg == 0) {
             if (m_prev_vert_speed < 0) {
                 m_speed.y = -m_prev_vert_speed / 3;
-                if (m_speed.y <= 0x1000)
+                if (m_speed.y <= FX32_ONE)
                     m_speed.y = 0;
             }
-            t = m_state_step & 0xf0;
-            if (t == 0 || t == 0x10)
+            t = m_state_step & HURT_SOURCE_MASK;
+            if (t == 0 || t == HURT_SOURCE_EFFECT)
                 drop_star();
             Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
             Audio::play_char_voice(m_character, NCS_SE_VO_FALL_BUT, m_cam_space_pos);
             m_state_arg = 1;
         }
-        approach_linear(m_horz_speed, 0, 0x1800);
+        approach_linear(m_horz_speed, 0, FX32_CONST(1.5));
     }
 
     switch (m_state_work) {
     case 0:
-        if (m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(
+        if (m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(
                 s_dead_hit_fall_frames[m_state_step & 1]) != 0)
             m_state_work = 1;
         break;
@@ -5746,7 +5914,7 @@ int daPly_c::st_dead_hit_main() {
         if (m_is_airborne != 0) break;
         if (m_state_arg == 0) break;
         if (m_horz_speed != 0) break;
-        this->set_anim(s_dead_hit_die_anims[m_state_step & 1], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(s_dead_hit_die_anims[m_state_step & 1], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         Audio::play_char_voice(m_character, NCS_SE_VO_DOWN, m_cam_space_pos);
         m_state_work = 2;
         break;
@@ -5771,7 +5939,7 @@ int daPly_c::st_dead_hit_init() {
     disable_interaction();
     m_is_body_clsn_enabled = 0;
     int idx = m_state_step & 1;
-    this->set_anim(s_dead_hit_fall_anims[idx], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(s_dead_hit_fall_anims[idx], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_arg = 0;
     m_state_work = 0;
     g_camera->start_roll_shake();
@@ -5782,7 +5950,7 @@ int daPly_c::st_dead_hit_init() {
  * or 2 when that actor carries one of two collision flags. */
 int daPly_c::cast_vertical_line(int p1, int p2, int *outptr) {
     m_line_clsn_actor = 0;
-    *outptr = (int)0x80000000;
+    *outptr = (int)PLY_NO_FLOOR_Y;
 
     dBgCh_Lin rc;
 
@@ -5796,10 +5964,10 @@ int daPly_c::cast_vertical_line(int p1, int p2, int *outptr) {
             dActor_c *found = dActor_c::find_with_id(rc.get_clsn_id());
             m_line_clsn_actor = found;
             if (found != 0) {
-                if (is_flag_set(found, 0x1000000)) {
+                if (is_flag_set(found, LINE_CLSN_ACTOR_FLAG_KIND_1)) {
                     return 1;
                 }
-                if (is_flag_set(found, 0x2000000)) {
+                if (is_flag_set(found, LINE_CLSN_ACTOR_FLAG_KIND_2)) {
                     return 2;
                 }
             }
@@ -5825,9 +5993,9 @@ int daPly_c::try_enter_squish_state() {
             int d;
             int yv, zv, xv;
             zv = this->m_pos.z;
-            d = 0xc8000;
+            d = FX32_CONST(200);
             if (m_is_balloon != 0)
-                d = 0x96000;
+                d = FX32_CONST(150);
             yv = this->m_pos.y + d;
             xv = this->m_pos.x;
             v.x = xv;
@@ -5850,22 +6018,22 @@ int daPly_c::try_enter_squish_state() {
             }
         }
     }
-    a = cast_vertical_line(this->m_pos.y - 0x20000, this->m_pos.y + 0xa0000, &out_a);
+    a = cast_vertical_line(this->m_pos.y - FX32_CONST(32), this->m_pos.y + FX32_CONST(160), &out_a);
     saved = m_line_clsn_actor;
-    if (out_a == 0x80000000)
+    if (out_a == PLY_NO_FLOOR_Y)
         return 0;
-    b = cast_vertical_line(this->m_pos.y + 0x1e000, this->m_pos.y - 0x28000, &out_b);
-    if (out_b == 0x80000000)
+    b = cast_vertical_line(this->m_pos.y + FX32_CONST(30), this->m_pos.y - FX32_CONST(40), &out_b);
+    if (out_b == PLY_NO_FLOOR_Y)
         return 0;
     if (saved == m_line_clsn_actor)
         return 0;
-    if (out_a + 0x20000 < out_b)
+    if (out_a + FX32_CONST(32) < out_b)
         return 0;
     {
         int t = out_a - out_b;
         if (t < 0)
             t = -t;
-        if (t >= 0xa0000)
+        if (t >= FX32_CONST(160))
             return 0;
     }
     if ((a | b) == 0)
@@ -5892,19 +6060,19 @@ int daPly_c::get_ceiling_height(int y) {
     int z1 = this->m_pos.z;
     int x1 = this->m_pos.x;
     v1.x = x1;
-    v1.y = y - 0x1e000;
+    v1.y = y - FX32_CONST(30);
     v1.z = z1;
     int x2 = this->m_pos.x;
     int z2 = this->m_pos.z;
     v2.x = x2;
     v2.z = z2;
-    v2.y = y + 0xaa000;
+    v2.y = y + FX32_CONST(170);
     int r5 = -64;
     line.set_obj_and_line(v1, v2, this);
     if (line.detect_clsn()) {
         ::FxVec3 clsn_pos = line.get_clsn_pos();
         int d = (clsn_pos.y - this->m_pos.y) / 0x1000;
-        if (d > 0xa0) d = 0xa0;
+        if (d > SQUISH_SCAN_MAX) d = SQUISH_SCAN_MAX;
         if (d < 0) d = 0;
         r5 = d;
     }
@@ -5922,7 +6090,7 @@ int daPly_c::try_snap_to_ground() {
     y = this->m_pos.y;
     v.y = y;
     v.z = this->m_pos.z;
-    v.y = y + 0x32000;
+    v.y = y + FX32_CONST(50);
     rg.set_obj_and_pos(v, this);
     if (rg.detect_clsn() == 0) {
         return 0;
@@ -5931,7 +6099,7 @@ int daPly_c::try_snap_to_ground() {
         int hit = rg.clsn_y;
         int d = hit - this->m_pos.y;
         if (d < 0) d = -d;
-        if (d >= 0x64000) {
+        if (d >= FX32_CONST(100)) {
             return 0;
         }
         this->m_pos.y = hit;
@@ -5941,9 +6109,9 @@ int daPly_c::try_snap_to_ground() {
 }
 
 int daPly_c::st_squish_cleanup() {
-    int val = 0x1000;
+    int val = FX32_CONST(1);
     if (m_is_mega != 0)
-        val = 0x3000;
+        val = FX32_CONST(3);
 
     m_scale.x = val;
     m_scale.y = val;
@@ -5962,16 +6130,16 @@ int daPly_c::st_squish_main() {
             int r = get_ceiling_height(m_attach_offset_y);
             if (r >= 0) {
                 m_scale.y = (r << 12) / 160;
-                if (r >= 0x20)
+                if (r >= SQUISH_FLATTEN_START)
                     break;
                 if (m_state_phase != 2)
                     break;
                 Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_H, m_cam_space_pos);
-                m_scale.y = 0x100;
+                m_scale.y = FX32_CONST(0.0625);
                 m_state_step = 2;
                 m_state_arg = 1;
                 if (m_is_metal == 0) {
-                    if (take_damage(0x300, 1) != 0)
+                    if (take_damage((SQUISH_HURT_UNITS * PLAYER_HEALTH_UNIT), 1) != 0)
                         m_state_arg = 2;
                 }
                 {
@@ -5991,11 +6159,11 @@ int daPly_c::st_squish_main() {
         break;
     case 1:
         if (m_state_timer != 0) {
-            m_scale.y += 0x100;
-            if (m_scale.y > 0x1000)
-                m_scale.y = 0x1000;
+            m_scale.y += FX32_CONST(0.0625);
+            if (m_scale.y > FX32_ONE)
+                m_scale.y = FX32_ONE;
         } else {
-            m_scale.y = 0x1000;
+            m_scale.y = FX32_ONE;
             this->change_state(st_walk);
         }
         break;
@@ -6065,7 +6233,7 @@ int daPly_c::check_squish_ground() {
 
 int daPly_c::st_squish_init() {
     release_held_actor();
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_state_work = 0;
     m_state_phase = 0;
     m_horz_speed = 0;
@@ -6098,7 +6266,7 @@ int daPly_c::crush_from_above(unsigned int arg_) {
 
     Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_H, m_cam_space_pos);
     this->change_state(st_squish);
-    m_scale.y = 0x100;
+    m_scale.y = FX32_CONST(0.0625);
     m_state_step = 4;
     m_state_timer = 30;
     m_state_arg = flag;
@@ -6139,7 +6307,7 @@ int daPly_c::st_teleport_main() {
             break;
         }
         (this->m_state_work)++;
-        if (m_state_work >= 0x10) {
+        if (m_state_work >= TELEPORT_FADE_FRAMES) {
             ObjTeleport* obj = get_teleport_dest_obj((u8)(m_teleport_id - 1));
             int tx = obj->x << 12;
             int tz = obj->z << 12;
@@ -6150,20 +6318,20 @@ int daPly_c::st_teleport_main() {
             m_area_id = obj->param & 0xf;
             m_angle.y = ((obj->param >> 4) & 0xf) << 12;
             m_prev_angle.y = m_angle.y;
-            m_ground_y = 0x80000000;
-            m_water_surface_y = 0x80000000;
+            m_ground_y = PLY_NO_FLOOR_Y;
+            m_water_surface_y = PLY_NO_FLOOR_Y;
             d_bg_ch_actr_set_actor_pos(&m_mesh_clsn, &m_pos);
             m_opacity = 0;
             Coop_TpSnap(this); /* sm64ds-coop: g_camera->snap_to_player(), for this console's player only */
-            Audio::play_char_voice(m_character, 0x19, m_cam_space_pos);
-            Audio::play_bank0(0x19, m_cam_space_pos);
+            Audio::play_char_voice(m_character, NCS_SE_VO_PRESSED, m_cam_space_pos);
+            Audio::play_bank0(NCS_SE_PT_WARP, m_cam_space_pos);
             m_state_step = 1;
         }
         break;
     case 1:
         if (m_state_work != 0) {
-            if (m_state_work >= 0x10) {
-                if (g_water_height > m_pos.y + 0x64000)
+            if (m_state_work >= TELEPORT_FADE_FRAMES) {
+                if (g_water_height > m_pos.y + FX32_CONST(100))
                     m_is_underwater = 1;
             }
             (this->m_state_work)--;
@@ -6171,15 +6339,15 @@ int daPly_c::st_teleport_main() {
         }
         (this->m_opacity)++;
         clear_player_warp(m_player_no);
-        if (m_opacity >= 0x1f) {
+        if (m_opacity >= PLAYER_OPACITY_MAX) {
             int hit = 0;
-            m_opacity = 0x1f;
-            if (g_water_height >= m_pos.y + 0x64000) {
+            m_opacity = PLAYER_OPACITY_MAX;
+            if (g_water_height >= m_pos.y + FX32_CONST(100)) {
                 FxVec3 v;
                 dBgCh_Gnd rc;
                 {
                     int vz = m_pos.z;
-                    int vy = g_water_height + 0x64000;
+                    int vy = g_water_height + FX32_CONST(100);
                     int vx = m_pos.x;
                     v.x = vx;
                     v.y = vy;
@@ -6208,7 +6376,7 @@ int daPly_c::st_teleport_init() {
     m_state_work = 0;
     m_state_step = 0;
     m_horz_speed = 0;
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     Audio::play_bank0(NCS_SE_PT_WARP, m_cam_space_pos);
     return 1;
 }
@@ -6291,16 +6459,16 @@ int daPly_c::st_level_enter_main() {
 void daPly_c::update_level_enter_show_key() {
     int id;
 
-    id = this->get_body_model_id(this->param1 & 0xff, 0);
-    if (m_models.m_body_models[id]->will_hit_frame(0x58))
+    id = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
+    if (m_models.m_body_models[id]->will_hit_frame(ANIM_RETURN_VOICE_FRAME))
         Audio::play_char_voice(m_character, NCS_SE_VO_RETURN, m_cam_space_pos);
 
-    id = this->get_body_model_id(this->param1 & 0xff, 0);
-    if (m_models.m_body_models[id]->will_hit_frame(0x75))
+    id = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
+    if (m_models.m_body_models[id]->will_hit_frame(ANIM_RETURN_CLEAR_SCREEN_FRAME))
         g_level_clear_screen_active = 1;
 
     if (this->finished_anim()) {
-        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         m_state_work = 2;
     }
 }
@@ -6315,30 +6483,30 @@ void daPly_c::launch_level_enter() {
     }
     m_state_wait_timer = 0;
     m_state_work = 0;
-    this->m_vert_accel = -0x4000;
+    this->m_vert_accel = -FX32_CONST(4);
     switch (m_state_step) {
     case 12:
-        this->m_angle.y = this->m_angle.y + 0x8000;
+        this->m_angle.y = this->m_angle.y + DEG(180);
     case 11:
     case 18:
-        this->m_horz_speed = 0x20000;
+        this->m_horz_speed = FX32_CONST(32);
         m_state_wait_timer = 6;
         break;
     case 9:
-        this->m_angle.y = this->m_angle.y + 0x8000;
+        this->m_angle.y = this->m_angle.y + DEG(180);
     case 8:
     case 16:
-        this->m_speed.y = 0x40000;
-        this->m_horz_speed = 0x18000;
+        this->m_speed.y = FX32_CONST(64);
+        this->m_horz_speed = FX32_CONST(24);
         break;
     case 13:
-        this->m_speed.y = 0x36000;
-        this->m_horz_speed = 0xa000;
+        this->m_speed.y = FX32_CONST(54);
+        this->m_horz_speed = FX32_CONST(10);
         m_state_arg = 0;
         break;
     case 17:
-        this->m_speed.y = 0x3c000;
-        this->m_horz_speed = 0xa000;
+        this->m_speed.y = FX32_CONST(60);
+        this->m_horz_speed = FX32_CONST(10);
         m_state_arg = 0;
         break;
     }
@@ -6406,7 +6574,7 @@ void player_level_enter_find_water(daPly_c *player) {
             g_water_height = player->m_water_surface_y;
         }
     }
-    rg.m_probe_height = 0x1f4000;
+    rg.m_probe_height = FX32_CONST(500);
     player->finish_level_enter();
 }
 }
@@ -6426,28 +6594,28 @@ void daPly_c::update_level_enter_landing() {
         return;
 
     if (this->is_anim(PLAYER_ANIM_RETURN_DOWN)) {
-        id = this->get_body_model_id(param1 & 0xff, 0);
-        if (m_models.m_body_models[id]->will_hit_frame(0x52)) {
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (m_models.m_body_models[id]->will_hit_frame(ANIM_RETURN_DOWN_MAMMAMIA_FRAME)) {
             Audio::play_char_voice(m_character, NCS_SE_VO_MAMMAMIA, m_cam_space_pos);
         }
     }
 
     if (this->is_anim(PLAYER_ANIM_RETURN_STAR)) {
-        id = this->get_body_model_id(param1 & 0xff, 0);
-        if (m_models.m_body_models[id]->will_hit_frame(0x20)) {
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (m_models.m_body_models[id]->will_hit_frame(ANIM_RETURN_STAR_VOICE_FRAME)) {
             Audio::play_char_voice(m_character, NCS_SE_VO_RETURN, m_cam_space_pos);
         }
     }
 
     if (this->is_anim(PLAYER_ANIM_RETURN_NOCAP)) {
-        id = this->get_body_model_id(param1 & 0xff, 0);
-        if (m_models.m_body_models[id]->will_hit_frame(0x23)) {
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (m_models.m_body_models[id]->will_hit_frame(ANIM_RETURN_NOCAP_VOICE_FRAME)) {
             Audio::play_char_voice(m_character, NCS_SE_VO_RET_NOCAP, m_cam_space_pos);
         }
     }
 
-    id = this->get_body_model_id(param1 & 0xff, 0);
-    if (m_models.m_body_models[id]->will_hit_frame(0x8e)) {
+    id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+    if (m_models.m_body_models[id]->will_hit_frame(ANIM_RETURN_NOCAP_CLEAR_SCREEN_FRAME)) {
         if (this->is_anim(PLAYER_ANIM_RETURN_NOCAP)) {
             g_level_clear_screen_active = 1;
         }
@@ -6458,9 +6626,9 @@ void daPly_c::update_level_enter_landing() {
 
     {
         u8 st = m_state_step;
-        if (st == 0x10 || st == 0x12) {
+        if (st == LEVEL_ENTER_RETURN_WITH_KEY || st == LEVEL_ENTER_PAINTING_WITH_KEY) {
             void *actor;
-            this->set_anim(PLAYER_ANIM_KEY_GET, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_KEY_GET, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             actor = spawn(da_ply_actor_obj_key, m_key_model_id, m_pos, &m_angle, this->m_area_id, -1);
             if (param1 == PLAYER_CHAR_WARIO) {
                 ((daObjKey_c *)actor)->set_collect_anim(4);
@@ -6478,7 +6646,7 @@ void daPly_c::update_level_enter_landing() {
 
     if (IsVsMode() ||
         ((g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) && !is_castle_fall_cutscene_running()))
-        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
 
     m_state_work = 2;
 }
@@ -6493,7 +6661,7 @@ void daPly_c::update_level_enter_fall() {
     extern u8 g_prev_return_state;
     if (this->is_anim(PLAYER_ANIM_ROLL))
     {
-        int model = this->get_body_model_id(param1 & 0xff, 0);
+        int model = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[model]->will_hit_frame(0)) {
             Audio::play_bank0(NCS_SE_PT_ROLL, m_cam_space_pos);
         }
@@ -6505,17 +6673,17 @@ void daPly_c::update_level_enter_fall() {
         m_state_arg = 0;
         m_state_work = 1;
         if (g_prev_return_state == 1 || g_prev_return_state == 2) {
-            this->heal(0x880);
+            this->heal(PLAYER_HEALTH_FULL);
         }
         switch (m_state_step)
         {
         case 3:
         case 10:
-            this->set_anim(PLAYER_ANIM_2JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_2JMPED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             break;
         case 4:
             this->m_horz_speed = 0;
-            this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             break;
         case 6:
         case 7:
@@ -6524,7 +6692,7 @@ void daPly_c::update_level_enter_fall() {
             this->m_horz_speed >>= 2;
             this->m_speed.y = -(this->m_speed.y >> 2);
             m_state_arg = 0;
-            this->set_anim(PLAYER_ANIM_BKDWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_BKDWN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             break;
         case 5:
         case 8:
@@ -6539,7 +6707,7 @@ void daPly_c::update_level_enter_fall() {
         case 17:
         case 18:
             this->m_horz_speed = 0;
-            this->set_anim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             break;
         }
         if (g_prev_return_state == 2) {
@@ -6549,11 +6717,11 @@ void daPly_c::update_level_enter_fall() {
     else
     {
         u8 t = m_state_step;
-        if (t == 0xb || t == 0xc || t == 0x12)
+        if (t == LEVEL_ENTER_PAINTING || t == LEVEL_ENTER_PAINTING_LOST_LIFE || t == LEVEL_ENTER_PAINTING_WITH_KEY)
         {
             if (m_state_wait_timer == 1)
             {
-                play_bank3_sound_at_position(0x28, &m_cam_space_pos);
+                play_bank3_sound_at_position(NCS_SE_SCT_OUTOFPICTURE, &m_cam_space_pos);
             }
         }
     }
@@ -6566,15 +6734,15 @@ int daPly_c::st_level_enter_init() {
     if (SaveImage::has_player_lost_cap() != 0) {
         if (anim == PLAYER_ANIM_RETURN_STAR) anim = PLAYER_ANIM_RETURN_NOCAP;
     }
-    this->set_anim(anim, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(anim, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
 
     u8 st = m_state_step;
-    if (st != 3 && st != 0xa && st != 0) {
+    if (st != 3 && st != LEVEL_ENTER_FLY_ROLL && st != 0) {
         m_models.m_body_models[this->get_body_model_id((u8)param1, 0)]->set_flags(PLAYER_ANIM_FLAG_ONCE);
         if (m_state_step == 2) {
             dExtFrameCtrl_c *p =
                 &(dExtFrameCtrl_c &)*m_models.m_body_models[this->get_body_model_id((u8)param1, 0)];
-            p->curr_frame = 0x14000;
+            p->curr_frame = FX32_CONST(20);
         }
     }
 
@@ -6594,12 +6762,12 @@ int daPly_c::st_level_enter_init() {
         int y = m_pos.y;
         int z = m_pos.z;
         int x = m_pos.x;
-        int w = y + 0xc8000;
+        int w = y + FX32_CONST(200);
         pos.x = x;
         pos.y = w;
         pos.z = z;
         rg.set_obj_and_pos(pos, this);
-        hit = 0x80000000;
+        hit = PLY_NO_FLOOR_Y;
         if (rg.detect_clsn() != 0)
             hit = rg.clsn_y;
         m_pos.y = hit;
@@ -6625,13 +6793,13 @@ int daPly_c::st_level_enter_init() {
         s32 idx;
         s16 cosv, sinv;
         if (try_load_returned_key_model() != 0)
-            m_state_step = 0x12;
-        m_pos.y += 0x64000;
-        idx = ((u16)(s16)(m_angle.y + 0x8000) >> 4) * 2;
+            m_state_step = LEVEL_ENTER_PAINTING_WITH_KEY;
+        m_pos.y += FX32_CONST(100);
+        idx = ((u16)(s16)(m_angle.y + DEG(180)) >> 4) * 2;
         cosv = FX_SinCosTable_[idx];
         sinv = FX_SinCosTable_[idx + 1];
-        m_pos.x += FX_MUL(0xa0000, cosv);
-        m_pos.z += FX_MUL(0xa0000, sinv);
+        m_pos.x += FX_MUL(FX32_CONST(160), cosv);
+        m_pos.z += FX_MUL(FX32_CONST(160), sinv);
         m_state_timer = 32;
         m_state_arg = 1;
         m_vert_accel = 0;
@@ -6641,7 +6809,7 @@ int daPly_c::st_level_enter_init() {
     case 8:
     case 9:
         if (try_load_returned_key_model() != 0)
-            m_state_step = 0x10;
+            m_state_step = LEVEL_ENTER_RETURN_WITH_KEY;
         m_state_timer = 2;
         m_state_arg = 1;
         m_vert_accel = 0;
@@ -6650,22 +6818,22 @@ int daPly_c::st_level_enter_init() {
     case 13:
     case 17: {
         u8 st2 = m_state_step;
-        if (st2 == 0x11) m_state_timer = 2;
+        if (st2 == LEVEL_ENTER_JUMP_OUT_SHORT) m_state_timer = 2;
         else
             m_state_timer = 32;
         m_state_arg = 1;
         m_vert_accel = 0;
         m_state_work = 5;
-        if (g_current_sublevel == 0x18)
-            Coop_SysSe(0x16); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
-        else if (g_current_sublevel == 0x19)
-            Coop_SysSe(0x17); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+        if (g_current_sublevel == SUBLEVEL_TIBI_DEKA_D)
+            Coop_SysSe(NCS_SE_SYS_DOKAN_IN); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+        else if (g_current_sublevel == SUBLEVEL_TIBI_DEKA_T)
+            Coop_SysSe(NCS_SE_SYS_POWER_UP); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
         break;
     }
     case 2:
         if (param1 != PLAYER_CHAR_MARIO) {
-            m_state_step = 0xa;
-            this->set_anim(s_level_enter_anims[m_state_step], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            m_state_step = LEVEL_ENTER_FLY_ROLL;
+            this->set_anim(s_level_enter_anims[m_state_step], PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         } else {
             this->init_wing_feathers(0);
             m_state_work = 3;
@@ -6683,10 +6851,10 @@ int daPly_c::st_level_enter_init() {
         u8 c2 = g_current_entrance_id;
         if (g_current_sublevel == 2) {
             if (c2 == 0 || (c2 == 0xe && g_prev_return_state != 1)) {
-                Coop_SysSe(0x1d); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+                Coop_SysSe(NCS_SE_SYS_RETURN_CASTLE); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
             }
         } else if (g_current_sublevel == 1 && (c2 == 6 || c2 == 7 || (u32)(c2 - 9) <= 1)) {
-            Coop_SysSe(0x1d); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+            Coop_SysSe(NCS_SE_SYS_RETURN_CASTLE); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
         }
     }
 
@@ -6700,17 +6868,17 @@ int daPly_c::try_load_returned_key_model() {
     extern u8 g_prev_return_state;
     if (g_prev_return_state == 1) {
         switch (g_last_course_sublevel) {
-        case 0x24: m_key_model_id = 0; break;
-        case 0x26: m_key_model_id = 1; break;
-        case 0x2d: m_key_model_id = 2; break;
-        case 0x2f: m_key_model_id = 3; break;
-        case 0x31: m_key_model_id = 4; break;
+        case SUBLEVEL_KOOPA1_BOSS: m_key_model_id = 0; break;
+        case SUBLEVEL_KOOPA2_BOSS: m_key_model_id = 1; break;
+        case SUBLEVEL_EX_MARIO: m_key_model_id = 2; break;
+        case SUBLEVEL_EX_LUIGI: m_key_model_id = 3; break;
+        case SUBLEVEL_EX_WARIO: m_key_model_id = 4; break;
         }
 
         if (m_key_model_id >= 0) {
             load_key_models(m_key_model_id);
-            m_loaded_resource_flags |= 0x10;
-            this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            m_loaded_resource_flags |= PLAYER_RES_KEY_MODELS;
+            this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             return 1;
         }
     }
@@ -6731,15 +6899,15 @@ void daPly_c::start_level_entry(int i) {
         case 8:
             m_state_step = 9;
             break;
-        case 0xb:
-            m_state_step = 0xc;
+        case LEVEL_ENTER_PAINTING:
+            m_state_step = LEVEL_ENTER_PAINTING_LOST_LIFE;
             break;
         }
-        heal(-0x880);
-        heal(0x100);
+        heal(-PLAYER_HEALTH_FULL);
+        heal(PLAYER_HEALTH_UNIT);
     } else if (g == 1) {
         if (m_state_step == 4) {
-            m_state_step = 0xf;
+            m_state_step = LEVEL_ENTER_FALL_WITH_STAR;
         }
     }
     change_state(st_level_enter);
@@ -6749,7 +6917,7 @@ int daPly_c::is_entering_level() {
     if (this->is_state_entering_level() == 0)
         return 0;
     unsigned char s = m_state_step;
-    if (s == 8 || s == 9 || s == 0x10)
+    if (s == 8 || s == 9 || s == LEVEL_ENTER_RETURN_WITH_KEY)
         return 1;
     return 0;
 }
@@ -6782,7 +6950,7 @@ int daPly_c::try_no_control_splash() {
             spawn_water_splash();
             this->m_vert_accel = 0;
             m_is_underwater = 1;
-            this->set_anim(PLAYER_ANIM_PUTON_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_PUTON_CAP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = PLAYER_NOCTRL_STEP_CHANGE_CAP;
         }
     }
@@ -6805,10 +6973,10 @@ void daPly_c::start_no_control_camera() {
         g->set_no_control_state(m_player_no);
     }
     if (m_is_underwater != 0) {
-        this->set_anim(PLAYER_ANIM_SWIM_STAR_GET, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SWIM_STAR_GET, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         this->m_vert_accel = 0;
     } else {
-        this->set_anim(PLAYER_ANIM_STAR_GET, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_STAR_GET, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
     {
         u8 t = m_no_ctrl_kind;
@@ -6824,13 +6992,13 @@ void daPly_c::start_no_control_camera() {
     m_is_body_clsn_enabled = 0;
     Audio::play_char_voice(m_character, NCS_SE_VO_JOY, m_cam_space_pos);
     if (m_state_phase != 0) return;
-    Coop_SysSe(0x2d); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+    Coop_SysSe(NCS_SE_SYS_GET_STAR); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
 }
 
 int daPly_c::st_no_control_cleanup() {
-    int v = 0x1000;
+    int v = FX32_CONST(1);
     if (m_is_mega)
-        v = 0x3000;
+        v = FX32_CONST(3);
     m_scale.x = v;
     m_scale.y = v;
     m_scale.z = v;
@@ -6922,13 +7090,13 @@ int daPly_c::st_no_control_main() {
         break;
     case PLAYER_NOCTRL_STEP_PUT_CAP_ON_LAND:
         if (m_is_airborne == 0) {
-            this->set_anim(PLAYER_ANIM_PUTON_T_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_PUTON_T_CAP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = PLAYER_NOCTRL_STEP_PUT_CAP_ON;
         }
         break;
     case PLAYER_NOCTRL_STEP_PUT_CAP_ON: {
-        int id = this->get_body_model_id(param1 & 0xff, 0);
-        if (m_models.m_body_models[id]->will_hit_frame(0x1c))
+        int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (m_models.m_body_models[id]->will_hit_frame(ANIM_PUT_CAP_ON_FRAME))
             m_has_no_cap = 0;
         if (this->finished_anim())
             this->change_state(st_walk);
@@ -6959,9 +7127,9 @@ unsigned char daPly_c::update_head_track_target() {
     v.x = this->m_pos.x;
     v.y = this->m_pos.y;
     v.z = this->m_pos.z;
-    v.y += 0x64000;
+    v.y += FX32_CONST(100);
     ang = vec3_vert_angle(&m_state_target, &v);
-    approach_linear2(this->m_angle_y_speed, -ang, 0x400);
+    approach_linear2(this->m_angle_y_speed, -ang, DEG(5.625));
     m_head_rot[0] = 0;
     m_head_rot[1] = 0;
     m_head_rot[0] = this->m_angle_y_speed;
@@ -6978,27 +7146,27 @@ int daPly_c::update_first_change() {
 
     s8 = this->param1;
     if (s8 <= 1) {
-        id = this->get_body_model_id(s8 & 0xff, 0);
+        id = this->get_body_model_id(s8 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id]->will_hit_frame(s_first_change_cap_off_frames[s8])) {
             m_has_no_cap = 1;
         }
         s8 = this->param1;
-        id = this->get_body_model_id(s8 & 0xff, 0);
+        id = this->get_body_model_id(s8 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id]->will_hit_frame(s_first_change_cap_on_frames[s8])) {
             m_has_no_cap = 0;
         }
     }
     if (m_state_arg == 0) {
         s8 = this->param1;
-        id = this->get_body_model_id(s8 & 0xff, 0);
+        id = this->get_body_model_id(s8 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id]->will_hit_frame(s_first_change_message_frames[s8])) {
             char* o;
-            m_flags |= 0x800000;
+            m_flags |= ACTOR_UPDATE_MASK_TALK;
             o = (char *)m_talk_actor;
             if (o != 0) {
-                ((dActor_c *)o)->m_flags &= ~0x800000;
+                ((dActor_c *)o)->m_flags &= ~ACTOR_UPDATE_MASK_TALK;
             }
-            g_next_actor_update_mask |= 0x800000;
+            g_next_actor_update_mask |= ACTOR_UPDATE_MASK_TALK;
             DialogMessage::open_message(s_first_change_messages[this->param1]);
             m_state_arg = 1;
             return 1;
@@ -7006,11 +7174,11 @@ int daPly_c::update_first_change() {
     } else {
         char* o;
         if (g_msg_box_open != 0) return 1;
-        g_next_actor_update_mask &= ~0x800000;
-        m_flags &= ~0x800000;
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
+        m_flags &= ~ACTOR_UPDATE_MASK_TALK;
         o = (char *)m_talk_actor;
         if (o != 0) {
-            ((dActor_c *)o)->m_flags |= 0x800000;
+            ((dActor_c *)o)->m_flags |= ACTOR_UPDATE_MASK_TALK;
             m_talk_actor = 0;
         }
         if (this->finished_anim()) {
@@ -7029,30 +7197,30 @@ int daPly_c::update_door_reward() {
     if (m_state_arg == 0) {
         Coop_MusicDuck(this); /* sm64ds-coop: Sound::change_music_volume(0x14, 0x15666), ours only */
         if (m_state_timer == 0) {
-            this->m_horz_speed = FX_MUL(this->m_horz_speed, 0xf60);
+            this->m_horz_speed = FX_MUL(this->m_horz_speed, FX32_CONST(0.9609));
             if (m_is_airborne == 0) {
                 this->m_horz_speed = 0;
                 this->m_speed.y = 0;
-                this->set_anim(PLAYER_ANIM_2JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_2JMPED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_arg = 1;
             }
         } else if (m_state_timer == 1) {
-            this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-            this->m_horz_speed = 0x1a000;
-            this->m_speed.y = 0x38000;
+            this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+            this->m_horz_speed = FX32_CONST(26);
+            this->m_speed.y = FX32_CONST(56);
             m_is_airborne = 1;
             m_land_sound_played = 0;
         }
         FxVec3 v = m_pos;
-        v.y = m_pos.y + 0x3c000;
-        m_particle1 = Coop_PtclNew(m_particle1, 0x27, v.x, v.y, v.z, 0, 0);
+        v.y = m_pos.y + FX32_CONST(60);
+        m_particle1 = Coop_PtclNew(m_particle1, PTCL_DOOR_REWARD_ROLL, v.x, v.y, v.z, 0, 0);
     } else if (this->finished_anim() != 0) {
         if (m_no_ctrl_kind == PLAYER_NOCTRL_CHARACTER_INTRO) {
             m_state_step = PLAYER_NOCTRL_STEP_FIRST_CHANGE;
-            this->set_anim(PLAYER_ANIM_FIRST_CHANGE, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_FIRST_CHANGE, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_talk_actor = 0;
             if (this->param1 <= PLAYER_CHAR_LUIGI) {
-                m_talk_actor = spawn(da_ply_actor_obj_mario_cap, (this->param1 << 8) | 0xf, m_pos, 0, this->m_area_id, -1);
+                m_talk_actor = spawn(da_ply_actor_obj_mario_cap, (this->param1 << 8) | MARIO_CAP_KIND_DOOR_REWARD, m_pos, 0, this->m_area_id, -1);
             }
             switch (this->param1) {
             case PLAYER_CHAR_MARIO:
@@ -7068,9 +7236,9 @@ int daPly_c::update_door_reward() {
         } else {
             daStar_c *st;
             this->m_speed.y = 0;
-            m_attach_offset_y = 0x187;
+            m_attach_offset_y = DOOR_REWARD_STAR_MESSAGE;
             start_no_control_camera();
-            st = (daStar_c *)spawn(da_ply_actor_star, 0x6f, m_pos, &m_angle, this->m_area_id, -1);
+            st = (daStar_c *)spawn(da_ply_actor_star, DOOR_REWARD_STAR_SPAWN_PARAM, m_pos, &m_angle, this->m_area_id, -1);
             if (st != 0)
                 st->collect_no_pose(this);
         }
@@ -7086,16 +7254,16 @@ int daPly_c::update_unlock_key_door() {
     extern void play_bank3_sound_at_position(unsigned int a, const FxVec3 *);
     int id;
 
-    id = this->get_body_model_id(this->param1 & 0xff, 0);
-    if (m_models.m_body_models[id]->will_hit_frame(0x5f)) {
-        play_bank3_sound_at_position(0x3b, &m_cam_space_pos);
+    id = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
+    if (m_models.m_body_models[id]->will_hit_frame(ANIM_DOOR_UNLOCK_SOUND_FRAME)) {
+        play_bank3_sound_at_position(NCS_SE_SCT_UNLOCK, &m_cam_space_pos);
     } else {
-        id = this->get_body_model_id(this->param1 & 0xff, 0);
-        if (m_models.m_body_models[id]->will_hit_frame(0x3c)) {
-            play_bank3_sound_at_position(0x42, &m_cam_space_pos);
+        id = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (m_models.m_body_models[id]->will_hit_frame(ANIM_DOOR_KEY_SET_SOUND_FRAME)) {
+            play_bank3_sound_at_position(NCS_SE_SCT_KEY_SET, &m_cam_space_pos);
         } else if (this->finished_anim()) {
             finish_door_sequence();
-            this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_root_motion_mode = 0;
         }
     }
@@ -7107,15 +7275,15 @@ int daPly_c::update_unlock_key_door() {
  * m_angle_x_speed, on the second it runs finish_door_sequence. */
 int daPly_c::update_walk_into_star_door() {
     int spd = this->m_horz_speed >> 3;
-    if (spd < 0x400) spd = 0x400;
+    if (spd < FX32_CONST(0.25)) spd = FX32_CONST(0.25);
     this->set_anim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, spd, 0);
     this->m_prev_angle.y = vec3_horz_angle(&m_pos, &m_state_target);
     this->m_angle.y = this->m_prev_angle.y;
-    if (VEC_Distance(&m_pos, &m_state_target) < 0xa000) {
+    if (VEC_Distance(&m_pos, &m_state_target) < FX32_CONST(10)) {
         if (m_state_arg == 0) {
             m_state_arg = 1;
             /* First entry constructs it: guard, three stores, ~FxVec3() registration. */
-            static FxVec3 s_anchor_off(0, 0, 0x12c000);
+            static FxVec3 s_anchor_off(0, 0, FX32_CONST(300));
             vec3_rotate_y_and_translate(&m_state_target, &m_state_anchor, m_angle_x_speed, &s_anchor_off);
         } else {
             finish_door_sequence();
@@ -7128,7 +7296,7 @@ int daPly_c::update_walk_into_star_door() {
  * the walking speed 0xa000 and moves to step 0xf. */
 int daPly_c::update_wait_before_walk() {
     if (m_state_timer == 0) {
-        this->m_horz_speed = 0xa000;
+        this->m_horz_speed = FX32_CONST(10);
         m_state_step = PLAYER_NOCTRL_STEP_WALK_INTO_STAR_DOOR;
     }
     return 0;
@@ -7142,26 +7310,26 @@ int daPly_c::update_unlock_star_door() {
     FxVec3 v;
     Coop_MusicDuck(this); /* sm64ds-coop: Sound::change_music_volume(0x14, 0x15666), ours only */
     {
-        int id = get_body_model_id(param1 & 0xff, false);
+        int id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, false);
         dExtAnmModel_c *model = m_models.m_body_models[id];
         dExtFrameCtrl_c *a = &static_cast<dExtFrameCtrl_c &>(*model);
-        if (a->will_hit_frame(0x40))
-            Coop_SysSe(0x3a); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+        if (a->will_hit_frame(ANIM_STAR_DOOR_UNLOCK_SOUND_FRAME))
+            Coop_SysSe(NCS_SE_SYS_STARDOOR_UNLOCK); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
     }
     if (finished_anim() != 0) {
         /* First entry constructs it: guard, three stores, ~FxVec3() registration. */
-        static FxVec3 s_door_msg_off(0, 0x96000, 0x64000);
+        static FxVec3 s_door_msg_off(0, FX32_CONST(150), FX32_CONST(100));
         vec3_rotate_y_and_translate(&v, &m_pos, this->m_angle.y, &s_door_msg_off);
         m_restore_music_volume = 1;
         {
             u16 *fl = &this->m_state_flags;
-            *fl |= 0x400;
+            *fl |= PLAYER_SF_RELEASE_NO_CONTROL;
         }
         {
             u8 saved = m_is_opening_big_door;
-            unsigned int msg = 0x188;
+            unsigned int msg = STAR_DOOR_UNLOCK_MESSAGE;
             if (m_state_arg)
-                msg = 0x29;
+                msg = STAR_DOOR_UNLOCK_MESSAGE_ALT;
             show_message(*this, msg, &v, 0, 2);
             m_is_opening_big_door = saved;
         }
@@ -7178,7 +7346,7 @@ int daPly_c::update_enter_door() {
             m_is_opening_big_door = 1;
         finish_door_sequence();
         m_root_motion_mode = 0;
-        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     return 0;
 }
@@ -7193,8 +7361,8 @@ int daPly_c::update_mega_grow() {
     int val;
     int id;
 
-    val = this->m_scale.y + 0xf0;
-    if (val >= 0x3000) val = 0x3000;
+    val = this->m_scale.y + FX32_CONST(0.0586);
+    if (val >= FX32_CONST(3)) val = FX32_CONST(3);
     this->m_scale.x = val;
     this->m_scale.y = val;
     this->m_scale.z = val;
@@ -7202,26 +7370,26 @@ int daPly_c::update_mega_grow() {
     v.x = this->m_pos.x;
     v.y = this->m_pos.y;
     v.z = this->m_pos.z;
-    v.y = this->m_pos.y + FX_MUL(this->m_scale.y, 0x50000);
+    v.y = this->m_pos.y + FX_MUL(this->m_scale.y, FX32_CONST(80));
 
-    id = this->get_body_model_id(param1 & 0xff, 0);
+    id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     if (m_models.m_body_models[id]->will_hit_frame(4)) {
         Coop_PtclSimple(PTCL_MEGA_GROW_A, v.x, v.y, v.z);
     } else {
-        id = this->get_body_model_id(param1 & 0xff, 0);
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id]->will_hit_frame(2)) {
             Coop_PtclSimple(PTCL_MEGA_GROW_B, v.x, v.y, v.z);
         }
     }
 
-    id = this->get_body_model_id(param1 & 0xff, 0);
-    if (m_models.m_body_models[id]->will_hit_frame(0x2f)) {
+    id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+    if (m_models.m_body_models[id]->will_hit_frame(ANIM_MEGA_GROW_END_FRAME)) {
         clear_no_control();
         m_mega_timer = 600;
     }
 
-    dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
-    if ((unsigned int)(anim.curr_frame << 4) >> 0x10 >= 0x2f) {
+    dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    if ((unsigned int)(anim.curr_frame << 4) >> 0x10 >= ANIM_MEGA_GROW_END_FRAME) {
         if (m_is_underwater == 0) {
             if (check_wait_cancels(0))
                 return 0;
@@ -7243,9 +7411,9 @@ int daPly_c::update_boo_cage_fall() {
     int *p0 = &this->m_scale.x;
     int *p1 = &this->m_scale.y;
     int *p2 = &this->m_scale.z;
-    *p0 -= 0x80;
-    *p1 -= 0x80;
-    *p2 -= 0x80;
+    *p0 -= FX32_CONST(0.03125);
+    *p1 -= FX32_CONST(0.03125);
+    *p2 -= FX32_CONST(0.03125);
     if (this->m_scale.x < 0) {
         this->m_scale.x = 0;
         this->m_scale.y = 0;
@@ -7263,19 +7431,19 @@ int daPly_c::update_boo_cage_fall() {
  * sound 0x1a) and moves to step 0xd, update_boo_cage_fall. */
 int daPly_c::update_boo_cage_shrink() {
 
-    this->m_scale.x -= 0x80;
-    this->m_scale.y -= 0x80;
-    this->m_scale.z -= 0x80;
+    this->m_scale.x -= FX32_CONST(0.03125);
+    this->m_scale.y -= FX32_CONST(0.03125);
+    this->m_scale.z -= FX32_CONST(0.03125);
 
-    unsigned int id = get_body_model_id(param1 & 0xff, false);
+    unsigned int id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, false);
     if (m_models.m_body_models[id]->will_hit_frame(1)) {
         if (this->m_state_arg == 0) {
             this->m_state_arg = 1;
         } else {
-            this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             this->m_state_step = PLAYER_NOCTRL_STEP_BOO_CAGE_FALL;
-            this->m_vert_accel = -0x4000;
-            m_angle.x = 0x4000;
+            this->m_vert_accel = -FX32_CONST(4);
+            m_angle.x = DEG(90);
             Audio::play_bank0(NCS_SE_PT_KAGO, m_cam_space_pos);
         }
     }
@@ -7290,16 +7458,16 @@ int daPly_c::update_boo_cage_rise() {
     typedef int s32;
     typedef unsigned char u8;
     int mid;
-    approach_linear(this->m_pos.x, this->m_state_target.x, 0x8000);
-    approach_linear(this->m_pos.z, this->m_state_target.z, 0x8000);
-    if (approach_asymptotic_min_step(&m_pos.y, (this->m_ground_y) + 0x190000, 0x200, 0x64000, 0x10000) ==
+    approach_linear(this->m_pos.x, this->m_state_target.x, FX32_CONST(8));
+    approach_linear(this->m_pos.z, this->m_state_target.z, FX32_CONST(8));
+    if (approach_asymptotic_min_step(&m_pos.y, (this->m_ground_y) + FX32_CONST(400), FX32_CONST(0.125), FX32_CONST(100), FX32_CONST(16)) ==
         0) {
         this->m_state_step = PLAYER_NOCTRL_STEP_BOO_CAGE_SHRINK;
-        this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         this->m_state_arg = 0;
     }
     if (this->is_anim(PLAYER_ANIM_ROLL) != 0) {
-        mid = this->get_body_model_id((param1) & 0xff, 0);
+        mid = this->get_body_model_id((param1) & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[mid]->will_hit_frame(0) != 0) {
             Audio::play_bank0(NCS_SE_PT_ROLL, m_cam_space_pos);
         }
@@ -7312,9 +7480,9 @@ int daPly_c::update_boo_cage_rise() {
 int daPly_c::update_no_control_head_turn() {
 
     if (m_state_step == PLAYER_NOCTRL_STEP_HEAD_TURN) {
-        approach_linear2(m_angle_y_speed, 0x1000, 0x400);
+        approach_linear2(m_angle_y_speed, DEG(22.5), DEG(5.625));
     } else {
-        if (approach_linear2(m_angle_y_speed, 0x4000, 0x100)) {
+        if (approach_linear2(m_angle_y_speed, DEG(90), DEG(1.40625))) {
             this->change_state(st_walk);
             return 1;
         }
@@ -7331,8 +7499,8 @@ int daPly_c::update_no_control_head_turn() {
 int daPly_c::wait_no_control_message() {
     extern int g_next_actor_update_mask;
     if (g_msg_box_open != 0) return 1;
-    m_flags &= ~0x800000;
-    g_next_actor_update_mask &= ~0x800000;
+    m_flags &= ~ACTOR_UPDATE_MASK_TALK;
+    g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
     if (this->finished_anim()) {
         if (m_is_underwater != 0)
             this->change_state(st_swim);
@@ -7379,7 +7547,7 @@ int daPly_c::update_collect_end() {
 
     if (m_attach_offset_y != -1) {
         if (m_is_underwater == 0) {
-            int id = this->get_body_model_id(param1 & 0xff, flag);
+            int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, flag);
             if (m_models.m_body_models[id]->will_hit_frame(0x20))
                 flag = 1;
         } else {
@@ -7391,15 +7559,15 @@ int daPly_c::update_collect_end() {
         m_state_timer = 20;
         m_state_step = PLAYER_NOCTRL_STEP_OPEN_MESSAGE;
         this->m_speed.y = 0;
-        m_flags |= 0x800000;
-        g_next_actor_update_mask |= 0x800000;
+        m_flags |= ACTOR_UPDATE_MASK_TALK;
+        g_next_actor_update_mask |= ACTOR_UPDATE_MASK_TALK;
         return 0;
     }
 
     if (this->finished_anim()) {
         if (m_state_step == PLAYER_NOCTRL_STEP_CHANGE_CAP) {
             if (!IsVsMode()) {
-                if ((g_save_block.file.flags2 & 0x10000000) == 0 &&
+                if ((g_save_block.file.flags2 & FILE_FLAGS2_FIRST_CAP_EVENT_DONE) == 0 &&
                     SaveImage::is_character_unlocked(PLAYER_CHAR_MARIO) == 0 && m_hat_character == PLAYER_CHAR_MARIO &&
                     m_prev_character == PLAYER_CHAR_YOSHI) {
                     m_state_step = PLAYER_NOCTRL_STEP_FIRST_CAP_EVENT;
@@ -7431,7 +7599,7 @@ int daPly_c::update_star_exit() {
         if (st == 1) {
             sub = m_no_ctrl_kind;
             if (sub == 0) {
-                if (g_current_sublevel == 0x21) {
+                if (g_current_sublevel == SUBLEVEL_METAL_SWITCH) {
                     g_return_sublevel = 4;
                     g_return_entrance_id = 7;
                 }
@@ -7439,25 +7607,25 @@ int daPly_c::update_star_exit() {
                 m_state_step = 6;
             } else if (sub == 3) {
                 switch (g_current_sublevel) {
-                case 0x24:
+                case SUBLEVEL_KOOPA1_BOSS:
                     g_return_sublevel = 2;
-                    g_return_entrance_id = 0xa;
+                    g_return_entrance_id = RETURN_ENTRANCE_KOOPA1_1F;
                     break;
-                case 0x26:
+                case SUBLEVEL_KOOPA2_BOSS:
                     g_return_sublevel = 4;
                     g_return_entrance_id = 9;
                     break;
-                case 0x2d:
-                    g_return_sublevel = 0x32;
+                case SUBLEVEL_EX_MARIO:
+                    g_return_sublevel = SUBLEVEL_PLAYROOM;
                     g_return_entrance_id = 3;
                     break;
-                case 0x2f:
+                case SUBLEVEL_EX_LUIGI:
                     g_return_sublevel = 3;
                     g_return_entrance_id = 0;
                     break;
-                case 0x31:
+                case SUBLEVEL_EX_WARIO:
                     g_return_sublevel = 5;
-                    g_return_entrance_id = 0xb;
+                    g_return_entrance_id = RETURN_ENTRANCE_EX_WARIO_2F;
                     break;
                 }
                 Coop_StarExitLevel(); /* sm64ds-coop */
@@ -7468,8 +7636,8 @@ int daPly_c::update_star_exit() {
     }
 
     {
-        int id = this->get_body_model_id(param1 & 0xff, 0);
-        if (m_models.m_body_models[id]->will_hit_frame(0x20))
+        int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (m_models.m_body_models[id]->will_hit_frame(ANIM_STAR_DOOR_TIMER_START_FRAME))
             m_state_timer = 60;
     }
     return 0;
@@ -7484,13 +7652,13 @@ int daPly_c::wait_for_no_control_landing() {
     if (m_is_airborne == 0 || m_is_underwater != 0) {
         this->m_speed.y = 0;
         st = m_no_ctrl_kind;
-        if (st == 0 || st == 1 || st == 0x11 || (u8)(st + 0xfe) <= 1) {
+        if (st == 0 || st == 1 || st == PLAYER_NOCTRL_WHITE_DOOR_STAR || (u8)(st + 0xfe) <= 1) {
             start_no_control_camera();
         } else if (st == 8) {
-            this->set_anim(PLAYER_ANIM_PUTON_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_PUTON_CAP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = PLAYER_NOCTRL_STEP_CHANGE_CAP;
         } else {
-            this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step = PLAYER_NOCTRL_STEP_STAND_AFTER_LANDING;
         }
     }
@@ -7503,7 +7671,7 @@ void daPly_c::float_to_water_surface() {
     if (m_is_underwater == 0)
         return;
     m_speed.y = get_water_idle_vert_speed();
-    r2 = g_water_height - 0x50000;
+    r2 = g_water_height - FX32_CONST(80);
     if (m_pos.y < r2)
         return;
     if (m_speed.y >= 0)
@@ -7539,7 +7707,7 @@ void daPly_c::start_wait_for_big_door() {
 void daPly_c::start_head_track_target() {
     m_state_step = PLAYER_NOCTRL_STEP_HEAD_TRACK;
     m_angle_y_speed = 0;
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     this->m_horz_speed = 0;
     this->m_speed.y = 0;
 }
@@ -7549,7 +7717,7 @@ void daPly_c::start_head_track_target() {
 void daPly_c::start_white_door_reward() {
     m_has_no_cap = 0;
     m_state_step = PLAYER_NOCTRL_STEP_DOOR_REWARD;
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_state_timer = 2;
     this->m_horz_speed = 0;
     this->m_speed.y = 0;
@@ -7563,7 +7731,7 @@ void daPly_c::start_character_intro() {
     extern dCamera_c *g_camera;
     m_has_no_cap = 0;
     m_state_step = PLAYER_NOCTRL_STEP_DOOR_REWARD;
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_state_timer = 2;
     this->m_horz_speed = 0;
     this->m_speed.y = 0;
@@ -7579,10 +7747,10 @@ void daPly_c::start_put_on_cap() {
     this->m_has_no_cap = 1;
     if (this->m_is_airborne) {
         this->m_state_step = PLAYER_NOCTRL_STEP_PUT_CAP_ON_LAND;
-        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     } else {
         this->m_state_step = PLAYER_NOCTRL_STEP_PUT_CAP_ON;
-        this->set_anim(PLAYER_ANIM_PUTON_T_CAP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_PUTON_T_CAP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
     this->m_horz_speed = 0;
     this->m_speed.y = 0;
@@ -7594,7 +7762,7 @@ void daPly_c::start_put_on_cap() {
  * from there. */
 void daPly_c::start_unlock_star_door() {
     this->m_state_step = PLAYER_NOCTRL_STEP_UNLOCK_STAR_DOOR;
-    this->set_anim(PLAYER_ANIM_STAR_OPEN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_STAR_OPEN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     dActor_c::spawn(da_ply_actor_star, 0xffff, this->m_pos, &this->m_angle, this->m_area_id, -1);
     this->m_horz_speed = 0;
     this->m_speed.y = 0;
@@ -7606,7 +7774,7 @@ void daPly_c::start_mega_grow() {
     FxVec3 v;
 
     m_state_step = PLAYER_NOCTRL_STEP_MEGA_GROW;
-    this->set_anim(PLAYER_ANIM_SCALE_UP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SCALE_UP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
 
     this->m_horz_speed = 0;
     this->m_speed.y = 0;
@@ -7614,10 +7782,10 @@ void daPly_c::start_mega_grow() {
     v.x = this->m_pos.x;
     v.y = this->m_pos.y;
     v.z = this->m_pos.z;
-    v.y = this->m_pos.y + 0x28000;
+    v.y = this->m_pos.y + FX32_CONST(40);
     Coop_PtclSimple(PTCL_MEGA_GROW_START_A, v.x, v.y, v.z);
 
-    v.y = this->m_pos.y + FX_MUL(this->m_scale.y, 0x50000);
+    v.y = this->m_pos.y + FX_MUL(this->m_scale.y, FX32_CONST(80));
     Coop_PtclSimple(PTCL_MEGA_GROW_START_B, v.x, v.y, v.z);
 }
 
@@ -7631,14 +7799,14 @@ void daPly_c::start_unlock_key_door() {
     this->m_horz_speed = 0;
     this->m_speed.y = 0;
     m_state_step = PLAYER_NOCTRL_STEP_UNLOCK_KEY_DOOR;
-    this->set_anim(PLAYER_ANIM_KEY_OPEN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_KEY_OPEN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
 }
 
 /* NoControl kind 0xc init and the tail of start_enter_star_door: step 0xe, anim 0x47, m_state_timer
  * 20, standing still; update_wait_before_walk starts the walk when the timer runs out. */
 void daPly_c::start_wait_before_walk() {
     m_state_step = PLAYER_NOCTRL_STEP_WAIT_BEFORE_WALK;
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_state_timer = 20;
     this->m_horz_speed=0;
     this->m_speed.y = 0;
@@ -7659,10 +7827,10 @@ void daPly_c::start_boo_cage_jump() {
     this->m_state_step = PLAYER_NOCTRL_STEP_BOO_CAGE_RISE;
     this->m_is_body_clsn_enabled = 0;
     if (this->m_is_airborne) {
-        this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         Audio::play_bank0(NCS_SE_PT_ROLL, this->m_cam_space_pos);
     } else {
-        this->set_anim(PLAYER_ANIM_2JMP1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_2JMP1, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         this->play_jump_sound(0);
     }
     this->m_vert_accel = 0;
@@ -7673,7 +7841,7 @@ void daPly_c::start_boo_cage_jump() {
 /* Starts PLAYER_NOCTRL_CHANGE_CAP (daObjMarioCap_c): lands first when airborne. */
 void daPly_c::start_change_cap() {
     if(m_is_airborne!=0){
-        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
     m_state_step = PLAYER_NOCTRL_STEP_LAND;
     this->m_horz_speed=0;
@@ -7684,7 +7852,7 @@ void daPly_c::start_change_cap() {
  * door anim s_enter_door_anims[side] and moves to step 7 + side, update_enter_door, with root
  * motion on and ground update and body collision off. */
 void daPly_c::start_enter_door() {
-    this->set_anim(s_enter_door_anims[m_state_step], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(s_enter_door_anims[m_state_step], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     this->m_state_step += 7;
     m_root_motion_mode = 1;
     m_skip_ground_update = 1;
@@ -7701,9 +7869,9 @@ void daPly_c::start_warp() {
     m_state_step = PLAYER_NOCTRL_STEP_STAND;
     m_skip_ground_update = 1;
     m_is_body_clsn_enabled = 0;
-    if (this->m_speed.y >= 0x14000)
-        this->m_speed.y = 0x14000;
-    if (g_next_sublevel == 0x26 || g_next_sublevel == 0x12)
+    if (this->m_speed.y >= FX32_CONST(20))
+        this->m_speed.y = FX32_CONST(20);
+    if (g_next_sublevel == SUBLEVEL_KOOPA2_BOSS || g_next_sublevel == SUBLEVEL_WATER_LAND)
         m_opacity = 0;
 }
 
@@ -7711,8 +7879,8 @@ void daPly_c::start_warp() {
  * toward the event. */
 void daPly_c::start_watch_event() {
     m_state_step = PLAYER_NOCTRL_STEP_HEAD_TURN;
-    m_angle_y_speed=0x4000;
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    m_angle_y_speed=DEG(90);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     this->m_horz_speed=0;
     this->m_speed.y = 0;
 }
@@ -7722,7 +7890,7 @@ void daPly_c::start_watch_event() {
  * starting anim 0x54 first if airborne or riding a shell. */
 void daPly_c::start_no_control_facing_camera() {
     if (m_is_airborne != 0 || is_riding_shell(this)) {
-        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
     this->m_angle.y = get_angle_to_camera(m_player_no);
     this->m_prev_angle.y = this->m_angle.y;
@@ -7770,9 +7938,9 @@ int daPly_c::is_in_no_control_kind(unsigned char h) {
         if (s == 1)
             return 1;
     } break;
-    case 0x11: {
+    case PLAYER_NOCTRL_WHITE_DOOR_STAR: {
         unsigned char s = m_state_step;
-        if (s == 0x18)
+        if (s == PLAYER_NOCTRL_STEP_DOOR_REWARD)
             return 1;
     }
         /* fallthrough */
@@ -7812,33 +7980,33 @@ int daPly_c::is_in_no_control_kind(unsigned char h) {
         if ((unsigned char)(s + 0xf5) <= 2)
             return 1;
     } break;
-    case 0xa:
-    case 0xc: {
+    case PLAYER_NOCTRL_ENTER_STAR_DOOR:
+    case PLAYER_NOCTRL_WAIT_BEFORE_WALK: {
         unsigned char s = m_state_step;
         if ((unsigned char)(s + 0xf2) <= 1)
             return 1;
     } break;
-    case 0xb: {
+    case PLAYER_NOCTRL_UNLOCK_KEY_DOOR: {
         unsigned char s = m_state_step;
-        if (s == 0x10)
+        if (s == PLAYER_NOCTRL_STEP_UNLOCK_KEY_DOOR)
             return 1;
     } break;
-    case 0xd: {
+    case PLAYER_NOCTRL_MEGA_GROW: {
         unsigned char s = m_state_step;
-        if (s == 0x11)
+        if (s == PLAYER_NOCTRL_STEP_MEGA_GROW)
             return 1;
     } break;
-    case 0xe: {
+    case PLAYER_NOCTRL_UNLOCK_STAR_DOOR: {
         unsigned char s = m_state_step;
-        if (s == 0x12)
+        if (s == PLAYER_NOCTRL_STEP_UNLOCK_STAR_DOOR)
             return 1;
     } break;
-    case 0xf: {
+    case PLAYER_NOCTRL_PUT_CAP_BACK_ON: {
         unsigned char s = m_state_step;
         if ((unsigned char)(s + 0xea) <= 1)
             return 1;
     } break;
-    case 0x10: {
+    case PLAYER_NOCTRL_CHARACTER_INTRO: {
         unsigned char s = m_state_step;
         if ((unsigned char)(s + 0xe8) <= 1)
             return 1;
@@ -7856,7 +8024,7 @@ int daPly_c::is_state_no_control() {
 void daPly_c::finish_door_sequence() {
 
     if (m_is_opening_big_door) {
-        m_state_step = 0x13;
+        m_state_step = PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR;
         return;
     }
     this->change_state(st_walk);
@@ -7928,7 +8096,7 @@ int daPly_c::jump_into_boo_cage(FxVec3 &v_) {
     if (!this->set_no_control_state(PLAYER_NOCTRL_BOO_CAGE, -1, 0))
         return 0;
     m_state_target = *v;
-    m_angle.y = vec3_horz_angle(v, &m_pos) + 0x8000;
+    m_angle.y = vec3_horz_angle(v, &m_pos) + DEG(180);
     return 1;
 }
 
@@ -7943,7 +8111,7 @@ int daPly_c::try_talk_to_door(unsigned char a) {
 }
 
 int daPly_c::is_opening_door_with_star() {
-    return this->is_in_no_control_kind(0xe) || this->get_talk_state() > 0;
+    return this->is_in_no_control_kind(PLAYER_NOCTRL_UNLOCK_STAR_DOOR) || this->get_talk_state() > 0;
 }
 
 int daPly_c::try_talk_to_key_door() {
@@ -7972,9 +8140,9 @@ int daPly_c::try_enter_star_door(FxVec3 &pos_, short kind) {
             m_angle_x_speed = kind;
             m_state_arg = 0;
             /* First entry constructs it: guard, three stores, ~FxVec3() registration. */
-            static FxVec3 s_star_door_off(0, 0, 0x64000);
+            static FxVec3 s_star_door_off(0, 0, FX32_CONST(100));
             vec3_rotate_y_and_translate(&m_state_target, &m_state_anchor, m_angle_x_speed, &s_star_door_off);
-            m_angle.y = vec3_horz_angle(&pos_, &m_pos) + 0x8000;
+            m_angle.y = vec3_horz_angle(&pos_, &m_pos) + DEG(180);
             return 1;
         }
     }
@@ -7989,7 +8157,7 @@ int daPly_c::try_enter_star_door(FxVec3 &pos_, short kind) {
 // notes/mwccarm-codegen.md 6bc.
 int daPly_c::can_enter_door(unsigned char door) {
     if (is_state(st_no_control)) {
-        if (!(m_state_step == 0x13 && m_is_opening_big_door != 0))
+        if (!(m_state_step == PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR && m_is_opening_big_door != 0))
             return 0;
     }
     if (is_state(st_walk) || is_state(daPly_c::s_state_wait) || is_state(st_no_control) ||
@@ -8018,7 +8186,7 @@ void daPly_c::play_mamma_mia_sound() {
 
 int daPly_c::try_exit_white_door_with_star() {
     if (is_state(st_no_control)) {
-        if (m_state_step != 0x13 || m_is_opening_big_door == 0)
+        if (m_state_step != PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR || m_is_opening_big_door == 0)
             return 0;
     }
     return this->set_no_control_state(PLAYER_NOCTRL_WHITE_DOOR_STAR, -1, 1) != 0;
@@ -8028,7 +8196,7 @@ int daPly_c::try_exit_white_door_with_star() {
  * at the big door. */
 int daPly_c::try_start_character_intro() {
     if (this->is_state(st_no_control)) {
-        if (this->m_state_step != 0x13 || this->m_is_opening_big_door == 0)
+        if (this->m_state_step != PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR || this->m_is_opening_big_door == 0)
             return 0;
     }
     return this->set_no_control_state(PLAYER_NOCTRL_CHARACTER_INTRO, -1, 1) != 0;
@@ -8046,18 +8214,18 @@ int daPly_c::st_debug_fly_main() {
 
     if (g_controller_inputs[g_active_player_slot].mag != 0) {
         m_prev_angle.y = m_desired_angle_y;
-        m_horz_speed = scale_by_stick_mag(0x50000, 0);
+        m_horz_speed = scale_by_stick_mag(FX32_CONST(80), 0);
     }
 
     idx = g_active_player_slot;
     flags = g_controller_inputs[idx].held;
     if (flags & 2) {
-        m_pos.y += 0x28000;
+        m_pos.y += FX32_CONST(40);
     } else if (flags & 1) {
-        m_pos.y -= 0x28000;
+        m_pos.y -= FX32_CONST(40);
     }
 
-    if (g_pad_data[idx].pressed & 0x400) {
+    if (g_pad_data[idx].pressed & PAD_BUTTON_X) {
         this->change_state(st_walk);
     }
 
@@ -8099,7 +8267,7 @@ void daPly_c::update_camera_mode() {
     if (!IsVsMode() && !(g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE))
         return;
 
-    if (g_controller_inputs[g_active_player_slot].pressed & 0x8000) {
+    if (g_controller_inputs[g_active_player_slot].pressed & PLAYER_INPUT_CAMERA_VIEW) {
         old = m_use_far_camera;
         h = g_camera;
         (m_use_far_camera)++;
@@ -8124,7 +8292,7 @@ void daPly_c::update_camera_mode() {
                 }
             }
             if (old == 0) {
-                Coop_SysSe(0xe); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
+                Coop_SysSe(NCS_SE_SYS_BUZZER); /* sm64ds-coop: sound_play_bank2_2_d, ours only */
                 m_use_far_camera = old;
                 break;
             }
@@ -8204,14 +8372,14 @@ int daPly_c::st_camera_zoom_cleanup() {
 int daPly_c::try_enter_ending_from_zoom() {
     short ang;
     short angle;
-    if (m_surface_type == 0xd && count_stars() >= 0xe) {
+    if (m_surface_type == SURFACE_TYPE_LIGHT_BEAM && count_stars() >= LIGHT_BEAM_MIN_STARS) {
         ang = m_head_rot[2];
         angle = get_angle_to_camera(m_player_no);
-        if (ang <= 0x1c00 && angle >= -0x1000 && angle <= 0x1000) {
-            load_level(0x1f, 0, 1, 0, 0xe);
+        if (ang <= DEG(39.375) && angle >= -DEG(22.5) && angle <= DEG(22.5)) {
+            load_level(SUBLEVEL_HABATAKE, 0, 1, 0, HABATAKE_RETURN_ENTRANCE);
             dScene_c::set_and_stop_color_fader();
-            g_scene_color_fader.color = 0x7fff;
-            sound_play_bank2_2_d(0x1e);
+            g_scene_color_fader.color = GX_RGB(31, 31, 31);
+            sound_play_bank2_2_d(NCS_SE_SYS_DECIDE);
             return 1;
         }
     }
@@ -8229,7 +8397,7 @@ int daPly_c::st_camera_zoom_main() {
     if (g_next_sublevel < 0) {
         if ((unsigned short)(m_state_flags & 4) == 0) {
             this->change_state(st_walk);
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             anim.curr_frame = 0;
             m_prev_angle.y = m_angle.y;
             return 1;
@@ -8238,7 +8406,8 @@ int daPly_c::st_camera_zoom_main() {
             m_state_flags &= ~4;
         }
         look_at_camera();
-        if (g_controller_inputs[g_active_player_slot].pressed & 0x8f03) {
+        if (g_controller_inputs[g_active_player_slot].pressed & (PLAYER_INPUT_CAMERA_VIEW | PLAYER_INPUT_DASH | PLAYER_INPUT_CROUCH | PLAYER_INPUT_CAM_LEFT
+               | PLAYER_INPUT_CAM_RIGHT | PLAYER_INPUT_JUMP | PLAYER_INPUT_ATTACK)) {
             m_state_flags &= ~4;
         }
         Coop_ZoomLook(this); /* sm64ds-coop: try_enter_ending_from_zoom() */
@@ -8249,20 +8418,20 @@ int daPly_c::st_camera_zoom_main() {
 
 void daPly_c::look_at_camera() {
     extern dCamera_c *g_camera;
-    s16 r4 = 0x4000;
+    s16 r4 = DEG(90);
     int ang;
     int r8;
     if (m_player_no == g_local_player_id) {
         r4 -= g_camera->m_angle_x;
     }
-    ang = (short)((m_angle.y - get_angle_to_camera(m_player_no)) + 0x8000);
+    ang = (short)((m_angle.y - get_angle_to_camera(m_player_no)) + DEG(180));
     r8 = ang;
     if (r8 < -0x2aaa)
         r8 = -0x2aaa;
     if (r8 > 0x2aaa)
         r8 = 0x2aaa;
-    m_head_rot[1] = (short)FX_MUL(r8, 0xc00);
-    m_head_rot[2] = (short)FX_MUL(r4, 0xc00);
+    m_head_rot[1] = (short)FX_MUL(r8, FX32_CONST(0.75));
+    m_head_rot[2] = (short)FX_MUL(r4, FX32_CONST(0.75));
     m_head_rot_mode = 2;
 }
 
@@ -8274,7 +8443,7 @@ int daPly_c::st_camera_zoom_init() {
     int pid = m_player_no;
     cam->zoom_in(pid);
     cam->set_camera_zoom_state(m_player_no);
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     g_camera_zoom_unused_flag = 0;
     return 1;
 }
@@ -8307,13 +8476,13 @@ int daPly_c::start_climb(dCc_c *clsn) {
                 return 0;
         }
 
-        if (clsn->flags & 0x400000)
+        if (clsn->flags & DCC_PLAYER)
             return 0;
 
         {
             FxVec3 &pos = clsn->get_pos();
-            if (m_pos.y - pos.y < -0x64000)
-                m_pos.y = pos.y - 0x64000;
+            if (m_pos.y - pos.y < -FX32_CONST(100))
+                m_pos.y = pos.y - FX32_CONST(100);
         }
 
         m_climb_clsn = clsn;
@@ -8334,15 +8503,15 @@ int daPly_c::st_headstand_main() {
     switch (st) {
     case 2:
         if (this->finished_anim()) {
-            this->set_anim(PLAYER_ANIM_HANDSTAND_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_HANDSTAND_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step = 3;
         }
         break;
     case 3: {
         s16 val = g_controller_inputs[g_active_player_slot].ny;
         u16 mag = g_controller_inputs[g_active_player_slot].held;
-        if (val > 0x200) {
-            this->set_anim(PLAYER_ANIM_HANDSTAND_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        if (val > FX32_CONST(0.125)) {
+            this->set_anim(PLAYER_ANIM_HANDSTAND_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = 4;
         }
         update_climb_turn(mag);
@@ -8367,7 +8536,7 @@ int daPly_c::st_headstand_main() {
 
 int daPly_c::st_headstand_init() {
     extern dCamera_c *g_camera;
-    this->set_anim(PLAYER_ANIM_HANDSTAND_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_HANDSTAND_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 2;
     m_vert_accel = 0;
     m_horz_speed = 0;
@@ -8380,11 +8549,11 @@ int daPly_c::st_headstand_init() {
 int daPly_c::play_climb_step_sound() {
     int a = is_anim(PLAYER_ANIM_TREE_CLIMB);
     if (a == 0) return a;
-    dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+    dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
     if ((int)((unsigned int)(anim.curr_frame << 4) >> 0x10) < 8) {
         unsigned char f = m_state_arg;
         if (f != 0) return f;
-        if (m_climb_clsn->flags & 0x1000000) /* a tree */
+        if (m_climb_clsn->flags & DCC_TREE) /* a tree */
             Audio::play_bank0(NCS_SE_PT_TREE_UP, m_cam_space_pos);
         else
             Audio::play_bank0(NCS_SE_PT_POLE_UP, m_cam_space_pos);
@@ -8400,7 +8569,7 @@ int daPly_c::play_climb_slide_sound() {
     if (v >= 0x100)
         v = 0x100;
     int code = NCS_SE_PL_POLEDOWN;
-    if (m_climb_clsn->flags & 0x1000000) /* a tree */
+    if (m_climb_clsn->flags & DCC_TREE) /* a tree */
         code = NCS_SE_PL_TREE_DOWN;
     int r = sound_keep_looping_at_with_pitch(m_looping_sound_handle, 0, code, 3, v, &m_cam_space_pos, 0);
     m_looping_sound_handle = r;
@@ -8409,24 +8578,24 @@ int daPly_c::play_climb_slide_sound() {
 
 void daPly_c::spawn_climb_slide_particle() {
     dCc_c *r1 = m_climb_clsn;
-    if ((r1->flags & 0x1000000) == 0)
+    if ((r1->flags & DCC_TREE) == 0)
         return;
     if ((r1->height >> 2) > m_attach_offset_y)
         return;
-    FxVec3 v(m_pos.x, m_pos.y + 0x32000, m_pos.z);
+    FxVec3 v(m_pos.x, m_pos.y + FX32_CONST(50), m_pos.z);
     unsigned int id;
     switch (g_current_sublevel) {
-    case 0x13:
-    case 0xa:
-        id = 0xba;
+    case SUBLEVEL_SNOW_LAND:
+    case SUBLEVEL_SNOW_MT:
+        id = PTCL_CLIMB_TREE_SNOW;
         break;
     case 6:
-        id = 0xb8;
+        id = PTCL_CLIMB_TREE_BOMBHEI;
         break;
-    case 0x10:
+    case SUBLEVEL_DESERT_LAND:
         return;
     default:
-        id = 0xb9;
+        id = PTCL_CLIMB_TREE;
         break;
     }
     m_particle1 = Coop_PtclNew(m_particle1, id, v.x, v.y, v.z, 0, 0);
@@ -8471,7 +8640,7 @@ int daPly_c::st_climb_main() {
     if (param1 == PLAYER_CHAR_WARIO) {
         off.y = 0;
         off.x = 0;
-        off.z = -0x10000;
+        off.z = -FX32_CONST(16);
         vec3_rotate_y_and_translate(&pos, &m_climb_clsn->get_pos(), m_angle.y, &off);
     }
     m_pos.x = pos.x;
@@ -8479,10 +8648,10 @@ int daPly_c::st_climb_main() {
 
     {
         dCamera_c *cam = g_camera;
-        if (m_climb_clsn->flags & 0x1000000) {
+        if (m_climb_clsn->flags & DCC_TREE) {
             cam->set_climb_state(m_player_no);
         } else {
-            s32 v = FX_MUL(m_climb_clsn->height, 0xb33);
+            s32 v = FX_MUL(m_climb_clsn->height, FX32_CONST(0.7));
             if (v <= m_attach_offset_y) {
                 cam->set_climb_state(m_player_no);
             } else {
@@ -8493,9 +8662,9 @@ int daPly_c::st_climb_main() {
 
     switch (m_state_step) {
     case PLAYER_CLIMB_STEP_GRAB:
-        approach_angle(&this->m_angle_y_speed, 0, 8, 0x2000, 0x200);
+        approach_angle(&this->m_angle_y_speed, 0, 8, DEG(45), DEG(2.8125));
         if (finished_anim()) {
-            this->set_anim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step = PLAYER_CLIMB_STEP_HOLD;
         }
         break;
@@ -8504,27 +8673,27 @@ int daPly_c::st_climb_main() {
         s16 v;
         u16 flags_e = g_controller_inputs[g_active_player_slot].pressed;
         u16 flags_c = g_controller_inputs[g_active_player_slot].held;
-        if (flags_e & 0x400) {
-            s16 ang = (s16)(m_angle.y + 0x8000);
+        if (flags_e & PLAYER_INPUT_CROUCH) {
+            s16 ang = (s16)(m_angle.y + DEG(180));
             s32 t = (u16)ang;
             s32 ti = (t >> 4) * 2;
             s16 cosv = FX_SinCosTable_[ti];
-            m_pos.x += FX_MUL(cosv, 0x64000);
+            m_pos.x += FX_MUL(cosv, FX32_CONST(100));
             s16 sinv = FX_SinCosTable_[ti + 1];
-            m_pos.z += FX_MUL(sinv, 0x64000);
+            m_pos.z += FX_MUL(sinv, FX32_CONST(100));
             this->change_state(st_fall);
             return 1;
         }
 
         {
             v = g_controller_inputs[g_active_player_slot].ny;
-            if (v < -0x400) {
+            if (v < -FX32_CONST(0.25)) {
                 play_climb_step_sound();
                 m_angle_y_speed = 0;
-                approach_linear(this->m_angle.y, get_angle_to_camera(m_player_no), 0x200);
+                approach_linear(this->m_angle.y, get_angle_to_camera(m_player_no), DEG(2.8125));
                 if (m_climb_clsn->height <= m_attach_offset_y) {
-                    if ((m_climb_clsn->flags & 0x2000000) && m_speed.y == 0 &&
-                        g_controller_inputs[g_active_player_slot].ny < -0xc00 && m_state_work == 1) {
+                    if ((m_climb_clsn->flags & DCC_HANDSTAND) && m_speed.y == 0 &&
+                        g_controller_inputs[g_active_player_slot].ny < -FX32_CONST(0.75) && m_state_work == 1) {
                         this->change_state(st_headstand);
                     }
                     m_attach_offset_y = m_climb_clsn->height;
@@ -8532,38 +8701,38 @@ int daPly_c::st_climb_main() {
                 } else {
                     s32 mag;
                     if (g_controller_inputs[g_active_player_slot].touching == 0) {
-                        mag = (g_controller_inputs[g_active_player_slot].held & 0x800) ? 0xc000 : 0x6660;
+                        mag = (g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_DASH) ? FX32_CONST(12) : FX32_CONST(6.3984);
                     } else {
-                        mag = 0xc000;
+                        mag = FX32_CONST(12);
                     }
                     s16 av = g_controller_inputs[g_active_player_slot].ny;
                     if (av < 0)
                         av = -av;
                     s32 fx = FX_MUL(mag, av);
-                    add_clamped(&this->m_speed.y, 0x800, fx);
-                    this->set_anim(PLAYER_ANIM_TREE_CLIMB, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-                    s32 fx2 = FX_MUL(fx, 0x500);
-                    if (fx2 >= 0x4000)
-                        fx2 = 0x4000;
+                    add_clamped(&this->m_speed.y, FX32_CONST(0.5), fx);
+                    this->set_anim(PLAYER_ANIM_TREE_CLIMB, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+                    s32 fx2 = FX_MUL(fx, FX32_CONST(0.3125));
+                    if (fx2 >= FX32_CONST(4))
+                        fx2 = FX32_CONST(4);
                     {
                         dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id((u8)param1, 0)];
                         anim.speed = fx2;
                     }
                     m_state_work = 0;
                 }
-            } else if (v > 0x200) {
+            } else if (v > FX32_CONST(0.125)) {
                 play_climb_slide_sound();
                 m_state_timer = 30;
                 {
                     s32 mag;
                     if (g_controller_inputs[g_active_player_slot].touching == 0) {
-                        mag = (g_controller_inputs[g_active_player_slot].held & 0x800) ? 0x1e000 : 0xfff0;
+                        mag = (g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_DASH) ? FX32_CONST(30) : FX32_CONST(15.996);
                     } else {
-                        mag = 0x1e000;
+                        mag = FX32_CONST(30);
                     }
                     s16 val = g_controller_inputs[g_active_player_slot].ny;
                     s32 fx = FX_MUL(mag, val);
-                    add_clamped(&this->m_speed.y, -0x800, fx);
+                    add_clamped(&this->m_speed.y, -FX32_CONST(0.5), fx);
                 }
                 m_angle_y_speed -= 0x40;
                 {
@@ -8575,9 +8744,9 @@ int daPly_c::st_climb_main() {
                     m_angle_y_speed = av;
                 }
                 if (!is_anim(PLAYER_ANIM_TREE_POSE)) {
-                    this->set_anim(PLAYER_ANIM_TREE_POSE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                    this->set_anim(PLAYER_ANIM_TREE_POSE, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
                 }
-                if (m_attach_offset_y < -0x64000) {
+                if (m_attach_offset_y < -FX32_CONST(100)) {
                     this->change_state(st_fall);
                     return 1;
                 }
@@ -8586,7 +8755,7 @@ int daPly_c::st_climb_main() {
                 m_speed.y = 0;
                 update_climb_turn(flags_c);
                 if (!is_anim(PLAYER_ANIM_TREE_WAIT)) {
-                    this->set_anim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                    this->set_anim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
                 }
             }
         }
@@ -8608,12 +8777,12 @@ int daPly_c::st_climb_main() {
 
     {
         s32 y = m_climb_clsn->get_pos().y;
-        if ((m_pos.y - y) < -0x64000) {
-            m_pos.y = y - 0x64000;
+        if ((m_pos.y - y) < -FX32_CONST(100)) {
+            m_pos.y = y - FX32_CONST(100);
         }
     }
-    if (m_attach_offset_y < -0x64000) {
-        m_attach_offset_y = -0x64000;
+    if (m_attach_offset_y < -FX32_CONST(100)) {
+        m_attach_offset_y = -FX32_CONST(100);
     }
     {
         s32 t2 = m_climb_clsn->height;
@@ -8651,16 +8820,16 @@ int daPly_c::st_climb_init() {
     md_cc_ac_pos_c.flags |= 4;
     md_cc_ac_pos_c.flags &= ~8;
 
-    if (m_horz_speed <= 0xa000) {
+    if (m_horz_speed <= FX32_CONST(10)) {
         m_angle_y_speed = 0;
-        this->set_anim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_TREE_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         m_state_step = PLAYER_CLIMB_STEP_HOLD;
     } else {
         int val = m_horz_speed / 16;
         m_angle_y_speed = (short)val;
-        if (m_angle_y_speed >= 0x3000)
-            m_angle_y_speed = 0x3000;
-        this->set_anim(PLAYER_ANIM_TREE_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        if (m_angle_y_speed >= DEG(67.5))
+            m_angle_y_speed = DEG(67.5);
+        this->set_anim(PLAYER_ANIM_TREE_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_state_step = PLAYER_CLIMB_STEP_GRAB;
     }
 
@@ -8677,12 +8846,12 @@ int daPly_c::st_climb_init() {
 
     m_state_work = 0;
     m_walk_timer = 3;
-    this->md_cc_ac_pos_c.height = 0x5a000;
+    this->md_cc_ac_pos_c.height = FX32_CONST(90);
     m_hide_shadow = 1;
 
     {
         dCc_c *b = m_climb_clsn;
-        if (b->flags & 0x1000000) {
+        if (b->flags & DCC_TREE) {
             if ((b->height >> 2) <= this->m_attach_offset_y) {
                 if (was_state(&st_headstand) == 0) {
                     m_jump_combo_timer = 15;
@@ -8705,7 +8874,7 @@ int daPly_c::push_apart_climbing_players() {
 
     if (md_cc_ac_pos_c.other_owner == 0)
         return 0;
-    if ((md_cc_ac_pos_c.hit_flags & 0x400000) == 0)
+    if ((md_cc_ac_pos_c.hit_flags & DCC_PLAYER) == 0)
         return 0;
     o = (daPly_c *)dActor_c::find_with_id(md_cc_ac_pos_c.other_owner);
     if (o == 0 || o == this)
@@ -8754,11 +8923,11 @@ int daPly_c::try_fall_off_climb() {
  * CSE'd to one load: 0xe0 against 0xe4. A PadInputState * or s16 * local
  * keeps both loads but adds the slot with mla and reads [p, #0xa]: 25/57 off. */
 void daPly_c::update_climb_turn(unsigned short) {
-    int idx = g_active_player_slot * 0x18;
+    int idx = g_active_player_slot * CONTROLLER_INPUT_STRIDE;
     /* Through (int): plain player->m_angle_y_speed reschedules the 0x69c add and moves bytes. */
     s16 curval = *(s16 *)((int)&m_angle_y_speed);
     *(s16 *)((int)&m_angle_y_speed) =
-        curval + (s16)FX_MUL(*(s16 *)((char *)&g_controller_inputs[0].nx + idx), 0x80);
+        curval + (s16)FX_MUL(*(s16 *)((char *)&g_controller_inputs[0].nx + idx), FX32_CONST(0.03125));
     {
         s16 tv2 = *(s16 *)((char *)&g_controller_inputs[0].nx + idx);
         {
@@ -8766,7 +8935,7 @@ void daPly_c::update_climb_turn(unsigned short) {
             if (av < 0)
                 av = (s16)(-av);
             {
-                int mag32 = FX_MUL(av, 0x480);
+                int mag32 = FX_MUL(av, FX32_CONST(0.28125));
                 s16 mag = (s16)mag32;
                 s16 nmag = (s16)(-mag);
                 s16 cur2 = m_angle_y_speed;
@@ -8821,10 +8990,10 @@ int daPly_c::st_shell_cleanup() {
     if (p != 0) {
         p->m_carrier = 0;
         m_riding_shell = 0;
-        m_pos.y += 0x46000;
+        m_pos.y += FX32_CONST(70);
         m_is_airborne = 1;
         m_land_sound_played = 0;
-        end_state_music(0x33);
+        end_state_music(NCS_BGM_MUTEKI);
     }
     return 1;
 }
@@ -8850,7 +9019,7 @@ int daPly_c::st_shell_main() {
 
     if (m_mesh_clsn.is_on_wall()) {
         int ang = CoreLib::atan2(m_wall_normal.x, m_wall_normal.z);
-        if (angle_delta(ang, m_prev_angle.y) > 0x6000) {
+        if (angle_delta(ang, m_prev_angle.y) > DEG(135)) {
             if (m_mesh_clsn.get_wall_result()->surface.clps.get_floor_class() != 1) {
                 flag = 1;
             }
@@ -8858,7 +9027,7 @@ int daPly_c::st_shell_main() {
     }
 
     if (flag) {
-        start_wall_bonk((s16)(m_angle.y + 0x8000));
+        start_wall_bonk((s16)(m_angle.y + DEG(180)));
         return 1;
     }
 
@@ -8867,19 +9036,19 @@ int daPly_c::st_shell_main() {
         int accel;
         if (g_controller_inputs[g_active_player_slot].mag != 0) {
             target = m_desired_angle_y;
-            accel = 0x40000;
+            accel = FX32_CONST(64);
         } else {
             target = m_angle.y;
-            accel = 0x18000;
+            accel = FX32_CONST(24);
         }
         s16 angle_save = m_prev_angle.y;
-        approach_angle(&m_prev_angle.y, target, 8, 0x800, 0x100);
+        approach_angle(&m_prev_angle.y, target, 8, DEG(11.25), DEG(1.40625));
         m_angle.y = m_prev_angle.y;
         update_shell_lean(angle_save);
         {
             int spd = m_horz_speed;
-            int step = 0x1100;
-            if (spd > 0) step = 0x600;
+            int step = FX32_CONST(1.0625);
+            if (spd > 0) step = FX32_CONST(0.375);
             approach_linear(m_horz_speed, accel, step);
         }
         apply_slope_accel();
@@ -8891,12 +9060,12 @@ int daPly_c::st_shell_main() {
         {
             if (g_controller_inputs[g_active_player_slot].pressed & 2) {
                 m_state_step++;
-                m_speed.y = (m_horz_speed >> 2) + 0x2a000;
+                m_speed.y = (m_horz_speed >> 2) + FX32_CONST(42);
                 m_is_airborne = 1;
                 m_land_sound_played = 0;
                 play_jump_sound(0);
                 return 1;
-            } else if (g_controller_inputs[g_active_player_slot].held & 0x400) {
+            } else if (g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_CROUCH) {
                 if (has_swallowable_mouth_obj()) {
                     this->change_state(st_swallow);
                 } else {
@@ -8909,30 +9078,30 @@ int daPly_c::st_shell_main() {
     } else {
         if (m_is_airborne == 0) {
             m_state_step = 0;
-            m_head_rot[2] = 0x1000;
+            m_head_rot[2] = DEG(22.5);
             m_spine_rot[2] = m_head_rot[2];
         } else {
             m_head_rot[2] = 0;
             m_spine_rot[2] = m_head_rot[2];
-            update_air_movement(0x1800, 0x800);
-            m_vert_accel = -0x4000;
-            m_terminal_velocity = -0x4b000;
+            update_air_movement(FX32_CONST(1.5), FX32_CONST(0.5));
+            m_vert_accel = -FX32_CONST(4);
+            m_terminal_velocity = -FX32_CONST(75);
             if (m_speed.y >= 0) {
-                m_vert_accel = -0x8000;
+                m_vert_accel = -FX32_CONST(8);
                 if (g_controller_inputs[g_active_player_slot].held & 2) {
-                    m_vert_accel = -0x3400;
+                    m_vert_accel = -FX32_CONST(3.25);
                 }
             } else {
                 if ((g_controller_inputs[g_active_player_slot].held & 2) && m_has_wings != 0) {
-                    m_vert_accel = -0x2000;
-                    m_terminal_velocity = -0x25800;
+                    m_vert_accel = -FX32_CONST(2);
+                    m_terminal_velocity = -FX32_CONST(37.5);
                 }
             }
         }
     }
 
     if (this->finished_anim() && this->is_anim(PLAYER_ANIM_RIDE_START)) {
-        this->set_anim(PLAYER_ANIM_RIDE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_RIDE, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     advance_anims();
     return 1;
@@ -8946,40 +9115,40 @@ void daPly_c::update_shell_lean(int angle) {
     delta = angle - m_prev_angle.y;
     third = m_horz_speed / 12;
     v = (s16)FX_MUL(delta, third);
-    if (v < -0x1800)
-        v = -0x1800;
-    else if (v > 0x1800)
-        v = 0x1800;
-    approach_angle(&m_spine_rot[1], v, 8, 0x200, 0x20);
+    if (v < -DEG(33.75))
+        v = -DEG(33.75);
+    else if (v > DEG(33.75))
+        v = DEG(33.75);
+    approach_angle(&m_spine_rot[1], v, 8, DEG(2.8125), 0x20);
     m_head_rot[0] = -m_spine_rot[1];
     m_angle.z = m_spine_rot[1];
-    w = (s16)FX_MUL(m_horz_speed, 0xaa);
+    w = (s16)FX_MUL(m_horz_speed, FX32_CONST(0.0415));
     if (w < 0)
         w = 0;
-    else if (w > 0x1000)
-        w = 0x1000;
-    approach_angle(&m_spine_rot[2], w, 8, 0x200, 0x20);
+    else if (w > FX32_CONST(1))
+        w = FX32_CONST(1);
+    approach_angle(&m_spine_rot[2], w, 8, DEG(2.8125), 0x20);
     m_head_rot_mode = 1;
-    m_model_offset_y = 0x46000;
+    m_model_offset_y = FX32_CONST(70);
 }
 
 int daPly_c::st_shell_init() {
     release_held_actor();
-    this->set_anim(PLAYER_ANIM_RIDE_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_RIDE_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
-    start_state_music(0x33);
+    start_state_music(NCS_BGM_MUTEKI);
     return 1;
 }
 
 int daPly_c::st_hurt_water_main() {
     if (update_swim_health())
         return 1;
-    approach_linear(m_horz_speed, 0, 0x800);
+    approach_linear(m_horz_speed, 0, FX32_CONST(0.5));
     int t = get_water_idle_vert_speed();
-    approach_linear(m_speed.y, t, 0x800);
+    approach_linear(m_speed.y, t, FX32_CONST(0.5));
     if (this->finished_anim()) {
         if ((m_state_step & 1) == 0) {
-            m_prev_angle.y = m_prev_angle.y + 0x8000;
+            m_prev_angle.y = m_prev_angle.y + DEG(180);
             m_angle.y = m_prev_angle.y;
         }
         if (this->get_health()) {
@@ -8995,7 +9164,7 @@ int daPly_c::st_hurt_water_main() {
             return 1;
         }
     }
-    int lim = g_water_height - 0x50000;
+    int lim = g_water_height - FX32_CONST(80);
     if (m_pos.y >= lim && (m_clsn_flags & 1) == 0) {
         if (m_speed.y >= 0) {
             m_pos.y = lim;
@@ -9010,16 +9179,16 @@ int daPly_c::st_hurt_water_main() {
 int daPly_c::st_hurt_water_init() {
     extern dCamera_c *g_camera;
     unsigned a = s_hurt_water_anims[m_state_step & 1];
-    this->set_anim(a, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(a, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_work = 0;
     m_state_arg = 0;
     m_vert_accel = 0;
-    m_terminal_velocity = -0xc000;
-    m_speed.y = 0x10000;
+    m_terminal_velocity = -FX32_CONST(12);
+    m_speed.y = FX32_CONST(16);
     m_is_taking_damage = 1;
     if (m_hurt_damage) {
-        int b = m_state_step & 0xf0;
-        if (b == 0 || b == 0x10) {
+        int b = m_state_step & HURT_SOURCE_MASK;
+        if (b == 0 || b == HURT_SOURCE_EFFECT) {
             blow_off_cap();
             drop_star();
         }
@@ -9056,40 +9225,40 @@ int daPly_c::st_metal_water_water_main() {
     if (m_state_work == 0) {
         v = 0;
         if (g_controller_inputs_mag[g_active_player_slot].a != 0) {
-            v = scale_by_stick_mag(0x14000, 0x1000);
-            approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x20, 0x1000, 0x10);
+            v = scale_by_stick_mag(FX32_CONST(20), FX32_CONST(1.0));
+            approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x20, DEG(22.5), 0x10);
         }
         m_angle.y = m_prev_angle.y;
-        approach_linear(m_horz_speed, v, 0x400);
+        approach_linear(m_horz_speed, v, FX32_CONST(0.25));
         py = m_pos.y;
-        lim = py + 0x46000;
+        lim = py + FX32_CONST(70);
         if (m_is_mega != 0)
-            lim = py + 0xd2000;
+            lim = py + FX32_CONST(210);
         if (g_water_height > lim) {
-            m_vert_accel = -0x1800;
-            m_terminal_velocity = -0x14000;
+            m_vert_accel = -FX32_CONST(1.5);
+            m_terminal_velocity = -FX32_CONST(20);
         } else {
-            m_vert_accel = -0x4000;
-            m_terminal_velocity = -0x4b000;
+            m_vert_accel = -FX32_CONST(4);
+            m_terminal_velocity = -FX32_CONST(75);
         }
         if (m_is_airborne == 0) {
             Audio::play_bank0(NCS_SE_PT_METAL_LAND_W, m_cam_space_pos);
             FxVec3 pos = m_pos;
             if (m_is_mega != 0) {
-                pos.y += 0x19000;
+                pos.y += FX32_CONST(25);
                 Coop_PtclSimple(PTCL_MEGA_GROUND_PUFF_WATER, pos.x, pos.y, pos.z);
             } else {
-                pos.y += 0x32000;
-                Coop_PtclSimple(0xd7, pos.x, pos.y, pos.z);
+                pos.y += FX32_CONST(50);
+                Coop_PtclSimple(PTCL_METAL_LAND_PUFF, pos.x, pos.y, pos.z);
             }
             if (g_controller_inputs_mag[g_active_player_slot].a != 0) {
                 this->change_state(st_metal_water_ground);
             } else {
                 m_horz_speed = 0;
                 if (m_state_step != 0)
-                    this->set_anim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                    this->set_anim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 else
-                    this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                    this->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_work = 1;
             }
         }
@@ -9109,10 +9278,10 @@ int daPly_c::st_metal_water_water_init() {
     m_is_airborne = 1;
     m_land_sound_played = 0;
     if (m_state_step == 0) {
-        set_vert_speed_by_char_factor(0x20000);
-        this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        set_vert_speed_by_char_factor(FX32_CONST(32));
+        this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     } else {
-        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
     Audio::play_bank0(NCS_SE_PT_METAL_JUMP_W, m_cam_space_pos);
     m_state_work = 0;
@@ -9124,7 +9293,7 @@ int daPly_c::st_metal_water_ground_main() {
     if (update_swim_health())
         return 1;
     int u703 = m_is_mega;
-    if ((g_water_height - 0x50000) < (m_pos.y - 0xa000)) {
+    if ((g_water_height - FX32_CONST(80)) < (m_pos.y - FX32_CONST(10))) {
         m_is_underwater = 0;
         this->change_state(st_walk);
         return 1;
@@ -9134,7 +9303,7 @@ int daPly_c::st_metal_water_ground_main() {
         this->change_state(st_metal_water_water);
         return 1;
     }
-    if (m_is_airborne != 0 && (m_pos.y - m_ground_y) >= 0x32000) {
+    if (m_is_airborne != 0 && (m_pos.y - m_ground_y) >= FX32_CONST(50)) {
         m_state_step = 1;
         this->change_state(st_metal_water_water);
         return 1;
@@ -9146,16 +9315,16 @@ int daPly_c::st_metal_water_ground_main() {
     (this)->update_mega_water_surface_effect();
     int approach = 0;
     if (g_controller_inputs[g_active_player_slot].mag != 0) {
-        approach_angle(&m_prev_angle.y, m_desired_angle_y, 8, 0x1000, 0x80);
-        approach = scale_by_stick_mag(0x14000, 0x1000);
+        approach_angle(&m_prev_angle.y, m_desired_angle_y, 8, DEG(22.5), DEG(0.703125));
+        approach = scale_by_stick_mag(FX32_CONST(20), FX32_CONST(1.0));
     }
-    approach_linear(m_horz_speed, approach, 0x1000);
+    approach_linear(m_horz_speed, approach, FX32_ONE);
     m_angle.y = m_prev_angle.y;
     if(m_is_mega != 0){
         if(m_horz_speed == 0){
-            this->set_anim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         }else if(this->is_anim(PLAYER_ANIM_SU_WAIT) != 0){
-            this->set_anim(PLAYER_ANIM_SU_WALK_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SU_WALK_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         }else if(this->is_anim(PLAYER_ANIM_SU_WALK_START) != 0){
             if(this->finished_anim() != 0){
                 this->set_anim(PLAYER_ANIM_SU_WALK, PLAYER_ANIM_FLAG_LOOP, g_controller_inputs[g_active_player_slot].mag * 2, 0);
@@ -9166,23 +9335,23 @@ int daPly_c::st_metal_water_ground_main() {
                 this->set_anim(PLAYER_ANIM_SU_WALK, PLAYER_ANIM_FLAG_LOOP, v * 2, 0);
                 spawn_mega_footstep();
             }else{
-                this->set_anim(PLAYER_ANIM_SU_WALK_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SU_WALK_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             }
         }
     }else if(m_horz_speed == 0){
-        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }else{
-        this->set_anim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         int r5 = (int)((((long long)m_horz_speed << 9) + 0x800) >> 12);
-        if(r5 < 0x400) r5 = 0x400;
+        if(r5 < FX32_CONST(0.25)) r5 = FX32_CONST(0.25);
         dExtFrameCtrl_c &anim =
             *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
         anim.speed = r5;
         if (m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)]->will_hit_frame(4) !=
                 0 ||
             m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)]->will_hit_frame(
-                0x13) != 0) {
-            sound_play_at_with_pitch(0, 0xaa, &m_cam_space_pos, m_horz_speed);
+                PLY_FOOTSTEP_FRAME_B) != 0) {
+            sound_play_at_with_pitch(0, NCS_SE_PT_METAL_WALK_W, &m_cam_space_pos, m_horz_speed);
         }
     }
     advance_anims();
@@ -9193,15 +9362,15 @@ int daPly_c::st_metal_water_ground_init() {
     dActor_c *p = m_held_obj;
     if (is_holding_object(this)) {
         if (is_actor_id(p, da_ply_actor_monkey_star) || is_actor_id(p, da_ply_actor_monkey_thief)) {
-            p->m_flags &= ~0x4000;
-            m_held_obj->m_flags &= ~0x100;
+            p->m_flags &= ~ACTOR_FLAG_CARRIED;
+            m_held_obj->m_flags &= ~ACTOR_FLAG_HELD;
             m_held_obj = 0;
         }
     }
     Audio::play_char_voice(m_character, NCS_SE_VO_STOP, m_cam_space_pos);
-    m_vert_accel = -0x1800;
-    m_terminal_velocity = -0x14000;
-    if (m_horz_speed >= 0x14000) m_horz_speed = 0x14000;
+    m_vert_accel = -FX32_CONST(1.5);
+    m_terminal_velocity = -FX32_CONST(20);
+    if (m_horz_speed >= FX32_CONST(20)) m_horz_speed = FX32_CONST(20);
     m_is_underwater = 1;
     return 1;
 }
@@ -9211,7 +9380,7 @@ int daPly_c::st_metal_water_ground_init() {
 void daPly_c::update_mega_water_surface_effect() {
     if (this->m_is_mega == 0)
         return;
-    if (this->m_pos.y + 0x180000 <= g_water_height)
+    if (this->m_pos.y + FX32_CONST(384) <= g_water_height)
         return;
     this->spawn_water_surface_effect(this->m_horz_speed);
 }
@@ -9219,7 +9388,7 @@ void daPly_c::update_mega_water_surface_effect() {
 int daPly_c::st_swim_cleanup() {
     if (m_swim_music_pushed != 0) {
         m_swim_music_pushed = 0;
-        end_state_music(0x33);
+        end_state_music(NCS_BGM_MUTEKI);
     }
     return 1;
 }
@@ -9233,21 +9402,21 @@ void daPly_c::split_speed_by_pitch(int v, int *out1, int *out2) {
 
 /* Starts holding an object underwater: the swim_carry anim. */
 int daPly_c::start_swim_carry() {
-    this->set_anim(PLAYER_ANIM_SWIM_CARRY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SWIM_CARRY, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     this->m_state_step = PLAYER_SWIM_STEP_GRAB;
     return 7;
 }
 
 /* Back to treading water: the paddle_end anim. */
 void daPly_c::start_paddle_end() {
-    set_anim(PLAYER_ANIM_PADDLE_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    set_anim(PLAYER_ANIM_PADDLE_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = PLAYER_SWIM_STEP_IDLE;
     m_state_timer = 0;
 }
 
 /* The swim_attack anim, for 16 frames. */
 void daPly_c::start_swim_attack_anim() {
-    set_anim(PLAYER_ANIM_SWIM_ATTACK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    set_anim(PLAYER_ANIM_SWIM_ATTACK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = PLAYER_SWIM_STEP_ATTACK;
     m_state_timer = 16;
     m_state_work &= 0xa;
@@ -9264,14 +9433,14 @@ void daPly_c::start_swim_attack() {
 
 /* The second paddle stroke. */
 void daPly_c::start_paddle_stroke2() {
-    set_anim(PLAYER_ANIM_PADDLE2, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    set_anim(PLAYER_ANIM_PADDLE2, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = PLAYER_SWIM_STEP_STROKE2;
     m_state_timer = 7;
 }
 
 /* The first paddle stroke and its sound. */
 void daPly_c::start_paddle_stroke1() {
-    set_anim(PLAYER_ANIM_PADDLE1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    set_anim(PLAYER_ANIM_PADDLE1, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = PLAYER_SWIM_STEP_STROKE1;
     m_state_timer = 15;
     m_state_work &= 0xfe;
@@ -9290,24 +9459,24 @@ void daPly_c::update_swim_tilt() {
             before = m_angle.x;
             tilt_to_floor(0);
             if (before >= m_angle.x)
-                approach_linear2(m_prev_angle.x, m_angle.x, 0x200);
+                approach_linear2(m_prev_angle.x, m_angle.x, DEG(2.8125));
         } else if (fl & 2) {
             if (g_controller_inputs[g_active_player_slot].ny == 0) {
                 if (m_prev_angle.x > 0) {
                     short *q = &m_prev_angle.x;
-                    *q += 0x200;
+                    *q += DEG(2.8125);
                     if (m_prev_angle.x > 0x3f00)
                         m_prev_angle.x = 0x3f00;
                 } else {
                     short *q = &m_prev_angle.x;
-                    *q -= 0x200;
+                    *q -= DEG(2.8125);
                     if (m_prev_angle.x < -0x3f00)
                         m_prev_angle.x = -0x3f00;
                 }
             }
         }
     }
-    approach_linear2(m_angle_x_speed, m_angle.z, 0x200);
+    approach_linear2(m_angle_x_speed, m_angle.z, DEG(2.8125));
     m_angle.z = m_angle_x_speed;
 }
 
@@ -9321,7 +9490,7 @@ void daPly_c::update_swim_pitch() {
     lim = (short)FX_MUL(g_controller_inputs_ny[g_active_player_slot].f0, -0x3f00);
     lim &= 0xfff0;
 
-    step = m_prev_angle.x > 0 ? 0x100 : 0x200;
+    step = m_prev_angle.x > 0 ? DEG(1.40625) : DEG(2.8125);
     if (m_prev_angle.x < lim) {
         m_prev_angle.x += step;
         if (m_prev_angle.x > lim)
@@ -9343,10 +9512,10 @@ void daPly_c::update_swim_pitch() {
     m_model_offset_y = 0;
     w = m_angle.x;
     if (w >= 0)
-        m_model_offset_y = FX_MUL(w, 0xc000);
+        m_model_offset_y = FX_MUL(w, FX32_CONST(12));
 
-    a = (short)(m_angle.x - 0x2000);
-    if (a < -0x2000) a = -0x2000;
+    a = (short)(m_angle.x - DEG(45));
+    if (a < -DEG(45)) a = -DEG(45);
     if (a > 0) a = 0;
     idx = (u16)(short)(a * 2) >> 4;
     m_model_offset_z = FX_SinCosTable_[idx * 2 + 1] * -0x30;
@@ -9371,7 +9540,7 @@ void daPly_c::update_swim_turn() {
     if (target > 0) {
         if (m_angle_y_speed < 0) {
             s16 *q = &m_angle_y_speed;
-            *q = *q + 0x40;
+            *q = *q + SWIM_TURN_ACCEL;
             if (m_angle_y_speed > c)
                 m_angle_y_speed = c;
         } else {
@@ -9380,14 +9549,14 @@ void daPly_c::update_swim_turn() {
     } else if (target < 0) {
         if (m_angle_y_speed > 0) {
             s16 *q = &m_angle_y_speed;
-            *q = *q - 0x40;
+            *q = *q - SWIM_TURN_ACCEL;
             if (m_angle_y_speed < -c)
                 m_angle_y_speed = -c;
         } else {
             approach_linear2(m_angle_y_speed, target, step);
         }
     } else {
-        approach_linear2(m_angle_y_speed, 0, 0x40);
+        approach_linear2(m_angle_y_speed, 0, SWIM_TURN_ACCEL);
     }
 
     {
@@ -9451,29 +9620,29 @@ int daPly_c::st_swim_main() {
     if (update_swim_health() != 0)
         return 1;
 
-    t4 = (g_controller_inputs[g_active_player_slot].held) & 0x802;
+    t4 = (g_controller_inputs[g_active_player_slot].held) & (PLAYER_INPUT_DASH | PLAYER_INPUT_JUMP);
     m_angle_x_speed = m_angle.z;
     update_swim_turn();
     update_swim_pitch();
 
     if (m_jump_combo_timer != 0) {
         pos = m_pos;
-        pos.y += 0x32000;
-        m_particle3 = Coop_NewCheckWater(m_particle3, 0xcd, pos.x, pos.y, pos.z, 0);
+        pos.y += FX32_CONST(50);
+        m_particle3 = Coop_NewCheckWater(m_particle3, PTCL_SWIM_TRAIL, pos.x, pos.y, pos.z, 0);
     }
 
     if (m_prev_vert_speed == 0 && m_mesh_clsn.is_on_ground() != 0) {
         fr = surface_info_get_normal((int)&m_mesh_clsn.get_floor_result()->surface);
         ang = fr[1];
-        if (ang < 0x720 && ang > 0x400 && m_pos.y >= m_water_surface_y - 0xc8000) {
+        if (ang < DEG(10.02) && ang > DEG(5.625) && m_pos.y >= m_water_surface_y - FX32_CONST(200)) {
             int at;
-            m_pos.y = m_pre_clsn_pos.y - 0x8000;
+            m_pos.y = m_pre_clsn_pos.y - FX32_CONST(8);
             at = CoreLib::atan2(fr[0], fr[2]);
             vec.x = 0;
             vec.y = 0;
-            at = at + 0x8000;
+            at = at + DEG(180);
             yaw = (short)at;
-            vec.z = (*(int *)((char *)g_debug_settings + 0x244)) << 0xc;
+            vec.z = (*(int *)((char *)g_debug_settings + DEBUG_SETTING_SLOPE_PUSH)) << 0xc;
             vec3_rotate_y_and_translate(&out, &m_pos, yaw, &vec);
             m_pos.x = out.x;
             m_pos.y = out.y;
@@ -9483,14 +9652,14 @@ int daPly_c::st_swim_main() {
 
     switch (m_state_step) {
     case PLAYER_SWIM_STEP_ENTER:
-        m_prev_angle.x = -0x4000;
+        m_prev_angle.x = -DEG(90);
         m_prev_angle.z = 0;
         m_angle.x = 0;
         m_angle.z = 0;
         m_angle_y_speed = 0;
-        approach_linear(m_prev_vert_speed, 0, 0x5000);
+        approach_linear(m_prev_vert_speed, 0, FX32_CONST(5));
         if (this->is_anim(PLAYER_ANIM_SWIM_WAIT) == 0 && this->finished_anim() != 0) {
-            this->set_anim(PLAYER_ANIM_SWIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SWIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         }
         if (m_prev_vert_speed == 0) {
             m_state_step = PLAYER_SWIM_STEP_IDLE;
@@ -9499,37 +9668,37 @@ int daPly_c::st_swim_main() {
         }
         break;
     case PLAYER_SWIM_STEP_IDLE:
-        speed_step = 0x800;
+        speed_step = FX32_CONST(0.5);
         if (m_state_timer != 0)
-            speed_step = 0x200;
+            speed_step = FX32_CONST(0.125);
         approach_linear(m_prev_vert_speed, 0, speed_step);
         if (this->is_anim(PLAYER_ANIM_SWIM_WAIT) == 0) {
             if (this->finished_anim() != 0) {
-                this->set_anim(PLAYER_ANIM_SWIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SWIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             }
-        } else if (m_angle.x >= 0x1000) {
+        } else if (m_angle.x >= DEG(22.5)) {
             dExtFrameCtrl_c &anim =
                 *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
-            if (anim.speed != 0x3000) {
+            if (anim.speed != FX32_CONST(3)) {
                 dExtFrameCtrl_c &again =
                     *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
-                again.speed = 0x3000;
+                again.speed = FX32_CONST(3);
             }
         } else if (m_angle_y_speed != 0) {
             dExtFrameCtrl_c &anim =
                 *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
-            if (anim.speed != 0x2000) {
+            if (anim.speed != FX32_CONST(2)) {
                 dExtFrameCtrl_c &again =
                     *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
-                again.speed = 0x2000;
+                again.speed = FX32_CONST(2);
             }
         } else {
             dExtFrameCtrl_c &anim =
                 *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
-            if (anim.speed != 0x1000) {
+            if (anim.speed != FX32_ONE) {
                 dExtFrameCtrl_c &again =
                     *m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)];
-                again.speed = 0x1000;
+                again.speed = FX32_ONE;
             }
         }
         if (try_enter_water_jump_state() != 0)
@@ -9543,12 +9712,12 @@ int daPly_c::st_swim_main() {
     case PLAYER_SWIM_STEP_STROKE1:
         a4 = m_state_timer;
         if (a4 >= 0xa)
-            strokeStep = 0x800;
+            strokeStep = FX32_CONST(0.5);
         else if (a4 <= 4)
-            strokeStep = 0x1800;
+            strokeStep = FX32_CONST(1.5);
         else
             strokeStep = 0;
-        approach_linear(m_prev_vert_speed, scale_swim_speed(0x10000), strokeStep);
+        approach_linear(m_prev_vert_speed, scale_swim_speed(FX32_CONST(16)), strokeStep);
         if (m_state_timer < 10 && t4 == 0) {
             m_state_work |= 1;
         }
@@ -9561,11 +9730,11 @@ int daPly_c::st_swim_main() {
         }
         break;
     case PLAYER_SWIM_STEP_KICK:
-        approach_linear(m_prev_vert_speed, scale_swim_speed(0xc000), 0x200);
+        approach_linear(m_prev_vert_speed, scale_swim_speed(FX32_CONST(12)), FX32_CONST(0.125));
         if (try_enter_water_jump_state() != 0)
             return 1;
         if (t4 != 0) {
-            this->set_anim(PLAYER_ANIM_SWIM, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SWIM, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             if (m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)]->will_hit_frame(
                     0) != 0) {
                 Audio::play_bank0(NCS_SE_PT_SWIM_FOOT, m_cam_space_pos);
@@ -9575,7 +9744,7 @@ int daPly_c::st_swim_main() {
         }
         break;
     case PLAYER_SWIM_STEP_STROKE2:
-        approach_linear(m_prev_vert_speed, 0, 0x400);
+        approach_linear(m_prev_vert_speed, 0, FX32_CONST(0.25));
         if (try_enter_water_jump_state() != 0)
             return 1;
         if (m_state_timer == 0 && t4 != 0) {
@@ -9592,12 +9761,12 @@ int daPly_c::st_swim_main() {
         break;
     case PLAYER_SWIM_STEP_ATTACK:
         set_first_punch_attack_clsn();
-        target_speed = scale_swim_speed(0x10000);
+        target_speed = scale_swim_speed(FX32_CONST(16));
         a4 = m_state_timer;
         if (a4 >= 5)
-            speed_step = 0x1000;
+            speed_step = FX32_CONST(1.0);
         else if (a4 == 0) {
-            speed_step = 0x800;
+            speed_step = FX32_CONST(0.5);
             target_speed = 0;
         } else
             speed_step = 0;
@@ -9606,8 +9775,8 @@ int daPly_c::st_swim_main() {
             if (is_holding_object(this)) {
                 m_state_step = PLAYER_SWIM_STEP_CARRY;
                 m_state_timer = 240;
-                m_held_obj->m_flags |= 0x4000;
-                this->set_anim(PLAYER_ANIM_PADDLE_CARRY, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                m_held_obj->m_flags |= ACTOR_FLAG_CARRIED;
+                this->set_anim(PLAYER_ANIM_PADDLE_CARRY, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             } else {
                 start_paddle_end();
             }
@@ -9626,23 +9795,23 @@ int daPly_c::st_swim_main() {
         if (this->finished_anim() != 0) {
             m_state_step = PLAYER_SWIM_STEP_CARRY;
             m_state_timer = 240;
-            this->set_anim(PLAYER_ANIM_PADDLE_CARRY, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-            m_held_obj->m_flags |= 0x4000;
-            start_state_music(0x33);
+            this->set_anim(PLAYER_ANIM_PADDLE_CARRY, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+            m_held_obj->m_flags |= ACTOR_FLAG_CARRIED;
+            start_state_music(NCS_BGM_MUTEKI);
             m_swim_music_pushed = 1;
         }
         break;
     case PLAYER_SWIM_STEP_CARRY:
-        approach_linear(m_prev_vert_speed, scale_swim_speed(0x1e000), 0x400);
+        approach_linear(m_prev_vert_speed, scale_swim_speed(FX32_CONST(30)), FX32_CONST(0.25));
         if ((g_controller_inputs[g_active_player_slot].pressed) & 1) {
-            this->set_anim(PLAYER_ANIM_SWIM_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SWIM_THROW, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = PLAYER_SWIM_STEP_THROW;
-            end_state_music(0x33);
+            end_state_music(NCS_BGM_MUTEKI);
         }
         if (m_state_timer == 0 || !is_holding_object(this)) {
             release_held_actor();
             start_paddle_end();
-            end_state_music(0x33);
+            end_state_music(NCS_BGM_MUTEKI);
             m_swim_music_pushed = 0;
         }
         if (m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)]->will_hit_frame(0) !=
@@ -9652,7 +9821,7 @@ int daPly_c::st_swim_main() {
         break;
     case PLAYER_SWIM_STEP_THROW:
         if (m_models.m_body_models[this->get_body_model_id((unsigned char)param1, 0)]->will_hit_frame(
-                0xd) != 0) {
+                SWIM_THROW_RELEASE_FRAME) != 0) {
             throw_held_obj();
         }
         if (this->finished_anim() != 0) {
@@ -9690,15 +9859,15 @@ int daPly_c::try_enter_water_jump_state() {
     a2.x = m_pos.x;
     a2.y = m_pos.y;
     a2.z = m_pos.z;
-    a1.y += 0x50000;
-    a2.y += 0x96000;
+    a1.y += FX32_CONST(80);
+    a2.y += FX32_CONST(150);
     rl1.set_obj_and_line(a1, a2, this);
     if (rl1.detect_clsn()) {
         return 0;
     }
 
     ok = 0;
-    if (g_controller_inputs_ny[g_active_player_slot].f0 >= 0xa00) {
+    if (g_controller_inputs_ny[g_active_player_slot].f0 >= FX32_CONST(0.625)) {
         ok = 1;
     } else {
         int ax, bz, bx, az, by, ay;
@@ -9707,13 +9876,13 @@ int daPly_c::try_enter_water_jump_state() {
         dBgCh_Lin rl2;
         ax = m_pos.x;
         az = m_pos.z;
-        ay = m_pos.y + 0x32000;
+        ay = m_pos.y + FX32_CONST(50);
         b1.x = ax;
         b1.y = ay;
         b1.z = az;
         bz = m_pos.z + FX_SinCosTable_[(ang >> 4) * 2 + 1] * 0x64;
         bx = m_pos.x + FX_SinCosTable_[(ang >> 4) * 2] * 0x64;
-        by = m_pos.y + 0x32000;
+        by = m_pos.y + FX32_CONST(50);
         b2.x = bx;
         b2.y = by;
         b2.z = bz;
@@ -9721,7 +9890,7 @@ int daPly_c::try_enter_water_jump_state() {
         if (rl2.detect_clsn()) {
             rl2.surface.copy_normal_to(nrm);
             if (nrm.y == 0) {
-                if (angle_delta(CoreLib::atan2(nrm.x, nrm.z), m_angle.y) >= 0x5000)
+                if (angle_delta(CoreLib::atan2(nrm.x, nrm.z), m_angle.y) >= DEG(112.5))
                     ok = 1;
             }
         }
@@ -9739,10 +9908,10 @@ int daPly_c::st_swim_init() {
     extern dCamera_c *g_camera;
     release_held_actor();
     Audio::play_char_voice(m_character, NCS_SE_VO_STOP, m_cam_space_pos);
-    this->set_anim(PLAYER_ANIM_SWIM_IN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SWIM_IN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = PLAYER_SWIM_STEP_ENTER;
     m_vert_accel = 0;
-    m_terminal_velocity = -0xc000;
+    m_terminal_velocity = -FX32_CONST(12);
     m_is_underwater = 1;
     g_camera->set_water_surface_state(m_player_no);
     m_prev_vert_speed = m_speed.y;
@@ -9770,7 +9939,7 @@ int daPly_c::update_swim_water_surface() {
     int y, threshold;
     FxVec3 pos;
 
-    threshold = g_water_height - 0x50000;
+    threshold = g_water_height - FX32_CONST(80);
     y = m_pos.y;
     if (y >= threshold) {
         if ((m_clsn_flags & 1) == 0) {
@@ -9779,7 +9948,7 @@ int daPly_c::update_swim_water_surface() {
                 m_speed.y = 0;
             }
         } else {
-            if (threshold < y - 0xa000) {
+            if (threshold < y - FX32_CONST(10)) {
                 m_is_underwater = 0;
                 change_state(st_walk);
                 return 1;
@@ -9800,19 +9969,19 @@ int daPly_c::update_swim_water_surface() {
     update_water_camera();
 
     {
-        u32 idx = get_body_model_id(param1 & 0xff, 0);
+        u32 idx = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         dExtAnmModel_c *m1 = m_models.m_body_models[idx];
         Mat4x3 *base;
         u32 idx2;
         dExtAnmModel_c *m2;
         base = &m1->data.transforms[15];
-        idx2 = get_body_model_id(param1 & 0xff, 0);
+        idx2 = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         m2 = m_models.m_body_models[idx2];
         MTX_MultVec43(&base->t, &m2->mat4x3, &pos);
     }
     vec3_lsl_in_place(&pos, 3);
 
-    if (pos.y < g_water_height - 0x1e000) {
+    if (pos.y < g_water_height - FX32_CONST(30)) {
         Coop_NewBubble(pos);
         if (m_state_wait_timer == 0) {
             Audio::play_bank3(NCS_SE_SCT_BIGBUBBLE, m_cam_space_pos);
@@ -9831,9 +10000,9 @@ void daPly_c::clamp_swim_height() {
     if (!is_state(st_swim))
         return;
 
-    if (m_pos.y >= g_water_height - 0x50000) {
+    if (m_pos.y >= g_water_height - FX32_CONST(80)) {
         if (!m_mesh_clsn.is_on_ground())
-            m_pos.y = g_water_height - 0x50000;
+            m_pos.y = g_water_height - FX32_CONST(80);
     }
 
     dBgCh_Lin rl;
@@ -9843,21 +10012,21 @@ void daPly_c::clamp_swim_height() {
     v2.x = m_pos.x;
     v2.y = m_pos.y;
     v2.z = m_pos.z;
-    v1.y += 0x50000;
-    v2.y += 0x96000;
+    v1.y += FX32_CONST(80);
+    v2.y += FX32_CONST(150);
     rl.set_obj_and_line(v1, v2, this);
     if (rl.detect_clsn()) {
         ::FxVec3 cp = rl.get_clsn_pos();
-        if (m_pos.y >= cp.y - 0x82000) {
-            m_pos.y -= 0x4000;
-            if (m_pos.y < cp.y - 0x82000)
-                m_pos.y = cp.y - 0x82000;
+        if (m_pos.y >= cp.y - FX32_CONST(130)) {
+            m_pos.y -= FX32_CONST(4);
+            if (m_pos.y < cp.y - FX32_CONST(130))
+                m_pos.y = cp.y - FX32_CONST(130);
         }
     }
 }
 
 void daPly_c::spawn_water_surface_effect(int moving) {
-    FxVec3 pos(m_pos.x, g_water_height + 0x3000, m_pos.z);
+    FxVec3 pos(m_pos.x, g_water_height + FX32_CONST(3), m_pos.z);
 
     if (m_is_mega != 0) {
         if (moving != 0) {
@@ -9882,16 +10051,16 @@ void daPly_c::spawn_water_splash() {
     FxVec3 v = m_pos;
     int effect_id;
 
-    v.y = g_water_height + 0x4b000;
-    effect_id = 0xce;
+    v.y = g_water_height + FX32_CONST(75);
+    effect_id = PTCL_WATER_ENTRY_RAISED;
     if (m_is_mega)
-        effect_id = 0x54;
+        effect_id = PTCL_MEGA_WATER_ENTRY_RAISED;
     Coop_NewFitWaterRaised(0, effect_id, v.x, v.y, v.z, 0);
 
-    v.y = g_water_height + 0x3000;
-    effect_id = 0xcf;
+    v.y = g_water_height + FX32_CONST(3);
+    effect_id = PTCL_WATER_ENTRY_SURFACE;
     if (m_is_mega)
-        effect_id = 0x55;
+        effect_id = PTCL_MEGA_WATER_ENTRY_SURFACE;
     Coop_NewFitWater(0, effect_id, v.x, v.y, v.z, 0);
 
     if (m_is_mega)
@@ -9911,8 +10080,8 @@ void daPly_c::spawn_water_splash() {
  * st_hurt_water_main, st_swallow_main and the no-control underwater idle. */
 int daPly_c::get_water_idle_vert_speed() {
     int v;
-    if (g_water_height - 0x50000 - m_pos.y < 0x1f4000)
-        return 0x1800;
+    if (g_water_height - FX32_CONST(80) - m_pos.y < FX32_CONST(500))
+        return FX32_CONST(1.5);
     v = s_character_water_sink_speeds[param1];
     return -(int)((((long long)v << 13) + 0x800) >> 12);
 }
@@ -9920,7 +10089,7 @@ int daPly_c::get_water_idle_vert_speed() {
 /* Deeper than 0x8c below the water surface: N64's update_mario_health
  * recovers health only above waterLevel - 140. */
 int daPly_c::is_head_underwater() {
-    return g_water_height - 0x50000 >= m_pos.y + 0x3c000;
+    return g_water_height - FX32_CONST(80) >= m_pos.y + FX32_CONST(60);
 }
 
 /* Hysteresis for the swim camera, toggling m_state_work bit 2: set_water_surface_state when
@@ -9930,12 +10099,12 @@ void daPly_c::update_water_camera() {
     dCamera_c *g = g_camera;
 
     if (m_state_work & 2) {
-        if (g_water_height - 0x50000 - m_pos.y >= 0x64000)
+        if (g_water_height - FX32_CONST(80) - m_pos.y >= FX32_CONST(100))
             return;
         g->set_water_surface_state(m_player_no);
         m_state_work ^= 2;
     } else {
-        if (g_water_height - 0x50000 - m_pos.y <= 0x12c000)
+        if (g_water_height - FX32_CONST(80) - m_pos.y <= FX32_CONST(300))
             return;
         g->set_underwater_state(m_player_no);
         m_state_work |= 2;
@@ -9957,13 +10126,13 @@ int daPly_c::update_swim_health() {
         return 0;
 
     snow_water = 0;
-    if (g_current_sublevel == 0x13 || g_current_sublevel == 0x14 || g_current_sublevel == 0x30)
+    if (g_current_sublevel == SUBLEVEL_SNOW_LAND || g_current_sublevel == SUBLEVEL_SNOW_KAMA || g_current_sublevel == SUBLEVEL_EX_W_MAP)
         snow_water = 1;
 
     if (is_head_underwater() == 0 && snow_water == 0) {
         m_air_drain_counter = 0;
         if (m_walk_timer == 0) {
-            heal(0x100);
+            heal(PLAYER_HEALTH_UNIT);
             m_walk_timer = 15;
         }
         return 0;
@@ -9974,7 +10143,7 @@ int daPly_c::update_swim_health() {
         drain_period = 80;
 
     if (get_health() <= 2) {
-        m_surface_sound_handle = Coop_AlarmLong(m_surface_sound_handle, 2, 0x27, m_cam_space_pos, 0); /* sm64ds-coop: Sound::play_long, ours only */
+        m_surface_sound_handle = Coop_AlarmLong(m_surface_sound_handle, 2, NCS_SE_SYS_ALARM_LV, m_cam_space_pos, 0); /* sm64ds-coop: Sound::play_long, ours only */
     }
 
     {
@@ -9984,7 +10153,7 @@ int daPly_c::update_swim_health() {
 
     if (m_air_drain_counter >= drain_period) {
         m_air_drain_counter = 0;
-        if (take_damage(0x100, 0) != 0) {
+        if (take_damage(PLAYER_HEALTH_UNIT, 0) != 0) {
             drop_held_obj();
             die(7);
             return 1;
@@ -10006,19 +10175,19 @@ int daPly_c::is_water_below_surface() {
     FxVec3 v;
     int y = m_pos.y;
     int g = g_water_height;
-    if (g < y - 0x64000)
+    if (g < y - FX32_CONST(100))
         return 0;
     {
         int d = g - y;
         if (d < 0)
             d = -d;
-        if (d >= 0xc8000)
+        if (d >= FX32_CONST(200))
             return 1;
     }
     dBgCh_Gnd rg;
     {
         int z = m_pos.z;
-        int yy = g_water_height + 0xc8000;
+        int yy = g_water_height + FX32_CONST(200);
         int x = m_pos.x;
         v.x = x;
         v.y = yy;
@@ -10039,8 +10208,8 @@ int daPly_c::is_water_below_surface() {
         g_water_height = m_water_surface_y;
         return 1;
     }
-    if (g_current_sublevel == 0x21) {
-        m_water_surface_y = 0x80000000;
+    if (g_current_sublevel == SUBLEVEL_METAL_SWITCH) {
+        m_water_surface_y = PLY_NO_FLOOR_Y;
         g_water_height = m_water_surface_y;
         return 0;
     }
@@ -10067,13 +10236,13 @@ int daPly_c::check_ceiling_hit() {
     int y2 = m_pos.y;
     v2.y = y2;
     v2.z = m_pos.z;
-    v1.y = y1 + 0x64000;
-    v2.y = y2 + 0x96000;
-    lim = 0x8c000;
+    v1.y = y1 + FX32_CONST(100);
+    v2.y = y2 + FX32_CONST(150);
+    lim = FX32_CONST(140);
     if (is_holding_object(this)) {
         if (param1 == PLAYER_CHAR_WARIO) {
-            v2.y += 0x32000;
-            lim = 0xb4000;
+            v2.y += FX32_CONST(50);
+            lim = FX32_CONST(180);
         }
     }
     line.stop_ignoring_vanish_surfaces();
@@ -10085,7 +10254,7 @@ int daPly_c::check_ceiling_hit() {
         if (line.surface.clps.get_surface_type() == 3) {
             if (!is_holding_object(this)) {
                 change_state(st_ceiling_grate);
-                m_pos.y = cp.y - 0x78000;
+                m_pos.y = cp.y - FX32_CONST(120);
                 return 1;
             }
         }
@@ -10093,7 +10262,7 @@ int daPly_c::check_ceiling_hit() {
             int d = cp.y - m_pos.y;
             if (d < 0) d = -d;
             if (d < lim) {
-                m_speed.y = -0x1000;
+                m_speed.y = -FX32_ONE;
                 m_clsn_flags |= 8;
                 dBgPi hit(line);
                 dActor_c *a = dActor_c::find_with_id(hit.get_clsn_id());
@@ -10122,8 +10291,8 @@ int daPly_c::get_ceiling_grate_y() {
     int y2 = m_pos.y;
     v2.y = y2;
     v2.z = m_pos.z;
-    v1.y = y1 + 0x64000;
-    v2.y = y2 + 0xb4000;
+    v1.y = y1 + FX32_CONST(100);
+    v2.y = y2 + FX32_CONST(180);
     line.set_obj_and_line(v1, v2, this);
     if (line.detect_clsn()) {
         if (line.surface.clps.get_surface_type() == 3) {
@@ -10135,7 +10304,7 @@ int daPly_c::get_ceiling_grate_y() {
             return ret;
         }
     }
-    return (int)0x80000000;
+    return (int)PLY_NO_FLOOR_Y;
 }
 
 /* st_ceiling_grate_main: while the stick is held, accelerates m_horz_speed toward a stick-scaled
@@ -10144,8 +10313,8 @@ void daPly_c::update_ceiling_grate_move() {
     extern PadInputState g_controller_inputs[];
     if (g_controller_inputs[g_active_player_slot].mag == 0)
         return;
-    approach_linear(m_horz_speed, scale_by_stick_mag(0x8000, 0x2000), 0x1000);
-    approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x10, 0x1000, 0x200);
+    approach_linear(m_horz_speed, scale_by_stick_mag(FX32_CONST(8), FX32_CONST(2)), FX32_ONE);
+    approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x10, DEG(22.5), DEG(2.8125));
     m_angle.y = m_prev_angle.y;
 }
 
@@ -10161,9 +10330,9 @@ int daPly_c::st_ceiling_grate_main() {
     int spd;
 
     r4 = get_ceiling_grate_y();
-    if (r4 == 0x80000000) {
+    if (r4 == PLY_NO_FLOOR_Y) {
         m_pos = m_pre_clsn_pos;
-        r4 = m_pos.y + 0x90000;
+        r4 = m_pos.y + FX32_CONST(144);
     }
 
     {
@@ -10171,7 +10340,7 @@ int daPly_c::st_ceiling_grate_main() {
             this->change_state(st_walk);
             return 1;
         }
-        if (g_controller_inputs[g_active_player_slot].pressed & 0x400) {
+        if (g_controller_inputs[g_active_player_slot].pressed & PLAYER_INPUT_CROUCH) {
             if (has_swallowable_mouth_obj() != 0)
                 this->change_state(st_swallow);
             else
@@ -10187,10 +10356,10 @@ int daPly_c::st_ceiling_grate_main() {
         stop_moving();
         if (this->finished_anim() != 0) {
             m_state_step = 1;
-            this->set_anim(s_ceiling_grate_anims[m_state_work & 1], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(s_ceiling_grate_anims[m_state_work & 1], PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         }
         {
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             if ((u32)(anim.curr_frame << 4) >> 0x10 < 0x21)
                 break;
         }
@@ -10200,34 +10369,34 @@ int daPly_c::st_ceiling_grate_main() {
             m_state_work ^= 1;
             m_state_step = 2;
             spd = m_horz_speed >> 3;
-            if (spd < 0x800)
-                spd = 0x800;
+            if (spd < FX32_CONST(0.5))
+                spd = FX32_CONST(0.5);
             this->set_anim(s_ceiling_grate_anims[(m_state_work & 1) + 2], PLAYER_ANIM_FLAG_ONCE, spd, 0);
         }
         break;
     case 2:
         update_ceiling_grate_move();
         spd = m_horz_speed >> 3;
-        if (spd < 0x800)
-            spd = 0x800;
+        if (spd < FX32_CONST(0.5))
+            spd = FX32_CONST(0.5);
         {
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             anim.speed = spd;
         }
         if (this->finished_anim() != 0) {
             Audio::play_bank0(NCS_SE_PT_UNTEI, m_cam_space_pos);
             if (g_controller_inputs[g_active_player_slot].mag != 0) {
                 m_state_work ^= 1;
-                this->set_anim(s_ceiling_grate_anims[(m_state_work & 1) + 2], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(s_ceiling_grate_anims[(m_state_work & 1) + 2], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             } else {
                 m_state_step = 1;
-                this->set_anim(s_ceiling_grate_anims[m_state_work & 1], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(s_ceiling_grate_anims[m_state_work & 1], PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             }
         }
         break;
     }
 
-    m_pos.y = r4 - 0x90000;
+    m_pos.y = r4 - FX32_CONST(144);
     advance_anims();
     return 1;
 }
@@ -10236,7 +10405,7 @@ int daPly_c::st_ceiling_grate_init() {
     stop_moving();
     m_state_step = 0;
     m_state_work = 0;
-    this->set_anim(PLAYER_ANIM_MONKEY_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_MONKEY_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     return 1;
 }
 
@@ -10272,54 +10441,54 @@ int daPly_c::st_on_wall_main() {
             this->change_state(st_walk);
             return 1;
         }
-        int a = CoreLib::atan2(m_wall_normal.x, m_wall_normal.z) + 0x8000;
+        int a = CoreLib::atan2(m_wall_normal.x, m_wall_normal.z) + DEG(180);
         int d = angle_delta((s16)a, m_desired_angle_y);
-        if (d >= 0x4000) {
+        if (d >= DEG(90)) {
             this->change_state(st_walk);
             return 1;
         }
-        if (d >= 0x1555) {
+        if (d >= DEG(30)) {
             m_state_step = 0;
             if ((s16)a == (s16)(m_desired_angle_y + d))
                 m_state_step = 1;
             this->st_on_wall_init();
             return 1;
         }
-        approach_linear(m_angle.y, (s16)a, 0x800);
+        approach_linear(m_angle.y, (s16)a, DEG(11.25));
         m_prev_angle.y = a;
-        m_horz_speed = scale_by_stick_mag(0xa000, 0x2000);
+        m_horz_speed = scale_by_stick_mag(FX32_CONST(10), FX32_CONST(2));
         ((TerrainContactEvent *)&m_mesh_clsn)->notify_wall_pushed(this);
     } else {
         if (g_controller_inputs[g_active_player_slot].mag != 0) {
             int ang = CoreLib::atan2(m_wall_normal.x, m_wall_normal.z);
-            int d = angle_delta((s16)(ang + 0x8000), m_desired_angle_y);
-            if (d >= 0x4000) {
+            int d = angle_delta((s16)(ang + DEG(180)), m_desired_angle_y);
+            if (d >= DEG(90)) {
                 this->change_state(st_walk);
                 return 1;
             }
-            if (d < 0x1555) {
+            if (d < DEG(30)) {
                 m_state_step = 2;
                 this->st_on_wall_init();
                 return 1;
             }
-            int a2 = ang + 0x8000;
-            approach_linear(m_angle.y, (s16)a2, 0x800);
+            int a2 = ang + DEG(180);
+            approach_linear(m_angle.y, (s16)a2, DEG(11.25));
             u32 anim;
             if ((s16)a2 == (s16)(m_desired_angle_y + d)) {
-                m_prev_angle.y = ang + 0x4000;
+                m_prev_angle.y = ang + DEG(90);
                 anim = PLAYER_ANIM_WALL_WALK_R;
             } else {
-                m_prev_angle.y = ang - 0x4000;
+                m_prev_angle.y = ang - DEG(90);
                 anim = PLAYER_ANIM_WALL_WALK_L;
             }
-            fx32 spd = FX_MUL(m_horz_speed, 0x600);
-            if (spd < 0x400)
-                spd = 0x400;
+            fx32 spd = FX_MUL(m_horz_speed, FX32_CONST(0.375));
+            if (spd < FX32_CONST(0.25))
+                spd = FX32_CONST(0.25);
             this->set_anim(anim, PLAYER_ANIM_FLAG_LOOP, spd, 0);
-            update_ground_speed(scale_by_stick_mag(0x6000, 0x1000), 0x1000);
+            update_ground_speed(scale_by_stick_mag(FX32_CONST(6), FX32_CONST(1.0)), FX32_CONST(1));
         } else {
             m_horz_speed = 0;
-            this->set_anim(PLAYER_ANIM_WALL_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_WALL_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         }
     }
     advance_anims();
@@ -10327,9 +10496,9 @@ int daPly_c::st_on_wall_main() {
 }
 
 int daPly_c::st_on_wall_init() {
-  int r3=0x1000;
+  int r3=FX32_CONST(1);
   if(param1==PLAYER_CHAR_WARIO){
-    if(m_state_step==2) r3=0x2000;
+    if(m_state_step==2) r3=FX32_CONST(2);
   }
   this->set_anim(s_on_wall_anims[m_state_step], PLAYER_ANIM_FLAG_LOOP, r3, 0);
   m_horz_speed=0;
@@ -10343,18 +10512,18 @@ int daPly_c::has_ledge_wall() {
     FxVec3 v2;
     {
         int ang = m_angle.y;
-        int j = 2 * (((unsigned short)(short)(ang + 0x8000)) >> 4);
+        int j = 2 * (((unsigned short)(short)(ang + DEG(180))) >> 4);
         int s = FX_SinCosTable_[j] * 32;
         int t = FX_SinCosTable_[j + 1] * 32;
         int ax = m_pos.x + s;
         int az = m_pos.z + t;
-        int ay = m_pos.y - 0x20000;
+        int ay = m_pos.y - FX32_CONST(32);
         v1.x = ax;
         v1.y = ay;
         v1.z = az;
         int bx = m_pos.x + s;
         int bz = m_pos.z + t;
-        int by = m_pos.y + 0x20000;
+        int by = m_pos.y + FX32_CONST(32);
         v2.x = bx;
         v2.y = by;
         v2.z = bz;
@@ -10369,7 +10538,7 @@ int daPly_c::has_ledge_wall() {
 /* st_ledge_hang_main: drops off an actor's collider, or falls when the ledge ends. */
 int daPly_c::check_ledge_hang_fall() {
     FxVec3 pts[3];
-    int idx = (unsigned short)(short)(m_angle.y + 0x8000) >> 4;
+    int idx = (unsigned short)(short)(m_angle.y + DEG(180)) >> 4;
     int r6 = FX_SinCosTable_[idx * 2];
     int r5 = FX_SinCosTable_[idx * 2 + 1];
 
@@ -10389,7 +10558,7 @@ int daPly_c::check_ledge_hang_fall() {
 
     {
         int az = m_pos.z + (r5 << 5);
-        int ay = m_pos.y - 0xa000;
+        int ay = m_pos.y - FX32_CONST(10);
         int ax = m_pos.x + (r6 << 5);
         pts[1].x = ax;
         pts[1].y = ay;
@@ -10398,7 +10567,7 @@ int daPly_c::check_ledge_hang_fall() {
     {
         int bx = m_pos.x + r6 * 0x60;
         int bz = m_pos.z + r5 * 0x60;
-        int by = m_pos.y - 0xa000;
+        int by = m_pos.y - FX32_CONST(10);
         pts[2].x = bx;
         pts[2].y = by;
         pts[2].z = bz;
@@ -10408,7 +10577,7 @@ int daPly_c::check_ledge_hang_fall() {
     line.set_obj_and_line(pts[1], pts[2], this);
     if (line.detect_clsn()) {
         m_pos.x += r5 * 0x60;
-        m_pos.y -= 0x80000;
+        m_pos.y -= FX32_CONST(128);
         m_pos.z += r5 * 0x60;
         change_state(st_fall);
         return 1;
@@ -10477,7 +10646,7 @@ int daPly_c::is_ledge_unstable() {
             if (fr->get_clsn_id() != -1) {
                 other = dActor_c::find_with_id(fr->get_clsn_id());
                 if (other != 0) {
-                    if (angle_delta(m_angle.y, ((dActor_c *)other)->m_angle.y) >= 0x4000)
+                    if (angle_delta(m_angle.y, ((dActor_c *)other)->m_angle.y) >= DEG(90))
                         return 1;
                 }
             }
@@ -10498,7 +10667,7 @@ int daPly_c::is_ledge_unstable() {
         int ang = m_angle.y;
         tbl = FX_SinCosTable_;
         y = m_pos.y;
-        idx = (unsigned short)(short)(ang + 0x8000) >> 4;
+        idx = (unsigned short)(short)(ang + DEG(180)) >> 4;
         dz = tbl[(idx << 1) + 1];
         dx = tbl[idx << 1];
         {
@@ -10506,7 +10675,7 @@ int daPly_c::is_ledge_unstable() {
             int x = m_pos.x;
             int pz = z + (dz << 5);
             int px = x + (dx << 5);
-            int py = y + 0x14000;
+            int py = y + FX32_CONST(20);
             pts[1].x = px;
             pts[1].y = py;
             pts[1].z = pz;
@@ -10514,13 +10683,13 @@ int daPly_c::is_ledge_unstable() {
     }
     rg.set_obj_and_pos(pts[1], this);
     if (rg.detect_clsn() != 0) {
-        if (rg.clsn_y >= m_pos.y - 0x50000) {
+        if (rg.clsn_y >= m_pos.y - FX32_CONST(80)) {
             return 1;
         }
     }
     {
         int y = m_pos.y;
-        int yl = y - 0xa000;
+        int yl = y - FX32_CONST(10);
         int px = pts[1].x;
         int pz = pts[1].z;
         pts[2].x = px;
@@ -10532,13 +10701,13 @@ int daPly_c::is_ledge_unstable() {
             int ang = m_angle.y;
             y2 = m_pos.y;
             tbl = FX_SinCosTable_;
-            idx = (unsigned short)(short)(ang + 0x4000) >> 4;
+            idx = (unsigned short)(short)(ang + DEG(90)) >> 4;
             {
                 int t = idx << 1;
                 int yl2;
                 dx = tbl[t] * 60;
                 dz = tbl[t + 1] * 60;
-                yl2 = y2 - 0xa000;
+                yl2 = y2 - FX32_CONST(10);
                 pts[3].x = px + dx;
                 pts[3].y = yl2;
                 pts[3].z = pz + dz;
@@ -10571,27 +10740,27 @@ int daPly_c::find_ledge(int y, int flag) {
     int res;
 
     if (flag != 0)
-        ang = (s16)(m_angle.y + 0x8000);
+        ang = (s16)(m_angle.y + DEG(180));
     else
         ang = m_angle.y;
     {
         u8 b7 = m_is_mega;
-        int d = 0x40;
+        int d = LEDGE_REACH;
         int i;
         int s, csn;
         int xoff, zoff;
         int h;
         if (b7 != 0)
-            d = 0xd0;
+            d = LEDGE_REACH_MEGA;
         i = (((u16)ang) >> 4) * 2;
         d <<= 12;
         s = FX_SinCosTable_[i];
         csn = FX_SinCosTable_[i + 1];
         xoff = FX_MUL(d, s);
         zoff = FX_MUL(d, csn);
-        h = 0xc8;
+        h = LEDGE_PROBE_HEIGHT;
         if (b7 != 0)
-            h = 0x1f4;
+            h = LEDGE_PROBE_HEIGHT_MEGA;
         {
             int tz = m_pos.z + zoff;
             int ty = m_pos.y + (h << 12);
@@ -10607,19 +10776,19 @@ int daPly_c::find_ledge(int y, int flag) {
     }
     gy = rg.clsn_y;
     if (flag != 0) {
-        if (gy > m_pos.y + 0x64000 || gy < m_pos.y) {
+        if (gy > m_pos.y + FX32_CONST(100) || gy < m_pos.y) {
             return 0;
         }
     } else {
-        int lo = 0x64;
+        int lo = LEDGE_TOP_MIN_HEIGHT;
         if (m_is_mega != 0)
-            lo = 0x190;
-        if (gy > m_pos.y + ((lo + 0x64) << 12) || gy < m_pos.y + (lo << 12)) {
+            lo = LEDGE_TOP_MIN_HEIGHT_MEGA;
+        if (gy > m_pos.y + ((lo + LEDGE_TOP_WINDOW) << 12) || gy < m_pos.y + (lo << 12)) {
             return 0;
         }
     }
     rg.surface.copy_normal_to(normal);
-    if (normal.y < 0xf04) {
+    if (normal.y < FX32_CONST(0.9385)) {
         return 0;
     }
     dBgCh_Lin rl;
@@ -10636,7 +10805,7 @@ int daPly_c::find_ledge(int y, int flag) {
         return 0;
     }
     rl.surface.copy_normal_to(normal);
-    if (normal.y >= 0x2c7) {
+    if (normal.y >= FX32_CONST(0.1736)) {
         return 0;
     }
     res = CoreLib::atan2(normal.x, normal.z);
@@ -10645,20 +10814,20 @@ int daPly_c::find_ledge(int y, int flag) {
         if (flag != 0) {
             if (diff < 0)
                 diff = -diff;
-            if (diff > 0x4000) {
+            if (diff > DEG(90)) {
                 return 0;
             }
         } else {
             if (diff < 0)
                 diff = -diff;
-            if (diff < 0x4000) {
+            if (diff < DEG(90)) {
                 return 0;
             }
         }
     }
     ::FxVec3 clsn_pos = rl.get_clsn_pos();
-    line_start.y += 0x64000;
-    pos1.y += 0x64000;
+    line_start.y += FX32_CONST(100);
+    pos1.y += FX32_CONST(100);
     rl.set_obj_and_line(line_start, pos1, this);
     if (rl.detect_clsn()) {
         return 0;
@@ -10668,7 +10837,7 @@ int daPly_c::find_ledge(int y, int flag) {
     line2.x = m_pos.x;
     line2.y = m_pos.y;
     line2.z = m_pos.z;
-    line2.y = gy + 0xa000;
+    line2.y = gy + FX32_CONST(10);
     rl.set_obj_and_line(line_start, line2, this);
     if (rl.detect_clsn()) {
         return 0;
@@ -10676,7 +10845,7 @@ int daPly_c::find_ledge(int y, int flag) {
     m_pos.x = clsn_pos.x - normal.x;
     m_pos.z = clsn_pos.z - normal.z;
     m_pos.y = gy;
-    m_angle.y = (u16)(res + 0x8000);
+    m_angle.y = (u16)(res + DEG(180));
     return 1;
 }
 
@@ -10711,7 +10880,7 @@ int daPly_c::try_grab_ledge_behind() {
         is_state(st_ceiling_grate) != 0 || m_is_airborne == 0)
         return 0;
 
-    if (m_horz_speed > scale_by_char_factor(0x14000))
+    if (m_horz_speed > scale_by_char_factor(FX32_CONST(20)))
         return 0;
 
     thresh = 0xa0;
@@ -10733,9 +10902,9 @@ int daPly_c::st_ledge_grab_main() {
     if (this->finished_anim())
         this->change_state(st_walk);
     if (this->is_anim(PLAYER_ANIM_HANG_JUMP_UP)) {
-        int id = this->get_body_model_id(param1 & 0xff, 0);
+        int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         dExtAnmModel_c *anim = m_models.m_body_models[id];
-        if (anim->will_hit_frame(0x1e))
+        if (anim->will_hit_frame(ANIM_HANG_JUMP_UP_LAND_SOUND_FRAME))
             Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_LAND_NOCODE, m_cam_space_pos);
     }
     advance_anims();
@@ -10745,10 +10914,10 @@ int daPly_c::st_ledge_grab_main() {
 int daPly_c::st_ledge_grab_init() {
 
     if (m_state_step) {
-        this->set_anim(PLAYER_ANIM_HANG_JUMP_UP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_HANG_JUMP_UP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         Audio::play_char_voice(m_character, NCS_SE_VO_CLIMB_S, m_cam_space_pos);
     } else {
-        this->set_anim(PLAYER_ANIM_HANG_UP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_HANG_UP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         Audio::play_char_voice(m_character, NCS_SE_VO_CLIMB, m_cam_space_pos);
     }
     return 1;
@@ -10761,14 +10930,14 @@ int daPly_c::st_ledge_hang_cleanup() {
 }
 
 void daPly_c::drop_from_ledge() {
-    int base = (short)(m_angle.y + 0x8000);
+    int base = (short)(m_angle.y + DEG(180));
     if (m_is_mega != 0) {
         int idx = (unsigned short)base >> 4;
         int *p0 = (&m_pos.x);
         int *p1 = (&m_pos.y);
         int *p2 = (&m_pos.z);
         *p0 = FX_SinCosTable_[idx * 2] * 0x110 + *p0;
-        *p1 = *p1 - 0x12c000;
+        *p1 = *p1 - FX32_CONST(300);
         *p2 = FX_SinCosTable_[idx * 2 + 1] * 0x110 + *p2;
     } else {
         int idx = (unsigned short)base >> 4;
@@ -10776,10 +10945,10 @@ void daPly_c::drop_from_ledge() {
         int *p1 = (&m_pos.y);
         int *p2 = (&m_pos.z);
         *p0 = *p0 + (FX_SinCosTable_[idx * 2] << 6);
-        *p1 = *p1 - 0x64000;
+        *p1 = *p1 - FX32_CONST(100);
         *p2 = *p2 + (FX_SinCosTable_[idx * 2 + 1] << 6);
     }
-    m_horz_speed = -0x8000;
+    m_horz_speed = -FX32_CONST(8);
     change_state(st_fall);
 }
 
@@ -10788,13 +10957,13 @@ int daPly_c::st_ledge_hang_main() {
     extern PadInputState g_controller_inputs[];
 
     int v = m_ground_y;
-    if (v != (int)0x80000000) {
+    if (v != (int)PLY_NO_FLOOR_Y) {
         int d = v - m_pos.y;
         if (d < 0) d = -d;
-        if (d < 0x28000) {
+        if (d < FX32_CONST(40)) {
             m_pos.y = v;
             m_is_airborne = 0;
-            if (m_floor_normal.y < 0xddb) {
+            if (m_floor_normal.y < FX32_CONST(0.866)) {
                 drop_from_ledge();
                 return 1;
             }
@@ -10808,7 +10977,7 @@ int daPly_c::st_ledge_hang_main() {
 
     if (m_state_step == 0) {
         if (this->finished_anim()) {
-            this->set_anim(PLAYER_ANIM_HANG_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_HANG_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step++;
         }
     } else {
@@ -10819,13 +10988,13 @@ int daPly_c::st_ledge_hang_main() {
         } else {
             if (check_ledge_hang_fall())
                 return 1;
-            if (g_controller_inputs[g_active_player_slot].pressed & 0x400) {
+            if (g_controller_inputs[g_active_player_slot].pressed & PLAYER_INPUT_CROUCH) {
                 drop_from_ledge();
                 return 1;
             }
             {
                 if (m_state_timer == 0 && g_controller_inputs[g_active_player_slot].mag != 0) {
-                    if (angle_delta(m_desired_angle_y, m_angle.y) >= 0x4000) {
+                    if (angle_delta(m_desired_angle_y, m_angle.y) >= DEG(90)) {
                         drop_from_ledge();
                     } else if (!has_ledge_wall()) {
                         m_state_step = 0;
@@ -10851,9 +11020,9 @@ int daPly_c::st_ledge_hang_init() {
 
     m_state_wait_timer = 0;
     if (m_state_step == 0) {
-        this->set_anim(PLAYER_ANIM_HANG_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_HANG_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     } else {
-        this->set_anim(PLAYER_ANIM_HANG_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_HANG_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     m_state_wait_timer = 2;
     m_prev_angle.y = m_angle.y;
@@ -10864,7 +11033,7 @@ int daPly_c::st_ledge_hang_init() {
     {
         VecFx32 z3 = {0, 0, 0};
         FxVec3 off;
-        z3.y = -0x64000;
+        z3.y = -FX32_CONST(100);
         off.x = z3.x;
         off.y = z3.y;
         off.z = z3.z;
@@ -10893,7 +11062,7 @@ int daPly_c::st_wall_slide_main() {
         } else {
             Coop_DustAt(m_pos.x, m_pos.y, m_pos.z);
         }
-        m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + 0xe2,
+        m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                             &m_cam_space_pos, m_horz_speed, 0);
         if ((g_controller_inputs[g_active_player_slot].pressed) & 2) {
             if (m_state_timer) {
@@ -10912,7 +11081,7 @@ int daPly_c::st_wall_slide_main() {
 
 int daPly_c::st_wall_slide_init() {
 
-    this->set_anim(PLAYER_ANIM_WSLD, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WSLD, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_horz_speed = 0;
     if (m_speed.y >= 0)
         m_speed.y = 0;
@@ -10930,35 +11099,35 @@ int daPly_c::st_crawl_main() {
     case 3:
         if (this->finished_anim()) {
             m_state_step = 4;
-            this->set_anim(PLAYER_ANIM_CRAWL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_CRAWL, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         }
         break;
     case 4: {
         s16 val1 = g_controller_inputs[g_active_player_slot].mag;
-        if (val1 >= 0x200 &&
-            ((g_controller_inputs[g_active_player_slot].held & 0x400) != 0 || has_low_ceiling() != 0)) {
-            int id = this->get_body_model_id(param1 & 0xff, 0);
+        if (val1 >= FX32_CONST(0.125) &&
+            ((g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_CROUCH) != 0 || has_low_ceiling() != 0)) {
+            int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
             dExtAnmModel_c *anim = m_models.m_body_models[id];
-            if (anim->will_hit_frame(0xe) ||
-                m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(0x1c)) {
+            if (anim->will_hit_frame(PLY_CRAWL_STEP_FRAME_A) ||
+                m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(PLY_CRAWL_STEP_FRAME_B)) {
                 Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_CRAWL_NOCODE, m_cam_space_pos);
             }
             int shifted = m_horz_speed >> 2;
-            dExtFrameCtrl_c &anim3 = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim3 = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             anim3.speed = shifted;
             if (check_ground_cancels(1))
                 return 1;
-            int r4v = scale_by_char_factor(0x8000);
-            int r2v = scale_by_char_factor(0x1000);
+            int r4v = scale_by_char_factor(FX32_CONST(8));
+            int r2v = scale_by_char_factor(FX32_ONE);
             a = scale_by_stick_mag(r4v, r2v);
-            b = 0x1000;
-            approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x10, 0x2000, 0x100);
+            b = FX32_CONST(1);
+            approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x10, DEG(45), DEG(1.40625));
             m_angle.y = m_prev_angle.y;
             tilt_to_floor(0);
         } else {
             m_horz_speed = 0;
             m_state_step = 5;
-            this->set_anim(PLAYER_ANIM_CRAWL_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_CRAWL_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         }
         break;
     }
@@ -10978,7 +11147,7 @@ int daPly_c::st_crawl_main() {
 int daPly_c::st_crawl_init() {
 
     m_state_step = 3;
-    this->set_anim(PLAYER_ANIM_CRAWL_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_CRAWL_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     return 1;
 }
 
@@ -10994,7 +11163,7 @@ int daPly_c::has_low_ceiling() {
     y = m_pos.y;
     to.y = y;
     to.z = m_pos.z;
-    to.y = y + 0x96000;
+    to.y = y + FX32_CONST(150);
     ray.set_obj_and_line(from, to, this);
     if (ray.detect_clsn()) {
         return 1;
@@ -11009,7 +11178,7 @@ int daPly_c::check_crouch_jump() {
         int speed = m_horz_speed;
         if (speed == 0) {
             change_state(st_back_flip);
-        } else if (m_state_timer != 0 && speed > 0xa000) {
+        } else if (m_state_timer != 0 && speed > FX32_CONST(10)) {
             change_state(st_long_jump);
             return 1;
         } else {
@@ -11028,7 +11197,7 @@ int daPly_c::try_crouch_attack() {
             m_punch_kick_step = 2;
             change_state(st_punch_kick);
         } else {
-            if (m_horz_speed >= scale_by_char_factor(0xa000)) {
+            if (m_horz_speed >= scale_by_char_factor(FX32_CONST(10))) {
                 change_state(st_slide_kick);
             } else {
                 change_state(st_sweep_kick);
@@ -11045,7 +11214,7 @@ int daPly_c::st_crouch_main() {
 
     if (m_is_airborne != 0) {
         int d = m_pos.y - m_ground_y;
-        if (d >= 0x32000) {
+        if (d >= FX32_CONST(50)) {
             this->change_state(st_fall);
             return 1;
         }
@@ -11054,7 +11223,7 @@ int daPly_c::st_crouch_main() {
     switch (m_state_step) {
     case 0:
         if (this->is_anim(PLAYER_ANIM_SQUAT_START) && this->finished_anim()) {
-            this->set_anim(PLAYER_ANIM_SQUAT_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SQUAT_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_state_step = 1;
         }
         if (try_crouch_attack())
@@ -11062,14 +11231,14 @@ int daPly_c::st_crouch_main() {
         check_crouch_jump();
         break;
     case 1:
-        if ((g_controller_inputs[g_active_player_slot].held & 0x400) != 0 || m_horz_speed != 0 ||
+        if ((g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_CROUCH) != 0 || m_horz_speed != 0 ||
             has_low_ceiling() != 0) {
             if (m_horz_speed != 0) {
-                update_sliding(0x4000);
+                update_sliding(FX32_CONST(4));
                 deflect_slide_off_wall();
             } else {
                 if (m_is_mega == 0) {
-                    if (g_controller_inputs[g_active_player_slot].mag >= 0x200) {
+                    if (g_controller_inputs[g_active_player_slot].mag >= FX32_CONST(0.125)) {
                         this->change_state(st_crawl);
                         return 1;
                     }
@@ -11081,7 +11250,7 @@ int daPly_c::st_crouch_main() {
                 return 1;
             }
         } else {
-            this->set_anim(PLAYER_ANIM_SQUAT_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SQUAT_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = 2;
         }
         if (try_crouch_attack())
@@ -11115,10 +11284,10 @@ int daPly_c::st_crouch_init() {
             return 1;
     }
     if (m_state_step == 0) {
-        this->set_anim(PLAYER_ANIM_SQUAT_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SQUAT_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_prev_angle.y = m_angle.y;
     } else if (m_state_step == 1) {
-        this->set_anim(PLAYER_ANIM_SQUAT_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SQUAT_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     return 1;
 }
@@ -11147,12 +11316,12 @@ int daPly_c::st_hold_heavy_main() {
                 if (m_models.m_body_models[model_idx]->will_hit_frame(6)) {
                     dActor_c *heavy = m_held_obj;
                     if (heavy != 0) {
-                        heavy->m_flags |= 0x4000;
+                        heavy->m_flags |= ACTOR_FLAG_CARRIED;
                     }
                 }
             }
         }
-        approach_linear(m_horz_speed, 0, 0x1000);
+        approach_linear(m_horz_speed, 0, FX32_ONE);
     } else {
 
         {
@@ -11172,7 +11341,7 @@ int daPly_c::st_hold_heavy_main() {
             {
                 s16 t = g_controller_inputs[g_active_player_slot].mag;
                 if (t != 0) {
-                    approach_angle(&m_prev_angle.y, m_desired_angle_y, 8, 0x1000, 0x400);
+                    approach_angle(&m_prev_angle.y, m_desired_angle_y, 8, DEG(22.5), DEG(5.625));
                     target_speed = s_character_hold_heavy_speeds[param1];
                 }
             }
@@ -11180,27 +11349,27 @@ int daPly_c::st_hold_heavy_main() {
 
         {
             if (g_controller_inputs[g_active_player_slot].touching == 0) {
-                if (!(g_controller_inputs[g_active_player_slot].held & 0x800)) {
+                if (!(g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_DASH)) {
                     target_speed >>= 1;
                 }
             } else {
                 target_speed = scale_by_stick_mag(target_speed, 0);
             }
-            update_ground_speed(target_speed, 0x1000);
+            update_ground_speed(target_speed, FX32_CONST(1));
         }
 
         if (m_horz_speed == 0) {
             m_angle.y = m_prev_angle.y;
         } else if (param1 == PLAYER_CHAR_LUIGI) {
-            approach_angle(&m_angle.y, m_prev_angle.y, 0x10, 0x1000, 0x100);
+            approach_angle(&m_angle.y, m_prev_angle.y, 0x10, DEG(22.5), DEG(1.40625));
         } else {
-            approach_angle(&m_angle.y, m_prev_angle.y, 8, 0x2000, 0x400);
+            approach_angle(&m_angle.y, m_prev_angle.y, 8, DEG(45), DEG(5.625));
         }
 
         if (m_horz_speed == 0) {
             if (this->finished_anim() ||
                 !m_models.m_body_models[this->get_body_model_id((u8)param1, 0)]->get_flags()) {
-                this->set_anim(s_hold_heavy_anims[m_state_work + 2], PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(s_hold_heavy_anims[m_state_work + 2], PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             }
         } else {
             update_carry_walk_anim(s_hold_heavy_anims[m_state_work + 4]);
@@ -11213,14 +11382,14 @@ int daPly_c::st_hold_heavy_main() {
 int daPly_c::st_hold_heavy_init() {
 
   m_state_work=0;
-  this->set_anim(s_hold_heavy_anims[m_state_work], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+  this->set_anim(s_hold_heavy_anims[m_state_work], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
   Audio::play_char_voice(m_character, NCS_SE_VO_GRASP, m_cam_space_pos);
   return 1;
 }
 
 int daPly_c::st_hold_light_cleanup() {
     if (m_held_obj) {
-        m_held_obj->m_flags |= 0x4000;
+        m_held_obj->m_flags |= ACTOR_FLAG_CARRIED;
     }
     return 1;
 }
@@ -11249,7 +11418,7 @@ int daPly_c::st_hold_light_main() {
     }
 
     if (m_state_step == 0) {
-        approach_linear(m_horz_speed, 0, 0x800);
+        approach_linear(m_horz_speed, 0, FX32_CONST(0.5));
         if (this->is_anim(PLAYER_ANIM_CARRY_START) || this->is_anim(PLAYER_ANIM_N_CARRY_START)) {
             if (this->finished_anim()) {
                 if (try_enter_crazed_crate_state(m_held_obj)) {
@@ -11265,7 +11434,7 @@ int daPly_c::st_hold_light_main() {
                     dActor_c *light = m_held_obj;
                     if (light != 0) {
                         u32 *p = &light->m_flags;
-                        *p |= 0x4000;
+                        *p |= ACTOR_FLAG_CARRIED;
                     }
                 }
             }
@@ -11276,7 +11445,7 @@ int daPly_c::st_hold_light_main() {
             return 1;
         }
 
-        if (m_sink_depth > 0x19000) {
+        if (m_sink_depth > FX32_CONST(25)) {
             release_held_actor();
             this->change_state(st_walk);
             return 1;
@@ -11289,13 +11458,13 @@ int daPly_c::st_hold_light_main() {
                 m_prev_angle.y = t;
                 m_state_arg = 0;
             }
-            approach_angle(&m_prev_angle.y, t, 4, 0x2000, 0x800);
+            approach_angle(&m_prev_angle.y, t, 4, DEG(45), DEG(11.25));
             target_speed = s_character_hold_light_speeds[param1];
         }
 
         if (g_controller_inputs[g_active_player_slot].touching == 0) {
-            if (!(g_controller_inputs[g_active_player_slot].held & 0x800)) {
-                target_speed = FX_MUL(target_speed, 0xa00);
+            if (!(g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_DASH)) {
+                target_speed = FX_MUL(target_speed, FX32_CONST(0.625));
             }
         } else {
             target_speed = scale_by_stick_mag(target_speed, 0);
@@ -11306,10 +11475,10 @@ int daPly_c::st_hold_light_main() {
             m_state_arg = 1;
             m_angle.y = m_prev_angle.y;
         } else {
-            approach_angle(&m_angle.y, m_prev_angle.y, 8, 0x2000, 0x800);
+            approach_angle(&m_angle.y, m_prev_angle.y, 8, DEG(45), DEG(11.25));
         }
 
-        update_ground_speed(target_speed, 0x1000);
+        update_ground_speed(target_speed, FX32_CONST(1));
 
         {
             u16 flags = g_controller_inputs[g_active_player_slot].pressed;
@@ -11322,7 +11491,7 @@ int daPly_c::st_hold_light_main() {
                 this->change_state(st_jump);
                 return 1;
             }
-            if (flags & 0x400) {
+            if (flags & PLAYER_INPUT_CROUCH) {
                 if (release_held_actor()) {
                     this->change_state(st_walk);
                 }
@@ -11344,7 +11513,7 @@ int daPly_c::st_hold_light_main() {
                 dActor_c *light = m_held_obj;
                 u32 animId = PLAYER_ANIM_CARRY_WAIT;
                 if (light != 0) {
-                    if (is_flag_set(light, 0x8000)) {
+                    if (is_flag_set(light, ACTOR_FLAG_CARRY_HIGH)) {
                         animId = PLAYER_ANIM_N_CARRY_WAIT;
                         if (param1 == PLAYER_CHAR_WARIO) {
                             if (is_actor_id(light, da_ply_actor_bombhei)) {
@@ -11353,7 +11522,7 @@ int daPly_c::st_hold_light_main() {
                         }
                     }
                 }
-                this->set_anim(animId, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(animId, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             }
         } else {
             update_carry_walk_anim(0x48);
@@ -11365,14 +11534,14 @@ int daPly_c::st_hold_light_main() {
 
 int daPly_c::st_hold_light_init() {
 
-    if (m_horz_speed >= scale_by_char_factor(0x1c000)) {
-        m_horz_speed = scale_by_char_factor(0x1c000);
+    if (m_horz_speed >= scale_by_char_factor(FX32_CONST(28))) {
+        m_horz_speed = scale_by_char_factor(FX32_CONST(28));
     }
     if (m_state_step == 0) {
         dActor_c *held = m_held_obj;
         unsigned int anim = PLAYER_ANIM_CARRY_START;
         if (held != 0) {
-            if (is_flag_set(held, 0x8000)) {
+            if (is_flag_set(held, ACTOR_FLAG_CARRY_HIGH)) {
                 anim = PLAYER_ANIM_N_CARRY_START;
                 if (param1 == PLAYER_CHAR_WARIO) {
                     if (is_actor_id(held, da_ply_actor_bombhei))
@@ -11380,7 +11549,7 @@ int daPly_c::st_hold_light_init() {
                 }
             }
         }
-        this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         Audio::play_char_voice(m_character, NCS_SE_VO_GRASP, m_cam_space_pos);
     }
     m_state_work = 0;
@@ -11390,7 +11559,7 @@ int daPly_c::st_hold_light_init() {
 }
 
 void daPly_c::update_carry_walk_anim(u32 param) {
-    typedef struct { u8 pad[0x18]; } rec18;
+    typedef struct { u8 pad[CONTROLLER_INPUT_STRIDE]; } rec18;
     extern rec18 g_controller_inputs_touching[];
     extern rec18 g_controller_inputs_held[];
     extern rec18 g_controller_inputs_mag[];
@@ -11405,31 +11574,31 @@ void daPly_c::update_carry_walk_anim(u32 param) {
     idx = g_active_player_slot;
     flag = 0;
     if (g_controller_inputs[idx].touching == 0) {
-        if ((g_controller_inputs[idx].held & 0x800) == 0)
+        if ((g_controller_inputs[idx].held & PLAYER_INPUT_DASH) == 0)
             flag = 1;
     } else {
-        if (g_controller_inputs[idx].mag < 0xb33)
+        if (g_controller_inputs[idx].mag < FX32_CONST(0.7))
             flag = 1;
     }
 
     if (param1 == PLAYER_CHAR_WARIO && flag == 0) {
-        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         w = anim.curr_frame;
         /* The whole frame of the 20.12 counter; the u16 parameter's narrowing
            folds with the shift into the ROM's lsl #4 / lsr #16. */
-        set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x2800, w >> 12);
+        set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, FX32_CONST(2.5), w >> 12);
     } else {
         int v = m_horz_speed;
         int shift = v >> 3;
-        if (shift < 0x400)
-            shift = 0x400;
+        if (shift < FX32_CONST(0.25))
+            shift = FX32_CONST(0.25);
         set_anim(param, PLAYER_ANIM_FLAG_LOOP, shift, 0);
     }
 
-    id = get_body_model_id(param1 & 0xff, 0);
+    id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     if (!m_models.m_body_models[id]->will_hit_frame(4)) {
-        id = get_body_model_id(param1 & 0xff, 0);
-        if (!m_models.m_body_models[id]->will_hit_frame(0x13))
+        id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
+        if (!m_models.m_body_models[id]->will_hit_frame(PLY_FOOTSTEP_FRAME_B))
             return;
     }
 
@@ -11440,18 +11609,18 @@ void daPly_c::update_carry_walk_anim(u32 param) {
         return;
     }
 
-    sound_play_at_with_pitch(0, m_ground_sound_type + 0x20, &m_cam_space_pos, m_horz_speed);
+    sound_play_at_with_pitch(0, m_ground_sound_type + NCS_SE_PT_WALK_NOCODE, &m_cam_space_pos, m_horz_speed);
 
     state = m_ground_sound_type;
     target = -1;
     if (state != 6) {
         if (state != 8) {
             if (state == 9)
-                target = 0xe6;
+                target = PTCL_MEGA_FOOTSTEP_FLOWER;
         } else
-            target = 0xe4;
+            target = PTCL_MEGA_FOOTSTEP_SAND;
     } else
-        target = 0xe5;
+        target = PTCL_MEGA_FOOTSTEP_SNOW;
     if (target == -1)
         return;
 
@@ -11461,14 +11630,14 @@ void daPly_c::update_carry_walk_anim(u32 param) {
 int daPly_c::st_wait_quicksand_main() {
 
     int v = m_sink_depth;
-    if (v < 0x1e000) {
+    if (v < FX32_CONST(30)) {
         this->change_state(s_state_wait);
         return 1;
     }
-    if (v >= 0x46000) {
-        this->set_anim(PLAYER_ANIM_FALL_SAND, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    if (v >= FX32_CONST(70)) {
+        this->set_anim(PLAYER_ANIM_FALL_SAND, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
-    if (m_sink_depth >= 0xb4000) {
+    if (m_sink_depth >= FX32_CONST(180)) {
         if (die(3))
             return 1;
     }
@@ -11479,7 +11648,7 @@ int daPly_c::st_wait_quicksand_main() {
 
 int daPly_c::st_wait_quicksand_init() {
 
-    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_state_work = 0;
     return 1;
 }
@@ -11496,7 +11665,7 @@ int daPly_c::has_sleep_bubble() {
 void daPly_c::fall_asleep() {
 
     change_state(daPly_c::s_state_wait);
-    set_anim(PLAYER_ANIM_LIE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    set_anim(PLAYER_ANIM_LIE_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_state_step = 4;
     m_sleep_bubble_scale.x = 0;
     m_sleep_bubble_scale.y = 0;
@@ -11524,11 +11693,11 @@ int daPly_c::st_wait_cleanup() {
 
     dCamera_c *r4 = g_camera;
     if (m_player_no == 0)
-        r4->m_flags &= ~0x2000; /* sm64ds-coop: only the local player's sleep zoom */
+        r4->m_flags &= ~ACTOR_FLAG_DROPPED; /* sm64ds-coop: only the local player's sleep zoom */
     m_sleep_stage = 0;
     if (!IsVsMode() &&
         ((g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) == 0 || is_castle_fall_cutscene_running())) {
-        if (m_anim_script_id == 0xf)
+        if (m_anim_script_id == ANIM_SCRIPT_ED_FLY)
             m_root_motion_mode = 0;
         m_anim_script_id = 0;
         m_anim_script_step = 0;
@@ -11551,7 +11720,7 @@ int daPly_c::st_wait_main() {
     if (try_enter_teleport_state()) {
         return 1;
     }
-    if (m_sink_depth >= 0x1e000) {
+    if (m_sink_depth >= FX32_CONST(30)) {
         this->change_state(st_wait_quicksand);
         return 1;
     }
@@ -11564,8 +11733,8 @@ int daPly_c::st_wait_main() {
             break;
 
         case PLAYER_WAIT_STEP_TIRED: {
-            if (!(g_controller_inputs[g_active_player_slot].held & 0x800) &&
-                m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(0)) {
+            if (!(g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_DASH) &&
+                m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(0)) {
                 Audio::play_char_voice(m_character, NCS_SE_VO_TIRED, m_cam_space_pos);
             }
         }
@@ -11578,14 +11747,14 @@ int daPly_c::st_wait_main() {
             {
                 short lvl0 = g_controller_inputs[g_active_player_slot].mag;
                 if (lvl0 != 0) {
-                    int thr0 = (g_controller_inputs[g_active_player_slot].mode != 2) ? 0x471 : 0x555;
+                    int thr0 = (g_controller_inputs[g_active_player_slot].mode != 2) ? STICK_LOW_SINGLE : STICK_LOW_DUAL;
                     if (lvl0 < thr0) {
                         m_prev_angle.y = m_desired_angle_y;
                         m_angle.y = m_prev_angle.y;
                     }
                 }
                 {
-                    int thr0b = (g_controller_inputs[g_active_player_slot].mode != 2) ? 0x471 : 0x555;
+                    int thr0b = (g_controller_inputs[g_active_player_slot].mode != 2) ? STICK_LOW_SINGLE : STICK_LOW_DUAL;
                     check_wait_cancels(thr0b);
                 }
             }
@@ -11595,20 +11764,20 @@ int daPly_c::st_wait_main() {
         case PLAYER_WAIT_STEP_IN_GAS: {
             if (m_is_metal != 0 || m_is_vanish != 0) {
                 m_state_step = PLAYER_WAIT_STEP_STAND;
-                this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
                 m_state_timer = 900;
             }
             {
                 short lvl10 = g_controller_inputs[g_active_player_slot].mag;
                 if (lvl10 != 0) {
-                    int thr10 = (g_controller_inputs[g_active_player_slot].mode != 2) ? 0x471 : 0x555;
+                    int thr10 = (g_controller_inputs[g_active_player_slot].mode != 2) ? STICK_LOW_SINGLE : STICK_LOW_DUAL;
                     if (lvl10 < thr10) {
                         m_prev_angle.y = m_desired_angle_y;
                         m_angle.y = m_prev_angle.y;
                     }
                 }
                 {
-                    int thr10b = (g_controller_inputs[g_active_player_slot].mode != 2) ? 0x471 : 0x555;
+                    int thr10b = (g_controller_inputs[g_active_player_slot].mode != 2) ? STICK_LOW_SINGLE : STICK_LOW_DUAL;
                     check_wait_cancels(thr10b);
                 }
             }
@@ -11617,7 +11786,7 @@ int daPly_c::st_wait_main() {
 
         case PLAYER_WAIT_STEP_FALL_ASLEEP: {
             if (this->finished_anim()) {
-                this->set_anim(PLAYER_ANIM_SLEEP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SLEEP_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_ASLEEP;
             }
             {
@@ -11626,49 +11795,49 @@ int daPly_c::st_wait_main() {
                 default:
                     break;
                 case PLAYER_CHAR_MARIO: {
-                    int id_a = this->get_body_model_id(x1 & 0xff, 0);
+                    int id_a = this->get_body_model_id(x1 & PLAYER_PARAM_CHAR_MASK, 0);
                     dExtAnmModel_c *anim_a = m_models.m_body_models[id_a];
-                    if (anim_a->will_hit_frame(0x5a)) {
+                    if (anim_a->will_hit_frame(ANIM_MARIO_YAWN_VOICE_FRAME)) {
                         Audio::play_char_voice(m_character, NCS_SE_VO_AKUBI, m_cam_space_pos);
-                    } else if (m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]
-                                   ->will_hit_frame(0x3a) ||
-                               m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]
-                                   ->will_hit_frame(0x44)) {
+                    } else if (m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]
+                                   ->will_hit_frame(ANIM_MARIO_TAPWAIST_FRAME_A) ||
+                               m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]
+                                   ->will_hit_frame(ANIM_MARIO_TAPWAIST_FRAME_B)) {
                         Audio::play_bank0(NCS_SE_PT_MARIO_TAPWAIST, m_cam_space_pos);
                     }
                     break;
                 }
                 case PLAYER_CHAR_LUIGI: {
-                    int id_d = this->get_body_model_id(x1 & 0xff, 0);
+                    int id_d = this->get_body_model_id(x1 & PLAYER_PARAM_CHAR_MASK, 0);
                     dExtAnmModel_c *anim_d = m_models.m_body_models[id_d];
-                    if (anim_d->will_hit_frame(0x6e)) {
+                    if (anim_d->will_hit_frame(ANIM_LUIGI_YAWN_VOICE_FRAME)) {
                         Audio::play_char_voice(m_character, NCS_SE_VO_AKUBI, m_cam_space_pos);
                     } else {
-                        int id_e = this->get_body_model_id(param1 & 0xff, 0);
+                        int id_e = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
                         dExtAnmModel_c *anim_e = m_models.m_body_models[id_e];
-                        if (anim_e->will_hit_frame(0x32)) {
+                        if (anim_e->will_hit_frame(ANIM_LUIGI_HANDRUB_FRAME)) {
                             Audio::play_bank0(NCS_SE_PT_HANDRUB, m_cam_space_pos);
                         }
                     }
                     break;
                 }
                 case PLAYER_CHAR_WARIO: {
-                    int id_f = this->get_body_model_id(x1 & 0xff, 0);
+                    int id_f = this->get_body_model_id(x1 & PLAYER_PARAM_CHAR_MASK, 0);
                     dExtAnmModel_c *anim_f = m_models.m_body_models[id_f];
-                    if (anim_f->will_hit_frame(0x20)) {
+                    if (anim_f->will_hit_frame(ANIM_WARIO_NECK_FRAME)) {
                         Audio::play_bank0(NCS_SE_PT_WARIO_NECK, m_cam_space_pos);
-                    } else if (m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]
-                                   ->will_hit_frame(0x47) ||
-                               m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]
-                                   ->will_hit_frame(0x60)) {
+                    } else if (m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]
+                                   ->will_hit_frame(ANIM_WARIO_SHOULDER_FRAME_A) ||
+                               m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]
+                                   ->will_hit_frame(ANIM_WARIO_SHOULDER_FRAME_B)) {
                         Audio::play_bank0(NCS_SE_PT_WARIO_SHOULDER, m_cam_space_pos);
                     }
                     break;
                 }
                 case PLAYER_CHAR_YOSHI: {
-                    int id_i = this->get_body_model_id(x1 & 0xff, 0);
+                    int id_i = this->get_body_model_id(x1 & PLAYER_PARAM_CHAR_MASK, 0);
                     dExtAnmModel_c *anim_i = m_models.m_body_models[id_i];
-                    if (anim_i->will_hit_frame(0xad)) {
+                    if (anim_i->will_hit_frame(ANIM_YOSHI_BOUND_FRAME)) {
                         Audio::play_bank0(NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
                     }
                     break;
@@ -11677,15 +11846,15 @@ int daPly_c::st_wait_main() {
             }
             if (check_wait_cancels(0)) {
                 if (m_player_no == 0)
-                    r4->m_flags &= ~0x2000;
-                Audio::play_char_voice(m_character, 0x2e, m_cam_space_pos);
+                    r4->m_flags &= ~ACTOR_FLAG_DROPPED;
+                Audio::play_char_voice(m_character, NCS_SE_VO_STOP, m_cam_space_pos);
             }
             break;
         }
 
         case PLAYER_WAIT_STEP_ASLEEP: {
             if (m_mute_sleep_voice == 0 &&
-                m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(1)) {
+                m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(1)) {
                 Audio::play_char_voice(m_character, NCS_SE_VO_SLEEP0, m_cam_space_pos);
             }
             if (!IsVsMode() && ((g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) == 0 ||
@@ -11693,19 +11862,19 @@ int daPly_c::st_wait_main() {
                 break;
             if (m_state_timer == 0) {
                 Audio::play_char_voice(m_character, NCS_SE_VO_STOP, m_cam_space_pos);
-                this->set_anim(PLAYER_ANIM_SLEEP_TO_LIE, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SLEEP_TO_LIE, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_LIE_DOWN;
                 m_sleep_stage = 1;
             }
             if (g_controller_inputs[g_active_player_slot].pressed & 2) {
                 this->change_state(st_jump);
                 if (m_player_no == 0)
-                    r4->m_flags &= ~0x2000; /* sm64ds-coop: the sleep zoom is the local player's */
-                Audio::play_char_voice(m_character, 0x2e, m_cam_space_pos);
+                    r4->m_flags &= ~ACTOR_FLAG_DROPPED; /* sm64ds-coop: the sleep zoom is the local player's */
+                Audio::play_char_voice(m_character, NCS_SE_VO_STOP, m_cam_space_pos);
                 return 1;
             }
             if (check_wake_up_input() == 1 || (unsigned short)(m_state_flags & 4) != 0) {
-                this->set_anim(PLAYER_ANIM_SLEEP_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SLEEP_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_END;
             }
             break;
@@ -11713,7 +11882,7 @@ int daPly_c::st_wait_main() {
 
         case PLAYER_WAIT_STEP_LIE_DOWN: {
             if (this->finished_anim()) {
-                this->set_anim(PLAYER_ANIM_LIE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_LIE_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_LYING;
                 m_sleep_bubble_scale.x = 0;
                 m_sleep_bubble_scale.y = 0;
@@ -11731,7 +11900,7 @@ int daPly_c::st_wait_main() {
         case PLAYER_WAIT_STEP_SHIVER_START: {
             if (this->finished_anim()) {
                 m_state_step = PLAYER_WAIT_STEP_SHIVER;
-                this->set_anim(PLAYER_ANIM_COLD_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_COLD_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             }
             check_wait_cancels(0);
             break;
@@ -11741,8 +11910,8 @@ int daPly_c::st_wait_main() {
             if (m_state_phase == 0) {
                 update_sleep_bubble();
                 if (m_mute_sleep_voice == 0 &&
-                    m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(
-                        0xd)) {
+                    m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(
+                        SLEEP_VOICE_FRAME)) {
                     Audio::play_char_voice(m_character, NCS_SE_VO_SLEEP1, m_cam_space_pos);
                 }
             }
@@ -11750,11 +11919,11 @@ int daPly_c::st_wait_main() {
                 if (!IsVsMode() && ((g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) == 0 ||
                                     is_castle_fall_cutscene_running()))
                     break;
-                if (check_wake_up_input() == 1 || m_sleep_bubble_scale.x >= 0x3000 ||
+                if (check_wake_up_input() == 1 || m_sleep_bubble_scale.x >= FX32_CONST(3) ||
                     m_is_in_shallow_water != 0 || (unsigned short)(m_state_flags & 4)) {
                     (this)->play_yoshi_wake_up_effect();
                     m_sleep_stage = 0;
-                    this->set_anim(PLAYER_ANIM_LIE_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                    this->set_anim(PLAYER_ANIM_LIE_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                     m_state_step = PLAYER_WAIT_STEP_END;
                 }
             }
@@ -11763,7 +11932,7 @@ int daPly_c::st_wait_main() {
 
         case PLAYER_WAIT_STEP_SHIVER: {
             if (check_wake_up_input() == 1) {
-                this->set_anim(PLAYER_ANIM_COLD_WAIT_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_COLD_WAIT_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_END;
             }
             break;
@@ -11771,10 +11940,10 @@ int daPly_c::st_wait_main() {
 
         case PLAYER_WAIT_STEP_TIRED_START: {
             if (this->finished_anim()) {
-                this->set_anim(PLAYER_ANIM_DAMAGE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_DAMAGE_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_TIRED;
             }
-            if ((unsigned short)(m_state_flags & 0x800) == 0) {
+            if ((unsigned short)(m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) == 0) {
                 check_wait_cancels(0);
             }
             break;
@@ -11806,17 +11975,17 @@ int daPly_c::check_wake_up_input() {
 
     unsigned char idx = g_active_player_slot;
     dCamera_c *p = g_camera;
-    int cond = (g_controller_inputs_mag[idx].v >= 0x200);
+    int cond = (g_controller_inputs_mag[idx].v >= FX32_CONST(0.125));
     if (cond | (((unsigned short)g_controller_inputs_pressed[idx].v) & 0xc03)) {
         if (m_player_no == 0)
-            p->m_flags &= ~0x2000;
-        Audio::play_char_voice(m_character, 0x2e, m_cam_space_pos);
+            p->m_flags &= ~ACTOR_FLAG_DROPPED;
+        Audio::play_char_voice(m_character, NCS_SE_VO_STOP, m_cam_space_pos);
         return 1;
     }
     if (m_is_airborne == 0)
         return 0;
     if (m_player_no == 0)
-        p->m_flags &= ~0x2000; /* sm64ds-coop: the sleep zoom is the local player's */
+        p->m_flags &= ~ACTOR_FLAG_DROPPED; /* sm64ds-coop: the sleep zoom is the local player's */
     change_state(st_fall);
     return 2;
 }
@@ -11832,8 +12001,8 @@ void daPly_c::play_yoshi_wake_up_effect() {
     Audio::play_bank0(NCS_SE_PT_YOSSY_BUBBLE, this->m_cam_space_pos);
     Audio::play_char_voice(this->m_character, NCS_SE_VO_SLEEP_STOP, this->m_cam_space_pos);
     off.x = 0;
-    off.y = 0x1e000;
-    off.z = 0x64000;
+    off.y = FX32_CONST(30);
+    off.z = FX32_CONST(100);
     vec3_rotate_y_and_translate(&v, &this->m_pos, this->m_angle.y, &off);
     Coop_PtclSimple(PTCL_PIRANHA_WAKE_A, v.x, v.y, v.z);
     Coop_PtclSimple(PTCL_PIRANHA_WAKE_B, v.x, v.y, v.z);
@@ -11850,22 +12019,22 @@ void daPly_c::update_sleep_bubble() {
 
     r4 = m_sleep_bubble_scale.x;
     {
-        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(id & 0xff, 0)];
+        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(id & PLAYER_PARAM_CHAR_MASK, 0)];
         v = (u32)(anim.curr_frame << 4) >> 0x10;
     }
 
-    if (v >= 6 && v <= 0x1c) {
-        r4 -= 0x180;
-    } else if (v >= 0x24 && v <= 0x3a) {
-        if (r4 < 0x2800) r4 += 0x180;
-        else r4 += 0x300;
-    } else if (v == 0x3b) {
+    if (v >= 6 && v <= SLEEP_BUBBLE_SHRINK_LAST_FRAME) {
+        r4 -= SLEEP_BUBBLE_STEP;
+    } else if (v >= SLEEP_BUBBLE_GROW_FIRST_FRAME && v <= SLEEP_BUBBLE_GROW_LAST_FRAME) {
+        if (r4 < SLEEP_BUBBLE_FAST_FROM) r4 += SLEEP_BUBBLE_STEP;
+        else r4 += SLEEP_BUBBLE_FAST_STEP;
+    } else if (v == SLEEP_BUBBLE_POP_FRAME) {
         if (m_state_arg != 0)
-            r4 += 0x10;
+            r4 += SLEEP_BUBBLE_POP_STEP;
     }
 
-    if (r4 < 0x400) r4 = 0x400;
-    if (r4 > 0x4000) r4 = 0x4000;
+    if (r4 < DEG(5.625)) r4 = DEG(5.625);
+    if (r4 > DEG(90)) r4 = DEG(90);
     m_sleep_bubble_scale.x = r4;
     m_sleep_bubble_scale.y = r4;
     m_sleep_bubble_scale.z = r4;
@@ -11885,17 +12054,17 @@ int daPly_c::update_wait_anim() {
         return 0;
     }
 
-    if ((unsigned short)(m_state_flags & 0x800)) {
+    if ((unsigned short)(m_state_flags & PLAYER_SF_HELD_BY_MESSAGE)) {
         return 1;
     }
 
-    if (g_controller_inputs_held[g_active_player_slot].flags & 0x800) {
+    if (g_controller_inputs_held[g_active_player_slot].flags & PLAYER_INPUT_DASH) {
         if (m_state_work < 30) {
             m_state_work += 1;
-            r5 = m_state_work * 0x111 + 0x1000;
+            r5 = m_state_work * DASH_ANIM_SPEED_STEP + FX32_CONST(1);
         } else {
             m_dash_boost_timer = 30;
-            r5 = 0x3000;
+            r5 = FX32_CONST(3);
             if (m_is_in_shallow_water == 0) {
                 Coop_DustAt(m_pos.x, m_pos.y, m_pos.z);
             }
@@ -11903,9 +12072,9 @@ int daPly_c::update_wait_anim() {
 
         set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, r5, 0);
 
-        id = get_body_model_id(param1 & 0xff, 0);
+        id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id]->will_hit_frame(4) ||
-            (id = get_body_model_id(param1 & 0xff, 0), m_models.m_body_models[id]->will_hit_frame(0x13))) {
+            (id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0), m_models.m_body_models[id]->will_hit_frame(PLY_FOOTSTEP_FRAME_B))) {
             play_landing_effects();
         }
         return 0;
@@ -11917,33 +12086,33 @@ int daPly_c::update_wait_anim() {
         if (g_game_mode == 1)
             flag = 1;
         if (flag != 0) {
-            set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             return 0;
         }
     }
 
-    if (m_sink_depth > 0x32000) {
-        set_anim(PLAYER_ANIM_SDROP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    if (m_sink_depth > FX32_CONST(50)) {
+        set_anim(PLAYER_ANIM_SDROP_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         return 0;
     }
 
     if (m_state_step == PLAYER_WAIT_STEP_STAND) {
-        set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         if (m_state_timer == 0) {
             char v = g_current_sublevel;
-            if (v == 0x13 || v == 0xa || (unsigned)(v - 0x30) <= 1) {
-                set_anim(PLAYER_ANIM_COLD_WAIT_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            if (v == SUBLEVEL_SNOW_LAND || v == SUBLEVEL_SNOW_MT || (unsigned)(v - SUBLEVEL_EX_W_MAP) <= 1) {
+                set_anim(PLAYER_ANIM_COLD_WAIT_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_SHIVER_START;
             } else {
                 m_state_timer = 1800;
-                set_anim(PLAYER_ANIM_SLEEP_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                set_anim(PLAYER_ANIM_SLEEP_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_step = PLAYER_WAIT_STEP_FALL_ASLEEP;
             }
             if (m_player_no == 0)
-                g_camera->m_flags |= 0x2000; /* sm64ds-coop: the sleep zoom is the local player's */
+                g_camera->m_flags |= CAMERA_FLAG_FOV_BLEND; /* sm64ds-coop: the sleep zoom is the local player's */
         }
     } else {
-        set_anim(PLAYER_ANIM_DAMAGE_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        set_anim(PLAYER_ANIM_DAMAGE_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     return 0;
 }
@@ -11952,33 +12121,33 @@ int daPly_c::st_wait_init() {
     m_state_phase = 0;
     if (!IsVsMode() &&
         ((g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) == 0 || is_castle_fall_cutscene_running())) {
-        this->set_anim(PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_OP_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         m_state_step = PLAYER_WAIT_STEP_STAND;
         return 1;
     }
 
     if (m_is_mega != 0) {
         if (!IsVsMode() && !(g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE))
-            this->set_anim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         m_state_timer = 900;
         return 1;
     }
 
-    if (m_toxic_surface_y != 0x80000000 && m_pos.y < m_toxic_surface_y - 0x64000 && m_is_metal == 0 &&
+    if (m_toxic_surface_y != PLY_NO_FLOOR_Y && m_pos.y < m_toxic_surface_y - FX32_CONST(100) && m_is_metal == 0 &&
         m_is_vanish == 0) {
         m_state_step = PLAYER_WAIT_STEP_IN_GAS;
-        this->set_anim(PLAYER_ANIM_GAS_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_GAS_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         return 1;
     }
 
     m_state_step = PLAYER_WAIT_STEP_STAND;
-    if (m_sink_depth > 0x32000) {
-        this->set_anim(PLAYER_ANIM_SDROP_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    if (m_sink_depth > FX32_CONST(50)) {
+        this->set_anim(PLAYER_ANIM_SDROP_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     } else if (this->get_health() <= 2) {
         m_state_step = PLAYER_WAIT_STEP_TIRED_START;
-        this->set_anim(PLAYER_ANIM_DAMAGE_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_DAMAGE_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     } else {
-        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     m_state_timer = 900;
     return 1;
@@ -11987,7 +12156,7 @@ int daPly_c::st_wait_init() {
 void daPly_c::reverse_heading() {
 
     m_horz_speed = -m_horz_speed;
-    m_angle.y = m_angle.y + 0x8000;
+    m_angle.y = m_angle.y + DEG(180);
     m_prev_angle.y = m_angle.y;
 }
 
@@ -12003,33 +12172,33 @@ int daPly_c::st_turn_around_main() {
 
     raw = m_desired_angle_y;
     if (g_controller_inputs[g_active_player_slot].mag != 0) {
-        angle = (s16)(raw + 0x8000);
-        sel = (m_horz_speed < 0) ? 0x1800 : 0x8000;
+        angle = (s16)(raw + DEG(180));
+        sel = (m_horz_speed < 0) ? FX32_CONST(1.5) : FX32_CONST(8);
         r5v = get_slope_decel(sel);
-        approach_angle(&m_prev_angle.y, angle, 0x10, 0x1000, 0x200);
-        speed = scale_by_char_factor(0x28000);
+        approach_angle(&m_prev_angle.y, angle, 0x10, DEG(22.5), DEG(2.8125));
+        speed = scale_by_char_factor(FX32_CONST(40));
         approach_linear(m_horz_speed, -speed, r5v);
     } else {
         this->change_state(st_walk);
         return 1;
     }
 
-    approach_angle(&m_angle.y, m_prev_angle.y, 8, 0x2000, 0x800);
+    approach_angle(&m_angle.y, m_prev_angle.y, 8, DEG(45), DEG(11.25));
 
     if ((g_controller_inputs[g_active_player_slot].pressed & 2) != 0) {
         this->change_state(st_side_flip);
     } else if (m_is_airborne != 0) {
         this->change_state(st_fall);
-    } else if (m_horz_speed <= 0x12000) {
+    } else if (m_horz_speed <= FX32_CONST(18)) {
         if (!this->is_anim(PLAYER_ANIM_TRNED))
-            this->set_anim(PLAYER_ANIM_TRNED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_TRNED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         if (this->finished_anim()) {
             reverse_heading();
             this->change_state(st_walk);
         }
     } else {
         spawn_ground_dust();
-        m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + 0xe2,
+        m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                             &m_cam_space_pos, m_horz_speed, 0);
     }
 
@@ -12039,7 +12208,7 @@ int daPly_c::st_turn_around_main() {
 
 int daPly_c::st_turn_around_init() {
 
-    this->set_anim(PLAYER_ANIM_TURN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_TURN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
     return 1;
 }
@@ -12048,7 +12217,7 @@ int daPly_c::check_ground_cancels(int arg) {
     extern unsigned char g_controller_inputs_pressed[];
     extern unsigned char g_controller_inputs_held[];
 
-    if ((unsigned short)(m_state_flags & 0x40))
+    if ((unsigned short)(m_state_flags & PLAYER_SF_TALK_PENDING))
         return 0;
 
     if (should_begin_sliding() != 0) {
@@ -12065,7 +12234,7 @@ int daPly_c::check_ground_cancels(int arg) {
         if (buttons & 1) {
             return begin_attack() != 0;
         }
-        if ((g_controller_inputs[g_active_player_slot].held & 0x400) && (arg & 1) == 0) {
+        if ((g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_CROUCH) && (arg & 1) == 0) {
             if (has_swallowable_mouth_obj() != 0) {
                 change_state(st_swallow);
             } else {
@@ -12085,7 +12254,7 @@ int daPly_c::check_ground_cancels(int arg) {
     }
 
     if (m_is_airborne != 0) {
-        if (m_pos.y - m_ground_y >= 0x28000) {
+        if (m_pos.y - m_ground_y >= FX32_CONST(40)) {
             change_state(st_fall);
             return 1;
         }
@@ -12095,7 +12264,7 @@ int daPly_c::check_ground_cancels(int arg) {
 
 int daPly_c::st_walk_main() {
 
-    if ((u16)(m_state_flags & 0x800)) {
+    if ((u16)(m_state_flags & PLAYER_SF_HELD_BY_MESSAGE)) {
         this->change_state(daPly_c::s_state_wait);
         return 1;
     }
@@ -12113,19 +12282,19 @@ int daPly_c::st_walk_main() {
     if (m_horz_speed == 0) {
         m_angle.y = m_prev_angle.y;
     } else {
-        approach_angle(&m_angle.y, m_prev_angle.y, 4, 0x2000, 0x800);
+        approach_angle(&m_angle.y, m_prev_angle.y, 4, DEG(45), DEG(11.25));
     }
 
     if (m_is_braking != 0) {
         if (!this->is_anim(PLAYER_ANIM_BREND)) {
-            int result = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + 0xe2,
+            int result = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                        &m_cam_space_pos, m_horz_speed, 0);
             m_looping_sound_handle = result;
         }
         if (this->finished_anim()) {
             if (this->is_anim(PLAYER_ANIM_BRAKE)) {
                 if (m_horz_speed == 0) {
-                    this->set_anim(PLAYER_ANIM_BREND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                    this->set_anim(PLAYER_ANIM_BREND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 }
             } else {
                 if (this->is_anim(PLAYER_ANIM_BREND)) {
@@ -12135,9 +12304,9 @@ int daPly_c::st_walk_main() {
         }
     } else if (m_horz_speed == 0 &&
                (g_controller_inputs[g_active_player_slot].mag <
-                    ((g_controller_inputs[g_active_player_slot].mode != 2) ? 0x471 : 0x555) -
+                    ((g_controller_inputs[g_active_player_slot].mode != 2) ? STICK_LOW_SINGLE : STICK_LOW_DUAL) -
                         (m_is_walk_pace << 7) ||
-                (u16)(m_state_flags & 0xc) != 0)) {
+                (u16)(m_state_flags & (PLAYER_SF_CAMERA_ZOOM | PLAYER_SF_TELEPORT_REQUEST)) != 0)) {
         if (m_is_mega != 0) {
             if (this->finished_anim() && this->is_anim(PLAYER_ANIM_SU_WALK_END)) {
                 this->change_state(daPly_c::s_state_wait);
@@ -12162,7 +12331,7 @@ extern "C" {
 static inline s16 get_stick(void)
 {
     extern short g_controller_inputs_mag[];
-    return *((s16 *) (((char *) g_controller_inputs_mag) + g_active_player_slot * 0x18));
+    return *((s16 *) (((char *) g_controller_inputs_mag) + g_active_player_slot * CONTROLLER_INPUT_STRIDE));
 }
 static inline u8 get_mode(void)
 {
@@ -12173,11 +12342,11 @@ static inline u8 get_b14(void)
     extern unsigned char g_controller_inputs_touching[];
     return g_controller_inputs[g_active_player_slot].touching;
 }
-static inline int stick_lo(void) { return (get_mode() != 2) ? 0x471 : 0x555; }
-static inline int stick_hi(void) { return (get_mode() != 2) ? 0x955 : 0xAAA; }
-static inline int stick_scale(void) { return (get_mode() != 2) ? 0x24 : 0x30; }
-static inline int stick_lo_spd(void) { return (get_mode() != 2) ? 0xa : 0x10; }
-static inline int stick_hi_spd(void) { return (get_mode() != 2) ? 0x15 : 0x20; }
+static inline int stick_lo(void) { return (get_mode() != 2) ? STICK_LOW_SINGLE : STICK_LOW_DUAL; }
+static inline int stick_hi(void) { return (get_mode() != 2) ? STICK_HIGH_SINGLE : STICK_HIGH_DUAL; }
+static inline int stick_scale(void) { return (get_mode() != 2) ? STICK_SCALE_SINGLE : STICK_SCALE_DUAL; }
+static inline int stick_lo_spd(void) { return (get_mode() != 2) ? STICK_LOSPD_SINGLE : STICK_LOSPD_DUAL; }
+static inline int stick_hi_spd(void) { return (get_mode() != 2) ? STICK_HISPD_SINGLE : STICK_HISPD_DUAL; }
 }
 
 int daPly_c::update_walking_speed() {
@@ -12190,19 +12359,19 @@ int daPly_c::update_walking_speed() {
     s16 target_yaw;
     int yaw_diff;
     target_speed = 0;
-    stick = *((s16 *)(((char *)g_controller_inputs_mag) + (g_active_player_slot * 0x18)));
+    stick = *((s16 *)(((char *)g_controller_inputs_mag) + (g_active_player_slot * CONTROLLER_INPUT_STRIDE)));
     acc = target_speed;
-    if ((stick != 0) && (((u16)(m_state_flags & 0xc)) == 0)) {
+    if ((stick != 0) && (((u16)(m_state_flags & (PLAYER_SF_CAMERA_ZOOM | PLAYER_SF_TELEPORT_REQUEST))) == 0)) {
         m_stick_grace_timer = 4;
-        if ((*((u8 *)(g_controller_inputs_touching + (g_active_player_slot * 0x18)))) == 0) {
-            target_speed = scale_by_char_factor(0x14000);
-            acc = 0x1000;
-            if (((g_controller_inputs[g_active_player_slot].held) & 0x800) == 0) {
+        if ((*((u8 *)(g_controller_inputs_touching + (g_active_player_slot * CONTROLLER_INPUT_STRIDE)))) == 0) {
+            target_speed = scale_by_char_factor(FX32_CONST(20));
+            acc = FX32_CONST(1);
+            if (((g_controller_inputs[g_active_player_slot].held) & PLAYER_INPUT_DASH) == 0) {
                 if (m_state_timer != 0) {
-                    target_speed = scale_by_char_factor(0xa000);
+                    target_speed = scale_by_char_factor(FX32_CONST(10));
                 }
             } else {
-                target_speed = scale_by_char_factor(0x28000);
+                target_speed = scale_by_char_factor(FX32_CONST(40));
             }
         } else {
             if (get_stick() <= stick_lo()) {
@@ -12212,21 +12381,21 @@ int daPly_c::update_walking_speed() {
                 target_speed = (t - stick_lo_spd()) << 15;
                 target_speed = target_speed / (stick_hi_spd() - stick_lo_spd());
             } else {
-                int a = scale_by_char_factor(0x28000);
-                int b = scale_by_char_factor(0xa000);
+                int a = scale_by_char_factor(FX32_CONST(40));
+                int b = scale_by_char_factor(FX32_CONST(10));
                 target_speed = scale_by_stick_mag(a, b);
             }
-            acc = 0x1000;
-            if ((*((s16 *)(((char *)g_controller_inputs_mag) + (g_active_player_slot * 0x18)))) >= 0xf00) {
-                acc = 0x1000;
+            acc = FX32_CONST(1);
+            if ((*((s16 *)(((char *)g_controller_inputs_mag) + (g_active_player_slot * CONTROLLER_INPUT_STRIDE)))) >= FX32_CONST(0.9375)) {
+                acc = FX32_CONST(1);
             }
         }
         if (m_dash_boost_timer != 0) {
-            if (((g_controller_inputs[g_active_player_slot].held) & 0x800) != 0) {
+            if (((g_controller_inputs[g_active_player_slot].held) & PLAYER_INPUT_DASH) != 0) {
                 u8 *p = &m_dash_boost_timer;
                 *p = (u8)((*p) - 1);
-                target_speed = FX_MUL(target_speed, 0x1333);
-                acc = 0x1e000;
+                target_speed = FX_MUL(target_speed, FX32_CONST(1.2));
+                acc = FX32_CONST(30);
                 spawn_ground_dust();
             } else {
                 m_dash_boost_timer = 0;
@@ -12234,8 +12403,8 @@ int daPly_c::update_walking_speed() {
         }
         {
             int v = m_sink_depth;
-            if (v > 0xa000) {
-                int q = 0x6400 / (v >> 12);
+            if (v > FX32_CONST(10)) {
+                int q = FX32_CONST(6.25) / (v >> 12);
                 target_speed = FX_MUL(target_speed, q);
             }
         }
@@ -12243,7 +12412,7 @@ int daPly_c::update_walking_speed() {
         if ((param1) == PLAYER_CHAR_LUIGI) {
             u16 h = m_water_run_timer;
             if (((h != 0) && (m_water_run_latch != 0)) && (h < 30)) {
-                int a = scale_by_char_factor(0x28000);
+                int a = scale_by_char_factor(FX32_CONST(40));
                 int prod = h * a;
                 {
                     int cap = prod / 30;
@@ -12259,16 +12428,16 @@ int daPly_c::update_walking_speed() {
             }
         }
         if (slope_is_steep(get_floor_class(), m_floor_normal.y) != 0) {
-            acc = 0x1000;
+            acc = FX32_CONST(1);
         }
         target_yaw = m_desired_angle_y;
         yaw_diff = angle_delta(m_prev_angle.y, target_yaw);
         if (yaw_diff < 0) {
             yaw_diff = -yaw_diff;
         }
-        if (yaw_diff > 0x6000) {
+        if (yaw_diff > DEG(135)) {
             int cur = m_horz_speed;
-            if ((cur >= scale_by_char_factor(0x1c000)) && (m_is_mega == 0)) {
+            if ((cur >= scale_by_char_factor(FX32_CONST(28))) && (m_is_mega == 0)) {
                 change_state(st_turn_around);
                 advance_anims();
                 return 1;
@@ -12276,34 +12445,34 @@ int daPly_c::update_walking_speed() {
             if (cur == 0) {
                 m_prev_angle.y = target_yaw;
             } else {
-                approach_angle(&m_prev_angle.y, target_yaw, 4, 0x2000, 0x800);
+                approach_angle(&m_prev_angle.y, target_yaw, 4, DEG(45), DEG(11.25));
             }
         } else {
             int turn_divisor;
             int max_turn_step;
             int slot;
-            max_turn_step = 0x800;
-            slot = g_active_player_slot * 0x18;
+            max_turn_step = DEG(11.25);
+            slot = g_active_player_slot * CONTROLLER_INPUT_STRIDE;
             turn_divisor = 4;
             if ((*((g_controller_inputs_touching + slot))) == 0) {
-                if ((*((s16 *)(((char *)g_controller_inputs_mag) + slot))) >= 0xa00) {
-                    if (angle_delta(m_prev_angle.y, target_yaw) >= 0x1000) {
+                if ((*((s16 *)(((char *)g_controller_inputs_mag) + slot))) >= FX32_CONST(0.625)) {
+                    if (angle_delta(m_prev_angle.y, target_yaw) >= DEG(22.5)) {
                         if (m_turn_ramp < 24) {
                             m_turn_ramp++;
-                            turn_divisor = (s16)(0x10 - (m_turn_ramp >> 1));
+                            turn_divisor = (s16)(TURN_DIVISOR_MAX - (m_turn_ramp >> 1));
                         }
                     } else {
-                        turn_divisor = 0x10;
+                        turn_divisor = TURN_DIVISOR_MAX;
                         if (m_turn_ramp >= 2) {
                             m_turn_ramp -= 2;
                         }
                     }
-                    max_turn_step = (s16)((0x10 - (turn_divisor - 4)) << 3);
+                    max_turn_step = (s16)((TURN_DIVISOR_MAX - (turn_divisor - 4)) << 3);
                 } else if (m_turn_ramp >= 2) {
                     m_turn_ramp -= 2;
                 }
             }
-            approach_angle(&m_prev_angle.y, target_yaw, turn_divisor, 0x2000, max_turn_step);
+            approach_angle(&m_prev_angle.y, target_yaw, turn_divisor, DEG(45), max_turn_step);
         }
         if (m_is_braking != 0) {
             clear_braking();
@@ -12311,23 +12480,23 @@ int daPly_c::update_walking_speed() {
     } else {
         m_dash_boost_timer = 0;
         if (m_is_braking != 0) {
-            acc = get_slope_decel(0x2000);
+            acc = get_slope_decel(FX32_CONST(2));
             spawn_ground_dust();
         } else if (m_stick_grace_timer == 0) {
             if (m_is_mega == 0)
-                acc = 0x1000;
+                acc = FX32_CONST(1);
             else
-                acc = 0x4000;
-            if (m_horz_speed < (-0xa000)) {
-                m_horz_speed = -0xa000;
+                acc = FX32_CONST(4);
+            if (m_horz_speed < (-FX32_CONST(10))) {
+                m_horz_speed = -FX32_CONST(10);
             }
             if (m_is_mega == 0) {
-                if (m_horz_speed > scale_by_char_factor(0x10000)) {
+                if (m_horz_speed > scale_by_char_factor(FX32_CONST(16))) {
                     start_braking();
                 }
             }
         }
-        if (m_horz_speed < scale_by_char_factor(0xa000)) {
+        if (m_horz_speed < scale_by_char_factor(FX32_CONST(10))) {
             m_state_timer = 60;
         }
     }
@@ -12343,7 +12512,7 @@ void daPly_c::tilt_body_walking(int start_yaw) {
     short pitch;
     if (m_is_mega)
         return;
-    threshold = scale_by_char_factor(0x1c000);
+    threshold = scale_by_char_factor(FX32_CONST(28));
     speed = m_horz_speed;
     if (speed < threshold) {
         m_spine_rot[1] = 0;
@@ -12353,14 +12522,14 @@ void daPly_c::tilt_body_walking(int start_yaw) {
     pitch = (short)(FX_MUL(((speed - threshold) / 12), 0x1c71));
     {
         short t = pitch;
-        if (t >= 0x2000) t = 0x2000;
-        approach_angle(&m_spine_rot[2], t, 4, 0x2000, 0x100);
+        if (t >= FX32_CONST(2)) t = FX32_CONST(2);
+        approach_angle(&m_spine_rot[2], t, 4, DEG(45), DEG(1.40625));
     }
     {
         short t = (short)((start_yaw - m_prev_angle.y) * 6);
-        if (t < -0x1555) t = -0x1555;
-        else if (t > 0x1555) t = 0x1555;
-        approach_angle(&m_spine_rot[1], t, 8, 0x100, 0x10);
+        if (t < -DEG(30)) t = -DEG(30);
+        else if (t > DEG(30)) t = DEG(30);
+        approach_angle(&m_spine_rot[1], t, 8, DEG(1.40625), 0x10);
     }
 }
 
@@ -12374,20 +12543,20 @@ int daPly_c::st_walk_init() {
         return 1;
     }
 
-    if (m_horz_speed > scale_by_char_factor(0x28000)) {
-        m_horz_speed = scale_by_char_factor(0x28000);
+    if (m_horz_speed > scale_by_char_factor(FX32_CONST(40))) {
+        m_horz_speed = scale_by_char_factor(FX32_CONST(40));
     }
-    if (m_horz_speed < -0xe000) {
-        m_horz_speed = -0xe000;
+    if (m_horz_speed < -FX32_CONST(14)) {
+        m_horz_speed = -FX32_CONST(14);
     }
 
     if (g_controller_inputs[g_active_player_slot].mag == 0) {
         if (IsVsMode() ||
             ((g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) && !is_castle_fall_cutscene_running())) {
             if (m_is_mega != 0) {
-                this->set_anim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SU_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             } else {
-                this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             }
         }
     } else {
@@ -12403,10 +12572,10 @@ int daPly_c::st_walk_init() {
     m_peak_y = m_pos.y;
     m_state_work = 0;
     m_state_arg = 0;
-    if (m_horz_speed > scale_by_char_factor(0x24000)) {
+    if (m_horz_speed > scale_by_char_factor(FX32_CONST(36))) {
         m_state_arg = 1;
     }
-    m_state_flags &= ~0x100;
+    m_state_flags &= ~PLAYER_SF_JUMP_BUFFERED;
     m_is_underwater = 0;
     clear_braking();
 
@@ -12437,7 +12606,7 @@ int daPly_c::st_walk_init() {
         }
     }
 
-    if (m_is_mega != 0 && m_scale.x != 0x3000) {
+    if (m_is_mega != 0 && m_scale.x != FX32_CONST(3)) {
         this->set_no_control_state(PLAYER_NOCTRL_MEGA_GROW, -1, 0);
     }
     return 1;
@@ -12450,10 +12619,10 @@ void daPly_c::clear_braking() {
 void daPly_c::start_braking() {
     if (m_is_airborne != 0)
         return;
-    if (m_horz_speed > scale_by_char_factor(0x10000))
-        m_horz_speed = scale_by_char_factor(0x10000);
+    if (m_horz_speed > scale_by_char_factor(FX32_CONST(16)))
+        m_horz_speed = scale_by_char_factor(FX32_CONST(16));
     m_is_braking = 1;
-    set_anim(PLAYER_ANIM_BRAKE, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    set_anim(PLAYER_ANIM_BRAKE, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
 }
 
 void daPly_c::update_run_dust() {
@@ -12462,13 +12631,13 @@ void daPly_c::update_run_dust() {
     extern u16 g_controller_inputs_held[];
     if (m_is_in_shallow_water != 0)
         return;
-    if (g_sub_sound_id == 0x2e)
+    if (g_sub_sound_id == NCS_BGM_MUGEN)
         return;
 
-    if (m_horz_speed < scale_by_char_factor(0x24000)) {
-        if (g_controller_inputs[g_active_player_slot].mag >= 0xe00) {
+    if (m_horz_speed < scale_by_char_factor(FX32_CONST(36))) {
+        if (g_controller_inputs[g_active_player_slot].mag >= FX32_CONST(0.875)) {
             if (g_controller_inputs[g_active_player_slot].touching != 0 ||
-                (g_controller_inputs[g_active_player_slot].held & 0x800)) {
+                (g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_DASH)) {
                 if (m_is_mega != 0)
                     Coop_MegaDustAt(m_pos.x, m_pos.y, m_pos.z);
                 else
@@ -12487,10 +12656,10 @@ void daPly_c::update_run_dust() {
             else
                 { Coop_DustAt(m_pos.x, m_pos.y, m_pos.z); }
         }
-        if (m_horz_speed < scale_by_char_factor(0x1c000))
+        if (m_horz_speed < scale_by_char_factor(FX32_CONST(28)))
             m_state_arg = 0;
     } else {
-        if (m_horz_speed > scale_by_char_factor(0x26000)) {
+        if (m_horz_speed > scale_by_char_factor(FX32_CONST(38))) {
             m_state_wait_timer = 16;
             m_state_arg = 1;
         }
@@ -12509,10 +12678,10 @@ void daPly_c::update_walk_anim() {
     int flag = 0;
 
     if (g_controller_inputs[g_active_player_slot].touching == 0) {
-        if (!(g_controller_inputs[g_active_player_slot].held & 0x800))
+        if (!(g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_DASH))
             flag = 1;
     } else {
-        int k = (g_controller_inputs[g_active_player_slot].mode != 2) ? 0xdc7 : 0xe00;
+        int k = (g_controller_inputs[g_active_player_slot].mode != 2) ? STICK_FULL_SINGLE : STICK_FULL_DUAL;
         if (g_controller_inputs[g_active_player_slot].mag < k + (this->m_is_walk_pace << 7))
             flag = 1;
     }
@@ -12528,25 +12697,25 @@ void daPly_c::update_walk_anim() {
             if (flag != 0) {
                 int spd;
                 if (g_controller_inputs[g_active_player_slot].touching == 0) {
-                    spd = (this->m_state_timer != 0) ? 0x1000 : 0x2000;
+                    spd = (this->m_state_timer != 0) ? FX32_CONST(1) : FX32_CONST(2);
                 } else {
                     spd = v * 3;
                 }
                 set_anim(PLAYER_ANIM_SU_WALK, PLAYER_ANIM_FLAG_LOOP, spd, 0);
                 return;
             } else {
-                set_anim(PLAYER_ANIM_SU_RUN, PLAYER_ANIM_FLAG_LOOP, 0x2000, 0);
+                set_anim(PLAYER_ANIM_SU_RUN, PLAYER_ANIM_FLAG_LOOP, FX32_CONST(2), 0);
                 return;
             }
         } else {
-            set_anim(PLAYER_ANIM_SU_WALK_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            set_anim(PLAYER_ANIM_SU_WALK_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             return;
         }
     } else {
         if (g_controller_inputs[g_active_player_slot].touching != 0) {
             int thr;
             m_state_step++;
-            thr = (g_controller_inputs[g_active_player_slot].mode != 2) ? 0x955 : 0xaaa;
+            thr = (g_controller_inputs[g_active_player_slot].mode != 2) ? STICK_HIGH_SINGLE : STICK_HIGH_DUAL;
             if (g_controller_inputs[g_active_player_slot].mag > thr)
                 this->m_state_step = 0;
             if (!IsVsMode() && (!(g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) ||
@@ -12556,32 +12725,32 @@ void daPly_c::update_walk_anim() {
             this->m_state_step = 0;
         }
 
-        if (this->m_sink_depth > 0x32000) {
+        if (this->m_sink_depth > FX32_CONST(50)) {
             set_anim(PLAYER_ANIM_SDROP_WALK, PLAYER_ANIM_FLAG_LOOP, g_controller_inputs[g_active_player_slot].mag, body_anim_frame(this));
-        } else if (this->m_state_step >= 0x17) {
-            this->m_state_step = 0x17;
-            set_anim(PLAYER_ANIM_SOFT_STEP, PLAYER_ANIM_FLAG_LOOP, 0x1000, body_anim_frame(this));
+        } else if (this->m_state_step >= WALK_SOFT_STEP_FRAMES) {
+            this->m_state_step = WALK_SOFT_STEP_FRAMES;
+            set_anim(PLAYER_ANIM_SOFT_STEP, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, body_anim_frame(this));
         } else if (this->m_floor_class == 4 && g_controller_inputs[g_active_player_slot].mag == 0) {
             Coop_DustAt(this->m_pos.x, this->m_pos.y, this->m_pos.z);
-            set_anim(0x47, 0, 0x1000, 0);
+            set_anim(PLAYER_ANIM_WAIT, 0, FX32_ONE, 0);
         } else if (this->m_is_walk_pace != 0) {
             u16 s5 = body_anim_frame(this);
             int spd = this->m_horz_speed >> 3;
-            if (spd < 0x400)
-                spd = 0x400;
+            if (spd < FX32_CONST(0.25))
+                spd = FX32_CONST(0.25);
             set_anim(PLAYER_ANIM_WALK, PLAYER_ANIM_FLAG_LOOP, spd, s5);
         } else {
-            int t = 0x1000 - this->m_floor_normal.y;
+            int t = FX32_ONE - this->m_floor_normal.y;
             int f = (int)((((long long)t << 10) + 0x800) >> 12);
             int v;
-            int diff = scale_by_char_factor(0x1c000) - this->m_horz_speed;
+            int diff = scale_by_char_factor(FX32_CONST(28)) - this->m_horz_speed;
             v = FX_MUL(diff, f);
             if (v < 0)
                 v = 0;
-            set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, v + 0x2800, body_anim_frame(this));
+            set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, v + FX32_CONST(2.5), body_anim_frame(this));
         }
 
-        if (body_anim(this).will_hit_frame(4) != 0 || body_anim(this).will_hit_frame(0x13) != 0) {
+        if (body_anim(this).will_hit_frame(4) != 0 || body_anim(this).will_hit_frame(PLY_FOOTSTEP_FRAME_B) != 0) {
             play_landing_effects();
         }
     }
@@ -12593,9 +12762,9 @@ void daPly_c::play_landing_effects() {
         m_particle1 = Coop_NewCheckWaterRipple(m_particle1, PTCL_SHALLOW_WATER_LAND,
                                                            m_pos.x, g_water_height, m_pos.z, 0);
     }
-    if (m_sink_depth > 0x32000) {
+    if (m_sink_depth > FX32_CONST(50)) {
         Audio::play_bank0(NCS_SE_PT_DEEPSANDWALK, m_cam_space_pos);
-    } else if (m_state_step >= 0x1e) {
+    } else if (m_state_step >= WALK_SLOW_SOUND_FRAMES) {
         if (m_is_metal == 0) {
             Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_SLOWWALK_NOCODE, m_cam_space_pos);
         } else {
@@ -12603,22 +12772,22 @@ void daPly_c::play_landing_effects() {
         }
     } else {
         if (m_is_metal == 0) {
-            sound_play_at_with_pitch(0, m_ground_sound_type + 0x20, &m_cam_space_pos, m_horz_speed);
+            sound_play_at_with_pitch(0, m_ground_sound_type + NCS_SE_PT_WALK_NOCODE, &m_cam_space_pos, m_horz_speed);
         } else {
-            sound_play_at_with_pitch(0, 0xaa, &m_cam_space_pos, m_horz_speed);
+            sound_play_at_with_pitch(0, NCS_SE_PT_METAL_WALK_W, &m_cam_space_pos, m_horz_speed);
         }
     }
-    if (g_sub_sound_id == 0x2e)
+    if (g_sub_sound_id == NCS_BGM_MUGEN)
         return;
     id = -1;
     if (m_ground_sound_type != 6) {
         if (m_ground_sound_type != 8) {
             if (m_ground_sound_type == 9)
-                id = 0xe6;
+                id = PTCL_MEGA_FOOTSTEP_FLOWER;
         } else
-            id = 0xe4;
+            id = PTCL_MEGA_FOOTSTEP_SAND;
     } else
-        id = 0xe5;
+        id = PTCL_MEGA_FOOTSTEP_SNOW;
     if (id == -1) return;
     Coop_PtclSimple(id, m_pos.x, m_pos.y, m_pos.z);
 }
@@ -12640,15 +12809,15 @@ int daPly_c::st_bonk_main() {
     int rate;
 
     if (m_state_timer != 0) {
-        m_horz_speed = 0x40000;
-        m_speed.y = 0x8000;
+        m_horz_speed = FX32_CONST(64);
+        m_speed.y = FX32_CONST(8);
     } else {
-        rate = 0x1000;
+        rate = FX32_CONST(1);
         if (m_is_airborne == 0) {
             int v = m_prev_vert_speed;
             if (v < 0) {
                 m_speed.y = (-v) / 3;
-                if (m_speed.y <= 0x1000) {
+                if (m_speed.y <= FX32_ONE) {
                     m_speed.y = 0;
                 }
             }
@@ -12659,11 +12828,11 @@ int daPly_c::st_bonk_main() {
                 m_state_arg = 1;
             }
 
-            if (m_peak_y - m_pos.y > 0xbb8000) {
-                g_camera->shake_from_point(&m_pos, 0x7d0000);
+            if (m_peak_y - m_pos.y > FX32_CONST(3000)) {
+                g_camera->shake_from_point(&m_pos, FX32_CONST(2000));
             }
 
-            rate = 0x1800;
+            rate = FX32_CONST(1.5);
         }
 
         approach_linear(m_horz_speed, 0, rate);
@@ -12677,7 +12846,7 @@ int daPly_c::st_bonk_main() {
         } else {
             m_state_work = 0;
             if (this->finished_anim() != 0) {
-                m_prev_angle.y = m_prev_angle.y + 0x8000;
+                m_prev_angle.y = m_prev_angle.y + DEG(180);
                 m_angle.y = m_prev_angle.y;
                 this->change_state(st_walk);
                 return 1;
@@ -12692,10 +12861,10 @@ int daPly_c::st_bonk_main() {
 }
 
 int daPly_c::st_bonk_init() {
-    this->set_anim(PLAYER_ANIM_BKDWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_BKDWN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_timer = 16;
-    m_horz_speed = 0x40;
-    m_speed.y = 0xa000;
+    m_horz_speed = FX32_CONST(0.015625);
+    m_speed.y = FX32_CONST(10);
     m_state_work = 0;
     return 1;
 }
@@ -12711,7 +12880,7 @@ void daPly_c::blow_away(short v) {
     if (m_is_balloon)
         return;
     m_prev_angle.y = v;
-    m_angle.y = (short)(v + 0x8000);
+    m_angle.y = (short)(v + DEG(180));
     this->change_state(st_bonk);
 }
 
@@ -12732,9 +12901,9 @@ int daPly_c::st_burn_lava_main() {
 
     {
         s8 lv = g_current_sublevel;
-        if (lv != 0x13 && lv != 0x31 && m_speed.y >= 0) {
+        if (lv != SUBLEVEL_SNOW_LAND && lv != SUBLEVEL_EX_WARIO && m_speed.y >= 0) {
             Vector316f dir;
-            FxVec3 pos(m_pos.x, m_pos.y, m_pos.z - 0x1e000);
+            FxVec3 pos(m_pos.x, m_pos.y, m_pos.z - FX32_CONST(30));
             /* The u16 cast is the semantics, not a missing type fix. m_angle.y
                really is signed -- angle_delta takes it signed and m_prev_angle.y is
                assigned from it directly -- but indexing this table wants the
@@ -12748,16 +12917,16 @@ int daPly_c::st_burn_lava_main() {
                 Coop_PtclNew(m_particle1, PTCL_PLAYER_BURN_A, pos.x, pos.y, pos.z, &dir, 0);
             m_particle2 =
                 Coop_PtclNew(m_particle2, PTCL_PLAYER_BURN_B, pos.x, pos.y, pos.z, &dir, 0);
-            m_looping_sound_handle = Audio::play_long(m_looping_sound_handle, 0, 0x106, m_cam_space_pos, 0);
+            m_looping_sound_handle = Audio::play_long(m_looping_sound_handle, 0, NCS_SE_PL_SMOKE, m_cam_space_pos, 0);
         }
     }
 
     if (m_state_step == 0) {
-        update_air_movement(0x1000, 0x1000);
+        update_air_movement(FX32_CONST(1), FX32_CONST(1));
         if (m_is_airborne == 0) {
             m_state_work++;
             if (m_state_work >= 3) {
-                this->set_anim(PLAYER_ANIM_FJPEND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_FJPEND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_horz_speed = 0;
                 m_state_step++;
             } else {
@@ -12765,9 +12934,9 @@ int daPly_c::st_burn_lava_main() {
                 m_is_airborne = 1;
                 m_land_sound_played = 0;
                 if (m_state_work == 1)
-                    m_speed.y = 0x14000;
+                    m_speed.y = FX32_CONST(20);
                 else
-                    m_speed.y = 0xa000;
+                    m_speed.y = FX32_CONST(10);
             }
         }
     } else {
@@ -12790,15 +12959,15 @@ int daPly_c::st_burn_lava_init() {
     m_is_airborne = 1;
     m_land_sound_played = 0;
     m_is_taking_damage = 1;
-    this->set_anim(PLAYER_ANIM_FIREJMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_FIREJMP, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_horz_speed = 0;
-    m_speed.y = 0x64000;
+    m_speed.y = FX32_CONST(100);
     m_state_work = 0;
     m_state_step = 0;
     if (was_state(&st_burn_lava) == 0) {
         m_state_arg = 0;
     }
-    take_damage(0x300, 1);
+    take_damage((3 * PLAYER_HEALTH_UNIT), 1);
     Audio::play_char_voice(m_character, NCS_SE_VO_FIRE, m_cam_space_pos);
     return 1;
 }
@@ -12827,7 +12996,7 @@ int daPly_c::st_burn_fire_main() {
     extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v);
     int speed = 0;
 
-    if (m_state_work >= 0xa0 || m_is_metal != 0) {
+    if (m_state_work >= BURN_WORK_END || m_is_metal != 0) {
         this->change_state(st_walk);
         return 1;
     }
@@ -12841,7 +13010,7 @@ int daPly_c::st_burn_fire_main() {
     {
         u16 lvl = m_state_timer;
         if (lvl == 80 || lvl == 50 || lvl == 20) {
-            if (take_damage(0x100, 1) != 0) {
+            if (take_damage(PLAYER_HEALTH_UNIT, 1) != 0) {
                 die(2);
                 return 1;
             }
@@ -12852,7 +13021,7 @@ int daPly_c::st_burn_fire_main() {
 
     {
         Vector316f dir;
-        FxVec3 pos(m_pos.x, m_pos.y + 0x32000, m_pos.z - 0x1e000);
+        FxVec3 pos(m_pos.x, m_pos.y + FX32_CONST(50), m_pos.z - FX32_CONST(30));
 
         dir.x = FX_SinCosTable_[((u16)m_angle.y >> 4) * 2];
         dir.y = 0;
@@ -12862,7 +13031,7 @@ int daPly_c::st_burn_fire_main() {
             Coop_PtclNew(m_particle1, PTCL_PLAYER_BURN_A, pos.x, pos.y, pos.z, &dir, 0);
         m_particle2 =
             Coop_PtclNew(m_particle2, PTCL_PLAYER_BURN_B, pos.x, pos.y, pos.z, &dir, 0);
-        m_looping_sound_handle = Audio::play_long(m_looping_sound_handle, 0, 0x106, m_cam_space_pos, 0);
+        m_looping_sound_handle = Audio::play_long(m_looping_sound_handle, 0, NCS_SE_PL_SMOKE, m_cam_space_pos, 0);
     }
 
     switch (m_state_step) {
@@ -12872,45 +13041,45 @@ int daPly_c::st_burn_fire_main() {
         }
         if (m_is_airborne == 0) {
             m_state_step = 1;
-            this->set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)];
-            anim.speed = 0x4000;
+            this->set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+            anim.speed = FX32_CONST(4);
         }
         break;
     case 1:
         {
         if ((g_controller_inputs[g_active_player_slot].pressed & 2) != 0) {
             m_state_step = 0;
-            this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_is_airborne = 1;
             m_land_sound_played = 0;
-            m_speed.y = 0x1e000;
+            m_speed.y = FX32_CONST(30);
             break;
         }
         }
         if (m_is_airborne != 0) {
             m_state_step = 0;
-            this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_is_airborne = 1;
             m_land_sound_played = 0;
             break;
         }
-        this->set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         {
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)];
-            anim.speed = 0x4000;
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+            anim.speed = FX32_CONST(4);
         }
         {
-            speed = 0x28000;
+            speed = FX32_CONST(40);
             if (g_controller_inputs[g_active_player_slot].mag != 0) {
-                approach_angle(&m_angle.y, m_desired_angle_y, 8, 0x4000, 0x10);
+                approach_angle(&m_angle.y, m_desired_angle_y, 8, DEG(90), 0x10);
             }
             m_prev_angle.y = m_angle.y;
         }
         break;
     }
 
-    approach_linear(m_horz_speed, speed, 0x1000);
+    approach_linear(m_horz_speed, speed, FX32_ONE);
     advance_anims();
     return 1;
 }
@@ -12919,14 +13088,14 @@ int daPly_c::st_burn_fire_init() {
     m_is_taking_damage = 1;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_FIREJMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_FIREJMP, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_state_step = 0;
     m_state_timer = 81;
     /* m_floor_class == 1 is the class set_floor_surface_info latches on (see the
        CLPS block in daPly_c.h): on it the player is planted on the ground
        instead of being popped upward by the burn. */
     if (m_floor_class != 1) {
-        m_speed.y = 0x1e000;
+        m_speed.y = FX32_CONST(30);
     } else {
         m_pos.y = m_ground_y;
     }
@@ -12963,7 +13132,7 @@ int daPly_c::st_electrocute_main() {
     m_looping_sound_handle = Audio::play_long(m_looping_sound_handle, 0, NCS_SE_PL_SPARK, m_cam_space_pos, 0);
 
     pos = m_pos;
-    pos.y += 0x32000;
+    pos.y += FX32_CONST(50);
     m_particle1 = Coop_PtclNew(m_particle1, PTCL_ELECTROCUTE_A, pos.x, pos.y, pos.z, 0, 0);
     m_particle2 = Coop_PtclNew(m_particle2, PTCL_ELECTROCUTE_B, pos.x, pos.y, pos.z, 0, 0);
     m_particle3 = Coop_PtclNew(m_particle3, PTCL_ELECTROCUTE_C, pos.x, pos.y, pos.z, 0, 0);
@@ -13002,7 +13171,7 @@ int daPly_c::st_electrocute_init() {
     m_horz_speed = 0;
     m_speed.y = 0;
     m_vert_accel = 0;
-    this->set_anim(PLAYER_ANIM_E_SHOCK, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_E_SHOCK, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_H, m_cam_space_pos);
     return 1;
 }
@@ -13053,10 +13222,10 @@ int daPly_c::turn_into_yoshi_egg() {
     pos.y = pp[1];
     pos.z = pp[2];
 
-    a = (unsigned short)(short)(this->m_angle.y + 0x8000) >> 4;
-    pos.x = pos.x + FX_MUL(FX_SinCosTable_[a * 2], 0x64000);
-    a = (unsigned short)(short)(this->m_angle.y + 0x8000) >> 4;
-    pos.z = pos.z + FX_MUL(FX_SinCosTable_[a * 2 + 1], 0x64000);
+    a = (unsigned short)(short)(this->m_angle.y + DEG(180)) >> 4;
+    pos.x = pos.x + FX_MUL(FX_SinCosTable_[a * 2], FX32_CONST(100));
+    a = (unsigned short)(short)(this->m_angle.y + DEG(180)) >> 4;
+    pos.z = pos.z + FX_MUL(FX_SinCosTable_[a * 2 + 1], FX32_CONST(100));
 
     this->m_pos.x = pos.x;
     this->m_pos.y = pos.y;
@@ -13104,7 +13273,7 @@ int daPly_c::be_spit_out() {
 
     if (player->is_state(st_in_yoshi_mouth) == 0)
         return 0;
-    player->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    player->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
 
     d0 = player->m_eating_player;
     m = &d0->m_angle.x;
@@ -13112,20 +13281,20 @@ int daPly_c::be_spit_out() {
     player->m_prev_angle.y = m[1];
     player->m_prev_angle.z = m[2];
     player->m_angle.y = player->m_prev_angle.y;
-    player->m_horz_speed = 0x18000;
-    player->m_speed.y = 0x18000;
+    player->m_horz_speed = FX32_CONST(24);
+    player->m_speed.y = FX32_CONST(24);
 
     p = &player->m_eating_player->m_pos;
     v1.x = p->x;
     y1 = p->y;
     v1.y = y1;
     v1.z = p->z;
-    v1.y = y1 + 0x32000;
+    v1.y = y1 + FX32_CONST(50);
 
     shifted = (unsigned short)player->m_angle.y >> 4;
-    v2.x = v1.x + FX_MUL(FX_SinCosTable_[shifted * 2], 0x50000);
+    v2.x = v1.x + FX_MUL(FX_SinCosTable_[shifted * 2], FX32_CONST(80));
     v2.y = v1.y;
-    v2.z = v1.z + FX_MUL(FX_SinCosTable_[shifted * 2 + 1], 0x50000);
+    v2.z = v1.z + FX_MUL(FX_SinCosTable_[shifted * 2 + 1], FX32_CONST(80));
 
     dBgCh_Lin line;
     line.set_obj_and_line(v1, v2, player);
@@ -13133,13 +13302,13 @@ int daPly_c::be_spit_out() {
         player->m_pos.x = v1.x;
         player->m_pos.y = v1.y;
         player->m_pos.z = v1.z;
-        player->m_horz_speed = 0x8000;
+        player->m_horz_speed = FX32_CONST(8);
     } else {
         player->m_pos.x = v2.x;
         player->m_pos.y = v2.y;
         player->m_pos.z = v2.z;
     }
-    player->m_opacity = 0x1f;
+    player->m_opacity = PLAYER_OPACITY_MAX;
     player->md_cc_ac_pos_c.flags &= ~2;
     player->m_state_step = PLAYER_MOUTH_STEP_SPAT_OUT;
     player->m_state_timer = 4;
@@ -13170,7 +13339,7 @@ int daPly_c::eaten_by_yoshi(daPly_c *yoshi) {
     if (m_eating_player != 0)
         return 0;
     m_eating_player = yoshi;
-    set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x3000, 0);
+    set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, FX32_CONST(3), 0);
     m_state_step = PLAYER_MOUTH_STEP_EATEN;
     change_state(st_in_yoshi_mouth);
     return 1;
@@ -13235,7 +13404,7 @@ int daPly_c::st_in_yoshi_mouth_cleanup() {
     *p &= ~0x2000;
     *p &= ~2;
     m_is_body_clsn_enabled = 1;
-    m_opacity = 0x1f;
+    m_opacity = PLAYER_OPACITY_MAX;
     return 1;
 }
 
@@ -13272,8 +13441,8 @@ int daPly_c::st_in_yoshi_mouth_main() {
                 FxVec3 addv;
                 FxVec3 hv;
                 addv.x = 0;
-                addv.y = 0x64000;
-                addv.z = 0x64000;
+                addv.y = FX32_CONST(100);
+                addv.z = FX32_CONST(100);
                 vec3_rotate_y_and_translate(&res, &eater->m_pos, eater->m_angle.y, &addv);
                 hv.x = res.x;
                 hv.y = res.y;
@@ -13290,7 +13459,7 @@ int daPly_c::st_in_yoshi_mouth_main() {
         }
     case PLAYER_MOUTH_STEP_SPAT_OUT:
         if (m_state_timer == 0)
-            md_cc_ac_pos_c.flags |= 0x2000;
+            md_cc_ac_pos_c.flags |= DCC_EGG;
         if (this->finished_anim()) {
             m_state_step = 3;
             m_hurt_damage = 1;
@@ -13303,7 +13472,7 @@ int daPly_c::st_in_yoshi_mouth_main() {
         m_state_work = d;
         if ((s16)m_state_timer <= 0) {
             m_state_timer = 0;
-            m_opacity = 0x1f;
+            m_opacity = PLAYER_OPACITY_MAX;
             this->change_state(st_small_launch_up);
         }
     } break;
@@ -13342,8 +13511,8 @@ void daPly_c::spawn_egg() {
     FxVec3 pos;
 
     pos = m_pos;
-    pos.x -= FX_MUL(FX_SinIdx((u16)m_angle.y >> 4), 0x14000);
-    pos.y -= FX_MUL(FX_CosIdx((u16)m_angle.y >> 4), 0x14000);
+    pos.x -= FX_MUL(FX_SinIdx((u16)m_angle.y >> 4), FX32_CONST(20));
+    pos.y -= FX_MUL(FX_CosIdx((u16)m_angle.y >> 4), FX32_CONST(20));
 
     short rot_y = m_angle.y;
     rot.x = 0;
@@ -13361,9 +13530,9 @@ int daPly_c::st_swallow_main() {
     extern int g_debug_settings[];
     dActor_c *p360;
 
-    if (m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(3)) {
+    if (m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(3)) {
         reset_yoshi_mouth_anim();
-    } else if (m_models.m_body_models[this->get_body_model_id(param1 & 0xff, 0)]->will_hit_frame(7) != 0) {
+    } else if (m_models.m_body_models[this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(7) != 0) {
         p360 = m_obj_in_mouth;
         if (p360 != 0) {
             if (is_player_actor(p360)) {
@@ -13377,10 +13546,10 @@ int daPly_c::st_swallow_main() {
                 p360->on_turn_into_egg(*this);
                 void *q = m_obj_in_mouth;
                 if (((dActor_c *)q)->on_yoshi_try_eat() != 1 &&
-                    (unsigned short)(m_state_flags & 0x1000) == 0) {
+                    (unsigned short)(m_state_flags & PLAYER_SF_FIRE_IN_MOUTH) == 0) {
                     unsigned char flag = 0;
                     if (is_actor_id(m_obj_in_mouth, da_ply_actor_block_s) ||
-                        *(int *)((char *)g_debug_settings + 0x238) != 0) {
+                        *(int *)((char *)g_debug_settings + DEBUG_SETTING_EGG_FLAG) != 0) {
                         flag |= 1;
                     }
                     m_egg_params |= (flag + 1);
@@ -13416,12 +13585,12 @@ int daPly_c::st_swallow_init() {
             return 1;
         }
     }
-    this->set_anim(PLAYER_ANIM_Y_LAY_EGG, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_Y_LAY_EGG, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     return 1;
 }
 
 void daPly_c::register_egg_coin_count(unsigned int count, bool b2, bool b3) {
-    m_egg_params = (count & 0xf) << 2;
+    m_egg_params = (count & EGG_PARAM_COUNT_MASK) << 2;
     if (b3)
         m_egg_params |= 0x40;
     if (b2)
@@ -13488,8 +13657,8 @@ int daPly_c::release_mouthful() {
         return 1;
     case 7:
         if (m_use_alt_body_model == 0) {
-            m_obj_in_mouth->m_flags |= 0x40000;
-            m_obj_in_mouth->m_flags &= ~0x20000;
+            m_obj_in_mouth->m_flags |= MFLAG_YOSHI_MOUTH_B;
+            m_obj_in_mouth->m_flags &= ~MFLAG_YOSHI_MOUTH_A;
             m_use_alt_body_model = 1;
         }
         return 1;
@@ -13509,7 +13678,7 @@ int daPly_c::check_tongue_hit() {
         if (this->m_hat_character != PLAYER_CHAR_YOSHI) return 0;
     }
     {
-        u16 flag = (u16)(this->m_state_flags & 0x1000);
+        u16 flag = (u16)(this->m_state_flags & PLAYER_SF_FIRE_IN_MOUTH);
         if (flag) return 0;
     }
     {
@@ -13550,8 +13719,8 @@ int daPly_c::check_tongue_hit() {
                             pos16.z = FX_SinCosTable_[idx + 1];
 
                             rot_src.x = 0;
-                            rot_src.y = 0x32000;
-                            rot_src.z = 0x32000;
+                            rot_src.y = FX32_CONST(50);
+                            rot_src.z = FX32_CONST(50);
 
                             vec3_rotate_y_and_translate(&out, &other->m_pos, angle, &rot_src);
 
@@ -13601,7 +13770,7 @@ int daPly_c::try_swallow_player(daPly_c *other) {
         y = m_pos.y;
         v.y = y;
         v.z = m_pos.z;
-        v.y = y + 0x64000;
+        v.y = y + FX32_CONST(100);
         sp = dActor_c::spawn(da_ply_actor_obj_mario_cap, (other->param1 << 8) | 5, v, &m_angle, m_area_id, -1);
         if (sp != 0) {
             take_into_mouth(sp);
@@ -13612,7 +13781,7 @@ int daPly_c::try_swallow_player(daPly_c *other) {
     } else if (other->eaten_by_yoshi(this) != 0) {
         Coop_PlyFwd(other, COOP_EV_EATEN);
         m_obj_in_mouth = other;
-        other->m_flags = other->m_flags | 0x20000;
+        other->m_flags = other->m_flags | MFLAG_YOSHI_MOUTH_A;
         end_tongue(1);
         disable_interaction();
         return 1;
@@ -13636,22 +13805,22 @@ int daPly_c::tongue_wall_probe() {
         u8 b = m_use_alt_body_model;
         int model;
         Mat4x3 *m1 = m_models.m_head_models[(b << 2) + 3]->data.transforms;
-        model = get_body_model_id(param1 & 0xff, 0);
+        model = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         MTX_MultVec43(&m1->t, &m_models.m_body_models[model]->mat4x3, &p1);
-        vec3_mul_scalar_in_place(&p1, 0x8000);
+        vec3_mul_scalar_in_place(&p1, FX32_CONST(8));
     }
 
     {
         u8 b2 = m_use_alt_body_model;
         Mat4x3 *m2i = &m_models.m_head_models[(b2 << 2) + 3]->data.transforms[3];
-        int model2 = get_body_model_id(param1 & 0xff, 0);
+        int model2 = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         void *a0, *a1, *a2;
         a1 = m_models.m_body_models[model2];
         a0 = &m2i->t;
         a1 = &((dExtAnmModel_c *)a1)->mat4x3;
         a2 = &p2;
         MTX_MultVec43((FxVec3 *)a0, (Mat4x3 *)a1, (FxVec3 *)a2);
-        vec3_mul_scalar_in_place(&p2, 0x8000);
+        vec3_mul_scalar_in_place(&p2, FX32_CONST(8));
     }
 
     rl.set_obj_and_line(p1, p2, this);
@@ -13685,9 +13854,9 @@ int daPly_c::tongue_wall_probe() {
  * actor, stores m_eating_player and m_obj_in_mouth and calls end_tongue(1). Called from
  * check_tongue_hit and try_swallow_player. */
 int daPly_c::take_into_mouth(dActor_c *b) {
-    if (is_flag_set(b, 0x60000))
+    if (is_flag_set(b, (MFLAG_YOSHI_MOUTH_A | MFLAG_YOSHI_MOUTH_B)))
         return 0;
-    b->m_flags |= 0x20000;
+    b->m_flags |= MFLAG_YOSHI_MOUTH_A;
     b->m_eating_player = this;
     m_obj_in_mouth = b;
     end_tongue(1);
@@ -13697,14 +13866,14 @@ int daPly_c::take_into_mouth(dActor_c *b) {
 dActor_c *daPly_c::find_eat_target() {
     dActor_c *a;
     dActor_c *best = 0;
-    int best_ang = 0x238e;
+    int best_ang = FIND_EAT_TARGET_ANGLE;
     a = next_after(best);
     if (a) {
         int thresh = best_ang;
         do {
             if (a != this) {
                 if (a->on_yoshi_try_eat()) {
-                    if (vec3_dist(&m_pos, &a->m_pos) < 0x15e000) {
+                    if (vec3_dist(&m_pos, &a->m_pos) < FX32_CONST(350)) {
                         int diff = (short)(this->m_angle.y - vec3_horz_angle(&m_pos, &a->m_pos));
                         int ad = diff < 0 ? -diff : diff;
                         if (ad <= thresh) {
@@ -13749,7 +13918,7 @@ void daPly_c::reset_yoshi_mouth_anim() {
     extern struct wfs_state g_y_head_eat_animation_file;
     this->m_use_alt_body_model = 0;
     ((dExtAnmModel_c *)m_models.m_head_models[3])
-        ->set_anim((BCAFile *)((void *)g_y_head_eat_animation_file.w[1]), PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        ->set_anim((BCAFile *)((void *)g_y_head_eat_animation_file.w[1]), PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     ((dExtAnmModel_c *)m_models.m_head_models[3])->curr_frame = 0;
 }
 
@@ -13766,21 +13935,21 @@ void daPly_c::end_tongue(int anim_idx) {
     u32 val;
 
     if (anim_idx != 2) {
-        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         shifted = ((u32)anim.curr_frame << 4) >> 0x10;
         slot[0] = s_tongue_end_anims;
         slot[1] = s_tongue_end_head_anims;
-        set_anim((int)slot[0].w[anim_idx], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        set_anim((int)slot[0].w[anim_idx], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
 
         if (m_use_alt_body_model == 0) {
             SharedFileRef *file = (SharedFileRef *)slot[1].w[anim_idx];
             ((dExtAnmModel_c *)m_models.m_head_models[3])
-                ->set_anim((BCAFile *)file->file_ptr, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                ->set_anim((BCAFile *)file->file_ptr, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         }
 
         if (anim_idx == 1) {
             val = s_eat_success_start_frames[shifted];
-            dExtFrameCtrl_c &body = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+            dExtFrameCtrl_c &body = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             val = (val << 0x10) >> 4;
             body.curr_frame = val;
             ((dExtAnmModel_c *)m_models.m_head_models[3])->curr_frame = val;
@@ -13790,9 +13959,9 @@ void daPly_c::end_tongue(int anim_idx) {
         return;
     }
 
-    set_anim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, -0x1000, 0);
+    set_anim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, -FX32_ONE, 0);
     ((dExtAnmModel_c *)m_models.m_head_models[3])
-        ->set_anim((BCAFile *)g_y_head_eat_animation_file.w[1], PLAYER_ANIM_FLAG_ONCE, -0x1000, 0);
+        ->set_anim((BCAFile *)g_y_head_eat_animation_file.w[1], PLAYER_ANIM_FLAG_ONCE, -FX32_ONE, 0);
     m_state_step = PLAYER_YOSHI_STEP_TONGUE_REWIND;
     m_state_timer = 10;
 }
@@ -13801,11 +13970,11 @@ int daPly_c::st_yoshi_power_cleanup() {
     dActor_c *eaten = m_obj_in_mouth;
     if (eaten != 0) {
         if (is_being_eaten(eaten)) {
-            eaten->m_flags &= ~0xe0000;
+            eaten->m_flags &= ~(MFLAG_YOSHI_MOUTH_A | MFLAG_YOSHI_MOUTH_B | ACTOR_FLAG_SPAT_OUT);
             clear_mouth_object();
             return 1;
         }
-        eaten->m_flags &= ~0x20000;
+        eaten->m_flags &= ~MFLAG_YOSHI_MOUTH_A;
     }
     if (m_use_alt_body_model == 0) {
         if (m_obj_in_mouth != 0 && !is_player_actor(m_obj_in_mouth)) {
@@ -13830,7 +13999,7 @@ void player_turn_mouthful_into_egg(daPly_c &player) {
         pos.x = player.m_pos.x;
         pos.y = player.m_pos.y;
         pos.z = player.m_pos.z;
-        player.hurt(pos, 1, 0xc000, 1, 0, 0);
+        player.hurt(pos, 1, FX32_CONST(12), 1, 0, 0);
         return;
     }
     player.clear_no_control();
@@ -13861,7 +14030,7 @@ int daPly_c::st_yoshi_power_main() {
     dActor_c *dp;
 
     if (m_is_airborne == 0) {
-        approach_linear(m_horz_speed, 0, 0x1000);
+        approach_linear(m_horz_speed, 0, FX32_ONE);
         this->play_landing_sound_once();
     }
 
@@ -13869,7 +14038,7 @@ int daPly_c::st_yoshi_power_main() {
     case PLAYER_YOSHI_STEP_TONGUE_OUT: {
         if (m_state_arg == 0) {
             u32 t4 = (((dExtAnmModel_c *)m_models.m_head_models[3])->curr_frame >> 0xc) << 0x10;
-            dExtFrameCtrl_c &anim0 = *m_models.m_body_models[get_body_model_id(this->param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim0 = *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             anim0.curr_frame = t4 >> 4;
             m_state_arg = 1;
         }
@@ -13883,28 +14052,28 @@ int daPly_c::st_yoshi_power_main() {
     }
 
     case PLAYER_YOSHI_STEP_TONGUE_BACK: {
-        approach_linear2(m_head_rot[1], 0, 0x200);
-        approach_linear2(m_head_rot[2], 0, 0x200);
+        approach_linear2(m_head_rot[1], 0, DEG(2.8125));
+        approach_linear2(m_head_rot[2], 0, DEG(2.8125));
         int flag = 1;
         m_head_rot_mode = flag;
         if (m_obj_in_mouth != 0) {
             int b = m_use_alt_body_model;
             Mat4x3 *t4 = &m_models.m_head_models[(b << 2) + 3]->data.transforms[3];
             if (m_obj_in_mouth != 0) {
-                if (!(m_obj_in_mouth->m_flags & 0x20000))
+                if (!(m_obj_in_mouth->m_flags & MFLAG_YOSHI_MOUTH_A))
                     flag = 0;
                 if (flag != 0) {
-                    int id1 = this->get_body_model_id(this->param1 & 0xff, 0);
+                    int id1 = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
                     MTX_MultVec43(&t4->t, &m_models.m_body_models[id1]->mat4x3, &joint_pos);
-                    vec3_mul_scalar_in_place(&joint_pos, 0x8000);
+                    vec3_mul_scalar_in_place(&joint_pos, FX32_CONST(8));
                     dp = m_obj_in_mouth;
                     dp->m_pos.x = joint_pos.x;
                     dp->m_pos.y = joint_pos.y;
                     dp->m_pos.z = joint_pos.z;
                 }
             }
-            int id2 = this->get_body_model_id(this->param1 & 0xff, 0);
-            if (m_models.m_body_models[id2]->will_hit_frame(0xa) != 0) {
+            int id2 = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
+            if (m_models.m_body_models[id2]->will_hit_frame(YOSHI_EAT_OBJ_TO_BODY_FRAME) != 0) {
                 FxVec3 *src = &m_pos;
                 dp = m_obj_in_mouth;
                 dp->m_pos.x = src->x;
@@ -13912,14 +14081,14 @@ int daPly_c::st_yoshi_power_main() {
                 dp->m_pos.z = src->z;
                 dActor_c *o = m_obj_in_mouth;
                 if (is_player_actor(o)) {
-                    o->m_flags &= ~0x20000;
+                    o->m_flags &= ~MFLAG_YOSHI_MOUTH_A;
                     Coop_PlyFwd((daPly_c *)m_obj_in_mouth, COOP_EV_HIDE);
                     if (((daPly_c *)m_obj_in_mouth)->hide_in_yoshi_mouth() == 0) {
                         clear_mouth_object();
                     }
                 } else {
-                    (o)->m_flags |= 0x40000;
-                    m_obj_in_mouth->m_flags &= ~0x20000;
+                    (o)->m_flags |= MFLAG_YOSHI_MOUTH_B;
+                    m_obj_in_mouth->m_flags &= ~MFLAG_YOSHI_MOUTH_A;
                     if (m_obj_in_mouth->on_yoshi_try_eat() == 4 || m_obj_in_mouth->on_yoshi_try_eat() == 2) {
                         m_state_step = PLAYER_YOSHI_STEP_SWALLOW;
                         int f2 = 1;
@@ -13934,8 +14103,8 @@ int daPly_c::st_yoshi_power_main() {
                     }
                 }
             } else {
-                int id3 = this->get_body_model_id(this->param1 & 0xff, 0);
-                if (m_models.m_body_models[id3]->will_hit_frame(0xc) != 0) {
+                int id3 = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
+                if (m_models.m_body_models[id3]->will_hit_frame(YOSHI_EAT_TRY_FRAME) != 0) {
                     m_use_alt_body_model = 1;
                     if (m_obj_in_mouth->on_yoshi_try_eat() == 5) {
                         if (is_actor_id(m_obj_in_mouth, da_ply_actor_power_up_item)) {
@@ -13971,13 +14140,13 @@ int daPly_c::st_yoshi_power_main() {
     }
 
     case PLAYER_YOSHI_STEP_TONGUE_REWIND: {
-        approach_linear2(m_head_rot[1], 0, 0x200);
-        approach_linear2(m_head_rot[2], 0, 0x200);
+        approach_linear2(m_head_rot[1], 0, DEG(2.8125));
+        approach_linear2(m_head_rot[2], 0, DEG(2.8125));
         m_head_rot_mode = 1;
         if (m_state_timer != 0) {
             return 1;
         }
-        dExtFrameCtrl_c &anim4 = *m_models.m_body_models[get_body_model_id(this->param1 & 0xff, 0)];
+        dExtFrameCtrl_c &anim4 = *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         if ((unsigned short)(anim4.curr_frame >> 0xc) == 0) {
             if (m_is_airborne != 0) {
                 this->change_state(st_fall);
@@ -14005,21 +14174,21 @@ int daPly_c::st_yoshi_power_main() {
         break;
 
     case PLAYER_YOSHI_STEP_SPIT: {
-        int id5 = this->get_body_model_id(this->param1 & 0xff, 0);
+        int id5 = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id5]->will_hit_frame(3) != 0) {
             int z = 0;
             m_use_alt_body_model = z;
             if (m_use_alt_body_model == 0) {
                 dExtFrameCtrl_c &anim6 =
-                    *m_models.m_body_models[get_body_model_id(this->param1 & 0xff, z)];
+                    *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, z)];
                 /* The u16 start_frame takes the whole frame, curr_frame >> 12;
                    its narrowing folds into the ROM's lsl #4 / lsr #16. */
                 ((dExtAnmModel_c *)m_models.m_head_models[3])
-                    ->set_anim((BCAFile *)g_y_head_eat_out_animation_file[1], PLAYER_ANIM_FLAG_ONCE, 0x1000,
+                    ->set_anim((BCAFile *)g_y_head_eat_out_animation_file[1], PLAYER_ANIM_FLAG_ONCE, FX32_ONE,
                               anim6.curr_frame >> 12);
             }
         }
-        int id7 = this->get_body_model_id(this->param1 & 0xff, 0);
+        int id7 = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id7]->will_hit_frame(4) != 0) {
             obj0 = m_obj_in_mouth;
             if (obj0 != 0) {
@@ -14028,8 +14197,8 @@ int daPly_c::st_yoshi_power_main() {
                     ((daPly_c *)obj0)->be_spit_out();
                     m_state_flags &= ~2;
                 } else {
-                    (obj0)->m_flags |= 0x80000;
-                    m_obj_in_mouth->m_flags &= ~0x40000;
+                    (obj0)->m_flags |= ACTOR_FLAG_SPAT_OUT;
+                    m_obj_in_mouth->m_flags &= ~MFLAG_YOSHI_MOUTH_B;
                 }
             }
             m_obj_in_mouth = 0;
@@ -14044,12 +14213,12 @@ int daPly_c::st_yoshi_power_main() {
 
     case PLAYER_YOSHI_STEP_BREATHE_FIRE: {
         if (m_state_timer != 0) {
-            dExtFrameCtrl_c &anim8 = *m_models.m_body_models[get_body_model_id(this->param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim8 = *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             if (((unsigned int)(anim8.curr_frame << 4) >> 0x10) >= 4) {
                 int i2 = ((u16)m_angle.y >> 4) * 2;
                 const short *tbl = FX_SinCosTable_;
                 int zv = m_pos.z + (int)(((((long long)tbl[i2 + 1]) << 18) + 0x800) >> 12);
-                int yv = m_pos.y + 0x37000;
+                int yv = m_pos.y + FX32_CONST(55);
                 pos.x = m_pos.x + (int)(((((long long)tbl[i2]) << 18) + 0x800) >> 12);
                 pos.z = zv;
                 pos.y = yv;
@@ -14066,9 +14235,9 @@ int daPly_c::st_yoshi_power_main() {
                 if (m_state_timer == 1 && m_fire_breaths == 0) {
                     m_use_alt_body_model = 0;
                     dExtFrameCtrl_c &anim9 =
-                        *m_models.m_body_models[get_body_model_id(this->param1 & 0xff, 0)];
+                        *m_models.m_body_models[get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
                     ((dExtAnmModel_c *)m_models.m_head_models[3])
-                        ->set_anim((BCAFile *)g_y_head_eat_out_animation_file[1], PLAYER_ANIM_FLAG_ONCE, 0x1000,
+                        ->set_anim((BCAFile *)g_y_head_eat_out_animation_file[1], PLAYER_ANIM_FLAG_ONCE, FX32_ONE,
                                   anim9.curr_frame >> 12);
                 }
                 return 1;
@@ -14084,10 +14253,10 @@ int daPly_c::st_yoshi_power_main() {
     case PLAYER_YOSHI_STEP_THROW_EGG: {
         dActor_c *p = m_held_obj;
         if (p != 0) {
-            approach_angle(&m_angle.y, p->m_angle.y, 4, 0x2000, 0x10);
+            approach_angle(&m_angle.y, p->m_angle.y, 4, DEG(45), 0x10);
         }
         m_prev_angle.y = m_angle.y;
-        int id10 = this->get_body_model_id(this->param1 & 0xff, 0);
+        int id10 = this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[id10]->will_hit_frame(6) != 0) {
             this->throw_held_obj();
             Audio::play_char_voice(0, NCS_SE_PT_YOSSY_THROW_EGG, m_cam_space_pos);
@@ -14112,24 +14281,24 @@ int daPly_c::st_yoshi_power_main() {
 }
 
 int daPly_c::st_yoshi_power_init() {
-    m_state_flags |= 0x200;
+    m_state_flags |= PLAYER_SF_NO_WALL_SLIDE;
     m_unused_yoshi_power_flag = 0;
     m_egg_params = 0;
     if (m_fire_timer != 0) {
         m_fire_breaths = 2;
     }
-    if (m_horz_speed >= 0x1c000) {
-        m_horz_speed = 0x1c000;
+    if (m_horz_speed >= FX32_CONST(28)) {
+        m_horz_speed = FX32_CONST(28);
     }
     if (m_held_obj_queue[0] == 0) {
         if (m_fire_breaths != 0) {
-            this->set_anim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = PLAYER_YOSHI_STEP_BREATHE_FIRE;
             m_state_timer = 30;
             m_fire_breaths -= 1;
             Audio::play_char_voice(0, NCS_SE_PT_YOSSY_FIRE, m_cam_space_pos);
         } else if (m_obj_in_mouth == 0) {
-            this->set_anim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             if (m_use_alt_body_model != 0) {
                 reset_yoshi_mouth_anim();
             }
@@ -14139,15 +14308,15 @@ int daPly_c::st_yoshi_power_init() {
             find_eat_target();
             Audio::play_char_voice(0, NCS_SE_PT_YOSSY_PERON, m_cam_space_pos);
         } else {
-            this->set_anim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = PLAYER_YOSHI_STEP_SPIT;
         }
     } else {
         int i;
-        this->set_anim(PLAYER_ANIM_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_state_step = PLAYER_YOSHI_STEP_THROW_EGG;
         m_held_obj = m_held_obj_queue[0];
-        m_held_obj->m_flags |= 0x100;
+        m_held_obj->m_flags |= ACTOR_FLAG_HELD;
         ((daYegg_c *)m_held_obj)->change_yegg_state(1);
         m_held_obj_queue[0] = 0;
         for (i = 1; i < 5; i++) {
@@ -14169,13 +14338,13 @@ void daPly_c::end_fire() {
     m_is_fire = 0;
     m_fire_breaths = 0;
     m_use_alt_body_model = 0;
-    end_powerup_music(0x32);
+    end_powerup_music(NCS_BGM_FIRE);
 }
 
 void daPly_c::init_fire() {
     end_all_powerups();
     m_fire_timer = 600;
-    start_powerup_music(0x32);
+    start_powerup_music(NCS_BGM_FIRE);
     start_event(5);
     m_is_fire = 1;
 }
@@ -14186,7 +14355,7 @@ void daPly_c::init_fire() {
  * model. */
 void daPly_c::try_become_fire_yoshi() {
     if (param1 != PLAYER_CHAR_YOSHI) {
-        m_state_flags &= ~0x1000;
+        m_state_flags &= ~PLAYER_SF_FIRE_IN_MOUTH;
         return;
     }
     if (is_state(st_yoshi_power))
@@ -14195,12 +14364,12 @@ void daPly_c::try_become_fire_yoshi() {
         return;
     if (m_is_no_control != 0)
         return;
-    if ((u16)(m_state_flags & 0x1000) == 0)
+    if ((u16)(m_state_flags & PLAYER_SF_FIRE_IN_MOUTH) == 0)
         return;
     init_fire();
     m_fire_breaths = 1;
     clear_held_obj_queue();
-    m_state_flags &= ~0x1000;
+    m_state_flags &= ~PLAYER_SF_FIRE_IN_MOUTH;
     m_use_alt_body_model = 1;
 }
 
@@ -14211,7 +14380,7 @@ extern daPly_c::MachineState st_swallow;
 void daPly_c::init_fire_yoshi() {
 
     u16 *p = &this->m_state_flags;
-    *p |= 0x1000;
+    *p |= PLAYER_SF_FIRE_IN_MOUTH;
     if (m_obj_in_mouth == 0)
         return;
     this->change_state(st_swallow);
@@ -14219,7 +14388,7 @@ void daPly_c::init_fire_yoshi() {
 
 int daPly_c::st_dizzy_stars_cleanup() {
 
-    m_flags &= ~0x80u;
+    m_flags &= ~ACTOR_FLAG_GRABBABLE;
     return 1;
 }
 
@@ -14238,7 +14407,7 @@ int daPly_c::st_dizzy_stars_main() {
 
 int daPly_c::st_dizzy_stars_init() {
     m_state_timer = 300;
-    m_flags |= 0x80;
+    m_flags |= ACTOR_FLAG_GRABBABLE;
     return 1;
 }
 
@@ -14271,7 +14440,7 @@ int daPly_c::take_player_attack(daPly_c *other, unsigned int flags) {
     }
 
     if (is_open_to_attack_from(other) == 0) {
-        unsigned int m = md_cc_ac_pos_c.hit_flags & 0x3c0;
+        unsigned int m = md_cc_ac_pos_c.hit_flags & (DCC_PUNCH | DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK);
         if (m == 0) return m;
 
         {
@@ -14286,7 +14455,7 @@ int daPly_c::take_player_attack(daPly_c *other, unsigned int flags) {
     }
 
     {
-        int flag = flags & 0x380;
+        int flag = flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK);
         if (flag != 0) {
             m_is_airborne = 1;
             m_land_sound_played = 0;
@@ -14302,8 +14471,8 @@ int daPly_c::take_player_attack(daPly_c *other, unsigned int flags) {
                 if (!hr) return hr;
             }
             tr.x = 0;
-            tr.y = 0x50000;
-            tr.z = 0x64000;
+            tr.y = FX32_CONST(80);
+            tr.z = FX32_CONST(100);
             vec3_rotate_y_and_translate(&out, &m_pos, m_angle.y, &tr);
             cp.x = out.x;
             cp.y = out.y;
@@ -14321,7 +14490,7 @@ int daPly_c::take_player_attack(daPly_c *other, unsigned int flags) {
             m_is_airborne = 1;
             m_land_sound_played = 0;
             if (flag != 0) {
-                m_speed.y = t98 + 0x20000;
+                m_speed.y = t98 + FX32_CONST(32);
                 {
                     int *hp = (int *)(int)(&m_horz_speed);
                     int half = *hp >> 1;
@@ -14329,8 +14498,8 @@ int daPly_c::take_player_attack(daPly_c *other, unsigned int flags) {
                     return half;
                 }
             }
-            m_speed.y = 0x18000;
-            return 0x18000;
+            m_speed.y = FX32_CONST(24);
+            return FX32_CONST(24);
         }
     }
 }
@@ -14339,12 +14508,12 @@ int daPly_c::take_player_attack(daPly_c *other, unsigned int flags) {
 int daPly_c::is_open_to_attack_from(dActor_c *o) {
     if (is_state(st_punch_kick)) {
         int j = (m_punch_kick_step << 1) & 0xff;
-        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+        dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         int v = anim.curr_frame;
         int k = (unsigned short)(v >> 12);
         if (k < s_punch_kick_guard_frames[j] || k > s_punch_kick_guard_frames[j + 1])
             return 1;
-        if (angle_delta(vec3_horz_angle(&m_pos, &o->m_pos), m_angle.y) < 0x4000)
+        if (angle_delta(vec3_horz_angle(&m_pos, &o->m_pos), m_angle.y) < DEG(90))
             return 0;
     }
     return 1;
@@ -14352,7 +14521,7 @@ int daPly_c::is_open_to_attack_from(dActor_c *o) {
 
 /* A dizzy or hurt player touched by Wario's grab gets carried. */
 int daPly_c::try_grabbed_by_wario(daPly_c *arg, int flags) {
-    if ((flags & 0x1000) && arg->param1 == PLAYER_CHAR_WARIO &&
+    if ((flags & DCC_GRAB) && arg->param1 == PLAYER_CHAR_WARIO &&
         (this->is_state(st_dizzy_stars) ||
          (this->is_state(st_hurt) && this->m_state_timer != 0)) &&
         arg->try_grab(*this)) {
@@ -14382,11 +14551,11 @@ int daPly_c::update_player_contact() {
     if (!is_player_actor(other))
         return 0;
 
-    flags = md_cc_ac_pos_c.hit_flags & 0x27fe0;
+    flags = md_cc_ac_pos_c.hit_flags & PLAYER_ATTACK_HIT_MASK;
     if (flags != 0) {
         if ((this)->try_grabbed_by_wario(other, flags) == 1)
             return 0;
-        f2 = flags & ~0x1000u;
+        f2 = flags & ~DCC_GRAB;
         if (f2 != 0)
             take_player_attack(other, f2);
     } else {
@@ -14398,14 +14567,14 @@ int daPly_c::update_player_contact() {
             if (Coop_PlyBounce(other) != 0) {
                 start_scale_anim(0);
                 x = m_pos.x;
-                y = m_pos.y + 0x82000;
+                y = m_pos.y + FX32_CONST(130);
                 z = m_pos.z;
                 p.x = x;
                 p.y = y;
                 p.z = z;
                 Coop_PtclSimple(PTCL_LANDING_DUST, p.x, p.y, p.z);
-                Audio::play_bank0(0x12, m_cam_space_pos);
-                Audio::play_char_voice(m_character, 0x19, m_cam_space_pos);
+                Audio::play_bank0(NCS_SE_PT_PRESSED_PLAYER, m_cam_space_pos);
+                Audio::play_char_voice(m_character, NCS_SE_VO_PRESSED, m_cam_space_pos);
             }
         }
     }
@@ -14415,7 +14584,7 @@ int daPly_c::update_player_contact() {
 // Set bit 0x20 in m_state_flags. d_bg_actor.cpp calls it when a ray from the player
 // hits a level object.
 void daPly_c::mark_hit_level_object() {
-    this->m_state_flags |= 0x20;
+    this->m_state_flags |= PLAYER_SF_HIT_LEVEL_OBJECT;
 }
 
 /* update_punch_kick_attack: a clash with another player's attack, or the hit effect. */
@@ -14427,7 +14596,7 @@ void daPly_c::handle_attack_hit() {
         if (is_player_actor(other)) {
             if (other->m_player_no <= m_player_no)
                 return;
-            if ((m_attack_clsn.hit_flags & 0x3c0) == 0)
+            if ((m_attack_clsn.hit_flags & (DCC_PUNCH | DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) == 0)
                 return;
             if (clash_attacks(this, other) != 0) {
                 other->m_attack_clashed = 1;
@@ -14441,8 +14610,8 @@ void daPly_c::handle_attack_hit() {
         FxVec3 tr;
         FxVec3 cp;
         tr.x = 0;
-        tr.y = 0x50000;
-        tr.z = 0x64000;
+        tr.y = FX32_CONST(80);
+        tr.z = FX32_CONST(100);
         vec3_rotate_y_and_translate(&out, &m_pos, m_angle.y, &tr);
         cp = out;
         spawn_attack_hit_effect(&cp);
@@ -14457,12 +14626,12 @@ int daPly_c::clash_attacks(daPly_c *enemy, daPly_c *v1) {
     FxVec3 asr;
     if (is_player_actor(v1)) {
         s16 ang = vec3_horz_angle(&(enemy)->m_pos, &(v1)->m_pos);
-        if (angle_delta(ang, (enemy)->m_angle.y) >= 0x4000)
+        if (angle_delta(ang, (enemy)->m_angle.y) >= DEG(90))
             return 0;
-        (enemy)->m_horz_speed = 0xa000;
-        (v1)->m_horz_speed = 0xa000;
+        (enemy)->m_horz_speed = FX32_CONST(10);
+        (v1)->m_horz_speed = FX32_CONST(10);
         (enemy)->m_prev_angle.x = 0;
-        (enemy)->m_prev_angle.y = ang + 0x8000;
+        (enemy)->m_prev_angle.y = ang + DEG(180);
         (enemy)->m_prev_angle.z = 0;
         (v1)->m_prev_angle.x = 0;
         (v1)->m_prev_angle.y = ang;
@@ -14488,7 +14657,7 @@ void daPly_c::update_punch_kick_attack(int which) {
     dExtAnmModel_c *model;
     int frame;
 
-    dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+    dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
     frame = (u16)(anim.curr_frame >> 12);
     if (frame < s_punch_kick_hit_frames[i2] || frame > s_punch_kick_hit_frames[i2 + 1]) {
         flag = 0;
@@ -14514,8 +14683,8 @@ void daPly_c::update_punch_kick_attack(int which) {
     }
 
     if (m_attack_clsn.other_owner != 0) {
-        m_horz_speed = 0xa000;
-        m_prev_angle.y = m_angle.y + 0x8000;
+        m_horz_speed = FX32_CONST(10);
+        m_prev_angle.y = m_angle.y + DEG(180);
         handle_attack_hit();
     }
 
@@ -14523,7 +14692,7 @@ void daPly_c::update_punch_kick_attack(int which) {
     if (flag == 1)
         m_attack_clsn.refresh_frame();
 
-    model = m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+    model = m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
     if (!model->will_hit_frame(s_punch_kick_hit_frames[i2]))
         return;
 
@@ -14539,12 +14708,12 @@ void daPly_c::update_punch_kick_attack(int which) {
     }
 
     {
-        u16 t = m_state_flags & 0x20;
+        u16 t = m_state_flags & PLAYER_SF_HIT_LEVEL_OBJECT;
         if (t == 0)
             return;
     }
 
-    m_state_flags &= ~0x20;
+    m_state_flags &= ~PLAYER_SF_HIT_LEVEL_OBJECT;
     Audio::play_bank0(NCS_SE_PT_ENEMY_HIT, m_cam_space_pos);
 
     {
@@ -14559,7 +14728,7 @@ void daPly_c::update_punch_kick_attack(int which) {
         v1.x = m_pos.x;
         v1.y = m_pos.y;
         v1.z = m_pos.z;
-        v1.y += 0x32000;
+        v1.y += FX32_CONST(50);
         v2.x = v1.x;
         v2.y = v1.y;
         v2.z = v1.z;
@@ -14569,8 +14738,8 @@ void daPly_c::update_punch_kick_attack(int which) {
         if (ray.detect_clsn()) {
             ray.surface.copy_normal_to(normal);
             if (normal.y == 0) {
-                m_horz_speed = 0xa000;
-                m_prev_angle.y = m_angle.y + 0x8000;
+                m_horz_speed = FX32_CONST(10);
+                m_prev_angle.y = m_angle.y + DEG(180);
                 ::FxVec3 clsn_pos = ray.get_clsn_pos();
                 spawn_attack_hit_effect(&clsn_pos);
             }
@@ -14582,9 +14751,9 @@ void daPly_c::spawn_attack_hit_effect(FxVec3 *pos) {
     struct Callback;
     Vector316 vec;
 
-    vec.x = FX_SinCosTable_[((unsigned short)(short)(m_angle.y + 0x8000) >> 4) * 2];
+    vec.x = FX_SinCosTable_[((unsigned short)(short)(m_angle.y + DEG(180)) >> 4) * 2];
     vec.y = 0;
-    vec.z = FX_SinCosTable_[(((unsigned short)(short)(m_angle.y + 0x8000) >> 4) * 2) + 1];
+    vec.z = FX_SinCosTable_[(((unsigned short)(short)(m_angle.y + DEG(180)) >> 4) * 2) + 1];
 
     if (param1 != 2) {
         Coop_PtclNew(0, PTCL_ATTACK_HIT_A, pos->x, pos->y, pos->z,
@@ -14635,13 +14804,13 @@ int daPly_c::hurt(const FxVec3 &a, u32 b, fx32 dmg, u8 scale_by_char, u8 arg5, u
         }
         this->m_use_alt_body_model = 0;
         {
-            this->m_obj_in_mouth->m_flags |= 0x80000;
+            this->m_obj_in_mouth->m_flags |= ACTOR_FLAG_SPAT_OUT;
         }
         {
-            this->m_obj_in_mouth->m_flags &= ~0x40000;
+            this->m_obj_in_mouth->m_flags &= ~MFLAG_YOSHI_MOUTH_B;
         }
         {
-            this->m_obj_in_mouth->m_flags &= ~0x20000;
+            this->m_obj_in_mouth->m_flags &= ~MFLAG_YOSHI_MOUTH_A;
         }
         this->m_obj_in_mouth = 0;
     }
@@ -14663,10 +14832,10 @@ int daPly_c::hurt(const FxVec3 &a, u32 b, fx32 dmg, u8 scale_by_char, u8 arg5, u
     }
 
     ang = vec3_horz_angle(&this->m_pos, &a);
-    if (angle_delta(this->m_angle.y, ang) > 0x4000) {
+    if (angle_delta(this->m_angle.y, ang) > DEG(90)) {
         this->m_state_step += 1;
     }
-    this->m_prev_angle.y = ang + 0x8000;
+    this->m_prev_angle.y = ang + DEG(180);
     if (this->m_state_step & 1) {
         this->m_angle.y = this->m_prev_angle.y;
     } else {
@@ -14681,7 +14850,7 @@ int daPly_c::hurt(const FxVec3 &a, u32 b, fx32 dmg, u8 scale_by_char, u8 arg5, u
 
     if (arg5 != 0) {
         u8 t = arg5 - 1;
-        this->m_state_step |= 0x10;
+        this->m_state_step |= HURT_SOURCE_EFFECT;
         this->m_state_work = t;
     }
 
@@ -14691,7 +14860,7 @@ int daPly_c::hurt(const FxVec3 &a, u32 b, fx32 dmg, u8 scale_by_char, u8 arg5, u
     if (this->m_is_underwater == 0) {
         if (this->m_hurt_damage != 0) {
             if (spawnParticles != 0) {
-                FxVec3 v(this->m_pos.x, this->m_pos.y + 0x50000, this->m_pos.z);
+                FxVec3 v(this->m_pos.x, this->m_pos.y + FX32_CONST(80), this->m_pos.z);
                 if (this->m_hurt_damage == 1) {
                     Coop_PtclSimple(PTCL_PLAYER_HURT_ONE_A, v.x, v.y, v.z);
                     Coop_PtclSimple(PTCL_PLAYER_HURT_ONE_B, v.x, v.y, v.z);
@@ -14735,13 +14904,13 @@ int daPly_c::take_damage(int damage, int do_pre) {
             return 0;
     }
 
-    if (*(int*)(g_debug_settings + 0x248) == 0) {
+    if (*(int*)(g_debug_settings + DEBUG_SETTING_NO_DAMAGE) == 0) {
         heal(-damage);
     }
     if (get_health() != 0)
         return 0;
 
-    heal(-0x100);
+    heal(-PLAYER_HEALTH_UNIT);
     return 1;
 }
 
@@ -14750,7 +14919,7 @@ int daPly_c::bounce_off_player() {
         return 0;
     Audio::play_char_voice(this->m_character, NCS_SE_VO_STEP, this->m_cam_space_pos);
     if (this->is_state(st_burn_lava)) {
-        this->m_speed.y = 0x40000;
+        this->m_speed.y = FX32_CONST(64);
         return 1;
     }
     if (this->is_state(st_jump)) {
@@ -14779,7 +14948,7 @@ int daPly_c::blow_off_cap() {
     int ang, xx, zz;
 
     if (!this->has_no_cap()) {
-        chr = this->param1 & 0xff;
+        chr = this->param1 & PLAYER_PARAM_CHAR_MASK;
         if (this->m_character != chr && chr != PLAYER_CHAR_YOSHI) {
             this->set_new_hat_character(this->m_character, 0, false);
             this->m_has_no_cap = 1;
@@ -14787,7 +14956,7 @@ int daPly_c::blow_off_cap() {
             yv = this->m_pos.y;
             zv = this->m_pos.z;
             xv = this->m_pos.x;
-            sum = yv + 0x82000;
+            sum = yv + FX32_CONST(130);
             pos.x = xv;
             pos.y = sum;
             pos.z = zv;
@@ -14797,7 +14966,7 @@ int daPly_c::blow_off_cap() {
                     ang = get_angle_to_camera(this->m_player_no);
                     zz = this->m_prev_angle.z;
                     xx = this->m_prev_angle.x;
-                    ang += 0x8000;
+                    ang += DEG(180);
                     spawned->m_prev_angle.x = xx;
                     spawned->m_prev_angle.y = ang;
                     spawned->m_prev_angle.z = zz;
@@ -14806,7 +14975,7 @@ int daPly_c::blow_off_cap() {
                     spawned->m_prev_angle.y = this->m_prev_angle.y;
                     spawned->m_prev_angle.z = this->m_prev_angle.z;
                 }
-                spawned->m_horz_speed = 0xb000;
+                spawned->m_horz_speed = FX32_CONST(11);
                 return 1;
             }
         }
@@ -14827,7 +14996,7 @@ int daPly_c::drop_star() {
         sndobj = spawn_sound_obj(3);
         if (IsVsMode()) {
             if (sndobj != 0)
-                ((daSoundObj_c *)sndobj)->m_sound_id = 0x50;
+                ((daSoundObj_c *)sndobj)->m_sound_id = NCS_BGM_VSDROPSTAR;
         }
 
         give_vs_stars(this->m_player_no, -1);
@@ -14835,15 +15004,15 @@ int daPly_c::drop_star() {
         yv = this->m_pos.y;
         zv = this->m_pos.z;
         xv = this->m_pos.x;
-        sum = yv + 0x82000;
+        sum = yv + FX32_CONST(130);
         pos.x = xv;
         pos.y = sum;
         pos.z = zv;
 
         if (IsVsMode())
-            spawned = spawn(da_ply_actor_star, 0x10, pos, 0, this->m_area_id, -1);
+            spawned = spawn(da_ply_actor_star, STAR_DROP_SPAWN_PARAM, pos, 0, this->m_area_id, -1);
         else
-            spawned = spawn(da_ply_actor_silver_star, 0x10, pos, 0, this->m_area_id, -1);
+            spawned = spawn(da_ply_actor_silver_star, STAR_DROP_SPAWN_PARAM, pos, 0, this->m_area_id, -1);
 
         if (spawned != 0) {
             ((daStar_c *)spawned)->seek_new_marker(this, 0);
@@ -14852,7 +15021,7 @@ int daPly_c::drop_star() {
                 ang = get_angle_to_camera(this->m_player_no);
                 zz = this->m_prev_angle.z;
                 xx = this->m_prev_angle.x;
-                ang += 0x8000;
+                ang += DEG(180);
                 spawned->m_prev_angle.x = xx;
                 spawned->m_prev_angle.y = ang;
                 spawned->m_prev_angle.z = zz;
@@ -14870,7 +15039,7 @@ int daPly_c::drop_star() {
 
 /* Leaving the hurt state clears bit 0x80 of the actor flags. */
 int daPly_c::st_hurt_cleanup() {
-    m_flags &= ~0x80;
+    m_flags &= ~ACTOR_FLAG_GRABBABLE;
     return 1;
 }
 
@@ -14900,8 +15069,8 @@ int daPly_c::st_hurt_main() {
             Audio::play_char_voice(m_character, NCS_SE_VO_FALL_BUT, m_cam_space_pos);
         }
         if (m_hurt_damage != 0) {
-            u32 masked = m_state_step & 0xf0;
-            if (masked == 0 || masked == 0x10) {
+            u32 masked = m_state_step & HURT_SOURCE_MASK;
+            if (masked == 0 || masked == HURT_SOURCE_EFFECT) {
                 drop_star();
             }
             m_hurt_damage = 0;
@@ -14929,11 +15098,11 @@ int daPly_c::st_hurt_main() {
             update_dizzy_stars();
             return 1;
         }
-        m_flags &= ~0x80;
-        m_state_work &= 0xf0;
+        m_flags &= ~ACTOR_FLAG_GRABBABLE;
+        m_state_work &= HURT_WORK_VARIANT_MASK;
         if (finished_anim()) {
             if ((m_state_step & 1) == 0) {
-                m_prev_angle.y = m_prev_angle.y + 0x8000;
+                m_prev_angle.y = m_prev_angle.y + DEG(180);
                 m_angle.y = m_prev_angle.y;
             }
             m_is_taking_damage = 0;
@@ -14952,7 +15121,7 @@ int daPly_c::st_hurt_main() {
         break;
     }
 
-    if ((m_state_work & 0xf) == 0) {
+    if ((m_state_work & HURT_WORK_ANIM_MASK) == 0) {
         advance_anims();
     }
     m_prev_vert_speed = m_speed.y;
@@ -14972,17 +15141,17 @@ void daPly_c::update_dizzy_stars() {
             m_state_timer = 0;
     }
     {
-        unsigned int id = this->get_body_model_id(param1 & 0xff, 0);
+        unsigned int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         Mat4x3 *bone = &m_models.m_body_models[id]->data.transforms[15];
-        unsigned int id2 = this->get_body_model_id(param1 & 0xff, 0);
+        unsigned int id2 = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         FxVec3 v;
         FxVec3 s;
         MTX_MultVec43(&bone->t, &m_models.m_body_models[id2]->mat4x3, &v);
-        vec3_mul_scalar(&s, &v, 0x8000);
-        s.y += 0x50000;
+        vec3_mul_scalar(&s, &v, FX32_CONST(8));
+        s.y += FX32_CONST(80);
         m_particle1 = (s32)Coop_PtclNew(m_particle1, PTCL_DIZZY_STARS, s.x, s.y, s.z, 0, 0);
     }
-    m_flags |= 0x80;
+    m_flags |= ACTOR_FLAG_GRABBABLE;
 }
 
 void daPly_c::start_hurt_fall_anim() {
@@ -14991,14 +15160,14 @@ void daPly_c::start_hurt_fall_anim() {
         return;
     idx = m_state_step;
     if (idx > 1) return;
-    set_anim(s_hurt_fall_anims[idx & 7], PLAYER_ANIM_FLAG_ONCE, 0x1000, (u16)(s_hurt_fall_start_frames[idx] + 1));
+    set_anim(s_hurt_fall_anims[idx & 7], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, (u16)(s_hurt_fall_start_frames[idx] + 1));
     m_state_step += 2;
     m_state_work |= 1;
 }
 
 /* st_hurt_main: marks m_state_work at the hurt anim's landing frame. */
 void daPly_c::check_hurt_land_frame() {
-    int idx = get_body_model_id(param1 & 0xff, 0);
+    int idx = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     dExtAnmModel_c *anim = m_models.m_body_models[idx];
     if (anim->will_hit_frame(s_hurt_land_frames[m_state_step & 7]) != 0)
         m_state_work |= 1;
@@ -15011,23 +15180,23 @@ void daPly_c::update_hurt_knockback() {
         if (m_prev_vert_speed < 0) {
             m_speed.y = -(m_prev_vert_speed >> 2);
             v = m_speed.y;
-            if (v <= 0x1000) {
+            if (v <= FX32_CONST(1)) {
                 m_speed.y = 0;
-            } else if (v >= 0xa000) {
-                m_speed.y = 0xa000;
+            } else if (v >= FX32_CONST(10)) {
+                m_speed.y = FX32_CONST(10);
             }
-            if (m_horz_speed >= 0xa000)
-                m_horz_speed = 0xa000;
+            if (m_horz_speed >= FX32_CONST(10))
+                m_horz_speed = FX32_CONST(10);
         }
     } else {
-        if (m_horz_speed >= 0x12000)
-            m_horz_speed = 0x12000;
+        if (m_horz_speed >= FX32_CONST(18))
+            m_horz_speed = FX32_CONST(18);
     }
 
     if ((m_state_step & 7) < 2) {
-        approach_linear(m_horz_speed, 0, 0x800);
+        approach_linear(m_horz_speed, 0, FX32_CONST(0.5));
     } else {
-        approach_linear(m_horz_speed, 0, 0x1800);
+        approach_linear(m_horz_speed, 0, FX32_CONST(1.5));
     }
 }
 
@@ -15036,8 +15205,8 @@ int daPly_c::st_hurt_init() {
     int mid;
     char *m;
     u8 old;
-    this->set_anim(s_hurt_anims[m_state_step & 7], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-    mid = this->get_body_model_id(param1 & 0xff, 0);
+    this->set_anim(s_hurt_anims[m_state_step & 7], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+    mid = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     m = (char *)m_models.m_body_models[mid];
     /* r19: the ROM forms the dExtFrameCtrl_c base (+0x50) in a register and
      * stores curr_frame at +8 from it. Every typed form folds that to one
@@ -15051,7 +15220,7 @@ int daPly_c::st_hurt_init() {
     m_state_phase = 0;
     old = m_state_work;
     m_state_work = 0;
-    if ((m_state_step & 0xf0) == 0x10)
+    if ((m_state_step & HURT_SOURCE_MASK) == HURT_SOURCE_EFFECT)
         m_state_work = old << 4;
     m_state_arg = 0;
     if (m_hurt_damage != 0) {
@@ -15087,7 +15256,7 @@ void daPly_c::throw_swung_obj() {
     dActor_c *p;
 
     absv = (v < 0) ? (short)(-v) : v;
-    A = FX_MUL(absv, 0x28000);
+    A = FX_MUL(absv, FX32_CONST(40));
 
     absv = (v < 0) ? (short)(-v) : v;
     braw = FX_MUL(absv, 0x1c71);
@@ -15100,7 +15269,7 @@ void daPly_c::throw_swung_obj() {
         return;
 
     if (is_player_actor(p)) {
-        ((daPly_c *)p)->be_thrown(A, 0x20000, bresult);
+        ((daPly_c *)p)->be_thrown(A, FX32_CONST(32), bresult);
         return;
     }
 
@@ -15118,7 +15287,7 @@ void daPly_c::throw_swung_obj() {
     {
         dActor_c *q = m_held_obj;
         q->m_speed.x = 0;
-        q->m_speed.y = 0x20000;
+        q->m_speed.y = FX32_CONST(32);
         q->m_speed.z = 0;
     }
 }
@@ -15168,18 +15337,18 @@ int daPly_c::try_start_swing_player() {
             m_state_timer = 0;
             return 0;
         }
-        if (angle_delta(m_angle.y, m_angle_y_speed) >= 0x4000) {
+        if (angle_delta(m_angle.y, m_angle_y_speed) >= DEG(90)) {
             m_state_work += 1;
-            m_angle_y_speed += 0x4000;
+            m_angle_y_speed += DEG(90);
         }
     } else {
         if (diff > 0) {
             m_state_timer = 0;
             return 0;
         }
-        if (angle_delta(m_angle.y, m_angle_y_speed) >= 0x4000) {
+        if (angle_delta(m_angle.y, m_angle_y_speed) >= DEG(90)) {
             m_state_work -= 1;
-            m_angle_y_speed -= 0x4000;
+            m_angle_y_speed -= DEG(90);
         }
     }
 
@@ -15195,7 +15364,7 @@ int daPly_c::try_start_swing_player() {
 
 int daPly_c::st_swing_player_cleanup() {
     if (m_held_obj) {
-        m_held_obj->m_flags &= ~0x800;
+        m_held_obj->m_flags &= ~ACTOR_FLAG_SWUNG;
     }
     m_prev_angle.y = m_angle.y;
     return 1;
@@ -15213,7 +15382,7 @@ int daPly_c::st_swing_player_main() {
     switch (this->m_state_step) {
     case 0:
         if (this->finished_anim()) {
-            set_anim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            set_anim(PLAYER_ANIM_Y_EAT_OUT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             this->m_state_step = 1;
         }
         this->m_angle.y += this->m_angle_y_speed;
@@ -15224,10 +15393,10 @@ int daPly_c::st_swing_player_main() {
         if ((g_controller_inputs[g_active_player_slot].pressed & 1) != 0) {
             dActor_c *p = m_held_obj;
             if (p != 0) {
-                if (!is_flag_set(p, 0x200)) {
+                if (!is_flag_set(p, ACTOR_FLAG_NOT_THROWABLE)) {
                     throw_swung_obj();
                     drop_held_object();
-                    set_anim(PLAYER_ANIM_Y_EAT_FAIL, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                    set_anim(PLAYER_ANIM_Y_EAT_FAIL, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                     this->m_state_step = 3;
                 } else {
                     drop_held_obj();
@@ -15239,13 +15408,13 @@ int daPly_c::st_swing_player_main() {
             s16 av = this->m_angle_y_speed;
             s16 diff = this->m_desired_angle_y - this->m_prev_desired_angle_y;
             if (av < 0) av = -av;
-            if (av < 0x800) diff >>= 6; else diff >>= 7;
+            if (av < SWING_SLOW_SPIN_SPEED) diff >>= 6; else diff >>= 7;
             if (diff != 0) {
                 this->m_angle_y_speed += diff;
-                if (this->m_angle_y_speed >= 0x1800)
-                    this->m_angle_y_speed = 0x1800;
-                else if (this->m_angle_y_speed <= -0x1800)
-                    this->m_angle_y_speed = -0x1800;
+                if (this->m_angle_y_speed >= DEG(33.75))
+                    this->m_angle_y_speed = DEG(33.75);
+                else if (this->m_angle_y_speed <= -DEG(33.75))
+                    this->m_angle_y_speed = -DEG(33.75);
             } else {
                 approach_linear2(this->m_angle_y_speed, 0, 0x20);
             }
@@ -15255,14 +15424,14 @@ int daPly_c::st_swing_player_main() {
         {
             s16 a2 = this->m_angle_y_speed;
             if (a2 < 0) a2 = -a2;
-            if (a2 >= 0xf99) {
-                u32 id = 0x132;
+            if (a2 >= SWING_FAST_SPIN_SPEED) {
+                u32 id = PTCL_SWING_SPIN_NEG;
                 v.x = this->m_pos.x;
                 v.y = this->m_pos.y;
                 v.z = this->m_pos.z;
-                v.y = this->m_pos.y + 0x3c000;
+                v.y = this->m_pos.y + FX32_CONST(60);
                 if (this->m_angle_y_speed > 0)
-                    id = 0x133;
+                    id = PTCL_SWING_SPIN_POS;
                 m_particle1 = Coop_PtclNew(m_particle1, id, *&v.x, *&v.y, *&v.z, 0, 0);
                 m_looping_sound_handle =
                     Audio::play_long(m_looping_sound_handle, 0, NCS_SE_PT_WARIO_SWING_LV, m_cam_space_pos, 0);
@@ -15271,20 +15440,20 @@ int daPly_c::st_swing_player_main() {
                 this->m_state_timer = 10;
         }
         if (this->m_state_timer == 0) {
-            set_anim(PLAYER_ANIM_Y_EAT_SUCCESS, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            set_anim(PLAYER_ANIM_Y_EAT_SUCCESS, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             this->m_state_step = 2;
         }
         {
             s16 before = this->m_angle.y;
             this->m_angle.y += this->m_angle_y_speed;
-            if ((this->m_angle_y_speed <= -0x100 && before < this->m_angle.y) ||
-                (this->m_angle_y_speed >= 0x100 && before > this->m_angle.y))
+            if ((this->m_angle_y_speed <= -DEG(1.40625) && before < this->m_angle.y) ||
+                (this->m_angle_y_speed >= DEG(1.40625) && before > this->m_angle.y))
                 Audio::play_bank0(NCS_SE_PT_WARIO_SWING, m_cam_space_pos);
         }
         offset.x = 0;
-        offset.y = 0x32000;
-        offset.z = 0x64000;
-        set_attack_clsn(&offset, 0x32000, 0x32000, 0x80, 0);
+        offset.y = FX32_CONST(50);
+        offset.z = FX32_CONST(100);
+        set_attack_clsn(&offset, FX32_CONST(50), FX32_CONST(50), DCC_KICK, 0);
         m_attack_clsn.clear();
         m_attack_clsn.refresh_frame();
         break;
@@ -15305,13 +15474,13 @@ int daPly_c::st_swing_player_main() {
 
 int daPly_c::st_swing_player_init() {
     m_horz_speed = 0;
-    this->set_anim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_Y_EAT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
     m_angle_y_speed = m_angle.y - m_pre_clsn_angle_y;
     {
         dActor_c *obj = m_held_obj;
         if (obj != 0)
-            obj->m_flags |= 0x800;
+            obj->m_flags |= ACTOR_FLAG_SWUNG;
     }
     return 1;
 }
@@ -15331,37 +15500,37 @@ int daPly_c::st_grab_bowser_tail_main() {
     case PLAYER_KOOPA_STEP_GRAB:
         if (this->finished_anim()) {
             m_state_step = PLAYER_KOOPA_STEP_SWING;
-            this->set_anim(PLAYER_ANIM_P_KOOPA_H_WAIT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_P_KOOPA_H_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         }
         break;
     case PLAYER_KOOPA_STEP_SWING:
         if ((g_controller_inputs[g_active_player_slot].pressed & 1) != 0) {
             s16 x = m_angle_y_speed;
             if (x < 0) x = -x;
-            if (x > 0xe00)
+            if (x > BOWSER_TAIL_FAST_SPIN_SPEED)
                 Audio::play_char_voice(m_character, NCS_SE_VO_KP_THROW_0, m_cam_space_pos);
             else
                 Audio::play_char_voice(m_character, NCS_SE_VO_KP_THROW_1, m_cam_space_pos);
             m_state_step = PLAYER_KOOPA_STEP_THROW;
-            this->set_anim(PLAYER_ANIM_P_KOOPA_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_P_KOOPA_THROW, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             throw_held_obj();
             return 1;
         }
-        if (*(int*)(g_debug_settings + 0x24c) != 0)
+        if (*(int*)(g_debug_settings + DEBUG_SETTING_RESET_STATE_WORK) != 0)
             m_state_work = 0;
         if (g_controller_inputs[g_active_player_slot].mag == 0) {
             u8 v = m_state_work;
             (this->m_state_work)++;
-            if (v > 0x78) {
+            if (v > BOWSER_TAIL_IDLE_FRAMES) {
                 m_state_step = PLAYER_KOOPA_STEP_THROW;
-                this->set_anim(PLAYER_ANIM_P_KOOPA_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_P_KOOPA_THROW, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 throw_held_obj();
                 return 1;
             }
         } else {
             m_state_work = 0;
         }
-        if (g_controller_inputs[g_active_player_slot].mag > 0x200) {
+        if (g_controller_inputs[g_active_player_slot].mag > FX32_CONST(0.125)) {
             if (m_state_arg == 0) {
                 m_state_arg = 1;
                 m_prev_desired_angle_y = m_desired_angle_y;
@@ -15369,15 +15538,15 @@ int daPly_c::st_grab_bowser_tail_main() {
                 s16 xv = m_angle_y_speed;
                 if (xv < 0) xv = -xv;
                 s32 r3;
-                if (xv < 0x800)
+                if (xv < SWING_SLOW_SPIN_SPEED)
                     r3 = ((m_desired_angle_y - m_prev_desired_angle_y) << 10) >> 16;
                 else
                     r3 = ((m_desired_angle_y - m_prev_desired_angle_y) << 9) >> 16;
                 if (r3 < -0x80) r3 = -0x80;
                 if (r3 > 0x80) r3 = 0x80;
                 m_angle_y_speed += r3;
-                if (m_angle_y_speed > 0x1000) m_angle_y_speed = 0x1000;
-                if (m_angle_y_speed < -0x1000) m_angle_y_speed = -0x1000;
+                if (m_angle_y_speed > DEG(22.5)) m_angle_y_speed = DEG(22.5);
+                if (m_angle_y_speed < -DEG(22.5)) m_angle_y_speed = -DEG(22.5);
             }
         } else {
             m_state_arg = 0;
@@ -15386,9 +15555,9 @@ int daPly_c::st_grab_bowser_tail_main() {
         {
             s16 before = m_angle.y;
             m_angle.y += m_angle_y_speed;
-            if ((m_angle_y_speed <= -0x100 && before < m_angle.y) ||
-                (m_angle_y_speed >= 0x100 && before > m_angle.y))
-                play_bank3_sound_at_position(0xb4, &m_cam_space_pos);
+            if ((m_angle_y_speed <= -DEG(1.40625) && before < m_angle.y) ||
+                (m_angle_y_speed >= DEG(1.40625) && before > m_angle.y))
+                play_bank3_sound_at_position(NCS_SE_SCT_KPP_BUUN, &m_cam_space_pos);
             s16 sp = m_angle_y_speed;
             if (sp >= 0)
                 m_angle.x = -sp;
@@ -15408,7 +15577,7 @@ int daPly_c::st_grab_bowser_tail_main() {
 
 int daPly_c::st_grab_bowser_tail_init() {
     extern dCamera_c *g_camera;
-    this->set_anim(PLAYER_ANIM_P_KOOPA_HOLD, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_P_KOOPA_HOLD, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = PLAYER_KOOPA_STEP_GRAB;
     m_angle_y_speed = 0;
     m_state_work = 0;
@@ -15421,29 +15590,29 @@ int daPly_c::drop_actor() {
 
     u32 *s = (u32 *)m_held_obj;
     if (is_holding_object(this)) {
-        if (!is_flag_set((dActor_c *)s, 0x200)) {
+        if (!is_flag_set((dActor_c *)s, ACTOR_FLAG_NOT_THROWABLE)) {
             u32 *s_ptr1 = &((dActor_c *)s)->m_flags;
-            *s_ptr1 &= ~0x4000u;
+            *s_ptr1 &= ~ACTOR_FLAG_CARRIED;
 
             u32 *s_ptr2 = (u32 *)m_held_obj;
             u32 *field_ptr2 = &((dActor_c *)s_ptr2)->m_flags;
-            *field_ptr2 &= ~0x100u;
+            *field_ptr2 &= ~ACTOR_FLAG_HELD;
 
             u32 *s_ptr3 = (u32 *)m_held_obj;
             u32 *field_ptr3 = &((dActor_c *)s_ptr3)->m_flags;
-            *field_ptr3 &= ~0x400u;
+            *field_ptr3 &= ~ACTOR_FLAG_THROWN;
 
             u32 *s_ptr4 = (u32 *)m_held_obj;
             u32 *field_ptr4 = &((dActor_c *)s_ptr4)->m_flags;
-            *field_ptr4 &= ~0x2000u;
+            *field_ptr4 &= ~ACTOR_FLAG_DROPPED;
 
             u32 *s_ptr5 = (u32 *)m_held_obj;
             u32 *field_ptr5 = &((dActor_c *)s_ptr5)->m_flags;
-            *field_ptr5 &= ~0x800u;
+            *field_ptr5 &= ~ACTOR_FLAG_SWUNG;
 
             u32 *s_ptr6 = (u32 *)m_held_obj;
             u32 *field_ptr6 = &((dActor_c *)s_ptr6)->m_flags;
-            *field_ptr6 &= ~0x1000u;
+            *field_ptr6 &= ~ACTOR_FLAG_LET_GO;
 
             m_held_obj = 0;
 
@@ -15469,10 +15638,10 @@ int daPly_c::drop_held_object() {
     dActor_c *p = m_held_obj;
     if (!is_holding_object(this))
         return 0;
-    p->m_flags &= ~0x800;
-    m_held_obj->m_flags &= ~0x4000;
-    m_held_obj->m_flags |= 0x1000;
-    m_held_obj->m_flags &= ~0x100;
+    p->m_flags &= ~ACTOR_FLAG_SWUNG;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_CARRIED;
+    m_held_obj->m_flags |= ACTOR_FLAG_LET_GO;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_HELD;
     m_held_obj = 0;
     return 1;
 }
@@ -15483,11 +15652,11 @@ int daPly_c::drop_held_obj() {
         return 0;
     {
         if (is_player_actor(s))
-            ((daPly_c *)s)->be_thrown(0x10000, 0x10000, m_angle.y);
+            ((daPly_c *)s)->be_thrown(FX32_CONST(16), FX32_CONST(16), m_angle.y);
     }
-    m_held_obj->m_flags &= ~0x4000;
-    m_held_obj->m_flags |= 0x2000;
-    m_held_obj->m_flags &= ~0x100;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_CARRIED;
+    m_held_obj->m_flags |= ACTOR_FLAG_DROPPED;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_HELD;
     m_held_obj = 0;
     return 1;
 }
@@ -15496,14 +15665,14 @@ int daPly_c::throw_held_obj() {
     dActor_c *s = m_held_obj;
     if (!is_holding_object(this))
         return 0;
-    s->m_flags &= ~0x4000;
-    m_held_obj->m_flags |= 0x400;
-    m_held_obj->m_flags &= ~0x100;
+    s->m_flags &= ~ACTOR_FLAG_CARRIED;
+    m_held_obj->m_flags |= ACTOR_FLAG_THROWN;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_HELD;
     {
         dActor_c *s2 = m_held_obj;
         if (is_player_actor(s2)) {
             int c_val = this->m_angle.y;
-            ((daPly_c *)s2)->be_thrown(0x30000, 0x10000, c_val);
+            ((daPly_c *)s2)->be_thrown(FX32_CONST(48), FX32_CONST(16), c_val);
         }
     }
     m_held_obj = 0;
@@ -15515,10 +15684,10 @@ int daPly_c::release_held_actor() {
     if (!is_holding_object(this))
         return 0;
     if (is_player_actor(p)) {
-        ((daPly_c *)p)->be_thrown(0x10000, 0x10000, m_angle.y);
+        ((daPly_c *)p)->be_thrown(FX32_CONST(16), FX32_CONST(16), m_angle.y);
     }
-    m_held_obj->m_flags &= ~0x4000;
-    m_held_obj->m_flags &= ~0x100;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_CARRIED;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_HELD;
     m_held_obj = 0;
     return 1;
 }
@@ -15536,7 +15705,7 @@ int daPly_c::try_grab(dActor_c &actor_) {
     dActor_c *actor = &actor_;
     if (is_holding_object(this))
         return 0;
-    if ((actor->m_flags & 0x80) == 0) return 0;
+    if ((actor->m_flags & ACTOR_FLAG_GRABBABLE) == 0) return 0;
     if ((is_state(st_punch_kick) && m_punch_kick_step != 2) || is_state(st_swim)) {
         start_holding(actor);
         return 1;
@@ -15557,9 +15726,9 @@ int daPly_c::try_grab(dActor_c &actor_) {
 int daPly_c::start_holding(dActor_c *actor) {
 
     m_held_obj = actor;
-    m_held_obj->m_flags &= ~0x400;
-    m_held_obj->m_flags &= ~0x2000;
-    m_held_obj->m_flags |= 0x100;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_THROWN;
+    m_held_obj->m_flags &= ~ACTOR_FLAG_DROPPED;
+    m_held_obj->m_flags |= ACTOR_FLAG_HELD;
     m_horz_speed = 0;
 
     if (m_is_underwater != 0) {
@@ -15581,20 +15750,20 @@ int daPly_c::start_holding(dActor_c *actor) {
 
     {
         dActor_c *a2 = m_held_obj;
-        int offset = 0xc4;
-        if (is_flag_set(a2, 0x8000)) {
-            offset = 0x224;
+        int offset = PLAYER_ANIM_CARRY_POSE_FILE;
+        if (is_flag_set(a2, ACTOR_FLAG_CARRY_HIGH)) {
+            offset = PLAYER_ANIM_N_CARRY_POSE_FILE;
             if (param1 == PLAYER_CHAR_WARIO) {
                 if (is_actor_id(a2, da_ply_actor_bombhei))
-                    offset = 0xc4;
+                    offset = PLAYER_ANIM_CARRY_POSE_FILE;
             }
         }
         {
             int player_var = param1;
-            int model_idx_value = get_body_model_id(player_var & 0xff, 0);
+            int model_idx_value = get_body_model_id(player_var & PLAYER_PARAM_CHAR_MASK, 0);
             dExtAnm2Model_c *model = m_models.m_body_models[model_idx_value];
             BCAFile *j = (BCAFile *)g_player_anim_files[offset + player_var]->file_ptr;
-            model->set_other_anim(j, 0, 0x1000, 0);
+            model->set_other_anim(j, 0, FX32_ONE, 0);
         }
     }
     return 1;
@@ -15602,11 +15771,11 @@ int daPly_c::start_holding(dActor_c *actor) {
 
 int daPly_c::st_throw_main() {
     if (m_is_airborne == 0) {
-        approach_linear(m_horz_speed, 0, 0x1000);
+        approach_linear(m_horz_speed, 0, FX32_ONE);
     }
     if (m_held_obj) {
         int r4 = 5;
-        int id = this->get_body_model_id(param1 & 0xff, 0);
+        int id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         dExtAnmModel_c *anim = m_models.m_body_models[id];
         if (anim->will_hit_frame(0)) {
             if (is_wall_ahead(0x40, 0x32))
@@ -15615,13 +15784,13 @@ int daPly_c::st_throw_main() {
         dActor_c *q = m_held_obj;
         if (is_actor_id(q, da_ply_actor_bombking) || is_actor_id(q, da_ply_actor_holhei)) {
             r4 = 7;
-        } else if (is_flag_set(q, 0x200)) {
-            r4 = 0xd;
+        } else if (is_flag_set(q, ACTOR_FLAG_NOT_THROWABLE)) {
+            r4 = THROW_PUT_DOWN_FRAME;
         }
-        int id2 = this->get_body_model_id(param1 & 0xff, 0);
+        int id2 = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         dExtAnmModel_c *anim2 = m_models.m_body_models[id2];
         if (anim2->will_hit_frame(r4)) {
-            if (!is_flag_set(m_held_obj, 0x200))
+            if (!is_flag_set(m_held_obj, ACTOR_FLAG_NOT_THROWABLE))
                 throw_held_obj();
             else
                 drop_held_obj();
@@ -15638,28 +15807,28 @@ int daPly_c::st_throw_main() {
  */
 int daPly_c::st_throw_init() {
     dActor_c *held = m_held_obj;
-    if (!is_flag_set(held, 0x200)) {
+    if (!is_flag_set(held, ACTOR_FLAG_NOT_THROWABLE)) {
         if (is_actor_id(held, da_ply_actor_bombking) || is_actor_id(held, da_ply_actor_holhei)) {
-            this->set_anim(PLAYER_ANIM_H_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_H_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         } else {
-            this->set_anim(PLAYER_ANIM_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_CARRY_THROW, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         }
         Audio::play_char_voice(m_character, NCS_SE_VO_THROW, m_cam_space_pos);
     } else {
-        this->set_anim(PLAYER_ANIM_N_CARRY_PUT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_N_CARRY_PUT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
     return 1;
 }
 
 /* Leaving the thrown state clears bit 0x2000 of the body collider flags. */
 int daPly_c::st_thrown_cleanup() {
-    md_cc_ac_pos_c.flags &= ~0x2000;
+    md_cc_ac_pos_c.flags &= ~DCC_EGG;
     return 1;
 }
 
 int daPly_c::st_thrown_main() {
     if (m_state_timer == 1) {
-        md_cc_ac_pos_c.flags |= 0x2000;
+        md_cc_ac_pos_c.flags |= DCC_EGG;
     }
     play_slide_sound_and_dust();
 
@@ -15668,8 +15837,8 @@ int daPly_c::st_thrown_main() {
     case 0:
         if (m_is_airborne == 0) {
             m_angle.x = 0;
-            md_cc_ac_pos_c.flags &= ~0x2000;
-            update_sliding(0x8000);
+            md_cc_ac_pos_c.flags &= ~DCC_EGG;
+            update_sliding(FX32_CONST(8));
             if (m_state_arg == 0) {
                 m_state_arg = 1;
                 Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_S, m_cam_space_pos);
@@ -15681,7 +15850,7 @@ int daPly_c::st_thrown_main() {
             if (r5 != 0) {
                 return 1;
             }
-            if (m_floor_normal.y == 0x1000) {
+            if (m_floor_normal.y == FX32_ONE) {
                 if (m_horz_speed == 0) {
                     m_state_step = 1;
                     break;
@@ -15692,14 +15861,14 @@ int daPly_c::st_thrown_main() {
             }
         }
         m_angle.y = m_prev_angle.y;
-        m_horz_speed = FX_MUL(m_horz_speed, 0xfae);
+        m_horz_speed = FX_MUL(m_horz_speed, FX32_CONST(0.98));
         if (m_is_airborne != 0) {
             int a = CoreLib::atan2(m_horz_speed, m_speed.y);
-            s16 b = a - 0x4000;
+            s16 b = a - DEG(90);
             if (b > 0x3000) b = 0x3000;
             m_angle.x = b;
         } else {
-            approach_linear2(m_angle.x, 0, 0x400);
+            approach_linear2(m_angle.x, 0, DEG(5.625));
         }
         break;
     case 1:
@@ -15723,10 +15892,10 @@ int daPly_c::st_thrown_main() {
 }
 
 int daPly_c::st_thrown_init() {
-    if (is_flag_set(this, 0x400))
+    if (is_flag_set(this, ACTOR_FLAG_THROWN))
         m_state_timer = 4;
     Audio::play_char_voice(m_character, NCS_SE_VO_FALL, m_cam_space_pos);
-    this->set_anim(PLAYER_ANIM_JFDWN, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0x12);
+    this->set_anim(PLAYER_ANIM_JFDWN, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0x12);
     m_state_step = 0;
     m_state_work = 0;
     m_angle.y = m_prev_angle.y;
@@ -15776,7 +15945,7 @@ int daPly_c::st_grabbed_main() {
                 m_state_timer = 6;
                 if ((s16)(m_state_step - ret) < 0) {
                     ((daPly_c *)m_grabbed_by_actor)->drop_actor();
-                    (this)->be_thrown(0x10000, 0x10000, m_angle.y);
+                    (this)->be_thrown(FX32_CONST(16), FX32_CONST(16), m_angle.y);
                     return 1;
                 }
             }
@@ -15789,17 +15958,17 @@ int daPly_c::st_grabbed_main() {
      * dExtFrameCtrl_c * from the reference cast, both locals) fold them
      * into one offset, 0x11c -> 0x114. */
     if (m_state_timer != 0) {
-        id = this->get_body_model_id(param1 & 0xff, 0);
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         model = (char *)m_models.m_body_models[id];
         p_rate = (int *)&(dExtFrameCtrl_c &)*(dExtAnmModel_c *)model;
         p_rate = (int *)&((dExtFrameCtrl_c *)p_rate)->speed;
-        *p_rate = 0x4000;
+        *p_rate = FX32_CONST(4);
     } else {
-        id = this->get_body_model_id(param1 & 0xff, 0);
+        id = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
         model = (char *)m_models.m_body_models[id];
         p_rate = (int *)&(dExtFrameCtrl_c &)*(dExtAnmModel_c *)model;
         p_rate = (int *)&((dExtFrameCtrl_c *)p_rate)->speed;
-        *p_rate = 0x1000;
+        *p_rate = FX32_CONST(1);
     }
     advance_anims();
     return 1;
@@ -15811,7 +15980,7 @@ int daPly_c::st_grabbed_init() {
     m_is_body_clsn_enabled = 0;
     m_skip_ground_update = 1;
     Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_S, m_cam_space_pos);
-    this->set_anim(PLAYER_ANIM_STRUGGLE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_STRUGGLE, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_hide_shadow = 1;
     m_state_step = 0;
     return 1;
@@ -15833,7 +16002,7 @@ void daPly_c::be_thrown(int a, int b, short c) {
             ty = src->y;
             v.y = ty;
             v.z = src->z;
-            v.y = ty + 0x64000;
+            v.y = ty + FX32_CONST(100);
             d_bg_ch_actr_set_actor_pos(&p->m_mesh_clsn, &v);
             p->m_prev_pos.x = v.x;
             p->m_prev_pos.y = v.y;
@@ -15862,7 +16031,7 @@ int daPly_c::knock_back(int a1, int a2, int a3) {
         return 0;
     Audio::play_char_voice(this->m_character, NCS_SE_VO_FALL, this->m_cam_space_pos);
     this->m_prev_angle.y = a3;
-    this->m_angle.y = a3 + 0x8000;
+    this->m_angle.y = a3 + DEG(180);
     this->m_horz_speed = a1;
     this->m_speed.y = a2;
     this->m_hurt_damage = 0;
@@ -15906,25 +16075,25 @@ void daPly_c::refresh_scale_anim() {
                 m_scale_anim_step = 0;
                 m_scale_anim_timer = 0;
                 if (m_is_mega) {
-                    m_scale.x = 0x3000;
-                    m_scale.y = 0x3000;
-                    m_scale.z = 0x3000;
+                    m_scale.x = FX32_CONST(3);
+                    m_scale.y = FX32_CONST(3);
+                    m_scale.z = FX32_CONST(3);
                     return;
                 }
             }
         }
-        m_scale.z = (0x1000 - m_scale.y) / 2 + 0x1000;
+        m_scale.z = (FX32_ONE - m_scale.y) / 2 + FX32_CONST(1);
         m_scale.x = m_scale.z;
         return;
     case 2:
-        if (approach_linear(m_scale.y, 0x3000, 0x200)) {
+        if (approach_linear(m_scale.y, FX32_CONST(3), FX32_CONST(0.125))) {
             m_scale_anim_step = 0;
         }
         m_scale.z = m_scale.y;
         m_scale.x = m_scale.z;
         return;
     case 3:
-        if (approach_linear(m_scale.y, 0x1000, 0x200)) {
+        if (approach_linear(m_scale.y, FX32_ONE, FX32_CONST(0.125))) {
             m_scale_anim_step = 0;
         }
         m_scale.z = m_scale.y;
@@ -15950,17 +16119,17 @@ void daPly_c::set_tongue_attack_clsn() {
     backup = m_pos;
     b = this->m_use_alt_body_model;
     m = &m_models.m_head_models[(b << 2) + 3]->data.transforms[3];
-    model = this->get_body_model_id(param1 & 0xff, 0);
+    model = this->get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     MTX_MultVec43(&m->t, &m_models.m_body_models[model]->mat4x3, &joint_pos);
-    vec3_mul_scalar(&scaled, &joint_pos, 0x8000);
+    vec3_mul_scalar(&scaled, &joint_pos, FX32_CONST(8));
     m_pos = scaled;
     dir.x = 0;
     dir.z = 0;
-    dir.y = -0x32000;
+    dir.y = -FX32_CONST(50);
     if (IsVsMode()) {
-        set_attack_clsn(&dir, 0x46000, 0x96000, 0x8000, 0);
+        set_attack_clsn(&dir, FX32_CONST(70), FX32_CONST(150), DCC_YOSHI_TONGUE, 0);
     } else {
-        set_attack_clsn(&dir, 0x32000, 0x64000, 0x8000, 0);
+        set_attack_clsn(&dir, FX32_CONST(50), FX32_CONST(100), DCC_YOSHI_TONGUE, 0);
     }
     m_pos = backup;
 }
@@ -15970,33 +16139,33 @@ void daPly_c::set_stomach_slide_attack_clsn() {
     int r2, r3;
     unsigned int a5;
     if (IsVsMode()) {
-        v.z = 0xa0000;
+        v.z = FX32_CONST(160);
         v.x = 0;
-        r2 = 0x78000;
+        r2 = FX32_CONST(120);
         v.y = 0;
-        v.z = 0x78000;
-        r3 = 0x50000;
+        v.z = FX32_CONST(120);
+        r3 = FX32_CONST(80);
     } else if (m_is_mega == 0) {
-        r2 = 0x78000;
-        v.z = 0x78000;
-        r3 = 0x50000;
+        r2 = FX32_CONST(120);
+        v.z = FX32_CONST(120);
+        r3 = FX32_CONST(80);
         v.x = 0;
         v.y = 0;
         r2 = r3;
         if (param1 == PLAYER_CHAR_WARIO) {
-            v.z = 0xa0000;
-            r2 = 0x78000;
+            v.z = FX32_CONST(160);
+            r2 = FX32_CONST(120);
         }
     } else {
         v.x = 0;
-        v.y = -0x40000;
-        v.z = 0x80000;
-        r3 = 0x100000;
-        r2 = 0xc0000;
+        v.y = -FX32_CONST(64);
+        v.z = FX32_CONST(128);
+        r3 = FX32_CONST(256);
+        r2 = FX32_CONST(192);
     }
-    a5 = 0x1400;
+    a5 = (DCC_DIVE | DCC_GRAB);
     if (param1 == PLAYER_CHAR_YOSHI)
-        a5 = 0x400;
+        a5 = DCC_DIVE;
     set_attack_clsn(&v, r2, r3, a5, 0);
 }
 
@@ -16004,84 +16173,84 @@ void daPly_c::set_slide_kick_attack_clsn() {
     FxVec3 v;
     int r2, r3;
     if (IsVsMode()) {
-        v.z = 0xa0000;
+        v.z = FX32_CONST(160);
         v.x = 0;
-        r2 = 0x78000;
+        r2 = FX32_CONST(120);
         v.y = 0;
-        v.z = 0x78000;
-        r3 = 0x50000;
+        v.z = FX32_CONST(120);
+        r3 = FX32_CONST(80);
     } else if (m_is_mega == 0) {
-        r2 = 0x78000;
-        v.z = 0x78000;
-        r3 = 0x50000;
+        r2 = FX32_CONST(120);
+        v.z = FX32_CONST(120);
+        r3 = FX32_CONST(80);
         v.x = 0;
         v.y = 0;
         r2 = r3;
         if (param1 == PLAYER_CHAR_WARIO) {
-            v.z = 0xa0000;
-            r2 = 0x78000;
+            v.z = FX32_CONST(160);
+            r2 = FX32_CONST(120);
         }
     } else {
         v.x = 0;
-        v.y = -0x40000;
-        v.z = 0x80000;
-        r3 = 0x100000;
-        r2 = 0xc0000;
+        v.y = -FX32_CONST(64);
+        v.z = FX32_CONST(128);
+        r3 = FX32_CONST(256);
+        r2 = FX32_CONST(192);
     }
-    set_attack_clsn(&v, r2, r3, 0x200, 0);
+    set_attack_clsn(&v, r2, r3, DCC_SLIDE_KICK, 0);
 }
 
 void daPly_c::set_sweep_kick_attack_clsn() {
     FxVec3 v;
     int r2, r3;
     if (IsVsMode()) {
-        v.z = 0xa0000;
+        v.z = FX32_CONST(160);
         v.x = 0;
-        r2 = 0x78000;
+        r2 = FX32_CONST(120);
         v.y = 0;
-        v.z = 0x78000;
-        r3 = 0x50000;
+        v.z = FX32_CONST(120);
+        r3 = FX32_CONST(80);
     } else if (m_is_mega == 0) {
-        r2 = 0x78000;
-        v.z = 0x78000;
-        r3 = 0x50000;
+        r2 = FX32_CONST(120);
+        v.z = FX32_CONST(120);
+        r3 = FX32_CONST(80);
         v.x = 0;
         v.y = 0;
         r2 = r3;
         if (param1 == PLAYER_CHAR_WARIO) {
-            v.z = 0xa0000;
-            r2 = 0x78000;
+            v.z = FX32_CONST(160);
+            r2 = FX32_CONST(120);
         }
     } else {
         v.x = 0;
-        v.y = -0x40000;
-        v.z = 0x80000;
-        r3 = 0x100000;
-        r2 = 0xc0000;
+        v.y = -FX32_CONST(64);
+        v.z = FX32_CONST(128);
+        r3 = FX32_CONST(256);
+        r2 = FX32_CONST(192);
     }
-    set_attack_clsn(&v, r2, r3, 0x100, 0);
+    set_attack_clsn(&v, r2, r3, DCC_BREAKDANCE, 0);
 }
 
 void daPly_c::set_ground_pound_attack_clsn() {
     FxVec3 v;
     if (IsVsMode()) {
-        int r2 = 0x82000;
+        int r2 = FX32_CONST(130);
         v.x = 0;
-        v.y = -0x32000;
+        v.y = -FX32_CONST(50);
         v.z = 0;
         if (param1 == PLAYER_CHAR_WARIO)
-            r2 = 0xc8000;
-        set_attack_clsn(&v, r2, 0x5a000, 0x20, 0);
+            r2 = FX32_CONST(200);
+        set_attack_clsn(&v, r2, FX32_CONST(90), DCC_GROUND_POUND, 0);
     } else if (m_is_mega == 0) {
         v.x = 0;
-        v.y = -0x32000;
+        v.y = -FX32_CONST(50);
         v.z = 0;
-        set_attack_clsn(&v, 0x32000, 0x5a000, 0x20, 0);
+        set_attack_clsn(&v, FX32_CONST(50), FX32_CONST(90), DCC_GROUND_POUND, 0);
     } else {
         v.x = 0;
-        v.y = -0x40000;
+        v.y = -FX32_CONST(64);
         v.z = 0;
-        set_attack_clsn(&v, 0xc0000, 0x80000, 0x20, 0);
+        set_attack_clsn(&v, FX32_CONST(192), FX32_CONST(128), DCC_GROUND_POUND, 0);
     }
 }
 
@@ -16089,60 +16258,60 @@ void daPly_c::set_kick_attack_clsn() {
     FxVec3 v;
     int r2, r3;
     if (IsVsMode()) {
-        v.z = 0x8c000;
+        v.z = FX32_CONST(140);
         v.x = 0;
-        v.y = 0xa000;
-        v.z = 0x64000;
-        r3 = 0xbe000;
-        r2 = 0x78000;
+        v.y = FX32_CONST(10);
+        v.z = FX32_CONST(100);
+        r3 = FX32_CONST(190);
+        r2 = FX32_CONST(120);
     } else if (m_is_mega == 0) {
         v.x = 0;
-        v.y = 0xa000;
-        v.z = 0x64000;
-        r2 = 0x50000;
-        r3 = 0xbe000;
+        v.y = FX32_CONST(10);
+        v.z = FX32_CONST(100);
+        r2 = FX32_CONST(80);
+        r3 = FX32_CONST(190);
         if (param1 == PLAYER_CHAR_WARIO) {
-            v.z = 0x8c000;
-            r2 = 0x78000;
+            v.z = FX32_CONST(140);
+            r2 = FX32_CONST(120);
         }
     } else {
         v.x = 0;
-        v.y = 0x40000;
-        v.z = 0xd0000;
-        r3 = 0x200000;
-        r2 = 0x90000;
+        v.y = FX32_CONST(64);
+        v.z = FX32_CONST(208);
+        r3 = FX32_CONST(512);
+        r2 = FX32_CONST(144);
     }
-    set_attack_clsn(&v, r2, r3, 0x80, 0xc0);
+    set_attack_clsn(&v, r2, r3, DCC_KICK, (DCC_PUNCH | DCC_KICK));
 }
 
 void daPly_c::set_second_punch_attack_clsn() {
     FxVec3 v;
     int r2, r3;
     if (IsVsMode()) {
-        v.z = 0x78000;
+        v.z = FX32_CONST(120);
         v.x = 0;
-        v.y = 0xa000;
-        v.z = 0x5a000;
-        r3 = 0x82000;
-        r2 = 0x64000;
+        v.y = FX32_CONST(10);
+        v.z = FX32_CONST(90);
+        r3 = FX32_CONST(130);
+        r2 = FX32_CONST(100);
     } else if (m_is_mega == 0) {
         v.x = 0;
-        v.y = 0xa000;
-        v.z = 0x5a000;
-        r2 = 0x46000;
-        r3 = 0x82000;
+        v.y = FX32_CONST(10);
+        v.z = FX32_CONST(90);
+        r2 = FX32_CONST(70);
+        r3 = FX32_CONST(130);
         if (param1 == PLAYER_CHAR_WARIO) {
-            v.z = 0x78000;
-            r2 = 0x64000;
+            v.z = FX32_CONST(120);
+            r2 = FX32_CONST(100);
         }
     } else {
         v.x = 0;
-        v.y = 0x40000;
-        v.z = 0xe0000;
-        r3 = 0x140000;
-        r2 = 0xa0000;
+        v.y = FX32_CONST(64);
+        v.z = FX32_CONST(224);
+        r3 = FX32_CONST(320);
+        r2 = FX32_CONST(160);
     }
-    set_attack_clsn(&v, r2, r3, 0x40, 0xc0);
+    set_attack_clsn(&v, r2, r3, DCC_PUNCH, (DCC_PUNCH | DCC_KICK));
 }
 
 void daPly_c::set_first_punch_attack_clsn() {
@@ -16150,28 +16319,28 @@ void daPly_c::set_first_punch_attack_clsn() {
     int r2, r3;
     if (IsVsMode()) {
         v.x = 0;
-        v.y = 0xa000;
-        v.z = 0x50000;
-        r3 = 0x6e000;
-        r2 = 0x5a000;
+        v.y = FX32_CONST(10);
+        v.z = FX32_CONST(80);
+        r3 = FX32_CONST(110);
+        r2 = FX32_CONST(90);
     } else if (m_is_mega == 0) {
         v.x = 0;
-        v.y = 0xa000;
-        v.z = 0x50000;
-        r2 = 0x3c000;
-        r3 = 0x46000;
+        v.y = FX32_CONST(10);
+        v.z = FX32_CONST(80);
+        r2 = FX32_CONST(60);
+        r3 = FX32_CONST(70);
         if (param1 == PLAYER_CHAR_WARIO) {
-            v.z = 0x6e000;
-            r2 = 0x5a000;
+            v.z = FX32_CONST(110);
+            r2 = FX32_CONST(90);
         }
     } else {
         v.x = 0;
-        v.y = 0x40000;
-        v.z = 0xc0000;
-        r3 = 0x100000;
-        r2 = 0x80000;
+        v.y = FX32_CONST(64);
+        v.z = FX32_CONST(192);
+        r3 = FX32_CONST(256);
+        r2 = FX32_CONST(128);
     }
-    set_attack_clsn(&v, r2, r3, 0x40, 0xc0);
+    set_attack_clsn(&v, r2, r3, DCC_PUNCH, (DCC_PUNCH | DCC_KICK));
 }
 
 void daPly_c::set_punch_attack_clsn() {
@@ -16179,18 +16348,18 @@ void daPly_c::set_punch_attack_clsn() {
     int r2, r3;
     if (m_is_mega == 0) {
         v.x = 0;
-        v.y = 0xa000;
-        v.z = 0x3c000;
-        r3 = 0x46000;
-        r2 = 0x28000;
+        v.y = FX32_CONST(10);
+        v.z = FX32_CONST(60);
+        r3 = FX32_CONST(70);
+        r2 = FX32_CONST(40);
     } else {
         v.x = 0;
-        v.y = 0x40000;
-        v.z = 0xc0000;
-        r3 = 0x100000;
-        r2 = 0x80000;
+        v.y = FX32_CONST(64);
+        v.z = FX32_CONST(192);
+        r3 = FX32_CONST(256);
+        r2 = FX32_CONST(128);
     }
-    set_attack_clsn(&v, r2, r3, 0x1000, 0);
+    set_attack_clsn(&v, r2, r3, DCC_GRAB, 0);
 }
 
 void daPly_c::set_fire_breath_attack_clsn() {
@@ -16198,40 +16367,40 @@ void daPly_c::set_fire_breath_attack_clsn() {
     int r2, r3;
     if (this->m_is_mega == 0) {
         if (this->m_state_timer & 1) {
-            r3 = 0x28000;
+            r3 = FX32_CONST(40);
             v.x = 0;
-            v.y = 0x28000;
-            v.z = 0x87000;
-            r2 = 0x3c000;
+            v.y = FX32_CONST(40);
+            v.z = FX32_CONST(135);
+            r2 = FX32_CONST(60);
         } else {
-            r3 = 0x50000;
+            r3 = FX32_CONST(80);
             v.x = 0;
-            v.y = 0x28000;
-            v.z = 0x10e000;
-            r2 = 0x50000;
+            v.y = FX32_CONST(40);
+            v.z = FX32_CONST(270);
+            r2 = FX32_CONST(80);
         }
     } else {
-        r2 = 0x80000;
+        r2 = FX32_CONST(128);
         if (this->m_state_timer & 1) {
             v.x = 0;
-            v.y = 0x80000;
-            v.z = 0xc0000;
-            r3 = 0x80000;
+            v.y = FX32_CONST(128);
+            v.z = FX32_CONST(192);
+            r3 = FX32_CONST(128);
         } else {
             v.x = 0;
-            v.y = 0x80000;
-            v.z = 0x1c0000;
-            r3 = 0x100000;
+            v.y = FX32_CONST(128);
+            v.z = FX32_CONST(448);
+            r3 = FX32_CONST(256);
         }
     }
-    this->set_attack_clsn(&v, r2, r3, 0x40000, 0);
+    this->set_attack_clsn(&v, r2, r3, DCC_FIRE, 0);
 }
 
 /* The attack collision's offset, reach and height. pos is a const FxVec3 *: it
    goes straight to dCcAcPos_c::init, whose ROM symbol mangles that
    parameter as RK7Vector3, a const FxVec3 &. Eleven callers in this file each used to spell it void *. */
 void daPly_c::set_attack_clsn(const FxVec3 *pos, fx32 reach, fx32 height, u32 flags, u32 a6) {
-    int mega_flag = m_is_mega ? 0x10 : 0;
+    int mega_flag = m_is_mega ? DCC_MEGA_CHARACTER : 0;
     m_attack_clsn.init(this, *pos, reach, height, flags | 2 | mega_flag, a6);
 }
 
@@ -16240,14 +16409,14 @@ int daPly_c::st_slide_kick_main() {
     play_slide_sound_and_dust();
     if (m_is_airborne == 0) {
         m_is_sliding_on_ground = 1;
-        update_sliding(0x4000);
+        update_sliding(FX32_CONST(4));
         deflect_slide_off_wall();
     }
 
     if (m_horz_speed == 0) {
         if (this->finished_anim() != 0) {
             if (this->is_anim(PLAYER_ANIM_SLIDING_KICK) != 0) {
-                this->set_anim(PLAYER_ANIM_SLIDING_KICK_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SLIDING_KICK_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             } else {
                 m_prev_angle.y = m_angle.y;
                 m_state_step = 1;
@@ -16261,8 +16430,8 @@ int daPly_c::st_slide_kick_main() {
                     u16 bit = m_state_flags & 1;
                     if (bit == 0) {
                         int t = -m_prev_vert_speed;
-                        if (t > 0x14000)
-                            t = 0x14000;
+                        if (t > FX32_CONST(20))
+                            t = FX32_CONST(20);
                         m_speed.y = t;
                         m_state_work = 1;
                     }
@@ -16280,12 +16449,12 @@ int daPly_c::st_slide_kick_main() {
             m_state_step = 0;
         } else {
             m_state_step++;
-            if (m_state_step > 0x1e && m_pos.y - m_ground_y > 0x64000)
+            if (m_state_step > SLIDE_FALL_STEPS && m_pos.y - m_ground_y > FX32_CONST(100))
                 this->change_state(st_fall);
         }
 
         {
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             u32 w = anim.curr_frame;
             if ((u16)(w >> 12) >= 4) {
                 set_slide_kick_attack_clsn();
@@ -16305,11 +16474,11 @@ int daPly_c::st_slide_kick_init() {
     Audio::play_bank0(NCS_SE_PT_SIDE_JUMP_ROLL, m_cam_space_pos);
     unsigned int r = random_int_internal(&s_player_rng.value);
     Audio::play_char_voice(m_character, s_slide_kick_voices[(r >> 4) & 1], m_cam_space_pos);
-    this->set_anim(PLAYER_ANIM_SLIDING_KICK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SLIDING_KICK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     int *yv = &m_horz_speed;
-    m_speed.y = 0x14000;
-    yv[0] += 0xf000;
-    if (m_horz_speed > 0x28000) m_horz_speed = 0x28000;
+    m_speed.y = FX32_CONST(20);
+    yv[0] += FX32_CONST(15);
+    if (m_horz_speed > FX32_CONST(40)) m_horz_speed = FX32_CONST(40);
     m_state_work = 0;
     m_is_sliding_on_ground = 0;
     m_is_airborne = 1;
@@ -16331,7 +16500,7 @@ int daPly_c::st_sweep_kick_main() {
 }
 
 int daPly_c::st_sweep_kick_init() {
-    this->set_anim(PLAYER_ANIM_ROLL_KICK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_ROLL_KICK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_horz_speed = 0;
     m_attack_clashed = 0;
     Audio::play_char_voice(m_character, NCS_SE_VO_KICK, m_cam_space_pos);
@@ -16351,7 +16520,7 @@ void daPly_c::update_slide_steering() {
             int idx2 = ((unsigned short)diff >> 4) * 2;
             int r1 = _ffix(0x48400000, (unsigned short)diff >> 4);
             int sinv = FX_SinCosTable_[idx2 + 1];
-            int scaled = FX_MUL(sinv, 0x1800);
+            int scaled = FX_MUL(sinv, FX32_CONST(1.5));
             int combined = FX_MUL(scaled, tblval);
             approach_linear(m_horz_speed, r1, combined);
 
@@ -16359,7 +16528,7 @@ void daPly_c::update_slide_steering() {
                 short *p94 = (short *)ADDR(&m_prev_angle.y);
                 int cosv = FX_SinCosTable_[idx2];
                 int tblval2 = g_controller_inputs[g_active_player_slot].mag;
-                int scaled2 = FX_MUL(cosv, 0x200);
+                int scaled2 = FX_MUL(cosv, FX32_CONST(0.125));
                 int combined2 = FX_MUL(scaled2, tblval2);
                 *p94 = (short)(*p94 + combined2);
             }
@@ -16370,17 +16539,17 @@ void daPly_c::update_slide_steering() {
         short cur = m_prev_angle.y;
         int ad = angle_delta(cur, m_angle.y);
         short target = cur;
-        if (ad >= 0x4000)
-            target = (short)(m_prev_angle.y + 0x8000);
-        approach_angle(&m_angle.y, target, 8, 0x4000, 0x10);
+        if (ad >= DEG(90))
+            target = (short)(m_prev_angle.y + DEG(180));
+        approach_angle(&m_angle.y, target, 8, DEG(90), 0x10);
     }
 
     if (_fgr(_fflt(m_horz_speed), 0x48400000) != 0) {
-        *ADDR(&m_horz_speed) -= 0x1000;
+        *ADDR(&m_horz_speed) -= FX32_CONST(1.0);
     }
 
     if (_fls(_fflt(m_horz_speed), -0x3e800000) != 0) {
-        *ADDR(&m_horz_speed) += 0x2000;
+        *ADDR(&m_horz_speed) += FX32_CONST(2);
     }
 }
 
@@ -16393,7 +16562,7 @@ int daPly_c::st_butt_slide_main() {
         play_slide_sound_and_dust();
         if (m_is_airborne == 0) {
             m_is_sliding_on_ground = 1;
-            update_sliding(0x4000);
+            update_sliding(FX32_CONST(4));
             deflect_slide_off_wall();
         }
         if (m_horz_speed == 0) {
@@ -16417,14 +16586,14 @@ int daPly_c::st_butt_slide_main() {
                 this->change_state(st_jump);
                 return 1;
             }
-            m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + 0xe2,
+            m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                                 &m_cam_space_pos, m_horz_speed, 0);
         } else {
             m_state_step = 0;
             m_state_phase = 1;
             m_state_work = 0;
             if ((m_state_arg | m_slide_type) != 0)
-                m_speed.y = 0x15000;
+                m_speed.y = FX32_CONST(21);
             play_jump_sound(0);
             m_is_airborne = 1;
             m_land_sound_played = 0;
@@ -16441,7 +16610,7 @@ int daPly_c::st_butt_slide_main() {
                 m_land_sound_played = 1;
                 Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
             }
-            if (m_state_work == 0 && m_floor_normal.y >= 0xfc1) {
+            if (m_state_work == 0 && m_floor_normal.y >= SLIDE_BOUNCE_MIN_NORMAL_Y) {
                 m_speed.y = -m_prev_vert_speed / 2;
                 (this->m_state_work)++;
             } else {
@@ -16453,7 +16622,7 @@ int daPly_c::st_butt_slide_main() {
             update_slide_steering();
         }
         (this->m_state_step)++;
-        if (m_state_step > 0x1e && m_pos.y - m_ground_y > 0x1f4000) {
+        if (m_state_step > SLIDE_FALL_STEPS && m_pos.y - m_ground_y > FX32_CONST(500)) {
             this->change_state(st_fall);
             return 1;
         }
@@ -16462,7 +16631,7 @@ int daPly_c::st_butt_slide_main() {
         m_angle.z = 0;
         m_angle.x = m_angle.z;
         if (m_state_work == 0) {
-            this->set_anim(PLAYER_ANIM_SLIPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SLIPED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_prev_angle.y = m_angle.y;
             m_state_work = 1;
         } else if (this->finished_anim() != 0) {
@@ -16479,7 +16648,7 @@ int daPly_c::st_butt_slide_main() {
 
 int daPly_c::st_butt_slide_init() {
     extern dCamera_c *g_camera;
-    this->set_anim(PLAYER_ANIM_SLIP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SLIP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
     if (m_slide_type) {
         g_camera->set_slide_state(m_player_no);
@@ -16498,17 +16667,17 @@ void daPly_c::tilt_body_butt_slide() {
     if (m_horz_speed != 0) {
         stick_x = g_controller_inputs[g_active_player_slot].nx;
         stick_y = g_controller_inputs[g_active_player_slot].ny;
-        spine_rot_y = (s16)FX_MUL(stick_x, 0xaab);
-        spine_rot_z = (s16)FX_MUL(-stick_y, 0x1555);
+        spine_rot_y = (s16)FX_MUL(stick_x, DEG(15));
+        spine_rot_z = (s16)FX_MUL(-stick_y, DEG(30));
     }
 
-    if (angle_delta(m_angle.y, m_prev_angle.y) >= 0x4000) {
+    if (angle_delta(m_angle.y, m_prev_angle.y) >= DEG(90)) {
         spine_rot_y = (s16)(-spine_rot_y);
         spine_rot_z = (s16)(-spine_rot_z);
     }
 
-    approach_angle(&m_spine_rot[1], spine_rot_y, 8, 0x200, 0x20);
-    approach_angle(&m_spine_rot[2], spine_rot_z, 8, 0x200, 0x20);
+    approach_angle(&m_spine_rot[1], spine_rot_y, 8, DEG(2.8125), 0x20);
+    approach_angle(&m_spine_rot[2], spine_rot_z, 8, DEG(2.8125), 0x20);
 }
 
 int daPly_c::st_stomach_slide_main() {
@@ -16518,7 +16687,7 @@ int daPly_c::st_stomach_slide_main() {
     dActor_c *light0 = m_held_obj;
     if (light0 != 0) {
         u32 *p = &light0->m_flags;
-        *p |= 0x4000;
+        *p |= ACTOR_FLAG_CARRIED;
     }
 
     switch (m_state_phase) {
@@ -16530,9 +16699,9 @@ int daPly_c::st_stomach_slide_main() {
                 m_horz_speed = 0;
             } else {
                 {
-                    u32 arg = 0x4000;
+                    u32 arg = FX32_CONST(4);
                     if (m_slide_type == 0)
-                        arg = 0x8000;
+                        arg = FX32_CONST(8);
                     update_sliding(arg);
                 }
                 deflect_slide_off_wall();
@@ -16567,7 +16736,7 @@ int daPly_c::st_stomach_slide_main() {
                 return 1;
             }
             if (this->is_anim(PLAYER_ANIM_SLDCT) && this->finished_anim()) {
-                this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             }
             {
                 u16 flags = g_controller_inputs[g_active_player_slot].pressed;
@@ -16582,13 +16751,13 @@ int daPly_c::st_stomach_slide_main() {
             if (this->is_state(st_stomach_slide)) {
                 m_state_phase = 1;
                 m_state_step = 0;
-                if (*(int*)((char*)&g_debug_settings + 0x244) != 0) {
+                if (*(int*)((char*)&g_debug_settings + DEBUG_SETTING_SLOPE_PUSH) != 0) {
                     if ((m_state_arg | m_slide_type) != 0) {
-                        m_speed.y = 0x15000;
+                        m_speed.y = FX32_CONST(21);
                     }
                 }
                 play_jump_sound(0);
-                this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             }
         }
         set_stomach_slide_attack_clsn();
@@ -16604,7 +16773,7 @@ int daPly_c::st_stomach_slide_main() {
             m_state_phase = 0;
             m_speed.y = 0;
             m_state_step = 0;
-            this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             break;
         }
         update_slide_steering();
@@ -16612,9 +16781,9 @@ int daPly_c::st_stomach_slide_main() {
             u8 *p = &m_state_step;
             *p = (u8)(*p + 1);
         }
-        if (m_state_step <= 0x1e)
+        if (m_state_step <= SLIDE_FALL_STEPS)
             break;
-        if (m_pos.y - m_ground_y <= 0x1f4000)
+        if (m_pos.y - m_ground_y <= FX32_CONST(500))
             break;
         this->change_state(st_fall);
         return 1;
@@ -16626,7 +16795,7 @@ int daPly_c::st_stomach_slide_main() {
             dActor_c *light = m_held_obj;
             if (is_holding_object(this)) {
                 u32 animId = PLAYER_ANIM_CARRY_LOST;
-                if (is_flag_set(light, 0x8000)) {
+                if (is_flag_set(light, ACTOR_FLAG_CARRY_HIGH)) {
                     animId = PLAYER_ANIM_N_CARRY_LOST;
                     if (param1 == PLAYER_CHAR_WARIO) {
                         if (is_actor_id(light, da_ply_actor_bombhei)) {
@@ -16634,9 +16803,9 @@ int daPly_c::st_stomach_slide_main() {
                         }
                     }
                 }
-                this->set_anim(animId, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(animId, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             } else {
-                this->set_anim(PLAYER_ANIM_LOST, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_LOST, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             }
             m_prev_angle.y = m_angle.y;
             {
@@ -16655,10 +16824,10 @@ int daPly_c::st_stomach_slide_main() {
     }
 
     if (m_is_airborne != 0) {
-        s16 v = CoreLib::atan2(m_horz_speed >> 8, m_speed.y >> 8) - 0x4000;
+        s16 v = CoreLib::atan2(m_horz_speed >> 8, m_speed.y >> 8) - DEG(90);
         if (v < 0) v = 0;
         if (v >= 0x2aaa) v = 0x2aaa;
-        approach_linear2(m_angle.x, v, 0x200);
+        approach_linear2(m_angle.x, v, DEG(2.8125));
     }
     advance_anims();
     m_state_arg = m_slide_type;
@@ -16667,7 +16836,7 @@ int daPly_c::st_stomach_slide_main() {
 
 int daPly_c::st_stomach_slide_init() {
     extern dCamera_c *g_camera;
-    this->set_anim(PLAYER_ANIM_SLDCT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SLDCT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
     if (m_slide_type) {
         g_camera->set_slide_state(m_player_no);
@@ -16685,12 +16854,12 @@ int daPly_c::st_dive_init() {
     Audio::play_bank0(NCS_SE_PT_SIDE_JUMP_ROLL, m_cam_space_pos);
     unsigned int r = random_int_internal(&s_player_rng.value);
     Audio::play_char_voice(m_character, s_dive_voices[(r >> 4) & 1], m_cam_space_pos);
-    this->set_anim(PLAYER_ANIM_SLDCT, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SLDCT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_step = 0;
     int *yv = &m_horz_speed;
-    m_speed.y = 0x1e000;
-    yv[0] += 0xf000;
-    if (m_horz_speed > 0x28000) m_horz_speed = 0x28000;
+    m_speed.y = FX32_CONST(30);
+    yv[0] += FX32_CONST(15);
+    if (m_horz_speed > FX32_CONST(40)) m_horz_speed = FX32_CONST(40);
     m_is_airborne = 1;
     m_land_sound_played = 0;
     m_state_work = 0;
@@ -16725,14 +16894,14 @@ int daPly_c::deflect_slide_off_wall() {
         return 0;
 
     atan = CoreLib::atan2(m_wall_normal.x, m_wall_normal.z);
-    if (angle_delta(atan, m_prev_angle.y) < 0x6000)
+    if (angle_delta(atan, m_prev_angle.y) < DEG(135))
         return 0;
 
     if (floor_is_slippery() != 0) {
-        m_horz_speed = FX_MUL(m_horz_speed, 0xe66);
-        if (m_horz_speed < 0x4000)
-            m_horz_speed = 0x4000;
-        m_prev_angle.y = atan - (s16)(m_prev_angle.y - atan) + 0x8000;
+        m_horz_speed = FX_MUL(m_horz_speed, FX32_CONST(0.9));
+        if (m_horz_speed < FX32_CONST(4))
+            m_horz_speed = FX32_CONST(4);
+        m_prev_angle.y = atan - (s16)(m_prev_angle.y - atan) + DEG(180);
     }
     return 0;
 }
@@ -16766,7 +16935,7 @@ int daPly_c::st_punch_kick_main() {
                     return 1;
             }
 
-            approach_linear(m_horz_speed, 0, 0x800);
+            approach_linear(m_horz_speed, 0, FX32_CONST(0.5));
             play_landing_sound_once();
 
             if (should_begin_sliding() != 0) {
@@ -16790,7 +16959,7 @@ int daPly_c::st_punch_kick_main() {
                     u8 idx2 = g_active_player_slot;
                     s16 val = g_controller_inputs[idx2].mag;
                     if (val == 0 && m_punch_kick_step == 2) {
-                        this->set_anim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                        this->set_anim(PLAYER_ANIM_JMPED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                         m_prev_angle.y = m_angle.y;
                         m_horz_speed = 0;
                     }
@@ -16819,8 +16988,8 @@ void daPly_c::start_punch_kick_step() {
     if (g_controller_inputs[g_active_player_slot].held & 2) {
         m_punch_kick_step = 2;
     }
-    set_anim(s_punch_kick_anims[m_punch_kick_step], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-    model = get_body_model_id(param1 & 0xff, 0);
+    set_anim(s_punch_kick_anims[m_punch_kick_step], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+    model = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     dExtFrameCtrl_c *ctrl = &(dExtFrameCtrl_c &)*m_models.m_body_models[model];
     if ((this && this) && this) {
     }
@@ -16828,11 +16997,11 @@ void daPly_c::start_punch_kick_step() {
     m_punch_kick_cooldown = s_punch_kick_cooldowns[m_punch_kick_step];
     if ((m_punch_kick_step) == 2) {
         if (((g_controller_inputs[g_active_player_slot].held & 2) != 0) || ((m_is_airborne) != 0)) {
-            m_speed.y = 0x20000;
-            m_vert_accel = -0x4000;
+            m_speed.y = FX32_CONST(32);
+            m_vert_accel = -FX32_CONST(4);
         } else {
-            m_speed.y = 0xc000;
-            m_vert_accel = -0x1800;
+            m_speed.y = FX32_CONST(12);
+            m_vert_accel = -FX32_CONST(1.5);
         }
         m_is_airborne = 1;
         m_land_sound_played = 0;
@@ -16880,7 +17049,7 @@ int daPly_c::try_enter_dizzy_stars_state() {
         return 0;
     if (md_cc_ac_pos_c.other_owner == 0)
         return 0;
-    if (md_cc_ac_pos_c.hit_flags & 0x10000) {
+    if (md_cc_ac_pos_c.hit_flags & DCC_STUN_HIT) {
         return change_state(st_dizzy_stars) != 0;
     }
     return 0;
@@ -16906,7 +17075,7 @@ void daPly_c::knock_off_climbing_players() {}
 
 /* Leaving the ground pound clears bit 0x20 of the body collider flags. */
 int daPly_c::st_ground_pound_cleanup() {
-    md_cc_ac_pos_c.flags &= ~0x20;
+    md_cc_ac_pos_c.flags &= ~DCC_GROUND_POUND;
     return 1;
 }
 
@@ -16924,18 +17093,18 @@ int daPly_c::st_ground_pound_main() {
     if (timer > 0) {
         m_speed.y = 0;
         if (m_state_step == 2)
-            m_speed.y = 0xa000;
+            m_speed.y = FX32_CONST(10);
         if (finished_anim() != 0) {
             m_state_step -= 1;
             if (m_state_step != 0) {
                 u32 anim = PLAYER_ANIM_HIPAT;
                 if (m_is_mega != 0) anim = PLAYER_ANIM_SU_HIPAT;
-                this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             } else {
                 u32 anim = PLAYER_ANIM_HIPED;
                 if (m_is_mega != 0) anim = PLAYER_ANIM_SU_HIPED;
-                this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-                m_speed.y = -0x32000;
+                this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+                m_speed.y = -FX32_CONST(50);
                 Audio::play_char_voice(m_character, NCS_SE_VO_HIP_ATK, m_cam_space_pos);
                 m_peak_y = m_pos.y;
             }
@@ -16947,9 +17116,9 @@ int daPly_c::st_ground_pound_main() {
         if (st != 0) {
             if (st == 1) {
                 play_landing_sound_once();
-                this->set_anim(PLAYER_ANIM_SLIPED, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SLIPED, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
                 m_state_step = 0xff;
-                *&md_cc_ac_pos_c.flags &= ~0x20;
+                *&md_cc_ac_pos_c.flags &= ~DCC_GROUND_POUND;
             }
             {
                 u16 f = m_state_flags & 1;
@@ -16976,24 +17145,24 @@ int daPly_c::st_ground_pound_main() {
                     int z = m_pos.z;
                     v.z = z;
                     if (m_is_mega != 0) {
-                        int yy = m_pos.y + 0x14000;
+                        int yy = m_pos.y + FX32_CONST(20);
                         v.y = yy;
                         Coop_PtclSimple(PTCL_MEGA_GROUND_POUND_A, x, yy, z);
                         Coop_PtclSimple(PTCL_MEGA_GROUND_POUND_B, v.x, v.y, v.z);
                         if (m_is_in_shallow_water == 0) {
                             Coop_PtclSimple(PTCL_MEGA_GROUND_POUND_DRY_A, v.x, v.y, v.z);
-                            int y2 = m_pos.y + 0x3c000;
+                            int y2 = m_pos.y + FX32_CONST(60);
                             int xx = v.x;
                             int zz = v.z;
                             v.y = y2;
                             Coop_PtclSimple(PTCL_MEGA_GROUND_POUND_DRY_B, xx, y2, zz);
                         }
                     } else if (param1 != PLAYER_CHAR_WARIO) {
-                        int yy = m_pos.y + 0xa000;
+                        int yy = m_pos.y + FX32_CONST(10);
                         v.y = yy;
                         Coop_PtclSimple(PTCL_GROUND_POUND, x, yy, z);
                         if (m_is_in_shallow_water == 0) {
-                            int y2 = m_pos.y + 0x3c000;
+                            int y2 = m_pos.y + FX32_CONST(60);
                             int xx = v.x;
                             int zz = v.z;
                             v.y = y2;
@@ -17001,12 +17170,12 @@ int daPly_c::st_ground_pound_main() {
                             Coop_PtclSimple(PTCL_GROUND_POUND_DRY_B, v.x, v.y, v.z);
                         }
                     } else {
-                        int yy = m_pos.y + 0xa000;
+                        int yy = m_pos.y + FX32_CONST(10);
                         v.y = yy;
                         Coop_PtclSimple(PTCL_WARIO_GROUND_POUND_A, x, yy, z);
                         Coop_PtclSimple(PTCL_WARIO_GROUND_POUND_B, v.x, v.y, v.z);
                         if (m_is_in_shallow_water == 0) {
-                            int y2 = m_pos.y + 0x32000;
+                            int y2 = m_pos.y + FX32_CONST(50);
                             int xx = v.x;
                             int zz = v.z;
                             v.y = y2;
@@ -17015,7 +17184,7 @@ int daPly_c::st_ground_pound_main() {
                         }
                     }
                 }
-                Coop_PoundShake(g_camera, &m_pos, 0x578000); /* sm64ds-coop: the other's pound shakes ours too */
+                Coop_PoundShake(g_camera, &m_pos, FX32_CONST(1400)); /* sm64ds-coop: the other's pound shakes ours too */
                 m_state_timer = 6;
             } else {
                 set_ground_pound_attack_clsn();
@@ -17044,10 +17213,10 @@ int daPly_c::st_ground_pound_init() {
   anim=PLAYER_ANIM_HIPSR;
   if (m_is_mega)
       anim = PLAYER_ANIM_SU_HIPSR;
-  this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+  this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
   m_state_step = 2;
   Audio::play_bank0(NCS_SE_PT_ROLL, m_cam_space_pos);
-  md_cc_ac_pos_c.flags |= 0x20;
+  md_cc_ac_pos_c.flags |= DCC_GROUND_POUND;
   return 1;
 }
 
@@ -17062,10 +17231,10 @@ int daPly_c::begin_attack() {
         return 1;
     }
     if (!(g_controller_inputs[g_active_player_slot].held & 2) && m_is_mega == 0 &&
-        (m_horz_speed >= scale_by_char_factor(0x20000) || is_state(st_side_flip) ||
+        (m_horz_speed >= scale_by_char_factor(FX32_CONST(32)) || is_state(st_side_flip) ||
          (is_state(st_jump) && m_jump_combo_stage == 2))) {
-        if (m_horz_speed < scale_by_char_factor(0x24000))
-            m_horz_speed = scale_by_char_factor(0x24000);
+        if (m_horz_speed < scale_by_char_factor(FX32_CONST(36)))
+            m_horz_speed = scale_by_char_factor(FX32_CONST(36));
         return change_state(st_dive);
     }
 
@@ -17088,13 +17257,13 @@ int daPly_c::st_tornado_spin_main() {
     FxVec3 clsn_pos;
     int dx = m_pos.x - m_attached_actor->m_pos.x;
     int dz = m_pos.z - m_attached_actor->m_pos.z;
-    int sx = FX_MUL(dx, 0xf33);
-    int sz = FX_MUL(dz, 0xf33);
+    int sx = FX_MUL(dx, FX32_CONST(0.95));
+    int sz = FX_MUL(dz, FX32_CONST(0.95));
     int spd = m_speed.y;
     if (spd < 0) {
-        m_speed.y = 0x1000;
-    } else if (spd < 0x3c000) {
-        m_speed.y += 0x1000;
+        m_speed.y = FX32_ONE;
+    } else if (spd < FX32_CONST(60)) {
+        m_speed.y += FX32_ONE;
     }
     m_attach_offset_y += m_speed.y;
     if (m_attach_offset_y < 0)
@@ -17104,16 +17273,16 @@ int daPly_c::st_tornado_spin_main() {
     if (m_attach_offset_y > ((daTor_c *)m_attached_actor)->md_cc_ac_c.height || (m_clsn_flags & 4) != 0) {
         m_state_phase = 0;
         this->change_state(st_spin);
-        if (m_speed.y < 0x14000)
-            m_speed.y = 0x14000;
+        if (m_speed.y < FX32_CONST(20))
+            m_speed.y = FX32_CONST(20);
         return 1;
     }
-    if (m_angle_y_speed < 0x3000)
-        m_angle_y_speed += 0x100;
+    if (m_angle_y_speed < DEG(67.5))
+        m_angle_y_speed += DEG(1.40625);
     m_angle.y += m_angle_y_speed;
     {
         int v = m_angle_y_speed;
-        if (v >= 0x1000) v = 0x1000;
+        if (v >= FX32_CONST(1)) v = FX32_CONST(1);
         {
             int k = (u16)v >> 4;
             int sinv = FX_SinCosTable_[k * 2 + 1];
@@ -17125,7 +17294,7 @@ int daPly_c::st_tornado_spin_main() {
     }
     dBgCh_Gnd rc;
     clsn_pos = pos;
-    clsn_pos.y += 0x64000;
+    clsn_pos.y += FX32_CONST(100);
     rc.set_obj_and_pos(clsn_pos, this);
     if (rc.detect_clsn() != 0) {
         m_pos.x = pos.x;
@@ -17144,7 +17313,7 @@ int daPly_c::st_tornado_spin_main() {
 int daPly_c::st_tornado_spin_init() {
     extern dCamera_c *g_camera;
     release_held_actor();
-    this->set_anim(PLAYER_ANIM_SPIN_JUMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_SPIN_JUMP, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     m_speed.y = 0;
     m_vert_accel = 0;
     m_is_airborne = 1;
@@ -17178,14 +17347,14 @@ int daPly_c::st_balloon_cleanup() {
  * damped by 0x20 beyond +-0x100, pulled back by 0x10 against the angle's sign, then added to the
  * angle. Called for the z roll with m_angle_y_speed and the x pitch with m_angle_x_speed. */
 void daPly_c::update_balloon_wobble(short *r1, short *r2) {
-    if (*r2 >= 0x100)
-        *r2 -= 0x20;
-    if (*r2 <= -0x100)
-        *r2 += 0x20;
+    if (*r2 >= BALLOON_WOBBLE_LIMIT)
+        *r2 -= BALLOON_WOBBLE_DAMP;
+    if (*r2 <= -BALLOON_WOBBLE_LIMIT)
+        *r2 += BALLOON_WOBBLE_DAMP;
     if (*r1 < 0)
-        *r2 += 0x10;
+        *r2 += BALLOON_WOBBLE_PULL;
     else
-        *r2 -= 0x10;
+        *r2 -= BALLOON_WOBBLE_PULL;
     *r1 = *r1 + *r2;
 }
 
@@ -17196,7 +17365,7 @@ void daPly_c::play_balloon_bounce_sound() {
     if (m_state_arg)
         return;
     Audio::play_bank0(NCS_SE_PT_BALOON_BOUND, m_cam_space_pos);
-    m_state_arg = 0x1e;
+    m_state_arg = BALLOON_BOUNCE_SOUND_FRAMES;
 }
 
 /* Balloon (wing-cap style) flight, per frame. Bails out to one of two states
@@ -17215,8 +17384,8 @@ s32 daPly_c::st_balloon_main() {
     }
     m_peak_y = m_pos.y;
     m_vert_accel = 0;
-    m_terminal_velocity = -0xc000;
-    approach_linear(m_speed.y, -0x6000, 0x800);
+    m_terminal_velocity = -FX32_CONST(12);
+    approach_linear(m_speed.y, -FX32_CONST(6), FX32_CONST(0.5));
 
     if (m_balloon_timer == 0) {
         end_balloon();
@@ -17225,7 +17394,7 @@ s32 daPly_c::st_balloon_main() {
     }
 
     u16 flags = g_controller_inputs[g_active_player_slot].pressed;
-    if (flags & 0x400) {
+    if (flags & PLAYER_INPUT_CROUCH) {
         end_balloon();
         this->change_state(st_ground_pound);
         return 1;
@@ -17233,17 +17402,17 @@ s32 daPly_c::st_balloon_main() {
 
     if ((flags & 2) && m_state_wait_timer == 0) {
         if (m_state_timer == 0) {
-            m_speed.y += 0xc000;
-            if (m_speed.y < 0xc000)
-                m_speed.y = 0xc000;
-            if (m_speed.y > 0x10000)
-                m_speed.y = 0x10000;
+            m_speed.y += FX32_CONST(12);
+            if (m_speed.y < FX32_CONST(12))
+                m_speed.y = FX32_CONST(12);
+            if (m_speed.y > FX32_CONST(16))
+                m_speed.y = FX32_CONST(16);
         } else {
-            m_speed.y += 0x6000;
-            if (m_speed.y < 0x6000)
-                m_speed.y = 0x6000;
-            if (m_speed.y > 0xc000)
-                m_speed.y = 0xc000;
+            m_speed.y += FX32_CONST(6);
+            if (m_speed.y < FX32_CONST(6))
+                m_speed.y = FX32_CONST(6);
+            if (m_speed.y > FX32_CONST(12))
+                m_speed.y = FX32_CONST(12);
         }
         Audio::play_bank0(NCS_SE_PT_BALOON_JUMP, m_cam_space_pos);
         m_state_timer = 8;
@@ -17252,18 +17421,18 @@ s32 daPly_c::st_balloon_main() {
     if (m_clsn_flags & 2) {
         s16 ang = CoreLib::atan2(m_wall_normal.x, m_wall_normal.z);
         s16 diff = angle_delta(ang, m_prev_angle.y);
-        if (diff > 0x4000) {
+        if (diff > DEG(90)) {
             this->play_balloon_bounce_sound();
-            m_prev_angle.y = (s16)((ang * 2 + 0x8000) - m_prev_angle.y);
-            m_horz_speed = FX_MUL(m_horz_speed, 0x1400);
-            if (m_horz_speed > 0x14000)
-                m_horz_speed = 0x14000;
-            if (m_horz_speed < 0x4000)
-                m_horz_speed = 0x4000;
+            m_prev_angle.y = (s16)((ang * 2 + DEG(180)) - m_prev_angle.y);
+            m_horz_speed = FX_MUL(m_horz_speed, FX32_CONST(1.25));
+            if (m_horz_speed > FX32_CONST(20))
+                m_horz_speed = FX32_CONST(20);
+            if (m_horz_speed < FX32_CONST(4))
+                m_horz_speed = FX32_CONST(4);
             s32 idx = ((u16)diff >> 4) * 2;
             s16 t0 = FX_SinCosTable_[idx + 1];
             s32 v1 = FX_MUL(m_horz_speed, t0);
-            s32 v = FX_MUL(v1, 0xa0);
+            s32 v = FX_MUL(v1, FX32_CONST(0.0390625));
             s16 t1 = FX_SinCosTable_[idx];
             m_angle_y_speed = (s16)FX_MUL(t1, v);
             m_angle_x_speed = (s16)FX_MUL(t0, v);
@@ -17274,7 +17443,7 @@ s32 daPly_c::st_balloon_main() {
     if (mode & 1) {
         s32 g = m_prev_vert_speed;
         if (g < 0) {
-            m_speed.y = -FX_MUL(g, 0x2800);
+            m_speed.y = -FX_MUL(g, FX32_CONST(2.5));
             this->play_balloon_bounce_sound();
         }
     } else if (mode & 4) {
@@ -17286,16 +17455,16 @@ s32 daPly_c::st_balloon_main() {
         }
     }
 
-    if (m_speed.y >= 0xa000)
-        m_speed.y = 0xa000;
+    if (m_speed.y >= FX32_CONST(10))
+        m_speed.y = FX32_CONST(10);
 
     s32 r4 = 0;
     if (g_controller_inputs[g_active_player_slot].mag != 0) {
-        approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x20, 0x2000, 0x10);
-        r4 = 0x10000;
+        approach_angle(&m_prev_angle.y, m_desired_angle_y, 0x20, DEG(45), 0x10);
+        r4 = FX32_CONST(16);
     }
-    approach_linear2(m_angle.y, m_prev_angle.y, 0x200);
-    approach_linear(m_horz_speed, scale_by_stick_mag(r4, 0), 0x100);
+    approach_linear2(m_angle.y, m_prev_angle.y, DEG(2.8125));
+    approach_linear(m_horz_speed, scale_by_stick_mag(r4, 0), FX32_CONST(0.0625));
     update_balloon_wobble(&m_angle.z, &m_angle_y_speed);
     update_balloon_wobble(&m_angle.x, &m_angle_x_speed);
     m_prev_vert_speed = m_speed.y;
@@ -17309,18 +17478,18 @@ int daPly_c::st_balloon_init() {
     release_held_actor();
     m_is_in_air_state = 1;
     m_is_fall_screaming = 0;
-    if (m_speed.y >= 0x10000)
-        m_speed.y = 0x10000;
-    if (m_speed.y <= -0x10000)
-        m_speed.y = -0x10000;
+    if (m_speed.y >= FX32_CONST(16))
+        m_speed.y = FX32_CONST(16);
+    if (m_speed.y <= -FX32_CONST(16))
+        m_speed.y = -FX32_CONST(16);
     m_horz_speed = 0;
-    m_model_offset_y = 0x64000;
+    m_model_offset_y = FX32_CONST(100);
     g_camera->set_float_state(m_player_no);
     m_angle_y_speed = 0x100;
     m_angle_x_speed = 0x100;
     m_prev_vert_speed = m_speed.y;
     m_models.m_anm_model1.set_anim((BCAFile *)((void *)g_b_mario_start_animation_file[1]), PLAYER_ANIM_FLAG_ONCE,
-                               0x1000, 0);
+                               FX32_ONE, 0);
     m_models.m_anm_model1.curr_frame = 0;
     return 1;
 }
@@ -17332,16 +17501,16 @@ void daPly_c::end_balloon() {
     if (m_is_balloon != 1)
         return;
     m_is_balloon = 0;
-    m_opacity = 0x1f;
-    end_powerup_music(0x30);
+    m_opacity = PLAYER_OPACITY_MAX;
+    end_powerup_music(NCS_BGM_BALLOON);
     FxVec3 v;
     v.x = m_pos.x;
     v.y = m_pos.y;
     v.z = m_pos.z;
-    v.y = m_pos.y + 0x50000;
+    v.y = m_pos.y + FX32_CONST(80);
     Coop_PtclSimple(PTCL_BALLOON_POWER_A, v.x, v.y, v.z);
     Coop_PtclSimple(PTCL_BALLOON_POWER_B, v.x, v.y, v.z);
-    Audio::play_bank0(0xd8, m_cam_space_pos);
+    Audio::play_bank0(NCS_SE_PT_BALOON_RET, m_cam_space_pos);
 }
 
 void daPly_c::init_balloon_mario() {
@@ -17353,13 +17522,13 @@ void daPly_c::init_balloon_mario() {
     m_is_balloon = 1;
     m_balloon_timer = 600;
     this->change_state(st_balloon);
-    start_powerup_music(0x30);
+    start_powerup_music(NCS_BGM_BALLOON);
     start_event(2);
 
     v.x = m_pos.x;
     v.y = m_pos.y;
     v.z = m_pos.z;
-    v.y = m_pos.y + 0x50000;
+    v.y = m_pos.y + FX32_CONST(80);
     Coop_PtclSimple(PTCL_BALLOON_POWER_A, v.x, v.y, v.z);
     Coop_PtclSimple(PTCL_BALLOON_POWER_B, v.x, v.y, v.z);
 
@@ -17371,20 +17540,20 @@ int daPly_c::st_wind_carry_main() {
     if (m_is_airborne == 0) {
         this->play_landing_sound_once();
         this->change_state(st_dive);
-        this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_speed.y = 0;
         return 1;
     }
 
-    update_air_movement(0x1800, 0x800);
+    update_air_movement(FX32_CONST(1.5), FX32_CONST(0.5));
     {
-        int val = m_pos.y + 0x514000;
-        if (m_surface_type == 0x13 && val > -0x2134000 && val < 0x898000) {
+        int val = m_pos.y + FX32_CONST(1300);
+        if (m_surface_type == SURFACE_TYPE_WIND && val > -FX32_CONST(8500) && val < FX32_CONST(2200)) {
             int speed;
             if (val < 0)
-                speed = 0x32000;
+                speed = FX32_CONST(50);
             else
-                speed = 0x2710000 / ((val + 0xc8000) >> 12);
+                speed = FX32_CONST(10000) / ((val + FX32_CONST(200)) >> 12);
             if (m_speed.y < speed) {
                 int *p = &this->m_speed.y;
                 *p = *p + (speed >> 3);
@@ -17395,7 +17564,7 @@ int daPly_c::st_wind_carry_main() {
     }
 
     if (m_state_step == 0 && finished_anim() != 0) {
-        this->set_anim(PLAYER_ANIM_SHOOT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SHOOT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         {
             u8* q = &this->m_state_step;
             *q = *q + 1;
@@ -17408,7 +17577,7 @@ int daPly_c::st_wind_carry_main() {
 int daPly_c::st_wind_carry_init() {
     extern dCamera_c *g_camera;
     drop_held_obj();
-    this->set_anim(PLAYER_ANIM_JUMP_TO_FLY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_JUMP_TO_FLY, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_speed.y = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
@@ -17418,13 +17587,13 @@ int daPly_c::st_wind_carry_init() {
 
 /* In a wind column: flow particle and sound, and st_wind_carry when airborne. */
 int daPly_c::try_enter_wind_carry() {
-    int t = m_pos.y + 0x514000;
-    if (t < -0x2134000)
+    int t = m_pos.y + FX32_CONST(1300);
+    if (t < -FX32_CONST(8500))
         return 0;
     {
         Vector316f v;
         v.z = 0;
-        v.y = 0x1000;
+        v.y = FX32_CONST(1);
         v.x = v.z;
         spawn_current_flow_particle(v);
     }
@@ -17433,8 +17602,8 @@ int daPly_c::try_enter_wind_carry() {
         m_is_metal || m_is_mega || m_is_no_control || m_is_airborne == 0)
         return 0;
     if (is_flying() != 0 || m_is_balloon != 0) {
-        if (t < 0x898000)
-            m_pos.y += 0x8000;
+        if (t < FX32_CONST(2200))
+            m_pos.y += FX32_CONST(8);
         return 0;
     }
     change_state(st_wind_carry);
@@ -17447,8 +17616,8 @@ int daPly_c::st_jump_quicksand_main() {
     m_state_work++;
     if (t < 6) {
         m_sink_depth -= FX_MUL((7 - m_state_work) << 12, 0xccc);
-        if (m_sink_depth < 0x1000)
-            m_sink_depth = 0x1100;
+        if (m_sink_depth < FX32_CONST(1))
+            m_sink_depth = FX32_CONST(1.0625);
     } else {
         this->change_state(st_land);
     }
@@ -17458,7 +17627,7 @@ int daPly_c::st_jump_quicksand_main() {
 
 int daPly_c::st_jump_quicksand_init() {
     m_jumped_from_quicksand = 1;
-    this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_state_work = 0;
     m_speed.y = 0;
     m_is_airborne = 1;
@@ -17468,7 +17637,7 @@ int daPly_c::st_jump_quicksand_init() {
 
 /* Leaving the cannon clears bit 0x20 of the body collider flags. */
 int daPly_c::st_cannon_cleanup() {
-    md_cc_ac_pos_c.flags &= ~0x20;
+    md_cc_ac_pos_c.flags &= ~DCC_GROUND_POUND;
     return 1;
 }
 
@@ -17484,20 +17653,20 @@ int daPly_c::st_cannon_main() {
             break;
 
         dCamera_c *p = g_camera;
-        m_prev_angle.y = Coop_CnnYaw(m_player_no) + 0x8000; /* sm64ds-coop: the other's own pitch */
+        m_prev_angle.y = Coop_CnnYaw(m_player_no) + DEG(180); /* sm64ds-coop: the other's own pitch */
         m_angle.y = m_prev_angle.y;
 
         int ang = (u16)p->m_angle_x;
         int j = ang >> 4;
-        m_horz_speed = FX_MUL(FX_SinCosTable_[j * 2 + 1], 0x64000);
-        m_speed.y = FX_MUL(FX_SinCosTable_[j * 2], 0x64000);
+        m_horz_speed = FX_MUL(FX_SinCosTable_[j * 2 + 1], FX32_CONST(100));
+        m_speed.y = FX_MUL(FX_SinCosTable_[j * 2], FX32_CONST(100));
         m_angle.x = 0;
         m_state_step = 2;
-        m_opacity = 0x1f;
+        m_opacity = PLAYER_OPACITY_MAX;
         m_is_body_clsn_enabled = 1;
-        md_cc_ac_pos_c.flags |= 0x20;
+        md_cc_ac_pos_c.flags |= DCC_GROUND_POUND;
         Coop_CnnFly(p, m_player_no); /* sm64ds-coop: our camera's pitch back */
-        play_bank3_sound_at_position(0x14f, &m_cam_space_pos);
+        play_bank3_sound_at_position(NCS_SE_SCT_THO_LAUNCH, &m_cam_space_pos);
         Audio::play_bank0(NCS_SE_PT_GO_UP, m_cam_space_pos);
         Audio::play_char_voice(m_character, NCS_SE_VO_JUMP_T0, m_cam_space_pos);
         clear_no_control();
@@ -17506,7 +17675,7 @@ int daPly_c::st_cannon_main() {
     }
     case 2:
         if ((m_clsn_flags & 6) != 0) {
-            start_wall_bonk((short)(m_angle.y + 0x8000));
+            start_wall_bonk((short)(m_angle.y + DEG(180)));
             return 1;
         }
         if (m_is_airborne == 0) {
@@ -17517,21 +17686,21 @@ int daPly_c::st_cannon_main() {
             this->change_state(st_stomach_slide);
             m_is_airborne = 1;
             m_land_sound_played = 0;
-            m_speed.y = 0xa000;
+            m_speed.y = FX32_CONST(10);
             return 1;
         }
         if (m_has_wings != 0 && m_speed.y < 0) {
-            this->set_anim(PLAYER_ANIM_SHOOT_TO_FLY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SHOOT_TO_FLY, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             m_state_step = 3;
             return 1;
         }
-        m_horz_speed -= 0x80;
-        if (m_horz_speed < 0xa000)
-            m_horz_speed = 0xa000;
+        m_horz_speed -= FX32_CONST(0.03125);
+        if (m_horz_speed < FX32_CONST(10))
+            m_horz_speed = FX32_CONST(10);
         if (m_speed.y >= 0)
             Coop_DustAt(m_pos.x, m_pos.y, m_pos.z);
         if (m_state_work == 0)
-            m_angle.x = CoreLib::atan2(m_horz_speed >> 8, m_speed.y >> 8) - 0x4000;
+            m_angle.x = CoreLib::atan2(m_horz_speed >> 8, m_speed.y >> 8) - DEG(90);
         advance_anims();
         // fall through
     case 3:
@@ -17554,8 +17723,8 @@ int daPly_c::st_cannon_init() {
     m_land_sound_played = 0;
     release_held_actor();
     m_state_step = 0;
-    this->set_anim(PLAYER_ANIM_SHOOT, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-    m_vert_accel = -0x1200;
+    this->set_anim(PLAYER_ANIM_SHOOT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+    m_vert_accel = -FX32_CONST(1.125);
     m_opacity = 0;
     m_is_body_clsn_enabled = 0;
     m_state_work = 0;
@@ -17613,7 +17782,7 @@ int daPly_c::try_enter_cannon_state() {
 }
 
 int daPly_c::st_owl_cleanup() {
-    end_state_music(0x2f);
+    end_state_music(NCS_BGM_OWLFLY);
     m_held_obj = 0;
     return 1;
 }
@@ -17637,20 +17806,20 @@ int daPly_c::st_owl_main() {
     case 0:
         if (m_attach_offset_y <= m_pos.y) {
             (this->m_state_step)++;
-            m_vert_accel = -0x2c00;
+            m_vert_accel = -FX32_CONST(2.75);
         }
         if (m_is_airborne != 0) {
             if (m_speed.y < 0) {
-                approach_linear(m_speed.y, 0x3c000, 0x8000);
+                approach_linear(m_speed.y, FX32_CONST(60), FX32_CONST(8));
             } else {
-                approach_linear(m_speed.y, 0x3c000, 0x2000);
+                approach_linear(m_speed.y, FX32_CONST(60), FX32_CONST(2));
             }
         } else {
-            m_speed.y = 0x8000;
+            m_speed.y = FX32_CONST(8);
             m_is_airborne = 1;
             m_land_sound_played = 0;
         }
-        approach_angle(&m_angle.y, m_angle_y_speed, 0x10, 0x100, 0);
+        approach_angle(&m_angle.y, m_angle_y_speed, 0x10, DEG(1.40625), 0);
         break;
 
     case 1:
@@ -17658,12 +17827,12 @@ int daPly_c::st_owl_main() {
         int frame = (u16)((u32)((daOwl_c *)m_held_obj)->m_anm_model.curr_frame >> 12);
         short ang = (frame + 0xb) * 0xccc;
         m_speed.y = FX_CosIdx((u16)ang >> 4) * 10;
-        m_horz_speed = 0x14000;
+        m_horz_speed = FX32_CONST(20);
         if (g_controller_inputs[g_active_player_slot].mag != 0) {
-            approach_angle(&m_angle.y, m_desired_angle_y, 0x20, 0x100, 0);
+            approach_angle(&m_angle.y, m_desired_angle_y, 0x20, DEG(1.40625), 0);
         }
         if (m_state_step == 1) {
-            if (m_attach_offset_y - 0xed8000 > m_pos.y) {
+            if (m_attach_offset_y - FX32_CONST(3800) > m_pos.y) {
                 m_owl_far_camera = 1;
                 Coop_OwlMsg(this); /* sm64ds-coop: its message and camera, on its own console */
                 m_vert_accel = 0;
@@ -17699,7 +17868,7 @@ int daPly_c::st_owl_main() {
     }
 
     if (this->finished_anim()) {
-        this->set_anim(PLAYER_ANIM_MONKEY_WAIT_R, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_MONKEY_WAIT_R, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     m_prev_angle.y = m_angle.y;
     advance_anims();
@@ -17708,13 +17877,13 @@ int daPly_c::st_owl_main() {
 
 int daPly_c::st_owl_init() {
     extern dCamera_c *g_camera;
-    m_terminal_velocity = -0x4b000;
+    m_terminal_velocity = -FX32_CONST(75);
     m_vert_accel = 0;
     m_state_step = 0;
     m_horz_speed = 0;
-    this->set_anim(PLAYER_ANIM_MONKEY_START, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_MONKEY_START, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     g_camera->set_carried_state(m_player_no);
-    start_state_music(0x2f);
+    start_state_music(NCS_BGM_OWLFLY);
     return 1;
 }
 
@@ -17851,17 +18020,17 @@ void daPly_c::update_fly_motion() {
 
     {
         int *p = &this->m_prev_vert_speed;
-        *p -= (0x1000 - FX_SinCosTable_[((u16)(this->m_angle_y_speed) >> 4) * 2 + 1]) >> 1;
+        *p -= (FX32_CONST(1) - FX_SinCosTable_[((u16)(this->m_angle_y_speed) >> 4) * 2 + 1]) >> 1;
     }
     if (this->m_prev_vert_speed < 0)
         this->m_prev_vert_speed = 0;
 
-    if (this->m_prev_vert_speed > 0x10000) {
-        this->m_prev_angle.x += ((this->m_prev_vert_speed - 0x20000) * 6) >> 12;
-    } else if (this->m_prev_vert_speed <= 0x4000) {
+    if (this->m_prev_vert_speed > FX32_CONST(16)) {
+        this->m_prev_angle.x += ((this->m_prev_vert_speed - FX32_CONST(32.0)) * 6) >> 12;
+    } else if (this->m_prev_vert_speed <= FX32_CONST(4)) {
         this->m_prev_angle.x -= 0x600;
     } else {
-        this->m_prev_angle.x += ((this->m_prev_vert_speed - 0x20000) * 0xa) >> 12;
+        this->m_prev_angle.x += ((this->m_prev_vert_speed - FX32_CONST(32.0)) * 0xa) >> 12;
     }
 
     this->m_prev_angle.x += this->m_angle_x_speed;
@@ -17882,7 +18051,7 @@ void daPly_c::update_fly_motion() {
         s16 r = (s16)(0 - this->m_prev_angle.x);
         int spd = this->m_prev_vert_speed;
         int t = spd >> 5;
-        if (t >= 0x1000) t = 0x1000;
+        if (t >= FX32_CONST(1)) t = FX32_CONST(1);
         s16 P = (s16)FX_MUL(t, 0x2aaaU);
         if (r > P) r = P;
         if (r < -P) r = (s16)(-P);
@@ -17895,7 +18064,7 @@ int daPly_c::st_fly_main() {
     extern u16 g_controller_inputs_held;
     m_peak_y = m_pos.y;
 
-    if ((g_controller_inputs[g_active_player_slot].pressed & 0x400) != 0) {
+    if ((g_controller_inputs[g_active_player_slot].pressed & PLAYER_INPUT_CROUCH) != 0) {
         if (has_swallowable_mouth_obj() != 0) {
             this->change_state(st_swallow);
         } else {
@@ -17911,30 +18080,30 @@ int daPly_c::st_fly_main() {
     if (m_is_airborne == 0) {
         this->play_landing_sound_once();
         this->change_state(st_dive);
-        this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_speed.y = 0;
         return 1;
     }
 
     if (this->is_anim(PLAYER_ANIM_JUMP_TO_FLY) != 0) {
-        if (m_speed.y > 0x20000) {
-            m_vert_accel = -0x3400;
+        if (m_speed.y > FX32_CONST(32)) {
+            m_vert_accel = -FX32_CONST(3.25);
             if (m_speed.y >= 0) {
                 if ((g_controller_inputs[g_active_player_slot].held & 2) == 0) {
-                    m_vert_accel = -0x8000;
+                    m_vert_accel = -FX32_CONST(8);
                 }
             } else {
-                m_vert_accel = -0x2000;
-                this->m_horz_speed = this->m_horz_speed + 0xe00;
+                m_vert_accel = -FX32_CONST(2);
+                this->m_horz_speed = this->m_horz_speed + FX32_CONST(0.875);
             }
             if (this->finished_anim() != 0) {
                 m_vert_accel = 0;
-                m_terminal_velocity = -0x4b000;
-                this->set_anim(PLAYER_ANIM_FLY_POSE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                m_terminal_velocity = -FX32_CONST(75);
+                this->set_anim(PLAYER_ANIM_FLY_POSE, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             }
         } else {
             m_vert_accel = 0;
-            m_terminal_velocity = -0x4b000;
+            m_terminal_velocity = -FX32_CONST(75);
             (this)->update_fly_motion();
         }
     } else {
@@ -17953,12 +18122,12 @@ int daPly_c::st_fly_main() {
         dir.z = (s16)FX_MUL(r0, t2);
     }
 
-    if (m_prev_vert_speed >= 0x28000) {
-        m_particle1 = Coop_PtclNew(m_particle1, 0xd1, m_pos.x, m_pos.y, m_pos.z, &dir, 0);
+    if (m_prev_vert_speed >= FX32_CONST(40)) {
+        m_particle1 = Coop_PtclNew(m_particle1, PTCL_FLY_BODY, m_pos.x, m_pos.y, m_pos.z, &dir, 0);
     }
 
-    if (m_prev_vert_speed >= 0x30000) {
-        if (m_prev_angle.x > 0x800) {
+    if (m_prev_vert_speed >= FX32_CONST(48)) {
+        if (m_prev_angle.x > DEG(11.25)) {
             if (m_state_arg == 0) {
                 Audio::play_bank0(NCS_SE_PT_GO_UP, m_cam_space_pos);
                 play_jump_sound(2);
@@ -17966,24 +18135,24 @@ int daPly_c::st_fly_main() {
             }
             {
                 Mat4x3 *bone =
-                    &m_models.m_body_models[this->get_body_model_id(this->param1 & 0xff, 0)]
+                    &m_models.m_body_models[this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)]
                          ->data.transforms[14];
                 dExtAnmModel_c *m2 =
-                    m_models.m_body_models[this->get_body_model_id(this->param1 & 0xff, 0)];
+                    m_models.m_body_models[this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
                 MTX_MultVec43(&bone->t, &m2->mat4x3, &joint_pos);
-                vec3_mul_scalar_in_place(&joint_pos, 0x8000);
-                m_particle2 = Coop_PtclNew(m_particle2, 0xd0, joint_pos.x, joint_pos.y,
+                vec3_mul_scalar_in_place(&joint_pos, FX32_CONST(8));
+                m_particle2 = Coop_PtclNew(m_particle2, PTCL_FLY_JOINT, joint_pos.x, joint_pos.y,
                                                    joint_pos.z, (const Vector316f *)(&dir), 0);
             }
             {
                 Mat4x3 *bone =
-                    &m_models.m_body_models[this->get_body_model_id(this->param1 & 0xff, 0)]
+                    &m_models.m_body_models[this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)]
                          ->data.transforms[11];
                 dExtAnmModel_c *m2 =
-                    m_models.m_body_models[this->get_body_model_id(this->param1 & 0xff, 0)];
+                    m_models.m_body_models[this->get_body_model_id(this->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
                 MTX_MultVec43(&bone->t, &m2->mat4x3, &joint_pos);
-                vec3_mul_scalar_in_place(&joint_pos, 0x8000);
-                m_particle3 = Coop_PtclNew(m_particle3, 0xd0, joint_pos.x, joint_pos.y,
+                vec3_mul_scalar_in_place(&joint_pos, FX32_CONST(8));
+                m_particle3 = Coop_PtclNew(m_particle3, PTCL_FLY_JOINT, joint_pos.x, joint_pos.y,
                                                    joint_pos.z, (const Vector316f *)(&dir), 0);
             }
         }
@@ -17994,8 +18163,8 @@ int daPly_c::st_fly_main() {
     {
         s32 v = m_prev_vert_speed;
         s32 r1 = (v / 0x1000) * 3;
-        if (r1 >= 0x100) {
-            r1 = 0x100;
+        if (r1 >= FLY_LOOP_PITCH_MAX) {
+            r1 = FLY_LOOP_PITCH_MAX;
         }
         m_looping_sound_handle = sound_keep_looping_at_with_pitch(m_looping_sound_handle, 0, NCS_SE_PL_FLY_LV, 3, r1, &m_cam_space_pos, 0);
     }
@@ -18013,12 +18182,12 @@ int daPly_c::st_fly_init() {
     m_prev_angle.y = m_angle.y;
     release_held_actor();
     if (m_state_step == 0) {
-        m_speed.y = 0x5d000;
-        this->set_anim(PLAYER_ANIM_JUMP_TO_FLY, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-        m_terminal_velocity = -0x4000;
+        m_speed.y = FX32_CONST(93);
+        this->set_anim(PLAYER_ANIM_JUMP_TO_FLY, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+        m_terminal_velocity = -FX32_CONST(4);
     } else {
         m_vert_accel = 0;
-        this->set_anim(PLAYER_ANIM_FLY_POSE, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_FLY_POSE, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
     g_camera->set_fly_state(m_player_no);
     return 1;
@@ -18034,7 +18203,7 @@ void daPly_c::end_wings() {
         if (is_castle_fall_cutscene_running())
             return;
     }
-    end_powerup_music(0x33);
+    end_powerup_music(NCS_BGM_MUTEKI);
 }
 
 void daPly_c::init_wing_feathers(bool b_) {
@@ -18048,9 +18217,9 @@ void daPly_c::init_wing_feathers(bool b_) {
     m_powerup_timer = 1800;
     {
         if (!IsVsMode())
-            start_powerup_music(0x33);
+            start_powerup_music(NCS_BGM_MUTEKI);
         else
-            start_powerup_music(0x4e);
+            start_powerup_music(NCS_BGM_VSMUTEKI);
     }
     if (b == 0) return;
     start_event(1);
@@ -18061,7 +18230,7 @@ int daPly_c::is_flying() {
 }
 
 void daPly_c::spawn_landing_run_dust() {
-    if (g_controller_inputs[g_active_player_slot].mag < 0x600)
+    if (g_controller_inputs[g_active_player_slot].mag < FX32_CONST(0.375))
         return;
     spawn_ground_dust();
 }
@@ -18072,18 +18241,18 @@ int daPly_c::st_land_main() {
     extern s16 g_controller_inputs_mag[];
     if (should_begin_sliding()) {
         begin_sliding(3);
-        update_sliding(0x4000);
+        update_sliding(FX32_CONST(4));
         return 1;
     }
 
     spawn_landing_run_dust();
     u16 state_flags = m_state_flags;
 
-    if ((u16)(state_flags & 0x40) == 0) {
-        if ((g_controller_inputs[g_active_player_slot].pressed & 2) || (u16)(state_flags & 0x100) != 0) {
-            m_state_flags &= ~0x100;
+    if ((u16)(state_flags & PLAYER_SF_TALK_PENDING) == 0) {
+        if ((g_controller_inputs[g_active_player_slot].pressed & 2) || (u16)(state_flags & PLAYER_SF_JUMP_BUFFERED) != 0) {
+            m_state_flags &= ~PLAYER_SF_JUMP_BUFFERED;
             if (was_state(&st_long_jump) != 0 &&
-                (g_controller_inputs[g_active_player_slot].held & 0x400) && m_horz_speed >= 0) {
+                (g_controller_inputs[g_active_player_slot].held & PLAYER_INPUT_CROUCH) && m_horz_speed >= 0) {
                 this->change_state(st_long_jump);
                 return 1;
             }
@@ -18103,10 +18272,10 @@ int daPly_c::st_land_main() {
             return begin_attack();
         }
     } else {
-        m_state_flags &= ~0x100;
+        m_state_flags &= ~PLAYER_SF_JUMP_BUFFERED;
     }
 
-    approach_linear(m_horz_speed, scale_by_stick_mag(scale_by_char_factor(0x20000), 0), 0x4000);
+    approach_linear(m_horz_speed, scale_by_stick_mag(scale_by_char_factor(FX32_CONST(32)), 0), FX32_CONST(4));
 
     if (was_state(&st_back_flip) != 0) {
         m_horz_speed = 0;
@@ -18115,14 +18284,14 @@ int daPly_c::st_land_main() {
     if (m_state_timer == 0) {
         if ((g_controller_inputs[g_active_player_slot].mag != 0) || (this->finished_anim() != 0)) {
             if (this->is_anim(PLAYER_ANIM_BROAD_JUMP_END) != 0) {
-                this->set_anim(PLAYER_ANIM_SQUAT_END, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_SQUAT_END, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             } else {
                 if (this->is_anim(PLAYER_ANIM_TJMP2) != 0) {
-                    m_angle.y = (s16)(m_angle.y + 0x8000);
+                    m_angle.y = (s16)(m_angle.y + DEG(180));
                 }
                 if ((g_controller_inputs[g_active_player_slot].mag != 0) &&
-                    angle_delta(m_angle.y, m_prev_angle.y) >= 0x4000) {
-                    if (angle_delta(m_desired_angle_y, m_angle.y) >= 0x4000) {
+                    angle_delta(m_angle.y, m_prev_angle.y) >= DEG(90)) {
+                    if (angle_delta(m_desired_angle_y, m_angle.y) >= DEG(90)) {
                         m_angle.y = m_prev_angle.y;
                     } else {
                         m_horz_speed = 0 - m_horz_speed;
@@ -18131,8 +18300,8 @@ int daPly_c::st_land_main() {
                 m_prev_angle.y = m_angle.y;
                 this->change_state(st_walk);
                 if (this->is_state(st_walk) != 0 && m_state_step != 0 &&
-                    m_horz_speed >= scale_by_char_factor(0x1c000)) {
-                    m_spine_rot[2] = 0x4000;
+                    m_horz_speed >= scale_by_char_factor(FX32_CONST(28))) {
+                    m_spine_rot[2] = DEG(90);
                 }
                 return 1;
             }
@@ -18156,8 +18325,8 @@ int daPly_c::st_land_init() {
         int v = m_surface_type;
         if (v >= 6 && v <= 9) {
             int s = m_sink_depth;
-            if (s < 0x1e000) {
-                m_sink_depth = 0x1e000;
+            if (s < FX32_CONST(30)) {
+                m_sink_depth = FX32_CONST(30);
             }
         }
     }
@@ -18166,24 +18335,24 @@ int daPly_c::st_land_init() {
     if (r4 == &st_jump) {
         r1 = get_landing_anim();
     } else if (r4 == &st_fall) {
-        r1 = 0x55;
+        r1 = PLAYER_ANIM_LAEND;
     } else if (r4 == &st_side_flip) {
-        r1 = 0x4e;
+        r1 = PLAYER_ANIM_TJMP2;
     } else if (r4 == &st_back_flip) {
         m_prev_angle.y = m_angle.y;
         m_horz_speed = 0;
-        r1 = 0x2b;
+        r1 = PLAYER_ANIM_BACK_JUMP_END;
     } else if (r4 == &st_headstand_jump || r4 == &st_small_launch_up) {
-        r1 = 0x51;
+        r1 = PLAYER_ANIM_2JMPED;
     } else if (r4 == &st_long_jump) {
-        r1 = 0x1b;
+        r1 = PLAYER_ANIM_BROAD_JUMP_END;
     } else if (r4 == &st_spin) {
-        r1 = 0x60;
+        r1 = PLAYER_ANIM_SPIN_JUMP_END;
     } else {
-        r1 = 0x52;
+        r1 = PLAYER_ANIM_JMPED;
     }
 
-    this->set_anim(r1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(r1, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
 
     int idx = g_active_player_slot;
     short sval = g_controller_inputs[idx].mag;
@@ -18207,7 +18376,7 @@ int daPly_c::get_landing_anim() {
     if (is_anim(PLAYER_ANIM_LAND) == 0)
         m_jump_combo_timer = 8;
     if (m_is_mega != 0)
-        return 0x9b;
+        return PLAYER_ANIM_SU_JUMP_END;
     return s_jump_combo_land_anims[m_jump_combo_stage];
 }
 
@@ -18227,8 +18396,8 @@ int daPly_c::st_small_launch_up_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-    m_speed.y = 0x2a000;
+    this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+    m_speed.y = FX32_CONST(42);
     m_horz_speed = 0;
     m_angle.x = m_prev_angle.x;
     m_angle.y = m_prev_angle.y;
@@ -18238,7 +18407,7 @@ int daPly_c::st_small_launch_up_init() {
 
 int daPly_c::st_slope_jump_main() {
     extern unsigned short g_controller_inputs_pressed[];
-    approach_linear(m_horz_speed, 0, 0x800);
+    approach_linear(m_horz_speed, 0, FX32_CONST(0.5));
     if (m_is_airborne == 0) {
         this->change_state(st_walk);
     }
@@ -18265,11 +18434,11 @@ int daPly_c::st_slope_jump_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-    m_speed.y = 0x2a000;
+    this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+    m_speed.y = FX32_CONST(42);
     apply_quicksand_to_jump();
     if (m_horz_speed > 0) {
-        m_horz_speed = FX_MUL(m_horz_speed, 0xc00);
+        m_horz_speed = FX_MUL(m_horz_speed, FX32_CONST(0.75));
     }
     play_jump_sound(0);
     return 1;
@@ -18285,19 +18454,19 @@ int daPly_c::try_enter_crazed_crate_state(dActor_c *held) {
 }
 
 int daPly_c::st_crazed_crate_cleanup() {
-    md_cc_ac_pos_c.flags &= ~0x20;
+    md_cc_ac_pos_c.flags &= ~DCC_GROUND_POUND;
     m_jump_combo_stage = 0;
     return 1;
 }
 
 int daPly_c::st_crazed_crate_main() {
-    update_air_movement(0x1000, 0x1800);
+    update_air_movement(FX32_CONST(1), FX32_CONST(1.5));
 
     if (m_clsn_flags & 2) {
         int atan = CoreLib::atan2(m_wall_normal.x, this->m_wall_normal.z);
         int diff = angle_delta(atan, this->m_angle.y);
-        if (diff >= 0x6000) {
-            m_angle.y = (s16)(2 * atan - m_angle.y) + 0x8000;
+        if (diff >= DEG(135)) {
+            m_angle.y = (s16)(2 * atan - m_angle.y) + DEG(180);
             m_prev_angle.y = m_angle.y;
             m_pos.x += FX_MUL(m_horz_speed, FX_CosIdx((u16)m_prev_angle.y >> 4));
             m_pos.z += FX_MUL(m_horz_speed, FX_SinIdx((u16)m_prev_angle.y >> 4));
@@ -18319,20 +18488,20 @@ int daPly_c::st_crazed_crate_main() {
                 pos.x = m_pos.x;
                 pos.y = m_pos.y;
                 pos.z = m_pos.z;
-                this->spawn_coins(pos, 5, 0xf000, 0);
+                this->spawn_coins(pos, 5, FX32_CONST(15), 0);
                 clear_mouth_object();
             } else {
                 release_held_actor();
             }
             this->change_state(st_stomach_slide);
-            this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         }
     }
 
     int v98 = m_horz_speed;
     int va8 = m_speed.y;
     int atan2 = CoreLib::atan2(v98 >> 8, va8 >> 8);
-    m_angle.x = (s16)(atan2 - 0x4000);
+    m_angle.x = (s16)(atan2 - DEG(90));
 
     return 1;
 }
@@ -18343,9 +18512,9 @@ void daPly_c::bounce_on_crazed_crate(int a) {
     if (a != 0)
         landing_dust(true);
     if (a != 2)
-        play_bank3_sound_at(0x6c, &m_cam_space_pos);
+        play_bank3_sound_at(NCS_SE_SCT_BOXJUMP_S, &m_cam_space_pos);
     else
-        play_bank3_sound_at(0x6d, &m_cam_space_pos);
+        play_bank3_sound_at(NCS_SE_SCT_BOXJUMP_L, &m_cam_space_pos);
 }
 
 int daPly_c::st_crazed_crate_init() {
@@ -18355,10 +18524,10 @@ int daPly_c::st_crazed_crate_init() {
   m_jump_combo_stage = 0;
   m_is_airborne = 1;
   m_land_sound_played = 0;
-  this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+  this->set_anim(PLAYER_ANIM_SLPBK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
   bounce_on_crazed_crate(m_jump_combo_stage);
   m_prev_angle.y = m_angle.y;
-  md_cc_ac_pos_c.flags |= 0x20;
+  md_cc_ac_pos_c.flags |= DCC_GROUND_POUND;
   return 1;
 }
 
@@ -18379,7 +18548,7 @@ int daPly_c::is_spinning() {
 }
 
 int daPly_c::st_spin_cleanup() {
-    md_cc_ac_pos_c.flags &= ~0x20;
+    md_cc_ac_pos_c.flags &= ~DCC_GROUND_POUND;
     return 1;
 }
 
@@ -18390,17 +18559,17 @@ int daPly_c::st_spin_cleanup() {
 
 int daPly_c::st_spin_main() {
     extern u16 g_controller_inputs_held[];
-    update_air_movement(0x1000, 0x1000);
+    update_air_movement(FX32_CONST(1), FX32_CONST(1));
     if (m_is_airborne == 0) {
         m_angle.y = m_prev_angle.y;
         this->change_state(st_land);
     }
     if (g_controller_inputs[g_active_player_slot].held & 2) {
-        m_terminal_velocity = -0x9000;
-        m_angle.y += 0x2000;
+        m_terminal_velocity = -FX32_CONST(9);
+        m_angle.y += DEG(45);
     } else {
-        m_terminal_velocity = -0xc000;
-        m_angle.y += 0x1800;
+        m_terminal_velocity = -FX32_CONST(12);
+        m_angle.y += DEG(33.75);
     }
     advance_anims();
     return 1;
@@ -18414,23 +18583,23 @@ int daPly_c::st_spin_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_SPIN_JUMP, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-    m_terminal_velocity = -0x10000;
+    this->set_anim(PLAYER_ANIM_SPIN_JUMP, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+    m_terminal_velocity = -FX32_CONST(16);
     if (m_state_phase) {
-        m_speed.y = 0x50000;
+        m_speed.y = FX32_CONST(80);
         play_jump_sound(2);
     }
     u32 *p = &md_cc_ac_pos_c.flags;
     int old = *p;
     dCamera_c **cam = &g_camera;
-    *p = old | 0x20;
+    *p = old | DCC_GROUND_POUND;
     unsigned char pid = m_player_no;
     (*cam)->set_spin_state(pid);
     return 1;
 }
 
 int daPly_c::st_long_jump_main() {
-    update_air_movement(0x1800, 0x800);
+    update_air_movement(FX32_CONST(1.5), FX32_CONST(0.5));
     if (m_is_airborne == 0) {
         this->change_state(st_land);
     }
@@ -18460,13 +18629,13 @@ int daPly_c::st_long_jump_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_BROAD_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-    m_speed.y = 0x1e000;
+    this->set_anim(PLAYER_ANIM_BROAD_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+    m_speed.y = FX32_CONST(30);
     apply_quicksand_to_jump();
-    m_vert_accel = -0x2000;
-    m_horz_speed = FX_MUL(m_horz_speed, 0x1800);
-    if (m_horz_speed >= 0x3c000) {
-        m_horz_speed = 0x3c000;
+    m_vert_accel = -FX32_CONST(2);
+    m_horz_speed = FX_MUL(m_horz_speed, FX32_CONST(1.5));
+    if (m_horz_speed >= FX32_CONST(60)) {
+        m_horz_speed = FX32_CONST(60);
     }
     if (m_is_metal == 0) {
         Audio::play_bank0((u32)m_ground_sound_type + NCS_SE_PT_JUMP_NOCODE, m_cam_space_pos);
@@ -18484,11 +18653,11 @@ int daPly_c::st_side_flip_main() {
 
     if (is_state(st_water_jump)) {
         if (m_speed.y < 0) {
-            m_horz_speed = 0x12000;
+            m_horz_speed = FX32_CONST(18);
         }
-        update_air_movement(0, 0x800);
+        update_air_movement(0, FX32_CONST(0.5));
     } else {
-        update_air_movement(0x1800, 0x800);
+        update_air_movement(FX32_CONST(1.5), FX32_CONST(0.5));
     }
 
     if (m_is_airborne == 0) {
@@ -18496,7 +18665,7 @@ int daPly_c::st_side_flip_main() {
     } else {
         if (!is_state(st_slide_kick_recover)) {
             u16 r0v = g_controller_inputs[g_active_player_slot].pressed;
-            if (r0v & 0x400) {
+            if (r0v & PLAYER_INPUT_CROUCH) {
                 if (is_state(st_back_flip)) {
                     m_prev_angle.y = m_angle.y;
                 }
@@ -18506,17 +18675,17 @@ int daPly_c::st_side_flip_main() {
             }
         } else {
             if (this->finished_anim()) {
-                this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+                this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
             }
         }
 
-        m_vert_accel = -0x4000;
+        m_vert_accel = -FX32_CONST(4);
 
         if (m_speed.y >= 0) {
             u16 r1v = g_controller_inputs[g_active_player_slot].held;
             if ((r1v & 2) != 0 || is_state(st_side_flip) || is_state(st_slide_kick_recover) ||
                 is_state(st_back_flip)) {
-                m_vert_accel = -0x3400;
+                m_vert_accel = -FX32_CONST(3.25);
             }
         } else {
             if (param1 == PLAYER_CHAR_LUIGI && is_state(st_back_flip)) {
@@ -18527,7 +18696,7 @@ int daPly_c::st_side_flip_main() {
         }
 
         if (is_state(st_side_flip)) {
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
             u32 w = anim.curr_frame;
             if ((u16)(w >> 12) == 0x10) {
                 Audio::play_bank0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
@@ -18546,9 +18715,9 @@ int daPly_c::st_water_jump_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-    m_speed.y = 0x2a000;
-    m_horz_speed = 0x12000;
+    this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+    m_speed.y = FX32_CONST(42);
+    m_horz_speed = FX32_CONST(18);
     Audio::play_bank0(NCS_SE_PT_JUMP_FROM_WATER, m_cam_space_pos);
     play_jump_sound(0);
     return 1;
@@ -18561,9 +18730,9 @@ int daPly_c::st_headstand_jump_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_HANDSTAND_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-    m_speed.y = 0x3e000;
-    m_horz_speed = 0x18000;
+    this->set_anim(PLAYER_ANIM_HANDSTAND_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+    m_speed.y = FX32_CONST(62);
+    m_horz_speed = FX32_CONST(24);
     Audio::play_char_voice(m_character, NCS_SE_VO_JUMP_T0, m_cam_space_pos);
     return 1;
 }
@@ -18572,11 +18741,11 @@ int daPly_c::st_wall_jump_main() {
     extern unsigned short g_controller_inputs_pressed[];
     extern void (daPly_c::*s_character_air_handlers[])();
     ((TerrainContactEvent *)&m_mesh_clsn)->notify_ceiling_hit_from_underneath(this);
-    update_air_movement(0x1800, 0x800);
+    update_air_movement(FX32_CONST(1.5), FX32_CONST(0.5));
     if (m_is_airborne == 0) {
         this->change_state(st_land);
     } else {
-        if (g_controller_inputs[g_active_player_slot].pressed & 0x400) {
+        if (g_controller_inputs[g_active_player_slot].pressed & PLAYER_INPUT_CROUCH) {
             if (this->is_state(st_back_flip)) {
                 m_prev_angle.y = m_angle.y;
             }
@@ -18618,14 +18787,14 @@ int daPly_c::st_wall_jump_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_WJMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_WJMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     if (param1 == PLAYER_CHAR_WARIO) {
-        m_speed.y = 0x2aa00;
+        m_speed.y = FX32_CONST(42.625);
     } else {
-        set_vert_speed_by_char_factor(0x3e000);
+        set_vert_speed_by_char_factor(FX32_CONST(62));
     }
-    m_horz_speed = 0x18000;
-    m_angle.y = m_angle.y + 0x8000;
+    m_horz_speed = FX32_CONST(24);
+    m_angle.y = m_angle.y + DEG(180);
     m_prev_angle.y = m_angle.y;
     m_state_work = 1;
     m_state_step = 0;
@@ -18646,13 +18815,13 @@ int daPly_c::st_back_flip_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    this->set_anim(PLAYER_ANIM_BACK_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
-    m_speed.y = 0x3e000;
+    this->set_anim(PLAYER_ANIM_BACK_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
+    m_speed.y = FX32_CONST(62);
     if (param1 == PLAYER_CHAR_LUIGI)
-        m_speed.y = 0x4c000;
+        m_speed.y = FX32_CONST(76);
     apply_quicksand_to_jump();
-    m_horz_speed = 0x10000;
-    m_prev_angle.y = m_angle.y + 0x8000;
+    m_horz_speed = FX32_CONST(16);
+    m_prev_angle.y = m_angle.y + DEG(180);
     play_jump_sound(0);
     return 1;
 }
@@ -18665,8 +18834,8 @@ int daPly_c::st_slide_kick_recover_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    m_speed.y = 0x20000;
-    this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    m_speed.y = FX32_CONST(32);
+    this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     play_jump_sound(0);
     Audio::play_bank0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
     return 1;
@@ -18685,26 +18854,26 @@ int daPly_c::st_side_flip_init() {
     m_jump_combo_stage = 0;
     m_is_airborne = 1;
     m_land_sound_played = 0;
-    m_horz_speed = 0x8000;
-    m_speed.y = 0x3e000;
+    m_horz_speed = FX32_CONST(8);
+    m_speed.y = FX32_CONST(62);
     apply_quicksand_to_jump();
-    this->set_anim(PLAYER_ANIM_TJMP1, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+    this->set_anim(PLAYER_ANIM_TJMP1, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_prev_angle.y = m_desired_angle_y;
-    m_angle.y = m_desired_angle_y + 0x8000;
+    m_angle.y = m_desired_angle_y + DEG(180);
     play_jump_sound(0);
     return 1;
 }
 
 int daPly_c::st_fall_main() {
-    update_air_movement(0x1800, 0x800);
+    update_air_movement(FX32_CONST(1.5), FX32_CONST(0.5));
     if (m_is_airborne == 0) {
         this->change_state(st_land);
     } else if (check_air_cancels()) {
         return 1;
     }
     advance_anims();
-    if (m_horz_speed >= scale_by_char_factor(0x28000))
-        m_horz_speed = scale_by_char_factor(0x28000);
+    if (m_horz_speed >= scale_by_char_factor(FX32_CONST(40)))
+        m_horz_speed = scale_by_char_factor(FX32_CONST(40));
     return 1;
 }
 
@@ -18716,10 +18885,10 @@ int daPly_c::st_fall_init() {
     m_is_airborne = 1;
     m_land_sound_played = 0;
     if (this->is_anim(PLAYER_ANIM_SLIP)) {
-        this->set_anim(PLAYER_ANIM_SLPLA, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_SLPLA, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_state_step = 1;
     } else {
-        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         m_state_step = 0;
     }
     m_peak_y = m_pos.y;
@@ -18733,7 +18902,7 @@ int daPly_c::st_fall_init() {
  * speed.y passes 0x11000 or the button is released. */
 void daPly_c::update_yoshi_flutter() {
     extern unsigned char g_controller_inputs_held[];
-    if ((m_clsn_flags) & 0xc) {
+    if ((m_clsn_flags) & (PLAYER_CLSN_CEILING | PLAYER_CLSN_HEAD_BONK)) {
         change_state(st_fall);
         return;
     }
@@ -18741,38 +18910,38 @@ void daPly_c::update_yoshi_flutter() {
     if ((m_state_step) != 0) {
         if ((g_controller_inputs[g_active_player_slot].held) & 2) {
             if ((m_clsn_flags) & 4) {
-                m_speed.y = -0x20000;
+                m_speed.y = -FX32_CONST(32);
             }
             m_looping_sound_handle =
-                play_char_voice_long(m_looping_sound_handle, m_character, 0x18, &m_cam_space_pos, 0);
-            m_horz_speed = FX_MUL(m_horz_speed, 0xf00);
+                play_char_voice_long(m_looping_sound_handle, m_character, NCS_SE_VO_STRADDLE, &m_cam_space_pos, 0);
+            m_horz_speed = FX_MUL(m_horz_speed, FX32_CONST(0.9375));
             if ((m_speed.y) < 0) {
                 int *p = (&m_speed.y);
-                *p = *p + 0xc00;
+                *p = *p + FX32_CONST(0.75);
             } else {
                 int *p = (&m_speed.y);
-                *p = *p + 0x1000;
+                *p = *p + FX32_CONST(1);
             }
-            if ((m_speed.y) < 0x11000) {
+            if ((m_speed.y) < FX32_CONST(17)) {
                 return;
             }
         }
         m_state_step = 0;
         m_state_work = 0;
-        set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         return;
     }
 
-    m_vert_accel = scale_gravity_by_char_factor(-0x4000);
+    m_vert_accel = scale_gravity_by_char_factor(-FX32_CONST(4.0));
     if ((m_speed.y) >= 0) {
-        m_vert_accel = -0x8000;
+        m_vert_accel = -FX32_CONST(8);
         if ((g_controller_inputs[g_active_player_slot].held) & 2) {
-            m_vert_accel = scale_gravity_by_char_factor(-0x3000);
+            m_vert_accel = scale_gravity_by_char_factor(-FX32_CONST(3.0));
         }
         return;
     }
 
-    if ((m_speed.y) >= -0x8000) {
+    if ((m_speed.y) >= -FX32_CONST(8)) {
         return;
     }
 
@@ -18780,9 +18949,9 @@ void daPly_c::update_yoshi_flutter() {
         if ((m_state_work) == 1) {
             m_state_step = 1;
             m_vert_accel = 0;
-            set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
-            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
-            anim.speed = 0x4000;
+            set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
+            dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+            anim.speed = FX32_CONST(4);
         }
     }
 }
@@ -18792,32 +18961,32 @@ extern "C" {
 /* Luigi's air handler: holding B while falling plays the scuttle and cuts gravity. */
 void player_update_luigi_scuttle(daPly_c *player) {
     extern unsigned char g_controller_inputs_held[];
-    player->m_vert_accel = -0x4000;
-    player->m_terminal_velocity = -0x4b000;
+    player->m_vert_accel = -FX32_CONST(4);
+    player->m_terminal_velocity = -FX32_CONST(75);
     if ((player->m_speed.y) >= 0) {
-        player->m_vert_accel = -0x8000;
+        player->m_vert_accel = -FX32_CONST(8);
         if ((g_controller_inputs[g_active_player_slot].held) & 2) {
-            player->m_vert_accel = -0x3400;
+            player->m_vert_accel = -FX32_CONST(3.25);
         }
     }
     if ((player->m_speed.y) >= 0) {
         return;
     }
     if ((g_controller_inputs[g_active_player_slot].held) & 2) {
-        player->set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        player->set_anim(PLAYER_ANIM_RUN, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         dExtFrameCtrl_c &anim =
-            *player->m_models.m_body_models[player->get_body_model_id(player->param1 & 0xff, 0)];
-        anim.speed = 0x4000;
+            *player->m_models.m_body_models[player->get_body_model_id(player->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+        anim.speed = FX32_CONST(4);
         player->m_looping_sound_handle = play_char_voice_long(player->m_looping_sound_handle, player->m_character,
-                                                    0x18, &player->m_cam_space_pos, 0);
+                                                    NCS_SE_VO_STRADDLE, &player->m_cam_space_pos, 0);
         if ((player->m_has_wings) != 0) {
-            player->m_vert_accel = player->scale_gravity_by_char_factor(-0x4000) >> 1;
-            player->m_terminal_velocity = -0x25800;
+            player->m_vert_accel = player->scale_gravity_by_char_factor(-FX32_CONST(4.0)) >> 1;
+            player->m_terminal_velocity = -FX32_CONST(37.5);
         } else {
-            player->m_vert_accel = player->scale_gravity_by_char_factor(-0x4000);
+            player->m_vert_accel = player->scale_gravity_by_char_factor(-FX32_CONST(4.0));
         }
     } else if (player->is_anim(PLAYER_ANIM_RUN) != 0) {
-        player->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        player->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
 }
 }
@@ -18827,23 +18996,23 @@ extern "C" {
 /* Mario's and Wario's air handler: hold-jump gravity and the wing glide. */
 void player_update_jump_gravity(daPly_c *player) {
     extern unsigned char g_controller_inputs_held[];
-    player->m_vert_accel = player->scale_gravity_by_char_factor(-0x4000);
-    player->m_terminal_velocity = -0x4b000;
+    player->m_vert_accel = player->scale_gravity_by_char_factor(-FX32_CONST(4.0));
+    player->m_terminal_velocity = -FX32_CONST(75);
     if (player->m_speed.y >= 0) {
-        player->m_vert_accel = -0x8000;
+        player->m_vert_accel = -FX32_CONST(8);
         if (g_controller_inputs[g_active_player_slot].held & 2)
-            player->m_vert_accel = -0x3400;
+            player->m_vert_accel = -FX32_CONST(3.25);
     }
     if (player->m_speed.y >= 0)
         return;
     if (player->m_jump_combo_stage == 1)
-        player->set_anim(PLAYER_ANIM_2JMP2, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+        player->set_anim(PLAYER_ANIM_2JMP2, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     if ((g_controller_inputs[g_active_player_slot].held & 2) == 0)
         return;
     if (player->m_has_wings == 0)
         return;
-    player->m_vert_accel = -0x2000;
-    player->m_terminal_velocity = -0x25800;
+    player->m_vert_accel = -FX32_CONST(2);
+    player->m_terminal_velocity = -FX32_CONST(37.5);
 }
 }
 
@@ -18851,11 +19020,11 @@ int daPly_c::st_jump_main() {
     extern u16 g_controller_inputs_pressed[];
     extern void (daPly_c::*s_character_air_handlers[])();
     ((TerrainContactEvent *)&m_mesh_clsn)->notify_ceiling_hit_from_underneath(this);
-    update_air_movement(0xd00, 0x800);
+    update_air_movement(FX32_CONST(0.8125), FX32_CONST(0.5));
 
     if (m_is_airborne == 0) {
         if (m_state_timer != 0) {
-            m_state_flags |= 0x100;
+            m_state_flags |= PLAYER_SF_JUMP_BUFFERED;
         }
         this->change_state(st_land);
     } else {
@@ -18872,14 +19041,14 @@ int daPly_c::st_jump_main() {
             return 1;
 
         if (m_jump_combo_stage == 2) {
-            m_vert_accel = -0x4000;
-            m_terminal_velocity = -0x4b000;
+            m_vert_accel = -FX32_CONST(4);
+            m_terminal_velocity = -FX32_CONST(75);
             if (m_speed.y >= 0) {
-                m_vert_accel = -0x3400;
+                m_vert_accel = -FX32_CONST(3.25);
             }
 
             {
-                dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+                dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
                 u32 w = anim.curr_frame;
                 u16 t = (u16)(w >> 12);
                 if (t == 4 || t == 0x18 || t == 0x2c) {
@@ -18926,14 +19095,14 @@ int daPly_c::st_jump_init() {
         m_jump_combo_stage = (m_jump_combo_stage + 1) % 3;
     }
 
-    if (m_sink_depth > 0x1000 || is_holding_object(this))
+    if (m_sink_depth > FX32_CONST(1) || is_holding_object(this))
         m_jump_combo_stage = 0;
 
     if (m_is_mega != 0)
         m_jump_combo_stage = 0;
 
     if (m_jump_combo_stage == 2 && m_has_wings == 0) {
-        if (m_horz_speed <= scale_by_char_factor(0x14000))
+        if (m_horz_speed <= scale_by_char_factor(FX32_CONST(20)))
             m_jump_combo_stage = 0;
     }
 
@@ -18945,18 +19114,18 @@ int daPly_c::st_jump_init() {
     } else {
         int v = s_jump_combo_speeds[m_jump_combo_stage] + (m_horz_speed >> 2);
         if (m_is_mega != 0) {
-            set_vert_speed_by_char_factor(FX_MUL(v, 0x1400));
+            set_vert_speed_by_char_factor(FX_MUL(v, FX32_CONST(1.25)));
         } else {
             set_vert_speed_by_char_factor(v);
         }
         apply_quicksand_to_jump();
         if (m_is_mega == 0) {
-            this->set_anim(s_jump_combo_anims[m_jump_combo_stage], PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(s_jump_combo_anims[m_jump_combo_stage], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         } else {
-            this->set_anim(PLAYER_ANIM_SU_JUMP, PLAYER_ANIM_FLAG_ONCE, 0x1000, 0);
+            this->set_anim(PLAYER_ANIM_SU_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         }
-        if (m_horz_speed > scale_by_char_factor(0x64000)) {
-            m_horz_speed = scale_by_char_factor(0x64000);
+        if (m_horz_speed > scale_by_char_factor(FX32_CONST(100))) {
+            m_horz_speed = scale_by_char_factor(FX32_CONST(100));
         }
     }
 
@@ -18973,12 +19142,12 @@ int daPly_c::st_jump_init() {
 
     m_horz_speed = FX_MUL(m_horz_speed, 0xccc);
 
-    if (angle_delta(m_prev_angle.y, m_angle.y) >= 0x4000) {
+    if (angle_delta(m_prev_angle.y, m_angle.y) >= DEG(90)) {
         m_horz_speed >>= 2;
     }
 
     if (is_wall_ahead(0x64, 0x32) != 0) {
-        m_state_flags |= 0x200;
+        m_state_flags |= PLAYER_SF_NO_WALL_SLIDE;
         m_horz_speed = 0;
     }
     return 1;
@@ -18999,7 +19168,7 @@ inline int inline_fn(int *state) {
 void daPly_c::play_jump_sound(int jump_stage) {
     extern CourseRandom s_player_rng;
     if ((m_is_metal) == 0) {
-        Audio::play_bank0((m_ground_sound_type) + 0x30, m_cam_space_pos);
+        Audio::play_bank0((m_ground_sound_type) + NCS_SE_PT_JUMP_NOCODE, m_cam_space_pos);
     } else {
         Audio::play_bank0(NCS_SE_PT_METAL_JUMP, m_cam_space_pos);
     }
@@ -19016,9 +19185,9 @@ int daPly_c::check_air_cancels() {
         return 1;
 
     buttons = g_controller_inputs[g_active_player_slot].pressed;
-    if (buttons & 0x400) {
+    if (buttons & PLAYER_INPUT_CROUCH) {
         if (is_state(st_side_flip)) {
-            m_angle.y = m_angle.y + 0x8000;
+            m_angle.y = m_angle.y + DEG(180);
         }
         if (has_swallowable_mouth_obj()) {
             change_state(st_swallow);
@@ -19031,7 +19200,7 @@ int daPly_c::check_air_cancels() {
     if (buttons & 1) {
         held = m_held_obj;
         if (is_holding_object(this)) {
-            if (!is_flag_set(held, 0x200)) {
+            if (!is_flag_set(held, ACTOR_FLAG_NOT_THROWABLE)) {
                 change_state(st_throw);
             }
             return 1;
@@ -19047,7 +19216,7 @@ int daPly_c::check_air_cancels() {
                 return 0;
 
             if (is_state(st_side_flip)) {
-                m_angle.y = m_angle.y + 0x8000;
+                m_angle.y = m_angle.y + DEG(180);
             }
             m_prev_angle.y = m_angle.y;
 
@@ -19079,32 +19248,32 @@ void daPly_c::update_air_movement(int accel, int decel) {
     if (g_controller_inputs[g_active_player_slot].mag != 0) {
         if (m_clsn_flags & 2) {
             int t = CoreLib::atan2(m_wall_normal.x, m_wall_normal.z);
-            if (angle_delta((s16)(t + 0x8000), m_prev_angle.y) < 0x2000) {
-                if (m_horz_speed >= 0x3000)
-                    m_horz_speed = 0x3000;
+            if (angle_delta((s16)(t + DEG(180)), m_prev_angle.y) < DEG(45)) {
+                if (m_horz_speed >= FX32_CONST(3))
+                    m_horz_speed = FX32_CONST(3);
             }
         }
         if (is_state(st_long_jump)) {
-            target_speed = scale_by_char_factor(0x3c000);
+            target_speed = scale_by_char_factor(FX32_CONST(60));
             s16 yaw_diff = angle_delta(m_desired_angle_y, m_angle.y);
-            yaw_diff = yaw_diff + 0x4000;
+            yaw_diff = yaw_diff + DEG(90);
             s16 cosine = FX_SinCosTable_[((u16)yaw_diff >> 4) * 2];
             target_speed = FX_MUL(target_speed, cosine);
             if (target_speed < 0)
                 target_speed = -target_speed;
-            if (target_speed < 0xa000)
-                target_speed = 0xa000;
+            if (target_speed < FX32_CONST(10))
+                target_speed = FX32_CONST(10);
         } else {
-            target_speed = scale_by_stick_mag(scale_by_char_factor(0x21000), scale_by_char_factor(0xa000));
+            target_speed = scale_by_stick_mag(scale_by_char_factor(FX32_CONST(33)), scale_by_char_factor(FX32_CONST(10)));
         }
 
         s16 target_yaw = m_desired_angle_y;
         if (m_horz_speed != 0) {
-            if (angle_delta(m_prev_angle.y, target_yaw) > 0x6000) {
-                target_yaw = target_yaw + 0x8000;
+            if (angle_delta(m_prev_angle.y, target_yaw) > DEG(135)) {
+                target_yaw = target_yaw + DEG(180);
                 target_speed = -target_speed;
             }
-            approach_angle(&m_prev_angle.y, target_yaw, 0x10, 0x100, 0);
+            approach_angle(&m_prev_angle.y, target_yaw, 0x10, DEG(1.40625), 0);
         } else {
             m_prev_angle.y = target_yaw;
         }
@@ -19115,28 +19284,28 @@ void daPly_c::update_air_movement(int accel, int decel) {
 
     approach_linear(m_horz_speed, target_speed, accel);
 
-    if (angle_delta(m_prev_angle.y, m_angle.y) < 0x4000)
+    if (angle_delta(m_prev_angle.y, m_angle.y) < DEG(90))
         return;
 
-    if (m_horz_speed >= 0x10000)
-        m_horz_speed -= 0x2000;
+    if (m_horz_speed >= FX32_CONST(16))
+        m_horz_speed -= FX32_CONST(2);
 }
 
 void daPly_c::apply_quicksand_to_jump() {
-    if (m_sink_depth <= 0x1000)
+    if (m_sink_depth <= FX32_CONST(1))
         return;
     if (m_quicksand_jump_timer == 0) {
-        m_speed.y = FX_MUL(m_speed.y, 0x900);
+        m_speed.y = FX_MUL(m_speed.y, FX32_CONST(0.5625));
         m_horz_speed >>= 1;
         m_jumped_from_quicksand = 1;
     } else {
-        if (m_sink_depth < 0xb000)
-            m_sink_depth = 0xb000;
+        if (m_sink_depth < FX32_CONST(11))
+            m_sink_depth = FX32_CONST(11);
     }
 }
 
 int daPly_c::try_quicksand_jump() {
-    if (m_sink_depth < 0xb000)
+    if (m_sink_depth < FX32_CONST(11))
         return 0;
     change_state(st_jump_quicksand);
     return 1;
@@ -19158,17 +19327,17 @@ int daPly_c::try_steep_jump() {
     switch (get_floor_class()) {
     case 4:
     case 5:
-        thr = 0xf74;
+        thr = SLIDE_FLAT_NORMAL_Y_VERY_SLIPPERY;
         break;
     case 3:
-        thr = 0xf04;
+        thr = SLIDE_FLAT_NORMAL_Y_SLIPPERY;
         break;
     default:
-        thr = 0xddb;
+        thr = SLIDE_FLAT_NORMAL_Y_DEFAULT;
         break;
     case 1:
     case 2:
-        thr = 0xddb;
+        thr = SLIDE_FLAT_NORMAL_Y_DEFAULT;
         break;
     }
     if (m_floor_normal.y > thr)
@@ -19190,12 +19359,12 @@ int daPly_c::check_fall_damage() {
     if (try_enter_big_fall_landing() != 0)
         return 2;
 
-    if (fall_height > 0xbb8000) {
+    if (fall_height > FX32_CONST(3000)) {
         m_state_step = 2;
         m_hurt_damage = 0;
         change_state(st_hurt);
 
-        if (take_damage(0x400, 1) != 0) {
+        if (take_damage((PLAYER_FALL_DAMAGE_BIG * PLAYER_HEALTH_UNIT), 1) != 0) {
             {
                 u8 *p = &m_state_step;
                 *p &= 1;
@@ -19204,12 +19373,12 @@ int daPly_c::check_fall_damage() {
             return 1;
         }
 
-        g_camera->shake_from_point(&m_pos, 0x7d0000);
+        g_camera->shake_from_point(&m_pos, FX32_CONST(2000));
         m_is_fall_screaming = 0;
         Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_H, m_cam_space_pos);
-    } else if (fall_height > 0x47e000) {
+    } else if (fall_height > FX32_CONST(1150)) {
         if (floor_is_slippery() == 0) {
-            if (take_damage(0x200, 1) != 0) {
+            if (take_damage((PLAYER_FALL_DAMAGE_MEDIUM * PLAYER_HEALTH_UNIT), 1) != 0) {
                 if (is_state(st_hurt) != 0) {
                     {
                         u8 *p = &m_state_step;
@@ -19224,7 +19393,7 @@ int daPly_c::check_fall_damage() {
 
             start_scale_anim(1);
             m_speed.y = 0;
-            g_camera->shake_from_point(&m_pos, 0x7d0000);
+            g_camera->shake_from_point(&m_pos, FX32_CONST(2000));
             m_is_fall_screaming = 0;
             Audio::play_char_voice(m_character, NCS_SE_VO_DAMAGE_H, m_cam_space_pos);
         }
@@ -19237,7 +19406,7 @@ int daPly_c::check_fall_damage() {
 int daPly_c::try_enter_big_fall_landing() {
     signed char c = g_current_sublevel;
 
-    if (c == 0x13 || c == 0xa || c == 0x10 || c == 0x22) {
+    if (c == SUBLEVEL_SNOW_LAND || c == SUBLEVEL_SNOW_MT || c == SUBLEVEL_DESERT_LAND || c == SUBLEVEL_RAINBOW_MARIO) {
         int val = m_surface_type;
         if (val == 1 || val == 0xe) {
             return 0;
@@ -19255,7 +19424,7 @@ int daPly_c::try_enter_big_fall_landing() {
         }
 
         int diff = m_peak_y - m_pos.y;
-        if (diff > 0x3e8000 && m_floor_normal.y >= 0xddb) {
+        if (diff > FX32_CONST(1000) && m_floor_normal.y >= FX32_CONST(0.866)) {
             m_state_step = 0;
             if (is_state(st_dive)) {
                 m_state_step = 1;
@@ -19268,9 +19437,9 @@ int daPly_c::try_enter_big_fall_landing() {
             }
 
             m_state_arg = 0;
-            if (c == 0x10) {
+            if (c == SUBLEVEL_DESERT_LAND) {
                 m_state_arg = 1;
-            } else if (c == 0x22) {
+            } else if (c == SUBLEVEL_RAINBOW_MARIO) {
                 m_state_arg = 2;
             }
 
@@ -19285,9 +19454,9 @@ void daPly_c::shake_camera_on_wario_landing() {
     extern dCamera_c *g_camera;
     if (param1 != PLAYER_CHAR_WARIO)
         return;
-    if (m_peak_y - m_pos.y < 0x190000)
+    if (m_peak_y - m_pos.y < FX32_CONST(400))
         return;
-    g_camera->shake_from_point(&m_pos, 0x320000);
+    g_camera->shake_from_point(&m_pos, FX32_CONST(800));
 }
 
 struct Player3078 { char p[0x400]; };
@@ -19338,7 +19507,7 @@ int daPly_c::change_state(daPly_c::MachineState &state) {
     }
 
     if (m_state == &st_no_control
-        && (unsigned short)(m_state_flags & 0x400) == 0
+        && (unsigned short)(m_state_flags & PLAYER_SF_RELEASE_NO_CONTROL) == 0
         && m_is_no_control != 0
         && new_state != &st_walk
         && new_state != &st_swim
@@ -19380,11 +19549,11 @@ int daPly_c::change_state(daPly_c::MachineState &state) {
     m_detect_water = 0;
     m_attack_clashed = 0;
 
-    m_state_flags &= ~0x200;
+    m_state_flags &= ~PLAYER_SF_NO_WALL_SLIDE;
 
     {
-        int v1 = 0x4000;
-        int v2 = 0x4b000;
+        int v1 = FX32_CONST(4);
+        int v2 = FX32_CONST(75);
         v1 = -v1;
         v2 = -v2;
         m_vert_accel = v1;
@@ -19570,10 +19739,10 @@ int daPly_c::cleanup_resources() {
         g_luigi_cap_model_file.release();
     if (m_loaded_resource_flags & 8)
         g_wario_cap_model_file.release();
-    if (m_loaded_resource_flags & 0x10)
+    if (m_loaded_resource_flags & PLAYER_RES_KEY_MODELS)
         unload_key_models(m_key_model_id);
     if (!IsVsMode()) {
-        if (m_loaded_resource_flags & 0x20) {
+        if (m_loaded_resource_flags & PLAYER_RES_POWERUP_MODELS) {
             g_b_mario_all_model_file.release();
             g_wing_model_file.release();
             g_wario_metal_model_file.release();
@@ -19581,7 +19750,7 @@ int daPly_c::cleanup_resources() {
     } else {
         g_wing_model_file.release();
     }
-    if (m_loaded_resource_flags & 0x40) {
+    if (m_loaded_resource_flags & PLAYER_RES_OTHER_CHAR_ANIMS) {
         u32 idx = m_hat_character;
         if (idx == param1)
             idx = m_prev_character;
@@ -19622,7 +19791,7 @@ int daPly_c::render() {
     }
     if (m_opacity == 0)
         return 1;
-    if (!(m_flags & 0x10)) {
+    if (!(m_flags & MFLAG_FAR_AWAY)) {
         dExtAnm2Model_c *body_mdl;
         int i;
         body_mdl = m_models.m_body_models[this->get_body_model_id(m_body_model_id, 1)];
@@ -19656,8 +19825,8 @@ int daPly_c::render() {
             if (m_drawn_has_wings != 0) {
                 m_models.m_anm_model2.apply_opacity(m_opacity, 0);
                 if (m_body_model_id == 3) {
-                    matrix4_x3_from_translation(&g_scratch_mtx, -0x1b33, -0x666, 0);
-                    matrix4_x3_apply_in_place_to_rotation_z(&g_scratch_mtx, 0x4000);
+                    matrix4_x3_from_translation(&g_scratch_mtx, -FX32_CONST(1.7), -FX32_CONST(0.4), 0);
+                    matrix4_x3_apply_in_place_to_rotation_z(&g_scratch_mtx, DEG(90));
                     MTX_Concat43(&g_scratch_mtx, &body_mdl->data.transforms[8], &g_scratch_mtx);
                     ((VObj *)((char *)&m_models.m_anm_model2))->m18(&g_scratch_mtx, &m_scale);
                 } else {
@@ -19731,7 +19900,7 @@ extern "C" void player_render_mirror_reflection(dExtSimpleModel_c *obj, FxVec3 *
     extern Mat4x3 g_scratch_mtx;
     void MTX_Scale43_Veneer(void *m, int sx, int sy, int sz);
     void MTX_Concat33(const Mat4x3 *a, const Mat4x3 *b, Mat4x3 *ab);
-    int ip = (g_current_sublevel == 0x2f);
+    int ip = (g_current_sublevel == SUBLEVEL_EX_LUIGI);
 
     if (!ip) {
         if (g_current_sublevel != 5)
@@ -19799,29 +19968,29 @@ int daPly_c::update_grabbed_pose() {
     if (is_player_actor(p)) {
         if (!is_holding_object(p))
             return 0;
-        if (!is_flag_set(this, 0x4000))
+        if (!is_flag_set(this, ACTOR_FLAG_CARRIED))
             return 0;
         if ((unsigned int)(((int)p->m_char_file_base >> 2) - 0x6c) <= 1) {
-            tgt.x = -0x3000;
-            tgt.y = -0x1000;
-            tgt.z = -0x4000;
-            angs.x = -0x2000;
-            angs.y = -0x1000;
-            angs.z = -0x1000;
+            tgt.x = -FX32_CONST(3);
+            tgt.y = -FX32_ONE;
+            tgt.z = -FX32_CONST(4);
+            angs.x = -DEG(45);
+            angs.y = -DEG(22.5);
+            angs.z = -DEG(22.5);
         } else {
             tgt.x = 0;
-            tgt.y = -0x3000;
-            tgt.z = -0x4000;
-            angs.x = 0x1000;
-            angs.y = 0x7000;
+            tgt.y = -FX32_CONST(3);
+            tgt.z = -FX32_CONST(4);
+            angs.x = DEG(22.5);
+            angs.y = DEG(157.5);
             angs.z = 0;
         }
-        approach_linear(m_state_target.x, tgt.x, 0x400);
-        approach_linear(m_state_target.y, tgt.y, 0x400);
-        approach_linear(m_state_target.z, tgt.z, 0x400);
-        approach_angle(&m_angle.x, angs.x, 0x10, 0x1000, 0x100);
-        approach_angle(&m_angle.y, angs.y, 0x10, 0x1000, 0x100);
-        approach_angle(&m_angle.z, angs.z, 0x10, 0x1000, 0x100);
+        approach_linear(m_state_target.x, tgt.x, FX32_CONST(0.25));
+        approach_linear(m_state_target.y, tgt.y, FX32_CONST(0.25));
+        approach_linear(m_state_target.z, tgt.z, FX32_CONST(0.25));
+        approach_angle(&m_angle.x, angs.x, 0x10, DEG(22.5), DEG(1.40625));
+        approach_angle(&m_angle.y, angs.y, 0x10, DEG(22.5), DEG(1.40625));
+        approach_angle(&m_angle.z, angs.z, 0x10, DEG(22.5), DEG(1.40625));
         matrix4_x3_apply_in_place_to_translation(&g_scratch_mtx, m_state_target.x, m_state_target.y,
                                             m_state_target.z);
         matrix4_x3_apply_in_place_to_rotation_y(&g_scratch_mtx, m_angle.y);
@@ -19829,11 +19998,11 @@ int daPly_c::update_grabbed_pose() {
         matrix4_x3_apply_in_place_to_rotation_z(&g_scratch_mtx, m_angle.z);
     } else {
         if (is_actor_id(p, da_ply_actor_bombking)) {
-            matrix4_x3_apply_in_place_to_translation(&g_scratch_mtx, 0x5800, -0x6800, -0x2000);
-            matrix4_x3_apply_in_place_to_rotation_xyz_ext(&g_scratch_mtx, 0x3c71, 0x38e, -0x4e38);
+            matrix4_x3_apply_in_place_to_translation(&g_scratch_mtx, FX32_CONST(5.5), -FX32_CONST(6.5), -FX32_CONST(2));
+            matrix4_x3_apply_in_place_to_rotation_xyz_ext(&g_scratch_mtx, DEG(84.996), DEG(5), -DEG(109.995));
         } else {
-            matrix4_x3_apply_in_place_to_translation(&g_scratch_mtx, 0x5800, 0x5000, 0xb000);
-            matrix4_x3_apply_in_place_to_rotation_xyz_ext(&g_scratch_mtx, -0x600, -0x2600, 0);
+            matrix4_x3_apply_in_place_to_translation(&g_scratch_mtx, FX32_CONST(5.5), FX32_CONST(5), FX32_CONST(11));
+            matrix4_x3_apply_in_place_to_rotation_xyz_ext(&g_scratch_mtx, -DEG(8.4375), -DEG(53.4375), 0);
         }
     }
     m_shadow_matrix = g_scratch_mtx;
@@ -19844,11 +20013,11 @@ int daPly_c::update_grabbed_pose() {
     m_pos.y = v.y << 3;
     m_pos.z = v.z << 3;
     m_prev_angle.y = m_grabbed_by_actor->m_angle.y;
-    n = get_body_model_id(param1 & 0xff, 0);
+    n = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     m = (char *)m_models.m_body_models[n];
     ((dExtSimpleModel_c *)m)->mat4x3 = g_scratch_mtx;
     m_models.m_anm_model2.mat4x3 = g_scratch_mtx;
-    n = get_head_model_id(param1 & 0xff, 0);
+    n = get_head_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     if (n != 9 && n != 8) {
         m = (char *)m_models.m_head_models[n];
         if (m != 0) {
@@ -19861,20 +20030,20 @@ int daPly_c::update_grabbed_pose() {
 void daPly_c::get_shadow_size(int *p1, int *p2) {
     int v;
     int m;
-    *p1 = (m_model_offset_y + (m_pos.y - m_sink_depth) + 0xf000) - m_ground_y;
+    *p1 = (m_model_offset_y + (m_pos.y - m_sink_depth) + FX32_CONST(15)) - m_ground_y;
     if (m_is_balloon != 0)
-        *p1 -= 0x70000;
-    if (*p1 <= 0x1000) *p1 = 0x1000;
-    m = 0x64000;
+        *p1 -= FX32_CONST(112);
+    if (*p1 <= FX32_CONST(1)) *p1 = FX32_CONST(1);
+    m = FX32_CONST(100);
     if (m_is_mega != 0 || m_scale.y > 0x1800) { /* sm64ds-coop: a Mega puppet is only scaled */
-        m = m_scale.y * 0x64;
+        m = m_scale.y * 100;
     } else if (m_is_balloon != 0) {
-        m = 0xc8000;
+        m = FX32_CONST(200);
     }
-    v = FX_MUL(*p1, 0x180);
+    v = FX_MUL(*p1, FX32_CONST(0.09375));
     *p2 = m - v;
-    if (*p2 < 0xa000) *p2 = 0xa000;
-    *p1 += 0x28000;
+    if (*p2 < FX32_CONST(10)) *p2 = FX32_CONST(10);
+    *p1 += FX32_CONST(40);
 }
 
 /* Body, head and bubble matrices from m_pos and the angles, then the drop shadow. */
@@ -19883,9 +20052,9 @@ void daPly_c::update_player_matrices() {
     int depth, radius;
 
     if (update_grabbed_pose() == 0) {
-        int y = m_model_offset_y + (m_pos.y - m_sink_depth) + 0xf000;
+        int y = m_model_offset_y + (m_pos.y - m_sink_depth) + FX32_CONST(15);
         if (m_is_balloon != 0)
-            y -= 0x70000;
+            y -= FX32_CONST(112);
         matrix4_x3_from_translation(&g_scratch_mtx, m_pos.x >> 3, y >> 3, m_pos.z >> 3);
         m_shadow_matrix = g_scratch_mtx;
 
@@ -19905,7 +20074,7 @@ void daPly_c::update_player_matrices() {
         matrix4_x3_apply_in_place_to_rotation_z(&g_scratch_mtx, m_angle.z);
 
         if (m_is_balloon == 0) {
-            int bodyID = get_body_model_id(param1 & 0xff, 0);
+            int bodyID = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
             m_models.m_body_models[bodyID]->mat4x3 = g_scratch_mtx;
             m_models.m_anm_model2.mat4x3 = g_scratch_mtx;
         } else {
@@ -19913,7 +20082,7 @@ void daPly_c::update_player_matrices() {
         }
 
         {
-            int r0 = get_head_model_id(param1 & 0xff, 0);
+            int r0 = get_head_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
             if (r0 != 9 && r0 != 8) {
                 dExtSimpleModel_c *q = m_models.m_head_models[r0];
                 if (q != 0) {
@@ -19923,8 +20092,8 @@ void daPly_c::update_player_matrices() {
         }
 
         if (has_sleep_bubble() != 0) {
-            int z = FX_MUL(m_sleep_bubble_scale.z, 0x2400) + 0xc000;
-            matrix4_x3_apply_in_place_to_translation(&g_scratch_mtx, 0, 0x7000, z);
+            int z = FX_MUL(m_sleep_bubble_scale.z, FX32_CONST(2.25)) + FX32_CONST(12.0);
+            matrix4_x3_apply_in_place_to_translation(&g_scratch_mtx, 0, FX32_CONST(7), z);
             m_models.m_sleep_bubble_model->mat4x3 = g_scratch_mtx;
         }
     }
@@ -19940,7 +20109,7 @@ void daPly_c::update_player_matrices() {
             void *a = dActor_c::find_with_id(fr->get_clsn_id());
             if (a != 0) {
                 if (is_actor_id((dActor_c *)a, da_ply_actor_dosun)) {
-                    depth += 0x3c000;
+                    depth += FX32_CONST(60);
                 }
             }
         }
@@ -19949,7 +20118,7 @@ void daPly_c::update_player_matrices() {
     if (m_hide_shadow != 0)
         return;
 
-    drop_shadow_rad_height(m_shadow_model, m_shadow_matrix, radius, depth, 0xf);
+    drop_shadow_rad_height(m_shadow_model, m_shadow_matrix, radius, depth, PLY_SHADOW_ALPHA);
 }
 
 // local extern: include-free shard, the call passes the object as an untyped pointer so it cannot use the header member
@@ -19961,30 +20130,30 @@ void daPly_c::update_bone_matrices() {
     dExtAnm2Model_c *comp;
     int idx;
 
-    mid = get_body_model_id(param1 & 0xff, 0);
+    mid = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     comp = m_models.m_body_models[mid];
     Coop_PlyAnimBones(comp); /* sm64ds-coop: comp->update_bones_only(), the other player's limbs left out when not drawn here */
 
     update_bone_rotations();
 
-    mid = get_body_model_id(param1 & 0xff, 0);
+    mid = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     comp = m_models.m_body_models[mid];
     Coop_PlyBoneMtx(&comp->data); /* sm64ds-coop: comp->data.update_verts_using_bones(), the same */
 
-    idx = get_head_model_id(param1 & 0xff, 0);
+    idx = get_head_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
 
     if (idx == 3) {
-        comp = m_models.m_body_models[get_body_model_id(param1 & 0xff, 0)];
+        comp = m_models.m_body_models[get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0)];
         m_models.m_head_models[idx]->virtual10(comp->data.transforms[15]);
     }
 
     {
         if (is_holding_object(this)) {
-            mid = get_body_model_id(param1 & 0xff, 0);
+            mid = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
             comp = m_models.m_body_models[mid];
             g_scratch_mtx = comp->mat4x3;
 
-            mid = get_body_model_id(param1 & 0xff, 0);
+            mid = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
             comp = m_models.m_body_models[mid];
             MTX_Concat43(&comp->data.transforms[14], &g_scratch_mtx, &g_scratch_mtx);
 
@@ -19993,11 +20162,11 @@ void daPly_c::update_bone_matrices() {
         }
     }
 
-    mid = get_body_model_id(param1 & 0xff, 0);
+    mid = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     comp = m_models.m_body_models[mid];
     g_scratch_mtx = comp->mat4x3;
 
-    mid = get_body_model_id(param1 & 0xff, 0);
+    mid = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     comp = m_models.m_body_models[mid];
     MTX_Concat43(&comp->data.transforms[15], &g_scratch_mtx, &g_scratch_mtx);
 
@@ -20012,7 +20181,7 @@ dExtAnm2Model_c *daPly_c::get_body_model() {
 /* Sets the hands' model flag while carrying outside the carry anims. */
 int daPly_c::update_carry_hand_pose() {
     int id;
-    id = get_body_model_id(param1 & 0xff, 0);
+    id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     m_models.m_body_models[id]->release_bone_to_main_anim(8);
     if (!is_holding_object(this))
         return 0;
@@ -20022,7 +20191,7 @@ int daPly_c::update_carry_hand_pose() {
         is_anim(PLAYER_ANIM_MONKEY_START) || is_anim(PLAYER_ANIM_MONKEY_WAIT_R) || is_anim(PLAYER_ANIM_P_KOOPA_HOLD) || is_anim(PLAYER_ANIM_P_KOOPA_H_WAIT) || is_anim(PLAYER_ANIM_SWIM_CARRY) ||
         is_anim(PLAYER_ANIM_PADDLE_CARRY))
         return 0;
-    id = get_body_model_id(param1 & 0xff, 0);
+    id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     m_models.m_body_models[id]->pose_bone_from_other_anim(8);
     return 1;
 }
@@ -20076,7 +20245,7 @@ void daPly_c::prepare_draw() {
             if (m_is_balloon == 0) {
                 m_opacity = 0;
             } else {
-                m_opacity = 0x1f;
+                m_opacity = PLAYER_OPACITY_MAX;
             }
         }
     }
@@ -20125,16 +20294,16 @@ int daPly_c::behavior() {
     if (m_player_no != 0 && Coop_PuppetBehavior(this))
         return 1;
 
-    scale = 0x1000;
+    scale = FX32_CONST(1.0);
     r2 = scale;
     if (m_is_mega != 0) {
-        scale = 0x3000;
+        scale = FX32_CONST(3.0);
         r2 = 0x4200;
     } else if (m_is_balloon != 0) {
-        scale = 0x1400;
-        r2 = 0x2000;
+        scale = FX32_CONST(1.25);
+        r2 = FX32_CONST(2);
     }
-    size = FX_MUL(r2, 0x32000);
+    size = FX_MUL(r2, FX32_CONST(50));
     m_mesh_clsn.set_radius(size);
     m_mesh_clsn.set_height(size);
     md_cc_ac_pos_c.radius = scale * 0x28;
@@ -20151,9 +20320,9 @@ int daPly_c::behavior() {
     md_cc_ac_pos_c.height = mul * scale;
 
     if (m_is_mega != 0)
-        md_cc_ac_pos_c.flags |= 0x10;
+        md_cc_ac_pos_c.flags |= DCC_MEGA_CHARACTER;
     else
-        md_cc_ac_pos_c.flags &= ~0x10;
+        md_cc_ac_pos_c.flags &= ~DCC_MEGA_CHARACTER;
 
     if (g_session_state == 0 && !is_kuppa_script_running() && !Coop_NativeRunning())
         g_active_player_slot = 0;
@@ -20227,16 +20396,16 @@ int daPly_c::behavior() {
             (this->*(st->m_main))();
     }
 
-    if ((u16)(m_state_flags & 0x80) != 0) {
+    if ((u16)(m_state_flags & PLAYER_SF_ANIM_CHANGED) != 0) {
         this->change_state(st_respawn);
-        m_state_flags &= ~0x80;
+        m_state_flags &= ~PLAYER_SF_ANIM_CHANGED;
     }
 
     if (m_is_no_control != 0)
         fall_flag = 1;
     else
         fall_flag = 0;
-    if (g_current_sublevel == 0x1f && is_state(st_level_enter) != 0)
+    if (g_current_sublevel == SUBLEVEL_HABATAKE && is_state(st_level_enter) != 0)
         fall_flag = 0;
 
     if (m_is_airborne == 0 || fall_flag != 0 || m_peak_y < m_pos.y)
@@ -20247,7 +20416,7 @@ int daPly_c::behavior() {
         m_is_fall_screaming = 0;
     }
     if (m_is_airborne != 0 && m_is_fall_screaming == 0 && is_state(st_spin) == 0 &&
-        (m_peak_y - m_pos.y) > 0x47e000) {
+        (m_peak_y - m_pos.y) > FX32_CONST(1150)) {
         m_is_fall_screaming = 1;
         Audio::play_char_voice(m_character, NCS_SE_VO_FALL, m_cam_space_pos);
     }
@@ -20256,7 +20425,7 @@ int daPly_c::behavior() {
         spawn_water_surface_effect(m_horz_speed);
 
     m_pre_clsn_angle_y = m_angle.y;
-    m_state_flags &= ~0x440;
+    m_state_flags &= ~(PLAYER_SF_RELEASE_NO_CONTROL | PLAYER_SF_TALK_PENDING);
 
     if (m_has_wings != 0)
         m_models.m_anm_model2.advance();
@@ -20275,14 +20444,14 @@ int daPly_c::behavior() {
             p[2] = z;
             if (is_state(*st) != 0) {
                 if (m_is_mega != 0) {
-                    s32 t = 0x12c000;
+                    s32 t = FX32_CONST(300);
                     v0.y = -t;
                 } else {
-                    s32 t = 0x64000;
+                    s32 t = FX32_CONST(100);
                     v0.y = -t;
                 }
             } else if (is_state(st_headstand) != 0) {
-                v0.y = 0x64000;
+                v0.y = FX32_CONST(100);
             }
         }
     }
@@ -20411,7 +20580,7 @@ s32 daPly_c::init_resources() {
     pad_6da[0] = sub;
     changed = 0;
     if (!IsVsMode()) {
-        if (sublevel_to_level(g_current_sublevel) == 0x1d) {
+        if (sublevel_to_level(g_current_sublevel) == COURSE_CASTLE) {
             g_carried_yoshi_egg_params = 0;
             cur = m_character;
             if (sub != cur) {
@@ -20439,19 +20608,19 @@ s32 daPly_c::init_resources() {
     m_trail_flags = (u8 *)::operator new[](0x32);
     m_held_obj_queue = (dActor_c **)::operator new[](5 * sizeof(dActor_c *));
     __builtin__clear((void *)m_held_obj_queue, 5 * sizeof(dActor_c *));
-    m_scale.x = 0x1000;
-    m_scale.y = 0x1000;
-    m_scale.z = 0x1000;
+    m_scale.x = FX32_ONE;
+    m_scale.y = FX32_ONE;
+    m_scale.z = FX32_ONE;
     init_body_clsn();
-    m_mesh_clsn.init(this, 0x32000, 0x32000, &m_prev_angle, &m_angle);
-    d_bg_ch_actr_set_wall_rejection_half_extent((int *)&m_mesh_clsn, 0x28000);
-    m_terminal_velocity = -0x4b000;
+    m_mesh_clsn.init(this, FX32_CONST(50.0), FX32_CONST(50.0), &m_prev_angle, &m_angle);
+    d_bg_ch_actr_set_wall_rejection_half_extent((int *)&m_mesh_clsn, FX32_CONST(40));
+    m_terminal_velocity = -FX32_CONST(75);
     m_spawn_pos = m_pos;
     m_spawn_angle_y = m_angle.y;
-    m_ground_y = 0x80000000;
-    m_water_surface_y = 0x80000000;
-    m_toxic_surface_y = 0x80000000;
-    m_opacity = 0x1f;
+    m_ground_y = PLY_NO_FLOOR_Y;
+    m_water_surface_y = PLY_NO_FLOOR_Y;
+    m_toxic_surface_y = PLY_NO_FLOOR_Y;
+    m_opacity = PLAYER_OPACITY_MAX;
     m_floor_path_id = 0xff;
     m_prev_area_id = m_area_id;
     f254 = g_carried_yoshi_egg_params;
@@ -20483,7 +20652,7 @@ s32 daPly_c::init_resources() {
     rc.m_probe_height = td * 2;
     rc.set_obj_and_pos(pos, this);
     rc.start_detecting_water();
-    if (g_current_sublevel == 0x1d) {
+    if (g_current_sublevel == SUBLEVEL_PEACH_SLIDER) {
         g_return_sublevel = 2;
         g_return_entrance_id = 0xe;
     }
@@ -20625,7 +20794,7 @@ void daPly_c::load_models_and_anims() {
     if (!IsVsMode()) {
         m_char_file_base = 0;
     } else {
-        m_char_file_base = 0x44;
+        m_char_file_base = (PLAYER_ANIM_E_SHOCK * PLAYER_ANIM_FILES_PER_ANIM);
         load_vs_anim_files();
     }
 
@@ -20636,7 +20805,7 @@ void daPly_c::load_models_and_anims() {
         m_models.m_body_models[i] = new dExtAnm2Model_c;
         m_models.m_body_models[i]->set_file(dExtSimpleModel_c::load_file(*s_body_model_files[i]), 1, 1);
         m_models.m_body_models[i]->set_other_anim((BCAFile *)g_player_anim_files[i + 0xC4]->file_ptr, 0,
-                                              0x1000, 0);
+                                              FX32_ONE, 0);
         m_models.m_body_tex_params[i] = player_save_tex_image_params(m_models.m_body_models[i]);
         i++;
     } while (i < 4);
@@ -20650,7 +20819,7 @@ void daPly_c::load_models_and_anims() {
             m_models.m_head_models[i]->set_file(dExtSimpleModel_c::load_file(*s_head_cap_model_files[i]), 1,
                                             1);
             ((dExtAnmModel_c *)m_models.m_head_models[i])
-                ->set_anim((BCAFile *)g_y_head_eat_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+                ->set_anim((BCAFile *)g_y_head_eat_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         } else {
             m_models.m_head_models[i] = new dExtSimpleModel_c;
             m_models.m_head_models[i]->set_file(dExtSimpleModel_c::load_file(*s_head_cap_model_files[i]), 1,
@@ -20678,20 +20847,20 @@ void daPly_c::load_models_and_anims() {
         m_models.m_sleep_bubble_model->set_file(dExtSimpleModel_c::load_file(g_abuku_model_file), 1, -1);
 
         if (g_current_sublevel != 2 && g_current_sublevel != 5 && g_current_sublevel != 4) {
-            m_loaded_resource_flags |= 0x20;
+            m_loaded_resource_flags |= PLAYER_RES_POWERUP_MODELS;
             m_models.m_body_models[4] = new dExtAnm2Model_c;
             m_models.m_body_models[4]->set_file(dExtSimpleModel_c::load_file(g_wario_metal_model_file), 1,
                                             -1);
-            m_models.m_body_models[4]->set_other_anim((BCAFile *)g_player_anim_files[0xC6]->file_ptr, 0,
-                                                  0x1000, 0);
+            m_models.m_body_models[4]->set_other_anim((BCAFile *)g_player_anim_files[(PLAYER_ANIM_CARRY_POSE * PLAYER_ANIM_FILES_PER_ANIM + PLAYER_CHAR_WARIO)]->file_ptr, 0,
+                                                  FX32_ONE, 0);
             m_models.m_anm_model1.set_file(dExtSimpleModel_c::load_file(g_b_mario_all_model_file), 1, 1);
-            m_models.m_anm_model1.set_anim((BCAFile *)g_b_mario_start_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            m_models.m_anm_model1.set_anim((BCAFile *)g_b_mario_start_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             m_models.m_anm_model2.set_file(dExtSimpleModel_c::load_file(g_wing_model_file), 1, 1);
-            m_models.m_anm_model2.set_anim((BCAFile *)g_wing_flutter_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+            m_models.m_anm_model2.set_anim((BCAFile *)g_wing_flutter_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
         }
     } else {
         m_models.m_anm_model2.set_file(dExtSimpleModel_c::load_file(g_wing_model_file), 1, 1);
-        m_models.m_anm_model2.set_anim((BCAFile *)g_wing_flutter_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, 0x1000, 0);
+        m_models.m_anm_model2.set_anim((BCAFile *)g_wing_flutter_animation_file.file_ptr, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
     }
 
     m_shadow_model.init_cylinder();
@@ -20705,9 +20874,9 @@ void daPly_c::load_models_and_anims() {
 
     n = 0;
     if (IsVsMode())
-        n = 0x11;
+        n = PLAYER_TEXSEQ_VS_FIRST;
 
-    if (n < 0x19) {
+    if (n < PLAYER_TEXSEQ_END) {
         outer = n * 4;
         do {
             k = 0;
@@ -20716,23 +20885,23 @@ void daPly_c::load_models_and_anims() {
                 entry = g_player_tex_seq_files[outer + k];
                 dExtAnmTexPat_c::prepare(*(BMDFile *)s_head_cap_model_files[k]->file_ptr,
                                          *(BTPFile *)entry->file_ptr);
-                if (n == 0x18) {
-                    texseq->set_file(*(BTPFile *)entry->file_ptr, 0, 0x1000, 0);
+                if (n == (PLAYER_TEXSEQ_END - 1)) {
+                    texseq->set_file(*(BTPFile *)entry->file_ptr, 0, FX32_ONE, 0);
                 }
                 k++;
                 texseq++;
             } while (k < 4);
             n++;
             outer += 4;
-        } while (n < 0x19);
+        } while (n < PLAYER_TEXSEQ_END);
     }
 
     dExtAnmTexPat_c::prepare(*(BMDFile *)g_luigi_model_file.file_ptr,
                              *(BTPFile *)g_l_tx_bodytrans_tex_seq_file.file_ptr);
-    m_models.m_tex_seq_player[0].set_file(*(BTPFile *)g_l_tx_bodytrans_tex_seq_file.file_ptr, 0, 0x1000, 0);
+    m_models.m_tex_seq_player[0].set_file(*(BTPFile *)g_l_tx_bodytrans_tex_seq_file.file_ptr, 0, FX32_ONE, 0);
     dExtAnmTexPat_c::prepare(*(BMDFile *)g_luigi_head_cap_model_file.file_ptr,
                              *(BTPFile *)g_l_tx_headtrans_tex_seq_file.file_ptr);
-    m_models.m_tex_seq_player[1].set_file(*(BTPFile *)g_l_tx_headtrans_tex_seq_file.file_ptr, 0, 0x1000, 0);
+    m_models.m_tex_seq_player[1].set_file(*(BTPFile *)g_l_tx_headtrans_tex_seq_file.file_ptr, 0, FX32_ONE, 0);
 }
 
 void daPly_c::play_character_sound() {
@@ -20750,7 +20919,7 @@ void daPly_c::init_body_clsn() {
     v.x = s_body_clsn_offset[0];
     v.y = s_body_clsn_offset[1];
     v.z = s_body_clsn_offset[2];
-    md_cc_ac_pos_c.init(this, v, 0x28000, 0x96000, 0x400008, 0x4f3ffe0);
+    md_cc_ac_pos_c.init(this, v, FX32_CONST(40), FX32_CONST(150), 0x400008, 0x4f3ffe0);
 }
 
 /* Writes the head (bone 15) and spine (bone 8) rotations, reads bone 1's
@@ -20763,7 +20932,7 @@ void daPly_c::update_bone_rotations() {
     int id;
     FxVec3 d;
 
-    id = get_body_model_id(param1 & 0xff, 0);
+    id = get_body_model_id(param1 & PLAYER_PARAM_CHAR_MASK, 0);
     {
         ModelParts *p = &m_models.m_body_models[id]->data;
         md = p->bones;
@@ -20786,17 +20955,17 @@ void daPly_c::update_bone_rotations() {
             md[15].rot_y = m_head_rot[1];
             md[15].rot_z = m_head_rot[2];
         } else if (b == 3) {
-            md[15].rot_z = (s16)(*m_head_rot + 0x4000);
+            md[15].rot_z = (s16)(*m_head_rot + DEG(90));
             md[15].rot_y = m_head_rot[1];
             md[15].rot_x = m_head_rot[2];
             md[8].rot_z = *m_spine_rot;
             md[8].rot_x = m_spine_rot[1];
             md[8].rot_y = m_spine_rot[2];
         } else if (b == 4) {
-            approach_linear2(m_head_rot[0], (s16)(md[15].rot_z - 0x4000), 0x400);
-            approach_linear2(m_head_rot[1], md[15].rot_y, 0x400);
-            approach_linear2(m_head_rot[2], md[15].rot_x, 0x400);
-            md[15].rot_z = (s16)(*m_head_rot + 0x4000);
+            approach_linear2(m_head_rot[0], (s16)(md[15].rot_z - DEG(90)), DEG(5.625));
+            approach_linear2(m_head_rot[1], md[15].rot_y, DEG(5.625));
+            approach_linear2(m_head_rot[2], md[15].rot_x, DEG(5.625));
+            md[15].rot_z = (s16)(*m_head_rot + DEG(90));
             md[15].rot_y = m_head_rot[1];
             md[15].rot_x = m_head_rot[2];
         }
@@ -20913,19 +21082,19 @@ int color_interp(int unused, int from, int to, int t) {
     int b;
     int s;
     unsigned int out;
-    if (t >= 0x1000) {
+    if (t >= FX32_CONST(1)) {
         return to;
     }
     if (t <= 0) {
         return from;
     }
-    s = 0x1000 - t;
-    r = (from & 0x1f) * s;
-    g = (from & 0x3e0) * s;
-    b = (from & 0x7c00) * s;
-    r = color_lerp(to & 0x1f, t, r);
-    g = color_lerp(to & 0x3e0, t, g);
-    b = color_lerp(to & 0x7c00, t, b);
+    s = FX32_CONST(1) - t;
+    r = (from & RGB555_R_MASK) * s;
+    g = (from & RGB555_G_MASK) * s;
+    b = (from & RGB555_B_MASK) * s;
+    r = color_lerp(to & RGB555_R_MASK, t, r);
+    g = color_lerp(to & RGB555_G_MASK, t, g);
+    b = color_lerp(to & RGB555_B_MASK, t, b);
     out = ((r | g) | b) << 4;
     return out >> 0x10;
 }

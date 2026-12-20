@@ -140,6 +140,19 @@ pair with v1.3.2 or older, every console needs it.
 - Shifting Sand Land, 4 players: a console joining near the Pokeys sometimes had a Pokey's body part removed to match the other consoles, but the Pokey still pointed at it, and leaving the level then crashed that console. The part now leaves its Pokey first, as when it is knocked off.
 - Lethal Lava Land: a console joining the level sometimes had one puzzle piece (the one at death id 40) sliding 5 frames off the other consoles, or with the wrong piece kind, and the consoles then went out of step. The piece's timer, state and kind share one word, which the world transfer mistook for a video memory pointer and did not copy. They are now copied as plain values. Checked with 10 joins in the Coop Lab, all pieces equal on both consoles, and the warp sweep on 2 and 4 consoles.
 
+- Castle Courtyard, 4 players: the Boos went out of step in 2-3 sessions out
+  of 5 (also in v1.3.2). A Boo's hit box follows its body's animation, and
+  the game computes that pose only while the Boo is drawn: each console's
+  camera draws other Boos, so each console's Boos had their hit box from the
+  last frame it drew them (1-2 units apart in height). The pose is now made
+  from the Boo's animation frame every frame, drawn or not, the same on
+  every console. Checked in the Coop Lab (4 consoles, the courtyard 10
+  times: 3 sessions out of 10 still out of step, see below).
+  Still there now and then right after the meeting: a player met in the
+  middle of a jump is "held" on the other consoles (shown where its owner
+  says it is, newest position received), one frame older on a console its
+  packets reach later; a Boo choosing between two players at almost the
+  same distance can then fly to another one there. Not fixed in v1.3.3.
 - Coop Lab: the debug ROM's mailbox also runs in a game played alone, and
   LAB_LANG sets the consoles' firmware language (2: French).
 - Coop Lab: the warp sweep's teleports now move a player at the same session
@@ -154,6 +167,28 @@ pair with v1.3.2 or older, every console needs it.
   level changes, and accepted only in a running session: one left pending
   moved a player in the next level on one console (a false divergence in
   the 4-player sweep, Shifting Sand Land).
+- Coop Lab: the play bench lost Bowser's levels and Tiny-Huge Island
+  ("wait" there and in every level after): its walks and jumps made the
+  players fall off level after level until the GAME OVER screen, where no
+  player is left for the next warp. A lab warp now gives the lives back
+  (4), as it gives the health back. Two more "wait" causes, also the
+  harness: a console whose star select stopped on another star (its
+  cursor starts on the save's first missing star; the bench now holds
+  LEFT there and asks star 1 everywhere), and a warp asked during a
+  death's fade, which the lab drops (asked again after 6 s). Harness only,
+  not the game: the 4 players meet in every Bowser level and on Tiny-Huge
+  Island.
+- Coop Lab: exit4.py, the pause menu's Exit Course in a session (2 and 4
+  consoles, the host or a guest leaving): the leaver lands in the castle,
+  the others play on together (no difference when a guest leaves, and
+  with 2 consoles), and the leaver joins them again when it comes back.
+  It picks the first star at the star select (its cursor starts on the
+  save's first missing star: a console back at another star meets no one,
+  as it should, other objects there).
+  Found there, not fixed in v1.3.3 (the same before this release): when
+  the host leaves, its castle loading keeps it silent for more than 30
+  vblanks, the three others end their session (log 247) and start a new
+  one together, which went out of step in 3 runs of 5.
 
 ## Not reproduced
 

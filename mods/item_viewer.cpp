@@ -618,8 +618,8 @@ void MenuItemView::try_choose()
 void MenuItemView::refresh_frame()
 {
     MenuItem* o = item;
-    MenuItemLayout* p24 = o->layout;
-    if (p24->kind == ITEM_VIEW_KIND_NONE)
+    MenuItemLayout* item_layout = o->layout;
+    if (item_layout->kind == ITEM_VIEW_KIND_NONE)
         return;
     MenuMenuState* menu = o->state;
     if (menu->state_work == ITEMVIEW_STATE_WORK_LOCKED)

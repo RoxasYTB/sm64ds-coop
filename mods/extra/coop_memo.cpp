@@ -38,7 +38,7 @@
 extern "C" mHeap::Heap_t *Coop_ExHeap(void); /* coop_anim.cpp: the ARM7 arena's heap */
 
 extern "C" char _ZN10dBgW_KcMbg9transformERK6Mat4x3s[]; /* dBgW_KcMbg::transform */
-extern "C" char _ZN10dBgW_KcMbg9virtual08Ev[];              /* the function after it */
+extern "C" char _ZN10dBgW_KcMbg11unused_hookEv[];              /* the function after it */
 
 enum { COOP_MBG_INV_MAT, COOP_MBG_INV_ROT, COOP_MBG_INV_SCALED, COOP_MBG_INV_N };
 #define COOP_MBG_SLOTS 32 /* meshes kept at once (a power of 2) */
@@ -178,7 +178,7 @@ static u32 Coop_Bl(u32 at, u32 to) {
    the copy into the field it inverts; any other shape is left alone */
 static void Coop_MbgPatch(void) {
     volatile u32 *f = (volatile u32 *)_ZN10dBgW_KcMbg9transformERK6Mat4x3s;
-    u32 start = (u32)f, end = (u32)_ZN10dBgW_KcMbg9virtual08Ev, at[3];
+    u32 start = (u32)f, end = (u32)_ZN10dBgW_KcMbg11unused_hookEv, at[3];
     static void *const to[3] = {(void *)&Coop_MbgInvMat, (void *)&Coop_MbgInvRot, (void *)&Coop_MbgInvScaled};
     int n = 0, i;
     if (end <= start || end - start > 1024) {

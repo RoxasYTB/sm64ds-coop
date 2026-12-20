@@ -206,7 +206,7 @@ u8 dsmt_menu_callback(s32 command) {
         s32 save_slot;
         for (save_slot = 0; save_slot < 3; save_slot++) {
             SaveFileData *file_buffer = dsmt_get_file_buffer(save_slot);
-            if ((file_buffer->flags1 & 1) == 0)
+            if ((file_buffer->file_flags & 1) == 0)
                 SaveImage::erase_save_file(save_slot, (char *)file_buffer);
         }
     } else if (command == 19) {
@@ -335,7 +335,7 @@ void dsmt_update_boot_args(u32 save_slot) {
     }
 
     g_dsmt_boot_args.backlight_on = g_backlight_enabled;
-    g_dsmt_boot_args_file_used[save_slot] = (g_save_block.file.flags1 & 1) != 0;
+    g_dsmt_boot_args_file_used[save_slot] = (g_save_block.file.file_flags & 1) != 0;
 
     highest_unlocked_plus_one = 3;
     character = 2;

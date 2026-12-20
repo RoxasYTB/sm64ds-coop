@@ -10,7 +10,7 @@
    rebased again). The bytes are the file's, decompressed once, as a fresh
    load would give: a pure cache, nothing a frame computes changes.
      - The player's files: the handles of g_player_anim_files (anims 0-48)
-       AND of g_player_anim_files_part2 right after it (anims 49-183: wait, walk,
+       AND of g_player_char_anim_files right after it (anims 49-183: wait, walk,
        run...). set_anim indexes the two as one table, anim * 4 + character.
      - Bounded: COOP_AN_N files, COOP_AN_BYTES kept while unused, and only
        while the root heap keeps a free block of COOP_AN_ROOM; the one
@@ -39,7 +39,7 @@
 #include "nitro/hw/memory_map.h"
 
 extern SharedFileRef *const g_player_anim_files[196];
-extern SharedFileRef *const g_player_anim_files_part2[540]; /* (AnimationFileRef) the same table's rest */
+extern SharedFileRef *const g_player_char_anim_files[540]; /* (AnimationFileRef) the same table's rest */
 extern "C" char OV002_TEXT_START[], OV002_BSS_END[];
 extern "C" unsigned int g_last_used_file_id;
 extern "C" u16 g_next_scene_id;
@@ -50,7 +50,7 @@ extern "C" char _ZN5mHeap6Heap_t10reallocateEPvj[];
 extern "C" char _ZN5mHeap6Heap_t13size_of_blockEPv[];
 extern "C" mHeap::Heap_t *g_game_heap; /* the actors' heap, carved from the root once */
 extern fBase_c *g_current_scene;
-extern fBase_c *g_players[]; /* (daPly_c) only param1 read */
+extern fBase_c *g_players[]; /* (daPly_c) only create_param read */
 
 #define COOP_AN_T 736        /* 184 anims * 4 characters */
 #define COOP_AN_N 48
@@ -85,7 +85,7 @@ static u16 sAnNo[3], sAnNoId; /* (log 115) a player file not kept: not the root 
 #endif
 
 static SharedFileRef *Coop_AnTab(int i) {
-    return i < 196 ? g_player_anim_files[i] : g_player_anim_files_part2[i - 196];
+    return i < 196 ? g_player_anim_files[i] : g_player_char_anim_files[i - 196];
 }
 /* still the handle we keep: the same file, the same block, held */
 static int Coop_AnOk(const CoopAnEnt *e) {
@@ -495,7 +495,7 @@ static void Coop_AnPreload(void) {
     for (k = 0; k < 4; k++) { /* (every player slot: 2 to 4 players) */
         if (g_players[k] == 0)
             continue;
-        c = g_players[k]->param1 & 3;
+        c = g_players[k]->create_param & 3;
         if ((sAnPreDone >> c) & 1)
             continue;
         while (sAnPreI < 3) {

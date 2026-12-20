@@ -1,5 +1,5 @@
 /* sm64ds-coop: what one player triggered is done for the other too.
-   The save file's trigger words (flags1, flags2, the minigame rabbits, the
+   The save file's trigger words (file_flags, event_flags, the minigame rabbits, the
    cannons, the stars) go over one word per frame in the player state packet
    (eventSeq/Type/Param, the word's index in fx.deathPage's high nibble) and
    are ORed into this console's file, so a one-time message, a key door's
@@ -21,9 +21,9 @@ extern daC_Jugem_c::state_fn s_hidden_state[2]; /* Lakitu's hidden state */
 
 /* the bits of save word w (u32 index in SaveFileData) the other's file gives */
 static u32 Coop_FlagsMask(u32 w) {
-    if (w == 1) /* flags1: each character's lost cap (24..27) and the cap a Toad holds (27..29): cleared again */
+    if (w == 1) /* file_flags: each character's lost cap (24..27) and the cap a Toad holds (27..29): cleared again */
         return ~0x3f000000u;
-    if (w == 2) /* flags2: the main door's "Lakitu, come" (0x10000), cleared at every visit: not a done flag */
+    if (w == 2) /* event_flags: the main door's "Lakitu, come" (0x10000), cleared at every visit: not a done flag */
         return ~0x10000u;
     if (w == 12) /* stars[28], stars[29]; not the coin records after them */
         return 65535u;
@@ -39,7 +39,7 @@ extern "C" u32 Coop_FlagsMaskOf(u32 w) { return Coop_FlagsMask(w); } /* (a late 
 static u8 sLakDone;
 extern "C" void Coop_FlagsLakitu(void) {
     dActor_c *a = 0;
-    u8 on = (g_save_block.file.flags2 & FILE_FLAGS2_LAKITU_TALK_DONE) != 0;
+    u8 on = (g_save_block.file.event_flags & FILE_EVENT_LAKITU_TALK_DONE) != 0;
     if (on == sLakDone)
         return;
     sLakDone = on;

@@ -25,8 +25,8 @@
 #define MFLAG_FAR_AWAY 0x10 /* game/player/player_states.cpp */
 #endif
 
-#ifndef DCC_BIT_28
-#define DCC_BIT_28 0x10000000 /* engine/collision/hitbox.cpp */
+#ifndef DCC_NO_VERTICAL_PUSHBACK
+#define DCC_NO_VERTICAL_PUSHBACK 0x10000000 /* engine/collision/hitbox.cpp */
 #endif
 
 #ifndef ACTOR_FLAG_IN_MOUTH

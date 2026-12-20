@@ -1,2 +1,2 @@
-85da0b26205e73a501e29a844e7dba0d3380c2f2
-# the readable decomp commit whose names our files use (tools/readable_port.py port)
+932010026892f78f324b38996a74e976b233e9bd
+# the readable decomp commit whose names our files use (tools/readable_port.py port, then follow)

@@ -34,10 +34,10 @@ void matrix4_x3_from_scale_rotation_translation(Mat4x3 *out, int sa, int sb, int
 }
 /* ModelParts.cpp's (C++ names): the BCA sampler of one bone and the
    unscaled bone matrix */
-struct Ctx;
-struct Src;
-struct Dst;
-void bca_sample_bone(Ctx *a, Src *b, int c, Dst *elem);
+struct BcaHeaderView;
+struct BcaTrackView;
+struct JointPose;
+void bca_sample_bone(BcaHeaderView *a, BcaTrackView *b, int c, JointPose *elem);
 void matrix4_x3_from_rotation_translation(Mat4x3 *out, int ax, int ay, int az, int tx, int ty, int tz);
 
 /* coop_native.cpp's CamBits: this console's view of an actor (drawing only),
@@ -161,7 +161,7 @@ static u32 Coop_LimbMask(ModelParts *mc) {
         return 0;
     for (s = 1; s < 4 && q == 0; s++) { /* (the other player whose body this is) */
         daPly_c *c = g_players[s];
-        if (c != 0 && mc == &c->m_models.m_body_models[c->get_body_model_id(c->param1 & U8_MAX, 0)]->data)
+        if (c != 0 && mc == &c->m_models.m_body_models[c->get_body_model_id(c->create_param & U8_MAX, 0)]->data)
             q = c;
     }
     if (q == 0)
@@ -202,7 +202,7 @@ static void Coop_LimbSample(ModelParts *mc, BMDBone *fb, BCAFile *anim, int fram
             frame = b->anim_frame;
         }
         if (!(sLimb >> i & 1)) {
-            bca_sample_bone((Ctx *)anim, (Src *)&anim->bone_tracks[i], frame, (Dst *)b);
+            bca_sample_bone((BcaHeaderView *)anim, (BcaTrackView *)&anim->bone_tracks[i], frame, (JointPose *)b);
             b->scaled |= b[n->parent].scaled;
             if (n->child != 0)
                 Coop_LimbSample(mc, fb + n->child, anim, frame);

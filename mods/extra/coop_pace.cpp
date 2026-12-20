@@ -308,7 +308,7 @@ extern "C" void Coop_FrameWait(void) {
    meanwhile. No geometry command before DRAW (they are Render's: camera,
    models, particles); the toon table is a register. */
 extern "C" void _Z19reset_matrix_stacksv(void);
-extern "C" char _ZN14Absorb02043Fdc21ProcessListDescriptor13run_each_nodeEv[];
+extern "C" char _ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv[];
 extern "C" char _Z10BeginFramev[], _ZN9FManagerC9main_loopEv[];
 extern "C" void Coop_Ew3dReset(void) {
     if (sEw3dDue) { /* (a frame without its DRAW phase) */
@@ -329,7 +329,7 @@ extern "C" int Coop_EwDraw(void *list) {
         sEw3dDue = 0;
         _Z19reset_matrix_stacksv();
     }
-    return ((int (*)(void *))(void *)_ZN14Absorb02043Fdc21ProcessListDescriptor13run_each_nodeEv)(list);
+    return ((int (*)(void *))(void *)_ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv)(list);
 }
 /* the k-th (0-based) BL of fn (n words) to `to`, made a BL to `by`; 1: done */
 static int Coop_EwBl(char *fn, int n, char *to, int k, void *by) {
@@ -359,14 +359,14 @@ static void Coop_EwHook(void) {
         int j, c = 0;
         for (j = 0; j < 39; j++)
             if ((m[j] & 0xff000000u) == 0xeb000000u &&
-                (u32)&m[j] + 8 + ((s32)(m[j] << 8) >> 6) == (u32)_ZN14Absorb02043Fdc21ProcessListDescriptor13run_each_nodeEv)
+                (u32)&m[j] + 8 + ((s32)(m[j] << 8) >> 6) == (u32)_ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv)
                 c++;
         if (c != 4)
             return;
     }
     if (!Coop_EwBl(_Z10BeginFramev, 29, (char *)(void *)&_Z19reset_matrix_stacksv, 0, (void *)&Coop_Ew3dReset))
         return;
-    if (!Coop_EwBl(_ZN9FManagerC9main_loopEv, 39, _ZN14Absorb02043Fdc21ProcessListDescriptor13run_each_nodeEv, 3,
+    if (!Coop_EwBl(_ZN9FManagerC9main_loopEv, 39, _ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv, 3,
                    (void *)&Coop_EwDraw))
         return;
     f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */

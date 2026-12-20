@@ -10,7 +10,7 @@
    that camera is its owner's, its pitch the sum of its owner's stick ny
    since the look began (dCamera_c::camera_zoom_state_main), which our records
    carry.
-   The face is a texture pattern (m_tex_seq_body[param1], one file per
+   The face is a texture pattern (m_tex_seq_body[create_param], one file per
    animation: set_anim restarts it, advance_anims steps it). */
 #include "base_types.h"
 #include "coop.h"
@@ -79,9 +79,9 @@ static fx32 Coop_FrameOn(dExtFrameCtrl_c *c, u32 afr, s32 lag) {
    frame now (frame f's plus `lag` frames). */
 static void Coop_AnimAt(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
     dExtAnm2Model_c *body;
-    dExtAnmTexPat_c *face = &p->m_models.m_tex_seq_body[p->param1 & 3];
+    dExtAnmTexPat_c *face = &p->m_models.m_tex_seq_body[p->create_param & 3];
     p->set_anim(anim, flags, FX32_ONE, 0);
-    body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body)
         body->curr_frame = Coop_FrameOn(body, afr, lag);
     face->curr_frame = Coop_FrameOn(face, 0, lag);
@@ -162,7 +162,7 @@ void Coop_HeadHeld(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
         Coop_AnimAt(p, aid, afr, lag, 0);
     else
         p->advance_anims(); /* (the body's frame is put back below) */
-    body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body)
         body->curr_frame = Coop_FrameOn(body, afr, lag);
     p->reset_head_and_spine_rot();

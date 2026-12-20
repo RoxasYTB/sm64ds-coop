@@ -42,10 +42,10 @@ extern "C" u32 gCoopPerfAB;
 static u8 sBoBcaOn = 1, sBoRotOn = 1; /* (the walks' inline sampler, rotation) */
 #define COOP_BO_BCA_ON sBoBcaOn
 #define COOP_BO_ROT_ON sBoRotOn
-struct Ctx;
-struct Src;
-struct Dst;
-void bca_sample_bone(Ctx *a, Src *b, int c, Dst *elem); /* bca_sample_bone */
+struct BcaHeaderView;
+struct BcaTrackView;
+struct JointPose;
+void bca_sample_bone(BcaHeaderView *a, BcaTrackView *b, int c, JointPose *elem); /* bca_sample_bone */
 void matrix4_x3_from_rotation_translation(Mat4x3 *out, int ax, int ay, int az, int tx, int ty, int tz); /* matrix4_x3_from_rotation_translation */
 #else
 #define COOP_BO_BCA_ON 1
@@ -223,7 +223,7 @@ extern "C" void Coop_BoneSampleTree(ModelParts *mc, BMDBone *file_bone, BCAFile 
         }
 #if COOP_DEBUG
         if (!COOP_BO_BCA_ON)
-            bca_sample_bone((Ctx *)file, (Src *)&file->bone_tracks[n->index], frame, (Dst *)bone);
+            bca_sample_bone((BcaHeaderView *)file, (BcaTrackView *)&file->bone_tracks[n->index], frame, (JointPose *)bone);
         else
 #endif
             Coop_BcaBone(file, &file->bone_tracks[n->index], frame, bone);
@@ -289,7 +289,7 @@ static void Coop_BoneHook(void *fn, void *to, const u32 *w, int n) {
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
-extern "C" char _Z15bca_sample_boneP3CtxP3SrciP3Dst[];                          /* bca_sample_bone (ITCM) */
+extern "C" char _Z15bca_sample_boneP13BcaHeaderViewP12BcaTrackViewiP9JointPose[];                          /* bca_sample_bone (ITCM) */
 extern "C" char _ZN10ModelParts16sample_bone_treeEP7BMDBoneP7BCAFilei[]; /* sample_bone_tree */
 extern "C" char _ZN10ModelParts17compose_bone_treeEP7BMDBone[];              /* compose_bone_tree */
 extern "C" char _Z36matrix4_x3_from_rotation_translationP6Mat4x3iiiiii[];                         /* matrix4_x3_from_rotation_translation */
@@ -333,7 +333,7 @@ extern "C" void Coop_BonesTick(void) {
     sBoRotOn = !(gCoopPerfAB & 0x40);
 #endif
 #if COOP_OPT_BCA_FUSE
-    COOP_BO_SET(0, _Z15bca_sample_boneP3CtxP3SrciP3Dst, &Coop_BcaSample, sBoWSample,
+    COOP_BO_SET(0, _Z15bca_sample_boneP13BcaHeaderViewP12BcaTrackViewiP9JointPose, &Coop_BcaSample, sBoWSample,
                 sizeof(sBoWSample) / sizeof(sBoWSample[0]), 32);
 #endif
 #if COOP_OPT_BONE_TREE || COOP_OPT_ROT_TR

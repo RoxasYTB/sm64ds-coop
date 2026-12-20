@@ -740,7 +740,7 @@ extern "C" int Coop_SavedCharOf(const u8 *f, int aid) {
         return (f[67] & 0x80) ? (f[67] & 3) : 3;
     return ((f[67] >> (2 * aid - 2)) & 3) ^ 3;
 }
-/* the guests' real characters (param1), the host once they play */
+/* the guests' real characters (create_param), the host once they play */
 extern "C" void Coop_SaveGuestChars(CoopRuntime *rt) {
     u8 *f = (u8 *)&g_save_block.file;
     u8 v = f[67];

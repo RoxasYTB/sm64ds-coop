@@ -116,7 +116,7 @@ extern void give_coins(int idx, int amount);
 extern int give_red_coins(int i, int amt);
 extern s8 num_red_coins(void);
 extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v);
-extern int surface_info_test_flag0_x20(int *p);
+extern int clps_is_water(int *p);
 
 extern unsigned char g_game_mode;
 
@@ -304,7 +304,7 @@ void daCoin_c::StepProc() {
     else
         d_bg_ch_actr_update_discrete_no_lava_veneer(&m_with_mesh_clsn);
     if (!m_with_mesh_clsn.is_on_ground()) return;
-    if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0)
+    if (clps_is_water((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0)
         return;
     if (m_speed.y > 0)
         return;
@@ -539,7 +539,7 @@ void daCoin_c::state_launch_near_player() {
         m_disappear_timer = 450;
     }
     if (m_with_mesh_clsn.just_hit_ground()) {
-        if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0) {
+        if (clps_is_water((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0) {
             Audio::play_bank3(NCS_SE_SCT_COIN_BOUND, m_cam_space_pos);
             m_speed.y = FX32_CONST(25);
         }
@@ -557,7 +557,7 @@ void daCoin_c::state_slide_away_from_mario() {
     StepProc();
     bounce_off_wall();
     if (!m_with_mesh_clsn.just_hit_ground()) return;
-    if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) != 0)
+    if (clps_is_water((int *)&m_with_mesh_clsn.get_floor_result()->surface) != 0)
         return;
     Audio::play_bank3(NCS_SE_SCT_COIN_BOUND, m_cam_space_pos);
     if (m_horz_speed == 0) {
@@ -632,7 +632,7 @@ void daCoin_c::state_bounce() {
     floor->surface.copy_normal_to(normal);
 
     if (m_with_mesh_clsn.just_hit_ground() != 0) {
-        if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0) {
+        if (clps_is_water((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0) {
             if (m_disappear_timer > COIN_TIMER_LONG)
                 m_disappear_timer = 15;
             Audio::play_bank3(NCS_SE_SCT_COIN_BOUND, m_cam_space_pos);
@@ -662,7 +662,7 @@ void daCoin_c::state_bounce() {
 
     if (m_with_mesh_clsn.just_hit_ground() != 0)
         return;
-    if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) != 0)
+    if (clps_is_water((int *)&m_with_mesh_clsn.get_floor_result()->surface) != 0)
         return;
 
     if (normal.y != 0) {
@@ -797,11 +797,11 @@ asm int daCoin_c::behavior()
     b Coop_CoinBehavior
 }
 
-extern void set_star_marker(int i, dActor_c *actor, int v2);
+extern void set_star_marker(int i, dActor_c *actor, int marker_type);
 
 s32 daCoin_c::init_resources()
 {
-    /* Vtable slot 0. m_behavior_type is the low nibble of param1 (9..15 become 1)
+    /* Vtable slot 0. m_behavior_type is the low nibble of create_param (9..15 become 1)
      * and selects the physics (launch speed, gravity, terminal velocity), the
      * floor state and the flag bits in m_coin_flags. The actor ID picks the coin
      * type (0x121 red, 0x122 blue, else yellow), which decides the models
@@ -830,7 +830,7 @@ s32 daCoin_c::init_resources()
 
     m_coin_flags = 0;
     cc_radius = FX32_CONST(100);
-    m_behavior_slot = param1 & COIN_BEHAVIOR_MASK;
+    m_behavior_slot = create_param & COIN_BEHAVIOR_MASK;
     m_behavior_type = m_behavior_slot;
     cc_height = FX32_CONST(64);
     m_behavior_slot = m_behavior_type;
@@ -849,7 +849,7 @@ s32 daCoin_c::init_resources()
             m_speed.y = FX32_CONST(36);
             m_coin_flags |= 2;
         } else {
-            u32 flags = param1;
+            u32 flags = create_param;
             if (flags & 8) {
                 m_prev_angle.y = (s16)(((flags & COIN_PARAM_ANGLE_MASK) << 8) + DEG(180));
             } else {
@@ -880,7 +880,7 @@ s32 daCoin_c::init_resources()
         is_red = id;
         is_red = (is_red == ACTOR_RED_COIN);
         if (is_red) {
-            m_spawn_filter = ((param1 >> 4) & 7);
+            m_spawn_filter = ((create_param >> 4) & 7);
             dExtSimpleModel_c::load_file(g_number_model_file);
             m_coin_type = COIN_RED;
             if (sublevel_to_level(g_current_sublevel) == COURSE_EX_LUIGI || m_spawn_filter == g_current_star_id) {
@@ -899,7 +899,7 @@ s32 daCoin_c::init_resources()
             is_blue = id;
             is_blue = (is_blue == ACTOR_BLUE_COIN);
             if (is_blue) {
-                m_spawn_filter = ((param1 >> 4) & 7);
+                m_spawn_filter = ((create_param >> 4) & 7);
                 m_coin_type = COIN_BLUE;
             } else {
                 m_coin_type = COIN_YELLOW;

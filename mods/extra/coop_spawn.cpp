@@ -346,7 +346,7 @@ extern "C" void Coop_SpDumpStep(s32 F) {}
      its own player, from its own random state): purged on both, and the
      first one's spawned again on both with their whole state, the spawner
      by death id, its count made from them.
-   Entries: actor_id_value, param1 (16), area, behavior, disappear timer, heading,
+   Entries: actor_id_value, create_param (16), area, behavior, disappear timer, heading,
    position: 22 bytes, 12 a chunk; at most COOP_SP_N (3 chunks). A fish's:
    COOP_SP_FREC bytes, at most COOP_SP_FN. */
 #define COOP_SP_N 36
@@ -481,7 +481,7 @@ static int Coop_SpFree(const dActor_c *a) { /* a spawned actor nothing holds */
    player (it follows it), not a level one waiting for its switch */
 static int Coop_SpCoin(dActor_c *a) {
     const daCoin_c *c = (const daCoin_c *)a;
-    u32 k = a->param1 & 0xf, b;
+    u32 k = a->create_param & 0xf, b;
     if ((a->actor_id_value != PROFILE_COIN && a->actor_id_value != PROFILE_BLUE_COIN) || !Coop_SpFree(a) || c->m_follow_target != 0)
         return 0;
     if (k != 0 && k != 2 && k != 3 && k != 6)
@@ -514,7 +514,7 @@ static void Coop_SpSnap(void) {
                 continue;
             }
             q = &sSpW[sSpWN++];
-            q->param = (u16)a->param1;
+            q->param = (u16)a->create_param;
             q->maker = (s16)mk->m_death_table_id;
             q->area = a->m_area_id;
             q->flags = (u8)((w->m_state == &s_passed_state) | (*hit == a) << 1);
@@ -544,7 +544,7 @@ static void Coop_SpSnap(void) {
                 continue;
             }
             q = &sSpT[sSpTN++];
-            q->param = (u16)a->param1;
+            q->param = (u16)a->create_param;
             q->area = a->m_area_id;
             q->state = (u8)b->m_state;
             q->kind = b->m_kind;
@@ -569,7 +569,7 @@ static void Coop_SpSnap(void) {
                 continue;
             }
             q = &sSpB[sSpBN++];
-            q->param = (u16)a->param1;
+            q->param = (u16)a->create_param;
             q->leader = (s16)ld->m_death_table_id;
             q->area = a->m_area_id;
             q->state = (u8)b->m_state;
@@ -589,7 +589,7 @@ static void Coop_SpSnap(void) {
                 continue;
             }
             q = &sSpF[sSpFN++];
-            q->param = (u16)a->param1;
+            q->param = (u16)a->create_param;
             q->spawner = (s16)sp->m_death_table_id;
             q->area = a->m_area_id;
             q->state = (u8)f->m_state;
@@ -614,7 +614,7 @@ static void Coop_SpSnap(void) {
         }
         r = &sSp[sSpN++];
         r->aid = a->actor_id_value;
-        r->param = (u16)a->param1;
+        r->param = (u16)a->create_param;
         r->area = a->m_area_id;
         r->beh = (u8)c->m_behavior_type;
         r->timer = c->m_disappear_timer;
@@ -978,7 +978,7 @@ static int Coop_SpFlyMake(const u8 *d) {
     if (b->m_state >= 6)
         b->m_flags &= ~ACTOR_MFLAG_NO_FORCE_THINK; /* (as state5 left it) */
     if (b->m_state == 7)
-        b->set_ranges(FX32_CONST(50), FX32_CONST(50), 0x1000000, FX32_CONST(800)); /* (as state6 left it) */
+        b->set_ranges(FX32_CONST(50), FX32_CONST(50), 0x1000000, FX32_CONST(800)); /* (as update_transform left it) */
     return 1;
 }
 static int Coop_SpRingMake(const u8 *d) {

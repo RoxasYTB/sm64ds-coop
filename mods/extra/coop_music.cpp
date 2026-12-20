@@ -51,7 +51,7 @@ extern "C" unsigned int Coop_SysSe(unsigned int id) {
    g_local_player_id only, as here. */
 /* (issue #5) The face of the form a change goes to: the texture pattern
    set_anim gives it for the animation playing (m_char_file_base = animation id
-   * 4), as when param1 is that form. A form's pattern changes only in
+   * 4), as when create_param is that form. A form's pattern changes only in
    set_anim while it is worn: a Mario cap taken again after a hit (st_hurt's
    set_anim ran as Mario, then the cap flew) showed the hurt face, frozen
    until the next animation change. All 100 patterns are loaded with the
@@ -119,7 +119,7 @@ int Coop_AlarmLong(u32 h, u32 a, u32 b, const FxVec3 &pos, s16 e) {
     return Audio::play_long(h, a, b, pos, e);
 }
 
-/* Our player's NCS_GRP_CHARBGM_x (s_character_voice_groups: 0x34 + param1) back in
+/* Our player's NCS_GRP_CHARBGM_x (s_character_voice_groups: 0x34 + create_param) back in
    after the other's character change (Coop_SetPeerCharOf) or its voice load
    (Coop_VoiceSync), only when a wave archive of it is out: a reload frees it
    first and cuts a power-up music of ours that is playing. */
@@ -134,7 +134,7 @@ void Coop_OurCharBgm(void) {
     u32 i;
     if (me == 0)
         return;
-    l = (const u32 *)NNS_SndArcGetGroupInfo(52 + (me->param1 & 3));
+    l = (const u32 *)NNS_SndArcGetGroupInfo(52 + (me->create_param & 3));
     if (l == 0)
         return;
     for (i = 0; i < l[0]; i++) {

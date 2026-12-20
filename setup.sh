@@ -11,7 +11,7 @@
 # --build: a build/ to start from (the decomp objects and its relocatable lcf).
 set -euo pipefail
 
-PIN=85da0b26205e73a501e29a844e7dba0d3380c2f2
+PIN=932010026892f78f324b38996a74e976b233e9bd
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM="" MW="" BIN="" BLD="" READABLE=""
 while [[ $# -gt 0 ]]; do

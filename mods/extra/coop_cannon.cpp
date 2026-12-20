@@ -76,7 +76,7 @@
 #include "game/actors/object/cannon.h"
 #include "game/camera/camera.h"
 #include "engine/input/controller_state.h"
-#include "engine/math/approach_helpers.h"
+#include "engine/math/approach.h"
 #include "engine/math/calc.h"
 #include "nitro/fx/fx_types.h"
 #include "audio/sound_player.h"

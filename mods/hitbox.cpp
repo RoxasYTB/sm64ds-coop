@@ -22,7 +22,7 @@
 #include "game/player/player_actor.h"
 #include "nitro/fx/fx_coprocessor.h"
 
-#define DCC_BIT_28 0x10000000
+#define DCC_NO_VERTICAL_PUSHBACK 0x10000000
 
 /* C2, the base-subobject constructor. The vptr store is the compiler's; the
  * body is only what the ROM's constructor actually writes -- both intrusive
@@ -222,7 +222,7 @@ void dCc_c::process() {
                     s_list_head->pushback.z = -FX_MUL(separation.z, overlap);
                     other->pushback.x = 0;
                     other->pushback.z = 0;
-                } else if (!(flags & DCC_BIT_28) && !(other_flags & DCC_BIT_28)) {
+                } else if (!(flags & DCC_NO_VERTICAL_PUSHBACK) && !(other_flags & DCC_NO_VERTICAL_PUSHBACK)) {
                     if (separation.y < 0) {
                         fx32 half_vertical_overlap = vertical_overlap >> 1;
                         s_list_head->pushback.y = half_vertical_overlap;

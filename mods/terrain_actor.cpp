@@ -60,7 +60,7 @@
  * Callers are daPly_c, daBmb_c and daObjBlockS_c. They take the mover as the
  * event's `other'. The two ray functions cast a line from 60 units above the
  * mover along its facing -- 100 units for on_attacked2, 150 for on_kicked, 130
- * for either when the mover's param1 is 2 -- and copy the hit record out of
+ * for either when the mover's create_param is 2 -- and copy the hit record out of
  * the line checker before asking it for the collider ID.
  *
  * Leftovers: C linkage and each caller's own scalar spelling of these names
@@ -144,7 +144,7 @@ int TerrainContactEvent::notify_front_attacked2(dActor_c *mover) {
     end.y = y + FX32_CONST(60);
 
     int reach = BG_PUNCH_REACH;
-    if (mover->param1 == 2)
+    if (mover->create_param == 2)
         reach = BG_WARIO_REACH;
     end.x += reach * FX_SinIdx((u16)mover->m_angle.y >> 4);
     end.z += reach * FX_CosIdx((u16)mover->m_angle.y >> 4);
@@ -187,7 +187,7 @@ int TerrainContactEvent::notify_front_kicked(dActor_c *mover) {
     end.y = y + FX32_CONST(60);
 
     int reach = BG_KICK_REACH;
-    if (mover->param1 == 2)
+    if (mover->create_param == 2)
         reach = BG_WARIO_REACH;
 
     end.x += reach * FX_SinIdx((u16)mover->m_angle.y >> 4);

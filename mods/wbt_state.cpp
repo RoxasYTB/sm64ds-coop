@@ -174,7 +174,7 @@ extern "C" int Coop_NewId(int id, dActor_c *a) {
         q->actor_id_value = a->actor_id_value;
         q->n = (u8)n;
         q->age = 0;
-        q->param = a->param1;
+        q->param = a->create_param;
         q->x = (s16)(a->m_pos.x >> 12);
         q->y = (s16)(a->m_pos.y >> 12);
         q->z = (s16)(a->m_pos.z >> 12);
@@ -516,8 +516,8 @@ static void Coop_SwitchesOut(daPly_c *p) {
         const CoopEnemyBlock *r = Coop_RxEnemies();
         dActor_c *a = 0;
         if ((r->flags & 2) && Coop_GetSync()->objLevel == r->level)
-            g_save_block.file.flags1 |= FILE_FLAGS1_QUESTION_SWITCH_PRESSED;
-        if (!(g_save_block.file.flags1 & FILE_FLAGS1_QUESTION_SWITCH_PRESSED))
+            g_save_block.file.file_flags |= FILE_FLAG_QUESTION_SWITCH_PRESSED;
+        if (!(g_save_block.file.file_flags & FILE_FLAG_QUESTION_SWITCH_PRESSED))
             return;
         /* pressed (here or there): every switch shows it, as when the course loads with it */
         while ((a = dActor_c::find_with_actor_id(26, a)) != 0) {
@@ -553,7 +553,7 @@ extern "C++" void Coop_PowersIn(daPly_c *p, const CoopFx *fx) {
         u8 w = fx->powers;
         {   /* metal on/off (0x20, live): hand the animation between the two
                models as init_metal_wario/end_metal do; 1 = drawn (blinks) */
-            u32 v = p->param1 & PLAYER_PARAM_CHAR_MASK;
+            u32 v = p->create_param & PLAYER_PARAM_CHAR_MASK;
             int on = (w >> 5) & 1;
             if (v >= 4 || p->m_models.m_body_models[4] == 0 || p->m_models.m_body_models[v] == 0)
                 on = 0, w &= ~1;

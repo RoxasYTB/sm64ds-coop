@@ -116,12 +116,12 @@ typedef struct {
     u32 f0 : 4;
     u32 f4 : 4;
     u32 f8 : 24;
-    u32 w1;
-    u8 b8;
-    u8 b9;
-    u8 ba;
-    u8 bb;
-    s16 hc;
+    u32 arg;
+    u8 packet_size_low;
+    u8 tail_0;
+    u8 tail_1;
+    u8 tail_2;
+    s16 pad_0c;
 } raw_msg;
 typedef char
     WFSParentContextListMustBe0xc0[(int)&((WFSParentContext *)0)->list == 192 ? 1 : -1];
@@ -138,8 +138,8 @@ extern u32 MB_GetSegmentLength(FSFile *file);
 extern int MB_Init(void *work, const MBUserInfo *user, int ggid0, int ggid1, u16 tgid, int dma);
 extern int MB_ReadSegment(FSFile *file, void *buf, u32 len);
 extern int MB_RegisterFile(MBGameRegistry *game_reg, const void *buf);
-extern int MB_SetParentCommParam(int a, int b, int c);
-extern int MB_StartParent(int param0);
+extern int MB_SetParentCommParam(int parentMaxSize, int childMaxSize, int maxEntry);
+extern int MB_StartParent(int channel);
 extern void OS_GetMacAddress(void *p);
 extern void OS_GetOwnerInfo(void *dst);
 extern int OS_GetTickLo(void);
@@ -318,14 +318,14 @@ void wf_si_move_list(WFSiFileList **from, WFSiFileList **to, WFSiFileList *node)
 WFSiFileList *wf_si_find_alive_for_id(WFSParentContext *area, int blockId);
 WFSiFileList *wf_si_find_busy(WFSParentContext *area, int offset, int size);
 WFSiFileList *wf_si_find_alive(WFSParentContext *area, int offset, int size);
-void wf_si_send_open_ack(char *r7, WFSiFileList *node, int);
+void wf_si_send_open_ack(char *context, WFSiFileList *node, int);
 void wf_si_send_ack(void);
 void wf_si_on_send_message_done(void *arg);
 void wf_si_end_task_thread(void);
 void wf_si_create_task_thread(void);
 void wf_si_task_thread(void);
 void wf_si_notify_busy(void);
-int wf_si_replace_rom_archive(int *r6);
+int wf_si_replace_rom_archive(int *cursor);
 void wf_si_load_tables(void);
 int wf_si_rom_archive_proc(FSFile *self, int sel);
 int wf_si_write_rom_callback(FSArchive *p_arc, const void *src, u32 pos, u32 size);
@@ -886,7 +886,7 @@ void link_step_download_play_parent(void) { link_step_local(); }
    flag and copy this frame's input record (g_local_input_record) into all four
    player records of g_player_input_records. Each field is copied with one chained
    assignment, record 3 first: the cartridge reads every record back before
-   it stores the next, which is how mwccarm evaluates a = b = c, and takes
+   it stores the next, which is how mwccarm evaluates a = b = maxEntry, and takes
    the touch samples of records 3, 2 and 1 from their own addresses (three
    literal-pool words, one per record). The byte loop runs 0x11
    times, over every settings byte. */
@@ -1284,7 +1284,7 @@ int link_poll_handshake(void) {
 /* Check a file operation's result: nonzero passes (1). Zero sets link
    error bit 0x80 in g_link_status_flags and returns whether this is a
    download-play child (MB_IsMultiBootChild), which cannot read the
-   card again; my_fs_report_failure then sleeps the thread (see myFS_ReadFile.c). */
+   card again; my_fs_report_failure then sleeps the thread (see myFS_ReadFile.maxEntry). */
 int link_check_file_result(int arg) {
     if (arg != 0)
         return 1;
@@ -1676,17 +1676,17 @@ extern "C" char s_char_change_state[], s_open_close_state[];
 void Coop_CharDoors(CoopRuntime *rt) {
     dActor_c *a = 0;
     const CoopPlayerState *o = &rt->peers[rt->isHost ? 1 : 0];
-    int mine, c, idx;
+    int mine, maxEntry, idx;
     if (g_players[0] == 0)
         return;
-    mine = ((dActor_c *)(void *)g_players[0])->param1 & 3;
+    mine = ((dActor_c *)(void *)g_players[0])->create_param & 3;
     while ((a = dActor_c::find_with_actor_id(353 /* DOOR */, a)) != 0) {
         daDoor_c *d = (daDoor_c *)a;
         idx = d->m_key_model_idx;
         if (idx < 1 || idx > 3 || d->m_state == s_char_change_state || d->m_state == s_open_close_state)
             continue;
-        c = idx - 1; /* the character behind it (s_key_model_characters) */
-        a->param1 = (c != mine && o->magic != 0 && (o->flags & COOP_FLAG_IN_STAGE) && (o->character & 3) == c)
+        maxEntry = idx - 1; /* the character behind it (s_key_model_characters) */
+        a->create_param = (maxEntry != mine && o->magic != 0 && (o->flags & COOP_FLAG_IN_STAGE) && (o->character & 3) == maxEntry)
                         ? 13 : (u32)(idx + 8);
     }
 }
@@ -1751,7 +1751,7 @@ static void Coop_TickBody(CoopRuntime *rt) {
 
     Coop_SaveSync(&rt->localState.ptPad, rt->peers[rt->isHost ? 1 : 0].ptPad, rt->localState.flags & COOP_FLAG_IN_STAGE);
     if (rt->localState.flags & COOP_FLAG_IN_STAGE) {
-        if (rt->isHost) /* the guests' real ones (param1): mods/extra/coop_four.cpp */
+        if (rt->isHost) /* the guests' real ones (create_param): mods/extra/coop_four.cpp */
             Coop_SaveGuestChars(rt);
         Coop_CharDoorsX(rt); /* (not in a course: no character door there) */
         rt->autoStart = 0; /* the adventure is up: no more menu auto-start */
@@ -2388,7 +2388,7 @@ static void Coop_PlyOnEvent(daPly_c *p, daPly_c *src, int ev) {
         FxVec3 v = src->m_pos;
         if (p->m_obj_in_mouth == src)
             p->m_obj_in_mouth = 0;
-        p->hurt(v, 1, 0, 0, (src->param1 + 1) & U8_MAX, 1);
+        p->hurt(v, 1, 0, 0, (src->create_param + 1) & U8_MAX, 1);
         break;
     }
     }
@@ -2432,7 +2432,7 @@ void Coop_PlyPublishFx(daPly_c *p) {
     int k = 0;
     if (fx == 0)
         return;
-    if ((p->param1 & PLAYER_PARAM_CHAR_MASK) == PLAYER_CHAR_YOSHI && p->m_models.m_head_models[3] != 0) {
+    if ((p->create_param & PLAYER_PARAM_CHAR_MASK) == PLAYER_CHAR_YOSHI && p->m_models.m_head_models[3] != 0) {
         dExtAnmModel_c *h = (dExtAnmModel_c *)p->m_models.m_head_models[3];
         int i;
         for (i = 1; i <= 7; i++) {
@@ -2509,10 +2509,10 @@ void Coop_PlyApplyFx(daPly_c *p) {
         u32 want = st->character & 3;
         if (p->m_cap_flags != 0)
             p->update_character_change();
-        else if ((p->param1 & 3) != want)
+        else if ((p->create_param & 3) != want)
             p->set_new_hat_character(want, 0, 1);
     }
-    if ((p->param1 & PLAYER_PARAM_CHAR_MASK) == PLAYER_CHAR_YOSHI && p->m_models.m_head_models[3] != 0) {
+    if ((p->create_param & PLAYER_PARAM_CHAR_MASK) == PLAYER_CHAR_YOSHI && p->m_models.m_head_models[3] != 0) {
         dExtAnmModel_c *h = (dExtAnmModel_c *)p->m_models.m_head_models[3];
         void *f = CoopHeadFile(fx->headAnim & COOP_FX_HEAD_ANIM_MASK);
         if (f != 0 && (void *)h->file != f)
@@ -2648,7 +2648,7 @@ static void Coop_SyncEnemies(void) {
     const CoopEnemyBlock *r = Coop_RxEnemies();
     u8 cnt = r->objCnt;
     b->level = g_current_sublevel;
-    b->flags = (is_cannon_open_in_cur_level() ? 1 : 0) | ((g_save_block.file.flags1 >> 30) & 2); /* 2: the "?" switch */
+    b->flags = (is_cannon_open_in_cur_level() ? 1 : 0) | ((g_save_block.file.file_flags >> 30) & 2); /* 2: the "?" switch */
     /* what we run that the other player can see: the two nearest to it every
        frame, plus one more in turn */
     n = 0;
@@ -2685,14 +2685,14 @@ static void Coop_SyncEnemies(void) {
     h = 0;
     if (Coop_IsHost()) { /* the host's word: one of its spawned objects in turn */
         dActor_c *o, *pick = 0;
-        int c = 0;
+        int maxEntry = 0;
         for (o = dActor_c::next_after(0); o != 0; o = dActor_c::next_after(o))
             if (o->m_death_table_id <= COOP_SPAWN_ID_TOP && !o->should_be_killed) {
-                if (c == sy->liveNext)
+                if (maxEntry == sy->liveNext)
                     pick = o;
-                c++;
+                maxEntry++;
             }
-        sy->liveNext = sy->liveNext + 1 < c ? sy->liveNext + 1 : 0;
+        sy->liveNext = sy->liveNext + 1 < maxEntry ? sy->liveNext + 1 : 0;
         if (pick != 0) {
             CoopSpawn *q = &b->sp[h++];
             q->id = pick->m_death_table_id;
@@ -2700,7 +2700,7 @@ static void Coop_SyncEnemies(void) {
             q->actor_id_value = pick->actor_id_value;
             q->n = 0;
             q->age = 0;
-            q->param = pick->param1;
+            q->param = pick->create_param;
             q->x = (s16)(pick->m_pos.x >> 12);
             q->y = (s16)(pick->m_pos.y >> 12);
             q->z = (s16)(pick->m_pos.z >> 12);

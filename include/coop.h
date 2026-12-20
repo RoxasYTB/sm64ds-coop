@@ -138,7 +138,7 @@ typedef struct CoopSpawn {
     u16 actor_id_value;
     u8  n;            /* the spawner's child counter it used */
     u8  age;          /* frames since it was spawned (resent while < 30) */
-    u32 param;        /* param1 */
+    u32 param;        /* create_param */
     s16 x, y, z;      /* m_pos >> 12 */
     s16 ry;
 } CoopSpawn;         /* 20 bytes */
@@ -608,7 +608,7 @@ typedef struct CoopLs {
     s16 hashFrame;
     s16 sry;          /* the sender's player at the session start: angle... */
     s32 sx, sy, sz;   /* ...and position (initial state, exchanged once) */
-    u8  sch;          /* ...and character (param1 & 3), star + 1 << 2. From own.f
+    u8  sch;          /* ...and character (create_param & 3), star + 1 << 2. From own.f
                          COOP_NS_VF on, own.f's speeds (sx..sz), state timer (sry)
                          and step (sch) instead (Coop_NsTakeV) */
     u8  sess;         /* 1: running the lockstep session `epoch`, 0: not (left, elsewhere), 3: on its way to `epoch` */
@@ -660,7 +660,7 @@ typedef struct CoopPlayerState {
     s16 rot_y;         /* 0x10: m_angle.y */
     u16 animId;       /* 0x12: m_char_file_base >> 2 */
     u16 anim_frame;    /* 0x14: curr_frame >> 8 (4.4 fixed) */
-    u8  character;    /* 0x16: param1 & 3 (0=Mario,1=Luigi,2=Wario,3=Yoshi) */
+    u8  character;    /* 0x16: create_param & 3 (0=Mario,1=Luigi,2=Wario,3=Yoshi) */
     u8  hatCharacter; /* 0x17: m_character & 3 */
     u16 eventSeq;     /* 0x18: monotonic event counter (Phase 2) */
     u8  eventType;    /* 0x1A: world/enemy/star event type */

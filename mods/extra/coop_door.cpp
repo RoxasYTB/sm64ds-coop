@@ -11,7 +11,7 @@
    alike. For the other player its unlock (St_Unlocking: try_talk_to_door(1),
    the star, its "unlocked" message, a talk whose box is its console's) and
    its opening run here, less this console's view: the camera hold bit
-   (set_flag_3), the camera behind our player, change_area and the music fade
+   (hold_for_script), the camera behind our player, change_area and the music fade
    the end waits for (its console's: the end does not wait here). The
    decision is its console's: its star count (Coop_DoorStars, from its
    truths), its character for "is Mario" (retail: its save's), the save bit
@@ -29,7 +29,7 @@
 #include "game/actors/object/door.h"
 #include "game/camera/camera.h"
 #include "engine/save/save_section.h"
-#include "engine/math/approach_helpers.h"
+#include "engine/math/approach.h"
 
 extern daPly_c *g_players[];
 extern dCamera_c *g_camera;
@@ -137,7 +137,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
             }
             if ((g->pad_115[0] & 15) == 2 && g->m_state == &daStarGate_c::s_state_unlocking) {
                 if (!q->is_opening_door_with_star()) { /* st_unlocking_main */
-                    g_save_block.file.flags1 |= 0x8000u << s_star_gate_infos[g->param1].save_flag;
+                    g_save_block.file.file_flags |= 0x8000u << s_star_gate_infos[g->create_param].save_flag;
                     Coop_GateOpen(g, q, F);
                 }
                 return 2;
@@ -171,12 +171,12 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     if (Coop_DoorHeld(slot))
         return busy ? 1 : 2; /* its state here is not its owner's: no decision from it */
     /* st_wait_main for the other player, from its console's view */
-    e = &s_star_gate_infos[g->param1];
+    e = &s_star_gate_infos[g->create_param];
     special = e->numStars == 80;
     enough = Coop_DoorStars(slot) >= e->numStars;
     mario = pl->m_character == 0;
     g->pad_115[1] = Coop_GateShown(g);
-    if (!(g_save_block.file.flags1 & (0x8000u << e->save_flag)) &&
+    if (!(g_save_block.file.file_flags & (0x8000u << e->save_flag)) &&
         (!special || (g->m_scale.z > 0 && (!enough || !mario)))) {
         if (!(mario && !special && enough))
             return busy ? 1 : 2; /* its message: its console's */

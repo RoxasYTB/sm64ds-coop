@@ -858,7 +858,7 @@ extern "C" void Coop_KingShadow(daBombking_c *k) { /* daBombking_c::update_shado
 struct CoopPgK {
     const daPicGate_c *g;
     const daPicGate_c::RippleParams *w;
-    u32 param1;
+    u32 create_param;
     u16 timer;
     s16 phase;
     u8 front;  /* state 0: past the wavefront, flat */
@@ -872,13 +872,13 @@ static s32 Coop_PgRipple(daPicGate_c *g, s32 r6) { /* daPicGate_c::ripple_height
     s32 r5res, sum;
     if (r4 == 0)
         return 0;
-    if (k->g != g || k->w != w || k->timer != r4 || k->phase != g->m_wave_phase || k->param1 != g->param1) {
+    if (k->g != g || k->w != w || k->timer != r4 || k->phase != g->m_wave_phase || k->create_param != g->create_param) {
         k->g = g;
         k->w = w;
         k->timer = r4;
         k->phase = g->m_wave_phase;
-        k->param1 = g->param1;
-        k->front = ((unsigned char)((g->param1 >> 13) & 3)) == 0;
+        k->create_param = g->create_param;
+        k->front = ((unsigned char)((g->create_param >> 13) & 3)) == 0;
         if (k->front) {
             int a = 65535 / w->phase_step;
             int b = w->wavelength / a;

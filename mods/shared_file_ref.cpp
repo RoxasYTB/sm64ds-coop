@@ -106,22 +106,22 @@ void *SharedFileRef::load() {
         return file_ptr;
     }
 
-    FSFile obj2;
+    FSFile game_file;
     void *cp;
     unsigned int csize;
     unsigned char *raw;
     int fsize;
 
-    open_game_file(&obj2, fileID);
-    fsize = FS_GetLength(&obj2);
+    open_game_file(&game_file, fileID);
+    fsize = FS_GetLength(&game_file);
     if (fsize <= 8)
         OS_Terminate();
     raw = (unsigned char *)Memory::allocate(fsize, FILE_ALLOC_ALIGN);
     DC_FlushRange(raw, fsize);
-    int r = myFS_ReadFile(&obj2, raw, fsize);
+    int r = myFS_ReadFile(&game_file, raw, fsize);
     if (r != fsize)
         return 0;
-    FS_CloseFile(&obj2);
+    FS_CloseFile(&game_file);
     unload_auto_mounted_archive();
     if (is_lz77_tagged(raw) != 0) {
         unsigned int t;

@@ -655,7 +655,7 @@ extern "C" void Coop_SvLend(int on); /* (coop_save.cpp) */
 void Coop_StartFile(void) {
     /* a guest plays the host's file (and slot): never written here (issue #10) */
     Coop_SvLend(COOP_RT != 0 && COOP_RT->active && !COOP_RT->isHost);
-    g_save_block.file.flags2 |= FILE_FLAGS2_INTRO_DONE;
+    g_save_block.file.event_flags |= FILE_EVENT_INTRO_DONE;
     sSpread = 1;
     start_file(COOP_START_LEVEL, 0); /* (debug build: inside the castle, coop.h) */
 }
@@ -1038,7 +1038,7 @@ static void Coop_NsPublish(void) {
 #include "engine/model/model_animated.h"
 #include "engine/model/model_dual_anim.h"
 static void Coop_NsTake(CoopLsOwn *o, daPly_c *p, s32 f) {
-    dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     o->f = (s16)f;
     o->ry = p->m_angle.y;
     o->x = p->m_pos.x; o->y = p->m_pos.y; o->z = p->m_pos.z;
@@ -1066,7 +1066,7 @@ extern "C" int Coop_TkMeet(daPly_c *c, u32 st);
 extern "C" void Coop_TkKoopaFree(void);
 extern "C" void Coop_TkStep(daPly_c *q, u32 st, u8 step, u8 base);
 static void Coop_NsTakeV(CoopNsV *v, daPly_c *p, s32 f) {
-    dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     u32 tm = p->m_state_timer > S16_MAX ? S16_MAX : p->m_state_timer;
     u32 tk = Coop_NsTalkSt((u32)p->m_state) ? Coop_TkId(p) : 0;
     v->f = (s16)f;
@@ -1156,7 +1156,7 @@ static fx32 Coop_NsFrameIn(const dExtAnm2Model_c *b, fx32 fr) {
 /* the animation taken plays once or loops as the owner's (bit 15 of tm):
    set_anim's flags are its state's, a loop by default here */
 static void Coop_NsOnce(daPly_c *q, u32 tm) {
-    dExtAnm2Model_c *b = q->m_models.m_body_models[q->get_body_model_id(q->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    dExtAnm2Model_c *b = q->m_models.m_body_models[q->get_body_model_id(q->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (b != 0 && ((b->num_frames_and_flags & ANIM_FLAG_MASK) != 0) != ((tm >> 15) & 1))
         b->num_frames_and_flags = (b->num_frames_and_flags & ANIM_FRAME_COUNT_MASK) | (tm & 0x8000 ? (u32)ANIM_PLAY_ONCE : 0);
 }
@@ -1302,7 +1302,7 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
        idle's, a sleep's phase): its frame moves by the difference too, in
        1/16 frames, a loop's the short way round. Within 1/16 is the rounding
        of a speed that is not whole (a walk's): left, or it dithers. */
-    body = q->m_models.m_body_models[q->get_body_model_id(q->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    body = q->m_models.m_body_models[q->get_body_model_id(q->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     dfr = alen = 0;
     if (t->anim == h->anim && t->afr != h->afr && (u32)(t->anim << 2) == q->m_char_file_base && body != 0) {
         dfr = (s32)t->afr - (s32)h->afr;
@@ -1816,7 +1816,7 @@ struct Thing { /* as in fListNode.cpp */
     int run_callbacks();
 };
 }
-namespace Absorb02043Fdc {
+namespace ProcessList {
 struct ProcessListDescriptor {
     void *run_each_node();
 };
@@ -1826,15 +1826,15 @@ static void Coop_PerfMainLoop(void) {
     u32 ta, t0, t1, t2, tb; /* (32 bits: a long frame shows as long) */
     ta = (u32)OS_GetTick();
     FManagerC::m_now_loop_proc = FManagerC::DELETE;
-    ((Absorb02043Fdc::ProcessListDescriptor *)&FManagerC::m_delete_manage)->run_each_node();
+    ((ProcessList::ProcessListDescriptor *)&FManagerC::m_delete_manage)->run_each_node();
     FManagerC::m_now_loop_proc = FManagerC::CREATE;
-    ((Absorb02043Fdc::ProcessListDescriptor *)&FManagerC::m_create_manage)->run_each_node();
+    ((ProcessList::ProcessListDescriptor *)&FManagerC::m_create_manage)->run_each_node();
     FManagerC::m_now_loop_proc = FManagerC::EXECUTE;
     t0 = (u32)OS_GetTick();
-    ((Absorb02043Fdc::ProcessListDescriptor *)&FManagerC::m_execute_manage)->run_each_node();
+    ((ProcessList::ProcessListDescriptor *)&FManagerC::m_execute_manage)->run_each_node();
     t1 = (u32)OS_GetTick();
     FManagerC::m_now_loop_proc = FManagerC::DRAW;
-    ((Absorb02043Fdc::ProcessListDescriptor *)&FManagerC::m_draw_manage)->run_each_node();
+    ((ProcessList::ProcessListDescriptor *)&FManagerC::m_draw_manage)->run_each_node();
     t2 = (u32)OS_GetTick();
     FManagerC::m_now_loop_proc = FManagerC::CONNECT;
     FManagerC::m_connect_manage.run_callbacks();
@@ -2973,7 +2973,7 @@ static int Coop_WxFillLate(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
         if (sWxLtB < 0) {
             u32 mw[6];
             int ml;
-            mw[0] = a->param1;
+            mw[0] = a->create_param;
             mw[1] = (u32)a->m_pos.x;
             mw[2] = (u32)a->m_pos.y;
             mw[3] = (u32)a->m_pos.z;
@@ -3034,7 +3034,7 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
             if (!(COOP_FIX_WXDEAD ? Coop_WxIdxLive(ai) : Coop_WxAlive(ai)))
                 continue;
             a = sWxM->idx[ai];
-            mw[0] = a->param1;
+            mw[0] = a->create_param;
             if (a->actor_id_value == PROFILE_SANBO_BODY) {
                 const dActor_c *pv = Coop_WxSanboPrev(a);
                 s16 pid = pv != 0 ? Coop_WxDid(pv) : -1;
@@ -3624,14 +3624,14 @@ extern "C" void Coop_CharDoorsX(CoopRuntime *rt) {
     static u8 sTurn;
     if (Coop_InCourse() || g_players[0] == 0 || (sTurn++ & 3) != 0)
         return; /* (a whole actor-list walk: a tick in 4 is soon enough for a door) */
-    mine = ((dActor_c *)(void *)g_players[0])->param1 & 3;
+    mine = ((dActor_c *)(void *)g_players[0])->create_param & 3;
     while ((a = dActor_c::find_with_actor_id(353 /* DOOR */, a)) != 0) {
         daDoor_c *d = (daDoor_c *)a;
         idx = d->m_key_model_idx;
         if (idx < 1 || idx > 3 || d->m_state == s_char_change_state || d->m_state == s_open_close_state)
             continue;
         c = idx - 1; /* the character behind it (s_key_model_characters) */
-        a->param1 = (c != mine && Coop_CharTaken(rt, c)) ? 13 : (u32)(idx + 8);
+        a->create_param = (c != mine && Coop_CharTaken(rt, c)) ? 13 : (u32)(idx + 8);
     }
 }
 /* The whole blob (Coop_BlobStep) in the bulk room whenever the world
@@ -4053,7 +4053,7 @@ static void Coop_WxManStep(void) {
             int sp = sWx.nLost != 0, b;
             for (i = 0; i < sWx.nIdx && !sp; i++) {
                 const dActor_c *x = sWxM->idx[i];
-                if (!Coop_WxAlive(i) || x->actor_id_value != PROFILE_GORO_ROCK || x->m_death_table_id < 0 || (x->param1 & 0xf) >= 2)
+                if (!Coop_WxAlive(i) || x->actor_id_value != PROFILE_GORO_ROCK || x->m_death_table_id < 0 || (x->create_param & 0xf) >= 2)
                     continue;
                 if (!((sWx.seen[i >> 5] >> (i & 31)) & 1))
                     sp = 1;
@@ -4584,7 +4584,7 @@ static void Coop_NsCapture(s32 F) {
         sNs.myMode = g_controller_inputs[0].mode; /* changed in the pause menu */
     cur.touch = (u8)((g_local_input_record.touch.touch & 1) | ((sNs.myMode & 3) << 1) | (g_game_paused ? 128 : 0) |
                      (g_players[0] != 0 ? 0x20 | ((g_players[0]->m_character & 3) << 3) : 0) |
-                     ((g_save_block.file.flags2 & FILE_FLAGS2_LAKITU_TALK_DONE) ? 64 : 0)); /* 0x40: Lakitu's talk done here */
+                     ((g_save_block.file.event_flags & FILE_EVENT_LAKITU_TALK_DONE) ? 64 : 0)); /* 0x40: Lakitu's talk done here */
     if (sNs.msgWas && !g_msg_box_open) {
         sNs.msgSeq++; /* a local message box closed: its talker may go on */
         sNs.msgAns = g_msg_choice_result & 3; /* with its choice, still held after the box */
@@ -4674,7 +4674,7 @@ static void Coop_NsStartState(void) { /* our start state, sent with every packet
         return;
     sNs.sx = g_players[0]->m_pos.x; sNs.sy = g_players[0]->m_pos.y; sNs.sz = g_players[0]->m_pos.z;
     sNs.sry = g_players[0]->m_angle.y;
-    sNs.sch = (u8)((((dActor_c *)(void *)g_players[0])->param1 & 3) | (((Coop_CurStar() + 1) & 15) << 2));
+    sNs.sch = (u8)((((dActor_c *)(void *)g_players[0])->create_param & 3) | (((Coop_CurStar() + 1) & 15) << 2));
     sNs.segg = Coop_EggOf(g_players[0]);
     Coop_GetSync()->dc[6] = (u16)(u32)g_players[0]; /* spawned: no entrance snap when the session ends */
     if (sNs.sx == 0 && sNs.sz == 0)
@@ -5251,7 +5251,7 @@ extern "C" int Coop_NsStep(void) {
            comes out on both at this frame (Coop_NsCull, the rabbit's flag) */
         if ((in->touch & 0x40) && (F >= COOP_LS_MEET || slot == 0) && !sNs.keyOn) {
             sNs.keyOn = 1;
-            g_save_block.file.flags2 |= FILE_FLAGS2_LAKITU_TALK_DONE; /* (the key on the map too) */
+            g_save_block.file.event_flags |= FILE_EVENT_LAKITU_TALK_DONE; /* (the key on the map too) */
             Coop_FlagsLakitu(); /* a hidden Lakitu here goes before this frame runs */
         }
         /* each player's buttons read through its owner's controller mode */
@@ -5389,12 +5389,12 @@ static void Coop_NsSpawn(CoopNsMem *pm) {
         q->m_speed.x = q->m_speed.y = q->m_speed.z = 0;
         q->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
         q->m_area_id = me->m_area_id;
-        if ((q->param1 & 3) != (pm->sch & 3u)) {
+        if ((q->create_param & 3) != (pm->sch & 3u)) {
             /* (issue #6a) the form its owner wears now: hidden since, it kept the
                cap form it had (its owner lost it, a death), the real character's
                animations played through that model. A fresh copy gets it at its
                Spawn (sch); here the cap change, quiet (log 257) */
-            Coop_Log(257, sNs.F, q->param1 & 3, pm->sch & 3);
+            Coop_Log(257, sNs.F, q->create_param & 3, pm->sch & 3);
             q->set_new_hat_character(pm->sch & 3u, 0, 1);
         }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
@@ -5459,7 +5459,7 @@ static void Coop_NsSpawn(CoopNsMem *pm) {
 /* The update order by aid too: on the guest its own player (created first
    by the level) moves behind the other one in the execute list, once that
    one is alive. Collisions between the two resolve the same way everywhere. */
-struct Absorb0204405C { struct L { void insert_by_priority(void *); }; };
+struct PriorityList { struct List { void insert_by_priority(void *); }; };
 extern "C" int linked_list_remove(void *list, void *node);
 void Coop_NativeOrder(daPly_c *local) {
     daPly_c *o = g_players[1];
@@ -5484,7 +5484,7 @@ void Coop_NativeOrder(daPly_c *local) {
             if (q == 0)
                 continue;
             linked_list_remove(&FManagerC::m_execute_manage, &q->manager.behavior_node);
-            ((Absorb0204405C::L *)&FManagerC::m_execute_manage)->insert_by_priority(&q->manager.behavior_node);
+            ((PriorityList::List *)&FManagerC::m_execute_manage)->insert_by_priority(&q->manager.behavior_node);
         }
         Coop_Log(24, sNs.F, sNs.nm, 1);
         return;
@@ -5493,7 +5493,7 @@ void Coop_NativeOrder(daPly_c *local) {
         return;
     sNs.ordered = sNs.epoch;
     linked_list_remove(&FManagerC::m_execute_manage, &local->manager.behavior_node);
-    ((Absorb0204405C::L *)&FManagerC::m_execute_manage)->insert_by_priority(&local->manager.behavior_node);
+    ((PriorityList::List *)&FManagerC::m_execute_manage)->insert_by_priority(&local->manager.behavior_node);
     Coop_Log(24, sNs.F, 0, 0);
 }
 
@@ -5636,7 +5636,7 @@ static int Coop_WithOther(dActor_c *a) {
     int s;
     if (Coop_OtherSlot(a))
         return 1;
-    if (!((a->actor_id_value == PROFILE_STAR && ((daStar_c *)a)->m_kind == daStar_c::KIND_8) || a->actor_id_value == PROFILE_OBJ_KEY))
+    if (!((a->actor_id_value == PROFILE_STAR && ((daStar_c *)a)->m_kind == daStar_c::KIND_OPEN_ANIM) || a->actor_id_value == PROFILE_OBJ_KEY))
         return 0;
     for (s = 1; s < COOP_MAX_PLAYERS; s++) {
         daPly_c *q = Coop_SesPly(s);
@@ -5990,7 +5990,7 @@ static void Coop_ChompPin(dActor_c *a) {
 /* ---- the castle grounds' Lakitu (issue #11) ----
    C_JUGEM variant 1 is each console's own (out of the fingerprint and the
    transfer: Coop_SpLvView, Coop_WxMakeOk): the locked main door's message
-   sets "Lakitu, come" (flags2 0x10000) on the reader's console only
+   sets "Lakitu, come" (event_flags 0x10000) on the reader's console only
    (Coop_FlagsMask). Retail binds the rest to closest_player(): state_hidden
    freezes the nearest player once it is past the bridge, StateFlyToPlayer
    flies to whoever is nearest then and talks to it. With another player
@@ -6359,9 +6359,9 @@ static void Coop_MipPre(dActor_c *a) {
     }
     if (a->actor_id_value == 187) { /* MIP: out when the records say, not this console's talk */
         daMip_c *m = (daMip_c *)a;
-        sNs.keyKeep = g_save_block.file.flags2;
+        sNs.keyKeep = g_save_block.file.event_flags;
         COOP_HOT.keySet = 1;
-        g_save_block.file.flags2 = (g_save_block.file.flags2 & ~FILE_FLAGS2_LAKITU_TALK_DONE) | (sNs.keyOn ? 0x20000u : 0);
+        g_save_block.file.event_flags = (g_save_block.file.event_flags & ~FILE_EVENT_LAKITU_TALK_DONE) | (sNs.keyOn ? 0x20000u : 0);
         if ((a->m_flags & MFLAG_YOSHI_MOUTH_B) && m->m_talk_state == 0 && Coop_MipIsPlayer(a->m_eating_player) &&
             m->m_talking_player != a->m_eating_player) {
             m->m_talking_player = a->m_eating_player; /* in a Yoshi's mouth: the eater talks */
@@ -6728,7 +6728,7 @@ int Coop_PuppetBehavior(daPly_c *p) {
     p->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
     if ((u32)(aid << 2) != p->m_char_file_base && aid < 256)
         p->set_anim(aid, 0, FX32_ONE, 0);
-    body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     body->curr_frame = (fx32)((u32)afr << 8);
     Coop_PlyApplyFx(p);
     p->prepare_draw();
@@ -8264,7 +8264,7 @@ static void Coop_EggReset(void) { sRedPalN = 0; }
    it to the next level (daPly_c::behavior): its m_param_high, 0 = none. */
 static u8 Coop_EggOf(daPly_c *p) {
     daYegg_c *e;
-    if (p == 0 || (p->param1 & PLAYER_PARAM_CHAR_MASK) != 3 || p->m_held_obj_queue == 0)
+    if (p == 0 || (p->create_param & PLAYER_PARAM_CHAR_MASK) != 3 || p->m_held_obj_queue == 0)
         return 0;
     e = (daYegg_c *)p->m_held_obj_queue[0];
     return e != 0 ? e->m_param_high : 0;
@@ -8292,7 +8292,7 @@ static void Coop_EggsGive(daPly_c *p, u8 egg) {
     if (p == 0 || p->m_held_obj_queue == 0)
         return;
     Coop_EggsDrop(p);
-    if (egg == 0 || (p->param1 & PLAYER_PARAM_CHAR_MASK) != 3)
+    if (egg == 0 || (p->create_param & PLAYER_PARAM_CHAR_MASK) != 3)
         return;
     p->m_egg_params = egg;
     p->spawn_egg(); /* clears m_egg_params */
@@ -8387,7 +8387,7 @@ static void Coop_RedPrep(void) {
         return;
     for (s = 0; s < COOP_MAX_PLAYERS; s++) { /* each Yoshi of a colour of its own here */
         daPly_c *q = Coop_SesPly(s);
-        if (q == 0 || (q->param1 & PLAYER_PARAM_CHAR_MASK) != 3 || (c = Coop_ColorAid(q->m_player_no) & 3) == 0)
+        if (q == 0 || (q->create_param & PLAYER_PARAM_CHAR_MASK) != 3 || (c = Coop_ColorAid(q->m_player_no) & 3) == 0)
             continue;
         for (k = 0; k < 2; k++)
             if ((f = (BMDFile *)hs[k]->file_ptr) != 0 && f->materials != 0) {
@@ -8407,7 +8407,7 @@ static void Coop_RedPrep(void) {
 struct CoopMatState { u32 texture_id, palette_id; u32 pad[6]; u32 tex_pltt_base; u32 polyAttr, dif_amb, spe_emi; };
 /* the colours the egg's Yoshi wears (its colour aid: 0 green, 1 red, 2 blue, 3 yellow) */
 static int Coop_EggIsRed(daYegg_c *e) {
-    if (e->m_player == 0 || (e->m_player->param1 & U8_MAX) != 3 || !Coop_IsActive())
+    if (e->m_player == 0 || (e->m_player->create_param & U8_MAX) != 3 || !Coop_IsActive())
         return 0;
     return Coop_ColorAid(e->m_player->m_player_no) & 3;
 }
@@ -8775,8 +8775,8 @@ void Coop_MapPlayerIcon(int slot, int x, int y, int big) {
 #endif
     daPly_c *p = g_players[slot];
     CoopSync *sy = Coop_GetSync();
-    /* the character it really is (m_character) and the cap it wears (param1) */
-    int ch = p->m_character & 3, form = p->param1 & 3, aid = Coop_ColorAid(slot) & 3, nocap, row;
+    /* the character it really is (m_character) and the cap it wears (create_param) */
+    int ch = p->m_character & 3, form = p->create_param & 3, aid = Coop_ColorAid(slot) & 3, nocap, row;
     int heads, area, s;
     OamEntry l[1];
     u32 key;
@@ -8951,11 +8951,11 @@ static int Coop_StarPup(daStar_c *s) {
    last), whoever unlocks it: the other player cannot find it locked again
    while the unlock still plays, nor after a session that ends mid-way */
 static void Coop_DoorFlag(daDoor_c *d) {
-    const s8 *e = g_door_variant_table + (d->param1 << 4);
+    const s8 *e = g_door_variant_table + (d->create_param << 4);
     if (d->m_state == (void *)s_unlocking_with_star_state)
-        g_save_block.file.flags1 |= 0x8000u << e[10];
+        g_save_block.file.file_flags |= 0x8000u << e[10];
     else if (d->m_state == (void *)s_unlocking_with_key_state)
-        g_save_block.file.flags1 |= 0x100u << e[10];
+        g_save_block.file.file_flags |= 0x100u << e[10];
 }
 /* The other player missed the door's start here (a puppet of its truths,
    Coop_NsFix hold: here it was not walking or waiting when it reached the
@@ -9050,7 +9050,7 @@ static int Coop_DoorLateIn(daDoor_c *d, daPly_c *pl, void *st) {
     if (fr > end)
         fr = end;
     d->m_model.curr_frame = fr;
-    body = pl->m_models.m_body_models[pl->get_body_model_id(pl->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
+    body = pl->m_models.m_body_models[pl->get_body_model_id(pl->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body && (u32)(t->anim << 2) == pl->m_char_file_base)
         body->curr_frame = fr;
     Coop_Log(73, sNs.F, 6, n);
@@ -9065,8 +9065,8 @@ static void Coop_DoorRel(daDoor_c *d, daPly_c *p) {
 /* st_stay_closed_main would send anyone in front straight through (try_open_door;
    a character door into St_CharChange) */
 static int Coop_DoorPlain(daDoor_c *d) {
-    const s8 *e = g_door_variant_table + (d->param1 << 4);
-    u32 f = g_save_block.file.flags1;
+    const s8 *e = g_door_variant_table + (d->create_param << 4);
+    u32 f = g_save_block.file.file_flags;
     if (g_door_character_intro_active != 0)
         return 0;
     if (e[8] >= 0)
@@ -9090,7 +9090,7 @@ static void Coop_DoorVariant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
     }
     if (sFour && g_players[0] != 0 && g_players[0] != pl && g_players[0]->m_character == c)
         taken = 1;
-    d->param1 = (taken && c != pl->m_character) ? 13 : (u32)(c + 9);
+    d->create_param = (taken && c != pl->m_character) ? 13 : (u32)(c + 9);
 }
 /* the slot a door swings for (pad_146[0] != 0) */
 static int Coop_DoorSlot(const daDoor_c *d) { return 1 + ((d->pad_146[0] >> 4) & 3); }
@@ -9115,12 +9115,12 @@ static void Coop_DoorSwing(daDoor_c *d, daPly_c *pl) {
         d->pad_146[0] = 0;
         pl->m_area_id = (s8)(d->m_scale.z < 0 ? d->m_angle.x : d->m_angle.z);
         Coop_DoorRooms(d); /* not change_area, nor the camera bits: ours */
-        play_bank3_sound_at_position(d->param1 == 16 ? 7 : 5, &d->m_cam_space_pos);
+        play_bank3_sound_at_position(d->create_param == 16 ? 7 : 5, &d->m_cam_space_pos);
         Coop_Log(73, sNs.F, 2, pl->m_area_id);
     } else if (d->m_key_model_idx != 0) {
         if (d->m_model.will_hit_frame((u16)(d->m_model.get_frame_count() - 28)) != 0) {
             /* (the camera bits: ours) its voice: the save's character on its console */
-            if (d->param1 != 13)
+            if (d->create_param != 13)
                 Audio::play_char_voice(pl->m_character, 33, d->m_cam_space_pos);
             else
                 pl->play_mamma_mia_sound();
@@ -9139,7 +9139,7 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
     if (d->m_model.finished() == 0)
         return;
     if (d->m_timer == 0) {
-        if (d->param1 != 13) {
+        if (d->create_param != 13) {
             u32 ch = s_key_model_characters[d->m_key_model_idx - 1];
             if (ch == pl->m_character) /* retail: the save's, its owner's own player there */
                 ch = 3;
@@ -9148,7 +9148,7 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
         } else {
             d->m_timer = 64; /* (its 2D sound and music fade: ours) */
         }
-        play_bank3_sound_at_position(d->param1 == 16 ? 7 : 5, &d->m_cam_space_pos);
+        play_bank3_sound_at_position(d->create_param == 16 ? 7 : 5, &d->m_cam_space_pos);
     }
     if (dec_if_above0_byte(&d->m_timer) == 0) {
         u32 cam = g_camera->m_flags & CAM_FLAG_FIXED_LIMIT_BITS;
@@ -9165,8 +9165,8 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
    key") and a character door's first unlock (the intro latch) stay its
    console's: 0. 1: done as there (started, or refused: nothing). */
 static int Coop_DoorUnlock(daDoor_c *d, daPly_c *pl) {
-    const s8 *e = g_door_variant_table + (d->param1 << 4);
-    u32 f = g_save_block.file.flags1;
+    const s8 *e = g_door_variant_table + (d->create_param << 4);
+    u32 f = g_save_block.file.file_flags;
     int held = Coop_DoorHeld(pl->m_player_no);
     if (e[8] >= 0) {
         if ((f & (0x8000u << e[10])) != 0 || Coop_DoorStars(pl->m_player_no) < e[8]) /* (its stars, not ours) */
@@ -9691,7 +9691,7 @@ static u8 sMsgKeep, sMsgPut;
 static void Coop_AnsSlow(void) {
     if (COOP_HOT.keySet) { /* the rabbit's view of Lakitu's talk: the save's own back */
         COOP_HOT.keySet = 0;
-        g_save_block.file.flags2 = (g_save_block.file.flags2 & ~FILE_FLAGS2_LAKITU_TALK_DONE) | (sNs.keyKeep & FILE_FLAGS2_LAKITU_TALK_DONE);
+        g_save_block.file.event_flags = (g_save_block.file.event_flags & ~FILE_EVENT_LAKITU_TALK_DONE) | (sNs.keyKeep & FILE_EVENT_LAKITU_TALK_DONE);
     }
     if (sMsgSet) {
         sMsgSet = 0;
@@ -10274,7 +10274,7 @@ static u8 Coop_CapAs(void) {
         daPly_c *p = g_players[i];
         if (p == 0 || (i != 0 && !(Coop_NativeRunning() && Coop_NsHasSlot(i))))
             continue;
-        if (p->m_character > 2 || p->has_no_cap() || (int)(p->param1 & PLAYER_PARAM_CHAR_MASK) != p->m_character)
+        if (p->m_character > 2 || p->has_no_cap() || (int)(p->create_param & PLAYER_PARAM_CHAR_MASK) != p->m_character)
             return 3;
         if (c >= 0 && c != p->m_character)
             return 3;
@@ -10329,7 +10329,7 @@ extern "C" void Coop_CapTick(void) {
             g_cap_icon_dispatch_flags[i] &= ~3;
     }
     if (Coop_IsActive() && player != 0) {
-        u32 pa = player->param1;
+        u32 pa = player->create_param;
         u8 ch = player->m_character;
         u16 cf = player->m_cap_flags;
         u16 any = Coop_CapCollecting();
@@ -10343,11 +10343,11 @@ extern "C" void Coop_CapTick(void) {
             sCapAs = as;
         }
         player->m_character = as; /* only read by the dispatchers, put back below */
-        player->param1 = as;
+        player->create_param = as;
         player->m_cap_flags = any;
         cap_icon_mgr_dispatch();
         player->m_character = ch;
-        player->param1 = pa;
+        player->create_param = pa;
         player->m_cap_flags = cf;
     } else {
         cap_icon_mgr_dispatch();
@@ -10367,10 +10367,10 @@ static int Coop_CapRefused(daPly_c *p, int c) {
     if (p->has_no_cap())
         return c != p->m_character;
     /* Issues #14, #15: wearing that very cap already (a Yoshi who took Mario's
-       is Mario now: param1, not m_character). Retail keeps such a cap dormant;
+       is Mario now: create_param, not m_character). Retail keeps such a cap dormant;
        taken, a respawning cap came back inside the player, taken again, and
        the cap grab never ended (BBH, THI). */
-    return (int)(p->param1 & PLAYER_PARAM_CHAR_MASK) == c;
+    return (int)(p->create_param & PLAYER_PARAM_CHAR_MASK) == c;
 }
 /* Before a cap's update (Coop_NsCull): check_touch takes the touch dCc_c::process
    left in its collider (the toucher's unique_id), so a touch by a player that
@@ -11029,7 +11029,7 @@ static int Coop_CcTouch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid, u32 sha
             head->pushback.z = -FX_MUL(separation.z, overlap);
             other->pushback.x = 0;
             other->pushback.z = 0;
-        } else if (!(flags & 0x10000000) && !(other_flags & DCC_BIT_28)) {
+        } else if (!(flags & 0x10000000) && !(other_flags & DCC_NO_VERTICAL_PUSHBACK)) {
             if (separation.y < 0) {
                 fx32 h = vertical_overlap >> 1;
                 head->pushback.y = h;
@@ -11775,7 +11775,7 @@ extern "C" CoopLab gCoopLab;
 CoopLab gCoopLab = {{'C', 'O', 'O', 'P', 'L', 'A', 'B', '1'}};
 extern "C++" s8 g_current_area_id;
 extern SharedFileRef *const g_player_anim_files[196];
-extern SharedFileRef *const g_player_anim_files_part2[540];
+extern SharedFileRef *const g_player_char_anim_files[540];
 struct ActorList;
 extern ActorList s_actor_list;
 static void Coop_LabTick(void) {
@@ -11872,7 +11872,7 @@ static void Coop_LabTick(void) {
         q->z = p->m_pos.z;
         q->ry = p->m_angle.y;
         q->ch = (u8)(p->m_character & 3);
-        q->form = (u8)(p->param1 & 3);
+        q->form = (u8)(p->create_param & 3);
         q->aid = (u8)(s == 0 ? Coop_GetLocalAid() : Coop_PuppetToAid(s));
         q->inSes = (u8)(s == 0 || (Coop_NativeRunning() && Coop_NsHasSlot(s)));
     }
@@ -11887,9 +11887,9 @@ static void Coop_LabTick(void) {
         m->body = 0;
         if (p == 0 || g_current_scene == 0 || *(u16 *)((u8 *)g_current_scene + 12) != 3)
             continue; /* (the stage scene only: overlay 2's tables) */
-        k = p->m_char_file_base + (p->param1 & 3);
+        k = p->m_char_file_base + (p->create_param & 3);
         m->bca = (u16)k; /* the table's index: the bench reads the handle */
-        m->bm = (u16)(p->m_is_metal ? 4 : (p->param1 & PLAYER_PARAM_CHAR_MASK)); /* (get_body_model_id) */
+        m->bm = (u16)(p->m_is_metal ? 4 : (p->create_param & PLAYER_PARAM_CHAR_MASK)); /* (get_body_model_id) */
         m->body = (u32)p->m_models.m_body_models[m->bm < 5 ? m->bm : 0];
     }
     if ((l->tick & 15) == 0 && Memory::root_heap_ptr != 0) {
@@ -11898,7 +11898,7 @@ static void Coop_LabTick(void) {
     }
     l->actList = (u32)&s_actor_list;
     l->tabA = (u32)g_player_anim_files;
-    l->tabB = (u32)g_player_anim_files_part2;
+    l->tabB = (u32)g_player_char_anim_files;
     DC_FlushRange(l, sizeof(*l)); /* (the bench reads RAM) */
 }
 extern "C" void Coop_LabSolo(void) { Coop_LabTick(); }

@@ -35,8 +35,8 @@
    ---- the camera ----
    While an NPC updates for the other player's talk here (the Buddy's scene,
    King Bob-omb's talks), whatever it does to our camera is undone after its
-   update: where the camera looks and stands, its hold bit (set_flag_3, 8) and
-   the cannon view set_flag_3 clears. Shakes stay. */
+   update: where the camera looks and stands, its hold bit (hold_for_script, 8) and
+   the cannon view hold_for_script clears. Shakes stay. */
 #include "base_types.h"
 #include "coop.h"
 #include "game/player/player_actor.h"

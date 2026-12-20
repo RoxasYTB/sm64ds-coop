@@ -5127,7 +5127,8 @@ extern "C" int Coop_NsStep(void) {
             Coop_MeetCool();
             return 0;
         }
-        if (sFour && !((const CoopRuntime *)g_mb_segment_buffer)->isHost && ((const CoopRuntime *)g_mb_segment_buffer)->rxAge > 30) {
+        if (sFour && !((const CoopRuntime *)g_mb_segment_buffer)->isHost &&
+            ((const CoopRuntime *)g_mb_segment_buffer)->rxAge > (COOP_FIX_HOSTLOAD && !Coop_NsHasAid(0) ? COOP_HOST_LOAD_VB : 30)) {
             Coop_Log(247, F, ((const CoopRuntime *)g_mb_segment_buffer)->rxAge, waited); /* the host silent (off, out of range): no one relays, each alone */
             Coop_NsEnd(14);
             Coop_MeetCool();
@@ -5155,6 +5156,10 @@ extern "C" int Coop_NsStep(void) {
         Coop_NsMerge();
         Coop_WxMerge();
     }
+#if COOP_FIX_HOSTLOAD
+    if (sFour && waited > 30 && !Coop_IsHost() && !Coop_NsHasAid(0))
+        Coop_Log(278, F, waited, ((const CoopRuntime *)g_mb_segment_buffer)->rxAge); /* a hold through the host's silence (its load) */
+#endif
 #if COOP_LOG
     Coop_PaceHoldEnd();
     if (held) { /* (log 181) */
@@ -5678,6 +5683,9 @@ static int Coop_DoorStep(dActor_c *a);
 extern "C" int Coop_GateStep(dActor_c *a); /* (coop_door.cpp) */
 static int Coop_OtherTalk(dActor_c *a);
 static void Coop_CapGate(dActor_c *a);
+#if COOP_FIX_FLOWER
+static void Coop_FlowerGate(dActor_c *a);
+#endif
 static int Coop_StarPup(daStar_c *s);
 /* The other player, and what its door unlock puts on it (the star, kind 8;
    the key): drawn in any room. (Out of ITCM: Coop_NsCull asks only for
@@ -6058,10 +6066,11 @@ static void Coop_JugemPre(dActor_c *a) {
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses
    (Coop_IsBoss), the door 0x161, the star gate 0x162, the door key 0x11a
    (Coop_WithOther), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (Coop_TkNpc), the
-   cannon 0xcf (Coop_CnnPre), Lakitu 0xeb (Coop_JugemPre). Every other actor
+   cannon 0xcf (Coop_CnnPre), Lakitu 0xeb (Coop_JugemPre), the flower 0x132
+   (Coop_FlowerGate, COOP_FIX_FLOWER). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
 static const u32 sNsOwn[12] = {0, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u,
-                               75505672u, 0, 0, 6u};
+                               75505672u, COOP_FIX_FLOWER ? 1u << (PROFILE_POWER_UP_ITEM & 31) : 0, 0, 6u};
 static void Coop_HotOwn(void) { /* (out of ITCM: once) */
     int i;
     for (i = 0; i < 12; i++)
@@ -6460,6 +6469,10 @@ static void Coop_NsPre(dActor_c *a) {
         Coop_CnnPre(a);
     if (a->actor_id_value == PROFILE_C_JUGEM) /* C_JUGEM: the castle grounds' Lakitu, ours only (issue #11) */
         Coop_JugemPre(a);
+#if COOP_FIX_FLOWER
+    if (a->actor_id_value == PROFILE_POWER_UP_ITEM) /* POWER_UP_ITEM: the mirror room's, Luigi's only (issue #24) */
+        Coop_FlowerGate(a);
+#endif
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)g_players[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         Coop_CnnDebugWarp();
@@ -9926,6 +9939,26 @@ static void Coop_LinkLost(void) {
     if (g_current_msg_id == COOP_MSG_GUEST)
         dScene_c::start_scene_fade(1, 0, 0); /* to the title, as Save & Quit */
 }
+/* A guest that found a host of another version (coop_four.cpp
+   Coop_HostVerOk: not joined) plays the link's error sound, once, on its
+   "LOADING GAME DATA..." (an image: no text of ours fits there; leaving it
+   for the title mid-load is not safe): it waits on, as for no host at all.
+   Each console needs the same co-op version. */
+#include "audio/sound_ids.h"
+#include "audio/sound_player.h"
+extern "C" int Coop_VerBad(void);
+static u8 sVerSaid;
+extern "C" void Coop_VerSignal(void) {
+    if (!Coop_VerBad()) {
+        sVerSaid = 0;
+        return;
+    }
+    if (sVerSaid)
+        return;
+    sVerSaid = 1;
+    Coop_Log(281, 1, 0, 0);
+    sound_play_bank2_2_d(NCS_SE_BTL_CONNECT_ERROR);
+}
 void Coop_TickOutside(void) {
     if (!Coop_NativeRunning())
         Coop_Tick();
@@ -10468,6 +10501,33 @@ static void Coop_CapGate(dActor_c *a) {
         }
     }
 }
+#if COOP_FIX_FLOWER
+/* The mirror room's flowers (the castle's upper floor; create_param
+   COOP_FLOWER_LUIGI, they never go): retail makes them only for Luigi, its
+   nearest player when they are made (daObjPowerUpItem_c::init_resources),
+   so no one else ever touches them. In a session every console has them
+   (made where Luigi was nearest, or by the world transfer), and Mario's
+   balloon there (its music, which the castle does not load) froze the game
+   on every console (issue #24). A touch by any other character is dropped,
+   as Coop_CapGate's (check_pickup reads the toucher from the collider). */
+#include "game/actors/item/power_flower.h"
+#define COOP_FLOWER_LUIGI U16_MAX /* (power_flower.cpp FLOWER_PARAM_PERSISTENT) */
+static void Coop_FlowerGate(dActor_c *a) {
+    daObjPowerUpItem_c *f = (daObjPowerUpItem_c *)a;
+    u32 who = f->md_cc_ac_c.other_owner;
+    int i;
+    if (!Coop_IsActive() || g_game_mode == 1 || who == 0 || a->create_param != COOP_FLOWER_LUIGI)
+        return;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        daPly_c *p = g_players[i];
+        if (p != 0 && p->unique_id == who) {
+            if ((p->create_param & PLAYER_PARAM_CHAR_MASK) != PLAYER_CHAR_LUIGI)
+                f->md_cc_ac_c.other_owner = 0;
+            return;
+        }
+    }
+}
+#endif
 
 /* The cap manager's per-frame tick (ov001, called from the stage's Render)
    goes to Coop_CapTick: its first two words become ldr pc,[pc,#-4] and its

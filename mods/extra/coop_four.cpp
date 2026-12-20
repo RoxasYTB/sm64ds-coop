@@ -107,6 +107,25 @@ extern "C" void Coop_FourMenu(void) {
 extern "C" int Coop_WantFour(void) {
     return 1;
 }
+/* A host's beacon (Coop_OnScan): its protocol version (game id bytes 6-7) is
+   ours, or the guest does not join it (and says so: coop_native.cpp
+   Coop_VerSignal). The solo game never scans. */
+static u8 sVerBad;
+extern "C" u16 g_coop_proto_want;
+u16 g_coop_proto_want = COOP_PROTO; /* (a variable: the lab's guest of another version pokes it) */
+extern "C" int Coop_HostVerOk(const u8 *gi) {
+    if ((u16)(gi[6] | gi[7] << 8) == g_coop_proto_want) {
+        sVerBad = 0;
+        return 1;
+    }
+    if (!sVerBad)
+        Coop_Log(280, gi[6] | gi[7] << 8, g_coop_proto_want, 0);
+    sVerBad = 1;
+    return 0;
+}
+extern "C" int Coop_VerBad(void) {
+    return sVerBad;
+}
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 extern "C" int Coop_Four(void) {
     const CoopRuntime *rt = COOP_RT;

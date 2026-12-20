@@ -1504,6 +1504,7 @@ static void Coop_OnEndScan(void *arg) {
     WM_StartConnect(Coop_OnConnect, (const WMBssDesc *)rt->connectBssBuf, 0);
 }
 
+extern "C" int Coop_HostVerOk(const u8 *gi); /* (mods/extra/coop_four.cpp) */
 static void Coop_OnScan(void *arg) {
     CoopStartScanCallback *cb = (CoopStartScanCallback *)arg;
     CoopRuntime *rt = Coop_GetRt();
@@ -1523,7 +1524,7 @@ static void Coop_OnScan(void *arg) {
         u16 gg = (u16)(cb->gameInfo[4] | cb->gameInfo[5] << 8);
         /* (every host runs the 2-4 player mode, Coop_WantFour: a v1.1 host's
            COOP_GGID_LO is not joined, its link is not this build's) */
-        if (gg == COOP_GGID4_LO && cb->gameInfo[6] == 0 && cb->gameInfo[7] == 0) {
+        if (gg == COOP_GGID4_LO && Coop_HostVerOk(cb->gameInfo)) {
             rt->four = 1; /* the host's mode */
             DC_InvalidateRange(bss, 192);
             MI_CpuCopy8(bss, rt->connectBssBuf, sizeof(WMBssDesc));

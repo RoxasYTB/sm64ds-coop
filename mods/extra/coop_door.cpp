@@ -84,7 +84,7 @@ static void Coop_GateRooms(daStarGate_c *g) {
    touch-screen delay here */
 static int Coop_GateOpen(daStarGate_c *g, daPly_c *pl, s32 F) {
     u32 cam = g_camera->m_flags;
-    if (pl->try_enter_star_door(g->m_pos, (s16)(g->m_scale.z < 0 ? g->m_angle.y : g->m_angle.y + 0x8000)) == 0)
+    if (pl->try_enter_star_door(g->m_pos, (s16)(g->m_scale.z < 0 ? g->m_angle.y : g->m_angle.y + DEG(180))) == 0)
         return 0;
     g->change_state(&daStarGate_c::s_state_open_close, pl);
     g_camera->m_flags = cam;
@@ -99,13 +99,13 @@ static void Coop_GateSwing(daStarGate_c *g, daPly_c *pl, s32 F) {
 #if COOP_FIX_DOORMSG
     daDoor_c::fade_out_kuppa_msg_bgm(); /* (our player's message music, when the gate left it for this: music only) */
 #endif
-    if (approach_linear(g->m_horz_speed, g->m_terminal_velocity, 0x8000) != 0) {
+    if (approach_linear(g->m_horz_speed, g->m_terminal_velocity, FX32_CONST(8)) != 0) {
         if (g->m_terminal_velocity != 0) {
             if (g->m_close_door_timer == 0) {
                 g->m_close_door_timer = 28;
             } else if (dec_if_above0_byte(&g->m_close_door_timer) == 0) {
                 g->m_terminal_velocity = 0;
-                play_bank3_sound_at_position(0x4f, &g->m_cam_space_pos);
+                play_bank3_sound_at_position(79, &g->m_cam_space_pos);
             } /* (at 8 not go_behind_player: the camera follows our player) */
         } else {
             g->change_state(&daStarGate_c::s_state_wait, pl);
@@ -126,7 +126,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
     daPly_c *pl = 0, *q = g_players[1 + ((g->pad_115[0] >> 4) & 3)];
     s32 F = Coop_DoorFrame();
     int aid, slot = 0, special, enough, mario, busy;
-    if (((g_level_clear_screen_active | g_vs_exit_screen_active) & 0xff) != 0)
+    if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
     if (g->pad_115[0] != 0) {
         if (q != 0 && F >= 0) {
@@ -172,7 +172,7 @@ extern "C" int Coop_GateStep(dActor_c *a) {
         return busy ? 1 : 2; /* its state here is not its owner's: no decision from it */
     /* st_wait_main for the other player, from its console's view */
     e = &s_star_gate_infos[g->param1];
-    special = e->numStars == 0x50;
+    special = e->numStars == 80;
     enough = Coop_DoorStars(slot) >= e->numStars;
     mario = pl->m_character == 0;
     g->pad_115[1] = Coop_GateShown(g);

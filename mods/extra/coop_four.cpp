@@ -349,7 +349,7 @@ static void Coop_SliceIn(const CoopSlice *sl) {
     u32 o, n;
     int aid = COOP_SL_AID(sl), idx = COOP_SL_IDX(sl);
     Coop_FlIn(sl);
-    if (sl->ai == 0xff || aid >= COOP_MAX_PLAYERS || aid == rt->localAid || idx >= COOP_SLN)
+    if (sl->ai == 255 || aid >= COOP_MAX_PLAYERS || aid == rt->localAid || idx >= COOP_SLN)
         return;
 #if COOP_LOG
     sSlN[aid]++;
@@ -415,14 +415,14 @@ extern "C" void Coop_PaceBFed(void);
 static volatile u8 sWmEvW, sWmEvR;
 static u16 sWmEv[8]; /* state << 8 | aid, from the WM callbacks */
 extern "C" void Coop_WmEvent(int state, int aid) { /* (WM callback) */
-    sWmEv[sWmEvW & 7] = (u16)((state & 0xff) << 8 | (aid & 0xff));
+    sWmEv[sWmEvW & 7] = (u16)((state & U8_MAX) << 8 | (aid & U8_MAX));
     sWmEvW++;
 }
 static void Coop_WmEvFlush(void) {
     while (sWmEvR != sWmEvW) {
         u16 e = sWmEv[sWmEvR & 7];
         sWmEvR++;
-        Coop_Log(186, e >> 8, e & 0xff, COOP_RT->connectedMask * 10 + COOP_RT->isHost);
+        Coop_Log(186, e >> 8, e & U8_MAX, COOP_RT->connectedMask * 10 + COOP_RT->isHost);
     }
 }
 static u8 sTx4IdleB; /* the last frame's packet was the parts (a host in no session) */
@@ -492,7 +492,7 @@ extern "C" void Coop_Tx4(void) {
         CoopPk4Child *o = (CoopPk4Child *)(void *)rt->txBuf;
         rt->localState.magic = COOP_PKT_CHILD;
         rt->localState.flags |= COOP_FLAG_ACTIVE;
-        mask = 0x0001;
+        mask = 1;
         if (Coop_PaceBDry() >= 2 && (len = Coop_WxBuildB(rt->txBuf)) > 0) {
             Coop_PaceBFed(); /* (no second packet for 2 frames: the part goes as this one, coop_pace.cpp) */
             len = COOP_C4;
@@ -526,7 +526,7 @@ extern "C" void Coop_Tx4(void) {
 #define COOP_WX4_KEEP 60
 static u8 sWxR[COOP_MAX_PLAYERS][COOP_WX4_PART]; /* host: by aid, the newest part */
 static u8 sWxRLen[COOP_MAX_PLAYERS], sWxRNew[COOP_MAX_PLAYERS];
-static u8 sWxRAge[COOP_MAX_PLAYERS] = {0xff, 0xff, 0xff, 0xff};
+static u8 sWxRAge[COOP_MAX_PLAYERS] = {255, 255, 255, 255};
 static u16 sWxSeq;
 static u16 Coop_Wx4Len(const u8 *w) { /* its data's length, from the head (CoopWx.len) */
     return (u16)(w[14] | w[15] << 8);
@@ -590,7 +590,7 @@ extern "C" int Coop_Wx4Pack(u8 *b, const u8 *w, int len) {
                     b[at + 1] = (u8)l;
                     Coop_Cpy(sWxR[a], b + at + 2, (u32)l);
                     if (l == COOP_WX4_HEAD) { /* (no chunk in it) */
-                        b[at + 2 + 6] = b[at + 2 + 7] = 0xff; /* seq */
+                        b[at + 2 + 6] = b[at + 2 + 7] = 255; /* seq */
                         b[at + 2 + 14] = b[at + 2 + 15] = 0;  /* len */
                     } else {
                         sWxRNew[a] = 0;
@@ -621,7 +621,7 @@ extern "C" int Coop_Wx4Append(u8 *b, int at, const u8 *w, int len) {
 extern "C" void Coop_Wx4Tick(void) {
     int a;
     for (a = 0; a < COOP_MAX_PLAYERS; a++)
-        if (sWxRAge[a] < 0xff)
+        if (sWxRAge[a] < 255)
             sWxRAge[a]++;
 }
 /* the host has a part to send on (its second packet is worth it) */
@@ -645,12 +645,12 @@ static volatile u16 sRx4Ok, sRx4Bad, sRx4BadLen, sRx4BadMag; /* (debug: log 167)
 extern "C" void Coop_Rx4Diag(int F) {
 #if COOP_LOG
     if ((F & 127) == 0 && Coop_Four()) {
-        Coop_Log(167, sRx4Ok, sRx4Bad, sRx4BadLen * 1000 + (sRx4BadMag & 0xff));
+        Coop_Log(167, sRx4Ok, sRx4Bad, sRx4BadLen * 1000 + (sRx4BadMag & U8_MAX));
         Coop_Log(168, COOP_RT->connectedMask, COOP_RT->localAid, sPlan4.pl[0] * 1000 + sPlan4.pl[1]);
         Coop_Log(170, sPlan4.pl[2] * 1000 + sPlan4.pl[3], sPlan4.fr, sPlan4.frOld);
         Coop_Log(171, sSlN[0] * 1000 + sSlN[1], sSlN[2] * 1000 + sSlN[3], COOP_RT->isHost);
         Coop_Log(172, sTx4N, sTx4Skip, sTx4Fail);
-        Coop_Log(179, sFlRx, sFlDrop, (int)(sFlHas[1] & 0xffffff) ^ (int)(sFlHas[2] & 0xff) << 24);
+        Coop_Log(179, sFlRx, sFlDrop, (int)(sFlHas[1] & 0xffffff) ^ (int)(sFlHas[2] & U8_MAX) << 24);
         sFlRx = sFlDrop = 0;
         sRx4Ok = sRx4Bad = 0;
         sSlN[0] = sSlN[1] = sSlN[2] = sSlN[3] = 0;
@@ -665,7 +665,7 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
     if (rt->isHost) {
         const CoopPk4Child *k = (const CoopPk4Child *)(const void *)cb->data;
         if (cb->aid < 1 || cb->aid >= COOP_MAX_PLAYERS) {
-            COOP_RX4_BAD(cb, 0xfe);
+            COOP_RX4_BAD(cb, 254);
             return;
         }
         sAge4[cb->aid] = 0;
@@ -692,7 +692,7 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
         const CoopPk4Parent *b = (const CoopPk4Parent *)(const void *)cb->data;
         int a;
         if (cb->aid != 0) {
-            COOP_RX4_BAD(cb, 0xfd);
+            COOP_RX4_BAD(cb, 253);
             return;
         }
         if (b->magic == COOP_PKT4_WXP) {
@@ -735,22 +735,22 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
 #include "engine/save/save_section.h"
 extern "C" int Coop_SavedCharOf(const u8 *f, int aid) {
     if (aid <= 0)
-        return f[0x41] & 3;
+        return f[65] & 3;
     if (aid == 1)
-        return (f[0x43] & 0x80) ? (f[0x43] & 3) : 3;
-    return ((f[0x43] >> (2 * aid - 2)) & 3) ^ 3;
+        return (f[67] & 0x80) ? (f[67] & 3) : 3;
+    return ((f[67] >> (2 * aid - 2)) & 3) ^ 3;
 }
 /* the guests' real characters (param1), the host once they play */
 extern "C" void Coop_SaveGuestChars(CoopRuntime *rt) {
     u8 *f = (u8 *)&g_save_block.file;
-    u8 v = f[0x43];
+    u8 v = f[67];
     int a;
     if (rt->peers[1].flags & COOP_FLAG_IN_STAGE)
         v = (u8)((v & ~0x83) | 0x80 | (rt->peers[1].character & 3));
     for (a = 2; a < COOP_MAX_PLAYERS; a++)
         if ((rt->connectedMask & (1u << a)) && (rt->peers[a].flags & COOP_FLAG_IN_STAGE))
             v = (u8)((v & ~(3u << (2 * a - 2))) | (((rt->peers[a].character & 3) ^ 3u) << (2 * a - 2)));
-    f[0x43] = v;
+    f[67] = v;
 }
 /* the aid seated at lobby seat `seat` (-1: none) */
 extern "C" int Coop_SeatAid(int seat) {
@@ -884,7 +884,7 @@ extern "C" void Coop_FourReset(void) {
 #endif
         sAge4[i] = sDead4[i] = sDeadSess[i] = sDeadEp[i] = 0;
         sWxRLen[i] = sWxRNew[i] = 0;
-        sWxRAge[i] = 0xff;
+        sWxRAge[i] = 255;
     }
     sSelfMag = sSelfSess = sSelfEp = 0;
 #if COOP_DEBUG

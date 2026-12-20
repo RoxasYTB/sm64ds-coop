@@ -32,6 +32,7 @@ extern "C" {
 /* Lobby messages appended to the message banks (tools/add_coop_messages.py). */
 /* Random seeds the consoles share: the stage's (link_get_frame_counter, the world
    transfer's hash) and the actors' random state at a common frame */
+#define COOP_NO_LEVEL   0xff /* Coop_MyLevel() and the blobs' levels: not in a level */
 #define COOP_SEED       0x5eed
 #define COOP_ACTOR_SEED 0x5eed1234
 #define COOP_MSG_HOST  711

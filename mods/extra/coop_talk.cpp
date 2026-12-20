@@ -50,6 +50,7 @@
 #include "game/actors/boss/king_bob_omb.h"
 #include "game/actors/object/cannon_shutter.h"
 #include "game/actors/boss/bowser.h"
+#include "game/actor/profile_ids.h"
 
 extern daPly_c *g_players[];
 extern dCamera_c *g_camera;
@@ -77,7 +78,7 @@ static int Coop_TkTalking(const daPly_c *p) { return (u32)p->m_state == (u32)&st
 /* The truth's name for the one it talks to: death-table id + 1, 0 = none. */
 extern "C" u32 Coop_TkId(const daPly_c *p) {
     const dActor_c *a = (const dActor_c *)(const void *)p->m_talk_actor;
-    if (a == 0 || a->m_death_table_id < 0 || a->m_death_table_id >= 0x3ff || a->actor_id_value == 0xbf)
+    if (a == 0 || a->m_death_table_id < 0 || a->m_death_table_id >= 1023 || a->actor_id_value == PROFILE_PLAYER)
         return 0;
     return (u32)a->m_death_table_id + 1;
 }
@@ -100,7 +101,7 @@ static int Coop_TkReady(dActor_c *a, daPly_c *q) {
 }
 
 /* by the player's slot (m_player_no): */
-static s32 sTkFreeFs[4] = {-0x10000, -0x10000, -0x10000, -0x10000}; /* the owner's last truth not in a talk */
+static s32 sTkFreeFs[4] = {-FX32_CONST(16), -FX32_CONST(16), -FX32_CONST(16), -FX32_CONST(16)}; /* the owner's last truth not in a talk */
 static s32 sTkLastFs[4];
 static u8 sTkArms[4];              /* 1 + the record count the forced talk's first box waits from */
 static dActor_c *sTkArmAs[4];
@@ -147,7 +148,7 @@ extern "C" int Coop_TkTruth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base
     if (a == 0 || !Coop_TkReady(a, q))
         return 0;
     pos = q->m_pos;
-    if ((u32)q->m_state == (u32)&st_no_control && q->m_no_ctrl_kind != 0x11)
+    if ((u32)q->m_state == (u32)&st_no_control && q->m_no_ctrl_kind != 17)
         q->m_is_no_control = 0; /* (change_state leaves it only for a walk or a swim) */
     q->m_pre_clsn_pos = pos;    /* (st_talk_init puts the player there) */
     q->m_state_step = 0;
@@ -254,7 +255,7 @@ extern "C" u8 Coop_TkBase(daPly_c *p, u8 now) {
 
 /* its talk cylinder met q (dCc_c::process's talk bit), read by its idle */
 static void Coop_TkPoke(dCc_c *c, daPly_c *q) {
-    c->hit_flags |= 0x8000000;
+    c->hit_flags |= DCC_TOUCHED;
     c->other_owner = q->unique_id;
 }
 
@@ -442,7 +443,7 @@ extern "C" int Coop_ShowMessage(daPly_c *p, fBase_c *a, unsigned int msg, const 
     }
 #endif
 #if COOP_FIX_YOSHIMSG
-    if (((dActor_c *)a)->actor_id_value == 0xd2 && (msg == 222 || msg == 226))
+    if (((dActor_c *)a)->actor_id_value == PROFILE_BOSS_TERESA && (msg == 222 || msg == 226))
         msg -= 3; /* (s_key_boo_intro_messages[3], s_key_boo_talk_messages[3]: Mario's at [0]) */
 #endif
     if (p->show_message2(*a, msg, v, d, e)) {

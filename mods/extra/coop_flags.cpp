@@ -26,7 +26,7 @@ static u32 Coop_FlagsMask(u32 w) {
     if (w == 2) /* flags2: the main door's "Lakitu, come" (0x10000), cleared at every visit: not a done flag */
         return ~0x10000u;
     if (w == 12) /* stars[28], stars[29]; not the coin records after them */
-        return 0xffffu;
+        return 65535u;
     return w >= 3 && w <= 11 ? ~0u : 0; /* minigame rabbits, cannons, stars[0..27] */
 }
 
@@ -39,7 +39,7 @@ extern "C" u32 Coop_FlagsMaskOf(u32 w) { return Coop_FlagsMask(w); } /* (a late 
 static u8 sLakDone;
 extern "C" void Coop_FlagsLakitu(void) {
     dActor_c *a = 0;
-    u8 on = (g_save_block.file.flags2 & 0x20000) != 0;
+    u8 on = (g_save_block.file.flags2 & FILE_FLAGS2_LAKITU_TALK_DONE) != 0;
     if (on == sLakDone)
         return;
     sLakDone = on;
@@ -73,7 +73,7 @@ extern "C" void Coop_FlagsRx(const CoopPlayerState *ps) {
     if (v == 0)
         return;
     f[w] |= v;
-    Coop_Log(120, (int)w, (int)(v >> 16), (int)(v & 0xffff)); /* the bits it gave, in halves */
+    Coop_Log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX)); /* the bits it gave, in halves */
 }
 
 /* In a session (Coop_SyncWorld stands down): ours out, one word a frame
@@ -96,7 +96,7 @@ static void Coop_Flags4(void) {
         if (v == 0)
             continue;
         f[w] |= v;
-        Coop_Log(120, (int)w, (int)(v >> 16), (int)(v & 0xffff) + a * 100000); /* (+ whose * 100000) */
+        Coop_Log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX) + a * 100000); /* (+ whose * 100000) */
     }
 }
 static u8 sTxW;

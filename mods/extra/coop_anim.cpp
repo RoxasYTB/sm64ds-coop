@@ -79,7 +79,7 @@ static u8 sAnMapSt;              /* 0 not built, 1 the map, 2 a plain scan */
 static u8 sAnHooked, sAnPreDone, sAnPreI;
 #if COOP_LOG
 static u32 sAnKept, sAnHit, sAnOut, sAnFlush, sAnShed;
-static u16 sAnLogFr, sAnRoomMin = 0xffff;
+static u16 sAnLogFr, sAnRoomMin = 65535;
 static u16 sAnNo[3], sAnNoId; /* (log 115) a player file not kept: not the root heap, too big, no room */
 #endif
 
@@ -92,7 +92,7 @@ static int Coop_AnOk(const CoopAnEnt *e) {
     return f->file_ptr == e->ptr && f->fileID == e->id && f->num_refs != 0;
 }
 static int Coop_AnLetGo(void) {
-    return g_next_scene_id != 0x187 || g_scene_alive == 0;
+    return g_next_scene_id != 391 || g_scene_alive == 0;
 }
 static void Coop_AnFree(void *p) {
     Memory::deallocate(p, Memory::root_heap_ptr);
@@ -198,7 +198,7 @@ static u32 Coop_GapNext(u32 a, u32 lim) {
     return lim;
 }
 extern "C" void *Coop_GapAlloc(u32 size, int align) {
-    u32 lim = OS_GetInitArenaLo(0), best = 0, bestN = 0xffffffffu, al, big = 0, bigP = 0;
+    u32 lim = OS_GetInitArenaLo(0), best = 0, bestN = U32_MAX, al, big = 0, bigP = 0;
     int i, k, slot = -1;
     Coop_GapPurge();
     for (i = 0; i < COOP_GAP_N; i++)
@@ -297,7 +297,7 @@ static void Coop_ExHeapIn(void) { /* (the main loop's first frame: NNS heap call
     hi = 0x02000000u | (OS_GetArenaHi(1) & 0x3fffffu);
     lo = (lo + COOP_EX_KEEP + 31) & ~31u;
     hi &= ~31u;
-    if (lo >= 0x023c4000u && hi <= 0x023ff000u && hi > lo + 0x8000u)
+    if (lo >= 0x023c4000u && hi <= 0x023ff000u && hi > lo + 32768u)
         sExHeap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
     Coop_Log(194, (int)(lo & 0xffffff), (int)(hi - lo), sExHeap != 0);
 }
@@ -373,7 +373,7 @@ static void Coop_AnHookIn(void) {
     Coop_AnPatch(_ZN5mHeap6Heap_t8allocateEji, (void *)&Coop_AnHeapAlloc);
 }
 static void Coop_AnMapIn(void) {
-    u32 lo = 0xffffffffu, hi = 0, a;
+    u32 lo = U32_MAX, hi = 0, a;
     int i;
     sAnMapSt = 2;
     for (i = 0; i < COOP_AN_T; i++) {
@@ -486,7 +486,7 @@ extern "C" void Coop_FileFree(SharedFileRef *f) {
 }
 /* One file a frame: wait, walk, run of each player's character not read
    ahead yet in this scene (a level load, a session start, a new character). */
-static const u8 sAnPreA[3] = {0x47, 0x48, 0x3f};
+static const u8 sAnPreA[3] = {71, 72, 63};
 static void Coop_AnPreload(void) {
     int k, c;
     if (Memory::default_heap_ptr != Memory::root_heap_ptr || g_current_scene == 0 || g_current_scene->actor_id_value != 3)
@@ -501,7 +501,7 @@ static void Coop_AnPreload(void) {
             SharedFileRef *f = Coop_AnTab(sAnPreA[sAnPreI++] * 4 + c);
             if (f->num_refs == 0) {
                 if (sAnN >= COOP_AN_N - 4 || !Coop_AnRoom()) {
-                    sAnPreDone = 0xf; /* no room: none in this scene */
+                    sAnPreDone = 15; /* no room: none in this scene */
                     return;
                 }
                 if (dExtFrameCtrl_c::load_file(*f) != 0)
@@ -537,7 +537,7 @@ extern "C" void Coop_AnimTick(void) {
 #endif
             e->busy = (u8)held;
         }
-        if (sAnPreDone != 0xf)
+        if (sAnPreDone != 15)
             Coop_AnPreload();
     }
 #if COOP_LOG
@@ -555,7 +555,7 @@ extern "C" void Coop_AnimTick(void) {
         }
         sAnKept = sAnHit = sAnOut = sAnFlush = sAnShed = 0;
         sAnNo[0] = sAnNo[1] = sAnNo[2] = 0;
-        sAnRoomMin = 0xffff;
+        sAnRoomMin = 65535;
     }
 #endif
 }

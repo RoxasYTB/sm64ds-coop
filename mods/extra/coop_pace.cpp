@@ -36,7 +36,7 @@ extern void *g_mb_segment_buffer; /* the link runtime */
 
 static OSIrqFunction sVbNext;       /* the chain: the game's handler (or Coop_VbWatch) */
 static volatile u32 sVbN;           /* vblanks seen here */
-static volatile u32 sVbWake = 0xffffffff; /* sVbN at the main loop's last wake */
+static volatile u32 sVbWake = U32_MAX; /* sVbN at the main loop's last wake */
 static volatile u8 sVbCatch;        /* this vblank may wake the loop (behind, frame done) */
 static volatile u8 sPaceOn;         /* the link step since the last wake was a session's */
 static volatile u8 sTxRe;           /* 1: a second packet (sTxReBuf) when the frame's send is done, 2: it is out */
@@ -121,7 +121,7 @@ extern "C" OSThreadQueue g_frame_thread_queue; /* the main loop's frame wait */
 extern "C" u8 g_oam_main_screen_only[];          /* OAM's single-buffer select */
 extern "C" char wait_for_next_frame[];        /* the main loop's sleep on it */
 static struct {
-    u32 oam_main[0x100], oam_sub[0x100];
+    u32 oam_main[256], oam_sub[256];
     Mat2x2 m;
     u32 ox, oy, tx, ty;
     s16 bg[16];
@@ -153,19 +153,19 @@ extern "C" CoopFader *g_active_scene_fader, *g_transition_fader; /* the scene's 
 extern CoopFader *g_soft_reset_fader;
 /* a fader whose next advance_fade writes MASTER_BRIGHT (frame start, BeginFrame) */
 static int Coop_EwFading(const CoopFader *f) {
-    return f != 0 && f->speed != 0 && f->curr_interp != (f->speed >= 0 ? 0x1000 : 0);
+    return f != 0 && f->speed != 0 && f->curr_interp != (f->speed >= 0 ? FX32_CONST(1) : 0);
 }
 u32 gCoopEwN;              /* early wakes (lab: read in RAM) */
 /* commit_display_state with the kept state (from the vblank) */
 static void Coop_EwCommit(void) {
     if (sEw.single) {
-        GX_LoadOAM(sEw.oam_main, 0, 0x400);
+        GX_LoadOAM(sEw.oam_main, 0, 1024);
     } else if (GX_GetDispSelect() == GX_DISP_SELECT_MAIN_SUB) {
-        GX_LoadOAM(sEw.oam_main, 0, 0x400);
-        GXS_LoadOAM(sEw.oam_sub, 0, 0x400);
+        GX_LoadOAM(sEw.oam_main, 0, 1024);
+        GXS_LoadOAM(sEw.oam_sub, 0, 1024);
     } else {
-        GX_LoadOAM(sEw.oam_sub, 0, 0x400);
-        GXS_LoadOAM(sEw.oam_main, 0, 0x400);
+        GX_LoadOAM(sEw.oam_sub, 0, 1024);
+        GXS_LoadOAM(sEw.oam_main, 0, 1024);
     }
     G2S_SetBG3Affine(&sEw.m, sEw.ox, sEw.oy, sEw.tx, sEw.ty); /* (the stage's graph_callback2, first) */
     GX_SetVisiblePlane(sEw.main);
@@ -190,7 +190,7 @@ static void Coop_EwCommit(void) {
 #define COOP_CU_WAIT 30  /* frames a small gap (lead 0) waits for a still picture */
 static volatile u8 sCuDid;  /* the last wake was a catch-up one (set from vblank) */
 static volatile u16 sCuN;   /* catch-up wakes, for log 98 */
-static u8 sCuAge = 0xff;    /* frames since the last catch-up wake */
+static u8 sCuAge = 255;    /* frames since the last catch-up wake */
 static u8 sCuSmall;         /* frames in a row with lead 0 */
 static void Coop_VbPace(void) {
     u32 n = sVbN + 1;
@@ -268,8 +268,8 @@ extern "C" void Coop_FrameWait(void) {
         g_graph_callback == (void *)&s_stage_graph_callback && g_transition_fader == 0 && !Coop_EwFading(g_active_scene_fader) &&
         !Coop_EwFading(g_soft_reset_fader)) {
         /* (what the wake would commit, from this frame) */
-        MI_CpuCopyFast((const void *)g_oam::buffer_main, sEw.oam_main, 0x400);
-        MI_CpuCopyFast((const void *)g_oam::buffer_sub, sEw.oam_sub, 0x400);
+        MI_CpuCopyFast((const void *)g_oam::buffer_main, sEw.oam_main, 1024);
+        MI_CpuCopyFast((const void *)g_oam::buffer_sub, sEw.oam_sub, 1024);
         DC_FlushRange(&sEw, sizeof(sEw.oam_main) + sizeof(sEw.oam_sub));
         sEw.single = g_oam_main_screen_only[0];
         sEw.m = s_stage_graph_callback.matrix;
@@ -460,14 +460,14 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
     int len;
     Coop_VbPaceOn();
     if (lead == 0) {
-        if (sCuSmall < 0xff)
+        if (sCuSmall < 255)
             sCuSmall++;
     } else
         sCuSmall = 0;
     if (sBGone != sBGoneSeen) {
         sBGoneSeen = sBGone;
         sBDry = 0;
-    } else if (sBDry < 0xff)
+    } else if (sBDry < 255)
         sBDry++;
     e = OS_DisableInterrupts();
     sPaceOn = 1;
@@ -476,7 +476,7 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
         sCuDid = 0;
         sCuAge = 0;
         sCuSmall = 0;
-    } else if (sCuAge < 0xff)
+    } else if (sCuAge < 255)
         sCuAge++;
     /* (lead >= 1 cannot be seen on both sides: no ping-pong. A gap of a
        vblank, lead 0, waits for a still picture, else for COOP_CU_WAIT frames) */
@@ -516,7 +516,7 @@ extern "C" void Coop_PaceTick(int lead, int calm) {
 #endif
     if (rt == 0 || busy0 || cu || !rt->sendBusy || sVbN != sVbWake || rt->wmState != COOP_WM_RUNNING)
         return; /* (radio busy before: txBuf is not this frame's; or no time left) */
-    mask = rt->isHost ? (u16)(rt->connectedMask & 0x0e) : (u16)0x0001;
+    mask = rt->isHost ? (u16)(rt->connectedMask & 0x0e) : (u16)1;
     if (mask == 0)
         return;
     len = Coop_WxBuildB(sTxB); /* (while the frame's packet is on the radio) */

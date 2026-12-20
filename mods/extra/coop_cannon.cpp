@@ -80,6 +80,7 @@
 #include "engine/math/calc.h"
 #include "nitro/fx/fx_types.h"
 #include "audio/sound_player.h"
+#include "game/actor/profile_ids.h"
 
 extern daPly_c *g_players[];
 extern dCamera_c *g_camera;
@@ -149,17 +150,17 @@ extern "C" void Coop_CnnInside(dCamera_c *cam, unsigned char no) {
 /* inside_cannon_state_main's pitch for slot s, one frame */
 static void Coop_CnnAimStep(CnnAim *a, const PadInputState *c) {
     s16 mag = c->mag;
-    approach_linear2(a->scale, mag, (s16)(mag != 0 ? 0xa0 : 0x400));
+    approach_linear2(a->scale, mag, (s16)(mag != 0 ? 160 : FX32_CONST(0.25)));
     if (mag != 0) {
-        int step = c->mode == 2 ? 0x240 : 0x200;
+        int step = c->mode == 2 ? 576 : 512;
         s16 y = (s16)FX_MUL(c->ny, a->scale);
         int p;
         a->pitch = (s16)(a->pitch + FX_MUL(step, y));
         p = a->pitch;
         if (p < 0)
             p = 0;
-        else if (p > 0x38e3)
-            p = 0x38e3;
+        else if (p > 14563)
+            p = 14563;
         a->pitch = (s16)p;
     }
 }
@@ -178,7 +179,7 @@ extern "C" void Coop_CnnFrame(const u8 *paused) {
             if (!a->on || !a->held) {
                 a->on = a->held = 1;
                 a->bad = 0;
-                a->pitch = 0x2000;
+                a->pitch = DEG(45);
                 a->scale = 0;
                 Coop_Log(151, Coop_DoorFrame(), Coop_CnnAid(s) * 10 + 1, a->pitch);
             }
@@ -205,15 +206,15 @@ extern "C" short Coop_CnnYaw(int no) {
         if (no != 0) {
             sCamKeep = g_camera->m_angle_x;
             sCamSet = 1;
-            g_camera->m_angle_x = sAim[no].on ? sAim[no].pitch : 0x2000; /* (none: the cannon's tilt) */
+            g_camera->m_angle_x = sAim[no].on ? sAim[no].pitch : DEG(45); /* (none: the cannon's tilt) */
         }
         Coop_Log(152, Coop_DoorFrame(), Coop_CnnAid(no), g_camera->m_angle_x);
     }
     {
         short yaw = get_angle_to_camera(no);
         if (g_camera != 0 && (u32)no < CNN_N) { /* the barrel at the shot, for the stowing */
-            sShotYaw[no] = (s16)(yaw + 0x8000);
-            sShotPitch[no] = (s16)(0x4000 - g_camera->m_angle_x);
+            sShotYaw[no] = (s16)(yaw + DEG(180));
+            sShotPitch[no] = (s16)(DEG(90) - g_camera->m_angle_x);
             sShotSet[no] = 1;
         }
         return yaw;
@@ -274,7 +275,7 @@ static void Coop_CnnHook(daCnn_c *c) { /* daCnn_c's vtable (ov098 .data, reloade
 static void Coop_CnnPhase(daCnn_c *c, int step) {
     c->m_load_step = (u8)step;
     c->m_timer = 0;
-    Coop_Log(156, Coop_DoorFrame(), (int)(c->unique_id & 0xffff), step);
+    Coop_Log(156, Coop_DoorFrame(), (int)(c->unique_id & U16_MAX), step);
 }
 /* Steps 5-7, before the cannon's update (state_load then counts m_timer) */
 static void Coop_CnnStow(daCnn_c *c) {
@@ -287,7 +288,7 @@ static void Coop_CnnStow(daCnn_c *c) {
             sShotSet[no] = 0;
         } else {
             c->m_muzzle_pos.x = c->m_angle.x;
-            c->m_muzzle_pos.y = (s16)(c->m_angle.y + 0x4000); /* (step 3's yaw is the camera's + 0x4000) */
+            c->m_muzzle_pos.y = (s16)(c->m_angle.y + DEG(90)); /* (step 3's yaw is the camera's + 0x4000) */
         }
         Coop_CnnPhase(c, 5);
     }
@@ -299,7 +300,7 @@ static void Coop_CnnStow(daCnn_c *c) {
         if (t < 26)
             return;
         Coop_CnnPhase(c, 6);
-        Audio::play_bank3(0x14d, c->m_cam_space_pos);
+        Audio::play_bank3(333, c->m_cam_space_pos);
         t = 0;
     }
     if (c->m_load_step == 6) {
@@ -309,19 +310,19 @@ static void Coop_CnnStow(daCnn_c *c) {
         if (t < 42)
             return;
         Coop_CnnPhase(c, 7);
-        c->earthquake(c->m_pos, 0x1f4000);
-        Audio::play_bank3(0x14c, c->m_cam_space_pos);
+        c->earthquake(c->m_pos, FX32_CONST(500));
+        Audio::play_bank3(332, c->m_cam_space_pos);
         t = 0;
     }
     if (c->m_load_step == 7) {
         c->m_angle.x = 0;
         c->m_angle.y = c->m_home_angle_y;
-        c->m_pos.y = c->m_spawn_pos.y - 0xa000 * (t > 40 ? 40 : t);
+        c->m_pos.y = c->m_spawn_pos.y - FX32_CONST(10) * (t > 40 ? 40 : t);
         if (t < 40)
             return;
         c->m_state = 2; /* as retail's step 4 ends */
         c->md_cc_ac_c.flags &= ~1;
-        c->m_pos.y = c->m_spawn_pos.y - 0x190000;
+        c->m_pos.y = c->m_spawn_pos.y - FX32_CONST(400);
         c->m_player = 0;
         c->m_prev_angle.y = c->m_angle.y;
     }
@@ -347,11 +348,11 @@ extern "C" void Coop_CnnPre(dActor_c *a) {
     if (c->m_state == 3) {
         u32 f = solid ? c->md_cc_ac_c.flags & ~1u : c->md_cc_ac_c.flags | 1u; /* (retail: off in state 3) */
         if (f != c->md_cc_ac_c.flags)
-            Coop_Log(154, Coop_DoorFrame(), (int)(c->unique_id & 0xffff), solid);
+            Coop_Log(154, Coop_DoorFrame(), (int)(c->unique_id & U16_MAX), solid);
         c->md_cc_ac_c.flags = f;
-        c->md_cc_ac_c.radius = solid ? 0xa0000 : 0x50000;
-    } else if (c->md_cc_ac_c.radius != 0x50000) {
-        c->md_cc_ac_c.radius = 0x50000;
+        c->md_cc_ac_c.radius = solid ? FX32_CONST(160) : FX32_CONST(80);
+    } else if (c->md_cc_ac_c.radius != FX32_CONST(80)) {
+        c->md_cc_ac_c.radius = FX32_CONST(80);
     }
 }
 
@@ -362,14 +363,14 @@ static void Coop_CnnShow(daCnn_c *c, const FxVec3 *at, int slot) {
     VecFx32 t = m->mat4x3.t;
     u16 ry = b[0].rot_y, rx = b[1].rot_x;
     s32 tx = b[1].trans_x, ty = b[1].trans_y, tz = b[1].trans_z;
-    s16 pitch = sAim[slot].on ? sAim[slot].pitch : 0x2000;
+    s16 pitch = sAim[slot].on ? sAim[slot].pitch : DEG(45);
     if (at != 0) {
         m->mat4x3.t.x = at->x >> 3;
         m->mat4x3.t.y = at->y >> 3;
         m->mat4x3.t.z = at->z >> 3;
     }
-    b[0].rot_y = (u16)(get_angle_to_camera(slot) + 0x8000);
-    b[1].rot_x = (u16)(0x4000 - pitch);
+    b[0].rot_y = (u16)(get_angle_to_camera(slot) + DEG(180));
+    b[1].rot_x = (u16)(DEG(90) - pitch);
     b[1].trans_x = 0;
     b[1].trans_y = c->m_barrel_rest_y;
     b[1].trans_z = 0;
@@ -384,7 +385,7 @@ static void Coop_CnnShow(daCnn_c *c, const FxVec3 *at, int slot) {
 }
 static daCnn_c *Coop_CnnById(u32 id) {
     dActor_c *a = id != 0 ? dActor_c::find_with_id(id) : 0;
-    return a != 0 && a->actor_id_value == 0xcf ? (daCnn_c *)a : 0;
+    return a != 0 && a->actor_id_value == PROFILE_CANNON ? (daCnn_c *)a : 0;
 }
 
 /* daPly_c::render's Coop_IsPeerInStage for the other player: its cannon
@@ -413,7 +414,7 @@ extern "C" int Coop_CnnPeerGate(int slot, u8 levelId, s8 areaId) {
         dActor_c *e = 0;
         c = 0;
         *held = 0;
-        while ((e = dActor_c::find_with_actor_id(0xcf, e)) != 0) {
+        while ((e = dActor_c::find_with_actor_id(PROFILE_CANNON, e)) != 0) {
             daCnn_c *k = (daCnn_c *)e;
             if (k->m_variant == 2 && vec3_horz_dist(&k->m_pos, &at) < COOP_CNN_HELD) {
                 c = k;

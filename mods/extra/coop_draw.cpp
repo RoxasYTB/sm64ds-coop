@@ -142,7 +142,7 @@ extern "C" void Coop_DrawDL(ModelParts *mc, int index, const VecFx32 *scale) {
             int b = *cmd;
             int fp;
             void *part_mtx;
-            if (b == 0xff)
+            if (b == 255)
                 continue;
             fp = mc->model_file->transform_bone_map[b];
             part_mtx = &mc->transforms[fp];
@@ -260,7 +260,7 @@ static void Coop_TexCalc(const CoopMat *mat, int width, int height, s32 *m) {
     m[2] = s_sin * width / height;
     m[3] = t_cos;
     m[4] = width * (mat->tex_scale_s - (s_sin + s_cos)) * 8 - width * (int)(((s64)mat->tex_scale_s * mat->tex_trans_s) >> 8);
-    m[5] = height * (t_sin - t_cos - mat->tex_scale_t + 0x2000) * 8 + height * (int)(((s64)mat->tex_scale_t * mat->tex_trans_t) >> 8);
+    m[5] = height * (t_sin - t_cos - mat->tex_scale_t + FX32_CONST(2)) * 8 + height * (int)(((s64)mat->tex_scale_t * mat->tex_trans_t) >> 8);
 }
 static void Coop_TexMtx(const CoopMat *mat, const BMDTexture *tex, s32 *mtx) {
     int width = tex->width, height = tex->height, k;

@@ -101,11 +101,11 @@ static inline unsigned short Coop_BcaAngle(int a0, int a1, int shift, int a3, co
     d = lo - hi;
     if (d < 0)
         d = -d;
-    if (d >= 0x800) {
+    if (d >= 2048) {
         if (lo > hi)
-            hi = (short)(hi + 0x1000);
+            hi = (short)(hi + 4096);
         else
-            lo = (short)(lo + 0x1000);
+            lo = (short)(lo + 4096);
         return (unsigned short)((unsigned short)((hi * sfrac + lo * srange) >> shift) & 0xfff);
     }
     return (unsigned short)((lo * srange + hi * sfrac) >> shift);
@@ -120,9 +120,9 @@ static inline void Coop_BcaBone(const BCAFile *f, const BCABoneTrack *s, int fra
                s->scale[1].animated | s->scale[2].animated);
     d->scaled = sc;
     if (sc == 0) {
-        d->scale_x = 0x1000;
-        d->scale_y = 0x1000;
-        d->scale_z = 0x1000;
+        d->scale_x = FX32_CONST(1);
+        d->scale_y = FX32_CONST(1);
+        d->scale_z = FX32_CONST(1);
     } else {
         d->scale_x = Coop_BcaTrack(v, frame, s->scale[0].shift, s->scale[0].animated, f->scale_values + s->scale[0].index);
         d->scale_y = Coop_BcaTrack(v, frame, s->scale[1].shift, s->scale[1].animated, f->scale_values + s->scale[1].index);
@@ -159,15 +159,15 @@ extern "C" void Coop_BcaSample(const BCAFile *f, const BCABoneTrack *s, int fram
 static int sBoneRot0; /* FX_SinCosTable_[0] == 0 and [1] == 0x1000 */
 static inline void Coop_BoneRot(Mat4x3 *out, int ax, int ay, int az, int tx, int ty, int tz) {
     if (sBoneRot0 && ((ax | ay | az) >> 4) == 0) {
-        out->m[0] = 0x1000;
+        out->m[0] = 4096;
         out->m[1] = 0;
         out->m[2] = 0;
         out->m[3] = 0;
-        out->m[4] = 0x1000;
+        out->m[4] = 4096;
         out->m[5] = 0;
         out->m[6] = 0;
         out->m[7] = 0;
-        out->m[8] = 0x1000;
+        out->m[8] = 4096;
     } else if (sBoneRot0 && (ax >> 4) == 0) { /* a0 = 0, a1 = 0x1000: p00 = p01 = 0, p11 = c1, p10 = c0 */
         int b0 = FX_SinIdx(ay >> 4), b1 = FX_CosIdx(ay >> 4);
         int c0 = FX_SinIdx(az >> 4), c1 = FX_CosIdx(az >> 4);
@@ -238,7 +238,7 @@ extern "C" void Coop_BoneSampleTree(ModelParts *mc, BMDBone *file_bone, BCAFile 
 
 static inline int Coop_BoneIsId(const Mat4x3 *p) {
     const fx32 *m = p->m;
-    return m[0] == 0x1000 && m[4] == 0x1000 && m[8] == 0x1000 && (m[1] | m[2] | m[3] | m[5] | m[6] | m[7] | m[9] | m[10] | m[11]) == 0;
+    return m[0] == 4096 && m[4] == 4096 && m[8] == 4096 && (m[1] | m[2] | m[3] | m[5] | m[6] | m[7] | m[9] | m[10] | m[11]) == 0;
 }
 /* ModelParts::compose_bone_tree (compose_bone_tree). The root bone's parent
    is itself (parent offset 0): update_verts_using_bones has just set it to the
@@ -334,16 +334,16 @@ extern "C" void Coop_BonesTick(void) {
 #endif
 #if COOP_OPT_BCA_FUSE
     COOP_BO_SET(0, _Z15bca_sample_boneP3CtxP3SrciP3Dst, &Coop_BcaSample, sBoWSample,
-                sizeof(sBoWSample) / sizeof(sBoWSample[0]), 0x20);
+                sizeof(sBoWSample) / sizeof(sBoWSample[0]), 32);
 #endif
 #if COOP_OPT_BONE_TREE || COOP_OPT_ROT_TR
-    sBoneRot0 = FX_SinCosTable_[0] == 0 && FX_SinCosTable_[1] == 0x1000;
+    sBoneRot0 = FX_SinCosTable_[0] == 0 && FX_SinCosTable_[1] == 4096;
 #endif
 #if COOP_OPT_ROT_TR
-    COOP_BO_SET(1, _Z36matrix4_x3_from_rotation_translationP6Mat4x3iiiiii, &Coop_BoneRotFn, 0, 0, 0x40);
+    COOP_BO_SET(1, _Z36matrix4_x3_from_rotation_translationP6Mat4x3iiiiii, &Coop_BoneRotFn, 0, 0, 64);
 #endif
 #if COOP_OPT_BONE_TREE
-    COOP_BO_SET(2, _ZN10ModelParts16sample_bone_treeEP7BMDBoneP7BCAFilei, &Coop_BoneSampleTree, 0, 0, 0x10);
-    COOP_BO_SET(3, _ZN10ModelParts17compose_bone_treeEP7BMDBone, &Coop_BoneComposeTree, 0, 0, 0x10);
+    COOP_BO_SET(2, _ZN10ModelParts16sample_bone_treeEP7BMDBoneP7BCAFilei, &Coop_BoneSampleTree, 0, 0, 16);
+    COOP_BO_SET(3, _ZN10ModelParts17compose_bone_treeEP7BMDBone, &Coop_BoneComposeTree, 0, 0, 16);
 #endif
 }

@@ -220,7 +220,7 @@ extern "C" int Coop_SvWrite(char *data, u32 size, u32 file) {
     u32 i;
     OSIntrMode m;
     if (sLent && file < 3 && data == (char *)&g_save_block.file) {
-        if (sLentN < 0xffff)
+        if (sLentN < 65535)
             sLentN++;
         if (g_mb_segment_buffer != 0) /* the host saves its file instead (Coop_SaveSync there) */
             ((CoopRuntime *)g_mb_segment_buffer)->localState.ptPad++;
@@ -281,7 +281,7 @@ static int Coop_SvStart(void) {
     volatile u32 *r = (volatile u32 *)(void *)&SaveImage::read_data_from_cart;
     if (w[0] != 0xe92d4ff0u || w[1] != 0xe24dd02cu || r[0] != 0xe92d4ff0u || r[1] != 0xe24dd03cu)
         return 2; /* not the retail words (hooked already) */
-    if (gCurrentBackupSpec == 0 || CARD_GetCurrentBackupType() != 0xd01 || CARD_GetBackupTotalSize() != 0x2000)
+    if (gCurrentBackupSpec == 0 || CARD_GetCurrentBackupType() != 3329 || CARD_GetBackupTotalSize() != 8192)
         return 1 + 4 * Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu); /* not the EEPROM 64 Kbit the game identifies: the lent-file check alone */
     if ((id = OS_GetLockID()) < 0)
         return 3 + 4 * Coop_SvHook((void *)w, (void *)&Coop_SvWrite, sWrT, 0xe24dd02cu);
@@ -414,7 +414,7 @@ extern "C" void Coop_GuestFile(CoopRuntime *rt) {
     if (!rt->isHost) {
         if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE)) { /* the host's file and slot */
             MI_CpuCopy8(&rt->peers[0].fx, rt->savedFile, sizeof(g_save_block.file));
-            rt->savedActive = ((const u8 *)&rt->peers[0].fx)[0x46];
+            rt->savedActive = ((const u8 *)&rt->peers[0].fx)[70];
             how = 1;
         } else {
             u32 has;
@@ -437,7 +437,7 @@ extern "C" void Coop_GuestFile(CoopRuntime *rt) {
         }
     }
     for (i = 0; i < 30; i++) {
-        u32 b = sf[0x14 + i];
+        u32 b = sf[20 + i];
         for (; b != 0; b &= b - 1)
             n++;
     }

@@ -68,12 +68,12 @@ static const u8 sNetSrc[4] = {0, 2, 4, 8};
 static const u8 sNetPal[4] = {8, 8, 9, 9};
 /* VS palette 5 -> row 8 / 9: f black, 5 white, 6 unlit bar (cream / pale
    green), 4 red, 1 orange, b green (the frame) */
-static const u8 sNetMap8[16] = {0, 3, 0, 0, 6, 0xb, 0xc, 0, 0, 0, 0, 0, 0, 0, 0, 1};
-static const u8 sNetMap9[16] = {0, 0, 0, 0, 0, 2, 0xf, 0, 0, 0, 0, 0xd, 0, 0, 0, 1};
+static const u8 sNetMap8[16] = {0, 3, 0, 0, 6, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+static const u8 sNetMap9[16] = {0, 0, 0, 0, 0, 2, 15, 0, 0, 0, 0, 13, 0, 0, 0, 1};
 static u16 sNetPx[4][64];  /* each level's four tiles (TL TR BL BR), recoloured */
 static u16 sNetOrig[64];   /* the sheet's own, while ours are in */
 static u8 sNetOk;
-static OamEntry sNetOam = {0x00f8, 0x41f8, 0, 0xffff}; /* 16x16 at -8,-8 (the lobby's) */
+static OamEntry sNetOam = {248, 16888, 0, 65535}; /* 16x16 at -8,-8 (the lobby's) */
 
 static volatile u16 sNetRxN;  /* the other's packets since the last frame (wireless interrupt) */
 static volatile u8 sNetRxGap; /* ...the longest gap between two (vblanks) */
@@ -280,7 +280,7 @@ extern "C" void Coop_NetHold(int waited, int paused) {
     if (paused || waited < 8 || sNet.state != 1 || g_level_clear_screen_active != 0 || (o = Coop_NetHw()) == 0)
         return;
     Coop_NetShow(0);
-    o[0] = (u16)((o[0] & ~0x0200) | (waited >= 30 && (waited & 8) ? 0x0200 : 0)); /* (bit 9: off) */
+    o[0] = (u16)((o[0] & ~0x0200) | (waited >= 30 && (waited & 8) ? 512 : 0)); /* (bit 9: off) */
 }
 
 /* the four icons, recoloured (once: the HUD's init_resources, co-op; the
@@ -291,7 +291,7 @@ extern "C" void Coop_NetLoad(void) {
     sNet.slot = -1;
     if (sNetOk)
         return;
-    s = (u16 *)Memory::allocate(0x540);
+    s = (u16 *)Memory::allocate(1344);
     if (s == 0)
         return;
     decompress_lz16(s_multiboot_obj_tiles_lz, s);
@@ -325,7 +325,7 @@ extern "C" void Coop_NetDraw(void) {
         return; /* lost: blinks */
     sNetOam.attr2 = (u16)(sNetPal[L] << 12 | NET_T0);
     ix = g_oam::obj_count_main;
-    g_oam::render(false, &sNetOam, NET_X, NET_Y, -1, -1, 0x1000, 0x1000, 0, -1);
+    g_oam::render(false, &sNetOam, NET_X, NET_Y, -1, -1, FX32_CONST(1), FX32_CONST(1), 0, -1);
     if (g_oam::obj_count_main > ix)
         sNet.oamNow = (s16)ix;
 }
@@ -354,7 +354,7 @@ static int Coop_NetMbGc3(void *self) {
     int r = ((int (*)(void *))sNetMbGc3)(self), L;
     if (Coop_IsActive() && g_session_state == 0) {
         L = (int)WM_GetLinkLevel();
-        g_oam::render(false, g_link_icon_oam_table[L > 3 ? 3 : L], 8, 184, -1, -1, 0x1000, 0x1000, 0, -1);
+        g_oam::render(false, g_link_icon_oam_table[L > 3 ? 3 : L], 8, 184, -1, -1, 4096, 4096, 0, -1);
         g_oam::Flush();
         g_oam::load();
     }

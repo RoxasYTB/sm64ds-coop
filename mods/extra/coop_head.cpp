@@ -40,18 +40,18 @@ static void Coop_ZoomPitch(daPly_c *p) {
 #define sZoomNy sZoomNys[sl]
 #define sZoomF sZoomFs[sl]
     if (f == sZoomF + 1) {
-        s32 a = sZoomPitch + FX_MUL(sZoomNy, 0x200);
-        if (a < -0x1c00)
-            a = -0x1c00;
-        if (a > 0x1c00)
-            a = 0x1c00;
+        s32 a = sZoomPitch + FX_MUL(sZoomNy, FX32_CONST(0.125));
+        if (a < -7168)
+            a = -7168;
+        if (a > 7168)
+            a = 7168;
         sZoomPitch = (s16)a;
     } else if (f != sZoomF) {
         sZoomPitch = 0; /* a new look */
     }
     sZoomF = f;
     sZoomNy = g_controller_inputs[sl].ny;
-    p->m_head_rot[2] = (s16)FX_MUL(0x4000 - sZoomPitch, 0xc00); /* look_at_camera's */
+    p->m_head_rot[2] = (s16)FX_MUL(DEG(90) - sZoomPitch, FX32_CONST(0.75)); /* look_at_camera's */
 #undef sZoomPitch
 #undef sZoomNy
 #undef sZoomF
@@ -69,7 +69,7 @@ extern "C" void Coop_ZoomLook(daPly_c *p) {
 static fx32 Coop_FrameOn(dExtFrameCtrl_c *c, u32 afr, s32 lag) {
     u32 fr = afr << 8;
     if (lag > 0 && lag < 16) {
-        u32 on = fr + (u32)lag * 0x1000;
+        u32 on = fr + (u32)lag * FX32_ONE;
         if ((on >> 12) < c->get_frame_count())
             fr = on;
     }
@@ -80,8 +80,8 @@ static fx32 Coop_FrameOn(dExtFrameCtrl_c *c, u32 afr, s32 lag) {
 static void Coop_AnimAt(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
     dExtAnm2Model_c *body;
     dExtAnmTexPat_c *face = &p->m_models.m_tex_seq_body[p->param1 & 3];
-    p->set_anim(anim, flags, 0x1000, 0);
-    body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & 0xff, 0)];
+    p->set_anim(anim, flags, FX32_ONE, 0);
+    body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body)
         body->curr_frame = Coop_FrameOn(body, afr, lag);
     face->curr_frame = Coop_FrameOn(face, 0, lag);
@@ -96,21 +96,21 @@ static void Coop_AnimAt(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
 static int Coop_WaitStep(daPly_c *q, u16 anim, s32 lag) {
     u8 s = q->m_state_step;
     switch (anim) {
-    case 0x47: /* the owner still stands: ours waits for its look around */
+    case 71: /* the owner still stands: ours waits for its look around */
         q->m_state_step = 0;
         if (q->m_state_timer < 900)
             q->m_state_timer = 900;
         return 0;
-    case 0xd:
+    case 13:
         q->m_state_step = 1;
         q->m_state_timer = (u16)(1800 - lag);
         return 0x40000000;
-    case 0xc:
+    case 12:
         q->m_state_step = 2;
         if (s != 1 && s != 2)
             q->m_state_timer = 900; /* (its own sleep not before the owner's) */
         return 0;
-    case 0xa:
+    case 10:
         q->m_state_step = 3;
         q->m_sleep_stage = 1;
         return 0x40000000;
@@ -121,21 +121,21 @@ static int Coop_WaitStep(daPly_c *q, u16 anim, s32 lag) {
         q->m_sleep_bubble_scale.x = q->m_sleep_bubble_scale.y = q->m_sleep_bubble_scale.z = 0;
         return 0;
     case 8:
-    case 0xb:
-    case 0x97:
+    case 11:
+    case 151:
         q->m_state_step = 9;
         q->m_sleep_stage = 0;
         return 0x40000000;
-    case 0x95:
+    case 149:
         q->m_state_step = 5;
         return 0x40000000;
-    case 0x96:
+    case 150:
         q->m_state_step = 6;
         return 0;
-    case 0xe:
+    case 14:
         q->m_state_step = 7;
         return 0x40000000;
-    case 0xf:
+    case 15:
         q->m_state_step = 8;
         return 0;
     }
@@ -158,11 +158,11 @@ void Coop_AnimAdopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag) {
    owner's look at its camera is the one added back. */
 void Coop_HeadHeld(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
     dExtAnm2Model_c *body;
-    if ((u32)(aid << 2) != p->m_char_file_base && aid < 0x100)
+    if ((u32)(aid << 2) != p->m_char_file_base && aid < 256)
         Coop_AnimAt(p, aid, afr, lag, 0);
     else
         p->advance_anims(); /* (the body's frame is put back below) */
-    body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & 0xff, 0)];
+    body = p->m_models.m_body_models[p->get_body_model_id(p->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body)
         body->curr_frame = Coop_FrameOn(body, afr, lag);
     p->reset_head_and_spine_rot();

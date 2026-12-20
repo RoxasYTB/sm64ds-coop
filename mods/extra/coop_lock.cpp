@@ -15,6 +15,7 @@
 #include "coop.h"
 #include "game/player/player_input_log.h"
 #include "engine/input/controller_state.h"
+#include "nitro/pad/pad_key_masks.h"
 extern "C" {
 extern PadInputState g_controller_inputs[];
 extern PadSample g_pad_data[];   /* each slot's buttons, from its record (update_pad_data) */
@@ -36,7 +37,7 @@ static u8 sLkPly;                 /* this frame: our player's controller to put 
 /* bit 0 pause, 1 message box, 2 cutscene script, 3 level-clear screen, 4 level change */
 static u32 Coop_LockWhy(void) {
     return (g_game_paused ? 1u : 0) | (g_msg_box_open ? 2u : 0) | (g_running_kuppa_script ? 4u : 0) |
-           (((g_level_clear_screen_active | g_vs_exit_screen_active) & 0xff) ? 8u : 0) | (g_next_sublevel >= 0 ? 16u : 0);
+           (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) ? 8u : 0) | (g_next_sublevel >= 0 ? 16u : 0);
 }
 
 /* Coop_NsCapture: `cur`, this frame's sample, goes under frames lo..hi (and
@@ -51,7 +52,7 @@ extern "C" void Coop_LockIn(CoopLsIn *cur, s32 F, s32 lo, s32 hi) {
         sLkWhy = (u8)why;
     }
     if (why != 0) {
-        sLkHeld = raw.keys & ~0xf0; /* (the d-pad, a stick in mode 0: held on, it walks on) */
+        sLkHeld = raw.keys & ~(PAD_KEY_RIGHT | PAD_KEY_LEFT | PAD_KEY_UP | PAD_KEY_DOWN); /* (the d-pad, a stick in mode 0: held on, it walks on) */
         cur->keys = 0;
         cur->tx = cur->ty = 0;
         cur->touch &= ~1;

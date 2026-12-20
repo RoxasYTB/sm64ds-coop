@@ -27,6 +27,7 @@
 #include "nitro/fx/fx_coprocessor.h"
 #include "nitro/cp/cp_divide.h"
 #include "nitro/cp/cp_square_root.h"
+#include "game/actor/profile_ids.h"
 
 extern "C" fx32 Coop_CoinMag(const VecFx32 *camSpace);
 extern unsigned char g_game_mode;
@@ -66,7 +67,7 @@ unsigned int death_table_get_bit(int id);
 static inline int Coop_CoinIdle(const daCoin_c *c, u32 fl) {
     s32 bt = c->m_behavior_type, id = c->m_death_table_id;
     return (bt == 1 || bt == 7) && (c->m_coin_flags & 3) == 1 && (fl & 0xe0000) == 0 &&
-           c->md_cc_c.other_owner == 0 && c->actor_id_value != 0x122 && (c->m_coin_type != 1 || c->m_block_scanned) &&
+           c->md_cc_c.other_owner == 0 && c->actor_id_value != PROFILE_BLUE_COIN && (c->m_coin_type != 1 || c->m_block_scanned) &&
            g_game_mode != 1 && /* death_table_get_bit(id) == 0, inline: */
            (id < 0 || (s_actor_death_table[s_level_part_table[g_current_sublevel]][id >> 5] & (1u << (id & 0x1f))) == 0);
 }
@@ -80,7 +81,7 @@ extern "C" s32 Coop_CoinBehavior(daCoin_c *c) {
         c->md_cc_c.other_owner != 0 || c->m_coin_type != 0 || g_game_mode == 1 ||
         death_table_get_bit(c->m_death_table_id) != 0)
         return Coop_CoinMain(c);
-    c->m_angle.y += 0xc00;
+    c->m_angle.y += DEG(16.875);
     c->m_eating_player = 0;
     return Coop_CoinOff(c);
 }
@@ -102,18 +103,18 @@ static s32 Coop_CoinSlow(daCoin_c *c);
    DS's time). Its clip radius is the logic's (the players' views): set as
    update_model_matrix sets it. */
 static void Coop_CoinMtx(daCoin_c *c) {
-    u8 cb = ((const u8 *)c)[0xc5], fs;
+    u8 cb = ((const u8 *)c)[197], fs;
     if (!Coop_NativeRunning() || !((cb & 4) || ((cb & 1) && (c->m_flags & 2)))) {
         c->update_model_matrix();
         return;
     }
-    if ((c->m_flags & 0x40000) || !(c->m_coin_flags & 1) || (c->m_coin_type == 1 && c->m_in_brick_block))
+    if ((c->m_flags & MFLAG_YOSHI_MOUTH_B) || !(c->m_coin_flags & 1) || (c->m_coin_type == 1 && c->m_in_brick_block))
         return;
     fs = c->m_coin_flags >> 5;
     if (fs == 0) /* FLOOR_DYNAMIC */
-        c->m_clip_radius = 0x3e800;
+        c->m_clip_radius = FX32_CONST(62.5);
     else if (fs == 1) /* FLOOR_FIXED */
-        c->m_clip_radius = (c->m_pos.y - c->m_floor_pos_y + 0x50000) >> 3;
+        c->m_clip_radius = (c->m_pos.y - c->m_floor_pos_y + FX32_CONST(80)) >> 3;
 }
 static s32 Coop_CoinMain(daCoin_c *c) {
     u32 fl = c->m_flags;
@@ -122,7 +123,7 @@ static s32 Coop_CoinMain(daCoin_c *c) {
 #endif
     if (!Coop_CoinIdle(c, fl))
         return Coop_CoinSlow(c);
-    c->m_angle.y += 0xc00;
+    c->m_angle.y += DEG(16.875);
     c->m_eating_player = 0;
     if (fl & 8)
         return Coop_CoinOff(c);
@@ -143,17 +144,17 @@ static s32 Coop_CoinSlow(daCoin_c *c) {
 #if COOP_PERF
     sAcCoinSlow++;
 #endif
-    if ((unsigned int)(c->m_coin_flags << 0x1e) >> 0x1f) {
+    if ((unsigned int)(c->m_coin_flags << 30) >> 31) {
         c->m_coin_flags &= ~2;
-        Audio::play_bank3(0x30, c->m_cam_space_pos);
+        Audio::play_bank3(48, c->m_cam_space_pos);
     }
-    if (c->actor_id_value == 0x122) {
-        if ((unsigned int)(c->m_coin_flags << 0x1f) >> 0x1f)
+    if (c->actor_id_value == PROFILE_BLUE_COIN) {
+        if ((unsigned int)(c->m_coin_flags << 31) >> 31)
             c->m_area_id = -1;
     }
     if (c->kill_if_collected() != 0)
         return 1;
-    c->m_angle.y += 0xc00;
+    c->m_angle.y += DEG(16.875);
     if (c->check_in_yoshi_mouth() != 0) {
         c->update_model_matrix();
         c->md_cc_c.clear();
@@ -329,7 +330,7 @@ static int Coop_AcClip(dBgW *o, dActor_c *owner, FxVec3 *p) {
     p->y = owner->m_pos.y;
     p->z = owner->m_pos.z;
     clip_dist = o->clip_radius;
-    if (clip_dist == -0x1000) {
+    if (clip_dist == -FX32_CONST(1)) {
         int clip_offset_y = owner->m_clip_offset_y;
         int clip_radius = owner->m_clip_radius;
         p->y += clip_offset_y;
@@ -395,7 +396,7 @@ static void Coop_SphHit(dBgCh_SphCrr *q, int i, dBgW *o, int hits) {
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int Coop_SphScan(dBgCh_SphCrr *q, int result) { /* slots 1..23, then the displacement */
     FxVec3 *centre = &((dM3dGSph &)*q).centre;
-    int reach = ((dM3dGSph &)*q).radius + 0x1000;
+    int reach = ((dM3dGSph &)*q).radius + FX32_CONST(1);
     int i;
     for (i = 1; i < 24; i++) {
         dBgW *o = g_active_mesh_colliders[i];
@@ -645,18 +646,18 @@ static inline s32 Coop_Mv(const FxVec3 &v, const fx32 *m, int j) {
 static inline int Coop_KcAx(s32 a, s32 b, s32 o, u32 mask) {
     s32 s = a >> 6, e = b >> 6, mn = s, mx = s, lo, hi;
     if (s > e) mn = e; else mx = e;
-    lo = (mn - 0x40 - o) >> 6;
+    lo = (mn - 64 - o) >> 6;
     if (lo < 0) lo = 0;
-    hi = (mx + 0x40 - o) >> 6;
+    hi = (mx + 64 - o) >> 6;
     if (hi > (s32)~mask) hi = ~mask;
     return lo >= hi;
 }
 /* the same for dBgW_Kc::detect_clsn(dBgCh_SphCrr&) (local centre c, radius >> 6) */
 static inline int Coop_KcSx(s32 c, s32 rad6, s32 o, u32 mask) {
     s32 d = (c >> 6) - o, lo, hi;
-    lo = (d - (rad6 + 0x40)) >> 6;
+    lo = (d - (rad6 + 64)) >> 6;
     if (lo < 0) lo = 0;
-    hi = (d + (rad6 + 0x40)) >> 6;
+    hi = (d + (rad6 + 64)) >> 6;
     if (hi > (s32)~mask) hi = ~mask;
     return lo >= hi;
 }
@@ -771,7 +772,7 @@ static const u32 sAcWMbgLin[] = {0xe92d40f0u, 0xe24dd024u, 0xe1a04001u, 0xe28d20
 extern "C" void Coop_1upPose(da1up_c *u) { /* da1up_c::update_model_and_shadow */
     int depth, radius;
     FxVec3 v2, v1;
-    if ((unsigned)(u->m_mushroom_type - 0xb) <= 1) {
+    if ((unsigned)(u->m_mushroom_type - 11) <= 1) {
         matrix4_x3_from_rotation_y(&u->m_model.mat4x3, u->m_angle.y);
         u->m_model.mat4x3.t.x = u->m_pos.x >> 3;
         u->m_model.mat4x3.t.y = u->m_pos.y >> 3;
@@ -782,57 +783,57 @@ extern "C" void Coop_1upPose(da1up_c *u) { /* da1up_c::update_model_and_shadow *
     }
     if (u->m_shown == 0)
         return;
-    if (u->m_flags & 0x10) {
+    if (u->m_flags & ACTOR_MFLAG_BEYOND_FAR) {
 #if COOP_PERF
         sAcShCut1up++;
 #endif
         return;
     }
-    if ((unsigned)(u->m_mushroom_type - 0xb) <= 1) {
-        radius = 0x50000;
-        depth = 0x50000;
+    if ((unsigned)(u->m_mushroom_type - 11) <= 1) {
+        radius = FX32_CONST(80);
+        depth = FX32_CONST(80);
     } else if (!u->m_with_mesh_clsn.is_on_ground()) {
         dBgCh_Gnd rg;
         v2.x = u->m_pos.x;
-        v2.y = u->m_pos.y + 0x28000;
+        v2.y = u->m_pos.y + FX32_CONST(40);
         v2.z = u->m_pos.z;
         rg.set_obj_and_pos(v2, 0);
         depth = v2.y;
         if (rg.detect_clsn())
             depth = rg.clsn_y;
         depth = u->m_pos.y - depth;
-        if (depth <= 0x1000)
-            depth = 0x1000;
-        radius = (u->md_cc_ac_c.radius - 0xa000) * 2 - FX_MUL(depth, 0x180);
-        if (radius < 0xa000)
-            radius = 0xa000;
-        depth += 0x3c000;
+        if (depth <= FX32_CONST(1))
+            depth = FX32_CONST(1);
+        radius = (u->md_cc_ac_c.radius - FX32_CONST(10)) * 2 - FX_MUL(depth, 384);
+        if (radius < FX32_CONST(10))
+            radius = FX32_CONST(10);
+        depth += FX32_CONST(60);
     } else {
-        depth = 0x3c000;
-        radius = (u->md_cc_ac_c.radius - 0xa000) * 2;
+        depth = FX32_CONST(60);
+        radius = (u->md_cc_ac_c.radius - FX32_CONST(10)) * 2;
     }
-    u->drop_shadow_rad_height(u->m_shadow_model, u->m_model.mat4x3, radius, depth, 0xf);
+    u->drop_shadow_rad_height(u->m_shadow_model, u->m_model.mat4x3, radius, depth, 15);
 }
 extern "C" void Coop_KingShadow(daBombking_c *k) { /* daBombking_c::update_shadow */
     int h = k->m_pos.y, ip, scale;
-    int beyond = (k->m_flags & 0x10) != 0; /* (h only sizes the shadow; m_shadow_mtx is from m_pos) */
+    int beyond = (k->m_flags & ACTOR_MFLAG_BEYOND_FAR) != 0; /* (h only sizes the shadow; m_shadow_mtx is from m_pos) */
     if (!beyond && k->m_with_mesh_clsn.is_on_ground() == 0) {
         dBgCh_Gnd rg;
         rg.set_obj_and_pos(k->m_pos, 0);
         if (rg.detect_clsn() != 0)
             h = rg.clsn_y;
     }
-    if ((k->m_flags & 0x4000) != 0) {
+    if ((k->m_flags & ACTOR_FLAG_CARRIED) != 0) {
         daPly_c *p = k->m_held_actor;
         if (p != 0)
             h = p->m_pos.y;
     }
     ip = k->m_pos.y - h;
-    if (ip <= 0x1000)
-        ip = 0x1000;
-    scale = 0x15e000 - FX_MUL(ip, 0x180);
-    if (scale < 0xa000)
-        scale = 0xa000;
+    if (ip <= 4096)
+        ip = 4096;
+    scale = FX32_CONST(350) - FX_MUL(ip, 384);
+    if (scale < FX32_CONST(10))
+        scale = FX32_CONST(10);
     k->m_shadow_mtx = g_identity_matrix4x3;
     k->m_shadow_mtx.t.x = k->m_pos.x >> 3;
     k->m_shadow_mtx.t.y = k->m_pos.y >> 3;
@@ -844,7 +845,7 @@ extern "C" void Coop_KingShadow(daBombking_c *k) { /* daBombking_c::update_shado
 #endif
         return;
     }
-    k->drop_shadow_rad_height(k->m_shadow_model, k->m_shadow_mtx, scale, ip + 0x28000, 0xf);
+    k->drop_shadow_rad_height(k->m_shadow_model, k->m_shadow_mtx, scale, ip + FX32_CONST(40), 15);
 }
 
 /* ---- the rippling picture (daPicGate_c, ov080: Hazy Maze Cave's, the castle's) ----
@@ -879,11 +880,11 @@ static s32 Coop_PgRipple(daPicGate_c *g, s32 r6) { /* daPicGate_c::ripple_height
         k->param1 = g->param1;
         k->front = ((unsigned char)((g->param1 >> 13) & 3)) == 0;
         if (k->front) {
-            int a = 0xffff / w->phase_step;
+            int a = 65535 / w->phase_step;
             int b = w->wavelength / a;
             k->lim = b * (w->duration - r4);
         }
-        k->speed = FX_Div(0xffff, w->wavelength); /* advance_wave's */
+        k->speed = FX_Div(65535, w->wavelength); /* advance_wave's */
         {
             int r = w->amplitude / w->duration; /* wave_amplitude(duration - timer) */
             k->amp = w->amplitude - r * (w->duration - r4);
@@ -921,9 +922,9 @@ static void Coop_PgNormals(daPicGate_c *g) { /* daPicGate_c::build_normals */
             const daPicGate_c::PaintingVertex *l = j == 0 ? p : p - 1, *r = j != 0 && j == cols - 1 ? p : p + 1; /* (j == 0 first, as there) */
             s32 ax = l->pos.x - r->pos.x, ay = l->pos.y - r->pos.y, az = l->pos.z - r->pos.z; /* ej */
             s32 bx = u->pos.x - d->pos.x, by = u->pos.y - d->pos.y, bz = u->pos.z - d->pos.z; /* ei */
-            s32 nx = (s32)(((s64)ay * bz - (s64)az * by + 0x800) >> 12);
-            s32 ny = (s32)(((s64)az * bx - (s64)ax * bz + 0x800) >> 12);
-            s32 nz = (s32)(((s64)ax * by - (s64)ay * bx + 0x800) >> 12) >> 1;
+            s32 nx = (s32)(((s64)ay * bz - (s64)az * by + FX32_CONST(0.5)) >> 12);
+            s32 ny = (s32)(((s64)az * bx - (s64)ax * bz + FX32_CONST(0.5)) >> 12);
+            s32 nz = (s32)(((s64)ax * by - (s64)ay * bx + FX32_CONST(0.5)) >> 12) >> 1;
             s64 sq = (s64)nx * nx + (s64)ny * ny + (s64)nz * nz, scale;
             CP_SetDiv64_64((u64)0x1000000 << 32, (u64)sq); /* VEC_Normalize's */
             CP_SetSqrt64((u64)(sq << 2));
@@ -1148,10 +1149,10 @@ static void Coop_KcGndPatch(void) {
     if (f[0x25c / 4] != sAcWKcGnd[2])
         return; /* (patched, or not this body) */
     for (i = 0; i < 4; i++)
-        if (f[0x254 / 4 + i] != sAcWKcGnd[i])
+        if (f[596 / 4 + i] != sAcWKcGnd[i])
             return;
     for (i = 0; i < 10; i++)
-        if (f[0x3c4 / 4 + i] != sAcWKcGndH[i])
+        if (f[964 / 4 + i] != sAcWKcGndH[i])
             return;
     t[0] = 0xe59b1004u;  /* ldr r1, [fp, #4]     vtx.y */
     t[1] = 0xe5990018u;  /* ldr r0, [sb, #0x18]  origin.y */
@@ -1165,11 +1166,11 @@ static void Coop_KcGndPatch(void) {
     t[9] = 0xe1500001u;  /* cmp r0, r1 */
     t[10] = 0xda000001u; /* ble t[13] */
     t[11] = 0xe1d710b8u; /* ldrh r1, [r7, #8]    (displaced) */
-    t[12] = Coop_ArmB((u32)&t[12], base + 0x260, 0xe);
-    t[13] = Coop_ArmB((u32)&t[13], base + 0x418, 0xe);
+    t[12] = Coop_ArmB((u32)&t[12], base + 608, 14);
+    t[13] = Coop_ArmB((u32)&t[13], base + 1048, 14);
     DC_FlushRange(t, 14 * 4);
     IC_InvalidateRange(t, 14 * 4);
-    f[0x25c / 4] = Coop_ArmB(base + 0x25c, (u32)t, 0xe);
+    f[0x25c / 4] = Coop_ArmB(base + 604, (u32)t, 14);
     DC_FlushRange((const void *)&f[0x25c / 4], 4);
     IC_InvalidateRange((void *)&f[0x25c / 4], 4);
 }
@@ -1231,11 +1232,11 @@ static u32 Coop_ArmBl(u32 at, u32 to) {
 }
 static void Coop_KcGndDivPatch(void) {
     volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
-    u32 at = (u32)f + 0x250;
+    u32 at = (u32)f + 592;
     if (f[0x24c / 4] != 0xe0800003u || f[0x254 / 4] != 0xe1a00140u || f[0x258 / 4] != 0xe2606000u)
         return; /* (not this body) */
     u32 from = Coop_ArmBl(at, (u32)&FX_Div), to = Coop_ArmBl(at, (u32)(void *)&Coop_KcGndDiv);
-    if (COOP_COLL_OFF(0x80)) { /* (retail's call back) */
+    if (COOP_COLL_OFF(128)) { /* (retail's call back) */
         u32 t = from;
         from = to;
         to = t;
@@ -1262,23 +1263,23 @@ static void Coop_KcGndNzPatch(void) {
     u32 retail[3], fast[3];
     const u32 *from, *to;
     int i;
-    retail[0] = 0xeb000000u | ((((u32)_ZN7dBgW_Kc20is_near_zero_divisorEi - (base + 0x208 + 8)) >> 2) & 0xffffffu);
+    retail[0] = 0xeb000000u | ((((u32)_ZN7dBgW_Kc20is_near_zero_divisorEi - (base + 520 + 8)) >> 2) & 0xffffffu);
     retail[1] = 0xe3500000u;                              /* cmp r0, #0 */
     retail[2] = 0x1a000080u;                              /* bne +0x418 */
     fast[0] = 0xe3500008u;                                /* cmp r0, #8 */
-    fast[1] = Coop_ArmB(base + 0x20c, base + 0x418, 0xd); /* ble +0x418 */
+    fast[1] = Coop_ArmB(base + 524, base + 1048, 13); /* ble +0x418 */
     fast[2] = 0xe1a00000u;                                /* mov r0, r0 */
     from = retail;
     to = fast;
-    if (COOP_COLL_OFF(0x200)) { /* (retail's call back) */
+    if (COOP_COLL_OFF(512)) { /* (retail's call back) */
         from = fast;
         to = retail;
     }
     for (i = 0; i < 3; i++)
-        if (f[0x208 / 4 + i] != from[i])
+        if (f[520 / 4 + i] != from[i])
             return; /* (as it should be already) */
     for (i = 0; i < 3; i++)
-        f[0x208 / 4 + i] = to[i];
+        f[520 / 4 + i] = to[i];
     DC_FlushRange((const void *)&f[0x208 / 4], 12);
     IC_InvalidateRange((void *)&f[0x208 / 4], 12);
 }

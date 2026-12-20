@@ -14,6 +14,7 @@
 #include "game/actors/item/yoshi_egg.h"
 #include "game/actors/object/jet_stream.h"
 #include "game/actors/object/manta_ray.h"
+#include "game/actor/profile_ids.h"
 extern "C" int g_actor_rng, s_player_rng, g_minigame_rng;
 extern "C" u32 OS_GetInitArenaLo(int id);
 
@@ -28,12 +29,12 @@ static int Coop_SpOwnView(u32 id) {
        its Behavior ends it on g_sub_sound_id, g_sub_volume, g_music_volume and
        Sound::play_sub's answer. Castle 2F, a player put by a door: the
        spawned part apart, COOP 20 at +420/+480, in v1.3.2 too) */
-    return id == 0xbf || (id >= 0x14c && id <= 0x14f) || id == 0x158 || (COOP_FIX_SNDOBJ && id == 0x167);
+    return id == PROFILE_PLAYER || (id >= 332 && id <= 335) || id == 344 || (COOP_FIX_SNDOBJ && id == 359);
 }
 /* Level objects the same way: the mirror room's Lakitu (C_JUGEM, its
    state_hover_main puts it where the camera is, mirrored), the mirror's Luigi
    (LUIGI 0xc3: execute_mirror puts it where our player is, mirrored) */
-static int Coop_SpLvView(u32 id) { return id == 0xeb || (COOP_FIX_MIRLUIGI && id == 0xc3); }
+static int Coop_SpLvView(u32 id) { return id == 235 || (COOP_FIX_MIRLUIGI && id == 195); }
 static u32 Coop_SpPosV(const dActor_c *a) {
     return ((u32)a->m_pos.x ^ ((u32)a->m_pos.y * 3u) ^ ((u32)a->m_pos.z * 7u)) + a->actor_id_value;
 }
@@ -72,13 +73,13 @@ extern "C" u32 Coop_SpHash(void) {
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         u32 pv;
         int key = -1;
-        if (a->actor_id_value == 0xbf)
+        if (a->actor_id_value == PROFILE_PLAYER)
             continue;
         if (a->m_death_table_id >= 0) {
             if (Coop_SpLvView(a->actor_id_value))
                 continue;
             l += pv = Coop_SpPosV(a);
-            key = a->m_death_table_id & 0x7fff;
+            key = a->m_death_table_id & S16_MAX;
         } else if (a->actor_id_value == 9 && ((daYegg_c *)a)->m_state == da_yegg_state_follow_player) {
             /* an egg trailing its Yoshi eases after the player as each console
                has it (a copy, corrected late): there, not where (L20 4P) */
@@ -100,7 +101,7 @@ extern "C" u32 Coop_SpHash(void) {
 #endif
     r ^= r >> 16;
     r ^= r >> 8;
-    return (r & 0xffu) << 24 | Coop_SpFold12(l) << 12 | Coop_SpFold12(s);
+    return (r & U8_MAX) << 24 | Coop_SpFold12(l) << 12 | Coop_SpFold12(s);
 }
 /* which parts two fingerprints differ in: 1 random state, 2 level objects, 4 spawned */
 extern "C" int Coop_SpParts(u32 x) {
@@ -127,23 +128,23 @@ static u16 Coop_SpFold16(u32 h) { return (u16)(h ^ h >> 16); }
 static u32 Coop_SpSize(const dActor_c *a) { /* its heap block's (as Coop_WxSize), else dActor_c's */
     const u8 *p = (const u8 *)a;
     u32 s;
-    if (*(const u16 *)(p - 16) != 0x5544)
-        return 0xd4;
+    if (*(const u16 *)(p - 16) != 21828)
+        return 212;
     s = *(const u32 *)(p - 12);
-    return s > 0x1400 ? 0x1400 : s & ~3u;
+    return s > 5120 ? 5120 : s & ~3u;
 }
 static u16 Coop_SpState16(const dActor_c *a, u32 uLo, u32 uHi, u32 heapLo) {
     u32 size = Coop_SpSize(a), off, h = (u32)a->actor_id_value * 0x9e3779b1u;
-    int coin = a->actor_id_value >= 0x120 && a->actor_id_value <= 0x122;
-    for (off = 0x68; off + 4 <= size; off += 4) {
+    int coin = a->actor_id_value >= PROFILE_COIN && a->actor_id_value <= PROFILE_BLUE_COIN;
+    for (off = 104; off + 4 <= size; off += 4) {
         u32 v = *(const u32 *)((const u8 *)a + off);
-        if ((off >= 0x74 && off < 0x80) || (off >= 0xc4 && off < 0xcc))
+        if ((off >= 116 && off < 128) || (off >= 196 && off < 204))
             continue; /* its camera-space position, clip result and view bits, carry matrix */
-        if (coin && ((off >= 0x8c && off < 0x98) || (off >= 0xd8 && off < 0x178) || (off >= 0x368 && off < 0x398)))
+        if (coin && ((off >= 140 && off < 152) || (off >= 216 && off < 376) || (off >= 872 && off < 920)))
             continue; /* a coin's turn and model matrices (Coop_WxKind) */
-        if (off == 0xb0)
+        if (off == 176)
             v &= ~0x38u;
-        if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 0x06 || (v >= uLo && v < uHi))
+        if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= uLo && v < uHi))
             continue; /* a heap or VRAM pointer, an actor's number */
         h = h * 31u + v + off;
     }
@@ -151,15 +152,15 @@ static u16 Coop_SpState16(const dActor_c *a, u32 uLo, u32 uHi, u32 heapLo) {
 }
 static void Coop_SpDump(s32 F) {
     dActor_c *a;
-    u32 lo = 0xffffffffu, hi = fBase_c::m_root_unique_id, heapLo = OS_GetInitArenaLo(0);
+    u32 lo = U32_MAX, hi = fBase_c::m_root_unique_id, heapLo = OS_GetInitArenaLo(0);
     int nl = 0, ns = 0, cut = 0;
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
         if (a->unique_id != 0 && a->unique_id < lo)
             lo = a->unique_id;
     Coop_Log(140, F, sDmpHf, sDmpParts);
-    Coop_Log(141, (int)((u32)g_actor_rng >> 16), g_actor_rng & 0xffff, s_player_rng & 0xffff);
+    Coop_Log(141, (int)((u32)g_actor_rng >> 16), g_actor_rng & U16_MAX, s_player_rng & U16_MAX);
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
-        if (a->actor_id_value == 0xbf)
+        if (a->actor_id_value == PROFILE_PLAYER)
             continue;
         if (a->m_death_table_id >= 0) {
             if (Coop_SpLvView(a->actor_id_value))
@@ -216,9 +217,9 @@ extern "C" s32 sLabTrF;
 extern "C" s32 Coop_WxEndFrame(void); /* (coop_native.cpp: the last transfer's end) */
 extern "C" void Coop_SpTrace(s32 F, s32 did) {
     dActor_c *a;
-    u32 lo = 0xffffffffu, hi = fBase_c::m_root_unique_id, heapLo = OS_GetInitArenaLo(0), size, off;
+    u32 lo = U32_MAX, hi = fBase_c::m_root_unique_id, heapLo = OS_GetInitArenaLo(0), size, off;
     if (COOP_PROBE && (F == 179 || F == 350 || F == Coop_WxEndFrame() + 1)) { /* (probe) HMC 4P: the rocks, Dorrie and its cap word by word (218 kind<<8|n, off, v) */
-        u32 ulo = 0xffffffffu;
+        u32 ulo = U32_MAX;
         for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
             if (a->unique_id != 0 && a->unique_id < ulo)
                 ulo = a->unique_id;
@@ -227,46 +228,46 @@ extern "C" void Coop_SpTrace(s32 F, s32 did) {
             dActor_c *x;
             int n = 0;
             u32 sz, o;
-            if ((a->actor_id_value != 0xdd && a->actor_id_value != 0xa9 && a->actor_id_value != 0xa8) || a->should_be_killed)
+            if ((a->actor_id_value != PROFILE_GORO_ROCK && a->actor_id_value != PROFILE_DOSSY_CAP && a->actor_id_value != PROFILE_DOSSY) || a->should_be_killed)
                 continue;
             for (x = dActor_c::next_after(0); x != a; x = dActor_c::next_after(x))
                 if (x->actor_id_value == a->actor_id_value && !x->should_be_killed)
                     n++;
             sz = Coop_SpSize(a);
-            for (o = 0x5c; o + 4 <= sz; o += 4) {
+            for (o = 92; o + 4 <= sz; o += 4) {
                 u32 v = *(const u32 *)((const u8 *)a + o);
-                if ((o >= 0x74 && o < 0x80) || (o >= 0xc4 && o < 0xcc))
+                if ((o >= 116 && o < 128) || (o >= 196 && o < 204))
                     continue;
-                if (((v >= heapLo && v < 0x02800000u) || (v >> 24) == 0x06 || (v >= ulo && v < hi)) &&
-                    !(F != 350 && a->actor_id_value == 0xa8))
+                if (((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= ulo && v < hi)) &&
+                    !(F != 350 && a->actor_id_value == PROFILE_DOSSY))
                     continue; /* (Dorrie at 179: every word) */
                 Coop_Log(218, a->actor_id_value << 8 | n, (int)o, (int)v);
             }
         }
     }
     if (COOP_PROBE && (F == 200 || F == 290)) { /* (probe) every object with no death id: 217 F<<12|kind, n, state */
-        u32 ulo = 0xffffffffu;
+        u32 ulo = U32_MAX;
         for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
             if (a->unique_id != 0 && a->unique_id < ulo)
                 ulo = a->unique_id;
         for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
             dActor_c *x;
             int n = 0;
-            if (a->m_death_table_id >= 0 || a->actor_id_value == 0xbf || a->should_be_killed)
+            if (a->m_death_table_id >= 0 || a->actor_id_value == PROFILE_PLAYER || a->should_be_killed)
                 continue;
             for (x = dActor_c::next_after(0); x != a; x = dActor_c::next_after(x))
                 if (x->actor_id_value == a->actor_id_value && x->m_death_table_id < 0)
                     n++;
             Coop_Log(217, F << 12 | a->actor_id_value, n, Coop_SpState16(a, ulo, hi, heapLo));
-            if (F == 290 && n < 4 && (a->actor_id_value == 0x15d || a->actor_id_value == 0x161 || a->actor_id_value == 0xb2 || a->actor_id_value == 0xc5 ||
-                                      a->actor_id_value == 0x158 || a->actor_id_value == 0xdc || a->actor_id_value == 0x116 || a->actor_id_value == 0x118 ||
-                                      a->actor_id_value == 0x162)) {
+            if (F == 290 && n < 4 && (a->actor_id_value == PROFILE_CH_SCENE || a->actor_id_value == PROFILE_DOOR || a->actor_id_value == PROFILE_STAR || a->actor_id_value == PROFILE_WATERFALL ||
+                                      a->actor_id_value == PROFILE_FISH || a->actor_id_value == PROFILE_IRONBALL || a->actor_id_value == PROFILE_KOOPATAIL || a->actor_id_value == PROFILE_KOOPAFIRE ||
+                                      a->actor_id_value == PROFILE_STAR_GATE)) {
                 u32 sz = Coop_SpSize(a), o;
-                for (o = 0x5c; o + 4 <= sz; o += 4) { /* its words (218 kind<<8|n, off, v), the state's filter */
+                for (o = 92; o + 4 <= sz; o += 4) { /* its words (218 kind<<8|n, off, v), the state's filter */
                     u32 v = *(const u32 *)((const u8 *)a + o);
-                    if ((o >= 0x74 && o < 0x80) || (o >= 0xc4 && o < 0xcc))
+                    if ((o >= 116 && o < 128) || (o >= 196 && o < 204))
                         continue;
-                    if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 0x06 || (v >= ulo && v < hi))
+                    if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= ulo && v < hi))
                         continue;
                     Coop_Log(218, a->actor_id_value << 8 | n, (int)o, (int)v);
                 }
@@ -286,20 +287,20 @@ extern "C" void Coop_SpTrace(s32 F, s32 did) {
         a = (dActor_c *)sSpTrPly;
     else
         for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
-            if (a->m_death_table_id == did && a->actor_id_value != 0xbf)
+            if (a->m_death_table_id == did && a->actor_id_value != PROFILE_PLAYER)
                 break;
     if (a == 0)
         return;
     size = Coop_SpSize(a);
-    for (off = 0x40; off < size; off += 0x40) {
+    for (off = 64; off < size; off += 64) {
         u32 h = 0, o;
-        for (o = off; o < off + 0x40 && o + 4 <= size; o += 4) {
+        for (o = off; o < off + 64 && o + 4 <= size; o += 4) {
             u32 v = *(const u32 *)((const u8 *)a + o);
-            if ((o >= 0x74 && o < 0x80) || (o >= 0xc4 && o < 0xcc))
+            if ((o >= 116 && o < 128) || (o >= 196 && o < 204))
                 continue;
-            if (o == 0xb0)
+            if (o == 176)
                 v &= ~0x38u;
-            if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 0x06 || (v >= lo && v < hi))
+            if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= lo && v < hi))
                 continue;
             h = h * 31u + v + o;
         }
@@ -311,14 +312,14 @@ extern "C" void Coop_SpTrace(s32 F, s32 did) {
             Coop_Log(231, (int)(x->unique_id & 0xffffff), x->actor_id_value, x->m_death_table_id);
     }
     if (F >= sLabTrF && F <= sLabTrF + 14) /* (probe) every word, raw */
-        for (off = 0x40; off + 4 <= size; off += 4)
+        for (off = 64; off + 4 <= size; off += 4)
             Coop_Log(139, F, (int)off, (int)*(const u32 *)((const u8 *)a + off));
     if (F == 400) /* an actor's words, one by one (the same filter) */
-        for (off = 0x40; off + 4 <= size; off += 4) {
+        for (off = 64; off + 4 <= size; off += 4) {
             u32 v = *(const u32 *)((const u8 *)a + off);
-            if ((off >= 0x74 && off < 0x80) || (off >= 0xc4 && off < 0xcc))
+            if ((off >= 116 && off < 128) || (off >= 196 && off < 204))
                 continue;
-            if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 0x06 || (v >= lo && v < hi))
+            if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= lo && v < hi))
                 continue;
             Coop_Log(135, F, (int)off, (int)v);
         }
@@ -430,17 +431,17 @@ extern daWater_Ring_c::MachineState s_passed_state; /* the ring's passed state *
 static dActor_c *Coop_SpRingMaker(const dActor_c *a, u32 **ids, dActor_c ***hit) {
     const daWater_Ring_c *r = (const daWater_Ring_c *)a;
     dActor_c *m;
-    if (a->actor_id_value != 0xf4 || !Coop_SpFree(a))
+    if (a->actor_id_value != PROFILE_WATER_RING || !Coop_SpFree(a))
         return 0;
     m = r->m_spawner;
     if (m == 0 || m->m_death_table_id < 0 || m->should_be_killed)
         return 0;
-    if (r->m_ring_type == 2 && m->actor_id_value == 0xf5) {
+    if (r->m_ring_type == 2 && m->actor_id_value == PROFILE_WATER_HAKIDASI) {
         *ids = ((daWater_Hakidasi_c *)m)->m_spawned_i_ds;
         *hit = &((daWater_Hakidasi_c *)m)->m_passed_ring;
         return m;
     }
-    if (r->m_ring_type == 1 && m->actor_id_value == 0xe2) {
+    if (r->m_ring_type == 1 && m->actor_id_value == PROFILE_MANTA) {
         *ids = (u32 *)((daManta_c *)m)->m_ring_i_ds;
         *hit = &((daManta_c *)m)->m_hit_ring;
         return m;
@@ -455,33 +456,33 @@ static dActor_c *Coop_SpRingMaker(const dActor_c *a, u32 **ids, dActor_c ***hit)
    applied ~20 frames after it is made: two shots fired again, L33 4P).
    Bowser's flames (KOOPAFIRE 0x118) the same way: his breath came whole in
    the transfer, its flames did not (Bowser in the Sky battle 4P, COOP 20). */
-static int Coop_SpShot(const dActor_c *a) { return (a->actor_id_value == 0xe9 || a->actor_id_value == 0x118) && Coop_SpFree(a); }
+static int Coop_SpShot(const dActor_c *a) { return (a->actor_id_value == PROFILE_PROPELLER_HEYHO_FIRE || a->actor_id_value == PROFILE_KOOPAFIRE) && Coop_SpFree(a); }
 /* a flock's follower nothing else holds, its leader a level object */
 static daSBird_c *Coop_SpFlock(dActor_c *a) {
     daSBird_c *b = (daSBird_c *)a, *l;
-    if (a->actor_id_value != 0x157 || b->m_is_leader != 0 || !Coop_SpFree(a))
+    if (a->actor_id_value != PROFILE_SBIRD || b->m_is_leader != 0 || !Coop_SpFree(a))
         return 0;
     l = (daSBird_c *)dActor_c::find_with_id(b->m_owner_id);
-    return l != 0 && l->actor_id_value == 0x157 && l->m_death_table_id >= 0 ? l : 0;
+    return l != 0 && l->actor_id_value == PROFILE_SBIRD && l->m_death_table_id >= 0 ? l : 0;
 }
 /* a fish of a school (not its spawner), its spawner a level object */
 static daFish_c *Coop_SpSchool(dActor_c *a) {
     daFish_c *f = (daFish_c *)a, *sp;
-    if (a->actor_id_value != 0x158 || f->m_is_spawner != 0 || !Coop_SpFree(a))
+    if (a->actor_id_value != PROFILE_FISH || f->m_is_spawner != 0 || !Coop_SpFree(a))
         return 0;
     sp = (daFish_c *)dActor_c::find_with_id(f->m_spawner_id);
-    return sp != 0 && sp->actor_id_value == 0x158 && sp->m_death_table_id >= 0 ? sp : 0;
+    return sp != 0 && sp->actor_id_value == PROFILE_FISH && sp->m_death_table_id >= 0 ? sp : 0;
 }
 static u16 sSpLost; /* coins past COOP_SP_N (purged, not spawned again) */
 static int Coop_SpFree(const dActor_c *a) { /* a spawned actor nothing holds */
-    return a->m_death_table_id < 0 && !a->should_be_killed && a->m_eating_player == 0 && !(a->m_flags & 0x60000);
+    return a->m_death_table_id < 0 && !a->should_be_killed && a->m_eating_player == 0 && !(a->m_flags & (ACTOR_FLAG_IN_MOUTH | MFLAG_YOSHI_MOUTH_B));
 }
 /* a dropped coin (an enemy's, a block's, spawn_coins'): not one paid to a
    player (it follows it), not a level one waiting for its switch */
 static int Coop_SpCoin(dActor_c *a) {
     const daCoin_c *c = (const daCoin_c *)a;
     u32 k = a->param1 & 0xf, b;
-    if ((a->actor_id_value != 0x120 && a->actor_id_value != 0x122) || !Coop_SpFree(a) || c->m_follow_target != 0)
+    if ((a->actor_id_value != PROFILE_COIN && a->actor_id_value != PROFILE_BLUE_COIN) || !Coop_SpFree(a) || c->m_follow_target != 0)
         return 0;
     if (k != 0 && k != 2 && k != 3 && k != 6)
         return 0;
@@ -517,7 +518,7 @@ static void Coop_SpSnap(void) {
             q->maker = (s16)mk->m_death_table_id;
             q->area = a->m_area_id;
             q->flags = (u8)((w->m_state == &s_passed_state) | (*hit == a) << 1);
-            q->slot = 0xff;
+            q->slot = 255;
             for (i = 0; i < 20; i++)
                 if (ids[i] == a->unique_id)
                     q->slot = (u8)i;
@@ -535,7 +536,7 @@ static void Coop_SpSnap(void) {
             q->texFrame = w->m_texture_transformer.curr_frame;
             continue;
         }
-        if (a->actor_id_value == 0x150 && Coop_SpFree(a)) {
+        if (a->actor_id_value == PROFILE_BUTTERFLY && Coop_SpFree(a)) {
             const daBtfly_c *b = (const daBtfly_c *)a;
             CoopSpFly *q;
             if (sSpTN >= COOP_SP_TN) {
@@ -660,8 +661,8 @@ extern "C" int Coop_SpFill(u8 *out, int room, int first) {
     while (sSpCur >= sSpN && sSpFCur < sSpFN && len + COOP_SP_FREC <= room && n < 255) {
         const CoopSpFish *q = &sSpF[sSpFCur++];
         u8 *o = out + len;
-        o[0] = 0x58;
-        o[1] = 0x01;
+        o[0] = 88;
+        o[1] = 1;
         o[2] = (u8)q->param;
         o[3] = (u8)(q->param >> 8);
         o[4] = (u8)q->area;
@@ -691,8 +692,8 @@ extern "C" int Coop_SpFill(u8 *out, int room, int first) {
     while (sSpCur >= sSpN && sSpFCur >= sSpFN && sSpBCur < sSpBN && len + COOP_SP_BREC <= room && n < 255) {
         const CoopSpBird *q = &sSpB[sSpBCur++];
         u8 *o = out + len;
-        o[0] = 0x57;
-        o[1] = 0x01;
+        o[0] = 87;
+        o[1] = 1;
         o[2] = (u8)q->param;
         o[3] = (u8)(q->param >> 8);
         o[4] = (u8)q->area;
@@ -720,8 +721,8 @@ extern "C" int Coop_SpFill(u8 *out, int room, int first) {
            n < 255) {
         const CoopSpFly *q = &sSpT[sSpTCur++];
         u8 *o = out + len;
-        o[0] = 0x50;
-        o[1] = 0x01;
+        o[0] = 80;
+        o[1] = 1;
         o[2] = (u8)q->param;
         o[3] = (u8)(q->param >> 8);
         o[4] = (u8)q->area;
@@ -756,8 +757,8 @@ extern "C" int Coop_SpFill(u8 *out, int room, int first) {
            len + COOP_SP_RREC <= room && n < 255) {
         const CoopSpRing *q = &sSpW[sSpWCur++];
         u8 *o = out + len;
-        o[0] = 0xf4;
-        o[1] = 0x00;
+        o[0] = 244;
+        o[1] = 0;
         o[2] = (u8)q->param;
         o[3] = (u8)(q->param >> 8);
         o[4] = (u8)q->area;
@@ -785,8 +786,8 @@ extern "C" int Coop_SpFill(u8 *out, int room, int first) {
         len += COOP_SP_RREC;
         n++;
     }
-    out[0] = 0xfe; /* death id -2 */
-    out[1] = 0xff;
+    out[0] = 254; /* death id -2 */
+    out[1] = 255;
     out[2] = (u8)(first ? 1 : 0);
     out[3] = (u8)n;
     return len;
@@ -798,13 +799,13 @@ static void Coop_SpPurge(int *nc, int *nb) {
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         u32 *ids;
         dActor_c **hit;
-        if (a->actor_id_value == 0xf5 || a->actor_id_value == 0xe2) { /* a ring maker: its list made again from the rings made below */
+        if (a->actor_id_value == PROFILE_WATER_HAKIDASI || a->actor_id_value == PROFILE_MANTA) { /* a ring maker: its list made again from the rings made below */
             if (a->m_death_table_id >= 0 && !a->should_be_killed) {
-                u32 *l = a->actor_id_value == 0xf5 ? ((daWater_Hakidasi_c *)a)->m_spawned_i_ds : (u32 *)((daManta_c *)a)->m_ring_i_ds;
+                u32 *l = a->actor_id_value == PROFILE_WATER_HAKIDASI ? ((daWater_Hakidasi_c *)a)->m_spawned_i_ds : (u32 *)((daManta_c *)a)->m_ring_i_ds;
                 int i;
                 for (i = 0; i < 20; i++)
                     l[i] = 0;
-                if (a->actor_id_value == 0xf5)
+                if (a->actor_id_value == PROFILE_WATER_HAKIDASI)
                     ((daWater_Hakidasi_c *)a)->m_passed_ring = 0;
                 else
                     ((daManta_c *)a)->m_hit_ring = 0;
@@ -817,7 +818,7 @@ static void Coop_SpPurge(int *nc, int *nb) {
             *nb += 10000;
             continue;
         }
-        if (a->actor_id_value == 0xdc) { /* IRONBALL */
+        if (a->actor_id_value == PROFILE_IRONBALL) { /* IRONBALL */
             daIbl_c *b = (daIbl_c *)a;
             if (b->m_variant == da_ibl_kind_spawner) {
                 b->m_live_balls = 0; /* its balls go here and over there: the same count, the same next one */
@@ -827,35 +828,35 @@ static void Coop_SpPurge(int *nc, int *nb) {
                 a->mark_for_destruction();
                 *nb += 100;
             }
-        } else if (a->actor_id_value == 0xd0) { /* WATERBOMB: a dropped bomb, a cannon's, the pieces (not a dropper) */
-            if (*(const s32 *)((const u8 *)a + 0x3c8) != 0 && Coop_SpFree(a)) { /* daWbm_c::m_variant */
+        } else if (a->actor_id_value == PROFILE_WATERBOMB) { /* WATERBOMB: a dropped bomb, a cannon's, the pieces (not a dropper) */
+            if (*(const s32 *)((const u8 *)a + 968) != 0 && Coop_SpFree(a)) { /* daWbm_c::m_variant */
                 a->mark_for_destruction();
                 *nb += 1;
             }
         } else if (Coop_SpCoin(a)) {
             a->mark_for_destruction();
             ++*nc;
-        } else if (a->actor_id_value == 0x158) { /* FISH */
+        } else if (a->actor_id_value == PROFILE_FISH) { /* FISH */
             daFish_c *f = (daFish_c *)a;
             if (f->m_is_spawner != 0) {
                 if (a->m_death_table_id >= 0)
                     f->m_num_fish = 0; /* (counted again from the fish made below) */
             } else if (Coop_SpSchool(a) != 0) {
-                f->m_spawner_id = 0xffffffffu; /* (its end counts off no spawner: done above) */
+                f->m_spawner_id = U32_MAX; /* (its end counts off no spawner: done above) */
                 a->mark_for_destruction();
                 *nb += 10000;
             }
         } else if (Coop_SpFlock(a) != 0) { /* SBIRD follower */
-            ((daSBird_c *)a)->m_owner_id = 0xffffffffu; /* (gone with no leader to follow meanwhile) */
+            ((daSBird_c *)a)->m_owner_id = U32_MAX; /* (gone with no leader to follow meanwhile) */
             a->mark_for_destruction();
             *nb += 10000;
         } else if (Coop_SpShot(a)) { /* a shot in flight */
             a->mark_for_destruction();
             *nb += 10000;
-        } else if (a->actor_id_value == 0x150 && Coop_SpFree(a)) { /* BUTTERFLY a level one made */
+        } else if (a->actor_id_value == PROFILE_BUTTERFLY && Coop_SpFree(a)) { /* BUTTERFLY a level one made */
             a->mark_for_destruction();
             *nb += 10000;
-        } else if ((a->actor_id_value == 0xd6 || a->actor_id_value == 0x5d) && Coop_SpFree(a)) {
+        } else if ((a->actor_id_value == PROFILE_BUBBLE || a->actor_id_value == 93) && Coop_SpFree(a)) {
             /* a lava fountain's bubble (BUBBLE), an ice block shot (SL_ICEBLOCK_SHOT):
                made by a level object on each console's own clock before the
                meeting; their makers come whole in the transfer, so do they from here */
@@ -876,20 +877,20 @@ static dActor_c *Coop_SpFindObj(s16 id, u16 aid) {
 static int Coop_SpFishMake(const u8 *d) {
     FxVec3 pos;
     Vector316 rot;
-    daFish_c *f, *sp = (daFish_c *)Coop_SpFindObj((s16)(d[6] | d[7] << 8), 0x158);
-    if (sp == 0 || sp->actor_id_value != 0x158 || sp->m_is_spawner == 0)
+    daFish_c *f, *sp = (daFish_c *)Coop_SpFindObj((s16)(d[6] | d[7] << 8), 344);
+    if (sp == 0 || sp->actor_id_value != PROFILE_FISH || sp->m_is_spawner == 0)
         return 0;
     pos.x = (s32)Coop_SpGet32(d + 10);
     pos.y = (s32)Coop_SpGet32(d + 14);
     pos.z = (s32)Coop_SpGet32(d + 18);
     rot.x = rot.z = 0;
     rot.y = (s16)(d[8] | d[9] << 8);
-    f = (daFish_c *)dActor_c::spawn(0x158, (u32)(d[2] | d[3] << 8), pos, &rot, (s8)d[4], -1);
+    f = (daFish_c *)dActor_c::spawn(PROFILE_FISH, (u32)(d[2] | d[3] << 8), pos, &rot, (s8)d[4], -1);
     if (f == 0)
         return 0;
     /* init_from_spawner's, its draws taken from the record */
     f->m_vert_accel = 0;
-    f->m_terminal_velocity = -0x1e000;
+    f->m_terminal_velocity = -FX32_CONST(30);
     f->m_is_spawner = 0;
     f->m_spawner_id = sp->unique_id;
     f->m_prev_angle.y = rot.y;
@@ -911,8 +912,8 @@ static int Coop_SpFishMake(const u8 *d) {
 static int Coop_SpBirdMake(const u8 *d) {
     FxVec3 pos;
     Vector316 rot;
-    daSBird_c *b, *l = (daSBird_c *)Coop_SpFindObj((s16)(d[6] | d[7] << 8), 0x157);
-    if (l == 0 || l->actor_id_value != 0x157 || l->m_is_leader == 0)
+    daSBird_c *b, *l = (daSBird_c *)Coop_SpFindObj((s16)(d[6] | d[7] << 8), 343);
+    if (l == 0 || l->actor_id_value != PROFILE_SBIRD || l->m_is_leader == 0)
         return 0;
     pos.x = (s32)Coop_SpGet32(d + 14);
     pos.y = (s32)Coop_SpGet32(d + 18);
@@ -920,7 +921,7 @@ static int Coop_SpBirdMake(const u8 *d) {
     rot.x = (s16)(d[8] | d[9] << 8);
     rot.y = (s16)(d[10] | d[11] << 8);
     rot.z = 0;
-    b = (daSBird_c *)dActor_c::spawn(0x157, (u32)(d[2] | d[3] << 8), pos, &rot, (s8)d[4], -1);
+    b = (daSBird_c *)dActor_c::spawn(PROFILE_SBIRD, (u32)(d[2] | d[3] << 8), pos, &rot, (s8)d[4], -1);
     if (b == 0)
         return 0;
     /* init_resources made it a leader in state 0 and lifted it: a follower
@@ -939,7 +940,7 @@ static int Coop_SpBirdMake(const u8 *d) {
     b->m_speed.y = (s32)Coop_SpGet32(d + 34);
     b->m_anm_model.curr_frame = (fx32)((u32)d[38] << 12);
     if (b->m_state == 3)
-        b->m_flags &= ~0x10000; /* (as its take-off left it) */
+        b->m_flags &= ~ACTOR_MFLAG_NO_FORCE_THINK; /* (as its take-off left it) */
     return 1;
 }
 static int Coop_SpFlyMake(const u8 *d) {
@@ -952,7 +953,7 @@ static int Coop_SpFlyMake(const u8 *d) {
     rot.x = (s16)(d[8] | d[9] << 8);
     rot.y = (s16)(d[10] | d[11] << 8);
     rot.z = 0;
-    b = (daBtfly_c *)dActor_c::spawn(0x150, (u32)(d[2] | d[3] << 8), pos, &rot, (s8)d[4], -1);
+    b = (daBtfly_c *)dActor_c::spawn(PROFILE_BUTTERFLY, (u32)(d[2] | d[3] << 8), pos, &rot, (s8)d[4], -1);
     if (b == 0)
         return 0;
     /* init_resources's draws and state, then the first one's */
@@ -975,9 +976,9 @@ static int Coop_SpFlyMake(const u8 *d) {
     b->m_scale = (s32)Coop_SpGet32(d + 60);
     b->m_anm_model.curr_frame = (fx32)Coop_SpGet32(d + 64);
     if (b->m_state >= 6)
-        b->m_flags &= ~0x10000; /* (as state5 left it) */
+        b->m_flags &= ~ACTOR_MFLAG_NO_FORCE_THINK; /* (as state5 left it) */
     if (b->m_state == 7)
-        b->set_ranges(0x32000, 0x32000, 0x1000000, 0x320000); /* (as state6 left it) */
+        b->set_ranges(FX32_CONST(50), FX32_CONST(50), 0x1000000, FX32_CONST(800)); /* (as state6 left it) */
     return 1;
 }
 static int Coop_SpRingMake(const u8 *d) {
@@ -985,7 +986,7 @@ static int Coop_SpRingMake(const u8 *d) {
     Vector316 rot;
     daWater_Ring_c *w;
     u32 param = (u32)(d[2] | d[3] << 8), a, b;
-    dActor_c *m = Coop_SpFindObj((s16)(d[6] | d[7] << 8), (param & 0xff) == 2 ? 0xf5 : 0xe2);
+    dActor_c *m = Coop_SpFindObj((s16)(d[6] | d[7] << 8), (param & U8_MAX) == 2 ? 245 : 226);
     if (m == 0)
         return 0;
     pos.x = (s32)Coop_SpGet32(d + 10);
@@ -996,7 +997,7 @@ static int Coop_SpRingMake(const u8 *d) {
     rot.x = (s16)a;
     rot.y = (s16)(a >> 16);
     rot.z = (s16)b;
-    w = (daWater_Ring_c *)dActor_c::spawn(0xf4, param, pos, &rot, (s8)d[4], -1);
+    w = (daWater_Ring_c *)dActor_c::spawn(PROFILE_WATER_RING, param, pos, &rot, (s8)d[4], -1);
     if (w == 0)
         return 0;
     /* init_resources's and init_state_active's, then the first one's */
@@ -1019,11 +1020,11 @@ static int Coop_SpRingMake(const u8 *d) {
     if (d[5] & 1)
         w->m_state = &s_passed_state; /* (its init done there: the timer and the maker's ring) */
     if (d[8] < 20) {
-        u32 *l = m->actor_id_value == 0xf5 ? ((daWater_Hakidasi_c *)m)->m_spawned_i_ds : (u32 *)((daManta_c *)m)->m_ring_i_ds;
+        u32 *l = m->actor_id_value == PROFILE_WATER_HAKIDASI ? ((daWater_Hakidasi_c *)m)->m_spawned_i_ds : (u32 *)((daManta_c *)m)->m_ring_i_ds;
         l[d[8]] = w->unique_id;
     }
     if (d[5] & 2) {
-        if (m->actor_id_value == 0xf5)
+        if (m->actor_id_value == PROFILE_WATER_HAKIDASI)
             ((daWater_Hakidasi_c *)m)->m_passed_ring = w;
         else
             ((daManta_c *)m)->m_hit_ring = w;
@@ -1032,7 +1033,7 @@ static int Coop_SpRingMake(const u8 *d) {
 }
 static int Coop_SpRecLen(const u8 *d) {
     u16 id = (u16)(d[0] | d[1] << 8);
-    return id == 0x158 ? COOP_SP_FREC : id == 0x157 ? COOP_SP_BREC : id == 0x150 ? COOP_SP_TREC : id == 0xf4 ? COOP_SP_RREC : COOP_SP_REC;
+    return id == PROFILE_FISH ? COOP_SP_FREC : id == PROFILE_SBIRD ? COOP_SP_BREC : id == PROFILE_BUTTERFLY ? COOP_SP_TREC : id == PROFILE_WATER_RING ? COOP_SP_RREC : COOP_SP_REC;
 }
 static int Coop_SpMake(const u8 *d) {
     FxVec3 pos;
@@ -1040,7 +1041,7 @@ static int Coop_SpMake(const u8 *d) {
     dActor_c *a;
     daCoin_c *c;
     u16 aid = (u16)(d[0] | d[1] << 8);
-    if (aid != 0x120 && aid != 0x122)
+    if (aid != PROFILE_COIN && aid != PROFILE_BLUE_COIN)
         return 0; /* (only coins come this way) */
     pos.x = (s32)Coop_SpGet32(d + 10);
     pos.y = (s32)Coop_SpGet32(d + 14);
@@ -1084,10 +1085,10 @@ extern "C" int Coop_SpTake(const u8 *d, int len) {
     }
     for (rl = 4, i = 0; i < n; i++) {
         u16 id = (u16)(d[rl] | d[rl + 1] << 8);
-        ns += id == 0x158   ? Coop_SpFishMake(d + rl)
-              : id == 0x157 ? Coop_SpBirdMake(d + rl)
-              : id == 0x150 ? Coop_SpFlyMake(d + rl)
-              : id == 0xf4  ? Coop_SpRingMake(d + rl)
+        ns += id == PROFILE_FISH   ? Coop_SpFishMake(d + rl)
+              : id == PROFILE_SBIRD ? Coop_SpBirdMake(d + rl)
+              : id == PROFILE_BUTTERFLY ? Coop_SpFlyMake(d + rl)
+              : id == PROFILE_WATER_RING  ? Coop_SpRingMake(d + rl)
                             : Coop_SpMake(d + rl);
         rl += Coop_SpRecLen(d + rl);
     }

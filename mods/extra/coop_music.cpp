@@ -62,25 +62,25 @@ extern SharedFileRef *const g_player_tex_seq_files[100];
 static void Coop_HatFace(daPly_c *p) {
     u32 c = p->m_hat_character & 3;
     s32 t = p->m_char_file_base;
-    if (t >= 0x60)
-        t = 0x60;
+    if (t >= 96)
+        t = 96;
     t += (s32)c;
     p->m_models.m_tex_seq_body[c].set_file(*(BTPFile *)g_player_tex_seq_files[t]->file_ptr, (t >> 2) == 1 ? 0x40000000 : 0,
-                                      0x1000, 0);
+                                      4096, 0);
 }
 void Coop_HatChange(daPly_c *p, bool quiet) {
     Coop_HatFace(p);
     if (!quiet && !Coop_MuNotOurs(p))
-        sound_play_bank2_2_d(p->m_hat_character != p->m_character ? 0xb : 0xc);
+        sound_play_bank2_2_d(p->m_hat_character != p->m_character ? 11 : 12);
     if (p->m_player_no == g_local_player_id)
         p->load_character_voices();
 }
 
 /* init_mega: set_no_control_state(0xd) and 0x2e SYS_BIG, ours only */
 void Coop_MegaStart(daPly_c *p) {
-    p->set_no_control_state(0xd, -1, 0);
+    p->set_no_control_state(13, -1, 0);
     if (!Coop_MuNotOurs(p))
-        sound_play_bank2_2_d(0x2e);
+        sound_play_bank2_2_d(46);
 }
 
 /* The music ducked to 0x14 (update_door_reward: a character's cap given
@@ -88,19 +88,19 @@ void Coop_MegaStart(daPly_c *p) {
    (m_restore_music_volume): ours only. The other's flag clears at once. */
 void Coop_MusicDuck(daPly_c *p) {
     if (!Coop_MuNotOurs(p))
-        Audio::change_music_volume(0x14, 0x15666);
+        Audio::change_music_volume(20, 0x15666);
 }
 int Coop_MusicBack(daPly_c *p) {
     if (Coop_MuNotOurs(p))
         return 1;
-    return Audio::change_music_volume(0x7f, 0x7222);
+    return Audio::change_music_volume(127, 29218);
 }
 
 /* st_talk_cleanup's castle music (m_play_music_after_talk: the first visit's
    Kuppa message, our save's flag): ours only */
 void Coop_TalkBgm(daPly_c *p) {
     if (!Coop_MuNotOurs(p))
-        Audio::load_and_set_music_layer1(0x39);
+        Audio::load_and_set_music_layer1(57);
 }
 
 /* update_ground_sub_sound's play_sub(0x35, NCS_BGM_MERRY): Big Boo's merry-go-round
@@ -134,11 +134,11 @@ void Coop_OurCharBgm(void) {
     u32 i;
     if (me == 0)
         return;
-    l = (const u32 *)NNS_SndArcGetGroupInfo(0x34 + (me->param1 & 3));
+    l = (const u32 *)NNS_SndArcGetGroupInfo(52 + (me->param1 & 3));
     if (l == 0)
         return;
     for (i = 0; i < l[0]; i++) {
-        if ((l[1 + i * 2] & 0xff) != 2)
+        if ((l[1 + i * 2] & U8_MAX) != 2)
             continue;
         w = (const u32 *)NNS_SndArcGetWaveArcInfo((int)l[2 + i * 2]);
         if (w == 0 || NNS_SndArcGetFileAddress(*w) == 0) {

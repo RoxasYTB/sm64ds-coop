@@ -103,7 +103,7 @@ static u32 sLdFr, sGxFr, sGxWin, sLdWinN, sLdWinT;
 static u16 sWin, sLdLogN;
 
 static inline void Coop_PcInc(u16 *c) {
-    if (*c != 0xffff)
+    if (*c != 65535)
         (*c)++;
 }
 /* timer 3 (IRQ mode; OSi_IrqCallback clears a timer's entry before it calls it) */
@@ -114,7 +114,7 @@ static void Coop_PcSample(void *) {
     sPcN++;
     if (ph < 6)
         sPcPh[ph]++;
-    if (pc - 0x01ff8000u < 0x8000u) {
+    if (pc - 0x01ff8000u < 32768u) {
         Coop_PcInc(&sPcI[(pc - 0x01ff8000u) >> 6]);
     } else if (pc - 0x02000000u < COOP_PC_SPAN) {
         u32 k = (pc - 0x02000000u) >> 9;
@@ -136,7 +136,7 @@ static void Coop_PcSample(void *) {
    the pc or branches (they would not run the same from the trampoline). */
 static int Coop_PfMovable(u32 w) {
     u32 op = (w >> 25) & 7, rn = (w >> 16) & 15, rm = w & 15;
-    if ((w >> 28) == 0xf || op == 5 || op >= 6)
+    if ((w >> 28) == 15 || op == 5 || op >= 6)
         return 0; /* unconditional space, b/bl, coprocessor/swi */
     if (op == 4)
         return rn != 15; /* ldm/stm */
@@ -144,7 +144,7 @@ static int Coop_PfMovable(u32 w) {
         return rn != 15 && !(op == 3 && rm == 15); /* ldr/str */
     if ((w & 0x0ffffff0u) == 0x012fff10u)
         return rm != 15; /* bx */
-    if (rn == 15 || (op == 0 && rm == 15) || (op == 0 && (w & 0x90) == 0x10 && ((w >> 8) & 15) == 15))
+    if (rn == 15 || (op == 0 && rm == 15) || (op == 0 && (w & 0x90) == 16 && ((w >> 8) & 15) == 15))
         return 0;
     return 1;
 }
@@ -197,7 +197,7 @@ static u8 sIn; /* inside 1 Coop_LoadFile, 2 save_data_to_cart, 4 NNS_SndArcReadF
 static u32 sSlTramp[3], sSvTramp[3], sSaTramp[3];
 static u32 sBlkFr, sBlkMax, sBlkN;
 static inline int Coop_PfMain(void) { return OSi_ThreadInfo.current == &OSi_LauncherThread; }
-static inline int Coop_PfCodeAt(u32 a) { return a - 0x01ff8000u < 0x8000u || a - 0x02004000u < 0x1dc000u; }
+static inline int Coop_PfCodeAt(u32 a) { return a - 0x01ff8000u < 32768u || a - 0x02004000u < 0x1dc000u; }
 /* a return address: code, just after a call (BL/BLX, or mov lr, pc before
    a jump) */
 static int Coop_PfIsRet(u32 a) {
@@ -207,15 +207,15 @@ static int Coop_PfIsRet(u32 a) {
         if (!Coop_PfCodeAt(p - 4))
             return 0;
         h = *(const u16 *)(p - 2);
-        if ((h & 0xff87) == 0x4780)
+        if ((h & 0xff87) == 18304)
             return 1; /* blx rm */
-        return ((h >> 11) == 0x1f || (h >> 11) == 0x1d) && (*(const u16 *)(p - 4) >> 11) == 0x1e;
+        return ((h >> 11) == 31 || (h >> 11) == 29) && (*(const u16 *)(p - 4) >> 11) == 30;
     } else {
         u32 w;
         if ((a & 3) != 0 || !Coop_PfCodeAt(a - 8))
             return 0;
         w = *(const u32 *)(a - 4);
-        if ((w >> 28) != 0xf && (w & 0x0f000000u) == 0x0b000000u)
+        if ((w >> 28) != 15 && (w & 0x0f000000u) == 0x0b000000u)
             return 1; /* bl */
         if ((w & 0xfe000000u) == 0xfa000000u || (w & 0x0ffffff0u) == 0x012fff30u)
             return 1; /* blx */
@@ -227,7 +227,7 @@ static void Coop_PfChain(u32 *h, int n, u32 sp) {
     u32 top = OSi_LauncherThread.stack_bottom, end;
     const u32 *p = (const u32 *)(sp & ~3u);
     int k = 0;
-    end = top - sp < 0x800u ? top : sp + 0x800u;
+    end = top - sp < 2048u ? top : sp + 2048u;
     for (; (u32)p < end && k < n; p++) {
         u32 w = *p;
         if (Coop_PfIsRet(w))
@@ -330,9 +330,9 @@ static void Coop_StkPaint(void) {
     u32 here = 0, sp = (u32)&here, *p, *e;
     OSIntrMode m;
     sStkLo = OSi_LauncherThread.stackTop + 4; /* (its check word below) */
-    if (sp < sStkLo + 0x200 || sp >= OSi_LauncherThread.stack_bottom)
+    if (sp < sStkLo + 512 || sp >= OSi_LauncherThread.stack_bottom)
         return; /* not on the launcher thread's stack */
-    e = (u32 *)((sp - 0x100) & ~3u);
+    e = (u32 *)((sp - 256) & ~3u);
     for (p = (u32 *)sStkLo; p < e; p++)
         *p = COOP_STK_PAT;
     sStkPainted = (u32)e - sStkLo;
@@ -353,7 +353,7 @@ static void Coop_PfInit(void) {
     OSIntrMode m;
     sInit = 1;
     for (w = 0; w < COOP_PC_W; w++)
-        sPcWatch[w] = 0xffff;
+        sPcWatch[w] = 65535;
     if (Coop_PfHook((void *)&Coop_LoadFile, (void *)&Coop_PfLoadFile, sLdTramp))
         sHooks |= 1;
     if (Coop_PfHook((void *)&MI_SendGXCommand, (void *)&Coop_PfSendGX, sGxTramp))
@@ -369,7 +369,7 @@ static void Coop_PfInit(void) {
     COOP_TM3_H = 0;
     OSi_EnterTimerCallback(3, Coop_PcSample, 0);
     COOP_TM3_L = (u16)(0x10000 - COOP_PC_PERIOD);
-    COOP_TM3_H = 0x00c1; /* start, interrupt, F/64 */
+    COOP_TM3_H = 193; /* start, interrupt, F/64 */
     OS_RestoreInterrupts(m);
     sHooks |= 4;
     sPcOn = 1;
@@ -412,7 +412,7 @@ static void Coop_PcDump(void) {
     /* last window's watched buckets, 32 bytes at a time: the 2 hottest parts */
     for (w = 0; w < COOP_PC_W; w++) {
         int j, b1 = -1, b2 = -1;
-        if (sPcWatch[w] == 0xffff)
+        if (sPcWatch[w] == 65535)
             continue;
         for (j = 0; j < 16; j++) {
             if (sPcFine[w][j] == 0)
@@ -431,7 +431,7 @@ static void Coop_PcDump(void) {
     }
     /* the next window watches this one's 8 hottest main-RAM buckets */
     for (w = 0; w < COOP_PC_W; w++) {
-        wnew[w] = 0xffff;
+        wnew[w] = 65535;
         wcnt[w] = 0;
     }
     for (i = 0; i < COOP_PC_NM; i++) {

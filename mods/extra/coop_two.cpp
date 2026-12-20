@@ -44,7 +44,7 @@ void matrix4_x3_from_rotation_translation(Mat4x3 *out, int ax, int ay, int az, i
    written by Coop_NsCull before the actor's update. For the other player
    (profile 0x02, so Coop_NsCull's clip_sphere branch): 0 in view, 2 far, 3 off
    screen (before_render skips it: 0x08 with the profile's 0x02), 7 not drawn. */
-static inline u8 &Coop_CamB(daPly_c *p) { return ((u8 *)p)[0xc5]; }
+static inline u8 &Coop_CamB(daPly_c *p) { return ((u8 *)p)[197]; }
 
 /* ---- The other player's limbs when this console does not draw it ----
    One rig for all five body models (arc0 mario/luigi/wario/yoshi_model.bmd,
@@ -110,7 +110,7 @@ static int Coop_LimbRig(const ModelParts *mc) {
 static int Coop_MirrorSees(daPly_c *q) {
     FxVec3 sp, vp;
     s32 x, thresh;
-    if (g_current_sublevel == 0x2f)
+    if (g_current_sublevel == 47)
         x = -q->m_pos.x;
     else if (g_current_sublevel == 5 && g_current_area_id == 3)
         x = 2 * 0x1086000 - q->m_pos.x;
@@ -145,7 +145,7 @@ static int Coop_PupFar(daPly_c *q) {
     if (!COOP_PUP_ON || g_in_cannon_view) /* (the cannon's view: its own camera) */
         return 0;
     sp.x = q->m_pos.x >> 3;
-    sp.y = (q->m_pos.y + 0x60000) >> 3;
+    sp.y = (q->m_pos.y + FX32_CONST(96)) >> 3;
     sp.z = q->m_pos.z >> 3;
     MTX_MultVec43(&sp, &g_view_mtx, &vp); /* (as Coop_OtherCam: view space, 1/8 units, looking down -z) */
     return -vp.z > ((s32)COOP_PUP_LOD << 9);
@@ -161,7 +161,7 @@ static u32 Coop_LimbMask(ModelParts *mc) {
         return 0;
     for (s = 1; s < 4 && q == 0; s++) { /* (the other player whose body this is) */
         daPly_c *c = g_players[s];
-        if (c != 0 && mc == &c->m_models.m_body_models[c->get_body_model_id(c->param1 & 0xff, 0)]->data)
+        if (c != 0 && mc == &c->m_models.m_body_models[c->get_body_model_id(c->param1 & U8_MAX, 0)]->data)
             q = c;
     }
     if (q == 0)
@@ -241,7 +241,7 @@ void Coop_PlyAnimBones(dExtAnmModel_c *m) {
     sLimbOn = k != 0;
     sLimbT0 = OS_GetTickLo();
 #endif
-    sLimb = k & 0xffff;
+    sLimb = k & U16_MAX;
     sLimbMc = &m->data;
     if (sLimb == 0)
         m->update_bones_only();
@@ -287,12 +287,12 @@ void Coop_TpSnap(daPly_c *p) {
 }
 void Coop_TpBright(daPly_c *p) {
     if (!Coop_TpOther(p))
-        G2_SetBlendBrightness(0x3f, p->m_state_work);
+        G2_SetBlendBrightness(63, p->m_state_work);
 }
 void Coop_TpEnd(daPly_c *p) {
     if (!Coop_TpOther(p)) {
         g_show_touch_screen_arrows = 1;
-        sound_play_bank2_2_d(0x24);
+        sound_play_bank2_2_d(36);
     }
 }
 void Coop_TpArrowsOff(daPly_c *p) {

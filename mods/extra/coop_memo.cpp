@@ -181,7 +181,7 @@ static void Coop_MbgPatch(void) {
     u32 start = (u32)f, end = (u32)_ZN10dBgW_KcMbg9virtual08Ev, at[3];
     static void *const to[3] = {(void *)&Coop_MbgInvMat, (void *)&Coop_MbgInvRot, (void *)&Coop_MbgInvScaled};
     int n = 0, i;
-    if (end <= start || end - start > 0x400) {
+    if (end <= start || end - start > 1024) {
         sMbgPatched = 2;
         return;
     }
@@ -337,7 +337,7 @@ extern "C" void *Coop_FileLoad(SharedFileRef *f) {
             open_game_file(&obj, f->fileID);
             size = FS_GetLength(&obj);
             FS_CloseFile(&obj);
-            mem = Memory::allocate(size, 0x20);
+            mem = Memory::allocate(size, 32);
             MI_CpuCopy8(p, mem, size);
         }
         unload_auto_mounted_archive();
@@ -355,7 +355,7 @@ extern "C" void *Coop_FileLoad(SharedFileRef *f) {
         fsize = FS_GetLength(&obj2);
         if (fsize <= 8)
             OS_Terminate();
-        raw = (unsigned char *)Memory::allocate(fsize, 0x20);
+        raw = (unsigned char *)Memory::allocate(fsize, 32);
         DC_FlushRange(raw, fsize);
         if (myFS_ReadFile(&obj2, raw, fsize) != fsize)
             return 0;

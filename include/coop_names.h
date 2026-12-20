@@ -53,4 +53,12 @@
 #define COOP_TEXT4(a, b, c, d) ((u32)COOP_GLYPH(a) | (u32)COOP_GLYPH(b) << 8 \
                                 | (u32)COOP_GLYPH(c) << 16 | (u32)COOP_GLYPH(d) << 24)
 
+#ifndef MFLAG_YOSHI_MOUTH_B
+#define MFLAG_YOSHI_MOUTH_B 0x40000 /* game/actors/boss/goomboss.cpp */
+#endif
+
+#ifndef CAM_FLAG_FIXED_LIMIT_BITS
+#define CAM_FLAG_FIXED_LIMIT_BITS 0xc00 /* game/camera/camera.cpp */
+#endif
+
 #endif

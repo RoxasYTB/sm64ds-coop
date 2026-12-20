@@ -55,6 +55,7 @@
 #include "nitro/fx/fx_trigonometry.h"
 #include "engine/math/matrix_stack.h"
 #include "game/stage/area_ids.h"
+#include "game/actor/profile_ids.h"
 
 #define OBJ_NUMBER_SHOWN_PARAM    16
 
@@ -87,8 +88,8 @@ int linked_list_remove(void *list, void *node);
 /* Death-table id staged for the constructor, then the cached farthest and
    closest player distances. The halfword is followed by two zero pad bytes. */
 s16 g_spawn_death_table_id = -1;
-int g_farthest_player_dist = (int)0x80000000;
-int g_closest_player_dist = 0x7fffffff;
+int g_farthest_player_dist = (int)S32_MIN;
+int g_closest_player_dist = S32_MAX;
 }
 
 /* local extern: no header declares it. The actor registry, indexed by actor_id_value. */
@@ -297,7 +298,7 @@ int dActor_c::before_behavior()
         }
     }
 
-    if (((g_game_paused | g_level_clear_screen_active | g_vs_exit_screen_active) & 0xff) != 0 ||
+    if (((g_game_paused | g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0 ||
         (((m_flags & 9) == 9 || (g_actor_update_mask != 0 && (m_flags & g_actor_update_mask) == 0)) &&
          !vsLike))
         return 0;
@@ -482,7 +483,7 @@ void dActor_c::update_pos(dCc_c *clsn)
 
 void dActor_c::drop_shadow_rad_height(dExtShadowModel_c &shadow, Mat4x3 &matrix, fx32 radius,
                                    fx32 depth, u8 opacity) {
-    if (m_flags & 0x10) /* beyond m_far_distance: no drop shadow */
+    if (m_flags & MFLAG_FAR_AWAY) /* beyond m_far_distance: no drop shadow */
         return;
     shadow.init_model(&matrix, radius, depth, radius, opacity);
 }
@@ -640,7 +641,7 @@ void dActor_c::spawn_coins(const FxVec3 &pos, s32 count, fx32 spread, s16 angle)
     id = ACTOR_ID_COIN;
     param = 2;
     death_id = -1;
-    prev = 0xff;
+    prev = 255;
 
     if (count > 1) {
         if (spread < FX32_CONST(4))
@@ -669,7 +670,7 @@ void dActor_c::spawn_coins(const FxVec3 &pos, s32 count, fx32 spread, s16 angle)
 }
 
 /* Yellow, red and blue coin actor ids, then what each kind is worth. */
-extern const u16 s_coin_actor_i_ds[4] = {0x120, 0x121, 0x122, 0};
+extern const u16 s_coin_actor_i_ds[4] = {PROFILE_COIN, PROFILE_RED_COIN, PROFILE_BLUE_COIN, 0};
 extern const u32 s_coin_values[3] = {1, 2, 5};
 void give_coins(s32 player_no, s32 amount);
 
@@ -781,8 +782,8 @@ s16 dActor_c::reflect_angle(fx32 normal_x, fx32 normal_z, s16 ang_to_reflect) {
 int dActor_c::get_subtraction(short a, short b)
 {
     int d = (short)(b - a);
-    if (d == -0x8000)
-        d = -0x7fff;
+    if (d == S16_MIN)
+        d = -S16_MAX;
     if (d < 0)
         d = (short)(-d);
     return d;
@@ -1004,9 +1005,9 @@ extern unsigned char g_level_entry_band;
 /* WDW's water heights by level, in 20.12; get_water_height_wdw indexes it by
    the level. */
 extern const int s_wdw_water_heights[3] = {
-    0x2d000,
-    0x3e8000,
-    0xabe000,
+    FX32_CONST(45),
+    FX32_CONST(1000),
+    FX32_CONST(2750),
 };
 /* the water height for each level */
 
@@ -1218,7 +1219,7 @@ dActor_c *dActor_c::spawn_sound_obj(u32 sound_obj_param) {
 }
 
 /* play_sub's distance for the is-it-finished poll. */
-static const int POOL_DIST = 0x8777;
+static const int POOL_DIST = 34679;
 namespace Audio {
 
 int play_secret_sound(dActor_c *actor, u16 *counter) {

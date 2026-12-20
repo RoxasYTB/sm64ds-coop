@@ -2,6 +2,7 @@
 #define SM64DS_COOP_H
 
 #include "base_types.h"
+#include "coop_names.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,6 +30,10 @@ extern "C" {
 #define COOP_WX4_DATA    152   /* a world transfer chunk's bytes there (COOP_C4 - 4 - its 24-byte head) */
 
 /* Lobby messages appended to the message banks (tools/add_coop_messages.py). */
+/* Random seeds the consoles share: the stage's (link_get_frame_counter, the world
+   transfer's hash) and the actors' random state at a common frame */
+#define COOP_SEED       0x5eed
+#define COOP_ACTOR_SEED 0x5eed1234
 #define COOP_MSG_HOST  711
 #define COOP_MSG_GUEST 712
 
@@ -36,12 +41,20 @@ extern "C" {
 #define COOP_FLAG_ACTIVE   0x01
 #define COOP_FLAG_IN_STAGE 0x02
 #define COOP_FLAG_READY    0x04
+#define COOP_FLAGS_MASK    0x0f /* the flags above; the high nibble is the debug phase */
+#define COOP_PHASE_SHIFT   4
+#define COOP_PHASE(n)      ((n) << COOP_PHASE_SHIFT)
+/* connectedMask: one bit per aid (0 the host, 1-3 children; 6 bits), bit 6 the host asking */
+#define COOP_AID_MASK      0x3f
+#define COOP_CHILD_AIDS    0x0e
+#define COOP_WMEV_CONNECTED 0x80 /* Coop_WmEvent: a child's connect, its state code ORed in */
 
 /* The processed controller of a player (dScStage_c::check_input's
    PadInputState fields daPly_c reads), so a remote player runs the real
    player code on every console. 16 bytes. */
 typedef struct CoopFx {
-    u8  headAnim;     /* 0x00: bits 0-3 Yoshi head anim (COOP_HEAD_*), bit 5 airborne, bit 6 in-air state */
+    u8  headAnim;     /* 0x00: bits 0-3 Yoshi head anim (COOP_HEAD_*), bit 5 airborne, bit 6 in-air state,
+                         bit 7 the sleep bubble in the attack slots (COOP_FX_HEAD_*) */
     u8  dustCnt;      /* 0x01: bumps on each running/sliding dust puff */
     u16 headFrame;    /* 0x02: head model 3 curr_frame >> 8 */
     s16 speed_y;       /* 0x04: m_speed.y >> 8 */
@@ -69,9 +82,19 @@ typedef struct CoopFx {
     u8  starMask;     /* 0x3F: stars collected in this course (bits 0-7) */
     u32 deathWord;    /* 0x40: one 32-id page of this console's death table... */
     u8  deathPage;    /* 0x44: ...which page (rotates 0-15: late joiners catch up) */
-    u8  powers;       /* 0x45: drawn power-ups: 1 metal, 2 vanish, 4 wings, 8 balloon, 0x10 fire */
+    u8  powers;       /* 0x45: drawn power-ups (COOP_POWER_*) */
     s16 shellId;      /* 0x46: the shell it rides (shared id), 0 = none */
 } CoopFx;            /* 72 bytes */
+#define COOP_FX_HEAD_ANIM_MASK    0x0f
+#define COOP_FX_HEAD_AIRBORNE     0x20
+#define COOP_FX_HEAD_IN_AIR_STATE 0x40
+#define COOP_FX_HEAD_SLEEP_BUBBLE 0x80
+#define COOP_POWER_METAL       0x01 /* CoopFx::powers: drawn metal */
+#define COOP_POWER_VANISH      0x02 /* ...the vanish cap's see-through frame */
+#define COOP_POWER_WINGS       0x04
+#define COOP_POWER_BALLOON     0x08
+#define COOP_POWER_FIRE        0x10
+#define COOP_POWER_METAL_STATE 0x20 /* ...the metal state itself (m_is_metal) */
 
 /* Each enemy is run by the console whose player is nearest to it: that
    console sends it (a rotating window per frame) and the others snap theirs. */
@@ -85,6 +108,27 @@ typedef struct CoopEnemy {
     u8  st;           /* Goomba: m_death_state; Bob-omb: m_state | drawn << 7 */
     u8  pad;
 } CoopEnemy;         /* 18 bytes */
+#define COOP_ENEMY_AUX_HIDDEN     0x80 /* CoopEnemy::aux: in a mouth */
+#define COOP_ENEMY_AUX_FUSE_MASK  0x7f /* ...a Bob-omb's fuse left */
+#define COOP_ENEMY_ST_DRAWN       0x80 /* CoopEnemy::st: a Bob-omb's drawn bit */
+#define COOP_ENEMY_ST_STATE_MASK  0x7f /* ...its m_state */
+/* Shared ids: a death-table id (0..), or one a spawn made (COOP_SPAWN_ID_TOP and below,
+   COOP_SPAWN_ID_TOP - a 14-bit hash) */
+#define COOP_SPAWN_ID_TOP       (-0x400)
+#define COOP_SPAWN_ID_HASH_MASK 0x3fff
+/* A death event (Coop_ApplyDeath): the death-table id, and whether it came with a death
+   page (already in our table: not set again) */
+#define COOP_DEATH_ID_MASK   0xfff
+#define COOP_DEATH_FROM_PAGE 0x4000
+/* An object event (objEv): its kind in bits 12-14, the owner's death-table id below */
+#define COOP_OBJEV_KIND_SHIFT 12
+#define COOP_OBJEV_ID_MASK    0xfff
+/* A particle note's pid: the effect id, a new_simple one, one with a direction */
+#define COOP_PTCL_ID_MASK 0x3fff
+#define COOP_PTCL_SIMPLE  0x4000
+#define COOP_PTCL_DIR     0x8000
+#define COOP_PTCL_RUN_DUST  0x3ffe /* our own dust helpers' ids */
+#define COOP_PTCL_LAND_DUST 0x3ffd
 #define COOP_ENEMIES 3
 /* Something an actor we run spawned: the others create it too, same id. */
 typedef struct CoopSpawn {

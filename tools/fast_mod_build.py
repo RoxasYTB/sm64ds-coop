@@ -176,7 +176,7 @@ def ensure_stock():
 
 def compile_mods(force):
     coop_h = INCLUDE / "coop.h"
-    hdr_mtime = max((p.stat().st_mtime for p in (coop_h, INCLUDE / "coop_rt.h") if p.is_file()), default=0.0)
+    hdr_mtime = max((p.stat().st_mtime for p in (coop_h, INCLUDE / "coop_rt.h", INCLUDE / "coop_names.h") if p.is_file()), default=0.0)
     srcs = sorted((REPO / "mods").glob("*.cpp")) + sorted((REPO / "mods" / "extra").glob("*.cpp"))
     (BUILD / "mods" / "extra").mkdir(parents=True, exist_ok=True)
     print(f"[1/5] {len(srcs)} mod source(s)")

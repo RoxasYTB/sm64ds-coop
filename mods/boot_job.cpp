@@ -68,7 +68,7 @@ extern "C" void run_boot_job(int unused) {
     }
     load_overlay((int)&OVERLAY_1_ID);
     if (is_child) {
-        Audio::load_group_and_set_bank(0x2f, 0x36);
+        Audio::load_group_and_set_bank(47, 54);
     } else {
         Audio::load_initial_group(0);
         load_font(0);

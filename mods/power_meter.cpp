@@ -218,8 +218,8 @@ dMeter_c *d_meter_c_class_init() {
 }
 
 extern "C" BaseSpawnInfo<dMeter_c> g_profile_meter = {
-    d_meter_c_class_init, 0x014e, /* behavior priority */
-    0x014e,                     /* render priority */
+    d_meter_c_class_init, 334, /* behavior priority */
+    334,                     /* render priority */
 };
 
 /* Place values calculate_digits divides by. Volatile so each iteration reloads
@@ -267,16 +267,16 @@ OamEntry *g_oam::g_health_meters_fr_it[9] = {
 
 /* Palette-bank offsets indexed by the health shown. */
 extern "C" int g_health_meter_palette_offsets[9] = {
-    0x30, 0x30, 0x30, 0x20, 0x20, 0x10, 0x10, 0, 0,
+    GX_RGB(16, 1, 0), GX_RGB(16, 1, 0), GX_RGB(16, 1, 0), GX_RGB(0, 1, 0), GX_RGB(0, 1, 0), GX_RGB(16, 0, 0), GX_RGB(16, 0, 0), 0, 0,
 };
 
 extern "C" short g_health_meter_palettes[64] = {
-    0x2ebf, 0x29f1, 0x2884, 0x3cc3, 0x60c1, 0x6ce1, 0x5942, 0x7d01, 0x6d61, 0x7d61, 0x79a1,
-    0x7e01, 0x7e61, 0x7ec1, 0x7fe5, 0x7fec, 0x2ebf, 0x29aa, 0x04e1, 0x0501, 0x0541, 0x09a2,
-    0x0e23, 0x0681, 0x0aa4, 0x06e1, 0x0b22, 0x0761, 0x07a1, 0x07c1, 0x07e1, 0x1b87, 0x2ebf,
-    0x1d6d, 0x0464, 0x0485, 0x04a6, 0x04c7, 0x04e9, 0x052a, 0x096d, 0x0dd1, 0x0eb6, 0x0b39,
-    0x0b9c, 0x07bd, 0x07de, 0x07ff, 0x2ebf, 0x256c, 0x0423, 0x0425, 0x0426, 0x0826, 0x0428,
-    0x082a, 0x042d, 0x084d, 0x0432, 0x1095, 0x043b, 0x149b, 0x14bf, 0x18df,
+    GX_RGB(31, 21, 11), GX_RGB(17, 15, 10), GX_RGB(4, 4, 10), GX_RGB(3, 6, 15), GX_RGB(1, 6, 24), GX_RGB(1, 7, 27), GX_RGB(2, 10, 22), GX_RGB(1, 8, 31), GX_RGB(1, 11, 27), GX_RGB(1, 11, 31), GX_RGB(1, 13, 30),
+    GX_RGB(1, 16, 31), GX_RGB(1, 19, 31), GX_RGB(1, 22, 31), GX_RGB(5, 31, 31), GX_RGB(12, 31, 31), GX_RGB(31, 21, 11), GX_RGB(10, 13, 10), GX_RGB(1, 7, 1), GX_RGB(1, 8, 1), GX_RGB(1, 10, 1), GX_RGB(2, 13, 2),
+    GX_RGB(3, 17, 3), GX_RGB(1, 20, 1), GX_RGB(4, 21, 2), GX_RGB(1, 23, 1), GX_RGB(2, 25, 2), GX_RGB(1, 27, 1), GX_RGB(1, 29, 1), GX_RGB(1, 30, 1), GX_RGB(1, 31, 1), GX_RGB(7, 28, 6), GX_RGB(31, 21, 11),
+    GX_RGB(13, 11, 7), GX_RGB(4, 3, 1), GX_RGB(5, 4, 1), GX_RGB(6, 5, 1), GX_RGB(7, 6, 1), GX_RGB(9, 7, 1), GX_RGB(10, 9, 1), GX_RGB(13, 11, 2), GX_RGB(17, 14, 3), GX_RGB(22, 21, 3), GX_RGB(25, 25, 2),
+    GX_RGB(28, 28, 2), GX_RGB(29, 29, 1), GX_RGB(30, 30, 1), GX_RGB(31, 31, 1), GX_RGB(31, 21, 11), GX_RGB(12, 11, 9), GX_RGB(3, 1, 1), GX_RGB(5, 1, 1), GX_RGB(6, 1, 1), GX_RGB(6, 1, 2), GX_RGB(8, 1, 1),
+    GX_RGB(10, 1, 2), GX_RGB(13, 1, 1), GX_RGB(13, 2, 2), GX_RGB(18, 1, 1), GX_RGB(21, 4, 4), GX_RGB(27, 1, 1), GX_RGB(27, 4, 5), GX_RGB(31, 5, 5), GX_RGB(31, 6, 6),
 };
 
 /* ROM ordinal 18 -- dMeter_c::init_resources(), size 0x750 */
@@ -309,7 +309,7 @@ int dMeter_c::init_resources() {
             h = load_file(ASSET_D_2D_UPR_ICON_E_NCG_BIN);
         decompress_lz16(h, (u8 *)G2_GetOBJCharPtr() + METER_ICON_BANK_OFFSET);
         deallocate(h);
-        h = load_file(Coop_IsActive() ? 0x8000 : ASSET_D_2D_BTM_ICON_NCG_BIN);
+        h = load_file(Coop_IsActive() ? 32768 : ASSET_D_2D_BTM_ICON_NCG_BIN);
         decompress_lz16(h, (u8 *)G2S_GetOBJCharPtr() + METER_ICON_BANK_OFFSET);
         deallocate(h);
         if (get_owner_language() == 5)
@@ -328,7 +328,7 @@ int dMeter_c::init_resources() {
         h = load_file(ASSET_D_2D_UPR_ICON_P_NCL_BIN);
         GX_LoadOBJPltt(h, METER_CMN_PLTT_SIZE, METER_SCREEN_PLTT_SIZE);
         deallocate(h);
-        h = load_file(Coop_IsActive() ? 0x8001 : ASSET_D_2D_BTM_ICON_NCL_BIN);
+        h = load_file(Coop_IsActive() ? 32769 : ASSET_D_2D_BTM_ICON_NCL_BIN);
         GXS_LoadOBJPltt(h, METER_CMN_PLTT_SIZE, METER_SCREEN_PLTT_SIZE);
         deallocate(h);
         if (Coop_IsActive())
@@ -373,11 +373,11 @@ int dMeter_c::init_resources() {
     g_show_race_timer = 0;
     g_meter_shown_health = g_players[g_local_player_id]->get_health();
     if (g_meter_shown_health == 8) {
-        m_health_meter_y = -0x18;
+        m_health_meter_y = -24;
         m_unused_health_flag = 0;
         m_health_meter_state = 0;
     } else {
-        m_health_meter_y = 0x18;
+        m_health_meter_y = 24;
         m_health_meter_state = 1;
     }
 
@@ -400,17 +400,17 @@ int dMeter_c::init_resources() {
         m_star_count_slide_in = 0;
     } else if (!(g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE)) {
         g_meter_counter_slide_state = 6;
-        m_life_count_x = -0x3A;
+        m_life_count_x = -58;
         m_star_count_x = (s16)(star_digits_width + METER_STAR_OFFSCREEN_X);
         m_star_count_slide_in = 1;
     } else if (g_prev_return_state == 2) {
         g_meter_counter_slide_state = 1;
-        m_life_count_x = -0x3A;
+        m_life_count_x = -58;
         m_star_count_x = METER_STAR_X;
         m_star_count_slide_in = 0;
     } else if (g_prev_return_state == 1) {
         g_meter_counter_slide_state = 2;
-        m_life_count_x = -0x3A;
+        m_life_count_x = -58;
         m_star_count_x = (s16)(star_digits_width + METER_STAR_OFFSCREEN_X);
         m_star_count_slide_in = 0;
     } else {
@@ -451,7 +451,7 @@ static inline void Coop_LobbyStep(void) {
         return;
     }
     if (ours) {
-        g_next_actor_update_mask |= 0x80000000u;
+        g_next_actor_update_mask |= ACTOR_UPDATE_MASK_MESSAGE;
         return;
     }
     if (g_msg_box_open != 0 || g_game_paused != 0 || g_next_actor_update_mask != 0 ||
@@ -461,7 +461,7 @@ static inline void Coop_LobbyStep(void) {
     DialogMessage::open_message(Coop_IsHost() ? COOP_MSG_HOST : COOP_MSG_GUEST);
     g_msg_saving = 1;
     g_msg_auto_close_timer = 0;
-    g_next_actor_update_mask |= 0x80000000u;
+    g_next_actor_update_mask |= ACTOR_UPDATE_MASK_MESSAGE;
 }
 
 int dMeter_c::behavior() {
@@ -515,7 +515,7 @@ int dMeter_c::behavior() {
             break;
         case 5:
             if (m_health_meter_hold_timer == 0) {
-                if (m_life_count_x < -0x38) {
+                if (m_life_count_x < -56) {
                     flags = 1;
                 } else {
                     m_life_count_x -= 4;
@@ -564,7 +564,7 @@ int dMeter_c::behavior() {
 int dMeter_c::render() {
     if (IsVsMode()) {
         if (g_vs_msg_box_open == 0) {
-            if (((g_game_paused | g_level_clear_screen_active | g_vs_exit_screen_active) & 0xff) == 0) {
+            if (((g_game_paused | g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) == 0) {
                 render_vs_timer();
                 render_star_count();
                 render_coin_count();
@@ -577,7 +577,7 @@ int dMeter_c::render() {
         }
     } else if ((g_save_block.file.flags2 & FILE_FLAGS2_INTRO_DONE) != 0) {
         unsigned char v = g_level_clear_screen_active;
-        if (((g_game_paused | v | g_vs_exit_screen_active) & 0xff) == 0) {
+        if (((g_game_paused | v | g_vs_exit_screen_active) & U8_MAX) == 0) {
             render_health_meter();
             if (Event::get_bit(EVENT_COLLECTING_STAR) == 0) {
                 render_coin_count();
@@ -595,7 +595,7 @@ int dMeter_c::render() {
             }
         }
         unsigned char v2 = g_level_clear_screen_active;
-        if (((g_game_paused | v2 | g_vs_exit_screen_active) & 0xff) == 0 ||
+        if (((g_game_paused | v2 | g_vs_exit_screen_active) & U8_MAX) == 0 ||
             (v2 != 0 && g_level_clear_step < 3)) {
             render_star_count();
             render_camera_buttons();
@@ -624,7 +624,7 @@ s32 dMeter_c::cleanup_resources() {
 void dMeter_c::update_health_meter() {
     int chr = g_local_player_id;
     daPly_c *player = g_players[chr];
-    unsigned int health = (g_player_health[chr] >> 8) & 0xff;
+    unsigned int health = (g_player_health[chr] >> 8) & U8_MAX;
     if ((unsigned char)(g_game_paused | g_level_clear_screen_active | g_vs_exit_screen_active) != 0)
         return;
     if (m_health_meter_hold_timer != 0)
@@ -727,9 +727,9 @@ void dMeter_c::update_health_meter() {
         if (m_health_meter_hold_timer != 0)
             return;
         m_health_meter_y -= 4;
-        if (m_health_meter_y >= -0x18)
+        if (m_health_meter_y >= -24)
             return;
-        m_health_meter_y = -0x18;
+        m_health_meter_y = -24;
         if (m_health_meter_state == 4)
             m_health_meter_state = 0;
         else
@@ -762,7 +762,7 @@ void dMeter_c::render_health_meter() {
         g_oam::render(0, &g_oam::g_health_meter_bg, METER_HEALTH_X, m_health_meter_y, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
     }
 
-    GX_LoadOBJPltt(&g_health_meter_palettes[g_health_meter_palette_offsets[g_meter_shown_health]], 0x60, 0x20);
+    GX_LoadOBJPltt(&g_health_meter_palettes[g_health_meter_palette_offsets[g_meter_shown_health]], 96, 32);
 }
 
 /* ROM ordinal 11 -- dMeter_c::update_vs_timer(), size 0x150 */
@@ -771,7 +771,7 @@ void dMeter_c::update_vs_timer() {
 
     if (g_vs_countdown_number != 0)
         return;
-    if (((g_game_paused | g_level_clear_screen_active | g_vs_exit_screen_active) & 0xff) != 0)
+    if (((g_game_paused | g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return;
 
     if (g_vs_timer_tick_timer != 0)
@@ -1180,26 +1180,26 @@ void dMeter_c::render_time_timer() {
 
     if (min / 10 != 0) {
         if (get_owner_language() == 5 || get_owner_language() == 4 || get_owner_language() == 2) {
-            g_oam::render(0, &g_oam::g_time_fr_it_es, 0xa4, 0x1e, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
+            g_oam::render(0, &g_oam::g_time_fr_it_es, 164, 30, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
         } else {
-            g_oam::render(0, &g_oam::g_time, 0xa4, 0x1e, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
+            g_oam::render(0, &g_oam::g_time, 164, 30, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
         }
-        g_oam::render(false, g_oam::g_numbers[min / 10], 0xb8, 0x16, -1, 1, 0);
+        g_oam::render(false, g_oam::g_numbers[min / 10], 184, 22, -1, 1, 0);
     } else {
         if (get_owner_language() == 5 || get_owner_language() == 4 || get_owner_language() == 2) {
-            g_oam::render(0, &g_oam::g_time_fr_it_es, 0xac, 0x1e, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
+            g_oam::render(0, &g_oam::g_time_fr_it_es, 172, 30, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
         } else {
-            g_oam::render(0, &g_oam::g_time, 0xac, 0x1e, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
+            g_oam::render(0, &g_oam::g_time, 172, 30, -1, 1, FX32_ONE, FX32_ONE, 0, -1);
         }
     }
 
-    g_oam::render(false, g_oam::g_numbers[min % 10], 0xc0, 0x16, -1, 1, 0);
-    g_oam::render(false, &g_oam::g_minutes, 0xc4, 0x1e, -1, 1, 0);
-    g_oam::render(false, g_oam::g_numbers[sec / 10], 0xcf, 0x16, -1, 1, 0);
-    g_oam::render(false, g_oam::g_numbers[sec % 10], 0xd7, 0x16, -1, 1, 0);
-    g_oam::render(false, &g_oam::g_seconds, 0xdb, 0x1e, -1, 1, 0);
-    g_oam::render(false, g_oam::g_numbers[centi / 10], 0xe8, 0x16, -1, 1, 0);
-    g_oam::render(false, g_oam::g_numbers[centi % 10], 0xf0, 0x16, -1, 1, 0);
+    g_oam::render(false, g_oam::g_numbers[min % 10], 192, 22, -1, 1, 0);
+    g_oam::render(false, &g_oam::g_minutes, 196, 30, -1, 1, 0);
+    g_oam::render(false, g_oam::g_numbers[sec / 10], 207, 22, -1, 1, 0);
+    g_oam::render(false, g_oam::g_numbers[sec % 10], 215, 22, -1, 1, 0);
+    g_oam::render(false, &g_oam::g_seconds, 219, 30, -1, 1, 0);
+    g_oam::render(false, g_oam::g_numbers[centi / 10], 232, 22, -1, 1, 0);
+    g_oam::render(false, g_oam::g_numbers[centi % 10], 240, 22, -1, 1, 0);
 }
 
 /* ROM ordinal 1 -- dMeter_c::~dMeter_c() (deleting, D0), size 0x44 */

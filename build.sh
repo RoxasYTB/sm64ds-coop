@@ -30,7 +30,7 @@ fi
 cd "${REPO_DIR}"
 rsync -a --delete mods/ "${DECOMP}/mods/"
 [[ -d menu_edit ]] && rsync -a --delete menu_edit/ "${DECOMP}/menu_edit/"
-rsync -a include/coop.h include/coop_rt.h "${DECOMP}/include/"
+rsync -a include/coop.h include/coop_rt.h include/coop_names.h "${DECOMP}/include/"
 rsync -a config/coop-drop.txt config/coop-rom-blank.txt "${DECOMP}/config/"
 rsync -a tools/ "${DECOMP}/tools/"
 # build/ here: the link to the decomp the last build used

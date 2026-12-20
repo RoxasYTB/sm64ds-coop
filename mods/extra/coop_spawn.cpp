@@ -1079,7 +1079,7 @@ extern "C" int Coop_SpTake(const u8 *d, int len) {
         Coop_SpPurge(&nc, &nb);
         /* the random states too: from the meeting to here each world drew
            for what was its own (its fish), and every draw after follows */
-        g_actor_rng = 0x5eed1234;
+        g_actor_rng = COOP_ACTOR_SEED;
         g_minigame_rng = 0x0badcafe;
     }
     for (rl = 4, i = 0; i < n; i++) {

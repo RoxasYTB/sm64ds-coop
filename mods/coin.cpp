@@ -611,7 +611,7 @@ void daCoin_c::state_bounce() {
                     damping = ((3 - bounces) << 12) / 3;
                 else
                     damping = FX32_CONST(0.3333);
-                m_speed.y = -m_speed.y * damping / 0x1000;
+                m_speed.y = -m_speed.y * damping / FX32_ONE;
                 m_horz_speed >>= 1;
                 if (m_speed.y >= -m_vert_accel)
                     return;
@@ -643,7 +643,7 @@ void daCoin_c::state_bounce() {
                 damping = ((3 - bounces) << 12) / 3;
             else
                 damping = FX32_CONST(0.3333);
-            m_speed.y = -m_speed.y * damping / 0x1000;
+            m_speed.y = -m_speed.y * damping / FX32_ONE;
             m_horz_speed >>= 1;
         }
     }
@@ -674,7 +674,7 @@ void daCoin_c::state_bounce() {
     if ((unsigned)(floorClass - 1) <= 1) {
         m_horz_speed = 0;
     } else {
-        m_horz_speed = m_horz_speed * FX32_CONST(0.75) / 0x1000;
+        m_horz_speed = m_horz_speed * FX32_CONST(0.75) / FX32_ONE;
     }
 
     if (m_horz_speed >= FX32_CONST(1.0))
@@ -1006,35 +1006,35 @@ daCoin_c *da_coin_c_class_init_coin() {
 /* The three coin actor profiles. */
 extern "C" SpawnInfo<daCoin_c> g_profile_coin = {
     da_coin_c_class_init_coin,
-    0x0120,
-    0x009a,
+    288, /* behavior_priority */
+    154, /* render_priority */
     0x20000002,
-    0x00028000,
-    0x00028000,
-    0x01000000,
-    0x00bb8000,
+    FX32_CONST(40), /* clip_offset_y */
+    FX32_CONST(40), /* clip_radius */
+    FX32_CONST(4096), /* clip_distance */
+    FX32_CONST(3000), /* far_distance */
 };
 
 extern "C" SpawnInfo<daCoin_c> g_profile_red_coin = {
     da_coin_c_class_init_red_coin,
-    0x0121,
-    0x009b,
-    0x08000002,
-    0x00028000,
-    0x00028000,
-    0x01800000,
-    0x00bb8000,
+    289, /* behavior_priority */
+    155, /* render_priority */
+    ACTOR_FLAG_SPAWN_IF_DEAD | 0x00000002,
+    FX32_CONST(40), /* clip_offset_y */
+    FX32_CONST(40), /* clip_radius */
+    FX32_CONST(6144), /* clip_distance */
+    FX32_CONST(3000), /* far_distance */
 };
 
 extern "C" SpawnInfo<daCoin_c> g_profile_blue_coin = {
     da_coin_c_class_init_blue_coin,
-    0x0122,
-    0x009c,
-    2,
-    0x00028000,
-    0x00028000,
-    0x01000000,
-    0x00bb8000,
+    290, /* behavior_priority */
+    156, /* render_priority */
+    0x00000002,
+    FX32_CONST(40), /* clip_offset_y */
+    FX32_CONST(40), /* clip_radius */
+    FX32_CONST(4096), /* clip_distance */
+    FX32_CONST(3000), /* far_distance */
 };
 
 /* Per-behavior handler table (indexed by m_behavior_type). */

@@ -2,7 +2,8 @@
 """hexcount.py [dir...]: the raw hex literals left in the co-op's code (comments and
 strings left out), per file and in all. Default: mods/ and include/coop*.h.
 The second column leaves out the literals that are a name's own value (the right-hand
-side of a #define or of an enumerator): those are named constants, not magic numbers.
+side of a #define or of an enumerator): those are named constants, not magic numbers;
+and the immediates of the ARM assembly functions (asm ... { }), machine code.
   --top N   the N most frequent values; --file F  one file's literals with line numbers."""
 import pathlib, re, sys, collections
 
@@ -15,6 +16,20 @@ def code_only(text):
 
 DEFLINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+\w+(?:\([^)]*\))?[^\n]*$", re.M)
 ENUMBODY = re.compile(r"\benum\b[^{;()]*\{[^{}]*\}", re.S)
+
+ASM = re.compile(r"\basm\b[^{;]*\{")
+
+def asm_bodies(code):
+    """spans of the ARM assembly functions (asm ... { }): their immediates are machine code"""
+    out = []
+    for m in ASM.finditer(code):
+        d = 0
+        for i in range(m.end() - 1, len(code)):
+            if code[i] == "{": d += 1
+            elif code[i] == "}":
+                d -= 1
+                if d == 0: out.append((m.start(), i)); break
+    return out
 
 def in_definitions(code):
     """spans of #define lines and enum bodies"""
@@ -29,7 +44,7 @@ def main(argv):
         else: roots.append(a)
     repo = pathlib.Path(__file__).resolve().parent.parent
     if not roots:
-        roots = [repo / "mods", repo / "include" / "coop.h", repo / "include" / "coop_rt.h"]
+        roots = [repo / "mods"] + sorted((repo / "include").glob("coop*.h"))
     files = []
     for r in map(pathlib.Path, roots):
         files += sorted(r.rglob("*")) if r.is_dir() else [r]
@@ -42,7 +57,7 @@ def main(argv):
         hits = [(code.count("\n", 0, m.start()) + 1, m.group(0)) for m in HEX.finditer(code)]
         if one:
             for ln, v in hits: print(f"{ln}: {v}")
-        spans = in_definitions(code)
+        spans = in_definitions(code) + asm_bodies(code)
         free = [m for m in HEX.finditer(code) if not any(a <= m.start() < b for a, b in spans)]
         per.append((len(hits), len(free), f)); total += len(hits); total_free += len(free)
         vals.update(v.lower().rstrip("ul") for _, v in hits)

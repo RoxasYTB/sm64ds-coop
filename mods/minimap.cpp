@@ -168,7 +168,7 @@ FxVec3 *vec3_div_scalar_in_place(FxVec3 *v, int s);
  * the screen point the minimap is drawn around. A file-scope FxVec3 with a
  * non-trivial destructor, so mwcc emits __sinit_d_map.cpp to construct it
  * and register ~FxVec3() (was the handwritten __sinit_ov002_0210804c). */
-static FxVec3 s_map_screen_center(0x80000, 0, 0x60000);
+static FxVec3 s_map_screen_center(FX32_CONST(128), 0, FX32_CONST(96));
 
 /* The complete-object destructor: store this class's vptr and chain to
  * dBase_c's destructor. dMap_c adds no member with a destructor of its own,
@@ -199,12 +199,12 @@ void dMap_c::fix_thi_painting_room_pos(FxVec3 &v_) {
     struct FxVec3 *v = &v_;
     struct FxVec3 p0, p1, out, out2;
 
-    p0.x = 0xfee30000;
+    p0.x = -FX32_CONST(4560);
     p0.y = 0;
-    p0.z = 0xff564000;
+    p0.z = -FX32_CONST(2716);
     p1.x = -FX32_CONST(5184);
     p1.y = 0;
-    p1.z = 0xff741000;
+    p1.z = -FX32_CONST(2239);
 
     if (sublevel_to_level(g_current_sublevel) != COURSE_CASTLE)
         return;
@@ -216,7 +216,7 @@ void dMap_c::fix_thi_painting_room_pos(FxVec3 &v_) {
     if (v->z <= p0.z) {
         int factor;
         vec3_sub(&out, v, &p0);
-        factor = FX32_CONST(0.75) - (FX_Div(out.z, 0xffffd1a0) >> 12);
+        factor = FX32_CONST(0.75) - (FX_Div(out.z, -11872) >> 12);
         v->x = p0.x + FX_MUL(out.x, factor);
         v->z = p0.z + FX_MUL(out.z, DMAP_THI_FAR_Z_SCALE);
     } else {
@@ -389,8 +389,8 @@ void dMap_c::update_level_specific() {
         if (!Event::get_bit(DMAP_EVENT_WATER_GONE))
             return;
         p = (u16 *)((int)G2S_GetBG3CharPtr() - DMAP_TIBI_DEKA_T_BACK);
-        p[0] = 0x3fe;
-        p[1] = 0x3ff;
+        p[0] = 1022;
+        p[1] = 1023;
         break;
     }
     }
@@ -430,7 +430,7 @@ int dMap_c::render() {
         if (coop) {
             Coop_MapPlayerIcon(idx, this->m_player_icon_x[idx], this->m_player_icon_y[idx], 1);
             {
-                u16 ang = this->m_angle + ((player->m_angle.y ^ 0xffff) + 0x8001);
+                u16 ang = this->m_angle + ((player->m_angle.y ^ 0xffff) + 32769);
                 s16 cs = FX_CosIdx((u16)(s16)ang >> 4);
                 this->m_arrow_matrix_a = (s16)FX_MUL(cs, this->m_arrow_scale);
                 s16 sn = FX_SinIdx((u16)(s16)ang >> 4);
@@ -474,9 +474,9 @@ int dMap_c::render() {
                     if (s != 0) {
                         u16 ang;
                         if (s == 1)
-                            ang = (player->m_angle.y ^ 0xffff) + 0x8001;
+                            ang = (player->m_angle.y ^ 0xffff) + 32769;
                         else
-                            ang = this->m_angle + ((player->m_angle.y ^ 0xffff) + 0x8001);
+                            ang = this->m_angle + ((player->m_angle.y ^ 0xffff) + 32769);
                         {
                             s16 cs = FX_CosIdx((u16)(s16)ang >> 4);
                             this->m_arrow_matrix_a = (s16)FX_MUL(cs, this->m_arrow_scale);
@@ -832,7 +832,7 @@ s32 dMap_c::behavior() {
 
     {
         s32 id = get_minimap_id(focus, g_current_minimap_id);
-        if (id != g_current_minimap_id && id < 0x10) {
+        if (id != g_current_minimap_id && id < 16) {
             if (id >= 0) {
                 if ((sublevel_to_level(g_current_sublevel) == COURSE_CASTLE && g_current_sublevel != 1 &&
                      g_current_sublevel != SUBLEVEL_VS_MAIN && g_current_sublevel != 3) ||
@@ -853,7 +853,7 @@ s32 dMap_c::behavior() {
     }
 
     update_minimap((MinimapDesc *)&this->m_bg_matrix_a, this->m_map_center_x, this->m_map_center_y,
-                  this->m_map_center_x - 0x80, this->m_map_center_y - 0x60);
+                  this->m_map_center_x - 128, this->m_map_center_y - 96);
     return 1;
 }
 
@@ -1026,8 +1026,8 @@ dMap_c *d_map_c_class_init() {
 }
 
 extern "C" BaseSpawnInfo<dMap_c> g_profile_map = {
-    d_map_c_class_init, 0x014f, /* behavior priority */
-    0x014f,                   /* render priority */
+    d_map_c_class_init, 335, /* behavior priority */
+    335,                   /* render priority */
 };
 
 OamEntry *g_oam::g_mm_player_icons[17] = {

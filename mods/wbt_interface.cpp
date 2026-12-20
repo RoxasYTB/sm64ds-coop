@@ -5,6 +5,7 @@
 #include "game/actor/game_actor.h"
 #include "coop.h"
 #include "engine/particle/particle_engine.h"
+#include "nitro/hw/memory_map.h"
 extern "C" char _ZN5g_oam14g_mm_cap_iconsE[], _ZN5g_oam17g_mm_vs_cap_iconsE[];
 #define Coop_MmCapIcons _ZN5g_oam14g_mm_cap_iconsE
 #define Coop_MmVsCapIcons _ZN5g_oam17g_mm_vs_cap_iconsE
@@ -30,7 +31,7 @@ static inline int Coop_On(void) { return Coop_IsActive() && g_game_mode != 1 && 
    console too (d_a_ply_methods calls these instead of Particle::EffectSystem's). */
 static CoopPlayerState *Coop_LocalSt(void) {
     CoopFx *fx = Coop_LocalFx();
-    return fx ? (CoopPlayerState *)((u8 *)fx - 0x1c) : 0;
+    return fx ? (CoopPlayerState *)((u8 *)fx - 28) : 0;
 }
 
 static void Coop_PtclNote(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d, int kind = 0) {
@@ -44,15 +45,15 @@ static void Coop_PtclNote(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector
     sy = Coop_GetSync();
     if (sy->cur != (dActor_c *)me)
         return; /* not our player's own update (the puppet's, or another actor) */
-    pid &= 0x3fff;
-    if (uid == 0xffffffff) { /* new_simple */
+    pid &= COOP_PTCL_ID_MASK;
+    if (uid == U32_MAX) { /* new_simple */
         uid = 0;
-        pid |= 0x4000;
+        pid |= COOP_PTCL_SIMPLE;
     }
     if (d != 0)
-        pid |= 0x8000;
+        pid |= COOP_PTCL_DIR;
     if (uid != 0) { /* a kept emitter: state, every frame */
-        for (k = 0; k < 3 && ((st->em[k].pid & 0x3fff) != (pid & 0x3fff) || st->em[k].kind != kind); k++)
+        for (k = 0; k < 3 && ((st->em[k].pid & COOP_PTCL_ID_MASK) != (pid & COOP_PTCL_ID_MASK) || st->em[k].kind != kind); k++)
             ;
         if (k == 3)
             for (k = 0; k < 3 && st->em[k].pid != 0; k++)
@@ -77,12 +78,12 @@ static void Coop_PtclNote(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector
 
 /* the running/sliding/landing dust: its own helpers, ids 0x3ffe / 0x3ffd */
 extern "C++" void Coop_DustAt(fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(0, 0x3ffe, x, y, z, 0);
+    Coop_PtclNote(0, COOP_PTCL_RUN_DUST, x, y, z, 0);
     ParticleFx::running_sliding_dust_at(x, y, z);
 }
 
 extern "C++" void Coop_MegaDustAt(fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(0, 0x3ffd, x, y, z, 0);
+    Coop_PtclNote(0, COOP_PTCL_LAND_DUST, x, y, z, 0);
     ParticleFx::mega_running_sliding_dust_at(x, y, z);
 }
 
@@ -123,7 +124,7 @@ static u32 Coop_PtclStart(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, co
 }
 
 extern "C++" void *Coop_PtclSimple(u32 pid, fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(0xffffffff, pid, x, y, z, 0);
+    Coop_PtclNote(U32_MAX, pid, x, y, z, 0);
     return ParticleFx::EffectSystem::new_simple(pid, x, y, z);
 }
 
@@ -147,13 +148,13 @@ void Coop_PtclOut(void) {
 
 /* on the puppet's console: the same effects, at the puppet */
 void Coop_PtclIn(daPly_c *p, const CoopFx *fx) {
-    const CoopPlayerState *st = (const CoopPlayerState *)((const u8 *)fx - 0x1c);
+    const CoopPlayerState *st = (const CoopPlayerState *)((const u8 *)fx - 28);
     CoopSync *sy = Coop_GetSync();
     int k, n;
     for (k = 0; k < 3; k++) {
         const CoopPtcl *c = &st->em[k];
         Vector316f d;
-        u32 pid = c->pid & 0x3fff;
+        u32 pid = c->pid & COOP_PTCL_ID_MASK;
         if (c->pid == 0) {
             sy->emPid[k] = 0;
             continue;
@@ -163,7 +164,7 @@ void Coop_PtclIn(daPly_c *p, const CoopFx *fx) {
         sy->emPid[k] = (u16)(pid | c->kind << 12);
         d.x = c->d[0], d.y = c->d[1], d.z = c->d[2];
         sy->emUid[k] = Coop_PtclStart(c->kind, sy->emUid[k], pid, p->m_pos.x + ((s32)c->o[0] << 12),
-            p->m_pos.y + ((s32)c->o[1] << 12), p->m_pos.z + ((s32)c->o[2] << 12), (c->pid & 0x8000) ? &d : 0);
+            p->m_pos.y + ((s32)c->o[1] << 12), p->m_pos.z + ((s32)c->o[2] << 12), (c->pid & COOP_PTCL_DIR) ? &d : 0);
     }
     n = (u8)(st->ptSeq - sy->ptSeen);
     if (n > 3)
@@ -174,14 +175,14 @@ void Coop_PtclIn(daPly_c *p, const CoopFx *fx) {
         fx32 x = p->m_pos.x + ((s32)c->o[0] << 12), y = p->m_pos.y + ((s32)c->o[1] << 12), z = p->m_pos.z + ((s32)c->o[2] << 12);
         Vector316f d;
         d.x = c->d[0], d.y = c->d[1], d.z = c->d[2];
-        if (c->pid == 0x3ffe)
+        if (c->pid == COOP_PTCL_RUN_DUST)
             ParticleFx::running_sliding_dust_at(x, y, z);
-        else if (c->pid == 0x3ffd)
+        else if (c->pid == COOP_PTCL_LAND_DUST)
             ParticleFx::mega_running_sliding_dust_at(x, y, z);
-        else if (c->pid & 0x4000)
-            ParticleFx::EffectSystem::new_simple(c->pid & 0x3fff, x, y, z);
+        else if (c->pid & COOP_PTCL_SIMPLE)
+            ParticleFx::EffectSystem::new_simple(c->pid & COOP_PTCL_ID_MASK, x, y, z);
         else
-            Coop_PtclStart(c->kind, 0, c->pid & 0x3fff, x, y, z, (c->pid & 0x8000) ? &d : 0);
+            Coop_PtclStart(c->kind, 0, c->pid & COOP_PTCL_ID_MASK, x, y, z, (c->pid & COOP_PTCL_DIR) ? &d : 0);
     }
 }
 
@@ -193,26 +194,26 @@ extern "C" void deallocate(void *handle);
 /* sm64ds-coop: the life icon and minimap caps in the co-op (VS) colours */
 extern "C" u16 g_life_icon_yoshi[];
 void Coop_FixLifeIcon(void) {
-    volatile u16 *obj = (volatile u16 *)0x05000600;
+    volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_PLTT;
     int i, p;
     for (p = 10; p <= 13; p++) {
-        obj[p * 16 + 14] = p == 10 ? 0x1a9f : 0x053f;
-        obj[p * 16 + 15] = p == 10 ? 0x3b5f : 0x323f;
+        obj[p * 16 + 14] = p == 10 ? GX_RGB(31, 20, 6) : GX_RGB(31, 9, 1);
+        obj[p * 16 + 15] = p == 10 ? GX_RGB(31, 26, 14) : GX_RGB(31, 17, 12);
     }
     p = Coop_GetLocalAid() & 3;
     p = p == 0 ? 13 : 9 + p;
     for (i = 0; i < 2; i++)
-        g_life_icon_yoshi[i * 4 + 2] = (u16)((g_life_icon_yoshi[i * 4 + 2] & 0x0fff) | (p << 12));
+        g_life_icon_yoshi[i * 4 + 2] = (u16)((g_life_icon_yoshi[i * 4 + 2] & OAM_ATTR2_NO_PALETTE) | (p << OAM_ATTR2_PALETTE_SHIFT));
     /* co-op loads the VS minimap sheet: its caps need the VS cap icons (palettes) */
     for (i = 0; i < 3; i++)
         ((void **)Coop_MmCapIcons)[i] = ((void **)Coop_MmVsCapIcons)[i];
     /* the same row on the main engine: the icon is drawn there when the HUD is on the top screen */
     for (i = 0; i < 16; i++)
-        ((volatile u16 *)0x05000200)[p * 16 + i] = ((u16 *)(sWbtBssTail + 0))[i] = obj[p * 16 + i];
+        ((volatile u16 *)HW_OBJ_PLTT)[p * 16 + i] = ((u16 *)(sWbtBssTail + 0))[i] = obj[p * 16 + i];
     sWbtBssTail[32] = (u8)p;
     {   /* Mario, Luigi and Wario's own rows (the story palette, rows 10..12):
            kept to show their icons in row 11 (a VS row two players leave free) */
-        u16 *h = (u16 *)load_file(0x022a); /* d_2d_btm_icon_ncl.bin (rows 9..15) */
+        u16 *h = (u16 *)load_file(554); /* d_2d_btm_icon_ncl.bin (rows 9..15) */
         CoopSync *sy = Coop_GetSync();
         if (h != 0) {
             for (i = 0; i < 48; i++)

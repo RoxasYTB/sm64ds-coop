@@ -15,6 +15,7 @@
 #include "nitro/wm/wm_functions.h"
 #include "nitro/pad/pad_input.h"
 #include "engine/input/controller_state.h"
+#include "game/actor/profile_ids.h"
 extern PadInputState g_controller_inputs[];
 #include "nitro/spi/spi_touch_panel.h"
 #include "nitro/os/os_threads.h"
@@ -123,9 +124,9 @@ typedef struct {
     s16 hc;
 } raw_msg;
 typedef char
-    WFSParentContextListMustBe0xc0[(int)&((WFSParentContext *)0)->list == 0xc0 ? 1 : -1];
+    WFSParentContextListMustBe0xc0[(int)&((WFSParentContext *)0)->list == 192 ? 1 : -1];
 typedef char WFSChildContextRecvPktBmpBufMustBe0xc70
-    [(int)&((WFSChildContext *)0)->recv_pkt_bmp_buf == 0xc70 ? 1 : -1];
+    [(int)&((WFSChildContext *)0)->recv_pkt_bmp_buf == 3184 ? 1 : -1];
 struct EmptyInit {
     EmptyInit() {}
 };
@@ -722,7 +723,7 @@ int wireless_start_mp(void) { return 0; /* sm64ds-coop: retail VS wireless, unus
    at most 1. 1 when it succeeds, 0 when it fails. */
 int wireless_start_data_sharing(void) {
     int flag = (g_link_buffer_mode <= 1) ? 1 : 0;
-    if (WM_StartDataSharing(g_data_sharing_info, 0xc, 0xf, 0x20, flag) != WM_ERRCODE_SUCCESS)
+    if (WM_StartDataSharing(g_data_sharing_info, 12, 15, 32, flag) != WM_ERRCODE_SUCCESS)
         return 0;
     return 1;
 }
@@ -760,10 +761,10 @@ int channel_measure_measure_next(u16 channel) {
     u16 mask = WM_GetAllowedChannel();
     while (((1 << (n - 1)) & mask) == 0) {
         n++;
-        if (n > 0xe)
+        if (n > 14)
             return 1;
     }
-    if (WM_MeasureChannel(channel_measure_wm_callback, 3, 0x11, n, 0x1e) != WM_ERRCODE_OPERATING)
+    if (WM_MeasureChannel(channel_measure_wm_callback, 3, 17, n, 30) != WM_ERRCODE_OPERATING)
         return 2;
     return 0;
 }
@@ -836,7 +837,7 @@ void link_on_wfs_state_changed(int state) {
 
 void *link_allocate_or_free(void *arg, unsigned int size, void *ptr) {
     if (ptr == 0)
-        return Memory::allocate(size, 0x20);
+        return Memory::allocate(size, 32);
     Memory::deallocate(ptr);
     return 0;
 }
@@ -892,7 +893,7 @@ void link_step_download_play_parent(void) { link_step_local(); }
 void link_step_local(void) {
     int i;
 
-    g_local_input_record.flags &= 0x7fff;
+    g_local_input_record.flags &= S16_MAX;
     g_player_input_records[0].flags = g_player_input_records[1].flags = g_player_input_records[2].flags =
         g_player_input_records[3].flags = g_local_input_record.flags;
     g_player_input_records[0].keys = g_player_input_records[1].keys = g_player_input_records[2].keys = g_player_input_records[3].keys =
@@ -980,7 +981,7 @@ void link_step(void) {
             break;
         case 1:
         case 2:
-            g_link_status_flags &= 0x7fff;
+            g_link_status_flags &= S16_MAX;
             wireless_shutdown();
             g_link_present_player_count = 1;
             g_link_local_player_id = 0;
@@ -1018,12 +1019,12 @@ void link_init(void *parentParam, const void *game_registry) {
     g_link_initialized = 0;
     MI_CpuCopy8(parentParam, &g_link_parent_param_template, sizeof(WMParentParam));
     MI_CpuCopy8(game_registry, &g_link_game_registry, sizeof(MBGameRegistry));
-    MI_CpuClear8(&g_local_input_record, 0x24);
-    MI_CpuClear8(g_download_play_mac_addresses, 0x18);
-    MI_CpuClear8(g_player_mac_addresses, 0x18);
-    MI_CpuClear8(g_download_play_profiles, 0x58);
-    MI_CpuClear8(g_player_profiles, 0x58);
-    MI_CpuClear8(g_player_input_records, 0x90);
+    MI_CpuClear8(&g_local_input_record, 36);
+    MI_CpuClear8(g_download_play_mac_addresses, 24);
+    MI_CpuClear8(g_player_mac_addresses, 24);
+    MI_CpuClear8(g_download_play_profiles, 88);
+    MI_CpuClear8(g_player_profiles, 88);
+    MI_CpuClear8(g_player_input_records, 144);
     g_link_posted_player_count = 0;
     g_link_status_flags = 0;
     g_link_handshake_passed = 0;
@@ -1033,7 +1034,7 @@ void link_init(void *parentParam, const void *game_registry) {
     g_link_mode = 0;
     /* sm64ds-coop: never a download-play child (each DS runs its own card) */
     OS_GetOwnerInfo(&buf);
-    MI_CpuClear8(&g_download_play_profiles[0], 0x16);
+    MI_CpuClear8(&g_download_play_profiles[0], 22);
     g_download_play_profiles[0].favoriteColor = buf.favoriteColor;
     g_download_play_profiles[0].nameLength = buf.nick_name_length;
     g_player_profiles[0].favoriteColor = g_download_play_profiles[0].favoriteColor;
@@ -1094,7 +1095,7 @@ u32 link_get_frame_counter(void) {
     /* sm64ds-coop native sync: the stage seeds the actors' random state from
        this (VS keeps the frame counters equal); the same value everywhere */
     if (Coop_Native())
-        return 0x5eed;
+        return COOP_SEED;
     return g_local_input_record.frame;
 }
 
@@ -1133,7 +1134,7 @@ unsigned short get_link_status(unsigned short mask) {
    and dMeter_c when it sets up. link_step_wireless runs the same three statements
    inline in its error countdown, so the two shared a translation unit. */
 void clear_link_errors(void) {
-    g_link_status_flags &= 0xff60;
+    g_link_status_flags &= (u16)~(LINK_STATUS_ERRORS | LINK_STATUS_FRAME_MISMATCH);
     g_local_input_record.settings[LINK_BYTE_SYNC_POSITION] = 0;
     g_local_input_record.settings[LINK_BYTE_SYNC_WINGS] = 0;
 }
@@ -1394,7 +1395,7 @@ void Coop_OnPortRecv(void *arg) {
             const CoopParentBroadcast *pkt = (const CoopParentBroadcast *)cb->data;
             if (pkt->magic == COOP_PKT_PARENT) {
                 int i;
-                rt->connectedMask = (u8)(pkt->connectedMask & 0x3f);
+                rt->connectedMask = (u8)(pkt->connectedMask & COOP_AID_MASK);
                 rt->hostAsking = (u8)((pkt->connectedMask >> 6) & 1);
                 rt->hostStarted = (u8)(pkt->connectedMask >> 7);
                 rt->rxAge = 0;
@@ -1475,7 +1476,7 @@ static void Coop_OnConnect(void *arg) {
         return;
     }
     if (cb->state == WM_STATECODE_CONNECTED) {
-        Coop_WmEvent(0x80 | cb->state, cb->aid);
+        Coop_WmEvent(COOP_WMEV_CONNECTED | cb->state, cb->aid);
         rt->localAid = (u8)cb->aid;
         rt->connectedMask = (u8)(1u | (1u << rt->localAid));
         WM_SetPortCallback(COOP_PORT, Coop_OnPortRecvX, 0);
@@ -1524,7 +1525,7 @@ static void Coop_OnScan(void *arg) {
            COOP_GGID_LO is not joined, its link is not this build's) */
         if (gg == COOP_GGID4_LO && cb->gameInfo[6] == 0 && cb->gameInfo[7] == 0) {
             rt->four = 1; /* the host's mode */
-            DC_InvalidateRange(bss, 0xc0);
+            DC_InvalidateRange(bss, 192);
             MI_CpuCopy8(bss, rt->connectBssBuf, sizeof(WMBssDesc));
             rt->wmState = COOP_WM_CHILD_ENDSCAN;
             Coop_EndScan(Coop_OnEndScan);
@@ -1542,9 +1543,9 @@ static void Coop_StartNextScan(CoopRuntime *rt) {
     sp->scan_buf = (WMBssDesc *)rt->scanBssBuf;
     sp->channel = ch;
     sp->max_channel_time = 200;
-    sp->bssid[0] = 0xffff;
-    sp->bssid[1] = 0xffff;
-    sp->bssid[2] = 0xffff;
+    sp->bssid[0] = 65535;
+    sp->bssid[1] = 65535;
+    sp->bssid[2] = 65535;
     rt->wmState = COOP_WM_CHILD_SCAN;
     rt->sendCooldown = 0;
     if (WM_StartScan(Coop_OnScan, sp) != WM_ERRCODE_OPERATING)
@@ -1686,7 +1687,7 @@ void Coop_CharDoors(CoopRuntime *rt) {
             continue;
         c = idx - 1; /* the character behind it (s_key_model_characters) */
         a->param1 = (c != mine && o->magic != 0 && (o->flags & COOP_FLAG_IN_STAGE) && (o->character & 3) == c)
-                        ? 0xd : (u32)(idx + 8);
+                        ? 13 : (u32)(idx + 8);
     }
 }
 #pragma thumb off
@@ -1791,7 +1792,7 @@ static void Coop_TickBody(CoopRuntime *rt) {
     }
 
     if (rt->isHost) {
-        u16 child_mask = (u16)(rt->connectedMask & 0x0Eu);
+        u16 child_mask = (u16)(rt->connectedMask & (u32)COOP_CHILD_AIDS);
         if (child_mask == 0)
             return;
         rt->broadcast.magic = COOP_PKT_PARENT;
@@ -1837,6 +1838,11 @@ extern unsigned char g_match_player_count;
    profile in g_download_play_profiles, and the player count goes to g_link_posted_player_count. */
 static inline u16 Coop_Hex(int v) { v &= 15; return (u16)(v < 10 ? '0' + v : 'A' - 10 + v); }
 extern "C" int g_vs_message_bank_base;
+/* The courses with a star select, one bit per sublevel */
+#define COOP_BIG_COURSES ((1u << SUBLEVEL_BOMBHEI_MAP) | (1u << SUBLEVEL_BATTAN_KING_MAP) | (1u << SUBLEVEL_KAIZOKU_IRIE) \
+    | (1u << SUBLEVEL_SNOW_MT) | (1u << SUBLEVEL_TERESA_HOUSE) | (1u << SUBLEVEL_CAVE) | (1u << SUBLEVEL_FIRE_LAND) \
+    | (1u << SUBLEVEL_DESERT_LAND) | (1u << SUBLEVEL_WATER_LAND) | (1u << SUBLEVEL_WATER_CITY) | (1u << SUBLEVEL_HIGH_MT) \
+    | (1u << SUBLEVEL_TIBI_DEKA_D) | (1u << SUBLEVEL_CLOCK_TOWER) | (1u << SUBLEVEL_RAINBOW_CRUISE))
 /* Overwrite VS text 0x11 ("Practice alone?") in the loaded language's table
    with "Start the game?" when it fits: the prompt also starts a game with
    friends. The text is built in code (a data table here breaks the link). */
@@ -1849,43 +1855,43 @@ static void Coop_PatchStartText(void) {
     if (bank == 0)
         return;
     if (lang == 2) { /* Lancer la partie? */
-        w[0] = 0x2f3a2d15;
-        w[1] = 0x384d3e31;
-        w[2] = 0x2d3c4d2d;
-        w[3] = 0x3135403e;
-        w[4] = 0xffffff26;
+        w[0] = COOP_TEXT4('L', 'a', 'n', 'c');
+        w[1] = COOP_TEXT4('e', 'r', ' ', 'l');
+        w[2] = COOP_TEXT4('a', ' ', 'p', 'a');
+        w[3] = COOP_TEXT4('r', 't', 'i', 'e');
+        w[4] = COOP_TEXT4('?', 0, 0, 0);
     }
     else if (lang == 3) { /* Spiel starten? */
-        w[0] = 0x31353c1c;
-        w[1] = 0x403f4d38;
-        w[2] = 0x31403e2d;
-        w[3] = 0xffff263a;
+        w[0] = COOP_TEXT4('S', 'p', 'i', 'e');
+        w[1] = COOP_TEXT4('l', ' ', 's', 't');
+        w[2] = COOP_TEXT4('a', 'r', 't', 'e');
+        w[3] = COOP_TEXT4('n', '?', 0, 0);
     }
     else if (lang == 4) { /* Iniziare la partita? */
-        w[0] = 0x46353a12;
-        w[1] = 0x313e2d35;
-        w[2] = 0x4d2d384d;
-        w[3] = 0x403e2d3c;
-        w[4] = 0x262d4035;
-        w[5] = 0xffffffff;
+        w[0] = COOP_TEXT4('I', 'n', 'i', 'z');
+        w[1] = COOP_TEXT4('i', 'a', 'r', 'e');
+        w[2] = COOP_TEXT4(' ', 'l', 'a', ' ');
+        w[3] = COOP_TEXT4('p', 'a', 'r', 't');
+        w[4] = COOP_TEXT4('i', 't', 'a', '?');
+        w[5] = U32_MAX;
     }
     else if (lang == 5) { /* Empezar la partida? */
-        w[0] = 0x313c390e;
-        w[1] = 0x4d3e2d46;
-        w[2] = 0x3c4d2d38;
-        w[3] = 0x35403e2d;
-        w[4] = 0xff262d30;
+        w[0] = COOP_TEXT4('E', 'm', 'p', 'e');
+        w[1] = COOP_TEXT4('z', 'a', 'r', ' ');
+        w[2] = COOP_TEXT4('l', 'a', ' ', 'p');
+        w[3] = COOP_TEXT4('a', 'r', 't', 'i');
+        w[4] = COOP_TEXT4('d', 'a', '?', 0);
     }
     else { /* Start the game? */
-        w[0] = 0x3e2d401c;
-        w[1] = 0x34404d40;
-        w[2] = 0x2d334d31;
-        w[3] = 0xff263139;
+        w[0] = COOP_TEXT4('S', 't', 'a', 'r');
+        w[1] = COOP_TEXT4('t', ' ', 't', 'h');
+        w[2] = COOP_TEXT4('e', ' ', 'g', 'a');
+        w[3] = COOP_TEXT4('m', 'e', '?', 0);
     }
-    info = bank + 0x20;
-    dst = (u8 *)(info + *(u32 *)(info + 4) + 8 + *(u32 *)(bank + 0x30 + 0x11 * 8));
-    for (len = 0; src[len] != 0xff; len++) {}
-    for (old = 0; dst[old] != 0xff; old++) {}
+    info = bank + 32;
+    dst = (u8 *)(info + *(u32 *)(info + 4) + 8 + *(u32 *)(bank + 48 + 17 * 8));
+    for (len = 0; src[len] != COOP_GLYPH_END; len++) {}
+    for (old = 0; dst[old] != COOP_GLYPH_END; old++) {}
     if (len > old)
         return;
     MI_CpuCopy8(src, dst, len + 1);
@@ -1915,7 +1921,7 @@ void Coop_LobbyLink(void) {
 
     ls = &rt->localState;
     if (!rt->introFrames)
-        rt->localState.flags = (u8)((rt->localState.flags & 0x0f) | 0x10); /* DEBUG phase */
+        rt->localState.flags = (u8)((rt->localState.flags & COOP_FLAGS_MASK) | COOP_PHASE(1)); /* DEBUG phase */
     if (!(ls->flags & COOP_FLAG_IN_STAGE)) {
         MI_CpuCopy8(me->name, &ls->pos_x, 20);
         ls->eventParam = me->nameLength;
@@ -1975,11 +1981,11 @@ void Coop_LobbyLink(void) {
         Coop_GuestFile(rt); /* the file played: ours, the host's (its slot too), a late guest's blank one (coop_save.cpp) */
         rt->introFrames = 1;
         rt->askTimer = 0;
-        rt->localState.flags = (u8)((rt->localState.flags & 0x0f) | 0x20); /* DEBUG phase */
+        rt->localState.flags = (u8)((rt->localState.flags & COOP_FLAGS_MASK) | COOP_PHASE(2)); /* DEBUG phase */
         if (!rt->isHost) /* "YOU ARE": the guest's own Yoshi and arrow */
             g_link_local_player_id = rt->localAid ? rt->localAid : 1;
         link_set_mode(1);
-        Coop_IntroInPlace(6, 0, 0x7fff); /* (was start_scene_fade: a replay of the lobby) */
+        Coop_IntroInPlace(6, 0, S16_MAX); /* (was start_scene_fade: a replay of the lobby) */
     }
 }
 #pragma thumb off
@@ -1994,7 +2000,7 @@ void Coop_EnterLobby(void) {
     if (!rt->isHost) {
         /* The multiboot scene loads the lobby's resources itself. */
         g_link_local_player_id = 1;
-        dScene_c::start_scene_fade(COOP_SCENE_MULTIBOOT, 0, 0x7fff);
+        dScene_c::start_scene_fade(COOP_SCENE_MULTIBOOT, 0, S16_MAX);
         return;
     }
     if (g_overlay_gap_heap == 0) {
@@ -2007,7 +2013,7 @@ void Coop_EnterLobby(void) {
         load_overlay((int)&OVERLAY_100_ID);
         load_overlay((int)&OVERLAY_102_ID);
     }
-    dScene_c::start_scene_fade(6, 0, 0x7fff);
+    dScene_c::start_scene_fade(6, 0, S16_MAX);
 }
 void Coop_LobbyStart(void) { CoopRuntime *rt = Coop_GetRt(); if (rt != 0) rt->started = 1; }
 int Coop_LobbyGo(void) {
@@ -2088,7 +2094,7 @@ void Coop_IntroLink(void) {
     rt->goDelay = 0;
     rt->askState = 0;
     Coop_IntroAid(); /* back to player 0 outside the lobby, once the lobby is gone (mods/extra) */
-    dScene_c::start_scene_fade(1, 0, 0x7fff);
+    dScene_c::start_scene_fade(1, 0, S16_MAX);
 }
 void Coop_OnStartPrompt(void) {
     CoopRuntime *rt = Coop_GetRt();
@@ -2110,8 +2116,8 @@ int Coop_TakeAutoStart(void *menuFader) {
     /* A fade still running ignores the request: retry every 30 frames. */
     if (!rt->isHost)
         rt->localState.flags |= COOP_FLAG_READY; /* tell the host we are here */
-    if ((rt->localState.flags >> 4) < 4)
-        rt->localState.flags = (u8)((rt->localState.flags & 0x0f) | 0x40); /* DEBUG phase */
+    if ((rt->localState.flags >> COOP_PHASE_SHIFT) < 4)
+        rt->localState.flags = (u8)((rt->localState.flags & COOP_FLAGS_MASK) | COOP_PHASE(4)); /* DEBUG phase */
     if (++rt->autoStart >= 5) {
         rt->autoStart = 1;
         /* Start together: the host waits for the guest to reach this menu,
@@ -2137,13 +2143,13 @@ int Coop_TakeAutoStart(void *menuFader) {
                 f[65] = (u8)Coop_SavedCharOf(f, rt->localAid);
         }
         Coop_StartFile(); /* start_file(COOP_START_LEVEL, 0), no intro (mods/extra) */
-        rt->localState.flags = (u8)((rt->localState.flags & 0x0f) | 0x50); /* DEBUG phase */
+        rt->localState.flags = (u8)((rt->localState.flags & COOP_FLAGS_MASK) | COOP_PHASE(5)); /* DEBUG phase */
     }
 hold:
     dScene_c::set_faders((dFdBrightness_c *)menuFader);
     /* Keep the main menu hidden behind white until the adventure fades in. */
-    *(vu16 *)0x0400006c = 0x4010;
-    *(vu16 *)0x0400106c = 0x4010;
+    REG_MASTER_BRIGHT = GX_MASTER_BRIGHT_WHITE_FULL;
+    REG_DB_MASTER_BRIGHT = GX_MASTER_BRIGHT_WHITE_FULL;
     return 1;
 }
 #pragma thumb off
@@ -2365,7 +2371,7 @@ static void Coop_PlyOnEvent(daPly_c *p, daPly_c *src, int ev) {
             src->m_obj_in_mouth = p; /* our InYoshiMouth step checks the eater holds us */
         break;
     case COOP_EV_HIDE:
-        p->m_flags &= ~0x20000;
+        p->m_flags &= ~ACTOR_FLAG_IN_MOUTH;
         src->m_mouth_hold_timer = 90;
         p->hide_in_yoshi_mouth();
         break;
@@ -2382,7 +2388,7 @@ static void Coop_PlyOnEvent(daPly_c *p, daPly_c *src, int ev) {
         FxVec3 v = src->m_pos;
         if (p->m_obj_in_mouth == src)
             p->m_obj_in_mouth = 0;
-        p->hurt(v, 1, 0, 0, (src->param1 + 1) & 0xff, 1);
+        p->hurt(v, 1, 0, 0, (src->param1 + 1) & U8_MAX, 1);
         break;
     }
     }
@@ -2411,7 +2417,7 @@ extern "C" void Coop_NoteDeath(int id) {
     CoopFx *fx;
     if (id == -1 || rt == 0 || !rt->active || g_game_mode == 1)
         return;
-    if (id < -1 && id > -0x400)
+    if (id < -1 && id > COOP_SPAWN_ID_TOP)
         return; /* old tags: not shared */
     fx = &rt->localState.fx;
     fx->deaths[fx->deathCnt & 3] = (s16)id;
@@ -2426,7 +2432,7 @@ void Coop_PlyPublishFx(daPly_c *p) {
     int k = 0;
     if (fx == 0)
         return;
-    if ((p->param1 & 0xff) == 3 && p->m_models.m_head_models[3] != 0) {
+    if ((p->param1 & PLAYER_PARAM_CHAR_MASK) == PLAYER_CHAR_YOSHI && p->m_models.m_head_models[3] != 0) {
         dExtAnmModel_c *h = (dExtAnmModel_c *)p->m_models.m_head_models[3];
         int i;
         for (i = 1; i <= 7; i++) {
@@ -2437,19 +2443,19 @@ void Coop_PlyPublishFx(daPly_c *p) {
         }
         fx->headFrame = (u16)(h->curr_frame >> 8);
     }
-    fx->headAnim = (u8)(k | (p->m_is_airborne ? 0x20 : 0) | (p->m_is_in_air_state ? 0x40 : 0));
+    fx->headAnim = (u8)(k | (p->m_is_airborne ? COOP_FX_HEAD_AIRBORNE : 0) | (p->m_is_in_air_state ? COOP_FX_HEAD_IN_AIR_STATE : 0));
     fx->speed_y = (s16)(p->m_speed.y >> 8);
     fx->opacity = (u8)p->m_opacity;
     Coop_SyncWorld(fx);
     fx->scaleXZ = (u16)(p->m_scale.x >> 4);
     fx->scale_y = (u16)(p->m_scale.y >> 4);
     fx->status = (u16)((p->m_is_no_control ? 1 : 0) | (p->m_is_taking_damage ? 2 : 0) | (p->m_invincible_timer ? 4 : 0) | (p->m_use_alt_body_model ? 8 : 0) | (Coop_EggCount(p) << 4) |
-                       ((p->m_invincible_timer > 0xff ? 0xff : p->m_invincible_timer) << 8));
+                       ((p->m_invincible_timer > 255 ? 255 : p->m_invincible_timer) << 8));
     fx->pstate = p->is_state(st_in_yoshi_mouth) ? 1 : 0;
     Coop_PowersOut(p, fx);
     {
         s32 g = (p->m_pos.y - p->m_ground_y) >> 8;
-        fx->groundDy = (s16)(g > 0x7fff ? 0x7fff : g < -0x8000 ? -0x8000 : g);
+        fx->groundDy = (s16)(g > S16_MAX ? S16_MAX : g < S16_MIN ? S16_MIN : g);
     }
     fx->bodyFlags = p->m_is_body_clsn_enabled ? p->md_cc_ac_pos_c.flags : 1;
     fx->bodyVuln = p->md_cc_ac_pos_c.vuln_flags;
@@ -2469,7 +2475,7 @@ void Coop_PlyPublishFx(daPly_c *p) {
     } else {
         fx->atkFlags = 0;
         if (p->has_sleep_bubble()) { /* idle attack slots carry the sleep bubble */
-            fx->headAnim |= 0x80;
+            fx->headAnim |= COOP_FX_HEAD_SLEEP_BUBBLE;
             fx->atkOfs[0] = (s16)(p->m_sleep_bubble_scale.x >> 4);
             fx->atkOfs[1] = (s16)(p->m_sleep_bubble_scale.y >> 4);
             fx->atkOfs[2] = (s16)(p->m_sleep_bubble_scale.z >> 4);
@@ -2499,18 +2505,18 @@ void Coop_PlyApplyFx(daPly_c *p) {
         return;
     {   /* its player put on another character's cap (or lost it): same
            change here, through the game's own model swap */
-        const CoopPlayerState *st = (const CoopPlayerState *)((const u8 *)fx - 0x1c);
+        const CoopPlayerState *st = (const CoopPlayerState *)((const u8 *)fx - 28);
         u32 want = st->character & 3;
         if (p->m_cap_flags != 0)
             p->update_character_change();
         else if ((p->param1 & 3) != want)
             p->set_new_hat_character(want, 0, 1);
     }
-    if ((p->param1 & 0xff) == 3 && p->m_models.m_head_models[3] != 0) {
+    if ((p->param1 & PLAYER_PARAM_CHAR_MASK) == PLAYER_CHAR_YOSHI && p->m_models.m_head_models[3] != 0) {
         dExtAnmModel_c *h = (dExtAnmModel_c *)p->m_models.m_head_models[3];
-        void *f = CoopHeadFile(fx->headAnim & 0xf);
+        void *f = CoopHeadFile(fx->headAnim & COOP_FX_HEAD_ANIM_MASK);
         if (f != 0 && (void *)h->file != f)
-            h->set_anim((BCAFile *)f, 0x40000000, 0x1000, 0);
+            h->set_anim((BCAFile *)f, ANIM_PLAY_ONCE, FX32_ONE, 0);
         h->curr_frame = (fx32)((u32)fx->headFrame << 8);
     }
     p->m_is_airborne = (fx->headAnim >> 5) & 1;
@@ -2532,7 +2538,7 @@ void Coop_PlyApplyFx(daPly_c *p) {
     p->m_invincible_timer = fx->status >> 8; /* its low bits drive the blink */
     p->m_use_alt_body_model = (fx->status >> 3) & 1; /* puffed cheeks: mouth full */
     Coop_PlySyncEggs(p, (fx->status >> 4) & 7); /* Yoshi's trailing eggs */
-    if (fx->headAnim & 0x80) {
+    if (fx->headAnim & COOP_FX_HEAD_SLEEP_BUBBLE) {
         p->m_sleep_stage = 2;
         p->m_state_phase = 0;
         p->m_sleep_bubble_scale.x = (s32)fx->atkOfs[0] << 4;
@@ -2648,13 +2654,13 @@ static void Coop_SyncEnemies(void) {
     n = 0;
     if (g_players[1] != 0) {
         dActor_c *b0 = 0, *b1 = 0, *rot = 0;
-        s32 d0 = 0x7fffffff, d1 = 0x7fffffff;
+        s32 d0 = S32_MAX, d1 = S32_MAX;
         for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
             s32 d;
             if (!Coop_IsShared(a))
                 continue;
             d = vec3_dist(&a->m_pos, &g_players[1]->m_pos);
-            if (d > 0xbb8000 /* 3000 */)
+            if (d > FX32_CONST(3000) /* 3000 */)
                 continue;
             if (k++ == sy->enemyStart)
                 rot = a;
@@ -2681,7 +2687,7 @@ static void Coop_SyncEnemies(void) {
         dActor_c *o, *pick = 0;
         int c = 0;
         for (o = dActor_c::next_after(0); o != 0; o = dActor_c::next_after(o))
-            if (o->m_death_table_id <= -0x400 && !o->should_be_killed) {
+            if (o->m_death_table_id <= COOP_SPAWN_ID_TOP && !o->should_be_killed) {
                 if (c == sy->liveNext)
                     pick = o;
                 c++;
@@ -2721,18 +2727,18 @@ static void Coop_SyncEnemies(void) {
         if (i > 4)
             continue;
         ev = r->objEv[(u8)(cnt - i) & 3];
-        o = Coop_FindObj(ev & 0xfff);
+        o = Coop_FindObj(ev & COOP_OBJEV_ID_MASK);
         sy->dc[o != 0 ? 1 : 2]++;
         if (o == 0)
-            Coop_Log(2, 0xff, ev & 0xfff, -1);
+            Coop_Log(2, 255, ev & COOP_OBJEV_ID_MASK, -1);
         sy->dlast[1] = (s16)ev;
         if (o != 0 && g_players[1] != 0) {
-            int b4 = *(s32 *)((u8 *)o + 0x3e8);
+            int b4 = *(s32 *)((u8 *)o + 1000);
             Coop_MarkReplay(o);
             Coop_DoObjEv(o, g_players[1], (ev >> 12) & 7);
-            sy->dlast[2] = (s16)((b4 << 8) | (*(s32 *)((u8 *)o + 0x3e8) & 0xff)); /* debug: block state */
+            sy->dlast[2] = (s16)((b4 << 8) | (*(s32 *)((u8 *)o + 1000) & U8_MAX)); /* debug: block state */
             sy->dc[5] = (u16)o->actor_id_value;
-            Coop_Log(2, (ev >> 12) & 7, ev & 0xfff, sy->dlast[2]);
+            Coop_Log(2, (ev >> COOP_OBJEV_KIND_SHIFT) & 7, ev & COOP_OBJEV_ID_MASK, sy->dlast[2]);
         }
     }
     sy->seenObj = cnt;
@@ -2741,14 +2747,14 @@ static void Coop_SyncEnemies(void) {
     if ((r->flags & 1) && !is_cannon_open_in_cur_level()) {
         open_cannon_in_cur_level();
         for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
-            if (a->actor_id_value == 0xe)
+            if (a->actor_id_value == PROFILE_CANNON_SHUTTER)
                 ((daObjCannonShutter_c *)a)->m_opening = 1;
     }
     for (i = 0; i < r->count && i < COOP_ENEMIES; i++) {
         const CoopEnemy *e = &r->e[i];
         for (h = 0; h < 6 && sy->hidden[h] != e->id; h++)
             ;
-        if (e->aux & 0x80) { /* in their player's mouth: hold ours hidden */
+        if (e->aux & COOP_ENEMY_AUX_HIDDEN) { /* in their player's mouth: hold ours hidden */
             if (h == 6)
                 for (h = 0; h < 6 && sy->hidden[h] >= 0; h++)
                     ;
@@ -2787,14 +2793,14 @@ static void Coop_ApplyDeath(int id) {
     dActor_c *a;
     int hid, h;
     CoopSync *sy = Coop_GetSync();
-    if (id <= -0x400) /* something spawned: gone over there */
+    if (id <= COOP_SPAWN_ID_TOP) /* something spawned: gone over there */
         sy->goneF[sy->goneNext & 7] = sy->logFrame, sy->gone[sy->goneNext++ & 7] = (s16)id;
     else if (id < 0)
         return;
     else {
-        if (!(id & 0x4000))
+        if (!(id & COOP_DEATH_FROM_PAGE))
             death_table_set_bit(id);
-        id &= 0xfff;
+        id &= COOP_DEATH_ID_MASK;
     }
     a = Coop_FindObj(id);
     if (a == 0)
@@ -2804,7 +2810,7 @@ static void Coop_ApplyDeath(int id) {
     for (h = 0; h < 6; h++)
         if (sy->hidden[h] == id)
             sy->hidden[h] = -1;
-    if (a->actor_id_value == 0x121 && g_players[0] != 0) {
+    if (a->actor_id_value == PROFILE_RED_COIN && g_players[0] != 0) {
         /* a red coin: count it here too (popup, star at 8); its 2 coins
            already came through coinGain */
         ((daCoin_c *)a)->collect_red_coin(g_players[0]);
@@ -2813,7 +2819,7 @@ static void Coop_ApplyDeath(int id) {
     if (a->actor_id_value == 179) /* a silver star: counted here too */
         g_num_stage_stars[0]++;
     (void)hid; /* what it dropped comes as its console's spawns */
-    if (id <= -0x400) {
+    if (id <= COOP_SPAWN_ID_TOP) {
         a->m_death_table_id = -1; /* gone over there already: no echo */
         a->mark_for_destruction();
         return;
@@ -2915,7 +2921,7 @@ void Coop_SyncWorld(CoopFx *fx) {
                  (int)(Memory::root_heap_ptr->v_memory_left() >> 10));
         {
             int nx = lv + 1; /* the big courses only */
-            while (nx < 29 && !((0x196575c0u >> nx) & 1))
+            while (nx < 29 && !((COOP_BIG_COURSES >> nx) & 1))
                 nx++;
             if (nx < 29)
                 Coop_FollowTo(nx);
@@ -2970,7 +2976,7 @@ void Coop_SyncWorld(CoopFx *fx) {
             rt->goneBits[pf->deathPage & 15] |= nw;
             for (i = 0; nw != 0; i++, nw >>= 1)
                 if (nw & 1)
-                    Coop_ApplyDeath(0x4000 | (((pf->deathPage & 15) << 5) + i));
+                    Coop_ApplyDeath(COOP_DEATH_FROM_PAGE | (((pf->deathPage & 15) << 5) + i));
         }
         d = (s32)pf->coinGain - rt->seenCoin[aid];
         if (d > 0 && d < 200) {
@@ -2989,8 +2995,8 @@ void Coop_SyncWorld(CoopFx *fx) {
     }
     if (rt->pad0 != 0) {
         dActor_c *a = 0;
-        while ((a = dActor_c::find_with_actor_id(0xb2, a)) != 0)
-            if ((rt->pad0 >> (*((u8 *)a + 0x49d) & 7)) & 1)
+        while ((a = dActor_c::find_with_actor_id(PROFILE_STAR, a)) != 0)
+            if ((rt->pad0 >> (*((u8 *)a + 1181) & 7)) & 1)
                 a->mark_for_destruction();
     }
 }

@@ -353,7 +353,7 @@ void dsmt_update_boot_args(u32 save_slot) {
         g_dsmt_boot_args.coin_records[save_slot][course] = SaveImage::get_coin_record(course);
     }
 
-    g_dsmt_boot_args_level1_d_stars[save_slot] = count_stars_collected_in_level_to_display(0x1d);
+    g_dsmt_boot_args_level1_d_stars[save_slot] = count_stars_collected_in_level_to_display(29);
 }
 
 /* Arm the deferred music change Behavior commits. Declines if one is pending. */

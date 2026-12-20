@@ -378,11 +378,11 @@ MenuItemView* MenuItemView::create(int id)
         }
         switch (id) {
             case BUTTON_SETTINGS:
-                sprite->tex_s = 0x60;
+                sprite->tex_s = 96;
                 break;
             case BUTTON_SETTINGS_OK:
-                sprite->tex_s = 0xc0;
-                sprite->tex_t = 0x20;
+                sprite->tex_s = 192;
+                sprite->tex_t = 32;
                 t = g_menu_work->settings->language;
                 switch (t) {
                     case MENU_LANGUAGE_GERMAN:
@@ -394,7 +394,7 @@ MenuItemView* MenuItemView::create(int id)
                         break;
                     case MENU_LANGUAGE_SPANISH:
                         sprite->frames[0] = g_menu_work->textures[ITEM_TEXTURE_OK_LOCALIZED];
-                        sprite->tex_s = 0x50;
+                        sprite->tex_s = 80;
                         sprite->tex_t = 0;
                         sprite->width = 96;
                         view->item->hit_box = (MenuHitBox*)&g_item8_hit_box_it;
@@ -404,15 +404,15 @@ MenuItemView* MenuItemView::create(int id)
             case BUTTON_SOUND_MODE:
                 break;
             case BUTTON_SOUND_PREVIOUS:
-                sprite->tex_s = 0x90;
-                sprite->tex_t = 0x20;
+                sprite->tex_s = 144;
+                sprite->tex_t = 32;
                 break;
             case BUTTON_SOUND_NEXT:
-                sprite->tex_s = 0x90;
-                sprite->tex_t = 0x30;
+                sprite->tex_s = 144;
+                sprite->tex_t = 48;
                 break;
             default:
-                sprite->tex_t = 0x20;
+                sprite->tex_t = 32;
                 break;
         }
     } else if (id >= BUTTON_FILE_A && id <= BUTTON_FILE_MENU) {
@@ -421,8 +421,8 @@ MenuItemView* MenuItemView::create(int id)
         sprite->tex_t = g_item_tex_t_panel[id - BUTTON_FILE_A];
     } else if (id >= BUTTON_YES && id <= BUTTON_NO) {
         sprite->frames[0] = g_menu_work->textures[ITEM_TEXTURE_FILE_SELECT];
-        sprite->tex_s = (id - BUTTON_YES) * 0x48;
-        sprite->tex_t = 0x80;
+        sprite->tex_s = (id - BUTTON_YES) * 72;
+        sprite->tex_t = 128;
     }
     return view;
 }
@@ -758,13 +758,13 @@ void MenuItemView::draw_number(int number)
 extern const u8 g_number_sprite_tex_s[4] = {
     0,
     0,
-    0x10,
+    16,
     0,
 };
 extern const u8 g_number_sprite_tex_t[4] = {
-    0xe8,
-    0xd0,
-    0xb8,
+    232,
+    208,
+    184,
     0,
 };
 extern const u16 g_item_tex_s_files[4] = {
@@ -778,19 +778,19 @@ extern const u8 g_number_sprite_sizes[4][2] = {
 };
 /* sm64ds-coop: texT per title button. id1 (old VS) = HOST row 0x28, id2 (old Rec Room) = JOIN row 0. */
 extern const u16 g_item_tex_t_files[4] = {
-    0x28,
-    0x28,
+    40,
+    40,
     0,
     0,
 };
 extern const u16 g_item_tex_t_modes[4] = {
-    0x28,
-    0x28,
-    0x70,
+    40,
+    40,
+    112,
     0,
 };
 extern const u16 g_item_tex_s_modes[4] = {
-    0x28,
+    40,
     0,
     0,
     0,
@@ -802,58 +802,58 @@ extern const s16 g_number_sprite_positions[3][2] = {
     0, 8, 0, 8, 0, 8,
 };
 extern const u16 g_item_tex_s_panel[8] = {
-    0, 0x48, 0x90, 0, 0x48, 0x90, 0x80, 0,
+    0, 72, 144, 0, 72, 144, 128, 0,
 };
 extern const u16 g_item_tex_t_panel[8] = {
-    0, 0, 0, 0x30, 0x30, 0x30, 0x58, 0x58,
+    0, 0, 0, 48, 48, 48, 88, 88,
 };
 extern const s32 g_item_depths[4] = {
-    -0x11fe,
-    -0x20ff,
-    -0x21fe,
-    -0x22fd,
+    -4606,
+    -8447,
+    -8702,
+    -8957,
 };
-extern const MenuHitBox g_item8_hit_box_de = { { 0, 0, 0, 0 }, -0x28, -0x10, 0x28, 0x10 };
-extern const MenuHitBox g_item8_hit_box_it = { { 0, 0, 0, 0 }, -0x30, -0x10, 0x30, 0x10 };
+extern const MenuHitBox g_item8_hit_box_de = { { 0, 0, 0, 0 }, -40, -16, 40, 16 };
+extern const MenuHitBox g_item8_hit_box_it = { { 0, 0, 0, 0 }, -48, -16, 48, 16 };
 extern const MenuItemLayout g_item_layouts_es[3] = {
-    0, 0x80, 0xa8, 0, 0x30, 0, 0x26, 0xa8, -0x50, 0, 0, 0xdb, 0xa8, 0x50, 0,
+    0, 128, 168, 0, 48, 0, 38, 168, -80, 0, 0, 219, 168, 80, 0,
 };
 extern const u8 g_item_sprite_sizes[16][2] = {
     0,  0,  128, 40, 96,  40, 40, 40, /* coop: HOST/JOIN 96x40 */ 80, 16, 40,  40, 32, 32, 64, 32,
     16, 16, 56,  32, 120, 32, 72, 48, 72, 40, 128, 40, 72, 40, 0,  0,
 };
 extern const MenuHitBox g_item_hit_boxes_es[2] = {
-    { { 0, 0, 0, 0 }, -0x34, -0x14, 0x34, 0x14 },
-    { { 0, 0, 0, 0 }, -0x24, -0x14, 0x24, 0x14 },
+    { { 0, 0, 0, 0 }, -52, -20, 52, 20 },
+    { { 0, 0, 0, 0 }, -36, -20, 36, 20 },
 };
 extern const MenuItemLayout g_item_layouts[24] = {
     /* coop: ADVENTURE parked off-screen; HOST centred x=0x40, JOIN x=0xc0 */
-    0, 0x80, 0x1c0, 0, 0x30,  0, 0x40, 0xa8, -0x48, 0,    0, 0xc0, 0xa8, 0x48, 0,
-    2, 0xe8, 0xa8, 0, 0x30,   2, 0xe8, 0xa8, 0,   0x30,   2, 0x80, 0xb4, 0,  0x30,
-    2, 0x18, 0xa8, 0, 0x30,   6, 0xec, 0x14, 0,   -0x28,  7, 0x80, 0xa4, 0,  -0x100,
-    7, 0xac, 0x29, 0, -0x100, 7, 0x66, 0x29, 0,   -0x100, 7, 0xf0, 0x29, 0,  -0x100,
-    7, 0x8c, 0x59, 0, -0x100, 7, 0xcc, 0x59, 0,   -0x100, 3, 0x2c, 0x44, 0,  0,
-    3, 0x80, 0x5c, 0, 0,    3, 0xd4, 0x44, 0,   0,    4, 0x32, 0x72, 0,  0x12,
-    4, 0x80, 0x72, 0, 0x12,   4, 0xce, 0x72, 0,   0x12,   3, 0xd8, 0x9e, 0,  0,
-    3, 0x5c, 0x9e, 0, -0x12,  8, 0x5a, 0x80, 0,   0x20,   8, 0xa6, 0x80, 0,  0x20,
+    0, 128, 448, 0, 48,  0, 64, 168, -72, 0,    0, 192, 168, 72, 0,
+    2, 232, 168, 0, 48,   2, 232, 168, 0,   48,   2, 128, 180, 0,  48,
+    2, 24, 168, 0, 48,   6, 236, 20, 0,   -40,  7, 128, 164, 0,  -256,
+    7, 172, 41, 0, -256, 7, 102, 41, 0,   -256, 7, 240, 41, 0,  -256,
+    7, 140, 89, 0, -256, 7, 204, 89, 0,   -256, 3, 44, 68, 0,  0,
+    3, 128, 92, 0, 0,    3, 212, 68, 0,   0,    4, 50, 114, 0,  18,
+    4, 128, 114, 0, 18,   4, 206, 114, 0,   18,   3, 216, 158, 0,  0,
+    3, 92, 158, 0, -18,  8, 90, 128, 0,   32,   8, 166, 128, 0,  32,
 };
 extern const Ov007ItemRow g_item_rows[24] = {
     { 1, 0, 1, 1, { 0, 0 } }, { 2, 0, 1, 1, { 0, 0 } }, { 2, 0, 1, 1, { 0, 0 } },
     { 3, 0, 1, 1, { 0, 0 } }, { 3, 0, 1, 1, { 0, 0 } }, { 4, 1, 1, 1, { 0, 0 } },
     { 3, 0, 1, 1, { 0, 0 } }, { 6, 0, 1, 1, { 0, 0 } }, { 7, 0, 1, 1, { 0, 0 } },
-    { 0xa, 0, 1, 1, { 0, 0 } }, { 8, 0, 1, 1, { 0, 0 } }, { 8, 0, 1, 1, { 0, 0 } },
-    { 9, 0, 1, 1, { 0, 0 } }, { 9, 0, 1, 1, { 0, 0 } }, { 0xb, 2, 1, 1, { 0, 0 } },
-    { 0xb, 2, 1, 1, { 0, 0 } }, { 0xb, 2, 1, 1, { 0, 0 } }, { 0xc, 0, 1, 0, { 0, 0 } },
-    { 0xc, 0, 1, 0, { 0, 0 } }, { 0xc, 0, 1, 0, { 0, 0 } }, { 0xc, 0, 1, 1, { 0, 0 } },
-    { 0xd, 0, 1, 1, { 0, 0 } }, { 0xe, 0, 1, 0, { 0, 0 } }, { 0xe, 0, 1, 0, { 0, 0 } },
+    { 10, 0, 1, 1, { 0, 0 } }, { 8, 0, 1, 1, { 0, 0 } }, { 8, 0, 1, 1, { 0, 0 } },
+    { 9, 0, 1, 1, { 0, 0 } }, { 9, 0, 1, 1, { 0, 0 } }, { 11, 2, 1, 1, { 0, 0 } },
+    { 11, 2, 1, 1, { 0, 0 } }, { 11, 2, 1, 1, { 0, 0 } }, { 12, 0, 1, 0, { 0, 0 } },
+    { 12, 0, 1, 0, { 0, 0 } }, { 12, 0, 1, 0, { 0, 0 } }, { 12, 0, 1, 1, { 0, 0 } },
+    { 13, 0, 1, 1, { 0, 0 } }, { 14, 0, 1, 0, { 0, 0 } }, { 14, 0, 1, 0, { 0, 0 } },
 };
 extern const MenuHitBox g_item_hit_boxes[15] = {
     { { 0, 0, 0, 0 }, 0, 0, 0, 0 },       { { 0, 0, 0, 0 }, 0, 0, 0, 0 }, /* coop: ADVENTURE untouchable */
-    { { 0, 0, 0, 0 }, -0x30, -0x14, 0x30, 0x14 }, /* coop: HOST/JOIN 96x40 */ { { 0, 0, 0, 0 }, -0x14, -0x14, 0x14, 0x14 },
-    { { 0, 0, 0, 0 }, -0x28, -8, 0x28, 8 },   { { 0, 0, 0, 0 }, -0x14, -0x14, 0x14, 0x14 },
-    { { 0, 0, 0, 0 }, -0x14, -0x14, 0x14, 0x14 }, { { 0, 0, 0, 0 }, -0x20, -0x10, 0x20, 0x10 },
-    { { 0, 0, 0, 0 }, -0x10, -0x10, 0x10, 0x10 }, { { 0, 0, 0, 0 }, -0x1c, -0x10, 0x1c, 0x10 },
-    { { 0, 0, 0, 0 }, -0x3c, -0x10, 0x3c, 0x10 }, { { 0, 0, 0, 0 }, -0x24, -0x18, 0x24, 0x18 },
-    { { 0, 0, 0, 0 }, -0x24, -0x12, 0x24, 0x12 }, { { 0, 0, 0, 0 }, -0x40, -0x12, 0x40, 0x12 },
-    { { 0, 0, 0, 0 }, -0x24, -0x14, 0x24, 0x14 },
+    { { 0, 0, 0, 0 }, -48, -20, 48, 20 }, /* coop: HOST/JOIN 96x40 */ { { 0, 0, 0, 0 }, -20, -20, 20, 20 },
+    { { 0, 0, 0, 0 }, -40, -8, 40, 8 },   { { 0, 0, 0, 0 }, -20, -20, 20, 20 },
+    { { 0, 0, 0, 0 }, -20, -20, 20, 20 }, { { 0, 0, 0, 0 }, -32, -16, 32, 16 },
+    { { 0, 0, 0, 0 }, -16, -16, 16, 16 }, { { 0, 0, 0, 0 }, -28, -16, 28, 16 },
+    { { 0, 0, 0, 0 }, -60, -16, 60, 16 }, { { 0, 0, 0, 0 }, -36, -24, 36, 24 },
+    { { 0, 0, 0, 0 }, -36, -18, 36, 18 }, { { 0, 0, 0, 0 }, -64, -18, 64, 18 },
+    { { 0, 0, 0, 0 }, -36, -20, 36, 20 },
 };

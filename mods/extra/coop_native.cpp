@@ -3695,7 +3695,7 @@ extern "C" void Coop_OnStartMPX(void *arg) {
 }
 static u32 Coop_BlobSum(const CoopBlobPk *k) {
     const u32 *w = (const u32 *)(const void *)k;
-    u32 s = 0x5eed, i;
+    u32 s = COOP_SEED, i;
     for (i = 0; i < (sizeof(CoopBlobPk) - 4) / 4; i++)
         s = (s << 5 | s >> 27) + w[i];
     return s;
@@ -5514,7 +5514,7 @@ extern "C" void Coop_NsPreScene(void) {
     Coop_NsEnd(3); /* this console leaves the level */
     sNoRoomLv = 0xff; /* (a new level: its room is asked again) */
     Coop_Log(30, g_next_scene_id, (int)(g_actor_rng & 0xffff), 0);
-    g_actor_rng = 0x5eed1234;
+    g_actor_rng = COOP_ACTOR_SEED;
     g_minigame_rng = 0x0badcafe;
 }
 
@@ -8194,7 +8194,7 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
 }
 /* At the meeting's first common frame, on both consoles alike. */
 static void Coop_MeetSync(void) {
-    g_actor_rng = 0x5eed1234; /* the random states: the same from here */
+    g_actor_rng = COOP_ACTOR_SEED; /* the random states: the same from here */
     g_minigame_rng = 0x0badcafe;
     s_player_rng = 0x1234abcd;
     {

@@ -7,6 +7,8 @@ g_game_paused, with --map) and taps Exit Course (the course page's
                no crash, its pause closed;
   the others   still in LEVEL, the session of the N-1 (phase 1, nm N-2), no COOP 20 (div);
 with --back the leaver is warped back (lab cmd 1, that console alone) and the N meet again, no div.
+The star select's cursor starts on the save's first missing star: LEFT is held there before A, so
+every console plays the first star (a console back at another star meets no one: other objects).
 One RESULT line: PASS or FAIL with the reasons."""
 import argparse, json, time, urllib.request
 
@@ -24,7 +26,8 @@ CASTLE_1F = 2
 EXIT_TAP = (128, 160)  # (the button's middle: x 8..247, y 144..175)
 LOGN = {}
 GATES = ('g_game_paused', 'g_next_actor_update_mask', 'g_msg_box_open', 'g_next_sublevel', 'g_level_clear_screen_active',
-         'g_transition_fader', 's_pause_input_lockout', 'g_local_player_id', 'g_active_player_slot')
+         'g_transition_fader', 's_pause_input_lockout', 'g_local_player_id', 'g_active_player_slot', 'g_current_star_id')
+SEL_LEFT_FRAMES = 30  # (the star select: LEFT held this long reaches its first plate, repeat included)
 SIZE = {'g_next_actor_update_mask': 4, 'g_transition_fader': 4, 's_pause_input_lockout': 2}
 SYM = {}
 if A.map:
@@ -97,8 +100,10 @@ def gather(L, members, tmo=90):
         el = time.time() - t0
         for i in members:
             x = I[i] if i < len(I) else {}
-            if el > 1.5 and not (on(x) and x.get('level') == L):
-                post('/api/press?i=%d&keys=A&frames=4' % i)  # (the star select)
+            if el > 1.5 and not (on(x) and x.get('level') == L):  # (the star select: its first star, then A)
+                post('/api/press?i=%d&keys=LEFT&frames=%d' % (i, SEL_LEFT_FRAMES))
+                time.sleep(SEL_LEFT_FRAMES / 60 + 0.1)
+                post('/api/press?i=%d&keys=A&frames=4' % i)
         if L == 3 and el > 4:  # (the courtyard opens on the pause menu: Continue)
             for i in members:
                 if I[i].get('phase') != 1:
@@ -114,7 +119,7 @@ def line(I):
 bad = []
 everyone = list(range(A.n))
 others = [i for i in everyone if i != A.who]
-post('/api/lab?all=1&cmd=1&arg=%d' % (A.level | 1 << 16))
+post('/api/lab?all=1&cmd=1&arg=%d' % (A.level | 2 << 16))
 g = gather(A.level, everyone)
 I = st()
 print('together', g, line(I), flush=True)
@@ -185,11 +190,17 @@ for i in everyone:
     if d:
         bad.append('div on %d: %s' % (i, d[:2]))
 if A.back:
-    post('/api/lab?i=%d&cmd=1&arg=%d' % (A.who, A.level | 1 << 16))
+    post('/api/lab?i=%d&cmd=1&arg=%d' % (A.who, A.level | 2 << 16))
     g = gather(A.level, everyone)
     time.sleep(15)
     I = st()
     print('back', g, line(I), flush=True)
+    if 'g_current_star_id' in SYM:
+        stars = [int.from_bytes(get('/api/mem?i=%d&kind=ram&addr=%d&len=1' % (i, SYM['g_current_star_id']), raw=True) or b'\0', 'little')
+                 for i in everyone]
+        print('stars', stars, flush=True)
+        if len(set(stars)) > 1:
+            bad.append('back at another star (%s)' % stars)
     if g != 'OK':
         bad.append('no meeting again (%s)' % g)
     for i in everyone:

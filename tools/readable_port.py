@@ -16,6 +16,9 @@ mods/, mods/extra/, include/coop*.h, config/, tools/, lab/. Nothing is renamed b
     readable_port.py stats [--decomp DIR]             what the registers hold
     readable_port.py port [--base REV] [--decomp DIR] FILE...
                                                       the later registers (R*.tsv), once
+    readable_port.py follow [--base REV] [--decomp DIR] FILE...
+                                                      a later decomp commit (U*.tsv on),
+                                                      from config/readable-names.txt's
 
 `port` replays the registers R1-R9 of the rewrite (file moves, snake_case names): by name,
 each register a renaming of all its names at once, so it runs once per decomp commit
@@ -23,6 +26,14 @@ each register a renaming of all its names at once, so it runs once per decomp co
 signature) are found by address, from the symbol tables of --base. mods/*.cpp are
 decomp units and are renamed as the decomp's own files were; in our own files the words
 that may be ours are kept (RTables.rewrite_c); in comments, only the words that name code.
+
+`follow` takes our files from that commit to the checkout's, for the registers written
+after it (U1, U2: names of locals and members by file and function, which no rule
+replays alone). A decomp unit (mods/<stem>.cpp) takes its decomp file's renames token by
+token where it still has the decomp's tokens, and in the code we added, the names renamed
+at every use in the same function (or the whole unit); our own code takes the registers'
+`token` and `symbol` rows, link names by address, moved headers, and the headers' renamed
+members only as members (x.w, x->w) and only those our files do not declare.
 
 The co-op builds on the readable decomp only: mods/*.cpp are its files with our changes
 (their tangosdev originals were merged with the readable ones once, in the port). A
@@ -147,7 +158,7 @@ class Registers:
     def __init__(self, decomp):
         self.decomp = pathlib.Path(decomp)
         rows = read_rows(sorted(f for f in (self.decomp / "symbols" / "renames").glob("*.tsv")
-                                if not f.name.startswith("R")))   # R*: RTables
+                                if not f.name.startswith(("R", "U"))))   # R*: RTables, U*: follow
         if not rows:
             sys.exit(f"!! no registers in {self.decomp}/symbols/renames")
         self.rows = rows
@@ -330,6 +341,7 @@ CODE_WORD = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
 def code_like(w):
     return "_" in w or any(ch.isdigit() for ch in w) or (
         any(ch.isupper() for ch in w[1:]) and not w.isupper())
+REGISTER = re.compile(r"r(?:[0-9]|1[0-5])|sp|lr|pc|ip")
 DIRECTIVE = re.compile(r"(?m)^[ \t]*#[ \t]*(include|pragma)\b[^\n]*")
 # the decomp commit our files' names follow: `port` takes files from the one before
 # (2ebebfb: N1-N15) to this one, once. A register is a simultaneous renaming (R7 has
@@ -664,9 +676,303 @@ def rewrite_files(reg, files, dry=False):
     return changed, total
 
 
+# ---- follow: a later decomp commit, from the one our names follow (STAMP) -----------
+
+def _git(decomp, *args):
+    return subprocess.run(["git", "-C", str(decomp), *args], capture_output=True,
+                          text=True).stdout
+
+
+def _tokens(text):
+    """[(kind, text)] of a C file, the decomp's convention.py scanner (whitespace: 'other')."""
+    out = []
+    for m in C_TOKEN.finditer(text):
+        kind = m.lastgroup
+        out.append((kind, m.group(0)))
+    return out
+
+
+def _significant(toks):
+    return [i for i, (k, t) in enumerate(toks) if not (k == "other" and t.isspace())]
+
+
+def _opcodes(a, b):
+    """Opcodes (difflib's form) of two token lists, from git's histogram diff, one token
+    a line: difflib's matcher is quadratic on a unit of 100k tokens."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        fa, fb = pathlib.Path(d, "a"), pathlib.Path(d, "b")
+        enc = lambda toks: "".join(t.replace("\\", "\\\\").replace("\n", "\\n") + "\n" for t in toks)
+        fa.write_text(enc(a), encoding="utf-8")
+        fb.write_text(enc(b), encoding="utf-8")
+        out = subprocess.run(["git", "diff", "--no-index", "--histogram", "-U0", "--no-color",
+                              str(fa), str(fb)], capture_output=True, text=True).stdout
+    ops, i, j = [], 0, 0
+    for m in re.finditer(r"(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", out):
+        la, na, lb, nb = int(m[1]), int(m[2] or 1), int(m[3]), int(m[4] or 1)
+        i1 = la if na == 0 else la - 1
+        j1 = lb if nb == 0 else lb - 1
+        if i1 > i:
+            ops.append(("equal", i, i1, j, j + i1 - i))
+        ops.append(("replace" if na and nb else "delete" if na else "insert", i1, i1 + na, j1, j1 + nb))
+        i, j = i1 + na, j1 + nb
+    if i < len(a):
+        ops.append(("equal", i, len(a), j, len(b)))
+    return ops
+
+
+def _pairs(old_text, new_text):
+    """The tokens of old_text that new_text replaces one for one ({index: new text},
+    indices into _tokens(old_text)), and the hunks that are not one for one."""
+    a, b = _tokens(old_text), _tokens(new_text)
+    ia, ib = _significant(a), _significant(b)
+    repl, other = {}, []
+    for op, i1, i2, j1, j2 in _opcodes([a[i][1] for i in ia], [b[i][1] for i in ib]):
+        if op == "equal":
+            continue
+        if op == "replace" and i2 - i1 == j2 - j1 and all(
+                a[ia[i]][0] == b[ib[j]][0] and a[ia[i]][0] in ("id", "com")
+                for i, j in zip(range(i1, i2), range(j1, j2))):
+            for i, j in zip(range(i1, i2), range(j1, j2)):
+                repl[ia[i]] = b[ib[j]][1]
+        else:
+            other.append(" ".join(a[ia[i]][1] for i in range(i1, i2))[:80] + " -> " +
+                         " ".join(b[ib[j]][1] for j in range(j1, j2))[:80])
+    return a, repl, other
+
+
+def _word_map(toks, repl, new_text):
+    """{old identifier: new} of the one-for-one renames, when every renamed use of the old
+    name went the same way and the old name is gone from the new text."""
+    ways = collections.defaultdict(set)
+    for i, new in repl.items():
+        if toks[i][0] == "id":
+            ways[toks[i][1]].add(new)
+    gone = {t for k, t in _tokens(new_text) if k == "id"}
+    return {o: next(iter(n)) for o, n in ways.items() if len(n) == 1 and o not in gone}
+
+
+class Follow:
+    """From the decomp commit our names follow (base) to the checkout's (head):
+      * a decomp unit (mods/<stem>.cpp): the renames of its own decomp file, token by
+        token, where our file still has the decomp's tokens; in the code we added, the
+        names the unit renamed everywhere;
+      * our own code (mods/extra, include/coop*.h): the names the decomp's headers
+        renamed one for one, everywhere the same way, the registers added since base
+        (`symbol` and `token` rows, `move` for #include), in comments only the words that
+        name code;
+      * tools, lab, config: link names, by module and address (config/rom/*/labels.txt),
+        and moved paths."""
+    def __init__(self, decomp, base):
+        self.decomp, self.base = pathlib.Path(decomp), base
+        self.report = []
+        d = "symbols/renames/"
+        added = _git(decomp, "diff", "--name-only", "--diff-filter=A", base, "HEAD", "--", d).split()
+        self.registers = [f for f in added if f.endswith(".tsv")]
+        self.tokens, self.symbols, self.moves = {}, {}, {}
+        for f in self.registers:
+            for line in (self.decomp / f).read_text(encoding="utf-8").splitlines()[1:]:
+                p = line.split("\t")
+                if p[0] == "token" and len(p) >= 3:
+                    self.tokens[p[1]] = p[2]
+                elif p[0] == "symbol" and len(p) >= 4:
+                    self.symbols[p[2]] = p[3]
+                elif p[0] == "move" and len(p) >= 4:
+                    self.moves[p[2]] = p[3]
+        # the headers' one-for-one renames
+        ways = collections.defaultdict(set)
+        for h in _git(decomp, "diff", "--name-only", "-M", base, "HEAD", "--", "include").split():
+            old = _git(decomp, "show", f"{base}:{self._old_path(h)}")
+            new = (self.decomp / h).read_text(encoding="utf-8") if (self.decomp / h).is_file() else ""
+            if not old or not new:
+                continue
+            toks, repl, other = _pairs(old, new)
+            for i, n in repl.items():
+                if toks[i][0] == "id":
+                    ways[toks[i][1]].add(n)
+            self.report += [f"{h}: {o}" for o in other]
+        heads = set()
+        for h in (self.decomp / "include").rglob("*.h"):
+            heads |= {t for k, t in _tokens(h.read_text(encoding="utf-8", errors="replace")) if k == "id"}
+        # a header's word, renamed the same way everywhere: in our code only as a member
+        # (x.w, x->w, w::), and not one our own files declare (scan_own)
+        self.header_words = {o: next(iter(n)) for o, n in ways.items()
+                             if len(n) == 1 and o not in heads}
+        # the registers' tokens and the symbols' source names: everywhere, as in the decomp
+        # (a leaf renamed two ways, state0 of many classes, is left to the link names)
+        leaves = collections.defaultdict(set)
+        for o, n in self.symbols.items():
+            lo, ln = leaf(o), leaf(n)
+            if lo and ln and lo != ln:
+                leaves[lo].add(ln)
+        self.words = {o: next(iter(n)) for o, n in leaves.items() if len(n) == 1}
+        self.words.update(self.tokens)
+        self.own_bare = set()
+        self.headers = {o[len("include/"):]: n[len("include/"):] for o, n in self.moves.items()
+                        if o.startswith("include/") and n.startswith("include/")}
+        self.link = self._link_names()
+
+    def _old_path(self, new):
+        for o, n in self.moves.items():
+            if n == new:
+                return o
+        return new
+
+    def _link_names(self):
+        sym = re.compile(r"^(\S+)\s+kind:(\w+)\S*\s+addr:0x([0-9a-fA-F]+)")
+        def table(rev):
+            out = collections.defaultdict(list)
+            for f in _git(self.decomp, "ls-tree", "-r", "--name-only", rev, "config/rom").split():
+                if f.endswith("/labels.txt"):
+                    for line in _git(self.decomp, "show", f"{rev}:{f}").splitlines():
+                        m = sym.match(line)
+                        if m:
+                            out[(f.split("/")[-2], int(m[3], 16), m[2])].append(m[1])
+            return out
+        old, new = table(self.base), table("HEAD")
+        names = collections.Counter(n for v in old.values() for n in v)
+        finals = {n for v in new.values() for n in v}
+        out = dict(self.symbols)
+        for key, olds in old.items():
+            news = new.get(key, [])
+            if len(olds) == 1 and len(news) == 1 and olds[0] != news[0] and \
+                    names[olds[0]] == 1 and olds[0] not in finals:
+                out[olds[0]] = news[0]
+        return out
+
+    def scan_own(self, texts):
+        """The words our own files use alone (a local, a field of ours): ours."""
+        for text in texts:
+            for m in C_TOKEN.finditer(text):
+                if m.group("id") and not RTables._is_member(text, m):
+                    self.own_bare.add(m.group("id"))
+
+    def _c_word(self, w, comment, local=None, member=False):
+        if w.startswith("_Z"):
+            if w in self.link:
+                return self.link[w]
+            return swap_components(w, {**self.header_words, **self.words})
+        if comment and not code_like(w):
+            return w
+        if REGISTER.fullmatch(w):       # inline asm: r4, sp, lr
+            return w
+        if local and w in local:
+            return local[w]
+        if w in self.words:
+            return self.words[w]
+        if member and not comment and w in self.header_words and w not in self.own_bare:
+            return self.header_words[w]
+        return w
+
+    def _include(self, line):
+        return re.sub(r'(#\s*include\s*")([^"]+)(")',
+                      lambda m: m[1] + self.headers.get(m[2], m[2]) + m[3], line)
+
+    def _rename(self, toks, skip={}, local=None):
+        """Our tokens (not those at the indices in skip) through the maps."""
+        out, sig = [], _significant(toks)
+        pos = {i: n for n, i in enumerate(sig)}
+        tok = lambda n: toks[sig[n]][1] if 0 <= n < len(sig) else ""
+        for i, (k, t) in enumerate(toks):
+            if i in skip:
+                out.append(skip[i])
+            elif k == "id":
+                n = pos[i]
+                member = tok(n - 1) == "." or (tok(n - 2), tok(n - 1)) in (("-", ">"), (":", ":")) \
+                    or (tok(n + 1), tok(n + 2)) == (":", ":")
+                out.append(self._c_word(t, False, local, member))
+            elif k == "com":
+                out.append(CODE_WORD.sub(lambda m: self._c_word(m[0], True, local), t))
+            else:
+                out.append(t)
+        text = "".join(out)
+        return DIRECTIVE.sub(lambda m: self._include(m[0]) if m[1] == "include" else m[0], text)
+
+    def unit(self, path, text):
+        """A decomp unit of ours: mods/<stem>.c/.cpp."""
+        stem = pathlib.Path(path).stem
+        rx = re.compile(r"(^|/)" + re.escape(stem) + r"\.(c|cpp)$")
+        old = [f for f in _git(self.decomp, "ls-tree", "-r", "--name-only", self.base, "src").split() if rx.search(f)]
+        new = [f for f in _git(self.decomp, "ls-tree", "-r", "--name-only", "HEAD", "src").split() if rx.search(f)]
+        if len(old) != 1 or len(new) != 1:
+            self.report.append(f"{path}: {len(old)}/{len(new)} decomp units named {stem}")
+            return self._rename(_tokens(text))
+        b_text = _git(self.decomp, "show", f"{self.base}:{old[0]}")
+        n_text = (self.decomp / new[0]).read_text(encoding="utf-8")
+        b_toks, repl, other = _pairs(b_text, n_text)
+        self.report += [f"{path} (decomp {new[0]}): {o}" for o in other]
+        local = _word_map(b_toks, repl, n_text)
+        o_toks = _tokens(text)
+        io, ib = _significant(o_toks), _significant(b_toks)
+        # the decomp's function bodies (top-level braces): a name renamed at every one
+        # of its uses in a function is renamed in the code we added to that function
+        body, depth, n_body = {}, 0, -1
+        for j in ib:
+            t = b_toks[j][1]
+            if t == "{":
+                depth += 1
+                if depth == 1:
+                    n_body += 1
+            body[j] = n_body if depth else None
+            if t == "}":
+                depth = max(0, depth - 1)
+        uses, ways = collections.Counter(), collections.defaultdict(set)
+        for j in ib:
+            if b_toks[j][0] == "id" and body[j] is not None:
+                uses[(body[j], b_toks[j][1])] += 1
+                if j in repl:
+                    ways[(body[j], b_toks[j][1])].add(repl[j])
+        in_body = {k: next(iter(n)) for k, n in ways.items()
+                   if len(n) == 1 and sum(1 for j in ib if body[j] == k[0] and b_toks[j][1] == k[1]
+                                         and j in repl) == uses[k]}
+        fixed, where = {}, {}
+        for op, i1, i2, j1, j2 in _opcodes([o_toks[i][1] for i in io], [b_toks[i][1] for i in ib]):
+            if op == "equal":
+                for i, j in zip(range(i1, i2), range(j1, j2)):
+                    fixed[io[i]] = repl.get(ib[j], o_toks[io[i]][1])
+                    where[i] = body[ib[j]]
+        cur = None
+        for n, i in enumerate(io):
+            if n in where:
+                cur = where[n]
+            elif o_toks[i][0] == "id" and (cur, o_toks[i][1]) in in_body:
+                fixed[i] = in_body[(cur, o_toks[i][1])]
+            elif o_toks[i][0] == "com" and cur is not None:
+                fixed[i] = CODE_WORD.sub(lambda m: in_body.get(
+                    (cur, m[0]), self._c_word(m[0], True, local)), o_toks[i][1])
+        return self._rename(o_toks, fixed, local)
+
+    def tool(self, text):
+        """Tools, lab, config: link names (any spelling) and moved paths."""
+        for o, n in sorted(self.moves.items(), key=lambda p: -len(p[0])):
+            text = re.sub(r"(?<![A-Za-z0-9_/])" + re.escape(o) + r"(?![A-Za-z0-9_])", n, text)
+        return WORD.sub(lambda m: self.link.get(m[0], m[0]), text)
+
+
+def follow_files(fl, files, dry=False):
+    changed = []
+    fl.scan_own(pathlib.Path(f).read_text(encoding="utf-8") for f in files
+                if is_c_file(f) and is_own_file(f))
+    for f in files:
+        p = pathlib.Path(f)
+        try:
+            t = p.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, IsADirectoryError):
+            continue
+        if is_c_file(p):
+            t2 = fl._rename(_tokens(t)) if is_own_file(p) else fl.unit(f, t)
+        else:
+            t2 = fl.tool(t)
+        if t2 != t:
+            changed.append(f)
+            if not dry:
+                p.write_text(t2, encoding="utf-8")
+    return changed
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("names", "check", "stats", "port"))
+    ap.add_argument("cmd", choices=("names", "check", "stats", "port", "follow"))
     ap.add_argument("files", nargs="*")
     ap.add_argument("--decomp", default=str(DEFAULT_DECOMP))
     ap.add_argument("--dry-run", action="store_true")
@@ -696,6 +1002,22 @@ def main():
         if not a.dry_run:
             STAMP.write_text(f"{head}\n# the readable decomp commit whose names our files use "
                              "(tools/readable_port.py port)\n")
+    elif a.cmd == "follow":
+        head = subprocess.run(["git", "-C", a.decomp, "rev-parse", "HEAD"], capture_output=True,
+                              text=True).stdout.strip()
+        base = a.base or STAMP.read_text().split()[0]
+        if base == head:
+            sys.exit(f"!! our files already follow {head[:8]} ({STAMP.name})")
+        fl = Follow(a.decomp, base)
+        changed = follow_files(fl, a.files, a.dry_run)
+        print(f"{base[:8]} -> {head[:8]}: registers {', '.join(pathlib.Path(r).stem for r in fl.registers) or '-'}; "
+              f"{len(fl.header_words)} header/register names, {len(fl.link)} link names; "
+              f"{len(changed)} file(s) changed")
+        for r in fl.report:
+            print(f"   not one for one: {r}")
+        if not a.dry_run:
+            STAMP.write_text(f"{head}\n# the readable decomp commit whose names our files use "
+                             "(tools/readable_port.py port, then follow)\n")
     elif a.cmd == "check":
         bad = 0
         for f in a.files:

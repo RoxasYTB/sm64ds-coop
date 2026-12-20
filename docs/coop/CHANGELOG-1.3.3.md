@@ -173,4 +173,9 @@ pair with v1.3.2 or older, every console needs it.
 ## Good to know
 
 - v1.3.3 does not pair with v1.3.2 or older: every console must update.
+- Built on the readable decompilation's new tree (commit `85da0b2`): our
+  files use its new file and symbol names (`tools/readable_port.py port`, from
+  its rename registers) and its own build. The game is the same: checked in
+  the Coop Lab against the previous build (same-state test, fast and warp
+  sweeps, 2 and 4 consoles).
 - Everything else (known bugs included) is as in v1.3.2.

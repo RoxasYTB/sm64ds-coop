@@ -563,6 +563,7 @@ static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9
 static FILE *gWatchF[8];
 static void WatchFrame(LabInst &in);
 static std::atomic<int> gWatchAct{-1}; // act=ID: every live object of that actorID, list order ('WTCA' records)
+static std::atomic<u32> gWatchLen{0x480}; // len=: the bytes of each object act= writes (a player is 0x768)
 static void WatchFrame(LabInst &in) {
     LabBox b;
     if (!LabRead(in, b) || b.F < gWatchF0 || b.F > gWatchF1) return;
@@ -574,10 +575,11 @@ static void WatchFrame(LabInst &in) {
         for (int guard = 0; InRam(node) && guard < 1200; guard++) {
             u32 a = R32(in, node + 8);
             node = R32(in, node + 4);
-            if (InRam(a) && InRam(a + 0x480) && R16(in, a + 0x0c) == (u32)gWatchAct && !Ram(in, a + 0x0f)[0]) {
-                u32 h[4] = {0x41435457u, (u32)b.F, b.vbl, 0x480};
+            u32 len = gWatchLen;
+            if (InRam(a) && InRam(a + len) && R16(in, a + 0x0c) == (u32)gWatchAct && !Ram(in, a + 0x0f)[0]) {
+                u32 h[4] = {0x41435457u, (u32)b.F, b.vbl, len};
                 fwrite(h, 4, 4, f);
-                fwrite(Ram(in, a), 1, 0x480, f);
+                fwrite(Ram(in, a), 1, len, f);
             }
         }
         return;
@@ -1925,6 +1927,7 @@ int main(int argc, char **argv) {
             for (auto &f : gWatchF) if (f) { fclose(f); f = nullptr; }
             gWatchAct = (int)strtol(r.get_param_value("act").c_str(), nullptr, 0);
         }
+        if (r.has_param("len")) gWatchLen = std::min<u32>(std::max<u32>((u32)strtoul(r.get_param_value("len").c_str(), nullptr, 0) & ~3u, 0x100), 0x2000);
         if (r.has_param("hot")) gWatchHot = (u32)strtoul(r.get_param_value("hot").c_str(), nullptr, 0);
         if (r.has_param("ply")) gWatchPly = (u32)strtoul(r.get_param_value("ply").c_str(), nullptr, 0);
         if (r.has_param("flush")) for (auto &f : gWatchF) if (f) fflush(f);

@@ -229,6 +229,25 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_PLANSTAR
 #define COOP_FIX_PLANSTAR 1
 #endif
+/* COOP_FIX_INVTIMER 1: a player's truth carries its invincibility after a
+   hit (m_invincible_timer, 36 frames at most, 6 bits in CoopLsOwn.mouth, the
+   mouth's timer in the 9 below), and the corrections take it onto its copy
+   (coop_native.cpp Coop_NsFix): a newcomer's copy came with 0, so a Skeeter
+   (MENBO 0xe6) that hit the player again inside the 36 frames hurt and
+   pushed it on the newcomer alone, Wet-Dry World 4P, a COOP 20;
+   0: as v1.3.2 (the copy's own). */
+#ifndef COOP_FIX_INVTIMER
+#define COOP_FIX_INVTIMER 1
+#endif
+/* COOP_FIX_WXSPLIT 1: a world transfer's tables that fit in no heap whole
+   come in two blocks, the chunk buffers and the index tables, each in the
+   first heap with room (the ARM7 arena's, the actors', the root)
+   (coop_native.cpp Coop_WxIndex): 4-player Rainbow Ride, the root full, the
+   arena's biggest block 30224 bytes for the host's 30228 (log 178), and the
+   others met without it; 0: as v1.3.2 (one block or none). */
+#ifndef COOP_FIX_WXSPLIT
+#define COOP_FIX_WXSPLIT 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE
@@ -521,7 +540,8 @@ typedef struct CoopLsOwn {   /* the sender's own player after frame f: the truth
     s32 x, y, z;
     u16 anim, afr;    /* animation (m_char_file_base >> 2) and its frame (curr_frame >> 8) */
     u32 st;           /* m_state */
-    u16 mouth;        /* m_mouth_hold_timer: Yoshi swallows on its own when it runs out */
+    u16 mouth;        /* m_mouth_hold_timer: Yoshi swallows on its own when it runs out
+                         (COOP_FIX_INVTIMER: bits 0-8, m_invincible_timer in 9-14); bit 15 m_is_airborne */
     s8  area;         /* m_area_id (a change of area empties the mouth timer) */
     u8  pad;
 } CoopLsOwn;         /* 28 bytes */

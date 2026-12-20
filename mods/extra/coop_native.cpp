@@ -112,6 +112,13 @@ extern s8 g_num_stage_stars[];
    with the 3-frame delay, and it must be the same on both). The state's
    timer and step ride in sry and sch the same way (Coop_NsTakeV). */
 #define COOP_NS_VF (2 * COOP_LS_MEET + 4)
+/* CoopLsOwn.mouth: the mouth's timer (COOP_NS_MM), the invincibility (COOP_NS_INV), bit 15 airborne */
+#if COOP_FIX_INVTIMER
+#define COOP_NS_MM 0x1ffu
+#define COOP_NS_INV(m) ((s32)(((u32)(m) >> 9) & 0x3f))
+#else
+#define COOP_NS_MM 0x7fffu
+#endif
 struct CoopNsV {
         s16 f;          /* -1: none */
         u16 tm;         /* m_state_timer (15 bits), bit 15: the animation plays once */
@@ -1039,7 +1046,10 @@ static void Coop_NsTake(CoopLsOwn *o, daPly_c *p, s32 f) {
     o->st = (u32)p->m_state;
     /* bit 15: on the ground or not (m_is_airborne, which objects read: a Boo's
        climb, a bounce), for the held copy that runs none of its own code */
-    o->mouth = (u16)((p->m_mouth_hold_timer & 0x7fff) | (p->m_is_airborne != 0 ? 0x8000u : 0));
+    o->mouth = (u16)((p->m_mouth_hold_timer & COOP_NS_MM) | (p->m_is_airborne != 0 ? 0x8000u : 0));
+#if COOP_FIX_INVTIMER
+    o->mouth |= (u16)((p->m_invincible_timer > 0x3f ? 0x3f : p->m_invincible_timer) << 9);
+#endif
     o->area = p->m_area_id;
     o->pad = 0;
 }
@@ -1180,7 +1190,7 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
     s32 dh, dvx, dvy, dvz, dfr, alen;
     s16 da;
     s16 dm;
-    int healed, hold, sp, step, adopt, aligned, meet;
+    int healed, hold, sp, step, adopt, aligned, meet, di = 0;
     /* (frames tagged as s16: equal modulo 65536. Before the meeting ours is
        not here: one hidden since an earlier session has a history from
        under the level) */
@@ -1243,7 +1253,11 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
     hold = hold && pm->stDiff >= 2;
     dx = t->x - h->x; dy = t->y - h->y; dz = t->z - h->z;
     da = (s16)(t->ry - h->ry);
-    dm = (s16)((t->mouth & 0x7fff) - (h->mouth & 0x7fff));
+    dm = (s16)((t->mouth & COOP_NS_MM) - (h->mouth & COOP_NS_MM));
+#if COOP_FIX_INVTIMER
+    /* its invincibility after a hit, as its owner's (a newcomer's copy came with none) */
+    di = COOP_NS_INV(t->mouth) != COOP_NS_INV(h->mouth);
+#endif
     dh = dvx = dvy = dvz = 0;
     if (sp) {
         dh = tv->h - hv->h;
@@ -1263,8 +1277,24 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
         s32 m = (s32)q->m_mouth_hold_timer + dm;
         q->m_mouth_hold_timer = (u16)(m < 0 ? 0 : m);
         if ((sNs.mouthN++ & 15) == 0)
-            Coop_Log(46, t->f, t->mouth & 0x7fff, h->mouth & 0x7fff);
+            Coop_Log(46, t->f, t->mouth & COOP_NS_MM, h->mouth & COOP_NS_MM);
     }
+#if COOP_FIX_INVTIMER
+    if (di) { /* (as far along as the owner's now: it counts down every frame, to 0) */
+        s32 iv = COOP_NS_INV(t->mouth) - lag;
+        q->m_invincible_timer = (u16)(iv < 0 ? 0 : iv);
+        for (g = tf + 1; g < F; g++) {
+            h = &pm->hist[g & 15];
+            if (h->f == (s16)g) {
+                s32 v = COOP_NS_INV(t->mouth) - (g - tf);
+                h->mouth = (u16)((h->mouth & ~(0x3fu << 9)) | (u32)(v < 0 ? 0 : v) << 9);
+            }
+        }
+        h = &pm->hist[t->f & 15];
+        if ((sNs.mouthN++ & 15) == 0)
+            Coop_Log(276, t->f, COOP_NS_INV(t->mouth), q->m_invincible_timer);
+    }
+#endif
     if (t->anim != h->anim && !hold && (sNs.animN++ & 15) == 0)
         Coop_Log(48, t->f, t->anim, h->anim); /* DESYNC: an animation the owner plays and our run does not */
     /* the same animation at another frame of it (a meeting mid-animation: an
@@ -1289,7 +1319,7 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
     }
     adopt = t->anim != h->anim && t->anim < 0x100 && (healed || (u32)(h->anim << 2) == q->m_char_file_base);
     if ((dx | dy | dz | da | dm | dh | dvx | dvy | dvz | dfr) == 0 && t->anim == h->anim && t->area == h->area &&
-        !healed && !hold && (step < 0 || step == hv->step) && !(sp && ((tv->tm ^ hv->tm) & 0x7fff))) {
+        !healed && !hold && (step < 0 || step == hv->step) && !(sp && ((tv->tm ^ hv->tm) & 0x7fff)) && !di) {
         pm->corrOk++;
         return;
     }
@@ -1373,7 +1403,7 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
                 h->x = t->x + vx * (g - tf); h->y = t->y + vy * (g - tf); h->z = t->z + vz * (g - tf);
                 h->ry = t->ry;
                 h->anim = t->anim;
-                h->mouth = (u16)((h->mouth & 0x8000) | ((h->mouth + dm) & 0x7fff));
+                h->mouth = (u16)((h->mouth & ~COOP_NS_MM) | ((h->mouth + dm) & COOP_NS_MM));
                 h->area = t->area;
             }
             if (sp && pm->hv[g & 15].f == (s16)g) {
@@ -1413,7 +1443,7 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
             h->anim = t->anim;
             if (healed)
                 h->st = t->st;
-            h->mouth = (u16)((h->mouth & 0x8000) | ((h->mouth + dm) & 0x7fff));
+            h->mouth = (u16)((h->mouth & ~COOP_NS_MM) | ((h->mouth + dm) & COOP_NS_MM));
             h->area = t->area;
         }
         if (v->f == (s16)g) { /* (x, z: >> 8 both sides, the difference stays exact) */
@@ -2260,16 +2290,44 @@ extern "C" mHeap::Heap_t *Coop_ExHeap(void); /* mods/extra/coop_anim.cpp: the AR
 extern "C" int Coop_GapFree(void *p);
 extern "C" int Coop_GapOk(const void *p);
 static u8 sWxGap; /* (sWxM a hole's, not the heap's) */
-static void Coop_WxFree(void) {
+/* a block of ours back to the heap it came from */
+static void Coop_WxGive(void *p) {
     mHeap::Heap_t *ex = Coop_ExHeap();
+    if (p == 0)
+        return;
+    if (ex != 0 && (u32)p - (u32)ex->heapStart < ex->heap_size)
+        ex->v_deallocate(p);
+    else if (g_game_heap != 0 && (u32)p - (u32)g_game_heap->heapStart < g_game_heap->heap_size)
+        g_game_heap->v_deallocate(p);
+    else
+        Memory::deallocate(p, Memory::root_heap_ptr);
+}
+#if COOP_FIX_WXSPLIT
+static u8 *sWxM2; /* (the tables' second block: its index tables, sWxM the chunk buffers) */
+/* z bytes in the first heap with room: the ARM7 arena's, the actors' (a
+   margin left), the root (its margin); never Memory::allocate blind */
+static void *Coop_WxTake(u32 z) {
+    mHeap::Heap_t *ex = Coop_ExHeap();
+    void *p;
+    if (ex != 0 && ex->v_max_allocatable_size() >= z && (p = ex->v_allocate(z, 4)) != 0)
+        return p;
+    if (g_game_heap != 0 && g_game_heap->v_max_allocatable_size() >= z + 0x1000 &&
+        (p = g_game_heap->v_allocate(z, 4)) != 0)
+        return p;
+    if (Memory::root_heap_ptr->v_max_allocatable_size() >= z + 0x2000)
+        return Memory::allocate(z, 4, Memory::root_heap_ptr);
+    return 0;
+}
+#endif
+static void Coop_WxFree(void) {
     if (sWxM != 0 && sWxGap)
         Coop_GapFree(sWxM);
-    else if (sWxM != 0 && ex != 0 && (u32)sWxM - (u32)ex->heapStart < ex->heap_size)
-        ex->v_deallocate(sWxM);
-    else if (sWxM != 0 && g_game_heap != 0 && (u32)sWxM - (u32)g_game_heap->heapStart < g_game_heap->heap_size)
-        g_game_heap->v_deallocate(sWxM);
-    else if (sWxM != 0)
-        Memory::deallocate(sWxM, Memory::root_heap_ptr);
+    else
+        Coop_WxGive(sWxM);
+#if COOP_FIX_WXSPLIT
+    Coop_WxGive(sWxM2);
+    sWxM2 = 0;
+#endif
     sWxM = 0;
     sWxGap = 0;
 }
@@ -2336,6 +2394,20 @@ static int Coop_WxIndex(void) {
             Coop_AnimFlush();
             r = Memory::root_heap_ptr->v_max_allocatable_size();
         }
+#if COOP_FIX_WXSPLIT
+        if (sWxM == 0 && r < need) { /* (whole nowhere: the buffers, then the tables, each where it fits) */
+            u32 zA = sizeof(CoopWxMem) + (u32)sWxRoom * (COOP_WX_R + COOP_WX_RR) + (src ? COOP_WX_R * (u32)sWxRawRoom : 0);
+            u8 *a, *b = 0;
+            zA = (zA + 3) & ~3u;
+            if ((a = (u8 *)Coop_WxTake(zA)) != 0 && (b = (u8 *)Coop_WxTake(sWxSz - zA + 4)) == 0)
+                Coop_WxGive(a);
+            if (b != 0) {
+                sWxM = (CoopWxMem *)a;
+                sWxM2 = b;
+            }
+            Coop_Log(275, (int)((u32)a & 0xffffff), (int)((u32)b & 0xffffff), (int)zA);
+        }
+#endif
         Coop_Log(155, (int)(r0 >> 10), (int)(r >> 10), (int)(need >> 10));
         Coop_Log(158, (int)nA, (int)nB, (int)nU);
         if (sWxM == 0 && r >= need)
@@ -2346,6 +2418,10 @@ static int Coop_WxIndex(void) {
             sWxM->rxc = p, p += (u32)sWxRoom * COOP_WX_RR;
             sWxM->raw = p;
             p += src ? COOP_WX_R * (u32)sWxRawRoom : 0;
+#if COOP_FIX_WXSPLIT
+            if (sWxM2 != 0)
+                p = sWxM2;
+#endif
             sWxM->idx = (dActor_c **)p, p += sWxCapA * sizeof(dActor_c *);
             sWxM->idxU = (u32 *)p, p += sWxCapA * 4u;
             sWxM->uid = (u32 *)p, p += sWxCapU * 4u;

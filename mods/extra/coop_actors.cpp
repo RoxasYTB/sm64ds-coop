@@ -532,7 +532,7 @@ static void Coop_GmCheck(void) { /* every frame (Coop_ActorHooks) */
 static int Coop_GmProbe(dBgW *o, dBgCh_Gnd *q) {
     s32 x = q->pos.x >> 6, y = q->pos.y >> 6, z = q->pos.z >> 6, b = q->clsn_y >> 6;
     u8 f = ((dBgCh *)q)->m_detect_flags;
-    u32 h = (u32)x * 0x9e3779b1u ^ (u32)y * 0x85ebca6bu ^ (u32)z * 0xc2b2ae35u ^ f;
+    u32 h = (u32)x * COOP_HASH_GOLDEN ^ (u32)y * COOP_HASH_MIX1 ^ (u32)z * COOP_HASH_MIX2 ^ f;
     CoopGm *e = &sGm[(h ^ h >> 15) & COOP_GM_MASK];
     dBgPi &pi = *q;
     int r;

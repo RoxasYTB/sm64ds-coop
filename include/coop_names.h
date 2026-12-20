@@ -61,4 +61,18 @@
 #define CAM_FLAG_FIXED_LIMIT_BITS 0xc00 /* game/camera/camera.cpp */
 #endif
 
+/* the geometry engine's read-back matrices (GBATEK: CLIPMTX_RESULT, VECMTX_RESULT) */
+#ifndef REG_CLIPMTX_RESULT_ADDR
+#define REG_CLIPMTX_RESULT_ADDR 0x04000640
+#define REG_VECMTX_RESULT_ADDR  0x04000680
+#endif
+
+/* hash multipliers: 2^32 / golden ratio (Fibonacci hashing), MurmurHash3's
+   fmix32 constants, and the "lowbias32" integer hash's */
+#define COOP_HASH_GOLDEN   0x9e3779b1u
+#define COOP_HASH_MIX1     0x85ebca6bu
+#define COOP_HASH_MIX2     0xc2b2ae35u
+#define COOP_HASH_LOWBIAS1 0x7feb352du
+#define COOP_HASH_LOWBIAS2 0x846ca68bu
+
 #endif

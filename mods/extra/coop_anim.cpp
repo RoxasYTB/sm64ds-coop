@@ -36,6 +36,7 @@
 #include "nitro/os/os_cache_ops.h"
 #include "nitro/os/os_cpu_mode.h"
 #include "nitro/mi/mi_memory_ops.h"
+#include "nitro/hw/memory_map.h"
 
 extern SharedFileRef *const g_player_anim_files[196];
 extern SharedFileRef *const g_player_anim_files_part2[540]; /* (AnimationFileRef) the same table's rest */
@@ -222,7 +223,7 @@ extern "C" void *Coop_GapAlloc(u32 size, int align) {
             a = sGapA[k - 12] + sGapZ[k - 12];
         }
         a = (a + 32 + al - 1) & ~(al - 1);
-        if (a < 0x02000000u || a >= lim)
+        if (a < HW_MAIN_MEM || a >= lim)
             continue;
         b = Coop_GapNext(a - 32, lim);
         if (b < a + 32 || Coop_GapOver(a, 32))
@@ -293,8 +294,8 @@ static void Coop_ExHeapIn(void) { /* (the main loop's first frame: NNS heap call
     if (sExTried)
         return;
     sExTried = 1;
-    lo = 0x02000000u | (OS_GetArenaLo(1) & 0x3fffffu); /* (the table's 0x027... mirror: the cached 4 MB) */
-    hi = 0x02000000u | (OS_GetArenaHi(1) & 0x3fffffu);
+    lo = HW_MAIN_MEM | (OS_GetArenaLo(1) & 0x3fffffu); /* (the table's 0x027... mirror: the cached 4 MB) */
+    hi = HW_MAIN_MEM | (OS_GetArenaHi(1) & 0x3fffffu);
     lo = (lo + COOP_EX_KEEP + 31) & ~31u;
     hi &= ~31u;
     if (lo >= 0x023c4000u && hi <= 0x023ff000u && hi > lo + 32768u)

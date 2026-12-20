@@ -681,7 +681,7 @@ static int Coop_EntSpread(daPly_c *p) {
         *(LVLOverlay::CourseObject *const *)(const void *)((const u8 *)&g_current_entrance_id + 196);
     int n = *((const u8 *)&g_current_entrance_id - 80), e = g_current_entrance_id, aid = Coop_GetLocalAid() & 3, j;
     const LVLOverlay::CourseObject *e0, *ea;
-    if (aid == 0 || (u32)t < 0x02000000u || (u32)t >= 0x02400000u || ((u32)t & 1) || n > 64 || e + aid >= n)
+    if (aid == 0 || (u32)t < HW_MAIN_MEM || (u32)t >= HW_MAIN_MEM_END || ((u32)t & 1) || n > 64 || e + aid >= n)
         return 0;
     e0 = &t[e];
     if ((p->m_pos.x >> 12) != e0->x || (p->m_pos.z >> 12) != e0->z)
@@ -1076,7 +1076,7 @@ static void Coop_NsTakeV(CoopNsV *v, daPly_c *p, s32 f) {
     /* where its state is: the sleep's stage and the time to the next one */
     if (Coop_NsTalkSt((u32)p->m_state))
         tm = 0x4000u | (tk & 0x3f) << 8 | (p->m_head_rot_mode == 3 ? (u8)(p->m_head_rot[0] >> 8) : 0);
-    v->tm = (u16)(tm | (body != 0 && (body->num_frames_and_flags & 0xc0000000u) ? 32768u : 0));
+    v->tm = (u16)(tm | (body != 0 && (body->num_frames_and_flags & ANIM_FLAG_MASK) ? 32768u : 0));
     v->step = (u8)(p->m_state_step | (tk >> 6) << 4); /* (a talk's steps: 0-8) */
 }
 static s32 Coop_NsVx(s32 xz) { return (s32)(s16)(u16)((u32)xz >> 16) * 256; }
@@ -1144,10 +1144,10 @@ static void Coop_NsStepIn(daPly_c *q, int step) {
 /* an animation's frame (20.12) where Advance keeps it: round a loop, held
    at the ends of one that plays once */
 static fx32 Coop_NsFrameIn(const dExtAnm2Model_c *b, fx32 fr) {
-    s32 len = (s32)(b->num_frames_and_flags & 0x3fffffffu);
+    s32 len = (s32)(b->num_frames_and_flags & ANIM_FRAME_COUNT_MASK);
     if (len <= 0)
         return fr;
-    if ((b->num_frames_and_flags & 0xc0000000u) == 0) {
+    if ((b->num_frames_and_flags & ANIM_FLAG_MASK) == 0) {
         fr %= len;
         return fr < 0 ? fr + len : fr;
     }
@@ -1157,8 +1157,8 @@ static fx32 Coop_NsFrameIn(const dExtAnm2Model_c *b, fx32 fr) {
    set_anim's flags are its state's, a loop by default here */
 static void Coop_NsOnce(daPly_c *q, u32 tm) {
     dExtAnm2Model_c *b = q->m_models.m_body_models[q->get_body_model_id(q->param1 & PLAYER_PARAM_CHAR_MASK, 0)];
-    if (b != 0 && ((b->num_frames_and_flags & 0xc0000000u) != 0) != ((tm >> 15) & 1))
-        b->num_frames_and_flags = (b->num_frames_and_flags & 0x3fffffffu) | (tm & 0x8000 ? 0x40000000u : 0);
+    if (b != 0 && ((b->num_frames_and_flags & ANIM_FLAG_MASK) != 0) != ((tm >> 15) & 1))
+        b->num_frames_and_flags = (b->num_frames_and_flags & ANIM_FRAME_COUNT_MASK) | (tm & 0x8000 ? (u32)ANIM_PLAY_ONCE : 0);
 }
 
 /* The truth for frame f (the other player as its owner ran it) against our
@@ -1306,8 +1306,8 @@ static void Coop_NsFix(CoopNsMem *pm, s32 F, const CoopLsOwn *t, s32 tf) {
     dfr = alen = 0;
     if (t->anim == h->anim && t->afr != h->afr && (u32)(t->anim << 2) == q->m_char_file_base && body != 0) {
         dfr = (s32)t->afr - (s32)h->afr;
-        if ((body->num_frames_and_flags & 0xc0000000u) == 0)
-            alen = (s32)((body->num_frames_and_flags & 0x3fffffffu) >> 8);
+        if ((body->num_frames_and_flags & ANIM_FLAG_MASK) == 0)
+            alen = (s32)((body->num_frames_and_flags & ANIM_FRAME_COUNT_MASK) >> 8);
         if (alen > 0) {
             dfr %= alen;
             if (dfr > alen / 2)
@@ -2166,7 +2166,7 @@ static u32 Coop_WxMapUid(u32 v) {
     return COOP_WX_GONE;
 }
 static u32 Coop_WxHashRange(const dActor_c *a, u32 size, u32 from, u32 to) {
-    u32 h = (u32)a->actor_id_value * 0x9e3779b1u, off;
+    u32 h = (u32)a->actor_id_value * COOP_HASH_GOLDEN, off;
     for (off = from; off < to && off + 4 <= size; off += 4) {
         int k = Coop_WxKind(a, off);
         u32 v = *(const u32 *)((const u8 *)a + off);
@@ -2760,7 +2760,7 @@ static void Coop_LoadFileHook(void) {
 /* an entry still a loaded file (its handle's overlay may be gone: its words anything) */
 static int Coop_WxFileOk(const SharedFileRef *e) {
     const u8 *q;
-    if (e == 0 || e->num_refs == 0 || (u32)e->file_ptr < sWxHeapLo || (u32)e->file_ptr >= 0x02400000u || ((u32)e->file_ptr & 3))
+    if (e == 0 || e->num_refs == 0 || (u32)e->file_ptr < sWxHeapLo || (u32)e->file_ptr >= HW_MAIN_MEM_END || ((u32)e->file_ptr & 3))
         return 0;
     q = (const u8 *)e->file_ptr;
     return *(const u16 *)(q - 16) == 21828; /* ('UD': a used expanded-heap block) */
@@ -3242,10 +3242,10 @@ static int Coop_WxAnimKeep(const u32 *mo, int nm, u32 off, u32 src, const u8 *a)
         u32 m = mo[k];
         if (off == m + 84) {
             u32 cur = *(const u32 *)(a + off);
-            return (src & 0x3fffffffu) != (cur & 0x3fffffffu);
+            return (src & ANIM_FRAME_COUNT_MASK) != (cur & ANIM_FRAME_COUNT_MASK);
         }
         if (off == m + 88) {
-            u32 n = *(const u32 *)(a + m + 84) & 0x3fffffffu;
+            u32 n = *(const u32 *)(a + m + 84) & ANIM_FRAME_COUNT_MASK;
             return (s32)src < 0 || (src >> 12) >= n;
         }
     }
@@ -3502,7 +3502,7 @@ static void Coop_WxTakeData(const u8 *d, int len) {
                 if (nf[k2] == 0 || mo[k2] + 84 >= o)
                     continue;
                 nfr = ((const BCAFile *)nf[k2])->num_frames;
-                *cnt = (*cnt & 0xc0000000u) | nfr;
+                *cnt = (*cnt & ANIM_FLAG_MASK) | nfr;
                 if ((u32)*fr >> 12 >= nfr)
                     *fr = 0;
             }
@@ -3672,7 +3672,7 @@ extern "C" void Coop_OnStartMPX(void *arg) {
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
 #if COOP_PERF
     if (cb->state == WM_STATECODE_MPEND_IND || cb->state == WM_STATECODE_MP_IND) {
-        u16 vc = *(volatile u16 *)0x04000006;
+        u16 vc = REG_VCOUNT;
         if (cb->errcode != WM_ERRCODE_SUCCESS)
             sMpErr++;
         else
@@ -6083,11 +6083,11 @@ static void Coop_HotFrame(s32 F) {
    (put back by COOP_RNG_BACK at the next actor). */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 static void Coop_NsRng(const dActor_c *a) {
-    u32 h = (u32)COOP_HOT.F * 0x9e3779b1u ^ (a->m_death_table_id >= 0 ? (u32)(u16)a->m_death_table_id : a->unique_id) * 0x85ebca6bu ^ a->actor_id_value;
+    u32 h = (u32)COOP_HOT.F * COOP_HASH_GOLDEN ^ (a->m_death_table_id >= 0 ? (u32)(u16)a->m_death_table_id : a->unique_id) * COOP_HASH_MIX1 ^ a->actor_id_value;
     h ^= h >> 16;
-    h *= 0x7feb352du;
+    h *= COOP_HASH_LOWBIAS1;
     h ^= h >> 15;
-    h *= 0x846ca68bu;
+    h *= COOP_HASH_LOWBIAS2;
     sRngKeep = g_actor_rng;
     sRngOwn = 1;
     g_actor_rng = (s32)(h ^ h >> 16);
@@ -8552,7 +8552,7 @@ static int Coop_MmTile(int t) { /* its index in sMmStory, -1 */
 static void Coop_KeyIcon(const u16 *s) {
     static const u8 dim[7] = {0, 1, 12, 10, 9, 8, 7}, hi[7] = {0, 2, 12, 12, 13, 13, 14};
     static const u16 tl[4] = {274, 275, 306, 307};
-    volatile u16 *obj = (volatile u16 *)0x06600000;
+    volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
     int i, k, n;
     for (i = 0; i < 4; i++) {
         for (k = 0; k < 16; k++) {
@@ -8653,7 +8653,7 @@ static int Coop_MmNear(const u16 *pal, u16 c) {
     return best;
 }
 static void Coop_MmCompose(int area, const OamEntry *s, int own, const u16 *story) {
-    volatile u16 *obj = (volatile u16 *)0x06600000;
+    volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
     u16 *pal = sMmPal[area], use = Coop_MmUse(own), taken;
     static u8 ownpx[32 * 32]; /* (a pixel of the head's own colours) */
     u8 map[3][16];
@@ -8714,7 +8714,7 @@ static void Coop_MmCompose(int area, const OamEntry *s, int own, const u16 *stor
         }
 }
 static u32 Coop_MmSig(int area) { /* (the VS sheet loaded again over it: its tile r1 c1) */
-    volatile u32 *t = (volatile u32 *)(0x06600000 + (sMmArea[area] + 33) * 32);
+    volatile u32 *t = (volatile u32 *)(HW_DB_OBJ_VRAM + (sMmArea[area] + 33) * 32);
     u32 v = 0;
     int k;
     for (k = 0; k < 8; k++)

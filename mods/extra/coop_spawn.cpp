@@ -83,7 +83,7 @@ extern "C" u32 Coop_SpHash(void) {
         } else if (a->actor_id_value == 9 && ((daYegg_c *)a)->m_state == da_yegg_state_follow_player) {
             /* an egg trailing its Yoshi eases after the player as each console
                has it (a copy, corrected late): there, not where (L20 4P) */
-            s += pv = 9u * 0x9e3779b1u;
+            s += pv = 9u * COOP_HASH_GOLDEN;
             key = 0x8000 | a->actor_id_value;
         } else if (!Coop_SpOwnView(a->actor_id_value)) {
             s += pv = Coop_SpPosV(a);
@@ -134,7 +134,7 @@ static u32 Coop_SpSize(const dActor_c *a) { /* its heap block's (as Coop_WxSize)
     return s > 5120 ? 5120 : s & ~3u;
 }
 static u16 Coop_SpState16(const dActor_c *a, u32 uLo, u32 uHi, u32 heapLo) {
-    u32 size = Coop_SpSize(a), off, h = (u32)a->actor_id_value * 0x9e3779b1u;
+    u32 size = Coop_SpSize(a), off, h = (u32)a->actor_id_value * COOP_HASH_GOLDEN;
     int coin = a->actor_id_value >= PROFILE_COIN && a->actor_id_value <= PROFILE_BLUE_COIN;
     for (off = 104; off + 4 <= size; off += 4) {
         u32 v = *(const u32 *)((const u8 *)a + off);

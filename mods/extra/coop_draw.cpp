@@ -89,12 +89,12 @@ static u32 sDrawN, sDrawBad;
 /* the geometry engine idle, its current clip (4x4) and vector (3x3) matrices */
 static void Coop_DrawRead(u32 *m) {
     int k;
-    while (*(volatile u32 *)0x04000600 & (1u << 27))
+    while (REG_GXSTAT & REG_G3X_GXSTAT_B_MASK)
         ;
     for (k = 0; k < 16; k++)
-        m[k] = ((volatile u32 *)0x04000640)[k];
+        m[k] = ((volatile u32 *)REG_CLIPMTX_RESULT_ADDR)[k];
     for (k = 0; k < 9; k++)
-        m[16 + k] = ((volatile u32 *)0x04000680)[k];
+        m[16 + k] = ((volatile u32 *)REG_VECMTX_RESULT_ADDR)[k];
 }
 extern "C" void Coop_DrawVerifyTick(void) {
     static u16 fr;

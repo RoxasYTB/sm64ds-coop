@@ -72,7 +72,7 @@ static s16 sPcLeadMin = 127, sPcLeadMax = -128;
 static u16 sPcSent, sPcBusy;
 static volatile u16 sPcRe, sPcDoneLate;
 static volatile u16 sPcVcS0 = 999, sPcVcS1, sPcVcD0 = 999, sPcVcD1;
-#define COOP_VCOUNT (*(volatile u16 *)0x04000006)
+#define COOP_VCOUNT REG_VCOUNT
 #endif
 
 /* Catch-up on: without it the gap a one-sided hitch leaves stays for good

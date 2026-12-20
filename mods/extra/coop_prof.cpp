@@ -116,8 +116,8 @@ static void Coop_PcSample(void *) {
         sPcPh[ph]++;
     if (pc - 0x01ff8000u < 32768u) {
         Coop_PcInc(&sPcI[(pc - 0x01ff8000u) >> 6]);
-    } else if (pc - 0x02000000u < COOP_PC_SPAN) {
-        u32 k = (pc - 0x02000000u) >> 9;
+    } else if (pc - HW_MAIN_MEM < COOP_PC_SPAN) {
+        u32 k = (pc - HW_MAIN_MEM) >> 9;
         int w;
         Coop_PcInc(&sPcM[k]);
         for (w = 0; w < COOP_PC_W; w++)
@@ -405,7 +405,7 @@ static void Coop_PcDump(void) {
             k--;
         }
         cnt[k] = c;
-        adr[k] = i < COOP_PC_NI ? 0x01ff8000u + (i << 6) : 0x02000000u + ((i - COOP_PC_NI) << 9);
+        adr[k] = i < COOP_PC_NI ? HW_ITCM + (i << 6) : HW_MAIN_MEM + ((i - COOP_PC_NI) << 9);
     }
     for (k = 0; k < n; k++)
         Coop_Log(105, Coop_PfA(adr[k]), cnt[k], Coop_OvAt(adr[k]));
@@ -425,9 +425,9 @@ static void Coop_PcDump(void) {
             }
         }
         if (b1 >= 0)
-            Coop_Log(106, Coop_PfA(0x02000000u + ((u32)sPcWatch[w] << 9) + (b1 << 5)), sPcFine[w][b1], w);
+            Coop_Log(106, Coop_PfA(HW_MAIN_MEM + ((u32)sPcWatch[w] << 9) + (b1 << 5)), sPcFine[w][b1], w);
         if (b2 >= 0)
-            Coop_Log(106, Coop_PfA(0x02000000u + ((u32)sPcWatch[w] << 9) + (b2 << 5)), sPcFine[w][b2], w);
+            Coop_Log(106, Coop_PfA(HW_MAIN_MEM + ((u32)sPcWatch[w] << 9) + (b2 << 5)), sPcFine[w][b2], w);
     }
     /* the next window watches this one's 8 hottest main-RAM buckets */
     for (w = 0; w < COOP_PC_W; w++) {

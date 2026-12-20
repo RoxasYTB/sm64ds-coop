@@ -84,7 +84,7 @@ static void Coop_StMake(void) {
     sStOk = 1;
 }
 static void Coop_StPut(void) {
-    volatile u16 *obj = (volatile u16 *)0x06600000;
+    volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
     int g, k;
     for (g = 0; g < G_NUM; g++)
         for (k = 0; k < 16; k++) {

@@ -19,6 +19,7 @@
    index cannot answer (no index, an `after` of another ID) walks the list
    as retail. */
 #include "base_types.h"
+#include "coop_names.h"
 #include "game/actor/game_actor.h"
 #include "game/framework/process_tree_node.h"
 #include "nitro/os/os_cache_ops.h"
@@ -46,7 +47,7 @@ static s16 sAiFree;          /* the free pool entries' chain (through nx) */
 static u8 sAiOn;             /* the index holds every node of the list */
 static u16 sAiN;
 
-static inline u32 Coop_AiHash(u32 uid) { return (uid * 0x9e3779b1u) >> 22; } /* (10 bits) */
+static inline u32 Coop_AiHash(u32 uid) { return (uid * COOP_HASH_GOLDEN) >> 22; } /* (10 bits) */
 
 static void Coop_AiClear(void) {
     int i;

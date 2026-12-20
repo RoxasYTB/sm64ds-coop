@@ -173,7 +173,7 @@ def fresh_lab(rom):
     out = open(os.path.join(LABDIR, 'run-%s.out' % a.fresh), 'a')
     lab_pid = subprocess.Popen(['nice', '-n', '19', './bin/cooplab-' + a.fresh, '--rom', rom, '--boot',
                                 '--n', str(a.n), '--port', str(a.port), '--ws', str(a.port + 1),
-                                '--run', a.run], cwd=LABDIR, stdout=out, stderr=out,
+                                '--run', a.run] + (['--save', os.environ['LABSAVE']] if os.environ.get('LABSAVE') else []), cwd=LABDIR, stdout=out, stderr=out,
                                start_new_session=True).pid
     t0 = time.time()
     while time.time() - t0 < 60 and len(state()) != a.n:

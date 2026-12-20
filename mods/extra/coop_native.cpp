@@ -6010,6 +6010,9 @@ static void Coop_NsRng(const dActor_c *a) {
     gActorRng = (s32)(h ^ h >> 16);
 }
 #pragma section ITCM end
+#if COOP_FIX_WATERH
+extern "C" void Coop_WhIn(dActor_c *a); /* (each player's water height, below) */
+#endif
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 extern "C" int Coop_NsCull(dActor_c *a) {
     u32 cam = 0, logic = 0, id = a->actorID;
@@ -6035,6 +6038,10 @@ extern "C" int Coop_NsCull(dActor_c *a) {
         return Coop_StarPup((daStar_c *)a);
     if (own)
         Coop_NsPre(a); /* the cap, Whomps, the chomp */
+#if COOP_FIX_WATERH
+    if (id == 0xbf || id == 0x14c) /* a player, the camera: its own water height (Coop_WhIn) */
+        Coop_WhIn(a);
+#endif
     if (!Coop_NativeRunning())
         return 0;
 #if COOP_OPT_RNG_LATE
@@ -6183,6 +6190,61 @@ static int Coop_MipIsPlayer(daPly_c *p) {
             return 1;
     return 0;
 }
+/* ---- each player's water height (issue #22) ----
+   gWaterHeight is the water surface a player's probe found last (the probe
+   from 300 above it: deeper, it finds none and keeps the old one), and what
+   St_Swim and the other water states compare the player to. Alone, the
+   player's own. Here every player's probe wrote it and every player read
+   it: in Jolly Roger Bay the cave's water (its own surface at -2947) found
+   by one player put every player swimming in the bay above -2847 "out of
+   the water" (IsWaterBelowSurface: St_Fall), and a player deep under the
+   surface never finds the sea again (its probe ends below it): it walked on
+   the sea floor for good. And on the first frame on one console only: the
+   players update in another order on each console (ours first), a COOP 20.
+   Here each player (by slot) has its own, put in place for its update
+   (Coop_NsCull: BeforeBehavior; Coop_AfterBehavior: taken back, always
+   called); a value written by anything else (the water level of Wet-Dry
+   World, a star in the water, a level's load) goes to every player, as it
+   went to the only one. Between the players' updates the level's objects
+   read the session's lowest aid player's (the same on every console); the
+   camera (its water line) reads our player's. */
+static s32 sWhPly[COOP_MAX_PLAYERS]; /* each slot's */
+static s32 sWhWorld;                 /* the value left between the players' updates */
+static u8 sWhOk, sWhSave;
+static void *sWhCur;                 /* the actor whose update has its value in place */
+extern int gWaterHeight;
+static int Coop_WhLowSlot(void) { /* the slot of the session's lowest aid (0: ours, or no session) */
+    int k, best = Coop_GetLocalAid(), bs = 0;
+    if (!Coop_NativeRunning())
+        return 0;
+    for (k = 0; k < sNs.nm; k++)
+        if (sNs.m[k].aid < best && sNs.m[k].slot < COOP_MAX_PLAYERS && gPlayers[sNs.m[k].slot] != 0)
+            best = sNs.m[k].aid, bs = sNs.m[k].slot;
+    return bs;
+}
+extern "C" void Coop_WhOut(void) {
+    if (sWhSave)
+        sWhPly[((daPly_c *)sWhCur)->mPlayerNo & 3] = gWaterHeight;
+    if (sWhSave && (((daPly_c *)sWhCur)->mPlayerNo & 3) == Coop_WhLowSlot())
+        sWhWorld = gWaterHeight;
+    gWaterHeight = sWhWorld;
+    sWhCur = 0;
+}
+extern "C" void Coop_WhIn(dActor_c *a) {
+    int k;
+    if (sWhCur != 0)
+        Coop_WhOut(); /* (an update with no end call: never, but kept whole) */
+    if (!sWhOk || gWaterHeight != sWhWorld) { /* written by another: everyone's, as alone */
+        for (k = 0; k < COOP_MAX_PLAYERS; k++)
+            sWhPly[k] = gWaterHeight;
+        sWhWorld = gWaterHeight;
+        sWhOk = 1;
+    }
+    sWhSave = a->actorID == 0xbf;
+    gWaterHeight = sWhPly[sWhSave ? ((daPly_c *)a)->mPlayerNo & 3 : 0];
+    sWhCur = a;
+}
+
 /* ---- a player left in a Yoshi's mouth (issue #7, log 256) ----
    St_InYoshiMouth step 0 waits for its eater's swallow (HideInYoshiMouth at
    St_YoshiPower frame 0xa) with no timeout; step 1 already spits it out when
@@ -9631,6 +9693,10 @@ static int Coop_BossOn(void) { /* its first ldr rX, [pc, #n] names sLayer3Music 
 #endif
 extern "C" void Coop_AfterBehavior(fBase_c *b, u32 vfSuccess) {
     (void)b; (void)vfSuccess; /* (fBase_c's own is empty) */
+#if COOP_FIX_WATERH
+    if ((void *)b == sWhCur)
+        Coop_WhOut();
+#endif
     Coop_AnsRestore();
     COOP_RNG_BACK();
 #if COOP_PERF

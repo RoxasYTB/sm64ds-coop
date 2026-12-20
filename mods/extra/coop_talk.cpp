@@ -405,3 +405,49 @@ extern "C" int Coop_TkNpc(dActor_c *a) {
     }
     return 0;
 }
+
+/* ---- a box opened on the wrong player (daPly_c::ShowMessage's body) ----
+   An actor that froze a player in its talk (StartTalk: St_Talk step 0, or 3
+   held between two boxes) opens its box on a player of its own choice: the
+   key Boo of the Luigi boss level (daTrs_c) froze the player nearest when its
+   intro began (mTalkPlayer) and speaks to the player nearest when its box
+   opens (mClosestPlayer); with another player come nearer meanwhile, that one
+   got the box, the talker stayed frozen and the Boo waited for its talk's end
+   for good (issue #23; its re-talks and its defeat talk alike). Alone, both
+   are the same player. Here the box goes to the frozen talker (of two, the
+   lowest aid: the same choice on every console), unless the one asked is in
+   that talk itself (Bowser's intro: every player frozen, his target too).
+   The key Boo's Yoshi messages are empty in every bank: Mario's instead. */
+static int Coop_TkSlotAid(int s) { return s == 0 ? Coop_GetLocalAid() : Coop_PuppetToAid(s); }
+extern "C" int Coop_ShowMessage(daPly_c *p, fBase_c *a, unsigned int msg, const Vector3 *v,
+                                unsigned char d, unsigned char e) {
+#if COOP_FIX_TALKER
+    if (Coop_IsActive() && !(Coop_TkTalking(p) && p->mTalkActor == a)) {
+        daPly_c *t = 0;
+        int i, ta = 99;
+        for (i = 0; i < 4; i++) {
+            daPly_c *q = gPlayers[i];
+            int qa;
+            if (q == 0 || q == p || !Coop_TkTalking(q) || q->mTalkActor != a ||
+                (q->mStateStep != 0 && q->mStateStep != 3))
+                continue;
+            qa = Coop_TkSlotAid(i);
+            if (qa < ta)
+                t = q, ta = qa;
+        }
+        if (t != 0) {
+            Coop_Log(274, t->mPlayerNo, ((dActor_c *)a)->actorID, (int)msg); /* log 274 slot actorID msg */
+            p = t;
+        }
+    }
+#endif
+#if COOP_FIX_YOSHIMSG
+    if (((dActor_c *)a)->actorID == 0xd2 && (msg == 222 || msg == 226))
+        msg -= 3; /* (sKeyBooIntroMessages[3], sKeyBooTalkMessages[3]: Mario's at [0]) */
+#endif
+    if (p->ShowMessage2(*a, msg, v, d, e)) {
+        p->mStateWork = 1;
+        return 1;
+    }
+    return 0;
+}

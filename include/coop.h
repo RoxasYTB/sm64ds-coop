@@ -185,6 +185,41 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_EATNOCTL
 #define COOP_FIX_EATNOCTL 1
 #endif
+/* COOP_FIX_TALKER 1: a message an actor opens on a player who is not in a talk
+   with it, while another player is frozen in a talk with it waiting for that
+   box (St_Talk step 0 or 3), goes to that player (coop_talk.cpp
+   Coop_ShowMessage). The key Boo of the Luigi boss level (daTrs_c) starts its
+   intro talk with the player nearest when it begins and opens its box on the
+   player nearest when it speaks: another player come nearer got the box, the
+   talker stayed frozen for good and the fight never began (issue #23); 0: as
+   v1.3.2. */
+#ifndef COOP_FIX_TALKER
+#define COOP_FIX_TALKER 1
+#endif
+/* COOP_FIX_YOSHIMSG 1: the key Boo's two Yoshi messages (222, 226) are empty
+   in every bank (Yoshi cannot reach it alone): Mario's (219, 223) are shown
+   (coop_talk.cpp Coop_ShowMessage, issue #23); 0: as v1.3.2 (a blank box). */
+#ifndef COOP_FIX_YOSHIMSG
+#define COOP_FIX_YOSHIMSG 1
+#endif
+/* COOP_FIX_MIRLUIGI 1: the mirror's Luigi (LUIGI 0xc3, daLuigi_c) is out of
+   the state fingerprint (coop_spawn.cpp Coop_SpLvView): it mirrors each
+   console's own player, a COOP 20 and a repair every 150 frames in the Luigi
+   boss level (issue #23); 0: in it, as v1.3.2. */
+#ifndef COOP_FIX_MIRLUIGI
+#define COOP_FIX_MIRLUIGI 1
+#endif
+/* COOP_FIX_WATERH 1: each player has its own water height (gWaterHeight,
+   the surface its last probe found), put in place for its own update only
+   (coop_native.cpp Coop_WhIn / Coop_WhOut). It was one value for all: in
+   Jolly Roger Bay the cave's water (its surface at -2947) found by one player
+   took every other player swimming in the bay out of the water (St_Swim ->
+   St_Fall), to walk on the sea floor for good, and at the first frame on one
+   console only (the players' update order: a COOP 20) (issue #22); 0: as
+   v1.3.2. */
+#ifndef COOP_FIX_WATERH
+#define COOP_FIX_WATERH 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

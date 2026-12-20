@@ -107,6 +107,26 @@ pair with v1.3.2 or older, every console needs it.
   a guest switched off and joining again): v1.3.2 gave 7 stars and Mario
   unlocked in every file, now 0 stars and the host's own Yoshi in the lobby.
 
+- **Jolly Roger Bay: walking under water**
+  ([#22](https://github.com/RoxasYTB/sm64ds-coop/issues/22)). The game keeps
+  one water height for the level, and every player's check wrote it. A
+  player near the cave's pool (its surface far below the sea's) set it for
+  the others: a swimmer in the bay was then "above the water", fell to the
+  floor and walked there, and never found the surface again. Each player now
+  keeps their own. Checked in the Coop Lab (one player in the bay, the other
+  at the cave's pool; hit by the clam under water).
+- **Big Boo's Haunt, the Boo with Luigi's key: no text for Yoshi, and stuck
+  with more players**
+  ([#23](https://github.com/RoxasYTB/sm64ds-coop/issues/23)). The Boo stops
+  the player it speaks to, but opened its text box on the player nearest to
+  it a moment later: another player, who was not in a talk, so the box never
+  closed and the fight never started. The box now opens on the stopped
+  player. Two of the Boo's lines for Yoshi are empty in the game (Yoshi
+  cannot get there alone): Mario's lines are shown instead. And the mirror's
+  Luigi in that level copies each console's own player, which the consoles'
+  state check counted as a difference: it is now left out. Checked in the Coop Lab with Mario and
+  Yoshi (Yoshi talking, Mario beside the Boo).
+
 - Sunshine Isles ([#15](https://github.com/RoxasYTB/sm64ds-coop/issues/15)):
   a player who came while Lakitu had thrown Spinies got none of them, so the
   two Lakitus threw on different clocks and the game ran apart again every
@@ -147,9 +167,8 @@ pair with v1.3.2 or older, every console needs it.
   with each of the four characters and with 2 and 4 consoles, arriving
   together and one after the other, the five silver stars taken (2
   consoles), then back in: no crash.
-- From #15: the Big Boo fight (beaten as Yoshi, the dialogue stuck and no
-  Luigi key) and moving platforms out of place after a player joins a level.
-  Not reproduced yet.
+- From #15: moving platforms out of place after a player joins a level.
+  Not reproduced yet. (The stuck Big Boo dialogue as Yoshi is #23, fixed.)
 
 ## Good to know
 

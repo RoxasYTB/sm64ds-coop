@@ -5207,13 +5207,14 @@ int daPly_c::ShowMessage2(fBase_c &actor_, unsigned int msg, const Vector3 *pos,
  * commit corrected it from jj to hh. While it said jj this function could not
  * be a real method at all: the compiler mangles FROM the declared types.
  */
-int daPly_c::ShowMessage(fBase_c &a_, unsigned int b, const Vector3 *v, unsigned char d_,
-                         unsigned char e_) {
-    if (this->ShowMessage2(a_, b, v, d_, e_)) {
-        mStateWork = 1;
-        return 1;
-    }
-    return 0;
+/* sm64ds-coop: the body is Coop_ShowMessage (coop_talk.cpp, no budget there):
+   the box goes to the player frozen in the actor's talk (issue #23). */
+extern "C" int Coop_ShowMessage(daPly_c *p, fBase_c *a, unsigned int b, const Vector3 *v,
+                                unsigned char d, unsigned char e);
+asm int daPly_c::ShowMessage(fBase_c &a_, unsigned int b, const Vector3 *v, unsigned char d_,
+                             unsigned char e_)
+{
+    b Coop_ShowMessage
 }
 
 extern "C" {

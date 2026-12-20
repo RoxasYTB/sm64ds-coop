@@ -31,8 +31,9 @@ static int Coop_SpOwnView(u32 id) {
     return id == 0xbf || (id >= 0x14c && id <= 0x14f) || id == 0x158 || (COOP_FIX_SNDOBJ && id == 0x167);
 }
 /* Level objects the same way: the mirror room's Lakitu (C_JUGEM, its
-   StateHoverMain puts it where the camera is, mirrored) */
-static int Coop_SpLvView(u32 id) { return id == 0xeb; }
+   StateHoverMain puts it where the camera is, mirrored), the mirror's Luigi
+   (LUIGI 0xc3: ExecuteMirror puts it where our player is, mirrored) */
+static int Coop_SpLvView(u32 id) { return id == 0xeb || (COOP_FIX_MIRLUIGI && id == 0xc3); }
 static u32 Coop_SpPosV(const dActor_c *a) {
     return ((u32)a->mPos.x ^ ((u32)a->mPos.y * 3u) ^ ((u32)a->mPos.z * 7u)) + a->actorID;
 }

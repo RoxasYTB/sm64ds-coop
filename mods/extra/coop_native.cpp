@@ -480,7 +480,13 @@ static void Coop_BlFor(int aid); /* the blob code's console (4-player mode; -1: 
    L14, L28, L30 alike): 3 for every console there. Each console files its
    own samples by frame (sLsW: a frame skipped or filled again when it
    changes), so the consoles need not use the same one. */
-#define COOP_LS_D() (!sFour || sNs.nm <= 1 ? COOP_LS_DELAY2 : COOP_LS_DELAY)
+#if COOP_LOG
+extern "C" u32 gCoopPerfAB; /* (the lab's A/B, cmd 5: bit 0x1000000 flips COOP_OPT_LS4_D2) */
+#define COOP_LS4_D2_ON (COOP_OPT_LS4_D2 ^ (int)((gCoopPerfAB >> 24) & 1))
+#else
+#define COOP_LS4_D2_ON COOP_OPT_LS4_D2
+#endif
+#define COOP_LS_D() (!sFour || sNs.nm <= 1 || COOP_LS4_D2_ON ? COOP_LS_DELAY2 : COOP_LS_DELAY)
 static u8 sNsGen, sNsRole, sNsGenDone;
 static u8 sNsPend, sNsPendN; /* 4-player mode: a session given, waiting to see its members (Coop_NsPendStart) */
 extern "C" int Coop_Four(void);
@@ -2649,6 +2655,31 @@ static void Coop_WxFpStep(s32 F) {
 #endif
 }
 /* the newcomer's stream: its objects' fingerprints, records c.. (those taken) */
+/* a manifest record: death id (2), kind (2), blocks (1), uniqueID (4), then the
+   blocks' fingerprints (2 each) or, COOP_OPT_WX_MANH, one hash of them (4) */
+#define COOP_WX_MAN_HEAD 9
+#define COOP_WX_MAN_FP   2
+#define COOP_WX_MAN_HASH 4
+#define COOP_FNV_BASIS 0x811c9dc5u
+#define COOP_FNV_PRIME 0x01000193u
+#if COOP_LOG
+#define COOP_WX_MANH_ON (COOP_OPT_WX_MANH ^ (int)((gCoopPerfAB >> 25) & 1)) /* (lab cmd 5 bit 0x2000000 flips it, every console at once, out of a transfer) */
+#else
+#define COOP_WX_MANH_ON COOP_OPT_WX_MANH
+#endif
+/* an object's n block fingerprints as one hash (FNV-1a over their bytes):
+   the manifest's record and the source's compare (COOP_OPT_WX_MANH) */
+static u32 Coop_WxManHash(const u16 *fp, int n) {
+    u32 h = COOP_FNV_BASIS;
+    int b;
+    for (b = 0; b < n; b++) {
+        h = (h ^ (u32)(fp[b] & 0xff)) * COOP_FNV_PRIME;
+        h = (h ^ (u32)(fp[b] >> 8)) * COOP_FNV_PRIME;
+    }
+    return h;
+}
+#define COOP_WX_MANREC_FP(n) (COOP_WX_MAN_HEAD + COOP_WX_MAN_FP * (n))
+#define COOP_WX_MANREC(n) (COOP_WX_MANH_ON ? COOP_WX_MAN_HEAD + COOP_WX_MAN_HASH : COOP_WX_MANREC_FP(n))
 static int Coop_WxFillMan(u16 c, u8 *out, u16 *end) {
     int len = 0;
     for (; c < sWx.fpCur; c++) {
@@ -2656,7 +2687,12 @@ static int Coop_WxFillMan(u16 c, u8 *out, u16 *end) {
         u32 u = sWxM->idxU[c];
         if (n == 0)
             continue;
-        if (len + 9 + 2 * n > sWxRoom) {
+        if (COOP_WX_MANH_ON && COOP_WX_MANREC_FP(n) > sWxRoom) { /* (as one fingerprint a block: an object
+                                      whose record would not fit a chunk alone is not compared, never sent) */
+            sWx.full |= 4;
+            continue;
+        }
+        if (len + COOP_WX_MANREC(n) > sWxRoom) {
             if (len == 0) { /* (one alone past a chunk: 4-player mode, a big actor, not compared) */
                 sWx.full |= 4;
                 continue;
@@ -2672,10 +2708,18 @@ static int Coop_WxFillMan(u16 c, u8 *out, u16 *end) {
         out[len++] = (u8)(u >> 8);
         out[len++] = (u8)(u >> 16);
         out[len++] = (u8)(u >> 24);
-        for (b = 0; b < n; b++) {
-            u16 h = sWxM->fp[sWxM->fOff[c] + b];
+        if (COOP_WX_MANH_ON) {
+            u32 h = Coop_WxManHash(&sWxM->fp[sWxM->fOff[c]], n);
             out[len++] = (u8)h;
             out[len++] = (u8)(h >> 8);
+            out[len++] = (u8)(h >> 16);
+            out[len++] = (u8)(h >> 24);
+        } else {
+            for (b = 0; b < n; b++) {
+                u16 h = sWxM->fp[sWxM->fOff[c] + b];
+                out[len++] = (u8)h;
+                out[len++] = (u8)(h >> 8);
+            }
         }
     }
     *end = c;
@@ -3177,12 +3221,12 @@ static int Coop_WxHasObj(s16 id, u16 kind) {
 }
 /* the first one reads the newcomer's fingerprints (once its own are all taken) */
 static void Coop_WxTakeMan(const u8 *d, int len) {
-    while (len >= 9) {
+    while (len >= COOP_WX_MAN_HEAD) {
         s16 id = (s16)(d[0] | d[1] << 8);
         u16 aid = (u16)(d[2] | d[3] << 8);
         u32 u = (u32)d[5] | (u32)d[6] << 8 | (u32)d[7] << 16 | (u32)d[8] << 24;
         int n = d[4], b, i, diff = 0;
-        if (9 + 2 * n > len)
+        if (COOP_WX_MANREC(n) > len)
             break;
         i = Coop_WxFindI(id, aid);
         if (i >= 0 && sWx.nMap < sWxCapM) {
@@ -3209,9 +3253,15 @@ static void Coop_WxTakeMan(const u8 *d, int len) {
                later one: a block alike then may differ by then (a platform's
                timer-driven heading, the two a few frames apart: Shifting Sand
                Land's blocks and Grindels), far from the camera (0x10) too */
-            for (b = 0; b < mine; b++)
-                if (n != mine || sWxM->fp[sWxM->fOff[i] + b] != (u16)(d[9 + 2 * b] | d[10 + 2 * b] << 8))
-                    diff++;
+            if (COOP_WX_MANH_ON) {
+                const u8 *hp = d + COOP_WX_MAN_HEAD;
+                diff = n != mine ||
+                       Coop_WxManHash(&sWxM->fp[sWxM->fOff[i]], mine) != ((u32)hp[0] | (u32)hp[1] << 8 | (u32)hp[2] << 16 | (u32)hp[3] << 24);
+            } else {
+                for (b = 0; b < mine; b++)
+                    if (n != mine || sWxM->fp[sWxM->fOff[i] + b] != (u16)(d[COOP_WX_MAN_HEAD + COOP_WX_MAN_FP * b] | d[COOP_WX_MAN_HEAD + 1 + COOP_WX_MAN_FP * b] << 8))
+                        diff++;
+            }
             for (b = 0; diff && b < mine; b++)
                 Coop_WxPush(i, b);
 #if COOP_DEBUG
@@ -3223,8 +3273,8 @@ static void Coop_WxTakeMan(const u8 *d, int len) {
         else if (id == sLabTrDid)
             Coop_Log(207, sNs.F, -1, i);
 #endif
-        d += 9 + 2 * n;
-        len -= 9 + 2 * n;
+        d += COOP_WX_MANREC(n);
+        len -= COOP_WX_MANREC(n);
     }
 }
 /* write a chunk's blocks in (the newcomer: the first one's; the first one:
@@ -4192,20 +4242,20 @@ static void Coop_WxCmd4(int aid, const CoopLs4X *x) {
 }
 /* role 4: the newcomer's numbers for our objects (its fingerprint records) */
 static void Coop_WxMapMan(const u8 *d, int len) {
-    while (len >= 9) {
+    while (len >= COOP_WX_MAN_HEAD) {
         s16 id = (s16)(d[0] | d[1] << 8);
         u16 kind = (u16)(d[2] | d[3] << 8);
         u32 u = (u32)d[5] | (u32)d[6] << 8 | (u32)d[7] << 16 | (u32)d[8] << 24;
         int n = d[4], i;
-        if (9 + 2 * n > len)
+        if (COOP_WX_MANREC(n) > len)
             break;
         i = Coop_WxFindI(id, kind);
         if (i >= 0 && sWx.nMap < sWxCapM) {
             sWxM->mapS[sWx.nMap] = sWxM->idxU[i];
             sWxM->mapD[sWx.nMap++] = u;
         }
-        d += 9 + 2 * n;
-        len -= 9 + 2 * n;
+        d += COOP_WX_MANREC(n);
+        len -= COOP_WX_MANREC(n);
     }
 }
 /* role 4: a newcomer's number (in the source's chunks) as ours (else the value itself) */

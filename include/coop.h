@@ -454,6 +454,29 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_OPT_NATIVE_DIRECT
 #define COOP_OPT_NATIVE_DIRECT 1
 #endif
+/* COOP_OPT_WX_MANH 1: the world transfer's manifest (the newcomer's stream:
+   each of its objects' fingerprints, coop_native.cpp Coop_WxFillMan) carries
+   one 32-bit hash of an object's block fingerprints instead of the 16-bit
+   fingerprint of each 64-byte block (13 bytes an object, was 9 + 2 per
+   block: 2.3 KB in place of 6.3 KB at Bob-omb Battlefield, 4 players). The
+   source sent an object whole when any block differed (Coop_WxTakeMan): the
+   same choice from one compare. The manifest goes twice a newcomer (the
+   arrival's second pass) at a packet a frame from a 3rd or 4th console: the
+   4-player joins, one at a time, wait less. 0: one fingerprint a block, as
+   v1.3.2 (the two do not pair: every console needs the same). Debug builds:
+   the lab's cmd 5 bit 0x2000000 flips it (every console at once, between
+   transfers). */
+#ifndef COOP_OPT_WX_MANH
+#define COOP_OPT_WX_MANH 1
+#endif
+/* COOP_OPT_LS4_D2 1: the input delay of 2 frames (67 ms, COOP_LS_DELAY2) in
+   sessions of 3 and 4 players too, not 3 (100 ms): every console's input
+   frames out a frame sooner (coop_native.cpp COOP_LS_D). Debug builds: the
+   lab's cmd 5 bit 0x1000000 flips it live (each console files its own
+   samples by frame: a change mid-session is safe). */
+#ifndef COOP_OPT_LS4_D2
+#define COOP_OPT_LS4_D2 0
+#endif
 CoopEnemyBlock *Coop_TxEnemies(void);
 const CoopEnemyBlock *Coop_RxEnemies(void);
 

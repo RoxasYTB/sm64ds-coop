@@ -85,6 +85,17 @@ struct HwAcc {
     u32 holdN = 0, holdMs = 0, holdMax = 0, hold40 = 0, holdWhy = 0; // lockstep holds (mailbox, log 184)
     u32 div = 0, spikes = 0;     // log 20 (fingerprints apart), log 100 (COOP_PERF spike)
 };
+struct TrS {
+    u64 fr;        // emulated frame (vblank) of this console
+    u32 vbl, tick, keys, cmd; // the game's vblank count, tick; the keys fed; a lab command's number (0: none)
+    s32 F;
+    s8 level, area;
+    u8 phase, nm, on, conn;
+    u16 hN;
+    u32 hMs;
+    s32 p[4][3];   // each slot's player position (fx32)
+    u8 aid[4], son; // ...its aid, on bits
+};
 struct LabInst {
     int id = 0;
     NDS *nds = nullptr;
@@ -154,6 +165,12 @@ struct LabInst {
     s32 hwF = -1; // the session frame the last game frame ended on
     bool hwOn = false, hwSes = false;
     int hwLv = 64;
+    // the timeline (/api/tr): one sample per game frame (the mailbox's tick moved), a lab
+    // command or a change of the keys fed: for the transition and input-latency benches
+    std::mutex trMx;
+    std::vector<struct TrS> tr;
+    u64 trN = 0;
+    u32 trTick = 0, trKeys = 0, trCmd = 0;
 };
 
 static LabInst gInst[4];
@@ -689,6 +706,7 @@ static void HwJson(std::ostringstream &o, const HwAcc &a) {
 }
 static void LabCmd(LabInst &in, u32 cmd, u32 arg, const s32 pos[3]) {
     if (!LabFind(in)) return;
+    in.trCmd = cmd | 0x100; // (the timeline's next sample says a command went in)
     {
         std::lock_guard<std::mutex> l(in.recMx);
         in.rec.push_back({in.frames.load(), 'C', cmd, arg, pos[0], pos[1], pos[2]});
@@ -701,6 +719,27 @@ static void LabCmd(LabInst &in, u32 cmd, u32 arg, const s32 pos[3]) {
     memcpy(b + 8, &cmd, 4);
     ack++;
     memcpy(b + 16, &ack, 4);
+}
+// one timeline sample (after the emulated frame): a game frame ran, the keys fed changed, a command
+static void TrFrame(LabInst &in, u32 keys) {
+    LabBox b;
+    if (!in.lab || !LabRead(in, b)) return;
+    if (b.tick == in.trTick && keys == in.trKeys && !in.trCmd) return;
+    TrS t{};
+    t.fr = in.frames.load();
+    t.vbl = b.vbl; t.tick = b.tick; t.keys = keys; t.cmd = in.trCmd; t.F = b.F;
+    t.level = b.level; t.area = b.area; t.phase = b.phase; t.nm = b.nm; t.on = b.pl[0].on; t.conn = b.connected;
+    t.hN = (u16)b.holdN; t.hMs = b.holdMs;
+    for (int k = 0; k < 4; k++) {
+        t.p[k][0] = b.pl[k].x; t.p[k][1] = b.pl[k].y; t.p[k][2] = b.pl[k].z;
+        t.aid[k] = b.pl[k].aid;
+        t.son |= (u8)((b.pl[k].on ? 1 : 0) << k);
+    }
+    in.trTick = b.tick; in.trKeys = keys; in.trCmd = 0;
+    std::lock_guard<std::mutex> l(in.trMx);
+    if (in.tr.size() >= (1u << 18)) in.tr.erase(in.tr.begin(), in.tr.begin() + (1u << 16));
+    in.tr.push_back(t);
+    in.trN++;
 }
 static void Inst_Frame(LabInst &in) {
     {
@@ -771,6 +810,7 @@ static void Inst_Frame(LabInst &in) {
     double c0 = ThreadCpuMs();
     in.nds->RunFrame();
     HwFrame(in);
+    TrFrame(in, keys);
     if (gWatchDid >= 0 || gWatchAct >= 0) WatchFrame(in);
     in.cpuMs = in.cpuMs * 0.95 + 0.05 * (ThreadCpuMs() - c0);
     in.frameMs = in.frameMs * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
@@ -1671,6 +1711,34 @@ int main(int argc, char **argv) {
         o << "{\"tot\":" << tot << "}";
         res.set_content(o.str(), "application/json");
     });
+    // the timeline: /api/tr?i=I&from=FRAME: one line per sample,
+    // "fr vbl tick keys cmd F level area phase nm on conn holdN holdMs son aid0..3 x0 y0 z0 .. x3 y3 z3"
+    sv.Get("/api/tr", [](const httplib::Request &r, httplib::Response &res) {
+        int i = r.has_param("i") ? atoi(r.get_param_value("i").c_str()) : 0;
+        u64 from = r.has_param("from") ? strtoull(r.get_param_value("from").c_str(), nullptr, 10) : 0;
+        if (i < 0 || i >= gN) { res.set_content("", "text/plain"); return; }
+        LabInst &in = gInst[i];
+        std::ostringstream o;
+        std::lock_guard<std::mutex> l(in.trMx);
+        auto it = std::lower_bound(in.tr.begin(), in.tr.end(), from, [](const TrS &a, u64 f) { return a.fr < f; });
+        for (; it != in.tr.end(); ++it) {
+            const TrS &t = *it;
+            o << t.fr << ' ' << t.vbl << ' ' << t.tick << ' ' << t.keys << ' ' << t.cmd << ' ' << t.F << ' ' << (int)t.level << ' '
+              << (int)t.area << ' ' << (int)t.phase << ' ' << (int)t.nm << ' ' << (int)t.on << ' ' << (int)t.conn << ' ' << t.hN << ' '
+              << t.hMs << ' ' << (int)t.son;
+            for (int k = 0; k < 4; k++) o << ' ' << (int)t.aid[k];
+            for (int k = 0; k < 4; k++) o << ' ' << t.p[k][0] << ' ' << t.p[k][1] << ' ' << t.p[k][2];
+            o << '\n';
+        }
+        res.set_content(o.str(), "text/plain");
+    });
+    sv.Get("/api/trnow", [](const httplib::Request &, httplib::Response &res) { // each console's emulated frame now
+        std::ostringstream o;
+        o << "[";
+        for (int i = 0; i < gN; i++) o << (i ? "," : "") << gInst[i].frames.load();
+        o << "]";
+        res.set_content(o.str(), "application/json");
+    });
     sv.Post("/api/ds/reset", [](const httplib::Request &r, httplib::Response &res) {
         gHwWin = r.has_param("win") ? (u32)atoi(r.get_param_value("win").c_str()) : 0; // win=N: the first N game frames only
         HwReset();
@@ -1867,6 +1935,7 @@ int main(int argc, char **argv) {
                  r.has_param("ty") ? atoi(r.get_param_value("ty").c_str()) : -1};
         int gap = r.has_param("gap") ? atoi(r.get_param_value("gap").c_str()) : 0;
         std::lock_guard<std::mutex> l(in->scLock);
+        if (r.has_param("clear") && r.get_param_value("clear") == "1") in->script.clear(); // (the queue dropped first)
         in->script.push_back(s);
         if (gap > 0) in->script.push_back({0, gap, -1, -1});
         res.set_content("{\"queued\":" + std::to_string(in->script.size()) + "}", "application/json");

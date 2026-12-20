@@ -6,7 +6,7 @@ All to the castle (a session), then P1 alone to LEVEL, put into the water and ke
 Then SECS seconds of P1 swimming: every console's COOP 20 (divergences), repairs (log 20 count)
 and the swimmer's copy on each console against its owner's (state, pos, swim speed 0x640,
 pitch mPrevAngle.x). PASS: no divergence, the copies equal to the owner after the meeting.
---find: P1 alone, a grid of drops around the entrance: the spots where it swims (St_Swim)."""
+--find: P1 alone, a grid of drops around the entrance: the spots where it swims (st_swim)."""
 import argparse, os, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from labx import *
@@ -18,17 +18,17 @@ ap.add_argument('--depth', type=int, default=300, help='under the surface')
 ap.add_argument('--still', action='store_true', help='P1 floats still (no strokes) when the others come')
 ap.add_argument('--lakitu', type=int, default=0, help='P1 under the Lakitu (JUGEM 0x109) for this many s first: its Spinies (TOGEZO 0x104) out before the others come')
 A = ap.parse_args()
-S = {k: sym(k) for k in ('gPlayers', 'gWaterHeight', 'St_Swim')}
-SWIM = S['St_Swim']
+S = {k: sym(k) for k in ('g_players', 'g_water_height', 'st_swim')}
+SWIM = S['st_swim']
 def ply(i, s=0):
-    p = r32(i, S['gPlayers'] + 4 * s)
+    p = r32(i, S['g_players'] + 4 * s)
     if not p: return None
     b = mem(i, p, 0x710)
     st_, = struct.unpack('<I', b[0x370:0x374]); x, y, z = struct.unpack('<3i', b[0x5c:0x68])
     sv, = struct.unpack('<i', b[0x640:0x644]); pit, = struct.unpack('<h', b[0x92:0x94])  # (mPrevAngle.x: the swim pitch)
     return dict(p=p, st=st_, x=x, y=y, z=z, sv=sv, step=b[0x6e3], tm=struct.unpack('<H', b[0x6a4:0x6a6])[0],
                 uw=b[0x706], pit=pit, ays=struct.unpack('<h', b[0x69c:0x69e])[0], raw=b)
-def wh(i): return struct.unpack('<i', mem(i, S['gWaterHeight'], 4))[0]
+def wh(i): return struct.unpack('<i', mem(i, S['g_water_height'], 4))[0]
 def together(L, n):
     I = st()
     return all(int(x.get('level', -1)) == L and int(x.get('phase', 0)) == 1 and int(x.get('nm', 0)) == n - 1 and x['pl'][0]['on'] for x in I)

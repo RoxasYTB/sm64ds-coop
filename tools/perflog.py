@@ -106,7 +106,7 @@ def ov_at(h, addr, at):
             return i
     return -1 if addr < 0x020c0000 or not s else None
 
-# ---- file names: FAT ids (ROM FNT), >= 0x8000 in the NARCs (gArchiveTable)
+# ---- file names: FAT ids (ROM FNT), >= 0x8000 in the NARCs (g_archive_table)
 ARCS = ["arc0", "en1", "vs1", "vs2", "vs3", "vs4", "c2d", "ar1", "cee", "cef", "ceg", "cei", "ces"]
 fnames = {}
 

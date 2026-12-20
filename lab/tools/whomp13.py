@@ -4,7 +4,7 @@
 import os, sys, struct, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import labx as xl
-G=xl.sym('gPlayers'); AL=xl.sym('sActorList')
+G=xl.sym('g_players'); AL=xl.sym('s_actor_list')
 def pp(i,s=0):
     p=xl.r32(i,G+4*s)
     if not p: return None
@@ -55,7 +55,7 @@ for t in range(4):
     dsw(2)
 info('start')
 C0 = {int(x['i']): (x.get('crash') or {}).get('frame') for x in xl.st()}
-LV = xl.sym('gNumLives')
+LV = xl.sym('g_num_lives')
 xl.poke(LV, 20, 0xffffff00); dsw(0.4)
 xl.place(A.talk, 404, 3520, 405, 0x2000); dsw(0.6)
 xl.press(A.talk, 'DOWN', 12); dsw(1.5)

@@ -3,7 +3,7 @@
 The issue's case: two consoles together in a level, P1 takes some red coins and
 coins, P2 takes the other red coins, then P1 takes the red-coin star and leaves
 with it (P2 may end in a tree, where the lab's teleport cannot move it).
-Prints both consoles' counters (gNumCoins / gNumRedCoins / gNumStageStars by
+Prints both consoles' counters (g_num_coins / g_num_red_coins / g_num_stage_stars by
 slot) each second: P2's must keep every red coin and coin."""
 import argparse, json, re, struct, time, urllib.request
 import labx
@@ -18,7 +18,7 @@ labx.set_port(A.port)
 H = 'http://127.0.0.1:%d' % A.port
 sym = {}
 for line in open(A.map, errors='ignore'):
-    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+(gNumCoins|gNumRedCoins|gNumStageStars)\s', line)
+    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+(g_num_coins|g_num_red_coins|g_num_stage_stars)\s', line)
     if m:
         sym[m.group(2)] = int(m.group(1), 16)
 
@@ -34,9 +34,9 @@ def post(p):
 
 
 def counters(i):
-    c = struct.unpack('<4h', get('/api/mem?i=%d&kind=ram&addr=%d&len=8' % (i, sym['gNumCoins']), True))
-    r = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['gNumRedCoins']), True))
-    s = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['gNumStageStars']), True))
+    c = struct.unpack('<4h', get('/api/mem?i=%d&kind=ram&addr=%d&len=8' % (i, sym['g_num_coins']), True))
+    r = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['g_num_red_coins']), True))
+    s = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['g_num_stage_stars']), True))
     return 'coins %s red %s silver %s' % (list(c), list(r), list(s))
 
 

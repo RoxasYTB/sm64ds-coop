@@ -30,7 +30,7 @@ import { coreFor, STAGE_OF_LEVEL, SKY_OF_LEVEL } from './level.js';
 //   still: the bca's frame shown, never played (the closed door: door_open.bca's frame 0)
 //   bonesOf0: every bmd drawn with the first one's bone transforms (a door's plate)
 //   mscale: Render(&mScale) -> r.mscale, r.setScale(mScale / 4096) replaces scale (parts' s still apply)
-// daDoor_c: param1 (already >> 16) -> door + its plate (d_a_door.cpp)
+// daDoor_c: param1 (already >> 16) -> door + its plate (door.cpp)
 const DOOR_VARIANTS = (() => {
   const d = n => `data/normal_obj/door/${n}.bmd`, d0 = d('obj_door0');
   const plate = ['', 'obj_door0_star', 'obj_door0_star1', 'obj_door0_star1', 'obj_door0_star3', 'obj_door0_star3', 'obj_door0_star10',

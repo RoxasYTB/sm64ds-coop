@@ -11,21 +11,21 @@
    to neutral just before its own update. A button still held when the lock
    ends stays out of the record till it is released (no press of its own:
    the A that closed a box does not jump). */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
-#include "private/player_input_record.h"
-#include "private/controller_input.h"
+#include "game/player/player_input_log.h"
+#include "engine/input/controller_state.h"
 extern "C" {
-extern ControllerInput gControllerInputs[];
-extern PadData gPadData[];   /* each slot's buttons, from its record (UpdatePadData) */
-extern u8 gGamePaused;
-extern u8 gMsgBoxOpen;          /* a message box is open (this console's own) */
-extern u8 gLevelClearScreenActive;          /* the level-clear screen (every actor stops here) */
-extern u8 gVsExitScreenActive;
-extern u8 *gRunningKuppaScript;   /* a cutscene script (CheckInput zeroes every controller) */
-extern s16 sDPadAngles[];       /* CheckInput's d-pad angles: [0] with none held */
+extern PadInputState g_controller_inputs[];
+extern PadSample g_pad_data[];   /* each slot's buttons, from its record (update_pad_data) */
+extern u8 g_game_paused;
+extern u8 g_msg_box_open;          /* a message box is open (this console's own) */
+extern u8 g_level_clear_screen_active;          /* the level-clear screen (every actor stops here) */
+extern u8 g_vs_exit_screen_active;
+extern u8 *g_running_kuppa_script;   /* a cutscene script (check_input zeroes every controller) */
+extern s16 s_d_pad_angles[];       /* check_input's d-pad angles: [0] with none held */
 }
-extern s8 gNextSublevel;
+extern s8 g_next_sublevel;
 
 static CoopLsIn sLkRaw[32];       /* each frame's sample as taken, by frame (the menus') */
 static u32 sLkMute;               /* frames (bit f & 31) whose record went out neutral */
@@ -35,8 +35,8 @@ static u8 sLkPly;                 /* this frame: our player's controller to put 
 
 /* bit 0 pause, 1 message box, 2 cutscene script, 3 level-clear screen, 4 level change */
 static u32 Coop_LockWhy(void) {
-    return (gGamePaused ? 1u : 0) | (gMsgBoxOpen ? 2u : 0) | (gRunningKuppaScript ? 4u : 0) |
-           (((gLevelClearScreenActive | gVsExitScreenActive) & 0xff) ? 8u : 0) | (gNextSublevel >= 0 ? 16u : 0);
+    return (g_game_paused ? 1u : 0) | (g_msg_box_open ? 2u : 0) | (g_running_kuppa_script ? 4u : 0) |
+           (((g_level_clear_screen_active | g_vs_exit_screen_active) & 0xff) ? 8u : 0) | (g_next_sublevel >= 0 ? 16u : 0);
 }
 
 /* Coop_NsCapture: `cur`, this frame's sample, goes under frames lo..hi (and
@@ -73,7 +73,7 @@ extern "C" void Coop_LockIn(CoopLsIn *cur, s32 F, s32 lo, s32 hi) {
 /* Coop_NsStep, slot 0's record for frame F in place: a lock still on gets
    the sample back for this console's menus (a message box, the level-clear
    screen and the cutscene read slot 0 from the stage, before the actors). */
-extern "C" void Coop_LockOut(s32 F, PlayerInputRecord *r) {
+extern "C" void Coop_LockOut(s32 F, InputLogRecord *r) {
     const CoopLsIn *raw = &sLkRaw[F & 31];
     sLkPly = 0;
     if (((sLkMute >> (F & 31)) & 1) == 0 || Coop_LockWhy() == 0)
@@ -82,15 +82,15 @@ extern "C" void Coop_LockOut(s32 F, PlayerInputRecord *r) {
     r->touch.x = raw->tx;
     r->touch.y = raw->ty;
     r->touch.touch = raw->touch & 1;
-    /* (a cutscene script: CheckInput already gives the players nothing but
+    /* (a cutscene script: check_input already gives the players nothing but
        the presses and the stick the script itself puts there, kept) */
-    sLkPly = gRunningKuppaScript == 0;
+    sLkPly = g_running_kuppa_script == 0;
 }
 
 /* Coop_NsOwnRun, before our player's update: its controller as the neutral
-   record makes it on the other console (CheckInput with nothing held). */
+   record makes it on the other console (check_input with nothing held). */
 extern "C" void Coop_LockPly(void) {
-    ControllerInput *c = &gControllerInputs[0];
+    PadInputState *c = &g_controller_inputs[0];
     if (!sLkPly)
         return;
     sLkPly = 0;
@@ -99,8 +99,8 @@ extern "C" void Coop_LockPly(void) {
     c->mag = 0;
     c->nx = 0;
     c->ny = 0;
-    c->ang = sDPadAngles[0];
+    c->ang = s_d_pad_angles[0];
     c->touching = 0;
-    gPadData[0].held = 0; /* (CountMashInputs reads the d-pad's presses there) */
-    gPadData[0].pressed = 0;
+    g_pad_data[0].held = 0; /* (count_mash_inputs reads the d-pad's presses there) */
+    g_pad_data[0].pressed = 0;
 }

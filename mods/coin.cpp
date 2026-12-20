@@ -1,0 +1,1036 @@
+//cpp
+/* daCoin_c -- the coin actor: yellow, red (actor 0x121) and blue (0x122).
+ *
+ * One out-of-line destructor is the key function. Under defer_codegen off
+ * it emits D1, D0, then a D2 the cartridge does not keep, and .text follows
+ * source order.
+ */
+// leftovers:
+// - The FL_COIN puzzle manager (actor 0x4f) has no header, so its live-coin
+//   count at +0xd6 stays a raw offset.
+// - get_clsn_pos keeps the free (res, self) spelling: the real member returns
+//   FxVec3 by value. get_wall_result and get_floor_result have no header member.
+//   dBgCh_Lin and dBgPi C1/D1 run on raw char buffers.
+// - spawn_hundred_coin_star stays a free extern "C": give_coins passes a daPly_c,
+//   not a coin.
+// - DiscreteNoLava_veneer keeps a local extern. Its definition drops the r0
+//   it forwards.
+// - Several bodies keep `(int)ptr + off` casts. PMF records
+//   stay on the sinit side, not this TU's .data.
+
+#pragma defer_codegen off
+
+#include "game/game_common.h"
+#include "nitro/fx/fx_types.h"
+#include "game/actors/item/coin.h"
+#include "game/actor/spawn_params.h"
+#include "engine/file/shared_file_ref.h"
+#include "engine/model/model_simple.h"
+#include "game/player/player_actor.h"
+#include "game/actors/item/power_star.h"
+#include "game/actors/item/star_marker.h"
+#include "game/actors/object/brick_block.h"
+extern "C" fx32 Coop_CoinMag(const VecFx32 *camSpace);
+#include "engine/collision/surface_attributes.h"
+#include "engine/model/model_base.h"
+#include "engine/collision/terrain_query_actor.h"
+#include "audio/sound_player.h"
+#include "msl/msl_core.h"
+#include "engine/particle/particle_engine.h"
+#include "engine/particle/particle_effect_ids.h"
+#include "nitro/fx/fx_coprocessor.h"
+#include "engine/math/calc.h"
+#include "game/actors/object/blue_coin_switch.h"
+extern daPly_c *g_players[];
+#include "game/actors/object/lava_puzzle_manager.h"
+#include "engine/math/matrix_stack.h"
+
+namespace Event { s32 get_bit(u32 bit); void set_bit(u32 bit); }
+
+/* m_coin_type. */
+enum {
+    COIN_YELLOW = 0,
+    COIN_RED = 1,
+    COIN_BLUE = 2
+};
+
+/* m_behavior_type picks the per-frame handler. The movement handlers switch a
+ * coin to this state once it has stopped. */
+enum {
+    BEHAVIOR_RESTING = 4
+};
+
+/* CoinFlagBits::floorState. */
+enum {
+    FLOOR_DYNAMIC = 0,   /* the shadow is ray-cast down every frame */
+    FLOOR_FIXED = 1,     /* m_floor_pos_y holds the floor height */
+    FLOOR_NO_SHADOW = 2, /* set for behavior 8; no shadow is drawn */
+    FLOOR_UNPROBED = 7   /* set for behaviors 1 and 7 until the floor is probed */
+};
+
+/* The byte at m_coin_flags (+0x3ae). */
+struct CoinFlagBits {
+    u8 active : 1;             /* Render draws nothing while it is clear */
+    u8 launch_sound_pending : 1; /* Behavior clears it and plays sound 0x30 */
+    u8 bounces : 3;            /* bounces so far; scales the next one */
+    u8 floorState : 3;         /* FLOOR_* */
+};
+
+/* ROM symbols. Mangled spellings live inside extern "C" so the C++ front end
+ * does not mangle them a second time. */
+
+extern "C" int sublevel_to_level(int i);
+
+extern void give_coins(int idx, int amount);
+extern int give_red_coins(int i, int amt);
+extern s8 num_red_coins(void);
+extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v);
+extern int surface_info_test_flag0_x20(int *p);
+
+extern unsigned char g_game_mode;
+
+/* g_game_mode is 1 in VS mode: prepare_vs_mode stores it. Actor ID 0x122 is the
+   blue coin. dActor_c::m_flags bit 0x08 is written by the framework while the
+   actor is off screen. These int-returning predicates are what make the ROM
+   materialize 0/1 before testing it. */
+static inline int IsVsMode(void) {
+    return g_game_mode == 1;
+}
+
+static inline int is_blue_coin(dActor_c *actor) {
+    return actor->actor_id_value == 0x122;
+}
+
+static inline int is_off_screen(dActor_c *actor) {
+    return (actor->m_flags & 8) != 0;
+}
+
+daCoin_c::~daCoin_c()
+{
+}
+
+/* Red coin, first frame: looks for a BLOCK_L actor within 150 units. If there is
+ * one the coin is marked as sitting in it (m_in_brick_block) and the block keeps a
+ * pointer back to the coin. */
+void daCoin_c::link_to_block() {
+    dActor_c *block;
+
+    if (m_block_scanned) return;
+    if (m_coin_type != COIN_RED) return;
+    block = dActor_c::find_with_actor_id(0xf, 0);
+    while (block) {
+        if (vec3_dist(&m_pos, &block->m_pos) < 0x96000) {
+            m_in_brick_block = 1;
+            ((daObjBlockL_c *)block)->m_linked_actor = this;
+            break;
+        }
+        block = dActor_c::find_with_actor_id(0xf, block);
+    }
+    m_block_scanned = 1;
+}
+
+/* If this coin's death-table bit is set, lets its star marker react (see
+ * find_star_marker) and kills the coin. Returns 1 when it did. */
+int daCoin_c::kill_if_collected() {
+    daStarBase_c *marker;
+
+    if (get_bit_in_death_table() == 0) return 0;
+    marker = find_star_marker();
+    if (marker) marker->spawn_red_coin_star_if_necessary();
+    kill_and_track_in_death_table();
+    return 1;
+}
+
+/* Floor probe for a coin whose floorState is FLOOR_UNPROBED. In levels 0x1c and
+ * 0x27 it first looks for an RC_TIKUWA, RC_KAITEN or KM3_KAITENDAI actor (0x7e,
+ * 0x81, 0x9c) just below the coin and takes its top as the floor. Failing that
+ * it casts a ray 500 units down: a hit on a surface owned by an actor sets
+ * FLOOR_DYNAMIC, any other hit records the hit height and sets FLOOR_FIXED. */
+void daCoin_c::find_floor() {
+    extern signed char g_current_sublevel;
+
+    int off_screen;
+    dActor_c* platform;
+
+    off_screen = ((m_flags & 8) != 0);
+    if (off_screen) return;
+
+    if (((CoinFlagBits*)&m_coin_flags)->floorState != FLOOR_UNPROBED) return;
+
+    if (g_current_sublevel == 0x1c || g_current_sublevel == 0x27) {
+        platform = dActor_c::next_after(0);
+        if (platform) {
+            do {
+                u16 type = platform->actor_id_value;
+                if (type == 0x7e || type == 0x81 || type == 0x9c) {
+                    int dy = m_pos.y - platform->m_pos.y;
+                    int radius = platform->m_clip_radius;
+                    int dist = vec3_horz_dist(&m_pos, &platform->m_pos);
+                    if (dist < (radius << 3) && dy <= 0x1f4000 && dy >= 0) {
+                        m_floor_pos_y = platform->m_pos.y + 0x32000;
+                        ((CoinFlagBits *)&m_coin_flags)->floorState = FLOOR_FIXED;
+                        return;
+                    }
+                }
+                platform = dActor_c::next_after(platform);
+            } while (platform);
+        }
+    }
+
+    {
+        dBgCh_Lin ray;
+        dBgPi hit;
+        FxVec3 ray_top, ray_bottom;
+        ray_bottom.x = m_pos.x;
+        ray_bottom.y = m_pos.y;
+        ray_bottom.z = m_pos.z;
+        ray_top.x = ray_bottom.x;
+        ray_top.y = ray_bottom.y;
+        ray_top.z = ray_bottom.z;
+        ray_top.y += 0x14000;
+        ray_bottom.y -= 0x1f4000;
+        ray.set_obj_and_line(ray_top, ray_bottom, this);
+        if (ray.detect_clsn()) {
+            ray.copy_to(hit);
+            if (hit.get_clsn_id() != (u32)-1 && dActor_c::find_with_id(hit.get_clsn_id()) != 0) {
+                ((CoinFlagBits *)&m_coin_flags)->floorState = FLOOR_DYNAMIC;
+            } else {
+                FxVec3 pos = ray.get_clsn_pos();
+                m_floor_pos_y = pos.y;
+                ((CoinFlagBits *)&m_coin_flags)->floorState = FLOOR_FIXED;
+            }
+        }
+    }
+}
+
+/* Yoshi-mouth check: returns 1 if any of the m_flags bits 0x20000, 0x40000 or
+ * 0x80000 is set. Otherwise it zeroes m_eating_player, clears those bits (already
+ * clear on this path) and returns 0. */
+int daCoin_c::check_in_yoshi_mouth() {
+    unsigned int flag_bits;
+    unsigned int in_mouth;
+    unsigned int zero;
+    u32 *flags_ptr;
+    unsigned int flags_now;
+
+    flag_bits = m_flags;
+    if ((flag_bits & 0xe0000) != 0) {
+        in_mouth = 1;
+    } else {
+        in_mouth = 0;
+    }
+    if (in_mouth != 0) {
+        return 1;
+    }
+    zero = 0;
+    m_eating_player = (daPly_c *)zero;
+    flags_ptr = &m_flags;
+    flags_now = *flags_ptr;
+    flags_now &= ~0xe0000u;
+    *flags_ptr = flags_now;
+    return zero;
+}
+
+/* Finds the STARBASE actor (0xb4, a daStarBase_c) whose star id equals this
+ * coin's m_spawn_filter and whose state is 0. Null if there is none. */
+daStarBase_c *daCoin_c::find_star_marker() {
+    daStarBase_c *marker = 0;
+    while (1) {
+        marker = (daStarBase_c *)dActor_c::find_with_actor_id(0xb4, marker);
+        if (!marker) break;
+        if (m_spawn_filter == marker->mStarID)
+            if (marker->m_state == 0)
+                return marker;
+    }
+    return 0;
+}
+
+/* Bounce off a wall: turns the heading (m_prev_angle.y) around the wall normal. */
+void daCoin_c::bounce_off_wall() {
+    if (m_with_mesh_clsn.is_on_wall() == 0) return;
+    FxVec3 normal;
+    dBgPi *wall = m_with_mesh_clsn.get_wall_result();
+    wall->surface.copy_normal_to(normal);
+    m_prev_angle.y = reflect_angle(normal.x, normal.z, m_prev_angle.y);
+}
+
+/* Shared per-frame tail of the movement handlers. Counts down the no-collision
+ * timer and the disappear timer (the coin is killed when the latter reaches 1),
+ * moves the coin, and runs the mesh collision -- the continuous variant when
+ * the speed vector (m_speed) is longer than the collision
+ * radius. Landing on a floor with surface flag 0x20 while falling makes a big
+ * splash and leaves the coin sinking slowly (gravity -0x800, terminal velocity
+ * -0x5000). */
+void daCoin_c::StepProc() {
+    dec_if_above0_byte(&m_no_clsn_timer);
+    if (dec_if_above0_short(&m_disappear_timer) == 1) {
+        kill_and_track_in_death_table();
+        return;
+    }
+    update_pos(&md_cc_c);
+    if (VEC_Mag(&m_speed) > m_with_mesh_clsn.m_radius)
+        d_bg_ch_actr_update_continuous_veneer(&m_with_mesh_clsn);
+    else
+        d_bg_ch_actr_update_discrete_no_lava_veneer(&m_with_mesh_clsn);
+    if (!m_with_mesh_clsn.is_on_ground()) return;
+    if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0)
+        return;
+    if (m_speed.y > 0)
+        return;
+    play_bank3_sound_at_position(0xe2, &m_cam_space_pos);
+    ParticleFx::EffectSystem::new_big_splash(m_pos.x, m_pos.y, m_pos.z);
+    m_horz_speed = 0;
+    m_vert_accel = -0x800;
+    m_terminal_velocity = -0x5000;
+    m_with_mesh_clsn.stop_detecting_water();
+}
+
+/* Refreshes the model matrices (rotation from m_angle.y, translation as position
+ * >> 3) and the shadow, once per frame. The shadow is skipped while the
+ * 0x40000 yoshi-mouth state bit is set, for an inactive coin, and for a red
+ * coin sitting in a block.
+ * FLOOR_DYNAMIC drops it 500 units with a fixed radius; FLOOR_FIXED sizes it
+ * from the distance down to m_floor_pos_y. */
+void daCoin_c::update_model_matrix() {
+    int in_yoshi_mouth;
+    int floorState;
+
+    matrix4_x3_from_rotation_y(&m_common_model1.mat4x3, m_angle.y);
+    m_common_model1.mat4x3.t.x = m_pos.x >> 3;
+    m_common_model1.mat4x3.t.y = m_pos.y >> 3;
+    m_common_model1.mat4x3.t.z = m_pos.z >> 3;
+    m_common_model2.mat4x3 = m_common_model1.mat4x3;
+    m_shadow_mat = g_identity_matrix4x3;
+    m_shadow_mat.t.x = m_pos.x >> 3;
+    m_shadow_mat.t.y = m_pos.y >> 3;
+    m_shadow_mat.t.z = m_pos.z >> 3;
+
+    in_yoshi_mouth = m_flags & 0x40000;
+    in_yoshi_mouth = in_yoshi_mouth != 0;
+    if (in_yoshi_mouth) return;
+
+    if (((CoinFlagBits*)&m_coin_flags)->active == 0) return;
+
+    if (m_coin_type == COIN_RED) {
+        if (m_in_brick_block != 0) return;
+    }
+
+    floorState = ((CoinFlagBits*)&m_coin_flags)->floorState;
+    if (floorState == FLOOR_DYNAMIC) {
+        drop_shadow_rad_height(m_shadow_model, m_shadow_mat, 0x50000, 0x1f4000, 0xf);
+        m_clip_radius = 0x3e800;
+        return;
+    }
+    if (floorState != FLOOR_FIXED) return;
+
+    {
+        int depth = m_pos.y - m_floor_pos_y;
+        m_clip_radius = (depth + 0x50000) >> 3;
+        drop_shadow_rad_height(m_shadow_model, m_shadow_mat, 0x50000, depth + 0x28000, 0xf);
+    }
+}
+
+/* Blue coin picked up: 5 coins and 0x500 health for the player. */
+void daCoin_c::collect_blue_coin(daPly_c *player) {
+    m_disappear_timer = 0;
+    kill_and_track_in_death_table();
+    play_bank3_sound_at_position(0x1c, &m_cam_space_pos);
+    give_coins(player->m_player_no, 5);
+    player->heal(0x500);
+}
+
+/* Red coin picked up: plays bank-3 sound 0x11 (0x12 for a swimming player),
+ * gives 2 coins and 0x200 health. For a coin with a spawn filter of 1..7 it
+ * also counts the red coin, puts up the running total as a score popup and plays
+ * sound 0x2f + total. When the eighth is collected it spawns a STAR (0xb2) 120
+ * units above the coin's STARBASE and hands that marker over to the star. */
+void daCoin_c::collect_red_coin(daPly_c *player) {
+    FxVec3 pos;
+    FxVec3 star_pos;
+    FxVec3 popup_pos;
+    daStarBase_c *marker;
+    daStar_c *star;
+    FxVec3 *marker_pos;
+    u8 filter;
+
+    m_disappear_timer = 0;
+    kill_and_track_in_death_table();
+    if (player->m_is_underwater != 0)
+        Audio::play_bank3(0x12, m_cam_space_pos);
+    else
+        Audio::play_bank3(0x11, m_cam_space_pos);
+
+    filter = m_spawn_filter;
+    if (filter != 0 && filter <= 7) {
+        give_red_coins(player->m_player_no, 1);
+        pos = m_pos;
+        pos.y += 0x64000;
+        popup_pos = pos;
+        spawn_number(popup_pos, num_red_coins(), 0, 0, 0);
+        sound_play_bank2_2_d(num_red_coins() + 0x2f);
+    }
+
+    give_coins(player->m_player_no, 2);
+    player->heal(0x200);
+    if (num_red_coins() != 8) return;
+    marker = find_star_marker();
+    if (marker == 0) return;
+    marker_pos = &marker->m_pos;
+    star_pos = *marker_pos;
+    star_pos.y += 0x78000;
+    star = (daStar_c *)dActor_c::spawn(
+        0xb2, m_spawn_filter | 0x40, star_pos, 0, marker->m_area_id, -1);
+    if (star == 0) return;
+    if (m_area_id != star->m_area_id)
+        star->m_area_id = -1;
+    star->add_star_marker();
+    star->m_star_flags |= daStar_c::FLAG_COIN_REWARD;
+    star->m_marker_id = marker->unique_id;
+    marker->m_bits.spawned = 1;
+}
+
+/* Yellow coin picked up: same sound choice as the red coin, 1 coin and 0x100
+ * health. */
+void daCoin_c::collect_yellow_coin(daPly_c *player) {
+    m_disappear_timer = 0;
+    kill_and_track_in_death_table();
+    if (player->m_is_underwater)
+        Audio::play_bank3(0x12, m_cam_space_pos);
+    else
+        Audio::play_bank3(0x11, m_cam_space_pos);
+    give_coins(player->m_player_no, 1);
+    player->heal(0x100);
+}
+
+/* Hundred-coin star. Takes the daPly_c (give_coins calls it with the player
+ * number's entry already counted): unless event bit 0x1f is set, the level is
+ * below 0xf and the player's coin total has reached 100, spawns a STAR (0xb2,
+ * param 0x20) 300 units above the player, sets the event bit and gives the
+ * star a marker. */
+void spawn_hundred_coin_star(char *raw) {
+    extern signed char g_current_sublevel;
+    extern short num_coins(void);
+
+    daPly_c *player = (daPly_c *)raw;
+    daStar_c* star;
+    struct FxVec3 spawn_pos;
+    struct FxVec3* player_pos;
+    int y;
+    if (Event::get_bit(0x1f)) return;
+    if (sublevel_to_level(g_current_sublevel) >= 0xf)
+        return;
+    if (player == 0) return;
+    if (num_coins() < 100)
+        return; /* sm64ds-coop: the coins of all players together */
+    player_pos = &player->m_pos;
+    spawn_pos.x = player_pos->x;
+    y = player_pos->y;
+    spawn_pos.y = y;
+    spawn_pos.z = player_pos->z;
+    spawn_pos.y = y + 0x12c000;
+    star = (daStar_c*)dActor_c::spawn(0xb2, 0x20, spawn_pos, 0, player->m_area_id, -1);
+    if (star == 0) return;
+    Event::set_bit(0x1f);
+    star->add_star_marker();
+}
+
+/* Collection by the player: if the coin was hit by a player (hit_flags 0x400000)
+ * it stops its disappear timer and hands out the reward for its coin type
+ * (blue: collect_blue_coin, red: collect_red_coin, else
+ * collect_yellow_coin). Returns 1 when it did. */
+int daCoin_c::check_player_hit() {
+    /* sm64ds-coop: any player (both run on every console, in lockstep) */
+    unsigned int player_id = md_cc_c.other_owner;
+    if (player_id != 0) {
+        daPly_c *player = (daPly_c *)dActor_c::find_with_id(player_id);
+        if (player != 0) {
+            if (md_cc_c.hit_flags & 0x400000) {
+                m_disappear_timer = 0;
+                if (m_coin_type == COIN_RED)
+                    collect_red_coin(player);
+                else if (m_coin_type == COIN_BLUE)
+                    collect_blue_coin(player);
+                else
+                    collect_yellow_coin(player);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* Follows m_follow_target: copies its position (raised by 0xc8000), and marks
+ * the coin for destruction once the disappear timer, counted up here, passes
+ * 0x40. */
+void daCoin_c::state_follow_target() {
+    m_disappear_timer += 1;
+    {
+        int *target_pos = &m_follow_target->m_pos.x;
+        m_pos.x = target_pos[0];
+        m_pos.y = target_pos[1];
+        m_pos.z = target_pos[2];
+    }
+    m_pos.y += 0xc8000;
+    if (m_disappear_timer < 65)
+        return;
+    mark_for_destruction();
+    m_disappear_timer = 0;
+}
+
+/* Handler that launches the coin when the player comes near: with no bounces
+ * yet, and the closest player within 1200 units (600 in level 0xb), it takes
+ * the player's horizontal speed (clamped to 20..40 units, doubled in level
+ * 0xb) as its own, gets an upward speed of 20 units, counts one bounce, enables
+ * limited movement and sets the disappear timer to 0x1c2. On any landing on a
+ * floor without surface flag 0x20 it plays sound 0x52 and hops (0x19000). */
+void daCoin_c::state_launch_near_player() {
+    extern signed char g_current_sublevel;
+
+    daPly_c *player;
+    int range;
+    int speed;
+
+    if (((CoinFlagBits *)&m_coin_flags)->bounces == 0) {
+        player = closest_player();
+        if (player == 0) return;
+        range = (g_current_sublevel == 0xb) ? 0x258000 : 0x4b0000;
+        if (vec3_dist(&m_pos, &player->m_pos) > range)
+            return;
+        speed = player->m_horz_speed;
+        if (speed < 0x14000) speed = 0x14000;
+        else if (speed > 0x28000) speed = 0x28000;
+        if (g_current_sublevel == 0xb)
+            speed <<= 1;
+        m_horz_speed = speed;
+        m_speed.y = 0x14000;
+        ((CoinFlagBits *)&m_coin_flags)->bounces++;
+        m_with_mesh_clsn.set_lim_mov_flag();
+        m_disappear_timer = 450;
+    }
+    if (m_with_mesh_clsn.just_hit_ground()) {
+        if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0) {
+            Audio::play_bank3(0x52, m_cam_space_pos);
+            m_speed.y = 0x19000;
+        }
+    }
+    StepProc();
+    bounce_off_wall();
+}
+
+/* Movement handler: runs the shared tail and wall bounce, and on a landing on a
+ * floor without surface flag 0x20 plays sound 0x52 and hops. A coin with no
+ * horizontal speed is given 0x13000 and a disappear timer of 0x12c; the hop
+ * then heads back toward the closest player if one is within 1200 units, else
+ * toward the farthest one. */
+void daCoin_c::state_slide_away_from_mario() {
+    StepProc();
+    bounce_off_wall();
+    if (!m_with_mesh_clsn.just_hit_ground()) return;
+    if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) != 0)
+        return;
+    Audio::play_bank3(0x52, m_cam_space_pos);
+    if (m_horz_speed == 0) {
+        m_horz_speed = 0x13000;
+        m_disappear_timer = 300;
+    } else {
+        if (m_horz_speed > 0x13000) m_horz_speed = 0x13000;
+    }
+    m_speed.y = 0x23000;
+    if (dist_to_c_player() < 0x4b0000) {
+        m_prev_angle.y = horz_angle_to_c_player() + 0x8000;
+    } else {
+        m_prev_angle.y = horz_angle_to_f_player();
+    }
+}
+
+/* Tumbling handler for the coins that bounce and slide: bounces off an FL_COIN
+ * (0x4f) puzzle manager found through m_puzzle_manager_id once the coin has fallen
+ * to its height, and otherwise off the floor. Each bounce bumps the bounce
+ * count and scales the vertical speed by an fx32 factor that shrinks with it
+ * (2/3, 1/3, then 0x555/0x1000) and halves the horizontal speed. On a sloped
+ * floor it accelerates along the surface normal by s_slope_accel_by_floor_class for the
+ * floor's class, caps the speed at 0x1c000 and steers toward the slope. The
+ * coin settles (BEHAVIOR_RESTING) once its vertical speed is spent. */
+void daCoin_c::state_bounce() {
+    extern const int s_slope_accel_by_floor_class[];
+
+    FxVec3 normal;
+    dBgPi *floor;
+    int floorClass;
+    int is_fl_coin;
+    int bounces;
+    int damping;
+    CoinFlagBits *bits;
+    dActor_c *fl_coin;
+
+    StepProc();
+    bounce_off_wall();
+    fl_coin = dActor_c::find_with_id(m_puzzle_manager_id);
+    if (fl_coin != 0) {
+        is_fl_coin = fl_coin->actor_id_value;
+        is_fl_coin = is_fl_coin == 0x4f;
+        if (is_fl_coin != 0) {
+            if (m_pos.y <= fl_coin->m_pos.y) {
+                m_pos.y = fl_coin->m_pos.y;
+                Audio::play_bank3(0x52, m_cam_space_pos);
+                bits = (CoinFlagBits *)&m_coin_flags;
+                bits->bounces++;
+                bounces = ((CoinFlagBits *)&m_coin_flags)->bounces;
+                if (bounces < 3u)
+                    damping = ((3 - bounces) << 12) / 3;
+                else
+                    damping = 0x555;
+                m_speed.y = -m_speed.y * damping / 0x1000;
+                m_horz_speed >>= 1;
+                if (m_speed.y >= -m_vert_accel)
+                    return;
+                m_speed.y = 0;
+                m_horz_speed = 0;
+                m_vert_accel = 0;
+                m_behavior_type = BEHAVIOR_RESTING;
+                return;
+            }
+        }
+    }
+
+    if (m_with_mesh_clsn.is_on_ground() == 0)
+        return;
+
+    floor = m_with_mesh_clsn.get_floor_result();
+    floorClass = floor->surface.clps.get_floor_class();
+    floor->surface.copy_normal_to(normal);
+
+    if (m_with_mesh_clsn.just_hit_ground() != 0) {
+        if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) == 0) {
+            if (m_disappear_timer > 0xf000)
+                m_disappear_timer = 15;
+            Audio::play_bank3(0x52, m_cam_space_pos);
+            bits = (CoinFlagBits *)&m_coin_flags;
+            bits->bounces++;
+            bounces = ((CoinFlagBits *)&m_coin_flags)->bounces;
+            if (bounces < 3u)
+                damping = ((3 - bounces) << 12) / 3;
+            else
+                damping = 0x555;
+            m_speed.y = -m_speed.y * damping / 0x1000;
+            m_horz_speed >>= 1;
+        }
+    }
+
+    if (normal.x != 0 || normal.z != 0) {
+        int slide = s_slope_accel_by_floor_class[floorClass];
+        m_speed.x += normal.x * slide;
+        m_speed.z += normal.z * slide;
+        m_horz_speed = vec3_horz_len(&m_speed);
+        if (m_horz_speed > 0x1c000) {
+            m_horz_speed = 0x1c000;
+            update_pos_with_horz_speed_and_ang();
+        }
+        m_prev_angle.y = CoreLib::atan2(m_speed.x, m_speed.z);
+    }
+
+    if (m_with_mesh_clsn.just_hit_ground() != 0)
+        return;
+    if (surface_info_test_flag0_x20((int *)&m_with_mesh_clsn.get_floor_result()->surface) != 0)
+        return;
+
+    if (normal.y != 0) {
+        int dot_x = FX_MUL(normal.x, m_speed.x);
+        int dot_z = FX_MUL(normal.z, m_speed.z);
+        m_speed.y = -(FX_Div(dot_x + dot_z, normal.y) + 0x8000);
+    }
+
+    if ((unsigned)(floorClass - 1) <= 1) {
+        m_horz_speed = 0;
+    } else {
+        m_horz_speed = m_horz_speed * 0xc00 / 0x1000;
+    }
+
+    if (m_horz_speed >= 0x1000)
+        return;
+    m_speed.y = 0;
+    m_horz_speed = 0;
+    m_vert_accel = 0;
+    m_behavior_type = BEHAVIOR_RESTING;
+}
+
+/* Timer-only handler: counts down the disappear and no-collision timers and
+ * kills the coin when the disappear timer reaches 1. */
+void daCoin_c::state_rest() {
+    dec_if_above0_short(&m_disappear_timer);
+    dec_if_above0_byte(&m_no_clsn_timer);
+    if (m_disappear_timer == 1)
+        kill_and_track_in_death_table();
+}
+
+/* Waiting handler for a coin that starts inactive (the blue coins whose spawn
+ * filter is under 8). Once event bit m_spawn_filter is set it becomes active,
+ * re-enables its collider, rests, and takes its disappear timer from the
+ * BC_SWITCH actor (0xa) if there is one, else 0xfa. */
+void daCoin_c::run_idle() {
+    dActor_c *found;
+
+    link_to_block();
+    if (((CoinFlagBits *)&m_coin_flags)->active) return;
+    if (Event::get_bit(m_spawn_filter) == 0) return;
+    ((CoinFlagBits *)&m_coin_flags)->active = 1;
+    m_behavior_type = BEHAVIOR_RESTING;
+    md_cc_c.flags &= ~1;
+    found = dActor_c::find_with_actor_id(0xa, 0);
+    if (found) {
+        m_disappear_timer = ((daObjBC_Switch_c *)found)->m_coin_timer_seed;
+    } else {
+        m_disappear_timer = 250;
+    }
+}
+
+/* Movement handler that stops the coin dead on contact: shared tail, zero
+ * horizontal speed on a wall, and on the ground zero vertical speed and
+ * gravity, then BEHAVIOR_RESTING. */
+void daCoin_c::state_drop() {
+    StepProc();
+    if (m_with_mesh_clsn.is_on_wall()) m_horz_speed = 0;
+    if (m_with_mesh_clsn.is_on_ground()) {
+        m_speed.y = 0;
+        m_vert_accel = 0;
+        m_behavior_type = BEHAVIOR_RESTING;
+    }
+}
+
+static inline int is_actor_id(dActor_c *actor, int id) {
+    return actor->actor_id_value == id;
+}
+
+s32 daCoin_c::cleanup_resources()
+{
+    /* Vtable slot 3. Releases the files this coin's own type loaded, gives up its
+     * star-tracking slot, decrements the live-coin count on the FL_COIN puzzle
+     * manager that spawned it and, unless it is disappearing on a timer, puts up
+     * the collection sparkle a little above itself. */
+    extern ModelFileRef g_number_model_file;
+    extern SharedFileRef *const s_coin_poly32_model_files[];
+    extern SharedFileRef *const s_coin_poly4_model_files[];
+
+    dActor_c *manager;
+    if (is_actor_id(this, 0x121))
+        g_number_model_file.release();
+    if (m_coin_type == COIN_BLUE) {
+        s_coin_poly32_model_files[m_coin_type]->release();
+        s_coin_poly4_model_files[m_coin_type]->release();
+    }
+    untrack_star(m_track_star_id);
+    manager = dActor_c::find_with_id(m_puzzle_manager_id);
+    if (manager != 0) {
+        if (is_actor_id(manager, 0x4f)) {
+            if (((daObjFl_Coin_c *)manager)->m_live_coin_count != 0) {
+                ((daObjFl_Coin_c *)manager)->m_live_coin_count--;
+            }
+        }
+    }
+    if (m_disappear_timer != 0) return 1;
+    ParticleFx::EffectSystem::new_simple(PTCL_ITEM_VANISH, m_pos.x, m_pos.y + 0x28000, m_pos.z);
+    return 1;
+}
+
+int daCoin_c::render()
+{
+    int flags;
+    int in_yoshi_mouth;
+
+    if (!((CoinFlagBits *)&m_coin_flags)->active) return 1;
+    flags = m_flags;
+    in_yoshi_mouth = (flags & 0x40000) != 0;
+    if (in_yoshi_mouth) return 1;
+    {
+        /* blinks while the disappear timer is below 0x2d */
+        unsigned short timer = m_disappear_timer;
+        if (timer < 45 && (timer & 1))
+            return 1;
+    }
+    if (!(flags & 0x10))
+        m_common_model1.render(0);
+    else
+        m_common_model2.render(0);
+    return 1;
+}
+
+/* Plays the launch sound once, un-binds a blue coin from its area when it
+ * appears, handles collection and Yoshi's mouth, then runs the handler
+ * selected by m_behavior_type and refreshes the collider.
+ * sm64ds-coop: the body is Coop_CoinBehavior (mods/extra/coop_actors.cpp):
+ * the idle placed coin on a short path, the same results; the rest there as
+ * it was here (the off-screen collider from the players, Coop_CoinMag). */
+extern "C" s32 Coop_CoinBehavior(daCoin_c *c);
+asm int daCoin_c::behavior()
+{
+    b Coop_CoinBehavior
+}
+
+extern void set_star_marker(int i, dActor_c *actor, int v2);
+
+s32 daCoin_c::init_resources()
+{
+    /* Vtable slot 0. m_behavior_type is the low nibble of param1 (9..15 become 1)
+     * and selects the physics (launch speed, gravity, terminal velocity), the
+     * floor state and the flag bits in m_coin_flags. The actor ID picks the coin
+     * type (0x121 red, 0x122 blue, else yellow), which decides the models
+     * loaded and whether a red coin claims a star-tracking slot. The rest builds
+     * the two models, the shadow cylinder, the actor collider and the mesh
+     * collider, then sets the disappear and no-collision timers.
+     *
+     * Launders kept: the three `m_coin_flags = (m_coin_flags & ~m) | v` stores
+     * go through `*(u8 *)((int)&m_coin_flags)`. Spelled as the plain member,
+     * each one changes the code (measured per site); the plain `&=`/`|=`
+     * sites take the member as is. */
+
+    extern s8 g_current_sublevel;
+    extern u8 g_current_star_id;
+    extern dActor_c *g_star_markers[12];
+    extern u8 g_game_mode;
+    extern SharedFileRef *const s_coin_poly32_model_files[];
+    extern SharedFileRef *const s_coin_poly4_model_files[];
+    extern ModelFileRef g_number_model_file;
+
+    s32 cc_radius;
+    s32 cc_height;
+    s32 m_behavior_slot;
+    s8 slot;
+    s32 type;
+
+    m_coin_flags = 0;
+    cc_radius = 0x64000;
+    m_behavior_slot = param1 & 0xf;
+    m_behavior_type = m_behavior_slot;
+    cc_height = 0x40000;
+    m_behavior_slot = m_behavior_type;
+    if (m_behavior_slot >= 9) {
+        m_behavior_slot = 1;
+        m_behavior_type = m_behavior_slot;
+    }
+    m_behavior_slot = m_behavior_type;
+    if (m_behavior_slot == 8) {
+        m_speed.y = 0x14000;
+        m_vert_accel = -0x4000;
+        m_terminal_velocity = -0x37000;
+        *(u8 *)((int)&m_coin_flags) = (*(u8 *)((int)&m_coin_flags) & ~0xe0) | (FLOOR_NO_SHADOW << 5);
+    } else if (m_behavior_slot != 1 && m_behavior_slot != 7) {
+        if (m_behavior_slot != 5) {
+            m_speed.y = 0x24000;
+            m_coin_flags |= 2;
+        } else {
+            u32 flags = param1;
+            if (flags & 8) {
+                m_prev_angle.y = (s16)(((flags & 0x70) << 8) + 0x8000);
+            } else {
+                m_prev_angle.y = (s16)((flags & 0x70) << 8);
+            }
+        }
+        m_vert_accel = -0x4000;
+        m_terminal_velocity = -0x37000;
+        m_coin_flags &= ~0xe0;
+    } else {
+        *(u8 *)((int)&m_coin_flags) = (*(u8 *)((int)&m_coin_flags) & ~0xe0) | (FLOOR_UNPROBED << 5);
+        m_floor_pos_y = m_pos.y - 0x1f4000;
+        if (m_behavior_type == 7) {
+            cc_radius = 0x32000;
+            cc_height = 0x28000;
+        }
+    }
+
+    m_shadow_mat = g_identity_matrix4x3;
+
+    m_track_star_id = -1;
+    m_spawn_filter = 0xff;
+
+    {
+        u16 id;
+        int is_red;
+        id = actor_id_value;
+        is_red = id;
+        is_red = (is_red == 0x121);
+        if (is_red) {
+            m_spawn_filter = ((param1 >> 4) & 7);
+            dExtSimpleModel_c::load_file(g_number_model_file);
+            m_coin_type = COIN_RED;
+            if (sublevel_to_level(g_current_sublevel) == 0x13 || m_spawn_filter == g_current_star_id) {
+                if (get_bit_in_death_table() == 0) {
+                    for (slot = 0; slot < 12; slot = (slot + 1)) {
+                        if (g_star_markers[slot] == 0) {
+                            set_star_marker(slot, this, 4);
+                            m_track_star_id = slot;
+                            break;
+                        }
+                    }
+                }
+            }
+        } else {
+            int is_blue;
+            is_blue = id;
+            is_blue = (is_blue == 0x122);
+            if (is_blue) {
+                m_spawn_filter = ((param1 >> 4) & 7);
+                m_coin_type = COIN_BLUE;
+            } else {
+                m_coin_type = COIN_YELLOW;
+            }
+        }
+    }
+
+    type = m_coin_type;
+    if (type < COIN_BLUE) {
+        if (m_common_model1.set_file((BMDFile *)s_coin_poly32_model_files[type]->file_ptr, 1, 1) == 0) {
+            return 0;
+        }
+        if (m_common_model2.set_file((BMDFile *)s_coin_poly4_model_files[m_coin_type]->file_ptr, 1, 1) ==
+            0) {
+            return 0;
+        }
+    } else {
+        dExtSimpleModel_c::load_file(*s_coin_poly32_model_files[type]);
+        dExtSimpleModel_c::load_file(*s_coin_poly4_model_files[m_coin_type]);
+        if (m_common_model1.set_file((BMDFile *)s_coin_poly32_model_files[m_coin_type]->file_ptr, 1, 1) ==
+            0) {
+            return 0;
+        }
+        if (m_common_model2.set_file((BMDFile *)s_coin_poly4_model_files[m_coin_type]->file_ptr, 1, 1) ==
+            0) {
+            return 0;
+        }
+    }
+
+    if (m_shadow_model.init_cylinder() == 0) {
+        return 0;
+    }
+
+    md_cc_c.init(this, cc_radius, cc_height, 0x100002, 0x8000);
+    m_with_mesh_clsn.init(this, 0x3c000, 0x3c000, 0, 0);
+    m_with_mesh_clsn.set_lim_mov_flag();
+    m_with_mesh_clsn.start_detecting_water();
+
+    m_behavior_slot = m_behavior_type;
+    if (m_behavior_slot == 8) {
+        m_disappear_timer = 45;
+        md_cc_c.flags |= 1;
+    } else if (m_behavior_slot == 6 && !IsVsMode()) {
+        m_disappear_timer = 0xffffu;
+        md_cc_c.flags |= 1;
+    } else {
+        m_disappear_timer = 210;
+    }
+
+    *(u8 *)((int)&m_coin_flags) = (*(u8 *)((int)&m_coin_flags) & ~1) | 1;
+
+    m_behavior_slot = m_behavior_type;
+    if (m_behavior_slot != 1 && m_behavior_slot != 7) {
+        if (m_behavior_slot == 5) {
+            m_no_clsn_timer = 0;
+        } else {
+            m_no_clsn_timer = 15;
+        }
+    } else {
+        m_no_clsn_timer = 0;
+        if (m_coin_type == COIN_BLUE && (u32)m_spawn_filter < 8) {
+            m_coin_flags &= ~1;
+            md_cc_c.flags |= 1;
+        }
+    }
+
+    m_coin_flags &= ~0x1c;
+    m_puzzle_manager_id = 0;
+    return 1;
+}
+
+void daCoin_c::on_turn_into_egg(daPly_c &player) {
+    /* Vtable slot 19. Each path hands the payout to a helper. */
+    int coin_type = m_coin_type;
+
+    if (coin_type == COIN_RED) {
+        m_pos.y += 0x50000;
+        collect_red_coin(&player);
+    } else if (coin_type == COIN_BLUE) {
+        collect_blue_coin(&player);
+    } else {
+        collect_yellow_coin(&player);
+    }
+}
+
+s32 daCoin_c::on_yoshi_try_eat()
+{
+    return 4;
+}
+
+/* Blue, red and yellow coin factories, in ROM order. */
+daCoin_c *da_coin_c_class_init_blue_coin() {
+    return new daCoin_c();
+}
+
+daCoin_c *da_coin_c_class_init_red_coin() {
+    return new daCoin_c();
+}
+
+daCoin_c *da_coin_c_class_init_coin() {
+    return new daCoin_c();
+}
+
+/* The three coin actor profiles. */
+extern "C" SpawnInfo<daCoin_c> g_profile_coin = {
+    da_coin_c_class_init_coin,
+    0x0120,
+    0x009a,
+    0x20000002,
+    0x00028000,
+    0x00028000,
+    0x01000000,
+    0x00bb8000,
+};
+
+extern "C" SpawnInfo<daCoin_c> g_profile_red_coin = {
+    da_coin_c_class_init_red_coin,
+    0x0121,
+    0x009b,
+    0x08000002,
+    0x00028000,
+    0x00028000,
+    0x01800000,
+    0x00bb8000,
+};
+
+extern "C" SpawnInfo<daCoin_c> g_profile_blue_coin = {
+    da_coin_c_class_init_blue_coin,
+    0x0122,
+    0x009c,
+    0x00000002,
+    0x00028000,
+    0x00028000,
+    0x01000000,
+    0x00bb8000,
+};
+
+/* Per-behavior handler table (indexed by m_behavior_type). */
+typedef void (daCoin_c::*coin_handler)();
+
+coin_handler s_coin_states[9] = {
+    &daCoin_c::state_drop,        &daCoin_c::run_idle,
+    &daCoin_c::state_bounce,      &daCoin_c::state_slide_away_from_mario,
+    &daCoin_c::state_rest,        &daCoin_c::state_launch_near_player,
+    &daCoin_c::state_bounce,      &daCoin_c::run_idle,
+    &daCoin_c::state_follow_target};
+
+/* Initialized data this file is the only complete referrer for. */
+extern ModelFileRef g_coin_yellow_poly4_model_file;
+extern ModelFileRef g_coin_red_poly4_model_file;
+extern ModelFileRef g_coin_blue_poly4_model_file;
+extern ModelFileRef g_coin_yellow_poly32_model_file;
+extern ModelFileRef g_coin_red_poly32_model_file;
+extern ModelFileRef g_coin_blue_poly32_model_file;
+extern SharedFileRef *const s_coin_poly4_model_files[3] = {
+    &g_coin_yellow_poly4_model_file,
+    &g_coin_red_poly4_model_file,
+    &g_coin_blue_poly4_model_file,
+};
+extern SharedFileRef *const s_coin_poly32_model_files[3] = {
+    &g_coin_yellow_poly32_model_file,
+    &g_coin_red_poly32_model_file,
+    &g_coin_blue_poly32_model_file,
+};
+extern const int s_slope_accel_by_floor_class[6] = {5, 0, 0, 10, 15, 20};

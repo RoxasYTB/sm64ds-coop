@@ -115,7 +115,7 @@ struct LabInst {
     double fps = 0, frameMs = 0, waitMs = 0;
     // lab mailbox
     u32 lab = 0;
-    u32 arcTab = 0; // the game's archive table (FileLoader gArchiveTable: 13 x 20 bytes)
+    u32 arcTab = 0; // the game's archive table (FileLoader g_archive_table: 13 x 20 bytes)
     // commands run between frames
     std::mutex cmdLock;
     std::vector<std::function<void(LabInst &)>> cmds;
@@ -148,7 +148,7 @@ struct LabInst {
     std::deque<Sched> sched;   // a replay's, by frame
     // "DS réelle": what a real DS would show, in emulated time only (see HwFrame)
     std::mutex hwMx;
-    HwAcc hw[66]; // by level (gCurrentSublevel 0-63, session frames only), [64] all, [65] all session frames
+    HwAcc hw[66]; // by level (g_current_sublevel 0-63, session frames only), [64] all, [65] all session frames
     u64 hwTs = 0, hwIdle = 0, hwFBusy = 0;
     u32 hwTick = 0, hwVbl = 0, hwHoldN = 0, hwHoldMs = 0;
     s32 hwF = -1; // the session frame the last game frame ended on
@@ -304,7 +304,7 @@ struct LabBox {
     u8 hold, ver;
     u16 pad;
     LabAnm anim[4];
-    u32 actList; // &sActorList: {first, last}, nodes at actor+0x50 {prev, next, owner}
+    u32 actList; // &s_actor_list: {first, last}, nodes at actor+0x50 {prev, next, owner}
     u32 tabA, tabB; // SharedFilePtr *[196], [540]: u16 fileID at +0
     u32 heapMax, heapLeft; // the root heap (every 16 ticks)
 };
@@ -395,10 +395,10 @@ static void LabAnim(LabInst &in, const LabBox &b, int s, int &fid, double &fr, i
         nfr = (int)(R32(in, m.body + 0x54) & 0x3fffffff);
     }
 }
-// the level's actors, walking sActorList (players 0xbf left out)
+// the level's actors, walking s_actor_list (players 0xbf left out)
 static void SymLoadOnce();
-static u32 gPartCtl; // gParticleControl (the xMAP's): the scene's dPa_c
-static u32 gViewMtxA; // gViewMtx (the xMAP's): the live view matrix (Matrix4x3, fx32, world >> 3)
+static u32 gPartCtl; // g_particle_control (the xMAP's): the scene's dPa_c
+static u32 gViewMtxA; // g_view_mtx (the xMAP's): the live view matrix (Matrix4x3, fx32, world >> 3)
 // the game's camera: [view 4x3 (fx32, rows), the GPU's projection 4x4 (fx32)], for the 3D World's
 // "game camera" view (the same picture as the top screen, to compare the actors' placement)
 static void LabCamera(LabInst &in, std::ostringstream &o) {
@@ -409,7 +409,7 @@ static void LabCamera(LabInst &in, std::ostringstream &o) {
     for (int k = 0; k < 16; k++) o << "," << p[k];
     o << "]";
 }
-// the live particles: gParticleControl -> dPa_c -> +4 Particle::Manager; its
+// the live particles: g_particle_control -> dPa_c -> +4 Particle::Manager; its
 // active systems (+4 head, each +0 next, +8/+0x10 two particle lists, +0x18 its
 // definition), each particle (+0 next) at basePosition (+8) + offset (+0x14),
 // fx32 >> 3 of the world. Out: [[definition, x, y, z, rgb555], ...], at most 400.
@@ -559,7 +559,7 @@ static std::atomic<u32> gHwWin{0};
 // alone (nothing runs on the DS: its timing stays the same). Record: u32 'WTCH', s32 F, u32 vbl, u32 len, bytes.
 static std::atomic<int> gWatchDid{-1};
 static std::atomic<int> gWatchF0{0}, gWatchF1{100000};
-static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + gPlayers[4] and their mPos
+static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + g_players[4] and their mPos
 static FILE *gWatchF[8];
 static void WatchFrame(LabInst &in);
 static std::atomic<int> gWatchAct{-1}; // act=ID: every live object of that actorID, list order ('WTCA' records)
@@ -823,9 +823,11 @@ static void SymLoad() {
     std::string line;
     int ov = -1;
     while (std::getline(f, line)) {
-        if (line.rfind("#>", 0) == 0 && line.find(" gParticleControl ") != std::string::npos)
+        // a label: "#>ADDR name" (pinned by the lcf) or "  ADDR SIZE .bss name\t(obj)" (published by its unit)
+        bool pin = line.rfind("#>", 0) == 0, bss = line.size() > 28 && line.compare(0, 2, "  ") == 0 && line.compare(20, 5, ".bss ") == 0;
+        if ((pin && line.find(" g_particle_control ") != std::string::npos) || (bss && line.find(" g_particle_control\t") != std::string::npos))
             gPartCtl = (u32)strtoul(line.c_str() + 2, nullptr, 16);
-        if (line.rfind("#>", 0) == 0 && line.find(" gViewMtx ") != std::string::npos)
+        if ((pin && line.find(" g_view_mtx ") != std::string::npos) || (bss && line.find(" g_view_mtx\t") != std::string::npos))
             gViewMtxA = (u32)strtoul(line.c_str() + 2, nullptr, 16);
         if (line.rfind("#>", 0) == 0) {
             auto k = line.find("_TEXT_START");

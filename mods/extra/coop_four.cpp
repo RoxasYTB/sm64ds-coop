@@ -21,18 +21,18 @@
    Sizes: MP 330 + 4 (512 + 38) + 3 (112 + 4 (180 + 32)) = 5410 us of the
    5600; the parent's receive buffer 2 x ((8 + 3 (12 + 180) + 31) & ~31) =
    0x4c0, the runtime's. */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
 #include "coop_rt.h"
-#include "nitro/os/interrupt.h"
-#include "nitro/os/system.h"
-#include "private/wm_views.h"
-#include "nitro/mi/memory.h"
-#include "nitro/wm/wm.h"
-#include "nitro/wm/wm_api.h"
-#include "nitro/pad/pad.h"
-#include "SaveBlock.h"
-#include "nitro/os/tick.h"
+#include "nitro/os/os_interrupts.h"
+#include "nitro/os/os_cpu_mode.h"
+#include "nitro/wm/wm_internal_views.h"
+#include "nitro/mi/mi_memory_ops.h"
+#include "nitro/wm/wm_types.h"
+#include "nitro/wm/wm_functions.h"
+#include "nitro/pad/pad_input.h"
+#include "engine/save/save_section.h"
+#include "nitro/os/os_ticks.h"
 /* MI_CpuCopy8 copies a byte a time; when both ends and the size are word
    aligned MIi_CpuCopy32 writes the same bytes (no copy here overlaps) */
 static inline void Coop_Cpy(const void *s, void *d, u32 n) {
@@ -42,7 +42,7 @@ static inline void Coop_Cpy(const void *s, void *d, u32 n) {
         MI_CpuCopy8(s, d, n);
 }
 extern "C" {
-extern void *gMbSegmentBuffer; /* the link runtime */
+extern void *g_mb_segment_buffer; /* the link runtime */
 void Coop_NsRxTouch(void); /* (coop_native.cpp) */
 void Coop_OnSendDoneX(void *arg); /* coop_pace.cpp: every link send's end */
 void DC_FlushRange(const void *startAddr, u32 nBytes);
@@ -92,7 +92,7 @@ typedef char CoopPk4ChildOk[sizeof(CoopPk4Child) == COOP_C4 ? 1 : -1];
 typedef char CoopPk4ParentOk[sizeof(CoopPk4Parent) == COOP_P4 ? 1 : -1];
 typedef char CoopPk4TxOk[COOP_P4 <= sizeof(((CoopRuntime *)0)->txBuf) ? 1 : -1];
 
-#define COOP_RT ((CoopRuntime *)gMbSegmentBuffer)
+#define COOP_RT ((CoopRuntime *)g_mb_segment_buffer)
 
 /* every console's newest record, by aid (the wireless IRQ writes them) */
 static CoopLs4 sRx4[COOP_MAX_PLAYERS];
@@ -245,7 +245,7 @@ static int Coop_FlMineOk(void) { /* our file is the one played (not the lobby's 
     return (COOP_RT->localState.flags & COOP_FLAG_IN_STAGE) != 0;
 }
 static u16 Coop_FlHalf(int h) {
-    u32 v = ((const u32 *)&gSaveBlock.file)[h / 2 + 1];
+    u32 v = ((const u32 *)&g_save_block.file)[h / 2 + 1];
     return (u16)((h & 1) ? v >> 16 : v);
 }
 static void Coop_FlOut(CoopSlice *sl) {
@@ -732,7 +732,7 @@ extern "C" void Coop_Rx4(const WMPortRecvCallback *cb) {
    and bits 0-1, as in the 2-player mode; aid 2 bits 2-3 and aid 3 bits 4-5,
    stored ^ 3 so a file that never had them reads Yoshi (an unknown aid 1's
    default). The seats of the lobby go in aid order over the consoles here. */
-#include "SaveBlock.h"
+#include "engine/save/save_section.h"
 extern "C" int Coop_SavedCharOf(const u8 *f, int aid) {
     if (aid <= 0)
         return f[0x41] & 3;
@@ -742,7 +742,7 @@ extern "C" int Coop_SavedCharOf(const u8 *f, int aid) {
 }
 /* the guests' real characters (param1), the host once they play */
 extern "C" void Coop_SaveGuestChars(CoopRuntime *rt) {
-    u8 *f = (u8 *)&gSaveBlock.file;
+    u8 *f = (u8 *)&g_save_block.file;
     u8 v = f[0x43];
     int a;
     if (rt->peers[1].flags & COOP_FLAG_IN_STAGE)
@@ -773,7 +773,7 @@ extern "C" int Coop_MyLobbyChar(void) {
     if (rt == 0)
         return -1;
     if (rt->isHost)
-        f = (const u8 *)&gSaveBlock.file;
+        f = (const u8 *)&g_save_block.file;
     else if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE))
         f = (const u8 *)&rt->peers[0].fx; /* (a host in a stage sends no file: issue #18) */
     else
@@ -798,7 +798,7 @@ extern "C" int Coop_LobbyChar(int slot) {
     if (rt == 0)
         return -1;
     if (rt->isHost)
-        f = (const u8 *)&gSaveBlock.file;
+        f = (const u8 *)&g_save_block.file;
     else if (rt->peers[0].magic != 0 && (!rt->four || Coop_StateWhole(0)))
         f = (const u8 *)&rt->peers[0].fx; /* (a state half in: its slices from two states, issue #21) */
     else
@@ -825,7 +825,7 @@ extern "C" int Coop_LobbyChar(int slot) {
    reset, the title faded out with no scene to go to (a white screen), or its
    WM_Initialize failed (WM_Init: ILLEGAL_STATE) and waited for good. Now:
    WM_Reset (any state to IDLE), then WM_End (IDLE to READY; on success
-   WmReceiveFifo calls WM_Finish), from their callbacks (PXI interrupt). The
+   wm_receive_fifo calls WM_Finish), from their callbacks (PXI interrupt). The
    others see us silent: the guests of a host that left get "Host
    disconnected", the host of a guest that left plays on. */
 static volatile u8 sWmDown; /* 1: WM_Reset sent, 2: WM_End sent, 0: done */

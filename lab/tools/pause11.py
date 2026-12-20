@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pause11.py [--port P] [--level 6] [--map XMAP]: issue #11 (the locked pause).
 Two consoles together in a level; P2 reads a sign, and while its message is
-open P1 presses START: P1's pause menu must open (gGamePaused), and the
+open P1 presses START: P1's pause menu must open (g_game_paused), and the
 consoles must not diverge (no COOP 20 line) once P1 closes it and P2's
 message ends."""
 import argparse, json, math, re, struct, time, urllib.request
@@ -14,7 +14,7 @@ ap.add_argument('--nostart', action='store_true')  # (the control: no START)
 ap.add_argument('--actor', type=int, default=184)  # (a sign)
 A = ap.parse_args()
 H = 'http://127.0.0.1:%d' % A.port
-NAMES = ('gGamePaused', 'gNextActorUpdateMask', 'gMsgBoxOpen')
+NAMES = ('g_game_paused', 'g_next_actor_update_mask', 'g_msg_box_open')
 sym = {}
 for line in open(A.map, errors='ignore'):
     m = re.match(r'(?:#>|\s+)([0-9A-F]{8})\s.*?\b(\w+)\b', line)
@@ -43,7 +43,7 @@ def rd(i, name, n):
 
 
 def vals(i):
-    return 'paused %d mask %08x box %d' % (rd(i, 'gGamePaused', 1), rd(i, 'gNextActorUpdateMask', 4), rd(i, 'gMsgBoxOpen', 1))
+    return 'paused %d mask %08x box %d' % (rd(i, 'g_game_paused', 1), rd(i, 'g_next_actor_update_mask', 4), rd(i, 'g_msg_box_open', 1))
 
 
 def coop_lines(i):
@@ -94,21 +94,21 @@ time.sleep(1)
 for _ in range(4):
     post('/api/press?i=1&keys=A&frames=4')
     time.sleep(0.8)
-    if rd(1, 'gMsgBoxOpen', 1):
+    if rd(1, 'g_msg_box_open', 1):
         break
 time.sleep(1)
 print('P2 reads  P1', vals(0), '| P2', vals(1))
 if not A.nostart:
     post('/api/press?i=0&keys=START&frames=4')
 time.sleep(1.5)
-p1 = rd(0, 'gGamePaused', 1)
+p1 = rd(0, 'g_game_paused', 1)
 print('P1 START  P1', vals(0), '| P2', vals(1))
 print('RESULT pause during the other\'s message:', 'OPENS' if p1 else 'LOCKED')
 if p1:
     post('/api/press?i=0&keys=START&frames=4')  # (closes it)
     time.sleep(2)
 for _ in range(12):
-    if not rd(1, 'gMsgBoxOpen', 1):
+    if not rd(1, 'g_msg_box_open', 1):
         break
     post('/api/press?i=1&keys=A&frames=4')
     time.sleep(0.8)

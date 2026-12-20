@@ -4,6 +4,6 @@
    functions return 0 at once without a debugger (their table pointers,
    sIsdOverlayTables, stay null on a DS and in emulators): the overlay loader
    (myFS_LoadOverlayImage, FS_EndOverlay) calls these instead. */
-#include "types.h"
+#include "base_types.h"
 extern "C" int _ISDbgLib_RegistOverlayInfo(int, u32, u32, u32) { return 0; }
 extern "C" int _ISDbgLib_UnregistOverlayInfo(int, u32, u32) { return 0; }

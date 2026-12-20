@@ -2,7 +2,7 @@
 """join18.py PORT XMAP OUTDIR RUNDIR MODE TEMPLATE.sav [N]: rule 1 (a late guest plays the host's file) on a lab booted with
 NO lobby from a copy of test.sav (file A, 52 stars), 4 consoles.
 P1 hosts file A with P2 and P3; MODE grounds: P1 to the castle grounds (1), P2 P3 to BoB (6) (issue #18);
-MODE bob: all three in BoB. Then P4 JOINs. Each console's gSaveBlock.file vs the host's (stars, words
+MODE bob: all three in BoB. Then P4 JOINs. Each console's g_save_block.file vs the host's (stars, words
 1..12 under the shared mask), game speed (mailbox ticks a wall second); then P4 pause > Quit > Save:
 p4.sav must stay as it was, the host saves its file (log 258 on P4, then 124 on P1: #10). Summary lines start with RESULT.
 The lab: bin/cooplab --save TEMPLATE.sav --boot --n 4 (no lobby), run dir RUNDIR."""
@@ -11,7 +11,7 @@ PORT, XMAP, OUT, RUN, MODE = sys.argv[1:6]
 H = 'http://127.0.0.1:%s' % PORT
 SB = HH = HS = None
 for l in open(XMAP, errors='ignore'):
-    m = re.match(r'#>([0-9A-F]{8})\s+gSaveBlock\b', l)
+    m = re.match(r'(?:#>|\s+)([0-9A-F]{8})\s.*?\bg_save_block\b', l)
     if m: SB = int(m.group(1), 16)
     m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+gCoopHostHalf\b', l)
     if m: HH = int(m.group(1), 16)

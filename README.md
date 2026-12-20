@@ -673,8 +673,7 @@ unchanged. Everything that decides the *world* had to stop depending on
 - Size discipline. Files that replace a retail function (`mods/*.cpp`)
   keep their retail size; only `mods/extra` can grow, and large bodies are
   moved there behind a 4-byte jump. Co-op code is compiled as Thumb where it
-  is not speed-critical, and a build option compiles most of the game's own
-  code as Thumb to free more room.
+  is not speed-critical.
 
 ### Performance
 
@@ -769,9 +768,18 @@ repository is private until its video is out:
 
 `tools/readable_port.py` is how the names got there: it replays the readable
 decompilation's rename registers (`symbols/renames/*.tsv`) on our files,
-nothing renamed by hand. It is idempotent: on a branch still written in the
-tangosdev names, or on newer registers, run `names` on the files again
-(`check` lists the old names left).
+nothing renamed by hand. `names` applies the first registers (it is
+idempotent; `check` lists the old names left). `port` applies the later
+ones (`R*.tsv`: file moves, then the snake_case names and their link
+names, with the mangled names the tables miss found by address): each
+register is a renaming of all its names at once, so `port` runs once per
+decompilation commit and writes that commit to `config/readable-names.txt`.
+
+The build is the decompilation's own (`tools/build`): `build.sh` builds the
+stock objects once, then `tools/fast_mod_build.py` compiles our files, swaps
+them in for their units and links the ROM the way the decompilation's
+`build.sh mod` does (a relocatable link, the overlays moved up behind the
+grown main binary, their signatures recomputed).
 
 The co-op settings are in `include/coop.h`:
 `COOP_DEBUG` 0 for a release build (no debug journal, no FPS counter),
@@ -783,7 +791,7 @@ the join transfer, plus `coop_talk`, `coop_save`, `coop_anim`, `coop_spawn`,
 `coop_music`, `coop_head`, `coop_net`, `coop_lock`, `coop_door`,
 `coop_flags`, `coop_pace`, `coop_actors`, `coop_two`, `coop_four` for the
 4-player link, `coop_prof`...),
-`mods/wbt_*.cpp` and `mods/Link.cpp`; `docs/coop/` holds the design
+`mods/wbt_*.cpp` and `mods/wireless_session.cpp`; `docs/coop/` holds the design
 notes, the changelog and the test list, and
 [`docs/coop-debug-codes.html`](docs/coop-debug-codes.html) the debug codes.
 

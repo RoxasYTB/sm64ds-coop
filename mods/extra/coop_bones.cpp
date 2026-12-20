@@ -2,36 +2,36 @@
    answers in fewer instructions. A mods/extra file: no retail slot.
 
    Each animated model, every frame it is updated or drawn, runs
-   ModelComponents::UpdateBones (SampleBoneTree's walk: the BCA sampler
-   BCA_SampleBone per bone, which calls its 3 + 3 + 3 track interpolators)
-   and UpdateVertsUsingBones (ComposeBoneTree's walk: a rotation matrix,
-   Matrix4x3_FromRotationTranslation, and MTX_Concat43 per bone). In a 4-player session each
+   ModelParts::update_bones (sample_bone_tree's walk: the BCA sampler
+   bca_sample_bone per bone, which calls its 3 + 3 + 3 track interpolators)
+   and update_verts_using_bones (compose_bone_tree's walk: a rotation matrix,
+   matrix4_x3_from_rotation_translation, and MTX_Concat43 per bone). In a 4-player session each
    console runs every player's and every enemy's (lab LAB_CACHE profile,
    4P Hazy Maze Cave: the five functions ~5 % of a frame). Here the walks
    take the sampler and the matrix in line: per bone 10 calls fewer, with
    their 5th argument through the stack and their saved registers.
 
    Exact: the same arithmetic as the C each one stands for (tangosdev
-   src/system/model/BCA_SampleBone.cpp, src/engine/model/ModelComponents.cpp), the same
+   src/system/model/bca_sample_bone.cpp, src/engine/model/ModelParts.cpp), the same
    reads, the same writes, the same bone order (the sibling call was the
    walk's last statement: a loop here, with the same anim and frame handed
    on). Nothing here touches the divider, the square root unit, the RNG,
    sounds or the actor list: integer products and table reads only. */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
-#include "BCA_File.h"
-#include "BMD_File.h"
-#include "dExtModel_c.h"
-#include "math/Matrix.h"
-#include "math/MtxStack.h"
-#include "nitro/fx/fx.h"
-#include "nitro/fx/fx_trig.h"
-#include "nitro/os/cache.h"
+#include "engine/animation/bone_anim_file.h"
+#include "engine/model/model_file.h"
+#include "engine/model/model_base.h"
+#include "engine/math/matrix_types.h"
+#include "engine/math/matrix_stack.h"
+#include "nitro/fx/fx_types.h"
+#include "nitro/fx/fx_trigonometry.h"
+#include "nitro/os/os_cache_ops.h"
 
-extern "C" const u8 sBcaTrackKeyStride[3]; /* the track interpolator's spacing table (1 << shift) */
-extern "C" const u8 sBcaAngleKeyStride[3]; /* the angle interpolator's */
-extern "C" void Matrix4x3_FromScaleRotationTranslation(Matrix4x3 *out, int sa, int sb, int sc, u16 ax, u16 ay, u16 az, int tx, int ty,
-                              int tz); /* Matrix4x3_FromScaleRotationTranslation */
+extern "C" const u8 s_bca_track_key_stride[3]; /* the track interpolator's spacing table (1 << shift) */
+extern "C" const u8 s_bca_angle_key_stride[3]; /* the angle interpolator's */
+extern "C" void matrix4_x3_from_scale_rotation_translation(Mat4x3 *out, int sa, int sb, int sc, u16 ax, u16 ay, u16 az, int tx, int ty,
+                              int tz); /* matrix4_x3_from_scale_rotation_translation */
 
 /* COOP_DEBUG builds: lab command 5 (gCoopPerfAB, perf/cpu's coop_memo.cpp)
    turns each one back to the retail path while the game runs (A/B on one
@@ -45,14 +45,14 @@ static u8 sBoBcaOn = 1, sBoRotOn = 1; /* (the walks' inline sampler, rotation) *
 struct Ctx;
 struct Src;
 struct Dst;
-void BCA_SampleBone(Ctx *a, Src *b, int c, Dst *elem); /* BCA_SampleBone */
-void Matrix4x3_FromRotationTranslation(Matrix4x3 *out, int ax, int ay, int az, int tx, int ty, int tz); /* Matrix4x3_FromRotationTranslation */
+void bca_sample_bone(Ctx *a, Src *b, int c, Dst *elem); /* bca_sample_bone */
+void matrix4_x3_from_rotation_translation(Mat4x3 *out, int ax, int ay, int az, int tx, int ty, int tz); /* matrix4_x3_from_rotation_translation */
 #else
 #define COOP_BO_BCA_ON 1
 #define COOP_BO_ROT_ON 1
 #endif
 
-/* the BMD file bone's walk links (ModelComponents.cpp's Node prefix) */
+/* the BMD file bone's walk links (ModelParts.cpp's Node prefix) */
 struct CoopBoneNode {
     s16 index;  /* f0: this bone */
     s16 f2, f4, f6;
@@ -62,7 +62,7 @@ struct CoopBoneNode {
 };
 
 #if COOP_OPT_BCA_FUSE || COOP_OPT_BONE_TREE
-/* BCA_InterpolateTrack (BCA_InterpolateTrack), as it is */
+/* bca_interpolate_track (bca_interpolate_track), as it is */
 static inline int Coop_BcaTrack(int v, int idx, int shift, int flag, const int *tbl) {
     int base, t, lo, hi, rem;
     if (flag == 0)
@@ -77,10 +77,10 @@ static inline int Coop_BcaTrack(int v, int idx, int shift, int flag, const int *
     hi = tbl[t + 1];
     rem = idx - (t << shift);
     if (rem != 0)
-        return (lo * (sBcaTrackKeyStride[shift] - rem) + hi * rem) >> shift;
+        return (lo * (s_bca_track_key_stride[shift] - rem) + hi * rem) >> shift;
     return lo;
 }
-/* BCA_InterpolateAngle (BCA_InterpolateAngle), as it is */
+/* bca_interpolate_angle (bca_interpolate_angle), as it is */
 static inline unsigned short Coop_BcaAngle(int a0, int a1, int shift, int a3, const short *tbl) {
     int i, rounded, d;
     short lo, hi, srange, sfrac;
@@ -95,7 +95,7 @@ static inline unsigned short Coop_BcaAngle(int a0, int a1, int shift, int a3, co
     lo = tbl[i];
     hi = tbl[i + 1];
     sfrac = (short)(a1 - (i << shift));
-    srange = (short)(sBcaAngleKeyStride[shift] - sfrac);
+    srange = (short)(s_bca_angle_key_stride[shift] - sfrac);
     if (sfrac == 0)
         return (unsigned short)lo;
     d = lo - hi;
@@ -110,54 +110,54 @@ static inline unsigned short Coop_BcaAngle(int a0, int a1, int shift, int a3, co
     }
     return (unsigned short)((lo * srange + hi * sfrac) >> shift);
 }
-/* BCA_SampleBone (BCA_SampleBone): one bone's pose at a frame, in the order
+/* bca_sample_bone (bca_sample_bone): one bone's pose at a frame, in the order
    it writes (scaled, the 3 scales, the 3 angles, the 3 translations) */
-static inline void Coop_BcaBone(const BCA_File *f, const BCA_BoneTrack *s, int frame, ModelBone *d) {
-    int v = f->numFrames;
+static inline void Coop_BcaBone(const BCAFile *f, const BCABoneTrack *s, int frame, ModelJoint *d) {
+    int v = f->num_frames;
     u16 sc;
     d->scaled = 0;
     sc = (u16)(s->scale[0].index | s->scale[1].index | s->scale[2].index | s->scale[0].animated |
                s->scale[1].animated | s->scale[2].animated);
     d->scaled = sc;
     if (sc == 0) {
-        d->scaleX = 0x1000;
-        d->scaleY = 0x1000;
-        d->scaleZ = 0x1000;
+        d->scale_x = 0x1000;
+        d->scale_y = 0x1000;
+        d->scale_z = 0x1000;
     } else {
-        d->scaleX = Coop_BcaTrack(v, frame, s->scale[0].shift, s->scale[0].animated, f->scaleValues + s->scale[0].index);
-        d->scaleY = Coop_BcaTrack(v, frame, s->scale[1].shift, s->scale[1].animated, f->scaleValues + s->scale[1].index);
-        d->scaleZ = Coop_BcaTrack(v, frame, s->scale[2].shift, s->scale[2].animated, f->scaleValues + s->scale[2].index);
+        d->scale_x = Coop_BcaTrack(v, frame, s->scale[0].shift, s->scale[0].animated, f->scale_values + s->scale[0].index);
+        d->scale_y = Coop_BcaTrack(v, frame, s->scale[1].shift, s->scale[1].animated, f->scale_values + s->scale[1].index);
+        d->scale_z = Coop_BcaTrack(v, frame, s->scale[2].shift, s->scale[2].animated, f->scale_values + s->scale[2].index);
     }
-    d->rotX = (u16)(Coop_BcaAngle(v, frame, s->rotation[0].shift, s->rotation[0].animated,
-                                  f->rotationValues + s->rotation[0].index) << 4);
-    d->rotY = (u16)(Coop_BcaAngle(v, frame, s->rotation[1].shift, s->rotation[1].animated,
-                                  f->rotationValues + s->rotation[1].index) << 4);
-    d->rotZ = (u16)(Coop_BcaAngle(v, frame, s->rotation[2].shift, s->rotation[2].animated,
-                                  f->rotationValues + s->rotation[2].index) << 4);
-    d->transX = Coop_BcaTrack(v, frame, s->translation[0].shift, s->translation[0].animated,
-                              f->translationValues + s->translation[0].index);
-    d->transY = Coop_BcaTrack(v, frame, s->translation[1].shift, s->translation[1].animated,
-                              f->translationValues + s->translation[1].index);
-    d->transZ = Coop_BcaTrack(v, frame, s->translation[2].shift, s->translation[2].animated,
-                              f->translationValues + s->translation[2].index);
+    d->rot_x = (u16)(Coop_BcaAngle(v, frame, s->rotation[0].shift, s->rotation[0].animated,
+                                  f->rotation_values + s->rotation[0].index) << 4);
+    d->rot_y = (u16)(Coop_BcaAngle(v, frame, s->rotation[1].shift, s->rotation[1].animated,
+                                  f->rotation_values + s->rotation[1].index) << 4);
+    d->rot_z = (u16)(Coop_BcaAngle(v, frame, s->rotation[2].shift, s->rotation[2].animated,
+                                  f->rotation_values + s->rotation[2].index) << 4);
+    d->trans_x = Coop_BcaTrack(v, frame, s->translation[0].shift, s->translation[0].animated,
+                              f->translation_values + s->translation[0].index);
+    d->trans_y = Coop_BcaTrack(v, frame, s->translation[1].shift, s->translation[1].animated,
+                              f->translation_values + s->translation[1].index);
+    d->trans_z = Coop_BcaTrack(v, frame, s->translation[2].shift, s->translation[2].animated,
+                              f->translation_values + s->translation[2].index);
 }
 #endif
 
 #if COOP_OPT_BCA_FUSE
-/* the sampler's other callers (Model_StepAnims, the blend, ...) */
-extern "C" void Coop_BcaSample(const BCA_File *f, const BCA_BoneTrack *s, int frame, ModelBone *d) {
+/* the sampler's other callers (model_step_anims, the blend, ...) */
+extern "C" void Coop_BcaSample(const BCAFile *f, const BCABoneTrack *s, int frame, ModelJoint *d) {
     Coop_BcaBone(f, s, frame, d);
 }
 #endif
 
 #if COOP_OPT_BONE_TREE || COOP_OPT_ROT_TR
-/* Matrix4x3_FromRotationTranslation (Matrix4x3_FromRotationTranslation), as it is. Table
+/* matrix4_x3_from_rotation_translation (matrix4_x3_from_rotation_translation), as it is. Table
    index 0 is sine 0, cosine 1.0 (checked at the hook: sBoneRot0); then
    the products it makes with them are exact, (0x1000 * c) >> 12 == c and
    FX_MUL(b, 0) == 0: an x angle of index 0 leaves 5 of its 10 products,
    three angles of index 0 the identity's rotation. */
 static int sBoneRot0; /* FX_SinCosTable_[0] == 0 and [1] == 0x1000 */
-static inline void Coop_BoneRot(Matrix4x3 *out, int ax, int ay, int az, int tx, int ty, int tz) {
+static inline void Coop_BoneRot(Mat4x3 *out, int ax, int ay, int az, int tx, int ty, int tz) {
     if (sBoneRot0 && ((ax | ay | az) >> 4) == 0) {
         out->m[0] = 0x1000;
         out->m[1] = 0;
@@ -205,70 +205,70 @@ static inline void Coop_BoneRot(Matrix4x3 *out, int ax, int ay, int az, int tx, 
 #endif
 #if COOP_OPT_ROT_TR
 /* its other callers (coop_two.cpp's limb walk, ...) */
-extern "C" void Coop_BoneRotFn(Matrix4x3 *out, int ax, int ay, int az, int tx, int ty, int tz) {
+extern "C" void Coop_BoneRotFn(Mat4x3 *out, int ax, int ay, int az, int tx, int ty, int tz) {
     Coop_BoneRot(out, ax, ay, az, tx, ty, tz);
 }
 #endif
 
 #if COOP_OPT_BONE_TREE
-/* ModelComponents::SampleBoneTree (SampleBoneTree) */
-extern "C" void Coop_BoneSampleTree(ModelComponents *mc, BMD_Bone *fileBone, BCA_File *file, int frame) {
-    ModelBone *bones = mc->bones;
+/* ModelParts::sample_bone_tree (sample_bone_tree) */
+extern "C" void Coop_BoneSampleTree(ModelParts *mc, BMDBone *file_bone, BCAFile *file, int frame) {
+    ModelJoint *bones = mc->bones;
     for (;;) {
-        const CoopBoneNode *n = (const CoopBoneNode *)fileBone;
-        ModelBone *bone = &bones[n->index];
+        const CoopBoneNode *n = (const CoopBoneNode *)file_bone;
+        ModelJoint *bone = &bones[n->index];
         if (bone->anim != 0) { /* an override: it and its frame for the rest of this walk */
             file = bone->anim;
-            frame = bone->animFrame;
+            frame = bone->anim_frame;
         }
 #if COOP_DEBUG
         if (!COOP_BO_BCA_ON)
-            BCA_SampleBone((Ctx *)file, (Src *)&file->boneTracks[n->index], frame, (Dst *)bone);
+            bca_sample_bone((Ctx *)file, (Src *)&file->bone_tracks[n->index], frame, (Dst *)bone);
         else
 #endif
-            Coop_BcaBone(file, &file->boneTracks[n->index], frame, bone);
+            Coop_BcaBone(file, &file->bone_tracks[n->index], frame, bone);
         bone->scaled |= bone[n->parent].scaled;
         if (n->child != 0)
-            Coop_BoneSampleTree(mc, fileBone + n->child, file, frame);
+            Coop_BoneSampleTree(mc, file_bone + n->child, file, frame);
         if (n->next == 0)
             return;
-        fileBone += n->next;
+        file_bone += n->next;
     }
 }
 
-static inline int Coop_BoneIsId(const Matrix4x3 *p) {
+static inline int Coop_BoneIsId(const Mat4x3 *p) {
     const fx32 *m = p->m;
     return m[0] == 0x1000 && m[4] == 0x1000 && m[8] == 0x1000 && (m[1] | m[2] | m[3] | m[5] | m[6] | m[7] | m[9] | m[10] | m[11]) == 0;
 }
-/* ModelComponents::ComposeBoneTree (ComposeBoneTree). The root bone's parent
-   is itself (parent offset 0): UpdateVertsUsingBones has just set it to the
+/* ModelParts::compose_bone_tree (compose_bone_tree). The root bone's parent
+   is itself (parent offset 0): update_verts_using_bones has just set it to the
    identity, and MTX_Concat43(m, I, out) gives m word for word (each product
    by 0x1000 shifted back, plus a zero translation): then m is copied. */
-extern "C" void Coop_BoneComposeTree(ModelComponents *mc, BMD_Bone *fileBone) {
+extern "C" void Coop_BoneComposeTree(ModelParts *mc, BMDBone *file_bone) {
     for (;;) {
-        const CoopBoneNode *n = (const CoopBoneNode *)fileBone;
+        const CoopBoneNode *n = (const CoopBoneNode *)file_bone;
         int a = n->index;
-        const ModelBone *bone = &mc->bones[a];
-        Matrix4x3 m;
+        const ModelJoint *bone = &mc->bones[a];
+        Mat4x3 m;
 #if COOP_DEBUG
         if (bone->scaled == 0 && !COOP_BO_ROT_ON)
-            Matrix4x3_FromRotationTranslation(&m, bone->rotX, bone->rotY, bone->rotZ, bone->transX, bone->transY, bone->transZ);
+            matrix4_x3_from_rotation_translation(&m, bone->rot_x, bone->rot_y, bone->rot_z, bone->trans_x, bone->trans_y, bone->trans_z);
         else
 #endif
         if (bone->scaled == 0)
-            Coop_BoneRot(&m, bone->rotX, bone->rotY, bone->rotZ, bone->transX, bone->transY, bone->transZ);
+            Coop_BoneRot(&m, bone->rot_x, bone->rot_y, bone->rot_z, bone->trans_x, bone->trans_y, bone->trans_z);
         else
-            Matrix4x3_FromScaleRotationTranslation(&m, bone->scaleX, bone->scaleY, bone->scaleZ, bone->rotX, bone->rotY, bone->rotZ,
-                          bone->transX, bone->transY, bone->transZ);
+            matrix4_x3_from_scale_rotation_translation(&m, bone->scale_x, bone->scale_y, bone->scale_z, bone->rot_x, bone->rot_y, bone->rot_z,
+                          bone->trans_x, bone->trans_y, bone->trans_z);
         if (n->parent == 0 && Coop_BoneIsId(&mc->transforms[a]))
             mc->transforms[a] = m;
         else
             MTX_Concat43(&m, &mc->transforms[a + n->parent], &mc->transforms[a]);
         if (n->child != 0)
-            Coop_BoneComposeTree(mc, fileBone + n->child);
+            Coop_BoneComposeTree(mc, file_bone + n->child);
         if (n->next == 0)
             return;
-        fileBone += n->next;
+        file_bone += n->next;
     }
 }
 #endif
@@ -289,10 +289,10 @@ static void Coop_BoneHook(void *fn, void *to, const u32 *w, int n) {
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
-extern "C" char _Z14BCA_SampleBoneP3CtxP3SrciP3Dst[];                          /* BCA_SampleBone (ITCM) */
-extern "C" char _ZN15ModelComponents14SampleBoneTreeEP8BMD_BoneP8BCA_Filei[]; /* SampleBoneTree */
-extern "C" char _ZN15ModelComponents15ComposeBoneTreeEP8BMD_Bone[];              /* ComposeBoneTree */
-extern "C" char _Z33Matrix4x3_FromRotationTranslationP9Matrix4x3iiiiii[];                         /* Matrix4x3_FromRotationTranslation */
+extern "C" char _Z15bca_sample_boneP3CtxP3SrciP3Dst[];                          /* bca_sample_bone (ITCM) */
+extern "C" char _ZN10ModelParts16sample_bone_treeEP7BMDBoneP7BCAFilei[]; /* sample_bone_tree */
+extern "C" char _ZN10ModelParts17compose_bone_treeEP7BMDBone[];              /* compose_bone_tree */
+extern "C" char _Z36matrix4_x3_from_rotation_translationP6Mat4x3iiiiii[];                         /* matrix4_x3_from_rotation_translation */
 /* the sampler's first words (its build: no branch among them) */
 static const u32 sBoWSample[] = {0xe92d41f0u, 0xe24dd008u, 0xe1a08000u, 0xe1d840b2u};
 #if COOP_DEBUG
@@ -333,17 +333,17 @@ extern "C" void Coop_BonesTick(void) {
     sBoRotOn = !(gCoopPerfAB & 0x40);
 #endif
 #if COOP_OPT_BCA_FUSE
-    COOP_BO_SET(0, _Z14BCA_SampleBoneP3CtxP3SrciP3Dst, &Coop_BcaSample, sBoWSample,
+    COOP_BO_SET(0, _Z15bca_sample_boneP3CtxP3SrciP3Dst, &Coop_BcaSample, sBoWSample,
                 sizeof(sBoWSample) / sizeof(sBoWSample[0]), 0x20);
 #endif
 #if COOP_OPT_BONE_TREE || COOP_OPT_ROT_TR
     sBoneRot0 = FX_SinCosTable_[0] == 0 && FX_SinCosTable_[1] == 0x1000;
 #endif
 #if COOP_OPT_ROT_TR
-    COOP_BO_SET(1, _Z33Matrix4x3_FromRotationTranslationP9Matrix4x3iiiiii, &Coop_BoneRotFn, 0, 0, 0x40);
+    COOP_BO_SET(1, _Z36matrix4_x3_from_rotation_translationP6Mat4x3iiiiii, &Coop_BoneRotFn, 0, 0, 0x40);
 #endif
 #if COOP_OPT_BONE_TREE
-    COOP_BO_SET(2, _ZN15ModelComponents14SampleBoneTreeEP8BMD_BoneP8BCA_Filei, &Coop_BoneSampleTree, 0, 0, 0x10);
-    COOP_BO_SET(3, _ZN15ModelComponents15ComposeBoneTreeEP8BMD_Bone, &Coop_BoneComposeTree, 0, 0, 0x10);
+    COOP_BO_SET(2, _ZN10ModelParts16sample_bone_treeEP7BMDBoneP7BCAFilei, &Coop_BoneSampleTree, 0, 0, 0x10);
+    COOP_BO_SET(3, _ZN10ModelParts17compose_bone_treeEP7BMDBone, &Coop_BoneComposeTree, 0, 0, 0x10);
 #endif
 }

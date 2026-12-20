@@ -8,10 +8,10 @@
 # The retail ROM, the toolchain (tools/mwccarm) and the binaries (tools/bin: wibo, dsd.exe)
 # are not redistributable: copied from the paths given, or put there by hand (see the
 # decomp's README).
-# --build: a build/ to start from (the decomp objects; rombuild --full needs the policy fix).
+# --build: a build/ to start from (the decomp objects and its relocatable lcf).
 set -euo pipefail
 
-PIN=2ebebfb0f7f800727ac3b8307a04d208c20364f8
+PIN=85da0b26205e73a501e29a844e7dba0d3380c2f2
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROM="" MW="" BIN="" BLD="" READABLE=""
 while [[ $# -gt 0 ]]; do

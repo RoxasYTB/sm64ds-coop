@@ -4,9 +4,9 @@ on the sea floor). Every console to JRB (star 2); the host's player into the bay
 surface, then down to y -800 (swimming); the other player put in the cave's water (its own
 surface at y -2947, x 4350..5700, z -4150..-700). Prints, every half second, the host's player
 on its console and its copy on the other (state, mIsUnderwater 0x706), the other's player and
-its water surface (mWaterSurfaceY 0x64c), and gWaterHeight on both. v1.3.2: the host's player
-goes St_Swim -> St_Fall -> St_Land / St_Wait at the bottom (mIsUnderwater 0) as soon as the other
-swims in the cave (gWaterHeight -2947 on both). PASS: the host's player stays in the water."""
+its water surface (mWaterSurfaceY 0x64c), and g_water_height on both. v1.3.2: the host's player
+goes st_swim -> st_fall -> st_land / St_Wait at the bottom (mIsUnderwater 0) as soon as the other
+swims in the cave (g_water_height -2947 on both). PASS: the host's player stays in the water."""
 import os, sys, time, struct, re
 sys.path.insert(0, '/home/yohan/Projets/sm64ds-coop-i2223/lab/tools')
 from labx import *
@@ -17,13 +17,13 @@ ST = {}
 for line in open(os.environ['XMAP'], errors='replace'):
     m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.(?:bss|data)\s+(?:daPly_c::)?(St_\w+|ST_WAIT)\s', line)
     if m: ST[int(m.group(1), 16)] = m.group(2)
-S = {k: sym(k) for k in ('gPlayers', 'gWaterHeight')}
+S = {k: sym(k) for k in ('g_players', 'g_water_height')}
 def ply(i, s):
-    p = r32(i, S['gPlayers'] + 4 * s)
+    p = r32(i, S['g_players'] + 4 * s)
     if not p: return None
     b = mem(i, p, 0x710); x, y, z = struct.unpack('<3i', b[0x5c:0x68])
     return dict(st=ST.get(struct.unpack('<I', b[0x370:0x374])[0], '?')[3:], y=y >> 12, uw=b[0x706], ws=struct.unpack('<i', b[0x64c:0x650])[0] >> 12)
-def wh(i): return struct.unpack('<i', mem(i, S['gWaterHeight'], 4))[0] >> 12
+def wh(i): return struct.unpack('<i', mem(i, S['g_water_height'], 4))[0] >> 12
 time.sleep(3); warp(8, 1); time.sleep(8)
 for _ in range(45):
     I = st()

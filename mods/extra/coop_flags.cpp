@@ -10,16 +10,16 @@
    session it stands down, so Coop_FlagsStep sends and takes them.
    Each player's own things are not shared: its lost cap, the cap a Toad
    holds, the character, the coin records. */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
-#include "SaveBlock.h"
-#include "dActor_c.h"
-#include "daC_Jugem_c.h"
-#include "nitro/os/system.h"
+#include "engine/save/save_section.h"
+#include "game/actor/game_actor.h"
+#include "game/actors/npc/camera_lakitu.h"
+#include "nitro/os/os_cpu_mode.h"
 
-extern daC_Jugem_c::StateFn sHiddenState[2]; /* Lakitu's hidden state */
+extern daC_Jugem_c::state_fn s_hidden_state[2]; /* Lakitu's hidden state */
 
-/* the bits of save word w (u32 index in FileSaveData) the other's file gives */
+/* the bits of save word w (u32 index in SaveFileData) the other's file gives */
 static u32 Coop_FlagsMask(u32 w) {
     if (w == 1) /* flags1: each character's lost cap (24..27) and the cap a Toad holds (27..29): cleared again */
         return ~0x3f000000u;
@@ -39,16 +39,16 @@ extern "C" u32 Coop_FlagsMaskOf(u32 w) { return Coop_FlagsMask(w); } /* (a late 
 static u8 sLakDone;
 extern "C" void Coop_FlagsLakitu(void) {
     dActor_c *a = 0;
-    u8 on = (gSaveBlock.file.flags2 & 0x20000) != 0;
+    u8 on = (g_save_block.file.flags2 & 0x20000) != 0;
     if (on == sLakDone)
         return;
     sLakDone = on;
     if (!on)
         return;
-    while ((a = dActor_c::FindWithActorID(235 /* C_JUGEM */, a)) != 0) {
+    while ((a = dActor_c::find_with_actor_id(235 /* C_JUGEM */, a)) != 0) {
         daC_Jugem_c *j = (daC_Jugem_c *)a;
-        if (j->mVariant == 1 && j->mState == sHiddenState && !a->shouldBeKilled) {
-            a->MarkForDestruction();
+        if (j->m_variant == 1 && j->m_state == s_hidden_state && !a->should_be_killed) {
+            a->mark_for_destruction();
             Coop_Log(120, 0, 0, 0); /* (word "0": the hidden Lakitu gone) */
         }
     }
@@ -60,7 +60,7 @@ extern "C" int Coop_Four(void);
 extern "C" int Coop_Flag4Take(int *aid, int *h, u16 *v);
 extern "C" void Coop_FlagsRx(const CoopPlayerState *ps) {
     OSIntrMode e;
-    u32 w, v, *f = (u32 *)&gSaveBlock.file;
+    u32 w, v, *f = (u32 *)&g_save_block.file;
     if (Coop_Four())
         return; /* (the 4-player link: whole halves, Coop_Flags4) */
     if (ps == 0 || ps->magic == 0 || !(ps->flags & COOP_FLAG_IN_STAGE))
@@ -85,7 +85,7 @@ extern "C" void Coop_FlagsRx(const CoopPlayerState *ps) {
 static void Coop_Flags4(void) {
     int a, h;
     u16 hv;
-    u32 *f = (u32 *)&gSaveBlock.file;
+    u32 *f = (u32 *)&g_save_block.file;
     CoopPlayerState *ls = Coop_GetLocalState();
     int on = ls != 0 && (ls->flags & COOP_FLAG_IN_STAGE);
     while (Coop_Flag4Take(&a, &h, &hv)) {
@@ -112,7 +112,7 @@ extern "C" void Coop_FlagsStep(void) {
         OSIntrMode e;
         if (ls != 0) {
             w = sTxW = (u8)(sTxW % 12 + 1);
-            v = ((u32 *)&gSaveBlock.file)[w];
+            v = ((u32 *)&g_save_block.file)[w];
             e = OS_DisableInterrupts();
             ls->eventSeq = (u16)v;
             ls->eventType = (u8)(v >> 16);

@@ -4,10 +4,10 @@
    with fewer instructions and memory accesses on the DS's ARM946E-S. They
    are hooked at run time (Coop_FastTick, every frame, from Coop_ActorHooks:
    the function's first words checked, then a jump written over them). */
-#include "types.h"
-#include "nitro/os/cache.h"
-#include "nitro/os/system.h"
-#include "CaptureEffect.h"
+#include "base_types.h"
+#include "nitro/os/os_cache_ops.h"
+#include "nitro/os/os_cpu_mode.h"
+#include "audio/audio_capture_effect.h"
 
 static void Coop_FastHook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;
@@ -29,7 +29,7 @@ static inline s32 Coop_Sat16(s32 v) {
     return v;
 }
 
-/* CaptureEffect_ApplySurround, the stereo widener (sound capture effect kind 1, both
+/* capture_effect_apply_surround, the stereo widener (sound capture effect kind 1, both
    capture buffers, ~3 % of the DS's time in every level): each sample i
    >= 2 gets d = L[i-2] - R[i-2] (the samples' values before this call)
    added to L and taken from R, saturated to 16 bits (retail's per-sign
@@ -39,7 +39,7 @@ static inline s32 Coop_Sat16(s32 v) {
    time (4 loads, 2 stores a sample); here a word holds two samples and the
    two-sample lag is one word: one load and one store a word and channel.
    Buffers not word-aligned or shorter than 4 samples go the retail way. */
-static void Coop_WidenSlow(s16 *left, s16 *right, unsigned int len, CaptureEffect *ctx) {
+static void Coop_WidenSlow(s16 *left, s16 *right, unsigned int len, AudioCaptureEffect *ctx) {
     s32 carry[2];
     int n = len >> 1, i;
     for (i = 0; i < 2; i++)
@@ -135,7 +135,7 @@ L_loop:
 L_done:
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
-extern "C" void Coop_Widen(s16 *left, s16 *right, unsigned int len, CaptureEffect *ctx) {
+extern "C" void Coop_Widen(s16 *left, s16 *right, unsigned int len, AudioCaptureEffect *ctx) {
     if ((((u32)left | (u32)right | len) & 3) != 0 || len < 8) {
         Coop_WidenSlow(left, right, len, ctx);
     } else {
@@ -168,6 +168,6 @@ extern "C" void Coop_FastTick(void) {
         return;
     hooked = 1;
     e = OS_DisableInterrupts(); /* (the capture callback runs from an interrupt) */
-    Coop_FastHook((void *)&CaptureEffect_ApplySurround, (void *)&Coop_Widen, sFaWWiden, sizeof(sFaWWiden) / sizeof(sFaWWiden[0]));
+    Coop_FastHook((void *)&capture_effect_apply_surround, (void *)&Coop_Widen, sFaWWiden, sizeof(sFaWWiden) / sizeof(sFaWWiden[0]));
     OS_RestoreInterrupts(e);
 }

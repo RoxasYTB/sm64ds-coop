@@ -4,10 +4,10 @@
    the very words the function would write: the game's state is the same bit
    for bit, with or without the memo (lockstep untouched).
 
-   dBgW_KcMbg::Transform (a moving mesh's collider, every frame of every
+   dBgW_KcMbg::transform (a moving mesh's collider, every frame of every
    platform, elevator, rotating floor...) inverts three matrices with
-   MTX_Inverse43: the previous frame's matrix (invMat), the new rotation
-   (invRotMat) and the new scaled matrix (invScaledMat). A mesh at rest asks
+   MTX_Inverse43: the previous frame's matrix (inv_mat), the new rotation
+   (inv_rot_mat) and the new scaled matrix (inv_scaled_mat). A mesh at rest asks
    for the same three inverses frame after frame, and a moving one of scale
    1.0 asks for the inverse of last frame's matrix, which last frame's third
    inverse already computed (the scaled matrix is the matrix then). The three
@@ -22,23 +22,23 @@
    hit starts that same division again (det kept with the result), so the
    divider ends as retail leaves it. A singular matrix (no inverse: the call
    returns -1, leaves the output and the divider) is never kept. */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
-#include "Heap.h"
-#include "dBgW_KcMbg.h"
-#include "nitro/fx/fx_mtx43.h"
-#include "nitro/os/cache.h"
-#include "nitro/fx/fx_cp.h"
-#include "nitro/hw/registers.h"
-#include "SharedFilePtr.h"
-#include "nitro/mi/memory.h"
-#include "nitro/os/system.h"
-#include "nitro/fs/file.h"
+#include "engine/heap/heap_core.h"
+#include "engine/collision/terrain_mesh_moving.h"
+#include "nitro/fx/fx_matrix43.h"
+#include "nitro/os/os_cache_ops.h"
+#include "nitro/fx/fx_coprocessor.h"
+#include "nitro/hw/io_registers.h"
+#include "engine/file/shared_file_ref.h"
+#include "nitro/mi/mi_memory_ops.h"
+#include "nitro/os/os_cpu_mode.h"
+#include "nitro/fs/fs_file_handle.h"
 
 extern "C" mHeap::Heap_t *Coop_ExHeap(void); /* coop_anim.cpp: the ARM7 arena's heap */
 
-extern "C" char _ZN10dBgW_KcMbg9TransformERK9Matrix4x3s[]; /* dBgW_KcMbg::Transform */
-extern "C" char _ZN10dBgW_KcMbg9Virtual08Ev[];              /* the function after it */
+extern "C" char _ZN10dBgW_KcMbg9transformERK6Mat4x3s[]; /* dBgW_KcMbg::transform */
+extern "C" char _ZN10dBgW_KcMbg9virtual08Ev[];              /* the function after it */
 
 enum { COOP_MBG_INV_MAT, COOP_MBG_INV_ROT, COOP_MBG_INV_SCALED, COOP_MBG_INV_N };
 #define COOP_MBG_SLOTS 32 /* meshes kept at once (a power of 2) */
@@ -152,15 +152,15 @@ static int Coop_MbgInv(const dBgW_KcMbg *mesh, int self, int also, const s32 *sr
 #define COOP_OFS(f) ((u32) & ((dBgW_KcMbg *)0)->f)
 /* the three calls, by the field they invert in place (dst gives the mesh) */
 extern "C" int Coop_MbgInvMat(const s32 *src, s32 *dst) {
-    const dBgW_KcMbg *m = (const dBgW_KcMbg *)((const u8 *)dst - COOP_OFS(invMat));
+    const dBgW_KcMbg *m = (const dBgW_KcMbg *)((const u8 *)dst - COOP_OFS(inv_mat));
     return Coop_MbgInv(m, COOP_MBG_INV_MAT, COOP_MBG_INV_SCALED, src, dst);
 }
 extern "C" int Coop_MbgInvRot(const s32 *src, s32 *dst) {
-    const dBgW_KcMbg *m = (const dBgW_KcMbg *)((const u8 *)dst - COOP_OFS(invRotMat));
+    const dBgW_KcMbg *m = (const dBgW_KcMbg *)((const u8 *)dst - COOP_OFS(inv_rot_mat));
     return Coop_MbgInv(m, COOP_MBG_INV_ROT, -1, src, dst);
 }
 extern "C" int Coop_MbgInvScaled(const s32 *src, s32 *dst) {
-    const dBgW_KcMbg *m = (const dBgW_KcMbg *)((const u8 *)dst - COOP_OFS(invScaledMat));
+    const dBgW_KcMbg *m = (const dBgW_KcMbg *)((const u8 *)dst - COOP_OFS(inv_scaled_mat));
     return Coop_MbgInv(m, COOP_MBG_INV_SCALED, COOP_MBG_INV_MAT, src, dst);
 }
 
@@ -174,11 +174,11 @@ static u32 Coop_Bl(u32 at, u32 to) {
     return 0xeb000000u | (((to - (at + 8)) >> 2) & 0xffffffu);
 }
 /* Transform's body, up to the next function: exactly three BLs to
-   MTX_Inverse43 (invMat, invRotMat, invScaledMat, in that order), each after
+   MTX_Inverse43 (inv_mat, inv_rot_mat, inv_scaled_mat, in that order), each after
    the copy into the field it inverts; any other shape is left alone */
 static void Coop_MbgPatch(void) {
-    volatile u32 *f = (volatile u32 *)_ZN10dBgW_KcMbg9TransformERK9Matrix4x3s;
-    u32 start = (u32)f, end = (u32)_ZN10dBgW_KcMbg9Virtual08Ev, at[3];
+    volatile u32 *f = (volatile u32 *)_ZN10dBgW_KcMbg9transformERK6Mat4x3s;
+    u32 start = (u32)f, end = (u32)_ZN10dBgW_KcMbg9virtual08Ev, at[3];
     static void *const to[3] = {(void *)&Coop_MbgInvMat, (void *)&Coop_MbgInvRot, (void *)&Coop_MbgInvScaled};
     int n = 0, i;
     if (end <= start || end - start > 0x400) {
@@ -211,7 +211,7 @@ static void Coop_MbgPatch(void) {
     sMbgPatched = 1;
 }
 
-/* ---- SharedFilePtr::Load: a file's decompressed bytes kept (COOP_OPT_LZ_FILE) ----
+/* ---- SharedFileRef::load: a file's decompressed bytes kept (COOP_OPT_LZ_FILE) ----
    Every model, animation, texture... of an actor comes through Load when
    its first holder takes it, and goes when the last one lets go: an object
    spawned again (a coin's sparkle, a bullet, a respawned enemy) or a player
@@ -219,8 +219,8 @@ static void Coop_MbgPatch(void) {
    again, LZ16 at each load. A FAT file ID is one ROM file: its decompressed
    bytes are the same at every load. Coop_FileLoad is Load's body, the same
    calls in the same order (the root heap's blocks as retail's, the card
-   read as retail's), but for DecompressLZ16(src, dst): the kept bytes of
-   that file ID copied, else decompressed and kept. DecompressLZ16 writes
+   read as retail's), but for decompress_lz16(src, dst): the kept bytes of
+   that file ID copied, else decompressed and kept. decompress_lz16 writes
    dst only (no divider, no square root, no RNG). The kept copies live in
    Coop_ExHeap, at most COOP_LZ_BYTES, and only while it keeps COOP_LZ_ROOM
    free for the root's overflow (Coop_AnHeapAlloc sheds them first). */
@@ -231,18 +231,18 @@ static void Coop_MbgPatch(void) {
 #define COOP_LZ_MAX 0x6000   /* a bigger file is not kept */
 #define COOP_LZ_ROOM 0x18000 /* Coop_ExHeap's largest free block left after a copy */
 namespace Memory {
-void *Allocate(u32 size);
-void *Allocate(u32 size, int align);
-void Deallocate(void *ptr);
+void *allocate(u32 size);
+void *allocate(u32 size, int align);
+void deallocate(void *ptr);
 } // namespace Memory
 extern "C" {
-extern unsigned int gLastUsedFileID;
-unsigned char *GetArchivedFileData(unsigned int id); /* the file in a mounted archive, or 0 */
-int IsLZ77Tagged(const void *a);              /* LZ77-tagged */
-unsigned int GetLZDecompressedSize(const void *p);     /* the LZ header's size */
-void DecompressLZ16(void *src, void *dst);
-int OpenGameFile(void *file, unsigned int id); /* FS_OpenFileFast */
-void UnloadAutoMountedArchive(void);
+extern unsigned int g_last_used_file_id;
+unsigned char *get_archived_file_data(unsigned int id); /* the file in a mounted archive, or 0 */
+int is_lz77_tagged(const void *a);              /* LZ77-tagged */
+unsigned int get_lz_decompressed_size(const void *p);     /* the LZ header's size */
+void decompress_lz16(void *src, void *dst);
+int open_game_file(void *file, unsigned int id); /* FS_OpenFileFast */
+void unload_auto_mounted_archive(void);
 int myFS_ReadFile(void *file, void *dst, int size);
 }
 struct CoopLzEnt {
@@ -262,7 +262,7 @@ extern "C" int Coop_LzShed(void) {
     while (sLz != 0) {
         CoopLzEnt *e = sLz;
         sLz = e->next;
-        x->VDeallocate(e);
+        x->v_deallocate(e);
         n++;
     }
     sLzBytes = 0;
@@ -277,15 +277,15 @@ static void Coop_LzDrop(mHeap::Heap_t *x) { /* the copy unused longest */
         CoopLzEnt *e = *old;
         *old = e->next;
         sLzBytes -= e->size;
-        x->VDeallocate(e);
+        x->v_deallocate(e);
     }
 }
-/* DecompressLZ16(src, dst) for file `id` of `size` bytes */
+/* decompress_lz16(src, dst) for file `id` of `size` bytes */
 static void Coop_LzLoad(u32 id, u32 size, void *src, void *dst) {
     mHeap::Heap_t *x = Coop_ExHeap();
     CoopLzEnt *e;
     if (x == 0 || COOP_PERF_OFF(8)) {
-        DecompressLZ16(src, dst);
+        decompress_lz16(src, dst);
         return;
     }
     sLzClock++;
@@ -301,14 +301,14 @@ static void Coop_LzLoad(u32 id, u32 size, void *src, void *dst) {
 #if COOP_LOG
     sLzMiss++;
 #endif
-    DecompressLZ16(src, dst);
+    decompress_lz16(src, dst);
     if (size > COOP_LZ_MAX)
         return;
     while (sLz != 0 && sLzBytes + size > COOP_LZ_BYTES)
         Coop_LzDrop(x);
-    if (x->VMaxAllocatableSize() < size + sizeof(CoopLzEnt) + COOP_LZ_ROOM)
+    if (x->v_max_allocatable_size() < size + sizeof(CoopLzEnt) + COOP_LZ_ROOM)
         return;
-    e = (CoopLzEnt *)x->VAllocate(size + sizeof(CoopLzEnt), 4);
+    e = (CoopLzEnt *)x->v_allocate(size + sizeof(CoopLzEnt), 4);
     if (e == 0)
         return;
     e->id = id;
@@ -319,31 +319,31 @@ static void Coop_LzLoad(u32 id, u32 size, void *src, void *dst) {
     sLz = e;
     sLzBytes += size;
 }
-/* SharedFilePtr::Load, retail's body (SharedFilePtr.cpp) with Coop_LzLoad */
-extern "C" void *Coop_FileLoad(SharedFilePtr *f) {
+/* SharedFileRef::load, retail's body (SharedFileRef.cpp) with Coop_LzLoad */
+extern "C" void *Coop_FileLoad(SharedFileRef *f) {
     unsigned char *p;
-    gLastUsedFileID = f->fileID;
-    p = GetArchivedFileData(f->fileID);
+    g_last_used_file_id = f->fileID;
+    p = get_archived_file_data(f->fileID);
     if (p != 0) {
         unsigned int size;
         void *mem;
-        if (IsLZ77Tagged(p)) {
+        if (is_lz77_tagged(p)) {
             unsigned char *q = p + 4;
-            size = GetLZDecompressedSize(q);
-            mem = Memory::Allocate(size);
+            size = get_lz_decompressed_size(q);
+            mem = Memory::allocate(size);
             Coop_LzLoad(f->fileID, size, q, mem);
         } else {
             FSFile obj;
-            OpenGameFile(&obj, f->fileID);
+            open_game_file(&obj, f->fileID);
             size = FS_GetLength(&obj);
             FS_CloseFile(&obj);
-            mem = Memory::Allocate(size, 0x20);
+            mem = Memory::allocate(size, 0x20);
             MI_CpuCopy8(p, mem, size);
         }
-        UnloadAutoMountedArchive();
+        unload_auto_mounted_archive();
         DC_StoreRange(mem, size);
-        f->filePtr = mem;
-        return f->filePtr;
+        f->file_ptr = mem;
+        return f->file_ptr;
     }
     {
         FSFile obj2;
@@ -351,39 +351,39 @@ extern "C" void *Coop_FileLoad(SharedFilePtr *f) {
         unsigned int csize;
         unsigned char *raw;
         int fsize;
-        OpenGameFile(&obj2, f->fileID);
+        open_game_file(&obj2, f->fileID);
         fsize = FS_GetLength(&obj2);
         if (fsize <= 8)
             OS_Terminate();
-        raw = (unsigned char *)Memory::Allocate(fsize, 0x20);
+        raw = (unsigned char *)Memory::allocate(fsize, 0x20);
         DC_FlushRange(raw, fsize);
         if (myFS_ReadFile(&obj2, raw, fsize) != fsize)
             return 0;
         FS_CloseFile(&obj2);
-        UnloadAutoMountedArchive();
-        if (IsLZ77Tagged(raw) != 0) {
+        unload_auto_mounted_archive();
+        if (is_lz77_tagged(raw) != 0) {
             unsigned int t;
             void *compressed;
             cp = raw + 4;
-            t = GetLZDecompressedSize(cp);
+            t = get_lz_decompressed_size(cp);
             csize = fsize - 4;
             fsize = t;
-            compressed = Memory::Allocate(csize);
+            compressed = Memory::allocate(csize);
             MI_CpuCopy8(cp, compressed, csize);
-            Memory::Deallocate(raw);
-            raw = (unsigned char *)Memory::Allocate(fsize);
+            Memory::deallocate(raw);
+            raw = (unsigned char *)Memory::allocate(fsize);
             Coop_LzLoad(f->fileID, fsize, compressed, raw);
-            Memory::Deallocate(compressed);
+            Memory::deallocate(compressed);
         }
         DC_StoreRange(raw, fsize);
-        f->filePtr = raw;
-        return f->filePtr;
+        f->file_ptr = raw;
+        return f->file_ptr;
     }
 }
-extern "C" char _ZN13SharedFilePtr4LoadEv[];
+extern "C" char _ZN13SharedFileRef4loadEv[];
 static const u32 sLzWLoad[] = {0xe92d43f0u, 0xe24dd08cu, 0xe1a04000u, 0xe1d410b0u, 0xe59f019cu, 0xe5801000u};
 static void Coop_LzHook(void) {
-    volatile u32 *f = (volatile u32 *)_ZN13SharedFilePtr4LoadEv;
+    volatile u32 *f = (volatile u32 *)_ZN13SharedFileRef4loadEv;
     int i;
     if (f[0] == 0xe51ff004u)
         return;
@@ -421,9 +421,9 @@ extern "C" void Coop_MemoTick(void) {
         u32 size = COOP_MBG_SLOTS * sizeof(CoopInvSlot);
         u8 *p;
         u32 i;
-        if (x == 0 || x->VMaxAllocatableSize() < size + 0x10000)
+        if (x == 0 || x->v_max_allocatable_size() < size + 0x10000)
             return; /* (later: the heap made, room in it) */
-        p = (u8 *)x->VAllocate(size, 4);
+        p = (u8 *)x->v_allocate(size, 4);
         if (p == 0)
             return;
         for (i = 0; i < size; i++)

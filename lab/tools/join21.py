@@ -4,14 +4,14 @@ three files are new (`bin/cooplab --save` a copy of test.sav with slots 0-2 and 
 +0x1000 erased to 0xff: the opening's TOUCH TO START comes first).
 MODE late: P1 hosts file A (new) with P2..P(N-1); the last console JOINs once they are in game.
 MODE rejoin: all in from the lobby; the last console is reset once in game, then JOINs again.
-Dumps each console's gSaveBlock.file (stars, character, flags2) and players' characters; shots."""
+Dumps each console's g_save_block.file (stars, character, flags2) and players' characters; shots."""
 import json, re, struct, sys, time, urllib.request
 PORT, XMAP, OUT, MODE = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 N = int(sys.argv[5]) if len(sys.argv) > 5 else 2
 H = 'http://127.0.0.1:%s' % PORT
 SB = None
 for l in open(XMAP, errors='ignore'):
-    m = re.match(r'#>([0-9A-F]{8})\s+gSaveBlock\b', l)
+    m = re.match(r'(?:#>|\s+)([0-9A-F]{8})\s.*?\bg_save_block\b', l)
     if m: SB = int(m.group(1), 16)
 def get(p, raw=False):
     with urllib.request.urlopen(H + p, timeout=10) as r: b = r.read()

@@ -13,18 +13,18 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--port', type=int, default=8230); ap.add_argument('--near', type=int, default=1)
 ap.add_argument('--secs', type=int, default=70); ap.add_argument('--shots', default='')
 A = ap.parse_args(); set_port(A.port)
-S = {k: sym(k) for k in ('gPlayers', 'St_Talk', 'sActorList')}
+S = {k: sym(k) for k in ('g_players', 'st_talk', 's_actor_list')}
 def plys(i):
     out = []
     for s in range(4):
-        p = r32(i, S['gPlayers'] + 4 * s)
+        p = r32(i, S['g_players'] + 4 * s)
         if not p: out.append(None); continue
         b = mem(i, p, 0x710)
         st_, = struct.unpack('<I', b[0x370:0x374]); x, y, z = struct.unpack('<3i', b[0x5c:0x68])
-        out.append(dict(p=p, talk=st_ == S['St_Talk'], step=b[0x6e3], x=x >> 12, y=y >> 12, z=z >> 12, ch=b[0x6c4] if 0 else None))
+        out.append(dict(p=p, talk=st_ == S['st_talk'], step=b[0x6e3], x=x >> 12, y=y >> 12, z=z >> 12, ch=b[0x6c4] if 0 else None))
     return out
 def boo(i):
-    for a, aid in actors(i, S['sActorList']):
+    for a, aid in actors(i, S['s_actor_list']):
         if aid == 0xd2:
             b = mem(i, a, 0x5d0)
             x, y, z = struct.unpack('<3i', b[0x5c:0x68])

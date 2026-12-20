@@ -2,7 +2,7 @@
 """coins16.py [--port P] [--level 6] [--how warp|pause|death] [--map XMAP]: issue #16.
 Two consoles together in a level; P2 takes red coins and coins, then leaves the
 level (the lab's warp, its pause menu's exit, or a fall). Prints both consoles'
-counters (gNumCoins / gNumRedCoins / gNumStageStars by slot) before and after:
+counters (g_num_coins / g_num_red_coins / g_num_stage_stars by slot) before and after:
 P1's totals must keep what P2 took."""
 import argparse, json, re, struct, time, urllib.request
 
@@ -15,7 +15,7 @@ A = ap.parse_args()
 H = 'http://127.0.0.1:%d' % A.port
 sym = {}
 for line in open(A.map, errors='ignore'):
-    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+(gNumCoins|gNumRedCoins|gNumStageStars)\s', line)
+    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+(g_num_coins|g_num_red_coins|g_num_stage_stars)\s', line)
     if m:
         sym[m.group(2)] = int(m.group(1), 16)
 
@@ -31,9 +31,9 @@ def post(p):
 
 
 def counters(i):
-    c = struct.unpack('<4h', get('/api/mem?i=%d&kind=ram&addr=%d&len=8' % (i, sym['gNumCoins']), True))
-    r = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['gNumRedCoins']), True))
-    s = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['gNumStageStars']), True))
+    c = struct.unpack('<4h', get('/api/mem?i=%d&kind=ram&addr=%d&len=8' % (i, sym['g_num_coins']), True))
+    r = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['g_num_red_coins']), True))
+    s = struct.unpack('<4b', get('/api/mem?i=%d&kind=ram&addr=%d&len=4' % (i, sym['g_num_stage_stars']), True))
     return 'coins %s red %s silver %s' % (list(c), list(r), list(s))
 
 

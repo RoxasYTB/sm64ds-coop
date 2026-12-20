@@ -3,12 +3,12 @@
    - A PC sampler: hardware timer 3 interrupts ~4.1 kHz and the interrupted
      PC is counted by address (ITCM in 64-byte buckets, main RAM in 512-byte
      ones, the 8 hottest of those again in 32-byte ones the next window), and
-     by fManager_c::m_nowLoopProc. Timer 3 is free on the ARM9: OS_Tick uses
+     by FManagerC::m_now_loop_proc. Timer 3 is free on the ARM9: OS_Tick uses
      timer 0, OS_Alarm timer 1, nothing in src/ or mods/ touches 2 or 3.
      The interrupted PC: the BIOS IRQ entry pushes {r0-r3, r12, lr} on the
      IRQ stack, whose top is HW_DTCM_IRQ_STACK_END (0x023c3f80: _start puts
      the IRQ sp at 0x023c3fc0 - 0x40). OS_IrqHandler_ThreadSwitch
-     (src/IRQHandler.cpp) reads that frame as the interrupted thread's r0-r3,
+     (src/IRQHandler.c) reads that frame as the interrupted thread's r0-r3,
      r12 and its PC + 4 (OS_CONTEXT_PC_PLUS4) from the six words above its
      own {lr}, so the last word, 0x023c3f7c, is the interrupted PC + 4
      (ARM or Thumb). IRQs do not nest here, so the frame is always the first
@@ -21,8 +21,8 @@
    Lines (Coop_Log; addresses as A = (addr - 0x01ff8000) / 16, so
    addr = 0x01ff8000 + 16 * A; ITCM is A < 2048):
      104 samples  outside-code  in-BIOS(halt/swi)        every 256 frames
-     107 execute  draw  outside-mainLoop    (samples by m_nowLoopProc)
-     108 create+delete  connect  hooks(1 LoadFile, 2 GX, 4 sampler, 8 sleep,
+     107 execute  draw  outside-main_loop    (samples by m_now_loop_proc)
+     108 create+delete  connect  hooks(1 load_file, 2 GX, 4 sampler, 8 sleep,
                                 16 backup write, 32 sound archive read)
      105 A  samples  overlay    the 16 hottest buckets (overlay: the loaded
                                 overlay holding addr, -1 none = arm9/ITCM)
@@ -33,51 +33,51 @@
      60  loads  load-time  GX-held-mean   every 64 frames (load time summed
                                 over the 64 frames, GX per frame: tenths
                                 of % of a 30 fps frame)
-     67  fileID  time  m_nowLoopProc   a load over 1 ms, at most 8 / 64 frames
-   - Blocking waits: OS_SleepThread, SaveData::SaveDataToCart (the backup
+     67  fileID  time  m_now_loop_proc   a load over 1 ms, at most 8 / 64 frames
+   - Blocking waits: OS_SleepThread, SaveImage::save_data_to_cart (the backup
      EEPROM) and NNS_SndArcReadFile timed by one-word hooks (Coop_PfHook1).
      Only the launcher thread's are counted. An event is queued with its
      caller chain (return addresses found on the stack just after a BL)
      and logged at the next frame's start, right after that frame's spike
      record (100-103); at most 8 a frame, 16 per 64 frames:
      110 kind  time  phase*10000+detail
-           kind 1: a sleep over 2 ms inside mainLoop (phase != NONE) or over
+           kind 1: a sleep over 2 ms inside main_loop (phase != NONE) or over
                    50 ms outside it, not inside one of the calls below
                    (detail 0)
-           kind 2: a backup write (SaveDataToCart: every one; detail
+           kind 2: a backup write (save_data_to_cart: every one; detail
                    file*1000+size; time: the whole call)
            kind 3: a sound archive read over 1 ms (detail: file id % 10000)
      111 H0 H1 H2     the caller chain, innermost first, as H =
      113 H3 H4 H5     (addr - 0x01ff8000) / 2 (0: none); the call is at
                       addr - 4 (ARM) or addr - 1 - 4 (Thumb BL)
      112 blocked  sleeps  longest   a frame whose launcher sleeps inside
-                                    mainLoop (any, loads included) passed 2 ms
+                                    main_loop (any, loads included) passed 2 ms
    Addresses are this build's: symbolize them with build/final_link.o.xMAP
    (config/arm9/overlays/ovNNN/symbols.txt are retail: an overlay is shifted
    by its 109 start minus its retail .text start, the same for all). */
-#include "types.h"
+#include "base_types.h"
 #include "coop.h"
 #if COOP_PERF
-#include "nitro/os/interrupt.h"
-#include "nitro/os/system.h"
-#include "nitro/os/thread.h"
-#include "nitro/os/tick.h"
-#include "nitro/os/cache.h"
-#include "nitro/hw/mmap_tcm.h"
-#include "nitro/mi/memory.h"
-#include "fManager_c.h"
-#include "SharedFilePtr.h"
-#include "SaveData.h"
+#include "nitro/os/os_interrupts.h"
+#include "nitro/os/os_cpu_mode.h"
+#include "nitro/os/os_threads.h"
+#include "nitro/os/os_ticks.h"
+#include "nitro/os/os_cache_ops.h"
+#include "nitro/hw/memory_map_tcm.h"
+#include "nitro/mi/mi_memory_ops.h"
+#include "game/framework/process_manager.h"
+#include "engine/file/shared_file_ref.h"
+#include "engine/save/save_file.h"
 
 extern "C" {
 u16 OS_GetTickLo(void);
-void *Coop_LoadFile(SharedFilePtr *f);
-void MI_SendGXCommand(u32 dmaNo, const void *src, u32 commandLength);
-int NNS_SndArcReadFile(u32 fileId, void *buffer, u32 size, u32 offset);
+void *Coop_LoadFile(SharedFileRef *f);
+void MI_SendGXCommand(u32 dmaNo, const void *src, u32 command_length);
+int NNS_SndArcReadFile(u32 sound_file_id, void *buffer, u32 size, u32 offset);
 struct OverlaySlot { /* FileLoader.cpp */
     int id, start, size;
 };
-extern struct OverlaySlot gLoadedOverlays[12];
+extern struct OverlaySlot g_loaded_overlays[12];
 }
 
 #define COOP_TM3_L (*(volatile u16 *)0x0400010c)
@@ -88,7 +88,7 @@ extern struct OverlaySlot gLoadedOverlays[12];
 #define COOP_PC_NI (0x8000 >> 6)
 #define COOP_PC_W 8
 #define COOP_STK_PAT 0xc0dec0deu
-#define COOP_IRQ_STK_LO 0x023c39c0u /* the launcher thread's stackBottom: below, the SYS stack's check word */
+#define COOP_IRQ_STK_LO 0x023c39c0u /* the launcher thread's stack_bottom: below, the SYS stack's check word */
 
 static u16 sPcM[COOP_PC_NM], sPcI[COOP_PC_NI];
 static u16 sPcWatch[COOP_PC_W];      /* main-RAM buckets seen 32 bytes at a time (0xffff: none) */
@@ -109,8 +109,8 @@ static inline void Coop_PcInc(u16 *c) {
 /* timer 3 (IRQ mode; OSi_IrqCallback clears a timer's entry before it calls it) */
 static void Coop_PcSample(void *) {
     u32 pc = *(volatile u32 *)(HW_DTCM_IRQ_STACK_END - 4) - 4;
-    u32 ph = (u32)fManager_c::m_nowLoopProc;
-    OSi_IrqCallbackInfo[OSi_IRQCALLBACK_NO_TIMER3].func = Coop_PcSample;
+    u32 ph = (u32)FManagerC::m_now_loop_proc;
+    OSi_IrqCallbackInfo[OSi_IRQCALLBACK_NO_TIMER3].irq_handler = Coop_PcSample;
     sPcN++;
     if (ph < 6)
         sPcPh[ph]++;
@@ -193,7 +193,7 @@ struct CoopPfEv {
 };
 static CoopPfEv sEv[COOP_EV_N];
 static u8 sEvN, sEvWin;
-static u8 sIn; /* inside 1 Coop_LoadFile, 2 SaveDataToCart, 4 NNS_SndArcReadFile: their sleeps are theirs */
+static u8 sIn; /* inside 1 Coop_LoadFile, 2 save_data_to_cart, 4 NNS_SndArcReadFile: their sleeps are theirs */
 static u32 sSlTramp[3], sSvTramp[3], sSaTramp[3];
 static u32 sBlkFr, sBlkMax, sBlkN;
 static inline int Coop_PfMain(void) { return OSi_ThreadInfo.current == &OSi_LauncherThread; }
@@ -224,7 +224,7 @@ static int Coop_PfIsRet(u32 a) {
 }
 /* the first return addresses above sp on the launcher's stack */
 static void Coop_PfChain(u32 *h, int n, u32 sp) {
-    u32 top = OSi_LauncherThread.stackBottom, end;
+    u32 top = OSi_LauncherThread.stack_bottom, end;
     const u32 *p = (const u32 *)(sp & ~3u);
     int k = 0;
     end = top - sp < 0x800u ? top : sp + 0x800u;
@@ -244,7 +244,7 @@ static void Coop_PfEvent(int kind, u32 t, s32 c, u32 sp) {
     e = &sEv[sEvN++];
     e->kind = (u8)kind;
     e->t = t;
-    e->c = (s32)fManager_c::m_nowLoopProc * 10000 + c;
+    e->c = (s32)FManagerC::m_now_loop_proc * 10000 + c;
     Coop_PfChain(e->h, 6, sp);
 }
 /* OS_SleepThread: the caller's thread waits (interrupts are off here) */
@@ -258,14 +258,14 @@ extern "C" void Coop_PfSleep(OSThreadQueue *q) {
     t0 = (u32)OS_GetTick();
     ((void (*)(OSThreadQueue *))(void *)sSlTramp)(q);
     t = (u32)OS_GetTick() - t0;
-    ph = (int)fManager_c::m_nowLoopProc;
-    if (ph != fManager_c::NONE) {
+    ph = (int)FManagerC::m_now_loop_proc;
+    if (ph != FManagerC::NONE) {
         sBlkFr += t;
         sBlkN++;
         if (t > sBlkMax)
             sBlkMax = t;
     }
-    if (sIn == 0 && t > (ph != fManager_c::NONE ? 1047u : 26182u)) /* 2 ms; 50 ms */
+    if (sIn == 0 && t > (ph != FManagerC::NONE ? 1047u : 26182u)) /* 2 ms; 50 ms */
         Coop_PfEvent(1, t, 0, (u32)&t0);
 }
 extern "C" int Coop_PfSave(char *d, u32 size, u32 file) {
@@ -302,12 +302,12 @@ static int Coop_PfT(u32 t) { /* ticks -> tenths of % of a 30 fps frame (17,455 t
     u32 v = t < 4000000u ? t * 1000u / 17455u : t / 17455u * 1000u;
     return (int)(v > 999999u ? 999999u : v);
 }
-extern "C" void *Coop_PfLoadFile(SharedFilePtr *f) {
+extern "C" void *Coop_PfLoadFile(SharedFileRef *f) {
     u32 t0 = (u32)OS_GetTick(), t;
     u8 in = sIn;
     void *p;
     sIn = in | 1;
-    p = ((void *(*)(SharedFilePtr *))(void *)sLdTramp)(f);
+    p = ((void *(*)(SharedFileRef *))(void *)sLdTramp)(f);
     sIn = in;
     t = (u32)OS_GetTick() - t0;
     sLdFr += t;
@@ -315,7 +315,7 @@ extern "C" void *Coop_PfLoadFile(SharedFilePtr *f) {
     sLdWinT += t;
     if (t > 523 && sLdLogN < 8) { /* over 1 ms */
         sLdLogN++;
-        Coop_Log(67, f->fileID, Coop_PfT(t), (int)fManager_c::m_nowLoopProc);
+        Coop_Log(67, f->fileID, Coop_PfT(t), (int)FManagerC::m_now_loop_proc);
     }
     return p;
 }
@@ -330,7 +330,7 @@ static void Coop_StkPaint(void) {
     u32 here = 0, sp = (u32)&here, *p, *e;
     OSIntrMode m;
     sStkLo = OSi_LauncherThread.stackTop + 4; /* (its check word below) */
-    if (sp < sStkLo + 0x200 || sp >= OSi_LauncherThread.stackBottom)
+    if (sp < sStkLo + 0x200 || sp >= OSi_LauncherThread.stack_bottom)
         return; /* not on the launcher thread's stack */
     e = (u32 *)((sp - 0x100) & ~3u);
     for (p = (u32 *)sStkLo; p < e; p++)
@@ -360,7 +360,7 @@ static void Coop_PfInit(void) {
         sHooks |= 2;
     if (Coop_PfHook1((void *)&OS_SleepThread, (void *)&Coop_PfSleep, sSlTramp))
         sHooks |= 8;
-    if (Coop_PfHook1((void *)&SaveData::SaveDataToCart, (void *)&Coop_PfSave, sSvTramp))
+    if (Coop_PfHook1((void *)&SaveImage::save_data_to_cart, (void *)&Coop_PfSave, sSvTramp))
         sHooks |= 16;
     if (Coop_PfHook1((void *)&NNS_SndArcReadFile, (void *)&Coop_PfSndRead, sSaTramp))
         sHooks |= 32;
@@ -378,8 +378,8 @@ static void Coop_PfInit(void) {
 static int Coop_OvAt(u32 a) {
     int i;
     for (i = 0; i < 12; i++)
-        if (gLoadedOverlays[i].id != -1 && a - (u32)gLoadedOverlays[i].start < (u32)gLoadedOverlays[i].size)
-            return gLoadedOverlays[i].id;
+        if (g_loaded_overlays[i].id != -1 && a - (u32)g_loaded_overlays[i].start < (u32)g_loaded_overlays[i].size)
+            return g_loaded_overlays[i].id;
     return -1;
 }
 static int Coop_PfA(u32 a) { return (int)((a - 0x01ff8000u) >> 4); }
@@ -390,8 +390,8 @@ static void Coop_PcDump(void) {
     u32 i, k, n = 0, s;
     int w;
     Coop_Log(104, (int)sPcN, (int)sPcOut, (int)sPcBios);
-    Coop_Log(107, (int)sPcPh[fManager_c::EXECUTE], (int)sPcPh[fManager_c::DRAW], (int)sPcPh[fManager_c::NONE]);
-    Coop_Log(108, (int)(sPcPh[fManager_c::CREATE] + sPcPh[fManager_c::DELETE]), (int)sPcPh[fManager_c::CONNECT],
+    Coop_Log(107, (int)sPcPh[FManagerC::EXECUTE], (int)sPcPh[FManagerC::DRAW], (int)sPcPh[FManagerC::NONE]);
+    Coop_Log(108, (int)(sPcPh[FManagerC::CREATE] + sPcPh[FManagerC::DELETE]), (int)sPcPh[FManagerC::CONNECT],
              sHooks);
     /* the 16 hottest buckets, ITCM and main RAM together (one pass, kept sorted) */
     for (i = 0; i < COOP_PC_NI + COOP_PC_NM; i++) {
@@ -447,13 +447,13 @@ static void Coop_PcDump(void) {
     }
     /* the loaded overlays, when they changed */
     for (s = 0, i = 0; i < 12; i++)
-        if (gLoadedOverlays[i].id != -1)
-            s = s * 31u + (u32)gLoadedOverlays[i].id * 7u + (u32)gLoadedOverlays[i].start;
+        if (g_loaded_overlays[i].id != -1)
+            s = s * 31u + (u32)g_loaded_overlays[i].id * 7u + (u32)g_loaded_overlays[i].start;
     if (s != sOvSum) {
         sOvSum = s;
         for (i = 0; i < 12; i++)
-            if (gLoadedOverlays[i].id != -1 && gLoadedOverlays[i].size != 0)
-                Coop_Log(109, gLoadedOverlays[i].id, Coop_PfA((u32)gLoadedOverlays[i].start), gLoadedOverlays[i].size);
+            if (g_loaded_overlays[i].id != -1 && g_loaded_overlays[i].size != 0)
+                Coop_Log(109, g_loaded_overlays[i].id, Coop_PfA((u32)g_loaded_overlays[i].start), g_loaded_overlays[i].size);
     }
     Coop_Log(66, (int)Coop_StkFree(sStkLo, sStkPainted), (int)Coop_StkFree(COOP_IRQ_STK_LO, HW_DTCM_IRQ_STACK_END - COOP_IRQ_STK_LO),
              (int)sStkPainted);

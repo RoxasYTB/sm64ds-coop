@@ -87,7 +87,7 @@ def hashes(off=None):
                 f = fb.read().decode(errors='replace').splitlines()
                 for line in f:
                     p = line.split()
-                    # COOP host logFrame 272 F hash gCoopPerfAB (wbt_context.cpp's Coop_Log:
+                    # COOP host logFrame 272 F hash gCoopPerfAB (wbt_state.cpp's Coop_Log:
                     # each value printed by its last 6 digits)
                     if len(p) >= 6 and p[0] == 'COOP' and p[3] == '272':
                         rows.append((int(p[4]), int(p[5])))

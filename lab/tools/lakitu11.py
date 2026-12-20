@@ -5,7 +5,7 @@ mode 2: player WHO pushes the locked main door (its message open), then the OTHE
 mode 1: WHO reads the door, closes it, walks back to the bridge (Lakitu comes down), the OTHERS step
         onto the bridge right then, nearer to Lakitu.
 Then 25 s: every console's Lakitu state / talker, each player's state; PASS when WHO got Lakitu's
-message on its console and nobody stays frozen (St_NoControl kind 0x12) at the end."""
+message on its console and nobody stays frozen (st_no_control kind 0x12) at the end."""
 import argparse, os, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from labx import *
@@ -15,24 +15,24 @@ ap.add_argument('--who', type=int, default=0); ap.add_argument('--other', defaul
 ap.add_argument('--shots', default='')
 A = ap.parse_args()
 oth = [int(v) for v in A.other.split(',')] if A.other else [i for i in range(A.n) if i != A.who]
-S = {k: sym(k) for k in ('gSaveBlock', 'gPlayers', 'sActorList', 'St_NoControl', 'St_Talk',
-                         'gMsgBoxOpen', 'sHiddenState', 'sFlyToPlayerState', 'sTalkState',
-                         'sLeaveState', 'sArriveState')}
-LST = {S['sHiddenState']: 'hidden', S['sFlyToPlayerState']: 'fly', S['sTalkState']: 'talk',
-       S['sLeaveState']: 'leave', S['sArriveState']: 'arrive'}
-SB = S['gSaveBlock']
+S = {k: sym(k) for k in ('g_save_block', 'g_players', 's_actor_list', 'st_no_control', 'st_talk',
+                         'g_msg_box_open', 's_hidden_state', 's_fly_to_player_state', 's_talk_state',
+                         's_leave_state', 's_arrive_state')}
+LST = {S['s_hidden_state']: 'hidden', S['s_fly_to_player_state']: 'fly', S['s_talk_state']: 'talk',
+       S['s_leave_state']: 'leave', S['s_arrive_state']: 'arrive'}
+SB = S['g_save_block']
 def plst(i):
     out = []
     for s in range(4):
-        p = r32(i, S['gPlayers'] + 4 * s)
+        p = r32(i, S['g_players'] + 4 * s)
         if not p: out.append(None); continue
         st_ = r32(i, p + 0x370); b = mem(i, p + 0x708, 4)
-        nm = {S['St_NoControl']: 'NoCtl', S['St_Talk']: 'Talk'}.get(st_, '%x' % (st_ & 0xffff))
+        nm = {S['st_no_control']: 'NoCtl', S['st_talk']: 'Talk'}.get(st_, '%x' % (st_ & 0xffff))
         if nm == 'NoCtl': nm += '%x' % b[2]
         out.append((p, nm))
     return out
 def lak(i):
-    for a, id_ in actors(i, S['sActorList']):
+    for a, id_ in actors(i, S['s_actor_list']):
         if id_ == 235:
             b = mem(i, a, 0x2e0)
             stp, = struct.unpack('<I', b[0x1ec:0x1f0]); tp, = struct.unpack('<I', b[0x2a0:0x2a4])
@@ -50,7 +50,7 @@ def show(tag):
             who = 'P?'
             for s, q in enumerate(pl):
                 if q and q[0] == lk[1]: who = 'slot%d' % s
-        msg = mem(i, S['gMsgBoxOpen'], 1)[0]
+        msg = mem(i, S['g_msg_box_open'], 1)[0]
         line.append('C%d[msg%d lak=%s/%s ts%s | %s]' % (i + 1, msg, lk[0] if lk else None, who, lk[2] if lk else '',
                     ' '.join(q[1] if q else '.' for q in pl)))
     print(tag, brief(I)); print('   ', ' '.join(line)); sys.stdout.flush()
@@ -74,7 +74,7 @@ def door(i):
     place(i, 0, 790, -930, 0x8000); time.sleep(0.4)
     for k in range(6):
         press(i, 'UP', 30); time.sleep(1.0)
-        if mem(i, S['gMsgBoxOpen'], 1)[0]: return True
+        if mem(i, S['g_msg_box_open'], 1)[0]: return True
     return False
 def bridge(i, z=300, x=0):
     place(i, x, 1150, z, 0x8000)   # (the bridge: y 790-970 for z 0..1600; the moat below)
@@ -87,14 +87,14 @@ if A.mode == 2:
     time.sleep(3)
     show('others on bridge +3s')
     for k in range(10):
-        if not mem(A.who, S['gMsgBoxOpen'], 1)[0]: break
+        if not mem(A.who, S['g_msg_box_open'], 1)[0]: break
         press(A.who, 'A', 4); time.sleep(1.2)
     show('door closed')
     bridge(A.who, 100)
 elif A.mode == 1:
     print('door msg', door(A.who)); time.sleep(1)
     for k in range(10):
-        if not mem(A.who, S['gMsgBoxOpen'], 1)[0]: break
+        if not mem(A.who, S['g_msg_box_open'], 1)[0]: break
         press(A.who, 'A', 4); time.sleep(1.2)
     show('door closed')
     bridge(A.who, 100)
@@ -111,9 +111,9 @@ for k in range(26):
     I = show('t%02d' % k)
     if A.shots and k in (3, 10, 20):
         for x in I: shot(int(x['i']), '%s_t%02d_c%d.png' % (A.shots, k, int(x['i']) + 1))
-    m = mem(A.who, S['gMsgBoxOpen'], 1)[0]
+    m = mem(A.who, S['g_msg_box_open'], 1)[0]
     lk = lak(A.who)
-    me = r32(A.who, S['gPlayers'])
+    me = r32(A.who, S['g_players'])
     if lk and lk[1] == me and (lk[0] == 'leave' or (lk[0] == 'talk' and lk[2] >= 1)): got = True  # its box went up for WHO
     if m: press(A.who, 'A', 4)  # the message, read on
 frozen = []

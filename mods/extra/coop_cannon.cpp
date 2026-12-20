@@ -3,22 +3,22 @@
 
    ---- What retail does (src/game/actors/d_a_cnn.cpp) ----
    The cannon waits sunk 400 under its lid (state 2); the first player its
-   collider reports climbs in (TryEnterCannonState), it rises, turns, tilts
+   collider reports climbs in (try_enter_cannon_state), it rises, turns, tilts
    to 0x2000 and hands the player to the camera's first-person aim
-   (Player_StartCannonAim). Its Render skips load steps 3-4, so the rider
+   (player_start_cannon_aim). Its Render skips load steps 3-4, so the rider
    never sees it. The aim is the camera's own: yaw from the input record
-   (GetAngleToCamera, lockstep), pitch mAngleX from its stick integration
-   (dCamera_c::InsideCannonState_Main), read by St_Cannon_Main at the shot.
+   (get_angle_to_camera, lockstep), pitch m_angle_x from its stick integration
+   (dCamera_c::inside_cannon_state_main), read by st_cannon_main at the shot.
 
    ---- The other player's aim ----
    Its pitch was this console's camera's. Each slot's pitch is now run here
-   as InsideCannonState_Main runs it, from the slot's controller record
-   (gControllerInputs, lockstep): set where the camera's Init takes it (the
-   rider's mAngle.x, Coop_CnnInside), stepped once per game frame in the
+   as inside_cannon_state_main runs it, from the slot's controller record
+   (g_controller_inputs, lockstep): set where the camera's Init takes it (the
+   rider's m_angle.x, Coop_CnnInside), stepped once per game frame in the
    link step (Coop_CnnFrame: the controllers still hold the last frame's,
    which the camera, last in the execute order, used). The other player's
-   shot takes it (Coop_CnnYaw / Coop_CnnFly put it in the camera's mAngleX
-   around St_Cannon_Main's read). Ours keeps the real camera; its run here
+   shot takes it (Coop_CnnYaw / Coop_CnnFly put it in the camera's m_angle_x
+   around st_cannon_main's read). Ours keeps the real camera; its run here
    is checked against it (log 150).
 
    ---- The other player's cannon ----
@@ -35,7 +35,7 @@
    A cannon past state 2 takes no one, and both consoles run the same
    collider pass in the same order (players by aid, Coop_NativeOrder): when
    both touch it the same frame, the same player gets it everywhere (the
-   last overlap the pass writes: aid 0). TryEnterCannonState refuses too a
+   last overlap the pass writes: aid 0). try_enter_cannon_state refuses too a
    player when the other one is inside a cannon within 200 of it (our run,
    or the held other's truths: its console has that cannon taken).
 
@@ -53,8 +53,8 @@
    it in code. Here it is played backwards, seen by both players: from the
    shot's aim (the barrel as Coop_CnnShow drew it), the barrel tilts down,
    the cannon turns back home, then sinks as slowly as it rose. Coop_CnnPre
-   takes over step 4 before its first run, as steps 5-7, which StateLoad
-   leaves alone (no case, no rider pinned) but for mTimer++ and the pose;
+   takes over step 4 before its first run, as steps 5-7, which state_load
+   leaves alone (no case, no rider pinned) but for m_timer++ and the pose;
    a hook on the class's Render slot draws them.
      5  tilt to 0 in 16 frames, wait 10
      6  turn home in 32 frames, wait 10 (sound 0x14d at its start)
@@ -62,47 +62,47 @@
         sound 0x14c at its start; then waiting again, as step 4 ends
    Fixed lengths: the frame it takes riders again is the same on both
    consoles even where the shot's pitch differs (the pitch only shows).
-   mMuzzlePos (variants 0/1's) keeps the start pitch and yaw. Solid again
+   m_muzzle_pos (variants 0/1's) keeps the start pitch and yaw. Solid again
    from step 5 frame 16 (the shot well away) to the sink.
 
    Log 150 F emulated real (our pitch run here differs from our camera),
    151 F aid*10+held pitch0 (an aim starts), 152 F aid pitch (a shot's
    pitch: compare the two consoles), 153 F aid otherAid (entry refused),
    154 F cannon on (solid), 156 F cannon step (stowing: a phase starts). */
-#include "common.h"
-#include "types.h"
+#include "game/game_common.h"
+#include "base_types.h"
 #include "coop.h"
-#include "daPly_c.h"
-#include "daCnn_c.h"
-#include "dCamera_c.h"
-#include "private/controller_input.h"
-#include "math/Approach.h"
-#include "math/CalcLib.h"
-#include "nitro/fx/fx.h"
-#include "Sound.h"
+#include "game/player/player_actor.h"
+#include "game/actors/object/cannon.h"
+#include "game/camera/camera.h"
+#include "engine/input/controller_state.h"
+#include "engine/math/approach_helpers.h"
+#include "engine/math/calc.h"
+#include "nitro/fx/fx_types.h"
+#include "audio/sound_player.h"
 
-extern daPly_c *gPlayers[];
-extern dCamera_c *gCamera;
-extern daPly_c::State St_Cannon; /* St_Cannon */
+extern daPly_c *g_players[];
+extern dCamera_c *g_camera;
+extern daPly_c::MachineState st_cannon; /* st_cannon */
 extern "C" {
-extern ControllerInput gControllerInputs[];
-short GetAngleToCamera(int i);
+extern PadInputState g_controller_inputs[];
+short get_angle_to_camera(int i);
 s32 Coop_DoorFrame(void); /* sNs.F in a session, else -1 (coop_native.cpp) */
-u32 Coop_HeldTruth(int slot, Vector3 *pos, u8 *step); /* the held other's truth state (coop_native.cpp) */
+u32 Coop_HeldTruth(int slot, FxVec3 *pos, u8 *step); /* the held other's truth state (coop_native.cpp) */
 int Coop_NsHasSlot(int slot); /* that slot's player is in the session (coop_native.cpp) */
 }
-#define CNN_N 4 /* players: by gPlayers slot (the 2-player mode: 0, 1) */
+#define CNN_N 4 /* players: by g_players slot (the 2-player mode: 0, 1) */
 
 #define COOP_CNN_NEAR (200 << 12) /* one cannon's reach (its collider: 80 + a player's 40) */
 #define COOP_CNN_HELD (400 << 12) /* a held rider's cannon */
 
 struct CnnAim {
-    s16 pitch; /* the camera's mAngleX */
-    s16 scale; /* its mInputScale */
+    s16 pitch; /* the camera's m_angle_x */
+    s16 scale; /* its m_input_scale */
     u8 on, held, bad;
 };
 static CnnAim sAim[CNN_N];
-static u32 sCnnOthers[CNN_N]; /* by slot: uniqueID of the cannon that other player rides (Coop_CnnPre) */
+static u32 sCnnOthers[CNN_N]; /* by slot: unique_id of the cannon that other player rides (Coop_CnnPre) */
 static u32 sCnnHelds[CNN_N];  /* the cannon shown for that held other */
 static s16 sCamKeep;   /* our camera's pitch, while the other's shot reads its own */
 static u8 sCamSet;
@@ -115,41 +115,41 @@ static int Coop_CnnAid(int slot) { return slot == 0 ? Coop_GetLocalAid() : Coop_
 static int Coop_CnnSlot(const daPly_c *p) {
     int s;
     for (s = 1; s < CNN_N; s++)
-        if (p != 0 && gPlayers[s] == p && Coop_NsHasSlot(s))
+        if (p != 0 && g_players[s] == p && Coop_NsHasSlot(s))
             return s;
     return 0;
 }
-/* inside a cannon: St_Cannon before the shot (IsInsideOfCannon also counts
+/* inside a cannon: st_cannon before the shot (is_inside_of_cannon also counts
    step 3, the wing cap's flight out) */
 static int Coop_CnnRiding(daPly_c *p) {
-    return (u32)p->mState == (u32)&St_Cannon && p->mStateStep < 2;
+    return (u32)p->m_state == (u32)&st_cannon && p->m_state_step < 2;
 }
 /* the held other's truths: inside a cannon, at its step (-1: not) */
-static int Coop_CnnTruthIn(int slot, Vector3 *at) {
+static int Coop_CnnTruthIn(int slot, FxVec3 *at) {
     u8 step;
-    if (Coop_HeldTruth(slot, at, &step) != (u32)&St_Cannon || step >= 2)
+    if (Coop_HeldTruth(slot, at, &step) != (u32)&st_cannon || step >= 2)
         return -1;
     return step;
 }
 
-/* Player_StartCannonAim's SetInsideCannonState: the aim starts (the camera's
-   Init: mAngleX = the rider's mAngle.x, mInputScale 0) */
+/* player_start_cannon_aim's set_inside_cannon_state: the aim starts (the camera's
+   Init: m_angle_x = the rider's m_angle.x, m_input_scale 0) */
 extern "C" void Coop_CnnInside(dCamera_c *cam, unsigned char no) {
-    if (no < CNN_N && gPlayers[no] != 0) {
+    if (no < CNN_N && g_players[no] != 0) {
         CnnAim *a = &sAim[no];
         a->on = 1;
         a->held = a->bad = 0;
-        a->pitch = gPlayers[no]->mAngle.x;
+        a->pitch = g_players[no]->m_angle.x;
         a->scale = 0;
         Coop_Log(151, Coop_DoorFrame(), Coop_CnnAid(no) * 10, a->pitch);
     }
-    cam->SetInsideCannonState(no);
+    cam->set_inside_cannon_state(no);
 }
 
-/* InsideCannonState_Main's pitch for slot s, one frame */
-static void Coop_CnnAimStep(CnnAim *a, const ControllerInput *c) {
+/* inside_cannon_state_main's pitch for slot s, one frame */
+static void Coop_CnnAimStep(CnnAim *a, const PadInputState *c) {
     s16 mag = c->mag;
-    ApproachLinear2(a->scale, mag, (s16)(mag != 0 ? 0xa0 : 0x400));
+    approach_linear2(a->scale, mag, (s16)(mag != 0 ? 0xa0 : 0x400));
     if (mag != 0) {
         int step = c->mode == 2 ? 0x240 : 0x200;
         s16 y = (s16)FX_MUL(c->ny, a->scale);
@@ -169,10 +169,10 @@ static void Coop_CnnAimStep(CnnAim *a, const ControllerInput *c) {
 extern "C" void Coop_CnnFrame(const u8 *paused) {
     int s;
     for (s = 0; s < CNN_N; s++) {
-        daPly_c *p = gPlayers[s];
+        daPly_c *p = g_players[s];
         CnnAim *a = &sAim[s];
-        Vector3 at;
-        int in = p != 0 && (u32)p->mState == (u32)&St_Cannon && p->mStateStep == 1;
+        FxVec3 at;
+        int in = p != 0 && (u32)p->m_state == (u32)&st_cannon && p->m_state_step == 1;
         if (!in && s != 0 && p != 0 && Coop_CnnTruthIn(s, &at) == 1) {
             in = 1; /* held: from its truths, from 45 degrees */
             if (!a->on || !a->held) {
@@ -189,31 +189,31 @@ extern "C" void Coop_CnnFrame(const u8 *paused) {
         }
         if (!a->on || paused[s])
             continue;
-        Coop_CnnAimStep(a, &gControllerInputs[s]);
-        if (s == 0 && gCamera != 0 && a->pitch != gCamera->mAngleX) {
+        Coop_CnnAimStep(a, &g_controller_inputs[s]);
+        if (s == 0 && g_camera != 0 && a->pitch != g_camera->m_angle_x) {
             if ((a->bad++ & 31) == 0)
-                Coop_Log(150, Coop_DoorFrame(), a->pitch, gCamera->mAngleX);
-            a->pitch = gCamera->mAngleX; /* (ours: the camera's own) */
+                Coop_Log(150, Coop_DoorFrame(), a->pitch, g_camera->m_angle_x);
+            a->pitch = g_camera->m_angle_x; /* (ours: the camera's own) */
         }
     }
 }
 
-/* St_Cannon_Main's shot: its yaw (GetAngleToCamera), and for the other
-   player its own pitch in the camera's mAngleX until SetFlyState */
+/* st_cannon_main's shot: its yaw (get_angle_to_camera), and for the other
+   player its own pitch in the camera's m_angle_x until set_fly_state */
 extern "C" short Coop_CnnYaw(int no) {
-    if (Coop_NativeRunning() && gCamera != 0 && (u32)no < CNN_N) {
+    if (Coop_NativeRunning() && g_camera != 0 && (u32)no < CNN_N) {
         if (no != 0) {
-            sCamKeep = gCamera->mAngleX;
+            sCamKeep = g_camera->m_angle_x;
             sCamSet = 1;
-            gCamera->mAngleX = sAim[no].on ? sAim[no].pitch : 0x2000; /* (none: the cannon's tilt) */
+            g_camera->m_angle_x = sAim[no].on ? sAim[no].pitch : 0x2000; /* (none: the cannon's tilt) */
         }
-        Coop_Log(152, Coop_DoorFrame(), Coop_CnnAid(no), gCamera->mAngleX);
+        Coop_Log(152, Coop_DoorFrame(), Coop_CnnAid(no), g_camera->m_angle_x);
     }
     {
-        short yaw = GetAngleToCamera(no);
-        if (gCamera != 0 && (u32)no < CNN_N) { /* the barrel at the shot, for the stowing */
+        short yaw = get_angle_to_camera(no);
+        if (g_camera != 0 && (u32)no < CNN_N) { /* the barrel at the shot, for the stowing */
             sShotYaw[no] = (s16)(yaw + 0x8000);
-            sShotPitch[no] = (s16)(0x4000 - gCamera->mAngleX);
+            sShotPitch[no] = (s16)(0x4000 - g_camera->m_angle_x);
             sShotSet[no] = 1;
         }
         return yaw;
@@ -221,33 +221,33 @@ extern "C" short Coop_CnnYaw(int no) {
 }
 extern "C" void Coop_CnnFly(dCamera_c *cam, unsigned char no) {
     if (sCamSet) {
-        cam->mAngleX = sCamKeep;
+        cam->m_angle_x = sCamKeep;
         sCamSet = 0;
     }
-    cam->SetFlyState(no);
+    cam->set_fly_state(no);
 }
 
-/* TryEnterCannonState's IsFlying: also no, the other player being inside a
+/* try_enter_cannon_state's is_flying: also no, the other player being inside a
    cannon this close (one rider per cannon) */
 extern "C" int Coop_CnnBusy(daPly_c *p) {
     int s;
-    if (p->IsFlying())
+    if (p->is_flying())
         return 1;
-    if (!Coop_NativeRunning() || gPlayers[0] == 0)
+    if (!Coop_NativeRunning() || g_players[0] == 0)
         return 0;
     for (s = 0; s < CNN_N; s++) { /* every other player of the session */
-        daPly_c *o = gPlayers[s];
-        Vector3 at;
+        daPly_c *o = g_players[s];
+        FxVec3 at;
         if (o == 0 || o == p || !Coop_NsHasSlot(s))
             continue;
         if (Coop_CnnRiding(o))
-            at = o->mPos;
+            at = o->m_pos;
         else if (s == 0 || Coop_CnnTruthIn(s, &at) < 0)
             continue;
-        if (Vec3_HorzDist(&at, &p->mPos) >= COOP_CNN_NEAR)
+        if (vec3_horz_dist(&at, &p->m_pos) >= COOP_CNN_NEAR)
             continue;
         if ((sBusyN++ & 31) == 0) /* (asked every frame of the touch) */
-            Coop_Log(153, Coop_DoorFrame(), Coop_CnnAid(p->mPlayerNo & 3), Coop_CnnAid(s));
+            Coop_Log(153, Coop_DoorFrame(), Coop_CnnAid(p->m_player_no & 3), Coop_CnnAid(s));
         return 1;
     }
     return 0;
@@ -257,9 +257,9 @@ extern "C" int Coop_CnnBusy(daPly_c *p) {
 typedef s32 (*CnnRenderFn)(daCnn_c *);
 static CnnRenderFn sCnnRenderOrig;
 static s32 Coop_CnnRender(daCnn_c *c) {
-    if (c->mState == 3 && c->mLoadStep >= 5) {
-        c->mModel.UpdateVerts();
-        c->mModel.Render(0);
+    if (c->m_state == 3 && c->m_load_step >= 5) {
+        c->m_model.update_verts();
+        c->m_model.render(0);
         return 1;
     }
     return sCnnRenderOrig(c);
@@ -272,58 +272,58 @@ static void Coop_CnnHook(daCnn_c *c) { /* daCnn_c's vtable (ov098 .data, reloade
     }
 }
 static void Coop_CnnPhase(daCnn_c *c, int step) {
-    c->mLoadStep = (u8)step;
-    c->mTimer = 0;
-    Coop_Log(156, Coop_DoorFrame(), (int)(c->uniqueID & 0xffff), step);
+    c->m_load_step = (u8)step;
+    c->m_timer = 0;
+    Coop_Log(156, Coop_DoorFrame(), (int)(c->unique_id & 0xffff), step);
 }
-/* Steps 5-7, before the cannon's update (StateLoad then counts mTimer) */
+/* Steps 5-7, before the cannon's update (state_load then counts m_timer) */
 static void Coop_CnnStow(daCnn_c *c) {
     int t;
-    if (c->mLoadStep == 4) { /* the shot: from the barrel as it was aimed */
-        int no = c->mPlayer != 0 ? c->mPlayer->mPlayerNo : 0;
+    if (c->m_load_step == 4) { /* the shot: from the barrel as it was aimed */
+        int no = c->m_player != 0 ? c->m_player->m_player_no : 0;
         if ((u32)no < CNN_N && sShotSet[no]) {
-            c->mMuzzlePos.x = sShotPitch[no];
-            c->mMuzzlePos.y = sShotYaw[no];
+            c->m_muzzle_pos.x = sShotPitch[no];
+            c->m_muzzle_pos.y = sShotYaw[no];
             sShotSet[no] = 0;
         } else {
-            c->mMuzzlePos.x = c->mAngle.x;
-            c->mMuzzlePos.y = (s16)(c->mAngle.y + 0x4000); /* (step 3's yaw is the camera's + 0x4000) */
+            c->m_muzzle_pos.x = c->m_angle.x;
+            c->m_muzzle_pos.y = (s16)(c->m_angle.y + 0x4000); /* (step 3's yaw is the camera's + 0x4000) */
         }
         Coop_CnnPhase(c, 5);
     }
-    t = c->mTimer;
-    if (c->mLoadStep == 5) {
-        int p0 = (s16)c->mMuzzlePos.x;
-        c->mAngle.x = (s16)(t >= 16 ? 0 : p0 - p0 * t / 16);
-        c->mAngle.y = (s16)c->mMuzzlePos.y;
+    t = c->m_timer;
+    if (c->m_load_step == 5) {
+        int p0 = (s16)c->m_muzzle_pos.x;
+        c->m_angle.x = (s16)(t >= 16 ? 0 : p0 - p0 * t / 16);
+        c->m_angle.y = (s16)c->m_muzzle_pos.y;
         if (t < 26)
             return;
         Coop_CnnPhase(c, 6);
-        Sound::PlayBank3(0x14d, c->mCamSpacePos);
+        Audio::play_bank3(0x14d, c->m_cam_space_pos);
         t = 0;
     }
-    if (c->mLoadStep == 6) {
-        int y0 = (s16)c->mMuzzlePos.y, d = (s16)(c->mHomeAngleY - y0);
-        c->mAngle.x = 0;
-        c->mAngle.y = (s16)(t >= 32 ? c->mHomeAngleY : y0 + d * t / 32);
+    if (c->m_load_step == 6) {
+        int y0 = (s16)c->m_muzzle_pos.y, d = (s16)(c->m_home_angle_y - y0);
+        c->m_angle.x = 0;
+        c->m_angle.y = (s16)(t >= 32 ? c->m_home_angle_y : y0 + d * t / 32);
         if (t < 42)
             return;
         Coop_CnnPhase(c, 7);
-        c->Earthquake(c->mPos, 0x1f4000);
-        Sound::PlayBank3(0x14c, c->mCamSpacePos);
+        c->earthquake(c->m_pos, 0x1f4000);
+        Audio::play_bank3(0x14c, c->m_cam_space_pos);
         t = 0;
     }
-    if (c->mLoadStep == 7) {
-        c->mAngle.x = 0;
-        c->mAngle.y = c->mHomeAngleY;
-        c->mPos.y = c->mSpawnPos.y - 0xa000 * (t > 40 ? 40 : t);
+    if (c->m_load_step == 7) {
+        c->m_angle.x = 0;
+        c->m_angle.y = c->m_home_angle_y;
+        c->m_pos.y = c->m_spawn_pos.y - 0xa000 * (t > 40 ? 40 : t);
         if (t < 40)
             return;
-        c->mState = 2; /* as retail's step 4 ends */
-        c->mdCcAc_c.flags &= ~1;
-        c->mPos.y = c->mSpawnPos.y - 0x190000;
-        c->mPlayer = 0;
-        c->mPrevAngle.y = c->mAngle.y;
+        c->m_state = 2; /* as retail's step 4 ends */
+        c->md_cc_ac_c.flags &= ~1;
+        c->m_pos.y = c->m_spawn_pos.y - 0x190000;
+        c->m_player = 0;
+        c->m_prev_angle.y = c->m_angle.y;
     }
 }
 
@@ -333,97 +333,97 @@ extern "C" void Coop_CnnPre(dActor_c *a) {
     daCnn_c *c = (daCnn_c *)a;
     daPly_c *r;
     int run = Coop_NativeRunning(), solid, up;
-    if (c->mVariant != 2)
+    if (c->m_variant != 2)
         return;
     Coop_CnnHook(c);
-    if (c->mState == 3 && c->mLoadStep >= 4)
+    if (c->m_state == 3 && c->m_load_step >= 4)
         Coop_CnnStow(c);
-    r = c->mState == 3 ? c->mPlayer : 0;
-    up = c->mState == 3 && (c->mLoadStep == 6 || (c->mLoadStep == 5 && c->mTimer >= 16));
-    solid = run && ((r != 0 && c->mLoadStep >= 1 && c->mLoadStep <= 3 && Coop_CnnRiding(r) &&
-                     !r->mIsBodyClsnEnabled) || up);
+    r = c->m_state == 3 ? c->m_player : 0;
+    up = c->m_state == 3 && (c->m_load_step == 6 || (c->m_load_step == 5 && c->m_timer >= 16));
+    solid = run && ((r != 0 && c->m_load_step >= 1 && c->m_load_step <= 3 && Coop_CnnRiding(r) &&
+                     !r->m_is_body_clsn_enabled) || up);
     if (run && Coop_CnnSlot(r))
-        sCnnOthers[Coop_CnnSlot(r)] = c->uniqueID;
-    if (c->mState == 3) {
-        u32 f = solid ? c->mdCcAc_c.flags & ~1u : c->mdCcAc_c.flags | 1u; /* (retail: off in state 3) */
-        if (f != c->mdCcAc_c.flags)
-            Coop_Log(154, Coop_DoorFrame(), (int)(c->uniqueID & 0xffff), solid);
-        c->mdCcAc_c.flags = f;
-        c->mdCcAc_c.radius = solid ? 0xa0000 : 0x50000;
-    } else if (c->mdCcAc_c.radius != 0x50000) {
-        c->mdCcAc_c.radius = 0x50000;
+        sCnnOthers[Coop_CnnSlot(r)] = c->unique_id;
+    if (c->m_state == 3) {
+        u32 f = solid ? c->md_cc_ac_c.flags & ~1u : c->md_cc_ac_c.flags | 1u; /* (retail: off in state 3) */
+        if (f != c->md_cc_ac_c.flags)
+            Coop_Log(154, Coop_DoorFrame(), (int)(c->unique_id & 0xffff), solid);
+        c->md_cc_ac_c.flags = f;
+        c->md_cc_ac_c.radius = solid ? 0xa0000 : 0x50000;
+    } else if (c->md_cc_ac_c.radius != 0x50000) {
+        c->md_cc_ac_c.radius = 0x50000;
     }
 }
 
 /* Draw cannon c risen at `at` (0: where it is), aimed by the other player */
-static void Coop_CnnShow(daCnn_c *c, const Vector3 *at, int slot) {
-    dExtSimpleModel_c *m = &c->mModel;
-    ModelBone *b = m->data.bones;
+static void Coop_CnnShow(daCnn_c *c, const FxVec3 *at, int slot) {
+    dExtSimpleModel_c *m = &c->m_model;
+    ModelJoint *b = m->data.bones;
     VecFx32 t = m->mat4x3.t;
-    u16 ry = b[0].rotY, rx = b[1].rotX;
-    s32 tx = b[1].transX, ty = b[1].transY, tz = b[1].transZ;
+    u16 ry = b[0].rot_y, rx = b[1].rot_x;
+    s32 tx = b[1].trans_x, ty = b[1].trans_y, tz = b[1].trans_z;
     s16 pitch = sAim[slot].on ? sAim[slot].pitch : 0x2000;
     if (at != 0) {
         m->mat4x3.t.x = at->x >> 3;
         m->mat4x3.t.y = at->y >> 3;
         m->mat4x3.t.z = at->z >> 3;
     }
-    b[0].rotY = (u16)(GetAngleToCamera(slot) + 0x8000);
-    b[1].rotX = (u16)(0x4000 - pitch);
-    b[1].transX = 0;
-    b[1].transY = c->mBarrelRestY;
-    b[1].transZ = 0;
-    m->UpdateVerts();
-    m->Render(0);
+    b[0].rot_y = (u16)(get_angle_to_camera(slot) + 0x8000);
+    b[1].rot_x = (u16)(0x4000 - pitch);
+    b[1].trans_x = 0;
+    b[1].trans_y = c->m_barrel_rest_y;
+    b[1].trans_z = 0;
+    m->update_verts();
+    m->render(0);
     m->mat4x3.t = t;
-    b[0].rotY = ry;
-    b[1].rotX = rx;
-    b[1].transX = tx;
-    b[1].transY = ty;
-    b[1].transZ = tz;
+    b[0].rot_y = ry;
+    b[1].rot_x = rx;
+    b[1].trans_x = tx;
+    b[1].trans_y = ty;
+    b[1].trans_z = tz;
 }
 static daCnn_c *Coop_CnnById(u32 id) {
-    dActor_c *a = id != 0 ? dActor_c::FindWithID(id) : 0;
-    return a != 0 && a->actorID == 0xcf ? (daCnn_c *)a : 0;
+    dActor_c *a = id != 0 ? dActor_c::find_with_id(id) : 0;
+    return a != 0 && a->actor_id_value == 0xcf ? (daCnn_c *)a : 0;
 }
 
-/* daPly_c::Render's Coop_IsPeerInStage for the other player: its cannon
+/* daPly_c::render's Coop_IsPeerInStage for the other player: its cannon
    drawn first; 0 (not drawn) while held inside one */
 extern "C" int Coop_CnnPeerGate(int slot, u8 levelId, s8 areaId) {
     daPly_c *q;
     daCnn_c *c;
-    Vector3 at;
+    FxVec3 at;
     u32 *held;
     if (!Coop_IsPeerInStage(slot, levelId, areaId))
         return 0;
-    if (slot < 1 || slot >= CNN_N || gPlayers[slot] == 0 || !Coop_NativeRunning())
+    if (slot < 1 || slot >= CNN_N || g_players[slot] == 0 || !Coop_NativeRunning())
         return 1;
-    q = gPlayers[slot];
+    q = g_players[slot];
     held = &sCnnHelds[slot];
     if (Coop_CnnRiding(q)) {
         c = Coop_CnnById(sCnnOthers[slot]);
-        if (c != 0 && c->mState == 3 && c->mLoadStep == 3 && c->mPlayer == q)
+        if (c != 0 && c->m_state == 3 && c->m_load_step == 3 && c->m_player == q)
             Coop_CnnShow(c, 0, slot);
         return 1;
     }
     if (Coop_CnnTruthIn(slot, &at) < 0)
         return 1;
     c = Coop_CnnById(*held);
-    if (c == 0 || c->mVariant != 2 || Vec3_HorzDist(&c->mPos, &at) >= COOP_CNN_HELD) {
+    if (c == 0 || c->m_variant != 2 || vec3_horz_dist(&c->m_pos, &at) >= COOP_CNN_HELD) {
         dActor_c *e = 0;
         c = 0;
         *held = 0;
-        while ((e = dActor_c::FindWithActorID(0xcf, e)) != 0) {
+        while ((e = dActor_c::find_with_actor_id(0xcf, e)) != 0) {
             daCnn_c *k = (daCnn_c *)e;
-            if (k->mVariant == 2 && Vec3_HorzDist(&k->mPos, &at) < COOP_CNN_HELD) {
+            if (k->m_variant == 2 && vec3_horz_dist(&k->m_pos, &at) < COOP_CNN_HELD) {
                 c = k;
-                *held = k->uniqueID;
+                *held = k->unique_id;
                 break;
             }
         }
     }
-    if (c != 0 && c->mState == 2) /* (sunk here: shown risen; one here in use shows itself) */
-        Coop_CnnShow(c, &c->mSpawnPos, slot);
+    if (c != 0 && c->m_state == 2) /* (sunk here: shown risen; one here in use shows itself) */
+        Coop_CnnShow(c, &c->m_spawn_pos, slot);
     return 0;
 }
 
@@ -433,13 +433,13 @@ extern "C" int Coop_CnnPeerGate(int slot, u8 levelId, s8 areaId) {
    its cannon opened, the save's bit, kept if the game saves). Called with our
    player's update (Coop_NsPre). Log 157 0 from to. */
 void Coop_FollowTo(int level);
-void OpenCannonInLevel(signed char level);
-extern signed char gCurrentSublevel;
+void open_cannon_in_level(signed char level);
+extern signed char g_current_sublevel;
 static u8 sDbgWarp, sDbgT;
 extern "C" void Coop_CnnDebugWarp(void) {
-    daPly_c *p = gPlayers[0];
-    int lv = (u8)gCurrentSublevel;
-    if (sDbgWarp || p == 0 || lv < 1 || lv > 5 || !p->HasControl()) {
+    daPly_c *p = g_players[0];
+    int lv = (u8)g_current_sublevel;
+    if (sDbgWarp || p == 0 || lv < 1 || lv > 5 || !p->has_control()) {
         sDbgT = 0;
         return;
     }
@@ -447,7 +447,7 @@ extern "C" void Coop_CnnDebugWarp(void) {
         return;
     sDbgWarp = 1;
     if (COOP_DEBUG_LEVEL == 7)
-        OpenCannonInLevel(7);
+        open_cannon_in_level(7);
     Coop_Log(157, 0, lv, COOP_DEBUG_LEVEL);
     Coop_FollowTo(COOP_DEBUG_LEVEL);
 }

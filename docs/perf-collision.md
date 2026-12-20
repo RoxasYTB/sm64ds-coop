@@ -45,7 +45,7 @@ En build debug (COOP_LOG), un bit de `gCoopPerfAB` (cmd 5 du lab) coupe chaque o
 - Les patchs sont posés ou retirés dans `Coop_ActorHooks`, à chaque image.
 - En release, ces bits n'existent pas.
 - `gCoopPerfAB` est défini dans coop_actors.cpp tant que perf/cpu n'est pas mergé.
-  - **Au merge avec perf/cpu**, coop_memo.cpp le définit aussi : supprimer la définition de coop_actors.cpp, ou compiler avec `-DCOOP_PERFAB_ELSEWHERE`.
+  - Au merge avec perf/cpu, coop_memo.cpp le définit aussi : supprimer la définition de coop_actors.cpp, ou compiler avec `-DCOOP_PERFAB_ELSEWHERE`.
 
 ## Pour le test du lot (intégrateur)
 
@@ -56,20 +56,20 @@ En build debug (COOP_LOG), un bit de `gCoopPerfAB` (cmd 5 du lab) coupe chaque o
 
 ## À faire (pas écrit, faute de temps ou d'exactitude prouvée)
 
-- **Arrêt anticipé de la descente du sondage de sol** (Gnd), une fois un sol trouvé et la cellule sous bestY.
+- Arrêt anticipé de la descente du sondage de sol (Gnd), une fois un sol trouvé et la cellule sous bestY.
   - Ce n'est pas prouvé exact. Avec la tolérance des bords (0x20000), un prisme listé dans une cellule plus basse peut avoir H > bestY sous la sonde.
   - Ça dépend du générateur de KCL. À tenter seulement avec un auto-contrôle de type COOP_GM_VERIFY sur un sweep complet.
-- **Feuille identique à la précédente** dans la colonne du Gnd.
+- Feuille identique à la précédente dans la colonne du Gnd.
   - Exact : tout prisme y retesté est rejeté, et seul le scratch gKcScratchPc.surface diffère, alors que tous ses lecteurs le remplissent d'abord.
   - Gain inconnu : il faut d'abord compter dans le lab la part de feuilles répétées non vides.
-- **Descente de l'octree** : repartir du nœud parent plutôt que de la racine quand la cellule suivante est une sœur. C'est exact (navigation pure) mais il faut un patch asm plus gros de la boucle.
-- **`dBgW_Kc::DetectClsn(dBgCh_Lin&)`** : `Vec3_Dist` (racine) par candidat touché, avant `bestDist <= dist`.
+- Descente de l'octree : repartir du nœud parent plutôt que de la racine quand la cellule suivante est une sœur. C'est exact (navigation pure) mais il faut un patch asm plus gros de la boucle.
+- `dBgW_Kc::DetectClsn(dBgCh_Lin&)` : `Vec3_Dist` (racine) par candidat touché, avant `bestDist <= dist`.
   - Le même test au carré que COOP_OPT_CC_HORZSQ est possible.
   - Gain faible : une ligne touche rarement plus d'un ou deux prismes.
-- **`dBgW_Kc::DetectClsn(dBgCh_SphCrr&)`** : la boucle par prisme est déjà sans appel avant l'acceptation. Rien de simple et d'exact trouvé.
+- `dBgW_Kc::DetectClsn(dBgCh_SphCrr&)` : la boucle par prisme est déjà sans appel avant l'acceptation. Rien de simple et d'exact trouvé.
   - On ne peut pas dédoublonner les prismes vus dans des feuilles non adjacentes : retail les accumule deux fois.
-- **Doublons du README** sur les chemins chauds : `dBgCh_Actr::UpdateContinuous` et `UpdateContinuousExceptSlot0` (1 048 octets chacun, « même code, autres adresses »).
+- Doublons du README sur les chemins chauds : `dBgCh_Actr::UpdateContinuous` et `UpdateContinuousExceptSlot0` (1 048 octets chacun, « même code, autres adresses »).
   - Les fusionner demande un paramètre, donc un nouveau corps.
   - Gain en I-cache seulement si les deux tournent dans la même image. Pas fait.
   - Les autres groupes collision du README sont des callbacks de 20 octets et des destructeurs : rien à gagner.
-- **Mémo de ligne** : déjà rejeté en v9l (la tenue du mémo coûtait plus que le gain).
+- Mémo de ligne : déjà rejeté en v9l (la tenue du mémo coûtait plus que le gain).

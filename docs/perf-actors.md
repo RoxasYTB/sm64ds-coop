@@ -1,4 +1,4 @@
-# SM64DS co-op — boucle des acteurs (perf/actors)
+# SM64DS co-op : boucle des acteurs (perf/actors)
 
 But : moins de CPU par image dans la boucle des acteurs (animations, matrices
 des os, listes), avec un état du jeu identique au bit près (lockstep).

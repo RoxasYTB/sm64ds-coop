@@ -1,152 +1,152 @@
-# SM64DS co-op — tests
+# SM64DS co-op : tests
 
-Légende : ✅ validé en jeu · 🧪 à tester · ⏳ en cours · ❌ connu, pas encore fait.
+Légende : [ok] validé en jeu, [test] à tester, [en cours], [non fait] connu, pas encore fait.
 Les codes `COOP xx` sont dans `test/user/log` (format `COOP aid t code a b c`).
 
 ## Validé
-- ✅ Synchro lockstep de base (inputs, pause, corrections du joueur distant)
-- ✅ Niveaux indépendants, sauvegarde partagée (étoiles prises dans deux niveaux différents : les deux sur la sauvegarde)
-- ✅ Session qui démarre en plein niveau, sans fondu ni rechargement
-- ✅ Objets disparus partagés : pièces, pièces rouges, 1-up, ennemis tués, boîtes (au join et pendant la session)
-- ✅ Palette rouge des œufs du Yoshi rouge
-- ✅ Œuf derrière le Yoshi à l'arrivée de l'autre (code 61)
-- ✅ Étoile de château (Peach) : message de sauvegarde seulement chez celui qui la prend
-- ✅ Tremblements de caméra partagés dans le même niveau (sauf ground pound, voir plus bas)
+- [ok] Synchro lockstep de base (inputs, pause, corrections du joueur distant)
+- [ok] Niveaux indépendants, sauvegarde partagée (étoiles prises dans deux niveaux différents : les deux sur la sauvegarde)
+- [ok] Session qui démarre en plein niveau, sans fondu ni rechargement
+- [ok] Objets disparus partagés : pièces, pièces rouges, 1-up, ennemis tués, boîtes (au join et pendant la session)
+- [ok] Palette rouge des œufs du Yoshi rouge
+- [ok] Œuf derrière le Yoshi à l'arrivée de l'autre (code 61)
+- [ok] Étoile de château (Peach) : message de sauvegarde seulement chez celui qui la prend
+- [ok] Tremblements de caméra partagés dans le même niveau (sauf ground pound, voir plus bas)
 
 ## À tester (dernière ROM)
-- 🧪 Éclats rouges quand un œuf du Yoshi rouge éclate (jeté, contre un mur, tenu)
-- 🧪 Étoile de course prise par l'autre : seul lui danse et sort, l'autre continue (codes 51/52)
-- 🧪 Rendu OpenGL par défaut dans `tools/coopplay.sh` (fluidité ; `COOP_GL=0 tools/coopplay.sh` pour revenir au logiciel)
+- [test] Éclats rouges quand un œuf du Yoshi rouge éclate (jeté, contre un mur, tenu)
+- [test] Étoile de course prise par l'autre : seul lui danse et sort, l'autre continue (codes 51/52)
+- [test] Rendu OpenGL par défaut dans `tools/coopplay.sh` (fluidité ; `COOP_GL=0 tools/coopplay.sh` pour revenir au logiciel)
 
 ## Étoiles à passer (Bob-omb Battlefield d'abord)
-- 🧪 Étoile 1 — Roi Bob-omb : un joueur se bat, l'autre arrive pendant le combat
-- 🧪 Étoile 2 — course contre Koopa le Rapide : la réponse « oui » part avec l'entrée, la course démarre chez les deux (log 81 x 2 1)
-- 🧪 8 pièces rouges partagées entre les deux : l'étoile apparaît-elle, chez qui, à combien ?
-- 🧪 Étoile des 100 pièces : à quel total ?
-- 🧪 Une mission à étoiles d'argent
-- 🧪 Clé de Bowser (Bowser des Ténèbres) : l'autre quitte-t-il le niveau aussi ?
-- 🧪 Une étoile avec message « sauvegarder ? » dans un niveau secret
+- [test] Étoile 1, Roi Bob-omb : un joueur se bat, l'autre arrive pendant le combat
+- [test] Étoile 2, course contre Koopa le Rapide : la réponse « oui » part avec l'entrée, la course démarre chez les deux (log 81 x 2 1)
+- [test] 8 pièces rouges partagées entre les deux : l'étoile apparaît-elle, chez qui, à combien ?
+- [test] Étoile des 100 pièces : à quel total ?
+- [test] Une mission à étoiles d'argent
+- [test] Clé de Bowser (Bowser des Ténèbres) : l'autre quitte-t-il le niveau aussi ?
+- [test] Une étoile avec message « sauvegarder ? » dans un niveau secret
 
 ## Situations à passer
-- 🧪 Un joueur perd une vie pendant que l'autre reste : la session redémarre à son retour
-- 🧪 Sortir puis revenir dans le niveau de l'autre : il réapparaît à sa vraie place
-- 🧪 Arriver pendant que l'autre est en pause ou dans un dialogue : la session démarre quand il a fini
-- 🧪 Portes de personnage : modèle et icône de minimap de l'autre joueur
+- [test] Un joueur perd une vie pendant que l'autre reste : la session redémarre à son retour
+- [test] Sortir puis revenir dans le niveau de l'autre : il réapparaît à sa vraie place
+- [test] Arriver pendant que l'autre est en pause ou dans un dialogue : la session démarre quand il a fini
+- [test] Portes de personnage : modèle et icône de minimap de l'autre joueur
 
 ## À tester (cette passe)
-- 🧪 Minimap : vrai Yoshi avec casquette = icône Yoshi-casquette ; vrai Mario/Luigi/Wario (après la porte) = vraie icône de minimap de l'histoire ; l'autre joueur = même icône en petit (code 62 : `slot, perso*10+casquette, têtes chargées`)
-- 🧪 Santé : l'autre joueur arrive avec sa propre santé (code 70), puis suit celle de sa console après ~5 s d'écart stable (code 71)
-- 🧪 Mort de l'autre joueur pendant la session : ma console ne recommence plus le niveau (code 72)
-- 🧪 Positions : moins de dérive du joueur distant (vitesses corrigées ; code 50 = mode marionnette quand son état ne peut pas être reproduit)
-- 🧪 Ground pound de l'autre : ma caméra tremble aussi
-- 🧪 Poteaux de BoB enfoncés 1, 2, 3 fois puis l'autre arrive : mêmes hauteurs chez lui (code 64) ; Chomp libéré : grille cassée et Chomp parti chez l'arrivant
-- 🧪 Compteurs : pièce d'un ennemi désynchronisé, plus d'écart durable (code 63)
+- [test] Minimap : vrai Yoshi avec casquette = icône Yoshi-casquette ; vrai Mario/Luigi/Wario (après la porte) = vraie icône de minimap de l'histoire ; l'autre joueur = même icône en petit (code 62 : `slot, perso*10+casquette, têtes chargées`)
+- [test] Santé : l'autre joueur arrive avec sa propre santé (code 70), puis suit celle de sa console après ~5 s d'écart stable (code 71)
+- [test] Mort de l'autre joueur pendant la session : ma console ne recommence plus le niveau (code 72)
+- [test] Positions : moins de dérive du joueur distant (vitesses corrigées ; code 50 = mode marionnette quand son état ne peut pas être reproduit)
+- [test] Ground pound de l'autre : ma caméra tremble aussi
+- [test] Poteaux de BoB enfoncés 1, 2, 3 fois puis l'autre arrive : mêmes hauteurs chez lui (code 64) ; Chomp libéré : grille cassée et Chomp parti chez l'arrivant
+- [test] Compteurs : pièce d'un ennemi désynchronisé, plus d'écart durable (code 63)
 
 ## À tester (passe portes / étoiles)
-- 🧪 Portes simples : l'autre passe une porte, même position chez les deux à la sortie (code 73 : 1 ouverte, 2 finie, 3 lâchée)
-- 🧪 Deux étoiles différentes dans la même course : pas de second joueur, pas de session, objets non partagés
-- 🧪 Pancartes enfoncées (1 ou 2 ground pounds) puis l'autre arrive : même hauteur chez lui
-- 🧪 Minimap : perso avec la casquette d'un autre (Mario-casquette Luigi, etc.) = vraie icône de l'histoire, en grand et en petit
-- 🧪 « Touch to start » → « YOU ARE » direct (pas de « One moment please », pas de fondu) ; mêmes modèles texturés en haut, main levée + flèche seulement à ce moment ; grosse tête de la sélection d'étoile en bas ; host et guest
+- [test] Portes simples : l'autre passe une porte, même position chez les deux à la sortie (code 73 : 1 ouverte, 2 finie, 3 lâchée)
+- [test] Deux étoiles différentes dans la même course : pas de second joueur, pas de session, objets non partagés
+- [test] Pancartes enfoncées (1 ou 2 ground pounds) puis l'autre arrive : même hauteur chez lui
+- [test] Minimap : perso avec la casquette d'un autre (Mario-casquette Luigi, etc.) = vraie icône de l'histoire, en grand et en petit
+- [test] « Touch to start » → « YOU ARE » direct (pas de « One moment please », pas de fondu) ; mêmes modèles texturés en haut, main levée + flèche seulement à ce moment ; grosse tête de la sélection d'étoile en bas ; host et guest
 
 ## À tester (passe lobby / château)
-- 🧪 Tout à la main (plus d'appuis auto) : START aux titres, host/fichier ou Join, « Touch to start » par l'host
-- 🧪 Lobby : arrivée du joueur 2 vue en même temps des deux côtés ; « Touch to start » bloqué tant que tous ne sont pas en attente
-- 🧪 Lobby guest : nom de l'host en ligne 1 dès l'arrivée (plus son propre nom d'abord)
-- 🧪 Étoiles argentées portées (Jango, chaîne du Chomp) prises avant l'arrivée de l'autre : disparues chez lui (codes 68/69)
-- 🧪 Portes de personnage : s'ouvrent, animation de passage, même chose chez l'autre (code 73, un seul 56 par échange)
-- 🧪 Yoshi → Mario → Yoshi → Mario (et Luigi, Wario) : plus de texture bruitée
-- 🧪 Placard des mini-jeux / lapin à clé utilisé par l'autre : moi je reste en jeu (code 81)
-- 🧪 Voix de l'autre joueur (persos différents) : sauts, coups, Yoshi ; code 84 = fichiers chargés et mémoire libre
+- [test] Tout à la main (plus d'appuis auto) : START aux titres, host/fichier ou Join, « Touch to start » par l'host
+- [test] Lobby : arrivée du joueur 2 vue en même temps des deux côtés ; « Touch to start » bloqué tant que tous ne sont pas en attente
+- [test] Lobby guest : nom de l'host en ligne 1 dès l'arrivée (plus son propre nom d'abord)
+- [test] Étoiles argentées portées (Jango, chaîne du Chomp) prises avant l'arrivée de l'autre : disparues chez lui (codes 68/69)
+- [test] Portes de personnage : s'ouvrent, animation de passage, même chose chez l'autre (code 73, un seul 56 par échange)
+- [test] Yoshi → Mario → Yoshi → Mario (et Luigi, Wario) : plus de texture bruitée
+- [test] Placard des mini-jeux / lapin à clé utilisé par l'autre : moi je reste en jeu (code 81)
+- [test] Voix de l'autre joueur (persos différents) : sauts, coups, Yoshi ; code 84 = fichiers chargés et mémoire libre
 
 ## À tester (passe portes / casquettes / menu)
-- 🧪 Minimap : petite icône de l'autre avec la casquette d'un autre = plus de bord de l'ancienne casquette (deux calques alignés)
-- 🧪 Casquettes au sol : toutes visibles chez les deux (et sur la minimap) ; on ne prend pas la sienne ; prise par l'un = disparue chez l'autre
-- 🧪 Porte à étoiles / à clé ouverte par l'autre : son animation de déblocage chez moi (code 73 valeur 4)
-- 🧪 L'autre dans une autre salle : toujours dessiné
-- 🧪 Menu principal : gauche/droite ne vont plus que sur HOST/JOIN
-- 🧪 Étoile qui sort (porte à étoiles), clé (porte à clé), étoile brandie quand l'autre prend une étoile : visibles chez moi (code 73 valeur 5 = déblocage forcé)
-- 🧪 Porte débloquée par l'un puis passée par l'autre : pas de second déblocage
-- 🧪 YOU ARE : voix du perso (celle de la sortie de sa porte) au lieu de Yoshi ; flèche du guest reste sur son perso jusqu'au fondu
-- 🧪 Casquettes au sol : log 85 (crochet posé)
+- [test] Minimap : petite icône de l'autre avec la casquette d'un autre = plus de bord de l'ancienne casquette (deux calques alignés)
+- [test] Casquettes au sol : toutes visibles chez les deux (et sur la minimap) ; on ne prend pas la sienne ; prise par l'un = disparue chez l'autre
+- [test] Porte à étoiles / à clé ouverte par l'autre : son animation de déblocage chez moi (code 73 valeur 4)
+- [test] L'autre dans une autre salle : toujours dessiné
+- [test] Menu principal : gauche/droite ne vont plus que sur HOST/JOIN
+- [test] Étoile qui sort (porte à étoiles), clé (porte à clé), étoile brandie quand l'autre prend une étoile : visibles chez moi (code 73 valeur 5 = déblocage forcé)
+- [test] Porte débloquée par l'un puis passée par l'autre : pas de second déblocage
+- [test] YOU ARE : voix du perso (celle de la sortie de sa porte) au lieu de Yoshi ; flèche du guest reste sur son perso jusqu'au fondu
+- [test] Casquettes au sol : log 85 (crochet posé)
 
 ## À tester (v1.1, deux consoles)
 Les captures de `docs/screenshots/` valent pour ce qu'elles montrent seulement (marqué « capture »).
 
 Dialogues PNJ avec l'autre tenu (`coop_talk.cpp`, codes 130-132)
-- ✅ (capture) Bob-omb copain rose : canon ouvert chez les deux
-- 🧪 Bob-omb copain : l'autre lui parle pendant qu'il est tenu chez moi ; la trappe s'ouvre à la même image des deux côtés (132 avec le même F x2) ; seule la caméra de celui qui parle va au canon et revient (131 chez lui)
-- 🧪 Roi Bob-omb : l'autre lui parle, ma caméra reste sur mon joueur ; le combat démarre chez les deux pour le bon joueur
-- 🧪 Toad du château qui donne une étoile : elle sort une seule fois, à la même image
-- 🧪 Pancarte sur poteau et panneau mural lus par l'autre : sa lecture chez moi, la boîte seulement chez lui (130 `F actorID death-id`)
-- ✅ (capture) Message de porte à étoiles : boîte chez celui qui lit, scène chez l'autre
-- 🧪 Arriver plus de 8 images après le début d'un dialogue : rien n'est forcé (pas de 130), aucun blocage
+- [ok] (capture) Bob-omb copain rose : canon ouvert chez les deux
+- [test] Bob-omb copain : l'autre lui parle pendant qu'il est tenu chez moi ; la trappe s'ouvre à la même image des deux côtés (132 avec le même F x2) ; seule la caméra de celui qui parle va au canon et revient (131 chez lui)
+- [test] Roi Bob-omb : l'autre lui parle, ma caméra reste sur mon joueur ; le combat démarre chez les deux pour le bon joueur
+- [test] Toad du château qui donne une étoile : elle sort une seule fois, à la même image
+- [test] Pancarte sur poteau et panneau mural lus par l'autre : sa lecture chez moi, la boîte seulement chez lui (130 `F actorID death-id`)
+- [ok] (capture) Message de porte à étoiles : boîte chez celui qui lit, scène chez l'autre
+- [test] Arriver plus de 8 images après le début d'un dialogue : rien n'est forcé (pas de 130), aucun blocage
 
 Sauvegarde en arrière-plan (`coop_save.cpp`, codes 124/125/29)
-- 🧪 Au démarrage : `125 0 1 0` (écrivain lancé)
-- 🧪 Sauvegarder (pause, étoile, fin de niveau, message) : plus de gel ; 124 `slot pages ms`
-- 🧪 L'autre sauvegarde en pleine session : ma copie ~2 s après (29 `F attente 1`), sans à-coup
-- 🧪 Couper l'émulateur juste après « Saved », relancer : ancienne ou nouvelle sauvegarde, jamais abîmée
-- 🧪 Sélection de fichier, copie et effacement de fichier, mini-jeux : comme avant (125 `2 ms 0` = attente normale hors niveau)
+- [test] Au démarrage : `125 0 1 0` (écrivain lancé)
+- [test] Sauvegarder (pause, étoile, fin de niveau, message) : plus de gel ; 124 `slot pages ms`
+- [test] L'autre sauvegarde en pleine session : ma copie ~2 s après (29 `F attente 1`), sans à-coup
+- [test] Couper l'émulateur juste après « Saved », relancer : ancienne ou nouvelle sauvegarde, jamais abîmée
+- [test] Sélection de fichier, copie et effacement de fichier, mini-jeux : comme avant (125 `2 ms 0` = attente normale hors niveau)
 
 Cache d'animations (`coop_anim.cpp`, ROM perf : 54/57/115/116, 67)
-- 🧪 Yoshi : attendre, marcher, courir en boucle : plus de 67 pour `Y_wait`/`Y_walk`/`Y_run`
-- 🧪 Gros niveaux et château : pas d'échec d'allocation ; 116 (2ᵉ champ) > 0 si le tas est serré
-- 🧪 Arrivée de l'autre (perso différent) : ses wait/walk/run préchargés, pic de spawn plus petit (100-103)
+- [test] Yoshi : attendre, marcher, courir en boucle : plus de 67 pour `Y_wait`/`Y_walk`/`Y_run`
+- [test] Gros niveaux et château : pas d'échec d'allocation ; 116 (2ᵉ champ) > 0 si le tas est serré
+- [test] Arrivée de l'autre (perso différent) : ses wait/walk/run préchargés, pic de spawn plus petit (100-103)
 
 Alarme de désynchro et arrivée en cours de niveau (codes 20, 140-147)
-- 🧪 Longue session dans BoB : plus de 20 causé par les voix ou les œufs ; si 20 : `tools/coopdump.py test/user/log` nomme l'objet
-- 🧪 Arrivée après des pièces lâchées (ennemis, blocs) : mêmes pièces chez les deux (145 `pièces boulets*100+bombes créées*1000+laissées`)
-- 🧪 Arrivée près d'un lanceur de boulets et de bombes à eau : plus de boulet ni de bombe d'un seul côté (145)
-- 🧪 Fin du transfert : 146/147 listent les objets d'un seul côté
-- 🧪 Plates-formes mobiles, piliers de JRB, blocs poussés, interrupteurs « ! » : mêmes états après l'arrivée
-- ❌ Bullet Bills, livres volants : pas alignés à l'arrivée
+- [test] Longue session dans BoB : plus de 20 causé par les voix ou les œufs ; si 20 : `tools/coopdump.py test/user/log` nomme l'objet
+- [test] Arrivée après des pièces lâchées (ennemis, blocs) : mêmes pièces chez les deux (145 `pièces boulets*100+bombes créées*1000+laissées`)
+- [test] Arrivée près d'un lanceur de boulets et de bombes à eau : plus de boulet ni de bombe d'un seul côté (145)
+- [test] Fin du transfert : 146/147 listent les objets d'un seul côté
+- [test] Plates-formes mobiles, piliers de JRB, blocs poussés, interrupteurs « ! » : mêmes états après l'arrivée
+- [non fait] Bullet Bills, livres volants : pas alignés à l'arrivée
 
 Musique et sons de l'autre (`coop_music.cpp`)
-- 🧪 L'autre change de casquette pendant ma musique de bonus (ailes, métal, invisible) : ma musique continue
-- 🧪 L'autre prend une étoile, un champignon géant, un tuyau, débloque une porte à étoiles : pas de jingle chez moi
-- 🧪 L'autre a peu de vie sous l'eau : pas d'alarme chez moi ; volume de la musique inchangé quand il rend une casquette
-- 🧪 L'autre s'endort : ma caméra ne zoome pas
+- [test] L'autre change de casquette pendant ma musique de bonus (ailes, métal, invisible) : ma musique continue
+- [test] L'autre prend une étoile, un champignon géant, un tuyau, débloque une porte à étoiles : pas de jingle chez moi
+- [test] L'autre a peu de vie sous l'eau : pas d'alarme chez moi ; volume de la musique inchangé quand il rend une casquette
+- [test] L'autre s'endort : ma caméra ne zoome pas
 
 Tête (`coop_head.cpp`)
-- ✅ (capture) Vue première personne (R) de l'autre : sa tête suit chez moi
-- 🧪 Dialogue : la tête de celui qui parle s'incline vers son interlocuteur chez les deux
+- [ok] (capture) Vue première personne (R) de l'autre : sa tête suit chez moi
+- [test] Dialogue : la tête de celui qui parle s'incline vers son interlocuteur chez les deux
 
 Icône réseau (`coop_net.cpp`, code 121)
-- ✅ (capture) En jeu : icône en bas à gauche de l'écran du haut, 3 barres
-- 🧪 Barres qui baissent (éloigner les consoles, figer une instance), remontent une à une ; icône vide qui clignote si le lien est perdu
-- 🧪 Fin de niveau : le message « Congratulations » est intact (tuiles rendues)
-- 🧪 Invité sur « LOADING GAME DATA... » : icône au niveau radio ; lobby : plus toujours 0 barre
+- [ok] (capture) En jeu : icône en bas à gauche de l'écran du haut, 3 barres
+- [test] Barres qui baissent (éloigner les consoles, figer une instance), remontent une à une ; icône vide qui clignote si le lien est perdu
+- [test] Fin de niveau : le message « Congratulations » est intact (tuiles rendues)
+- [test] Invité sur « LOADING GAME DATA... » : icône au niveau radio ; lobby : plus toujours 0 barre
 
 Portes (`coop_door.cpp`, `Coop_DoorStep`, code 73)
-- ✅ (capture) Porte à clé ouverte par l'autre : s'ouvre chez moi
-- 🧪 Porte à étoiles : compte les étoiles de celui qui entre
-- 🧪 L'autre passe une porte avant que ma console l'ait rattrapé : il la passe en retard, porte au bon moment (73 6)
-- 🧪 Grande porte à étoiles (STAR_GATE) ouverte par l'autre : déblocage et ouverture chez moi (73 14 puis 11, 12) — codé, pas encore testé ni capturé
+- [ok] (capture) Porte à clé ouverte par l'autre : s'ouvre chez moi
+- [test] Porte à étoiles : compte les étoiles de celui qui entre
+- [test] L'autre passe une porte avant que ma console l'ait rattrapé : il la passe en retard, porte au bon moment (73 6)
+- [test] Grande porte à étoiles (STAR_GATE) ouverte par l'autre : déblocage et ouverture chez moi (73 14 puis 11, 12) ; codé, pas encore testé ni capturé
 
 États après une arrivée
-- 🧪 Partir puis revenir pendant que l'autre dort ou pend à un rebord : bonne pose et bonne frame (31) ; à vérifier en jeu, une capture ne le prouve pas
+- [test] Partir puis revenir pendant que l'autre dort ou pend à un rebord : bonne pose et bonne frame (31) ; à vérifier en jeu, une capture ne le prouve pas
 
 Release
-- 🧪 ROM release (`COOP_LOG 0`) : aucune ligne `COOP` dans le log, tout marche
-- 🧪 Une console en 1.1 et l'autre en 1.0 : ne se voient pas (GGID `0x64C2`)
-- ❌ Rien de la dernière passe n'est vérifié sur vraie DS
+- [test] ROM release (`COOP_LOG 0`) : aucune ligne `COOP` dans le log, tout marche
+- [test] Une console en 1.1 et l'autre en 1.0 : ne se voient pas (GGID `0x64C2`)
+- [non fait] Rien de la dernière passe n'est vérifié sur vraie DS
 
 ## Connu, pas encore fait
-- ❌ Goombas / Boos porteurs de casquette : égalité de distance peut différer
-- ❌ Deux joueurs avec le même perso : leurs voix se coupent l'une l'autre
-- ❌ Château et quelques niveaux : seule une partie des voix de l'autre (manque de mémoire son)
-- ❌ Animations d'attente du lobby : celles de Yoshi sur le corps du perso
-- ❌ Grand lapin (sauvegarde 8 lapins), interrupteur de casquette, étoiles à message : réponse lue chez l'autre console aussi
-- 🧪 Boss : pas de session qui démarre pendant un combat (musique de boss), Whomps qui suivent les deux joueurs, boîte de dialogue et caméra d'intro vues pareil des deux côtés (Roi Whomp, Big Boo, Bowser), égalité de distance tranchée par aid
-- ❌ Big Boo : retour à la maison (IsAreaShowing) et timing des sons secrets encore locaux
-- 🧪 Plateformes mobiles, piliers de JRB, blocs poussés, interrupteurs « ! » : la synchro d'arrivée 1.1 devrait les aligner (voir plus haut)
-- ❌ Dialogues PNJ : seulement Bob-omb copain, Roi Bob-omb, Toad, pancartes et panneaux muraux ; rien de forcé au-delà de 8 images de dialogue
-- ❌ « Saved » s'affiche avant l'écriture sur la carte : éteindre dans les 0,5-2 s perd cette sauvegarde (l'ancienne reste valable)
-- ❌ Délai d'entrée adaptatif pas fait ; `COOP_WM_RETRY` codé mais désactivé
-- ❌ Champignon géant, icône bombe de la minimap (absents de la feuille VS ; la clé du château est copiée depuis la 1.1)
-- ❌ Clés de Bowser (probable sortie de niveau chez les deux)
-- ❌ Si un Yoshi avale quelque chose dans les 0,1 s du début de session, l'œuf peut différer
+- [non fait] Goombas / Boos porteurs de casquette : égalité de distance peut différer
+- [non fait] Deux joueurs avec le même perso : leurs voix se coupent l'une l'autre
+- [non fait] Château et quelques niveaux : seule une partie des voix de l'autre (manque de mémoire son)
+- [non fait] Animations d'attente du lobby : celles de Yoshi sur le corps du perso
+- [non fait] Grand lapin (sauvegarde 8 lapins), interrupteur de casquette, étoiles à message : réponse lue chez l'autre console aussi
+- [test] Boss : pas de session qui démarre pendant un combat (musique de boss), Whomps qui suivent les deux joueurs, boîte de dialogue et caméra d'intro vues pareil des deux côtés (Roi Whomp, Big Boo, Bowser), égalité de distance tranchée par aid
+- [non fait] Big Boo : retour à la maison (IsAreaShowing) et timing des sons secrets encore locaux
+- [test] Plateformes mobiles, piliers de JRB, blocs poussés, interrupteurs « ! » : la synchro d'arrivée 1.1 devrait les aligner (voir plus haut)
+- [non fait] Dialogues PNJ : seulement Bob-omb copain, Roi Bob-omb, Toad, pancartes et panneaux muraux ; rien de forcé au-delà de 8 images de dialogue
+- [non fait] « Saved » s'affiche avant l'écriture sur la carte : éteindre dans les 0,5-2 s perd cette sauvegarde (l'ancienne reste valable)
+- [non fait] Délai d'entrée adaptatif pas fait ; `COOP_WM_RETRY` codé mais désactivé
+- [non fait] Champignon géant, icône bombe de la minimap (absents de la feuille VS ; la clé du château est copiée depuis la 1.1)
+- [non fait] Clés de Bowser (probable sortie de niveau chez les deux)
+- [non fait] Si un Yoshi avale quelque chose dans les 0,1 s du début de session, l'œuf peut différer
 
 ## Nettoyage final
 - Retirés : niveau de test (COOP_TEST_LEVEL → départ normal du fichier), déblocages de test, maintien forcé de l'autre dans la bouche de Yoshi, log 86.
@@ -154,7 +154,7 @@ Release
 - Mesuré : 30 fps stables (moyenne 17506 ticks/frame pour 17476 visés, pire 17778, 0 frame lente), Coop_Tick ≈ 0,6 % d'une frame.
 
 - Retirés aussi : appuis automatiques (rôle ROM), détecteur de plantage/VBlank (seulement avec COOP_LOG), bloc START simulé.
-- 🧪 Nouvelle sauvegarde en co-op : pas d'intro (lettre « Dear Mario », Lakitu), joueurs écartés de 300 unités au jardin
+- [test] Nouvelle sauvegarde en co-op : pas d'intro (lettre « Dear Mario », Lakitu), joueurs écartés de 300 unités au jardin
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
 
 ## Release

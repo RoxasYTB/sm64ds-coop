@@ -1,4 +1,4 @@
-# SM64DS co-op — profil CPU de base (perf/cpu)
+# SM64DS co-op : profil CPU de base (perf/cpu)
 
 ## Conditions
 
@@ -9,7 +9,7 @@
 
 ## Unités
 
-- Les colonnes donnent le **% d'image**, moyenné sur les consoles.
+- Les colonnes donnent le % d'image, moyenné sur les consoles.
 - Une image vaut 2 vblanks, soit 30 i/s, et 100 % = 1 image.
 - Au-dessus de 100 % d'image, le jeu perd une image.
 - Une cellule à 0.00 veut dire que la fonction est hors des 80 premières de ce relevé.
@@ -76,22 +76,22 @@
 
 ## Lecture rapide
 
-- **Boucle des acteurs** (W1) :
+- Boucle des acteurs (W1) :
   - fBase_c::Process, RunEachNode, connectProc, executePack, drawPack, GetTreeNext ;
   - Coop_NsCull, Coop_ViewRA, Coop_ClosestA, Coop_AcClip, Coop_AcFarA, Coop_NsRenderFlags, Coop_FxHide.
   - Ensemble : ~14 % d'image à 2P HMC, ~16 % à 4P HMC.
   - Les acteurs hors caméra prennent à eux seuls 34 à 39 % du temps occupé à HMC.
-- **Collision** (W2) :
+- Collision (W2) :
   - dBgW_Kc::DetectClsn, Coop_GndClsn, Coop_LinScan, Coop_WidenLoop ;
   - dBgW_KcMbg::Transform + MTX_Inverse43 (déjà mémoïsé dans perf/cpu : coop_memo) ;
   - Coop_CcGather.
   - Ensemble : ~8 % à 2P HMC, ~10 % à 4P HMC.
-- **Animation et os** (W1) :
+- Animation et os (W1) :
   - BCA_SampleBone, Matrix4x3_FromRotationTranslation, SampleBoneTree, BCA_InterpolateAngle, ComposeBoneTree, MTX_Concat43.
   - Ensemble : ~6 % à 4P HMC.
   - Les autres joueurs en font une grosse part (bucket « other players » 18 % à 4P).
-- **Dessin** (perf/cpu) :
+- Dessin (perf/cpu) :
   - DrawDisplayList (coop_draw), ModelComponents::Render, BindMaterial, GX_SendFifo48B, MI_Copy36B, OAM::Render, MIi_DmaSetParams, DC_FlushRange.
-- **Divers** :
+- Divers :
   - DecompressLZ16 : 0,4 à 0,6 %, les changements d'animation des joueurs distants ;
   - cstd::sqrt, FX_GetDivResult.

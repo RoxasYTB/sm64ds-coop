@@ -13,13 +13,13 @@ pair with v1.3.2 or older, every console needs it.
 
 ## Fixed
 
-- **Softlock when a Yoshi swallows a player in an animation**
+- Softlock when a Yoshi swallows a player in an animation
   ([#19](https://github.com/RoxasYTB/sm64ds-coop/issues/19)). Another
   player's Yoshi could swallow a player collecting a key or a star, reading
   a message, entering the level, in a cannon or dying: the swallowed player
   stayed frozen and the Yoshi stuck with its tongue out. A player in one of
   these moments can no longer be swallowed.
-- **A guest's console overwrote its own save files with the host's**
+- A guest's console overwrote its own save files with the host's
   ([#10](https://github.com/RoxasYTB/sm64ds-coop/issues/10)). A guest plays on
   the host's file, but every save on the guest (the pause menu's Save, a star,
   the copy made after each host save) went to the same slot of the guest's own
@@ -28,7 +28,7 @@ pair with v1.3.2 or older, every console needs it.
   files: a save of the lent file is not written there, the host saves its own
   file instead. Checked in the Coop Lab with 2 and 4 consoles, the save files
   compared byte by byte.
-- **Red coins, silver stars and coins lost when a player leaves**
+- Red coins, silver stars and coins lost when a player leaves
   ([#16](https://github.com/RoxasYTB/sm64ds-coop/issues/16),
   [#15](https://github.com/RoxasYTB/sm64ds-coop/issues/15)). What each player
   collects is counted apart and summed. When a player left the level (a death,
@@ -38,23 +38,23 @@ pair with v1.3.2 or older, every console needs it.
   player's counts now go to the players who stay. Checked in the Coop Lab
   (leaving by a warp, the pause menu and a fall, and the issue's case: the
   eight red coins taken by both players, then the star by one of them).
-- **No pause menu while another player reads a message**
+- No pause menu while another player reads a message
   ([#11](https://github.com/RoxasYTB/sm64ds-coop/issues/11)). A sign or an NPC
   read by one player blocked START for everyone in the level. The pause menu
   now opens, the other player's message goes on.
-- **Softlock with Lakitu in front of the castle** (#11). The locked main door
+- Softlock with Lakitu in front of the castle (#11). The locked main door
   calls Lakitu for the player who read it, but Lakitu went to the player
   nearest to it: with another player nearer, the reader got no message while
   Lakitu talked to the other one, or the reader stayed frozen for good when
   the other one stepped onto the bridge as Lakitu came down. Lakitu now always
   comes to the player of its own console (each console has its own Lakitu).
   Reproduced and checked in the Coop Lab with 2 and 4 consoles, both orders.
-- **Endless cap grab** ([#14](https://github.com/RoxasYTB/sm64ds-coop/issues/14),
+- Endless cap grab ([#14](https://github.com/RoxasYTB/sm64ds-coop/issues/14),
   #15). A player could take a cap of the character it already is (in Big
   Boo's Haunt, or a Yoshi wearing Mario's cap): the cap came back inside the
   player at once, was taken again, and the grab animation never ended. A
   player can no longer take a cap of the character it is now.
-- **A guest stuck in the lobby after the host left**
+- A guest stuck in the lobby after the host left
   ([#9](https://github.com/RoxasYTB/sm64ds-coop/issues/9)). When the host's
   console went back to the title (or was switched off) while a guest waited in
   the lobby, the guest kept a dead lobby: its own name in the host's place,
@@ -65,8 +65,8 @@ pair with v1.3.2 or older, every console needs it.
   Reproduced and checked in the Coop Lab with 2 and 4 consoles: the host
   restarted in the lobby, every guest back at the title, then HOST and JOIN
   again and the game started together.
-- **Two players entering a boss room a moment apart each fought their own
-  boss** ([#12](https://github.com/RoxasYTB/sm64ds-coop/issues/12)). A boss
+- Two players entering a boss room a moment apart each fought their own
+  boss ([#12](https://github.com/RoxasYTB/sm64ds-coop/issues/12)). A boss
   starts its intro the moment a player lands in its arena, and no two games
   merge once a fight has begun: half a second was enough. In the six boss
   arenas (Bowser's three, Goomboss, King Boo, Chief Chilly) the boss now waits
@@ -78,8 +78,8 @@ pair with v1.3.2 or older, every console needs it.
   one (in 4 players that could break the group's session during Bowser's
   intro). Checked in the Coop Lab with 2 and 4 consoles arriving one after
   the other, and by walking through the pipes one player at a time.
-- **A console joining a running game: lag, coins out of step, the star
-  counter raised for everyone**
+- A console joining a running game: lag, coins out of step, the star
+  counter raised for everyone
   ([#18](https://github.com/RoxasYTB/sm64ds-coop/issues/18)). A console that
   joined once the host was in a level took the host's in-game data as its
   save file, and the star sharing then added its random stars to every
@@ -94,8 +94,8 @@ pair with v1.3.2 or older, every console needs it.
   over (the lag, the coins). The host now passes it on even when alone.
   Checked in the Coop Lab with the issue's setup (one player in the castle
   grounds, two in Bob-omb Battlefield, then a fourth console joining).
-- **A console joining a running game: 21 stars on a new file, and the host
-  shown as Mario** ([#21](https://github.com/RoxasYTB/sm64ds-coop/issues/21)).
+- A console joining a running game: 21 stars on a new file, and the host
+  shown as Mario ([#21](https://github.com/RoxasYTB/sm64ds-coop/issues/21)).
   Reported on v1.3.2, and the same cause as #18: the late console took the
   host's in-game data as its save file, so random stars (21 there, 7 in the
   lab) and characters' unlocks went into every console's file. That part is
@@ -107,7 +107,7 @@ pair with v1.3.2 or older, every console needs it.
   a guest switched off and joining again): v1.3.2 gave 7 stars and Mario
   unlocked in every file, now 0 stars and the host's own Yoshi in the lobby.
 
-- **Jolly Roger Bay: walking under water**
+- Jolly Roger Bay: walking under water
   ([#22](https://github.com/RoxasYTB/sm64ds-coop/issues/22)). The game keeps
   one water height for the level, and every player's check wrote it. A
   player near the cave's pool (its surface far below the sea's) set it for
@@ -115,8 +115,8 @@ pair with v1.3.2 or older, every console needs it.
   floor and walked there, and never found the surface again. Each player now
   keeps their own. Checked in the Coop Lab (one player in the bay, the other
   at the cave's pool; hit by the clam under water).
-- **Big Boo's Haunt, the Boo with Luigi's key: no text for Yoshi, and stuck
-  with more players**
+- Big Boo's Haunt, the Boo with Luigi's key: no text for Yoshi, and stuck
+  with more players
   ([#23](https://github.com/RoxasYTB/sm64ds-coop/issues/23)). The Boo stops
   the player it speaks to, but opened its text box on the player nearest to
   it a moment later: another player, who was not in a talk, so the box never
@@ -155,13 +155,13 @@ pair with v1.3.2 or older, every console needs it.
 
 ## Not reproduced
 
-- **Crash after King Whomp** ([#13](https://github.com/RoxasYTB/sm64ds-coop/issues/13)).
+- Crash after King Whomp ([#13](https://github.com/RoxasYTB/sm64ds-coop/issues/13)).
   Tried in the Coop Lab (2 and 4 consoles): a player falls off the fortress
   (into the void, or onto the ground below) during the fight, the other one
   beats the king and takes its star; the fallen player also coming back into
   the level during the fight, with Mario, Luigi, Wario and Yoshi in both
   roles. No crash. More details asked on the issue.
-- **Sunshine Isles** ([#17](https://github.com/RoxasYTB/sm64ds-coop/issues/17)).
+- Sunshine Isles ([#17](https://github.com/RoxasYTB/sm64ds-coop/issues/17)).
   The white screen there is #2, fixed in v1.3.2. Checked again through its
   painting in the room next to Mario's painting (the game in French), alone
   with each of the four characters and with 2 and 4 consoles, arriving

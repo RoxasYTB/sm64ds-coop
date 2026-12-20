@@ -4,13 +4,13 @@ Changes since v1.0 (tag `v1.0`, commit `c22e688`). Most of this release has
 been tested in melonDS only (two linked instances). None of the latest
 changes has been checked on a real DS yet (see Known issues).
 
-> **Compatibility.** v1.1 does not pair with v1.0. The wireless game ID
+> Compatibility. v1.1 does not pair with v1.0. The wireless game ID
 > changed (`COOP_GGID_LO` `0x64C0` -> `0x64C2`) because the packet layout
 > changed. Both consoles must run the same v1.1 patch.
 
 ## Added
 
-- **Cannons seen from outside.** In the base game you never see a cannon
+- Cannons seen from outside. In the base game you never see a cannon
   while someone is in it: the player only gets the aiming view. Now, when
   the other player is in a cannon, your console draws the cannon itself (the
   barrel model of the Bob-omb Battlefield cannon), risen out of its hole and
@@ -19,76 +19,76 @@ changes has been checked on a real DS yet (see Known issues).
   The aim is rebuilt from the other player's controller on both consoles,
   so the shot flies the same way on both
   ([screenshot](../screenshots/cannon.png): Whomp's Fortress).
-- **One player per cannon.** A cannon the other player is in refuses you
+- One player per cannon. A cannon the other player is in refuses you
   (within 200 units of it), the same way on both consoles. If both players
   climb in on the same frame, the host's player gets it. While it is
   occupied, from the end of the rise until the shot, the cannon is solid
   (the Bob-omb Battlefield cannon's collision): you bump into it instead of
   dropping in.
-- **Joining mid-level without a freeze.** When one player enters a level the
+- Joining mid-level without a freeze. When one player enters a level the
   other is already playing, both keep playing straight away. In the
   background, the newcomer's copy of the level (enemies, objects) is brought
   in line with the other console's, one small piece at a time, and both
   consoles apply each piece on the same frame. Coins dropped by enemies and
   blocks, iron balls and water bombs are made the same on both too.
-- **NPC talks seen on both consoles.** When the other player talks to the
+- NPC talks seen on both consoles. When the other player talks to the
   Bob-omb Buddy, King Bob-omb, a castle Toad or a sign (on a pole or on a
   wall), the talk now also happens on your console, even when your console
   showed the other player as a "held" copy:
-  - **Bob-omb Buddy**: the cannon's shutter opens on the same frame on both
+  - Bob-omb Buddy: the cannon's shutter opens on the same frame on both
     consoles. Only the talker's camera pans to the cannon and back.
-  - **King Bob-omb**: his talks and the fight start for the right player, and
+  - King Bob-omb: his talks and the fight start for the right player, and
     your camera is not taken while you watch.
-  - **Castle Toad**: his star comes out once, on the same frame on both.
-  - **Signs**: the other player reads them on your screen too.
-- **Link quality icon in game.** The VS lobby's antenna and bars now show in
+  - Castle Toad: his star comes out once, on the same frame on both.
+  - Signs: the other player reads them on your screen too.
+- Link quality icon in game. The VS lobby's antenna and bars now show in
   play, bottom-left of the top screen. The bars combine the radio signal,
   time spent waiting for the other console, gaps between packets and frames
   with no packet at all. They drop at once and come back slowly. The empty
   icon blinks when the link is lost. The guest's "LOADING GAME DATA..."
   screen shows it too (radio level).
-- **The other player's moves look right after a mid-level join.** If you
+- The other player's moves look right after a mid-level join. If you
   join while the other player is hanging from a ledge, on a pole, asleep,
   crouching, going through a door, talking and so on, you now see that pose
   with the right animation and frame. Before, your console could only show
   what it could simulate itself.
-- **Sleep and other multi-stage animations stay in step.** Lying down,
+- Sleep and other multi-stage animations stay in step. Lying down,
   waking up, crouch and crawl phases, and ledge stages now follow the other
   console.
-- **The other player's head.** Looking around with R (the first-person look)
+- The other player's head. Looking around with R (the first-person look)
   turns the other player's head on your screen too. In a dialog, the
   talker's head turns toward who they are talking to (up and down too), as
   on their console.
-- **Progress is shared during a session.** The Lakitu intro, the cap
+- Progress is shared during a session. The Lakitu intro, the cap
   tutorials, the Bob-omb Buddy, key doors and star doors, keys, switches,
   minigame rabbits, cannons and stars: whatever one player triggers now also
   counts for the other right away, even while you play together, and is
   written by the next save. (v1.0 only shared these outside a session.)
-- **The castle key's icon on the bottom-screen map.** Co-op uses the VS map
+- The castle key's icon on the bottom-screen map. Co-op uses the VS map
   sheet, which has no key icon. The story sheet's key is now copied in.
 
 ## Changed
 
-- **Lower input lag.** The input delay went from 3 frames to 2 (100 ms to
+- Lower input lag. The input delay went from 3 frames to 2 (100 ms to
   67 ms at 30 fps). The first shared frame of a session still waits 3.
-- **Fresher input on a waiting frame.** When a console has to wait for the
+- Fresher input on a waiting frame. When a console has to wait for the
   other's input, it now reads your buttons after the wait, not before.
-- **Steadier frame rate on both consoles.** A short wait for the other
+- Steadier frame rate on both consoles. A short wait for the other
   console no longer costs a whole extra vblank. Each frame's packet is sent
   twice, so one lost packet costs a vblank instead of a frame. A console that
   fell behind catches up a little at a time, mostly during calm moments
   (pause, message box, fade, door, star dance). Sessions start with both
   consoles on the same frame.
-- **The other player leaving is noticed sooner.** When the other console
+- The other player leaving is noticed sooner. When the other console
   queues a level change (a star, a death, a door), yours stops waiting for
   it at once.
-- **Pausing, message boxes, cutscenes, the save screen and level changes no
-  longer leak input.** While one of these holds your player on your console,
+- Pausing, message boxes, cutscenes, the save screen and level changes no
+  longer leak input. While one of these holds your player on your console,
   the other console gets neutral input for you. Before, your player could
   jump or punch over there while frozen here. A button still held when the
   lock ends is ignored until you release it (the A that closes a box does not
   jump).
-- **Doors.**
+- Doors.
   - A key door the other player opens now opens on your console too.
   - A star door decides with the star count of the player who walks in, not
     yours.
@@ -96,35 +96,35 @@ changes has been checked on a real DS yet (see Known issues).
     go through it late, with the door at the right point of its animation.
   - The big star gates now open for the other player as well (implemented,
     not tested yet: see Known issues).
-- **Saving no longer stops the game.** A save used to freeze both consoles
+- Saving no longer stops the game. A save used to freeze both consoles
   for about 360 ms (measured in melonDS) while the cartridge was written.
   It is now written in the background, and only the parts of the save that
   changed are written. When the other player saves, your console saves its
   copy about 2 seconds later, even in the middle of a session.
-- **The other player's music and jingles stay on their console.** Their cap
+- The other player's music and jingles stay on their console. Their cap
   change no longer reloads their power-up music over yours (which cut yours
   off). Their star fanfare, mega mushroom, star door, pipe and other system
   jingles, their music volume dips and their low-health alarm no longer play
   on your console. Their sleep no longer zooms your camera.
-- **The other player's voice is loaded with the level**, so voices no longer
+- The other player's voice is loaded with the level, so voices no longer
   reload, and the game no longer stutters, each time you meet or pass a
   character door. Your own voice group is no longer read again.
-- **Red Yoshi egg palettes are made when the other player appears**, not at
+- Red Yoshi egg palettes are made when the other player appears, not at
   the first egg's draw mid-play.
-- **The desync check no longer raises false alarms.** It used to count the
+- The desync check no longer raises false alarms. It used to count the
   players' own random numbers, which only pick a voice clip or an egg's
   wobble and can differ harmlessly. It now checks three separate parts
   (random state, level objects, spawned objects), so a mismatch says what
   differs.
-- **Release build without the debug journal** (`COOP_LOG 0`).
+- Release build without the debug journal (`COOP_LOG 0`).
 
 ## Performance
 
 User test after the second pass: no visible frame drop (from the work log;
 not measured on hardware).
 
-- **Saves**: no more ~360 ms freeze (see Changed).
-- **Player animation cache**: animation files stay decompressed instead of
+- Saves: no more ~360 ms freeze (see Changed).
+- Player animation cache: animation files stay decompressed instead of
   being reloaded from the cartridge on every animation change (about 5 ms
   for a wait animation). It now covers every player animation, Yoshi's wait,
   walk and run included (they were reloaded on every change before), up to
@@ -135,27 +135,27 @@ not measured on hardware).
   cost. The two cameras are rebuilt from the shared input, so both consoles
   agree. A code comment gives about 20 fps in Bob-omb Battlefield before
   this change (unverified).
-- **Coins**: an idle placed coin runs a short path in fast memory that does
+- Coins: an idle placed coin runs a short path in fast memory that does
   only what the game really changes. Coins were the most expensive object
   type in the measurements.
-- **Collisions**: the collision and actor contact loops skip pairs that are
+- Collisions: the collision and actor contact loops skip pairs that are
   too far apart on one axis before computing a square root. The results stay
   the same.
-- **Shadows**: shadows outside the camera are not drawn. Objects updated only
+- Shadows: shadows outside the camera are not drawn. Objects updated only
   for the other player's view no longer queue a shadow on your screen. The
   1-up and King Bob-omb no longer probe the floor for a shadow that is not
   drawn.
-- **The other player far away** (over 2000 units, back under 1800, not in
+- The other player far away (over 2000 units, back under 1800, not in
   cannon view): its model, shadow, held items and new particles are left out
   on your console. It stays on the map. The rule existed before but never
   applied to players: fixed.
-- **The other player's leg and arm bones** are not computed when it is not
+- The other player's leg and arm bones are not computed when it is not
   visible on your screen. They still are when its reflection is visible in a
   mirror room.
-- **The other player's particles** are not created on your console when it
+- The other player's particles are not created on your console when it
   is off screen. Particles of objects that update only for the other player
   are not created either.
-- **Hot code moved into the ARM9's fast memory (ITCM)**: more math, matrix,
+- Hot code moved into the ARM9's fast memory (ITCM): more math, matrix,
   geometry and animation routines. To make room, the soft double-precision
   routines (only used by `printf`'s `%f`) were moved out.
 - Lower co-op overhead per frame: one square root instead of two in the
@@ -166,7 +166,7 @@ not measured on hardware).
 
 ## Fixed
 
-- **Both consoles froze when the second player joined the first mid-level**
+- Both consoles froze when the second player joined the first mid-level
   (seen twice in Whomp's Fortress, frame 5 of the session). The join
   transfer's tables (~45 KB) were taken from the current heap, which in a
   level can be the level's own nearly full heap. A failed allocation there
@@ -175,25 +175,25 @@ not measured on hardware).
   animation files are released if it is short. If there is still no room,
   the transfer is skipped and each console plays on alone (log 95), instead
   of freezing. New log `155 <KB free> <KB free after release> <KB needed>`.
-- **Your power-up music cut off** when the other player changed caps.
-- **The other player teleporting no longer fades your screen, moves your
-  camera or shows the touch-screen arrows** on your console.
-- **The hidden Lakitu no longer flies to you and talks again** when the
+- Your power-up music cut off when the other player changed caps.
+- The other player teleporting no longer fades your screen, moves your
+  camera or shows the touch-screen arrows on your console.
+- The hidden Lakitu no longer flies to you and talks again when the
   other player already had the talk.
-- **Off-screen coins** decided whether they could be touched from each
+- Off-screen coins decided whether they could be touched from each
   console's own camera, which could differ between consoles. The nearer
   player now decides, the same on both.
-- **Chain Chomp release with two players**: the Chomp could lock one player
+- Chain Chomp release with two players: the Chomp could lock one player
   and free the other, so the release never ended or broke the other player's
   star dance.
-- **The other player in mirror rooms**: its reflection is drawn even when
+- The other player in mirror rooms: its reflection is drawn even when
   its body is off screen.
-- **Mid-level join leftovers**: dropped coins (rebuilt on the newcomer, up
+- Mid-level join leftovers: dropped coins (rebuilt on the newcomer, up
   to 36), iron balls and water bombs (removed on both, their spawners reset)
   were different on each console after a join. Gaps in the join transfer
   were fixed too (a role decided late, full tables), and objects only one
   console has are now reported in the log.
-- **The lobby's link icon** always showed 0 bars in co-op. It now shows the
+- The lobby's link icon always showed 0 bars in co-op. It now shows the
   radio level.
 - The far-player rule (2000/1800 units) never applied to players (see
   Performance).
@@ -210,19 +210,19 @@ not measured on hardware).
 
 ## Known issues
 
-- **Nothing of the latest changes has been checked on a real DS**: NPC
+- Nothing of the latest changes has been checked on a real DS: NPC
   talks, the background save, the animation cache, the desync check, the
   join convergence, the music changes, the head, the network icon, the
   cannons. The wireless exchange timing, the catch-up frames and the second
   packet per frame have not been checked on hardware either.
-- **Big star gates opened by the other player**: implemented, not tested yet.
-- **NPC talks**: only the five NPC types above are handled. If you meet the
+- Big star gates opened by the other player: implemented, not tested yet.
+- NPC talks: only the five NPC types above are handled. If you meet the
   other player more than 8 frames into a talk, nothing is forced: the talk
   stays on their console only.
-- **"Saved" shows before the save is on the cartridge.** Turning the console
+- "Saved" shows before the save is on the cartridge. Turning the console
   off in the next 0.5 to 2 seconds loses that last save. The previous save
   stays valid.
-- **Mid-level joins**: other spawners (Bullet Bills, the flying books) are
+- Mid-level joins: other spawners (Bullet Bills, the flying books) are
   not brought in line at a join.
 - The other player's first spawn in a level may still load its animations
   inside the co-op step (about 8 ms on one frame was measured before the

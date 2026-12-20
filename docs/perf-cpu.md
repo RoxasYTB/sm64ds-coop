@@ -1,4 +1,4 @@
-# SM64DS co-op — travail CPU inutile (perf/cpu)
+# SM64DS co-op : travail CPU inutile (perf/cpu)
 
 But : moins de temps CPU par image, à 2 et à 4 joueurs, sans toucher à l'état
 du jeu. Chaque piste rend les mêmes mots bit pour bit que retail, ou ne touche
@@ -99,7 +99,7 @@ Hash d'état (log 272) :
   l'entrée tombe sur une autre image de jeu.
 - Sans entrée (immobile, 4P HMC) : les hashes divergent aussi dès F = 180.
   C'est le cas aussi à 2P, sans image lourde. Le lot d'alors n'était donc
-  **pas** bit-exact.
+  pas bit-exact.
 - coop_draw ne touche que le GX. Le suspect est coop_memo, par le diviseur
   matériel (voir le tableau) : son correctif est écrit mais pas encore
   revérifié.
@@ -133,12 +133,12 @@ Le relevé compte :
 | `ModelComponents::BindMaterial` / `BindMaterial` | sin/cos + 2 divisions par matériau TEXCOORD et par dessin, pour une matrice de texture qui ne change que si le matériau change | ≤0,2 % (0,37 % en tout, dont les écritures de registres) | nul (dessin) | fait (`COOP_OPT_TEX_MTX`) |
 | `BCA_SampleBone` / `BCA_SampleBone` + `BCA_InterpolateAngle` + `Matrix4x3_FromRotationTranslation` | échantillonneur fusionné en asm | 0,5 à 0,8 % (2,5 % en tout) | à prouver (logique : les joueurs lisent les os) | à faire |
 | `IsAreaShowing` (même nom) | lecture `sStageAreas[i].mShowing` en DTCM | ~0,2 % (0,39 %) | nul, mais il faut suivre ShowArea/HideArea | à faire (appelé par Coop_NsCull, zone W1) |
-| son (Sound, CaptureEffect) | — | Aucune fonction du son dans les 80 premières du profil | — | pas rentable |
-| `OAM::Render` (0,7 %), `src/engine/oam/OAM.cpp` | un appel par sprite du HUD (icônes de carte, compteurs) | — | — | pas rentable, voir ci-dessous |
+| son (Sound, CaptureEffect) | - | Aucune fonction du son dans les 80 premières du profil | - | pas rentable |
+| `OAM::Render` (0,7 %), `src/engine/oam/OAM.cpp` | un appel par sprite du HUD (icônes de carte, compteurs) | - | - | pas rentable, voir ci-dessous |
 
 Le détail de ces lignes :
 
-- **DecompressLZ16, gardé par ID de fichier.**
+- DecompressLZ16, gardé par ID de fichier.
   - *Pourquoi il est rappelé* : SharedFilePtr::Load décompresse quand le
     premier preneur d'un fichier le prend. Le fichier part au dernier
     lâcher. Un objet qui réapparaît (étincelle, balle, ennemi) relance donc
@@ -152,27 +152,27 @@ Le détail de ces lignes :
     96 Ko libres au débordement du tas racine, et Coop_AnHeapAlloc libère
     les copies avant d'y renoncer.
   - *Diviseur, racine, RNG* : DecompressLZ16 n'écrit que dst.
-- **MTX_Concat43.**
+- MTX_Concat43.
   - Les appelants chauds sont ComposeBoneTree (`ComposeBoneTree`, os × parent,
     zone W1) et le modèle × vue de dExtSimpleModel_c / dExtCommonModel_c::Render.
   - Le modèle × vue change dès que la caméra ou l'objet bouge. Comparer 24
     mots coûte presque autant que 36 multiplications.
-- **GX_SendFifo48B, MI_Copy36B.**
+- GX_SendFifo48B, MI_Copy36B.
   - MI_Copy36B, c'est G3_MultMtx33 : DRAW_DL retire les deux appels par os.
   - GX_SendFifo48B, ce sont G3_LoadMtx43 / G3_MultMtx43 : chaque os a
     besoin des deux.
   - À faire, à vérifier à l'œil : le LOAD de la matrice de rendu par os
     remplacé par un MTX_RESTORE d'un emplacement de pile, 11 mots de moins.
-- **MI_SendGXCommand + MIi_DmaSetParams.**
+- MI_SendGXCommand + MIi_DmaSetParams.
   - Il attend la fin de la DMA du display list.
   - Les commandes GX suivantes doivent passer après dans la FIFO.
-- **OAM::Render.**
+- OAM::Render.
   - Le chemin échelle 1 / sans rotation ne fait que lire des tables.
   - Le chemin mis à l'échelle passe par FX_Div, donc par le diviseur. Un
     mémo devrait rejouer la division, pour un gain faible.
 | `DecompressLZ16` (0,4 à 0,6 % d'image) via `SharedFilePtr::Load` (même nom) | fichier redécompressé à chaque premier preneur | 0,3 à 0,5 % | nul, voir ci-dessous | écrit, compile (`COOP_OPT_LZ_FILE`) |
-| `MTX_Concat43` (1,2 à 3,0 % d'image) | calcul refait ? | — | — | pas rentable dans ma zone, voir ci-dessous |
-| `GX_SendFifo48B`, `MI_Copy36B` (0,5 à 0,7 % chacune) | copies redondantes ? | — | — | traité par DRAW_DL, voir ci-dessous |
-| `MI_SendGXCommand` + `MIi_DmaSetParams` (~0,6 %) | attente de la DMA | — | — | pas rentable, voir ci-dessous |
-| `ModelComponents::Render` (1,17 %) | parcours des os du BMD : surtout des défauts de cache, rien de redondant | — | — | pas rentable |
-| `Coop_NsCull`, `Coop_ViewRA` (6,6 %) | déjà en ITCM/asm ; premier accès de l'image à chaque acteur (défauts de D-cache) | — | — | pas rentable |
+| `MTX_Concat43` (1,2 à 3,0 % d'image) | calcul refait ? | - | - | pas rentable dans ma zone, voir ci-dessous |
+| `GX_SendFifo48B`, `MI_Copy36B` (0,5 à 0,7 % chacune) | copies redondantes ? | - | - | traité par DRAW_DL, voir ci-dessous |
+| `MI_SendGXCommand` + `MIi_DmaSetParams` (~0,6 %) | attente de la DMA | - | - | pas rentable, voir ci-dessous |
+| `ModelComponents::Render` (1,17 %) | parcours des os du BMD : surtout des défauts de cache, rien de redondant | - | - | pas rentable |
+| `Coop_NsCull`, `Coop_ViewRA` (6,6 %) | déjà en ITCM/asm ; premier accès de l'image à chaque acteur (défauts de D-cache) | - | - | pas rentable |

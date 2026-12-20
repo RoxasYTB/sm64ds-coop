@@ -91,11 +91,20 @@ def entrance(L):
     return {14: 1, 18: 4, 31: 1}.get(L, 0)  # (as tools/warp2.sh)
 
 
+SEL_LEFT_FRAMES = 30  # (the star select: LEFT held this long reaches its first plate, repeat included)
+REWARP_S = 6          # a console still elsewhere with its player this long after the warp gets it again
+
+
 def warp(L):
-    """every console to L at once; the star select's A on all together. 'OK' when together"""
-    post('/api/lab?all=1&cmd=1&arg=%d' % (L | entrance(L) << 8 | 1 << 16))
+    """every console to L at once, star 1; the star select's A on all together. 'OK' when together.
+    The star select's cursor starts on the save's first missing star: LEFT is held there before A,
+    or a console plays another star and meets no one (other objects). A lab warp asked while a
+    level ends (a death's fade) is dropped: a console still elsewhere with its player gets it again."""
+    arg = L | entrance(L) << 8 | 2 << 16
+    post('/api/lab?all=1&cmd=1&arg=%d' % arg)
     t0 = time.time()
     st = 'wait'
+    rew = t0
     while time.time() - t0 < 90:
         I = state()
         if any(x.get('crash') for x in I):
@@ -104,7 +113,15 @@ def warp(L):
             return 'OK'
         el = time.time() - t0
         todo = [x['i'] for x in I if not (x.get('pl') and x['pl'][0]['on'] and x.get('level') == L)]
-        if el > 1.5 and todo:  # the star select: A on every console that has no player there yet
+        away = [x['i'] for x in I if x.get('pl') and x['pl'][0]['on'] and x.get('level') != L]
+        if away and time.time() - rew > REWARP_S:
+            for i in away:
+                post('/api/lab?i=%d&cmd=1&arg=%d' % (i, arg))
+            rew = time.time()
+        if el > 1.5 and todo:  # the star select: its first star, then A on every console with no player there yet
+            for i in todo:
+                post('/api/press?i=%d&keys=LEFT&frames=%d' % (i, SEL_LEFT_FRAMES))
+            time.sleep(SEL_LEFT_FRAMES / 60 + 0.1)
             for i in todo:
                 post('/api/press?i=%d&keys=A&frames=4' % i)
         if L == 3 and el > 4 and not todo:  # (the courtyard opens on the pause menu: Continue)

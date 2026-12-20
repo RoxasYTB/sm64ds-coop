@@ -8023,6 +8023,23 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                 int k = 0, ok = 0;
                 if (nR > 0)
                     ok = Coop_StarOf(src, lv, &st0);
+#if COOP_FIX_PLANSTAR
+                /* (no session yet: the star most of them play, the lowest aid's on a tie) */
+                for (b = 0; b < nC && nR == 0; b++) {
+                    int j, cnt = 0;
+                    u8 sb, sj;
+                    if (!Coop_StarOf(c[b], lv, &sb))
+                        continue;
+                    for (j = 0; j < nC; j++)
+                        cnt += Coop_StarOf(c[j], lv, &sj) && sj == sb;
+                    if (cnt > k) {
+                        k = cnt;
+                        st0 = sb;
+                        ok = 1;
+                    }
+                }
+                k = 0;
+#endif
                 for (b = 0; b < nC; b++) {
                     if (!Coop_StarOf(c[b], lv, &st))
                         continue;
@@ -11626,7 +11643,7 @@ static void Coop_MbBeep(void) {
    and ack takes seq. The rest is this console's state, written every frame:
    what it sees of each slot's player (the 3D view, the palette checks).
    cmd 1: go to level arg & 0xff, entrance (arg >> 8) & 0xff, star
-          (arg >> 16) & 0xff minus 1 (0: as it is) (LoadLevelNoReturn).
+          (arg >> 16) & 0xff minus 1 (0: as it is) (LoadLevelNoReturn), health full.
    cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
    cmd 3: play character arg & 3 (the file's), this level loaded again.
    cmd 4: trace the level object of death id arg (0xffff: none), log 136.
@@ -11688,6 +11705,12 @@ static void Coop_LabTick(void) {
             if (l->cmd == 3) {
                 gSaveBlock.file.mCharacter = (u8)(a & 3);
                 a = (u8)gCurrentSublevel;
+            } else {
+                /* a warp is a new visit, health full: a lab warp has no way back,
+                   and the hits an idle player took level after level (the
+                   courtyard's Boos) then drowned it in the bay's ship, a death
+                   to the castle grounds on that console alone (4P sweep L10/L11) */
+                gPlayerHealth[0] = 0x880;
             }
             LoadLevelNoReturn((int)(a & 0xff), (a >> 8) & 0xff, (u32)(int)(((a >> 16) & 0xff) - 1), 0);
             gNextActorUpdateMask |= 0x40000000; /* (as Coop_FollowTo) */

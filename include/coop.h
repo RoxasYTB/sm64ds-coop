@@ -220,6 +220,15 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_FIX_WATERH
 #define COOP_FIX_WATERH 1
 #endif
+/* COOP_FIX_PLANSTAR 1: in a course where no session runs yet, the host's plan
+   (coop_native.cpp Coop_NsPlanMake) groups the consoles free to meet on the
+   star most of them play, not the lowest aid's: one console on another star
+   (its star select, or a lab warp after a death) kept the three others of the
+   same star from ever meeting there (each waited on the plan, log 169 why 2);
+   0: as v1.3.2. */
+#ifndef COOP_FIX_PLANSTAR
+#define COOP_FIX_PLANSTAR 1
+#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE

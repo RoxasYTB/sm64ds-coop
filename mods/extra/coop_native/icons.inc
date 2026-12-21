@@ -313,7 +313,11 @@ void coop_map_player_icon(int slot, int x, int y, int big) {
     row = coop_vs_row(aid);
     key = 0x80000000u | (u32)slot << 8 | (u32)ch << 4 | (u32)form << 2 | (u32)nocap;
     if (s_minimap_key[area] != key || s_minimap_sig[area] != coop_minimap_sig(area)) {
-        coop_minimap_compose(area, g_oam::g_mm_player_icons[nocap ? ch * 4 + 3 : ch * 4 + form], ch, sy->storyPal);
+        /* (issue #27) a cap of another's: its colours the row's own, the head's
+           fitted in (in the head's row, the cap's green had none free and
+           took the nearest red: Luigi's cap on Mario showed as his own) */
+        coop_minimap_compose(area, g_oam::g_mm_player_icons[nocap ? ch * 4 + 3 : ch * 4 + form],
+                             !nocap && form != ch && form < 3 ? form : ch, sy->storyPal);
         s_minimap_key[area] = key;
         s_minimap_sig[area] = coop_minimap_sig(area);
     }

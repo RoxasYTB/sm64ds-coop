@@ -71,6 +71,13 @@ Changes since v1.3.5 (tag `v1.3.5`).
   rabbit took its colour from the model all the rabbits share, after
   another rabbit had already changed it.
 
+## A cap of another character on the icons (#27)
+
+- A character wearing another character's cap shows that cap on the
+  minimap and on the life icon (Mario with Luigi's cap: a green cap). The
+  cap's colours had to fit in the head's colours, found none free, and
+  took the nearest ones: Luigi's cap on Mario showed as Mario's own.
+
 ## Dire, Dire Docks' whirlpool (#31)
 
 - The players no longer all die at the whirlpool on the way in. The

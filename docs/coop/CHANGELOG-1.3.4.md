@@ -27,11 +27,51 @@ pair with v1.3.3 or older, every console needs it.
 
 - Two different versions no longer pair (a v1.3.2 paired with a v1.3.3, and
   the game then went out of step). The host's beacon now carries the co-op's
-  protocol version, and a guest joins a host of its own version only. A
-  guest that finds a host of another version does not join: it plays the
-  link's error sound and keeps waiting, as when no host is there. A v1.3.3
-  or older guest does not see a v1.3.4 host either. The game alone does not
-  change.
+  protocol version (the second word of its game id: 0 in every build before
+  v1.3.4), and a guest joins a host of its own version only. A guest that
+  finds a host of another version does not join: it shows the error screen
+  below (VERSION MISMATCH, with the host's version and its own).
+- The other way round, a v1.3.4 host lets in only a v1.3.4 guest: the guest
+  now gives its version as it connects (the connection's child SSID), and
+  the host disconnects any other guest before it takes a seat in the lobby.
+  A v1.3.3 guest never joins a v1.3.4 host anyway (it joins a host whose
+  version word is 0 only, and keeps searching); v1.3.2 and older check
+  nothing, and joined. Checked in the Coop Lab with the published v1.3.2 and
+  v1.3.3 ROMs (their xdelta on the retail ROM), both ways.
+- The game alone does not change.
+
+## Error screen
+
+- A guest that cannot play on now shows an error screen, in the style of
+  "LOADING GAME DATA...": a title in the game's big letters, which wave like
+  that screen's, and a short description in the dialogue boxes' font, on
+  both screens, in the game's language (English, French, German, Italian,
+  Spanish). It plays the chime of "LOADING GAME DATA..." as it comes up,
+  then the game's link error alarm. It stays until the console is turned
+  off (the link and the music are stopped). The cases:
+  - VERSION MISMATCH: the host runs another version. "Host: v1.3.3 or
+    older" (or the host's version), "This console: v1.3.4", "Use the same
+    version everywhere."
+  - CONNECTION LOST: the host left (turned off, out of range), in a level or
+    in the lobby. "The host left or is out of range. Turn this console off
+    and on to play again." The guest's "Host disconnected" box went back to
+    the title on A, and in the lobby the guest went back to the title.
+  The host keeps its "Partner disconnected" box: it can close it and play on
+  alone. Checked in the Coop Lab: a v1.3.2 and a v1.3.3 host with a v1.3.4
+  guest, the host turned off in the lobby, in the castle and in Whomp's
+  Fortress, in the five languages.
+- Lobby, the host gone: for about 4 seconds before the guest's screen came
+  up, the lobby's list showed the guest's name twice and the host's player
+  was gone (the list is made again from the consoles still linked). The
+  guest now shows the error screen as soon as the link to the host is down.
+
+## Lobby
+
+- The co-op lobby says "WAITING FOR FRIENDS..." instead of "WAITING FOR
+  OPPONENTS..." (French "ATTENTE D'AMIS...", German "WARTE AUF FREUNDE...",
+  Italian "IN ATTESA DI AMICI...", Spanish "ESPERANDO AMIGOS..."), in the
+  game's 16x16 letters and the lobby's colours, waving as before. Versus
+  mode keeps its text.
 
 ## Build
 
@@ -59,3 +99,5 @@ pair with v1.3.3 or older, every console needs it.
   every console was tried: it went out of step more, because the owner's own
   console never waits for its truth, so the copies stayed apart from it for
   longer. Not fixed in this version.
+- A guest on the star select screen when the host leaves stays there (as in
+  v1.3.3): the error screen does not cover that moment yet.

@@ -759,6 +759,9 @@ void Coop_NativeBegin(void) {
 extern "C" u32 Coop_SpHash(void);
 extern "C" int Coop_SpParts(u32 x);
 extern "C" void Coop_SpDumpArm(s32 F, s32 hf, int parts);
+extern "C" void Coop_ErrorHostLost(void); /* (coop_error.cpp: the error screen, for good) */
+#define COOP_HOST_GONE_SILENT 120 /* frames: a guest's lobby, the host linked but silent */
+#define COOP_HOST_GONE_DOWN   1   /* the link to it down: at once (its list is packed again the next frame) */
 extern "C" void Coop_SpDumpStep(s32 F);
 extern "C" void Coop_SpTrace(s32 F, s32 did);
 extern "C" void *sSpTrPly; /* (debug) the player Coop_SpTrace follows: lab trace id -100 - aid */
@@ -3772,6 +3775,7 @@ extern "C" void Coop_TxTail(const void *src, void *dst, unsigned int n) {
    each packet's in the queue (a frame can bring two) */
 extern "C" void Coop_Rx4(const WMPortRecvCallback *cb); /* (coop_four.cpp) */
 static u32 sHoldRx;
+extern "C" int Coop_AidIn(int aid);
 extern "C" void Coop_OnPortRecvX(void *arg) {
     const WMPortRecvCallback *cb = (const WMPortRecvCallback *)arg;
     const void *em, *bulk;
@@ -3779,6 +3783,8 @@ extern "C" void Coop_OnPortRecvX(void *arg) {
     Coop_OnPortRecv(arg);
     if (cb->errcode != WM_ERRCODE_SUCCESS || cb->state != WM_STATECODE_PORT_RECV || cb->data == 0)
         return;
+    if (cb->aid >= 1 && !Coop_AidIn(cb->aid))
+        return; /* (a guest of another version, being disconnected: coop_four.cpp Coop_HostChildIn) */
 #if COOP_STATS
     sRxTick[cb->aid & (COOP_MAX_PLAYERS - 1)] = (u32)OS_GetTick();
 #endif
@@ -9583,7 +9589,8 @@ extern dScEntry_c::VsStepSet s_entry_recruit_steps; /* recruit ("Touch to start"
 #define COOP_JOIN_HOLD 30
 static dScEntry_c *sJoinScene;
 static void Coop_JoinForget(void) { sJoinScene = 0; } /* (a quit: the next lobby is new, wherever it is) */
-static u8 sJoinT, sJoinOk, sStartGate, sHostGone;
+static u8 sJoinT, sJoinOk, sStartGate, sHostGone, sFriendsIn;
+extern "C" void Coop_LobbyFriends(int on); /* (coop_error.cpp) */
 static u16 sJoinWait; /* host: frames the guest is linked (a fallback: 10 s) */
 static u8 sJoinTa[COOP_MAX_PLAYERS], sJoinOka[COOP_MAX_PLAYERS]; /* host: each guest's (by aid) */
 static u16 sJoinWaita[COOP_MAX_PLAYERS];
@@ -9616,6 +9623,7 @@ extern "C" void Coop_LobbyLinkX(void) {
         sJoinOk = 0;
         sStartGate = 0;
         sHostGone = 0;
+        sFriendsIn = 0;
         sSlot0Sum = 0;
         for (i = 0; i < COOP_MAX_PLAYERS; i++)
             sJoinTa[i] = sJoinOka[i] = 0, sJoinWaita[i] = 0;
@@ -9631,8 +9639,16 @@ extern "C" void Coop_LobbyLinkX(void) {
             IC_InvalidateRange((void *)w, 4);
         }
     }
+    if (s != 0 && !Coop_IsActive())
+        Coop_LobbyFriends(0); /* (versus mode: the game's "WAITING FOR OPPONENTS...") */
     if (s == 0 || !Coop_IsActive())
         return;
+    /* "WAITING FOR FRIENDS..." (coop_error.cpp), once a lobby, at its first
+       recruit step (its sheets loaded by then) */
+    if (!sFriendsIn && Coop_SameStep(&s->m_behavior_step, &s_entry_recruit_steps.m_behavior_slot)) {
+        sFriendsIn = 1;
+        Coop_LobbyFriends(1);
+    }
     /* Arrival: each guest (by aid; the seats go in aid order) */
     if (Coop_IsHost()) {
         int seats = 1, mask = COOP_RT->connectedMask, a;
@@ -9663,17 +9679,19 @@ extern "C" void Coop_LobbyLinkX(void) {
         /* The host gone (issue #9): it went back to its title (its radio
            down) or lost the link. Its slot went to this console (the slots
            are packed from connectedMask) and the guest, whose lobby takes no
-           keys, stayed there for good. After 2 s without it: the link down
-           and back to the title, as from a level (Coop_LinkLost), where JOIN
-           works again. Log 261: the mask, the link state, rxAge. */
+           keys, stayed there for good. Now the error screen (coop_error.cpp,
+           CONNECTION LOST), as from a level (Coop_LinkLost): at once when the
+           link to it is down (connectedMask 0, wireless_session.cpp
+           Coop_OnConnect: the lobby's list was packed again without it, this
+           console's name twice and the host's player gone, for the 120 frames
+           this waited), after 120 frames of a link up but silent. Log 261:
+           the mask, the link state, rxAge. */
         if (!Coop_LobbyGo() && !(Coop_PeerLinked() && (COOP_RT->connectedMask & 1))) {
-            if (++sHostGone >= 120) {
+            if (++sHostGone >= (COOP_RT->connectedMask & 1 ? COOP_HOST_GONE_SILENT : COOP_HOST_GONE_DOWN)) {
                 const CoopRuntime *rt = COOP_RT;
                 sHostGone = 0;
                 Coop_Log(261, rt->connectedMask, rt->wmState, rt->rxAge);
-                Coop_StopX();
-                g_archive_table[7].archive = 0; /* (as Coop_IntroLink: the child heap's, gone) */
-                dScene_c::start_scene_fade(1, 0, S16_MAX);
+                Coop_ErrorHostLost(); /* (coop_error.cpp: the error screen, for good) */
                 return;
             }
         } else {
@@ -9907,8 +9925,9 @@ extern "C" void Coop_AfterBehavior(fBase_c *b, u32 vf_success) {
    disconnected") until packets flow again. It said "Restart your DS": a dead
    end when the other had quit (Save & Quit). Now A, pressed at least 1.5 s
    into the box, closes it: the host plays on alone (the link down, a plain
-   adventure from here, as "practice alone"); a guest goes back to the title
-   (its progress is the host's file), where HOST and JOIN work again. */
+   adventure from here, as "practice alone"). A guest (its progress is the
+   host's file) gets the error screen at once (coop_error.cpp, CONNECTION
+   LOST: v1.3.4; it went back to the title on A before). */
 extern "C" u8 g_msg_box_open, g_msg_closing; /* a message up; its close request */
 extern "C" s16 g_current_msg_id;
 extern "C" void Coop_StopX(void);
@@ -9923,6 +9942,8 @@ static void Coop_LinkLost(void) {
         sLostA = 1;
         return;
     }
+    if (g_current_msg_id == COOP_MSG_GUEST)
+        Coop_ErrorHostLost(); /* the host gone: the error screen (coop_error.cpp), for good */
     if (sLostN < 65535)
         sLostN++; /* (two calls a frame: the player's and the HUD's updates) */
     k = PAD_Read();
@@ -9935,29 +9956,21 @@ static void Coop_LinkLost(void) {
     sLostA = 1;
     Coop_Log(255, 3, g_current_msg_id, 0);
     g_msg_closing = 1; /* the box closes (update_window: the actors run again) */
-    Coop_StopX();
-    if (g_current_msg_id == COOP_MSG_GUEST)
-        dScene_c::start_scene_fade(1, 0, 0); /* to the title, as Save & Quit */
+    Coop_StopX(); /* (the host's box: a guest left above) */
 }
 /* A guest that found a host of another version (coop_four.cpp
-   Coop_HostVerOk: not joined) plays the link's error sound, once, on its
-   "LOADING GAME DATA..." (an image: no text of ours fits there; leaving it
-   for the title mid-load is not safe): it waits on, as for no host at all.
-   Each console needs the same co-op version. */
-#include "audio/sound_ids.h"
-#include "audio/sound_player.h"
+   Coop_HostVerOk: not joined) leaves its "LOADING GAME DATA..." for the
+   error screen (coop_error.cpp: both versions), once that scene's load is
+   done (its job mounts the 2D archive the screen's fonts come from, and
+   fills the heap the scene keeps). Each console needs the same version. */
 extern "C" int Coop_VerBad(void);
-static u8 sVerSaid;
+extern "C" u16 Coop_VerHost(void);
+extern "C" int async_job_is_done(void);
+extern mHeap::Heap_t *g_sound_memory_heap;
+extern "C" void Coop_ErrorVersion(u16 host);
 extern "C" void Coop_VerSignal(void) {
-    if (!Coop_VerBad()) {
-        sVerSaid = 0;
-        return;
-    }
-    if (sVerSaid)
-        return;
-    sVerSaid = 1;
-    Coop_Log(281, 1, 0, 0);
-    sound_play_bank2_2_d(NCS_SE_BTL_CONNECT_ERROR);
+    if (Coop_VerBad() && g_sound_memory_heap != 0 && async_job_is_done())
+        Coop_ErrorVersion(Coop_VerHost());
 }
 void Coop_TickOutside(void) {
     if (!Coop_NativeRunning())

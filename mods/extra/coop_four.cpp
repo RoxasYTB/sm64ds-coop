@@ -109,22 +109,80 @@ extern "C" int Coop_WantFour(void) {
 }
 /* A host's beacon (Coop_OnScan): its protocol version (game id bytes 6-7) is
    ours, or the guest does not join it (and says so: coop_native.cpp
-   Coop_VerSignal). The solo game never scans. */
+   Coop_VerSignal, the error screen). The solo game never scans. */
 static u8 sVerBad;
+static u16 sVerHost; /* (the host's, Coop_ErrorVersion) */
 extern "C" u16 g_coop_proto_want;
 u16 g_coop_proto_want = COOP_PROTO; /* (a variable: the lab's guest of another version pokes it) */
+#define COOP_SSID_TAG0   'S'
+#define COOP_SSID_TAG1   'M'
+#define COOP_SSID_TAG2   'C'
+#define COOP_SSID_TAG3   'P'
+#define COOP_SSID_VER_LO 4
+#define COOP_SSID_VER_HI 5
+#define COOP_SSID_LEN    24 /* WM_SIZE_CHILD_SSID */
+extern "C" u8 g_coop_child_ssid[];
 extern "C" int Coop_HostVerOk(const u8 *gi) {
     if ((u16)(gi[6] | gi[7] << 8) == g_coop_proto_want) {
+        g_coop_child_ssid[COOP_SSID_VER_LO] = (u8)(g_coop_proto_want & U8_MAX); /* (Coop_HostChildIn) */
+        g_coop_child_ssid[COOP_SSID_VER_HI] = (u8)(g_coop_proto_want >> 8);
         sVerBad = 0;
         return 1;
     }
     if (!sVerBad)
         Coop_Log(280, gi[6] | gi[7] << 8, g_coop_proto_want, 0);
+    sVerHost = (u16)(gi[6] | gi[7] << 8);
     sVerBad = 1;
     return 0;
 }
 extern "C" int Coop_VerBad(void) {
     return sVerBad;
+}
+extern "C" u16 Coop_VerHost(void) {
+    return sVerHost;
+}
+/* The other way: a guest of another version that joins anyway (v1.3.2 and
+   older check no version in the beacon; v1.3.3 joins a 0 only, so no
+   v1.3.4 host). A guest of this build says its version as it connects (the
+   connection's child SSID: our tag, then the version); the host lets in
+   only a guest that says its own, and disconnects any other (old builds
+   send 24 zero bytes) before it takes a seat: no seat in the lobby, none of
+   its packets taken (Coop_AidIn). Log 284: the aid, the version it sent. */
+extern "C" u8 g_coop_child_ssid[COOP_SSID_LEN];
+u8 g_coop_child_ssid[COOP_SSID_LEN] = {COOP_SSID_TAG0, COOP_SSID_TAG1, COOP_SSID_TAG2, COOP_SSID_TAG3,
+                                       COOP_PROTO & U8_MAX, COOP_PROTO >> 8};
+typedef struct CoopParentCb { /* WMStartParentCallback (NitroSDK): its CONNECTED event */
+    u16 apiid, errcode, wlCmdID, wlResult, state;
+    u8 macAddress[6];
+    u16 aid, reason;
+    u8 ssid[COOP_SSID_LEN];
+    u16 parentSize, childSize;
+} CoopParentCb;
+static u8 sVerRefused; /* the aids a guest of another version came in on (until one of ours does) */
+extern "C" void Coop_WmEvent(int state, int aid);
+extern "C" int Coop_AidIn(int aid) {
+    return aid >= 1 && aid < COOP_MAX_PLAYERS && !(sVerRefused & (1 << aid));
+}
+extern "C" void Coop_HostChildIn(void *arg) { /* (WM callback) */
+    const CoopParentCb *cb = (const CoopParentCb *)arg;
+    CoopRuntime *rt = COOP_RT; /* (its caller checked it) */
+    const u8 *v = cb->ssid;
+    u16 ver = (u16)(v[COOP_SSID_VER_LO] | v[COOP_SSID_VER_HI] << 8);
+    Coop_WmEvent(cb->state, cb->aid);
+    if (rt == 0 || cb->aid < 1 || cb->aid >= COOP_MAX_PLAYERS) {
+        WM_Disconnect(0, cb->aid);
+        return;
+    }
+    if (v[0] != COOP_SSID_TAG0 || v[1] != COOP_SSID_TAG1 || v[2] != COOP_SSID_TAG2 || v[3] != COOP_SSID_TAG3 ||
+        ver != g_coop_proto_want) {
+        sVerRefused |= (u8)(1 << cb->aid);
+        rt->connectedMask &= (u8)~(1 << cb->aid);
+        Coop_Log(284, cb->aid, ver, 0);
+        WM_Disconnect(0, cb->aid);
+        return;
+    }
+    sVerRefused &= (u8)~(1 << cb->aid);
+    rt->connectedMask |= (u8)(1u << cb->aid);
 }
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 extern "C" int Coop_Four(void) {

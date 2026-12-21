@@ -1305,6 +1305,9 @@ int link_has_file_read_failed(void) {
  * so ARM9 .bss size is 100% IDENTICAL to retail (0 bytes shifted!).
  * ========================================================================= */
 
+extern "C" u8 g_coop_child_ssid[]; /* (mods/extra/coop_four.cpp: the guest's version as it connects) */
+extern "C" void Coop_HostChildIn(void *cb); /* the host: a guest connected (its version) */
+extern "C" int Coop_AidIn(int aid);        /* a guest's seat, taken by one of our version */
 typedef struct CoopStartScanCallback {
     u16 apiid;
     u16 errcode;
@@ -1365,7 +1368,7 @@ void Coop_OnPortRecv(void *arg) {
         return;
 
     if (cb->state == WM_STATECODE_CONNECTED) {
-        if (rt->isHost && cb->aid >= 1 && cb->aid < COOP_MAX_PLAYERS)
+        if (rt->isHost && Coop_AidIn(cb->aid))
             rt->connectedMask |= (u8)(1u << cb->aid);
         return;
     }
@@ -1380,7 +1383,7 @@ void Coop_OnPortRecv(void *arg) {
         return;
 
     if (rt->isHost) {
-        if (cb->aid >= 1 && cb->aid < COOP_MAX_PLAYERS && cb->length >= sizeof(CoopPlayerState)) {
+        if (Coop_AidIn(cb->aid) && cb->length >= sizeof(CoopPlayerState)) {
             const CoopPlayerState *pkt = (const CoopPlayerState *)cb->data;
             if (pkt->magic == COOP_PKT_CHILD) {
                 MI_CpuCopy8(pkt, &rt->peers[cb->aid], sizeof(CoopPlayerState));
@@ -1439,11 +1442,7 @@ static void Coop_OnStartParent(void *arg) {
                      (u16 *)rt->sendBuf, sizeof(rt->sendBuf),
                      1, COOP_WM_RETRY, 0, 0, !COOP_WM_RETRY, 1);
     } else if (cb->state == WM_STATECODE_CONNECTED) {
-        Coop_WmEvent(cb->state, cb->aid);
-        if (cb->aid >= 1 && cb->aid < COOP_MAX_PLAYERS)
-            rt->connectedMask |= (u8)(1u << cb->aid);
-        else
-            WM_Disconnect(0, cb->aid);
+        Coop_HostChildIn(arg); /* (coop_four.cpp: its seat, or disconnected: no seat, another version) */
     } else if (cb->state == WM_STATECODE_DISCONNECTED) {
         Coop_WmEvent(cb->state, cb->aid);
         if (cb->aid >= 1 && cb->aid < COOP_MAX_PLAYERS) {
@@ -1501,7 +1500,7 @@ static void Coop_OnEndScan(void *arg) {
         return;
     }
     rt->wmState = COOP_WM_CHILD_CONNECT;
-    WM_StartConnect(Coop_OnConnect, (const WMBssDesc *)rt->connectBssBuf, 0);
+    WM_StartConnect(Coop_OnConnect, (const WMBssDesc *)rt->connectBssBuf, g_coop_child_ssid); /* (coop_four.cpp: our version, for the host) */
 }
 
 extern "C" int Coop_HostVerOk(const u8 *gi); /* (mods/extra/coop_four.cpp) */

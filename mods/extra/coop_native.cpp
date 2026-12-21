@@ -759,6 +759,9 @@ void Coop_NativeBegin(void) {
 extern "C" u32 Coop_SpHash(void);
 extern "C" int Coop_SpParts(u32 x);
 extern "C" void Coop_SpDumpArm(s32 F, s32 hf, int parts);
+extern "C" void Coop_ErrorHostLost(void); /* (coop_error.cpp: the error screen, for good) */
+#define COOP_HOST_GONE_SILENT 120 /* frames: a guest's lobby, the host linked but silent */
+#define COOP_HOST_GONE_DOWN   1   /* the link to it down: at once (its list is packed again the next frame) */
 extern "C" void Coop_SpDumpStep(s32 F);
 extern "C" void Coop_SpTrace(s32 F, s32 did);
 extern "C" void *sSpTrPly; /* (debug) the player Coop_SpTrace follows: lab trace id -100 - aid */
@@ -3772,6 +3775,7 @@ extern "C" void Coop_TxTail(const void *src, void *dst, unsigned int n) {
    each packet's in the queue (a frame can bring two) */
 extern "C" void Coop_Rx4(const WMPortRecvCallback *cb); /* (coop_four.cpp) */
 static u32 sHoldRx;
+extern "C" int Coop_AidIn(int aid);
 extern "C" void Coop_OnPortRecvX(void *arg) {
     const WMPortRecvCallback *cb = (const WMPortRecvCallback *)arg;
     const void *em, *bulk;
@@ -3779,6 +3783,8 @@ extern "C" void Coop_OnPortRecvX(void *arg) {
     Coop_OnPortRecv(arg);
     if (cb->errcode != WM_ERRCODE_SUCCESS || cb->state != WM_STATECODE_PORT_RECV || cb->data == 0)
         return;
+    if (cb->aid >= 1 && !Coop_AidIn(cb->aid))
+        return; /* (a guest of another version, being disconnected: coop_four.cpp Coop_HostChildIn) */
 #if COOP_STATS
     sRxTick[cb->aid & (COOP_MAX_PLAYERS - 1)] = (u32)OS_GetTick();
 #endif
@@ -5127,7 +5133,8 @@ extern "C" int Coop_NsStep(void) {
             Coop_MeetCool();
             return 0;
         }
-        if (sFour && !((const CoopRuntime *)g_mb_segment_buffer)->isHost && ((const CoopRuntime *)g_mb_segment_buffer)->rxAge > 30) {
+        if (sFour && !((const CoopRuntime *)g_mb_segment_buffer)->isHost &&
+            ((const CoopRuntime *)g_mb_segment_buffer)->rxAge > (COOP_FIX_HOSTLOAD && !Coop_NsHasAid(0) ? COOP_HOST_LOAD_VB : 30)) {
             Coop_Log(247, F, ((const CoopRuntime *)g_mb_segment_buffer)->rxAge, waited); /* the host silent (off, out of range): no one relays, each alone */
             Coop_NsEnd(14);
             Coop_MeetCool();
@@ -5155,6 +5162,10 @@ extern "C" int Coop_NsStep(void) {
         Coop_NsMerge();
         Coop_WxMerge();
     }
+#if COOP_FIX_HOSTLOAD
+    if (sFour && waited > 30 && !Coop_IsHost() && !Coop_NsHasAid(0))
+        Coop_Log(278, F, waited, ((const CoopRuntime *)g_mb_segment_buffer)->rxAge); /* a hold through the host's silence (its load) */
+#endif
 #if COOP_LOG
     Coop_PaceHoldEnd();
     if (held) { /* (log 181) */
@@ -5678,6 +5689,9 @@ static int Coop_DoorStep(dActor_c *a);
 extern "C" int Coop_GateStep(dActor_c *a); /* (coop_door.cpp) */
 static int Coop_OtherTalk(dActor_c *a);
 static void Coop_CapGate(dActor_c *a);
+#if COOP_FIX_FLOWER
+static void Coop_FlowerGate(dActor_c *a);
+#endif
 static int Coop_StarPup(daStar_c *s);
 /* The other player, and what its door unlock puts on it (the star, kind 8;
    the key): drawn in any room. (Out of ITCM: Coop_NsCull asks only for
@@ -6058,10 +6072,11 @@ static void Coop_JugemPre(dActor_c *a) {
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses
    (Coop_IsBoss), the door 0x161, the star gate 0x162, the door key 0x11a
    (Coop_WithOther), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (Coop_TkNpc), the
-   cannon 0xcf (Coop_CnnPre), Lakitu 0xeb (Coop_JugemPre). Every other actor
+   cannon 0xcf (Coop_CnnPre), Lakitu 0xeb (Coop_JugemPre), the flower 0x132
+   (Coop_FlowerGate, COOP_FIX_FLOWER). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
 static const u32 sNsOwn[12] = {0, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u,
-                               75505672u, 0, 0, 6u};
+                               75505672u, COOP_FIX_FLOWER ? 1u << (PROFILE_POWER_UP_ITEM & 31) : 0, 0, 6u};
 static void Coop_HotOwn(void) { /* (out of ITCM: once) */
     int i;
     for (i = 0; i < 12; i++)
@@ -6460,6 +6475,10 @@ static void Coop_NsPre(dActor_c *a) {
         Coop_CnnPre(a);
     if (a->actor_id_value == PROFILE_C_JUGEM) /* C_JUGEM: the castle grounds' Lakitu, ours only (issue #11) */
         Coop_JugemPre(a);
+#if COOP_FIX_FLOWER
+    if (a->actor_id_value == PROFILE_POWER_UP_ITEM) /* POWER_UP_ITEM: the mirror room's, Luigi's only (issue #24) */
+        Coop_FlowerGate(a);
+#endif
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)g_players[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         Coop_CnnDebugWarp();
@@ -9570,7 +9589,8 @@ extern dScEntry_c::VsStepSet s_entry_recruit_steps; /* recruit ("Touch to start"
 #define COOP_JOIN_HOLD 30
 static dScEntry_c *sJoinScene;
 static void Coop_JoinForget(void) { sJoinScene = 0; } /* (a quit: the next lobby is new, wherever it is) */
-static u8 sJoinT, sJoinOk, sStartGate, sHostGone;
+static u8 sJoinT, sJoinOk, sStartGate, sHostGone, sFriendsIn;
+extern "C" void Coop_LobbyFriends(int on); /* (coop_error.cpp) */
 static u16 sJoinWait; /* host: frames the guest is linked (a fallback: 10 s) */
 static u8 sJoinTa[COOP_MAX_PLAYERS], sJoinOka[COOP_MAX_PLAYERS]; /* host: each guest's (by aid) */
 static u16 sJoinWaita[COOP_MAX_PLAYERS];
@@ -9603,6 +9623,7 @@ extern "C" void Coop_LobbyLinkX(void) {
         sJoinOk = 0;
         sStartGate = 0;
         sHostGone = 0;
+        sFriendsIn = 0;
         sSlot0Sum = 0;
         for (i = 0; i < COOP_MAX_PLAYERS; i++)
             sJoinTa[i] = sJoinOka[i] = 0, sJoinWaita[i] = 0;
@@ -9618,8 +9639,16 @@ extern "C" void Coop_LobbyLinkX(void) {
             IC_InvalidateRange((void *)w, 4);
         }
     }
+    if (s != 0 && !Coop_IsActive())
+        Coop_LobbyFriends(0); /* (versus mode: the game's "WAITING FOR OPPONENTS...") */
     if (s == 0 || !Coop_IsActive())
         return;
+    /* "WAITING FOR FRIENDS..." (coop_error.cpp), once a lobby, at its first
+       recruit step (its sheets loaded by then) */
+    if (!sFriendsIn && Coop_SameStep(&s->m_behavior_step, &s_entry_recruit_steps.m_behavior_slot)) {
+        sFriendsIn = 1;
+        Coop_LobbyFriends(1);
+    }
     /* Arrival: each guest (by aid; the seats go in aid order) */
     if (Coop_IsHost()) {
         int seats = 1, mask = COOP_RT->connectedMask, a;
@@ -9650,17 +9679,19 @@ extern "C" void Coop_LobbyLinkX(void) {
         /* The host gone (issue #9): it went back to its title (its radio
            down) or lost the link. Its slot went to this console (the slots
            are packed from connectedMask) and the guest, whose lobby takes no
-           keys, stayed there for good. After 2 s without it: the link down
-           and back to the title, as from a level (Coop_LinkLost), where JOIN
-           works again. Log 261: the mask, the link state, rxAge. */
+           keys, stayed there for good. Now the error screen (coop_error.cpp,
+           CONNECTION LOST), as from a level (Coop_LinkLost): at once when the
+           link to it is down (connectedMask 0, wireless_session.cpp
+           Coop_OnConnect: the lobby's list was packed again without it, this
+           console's name twice and the host's player gone, for the 120 frames
+           this waited), after 120 frames of a link up but silent. Log 261:
+           the mask, the link state, rxAge. */
         if (!Coop_LobbyGo() && !(Coop_PeerLinked() && (COOP_RT->connectedMask & 1))) {
-            if (++sHostGone >= 120) {
+            if (++sHostGone >= (COOP_RT->connectedMask & 1 ? COOP_HOST_GONE_SILENT : COOP_HOST_GONE_DOWN)) {
                 const CoopRuntime *rt = COOP_RT;
                 sHostGone = 0;
                 Coop_Log(261, rt->connectedMask, rt->wmState, rt->rxAge);
-                Coop_StopX();
-                g_archive_table[7].archive = 0; /* (as Coop_IntroLink: the child heap's, gone) */
-                dScene_c::start_scene_fade(1, 0, S16_MAX);
+                Coop_ErrorHostLost(); /* (coop_error.cpp: the error screen, for good) */
                 return;
             }
         } else {
@@ -9894,8 +9925,9 @@ extern "C" void Coop_AfterBehavior(fBase_c *b, u32 vf_success) {
    disconnected") until packets flow again. It said "Restart your DS": a dead
    end when the other had quit (Save & Quit). Now A, pressed at least 1.5 s
    into the box, closes it: the host plays on alone (the link down, a plain
-   adventure from here, as "practice alone"); a guest goes back to the title
-   (its progress is the host's file), where HOST and JOIN work again. */
+   adventure from here, as "practice alone"). A guest (its progress is the
+   host's file) gets the error screen at once (coop_error.cpp, CONNECTION
+   LOST: v1.3.4; it went back to the title on A before). */
 extern "C" u8 g_msg_box_open, g_msg_closing; /* a message up; its close request */
 extern "C" s16 g_current_msg_id;
 extern "C" void Coop_StopX(void);
@@ -9910,6 +9942,8 @@ static void Coop_LinkLost(void) {
         sLostA = 1;
         return;
     }
+    if (g_current_msg_id == COOP_MSG_GUEST)
+        Coop_ErrorHostLost(); /* the host gone: the error screen (coop_error.cpp), for good */
     if (sLostN < 65535)
         sLostN++; /* (two calls a frame: the player's and the HUD's updates) */
     k = PAD_Read();
@@ -9922,9 +9956,21 @@ static void Coop_LinkLost(void) {
     sLostA = 1;
     Coop_Log(255, 3, g_current_msg_id, 0);
     g_msg_closing = 1; /* the box closes (update_window: the actors run again) */
-    Coop_StopX();
-    if (g_current_msg_id == COOP_MSG_GUEST)
-        dScene_c::start_scene_fade(1, 0, 0); /* to the title, as Save & Quit */
+    Coop_StopX(); /* (the host's box: a guest left above) */
+}
+/* A guest that found a host of another version (coop_four.cpp
+   Coop_HostVerOk: not joined) leaves its "LOADING GAME DATA..." for the
+   error screen (coop_error.cpp: both versions), once that scene's load is
+   done (its job mounts the 2D archive the screen's fonts come from, and
+   fills the heap the scene keeps). Each console needs the same version. */
+extern "C" int Coop_VerBad(void);
+extern "C" u16 Coop_VerHost(void);
+extern "C" int async_job_is_done(void);
+extern mHeap::Heap_t *g_sound_memory_heap;
+extern "C" void Coop_ErrorVersion(u16 host);
+extern "C" void Coop_VerSignal(void) {
+    if (Coop_VerBad() && g_sound_memory_heap != 0 && async_job_is_done())
+        Coop_ErrorVersion(Coop_VerHost());
 }
 void Coop_TickOutside(void) {
     if (!Coop_NativeRunning())
@@ -10468,6 +10514,33 @@ static void Coop_CapGate(dActor_c *a) {
         }
     }
 }
+#if COOP_FIX_FLOWER
+/* The mirror room's flowers (the castle's upper floor; create_param
+   COOP_FLOWER_LUIGI, they never go): retail makes them only for Luigi, its
+   nearest player when they are made (daObjPowerUpItem_c::init_resources),
+   so no one else ever touches them. In a session every console has them
+   (made where Luigi was nearest, or by the world transfer), and Mario's
+   balloon there (its music, which the castle does not load) froze the game
+   on every console (issue #24). A touch by any other character is dropped,
+   as Coop_CapGate's (check_pickup reads the toucher from the collider). */
+#include "game/actors/item/power_flower.h"
+#define COOP_FLOWER_LUIGI U16_MAX /* (power_flower.cpp FLOWER_PARAM_PERSISTENT) */
+static void Coop_FlowerGate(dActor_c *a) {
+    daObjPowerUpItem_c *f = (daObjPowerUpItem_c *)a;
+    u32 who = f->md_cc_ac_c.other_owner;
+    int i;
+    if (!Coop_IsActive() || g_game_mode == 1 || who == 0 || a->create_param != COOP_FLOWER_LUIGI)
+        return;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        daPly_c *p = g_players[i];
+        if (p != 0 && p->unique_id == who) {
+            if ((p->create_param & PLAYER_PARAM_CHAR_MASK) != PLAYER_CHAR_LUIGI)
+                f->md_cc_ac_c.other_owner = 0;
+            return;
+        }
+    }
+}
+#endif
 
 /* The cap manager's per-frame tick (ov001, called from the stage's Render)
    goes to Coop_CapTick: its first two words become ldr pc,[pc,#-4] and its

@@ -485,7 +485,9 @@ static void LabActors(LabInst &in, const LabBox &b, std::ostringstream &o) {
 static bool Inst_Boot(LabInst &in) {
     auto b9 = ReadFile(gBios + "/biosnds9.rom"), b7 = ReadFile(gBios + "/biosnds7.rom");
     auto fwd = ReadFile(gBios + "/firmware.bin");
-    auto rom = ReadFile(gRom);
+    // LAB_ROM<n> (1-4): console n on its own ROM (another version of the game, its pairing)
+    const char *own = getenv(("LAB_ROM" + std::to_string(in.id + 1)).c_str());
+    auto rom = ReadFile(own && *own ? std::string(own) : gRom);
     if (b9.size() != ARM9BIOSSize || b7.size() != ARM7BIOSSize || fwd.empty() || rom.empty()) {
         fprintf(stderr, "cooplab: missing BIOS/firmware/ROM\n");
         return false;

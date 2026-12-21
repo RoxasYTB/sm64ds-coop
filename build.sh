@@ -10,6 +10,8 @@
 # our files use its names (config/readable-names.txt). Its own relocatable build
 # (`build.sh mod`) runs once per decomp state; tools/fast_mod_build.py swaps our objects
 # into that link (--force: recompile all of ours).
+# The ROM's files: extracted/dsd (setup.sh extracts the retail ROM there), with our
+# changes applied from assets/ (text patches, no retail data) by tools/coop_assets.py.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,6 +35,7 @@ rsync -a --delete mods/ "${DECOMP}/mods/"
 rsync -a include/coop.h include/coop_rt.h include/coop_names.h "${DECOMP}/include/"
 rsync -a config/coop-drop.txt config/coop-rom-blank.txt "${DECOMP}/config/"
 rsync -a tools/ "${DECOMP}/tools/"
+rsync -a --delete assets/ "${DECOMP}/coop_assets/"
 # build/ here: the link to the decomp the last build used
 [[ -e build && ! -L build ]] || ln -sfn "${DECOMP}/build" build
 
@@ -53,4 +56,7 @@ if [[ "${COOP_WIBO32:-1}" == 1 && -x "${DECOMP}/tools/bin/wibo-i686" ]] \
     && "${DECOMP}/tools/bin/wibo-i686" --version >/dev/null 2>&1; then
     export MWCCARM_LAUNCHER="${DECOMP}/tools/bin/wibo-i686"
 fi
+# our messages, banner and title menu atlases into the extracted ROM files (from the
+# retail ones and assets/: tools/coop_assets.py; a file already right is left alone)
+"${VENV_PY}" tools/coop_assets.py
 "${VENV_PY}" tools/fast_mod_build.py "$@"

@@ -361,9 +361,11 @@ static int Coop_NetMbGc3(void *self) {
     return r;
 }
 /* each frame of the guest's wait (Coop_GuestWaitLink) */
+extern "C" void Coop_VerSignal(void); /* (coop_native.cpp: a host of another version seen) */
 extern "C" void Coop_NetMb(void) {
     u32 **o = (u32 **)(void *)&s_mb_graph_callback;
     int i;
+    Coop_VerSignal();
     if (*o == &sNetMbVt[2])
         return;
     for (i = 0; i < 6; i++)

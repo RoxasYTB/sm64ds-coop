@@ -12,7 +12,13 @@ extern "C" {
 #define COOP_BC_PLAYERS 2
 #define COOP_PORT        4
 #define COOP_GGID_LO     0x64C2 /* +1 per packet layout change: older builds do not pair (C2: whole blob in the bulk room) */
-#define COOP_GGID_HI     0x0000
+/* The beacon's second game id word: the link's protocol version (issue: a
+   v1.3.2 paired with a v1.3.3 and drifted). A guest joins a host of its own
+   version only (coop_four.cpp Coop_HostVerOk; another's: the link's error
+   sound, coop_native.cpp Coop_VerSignal); builds before 1.3.4 sent 0 and
+   join a 0 only. */
+#define COOP_PROTO       0x0134
+#define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
 /* The 4-player mode (the host held R on its save file): its own game id, so
@@ -283,6 +289,26 @@ int Coop_NewId(int id, struct dActor_c *a);
    0: as v1.3.2 (the copy's own). */
 #ifndef COOP_FIX_INVTIMER
 #define COOP_FIX_INVTIMER 1
+#endif
+/* COOP_FIX_HOSTLOAD 1: 4 players, the host out of our session (it left it,
+   or never was in it): its silence is a load (its castle after Exit Course,
+   a level), and the guests' session holds through it, COOP_HOST_LOAD_VB
+   link ticks (about vblanks), instead of 30. At 30 the guests ended their
+   session (log 247), each played on alone, and the session they formed
+   again went out of step in 3 runs of 5 (Exit Course by the host, the host
+   back in the level); 0: as v1.3.3. (A host in our session that goes
+   silent is off or out of range: 30, as before.) */
+#ifndef COOP_FIX_HOSTLOAD
+#define COOP_FIX_HOSTLOAD 1
+#endif
+#define COOP_HOST_LOAD_VB 200 /* (under Coop_PeerLinked's 240: past it the host counts as gone) */
+/* COOP_FIX_FLOWER 1: the mirror room's Power Flowers (castle, upper floor)
+   are Luigi's only, as in the retail game, where they are made for Luigi
+   alone: another character's touch is dropped (coop_native.cpp
+   Coop_FlowerGate). Mario's balloon there froze both consoles (issue #24);
+   0: as v1.3.3. */
+#ifndef COOP_FIX_FLOWER
+#define COOP_FIX_FLOWER 1
 #endif
 /* COOP_FIX_WXSPLIT 1: a world transfer's tables that fit in no heap whole
    come in two blocks, the chunk buffers and the index tables, each in the

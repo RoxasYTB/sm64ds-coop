@@ -164,6 +164,7 @@ Release
 - [test] BBH étoile 1 (#30) : 2J, chacun bat des Boos (3 + 2) : chaque Boo battu disparaît sur les deux consoles, le Big Boo apparaît sur les deux après le 5e (pas rejoué au lab : viser les Boos par script n'a pas marché)
 - [test] Couleur des lapins (#37) : 2J, P1 au sous-sol, P2 arrive après : chez P2 le lapin transféré est recalé (log 289 base 3954 → 3944), même couleur sur les deux
 - [test] Casquette d'un autre (#27) : Mario avec la casquette de Luigi (create_param 1 au lab) : casquette verte sur la minimap et l'icône de vies ; celle de Wario : jaune ; la tête garde ses couleurs
+- [test] Perso non débloqué (#36) : fichier A de l'hôte mis en Wario (non débloqué) avant START : l'hôte part en Yoshi (log 290 2 9) ; départ normal : P1 Yoshi, P2 Mario, pas de log 290
 - [test] DDD (#31) : 2J à l'entrée 0, personne n'est aspiré ; P1 posé sur le tourbillon (place_sync) : P1 meurt seul, P2 reste ; puis P2 posé dessus : P2 aspiré et meurt
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
 

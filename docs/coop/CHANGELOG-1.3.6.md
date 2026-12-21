@@ -78,6 +78,12 @@ Changes since v1.3.5 (tag `v1.3.5`).
   cap's colours had to fit in the head's colours, found none free, and
   took the nearest ones: Luigi's cap on Mario showed as Mario's own.
 
+## A file's character not unlocked (#36)
+
+- A file whose character is not unlocked in it (the files the save
+  overwrite bug of v1.3.2 cloned: everyone a Mario) now starts as Yoshi,
+  the character every file has.
+
 ## Dire, Dire Docks' whirlpool (#31)
 
 - The players no longer all die at the whirlpool on the way in. The

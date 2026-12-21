@@ -205,10 +205,20 @@ static int coop_intro_due(void) {
 extern "C" int coop_opening_running(void) { return coop_intro_due(); } /* (coop_net.cpp: no link icon in it) */
 static int coop_my_level(void);
 extern "C" void start_file(s8 level_id, u8 entrance_id);
+#define COOP_CHAR_UNLOCK_BITS 15 /* event_flags 1 << character (SaveImage::is_character_unlocked) */
 extern "C" void coop_save_lend(int on); /* (coop_save.cpp) */
+#include "engine/save/save_file.h"
 void coop_start_file(void) {
+    u8 c = g_save_block.file.m_character;
     /* a guest plays the host's file (and slot): never written here (issue #10) */
     coop_save_lend(COOP_RT != 0 && COOP_RT->active && !COOP_RT->isHost);
+    /* (issue #36) a character this file has not unlocked, or none (a file the
+       save overwrite of 1.3.2 cloned kept another's byte: everyone a Mario):
+       Yoshi, the one every file has */
+    if (c > PLAYER_CHAR_YOSHI || (c != PLAYER_CHAR_YOSHI && !SaveImage::is_character_unlocked(c))) {
+        coop_log(290, c, g_save_block.file.event_flags & COOP_CHAR_UNLOCK_BITS, 0);
+        g_save_block.file.m_character = PLAYER_CHAR_YOSHI;
+    }
     if (COOP_START_LEVEL != SUBLEVEL_MAIN_CASTLE)
         g_save_block.file.event_flags |= FILE_EVENT_INTRO_DONE; /* (the opening is the castle grounds': none elsewhere) */
     s_spread = 1;

@@ -279,12 +279,12 @@ extern "C" void coop_bone_compose_tree(ModelParts *mc, BMDBone *file_bone) {
 static void coop_bone_hook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;
     int i;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     for (i = 0; i < n; i++)
         if (f[i] != w[i])
             return;
-    f[0] = 0xe51ff004u;
+    f[0] = COOP_ARM_LDR_PC_NEXT;
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
@@ -306,7 +306,7 @@ static void coop_bone_set(CoopBonesHook *h, void *fn, void *to, const u32 *w, in
     volatile u32 *f = (volatile u32 *)fn;
     if (want) {
         int i;
-        if (f[0] == 0xe51ff004u)
+        if (f[0] == COOP_ARM_LDR_PC_NEXT)
             return;
         for (i = 0; i < n; i++)
             if (f[i] != w[i])
@@ -315,7 +315,7 @@ static void coop_bone_set(CoopBonesHook *h, void *fn, void *to, const u32 *w, in
         h->w[1] = f[1];
         h->saved = 1;
         coop_bone_hook(fn, to, w, n);
-    } else if (h->saved && f[0] == 0xe51ff004u && f[1] == (u32)to) {
+    } else if (h->saved && f[0] == COOP_ARM_LDR_PC_NEXT && f[1] == (u32)to) {
         f[0] = h->w[0];
         f[1] = h->w[1];
         DC_FlushRange((const void *)f, 8);

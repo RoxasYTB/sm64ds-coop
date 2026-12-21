@@ -36,6 +36,8 @@
    Log 121 on a change: state*100+wm*10+bars, held vblanks, gap*1000+misses. */
 #include "base_types.h"
 #include "coop.h"
+#include "nitro/hw/memory_map.h"
+#include "nitro/hw/io_registers.h"
 #include "coop_rt.h"
 #include "engine/render/sprite_oam.h"
 #include "engine/render/sprite_attributes.h"
@@ -217,7 +219,7 @@ extern "C" void coop_net_frame(void) {
 }
 
 static volatile u16 *coop_net_vram(int q) {
-    return (volatile u16 *)(0x06400000 + (NET_T0 + (q & 1) + (q >> 1) * 32) * 32);
+    return (volatile u16 *)(HW_OBJ_VRAM + (NET_T0 + (q & 1) + (q >> 1) * 32) * 32);
 }
 static int coop_net_is(const u16 *p) {
     int i;

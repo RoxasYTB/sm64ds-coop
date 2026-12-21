@@ -3,6 +3,8 @@
 #pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX
 #include "base_types.h"
 #include "coop.h"
+#include "nitro/hw/memory_map.h"
+#include "nitro/hw/io_registers.h"
 #include "game/player/player_actor.h"
 #include "game/actor/game_actor.h"
 #include "game/player/player_input_log.h"

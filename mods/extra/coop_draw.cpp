@@ -329,18 +329,18 @@ extern "C" void coop_bind_material(ModelParts *mc, int idx) {
 extern "C" mHeap::Heap_t *coop_ex_heap(void); /* coop_anim.cpp: the ARM7 arena's heap */
 extern "C" char _ZN10ModelParts17draw_display_listEiPK7VecFx32[]; /* draw_display_list */
 extern "C" char _ZN10ModelParts13bind_materialEi[];           /* bind_material */
-static const u32 s_draw_wdl[] = {0xe92d4ff0u, 0xe24dd08cu, 0xe1a0a000u, 0xe59a0000u, 0xe1a09002u, 0xe5903010u};
+static const u32 s_draw_wdl[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd08cu, 0xe1a0a000u, 0xe59a0000u, 0xe1a09002u, 0xe5903010u};
 static const u32 s_draw_w_material[] = {0xe92d47f0u, 0xe24dd040u, 0xe5903004u, 0xe3a02030u, 0xe0273291u, 0xe5973024u};
 /* fn's first words, if they are retail's w: a jump to `to` (ldr pc, [pc, #-4]) */
 static void coop_draw_hook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;
     int i;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     for (i = 0; i < n; i++)
         if (f[i] != w[i])
             return;
-    f[0] = 0xe51ff004u;
+    f[0] = COOP_ARM_LDR_PC_NEXT;
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

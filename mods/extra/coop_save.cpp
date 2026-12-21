@@ -261,16 +261,16 @@ extern "C" int coop_save_read(char *buf, u32 len, u32 slot) {
    goes to `to`. Only over the expected words (no pc-relative one). */
 static int coop_save_hook(void *fn, void *to, u32 *tramp, u32 w1) {
     volatile u32 *f = (volatile u32 *)fn;
-    if (f[0] != 0xe92d4ff0u || f[1] != w1) /* stmdb sp!, {r4-r11, lr}; sub sp, sp, #n */
+    if (f[0] != COOP_ARM_PUSH_R4_R11_LR || f[1] != w1) /* stmdb sp!, {r4-r11, lr}; sub sp, sp, #n */
         return 0;
     tramp[0] = f[0];
     tramp[1] = f[1];
-    tramp[2] = 0xe51ff004u;
+    tramp[2] = COOP_ARM_LDR_PC_NEXT;
     tramp[3] = (u32)fn + 8;
     DC_FlushRange(tramp, 16);
     IC_InvalidateRange(tramp, 16);
     f[1] = (u32)to;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
     return 1;
@@ -279,7 +279,7 @@ static int coop_save_start(void) {
     s32 id;
     volatile u32 *w = (volatile u32 *)(void *)&SaveImage::save_data_to_cart;
     volatile u32 *r = (volatile u32 *)(void *)&SaveImage::read_data_from_cart;
-    if (w[0] != 0xe92d4ff0u || w[1] != 0xe24dd02cu || r[0] != 0xe92d4ff0u || r[1] != 0xe24dd03cu)
+    if (w[0] != COOP_ARM_PUSH_R4_R11_LR || w[1] != 0xe24dd02cu || r[0] != COOP_ARM_PUSH_R4_R11_LR || r[1] != 0xe24dd03cu)
         return 2; /* not the retail words (hooked already) */
     if (gCurrentBackupSpec == 0 || CARD_GetCurrentBackupType() != 3329 || CARD_GetBackupTotalSize() != 8192)
         return 1 + 4 * coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, 0xe24dd02cu); /* not the EEPROM 64 Kbit the game identifies: the lent-file check alone */

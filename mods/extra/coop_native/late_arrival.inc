@@ -163,7 +163,7 @@ static u32 s_transfer_heap_lo;
 /* a pointer of this console's (heap, VRAM): word-aligned; two s16 halves
    (a pair of angles, 0x02yyxxxx) are mostly not and are plain values */
 static inline int coop_transfer_local(u32 v) {
-    return (v & 3) == 0 && ((v >= s_transfer_heap_lo && v < 0x02800000u) || (v >> 24) == 6);
+    return (v & 3) == 0 && ((v >= s_transfer_heap_lo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK);
 }
 static u32 coop_transfer_size(const dActor_c *a) {
     const u8 *p = (const u8 *)a;
@@ -436,7 +436,7 @@ static void coop_transfer_end(int fail);
 static void coop_transfer_gap_check(void) {
     if (!s_transfer_gap || s_transfer_m == 0 || coop_gap_ok(s_transfer_m))
         return;
-    coop_log(188, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, 0);
+    coop_log(188, (int)((u32)s_transfer_m & COOP_LOG_LOW24), (int)s_transfer_size, 0);
     s_transfer_m = 0; /* (an overlay's now: untouched) */
     s_transfer_gap = 0;
     if (s_transfer.on && !s_transfer.done)
@@ -481,15 +481,15 @@ static int coop_transfer_index(void) {
         if ((ex = coop_ex_heap()) != 0 && ex->v_max_allocatable_size() >= s_transfer_size &&
             (s_transfer_m = (CoopTransferMember *)ex->v_allocate(s_transfer_size, 4)) != 0) {
             /* (the ARM7 arena's heap first: the root stays the game's) */
-            coop_log(187, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, -1);
+            coop_log(187, (int)((u32)s_transfer_m & COOP_LOG_LOW24), (int)s_transfer_size, -1);
         } else if (r < need && g_game_heap != 0 && g_game_heap->v_max_allocatable_size() >= s_transfer_size + 4096 &&
             (s_transfer_m = (CoopTransferMember *)g_game_heap->v_allocate(s_transfer_size, 4)) != 0) {
             /* (the actors' heap: ~54 KB free in Bob-omb Battlefield with every
                actor there; freed through the root, coop_anim_heap_free finds its heap) */
-            coop_log(187, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, (int)(r >> 10));
+            coop_log(187, (int)((u32)s_transfer_m & COOP_LOG_LOW24), (int)s_transfer_size, (int)(r >> 10));
         } else if (r < need && (s_transfer_m = (CoopTransferMember *)coop_gap_alloc(s_transfer_size, 4)) != 0) {
             s_transfer_gap = 1;
-            coop_log(187, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, (int)(r >> 10));
+            coop_log(187, (int)((u32)s_transfer_m & COOP_LOG_LOW24), (int)s_transfer_size, (int)(r >> 10));
         }
         if (s_transfer_m == 0 && r < need) {
             coop_anim_flush();
@@ -506,7 +506,7 @@ static int coop_transfer_index(void) {
                 s_transfer_m = (CoopTransferMember *)a;
                 s_transfer_m_2 = b;
             }
-            coop_log(275, (int)((u32)a & 0xffffff), (int)((u32)b & 0xffffff), (int)zA);
+            coop_log(275, (int)((u32)a & COOP_LOG_LOW24), (int)((u32)b & COOP_LOG_LOW24), (int)zA);
         }
 #endif
         coop_log(155, (int)(r0 >> 10), (int)(r >> 10), (int)(need >> 10));
@@ -875,17 +875,17 @@ static void coop_load_file_hook(void) {
     if (s_load_file_trampoline[0] != 0)
         return;
 #if COOP_PERF
-    if (f[0] != 0xe51ff004u)
+    if (f[0] != COOP_ARM_LDR_PC_NEXT)
         return; /* (the profile's hook first, ours chained after it: coop_prof.cpp) */
 #endif
     s_load_file_trampoline[0] = f[0];
     s_load_file_trampoline[1] = f[1];
-    s_load_file_trampoline[2] = 0xe51ff004u; /* (an ldr pc, [pc, #-4] pair moved runs the same) */
+    s_load_file_trampoline[2] = COOP_ARM_LDR_PC_NEXT; /* (an ldr pc, [pc, #-4] pair moved runs the same) */
     s_load_file_trampoline[3] = (u32)f + 8;
     DC_FlushRange(s_load_file_trampoline, 16);
     IC_InvalidateRange(s_load_file_trampoline, 16);
     f[1] = (u32)(void *)&coop_load_file_x;
-    f[0] = 0xe51ff004u;
+    f[0] = COOP_ARM_LDR_PC_NEXT;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }

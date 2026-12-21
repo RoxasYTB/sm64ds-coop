@@ -57,6 +57,8 @@
    by its 109 start minus its retail .text start, the same for all). */
 #include "base_types.h"
 #include "coop.h"
+#include "nitro/hw/memory_map.h"
+#include "nitro/hw/io_registers.h"
 #if COOP_PERF
 #include "nitro/os/os_interrupts.h"
 #include "nitro/os/os_cpu_mode.h"
@@ -114,8 +116,8 @@ static void coop_pace_sample(void *) {
     s_pace_n++;
     if (ph < 6)
         s_pace_ph[ph]++;
-    if (pc - 0x01ff8000u < 32768u) {
-        coop_pace_inc(&s_pace_i[(pc - 0x01ff8000u) >> 6]);
+    if (pc - HW_ITCM < 32768u) {
+        coop_pace_inc(&s_pace_i[(pc - HW_ITCM) >> 6]);
     } else if (pc - HW_MAIN_MEM < COOP_PC_SPAN) {
         u32 k = (pc - HW_MAIN_MEM) >> 9;
         int w;
@@ -123,7 +125,7 @@ static void coop_pace_sample(void *) {
         for (w = 0; w < COOP_PC_W; w++)
             if (s_pace_watch[w] == k)
                 coop_pace_inc(&s_pace_fine[w][(pc >> 5) & 15]);
-    } else if (pc >= 0xffff0000u) {
+    } else if (pc >= HW_BIOS) {
         s_pace_bios++;
     } else {
         s_pace_out++;
@@ -142,7 +144,7 @@ static int coop_profile_movable(u32 w) {
         return rn != 15; /* ldm/stm */
     if (op == 2 || op == 3)
         return rn != 15 && !(op == 3 && rm == 15); /* ldr/str */
-    if ((w & 0x0ffffff0u) == 0x012fff10u)
+    if ((w & COOP_ARM_BX_REG_MASK) == COOP_ARM_BX_REG)
         return rm != 15; /* bx */
     if (rn == 15 || (op == 0 && rm == 15) || (op == 0 && (w & 0x90) == 16 && ((w >> 8) & 15) == 15))
         return 0;
@@ -150,16 +152,16 @@ static int coop_profile_movable(u32 w) {
 }
 static int coop_profile_hook(void *fn, void *to, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;
-    if (((u32)fn & 3) != 0 || f[0] == 0xe51ff004u || !coop_profile_movable(f[0]) || !coop_profile_movable(f[1]))
+    if (((u32)fn & 3) != 0 || f[0] == COOP_ARM_LDR_PC_NEXT || !coop_profile_movable(f[0]) || !coop_profile_movable(f[1]))
         return 0;
     tramp[0] = f[0];
     tramp[1] = f[1];
-    tramp[2] = 0xe51ff004u;
+    tramp[2] = COOP_ARM_LDR_PC_NEXT;
     tramp[3] = (u32)fn + 8;
     DC_FlushRange(tramp, 16);
     IC_InvalidateRange(tramp, 16);
     f[1] = (u32)to;
-    f[0] = 0xe51ff004u;
+    f[0] = COOP_ARM_LDR_PC_NEXT;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
     return 1;
@@ -171,14 +173,14 @@ static int coop_profile_hook(void *fn, void *to, u32 *tramp) {
 static int coop_profile_hook_1(void *fn, void *to, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;
     s32 off = (s32)((u32)to - ((u32)fn + 8));
-    if ((((u32)fn | (u32)to) & 3) != 0 || off >= 0x2000000 || off < -0x2000000 || !coop_profile_movable(f[0]))
+    if ((((u32)fn | (u32)to) & 3) != 0 || off >= COOP_ARM_BRANCH_REACH || off < -COOP_ARM_BRANCH_REACH || !coop_profile_movable(f[0]))
         return 0; /* (a b/bl or ldr pc there: already hooked, not movable) */
     tramp[0] = f[0];
-    tramp[1] = 0xe51ff004u;
+    tramp[1] = COOP_ARM_LDR_PC_NEXT;
     tramp[2] = (u32)fn + 4;
     DC_FlushRange(tramp, 12);
     IC_InvalidateRange(tramp, 12);
-    f[0] = 0xea000000u | (((u32)off >> 2) & 0xffffffu);
+    f[0] = COOP_ARM_B | (((u32)off >> 2) & COOP_ARM_BRANCH_OFFSET);
     DC_FlushRange((const void *)f, 4);
     IC_InvalidateRange((void *)f, 4);
     return 1;
@@ -197,7 +199,7 @@ static u8 s_inside; /* inside 1 coop_load_file, 2 save_data_to_cart, 4 NNS_SndAr
 static u32 s_sleep_trampoline[3], s_save_trampoline[3], s_sound_archive_trampoline[3];
 static u32 s_block_frame, s_block_max, s_block_n;
 static inline int coop_profile_main(void) { return OSi_ThreadInfo.current == &OSi_LauncherThread; }
-static inline int coop_profile_code_at(u32 a) { return a - 0x01ff8000u < 32768u || a - 0x02004000u < 0x1dc000u; }
+static inline int coop_profile_code_at(u32 a) { return a - HW_ITCM < 32768u || a - 0x02004000u < 0x1dc000u; }
 /* a return address: code, just after a call (BL/BLX, or mov lr, pc before
    a jump) */
 static int coop_profile_is_ret(u32 a) {
@@ -215,11 +217,11 @@ static int coop_profile_is_ret(u32 a) {
         if ((a & 3) != 0 || !coop_profile_code_at(a - 8))
             return 0;
         w = *(const u32 *)(a - 4);
-        if ((w >> 28) != 15 && (w & 0x0f000000u) == 0x0b000000u)
+        if ((w >> COOP_ARM_COND_SHIFT) != 15 && (w & COOP_ARM_LINK_OP_MASK) == COOP_ARM_BL_ANY_COND)
             return 1; /* bl */
-        if ((w & 0xfe000000u) == 0xfa000000u || (w & 0x0ffffff0u) == 0x012fff30u)
+        if ((w & COOP_ARM_BLX_IMM_MASK) == COOP_ARM_BLX_IMM || (w & COOP_ARM_BX_REG_MASK) == COOP_ARM_BLX_REG)
             return 1; /* blx */
-        return *(const u32 *)(a - 8) == 0xe1a0e00fu; /* mov lr, pc; then bx / ldr pc */
+        return *(const u32 *)(a - 8) == COOP_ARM_MOV_LR_PC; /* mov lr, pc; then bx / ldr pc */
     }
 }
 /* the first return addresses above sp on the launcher's stack */
@@ -382,8 +384,8 @@ static int coop_overlay_at(u32 a) {
             return g_loaded_overlays[i].id;
     return -1;
 }
-static int coop_profile_a(u32 a) { return (int)((a - 0x01ff8000u) >> 4); }
-static int coop_profile_h(u32 a) { return a != 0 ? (int)((a - 0x01ff8000u) >> 1) : 0; }
+static int coop_profile_a(u32 a) { return (int)((a - HW_ITCM) >> 4); }
+static int coop_profile_h(u32 a) { return a != 0 ? (int)((a - HW_ITCM) >> 1) : 0; }
 static void coop_pace_dump(void) {
     u16 cnt[16];
     u32 adr[16], wnew[COOP_PC_W], wcnt[COOP_PC_W];

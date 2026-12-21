@@ -727,7 +727,7 @@ extern "C" void coop_recv_4_diag(int F) {
         coop_log(170, s_plan_4.pl[2] * 1000 + s_plan_4.pl[3], s_plan_4.fr, s_plan_4.frOld);
         coop_log(171, s_slot_n[0] * 1000 + s_slot_n[1], s_slot_n[2] * 1000 + s_slot_n[3], COOP_RT->isHost);
         coop_log(172, s_send_4_n, s_send_4_skip, s_send_4_fail);
-        coop_log(179, s_flag_recv, s_flag_drop, (int)(s_flag_has[1] & 0xffffff) ^ (int)(s_flag_has[2] & U8_MAX) << 24);
+        coop_log(179, s_flag_recv, s_flag_drop, (int)(s_flag_has[1] & COOP_LOG_LOW24) ^ (int)(s_flag_has[2] & U8_MAX) << 24);
         s_flag_recv = s_flag_drop = 0;
         s_recv_4_ok = s_recv_4_bad = 0;
         s_slot_n[0] = s_slot_n[1] = s_slot_n[2] = s_slot_n[3] = 0;

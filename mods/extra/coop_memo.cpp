@@ -166,12 +166,12 @@ extern "C" int coop_moving_mesh_inverse_scaled(const s32 *src, s32 *dst) {
 
 /* ARM BL (cond AL) at `at`: its target, 0 if not a BL */
 static u32 coop_blob_target(u32 at, u32 w) {
-    if ((w & 0xff000000u) != 0xeb000000u)
+    if ((w & COOP_ARM_OP_MASK) != COOP_ARM_BL)
         return 0;
     return at + 8 + ((u32)((s32)(w << 8) >> 6));
 }
 static u32 coop_blob(u32 at, u32 to) {
-    return 0xeb000000u | (((to - (at + 8)) >> 2) & 0xffffffu);
+    return COOP_ARM_BL | (((to - (at + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
 }
 /* Transform's body, up to the next function: exactly three BLs to
    MTX_Inverse43 (inv_mat, inv_rot_mat, inv_scaled_mat, in that order), each after
@@ -385,12 +385,12 @@ static const u32 s_lz_w_load[] = {0xe92d43f0u, 0xe24dd08cu, 0xe1a04000u, 0xe1d41
 static void coop_lz_hook(void) {
     volatile u32 *f = (volatile u32 *)_ZN13SharedFileRef4loadEv;
     int i;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     for (i = 0; i < 6; i++)
         if (f[i] != s_lz_w_load[i])
             return;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)&coop_file_load;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

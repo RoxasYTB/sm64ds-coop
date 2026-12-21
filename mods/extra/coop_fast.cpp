@@ -5,6 +5,7 @@
    are hooked at run time (coop_fast_tick, every frame, from coop_actor_hooks:
    the function's first words checked, then a jump written over them). */
 #include "base_types.h"
+#include "coop.h"
 #include "nitro/os/os_cache_ops.h"
 #include "nitro/os/os_cpu_mode.h"
 #include "audio/audio_capture_effect.h"
@@ -12,12 +13,12 @@
 static void coop_fast_hook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;
     int i;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     for (i = 0; i < n; i++)
         if (f[i] != w[i])
             return;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

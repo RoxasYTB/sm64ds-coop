@@ -208,9 +208,9 @@ extern "C" int coop_cap_needed(dCapEnemy_c *e) {
 }
 static void coop_cap_enemy_hook(void) {
     volatile u32 *f = (volatile u32 *)(void *)_ZN11dCapEnemy_c25destroy_if_cap_not_neededEv;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)(void *)&coop_cap_needed;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
@@ -250,12 +250,12 @@ static void coop_hook(void *fn, void *to, u32 *tramp) {
     /* (no body kept: one `b to` over the first word, to within 32 MB; a
        debug build's A/B turns it back into the ldr pc pair, and back) */
     s32 off = (s32)((u32)to - ((u32)fn + 8));
-    u32 b = 0xea000000u | (((u32)off >> 2) & 0xffffffu);
-    if (tramp == 0 && (((u32)fn | (u32)to) & 3) == 0 && off >= -0x2000000 && off < 0x2000000) {
+    u32 b = COOP_ARM_B | (((u32)off >> 2) & COOP_ARM_BRANCH_OFFSET);
+    if (tramp == 0 && (((u32)fn | (u32)to) & 3) == 0 && off >= -COOP_ARM_BRANCH_REACH && off < COOP_ARM_BRANCH_REACH) {
         if (COOP_HOOK_B_ON) {
             if (f[0] == b)
                 return;
-            if (f[0] == 0xe51ff004u && f[1] != (u32)to)
+            if (f[0] == COOP_ARM_LDR_PC_NEXT && f[1] != (u32)to)
                 return; /* (someone else's hook) */
             f[0] = b;
             DC_FlushRange((const void *)f, 4);
@@ -264,24 +264,24 @@ static void coop_hook(void *fn, void *to, u32 *tramp) {
         }
         if (f[0] == b) {
             f[1] = (u32)to;
-            f[0] = 0xe51ff004u;
+            f[0] = COOP_ARM_LDR_PC_NEXT;
             DC_FlushRange((const void *)f, 8);
             IC_InvalidateRange((void *)f, 8);
             return;
         }
     }
 #endif
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     if (tramp != 0) {
         tramp[0] = f[0];
         tramp[1] = f[1];
-        tramp[2] = 0xe51ff004u;
+        tramp[2] = COOP_ARM_LDR_PC_NEXT;
         tramp[3] = (u32)fn + 8;
         DC_FlushRange(tramp, 16);
         IC_InvalidateRange(tramp, 16);
     }
-    f[0] = 0xe51ff004u;
+    f[0] = COOP_ARM_LDR_PC_NEXT;
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

@@ -258,7 +258,7 @@ static int coop_minimap_shown(int s) { /* slot s's player may be on this map */
     return !s_four || coop_sync_has_slot(s);
 }
 static void coop_row_put(int row, const u16 *pal) {
-    volatile u16 *sub = (volatile u16 *)(0x05000600 + row * 32);
+    volatile u16 *sub = (volatile u16 *)(HW_DB_OBJ_PLTT + row * 32);
     int k;
     for (k = 0; k < 16; k++)
         sub[k] = pal[k];
@@ -357,13 +357,13 @@ extern "C" void coop_fix_star_sel_icon_x(void) {
     if (ch == 3) {
         if (star)
             for (i = 0; i < 8; i++)
-                ((volatile u32 *)(0x05000200 + p * 32))[i] = ((u32 *)(sWbtBssTail + 0))[i];
+                ((volatile u32 *)(HW_OBJ_PLTT + p * 32))[i] = ((u32 *)(sWbtBssTail + 0))[i];
         return;
     }
     if (!sy->storyPalOk)
         return;
     for (i = 0; i < 16; i++) /* (in a level: the minimap's row, the same where the head uses it) */
-        ((volatile u16 *)(0x05000600 + p * 32))[i] = ((volatile u16 *)(0x05000200 + p * 32))[i] =
+        ((volatile u16 *)(HW_DB_OBJ_PLTT + p * 32))[i] = ((volatile u16 *)(HW_OBJ_PLTT + p * 32))[i] =
             !star && s_minimap_our_ok ? s_minimap_our[i] : sy->storyPal[ch * 16 + i];
     {
         OamEntry *l = ch == 0 ? g_life_icon_mario : ch == 1 ? g_life_icon_luigi : g_life_icon_wario;

@@ -3,7 +3,8 @@
 strings left out), per file and in all. Default: mods/ and include/coop*.h.
 The second column leaves out the literals that are a name's own value (the right-hand
 side of a #define or of an enumerator): those are named constants, not magic numbers;
-and the immediates of the ARM assembly functions (asm ... { }), machine code.
+the immediates of the ARM assembly functions (asm ... { }), machine code; and the
+initializers of const arrays (= { ... }): data tables (machine words, glyphs, palettes).
   --top N   the N most frequent values; --file F  one file's literals with line numbers."""
 import pathlib, re, sys, collections
 
@@ -23,6 +24,20 @@ def asm_bodies(code):
     """spans of the ARM assembly functions (asm ... { }): their immediates are machine code"""
     out = []
     for m in ASM.finditer(code):
+        d = 0
+        for i in range(m.end() - 1, len(code)):
+            if code[i] == "{": d += 1
+            elif code[i] == "}":
+                d -= 1
+                if d == 0: out.append((m.start(), i)); break
+    return out
+
+ARRAY = re.compile(r"\bconst\b[^;={}()]*\[[^\]]*\](?:\s*\[[^\]]*\])*\s*=\s*\{")
+
+def array_bodies(code):
+    """spans of the const arrays' initializers: data, not magic numbers"""
+    out = []
+    for m in ARRAY.finditer(code):
         d = 0
         for i in range(m.end() - 1, len(code)):
             if code[i] == "{": d += 1
@@ -57,7 +72,7 @@ def main(argv):
         hits = [(code.count("\n", 0, m.start()) + 1, m.group(0)) for m in HEX.finditer(code)]
         if one:
             for ln, v in hits: print(f"{ln}: {v}")
-        spans = in_definitions(code) + asm_bodies(code)
+        spans = in_definitions(code) + asm_bodies(code) + array_bodies(code)
         free = [m for m in HEX.finditer(code) if not any(a <= m.start() < b for a, b in spans)]
         per.append((len(hits), len(free), f)); total += len(hits); total_free += len(free)
         vals.update(v.lower().rstrip("ul") for _, v in hits)

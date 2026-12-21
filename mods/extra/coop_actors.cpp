@@ -952,11 +952,11 @@ extern "C" char _ZN12dBgCh_SphCrr11detect_clsnEv[], _ZN12dBgCh_SphCrr24detect_cl
 extern "C" char _ZN9dBgCh_Gnd11detect_clsnEv[];
 extern "C" char _ZN7da1up_c23update_model_and_shadowEv[]; /* ov002 */
 extern "C" char _ZN12daBombking_c13update_shadowEv[];   /* ov078 */
-static const u32 s_actors_w_line[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe59f11d8u, 0xe1a0a000u, 0xe5915000u};
-static const u32 s_actors_w_line_x_0[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe1a0a000u, 0xe28a0064u};
-static const u32 s_actors_w_sphere[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe59f1318u, 0xe1a09000u, 0xe5914000u};
-static const u32 s_actors_w_sphere_x_0[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe1a09000u, 0xe5990048u};
-static const u32 s_actors_w_ground[] = {0xe92d4ff0u, 0xe24dd01cu, 0xe3a01000u, 0xe1a0a000u, 0xe58d1004u};
+static const u32 s_actors_w_line[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd01cu, 0xe59f11d8u, 0xe1a0a000u, 0xe5915000u};
+static const u32 s_actors_w_line_x_0[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd01cu, 0xe1a0a000u, 0xe28a0064u};
+static const u32 s_actors_w_sphere[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd01cu, 0xe59f1318u, 0xe1a09000u, 0xe5914000u};
+static const u32 s_actors_w_sphere_x_0[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd01cu, 0xe1a09000u, 0xe5990048u};
+static const u32 s_actors_w_ground[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd01cu, 0xe3a01000u, 0xe1a0a000u, 0xe58d1004u};
 static const u32 s_actors_w_one_up[] = {0xe92d4070u, 0xe24dd070u, 0xe1a05000u, 0xe5950384u, 0xe240000bu, 0xe3500001u};
 extern "C" char _ZN11daPicGate_c13ripple_heightEi[]; /* ov080 */
 /* The picture's mesh (heights, normals, border) feeds only its drawing, and
@@ -1073,17 +1073,17 @@ static void coop_pic_gate_table(void) {
 
 extern "C" char _ZN11daPicGate_c13build_normalsEv[];
 static const u32 s_actors_w_pic_gate_rip[] = {0xe92d40f0u, 0xe24dd004u, 0xe1a07000u, 0xe2870c01u, 0xe1d04bb6u, 0xe1a06001u};
-static const u32 s_actors_w_pic_gate_normal[] = {0xe92d4ff0u, 0xe24dd02cu, 0xe1a0a000u, 0xe5da01bbu, 0xe59a91a0u, 0xe3a08000u};
+static const u32 s_actors_w_pic_gate_normal[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd02cu, 0xe1a0a000u, 0xe5da01bbu, 0xe59a91a0u, 0xe3a08000u};
 static const u32 s_actors_w_king[] = {0xe92d41f0u, 0xe24dd058u, 0xe1a04000u, 0xe2840e11u, 0xe5945060u};
 static void coop_actors_hook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;
     int i;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     for (i = 0; i < n; i++)
         if (f[i] != w[i])
             return;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
@@ -1094,14 +1094,14 @@ static void coop_actors_hook(void *fn, void *to, const u32 *w, int n) {
 static void coop_actors_hook_t(void *fn, void *to, const u32 *w, int n, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;
     int i;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     for (i = 0; i < n; i++)
         if (f[i] != w[i])
             return;
     tramp[0] = f[0];
     tramp[1] = f[1];
-    tramp[2] = 0xe51ff004u;
+    tramp[2] = COOP_ARM_LDR_PC_NEXT;
     tramp[3] = (u32)fn + 8;
     DC_FlushRange(tramp, 16);
     IC_InvalidateRange(tramp, 16);
@@ -1140,7 +1140,7 @@ static const u32 s_actors_w_kc_ground[] = {0xe1a00140u, 0xe2606000u, 0xe1d710b8u
 static const u32 s_actors_w_kc_ground_h[] = {0xe59b1004u, 0xe5990018u, 0xe0861001u, 0xe1510000u, 0xba00000fu,
                                  0xe59d0014u, 0xe1500001u, 0xaa00000cu, 0xe59d0028u, 0xe1500001u}; /* +0x3c4 */
 static u32 coop_arm_b(u32 at, u32 to, u32 cond) {
-    return cond << 28 | 0x0a000000u | (((to - (at + 8)) >> 2) & 0xffffffu);
+    return cond << COOP_ARM_COND_SHIFT | COOP_ARM_B_ANY_COND | (((to - (at + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
 }
 static void coop_kc_ground_patch(void) {
     volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
@@ -1228,7 +1228,7 @@ GD_out:
 }
 /* bl FX_Div at +0x250 becomes bl coop_kc_ground_div (its neighbours checked) */
 static u32 coop_arm_blob(u32 at, u32 to) {
-    return 0xeb000000u | (((to - (at + 8)) >> 2) & 0xffffffu);
+    return COOP_ARM_BL | (((to - (at + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
 }
 static void coop_kc_ground_div_patch(void) {
     volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
@@ -1263,12 +1263,12 @@ static void coop_kc_ground_nz_patch(void) {
     u32 retail[3], fast[3];
     const u32 *from, *to;
     int i;
-    retail[0] = 0xeb000000u | ((((u32)_ZN7dBgW_Kc20is_near_zero_divisorEi - (base + 520 + 8)) >> 2) & 0xffffffu);
+    retail[0] = COOP_ARM_BL | ((((u32)_ZN7dBgW_Kc20is_near_zero_divisorEi - (base + 520 + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
     retail[1] = 0xe3500000u;                              /* cmp r0, #0 */
     retail[2] = 0x1a000080u;                              /* bne +0x418 */
     fast[0] = 0xe3500008u;                                /* cmp r0, #8 */
     fast[1] = coop_arm_b(base + 524, base + 1048, 13); /* ble +0x418 */
-    fast[2] = 0xe1a00000u;                                /* mov r0, r0 */
+    fast[2] = COOP_ARM_NOP;                                /* mov r0, r0 */
     from = retail;
     to = fast;
     if (COOP_COLL_OFF(512)) { /* (retail's call back) */

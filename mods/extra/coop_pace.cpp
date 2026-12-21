@@ -336,12 +336,12 @@ static int coop_early_wake_blob(char *fn, int n, char *to, int k, void *by) {
     u32 *f = (u32 *)(void *)fn;
     int i, c = 0, at = -1;
     for (i = 0; i < n; i++)
-        if ((f[i] & 0xff000000u) == 0xeb000000u &&
+        if ((f[i] & COOP_ARM_OP_MASK) == COOP_ARM_BL &&
             (u32)&f[i] + 8 + ((s32)(f[i] << 8) >> 6) == (u32)to && c++ == k)
             at = i;
     if (at < 0)
         return 0;
-    f[at] = 0xeb000000u | ((((u32)by - ((u32)&f[at] + 8)) >> 2) & 0xffffffu);
+    f[at] = COOP_ARM_BL | ((((u32)by - ((u32)&f[at] + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
     DC_FlushRange(&f[at], 4);
     IC_InvalidateRange(&f[at], 4);
     return 1;
@@ -358,7 +358,7 @@ static void coop_early_wake_hook(void) {
         u32 *m = (u32 *)(void *)_ZN9FManagerC9main_loopEv;
         int j, c = 0;
         for (j = 0; j < 39; j++)
-            if ((m[j] & 0xff000000u) == 0xeb000000u &&
+            if ((m[j] & COOP_ARM_OP_MASK) == COOP_ARM_BL &&
                 (u32)&m[j] + 8 + ((s32)(m[j] << 8) >> 6) == (u32)_ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv)
                 c++;
         if (c != 4)
@@ -369,7 +369,7 @@ static void coop_early_wake_hook(void) {
     if (!coop_early_wake_blob(_ZN9FManagerC9main_loopEv, 39, _ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv, 3,
                    (void *)&coop_early_wake_draw))
         return;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)&coop_frame_wait;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

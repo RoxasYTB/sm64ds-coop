@@ -39,16 +39,16 @@ static void coop_cap_hook_in(void) {
     coop_actor_hooks();
     coop_load_file_hook();
 #if COOP_OPT_HOOK_B && COOP_LOG
-    if (f[0] == 0xe51ff004u && (g_coop_perf_ab & 0x400000) != s_hook_b_ab) {
+    if (f[0] == COOP_ARM_LDR_PC_NEXT && (g_coop_perf_ab & 0x400000) != s_hook_b_ab) {
         s_hook_b_ab = g_coop_perf_ab & 0x400000; /* (lab, cmd 5: in a stage, b or ldr pc again as that bit says) */
         coop_boss_hooks();
         return;
     }
 #endif
-    if (!coop_is_active() || sc == 0 || sc->actor_id_value != 3 || f[0] == 0xe51ff004u)
+    if (!coop_is_active() || sc == 0 || sc->actor_id_value != 3 || f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     coop_log(85, (int)(u32)f, (int)f[0], (int)(u32)(void *)&coop_cap_tick); /* the hook goes in */
-    f[0] = 0xe51ff004u;
+    f[0] = COOP_ARM_LDR_PC_NEXT;
     f[1] = (u32)(void *)&coop_cap_tick;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

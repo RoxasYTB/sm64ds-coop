@@ -379,7 +379,7 @@ static void coop_mips_pre(dActor_c *a) {
         if ((a->m_flags & MFLAG_YOSHI_MOUTH_B) && m->m_talk_state == 0 && coop_mips_is_player(a->m_eating_player) &&
             m->m_talking_player != a->m_eating_player) {
             m->m_talking_player = a->m_eating_player; /* in a Yoshi's mouth: the eater talks */
-            coop_log(254, s_sync.F, 1, (int)(a->unique_id & 0xffffff));
+            coop_log(254, s_sync.F, 1, (int)(a->unique_id & COOP_LOG_LOW24));
         }
         if (m->m_talking_player != 0) {
             s_mips_catcher = m->m_talking_player;
@@ -394,7 +394,7 @@ static void coop_mips_pre(dActor_c *a) {
                 if (coop_mips_is_player(s_mips_catcher) && (s_mips_catcher->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) &&
                     s_mips_catcher->get_talk_state() == -1) {
                     s_mips_catcher->m_state_flags &= ~PLAYER_SF_HELD_BY_MESSAGE;
-                    coop_log(254, s_sync.F, 3, (int)(a->unique_id & 0xffffff));
+                    coop_log(254, s_sync.F, 3, (int)(a->unique_id & COOP_LOG_LOW24));
                 }
                 s_mips_catcher = 0;
             }
@@ -407,7 +407,7 @@ static void coop_mips_pre(dActor_c *a) {
             coop_mips_is_player(s_mips_catcher)) {
             g_closest_player_cache = s_mips_catcher;
             if (k->m_state_timer == 1)
-                coop_log(254, s_sync.F, 2, (int)(a->unique_id & 0xffffff));
+                coop_log(254, s_sync.F, 2, (int)(a->unique_id & COOP_LOG_LOW24));
         }
     }
 }

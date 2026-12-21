@@ -35,6 +35,32 @@ extern "C" {
 #define COOP_PKT4_WXP    0xC5  /* the host's: every console's, relayed */
 #define COOP_WX4_DATA    152   /* a world transfer chunk's bytes there (COOP_C4 - 4 - its 24-byte head) */
 
+/* ARM encodings the hooks write and check (ARM ARM A4/A5: cond 31-28, then the opcode) */
+#define COOP_ARM_LDR_PC_NEXT  0xe51ff004u /* ldr pc, [pc, #-4]: on to the word after it */
+#define COOP_ARM_NOP          0xe1a00000u /* mov r0, r0 */
+#define COOP_ARM_MOV_LR_PC    0xe1a0e00fu /* mov lr, pc (before a bx or an ldr pc: a call) */
+#define COOP_ARM_PUSH_R4_R11_LR 0xe92d4ff0u /* stmdb sp!, {r4-r11, lr} */
+#define COOP_ARM_OP_MASK      0xff000000u /* the condition and the opcode */
+#define COOP_ARM_COND_SHIFT   28
+#define COOP_ARM_B            0xea000000u /* b, always */
+#define COOP_ARM_BL           0xeb000000u /* bl, always */
+#define COOP_ARM_B_ANY_COND   0x0a000000u /* b's opcode, its condition apart */
+#define COOP_ARM_BL_ANY_COND  0x0b000000u /* bl's opcode, its condition apart */
+#define COOP_ARM_LINK_OP_MASK 0x0f000000u /* (bl<cond>: the opcode bits without the condition) */
+#define COOP_ARM_BLX_IMM      0xfa000000u /* blx <imm> */
+#define COOP_ARM_BLX_IMM_MASK 0xfe000000u
+#define COOP_ARM_BX_REG       0x012fff10u /* bx rm, its condition and rm apart */
+#define COOP_ARM_BLX_REG      0x012fff30u /* blx rm */
+#define COOP_ARM_BX_REG_MASK  0x0ffffff0u
+#define COOP_ARM_BRANCH_OFFSET 0xffffffu   /* a branch's offset field (words) */
+#define COOP_ARM_BRANCH_REACH 0x2000000    /* a branch's reach (bytes, either way) */
+/* a log argument: an address's low 24 bits (its bank is known) */
+#define COOP_LOG_LOW24        0xffffff
+/* main RAM with the debugger's extra 4 MB (a pointer test), and VRAM's bank */
+#define COOP_RAM_END          0x02800000u
+#define COOP_VRAM_BANK        6
+#define COOP_DISPCNT_OBJ_EXT_PLTT 0x80000000u /* DISPCNT bit 31: OBJ extended palettes */
+
 /* Lobby messages appended to the message banks (tools/add_coop_messages.py). */
 /* Random seeds the consoles share: the stage's (link_get_frame_counter, the world
    transfer's hash) and the actors' random state at a common frame */

@@ -19,6 +19,7 @@
    index cannot answer (no index, an `after` of another ID) walks the list
    as retail. */
 #include "base_types.h"
+#include "coop.h"
 #include "coop_names.h"
 #include "game/actor/game_actor.h"
 #include "game/framework/process_tree_node.h"
@@ -233,7 +234,7 @@ extern "C" int linked_list_remove(void *l, void *n);
 extern "C" char _ZN8dActor_c12find_with_idEj[], _ZN8dActor_c18find_with_actor_idEjPS_[];
 static void coop_actor_index_patch(void *fn, void *to) {
     volatile u32 *f = (volatile u32 *)fn;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

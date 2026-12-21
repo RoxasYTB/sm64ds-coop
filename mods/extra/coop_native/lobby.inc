@@ -156,8 +156,8 @@ extern "C" void coop_entry_frame(void) {
             if (g != 0 && q != 0) {
                 decompress_lz16(g, (u8 *)G2S_GetOBJCharPtr() + 16384);
                 for (i = 0; i < 256; i++)
-                    ((volatile u16 *)0x05000600)[i] = ((const u16 *)q)[i];
-                *(volatile u32 *)0x04001000 &= ~0x80000000u; /* DISPCNT_SUB: no OBJ ext palettes */
+                    ((volatile u16 *)HW_DB_OBJ_PLTT)[i] = ((const u16 *)q)[i];
+                REG_DISPCNT_SUB &= ~COOP_DISPCNT_OBJ_EXT_PLTT; /* DISPCNT_SUB: no OBJ ext palettes */
                 for (k = 11; k <= 20; k++)
                     for (i = 11; i <= 19; i++)
                         scr[k * 32 + i] = blank;

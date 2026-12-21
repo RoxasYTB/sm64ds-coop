@@ -144,7 +144,7 @@ static u16 coop_spawn_state_16(const dActor_c *a, u32 uLo, u32 uHi, u32 heapLo) 
             continue; /* a coin's turn and model matrices (coop_transfer_kind) */
         if (off == 176)
             v &= ~0x38u;
-        if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= uLo && v < uHi))
+        if ((v >= heapLo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK || (v >= uLo && v < uHi))
             continue; /* a heap or VRAM pointer, an actor's number */
         h = h * 31u + v + off;
     }
@@ -238,7 +238,7 @@ extern "C" void coop_spawn_trace(s32 F, s32 did) {
                 u32 v = *(const u32 *)((const u8 *)a + o);
                 if ((o >= 116 && o < 128) || (o >= 196 && o < 204))
                     continue;
-                if (((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= ulo && v < hi)) &&
+                if (((v >= heapLo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK || (v >= ulo && v < hi)) &&
                     !(F != 350 && a->actor_id_value == PROFILE_DOSSY))
                     continue; /* (Dorrie at 179: every word) */
                 coop_log(218, a->actor_id_value << 8 | n, (int)o, (int)v);
@@ -267,7 +267,7 @@ extern "C" void coop_spawn_trace(s32 F, s32 did) {
                     u32 v = *(const u32 *)((const u8 *)a + o);
                     if ((o >= 116 && o < 128) || (o >= 196 && o < 204))
                         continue;
-                    if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= ulo && v < hi))
+                    if ((v >= heapLo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK || (v >= ulo && v < hi))
                         continue;
                     coop_log(218, a->actor_id_value << 8 | n, (int)o, (int)v);
                 }
@@ -300,7 +300,7 @@ extern "C" void coop_spawn_trace(s32 F, s32 did) {
                 continue;
             if (o == 176)
                 v &= ~0x38u;
-            if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= lo && v < hi))
+            if ((v >= heapLo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK || (v >= lo && v < hi))
                 continue;
             h = h * 31u + v + o;
         }
@@ -309,7 +309,7 @@ extern "C" void coop_spawn_trace(s32 F, s32 did) {
     if (F == s_lab_trace_f) { /* (probe) every actor's number and kind (players: 0xbf) (231 uid, kind, death id) */
         dActor_c *x;
         for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-            coop_log(231, (int)(x->unique_id & 0xffffff), x->actor_id_value, x->m_death_table_id);
+            coop_log(231, (int)(x->unique_id & COOP_LOG_LOW24), x->actor_id_value, x->m_death_table_id);
     }
     if (F >= s_lab_trace_f && F <= s_lab_trace_f + 14) /* (probe) every word, raw */
         for (off = 64; off + 4 <= size; off += 4)
@@ -319,7 +319,7 @@ extern "C" void coop_spawn_trace(s32 F, s32 did) {
             u32 v = *(const u32 *)((const u8 *)a + off);
             if ((off >= 116 && off < 128) || (off >= 196 && off < 204))
                 continue;
-            if ((v >= heapLo && v < 0x02800000u) || (v >> 24) == 6 || (v >= lo && v < hi))
+            if ((v >= heapLo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK || (v >= lo && v < hi))
                 continue;
             coop_log(135, F, (int)off, (int)v);
         }

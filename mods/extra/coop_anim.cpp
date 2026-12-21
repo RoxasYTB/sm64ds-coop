@@ -176,7 +176,7 @@ static void coop_gap_purge(void) { /* (the ones an overlay came over) */
     int i;
     for (i = 0; i < COOP_GAP_N; i++)
         if (s_gap_z[i] != 0 && coop_gap_over(s_gap_a[i], s_gap_z[i])) {
-            coop_log(189, (int)(s_gap_a[i] & 0xffffff), (int)s_gap_z[i], 0);
+            coop_log(189, (int)(s_gap_a[i] & COOP_LOG_LOW24), (int)s_gap_z[i], 0);
             s_gap_z[i] = 0;
         }
 }
@@ -243,7 +243,7 @@ extern "C" void *coop_gap_alloc(u32 size, int align) {
     }
     s_gap_a[slot] = best;
     s_gap_z[slot] = size;
-    coop_log(190, (int)(best & 0xffffff), (int)size, (int)(bestN >> 10));
+    coop_log(190, (int)(best & COOP_LOG_LOW24), (int)size, (int)(bestN >> 10));
     return (void *)best;
 }
 /* 1: ours, given back */
@@ -300,7 +300,7 @@ static void coop_ex_heap_in(void) { /* (the main loop's first frame: NNS heap ca
     hi &= ~31u;
     if (lo >= 0x023c4000u && hi <= 0x023ff000u && hi > lo + 32768u)
         s_ex_heap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
-    coop_log(194, (int)(lo & 0xffffff), (int)(hi - lo), s_ex_heap != 0);
+    coop_log(194, (int)(lo & COOP_LOG_LOW24), (int)(hi - lo), s_ex_heap != 0);
 }
 extern "C" int coop_lz_shed(void); /* coop_memo.cpp: its kept file copies let go (their count) */
 static HeapBase *coop_anim_heap_of(HeapBase *h, const void *p) {
@@ -359,9 +359,9 @@ static u32 coop_anim_heap_re(HeapBase *h, void *p, u32 size) { /* Heap_t::reallo
 }
 static void coop_anim_patch(char *fn, void *to) {
     volatile u32 *f = (volatile u32 *)(void *)fn;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);

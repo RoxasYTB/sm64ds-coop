@@ -340,11 +340,9 @@ extern "C" OamEntry g_life_icon_wario[], g_life_icon_mario[], g_life_icon_luigi[
 static void coop_lab_tick(void);
 extern "C" void coop_crash_test(u32 kind);
 #endif
-extern "C" void coop_crash_arm(void);
 extern "C" void coop_fix_star_sel_icon_x(void) {
     int i, p = sWbtBssTail[32], ch, star;
     CoopSync *sy = coop_get_sync();
-    coop_crash_arm(); /* (the crash screen: armed once; it lends the actor pool only at a crash) */
 #if COOP_DEBUG
     coop_lab_tick(); /* (every frame, every scene: the lab's mailbox) */
 #endif

@@ -32,11 +32,12 @@
    same text is drawn in the debug font on both screens with interrupts off,
    no sound, no wait (coop_crash_static).
 
-   Armed on the first frame (coop_crash_arm, coop_native.cpp). Its buffers
-   (the text, the crash thread's stack, the exception's, the held threads')
-   take no room in play: they are the actor index's pool, lent at the crash
-   (coop_alist.cpp coop_actor_index_room), and the crash thread is made then. The
-   freeze watchdog only in a session. */
+   Armed at boot (coop_crash_boot, NitroMain): the plain screen until the
+   game's first frame, the full one from then (coop_crash_arm, coop_tick).
+   Its buffers (the text, the crash thread's stack, the exception's, the held
+   threads') take no room in play: they are the actor index's pool, lent at
+   the crash (coop_alist.cpp coop_actor_index_room), and the crash thread is
+   made then. The freeze watchdog only in a session. */
 #include "base_types.h"
 #include "coop.h"
 #include "coop_rt.h"
@@ -724,7 +725,7 @@ u32 g_coop_crash_exception_top;
 static u32 s_crash_hold_top, s_crash_stack_top;
 static OSThread s_crash_thread;
 static OSThreadQueue s_crash_hold_q;
-static u8 s_crash_armed;
+static u8 s_crash_armed, s_crash_full;
 /* a held thread's next run: asleep for good */
 static void coop_crash_hold(void) {
     for (;;)
@@ -819,7 +820,8 @@ extern "C" void coop_crash_exception(u32 context, void *arg) {
     coop_crash_game();
     coop_crash_backtrace(x->sp);
     /* the crash thread now, unless in an interrupt (no switch there) or in it */
-    if ((x->cpsr & HW_PSR_CPU_MODE_MASK) != HW_PSR_IRQ_MODE && OSi_ThreadInfo.irqDepth == 0 && s_crash_crashed != &s_crash_thread)
+    if (s_crash_full && (x->cpsr & HW_PSR_CPU_MODE_MASK) != HW_PSR_IRQ_MODE && OSi_ThreadInfo.irqDepth == 0 &&
+        s_crash_crashed != &s_crash_thread)
         coop_crash_start(); /* (SYS mode, not in an interrupt: the switch is at once) */
     if (s_crash.state == COOP_CR_WOKEN)
         coop_crash_static();
@@ -876,21 +878,27 @@ extern "C" asm void coop_crash_entry(u32 context, void *arg) {
     bx      lr
 }
 
-/* every frame (coop_fix_star_sel_icon_x) until it is armed: all of it set up, once */
-extern "C" void coop_crash_arm(void) {
+/* at boot (NitroMain, mods/main.cpp, in place of the game's handler): all of
+   it set up, once. The pool is .bss (there from the start), the alarms are
+   up (OS_InitAlarm just before). Until coop_crash_arm, the plain screen alone:
+   the full one needs the game's files, font and sound (the boot job's). */
+extern "C" void coop_crash_boot(void) {
     u32 n, m = (u32)coop_actor_index_room(&n), lo = (m + COOP_CR_MEM_ALIGN - 1) & ~(COOP_CR_MEM_ALIGN - 1);
-    if (s_crash_armed || !OS_IsAlarmAvailable() || lo + COOP_CR_MEM_BYTES > m + n)
+    OS_SetUserExceptionHandler(coop_crash_entry, &OSi_LauncherThread); /* (the game's own argument; the game's handler while not armed) */
+    if (!OS_IsAlarmAvailable() || lo + COOP_CR_MEM_BYTES > m + n)
         return;
     s_crash_armed = 1;
     s_crash_map = (u16 *)lo; /* (the addresses only: nothing written there before the crash) */
     s_crash_stack_top = lo += COOP_CR_MAP_BYTES + COOP_CR_STACK_BYTES;
     g_coop_crash_exception_top = lo += COOP_CR_EX_STACK_BYTES;
     s_crash_hold_top = lo + COOP_CR_HOLD_BYTES;
-    OS_SetUserExceptionHandler(coop_crash_entry, &OSi_LauncherThread); /* (the game's own argument) */
     s_crash_gt = g_global_timer;
     OS_CreateAlarm(&s_crash_alarm);
     OS_SetAlarm(&s_crash_alarm, COOP_CR_TICK, coop_crash_alarm, 0);
 }
+
+/* every frame from the boot scene on (coop_tick): the full screen from now */
+extern "C" void coop_crash_arm(void) { s_crash_full = s_crash_armed; }
 
 #if COOP_DEBUG
 /* the lab's (cmd 8, coop_native.cpp): a crash or a freeze on purpose */

@@ -1693,6 +1693,7 @@ void coop_char_doors(CoopRuntime *rt) {
 #pragma thumb off
 #pragma thumb on
 static void coop_tick_body(CoopRuntime *rt);
+extern "C" void coop_crash_arm(void);
 #if COOP_DEBUG
 extern "C" void coop_lab_solo(void);
 #endif
@@ -1704,6 +1705,7 @@ void coop_tick(void) {
     CoopRuntime *rt = coop_get_rt();
     CoopSync *sy;
     u16 t0, d;
+    coop_crash_arm(); /* (the full crash screen from the boot scene on: coop_crash.cpp) */
     if (rt == 0 || !rt->active) {
 #if COOP_DEBUG
         coop_lab_solo(); /* (the lab's mailbox in a game alone too) */

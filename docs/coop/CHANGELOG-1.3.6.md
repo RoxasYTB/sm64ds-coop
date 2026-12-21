@@ -12,6 +12,14 @@ Changes since v1.3.5 (tag `v1.3.5`).
 - The plain text screen (a crash inside an interrupt) no longer runs past
   the right edge: it gives the repository as RoxasYTB/sm64ds-coop, after
   "report it on GitHub:".
+- The crash screen covers the whole game, not only the co-op session
+  (v1.3.5 armed it at LOADING GAME DATA after HOST or JOIN). From the
+  boot on (NitroMain: before the first overlay is loaded) a crash shows
+  the plain text screen; from the game's first frame (the title screen,
+  the menus, a game alone) the full one. On the Nintendo logo, while the
+  game still loads its files, the full screen gives way to the plain one.
+  Before NitroMain (the SDK's start-up), nothing yet. The freeze screen
+  stays a co-op session's. Cost: 4 bytes of code, no memory.
 
 ## Code
 

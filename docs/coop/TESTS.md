@@ -162,6 +162,7 @@ Release
 - [test] Pièces (#25, coins25.py du tri) : 3J à BoB, 2 pièces chacun (6), P3 part puis revient : 6 partout ; 2J : 4 puis 4
 - [test] Lapin du jardin (#29) : nouveau fichier, 2J, P1 (Yoshi) mange le lapin : chez P2 la musique du lapin s'arrête (log 288) ; P2 parle ensuite au lapin : la boîte s'ouvre, pas de gel ; g_sub_sound_id à -1 sur les deux à la fin
 - [test] BBH étoile 1 (#30) : 2J, chacun bat des Boos (3 + 2) : chaque Boo battu disparaît sur les deux consoles, le Big Boo apparaît sur les deux après le 5e (pas rejoué au lab : viser les Boos par script n'a pas marché)
+- [test] Couleur des lapins (#37) : 2J, P1 au sous-sol, P2 arrive après : chez P2 le lapin transféré est recalé (log 289 base 3954 → 3944), même couleur sur les deux
 - [test] DDD (#31) : 2J à l'entrée 0, personne n'est aspiré ; P1 posé sur le tourbillon (place_sync) : P1 meurt seul, P2 reste ; puis P2 posé dessus : P2 aspiré et meurt
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
 

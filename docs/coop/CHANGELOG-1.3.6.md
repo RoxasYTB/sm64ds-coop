@@ -64,6 +64,13 @@ Changes since v1.3.5 (tag `v1.3.5`).
   never made 5). The copy now enters the talk too, and the Boo counts
   on every console.
 
+## The rabbits' colours (#37)
+
+- A rabbit no longer takes the wrong colour on the console of a player
+  who arrives later (yellow turned brown, green turned orange). Such a
+  rabbit took its colour from the model all the rabbits share, after
+  another rabbit had already changed it.
+
 ## Dire, Dire Docks' whirlpool (#31)
 
 - The players no longer all die at the whirlpool on the way in. The

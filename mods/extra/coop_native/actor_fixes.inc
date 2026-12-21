@@ -449,6 +449,30 @@ static void coop_mips_music_step(void) {
     }
     Audio::play_sub((u32)g_sub_sound_id, SOUND_VOLUME_MAX, 0, COOP_MIPS_FADE_BACK, 0);
 }
+/* ---- the rabbits' colours (issue #37) ----
+   A rabbit's colour is its model's first texture parameter at its init plus
+   two per colour (init_resources: m_material_color), from the model all the
+   rabbits share, whose parameter each render overwrites with its rabbit's
+   colour. Alone, the rabbits of a room are all made before the first render.
+   A rabbit made later (a newcomer's arrival, the world transfer) started from
+   the colour the last render left and was shifted twice: yellow to brown,
+   green to orange. Here a rabbit's base (its colour less its shift) is the
+   level's lowest one (a load's rabbit has the model's own), and a rabbit off
+   it gets its colour from that base. */
+static s32 s_mips_base;
+static u16 s_mips_base_visit;
+#define COOP_MIPS_COLOR_SHIFT 1 /* mips.cpp: m_color_variant << 1 */
+static void coop_mips_color(daMip_c *m) {
+    s32 b = m->m_material_color - (m->m_color_variant << COOP_MIPS_COLOR_SHIFT);
+    if (s_mips_base_visit != s_level_visit || b < s_mips_base) {
+        s_mips_base_visit = s_level_visit;
+        s_mips_base = b;
+    }
+    if (b == s_mips_base)
+        return;
+    coop_log(289, (int)(m->unique_id & COOP_LOG_LOW24), b, s_mips_base);
+    m->m_material_color = s_mips_base + (m->m_color_variant << COOP_MIPS_COLOR_SHIFT);
+}
 static void coop_mips_pre(dActor_c *a) {
     if (a->actor_id_value == PROFILE_PLAYER) {
         coop_mouth_free((daPly_c *)a);
@@ -457,6 +481,7 @@ static void coop_mips_pre(dActor_c *a) {
     if (a->actor_id_value == 187) { /* MIP: out when the records say, not this console's talk */
         daMip_c *m = (daMip_c *)a;
         coop_mips_music(m);
+        coop_mips_color(m);
         s_sync.keyKeep = g_save_block.file.event_flags;
         COOP_HOT.keySet = 1;
         g_save_block.file.event_flags = (g_save_block.file.event_flags & ~FILE_EVENT_LAKITU_TALK_DONE) | (s_sync.keyOn ? (u32)FILE_EVENT_LAKITU_TALK_DONE : 0);

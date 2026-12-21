@@ -73,6 +73,21 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
   rabbit took its colour from the model all the rabbits share, after
   another rabbit had already changed it.
 
+## Every played character's rabbits
+
+- The castle's rabbits now follow the session, not the console: a
+  character's rabbits are there as soon as one player of the session
+  plays that character, wherever that player is (another level too). The
+  same rabbits, in the same colours, on every console, in the castle
+  grounds, the courtyard, the castle's floors and the playroom (its gate
+  too). Before, each console made only its own character's rabbits.
+- Only the player of the right character catches one of its rabbits. For
+  the others, no grab, no Yoshi tongue and no talk: they go through it,
+  and it neither notices nor flees them. The catch shows on every
+  console, as #29's. A caught rabbit comes back without its key, as alone.
+- A player who joins or changes character brings its rabbits at the
+  area's next load, not in the middle of it.
+
 ## A cap of another character on the map (#27)
 
 - A character wearing another character's cap shows that cap on the map

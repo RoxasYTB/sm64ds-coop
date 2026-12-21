@@ -83,9 +83,20 @@ static void coop_collision_canon(void) {
 /* A touching pair (retail's dCc_c::process after its rejects): hit flags,
    owners, pushbacks. 1 when a climb was started (d_cc_c_start_player_climb: the player
    may have moved). */
+/* a collider's owner for the two classes there are (dCcAc_c, dCcAcPos_c: at 0x30), else 0 */
+extern "C" char _ZN7dCcAc_c12get_owner_idEv[], _ZN10dCcAcPos_c12get_owner_idEv[];
+#define COOP_CC_OWNER_OFS 48
+static dActor_c *coop_mips_cc_owner(dCc_c *c) {
+    void *f = (*(void ***)c)[3];
+    if (f == (void *)_ZN7dCcAc_c12get_owner_idEv || f == (void *)_ZN10dCcAcPos_c12get_owner_idEv)
+        return *(dActor_c **)((u8 *)c + COOP_CC_OWNER_OFS);
+    return 0;
+}
 static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid, u32 shared_flags, FxVec3 &separation,
                         fx32 vertical_overlap, fx32 horizontal_distance, fx32 overlap) {
     int r = 0;
+    if (coop_mips_refuse(head, other))
+        return r; /* (a rabbit and a player of another character: no touch) */
     head->hit_flags = other->flags;
     other->hit_flags = head->flags;
     head->other_owner = oid;

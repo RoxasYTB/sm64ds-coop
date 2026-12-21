@@ -73,12 +73,17 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
   rabbit took its colour from the model all the rabbits share, after
   another rabbit had already changed it.
 
-## A cap of another character on the icons (#27)
+## A cap of another character on the map (#27)
 
-- A character wearing another character's cap shows that cap on the
-  minimap and on the life icon (Mario with Luigi's cap: a green cap). The
-  cap's colours had to fit in the head's colours, found none free, and
-  took the nearest ones: Luigi's cap on Mario showed as Mario's own.
+- A character wearing another character's cap shows that cap on the map
+  (Mario with Luigi's cap: a green cap); the life icon keeps its own, as in
+  the game alone (power_meter.cpp render_life_count draws the character's
+  own icon, minimap.cpp the cap it wears). The cap's colours had to fit in
+  the head's colours, found none free, and took the nearest ones: Luigi's
+  cap on Mario showed as Mario's own. Another player's icon takes the cap's
+  colours and fits the head's in; a player's own icon shares its colours
+  with its life icon, so its cap is a sprite of its own above the head, in
+  the nearest of the game's two VS cap palettes.
 
 ## A file's character not unlocked (#36)
 

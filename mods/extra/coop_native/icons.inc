@@ -115,35 +115,41 @@ extern "C" void coop_fix_life_icon_heads(void) {
    do not use): 0x180, 0x10d, 0x109, 0x190. */
 static const u16 s_minimap_area[4] = {384, 269, 265, 400};
 static u8 s_minimap_px[32 * 32];
+static u8 s_minimap_cap_px[32 * 32]; /* our cap apart (coop_minimap_cap_row) */
+static u8 s_minimap_cap_row;         /* its VS row, 0: none */
 static u16 s_minimap_palette[4][16]; /* each area's row */
 static u16 s_minimap_use[3];     /* the story indices each character's own icons use (0: not known yet) */
 #define COOP_OAM_CHAR_NAME 0x3ff /* attr2: the character name (its first tile) */
 #define COOP_OAM_X         0x1ff /* attr1: x */
+static u16 coop_icon_use(const OamEntry *s, int ch) { /* the story indices an icon's head pieces use (its own row) */
+    int n, w, h, xx, yy;
+    u16 u = 1;
+    for (n = 0; n < 3; n++) {
+        int t = s[n].attr2 & COOP_OAM_CHAR_NAME;
+        if ((s[n].attr2 >> GX_OAM_ATTR2_CPARAM_SHIFT) == 10 + ch) {
+            coop_object_size(&s[n], &w, &h);
+            for (yy = 0; yy < h; yy++)
+                for (xx = 0; xx < w; xx++) {
+                    int m = coop_minimap_tile(t + (yy >> 3) * 32 + (xx >> 3));
+                    if (m >= 0)
+                        u |= (u16)(1 << ((s_minimap_story[m * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] >> ((xx & 3) * 4)) & 15));
+                }
+        }
+        if (s[n].attr3 == 65535)
+            break;
+    }
+    return u;
+}
 static u16 coop_minimap_use(int ch) { /* its four icons' head pieces (its own row) */
-    int f, n, k, w, h, xx, yy;
+    int f;
     u16 u = 1;
     if (s_minimap_use[ch] != 0)
         return s_minimap_use[ch];
-    for (f = 0; f < 4; f++) {
-        const OamEntry *s = g_oam::g_mm_player_icons[ch * 4 + f];
-        for (n = 0; n < 3; n++) {
-            int t = s[n].attr2 & COOP_OAM_CHAR_NAME;
-            if ((s[n].attr2 >> GX_OAM_ATTR2_CPARAM_SHIFT) == 10 + ch) {
-                coop_object_size(&s[n], &w, &h);
-                for (yy = 0; yy < h; yy++)
-                    for (xx = 0; xx < w; xx++) {
-                        int m = coop_minimap_tile(t + (yy >> 3) * 32 + (xx >> 3));
-                        if (m >= 0)
-                            u |= (u16)(1 << ((s_minimap_story[m * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] >> ((xx & 3) * 4)) & 15));
-                    }
-            }
-            if (s[n].attr3 == 65535)
-                break;
-        }
-    }
+    for (f = 0; f < 4; f++)
+        u |= coop_icon_use(g_oam::g_mm_player_icons[ch * 4 + f], ch);
     return s_minimap_use[ch] = u;
 }
-static int coop_minimap_near(const u16 *pal, u16 c) {
+static int coop_minimap_near_d(const volatile u16 *pal, u16 c, int *dist) {
     int j, best = 1, bd = S32_MAX;
     for (j = 1; j < 16; j++) {
         int dr = (int)(pal[j] & 31) - (int)(c & 31), dg = (int)((pal[j] >> 5) & 31) - (int)((c >> 5) & 31),
@@ -153,10 +159,49 @@ static int coop_minimap_near(const u16 *pal, u16 c) {
             best = j;
         }
     }
+    if (dist != 0)
+        *dist = bd;
     return best;
 }
-static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16 *story) {
+static int coop_minimap_near(const u16 *pal, u16 c) { return coop_minimap_near_d(pal, c, 0); }
+/* Our own icon with another's cap (issue #27): our row is the life icon's too,
+   which keeps the character's own cap as alone (power_meter.cpp
+   render_life_count: g_life_icons[m_character]), and a head's colours leave no
+   room for a cap's. The cap goes in a sprite of its own above the head, in the
+   spare area, in the VS cap row (14, 15) whose colours are the nearest to it
+   (row 14 has Luigi's greens and Mario's reds, row 15 Wario's yellows). */
+#define COOP_MINIMAP_CAP_AREA 3 /* (three non-Yoshis at most: areas 0..2) */
+#define COOP_VS_CAP_ROW_A     14
+#define COOP_VS_CAP_ROW_B     15
+static int coop_minimap_cap_row(const OamEntry *s, int form, const u16 *story) {
+    u16 u = coop_icon_use(s, form);
+    int r, v, d, best = COOP_VS_CAP_ROW_A, bd = S32_MAX;
+    for (r = COOP_VS_CAP_ROW_A; r <= COOP_VS_CAP_ROW_B; r++) {
+        int e = 0;
+        for (v = 1; v < 16; v++)
+            if (u >> v & 1) {
+                coop_minimap_near_d((const volatile u16 *)(HW_DB_OBJ_PLTT + r * 32), story[form * 16 + v], &d);
+                e += d;
+            }
+        if (e < bd) {
+            bd = e;
+            best = r;
+        }
+    }
+    return best;
+}
+static void coop_minimap_put(int area, const u8 *px) {
     volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
+    int xx, yy;
+    for (yy = 0; yy < 32; yy++)
+        for (xx = 0; xx < 32; xx += 4) {
+            const u8 *q = &px[yy * 32 + xx];
+            obj[(s_minimap_area[area] + (yy >> 3) * 32 + (xx >> 3)) * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] =
+                (u16)(q[0] | q[1] << 4 | q[2] << 8 | q[3] << 12);
+        }
+}
+/* cap_row: 0, or the cap's pieces apart (COOP_MINIMAP_CAP_AREA, in VS row cap_row's nearest colours) */
+static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16 *story, int cap_row) {
     u16 *pal = s_minimap_palette[area], use = coop_minimap_use(own), taken;
     static u8 ownpx[32 * 32]; /* (a pixel of the head's own colours) */
     u8 map[3][16];
@@ -167,6 +212,8 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
     for (k = 0; k < 16; k++)
         pal[k] = story[own * 16 + k];
     taken = use;
+    if (cap_row != 0)
+        MI_CpuClear8(s_minimap_cap_px, sizeof(s_minimap_cap_px));
     for (n = 0; n < 2 && s[n].attr3 != 65535; n++)
         ;
     for (k = n; k >= 0; k--) { /* the last entry is the bottom one */
@@ -186,7 +233,16 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
                 if (m < 0 || cx < 0 || cx >= 32 || cy < 0 || cy >= 32)
                     continue;
                 v = (s_minimap_story[m * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] >> ((xx & 3) * 4)) & 15;
-                if (v == 0 || (!mine && ownpx[cy * 32 + cx])) /* (the head's own colours above the cap) */
+                if (v == 0)
+                    continue;
+                if (cap_row != 0 && !mine) { /* the cap, apart: VS row cap_row's nearest */
+                    if ((j = map[row][v]) == 255)
+                        map[row][v] = (u8)(j = coop_minimap_near_d((const volatile u16 *)(HW_DB_OBJ_PLTT + cap_row * 32),
+                                                                   story[row * 16 + v], 0));
+                    s_minimap_cap_px[cy * 32 + cx] = (u8)j;
+                    continue;
+                }
+                if (!mine && ownpx[cy * 32 + cx]) /* (the head's own colours above the cap) */
                     continue;
                 if (mine)
                     j = v;
@@ -209,12 +265,9 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
                 ownpx[cy * 32 + cx] = (u8)mine;
             }
     }
-    for (yy = 0; yy < 32; yy++)
-        for (xx = 0; xx < 32; xx += 4) {
-            const u8 *q = &s_minimap_px[yy * 32 + xx];
-            obj[(s_minimap_area[area] + (yy >> 3) * 32 + (xx >> 3)) * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] =
-                (u16)(q[0] | q[1] << 4 | q[2] << 8 | q[3] << 12);
-        }
+    coop_minimap_put(area, s_minimap_px);
+    if (cap_row != 0)
+        coop_minimap_put(COOP_MINIMAP_CAP_AREA, s_minimap_cap_px);
 }
 static u32 coop_minimap_sig(int area) { /* (the VS sheet loaded again over it: its tile r1 c1) */
     volatile u32 *t = (volatile u32 *)(HW_DB_OBJ_VRAM + (s_minimap_area[area] + 33) * 32);
@@ -281,7 +334,7 @@ void coop_map_player_icon(int slot, int x, int y, int big) {
     /* the character it really is (m_character) and the cap it wears (create_param) */
     int ch = p->m_character & 3, form = p->create_param & 3, aid = coop_color_aid(slot) & 3, nocap, row;
     int heads, area, s;
-    OamEntry l[1];
+    OamEntry l[2];
     u32 key;
     if (slot != 0 && coop_native() && !coop_native_running())
         return; /* the other player is elsewhere (hidden here) */
@@ -313,11 +366,17 @@ void coop_map_player_icon(int slot, int x, int y, int big) {
     row = coop_vs_row(aid);
     key = 0x80000000u | (u32)slot << 8 | (u32)ch << 4 | (u32)form << 2 | (u32)nocap;
     if (s_minimap_key[area] != key || s_minimap_sig[area] != coop_minimap_sig(area)) {
-        /* (issue #27) a cap of another's: its colours the row's own, the head's
-           fitted in (in the head's row, the cap's green had none free and
-           took the nearest red: Luigi's cap on Mario showed as his own) */
-        coop_minimap_compose(area, g_oam::g_mm_player_icons[nocap ? ch * 4 + 3 : ch * 4 + form],
-                             !nocap && form != ch && form < 3 ? form : ch, sy->storyPal);
+        /* (issue #27) a cap of another's. Another player's icon: its row the cap's
+           colours, the head's fitted in (in the head's row, the cap's green had
+           none free and took the nearest red: Luigi's cap on Mario showed as his
+           own). Ours: the head in its own colours (the life icon's), the cap
+           apart above it (coop_minimap_cap_row). */
+        const OamEntry *e = g_oam::g_mm_player_icons[nocap ? ch * 4 + 3 : ch * 4 + form];
+        int cross = !nocap && form != ch && form < 3, ours = cross && slot == 0;
+        int cap = ours ? coop_minimap_cap_row(e, form, sy->storyPal) : 0;
+        if (slot == 0)
+            s_minimap_cap_row = (u8)cap;
+        coop_minimap_compose(area, e, cross && !ours ? form : ch, sy->storyPal, cap);
         s_minimap_key[area] = key;
         s_minimap_sig[area] = coop_minimap_sig(area);
     }
@@ -326,10 +385,18 @@ void coop_map_player_icon(int slot, int x, int y, int big) {
         coop_copy(s_minimap_palette[area], s_minimap_our, sizeof(s_minimap_our));
         s_minimap_our_ok = 1;
     }
-    l[0].attr0 = 240;
-    l[0].attr1 = 33264; /* 32x32 at -16, -16 */
-    l[0].attr2 = (u16)(row << 12 | s_minimap_area[area]);
-    l[0].attr3 = 65535;
+    s = 0;
+    if (slot == 0 && s_minimap_cap_row != 0) { /* our cap, above the head */
+        l[0].attr0 = 240;
+        l[0].attr1 = 33264;
+        l[0].attr2 = (u16)(s_minimap_cap_row << 12 | s_minimap_area[COOP_MINIMAP_CAP_AREA]);
+        l[0].attr3 = 0;
+        s = 1;
+    }
+    l[s].attr0 = 240;
+    l[s].attr1 = 33264; /* 32x32 at -16, -16 */
+    l[s].attr2 = (u16)(row << 12 | s_minimap_area[area]);
+    l[s].attr3 = 65535;
     if (big)
         g_oam::render_sub(l, x, y, -1, 2);
     else
@@ -366,9 +433,15 @@ extern "C" void coop_fix_star_sel_icon_x(void) {
     }
     if (!sy->storyPalOk)
         return;
-    for (i = 0; i < 16; i++) /* (in a level: the minimap's row, the same where the head uses it) */
-        ((volatile u16 *)(HW_DB_OBJ_PLTT + p * 32))[i] = ((volatile u16 *)(HW_OBJ_PLTT + p * 32))[i] =
-            !star && s_minimap_our_ok ? s_minimap_our[i] : sy->storyPal[ch * 16 + i];
+    for (i = 0; i < 16; i++) {
+        /* the life icon (main engine): the character's own story colours, its own
+           cap, as alone (issue #27: power_meter.cpp render_life_count draws
+           g_life_icons[m_character], whatever cap it wears); the bottom screen's
+           row is the minimap's (in a level: another's cap there, as alone too) */
+        u16 own = sy->storyPal[ch * 16 + i];
+        ((volatile u16 *)(HW_OBJ_PLTT + p * 32))[i] = own;
+        ((volatile u16 *)(HW_DB_OBJ_PLTT + p * 32))[i] = !star && s_minimap_our_ok ? s_minimap_our[i] : own;
+    }
     {
         OamEntry *l = ch == 0 ? g_life_icon_mario : ch == 1 ? g_life_icon_luigi : g_life_icon_wario;
         for (i = 0; i < 4; i++)

@@ -159,6 +159,7 @@ Release
 
 ## Release
 - Builder avec `#define COOP_LOG 0` (include/coop.h).
+- Passer `COOP_PROTO` (include/coop.h) au numéro de la version (0x0136 pour la 1.3.6) : c'est la version affichée sur l'écran de plantage, celle de son code (tools/crash_decode.py) et de la table des noms, et le GGID (pas d'appariement entre versions).
 - Patch : `xdelta3 -e -9 -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
 - Les deux consoles doivent avoir exactement la même version (le paquet et le blob ont changé de format ; 1.1 : GGID `0x64C2`, ne s'appaire pas avec la 1.0).
 - Distribuer un patch (xdelta / BPS) à appliquer sur sa propre ROM, pas la ROM.

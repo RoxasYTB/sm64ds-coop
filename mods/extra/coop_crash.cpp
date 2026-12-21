@@ -62,6 +62,7 @@
 #include "game/framework/process_tree_node.h"
 #include "game/framework/process_manager.h"
 #include "game/framework/process_queue.h"
+#include "game/actor/profile_ids.h"
 
 extern "C" {
 void coop_error_crash(int freeze, const u16 *sub);
@@ -86,6 +87,7 @@ extern char ARM9_TEXT_START[], ARM9_TEXT_END[], ITCM_TEXT_START[], ITCM_TEXT_END
 extern signed char g_current_sublevel;
 extern signed char g_current_area_id;
 extern u8 g_current_star_id;
+extern fBase_c *g_current_scene;
 
 /* ---- the kinds */
 #define COOP_CR_DATA     1 /* data abort: a load or store */
@@ -123,6 +125,7 @@ struct CoopCrash {
     u16 actor;
     s8 level, area;
     u8 star, proc, ovPc, ovLr;
+    u8 where; /* the scene (COOP_CR_SCENE_*), the session (COOP_CR_IN_*) */
 };
 static CoopCrash s_crash;
 /* the loaded overlays (_ISDbgLib_RegistOverlayInfo: RAM address, the file's ROM offset, size) */
@@ -339,13 +342,46 @@ static int coop_crash_blx_fix(const CoopExceptionContext *x) {
 
 /* ---- the game's state at the crash */
 #define COOP_CR_NO_ACTOR U16_MAX /* none running, none spawning */
+/* the scene, in the code's 4 bits: the scene profiles 0 (BOOT) to 8
+   (GAME_OVER) as they are, then these (tools/crash_decode.py SCENES) */
+#define COOP_CR_SCENE_LAST      PROFILE_GAME_OVER
+#define COOP_CR_SCENE_MULTIBOOT 9  /* the guest's LOADING GAME DATA */
+#define COOP_CR_SCENE_MINIGAME  10 /* a minigame's own scene (PROFILE_MULTIBOOT + 1 on) */
+#define COOP_CR_SCENE_NONE      14 /* none yet (the start-up, before the boot scene) */
+#define COOP_CR_SCENE_OTHER     15
+#define COOP_CR_SCENE_MASK      15
+#define COOP_CR_IN_SESSION 0x10 /* a co-op session, this console's aid above COOP_CR_AID_SHIFT */
+#define COOP_CR_IN_HOST    0x20
+#define COOP_CR_AID_SHIFT  6
+#define COOP_CR_MINIGAME_LAST (PROFILE_MULTIBOOT + 30) /* (scene_overlay_hooks.cpp's MG_PROFILE_LAST) */
+static const char *const s_crash_scene_names[COOP_CR_SCENE_MASK + 1] = {
+    "BOOT", "TITLE AND MENUS", "TITLE", "LEVEL", "STAR SELECT", "MINIGAMES", "LOBBY", "RESULT",
+    "GAME OVER", "DOWNLOAD PLAY", "MINIGAME", "", "", "", "START-UP", "OTHER",
+};
+static u8 coop_crash_scene(void) {
+    u32 id;
+    if (g_current_scene == 0)
+        return COOP_CR_SCENE_NONE;
+    id = g_current_scene->actor_id_value;
+    if (id <= COOP_CR_SCENE_LAST)
+        return (u8)id;
+    if (id == PROFILE_MULTIBOOT)
+        return COOP_CR_SCENE_MULTIBOOT;
+    return id <= COOP_CR_MINIGAME_LAST ? COOP_CR_SCENE_MINIGAME : COOP_CR_SCENE_OTHER;
+}
 static void coop_crash_game(void) {
+    const CoopRuntime *rt = COOP_RT;
     s_crash.frame = (u32)g_global_timer;
     s_crash.actor = g_executing_process_node != 0 ? ((FLiNdBaPrC *)g_executing_process_node)->owner->actor_id_value : g_current_spawn_id;
     s_crash.level = g_current_sublevel;
     s_crash.area = g_current_area_id;
     s_crash.star = g_current_star_id;
     s_crash.proc = (u8)FManagerC::m_now_loop_proc;
+    s_crash.where = coop_crash_scene();
+    if (s_crash.where == COOP_CR_SCENE_NONE)
+        s_crash.actor = COOP_CR_NO_ACTOR; /* (none yet: the spawn id's 0 is no actor) */
+    if (rt != 0 && rt->active)
+        s_crash.where |= (u8)(COOP_CR_IN_SESSION | (rt->isHost ? COOP_CR_IN_HOST : 0) | coop_get_local_aid() << COOP_CR_AID_SHIFT);
 }
 
 /* ---- text helpers */
@@ -528,8 +564,8 @@ static void coop_crash_at(int row, const char *what, u32 a, int names) {
 /* ---- the code for tools/crash_decode.py: the fields below, a CRC-8, in
    base 32: the digits and the letters but G I L O (a photo of the debug
    font: G too close to 6, I and L to 1, O to 0) */
-#define COOP_CR_CODE_BYTES 21
-#define COOP_CR_CODE_CHARS 34 /* ceil(21 * 8 / 5) */
+#define COOP_CR_CODE_BYTES 22
+#define COOP_CR_CODE_CHARS 36 /* ceil(22 * 8 / 5) */
 #define COOP_CR_CRC_POLY   0x07
 #define COOP_CR_CRC_TOP    0x80 /* (its top bit) */
 #define COOP_CR_B32_BITS   5
@@ -552,6 +588,7 @@ static void coop_crash_make_code(void) {
     i = coop_crash_put_8(i, (u8)s_crash.level);
     i = coop_crash_put_8(i, s_crash.ovPc);
     i = coop_crash_put_8(i, s_crash.ovLr);
+    i = coop_crash_put_8(i, s_crash.where); /* (from v1.3.6: 21 bytes before) */
     for (k = 0; k < i; k++) {
         int b;
         crc ^= s_crash_bytes[k];
@@ -602,7 +639,6 @@ static const char *const s_crash_kind[] = {"", "DATA ABORT", "PREFETCH ABORT", "
 /* the bottom screen's text (names: the card free to read the table) */
 static void coop_crash_text(int names) {
     int i, r;
-    const CoopRuntime *rt = COOP_RT;
     for (i = 0; i < COOP_CR_MAP; i++)
         s_crash_map[i] = COOP_CR_SPACE;
     if (names)
@@ -625,10 +661,15 @@ static void coop_crash_text(int names) {
             coop_crash_name(s_crash.bt[i], s_crash_name, COOP_CR_WIDTH - 9); /* (after "%08X ") */
         coop_crash_row(r++, "%08X %s", s_crash.bt[i], s_crash_name);
     }
-    {
+    if ((s_crash.where & COOP_CR_SCENE_MASK) == PROFILE_STAGE) {
         const char *stage = get_stage_debug_name();
         coop_crash_row(16, "LEVEL %d %s", s_crash.level, stage != 0 ? stage : "");
         coop_crash_row(17, "AREA %d  STAR %d  PROC %d", s_crash.area, s_crash.star, s_crash.proc);
+    } else {
+        coop_crash_row(16, "SCENE %s", s_crash_scene_names[s_crash.where & COOP_CR_SCENE_MASK]);
+        coop_crash_row(17, "PROC %d", s_crash.proc);
+    }
+    {
         if (s_crash.actor == COOP_CR_NO_ACTOR) {
             coop_crash_row(18, "ACTOR -");
         } else {
@@ -636,7 +677,11 @@ static void coop_crash_text(int names) {
             coop_crash_row(18, "ACTOR %04X %s", s_crash.actor, actor != 0 ? actor : "");
         }
     }
-    coop_crash_row(19, "FRAME %u  P%d %s", s_crash.frame, coop_get_local_aid() + 1, rt != 0 && rt->isHost ? "HOST" : "GUEST");
+    if (s_crash.where & COOP_CR_IN_SESSION)
+        coop_crash_row(19, "FRAME %u  P%d %s", s_crash.frame, (s_crash.where >> COOP_CR_AID_SHIFT) + 1,
+                       s_crash.where & COOP_CR_IN_HOST ? "HOST" : "GUEST");
+    else
+        coop_crash_row(19, "FRAME %u  NO SESSION", s_crash.frame);
     coop_crash_make_code();
     coop_crash_row(20, "CODE (tools/crash_decode.py)");
     coop_crash_code_row(21, 0, 5);

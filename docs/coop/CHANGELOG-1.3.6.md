@@ -20,6 +20,12 @@ Changes since v1.3.5 (tag `v1.3.5`).
   game still loads its files, the full screen gives way to the plain one.
   Before NitroMain (the SDK's start-up), nothing yet. The freeze screen
   stays a co-op session's. Cost: 4 bytes of code, no memory.
+- Out of a level, the bottom screen gives the scene instead of a level 0:
+  SCENE BOOT, TITLE AND MENUS, LOBBY, DOWNLOAD PLAY (the guest's LOADING
+  GAME DATA), STAR SELECT, START-UP (before the boot scene)...; out of a
+  session NO SESSION instead of P1 GUEST. The code carries both (a byte
+  more: 36 characters); tools/crash_decode.py reads them, and still reads
+  the 34 characters of v1.3.5's.
 
 ## Code
 

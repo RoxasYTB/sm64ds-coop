@@ -7,37 +7,37 @@ extern "C" char _ZN8dActor_c25closest_non_vanish_playerEv[];
 extern daPly_c *g_closest_player_cache, *g_farthest_player_cache;
 extern "C" int g_farthest_player_dist, g_closest_player_dist;
 #include "msl/msl_core.h"
-static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, const u8 *scan);
-static const u8 sScanId[4] = {0, 1, 2, 3}; /* no session: slot order */
+static daPly_c *coop_closest_all(dActor_c *a, int novanish, const u8 *scan);
+static const u8 s_scan_id[4] = {0, 1, 2, 3}; /* no session: slot order */
 /* vec3_dist's square: the same s32 differences, the same 64-bit wrap */
-static inline u64 Coop_Sq(const FxVec3 *a, const FxVec3 *b) {
+static inline u64 coop_square(const FxVec3 *a, const FxVec3 *b) {
     s32 dx = a->x - b->x, dy = a->y - b->y, dz = a->z - b->z;
     return (u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz);
 }
 /* s <= t (both < 2^60): their rounded roots, (floor(sqrt(4x)) + 1) >> 1 =
    floor(sqrt(x) + 1/2), surely differ: sqrt(t) - sqrt(s) >= 1 when
    (t - s)^2 >= 4t, as sqrt(t) - sqrt(s) = (t - s) / (sqrt(t) + sqrt(s)) */
-static inline int Coop_SqApart(u64 s, u64 t) {
+static inline int coop_square_apart(u64 s, u64 t) {
     u64 g = t - s;
     if ((u32)(g >> 32) != 0)
         return 1; /* (g^2 >= 2^64 > 4t) */
     return (u64)(u32)g * (u32)g >= 4 * t;
 }
-static daPly_c *Coop_ClosestN(daPly_c *const *pl, const u64 *sq, int c, u64 sn, u64 sf); /* (out of ITCM: ties) */
-/* Coop_ClosestC (below, the reference: COOP_O1_VERIFY) in ARM asm, step for
-   step: the same scan (COOP_HOT.scan: sNs.scan's copy), the same squares
+static daPly_c *coop_closest_n(daPly_c *const *pl, const u64 *sq, int c, u64 sn, u64 sf); /* (out of ITCM: ties) */
+/* coop_closest_c (below, the reference: COOP_O1_VERIFY) in ARM asm, step for
+   step: the same scan (COOP_HOT.scan: s_sync.scan's copy), the same squares
    (smull/smlal: the same 64-bit sums), the first least and first greatest
-   square as its strict < / > keep them, then its two Coop_SqApart loops:
+   square as its strict < / > keep them, then its two coop_square_apart loops:
    by index up to the nearest's / farthest's (its pl[i] != n stops there:
    pl[] holds each player once, a repeat would have the same square and be
    first), the same umull and 64-bit compares. The same stores (lzS, lzOn,
    g_farthest_player_cache, g_closest_player_cache) and the same calls for the rest:
-   Coop_ClosestAll (scan: the copy or sScanId), Coop_ClosestN (lzOn 0 first;
+   coop_closest_all (scan: the copy or s_scan_id), coop_closest_n (lzOn 0 first;
    mwcc's arguments: sn's low word in r3, its high word and sf on the stack).
    Frame: [sp] the call's words, +12 pl[4], +28 sq[4] (low, high), +60 a,
    +64 novanish. */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
-extern "C" asm daPly_c *Coop_ClosestA(dActor_c *a, int novanish) {
+extern "C" asm daPly_c *coop_closest_a(dActor_c *a, int novanish) {
     ldr     r2, =g_closest_player_cache
     ldr     r3, [r2]
     cmp     r3, #0
@@ -201,39 +201,39 @@ CL_n:
     add     r0, sp, #12
     add     r1, sp, #28
     mov     r2, r9
-    bl      Coop_ClosestN
+    bl      coop_closest_n
     add     sp, sp, #68
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 CL_all:
     ldr     r12, =0x023c0100
-    ldr     r2, =sScanId
+    ldr     r2, =s_scan_id
     ldrb    r3, [r12, #0]
     cmp     r3, #0
     addne   r2, r12, #0xfc
     ldr     r0, [sp, #60]
     ldr     r1, [sp, #64]
-    bl      Coop_ClosestAll
+    bl      coop_closest_all
     add     sp, sp, #68
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
 #pragma section ITCM end
 #if COOP_O1_VERIFY
-static daPly_c *Coop_ClosestC(dActor_c *a, int novanish) {
+static daPly_c *coop_closest_c(dActor_c *a, int novanish) {
     daPly_c *n, *f, *pl[4];
     u64 sn, sf, sq[4];
     int i, c;
     const u8 *scan;
     if (g_closest_player_cache != 0)
         return g_closest_player_cache;
-    scan = Coop_NativeRunning() ? COOP_HOT.scan : sScanId; /* (aid i's player: g_players[scan[i]]) */
+    scan = coop_native_running() ? COOP_HOT.scan : s_scan_id; /* (aid i's player: g_players[scan[i]]) */
     c = 0;
     for (i = 0; i < 4; i++) {
         daPly_c *p = g_players[scan[i]];
         u64 s;
         u32 sl = scan[i];
-        if (p == 0 || (novanish && p->m_is_vanish) || (sFour && sl != 0 && !(COOP_HOT.run && COOP_HOT.mem[sl])))
-            continue; /* (4 players: a console out of the session is not there; Coop_NsHasSlot inline) */
-        s = Coop_Sq(&a->m_pos, &p->m_pos);
+        if (p == 0 || (novanish && p->m_is_vanish) || (s_four && sl != 0 && !(COOP_HOT.run && COOP_HOT.mem[sl])))
+            continue; /* (4 players: a console out of the session is not there; coop_sync_has_slot inline) */
+        s = coop_square(&a->m_pos, &p->m_pos);
         pl[c] = p;
         sq[c] = s;
         if (c++ == 0) {
@@ -249,20 +249,20 @@ static daPly_c *Coop_ClosestC(dActor_c *a, int novanish) {
     }
     /* none, or >= 2^60 apart (the root's s32 wraps): the old scan */
     if (c == 0 || (u32)(sf >> 32) >= 1u << 28)
-        return Coop_ClosestAll(a, novanish, scan);
+        return coop_closest_all(a, novanish, scan);
     /* The rounded roots order the players as the squares do but for ties:
        nearest is the first of the least rounded root, farthest the first of
        the greatest. Every player listed before the least square's (sn) with
        its root surely rounded higher, and every one before the greatest's
-       (sf) surely lower (Coop_SqApart), and they are those two players, no
+       (sf) surely lower (coop_square_apart), and they are those two players, no
        root taken. Then the nearest's distance, g_closest_player_dist, is read by
-       dist_to_c_player alone (hooked: Coop_DistToC takes it then). */
+       dist_to_c_player alone (hooked: coop_dist_to_c takes it then). */
     for (i = 0; i < c && pl[i] != n; i++)
-        if (!Coop_SqApart(sn, sq[i]))
+        if (!coop_square_apart(sn, sq[i]))
             break;
     if (pl[i] == n) {
         for (i = 0; i < c && pl[i] != f; i++)
-            if (!Coop_SqApart(sq[i], sf))
+            if (!coop_square_apart(sq[i], sf))
                 break;
         if (pl[i] == f) {
             COOP_HOT.lzS = sn;
@@ -272,10 +272,10 @@ static daPly_c *Coop_ClosestC(dActor_c *a, int novanish) {
         }
     }
     COOP_HOT.lzOn = 0; /* (g_farthest_player_dist, the farthest's distance, is never read: only the retail pair, hooked away) */
-    return Coop_ClosestN(pl, sq, c, sn, sf);
+    return coop_closest_n(pl, sq, c, sn, sf);
 }
 #endif
-static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, const u8 *scan) {
+static daPly_c *coop_closest_all(dActor_c *a, int novanish, const u8 *scan) {
     int i;
     COOP_HOT.lzOn = 0;
     g_closest_player_dist = S32_MAX;
@@ -283,7 +283,7 @@ static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, const u8 *scan) {
     for (i = 0; i < 4; i++) {
         daPly_c *p = g_players[scan[i]];
         s32 d;
-        if (p == 0 || (novanish && p->m_is_vanish) || (sFour && !Coop_NsHasSlot(scan[i])))
+        if (p == 0 || (novanish && p->m_is_vanish) || (s_four && !coop_sync_has_slot(scan[i])))
             continue;
         d = vec3_dist(&a->m_pos, &p->m_pos);
         if (d < g_closest_player_dist) {
@@ -302,7 +302,7 @@ static daPly_c *Coop_ClosestAll(dActor_c *a, int novanish, const u8 *scan) {
    rounded, d(s) = (floor(sqrt(4s)) + 1) >> 1 is <= dn exactly when
    4s < (2dn + 1)^2 and >= df exactly when 4s >= (2df - 1)^2 (df >= 1; df 0:
    all at 0, the first). Every s is under 2^60 (Coop_Closest). */
-static daPly_c *Coop_ClosestN(daPly_c *const *pl, const u64 *sq, int c, u64 sn, u64 sf) {
+static daPly_c *coop_closest_n(daPly_c *const *pl, const u64 *sq, int c, u64 sn, u64 sf) {
     daPly_c *n = 0, *f = 0;
     s32 dn = CoreLib::sqrt(sn), df = CoreLib::sqrt(sf);
     u64 ln = (u64)(u32)(2 * dn + 1) * (u32)(2 * dn + 1);
@@ -320,45 +320,45 @@ static daPly_c *Coop_ClosestN(daPly_c *const *pl, const u64 *sq, int c, u64 sn, 
     return g_closest_player_cache = n;
 }
 #if COOP_O1_VERIFY
-extern "C" daPly_c *Coop_O1CloV(dActor_c *a, int nv) {
+extern "C" daPly_c *coop_o1_clo_v(dActor_c *a, int nv) {
     daPly_c *b458 = g_closest_player_cache, *b450 = g_farthest_player_cache, *r1, *r2, *x458, *x450;
     s32 e380 = g_closest_player_dist, e37c = g_farthest_player_dist, x380, x37c;
     u8 lz = COOP_HOT.lzOn, xlz;
     u64 lzs = COOP_HOT.lzS, xlzs;
     int i, bad = 0;
     for (i = 0; i < COOP_MAX_PLAYERS; i++)
-        bad |= COOP_HOT.scan[i] != sNs.scan[i];
-    bad |= COOP_HOT.F != sNs.F || COOP_HOT.rngF != sNs.rngF;
-    Coop_O1Tick(5, bad);
-    r1 = Coop_ClosestC(a, nv);
+        bad |= COOP_HOT.scan[i] != s_sync.scan[i];
+    bad |= COOP_HOT.F != s_sync.F || COOP_HOT.rngF != s_sync.rngF;
+    coop_o1_tick(5, bad);
+    r1 = coop_closest_c(a, nv);
     x458 = g_closest_player_cache; x450 = g_farthest_player_cache; x380 = g_closest_player_dist; x37c = g_farthest_player_dist;
     xlz = COOP_HOT.lzOn; xlzs = COOP_HOT.lzS;
     g_closest_player_cache = b458; g_farthest_player_cache = b450; g_closest_player_dist = e380; g_farthest_player_dist = e37c;
     COOP_HOT.lzOn = lz; COOP_HOT.lzS = lzs;
-    r2 = Coop_ClosestA(a, nv);
-    Coop_O1Tick(2, r1 != r2 || g_closest_player_cache != x458 || g_farthest_player_cache != x450 || g_closest_player_dist != x380 ||
+    r2 = coop_closest_a(a, nv);
+    coop_o1_tick(2, r1 != r2 || g_closest_player_cache != x458 || g_farthest_player_cache != x450 || g_closest_player_dist != x380 ||
                        g_farthest_player_dist != x37c || COOP_HOT.lzOn != xlz || COOP_HOT.lzS != xlzs);
     return r2;
 }
-#define Coop_ClosestA Coop_O1CloV
+#define coop_closest_a coop_o1_clo_v
 #endif
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
-extern "C" asm daPly_c *Coop_ClosestPlayer(dActor_c *a) { /* a tail call: 8 bytes */
+extern "C" asm daPly_c *coop_closest_player(dActor_c *a) { /* a tail call: 8 bytes */
     mov r1, #0
-    b Coop_ClosestA
+    b coop_closest_a
 }
 #pragma section ITCM end
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
-extern "C" asm daPly_c *Coop_ClosestNonVanish(dActor_c *a) {
+extern "C" asm daPly_c *coop_closest_non_vanish(dActor_c *a) {
     mov r1, #1
-    b Coop_ClosestA
+    b coop_closest_a
 }
 #pragma section ITCM end
 /* dActor_c::dist_to_c_player: the nearest's distance, its root taken now when
    Coop_Closest left it (the same value: the same square) */
 extern "C" char _ZN8dActor_c16dist_to_c_playerEv[];
-extern "C" s32 Coop_DistToC(dActor_c *a) {
-    Coop_ClosestA(a, 0);
+extern "C" s32 coop_dist_to_c(dActor_c *a) {
+    coop_closest_a(a, 0);
     if (COOP_HOT.lzOn) {
         COOP_HOT.lzOn = 0;
         g_closest_player_dist = CoreLib::sqrt(COOP_HOT.lzS);
@@ -366,8 +366,8 @@ extern "C" s32 Coop_DistToC(dActor_c *a) {
     return g_closest_player_dist;
 }
 extern "C" int camera_ease_out_toward(void *cam, FxVec3 *out, const FxVec3 *target);
-static u32 sCamEaseT[4];
-extern "C" int Coop_CamEase(void *cam, FxVec3 *out, const FxVec3 *target) {
-    int r = ((int (*)(void *, FxVec3 *, const FxVec3 *))(void *)sCamEaseT)(cam, out, target);
-    return (sLogic != 0 && Coop_NativeRunning()) ? 1 : r;
+static u32 s_camera_ease_t[4];
+extern "C" int coop_camera_ease(void *cam, FxVec3 *out, const FxVec3 *target) {
+    int r = ((int (*)(void *, FxVec3 *, const FxVec3 *))(void *)s_camera_ease_t)(cam, out, target);
+    return (s_logic != 0 && coop_native_running()) ? 1 : r;
 }

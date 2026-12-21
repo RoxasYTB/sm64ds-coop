@@ -86,7 +86,7 @@ static inline int is_actor_id(const dActor_c *actor, int id) {
 }
 
 #include "engine/collision/terrain_event.h"
-#include "coop.h" /* sm64ds-coop: hits on level objects go through Coop_ObjEv */
+#include "coop.h" /* sm64ds-coop: hits on level objects go through coop_object_event */
 
 int TerrainContactEvent::notify_floor_ground_pounded(dActor_c *other) {
     dBgCh_Actr *clsn = (dBgCh_Actr *)this;
@@ -98,7 +98,7 @@ int TerrainContactEvent::notify_floor_ground_pounded(dActor_c *other) {
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                 owner->on_ground_pounded(*other);
 #else
-                Coop_ObjEv(owner, other, COOP_OBJ_POUND);
+                coop_object_event(owner, other, COOP_OBJ_POUND);
 #endif
                 return 1;
             }
@@ -117,7 +117,7 @@ int TerrainContactEvent::notify_wall_attacked1(dActor_c *other) {
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                 owner->on_attacked1(*other);
 #else
-                Coop_ObjEv(owner, other, COOP_OBJ_ATK1);
+                coop_object_event(owner, other, COOP_OBJ_ATK1);
 #endif
                 return 1;
             }
@@ -160,7 +160,7 @@ int TerrainContactEvent::notify_front_attacked2(dActor_c *mover) {
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                 owner->on_attacked2(*mover);
 #else
-                Coop_ObjEv(owner, mover, COOP_OBJ_ATK2);
+                coop_object_event(owner, mover, COOP_OBJ_ATK2);
 #endif
                 return 1;
             }
@@ -206,7 +206,7 @@ int TerrainContactEvent::notify_front_kicked(dActor_c *mover) {
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                 owner->on_kicked(*mover);
 #else
-                Coop_ObjEv(owner, mover, COOP_OBJ_KICK);
+                coop_object_event(owner, mover, COOP_OBJ_KICK);
 #endif
                 return 1;
             }
@@ -241,7 +241,7 @@ int TerrainContactEvent::notify_wall_hit_by_cannon_blasted_char(dActor_c *other)
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                 owner->on_hit_by_cannon_blasted_char(*other);
 #else
-                Coop_ObjEv(owner, other, COOP_OBJ_CANNON);
+                coop_object_event(owner, other, COOP_OBJ_CANNON);
 #endif
                 return 1;
             }
@@ -262,7 +262,7 @@ int TerrainContactEvent::notify_hit_by_mega_char(daPly_c *player) {
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                 owner->on_hit_by_mega_char(*player);
 #else
-                Coop_ObjEv(owner, (dActor_c *)player, COOP_OBJ_MEGA);
+                coop_object_event(owner, (dActor_c *)player, COOP_OBJ_MEGA);
 #endif
                 return 1;
             }
@@ -281,7 +281,7 @@ int TerrainContactEvent::notify_ceiling_hit_from_underneath(dActor_c *other) {
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                 owner->on_hit_from_underneath(*other);
 #else
-                Coop_ObjEv(owner, other, COOP_OBJ_UNDER);
+                coop_object_event(owner, other, COOP_OBJ_UNDER);
 #endif
                 return 1;
             }

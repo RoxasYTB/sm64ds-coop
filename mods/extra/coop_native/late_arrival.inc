@@ -19,7 +19,7 @@
    and a second one, coop_pace.cpp; a hold one a vblank), with selective
    acknowledgements: a lost chunk is sent again, the others are kept. Its tables live in the heap for the
    hold only. A transfer that fails ends the session (each plays alone). */
-dActor_c *Coop_FindObj(int id);
+dActor_c *coop_find_object(int id);
 extern "C" u32 OS_GetInitArenaLo(int id);
 extern "C" void *g_mb_segment_buffer; /* the link runtime (coop_rt.h) */
 #include "coop_rt.h"
@@ -37,8 +37,8 @@ extern "C" void *g_mb_segment_buffer; /* the link runtime (coop_rt.h) */
    (Dorrie, 70 blocks, about 20 of them there: by 16 cut in two, run a frame
    with half of it its own, COOP 20 every L13 4P arrival, log 209) */
 #define COOP_WX_WMAX 32
-static int sWxWin = 16;
-#define COOP_WX_WIN sWxWin
+static int s_transfer_window = 16;
+#define COOP_WX_WIN s_transfer_window
 #define COOP_WX_R (COOP_WX_WIN + 1)
 #define COOP_WX_RR COOP_WX_WIN /* the other's chunks held until both apply them (>= WIN) */
 #define COOP_WX_RAW (COOP_WX_DATA + 96) /* first one: a chunk as its own values (they pack longer) */
@@ -58,7 +58,7 @@ static int sWxWin = 16;
 #define COOP_WX_K 16     /* death ids fingerprinted per frame from there (the fingerprints' stream never waits for them).
                             48 cost 51-74 % of a frame on a DS (log 201: a meeting's and a repair's frames lost a vblank each) */
 #define COOP_WX_NCMD 6
-typedef struct CoopWx {
+typedef struct CoopTransfer {
     u8 magic, epoch;
     u16 age;    /* frames this console had been in the level when the session began */
     u8 role, flags; /* flags: 1 my stream's total is known */
@@ -70,14 +70,14 @@ typedef struct CoopWx {
     s16 cmdLast;               /* first one: the frame of cmd[NCMD - 1] (its inputs' last) */
     u8 cmd[COOP_WX_NCMD];      /* ...at each of these frames both apply its chunks below this (low 8 bits) */
     u8 data[COOP_WX_DATA];
-} CoopWx;
-typedef char CoopWxFits[sizeof(CoopWx) == COOP_WX_EM + COOP_BULK ? 1 : -1];
-typedef char CoopWxEm[sizeof(((CoopPlayerState *)0)->em) + sizeof(((CoopPlayerState *)0)->one) == COOP_WX_EM ? 1 : -1];
-typedef char CoopWxBulk[sizeof(CoopPlayerState) == COOP_BULK ? 1 : -1];
+} CoopTransfer;
+typedef char CoopTransferFits[sizeof(CoopTransfer) == COOP_WX_EM + COOP_BULK ? 1 : -1];
+typedef char CoopTransferEm[sizeof(((CoopPlayerState *)0)->em) + sizeof(((CoopPlayerState *)0)->one) == COOP_WX_EM ? 1 : -1];
+typedef char CoopTransferBulk[sizeof(CoopPlayerState) == COOP_BULK ? 1 : -1];
 /* The transfer's tables (heap, for its time only), one block sized at the
    indexing to what this level has and this role uses (at most the MAX
    above): the arrays follow the struct in it. */
-typedef struct CoopWxMem {
+typedef struct CoopTransferMember {
     dActor_c **idx; /* this console's level objects by death id (frame MF) */
     u32 *idxU;      /* ...their uniqueIDs (still that actor?), death ids, kinds */
     s16 *idxD;
@@ -93,11 +93,11 @@ typedef struct CoopWxMem {
     u8 *rxc;        /* the other's chunks, taken in order, COOP_WX_RX */
     u16 clen[COOP_WX_WMAX + 1], rawl[COOP_WX_WMAX + 1];
     u16 rxl[COOP_WX_WMAX];
-} CoopWxMem;
+} CoopTransferMember;
 /* (the chunk buffers at the chunk's real size: 4-player mode 152 bytes, not 272) */
-#define COOP_WX_CH(r) (sWxM->chunk + (u32)(r) * (u32)sWxRoom)
-#define COOP_WX_RX(r) (sWxM->rxc + (u32)(r) * (u32)sWxRoom)
-#define COOP_WX_RW(r) (sWxM->raw + (u32)(r) * (u32)sWxRawRoom)
+#define COOP_WX_CH(r) (s_transfer_m->chunk + (u32)(r) * (u32)s_transfer_room)
+#define COOP_WX_RX(r) (s_transfer_m->rxc + (u32)(r) * (u32)s_transfer_room)
+#define COOP_WX_RW(r) (s_transfer_m->raw + (u32)(r) * (u32)s_transfer_raw_room)
 static struct {
     u8 on, role, done, fail, txFin, rxFin, inDone, tab; /* tab: 1 indexed, 2 all fingerprinted */
     u16 age, peerAge;
@@ -127,45 +127,45 @@ static struct {
     u32 seen[(COOP_WX_MAXA + 31) / 32]; /* first one: idx[i] in the newcomer's fingerprints */
     /* the 4-player mode: role 4 a member who has the world already (it
        applies the source's chunks with them, its actors' numbers its own) */
-    u8 sAid, nAid, rcv, rHas;    /* the source's aid, the newcomer's; who takes our stream; whose acks came */
+    u8 s_aid, nAid, rcv, rHas;    /* the source's aid, the newcomer's; who takes our stream; whose acks came */
     u16 rAck[COOP_MAX_PLAYERS], rSack[COOP_MAX_PLAYERS]; /* each one's acks of our stream */
     u16 m_next, mTotal;           /* role 4: the newcomer's stream (its numbers), as rxNext / rxTotal */
     u32 m_held;
     u8 mFin, mapDone;            /* role 4: all of it, the map sorted by the newcomer's numbers */
-} sWx;
-static int sWxRoom = COOP_WX_DATA; /* a chunk's bytes (4-player mode: COOP_WX4_DATA) */
-static int sWxRawRoom = COOP_WX_RAW; /* ...as our own values (they pack longer) */
-static CoopWxMem *sWxM;
-static u16 sWxCapA, sWxCapB, sWxCapC, sWxCapU, sWxCapM; /* its tables' lengths */
-static u32 sWxSz;
-static u8 sNoRoomLv = COOP_NO_LEVEL; /* the level whose transfer had no room: no meeting there till we leave */
+} s_transfer;
+static int s_transfer_room = COOP_WX_DATA; /* a chunk's bytes (4-player mode: COOP_WX4_DATA) */
+static int s_transfer_raw_room = COOP_WX_RAW; /* ...as our own values (they pack longer) */
+static CoopTransferMember *s_transfer_m;
+static u16 s_transfer_cap_a, s_transfer_cap_b, s_transfer_cap_c, s_transfer_cap_u, s_transfer_cap_m; /* its tables' lengths */
+static u32 s_transfer_size;
+static u8 s_no_room_level = COOP_NO_LEVEL; /* the level whose transfer had no room: no meeting there till we leave */
 /* 4-player mode: the transfer we wait for has lost its source (it ended,
    e.g. no room for its tables): no world will come, no 5 s hold for it */
-static int Coop_WxSrcGone(void) {
+static int coop_transfer_src_gone(void) {
     int k;
-    if (!sFour || !sWx.on || sWx.done || (sWx.role != 2 && sWx.role != 4))
+    if (!s_four || !s_transfer.on || s_transfer.done || (s_transfer.role != 2 && s_transfer.role != 4))
         return 0;
-    for (k = 0; k < sNs.nm; k++)
-        if (sNs.m[k].aid == sWx.sAid && (sNs.m[k].endF >= 0 || sNs.m[k].gone || sNs.m[k].lost))
+    for (k = 0; k < s_sync.nm; k++)
+        if (s_sync.m[k].aid == s_transfer.s_aid && (s_sync.m[k].endF >= 0 || s_sync.m[k].gone || s_sync.m[k].lost))
             return 1;
     return 0;
 }
-static CoopWx sWxTx, sWxIn; /* ours, the other's (Coop_WxMerge's copy) */
+static CoopTransfer s_transfer_send, s_transfer_in; /* ours, the other's (coop_transfer_merge's copy) */
 #define COOP_WX_Q 8 /* the other's parts as they came (wireless interrupt): up to two a frame, merged once */
-static CoopWx sWxQ[COOP_WX_Q];
-static u8 sWxQA[COOP_WX_Q]; /* (4-player mode: whose) */
-static volatile u8 sWxQw, sWxQr;
-static u8 sWxForB;     /* Coop_WxBuildB: the busy radio is the frame's packet, this part goes after it */
-static s32 sWxBk = -1; /* the chunk the second packet took, and its sentAt: put back if it did not go */
-static u16 sWxBAt;
-static u8 sWxBulk; /* sWxTx goes past the particle area: the bulk room carries it */
-static u32 sWxHeapLo;
+static CoopTransfer s_transfer_q[COOP_WX_Q];
+static u8 s_transfer_qa[COOP_WX_Q]; /* (4-player mode: whose) */
+static volatile u8 s_transfer_qw, s_transfer_qr;
+static u8 s_transfer_for_b;     /* coop_transfer_build_b: the busy radio is the frame's packet, this part goes after it */
+static s32 s_transfer_bk = -1; /* the chunk the second packet took, and its sentAt: put back if it did not go */
+static u16 s_transfer_b_at;
+static u8 s_transfer_bulk; /* s_transfer_send goes past the particle area: the bulk room carries it */
+static u32 s_transfer_heap_lo;
 /* a pointer of this console's (heap, VRAM): word-aligned; two s16 halves
    (a pair of angles, 0x02yyxxxx) are mostly not and are plain values */
-static inline int Coop_WxLocal(u32 v) {
-    return (v & 3) == 0 && ((v >= sWxHeapLo && v < 0x02800000u) || (v >> 24) == 6);
+static inline int coop_transfer_local(u32 v) {
+    return (v & 3) == 0 && ((v >= s_transfer_heap_lo && v < 0x02800000u) || (v >> 24) == 6);
 }
-static u32 Coop_WxSize(const dActor_c *a) {
+static u32 coop_transfer_size(const dActor_c *a) {
     const u8 *p = (const u8 *)a;
     u32 s;
     if (*(const u16 *)(p - 16) != 21828) /* 'UD': a used expanded-heap block */
@@ -173,11 +173,11 @@ static u32 Coop_WxSize(const dActor_c *a) {
     s = *(const u32 *)(p - 12);
     return s > 5120 ? 5120 : s & ~3u;
 }
-extern "C" char _ZTV10dBgW_KcMbg[]; /* (mods/wbt_context.cpp Coop_IsBg: a dBgActor_c's vtable at +0x124) */
+extern "C" char _ZTV10dBgW_KcMbg[]; /* (mods/wbt_context.cpp coop_is_bg: a dBgActor_c's vtable at +0x124) */
 /* 0: never (the camera's view of it, per console; a coin's spin), 1: always
    (dActor_c's plain values), 2: unless it looks like a pointer on either
    console (a unique_id: the newcomer's number) */
-static inline int Coop_WxKind(const dActor_c *a, u32 off) {
+static inline int coop_transfer_kind(const dActor_c *a, u32 off) {
     if (off < COOP_WX_OFS || (off >= 116 && off < 128) || (off >= 196 && off < 200))
         return 0;
     if (a->actor_id_value >= PROFILE_COIN && a->actor_id_value <= PROFILE_BLUE_COIN && /* coins: their turn, its two model matrices */
@@ -204,37 +204,37 @@ static inline int Coop_WxKind(const dActor_c *a, u32 off) {
 #endif
     return 2;
 }
-static int Coop_WxNBlk(u32 size) {
+static int coop_transfer_n_block(u32 size) {
     return size > COOP_WX_OFS ? (int)((size - COOP_WX_OFS + COOP_WX_BLK - 1) / COOP_WX_BLK) : 0;
 }
 #define COOP_WX_UBM 8192 /* uid[]'s band as bits, when it is no wider (uid[] as it is: the same answers, no search) */
-static u32 sWxUidBm[COOP_WX_UBM / 32];
-static u8 sWxUidBmOn;
-static void Coop_WxUidBmMake(void) {
+static u32 s_transfer_uid_bm[COOP_WX_UBM / 32];
+static u8 s_transfer_uid_bm_on;
+static void coop_transfer_uid_bm_make(void) {
     int i;
-    sWxUidBmOn = 0;
-    if (sWx.nUid == 0 || sWxM->uid[sWx.nUid - 1] - sWxM->uid[0] >= COOP_WX_UBM)
+    s_transfer_uid_bm_on = 0;
+    if (s_transfer.nUid == 0 || s_transfer_m->uid[s_transfer.nUid - 1] - s_transfer_m->uid[0] >= COOP_WX_UBM)
         return;
-    MI_CpuClear8(sWxUidBm, sizeof(sWxUidBm));
-    for (i = 0; i < sWx.nUid; i++) {
-        u32 d = sWxM->uid[i] - sWxM->uid[0];
-        sWxUidBm[d >> 5] |= 1u << (d & 31);
+    MI_CpuClear8(s_transfer_uid_bm, sizeof(s_transfer_uid_bm));
+    for (i = 0; i < s_transfer.nUid; i++) {
+        u32 d = s_transfer_m->uid[i] - s_transfer_m->uid[0];
+        s_transfer_uid_bm[d >> 5] |= 1u << (d & 31);
     }
-    sWxUidBmOn = 1;
+    s_transfer_uid_bm_on = 1;
 }
-static int Coop_WxIsUid(u32 v) {
-    int lo = 0, hi = sWx.nUid - 1;
+static int coop_transfer_is_uid(u32 v) {
+    int lo = 0, hi = s_transfer.nUid - 1;
     /* uid[] is sorted and uniqueIDs sit in a narrow band: small ints and
        positions fall outside it, without the search */
-    if (sWxM == 0 || v == 0 || hi < 0 || v < sWxM->uid[0] || v > sWxM->uid[hi])
+    if (s_transfer_m == 0 || v == 0 || hi < 0 || v < s_transfer_m->uid[0] || v > s_transfer_m->uid[hi])
         return 0;
-    if (sWxUidBmOn) {
-        u32 d = v - sWxM->uid[0];
-        return (sWxUidBm[d >> 5] >> (d & 31)) & 1;
+    if (s_transfer_uid_bm_on) {
+        u32 d = v - s_transfer_m->uid[0];
+        return (s_transfer_uid_bm[d >> 5] >> (d & 31)) & 1;
     }
     while (lo <= hi) {
         int m = (lo + hi) >> 1;
-        u32 x = sWxM->uid[m];
+        u32 x = s_transfer_m->uid[m];
         if (x == v)
             return 1;
         if (x < v)
@@ -245,13 +245,13 @@ static int Coop_WxIsUid(u32 v) {
     return 0;
 }
 /* first one: its unique_id as the newcomer numbers that actor */
-static u32 Coop_WxMapUid(u32 v) {
-    int lo = 0, hi = sWx.nMap - 1;
+static u32 coop_transfer_map_uid(u32 v) {
+    int lo = 0, hi = s_transfer.nMap - 1;
     while (lo <= hi) {
         int m = (lo + hi) >> 1;
-        u32 x = sWxM->mapS[m];
+        u32 x = s_transfer_m->mapS[m];
         if (x == v)
-            return sWxM->mapD[m];
+            return s_transfer_m->mapD[m];
         if (x < v)
             lo = m + 1;
         else
@@ -259,23 +259,23 @@ static u32 Coop_WxMapUid(u32 v) {
     }
     return COOP_WX_GONE;
 }
-static u32 Coop_WxHashRange(const dActor_c *a, u32 size, u32 from, u32 to) {
+static u32 coop_transfer_hash_range(const dActor_c *a, u32 size, u32 from, u32 to) {
     u32 h = (u32)a->actor_id_value * COOP_HASH_GOLDEN, off;
     for (off = from; off < to && off + 4 <= size; off += 4) {
-        int k = Coop_WxKind(a, off);
+        int k = coop_transfer_kind(a, off);
         u32 v = *(const u32 *)((const u8 *)a + off);
         if (k == 0)
             continue;
         if (off == 176)
             v &= ~0x38u; /* m_flags' culling bits: from the camera before the session */
-        if (k == 2 && (Coop_WxLocal(v) || Coop_WxIsUid(v)))
+        if (k == 2 && (coop_transfer_local(v) || coop_transfer_is_uid(v)))
             continue; /* (a unique_id: numbered on each console, compared by the data) */
         h = h * 31u + v + off;
     }
     return h;
 }
-static u16 Coop_WxBlkHash(const dActor_c *a, u32 size, int b) {
-    u32 o = COOP_WX_OFS + (u32)b * COOP_WX_BLK, h = Coop_WxHashRange(a, size, o, o + COOP_WX_BLK);
+static u16 coop_transfer_block_hash(const dActor_c *a, u32 size, int b) {
+    u32 o = COOP_WX_OFS + (u32)b * COOP_WX_BLK, h = coop_transfer_hash_range(a, size, o, o + COOP_WX_BLK);
     return (u16)(h ^ h >> 16);
 }
 /* Its id in the transfer: a level object's death id; a spawned actor the
@@ -283,7 +283,7 @@ static u16 Coop_WxBlkHash(const dActor_c *a, u32 size, int b) {
    (the courtyard's three Boos, their yaw drawn at the first frame): one
    past COOP_WX_SPID, its rank among those of its kind by number (made in
    the same order on both), from COOP_WX_SPID (below the level's: indexed
-   and fingerprinted at the first frame, Coop_WxFpStep). -1: not sent. */
+   and fingerprinted at the first frame, coop_transfer_fingerprint_step). -1: not sent. */
 #define COOP_WX_SPID (-0x4000)
 /* spawned actors the transfer copies, by kind and rank (unique_id order): Boos
    (TERESA 0xd1), a Pokey's body parts (SANBO_BODY 0xf1, its head SANBO a level
@@ -296,7 +296,7 @@ static u16 Coop_WxBlkHash(const dActor_c *a, u32 size, int b) {
    butterfly makes (ONEUPKINOKO 0x114, SCALEUP_KINOKO 0x115), the rocks a
    rolling-rock spawner makes on its random clock (GORO_ROCK 0xdd: each
    console's rolled before the meeting; those the newcomer lacks are made
-   there, Coop_WxManStep), the Spinies a Lakitu throws (TOGEZO 0x104, from
+   there, coop_transfer_man_step), the Spinies a Lakitu throws (TOGEZO 0x104, from
    JUGEM 0x109, Sunshine Isles, issue #15: the newcomer had none of the
    first one's, so its Lakitu's count_spinies() < 4 threw on another clock
    and the first one's Spinies drew from the shared random state alone
@@ -304,10 +304,10 @@ static u16 Coop_WxBlkHash(const dActor_c *a, u32 size, int b) {
    as the rocks are; COOP_FIX_SPINY). The Lakitu's own state (its throw
    timer, state, throw animation's frame, bob) is in its body, copied with
    it; its target is the closest player each frame, it draws nothing. */
-static int Coop_WxMakeKind(u32 k) { /* (its ranks made where they lack) */
+static int coop_transfer_make_kind(u32 k) { /* (its ranks made where they lack) */
     return k == 221 || (COOP_FIX_SPINY && k == 260);
 }
-static int Coop_WxSpKind(const dActor_c *a) {
+static int coop_transfer_spawn_kind(const dActor_c *a) {
     return (a->actor_id_value == PROFILE_TERESA || a->actor_id_value == PROFILE_SANBO_BODY || a->actor_id_value == PROFILE_DOSSY_CAP || a->actor_id_value == PROFILE_WC_MIZU ||
             a->actor_id_value == PROFILE_BUTTERFLY || a->actor_id_value == PROFILE_ONEUPKINOKO || a->actor_id_value == PROFILE_SCALEUP_KINOKO || a->actor_id_value == PROFILE_GORO_ROCK ||
             (COOP_FIX_SPINY && a->actor_id_value == PROFILE_TOGEZO)) && a->m_death_table_id < 0 && !a->should_be_killed && a->m_eating_player == 0 &&
@@ -319,7 +319,7 @@ static int Coop_WxSpKind(const dActor_c *a) {
    Land 2P: parts copied onto another Pokey's, COOP 20 every repair).
    A part off any head (falling): after those, by number. */
 #include "game/actors/enemy/pokey.h"
-static u32 Coop_WxSanboKey(const dActor_c *a) {
+static u32 coop_transfer_sanbo_key(const dActor_c *a) {
     const daSanbo_c *s = (const daSanbo_c *)a;
     int k = 0;
     while (s != 0 && s->actor_id_value == PROFILE_SANBO_BODY && k < 16) {
@@ -336,7 +336,7 @@ static u32 Coop_WxSanboKey(const dActor_c *a) {
    from the one above), only where the links still name it (a part already
    knocked off kept its own two). Its own pointers stay: it may run a last
    frame before it goes. */
-static void Coop_SanboCut(dActor_c *a) {
+static void coop_sanbo_cut(dActor_c *a) {
     daSanbo_c *s = (daSanbo_c *)a, *p, *n;
     if (a->actor_id_value != PROFILE_SANBO_BODY || a->should_be_killed)
         return;
@@ -349,7 +349,7 @@ static void Coop_SanboCut(dActor_c *a) {
 }
 #endif
 /* the part (or head) it hangs from, alive, else 0 */
-static const dActor_c *Coop_WxSanboPrev(const dActor_c *a) {
+static const dActor_c *coop_transfer_sanbo_prev(const dActor_c *a) {
     const daSanbo_c *p = ((const daSanbo_c *)a)->m_prev_segment;
     if (p == 0 || p->should_be_killed || (p->actor_id_value != PROFILE_SANBO && p->actor_id_value != PROFILE_SANBO_BODY))
         return 0;
@@ -357,43 +357,43 @@ static const dActor_c *Coop_WxSanboPrev(const dActor_c *a) {
 }
 /* its make's param: the one above it by its transfer id (here its number) */
 #define COOP_WX_STOK 0xf4000000u
-static s16 Coop_WxDid(const dActor_c *a) {
+static s16 coop_transfer_did(const dActor_c *a) {
     const dActor_c *x;
     int n = 0;
     if (a->m_death_table_id >= 0)
         return a->m_death_table_id;
-    if (!Coop_WxSpKind(a))
+    if (!coop_transfer_spawn_kind(a))
         return -1;
     if (a->actor_id_value == PROFILE_SANBO_BODY) {
-        u32 ka = Coop_WxSanboKey(a);
+        u32 ka = coop_transfer_sanbo_key(a);
         for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-            if (x->actor_id_value == PROFILE_SANBO_BODY && x != a && Coop_WxSpKind(x) && Coop_WxSanboKey(x) < ka)
+            if (x->actor_id_value == PROFILE_SANBO_BODY && x != a && coop_transfer_spawn_kind(x) && coop_transfer_sanbo_key(x) < ka)
                 n++;
         return (s16)(COOP_WX_SPID + n);
     }
     for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-        if (x->actor_id_value == a->actor_id_value && x->unique_id < a->unique_id && Coop_WxSpKind(x))
+        if (x->actor_id_value == a->actor_id_value && x->unique_id < a->unique_id && coop_transfer_spawn_kind(x))
             n++;
     return (s16)(COOP_WX_SPID + n);
 }
-static int Coop_WxLevelObj(const dActor_c *a) {
-    return a->actor_id_value != PROFILE_PLAYER && !a->should_be_killed && Coop_WxDid(a) != -1;
+static int coop_transfer_level_object(const dActor_c *a) {
+    return a->actor_id_value != PROFILE_PLAYER && !a->should_be_killed && coop_transfer_did(a) != -1;
 }
 #include "engine/heap/heap_core.h"
-extern "C" void Coop_AnimFlush(void); /* coop_anim.cpp */
+extern "C" void coop_anim_flush(void); /* coop_anim.cpp */
 /* No room in the root heap (Bob-omb Battlefield: ~21 KB at most, the host's
    tables ~19 KB + the margin): the tables go in a hole between the loaded
-   overlays (Coop_GapAlloc, coop_anim.cpp). An overlay that comes over it: the
-   transfer stops at once (Coop_WxGapCheck, each entry), nothing written there. */
-extern "C" void *Coop_GapAlloc(u32 size, int align);
+   overlays (coop_gap_alloc, coop_anim.cpp). An overlay that comes over it: the
+   transfer stops at once (coop_transfer_gap_check, each entry), nothing written there. */
+extern "C" void *coop_gap_alloc(u32 size, int align);
 extern "C" mHeap::Heap_t *g_game_heap;
-extern "C" mHeap::Heap_t *Coop_ExHeap(void); /* mods/extra/coop_anim.cpp: the ARM7 arena's heap */
-extern "C" int Coop_GapFree(void *p);
-extern "C" int Coop_GapOk(const void *p);
-static u8 sWxGap; /* (sWxM a hole's, not the heap's) */
+extern "C" mHeap::Heap_t *coop_ex_heap(void); /* mods/extra/coop_anim.cpp: the ARM7 arena's heap */
+extern "C" int coop_gap_free(void *p);
+extern "C" int coop_gap_ok(const void *p);
+static u8 s_transfer_gap; /* (s_transfer_m a hole's, not the heap's) */
 /* a block of ours back to the heap it came from */
-static void Coop_WxGive(void *p) {
-    mHeap::Heap_t *ex = Coop_ExHeap();
+static void coop_transfer_give(void *p) {
+    mHeap::Heap_t *ex = coop_ex_heap();
     if (p == 0)
         return;
     if (ex != 0 && (u32)p - (u32)ex->heapStart < ex->heap_size)
@@ -404,11 +404,11 @@ static void Coop_WxGive(void *p) {
         Memory::deallocate(p, Memory::root_heap_ptr);
 }
 #if COOP_FIX_WXSPLIT
-static u8 *sWxM2; /* (the tables' second block: its index tables, sWxM the chunk buffers) */
+static u8 *s_transfer_m_2; /* (the tables' second block: its index tables, s_transfer_m the chunk buffers) */
 /* z bytes in the first heap with room: the ARM7 arena's, the actors' (a
    margin left), the root (its margin); never Memory::allocate blind */
-static void *Coop_WxTake(u32 z) {
-    mHeap::Heap_t *ex = Coop_ExHeap();
+static void *coop_transfer_take(u32 z) {
+    mHeap::Heap_t *ex = coop_ex_heap();
     void *p;
     if (ex != 0 && ex->v_max_allocatable_size() >= z && (p = ex->v_allocate(z, 4)) != 0)
         return p;
@@ -420,188 +420,188 @@ static void *Coop_WxTake(u32 z) {
     return 0;
 }
 #endif
-static void Coop_WxFree(void) {
-    if (sWxM != 0 && sWxGap)
-        Coop_GapFree(sWxM);
+static void coop_transfer_free(void) {
+    if (s_transfer_m != 0 && s_transfer_gap)
+        coop_gap_free(s_transfer_m);
     else
-        Coop_WxGive(sWxM);
+        coop_transfer_give(s_transfer_m);
 #if COOP_FIX_WXSPLIT
-    Coop_WxGive(sWxM2);
-    sWxM2 = 0;
+    coop_transfer_give(s_transfer_m_2);
+    s_transfer_m_2 = 0;
 #endif
-    sWxM = 0;
-    sWxGap = 0;
+    s_transfer_m = 0;
+    s_transfer_gap = 0;
 }
-static void Coop_WxEnd(int fail);
-static void Coop_WxGapCheck(void) {
-    if (!sWxGap || sWxM == 0 || Coop_GapOk(sWxM))
+static void coop_transfer_end(int fail);
+static void coop_transfer_gap_check(void) {
+    if (!s_transfer_gap || s_transfer_m == 0 || coop_gap_ok(s_transfer_m))
         return;
-    Coop_Log(188, (int)((u32)sWxM & 0xffffff), (int)sWxSz, 0);
-    sWxM = 0; /* (an overlay's now: untouched) */
-    sWxGap = 0;
-    if (sWx.on && !sWx.done)
-        Coop_WxEnd(1);
+    coop_log(188, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, 0);
+    s_transfer_m = 0; /* (an overlay's now: untouched) */
+    s_transfer_gap = 0;
+    if (s_transfer.on && !s_transfer.done)
+        coop_transfer_end(1);
 }
 /* at the hold: this console's level objects by death id, and its actors' numbers */
-static int Coop_WxIndex(void) {
+static int coop_transfer_index(void) {
     dActor_c *x;
     mHeap::Heap_t *ex;
     int i;
-    if (sWxM == 0) {
+    if (s_transfer_m == 0) {
         /* Never Memory::allocate blind: a heap stops the game (OS_Terminate,
            both consoles frozen at the meeting) when it cannot, and the short
            form takes the current heap (in a level: the level's own, nearly
            full). The root heap, named; room asked first,
            the kept animation files let go if short (coop_anim.cpp); still short:
            no transfer (95), each alone as before. 155: KB free before, after, need */
-        u32 nA = 0, nB = 0, nU = 0, src = sWx.role == 1, need, r0, r;
+        u32 nA = 0, nB = 0, nU = 0, src = s_transfer.role == 1, need, r0, r;
         for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x)) { /* (the loop below, counted) */
             u32 z;
             if (x->unique_id != 0)
                 nU++;
-            if (!Coop_WxLevelObj(x) || (z = Coop_WxSize(x)) == 0)
+            if (!coop_transfer_level_object(x) || (z = coop_transfer_size(x)) == 0)
                 continue;
             nA++;
-            if ((z = (u32)Coop_WxNBlk(z)) <= 255)
+            if ((z = (u32)coop_transfer_n_block(z)) <= 255)
                 nB += z;
         }
-        sWxCapU = (u16)(nU < COOP_WX_MAXU ? nU : COOP_WX_MAXU);
-        sWxCapA = (u16)(nA < COOP_WX_MAXA ? nA : COOP_WX_MAXA);
-        sWxCapB = sWx.role == 4 ? 0 : (u16)(nB < COOP_WX_MAXB ? nB : COOP_WX_MAXB);
-        sWxCapM = sWx.role == 2 ? 0 : sWxCapA; /* (a map: the first one, role 4) */
-        sWxCapC = !src ? 0 : (u16)((sWxCapB + 31) / 32); /* (words of the dirty bits: every block can go, none lost) */
-        sWxRoom = sFour ? COOP_WX4_DATA : COOP_WX_DATA; sWxWin = sFour ? COOP_WX_WMAX : 16;
-        sWxRawRoom = sWxRoom + (COOP_WX_RAW - COOP_WX_DATA);
-        sWxSz = sizeof(CoopWxMem) + (u32)sWxRoom * (COOP_WX_R + COOP_WX_RR) + (src ? COOP_WX_R * (u32)sWxRawRoom : 0) +
-                sWxCapA * (u32)(sizeof(dActor_c *) + 4 + 2 + 2 + 2 + 1) + sWxCapB * 2u + sWxCapU * 4u +
-                sWxCapM * 8u + sWxCapC * 4u + 4;
-        sWxSz = (sWxSz + 3) & ~3u;
-        need = sWxSz + 8192;
+        s_transfer_cap_u = (u16)(nU < COOP_WX_MAXU ? nU : COOP_WX_MAXU);
+        s_transfer_cap_a = (u16)(nA < COOP_WX_MAXA ? nA : COOP_WX_MAXA);
+        s_transfer_cap_b = s_transfer.role == 4 ? 0 : (u16)(nB < COOP_WX_MAXB ? nB : COOP_WX_MAXB);
+        s_transfer_cap_m = s_transfer.role == 2 ? 0 : s_transfer_cap_a; /* (a map: the first one, role 4) */
+        s_transfer_cap_c = !src ? 0 : (u16)((s_transfer_cap_b + 31) / 32); /* (words of the dirty bits: every block can go, none lost) */
+        s_transfer_room = s_four ? COOP_WX4_DATA : COOP_WX_DATA; s_transfer_window = s_four ? COOP_WX_WMAX : 16;
+        s_transfer_raw_room = s_transfer_room + (COOP_WX_RAW - COOP_WX_DATA);
+        s_transfer_size = sizeof(CoopTransferMember) + (u32)s_transfer_room * (COOP_WX_R + COOP_WX_RR) + (src ? COOP_WX_R * (u32)s_transfer_raw_room : 0) +
+                s_transfer_cap_a * (u32)(sizeof(dActor_c *) + 4 + 2 + 2 + 2 + 1) + s_transfer_cap_b * 2u + s_transfer_cap_u * 4u +
+                s_transfer_cap_m * 8u + s_transfer_cap_c * 4u + 4;
+        s_transfer_size = (s_transfer_size + 3) & ~3u;
+        need = s_transfer_size + 8192;
         r0 = r = Memory::root_heap_ptr->v_max_allocatable_size();
-        if ((ex = Coop_ExHeap()) != 0 && ex->v_max_allocatable_size() >= sWxSz &&
-            (sWxM = (CoopWxMem *)ex->v_allocate(sWxSz, 4)) != 0) {
+        if ((ex = coop_ex_heap()) != 0 && ex->v_max_allocatable_size() >= s_transfer_size &&
+            (s_transfer_m = (CoopTransferMember *)ex->v_allocate(s_transfer_size, 4)) != 0) {
             /* (the ARM7 arena's heap first: the root stays the game's) */
-            Coop_Log(187, (int)((u32)sWxM & 0xffffff), (int)sWxSz, -1);
-        } else if (r < need && g_game_heap != 0 && g_game_heap->v_max_allocatable_size() >= sWxSz + 4096 &&
-            (sWxM = (CoopWxMem *)g_game_heap->v_allocate(sWxSz, 4)) != 0) {
+            coop_log(187, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, -1);
+        } else if (r < need && g_game_heap != 0 && g_game_heap->v_max_allocatable_size() >= s_transfer_size + 4096 &&
+            (s_transfer_m = (CoopTransferMember *)g_game_heap->v_allocate(s_transfer_size, 4)) != 0) {
             /* (the actors' heap: ~54 KB free in Bob-omb Battlefield with every
-               actor there; freed through the root, Coop_AnHeapFree finds its heap) */
-            Coop_Log(187, (int)((u32)sWxM & 0xffffff), (int)sWxSz, (int)(r >> 10));
-        } else if (r < need && (sWxM = (CoopWxMem *)Coop_GapAlloc(sWxSz, 4)) != 0) {
-            sWxGap = 1;
-            Coop_Log(187, (int)((u32)sWxM & 0xffffff), (int)sWxSz, (int)(r >> 10));
+               actor there; freed through the root, coop_anim_heap_free finds its heap) */
+            coop_log(187, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, (int)(r >> 10));
+        } else if (r < need && (s_transfer_m = (CoopTransferMember *)coop_gap_alloc(s_transfer_size, 4)) != 0) {
+            s_transfer_gap = 1;
+            coop_log(187, (int)((u32)s_transfer_m & 0xffffff), (int)s_transfer_size, (int)(r >> 10));
         }
-        if (sWxM == 0 && r < need) {
-            Coop_AnimFlush();
+        if (s_transfer_m == 0 && r < need) {
+            coop_anim_flush();
             r = Memory::root_heap_ptr->v_max_allocatable_size();
         }
 #if COOP_FIX_WXSPLIT
-        if (sWxM == 0 && r < need) { /* (whole nowhere: the buffers, then the tables, each where it fits) */
-            u32 zA = sizeof(CoopWxMem) + (u32)sWxRoom * (COOP_WX_R + COOP_WX_RR) + (src ? COOP_WX_R * (u32)sWxRawRoom : 0);
+        if (s_transfer_m == 0 && r < need) { /* (whole nowhere: the buffers, then the tables, each where it fits) */
+            u32 zA = sizeof(CoopTransferMember) + (u32)s_transfer_room * (COOP_WX_R + COOP_WX_RR) + (src ? COOP_WX_R * (u32)s_transfer_raw_room : 0);
             u8 *a, *b = 0;
             zA = (zA + 3) & ~3u;
-            if ((a = (u8 *)Coop_WxTake(zA)) != 0 && (b = (u8 *)Coop_WxTake(sWxSz - zA + 4)) == 0)
-                Coop_WxGive(a);
+            if ((a = (u8 *)coop_transfer_take(zA)) != 0 && (b = (u8 *)coop_transfer_take(s_transfer_size - zA + 4)) == 0)
+                coop_transfer_give(a);
             if (b != 0) {
-                sWxM = (CoopWxMem *)a;
-                sWxM2 = b;
+                s_transfer_m = (CoopTransferMember *)a;
+                s_transfer_m_2 = b;
             }
-            Coop_Log(275, (int)((u32)a & 0xffffff), (int)((u32)b & 0xffffff), (int)zA);
+            coop_log(275, (int)((u32)a & 0xffffff), (int)((u32)b & 0xffffff), (int)zA);
         }
 #endif
-        Coop_Log(155, (int)(r0 >> 10), (int)(r >> 10), (int)(need >> 10));
-        Coop_Log(158, (int)nA, (int)nB, (int)nU);
-        if (sWxM == 0 && r >= need)
-            sWxM = (CoopWxMem *)Memory::allocate(sWxSz, 4, Memory::root_heap_ptr);
-        if (sWxM != 0) { /* the arrays after the struct: 4-byte ones, 2-byte, then bytes */
-            u8 *p = (u8 *)(sWxM + 1);
-            sWxM->chunk = p, p += (u32)sWxRoom * COOP_WX_R;
-            sWxM->rxc = p, p += (u32)sWxRoom * COOP_WX_RR;
-            sWxM->raw = p;
-            p += src ? COOP_WX_R * (u32)sWxRawRoom : 0;
+        coop_log(155, (int)(r0 >> 10), (int)(r >> 10), (int)(need >> 10));
+        coop_log(158, (int)nA, (int)nB, (int)nU);
+        if (s_transfer_m == 0 && r >= need)
+            s_transfer_m = (CoopTransferMember *)Memory::allocate(s_transfer_size, 4, Memory::root_heap_ptr);
+        if (s_transfer_m != 0) { /* the arrays after the struct: 4-byte ones, 2-byte, then bytes */
+            u8 *p = (u8 *)(s_transfer_m + 1);
+            s_transfer_m->chunk = p, p += (u32)s_transfer_room * COOP_WX_R;
+            s_transfer_m->rxc = p, p += (u32)s_transfer_room * COOP_WX_RR;
+            s_transfer_m->raw = p;
+            p += src ? COOP_WX_R * (u32)s_transfer_raw_room : 0;
 #if COOP_FIX_WXSPLIT
-            if (sWxM2 != 0)
-                p = sWxM2;
+            if (s_transfer_m_2 != 0)
+                p = s_transfer_m_2;
 #endif
-            sWxM->idx = (dActor_c **)p, p += sWxCapA * sizeof(dActor_c *);
-            sWxM->idxU = (u32 *)p, p += sWxCapA * 4u;
-            sWxM->uid = (u32 *)p, p += sWxCapU * 4u;
-            sWxM->mapS = (u32 *)p, p += sWxCapM * 4u;
-            sWxM->mapD = (u32 *)p, p += sWxCapM * 4u;
-            sWxM->dirty = (u32 *)p, p += sWxCapC * 4u;
-            sWxM->idxD = (s16 *)p, p += sWxCapA * 2u;
-            sWxM->idxK = (u16 *)p, p += sWxCapA * 2u;
-            sWxM->fOff = (u16 *)p, p += sWxCapA * 2u;
-            sWxM->fp = (u16 *)p, p += sWxCapB * 2u;
-            sWxM->fN = p;
-            if (sWxCapC != 0)
-                MI_CpuClear8(sWxM->dirty, sWxCapC * 4u);
+            s_transfer_m->idx = (dActor_c **)p, p += s_transfer_cap_a * sizeof(dActor_c *);
+            s_transfer_m->idxU = (u32 *)p, p += s_transfer_cap_a * 4u;
+            s_transfer_m->uid = (u32 *)p, p += s_transfer_cap_u * 4u;
+            s_transfer_m->mapS = (u32 *)p, p += s_transfer_cap_m * 4u;
+            s_transfer_m->mapD = (u32 *)p, p += s_transfer_cap_m * 4u;
+            s_transfer_m->dirty = (u32 *)p, p += s_transfer_cap_c * 4u;
+            s_transfer_m->idxD = (s16 *)p, p += s_transfer_cap_a * 2u;
+            s_transfer_m->idxK = (u16 *)p, p += s_transfer_cap_a * 2u;
+            s_transfer_m->fOff = (u16 *)p, p += s_transfer_cap_a * 2u;
+            s_transfer_m->fp = (u16 *)p, p += s_transfer_cap_b * 2u;
+            s_transfer_m->fN = p;
+            if (s_transfer_cap_c != 0)
+                MI_CpuClear8(s_transfer_m->dirty, s_transfer_cap_c * 4u);
         }
     }
-    if (sWxM == 0)
+    if (s_transfer_m == 0)
         return 0;
-    sWx.nIdx = sWx.nUid = 0;
+    s_transfer.nIdx = s_transfer.nUid = 0;
     for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x)) {
         u32 u = x->unique_id;
-        if (sWx.nUid < sWxCapU && u != 0) {
-            for (i = sWx.nUid; i > 0 && sWxM->uid[i - 1] > u; i--)
-                sWxM->uid[i] = sWxM->uid[i - 1];
-            sWxM->uid[i] = u;
-            sWx.nUid++;
+        if (s_transfer.nUid < s_transfer_cap_u && u != 0) {
+            for (i = s_transfer.nUid; i > 0 && s_transfer_m->uid[i - 1] > u; i--)
+                s_transfer_m->uid[i] = s_transfer_m->uid[i - 1];
+            s_transfer_m->uid[i] = u;
+            s_transfer.nUid++;
         } else if (u != 0) {
-            sWx.full |= 2; /* (its number would travel as a plain value: log 146) */
+            s_transfer.full |= 2; /* (its number would travel as a plain value: log 146) */
         }
-        if (!Coop_WxLevelObj(x) || Coop_WxSize(x) == 0)
+        if (!coop_transfer_level_object(x) || coop_transfer_size(x) == 0)
             continue;
-        if (sWx.nIdx >= sWxCapA) {
-            sWx.full |= 1; /* left out of the transfer */
+        if (s_transfer.nIdx >= s_transfer_cap_a) {
+            s_transfer.full |= 1; /* left out of the transfer */
             continue;
         }
         {
-            s16 d = Coop_WxDid(x);
-            for (i = sWx.nIdx; i > 0 && sWxM->idxD[i - 1] > d; i--) {
-                sWxM->idx[i] = sWxM->idx[i - 1];
-                sWxM->idxD[i] = sWxM->idxD[i - 1];
+            s16 d = coop_transfer_did(x);
+            for (i = s_transfer.nIdx; i > 0 && s_transfer_m->idxD[i - 1] > d; i--) {
+                s_transfer_m->idx[i] = s_transfer_m->idx[i - 1];
+                s_transfer_m->idxD[i] = s_transfer_m->idxD[i - 1];
             }
-            sWxM->idx[i] = x;
-            sWxM->idxD[i] = d;
+            s_transfer_m->idx[i] = x;
+            s_transfer_m->idxD[i] = d;
         }
-        sWx.nIdx++;
+        s_transfer.nIdx++;
     }
-    for (i = 0; i < sWx.nIdx; i++) {
+    for (i = 0; i < s_transfer.nIdx; i++) {
         /* its kind, and its rank among those of its death id and kind
            (unique_id order) in bits 12-15: a death id is shared by what an
            object makes at its creation (an UPDOWN_LIFT's watcher and its two
            lifts, BoB: the first of them was paired with the first over
            there, the lifts never copied, apart for 270 frames) */
         int j, r = 0;
-        for (j = i - 1; j >= 0 && sWxM->idxD[j] == sWxM->idxD[i]; j--)
-            r += sWxM->idx[j]->actor_id_value == sWxM->idx[i]->actor_id_value && sWxM->idx[j]->unique_id < sWxM->idx[i]->unique_id;
-        for (j = i + 1; j < sWx.nIdx && sWxM->idxD[j] == sWxM->idxD[i]; j++)
-            r += sWxM->idx[j]->actor_id_value == sWxM->idx[i]->actor_id_value && sWxM->idx[j]->unique_id < sWxM->idx[i]->unique_id;
-        sWxM->idxU[i] = sWxM->idx[i]->unique_id;
-        sWxM->idxK[i] = (u16)(sWxM->idx[i]->actor_id_value | (r > 15 ? 15 : r) << 12);
-        sWxM->fN[i] = 0;
+        for (j = i - 1; j >= 0 && s_transfer_m->idxD[j] == s_transfer_m->idxD[i]; j--)
+            r += s_transfer_m->idx[j]->actor_id_value == s_transfer_m->idx[i]->actor_id_value && s_transfer_m->idx[j]->unique_id < s_transfer_m->idx[i]->unique_id;
+        for (j = i + 1; j < s_transfer.nIdx && s_transfer_m->idxD[j] == s_transfer_m->idxD[i]; j++)
+            r += s_transfer_m->idx[j]->actor_id_value == s_transfer_m->idx[i]->actor_id_value && s_transfer_m->idx[j]->unique_id < s_transfer_m->idx[i]->unique_id;
+        s_transfer_m->idxU[i] = s_transfer_m->idx[i]->unique_id;
+        s_transfer_m->idxK[i] = (u16)(s_transfer_m->idx[i]->actor_id_value | (r > 15 ? 15 : r) << 12);
+        s_transfer_m->fN[i] = 0;
     }
-    Coop_WxUidBmMake();
+    coop_transfer_uid_bm_make();
     return 1;
 }
 /* the level object with this death id and kind: its place in idx[] (-1:
    none; a binary search, on the ids kept at the indexing: the actor may be
    gone since) */
-static int Coop_WxFindI(s16 id, u16 kind) {
-    int lo = 0, hi = sWx.nIdx - 1, m;
+static int coop_transfer_find_i(s16 id, u16 kind) {
+    int lo = 0, hi = s_transfer.nIdx - 1, m;
     while (lo <= hi) {
         m = (lo + hi) >> 1;
-        if (sWxM->idxD[m] == id) {
-            while (m > 0 && sWxM->idxD[m - 1] == id)
+        if (s_transfer_m->idxD[m] == id) {
+            while (m > 0 && s_transfer_m->idxD[m - 1] == id)
                 m--; /* (a shared id: the one of this kind) */
-            for (; m < sWx.nIdx && sWxM->idxD[m] == id; m++)
-                if (sWxM->idxK[m] == kind)
+            for (; m < s_transfer.nIdx && s_transfer_m->idxD[m] == id; m++)
+                if (s_transfer_m->idxK[m] == kind)
                     return m;
             return -1;
         }
-        if (sWxM->idxD[m] < id)
+        if (s_transfer_m->idxD[m] < id)
             lo = m + 1;
         else
             hi = m - 1;
@@ -609,80 +609,80 @@ static int Coop_WxFindI(s16 id, u16 kind) {
     return -1;
 }
 /* idx[i] is still the actor it was (the two play on while the world goes) */
-static int Coop_WxAlive(int i) {
-    dActor_c *a = sWxM->idx[i];
-    return Coop_WxSize(a) != 0 && a->unique_id == sWxM->idxU[i] && !a->should_be_killed;
+static int coop_transfer_alive(int i) {
+    dActor_c *a = s_transfer_m->idx[i];
+    return coop_transfer_size(a) != 0 && a->unique_id == s_transfer_m->idxU[i] && !a->should_be_killed;
 }
-/* Coop_WxAlive and still in the actor list, for a write or a kill: a dead
+/* coop_transfer_alive and still in the actor list, for a write or a kill: a dead
    one's heap block, merged into the free one before it, keeps its 'UD' and
    its number (L13 4P: a fallen rock indexed at the repair's start, written
    on three consoles of four, the star rock on the fourth: COOP 20). One
-   search per actor and chunk (sWxLvI: the last one found, per TakeData). */
-static int sWxLvI = -1;
-static int Coop_WxIdxLive(int i) {
-    if (!Coop_WxAlive(i))
+   search per actor and chunk (s_transfer_level_i: the last one found, per TakeData). */
+static int s_transfer_level_i = -1;
+static int coop_transfer_index_live(int i) {
+    if (!coop_transfer_alive(i))
         return 0;
-    if (i == sWxLvI)
+    if (i == s_transfer_level_i)
         return 1;
-    if (dActor_c::find_with_id(sWxM->idxU[i]) != sWxM->idx[i])
+    if (dActor_c::find_with_id(s_transfer_m->idxU[i]) != s_transfer_m->idx[i])
         return 0;
-    sWxLvI = i;
+    s_transfer_level_i = i;
     return 1;
 }
 #define COOP_WX_MK 8
-static dActor_c *sWxMkA[COOP_WX_MK]; /* the ones made here this transfer (not indexed: their blocks follow) */
-static u32 sWxMkU[COOP_WX_MK];
-static s16 sWxMkId[COOP_WX_MK];
-static u16 sWxMkK[COOP_WX_MK];
-static u8 sWxMkN;
-static dActor_c *sWxLtA; /* the late rock being packed (Coop_WxFillLate) (0: the next to find) */
-static u32 sWxLtU, sWxLtLast; /* its unique_id; the last one packed */
-static s16 sWxLtB;            /* its next block (-1: its make) */
-static u8 sWxLtDone;
-static void Coop_WxReset(void) {
-    sNsMrgAll = 1;
-    Coop_WxFree();
-    MI_CpuClear8(&sWx, sizeof(sWx));
-    sWxMkN = 0;
-    sWxLtA = 0;
-    sWxLtLast = 0;
-    sWxLtDone = 0;
-    sWx.on = 1;
-    sWx.age = sLvAge;
-    sWx.sentAt[0] = 65535;
-    sWx.pcmdLast = COOP_LS_MEET - 1;
-    sWxBulk = 0;
+static dActor_c *s_transfer_mk_a[COOP_WX_MK]; /* the ones made here this transfer (not indexed: their blocks follow) */
+static u32 s_transfer_mk_u[COOP_WX_MK];
+static s16 s_transfer_mk_id[COOP_WX_MK];
+static u16 s_transfer_mk_k[COOP_WX_MK];
+static u8 s_transfer_mk_n;
+static dActor_c *s_transfer_late_a; /* the late rock being packed (coop_transfer_fill_late) (0: the next to find) */
+static u32 s_transfer_late_u, s_transfer_late_last; /* its unique_id; the last one packed */
+static s16 s_transfer_late_b;            /* its next block (-1: its make) */
+static u8 s_transfer_late_done;
+static void coop_transfer_reset(void) {
+    s_sync_merge_all = 1;
+    coop_transfer_free();
+    MI_CpuClear8(&s_transfer, sizeof(s_transfer));
+    s_transfer_mk_n = 0;
+    s_transfer_late_a = 0;
+    s_transfer_late_last = 0;
+    s_transfer_late_done = 0;
+    s_transfer.on = 1;
+    s_transfer.age = s_level_age;
+    s_transfer.sentAt[0] = 65535;
+    s_transfer.pcmdLast = COOP_LS_MEET - 1;
+    s_transfer_bulk = 0;
     {
         OSIntrMode e = OS_DisableInterrupts();
-        sWxQr = sWxQw; /* nothing of an old session read as this one's */
+        s_transfer_qr = s_transfer_qw; /* nothing of an old session read as this one's */
         OS_RestoreInterrupts(e);
     }
-    sWxBk = -1;
-    if (sWxHeapLo == 0)
-        sWxHeapLo = OS_GetInitArenaLo(0);
-    sWxRoom = sFour ? COOP_WX4_DATA : COOP_WX_DATA; sWxWin = sFour ? COOP_WX_WMAX : 16;
-    sWxRawRoom = sWxRoom + (COOP_WX_RAW - COOP_WX_DATA);
-    if (sFour) { /* the host's plan says who has the world */
+    s_transfer_bk = -1;
+    if (s_transfer_heap_lo == 0)
+        s_transfer_heap_lo = OS_GetInitArenaLo(0);
+    s_transfer_room = s_four ? COOP_WX4_DATA : COOP_WX_DATA; s_transfer_window = s_four ? COOP_WX_WMAX : 16;
+    s_transfer_raw_room = s_transfer_room + (COOP_WX_RAW - COOP_WX_DATA);
+    if (s_four) { /* the host's plan says who has the world */
         static const u8 kRole[4] = {3, 1, 2, 4};
-        const CoopPlan *pl = Coop_Plan4();
+        const CoopPlan *pl = coop_plan_4();
         int k;
-        sWx.role = kRole[sNsRole & 3];
-        sWx.sAid = sWx.nAid = 255;
+        s_transfer.role = kRole[s_sync_role & 3];
+        s_transfer.s_aid = s_transfer.nAid = 255;
         for (k = 0; k < COOP_MAX_PLAYERS; k++) {
             u8 v = pl->pl[k];
-            if ((v >> 3) != sNsGen)
+            if ((v >> 3) != s_sync_generate)
                 continue;
             if ((v & 7) == 1)
-                sWx.sAid = (u8)k;
+                s_transfer.s_aid = (u8)k;
             else if ((v & 7) == 2)
-                sWx.nAid = (u8)k;
+                s_transfer.nAid = (u8)k;
         }
-        for (k = 0; k < sNs.nm; k++) /* (the source's stream and the newcomer's: every other member takes them) */
-            sWx.rcv |= (u8)(1u << sNs.m[k].aid);
-        Coop_Log(93, sWx.role, sWx.sAid, sWx.nAid * 100 + sWx.rcv);
-        if (sWx.role == 3 || sWx.sAid == 255 || sWx.nAid == 255) {
-            sWx.role = 3; /* the same fresh level: nothing to send */
-            sWx.done = 1;
+        for (k = 0; k < s_sync.nm; k++) /* (the source's stream and the newcomer's: every other member takes them) */
+            s_transfer.rcv |= (u8)(1u << s_sync.m[k].aid);
+        coop_log(93, s_transfer.role, s_transfer.s_aid, s_transfer.nAid * 100 + s_transfer.rcv);
+        if (s_transfer.role == 3 || s_transfer.s_aid == 255 || s_transfer.nAid == 255) {
+            s_transfer.role = 3; /* the same fresh level: nothing to send */
+            s_transfer.done = 1;
         }
     }
 }
@@ -690,56 +690,56 @@ static void Coop_WxReset(void) {
    then fingerprint them by death id, COOP_WX_K ids a frame (each object at
    the frame its id says, the same frame on both: two objects with the same
    fingerprint then are the same, and stay so). */
-static void Coop_WxFpStep(s32 F) {
+static void coop_transfer_fingerprint_step(s32 F) {
     s32 lo, hi;
 #if COOP_PERF
     u32 t0 = OS_GetTickLo(), t1;
 #endif
-    if (!sWx.on || sWx.done || sWx.role == 3 || F < sWxMF || sWx.tab == 2)
+    if (!s_transfer.on || s_transfer.done || s_transfer.role == 3 || F < s_transfer_mf || s_transfer.tab == 2)
         return;
-    if (sWx.tab == 0) {
-        int ok = Coop_WxIndex();
+    if (s_transfer.tab == 0) {
+        int ok = coop_transfer_index();
 #if COOP_PERF
         t1 = OS_GetTickLo();
-        sPfIx += (u16)(t1 - t0);
+        s_perf_index += (u16)(t1 - t0);
         t0 = t1;
 #endif
         if (!ok) {
-            sWx.done = sWx.fail = 2; /* no room for the tables: as before the transfer, each alone */
-            Coop_Log(95, 0, (int)sWxSz, sWx.role * 10 + 2);
+            s_transfer.done = s_transfer.fail = 2; /* no room for the tables: as before the transfer, each alone */
+            coop_log(95, 0, (int)s_transfer_size, s_transfer.role * 10 + 2);
             return;
         }
-        sWx.tab = 1;
-        if (sWx.role == 4) { /* (it has the world: no fingerprints, the index for the chunks) */
-            sWx.tab = 2;
+        s_transfer.tab = 1;
+        if (s_transfer.role == 4) { /* (it has the world: no fingerprints, the index for the chunks) */
+            s_transfer.tab = 2;
             return;
         }
     }
-    lo = (F - sWxMF) * COOP_WX_K;
+    lo = (F - s_transfer_mf) * COOP_WX_K;
     hi = lo + COOP_WX_K;
-    for (; sWx.fpCur < sWx.nIdx && sWxM->idxD[sWx.fpCur] < hi; sWx.fpCur++) {
-        int i = sWx.fpCur, b, n;
-        dActor_c *a = sWxM->idx[i];
+    for (; s_transfer.fpCur < s_transfer.nIdx && s_transfer_m->idxD[s_transfer.fpCur] < hi; s_transfer.fpCur++) {
+        int i = s_transfer.fpCur, b, n;
+        dActor_c *a = s_transfer_m->idx[i];
         u32 size;
-        if (!Coop_WxAlive(i))
+        if (!coop_transfer_alive(i))
             continue; /* (an id whose frame went by before the tables, a role known late: taken
                          now, not left out; a fingerprint of another frame than the other's) */
-        size = Coop_WxSize(a);
-        n = Coop_WxNBlk(size);
-        if (n > 255 || sWx.nFp + n > sWxCapB) {
-            sWx.full |= 4; /* not compared: never sent */
+        size = coop_transfer_size(a);
+        n = coop_transfer_n_block(size);
+        if (n > 255 || s_transfer.nFp + n > s_transfer_cap_b) {
+            s_transfer.full |= 4; /* not compared: never sent */
             continue;
         }
-        sWxM->fOff[i] = sWx.nFp;
+        s_transfer_m->fOff[i] = s_transfer.nFp;
         for (b = 0; b < n; b++)
-            sWxM->fp[sWx.nFp + b] = Coop_WxBlkHash(a, size, b);
-        sWx.nFp = (u16)(sWx.nFp + n);
-        sWxM->fN[i] = (u8)n;
+            s_transfer_m->fp[s_transfer.nFp + b] = coop_transfer_block_hash(a, size, b);
+        s_transfer.nFp = (u16)(s_transfer.nFp + n);
+        s_transfer_m->fN[i] = (u8)n;
     }
-    if (sWx.fpCur >= sWx.nIdx)
-        sWx.tab = 2;
+    if (s_transfer.fpCur >= s_transfer.nIdx)
+        s_transfer.tab = 2;
 #if COOP_PERF
-    sPfFp += (u16)(OS_GetTickLo() - t0);
+    s_perf_fingerprint += (u16)(OS_GetTickLo() - t0);
 #endif
 }
 /* the newcomer's stream: its objects' fingerprints, records c.. (those taken) */
@@ -751,13 +751,13 @@ static void Coop_WxFpStep(s32 F) {
 #define COOP_FNV_BASIS 0x811c9dc5u
 #define COOP_FNV_PRIME 0x01000193u
 #if COOP_LOG
-#define COOP_WX_MANH_ON (COOP_OPT_WX_MANH ^ (int)((gCoopPerfAB >> 25) & 1)) /* (lab cmd 5 bit 0x2000000 flips it, every console at once, out of a transfer) */
+#define COOP_WX_MANH_ON (COOP_OPT_WX_MANH ^ (int)((g_coop_perf_ab >> 25) & 1)) /* (lab cmd 5 bit 0x2000000 flips it, every console at once, out of a transfer) */
 #else
 #define COOP_WX_MANH_ON COOP_OPT_WX_MANH
 #endif
 /* an object's n block fingerprints as one hash (FNV-1a over their bytes):
    the manifest's record and the source's compare (COOP_OPT_WX_MANH) */
-static u32 Coop_WxManHash(const u16 *fp, int n) {
+static u32 coop_transfer_man_hash(const u16 *fp, int n) {
     u32 h = COOP_FNV_BASIS;
     int b;
     for (b = 0; b < n; b++) {
@@ -768,43 +768,43 @@ static u32 Coop_WxManHash(const u16 *fp, int n) {
 }
 #define COOP_WX_MANREC_FP(n) (COOP_WX_MAN_HEAD + COOP_WX_MAN_FP * (n))
 #define COOP_WX_MANREC(n) (COOP_WX_MANH_ON ? COOP_WX_MAN_HEAD + COOP_WX_MAN_HASH : COOP_WX_MANREC_FP(n))
-static int Coop_WxFillMan(u16 c, u8 *out, u16 *end) {
+static int coop_transfer_fill_man(u16 c, u8 *out, u16 *end) {
     int len = 0;
-    for (; c < sWx.fpCur; c++) {
-        int n = sWxM->fN[c], b;
-        u32 u = sWxM->idxU[c];
+    for (; c < s_transfer.fpCur; c++) {
+        int n = s_transfer_m->fN[c], b;
+        u32 u = s_transfer_m->idxU[c];
         if (n == 0)
             continue;
-        if (COOP_WX_MANH_ON && COOP_WX_MANREC_FP(n) > sWxRoom) { /* (as one fingerprint a block: an object
+        if (COOP_WX_MANH_ON && COOP_WX_MANREC_FP(n) > s_transfer_room) { /* (as one fingerprint a block: an object
                                       whose record would not fit a chunk alone is not compared, never sent) */
-            sWx.full |= 4;
+            s_transfer.full |= 4;
             continue;
         }
-        if (len + COOP_WX_MANREC(n) > sWxRoom) {
+        if (len + COOP_WX_MANREC(n) > s_transfer_room) {
             if (len == 0) { /* (one alone past a chunk: 4-player mode, a big actor, not compared) */
-                sWx.full |= 4;
+                s_transfer.full |= 4;
                 continue;
             }
             break;
         }
-        out[len++] = (u8)sWxM->idxD[c];
-        out[len++] = (u8)(sWxM->idxD[c] >> 8);
-        out[len++] = (u8)sWxM->idxK[c];
-        out[len++] = (u8)(sWxM->idxK[c] >> 8);
+        out[len++] = (u8)s_transfer_m->idxD[c];
+        out[len++] = (u8)(s_transfer_m->idxD[c] >> 8);
+        out[len++] = (u8)s_transfer_m->idxK[c];
+        out[len++] = (u8)(s_transfer_m->idxK[c] >> 8);
         out[len++] = (u8)n;
         out[len++] = (u8)u;
         out[len++] = (u8)(u >> 8);
         out[len++] = (u8)(u >> 16);
         out[len++] = (u8)(u >> 24);
         if (COOP_WX_MANH_ON) {
-            u32 h = Coop_WxManHash(&sWxM->fp[sWxM->fOff[c]], n);
+            u32 h = coop_transfer_man_hash(&s_transfer_m->fp[s_transfer_m->fOff[c]], n);
             out[len++] = (u8)h;
             out[len++] = (u8)(h >> 8);
             out[len++] = (u8)(h >> 16);
             out[len++] = (u8)(h >> 24);
         } else {
             for (b = 0; b < n; b++) {
-                u16 h = sWxM->fp[sWxM->fOff[c] + b];
+                u16 h = s_transfer_m->fp[s_transfer_m->fOff[c] + b];
                 out[len++] = (u8)h;
                 out[len++] = (u8)(h >> 8);
             }
@@ -814,106 +814,106 @@ static int Coop_WxFillMan(u16 c, u8 *out, u16 *end) {
     return len;
 }
 /* first one: block b of idx[i] goes */
-/* The stream, once all the newcomer's fingerprints are in (Coop_WxGen waits
+/* The stream, once all the newcomer's fingerprints are in (coop_transfer_generate waits
    for that): items 0..nKill-1 the kill records, then nMake make records,
    then fingerprinted block g at item nKill + nMake + g if its dirty bit is set (in the indexes' order: fOff
    grows with i). Nothing can overflow (the old ring dropped blocks). */
-static void Coop_WxPush(int i, int b) {
+static void coop_transfer_push(int i, int b) {
     u32 g;
     if (b == 255)
         return; /* (a kill: item i of killId[], counted by the caller) */
-    g = (u32)sWxM->fOff[i] + (u32)b;
-    if (g >= sWx.nFp || g >= (u32)sWxCapC * 32u) {
-        sWx.nLost++;
+    g = (u32)s_transfer_m->fOff[i] + (u32)b;
+    if (g >= s_transfer.nFp || g >= (u32)s_transfer_cap_c * 32u) {
+        s_transfer.nLost++;
         return;
     }
-    if (!((sWxM->dirty[g >> 5] >> (g & 31)) & 1)) {
-        sWxM->dirty[g >> 5] |= 1u << (g & 31);
-        sWx.chgPk++; /* (blocks to send, log 176) */
+    if (!((s_transfer_m->dirty[g >> 5] >> (g & 31)) & 1)) {
+        s_transfer_m->dirty[g >> 5] |= 1u << (g & 31);
+        s_transfer.chgPk++; /* (blocks to send, log 176) */
     }
 }
 /* a record: death id, kind, block, which words, then each word in 1..4
    bytes (its sign-extended low bytes), 2 bits of length each */
 /* An animation goes as its file: an animated model's BCA pointer (+0x60, a
    dExtAnm2Model_c's second one +0x64 too) is a heap address on each console,
-   sent as COOP_WX_FTOK | its FAT id (Coop_FileId) and taken back as this
-   console's copy of the file (Coop_FilePtr): else two consoles playing
+   sent as COOP_WX_FTOK | its FAT id (coop_file_id) and taken back as this
+   console's copy of the file (coop_file_ptr): else two consoles playing
    different animations of an object (Bowser's) stayed apart for good. */
 #include "engine/animation/bone_anim_file.h"
 #include "engine/file/shared_file_ref.h"
 #include "nitro/os/os_cache_ops.h"
 #include "engine/model/model_simple.h"
-int Coop_Models(dActor_c *a, dExtSimpleModel_c **out); /* mods/wbt_context.cpp */
-int Coop_FileId(const void *ptr);
-void *Coop_FilePtr(int id);
+int coop_models(dActor_c *a, dExtSimpleModel_c **out); /* mods/wbt_context.cpp */
+int coop_file_id(const void *ptr);
+void *coop_file_ptr(int id);
 /* The loaded files' table (CoopSync, 128) is full in a big level (Bowser's
    arena: 120 held): every file a load takes is noted here too, 384 of them
-   (Coop_LoadFile sent to Coop_LoadFileX once, Coop_CapHookIn). */
+   (coop_load_file sent to coop_load_file_x once, coop_cap_hook_in). */
 #define COOP_FILES_N 384
-static SharedFileRef *sFiles[COOP_FILES_N];
-static u32 sLfTramp[4];
-extern "C" void *Coop_LoadFile(SharedFileRef *f);
-extern "C" void *Coop_LoadFileX(SharedFileRef *f) {
-    void *p = ((void *(*)(SharedFileRef *))(void *)sLfTramp)(f);
+static SharedFileRef *s_files[COOP_FILES_N];
+static u32 s_load_file_trampoline[4];
+extern "C" void *coop_load_file(SharedFileRef *f);
+extern "C" void *coop_load_file_x(SharedFileRef *f) {
+    void *p = ((void *(*)(SharedFileRef *))(void *)s_load_file_trampoline)(f);
     int i, j = -1;
     if (p == 0)
         return p; /* (any time, any overlay's: Bowser's handles sit where the lobby's (ov075) were, and a
-                     level's load before Coop_IsActive; an entry is checked when read, Coop_WxFileOk) */
+                     level's load before coop_is_active; an entry is checked when read, coop_transfer_file_ok) */
     for (i = 0; i < COOP_FILES_N; i++) {
-        SharedFileRef *e = sFiles[i];
+        SharedFileRef *e = s_files[i];
         if (e == f)
             return p;
         if (j < 0 && (e == 0 || e->num_refs == 0 || e->file_ptr == 0))
             j = i;
     }
     if (j >= 0)
-        sFiles[j] = f;
+        s_files[j] = f;
     return p;
 }
-static void Coop_LoadFileHook(void) {
-    volatile u32 *f = (volatile u32 *)(void *)&Coop_LoadFile;
-    if (sLfTramp[0] != 0)
+static void coop_load_file_hook(void) {
+    volatile u32 *f = (volatile u32 *)(void *)&coop_load_file;
+    if (s_load_file_trampoline[0] != 0)
         return;
 #if COOP_PERF
     if (f[0] != 0xe51ff004u)
         return; /* (the profile's hook first, ours chained after it: coop_prof.cpp) */
 #endif
-    sLfTramp[0] = f[0];
-    sLfTramp[1] = f[1];
-    sLfTramp[2] = 0xe51ff004u; /* (an ldr pc, [pc, #-4] pair moved runs the same) */
-    sLfTramp[3] = (u32)f + 8;
-    DC_FlushRange(sLfTramp, 16);
-    IC_InvalidateRange(sLfTramp, 16);
-    f[1] = (u32)(void *)&Coop_LoadFileX;
+    s_load_file_trampoline[0] = f[0];
+    s_load_file_trampoline[1] = f[1];
+    s_load_file_trampoline[2] = 0xe51ff004u; /* (an ldr pc, [pc, #-4] pair moved runs the same) */
+    s_load_file_trampoline[3] = (u32)f + 8;
+    DC_FlushRange(s_load_file_trampoline, 16);
+    IC_InvalidateRange(s_load_file_trampoline, 16);
+    f[1] = (u32)(void *)&coop_load_file_x;
     f[0] = 0xe51ff004u;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
 /* an entry still a loaded file (its handle's overlay may be gone: its words anything) */
-static int Coop_WxFileOk(const SharedFileRef *e) {
+static int coop_transfer_file_ok(const SharedFileRef *e) {
     const u8 *q;
-    if (e == 0 || e->num_refs == 0 || (u32)e->file_ptr < sWxHeapLo || (u32)e->file_ptr >= HW_MAIN_MEM_END || ((u32)e->file_ptr & 3))
+    if (e == 0 || e->num_refs == 0 || (u32)e->file_ptr < s_transfer_heap_lo || (u32)e->file_ptr >= HW_MAIN_MEM_END || ((u32)e->file_ptr & 3))
         return 0;
     q = (const u8 *)e->file_ptr;
     return *(const u16 *)(q - 16) == 21828; /* ('UD': a used expanded-heap block) */
 }
-static int Coop_WxFileId(const void *ptr) {
-    int i = Coop_FileId(ptr);
+static int coop_transfer_file_id(const void *ptr) {
+    int i = coop_file_id(ptr);
     if (i != 0 || ptr == 0)
         return i;
     for (i = 0; i < COOP_FILES_N; i++) {
-        SharedFileRef *e = sFiles[i];
-        if (e != 0 && e->file_ptr == ptr && Coop_WxFileOk(e))
+        SharedFileRef *e = s_files[i];
+        if (e != 0 && e->file_ptr == ptr && coop_transfer_file_ok(e))
             return e->fileID;
     }
     return 0;
 }
-static void *Coop_WxFilePtr(int id) {
-    void *p = Coop_FilePtr(id);
+static void *coop_transfer_file_ptr(int id) {
+    void *p = coop_file_ptr(id);
     int i;
     for (i = 0; p == 0 && i < COOP_FILES_N; i++) {
-        SharedFileRef *e = sFiles[i];
-        if (e != 0 && e->fileID == id && Coop_WxFileOk(e))
+        SharedFileRef *e = s_files[i];
+        if (e != 0 && e->fileID == id && coop_transfer_file_ok(e))
             p = e->file_ptr;
     }
     return p;
@@ -928,30 +928,30 @@ extern "C" char _ZTV15dExtAnm2Model_c[];
    than everyone else's till its next choose_target (L8 2P, COOP 20 after a
    rejoin). */
 #define COOP_WX_PTOK 0xf6000000u
-static int Coop_WxPlyAid(u32 v) {
+static int coop_transfer_player_aid(u32 v) {
     int i;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
-        daPly_c *q = g_players[sNs.scan[i]];
-        if (q != 0 && (u32)q == v && Coop_SesPly(sNs.scan[i]) != 0)
+        daPly_c *q = g_players[s_sync.scan[i]];
+        if (q != 0 && (u32)q == v && coop_session_player(s_sync.scan[i]) != 0)
             return i;
     }
     return -1;
 }
 /* its animated models (offsets) a block from o touches the playback of; two: bit k, a second file */
-static dActor_c *sAmA; /* (Coop_WxTakeData: the last actor's models, found once for its blocks) */
-static dExtSimpleModel_c *sAmMs[2];
-static int sAmN;
-static int Coop_WxAnimMods(dActor_c *a, u32 o, u32 *mo, u8 *two) {
+static dActor_c *s_animated_models_a; /* (coop_transfer_take_data: the last actor's models, found once for its blocks) */
+static dExtSimpleModel_c *s_animated_models_ms[2];
+static int s_animated_models_n;
+static int coop_transfer_anim_mods(dActor_c *a, u32 o, u32 *mo, u8 *two) {
     dExtSimpleModel_c *ms[2];
     int j, nm = 0, n = 0;
     if (o + COOP_WX_BLK > 212 + 84) {
-        if (a != sAmA) {
-            sAmN = Coop_Models(a, sAmMs);
-            sAmA = a;
+        if (a != s_animated_models_a) {
+            s_animated_models_n = coop_models(a, s_animated_models_ms);
+            s_animated_models_a = a;
         }
-        n = sAmN;
-        ms[0] = sAmMs[0];
-        ms[1] = sAmMs[1];
+        n = s_animated_models_n;
+        ms[0] = s_animated_models_ms[0];
+        ms[1] = s_animated_models_ms[1];
     }
     *two = 0;
     for (j = 0; j < n; j++)
@@ -962,22 +962,22 @@ static int Coop_WxAnimMods(dActor_c *a, u32 o, u32 *mo, u8 *two) {
         }
     return nm;
 }
-static int Coop_WxIsFile(const u32 *mo, int nm, u8 two, u32 off) {
+static int coop_transfer_is_file(const u32 *mo, int nm, u8 two, u32 off) {
     int k;
     for (k = 0; k < nm; k++)
         if (off == mo[k] + 96 || (((two >> k) & 1) && off == mo[k] + 100))
             return 1;
     return 0;
 }
-/* A late rock's records (Coop_WxFillLate) go by its rank when packed, past
+/* A late rock's records (coop_transfer_fill_late) go by its rank when packed, past
    COOP_WX_SPID + COOP_WX_LATE: an index's id is a rank at the index's frame,
    and the rock that had it then may be gone (fallen) or another one. */
 #define COOP_WX_LATE 32
-static u8 sWxPkLate;
-static int Coop_WxIsLate(s16 id, u16 aid) {
+static u8 s_transfer_packet_late;
+static int coop_transfer_is_late(s16 id, u16 aid) {
     return (aid & 0xfff) == 221 && id >= COOP_WX_SPID + COOP_WX_LATE && id < COOP_WX_SPID + 64;
 }
-static int Coop_WxPack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, const u32 *w, int n, int room) {
+static int coop_transfer_pack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, const u32 *w, int n, int room) {
     u8 tag[4] = {0, 0, 0, 0}, body[64];
     int bl = 0, i, len = 0, need;
     for (i = 0; i < n; i++) {
@@ -991,8 +991,8 @@ static int Coop_WxPack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, 
     if (need > room)
         return -1;
     {
-        s16 d = Coop_WxDid(a);
-        if (sWxPkLate && d >= COOP_WX_SPID && d < COOP_WX_SPID + COOP_WX_LATE)
+        s16 d = coop_transfer_did(a);
+        if (s_transfer_packet_late && d >= COOP_WX_SPID && d < COOP_WX_SPID + COOP_WX_LATE)
             d += COOP_WX_LATE; /* (a late rock: its rank now, never an index's) */
         out[len++] = (u8)d;
         out[len++] = (u8)(d >> 8);
@@ -1002,9 +1002,9 @@ static int Coop_WxPack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, 
     out[len++] = (u8)blk;
     out[len++] = (u8)mask;
     out[len++] = (u8)(mask >> 8);
-    Coop_Cpy(tag, out + len, (u32)((n + 3) >> 2));
+    coop_copy(tag, out + len, (u32)((n + 3) >> 2));
     len += (n + 3) >> 2;
-    Coop_Cpy(body, out + len, (u32)bl);
+    coop_copy(body, out + len, (u32)bl);
     return len + bl;
 }
 /* the first one's stream: the blocks the newcomer's differ in, records c..;
@@ -1014,41 +1014,41 @@ static int Coop_WxPack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, 
    made none then. At the stream's end (before the spawned actors' section)
    each goes whole: a make (no-op where it is) and all its blocks, applied on
    every console at one frame (one found by its kind and rank where it is not
-   indexed: Coop_WxObj). L13 4P: a rock rolling on three consoles of four,
+   indexed: coop_transfer_object). L13 4P: a rock rolling on three consoles of four,
    COOP 20 at the next fingerprint. */
-static dActor_c *Coop_WxObj(s16 id, u16 kind) {
+static dActor_c *coop_transfer_object(s16 id, u16 kind) {
     dActor_c *x;
     int n = 0;
     for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-        if (x->actor_id_value == (kind & 0xfff) && !x->should_be_killed && Coop_WxDid(x) == id && n++ == (kind >> 12))
+        if (x->actor_id_value == (kind & 0xfff) && !x->should_be_killed && coop_transfer_did(x) == id && n++ == (kind >> 12))
             return x;
     return 0;
 }
-static int Coop_WxLateRock(const dActor_c *a) {
+static int coop_transfer_late_rock(const dActor_c *a) {
     s16 id;
     int i;
-    if (a->actor_id_value != PROFILE_GORO_ROCK || !Coop_WxSpKind(a))
+    if (a->actor_id_value != PROFILE_GORO_ROCK || !coop_transfer_spawn_kind(a))
         return 0;
-    id = Coop_WxDid(a);
-    i = Coop_WxFindI(id, 221);
-    return !(i >= 0 && sWxM->idx[i] == a && Coop_WxAlive(i));
+    id = coop_transfer_did(a);
+    i = coop_transfer_find_i(id, 221);
+    return !(i >= 0 && s_transfer_m->idx[i] == a && coop_transfer_alive(i));
 }
 /* a block's words as FillData packs them: w the newcomer's, wr ours */
-static int Coop_WxBlkWords(dActor_c *a, u32 size, u32 o, u32 *w, u32 *wr, u16 *maskOut) {
+static int coop_transfer_block_words(dActor_c *a, u32 size, u32 o, u32 *w, u32 *wr, u16 *maskOut) {
     u32 fmo[2], off;
     u8 ftwo;
     u16 mask = 0;
-    int fnm = Coop_WxAnimMods(a, o, fmo, &ftwo), i, n = 0, pa;
+    int fnm = coop_transfer_anim_mods(a, o, fmo, &ftwo), i, n = 0, pa;
     for (i = 0; i < 16; i++) {
         u32 v;
         int k;
         off = o + (u32)i * 4;
         if (off + 4 > size)
             break;
-        k = Coop_WxKind(a, off);
+        k = coop_transfer_kind(a, off);
         v = *(const u32 *)((const u8 *)a + off);
-        if (fnm != 0 && v != 0 && Coop_WxIsFile(fmo, fnm, ftwo, off)) {
-            int id = Coop_WxFileId((const void *)v);
+        if (fnm != 0 && v != 0 && coop_transfer_is_file(fmo, fnm, ftwo, off)) {
+            int id = coop_transfer_file_id((const void *)v);
             if (id != 0) {
                 wr[n] = COOP_WX_FTOK | (u32)id;
                 mask |= (u16)(1u << i);
@@ -1056,53 +1056,53 @@ static int Coop_WxBlkWords(dActor_c *a, u32 size, u32 o, u32 *w, u32 *wr, u16 *m
             }
             continue;
         }
-        if (k == 2 && Coop_WxLocal(v) && (pa = Coop_WxPlyAid(v)) >= 0) {
+        if (k == 2 && coop_transfer_local(v) && (pa = coop_transfer_player_aid(v)) >= 0) {
             wr[n] = COOP_WX_PTOK | (u32)pa; /* (both streams: each takes its own player back) */
             mask |= (u16)(1u << i);
             w[n++] = COOP_WX_PTOK | (u32)pa;
             continue;
         }
-        if (k == 0 || v == 0 || (k == 2 && Coop_WxLocal(v)))
+        if (k == 0 || v == 0 || (k == 2 && coop_transfer_local(v)))
             continue;
         wr[n] = v;
-        if (k == 2 && Coop_WxIsUid(v))
-            v = Coop_WxMapUid(v);
+        if (k == 2 && coop_transfer_is_uid(v))
+            v = coop_transfer_map_uid(v);
         mask |= (u16)(1u << i);
         w[n++] = v;
     }
     *maskOut = mask;
     return n;
 }
-static int Coop_WxFillLate(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
+static int coop_transfer_fill_late(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
     int len = 0, rl = 0;
     *cut = 0;
-    sAmA = 0;
-    sWxPkLate = 1;
-    while (!sWxLtDone) {
-        dActor_c *a = sWxLtA;
+    s_animated_models_a = 0;
+    s_transfer_packet_late = 1;
+    while (!s_transfer_late_done) {
+        dActor_c *a = s_transfer_late_a;
         u32 size;
         int nb;
-        if (a != 0 && (Coop_WxSize(a) == 0 || a->unique_id != sWxLtU || a->should_be_killed ||
-                       (COOP_FIX_WXDEAD && dActor_c::find_with_id(sWxLtU) != a))) {
-            sWxLtLast = sWxLtU; /* (gone meanwhile: its records so far are no-ops there) */
-            sWxLtA = a = 0;
+        if (a != 0 && (coop_transfer_size(a) == 0 || a->unique_id != s_transfer_late_u || a->should_be_killed ||
+                       (COOP_FIX_WXDEAD && dActor_c::find_with_id(s_transfer_late_u) != a))) {
+            s_transfer_late_last = s_transfer_late_u; /* (gone meanwhile: its records so far are no-ops there) */
+            s_transfer_late_a = a = 0;
         }
         if (a == 0) { /* the next late rock, by unique_id */
             dActor_c *x, *best = 0;
             for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-                if (x->unique_id > sWxLtLast && (best == 0 || x->unique_id < best->unique_id) && Coop_WxLateRock(x))
+                if (x->unique_id > s_transfer_late_last && (best == 0 || x->unique_id < best->unique_id) && coop_transfer_late_rock(x))
                     best = x;
             if (best == 0) {
-                sWxLtDone = 1;
+                s_transfer_late_done = 1;
                 break;
             }
-            sWxLtA = a = best;
-            sWxLtU = best->unique_id;
-            sWxLtB = -1;
+            s_transfer_late_a = a = best;
+            s_transfer_late_u = best->unique_id;
+            s_transfer_late_b = -1;
         }
-        size = Coop_WxSize(a);
-        nb = Coop_WxNBlk(size);
-        if (sWxLtB < 0) {
+        size = coop_transfer_size(a);
+        nb = coop_transfer_n_block(size);
+        if (s_transfer_late_b < 0) {
             u32 mw[6];
             int ml;
             mw[0] = a->create_param;
@@ -1111,65 +1111,65 @@ static int Coop_WxFillLate(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
             mw[3] = (u32)a->m_pos.z;
             mw[4] = (u32)(u16)a->m_angle.x | (u32)(u16)a->m_angle.y << 16;
             mw[5] = (u32)(u16)a->m_angle.z | (u32)(u8)a->m_area_id << 16;
-            ml = Coop_WxPack(out + len, a, 221, 254, 63, mw, 6, sWxRoom - len);
-            if (ml < 0 || rl + ml > sWxRawRoom)
+            ml = coop_transfer_pack(out + len, a, 221, 254, 63, mw, 6, s_transfer_room - len);
+            if (ml < 0 || rl + ml > s_transfer_raw_room)
                 break;
-            Coop_Cpy(out + len, raw + rl, (u32)ml);
+            coop_copy(out + len, raw + rl, (u32)ml);
             len += ml;
             rl += ml;
-            sWxLtB = 0;
-            Coop_Log(230, (int)(sWxLtU & U16_MAX), Coop_WxDid(a), nb);
+            s_transfer_late_b = 0;
+            coop_log(230, (int)(s_transfer_late_u & U16_MAX), coop_transfer_did(a), nb);
         }
-        while (sWxLtB < nb) {
+        while (s_transfer_late_b < nb) {
             u32 w[16], wr[16];
             u16 mask;
-            int n = Coop_WxBlkWords(a, size, COOP_WX_OFS + (u32)sWxLtB * COOP_WX_BLK, w, wr, &mask), l1, l2 = -1;
-            l1 = Coop_WxPack(out + len, a, 221, sWxLtB, mask, w, n, sWxRoom - len);
+            int n = coop_transfer_block_words(a, size, COOP_WX_OFS + (u32)s_transfer_late_b * COOP_WX_BLK, w, wr, &mask), l1, l2 = -1;
+            l1 = coop_transfer_pack(out + len, a, 221, s_transfer_late_b, mask, w, n, s_transfer_room - len);
             if (l1 >= 0)
-                l2 = Coop_WxPack(raw + rl, a, 221, sWxLtB, mask, wr, n, sWxRawRoom - rl);
+                l2 = coop_transfer_pack(raw + rl, a, 221, s_transfer_late_b, mask, wr, n, s_transfer_raw_room - rl);
             if (l1 < 0 || l2 < 0) {
                 *cut = 1; /* (its next blocks in the next chunk: applied with them) */
                 break;
             }
             len += l1;
             rl += l2;
-            sWxLtB++;
+            s_transfer_late_b++;
         }
-        if (sWxLtB < nb)
+        if (s_transfer_late_b < nb)
             break;
-        sWxLtLast = sWxLtU;
-        sWxLtA = 0;
+        s_transfer_late_last = s_transfer_late_u;
+        s_transfer_late_a = 0;
     }
-    sWxPkLate = 0;
+    s_transfer_packet_late = 0;
     *rawLen = (u16)rl;
     return len;
 }
-static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *cut) {
+static int coop_transfer_fill_data(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *cut) {
     int len = 0, rl = 0, ci = 0, lastAi = -1, lastBlk = 0;
-    sAmA = 0; /* (Coop_WxAnimMods: found again) */
+    s_animated_models_a = 0; /* (coop_transfer_anim_mods: found again) */
 #if COOP_FIX_WXDEAD
-    sWxLvI = -1; /* (Coop_WxIdxLive: found again, this chunk) */
+    s_transfer_level_i = -1; /* (coop_transfer_index_live: found again, this chunk) */
 #endif
     int oC = -1, oLen = 0, oRl = 0, oAi = -1, oBlk = 0; /* where the object being packed began in this chunk */
-    for (; c < sWx.nChg; c++) {
+    for (; c < s_transfer.nChg; c++) {
         int ai, blk;
         dActor_c *a;
-        if (c < sWx.nKill) {
+        if (c < s_transfer.nKill) {
             ai = c;
             blk = 255;
-        } else if (c < sWx.nKill + sWx.nMake) {
+        } else if (c < s_transfer.nKill + s_transfer.nMake) {
             /* make: what the newcomer needs to make it as ours is (kind, death
                id, then param, position, angles, area) */
             u32 mw[6];
             int ml;
-            ai = sWx.makeI[c - sWx.nKill];
-            if (!(COOP_FIX_WXDEAD ? Coop_WxIdxLive(ai) : Coop_WxAlive(ai)))
+            ai = s_transfer.makeI[c - s_transfer.nKill];
+            if (!(COOP_FIX_WXDEAD ? coop_transfer_index_live(ai) : coop_transfer_alive(ai)))
                 continue;
-            a = sWxM->idx[ai];
+            a = s_transfer_m->idx[ai];
             mw[0] = a->create_param;
             if (a->actor_id_value == PROFILE_SANBO_BODY) {
-                const dActor_c *pv = Coop_WxSanboPrev(a);
-                s16 pid = pv != 0 ? Coop_WxDid(pv) : -1;
+                const dActor_c *pv = coop_transfer_sanbo_prev(a);
+                s16 pid = pv != 0 ? coop_transfer_did(pv) : -1;
                 if (pid == -1)
                     continue;
                 mw[0] = COOP_WX_STOK | (u32)(pv->actor_id_value & U8_MAX) << 16 | (u16)pid;
@@ -1179,31 +1179,31 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
             mw[3] = (u32)a->m_pos.z;
             mw[4] = (u32)(u16)a->m_angle.x | (u32)(u16)a->m_angle.y << 16;
             mw[5] = (u32)(u16)a->m_angle.z | (u32)(u8)a->m_area_id << 16;
-            ml = Coop_WxPack(out + len, a, sWxM->idxK[ai], 254, 63, mw, 6, sWxRoom - len);
+            ml = coop_transfer_pack(out + len, a, s_transfer_m->idxK[ai], 254, 63, mw, 6, s_transfer_room - len);
 #if COOP_DEBUG
-            Coop_Log(224, sWxM->idxD[ai], sWxM->idxK[ai], ml);
+            coop_log(224, s_transfer_m->idxD[ai], s_transfer_m->idxK[ai], ml);
 #endif
-            if (ml < 0 || rl + ml > sWxRawRoom)
+            if (ml < 0 || rl + ml > s_transfer_raw_room)
                 break;
-            Coop_Cpy(out + len, raw + rl, (u32)ml);
+            coop_copy(out + len, raw + rl, (u32)ml);
             len += ml;
             rl += ml;
             lastAi = -1;
             continue;
         } else {
-            u32 g = (u32)c - sWx.nKill - sWx.nMake;
-            if ((g & 31) == 0 && g + 32 <= sWx.nFp && sWxM->dirty[g >> 5] == 0) {
+            u32 g = (u32)c - s_transfer.nKill - s_transfer.nMake;
+            if ((g & 31) == 0 && g + 32 <= s_transfer.nFp && s_transfer_m->dirty[g >> 5] == 0) {
                 c = (u16)(c + 31); /* (32 clean blocks) */
                 continue;
             }
-            if (!((sWxM->dirty[g >> 5] >> (g & 31)) & 1))
+            if (!((s_transfer_m->dirty[g >> 5] >> (g & 31)) & 1))
                 continue;
-            while (ci < sWx.nIdx && (sWxM->fN[ci] == 0 || g >= (u32)sWxM->fOff[ci] + sWxM->fN[ci]))
+            while (ci < s_transfer.nIdx && (s_transfer_m->fN[ci] == 0 || g >= (u32)s_transfer_m->fOff[ci] + s_transfer_m->fN[ci]))
                 ci++;
-            if (ci >= sWx.nIdx || g < sWxM->fOff[ci])
+            if (ci >= s_transfer.nIdx || g < s_transfer_m->fOff[ci])
                 continue;
             ai = ci;
-            blk = (int)(g - sWxM->fOff[ci]);
+            blk = (int)(g - s_transfer_m->fOff[ci]);
         }
         u32 size, o = COOP_WX_OFS + (u32)blk * COOP_WX_BLK, off;
         u32 w[16], wr[16];
@@ -1211,38 +1211,38 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
         int n = 0, i, l1, l2 = 0, pa;
         if (blk == 255) { /* kill ai: the newcomer's object goes (a record of no words) */
             u8 r[7];
-            r[0] = (u8)sWx.killId[ai];
-            r[1] = (u8)(sWx.killId[ai] >> 8);
-            r[2] = (u8)sWx.killKind[ai];
-            r[3] = (u8)(sWx.killKind[ai] >> 8);
+            r[0] = (u8)s_transfer.killId[ai];
+            r[1] = (u8)(s_transfer.killId[ai] >> 8);
+            r[2] = (u8)s_transfer.killKind[ai];
+            r[3] = (u8)(s_transfer.killKind[ai] >> 8);
             r[4] = 255;
             r[5] = r[6] = 0;
-            if (len + 7 > sWxRoom || rl + 7 > sWxRawRoom)
+            if (len + 7 > s_transfer_room || rl + 7 > s_transfer_raw_room)
                 break;
-            Coop_Cpy(r, out + len, 7);
-            Coop_Cpy(r, raw + rl, 7);
+            coop_copy(r, out + len, 7);
+            coop_copy(r, raw + rl, 7);
             len += 7;
             rl += 7;
             continue;
         }
-        a = sWxM->idx[ai];
-        if (!(COOP_FIX_WXDEAD ? Coop_WxIdxLive(ai) : Coop_WxAlive(ai)))
+        a = s_transfer_m->idx[ai];
+        if (!(COOP_FIX_WXDEAD ? coop_transfer_index_live(ai) : coop_transfer_alive(ai)))
             continue; /* gone meanwhile (the gone rows take it there) */
-        size = Coop_WxSize(a);
+        size = coop_transfer_size(a);
         {
             u32 fmo[2];
             u8 ftwo;
-            int fnm = Coop_WxAnimMods(a, o, fmo, &ftwo);
+            int fnm = coop_transfer_anim_mods(a, o, fmo, &ftwo);
         for (i = 0; i < 16; i++) {
             u32 v;
             int k;
             off = o + (u32)i * 4;
             if (off + 4 > size)
                 break;
-            k = Coop_WxKind(a, off);
+            k = coop_transfer_kind(a, off);
             v = *(const u32 *)((const u8 *)a + off);
-            if (fnm != 0 && v != 0 && Coop_WxIsFile(fmo, fnm, ftwo, off)) {
-                int id = Coop_WxFileId((const void *)v);
+            if (fnm != 0 && v != 0 && coop_transfer_is_file(fmo, fnm, ftwo, off)) {
+                int id = coop_transfer_file_id((const void *)v);
                 if (id != 0) { /* (both streams: the first one takes its own file back) */
                     wr[n] = COOP_WX_FTOK | (u32)id;
                     mask |= (u16)(1u << i);
@@ -1250,17 +1250,17 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
                 }
                 continue;
             }
-            if (k == 2 && Coop_WxLocal(v) && (pa = Coop_WxPlyAid(v)) >= 0) {
+            if (k == 2 && coop_transfer_local(v) && (pa = coop_transfer_player_aid(v)) >= 0) {
                 wr[n] = COOP_WX_PTOK | (u32)pa; /* (both streams: each takes its own player back) */
                 mask |= (u16)(1u << i);
                 w[n++] = COOP_WX_PTOK | (u32)pa;
                 continue;
             }
-            if (k == 0 || v == 0 || (k == 2 && Coop_WxLocal(v)))
+            if (k == 0 || v == 0 || (k == 2 && coop_transfer_local(v)))
                 continue; /* (what the newcomer would not take) */
             wr[n] = v;
-            if (k == 2 && Coop_WxIsUid(v))
-                v = Coop_WxMapUid(v);
+            if (k == 2 && coop_transfer_is_uid(v))
+                v = coop_transfer_map_uid(v);
             mask |= (u16)(1u << i);
             w[n++] = v;
         }
@@ -1272,13 +1272,13 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
             oAi = lastAi;
             oBlk = lastBlk;
         }
-        l1 = Coop_WxPack(out + len, a, sWxM->idxK[ai], blk, mask, w, n, sWxRoom - len);
+        l1 = coop_transfer_pack(out + len, a, s_transfer_m->idxK[ai], blk, mask, w, n, s_transfer_room - len);
         if (l1 >= 0)
-            l2 = Coop_WxPack(raw + rl, a, sWxM->idxK[ai], blk, mask, wr, n, sWxRawRoom - rl);
+            l2 = coop_transfer_pack(raw + rl, a, s_transfer_m->idxK[ai], blk, mask, wr, n, s_transfer_raw_room - rl);
         if (l1 < 0 || l2 < 0) {
             /* the chunk ends at an object's end: the next chunk takes this one
                whole (one that fills more than a chunk alone goes on over the
-               next ones, its frame held for its last: Coop_NsCapture) */
+               next ones, its frame held for its last: coop_sync_capture) */
             if (ai == lastAi && oC >= 0 && oLen > 0) {
                 c = (u16)oC;
                 len = oLen;
@@ -1295,20 +1295,20 @@ static int Coop_WxFillData(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *c
     }
     *rawLen = (u16)rl;
     *end = c;
-    *cut = (u8)(lastAi >= 0 && lastBlk + 1 < sWxM->fN[lastAi]); /* (an object's blocks all go: Coop_WxTakeMan) */
+    *cut = (u8)(lastAi >= 0 && lastBlk + 1 < s_transfer_m->fN[lastAi]); /* (an object's blocks all go: coop_transfer_take_man) */
     return len;
 }
 /* a level object of ours with this death id and kind (any, indexed or not) */
-static int Coop_WxHasObj(s16 id, u16 kind) {
+static int coop_transfer_has_object(s16 id, u16 kind) {
     dActor_c *x;
     int n = 0;
     for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-        if (x->actor_id_value == (kind & 0xfff) && !x->should_be_killed && Coop_WxDid(x) == id && n++ == (kind >> 12))
+        if (x->actor_id_value == (kind & 0xfff) && !x->should_be_killed && coop_transfer_did(x) == id && n++ == (kind >> 12))
             return 1; /* (kind's rank r: an r + 1th of them) */
     return 0;
 }
 /* the first one reads the newcomer's fingerprints (once its own are all taken) */
-static void Coop_WxTakeMan(const u8 *d, int len) {
+static void coop_transfer_take_man(const u8 *d, int len) {
     while (len >= COOP_WX_MAN_HEAD) {
         s16 id = (s16)(d[0] | d[1] << 8);
         u16 aid = (u16)(d[2] | d[3] << 8);
@@ -1316,26 +1316,26 @@ static void Coop_WxTakeMan(const u8 *d, int len) {
         int n = d[4], b, i, diff = 0;
         if (COOP_WX_MANREC(n) > len)
             break;
-        i = Coop_WxFindI(id, aid);
-        if (i >= 0 && sWx.nMap < sWxCapM) {
-            sWxM->mapS[sWx.nMap] = sWxM->idxU[i]; /* (sorted once all are here) */
-            sWxM->mapD[sWx.nMap++] = u;
+        i = coop_transfer_find_i(id, aid);
+        if (i >= 0 && s_transfer.nMap < s_transfer_cap_m) {
+            s_transfer_m->mapS[s_transfer.nMap] = s_transfer_m->idxU[i]; /* (sorted once all are here) */
+            s_transfer_m->mapD[s_transfer.nMap++] = u;
         }
         if (i >= 0) {
-            sWx.seen[i >> 5] |= 1u << (i & 31);
+            s_transfer.seen[i >> 5] |= 1u << (i & 31);
         } else {
             /* the newcomer has it, we have no more (gone with no death table
                bit: a block broken, a cap taken): it goes there too */
-            if (sWx.nKill < COOP_WX_KILL && !Coop_WxHasObj(id, aid)) {
-                sWx.killId[sWx.nKill] = id;
-                sWx.killKind[sWx.nKill] = aid;
-                Coop_WxPush(sWx.nKill++, 255);
+            if (s_transfer.nKill < COOP_WX_KILL && !coop_transfer_has_object(id, aid)) {
+                s_transfer.killId[s_transfer.nKill] = id;
+                s_transfer.killKind[s_transfer.nKill] = aid;
+                coop_transfer_push(s_transfer.nKill++, 255);
             }
-            if (sWx.nNew++ < 6)
-                Coop_Log(147, 1, id, aid);
+            if (s_transfer.nNew++ < 6)
+                coop_log(147, 1, id, aid);
         }
-        if (i >= 0 && sWxM->fN[i] != 0 && Coop_WxAlive(i)) {
-            int mine = sWxM->fN[i];
+        if (i >= 0 && s_transfer_m->fN[i] != 0 && coop_transfer_alive(i)) {
+            int mine = s_transfer_m->fN[i];
             /* any object goes whole: what it is at one frame, all of it. The
                blocks were compared at the frame of its id, the values go at a
                later one: a block alike then may differ by then (a platform's
@@ -1344,22 +1344,22 @@ static void Coop_WxTakeMan(const u8 *d, int len) {
             if (COOP_WX_MANH_ON) {
                 const u8 *hp = d + COOP_WX_MAN_HEAD;
                 diff = n != mine ||
-                       Coop_WxManHash(&sWxM->fp[sWxM->fOff[i]], mine) != ((u32)hp[0] | (u32)hp[1] << 8 | (u32)hp[2] << 16 | (u32)hp[3] << 24);
+                       coop_transfer_man_hash(&s_transfer_m->fp[s_transfer_m->fOff[i]], mine) != ((u32)hp[0] | (u32)hp[1] << 8 | (u32)hp[2] << 16 | (u32)hp[3] << 24);
             } else {
                 for (b = 0; b < mine; b++)
-                    if (n != mine || sWxM->fp[sWxM->fOff[i] + b] != (u16)(d[COOP_WX_MAN_HEAD + COOP_WX_MAN_FP * b] | d[COOP_WX_MAN_HEAD + 1 + COOP_WX_MAN_FP * b] << 8))
+                    if (n != mine || s_transfer_m->fp[s_transfer_m->fOff[i] + b] != (u16)(d[COOP_WX_MAN_HEAD + COOP_WX_MAN_FP * b] | d[COOP_WX_MAN_HEAD + 1 + COOP_WX_MAN_FP * b] << 8))
                         diff++;
             }
             for (b = 0; diff && b < mine; b++)
-                Coop_WxPush(i, b);
+                coop_transfer_push(i, b);
 #if COOP_DEBUG
-            if (id == sLabTrDid)
-                Coop_Log(207, sNs.F, diff, mine * 100 + n); /* (traced) its fingerprints compared: blocks apart, ours*100+its */
+            if (id == s_lab_trace_did)
+                coop_log(207, s_sync.F, diff, mine * 100 + n); /* (traced) its fingerprints compared: blocks apart, ours*100+its */
 #endif
         }
 #if COOP_DEBUG
-        else if (id == sLabTrDid)
-            Coop_Log(207, sNs.F, -1, i);
+        else if (id == s_lab_trace_did)
+            coop_log(207, s_sync.F, -1, i);
 #endif
         d += COOP_WX_MANREC(n);
         len -= COOP_WX_MANREC(n);
@@ -1367,14 +1367,14 @@ static void Coop_WxTakeMan(const u8 *d, int len) {
 }
 /* write a chunk's blocks in (the newcomer: the first one's; the first one:
    its own as they were, the same frame) */
-extern "C" int Coop_SpTake(const u8 *d, int len);
+extern "C" int coop_spawn_take(const u8 *d, int len);
 /* An animated model's playback (dExtFrameCtrl_c at +0x50: frame count +0x54,
    frame +0x58) goes with its animation file (+0x60, a heap pointer: each
    console's own, never sent). The other's count and frame over our file
    played frames past its end (a Koopa's polygons all over): the count only
    when ours is the same animation's, the frame only within ours. */
 struct dExtSimpleModel_c;
-static int Coop_WxAnimKeep(const u32 *mo, int nm, u32 off, u32 src, const u8 *a) {
+static int coop_transfer_anim_keep(const u32 *mo, int nm, u32 off, u32 src, const u8 *a) {
     int k;
     for (k = 0; k < nm; k++) {
         u32 m = mo[k];
@@ -1391,15 +1391,15 @@ static int Coop_WxAnimKeep(const u32 *mo, int nm, u32 off, u32 src, const u8 *a)
 }
 /* A level object fit to be made on another console from its kind, param,
    position and angles: not a player, nor one each console has its own way */
-static int Coop_WxMakeOk(const dActor_c *a) {
+static int coop_transfer_make_ok(const dActor_c *a) {
     return a->actor_id_value != PROFILE_PLAYER && a->actor_id_value != PROFILE_C_JUGEM && a->actor_id_value < 512;
 }
 /* The world's source's player here (its copy) */
-static daPly_c *Coop_WxSrcPly(void) {
+static daPly_c *coop_transfer_src_player(void) {
     int k;
-    for (k = 0; k < sNs.nm; k++)
-        if (!sFour || sNs.m[k].aid == sWx.sAid)
-            return g_players[sNs.m[k].slot];
+    for (k = 0; k < s_sync.nm; k++)
+        if (!s_four || s_sync.m[k].aid == s_transfer.s_aid)
+            return g_players[s_sync.m[k].slot];
     return 0;
 }
 /* Make one of the first one's level objects here, with its death id. Its
@@ -1407,19 +1407,19 @@ static daPly_c *Coop_WxSrcPly(void) {
    them: its player alone, its character the save's (a character's Bob-omb
    Buddy is made only when the closest player is another, closest_player over
    g_players[0..g_num_players)); everything put back right after. */
-static dActor_c *Coop_WxMkFind(s16 id, u16 kind) {
+static dActor_c *coop_transfer_mk_find(s16 id, u16 kind) {
     int i;
-    for (i = 0; i < sWxMkN; i++)
-        if (sWxMkId[i] == id && sWxMkK[i] == kind && Coop_WxSize(sWxMkA[i]) != 0 &&
-            sWxMkA[i]->unique_id == sWxMkU[i] && !sWxMkA[i]->should_be_killed)
-            return sWxMkA[i];
+    for (i = 0; i < s_transfer_mk_n; i++)
+        if (s_transfer_mk_id[i] == id && s_transfer_mk_k[i] == kind && coop_transfer_size(s_transfer_mk_a[i]) != 0 &&
+            s_transfer_mk_a[i]->unique_id == s_transfer_mk_u[i] && !s_transfer_mk_a[i]->should_be_killed)
+            return s_transfer_mk_a[i];
     return 0;
 }
-static void Coop_WxMake(s16 id, u16 kind, const u32 *v) {
+static void coop_transfer_make(s16 id, u16 kind, const u32 *v) {
     FxVec3 pos;
     Vector316 rot;
     dActor_c *a;
-    daPly_c *src = Coop_WxSrcPly(), *p0 = g_players[0];
+    daPly_c *src = coop_transfer_src_player(), *p0 = g_players[0];
     u8 np = g_num_players, ch = g_save_block.file.m_character;
     pos.x = (s32)v[1];
     pos.y = (s32)v[2];
@@ -1439,35 +1439,35 @@ static void Coop_WxMake(s16 id, u16 kind, const u32 *v) {
     if (a != 0 && !a->should_be_killed) {
         a->m_prev_pos = a->m_pos = pos; /* (an init that put it on the ground: the source's is where it is now) */
         a->m_angle = a->m_prev_angle = rot;
-        if (sWxMkN < COOP_WX_MK) {
-            sWxMkA[sWxMkN] = a;
-            sWxMkU[sWxMkN] = a->unique_id;
-            sWxMkId[sWxMkN] = id;
-            sWxMkK[sWxMkN++] = kind;
+        if (s_transfer_mk_n < COOP_WX_MK) {
+            s_transfer_mk_a[s_transfer_mk_n] = a;
+            s_transfer_mk_u[s_transfer_mk_n] = a->unique_id;
+            s_transfer_mk_id[s_transfer_mk_n] = id;
+            s_transfer_mk_k[s_transfer_mk_n++] = kind;
         }
     }
-    Coop_Log(204, id, kind, a == 0 ? -1 : a->should_be_killed ? 0 : 1); /* made: death id, kind, 1 alive (0 its init said no) */
+    coop_log(204, id, kind, a == 0 ? -1 : a->should_be_killed ? 0 : 1); /* made: death id, kind, 1 alive (0 its init said no) */
 }
 /* the actor a block record goes to: the indexed one, else one made here
-   this transfer, else a rolling rock by its kind and rank (Coop_WxFillLate) */
-static dActor_c *Coop_WxTarget(int ai, s16 id, u16 aid) {
+   this transfer, else a rolling rock by its kind and rank (coop_transfer_fill_late) */
+static dActor_c *coop_transfer_target(int ai, s16 id, u16 aid) {
     dActor_c *m;
-    if (Coop_WxIsLate(id, aid)) { /* made here this transfer, else the one of that rank now */
-        if (sWxMkN != 0 && (m = Coop_WxMkFind(id, aid)) != 0)
+    if (coop_transfer_is_late(id, aid)) { /* made here this transfer, else the one of that rank now */
+        if (s_transfer_mk_n != 0 && (m = coop_transfer_mk_find(id, aid)) != 0)
             return m;
-        return Coop_WxObj((s16)(id - COOP_WX_LATE), aid);
+        return coop_transfer_object((s16)(id - COOP_WX_LATE), aid);
     }
-    if (ai >= 0 && Coop_WxIdxLive(ai))
-        return sWxM->idx[ai];
-    if (sWxMkN != 0 && (m = Coop_WxMkFind(id, aid)) != 0)
+    if (ai >= 0 && coop_transfer_index_live(ai))
+        return s_transfer_m->idx[ai];
+    if (s_transfer_mk_n != 0 && (m = coop_transfer_mk_find(id, aid)) != 0)
         return m;
-    if ((Coop_WxMakeKind(aid & 0xfff) || (aid & 0xfff) == 241) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)
-        return Coop_WxObj(id, aid);
+    if ((coop_transfer_make_kind(aid & 0xfff) || (aid & 0xfff) == 241) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)
+        return coop_transfer_object(id, aid);
     return 0;
 }
-static void Coop_WxTakeData(const u8 *d, int len) {
-    sAmA = 0; /* (its models looked for again: a chunk's actors may be new ones) */
-    sWxLvI = -1;
+static void coop_transfer_take_data(const u8 *d, int len) {
+    s_animated_models_a = 0; /* (its models looked for again: a chunk's actors may be new ones) */
+    s_transfer_level_i = -1;
     while (len >= 4) {
         s16 id = (s16)(d[0] | d[1] << 8);
         u16 aid = (u16)(d[2] | d[3] << 8);
@@ -1479,14 +1479,14 @@ static void Coop_WxTakeData(const u8 *d, int len) {
         if (id == -2) { /* the spawned actors' section (coop_spawn.cpp), after every block */
 #if COOP_PERF
             u32 pk0 = OS_GetTickLo();
-            rl = Coop_SpTake(d, len);
-            sPfK[0] += OS_GetTickLo() - pk0;
+            rl = coop_spawn_take(d, len);
+            s_perf_k[0] += OS_GetTickLo() - pk0;
 #else
-            rl = Coop_SpTake(d, len);
+            rl = coop_spawn_take(d, len);
 #endif
             if (rl < 0)
                 break;
-            sWx.bytes += rl;
+            s_transfer.bytes += rl;
             d += rl;
             len -= rl;
             continue;
@@ -1517,122 +1517,122 @@ static void Coop_WxTakeData(const u8 *d, int len) {
                 b += nb;
             }
         }
-        ai = Coop_WxFindI(id, aid);
+        ai = coop_transfer_find_i(id, aid);
         if (blk == 254) { /* the first one's that we lack: made here (no-op where it is) */
 #if COOP_DEBUG
-            Coop_Log(225, id, aid, n * 10 + Coop_WxHasObj(id, aid));
+            coop_log(225, id, aid, n * 10 + coop_transfer_has_object(id, aid));
 #endif
             dActor_c *pv = 0;
             if (n == 6 && (aid & 0xfff) == 241 && (vals[0] & 0xff000000u) == COOP_WX_STOK && id >= COOP_WX_SPID &&
-                id < COOP_WX_SPID + 64 && !Coop_WxHasObj(id, aid)) {
+                id < COOP_WX_SPID + 64 && !coop_transfer_has_object(id, aid)) {
                 s16 pid = (s16)(vals[0] & U16_MAX);
                 u16 pk = (u16)(vals[0] >> 16 & U8_MAX);
-                pv = Coop_WxTarget(Coop_WxFindI(pid, pk), pid, pk);
+                pv = coop_transfer_target(coop_transfer_find_i(pid, pk), pid, pk);
                 if (pv != 0 && !pv->should_be_killed && (pv->actor_id_value == PROFILE_SANBO || pv->actor_id_value == PROFILE_SANBO_BODY)) {
                     vals[0] = pv->unique_id; /* (its init finds the one above by number) */
-                    Coop_WxMake(id, aid, vals);
-                    if (sWxMkN != 0 && sWxMkA[sWxMkN - 1]->actor_id_value == PROFILE_SANBO_BODY && sWxMkId[sWxMkN - 1] == id &&
+                    coop_transfer_make(id, aid, vals);
+                    if (s_transfer_mk_n != 0 && s_transfer_mk_a[s_transfer_mk_n - 1]->actor_id_value == PROFILE_SANBO_BODY && s_transfer_mk_id[s_transfer_mk_n - 1] == id &&
                         ((daSanbo_c *)pv)->m_next_segment == 0)
-                        ((daSanbo_c *)pv)->m_next_segment = (daSanbo_c *)sWxMkA[sWxMkN - 1];
+                        ((daSanbo_c *)pv)->m_next_segment = (daSanbo_c *)s_transfer_mk_a[s_transfer_mk_n - 1];
                 }
-            } else if (n == 6 && (id >= 0 || (Coop_WxMakeKind(aid & 0xfff) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)) &&
-                !Coop_WxHasObj(Coop_WxIsLate(id, aid) ? (s16)(id - COOP_WX_LATE) : id, aid)) {
+            } else if (n == 6 && (id >= 0 || (coop_transfer_make_kind(aid & 0xfff) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)) &&
+                !coop_transfer_has_object(coop_transfer_is_late(id, aid) ? (s16)(id - COOP_WX_LATE) : id, aid)) {
 #if COOP_PERF
                 u32 pk0 = OS_GetTickLo();
-                Coop_WxMake(id, aid, vals);
-                sPfK[1] += OS_GetTickLo() - pk0;
+                coop_transfer_make(id, aid, vals);
+                s_perf_k[1] += OS_GetTickLo() - pk0;
 #else
-                Coop_WxMake(id, aid, vals);
+                coop_transfer_make(id, aid, vals);
 #endif
             }
         } else if (blk == 255) { /* the first one has it no more: it goes (no-op there) */
-            if (ai >= 0 && Coop_WxIdxLive(ai)) {
-                Coop_Log(159, id, aid, sWx.role);
-                Coop_SyncKill(sWxM->idx[ai]);
+            if (ai >= 0 && coop_transfer_index_live(ai)) {
+                coop_log(159, id, aid, s_transfer.role);
+                coop_sync_kill(s_transfer_m->idx[ai]);
             }
-        } else if ((a0 = Coop_WxTarget(ai, id, aid)) != 0) {
+        } else if ((a0 = coop_transfer_target(ai, id, aid)) != 0) {
             dActor_c *a = a0;
 #if COOP_DEBUG
             int nW251 = 0;
 #endif
 #if COOP_PERF
             u32 pk0 = OS_GetTickLo();
-            sPfK[3]++;
+            s_perf_k[3]++;
 #endif
 #if COOP_DEBUG
-            if (id == sLabTrDid)
-                Coop_Log(208, sNs.F, blk, mask); /* (traced) a block of it written */
+            if (id == s_lab_trace_did)
+                coop_log(208, s_sync.F, blk, mask); /* (traced) a block of it written */
 #endif
-            u32 size = Coop_WxSize(a), o = COOP_WX_OFS + (u32)blk * COOP_WX_BLK, mo[2], sv[16];
+            u32 size = coop_transfer_size(a), o = COOP_WX_OFS + (u32)blk * COOP_WX_BLK, mo[2], sv[16];
             void *nf[2] = {0, 0};
             u8 two;
-            int nm = Coop_WxAnimMods(a, o, mo, &two), k2;
+            int nm = coop_transfer_anim_mods(a, o, mo, &two), k2;
             for (i = 0; i < 16; i++)
                 sv[i] = (mask & (1u << i)) ? vals[t++] : 0;
             for (k2 = 0; k2 < nm; k2++) { /* a model's animation file in this block: ours of it */
                 u32 fo = mo[k2] + 96;
                 if (fo >= o && fo < o + COOP_WX_BLK && (sv[(fo - o) >> 2] & 0xff000000u) == COOP_WX_FTOK) {
-                    void *f = Coop_WxFilePtr((int)(sv[(fo - o) >> 2] & U16_MAX));
+                    void *f = coop_transfer_file_ptr((int)(sv[(fo - o) >> 2] & U16_MAX));
                     if (f != 0 && f != *(void **)((u8 *)a + fo))
                         nf[k2] = f; /* (another animation: its count and frame as the first one's) */
                 }
             }
 #if COOP_PERF
             u32 pk1 = OS_GetTickLo();
-            sPfB[0] += pk1 - pk0;
+            s_perf_b[0] += pk1 - pk0;
 #endif
             for (i = 0; i < 16; i++) {
                 u32 off = o + (u32)i * 4, src = sv[i], *dst;
-                int k = Coop_WxKind(a, off), keep = 0;
+                int k = coop_transfer_kind(a, off), keep = 0;
                 if (off + 4 > size || k == 0)
                     continue;
                 dst = (u32 *)((u8 *)a + off);
-                if (nm != 0 && Coop_WxIsFile(mo, nm, two, off)) {
+                if (nm != 0 && coop_transfer_is_file(mo, nm, two, off)) {
                     if ((src & 0xff000000u) == COOP_WX_FTOK) {
-                        void *f = Coop_WxFilePtr((int)(src & U16_MAX));
+                        void *f = coop_transfer_file_ptr((int)(src & U16_MAX));
                         if (f != 0)
                             *dst = (u32)f;
                     }
                     continue; /* (no file id: ours stays) */
                 }
                 if (k == 2 && (src & 0xfffffffcu) == COOP_WX_PTOK) { /* a player: ours of its aid */
-                    daPly_c *q = g_players[sNs.scan[src & 3]];
-                    if (q != 0 && Coop_SesPly(sNs.scan[src & 3]) != 0)
+                    daPly_c *q = g_players[s_sync.scan[src & 3]];
+                    if (q != 0 && coop_session_player(s_sync.scan[src & 3]) != 0)
                         *dst = (u32)q;
                     continue;
                 }
-                if (k == 2 && sWx.role == 4)
-                    src = Coop_WxUnmap(src); /* (the newcomer's numbers: ours) */
+                if (k == 2 && s_transfer.role == 4)
+                    src = coop_transfer_unmap(src); /* (the newcomer's numbers: ours) */
                 if (src == *dst)
                     continue; /* (written or not, the same: the tests below only choose that) */
-                if (k == 2 && (Coop_WxLocal(src) || Coop_WxLocal(*dst)))
+                if (k == 2 && (coop_transfer_local(src) || coop_transfer_local(*dst)))
                     continue;
 #if COOP_PERF
-                sPfB[3] += k == 2 && *dst != 0;
+                s_perf_b[3] += k == 2 && *dst != 0;
 #endif
-                if (k == 2 && *dst != 0 && Coop_WxIsUid(src) && !Coop_WxIsUid(*dst))
+                if (k == 2 && *dst != 0 && coop_transfer_is_uid(src) && !coop_transfer_is_uid(*dst))
                     continue; /* one of our actors' numbers, over a plain value here: not a reference */
                 for (k2 = 0; k2 < nm; k2++)
                     if (nf[k2] != 0 && (off == mo[k2] + 84 || off == mo[k2] + 88))
                         keep = -1; /* (the new animation's: taken) */
-                if (keep == 0 && nm != 0 && Coop_WxAnimKeep(mo, nm, off, src, (const u8 *)a))
+                if (keep == 0 && nm != 0 && coop_transfer_anim_keep(mo, nm, off, src, (const u8 *)a))
                     continue; /* (another animation's count or frame) */
 #if COOP_DEBUG
-                if (id == sLabTrDid && (off == 96 || off == 888 || off == 108))
-                    Coop_Log(215, (int)off | sNs.F << 12, (int)*dst, (int)src);
-                if (id == sLabTrDid)
-                    sTrDump = 3; /* (probe: its words after this apply and the next frames, Coop_TrY) */
+                if (id == s_lab_trace_did && (off == 96 || off == 888 || off == 108))
+                    coop_log(215, (int)off | s_sync.F << 12, (int)*dst, (int)src);
+                if (id == s_lab_trace_did)
+                    s_trace_dump = 3; /* (probe: its words after this apply and the next frames, coop_trace_y) */
 #endif
                 *dst = src;
 #if COOP_DEBUG
                 nW251++;
 #endif
 #if COOP_PERF
-                sPfB[2]++;
+                s_perf_b[2]++;
 #endif
             }
 #if COOP_PERF
-            sPfB[1] += OS_GetTickLo() - pk1;
+            s_perf_b[1] += OS_GetTickLo() - pk1;
 #endif
             for (k2 = 0; k2 < nm; k2++) { /* a new file whose count was in the block before: its own */
                 u32 *cnt = (u32 *)((u8 *)a + mo[k2] + 84), *fr = cnt + 1;
@@ -1646,35 +1646,35 @@ static void Coop_WxTakeData(const u8 *d, int len) {
             }
 #if COOP_DEBUG
             if ((aid & 0xfff) == 221 && id < 0) /* (debug) a rolling rock's block: frame*10+role, its number, block*1000+words written, branch */
-                Coop_Log(251, sNs.F * 10 + sWx.role, (int)(a->unique_id & U16_MAX), blk * 1000 + nW251);
+                coop_log(251, s_sync.F * 10 + s_transfer.role, (int)(a->unique_id & U16_MAX), blk * 1000 + nW251);
 #endif
-            sWx.bytes += rl;
-            sWx.nApplied++;
+            s_transfer.bytes += rl;
+            s_transfer.nApplied++;
 #if COOP_PERF
-            sPfK[2] += OS_GetTickLo() - pk0;
+            s_perf_k[2] += OS_GetTickLo() - pk0;
 #endif
         }
 #if COOP_DEBUG
         else if (blk != 255 && blk != 254 && (aid & 0xfff) == 221 && id < 0)
-            Coop_Log(252, sNs.F * 10 + sWx.role, id, blk); /* (debug) a rock's block with no target here */
+            coop_log(252, s_sync.F * 10 + s_transfer.role, id, blk); /* (debug) a rock's block with no target here */
 #endif
         d += rl;
         len -= rl;
     }
 }
-static u8 *Coop_WxOut(void) {
-    CoopPlayerState *st = Coop_GetLocalState();
+static u8 *coop_transfer_out(void) {
+    CoopPlayerState *st = coop_get_local_state();
     return st != 0 ? (u8 *)(void *)st->em : 0; /* em[], one[]: 96 bytes */
 }
-static void Coop_WxClear(void) { /* nothing of an old session read as this one's */
-    sWxEndF = -1000;
-    u8 *o = Coop_WxOut();
+static void coop_transfer_clear(void) { /* nothing of an old session read as this one's */
+    s_transfer_end_f = -1000;
+    u8 *o = coop_transfer_out();
     if (o != 0)
         o[0] = 0;
-    sWxTx.magic = 0;
-    sWxBulk = 0;
-    sWx.on = 0;
-    Coop_WxFree();
+    s_transfer_send.magic = 0;
+    s_transfer_bulk = 0;
+    s_transfer.on = 0;
+    coop_transfer_free();
 }
 #include "nitro/fx/fx_vector.h"
 #include "engine/math/calc.h"
@@ -1682,5 +1682,5 @@ static void Coop_WxClear(void) { /* nothing of an old session read as this one's
    its view space): under native sync the camera is each console's own, the
    coin's collider would join the list on one console only; the nearer
    player stands for it, the same on both */
-static fx32 Coop_CoinMagLive(const dActor_c *a);
+static fx32 coop_coin_mag_live(const dActor_c *a);
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */

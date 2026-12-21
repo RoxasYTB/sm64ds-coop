@@ -12,13 +12,13 @@
      r12 and its PC + 4 (OS_CONTEXT_PC_PLUS4) from the six words above its
      own {lr}, so the last word, 0x023c3f7c, is the interrupted PC + 4
      (ARM or Thumb). IRQs do not nest here, so the frame is always the first
-     one (Coop_VbWatch reads the same word).
-   - Timers around Coop_LoadFile (each file load: id and time) and around
+     one (coop_vblank_watch reads the same word).
+   - Timers around coop_load_file (each file load: id and time) and around
      MI_SendGXCommand (the CPU held while a display list goes to the geometry
      FIFO), by trampoline hooks put in at the first frame.
    - The launcher thread's stack (DTCM, where the game loop runs) and the
      IRQ stack: painted once, the untouched depth logged with each dump.
-   Lines (Coop_Log; addresses as A = (addr - 0x01ff8000) / 16, so
+   Lines (coop_log; addresses as A = (addr - 0x01ff8000) / 16, so
    addr = 0x01ff8000 + 16 * A; ITCM is A < 2048):
      104 samples  outside-code  in-BIOS(halt/swi)        every 256 frames
      107 execute  draw  outside-main_loop    (samples by m_now_loop_proc)
@@ -35,7 +35,7 @@
                                 of % of a 30 fps frame)
      67  fileID  time  m_now_loop_proc   a load over 1 ms, at most 8 / 64 frames
    - Blocking waits: OS_SleepThread, SaveImage::save_data_to_cart (the backup
-     EEPROM) and NNS_SndArcReadFile timed by one-word hooks (Coop_PfHook1).
+     EEPROM) and NNS_SndArcReadFile timed by one-word hooks (coop_profile_hook_1).
      Only the launcher thread's are counted. An event is queued with its
      caller chain (return addresses found on the stack just after a BL)
      and logged at the next frame's start, right after that frame's spike
@@ -71,7 +71,7 @@
 
 extern "C" {
 u16 OS_GetTickLo(void);
-void *Coop_LoadFile(SharedFileRef *f);
+void *coop_load_file(SharedFileRef *f);
 void MI_SendGXCommand(u32 dmaNo, const void *src, u32 command_length);
 int NNS_SndArcReadFile(u32 sound_file_id, void *buffer, u32 size, u32 offset);
 struct OverlaySlot { /* FileLoader.cpp */
@@ -90,43 +90,43 @@ extern struct OverlaySlot g_loaded_overlays[12];
 #define COOP_STK_PAT 0xc0dec0deu
 #define COOP_IRQ_STK_LO 0x023c39c0u /* the launcher thread's stack_bottom: below, the SYS stack's check word */
 
-static u16 sPcM[COOP_PC_NM], sPcI[COOP_PC_NI];
-static u16 sPcWatch[COOP_PC_W];      /* main-RAM buckets seen 32 bytes at a time (0xffff: none) */
-static u16 sPcFine[COOP_PC_W][16];
-static u32 sPcN, sPcOut, sPcBios, sPcPh[6];
-static u8 sPcOn, sHooks, sInit;
-static u16 sPcFr;
-static u32 sOvSum;
-static u32 sStkPainted, sStkLo;
-static u32 sLdTramp[4], sGxTramp[4];
-static u32 sLdFr, sGxFr, sGxWin, sLdWinN, sLdWinT;
-static u16 sWin, sLdLogN;
+static u16 s_pace_m[COOP_PC_NM], s_pace_i[COOP_PC_NI];
+static u16 s_pace_watch[COOP_PC_W];      /* main-RAM buckets seen 32 bytes at a time (0xffff: none) */
+static u16 s_pace_fine[COOP_PC_W][16];
+static u32 s_pace_n, s_pace_out, s_pace_bios, s_pace_ph[6];
+static u8 s_profile_pace_on, s_hooks, s_init;
+static u16 s_pace_frame;
+static u32 s_overlay_sum;
+static u32 s_stack_painted, s_stack_lo;
+static u32 s_load_trampoline[4], s_gx_trampoline[4];
+static u32 s_load_frame, s_gx_frame, s_gx_window, s_load_window_n, s_load_window_t;
+static u16 s_window, s_load_log_n;
 
-static inline void Coop_PcInc(u16 *c) {
+static inline void coop_pace_inc(u16 *c) {
     if (*c != 65535)
         (*c)++;
 }
 /* timer 3 (IRQ mode; OSi_IrqCallback clears a timer's entry before it calls it) */
-static void Coop_PcSample(void *) {
+static void coop_pace_sample(void *) {
     u32 pc = *(volatile u32 *)(HW_DTCM_IRQ_STACK_END - 4) - 4;
     u32 ph = (u32)FManagerC::m_now_loop_proc;
-    OSi_IrqCallbackInfo[OSi_IRQCALLBACK_NO_TIMER3].irq_handler = Coop_PcSample;
-    sPcN++;
+    OSi_IrqCallbackInfo[OSi_IRQCALLBACK_NO_TIMER3].irq_handler = coop_pace_sample;
+    s_pace_n++;
     if (ph < 6)
-        sPcPh[ph]++;
+        s_pace_ph[ph]++;
     if (pc - 0x01ff8000u < 32768u) {
-        Coop_PcInc(&sPcI[(pc - 0x01ff8000u) >> 6]);
+        coop_pace_inc(&s_pace_i[(pc - 0x01ff8000u) >> 6]);
     } else if (pc - HW_MAIN_MEM < COOP_PC_SPAN) {
         u32 k = (pc - HW_MAIN_MEM) >> 9;
         int w;
-        Coop_PcInc(&sPcM[k]);
+        coop_pace_inc(&s_pace_m[k]);
         for (w = 0; w < COOP_PC_W; w++)
-            if (sPcWatch[w] == k)
-                Coop_PcInc(&sPcFine[w][(pc >> 5) & 15]);
+            if (s_pace_watch[w] == k)
+                coop_pace_inc(&s_pace_fine[w][(pc >> 5) & 15]);
     } else if (pc >= 0xffff0000u) {
-        sPcBios++;
+        s_pace_bios++;
     } else {
-        sPcOut++;
+        s_pace_out++;
     }
 }
 
@@ -134,7 +134,7 @@ static void Coop_PcSample(void *) {
    moved to `tramp` with a jump back past them: the original stays callable.
    Refused (0) when it is Thumb, already hooked, or one of the two words reads
    the pc or branches (they would not run the same from the trampoline). */
-static int Coop_PfMovable(u32 w) {
+static int coop_profile_movable(u32 w) {
     u32 op = (w >> 25) & 7, rn = (w >> 16) & 15, rm = w & 15;
     if ((w >> 28) == 15 || op == 5 || op >= 6)
         return 0; /* unconditional space, b/bl, coprocessor/swi */
@@ -148,9 +148,9 @@ static int Coop_PfMovable(u32 w) {
         return 0;
     return 1;
 }
-static int Coop_PfHook(void *fn, void *to, u32 *tramp) {
+static int coop_profile_hook(void *fn, void *to, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;
-    if (((u32)fn & 3) != 0 || f[0] == 0xe51ff004u || !Coop_PfMovable(f[0]) || !Coop_PfMovable(f[1]))
+    if (((u32)fn & 3) != 0 || f[0] == 0xe51ff004u || !coop_profile_movable(f[0]) || !coop_profile_movable(f[1]))
         return 0;
     tramp[0] = f[0];
     tramp[1] = f[1];
@@ -168,10 +168,10 @@ static int Coop_PfHook(void *fn, void *to, u32 *tramp) {
    32 MB) and moves to `tramp`, followed by a jump to fn + 4. A thread
    stopped on fn's second instruction is not hurt, and only the first one
    has to be movable. */
-static int Coop_PfHook1(void *fn, void *to, u32 *tramp) {
+static int coop_profile_hook_1(void *fn, void *to, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;
     s32 off = (s32)((u32)to - ((u32)fn + 8));
-    if ((((u32)fn | (u32)to) & 3) != 0 || off >= 0x2000000 || off < -0x2000000 || !Coop_PfMovable(f[0]))
+    if ((((u32)fn | (u32)to) & 3) != 0 || off >= 0x2000000 || off < -0x2000000 || !coop_profile_movable(f[0]))
         return 0; /* (a b/bl or ldr pc there: already hooked, not movable) */
     tramp[0] = f[0];
     tramp[1] = 0xe51ff004u;
@@ -186,25 +186,25 @@ static int Coop_PfHook1(void *fn, void *to, u32 *tramp) {
 
 /* Blocking waits (log 110-113), the launcher thread's only */
 #define COOP_EV_N 8
-struct CoopPfEv {
+struct CoopProfileEvent {
     u8 kind;
     s32 c;
     u32 t, h[6];
 };
-static CoopPfEv sEv[COOP_EV_N];
-static u8 sEvN, sEvWin;
-static u8 sIn; /* inside 1 Coop_LoadFile, 2 save_data_to_cart, 4 NNS_SndArcReadFile: their sleeps are theirs */
-static u32 sSlTramp[3], sSvTramp[3], sSaTramp[3];
-static u32 sBlkFr, sBlkMax, sBlkN;
-static inline int Coop_PfMain(void) { return OSi_ThreadInfo.current == &OSi_LauncherThread; }
-static inline int Coop_PfCodeAt(u32 a) { return a - 0x01ff8000u < 32768u || a - 0x02004000u < 0x1dc000u; }
+static CoopProfileEvent s_event[COOP_EV_N];
+static u8 s_event_n, s_event_window;
+static u8 s_inside; /* inside 1 coop_load_file, 2 save_data_to_cart, 4 NNS_SndArcReadFile: their sleeps are theirs */
+static u32 s_sleep_trampoline[3], s_save_trampoline[3], s_sound_archive_trampoline[3];
+static u32 s_block_frame, s_block_max, s_block_n;
+static inline int coop_profile_main(void) { return OSi_ThreadInfo.current == &OSi_LauncherThread; }
+static inline int coop_profile_code_at(u32 a) { return a - 0x01ff8000u < 32768u || a - 0x02004000u < 0x1dc000u; }
 /* a return address: code, just after a call (BL/BLX, or mov lr, pc before
    a jump) */
-static int Coop_PfIsRet(u32 a) {
+static int coop_profile_is_ret(u32 a) {
     if (a & 1) { /* Thumb */
         u32 p = a - 1;
         u16 h;
-        if (!Coop_PfCodeAt(p - 4))
+        if (!coop_profile_code_at(p - 4))
             return 0;
         h = *(const u16 *)(p - 2);
         if ((h & 0xff87) == 18304)
@@ -212,7 +212,7 @@ static int Coop_PfIsRet(u32 a) {
         return ((h >> 11) == 31 || (h >> 11) == 29) && (*(const u16 *)(p - 4) >> 11) == 30;
     } else {
         u32 w;
-        if ((a & 3) != 0 || !Coop_PfCodeAt(a - 8))
+        if ((a & 3) != 0 || !coop_profile_code_at(a - 8))
             return 0;
         w = *(const u32 *)(a - 4);
         if ((w >> 28) != 15 && (w & 0x0f000000u) == 0x0b000000u)
@@ -223,179 +223,179 @@ static int Coop_PfIsRet(u32 a) {
     }
 }
 /* the first return addresses above sp on the launcher's stack */
-static void Coop_PfChain(u32 *h, int n, u32 sp) {
+static void coop_profile_chain(u32 *h, int n, u32 sp) {
     u32 top = OSi_LauncherThread.stack_bottom, end;
     const u32 *p = (const u32 *)(sp & ~3u);
     int k = 0;
     end = top - sp < 2048u ? top : sp + 2048u;
     for (; (u32)p < end && k < n; p++) {
         u32 w = *p;
-        if (Coop_PfIsRet(w))
+        if (coop_profile_is_ret(w))
             h[k++] = w;
     }
     while (k < n)
         h[k++] = 0;
 }
-static void Coop_PfEvent(int kind, u32 t, s32 c, u32 sp) {
-    CoopPfEv *e;
-    if (sEvN >= COOP_EV_N || sEvWin >= 16)
+static void coop_profile_event(int kind, u32 t, s32 c, u32 sp) {
+    CoopProfileEvent *e;
+    if (s_event_n >= COOP_EV_N || s_event_window >= 16)
         return;
-    sEvWin++;
-    e = &sEv[sEvN++];
+    s_event_window++;
+    e = &s_event[s_event_n++];
     e->kind = (u8)kind;
     e->t = t;
     e->c = (s32)FManagerC::m_now_loop_proc * 10000 + c;
-    Coop_PfChain(e->h, 6, sp);
+    coop_profile_chain(e->h, 6, sp);
 }
 /* OS_SleepThread: the caller's thread waits (interrupts are off here) */
-extern "C" void Coop_PfSleep(OSThreadQueue *q) {
+extern "C" void coop_profile_sleep(OSThreadQueue *q) {
     u32 t0, t;
     int ph;
-    if (!Coop_PfMain()) {
-        ((void (*)(OSThreadQueue *))(void *)sSlTramp)(q);
+    if (!coop_profile_main()) {
+        ((void (*)(OSThreadQueue *))(void *)s_sleep_trampoline)(q);
         return;
     }
     t0 = (u32)OS_GetTick();
-    ((void (*)(OSThreadQueue *))(void *)sSlTramp)(q);
+    ((void (*)(OSThreadQueue *))(void *)s_sleep_trampoline)(q);
     t = (u32)OS_GetTick() - t0;
     ph = (int)FManagerC::m_now_loop_proc;
     if (ph != FManagerC::NONE) {
-        sBlkFr += t;
-        sBlkN++;
-        if (t > sBlkMax)
-            sBlkMax = t;
+        s_block_frame += t;
+        s_block_n++;
+        if (t > s_block_max)
+            s_block_max = t;
     }
-    if (sIn == 0 && t > (ph != FManagerC::NONE ? 1047u : 26182u)) /* 2 ms; 50 ms */
-        Coop_PfEvent(1, t, 0, (u32)&t0);
+    if (s_inside == 0 && t > (ph != FManagerC::NONE ? 1047u : 26182u)) /* 2 ms; 50 ms */
+        coop_profile_event(1, t, 0, (u32)&t0);
 }
-extern "C" int Coop_PfSave(char *d, u32 size, u32 file) {
+extern "C" int coop_profile_save(char *d, u32 size, u32 file) {
     u32 t0 = (u32)OS_GetTick(), t;
-    u8 in = sIn, me = (u8)Coop_PfMain();
+    u8 in = s_inside, me = (u8)coop_profile_main();
     int r;
     if (me)
-        sIn = in | 2;
-    r = ((int (*)(char *, u32, u32))(void *)sSvTramp)(d, size, file);
+        s_inside = in | 2;
+    r = ((int (*)(char *, u32, u32))(void *)s_save_trampoline)(d, size, file);
     t = (u32)OS_GetTick() - t0;
     if (me) {
-        sIn = in;
-        Coop_PfEvent(2, t, (s32)((file & 7) * 1000 + (size < 1000 ? size : 999)), (u32)&t0);
+        s_inside = in;
+        coop_profile_event(2, t, (s32)((file & 7) * 1000 + (size < 1000 ? size : 999)), (u32)&t0);
     }
     return r;
 }
-extern "C" int Coop_PfSndRead(u32 id, void *buf, u32 size, u32 off) {
+extern "C" int coop_profile_sound_read(u32 id, void *buf, u32 size, u32 off) {
     u32 t0 = (u32)OS_GetTick(), t;
-    u8 in = sIn, me = (u8)Coop_PfMain();
+    u8 in = s_inside, me = (u8)coop_profile_main();
     int r;
     if (me)
-        sIn = in | 4;
-    r = ((int (*)(u32, void *, u32, u32))(void *)sSaTramp)(id, buf, size, off);
+        s_inside = in | 4;
+    r = ((int (*)(u32, void *, u32, u32))(void *)s_sound_archive_trampoline)(id, buf, size, off);
     t = (u32)OS_GetTick() - t0;
     if (me) {
-        sIn = in;
+        s_inside = in;
         if (t > 523) /* 1 ms */
-            Coop_PfEvent(3, t, (s32)(id % 10000), (u32)&t0);
+            coop_profile_event(3, t, (s32)(id % 10000), (u32)&t0);
     }
     return r;
 }
 
-static int Coop_PfT(u32 t) { /* ticks -> tenths of % of a 30 fps frame (17,455 ticks) */
+static int coop_perf_t(u32 t) { /* ticks -> tenths of % of a 30 fps frame (17,455 ticks) */
     u32 v = t < 4000000u ? t * 1000u / 17455u : t / 17455u * 1000u;
     return (int)(v > 999999u ? 999999u : v);
 }
-extern "C" void *Coop_PfLoadFile(SharedFileRef *f) {
+extern "C" void *coop_profile_load_file(SharedFileRef *f) {
     u32 t0 = (u32)OS_GetTick(), t;
-    u8 in = sIn;
+    u8 in = s_inside;
     void *p;
-    sIn = in | 1;
-    p = ((void *(*)(SharedFileRef *))(void *)sLdTramp)(f);
-    sIn = in;
+    s_inside = in | 1;
+    p = ((void *(*)(SharedFileRef *))(void *)s_load_trampoline)(f);
+    s_inside = in;
     t = (u32)OS_GetTick() - t0;
-    sLdFr += t;
-    sLdWinN++;
-    sLdWinT += t;
-    if (t > 523 && sLdLogN < 8) { /* over 1 ms */
-        sLdLogN++;
-        Coop_Log(67, f->fileID, Coop_PfT(t), (int)FManagerC::m_now_loop_proc);
+    s_load_frame += t;
+    s_load_window_n++;
+    s_load_window_t += t;
+    if (t > 523 && s_load_log_n < 8) { /* over 1 ms */
+        s_load_log_n++;
+        coop_log(67, f->fileID, coop_perf_t(t), (int)FManagerC::m_now_loop_proc);
     }
     return p;
 }
-extern "C" void Coop_PfSendGX(u32 dmaNo, const void *src, u32 len) {
+extern "C" void coop_profile_send_gx(u32 dmaNo, const void *src, u32 len) {
     u16 t0 = OS_GetTickLo();
-    ((void (*)(u32, const void *, u32))(void *)sGxTramp)(dmaNo, src, len);
-    sGxFr += (u16)(OS_GetTickLo() - t0);
+    ((void (*)(u32, const void *, u32))(void *)s_gx_trampoline)(dmaNo, src, len);
+    s_gx_frame += (u16)(OS_GetTickLo() - t0);
 }
 
 /* the stacks: what lies below the deepest use so far stays the pattern */
-static void Coop_StkPaint(void) {
+static void coop_stack_paint(void) {
     u32 here = 0, sp = (u32)&here, *p, *e;
     OSIntrMode m;
-    sStkLo = OSi_LauncherThread.stackTop + 4; /* (its check word below) */
-    if (sp < sStkLo + 512 || sp >= OSi_LauncherThread.stack_bottom)
+    s_stack_lo = OSi_LauncherThread.stackTop + 4; /* (its check word below) */
+    if (sp < s_stack_lo + 512 || sp >= OSi_LauncherThread.stack_bottom)
         return; /* not on the launcher thread's stack */
     e = (u32 *)((sp - 256) & ~3u);
-    for (p = (u32 *)sStkLo; p < e; p++)
+    for (p = (u32 *)s_stack_lo; p < e; p++)
         *p = COOP_STK_PAT;
-    sStkPainted = (u32)e - sStkLo;
+    s_stack_painted = (u32)e - s_stack_lo;
     m = OS_DisableInterrupts(); /* (out of an interrupt the IRQ stack is empty) */
     for (p = (u32 *)COOP_IRQ_STK_LO; p < (u32 *)HW_DTCM_IRQ_STACK_END; p++)
         *p = COOP_STK_PAT;
     OS_RestoreInterrupts(m);
 }
-static u32 Coop_StkFree(u32 lo, u32 n) {
+static u32 coop_stack_free(u32 lo, u32 n) {
     const u32 *p = (const u32 *)lo, *e = (const u32 *)(lo + n);
     while (p < e && *p == COOP_STK_PAT)
         p++;
     return (u32)p - lo;
 }
 
-static void Coop_PfInit(void) {
+static void coop_profile_init(void) {
     int w;
     OSIntrMode m;
-    sInit = 1;
+    s_init = 1;
     for (w = 0; w < COOP_PC_W; w++)
-        sPcWatch[w] = 65535;
-    if (Coop_PfHook((void *)&Coop_LoadFile, (void *)&Coop_PfLoadFile, sLdTramp))
-        sHooks |= 1;
-    if (Coop_PfHook((void *)&MI_SendGXCommand, (void *)&Coop_PfSendGX, sGxTramp))
-        sHooks |= 2;
-    if (Coop_PfHook1((void *)&OS_SleepThread, (void *)&Coop_PfSleep, sSlTramp))
-        sHooks |= 8;
-    if (Coop_PfHook1((void *)&SaveImage::save_data_to_cart, (void *)&Coop_PfSave, sSvTramp))
-        sHooks |= 16;
-    if (Coop_PfHook1((void *)&NNS_SndArcReadFile, (void *)&Coop_PfSndRead, sSaTramp))
-        sHooks |= 32;
-    Coop_StkPaint();
+        s_pace_watch[w] = 65535;
+    if (coop_profile_hook((void *)&coop_load_file, (void *)&coop_profile_load_file, s_load_trampoline))
+        s_hooks |= 1;
+    if (coop_profile_hook((void *)&MI_SendGXCommand, (void *)&coop_profile_send_gx, s_gx_trampoline))
+        s_hooks |= 2;
+    if (coop_profile_hook_1((void *)&OS_SleepThread, (void *)&coop_profile_sleep, s_sleep_trampoline))
+        s_hooks |= 8;
+    if (coop_profile_hook_1((void *)&SaveImage::save_data_to_cart, (void *)&coop_profile_save, s_save_trampoline))
+        s_hooks |= 16;
+    if (coop_profile_hook_1((void *)&NNS_SndArcReadFile, (void *)&coop_profile_sound_read, s_sound_archive_trampoline))
+        s_hooks |= 32;
+    coop_stack_paint();
     m = OS_DisableInterrupts();
     COOP_TM3_H = 0;
-    OSi_EnterTimerCallback(3, Coop_PcSample, 0);
+    OSi_EnterTimerCallback(3, coop_pace_sample, 0);
     COOP_TM3_L = (u16)(0x10000 - COOP_PC_PERIOD);
     COOP_TM3_H = 193; /* start, interrupt, F/64 */
     OS_RestoreInterrupts(m);
-    sHooks |= 4;
-    sPcOn = 1;
+    s_hooks |= 4;
+    s_profile_pace_on = 1;
 }
 
-static int Coop_OvAt(u32 a) {
+static int coop_overlay_at(u32 a) {
     int i;
     for (i = 0; i < 12; i++)
         if (g_loaded_overlays[i].id != -1 && a - (u32)g_loaded_overlays[i].start < (u32)g_loaded_overlays[i].size)
             return g_loaded_overlays[i].id;
     return -1;
 }
-static int Coop_PfA(u32 a) { return (int)((a - 0x01ff8000u) >> 4); }
-static int Coop_PfH(u32 a) { return a != 0 ? (int)((a - 0x01ff8000u) >> 1) : 0; }
-static void Coop_PcDump(void) {
+static int coop_profile_a(u32 a) { return (int)((a - 0x01ff8000u) >> 4); }
+static int coop_profile_h(u32 a) { return a != 0 ? (int)((a - 0x01ff8000u) >> 1) : 0; }
+static void coop_pace_dump(void) {
     u16 cnt[16];
     u32 adr[16], wnew[COOP_PC_W], wcnt[COOP_PC_W];
     u32 i, k, n = 0, s;
     int w;
-    Coop_Log(104, (int)sPcN, (int)sPcOut, (int)sPcBios);
-    Coop_Log(107, (int)sPcPh[FManagerC::EXECUTE], (int)sPcPh[FManagerC::DRAW], (int)sPcPh[FManagerC::NONE]);
-    Coop_Log(108, (int)(sPcPh[FManagerC::CREATE] + sPcPh[FManagerC::DELETE]), (int)sPcPh[FManagerC::CONNECT],
-             sHooks);
+    coop_log(104, (int)s_pace_n, (int)s_pace_out, (int)s_pace_bios);
+    coop_log(107, (int)s_pace_ph[FManagerC::EXECUTE], (int)s_pace_ph[FManagerC::DRAW], (int)s_pace_ph[FManagerC::NONE]);
+    coop_log(108, (int)(s_pace_ph[FManagerC::CREATE] + s_pace_ph[FManagerC::DELETE]), (int)s_pace_ph[FManagerC::CONNECT],
+             s_hooks);
     /* the 16 hottest buckets, ITCM and main RAM together (one pass, kept sorted) */
     for (i = 0; i < COOP_PC_NI + COOP_PC_NM; i++) {
-        u16 c = i < COOP_PC_NI ? sPcI[i] : sPcM[i - COOP_PC_NI];
+        u16 c = i < COOP_PC_NI ? s_pace_i[i] : s_pace_m[i - COOP_PC_NI];
         if (c == 0 || (n == 16 && c <= cnt[15]))
             continue;
         k = n < 16 ? n++ : 15;
@@ -408,26 +408,26 @@ static void Coop_PcDump(void) {
         adr[k] = i < COOP_PC_NI ? HW_ITCM + (i << 6) : HW_MAIN_MEM + ((i - COOP_PC_NI) << 9);
     }
     for (k = 0; k < n; k++)
-        Coop_Log(105, Coop_PfA(adr[k]), cnt[k], Coop_OvAt(adr[k]));
+        coop_log(105, coop_profile_a(adr[k]), cnt[k], coop_overlay_at(adr[k]));
     /* last window's watched buckets, 32 bytes at a time: the 2 hottest parts */
     for (w = 0; w < COOP_PC_W; w++) {
         int j, b1 = -1, b2 = -1;
-        if (sPcWatch[w] == 65535)
+        if (s_pace_watch[w] == 65535)
             continue;
         for (j = 0; j < 16; j++) {
-            if (sPcFine[w][j] == 0)
+            if (s_pace_fine[w][j] == 0)
                 continue;
-            if (b1 < 0 || sPcFine[w][j] > sPcFine[w][b1]) {
+            if (b1 < 0 || s_pace_fine[w][j] > s_pace_fine[w][b1]) {
                 b2 = b1;
                 b1 = j;
-            } else if (b2 < 0 || sPcFine[w][j] > sPcFine[w][b2]) {
+            } else if (b2 < 0 || s_pace_fine[w][j] > s_pace_fine[w][b2]) {
                 b2 = j;
             }
         }
         if (b1 >= 0)
-            Coop_Log(106, Coop_PfA(HW_MAIN_MEM + ((u32)sPcWatch[w] << 9) + (b1 << 5)), sPcFine[w][b1], w);
+            coop_log(106, coop_profile_a(HW_MAIN_MEM + ((u32)s_pace_watch[w] << 9) + (b1 << 5)), s_pace_fine[w][b1], w);
         if (b2 >= 0)
-            Coop_Log(106, Coop_PfA(HW_MAIN_MEM + ((u32)sPcWatch[w] << 9) + (b2 << 5)), sPcFine[w][b2], w);
+            coop_log(106, coop_profile_a(HW_MAIN_MEM + ((u32)s_pace_watch[w] << 9) + (b2 << 5)), s_pace_fine[w][b2], w);
     }
     /* the next window watches this one's 8 hottest main-RAM buckets */
     for (w = 0; w < COOP_PC_W; w++) {
@@ -435,7 +435,7 @@ static void Coop_PcDump(void) {
         wcnt[w] = 0;
     }
     for (i = 0; i < COOP_PC_NM; i++) {
-        u32 c = sPcM[i];
+        u32 c = s_pace_m[i];
         if (c <= wcnt[COOP_PC_W - 1])
             continue;
         for (w = COOP_PC_W - 1; w > 0 && wcnt[w - 1] < c; w--) {
@@ -449,66 +449,66 @@ static void Coop_PcDump(void) {
     for (s = 0, i = 0; i < 12; i++)
         if (g_loaded_overlays[i].id != -1)
             s = s * 31u + (u32)g_loaded_overlays[i].id * 7u + (u32)g_loaded_overlays[i].start;
-    if (s != sOvSum) {
-        sOvSum = s;
+    if (s != s_overlay_sum) {
+        s_overlay_sum = s;
         for (i = 0; i < 12; i++)
             if (g_loaded_overlays[i].id != -1 && g_loaded_overlays[i].size != 0)
-                Coop_Log(109, g_loaded_overlays[i].id, Coop_PfA((u32)g_loaded_overlays[i].start), g_loaded_overlays[i].size);
+                coop_log(109, g_loaded_overlays[i].id, coop_profile_a((u32)g_loaded_overlays[i].start), g_loaded_overlays[i].size);
     }
-    Coop_Log(66, (int)Coop_StkFree(sStkLo, sStkPainted), (int)Coop_StkFree(COOP_IRQ_STK_LO, HW_DTCM_IRQ_STACK_END - COOP_IRQ_STK_LO),
-             (int)sStkPainted);
+    coop_log(66, (int)coop_stack_free(s_stack_lo, s_stack_painted), (int)coop_stack_free(COOP_IRQ_STK_LO, HW_DTCM_IRQ_STACK_END - COOP_IRQ_STK_LO),
+             (int)s_stack_painted);
     {   /* a new window (the interrupt only adds: a sample lost to the clear does not matter) */
         OSIntrMode m = OS_DisableInterrupts();
-        MI_CpuClear8(sPcM, sizeof(sPcM));
-        MI_CpuClear8(sPcI, sizeof(sPcI));
-        MI_CpuClear8(sPcFine, sizeof(sPcFine));
-        MI_CpuClear8(sPcPh, sizeof(sPcPh));
-        sPcN = sPcOut = sPcBios = 0;
+        MI_CpuClear8(s_pace_m, sizeof(s_pace_m));
+        MI_CpuClear8(s_pace_i, sizeof(s_pace_i));
+        MI_CpuClear8(s_pace_fine, sizeof(s_pace_fine));
+        MI_CpuClear8(s_pace_ph, sizeof(s_pace_ph));
+        s_pace_n = s_pace_out = s_pace_bios = 0;
         for (w = 0; w < COOP_PC_W; w++)
-            sPcWatch[w] = (u16)wnew[w];
+            s_pace_watch[w] = (u16)wnew[w];
         OS_RestoreInterrupts(m);
     }
 }
 
-/* Coop_PerfFrame (coop_native.cpp), once a frame: the frame's load and GX
+/* coop_perf_frame (coop_native.cpp), once a frame: the frame's load and GX
    ticks, then zero */
-extern "C" void Coop_ProfTake(u32 *ld, u32 *gx) {
-    *ld = sLdFr;
-    *gx = sGxFr;
-    sGxWin += sGxFr;
-    sLdFr = sGxFr = 0;
+extern "C" void coop_profile_take(u32 *ld, u32 *gx) {
+    *ld = s_load_frame;
+    *gx = s_gx_frame;
+    s_gx_window += s_gx_frame;
+    s_load_frame = s_gx_frame = 0;
 }
-/* Coop_AcFrame (coop_native.cpp), once a frame */
-extern "C" void Coop_ProfFrame(void) {
-    if (!sInit)
-        Coop_PfInit();
+/* coop_actors_frame (coop_native.cpp), once a frame */
+extern "C" void coop_profile_frame(void) {
+    if (!s_init)
+        coop_profile_init();
     {   /* the waits of the frame that ended (after its spike record, 100-103) */
         int i;
-        for (i = 0; i < sEvN; i++) {
-            const CoopPfEv *e = &sEv[i];
-            Coop_Log(110, e->kind, Coop_PfT(e->t), (int)e->c);
-            Coop_Log(111, Coop_PfH(e->h[0]), Coop_PfH(e->h[1]), Coop_PfH(e->h[2]));
-            Coop_Log(113, Coop_PfH(e->h[3]), Coop_PfH(e->h[4]), Coop_PfH(e->h[5]));
+        for (i = 0; i < s_event_n; i++) {
+            const CoopProfileEvent *e = &s_event[i];
+            coop_log(110, e->kind, coop_perf_t(e->t), (int)e->c);
+            coop_log(111, coop_profile_h(e->h[0]), coop_profile_h(e->h[1]), coop_profile_h(e->h[2]));
+            coop_log(113, coop_profile_h(e->h[3]), coop_profile_h(e->h[4]), coop_profile_h(e->h[5]));
         }
-        sEvN = 0;
-        if (sBlkFr > 1047) /* 2 ms */
-            Coop_Log(112, Coop_PfT(sBlkFr), (int)sBlkN, Coop_PfT(sBlkMax));
-        sBlkFr = sBlkN = sBlkMax = 0;
+        s_event_n = 0;
+        if (s_block_frame > 1047) /* 2 ms */
+            coop_log(112, coop_perf_t(s_block_frame), (int)s_block_n, coop_perf_t(s_block_max));
+        s_block_frame = s_block_n = s_block_max = 0;
     }
-    if (++sWin >= 64) {
-        if (sLdWinN != 0 || sGxWin != 0)
-            Coop_Log(60, (int)sLdWinN, Coop_PfT(sLdWinT), Coop_PfT(sGxWin / 64));
-        sWin = 0;
-        sLdWinN = sLdWinT = sGxWin = 0;
-        sEvWin = 0;
-        sLdLogN = 0;
+    if (++s_window >= 64) {
+        if (s_load_window_n != 0 || s_gx_window != 0)
+            coop_log(60, (int)s_load_window_n, coop_perf_t(s_load_window_t), coop_perf_t(s_gx_window / 64));
+        s_window = 0;
+        s_load_window_n = s_load_window_t = s_gx_window = 0;
+        s_event_window = 0;
+        s_load_log_n = 0;
     }
-    if (++sPcFr >= 256) {
-        sPcFr = 0;
-        if (sPcOn)
-            Coop_PcDump();
+    if (++s_pace_frame >= 256) {
+        s_pace_frame = 0;
+        if (s_profile_pace_on)
+            coop_pace_dump();
     }
 }
 #else
-extern "C" void Coop_ProfNone(void) {} /* (the play build: an object not empty) */
+extern "C" void coop_profile_none(void) {} /* (the play build: an object not empty) */
 #endif

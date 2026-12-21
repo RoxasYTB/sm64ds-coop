@@ -8,15 +8,15 @@
    screen (coop_crash.cpp: which overlay a code address is in). */
 #include "base_types.h"
 #define COOP_ISD_ARM9 0 /* OVERLAYPROC_ARM9 */
-extern "C" void Coop_CrashOvIn(u32 ram, u32 rom, u32 size);
-extern "C" void Coop_CrashOvOut(u32 ram);
+extern "C" void coop_crash_overlay_in(u32 ram, u32 rom, u32 size);
+extern "C" void coop_crash_overlay_out(u32 ram);
 extern "C" int _ISDbgLib_RegistOverlayInfo(int proc, u32 ram, u32 rom, u32 size) {
     if (proc == COOP_ISD_ARM9)
-        Coop_CrashOvIn(ram, rom, size);
+        coop_crash_overlay_in(ram, rom, size);
     return 0;
 }
 extern "C" int _ISDbgLib_UnregistOverlayInfo(int proc, u32 ram, u32) {
     if (proc == COOP_ISD_ARM9)
-        Coop_CrashOvOut(ram);
+        coop_crash_overlay_out(ram);
     return 0;
 }

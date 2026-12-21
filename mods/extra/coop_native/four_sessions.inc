@@ -1,14 +1,14 @@
 /* coop_native.cpp's part: the 4-player mode's sessions: the meeting, the host's plan. Included by coop_native.cpp in its
    place (one translation unit: not built alone). */
 /* ---- The 4-player mode's sessions ----
-   The host plans (Coop_NsPlanMake, every packet of its): in each level, the
+   The host plans (coop_sync_plan_make, every packet of its): in each level, the
    consoles free to meet there get a session number together, and its world
    transfer roles (the one there longest has the world). A session that runs
    takes a newcomer by starting over, all its members at one frame fr (the
    newest frame the host saw of them + COOP_PLAN_FR), the newcomer once one
    of them runs the new number; one newcomer at a time, a transfer done
    first. A console goes alone when its level changes: the others run its
-   player to its last frame and go on (Coop_NsDrop). */
+   player to its last frame and go on (coop_sync_drop). */
 #define COOP_PLAN_FR 12     /* frames ahead for a session's start over */
 #define COOP_PLAN_WAIT 120  /* frames a planned console has to start */
 #define COOP_PLAN_FRESH 18  /* age8 under this (150 frames): a level just come to (no transfer)... */
@@ -20,9 +20,9 @@
    every time: the differing blocks and the spawned section only. */
 #define COOP_PLAN_TRUST 0
 /* a console's blob says it plays this level, and the same star there */
-static int Coop_StarOf(int aid, int lv, u8 *star) {
-    const CoopBlPeer *pb = &sBlP[aid & (COOP_MAX_PLAYERS - 1)];
-    if (aid == Coop_GetLocalAid()) {
+static int coop_star_of(int aid, int lv, u8 *star) {
+    const CoopBlobPeer *pb = &s_blob_p[aid & (COOP_MAX_PLAYERS - 1)];
+    if (aid == coop_get_local_aid()) {
         *star = g_current_star_id;
         return 1;
     }
@@ -44,91 +44,91 @@ static int Coop_StarOf(int aid, int lv, u8 *star) {
    state as we see it, and the players by slot:
      173 aid*1000+ctl*100+age  level*1000+star  haveOk*100+haveVer
      174 slot*100+aid  player?*10+inStage  level*1000+area (its peers[] entry) */
-extern "C" int Coop_IsPeerInStage(int slot, u8 levelId, s8 areaId);
+extern "C" int coop_is_peer_in_stage(int slot, u8 levelId, s8 areaId);
 extern "C++" s8 g_current_area_id;
-static void Coop_Diag4(void) {
+static void coop_diag_4(void) {
     const CoopRuntime *rt = COOP_RT;
     int a, s;
-    if (rt == 0 || !Coop_Four() || (sLvAge & 127) != 64)
+    if (rt == 0 || !coop_four() || (s_level_age & 127) != 64)
         return;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
-        const CoopBlPeer *pb = &sBlP[a];
-        if (a == Coop_GetLocalAid() || !(rt->connectedMask & (1u << a)))
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a == coop_get_local_aid() || !(rt->connectedMask & (1u << a)))
             continue;
-        Coop_Log(173, a * 1000 + pb->pCtl * 100 + (pb->ctlAge > 99 ? 99 : pb->ctlAge), pb->pLevel * 1000 + (pb->haveOk ? pb->have[5] : 255),
+        coop_log(173, a * 1000 + pb->pCtl * 100 + (pb->ctlAge > 99 ? 99 : pb->ctlAge), pb->pLevel * 1000 + (pb->haveOk ? pb->have[5] : 255),
                  pb->haveOk * 100 + pb->haveVer);
     }
     for (s = 1; s < COOP_MAX_PLAYERS; s++) {
-        int aid = Coop_PuppetToAid(s) & (COOP_MAX_PLAYERS - 1);
+        int aid = coop_puppet_to_aid(s) & (COOP_MAX_PLAYERS - 1);
         const CoopPlayerState *st = &rt->peers[aid];
-        Coop_Log(174, s * 100 + aid, (g_players[s] != 0) * 10 + (Coop_IsPeerInStage(s, (u8)g_current_sublevel, g_current_area_id) != 0),
+        coop_log(174, s * 100 + aid, (g_players[s] != 0) * 10 + (coop_is_peer_in_stage(s, (u8)g_current_sublevel, g_current_area_id) != 0),
                  st->levelId * 1000 + (u8)st->areaId);
     }
 }
 #endif
 #if COOP_LOG
-static u8 sMeetWhy; /* (debug: log 169, why a member does not start the host's session) */
-static u16 sMeetWhyT;
-static int Coop_MeetNo(int why, int a, int b) {
-    if (why != sMeetWhy || ++sMeetWhyT >= 120) {
-        sMeetWhy = (u8)why;
-        sMeetWhyT = 0;
+static u8 s_meet_why; /* (debug: log 169, why a member does not start the host's session) */
+static u16 s_meet_why_t;
+static int coop_meet_no(int why, int a, int b) {
+    if (why != s_meet_why || ++s_meet_why_t >= 120) {
+        s_meet_why = (u8)why;
+        s_meet_why_t = 0;
         if (why == 1 && (a & 128) && g_players[0] != 0) /* entering: which state, step, arg */
             b = (g_players[0]->is_state(st_level_enter) ? 1 : 2) | g_players[0]->m_state_step << 4 | g_players[0]->m_state_work << 12 |
                 (g_players[0]->m_state_timer & U8_MAX) << 16, a |= (g_players[0]->m_pos.y >> 12 & 0xfff) << 12;
-        Coop_Log(169, why, a, b);
+        coop_log(169, why, a, b);
     }
     return 0;
 }
 #else
-#define Coop_MeetNo(why, a, b) 0
+#define coop_meet_no(why, a, b) 0
 #endif
-static int Coop_MeetNow4(void) {
-    const CoopPlan *pl = Coop_Plan4();
-    int me = Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1), lv = Coop_MyLevel(), a, n = 0, on = 0;
+static int coop_meet_now_4(void) {
+    const CoopPlan *pl = coop_plan_4();
+    int me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), lv = coop_my_level(), a, n = 0, on = 0;
     u8 g = (u8)(pl->pl[me] >> 3), st;
-    if (!Coop_CanMeet())
-        return Coop_MeetNo(1, Coop_CanMeetWhy(), sBl.cool);
-    if (g == 0 || g == sNsGenDone)
-        return Coop_MeetNo(2, g, sNsGenDone);
+    if (!coop_can_meet())
+        return coop_meet_no(1, coop_can_meet_why(), s_blob.cool);
+    if (g == 0 || g == s_sync_generate_done)
+        return coop_meet_no(2, g, s_sync_generate_done);
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
-        const CoopBlPeer *pb = &sBlP[a];
-        const CoopLs *r;
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        const CoopLinkStep *r;
         if (a == me || (pl->pl[a] >> 3) != g)
             continue;
         if (!pb->pCtl || pb->ctlAge > 12 || pb->pLevel != (u8)lv)
-            return Coop_MeetNo(3, a * 1000 + pb->pCtl * 100 + pb->ctlAge, pb->pLevel * 1000 + lv); /* (not here yet, or no more) */
-        if (Coop_InCourse() && (!Coop_StarOf(a, lv, &st) || st != g_current_star_id))
-            return Coop_MeetNo(4, a, g_current_star_id); /* other stars, other objects (known first) */
-        r = Coop_Rx4Ls(a);
+            return coop_meet_no(3, a * 1000 + pb->pCtl * 100 + pb->ctlAge, pb->pLevel * 1000 + lv); /* (not here yet, or no more) */
+        if (coop_in_course() && (!coop_star_of(a, lv, &st) || st != g_current_star_id))
+            return coop_meet_no(4, a, g_current_star_id); /* other stars, other objects (known first) */
+        r = coop_recv_4_link_step(a);
         if (r->magic == 'L' && r->epoch == (u8)lv && r->sess == (u8)(1 | g << 3))
             on = 1;
         n++;
     }
     if (n == 0)
-        return Coop_MeetNo(5, n, pl->frOld * 10 + on); /* (a start over: Coop_NsPendStart waits for its members) */
-    sNsGen = g;
-    sNsRole = (u8)(pl->pl[me] & 7);
-    sNsGenDone = g;
-    Coop_NsReset();
-    Coop_Log(53, lv, 100 + g, sNsRole * 10 + n);
+        return coop_meet_no(5, n, pl->frOld * 10 + on); /* (a start over: coop_sync_pending_start waits for its members) */
+    s_sync_generate = g;
+    s_sync_role = (u8)(pl->pl[me] & 7);
+    s_sync_generate_done = g;
+    coop_sync_reset();
+    coop_log(53, lv, 100 + g, s_sync_role * 10 + n);
     return 1;
 }
 /* what rides along our record (coop_four.cpp) */
-extern "C" void Coop_NsLs4X(CoopLs4X *x) {
+extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
     int i;
-    x->cmdLast = (s16)sWxPubLast;
+    x->cmdLast = (s16)s_transfer_publish_last;
     for (i = 0; i < COOP_LS4_NCMD; i++)
-        x->cmd[i] = sWx.cmd[(sWxPubLast - (COOP_LS4_NCMD - 1) + i) & 31];
-    x->age8 = (u8)(sLvAge >= 255 * 8 ? 255 : sLvAge >> 3);
+        x->cmd[i] = s_transfer.cmd[(s_transfer_publish_last - (COOP_LS4_NCMD - 1) + i) & 31];
+    x->age8 = (u8)(s_level_age >= 255 * 8 ? 255 : s_level_age >> 3);
     /* busy too from an arrival's first pass to its second (asked at the
-       first's end, Coop_WxEnd; the frames Coop_WxRepair waits for the ask
+       first's end, coop_transfer_end; the frames coop_transfer_repair waits for the ask
        to be in every record): the host's plan saw a gap there and let the
        next arrival start a new session, which cut the second pass short,
        its console kept what moved meanwhile (L8 4P: a goomba on aid 1,
        COOP 20 360 frames later). (60 frames at most: an ask none takes
        stops no arrival.) */
-    x->wxf = (u8)Coop_WxfNow();
+    x->wxf = (u8)coop_transfer_flag_now();
 }
 /* the host's plan */
 static struct {
@@ -137,27 +137,27 @@ static struct {
     u8 lv[32];                                   /* by number: its level */
     u8 next, frOld, frT;
     s16 fr;
-} sPlan;
-typedef struct CoopPlInfo { u8 lv, meet, run, age, busy; s32 f; } CoopPlInfo;
-static void Coop_PlInfo(int a, CoopPlInfo *o) {
+} s_plan;
+typedef struct CoopPlanInfo { u8 lv, meet, run, age, busy; s32 f; } CoopPlanInfo;
+static void coop_plan_info(int a, CoopPlanInfo *o) {
     const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
     MI_CpuClear8(o, sizeof(*o));
     o->lv = COOP_NO_LEVEL;
-    if (a == Coop_GetLocalAid()) {
-        o->lv = (u8)Coop_MyLevel();
-        o->meet = (u8)(Coop_CanMeet() != 0);
-        o->run = Coop_NativeRunning() || sNsPend ? sNsGen : 0;
-        o->age = (u8)(sLvAge >= 255 * 8 ? 255 : sLvAge >> 3);
-        o->busy = (u8)(Coop_NativeRunning() && Coop_WxBusy());
-        o->f = sNs.F;
+    if (a == coop_get_local_aid()) {
+        o->lv = (u8)coop_my_level();
+        o->meet = (u8)(coop_can_meet() != 0);
+        o->run = coop_native_running() || s_sync_pending ? s_sync_generate : 0;
+        o->age = (u8)(s_level_age >= 255 * 8 ? 255 : s_level_age >> 3);
+        o->busy = (u8)(coop_native_running() && coop_transfer_busy());
+        o->f = s_sync.F;
         return;
     }
     if (!(rt->connectedMask & (1u << a)))
         return;
     {
-        const CoopBlPeer *pb = &sBlP[a];
-        const CoopLs *r = Coop_Rx4Ls(a);
-        const CoopLs4X *x = Coop_Rx4X(a);
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        const CoopLinkStep *r = coop_recv_4_link_step(a);
+        const CoopLinkStep4X *x = coop_recv_4_x(a);
         if (!pb->pCtl || pb->ctlAge > 30)
             return;
         o->lv = pb->pLevel;
@@ -166,54 +166,54 @@ static void Coop_PlInfo(int a, CoopPlInfo *o) {
             o->run = COOP_GEN(r->sess);
         o->age = x->age8;
         o->busy = (u8)(x->wxf & 1);
-        o->f = Coop_Uf(r->own.f);
+        o->f = coop_frame_from_16(r->own.f);
     }
 }
-static u8 Coop_PlanNew(const CoopPlInfo *in) {
+static u8 coop_plan_new(const CoopPlanInfo *in) {
     int k, a, used;
     for (k = 0; k < 31; k++) {
-        sPlan.next = (u8)(sPlan.next % 31 + 1);
+        s_plan.next = (u8)(s_plan.next % 31 + 1);
         used = 0;
         for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            used |= sPlan.g[a] == sPlan.next || in[a].run == sPlan.next;
+            used |= s_plan.g[a] == s_plan.next || in[a].run == s_plan.next;
         if (!used)
-            return sPlan.next;
+            return s_plan.next;
     }
     return 0;
 }
-static void Coop_PlanGive(int a, u8 g, u8 r) {
-    sPlan.g[a] = g;
-    sPlan.r[a] = r;
-    sPlan.t[a] = 0;
+static void coop_plan_give(int a, u8 g, u8 r) {
+    s_plan.g[a] = g;
+    s_plan.r[a] = r;
+    s_plan.t[a] = 0;
 }
-extern "C" void Coop_NsPlanMake(CoopPlan *out) {
-    CoopPlInfo in[COOP_MAX_PLAYERS];
+extern "C" void coop_sync_plan_make(CoopPlan *out) {
+    CoopPlanInfo in[COOP_MAX_PLAYERS];
     int a, b;
     for (a = 0; a < COOP_MAX_PLAYERS; a++)
-        Coop_PlInfo(a, &in[a]);
+        coop_plan_info(a, &in[a]);
     /* what was given: kept while it runs, else for COOP_PLAN_WAIT frames in its level */
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
-        u8 g = sPlan.g[a];
-        if (in[a].run != 0 && in[a].run != g && in[a].run != sPlan.frOld)
-            Coop_PlanGive(a, in[a].run, sPlan.r[a]); /* (it runs another: that one) */
+        u8 g = s_plan.g[a];
+        if (in[a].run != 0 && in[a].run != g && in[a].run != s_plan.frOld)
+            coop_plan_give(a, in[a].run, s_plan.r[a]); /* (it runs another: that one) */
         else if (g != 0 && in[a].run == g)
-            sPlan.t[a] = 0;
-        else if (g != 0 && (in[a].lv != sPlan.lv[g & 31] || ++sPlan.t[a] > COOP_PLAN_WAIT) &&
-                 (sPlan.frOld == 0 || in[a].run != sPlan.frOld)) {
+            s_plan.t[a] = 0;
+        else if (g != 0 && (in[a].lv != s_plan.lv[g & 31] || ++s_plan.t[a] > COOP_PLAN_WAIT) &&
+                 (s_plan.frOld == 0 || in[a].run != s_plan.frOld)) {
             /* (frOld 0 is no start over: a console running nothing loses its
                number too, else a session over kept it forever, never a new one) */
-            Coop_Log(175, a, g, in[a].lv * 1000 + sPlan.lv[g & 31]);
-            sPlan.g[a] = sPlan.r[a] = 0;
+            coop_log(175, a, g, in[a].lv * 1000 + s_plan.lv[g & 31]);
+            s_plan.g[a] = s_plan.r[a] = 0;
         }
     }
-    if (sPlan.frOld != 0) { /* a start over: done when none runs the old number (or given up) */
+    if (s_plan.frOld != 0) { /* a start over: done when none runs the old number (or given up) */
         int left = 0;
         for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            left |= in[a].run == sPlan.frOld;
-        if (!left || ++sPlan.frT > COOP_PLAN_WAIT)
-            sPlan.frOld = 0;
+            left |= in[a].run == s_plan.frOld;
+        if (!left || ++s_plan.frT > COOP_PLAN_WAIT)
+            s_plan.frOld = 0;
     }
-    if (sPlan.frOld == 0) {
+    if (s_plan.frOld == 0) {
         for (a = 0; a < COOP_MAX_PLAYERS; a++) {
             u8 lv = in[a].lv, rg = 0, st0 = 0, st;
             int nR = 0, nC = 0, busy = 0, c[COOP_MAX_PLAYERS], src = -1, n = -1, fresh = COOP_PLAN_TRUST, course;
@@ -225,7 +225,7 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                     break;
             if (b < a)
                 continue; /* (this level done at its lowest aid) */
-            course = Coop_IsCourse((s8)lv);
+            course = coop_is_course((s8)lv);
             /* the session running here (the number most of them run) */
             for (b = 0; b < COOP_MAX_PLAYERS; b++)
                 if (in[b].lv == lv && in[b].run != 0) {
@@ -242,30 +242,30 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                     continue;
                 if (rg != 0 && in[b].run == rg) {
                     nR++;
-                    busy |= in[b].busy || (b == Coop_GetLocalAid() && Coop_WxfNow());
-                    if (src < 0 || b == Coop_GetLocalAid())
+                    busy |= in[b].busy || (b == coop_get_local_aid() && coop_transfer_flag_now());
+                    if (src < 0 || b == coop_get_local_aid())
                         src = b; /* (the host if it is one: its stream goes out direct) */
                     if (in[b].f > fmax)
                         fmax = in[b].f;
                     if (in[b].age >= COOP_PLAN_FRESH)
                         fresh = 0;
-                } else if (in[b].run == 0 && in[b].meet && sPlan.g[b] == 0) {
+                } else if (in[b].run == 0 && in[b].meet && s_plan.g[b] == 0) {
                     c[nC++] = b;
                 }
             }
             if (course) { /* the same star only (the session's, or the first one's) */
                 int k = 0, ok = 0;
                 if (nR > 0)
-                    ok = Coop_StarOf(src, lv, &st0);
+                    ok = coop_star_of(src, lv, &st0);
 #if COOP_FIX_PLANSTAR
                 /* (no session yet: the star most of them play, the lowest aid's on a tie) */
                 for (b = 0; b < nC && nR == 0; b++) {
                     int j, cnt = 0;
                     u8 sb, sj;
-                    if (!Coop_StarOf(c[b], lv, &sb))
+                    if (!coop_star_of(c[b], lv, &sb))
                         continue;
                     for (j = 0; j < nC; j++)
-                        cnt += Coop_StarOf(c[j], lv, &sj) && sj == sb;
+                        cnt += coop_star_of(c[j], lv, &sj) && sj == sb;
                     if (cnt > k) {
                         k = cnt;
                         st0 = sb;
@@ -275,7 +275,7 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                 k = 0;
 #endif
                 for (b = 0; b < nC; b++) {
-                    if (!Coop_StarOf(c[b], lv, &st))
+                    if (!coop_star_of(c[b], lv, &st))
                         continue;
                     if (!ok) {
                         st0 = st;
@@ -297,20 +297,20 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                     if (in[b].lv == lv && in[b].run == rg &&
                         (in[b].age > in[n].age + COOP_PLAN_SAME || in[n].age > in[b].age + COOP_PLAN_SAME))
                         fresh = 0;
-                g = Coop_PlanNew(in);
+                g = coop_plan_new(in);
                 if (g == 0)
                     continue;
-                sPlan.lv[g] = lv;
+                s_plan.lv[g] = lv;
                 for (b = 0; b < COOP_MAX_PLAYERS; b++)
                     if (in[b].lv == lv && in[b].run == rg)
-                        Coop_PlanGive(b, g, fresh ? 0 : b == src ? 1 : 3);
-                Coop_PlanGive(n, g, fresh ? 0 : 2);
-                sPlan.frOld = rg;
-                sPlan.frT = 0;
-                sPlan.fr = (s16)(fmax + COOP_PLAN_FR);
-                Coop_Log(165, lv, g, rg * 1000 + n * 100 + src * 10 + fresh);
+                        coop_plan_give(b, g, fresh ? 0 : b == src ? 1 : 3);
+                coop_plan_give(n, g, fresh ? 0 : 2);
+                s_plan.frOld = rg;
+                s_plan.frT = 0;
+                s_plan.fr = (s16)(fmax + COOP_PLAN_FR);
+                coop_log(165, lv, g, rg * 1000 + n * 100 + src * 10 + fresh);
             } else if (nR == 0 && nC >= 2) {
-                u8 g = Coop_PlanNew(in);
+                u8 g = coop_plan_new(in);
                 int k;
                 if (g == 0)
                     continue;
@@ -318,10 +318,10 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                     if (in[c[k]].age >= COOP_PLAN_FRESH ||
                         in[c[k]].age > in[c[0]].age + COOP_PLAN_SAME || in[c[0]].age > in[c[k]].age + COOP_PLAN_SAME)
                         fresh = 0; /* (old, or not come together) */
-                sPlan.lv[g] = lv;
+                s_plan.lv[g] = lv;
                 if (fresh) { /* all just came: the same fresh level, no transfer */
                     for (k = 0; k < nC; k++)
-                        Coop_PlanGive(c[k], g, 0);
+                        coop_plan_give(c[k], g, 0);
                 } else { /* the one there longest has the world; one newcomer */
                     src = c[0];
                     for (k = 1; k < nC; k++)
@@ -331,67 +331,67 @@ extern "C" void Coop_NsPlanMake(CoopPlan *out) {
                     for (k = 0; k < nC; k++)
                         if (c[k] != src && in[c[k]].age > in[n].age)
                             n = c[k];
-                    Coop_PlanGive(src, g, 1);
-                    Coop_PlanGive(n, g, 2);
+                    coop_plan_give(src, g, 1);
+                    coop_plan_give(n, g, 2);
                 }
-                Coop_Log(166, lv, g, nC * 100 + fresh);
+                coop_log(166, lv, g, nC * 100 + fresh);
             }
         }
     }
     for (a = 0; a < COOP_MAX_PLAYERS; a++)
-        out->pl[a] = (u8)(sPlan.g[a] << 3 | sPlan.r[a]);
-    out->frOld = sPlan.frOld;
+        out->pl[a] = (u8)(s_plan.g[a] << 3 | s_plan.r[a]);
+    out->frOld = s_plan.frOld;
     out->pad = 0;
-    out->fr = sPlan.fr;
+    out->fr = s_plan.fr;
 }
 /* At the meeting's first common frame, on both consoles alike. */
-static void Coop_MeetSync(void) {
+static void coop_meet_sync(void) {
     g_actor_rng = COOP_ACTOR_SEED; /* the random states: the same from here */
     g_minigame_rng = 0x0badcafe;
     s_player_rng = 0x1234abcd;
     {
-        int k, nk = sFour ? sNs.nm : 1;
+        int k, nk = s_four ? s_sync.nm : 1;
         for (k = 0; k < nk; k++) { /* (4-player mode: every member's, by aid) */
-            if (sFour)
-                Coop_BlFor(sNs.m[k].aid);
-            if (Coop_BlobReady()) {
+            if (s_four)
+                coop_blob_for(s_sync.m[k].aid);
+            if (coop_blob_ready()) {
                 u32 ev = 0;
                 int i, w;
-                sByIdN = 0; /* a new Coop_ObjById batch */
+                s_by_id_n = 0; /* a new coop_object_by_id batch */
                 for (i = 0; i < 4; i++)
-                    ev |= (u32)Coop_Bl1()->have[6 + i] << (i * 8);
+                    ev |= (u32)coop_blob_1()->have[6 + i] << (i * 8);
                 s_event_flags |= (s32)ev; /* the union, both sides */
                 for (w = 0; w < 16; w++)
-                    Coop_GoneApply(w, Coop_HaveWord(w));
-                Coop_ObjApply(0); /* both consoles: the further state of each object */
+                    coop_gone_apply(w, coop_have_word(w));
+                coop_object_apply(0); /* both consoles: the further state of each object */
             }
         }
-        Coop_BlFor(-1);
+        coop_blob_for(-1);
     }
-    Coop_Log(55, g_current_sublevel, g_current_star_id, Coop_BlobReady());
+    coop_log(55, g_current_sublevel, g_current_star_id, coop_blob_ready());
 }
 /* The other player's counters, from its blob (both consoles alike). */
-static void Coop_PeerCounters(int slot) { /* (the blob: Coop_Bl1's) */
-    if (!Coop_BlobReady())
+static void coop_peer_counters(int slot) { /* (the blob: coop_blob_1's) */
+    if (!coop_blob_ready())
         return;
-    g_num_coins[slot] = (short)(Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8);
-    g_num_red_coins[slot] = (s8)Coop_Bl1()->have[3];
-    g_num_stage_stars[slot] = (s8)Coop_Bl1()->have[4];
+    g_num_coins[slot] = (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8);
+    g_num_red_coins[slot] = (s8)coop_blob_1()->have[3];
+    g_num_stage_stars[slot] = (s8)coop_blob_1()->have[4];
 }
 /* The other player's character changed (a character door on its console):
    the same body swap here. set_real_character writes the save's character (put
-   back) and loads the voices: in a session, ours and its new one (Coop_VoiceGroup). */
+   back) and loads the voices: in a session, ours and its new one (coop_voice_group). */
 #include "engine/save/save_section.h"
-void Coop_OurCharBgm(void); /* coop_music.cpp: our NCS_GRP_CHARBGM_x back in when out */
-void Coop_SetPeerCharOf(int slot, int c) {
+void coop_our_char_bgm(void); /* coop_music.cpp: our NCS_GRP_CHARBGM_x back in when out */
+void coop_set_peer_char_of(int slot, int c) {
     daPly_c *q = g_players[slot & (COOP_MAX_PLAYERS - 1)];
     u8 mine = g_save_block.file.m_character;
     q->set_real_character((u32)c);
     g_save_block.file.m_character = mine;
     if (g_players[0] != 0) {
-        if (!Coop_NativeRunning())
+        if (!coop_native_running())
             g_players[0]->play_character_sound();
-        Coop_OurCharBgm(); /* our power-up music group, if a voice load took it out (coop_music.cpp) */
+        coop_our_char_bgm(); /* our power-up music group, if a voice load took it out (coop_music.cpp) */
     }
-    Coop_Log(56, sNs.F, c, 0);
+    coop_log(56, s_sync.F, c, 0);
 }

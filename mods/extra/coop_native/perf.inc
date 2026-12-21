@@ -15,13 +15,13 @@ extern dCamera_c *g_camera;
             frame (%), and the vblanks lost since the level began.
    All of it in 32 bits: a long hitch shows as long. */
 #define COOP_PF_WIN 64
-static u32 sPfVb, sPfLost, sPfLostAll, sPfVbMax, sPfN;
-static u32 sPfWait, sPfWaitMax, sPfWaitNow;
-static u16 sPfShow[8];
-static u32 sPfE, sPfD, sPfNs, sPfEdMax;
-static u8 sPfLv;
-static u16 sPfNs0;
-static u32 sPfCc, sPfSh, sPfShN, sPfShCut; /* touch pass, shadows: ticks; shadows queued, left out */
+static u32 s_perf_vblank, s_perf_lost, s_perf_lost_all, s_perf_vblank_max, s_perf_n;
+static u32 s_perf_wait, s_perf_wait_max, s_perf_wait_now;
+static u16 s_perf_show[8];
+static u32 s_perf_e, s_perf_d, s_perf_sync, s_perf_ed_max;
+static u8 s_perf_level;
+static u16 s_perf_sync_0;
+static u32 s_perf_collision, s_perf_shadow, s_perf_shadow_n, s_perf_shadow_cut; /* touch pass, shadows: ticks; shadows queued, left out */
 /* Spike log (100-103): a frame that took more than its 2 vblanks, or whose
    link step waited over COOP_PF_SPW ticks, gets one record, by session frame F
    (the same F on both consoles: host and guest records pair up), times in
@@ -29,7 +29,7 @@ static u32 sPfCc, sPfSh, sPfShN, sPfShCut; /* touch pass, shadows: ticks; shadow
      100 F vblanks total       (F -1: the link step did not finish that frame)
      101 execute draw wait     (wait: the link step holding for the other's input)
      102 step loads gx         (step: the link step without its wait; loads:
-                                Coop_LoadFile, any phase; gx: MI_SendGXCommand,
+                                coop_load_file, any phase; gx: MI_SendGXCommand,
                                 inside draw)
      103 other cdc dropped     (cdc: main_loop's delete+create+connect; other:
                                 total minus execute, draw, cdc, wait and step:
@@ -37,124 +37,124 @@ static u32 sPfCc, sPfSh, sPfShN, sPfShCut; /* touch pass, shadows: ticks; shadow
                                 perf bookkeeping; dropped: records not written,
                                 since boot)
    At most 4 records per 64 frames, at most 2 of them for a wait alone. A
-   frame runs from one Coop_PerfFrame (the link step's start) to the next. */
+   frame runs from one coop_perf_frame (the link step's start) to the next. */
 #define COOP_PF_SPW 873 /* 5 % */
-static u32 sPfT0, sPfTAc, sPfTStep, sPfFrE, sPfFrD, sPfFrC, sPfSpDrop;
-static u32 sPfIx, sPfFp; /* (log 104) this frame's world-transfer indexing and fingerprints, ticks */
-static u32 sPfS[10]; /* (log 212-214) the link step's sections, tick stamps */
-static u32 sPfW[4]; /* (log 215) the apply's parts: chunks written, chunks, fingerprints, manager (ticks) */
-static u32 sPfK[4]; /* (log 226) in the chunks: spawned section, makes, blocks (ticks), blocks written */
-static u32 sPfB[4]; /* (log 228) in the blocks: setup ticks, word-loop ticks, words changed, uid searches */
-static u32 sPfM[5]; /* (log 217) send..merge: publish, wx publish, pace, ns merge, wx merge+tick+kill (stamps) */
-static s32 sPfStepF;
-static u16 sPfSpWin;
-static u8 sPfSpN, sPfSpWaitN;
-extern "C" void Coop_ProfTake(u32 *ld, u32 *gx); /* coop_prof.cpp */
-extern "C" void Coop_ProfFrame(void);
-static int Coop_PfT(u32 t) { /* ticks -> tenths of % of a 30 fps frame */
+static u32 s_perf_t_0, s_perf_t_actors, s_perf_t_step, s_perf_frame_e, s_perf_frame_d, s_perf_frame_c, s_perf_spawn_drop;
+static u32 s_perf_index, s_perf_fingerprint; /* (log 104) this frame's world-transfer indexing and fingerprints, ticks */
+static u32 s_perf_s[10]; /* (log 212-214) the link step's sections, tick stamps */
+static u32 s_perf_w[4]; /* (log 215) the apply's parts: chunks written, chunks, fingerprints, manager (ticks) */
+static u32 s_perf_k[4]; /* (log 226) in the chunks: spawned section, makes, blocks (ticks), blocks written */
+static u32 s_perf_b[4]; /* (log 228) in the blocks: setup ticks, word-loop ticks, words changed, uid searches */
+static u32 s_perf_m[5]; /* (log 217) send..merge: publish, wx publish, pace, ns merge, wx merge+tick+kill (stamps) */
+static s32 s_perf_step_f;
+static u16 s_perf_spawn_window;
+static u8 s_perf_spawn_n, s_perf_spawn_wait_n;
+extern "C" void coop_profile_take(u32 *ld, u32 *gx); /* coop_prof.cpp */
+extern "C" void coop_profile_frame(void);
+static int coop_perf_t(u32 t) { /* ticks -> tenths of % of a 30 fps frame */
     u32 v = t < 4000000u ? t * 1000u / 17455u : t / 17455u * 1000u;
     return (int)(v > 999999u ? 999999u : v);
 }
-static void Coop_PfSpike(u32 d, u32 now) {
-    u32 tot = now - sPfT0, wait = sPfWaitNow, step = 0, ld, gx, sum, oth;
+static void coop_perf_spike(u32 d, u32 now) {
+    u32 tot = now - s_perf_t_0, wait = s_perf_wait_now, step = 0, ld, gx, sum, oth;
     s32 F = -1;
-    Coop_ProfTake(&ld, &gx);
-    if (sPfTStep != 0) {
-        step = sPfTStep - sPfTAc;
+    coop_profile_take(&ld, &gx);
+    if (s_perf_t_step != 0) {
+        step = s_perf_t_step - s_perf_t_actors;
         step = step > wait ? step - wait : 0;
-        F = sPfStepF;
+        F = s_perf_step_f;
     }
-    sum = sPfFrE + sPfFrD + sPfFrC + wait + step;
+    sum = s_perf_frame_e + s_perf_frame_d + s_perf_frame_c + wait + step;
     oth = tot > sum ? tot - sum : 0;
-    if (sPfT0 != 0 && d < 600 && (d > 2 || wait > COOP_PF_SPW)) {
-        if (sPfSpN < 4 && (d > 2 || sPfSpWaitN < 2)) {
-            sPfSpN++;
+    if (s_perf_t_0 != 0 && d < 600 && (d > 2 || wait > COOP_PF_SPW)) {
+        if (s_perf_spawn_n < 4 && (d > 2 || s_perf_spawn_wait_n < 2)) {
+            s_perf_spawn_n++;
             if (d <= 2)
-                sPfSpWaitN++;
-            Coop_Log(100, F, (int)d, Coop_PfT(tot));
-            Coop_Log(101, Coop_PfT(sPfFrE), Coop_PfT(sPfFrD), Coop_PfT(wait));
-            Coop_Log(102, Coop_PfT(step), Coop_PfT(ld), Coop_PfT(gx));
-            Coop_Log(103, Coop_PfT(oth), Coop_PfT(sPfFrC), (int)(sPfSpDrop % 1000000));
-            Coop_Log(201, F, Coop_PfT(sPfIx), Coop_PfT(sPfFp)); /* 201 F index fingerprints */
+                s_perf_spawn_wait_n++;
+            coop_log(100, F, (int)d, coop_perf_t(tot));
+            coop_log(101, coop_perf_t(s_perf_frame_e), coop_perf_t(s_perf_frame_d), coop_perf_t(wait));
+            coop_log(102, coop_perf_t(step), coop_perf_t(ld), coop_perf_t(gx));
+            coop_log(103, coop_perf_t(oth), coop_perf_t(s_perf_frame_c), (int)(s_perf_spawn_drop % 1000000));
+            coop_log(201, F, coop_perf_t(s_perf_index), coop_perf_t(s_perf_fingerprint)); /* 201 F index fingerprints */
             /* 212-214 the step's parts: blob, capture, hash | send+merge+tick, after-wait, players | meeting, records..repair, apply */
-            Coop_Log(212, Coop_PfT((u16)(sPfS[1] - sPfS[0])), Coop_PfT((u16)(sPfS[2] - sPfS[1])), Coop_PfT((u16)(sPfS[3] - sPfS[2])));
-            Coop_Log(213, Coop_PfT((u16)(sPfS[4] - sPfS[3])), Coop_PfT((u16)(sPfS[6] - sPfS[5])), 0);
-            Coop_Log(214, Coop_PfT((u16)(sPfS[7] - sPfS[6])), Coop_PfT((u16)(sPfS[8] - sPfS[7])), Coop_PfT((u16)(sPfS[9] - sPfS[8])));
-            Coop_Log(215, (int)sPfW[0] * 10000 + Coop_PfT(sPfW[1]), Coop_PfT(sPfW[2]), Coop_PfT(sPfW[3]));
-            Coop_Log(226, Coop_PfT(sPfK[0]), Coop_PfT(sPfK[1]), (int)sPfK[3] * 10000 + Coop_PfT(sPfK[2]));
-            Coop_Log(228, Coop_PfT(sPfB[0]) * 1000 + Coop_PfT(sPfB[1]), (int)sPfB[2], (int)sPfB[3]);
-            Coop_Log(227, Coop_PfT((u16)(sPfM[1] - sPfS[3])) * 1000 + Coop_PfT((u16)(sPfM[2] - sPfM[1])),
-                     Coop_PfT((u16)(sPfM[3] - sPfM[2])) * 1000 + Coop_PfT((u16)(sPfM[4] - sPfM[3])), Coop_PfT((u16)(sPfS[4] - sPfM[4])));
+            coop_log(212, coop_perf_t((u16)(s_perf_s[1] - s_perf_s[0])), coop_perf_t((u16)(s_perf_s[2] - s_perf_s[1])), coop_perf_t((u16)(s_perf_s[3] - s_perf_s[2])));
+            coop_log(213, coop_perf_t((u16)(s_perf_s[4] - s_perf_s[3])), coop_perf_t((u16)(s_perf_s[6] - s_perf_s[5])), 0);
+            coop_log(214, coop_perf_t((u16)(s_perf_s[7] - s_perf_s[6])), coop_perf_t((u16)(s_perf_s[8] - s_perf_s[7])), coop_perf_t((u16)(s_perf_s[9] - s_perf_s[8])));
+            coop_log(215, (int)s_perf_w[0] * 10000 + coop_perf_t(s_perf_w[1]), coop_perf_t(s_perf_w[2]), coop_perf_t(s_perf_w[3]));
+            coop_log(226, coop_perf_t(s_perf_k[0]), coop_perf_t(s_perf_k[1]), (int)s_perf_k[3] * 10000 + coop_perf_t(s_perf_k[2]));
+            coop_log(228, coop_perf_t(s_perf_b[0]) * 1000 + coop_perf_t(s_perf_b[1]), (int)s_perf_b[2], (int)s_perf_b[3]);
+            coop_log(227, coop_perf_t((u16)(s_perf_m[1] - s_perf_s[3])) * 1000 + coop_perf_t((u16)(s_perf_m[2] - s_perf_m[1])),
+                     coop_perf_t((u16)(s_perf_m[3] - s_perf_m[2])) * 1000 + coop_perf_t((u16)(s_perf_m[4] - s_perf_m[3])), coop_perf_t((u16)(s_perf_s[4] - s_perf_m[4])));
         } else {
-            sPfSpDrop++;
+            s_perf_spawn_drop++;
         }
     }
-    if (++sPfSpWin >= 64) {
-        sPfSpWin = 0;
-        sPfSpN = sPfSpWaitN = 0;
+    if (++s_perf_spawn_window >= 64) {
+        s_perf_spawn_window = 0;
+        s_perf_spawn_n = s_perf_spawn_wait_n = 0;
     }
-    sPfT0 = now;
-    sPfTStep = 0;
-    sPfFrE = sPfFrD = sPfFrC = 0;
-    sPfIx = sPfFp = 0;
+    s_perf_t_0 = now;
+    s_perf_t_step = 0;
+    s_perf_frame_e = s_perf_frame_d = s_perf_frame_c = 0;
+    s_perf_index = s_perf_fingerprint = 0;
 }
-/* Coop_NsStep's end (COOP_PF_STEPEND, before g_num_players = 2): the frame F it ran */
-static void Coop_PfStepEnd(void) {
-    sPfTStep = (u32)OS_GetTick() | 1;
-    sPfStepF = sNs.F;
+/* coop_sync_step's end (COOP_PF_STEPEND, before g_num_players = 2): the frame F it ran */
+static void coop_perf_step_end(void) {
+    s_perf_t_step = (u32)OS_GetTick() | 1;
+    s_perf_step_f = s_sync.F;
 }
-#define COOP_PF_STEPEND() Coop_PfStepEnd()
+#define COOP_PF_STEPEND() coop_perf_step_end()
 /* Two players (log 80, every 256 frames: 80 kind time n). Kinds 0-2:
-   updates that ran 0 for the other player alone (Coop_FxHide's test: out of
+   updates that ran 0 for the other player alone (coop_fx_hide's test: out of
    this camera and not kept by our view), 1 in a room neither player stands
    in, 2 of the other player; time in tenths of % of a frame (mean), n the
    updates per frame x10. Kinds 3-4: the other player's two bone passes
    (coop_two.cpp) 3 with its limbs left out, 4 whole; time in ticks per
    frame (mean, 1 tick = 64 cycles), n the frames. */
-static const dActor_c *sPfOthA; /* the actor Coop_FxHide was asked for */
-static u32 sPf2T[3], sPf2N[3];
-extern "C" u32 gCoopLimbT[2];
-extern "C" u16 gCoopLimbN[2];
-static void Coop_PfTwo(const dActor_c *a, u16 t) {
+static const dActor_c *s_perf_oth_a; /* the actor coop_fx_hide was asked for */
+static u32 s_perf_2_t[3], s_perf_2_n[3];
+extern "C" u32 g_coop_limb_t[2];
+extern "C" u16 g_coop_limb_n[2];
+static void coop_perf_two(const dActor_c *a, u16 t) {
     daPly_c *p0 = g_players[0], *p1 = g_players[1];
-    if (a == sPfOthA) {
-        sPf2T[0] += t;
-        sPf2N[0]++;
+    if (a == s_perf_oth_a) {
+        s_perf_2_t[0] += t;
+        s_perf_2_n[0]++;
     }
     if (a->m_area_id >= 0 && p0 != 0 && p1 != 0 && a->m_area_id != p0->m_area_id && a->m_area_id != p1->m_area_id) {
-        sPf2T[1] += t;
-        sPf2N[1]++;
+        s_perf_2_t[1] += t;
+        s_perf_2_n[1]++;
     }
     if (a == (const dActor_c *)(void *)p1) {
-        sPf2T[2] += t;
-        sPf2N[2]++;
+        s_perf_2_t[2] += t;
+        s_perf_2_n[2]++;
     }
 }
-static void Coop_PfTwoLog(void) {
+static void coop_perf_two_log(void) {
     int k;
-    if ((sPf2N[0] | sPf2N[1] | sPf2N[2] | gCoopLimbN[0] | gCoopLimbN[1]) != 0) {
+    if ((s_perf_2_n[0] | s_perf_2_n[1] | s_perf_2_n[2] | g_coop_limb_n[0] | g_coop_limb_n[1]) != 0) {
         for (k = 0; k < 3; k++)
-            Coop_Log(80, k, (int)(sPf2T[k] / 4474), (int)(sPf2N[k] * 10 / 256));
+            coop_log(80, k, (int)(s_perf_2_t[k] / 4474), (int)(s_perf_2_n[k] * 10 / 256));
         for (k = 1; k >= 0; k--)
-            Coop_Log(80, 4 - k, gCoopLimbN[k] ? (int)(gCoopLimbT[k] / gCoopLimbN[k]) : 0, gCoopLimbN[k]);
+            coop_log(80, 4 - k, g_coop_limb_n[k] ? (int)(g_coop_limb_t[k] / g_coop_limb_n[k]) : 0, g_coop_limb_n[k]);
     }
-    MI_CpuClear8(sPf2T, sizeof(sPf2T));
-    MI_CpuClear8(sPf2N, sizeof(sPf2N));
-    gCoopLimbT[0] = gCoopLimbT[1] = 0;
-    gCoopLimbN[0] = gCoopLimbN[1] = 0;
+    MI_CpuClear8(s_perf_2_t, sizeof(s_perf_2_t));
+    MI_CpuClear8(s_perf_2_n, sizeof(s_perf_2_n));
+    g_coop_limb_t[0] = g_coop_limb_t[1] = 0;
+    g_coop_limb_n[0] = g_coop_limb_n[1] = 0;
 }
 /* per actor kind (actor_id_value): Behavior and Render ticks over 256 frames */
 #define COOP_ACN 512
-static u32 sAcE[COOP_ACN], sAcD[COOP_ACN];
-static u16 sAcN[COOP_ACN], sAcFr;
-static u16 sAcT0, sAcR0;
-static const void *sAcCur, *sAcRCur;
-static void Coop_AcTop(u32 *t, int code) {
+static u32 s_actors_e[COOP_ACN], s_actors_d[COOP_ACN];
+static u16 s_actors_n[COOP_ACN], s_actors_frame;
+static u16 s_actors_t_0, s_actors_r_0;
+static const void *s_actors_current, *s_actors_r_current;
+static void coop_actors_top(u32 *t, int code) {
     int k, i, best;
     u32 all = 0;
     for (i = 0; i < COOP_ACN; i++)
         all += t[i];
-    Coop_Log(code, -1, (int)(all / 4474), 0); /* tenths of % of a 30 fps frame */
+    coop_log(code, -1, (int)(all / 4474), 0); /* tenths of % of a 30 fps frame */
     for (k = 0; k < 8; k++) {
         best = 0;
         for (i = 1; i < COOP_ACN; i++)
@@ -162,22 +162,22 @@ static void Coop_AcTop(u32 *t, int code) {
                 best = i;
         if (t[best] == 0)
             break;
-        Coop_Log(code, best, (int)(t[best] / 4474), sAcN[best] >> 8);
+        coop_log(code, best, (int)(t[best] / 4474), s_actors_n[best] >> 8);
         t[best] = 0;
     }
 }
-static void Coop_AcDump(void);
-static void Coop_AcFrame(void) {
-    if (++sAcFr >= 256) {
-        sAcFr = 0;
-        Coop_AcDump();
+static void coop_actors_dump(void);
+static void coop_actors_frame(void) {
+    if (++s_actors_frame >= 256) {
+        s_actors_frame = 0;
+        coop_actors_dump();
     }
-    Coop_ProfFrame(); /* the sampler and the load/GX timers (coop_prof.cpp) */
-    sPfTAc = (u32)OS_GetTick(); /* the frame's perf bookkeeping ends, the link step's time starts */
+    coop_profile_frame(); /* the sampler and the load/GX timers (coop_prof.cpp) */
+    s_perf_t_actors = (u32)OS_GetTick(); /* the frame's perf bookkeeping ends, the link step's time starts */
 }
-static void Coop_AcDump(void) {
-    Coop_Log(19, (int)(sPfCc / 4474), (int)(sPfSh / 4474), (int)(sPfShCut * 1000 / (sPfShN + 1)));
-    sPfCc = sPfSh = sPfShN = sPfShCut = 0;
+static void coop_actors_dump(void) {
+    coop_log(19, (int)(s_perf_collision / 4474), (int)(s_perf_shadow / 4474), (int)(s_perf_shadow_cut * 1000 / (s_perf_shadow_n + 1)));
+    s_perf_collision = s_perf_shadow = s_perf_shadow_n = s_perf_shadow_cut = 0;
     if (g_camera != 0 && g_players[0] != 0) { /* the real camera, for COOP_CAM_D */
         FxVec3 *c = &g_camera->pos;
         daPly_c *q = g_players[0];
@@ -192,14 +192,14 @@ static void Coop_AcDump(void) {
             } else
                 r >>= 1;
         }
-        Coop_Log(92, (int)r, (c->y - q->m_pos.y) >> 12, (int)(s16)(vec3_horz_angle(&q->m_pos, c) - (s16)sNs.camYaw[0]));
+        coop_log(92, (int)r, (c->y - q->m_pos.y) >> 12, (int)(s16)(vec3_horz_angle(&q->m_pos, c) - (s16)s_sync.camYaw[0]));
     }
-    Coop_AcTop(sAcE, 90);
-    Coop_AcTop(sAcD, 91);
-    Coop_PfTwoLog();
-    MI_CpuClear8(sAcE, sizeof(sAcE));
-    MI_CpuClear8(sAcD, sizeof(sAcD));
-    MI_CpuClear8(sAcN, sizeof(sAcN));
+    coop_actors_top(s_actors_e, 90);
+    coop_actors_top(s_actors_d, 91);
+    coop_perf_two_log();
+    MI_CpuClear8(s_actors_e, sizeof(s_actors_e));
+    MI_CpuClear8(s_actors_d, sizeof(s_actors_d));
+    MI_CpuClear8(s_actors_n, sizeof(s_actors_n));
 }
 /* FManagerC::main_loop again, timed: execute (the actors' logic) and draw. */
 #include "game/framework/process_manager.h"
@@ -216,7 +216,7 @@ struct ProcessListDescriptor {
 };
 }
 extern "C" char _ZN9FManagerC9main_loopEv[];
-static void Coop_PerfMainLoop(void) {
+static void coop_perf_main_loop(void) {
     u32 ta, t0, t1, t2, tb; /* (32 bits: a long frame shows as long) */
     ta = (u32)OS_GetTick();
     FManagerC::m_now_loop_proc = FManagerC::DELETE;
@@ -234,51 +234,51 @@ static void Coop_PerfMainLoop(void) {
     FManagerC::m_connect_manage.run_callbacks();
     FManagerC::m_now_loop_proc = FManagerC::NONE;
     tb = (u32)OS_GetTick();
-    sPfE += t1 - t0;
-    sPfD += t2 - t1;
-    if (t2 - t0 > sPfEdMax)
-        sPfEdMax = t2 - t0;
-    sPfFrE += t1 - t0; /* this frame's (spike log) */
-    sPfFrD += t2 - t1;
-    sPfFrC += (t0 - ta) + (tb - t2);
+    s_perf_e += t1 - t0;
+    s_perf_d += t2 - t1;
+    if (t2 - t0 > s_perf_ed_max)
+        s_perf_ed_max = t2 - t0;
+    s_perf_frame_e += t1 - t0; /* this frame's (spike log) */
+    s_perf_frame_d += t2 - t1;
+    s_perf_frame_c += (t0 - ta) + (tb - t2);
 }
-static void Coop_PerfFrame(void) {
-    u32 vb = OS_GetVBlankCount(), d = vb - sPfVb;
-    sPfVb = vb;
-    Coop_PfSpike(d, (u32)OS_GetTick()); /* the frame that ended (before its wait is taken below) */
+static void coop_perf_frame(void) {
+    u32 vb = OS_GetVBlankCount(), d = vb - s_perf_vblank;
+    s_perf_vblank = vb;
+    coop_perf_spike(d, (u32)OS_GetTick()); /* the frame that ended (before its wait is taken below) */
     if (d > 2 && d < 600) {
-        sPfLost += d - 2;
-        sPfLostAll += d - 2;
+        s_perf_lost += d - 2;
+        s_perf_lost_all += d - 2;
     }
-    if (d < 600 && d > sPfVbMax)
-        sPfVbMax = d;
-    if ((u8)Coop_MyLevel() != sPfLv) { /* a new level: the total starts again */
-        sPfLv = (u8)Coop_MyLevel();
-        sPfLostAll = 0;
+    if (d < 600 && d > s_perf_vblank_max)
+        s_perf_vblank_max = d;
+    if ((u8)coop_my_level() != s_perf_level) { /* a new level: the total starts again */
+        s_perf_level = (u8)coop_my_level();
+        s_perf_lost_all = 0;
     }
-    sPfWait += sPfWaitNow;
-    if (sPfWaitNow > sPfWaitMax)
-        sPfWaitMax = sPfWaitNow;
-    sPfWaitNow = 0;
-    if (++sPfN < COOP_PF_WIN)
+    s_perf_wait += s_perf_wait_now;
+    if (s_perf_wait_now > s_perf_wait_max)
+        s_perf_wait_max = s_perf_wait_now;
+    s_perf_wait_now = 0;
+    if (++s_perf_n < COOP_PF_WIN)
         return;
 #define COOP_PF_CAP(v) ((u16)((v) > 999 ? 999 : (v)))
-    sPfShow[0] = COOP_PF_CAP(sPfLost);
-    sPfShow[1] = COOP_PF_CAP(sPfVbMax);
-    sPfShow[2] = COOP_PF_CAP(sPfWait / (COOP_PF_WIN * 175));
-    sPfShow[3] = COOP_PF_CAP(sPfWaitMax / 175);
-    sPfShow[4] = COOP_PF_CAP(sPfE / (COOP_PF_WIN * 175));
-    sPfShow[5] = COOP_PF_CAP(sPfD / (COOP_PF_WIN * 175));
-    sPfShow[6] = COOP_PF_CAP(sPfEdMax / 175);
-    sPfShow[7] = COOP_PF_CAP(sPfLostAll);
-    Coop_Log(17, sPfShow[0], sPfShow[1], sPfShow[2]); /* vblanks lost, worst frame, mean wait % */
-    Coop_Log(18, sPfShow[4], sPfShow[5], sPfShow[6]); /* logic %, draw %, worst logic+draw % */
-    Coop_Log(11, sPfShow[3], sPfShow[7], (int)(sPfNs / (COOP_PF_WIN * 17))); /* worst wait %, lost in the level, co-op step (tenths of %) */
-    sPfE = sPfD = sPfNs = sPfEdMax = 0;
-    sPfLost = sPfVbMax = sPfWait = sPfWaitMax = 0;
-    sPfN = 0;
+    s_perf_show[0] = COOP_PF_CAP(s_perf_lost);
+    s_perf_show[1] = COOP_PF_CAP(s_perf_vblank_max);
+    s_perf_show[2] = COOP_PF_CAP(s_perf_wait / (COOP_PF_WIN * 175));
+    s_perf_show[3] = COOP_PF_CAP(s_perf_wait_max / 175);
+    s_perf_show[4] = COOP_PF_CAP(s_perf_e / (COOP_PF_WIN * 175));
+    s_perf_show[5] = COOP_PF_CAP(s_perf_d / (COOP_PF_WIN * 175));
+    s_perf_show[6] = COOP_PF_CAP(s_perf_ed_max / 175);
+    s_perf_show[7] = COOP_PF_CAP(s_perf_lost_all);
+    coop_log(17, s_perf_show[0], s_perf_show[1], s_perf_show[2]); /* vblanks lost, worst frame, mean wait % */
+    coop_log(18, s_perf_show[4], s_perf_show[5], s_perf_show[6]); /* logic %, draw %, worst logic+draw % */
+    coop_log(11, s_perf_show[3], s_perf_show[7], (int)(s_perf_sync / (COOP_PF_WIN * 17))); /* worst wait %, lost in the level, co-op step (tenths of %) */
+    s_perf_e = s_perf_d = s_perf_sync = s_perf_ed_max = 0;
+    s_perf_lost = s_perf_vblank_max = s_perf_wait = s_perf_wait_max = 0;
+    s_perf_n = 0;
 }
-static void Coop_PerfNum(int v, int x, int y) {
+static void coop_perf_number(int v, int x, int y) {
     int k = 100, lead = 0;
     if (v > 999)
         v = 999;
@@ -292,10 +292,10 @@ static void Coop_PerfNum(int v, int x, int y) {
         x += 9;
     }
 }
-static void Coop_PerfDraw(void) {
+static void coop_perf_draw(void) {
     int i;
     for (i = 0; i < 8; i++)
-        Coop_PerfNum(sPfShow[i], 56 + (i & 3) * 40, 26 + (i >> 2) * 18);
+        coop_perf_number(s_perf_show[i], 56 + (i & 3) * 40, 26 + (i >> 2) * 18);
 }
 #else
 #define COOP_PF_STEPEND() ((void)0)

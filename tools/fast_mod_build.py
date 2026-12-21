@@ -408,7 +408,7 @@ ITCM_OBJS = (
     "vector3_distance.o", "vector3_distance_xz.o",
     "vector3_difference.o", "vector3_yaw_offset.o", "msl_square_root.o",
     "os_irq_enable.o",
-    # per-actor view test (BeforeBehavior/Coop_NsCull, shadows) and matrices
+    # per-actor view test (BeforeBehavior/coop_sync_cull, shadows) and matrices
     "view_culling.o", "fx_matrix43.o",
     # in the room ITCM_EVICT gives: helpers most actors call every frame (approach /
     # turn, model matrices, FX_Div & co: atan2 above calls FX_Div), the per-bone

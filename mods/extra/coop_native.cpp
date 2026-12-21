@@ -11,7 +11,7 @@
 #include "game/actor/profile_ids.h"
 /* MI_CpuCopy8 copies a byte a time; when both ends and the size are word
    aligned MIi_CpuCopy32 writes the same bytes (no copy here overlaps) */
-static inline void Coop_Cpy(const void *s, void *d, u32 n) {
+static inline void coop_copy(const void *s, void *d, u32 n) {
     if ((((u32)s | (u32)d | n) & 3) == 0)
         MIi_CpuCopy32(s, d, n);
     else
@@ -28,9 +28,9 @@ extern u8 g_msg_choice_result; /* the last message's choice (1 + its index) */
 extern u8 g_level_clear_screen_active;
 extern u8 g_vs_exit_screen_active;
 extern daPly_c *g_players[];
-int Coop_GetLocalAid(void);
+int coop_get_local_aid(void);
 }
-extern "C" int Coop_PuppetToAid(int slot);
+extern "C" int coop_puppet_to_aid(int slot);
 #include "nitro/fx/fx_trigonometry.h"
 #include "game/framework/process_manager.h"
 /* the rest, by subject, in its order (one translation unit) */

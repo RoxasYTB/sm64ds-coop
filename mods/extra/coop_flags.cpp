@@ -5,9 +5,9 @@
    are ORed into this console's file, so a one-time message, a key door's
    unlock, a star door, a character's unlock or Lakitu's talk never plays
    again here, and the next save (this console's own or the mirror one,
-   Coop_SaveSync) writes them. Outside a session Coop_SyncWorld sends the
-   words (mods/Link.cpp) and hands what comes to Coop_FlagsRx; in a
-   session it stands down, so Coop_FlagsStep sends and takes them.
+   coop_save_sync) writes them. Outside a session coop_sync_world sends the
+   words (mods/Link.cpp) and hands what comes to coop_flags_recv; in a
+   session it stands down, so coop_flags_step sends and takes them.
    Each player's own things are not shared: its lost cap, the cap a Toad
    holds, the character, the coin records. */
 #include "base_types.h"
@@ -20,7 +20,7 @@
 extern daC_Jugem_c::state_fn s_hidden_state[2]; /* Lakitu's hidden state */
 
 /* the bits of save word w (u32 index in SaveFileData) the other's file gives */
-static u32 Coop_FlagsMask(u32 w) {
+static u32 coop_flags_mask(u32 w) {
     if (w == 1) /* file_flags: each character's lost cap (24..27) and the cap a Toad holds (27..29): cleared again */
         return ~0x3f000000u;
     if (w == 2) /* event_flags: the main door's "Lakitu, come" (0x10000), cleared at every visit: not a done flag */
@@ -30,88 +30,88 @@ static u32 Coop_FlagsMask(u32 w) {
     return w >= 3 && w <= 11 ? ~0u : 0; /* minigame rabbits, cannons, stars[0..27] */
 }
 
-extern "C" u32 Coop_FlagsMaskOf(u32 w) { return Coop_FlagsMask(w); } /* (a late guest's file: coop_save.cpp) */
+extern "C" u32 coop_flags_mask_of(u32 w) { return coop_flags_mask(w); } /* (a late guest's file: coop_save.cpp) */
 
 /* Lakitu (C_JUGEM variant 1) spawns only while its talk is not done, then
    hides until the main door sets 0x10000. The talk done elsewhere (the
    other's word, the lockstep record) after it spawned: the hidden one goes,
    or it would fly to this console's player and talk again. */
-static u8 sLakDone;
-extern "C" void Coop_FlagsLakitu(void) {
+static u8 s_lakitu_done;
+extern "C" void coop_flags_lakitu(void) {
     dActor_c *a = 0;
     u8 on = (g_save_block.file.event_flags & FILE_EVENT_LAKITU_TALK_DONE) != 0;
-    if (on == sLakDone)
+    if (on == s_lakitu_done)
         return;
-    sLakDone = on;
+    s_lakitu_done = on;
     if (!on)
         return;
     while ((a = dActor_c::find_with_actor_id(235 /* C_JUGEM */, a)) != 0) {
         daC_Jugem_c *j = (daC_Jugem_c *)a;
         if (j->m_variant == 1 && j->m_state == s_hidden_state && !a->should_be_killed) {
             a->mark_for_destruction();
-            Coop_Log(120, 0, 0, 0); /* (word "0": the hidden Lakitu gone) */
+            coop_log(120, 0, 0, 0); /* (word "0": the hidden Lakitu gone) */
         }
     }
 }
 
 /* The other's word, as its last packet has it (read with the interrupts off:
    the radio's callback writes the packet). */
-extern "C" int Coop_Four(void);
-extern "C" int Coop_Flag4Take(int *aid, int *h, u16 *v);
-extern "C" void Coop_FlagsRx(const CoopPlayerState *ps) {
+extern "C" int coop_four(void);
+extern "C" int coop_flag_4_take(int *aid, int *h, u16 *v);
+extern "C" void coop_flags_recv(const CoopPlayerState *ps) {
     OSIntrMode e;
     u32 w, v, *f = (u32 *)&g_save_block.file;
-    if (Coop_Four())
-        return; /* (the 4-player link: whole halves, Coop_Flags4) */
+    if (coop_four())
+        return; /* (the 4-player link: whole halves, coop_flags_4) */
     if (ps == 0 || ps->magic == 0 || !(ps->flags & COOP_FLAG_IN_STAGE))
         return; /* (in the lobby these fields hold its name) */
     e = OS_DisableInterrupts();
     w = ps->fx.deathPage >> 4;
     v = ps->eventSeq | (u32)ps->eventType << 16 | (u32)ps->eventParam << 24;
     OS_RestoreInterrupts(e);
-    v &= Coop_FlagsMask(w) & ~f[w];
+    v &= coop_flags_mask(w) & ~f[w];
     if (v == 0)
         return;
     f[w] |= v;
-    Coop_Log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX)); /* the bits it gave, in halves */
+    coop_log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX)); /* the bits it gave, in halves */
 }
 
-/* In a session (Coop_SyncWorld stands down): ours out, one word a frame
+/* In a session (coop_sync_world stands down): ours out, one word a frame
    (1..12, ~0.4 s for all), and the other's in. Every frame, from the link
-   step (Coop_BlobStep). */
+   step (coop_blob_step). */
 /* The 4-player link (coop_four.cpp): the halves the others gave, each
    whole with its number, ORed in at once, session or not, once our own
    file is the one played. */
-static void Coop_Flags4(void) {
+static void coop_flags_4(void) {
     int a, h;
     u16 hv;
     u32 *f = (u32 *)&g_save_block.file;
-    CoopPlayerState *ls = Coop_GetLocalState();
+    CoopPlayerState *ls = coop_get_local_state();
     int on = ls != 0 && (ls->flags & COOP_FLAG_IN_STAGE);
-    while (Coop_Flag4Take(&a, &h, &hv)) {
+    while (coop_flag_4_take(&a, &h, &hv)) {
         u32 w = (u32)h / 2 + 1, v = (u32)hv << ((h & 1) * 16);
         if (!on)
             continue;
-        v &= Coop_FlagsMask(w) & ~f[w];
+        v &= coop_flags_mask(w) & ~f[w];
         if (v == 0)
             continue;
         f[w] |= v;
-        Coop_Log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX) + a * 100000); /* (+ whose * 100000) */
+        coop_log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX) + a * 100000); /* (+ whose * 100000) */
     }
 }
-static u8 sTxW;
-extern "C" void Coop_FlagsStep(void) {
-    if (Coop_Four()) {
-        Coop_Flags4();
-        Coop_FlagsLakitu();
+static u8 s_send_w;
+extern "C" void coop_flags_step(void) {
+    if (coop_four()) {
+        coop_flags_4();
+        coop_flags_lakitu();
         return;
     }
-    if (Coop_NativeRunning() && Coop_PeerLinked()) {
-        CoopPlayerState *ls = Coop_GetLocalState();
+    if (coop_native_running() && coop_peer_linked()) {
+        CoopPlayerState *ls = coop_get_local_state();
         u32 w, v;
         OSIntrMode e;
         if (ls != 0) {
-            w = sTxW = (u8)(sTxW % 12 + 1);
+            w = s_send_w = (u8)(s_send_w % 12 + 1);
             v = ((u32 *)&g_save_block.file)[w];
             e = OS_DisableInterrupts();
             ls->eventSeq = (u16)v;
@@ -120,7 +120,7 @@ extern "C" void Coop_FlagsStep(void) {
             ls->fx.deathPage = (u8)((ls->fx.deathPage & 15) | w << 4); /* (its page, frozen in a session, kept) */
             OS_RestoreInterrupts(e);
         }
-        Coop_FlagsRx(Coop_GetPeerState(Coop_PuppetToAid(1) & 3));
+        coop_flags_recv(coop_get_peer_state(coop_puppet_to_aid(1) & 3));
     }
-    Coop_FlagsLakitu();
+    coop_flags_lakitu();
 }

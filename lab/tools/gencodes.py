@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """web/codes.json: what each COOP log code means, for the lab's log view.
-From docs/coop-debug-codes.html (code, fields, text) and every Coop_Log(code, a, b, c)
+From docs/coop-debug-codes.html (code, fields, text) and every coop_log(code, a, b, c)
 of the mod's source (argument expressions, the comment above, file:line)."""
 import re, json, html, sys, os, glob
 REPO = sys.argv[1] if len(sys.argv) > 1 else '/home/yohan/Projets/sm64ds-coop'
@@ -20,7 +20,7 @@ for m in re.finditer(r'<tr><td[^>]*>(\d+)</td><td class="f">(.*?)</td><td>(.*?)<
     e['doc'] = d
 
 def args_of(src, i):
-    # i: index just after "Coop_Log(" ; split the call's arguments (balanced)
+    # i: index just after "coop_log(" ; split the call's arguments (balanced)
     depth, cur, out = 0, '', []
     while i < len(src):
         ch = src[i]
@@ -43,7 +43,7 @@ for path in sorted(glob.glob(os.path.join(REPO, 'mods/**/*.cpp'), recursive=True
     rel = os.path.relpath(path, REPO)
     for m in re.finditer(r'\bCoop_Log\(\s*(\d+)\s*,', src):
         c = int(m.group(1))
-        a = args_of(src, m.start() + len('Coop_Log('))
+        a = args_of(src, m.start() + len('coop_log('))
         ln = src.count('\n', 0, m.start())
         # the comment nearest above (or on the line)
         com = ''

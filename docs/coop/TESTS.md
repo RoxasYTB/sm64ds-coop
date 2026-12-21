@@ -118,7 +118,7 @@ Icône réseau (`coop_net.cpp`, code 121)
 - [test] Fin de niveau : le message « Congratulations » est intact (tuiles rendues)
 - [test] Invité sur « LOADING GAME DATA... » : icône au niveau radio ; lobby : plus toujours 0 barre
 
-Portes (`coop_door.cpp`, `Coop_DoorStep`, code 73)
+Portes (`coop_door.cpp`, `coop_door_step`, code 73)
 - [ok] (capture) Porte à clé ouverte par l'autre : s'ouvre chez moi
 - [test] Porte à étoiles : compte les étoiles de celui qui entre
 - [test] L'autre passe une porte avant que ma console l'ait rattrapé : il la passe en retard, porte au bon moment (73 6)
@@ -151,7 +151,7 @@ Release
 ## Nettoyage final
 - Retirés : niveau de test (COOP_TEST_LEVEL → départ normal du fichier), déblocages de test, maintien forcé de l'autre dans la bouche de Yoshi, log 86.
 - Profil (logs 14-16) derrière COOP_PROF (0). Journal derrière COOP_LOG : 1 = build de test, 0 = release (−2,2 Ko, plus d'écriture au port debug).
-- Mesuré : 30 fps stables (moyenne 17506 ticks/frame pour 17476 visés, pire 17778, 0 frame lente), Coop_Tick ≈ 0,6 % d'une frame.
+- Mesuré : 30 fps stables (moyenne 17506 ticks/frame pour 17476 visés, pire 17778, 0 frame lente), coop_tick ≈ 0,6 % d'une frame.
 
 - Retirés aussi : appuis automatiques (rôle ROM), détecteur de plantage/VBlank (seulement avec COOP_LOG), bloc START simulé.
 - [test] Nouvelle sauvegarde en co-op : pas d'intro (lettre « Dear Mario », Lakitu), joueurs écartés de 300 unités au jardin

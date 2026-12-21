@@ -8,7 +8,7 @@
    collision), place_player snapped it 100 units from the door and the swing's
    end gave it the far room (m_area_id). Its copy on the other console never got
    any of it: it walked on with its inputs, a puppet of the truths
-   (Coop_NsFix hold) until its owner's door sequence ended, and drifted.
+   (coop_sync_fix hold) until its owner's door sequence ended, and drifted.
    A plain door (no star, key or character left to settle: those stay this
    console's player's, as before) now takes whichever player is in front of
    it first, by aid, on every console alike, and stays with it to the end of
@@ -21,9 +21,9 @@
    the door was run here. Log 73: F, 1 opened / 2 done / 3 dropped, the area.
    The character doors (m_key_model_idx 1..3, and the white one, 5) too, once
    unlocked and with no character intro running (the latch): their variant
-   (the reserved door, Coop_CharDoors, is the white one) is set from the
+   (the reserved door, coop_char_doors, is the white one) is set from the
    passing player and the other one, both consoles alike; for the other
-   player st_char_change_main runs here (Coop_DoorChange: the swap through
+   player st_char_change_main runs here (coop_door_change: the swap through
    Coop_SetPeerChar, without our 2D sounds and music) and then the swing out. */
 #include "game/actors/object/door.h"
 #include "audio/sound_player.h"
@@ -44,26 +44,26 @@ extern "C++" s8 g_current_area_id;
 extern "C++" void play_bank3_sound_at_position(unsigned int a, const FxVec3 *b);
 extern daPly_c::MachineState st_no_control; /* st_no_control */
 extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_animation_file; /* the star's pose (under water) */
-/* The other player's star (Coop_StarOther): what state_collect_begin/Hold/Talk
+/* The other player's star (coop_star_other): what state_collect_begin/Hold/Talk
    show of it, nothing else (no sound object, camera, music, message, save,
    particles): on the player, at scale 1 (3 mega), the pose playing, while
    the player is in that dance's no-control state; then it goes (or after
    5 s if the dance never comes, or when the session ends). */
-static int Coop_StarPup(daStar_c *s) {
-    daPly_c *q = Coop_OtherSlot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
-    int on = Coop_NativeRunning() && q != 0 && s->m_player == q && q->is_in_no_control_kind(sStarPupK);
+static int coop_star_puppet(daStar_c *s) {
+    daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
+    int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(s_star_puppet_k);
     CamBits(s) = 0;
     s->md_cc_c.clear();
     if (!on) {
-        if (sStarPupOn || ++sStarPupT > 300 || !Coop_NativeRunning() || q == 0 || s->m_player != q) {
-            sStarPup = 0;
+        if (s_star_puppet_on || ++s_star_puppet_t > 300 || !coop_native_running() || q == 0 || s->m_player != q) {
+            s_star_puppet = 0;
             s->m_bits.visible = 0;
             s->mark_for_destruction();
         }
         return 2;
     }
-    if (!sStarPupOn) {
-        sStarPupOn = 1;
+    if (!s_star_puppet_on) {
+        s_star_puppet_on = 1;
         s->m_bits.visible = 1;
         s->m_bits.collected_model = 0;
         s->m_bits.no_spin = 1;
@@ -82,7 +82,7 @@ static int Coop_StarPup(daStar_c *s) {
 /* The door's save bit, from the first frame of its unlock (retail: the
    last), whoever unlocks it: the other player cannot find it locked again
    while the unlock still plays, nor after a session that ends mid-way */
-static void Coop_DoorFlag(daDoor_c *d) {
+static void coop_door_flag(daDoor_c *d) {
     const s8 *e = g_door_variant_table + (d->create_param << 4);
     if (d->m_state == (void *)s_unlocking_with_star_state)
         g_save_block.file.file_flags |= 0x8000u << e[10];
@@ -90,73 +90,73 @@ static void Coop_DoorFlag(daDoor_c *d) {
         g_save_block.file.file_flags |= 0x100u << e[10];
 }
 /* The other player missed the door's start here (a puppet of its truths,
-   Coop_NsFix hold: here it was not walking or waiting when it reached the
+   coop_sync_fix hold: here it was not walking or waiting when it reached the
    door): its owner has it in no control and our run did not at the same
    frame. Its unlock starts here now (its star or key, the door's save bit),
    later than there. */
-static int Coop_DoorLate(daPly_c *pl, int kind) {
-    const CoopNsMem *pm = Coop_NsMemOf(pl->m_player_no);
-    const CoopLsOwn *t, *h;
+static int coop_door_late(daPly_c *pl, int kind) {
+    const CoopSyncMember *pm = coop_sync_member_of(pl->m_player_no);
+    const CoopLinkStepOwn *t, *h;
     if (pm == 0)
         return 0;
     t = &pm->rx;
     h = &pm->hist[t->f & 15];
-    if (Coop_Uf(t->f) < 0 || h->f != t->f || t->st != (u32)&st_no_control || h->st == t->st ||
+    if (coop_frame_from_16(t->f) < 0 || h->f != t->f || t->st != (u32)&st_no_control || h->st == t->st ||
         (u32)pl->m_state == t->st || t->anim != (kind == 14 ? 146 : 147)) /* (its unlock's own animation) */
         return 0;
     if (kind == 14)
         pl->m_state_arg = 0; /* try_talk_to_door(0) */
     if (pl->set_no_control_state((u8)kind, -1, 0) == 0)
         return 0;
-    Coop_Log(73, sNs.F, 5, kind);
+    coop_log(73, s_sync.F, 5, kind);
     return 1;
 }
 /* What a door asks of the other player is its console's: its star count
-   (the truths' spare byte from COOP_NS_VF on, Coop_NsPublish; ours till
+   (the truths' spare byte from COOP_NS_VF on, coop_sync_publish; ours till
    then). A held player's state is not its owner's: it decides nothing
-   (Coop_DoorStep, Coop_GateStep), its truths do. (coop_door.cpp too) */
-extern "C" int Coop_DoorStars(int slot) { /* (slot: the other player's g_players slot) */
-    const CoopNsMem *pm = Coop_NsMemOf(slot);
-    return pm != 0 && Coop_Uf(pm->rx.f) >= COOP_NS_VF ? (int)pm->rx.pad : (int)count_stars();
+   (coop_door_step, coop_gate_step), its truths do. (coop_door.cpp too) */
+extern "C" int coop_door_stars(int slot) { /* (slot: the other player's g_players slot) */
+    const CoopSyncMember *pm = coop_sync_member_of(slot);
+    return pm != 0 && coop_frame_from_16(pm->rx.f) >= COOP_NS_VF ? (int)pm->rx.pad : (int)count_stars();
 }
-extern "C" int Coop_DoorHeld(int slot) {
-    const CoopNsMem *pm = Coop_NsMemOf(slot);
+extern "C" int coop_door_held(int slot) {
+    const CoopSyncMember *pm = coop_sync_member_of(slot);
     return pm != 0 && pm->stDiff >= 2;
 }
 /* The held other player's newest truth (coop_cannon.cpp): its state, 0 when
    not held; its position, its step (0xff: not sent) */
-extern "C" u32 Coop_HeldTruth(int slot, FxVec3 *pos, u8 *step) {
-    const CoopNsMem *pm = Coop_NsMemOf(slot);
-    const CoopLsOwn *t;
-    const CoopNsV *v;
+extern "C" u32 coop_held_truth(int slot, FxVec3 *pos, u8 *step) {
+    const CoopSyncMember *pm = coop_sync_member_of(slot);
+    const CoopLinkStepOwn *t;
+    const CoopSyncV *v;
     if (pm == 0)
         return 0;
     t = &pm->rx;
     v = &pm->rxv[t->f & 15];
-    if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET || pm->stDiff < 2 || Coop_Uf(t->f) < 0)
+    if (!coop_native_running() || s_sync.F <= COOP_LS_MEET || pm->stDiff < 2 || coop_frame_from_16(t->f) < 0)
         return 0;
     pos->x = t->x; pos->y = t->y; pos->z = t->z;
     *step = v->f == t->f ? (u8)(v->step & 15) : 255;
     return t->st;
 }
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
-extern "C" int Coop_NsHasSlot(int slot) {
-    if ((u32)slot < COOP_MAX_PLAYERS) /* (Coop_NsMemOf's own test) */
+extern "C" int coop_sync_has_slot(int slot) {
+    if ((u32)slot < COOP_MAX_PLAYERS) /* (coop_sync_member_of's own test) */
         return slot == 0 || (COOP_HOT.run && COOP_HOT.mem[slot] != 0);
-    return COOP_HOT.run && Coop_NsMemOf(slot) != 0;
+    return COOP_HOT.run && coop_sync_member_of(slot) != 0;
 }
 #pragma section ITCM end
-extern "C" s32 Coop_DoorFrame(void) {
-    return Coop_NativeRunning() && sNs.F > COOP_LS_MEET ? sNs.F : -1;
+extern "C" s32 coop_door_frame(void) {
+    return coop_native_running() && s_sync.F > COOP_LS_MEET ? s_sync.F : -1;
 }
 /* A plain or character door the other player went through on its console
    and not here (held, or met mid-way): its truth plays the push or pull
    (no control kind 7, anims 140/141) by this door. It goes in now, the door
    and its animation as far along as there: parked first (no control kind
    0x13, the big-door flag), the step can_enter_door takes from any state. */
-static int Coop_DoorLateIn(daDoor_c *d, daPly_c *pl, void *st) {
-    const CoopNsMem *pm = Coop_NsMemOf(pl->m_player_no);
-    const CoopLsOwn *t, *h;
+static int coop_door_late_in(daDoor_c *d, daPly_c *pl, void *st) {
+    const CoopSyncMember *pm = coop_sync_member_of(pl->m_player_no);
+    const CoopLinkStepOwn *t, *h;
     dExtAnm2Model_c *body;
     FxVec3 tp;
     s32 n, fr, end;
@@ -164,8 +164,8 @@ static int Coop_DoorLateIn(daDoor_c *d, daPly_c *pl, void *st) {
         return 0;
     t = &pm->rx;
     h = &pm->hist[t->f & 15];
-    n = sNs.F - 1 - Coop_Uf(t->f);
-    if (Coop_Uf(t->f) < 0 || h->f != t->f || t->st != (u32)&st_no_control || h->st == t->st ||
+    n = s_sync.F - 1 - coop_frame_from_16(t->f);
+    if (coop_frame_from_16(t->f) < 0 || h->f != t->f || t->st != (u32)&st_no_control || h->st == t->st ||
         (u32)pl->m_state == t->st || (t->anim != 140 && t->anim != 141) || n < 0 || n > 15)
         return 0;
     tp.x = t->x; tp.y = t->y; tp.z = t->z;
@@ -185,18 +185,18 @@ static int Coop_DoorLateIn(daDoor_c *d, daPly_c *pl, void *st) {
     body = pl->m_models.m_body_models[pl->get_body_model_id(pl->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body && (u32)(t->anim << 2) == pl->m_char_file_base)
         body->curr_frame = fr;
-    Coop_Log(73, sNs.F, 6, n);
+    coop_log(73, s_sync.F, 6, n);
     return 1;
 }
 /* calculate_relative_player_pos for any player: its offset in the door's frame, in m_scale */
-static void Coop_DoorRel(daDoor_c *d, daPly_c *p) {
+static void coop_door_rel(daDoor_c *d, daPly_c *p) {
     FxVec3 v;
     vec3_sub(&v, &p->m_pos, &d->m_pos);
     vec3_rotate_y_and_translate(&d->m_scale, &g_zero_vector3, (short)-d->m_angle.y, &v);
 }
 /* st_stay_closed_main would send anyone in front straight through (try_open_door;
    a character door into St_CharChange) */
-static int Coop_DoorPlain(daDoor_c *d) {
+static int coop_door_plain(daDoor_c *d) {
     const s8 *e = g_door_variant_table + (d->create_param << 4);
     u32 f = g_save_block.file.file_flags;
     if (g_door_character_intro_active != 0)
@@ -207,27 +207,27 @@ static int Coop_DoorPlain(daDoor_c *d) {
         return (f & (0x100u << e[10])) != 0;
     return 1;
 }
-/* A character door's variant for the player passing it (Coop_CharDoors' rule,
+/* A character door's variant for the player passing it (coop_char_doors' rule,
    from the players themselves): the white door when the other one really is
    the character behind it */
-static void Coop_DoorVariant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
+static void coop_door_variant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
     int c = d->m_key_model_idx - 1, s, taken;
     if (c < 0 || c > 2 || pl == 0)
         return;
     taken = other != 0 && other->m_character == c;
-    for (s = 1; s < COOP_MAX_PLAYERS && sFour && Coop_NativeRunning(); s++) { /* (any other player of the session) */
+    for (s = 1; s < COOP_MAX_PLAYERS && s_four && coop_native_running(); s++) { /* (any other player of the session) */
         daPly_c *o = g_players[s];
-        if (o != 0 && o != pl && Coop_NsMemOf(s) != 0 && o->m_character == c)
+        if (o != 0 && o != pl && coop_sync_member_of(s) != 0 && o->m_character == c)
             taken = 1;
     }
-    if (sFour && g_players[0] != 0 && g_players[0] != pl && g_players[0]->m_character == c)
+    if (s_four && g_players[0] != 0 && g_players[0] != pl && g_players[0]->m_character == c)
         taken = 1;
     d->create_param = (taken && c != pl->m_character) ? 13 : (u32)(c + 9);
 }
 /* the slot a door swings for (pad_146[0] != 0) */
-static int Coop_DoorSlot(const daDoor_c *d) { return 1 + ((d->pad_146[0] >> 4) & 3); }
+static int coop_door_slot(const daDoor_c *d) { return 1 + ((d->pad_146[0] >> 4) & 3); }
 /* The rooms the other player's swing showed and this console did not: hidden again */
-static void Coop_DoorRooms(daDoor_c *d) {
+static void coop_door_rooms(daDoor_c *d) {
     s8 ax = (s8)d->m_angle.x, az = (s8)d->m_angle.z;
     if (!(d->pad_146[1] & 1) && ax != g_current_area_id)
         hide_area(ax);
@@ -236,7 +236,7 @@ static void Coop_DoorRooms(daDoor_c *d) {
 }
 /* st_open_close_main of a plain door (no latch, no m_key_model_idx), for the other
    player: what its console runs, less this console's view */
-static void Coop_DoorSwing(daDoor_c *d, daPly_c *pl) {
+static void coop_door_swing(daDoor_c *d, daPly_c *pl) {
 #if COOP_FIX_DOORMSG
     if (!daDoor_c::is_kuppa_msg_bgm_over())
         daDoor_c::fade_out_kuppa_msg_bgm(); /* (our player's message music, when the door left it for this: music only) */
@@ -246,9 +246,9 @@ static void Coop_DoorSwing(daDoor_c *d, daPly_c *pl) {
         d->m_state = s_stay_closed_state; /* set_state: the closed door has no enter member */
         d->pad_146[0] = 0;
         pl->m_area_id = (s8)(d->m_scale.z < 0 ? d->m_angle.x : d->m_angle.z);
-        Coop_DoorRooms(d); /* not change_area, nor the camera bits: ours */
+        coop_door_rooms(d); /* not change_area, nor the camera bits: ours */
         play_bank3_sound_at_position(d->create_param == 16 ? 7 : 5, &d->m_cam_space_pos);
-        Coop_Log(73, sNs.F, 2, pl->m_area_id);
+        coop_log(73, s_sync.F, 2, pl->m_area_id);
     } else if (d->m_key_model_idx != 0) {
         if (d->m_model.will_hit_frame((u16)(d->m_model.get_frame_count() - 28)) != 0) {
             /* (the camera bits: ours) its voice: the save's character on its console */
@@ -266,7 +266,7 @@ static void Coop_DoorSwing(daDoor_c *d, daPly_c *pl) {
 /* st_char_change_main (no latch) for the other player: once the door has shut
    behind it, its new character (the same frame as on its console), then out
    through the swing */
-static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
+static void coop_door_change(daDoor_c *d, daPly_c *pl) {
     d->m_model.advance();
     if (d->m_model.finished() == 0)
         return;
@@ -275,8 +275,8 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
             u32 ch = s_key_model_characters[d->m_key_model_idx - 1];
             if (ch == pl->m_character) /* retail: the save's, its owner's own player there */
                 ch = 3;
-            Coop_SetPeerCharOf(pl->m_player_no, (int)ch); /* set_real_character, our save and voices kept */
-            sPeerCharFs[pl->m_player_no & (COOP_MAX_PLAYERS - 1)] = sNs.F;
+            coop_set_peer_char_of(pl->m_player_no, (int)ch); /* set_real_character, our save and voices kept */
+            s_peer_char_fs[pl->m_player_no & (COOP_MAX_PLAYERS - 1)] = s_sync.F;
         } else {
             d->m_timer = 64; /* (its 2D sound and music fade: ours) */
         }
@@ -296,41 +296,41 @@ static void Coop_DoorChange(daDoor_c *d, daPly_c *pl) {
    spawned, the turn). The messages that keep a door shut ("N stars", "no
    key") and a character door's first unlock (the intro latch) stay its
    console's: 0. 1: done as there (started, or refused: nothing). */
-static int Coop_DoorUnlock(daDoor_c *d, daPly_c *pl) {
+static int coop_door_unlock(daDoor_c *d, daPly_c *pl) {
     const s8 *e = g_door_variant_table + (d->create_param << 4);
     u32 f = g_save_block.file.file_flags;
-    int held = Coop_DoorHeld(pl->m_player_no);
+    int held = coop_door_held(pl->m_player_no);
     if (e[8] >= 0) {
-        if ((f & (0x8000u << e[10])) != 0 || Coop_DoorStars(pl->m_player_no) < e[8]) /* (its stars, not ours) */
+        if ((f & (0x8000u << e[10])) != 0 || coop_door_stars(pl->m_player_no) < e[8]) /* (its stars, not ours) */
             return 0;
-        if ((!held && pl->try_talk_to_door(0) != 0) || Coop_DoorLate(pl, 14))
+        if ((!held && pl->try_talk_to_door(0) != 0) || coop_door_late(pl, 14))
             d->set_state(s_unlocking_with_star_state, (int)pl);
         return 1;
     }
     if (e[9] < 0 || d->m_key_model_idx != 0 || (f & (0x100u << e[10])) != 0 || (f & (2u << e[9])) == 0)
         return 0;
-    if ((!held && pl->try_talk_to_key_door() != 0) || Coop_DoorLate(pl, 11))
+    if ((!held && pl->try_talk_to_key_door() != 0) || coop_door_late(pl, 11))
         d->set_state(s_unlocking_with_key_state, (int)pl); /* its enter: place_player, the key */
     return 1;
 }
-static int Coop_DoorStep(dActor_c *a) {
+static int coop_door_step(dActor_c *a) {
     daDoor_c *d = (daDoor_c *)a;
     daPly_c *pl = 0;
     int aid, slot = 0, unl = 0, busy;
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
-    Coop_DoorFlag(d);
+    coop_door_flag(d);
     if (d->pad_146[0] != 0) {
         void *st = d->m_state;
-        int ds = Coop_DoorSlot(d);
+        int ds = coop_door_slot(d);
         daPly_c *q = g_players[ds];
         if ((st == (void *)s_open_close_state || st == (void *)s_char_change_state ||
              st == (void *)s_unlocking_with_star_state || st == (void *)s_unlocking_with_key_state) && q != 0) {
-            Coop_DoorRel(d, q);
+            coop_door_rel(d, q);
             if (st == (void *)s_char_change_state) {
-                Coop_DoorChange(d, q);
+                coop_door_change(d, q);
             } else if (st == (void *)s_open_close_state) {
-                Coop_DoorSwing(d, q);
+                coop_door_swing(d, q);
             } else if (st == (void *)s_unlocking_with_star_state) { /* then through (try_open_door) */
                 u32 cam = g_camera->m_flags & CAM_FLAG_FIXED_LIMIT_BITS;
                 d->st_unlocking_with_star_main(q);
@@ -351,37 +351,37 @@ static int Coop_DoorStep(dActor_c *a) {
        too, COOP_FIX_DOORMSG; nothing for the other one: the retail state
        for ours goes on, 1) */
     busy = d->m_state != (void *)s_stay_closed_state;
-    if (!Coop_NativeRunning() || sNs.F <= COOP_LS_MEET ||
+    if (!coop_native_running() || s_sync.F <= COOP_LS_MEET ||
         (busy && !(COOP_FIX_DOORMSG && (d->m_state == (void *)s_talking_to_player_state ||
                                         d->m_state == (void *)s_wait_state))) ||
         g_door_character_intro_active != 0)
         return 1; /* alone (the other a hidden puppet): the retail door */
     for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
-        slot = Coop_SlotOfAid(aid);
+        slot = coop_slot_of_aid(aid);
         pl = g_players[slot];
-        if (pl == 0 || (slot != 0 && Coop_NsMemOf(slot) == 0))
+        if (pl == 0 || (slot != 0 && coop_sync_member_of(slot) == 0))
             continue; /* (a console not in the session: its hidden player) */
-        Coop_DoorRel(d, pl);
+        coop_door_rel(d, pl);
         if (d->is_in_front_of_player(pl) != 0)
             break;
     }
     if (aid == COOP_MAX_PLAYERS)
         return 1; /* nobody: the retail door (from g_players[0]) */
-    Coop_DoorVariant(d, pl, sFour ? 0 : g_players[slot ^ 1]);
+    coop_door_variant(d, pl, s_four ? 0 : g_players[slot ^ 1]);
     if (slot == 0)
         return 1; /* ours first: the retail door, with its variant */
-    if (!Coop_DoorPlain(d)) {
+    if (!coop_door_plain(d)) {
         d->pad_146[1] = (u8)((is_area_showing((s8)d->m_angle.x) ? 1 : 0) | (is_area_showing((s8)d->m_angle.z) ? 2 : 0));
         void *st0 = d->m_state;
-        if (Coop_DoorUnlock(d, pl)) {
+        if (coop_door_unlock(d, pl)) {
             if (d->m_state != st0) {
                 d->pad_146[0] = (u8)(1 | (slot - 1) << 4);
-                Coop_Log(73, sNs.F, 4, pl->m_area_id);
+                coop_log(73, s_sync.F, 4, pl->m_area_id);
                 return 2;
             }
             return busy ? 1 : 2;
         }
-        Coop_DoorVariant(d, g_players[0], sFour ? 0 : g_players[1]); /* a message: our player's alone, as before */
+        coop_door_variant(d, g_players[0], s_four ? 0 : g_players[1]); /* a message: our player's alone, as before */
         return 1;
     }
     {   /* the other player first (and only it, even when it cannot enter: the
@@ -392,11 +392,11 @@ static int Coop_DoorStep(dActor_c *a) {
         if ((u32)pl->m_state == (u32)&st_no_control && unl != slot)
             return busy ? 1 : 2; /* parked in its door (can_enter_door's step 0x13): its console's, not again here
                          (but for its key unlock's end here: st_stay_closed_main sends it through) */
-        if ((!Coop_DoorHeld(pl->m_player_no) && d->try_open_door(to, pl) != 0) || Coop_DoorLateIn(d, pl, to)) {
+        if ((!coop_door_held(pl->m_player_no) && d->try_open_door(to, pl) != 0) || coop_door_late_in(d, pl, to)) {
             g_camera->m_flags = (g_camera->m_flags & ~CAM_FLAG_FIXED_LIMIT_BITS) | cam;
             d->pad_146[0] = (u8)(1 | (slot - 1) << 4);
             d->pad_146[1] = was;
-            Coop_Log(73, sNs.F, 1, pl->m_area_id);
+            coop_log(73, s_sync.F, 1, pl->m_area_id);
         } else if (busy) {
             return 1;
         }
@@ -406,37 +406,37 @@ static int Coop_DoorStep(dActor_c *a) {
 /* The session ends: a door swinging for the other player (a puppet from now
    on) closes, so the retail swing does not finish it for ours (the star
    gates too, coop_door.cpp) */
-extern "C" void Coop_GatesDrop(s32 F);
-static void Coop_DoorsDropSlot(int slot);
+extern "C" void coop_gates_drop(s32 F);
+static void coop_doors_drop_slot(int slot);
 #if COOP_FIX_TPSYNC
-extern "C" void Coop_TpDrop(int slot); /* (coop_two.cpp) */
+extern "C" void coop_warp_drop(int slot); /* (coop_two.cpp) */
 #endif
-static void Coop_DoorsDrop(void) {
-    Coop_GatesDrop(sNs.F);
-    Coop_DoorsDropSlot(0);
+static void coop_doors_drop(void) {
+    coop_gates_drop(s_sync.F);
+    coop_doors_drop_slot(0);
 }
 /* (slot 0: every other player's) */
-static void Coop_DoorsDropSlot(int slot) {
+static void coop_doors_drop_slot(int slot) {
     dActor_c *a = 0;
 #if COOP_FIX_TPSYNC
     {   /* (its warp request too; slot 0: everyone's) */
         int s;
         for (s = 0; s < COOP_MAX_PLAYERS; s++)
             if (slot == 0 || s == slot)
-                Coop_TpDrop(s);
+                coop_warp_drop(s);
     }
 #endif
     while ((a = dActor_c::find_with_actor_id(353, a)) != 0) {
         daDoor_c *d = (daDoor_c *)a;
-        if (d->pad_146[0] == 0 || (slot != 0 && Coop_DoorSlot(d) != slot))
+        if (d->pad_146[0] == 0 || (slot != 0 && coop_door_slot(d) != slot))
             continue;
         d->pad_146[0] = 0;
         if (d->m_state == (void *)s_open_close_state || d->m_state == (void *)s_char_change_state ||
             d->m_state == (void *)s_unlocking_with_star_state || d->m_state == (void *)s_unlocking_with_key_state) {
             d->m_state = s_stay_closed_state; /* (the retail ones would finish it on our player) */
             d->m_model.curr_frame = 0;
-            Coop_DoorRooms(d);
+            coop_door_rooms(d);
         }
-        Coop_Log(73, sNs.F, 3, 0);
+        coop_log(73, s_sync.F, 3, 0);
     }
 }

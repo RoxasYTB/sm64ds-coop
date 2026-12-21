@@ -76,7 +76,7 @@ def press(i, keys, frames=6, gap=0):
 
 def place(i, x, y, z, ang=None):
     """console i's player to (x, y, z). In a session: on every console of it at the same
-    session frame (cmd 7; the debug ROM's Coop_LabTp), else the copies follow a truth later
+    session frame (cmd 7; the debug ROM's coop_lab_warp), else the copies follow a truth later
     and what they passed meanwhile runs apart (a divergence of the bench's own). Alone: cmd 2."""
     I = state()
     me = I[i] if i < len(I) else {}

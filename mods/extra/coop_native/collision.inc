@@ -4,11 +4,11 @@
    every pair of live colliders. The same pairs in the same order with the
    same results; a pair whose centres are farther apart on x or z than the
    two radii is dropped before the square root (its horizontal distance is
-   at least that), and the puppet-touch filter (Coop_CcSkip) only runs where
+   at least that), and the puppet-touch filter (coop_collision_skip) only runs where
    it can say yes, outside native sync. */
 #include "engine/collision/hitbox.h"
 #include "engine/model/model_shadow.h"
-extern "C" int Coop_CcSkip(u32 a, u32 b);
+extern "C" int coop_collision_skip(u32 a, u32 b);
 void d_cc_c_start_player_climb(u32 id, dCc_c *self);
 #include "engine/math/calc.h"
 #include "nitro/fx/fx_coprocessor.h"
@@ -17,38 +17,38 @@ void d_cc_c_start_player_climb(u32 id, dCc_c *self);
    (each its own first, at a session's start), so each owner pushed its own
    player the same way and the two left together: the side goes by aid
    here, the same on every console (the lower aid -x). */
-static int Coop_PlayerAid(u32 uid) {
+static int coop_player_aid(u32 uid) {
     dActor_c *a = (dActor_c *)dActor_c::find_with_id(uid);
-    CoopNsMem *pm;
+    CoopSyncMember *pm;
     int slot;
     if (a == 0 || a->actor_id_value != PROFILE_PLAYER)
         return -1;
     slot = ((daPly_c *)a)->m_player_no;
     if (slot == 0)
-        return Coop_GetLocalAid();
-    pm = Coop_NsMemOf(slot);
+        return coop_get_local_aid();
+    pm = coop_sync_member_of(slot);
     return pm != 0 ? pm->aid : -1;
 }
-static fx32 Coop_CcTie(u32 head, u32 other) {
+static fx32 coop_collision_tie(u32 head, u32 other) {
     int ah, ao;
-    if (!Coop_NativeRunning() || head == 0 || other == 0)
+    if (!coop_native_running() || head == 0 || other == 0)
         return 4096;
-    ah = Coop_PlayerAid(head);
-    ao = Coop_PlayerAid(other);
+    ah = coop_player_aid(head);
+    ao = coop_player_aid(other);
     return (ah >= 0 && ao >= 0 && ah > ao) ? -4096 : 4096;
 }
 /* The players' colliders, in aid order at the list's head (native sync):
    each console links its own player's first (the actors' order), and with
    three bodies touching the pushes overwrite one another in list order, so
    each console moved them otherwise (4P: copies corrected every frame). */
-static void Coop_CcCanon(void) {
+static void coop_collision_canon(void) {
     dCc_c *pl[12], *c, *nx;
     u32 uid[4];
     int aid[12], ua[4], n = 0, i, j, s, a;
     for (s = 0; s < 4; s++) {
-        CoopNsMem *pm = s != 0 ? Coop_NsMemOf(s) : 0;
+        CoopSyncMember *pm = s != 0 ? coop_sync_member_of(s) : 0;
         uid[s] = g_players[s] != 0 ? g_players[s]->unique_id : 0;
-        ua[s] = s == 0 ? Coop_GetLocalAid() : pm != 0 ? pm->aid : -1;
+        ua[s] = s == 0 ? coop_get_local_aid() : pm != 0 ? pm->aid : -1;
     }
     for (c = dCc_c::s_list_head; c != 0 && n < 12; c = nx) {
         u32 o = c->get_owner_id();
@@ -83,7 +83,7 @@ static void Coop_CcCanon(void) {
 /* A touching pair (retail's dCc_c::process after its rejects): hit flags,
    owners, pushbacks. 1 when a climb was started (d_cc_c_start_player_climb: the player
    may have moved). */
-static int Coop_CcTouch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid, u32 shared_flags, FxVec3 &separation,
+static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid, u32 shared_flags, FxVec3 &separation,
                         fx32 vertical_overlap, fx32 horizontal_distance, fx32 overlap) {
     int r = 0;
     head->hit_flags = other->flags;
@@ -185,13 +185,13 @@ static int Coop_CcTouch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid, u32 sha
    these fields, a climb (d_cc_c_start_player_climb) may move a player: snapshot again
    after one. More than COOP_CC_N colliders: the list walk as before. */
 #define COOP_CC_N 192
-struct CoopCcF { u32 f, v; fx32 y, h; };
-#define sCcF ((CoopCcF *)0x023c0400) /* (DTCM: the n*n/2 flag tests never miss) */
-typedef char CoopCcF_fits[COOP_CC_N * sizeof(CoopCcF) <= 3072 ? 1 : -1];
+struct CoopCollisionF { u32 f, v; fx32 y, h; };
+#define s_collision_f ((CoopCollisionF *)0x023c0400) /* (DTCM: the n*n/2 flag tests never miss) */
+typedef char CoopCollisionFFits[COOP_CC_N * sizeof(CoopCollisionF) <= 3072 ? 1 : -1];
 /* the next j >= q whose flags meet the head's (hd) and whose height overlaps
    it (both rejects of the pair loop, in the DTCM), or e */
 #pragma section ITCM begin /* hot: every collider pair, every frame (fast_mod_build ITCM) */
-static const CoopCcF *Coop_CcScan(const CoopCcF *q, const CoopCcF *e, const CoopCcF *hd) {
+static const CoopCollisionF *coop_collision_scan(const CoopCollisionF *q, const CoopCollisionF *e, const CoopCollisionF *hd) {
     u32 hf = hd->f, hv = hd->v;
     fx32 hy = hd->y, hh = hd->h;
     for (; q < e; q++)
@@ -203,17 +203,17 @@ static const CoopCcF *Coop_CcScan(const CoopCcF *q, const CoopCcF *e, const Coop
     return q;
 }
 #pragma section ITCM end
-static struct CoopCcG { fx32 x, y, z, h, r; u32 o; } sCcG[COOP_CC_N];
-static dCc_c *sCcL[COOP_CC_N];
+static struct CoopCollisionG { fx32 x, y, z, h, r; u32 o; } s_collision_g[COOP_CC_N];
+static dCc_c *s_collision_l[COOP_CC_N];
 #if !COOP_OPT_CC_NOSHIFT || COOP_LOG
-static u32 sCcO[COOP_CC_N]; /* (the owners Coop_CcGatherShift read) */
+static u32 s_collision_o[COOP_CC_N]; /* (the owners coop_collision_gather_shift read) */
 #endif
 /* get_pos and get_owner_id without the virtual call for the two collider
    classes there are (dCcAc_c: its owner's m_pos; dCcAcPos_c: its own pos at
    0x34; both: the owner's (0x30) unique_id), any other through its vtable */
 extern "C" char _ZN7dCcAc_c7get_posEv[], _ZN10dCcAcPos_c7get_posEv[];
 extern "C" char _ZN7dCcAc_c12get_owner_idEv[], _ZN10dCcAcPos_c12get_owner_idEv[];
-static inline const FxVec3 *Coop_CcPos(dCc_c *c) {
+static inline const FxVec3 *coop_collision_pos(dCc_c *c) {
     void *f = (*(void ***)c)[2];
     if (f == (void *)_ZN7dCcAc_c7get_posEv)
         return &(*(dActor_c **)((u8 *)c + 48))->m_pos;
@@ -221,58 +221,58 @@ static inline const FxVec3 *Coop_CcPos(dCc_c *c) {
         return (const FxVec3 *)((u8 *)c + 52);
     return &c->get_pos();
 }
-static inline u32 Coop_CcOwn(dCc_c *c) {
+static inline u32 coop_collision_own(dCc_c *c) {
     void *f = (*(void ***)c)[3];
     if (f == (void *)_ZN7dCcAc_c12get_owner_idEv || f == (void *)_ZN10dCcAcPos_c12get_owner_idEv)
         return (*(dActor_c **)((u8 *)c + 48))->unique_id;
     return c->get_owner_id();
 }
-static void Coop_CcPut(int i, dCc_c *c, u32 o) {
-    const FxVec3 *p = Coop_CcPos(c);
-    sCcF[i].f = c->flags;
-    sCcF[i].v = c->vuln_flags;
-    sCcF[i].y = p->y;
-    sCcF[i].h = c->height;
-    sCcG[i].x = p->x;
-    sCcG[i].y = p->y;
-    sCcG[i].z = p->z;
-    sCcG[i].h = c->height;
-    sCcG[i].r = c->radius;
-    sCcG[i].o = o;
+static void coop_collision_put(int i, dCc_c *c, u32 o) {
+    const FxVec3 *p = coop_collision_pos(c);
+    s_collision_f[i].f = c->flags;
+    s_collision_f[i].v = c->vuln_flags;
+    s_collision_f[i].y = p->y;
+    s_collision_f[i].h = c->height;
+    s_collision_g[i].x = p->x;
+    s_collision_g[i].y = p->y;
+    s_collision_g[i].z = p->z;
+    s_collision_g[i].h = c->height;
+    s_collision_g[i].r = c->radius;
+    s_collision_g[i].o = o;
 }
-static void Coop_CcSnap(int i, int n) {
+static void coop_collision_snap(int i, int n) {
     for (; i < n; i++)
-        Coop_CcPut(i, sCcL[i], Coop_CcOwn(sCcL[i]));
+        coop_collision_put(i, s_collision_l[i], coop_collision_own(s_collision_l[i]));
 }
-/* The list into sCcL as Coop_CcCanon then the walk would leave it (native
+/* The list into s_collision_l as coop_collision_canon then the walk would leave it (native
    sync: the players' colliders first, by aid, stable, at most 12; the rest
-   in list order), each owner read once (sCcO), the list itself untouched;
-   -1 when it holds more than COOP_CC_N (the list walk: Coop_CcCanon). */
+   in list order), each owner read once (s_collision_o), the list itself untouched;
+   -1 when it holds more than COOP_CC_N (the list walk: coop_collision_canon). */
 #if !COOP_OPT_CC_NOSHIFT || COOP_LOG
-static int Coop_CcGatherShift(void) {
+static int coop_collision_gather_shift(void) {
     dCc_c *pl[12], *c;
     u32 po[12], uid[4];
-    int aid[12], ua[4], np = 0, no = 0, s, j, a, canon = Coop_NativeRunning();
+    int aid[12], ua[4], np = 0, no = 0, s, j, a, canon = coop_native_running();
     if (canon)
         for (s = 0; s < 4; s++) {
-            CoopNsMem *pm = s != 0 ? Coop_NsMemOf(s) : 0;
+            CoopSyncMember *pm = s != 0 ? coop_sync_member_of(s) : 0;
             uid[s] = g_players[s] != 0 ? g_players[s]->unique_id : 0;
-            ua[s] = s == 0 ? Coop_GetLocalAid() : pm != 0 ? pm->aid : -1;
+            ua[s] = s == 0 ? coop_get_local_aid() : pm != 0 ? pm->aid : -1;
         }
     for (c = dCc_c::s_list_head; c != 0; c = c->next) {
         u32 o;
         if (np + no >= COOP_CC_N)
             return -1;
-        o = Coop_CcOwn(c);
+        o = coop_collision_own(c);
         a = -1;
         if (canon && np < 12)
             for (s = 0; s < 4; s++)
                 if (o != 0 && o == uid[s])
                     a = ua[s];
         if (a < 0) { /* (its snapshot now, the collider's lines just read) */
-            sCcL[no] = c;
-            sCcO[no] = o;
-            Coop_CcPut(no, c, o);
+            s_collision_l[no] = c;
+            s_collision_o[no] = o;
+            coop_collision_put(no, c, o);
             no++;
             continue;
         }
@@ -288,15 +288,15 @@ static int Coop_CcGatherShift(void) {
     }
     if (np != 0) {
         for (j = no - 1; j >= 0; j--) {
-            sCcL[j + np] = sCcL[j];
-            sCcO[j + np] = sCcO[j];
-            sCcF[j + np] = sCcF[j];
-            sCcG[j + np] = sCcG[j];
+            s_collision_l[j + np] = s_collision_l[j];
+            s_collision_o[j + np] = s_collision_o[j];
+            s_collision_f[j + np] = s_collision_f[j];
+            s_collision_g[j + np] = s_collision_g[j];
         }
         for (j = 0; j < np; j++) {
-            sCcL[j] = pl[j];
-            sCcO[j] = po[j];
-            Coop_CcPut(j, pl[j], po[j]);
+            s_collision_l[j] = pl[j];
+            s_collision_o[j] = po[j];
+            coop_collision_put(j, pl[j], po[j]);
         }
     }
     return np + no;
@@ -304,8 +304,8 @@ static int Coop_CcGatherShift(void) {
 #endif
 #if COOP_OPT_CC_NOSHIFT
 #if COOP_LOG
-extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x200000, this one off; coop_memo.cpp) */
-#define COOP_CC_NOSHIFT_ON (!(gCoopPerfAB & 0x200000))
+extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x200000, this one off; coop_memo.cpp) */
+#define COOP_CC_NOSHIFT_ON (!(g_coop_perf_ab & 0x200000))
 #else
 #define COOP_CC_NOSHIFT_ON 1
 #endif
@@ -314,25 +314,25 @@ extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x200000, this one off; coop_mem
    stable) at 12 - np .. 11, just below; *start = 12 - np, the first index
    the pass walks. More others than COOP_CC_N - 12: -1, the list walk (as
    the gather above past COOP_CC_N). */
-static int Coop_CcGather(int *start) {
+static int coop_collision_gather(int *start) {
     dCc_c *pl[12], *c;
     u32 po[12], uid[4];
     int aid[12], ua[4], np = 0, no = 12, s, j, a, canon;
 #if COOP_LOG
     if (!COOP_CC_NOSHIFT_ON) {
         *start = 0;
-        return Coop_CcGatherShift();
+        return coop_collision_gather_shift();
     }
 #endif
-    canon = Coop_NativeRunning();
+    canon = coop_native_running();
     if (canon)
         for (s = 0; s < 4; s++) {
-            CoopNsMem *pm = s != 0 ? Coop_NsMemOf(s) : 0;
+            CoopSyncMember *pm = s != 0 ? coop_sync_member_of(s) : 0;
             uid[s] = g_players[s] != 0 ? g_players[s]->unique_id : 0;
-            ua[s] = s == 0 ? Coop_GetLocalAid() : pm != 0 ? pm->aid : -1;
+            ua[s] = s == 0 ? coop_get_local_aid() : pm != 0 ? pm->aid : -1;
         }
     for (c = dCc_c::s_list_head; c != 0; c = c->next) {
-        u32 o = Coop_CcOwn(c);
+        u32 o = coop_collision_own(c);
         a = -1;
         if (canon && np < 12)
             for (s = 0; s < 4; s++)
@@ -341,8 +341,8 @@ static int Coop_CcGather(int *start) {
         if (a < 0) { /* (its snapshot now, the collider's lines just read) */
             if (no >= COOP_CC_N)
                 return -1;
-            sCcL[no] = c;
-            Coop_CcPut(no, c, o);
+            s_collision_l[no] = c;
+            coop_collision_put(no, c, o);
             no++;
             continue;
         }
@@ -358,21 +358,21 @@ static int Coop_CcGather(int *start) {
     }
     *start = 12 - np;
     for (j = 0; j < np; j++) {
-        sCcL[12 - np + j] = pl[j];
-        Coop_CcPut(12 - np + j, pl[j], po[j]);
+        s_collision_l[12 - np + j] = pl[j];
+        coop_collision_put(12 - np + j, pl[j], po[j]);
     }
     return no;
 }
 #else
-static int Coop_CcGather(int *start) {
+static int coop_collision_gather(int *start) {
     *start = 0;
-    return Coop_CcGatherShift();
+    return coop_collision_gather_shift();
 }
 #endif
 #if COOP_OPT_CC_HORZSQ
 #if COOP_LOG
-extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x400, this one off; coop_actors.cpp) */
-#define COOP_CC_SQ_ON (!(gCoopPerfAB & 0x400))
+extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x400, this one off; coop_actors.cpp) */
+#define COOP_CC_SQ_ON (!(g_coop_perf_ab & 0x400))
 #else
 #define COOP_CC_SQ_ON 1
 #endif
@@ -381,7 +381,7 @@ extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x400, this one off; coop_actors
    >= R (R >= 1) exactly when 4s >= (2R - 1)^2. Only for R < 2^27, after
    the box test (|x|, |z| <= R + 2): 4s < 2^58, nothing wraps, the same
    s32 root retail takes. Else 0: the root as before. */
-static inline int Coop_CcApart(const FxVec3 &sep, fx32 R) {
+static inline int coop_collision_apart(const FxVec3 &sep, fx32 R) {
     u64 s, k;
     if (!COOP_CC_SQ_ON || R < 1 || R >= 0x8000000)
         return 0;
@@ -391,39 +391,39 @@ static inline int Coop_CcApart(const FxVec3 &sep, fx32 R) {
 }
 #if COOP_DEBUG
 /* (log 223's pairs still take the root: the log line as it was) */
-static inline int Coop_CcLogged(u32 a, u32 b) {
-    return Coop_NativeRunning() && sNs.F < 240 && (sNs.F & 3) == 0 && Coop_PlayerAid(a) >= 0 && Coop_PlayerAid(b) >= 0;
+static inline int coop_collision_logged(u32 a, u32 b) {
+    return coop_native_running() && s_sync.F < 240 && (s_sync.F & 3) == 0 && coop_player_aid(a) >= 0 && coop_player_aid(b) >= 0;
 }
 #else
-#define Coop_CcLogged(a, b) 0
+#define coop_collision_logged(a, b) 0
 #endif
 #endif
-static void Coop_CcProcess(void) {
+static void coop_collision_process(void) {
     u32 ownerID, shared_flags, oid;
     fx32 vertical_overlap, horizontal_distance, overlap, reach;
     FxVec3 *position, separation;
     dCc_c *head, *other;
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
-    const int skip = 0; /* (Coop_CcSkip: 0 whenever COOP_NATIVE, its Coop_On() is) */
+    const int skip = 0; /* (coop_collision_skip: 0 whenever COOP_NATIVE, its coop_on() is) */
 #else
-    int skip = !Coop_Native();
+    int skip = !coop_native();
 #endif
     int n = 0, i, j, i0;
 #if COOP_PERF
     u16 t0 = OS_GetTickLo();
 #endif
-    n = Coop_CcGather(&i0); /* (with the first snapshot) */
+    n = coop_collision_gather(&i0); /* (with the first snapshot) */
     if (n >= 0) {
         for (i = i0; i < n; i++) {
-            u32 hf = sCcF[i].f, hv = sCcF[i].v;
-            fx32 hx = sCcG[i].x, hy = sCcG[i].y, hz = sCcG[i].z, hh = sCcG[i].h, hr = sCcG[i].r + 2;
-            ownerID = sCcG[i].o;
-            const CoopCcF *q, *qe = &sCcF[n];
-            for (q = &sCcF[i]; (q = Coop_CcScan(q + 1, qe, &sCcF[i])) < qe;) { /* (the flag and height rejects: Coop_CcScan) */
-                const CoopCcG *g;
+            u32 hf = s_collision_f[i].f, hv = s_collision_f[i].v;
+            fx32 hx = s_collision_g[i].x, hy = s_collision_g[i].y, hz = s_collision_g[i].z, hh = s_collision_g[i].h, hr = s_collision_g[i].r + 2;
+            ownerID = s_collision_g[i].o;
+            const CoopCollisionF *q, *qe = &s_collision_f[n];
+            for (q = &s_collision_f[i]; (q = coop_collision_scan(q + 1, qe, &s_collision_f[i])) < qe;) { /* (the flag and height rejects: coop_collision_scan) */
+                const CoopCollisionG *g;
                 shared_flags = (hf & q->v) | (hv & q->f);
-                j = q - sCcF;
-                g = &sCcG[j];
+                j = q - s_collision_f;
+                g = &s_collision_g[j];
                 separation.y = g->y - hy;
                 if (separation.y < 0)
                     vertical_overlap = g->h + separation.y;
@@ -437,47 +437,47 @@ static void Coop_CcProcess(void) {
                 if (separation.x > reach || -separation.x > reach || separation.z > reach || -separation.z > reach)
                     continue;
                 oid = g->o;
-                if ((ownerID != 0 && ownerID == oid) || (skip && Coop_CcSkip(ownerID, oid)))
+                if ((ownerID != 0 && ownerID == oid) || (skip && coop_collision_skip(ownerID, oid)))
                     continue;
 #if COOP_OPT_CC_HORZSQ
-                if (Coop_CcApart(separation, reach - 2) && !Coop_CcLogged(ownerID, oid))
+                if (coop_collision_apart(separation, reach - 2) && !coop_collision_logged(ownerID, oid))
                     continue; /* (overlap <= 0 below) */
 #endif
                 horizontal_distance = vec3_horz_len(&separation);
                 if (horizontal_distance == 0) {
                     horizontal_distance = FX32_CONST(1);
-                    separation.x = Coop_CcTie(ownerID, oid);
+                    separation.x = coop_collision_tie(ownerID, oid);
                 }
                 overlap = hr - 2 + g->r - horizontal_distance;
 #if COOP_DEBUG
-                if (Coop_NativeRunning() && sNs.F < 240 && (sNs.F & 3) == 0 && Coop_PlayerAid(ownerID) >= 0 && Coop_PlayerAid(oid) >= 0)
-                    Coop_Log(223, sNs.F * 100 + Coop_PlayerAid(ownerID) * 10 + Coop_PlayerAid(oid), horizontal_distance >> 6, overlap >> 6);
+                if (coop_native_running() && s_sync.F < 240 && (s_sync.F & 3) == 0 && coop_player_aid(ownerID) >= 0 && coop_player_aid(oid) >= 0)
+                    coop_log(223, s_sync.F * 100 + coop_player_aid(ownerID) * 10 + coop_player_aid(oid), horizontal_distance >> 6, overlap >> 6);
 #endif
                 if (overlap <= 0)
                     continue;
-                if (Coop_CcTouch(sCcL[i], sCcL[j], ownerID, oid, shared_flags, separation, vertical_overlap,
+                if (coop_collision_touch(s_collision_l[i], s_collision_l[j], ownerID, oid, shared_flags, separation, vertical_overlap,
                                  horizontal_distance, overlap)) {
-                    Coop_CcSnap(i0, n);
-                    hf = sCcF[i].f;
-                    hv = sCcF[i].v;
-                    hx = sCcG[i].x;
-                    hy = sCcG[i].y;
-                    hz = sCcG[i].z;
-                    hh = sCcG[i].h;
-                    hr = sCcG[i].r + 2;
+                    coop_collision_snap(i0, n);
+                    hf = s_collision_f[i].f;
+                    hv = s_collision_f[i].v;
+                    hx = s_collision_g[i].x;
+                    hy = s_collision_g[i].y;
+                    hz = s_collision_g[i].z;
+                    hh = s_collision_g[i].h;
+                    hr = s_collision_g[i].r + 2;
                 }
             }
-            sCcL[i]->prev = 0;
-            sCcL[i]->next = 0;
+            s_collision_l[i]->prev = 0;
+            s_collision_l[i]->next = 0;
         }
         dCc_c::s_list_head = 0;
 #if COOP_PERF
-        sPfCc += (u16)(OS_GetTickLo() - t0);
+        s_perf_collision += (u16)(OS_GetTickLo() - t0);
 #endif
         return;
     }
-    if (Coop_NativeRunning())
-        Coop_CcCanon();
+    if (coop_native_running())
+        coop_collision_canon();
     head = dCc_c::s_list_head;
     while (head != 0) {
         position = &head->get_pos();
@@ -500,25 +500,25 @@ static void Coop_CcProcess(void) {
             if (separation.x > reach || -separation.x > reach || separation.z > reach || -separation.z > reach)
                 continue; /* overlap <= 0 below, without the square root */
             oid = other->get_owner_id(); /* after the pure geometric rejects: most pairs stop there */
-            if ((ownerID != 0 && ownerID == oid) || (skip && Coop_CcSkip(ownerID, oid)))
+            if ((ownerID != 0 && ownerID == oid) || (skip && coop_collision_skip(ownerID, oid)))
                 continue;
 #if COOP_OPT_CC_HORZSQ
-            if (Coop_CcApart(separation, reach - 2) && !Coop_CcLogged(ownerID, oid))
+            if (coop_collision_apart(separation, reach - 2) && !coop_collision_logged(ownerID, oid))
                 continue; /* (overlap <= 0 below) */
 #endif
             horizontal_distance = vec3_horz_len(&separation);
             if (horizontal_distance == 0) {
                 horizontal_distance = FX32_CONST(1);
-                separation.x = Coop_CcTie(ownerID, oid);
+                separation.x = coop_collision_tie(ownerID, oid);
             }
             overlap = head->radius + other->radius - horizontal_distance;
 #if COOP_DEBUG
-            if (Coop_NativeRunning() && sNs.F < 240 && (sNs.F & 3) == 0 && Coop_PlayerAid(ownerID) >= 0 && Coop_PlayerAid(oid) >= 0)
-                Coop_Log(223, sNs.F * 100 + Coop_PlayerAid(ownerID) * 10 + Coop_PlayerAid(oid), horizontal_distance >> 6, overlap >> 6);
+            if (coop_native_running() && s_sync.F < 240 && (s_sync.F & 3) == 0 && coop_player_aid(ownerID) >= 0 && coop_player_aid(oid) >= 0)
+                coop_log(223, s_sync.F * 100 + coop_player_aid(ownerID) * 10 + coop_player_aid(oid), horizontal_distance >> 6, overlap >> 6);
 #endif
             if (overlap <= 0)
                 continue;
-            Coop_CcTouch(head, other, ownerID, oid, shared_flags, separation, vertical_overlap, horizontal_distance,
+            coop_collision_touch(head, other, ownerID, oid, shared_flags, separation, vertical_overlap, horizontal_distance,
                          overlap);
         }
         {
@@ -530,6 +530,6 @@ static void Coop_CcProcess(void) {
         }
     }
 #if COOP_PERF
-    sPfCc += (u16)(OS_GetTickLo() - t0);
+    s_perf_collision += (u16)(OS_GetTickLo() - t0);
 #endif
 }

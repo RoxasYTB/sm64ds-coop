@@ -4,7 +4,7 @@
 Every console goes to LEVEL on ROM A (the lab already running on it, its lobby done:
 tools/wlab.sh), the session formed, and the lab saves the state of every console. Then
 three runs from that state, each loaded paused, with the world fingerprint on (lab cmd 5,
-gCoopPerfAB bit 8: log 272, F and hash every 30 game frames) and the same scripted moves
+g_coop_perf_ab bit 8: log 272, F and hash every 30 game frames) and the same scripted moves
 queued on every console (frame-exact from the unpause, as tools/detrep.sh): A, A again,
 then ROM B (the lab booted on it, the same state loaded: the two ROMs run the same code
 from the same RAM). The same game gives the same fingerprints at the same session
@@ -87,7 +87,7 @@ def hashes(off=None):
                 f = fb.read().decode(errors='replace').splitlines()
                 for line in f:
                     p = line.split()
-                    # COOP host logFrame 272 F hash gCoopPerfAB (wbt_state.cpp's Coop_Log:
+                    # COOP host logFrame 272 F hash g_coop_perf_ab (wbt_state.cpp's coop_log:
                     # each value printed by its last 6 digits)
                     if len(p) >= 6 and p[0] == 'COOP' and p[3] == '272':
                         rows.append((int(p[4]), int(p[5])))

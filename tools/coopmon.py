@@ -12,7 +12,7 @@ OFS_LOG = 0x292E    # sync.logN, logFrame, log[16] {u16 f; u8 t, a; s16 b, c}
 N = 16
 NAMES = {1: "COUP envoye", 2: "COUP recu", 3: "DISPARU ici", 4: "DISPARU applique",
          5: "CREE ici (envoye)", 6: "CREE recu", 7: "SUPPR (absent hote)",
-         8: "DOUBLON suppr", 9: "BLOC force suppr", 10: "REJEU: copie locale ignoree", 11: "ETOILE creee ici", 12: "ENTREE joueur", 13: "TAS (Ko): niveau, max allouable, libre", 14: "PROFIL image (17476=30fps): lentes, moyenne, pire", 15: "PROFIL ticks/image: Coop_Tick, SkipActor", 16: "PROFIL CcSkip appels/image"}
+         8: "DOUBLON suppr", 9: "BLOC force suppr", 10: "REJEU: copie locale ignoree", 11: "ETOILE creee ici", 12: "ENTREE joueur", 13: "TAS (Ko): niveau, max allouable, libre", 14: "PROFIL image (17476=30fps): lentes, moyenne, pire", 15: "PROFIL ticks/image: coop_tick, SkipActor", 16: "PROFIL CcSkip appels/image"}
 KINDS = ["pound", "atk1", "atk2", "kick", "push", "cannon", "mega", "dessous"]
 
 def fmt(t, a, b, c):

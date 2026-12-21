@@ -309,7 +309,7 @@ int dMeter_c::init_resources() {
             h = load_file(ASSET_D_2D_UPR_ICON_E_NCG_BIN);
         decompress_lz16(h, (u8 *)G2_GetOBJCharPtr() + METER_ICON_BANK_OFFSET);
         deallocate(h);
-        h = load_file(Coop_IsActive() ? 32768 : ASSET_D_2D_BTM_ICON_NCG_BIN);
+        h = load_file(coop_is_active() ? 32768 : ASSET_D_2D_BTM_ICON_NCG_BIN);
         decompress_lz16(h, (u8 *)G2S_GetOBJCharPtr() + METER_ICON_BANK_OFFSET);
         deallocate(h);
         if (get_owner_language() == 5)
@@ -328,11 +328,11 @@ int dMeter_c::init_resources() {
         h = load_file(ASSET_D_2D_UPR_ICON_P_NCL_BIN);
         GX_LoadOBJPltt(h, METER_CMN_PLTT_SIZE, METER_SCREEN_PLTT_SIZE);
         deallocate(h);
-        h = load_file(Coop_IsActive() ? 32769 : ASSET_D_2D_BTM_ICON_NCL_BIN);
+        h = load_file(coop_is_active() ? 32769 : ASSET_D_2D_BTM_ICON_NCL_BIN);
         GXS_LoadOBJPltt(h, METER_CMN_PLTT_SIZE, METER_SCREEN_PLTT_SIZE);
         deallocate(h);
-        if (Coop_IsActive())
-            Coop_FixLifeIconHeads();
+        if (coop_is_active())
+            coop_fix_life_icon_heads();
     }
 
     m_unused_vs_count = 0;
@@ -430,7 +430,7 @@ int dMeter_c::init_resources() {
    Message::refresh_frame; g_msg_auto_close_timer = 0 never times out) and freeze the actors
    (update mask bit 31, which update_window clears when the box closes). The
    box closes itself once packets flow again, and reopens on a disconnect.
-   Coop_Tick runs here too, so the link keeps going while the player is
+   coop_tick runs here too, so the link keeps going while the player is
    frozen. */
 extern "C" {
 extern u8 g_msg_saving;
@@ -439,13 +439,13 @@ extern u8 g_msg_auto_close_timer;
 extern s16 g_current_msg_id;
 extern u8 g_game_paused;
 }
-static inline void Coop_LobbyStep(void) {
+static inline void coop_lobby_step(void) {
     int ours;
-    if (!Coop_IsActive())
+    if (!coop_is_active())
         return;
-    Coop_TickOutside();
+    coop_tick_outside();
     ours = g_msg_box_open != 0 && (g_current_msg_id == COOP_MSG_HOST || g_current_msg_id == COOP_MSG_GUEST);
-    if (Coop_PeerLinked()) {
+    if (coop_peer_linked()) {
         if (ours && g_msg_closing == 0)
             g_msg_closing = 1;
         return;
@@ -458,7 +458,7 @@ static inline void Coop_LobbyStep(void) {
         g_players[g_local_player_id] == 0 || g_scene_fader->is_at_start() == 0 ||
         (g_save_block.file.event_flags & FILE_EVENT_INTRO_DONE) == 0)
         return;
-    DialogMessage::open_message(Coop_IsHost() ? COOP_MSG_HOST : COOP_MSG_GUEST);
+    DialogMessage::open_message(coop_is_host() ? COOP_MSG_HOST : COOP_MSG_GUEST);
     g_msg_saving = 1;
     g_msg_auto_close_timer = 0;
     g_next_actor_update_mask |= ACTOR_UPDATE_MASK_MESSAGE;
@@ -467,7 +467,7 @@ static inline void Coop_LobbyStep(void) {
 int dMeter_c::behavior() {
     int vs;
 
-    Coop_LobbyStep();
+    coop_lobby_step();
 
     /* vs is computed only once the first test passes and is reused below. */
     if (g_scene_fader->is_at_start() == 0 ||
@@ -1235,7 +1235,7 @@ void dMeter_c::render_time_timer() {
 #include "engine/math/calc.h"
 extern daPly_c *g_players[];
 /* Ours when no visible other player is nearer to it than our own. */
-int Coop_OwnsEnemy(const dActor_c *a) {
+int coop_owns_enemy(const dActor_c *a) {
     int slot;
     s32 mine;
     mine = vec3_dist(&a->m_pos, &g_players[0]->m_pos);
@@ -1249,9 +1249,9 @@ int Coop_OwnsEnemy(const dActor_c *a) {
 }
 
 
-void Coop_SpawnPuppetEgg(daPly_c *p);
+void coop_spawn_puppet_egg(daPly_c *p);
 /* A puppet Yoshi trails as many eggs as its owner. */
-void Coop_PlySyncEggs(daPly_c *p, int want) {
+void coop_player_sync_eggs(daPly_c *p, int want) {
     dActor_c **q = p->m_held_obj_queue;
     int i;
     if (q == 0)
@@ -1259,7 +1259,7 @@ void Coop_PlySyncEggs(daPly_c *p, int want) {
     for (i = 0; i < 5; i++) {
         if (i < want) {
             if (q[i] == 0)
-                Coop_SpawnPuppetEgg(p);
+                coop_spawn_puppet_egg(p);
         } else if (q[i] != 0) {
             q[i]->mark_for_destruction();
             q[i] = 0;

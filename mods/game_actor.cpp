@@ -118,7 +118,7 @@ static inline int is_game_mode(int mode) {
 
 /* Constructor first in source: reverse emission puts C1/C2 above the
    destructor. Both variants are this one body. */
-extern "C" int Coop_NewId(int id, dActor_c *a);
+extern "C" int coop_new_id(int id, dActor_c *a);
 dActor_c::dActor_c() : m_actor_list_node(this) {
     linked_list_push_back(&s_actor_list, &m_actor_list_node);
     {
@@ -146,7 +146,7 @@ dActor_c::dActor_c() : m_actor_list_node(this) {
 #if COOP_NATIVE
     m_death_table_id = g_spawn_death_table_id;
 #else
-    m_death_table_id = Coop_NewId(g_spawn_death_table_id, this);
+    m_death_table_id = coop_new_id(g_spawn_death_table_id, this);
 #endif
     {
         void **table = (void **)g_actor_info_table;
@@ -199,12 +199,12 @@ void dActor_c::after_init_resources(u32 vf_success)
     m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
 }
 
-extern "C" void Coop_NoteGone(dActor_c *a);
-extern "C" int Coop_SkipActor(dActor_c *a);
+extern "C" void coop_note_gone(dActor_c *a);
+extern "C" int coop_skip_actor(dActor_c *a);
 int dActor_c::before_cleanup_resources()
 {
 #if !COOP_NATIVE
-    Coop_NoteGone(this); /* sm64ds-coop: tell the others it is gone */
+    coop_note_gone(this); /* sm64ds-coop: tell the others it is gone */
 #endif
     if (fBase_c::before_cleanup_resources() != 0)
         return 1;
@@ -242,23 +242,23 @@ extern daPly_c *g_farthest_player_cache;
    update-mask gates, then snapshots m_pos into m_prev_pos. */
 /* sm64ds-coop native sync: like VS (g_session_state), what the local camera
    culls still runs, so every console runs the same actors. */
-extern "C" int Coop_NsCull(dActor_c *a);
-extern "C" u32 Coop_NsRenderFlags(dActor_c *a);
+extern "C" int coop_sync_cull(dActor_c *a);
+extern "C" u32 coop_sync_render_flags(dActor_c *a);
 int dActor_c::before_behavior()
 {
 #if COOP_NATIVE
     if (!fBase_c::before_behavior())
         return 0;
 #else
-    if (!fBase_c::before_behavior() || Coop_SkipActor(this)) /* sm64ds-coop */
+    if (!fBase_c::before_behavior() || coop_skip_actor(this)) /* sm64ds-coop */
         return 0;
 #endif
 
     /* sm64ds-coop native sync: what the game logic sees as off screen/far is
        measured from the players (the same everywhere), the camera's view is
-       kept apart for the drawing; the whole gate there (Coop_NsCull: 2 stop,
-       3 run, 0 retail's below; Coop_NsRenderFlags). */
-    int nc = Coop_NsCull(this);
+       kept apart for the drawing; the whole gate there (coop_sync_cull: 2 stop,
+       3 run, 0 retail's below; coop_sync_render_flags). */
+    int nc = coop_sync_cull(this);
     if (nc != 0)
         return nc & 1;
     int vsLike = g_session_state;
@@ -309,10 +309,10 @@ int dActor_c::before_behavior()
     return 1;
 }
 
-extern "C" void Coop_AfterBehavior(fBase_c *b, u32 vf_success);
+extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success);
 void dActor_c::after_behavior(u32 vf_success)
 {
-    Coop_AfterBehavior(this, vf_success); /* fBase_c's, then the views a boss saw go back (mods/extra) */
+    coop_after_behavior(this, vf_success); /* fBase_c's, then the views a boss saw go back (mods/extra) */
 }
 
 /* Skips render when the area is not showing (0x20), or when the actor is off
@@ -324,17 +324,17 @@ int dActor_c::before_render()
     if (!fBase_c::before_render())
         return 0;
 
-    flags = Coop_NsRenderFlags(this);
+    flags = coop_sync_render_flags(this);
     if ((flags & ACTOR_MFLAG_AREA_HIDDEN) || ((flags & 8) && (flags & 2)))
         return 0;
     return 1;
 }
 
-extern "C" void Coop_AfterRender(fBase_c *b, u32 vf_success);
+extern "C" void coop_after_render(fBase_c *b, u32 vf_success);
 void dActor_c::after_render(u32 vf_success)
 {
 #if COOP_PERF || !COOP_OPT_NATIVE_DIRECT
-    Coop_AfterRender(this, vf_success); /* fBase_c's (mods/extra; timed in the perf build) */
+    coop_after_render(this, vf_success); /* fBase_c's (mods/extra; timed in the perf build) */
 #else
     (void)vf_success;
 #endif
@@ -387,14 +387,14 @@ void SpawnArg::stage_next_spawn(const Vector316 *rot, s8 areaID, s16 death_table
 }
 
 extern fBase_c *g_current_scene;
-/* sm64ds-coop: the body is Coop_Spawn (coop_native.cpp, no budget there):
+/* sm64ds-coop: the body is coop_spawn (coop_native.cpp, no budget there):
    what spawns aimed by the local camera is aimed the same on every console. */
-extern "C" dActor_c *Coop_Spawn(u32 actor_id_value, u32 spawn_param, const FxVec3 *pos,
+extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec3 *pos,
                                 const Vector316 *rot, s8 areaID, s16 death_table_id);
 asm dActor_c *dActor_c::spawn(u32 actor_id_value, u32 spawn_param, const FxVec3 &pos,
                               const Vector316 *rot, s8 areaID, s16 death_table_id)
 {
-    b Coop_Spawn
+    b coop_spawn
 }
 
 /* The radius, clip distance and far distance are stored at 1/8 scale, the
@@ -496,7 +496,7 @@ void dActor_c::drop_shadow_scale_xyz(dExtShadowModel_c &shadow, Mat4x3 &matrix, 
 }
 
 extern unsigned char g_num_players;
-extern "C" int Coop_IsActive(void);
+extern "C" int coop_is_active(void);
 /* sm64ds-coop: co-op puppets live in g_players[1..3] while g_num_players stays 1,
    so enemies must scan them too to chase the nearest Yoshi. */
 #define COOP_SCAN_PLAYERS 4 /* empty slots are null and skipped */
@@ -1048,15 +1048,15 @@ void dActor_c::poof_dust()
     poof_dust_at(pos);
 }
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
-#define Coop_PtclSimple ParticleFx::EffectSystem::new_simple
+#define coop_particle_simple ParticleFx::EffectSystem::new_simple
 #else
-void *Coop_PtclSimple(u32, fx32, fx32, fx32); /* sm64ds-coop: our player's dust goes to the others */
+void *coop_particle_simple(u32, fx32, fx32, fx32); /* sm64ds-coop: our player's dust goes to the others */
 #endif
 
 void dActor_c::poof_dust_at(const FxVec3 &pos)
 {
-    Coop_PtclSimple(PTCL_POOF_DUST_A, pos.x, pos.y, pos.z);
-    Coop_PtclSimple(PTCL_POOF_DUST_B, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_POOF_DUST_A, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_POOF_DUST_B, pos.x, pos.y, pos.z);
 }
 
 void dActor_c::triple_poof_dust()
@@ -1070,9 +1070,9 @@ void dActor_c::triple_poof_dust()
 
 void dActor_c::triple_poof_dust_at(const FxVec3 &pos)
 {
-    Coop_PtclSimple(PTCL_TRIPLE_POOF_A, pos.x, pos.y, pos.z);
-    Coop_PtclSimple(PTCL_TRIPLE_POOF_B, pos.x, pos.y, pos.z);
-    Coop_PtclSimple(PTCL_TRIPLE_POOF_C, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_TRIPLE_POOF_A, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_TRIPLE_POOF_B, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_TRIPLE_POOF_C, pos.x, pos.y, pos.z);
 }
 
 void dActor_c::small_poof_dust()
@@ -1086,8 +1086,8 @@ void dActor_c::small_poof_dust()
 
 void dActor_c::disappear_poof_dust_at(const FxVec3 &pos)
 {
-    Coop_PtclSimple(PTCL_DISAPPEAR_POOF_A, pos.x, pos.y, pos.z);
-    Coop_PtclSimple(PTCL_DISAPPEAR_POOF_B, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_DISAPPEAR_POOF_A, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_DISAPPEAR_POOF_B, pos.x, pos.y, pos.z);
 }
 
 /* spawn_ground_puff at this actor's position. */
@@ -1110,7 +1110,7 @@ int dActor_c::spawn_ground_puff(FxVec3 *pos, int do_raycast) {
             pos->y = rc.clsn_y;
     }
     pos->y += FX32_CONST(25);
-    return (int)Coop_PtclSimple(PTCL_GROUND_PUFF, pos->x, pos->y, pos->z);
+    return (int)coop_particle_simple(PTCL_GROUND_PUFF, pos->x, pos->y, pos->z);
 }
 
 /* landing_dust and huge_landing_dust call each other's `...At` worker; the names
@@ -1135,7 +1135,7 @@ void dActor_c::huge_landing_dust_at(FxVec3 &pos, bool do_raycast) {
             pos.y = rc.clsn_y;
     }
     pos.y += FX32_CONST(40);
-    Coop_PtclSimple(PTCL_LANDING_DUST, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_LANDING_DUST, pos.x, pos.y, pos.z);
 }
 
 void dActor_c::huge_landing_dust(bool do_raycast)
@@ -1157,7 +1157,7 @@ void dActor_c::landing_dust_at(FxVec3 &pos, bool do_raycast) {
             pos.y = rc.clsn_y;
     }
     pos.y += FX32_CONST(90);
-    Coop_PtclSimple(PTCL_HUGE_LANDING_DUST, pos.x, pos.y, pos.z);
+    coop_particle_simple(PTCL_HUGE_LANDING_DUST, pos.x, pos.y, pos.z);
 }
 
 /* spawn_boss_landing_dust at this actor's position; its void * result is ignored here. */
@@ -1179,7 +1179,7 @@ void *dActor_c::spawn_boss_landing_dust(FxVec3 *pos, int do_raycast) {
             pos->y = rc.clsn_y;
     }
     pos->y += FX32_CONST(120);
-    return Coop_PtclSimple(PTCL_BOSS_LANDING_DUST, pos->x, pos->y, pos->z);
+    return coop_particle_simple(PTCL_BOSS_LANDING_DUST, pos->x, pos->y, pos->z);
 }
 
 unsigned int death_table_get_bit(int id);
@@ -1191,13 +1191,13 @@ int dActor_c::get_bit_in_death_table()
 
 void death_table_set_bit(int id);
 
-extern "C" void Coop_TrackDeath(int id);
+extern "C" void coop_track_death(int id);
 void dActor_c::track_in_death_table()
 {
 #if COOP_NATIVE
     death_table_set_bit(m_death_table_id);
 #else
-    Coop_TrackDeath(m_death_table_id); /* sm64ds-coop: death_table_set_bit + mirror the kill */
+    coop_track_death(m_death_table_id); /* sm64ds-coop: death_table_set_bit + mirror the kill */
 #endif
 }
 

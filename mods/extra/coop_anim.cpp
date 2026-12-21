@@ -3,7 +3,7 @@
    daPly_c::set_anim releases the old BCA and loads the new one; outside VS
    nothing else holds them, so every animation change frees a file and
    LZ-decompresses another (~0.6 ms, ~5 ms for Y/L/W_wait, for each player
-   on both consoles). SharedFileRef::release now ends in Coop_FileFree
+   on both consoles). SharedFileRef::release now ends in coop_file_free
    instead of free_file: a player animation file whose last holder lets
    go is kept, with one reference of its own, so its next load_file only
    counts it (1 -> 2; the offsets were rebased by its first load and are not
@@ -62,88 +62,88 @@ extern fBase_c *g_players[]; /* (daPly_c) only create_param read */
                                  (20-27 KB of one block, log 155) found 18-21 KB: no transfer, the
                                  players unseen (178). Flushing gave nothing back (files in use, the
                                  heap fragmented). A failed allocation sheds the kept files and tries
-                                 again, Coop_AnHeapAlloc: every one goes through it */
+                                 again, coop_anim_heap_alloc: every one goes through it */
 
-struct CoopAnEnt {
+struct CoopAnimEntry {
     SharedFileRef *f;
     void *ptr;
     u32 size;
-    u32 used; /* sAnClock when last seen held */
+    u32 used; /* s_anim_clock when last seen held */
     u16 id;
     u8 busy;
 };
-static CoopAnEnt sAn[COOP_AN_N];
-static int sAnN;
-static u32 sAnClock;
-static u32 sAnMap[32], sAnMapLo; /* the table's handles, a bit per 8 bytes from sAnMapLo */
-static u8 sAnMapSt;              /* 0 not built, 1 the map, 2 a plain scan */
-static u8 sAnHooked, sAnPreDone, sAnPreI;
+static CoopAnimEntry s_anim[COOP_AN_N];
+static int s_anim_n;
+static u32 s_anim_clock;
+static u32 s_anim_map[32], s_anim_map_lo; /* the table's handles, a bit per 8 bytes from s_anim_map_lo */
+static u8 s_anim_map_stats;              /* 0 not built, 1 the map, 2 a plain scan */
+static u8 s_anim_hooked, s_anim_pre_done, s_anim_pre_i;
 #if COOP_LOG
-static u32 sAnKept, sAnHit, sAnOut, sAnFlush, sAnShed;
-static u16 sAnLogFr, sAnRoomMin = 65535;
-static u16 sAnNo[3], sAnNoId; /* (log 115) a player file not kept: not the root heap, too big, no room */
+static u32 s_anim_kept, s_anim_hit, s_anim_out, s_anim_flush, s_anim_shed;
+static u16 s_anim_log_frame, s_anim_room_min = 65535;
+static u16 s_anim_no[3], s_anim_no_id; /* (log 115) a player file not kept: not the root heap, too big, no room */
 #endif
 
-static SharedFileRef *Coop_AnTab(int i) {
+static SharedFileRef *coop_anim_tab(int i) {
     return i < 196 ? g_player_anim_files[i] : g_player_char_anim_files[i - 196];
 }
 /* still the handle we keep: the same file, the same block, held */
-static int Coop_AnOk(const CoopAnEnt *e) {
+static int coop_anim_ok(const CoopAnimEntry *e) {
     const SharedFileRef *f = e->f;
     return f->file_ptr == e->ptr && f->fileID == e->id && f->num_refs != 0;
 }
-static int Coop_AnLetGo(void) {
+static int coop_anim_let_go(void) {
     return g_next_scene_id != 391 || g_scene_alive == 0;
 }
-static void Coop_AnFree(void *p) {
+static void coop_anim_free(void *p) {
     Memory::deallocate(p, Memory::root_heap_ptr);
 }
 /* the root heap's largest free block stays over COOP_AN_ROOM */
-static int Coop_AnRoom(void) {
+static int coop_anim_room(void) {
     u32 r = Memory::root_heap_ptr->v_max_allocatable_size();
 #if COOP_LOG
-    if ((r >> 10) < sAnRoomMin)
-        sAnRoomMin = (u16)(r >> 10);
+    if ((r >> 10) < s_anim_room_min)
+        s_anim_room_min = (u16)(r >> 10);
 #endif
     return r >= COOP_AN_ROOM;
 }
 /* hands entry i's reference back (the last one frees the file) and drops it */
-static void Coop_AnDrop(int i) {
-    CoopAnEnt *e = &sAn[i];
-    if (!Coop_AnOk(e)) {
+static void coop_anim_drop(int i) {
+    CoopAnimEntry *e = &s_anim[i];
+    if (!coop_anim_ok(e)) {
         /* the handle was reset under us (its overlay reloaded): the block is
-           ours alone. Still its block, at 0 holders: the one Coop_FileFree is
+           ours alone. Still its block, at 0 holders: the one coop_file_free is
            given now, which frees or keeps it. */
         if (e->f->file_ptr != e->ptr)
-            Coop_AnFree(e->ptr);
+            coop_anim_free(e->ptr);
     } else if (--e->f->num_refs == 0) {
         g_last_used_file_id = e->id;
-        Coop_AnFree(e->ptr);
+        coop_anim_free(e->ptr);
         e->f->file_ptr = 0;
     }
-    sAn[i] = sAn[--sAnN];
+    s_anim[i] = s_anim[--s_anim_n];
 }
-extern "C" void Coop_AnimFlush(void) {
+extern "C" void coop_anim_flush(void) {
 #if COOP_LOG
-    if (sAnN != 0)
-        sAnFlush++;
+    if (s_anim_n != 0)
+        s_anim_flush++;
 #endif
-    while (sAnN != 0)
-        Coop_AnDrop(sAnN - 1);
+    while (s_anim_n != 0)
+        coop_anim_drop(s_anim_n - 1);
 }
 /* every unused kept file (and stale entry) let go; how many */
-static int Coop_AnShed(void) {
+static int coop_anim_shed(void) {
     int i, n = 0;
     unsigned int id = g_last_used_file_id; /* (the file being loaded keeps its name) */
-    for (i = sAnN - 1; i >= 0; i--)
-        if (!Coop_AnOk(&sAn[i]) || sAn[i].f->num_refs == 1) {
-            Coop_AnDrop(i);
+    for (i = s_anim_n - 1; i >= 0; i--)
+        if (!coop_anim_ok(&s_anim[i]) || s_anim[i].f->num_refs == 1) {
+            coop_anim_drop(i);
             n++;
         }
     g_last_used_file_id = id;
 #if COOP_LOG
     if (n != 0)
-        sAnShed++;
+        s_anim_shed++;
 #endif
     return n;
 }
@@ -162,8 +162,8 @@ extern struct OverlaySlot g_loaded_overlays[12];
 extern "C" u32 OS_GetInitArenaLo(int id);
 #define COOP_GAP_N 12
 #define COOP_GAP_POISON 0xe6000010u
-static u32 sGapA[COOP_GAP_N], sGapZ[COOP_GAP_N]; /* the blocks: start, size (0: none) */
-static int Coop_GapOver(u32 a, u32 z) { /* an overlay there */
+static u32 s_gap_a[COOP_GAP_N], s_gap_z[COOP_GAP_N]; /* the blocks: start, size (0: none) */
+static int coop_gap_over(u32 a, u32 z) { /* an overlay there */
     int i;
     for (i = 0; i < 12; i++) {
         const OverlaySlot *o = &g_loaded_overlays[i];
@@ -172,38 +172,38 @@ static int Coop_GapOver(u32 a, u32 z) { /* an overlay there */
     }
     return 0;
 }
-static void Coop_GapPurge(void) { /* (the ones an overlay came over) */
+static void coop_gap_purge(void) { /* (the ones an overlay came over) */
     int i;
     for (i = 0; i < COOP_GAP_N; i++)
-        if (sGapZ[i] != 0 && Coop_GapOver(sGapA[i], sGapZ[i])) {
-            Coop_Log(189, (int)(sGapA[i] & 0xffffff), (int)sGapZ[i], 0);
-            sGapZ[i] = 0;
+        if (s_gap_z[i] != 0 && coop_gap_over(s_gap_a[i], s_gap_z[i])) {
+            coop_log(189, (int)(s_gap_a[i] & 0xffffff), (int)s_gap_z[i], 0);
+            s_gap_z[i] = 0;
         }
 }
-static int Coop_GapFind(u32 p) {
+static int coop_gap_find(u32 p) {
     int i;
     for (i = 0; i < COOP_GAP_N; i++)
-        if (sGapZ[i] != 0 && sGapA[i] == p)
+        if (s_gap_z[i] != 0 && s_gap_a[i] == p)
             return i;
     return -1;
 }
 /* [a, b): the end of the overlay or block before, to the next one's start */
-static u32 Coop_GapNext(u32 a, u32 lim) {
+static u32 coop_gap_next(u32 a, u32 lim) {
     int i;
     for (i = 0; i < 12; i++)
         if (g_loaded_overlays[i].id != -1 && (u32)g_loaded_overlays[i].start >= a && (u32)g_loaded_overlays[i].start < lim)
             lim = (u32)g_loaded_overlays[i].start;
     for (i = 0; i < COOP_GAP_N; i++)
-        if (sGapZ[i] != 0 && sGapA[i] >= a && sGapA[i] < lim)
-            lim = sGapA[i];
+        if (s_gap_z[i] != 0 && s_gap_a[i] >= a && s_gap_a[i] < lim)
+            lim = s_gap_a[i];
     return lim;
 }
-extern "C" void *Coop_GapAlloc(u32 size, int align) {
+extern "C" void *coop_gap_alloc(u32 size, int align) {
     u32 lim = OS_GetInitArenaLo(0), best = 0, bestN = U32_MAX, al, big = 0, bigP = 0;
     int i, k, slot = -1;
-    Coop_GapPurge();
+    coop_gap_purge();
     for (i = 0; i < COOP_GAP_N; i++)
-        if (sGapZ[i] == 0)
+        if (s_gap_z[i] == 0)
             slot = i;
     if (slot < 0 || size == 0)
         return 0;
@@ -218,53 +218,53 @@ extern "C" void *Coop_GapAlloc(u32 size, int align) {
                 continue;
             a = (u32)g_loaded_overlays[k].start + (u32)g_loaded_overlays[k].size;
         } else {
-            if (sGapZ[k - 12] == 0)
+            if (s_gap_z[k - 12] == 0)
                 continue;
-            a = sGapA[k - 12] + sGapZ[k - 12];
+            a = s_gap_a[k - 12] + s_gap_z[k - 12];
         }
         a = (a + 32 + al - 1) & ~(al - 1);
         if (a < HW_MAIN_MEM || a >= lim)
             continue;
-        b = Coop_GapNext(a - 32, lim);
-        if (b < a + 32 || Coop_GapOver(a, 32))
+        b = coop_gap_next(a - 32, lim);
+        if (b < a + 32 || coop_gap_over(a, 32))
             continue;
         n = b - 32 - a;
         for (w = (const u32 *)a; w < (const u32 *)(a + (n < size ? n : size)) && *w == COOP_GAP_POISON; w++)
             ;
         if (n > big)
             big = n, bigP = (u32)w - a; /* (log 192: the biggest hole, how much of it clean) */
-        if (n < size || n >= bestN || w < (const u32 *)(a + size) || Coop_GapOver(a, size))
+        if (n < size || n >= bestN || w < (const u32 *)(a + size) || coop_gap_over(a, size))
             continue;
         best = a, bestN = n;
     }
     if (best == 0) {
-        Coop_Log(192, (int)size, (int)big, (int)bigP);
+        coop_log(192, (int)size, (int)big, (int)bigP);
         return 0;
     }
-    sGapA[slot] = best;
-    sGapZ[slot] = size;
-    Coop_Log(190, (int)(best & 0xffffff), (int)size, (int)(bestN >> 10));
+    s_gap_a[slot] = best;
+    s_gap_z[slot] = size;
+    coop_log(190, (int)(best & 0xffffff), (int)size, (int)(bestN >> 10));
     return (void *)best;
 }
 /* 1: ours, given back */
-extern "C" int Coop_GapFree(void *p) {
-    int i = p != 0 ? Coop_GapFind((u32)p) : -1;
+extern "C" int coop_gap_free(void *p) {
+    int i = p != 0 ? coop_gap_find((u32)p) : -1;
     if (i < 0)
         return 0;
-    if (!Coop_GapOver(sGapA[i], sGapZ[i]))
-        MI_CpuFill32(p, COOP_GAP_POISON, sGapZ[i]);
-    sGapZ[i] = 0;
+    if (!coop_gap_over(s_gap_a[i], s_gap_z[i]))
+        MI_CpuFill32(p, COOP_GAP_POISON, s_gap_z[i]);
+    s_gap_z[i] = 0;
     return 1;
 }
 /* still ours, nothing over it */
-extern "C" int Coop_GapOk(const void *p) {
-    int i = Coop_GapFind((u32)p);
-    return i >= 0 && !Coop_GapOver(sGapA[i], sGapZ[i]);
+extern "C" int coop_gap_ok(const void *p) {
+    int i = coop_gap_find((u32)p);
+    return i >= 0 && !coop_gap_over(s_gap_a[i], s_gap_z[i]);
 }
-static int Coop_GapHas(const void *p) {
+static int coop_gap_has(const void *p) {
     int i;
     for (i = 0; i < COOP_GAP_N; i++)
-        if (sGapZ[i] != 0 && (u32)p - sGapA[i] < sGapZ[i])
+        if (s_gap_z[i] != 0 && (u32)p - s_gap_a[i] < s_gap_z[i])
             return 1;
     return 0;
 }
@@ -275,7 +275,7 @@ static int Coop_GapHas(const void *p) {
    heap has ~57 KB of one block before the actors come), keeping
    COOP_AN_GAMEKEEP there for them, else a hole between the overlays (an
    actor's few hundred bytes too). Each block goes back to the heap it lies
-   in (Coop_AnHeapOf), whichever heap it is freed through. 191: none */
+   in (coop_anim_heap_of), whichever heap it is freed through. 191: none */
 #define COOP_AN_GAMEKEEP 0x800 /* (an actor that finds no room after: a hole, as for the root) */
 /* The ARM7's main-RAM arena (OS_ARENA_MAIN_SUBPRIV, 0x023d80e0..0x023ff000 on
    retail, ~156 KB): the retail ARM7 takes nothing from it (all zero through a
@@ -285,26 +285,26 @@ static int Coop_GapHas(const void *p) {
 #define COOP_EX_KEEP 0x2000
 extern "C" unsigned int OS_GetArenaLo(int id);
 extern "C" unsigned int OS_GetArenaHi(int id);
-static HeapBase *sExHeap;
-static u8 sExTried;
-static u16 sExN; /* root allocations it took (195 every 64th) */
-extern "C" HeapBase *Coop_ExHeap(void) { return sExHeap; } /* (IRQ-safe: never makes it) */
-static void Coop_ExHeapIn(void) { /* (the main loop's first frame: NNS heap calls are not for an IRQ) */
+static HeapBase *s_ex_heap;
+static u8 s_ex_tried;
+static u16 s_ex_n; /* root allocations it took (195 every 64th) */
+extern "C" HeapBase *coop_ex_heap(void) { return s_ex_heap; } /* (IRQ-safe: never makes it) */
+static void coop_ex_heap_in(void) { /* (the main loop's first frame: NNS heap calls are not for an IRQ) */
     u32 lo, hi;
-    if (sExTried)
+    if (s_ex_tried)
         return;
-    sExTried = 1;
+    s_ex_tried = 1;
     lo = HW_MAIN_MEM | (OS_GetArenaLo(1) & 0x3fffffu); /* (the table's 0x027... mirror: the cached 4 MB) */
     hi = HW_MAIN_MEM | (OS_GetArenaHi(1) & 0x3fffffu);
     lo = (lo + COOP_EX_KEEP + 31) & ~31u;
     hi &= ~31u;
     if (lo >= 0x023c4000u && hi <= 0x023ff000u && hi > lo + 32768u)
-        sExHeap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
-    Coop_Log(194, (int)(lo & 0xffffff), (int)(hi - lo), sExHeap != 0);
+        s_ex_heap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
+    coop_log(194, (int)(lo & 0xffffff), (int)(hi - lo), s_ex_heap != 0);
 }
-extern "C" int Coop_LzShed(void); /* coop_memo.cpp: its kept file copies let go (their count) */
-static HeapBase *Coop_AnHeapOf(HeapBase *h, const void *p) {
-    HeapBase *g = g_game_heap, *x = sExHeap;
+extern "C" int coop_lz_shed(void); /* coop_memo.cpp: its kept file copies let go (their count) */
+static HeapBase *coop_anim_heap_of(HeapBase *h, const void *p) {
+    HeapBase *g = g_game_heap, *x = s_ex_heap;
     if (x != 0 && h != x && (u32)p - (u32)x->heapStart < x->heap_size)
         return x;
     if (g != 0 && h != g && (u32)p - (u32)g->heapStart < g->heap_size &&
@@ -312,52 +312,52 @@ static HeapBase *Coop_AnHeapOf(HeapBase *h, const void *p) {
         return g; /* (the root's own blocks are never in it; a heap carved from it keeps its own) */
     return h;
 }
-static void *Coop_AnHeapAlloc(HeapBase *h, u32 size, int align) {
+static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
     void *p = h->v_allocate(size, align);
-    if (p == 0 && h == Memory::root_heap_ptr && Coop_AnShed() != 0)
+    if (p == 0 && h == Memory::root_heap_ptr && coop_anim_shed() != 0)
         p = h->v_allocate(size, align);
     if (p == 0 && (h->flags & 0x4000)) {
         HeapBase *g = g_game_heap, *x;
-        if (h == Memory::root_heap_ptr && (x = Coop_ExHeap()) != 0 &&
-            ((p = x->v_allocate(size, align)) != 0 || (Coop_LzShed() != 0 && (p = x->v_allocate(size, align)) != 0))) {
-            if ((sExN++ & 63) == 0)
-                Coop_Log(195, (int)size, (int)h->v_max_allocatable_size(), (int)x->v_max_allocatable_size());
+        if (h == Memory::root_heap_ptr && (x = coop_ex_heap()) != 0 &&
+            ((p = x->v_allocate(size, align)) != 0 || (coop_lz_shed() != 0 && (p = x->v_allocate(size, align)) != 0))) {
+            if ((s_ex_n++ & 63) == 0)
+                coop_log(195, (int)size, (int)h->v_max_allocatable_size(), (int)x->v_max_allocatable_size());
         } else if (h == Memory::root_heap_ptr && g != 0 && g->v_max_allocatable_size() >= size + COOP_AN_GAMEKEEP &&
             (p = g->v_allocate(size, align)) != 0)
-            Coop_Log(193, (int)size, (int)h->v_max_allocatable_size(), (int)g->v_max_allocatable_size());
-        else if ((p = Coop_GapAlloc(size, align)) == 0) {
-            Coop_Log(191, (int)size, (int)h->v_max_allocatable_size(), h == Memory::root_heap_ptr);
+            coop_log(193, (int)size, (int)h->v_max_allocatable_size(), (int)g->v_max_allocatable_size());
+        else if ((p = coop_gap_alloc(size, align)) == 0) {
+            coop_log(191, (int)size, (int)h->v_max_allocatable_size(), h == Memory::root_heap_ptr);
             OS_Terminate();
         }
     }
     return p;
 }
-static void Coop_AnHeapFree(HeapBase *h, void *p) { /* Heap_t::deallocate */
-    if (!Coop_GapFree(p))
-        Coop_AnHeapOf(h, p)->v_deallocate(p);
+static void coop_anim_heap_free(HeapBase *h, void *p) { /* Heap_t::deallocate */
+    if (!coop_gap_free(p))
+        coop_anim_heap_of(h, p)->v_deallocate(p);
 }
-static int Coop_AnHeapSz(HeapBase *h, void *p) { /* Heap_t::size_of_block */
-    int i = p != 0 ? Coop_GapFind((u32)p) : -1, size;
+static int coop_anim_heap_size(HeapBase *h, void *p) { /* Heap_t::size_of_block */
+    int i = p != 0 ? coop_gap_find((u32)p) : -1, size;
     if (i >= 0)
-        return (int)sGapZ[i];
-    size = (int)Coop_AnHeapOf(h, p)->v_sizeof(p);
+        return (int)s_gap_z[i];
+    size = (int)coop_anim_heap_of(h, p)->v_sizeof(p);
     if (size == -1 && (h->flags & 0x4000))
         OS_Terminate();
     return size;
 }
-static u32 Coop_AnHeapRe(HeapBase *h, void *p, u32 size) { /* Heap_t::reallocate: ours shrink in place */
-    int i = p != 0 ? Coop_GapFind((u32)p) : -1;
+static u32 coop_anim_heap_re(HeapBase *h, void *p, u32 size) { /* Heap_t::reallocate: ours shrink in place */
+    int i = p != 0 ? coop_gap_find((u32)p) : -1;
     if (i < 0)
-        return Coop_AnHeapOf(h, p)->v_reallocate(p, size);
+        return coop_anim_heap_of(h, p)->v_reallocate(p, size);
     size = (size + 31) & ~31u;
-    if (size > sGapZ[i])
+    if (size > s_gap_z[i])
         return 0;
-    if (size < sGapZ[i] && !Coop_GapOver(sGapA[i], sGapZ[i]))
-        MI_CpuFill32((void *)(sGapA[i] + size), COOP_GAP_POISON, sGapZ[i] - size);
-    sGapZ[i] = size;
+    if (size < s_gap_z[i] && !coop_gap_over(s_gap_a[i], s_gap_z[i]))
+        MI_CpuFill32((void *)(s_gap_a[i] + size), COOP_GAP_POISON, s_gap_z[i] - size);
+    s_gap_z[i] = size;
     return size;
 }
-static void Coop_AnPatch(char *fn, void *to) {
+static void coop_anim_patch(char *fn, void *to) {
     volatile u32 *f = (volatile u32 *)(void *)fn;
     if (f[0] == 0xe51ff004u)
         return;
@@ -366,75 +366,75 @@ static void Coop_AnPatch(char *fn, void *to) {
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
-static void Coop_AnHookIn(void) {
-    sAnHooked = 1;
-    Coop_AnPatch(_ZN5mHeap6Heap_t10deallocateEPv, (void *)&Coop_AnHeapFree); /* (the free first: none of ours yet) */
-    Coop_AnPatch(_ZN5mHeap6Heap_t10reallocateEPvj, (void *)&Coop_AnHeapRe);
-    Coop_AnPatch(_ZN5mHeap6Heap_t13size_of_blockEPv, (void *)&Coop_AnHeapSz);
-    Coop_AnPatch(_ZN5mHeap6Heap_t8allocateEji, (void *)&Coop_AnHeapAlloc);
+static void coop_anim_hook_in(void) {
+    s_anim_hooked = 1;
+    coop_anim_patch(_ZN5mHeap6Heap_t10deallocateEPv, (void *)&coop_anim_heap_free); /* (the free first: none of ours yet) */
+    coop_anim_patch(_ZN5mHeap6Heap_t10reallocateEPvj, (void *)&coop_anim_heap_re);
+    coop_anim_patch(_ZN5mHeap6Heap_t13size_of_blockEPv, (void *)&coop_anim_heap_size);
+    coop_anim_patch(_ZN5mHeap6Heap_t8allocateEji, (void *)&coop_anim_heap_alloc);
 }
-static void Coop_AnMapIn(void) {
+static void coop_anim_map_in(void) {
     u32 lo = U32_MAX, hi = 0, a;
     int i;
-    sAnMapSt = 2;
+    s_anim_map_stats = 2;
     for (i = 0; i < COOP_AN_T; i++) {
-        a = (u32)Coop_AnTab(i);
+        a = (u32)coop_anim_tab(i);
         if (a < lo)
             lo = a;
         if (a > hi)
             hi = a;
     }
-    if (hi - lo >= sizeof(sAnMap) * 64)
+    if (hi - lo >= sizeof(s_anim_map) * 64)
         return;
     for (i = 0; i < 32; i++)
-        sAnMap[i] = 0;
+        s_anim_map[i] = 0;
     for (i = 0; i < COOP_AN_T; i++) {
-        a = (u32)Coop_AnTab(i) - lo;
+        a = (u32)coop_anim_tab(i) - lo;
         if (a & 7)
             return;
-        sAnMap[a >> 8] |= 1u << ((a >> 3) & 31);
+        s_anim_map[a >> 8] |= 1u << ((a >> 3) & 31);
     }
-    sAnMapLo = lo;
-    sAnMapSt = 1;
+    s_anim_map_lo = lo;
+    s_anim_map_stats = 1;
 }
-static int Coop_AnIsPly(const SharedFileRef *f) {
+static int coop_anim_is_player(const SharedFileRef *f) {
     u32 a;
     int i;
     if (g_current_scene == 0 || g_current_scene->actor_id_value != 3 ||
         (u32)f - (u32)OV002_TEXT_START >= (u32)OV002_BSS_END - (u32)OV002_TEXT_START)
         return 0; /* the stage only: ov002 (the players') is loaded */
-    if (sAnMapSt == 0)
-        Coop_AnMapIn();
-    if (sAnMapSt == 1) {
-        a = (u32)f - sAnMapLo;
-        return a < sizeof(sAnMap) * 64 && (a & 7) == 0 && (sAnMap[a >> 8] >> ((a >> 3) & 31) & 1);
+    if (s_anim_map_stats == 0)
+        coop_anim_map_in();
+    if (s_anim_map_stats == 1) {
+        a = (u32)f - s_anim_map_lo;
+        return a < sizeof(s_anim_map) * 64 && (a & 7) == 0 && (s_anim_map[a >> 8] >> ((a >> 3) & 31) & 1);
     }
     for (i = 0; i < COOP_AN_T; i++)
-        if (Coop_AnTab(i) == f)
+        if (coop_anim_tab(i) == f)
             return 1;
     return 0;
 }
 /* SharedFileRef::release, its last holder gone (num_refs 0) */
-extern "C" void Coop_FileFree(SharedFileRef *f) {
+extern "C" void coop_file_free(SharedFileRef *f) {
     int i, why = -1;
     u32 size, idle;
-    if (Coop_AnLetGo()) {
-        Coop_AnimFlush();
-    } else if (f->file_ptr != 0 && Coop_AnIsPly(f)) {
-        if (Memory::default_heap_ptr != Memory::root_heap_ptr || Coop_GapHas(f->file_ptr))
+    if (coop_anim_let_go()) {
+        coop_anim_flush();
+    } else if (f->file_ptr != 0 && coop_anim_is_player(f)) {
+        if (Memory::default_heap_ptr != Memory::root_heap_ptr || coop_gap_has(f->file_ptr))
             why = 0;
         else if ((size = Memory::root_heap_ptr->size_of_block(f->file_ptr)) > COOP_AN_MAX)
             why = 1;
         else {
-            if (!sAnHooked)
-                Coop_AnHookIn();
+            if (!s_anim_hooked)
+                coop_anim_hook_in();
             for (;;) {
                 int old = -1;
                 idle = 0;
-                for (i = 0; i < sAnN; i++) {
-                    CoopAnEnt *e = &sAn[i];
-                    if (!Coop_AnOk(e) || e->f == f) { /* stale (or this handle's old block) */
-                        Coop_AnDrop(i);
+                for (i = 0; i < s_anim_n; i++) {
+                    CoopAnimEntry *e = &s_anim[i];
+                    if (!coop_anim_ok(e) || e->f == f) { /* stale (or this handle's old block) */
+                        coop_anim_drop(i);
                         i = -1;
                         idle = 0;
                         old = -1;
@@ -442,12 +442,12 @@ extern "C" void Coop_FileFree(SharedFileRef *f) {
                     }
                     if (e->f->num_refs == 1) {
                         idle += e->size;
-                        if (old < 0 || e->used - sAn[old].used > 0x80000000u)
+                        if (old < 0 || e->used - s_anim[old].used > 0x80000000u)
                             old = i;
                     }
                 }
-                if (sAnN < COOP_AN_N && idle + size <= COOP_AN_BYTES) {
-                    if (!Coop_AnRoom())
+                if (s_anim_n < COOP_AN_N && idle + size <= COOP_AN_BYTES) {
+                    if (!coop_anim_room())
                         why = 2; /* the heap too full: not this one, the kept ones stay (dropping
                                     them one by one seldom makes a fragmented heap's block big again) */
                     break;
@@ -456,22 +456,22 @@ extern "C" void Coop_FileFree(SharedFileRef *f) {
                     why = 2; /* all held, or the heap too full */
                     break;
                 }
-                Coop_AnDrop(old);
+                coop_anim_drop(old);
 #if COOP_LOG
-                sAnOut++;
+                s_anim_out++;
 #endif
             }
             if (why < 0) {
-                CoopAnEnt *e = &sAn[sAnN++];
+                CoopAnimEntry *e = &s_anim[s_anim_n++];
                 e->f = f;
                 e->ptr = f->file_ptr;
                 e->size = size;
-                e->used = ++sAnClock;
+                e->used = ++s_anim_clock;
                 e->id = f->fileID;
                 e->busy = 0;
                 f->num_refs = 1; /* ours */
 #if COOP_LOG
-                sAnKept++;
+                s_anim_kept++;
 #endif
                 return;
             }
@@ -479,16 +479,16 @@ extern "C" void Coop_FileFree(SharedFileRef *f) {
     }
 #if COOP_LOG
     if (why >= 0) {
-        sAnNo[why]++;
-        sAnNoId = (u16)f->fileID;
+        s_anim_no[why]++;
+        s_anim_no_id = (u16)f->fileID;
     }
 #endif
     f->free_file();
 }
 /* One file a frame: wait, walk, run of each player's character not read
    ahead yet in this scene (a level load, a session start, a new character). */
-static const u8 sAnPreA[3] = {71, 72, 63};
-static void Coop_AnPreload(void) {
+static const u8 s_anim_pre_a[3] = {71, 72, 63};
+static void coop_anim_preload(void) {
     int k, c;
     if (Memory::default_heap_ptr != Memory::root_heap_ptr || g_current_scene == 0 || g_current_scene->actor_id_value != 3)
         return;
@@ -496,77 +496,77 @@ static void Coop_AnPreload(void) {
         if (g_players[k] == 0)
             continue;
         c = g_players[k]->create_param & 3;
-        if ((sAnPreDone >> c) & 1)
+        if ((s_anim_pre_done >> c) & 1)
             continue;
-        while (sAnPreI < 3) {
-            SharedFileRef *f = Coop_AnTab(sAnPreA[sAnPreI++] * 4 + c);
+        while (s_anim_pre_i < 3) {
+            SharedFileRef *f = coop_anim_tab(s_anim_pre_a[s_anim_pre_i++] * 4 + c);
             if (f->num_refs == 0) {
-                if (sAnN >= COOP_AN_N - 4 || !Coop_AnRoom()) {
-                    sAnPreDone = 15; /* no room: none in this scene */
+                if (s_anim_n >= COOP_AN_N - 4 || !coop_anim_room()) {
+                    s_anim_pre_done = 15; /* no room: none in this scene */
                     return;
                 }
                 if (dExtFrameCtrl_c::load_file(*f) != 0)
-                    f->release(); /* -> Coop_FileFree: kept */
+                    f->release(); /* -> coop_file_free: kept */
                 return;
             }
         }
-        sAnPreI = 0;
-        sAnPreDone |= (u8)(1 << c);
+        s_anim_pre_i = 0;
+        s_anim_pre_done |= (u8)(1 << c);
     }
 }
-/* every frame, before the scene spawn (Coop_ActorHooks) */
-extern "C" void Coop_AnimTick(void) {
+/* every frame, before the scene spawn (coop_actor_hooks) */
+extern "C" void coop_anim_tick(void) {
     int i;
-    if (!sAnHooked)
-        Coop_AnHookIn(); /* (from the first frame: a full heap anywhere) */
-    if (!sExTried)
-        Coop_ExHeapIn();
-    if (Coop_AnLetGo()) {
-        if (sAnN != 0)
-            Coop_AnimFlush();
-        sAnPreDone = sAnPreI = 0;
+    if (!s_anim_hooked)
+        coop_anim_hook_in(); /* (from the first frame: a full heap anywhere) */
+    if (!s_ex_tried)
+        coop_ex_heap_in();
+    if (coop_anim_let_go()) {
+        if (s_anim_n != 0)
+            coop_anim_flush();
+        s_anim_pre_done = s_anim_pre_i = 0;
     } else {
-        sAnClock++;
-        for (i = 0; i < sAnN; i++) {
-            CoopAnEnt *e = &sAn[i];
-            int held = Coop_AnOk(e) && e->f->num_refs > 1;
+        s_anim_clock++;
+        for (i = 0; i < s_anim_n; i++) {
+            CoopAnimEntry *e = &s_anim[i];
+            int held = coop_anim_ok(e) && e->f->num_refs > 1;
             if (held)
-                e->used = sAnClock;
+                e->used = s_anim_clock;
 #if COOP_LOG
             if (held && !e->busy)
-                sAnHit++;
+                s_anim_hit++;
 #endif
             e->busy = (u8)held;
         }
-        if (sAnPreDone != 15)
-            Coop_AnPreload();
+        if (s_anim_pre_done != 15)
+            coop_anim_preload();
     }
 #if COOP_LOG
-    if (++sAnLogFr >= 256) { /* over 256 frames: kept, taken again, pushed out, flushes;
+    if (++s_anim_log_frame >= 256) { /* over 256 frames: kept, taken again, pushed out, flushes;
                                 now kept/bytes/root heap's largest free KB */
         u32 b = 0;
-        sAnLogFr = 0;
-        for (i = 0; i < sAnN; i++)
-            b += sAn[i].size;
-        Coop_Log(54, (int)sAnKept, (int)sAnHit, (int)(sAnOut * 1000 + sAnFlush));
-        Coop_Log(57, sAnN, (int)b, Memory::root_heap_ptr != 0 ? (int)(Memory::root_heap_ptr->v_max_allocatable_size() >> 10) : -1);
-        if ((sAnNo[0] | sAnNo[1] | sAnNo[2]) != 0 || sAnShed != 0) {
-            Coop_Log(115, sAnNo[0], sAnNo[1], sAnNo[2]);
-            Coop_Log(116, sAnNoId, (int)sAnShed, sAnRoomMin);
+        s_anim_log_frame = 0;
+        for (i = 0; i < s_anim_n; i++)
+            b += s_anim[i].size;
+        coop_log(54, (int)s_anim_kept, (int)s_anim_hit, (int)(s_anim_out * 1000 + s_anim_flush));
+        coop_log(57, s_anim_n, (int)b, Memory::root_heap_ptr != 0 ? (int)(Memory::root_heap_ptr->v_max_allocatable_size() >> 10) : -1);
+        if ((s_anim_no[0] | s_anim_no[1] | s_anim_no[2]) != 0 || s_anim_shed != 0) {
+            coop_log(115, s_anim_no[0], s_anim_no[1], s_anim_no[2]);
+            coop_log(116, s_anim_no_id, (int)s_anim_shed, s_anim_room_min);
         }
-        sAnKept = sAnHit = sAnOut = sAnFlush = sAnShed = 0;
-        sAnNo[0] = sAnNo[1] = sAnNo[2] = 0;
-        sAnRoomMin = 65535;
+        s_anim_kept = s_anim_hit = s_anim_out = s_anim_flush = s_anim_shed = 0;
+        s_anim_no[0] = s_anim_no[1] = s_anim_no[2] = 0;
+        s_anim_room_min = 65535;
     }
 #endif
 }
 
 /* The lobby figures' 13 files (M/L/W body, head, waits, Luigi's head BTP,
-   wbt_context.cpp Coop_LobbyMario) and their table: on the root heap, they
+   wbt_context.cpp coop_lobby_mario) and their table: on the root heap, they
    outlived the lobby (80 KB in every level). Released once the ENTRY scene
    is gone, so nothing draws them any more. */
-extern "C" void Coop_LobbyDrop(void) {
-    CoopSync *sy = Coop_GetSync();
+extern "C" void coop_lobby_drop(void) {
+    CoopSync *sy = coop_get_sync();
     CoopLobby *l = sy->lobby;
     SharedFileRef *m;
     int i;

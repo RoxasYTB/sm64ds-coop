@@ -4,7 +4,7 @@
    In the six boss arenas (Bowser's three, Goomboss, King Boo, Chief Chilly)
    the boss starts its fight with his intro talk (daPly_c::start_talk(b_ 1):
    the box, then the layer 3 music). From then on that console could meet no
-   one (Coop_CanMeet: a box, a boss), so two players who went in half a second
+   one (coop_can_meet: a box, a boss), so two players who went in half a second
    apart each fought their own boss. Now the intro waits (start_talk refused,
    the boss asks again each frame) while another player is on its way: in
    this arena with its boss not let go, on its way into it (its control part
@@ -16,14 +16,14 @@
    0x4000 of the keys, never with the repair's 0x8000) while it wants it, or
    while its session is young or its world transfer runs, and the boss waits
    while any member's record of the frame asks (frames and records only).
-   Once let go (sBossGo) it never waits again in this visit: a player who
+   Once let go (s_boss_go) it never waits again in this visit: a player who
    comes after the fight began plays its own fight, as before (no meeting
    in the middle of a fight: the boss's state, the camera's and the music's
    would have to be copied). Logs 270 (held: F, members' ask, why). */
 #define COOP_BOSS_WAIT 300   /* frames after our arrival (10 s) */
 #define COOP_BOSS_FOLLOW 240 /* ...for one still in the level we came from (8 s: the next one through the pipe) */
 #define COOP_BOSS_SETTLE (COOP_WX_MF + 4) /* a session's first frames: asked anyway */
-static int Coop_ArenaOf(int lv) {
+static int coop_arena_of(int lv) {
     switch (lv) {
     case 36: return 1; /* Bowser in the Dark World's fight */
     case 38: return 2; /* ...the Fire Sea's */
@@ -34,97 +34,97 @@ static int Coop_ArenaOf(int lv) {
     }
     return 0;
 }
-static u32 Coop_BossCtl(void) { /* bits 28-30: the arena our level change goes to; 31: our arena's fight begun */
-    int lv = Coop_MyLevel();
-    u32 c = g_next_sublevel >= 0 ? (u32)Coop_ArenaOf(g_next_sublevel) : 0;
-    if (lv != COOP_NO_LEVEL && Coop_ArenaOf(lv) && sBossBegun)
+static u32 coop_boss_control(void) { /* bits 28-30: the arena our level change goes to; 31: our arena's fight begun */
+    int lv = coop_my_level();
+    u32 c = g_next_sublevel >= 0 ? (u32)coop_arena_of(g_next_sublevel) : 0;
+    if (lv != COOP_NO_LEVEL && coop_arena_of(lv) && s_boss_begun)
         c |= 8;
     return c;
 }
-static int Coop_BossWant(void) {
+static int coop_boss_want(void) {
     const CoopRuntime *rt = COOP_RT;
-    int lv = Coop_MyLevel(), ar = Coop_ArenaOf(lv), a, me = Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1);
-    if (sBossGo || lv == COOP_NO_LEVEL || ar == 0 || sLvAge > COOP_BOSS_WAIT || rt == 0 || !Coop_Native())
+    int lv = coop_my_level(), ar = coop_arena_of(lv), a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    if (s_boss_go || lv == COOP_NO_LEVEL || ar == 0 || s_level_age > COOP_BOSS_WAIT || rt == 0 || !coop_native())
         return 0;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
-        const CoopBlPeer *pb = &sBlP[a];
-        if (a == me || !(rt->connectedMask & (1u << a)) || !pb->pCtl || (Coop_NativeRunning() && Coop_NsHasAid(a)))
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a == me || !(rt->connectedMask & (1u << a)) || !pb->pCtl || (coop_native_running() && coop_sync_has_aid(a)))
             continue;
         if (pb->pLevel == (u8)lv && !pb->pBossGo)
             return 1; /* here, its fight not begun: we meet first */
         if (pb->pLevel == COOP_NO_LEVEL && pb->pNextA == ar)
             return 2; /* on its way in */
-        if (pb->pLevel == sBossPrev && sBossPrev != COOP_NO_LEVEL && sLvAge < COOP_BOSS_FOLLOW)
+        if (pb->pLevel == s_boss_prev && s_boss_prev != COOP_NO_LEVEL && s_level_age < COOP_BOSS_FOLLOW)
             return 3; /* where we came from: it may follow */
     }
     return 0;
 }
 /* A fight begun in this arena, ours or another's there (no session with
-   it: Coop_CanMeet): no meeting then. A newcomer to a session in the middle
+   it: coop_can_meet): no meeting then. A newcomer to a session in the middle
    of a fight (the 4-player start over) had its own boss's intro open its box
    before the start over's frame, never began, the session broke (log 22
    why 2) with the others in their intro: the boss's state is not copied. */
-static int Coop_BossFight(void) {
+static int coop_boss_fight(void) {
     const CoopRuntime *rt = COOP_RT;
-    int lv = Coop_MyLevel(), a, me = Coop_GetLocalAid() & (COOP_MAX_PLAYERS - 1);
-    if (lv == COOP_NO_LEVEL || !Coop_ArenaOf(lv))
+    int lv = coop_my_level(), a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    if (lv == COOP_NO_LEVEL || !coop_arena_of(lv))
         return 0;
-    if (sBossBegun)
+    if (s_boss_begun)
         return 1;
     for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++)
-        if (a != me && (rt->connectedMask & (1u << a)) && sBlP[a].pCtl && sBlP[a].pLevel == (u8)lv && sBlP[a].pBossGo)
+        if (a != me && (rt->connectedMask & (1u << a)) && s_blob_p[a].pCtl && s_blob_p[a].pLevel == (u8)lv && s_blob_p[a].pBossGo)
             return 1;
     return 0;
 }
-/* every frame, before the session's step (Coop_NsStep) */
-static void Coop_BossStep(void) {
-    int lv = Coop_MyLevel();
-    if (sBossGo && lv != COOP_NO_LEVEL && Coop_ArenaOf(lv) && (g_msg_box_open || Coop_BossOn()))
-        sBossBegun = 1; /* (King Boo's begins once a player comes near: let go long before) */
-    sBossW = (u8)Coop_BossWant();
+/* every frame, before the session's step (coop_sync_step) */
+static void coop_boss_step(void) {
+    int lv = coop_my_level();
+    if (s_boss_go && lv != COOP_NO_LEVEL && coop_arena_of(lv) && (g_msg_box_open || coop_boss_on()))
+        s_boss_begun = 1; /* (King Boo's begins once a player comes near: let go long before) */
+    s_boss_w = (u8)coop_boss_want();
     if (lv != COOP_NO_LEVEL)
-        sBossLast = (u8)lv;
-    if (Coop_NativeRunning())
-        return; /* (the session's frame decides: Coop_BossSess) */
-    gCoopBossHold = (u8)(sBossW != 0);
-    if (!sBossW && lv != COOP_NO_LEVEL && Coop_ArenaOf(lv) && !Coop_Entering() && !sBossGo) {
-        sBossGo = 1;
-        Coop_Log(270, -1, 0, sLvAge);
+        s_boss_last = (u8)lv;
+    if (coop_native_running())
+        return; /* (the session's frame decides: coop_boss_session) */
+    g_coop_boss_hold = (u8)(s_boss_w != 0);
+    if (!s_boss_w && lv != COOP_NO_LEVEL && coop_arena_of(lv) && !coop_entering() && !s_boss_go) {
+        s_boss_go = 1;
+        coop_log(270, -1, 0, s_level_age);
     }
 }
 /* the session's frame F: held while any member's record asks (the same on all) */
-static int Coop_BossAsk(s32 F) { /* our record's ask, filed for frame F + delay */
-    return Coop_ArenaOf(g_current_sublevel) && !sBossGo && (sBossW || F < COOP_BOSS_SETTLE || Coop_WxfNow());
+static int coop_boss_ask(s32 F) { /* our record's ask, filed for frame F + delay */
+    return coop_arena_of(g_current_sublevel) && !s_boss_go && (s_boss_w || F < COOP_BOSS_SETTLE || coop_transfer_flag_now());
 }
-static void Coop_BossSess(s32 F, int ask) {
+static void coop_boss_session(s32 F, int ask) {
     int h;
-    if (!Coop_ArenaOf(g_current_sublevel)) {
-        gCoopBossHold = 0;
+    if (!coop_arena_of(g_current_sublevel)) {
+        g_coop_boss_hold = 0;
         return;
     }
-    h = F < COOP_LS_MEET ? !sBossGo : ask; /* (before the meeting each its own world, the transfer after) */
-    if (h != gCoopBossHold || (h && (F & 31) == 0))
-        Coop_Log(270, F, h * 10 + ask, sBossW * 10 + sBossGo);
-    gCoopBossHold = (u8)h;
+    h = F < COOP_LS_MEET ? !s_boss_go : ask; /* (before the meeting each its own world, the transfer after) */
+    if (h != g_coop_boss_hold || (h && (F & 31) == 0))
+        coop_log(270, F, h * 10 + ask, s_boss_w * 10 + s_boss_go);
+    g_coop_boss_hold = (u8)h;
     if (!h && F >= COOP_LS_MEET)
-        sBossGo = 1;
+        s_boss_go = 1;
 }
 
 /* Objects gone over there go here: at once what it had made gone before we
    came (or it came), ~1-1.5 s late what goes later (a session runs the same
    kills on both consoles: only a real difference is left by then). */
-static void Coop_ShareReset(void) {
+static void coop_share_reset(void) {
     int a;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
-        CoopBlPeer *pb = &sBlP[a];
+        CoopBlobPeer *pb = &s_blob_p[a];
         pb->shFirst = 1;
         pb->shT = 0;
         MI_CpuClear8(pb->shPend, sizeof(pb->shPend));
         MI_CpuClear8(pb->shOld, sizeof(pb->shOld));
     }
 }
-static void Coop_GoneApply(int w, u32 bits) {
-    u32 *row = Coop_GoneRow();
+static void coop_gone_apply(int w, u32 bits) {
+    u32 *row = coop_gone_row();
     int i;
     bits &= ~row[w];
     for (i = 0; bits != 0; i++, bits >>= 1) {
@@ -133,8 +133,8 @@ static void Coop_GoneApply(int w, u32 bits) {
         if (!(bits & 1))
             continue;
         row[w] |= 1u << i; /* not spawned again here */
-        a = Coop_ObjById(id);
-        Coop_Log(59, id, a != 0 ? a->actor_id_value : -1, sNs.phase);
+        a = coop_object_by_id(id);
+        coop_log(59, id, a != 0 ? a->actor_id_value : -1, s_sync.phase);
         if (a != 0 && (a->actor_id_value == PROFILE_ONEUPKINOKO || a->actor_id_value == PROFILE_SCALEUP_KINOKO) && ((da1up_c *)a)->m_mushroom_type == 9 && !a->should_be_killed) {
             /* a mushroom spawner (its first update makes its three mushrooms
                and kills it): ran there, not yet here (out of this camera
@@ -143,61 +143,61 @@ static void Coop_GoneApply(int w, u32 bits) {
             ((da1up_c *)a)->update_spawner();
             continue;
         }
-        if (a != 0 && a->actor_id_value != PROFILE_PILE) /* a PILE's bit is "its coins given": it stays (Coop_ObjFill) */
-            Coop_SyncKill(a);
+        if (a != 0 && a->actor_id_value != PROFILE_PILE) /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
+            coop_sync_kill(a);
     }
 }
-static void Coop_ShareStep(void) {
+static void coop_share_step(void) {
     int w;
-    sByIdN = 0; /* a new Coop_ObjById batch */
-    if (!Coop_BlobReady() || !Coop_SameStar() || Coop_MyLevel() == COOP_NO_LEVEL || Coop_Bl1()->pLevel != (u8)g_current_sublevel) {
-        if (Coop_MyLevel() != COOP_NO_LEVEL && Coop_Bl1()->pCtl && Coop_Bl1()->pLevel != (u8)g_current_sublevel && Coop_Bl1()->pLevel != COOP_NO_LEVEL)
-            Coop_Bl1()->shFirst = 1; /* it is elsewhere: when it comes, at once again */
+    s_by_id_n = 0; /* a new coop_object_by_id batch */
+    if (!coop_blob_ready() || !coop_same_star() || coop_my_level() == COOP_NO_LEVEL || coop_blob_1()->pLevel != (u8)g_current_sublevel) {
+        if (coop_my_level() != COOP_NO_LEVEL && coop_blob_1()->pCtl && coop_blob_1()->pLevel != (u8)g_current_sublevel && coop_blob_1()->pLevel != COOP_NO_LEVEL)
+            coop_blob_1()->shFirst = 1; /* it is elsewhere: when it comes, at once again */
         return;
     }
-    Coop_ObjStep(Coop_Bl1()->shFirst); /* object states, the same way */
-    if (Coop_Bl1()->shFirst) {
-        Coop_Bl1()->shFirst = 0;
-        Coop_Bl1()->shVer = Coop_Bl1()->haveVer;
+    coop_object_step(coop_blob_1()->shFirst); /* object states, the same way */
+    if (coop_blob_1()->shFirst) {
+        coop_blob_1()->shFirst = 0;
+        coop_blob_1()->shVer = coop_blob_1()->haveVer;
         for (w = 0; w < 16; w++) {
-            Coop_Bl1()->shPrev[w] = Coop_HaveWord(w);
-            Coop_GoneApply(w, Coop_Bl1()->shPrev[w]);
+            coop_blob_1()->shPrev[w] = coop_have_word(w);
+            coop_gone_apply(w, coop_blob_1()->shPrev[w]);
         }
         return;
     }
-    if (Coop_Bl1()->shVer != Coop_Bl1()->haveVer) { /* a new blob: what went over there since */
-        Coop_Bl1()->shVer = Coop_Bl1()->haveVer;
+    if (coop_blob_1()->shVer != coop_blob_1()->haveVer) { /* a new blob: what went over there since */
+        coop_blob_1()->shVer = coop_blob_1()->haveVer;
         for (w = 0; w < 16; w++) {
-            u32 v = Coop_HaveWord(w);
-            Coop_Bl1()->shPend[w] |= v & ~Coop_Bl1()->shPrev[w];
-            Coop_Bl1()->shPrev[w] = v;
+            u32 v = coop_have_word(w);
+            coop_blob_1()->shPend[w] |= v & ~coop_blob_1()->shPrev[w];
+            coop_blob_1()->shPrev[w] = v;
         }
     }
-    if (++Coop_Bl1()->shT >= 45) {
-        Coop_Bl1()->shT = 0;
+    if (++coop_blob_1()->shT >= 45) {
+        coop_blob_1()->shT = 0;
         for (w = 0; w < 16; w++) {
-            if (Coop_Bl1()->shOld[w])
-                Coop_GoneApply(w, Coop_Bl1()->shOld[w] & Coop_Bl1()->shPrev[w]);
-            Coop_Bl1()->shOld[w] = Coop_Bl1()->shPend[w];
-            Coop_Bl1()->shPend[w] = 0;
+            if (coop_blob_1()->shOld[w])
+                coop_gone_apply(w, coop_blob_1()->shOld[w] & coop_blob_1()->shPrev[w]);
+            coop_blob_1()->shOld[w] = coop_blob_1()->shPend[w];
+            coop_blob_1()->shPend[w] = 0;
         }
     }
 }
 
 /* A control part or a blob part of another console's (its record's echoH). */
-static void Coop_BlobRx(CoopBlPeer *pb, const CoopLs *p) {
+static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
     u32 g;
     int idx;
     if (pb->ctlAge < 255)
         pb->ctlAge++;
-    if (pb == Coop_Bl1())
-        Coop_BlobTake(); /* (the 2-player mode's whole blobs) */
+    if (pb == coop_blob_1())
+        coop_blob_take(); /* (the 2-player mode's whole blobs) */
     if (p->magic != 'L')
         return;
     g = p->echoH;
     idx = (int)((g >> 3) & 31);
     if (idx == 31) {
-        Coop_BlobCtlIn(pb, g);
+        coop_blob_control_in(pb, g);
     } else if (idx < COOP_BLOB_PARTS && (g & 7) != 0) {
         u8 *d = &pb->rx[idx * 3];
         if ((g & 7) != pb->rxVer) {
@@ -209,139 +209,139 @@ static void Coop_BlobRx(CoopBlPeer *pb, const CoopLs *p) {
         d[2] = (u8)(g >> 24);
         pb->rxHave |= 1u << idx;
         if (pb->rxHave == (1u << COOP_BLOB_PARTS) - 1) {
-            Coop_Cpy(pb->rx, pb->have, sizeof(pb->have));
+            coop_copy(pb->rx, pb->have, sizeof(pb->have));
             pb->haveVer = pb->rxVer;
             pb->haveOk = 1;
             pb->rxHave = 0;
         }
     }
 }
-extern "C" void Coop_FlagsStep(void); /* mods/extra/coop_flags.cpp */
-static void Coop_BlobStep(void) {
-    CoopLs *o;
-    const CoopLs *p;
+extern "C" void coop_flags_step(void); /* mods/extra/coop_flags.cpp */
+static void coop_blob_step(void) {
+    CoopLinkStep *o;
+    const CoopLinkStep *p;
     u32 g;
     int idx;
-    if (!Coop_Native())
+    if (!coop_native())
         return;
-    if (!Coop_NativeRunning())
-        sFour = (u8)(Coop_Four() != 0); /* (a session keeps the mode it began in) */
-    Coop_FlagsStep(); /* the save's trigger words, both ways in a session */
+    if (!coop_native_running())
+        s_four = (u8)(coop_four() != 0); /* (a session keeps the mode it began in) */
+    coop_flags_step(); /* the save's trigger words, both ways in a session */
     /* Our exit is queued (a star, a death, a level door: the last frame's
        logic): the session ends here, not after the fade and the teardown
-       (Coop_NsPreScene); this frame's packet says sess 0 and the other stops
-       at once instead of holding for us. (Coop_NsStep's first call: no
+       (coop_sync_pre_scene); this frame's packet says sess 0 and the other stops
+       at once instead of holding for us. (coop_sync_step's first call: no
        game logic runs in its hold, so its calls never find it new.) */
-    if (g_next_sublevel >= 0 && Coop_NativeRunning()) {
+    if (g_next_sublevel >= 0 && coop_native_running()) {
         COOP_RNG_BACK();
-        Coop_NsEnd(3);
+        coop_sync_end(3);
     }
-    o = (CoopLs *)(void *)Coop_TxEnemies();
-    p = (const CoopLs *)(const void *)Coop_RxEnemies();
+    o = (CoopLinkStep *)(void *)coop_send_enemies();
+    p = (const CoopLinkStep *)(const void *)coop_recv_enemies();
     {
         u8 b[COOP_BLOB_PARTS * 3];
-        int i, diff = sBl.meVer == 0;
-        Coop_BlobFill(b);
+        int i, diff = s_blob.meVer == 0;
+        coop_blob_fill(b);
         for (i = 0; i < (int)sizeof(b) && !diff; i++)
-            diff = b[i] != sBl.me[i];
+            diff = b[i] != s_blob.me[i];
         if (diff) {
-            Coop_Cpy(b, sBl.me, sizeof(b));
-            sBl.meVer = (u8)(sBl.meVer % 7 + 1);
+            coop_copy(b, s_blob.me, sizeof(b));
+            s_blob.meVer = (u8)(s_blob.meVer % 7 + 1);
         }
     }
-    /* the whole of it for the bulk room (Coop_TxEcho / Coop_TxTail) */
-    sBlTx.magic = 'B';
-    sBlTx.ver = sBl.meVer;
-    sBlTx.ctl = Coop_BlobCtl();
-    Coop_Cpy(sBl.me, sBlTx.d, sizeof(sBlTx.d));
-    sBlTx.sum = Coop_BlobSum(&sBlTx);
+    /* the whole of it for the bulk room (coop_send_echo / coop_send_tail) */
+    s_blob_send.magic = 'B';
+    s_blob_send.ver = s_blob.meVer;
+    s_blob_send.ctl = coop_blob_control();
+    coop_copy(s_blob.me, s_blob_send.d, sizeof(s_blob_send.d));
+    s_blob_send.sum = coop_blob_sum(&s_blob_send);
 #if COOP_PERF
-    Coop_RadioPf();
+    coop_radio_perf();
 #endif
     /* one control part in 3: whatever rate the other receives at, both kinds come */
-    if (++sBl.tick >= 3)
-        sBl.tick = 0;
-    if (sBl.tick == 0) {
-        g = Coop_BlobCtl();
+    if (++s_blob.tick >= 3)
+        s_blob.tick = 0;
+    if (s_blob.tick == 0) {
+        g = coop_blob_control();
     } else {
-        const u8 *d = &sBl.me[sBl.part * 3];
-        g = sBl.meVer | (u32)sBl.part << 3 | ((u32)d[0] | (u32)d[1] << 8 | (u32)d[2] << 16) << 8;
-        sBl.part = (u8)((sBl.part + 1) % COOP_BLOB_PARTS);
+        const u8 *d = &s_blob.me[s_blob.part * 3];
+        g = s_blob.meVer | (u32)s_blob.part << 3 | ((u32)d[0] | (u32)d[1] << 8 | (u32)d[2] << 16) << 8;
+        s_blob.part = (u8)((s_blob.part + 1) % COOP_BLOB_PARTS);
     }
     o->magic = 'L';
     o->echoH = g;
-    if (sBl.cool)
-        sBl.cool--;
-    if (Coop_Four()) { /* every other console's, from its relayed record */
+    if (s_blob.cool)
+        s_blob.cool--;
+    if (coop_four()) { /* every other console's, from its relayed record */
         int a;
         for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            if (a != Coop_GetLocalAid())
-                Coop_BlobRx(&sBlP[a], Coop_Rx4Ls(a));
+            if (a != coop_get_local_aid())
+                coop_blob_recv(&s_blob_p[a], coop_recv_4_link_step(a));
     } else {
-        Coop_BlobRx(Coop_Bl1(), p);
+        coop_blob_recv(coop_blob_1(), p);
         if (p->magic != 'L')
             return; /* (nothing of the other's yet) */
     }
-    if (sFour) { /* (each console's blob in turn) */
+    if (s_four) { /* (each console's blob in turn) */
         int a;
         for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            if (a != Coop_GetLocalAid()) {
-                Coop_BlFor(a);
-                Coop_ShareStep();
+            if (a != coop_get_local_aid()) {
+                coop_blob_for(a);
+                coop_share_step();
             }
-        Coop_BlFor(-1);
+        coop_blob_for(-1);
     } else {
-        Coop_ShareStep();
+        coop_share_step();
     }
     {   /* in a session the other's counters are its own console's: a coin
            only our world had (taken by our run of it) does not count for it */
-        static u8 sCntVer;
-        int k, nk = sFour ? sNs.nm : 1;
-        for (k = 0; k < nk && Coop_NativeRunning() && sNs.F > COOP_LS_MEET; k++) {
-            int slot = sFour ? sNs.m[k].slot : 1;
-            u8 *cv = sFour ? &sBlP[sNs.m[k].aid & (COOP_MAX_PLAYERS - 1)].cntVer : &sCntVer;
-            if (sFour)
-                Coop_BlFor(sNs.m[k].aid);
-            if (Coop_BlobReady() && *cv != Coop_Bl1()->haveVer) {
-                *cv = Coop_Bl1()->haveVer;
-                if (g_num_coins[slot] != (short)(Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8) || g_num_red_coins[slot] != (s8)Coop_Bl1()->have[3])
-                    Coop_Log(63, g_num_coins[slot], Coop_Bl1()->have[1] | Coop_Bl1()->have[2] << 8, g_num_red_coins[slot] * 10 + Coop_Bl1()->have[3]);
-                Coop_PeerCounters(slot);
+        static u8 s_count_ver;
+        int k, nk = s_four ? s_sync.nm : 1;
+        for (k = 0; k < nk && coop_native_running() && s_sync.F > COOP_LS_MEET; k++) {
+            int slot = s_four ? s_sync.m[k].slot : 1;
+            u8 *cv = s_four ? &s_blob_p[s_sync.m[k].aid & (COOP_MAX_PLAYERS - 1)].cntVer : &s_count_ver;
+            if (s_four)
+                coop_blob_for(s_sync.m[k].aid);
+            if (coop_blob_ready() && *cv != coop_blob_1()->haveVer) {
+                *cv = coop_blob_1()->haveVer;
+                if (g_num_coins[slot] != (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8) || g_num_red_coins[slot] != (s8)coop_blob_1()->have[3])
+                    coop_log(63, g_num_coins[slot], coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8, g_num_red_coins[slot] * 10 + coop_blob_1()->have[3]);
+                coop_peer_counters(slot);
             }
         }
-        Coop_BlFor(-1);
+        coop_blob_for(-1);
     }
 }
 /* Alone in a level the other is in too: start the session here, now. The
    guest begins first (the other free to meet); the host when it sees the
    guest waiting for it. Returns 1 when a session began. */
-static int Coop_MeetNow4(void);
-static int Coop_MeetNow(void) {
-    const CoopLs *p = (const CoopLs *)(const void *)Coop_RxEnemies();
-    int lv = Coop_MyLevel();
-    if (Coop_Four())
-        return Coop_MeetNow4();
+static int coop_meet_now_4(void);
+static int coop_meet_now(void) {
+    const CoopLinkStep *p = (const CoopLinkStep *)(const void *)coop_recv_enemies();
+    int lv = coop_my_level();
+    if (coop_four())
+        return coop_meet_now_4();
 #if COOP_DEBUG
     {   /* (debug) why no meeting yet, every 120 frames (238 bits ctlAge|pLevel<<8 sess|epoch<<8|magic<<16) */
-        static u16 sMnT;
-        if (Coop_Native() && lv != COOP_NO_LEVEL && g_players[0] != 0 && ++sMnT >= 120) {
-            sMnT = 0;
-            Coop_Log(238, Coop_CanMeet() | (Coop_Bl1()->pCtl != 0) << 1 | (Coop_Bl1()->pMeet != 0) << 2 | (Coop_PeerLinked() != 0) << 3 |
-                              (Coop_InCourse() != 0) << 4 | (Coop_BlobReady() != 0) << 5 | (Coop_SameStar() != 0) << 6 | Coop_IsHost() << 7 | lv << 8,
-                     Coop_Bl1()->ctlAge | Coop_Bl1()->pLevel << 8, p->sess | p->epoch << 8 | (p->magic == 'L') << 16);
+        static u16 s_mn_t;
+        if (coop_native() && lv != COOP_NO_LEVEL && g_players[0] != 0 && ++s_mn_t >= 120) {
+            s_mn_t = 0;
+            coop_log(238, coop_can_meet() | (coop_blob_1()->pCtl != 0) << 1 | (coop_blob_1()->pMeet != 0) << 2 | (coop_peer_linked() != 0) << 3 |
+                              (coop_in_course() != 0) << 4 | (coop_blob_ready() != 0) << 5 | (coop_same_star() != 0) << 6 | coop_is_host() << 7 | lv << 8,
+                     coop_blob_1()->ctlAge | coop_blob_1()->pLevel << 8, p->sess | p->epoch << 8 | (p->magic == 'L') << 16);
 #if COOP_LOG
-            Coop_Log(239, Coop_CanMeetWhy(), sNs.nm, sNs.F);
+            coop_log(239, coop_can_meet_why(), s_sync.nm, s_sync.F);
 #endif
         }
     }
 #endif
-    if (!Coop_CanMeet() || !Coop_Bl1()->pCtl || Coop_Bl1()->ctlAge > 12 || Coop_Bl1()->pLevel != (u8)lv || !Coop_Bl1()->pMeet || !Coop_PeerLinked())
+    if (!coop_can_meet() || !coop_blob_1()->pCtl || coop_blob_1()->ctlAge > 12 || coop_blob_1()->pLevel != (u8)lv || !coop_blob_1()->pMeet || !coop_peer_linked())
         return 0;
-    if (Coop_InCourse() && (!Coop_BlobReady() || !Coop_SameStar()))
+    if (coop_in_course() && (!coop_blob_ready() || !coop_same_star()))
         return 0; /* other stars, other objects: each alone (known first) */
-    if (Coop_IsHost() && (p->magic != 'L' || p->sess != 1 || p->epoch != (u8)lv))
+    if (coop_is_host() && (p->magic != 'L' || p->sess != 1 || p->epoch != (u8)lv))
         return 0;
-    Coop_NsReset();
-    Coop_Log(53, lv, Coop_IsHost(), Coop_Bl1()->haveOk);
+    coop_sync_reset();
+    coop_log(53, lv, coop_is_host(), coop_blob_1()->haveOk);
     return 1;
 }

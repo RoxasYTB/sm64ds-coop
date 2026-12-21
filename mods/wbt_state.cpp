@@ -13,12 +13,12 @@ int sPrevSentSeqNo = -1;
 extern "C" daPly_c *g_players[];
 extern "C" unsigned char g_game_mode;
 static inline int IsVsMode(void) { return g_game_mode == 1; }
-extern "C" void Coop_NoteDeath(int id);
+extern "C" void coop_note_death(int id);
 /* ---- object hits (TerrainContactEvent) ----
    A ground pound, punch, kick or bump from below the local player deals to a
    level object (sign posts, stakes, blocks, switches...) is delivered as
    usual and noted in our enemy block; the other consoles deal it again with
-   our puppet (Coop_SyncEnemies, d_a_ply_methods). */
+   our puppet (coop_sync_enemies, d_a_ply_methods). */
 #include "game/actors/enemy/goomba.h"
 #include "game/actors/enemy/bob_omb.h"
 #include "engine/file/shared_file_ref.h"
@@ -35,32 +35,32 @@ extern "C" signed char g_num_stage_stars[];
 #include "engine/save/save_section.h"
 extern "C" u8 sWbtBssTail[];
 
-static inline int Coop_IsEnemyKind(const dActor_c *a) {
+static inline int coop_is_enemy_kind(const dActor_c *a) {
     u16 id = a->actor_id_value;
     return (id >= 200 && id <= 202) /* Goombas */ || id == 206 /* Bob-omb */;
 }
-#if COOP_NATIVE /* Coop_Native() whenever active: the old state streaming never runs */
-static inline int Coop_On(void) { return 0; }
+#if COOP_NATIVE /* coop_native() whenever active: the old state streaming never runs */
+static inline int coop_on(void) { return 0; }
 #else
-static inline int Coop_On(void) { return Coop_IsActive() && !IsVsMode() && !Coop_Native(); }
+static inline int coop_on(void) { return coop_is_active() && !IsVsMode() && !coop_native(); }
 #endif
 
 /* A platform-like object (dBgActor_c: a model and a moving mesh collider,
    whose vtable sits at +0x124): the other console's copy keeps running its
    own update -- players stand on it -- and is only put where the owner's is. */
-int Coop_IsBg(const dActor_c *a) {
+int coop_is_bg(const dActor_c *a) {
     return *(const u32 *)((const u8 *)a + 292) == (u32)_ZTV10dBgW_KcMbg;
 }
 
 /* ---- loaded files: an animation is sent as its FAT file id (each console
    has the file at its own heap address) ---- */
 #pragma thumb on
-void Coop_NoteFile(SharedFileRef *f) {
+void coop_note_file(SharedFileRef *f) {
     CoopSync *sy;
     int i, j = -1;
-    if (!Coop_IsActive() || (u32)f - (u32)OV075_TEXT_START < (u32)OV075_BSS_END - (u32)OV075_TEXT_START)
+    if (!coop_is_active() || (u32)f - (u32)OV075_TEXT_START < (u32)OV075_BSS_END - (u32)OV075_TEXT_START)
         return; /* the lobby's handles (ov075) are gone with it */
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
     for (i = 0; i < 128; i++) {
         SharedFileRef *e = sy->files[i];
         if (e == f)
@@ -71,8 +71,8 @@ void Coop_NoteFile(SharedFileRef *f) {
     if (j >= 0)
         sy->files[j] = f;
 }
-int Coop_FileId(const void *ptr) {
-    CoopSync *sy = Coop_GetSync();
+int coop_file_id(const void *ptr) {
+    CoopSync *sy = coop_get_sync();
     int i;
     if (ptr != 0)
         for (i = 0; i < 128; i++) {
@@ -82,8 +82,8 @@ int Coop_FileId(const void *ptr) {
         }
     return 0;
 }
-void *Coop_FilePtr(int id) {
-    CoopSync *sy = Coop_GetSync();
+void *coop_file_ptr(int id) {
+    CoopSync *sy = coop_get_sync();
     int i;
     for (i = 0; i < 128; i++) {
         SharedFileRef *e = sy->files[i];
@@ -95,7 +95,7 @@ void *Coop_FilePtr(int id) {
 #pragma thumb off
 
 /* The models inside an actor, found by their vtables (any class): up to 2. */
-int Coop_Models(dActor_c *a, dExtSimpleModel_c **out) {
+int coop_models(dActor_c *a, dExtSimpleModel_c **out) {
     int n = 0;
     u32 o;
     for (o = 212; o < 896 && n < 2; o += 4) {
@@ -108,9 +108,9 @@ int Coop_Models(dActor_c *a, dExtSimpleModel_c **out) {
     }
     return n;
 }
-dExtAnmModel_c *Coop_AnmModel(dActor_c *a) {
+dExtAnmModel_c *coop_anim_model(dActor_c *a) {
     dExtSimpleModel_c *m[2];
-    int i, n = Coop_Models(a, m);
+    int i, n = coop_models(a, m);
     for (i = 0; i < n; i++)
         if (*(u32 *)m[i] != (u32)_ZTV17dExtSimpleModel_c)
             return (dExtAnmModel_c *)m[i];
@@ -122,20 +122,20 @@ dExtAnmModel_c *Coop_AnmModel(dActor_c *a) {
    spawns while it runs gets one derived from its spawner's and its count of
    children: the same on every console. When the spawner is run by this
    console (the others only show it), the spawn is sent so they create it. */
-dActor_c *Coop_FindObj(int id);
-extern "C" int Coop_NewId(int id, dActor_c *a) {
+dActor_c *coop_find_object(int id);
+extern "C" int coop_new_id(int id, dActor_c *a) {
     CoopSync *sy;
     dActor_c *p;
     int n, h;
-    a->pad_0cd[0] = 0; /* frames the host has not listed it (Coop_SkipActor) */
-    if (id != -1 || !Coop_On())
+    a->pad_0cd[0] = 0; /* frames the host has not listed it (coop_skip_actor) */
+    if (id != -1 || !coop_on())
         return id;
     switch (a->actor_id_value) { /* sounds, score popups, cameras: each console's own */
     case 177: case 330: case 331: case 332: case 333: case 334: case 335:
     case 350: case 351: case 352: case 359:
         return -1;
     }
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
     p = sy->cur;
     if (p == 0 || p->should_be_killed ||
         ((p->m_death_table_id == -1 || p->actor_id_value == PROFILE_PLAYER) &&
@@ -157,16 +157,16 @@ extern "C" int Coop_NewId(int id, dActor_c *a) {
     h = (a->m_pos.x >> 18) * 7 + (a->actor_id_value == PROFILE_STAR ? 0 : (a->m_pos.y >> 18) * 13) + (a->m_pos.z >> 18) * 29; /* a star's height: the hitter's */
     id = COOP_SPAWN_ID_TOP - ((p->m_death_table_id * 37 + a->actor_id_value * 11 + h * 3 + n * 101 + 1) & COOP_SPAWN_ID_HASH_MASK);
     if (a->actor_id_value == PROFILE_STAR) { /* a star: keep ours (its pause waits for it), drop theirs */
-        dActor_c *o = Coop_FindObj(id);
+        dActor_c *o = coop_find_object(id);
         if (o != 0) {
             o->m_death_table_id = -1;
             o->mark_for_destruction();
         }
-    } else if (Coop_FindObj(id) != 0) { /* the other console's copy came first: drop ours */
+    } else if (coop_find_object(id) != 0) { /* the other console's copy came first: drop ours */
         a->pad_0cd[0] = 254;
         return -1;
     }
-    Coop_Log(5, n, id, a->actor_id_value);
+    coop_log(5, n, id, a->actor_id_value);
     {
         CoopSpawn *q = &sy->spq[sy->spqNext++ & (COOP_SPQ - 1)];
         q->id = (s16)id;
@@ -185,15 +185,15 @@ extern "C" int Coop_NewId(int id, dActor_c *a) {
 
 /* The other console spawned this: create ours, with its id. */
 #pragma thumb on
-void Coop_ApplySpawn(const CoopSpawn *q) {
-    CoopSync *sy = Coop_GetSync();
+void coop_apply_spawn(const CoopSpawn *q) {
+    CoopSync *sy = coop_get_sync();
     int i, h;
     FxVec3 pos;
     Vector316 rot;
     dActor_c *o;
     if (q->id == 0 || q->age >= 30)
         return;
-    if ((o = Coop_FindObj(q->id)) != 0) {
+    if ((o = coop_find_object(q->id)) != 0) {
         o->pad_0cd[0] = 0; /* still there on the host */
         return;
     }
@@ -207,7 +207,7 @@ void Coop_ApplySpawn(const CoopSpawn *q) {
     rot.x = 0;
     rot.y = q->ry;
     rot.z = 0;
-    Coop_Log(6, q->parent == -1, q->id, q->actor_id_value);
+    coop_log(6, q->parent == -1, q->id, q->actor_id_value);
     o = dActor_c::spawn(q->actor_id_value, q->param, pos, &rot, -1, q->id);
     if (o != 0 && q->actor_id_value == PROFILE_SILVER_STAR && q->param == 16 && g_players[1] != 0) {
         /* a silver star the other player dropped: one less here too, and it heads home */
@@ -219,11 +219,11 @@ void Coop_ApplySpawn(const CoopSpawn *q) {
 #pragma thumb off
 
 #pragma thumb on
-void Coop_DoObjEv(dActor_c *o, dActor_c *by, int kind) {
+void coop_do_object_event(dActor_c *o, dActor_c *by, int kind) {
     CoopSync *sy = 0;
     dActor_c *was = 0;
-    if (Coop_On()) {
-        sy = Coop_GetSync();
+    if (coop_on()) {
+        sy = coop_get_sync();
         was = sy->cur;
         sy->cur = o; /* what pops out of it is its child, on every console */
     }
@@ -242,11 +242,11 @@ void Coop_DoObjEv(dActor_c *o, dActor_c *by, int kind) {
 #pragma thumb off
 
 #pragma thumb on
-extern "C" void Coop_ObjEv(dActor_c *owner, dActor_c *other, int kind) {
-    Coop_DoObjEv(owner, other, kind);
-    if (other == (dActor_c *)g_players[0] && owner->m_death_table_id >= 0 && Coop_On()) {
-        CoopEnemyBlock *b = Coop_TxEnemies();
-        CoopSync *sy = Coop_GetSync();
+extern "C" void coop_object_event(dActor_c *owner, dActor_c *other, int kind) {
+    coop_do_object_event(owner, other, kind);
+    if (other == (dActor_c *)g_players[0] && owner->m_death_table_id >= 0 && coop_on()) {
+        CoopEnemyBlock *b = coop_send_enemies();
+        CoopSync *sy = coop_get_sync();
         s16 ev = (s16)((kind << COOP_OBJEV_KIND_SHIFT) | (owner->m_death_table_id & COOP_OBJEV_ID_MASK));
         /* the same hit held on (Mega Mario leaning on it): once per 30 frames */
         if (ev == sy->lastEv && (u16)(sy->logFrame - sy->lastEvF) < 30)
@@ -254,15 +254,15 @@ extern "C" void Coop_ObjEv(dActor_c *owner, dActor_c *other, int kind) {
         sy->lastEv = ev;
         sy->lastEvF = sy->logFrame;
         b->objEv[b->objCnt & 3] = (s16)((kind << COOP_OBJEV_KIND_SHIFT) | (owner->m_death_table_id & COOP_OBJEV_ID_MASK));
-        Coop_Log(1, kind, owner->m_death_table_id, owner->actor_id_value);
-        Coop_GetSync()->dlast[0] = b->objEv[b->objCnt & 3];
+        coop_log(1, kind, owner->m_death_table_id, owner->actor_id_value);
+        coop_get_sync()->dlast[0] = b->objEv[b->objCnt & 3];
         b->objCnt++;
     }
 }
 #pragma thumb off
 
 /* The live object with this shared id (not a player). */
-dActor_c *Coop_FindObj(int id) {
+dActor_c *coop_find_object(int id) {
     dActor_c *a;
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
         if (a->m_death_table_id == id && a->actor_id_value != PROFILE_PLAYER && !a->should_be_killed)
@@ -273,37 +273,37 @@ dActor_c *Coop_FindObj(int id) {
 /* sm64ds-coop: a puppet's trailing egg. The egg's model comes from the
    player's m_egg_params (0 picks the square variant), which only the owner's
    swallow sets: give it the plain egg. */
-void Coop_SpawnPuppetEgg(daPly_c *p) {
+void coop_spawn_puppet_egg(daPly_c *p) {
     p->m_egg_params = 1;
     p->spawn_egg();
 }
 
-int Coop_IsHeldHidden(const dActor_c *a);
-void Coop_PoseIn(dActor_c *a, const CoopSnap *sn);
-int Coop_OwnsEnemy(const dActor_c *a);
+int coop_is_held_hidden(const dActor_c *a);
+void coop_pose_in(dActor_c *a, const CoopSnap *sn);
+int coop_owns_enemy(const dActor_c *a);
 /* dActor_c::before_behavior: 1 = skip the update. What the other console
    runs (a fresh state of it came in) shows that state and runs nothing of its
-   own here; a platform still runs (Coop_IsBg). */
-static int Coop_SkipActorBody(dActor_c *a, CoopSync *sy);
+   own here; a platform still runs (coop_is_bg). */
+static int coop_skip_actor_body(dActor_c *a, CoopSync *sy);
 extern "C" u16 OS_GetTickLo(void);
-extern "C" int Coop_SkipActor(dActor_c *a) {
+extern "C" int coop_skip_actor(dActor_c *a) {
     CoopSync *sy;
     u16 t0;
     int r;
-    if (!Coop_On())
+    if (!coop_on())
         return 0;
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
 #if COOP_PROF
     t0 = OS_GetTickLo();
-    r = Coop_SkipActorBody(a, sy);
+    r = coop_skip_actor_body(a, sy);
     sy->prof[2] += (u16)(OS_GetTickLo() - t0);
     return r;
 #else
     (void)t0; (void)r;
-    return Coop_SkipActorBody(a, sy);
+    return coop_skip_actor_body(a, sy);
 #endif
 }
-static int Coop_SkipActorBody(dActor_c *a, CoopSync *sy) {
+static int coop_skip_actor_body(dActor_c *a, CoopSync *sy) {
     int i;
     if (a->m_death_table_id == -1 && a->pad_0cd[0] == 254) { /* a second copy of something shared */
         a->pad_0cd[0] = 0;
@@ -313,27 +313,27 @@ static int Coop_SkipActorBody(dActor_c *a, CoopSync *sy) {
     sy->cur = a;
     if (a->m_death_table_id == -1 || a->actor_id_value == PROFILE_PLAYER)
         return 0;
-    if (a->m_death_table_id <= COOP_SPAWN_ID_TOP && !Coop_IsHost() && Coop_PeerLinked()) {
+    if (a->m_death_table_id <= COOP_SPAWN_ID_TOP && !coop_is_host() && coop_peer_linked()) {
         /* the host keeps the list of what exists: gone there, gone here */
         if (a->pad_0cd[0] < 255)
             a->pad_0cd[0]++;
         if (a->pad_0cd[0] > 200) {
-            Coop_Log(7, 0, a->m_death_table_id, a->actor_id_value);
+            coop_log(7, 0, a->m_death_table_id, a->actor_id_value);
             a->m_death_table_id = -1; /* gone on the host already: no echo */
             a->mark_for_destruction();
             return 1;
         }
     }
-    if (Coop_IsEnemyKind(a) && Coop_IsHeldHidden(a)) {
+    if (coop_is_enemy_kind(a) && coop_is_held_hidden(a)) {
         a->m_flags |= ACTOR_MFLAG_AREA_HIDDEN; /* not drawn (before_render); before_behavior clears it later */
         return 1;
     }
     for (i = 0; i < COOP_SNAPS; i++) {
         const CoopSnap *sn = &sy->snap[i];
         if (sn->e.id == a->m_death_table_id && sn->age < 30) {
-            if (Coop_OwnsEnemy(a))
+            if (coop_owns_enemy(a))
                 return 0;
-            Coop_PoseIn(a, sn);
+            coop_pose_in(a, sn);
             if (a->m_death_table_id <= COOP_SPAWN_ID_TOP) { /* where it stops, it stays */
                 int k;
                 for (k = 0; k < 4 && sy->pin[k][0] != a->m_death_table_id; k++)
@@ -347,10 +347,10 @@ static int Coop_SkipActorBody(dActor_c *a, CoopSync *sy) {
             }
             /* spawned items keep their own update (rise out of the box, get
                drawn); only their place comes from the owner */
-            return a->m_death_table_id > -DEG(5.625) && !Coop_IsBg(a);
+            return a->m_death_table_id > -DEG(5.625) && !coop_is_bg(a);
         }
     }
-    if (a->m_death_table_id <= COOP_SPAWN_ID_TOP && !Coop_OwnsEnemy(a))
+    if (a->m_death_table_id <= COOP_SPAWN_ID_TOP && !coop_owns_enemy(a))
         for (i = 0; i < 4; i++)
             if (sy->pin[i][0] == a->m_death_table_id) { /* the owner stopped sending: hold its last place */
                 a->m_pos.x = (s32)sy->pin[i][1] << 12;
@@ -362,12 +362,12 @@ static int Coop_SkipActorBody(dActor_c *a, CoopSync *sy) {
 }
 
 #pragma thumb on
-extern "C" void Coop_NoteGone(dActor_c *a) {
+extern "C" void coop_note_gone(dActor_c *a) {
     CoopSync *sy;
     int i;
-    if (!Coop_On())
+    if (!coop_on())
         return;
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
     if (sy->cur == a)
         sy->cur = 0;
     for (i = 0; i < 4; i++) {
@@ -381,23 +381,23 @@ extern "C" void Coop_NoteGone(dActor_c *a) {
         return;
     if (a->m_death_table_id <= COOP_SPAWN_ID_TOP) {
         sy->goneF[sy->goneNext & 7] = sy->logFrame, sy->gone[sy->goneNext++ & 7] = a->m_death_table_id;
-        Coop_NoteDeath(a->m_death_table_id);
-        Coop_Log(3, 1, a->m_death_table_id, a->actor_id_value);
-    } else if (a->m_death_table_id >= 0 && a->m_death_table_id < 512 && a->actor_id_value != PROFILE_PLAYER && !Coop_IsHeldHidden(a)) {
+        coop_note_death(a->m_death_table_id);
+        coop_log(3, 1, a->m_death_table_id, a->actor_id_value);
+    } else if (a->m_death_table_id >= 0 && a->m_death_table_id < 512 && a->actor_id_value != PROFILE_PLAYER && !coop_is_held_hidden(a)) {
         sy->goneBits[a->m_death_table_id >> 5] |= 1u << (a->m_death_table_id & 31);
-        Coop_Log(3, 0, a->m_death_table_id, a->actor_id_value);
+        coop_log(3, 0, a->m_death_table_id, a->actor_id_value);
     }
 }
 #pragma thumb off
 
 #pragma thumb on
-extern "C" int Coop_CcSkip(u32 a, u32 b) {
+extern "C" int coop_collision_skip(u32 a, u32 b) {
     int i;
     u32 me;
-    if (g_players[0] == 0 || !Coop_On())
+    if (g_players[0] == 0 || !coop_on())
         return 0;
 #if COOP_PROF
-    Coop_GetSync()->prof[3]++;
+    coop_get_sync()->prof[3]++;
 #endif
     me = g_players[0]->unique_id;
     if (a == me || b == me)
@@ -412,12 +412,12 @@ extern "C" int Coop_CcSkip(u32 a, u32 b) {
 #pragma thumb off
 
 /* Is this enemy held hidden by the other console (in its player's mouth)? */
-int Coop_IsHeldHidden(const dActor_c *a) {
+int coop_is_held_hidden(const dActor_c *a) {
     CoopSync *sy;
     int i;
-    if (!Coop_IsActive() || a->m_death_table_id < 0)
+    if (!coop_is_active() || a->m_death_table_id < 0)
         return 0;
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
     for (i = 0; i < 6; i++)
         if (sy->hidden[i] == a->m_death_table_id)
             return 1;
@@ -425,33 +425,33 @@ int Coop_IsHeldHidden(const dActor_c *a) {
 }
 
 void death_table_set_bit(int id);
-extern "C" void Coop_TrackDeath(int id) {
+extern "C" void coop_track_death(int id) {
     death_table_set_bit(id); /* sent by the paged death table: no event */
     if (id < 0)
-        Coop_NoteDeath(id);
+        coop_note_death(id);
 }
 
-extern "C" void *Coop_LoadFile(SharedFileRef *f) {
+extern "C" void *coop_load_file(SharedFileRef *f) {
     void *p = f->load();
     if (p != 0)
-        Coop_NoteFile(f);
+        coop_note_file(f);
     return p;
 }
 
 extern "C" void DC_FlushRange(const void *p, u32 n);
 #if COOP_LOG
 /* Debug journal, read live by tools/coopmon.py. */
-extern "C" void Coop_Log(int t, int a, int b, int c) {
+extern "C" void coop_log(int t, int a, int b, int c) {
     CoopSync *sy;
-    if (!Coop_IsActive())
+    if (!coop_is_active())
         return;
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
     {   /* and push it out: the emulator's debug-print port (no$gba style,
            melonDS prints it to its log); a real DS ignores the write */
         char *buf = sy->dbuf;
         int k = 0, j, v;
         int vals[5];
-        vals[0] = Coop_IsHost();
+        vals[0] = coop_is_host();
         vals[1] = sy->logFrame;
         vals[2] = t;
         vals[3] = a;
@@ -485,20 +485,20 @@ extern "C" void Coop_Log(int t, int a, int b, int c) {
 
 /* We are about to play the other console's action on this object: what it
    spawns in the next 2 s is the other console's to send. */
-void Coop_MarkReplay(dActor_c *o) {
-    CoopSync *sy = Coop_GetSync();
+void coop_mark_replay(dActor_c *o) {
+    CoopSync *sy = coop_get_sync();
     int i = sy->repNext++ & 3;
     sy->rep[i] = o;
     sy->repT[i] = 120;
 }
 
 extern SharedFileRef *const g_player_anim_files[196];
-void Coop_PtclOut(void);
-void Coop_PtclIn(daPly_c *p, const CoopFx *fx);
+void coop_particle_out(void);
+void coop_particle_in(daPly_c *p, const CoopFx *fx);
 /* sm64ds-coop: the power-ups and the ridden shell, on the puppet */
 /* A "!" or star switch our player pressed: the others press theirs (their
    red/blue boxes turn solid too). Its byte at 0x31e keeps the last state. */
-static void Coop_SwitchesOut(daPly_c *p) {
+static void coop_switches_out(daPly_c *p) {
     int k;
     for (k = 11; k <= 12; k++) {
         dActor_c *a = 0;
@@ -506,16 +506,16 @@ static void Coop_SwitchesOut(daPly_c *p) {
             u8 *was = (u8 *)a + 798;
             s32 st = *(s32 *)((u8 *)a + 832);
             if (*was == 0 && st != 0 && a->m_death_table_id >= 0 && vec3_dist(&a->m_pos, &p->m_pos) < FX32_CONST(192))
-                Coop_ObjEv(a, p, COOP_OBJ_POUND);
+                coop_object_event(a, p, COOP_OBJ_POUND);
             *was = st != 0;
         }
     }
     /* the "?" switch (26): its save flag (the red boxes read it) comes from
        the other console too (enemy block flags bit 1) */
     {
-        const CoopEnemyBlock *r = Coop_RxEnemies();
+        const CoopEnemyBlock *r = coop_recv_enemies();
         dActor_c *a = 0;
-        if ((r->flags & 2) && Coop_GetSync()->objLevel == r->level)
+        if ((r->flags & 2) && coop_get_sync()->objLevel == r->level)
             g_save_block.file.file_flags |= FILE_FLAG_QUESTION_SWITCH_PRESSED;
         if (!(g_save_block.file.file_flags & FILE_FLAG_QUESTION_SWITCH_PRESSED))
             return;
@@ -533,17 +533,17 @@ static void Coop_SwitchesOut(daPly_c *p) {
     }
 }
 
-extern "C++" void Coop_PowersOut(daPly_c *p, CoopFx *fx) {
-    Coop_PtclOut();
-    Coop_SwitchesOut(p);
+extern "C++" void coop_powers_out(daPly_c *p, CoopFx *fx) {
+    coop_particle_out();
+    coop_switches_out(p);
     fx->powers = (u8)((p->m_drawn_is_metal ? COOP_POWER_METAL : 0) | (p->m_player_tex_frame ? COOP_POWER_VANISH : 0) |
                       (p->m_drawn_has_wings ? COOP_POWER_WINGS : 0) | (p->m_drawn_is_balloon ? COOP_POWER_BALLOON : 0) |
                       (p->m_is_fire ? COOP_POWER_FIRE : 0) | (p->m_is_metal ? COOP_POWER_METAL_STATE : 0));
     fx->shellId = p->m_riding_shell ? ((dActor_c *)(void *)p->m_riding_shell)->m_death_table_id : 0;
 }
 
-extern "C++" void Coop_PowersIn(daPly_c *p, const CoopFx *fx) {
-    Coop_PtclIn(p, fx);
+extern "C++" void coop_powers_in(daPly_c *p, const CoopFx *fx) {
+    coop_particle_in(p, fx);
     p->m_opacity = fx->opacity;
     if (fx->scale_y != 0) { /* the stomp squash and other scale anims */
         p->m_scale.x = p->m_scale.z = (fx32)fx->scaleXZ << 4;
@@ -586,7 +586,7 @@ extern "C++" void Coop_PowersIn(daPly_c *p, const CoopFx *fx) {
         p->m_is_fire = (w >> 4) & 1;
         p->m_powerup_timer = (w & (COOP_POWER_METAL | COOP_POWER_VANISH | COOP_POWER_WINGS | COOP_POWER_BALLOON | COOP_POWER_METAL_STATE)) ? 256 : 0; /* no local end, no local blink */
         {   /* the shell it rides: same ride here, through the game's own calls */
-            dActor_c *sh = (fx->shellId != 0 && fx->shellId != -1) ? Coop_FindObj(fx->shellId) : 0;
+            dActor_c *sh = (fx->shellId != 0 && fx->shellId != -1) ? coop_find_object(fx->shellId) : 0;
             if (sh != 0 && p->m_riding_shell == 0) {
                 if (p->start_shell_ride((daShl_c *)(void *)sh))
                     ((daShl_c *)(void *)sh)->m_carrier = p;
@@ -608,10 +608,10 @@ extern "C" OamEntry g_life_icon_wario[], g_life_icon_mario[], g_life_icon_luigi[
 
 /* Every frame: the shown character's icon colours. Yoshi: this player's VS row
    (the star select reloads the story palettes: its row p back); Mario, Luigi,
-   Wario: their story row, in row p on both engines (Coop_FixStarSelIconX). */
-extern "C" void Coop_FixStarSelIconX(void); /* mods/extra/coop_native.cpp: row p, not 11 (4 players) */
-extern "C" void Coop_FixStarSelIcon(void) {
-    Coop_FixStarSelIconX();
+   Wario: their story row, in row p on both engines (coop_fix_star_sel_icon_x). */
+extern "C" void coop_fix_star_sel_icon_x(void); /* mods/extra/coop_native.cpp: row p, not 11 (4 players) */
+extern "C" void coop_fix_star_sel_icon(void) {
+    coop_fix_star_sel_icon_x();
 }
 #pragma thumb off
 
@@ -622,7 +622,7 @@ extern "C" void Coop_FixStarSelIcon(void) {
 /* sm64ds-coop PROOF OF CONCEPT: the co-op lobby (scene ENTRY, 6) shows
    player 2 as Mario instead of the red Yoshi -- his body model with the
    lobby's own Mario wait (M_ENTRY_WAIT), the Yoshi head hidden. Run from
-   Coop_Tick, every lobby frame. */
+   coop_tick, every lobby frame. */
 #include "game/scene/versus_entry_object.h"
 #include "engine/file/shared_file_ref.h"
 #pragma thumb on
@@ -630,7 +630,7 @@ extern void *g_mb_segment_buffer;
 /* The co-op lobby shows each player as the character saved in the host's file
    (arc0 body + cap head, and the unused per-character lobby waits). Files: per character M, L, W: body, head, wait, wait_end;
    then Luigi's head BTP. (code, not a table: a mod's .rodata does not survive the link) */
-static u16 Coop_LobbyFile(u32 i) {
+static u16 coop_lobby_file(u32 i) {
     switch (i) {
     case 0: return DEG(180.72); case 1: return DEG(180.71); case 2: return DEG(7.05); case 3: return 1284;
     case 4: return 32896; case 5: return DEG(180.69); case 6: return DEG(6.92); case 7: return 1261;
@@ -638,9 +638,9 @@ static u16 Coop_LobbyFile(u32 i) {
     default: return 32805; /* L_tx_headtrans.btp: Luigi's head shows its frame 0 */
     }
 }
-extern "C" int Coop_LobbyChar(int slot);
-extern "C" void Coop_LobbyDrop(void); /* mods/extra/coop_anim.cpp */
-extern "C" void Coop_LobbyMario(void) {
+extern "C" int coop_lobby_char(int slot);
+extern "C" void coop_lobby_drop(void); /* mods/extra/coop_anim.cpp */
+extern "C" void coop_lobby_mario(void) {
     SharedFileRef *m;
     CoopSync *sy;
     CoopLobby *l;
@@ -651,12 +651,12 @@ extern "C" void Coop_LobbyMario(void) {
     int p, c;
     if (sc == 0 || *(u16 *)(sc + 12) != 6 || (e = *(dEntObj_c **)(sc + 80)) == 0) {
         if (g_mb_segment_buffer != 0)
-            Coop_LobbyDrop(); /* its 13 files (80 KB on the root heap) go */
+            coop_lobby_drop(); /* its 13 files (80 KB on the root heap) go */
         return;
     }
     if (g_mb_segment_buffer == 0)
         return;
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
     if (sy->lobby == 0) {
         l = (CoopLobby *)::operator new[](sizeof(CoopLobby));
         if (l == 0)
@@ -667,7 +667,7 @@ extern "C" void Coop_LobbyMario(void) {
         sy->lobby = l;
         m = (SharedFileRef *)l->fp;
         for (i = 0; i < 13; i++) {
-            m[i].init_handle(Coop_LobbyFile(i));
+            m[i].init_handle(coop_lobby_file(i));
             if (i == 12)
                 dExtAnmTexPat_c::load_file(m[i]);
             else if ((i & 3) >= 2)
@@ -690,7 +690,7 @@ extern "C" void Coop_LobbyMario(void) {
         f = &e->m_players[p];
         if (l->done[p] || f->m_model.data.model_file == 0 || f->m_animation.data.model_file == 0)
             continue;
-        c = Coop_LobbyChar(p);
+        c = coop_lobby_char(p);
         if (c < 0)
             continue; /* not known yet */
         l->done[p] = 1;

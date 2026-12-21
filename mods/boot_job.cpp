@@ -53,7 +53,7 @@ extern "C" void run_boot_job(int unused) {
     } else {
         /* sm64ds-coop: the co-op guest borrows the download-play scene on an
            already booted console: nothing to do. */
-        if (Coop_IsActive())
+        if (coop_is_active())
             return;
         int size = FS_TryLoadTable(0, 0);
         ptr = Memory::allocate(size);

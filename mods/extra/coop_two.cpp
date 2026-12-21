@@ -41,14 +41,14 @@ void bca_sample_bone(BcaHeaderView *a, BcaTrackView *b, int c, JointPose *elem);
 void matrix4_x3_from_rotation_translation(Mat4x3 *out, int ax, int ay, int az, int tx, int ty, int tz);
 
 /* coop_native.cpp's CamBits: this console's view of an actor (drawing only),
-   written by Coop_NsCull before the actor's update. For the other player
-   (profile 0x02, so Coop_NsCull's clip_sphere branch): 0 in view, 2 far, 3 off
+   written by coop_sync_cull before the actor's update. For the other player
+   (profile 0x02, so coop_sync_cull's clip_sphere branch): 0 in view, 2 far, 3 off
    screen (before_render skips it: 0x08 with the profile's 0x02), 7 not drawn. */
-static inline u8 &Coop_CamB(daPly_c *p) { return ((u8 *)p)[197]; }
+static inline u8 &coop_camera_b(daPly_c *p) { return ((u8 *)p)[197]; }
 
 /* ---- The other player's limbs when this console does not draw it ----
    One rig for all five body models (arc0 mario/luigi/wario/yoshi_model.bmd,
-   checked in the files; Coop_LimbRig checks it at run time too): 0 root,
+   checked in the files; coop_limb_rig checks it at run time too): 0 root,
    1 skl_root, 2-4 left leg, 5-7 right leg (parent 1), 8 spin (parent 1),
    9-11 left arm, 12-14 right arm, 15 face_1 (parent 8).
    What reads the body's bones (grep of src/ and mods/): the samples of 1
@@ -65,49 +65,49 @@ static inline u8 &Coop_CamB(daPly_c *p) { return ((u8 *)p)[197]; }
    (its CamBits is written before its update), is whole. */
 #define COOP_LIMB_LEGS 0x00fcu /* 2-7 */
 #define COOP_LIMB_ARM 0x0e00u  /* 9-11 */
-struct CoopBn { s16 idx, f2, f4, f6, parent, child, sibling, fe; }; /* BMDBone's head (ModelParts.cpp's Node) */
-static u32 sLimb;               /* the bones the walk in progress leaves out */
-static ModelParts *sLimbMc; /* the model the sampling pass chose them for */
+struct CoopBone { s16 idx, f2, f4, f6, parent, child, sibling, fe; }; /* BMDBone's head (ModelParts.cpp's Node) */
+static u32 s_limb;               /* the bones the walk in progress leaves out */
+static ModelParts *s_limb_mc; /* the model the sampling pass chose them for */
 #if COOP_PERF
 extern "C" {
-u32 gCoopLimbT[2]; /* ticks of the other player's two bone passes: whole, limbs left out */
-u16 gCoopLimbN[2]; /* frames of each */
+u32 g_coop_limb_t[2]; /* ticks of the other player's two bone passes: whole, limbs left out */
+u16 g_coop_limb_n[2]; /* frames of each */
 }
-static u16 sLimbT0;
-static u8 sLimbOn; /* this pass is the other player's body */
+static u16 s_limb_t_0;
+static u8 s_limb_on; /* this pass is the other player's body */
 #endif
 /* every bone of a left-out subtree is left out (no kept bone below one);
-   the files that passed kept (sRigOk: a body's bones do not change in a
-   stage; emptied at each, Coop_LimbRigReset) */
-static const BMDFile *sRigOk[4];
-extern "C" void Coop_LimbRigReset(void) { sRigOk[0] = sRigOk[1] = sRigOk[2] = sRigOk[3] = 0; }
-static int Coop_LimbRig(const ModelParts *mc) {
+   the files that passed kept (s_rig_ok: a body's bones do not change in a
+   stage; emptied at each, coop_limb_rig_reset) */
+static const BMDFile *s_rig_ok[4];
+extern "C" void coop_limb_rig_reset(void) { s_rig_ok[0] = s_rig_ok[1] = s_rig_ok[2] = s_rig_ok[3] = 0; }
+static int coop_limb_rig(const ModelParts *mc) {
     const BMDFile *f = mc->model_file;
     const u8 *p;
     u32 i, all = COOP_LIMB_LEGS | COOP_LIMB_ARM;
     if (f == 0 || f->num_bones != 16)
         return 0;
-    if (f == sRigOk[0] || f == sRigOk[1] || f == sRigOk[2] || f == sRigOk[3])
+    if (f == s_rig_ok[0] || f == s_rig_ok[1] || f == s_rig_ok[2] || f == s_rig_ok[3])
         return 1;
     p = (const u8 *)f->bones;
     for (i = 0; i < 16; i++, p += sizeof(BMDBone)) {
-        const CoopBn *n = (const CoopBn *)p;
+        const CoopBone *n = (const CoopBone *)p;
         u32 par = i + n->parent;
         if (n->idx != (s16)i || par > i)
             return 0;
         if ((all >> par & 1) && !(all >> i & 1))
             return 0;
     }
-    sRigOk[3] = sRigOk[2];
-    sRigOk[2] = sRigOk[1];
-    sRigOk[1] = sRigOk[0];
-    sRigOk[0] = f;
+    s_rig_ok[3] = s_rig_ok[2];
+    s_rig_ok[2] = s_rig_ok[1];
+    s_rig_ok[1] = s_rig_ok[0];
+    s_rig_ok[0] = f;
     return 1;
 }
 /* Mirror rooms (player_render_mirror_reflection): daPly_c::render also draws the
    reflection, x mirrored. Its body off screen, its reflection may not be:
    drawn then (CamBits 0), as on its own console. */
-static int Coop_MirrorSees(daPly_c *q) {
+static int coop_mirror_sees(daPly_c *q) {
     FxVec3 sp, vp;
     s32 x, thresh;
     if (g_current_sublevel == 47)
@@ -120,7 +120,7 @@ static int Coop_MirrorSees(daPly_c *q) {
     sp.y = (q->m_pos.y + q->m_clip_offset_y) >> 3;
     sp.z = q->m_pos.z >> 3;
     MTX_MultVec43(&sp, &g_view_mtx, &vp);
-    thresh = q->m_clip_distance; /* as Coop_NsCull */
+    thresh = q->m_clip_distance; /* as coop_sync_cull */
     if (g_in_cannon_view)
         thresh <<= 1;
     return g_clipper.clip_sphere(vp, q->m_clip_radius, 0) <= thresh;
@@ -134,30 +134,30 @@ static int Coop_MirrorSees(daPly_c *q) {
    so the consoles may each choose for their own camera. */
 #if COOP_OPT_PUPPET
 #if COOP_LOG
-extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: 0x100000 = this one off; coop_memo.cpp) */
-#define COOP_PUP_ON (!(gCoopPerfAB & 0x100000u))
+extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: 0x100000 = this one off; coop_memo.cpp) */
+#define COOP_PUP_ON (!(g_coop_perf_ab & 0x100000u))
 #else
 #define COOP_PUP_ON 1
 #endif
-static u8 sPupWhole[4]; /* each slot's last update sampled every bone (a left-out one follows only those) */
-static int Coop_PupFar(daPly_c *q) {
+static u8 s_puppet_whole[4]; /* each slot's last update sampled every bone (a left-out one follows only those) */
+static int coop_puppet_far(daPly_c *q) {
     FxVec3 sp, vp;
     if (!COOP_PUP_ON || g_in_cannon_view) /* (the cannon's view: its own camera) */
         return 0;
     sp.x = q->m_pos.x >> 3;
     sp.y = (q->m_pos.y + FX32_CONST(96)) >> 3;
     sp.z = q->m_pos.z >> 3;
-    MTX_MultVec43(&sp, &g_view_mtx, &vp); /* (as Coop_OtherCam: view space, 1/8 units, looking down -z) */
+    MTX_MultVec43(&sp, &g_view_mtx, &vp); /* (as coop_other_camera: view space, 1/8 units, looking down -z) */
     return -vp.z > ((s32)COOP_PUP_LOD << 9);
 }
 #endif
 /* 0: whole; else the bones to leave out. 1 in bit 31: the other player's
    body (perf timers). */
-static u32 Coop_LimbMask(ModelParts *mc) {
+static u32 coop_limb_mask(ModelParts *mc) {
     daPly_c *q = 0;
     int s;
     u8 v;
-    if (!Coop_NativeRunning())
+    if (!coop_native_running())
         return 0;
     for (s = 1; s < 4 && q == 0; s++) { /* (the other player whose body this is) */
         daPly_c *c = g_players[s];
@@ -166,46 +166,46 @@ static u32 Coop_LimbMask(ModelParts *mc) {
     }
     if (q == 0)
         return 0;
-    v = Coop_CamB(q); /* 3 off screen, 7 far (not drawn either: Coop_OtherFar) */
+    v = coop_camera_b(q); /* 3 off screen, 7 far (not drawn either: coop_other_far) */
 #if COOP_OPT_PUPPET
     s = (s - 1) & 3; /* (its slot) */
     if (v == 0) {
         /* drawn: every other update when far (after a whole one only, so
            the limbs it shows are at most one update old) */
-        if (sPupWhole[s] && Coop_PupFar(q) && Coop_LimbRig(mc) && !Coop_MirrorSees(q)) {
-            sPupWhole[s] = 0;
+        if (s_puppet_whole[s] && coop_puppet_far(q) && coop_limb_rig(mc) && !coop_mirror_sees(q)) {
+            s_puppet_whole[s] = 0;
             return 0x80000000u | (q->m_has_wings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
         }
-        sPupWhole[s] = 1;
+        s_puppet_whole[s] = 1;
         return 0x80000000u;
     }
-    sPupWhole[s] = 0; /* (left out below, or whole but not shown: drawn again, whole first) */
+    s_puppet_whole[s] = 0; /* (left out below, or whole but not shown: drawn again, whole first) */
 #endif
-    if ((v != 3 && v != 7) || !Coop_LimbRig(mc))
+    if ((v != 3 && v != 7) || !coop_limb_rig(mc))
         return 0x80000000u;
-    if (Coop_MirrorSees(q)) {
+    if (coop_mirror_sees(q)) {
         if (v == 3)
-            Coop_CamB(q) = 0; /* (far: whole bones, still not drawn) */
+            coop_camera_b(q) = 0; /* (far: whole bones, still not drawn) */
         return 0x80000000u;
     }
     return 0x80000000u | (q->m_has_wings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
 }
 /* sample_bone_tree (update_bones' walk) without the left-out subtrees; an
    override met on one (bone->anim) still goes on to its siblings, as there */
-static void Coop_LimbSample(ModelParts *mc, BMDBone *fb, BCAFile *anim, int frame) {
+static void coop_limb_sample(ModelParts *mc, BMDBone *fb, BCAFile *anim, int frame) {
     for (;;) {
-        const CoopBn *n = (const CoopBn *)fb;
+        const CoopBone *n = (const CoopBone *)fb;
         int i = n->idx;
         ModelJoint *b = &mc->bones[i];
         if (b->anim != 0) {
             anim = b->anim;
             frame = b->anim_frame;
         }
-        if (!(sLimb >> i & 1)) {
+        if (!(s_limb >> i & 1)) {
             bca_sample_bone((BcaHeaderView *)anim, (BcaTrackView *)&anim->bone_tracks[i], frame, (JointPose *)b);
             b->scaled |= b[n->parent].scaled;
             if (n->child != 0)
-                Coop_LimbSample(mc, fb + n->child, anim, frame);
+                coop_limb_sample(mc, fb + n->child, anim, frame);
         }
         if (n->sibling == 0)
             return;
@@ -213,11 +213,11 @@ static void Coop_LimbSample(ModelParts *mc, BMDBone *fb, BCAFile *anim, int fram
     }
 }
 /* compose_bone_tree (update_verts_using_bones' walk), the same subtrees left out */
-static void Coop_LimbCompose(ModelParts *mc, BMDBone *fb) {
+static void coop_limb_compose(ModelParts *mc, BMDBone *fb) {
     for (;;) {
-        const CoopBn *n = (const CoopBn *)fb;
+        const CoopBone *n = (const CoopBone *)fb;
         int i = n->idx;
-        if (!(sLimb >> i & 1)) {
+        if (!(s_limb >> i & 1)) {
             ModelJoint *b = &mc->bones[i];
             Mat4x3 m;
             if (b->scaled == 0)
@@ -227,7 +227,7 @@ static void Coop_LimbCompose(ModelParts *mc, BMDBone *fb) {
                               b->trans_y, b->trans_z);
             MTX_Concat43(&m, &mc->transforms[i + n->parent], &mc->transforms[i]);
             if (n->child != 0)
-                Coop_LimbCompose(mc, fb + n->child);
+                coop_limb_compose(mc, fb + n->child);
         }
         if (n->sibling == 0)
             return;
@@ -235,38 +235,38 @@ static void Coop_LimbCompose(ModelParts *mc, BMDBone *fb) {
     }
 }
 /* daPly_c::update_bone_matrices's comp->update_bones_only() */
-void Coop_PlyAnimBones(dExtAnmModel_c *m) {
-    u32 k = Coop_LimbMask(&m->data);
+void coop_player_anim_bones(dExtAnmModel_c *m) {
+    u32 k = coop_limb_mask(&m->data);
 #if COOP_PERF
-    sLimbOn = k != 0;
-    sLimbT0 = OS_GetTickLo();
+    s_limb_on = k != 0;
+    s_limb_t_0 = OS_GetTickLo();
 #endif
-    sLimb = k & U16_MAX;
-    sLimbMc = &m->data;
-    if (sLimb == 0)
+    s_limb = k & U16_MAX;
+    s_limb_mc = &m->data;
+    if (s_limb == 0)
         m->update_bones_only();
     else
-        Coop_LimbSample(&m->data, m->data.model_file->bones, m->file, (u32)(m->curr_frame << 4) >> 16);
+        coop_limb_sample(&m->data, m->data.model_file->bones, m->file, (u32)(m->curr_frame << 4) >> 16);
 }
 /* ...and its comp->data.update_verts_using_bones(), with the sampling pass's choice */
 #pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
-void Coop_PlyBoneMtx(ModelParts *mc) {
-    u32 skip = mc == sLimbMc ? sLimb : 0;
-    sLimbMc = 0;
-    sLimb = skip;
+void coop_player_bone_matrix(ModelParts *mc) {
+    u32 skip = mc == s_limb_mc ? s_limb : 0;
+    s_limb_mc = 0;
+    s_limb = skip;
     if (skip == 0) {
         mc->update_verts_using_bones();
     } else {
         MTX_Identity43_(mc->transforms);
-        Coop_LimbCompose(mc, mc->model_file->bones);
+        coop_limb_compose(mc, mc->model_file->bones);
     }
-    sLimb = 0;
+    s_limb = 0;
 #if COOP_PERF
-    if (sLimbOn) { /* (root motion between the two passes included) */
-        gCoopLimbT[skip != 0] += (u16)(OS_GetTickLo() - sLimbT0);
-        gCoopLimbN[skip != 0]++;
+    if (s_limb_on) { /* (root motion between the two passes included) */
+        g_coop_limb_t[skip != 0] += (u16)(OS_GetTickLo() - s_limb_t_0);
+        g_coop_limb_n[skip != 0]++;
     }
-    sLimbOn = 0;
+    s_limb_on = 0;
 #endif
 }
 #pragma section ITCM end
@@ -278,25 +278,25 @@ void Coop_PlyBoneMtx(ModelParts *mc) {
    render_bouncing_arrows; the sign's talk reads them for its chime only) and
    already differ per console (the sign and the Bob-omb Buddy set them during
    a talk, which is local). */
-static int Coop_TpOther(daPly_c *p) {
-    return Coop_NativeRunning() && p != g_players[0];
+static int coop_warp_other(daPly_c *p) {
+    return coop_native_running() && p != g_players[0];
 }
-void Coop_TpSnap(daPly_c *p) {
-    if (!Coop_TpOther(p))
+void coop_warp_snap(daPly_c *p) {
+    if (!coop_warp_other(p))
         g_camera->snap_to_player();
 }
-void Coop_TpBright(daPly_c *p) {
-    if (!Coop_TpOther(p))
+void coop_warp_bright(daPly_c *p) {
+    if (!coop_warp_other(p))
         G2_SetBlendBrightness(63, p->m_state_work);
 }
-void Coop_TpEnd(daPly_c *p) {
-    if (!Coop_TpOther(p)) {
+void coop_warp_end(daPly_c *p) {
+    if (!coop_warp_other(p)) {
         g_show_touch_screen_arrows = 1;
         sound_play_bank2_2_d(36);
     }
 }
-void Coop_TpArrowsOff(daPly_c *p) {
-    if (!Coop_TpOther(p))
+void coop_warp_arrows_off(daPly_c *p) {
+    if (!coop_warp_other(p))
         g_show_touch_screen_arrows = 0;
 }
 
@@ -310,7 +310,7 @@ void Coop_TpArrowsOff(daPly_c *p) {
    copy here never teleported: it stood on the pad while its owner was
    already at the other end, put there two truths later (a held state). Its
    position at frame F was then not the same everywhere, nor the logic
-   culling's cameras built from it (Coop_ViewFrame): an object near either
+   culling's cameras built from it (coop_view_frame): an object near either
    place ran on one console only (Bob-omb Battlefield, its 4
    pads: COOP 20 at each, part 2, a Bob-omb's position). In a session
    (COOP_FIX_TPSYNC) each slot's request is kept here, posted and cleared
@@ -318,68 +318,68 @@ void Coop_TpArrowsOff(daPly_c *p) {
    console. A write is seen from the next session frame on, whatever order
    the actors run in (the pad posts it, the player reads it: their order in
    the actor list is each console's). Retail's byte is still written for
-   our own player. Hooked at run time (Coop_ActorHooks). */
+   our own player. Hooked at run time (coop_actor_hooks). */
 #include "engine/link/wireless_settings.h"
 #include "nitro/mi/mi_memory_ops.h"
 #if COOP_FIX_TPSYNC
-extern "C" s32 Coop_DoorFrame(void); /* sNs.F in a session, else -1 (coop_native.cpp) */
-extern "C" int Coop_NsHasSlot(int slot);
+extern "C" s32 coop_door_frame(void); /* s_sync.F in a session, else -1 (coop_native.cpp) */
+extern "C" int coop_sync_has_slot(int slot);
 static struct {
     u8 cur, pend;
     s32 pendF;
-} sTpW[COOP_MAX_PLAYERS];
-static s8 sTpOn; /* a session's requests are kept (0: none since its end) */
+} s_warp_w[COOP_MAX_PLAYERS];
+static s8 s_warp_on; /* a session's requests are kept (0: none since its end) */
 /* the slot's request as seen at frame F (-1: not in a session) */
-static int Coop_TpSlot(int player, s32 F) {
+static int coop_warp_slot(int player, s32 F) {
     if (F < 0) {
-        if (sTpOn) {
-            MI_CpuClear8(sTpW, sizeof(sTpW));
-            sTpOn = 0;
+        if (s_warp_on) {
+            MI_CpuClear8(s_warp_w, sizeof(s_warp_w));
+            s_warp_on = 0;
         }
         return -1;
     }
-    sTpOn = 1;
-    if ((u32)player >= COOP_MAX_PLAYERS || !Coop_NsHasSlot(player))
+    s_warp_on = 1;
+    if ((u32)player >= COOP_MAX_PLAYERS || !coop_sync_has_slot(player))
         return -1;
-    if (sTpW[player].pendF < F || sTpW[player].pendF > F + 1) /* (a write before F: seen now) */
-        sTpW[player].cur = sTpW[player].pend;
+    if (s_warp_w[player].pendF < F || s_warp_w[player].pendF > F + 1) /* (a write before F: seen now) */
+        s_warp_w[player].cur = s_warp_w[player].pend;
     return player;
 }
-static void Coop_TpPut(int s, s32 F, u8 v) {
-    sTpW[s].pend = v;
-    sTpW[s].pendF = F;
+static void coop_warp_put(int s, s32 F, u8 v) {
+    s_warp_w[s].pend = v;
+    s_warp_w[s].pendF = F;
 }
-extern "C" u8 Coop_TpIsWarping(int player) { /* is_player_warping */
-    int s = Coop_TpSlot(player, Coop_DoorFrame());
+extern "C" u8 coop_warp_is_warping(int player) { /* is_player_warping */
+    int s = coop_warp_slot(player, coop_door_frame());
     if (s >= 0)
-        return sTpW[s].cur;
+        return s_warp_w[s].cur;
     return (get_link_byte(player, LINK_BYTE_PLAYER) & LINK_PLAYER_WARP_MASK) >> LINK_PLAYER_WARP_SHIFT;
 }
-extern "C" void Coop_TpWarp(int player, int destination) { /* warp_player */
-    s32 F = Coop_DoorFrame();
-    int s = Coop_TpSlot(player, F), v;
+extern "C" void coop_warp_warp(int player, int destination) { /* warp_player */
+    s32 F = coop_door_frame();
+    int s = coop_warp_slot(player, F), v;
     if (s >= 0)
-        Coop_TpPut(s, F, (u8)(destination & 7));
+        coop_warp_put(s, F, (u8)(destination & 7));
     if (player != get_local_player_id())
         return;
     v = get_link_byte(player, LINK_BYTE_PLAYER);
     set_link_byte(LINK_BYTE_PLAYER, (u8)((v & ~LINK_PLAYER_WARP_MASK) | (destination << LINK_PLAYER_WARP_SHIFT)));
 }
-extern "C" void Coop_TpClear(int player) { /* clear_player_warp */
-    s32 F = Coop_DoorFrame();
-    int s = Coop_TpSlot(player, F), v;
+extern "C" void coop_warp_clear(int player) { /* clear_player_warp */
+    s32 F = coop_door_frame();
+    int s = coop_warp_slot(player, F), v;
     if (s >= 0)
-        Coop_TpPut(s, F, 0);
+        coop_warp_put(s, F, 0);
     if (player != get_local_player_id())
         return;
     v = get_link_byte(player, LINK_BYTE_PLAYER);
     set_link_byte(LINK_BYTE_PLAYER, (u8)(v & ~LINK_PLAYER_WARP_MASK));
 }
 /* a session ends or a slot's player leaves: nothing of it is kept */
-extern "C" void Coop_TpDrop(int slot) {
+extern "C" void coop_warp_drop(int slot) {
     if ((u32)slot < COOP_MAX_PLAYERS) {
-        sTpW[slot].cur = sTpW[slot].pend = 0;
-        sTpW[slot].pendF = 0;
+        s_warp_w[slot].cur = s_warp_w[slot].pend = 0;
+        s_warp_w[slot].pendF = 0;
     }
 }
 #endif

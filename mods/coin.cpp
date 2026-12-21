@@ -61,7 +61,7 @@
 #define COIN_SHADOW_ALPHA 15
 #define COIN_TIMER_FOREVER 65535
 #define COIN_TIMER_LONG 61440
-extern "C" fx32 Coop_CoinMag(const VecFx32 *camSpace);
+extern "C" fx32 coop_coin_mag(const VecFx32 *camSpace);
 #include "engine/collision/surface_attributes.h"
 #include "engine/model/model_base.h"
 #include "engine/collision/terrain_query_actor.h"
@@ -788,13 +788,13 @@ int daCoin_c::render()
 /* Plays the launch sound once, un-binds a blue coin from its area when it
  * appears, handles collection and Yoshi's mouth, then runs the handler
  * selected by m_behavior_type and refreshes the collider.
- * sm64ds-coop: the body is Coop_CoinBehavior (mods/extra/coop_actors.cpp):
+ * sm64ds-coop: the body is coop_coin_behavior (mods/extra/coop_actors.cpp):
  * the idle placed coin on a short path, the same results; the rest there as
- * it was here (the off-screen collider from the players, Coop_CoinMag). */
-extern "C" s32 Coop_CoinBehavior(daCoin_c *c);
+ * it was here (the off-screen collider from the players, coop_coin_mag). */
+extern "C" s32 coop_coin_behavior(daCoin_c *c);
 asm int daCoin_c::behavior()
 {
-    b Coop_CoinBehavior
+    b coop_coin_behavior
 }
 
 extern void set_star_marker(int i, dActor_c *actor, int marker_type);

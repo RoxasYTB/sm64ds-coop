@@ -10,11 +10,11 @@
    side, the DS shows ~30) plus a ring around the player count as seen. */
 #define COOP_CAM_D 1000
 /* (a macro: a call per test was 0.2 % of the DS's time; no side effects in its uses) */
-#define Coop_Abs(v) ((s32)(v) < 0 ? -(s32)(v) : (s32)(v))
+#define coop_abs(v) ((s32)(v) < 0 ? -(s32)(v) : (s32)(v))
 /* both players' virtual cameras for this frame, taken at its start (the same
    on every console whatever order the actors then run in) */
-#define sCv COOP_HOT.cv
-static void Coop_ViewFrame(void) {
+#define s_camera_view COOP_HOT.cv
+static void coop_view_frame(void) {
     int i;
     /* Before a session's meeting no console has the others' records: their
        players stand where each console last put them and their yaws are
@@ -22,21 +22,21 @@ static void Coop_ViewFrame(void) {
        console (a Goomba ran 3 frames on three of four, the fourth kept it
        still, a repair 600 frames later). Until COOP_LS_MEET each actor keeps
        the logic view it had, the same everywhere when the session began. */
-    COOP_HOT.pre = sNs.F < COOP_LS_MEET;
+    COOP_HOT.pre = s_sync.F < COOP_LS_MEET;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
-        daPly_c *p = Coop_SesPly(i);
-        sCv[i].on = p != 0;
+        daPly_c *p = coop_session_player(i);
+        s_camera_view[i].on = p != 0;
         if (p == 0)
             continue;
-        sCv[i].px = p->m_pos.x >> 12; /* units */
-        sCv[i].pz = p->m_pos.z >> 12;
-        sCv[i].sn = FX_SinIdx(sNs.camYaw[i] >> 4); /* toward the camera */
-        sCv[i].cs = FX_CosIdx(sNs.camYaw[i] >> 4);
-        sCv[i].cx = sCv[i].px + ((sCv[i].sn * COOP_CAM_D) >> 12);
-        sCv[i].cz = sCv[i].pz + ((sCv[i].cs * COOP_CAM_D) >> 12);
+        s_camera_view[i].px = p->m_pos.x >> 12; /* units */
+        s_camera_view[i].pz = p->m_pos.z >> 12;
+        s_camera_view[i].sn = FX_SinIdx(s_sync.camYaw[i] >> 4); /* toward the camera */
+        s_camera_view[i].cs = FX_CosIdx(s_sync.camYaw[i] >> 4);
+        s_camera_view[i].cx = s_camera_view[i].px + ((s_camera_view[i].sn * COOP_CAM_D) >> 12);
+        s_camera_view[i].cz = s_camera_view[i].pz + ((s_camera_view[i].cs * COOP_CAM_D) >> 12);
 #if COOP_DEBUG
-        if (sLabTrDid >= 0 && sNs.F >= sLabTrF - 2 && sNs.F <= sLabTrF + 18) /* (probe) the logic's cameras */
-            Coop_Log(219, sNs.F * 10 + i, sCv[i].px << 16 | (sCv[i].pz & U16_MAX), (int)sNs.camYaw[i]);
+        if (s_lab_trace_did >= 0 && s_sync.F >= s_lab_trace_f - 2 && s_sync.F <= s_lab_trace_f + 18) /* (probe) the logic's cameras */
+            coop_log(219, s_sync.F * 10 + i, s_camera_view[i].px << 16 | (s_camera_view[i].pz & U16_MAX), (int)s_sync.camYaw[i]);
 #endif
     }
 }
@@ -45,16 +45,16 @@ static void Coop_ViewFrame(void) {
    units * 512), or 0x7fffffff when neither does. The view is a wedge of
    ~51 degrees each side (the DS shows ~38: the yaw is 3 frames old) plus
    the actor's radius; right around a player it counts as seen. `own`:
-   our player's camera's alone (sCv[0]; Coop_FxHide). The answer is only
-   compared with thresholds >= `stop` (Coop_NsCull: the far and clip
+   our player's camera's alone (s_camera_view[0]; coop_fx_hide). The answer is only
+   compared with thresholds >= `stop` (coop_sync_cull: the far and clip
    distances): a camera at <= stop ends the scan (same comparisons). */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 /* (in ARM asm: the C's every step, its constants kept in registers, the
    camera's six words in one ldm, the near box as |v| < 300 (the same test as
    (u32)(v + 299) < 599 for every s32 v), depth < -m as depth + m < 0 (no
    wrap: |depth| <= 2^19, |m| <= 2^22 + 250), and no clamp to 0x3fffff:
-   (-(s32)) >> 12 is < 2^19, the near depth 1000. c: sCv) */
-extern "C" asm s32 Coop_ViewRA(const dActor_c *a, s32 *own, s32 stop, const CoopHot::CoopCv *c) {
+   (-(s32)) >> 12 is < 2^19, the near depth 1000. c: s_camera_view) */
+extern "C" asm s32 coop_view_ra(const dActor_c *a, s32 *own, s32 stop, const CoopHot::CoopCameraView *c) {
     stmdb   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, lr}
     ldr     r4, [r0, #0x5c]
     ldr     r5, [r0, #0x64]
@@ -120,7 +120,7 @@ VR_next:
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
 #pragma section ITCM end
-#define Coop_ViewR(a, own, stop) Coop_ViewRA(a, own, stop, sCv)
+#define coop_view_r(a, own, stop) coop_view_ra(a, own, stop, s_camera_view)
 /* The retail cached-plane clip_sphere (dClipper::clip_sphere with a hint),
    step for step: depth = -v.z out of [m_near_z - r, m_far_z + r] is out; then
    the side planes from the hint's (*h & 3) round to it again, each
@@ -129,7 +129,7 @@ VR_next:
    any order), out when r < that (64-bit signed); a plane out other than
    the hint's own is the new hint. Same arguments as the member call. */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
-extern "C" asm int Coop_ClipC(const dClipper *c, const FxVec3 *v, s32 r, u8 *h) {
+extern "C" asm int coop_clip_c(const dClipper *c, const FxVec3 *v, s32 r, u8 *h) {
     stmdb   sp!, {r4, r5, r6, r7, r8, r9, r11, lr}
     ldr     r8, [r1, #8]
     add     r4, r0, #0x50
@@ -183,7 +183,7 @@ CC_out:
    matrix by rows in four ldm (a cached word read in sequence is cheaper than
    one ldr each). */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
-extern "C" asm void Coop_CamSp(const dActor_c *a, const Mat4x3 *m, FxVec3 *cs) {
+extern "C" asm void coop_camera_spawn(const dActor_c *a, const Mat4x3 *m, FxVec3 *cs) {
     stmdb   sp!, {r0, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
     add     r12, r0, #0x5c
     ldmia   r12, {r3, r4, r6}
@@ -222,24 +222,24 @@ extern "C" asm void Coop_CamSp(const dActor_c *a, const Mat4x3 *m, FxVec3 *cs) {
 }
 #pragma section ITCM end
 #ifndef COOP_O1_VERIFY
-#define COOP_O1_VERIFY 0 /* 1: Coop_ViewRA, Coop_ClipC, Coop_ClosestA and the DTCM copies checked
+#define COOP_O1_VERIFY 0 /* 1: coop_view_ra, coop_clip_c, coop_closest_a and the DTCM copies checked
                             against the C / retail they replace (lab: log 250 k*100000+bad, n) */
 #endif
 #if COOP_O1_VERIFY
-static u32 sO1N[6], sO1Bad[6];
-static void Coop_O1Tick(int k, int bad) {
-    sO1N[k]++;
+static u32 s_o1_n[6], s_o1_bad[6];
+static void coop_o1_tick(int k, int bad) {
+    s_o1_n[k]++;
     if (bad)
-        sO1Bad[k]++;
-    if (sO1N[k] >= 4096) {
-        Coop_Log(250, sNs.F, k * 100000 + (int)sO1Bad[k], (int)sO1N[k]);
-        sO1N[k] = sO1Bad[k] = 0;
+        s_o1_bad[k]++;
+    if (s_o1_n[k] >= 4096) {
+        coop_log(250, s_sync.F, k * 100000 + (int)s_o1_bad[k], (int)s_o1_n[k]);
+        s_o1_n[k] = s_o1_bad[k] = 0;
     }
 }
-static s32 Coop_ViewRC(const dActor_c *a, s32 *own, s32 stop) {
+static s32 coop_view_rc(const dActor_c *a, s32 *own, s32 stop) {
     s32 best = S32_MAX, ax = a->m_pos.x >> 12, az = a->m_pos.z >> 12;
     s32 m = 250 + (a->m_clip_radius >> 9);
-    const CoopHot::CoopCv *c = sCv; /* (one pointer: the per-field induction pointers spilled) */
+    const CoopHot::CoopCameraView *c = s_camera_view; /* (one pointer: the per-field induction pointers spilled) */
     int i;
     for (i = 0; i < COOP_MAX_PLAYERS; i++, c++) {
         s32 vx, vz, depth, side;
@@ -256,7 +256,7 @@ static s32 Coop_ViewRC(const dActor_c *a, s32 *own, s32 stop) {
             vx = ax - c->cx;
             vz = az - c->cz;
             depth = -(vx * sn + vz * cs) >> 12;
-            side = Coop_Abs((vx * cs - vz * sn) >> 12);
+            side = coop_abs((vx * cs - vz * sn) >> 12);
             if (depth < -m || side > depth + (depth >> 2) + m)
                 continue;
             if (depth < 0)
@@ -274,37 +274,37 @@ static s32 Coop_ViewRC(const dActor_c *a, s32 *own, s32 stop) {
     }
     return best;
 }
-static s32 Coop_O1ViewV(const dActor_c *a, s32 *own, s32 stop) {
+static s32 coop_o1_view_v(const dActor_c *a, s32 *own, s32 stop) {
     s32 o1 = 0x5a5a5a5a, o2 = 0x5a5a5a5a;
-    s32 r1 = Coop_ViewRC(a, &o1, stop);
-    s32 r2 = Coop_ViewRA(a, &o2, stop, sCv);
-    Coop_O1Tick(1, r1 != r2 || o1 != o2);
+    s32 r1 = coop_view_rc(a, &o1, stop);
+    s32 r2 = coop_view_ra(a, &o2, stop, s_camera_view);
+    coop_o1_tick(1, r1 != r2 || o1 != o2);
     *own = o2;
     return r2;
 }
-static int Coop_O1ClipV(const dClipper *c, FxVec3 *v, s32 r, u8 *h) {
+static int coop_o1_clip_v(const dClipper *c, FxVec3 *v, s32 r, u8 *h) {
     u8 h1 = *h;
     int r1 = ((dClipper *)c)->clip_sphere(*v, r, &h1);
-    int r2 = Coop_ClipC(c, v, r, h);
-    Coop_O1Tick(0, r1 != r2 || h1 != *h);
+    int r2 = coop_clip_c(c, v, r, h);
+    coop_o1_tick(0, r1 != r2 || h1 != *h);
     return r2;
 }
-static void Coop_O1CamV(const dActor_c *a, const Mat4x3 *m, FxVec3 *cs) {
+static void coop_o1_camera_v(const dActor_c *a, const Mat4x3 *m, FxVec3 *cs) {
     FxVec3 sp, ref;
     sp.x = a->m_pos.x >> 3;
     sp.y = (a->m_pos.y + a->m_clip_offset_y) >> 3;
     sp.z = a->m_pos.z >> 3;
     MTX_MultVec43(&sp, m, &ref);
-    Coop_CamSp(a, m, cs);
-    Coop_O1Tick(3, cs->x != ref.x || cs->y != ref.y || cs->z != ref.z || a->m_cam_space_pos.x != ref.x ||
+    coop_camera_spawn(a, m, cs);
+    coop_o1_tick(3, cs->x != ref.x || cs->y != ref.y || cs->z != ref.z || a->m_cam_space_pos.x != ref.x ||
                        a->m_cam_space_pos.y != ref.y || a->m_cam_space_pos.z != ref.z);
 }
-#define Coop_CamSp(a, m, cs) Coop_O1CamV(a, m, cs)
-#undef Coop_ViewR
-#define Coop_ViewR(a, own, stop) Coop_O1ViewV(a, own, stop)
-#define Coop_ClipC(c, v, r, h) Coop_O1ClipV(c, v, r, h)
+#define coop_camera_spawn(a, m, cs) coop_o1_camera_v(a, m, cs)
+#undef coop_view_r
+#define coop_view_r(a, own, stop) coop_o1_view_v(a, own, stop)
+#define coop_clip_c(c, v, r, h) coop_o1_clip_v(c, v, r, h)
 #endif
-static void Coop_WhompPlayers(dActor_c *a);
+static void coop_whomp_players(dActor_c *a);
 /* The Chain Chomp's release (daWanwan_c state 3): retail locks
    closest_player() at the start (no-control kind 4) and frees closest_player()
    at step 8 (end_watch_event(4)). With two players these differ once the chomp
@@ -316,15 +316,15 @@ extern daPly_c::MachineState st_no_control; /* st_no_control */
 extern daPly_c *g_closest_player_cache;             /* closest_player's answer, this actor */
 #include "game/actors/enemy/chain_chomp.h"
 #include "game/actors/item/extra_life_mushroom.h"
-static void Coop_ChompPin(dActor_c *a) {
+static void coop_chomp_pin(dActor_c *a) {
     daWanwan_c *w = (daWanwan_c *)a;
-    int i, n = Coop_NativeRunning() ? (sFour ? COOP_MAX_PLAYERS : 2) : 1; /* after a session: ours only */
+    int i, n = coop_native_running() ? (s_four ? COOP_MAX_PLAYERS : 2) : 1; /* after a session: ours only */
     if (w->m_state != 3)
         return;
     for (i = 0; i < n; i++) {
         daPly_c *p = g_players[i];
         if (p != 0 && (u32)p->m_state == (u32)&st_no_control && p->m_no_ctrl_kind == 4 &&
-            (i == 0 || !sFour || Coop_NsMemOf(i) != 0)) {
+            (i == 0 || !s_four || coop_sync_member_of(i) != 0)) {
             g_closest_player_cache = p;
             return;
         }
@@ -333,6 +333,6 @@ static void Coop_ChompPin(dActor_c *a) {
     if (w->m_release_step == 8 && w->m_action_timer == 0) {
         w->m_release_step = 9;
         w->m_action_timer = 60;
-        Coop_Log(74, sNs.F, a->unique_id & U16_MAX, 0);
+        coop_log(74, s_sync.F, a->unique_id & U16_MAX, 0);
     }
 }

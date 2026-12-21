@@ -17,7 +17,7 @@
    unlocked stay away as in retail (the request's "unlocked" bit, 0x10, is
    the save's: the unlocks travel with the shared save words). A change of
    who is there looks at every list again. Who may take a cap is decided
-   per player when it touches it (Coop_CapGate). */
+   per player when it touches it (coop_cap_gate). */
 #include "menu/hud/cap_icon_manager.h"
 #include "game/actors/item/cap.h"
 void cap_icon_mgr_set_map_icon_shown(dCapIcon_c *icon, int shown);
@@ -27,12 +27,12 @@ extern "C" void cap_icon_mgr_dispatch_vs(void);
 extern unsigned char g_show_touch_screen_arrows;
 /* the character the dispatchers see: the one every player of the level is
    (wearing its own cap), else 3 (neutral) */
-static u8 sCapAs = 255;
-static u8 Coop_CapAs(void) {
+static u8 s_cap_as = 255;
+static u8 coop_cap_as(void) {
     int i, c = -1;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = g_players[i];
-        if (p == 0 || (i != 0 && !(Coop_NativeRunning() && Coop_NsHasSlot(i))))
+        if (p == 0 || (i != 0 && !(coop_native_running() && coop_sync_has_slot(i))))
             continue;
         if (p->m_character > 2 || p->has_no_cap() || (int)(p->create_param & PLAYER_PARAM_CHAR_MASK) != p->m_character)
             return 3;
@@ -42,17 +42,17 @@ static u8 Coop_CapAs(void) {
     }
     return c < 0 ? 3 : (u8)c;
 }
-static u16 Coop_CapCollecting(void) {
+static u16 coop_cap_collecting(void) {
     int i;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = g_players[i];
-        if (p != 0 && (i == 0 || Coop_NativeRunning()) && p->is_collecting_cap())
+        if (p != 0 && (i == 0 || coop_native_running()) && p->is_collecting_cap())
             return 1; /* m_cap_flags 1: is_collecting_cap */
     }
     return 0;
 }
 /* cap_icon_mgr_update (dScStage_c::render, every frame) */
-extern "C" void Coop_CapTick(void) {
+extern "C" void coop_cap_tick(void) {
     daPly_c *player = g_players[0];
     int i;
     if (g_cap_icon_flash_timer != 0) { /* the map icon's blink after a commit: as retail */
@@ -79,7 +79,7 @@ extern "C" void Coop_CapTick(void) {
         cap_icon_mgr_dispatch_vs();
         return;
     }
-    if (!Coop_IsActive() && player->has_no_cap() && !player->is_collecting_cap()) {
+    if (!coop_is_active() && player->has_no_cap() && !player->is_collecting_cap()) {
         cap_icon_mgr_dispatch_no_cap();
         g_cap_icon_dispatch_locked = 1;
         return;
@@ -88,19 +88,19 @@ extern "C" void Coop_CapTick(void) {
         if (g_cap_icon_dispatch_flags[i] & 2)
             g_cap_icon_dispatch_flags[i] &= ~3;
     }
-    if (Coop_IsActive() && player != 0) {
+    if (coop_is_active() && player != 0) {
         u32 pa = player->create_param;
         u8 ch = player->m_character;
         u16 cf = player->m_cap_flags;
-        u16 any = Coop_CapCollecting();
-        u8 as = Coop_CapAs();
-        if (as != sCapAs) { /* other players: every list looked at again (one set aside would stay so) */
-            if (sCapAs != 255)
+        u16 any = coop_cap_collecting();
+        u8 as = coop_cap_as();
+        if (as != s_cap_as) { /* other players: every list looked at again (one set aside would stay so) */
+            if (s_cap_as != 255)
                 for (i = 0; i < 3; i++) {
                     g_cap_icon_request_flags[i] &= ~3;
                     g_cap_icon_dispatch_flags[i] &= ~3;
                 }
-            sCapAs = as;
+            s_cap_as = as;
         }
         player->m_character = as; /* only read by the dispatchers, put back below */
         player->create_param = as;
@@ -117,11 +117,11 @@ extern "C" void Coop_CapTick(void) {
 /* Who may not take a cap: a player with no cap, every one but its own (as
    retail shows it); a player's lost cap is for that player only. A player
    may take its own character's cap (it is there for another one). */
-static int Coop_CapRefused(daPly_c *p, int c) {
+static int coop_cap_refused(daPly_c *p, int c) {
     int i;
-    for (i = 0; i < COOP_MAX_PLAYERS && Coop_NativeRunning(); i++) {
+    for (i = 0; i < COOP_MAX_PLAYERS && coop_native_running(); i++) {
         daPly_c *q = g_players[i];
-        if (q != 0 && q != p && q->m_character == c && q->has_no_cap() && (!sFour || Coop_NsHasSlot(i)))
+        if (q != 0 && q != p && q->m_character == c && q->has_no_cap() && (!s_four || coop_sync_has_slot(i)))
             return 1;
     }
     if (p->has_no_cap())
@@ -132,26 +132,26 @@ static int Coop_CapRefused(daPly_c *p, int c) {
        the cap grab never ended (BBH, THI). */
     return (int)(p->create_param & PLAYER_PARAM_CHAR_MASK) == c;
 }
-/* Before a cap's update (Coop_NsCull): check_touch takes the touch dCc_c::process
+/* Before a cap's update (coop_sync_cull): check_touch takes the touch dCc_c::process
    left in its collider (the toucher's unique_id), so a touch by a player that
    may not take it is dropped there. A level cap once taken is gone from the
    death table row too (retail only mark_for_destruction's it), so the other
-   console's copy goes as well when they meet (Coop_GoneApply). */
-static void Coop_CapGate(dActor_c *a) {
+   console's copy goes as well when they meet (coop_gone_apply). */
+static void coop_cap_gate(dActor_c *a) {
     daObjMarioCap_c *cap = (daObjMarioCap_c *)a;
     u32 who = cap->md_cc_ac_c.other_owner;
     int i;
-    if (!Coop_IsActive() || g_game_mode == 1)
+    if (!coop_is_active() || g_game_mode == 1)
         return;
     if (cap->m_taken && cap->m_type != daObjMarioCap_c::TYPE_RESPAWNING &&
         a->m_death_table_id >= 0 && a->m_death_table_id < 512)
-        Coop_GoneRow()[a->m_death_table_id >> 5] |= 1u << (a->m_death_table_id & 31);
+        coop_gone_row()[a->m_death_table_id >> 5] |= 1u << (a->m_death_table_id & 31);
     if (who == 0 || (unsigned)(cap->m_type - 6) <= 3) /* vanish / metal: for anyone */
         return;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = g_players[i];
         if (p != 0 && p->unique_id == who) {
-            if (Coop_CapRefused(p, cap->m_model_index))
+            if (coop_cap_refused(p, cap->m_model_index))
                 cap->md_cc_ac_c.other_owner = 0;
             return;
         }
@@ -165,14 +165,14 @@ static void Coop_CapGate(dActor_c *a) {
    (made where Luigi was nearest, or by the world transfer), and Mario's
    balloon there (its music, which the castle does not load) froze the game
    on every console (issue #24). A touch by any other character is dropped,
-   as Coop_CapGate's (check_pickup reads the toucher from the collider). */
+   as coop_cap_gate's (check_pickup reads the toucher from the collider). */
 #include "game/actors/item/power_flower.h"
 #define COOP_FLOWER_LUIGI U16_MAX /* (power_flower.cpp FLOWER_PARAM_PERSISTENT) */
-static void Coop_FlowerGate(dActor_c *a) {
+static void coop_flower_gate(dActor_c *a) {
     daObjPowerUpItem_c *f = (daObjPowerUpItem_c *)a;
     u32 who = f->md_cc_ac_c.other_owner;
     int i;
-    if (!Coop_IsActive() || g_game_mode == 1 || who == 0 || a->create_param != COOP_FLOWER_LUIGI)
+    if (!coop_is_active() || g_game_mode == 1 || who == 0 || a->create_param != COOP_FLOWER_LUIGI)
         return;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = g_players[i];
@@ -186,19 +186,19 @@ static void Coop_FlowerGate(dActor_c *a) {
 #endif
 
 /* The cap manager's per-frame tick (ov001, called from the stage's Render)
-   goes to Coop_CapTick: its first two words become ldr pc,[pc,#-4] and its
+   goes to coop_cap_tick: its first two words become ldr pc,[pc,#-4] and its
    address, in the stage only (ov000 shares that RAM elsewhere), again after
    each load of ov001. (A mods/ copy of CapIconMgr.cpp broke the boot.) */
 void cap_icon_mgr_update(void);
 /* A Goomba or Boo wearing a cap (dCapEnemy_c) is not made when its cap is the
    nearest player's character (destroy_if_cap_not_needed): in co-op every cap is
-   there, as the caps on the ground (Coop_CapTick); who may take it is
-   decided at the pickup (Coop_CapGate). The arm9 function is sent here once. */
+   there, as the caps on the ground (coop_cap_tick); who may take it is
+   decided at the pickup (coop_cap_gate). The arm9 function is sent here once. */
 #include "game/actor/capturable_enemy.h"
 extern "C" char _ZN11dCapEnemy_c25destroy_if_cap_not_neededEv[];
-extern "C" int Coop_CapNeeded(dCapEnemy_c *e) {
+extern "C" int coop_cap_needed(dCapEnemy_c *e) {
     daPly_c *p;
-    if (e->m_cap_id >= 6 || g_game_mode == 1 || Coop_IsActive())
+    if (e->m_cap_id >= 6 || g_game_mode == 1 || coop_is_active())
         return 1;
     p = (daPly_c *)e->closest_player();
     if (p != 0 && e->m_cap_id != p->m_character)
@@ -206,12 +206,12 @@ extern "C" int Coop_CapNeeded(dCapEnemy_c *e) {
     e->unlink_cap_icon();
     return 0;
 }
-static void Coop_CapEnemyHook(void) {
+static void coop_cap_enemy_hook(void) {
     volatile u32 *f = (volatile u32 *)(void *)_ZN11dCapEnemy_c25destroy_if_cap_not_neededEv;
     if (f[0] == 0xe51ff004u)
         return;
     f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
-    f[1] = (u32)(void *)&Coop_CapNeeded;
+    f[1] = (u32)(void *)&coop_cap_needed;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
@@ -224,9 +224,9 @@ static void Coop_CapEnemyHook(void) {
    on every console (the player's state, the lockstep's). */
 extern daPly_c::MachineState st_no_control, st_talk, st_level_enter, st_teleport, st_cannon;
 extern daPly_c::MachineState st_dead_hit, st_dead_pit, st_respawn;
-extern "C" int Coop_EatRefused(daPly_c *o) {
+extern "C" int coop_eat_refused(daPly_c *o) {
     u32 st = (u32)o->m_state;
-    if (!Coop_IsActive())
+    if (!coop_is_active())
         return 0;
     return st == (u32)&st_no_control || st == (u32)&st_talk || st == (u32)&st_level_enter ||
            st == (u32)&st_teleport || st == (u32)&st_cannon || st == (u32)&st_dead_hit || st == (u32)&st_dead_pit ||
@@ -238,13 +238,13 @@ extern "C" int Coop_EatRefused(daPly_c *o) {
    first, then a jump back past them: the retail body, callable. */
 #if COOP_OPT_HOOK_B
 #if COOP_LOG
-extern "C" u32 gCoopPerfAB; /* (lab, cmd 5: bit 0x400000, this one off: ldr pc again) */
-#define COOP_HOOK_B_ON (!(gCoopPerfAB & 0x400000))
+extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x400000, this one off: ldr pc again) */
+#define COOP_HOOK_B_ON (!(g_coop_perf_ab & 0x400000))
 #else
 #define COOP_HOOK_B_ON 1
 #endif
 #endif
-static void Coop_Hook(void *fn, void *to, u32 *tramp) {
+static void coop_hook(void *fn, void *to, u32 *tramp) {
     volatile u32 *f = (volatile u32 *)fn;
 #if COOP_OPT_HOOK_B
     /* (no body kept: one `b to` over the first word, to within 32 MB; a

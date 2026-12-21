@@ -267,7 +267,7 @@ s32 dScDSMT_c::behavior() {
         s_pending_music_id = -1;
     }
 
-    if (Coop_TakeAutoStart(&fader))
+    if (coop_take_auto_start(&fader))
         return 1;
 
     {
@@ -275,8 +275,8 @@ s32 dScDSMT_c::behavior() {
         result = menu_update(tp->x, tp->y, tp->touch, tp->validity,
                                      link_get_player_keys(get_local_player_id()));
         /* sm64ds-coop: VS (choice 6) opens the save selector in Co-Op host
-           mode; a test ROM also picks Host + file 1 or Join (Coop_MenuHook) */
-        result = Coop_MenuHook(result);
+           mode; a test ROM also picks Host + file 1 or Join (coop_menu_hook) */
+        result = coop_menu_hook(result);
     }
 
     if ((unsigned int)(result - 3) <= 2) {
@@ -288,21 +288,21 @@ s32 dScDSMT_c::behavior() {
         }
         /* Result 3..5 repeats every frame of the fade: only act on the first. */
         copy_file_save_data(save_slot, g_dsmt_save_files + save_slot, -1, &g_save_block.file);
-        if (Coop_IsSaveSelectGreen()) {
-            Coop_SetSaveSelectGreen(0);
-            Coop_StartHost();
-            Coop_EnterLobby(); /* the VS lobby (dScEntry_c) */
-        } else if (!Coop_IsActive()) {
+        if (coop_is_save_select_green()) {
+            coop_set_save_select_green(0);
+            coop_start_host();
+            coop_enter_lobby(); /* the VS lobby (dScEntry_c) */
+        } else if (!coop_is_active()) {
             start_file(1, 0);
         }
     } else if (result == 7) {
         /* sm64ds-coop: Rec Room button -> join, through the VS lobby */
-        Coop_StartJoin();
+        coop_start_join();
         copy_file_save_data(0, g_dsmt_save_files + 0, -1, &g_save_block.file);
-        Coop_EnterLobby();
+        coop_enter_lobby();
     } else if (result == 2) {
-        Coop_SetSaveSelectGreen(0);
-        Coop_Stop();
+        coop_set_save_select_green(0);
+        coop_stop();
         dScene_c::start_scene_fade(1, 0, FADE_COLOR_WHITE);
     }
 

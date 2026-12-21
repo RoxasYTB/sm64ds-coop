@@ -43,10 +43,10 @@ typedef struct CoopRuntime {
     CoopPlayerState peers[COOP_MAX_PLAYERS];
     CoopParentBroadcast broadcast;
     u8 dbgTick;
-    u8 rxAge; /* Coop_Tick calls since the last peer packet (saturates) */
+    u8 rxAge; /* coop_tick calls since the last peer packet (saturates) */
     u8 started;     /* host: TOUCH TO START pressed in the lobby */
     u8 hostStarted; /* guest: the host's started bit (bit 7 of its broadcast mask) */
-    u8 inLobby;     /* Coop_EnterLobby already ran (the menu repeats its result) */
+    u8 inLobby;     /* coop_enter_lobby already ran (the menu repeats its result) */
     u8 autoStart;   /* 1: the title menu starts the adventure at once */
     u8 goDelay;     /* frames since the lobby was told to start */
     u8 askState;    /* 1: COMMENCER touched with friends, 2: prompt open */
@@ -72,8 +72,8 @@ typedef struct CoopRuntime {
 #ifdef __cplusplus
 extern "C" {
 #endif
-void Coop_CharDoors(CoopRuntime *rt);  /* the castle's character doors, from the other's character */
-void Coop_CharDoorsX(CoopRuntime *rt); /* the same, outside courses only (coop_native.cpp) */
+void coop_char_doors(CoopRuntime *rt);  /* the castle's character doors, from the other's character */
+void coop_char_doors_x(CoopRuntime *rt); /* the same, outside courses only (coop_native.cpp) */
 #ifdef __cplusplus
 }
 #endif

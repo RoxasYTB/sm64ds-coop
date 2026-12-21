@@ -6,82 +6,82 @@
    the newcomer's numbers let a role 4 put its own actors' numbers in them.
    A chunk counts as held once every member holds it. ---- */
 /* a console's part (coop_four.cpp, the wireless interrupt) */
-extern "C" void Coop_WxIn4(int aid, const u8 *w, int len) {
-    CoopWx *d;
-    if (len < COOP_WX_HDR || len > (int)sizeof(CoopWx))
+extern "C" void coop_transfer_in_4(int aid, const u8 *w, int len) {
+    CoopTransfer *d;
+    if (len < COOP_WX_HDR || len > (int)sizeof(CoopTransfer))
         return;
-    if ((u8)(sWxQw - sWxQr) >= COOP_WX_Q)
-        sWxQr++; /* full: the oldest goes */
-    d = &sWxQ[sWxQw & (COOP_WX_Q - 1)];
-    Coop_Cpy(w, d, (u32)len);
-    sWxQA[sWxQw & (COOP_WX_Q - 1)] = (u8)aid;
-    sWxQw++;
+    if ((u8)(s_transfer_qw - s_transfer_qr) >= COOP_WX_Q)
+        s_transfer_qr++; /* full: the oldest goes */
+    d = &s_transfer_q[s_transfer_qw & (COOP_WX_Q - 1)];
+    coop_copy(w, d, (u32)len);
+    s_transfer_qa[s_transfer_qw & (COOP_WX_Q - 1)] = (u8)aid;
+    s_transfer_qw++;
 }
-static int Coop_WxHeldBy(int a, u16 k) {
-    u16 d = (u16)(k - sWx.rAck[a]);
-    return d >= 32768 || (d != 0 && d <= 16 && ((sWx.rSack[a] >> (d - 1)) & 1));
+static int coop_transfer_held_by(int a, u16 k) {
+    u16 d = (u16)(k - s_transfer.rAck[a]);
+    return d >= 32768 || (d != 0 && d <= 16 && ((s_transfer.rSack[a] >> (d - 1)) & 1));
 }
 /* our stream's acks: what every member holds */
-static void Coop_WxAckAll(void) {
+static void coop_transfer_ack_all(void) {
     u16 m = 65535, ack, sack = 0;
     int a, i;
-    if (sWx.rcv == 0)
+    if (s_transfer.rcv == 0)
         return;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
         u16 d;
-        if (!((sWx.rcv >> a) & 1))
+        if (!((s_transfer.rcv >> a) & 1))
             continue;
-        if (!((sWx.rHas >> a) & 1))
+        if (!((s_transfer.rHas >> a) & 1))
             return; /* (none of its yet) */
-        d = (u16)(sWx.rAck[a] - sWx.txAck);
+        d = (u16)(s_transfer.rAck[a] - s_transfer.txAck);
         if (d >= 32768)
             d = 0;
         if (d < m)
             m = d;
     }
-    ack = (u16)(sWx.txAck + m);
+    ack = (u16)(s_transfer.txAck + m);
     for (i = 0; i < 16; i++) {
         u16 k = (u16)(ack + 1 + i);
         int all = 1;
         for (a = 0; a < COOP_MAX_PLAYERS && all; a++)
-            if ((sWx.rcv >> a) & 1)
-                all = Coop_WxHeldBy(a, k);
+            if ((s_transfer.rcv >> a) & 1)
+                all = coop_transfer_held_by(a, k);
         if (all)
             sack |= (u16)(1u << i);
     }
-    if (ack != sWx.txAck || sack != sWx.txSack)
-        sWx.idle = 0;
-    sWx.txAck = ack;
-    sWx.txSack = sack;
+    if (ack != s_transfer.txAck || sack != s_transfer.txSack)
+        s_transfer.idle = 0;
+    s_transfer.txAck = ack;
+    s_transfer.txSack = sack;
 }
-/* a member left (Coop_NsDrop): it takes no stream more; the source's or the
-   newcomer's, the transfer cannot end (each alone, Coop_NsStep) */
-static void Coop_WxDropAid(int aid) {
-    if (!sFour || !sWx.on || sWx.done)
+/* a member left (coop_sync_drop): it takes no stream more; the source's or the
+   newcomer's, the transfer cannot end (each alone, coop_sync_step) */
+static void coop_transfer_drop_aid(int aid) {
+    if (!s_four || !s_transfer.on || s_transfer.done)
         return;
-    sWx.rcv &= (u8)~(1u << aid);
-    if (aid == sWx.sAid || aid == sWx.nAid)
-        Coop_WxEnd(1);
+    s_transfer.rcv &= (u8)~(1u << aid);
+    if (aid == s_transfer.s_aid || aid == s_transfer.nAid)
+        coop_transfer_end(1);
     else
-        Coop_WxAckAll();
+        coop_transfer_ack_all();
 }
-/* the source's apply counts, from its record (Coop_NsMergeMem) */
-static void Coop_WxCmd4(int aid, const CoopLs4X *x) {
+/* the source's apply counts, from its record (coop_sync_merge_member) */
+static void coop_transfer_command_4(int aid, const CoopLinkStep4X *x) {
     s32 L;
     int i;
-    if (!sWx.on || sWx.done || aid != sWx.sAid || (sWx.role != 2 && sWx.role != 4))
+    if (!s_transfer.on || s_transfer.done || aid != s_transfer.s_aid || (s_transfer.role != 2 && s_transfer.role != 4))
         return;
-    L = Coop_Uf(x->cmdLast);
+    L = coop_frame_from_16(x->cmdLast);
     for (i = 0; i < COOP_LS4_NCMD; i++) {
         s32 f = L - (COOP_LS4_NCMD - 1) + i;
-        if (f == sWx.pcmdLast + 1) {
-            sWx.pcmd[f & 31] = x->cmd[i];
-            sWx.pcmdLast = f;
+        if (f == s_transfer.pcmdLast + 1) {
+            s_transfer.pcmd[f & 31] = x->cmd[i];
+            s_transfer.pcmdLast = f;
         }
     }
 }
 /* role 4: the newcomer's numbers for our objects (its fingerprint records) */
-static void Coop_WxMapMan(const u8 *d, int len) {
+static void coop_transfer_map_man(const u8 *d, int len) {
     while (len >= COOP_WX_MAN_HEAD) {
         s16 id = (s16)(d[0] | d[1] << 8);
         u16 kind = (u16)(d[2] | d[3] << 8);
@@ -89,25 +89,25 @@ static void Coop_WxMapMan(const u8 *d, int len) {
         int n = d[4], i;
         if (COOP_WX_MANREC(n) > len)
             break;
-        i = Coop_WxFindI(id, kind);
-        if (i >= 0 && sWx.nMap < sWxCapM) {
-            sWxM->mapS[sWx.nMap] = sWxM->idxU[i];
-            sWxM->mapD[sWx.nMap++] = u;
+        i = coop_transfer_find_i(id, kind);
+        if (i >= 0 && s_transfer.nMap < s_transfer_cap_m) {
+            s_transfer_m->mapS[s_transfer.nMap] = s_transfer_m->idxU[i];
+            s_transfer_m->mapD[s_transfer.nMap++] = u;
         }
         d += COOP_WX_MANREC(n);
         len -= COOP_WX_MANREC(n);
     }
 }
 /* role 4: a newcomer's number (in the source's chunks) as ours (else the value itself) */
-static u32 Coop_WxUnmap(u32 v) {
-    int lo = 0, hi = sWx.nMap - 1;
-    if (hi < 0 || v < sWxM->mapD[0] || v > sWxM->mapD[hi])
+static u32 coop_transfer_unmap(u32 v) {
+    int lo = 0, hi = s_transfer.nMap - 1;
+    if (hi < 0 || v < s_transfer_m->mapD[0] || v > s_transfer_m->mapD[hi])
         return v; /* (sorted: outside its band, none) */
     while (lo <= hi) {
         int m = (lo + hi) >> 1;
-        u32 x = sWxM->mapD[m];
+        u32 x = s_transfer_m->mapD[m];
         if (x == v)
-            return sWxM->mapS[m];
+            return s_transfer_m->mapS[m];
         if (x < v)
             lo = m + 1;
         else
@@ -115,160 +115,160 @@ static u32 Coop_WxUnmap(u32 v) {
     }
     return v;
 }
-static void Coop_WxMapSort(void) { /* by the newcomer's number */
+static void coop_transfer_map_sort(void) { /* by the newcomer's number */
     int i, j;
-    for (i = 1; i < sWx.nMap; i++) {
-        u32 s0 = sWxM->mapS[i], d0 = sWxM->mapD[i];
-        for (j = i; j > 0 && sWxM->mapD[j - 1] > d0; j--) {
-            sWxM->mapS[j] = sWxM->mapS[j - 1];
-            sWxM->mapD[j] = sWxM->mapD[j - 1];
+    for (i = 1; i < s_transfer.nMap; i++) {
+        u32 s0 = s_transfer_m->mapS[i], d0 = s_transfer_m->mapD[i];
+        for (j = i; j > 0 && s_transfer_m->mapD[j - 1] > d0; j--) {
+            s_transfer_m->mapS[j] = s_transfer_m->mapS[j - 1];
+            s_transfer_m->mapD[j] = s_transfer_m->mapD[j - 1];
         }
-        sWxM->mapS[j] = s0;
-        sWxM->mapD[j] = d0;
+        s_transfer_m->mapS[j] = s0;
+        s_transfer_m->mapD[j] = d0;
     }
 }
 /* a chunk of a stream we take, in any order (rx: the source's / the newcomer's for the source) */
-static void Coop_WxRxChunk(const CoopWx *p) {
-    u16 d = (u16)(p->seq - sWx.rxNext), keep = sWx.role == 1 ? sWx.manDone : sWx.nApp;
-    if (p->len <= sWxRoom && d < COOP_WX_WIN && (u16)(p->seq - keep) < COOP_WX_RR && !((sWx.rxHeld >> d) & 1)) {
+static void coop_transfer_recv_chunk(const CoopTransfer *p) {
+    u16 d = (u16)(p->seq - s_transfer.rxNext), keep = s_transfer.role == 1 ? s_transfer.manDone : s_transfer.nApp;
+    if (p->len <= s_transfer_room && d < COOP_WX_WIN && (u16)(p->seq - keep) < COOP_WX_RR && !((s_transfer.rxHeld >> d) & 1)) {
         int r = p->seq % COOP_WX_RR;
-        Coop_Cpy(p->data, COOP_WX_RX(r), p->len);
-        sWxM->rxl[r] = p->len;
-        sWx.rxHeld |= 1u << d;
-        sWx.recvs++;
-        sWx.idle = 0;
-        while (sWx.rxHeld & 1) {
-            sWx.rxHeld >>= 1;
-            sWx.rxNext++;
+        coop_copy(p->data, COOP_WX_RX(r), p->len);
+        s_transfer_m->rxl[r] = p->len;
+        s_transfer.rxHeld |= 1u << d;
+        s_transfer.recvs++;
+        s_transfer.idle = 0;
+        while (s_transfer.rxHeld & 1) {
+            s_transfer.rxHeld >>= 1;
+            s_transfer.rxNext++;
         }
     }
 }
-static void Coop_WxMerge4(const CoopWx *p, int aid) {
+static void coop_transfer_merge_4(const CoopTransfer *p, int aid) {
     int prole = p->role;
-    if (p->magic != 'W' || p->epoch != sNs.epoch || (p->flags >> 3) != (sNsGen & 31) || aid >= COOP_MAX_PLAYERS ||
-        ((p->flags >> 1) & 3) != (sWxRep & 3) || !((sWx.rcv >> aid) & 1) || !sWx.on || sWx.done || sWxM == 0)
+    if (p->magic != 'W' || p->epoch != s_sync.epoch || (p->flags >> 3) != (s_sync_generate & 31) || aid >= COOP_MAX_PLAYERS ||
+        ((p->flags >> 1) & 3) != (s_transfer_repair & 3) || !((s_transfer.rcv >> aid) & 1) || !s_transfer.on || s_transfer.done || s_transfer_m == 0)
         return;
-    if ((aid == sWx.sAid) != (prole == 1) || (aid == sWx.nAid) != (prole == 2))
+    if ((aid == s_transfer.s_aid) != (prole == 1) || (aid == s_transfer.nAid) != (prole == 2))
         return; /* (it does not see the roles our way) */
     /* its acks of our stream */
-    if (sWx.role == 1 || sWx.role == 2) {
+    if (s_transfer.role == 1 || s_transfer.role == 2) {
         u16 ack = p->ack, sack = p->sack, d;
-        int mine = prole == 4 || prole == 3 - sWx.role;
-        if (prole == 4 && sWx.role == 2) { /* (a role 4's acks of the newcomer's stream) */
+        int mine = prole == 4 || prole == 3 - s_transfer.role;
+        if (prole == 4 && s_transfer.role == 2) { /* (a role 4's acks of the newcomer's stream) */
             ack = p->total;
             sack = (u16)p->cmdLast;
         }
-        d = (u16)(ack - sWx.rAck[aid]);
-        if (mine && (!((sWx.rHas >> aid) & 1) || (d < 32768 && (u16)(ack - sWx.txAck) <= (u16)(sWx.genN - sWx.txAck)))) {
-            sWx.rAck[aid] = ack;
-            sWx.rSack[aid] = sack;
-            sWx.rHas |= (u8)(1u << aid);
-            Coop_WxAckAll();
+        d = (u16)(ack - s_transfer.rAck[aid]);
+        if (mine && (!((s_transfer.rHas >> aid) & 1) || (d < 32768 && (u16)(ack - s_transfer.txAck) <= (u16)(s_transfer.genN - s_transfer.txAck)))) {
+            s_transfer.rAck[aid] = ack;
+            s_transfer.rSack[aid] = sack;
+            s_transfer.rHas |= (u8)(1u << aid);
+            coop_transfer_ack_all();
         }
     }
-    if (prole == 1 && (sWx.role == 2 || sWx.role == 4)) { /* the source's stream */
-        if (sWx.role == 4 && !sWx.mapDone)
+    if (prole == 1 && (s_transfer.role == 2 || s_transfer.role == 4)) { /* the source's stream */
+        if (s_transfer.role == 4 && !s_transfer.mapDone)
             return; /* (its chunks once our map is whole: unacknowledged till then) */
         if (p->flags & 1) {
-            sWx.rxFin = 1;
-            sWx.rxTotal = p->total;
+            s_transfer.rxFin = 1;
+            s_transfer.rxTotal = p->total;
         }
         if (p->seq != 65535 && p->len <= COOP_WX4_DATA)
-            Coop_WxRxChunk(p);
-    } else if (prole == 2 && sWx.role == 1) { /* the newcomer's fingerprints */
+            coop_transfer_recv_chunk(p);
+    } else if (prole == 2 && s_transfer.role == 1) { /* the newcomer's fingerprints */
         if (p->flags & 1) {
-            sWx.rxFin = 1;
-            sWx.rxTotal = p->total;
+            s_transfer.rxFin = 1;
+            s_transfer.rxTotal = p->total;
         }
         if (p->seq != 65535 && p->len <= COOP_WX4_DATA)
-            Coop_WxRxChunk(p);
-        Coop_WxManStep();
-    } else if (prole == 2 && sWx.role == 4 && sWx.tab != 0) { /* ...its numbers, for us */
+            coop_transfer_recv_chunk(p);
+        coop_transfer_man_step();
+    } else if (prole == 2 && s_transfer.role == 4 && s_transfer.tab != 0) { /* ...its numbers, for us */
         if (p->flags & 1) {
-            sWx.mFin = 1;
-            sWx.mTotal = p->total;
+            s_transfer.mFin = 1;
+            s_transfer.mTotal = p->total;
         }
         if (p->seq != 65535 && p->len <= COOP_WX4_DATA) {
-            u16 d = (u16)(p->seq - sWx.m_next);
-            if (d < 32 && !((sWx.m_held >> d) & 1)) {
-                Coop_WxMapMan(p->data, p->len);
-                sWx.m_held |= 1u << d;
-                sWx.idle = 0;
-                while (sWx.m_held & 1) {
-                    sWx.m_held >>= 1;
-                    sWx.m_next++;
+            u16 d = (u16)(p->seq - s_transfer.m_next);
+            if (d < 32 && !((s_transfer.m_held >> d) & 1)) {
+                coop_transfer_map_man(p->data, p->len);
+                s_transfer.m_held |= 1u << d;
+                s_transfer.idle = 0;
+                while (s_transfer.m_held & 1) {
+                    s_transfer.m_held >>= 1;
+                    s_transfer.m_next++;
                 }
             }
         }
-        if (sWx.mFin && sWx.m_next == sWx.mTotal && !sWx.mapDone) {
-            Coop_WxMapSort();
-            sWx.mapDone = 1;
-            Coop_Log(94, sWx.m_next, sWx.nIdx, sWx.nMap);
+        if (s_transfer.mFin && s_transfer.m_next == s_transfer.mTotal && !s_transfer.mapDone) {
+            coop_transfer_map_sort();
+            s_transfer.mapDone = 1;
+            coop_log(94, s_transfer.m_next, s_transfer.nIdx, s_transfer.nMap);
         }
     }
 }
-static void Coop_WxMerge1(void) {
-    CoopWx *p = &sWxIn;
-    if (p->magic != 'W' || p->epoch != sNs.epoch || ((p->flags >> 1) & 3) != (sWxRep & 3))
+static void coop_transfer_merge_1(void) {
+    CoopTransfer *p = &s_transfer_in;
+    if (p->magic != 'W' || p->epoch != s_sync.epoch || ((p->flags >> 1) & 3) != (s_transfer_repair & 3))
         return; /* (another transfer's: the one before a repair) */
-    if (sWx.role == 0) { /* who has the world: the one there longer (the host on a tie) */
-        u16 a = sWx.age, b = p->age;
-        sWx.peerAge = b;
+    if (s_transfer.role == 0) { /* who has the world: the one there longer (the host on a tie) */
+        u16 a = s_transfer.age, b = p->age;
+        s_transfer.peerAge = b;
         if (a < 150 && b < 150 && a <= b + COOP_WX_SAME && b <= a + COOP_WX_SAME)
-            sWx.role = 3; /* both just came, together: the same fresh level */
-        else if (a > b + 30 || (a + 30 >= b && b + 30 >= a && Coop_IsHost()))
-            sWx.role = 1;
+            s_transfer.role = 3; /* both just came, together: the same fresh level */
+        else if (a > b + 30 || (a + 30 >= b && b + 30 >= a && coop_is_host()))
+            s_transfer.role = 1;
         else
-            sWx.role = 2;
-        Coop_Log(93, sWx.role, sWx.age, b);
-        if (sWx.role == 3) {
-            sWx.done = 1;
-            Coop_WxFree();
+            s_transfer.role = 2;
+        coop_log(93, s_transfer.role, s_transfer.age, b);
+        if (s_transfer.role == 3) {
+            s_transfer.done = 1;
+            coop_transfer_free();
             return;
         }
     }
     {   /* its apply counts, frame by frame, in order (as its inputs: the same packets) */
-        s32 L = Coop_Uf(p->cmdLast);
+        s32 L = coop_frame_from_16(p->cmdLast);
         int i;
         for (i = 0; i < COOP_WX_NCMD; i++) {
             s32 f = L - (COOP_WX_NCMD - 1) + i;
-            if (f == sWx.pcmdLast + 1) {
-                sWx.pcmd[f & 31] = p->cmd[i];
-                sWx.pcmdLast = f;
+            if (f == s_transfer.pcmdLast + 1) {
+                s_transfer.pcmd[f & 31] = p->cmd[i];
+                s_transfer.pcmdLast = f;
             }
         }
     }
-    if (!Coop_WxLive())
+    if (!coop_transfer_live())
         return;
-    if (p->role != 3 - sWx.role)
+    if (p->role != 3 - s_transfer.role)
         return; /* (the other does not see it our way: its packets are no stream of ours) */
     {   /* what of ours it holds */
-        u16 d = (u16)(p->ack - sWx.txAck);
-        if (d < 32768 && d <= (u16)(sWx.genN - sWx.txAck)) {
-            if (d != 0 || p->sack != sWx.txSack)
-                sWx.idle = 0;
-            sWx.txAck = p->ack;
-            sWx.txSack = p->sack;
+        u16 d = (u16)(p->ack - s_transfer.txAck);
+        if (d < 32768 && d <= (u16)(s_transfer.genN - s_transfer.txAck)) {
+            if (d != 0 || p->sack != s_transfer.txSack)
+                s_transfer.idle = 0;
+            s_transfer.txAck = p->ack;
+            s_transfer.txSack = p->sack;
         }
     }
     if (p->flags & 1) {
-        sWx.rxFin = 1;
-        sWx.rxTotal = p->total;
+        s_transfer.rxFin = 1;
+        s_transfer.rxTotal = p->total;
     }
-    if (p->seq != 65535 && p->len <= sWxRoom) { /* a chunk of its stream, in any order */
-        u16 d = (u16)(p->seq - sWx.rxNext), keep = sWx.role == 1 ? sWx.manDone : sWx.nApp;
-        if (d < COOP_WX_WIN && (u16)(p->seq - keep) < COOP_WX_RR && !((sWx.rxHeld >> d) & 1)) {
+    if (p->seq != 65535 && p->len <= s_transfer_room) { /* a chunk of its stream, in any order */
+        u16 d = (u16)(p->seq - s_transfer.rxNext), keep = s_transfer.role == 1 ? s_transfer.manDone : s_transfer.nApp;
+        if (d < COOP_WX_WIN && (u16)(p->seq - keep) < COOP_WX_RR && !((s_transfer.rxHeld >> d) & 1)) {
             int r = p->seq % COOP_WX_RR;
-            Coop_Cpy(p->data, COOP_WX_RX(r), p->len);
-            sWxM->rxl[r] = p->len;
-            sWx.rxHeld |= 1u << d;
-            sWx.recvs++;
-            sWx.idle = 0;
-            while (sWx.rxHeld & 1) {
-                sWx.rxHeld >>= 1;
-                sWx.rxNext++;
+            coop_copy(p->data, COOP_WX_RX(r), p->len);
+            s_transfer_m->rxl[r] = p->len;
+            s_transfer.rxHeld |= 1u << d;
+            s_transfer.recvs++;
+            s_transfer.idle = 0;
+            while (s_transfer.rxHeld & 1) {
+                s_transfer.rxHeld >>= 1;
+                s_transfer.rxNext++;
             }
         }
     }
-    Coop_WxManStep();
+    coop_transfer_man_step();
 }

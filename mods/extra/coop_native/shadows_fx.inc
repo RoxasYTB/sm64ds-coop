@@ -9,7 +9,7 @@ extern u8 s_shadow_models_rendered;
 extern Mat4x3 g_scratch_mtx;
 extern "C" void MTX_Scale43_Veneer(Mat4x3 *m, fx32 sx, fx32 sy, fx32 sz);
 extern "C" void MTX_Concat43(const Mat4x3 *a, const Mat4x3 *b, Mat4x3 *out);
-static void Coop_ShadowRenderAll(void) {
+static void coop_shadow_render_all(void) {
     dExtShadowModel_c *node = s_shadow_model_list;
 #if COOP_PERF
     u16 t0 = OS_GetTickLo();
@@ -24,11 +24,11 @@ static void Coop_ShadowRenderAll(void) {
             r = node->scale.z;
         MTX_MultVec43((const FxVec3 *)(const void *)&node->mat->t, &g_view_mtx, &vp);
 #if COOP_PERF
-        sPfShN++;
+        s_perf_shadow_n++;
 #endif
         if (g_clipper.clip_sphere(vp, (r << 1) + 0x10000, 0) == S32_MAX) {
 #if COOP_PERF
-            sPfShCut++;
+            s_perf_shadow_cut++;
 #endif
             continue;
         }
@@ -43,14 +43,14 @@ static void Coop_ShadowRenderAll(void) {
     }
     s_shadow_models_rendered = 1;
 #if COOP_PERF
-    sPfSh += (u16)(OS_GetTickLo() - t0);
+    s_perf_shadow += (u16)(OS_GetTickLo() - t0);
 #endif
 }
-/* The far other player (CamBits 7, Coop_OtherCam) and what goes with it:
+/* The far other player (CamBits 7, coop_other_camera) and what goes with it:
    its ridden shell, its eggs, a Bob-omb or baby penguin it holds (their
    Render only draws the model). Drawing only. */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
-static int Coop_FarHeld(dActor_c *a) {
+static int coop_far_held(dActor_c *a) {
     int s;
     for (s = 1; s < COOP_MAX_PLAYERS; s++) { /* (the 2-player mode: slot 1 alone) */
         daPly_c *q = g_players[s];
@@ -74,31 +74,31 @@ static int Coop_FarHeld(dActor_c *a) {
 extern "C" char _ZN8dActor_c22drop_shadow_rad_heightER17dExtShadowModel_cR6Mat4x3iih[];
 extern "C" char _ZN8dActor_c21drop_shadow_scale_xyzER17dExtShadowModel_cR6Mat4x3iiih[];
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
-static int Coop_ShadowOff(dActor_c *a) {
+static int coop_shadow_off(dActor_c *a) {
     int off;
-    if (!Coop_NativeRunning())
+    if (!coop_native_running())
         return a->m_flags & ACTOR_MFLAG_BEYOND_FAR;
-    off = (a->actor_id_value == PROFILE_PLAYER ? (a->m_flags & ACTOR_MFLAG_BEYOND_FAR) : (CamBits(a) & 2)) || Coop_FarHeld(a);
+    off = (a->actor_id_value == PROFILE_PLAYER ? (a->m_flags & ACTOR_MFLAG_BEYOND_FAR) : (CamBits(a) & 2)) || coop_far_held(a);
 #if COOP_PERF
     if (off)
-        sShOff++;
+        s_shadow_off++;
 #endif
     return off;
 }
 #pragma section ITCM end
 #pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
-extern "C" void Coop_DropShadowRH(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *m, fx32 r, fx32 depth,
+extern "C" void coop_drop_shadow_rh(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *m, fx32 r, fx32 depth,
                                   u8 op) {
-    if (!Coop_ShadowOff(a))
+    if (!coop_shadow_off(a))
         s->init_model(m, r, depth, r, op);
 }
-extern "C" void Coop_DropShadowXYZ(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *m, fx32 x, fx32 y,
+extern "C" void coop_drop_shadow_xyz(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *m, fx32 x, fx32 y,
                                    fx32 z, u8 op) {
-    if (!Coop_ShadowOff(a))
+    if (!coop_shadow_off(a))
         s->init_model(m, x, y, z, op);
 }
 #pragma section ITCM end
-/* An update that runs for the other player alone (Coop_NsCull) starts no
+/* An update that runs for the other player alone (coop_sync_cull) starts no
    new particle system on this console: Manager::add_system pops
    m_free_systems.head, and with it 0 every spawn fails as on a full pool
    (retail: the callers get 0 and skip; live emitters go on). Particles are
@@ -107,29 +107,29 @@ extern "C" void Coop_DropShadowXYZ(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *m,
    our player, the other one unless off screen or far (CamBits 3 / 7: not
    drawn here; its own console spawns them), Mr. I and Pokey (their
    death smoke takes from_unique_id of New's result unchecked: 0 reads junk). */
-/* (sFxHid: Coop_AddSystem, the particle manager's spawn, gives none) */
+/* (s_fx_hid: coop_add_system, the particle manager's spawn, gives none) */
 extern "C" char _ZN10ParticleFx11Coordinator10add_systemEiR6FxVec3[];
-static u32 sAddSysT[4];
-static ParticleFx::EffectSystem *Coop_AddSystem(ParticleFx::Coordinator *m, int def, FxVec3 &pos) {
-    if (sFxHid && g_particle_control != 0 && m == g_particle_control->m_manager)
+static u32 s_add_system_t[4];
+static ParticleFx::EffectSystem *coop_add_system(ParticleFx::Coordinator *m, int def, FxVec3 &pos) {
+    if (s_fx_hid && g_particle_control != 0 && m == g_particle_control->m_manager)
         return 0; /* (as its free list empty: nothing taken) */
-    return ((ParticleFx::EffectSystem * (*)(ParticleFx::Coordinator *, int, FxVec3 &))(void *)sAddSysT)(m, def, pos);
+    return ((ParticleFx::EffectSystem * (*)(ParticleFx::Coordinator *, int, FxVec3 &))(void *)s_add_system_t)(m, def, pos);
 }
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
-static void Coop_FxHide(dActor_c *a, int boss) {
+static void coop_fx_hide(dActor_c *a, int boss) {
     ParticleFx::Coordinator *m;
     u32 id = a->actor_id_value;
 #if COOP_PERF
-    sPfOthA = a; /* (log 80: an update for the other player alone) */
+    s_perf_oth_a = a; /* (log 80: an update for the other player alone) */
 #endif
-    if (boss || sFxHid || id == PROFILE_SANBO || id == PROFILE_SANBO_BODY || id == PROFILE_EYEKUN || id == PROFILE_EYEKUN_BOSS ||
-        (id == PROFILE_PLAYER && (!Coop_OtherSlot(a) || !(CamBits(a) & 1))))
+    if (boss || s_fx_hid || id == PROFILE_SANBO || id == PROFILE_SANBO_BODY || id == PROFILE_EYEKUN || id == PROFILE_EYEKUN_BOSS ||
+        (id == PROFILE_PLAYER && (!coop_other_slot(a) || !(CamBits(a) & 1))))
         return;
     if (g_particle_control == 0 || (m = g_particle_control->m_manager) == 0)
         return;
-    sFxHid = 1;
+    s_fx_hid = 1;
 #if COOP_PERF
-    sFxN++;
+    s_fx_n++;
 #endif
 }
 #pragma section ITCM end

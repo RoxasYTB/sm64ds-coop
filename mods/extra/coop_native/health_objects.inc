@@ -9,45 +9,45 @@
 #define COOP_HP_HOLD 150 /* frames both must hold still, differing, before the copy takes its owner's */
 static struct {
     s16 seen; s32 seenAt; u8 out; /* ours: last value, since when, as sent */
-} sHp; /* (each copy's: its CoopBlPeer, hpCur..) */
-static u8 Coop_HpOut(void) {
+} s_health; /* (each copy's: its CoopBlobPeer, hpCur..) */
+static u8 coop_health_out(void) {
     s16 h = g_player_health[0];
-    if (h != sHp.seen) {
-        sHp.seen = h;
-        sHp.seenAt = g_global_timer;
-    } else if (sHp.out == 0 || g_global_timer - sHp.seenAt >= 20) {
-        sHp.out = (u8)(1 + ((u16)h >> 4)); /* 0..0x880: 1..0x89 */
+    if (h != s_health.seen) {
+        s_health.seen = h;
+        s_health.seenAt = g_global_timer;
+    } else if (s_health.out == 0 || g_global_timer - s_health.seenAt >= 20) {
+        s_health.out = (u8)(1 + ((u16)h >> 4)); /* 0..0x880: 1..0x89 */
     }
-    return sHp.out;
+    return s_health.out;
 }
-static s16 Coop_HpIn(u8 v) { return (s16)((s32)(v - 1) << 4); }
-/* The meeting (Coop_NsSpawn, frame COOP_LS_MEET): the copy starts at its
+static s16 coop_health_in(u8 v) { return (s16)((s32)(v - 1) << 4); }
+/* The meeting (coop_sync_spawn, frame COOP_LS_MEET): the copy starts at its
    owner's, else full; never dead (a dying owner's console plays its own death). */
-static void Coop_HpSpawn(int slot) { /* (the blob: Coop_Bl1's) */
+static void coop_health_spawn(int slot) { /* (the blob: coop_blob_1's) */
     s16 h = 2176;
-    CoopBlPeer *pb = Coop_Bl1();
+    CoopBlobPeer *pb = coop_blob_1();
     if (g_players[slot] == 0)
         return;
-    if (Coop_BlobReady() && pb->have[74] != 0)
-        h = Coop_HpIn(pb->have[74]);
+    if (coop_blob_ready() && pb->have[74] != 0)
+        h = coop_health_in(pb->have[74]);
     if (h <= 0)
         h = 256;
-    Coop_Log(70, sNs.F, g_player_health[slot], h);
+    coop_log(70, s_sync.F, g_player_health[slot], h);
     g_player_health[slot] = h;
     pb->hpCur = pb->hpWant = h;
-    pb->hpAt = sNs.F;
+    pb->hpAt = s_sync.F;
 }
 /* Every session frame: a damage or a heal only this world gave the copy (or
    missed) is undone, once neither side has moved for COOP_HP_HOLD frames
    (a real change happens on both sides at the same lockstep frame; the blob
    only says so ~1-2 s later). Slot 0 is never touched; no kill from here. */
-static void Coop_HpStepOf(int slot, s32 F) { /* (the blob: Coop_Bl1's) */
+static void coop_health_step_of(int slot, s32 F) { /* (the blob: coop_blob_1's) */
     s16 cur, want;
-    CoopBlPeer *pb = Coop_Bl1();
-    if (g_players[slot] == 0 || F <= COOP_LS_MEET || !Coop_BlobReady() || pb->have[74] == 0)
+    CoopBlobPeer *pb = coop_blob_1();
+    if (g_players[slot] == 0 || F <= COOP_LS_MEET || !coop_blob_ready() || pb->have[74] == 0)
         return;
     cur = g_player_health[slot];
-    want = Coop_HpIn(pb->have[74]);
+    want = coop_health_in(pb->have[74]);
     if (cur != pb->hpCur || want != pb->hpWant) {
         pb->hpCur = cur;
         pb->hpWant = want;
@@ -60,19 +60,19 @@ static void Coop_HpStepOf(int slot, s32 F) { /* (the blob: Coop_Bl1's) */
     pb->hpCur = want;
     pb->hpAt = F;
     if ((pb->hpN++ & 7) == 0 || cur <= 0)
-        Coop_Log(71, F, cur, want);
+        coop_log(71, F, cur, want);
 }
-static void Coop_HpStep(s32 F) {
+static void coop_health_step(s32 F) {
     int k;
-    if (!sFour) {
-        Coop_HpStepOf(1, F);
+    if (!s_four) {
+        coop_health_step_of(1, F);
         return;
     }
-    for (k = 0; k < sNs.nm; k++) {
-        Coop_BlFor(sNs.m[k].aid);
-        Coop_HpStepOf(sNs.m[k].slot, F);
+    for (k = 0; k < s_sync.nm; k++) {
+        coop_blob_for(s_sync.m[k].aid);
+        coop_health_step_of(s_sync.m[k].slot, F);
     }
-    Coop_BlFor(-1);
+    coop_blob_for(-1);
 }
 
 /* Object states the death table does not hold: how far a post or a
@@ -92,21 +92,21 @@ static struct {
     u16 mine[COOP_OBJ_N]; /* ours, scanned every 8 frames */
     u16 prev[COOP_OBJ_N]; /* the other's, at the last tick */
     u8 scanT, t, full;
-} sObj;
+} s_object;
 /* The chomp's own post: the one PILE it spawns (no death id), m_busy set. */
-static daObjPile_c *Coop_ChompStump(void) {
+static daObjPile_c *coop_chomp_stump(void) {
     dActor_c *a;
     for (a = dActor_c::find_with_actor_id(PROFILE_PILE, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_PILE, a))
         if (((daObjPile_c *)a)->m_busy && !a->should_be_killed)
             return (daObjPile_c *)a;
     return 0;
 }
-static int Coop_PilePounds(const daObjPile_c *p) {
+static int coop_pile_pounds(const daObjPile_c *p) {
     return p == 0 || p->m_steps_left >= 3 ? 0 : 3 - p->m_steps_left;
 }
 /* Sink a post to `pounds` (1..3) as Sink does, without its coins (given
    over there) or its KINOKO_TAG notice (the tags are in the death table). */
-static void Coop_PileSink(daObjPile_c *p, int pounds) {
+static void coop_pile_sink(daObjPile_c *p, int pounds) {
     int left = pounds >= 3 ? 0 : 3 - pounds;
     if (p == 0 || left >= p->m_steps_left)
         return;
@@ -120,7 +120,7 @@ static void Coop_PileSink(daObjPile_c *p, int pounds) {
 /* A signpost's pounds, 1..2, while it stands where it was (not hidden,
    carried, thrown or breaking). It stands back up by itself once off screen
    with every player far (Behavior): then it is 0 again, on that console. */
-static int Coop_SignPounds(const daObjTatefuda_c *s) {
+static int coop_sign_pounds(const daObjTatefuda_c *s) {
     if (s->m_hidden || s->m_break_timer || (u32)s->m_state > daObjTatefuda_c::STATE_TALK || s->m_pounds_left >= 2)
         return 0;
     return 2 - s->m_pounds_left;
@@ -128,7 +128,7 @@ static int Coop_SignPounds(const daObjTatefuda_c *s) {
 /* Sink it to `pounds` as on_ground_pounded does, without its sound. Not one
    that would stand back up at once here (off screen, every player far): that
    is also the one that just did, the other's record not caught up yet. */
-static void Coop_SignSink(daObjTatefuda_c *s, int pounds) {
+static void coop_sign_sink(daObjTatefuda_c *s, int pounds) {
     int left = pounds >= 2 ? 0 : 2 - pounds;
     if (s->m_hidden || s->m_break_timer || s->m_state != daObjTatefuda_c::STATE_IDLE || left >= s->m_pounds_left)
         return;
@@ -141,25 +141,25 @@ static void Coop_SignSink(daObjTatefuda_c *s, int pounds) {
     s->m_respawn_delay = 30;
 }
 /* An object's state, 0 when it is as it spawned. */
-static int Coop_ObjState(dActor_c *a) {
+static int coop_object_state(dActor_c *a) {
     switch (a->actor_id_value) {
     case 27: /* PILE: pounds, 1..3 (the chomp's own goes with its fence) */
-        return ((daObjPile_c *)a)->m_busy ? 0 : Coop_PilePounds((daObjPile_c *)a);
+        return ((daObjPile_c *)a)->m_busy ? 0 : coop_pile_pounds((daObjPile_c *)a);
     case 41: /* WANWAN_SHUTTER: its chomp's post pounds, 7 once the chomp broke out */
         if (((daObjWanwanShutter_c *)a)->m_disabled)
             return 7;
-        return Coop_PilePounds(Coop_ChompStump());
+        return coop_pile_pounds(coop_chomp_stump());
     case 184: /* TATEFUDA: a signpost's pounds, 1..2 */
-        return Coop_SignPounds((daObjTatefuda_c *)a);
+        return coop_sign_pounds((daObjTatefuda_c *)a);
     }
     return 0;
 }
 /* Bring an object to state v (further than its own). */
-static void Coop_ObjSet(dActor_c *a, int v) {
+static void coop_object_set(dActor_c *a, int v) {
     switch (a->actor_id_value) {
     case 27:
         if (!((daObjPile_c *)a)->m_busy)
-            Coop_PileSink((daObjPile_c *)a, v);
+            coop_pile_sink((daObjPile_c *)a, v);
         return;
     case 41: {
         daObjWanwanShutter_c *f = (daObjWanwanShutter_c *)a;
@@ -169,7 +169,7 @@ static void Coop_ObjSet(dActor_c *a, int v) {
         if (v != 7 || (w != 0 && w->m_state == 3)) {
             /* not out over there (the last pound is capped by the caller), or
                ours breaks out now: its cutscene ends it here */
-            Coop_PileSink(Coop_ChompStump(), v & 3);
+            coop_pile_sink(coop_chomp_stump(), v & 3);
             return;
         }
         if (w != 0)
@@ -179,20 +179,20 @@ static void Coop_ObjSet(dActor_c *a, int v) {
             if (f->m_mesh_collider.is_enabled())
                 f->m_mesh_collider.disable();
         }
-        Coop_PileSink(Coop_ChompStump(), 3);
+        coop_pile_sink(coop_chomp_stump(), 3);
         return;
     }
     case 184:
-        Coop_SignSink((daObjTatefuda_c *)a, v);
+        coop_sign_sink((daObjTatefuda_c *)a, v);
         return;
     }
 }
-static void Coop_ObjFill(u8 *b) {
+static void coop_object_fill(u8 *b) {
     int i;
-    if (sObj.scanT == 0) {
+    if (s_object.scanT == 0) {
         u16 r[COOP_OBJ_N + 1];
         int n = 0, j;
-        dActor_c *a = Coop_MyLevel() != COOP_NO_LEVEL ? dActor_c::next_after(0) : 0; /* the loop changes no level */
+        dActor_c *a = coop_my_level() != COOP_NO_LEVEL ? dActor_c::next_after(0) : 0; /* the loop changes no level */
         for (; a != 0; a = dActor_c::next_after(a)) {
             int v;
             u16 rec;
@@ -200,7 +200,7 @@ static void Coop_ObjFill(u8 *b) {
             if ((id != PROFILE_PILE && id != PROFILE_WANWAN_SHUTTER && id != PROFILE_TATEFUDA) || a->should_be_killed ||
                 a->m_death_table_id < 0 || a->m_death_table_id >= 512)
                 continue;
-            v = Coop_ObjState(a);
+            v = coop_object_state(a);
             if (v == 0)
                 continue;
             rec = (u16)(a->m_death_table_id | v << 9);
@@ -209,54 +209,54 @@ static void Coop_ObjFill(u8 *b) {
             r[j] = rec;
             if (n < COOP_OBJ_N)
                 n++;
-            else if (!sObj.full) {
-                sObj.full = 1;
-                Coop_Log(65, r[COOP_OBJ_N] & 0x1ff, r[COOP_OBJ_N] >> 9, a->actor_id_value); /* full: the highest id left out */
+            else if (!s_object.full) {
+                s_object.full = 1;
+                coop_log(65, r[COOP_OBJ_N] & 0x1ff, r[COOP_OBJ_N] >> 9, a->actor_id_value); /* full: the highest id left out */
             }
         }
         if (n < COOP_OBJ_N)
-            sObj.full = 0;
+            s_object.full = 0;
         for (i = 0; i < COOP_OBJ_N; i++)
-            sObj.mine[i] = i < n ? r[i] : 0;
+            s_object.mine[i] = i < n ? r[i] : 0;
     }
-    sObj.scanT = (u8)((sObj.scanT + 1) & 7);
+    s_object.scanT = (u8)((s_object.scanT + 1) & 7);
     for (i = 0; i < COOP_OBJ_N; i++) {
-        b[COOP_OBJ_AT + i * 2] = (u8)sObj.mine[i];
-        b[COOP_OBJ_AT + i * 2 + 1] = (u8)(sObj.mine[i] >> 8);
+        b[COOP_OBJ_AT + i * 2] = (u8)s_object.mine[i];
+        b[COOP_OBJ_AT + i * 2 + 1] = (u8)(s_object.mine[i] >> 8);
     }
 }
-static u16 Coop_ObjRec(int i) {
-    return (u16)(Coop_Bl1()->have[COOP_OBJ_AT + i * 2] | Coop_Bl1()->have[COOP_OBJ_AT + i * 2 + 1] << 8);
+static u16 coop_object_rec(int i) {
+    return (u16)(coop_blob_1()->have[COOP_OBJ_AT + i * 2] | coop_blob_1()->have[COOP_OBJ_AT + i * 2 + 1] << 8);
 }
 /* Many ids at once (a meeting, a blob tick): from the 4th lookup of a batch
-   one walk fills an id table instead of a Coop_FindObj walk each. The same
+   one walk fills an id table instead of a coop_find_object walk each. The same
    answer: the first live one in list order; one marked since (this batch's
-   own kills) goes to Coop_FindObj, a spawn since (the root id moved) walks
-   again. A batch starts with sByIdN = 0 (Coop_ShareStep, Coop_MeetSync): a
+   own kills) goes to coop_find_object, a spawn since (the root id moved) walks
+   again. A batch starts with s_by_id_n = 0 (coop_share_step, coop_meet_sync): a
    table never outlives it (deletions free its actors between frames). */
-static dActor_c *sById[512];
-static u32 sByIdU; /* fBase_c::m_root_unique_id at the walk */
-static int sByIdN; /* lookups this batch */
-static dActor_c *Coop_ObjById(int id) {
+static dActor_c *s_by_id[512];
+static u32 s_by_id_u; /* fBase_c::m_root_unique_id at the walk */
+static int s_by_id_n; /* lookups this batch */
+static dActor_c *coop_object_by_id(int id) {
     dActor_c *a;
-    if (++sByIdN < 4 || (u32)id >= 512)
-        return Coop_FindObj(id);
-    if (sByIdN == 4 || sByIdU != fBase_c::m_root_unique_id) {
-        MI_CpuClear32(sById, sizeof(sById));
-        sByIdU = fBase_c::m_root_unique_id;
+    if (++s_by_id_n < 4 || (u32)id >= 512)
+        return coop_find_object(id);
+    if (s_by_id_n == 4 || s_by_id_u != fBase_c::m_root_unique_id) {
+        MI_CpuClear32(s_by_id, sizeof(s_by_id));
+        s_by_id_u = fBase_c::m_root_unique_id;
         for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
-            if ((u32)a->m_death_table_id < 512 && a->actor_id_value != PROFILE_PLAYER && !a->should_be_killed && sById[a->m_death_table_id] == 0)
-                sById[a->m_death_table_id] = a; /* the first in list order, as Coop_FindObj */
+            if ((u32)a->m_death_table_id < 512 && a->actor_id_value != PROFILE_PLAYER && !a->should_be_killed && s_by_id[a->m_death_table_id] == 0)
+                s_by_id[a->m_death_table_id] = a; /* the first in list order, as coop_find_object */
     }
-    a = sById[id];
-    return a != 0 && a->should_be_killed ? Coop_FindObj(id) : a;
+    a = s_by_id[id];
+    return a != 0 && a->should_be_killed ? coop_find_object(id) : a;
 }
 /* The other's records here; with `prev`, only what it already had at the
    last tick (and not further than it was then). */
-static void Coop_ObjApply(const u16 *prev) {
+static void coop_object_apply(const u16 *prev) {
     int i, k;
     for (i = 0; i < COOP_OBJ_N; i++) {
-        u16 rec = Coop_ObjRec(i);
+        u16 rec = coop_object_rec(i);
         int id = rec & 0x1ff, v = rec >> 9;
         dActor_c *a;
         if (v == 0)
@@ -269,29 +269,29 @@ static void Coop_ObjApply(const u16 *prev) {
             if ((prev[k] >> 9) < v)
                 v = prev[k] >> 9;
         }
-        a = Coop_ObjById(id);
+        a = coop_object_by_id(id);
         if (a == 0)
             continue;
         if (a->actor_id_value == PROFILE_WANWAN_SHUTTER && v == 3)
             v = 2; /* the chomp's last pound starts its cutscene: that one is the player's own */
-        if (Coop_ObjState(a) >= v)
+        if (coop_object_state(a) >= v)
             continue;
-        Coop_Log(64, id, a->actor_id_value, v * 10 + Coop_ObjState(a));
-        Coop_ObjSet(a, v);
+        coop_log(64, id, a->actor_id_value, v * 10 + coop_object_state(a));
+        coop_object_set(a, v);
     }
 }
-/* From Coop_ShareStep, the peer's blob held and in our level. */
-static void Coop_ObjStep(int first) {
+/* From coop_share_step, the peer's blob held and in our level. */
+static void coop_object_step(int first) {
     int i;
     if (first)
-        Coop_ObjApply(0);
-    else if (++sObj.t >= 45)
-        Coop_ObjApply(sObj.prev);
+        coop_object_apply(0);
+    else if (++s_object.t >= 45)
+        coop_object_apply(s_object.prev);
     else
         return;
-    sObj.t = 0;
+    s_object.t = 0;
     for (i = 0; i < COOP_OBJ_N; i++)
-        sObj.prev[i] = Coop_ObjRec(i);
+        s_object.prev[i] = coop_object_rec(i);
 }
 
 /* Silver stars an actor spawns have no death id (-1): taking one sets no
@@ -309,15 +309,15 @@ static void Coop_ObjStep(int first) {
    over there after it dropped it; a daWanwan2_c latches on its own). */
 #include "game/actors/enemy/klepto_condor.h"
 #define COOP_SLV_N 8
-static struct { u32 uid; s16 src; } sSlv[COOP_SLV_N];
-static int Coop_SlvBit(int src, int set) {
-    u32 *row = Coop_GoneRow();
+static struct { u32 uid; s16 src; } s_silver[COOP_SLV_N];
+static int coop_silver_bit(int src, int set) {
+    u32 *row = coop_gone_row();
     int b = 511 - src;
     if (set)
         row[b >> 5] |= 1u << (b & 31);
     return (int)((row[b >> 5] >> (b & 31)) & 1);
 }
-static void Coop_SilverTag(dActor_c *o) {
+static void coop_silver_tag(dActor_c *o) {
     dActor_c *a, *best = 0;
     u32 bd = U32_MAX;
     int i, k = 0;
@@ -325,8 +325,8 @@ static void Coop_SilverTag(dActor_c *o) {
         u32 d;
         if ((a->actor_id_value != PROFILE_JANGO && a->actor_id_value != PROFILE_WANWAN2) || a->m_death_table_id < 0 || a->m_death_table_id >= 256)
             continue; /* JANGO, WANWAN2 */
-        d = (u32)Coop_NsAbs((a->m_pos.x - o->m_pos.x) >> 12) + (u32)Coop_NsAbs((a->m_pos.y - o->m_pos.y) >> 12) +
-            (u32)Coop_NsAbs((a->m_pos.z - o->m_pos.z) >> 12);
+        d = (u32)coop_sync_abs((a->m_pos.x - o->m_pos.x) >> 12) + (u32)coop_sync_abs((a->m_pos.y - o->m_pos.y) >> 12) +
+            (u32)coop_sync_abs((a->m_pos.z - o->m_pos.z) >> 12);
         if (d < bd) {
             bd = d;
             best = a;
@@ -335,25 +335,25 @@ static void Coop_SilverTag(dActor_c *o) {
     if (best == 0 || bd > 1500)
         return; /* none near: not a carrier's (a Yoshi egg's, say) */
     for (i = 0; i < COOP_SLV_N; i++)
-        if (sSlv[i].uid == 0 || dActor_c::find_with_id(sSlv[i].uid) == 0) {
+        if (s_silver[i].uid == 0 || dActor_c::find_with_id(s_silver[i].uid) == 0) {
             k = i;
             break;
         }
-    sSlv[k].uid = o->unique_id;
-    sSlv[k].src = best->m_death_table_id;
-    Coop_Log(68, best->m_death_table_id, best->actor_id_value, (int)bd);
+    s_silver[k].uid = o->unique_id;
+    s_silver[k].src = best->m_death_table_id;
+    coop_log(68, best->m_death_table_id, best->actor_id_value, (int)bd);
 }
-static void Coop_SilverStep(void) {
+static void coop_silver_step(void) {
     int i;
     for (i = 0; i < COOP_SLV_N; i++) {
         daStar_c *s;
         dActor_c *c;
         s32 st;
-        if (sSlv[i].uid == 0)
+        if (s_silver[i].uid == 0)
             continue;
-        s = (daStar_c *)dActor_c::find_with_id(sSlv[i].uid);
+        s = (daStar_c *)dActor_c::find_with_id(s_silver[i].uid);
         if (s == 0 || s->actor_id_value != PROFILE_SILVER_STAR) {
-            sSlv[i].uid = 0; /* gone (a new level: its ids are new too) */
+            s_silver[i].uid = 0; /* gone (a new level: its ids are new too) */
             continue;
         }
         if (s->should_be_killed)
@@ -361,30 +361,30 @@ static void Coop_SilverStep(void) {
         st = s->m_state;
         if (st == daStar_c::STATE_COLLECT_BEGIN || st == daStar_c::STATE_COLLECT_HOLD ||
             st == daStar_c::STATE_COLLECT_TALK || st == daStar_c::STATE_SPIN_AND_END) {
-            if (!Coop_SlvBit(sSlv[i].src, 0)) {
-                Coop_SlvBit(sSlv[i].src, 1);
-                Coop_Log(69, sSlv[i].src, 1, st);
+            if (!coop_silver_bit(s_silver[i].src, 0)) {
+                coop_silver_bit(s_silver[i].src, 1);
+                coop_log(69, s_silver[i].src, 1, st);
             }
             continue;
         }
-        if (!Coop_SlvBit(sSlv[i].src, 0))
+        if (!coop_silver_bit(s_silver[i].src, 0))
             continue;
-        c = Coop_FindObj(sSlv[i].src); /* taken over there: here it goes too */
+        c = coop_find_object(s_silver[i].src); /* taken over there: here it goes too */
         if (c != 0 && c->actor_id_value == PROFILE_JANGO && ((daJango_c *)c)->m_held_actor_id == (s32)s->unique_id) {
             ((daJango_c *)c)->m_held_actor_id = 0; /* no release sound, no circling */
             ((daJango_c *)c)->m_carried_item = 0; /* CARRIES_NO_STAR, as after its drop */
         }
-        Coop_Log(69, sSlv[i].src, 0, st);
+        coop_log(69, s_silver[i].src, 0, st);
         s->mark_for_destruction();
-        sSlv[i].uid = 0;
+        s_silver[i].uid = 0;
     }
 }
 
-static void Coop_BlobFill(u8 *b) {
-    u32 *row = Coop_GoneRow();
+static void coop_blob_fill(u8 *b) {
+    u32 *row = coop_gone_row();
     int i;
-    Coop_SilverStep(); /* before the row goes out: a star taken here is in it */
-    b[0] = (u8)Coop_MyLevel();
+    coop_silver_step(); /* before the row goes out: a star taken here is in it */
+    b[0] = (u8)coop_my_level();
     b[1] = (u8)g_num_coins[0];
     b[2] = (u8)((u16)g_num_coins[0] >> 8);
     b[3] = (u8)g_num_red_coins[0];
@@ -394,13 +394,13 @@ static void Coop_BlobFill(u8 *b) {
         b[6 + i] = (u8)((u32)s_event_flags >> (i * 8));
     for (i = 0; i < 64; i++)
         b[10 + i] = (u8)(row[i >> 2] >> ((i & 3) * 8));
-    b[74] = Coop_HpOut();
-    Coop_ObjFill(b); /* b[75..92] */
+    b[74] = coop_health_out();
+    coop_object_fill(b); /* b[75..92] */
 }
 /* The other's control part (echoH part 31, or a whole blob's). A held blob
    stays good through its newer versions (coins, health: the newer comes
    whole in a packet or two), not through a level change of the other's. */
-static void Coop_BlobCtlIn(CoopBlPeer *pb, u32 g) {
+static void coop_blob_control_in(CoopBlobPeer *pb, u32 g) {
     u8 lv = (u8)(g >> 8);
     if (pb->pCtl && lv != pb->pLevel)
         pb->haveOk = 0; /* it left, or came: its blob from before is not this visit's */
@@ -416,50 +416,50 @@ static void Coop_BlobCtlIn(CoopBlPeer *pb, u32 g) {
     pb->ctlAge = 0;
     if (pb->pVer != pb->rxVer)
         pb->rxHave = 0;
-    if (sBl.cool && pb->pLevel != sBl.coolLevel)
-        sBl.cool = 0; /* it moved: a meeting may be tried again */
+    if (s_blob.cool && pb->pLevel != s_blob.coolLevel)
+        s_blob.cool = 0; /* it moved: a meeting may be tried again */
 }
-/* the whole blob the wireless interrupt took (Coop_OnPortRecvX) */
-static void Coop_BlobTake(void) {
-    CoopBlobPk k;
+/* the whole blob the wireless interrupt took (coop_on_port_recv_x) */
+static void coop_blob_take(void) {
+    CoopBlobPacket k;
     OSIntrMode e;
-    if (!sBlPkNew)
+    if (!s_blob_packet_new)
         return;
     e = OS_DisableInterrupts();
-    Coop_Cpy(&sBlPk, &k, sizeof(k));
-    sBlPkNew = 0;
+    coop_copy(&s_blob_packet, &k, sizeof(k));
+    s_blob_packet_new = 0;
     OS_RestoreInterrupts(e);
-    Coop_BlobCtlIn(Coop_Bl1(), k.ctl);
-    Coop_Cpy(k.d, Coop_Bl1()->have, sizeof(Coop_Bl1()->have));
-    Coop_Bl1()->haveVer = k.ver;
-    Coop_Bl1()->haveOk = 1;
+    coop_blob_control_in(coop_blob_1(), k.ctl);
+    coop_copy(k.d, coop_blob_1()->have, sizeof(coop_blob_1()->have));
+    coop_blob_1()->haveVer = k.ver;
+    coop_blob_1()->haveOk = 1;
 }
-static int Coop_BlobOk(void) { /* a whole blob of the other's is held (maybe a version old) */
-    return Coop_Bl1()->haveOk && Coop_Bl1()->pCtl;
+static int coop_blob_ok(void) { /* a whole blob of the other's is held (maybe a version old) */
+    return coop_blob_1()->haveOk && coop_blob_1()->pCtl;
 }
 /* ...and it is for this level. The one a packet just brought counts at once:
-   at the meeting's frame (Coop_MeetSync) the packet that gave the other's
+   at the meeting's frame (coop_meet_sync) the packet that gave the other's
    input for it gave its blob too (frames 0..MF: no transfer in the bulk),
    so both consoles agree to apply them. */
-static int Coop_BlobReady(void) {
-    if (sFour && sBlCur == 0 && sNs.phase != 0 && sNs.nm > 0) { /* (a session's: every member's) */
+static int coop_blob_ready(void) {
+    if (s_four && s_blob_current == 0 && s_sync.phase != 0 && s_sync.nm > 0) { /* (a session's: every member's) */
         int k, ok = 1;
-        for (k = 0; k < sNs.nm && ok; k++) {
-            Coop_BlFor(sNs.m[k].aid);
-            ok = Coop_BlobReady();
+        for (k = 0; k < s_sync.nm && ok; k++) {
+            coop_blob_for(s_sync.m[k].aid);
+            ok = coop_blob_ready();
         }
-        Coop_BlFor(-1);
+        coop_blob_for(-1);
         return ok;
     }
-    Coop_BlobTake();
-    return Coop_BlobOk() && Coop_Bl1()->have[0] == (u8)g_current_sublevel && g_current_sublevel >= 0;
+    coop_blob_take();
+    return coop_blob_ok() && coop_blob_1()->have[0] == (u8)g_current_sublevel && g_current_sublevel >= 0;
 }
 /* In a course, the other plays the same star (other stars: other objects). */
-static int Coop_SameStar(void) {
-    return !Coop_InCourse() || Coop_Bl1()->have[5] == g_current_star_id;
+static int coop_same_star(void) {
+    return !coop_in_course() || coop_blob_1()->have[5] == g_current_star_id;
 }
-static u32 Coop_HaveWord(int w) {
-    const u8 *d = &Coop_Bl1()->have[10 + w * 4];
+static u32 coop_have_word(int w) {
+    const u8 *d = &coop_blob_1()->have[10 + w * 4];
     return (u32)d[0] | (u32)d[1] << 8 | (u32)d[2] << 16 | (u32)d[3] << 24;
 }
 /* Our player still in its level entrance (st_level_enter, the fall or the
@@ -468,36 +468,36 @@ static u32 Coop_HaveWord(int w) {
    rooms' culling, a boss's intro, a coin), so the session waits till it
    stands in the level. */
 extern daPly_c::MachineState st_level_enter; /* st_level_enter */
-static int Coop_Entering(void) {
+static int coop_entering(void) {
     daPly_c *p = g_players[0];
     return p != 0 && p->is_state_entering_level();
 }
 /* This console could start a session now (alone in a level, free). */
-static int Coop_BossOn(void);
-static int Coop_BossFight(void);
-static int Coop_CanMeet(void) {
-    return Coop_Native() && sNs.phase == 0 && Coop_MyLevel() != COOP_NO_LEVEL && !g_game_paused && !g_msg_box_open && !sBl.cool &&
-           !Coop_BossOn() && Coop_MyLevel() != sNoRoomLv && !Coop_Entering() && !Coop_BossFight();
+static int coop_boss_on(void);
+static int coop_boss_fight(void);
+static int coop_can_meet(void) {
+    return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !g_game_paused && !g_msg_box_open && !s_blob.cool &&
+           !coop_boss_on() && coop_my_level() != s_no_room_level && !coop_entering() && !coop_boss_fight();
 }
 #if COOP_LOG
-/* (log 169 why 1) which of Coop_CanMeet's tests fail: 1 not native, 2 no
+/* (log 169 why 1) which of coop_can_meet's tests fail: 1 not native, 2 no
    level, 4 paused, 8 a message box, 16 cool, 32 a boss (layer 3 music),
    64 no room here, 128 entering, 256 a boss fight begun here (ours or
    another's); + phase * 1000 */
-static int Coop_CanMeetWhy(void) {
-    return (Coop_Native() ? 0 : 1) | (Coop_MyLevel() != COOP_NO_LEVEL ? 0 : 2) | (g_game_paused ? 4 : 0) | (g_msg_box_open ? 8 : 0) |
-           (sBl.cool ? 16 : 0) | (Coop_BossOn() ? 32 : 0) | (Coop_MyLevel() != sNoRoomLv ? 0 : 64) | (Coop_Entering() ? 128 : 0) |
-           (Coop_BossFight() ? 256 : 0) | sNs.phase * 1000;
+static int coop_can_meet_why(void) {
+    return (coop_native() ? 0 : 1) | (coop_my_level() != COOP_NO_LEVEL ? 0 : 2) | (g_game_paused ? 4 : 0) | (g_msg_box_open ? 8 : 0) |
+           (s_blob.cool ? 16 : 0) | (coop_boss_on() ? 32 : 0) | (coop_my_level() != s_no_room_level ? 0 : 64) | (coop_entering() ? 128 : 0) |
+           (coop_boss_fight() ? 256 : 0) | s_sync.phase * 1000;
 }
 #endif
-static u32 Coop_BossCtl(void);
-static void Coop_MeetCool(void) {
-    sBl.cool = 180; /* 3 s */
-    sBl.coolLevel = Coop_Bl1()->pLevel;
+static u32 coop_boss_control(void);
+static void coop_meet_cool(void) {
+    s_blob.cool = 180; /* 3 s */
+    s_blob.coolLevel = coop_blob_1()->pLevel;
 }
-static u32 Coop_BlobCtl(void) {
-    int meet = sNs.phase == 0 ? Coop_CanMeet() : sNs.F <= COOP_LS_MEET;
-    return 31u << 3 | (u32)Coop_MyLevel() << 8 | (u32)sBl.meVer << 16 | (u32)Coop_Bl1()->haveVer << 19 |
-           (u32)(Coop_Bl1()->haveOk != 0) << 22 | (u32)(meet != 0) << 23 |
-           (u32)((g_current_star_id + 1) & 15) << 24 | (u32)Coop_BossCtl() << 28;
+static u32 coop_blob_control(void) {
+    int meet = s_sync.phase == 0 ? coop_can_meet() : s_sync.F <= COOP_LS_MEET;
+    return 31u << 3 | (u32)coop_my_level() << 8 | (u32)s_blob.meVer << 16 | (u32)coop_blob_1()->haveVer << 19 |
+           (u32)(coop_blob_1()->haveOk != 0) << 22 | (u32)(meet != 0) << 23 |
+           (u32)((g_current_star_id + 1) & 15) << 24 | (u32)coop_boss_control() << 28;
 }

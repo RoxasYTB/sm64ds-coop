@@ -28,7 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import crash_syms  # noqa: E402  (the table's layout, the map's reader)
 
-B32 = "0123456789ABCDEFHJKMNPQRSTUVWXYZ"  # (mods/extra/coop_crash.cpp sCrB32)
+B32 = "0123456789ABCDEFHJKMNPQRSTUVWXYZ"  # (mods/extra/coop_crash.cpp s_crash_b_32)
 B32_ALIASES = {"G": "6", "I": "1", "L": "1", "O": "0"}
 CODE_BYTES = 21
 CRC_POLY = 0x07

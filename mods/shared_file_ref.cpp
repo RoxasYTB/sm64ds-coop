@@ -150,12 +150,12 @@ void SharedFileRef::free_file() {
 
 /* Takes one reference and hands back the file. The first taker loads it;
    at 255 holders the count would wrap, so the call is refused instead. */
-extern "C" void *Coop_LoadFile(SharedFileRef *f);
+extern "C" void *coop_load_file(SharedFileRef *f);
 void *SharedFileRef::load_file() {
     g_last_used_file_id = fileID;
 
     if (num_refs == 0) {
-        if (!Coop_LoadFile(this)) /* sm64ds-coop: Load + note it (anim pointer <-> file id) */
+        if (!coop_load_file(this)) /* sm64ds-coop: Load + note it (anim pointer <-> file id) */
             return 0;
     }
 
@@ -168,7 +168,7 @@ void *SharedFileRef::load_file() {
 }
 
 /* Hands one reference back and frees the file when it was the last. */
-extern "C" void Coop_FileFree(SharedFileRef *f); /* sm64ds-coop: free_file, or a player animation kept (mods/extra/coop_anim.cpp) */
+extern "C" void coop_file_free(SharedFileRef *f); /* sm64ds-coop: free_file, or a player animation kept (mods/extra/coop_anim.cpp) */
 void SharedFileRef::release() {
     g_last_used_file_id = fileID;
 
@@ -180,7 +180,7 @@ void SharedFileRef::release() {
     if (num_refs != 0)
         return;
 
-    Coop_FileFree(this);
+    coop_file_free(this);
 }
 
 CollisionFileRef::CollisionFileRef(unsigned int id) : SharedFileRef(id) {}

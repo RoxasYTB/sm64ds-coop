@@ -27,6 +27,23 @@ Changes since v1.3.5 (tag `v1.3.5`).
   more: 36 characters); tools/crash_decode.py reads them, and still reads
   the 34 characters of v1.3.5's.
 
+## Flashcards and nds-bootstrap (#32, #20)
+
+- No more white screen or crash with a loader that stays in memory
+  (TWiLight Menu++ on a DS or DS Lite, nds-bootstrap in DS mode, a DSi
+  flashcard): Hazy Maze Cave after the star select (#32),
+  Bob-omb Battlefield's egg on the host (#20, the same cause). The co-op made a heap of
+  the ARM7's free main-RAM arena, where such a loader keeps its card
+  engine, its menu and its cheats: Hazy Maze Cave in 2 players filled all
+  of it, and the next card read ran into data. The co-op now takes that
+  arena only when every word of it is zero (nothing lives there); else
+  its allocations go to the actors' heap, as before that heap existed.
+  On a 3DS, an emulator or a cartridge, nothing changes.
+- Lab: LAB_LOADER=1 fills the loader's range (0x023DA400..0x023FF000)
+  with a pattern before the game starts; tools/loader_check.py reads it
+  back. 2 and 4 players, levels 1 to 12: the pattern intact, no heap
+  failure (log 191).
+
 ## A new file's opening
 
 - A new file in co-op plays the game's opening, as alone: Peach's

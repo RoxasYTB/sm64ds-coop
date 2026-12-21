@@ -482,6 +482,16 @@ static void LabActors(LabInst &in, const LabBox &b, std::ostringstream &o) {
 }
 
 // ---- one console ----
+// LAB_LOADER=1: a resident loader simulated (nds-bootstrap in DS mode, B4DS; issues #20 #32): its
+// code where retail's ARM7 arena is free, from its card engine's lowest spot (DLDI) to the shared
+// page. Filled with a pattern before the game's first instruction; tools/loader_check.py reads it
+// back (each word still the pattern: nothing of the game's wrote there)
+static constexpr u32 kLoaderLo = 0x023DA400, kLoaderHi = 0x023FF000, kLoaderWord = 0xE12FFF1E; // (bx lr)
+static void Lab_LoaderFill(LabInst &in) {
+    static const bool on = getenv("LAB_LOADER") && atoi(getenv("LAB_LOADER"));
+    if (!on) return;
+    for (u32 a = kLoaderLo; a < kLoaderHi; a += 4) memcpy(Ram(in, a), &kLoaderWord, 4);
+}
 static bool Inst_Boot(LabInst &in) {
     auto b9 = ReadFile(gBios + "/biosnds9.rom"), b7 = ReadFile(gBios + "/biosnds7.rom");
     auto fwd = ReadFile(gBios + "/firmware.bin");
@@ -555,6 +565,7 @@ static bool Inst_Boot(LabInst &in) {
     in.nds->SetNDSCart(std::move(cart));
     in.nds->Reset();
     in.nds->SetupDirectBoot("sm64ds.nds");
+    Lab_LoaderFill(in);
     in.nds->Start();
     in.lab = 0;
     return true;
@@ -1184,6 +1195,7 @@ static bool ResetOne(int i) {
         Lab_MpFlush(in.id); // (what the radio held for it came before the power cycle: a DS off and on hears none of it)
         in.sysBase = before - in.nds->LabSysT();
         in.nds->SetupDirectBoot("sm64ds.nds");
+        Lab_LoaderFill(in);
         in.lab = 0;
         {
             std::lock_guard<std::mutex> sl(in.scLock);

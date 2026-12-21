@@ -281,7 +281,10 @@ static int coop_gap_has(const void *p) {
    retail, ~156 KB): the retail ARM7 takes nothing from it (all zero through a
    4-player session, wireless and sound on). Above COOP_EX_KEEP (left to the
    ARM7 in case), it becomes a heap of ours: where the root's allocations go
-   once the root is full, before the actors' heap and the holes. 194: made */
+   once the root is full, before the actors' heap and the holes. 194: made.
+   Unless a word of it is not zero: a loader lives there (nds-bootstrap in DS
+   mode puts its card engine, its menu and its cheats in it; a flashcard's
+   kernel too: issues #20 #32), and its free words between are its buffers */
 #define COOP_EX_KEEP 0x2000
 extern "C" unsigned int OS_GetArenaLo(int id);
 extern "C" unsigned int OS_GetArenaHi(int id);
@@ -294,7 +297,7 @@ extern "C" HeapBase *coop_ex_heap(void) { return s_ex_heap; } /* (IRQ-safe: neve
 #define COOP_EX_LO_MIN (HW_MAIN_MEM_END - 0x3c000u)
 #define COOP_EX_HI_MAX (HW_MAIN_MEM_END - 0x1000u)
 static void coop_ex_heap_in(void) { /* (the main loop's first frame: NNS heap calls are not for an IRQ) */
-    u32 lo, hi;
+    u32 lo, hi, a;
     if (s_ex_tried)
         return;
     s_ex_tried = 1;
@@ -302,6 +305,9 @@ static void coop_ex_heap_in(void) { /* (the main loop's first frame: NNS heap ca
     hi = HW_MAIN_MEM | (OS_GetArenaHi(1) & COOP_MAIN_MEM_MASK);
     lo = (lo + COOP_EX_KEEP + 31) & ~31u;
     hi &= ~31u;
+    for (a = lo; a < hi; a += sizeof(u32))
+        if (*(volatile u32 *)a != 0)
+            hi = lo; /* (a loader's: none of it) */
     if (lo >= COOP_EX_LO_MIN && hi <= COOP_EX_HI_MAX && hi > lo + 32768u)
         s_ex_heap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
     coop_log(194, (int)(lo & COOP_LOG_LOW24), (int)(hi - lo), s_ex_heap != 0);

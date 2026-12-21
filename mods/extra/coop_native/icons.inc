@@ -117,6 +117,8 @@ static const u16 s_minimap_area[4] = {384, 269, 265, 400};
 static u8 s_minimap_px[32 * 32];
 static u16 s_minimap_palette[4][16]; /* each area's row */
 static u16 s_minimap_use[3];     /* the story indices each character's own icons use (0: not known yet) */
+#define COOP_OAM_CHAR_NAME 0x3ff /* attr2: the character name (its first tile) */
+#define COOP_OAM_X         0x1ff /* attr1: x */
 static u16 coop_minimap_use(int ch) { /* its four icons' head pieces (its own row) */
     int f, n, k, w, h, xx, yy;
     u16 u = 1;
@@ -125,8 +127,8 @@ static u16 coop_minimap_use(int ch) { /* its four icons' head pieces (its own ro
     for (f = 0; f < 4; f++) {
         const OamEntry *s = g_oam::g_mm_player_icons[ch * 4 + f];
         for (n = 0; n < 3; n++) {
-            int t = s[n].attr2 & 0x3ff;
-            if ((s[n].attr2 >> 12) == 10 + ch) {
+            int t = s[n].attr2 & COOP_OAM_CHAR_NAME;
+            if ((s[n].attr2 >> GX_OAM_ATTR2_CPARAM_SHIFT) == 10 + ch) {
                 coop_object_size(&s[n], &w, &h);
                 for (yy = 0; yy < h; yy++)
                     for (xx = 0; xx < w; xx++) {
@@ -168,8 +170,8 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
     for (n = 0; n < 2 && s[n].attr3 != 65535; n++)
         ;
     for (k = n; k >= 0; k--) { /* the last entry is the bottom one */
-        int t = s[k].attr2 & 0x3ff, row = (s[k].attr2 >> 12) - 10, mine;
-        int ax = s[k].attr1 & 0x1ff, ay = s[k].attr0 & U8_MAX;
+        int t = s[k].attr2 & COOP_OAM_CHAR_NAME, row = (s[k].attr2 >> GX_OAM_ATTR2_CPARAM_SHIFT) - 10, mine;
+        int ax = s[k].attr1 & COOP_OAM_X, ay = s[k].attr0 & U8_MAX;
         if (row < 0 || row > 2)
             row = own;
         mine = row == own;
@@ -366,6 +368,6 @@ extern "C" void coop_fix_star_sel_icon_x(void) {
     {
         OamEntry *l = ch == 0 ? g_life_icon_mario : ch == 1 ? g_life_icon_luigi : g_life_icon_wario;
         for (i = 0; i < 4; i++)
-            l[i].attr2 = (u16)((l[i].attr2 & 0x0fff) | (p << 12));
+            l[i].attr2 = (u16)((l[i].attr2 & (u16)~GX_OAM_ATTR2_CPARAM_MASK) | (p << GX_OAM_ATTR2_CPARAM_SHIFT));
     }
 }

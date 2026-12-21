@@ -42,6 +42,8 @@ extern "C" {
 #define COOP_ARM_PUSH_R4_R11_LR 0xe92d4ff0u /* stmdb sp!, {r4-r11, lr} */
 #define COOP_ARM_OP_MASK      0xff000000u /* the condition and the opcode */
 #define COOP_ARM_COND_SHIFT   28
+#define COOP_ARM_COND_AL 14 /* always */
+#define COOP_ARM_COND_LE 13
 #define COOP_ARM_B            0xea000000u /* b, always */
 #define COOP_ARM_BL           0xeb000000u /* bl, always */
 #define COOP_ARM_B_ANY_COND   0x0a000000u /* b's opcode, its condition apart */
@@ -696,6 +698,12 @@ typedef struct CoopLinkStepIn {
 #define COOP_IN_PAUSED_SHIFT 7
 #define COOP_IN_MSG_SEQ     0x3f   /* pad: the message boxes closed (count), the last choice above */
 #define COOP_IN_ANS_SHIFT   6
+/* CoopSyncV.tm (coop_sync_take_v): the state's timer (15 bits), or in a talk the talk's id
+   (6 low bits) and the head's pitch; the body's animation plays once */
+#define COOP_TM_ONCE       0x8000u
+#define COOP_TM_TALK       0x4000u
+#define COOP_TM_TALK_ID    0x3f
+#define COOP_TM_TALK_SHIFT 8
 typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the truth */
     s16 f;            /* -1 = none yet */
     s16 ry;

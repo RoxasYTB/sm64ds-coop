@@ -1,5 +1,6 @@
 /* coop_native.cpp's part: Yoshi's eggs and their colours. Included by coop_native.cpp in its
    place (one translation unit: not built alone). */
+#define COOP_EGG_STAR 0x80 /* m_egg_params (register_egg_coin_count's b2), an egg's param: a silver star in it */
 /* A red, blue or yellow Yoshi's eggs are spotted in its colour, on every
    console: the egg model's palette with its greens turned to that Yoshi's
    colour, put in palette VRAM once per stage (it is reset at each one), and
@@ -34,7 +35,7 @@ static void coop_eggs_drop(daPly_c *p) {
         if (e == 0)
             continue;
         p->m_held_obj_queue[i] = 0;
-        if (e->m_param_high & 0x80)
+        if (e->m_param_high & COOP_EGG_STAR)
             e->untrack_star(e->m_star_slot);
         e->mark_for_destruction();
     }
@@ -51,7 +52,7 @@ static void coop_eggs_give(daPly_c *p, u8 egg) {
         return;
     p->m_egg_params = egg;
     p->spawn_egg(); /* clears m_egg_params */
-    if ((egg & 0x80) && (p->m_loaded_resource_flags & 1) == 0) {
+    if ((egg & COOP_EGG_STAR) && (p->m_loaded_resource_flags & 1) == 0) {
         load_silver_star_and_number();
         p->m_loaded_resource_flags |= 1;
     }
@@ -63,6 +64,7 @@ extern "C" void *load_file(int handle);
 extern "C" void deallocate(void *ptr);
 extern SharedFileRef g_yoshi_egg_model_file, g_yoshi_cube_egg_model_file; /* the two egg models */
 /* a green made colour aid k's: 1 red (as v1.1), 2 blue, 3 yellow; 0 as is */
+#define COOP_COLOUR_ALPHA 0x8000 /* (a 1555 colour's bit 15: kept) */
 static u16 coop_colour_of(u32 c, int k) {
     u32 r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31, hi;
     if (k == 0 || !(g > r + 3 && g > b + 3))
@@ -70,12 +72,12 @@ static u16 coop_colour_of(u32 c, int k) {
     hi = g + (g >> 1);
     hi = hi > 31 ? 31 : hi;
     if (k == 1)
-        c = hi | r << 5 | b << 10 | (c & 0x8000);
+        c = hi | r << 5 | b << 10 | (c & COOP_COLOUR_ALPHA);
     else if (k == 2)
-        c = r | ((g * 5) >> 3) << 5 | hi << 10 | (c & 0x8000);
+        c = r | ((g * 5) >> 3) << 5 | hi << 10 | (c & COOP_COLOUR_ALPHA);
     else {
         u32 y = g + (g >> 3);
-        c = (y > 31 ? 31 : y) | g << 5 | b << 10 | (c & 0x8000);
+        c = (y > 31 ? 31 : y) | g << 5 | b << 10 | (c & COOP_COLOUR_ALPHA);
     }
     return (u16)c;
 }

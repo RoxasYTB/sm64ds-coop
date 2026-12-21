@@ -375,7 +375,7 @@ static void coop_mips_pre(dActor_c *a) {
         daMip_c *m = (daMip_c *)a;
         s_sync.keyKeep = g_save_block.file.event_flags;
         COOP_HOT.keySet = 1;
-        g_save_block.file.event_flags = (g_save_block.file.event_flags & ~FILE_EVENT_LAKITU_TALK_DONE) | (s_sync.keyOn ? 0x20000u : 0);
+        g_save_block.file.event_flags = (g_save_block.file.event_flags & ~FILE_EVENT_LAKITU_TALK_DONE) | (s_sync.keyOn ? (u32)FILE_EVENT_LAKITU_TALK_DONE : 0);
         if ((a->m_flags & MFLAG_YOSHI_MOUTH_B) && m->m_talk_state == 0 && coop_mips_is_player(a->m_eating_player) &&
             m->m_talking_player != a->m_eating_player) {
             m->m_talking_player = a->m_eating_player; /* in a Yoshi's mouth: the eater talks */
@@ -695,7 +695,7 @@ int coop_puppet_behavior(daPly_c *p) {
         if (t->f != (s16)run)
             t = &pm->rx;
         coop_head_held(p, t->st, t->anim, t->afr, (s16)((s16)run - t->f));
-        if (coop_sync_talk_stats(t->st) && pm->rxv[t->f & 15].f == t->f && (pm->rxv[t->f & 15].tm & 0x4000)) {
+        if (coop_sync_talk_stats(t->st) && pm->rxv[t->f & 15].f == t->f && (pm->rxv[t->f & 15].tm & COOP_TM_TALK)) {
             /* its look up (or down) at the one it talks to, as its owner has it */
             p->m_head_rot[0] = (s16)((s8)(u8)pm->rxv[t->f & 15].tm << 8);
             p->m_head_rot[1] = p->m_head_rot[2] = 0;

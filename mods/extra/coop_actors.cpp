@@ -28,6 +28,7 @@
 #include "nitro/cp/cp_divide.h"
 #include "nitro/cp/cp_square_root.h"
 #include "game/actor/profile_ids.h"
+#include "nitro/gx/gx_3d_immediate_commands.h"
 
 extern "C" fx32 coop_coin_mag(const VecFx32 *camSpace);
 extern unsigned char g_game_mode;
@@ -64,9 +65,10 @@ extern "C" u16 OS_GetTickLo(void);
    not blue (init_resources, m_coin_type's one writer, sets 0 for an actor_id_value
    other than 0x121 / 0x122). */
 unsigned int death_table_get_bit(int id);
+#define COOP_COIN_MOUTH_BITS 0xe0000 /* m_flags: in a Yoshi's mouth (coin.cpp's COIN_YOSHI_MOUTH_BITS) */
 static inline int coop_coin_idle(const daCoin_c *c, u32 fl) {
     s32 bt = c->m_behavior_type, id = c->m_death_table_id;
-    return (bt == 1 || bt == 7) && (c->m_coin_flags & 3) == 1 && (fl & 0xe0000) == 0 &&
+    return (bt == 1 || bt == 7) && (c->m_coin_flags & 3) == 1 && (fl & COOP_COIN_MOUTH_BITS) == 0 &&
            c->md_cc_c.other_owner == 0 && c->actor_id_value != PROFILE_BLUE_COIN && (c->m_coin_type != 1 || c->m_block_scanned) &&
            g_game_mode != 1 && /* death_table_get_bit(id) == 0, inline: */
            (id < 0 || (s_actor_death_table[s_level_part_table[g_current_sublevel]][id >> 5] & (1u << (id & 0x1f))) == 0);
@@ -77,7 +79,7 @@ static s32 coop_coin_off(daCoin_c *c);
 extern "C" s32 coop_coin_behavior(daCoin_c *c) {
     u32 fl = c->m_flags;
     s32 bt = c->m_behavior_type;
-    if ((fl & 8) == 0 || (fl & 0xe0000) != 0 || (bt != 1 && bt != 7) || (c->m_coin_flags & 3) != 1 ||
+    if ((fl & 8) == 0 || (fl & COOP_COIN_MOUTH_BITS) != 0 || (bt != 1 && bt != 7) || (c->m_coin_flags & 3) != 1 ||
         c->md_cc_c.other_owner != 0 || c->m_coin_type != 0 || g_game_mode == 1 ||
         death_table_get_bit(c->m_death_table_id) != 0)
         return coop_coin_main(c);
@@ -196,7 +198,8 @@ static s32 coop_coin_slow(daCoin_c *c) {
 static inline int coop_own_by(const dBgCh *q, const dActor_c *a) { /* dBgCh::is_owned_by */
     return a != 0 && q->m_owner == a && q->m_owner_unique_id == (s32)a->unique_id;
 }
-static inline int coop_actors_near(s32 d) { return (u32)d + 0x1fffffffu < 0x3fffffffu; } /* |d| < 2^29 */
+#define COOP_ACTORS_NEAR 0x20000000u /* 2^29 */
+static inline int coop_actors_near(s32 d) { return (u32)d + (COOP_ACTORS_NEAR - 1) < 2 * COOP_ACTORS_NEAR - 1; } /* |d| < 2^29 */
 /* coop_actors_far (coop_actors_far_c below, the reference: COOP_O1_VERIFY) in ARM asm,
    step for step: |d| < 2^29 as d < 2^29 and d + 2^29 > 0 (the same s32 set
    as (u32)d + 0x1fffffff < 0x3fffffff), -d > r as d + r < 0 (signed flags:
@@ -926,13 +929,13 @@ static void coop_pic_gate_normals(daPicGate_c *g) { /* daPicGate_c::build_normal
             s32 ny = (s32)(((s64)az * bx - (s64)ax * bz + FX32_CONST(0.5)) >> 12);
             s32 nz = (s32)(((s64)ax * by - (s64)ay * bx + FX32_CONST(0.5)) >> 12) >> 1;
             s64 sq = (s64)nx * nx + (s64)ny * ny + (s64)nz * nz, scale;
-            CP_SetDiv64_64((u64)0x1000000 << 32, (u64)sq); /* VEC_Normalize's */
+            CP_SetDiv64_64((u64)(FX32_ONE * FX32_ONE) << 32, (u64)sq); /* VEC_Normalize's */
             CP_SetSqrt64((u64)(sq << 2));
             scale = coop_pic_gate_mul(CP_GetDivResult64(), (s32)CP_GetSqrtResult32());
             nx = (s32)((coop_pic_gate_mul(scale, nx) + (1LL << 44)) >> 45);
             ny = (s32)((coop_pic_gate_mul(scale, ny) + (1LL << 44)) >> 45);
             nz = (s32)((coop_pic_gate_mul(scale, nz) + (1LL << 44)) >> 45);
-            p->normal = (u32)(nx >> 3 & 0x3ff) | (u32)(ny >> 3 & 0x3ff) << 10 | (u32)(nz >> 3 & 0x3ff) << 20;
+            p->normal = GX_VECFX10(nx, ny, nz);
         }
     }
 #if COOP_PERF
@@ -1139,6 +1142,25 @@ extern "C" asm void coop_kc_ground_t(void) {
 static const u32 s_actors_w_kc_ground[] = {0xe1a00140u, 0xe2606000u, 0xe1d710b8u, 0xe3a02006u}; /* +0x254 */
 static const u32 s_actors_w_kc_ground_h[] = {0xe59b1004u, 0xe5990018u, 0xe0861001u, 0xe1510000u, 0xba00000fu,
                                  0xe59d0014u, 0xe1500001u, 0xaa00000cu, 0xe59d0028u, 0xe1500001u}; /* +0x3c4 */
+/* its offsets */
+#define COOP_KG_CHECK    0x254 /* s_actors_w_kc_ground's words */
+#define COOP_KG_AT       0x25c /* the patched word (the ldrh after dy = r6) */
+#define COOP_KG_BACK     0x260 /* the trampoline's way back */
+#define COOP_KG_H_CHECK  0x3c4 /* s_actors_w_kc_ground_h: retail's own H tests */
+#define COOP_KG_CONTINUE 0x418 /* the next prism */
+#define COOP_KG_WORD(o)  ((o) / 4)
+/* the trampoline's words */
+#define COOP_KG_LDR_R1_FP_4     0xe59b1004u /* ldr r1, [fp, #4]     vtx.y */
+#define COOP_KG_LDR_R0_SB_18    0xe5990018u /* ldr r0, [sb, #0x18]  origin.y */
+#define COOP_KG_ADD_R1_R6_R1    0xe0861001u /* add r1, r6, r1       H */
+#define COOP_KG_CMP_R1_R0       0xe1510000u /* cmp r1, r0 */
+#define COOP_KG_BLT_OUT         0xba000007u /* blt t[13] */
+#define COOP_KG_LDR_R0_SP_14    0xe59d0014u /* ldr r0, [sp, #0x14]  best_y */
+#define COOP_KG_CMP_R0_R1       0xe1500001u /* cmp r0, r1 */
+#define COOP_KG_BGE_OUT         0xaa000004u /* bge t[13] */
+#define COOP_KG_LDR_R0_SP_28    0xe59d0028u /* ldr r0, [sp, #0x28]  raw_y */
+#define COOP_KG_BLE_OUT         0xda000001u /* ble t[13] */
+#define COOP_KG_LDRH_R1_R7_8    0xe1d710b8u /* ldrh r1, [r7, #8]    (displaced) */
 static u32 coop_arm_b(u32 at, u32 to, u32 cond) {
     return cond << COOP_ARM_COND_SHIFT | COOP_ARM_B_ANY_COND | (((to - (at + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
 }
@@ -1146,33 +1168,33 @@ static void coop_kc_ground_patch(void) {
     volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
     u32 base = (u32)f, *t = (u32 *)(void *)&coop_kc_ground_t;
     int i;
-    if (f[0x25c / 4] != s_actors_w_kc_ground[2])
+    if (f[COOP_KG_WORD(COOP_KG_AT)] != s_actors_w_kc_ground[2])
         return; /* (patched, or not this body) */
     for (i = 0; i < 4; i++)
-        if (f[596 / 4 + i] != s_actors_w_kc_ground[i])
+        if (f[COOP_KG_WORD(COOP_KG_CHECK) + i] != s_actors_w_kc_ground[i])
             return;
     for (i = 0; i < 10; i++)
-        if (f[964 / 4 + i] != s_actors_w_kc_ground_h[i])
+        if (f[COOP_KG_WORD(COOP_KG_H_CHECK) + i] != s_actors_w_kc_ground_h[i])
             return;
-    t[0] = 0xe59b1004u;  /* ldr r1, [fp, #4]     vtx.y */
-    t[1] = 0xe5990018u;  /* ldr r0, [sb, #0x18]  origin.y */
-    t[2] = 0xe0861001u;  /* add r1, r6, r1       H */
-    t[3] = 0xe1510000u;  /* cmp r1, r0 */
-    t[4] = 0xba000007u;  /* blt t[13] */
-    t[5] = 0xe59d0014u;  /* ldr r0, [sp, #0x14]  best_y */
-    t[6] = 0xe1500001u;  /* cmp r0, r1 */
-    t[7] = 0xaa000004u;  /* bge t[13] */
-    t[8] = 0xe59d0028u;  /* ldr r0, [sp, #0x28]  raw_y */
-    t[9] = 0xe1500001u;  /* cmp r0, r1 */
-    t[10] = 0xda000001u; /* ble t[13] */
-    t[11] = 0xe1d710b8u; /* ldrh r1, [r7, #8]    (displaced) */
-    t[12] = coop_arm_b((u32)&t[12], base + 608, 14);
-    t[13] = coop_arm_b((u32)&t[13], base + 1048, 14);
+    t[0] = COOP_KG_LDR_R1_FP_4;
+    t[1] = COOP_KG_LDR_R0_SB_18;
+    t[2] = COOP_KG_ADD_R1_R6_R1;
+    t[3] = COOP_KG_CMP_R1_R0;
+    t[4] = COOP_KG_BLT_OUT;
+    t[5] = COOP_KG_LDR_R0_SP_14;
+    t[6] = COOP_KG_CMP_R0_R1;
+    t[7] = COOP_KG_BGE_OUT;
+    t[8] = COOP_KG_LDR_R0_SP_28;
+    t[9] = COOP_KG_CMP_R0_R1;
+    t[10] = COOP_KG_BLE_OUT;
+    t[11] = COOP_KG_LDRH_R1_R7_8;
+    t[12] = coop_arm_b((u32)&t[12], base + COOP_KG_BACK, COOP_ARM_COND_AL);
+    t[13] = coop_arm_b((u32)&t[13], base + COOP_KG_CONTINUE, COOP_ARM_COND_AL);
     DC_FlushRange(t, 14 * 4);
     IC_InvalidateRange(t, 14 * 4);
-    f[0x25c / 4] = coop_arm_b(base + 604, (u32)t, 14);
-    DC_FlushRange((const void *)&f[0x25c / 4], 4);
-    IC_InvalidateRange((void *)&f[0x25c / 4], 4);
+    f[COOP_KG_WORD(COOP_KG_AT)] = coop_arm_b(base + COOP_KG_AT, (u32)t, COOP_ARM_COND_AL);
+    DC_FlushRange((const void *)&f[COOP_KG_WORD(COOP_KG_AT)], 4);
+    IC_InvalidateRange((void *)&f[COOP_KG_WORD(COOP_KG_AT)], 4);
 }
 #if COOP_OPT_KCGND_DIV
 /* The same function, one step earlier: each floor prism's
@@ -1227,13 +1249,18 @@ GD_out:
     add     pc, lr, #0x1c4
 }
 /* bl FX_Div at +0x250 becomes bl coop_kc_ground_div (its neighbours checked) */
+#define COOP_KG_DIV_CALL     0x250
+#define COOP_KG_ADD_R0_R0_R3 0xe0800003u /* add r0, r0, r3 (before) */
+#define COOP_KG_MOV_R0_ASR_2 0xe1a00140u /* mov r0, r0, asr #2 (after) */
+#define COOP_KG_RSB_R6_R0    0xe2606000u /* rsb r6, r0, #0 */
 static u32 coop_arm_blob(u32 at, u32 to) {
     return COOP_ARM_BL | (((to - (at + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
 }
 static void coop_kc_ground_div_patch(void) {
     volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
-    u32 at = (u32)f + 592;
-    if (f[0x24c / 4] != 0xe0800003u || f[0x254 / 4] != 0xe1a00140u || f[0x258 / 4] != 0xe2606000u)
+    u32 at = (u32)f + COOP_KG_DIV_CALL;
+    if (f[COOP_KG_WORD(COOP_KG_DIV_CALL) - 1] != COOP_KG_ADD_R0_R0_R3 || f[COOP_KG_WORD(COOP_KG_DIV_CALL) + 1] != COOP_KG_MOV_R0_ASR_2 ||
+        f[COOP_KG_WORD(COOP_KG_DIV_CALL) + 2] != COOP_KG_RSB_R6_R0)
         return; /* (not this body) */
     u32 from = coop_arm_blob(at, (u32)&FX_Div), to = coop_arm_blob(at, (u32)(void *)&coop_kc_ground_div);
     if (COOP_COLL_OFF(128)) { /* (retail's call back) */
@@ -1241,11 +1268,11 @@ static void coop_kc_ground_div_patch(void) {
         from = to;
         to = t;
     }
-    if (f[0x250 / 4] != from)
+    if (f[COOP_KG_WORD(COOP_KG_DIV_CALL)] != from)
         return; /* (as it should be already) */
-    f[0x250 / 4] = to;
-    DC_FlushRange((const void *)&f[0x250 / 4], 4);
-    IC_InvalidateRange((void *)&f[0x250 / 4], 4);
+    f[COOP_KG_WORD(COOP_KG_DIV_CALL)] = to;
+    DC_FlushRange((const void *)&f[COOP_KG_WORD(COOP_KG_DIV_CALL)], 4);
+    IC_InvalidateRange((void *)&f[COOP_KG_WORD(COOP_KG_DIV_CALL)], 4);
 }
 #endif
 #if COOP_OPT_KCGND_NZ
@@ -1255,19 +1282,27 @@ static void coop_kc_ground_div_patch(void) {
    a nop. r0..r3 and r12 are written before they are read again after it
    (+0x214..+0x230), as after the call. */
 extern "C" char _ZN7dBgW_Kc20is_near_zero_divisorEi[];
+#define COOP_KG_NZ_CHECK      0x1d0 /* ldrsh, cmp, ble: ny > 0 */
+#define COOP_KG_NZ_CALL       0x208 /* bl is_near_zero_divisor, cmp, bne */
+#define COOP_KG_LDRSH_R0_R0_2 0xe1d000f2u /* ldrsh r0, [r0, #2] */
+#define COOP_KG_CMP_R0_0      0xe3500000u /* cmp r0, #0 */
+#define COOP_KG_BLE_CONTINUE  0xda00008eu /* ble +0x418 */
+#define COOP_KG_BNE_CONTINUE  0x1a000080u /* bne +0x418 */
+#define COOP_KG_CMP_R0_8      0xe3500008u /* cmp r0, #8 */
 static void coop_kc_ground_nz_patch(void) {
     volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
     u32 base = (u32)f;
-    if (f[0x1d0 / 4] != 0xe1d000f2u || f[0x1d4 / 4] != 0xe3500000u || f[0x1d8 / 4] != 0xda00008eu)
+    if (f[COOP_KG_WORD(COOP_KG_NZ_CHECK)] != COOP_KG_LDRSH_R0_R0_2 || f[COOP_KG_WORD(COOP_KG_NZ_CHECK) + 1] != COOP_KG_CMP_R0_0 ||
+        f[COOP_KG_WORD(COOP_KG_NZ_CHECK) + 2] != COOP_KG_BLE_CONTINUE)
         return; /* (not this body) */
     u32 retail[3], fast[3];
     const u32 *from, *to;
     int i;
-    retail[0] = COOP_ARM_BL | ((((u32)_ZN7dBgW_Kc20is_near_zero_divisorEi - (base + 520 + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
-    retail[1] = 0xe3500000u;                              /* cmp r0, #0 */
-    retail[2] = 0x1a000080u;                              /* bne +0x418 */
-    fast[0] = 0xe3500008u;                                /* cmp r0, #8 */
-    fast[1] = coop_arm_b(base + 524, base + 1048, 13); /* ble +0x418 */
+    retail[0] = COOP_ARM_BL | ((((u32)_ZN7dBgW_Kc20is_near_zero_divisorEi - (base + COOP_KG_NZ_CALL + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
+    retail[1] = COOP_KG_CMP_R0_0;
+    retail[2] = COOP_KG_BNE_CONTINUE;
+    fast[0] = COOP_KG_CMP_R0_8;
+    fast[1] = coop_arm_b(base + COOP_KG_NZ_CALL + 4, base + COOP_KG_CONTINUE, COOP_ARM_COND_LE); /* ble +0x418 */
     fast[2] = COOP_ARM_NOP;                                /* mov r0, r0 */
     from = retail;
     to = fast;
@@ -1276,12 +1311,12 @@ static void coop_kc_ground_nz_patch(void) {
         to = retail;
     }
     for (i = 0; i < 3; i++)
-        if (f[520 / 4 + i] != from[i])
+        if (f[COOP_KG_WORD(COOP_KG_NZ_CALL) + i] != from[i])
             return; /* (as it should be already) */
     for (i = 0; i < 3; i++)
-        f[520 / 4 + i] = to[i];
-    DC_FlushRange((const void *)&f[0x208 / 4], 12);
-    IC_InvalidateRange((void *)&f[0x208 / 4], 12);
+        f[COOP_KG_WORD(COOP_KG_NZ_CALL) + i] = to[i];
+    DC_FlushRange((const void *)&f[COOP_KG_WORD(COOP_KG_NZ_CALL)], 12);
+    IC_InvalidateRange((void *)&f[COOP_KG_WORD(COOP_KG_NZ_CALL)], 12);
 }
 #endif
 /* every frame (coop_cap_hook_in) */

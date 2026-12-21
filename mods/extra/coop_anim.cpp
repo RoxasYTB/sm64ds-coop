@@ -289,16 +289,20 @@ static HeapBase *s_ex_heap;
 static u8 s_ex_tried;
 static u16 s_ex_n; /* root allocations it took (195 every 64th) */
 extern "C" HeapBase *coop_ex_heap(void) { return s_ex_heap; } /* (IRQ-safe: never makes it) */
+#define COOP_MAIN_MEM_MASK (HW_MAIN_MEM_END - HW_MAIN_MEM - 1) /* (an address in the 4 MB) */
+/* the arena 1 room it takes: within the last 240 KB, below the shared page */
+#define COOP_EX_LO_MIN (HW_MAIN_MEM_END - 0x3c000u)
+#define COOP_EX_HI_MAX (HW_MAIN_MEM_END - 0x1000u)
 static void coop_ex_heap_in(void) { /* (the main loop's first frame: NNS heap calls are not for an IRQ) */
     u32 lo, hi;
     if (s_ex_tried)
         return;
     s_ex_tried = 1;
-    lo = HW_MAIN_MEM | (OS_GetArenaLo(1) & 0x3fffffu); /* (the table's 0x027... mirror: the cached 4 MB) */
-    hi = HW_MAIN_MEM | (OS_GetArenaHi(1) & 0x3fffffu);
+    lo = HW_MAIN_MEM | (OS_GetArenaLo(1) & COOP_MAIN_MEM_MASK); /* (the table's 0x027... mirror: the cached 4 MB) */
+    hi = HW_MAIN_MEM | (OS_GetArenaHi(1) & COOP_MAIN_MEM_MASK);
     lo = (lo + COOP_EX_KEEP + 31) & ~31u;
     hi &= ~31u;
-    if (lo >= 0x023c4000u && hi <= 0x023ff000u && hi > lo + 32768u)
+    if (lo >= COOP_EX_LO_MIN && hi <= COOP_EX_HI_MAX && hi > lo + 32768u)
         s_ex_heap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
     coop_log(194, (int)(lo & COOP_LOG_LOW24), (int)(hi - lo), s_ex_heap != 0);
 }

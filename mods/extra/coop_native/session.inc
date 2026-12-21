@@ -606,12 +606,6 @@ extern "C" u32 coop_talk_id(const daPly_c *p);
 extern "C" int coop_talk_meet(daPly_c *c, u32 st);
 extern "C" void coop_talk_koopa_free(void);
 extern "C" void coop_talk_step(daPly_c *q, u32 st, u8 step, u8 base);
-/* CoopSyncV.tm: the state's timer (15 bits), or in a talk the talk's id
-   (6 low bits) and the head's pitch; the body's animation plays once */
-#define COOP_TM_ONCE       0x8000u
-#define COOP_TM_TALK       0x4000u
-#define COOP_TM_TALK_ID    0x3f
-#define COOP_TM_TALK_SHIFT 8
 static void coop_sync_take_v(CoopSyncV *v, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     u32 tm = p->m_state_timer > S16_MAX ? S16_MAX : p->m_state_timer;

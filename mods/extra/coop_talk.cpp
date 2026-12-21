@@ -133,7 +133,7 @@ extern "C" int coop_talk_truth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 b
        now, still at step 0 (coop_talk_step then takes his box's step), or the
        copy stays out of it and his talk's end parts (L36 4P) */
     if (!coop_talk_talking(q) && (step & 15) <= 2 && q->m_eating_player == 0) {
-        id = ((tm >> 8) & 0x3fu) | (u32)(step >> 4) << 6;
+        id = ((tm >> COOP_TM_TALK_SHIFT) & (u32)COOP_TM_TALK_ID) | (u32)(step >> 4) << 6;
         a = dActor_c::find_with_actor_id(TK_KOOPA, 0);
         if (a != 0 && (id == 0 || (int)id - 1 == a->m_death_table_id) && coop_talk_meet(q, st))
             return 1;
@@ -141,7 +141,7 @@ extern "C" int coop_talk_truth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 b
     /* (a talk met mid-way, or its box already up long: not started again here) */
     if (coop_talk_talking(q) || tf - s_talk_free_f > COOP_TK_FRESH || (step & 15) > 2 || q->m_eating_player != 0)
         return 0;
-    id = ((tm >> 8) & 0x3fu) | (u32)(step >> 4) << 6;
+    id = ((tm >> COOP_TM_TALK_SHIFT) & (u32)COOP_TM_TALK_ID) | (u32)(step >> 4) << 6;
     if (id == 0)
         return 0;
     a = coop_find_object((int)id - 1);
@@ -158,7 +158,7 @@ extern "C" int coop_talk_truth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 b
     q->m_pos = pos;
     q->m_talk_actor = a;       /* as start_talk */
     q->m_state_step = 0;
-    s_talk_arm = (u8)(1 + (base & 0x3f));
+    s_talk_arm = (u8)(1 + (base & COOP_IN_MSG_SEQ));
     s_talk_arm_a = a;
     coop_log(130, tf, a->actor_id_value, (int)id - 1);
     return 1;
@@ -218,8 +218,8 @@ extern "C" void coop_talk_step(daPly_c *q, u32 st, u8 step, u8 base) {
         return;
     q->m_state_arg = 0; /* (run_intro_talk's show_message: d 0, e 0) */
     q->m_state_step = 2;
-    coop_talk_set_base(q->m_player_no, (u8)(base & 0x3f));
-    coop_log(138, q->m_player_no, a->actor_id_value, base & 0x3f); /* log 138 slot actor_id_value base */
+    coop_talk_set_base(q->m_player_no, (u8)(base & COOP_IN_MSG_SEQ));
+    coop_log(138, q->m_player_no, a->actor_id_value, base & COOP_IN_MSG_SEQ); /* log 138 slot actor_id_value base */
 }
 extern daPly_c::MachineState st_walk; /* st_walk: a talk's own end (st_talk_main step 6) */
 extern "C" u8 g_active_player_slot;

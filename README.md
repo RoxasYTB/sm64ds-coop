@@ -43,7 +43,14 @@ the castle grounds.
 Each release has its own notes on the [Releases](../../releases) page, and a
 full changelog in [`docs/coop/`](docs/coop).
 
-- 1.3.3 (latest): fixes for issues #9 to #23: a guest's console no longer
+- 1.3.4 (latest): the castle's mirror room no longer freezes when Mario
+  touches a Power Flower (issue #24); in 4 players the others keep playing
+  together while the host loads (Exit Course); a guest shows an error screen,
+  in the game's language, when the host left or runs another version; the
+  host refuses a guest of another version; the lobby says "WAITING FOR
+  FRIENDS...". **1.3.4 does not pair with 1.3.3 or older.** See the
+  [1.3.4 changelog](docs/coop/CHANGELOG-1.3.4.md).
+- 1.3.3: fixes for issues #9 to #23: a guest's console no longer
   writes the host's file over its own saves, and a console joining a running
   game plays the host's file (no more random stars, the right figures in the
   lobby); red coins, silver stars and coins kept when a player leaves; one
@@ -81,7 +88,7 @@ full changelog in [`docs/coop/`](docs/coop).
 What is still wrong: the [open issues](../../issues),
 [KNOWN-ISSUES.md](docs/coop/KNOWN-ISSUES.md), and the known bugs listed in
 the [v1.3 release notes](../../releases/tag/v1.3) and in the
-[1.3.3 changelog](docs/coop/CHANGELOG-1.3.3.md#known-issues).
+[1.3.4 changelog](docs/coop/CHANGELOG-1.3.4.md#known-issues).
 
 ## Screenshots
 
@@ -161,7 +168,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
 3. Download the `.xdelta` from the
    [Latest release](../../releases/latest), under *Assets*. Its name carries
    the version, for example
-   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.3.Europe.En.Fr.De.Es.It.xdelta`.
+   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.4.Europe.En.Fr.De.Es.It.xdelta`.
    It is not the game, only the list of changes to make to your dump.
 4. Apply it with an xdelta tool, for example
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser
@@ -170,7 +177,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
    xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
 5. Check the result. Each release's notes give the SHA-1 of the patched
-   ROM. For v1.3.3: `0953f232285d0b44ea6e83d8a881271f756514de`.
+   ROM. For v1.3.4: `6b6aa662e99e89b62d91102ce6a674edb866318e`.
 6. Give the patched ROM a short name and keep it (for example
    `sm64ds-coop.nds`). Your save is stored under that name (see
    [Saves](#saves)).
@@ -181,7 +188,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
   with the new `.xdelta`. Never apply a new `.xdelta` to an already patched
   ROM: it will not work.
 - Update every console. Versions often do not pair with each other
-  (1.3.3 does not pair with 1.3.2 or older).
+  (1.3.4 does not pair with 1.3.3 or older).
 - Keep the same file name, in the same folder, so the emulator finds your
   save again. Keep a copy of your `.sav` files first: this is a test build.
 
@@ -307,7 +314,7 @@ Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=b
 one bug per issue, titled with what happens and where. The template asks
 for:
 
-1. The version of the co-op (v1.3.3...) and that the ROM is the Europe
+1. The version of the co-op (v1.3.4...) and that the ROM is the Europe
    one (SHA-1 `1367529f...6cd7` before patching).
 2. Where it runs: emulator and its version (melonDS 1.1...) and how the
    players were started (*Launch new instance*, several PCs), or real DS
@@ -837,14 +844,14 @@ portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
 3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest)
    (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
    avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
-   du résultat est dans les notes de chaque version (v1.3.3 :
-   `0953f232285d0b44ea6e83d8a881271f756514de`).
+   du résultat est dans les notes de chaque version (v1.3.4 :
+   `6b6aa662e99e89b62d91102ce6a674edb866318e`).
 4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
    rangée sous ce nom.
 
 Mettre à jour : repatchez votre dump européen d'origine, jamais
-l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.3 ne
-s'apparie pas avec la 1.3.2 ni les plus anciennes). Gardez le même nom de fichier, dans
+l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.4 ne
+s'apparie pas avec la 1.3.3 ni les plus anciennes). Gardez le même nom de fichier, dans
 le même dossier, pour retrouver vos sauvegardes.
 
 ### Jouer
@@ -870,7 +877,12 @@ le même dossier, pour retrouver vos sauvegardes.
   monde est arrivé. Toutes les consoles doivent avoir exactement la même
   version.
 
-Nouveautés : [1.3.3](docs/coop/CHANGELOG-1.3.3.md) (issues #9 à #23 :
+Nouveautés : [1.3.4](docs/coop/CHANGELOG-1.3.4.md) (plus de blocage
+devant les fleurs de la salle du miroir, issue #24 ; à 4, les autres
+continuent ensemble pendant le chargement de l'hôte ; écran d'erreur dans la
+langue du jeu quand l'hôte est parti ou n'a pas la même version ; l'hôte
+refuse un invité d'une autre version ; « ATTENTE D'AMIS... » dans le salon),
+[1.3.3](docs/coop/CHANGELOG-1.3.3.md) (issues #9 à #23 :
 la sauvegarde d'un invité n'écrase plus ses propres fichiers, une console qui
 rejoint une partie en cours joue le fichier de l'hôte, pièces rouges et
 étoiles d'argent gardées quand un joueur part, un seul combat de boss,

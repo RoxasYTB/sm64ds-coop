@@ -1,4 +1,4 @@
-# Super Mario 64 DS - Co-op Edition: v1.3.4 (draft)
+# Super Mario 64 DS - Co-op Edition: v1.3.4
 
 Changes since v1.3.3 (tag `v1.3.3`). The game code changes: v1.3.4 does not
 pair with v1.3.3 or older, every console needs it.

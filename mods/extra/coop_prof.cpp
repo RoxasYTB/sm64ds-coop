@@ -82,15 +82,21 @@ struct OverlaySlot { /* FileLoader.cpp */
 extern struct OverlaySlot g_loaded_overlays[12];
 }
 
-#define COOP_TM3_L (*(volatile u16 *)0x0400010c)
-#define COOP_TM3_H (*(volatile u16 *)0x0400010e)
+#define COOP_TM_REGS 2 /* each timer's two u16 registers, from REG_TM0CNT_L */
+#define COOP_TM3_L ((&REG_TM0CNT_L)[3 * COOP_TM_REGS])
+#define COOP_TM3_H ((&REG_TM0CNT_L)[3 * COOP_TM_REGS + 1])
+#define COOP_TM_TOP 0x10000 /* (a timer counts up to it) */
+#define COOP_THUMB_BLX_REG      0x4780 /* blx rm */
+#define COOP_THUMB_BLX_REG_MASK 0xff87
+#define COOP_ARM_REG_SHIFT      0x10 /* a data op's shift by a register (bit 4, bit 7 clear) */
+#define COOP_ARM_REG_SHIFT_MASK 0x90
 #define COOP_PC_PERIOD 127 /* timer ticks at F/64 (523,656 Hz): ~4.1 kHz */
 #define COOP_PC_SPAN 0x180000u /* main RAM sampled by address: 0x02000000.. (code and overlays) */
 #define COOP_PC_NM (COOP_PC_SPAN >> 9)
 #define COOP_PC_NI (0x8000 >> 6)
 #define COOP_PC_W 8
 #define COOP_STK_PAT 0xc0dec0deu
-#define COOP_IRQ_STK_LO 0x023c39c0u /* the launcher thread's stack_bottom: below, the SYS stack's check word */
+#define COOP_IRQ_STK_LO ((u32)COOP_DTCM + 0x39c0) /* the launcher thread's stack_bottom: below, the SYS stack's check word */
 
 static u16 s_pace_m[COOP_PC_NM], s_pace_i[COOP_PC_NI];
 static u16 s_pace_watch[COOP_PC_W];      /* main-RAM buckets seen 32 bytes at a time (0xffff: none) */
@@ -146,7 +152,7 @@ static int coop_profile_movable(u32 w) {
         return rn != 15 && !(op == 3 && rm == 15); /* ldr/str */
     if ((w & COOP_ARM_BX_REG_MASK) == COOP_ARM_BX_REG)
         return rm != 15; /* bx */
-    if (rn == 15 || (op == 0 && rm == 15) || (op == 0 && (w & 0x90) == 16 && ((w >> 8) & 15) == 15))
+    if (rn == 15 || (op == 0 && rm == 15) || (op == 0 && (w & COOP_ARM_REG_SHIFT_MASK) == COOP_ARM_REG_SHIFT && ((w >> 8) & 15) == 15))
         return 0;
     return 1;
 }
@@ -199,7 +205,9 @@ static u8 s_inside; /* inside 1 coop_load_file, 2 save_data_to_cart, 4 NNS_SndAr
 static u32 s_sleep_trampoline[3], s_save_trampoline[3], s_sound_archive_trampoline[3];
 static u32 s_block_frame, s_block_max, s_block_n;
 static inline int coop_profile_main(void) { return OSi_ThreadInfo.current == &OSi_LauncherThread; }
-static inline int coop_profile_code_at(u32 a) { return a - HW_ITCM < 32768u || a - 0x02004000u < 0x1dc000u; }
+#define COOP_PC_CODE_LO    (HW_MAIN_MEM + 0x4000u) /* the ARM9 code and overlays */
+#define COOP_PC_CODE_BYTES 0x1dc000u
+static inline int coop_profile_code_at(u32 a) { return a - HW_ITCM < 32768u || a - COOP_PC_CODE_LO < COOP_PC_CODE_BYTES; }
 /* a return address: code, just after a call (BL/BLX, or mov lr, pc before
    a jump) */
 static int coop_profile_is_ret(u32 a) {
@@ -209,7 +217,7 @@ static int coop_profile_is_ret(u32 a) {
         if (!coop_profile_code_at(p - 4))
             return 0;
         h = *(const u16 *)(p - 2);
-        if ((h & 0xff87) == 18304)
+        if ((h & COOP_THUMB_BLX_REG_MASK) == COOP_THUMB_BLX_REG)
             return 1; /* blx rm */
         return ((h >> 11) == 31 || (h >> 11) == 29) && (*(const u16 *)(p - 4) >> 11) == 30;
     } else {
@@ -370,7 +378,7 @@ static void coop_profile_init(void) {
     m = OS_DisableInterrupts();
     COOP_TM3_H = 0;
     OSi_EnterTimerCallback(3, coop_pace_sample, 0);
-    COOP_TM3_L = (u16)(0x10000 - COOP_PC_PERIOD);
+    COOP_TM3_L = (u16)(COOP_TM_TOP - COOP_PC_PERIOD);
     COOP_TM3_H = 193; /* start, interrupt, F/64 */
     OS_RestoreInterrupts(m);
     s_hooks |= 4;

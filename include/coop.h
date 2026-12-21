@@ -61,6 +61,11 @@ extern "C" {
 #define COOP_LOG_LOW12 0xfff    /* (a log's value split in 12-bit halves: low, then >> 12) */
 /* main RAM with the debugger's extra 4 MB (a pointer test), and VRAM's bank */
 #define COOP_RAM_END          0x02800000u
+/* the link's DTCM (HW_DTCM, the SDK's SDK_AUTOLOAD_DTCM_START), as a constant: our
+   blocks in it (sync_state.inc's map), for C and the ITCM asm alike */
+#define COOP_DTCM             0x023c0000
+#define COOP_DTCM_HOT         (COOP_DTCM + 0x100)
+#define COOP_DTCM_COLLISION   (COOP_DTCM + 0x400)
 #define COOP_VRAM_BANK        6
 #define COOP_DISPCNT_OBJ_EXT_PLTT 0x80000000u /* DISPCNT bit 31: OBJ extended palettes */
 

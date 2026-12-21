@@ -236,6 +236,8 @@ static void coop_o1_tick(int k, int bad) {
         s_o1_n[k] = s_o1_bad[k] = 0;
     }
 }
+#define COOP_VIEW_DEPTH_MAX 0x3fffff /* (depth << 9 stays an s32) */
+#define COOP_VIEW_UNSET 0x5a5a5a5a /* (an answer not given: the verify's) */
 static s32 coop_view_rc(const dActor_c *a, s32 *own, s32 stop) {
     s32 best = S32_MAX, ax = a->m_pos.x >> 12, az = a->m_pos.z >> 12;
     s32 m = 250 + (a->m_clip_radius >> 9);
@@ -262,8 +264,8 @@ static s32 coop_view_rc(const dActor_c *a, s32 *own, s32 stop) {
             if (depth < 0)
                 depth = 0;
         }
-        if (depth > 0x3fffff)
-            depth = 0x3fffff;
+        if (depth > COOP_VIEW_DEPTH_MAX)
+            depth = COOP_VIEW_DEPTH_MAX;
         if ((depth << 9) < best)
             best = depth << 9;
         if (best <= stop) { /* (nearer than both thresholds: no other camera changes the answer) */
@@ -275,7 +277,7 @@ static s32 coop_view_rc(const dActor_c *a, s32 *own, s32 stop) {
     return best;
 }
 static s32 coop_o1_view_v(const dActor_c *a, s32 *own, s32 stop) {
-    s32 o1 = 0x5a5a5a5a, o2 = 0x5a5a5a5a;
+    s32 o1 = COOP_VIEW_UNSET, o2 = COOP_VIEW_UNSET;
     s32 r1 = coop_view_rc(a, &o1, stop);
     s32 r2 = coop_view_ra(a, &o2, stop, s_camera_view);
     coop_o1_tick(1, r1 != r2 || o1 != o2);

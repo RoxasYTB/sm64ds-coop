@@ -98,7 +98,7 @@ static void coop_lab_tick(void) {
             s_lab_trace_did = (s32)(s16)(u16)a; /* (0xffff: off) */
             s_lab_trace_f = (a >> 16) != 0 ? (s32)(a >> 16) : 128; /* (debug: the traced frames' start) */
         }
-        if (l->cmd == 6 && (a & 3) == 0 && a >= 0x02000000 && a < 0x02400000) {
+        if (l->cmd == 6 && (a & 3) == 0 && a >= HW_MAIN_MEM && a < HW_MAIN_MEM_END) {
             /* a word poked (debug: save flags, a boss's hit points): (old & ay) | ax */
             u32 *w = (u32 *)a;
             *w = (*w & (u32)l->ay) | (u32)l->ax;

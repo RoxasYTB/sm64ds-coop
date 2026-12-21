@@ -283,7 +283,7 @@ struct CoopHot {
     u8 ppN, padP[3];
     s32 pp[COOP_MAX_PLAYERS][3]; /* the session's players' positions at the frame's start (coop_coin_mag) */
 };
-#define COOP_HOT (*(CoopHot *)0x023c0100)
+#define COOP_HOT (*(CoopHot *)COOP_DTCM_HOT)
 /* the DTCM block's map: 0x023c0100 COOP_HOT (<= 0x300), 0x023c0400 s_collision_f
    (coop_collision_process's flag and height snapshot, COOP_CC_N * 16 = 0xc00), up
    to 0x023c1000 (the stack's low water: 0x023c2000) */

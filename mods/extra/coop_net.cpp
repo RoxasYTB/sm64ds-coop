@@ -62,8 +62,10 @@ void decompress_lz16(void *src, void *dst);
 #define NET_X 8
 #define NET_Y 184
 #define NET_WIN 32   /* frames a window */
-#define NET_OAM ((volatile u16 *)0x07000000)
-#define NET_POWCNT1 (*(volatile u16 *)0x04000304) /* bit 15: engine A on the top screen */
+#define NET_OAM ((volatile u16 *)HW_OAM)
+#define NET_DISP_A_TOP 0x8000 /* REG_POWCNT1 bit 15 (GX_SetDispSelect's): engine A on the top screen */
+#define NET_OAM_CHAR_NAME 0x3ff /* attr2: the character name */
+#define NET_OAM_OFF 0x200 /* attr0 bit 9 (not affine): not drawn */
 
 /* the blob's tile for each level (0x94 + n: 0, 1, 2 and 3 bars) */
 static const u8 s_net_src[4] = {0, 2, 4, 8};
@@ -244,7 +246,7 @@ static volatile u16 *coop_net_hw(void) {
     if (s_net.oam < 0)
         return 0;
     o = NET_OAM + s_net.oam * 4;
-    return (o[2] & 0x3ff) == NET_T0 ? o : 0;
+    return (o[2] & NET_OAM_CHAR_NAME) == NET_T0 ? o : 0;
 }
 /* ours in the slot (not when the sheet was loaded again over them) */
 static int coop_net_mine(void) {
@@ -270,7 +272,7 @@ static void coop_net_give(void) {
     if (!coop_net_mine())
         return;
     if ((o = coop_net_hw()) != 0)
-        o[0] |= 0x0200;
+        o[0] |= NET_OAM_OFF;
     coop_net_copy(0, s_net_original);
     s_net.slot = -1;
 }
@@ -282,7 +284,7 @@ extern "C" void coop_net_hold(int waited, int paused) {
     if (paused || waited < 8 || s_net.state != 1 || g_level_clear_screen_active != 0 || (o = coop_net_hw()) == 0)
         return;
     coop_net_show(0);
-    o[0] = (u16)((o[0] & ~0x0200) | (waited >= 30 && (waited & 8) ? 512 : 0)); /* (bit 9: off) */
+    o[0] = (u16)((o[0] & ~NET_OAM_OFF) | (waited >= 30 && (waited & 8) ? NET_OAM_OFF : 0));
 }
 
 /* the four icons, recoloured (once: the HUD's init_resources, co-op; the
@@ -319,7 +321,7 @@ extern "C" void coop_net_draw(void) {
         coop_net_give(); /* (the level clear: its message) */
         return;
     }
-    if ((NET_POWCNT1 & 0x8000) == 0)
+    if ((REG_POWCNT1 & NET_DISP_A_TOP) == 0)
         return; /* (engine A on the touch screen) */
     L = s_net.state == 2 ? 0 : s_net.shown;
     coop_net_show(L);

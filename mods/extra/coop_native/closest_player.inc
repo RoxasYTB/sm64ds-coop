@@ -47,7 +47,7 @@ extern "C" asm daPly_c *coop_closest_a(dActor_c *a, int novanish) {
     sub     sp, sp, #68
     str     r0, [sp, #60]
     str     r1, [sp, #64]
-    ldr     r12, =0x023c0100
+    ldr     r12, =COOP_DTCM_HOT
     ldr     r4, =0x03020100
     ldrb    r2, [r12, #0]
     ldrb    r5, [r12, #1]
@@ -175,7 +175,7 @@ CL_v2n:
     add     r10, r10, #1
     b       CL_v2
 CL_fast:
-    ldr     r12, =0x023c0100
+    ldr     r12, =COOP_DTCM_HOT
     str     r0, [r12, #0xc8]
     str     r1, [r12, #0xcc]
     mov     r6, #1
@@ -191,7 +191,7 @@ CL_fast:
     add     sp, sp, #68
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 CL_n:
-    ldr     r12, =0x023c0100
+    ldr     r12, =COOP_DTCM_HOT
     mov     r6, #0
     strb    r6, [r12, #0xc4]
     str     r1, [sp, #0]
@@ -205,7 +205,7 @@ CL_n:
     add     sp, sp, #68
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 CL_all:
-    ldr     r12, =0x023c0100
+    ldr     r12, =COOP_DTCM_HOT
     ldr     r2, =s_scan_id
     ldrb    r3, [r12, #0]
     cmp     r3, #0

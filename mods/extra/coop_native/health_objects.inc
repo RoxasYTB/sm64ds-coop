@@ -88,6 +88,8 @@ static void coop_health_step(s32 F) {
 #include "game/actors/object/sign_post.h"
 #define COOP_OBJ_AT 75
 #define COOP_OBJ_N 9
+#define COOP_OBJ_ID          0x1ff /* a record: the death id, its state above */
+#define COOP_OBJ_STATE_SHIFT 9
 static struct {
     u16 mine[COOP_OBJ_N]; /* ours, scanned every 8 frames */
     u16 prev[COOP_OBJ_N]; /* the other's, at the last tick */
@@ -203,15 +205,15 @@ static void coop_object_fill(u8 *b) {
             v = coop_object_state(a);
             if (v == 0)
                 continue;
-            rec = (u16)(a->m_death_table_id | v << 9);
-            for (j = n; j > 0 && (r[j - 1] & 0x1ff) > (rec & 0x1ff); j--)
+            rec = (u16)(a->m_death_table_id | v << COOP_OBJ_STATE_SHIFT);
+            for (j = n; j > 0 && (r[j - 1] & COOP_OBJ_ID) > (rec & COOP_OBJ_ID); j--)
                 r[j] = r[j - 1];
             r[j] = rec;
             if (n < COOP_OBJ_N)
                 n++;
             else if (!s_object.full) {
                 s_object.full = 1;
-                coop_log(65, r[COOP_OBJ_N] & 0x1ff, r[COOP_OBJ_N] >> 9, a->actor_id_value); /* full: the highest id left out */
+                coop_log(65, r[COOP_OBJ_N] & COOP_OBJ_ID, r[COOP_OBJ_N] >> COOP_OBJ_STATE_SHIFT, a->actor_id_value); /* full: the highest id left out */
             }
         }
         if (n < COOP_OBJ_N)
@@ -257,12 +259,12 @@ static void coop_object_apply(const u16 *prev) {
     int i, k;
     for (i = 0; i < COOP_OBJ_N; i++) {
         u16 rec = coop_object_rec(i);
-        int id = rec & 0x1ff, v = rec >> 9;
+        int id = rec & COOP_OBJ_ID, v = rec >> COOP_OBJ_STATE_SHIFT;
         dActor_c *a;
         if (v == 0)
             continue;
         if (prev != 0) {
-            for (k = 0; k < COOP_OBJ_N && (prev[k] == 0 || (prev[k] & 0x1ff) != id); k++)
+            for (k = 0; k < COOP_OBJ_N && (prev[k] == 0 || (prev[k] & COOP_OBJ_ID) != id); k++)
                 ;
             if (k == COOP_OBJ_N)
                 continue;

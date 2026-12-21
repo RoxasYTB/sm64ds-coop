@@ -104,7 +104,7 @@ static int coop_wait_step(daPly_c *q, u16 anim, s32 lag) {
     case 13:
         q->m_state_step = 1;
         q->m_state_timer = (u16)(1800 - lag);
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 12:
         q->m_state_step = 2;
         if (s != 1 && s != 2)
@@ -113,7 +113,7 @@ static int coop_wait_step(daPly_c *q, u16 anim, s32 lag) {
     case 10:
         q->m_state_step = 3;
         q->m_sleep_stage = 1;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 9:
         q->m_state_step = 4;
         q->m_sleep_stage = 2;
@@ -125,16 +125,16 @@ static int coop_wait_step(daPly_c *q, u16 anim, s32 lag) {
     case 151:
         q->m_state_step = 9;
         q->m_sleep_stage = 0;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 149:
         q->m_state_step = 5;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 150:
         q->m_state_step = 6;
         return 0;
     case 14:
         q->m_state_step = 7;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 15:
         q->m_state_step = 8;
         return 0;

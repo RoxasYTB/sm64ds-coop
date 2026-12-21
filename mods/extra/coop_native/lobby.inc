@@ -250,12 +250,14 @@ extern "C" void coop_lobby_link_x(void) {
         for (i = 0; i < COOP_MAX_PLAYERS; i++)
             s_join_ta[i] = s_join_oka[i] = 0, s_join_waita[i] = 0;
     }
+#define COOP_ARM_CMP_R4_4 0xe3540004u /* cmp r4, #4 */
+#define COOP_ARM_CMP_R4_5 0xe3540005u /* cmp r4, #5 */
     if (s != 0) { /* update_recruit's `player_count < 4` (cmp r4, #4): a full lobby (4) skipped
                      "Touch to start" and left at once. In co-op it waits for the host's
                      touch at 4 too (#5); retail's again outside co-op (ov075 reloads it anyway) */
         volatile u32 *w = (volatile u32 *)(void *)(_ZN10dScEntry_c14update_recruitEv + 116);
-        u32 want = coop_is_active() ? 0xe3540005u : 0xe3540004u;
-        if ((*w & ~1u) == 0xe3540004u && *w != want) {
+        u32 want = coop_is_active() ? COOP_ARM_CMP_R4_5 : COOP_ARM_CMP_R4_4;
+        if ((*w & ~1u) == COOP_ARM_CMP_R4_4 && *w != want) {
             *w = want;
             DC_FlushRange((const void *)w, 4);
             IC_InvalidateRange((void *)w, 4);
@@ -338,11 +340,11 @@ extern "C" void coop_lobby_link_x(void) {
     }
     if (block)
         s_start_gate = 1;
-    else if (s_start_gate && !(g_local_input_record.keys & 0x0c) && !g_local_input_record.touch.touch)
+    else if (s_start_gate && !(g_local_input_record.keys & (PAD_BUTTON_SELECT | PAD_BUTTON_START)) && !g_local_input_record.touch.touch)
         s_start_gate = 0;
     if (s_start_gate)
         for (i = 0; i < 4; i++) {
-            g_player_input_records[i].keys &= ~0x0c;
+            g_player_input_records[i].keys &= ~(PAD_BUTTON_SELECT | PAD_BUTTON_START);
             g_player_input_records[i].touch.touch = 0;
         }
     /* The guest's slot 0: the host's name */

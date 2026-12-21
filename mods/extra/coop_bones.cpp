@@ -80,6 +80,7 @@ static inline int coop_bca_track(int v, int idx, int shift, int flag, const int 
         return (lo * (s_bca_track_key_stride[shift] - rem) + hi * rem) >> shift;
     return lo;
 }
+#define COOP_BONES_TURN 4096 /* a BCA angle key's full turn */
 /* bca_interpolate_angle (bca_interpolate_angle), as it is */
 static inline unsigned short coop_bca_angle(int a0, int a1, int shift, int a3, const short *tbl) {
     int i, rounded, d;
@@ -101,12 +102,12 @@ static inline unsigned short coop_bca_angle(int a0, int a1, int shift, int a3, c
     d = lo - hi;
     if (d < 0)
         d = -d;
-    if (d >= 2048) {
+    if (d >= COOP_BONES_TURN / 2) { /* (the short way round) */
         if (lo > hi)
-            hi = (short)(hi + 4096);
+            hi = (short)(hi + COOP_BONES_TURN);
         else
-            lo = (short)(lo + 4096);
-        return (unsigned short)((unsigned short)((hi * sfrac + lo * srange) >> shift) & 0xfff);
+            lo = (short)(lo + COOP_BONES_TURN);
+        return (unsigned short)((unsigned short)((hi * sfrac + lo * srange) >> shift) & (COOP_BONES_TURN - 1));
     }
     return (unsigned short)((lo * srange + hi * sfrac) >> shift);
 }
@@ -326,11 +327,13 @@ static void coop_bone_set(CoopBonesHook *h, void *fn, void *to, const u32 *w, in
 #else
 #define COOP_BO_SET(k, fn, to, w, n, bit) coop_bone_hook((void *)(fn), (void *)(to), (w), (n))
 #endif
+#define COOP_AB_BONES_BCA      0x20 /* g_coop_perf_ab (the lab's): these off */
+#define COOP_AB_BONES_ROTATION 0x40
 /* every frame (coop_actor_hooks); a hooked function is left as it is */
 extern "C" void coop_bones_tick(void) {
 #if COOP_DEBUG
-    s_bones_bca_on = !(g_coop_perf_ab & 0x20);
-    s_bones_rotation_on = !(g_coop_perf_ab & 0x40);
+    s_bones_bca_on = !(g_coop_perf_ab & COOP_AB_BONES_BCA);
+    s_bones_rotation_on = !(g_coop_perf_ab & COOP_AB_BONES_ROTATION);
 #endif
 #if COOP_OPT_BCA_FUSE
     COOP_BO_SET(0, _Z15bca_sample_boneP13BcaHeaderViewP12BcaTrackViewiP9JointPose, &coop_bca_sample, s_bones_w_sample,

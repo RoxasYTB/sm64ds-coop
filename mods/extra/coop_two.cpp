@@ -63,6 +63,7 @@ static inline u8 &coop_camera_b(daPly_c *p) { return ((u8 *)p)[197]; }
    Every bone is sampled afresh each frame (bca_sample_bone rewrites the pose
    and `scaled`), so the next drawn frame, whose Behavior runs it all again
    (its CamBits is written before its update), is whole. */
+#define COOP_LIMB_OTHER 0x80000000u /* the other player's body (perf timers) */
 #define COOP_LIMB_LEGS 0x00fcu /* 2-7 */
 #define COOP_LIMB_ARM 0x0e00u  /* 9-11 */
 struct CoopBone { s16 idx, f2, f4, f6, parent, child, sibling, fe; }; /* BMDBone's head (ModelParts.cpp's Node) */
@@ -107,13 +108,14 @@ static int coop_limb_rig(const ModelParts *mc) {
 /* Mirror rooms (player_render_mirror_reflection): daPly_c::render also draws the
    reflection, x mirrored. Its body off screen, its reflection may not be:
    drawn then (CamBits 0), as on its own console. */
+#define COOP_MIRROR_X 0x1086000 /* the mirror room's mirror (level 5, area 3): its x */
 static int coop_mirror_sees(daPly_c *q) {
     FxVec3 sp, vp;
     s32 x, thresh;
     if (g_current_sublevel == 47)
         x = -q->m_pos.x;
     else if (g_current_sublevel == 5 && g_current_area_id == 3)
-        x = 2 * 0x1086000 - q->m_pos.x;
+        x = 2 * COOP_MIRROR_X - q->m_pos.x;
     else
         return 0;
     sp.x = x >> 3;
@@ -174,21 +176,21 @@ static u32 coop_limb_mask(ModelParts *mc) {
            the limbs it shows are at most one update old) */
         if (s_puppet_whole[s] && coop_puppet_far(q) && coop_limb_rig(mc) && !coop_mirror_sees(q)) {
             s_puppet_whole[s] = 0;
-            return 0x80000000u | (q->m_has_wings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
+            return COOP_LIMB_OTHER | (q->m_has_wings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
         }
         s_puppet_whole[s] = 1;
-        return 0x80000000u;
+        return COOP_LIMB_OTHER;
     }
     s_puppet_whole[s] = 0; /* (left out below, or whole but not shown: drawn again, whole first) */
 #endif
     if ((v != 3 && v != 7) || !coop_limb_rig(mc))
-        return 0x80000000u;
+        return COOP_LIMB_OTHER;
     if (coop_mirror_sees(q)) {
         if (v == 3)
             coop_camera_b(q) = 0; /* (far: whole bones, still not drawn) */
-        return 0x80000000u;
+        return COOP_LIMB_OTHER;
     }
-    return 0x80000000u | (q->m_has_wings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
+    return COOP_LIMB_OTHER | (q->m_has_wings ? COOP_LIMB_LEGS : COOP_LIMB_LEGS | COOP_LIMB_ARM);
 }
 /* sample_bone_tree (update_bones' walk) without the left-out subtrees; an
    override met on one (bone->anim) still goes on to its siblings, as there */

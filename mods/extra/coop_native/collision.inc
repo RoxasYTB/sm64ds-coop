@@ -92,7 +92,7 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
     other->other_owner = ownerID;
     if (shared_flags & DCC_TOUCH) {
         head->hit_flags |= DCC_TOUCHED;
-        overlap -= 0x50000;
+        overlap -= FX32_CONST(80); /* (hitbox.cpp's) */
         other->hit_flags |= DCC_TOUCHED;
         if (overlap < 0)
             return r;
@@ -158,7 +158,7 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
             head->pushback.z = -FX_MUL(separation.z, overlap);
             other->pushback.x = 0;
             other->pushback.z = 0;
-        } else if (!(flags & 0x10000000) && !(other_flags & DCC_NO_VERTICAL_PUSHBACK)) {
+        } else if (!(flags & DCC_NO_VERTICAL_PUSHBACK) && !(other_flags & DCC_NO_VERTICAL_PUSHBACK)) {
             if (separation.y < 0) {
                 fx32 h = vertical_overlap >> 1;
                 head->pushback.y = h;
@@ -186,7 +186,7 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
    after one. More than COOP_CC_N colliders: the list walk as before. */
 #define COOP_CC_N 192
 struct CoopCollisionF { u32 f, v; fx32 y, h; };
-#define s_collision_f ((CoopCollisionF *)0x023c0400) /* (DTCM: the n*n/2 flag tests never miss) */
+#define s_collision_f ((CoopCollisionF *)COOP_DTCM_COLLISION) /* (DTCM: the n*n/2 flag tests never miss) */
 typedef char CoopCollisionFFits[COOP_CC_N * sizeof(CoopCollisionF) <= 3072 ? 1 : -1];
 /* the next j >= q whose flags meet the head's (hd) and whose height overlaps
    it (both rejects of the pair loop, in the DTCM), or e */
@@ -305,7 +305,8 @@ static int coop_collision_gather_shift(void) {
 #if COOP_OPT_CC_NOSHIFT
 #if COOP_LOG
 extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x200000, this one off; coop_memo.cpp) */
-#define COOP_CC_NOSHIFT_ON (!(g_coop_perf_ab & 0x200000))
+#define COOP_AB_CC_SHIFT 0x200000 /* g_coop_perf_ab (the lab's): this one off */
+#define COOP_CC_NOSHIFT_ON (!(g_coop_perf_ab & COOP_AB_CC_SHIFT))
 #else
 #define COOP_CC_NOSHIFT_ON 1
 #endif
@@ -372,7 +373,8 @@ static int coop_collision_gather(int *start) {
 #if COOP_OPT_CC_HORZSQ
 #if COOP_LOG
 extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x400, this one off; coop_actors.cpp) */
-#define COOP_CC_SQ_ON (!(g_coop_perf_ab & 0x400))
+#define COOP_AB_CC_SQ 0x400 /* g_coop_perf_ab (the lab's): this one off */
+#define COOP_CC_SQ_ON (!(g_coop_perf_ab & COOP_AB_CC_SQ))
 #else
 #define COOP_CC_SQ_ON 1
 #endif
@@ -381,9 +383,10 @@ extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x400, this one off; coop_act
    >= R (R >= 1) exactly when 4s >= (2R - 1)^2. Only for R < 2^27, after
    the box test (|x|, |z| <= R + 2): 4s < 2^58, nothing wraps, the same
    s32 root retail takes. Else 0: the root as before. */
+#define COOP_CC_SQ_MAX (1 << 27) /* (R < 2^27: 4s < 2^58) */
 static inline int coop_collision_apart(const FxVec3 &sep, fx32 R) {
     u64 s, k;
-    if (!COOP_CC_SQ_ON || R < 1 || R >= 0x8000000)
+    if (!COOP_CC_SQ_ON || R < 1 || R >= COOP_CC_SQ_MAX)
         return 0;
     s = (u64)((s64)sep.x * sep.x + (s64)sep.z * sep.z);
     k = (u64)(2 * R - 1);

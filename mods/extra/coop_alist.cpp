@@ -47,6 +47,15 @@ static s16 sAiFree;          /* the free pool entries' chain (through nx) */
 static u8 sAiOn;             /* the index holds every node of the list */
 static u16 sAiN;
 
+/* The crash screen's room (coop_crash.cpp): the pool, lent from a crash or a
+   freeze on (its map and stacks there; the game's threads then held, none
+   indexes again), the index off before (the lookups walk the list). */
+extern "C" void *Coop_AiRoom(u32 *bytes) {
+    *bytes = sizeof(sAi);
+    return sAi;
+}
+extern "C" void Coop_AiLend(void) { sAiOn = 0; }
+
 static inline u32 Coop_AiHash(u32 uid) { return (uid * COOP_HASH_GOLDEN) >> 22; } /* (10 bits) */
 
 static void Coop_AiClear(void) {

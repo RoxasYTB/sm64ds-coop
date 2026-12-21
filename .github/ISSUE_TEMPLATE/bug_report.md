@@ -12,7 +12,7 @@ Never post links to ROMs: dump your own cartridge.
 -->
 
 ### Version
-- Co-op version (v1.3.4...):
+- Co-op version (v1.3.5...):
 - ROM: Super Mario 64 DS (Europe) (En,Fr,De,Es,It), SHA-1 before patching `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`? (yes / no / don't know)
 - Patched from the original dump with this version's `.xdelta`, on every console? (yes / no)
 
@@ -29,8 +29,14 @@ Never post links to ROMs: dump your own cartridge.
 - New save file, or an older one?
 
 ### What you see
-- What happens (black or white screen, freeze, reset, melonDS closes, a player stuck, something different on one console...):
+- What happens (crash or freeze screen, black or white screen, freeze, reset, melonDS closes, a player stuck, something different on one console...):
 - On which console, and what the other consoles show:
+
+### Crash or freeze screen
+<!-- If the game showed THE GAME CRASHED or THE GAME FROZE (or another error
+     screen): a photo of both screens, and the CODE from the bottom screen
+     typed here (the two lines of letters and digits under CODE). -->
+- Code:
 
 ### Video or photos
 <!-- A video of every screen or window helps the most, even filmed with a phone.

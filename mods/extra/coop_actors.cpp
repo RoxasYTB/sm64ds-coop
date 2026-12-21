@@ -446,7 +446,7 @@ static int coop_sphere_collision_x_0(dBgCh_SphCrr *q) { /* dBgCh_SphCrr::detect_
 /* (lab, cmd 5, debug builds) g_coop_perf_ab bits that turn the COOP_OPT_*
    collision switches off at run time, retail's path back: 0x80
    KCGND_DIV, 0x200 KCGND_NZ, 0x400 CC_HORZSQ (coop_native.cpp), 0x800
-   GM_BIG. Release: always on. g_coop_perf_ab is coop_memo.cpp's (cmd 5). */
+   GM_BIG. Release: always on. g_coop_perf_ab is frame.inc's (cmd 5). */
 #if COOP_LOG
 extern "C" u32 g_coop_perf_ab;
 #define COOP_COLL_OFF(b) (g_coop_perf_ab & (b))
@@ -1192,9 +1192,7 @@ static void coop_kc_ground_patch(void) {
 extern "C" void coop_anim_tick(void); /* coop_anim.cpp: the kept animation files */
 extern "C" void coop_actor_index_tick(void); /* coop_alist.cpp: the actor list's index */
 extern "C" void coop_fast_tick(void); /* coop_fast.cpp: faster retail hot spots */
-extern "C" void coop_memo_tick(void); /* coop_memo.cpp: results kept between frames */
 extern "C" void coop_draw_tick(void); /* coop_draw.cpp: the draw path's hooks */
-extern "C" void coop_bones_tick(void); /* coop_bones.cpp: the bone-tree walks */
 /* every player's warp request kept in a session (coop_two.cpp): LinkSettings' three */
 extern "C" u8 is_player_warping(int);
 extern "C" void warp_player(int, int);
@@ -1209,9 +1207,7 @@ extern "C" void coop_actor_hooks(void) {
     coop_anim_tick();
     coop_actor_index_tick();
     coop_fast_tick();
-    coop_memo_tick();
     coop_draw_tick();
-    coop_bones_tick();
     COOP_AC_HOOK(_ZN9dBgCh_Lin11detect_clsnEv, coop_line_collision, s_actors_w_line);
     COOP_AC_HOOK(_ZN9dBgCh_Lin24detect_clsn_except_slot0Ev, coop_line_collision_x_0, s_actors_w_line_x_0);
     COOP_AC_HOOK(_ZN12dBgCh_SphCrr11detect_clsnEv, coop_sphere_collision, s_actors_w_sphere);

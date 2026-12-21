@@ -136,7 +136,7 @@ static int coop_mirror_sees(daPly_c *q) {
    so the consoles may each choose for their own camera. */
 #if COOP_OPT_PUPPET
 #if COOP_LOG
-extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: 0x100000 = this one off; coop_memo.cpp) */
+extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: 0x100000 = this one off; frame.inc) */
 #define COOP_PUP_ON (!(g_coop_perf_ab & 0x100000u))
 #else
 #define COOP_PUP_ON 1

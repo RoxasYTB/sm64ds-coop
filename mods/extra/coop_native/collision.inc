@@ -304,7 +304,7 @@ static int coop_collision_gather_shift(void) {
 #endif
 #if COOP_OPT_CC_NOSHIFT
 #if COOP_LOG
-extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x200000, this one off; coop_memo.cpp) */
+extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x200000, this one off; frame.inc) */
 #define COOP_AB_CC_SHIFT 0x200000 /* g_coop_perf_ab (the lab's): this one off */
 #define COOP_CC_NOSHIFT_ON (!(g_coop_perf_ab & COOP_AB_CC_SHIFT))
 #else

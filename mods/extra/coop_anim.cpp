@@ -306,7 +306,6 @@ static void coop_ex_heap_in(void) { /* (the main loop's first frame: NNS heap ca
         s_ex_heap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
     coop_log(194, (int)(lo & COOP_LOG_LOW24), (int)(hi - lo), s_ex_heap != 0);
 }
-extern "C" int coop_lz_shed(void); /* coop_memo.cpp: its kept file copies let go (their count) */
 static HeapBase *coop_anim_heap_of(HeapBase *h, const void *p) {
     HeapBase *g = g_game_heap, *x = s_ex_heap;
     if (x != 0 && h != x && (u32)p - (u32)x->heapStart < x->heap_size)
@@ -323,7 +322,7 @@ static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
     if (p == 0 && (h->flags & 0x4000)) {
         HeapBase *g = g_game_heap, *x;
         if (h == Memory::root_heap_ptr && (x = coop_ex_heap()) != 0 &&
-            ((p = x->v_allocate(size, align)) != 0 || (coop_lz_shed() != 0 && (p = x->v_allocate(size, align)) != 0))) {
+            (p = x->v_allocate(size, align)) != 0) {
             if ((s_ex_n++ & 63) == 0)
                 coop_log(195, (int)size, (int)h->v_max_allocatable_size(), (int)x->v_max_allocatable_size());
         } else if (h == Memory::root_heap_ptr && g != 0 && g->v_max_allocatable_size() >= size + COOP_AN_GAMEKEEP &&

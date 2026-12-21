@@ -37,25 +37,17 @@
    retail sequence. The geometry engine is left in position mode, as retail
    leaves it.
 
-   ModelParts::bind_material (bind_material: Render calls it before each
-   display list) builds a TEXCOORD material's texture matrix from its SRT:
-   a sine, a cosine, 4 products and 2 divisions per draw, for a matrix that
-   changes only with the material (a scrolling texture, each frame). Each
-   material's last inputs and matrix are kept (sTex, by its record's
-   address): the same inputs, the kept words. Rendering only as well.
-
-   Each one has its switch (COOP_OPT_DRAW_DL, COOP_OPT_TEX_MTX: 0, retail's
-   function, not hooked). */
+   Its switch: COOP_OPT_DRAW_DL (0: retail's function, not hooked). The
+   texture-matrix memo (COOP_OPT_TEX_MTX) was measured and dropped (no gain,
+   docs/perf-cpu.md). */
 #include "base_types.h"
 #include "coop.h"
 #include "engine/model/model_base.h"
 #include "engine/model/model_file.h"
 #include "nitro/gx/gx_3d_immediate.h"
 #include "nitro/gx/gx_3d_immediate_commands.h"
-#include "nitro/fx/fx_trigonometry.h"
 #include "nitro/hw/io_registers.h"
 #include "nitro/os/os_cache_ops.h"
-#include "engine/heap/heap_core.h"
 
 #ifndef COOP_OPT_DRAW_DL
 #define COOP_OPT_DRAW_DL 1 /* draw_display_list's short sequence */
@@ -216,118 +208,9 @@ extern "C" void coop_draw_display_list(ModelParts *mc, int index, const VecFx32 
     }
 }
 
-/* ---- bind_material (bind_material) ---- */
-/* its runtime material record (0x30 bytes, ModelParts::materials) */
-struct CoopMaterial {
-    u32 texture_id;
-    u32 palette_id;
-    fx32 tex_scale_s;
-    fx32 tex_scale_t;
-    u16 tex_rotation;
-    u16 pad_12;
-    fx32 tex_trans_s;
-    fx32 tex_trans_t;
-    u32 tex_image_param;
-    u32 tex_pltt_base;
-    u32 polygon_attr;
-    u32 dif_amb;
-    u32 spe_emi;
-};
-/* a material's last TEXCOORD inputs and its matrix's 6 words not 0 */
-struct CoopTextureSlot {
-    const CoopMaterial *mat; /* 0: free */
-    fx32 scale_s, scale_t, trans_s, trans_t;
-    u16 rot, width, height, pad;
-    s32 m[6]; /* r[0].x r[0].y r[1].x r[1].y r[3].x r[3].y */
-};
-#define COOP_TEX_SLOTS 64 /* (a power of 2) */
-static CoopTextureSlot *sTex; /* from coop_ex_heap (none: computed each time) */
-static const s16 s_texture_half[8] = {4, 8, 16, 32, 64, 128, 256, 512}; /* (retail's s_texture_half_sizes) */
-
-/* retail's texture matrix, its words not 0 into m */
-static void coop_texture_calc(const CoopMaterial *mat, int width, int height, s32 *m) {
-    s16 sin = FX_SinIdx((u16)(mat->tex_rotation << 4) >> 4);
-    s16 cos = FX_CosIdx((u16)(mat->tex_rotation << 4) >> 4);
-    int s_sin = (int)(((s64)mat->tex_scale_s * sin) >> 12);
-    int s_cos = (int)(((s64)mat->tex_scale_s * cos) >> 12);
-    int t_sin = (int)(((s64)mat->tex_scale_t * sin) >> 12);
-    int t_cos = (int)(((s64)mat->tex_scale_t * cos) >> 12);
-    m[0] = s_cos;
-    m[1] = t_sin * -height / width;
-    m[2] = s_sin * width / height;
-    m[3] = t_cos;
-    m[4] = width * (mat->tex_scale_s - (s_sin + s_cos)) * 8 - width * (int)(((s64)mat->tex_scale_s * mat->tex_trans_s) >> 8);
-    m[5] = height * (t_sin - t_cos - mat->tex_scale_t + FX32_CONST(2)) * 8 + height * (int)(((s64)mat->tex_scale_t * mat->tex_trans_t) >> 8);
-}
-static void coop_texture_matrix(const CoopMaterial *mat, const BMDTexture *tex, s32 *mtx) {
-    int width = tex->width, height = tex->height, k;
-    s32 m[6];
-    CoopTextureSlot *t = 0;
-    if (sTex != 0 && !COOP_DRAW_OFF(4)) {
-        t = &sTex[((u32)mat >> 4 ^ (u32)mat >> 10) & (COOP_TEX_SLOTS - 1)];
-        if (t->mat == mat && t->scale_s == mat->tex_scale_s && t->scale_t == mat->tex_scale_t &&
-            t->trans_s == mat->tex_trans_s && t->trans_t == mat->tex_trans_t && t->rot == mat->tex_rotation &&
-            t->width == width && t->height == height) {
-            for (k = 0; k < 6; k++)
-                m[k] = t->m[k];
-        } else {
-            coop_texture_calc(mat, width, height, m);
-            t->mat = mat;
-            t->scale_s = mat->tex_scale_s;
-            t->scale_t = mat->tex_scale_t;
-            t->trans_s = mat->tex_trans_s;
-            t->trans_t = mat->tex_trans_t;
-            t->rot = mat->tex_rotation;
-            t->width = (u16)width;
-            t->height = (u16)height;
-            for (k = 0; k < 6; k++)
-                t->m[k] = m[k];
-        }
-    } else {
-        coop_texture_calc(mat, width, height, m);
-    }
-    for (k = 0; k < 12; k++)
-        mtx[k] = 0;
-    mtx[0] = m[0];
-    mtx[1] = m[1];
-    mtx[3] = m[2];
-    mtx[4] = m[3];
-    mtx[9] = m[4];
-    mtx[10] = m[5];
-}
-/* bind_material's body, the matrix from coop_texture_matrix */
-extern "C" void coop_bind_material(ModelParts *mc, int idx) {
-    const CoopMaterial *mat = &((const CoopMaterial *)mc->materials)[idx];
-    u32 tex_image_param;
-    REG_POLYGON_ATTR = mat->polygon_attr;
-    REG_DIF_AMB = mat->dif_amb;
-    REG_SPE_EMI = mat->spe_emi;
-    reg_G3_TEXPLTT_BASE = mat->tex_pltt_base;
-    tex_image_param = mat->tex_image_param;
-    reg_G3_TEXIMAGE_PARAM = tex_image_param;
-    g_tex_coord_gen_mode = (u8)(tex_image_param >> 30);
-    switch (g_tex_coord_gen_mode) {
-    case GX_TEXGEN_TEXCOORD: {
-        s32 mtx[12];
-        G3_MtxMode(GX_MTXMODE_TEXTURE);
-        coop_texture_matrix(mat, &mc->model_file->textures[mat->texture_id], mtx);
-        G3_LoadMtx43(mtx);
-        break;
-    }
-    case GX_TEXGEN_NORMAL:
-        g_tex_gen_scale_s = s_texture_half[(tex_image_param >> 20) & 7];
-        g_tex_gen_scale_t = -s_texture_half[(tex_image_param >> 23) & 7];
-        G3_TexCoord(mat->tex_trans_s, mat->tex_trans_t);
-        break;
-    }
-}
-
 /* ---- the hooks ---- */
-extern "C" mHeap::Heap_t *coop_ex_heap(void); /* coop_anim.cpp: the ARM7 arena's heap */
 extern "C" char _ZN10ModelParts17draw_display_listEiPK7VecFx32[]; /* draw_display_list */
-extern "C" char _ZN10ModelParts13bind_materialEi[];           /* bind_material */
 static const u32 s_draw_wdl[] = {COOP_ARM_PUSH_R4_R11_LR, 0xe24dd08cu, 0xe1a0a000u, 0xe59a0000u, 0xe1a09002u, 0xe5903010u};
-static const u32 s_draw_w_material[] = {0xe92d47f0u, 0xe24dd040u, 0xe5903004u, 0xe3a02030u, 0xe0273291u, 0xe5973024u};
 /* fn's first words, if they are retail's w: a jump to `to` (ldr pc, [pc, #-4]) */
 static void coop_draw_hook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;

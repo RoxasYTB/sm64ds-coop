@@ -12,7 +12,7 @@
    cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
    cmd 3: play character arg & 3 (the file's), this level loaded again.
    cmd 4: trace the level object of death id arg (0xffff: none), log 136.
-   cmd 5: g_coop_perf_ab = arg (coop_memo.cpp: optimizations off, log 272).
+   cmd 5: g_coop_perf_ab = arg (frame.inc: optimizations off, log 272).
    cmd 7: as cmd 2 for the player of aid (arg >> 16) & 3, on every console at
           session frame arg & 0xffff (coop_lab_warp, log 262), angle arg >> 18 << 4.
    hold != 0: our player kept at (ax, ay, az) every frame (the bench's drag). */
@@ -91,7 +91,7 @@ static void coop_lab_tick(void) {
         }
 #if COOP_LOG
         if (l->cmd == 5)
-            g_coop_perf_ab = a; /* (coop_memo.cpp: the CPU work's A/B) */
+            g_coop_perf_ab = a; /* (the CPU work's A/B) */
 #endif
         if (l->cmd == 4)
         {

@@ -375,7 +375,8 @@ static void coop_lab_warp(s32 F) {
 }
 #endif
 #if COOP_LOG
-extern "C" u32 g_coop_perf_ab; /* (coop_memo.cpp: the lab's A/B, log 272) */
+extern "C" u32 g_coop_perf_ab;
+u32 g_coop_perf_ab; /* the lab's A/B (cmd 5): each bit set turns one optimization off; 0x100 log 272 */
 #endif
 extern "C" int coop_sync_step(void) {
 

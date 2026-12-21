@@ -200,6 +200,39 @@ static int coop_my_level(void) {
 }
 /* the other's newest control part says it is out of the session's level
    (0xff as soon as its level change is queued; the hold loop's test) */
+static int coop_coin_keeper(int gone) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid(), lv = coop_my_level();
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        if (a == gone)
+            continue;
+        if (a == me)
+            return a;
+        if (rt != 0 && (rt->connectedMask & (1u << a)) && s_blob_p[a].pCtl && s_blob_p[a].pLevel == (u8)lv)
+            return a;
+    }
+    return me;
+}
+static void coop_coin_park_step(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, lv = coop_my_level();
+    if (s_coin_park_visit != s_level_visit || lv == COOP_NO_LEVEL)
+        return;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        CoopCoinPark *k = &s_coin_park[a];
+        if (!k->on)
+            continue;
+        if (rt != 0 && (rt->connectedMask & (1u << a)) && (!s_blob_p[a].pCtl || s_blob_p[a].pLevel == (u8)lv))
+            continue; /* (still here, or not said yet) */
+        k->on = 0;
+        coop_log(287, a, k->coins, coop_coin_keeper(a));
+        if (coop_coin_keeper(a) != coop_get_local_aid())
+            continue;
+        g_num_coins[0] = (short)(g_num_coins[0] + k->coins > 255 ? 255 : g_num_coins[0] + k->coins);
+        g_num_red_coins[0] = (s8)(g_num_red_coins[0] + k->red);
+        g_num_stage_stars[0] = (s8)(g_num_stage_stars[0] + k->stars);
+    }
+}
 static int coop_peer_left(void) {
     return coop_blob_1()->pCtl && coop_blob_1()->pLevel != s_sync.epoch;
 }

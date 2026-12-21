@@ -171,7 +171,15 @@ static int coop_sync_drop(s32 F) {
         coop_transfer_drop_aid(pm->aid);
         coop_doors_drop_slot(slot); /* a door mid-swing for it: closed */
         coop_gates_drop_slot(F, slot);
-        coop_fold_slot(slot);
+        {   /* the same keeper on every console (the members, in step): its slot */
+            int keep = coop_get_local_aid(), to = 0;
+            for (j = 0; j < s_sync.nm; j++)
+                if (j != k && s_sync.m[j].endF < 0 && s_sync.m[j].aid < keep) {
+                    keep = s_sync.m[j].aid;
+                    to = s_sync.m[j].slot & (COOP_MAX_PLAYERS - 1);
+                }
+            coop_fold_slot(slot, to);
+        }
         g_num_coins[slot] = 0;
         g_num_red_coins[slot] = 0;
         g_num_stage_stars[slot] = 0;
@@ -409,6 +417,7 @@ extern "C" int coop_sync_step(void) {
     coop_player_render_hook(); /* (the cutscenes' players, a new file's sleepers on the roof) */
     if (coop_my_level() != COOP_NO_LEVEL && s_level_age < 65535 && !coop_intro_due())
         s_level_age++; /* (the opening's end is the level's start: the players meet there as newcomers do) */
+    coop_coin_park_step(); /* a parked player's counters: to the keeper, or dropped (issue #25) */
     coop_blob_step(); /* the level, counters and objects gone, both ways */
     coop_boss_step(); /* a boss arena's intro: wait for the players on their way (issue #12) */
 #if COOP_PERF

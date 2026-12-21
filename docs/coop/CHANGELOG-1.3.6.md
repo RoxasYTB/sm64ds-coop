@@ -36,6 +36,16 @@ Changes since v1.3.5 (tag `v1.3.5`).
   showed black for a moment, then the level's first picture before its
   fade.
 
+## Coin count after a player leaves or comes back (#25)
+
+- The coin count no longer grows when a player leaves the level and
+  comes back. Each console added the leaving player's coins to its own
+  count, and when the players met again each one's count came to the
+  others, so the coins doubled at each departure or arrival. A player
+  who leaves now gives its coins, red coins and silver stars to one
+  player only (the lowest player number still in the level), and a
+  player who stays keeps its own.
+
 ## Dire, Dire Docks' whirlpool (#31)
 
 - The players no longer all die at the whirlpool on the way in. The

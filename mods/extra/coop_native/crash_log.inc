@@ -81,6 +81,7 @@ extern "C" u8 g_carried_yoshi_egg_params; /* the egg Yoshi takes to the next lev
 static void coop_share_reset(void);
 /* A session starts (coop_meet_now): mid-level, wherever each player stands. */
 static u16 s_level_age; /* frames in this level (coop_transfer_reset) */
+static u16 s_level_visit; /* levels entered (coop_transfer_reset) */
 /* a boss arena's fight waits for the players on their way (issue #12, coop_boss_step) */
 extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk: the boss's intro refused this frame */
 u8 g_coop_boss_hold;

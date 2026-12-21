@@ -96,6 +96,7 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
     coop_blob_for(s_four ? pm->aid : -1);
     coop_health_spawn(pm->slot); /* its owner's health, not what an earlier session left in its slot */
     coop_peer_counters(pm->slot);
+    s_coin_park[pm->aid & (COOP_MAX_PLAYERS - 1)].on = 0; /* (it stayed: its own count is back) */
     coop_blob_for(-1);
 #if COOP_PERF
     u32 pt2 = OS_GetTickLo();

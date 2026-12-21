@@ -324,6 +324,7 @@ void coop_native_begin(void) {
     s_sync_pending = 0;
     s_sync.started = 0;
     s_level_age = 0;
+    s_level_visit++; /* (the counters parked: another visit's) */
     s_boss_go = 0; /* (a boss arena's fight: a new visit, issue #12) */
     s_boss_begun = 0;
     s_boss_prev = s_boss_last;
@@ -1137,13 +1138,41 @@ extern "C" int coop_dropped_4(u8 sess, u8 epoch); /* coop_four.cpp */
    or silver star star could no longer appear (issue #16, #15) and the coin
    count dropped. Not when we are the one leaving (our next level counts anew). */
 extern s8 g_next_sublevel;
-static void coop_fold_slot(int slot) {
-    if (slot <= 0 || slot >= COOP_MAX_PLAYERS || g_next_sublevel >= 0)
+/* (slot's counters onto slot to's: to is 0, ours, or the keeper's slot in a session) */
+static void coop_fold_slot(int slot, int to) {
+    if (slot <= 0 || slot >= COOP_MAX_PLAYERS || to < 0 || to >= COOP_MAX_PLAYERS || to == slot || g_next_sublevel >= 0)
         return;
-    coop_log(259, slot, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
-    g_num_coins[0] = (short)(g_num_coins[0] + g_num_coins[slot] > 255 ? 255 : g_num_coins[0] + g_num_coins[slot]);
-    g_num_red_coins[0] = (s8)(g_num_red_coins[0] + g_num_red_coins[slot]);
-    g_num_stage_stars[0] = (s8)(g_num_stage_stars[0] + g_num_stage_stars[slot]);
+    coop_log(259, slot * 10 + to, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
+    g_num_coins[to] = (short)(g_num_coins[to] + g_num_coins[slot] > 255 ? 255 : g_num_coins[to] + g_num_coins[slot]);
+    g_num_red_coins[to] = (s8)(g_num_red_coins[to] + g_num_red_coins[slot]);
+    g_num_stage_stars[to] = (s8)(g_num_stage_stars[to] + g_num_stage_stars[slot]);
+}
+/* What one player collected goes to one console only (issue #25): every
+   console added it to its own count, and once the session formed again each
+   one's count came to the others, so the coins doubled at each departure or
+   arrival. A leaver's counters go to the keeper's: the lowest aid still in
+   the level. When a session ends, a player may stay: its counters wait here
+   (by aid) until it is seen in another level or gone (they go to the keeper)
+   or back in a session with us (its own count comes with it). */
+struct CoopCoinPark { s16 coins; s8 red, stars; u8 on; };
+static CoopCoinPark s_coin_park[COOP_MAX_PLAYERS];
+static u16 s_coin_park_visit; /* s_level_visit at the park */
+static int coop_coin_keeper(int gone);  /* (title.inc: from the blobs) */
+static void coop_coin_park_step(void);  /* (title.inc, each frame) */
+static void coop_coin_park(int slot) {
+    int aid = coop_puppet_to_aid(slot) & (COOP_MAX_PLAYERS - 1);
+    CoopCoinPark *k = &s_coin_park[aid];
+    if (g_next_sublevel >= 0)
+        return; /* (we leave: our next level counts anew) */
+    if (s_coin_park_visit != s_level_visit) {
+        MI_CpuClear8(s_coin_park, sizeof(s_coin_park));
+        s_coin_park_visit = s_level_visit;
+    }
+    coop_log(286, aid, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
+    k->coins = (s16)(k->coins + g_num_coins[slot]);
+    k->red = (s8)(k->red + g_num_red_coins[slot]);
+    k->stars = (s8)(k->stars + g_num_stage_stars[slot]);
+    k->on = 1;
 }
 static void coop_sync_end(int why) {
     CoopLinkStep *o = (CoopLinkStep *)(void *)coop_send_enemies();
@@ -1163,8 +1192,8 @@ static void coop_sync_end(int why) {
     {
         int i;
         for (i = 1; i < COOP_MAX_PLAYERS; i++) {
-            if (g_players[i] != 0 || g_num_coins[i] != 0 || g_num_red_coins[i] != 0 || g_num_stage_stars[i] != 0)
-                coop_fold_slot(i);
+            if (g_num_coins[i] != 0 || g_num_red_coins[i] != 0 || g_num_stage_stars[i] != 0)
+                coop_coin_park(i);
             g_num_coins[i] = 0;
             g_num_red_coins[i] = 0;
             g_num_stage_stars[i] = 0;

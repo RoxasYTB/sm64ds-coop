@@ -36,7 +36,8 @@ needs it (the error screen of v1.3.4 says so, VERSION MISMATCH).
   from a table of another build.
 - If the crash screen itself cannot come up (a crash inside an interrupt,
   or a second crash while it loads), a plain text screen in the debug font
-  shows the same details on both screens.
+  shows the same details, without the function names (the cartridge, which
+  holds their table, cannot be read at that moment).
 - The bug report template asks for a photo of both screens and the code.
 - The crash screen works from the first frame on, alone or in a session.
   The freeze screen only in a session (a load alone may take longer).

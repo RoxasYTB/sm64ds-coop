@@ -443,7 +443,8 @@ static int Coop_CrToken(u32 off, char *d, int max) {
     d[i] = 0;
     return i;
 }
-/* "Class::method+1C" (at most max - 1 characters), "" if unknown */
+/* "Class::method+1C" (at most max - 1 characters, the name cut short
+   before its offset), "" if unknown */
 static void Coop_CrName(u32 a, char *d, int max) {
     int lo, hi, n;
     const CoopSymRegion *r = &sCrReg;
@@ -469,24 +470,31 @@ static void Coop_CrName(u32 a, char *d, int max) {
     {
         u32 off = (a & ~1u) - sCrOne.addr, leaf = sCrOne.leaf, pre = sCrOne.pre;
         char tail[12];
+        int room = max;
+        Coop_CrFmt(tail, sizeof(tail), "+%X", off);
+        for (n = 0; tail[n]; n++)
+            room--;
         n = 0;
         if (pre != COOP_CR_TOKEN_NONE) {
-            n = Coop_CrToken(pre, d, max);
-            if (n + 2 < max) {
+            n = Coop_CrToken(pre, d, room);
+            if (n + 2 < room) {
                 d[n++] = ':';
                 d[n++] = ':';
                 d[n] = 0;
             }
         }
-        n += Coop_CrToken(leaf, d + n, max - n);
-        Coop_CrFmt(tail, sizeof(tail), "+%X", off);
+        n += Coop_CrToken(leaf, d + n, room - n);
         Coop_CrCat(d, max, tail);
     }
 }
 
-/* ---- the text: a 32x24 map of the debug font's codes (ASCII) */
+/* ---- the text: a 32x24 map of the debug font's codes (ASCII), a blank
+   column on each side (a screen's edge cuts into its outer columns) */
 #define COOP_CR_COLS 32
 #define COOP_CR_ROWS 24
+#define COOP_CR_LEFT  1
+#define COOP_CR_RIGHT (COOP_CR_COLS - 1) /* (the first column past the text) */
+#define COOP_CR_WIDTH (COOP_CR_RIGHT - COOP_CR_LEFT)
 #define COOP_CR_MAP  (32 * 32)
 #define COOP_CR_SPACE ' '
 static u16 *sCrMap; /* (in sCrMem) */
@@ -494,13 +502,13 @@ static u16 *sCrMap; /* (in sCrMem) */
 static char sCrLine[COOP_CR_COLS + 8];
 static char sCrName[COOP_CR_NAME];
 static void Coop_CrPut(int row, int col, const char *s) {
-    for (; *s && col < COOP_CR_COLS; s++, col++)
+    for (; *s && col < COOP_CR_RIGHT; s++, col++)
         sCrMap[row * COOP_CR_COLS + col] = (u16)(u8)*s;
 }
 static void Coop_CrRow(int row, const char *fmt, ...) {
     char *args = (char *)(((u32)&fmt & ~3u) + 4);
     vsnprintf(sCrLine, sizeof(sCrLine), fmt, args);
-    Coop_CrPut(row, 0, sCrLine);
+    Coop_CrPut(row, COOP_CR_LEFT, sCrLine);
 }
 /* a code address and its name under it */
 static void Coop_CrAt(int row, const char *what, u32 a, int names) {
@@ -511,9 +519,9 @@ static void Coop_CrAt(int row, const char *what, u32 a, int names) {
         Coop_CrRow(row, "%-4s %08X", what, a);
     sCrName[0] = 0;
     if (names)
-        Coop_CrName(a, sCrName, COOP_CR_COLS - 1);
+        Coop_CrName(a, sCrName, COOP_CR_WIDTH); /* (indented by one) */
     if (sCrName[0])
-        Coop_CrPut(row + 1, 1, sCrName);
+        Coop_CrPut(row + 1, COOP_CR_LEFT + 1, sCrName);
 }
 
 /* ---- the code for tools/crash_decode.py: the fields below, a CRC-8, in
@@ -564,7 +572,7 @@ static void Coop_CrMakeCode(void) {
 }
 /* the code in groups of 4, from character k, at most g groups */
 static void Coop_CrCodeRow(int row, int k, int g) {
-    int c = 2, j;
+    int c = COOP_CR_LEFT + 2, j;
     for (j = 0; j < g && sCrCode[k]; j++) {
         char grp[6];
         int m;
@@ -613,25 +621,25 @@ static void Coop_CrText(int names) {
     for (i = 0; i < COOP_CR_BT && sCr.bt[i] != 0 && r < 15; i++) {
         sCrName[0] = 0;
         if (names)
-            Coop_CrName(sCr.bt[i], sCrName, COOP_CR_COLS - 11);
-        Coop_CrRow(r++, " %08X %s", sCr.bt[i], sCrName);
+            Coop_CrName(sCr.bt[i], sCrName, COOP_CR_WIDTH - 9); /* (after "%08X ") */
+        Coop_CrRow(r++, "%08X %s", sCr.bt[i], sCrName);
     }
     {
         const char *stage = get_stage_debug_name();
-        Coop_CrRow(16, "LEVEL %d %s  AREA %d STAR %d", sCr.level, stage != 0 ? stage : "", sCr.area, sCr.star);
+        Coop_CrRow(16, "LEVEL %d %s", sCr.level, stage != 0 ? stage : "");
+        Coop_CrRow(17, "AREA %d  STAR %d  PROC %d", sCr.area, sCr.star, sCr.proc);
         if (sCr.actor == COOP_CR_NO_ACTOR) {
-            Coop_CrRow(17, "ACTOR -");
+            Coop_CrRow(18, "ACTOR -");
         } else {
             const char *actor = (const char *)get_actor_debug_name(sCr.actor);
-            Coop_CrRow(17, "ACTOR %04X %s", sCr.actor, actor != 0 ? actor : "");
+            Coop_CrRow(18, "ACTOR %04X %s", sCr.actor, actor != 0 ? actor : "");
         }
     }
-    Coop_CrRow(18, "FRAME %u  PROC %d  P%d %s", sCr.frame, sCr.proc, Coop_GetLocalAid() + 1,
-               rt != 0 && rt->isHost ? "HOST" : "GUEST");
+    Coop_CrRow(19, "FRAME %u  P%d %s", sCr.frame, Coop_GetLocalAid() + 1, rt != 0 && rt->isHost ? "HOST" : "GUEST");
     Coop_CrMakeCode();
     Coop_CrRow(20, "CODE (tools/crash_decode.py)");
     Coop_CrCodeRow(21, 0, 5);
-    Coop_CrCodeRow(22, 20, 4);
+    Coop_CrCodeRow(22, 20, 4); /* (the last row left blank) */
 }
 
 /* ---- the debug font screen: both screens, no wait, no interrupt (an
@@ -654,10 +662,10 @@ static void Coop_CrFontFix(void) {
 }
 static u16 sCrPal[COOP_CR_PLTT_COLORS];
 static const char *const sCrStaticTop[] = {
-    "THE GAME CRASHED", "", "Take a photo of both screens", "and report it on GitHub:", "github.com/RoxasYTB/sm64ds-coop",
+    "THE GAME CRASHED", "", "Take a photo of both screens", "and report it on GitHub:", "RoxasYTB/sm64ds-coop",
     "", "Then turn the console off", "and on.",
 };
-#define COOP_CR_STATIC_TOP 8 /* (31 columns at most: from column 1) */
+#define COOP_CR_STATIC_TOP 8 /* (COOP_CR_WIDTH columns at most) */
 #define COOP_CR_STATIC_ROW 6
 static void Coop_CrStatic(void) {
     int i;
@@ -693,7 +701,7 @@ static void Coop_CrStatic(void) {
     for (i = 0; i < COOP_CR_MAP; i++)
         sCrMap[i] = COOP_CR_SPACE;
     for (i = 0; i < COOP_CR_STATIC_TOP; i++)
-        Coop_CrPut(COOP_CR_STATIC_ROW + i, 1, i == 0 && sCr.type == COOP_CR_FREEZE ? "THE GAME FROZE" : sCrStaticTop[i]);
+        Coop_CrPut(COOP_CR_STATIC_ROW + i, COOP_CR_LEFT, i == 0 && sCr.type == COOP_CR_FREEZE ? "THE GAME FROZE" : sCrStaticTop[i]);
     MI_CpuCopy16(sCrMap, G2_GetBG1ScrPtr(), COOP_CR_MAP_BYTES);
     GX_SetVisiblePlane(GX_PLANEMASK_BG1);
     GXS_SetVisiblePlane(GX_PLANEMASK_BG1);

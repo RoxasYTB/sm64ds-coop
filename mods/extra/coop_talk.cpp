@@ -51,6 +51,7 @@
 #include "game/actors/object/cannon_shutter.h"
 #include "game/actors/boss/bowser.h"
 #include "game/actor/profile_ids.h"
+#include "game/actors/enemy/boo.h"
 
 extern daPly_c *g_players[];
 extern dCamera_c *g_camera;
@@ -72,6 +73,17 @@ s32 coop_door_frame(void);    /* s_sync.F once the other player runs here, else 
 #define TK_KING   189 /* BOMBKING */
 #define TK_PARK   0x80 /* a Buddy scene step no case runs (parked till the record moves) */
 #define COOP_TK_FRESH 8
+/* ---- the ghost hunt's Boos (issue #30) ----
+   A hunt Boo beaten freezes its beater in a talk (update_defeated: start_talk,
+   b_ 1), counts itself on the Big Boo and only then shows its message. Not
+   one of the talks above: the other player's copy here never entered it,
+   so the Boo waited at its first step for good and was never counted on
+   this console. Each console counted its own player's Boos (3 + 2 never
+   made 5): no Big Boo. Here, as a sign: the copy enters its owner's talk
+   with it; the box's end is the record's (coop_boss_view). */
+#define TK_BOO_HUNT 2          /* boo.cpp's TRS_VARIANT_GHOST_HUNT */
+#define TK_BOO_DEFEATED 5      /* boo.cpp's BOO_STATE_DEFEATED */
+#define TK_BOO_START_TALK 0    /* boo.cpp's DEFEATED_STEP_START_TALK */
 
 static int coop_talk_talking(const daPly_c *p) { return (u32)p->m_state == (u32)&st_talk; }
 
@@ -96,6 +108,11 @@ static int coop_talk_ready(dActor_c *a, daPly_c *q) {
         return ((daKinopio_c *)a)->m_state == 0;
     case TK_KING:
         return ((daBombking_c *)a)->m_intro_talked == 0 || ((daBombking_c *)a)->m_talking_player == q;
+    case PROFILE_TERESA: {
+        const daTrs_c *t = (const daTrs_c *)a;
+        return t->m_variant == TK_BOO_HUNT && t->m_state == TK_BOO_DEFEATED && t->m_sub_state == TK_BOO_START_TALK &&
+               t->m_talk_player == q;
+    }
     }
     return 0;
 }

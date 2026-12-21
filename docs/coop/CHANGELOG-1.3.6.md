@@ -55,6 +55,15 @@ Changes since v1.3.5 (tag `v1.3.5`).
   (the rabbit waited for its music, which could not start while the
   other one played).
 
+## Big Boo's Haunt, "Go on a Ghost Hunt" (#30)
+
+- The Big Boo now appears when the players beat the five Boos together.
+  A beaten Boo talks to the player who beat it, and only then counts
+  itself; on the other consoles that player's copy never entered the
+  talk, so each console counted only its own player's Boos (3 and 2
+  never made 5). The copy now enters the talk too, and the Boo counts
+  on every console.
+
 ## Dire, Dire Docks' whirlpool (#31)
 
 - The players no longer all die at the whirlpool on the way in. The

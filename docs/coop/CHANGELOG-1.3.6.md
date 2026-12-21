@@ -1,6 +1,8 @@
-# Super Mario 64 DS - Co-op Edition: v1.3.6 (draft)
+# Super Mario 64 DS - Co-op Edition: v1.3.6
 
-Changes since v1.3.5 (tag `v1.3.5`).
+Changes since v1.3.5 (tag `v1.3.5`). The co-op version is now v1.3.6
+(COOP_PROTO 0x0136): v1.3.6 does not pair with v1.3.5 or older, every console
+needs it (a v1.3.5 guest shows VERSION MISMATCH).
 
 ## Crash and freeze screens
 
@@ -148,6 +150,42 @@ Changes since v1.3.5 (tag `v1.3.5`).
   is not on the roof.
 - Debug builds (COOP_START_LEVEL) and an existing file still start in
   control, without the opening.
+
+## Checked
+
+- In the Coop Lab, each fix on its own (the lab's scripts, the issue's
+  case): the coins of #25 in 3 players (6, then 6 after a player left and
+  came back; 6 then 8 then 16 before), the rabbit of #29 (its music stops
+  on the other console, the next talk opens its box), the rabbits'
+  colours of #37, the caps of #27 (Luigi's green, Wario's yellow), a file
+  set to a character it has not unlocked (#36: Yoshi), the whirlpool of
+  #31, the loader's range of #32 and #20 (2 and 4 players, levels 1 to
+  12, the pattern intact). #30 is checked in the code only: the lab's
+  script could not aim at the Boos.
+- From "YOU ARE" to the level, host and guest, an existing file and a new
+  one: the screens' brightness read every frame (the lab's register log),
+  white from the lobby's fade out to the level's fade in.
+- The new file's opening in 2, 3 and 4 players, shot by shot against the
+  game alone.
+- The crash screen on the title screen, the menus, the Nintendo logo and
+  the boot (a crash made on purpose in a test build).
+- On the final debug build: the same state on every console in 2 and 4
+  players (castle 1F, two runs and a third, the same), and the level
+  sweeps in 2 and 4 players, levels 1 to 12: 30 fps, no divergence, no
+  error, crash or freeze screen.
+- The release build in French (the tightest heap): two consoles pair in
+  v1.3.6 and play.
+
+## Known issues
+
+- Still open, waiting for a photo of the v1.3.6 crash screen or a way to
+  make it happen: a level that comes back wrong after players leave and
+  return (#26), Mario's life icon in green (#28), crashes in Lethal Lava
+  Land (#33) and with Shifting Sand Land's crazed crate (#35).
+- melonDS with its JIT recompiler on (off by default) runs on after a bad
+  memory access, so the crash screen may not come up there.
+- The other known issues of v1.3.4 are still there (Castle Courtyard's
+  Boos in 4 players, the star select screen when the host leaves).
 
 ## Code
 

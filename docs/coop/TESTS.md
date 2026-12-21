@@ -168,10 +168,21 @@ Release
 - [test] DDD (#31) : 2J à l'entrée 0, personne n'est aspiré ; P1 posé sur le tourbillon (place_sync) : P1 meurt seul, P2 reste ; puis P2 posé dessus : P2 aspiré et meurt
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
 
+## Release 1.3.6 : liste de contrôle
+- [ok] Chaque correctif rejoué au lab sur son build : #25 (3J 6/6/6, 2J 4/4/4), #29 (log 288, pas de gel), #37 (log 289), #27 (casquettes verte et jaune), #36 (log 290 2 9), #31, #32/#20 (LAB_LOADER=1, 2J et 4J, niveaux 1-12)
+- [test] #30 : seulement dans le code (le script du lab ne vise pas les Boos), à vérifier en jeu à 2
+- [ok] « YOU ARE » vers le niveau : blanc continu (journal des registres LAB_IOLOG=1), fichier existant et nouveau fichier, hôte et invité
+- [ok] Intro d'une nouvelle sauvegarde 2J, 3J, 4J, image par image contre le jeu seul
+- [ok] Écran de plantage au démarrage, logo Nintendo, écran titre, menus, en session (cmd 8 du lab, build de test)
+- [ok] Build debug final (c36-d, tous les correctifs ; d136 n'en diffère que par COOP_PROTO) : samestate 2J et 4J PASS (château 1F, 0 image d'écart), sweeps 2J et 4J niveaux 1-12 : 30 i/s, div 0
+- [ok] Build release en français (LANG_FW=2) : deux consoles s'apparient en v1.3.6 et jouent
+- [ok] Patch : xdelta3 -e -9 -S none (Rom Patcher JS), réappliqué sur la ROM EU : SHA-1 d12082754f6f724f648d5783b6412c72bbee6cb6
+- [non fait] Rien de 1.3.6 vérifié sur vraie DS ni sur nds-bootstrap réel (#32, #20 : loader simulé au lab)
+
 ## Release
 - Builder avec `#define COOP_LOG 0` (include/coop.h).
 - Passer `COOP_PROTO` (include/coop.h) au numéro de la version (0x0136 pour la 1.3.6) : c'est la version affichée sur l'écran de plantage, celle de son code (tools/crash_decode.py) et de la table des noms, et le GGID (pas d'appariement entre versions).
-- Patch : `xdelta3 -e -9 -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
+- Patch : `xdelta3 -e -9 -S none -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
 - Les deux consoles doivent avoir exactement la même version (le paquet et le blob ont changé de format ; 1.1 : GGID `0x64C2`, ne s'appaire pas avec la 1.0).
 - Distribuer un patch (xdelta / BPS) à appliquer sur sa propre ROM, pas la ROM.
 - Avant : passer toute cette liste, vérifier une partie complète à deux (château → une course → Bowser).

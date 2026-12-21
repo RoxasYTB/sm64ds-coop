@@ -1,0 +1,199 @@
+/* coop_native.cpp's part: the Coop Lab's mailbox (debug builds). Included by coop_native.cpp in its
+   place (one translation unit: not built alone). */
+#if COOP_DEBUG
+/* ---- Coop Lab (debug builds): the browser test bench's mailbox ----
+   /home/yohan/Projets/cooplab runs the consoles on melonDS's core and finds
+   this block by its magic in main RAM. It writes arg, then cmd, then seq + 1;
+   each frame (Coop_FixStarSelIconX: every scene) a new seq runs its command
+   and ack takes seq. The rest is this console's state, written every frame:
+   what it sees of each slot's player (the 3D view, the palette checks).
+   cmd 1: go to level arg & 0xff, entrance (arg >> 8) & 0xff, star
+          (arg >> 16) & 0xff minus 1 (0: as it is) (load_level_no_return), health full.
+   cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
+   cmd 3: play character arg & 3 (the file's), this level loaded again.
+   cmd 4: trace the level object of death id arg (0xffff: none), log 136.
+   cmd 5: gCoopPerfAB = arg (coop_memo.cpp: optimizations off, log 272).
+   cmd 7: as cmd 2 for the player of aid (arg >> 16) & 3, on every console at
+          session frame arg & 0xffff (Coop_LabTp, log 262), angle arg >> 18 << 4.
+   hold != 0: our player kept at (ax, ay, az) every frame (the bench's drag). */
+#include "nitro/os/os_irq_vblank.h"
+extern "C" void load_level_no_return(int level_id, u32 entrance_id, u32 star_id, u32 load_mode);
+extern unsigned int g_next_actor_update_mask;
+extern unsigned int g_actor_update_mask;
+struct CoopLabPl {
+    s32 x, y, z;
+    s16 ry;
+    u8 ch, form, on, aid, inSes, pad;
+};
+struct CoopLabAnm {
+    u16 bca;   /* the animation's file id (0xffff: none) */
+    u16 bm;    /* the body model's slot (get_body_model_id: 4 metal) */
+    u32 body;  /* that model (dExtAnm2Model_c *): the bench reads its frame */
+};
+struct CoopLab {
+    char magic[8];
+    volatile u32 cmd, arg, seq, ack;
+    u32 vbl;
+    s8 level, area;
+    u8 aid, phase, nm, isHost, connected, star;
+    s32 F;
+    u32 hash;
+    CoopLabPl pl[COOP_MAX_PLAYERS]; /* by slot (0: ours) */
+    u32 tick;                       /* frames of the game (this tick's calls) */
+    u32 holdN, holdMs, holdMax;     /* lockstep holds (log 181): count, time, longest */
+    s16 stFps, stPing;              /* the touch screen counter's (coop_stats.cpp) */
+    u16 stLate, stLost;             /* ...its last second's late frames, vblanks lost */
+    u32 rxN;                        /* packets received */
+    s32 ax, ay, az;                 /* cmd 2's position (fx32) */
+    u8 hold, ver;                   /* 164: hold (see above); 3 */
+    u16 pad;
+    CoopLabAnm anim[COOP_MAX_PLAYERS]; /* 168: each slot's body animation */
+    u32 actList;                       /* 200: &s_actor_list (the bench walks it) */
+    u32 tabA, tabB;                    /* the animation handles' tables (196 + 540) */
+    u32 heapMax, heapLeft;             /* 212: the root heap: its largest free block, all it has free */
+};
+extern "C" s16 gCoopLabSt[4];
+extern "C" CoopLab gCoopLab;
+CoopLab gCoopLab = {{'C', 'O', 'O', 'P', 'L', 'A', 'B', '1'}};
+extern "C++" s8 g_current_area_id;
+extern SharedFileRef *const g_player_anim_files[196];
+extern SharedFileRef *const g_player_char_anim_files[540];
+struct ActorList;
+extern ActorList s_actor_list;
+extern "C++" s8 g_num_lives;
+#define COOP_LAB_LIVES 4 /* stage_scene.cpp START_NUM_LIVES */
+static void Coop_LabTick(void) {
+    CoopLab *l = &gCoopLab;
+    const CoopRuntime *rt = COOP_RT;
+    int s;
+    if (l->seq != l->ack) {
+        u32 a = l->arg;
+        if ((l->cmd == 1 || l->cmd == 3) && g_players[0] != 0 && !(g_next_actor_update_mask & ACTOR_UPDATE_MASK_STAGE_ENDING)) {
+            if (l->cmd == 3) {
+                g_save_block.file.m_character = (u8)(a & 3);
+                a = (u8)g_current_sublevel;
+            } else {
+                /* a warp is a new visit, health full: a lab warp has no way back,
+                   and the hits an idle player took level after level (the
+                   courtyard's Boos) then drowned it in the bay's ship, a death
+                   to the castle grounds on that console alone (4P sweep L10/L11) */
+                g_player_health[0] = 2176;
+                /* ...and lives back to the start's: a 4P bench's walks and jumps
+                   fell off level after level (Bowser in the Dark World's start, the
+                   Tiny-Huge Island) until the GAME OVER scene, where no player is
+                   left for the next warp: every later level "wait" (lab pbench) */
+                if (g_num_lives < COOP_LAB_LIVES)
+                    g_num_lives = COOP_LAB_LIVES;
+            }
+            load_level_no_return((int)(a & U8_MAX), (a >> 8) & U8_MAX, (u32)(int)(((a >> 16) & U8_MAX) - 1), 0);
+            g_next_actor_update_mask |= ACTOR_UPDATE_MASK_STAGE_ENDING; /* (as Coop_FollowTo) */
+            g_actor_update_mask = g_next_actor_update_mask;
+        }
+#if COOP_LOG
+        if (l->cmd == 5)
+            gCoopPerfAB = a; /* (coop_memo.cpp: the CPU work's A/B) */
+#endif
+        if (l->cmd == 4)
+        {
+            sLabTrDid = (s32)(s16)(u16)a; /* (0xffff: off) */
+            sLabTrF = (a >> 16) != 0 ? (s32)(a >> 16) : 128; /* (debug: the traced frames' start) */
+        }
+        if (l->cmd == 6 && (a & 3) == 0 && a >= 0x02000000 && a < 0x02400000) {
+            /* a word poked (debug: save flags, a boss's hit points): (old & ay) | ax */
+            u32 *w = (u32 *)a;
+            *w = (*w & (u32)l->ay) | (u32)l->ax;
+            DC_FlushRange(w, 4);
+        }
+        if (l->cmd == 7 && sNs.phase == 1) { /* aid (bits 16-17)'s player to (ax, ay, az) at session frame arg & 0xffff, angle arg >> 18 << 4 */
+            sLabTpF = (s32)(a & U16_MAX);
+            sLabTpAid = (u8)((a >> 16) & 3);
+            sLabTpRy = (s16)(u16)((a >> 18) << 4);
+            sLabTpX = l->ax; sLabTpY = l->ay; sLabTpZ = l->az;
+        }
+        if (l->cmd == 8) { /* a crash or a freeze on purpose (coop_crash.cpp Coop_CrashTest: 1-6) */
+            l->ack = l->seq;
+            Coop_CrashTest(a);
+        }
+        if (l->cmd == 2 && g_players[0] != 0) {
+            daPly_c *p = g_players[0];
+            p->m_pos.x = p->m_prev_pos.x = l->ax;
+            p->m_pos.y = p->m_prev_pos.y = l->ay;
+            p->m_pos.z = p->m_prev_pos.z = l->az;
+            p->m_speed.x = p->m_speed.y = p->m_speed.z = 0;
+            p->m_horz_speed = 0;
+            if (a < 0x10000)
+                p->m_angle.y = p->m_prev_angle.y = (s16)a;
+        }
+        l->ack = l->seq;
+    }
+    if (l->hold != 0 && g_players[0] != 0) {
+        daPly_c *p = g_players[0];
+        p->m_pos.x = p->m_prev_pos.x = l->ax;
+        p->m_pos.y = p->m_prev_pos.y = l->ay;
+        p->m_pos.z = p->m_prev_pos.z = l->az;
+        p->m_speed.x = p->m_speed.y = p->m_speed.z = 0;
+        p->m_horz_speed = 0;
+    }
+    l->ver = 3;
+    l->vbl = OS_GetVBlankCount();
+    l->level = g_current_sublevel;
+    l->area = g_current_area_id;
+    l->aid = (u8)Coop_GetLocalAid();
+    l->phase = sNs.phase;
+    l->nm = sNs.nm;
+    l->isHost = rt != 0 ? rt->isHost : 0;
+    l->connected = rt != 0 ? (u8)rt->connectedMask : 0;
+    l->star = (u8)g_current_star_id;
+    l->F = sNs.F;
+    l->hash = sNs.hashOut;
+    l->tick++;
+    l->holdN = sHoldN;
+    l->holdMs = sHoldMs;
+    l->holdMax = sHoldMax;
+    l->stFps = gCoopLabSt[0];
+    l->stPing = gCoopLabSt[1];
+    l->stLate = (u16)gCoopLabSt[2];
+    l->stLost = (u16)gCoopLabSt[3];
+    l->rxN = sRxN;
+    for (s = 0; s < COOP_MAX_PLAYERS; s++) {
+        CoopLabPl *q = &l->pl[s];
+        daPly_c *p = g_players[s];
+        q->on = p != 0;
+        if (p == 0)
+            continue;
+        q->x = p->m_pos.x;
+        q->y = p->m_pos.y;
+        q->z = p->m_pos.z;
+        q->ry = p->m_angle.y;
+        q->ch = (u8)(p->m_character & 3);
+        q->form = (u8)(p->create_param & 3);
+        q->aid = (u8)(s == 0 ? Coop_GetLocalAid() : Coop_PuppetToAid(s));
+        q->inSes = (u8)(s == 0 || (Coop_NativeRunning() && Coop_NsHasSlot(s)));
+    }
+    /* (no pointer followed here: a level loading leaves g_players[] on freed
+       actors for a while; the bench reads RAM, which cannot fault) */
+    for (s = 0; s < COOP_MAX_PLAYERS; s++) {
+        CoopLabAnm *m = &l->anim[s];
+        daPly_c *p = g_players[s];
+        u32 k;
+        m->bca = 65535;
+        m->bm = 0;
+        m->body = 0;
+        if (p == 0 || g_current_scene == 0 || *(u16 *)((u8 *)g_current_scene + 12) != 3)
+            continue; /* (the stage scene only: overlay 2's tables) */
+        k = p->m_char_file_base + (p->create_param & 3);
+        m->bca = (u16)k; /* the table's index: the bench reads the handle */
+        m->bm = (u16)(p->m_is_metal ? 4 : (p->create_param & PLAYER_PARAM_CHAR_MASK)); /* (get_body_model_id) */
+        m->body = (u32)p->m_models.m_body_models[m->bm < 5 ? m->bm : 0];
+    }
+    if ((l->tick & 15) == 0 && Memory::root_heap_ptr != 0) {
+        l->heapMax = Memory::root_heap_ptr->v_max_allocatable_size();
+        l->heapLeft = Memory::root_heap_ptr->v_memory_left();
+    }
+    l->actList = (u32)&s_actor_list;
+    l->tabA = (u32)g_player_anim_files;
+    l->tabB = (u32)g_player_char_anim_files;
+    DC_FlushRange(l, sizeof(*l)); /* (the bench reads RAM) */
+}
+extern "C" void Coop_LabSolo(void) { Coop_LabTick(); }
+#endif

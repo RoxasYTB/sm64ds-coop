@@ -8,7 +8,7 @@
 // two limiters out of phase). Its screens, its debug prints (the mod's COOP
 // lines), its memory and VRAM are served; its keys and touch screen are
 // taken from the page or from /api/press. The mod's debug builds keep a
-// mailbox in RAM ("COOPLAB1", mods/extra/coop_native.cpp): its state each
+// mailbox in RAM ("COOPLAB1", mods/extra/coop_native/lab.inc): its state each
 // frame and commands (go to a level).
 #include <cstdio>
 #include <cstring>
@@ -292,7 +292,7 @@ static std::vector<u8> ReadFile(const std::string &p) {
     return std::vector<u8>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 }
 
-// ---- the lab mailbox (mods/extra/coop_native.cpp, struct CoopLab) ----
+// ---- the lab mailbox (mods/extra/coop_native/lab.inc, struct CoopLab) ----
 struct LabPl {
     s32 x, y, z;
     s16 ry;

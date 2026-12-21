@@ -374,7 +374,7 @@ extern "C" int Coop_ReplOn(void) { return Coop_IsActive() && !Coop_NativeRunning
 #include "nitro/os/os_cpu_mode.h"
 extern "C" {
 void OS_SetUserExceptionHandler(OSExceptionHandler handler, void *arg);
-extern void GameExceptionHandler(u32 context, void *arg);
+void Coop_CrashEntry(u32 context, void *arg);
 extern s32 g_global_timer;
 extern u32 g_main_loop_step; /* the main loop's current step */
 }
@@ -383,7 +383,7 @@ static u8 sCrashIn, sCrashOn;
 static OSIrqFunction sVbPrev;
 static s32 sWdTimer;
 static u16 sWdCount, sWdSaid;
-static void Coop_ExHandler(u32 ctx, void *arg) {
+extern "C" void Coop_CrashLogEx(u32 ctx) { /* (from Coop_CrashException, on its own stack) */
     const u32 *c = (const u32 *)ctx;
     if (c != 0 && !sCrashIn) {
         sCrashIn = 1;
@@ -392,7 +392,6 @@ static void Coop_ExHandler(u32 ctx, void *arg) {
         Coop_Log(41, (int)(c[1] >> 16), (int)(c[1] & U16_MAX), (int)(c[29] & 0x1f));
         Coop_Log(42, (int)sNs.F, (int)(g_main_loop_step & U8_MAX), 0);
     }
-    GameExceptionHandler(ctx, arg); /* the game's own: keep the context, stop */
 }
 /* VBlank: when the game loop has not moved for ~5.5 s (longer than the
    session's own 5 s wait), log where the CPU was interrupted (the BIOS
@@ -420,7 +419,7 @@ static void Coop_CrashLogOn(void) {
     if (sCrashOn)
         return;
     sCrashOn = 1;
-    OS_SetUserExceptionHandler(Coop_ExHandler, &OSi_LauncherThread);
+    OS_SetUserExceptionHandler(Coop_CrashEntry, &OSi_LauncherThread); /* (coop_crash.cpp: the journal's lines, then the screen) */
     {
         OSIntrMode e = OS_DisableInterrupts();
         sVbPrev = OS_GetIrqFunction(OS_IE_V_BLANK);
@@ -8906,10 +8905,13 @@ extern "C" u8 sWbtBssTail[];
 extern "C" OamEntry g_life_icon_wario[], g_life_icon_mario[], g_life_icon_luigi[];
 #if COOP_DEBUG
 static void Coop_LabTick(void);
+extern "C" void Coop_CrashTest(u32 kind);
 #endif
+extern "C" void Coop_CrashArm(void);
 extern "C" void Coop_FixStarSelIconX(void) {
     int i, p = sWbtBssTail[32], ch, star;
     CoopSync *sy = Coop_GetSync();
+    Coop_CrashArm(); /* (the crash screen: armed once; it lends the actor pool only at a crash) */
 #if COOP_DEBUG
     Coop_LabTick(); /* (every frame, every scene: the lab's mailbox) */
 #endif
@@ -11971,6 +11973,10 @@ static void Coop_LabTick(void) {
             sLabTpAid = (u8)((a >> 16) & 3);
             sLabTpRy = (s16)(u16)((a >> 18) << 4);
             sLabTpX = l->ax; sLabTpY = l->ay; sLabTpZ = l->az;
+        }
+        if (l->cmd == 8) { /* a crash or a freeze on purpose (coop_crash.cpp Coop_CrashTest: 1-6) */
+            l->ack = l->seq;
+            Coop_CrashTest(a);
         }
         if (l->cmd == 2 && g_players[0] != 0) {
             daPly_c *p = g_players[0];

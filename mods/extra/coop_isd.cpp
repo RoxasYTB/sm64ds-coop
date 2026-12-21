@@ -3,7 +3,20 @@
    isdconsole.o; this object is in the final link only). The retail
    functions return 0 at once without a debugger (their table pointers,
    sIsdOverlayTables, stay null on a DS and in emulators): the overlay loader
-   (myFS_LoadOverlayImage, FS_EndOverlay) calls these instead. */
+   (myFS_LoadOverlayImage, FS_EndOverlay) calls these instead.
+   v1.3.5: they keep track of the ARM9 overlays loaded, for the crash
+   screen (coop_crash.cpp: which overlay a code address is in). */
 #include "base_types.h"
-extern "C" int _ISDbgLib_RegistOverlayInfo(int, u32, u32, u32) { return 0; }
-extern "C" int _ISDbgLib_UnregistOverlayInfo(int, u32, u32) { return 0; }
+#define COOP_ISD_ARM9 0 /* OVERLAYPROC_ARM9 */
+extern "C" void Coop_CrashOvIn(u32 ram, u32 rom, u32 size);
+extern "C" void Coop_CrashOvOut(u32 ram);
+extern "C" int _ISDbgLib_RegistOverlayInfo(int proc, u32 ram, u32 rom, u32 size) {
+    if (proc == COOP_ISD_ARM9)
+        Coop_CrashOvIn(ram, rom, size);
+    return 0;
+}
+extern "C" int _ISDbgLib_UnregistOverlayInfo(int proc, u32 ram, u32) {
+    if (proc == COOP_ISD_ARM9)
+        Coop_CrashOvOut(ram);
+    return 0;
+}

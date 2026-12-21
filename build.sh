@@ -60,3 +60,5 @@ fi
 # retail ones and assets/: tools/coop_assets.py; a file already right is left alone)
 "${VENV_PY}" tools/coop_assets.py
 "${VENV_PY}" tools/fast_mod_build.py "$@"
+# the crash screen's function names into the ROM's blank padding (mods/extra/coop_crash.cpp)
+"${VENV_PY}" tools/crash_syms.py build/final_link.o.xMAP build/sm64ds-mod.nds

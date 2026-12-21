@@ -63,7 +63,7 @@ extern int g_frame_step;
 #define COOP_ER_W          256
 #define COOP_ER_TITLE_Y    56   /* the title's top (16 high) */
 #define COOP_ER_LINES_ROW  12   /* the first line's tile row (y 96) */
-#define COOP_ER_LINES_MAX  3
+#define COOP_ER_LINES_MAX  4
 #define COOP_ER_LINE_CHARS 48
 #define COOP_ER_TITLE_MAX  20
 #define COOP_ER_GAP16      (-1) /* between two title letters (their outlines touch, as dsfont's) */
@@ -125,6 +125,12 @@ static u16 sErOam[COOP_ER_OAM_N * 4];
 static u8 sErLine[COOP_ER_SHEET_W * 2 * COOP_ER_TILE_BYTES]; /* a line's 32x2 tiles */
 static u16 sErMap[COOP_ER_MAP_ENTRIES];
 static u16 sErInk[16]; /* (not on the stack: the DMA does not read DTCM) */
+/* the crash screen's (coop_crash.cpp): the bottom screen a 32x24 text map in
+   the game's debug font (the hidden crash screen's, g_debug_font_chars: ASCII
+   order, one colour), no title there; 0 for the error screens (the same on both) */
+extern "C" u8 g_debug_font_chars[];
+#define COOP_ER_DEBUG_FONT_BYTES 0x2000 /* 256 glyphs, 4bpp (fatal_error_screen.cpp CRASH_FONT_CHAR_SIZE) */
+static const u16 *sErSub;
 
 /* the fonts' code points (msgfont.py, dsfont.py: the same in both) of an
    ASCII character, -1 for none */
@@ -265,7 +271,8 @@ static void Coop_ErLine(const u8 *font, int k) {
     }
     DC_FlushRange(sErLine, sizeof(sErLine));
     GX_LoadBG1Char(sErLine, (u32)k * sizeof(sErLine), sizeof(sErLine));
-    GXS_LoadBG1Char(sErLine, (u32)k * sizeof(sErLine), sizeof(sErLine));
+    if (sErSub == 0)
+        GXS_LoadBG1Char(sErLine, (u32)k * sizeof(sErLine), sizeof(sErLine));
 }
 
 /* each vblank: the letters along the wave (dScMB_c's), on both screens */
@@ -302,7 +309,8 @@ int CoopErCallback::graph_callback3() {
     }
     DC_FlushRange(sErOam, sizeof(sErOam));
     GX_LoadOAM(sErOam, 0, sizeof(sErOam));
-    GXS_LoadOAM(sErOam, 0, sizeof(sErOam));
+    if (sErSub == 0)
+        GXS_LoadOAM(sErOam, 0, sizeof(sErOam));
     return 1;
 }
 
@@ -334,7 +342,7 @@ static void Coop_ErDisplay(void) {
     G2_SetBG1Control(GX_BG_SCRSIZE_TEXT_256x256, GX_BG_COLORMODE_16, GX_BG_SCRBASE_0x0000, GX_BG_CHARBASE_0x04000,
                      GX_BG_EXTPLTT_01);
     G2S_SetBG1Control(GX_BG_SCRSIZE_TEXT_256x256, GX_BG_COLORMODE_16, GX_BG_SCRBASE_0x0000, GX_BG_CHARBASE_0x04000,
-                      GX_BG_EXTPLTT_01);
+                      GX_BG_EXTPLTT_01); /* (the crash screen's text map: its font from the same char base) */
     G2_SetBG1Priority(1);
     G2S_SetBG1Priority(1);
     G2_SetBG1Offset(0, 0);
@@ -363,13 +371,20 @@ static void Coop_ErDisplay(void) {
     }
     DC_FlushRange(sErMap, sizeof(sErMap));
     GX_LoadBG1Scr(sErMap, 0, sizeof(sErMap));
-    GXS_LoadBG1Scr(sErMap, 0, sizeof(sErMap));
+    if (sErSub != 0) {
+        DC_FlushRange((void *)sErSub, sizeof(sErMap));
+        GXS_LoadBG1Scr(sErSub, 0, sizeof(sErMap));
+        GXS_LoadBG1Char(g_debug_font_chars, 0, COOP_ER_DEBUG_FONT_BYTES);
+    } else {
+        GXS_LoadBG1Scr(sErMap, 0, sizeof(sErMap));
+    }
     /* a blank tile after the lines (the rest of the map) */
     for (i = 0; i < COOP_ER_TILE_BYTES; i++)
         sErLine[i] = 0;
     DC_FlushRange(sErLine, COOP_ER_TILE_BYTES);
     GX_LoadBG1Char(sErLine, COOP_ER_LINES_MAX * sizeof(sErLine), COOP_ER_TILE_BYTES);
-    GXS_LoadBG1Char(sErLine, COOP_ER_LINES_MAX * sizeof(sErLine), COOP_ER_TILE_BYTES);
+    if (sErSub == 0)
+        GXS_LoadBG1Char(sErLine, COOP_ER_LINES_MAX * sizeof(sErLine), COOP_ER_TILE_BYTES);
     /* the title's font into both OBJ blocks, its letters placed; the lines drawn */
     f = load_file(COOP_ER_FONT16_FILE);
     if (f != 0) {
@@ -402,8 +417,9 @@ static void Coop_ErVer(char *d, u16 v) {
     d[6] = 0;
 }
 
-/* the screen, for good */
-extern "C" void Coop_ErrorScreen(const char *title, const char *l0, const char *l1, const char *l2) {
+/* the screen, for good: the title, up to COOP_ER_LINES_MAX lines under it;
+   on the bottom screen the same, or (sub) a text map in the debug font */
+extern "C" void Coop_ErrorShow(const char *title, const char *const *lines, int nl, const u16 *sub) {
     OSIntrMode ie;
     int n;
     CoopErCallback cb; /* (on the stack, which this never leaves: the mods have no static constructors, a static one keeps a null vtable) */
@@ -416,9 +432,9 @@ extern "C" void Coop_ErrorScreen(const char *title, const char *l0, const char *
     g_graph_callback = &cb; /* (the vblank: our letters, no commit of the scene's) */
     OS_RestoreInterrupts(ie);
     Coop_ErDecode(sEr.title, title, COOP_ER_TITLE_MAX);
-    Coop_ErDecode(sEr.line[0], l0, COOP_ER_LINE_CHARS);
-    Coop_ErDecode(sEr.line[1], l1, COOP_ER_LINE_CHARS);
-    Coop_ErDecode(sEr.line[2], l2, COOP_ER_LINE_CHARS);
+    for (n = 0; n < COOP_ER_LINES_MAX; n++)
+        Coop_ErDecode(sEr.line[n], n < nl ? lines[n] : 0, COOP_ER_LINE_CHARS);
+    sErSub = sub;
     sEr.spin = 0;
     sEr.still = 0;
     Coop_ErDisplay();
@@ -438,6 +454,15 @@ extern "C" void Coop_ErrorScreen(const char *title, const char *l0, const char *
             sound_update();
     }
 }
+extern "C" void Coop_ErrorScreen(const char *title, const char *l0, const char *l1, const char *l2) {
+    const char *l[3];
+    l[0] = l0;
+    l[1] = l1;
+    l[2] = l2;
+    Coop_ErrorShow(title, l, 3, 0);
+}
+/* 1 while an error screen is up (the freeze watchdog's, coop_crash.cpp) */
+extern "C" int Coop_ErOn(void) { return sEr.on; }
 
 /* the cases, in the game's language (get_language_index: English, French,
    German, Italian, Spanish; the firmware's, as the game's texts) */
@@ -447,24 +472,39 @@ struct CoopErText {
     const char *verTitle, *verHost, *verOlder, *verMine, *verUse; /* VERSION MISMATCH */
     const char *lostTitle, *lost0, *lost1, *lost2;              /* CONNECTION LOST */
     const char *friends;                                         /* the lobby's "WAITING FOR FRIENDS..." */
+    const char *crTitle, *frTitle, *cr[COOP_ER_LINES_MAX];       /* the crash screen (coop_crash.cpp): crash, freeze */
 };
 /* (UTF-8 escapes: the compiler reads its sources as Shift-JIS; a string is cut where a hex digit follows one) */
 static const CoopErText sErText[COOP_ER_LANGS] = {
     {"VERSION MISMATCH", "Host: ", " or older", "This console: ", "Use the same version everywhere.",
      "CONNECTION LOST", "The host left or is out of range.", "Turn this console off and on", "to play again.",
-     "WAITING FOR FRIENDS..."},
+     "WAITING FOR FRIENDS...",
+     "THE GAME CRASHED", "THE GAME FROZE",
+     {"Take a photo of both screens and", "report it on GitHub:", "github.com/RoxasYTB/sm64ds-coop", "Then turn the console off and on."}},
     {"MAUVAISE VERSION", "H\xc3\xb4te : ", " ou plus ancienne", "Cette console : ", "Mets la m\xc3\xaame version partout.",
      "CONNEXION PERDUE", "L'h\xc3\xb4te est parti ou hors de port\xc3\xa9" "e.", "\xc3\x89teins et rallume cette console",
-     "pour rejouer.", "ATTENTE D'AMIS..."},
+     "pour rejouer.", "ATTENTE D'AMIS...",
+     "LE JEU A PLANT\xc3\x89", "LE JEU EST BLOQU\xc3\x89",
+     {"Prends les deux \xc3\xa9" "crans en photo et", "signale-le sur GitHub :", "github.com/RoxasYTB/sm64ds-coop",
+      "Puis \xc3\xa9teins et rallume la console."}},
     {"FALSCHE VERSION", "Host: ", " oder \xc3\xa4lter", "Diese Konsole: ", "\xc3\x9c" "berall dieselbe Version nutzen.",
      "VERBINDUNG GETRENNT", "Der Host ist weg oder au\xc3\x9f" "er Reichweite.", "Schalte diese Konsole aus und an,",
-     "um wieder zu spielen.", "WARTE AUF FREUNDE..."},
+     "um wieder zu spielen.", "WARTE AUF FREUNDE...",
+     "SPIEL ABGEST\xc3\x9cRZT", "SPIEL H\xc3\x84NGT",
+     {"Fotografiere beide Bildschirme und", "melde es auf GitHub:", "github.com/RoxasYTB/sm64ds-coop",
+      "Dann die Konsole aus- und einschalten."}},
     {"VERSIONE DIVERSA", "Host: ", " o precedente", "Questa console: ", "Usa la stessa versione ovunque.",
      "CONNESSIONE PERSA", "L'host \xc3\xa8 uscito o \xc3\xa8 fuori portata.", "Spegni e riaccendi la console",
-     "per giocare di nuovo.", "IN ATTESA DI AMICI..."},
+     "per giocare di nuovo.", "IN ATTESA DI AMICI...",
+     "ARRESTO ANOMALO", "GIOCO BLOCCATO",
+     {"Fai una foto a entrambi gli schermi", "e segnalalo su GitHub:", "github.com/RoxasYTB/sm64ds-coop",
+      "Poi spegni e riaccendi la console."}},
     {"VERSI\xc3\x93N DISTINTA", "Anfitri\xc3\xb3n: ", " o anterior", "Esta consola: ", "Usa la misma versi\xc3\xb3n en todas.",
      "CONEXI\xc3\x93N PERDIDA", "El anfitri\xc3\xb3n se fue o est\xc3\xa1 lejos.", "Apaga y enciende esta consola",
-     "para volver a jugar.", "ESPERANDO AMIGOS..."},
+     "para volver a jugar.", "ESPERANDO AMIGOS...",
+     "EL JUEGO HA FALLADO", "EL JUEGO SE COLG\xc3\x93",
+     {"Haz una foto de las dos pantallas y", "av\xc3\xadsanos en GitHub:", "github.com/RoxasYTB/sm64ds-coop",
+      "Luego apaga y enciende la consola."}},
 };
 static const CoopErText *Coop_ErTexts(void) {
     int l = get_language_index();
@@ -496,6 +536,13 @@ extern "C" void Coop_ErrorVersion(u16 host) {
 extern "C" void Coop_ErrorHostLost(void) {
     const CoopErText *t = Coop_ErTexts();
     Coop_ErrorScreen(t->lostTitle, t->lost0, t->lost1, t->lost2);
+}
+
+/* the crash screen (coop_crash.cpp): a crash or a freeze, the details on the
+   bottom screen (sub: the debug font's text map) */
+extern "C" void Coop_ErrorCrash(int freeze, const u16 *sub) {
+    const CoopErText *t = Coop_ErTexts();
+    Coop_ErrorShow(freeze ? t->frTitle : t->crTitle, t->cr, COOP_ER_LINES_MAX, sub);
 }
 
 /* ---- the co-op lobby's "WAITING FOR FRIENDS..." (v1.3.4: "OPPONENTS")

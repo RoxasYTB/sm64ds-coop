@@ -29,8 +29,14 @@ Never post links to ROMs: dump your own cartridge.
 - New save file, or an older one?
 
 ### What you see
-- What happens (black or white screen, freeze, reset, melonDS closes, a player stuck, something different on one console...):
+- What happens (crash or freeze screen, black or white screen, freeze, reset, melonDS closes, a player stuck, something different on one console...):
 - On which console, and what the other consoles show:
+
+### Crash or freeze screen
+<!-- If the game showed THE GAME CRASHED or THE GAME FROZE (or another error
+     screen): a photo of both screens, and the CODE from the bottom screen
+     typed here (the two lines of letters and digits under CODE). -->
+- Code:
 
 ### Video or photos
 <!-- A video of every screen or window helps the most, even filmed with a phone.

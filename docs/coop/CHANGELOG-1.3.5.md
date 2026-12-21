@@ -1,4 +1,4 @@
-# Super Mario 64 DS - Co-op Edition: v1.3.5 (draft)
+# Super Mario 64 DS - Co-op Edition: v1.3.5
 
 Changes since v1.3.4 (tag `v1.3.4`). The co-op version is now v1.3.5
 (COOP_PROTO 0x0135): v1.3.5 does not pair with v1.3.4 or older, every console
@@ -64,3 +64,14 @@ needs it (the error screen of v1.3.4 says so, VERSION MISMATCH).
   level's start, repaired; v1.3.4 shows the same kind.
 - The release build in French (the tightest heap): two consoles pair in
   v1.3.5 and play.
+
+## Known issues
+
+- melonDS with its JIT recompiler on (off by default) runs on after a bad
+  memory access instead of stopping, so the crash screen may not come up
+  there, or come up later. The interpreter (the default), and real DS
+  consoles, stop at the crash.
+- The game itself is the same as v1.3.4: its known issues are still there
+  (Castle Courtyard's Boos in 4 players, the star select screen when the
+  host leaves, #20 on TWiLight Menu++), and the issues reported after
+  v1.3.3 (#25 to #30) are not fixed in this version.

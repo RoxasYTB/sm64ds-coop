@@ -285,9 +285,7 @@ static int coop_door_step(dActor_c *a);
 extern "C" int coop_gate_step(dActor_c *a); /* (coop_door.cpp) */
 static int coop_other_talk(dActor_c *a);
 static void coop_cap_gate(dActor_c *a);
-#if COOP_FIX_FLOWER
 static void coop_flower_gate(dActor_c *a);
-#endif
 static int coop_star_puppet(daStar_c *s);
 /* The other player, and what its door unlock puts on it (the star, kind 8;
    the key): drawn in any room. (Out of ITCM: coop_sync_cull asks only for

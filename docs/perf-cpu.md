@@ -1,5 +1,7 @@
 # SM64DS co-op : travail CPU inutile (perf/cpu)
 
+> v1.3.6 : COOP_OPT_MBG_MEMO, COOP_OPT_TEX_MTX et COOP_OPT_LZ_FILE (à 0 après les A/B du 18/12 : aucun gain) ont été retirés du code au nettoyage, avec leur code. Leurs lignes restent ici comme trace des mesures ; le code est dans l'historique git (avant le commit « Dead code: the fixes' switches »).
+
 But : moins de temps CPU par image, à 2 et à 4 joueurs, sans toucher à l'état
 du jeu. Chaque piste rend les mêmes mots bit pour bit que retail, ou ne touche
 qu'au dessin.

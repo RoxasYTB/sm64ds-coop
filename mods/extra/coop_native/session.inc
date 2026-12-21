@@ -589,9 +589,7 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     /* bit 15: on the ground or not (m_is_airborne, which objects read: a Boo's
        climb, a bounce), for the held copy that runs none of its own code */
     o->mouth = (u16)((p->m_mouth_hold_timer & COOP_NS_MM) | (p->m_is_airborne != 0 ? 32768u : 0));
-#if COOP_FIX_INVTIMER
     o->mouth |= (u16)((p->m_invincible_timer > COOP_NS_INV_MASK ? COOP_NS_INV_MASK : p->m_invincible_timer) << COOP_NS_INV_SHIFT);
-#endif
     o->area = p->m_area_id;
     o->pad = 0;
 }
@@ -796,10 +794,8 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
     dx = t->x - h->x; dy = t->y - h->y; dz = t->z - h->z;
     da = (s16)(t->ry - h->ry);
     dm = (s16)((t->mouth & COOP_NS_MM) - (h->mouth & COOP_NS_MM));
-#if COOP_FIX_INVTIMER
     /* its invincibility after a hit, as its owner's (a newcomer's copy came with none) */
     di = COOP_NS_INV(t->mouth) != COOP_NS_INV(h->mouth);
-#endif
     dh = dvx = dvy = dvz = 0;
     if (sp) {
         dh = tv->h - hv->h;
@@ -821,7 +817,6 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
         if ((s_sync.mouthN++ & 15) == 0)
             coop_log(46, t->f, t->mouth & COOP_NS_MM, h->mouth & COOP_NS_MM);
     }
-#if COOP_FIX_INVTIMER
     if (di) { /* (as far along as the owner's now: it counts down every frame, to 0) */
         s32 iv = COOP_NS_INV(t->mouth) - lag;
         q->m_invincible_timer = (u16)(iv < 0 ? 0 : iv);
@@ -836,7 +831,6 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
         if ((s_sync.mouthN++ & 15) == 0)
             coop_log(276, t->f, COOP_NS_INV(t->mouth), q->m_invincible_timer);
     }
-#endif
     if (t->anim != h->anim && !hold && (s_sync.animN++ & 15) == 0)
         coop_log(48, t->f, t->anim, h->anim); /* DESYNC: an animation the owner plays and our run does not */
     /* the same animation at another frame of it (a meeting mid-animation: an

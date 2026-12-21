@@ -257,7 +257,6 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                 int k = 0, ok = 0;
                 if (nR > 0)
                     ok = coop_star_of(src, lv, &st0);
-#if COOP_FIX_PLANSTAR
                 /* (no session yet: the star most of them play, the lowest aid's on a tie) */
                 for (b = 0; b < nC && nR == 0; b++) {
                     int j, cnt = 0;
@@ -273,7 +272,6 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                     }
                 }
                 k = 0;
-#endif
                 for (b = 0; b < nC; b++) {
                     if (!coop_star_of(c[b], lv, &st))
                         continue;

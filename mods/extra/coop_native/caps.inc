@@ -157,7 +157,6 @@ static void coop_cap_gate(dActor_c *a) {
         }
     }
 }
-#if COOP_FIX_FLOWER
 /* The mirror room's flowers (the castle's upper floor; create_param
    COOP_FLOWER_LUIGI, they never go): retail makes them only for Luigi, its
    nearest player when they are made (daObjPowerUpItem_c::init_resources),
@@ -183,7 +182,6 @@ static void coop_flower_gate(dActor_c *a) {
         }
     }
 }
-#endif
 
 /* The cap manager's per-frame tick (ov001, called from the stage's Render)
    goes to coop_cap_tick: its first two words become ldr pc,[pc,#-4] and its
@@ -215,7 +213,6 @@ static void coop_cap_enemy_hook(void) {
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
-#if COOP_FIX_EATNOCTL
 /* (issue #19) daPly_c::try_swallow_player: no swallowing (and no cap taken)
    of a player out of its own control: in a key's or a star's dance, a
    message, a door (a key door's unlock: st_no_control), a warp, a cannon,
@@ -232,7 +229,6 @@ extern "C" int coop_eat_refused(daPly_c *o) {
            st == (u32)&st_teleport || st == (u32)&st_cannon || st == (u32)&st_dead_hit || st == (u32)&st_dead_pit ||
            st == (u32)&st_respawn;
 }
-#endif
 /* An arm9 function sent elsewhere for good: ldr pc, [pc, #-4] and the
    address. With `tramp`, its first two words (no pc-relative ones) go there
    first, then a jump back past them: the retail body, callable. */

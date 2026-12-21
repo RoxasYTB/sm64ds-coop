@@ -92,14 +92,13 @@ static int coop_is_boss(int id) {
     return id == PROFILE_BATANKING || id == PROFILE_TERESA || id == PROFILE_BOSS_TERESA || id == PROFILE_T_BASKET || id == PROFILE_KOOPA;
 }
 #pragma section ITCM end
-#if COOP_FIX_TRSPOSE
 #include "game/actors/enemy/boo.h"
 #include "game/actor/enemy_defeat_ids.h"
 #define COOP_TRS_DYING 3       /* boo.cpp's BOO_STATE_DYING: drawn without the animation */
 #define COOP_TRS_MIN_OPACITY 8 /* boo.cpp's TRS_MIN_VISIBLE_OPACITY: not drawn below */
 /* A Boo's pose as its render would leave it (daTrs_c::render's gates, the
    same frame): before its update, so update_clsn_offset reads the same root
-   matrix on every console, drawn here or not (COOP_FIX_TRSPOSE). Where this
+   matrix on every console, drawn here or not (FIXES.md TRSPOSE). Where this
    console draws it the render makes the same one again. */
 static void coop_trs_pose(dActor_c *a) {
     daTrs_c *t = (daTrs_c *)a;
@@ -109,14 +108,11 @@ static void coop_trs_pose(dActor_c *a) {
         return;
     t->m_anm_model.update_verts();
 }
-#endif
 static void coop_boss_view(dActor_c *a) {
     int i;
     if (!coop_is_boss(a->actor_id_value))
         return;
-#if COOP_FIX_TRSPOSE
     coop_trs_pose(a);
-#endif
     s_logic = a;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = coop_session_player(i);
@@ -158,10 +154,8 @@ static int coop_boss_on(void) { /* its first ldr rX, [pc, #n] names s_layer3_mus
 #endif
 extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success) {
     (void)b; (void)vf_success; /* (fBase_c's own is empty) */
-#if COOP_FIX_WATERH
     if ((void *)b == s_water_height_current)
         coop_water_height_out();
-#endif
     coop_answer_restore();
     COOP_RNG_BACK();
 #if COOP_PERF

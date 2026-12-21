@@ -32,11 +32,7 @@ static int coop_player_has(const dActor_c *a) {
     }
     return 0;
 }
-#if COOP_FIX_SANBOKILL
 static void coop_sanbo_cut(dActor_c *a); /* (a Pokey's part out of its chain first) */
-#else
-#define coop_sanbo_cut(a) ((void)0)
-#endif
 static void coop_sync_kill(dActor_c *a) {
     int i;
     if (!coop_player_has(a)) {
@@ -81,14 +77,10 @@ extern s8 g_num_stage_stars[];
    timer and step ride in sry and sch the same way (coop_sync_take_v). */
 #define COOP_NS_VF (2 * COOP_LS_MEET + 4)
 /* CoopLinkStepOwn.mouth: the mouth's timer (COOP_NS_MM), the invincibility (COOP_NS_INV), bit 15 airborne */
-#if COOP_FIX_INVTIMER
 #define COOP_NS_MM 0x1ffu
 #define COOP_NS_INV_SHIFT 9    /* mouth: the invincibility timer's 6 bits */
 #define COOP_NS_INV_MASK  0x3f
 #define COOP_NS_INV(m) ((s32)(((u32)(m) >> COOP_NS_INV_SHIFT) & COOP_NS_INV_MASK))
-#else
-#define COOP_NS_MM 0x7fffu
-#endif
 struct CoopSyncV {
         s16 f;          /* -1: none */
         u16 tm;         /* m_state_timer (15 bits), bit 15: the animation plays once */

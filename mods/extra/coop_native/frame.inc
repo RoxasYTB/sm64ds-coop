@@ -697,7 +697,7 @@ extern "C" int coop_sync_step(void) {
             return 0;
         }
         if (s_four && !((const CoopRuntime *)g_mb_segment_buffer)->isHost &&
-            ((const CoopRuntime *)g_mb_segment_buffer)->rxAge > (COOP_FIX_HOSTLOAD && !coop_sync_has_aid(0) ? COOP_HOST_LOAD_VB : 30)) {
+            ((const CoopRuntime *)g_mb_segment_buffer)->rxAge > (!coop_sync_has_aid(0) ? COOP_HOST_LOAD_VB : 30)) {
             coop_log(247, F, ((const CoopRuntime *)g_mb_segment_buffer)->rxAge, waited); /* the host silent (off, out of range): no one relays, each alone */
             coop_sync_end(14);
             coop_meet_cool();
@@ -725,10 +725,8 @@ extern "C" int coop_sync_step(void) {
         coop_sync_merge();
         coop_transfer_merge();
     }
-#if COOP_FIX_HOSTLOAD
     if (s_four && waited > 30 && !coop_is_host() && !coop_sync_has_aid(0))
         coop_log(278, F, waited, ((const CoopRuntime *)g_mb_segment_buffer)->rxAge); /* a hold through the host's silence (its load) */
-#endif
 #if COOP_LOG
     coop_pace_hold_end();
     if (held) { /* (log 181) */

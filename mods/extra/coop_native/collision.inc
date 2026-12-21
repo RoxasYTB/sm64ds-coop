@@ -370,37 +370,6 @@ static int coop_collision_gather(int *start) {
     return coop_collision_gather_shift();
 }
 #endif
-#if COOP_OPT_CC_HORZSQ
-#if COOP_LOG
-extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x400, this one off; coop_actors.cpp) */
-#define COOP_AB_CC_SQ 0x400 /* g_coop_perf_ab (the lab's): this one off */
-#define COOP_CC_SQ_ON (!(g_coop_perf_ab & COOP_AB_CC_SQ))
-#else
-#define COOP_CC_SQ_ON 1
-#endif
-/* 1: vec3_horz_len(sep) >= R for sure, i.e. overlap = R - it <= 0, from the
-   square alone: cstd::sqrt(s) is (floor(sqrt(4s)) + 1) >> 1, and that is
-   >= R (R >= 1) exactly when 4s >= (2R - 1)^2. Only for R < 2^27, after
-   the box test (|x|, |z| <= R + 2): 4s < 2^58, nothing wraps, the same
-   s32 root retail takes. Else 0: the root as before. */
-#define COOP_CC_SQ_MAX (1 << 27) /* (R < 2^27: 4s < 2^58) */
-static inline int coop_collision_apart(const FxVec3 &sep, fx32 R) {
-    u64 s, k;
-    if (!COOP_CC_SQ_ON || R < 1 || R >= COOP_CC_SQ_MAX)
-        return 0;
-    s = (u64)((s64)sep.x * sep.x + (s64)sep.z * sep.z);
-    k = (u64)(2 * R - 1);
-    return (s << 2) >= k * k;
-}
-#if COOP_DEBUG
-/* (log 223's pairs still take the root: the log line as it was) */
-static inline int coop_collision_logged(u32 a, u32 b) {
-    return coop_native_running() && s_sync.F < 240 && (s_sync.F & 3) == 0 && coop_player_aid(a) >= 0 && coop_player_aid(b) >= 0;
-}
-#else
-#define coop_collision_logged(a, b) 0
-#endif
-#endif
 static void coop_collision_process(void) {
     u32 ownerID, shared_flags, oid;
     fx32 vertical_overlap, horizontal_distance, overlap, reach;
@@ -442,10 +411,6 @@ static void coop_collision_process(void) {
                 oid = g->o;
                 if ((ownerID != 0 && ownerID == oid) || (skip && coop_collision_skip(ownerID, oid)))
                     continue;
-#if COOP_OPT_CC_HORZSQ
-                if (coop_collision_apart(separation, reach - 2) && !coop_collision_logged(ownerID, oid))
-                    continue; /* (overlap <= 0 below) */
-#endif
                 horizontal_distance = vec3_horz_len(&separation);
                 if (horizontal_distance == 0) {
                     horizontal_distance = FX32_CONST(1);
@@ -505,10 +470,6 @@ static void coop_collision_process(void) {
             oid = other->get_owner_id(); /* after the pure geometric rejects: most pairs stop there */
             if ((ownerID != 0 && ownerID == oid) || (skip && coop_collision_skip(ownerID, oid)))
                 continue;
-#if COOP_OPT_CC_HORZSQ
-            if (coop_collision_apart(separation, reach - 2) && !coop_collision_logged(ownerID, oid))
-                continue; /* (overlap <= 0 below) */
-#endif
             horizontal_distance = vec3_horz_len(&separation);
             if (horizontal_distance == 0) {
                 horizontal_distance = FX32_CONST(1);

@@ -472,17 +472,9 @@ struct CoopGm {
     fx32 cy;
     u32 s[5];
 };
-#if COOP_OPT_GM_BIG
-#define COOP_GM_N 128 /* (a power of two: the index mask) */
-#else
 #define COOP_GM_N 64
-#endif
 /* the entries in use: COOP_GM_N, or 64 (COOP_OPT_GM_BIG off at run time) */
-#if COOP_OPT_GM_BIG
-#define COOP_GM_USE (COOP_COLL_OFF(0x800) ? 64 : COOP_GM_N)
-#else
 #define COOP_GM_USE COOP_GM_N
-#endif
 static u32 s_gm_use = COOP_GM_N; /* (the size the table was filled at: emptied when it changes) */
 #if COOP_LOG
 #define COOP_GM_MASK (s_gm_use - 1)
@@ -1196,129 +1188,6 @@ static void coop_kc_ground_patch(void) {
     DC_FlushRange((const void *)&f[COOP_KG_WORD(COOP_KG_AT)], 4);
     IC_InvalidateRange((void *)&f[COOP_KG_WORD(COOP_KG_AT)], 4);
 }
-#if COOP_OPT_KCGND_DIV
-/* The same function, one step earlier: each floor prism's
-   dy = -(FX_Div(N, ny) >> 2) (+0x250: N in r0, ny in r1, ny >= 9 there), then
-   H = vtx.y + dy must pass H >= origin.y, H > best_y and H < raw_y, or the
-   prism is left (continue = +0x418), all three pure. FX_Div is
-   (trunc(N << 32 / ny) + 2^19) >> 20, within 1 of X = 4096 N / ny while
-   |X| < 2^31 (|N| < 2^20 here), so with L = max(best_y, origin.y - 1):
-     ny * (vtx.y - L + 4) <= 1024 N      gives H <= L - 3 (fails the first two),
-     ny * (vtx.y - raw_y - 4) >= 1024 N   gives H >= raw_y + 4 (fails the last),
-   in 64 bits. Either one: the prism goes on as retail's continue, before
-   the division (nothing else written: dx, dz kept, r6 rewritten by the next
-   prism). Else FX_Div itself, its result back at +0x254. The hardware
-   divider then holds the last division made: the same on every console,
-   since the bound reads only the probe and the prism. */
-extern "C" fx32 FX_Div(fx32, fx32);
-extern "C" asm void coop_kc_ground_div(void) {
-    add     r2, r0, #0x100000
-    cmp     r2, #0x200000
-    bhs     GD_div
-    cmp     r1, #9
-    blt     GD_div
-    stmdb   sp!, {r4, r5}
-    ldr     r2, [r11, #4]
-    ldr     r3, [sp, #0x1c]
-    ldr     r12, [r9, #0x18]
-    sub     r12, r12, #1
-    cmp     r3, r12
-    movlt   r3, r12
-    sub     r3, r2, r3
-    add     r3, r3, #4
-    smull   r4, r5, r3, r1
-    mov     r12, r0, asr #22
-    mov     r3, r0, lsl #10
-    subs    r3, r3, r4
-    sbcs    r12, r12, r5
-    bge     GD_out
-    ldr     r3, [sp, #0x30]
-    sub     r3, r2, r3
-    sub     r3, r3, #4
-    smull   r4, r5, r3, r1
-    mov     r12, r0, asr #22
-    mov     r3, r0, lsl #10
-    subs    r4, r4, r3
-    sbcs    r5, r5, r12
-    bge     GD_out
-    ldmia   sp!, {r4, r5}
-GD_div:
-    b       FX_Div
-GD_out:
-    ldmia   sp!, {r4, r5}
-    add     pc, lr, #0x1c4
-}
-/* bl FX_Div at +0x250 becomes bl coop_kc_ground_div (its neighbours checked) */
-#define COOP_KG_DIV_CALL     0x250
-#define COOP_KG_ADD_R0_R0_R3 0xe0800003u /* add r0, r0, r3 (before) */
-#define COOP_KG_MOV_R0_ASR_2 0xe1a00140u /* mov r0, r0, asr #2 (after) */
-#define COOP_KG_RSB_R6_R0    0xe2606000u /* rsb r6, r0, #0 */
-static u32 coop_arm_blob(u32 at, u32 to) {
-    return COOP_ARM_BL | (((to - (at + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
-}
-static void coop_kc_ground_div_patch(void) {
-    volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
-    u32 at = (u32)f + COOP_KG_DIV_CALL;
-    if (f[COOP_KG_WORD(COOP_KG_DIV_CALL) - 1] != COOP_KG_ADD_R0_R0_R3 || f[COOP_KG_WORD(COOP_KG_DIV_CALL) + 1] != COOP_KG_MOV_R0_ASR_2 ||
-        f[COOP_KG_WORD(COOP_KG_DIV_CALL) + 2] != COOP_KG_RSB_R6_R0)
-        return; /* (not this body) */
-    u32 from = coop_arm_blob(at, (u32)&FX_Div), to = coop_arm_blob(at, (u32)(void *)&coop_kc_ground_div);
-    if (COOP_COLL_OFF(128)) { /* (retail's call back) */
-        u32 t = from;
-        from = to;
-        to = t;
-    }
-    if (f[COOP_KG_WORD(COOP_KG_DIV_CALL)] != from)
-        return; /* (as it should be already) */
-    f[COOP_KG_WORD(COOP_KG_DIV_CALL)] = to;
-    DC_FlushRange((const void *)&f[COOP_KG_WORD(COOP_KG_DIV_CALL)], 4);
-    IC_InvalidateRange((void *)&f[COOP_KG_WORD(COOP_KG_DIV_CALL)], 4);
-}
-#endif
-#if COOP_OPT_KCGND_NZ
-/* The same function's is_near_zero_divisor(ny) at +0x208 (bl, then cmp r0, #0
-   and bne continue at +0x418), every floor prism: ny > 0 there (ble at
-   +0x1d8), so |ny| <= 8 is ny <= 8: cmp r0, #8 (r0 = ny), ble continue,
-   a nop. r0..r3 and r12 are written before they are read again after it
-   (+0x214..+0x230), as after the call. */
-extern "C" char _ZN7dBgW_Kc20is_near_zero_divisorEi[];
-#define COOP_KG_NZ_CHECK      0x1d0 /* ldrsh, cmp, ble: ny > 0 */
-#define COOP_KG_NZ_CALL       0x208 /* bl is_near_zero_divisor, cmp, bne */
-#define COOP_KG_LDRSH_R0_R0_2 0xe1d000f2u /* ldrsh r0, [r0, #2] */
-#define COOP_KG_CMP_R0_0      0xe3500000u /* cmp r0, #0 */
-#define COOP_KG_BLE_CONTINUE  0xda00008eu /* ble +0x418 */
-#define COOP_KG_BNE_CONTINUE  0x1a000080u /* bne +0x418 */
-#define COOP_KG_CMP_R0_8      0xe3500008u /* cmp r0, #8 */
-static void coop_kc_ground_nz_patch(void) {
-    volatile u32 *f = (volatile u32 *)_ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd;
-    u32 base = (u32)f;
-    if (f[COOP_KG_WORD(COOP_KG_NZ_CHECK)] != COOP_KG_LDRSH_R0_R0_2 || f[COOP_KG_WORD(COOP_KG_NZ_CHECK) + 1] != COOP_KG_CMP_R0_0 ||
-        f[COOP_KG_WORD(COOP_KG_NZ_CHECK) + 2] != COOP_KG_BLE_CONTINUE)
-        return; /* (not this body) */
-    u32 retail[3], fast[3];
-    const u32 *from, *to;
-    int i;
-    retail[0] = COOP_ARM_BL | ((((u32)_ZN7dBgW_Kc20is_near_zero_divisorEi - (base + COOP_KG_NZ_CALL + 8)) >> 2) & COOP_ARM_BRANCH_OFFSET);
-    retail[1] = COOP_KG_CMP_R0_0;
-    retail[2] = COOP_KG_BNE_CONTINUE;
-    fast[0] = COOP_KG_CMP_R0_8;
-    fast[1] = coop_arm_b(base + COOP_KG_NZ_CALL + 4, base + COOP_KG_CONTINUE, COOP_ARM_COND_LE); /* ble +0x418 */
-    fast[2] = COOP_ARM_NOP;                                /* mov r0, r0 */
-    from = retail;
-    to = fast;
-    if (COOP_COLL_OFF(512)) { /* (retail's call back) */
-        from = fast;
-        to = retail;
-    }
-    for (i = 0; i < 3; i++)
-        if (f[COOP_KG_WORD(COOP_KG_NZ_CALL) + i] != from[i])
-            return; /* (as it should be already) */
-    for (i = 0; i < 3; i++)
-        f[COOP_KG_WORD(COOP_KG_NZ_CALL) + i] = to[i];
-    DC_FlushRange((const void *)&f[COOP_KG_WORD(COOP_KG_NZ_CALL)], 12);
-    IC_InvalidateRange((void *)&f[COOP_KG_WORD(COOP_KG_NZ_CALL)], 12);
-}
-#endif
 /* every frame (coop_cap_hook_in) */
 extern "C" void coop_anim_tick(void); /* coop_anim.cpp: the kept animation files */
 extern "C" void coop_actor_index_tick(void); /* coop_alist.cpp: the actor list's index */
@@ -1326,7 +1195,6 @@ extern "C" void coop_fast_tick(void); /* coop_fast.cpp: faster retail hot spots 
 extern "C" void coop_memo_tick(void); /* coop_memo.cpp: results kept between frames */
 extern "C" void coop_draw_tick(void); /* coop_draw.cpp: the draw path's hooks */
 extern "C" void coop_bones_tick(void); /* coop_bones.cpp: the bone-tree walks */
-#if COOP_FIX_TPSYNC
 /* every player's warp request kept in a session (coop_two.cpp): LinkSettings' three */
 extern "C" u8 is_player_warping(int);
 extern "C" void warp_player(int, int);
@@ -1337,7 +1205,6 @@ extern "C" void coop_warp_clear(int player);
 static const u32 s_actors_w_warp_is[] = {0xe92d4000u, 0xe24dd004u};
 static const u32 s_actors_w_warp_warp[] = {0xe92d4030u, 0xe24dd004u};
 static const u32 s_actors_w_warp_clear[] = {0xe92d4010u, 0xe1a04000u};
-#endif
 extern "C" void coop_actor_hooks(void) {
     coop_anim_tick();
     coop_actor_index_tick();
@@ -1358,18 +1225,10 @@ extern "C" void coop_actor_hooks(void) {
     COOP_AC_HOOK(_ZN12daBombking_c13update_shadowEv, coop_king_shadow, s_actors_w_king);
     COOP_AC_HOOK(_ZN11daPicGate_c13ripple_heightEi, coop_pic_gate_ripple, s_actors_w_pic_gate_rip);
     COOP_AC_HOOK(_ZN11daPicGate_c13build_normalsEv, coop_pic_gate_normals, s_actors_w_pic_gate_normal);
-#if COOP_FIX_TPSYNC
     COOP_AC_HOOK(is_player_warping, coop_warp_is_warping, s_actors_w_warp_is);
     COOP_AC_HOOK(warp_player, coop_warp_warp, s_actors_w_warp_warp);
     COOP_AC_HOOK(clear_player_warp, coop_warp_clear, s_actors_w_warp_clear);
-#endif
     coop_kc_ground_patch();
-#if COOP_OPT_KCGND_DIV
-    coop_kc_ground_div_patch();
-#endif
-#if COOP_OPT_KCGND_NZ
-    coop_kc_ground_nz_patch();
-#endif
     coop_gm_check();
     coop_pic_gate_table();
 #if COOP_PERF

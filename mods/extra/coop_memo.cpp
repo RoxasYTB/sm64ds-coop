@@ -64,9 +64,6 @@ u32 g_coop_perf_ab;
 #else
 #define COOP_PERF_OFF(b) 0
 #endif
-#ifndef COOP_OPT_MBG_MEMO
-#define COOP_OPT_MBG_MEMO 0 /* (18/12 A/B: a loss) 0: Transform's three calls left to MTX_Inverse43 (not patched) */
-#endif
 #ifndef COOP_MEMO_VERIFY
 #define COOP_MEMO_VERIFY 0 /* 1 (lab): every hit computed again and compared, log 270 every 256 frames */
 #endif
@@ -224,9 +221,6 @@ static void coop_moving_mesh_patch(void) {
    dst only (no divider, no square root, no RNG). The kept copies live in
    coop_ex_heap, at most COOP_LZ_BYTES, and only while it keeps COOP_LZ_ROOM
    free for the root's overflow (coop_anim_heap_alloc sheds them first). */
-#ifndef COOP_OPT_LZ_FILE
-#define COOP_OPT_LZ_FILE 0 /* (18/12 A/B: no gain standing) */
-#endif
 #define COOP_LZ_BYTES 0xc000 /* kept bytes, at most */
 #define COOP_LZ_MAX 0x6000   /* a bigger file is not kept */
 #define COOP_LZ_ROOM 0x18000 /* coop_ex_heap's largest free block left after a copy */
@@ -408,28 +402,5 @@ extern "C" void coop_memo_tick(void) {
         coop_log(273, (int)s_lz_hit, (int)s_lz_miss, (int)s_lz_bytes);
         s_lz_hit = s_lz_miss = 0;
     }
-#endif
-#if COOP_OPT_LZ_FILE
-    if (coop_ex_heap() != 0)
-        coop_lz_hook(); /* (coop_lz_load's copies want the heap) */
-#endif
-#if COOP_OPT_MBG_MEMO
-    if (s_moving_mesh_patched != 0)
-        return;
-    if (s_moving_mesh_inverse == 0) {
-        mHeap::Heap_t *x = coop_ex_heap();
-        u32 size = COOP_MBG_SLOTS * sizeof(CoopInverseSlot);
-        u8 *p;
-        u32 i;
-        if (x == 0 || x->v_max_allocatable_size() < size + COOP_HEAP_SPARE)
-            return; /* (later: the heap made, room in it) */
-        p = (u8 *)x->v_allocate(size, 4);
-        if (p == 0)
-            return;
-        for (i = 0; i < size; i++)
-            p[i] = 0;
-        s_moving_mesh_inverse = (CoopInverseSlot *)p;
-    }
-    coop_moving_mesh_patch();
 #endif
 }

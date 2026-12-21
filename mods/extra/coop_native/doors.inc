@@ -237,10 +237,8 @@ static void coop_door_rooms(daDoor_c *d) {
 /* st_open_close_main of a plain door (no latch, no m_key_model_idx), for the other
    player: what its console runs, less this console's view */
 static void coop_door_swing(daDoor_c *d, daPly_c *pl) {
-#if COOP_FIX_DOORMSG
     if (!daDoor_c::is_kuppa_msg_bgm_over())
         daDoor_c::fade_out_kuppa_msg_bgm(); /* (our player's message music, when the door left it for this: music only) */
-#endif
     d->m_model.advance();
     if (d->m_model.finished() != 0) {
         d->m_state = s_stay_closed_state; /* set_state: the closed door has no enter member */
@@ -348,11 +346,11 @@ static int coop_door_step(dActor_c *a) {
     /* (busy: showing our player its message, s_talking_to_player_state then
        s_wait_state till its music fades. That is this console's alone:
        elsewhere the door stays closed and serves whoever comes, so here
-       too, COOP_FIX_DOORMSG; nothing for the other one: the retail state
+       too, FIXES.md DOORMSG; nothing for the other one: the retail state
        for ours goes on, 1) */
     busy = d->m_state != (void *)s_stay_closed_state;
     if (!coop_native_running() || s_sync.F <= COOP_LS_MEET ||
-        (busy && !(COOP_FIX_DOORMSG && (d->m_state == (void *)s_talking_to_player_state ||
+        (busy && !((d->m_state == (void *)s_talking_to_player_state ||
                                         d->m_state == (void *)s_wait_state))) ||
         g_door_character_intro_active != 0)
         return 1; /* alone (the other a hidden puppet): the retail door */
@@ -408,9 +406,7 @@ static int coop_door_step(dActor_c *a) {
    gates too, coop_door.cpp) */
 extern "C" void coop_gates_drop(s32 F);
 static void coop_doors_drop_slot(int slot);
-#if COOP_FIX_TPSYNC
 extern "C" void coop_warp_drop(int slot); /* (coop_two.cpp) */
-#endif
 static void coop_doors_drop(void) {
     coop_gates_drop(s_sync.F);
     coop_doors_drop_slot(0);
@@ -418,14 +414,12 @@ static void coop_doors_drop(void) {
 /* (slot 0: every other player's) */
 static void coop_doors_drop_slot(int slot) {
     dActor_c *a = 0;
-#if COOP_FIX_TPSYNC
     {   /* (its warp request too; slot 0: everyone's) */
         int s;
         for (s = 0; s < COOP_MAX_PLAYERS; s++)
             if (slot == 0 || s == slot)
                 coop_warp_drop(s);
     }
-#endif
     while ((a = dActor_c::find_with_actor_id(353, a)) != 0) {
         daDoor_c *d = (daDoor_c *)a;
         if (d->pad_146[0] == 0 || (slot != 0 && coop_door_slot(d) != slot))

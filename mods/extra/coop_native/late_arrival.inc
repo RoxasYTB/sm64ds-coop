@@ -197,12 +197,10 @@ static inline int coop_transfer_kind(const dActor_c *a, u32 off) {
     if (a->actor_id_value == PROFILE_DOSSY && (off == 228 || (off >= 4480 && off < 4492) || (off >= 4500 && off < 4536) ||
                                (off >= 336 && off < 3920 && ((off - 336) & (COOP_DOSSY_PLATFORM_BYTES - 1)) >= 504)))
         return 1; /* Dorrie's s16 fields (head, ring angle, its platforms' rotations), home and ring (L13) */
-#if COOP_FIX_FLPUZZLE
     if (a->actor_id_value == PROFILE_FL_PUZZLE && off >= 808 && off < 828)
         return 1; /* a Lethal Lava Land puzzle piece's script step, shake, and its step timer (u16), state
                      and kind in one word: kind 6's word 0x0601tttt looked like VRAM at every 4th tick,
                      stayed the newcomer's (its slides 5 frames off) or became 0 there (kind 0, L14) */
-#endif
     return 2;
 }
 static int coop_transfer_n_block(u32 size) {
@@ -309,16 +307,16 @@ static u16 coop_transfer_block_hash(const dActor_c *a, u32 size, int b) {
    first one's, so its Lakitu's count_spinies() < 4 threw on another clock
    and the first one's Spinies drew from the shared random state alone
    (st_walk_init), COOP 20 every 150 frames, the throw period; made there
-   as the rocks are; COOP_FIX_SPINY). The Lakitu's own state (its throw
+   as the rocks are; FIXES.md SPINY). The Lakitu's own state (its throw
    timer, state, throw animation's frame, bob) is in its body, copied with
    it; its target is the closest player each frame, it draws nothing. */
 static int coop_transfer_make_kind(u32 k) { /* (its ranks made where they lack) */
-    return k == 221 || (COOP_FIX_SPINY && k == 260);
+    return k == 221 || k == 260;
 }
 static int coop_transfer_spawn_kind(const dActor_c *a) {
     return (a->actor_id_value == PROFILE_TERESA || a->actor_id_value == PROFILE_SANBO_BODY || a->actor_id_value == PROFILE_DOSSY_CAP || a->actor_id_value == PROFILE_WC_MIZU ||
             a->actor_id_value == PROFILE_BUTTERFLY || a->actor_id_value == PROFILE_ONEUPKINOKO || a->actor_id_value == PROFILE_SCALEUP_KINOKO || a->actor_id_value == PROFILE_GORO_ROCK ||
-            (COOP_FIX_SPINY && a->actor_id_value == PROFILE_TOGEZO)) && a->m_death_table_id < 0 && !a->should_be_killed && a->m_eating_player == 0 &&
+            a->actor_id_value == PROFILE_TOGEZO) && a->m_death_table_id < 0 && !a->should_be_killed && a->m_eating_player == 0 &&
            !(a->m_flags & (ACTOR_FLAG_IN_MOUTH | MFLAG_YOSHI_MOUTH_B));
 }
 /* A Pokey's body part goes by its head (a level object: its death id) and
@@ -338,7 +336,6 @@ static u32 coop_transfer_sanbo_key(const dActor_c *a) {
         return (u32)s->m_death_table_id << 8 | (u32)k;
     return COOP_WX_TOKEN | (a->unique_id & ~COOP_WX_TOKEN);
 }
-#if COOP_FIX_SANBOKILL
 /* A body part removed here leaves its Pokey's chain as unlink_segment does
    (retail's knock-offs: the part above points past it, the one below hangs
    from the one above), only where the links still name it (a part already
@@ -355,7 +352,6 @@ static void coop_sanbo_cut(dActor_c *a) {
     if (n != 0 && n->m_prev_segment == s)
         n->m_prev_segment = p;
 }
-#endif
 /* the part (or head) it hangs from, alive, else 0 */
 static const dActor_c *coop_transfer_sanbo_prev(const dActor_c *a) {
     const daSanbo_c *p = ((const daSanbo_c *)a)->m_prev_segment;
@@ -411,7 +407,6 @@ static void coop_transfer_give(void *p) {
     else
         Memory::deallocate(p, Memory::root_heap_ptr);
 }
-#if COOP_FIX_WXSPLIT
 static u8 *s_transfer_m_2; /* (the tables' second block: its index tables, s_transfer_m the chunk buffers) */
 /* z bytes in the first heap with room: the ARM7 arena's, the actors' (a
    margin left), the root (its margin); never Memory::allocate blind */
@@ -427,16 +422,13 @@ static void *coop_transfer_take(u32 z) {
         return Memory::allocate(z, 4, Memory::root_heap_ptr);
     return 0;
 }
-#endif
 static void coop_transfer_free(void) {
     if (s_transfer_m != 0 && s_transfer_gap)
         coop_gap_free(s_transfer_m);
     else
         coop_transfer_give(s_transfer_m);
-#if COOP_FIX_WXSPLIT
     coop_transfer_give(s_transfer_m_2);
     s_transfer_m_2 = 0;
-#endif
     s_transfer_m = 0;
     s_transfer_gap = 0;
 }
@@ -503,7 +495,6 @@ static int coop_transfer_index(void) {
             coop_anim_flush();
             r = Memory::root_heap_ptr->v_max_allocatable_size();
         }
-#if COOP_FIX_WXSPLIT
         if (s_transfer_m == 0 && r < need) { /* (whole nowhere: the buffers, then the tables, each where it fits) */
             u32 zA = sizeof(CoopTransferMember) + (u32)s_transfer_room * (COOP_WX_R + COOP_WX_RR) + (src ? COOP_WX_R * (u32)s_transfer_raw_room : 0);
             u8 *a, *b = 0;
@@ -516,7 +507,6 @@ static int coop_transfer_index(void) {
             }
             coop_log(275, (int)((u32)a & COOP_LOG_LOW24), (int)((u32)b & COOP_LOG_LOW24), (int)zA);
         }
-#endif
         coop_log(155, (int)(r0 >> 10), (int)(r >> 10), (int)(need >> 10));
         coop_log(158, (int)nA, (int)nB, (int)nU);
         if (s_transfer_m == 0 && r >= need)
@@ -527,10 +517,8 @@ static int coop_transfer_index(void) {
             s_transfer_m->rxc = p, p += (u32)s_transfer_room * COOP_WX_RR;
             s_transfer_m->raw = p;
             p += src ? COOP_WX_R * (u32)s_transfer_raw_room : 0;
-#if COOP_FIX_WXSPLIT
             if (s_transfer_m_2 != 0)
                 p = s_transfer_m_2;
-#endif
             s_transfer_m->idx = (dActor_c **)p, p += s_transfer_cap_a * sizeof(dActor_c *);
             s_transfer_m->idxU = (u32 *)p, p += s_transfer_cap_a * 4u;
             s_transfer_m->uid = (u32 *)p, p += s_transfer_cap_u * 4u;
@@ -1091,7 +1079,7 @@ static int coop_transfer_fill_late(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
         u32 size;
         int nb;
         if (a != 0 && (coop_transfer_size(a) == 0 || a->unique_id != s_transfer_late_u || a->should_be_killed ||
-                       (COOP_FIX_WXDEAD && dActor_c::find_with_id(s_transfer_late_u) != a))) {
+                       dActor_c::find_with_id(s_transfer_late_u) != a)) {
             s_transfer_late_last = s_transfer_late_u; /* (gone meanwhile: its records so far are no-ops there) */
             s_transfer_late_a = a = 0;
         }
@@ -1155,9 +1143,7 @@ static int coop_transfer_fill_late(u8 *out, u8 *raw, u16 *rawLen, u8 *cut) {
 static int coop_transfer_fill_data(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *end, u8 *cut) {
     int len = 0, rl = 0, ci = 0, lastAi = -1, lastBlk = 0;
     s_animated_models_a = 0; /* (coop_transfer_anim_mods: found again) */
-#if COOP_FIX_WXDEAD
     s_transfer_level_i = -1; /* (coop_transfer_index_live: found again, this chunk) */
-#endif
     int oC = -1, oLen = 0, oRl = 0, oAi = -1, oBlk = 0; /* where the object being packed began in this chunk */
     for (; c < s_transfer.nChg; c++) {
         int ai, blk;
@@ -1171,7 +1157,7 @@ static int coop_transfer_fill_data(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *en
             u32 mw[6];
             int ml;
             ai = s_transfer.makeI[c - s_transfer.nKill];
-            if (!(COOP_FIX_WXDEAD ? coop_transfer_index_live(ai) : coop_transfer_alive(ai)))
+            if (!coop_transfer_index_live(ai))
                 continue;
             a = s_transfer_m->idx[ai];
             mw[0] = a->create_param;
@@ -1234,7 +1220,7 @@ static int coop_transfer_fill_data(u16 c, u8 *out, u8 *raw, u16 *rawLen, u16 *en
             continue;
         }
         a = s_transfer_m->idx[ai];
-        if (!(COOP_FIX_WXDEAD ? coop_transfer_index_live(ai) : coop_transfer_alive(ai)))
+        if (!coop_transfer_index_live(ai))
             continue; /* gone meanwhile (the gone rows take it there) */
         size = coop_transfer_size(a);
         {

@@ -23,18 +23,18 @@ extern "C" u32 OS_GetInitArenaLo(int id);
 static int coop_spawn_own_view(u32 id) {
     /* (school fish 0x158 too: no collision, nothing reads them; they follow
        the nearest player as each console has it, their draws their own: coop_sync_cull) */
-    /* (SOUND_OBJ 0x167 too, COOP_FIX_SNDOBJ: a music cue, no collision, no
+    /* (SOUND_OBJ 0x167 too, FIXES.md SNDOBJ: a music cue, no collision, no
        draw; it lives as the sound engine does, each console's own: its
        init_resources ends the others while g_sub_sound_id is one of its list,
        its Behavior ends it on g_sub_sound_id, g_sub_volume, g_music_volume and
        Sound::play_sub's answer. Castle 2F, a player put by a door: the
        spawned part apart, COOP 20 at +420/+480, in v1.3.2 too) */
-    return id == PROFILE_PLAYER || (id >= 332 && id <= 335) || id == 344 || (COOP_FIX_SNDOBJ && id == 359);
+    return id == PROFILE_PLAYER || (id >= 332 && id <= 335) || id == 344 || id == 359;
 }
 /* Level objects the same way: the mirror room's Lakitu (C_JUGEM, its
    state_hover_main puts it where the camera is, mirrored), the mirror's Luigi
    (LUIGI 0xc3: execute_mirror puts it where our player is, mirrored) */
-static int coop_spawn_level_view(u32 id) { return id == 235 || (COOP_FIX_MIRLUIGI && id == 195); }
+static int coop_spawn_level_view(u32 id) { return id == 235 || id == 195; }
 static u32 coop_spawn_pos_v(const dActor_c *a) {
     return ((u32)a->m_pos.x ^ ((u32)a->m_pos.y * 3u) ^ ((u32)a->m_pos.z * 7u)) + a->actor_id_value;
 }

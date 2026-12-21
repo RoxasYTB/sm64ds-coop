@@ -315,7 +315,7 @@ void coop_warp_arrows_off(daPly_c *p) {
    culling's cameras built from it (coop_view_frame): an object near either
    place ran on one console only (Bob-omb Battlefield, its 4
    pads: COOP 20 at each, part 2, a Bob-omb's position). In a session
-   (COOP_FIX_TPSYNC) each slot's request is kept here, posted and cleared
+   (FIXES.md TPSYNC) each slot's request is kept here, posted and cleared
    by whatever runs it, local player or copy, at the same frame on every
    console. A write is seen from the next session frame on, whatever order
    the actors run in (the pad posts it, the player reads it: their order in
@@ -323,7 +323,6 @@ void coop_warp_arrows_off(daPly_c *p) {
    our own player. Hooked at run time (coop_actor_hooks). */
 #include "engine/link/wireless_settings.h"
 #include "nitro/mi/mi_memory_ops.h"
-#if COOP_FIX_TPSYNC
 extern "C" s32 coop_door_frame(void); /* s_sync.F in a session, else -1 (coop_native.cpp) */
 extern "C" int coop_sync_has_slot(int slot);
 static struct {
@@ -384,4 +383,3 @@ extern "C" void coop_warp_drop(int slot) {
         s_warp_w[slot].pendF = 0;
     }
 }
-#endif

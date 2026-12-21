@@ -96,9 +96,7 @@ static int coop_gate_open(daStarGate_c *g, daPly_c *pl, s32 F) {
    console's view */
 static void coop_gate_swing(daStarGate_c *g, daPly_c *pl, s32 F) {
     FxVec3 v;
-#if COOP_FIX_DOORMSG
     daDoor_c::fade_out_kuppa_msg_bgm(); /* (our player's message music, when the gate left it for this: music only) */
-#endif
     if (approach_linear(g->m_horz_speed, g->m_terminal_velocity, FX32_CONST(8)) != 0) {
         if (g->m_terminal_velocity != 0) {
             if (g->m_close_door_timer == 0) {
@@ -150,10 +148,10 @@ extern "C" int coop_gate_step(dActor_c *a) {
     /* busy with our player: the retail gate. Its message to our player
        (s_state_talking_to_player, then s_state_stay_closed till the message's music
        fades) is this console's alone: elsewhere the gate waits, and serves
-       whoever comes (COOP_FIX_DOORMSG), so here too. Nothing for the other
+       whoever comes (FIXES.md DOORMSG), so here too. Nothing for the other
        one: the retail state for ours goes on (1). */
     busy = g->m_state != &daStarGate_c::s_state_wait;
-    if (busy && !(COOP_FIX_DOORMSG && (g->m_state == &daStarGate_c::s_state_talking_to_player ||
+    if (busy && !((g->m_state == &daStarGate_c::s_state_talking_to_player ||
                                        g->m_state == &daStarGate_c::s_state_stay_closed)))
         return 1;
     for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {

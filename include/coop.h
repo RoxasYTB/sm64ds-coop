@@ -222,164 +222,9 @@ int coop_new_id(int id, struct dActor_c *a);
 #ifndef COOP_DEBUG
 #define COOP_DEBUG 0
 #endif
-/* COOP_FIX_SPINY 1: the Spinies a Lakitu threw (TOGEZO 0x104) go with the
-   world to a player who comes later, made there as the rolling rocks are
-   (coop_native.cpp coop_transfer_make_kind); 0: as v1.3.2 (none there). */
-#ifndef COOP_FIX_SPINY
-#define COOP_FIX_SPINY 1
-#endif
-/* COOP_FIX_SNDOBJ 1: the music cue objects (SOUND_OBJ 0x167) are out of the
-   state fingerprint (coop_spawn.cpp coop_spawn_own_view); 0: in it, as v1.3.2. */
-#ifndef COOP_FIX_SNDOBJ
-#define COOP_FIX_SNDOBJ 1
-#endif
-/* COOP_FIX_TPSYNC 1: every player's teleport request (warp_player,
-   is_player_warping, clear_player_warp) is kept per slot in a session, so the
-   other player's copy teleports on its own at the owner's frame
-   (coop_two.cpp); 0: our player's only, as v1.3.2 (the copy follows its
-   truths late, a COOP 20 at every pad). */
-#ifndef COOP_FIX_TPSYNC
-#define COOP_FIX_TPSYNC 1
-#endif
-/* COOP_FIX_DOORMSG 1: a door or star gate that is showing our player its
-   message ("N stars", "only Mario", "no key") still lets the others' players
-   through as on their consoles, where it is waiting (coop_native.cpp
-   coop_door_step, coop_door.cpp coop_gate_step); 0: as v1.3.2 (it served our
-   player alone till the message's music faded: the others' unlock or
-   opening ran on their consoles only, a COOP 20 and an unlock star on one). */
-#ifndef COOP_FIX_DOORMSG
-#define COOP_FIX_DOORMSG 1
-#endif
-/* COOP_FIX_WXDEAD 1: the join transfer packs only objects still in the
-   actor list (coop_native.cpp coop_transfer_fill_data, coop_transfer_fill_late): a rolling
-   rock that fell between two chunks keeps its heap block's 'UD' and its
-   number, and its destroyed image (its collider's vtable reset to dCc_c's)
-   went onto the live rock of its rank on the other consoles, whose next
-   collision pass called a pure virtual (L13 4P, a crash); 0: as v1.3.2. */
-#ifndef COOP_FIX_WXDEAD
-#define COOP_FIX_WXDEAD 1
-#endif
-/* COOP_FIX_SANBOKILL 1: a Pokey's body part the co-op removes (the join
-   transfer's gone rows, the gone-table share: coop_native.cpp coop_sync_kill)
-   leaves its chain first, as retail's knock-offs do (unlink_segment): its
-   head's next pointer went on to its freed block, and the head's end
-   (on_pending_destroy, the level left) poofed whatever lay there (Shifting
-   Sand Land 4P, warp sweep L4 #11: a crash on the consoles that had parts
-   to remove); 0: as v1.3.2. */
-#ifndef COOP_FIX_SANBOKILL
-#define COOP_FIX_SANBOKILL 1
-#endif
-/* COOP_FIX_EATNOCTL 1: a Yoshi's tongue does not swallow a player that is
-   in a cutscene or out of its own control (a key or star dance, a message,
-   a door, a warp, a cannon, a death: coop_native.cpp coop_eat_refused).
-   Swallowed in the key's dance, the dance's camera and freeze never ended
-   and both players stayed stuck (issue #19); 0: as v1.3.2. */
-#ifndef COOP_FIX_EATNOCTL
-#define COOP_FIX_EATNOCTL 1
-#endif
-/* COOP_FIX_TALKER 1: a message an actor opens on a player who is not in a talk
-   with it, while another player is frozen in a talk with it waiting for that
-   box (st_talk step 0 or 3), goes to that player (coop_talk.cpp
-   coop_show_message). The key Boo of the Luigi boss level (daTrs_c) starts its
-   intro talk with the player nearest when it begins and opens its box on the
-   player nearest when it speaks: another player come nearer got the box, the
-   talker stayed frozen for good and the fight never began (issue #23); 0: as
-   v1.3.2. */
-#ifndef COOP_FIX_TALKER
-#define COOP_FIX_TALKER 1
-#endif
-/* COOP_FIX_YOSHIMSG 1: the key Boo's two Yoshi messages (222, 226) are empty
-   in every bank (Yoshi cannot reach it alone): Mario's (219, 223) are shown
-   (coop_talk.cpp coop_show_message, issue #23); 0: as v1.3.2 (a blank box). */
-#ifndef COOP_FIX_YOSHIMSG
-#define COOP_FIX_YOSHIMSG 1
-#endif
-/* COOP_FIX_MIRLUIGI 1: the mirror's Luigi (LUIGI 0xc3, daLuigi_c) is out of
-   the state fingerprint (coop_spawn.cpp coop_spawn_level_view): it mirrors each
-   console's own player, a COOP 20 and a repair every 150 frames in the Luigi
-   boss level (issue #23); 0: in it, as v1.3.2. */
-#ifndef COOP_FIX_MIRLUIGI
-#define COOP_FIX_MIRLUIGI 1
-#endif
-/* COOP_FIX_WATERH 1: each player has its own water height (g_water_height,
-   the surface its last probe found), put in place for its own update only
-   (coop_native.cpp coop_water_height_in / coop_water_height_out). It was one value for all: in
-   Jolly Roger Bay the cave's water (its surface at -2947) found by one player
-   took every other player swimming in the bay out of the water (st_swim ->
-   st_fall), to walk on the sea floor for good, and at the first frame on one
-   console only (the players' update order: a COOP 20) (issue #22); 0: as
-   v1.3.2. */
-#ifndef COOP_FIX_WATERH
-#define COOP_FIX_WATERH 1
-#endif
-/* COOP_FIX_PLANSTAR 1: in a course where no session runs yet, the host's plan
-   (coop_native.cpp coop_sync_plan_make) groups the consoles free to meet on the
-   star most of them play, not the lowest aid's: one console on another star
-   (its star select, or a lab warp after a death) kept the three others of the
-   same star from ever meeting there (each waited on the plan, log 169 why 2);
-   0: as v1.3.2. */
-#ifndef COOP_FIX_PLANSTAR
-#define COOP_FIX_PLANSTAR 1
-#endif
-/* COOP_FIX_INVTIMER 1: a player's truth carries its invincibility after a
-   hit (m_invincible_timer, 36 frames at most, 6 bits in CoopLinkStepOwn.mouth, the
-   mouth's timer in the 9 below), and the corrections take it onto its copy
-   (coop_native.cpp coop_sync_fix): a newcomer's copy came with 0, so a Skeeter
-   (MENBO 0xe6) that hit the player again inside the 36 frames hurt and
-   pushed it on the newcomer alone, Wet-Dry World 4P, a COOP 20;
-   0: as v1.3.2 (the copy's own). */
-#ifndef COOP_FIX_INVTIMER
-#define COOP_FIX_INVTIMER 1
-#endif
-/* COOP_FIX_HOSTLOAD 1: 4 players, the host out of our session (it left it,
-   or never was in it): its silence is a load (its castle after Exit Course,
-   a level), and the guests' session holds through it, COOP_HOST_LOAD_VB
-   link ticks (about vblanks), instead of 30. At 30 the guests ended their
-   session (log 247), each played on alone, and the session they formed
-   again went out of step in 3 runs of 5 (Exit Course by the host, the host
-   back in the level); 0: as v1.3.3. (A host in our session that goes
-   silent is off or out of range: 30, as before.) */
-#ifndef COOP_FIX_HOSTLOAD
-#define COOP_FIX_HOSTLOAD 1
-#endif
+/* 4 players, the host out of our session: its silence a load, the guests' session
+   holds through it this many link ticks, not 30 (docs/coop/FIXES.md, HOSTLOAD) */
 #define COOP_HOST_LOAD_VB 200 /* (under coop_peer_linked's 240: past it the host counts as gone) */
-/* COOP_FIX_FLOWER 1: the mirror room's Power Flowers (castle, upper floor)
-   are Luigi's only, as in the retail game, where they are made for Luigi
-   alone: another character's touch is dropped (coop_native.cpp
-   coop_flower_gate). Mario's balloon there froze both consoles (issue #24);
-   0: as v1.3.3. */
-#ifndef COOP_FIX_FLOWER
-#define COOP_FIX_FLOWER 1
-#endif
-/* COOP_FIX_WXSPLIT 1: a world transfer's tables that fit in no heap whole
-   come in two blocks, the chunk buffers and the index tables, each in the
-   first heap with room (the ARM7 arena's, the actors', the root)
-   (coop_native.cpp coop_transfer_index): 4-player Rainbow Ride, the root full, the
-   arena's biggest block 30224 bytes for the host's 30228 (log 178), and the
-   others met without it; 0: as v1.3.2 (one block or none). */
-#ifndef COOP_FIX_WXSPLIT
-#define COOP_FIX_WXSPLIT 1
-#endif
-/* COOP_FIX_FLPUZZLE 1: the world transfer copies a Lethal Lava Land puzzle
-   piece's script step, timer, state and kind as plain values (coop_native.cpp
-   coop_transfer_kind): the timer, state and kind share a word, and the piece of kind
-   6 (death id 40) has 0x0601tttt there, a VRAM-looking word kept as it was on
-   the newcomer (the piece slid 5 frames off the others') or written 0 (its
-   kind then 0); 0: as v1.3.2. */
-#ifndef COOP_FIX_FLPUZZLE
-#define COOP_FIX_FLPUZZLE 1
-#endif
-/* COOP_FIX_TRSPOSE 1: a Boo's (daTrs_c, TERESA and BOSS_TERESA) model pose
-   is made before its update, from its animation frame, whenever its render
-   would make it (coop_native.cpp coop_trs_pose): update_clsn_offset reads the
-   root bone's matrix that only dExtAnmModel_c::render writes, so its body's
-   collision offset (m_clsn_off, the hit box at full opacity, m_cap_pos) came
-   from the last frame THIS console drew it, each console's camera its own:
-   the courtyard's Boos 1 or 2 units apart in height, 2-3 4P runs in 5 a
-   COOP 20 (lab act-watch, offsets 0x534-0x53c and 0x568); 0: as v1.3.2. */
-#ifndef COOP_FIX_TRSPOSE
-#define COOP_FIX_TRSPOSE 1
-#endif
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
    coop_spawn.cpp coop_spawn_trace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE
@@ -408,22 +253,6 @@ void coop_log(int t, int a, int b, int c);
 #ifndef COOP_PERF
 #define COOP_PERF 0
 #endif
-/* COOP_OPT_*: the actor loop's exact shortcuts (mods/extra/coop_bones.cpp,
-   docs/perf-actors.md), one switch each, 0 = the retail path. */
-/* the BCA sampler with its 9 track interpolations in line (same arithmetic) */
-#ifndef COOP_OPT_BCA_FUSE
-#define COOP_OPT_BCA_FUSE 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* ModelParts' bone-tree walks: the sampler and the rotation matrix in
-   line, the sibling call a loop, the root's product by identity a copy */
-#ifndef COOP_OPT_BONE_TREE
-#define COOP_OPT_BONE_TREE 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* matrix4_x3_from_rotation_translation's other callers: the same products, the
-   ones by sine 0 / cosine 1.0 left out (exact) */
-#ifndef COOP_OPT_ROT_TR
-#define COOP_OPT_ROT_TR 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
 /* The other players as puppets where only this console's drawing reads them
    (mods/extra/coop_two.cpp, coop_limb_mask). Their logic, collision, state
    and every bone the world reads still run each frame on every console (the
@@ -440,32 +269,6 @@ void coop_log(int t, int a, int b, int c);
 /* COOP_PROF 1: frame/tick profile in log 14-16 every 256 frames. */
 #ifndef COOP_PROF
 #define COOP_PROF 0
-#endif
-/* Collision and map CPU switches (docs/perf-collision.md). Each one gives
-   the same collision results, bit for bit, on every console; 0 = the code
-   as it was before it. */
-/* dBgW_Kc::detect_clsn(dBgCh_Gnd&): a floor prism whose plane height under
-   the probe is sure to fail the height tests (not above the best floor or
-   the octree's bottom, not below the probe) is left before its FX_Div:
-   the bound is |FX_Div - exact| < 1, with a margin of 3 (coop_kc_ground_div). */
-#ifndef COOP_OPT_KCGND_DIV
-#define COOP_OPT_KCGND_DIV 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* the same function's is_near_zero_divisor(ny) call, made where ny > 0 is
-   already known: |ny| <= 8 is ny <= 8, a compare in place of the call. */
-#ifndef COOP_OPT_KCGND_NZ
-#define COOP_OPT_KCGND_NZ 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* dCc_c pairs (coop_collision_process): overlap = r1 + r2 - vec3_horz_len <= 0 is
-   known from the square, 4 * (x^2 + z^2) >= (2R - 1)^2, the exact form of
-   cstd::sqrt's rounding: no hardware root for a pair that cannot touch. */
-#ifndef COOP_OPT_CC_HORZSQ
-#define COOP_OPT_CC_HORZSQ 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* the level mesh's ground probe memo (coop_gm_probe): 128 entries instead
-   of 64 (4 players and their objects overflowed it); same key, same answer. */
-#ifndef COOP_OPT_GM_BIG
-#define COOP_OPT_GM_BIG 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
 #endif
 /* The actor loop's rest by distance and its per-actor scans (coop_sync_cull,
    mods/extra/coop_native.cpp). Each one decides from the lockstep state only
@@ -716,7 +519,7 @@ typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the
     u16 anim, afr;    /* animation (m_char_file_base >> 2) and its frame (curr_frame >> 8) */
     u32 st;           /* m_state */
     u16 mouth;        /* m_mouth_hold_timer: Yoshi swallows on its own when it runs out
-                         (COOP_FIX_INVTIMER: bits 0-8, m_invincible_timer in 9-14); bit 15 m_is_airborne */
+                         (bits 0-8, m_invincible_timer in 9-14); bit 15 m_is_airborne */
     s8  area;         /* m_area_id (a change of area empties the mouth timer) */
     u8  pad;
 } CoopLinkStepOwn;         /* 28 bytes */

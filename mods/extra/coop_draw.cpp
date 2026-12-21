@@ -60,9 +60,6 @@
 #ifndef COOP_OPT_DRAW_DL
 #define COOP_OPT_DRAW_DL 1 /* draw_display_list's short sequence */
 #endif
-#ifndef COOP_OPT_TEX_MTX
-#define COOP_OPT_TEX_MTX 0 /* (18/12 A/B: no gain) bind_material's texture matrices kept */
-#endif
 
 extern "C" {
 void G3_MultMtx33(void *m);
@@ -352,18 +349,5 @@ extern "C" void coop_draw_tick(void) {
 #endif
 #if COOP_OPT_DRAW_DL
     coop_draw_hook(_ZN10ModelParts17draw_display_listEiPK7VecFx32, (void *)&coop_draw_display_list, s_draw_wdl, 6);
-#endif
-#if COOP_OPT_TEX_MTX
-    if (sTex == 0) {
-        mHeap::Heap_t *x = coop_ex_heap();
-        u32 size = COOP_TEX_SLOTS * sizeof(CoopTextureSlot), i;
-        u8 *p;
-        if (x != 0 && x->v_max_allocatable_size() >= size + COOP_HEAP_SPARE && (p = (u8 *)x->v_allocate(size, 4)) != 0) {
-            for (i = 0; i < size; i++)
-                p[i] = 0;
-            sTex = (CoopTextureSlot *)p;
-        }
-    }
-    coop_draw_hook(_ZN10ModelParts13bind_materialEi, (void *)&coop_bind_material, s_draw_w_material, 6);
 #endif
 }

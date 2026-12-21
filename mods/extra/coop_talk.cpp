@@ -422,7 +422,6 @@ extern "C" int coop_talk_npc(dActor_c *a) {
 static int coop_talk_slot_aid(int s) { return s == 0 ? coop_get_local_aid() : coop_puppet_to_aid(s); }
 extern "C" int coop_show_message(daPly_c *p, fBase_c *a, unsigned int msg, const FxVec3 *v,
                                 unsigned char d, unsigned char e) {
-#if COOP_FIX_TALKER
     if (coop_is_active() && !(coop_talk_talking(p) && p->m_talk_actor == a)) {
         daPly_c *t = 0;
         int i, ta = 99;
@@ -441,11 +440,8 @@ extern "C" int coop_show_message(daPly_c *p, fBase_c *a, unsigned int msg, const
             p = t;
         }
     }
-#endif
-#if COOP_FIX_YOSHIMSG
     if (((dActor_c *)a)->actor_id_value == PROFILE_BOSS_TERESA && (msg == 222 || msg == 226))
         msg -= 3; /* (s_key_boo_intro_messages[3], s_key_boo_talk_messages[3]: Mario's at [0]) */
-#endif
     if (p->show_message2(*a, msg, v, d, e)) {
         p->m_state_work = 1;
         return 1;

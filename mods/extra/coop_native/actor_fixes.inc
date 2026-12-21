@@ -22,10 +22,10 @@ static void coop_jugem_pre(dActor_c *a) {
    (coop_is_boss), the door 0x161, the star gate 0x162, the door key 0x11a
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
    cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the flower 0x132
-   (coop_flower_gate, COOP_FIX_FLOWER). Every other actor
+   (coop_flower_gate, FIXES.md FLOWER). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
 static const u32 s_sync_own[12] = {0, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u,
-                               75505672u, COOP_FIX_FLOWER ? 1u << (PROFILE_POWER_UP_ITEM & 31) : 0, 0, 6u};
+                               75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 0, 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
     for (i = 0; i < 12; i++)
@@ -108,9 +108,7 @@ static void coop_sync_rng(const dActor_c *a) {
 }
 #define COOP_AB_CAP_FIX 0x10000 /* g_coop_perf_ab (the lab's): this one off */
 #pragma section ITCM end
-#if COOP_FIX_WATERH
 extern "C" void coop_water_height_in(dActor_c *a); /* (each player's water height, below) */
-#endif
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
 extern "C" int coop_sync_cull(dActor_c *a) {
     u32 cam = 0, logic = 0, id = a->actor_id_value;
@@ -136,10 +134,8 @@ extern "C" int coop_sync_cull(dActor_c *a) {
         return coop_star_puppet((daStar_c *)a);
     if (own)
         coop_sync_pre(a); /* the cap, Whomps, the chomp */
-#if COOP_FIX_WATERH
     if (id == PROFILE_PLAYER || id == PROFILE_CAMERA) /* a player, the camera: its own water height (coop_water_height_in) */
         coop_water_height_in(a);
-#endif
     if (!coop_native_running())
         return 0;
 #if COOP_OPT_RNG_LATE
@@ -425,10 +421,8 @@ static void coop_sync_pre(dActor_c *a) {
         coop_cannon_pre(a);
     if (a->actor_id_value == PROFILE_C_JUGEM) /* C_JUGEM: the castle grounds' Lakitu, ours only (issue #11) */
         coop_jugem_pre(a);
-#if COOP_FIX_FLOWER
     if (a->actor_id_value == PROFILE_POWER_UP_ITEM) /* POWER_UP_ITEM: the mirror room's, Luigi's only (issue #24) */
         coop_flower_gate(a);
-#endif
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)g_players[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         coop_cannon_debug_warp();

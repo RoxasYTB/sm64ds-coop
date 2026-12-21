@@ -238,11 +238,7 @@ int coop_input_slot(daPly_c *p, int active);
 int coop_player_bounce(daPly_c *other);
 void coop_player_note_dust(daPly_c *p);
 void coop_player_fwd(daPly_c *target, int ev);
-#if COOP_FIX_EATNOCTL
 extern "C" int coop_eat_refused(daPly_c *o); /* sm64ds-coop: coop_native.cpp (issue #19) */
-#else
-#define coop_eat_refused(o) 0
-#endif
 void coop_star_exit_level(void); /* exit_level, unless the other's star dance in a session */
 void coop_kill_player(void);     /* kill_player, unless the other player's death in a session */
 void coop_hit_death_plane(int);   /* hit_death_plane, same */

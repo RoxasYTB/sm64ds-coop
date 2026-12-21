@@ -406,8 +406,9 @@ extern "C" int coop_sync_step(void) {
 #endif
     coop_cap_hook_in();
     coop_spread_step();
-    if (coop_my_level() != COOP_NO_LEVEL && s_level_age < 65535)
-        s_level_age++;
+    coop_player_render_hook(); /* (the cutscenes' players, a new file's sleepers on the roof) */
+    if (coop_my_level() != COOP_NO_LEVEL && s_level_age < 65535 && !coop_intro_due())
+        s_level_age++; /* (the opening's end is the level's start: the players meet there as newcomers do) */
     coop_blob_step(); /* the level, counters and objects gone, both ways */
     coop_boss_step(); /* a boss arena's intro: wait for the players on their way (issue #12) */
 #if COOP_PERF

@@ -428,8 +428,9 @@ int dMap_c::render() {
         /* sm64ds-coop: co-op uses the VS minimap (every player, coloured per AID). */
         int coop = coop_is_active();
         if (coop) {
-            coop_map_player_icon(idx, this->m_player_icon_x[idx], this->m_player_icon_y[idx], 1);
-            {
+            if (this->m_in_intro_cutscene == 0) /* (as retail's: none in the opening's first part) */
+                coop_map_player_icon(idx, this->m_player_icon_x[idx], this->m_player_icon_y[idx], 1);
+            if (g_save_block.file.event_flags & FILE_EVENT_INTRO_DONE) { /* (as retail's: the arrow once in control) */
                 u16 ang = this->m_angle + ((player->m_angle.y ^ 0xffff) + 32769);
                 s16 cs = FX_CosIdx((u16)(s16)ang >> 4);
                 this->m_arrow_matrix_a = (s16)FX_MUL(cs, this->m_arrow_scale);

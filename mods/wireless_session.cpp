@@ -2574,8 +2574,9 @@ void coop_player_apply_fx(daPly_c *p) {
 
 /* The local player was stomped by `other`: a puppet cannot bounce itself, so
    ask its console to (the landing dust and sounds still play here). */
+extern "C" int coop_script_player(const daPly_c *p); /* a cutscene's own player (coop_native.cpp) */
 int coop_player_bounce(daPly_c *other) {
-    if (coop_repl_on() && !IsVsMode() && other->m_player_no != 0) { /* (a session: both bounce it) */
+    if (coop_repl_on() && !IsVsMode() && other->m_player_no != 0 && !coop_script_player(other)) { /* (a session: both bounce it) */
         coop_send_event(COOP_EV_BOUNCE, other->m_player_no, 0);
         return 1;
     }
@@ -2588,7 +2589,7 @@ int coop_player_bounce(daPly_c *other) {
 /* The local player did something to a puppet that only its own console can
    carry out: forward it. */
 void coop_player_fwd(daPly_c *target, int ev) {
-    if (target != 0 && target->m_player_no != 0 && coop_is_active() && !IsVsMode())
+    if (target != 0 && target->m_player_no != 0 && coop_is_active() && !IsVsMode() && !coop_script_player(target))
         coop_send_event(ev, target->m_player_no, 0);
 }
 
@@ -2844,33 +2845,15 @@ static void coop_apply_death(int id) {
     }
     a->mark_for_destruction();
 }
-extern "C" void *s_entrance_objs;
-extern "C" u8 g_current_entrance_id;
-extern "C" u8 s_num_entrance_objs;
-
 void coop_follow_to(int level);
 extern "C" void coop_flags_recv(const CoopPlayerState *ps); /* the other's save word, ORed into ours */
 void coop_sync_world(CoopFx *fx) {
     CoopSync *rt = coop_get_sync();
     int slot, i, mine = 0;
     s32 gain;
-    if (rt->dc[6] != (u16)(u32)g_players[0]) { /* just spawned: our own entrance */
-        /* load_entrance_objects puts player i at entrance entry (id + i) -- the
-           scrapped 4-player story's spawns; alone, the game uses entry id */
-        typedef struct { u16 raw; s16 x, y, z, rx, ry, rz; u16 param; } Ent;
-        const Ent *e = (const Ent *)s_entrance_objs;
-        int id = g_current_entrance_id, k = id + (coop_get_local_aid() & 3);
+    if (rt->dc[6] != (u16)(u32)g_players[0]) { /* just spawned: our own entrance (coop_own_entrance) */
         rt->dc[6] = (u16)(u32)g_players[0];
-        if (e != 0 && k < s_num_entrance_objs) {
-            s32 dx = e[k].x - e[id].x, dz = e[k].z - e[id].z;
-            coop_log(12, k, dx, dz);
-            if (dx > -400 && dx < 400 && dz > -400 && dz < 400) { /* the same spot, not another door */
-                g_players[0]->m_pos.x = (s32)e[k].x << 12;
-                g_players[0]->m_pos.y = (s32)e[k].y << 12;
-                g_players[0]->m_pos.z = (s32)e[k].z << 12;
-                g_players[0]->m_angle.y = e[k].ry;
-            }
-        }
+        coop_own_entrance();
     }
     if (rt->syncLevel != g_current_sublevel) { /* new course: counters restart */
         rt->syncLevel = g_current_sublevel;

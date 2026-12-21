@@ -666,7 +666,6 @@ extern "C" u32 coop_sync_render_flags(dActor_c *a) {
    frame, and never runs its own logic, so a sign it reads, a dialog or a
    pause stay on its owner's console. Under native sync the world still runs
    in lockstep around it. Returns 1 when the update was handled. */
-extern "C" unsigned char g_game_mode;
 void coop_player_apply_fx(daPly_c *p);
 int coop_puppet_behavior(daPly_c *p) {
     s16 ry;
@@ -674,7 +673,9 @@ int coop_puppet_behavior(daPly_c *p) {
     s8 localArea;
     dExtAnm2Model_c *body;
     CoopSyncMember *pm = coop_sync_member_of(p->m_player_no); /* its console in the session (0: none) */
-    if (!coop_is_active() || g_game_mode == 1 || (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
+    if (coop_script_player(p))
+        return 0; /* (the cutscene runs it) */
+    if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
         return 0; /* in a session: the other player runs its real code (VS), from
                      its spawn frame (a hidden one from before stays hidden till then) */
     if (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0) {

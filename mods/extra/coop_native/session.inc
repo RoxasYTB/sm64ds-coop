@@ -182,18 +182,35 @@ static void coop_sync_reset(void) {
     s_transfer_mf = COOP_LS_MEET + 2;
     coop_transfer_reset();
 }
-/* The co-op adventure starts (both consoles, from the lobby): no new-file
-   intro (the "Dear Mario" letter, Lakitu), and the two players a little
-   apart on the castle grounds instead of one inside the other. */
+/* The co-op adventure starts (every console, from the lobby): the players a
+   little apart on the castle grounds instead of one inside the other. A new
+   file plays the game's opening first (coop_intro_due). */
 #include "engine/save/save_section.h"
+#include "game/game_mode.h"
+#include "game/stage/area_ids.h"
 static u8 s_spread;
+/* The opening of a new file (Peach's letter, Lakitu's flight, the wake-up on
+   the castle roof) still to come or running: Lakitu sets
+   FILE_EVENT_INTRO_DONE when it hands the player its control
+   (camera_lakitu.cpp state_intro_main). Each console plays it alone, the
+   same frames everywhere (no input reaches a cutscene: dScStage_c::check_input),
+   and meets the others once it is over (coop_can_meet): the cutscene's own
+   players, Mario, Luigi and Wario, take player numbers 1 to 3
+   (CutsceneScript::spawn_script_player), the ones the session gives the
+   other players. */
+extern "C" unsigned char g_game_mode;
+static int coop_intro_due(void) {
+    return g_game_mode == GAME_MODE_ADVENTURE && !(g_save_block.file.event_flags & FILE_EVENT_INTRO_DONE);
+}
+extern "C" int coop_opening_running(void) { return coop_intro_due(); } /* (coop_net.cpp: no link icon in it) */
 static int coop_my_level(void);
 extern "C" void start_file(s8 level_id, u8 entrance_id);
 extern "C" void coop_save_lend(int on); /* (coop_save.cpp) */
 void coop_start_file(void) {
     /* a guest plays the host's file (and slot): never written here (issue #10) */
     coop_save_lend(COOP_RT != 0 && COOP_RT->active && !COOP_RT->isHost);
-    g_save_block.file.event_flags |= FILE_EVENT_INTRO_DONE;
+    if (COOP_START_LEVEL != SUBLEVEL_MAIN_CASTLE)
+        g_save_block.file.event_flags |= FILE_EVENT_INTRO_DONE; /* (the opening is the castle grounds': none elsewhere) */
     s_spread = 1;
     start_file(COOP_START_LEVEL, 0); /* (debug build: inside the castle, coop.h) */
 }
@@ -239,17 +256,49 @@ static int coop_entrance_spread(daPly_c *p) {
     coop_log(200, e, aid, ea->x); /* 200 entrance, aid, x: our player on its spot */
     return 1;
 }
+/* Our player's first frame in a level (coop_sync_world, mods/wireless_session.cpp):
+   load_entrance_objects puts player i on entrance record id + i (the scrapped
+   4-player story's spawns); alone, every console's player came out of record
+   id. It goes to its aid's record when that one is the same spot (within
+   COOP_ENTRANCE_NEAR on x and z, not another door), and only from near record
+   id: a cutscene that put it elsewhere on its frame 0 keeps it there (the
+   opening's sleep on the castle roof, set_pose_from_record). */
+#define COOP_ENTRANCE_NEAR 400
+extern "C" void *s_entrance_objs;
+extern "C" u8 s_num_entrance_objs;
+static int coop_entrance_near(s32 dx, s32 dz) {
+    return dx > -COOP_ENTRANCE_NEAR && dx < COOP_ENTRANCE_NEAR && dz > -COOP_ENTRANCE_NEAR && dz < COOP_ENTRANCE_NEAR;
+}
+void coop_own_entrance(void) {
+    const LVLOverlay::CourseObject *e = (const LVLOverlay::CourseObject *)s_entrance_objs;
+    daPly_c *p = g_players[0];
+    int id = g_current_entrance_id, k = id + (coop_get_local_aid() & 3);
+    s32 dx, dz;
+    if (e == 0 || p == 0 || k >= s_num_entrance_objs)
+        return;
+    if (!coop_entrance_near((p->m_pos.x >> 12) - e[id].x, (p->m_pos.z >> 12) - e[id].z))
+        return; /* (far from its entrance: a cutscene's spot) */
+    dx = e[k].x - e[id].x;
+    dz = e[k].z - e[id].z;
+    coop_log(12, k, dx, dz); /* 12 entrance record, its offset from id's */
+    if (coop_entrance_near(dx, dz)) {
+        p->m_pos.x = (s32)e[k].x << 12;
+        p->m_pos.y = (s32)e[k].y << 12;
+        p->m_pos.z = (s32)e[k].z << 12;
+        p->m_angle.y = e[k].rot.y;
+    }
+}
 static void coop_spread_step(void) {
     daPly_c *p = g_players[0];
     s32 d;
     u16 side;
-    if (s_entrance_spread && p != 0) {
+    if (s_entrance_spread && p != 0 && !coop_intro_due()) { /* (the opening wakes every console's player on the game's own spot) */
         s_entrance_spread = 0;
         if (coop_is_active() && coop_entrance_spread(p))
             s_spread = 0; /* (the castle's own spots: no sideways step) */
     }
-    if (!s_spread || p == 0 || coop_my_level() != COOP_START_LEVEL)
-        return;
+    if (!s_spread || p == 0 || coop_my_level() != COOP_START_LEVEL || coop_intro_due())
+        return; /* (after the opening: where it left the player) */
     s_spread = 0;
     {   /* by aid: one body apart, the host's left of the first guest, then outward */
         static const s16 s_side[COOP_MAX_PLAYERS] = {-150, 150, -450, 450};

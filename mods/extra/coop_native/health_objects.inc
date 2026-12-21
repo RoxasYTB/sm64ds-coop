@@ -479,17 +479,17 @@ static int coop_boss_on(void);
 static int coop_boss_fight(void);
 static int coop_can_meet(void) {
     return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !g_game_paused && !g_msg_box_open && !s_blob.cool &&
-           !coop_boss_on() && coop_my_level() != s_no_room_level && !coop_entering() && !coop_boss_fight();
+           !coop_boss_on() && coop_my_level() != s_no_room_level && !coop_entering() && !coop_boss_fight() && !coop_intro_due();
 }
 #if COOP_LOG
 /* (log 169 why 1) which of coop_can_meet's tests fail: 1 not native, 2 no
    level, 4 paused, 8 a message box, 16 cool, 32 a boss (layer 3 music),
    64 no room here, 128 entering, 256 a boss fight begun here (ours or
-   another's); + phase * 1000 */
+   another's), 512 the opening; + phase * 1000 */
 static int coop_can_meet_why(void) {
     return (coop_native() ? 0 : 1) | (coop_my_level() != COOP_NO_LEVEL ? 0 : 2) | (g_game_paused ? 4 : 0) | (g_msg_box_open ? 8 : 0) |
            (s_blob.cool ? 16 : 0) | (coop_boss_on() ? 32 : 0) | (coop_my_level() != s_no_room_level ? 0 : 64) | (coop_entering() ? 128 : 0) |
-           (coop_boss_fight() ? 256 : 0) | s_sync.phase * 1000;
+           (coop_boss_fight() ? 256 : 0) | (coop_intro_due() ? 512 : 0) | s_sync.phase * 1000;
 }
 #endif
 static u32 coop_boss_control(void);

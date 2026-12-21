@@ -59,6 +59,7 @@
 #include "coop.h"
 #include "game/framework/process_root.h"
 #include "engine/save/save_file.h"
+#include "engine/save/save_section.h"
 #include "nitro/os/os_threads.h"
 #include "nitro/os/os_cpu_mode.h"
 #include "nitro/os/os_spin_locks.h"
@@ -371,6 +372,11 @@ static u16 s_host_half_wait;
 static void *s_host_half_scene;
 #define COOP_HF_ALL 0xffffffu
 #define COOP_HF_MAX 600 /* frames the lobby's go waits for the halves */
+/* Nobody joins a game in its opening: the go waits as long as the host's
+   file (its event_flags' low half) has no FILE_EVENT_INTRO_DONE, so the
+   guest's file has it and starts in control, beside the others (its own
+   opening would go on alone, the host's flag coming in the middle of it) */
+#define COOP_HF_EVENTS 2 /* (half h: save word h / 2 + 1, event_flags' low half) */
 extern volatile u16 g_coop_slot_got[4]; /* coop_four.cpp: the states' slices taken */
 static void coop_host_file_reset(void) {
     OSIntrMode e = OS_DisableInterrupts();
@@ -400,6 +406,8 @@ extern "C" int coop_host_file_wait(void *scene) {
         return 0;
     if (rt->peers[0].magic == 0 || !(rt->peers[0].flags & COOP_FLAG_IN_STAGE) || !coop_lobby_go())
         return 0;
+    if ((g_coop_host_has & (1u << COOP_HF_EVENTS)) && !(g_coop_host_half[COOP_HF_EVENTS] & FILE_EVENT_INTRO_DONE))
+        return 1; /* (the host's opening: no time limit) */
     if (g_coop_host_has == COOP_HF_ALL || s_host_half_wait >= COOP_HF_MAX)
         return 0;
     if (++s_host_half_wait == 1 || s_host_half_wait == COOP_HF_MAX)

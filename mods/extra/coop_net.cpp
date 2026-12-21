@@ -317,8 +317,8 @@ extern "C" void coop_net_load(void) {
 /* with the minimap's sprites (coop_map_player_icon, every frame of play) */
 extern "C" void coop_net_draw(void) {
     int L, ix;
-    if (s_net.state == 0 || !s_net_ok || g_level_clear_screen_active != 0) {
-        coop_net_give(); /* (the level clear: its message) */
+    if (s_net.state == 0 || !s_net_ok || g_level_clear_screen_active != 0 || coop_opening_running()) {
+        coop_net_give(); /* (the level clear: its message; a new file's opening: retail's screen) */
         return;
     }
     if ((REG_POWCNT1 & NET_DISP_A_TOP) == 0)

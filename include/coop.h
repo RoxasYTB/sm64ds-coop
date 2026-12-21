@@ -580,7 +580,8 @@ typedef struct CoopPlan {
 #define COOP_GEN(s)  ((u8)(s) >> 3)
 int coop_native(void);        /* native sync on (replication code stands down) */
 int coop_native_running(void); /* the lockstep is running in this stage */
-void coop_start_file(void);    /* the co-op adventure starts: start_file(1, 0), intro skipped, players apart */
+void coop_start_file(void);    /* the co-op adventure starts: start_file(1, 0), a new file's opening first, players apart */
+void coop_own_entrance(void);  /* our player's first frame in a level: on its aid's entrance record */
 void coop_native_begin(void);  /* stage start: new session, same seeds everywhere */
 
 typedef struct CoopPlayerState {
@@ -687,6 +688,7 @@ void coop_net_held(int held, int count);    /* its hold; count: a session frame 
 void coop_net_hold(int waited, int paused); /* each vblank of a hold */
 void coop_net_load(void);                   /* the HUD's sheets are in (coop_fix_life_icon_heads) */
 void coop_net_draw(void);                   /* the icon, with the minimap's sprites */
+int coop_opening_running(void);             /* a new file's opening plays (coop_native.cpp): retail's screens */
 int coop_net_level(void);                   /* the bars, 0-3 (the lobby's icon, link_get_signal_level) */
 void coop_net_loading_scene(void);                     /* the icon on "LOADING GAME DATA..." (coop_guest_wait_link) */
 int  coop_is_peer_in_stage(int slot, u8 levelId, s8 areaId);

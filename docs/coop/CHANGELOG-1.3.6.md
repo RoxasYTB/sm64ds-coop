@@ -27,6 +27,42 @@ Changes since v1.3.5 (tag `v1.3.5`).
   more: 36 characters); tools/crash_decode.py reads them, and still reads
   the 34 characters of v1.3.5's.
 
+## A new file's opening
+
+- A new file in co-op plays the game's opening, as alone: Peach's
+  letter, Lakitu's flight to the pipe, Mario, Luigi and Wario coming out,
+  the roof. v1.3.5 skipped it (the file started in control in the
+  garden), and its first try at the opening looped on the letter (the
+  co-op ran its puppet logic on the opening's script players).
+- In the opening's first part the game's own Yoshi sleeps on the castle's
+  roof (the cutscene sets him there on its first frame); after the fade
+  he wakes lying in the garden, where the player takes control. The
+  co-op moved its player to its spawn on the second frame, so the roof
+  was empty: a player now goes on its entrance (spread by aid) only when
+  it starts in a level near that entrance, not at a cutscene's spot.
+- On the roof, every connected player's Yoshi sleeps in a row around the
+  console's own, in its colour (one per player, the same row on every
+  console, the host on the right). They go at the fade; then every
+  player wakes in the garden, apart, and gets control at the same time.
+- Luigi and Wario are drawn on every console (a co-op gate drew a player
+  other than the first only for a peer in the level), and Luigi bounces
+  off Wario's head as alone (the co-op sent the stomp to a peer).
+- The opening shows the game's screens, without the co-op's: no player
+  icon on the map in its first part, no arrow before the control, no
+  link icon. Nobody meets nobody before the control (no lost lives, no
+  stomps), and the level's age starts at the control.
+- Compared shot by shot with the game alone (EU ROM): the same picture,
+  sound and timing on every console in 2, 3 and 4 players, but for the
+  roof's sleepers, the player's colour, and the clouds on the bottom
+  screen and Mario's smoke, which are random (alone too).
+- Nobody joins in the middle of the opening: a guest that joins then
+  waits in its lobby until the host has control, then comes in beside the
+  others, in control, without the opening (it played it alone, and the
+  host's end of the opening came in the middle of it: an empty roof). It
+  is not on the roof.
+- Debug builds (COOP_START_LEVEL) and an existing file still start in
+  control, without the opening.
+
 ## Code
 
 - coop_native.cpp is in 29 parts by subject (mods/extra/coop_native/),

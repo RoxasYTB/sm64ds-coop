@@ -13,9 +13,9 @@ SB = HH = HS = None
 for l in open(XMAP, errors='ignore'):
     m = re.match(r'(?:#>|\s+)([0-9A-F]{8})\s.*?\bg_save_block\b', l)
     if m: SB = int(m.group(1), 16)
-    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+gCoopHostHalf\b', l)
+    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+g_coop_host_half\b', l)
     if m: HH = int(m.group(1), 16)
-    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+gCoopHostHas\b', l)
+    m = re.match(r'\s+([0-9A-F]{8}) [0-9A-F]{8} \.bss\s+g_coop_host_has\b', l)
     if m: HS = int(m.group(1), 16)
 def get(p, raw=False):
     with urllib.request.urlopen(H + p, timeout=10) as r: b = r.read()

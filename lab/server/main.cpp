@@ -8,7 +8,7 @@
 // two limiters out of phase). Its screens, its debug prints (the mod's COOP
 // lines), its memory and VRAM are served; its keys and touch screen are
 // taken from the page or from /api/press. The mod's debug builds keep a
-// mailbox in RAM ("COOPLAB1", mods/extra/coop_native.cpp): its state each
+// mailbox in RAM ("COOPLAB1", mods/extra/coop_native/lab.inc): its state each
 // frame and commands (go to a level).
 #include <cstdio>
 #include <cstring>
@@ -292,7 +292,7 @@ static std::vector<u8> ReadFile(const std::string &p) {
     return std::vector<u8>((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
 }
 
-// ---- the lab mailbox (mods/extra/coop_native.cpp, struct CoopLab) ----
+// ---- the lab mailbox (mods/extra/coop_native/lab.inc, struct CoopLab) ----
 struct LabPl {
     s32 x, y, z;
     s16 ry;
@@ -482,6 +482,16 @@ static void LabActors(LabInst &in, const LabBox &b, std::ostringstream &o) {
 }
 
 // ---- one console ----
+// LAB_LOADER=1: a resident loader simulated (nds-bootstrap in DS mode, B4DS; issues #20 #32): its
+// code where retail's ARM7 arena is free, from its card engine's lowest spot (DLDI) to the shared
+// page. Filled with a pattern before the game's first instruction; tools/loader_check.py reads it
+// back (each word still the pattern: nothing of the game's wrote there)
+static constexpr u32 kLoaderLo = 0x023DA400, kLoaderHi = 0x023FF000, kLoaderWord = 0xE12FFF1E; // (bx lr)
+static void Lab_LoaderFill(LabInst &in) {
+    static const bool on = getenv("LAB_LOADER") && atoi(getenv("LAB_LOADER"));
+    if (!on) return;
+    for (u32 a = kLoaderLo; a < kLoaderHi; a += 4) memcpy(Ram(in, a), &kLoaderWord, 4);
+}
 static bool Inst_Boot(LabInst &in) {
     auto b9 = ReadFile(gBios + "/biosnds9.rom"), b7 = ReadFile(gBios + "/biosnds7.rom");
     auto fwd = ReadFile(gBios + "/firmware.bin");
@@ -555,6 +565,7 @@ static bool Inst_Boot(LabInst &in) {
     in.nds->SetNDSCart(std::move(cart));
     in.nds->Reset();
     in.nds->SetupDirectBoot("sm64ds.nds");
+    Lab_LoaderFill(in);
     in.nds->Start();
     in.lab = 0;
     return true;
@@ -581,6 +592,23 @@ static std::atomic<int> gWatchF0{0}, gWatchF1{100000};
 static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + g_players[4] and their mPos
 static FILE *gWatchF[8];
 static void WatchFrame(LabInst &in);
+// LAB_IOLOG=1: each frame's display registers in run/io_<console>.tsv (a fade, a blank screen, frame
+// by frame): frame, DISPCNT, MASTER_BRIGHT, BLDCNT, BLDY (main, sub each), the backdrop colours
+static void IoLogFrame(LabInst &in) {
+    static const bool on = getenv("LAB_IOLOG") && atoi(getenv("LAB_IOLOG"));
+    static FILE *f[8];
+    if (!on) return;
+    FILE *&o = f[in.id & 7];
+    if (!o) o = fopen((gRun + "/io_" + std::to_string(in.id) + ".tsv").c_str(), "w");
+    if (!o) return;
+    GPU &g = in.nds->GPU;
+    u16 bd[2];
+    memcpy(&bd[0], &g.Palette[0], 2);     // (the backdrop: BG palette 0, main and sub)
+    memcpy(&bd[1], &g.Palette[0x400], 2);
+    fprintf(o, "%llu\t%08x\t%08x\t%04x\t%04x\t%04x\t%04x\t%d\t%d\t%04x\t%04x\n", (unsigned long long)in.frames.load(),
+            g.GPU2D_A.DispCnt, g.GPU2D_B.DispCnt, g.GPU2D_A.MasterBrightness, g.GPU2D_B.MasterBrightness,
+            g.GPU2D_A.BlendCnt, g.GPU2D_B.BlendCnt, g.GPU2D_A.EVY, g.GPU2D_B.EVY, bd[0], bd[1]);
+}
 static std::atomic<int> gWatchAct{-1}; // act=ID: every live object of that actorID, list order ('WTCA' records)
 static std::atomic<u32> gWatchLen{0x480}; // len=: the bytes of each object act= writes (a player is 0x768)
 static void WatchFrame(LabInst &in) {
@@ -813,6 +841,7 @@ static void Inst_Frame(LabInst &in) {
     in.nds->RunFrame();
     HwFrame(in);
     TrFrame(in, keys);
+    IoLogFrame(in);
     if (gWatchDid >= 0 || gWatchAct >= 0) WatchFrame(in);
     in.cpuMs = in.cpuMs * 0.95 + 0.05 * (ThreadCpuMs() - c0);
     in.frameMs = in.frameMs * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
@@ -1184,6 +1213,7 @@ static bool ResetOne(int i) {
         Lab_MpFlush(in.id); // (what the radio held for it came before the power cycle: a DS off and on hears none of it)
         in.sysBase = before - in.nds->LabSysT();
         in.nds->SetupDirectBoot("sm64ds.nds");
+        Lab_LoaderFill(in);
         in.lab = 0;
         {
             std::lock_guard<std::mutex> sl(in.scLock);

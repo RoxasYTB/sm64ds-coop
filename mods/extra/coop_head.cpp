@@ -30,43 +30,43 @@ extern daPly_c::MachineState st_camera_zoom; /* st_camera_zoom */
    FX_MUL(ny, 0x200) a frame, clamped to +-0x1c00, after the players' update.
    Here the look starts at pitch 0 (where that turn eases it) and adds the
    other player's ny from its first frame. */
-static s16 sZoomPitchs[4]; /* (per slot: any other player) */
-static s16 sZoomNys[4];
-static s32 sZoomFs[4] = {-2, -2, -2, -2}; /* the lockstep frame of the last look */
-static void Coop_ZoomPitch(daPly_c *p) {
+static s16 s_zoom_pitchs[4]; /* (per slot: any other player) */
+static s16 s_zoom_nys[4];
+static s32 s_zoom_fs[4] = {-2, -2, -2, -2}; /* the lockstep frame of the last look */
+static void coop_zoom_pitch(daPly_c *p) {
     int sl = p->m_player_no & 3;
     s32 f = g_player_input_records[sl].frame;
-#define sZoomPitch sZoomPitchs[sl]
-#define sZoomNy sZoomNys[sl]
-#define sZoomF sZoomFs[sl]
-    if (f == sZoomF + 1) {
-        s32 a = sZoomPitch + FX_MUL(sZoomNy, FX32_CONST(0.125));
+#define s_zoom_pitch s_zoom_pitchs[sl]
+#define s_zoom_ny s_zoom_nys[sl]
+#define s_zoom_f s_zoom_fs[sl]
+    if (f == s_zoom_f + 1) {
+        s32 a = s_zoom_pitch + FX_MUL(s_zoom_ny, FX32_CONST(0.125));
         if (a < -7168)
             a = -7168;
         if (a > 7168)
             a = 7168;
-        sZoomPitch = (s16)a;
-    } else if (f != sZoomF) {
-        sZoomPitch = 0; /* a new look */
+        s_zoom_pitch = (s16)a;
+    } else if (f != s_zoom_f) {
+        s_zoom_pitch = 0; /* a new look */
     }
-    sZoomF = f;
-    sZoomNy = g_controller_inputs[sl].ny;
-    p->m_head_rot[2] = (s16)FX_MUL(DEG(90) - sZoomPitch, FX32_CONST(0.75)); /* look_at_camera's */
-#undef sZoomPitch
-#undef sZoomNy
-#undef sZoomF
+    s_zoom_f = f;
+    s_zoom_ny = g_controller_inputs[sl].ny;
+    p->m_head_rot[2] = (s16)FX_MUL(DEG(90) - s_zoom_pitch, FX32_CONST(0.75)); /* look_at_camera's */
+#undef s_zoom_pitch
+#undef s_zoom_ny
+#undef s_zoom_f
 }
 /* st_camera_zoom_main's try_enter_ending_from_zoom() (the castle's look at the sun):
    it still reads the retail pitch (the other player never warps us), then
    the other player's head gets its owner's. */
-extern "C" void Coop_ZoomLook(daPly_c *p) {
+extern "C" void coop_zoom_look(daPly_c *p) {
     p->try_enter_ending_from_zoom();
-    if (Coop_NativeRunning() && p != g_players[0] && (p->m_player_no & 3) != 0)
-        Coop_ZoomPitch(p);
+    if (coop_native_running() && p != g_players[0] && (p->m_player_no & 3) != 0)
+        coop_zoom_pitch(p);
 }
 
 /* frame (20.12) `lag` frames on, when the animation is that long; else as is */
-static fx32 Coop_FrameOn(dExtFrameCtrl_c *c, u32 afr, s32 lag) {
+static fx32 coop_frame_on(dExtFrameCtrl_c *c, u32 afr, s32 lag) {
     u32 fr = afr << 8;
     if (lag > 0 && lag < 16) {
         u32 on = fr + (u32)lag * FX32_ONE;
@@ -77,14 +77,14 @@ static fx32 Coop_FrameOn(dExtFrameCtrl_c *c, u32 afr, s32 lag) {
 }
 /* The animation taken from the truth: its body and face at the owner's
    frame now (frame f's plus `lag` frames). */
-static void Coop_AnimAt(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
+static void coop_anim_at(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
     dExtAnm2Model_c *body;
     dExtAnmTexPat_c *face = &p->m_models.m_tex_seq_body[p->create_param & 3];
     p->set_anim(anim, flags, FX32_ONE, 0);
     body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body)
-        body->curr_frame = Coop_FrameOn(body, afr, lag);
-    face->curr_frame = Coop_FrameOn(face, 0, lag);
+        body->curr_frame = coop_frame_on(body, afr, lag);
+    face->curr_frame = coop_frame_on(face, 0, lag);
 }
 
 /* ---- The wait's idles (st_wait_main), met at another step ----
@@ -93,7 +93,7 @@ static void Coop_AnimAt(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
    animation the truth shows is the step st_wait_main sets with it; ours
    takes the step, so it plays the owner's sequence instead of putting its
    own animation back every frame. Returns set_anim's flags. */
-static int Coop_WaitStep(daPly_c *q, u16 anim, s32 lag) {
+static int coop_wait_step(daPly_c *q, u16 anim, s32 lag) {
     u8 s = q->m_state_step;
     switch (anim) {
     case 71: /* the owner still stands: ours waits for its look around */
@@ -104,7 +104,7 @@ static int Coop_WaitStep(daPly_c *q, u16 anim, s32 lag) {
     case 13:
         q->m_state_step = 1;
         q->m_state_timer = (u16)(1800 - lag);
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 12:
         q->m_state_step = 2;
         if (s != 1 && s != 2)
@@ -113,7 +113,7 @@ static int Coop_WaitStep(daPly_c *q, u16 anim, s32 lag) {
     case 10:
         q->m_state_step = 3;
         q->m_sleep_stage = 1;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 9:
         q->m_state_step = 4;
         q->m_sleep_stage = 2;
@@ -125,16 +125,16 @@ static int Coop_WaitStep(daPly_c *q, u16 anim, s32 lag) {
     case 151:
         q->m_state_step = 9;
         q->m_sleep_stage = 0;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 149:
         q->m_state_step = 5;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 150:
         q->m_state_step = 6;
         return 0;
     case 14:
         q->m_state_step = 7;
-        return 0x40000000;
+        return PLAYER_ANIM_FLAG_ONCE;
     case 15:
         q->m_state_step = 8;
         return 0;
@@ -142,32 +142,32 @@ static int Coop_WaitStep(daPly_c *q, u16 anim, s32 lag) {
     return 0;
 }
 
-/* Coop_NsFix: the owner plays `anim` (the truth for frame f, state st) where
+/* coop_sync_fix: the owner plays `anim` (the truth for frame f, state st) where
    our run of it still played its own at f. `lag`: frames since f. */
-void Coop_AnimAdopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag) {
+void coop_anim_adopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag) {
     int flags = 0;
     if (st == (u32)&daPly_c::s_state_wait && q->m_state == &daPly_c::s_state_wait)
-        flags = Coop_WaitStep(q, anim, lag);
-    Coop_AnimAt(q, anim, afr, lag, flags);
+        flags = coop_wait_step(q, anim, lag);
+    coop_anim_at(q, anim, afr, lag, flags);
 }
 
-/* Coop_PuppetBehavior, held (no logic of its own): the owner's animation at
+/* coop_puppet_behavior, held (no logic of its own): the owner's animation at
    its frame now, the face stepped as advance_anims does, and the bones as
    that animation has them. What ours had added to the head and spine is
    its own state's (a walk's lean, frozen), not the owner's: dropped. The
    owner's look at its camera is the one added back. */
-void Coop_HeadHeld(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
+void coop_head_held(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
     dExtAnm2Model_c *body;
     if ((u32)(aid << 2) != p->m_char_file_base && aid < 256)
-        Coop_AnimAt(p, aid, afr, lag, 0);
+        coop_anim_at(p, aid, afr, lag, 0);
     else
         p->advance_anims(); /* (the body's frame is put back below) */
     body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body)
-        body->curr_frame = Coop_FrameOn(body, afr, lag);
+        body->curr_frame = coop_frame_on(body, afr, lag);
     p->reset_head_and_spine_rot();
     if (st == (u32)&st_camera_zoom) {
         p->look_at_camera();
-        Coop_ZoomPitch(p);
+        coop_zoom_pitch(p);
     }
 }

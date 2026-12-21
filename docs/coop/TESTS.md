@@ -118,7 +118,7 @@ Icône réseau (`coop_net.cpp`, code 121)
 - [test] Fin de niveau : le message « Congratulations » est intact (tuiles rendues)
 - [test] Invité sur « LOADING GAME DATA... » : icône au niveau radio ; lobby : plus toujours 0 barre
 
-Portes (`coop_door.cpp`, `Coop_DoorStep`, code 73)
+Portes (`coop_door.cpp`, `coop_door_step`, code 73)
 - [ok] (capture) Porte à clé ouverte par l'autre : s'ouvre chez moi
 - [test] Porte à étoiles : compte les étoiles de celui qui entre
 - [test] L'autre passe une porte avant que ma console l'ait rattrapé : il la passe en retard, porte au bon moment (73 6)
@@ -151,15 +151,38 @@ Release
 ## Nettoyage final
 - Retirés : niveau de test (COOP_TEST_LEVEL → départ normal du fichier), déblocages de test, maintien forcé de l'autre dans la bouche de Yoshi, log 86.
 - Profil (logs 14-16) derrière COOP_PROF (0). Journal derrière COOP_LOG : 1 = build de test, 0 = release (−2,2 Ko, plus d'écriture au port debug).
-- Mesuré : 30 fps stables (moyenne 17506 ticks/frame pour 17476 visés, pire 17778, 0 frame lente), Coop_Tick ≈ 0,6 % d'une frame.
+- Mesuré : 30 fps stables (moyenne 17506 ticks/frame pour 17476 visés, pire 17778, 0 frame lente), coop_tick ≈ 0,6 % d'une frame.
 
 - Retirés aussi : appuis automatiques (rôle ROM), détecteur de plantage/VBlank (seulement avec COOP_LOG), bloc START simulé.
-- [test] Nouvelle sauvegarde en co-op : pas d'intro (lettre « Dear Mario », Lakitu), joueurs écartés de 300 unités au jardin
+- [test] Nouvelle sauvegarde en co-op (2, 3, 4 joueurs) : l'intro du jeu seul (lettre « Dear Mario », Lakitu, Mario/Luigi/Wario, rebond de Luigi sur Wario), un Yoshi endormi par joueur sur le toit (sa couleur, même rangée partout), pas d'icône co-op ni de flèche ni d'icône de lien pendant la cinématique ; réveil au jardin écartés, contrôle en même temps
+- [test] Sauvegarde existante : pas d'intro, joueurs écartés ; build debug (COOP_START_LEVEL) : pas d'intro
+- [test] Join pendant l'intro de l'hôte (3J, 4J) : l'invité attend au lobby, pas sur le toit, puis arrive en contrôle sans intro
+- [test] Loader simulé (LAB_LOADER=1, tools/loader_check.py) : sweep 2J et 4J niveaux 1-12, motif intact, pas de log 191 ; sans loader, le tas ExHeap existe toujours (#32, #20)
+- [test] "YOU ARE" vers le niveau (2J, hôte et invité, fichier existant et nouveau fichier) : blanc continu du fondu du lobby au fondu d'entrée du niveau, aucune image noire ni image du niveau avant son fondu (vidéo du lab, LAB_IOLOG=1 : run/io_N.tsv)
+- [test] Pièces (#25, coins25.py du tri) : 3J à BoB, 2 pièces chacun (6), P3 part puis revient : 6 partout ; 2J : 4 puis 4
+- [test] Lapin du jardin (#29) : nouveau fichier, 2J, P1 (Yoshi) mange le lapin : chez P2 la musique du lapin s'arrête (log 288) ; P2 parle ensuite au lapin : la boîte s'ouvre, pas de gel ; g_sub_sound_id à -1 sur les deux à la fin
+- [test] BBH étoile 1 (#30) : 2J, chacun bat des Boos (3 + 2) : chaque Boo battu disparaît sur les deux consoles, le Big Boo apparaît sur les deux après le 5e (pas rejoué au lab : viser les Boos par script n'a pas marché)
+- [test] Couleur des lapins (#37) : 2J, P1 au sous-sol, P2 arrive après : chez P2 le lapin transféré est recalé (log 289 base 3954 → 3944), même couleur sur les deux
+- [test] Casquette d'un autre (#27) : Mario avec la casquette de Luigi (create_param 1 au lab) : casquette verte sur la minimap et l'icône de vies ; celle de Wario : jaune ; la tête garde ses couleurs
+- [test] Perso non débloqué (#36) : fichier A de l'hôte mis en Wario (non débloqué) avant START : l'hôte part en Yoshi (log 290 2 9) ; départ normal : P1 Yoshi, P2 Mario, pas de log 290
+- [test] DDD (#31) : 2J à l'entrée 0, personne n'est aspiré ; P1 posé sur le tourbillon (place_sync) : P1 meurt seul, P2 reste ; puis P2 posé dessus : P2 aspiré et meurt
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
+
+## Release 1.3.6 : liste de contrôle
+- [ok] Chaque correctif rejoué au lab sur son build : #25 (3J 6/6/6, 2J 4/4/4), #29 (log 288, pas de gel), #37 (log 289), #27 (casquettes verte et jaune), #36 (log 290 2 9), #31, #32/#20 (LAB_LOADER=1, 2J et 4J, niveaux 1-12)
+- [test] #30 : seulement dans le code (le script du lab ne vise pas les Boos), à vérifier en jeu à 2
+- [ok] « YOU ARE » vers le niveau : blanc continu (journal des registres LAB_IOLOG=1), fichier existant et nouveau fichier, hôte et invité
+- [ok] Intro d'une nouvelle sauvegarde 2J, 3J, 4J, vérifiée par rapport au jeu seul (par l'user)
+- [ok] Écran de plantage au démarrage, logo Nintendo, écran titre, menus, en session (cmd 8 du lab, build de test)
+- [ok] Build debug final (c36-d, tous les correctifs ; d136 n'en diffère que par COOP_PROTO) : samestate 2J et 4J PASS (château 1F, 0 image d'écart), sweeps 2J et 4J niveaux 1-12 : 30 i/s, div 0
+- [ok] Build release en français (LANG_FW=2) : deux consoles s'apparient en v1.3.6 et jouent
+- [ok] Patch : xdelta3 -e -9 -S none (Rom Patcher JS), réappliqué sur la ROM EU : SHA-1 d12082754f6f724f648d5783b6412c72bbee6cb6
+- [non fait] Rien de 1.3.6 vérifié sur vraie DS ni sur nds-bootstrap réel (#32, #20 : loader simulé au lab)
 
 ## Release
 - Builder avec `#define COOP_LOG 0` (include/coop.h).
-- Patch : `xdelta3 -e -9 -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
+- Passer `COOP_PROTO` (include/coop.h) au numéro de la version (0x0136 pour la 1.3.6) : c'est la version affichée sur l'écran de plantage, celle de son code (tools/crash_decode.py) et de la table des noms, et le GGID (pas d'appariement entre versions).
+- Patch : `xdelta3 -e -9 -S none -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
 - Les deux consoles doivent avoir exactement la même version (le paquet et le blob ont changé de format ; 1.1 : GGID `0x64C2`, ne s'appaire pas avec la 1.0).
 - Distribuer un patch (xdelta / BPS) à appliquer sur sa propre ROM, pas la ROM.
 - Avant : passer toute cette liste, vérifier une partie complète à deux (château → une course → Bowser).

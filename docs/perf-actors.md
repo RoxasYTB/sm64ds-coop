@@ -1,5 +1,7 @@
 # SM64DS co-op : boucle des acteurs (perf/actors)
 
+> v1.3.6 : COOP_OPT_BCA_FUSE, COOP_OPT_BONE_TREE et COOP_OPT_ROT_TR (à 0 après les A/B du 18/12 : aucun gain) ont été retirés du code au nettoyage, avec leur code. Leurs lignes restent ici comme trace des mesures ; le code est dans l'historique git (avant le commit « Dead code: the fixes' switches »). Ensuite mods/extra/coop_bones.cpp, vide, a été supprimé (commit « Dead code: coop_memo.cpp, coop_bones.cpp… »).
+
 But : moins de CPU par image dans la boucle des acteurs (animations, matrices
 des os, listes), avec un état du jeu identique au bit près (lockstep).
 Base : `origin/unstable` a6d16d4. Profil de départ : `docs/perf-profile.md`

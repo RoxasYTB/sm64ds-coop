@@ -2,9 +2,10 @@
 """crash_decode.py CODE [--rom ROM | --map XMAP]: a crash screen's code, read back.
 
 The co-op's crash and freeze screens (mods/extra/coop_crash.cpp) end with a
-code of 34 characters in groups of four, for a photo or a bug report:
-the version, the kind, PC, LR, the address the access went to, the actor, the
-level and the overlays PC and LR were in, then a CRC-8. This prints them; with
+code of 36 characters in groups of four (34 in v1.3.5), for a photo or a bug
+report: the version, the kind, PC, LR, the address the access went to, the
+actor, the level, the overlays PC and LR were in and (from v1.3.6) the scene
+and the session, then a CRC-8. This prints them; with
 the ROM (its symbol table, tools/crash_syms.py) or the link map, the names of
 PC and LR as well.
 
@@ -28,15 +29,22 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import crash_syms  # noqa: E402  (the table's layout, the map's reader)
 
-B32 = "0123456789ABCDEFHJKMNPQRSTUVWXYZ"  # (mods/extra/coop_crash.cpp sCrB32)
+B32 = "0123456789ABCDEFHJKMNPQRSTUVWXYZ"  # (mods/extra/coop_crash.cpp s_crash_b_32)
 B32_ALIASES = {"G": "6", "I": "1", "L": "1", "O": "0"}
-CODE_BYTES = 21
+CODE_BYTES = 22      # (21 in v1.3.5: no scene and session byte)
+CODE_BYTES_135 = 21
 CRC_POLY = 0x07
 KINDS = {1: "DATA ABORT", 2: "PREFETCH ABORT", 3: "UNDEFINED", 4: "FREEZE"}
 NO_OV = 0xFF
 NO_ADDR = 0xFFFFFFFF
 NO_ACTOR = 0xFFFF
-FIELDS = struct.Struct("<HBIIIHBBB")  # version, kind, pc, lr, addr, actor, level, ov pc, ov lr
+FIELDS = struct.Struct("<HBIIIHBBBB")  # version, kind, pc, lr, addr, actor, level, ov pc, ov lr, where
+FIELDS_135 = struct.Struct("<HBIIIHBBB")
+# where: the scene in the low 4 bits (mods/extra/coop_crash.cpp s_crash_scene_names), in a
+# session 0x10, the host 0x20, the console's aid in the top 2 bits
+SCENES = ["BOOT", "TITLE AND MENUS", "TITLE", "LEVEL", "STAR SELECT", "MINIGAMES", "LOBBY", "RESULT",
+          "GAME OVER", "DOWNLOAD PLAY", "MINIGAME", "?", "?", "?", "START-UP", "OTHER"]
+SCENE_MASK, IN_SESSION, IN_HOST, AID_SHIFT = 0x0F, 0x10, 0x20, 6
 
 
 def crc8(data):
@@ -65,11 +73,14 @@ def parse(text):
     if bad:
         sys.exit(f"not a crash code: {''.join(bad)}")
     data = unbase32(code)
-    if len(data) < CODE_BYTES:
-        sys.exit(f"too short: {len(code)} characters, the screen shows 34")
-    data = data[:CODE_BYTES]
+    if len(data) < CODE_BYTES_135:
+        sys.exit(f"too short: {len(code)} characters, the screen shows 36 (34 in v1.3.5)")
+    n = CODE_BYTES if len(data) >= CODE_BYTES else CODE_BYTES_135
+    data = data[:n]
     if crc8(data[:-1]) != data[-1]:
         print("!! the CRC does not match: a character misread? (the fields below may be wrong)")
+    if n == CODE_BYTES_135:
+        return FIELDS_135.unpack(data[:-1]) + (None,)
     return FIELDS.unpack(data[:-1])
 
 
@@ -142,7 +153,7 @@ def main():
     src.add_argument("--map", help="that build's final_link.o.xMAP")
     ap.add_argument("--force", action="store_true", help="names from another version's symbols anyway (marked)")
     a = ap.parse_args()
-    version, kind, pc, lr, addr, actor, level, ov_pc, ov_lr = parse("".join(a.code))
+    version, kind, pc, lr, addr, actor, level, ov_pc, ov_lr, where = parse("".join(a.code))
     names = RomSymbols(a.rom) if a.rom else MapSymbols(a.map) if a.map else None
     mark, refused = "", False
     if names is not None and names.proto is None:
@@ -168,7 +179,11 @@ def main():
     at("LR", lr, ov_lr)
     print(f"address {'-' if addr == NO_ADDR else f'{addr:08X}'}")
     print(f"actor   {'-' if actor == NO_ACTOR else f'{actor:04X}'}")
-    print(f"level   {level}")
+    if where is None or where & SCENE_MASK == SCENES.index("LEVEL"):
+        print(f"level   {level}")
+    if where is not None:
+        print(f"scene   {SCENES[where & SCENE_MASK]}")
+        print(f"session P{(where >> AID_SHIFT) + 1} {'HOST' if where & IN_HOST else 'GUEST'}" if where & IN_SESSION else "session none")
     if refused:
         sys.exit(2)
 

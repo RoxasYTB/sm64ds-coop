@@ -14,10 +14,10 @@ extern "C" {
 #define COOP_GGID_LO     0x64C2 /* +1 per packet layout change: older builds do not pair (C2: whole blob in the bulk room) */
 /* The beacon's second game id word: the link's protocol version (issue: a
    v1.3.2 paired with a v1.3.3 and drifted). A guest joins a host of its own
-   version only (coop_four.cpp Coop_HostVerOk; another's: the link's error
-   sound, coop_native.cpp Coop_VerSignal); builds before 1.3.4 sent 0 and
+   version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
+   sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
    join a 0 only. */
-#define COOP_PROTO       0x0135
+#define COOP_PROTO       0x0136
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
@@ -35,10 +35,51 @@ extern "C" {
 #define COOP_PKT4_WXP    0xC5  /* the host's: every console's, relayed */
 #define COOP_WX4_DATA    152   /* a world transfer chunk's bytes there (COOP_C4 - 4 - its 24-byte head) */
 
+/* ARM encodings the hooks write and check (ARM ARM A4/A5: cond 31-28, then the opcode) */
+#define COOP_ARM_LDR_PC_NEXT  0xe51ff004u /* ldr pc, [pc, #-4]: on to the word after it */
+#define COOP_ARM_NOP          0xe1a00000u /* mov r0, r0 */
+#define COOP_ARM_MOV_LR_PC    0xe1a0e00fu /* mov lr, pc (before a bx or an ldr pc: a call) */
+#define COOP_ARM_PUSH_R4_R11_LR 0xe92d4ff0u /* stmdb sp!, {r4-r11, lr} */
+#define COOP_ARM_OP_MASK      0xff000000u /* the condition and the opcode */
+#define COOP_ARM_COND_SHIFT   28
+#define COOP_ARM_COND_AL 14 /* always */
+#define COOP_ARM_COND_LE 13
+#define COOP_ARM_B            0xea000000u /* b, always */
+#define COOP_ARM_BL           0xeb000000u /* bl, always */
+#define COOP_ARM_B_ANY_COND   0x0a000000u /* b's opcode, its condition apart */
+#define COOP_ARM_BL_ANY_COND  0x0b000000u /* bl's opcode, its condition apart */
+#define COOP_ARM_LINK_OP_MASK 0x0f000000u /* (bl<cond>: the opcode bits without the condition) */
+#define COOP_ARM_BLX_IMM      0xfa000000u /* blx <imm> */
+#define COOP_ARM_BLX_IMM_MASK 0xfe000000u
+#define COOP_ARM_BX_REG       0x012fff10u /* bx rm, its condition and rm apart */
+#define COOP_ARM_BLX_REG      0x012fff30u /* blx rm */
+#define COOP_ARM_BX_REG_MASK  0x0ffffff0u
+#define COOP_ARM_BRANCH_OFFSET 0xffffffu   /* a branch's offset field (words) */
+#define COOP_ARM_BRANCH_REACH 0x2000000    /* a branch's reach (bytes, either way) */
+/* a log argument: an address's low 24 bits (its bank is known) */
+#define COOP_LOG_LOW24        0xffffff
+#define COOP_LOG_LOW12 0xfff    /* (a log's value split in 12-bit halves: low, then >> 12) */
+/* main RAM with the debugger's extra 4 MB (a pointer test), and VRAM's bank */
+#define COOP_RAM_END          0x02800000u
+/* the link's DTCM (HW_DTCM, the SDK's SDK_AUTOLOAD_DTCM_START), as a constant: our
+   blocks in it (sync_state.inc's map), for C and the ITCM asm alike */
+#define COOP_DTCM             0x023c0000
+#define COOP_DTCM_HOT         (COOP_DTCM + 0x100)
+#define COOP_DTCM_COLLISION   (COOP_DTCM + 0x400)
+#define COOP_VRAM_BANK        6
+#define COOP_DISPCNT_OBJ_EXT_PLTT 0x80000000u /* DISPCNT bit 31: OBJ extended palettes */
+
+/* A coin's collider is on with a player nearer than this (coop_coin_mag's
+   callers: vec3_dist >> 3), i.e. COOP_COIN_NEAR in fx32 (800 units) */
+#define COOP_COIN_MAG_NEAR 0x64000
+#define COOP_COIN_NEAR     (COOP_COIN_MAG_NEAR << 3)
+/* round(sqrt(sq)) < COOP_COIN_NEAR (cstd::sqrt rounds) is sq < N^2 - N + 1 */
+#define COOP_COIN_NEAR_SQ  ((u64)COOP_COIN_NEAR * COOP_COIN_NEAR - COOP_COIN_NEAR + 1)
+
 /* Lobby messages appended to the message banks (tools/add_coop_messages.py). */
 /* Random seeds the consoles share: the stage's (link_get_frame_counter, the world
    transfer's hash) and the actors' random state at a common frame */
-#define COOP_NO_LEVEL   0xff /* Coop_MyLevel() and the blobs' levels: not in a level */
+#define COOP_NO_LEVEL   0xff /* coop_my_level() and the blobs' levels: not in a level */
 #define COOP_SEED       0x5eed
 #define COOP_ACTOR_SEED 0x5eed1234
 #define COOP_MSG_HOST  711
@@ -54,7 +95,7 @@ extern "C" {
 /* connectedMask: one bit per aid (0 the host, 1-3 children; 6 bits), bit 6 the host asking */
 #define COOP_AID_MASK      0x3f
 #define COOP_CHILD_AIDS    0x0e
-#define COOP_WMEV_CONNECTED 0x80 /* Coop_WmEvent: a child's connect, its state code ORed in */
+#define COOP_WMEV_CONNECTED 0x80 /* coop_wm_event: a child's connect, its state code ORed in */
 
 /* The processed controller of a player (dScStage_c::check_input's
    PadInputState fields daPly_c reads), so a remote player runs the real
@@ -123,7 +164,7 @@ typedef struct CoopEnemy {
    COOP_SPAWN_ID_TOP - a 14-bit hash) */
 #define COOP_SPAWN_ID_TOP       (-0x400)
 #define COOP_SPAWN_ID_HASH_MASK 0x3fff
-/* A death event (Coop_ApplyDeath): the death-table id, and whether it came with a death
+/* A death event (coop_apply_death): the death-table id, and whether it came with a death
    page (already in our table: not set again) */
 #define COOP_DEATH_ID_MASK   0xfff
 #define COOP_DEATH_FROM_PAGE 0x4000
@@ -170,10 +211,10 @@ typedef struct CoopEnemyBlock {
 #define COOP_OBJ_MEGA   6
 #define COOP_OBJ_UNDER  7
 struct dActor_c;
-void Coop_ObjEv(struct dActor_c *owner, struct dActor_c *other, int kind);
+void coop_object_event(struct dActor_c *owner, struct dActor_c *other, int kind);
 struct SharedFileRef;
-void Coop_NoteFile(struct SharedFileRef *f);
-int Coop_NewId(int id, struct dActor_c *a);
+void coop_note_file(struct SharedFileRef *f);
+int coop_new_id(int id, struct dActor_c *a);
 /* COOP_DEBUG: the one switch between a test build (1) and the release (0).
    1: the debug journal (COOP_LOG), the FPS / PING counter on the touch
    screen (coop_stats.cpp) and the debug warp (COOP_DEBUG_LEVEL); 0: none
@@ -181,166 +222,11 @@ int Coop_NewId(int id, struct dActor_c *a);
 #ifndef COOP_DEBUG
 #define COOP_DEBUG 0
 #endif
-/* COOP_FIX_SPINY 1: the Spinies a Lakitu threw (TOGEZO 0x104) go with the
-   world to a player who comes later, made there as the rolling rocks are
-   (coop_native.cpp Coop_WxMakeKind); 0: as v1.3.2 (none there). */
-#ifndef COOP_FIX_SPINY
-#define COOP_FIX_SPINY 1
-#endif
-/* COOP_FIX_SNDOBJ 1: the music cue objects (SOUND_OBJ 0x167) are out of the
-   state fingerprint (coop_spawn.cpp Coop_SpOwnView); 0: in it, as v1.3.2. */
-#ifndef COOP_FIX_SNDOBJ
-#define COOP_FIX_SNDOBJ 1
-#endif
-/* COOP_FIX_TPSYNC 1: every player's teleport request (warp_player,
-   is_player_warping, clear_player_warp) is kept per slot in a session, so the
-   other player's copy teleports on its own at the owner's frame
-   (coop_two.cpp); 0: our player's only, as v1.3.2 (the copy follows its
-   truths late, a COOP 20 at every pad). */
-#ifndef COOP_FIX_TPSYNC
-#define COOP_FIX_TPSYNC 1
-#endif
-/* COOP_FIX_DOORMSG 1: a door or star gate that is showing our player its
-   message ("N stars", "only Mario", "no key") still lets the others' players
-   through as on their consoles, where it is waiting (coop_native.cpp
-   Coop_DoorStep, coop_door.cpp Coop_GateStep); 0: as v1.3.2 (it served our
-   player alone till the message's music faded: the others' unlock or
-   opening ran on their consoles only, a COOP 20 and an unlock star on one). */
-#ifndef COOP_FIX_DOORMSG
-#define COOP_FIX_DOORMSG 1
-#endif
-/* COOP_FIX_WXDEAD 1: the join transfer packs only objects still in the
-   actor list (coop_native.cpp Coop_WxFillData, Coop_WxFillLate): a rolling
-   rock that fell between two chunks keeps its heap block's 'UD' and its
-   number, and its destroyed image (its collider's vtable reset to dCc_c's)
-   went onto the live rock of its rank on the other consoles, whose next
-   collision pass called a pure virtual (L13 4P, a crash); 0: as v1.3.2. */
-#ifndef COOP_FIX_WXDEAD
-#define COOP_FIX_WXDEAD 1
-#endif
-/* COOP_FIX_SANBOKILL 1: a Pokey's body part the co-op removes (the join
-   transfer's gone rows, the gone-table share: coop_native.cpp Coop_SyncKill)
-   leaves its chain first, as retail's knock-offs do (unlink_segment): its
-   head's next pointer went on to its freed block, and the head's end
-   (on_pending_destroy, the level left) poofed whatever lay there (Shifting
-   Sand Land 4P, warp sweep L4 #11: a crash on the consoles that had parts
-   to remove); 0: as v1.3.2. */
-#ifndef COOP_FIX_SANBOKILL
-#define COOP_FIX_SANBOKILL 1
-#endif
-/* COOP_FIX_EATNOCTL 1: a Yoshi's tongue does not swallow a player that is
-   in a cutscene or out of its own control (a key or star dance, a message,
-   a door, a warp, a cannon, a death: coop_native.cpp Coop_EatRefused).
-   Swallowed in the key's dance, the dance's camera and freeze never ended
-   and both players stayed stuck (issue #19); 0: as v1.3.2. */
-#ifndef COOP_FIX_EATNOCTL
-#define COOP_FIX_EATNOCTL 1
-#endif
-/* COOP_FIX_TALKER 1: a message an actor opens on a player who is not in a talk
-   with it, while another player is frozen in a talk with it waiting for that
-   box (st_talk step 0 or 3), goes to that player (coop_talk.cpp
-   Coop_ShowMessage). The key Boo of the Luigi boss level (daTrs_c) starts its
-   intro talk with the player nearest when it begins and opens its box on the
-   player nearest when it speaks: another player come nearer got the box, the
-   talker stayed frozen for good and the fight never began (issue #23); 0: as
-   v1.3.2. */
-#ifndef COOP_FIX_TALKER
-#define COOP_FIX_TALKER 1
-#endif
-/* COOP_FIX_YOSHIMSG 1: the key Boo's two Yoshi messages (222, 226) are empty
-   in every bank (Yoshi cannot reach it alone): Mario's (219, 223) are shown
-   (coop_talk.cpp Coop_ShowMessage, issue #23); 0: as v1.3.2 (a blank box). */
-#ifndef COOP_FIX_YOSHIMSG
-#define COOP_FIX_YOSHIMSG 1
-#endif
-/* COOP_FIX_MIRLUIGI 1: the mirror's Luigi (LUIGI 0xc3, daLuigi_c) is out of
-   the state fingerprint (coop_spawn.cpp Coop_SpLvView): it mirrors each
-   console's own player, a COOP 20 and a repair every 150 frames in the Luigi
-   boss level (issue #23); 0: in it, as v1.3.2. */
-#ifndef COOP_FIX_MIRLUIGI
-#define COOP_FIX_MIRLUIGI 1
-#endif
-/* COOP_FIX_WATERH 1: each player has its own water height (g_water_height,
-   the surface its last probe found), put in place for its own update only
-   (coop_native.cpp Coop_WhIn / Coop_WhOut). It was one value for all: in
-   Jolly Roger Bay the cave's water (its surface at -2947) found by one player
-   took every other player swimming in the bay out of the water (st_swim ->
-   st_fall), to walk on the sea floor for good, and at the first frame on one
-   console only (the players' update order: a COOP 20) (issue #22); 0: as
-   v1.3.2. */
-#ifndef COOP_FIX_WATERH
-#define COOP_FIX_WATERH 1
-#endif
-/* COOP_FIX_PLANSTAR 1: in a course where no session runs yet, the host's plan
-   (coop_native.cpp Coop_NsPlanMake) groups the consoles free to meet on the
-   star most of them play, not the lowest aid's: one console on another star
-   (its star select, or a lab warp after a death) kept the three others of the
-   same star from ever meeting there (each waited on the plan, log 169 why 2);
-   0: as v1.3.2. */
-#ifndef COOP_FIX_PLANSTAR
-#define COOP_FIX_PLANSTAR 1
-#endif
-/* COOP_FIX_INVTIMER 1: a player's truth carries its invincibility after a
-   hit (m_invincible_timer, 36 frames at most, 6 bits in CoopLsOwn.mouth, the
-   mouth's timer in the 9 below), and the corrections take it onto its copy
-   (coop_native.cpp Coop_NsFix): a newcomer's copy came with 0, so a Skeeter
-   (MENBO 0xe6) that hit the player again inside the 36 frames hurt and
-   pushed it on the newcomer alone, Wet-Dry World 4P, a COOP 20;
-   0: as v1.3.2 (the copy's own). */
-#ifndef COOP_FIX_INVTIMER
-#define COOP_FIX_INVTIMER 1
-#endif
-/* COOP_FIX_HOSTLOAD 1: 4 players, the host out of our session (it left it,
-   or never was in it): its silence is a load (its castle after Exit Course,
-   a level), and the guests' session holds through it, COOP_HOST_LOAD_VB
-   link ticks (about vblanks), instead of 30. At 30 the guests ended their
-   session (log 247), each played on alone, and the session they formed
-   again went out of step in 3 runs of 5 (Exit Course by the host, the host
-   back in the level); 0: as v1.3.3. (A host in our session that goes
-   silent is off or out of range: 30, as before.) */
-#ifndef COOP_FIX_HOSTLOAD
-#define COOP_FIX_HOSTLOAD 1
-#endif
-#define COOP_HOST_LOAD_VB 200 /* (under Coop_PeerLinked's 240: past it the host counts as gone) */
-/* COOP_FIX_FLOWER 1: the mirror room's Power Flowers (castle, upper floor)
-   are Luigi's only, as in the retail game, where they are made for Luigi
-   alone: another character's touch is dropped (coop_native.cpp
-   Coop_FlowerGate). Mario's balloon there froze both consoles (issue #24);
-   0: as v1.3.3. */
-#ifndef COOP_FIX_FLOWER
-#define COOP_FIX_FLOWER 1
-#endif
-/* COOP_FIX_WXSPLIT 1: a world transfer's tables that fit in no heap whole
-   come in two blocks, the chunk buffers and the index tables, each in the
-   first heap with room (the ARM7 arena's, the actors', the root)
-   (coop_native.cpp Coop_WxIndex): 4-player Rainbow Ride, the root full, the
-   arena's biggest block 30224 bytes for the host's 30228 (log 178), and the
-   others met without it; 0: as v1.3.2 (one block or none). */
-#ifndef COOP_FIX_WXSPLIT
-#define COOP_FIX_WXSPLIT 1
-#endif
-/* COOP_FIX_FLPUZZLE 1: the world transfer copies a Lethal Lava Land puzzle
-   piece's script step, timer, state and kind as plain values (coop_native.cpp
-   Coop_WxKind): the timer, state and kind share a word, and the piece of kind
-   6 (death id 40) has 0x0601tttt there, a VRAM-looking word kept as it was on
-   the newcomer (the piece slid 5 frames off the others') or written 0 (its
-   kind then 0); 0: as v1.3.2. */
-#ifndef COOP_FIX_FLPUZZLE
-#define COOP_FIX_FLPUZZLE 1
-#endif
-/* COOP_FIX_TRSPOSE 1: a Boo's (daTrs_c, TERESA and BOSS_TERESA) model pose
-   is made before its update, from its animation frame, whenever its render
-   would make it (coop_native.cpp Coop_TrsPose): update_clsn_offset reads the
-   root bone's matrix that only dExtAnmModel_c::render writes, so its body's
-   collision offset (m_clsn_off, the hit box at full opacity, m_cap_pos) came
-   from the last frame THIS console drew it, each console's camera its own:
-   the courtyard's Boos 1 or 2 units apart in height, 2-3 4P runs in 5 a
-   COOP 20 (lab act-watch, offsets 0x534-0x53c and 0x568); 0: as v1.3.2. */
-#ifndef COOP_FIX_TRSPOSE
-#define COOP_FIX_TRSPOSE 1
-#endif
+/* 4 players, the host out of our session: its silence a load, the guests' session
+   holds through it this many link ticks, not 30 (docs/coop/FIXES.md, HOSTLOAD) */
+#define COOP_HOST_LOAD_VB 200 /* (under coop_peer_linked's 240: past it the host counts as gone) */
 /* COOP_PROBE 1 (debug): the word probes at fixed session frames (log 217/218,
-   coop_spawn.cpp Coop_SpTrace), each a frame over budget: off for measurements. */
+   coop_spawn.cpp coop_spawn_trace), each a frame over budget: off for measurements. */
 #ifndef COOP_PROBE
 #define COOP_PROBE 0
 #endif
@@ -357,9 +243,9 @@ int Coop_NewId(int id, struct dActor_c *a);
 #define COOP_STATS_DRAW 0
 #endif
 #if COOP_LOG
-void Coop_Log(int t, int a, int b, int c);
+void coop_log(int t, int a, int b, int c);
 #else
-#define Coop_Log(t, a, b, c) ((void)0)
+#define coop_log(t, a, b, c) ((void)0)
 #endif
 /* COOP_PERF 1 (measurement build, for a real DS): the bottom screen shows,
    every 32 frames, the mean and worst game frame and the lockstep wait, in %
@@ -367,29 +253,13 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_PERF
 #define COOP_PERF 0
 #endif
-/* COOP_OPT_*: the actor loop's exact shortcuts (mods/extra/coop_bones.cpp,
-   docs/perf-actors.md), one switch each, 0 = the retail path. */
-/* the BCA sampler with its 9 track interpolations in line (same arithmetic) */
-#ifndef COOP_OPT_BCA_FUSE
-#define COOP_OPT_BCA_FUSE 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* ModelParts' bone-tree walks: the sampler and the rotation matrix in
-   line, the sibling call a loop, the root's product by identity a copy */
-#ifndef COOP_OPT_BONE_TREE
-#define COOP_OPT_BONE_TREE 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* matrix4_x3_from_rotation_translation's other callers: the same products, the
-   ones by sine 0 / cosine 1.0 left out (exact) */
-#ifndef COOP_OPT_ROT_TR
-#define COOP_OPT_ROT_TR 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
 /* The other players as puppets where only this console's drawing reads them
-   (mods/extra/coop_two.cpp, Coop_LimbMask). Their logic, collision, state
+   (mods/extra/coop_two.cpp, coop_limb_mask). Their logic, collision, state
    and every bone the world reads still run each frame on every console (the
    owner's truth comes COOP_LS delay frames too late to stand in for them in
    lockstep); a remote player drawn beyond COOP_PUP_LOD units of the camera
    samples its legs (and its left arm without wings) every other frame, the
-   bones only daPly_c::render reads. Debug builds: gCoopPerfAB 0x100000 = off. */
+   bones only daPly_c::render reads. Debug builds: g_coop_perf_ab 0x100000 = off. */
 #ifndef COOP_OPT_PUPPET
 #define COOP_OPT_PUPPET 1
 #endif
@@ -400,41 +270,15 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_PROF
 #define COOP_PROF 0
 #endif
-/* Collision and map CPU switches (docs/perf-collision.md). Each one gives
-   the same collision results, bit for bit, on every console; 0 = the code
-   as it was before it. */
-/* dBgW_Kc::detect_clsn(dBgCh_Gnd&): a floor prism whose plane height under
-   the probe is sure to fail the height tests (not above the best floor or
-   the octree's bottom, not below the probe) is left before its FX_Div:
-   the bound is |FX_Div - exact| < 1, with a margin of 3 (Coop_KcGndDiv). */
-#ifndef COOP_OPT_KCGND_DIV
-#define COOP_OPT_KCGND_DIV 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* the same function's is_near_zero_divisor(ny) call, made where ny > 0 is
-   already known: |ny| <= 8 is ny <= 8, a compare in place of the call. */
-#ifndef COOP_OPT_KCGND_NZ
-#define COOP_OPT_KCGND_NZ 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* dCc_c pairs (Coop_CcProcess): overlap = r1 + r2 - vec3_horz_len <= 0 is
-   known from the square, 4 * (x^2 + z^2) >= (2R - 1)^2, the exact form of
-   cstd::sqrt's rounding: no hardware root for a pair that cannot touch. */
-#ifndef COOP_OPT_CC_HORZSQ
-#define COOP_OPT_CC_HORZSQ 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* the level mesh's ground probe memo (Coop_GmProbe): 128 entries instead
-   of 64 (4 players and their objects overflowed it); same key, same answer. */
-#ifndef COOP_OPT_GM_BIG
-#define COOP_OPT_GM_BIG 0 /* (18/12 lab A/B, HMC 2P/4P: no gain) */
-#endif
-/* The actor loop's rest by distance and its per-actor scans (Coop_NsCull,
+/* The actor loop's rest by distance and its per-actor scans (coop_sync_cull,
    mods/extra/coop_native.cpp). Each one decides from the lockstep state only
    (the players' positions and record yaws, the plan's members), the same on
-   every console; a debug build's lab A/B (gCoopPerfAB bit, cmd 5) turns it
+   every console; a debug build's lab A/B (g_coop_perf_ab bit, cmd 5) turns it
    off at run time. */
 /* the logic's and the drawing's reach, in 16ths of retail's m_clip_distance /
-   m_far_distance, from the session's player count (sNs.nm + 1): 2 players
+   m_far_distance, from the session's player count (s_sync.nm + 1): 2 players
    COOP_REACH2, 3-4 COOP_REACH4 (players themselves keep retail's). Taken
-   once a frame into the DTCM (Coop_ViewFrame). Off (bit 0x1000): v1.3's,
+   once a frame into the DTCM (coop_view_frame). Off (bit 0x1000): v1.3's,
    2 players retail's, 3-4 10/16. */
 #ifndef COOP_OPT_REACH
 #define COOP_OPT_REACH 1
@@ -445,14 +289,14 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_REACH4
 #define COOP_REACH4 8
 #endif
-/* the nearest player's distance for players and bosses (Coop_NearD): the
+/* the nearest player's distance for players and bosses (coop_near_d): the
    least square, then one root (cstd::sqrt rounds, a monotonic map: the same
    answer as the least of the roots). Bit 0x2000. */
 #ifndef COOP_OPT_NEARD_SQ
 #define COOP_OPT_NEARD_SQ 1
 #endif
-/* an off-screen coin's collider test (Coop_CoinMag): the players' positions
-   of the frame's start, copied once into the DTCM (Coop_ViewFrame), in place
+/* an off-screen coin's collider test (coop_coin_mag): the players' positions
+   of the frame's start, copied once into the DTCM (coop_view_frame), in place
    of a main RAM read of g_players and of each player per coin. Bit 0x4000. */
 #ifndef COOP_OPT_COIN_SNAP
 #define COOP_OPT_COIN_SNAP 1
@@ -467,36 +311,36 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_OPT_RNG_LATE
 #define COOP_OPT_RNG_LATE 1
 #endif
-/* the collider pass's gather (coop_native.cpp Coop_CcGather): the players'
+/* the collider pass's gather (coop_native.cpp coop_collision_gather): the players'
    colliders put just below index 12 and the rest from 12 on, the walk
    starting at the first one, instead of every other collider moved up
    behind the players each frame. Same order, same pairs. Debug builds:
-   gCoopPerfAB 0x200000 = off. */
+   g_coop_perf_ab 0x200000 = off. */
 #ifndef COOP_OPT_CC_NOSHIFT
 #define COOP_OPT_CC_NOSHIFT 1
 #endif
-/* the hooks with no retail body kept (coop_native.cpp Coop_Hook: the
+/* the hooks with no retail body kept (coop_native.cpp coop_hook: the
    nearest player, the collider pass, the shadows...): one ARM `b` over
    the first word, not ldr pc, [pc, #-4] and its literal (no data read on
-   each of their calls). Debug builds: gCoopPerfAB 0x400000 = off. */
+   each of their calls). Debug builds: g_coop_perf_ab 0x400000 = off. */
 #ifndef COOP_OPT_HOOK_B
 #define COOP_OPT_HOOK_B 1
 #endif
 /* COOP_NATIVE's wrappers that stand down in it, called no more: the
    particles (wbt_api.cpp Coop_Ptcl*, d_a_ply_methods.cpp, d_actor.cpp), the
-   level objects' hits (wbt_context.cpp Coop_ObjEv, d_bg_actor.cpp), the
-   collider pass's puppet filter (Coop_CcSkip), fBase_c's empty after_render
+   level objects' hits (wbt_context.cpp coop_object_event, d_bg_actor.cpp), the
+   collider pass's puppet filter (coop_collision_skip), fBase_c's empty after_render
    (d_actor.cpp, kept in COOP_PERF builds: its timer) and the 4-player
-   receive counters' log (coop_four.cpp Coop_Rx4Diag, COOP_LOG builds). */
+   receive counters' log (coop_four.cpp coop_recv_4_diag, COOP_LOG builds). */
 #ifndef COOP_OPT_NATIVE_DIRECT
 #define COOP_OPT_NATIVE_DIRECT 1
 #endif
 /* COOP_OPT_WX_MANH 1: the world transfer's manifest (the newcomer's stream:
-   each of its objects' fingerprints, coop_native.cpp Coop_WxFillMan) carries
+   each of its objects' fingerprints, coop_native.cpp coop_transfer_fill_man) carries
    one 32-bit hash of an object's block fingerprints instead of the 16-bit
    fingerprint of each 64-byte block (13 bytes an object, was 9 + 2 per
    block: 2.3 KB in place of 6.3 KB at Bob-omb Battlefield, 4 players). The
-   source sent an object whole when any block differed (Coop_WxTakeMan): the
+   source sent an object whole when any block differed (coop_transfer_take_man): the
    same choice from one compare. The manifest goes twice a newcomer (the
    arrival's second pass) at a packet a frame from a 3rd or 4th console: the
    4-player joins, one at a time, wait less. 0: one fingerprint a block, as
@@ -514,8 +358,8 @@ void Coop_Log(int t, int a, int b, int c);
 #ifndef COOP_OPT_LS4_D2
 #define COOP_OPT_LS4_D2 0
 #endif
-CoopEnemyBlock *Coop_TxEnemies(void);
-const CoopEnemyBlock *Coop_RxEnemies(void);
+CoopEnemyBlock *coop_send_enemies(void);
+const CoopEnemyBlock *coop_recv_enemies(void);
 
 /* The latest state received for an enemy the other console runs: ours is
    put back on it before every update (dActor_c::before_behavior). */
@@ -578,14 +422,14 @@ typedef struct CoopSync {
     char dbuf[40];    /* debug-print line (main RAM: the emulator reads it there) */
     u16 logN;         /* entries written (log[logN & 15] is next) */
     u16 logFrame;
-    struct CoopLobby *lobby; /* the lobby figures' files (root heap; Coop_LobbyDrop frees them) */
+    struct CoopLobby *lobby; /* the lobby figures' files (root heap; coop_lobby_drop frees them) */
     u16 storyPal[48]; /* Mario, Luigi, Wario's story icon rows */
     u8 storyPalOk;
     u16 profLast, profGt, profMax; /* DEBUG profile: tick at the last game frame, its g_global_timer, worst frame */
     u8 profSlow;
-    u32 prof[5];      /* frame ticks, Coop_Tick ticks, Coop_SkipActor ticks, Coop_CcSkip calls, frames */
+    u32 prof[5];      /* frame ticks, coop_tick ticks, coop_skip_actor ticks, coop_collision_skip calls, frames */
 } CoopSync;
-CoopSync *Coop_GetSync(void);
+CoopSync *coop_get_sync(void);
 
 #ifndef COOP_SWEEP
 #define COOP_SWEEP 0
@@ -593,7 +437,7 @@ CoopSync *Coop_GetSync(void);
 /* COOP_DEBUG_LEVEL n >= 0 (debug build): each console goes to level n once
    its player has control in the castle (coop_cannon.cpp): 0 the Test Map,
    7 Whomp's Fortress (its cannon opened). -1: off (release). */
-/* COOP_START_LEVEL: where the co-op adventure starts (Coop_StartFile):
+/* COOP_START_LEVEL: where the co-op adventure starts (coop_start_file):
    1 the castle grounds (release), 2 inside the castle, at the course exits'
    entrance 0 (the debug build: no walk in for each test). */
 #ifndef COOP_START_LEVEL
@@ -622,12 +466,12 @@ CoopSync *Coop_GetSync(void);
 /* 100-byte per-player state packet (4x in one 466-byte MP broadcast). */
 /* A particle effect the player's own code started: what, where (from the
    player, >> 12) and which way. pid: bits 0-13 id, 14 via new_simple, 15 has dir. */
-typedef struct CoopPtcl {
+typedef struct CoopParticle {
     u16 pid;
     s16 o[3];
     s16 d[3];
     u16 kind;         /* which Particle::EffectSystem starter: 0 New/new_simple, 1.. the water ones */
-} CoopPtcl;
+} CoopParticle;
 
 /* Native sync (lockstep, like VS mode): every console runs every player with
    the real code from the same inputs. A packet carries the sender's input for
@@ -642,58 +486,78 @@ typedef struct CoopPtcl {
                              for inputs every few frames (~22 fps), at 3 it keeps its 30 */
 #define COOP_LS_MEET  3   /* the session's first common frame: the other player spawns, both reseed */
 #define COOP_LS_N     6
-typedef char CoopLsDelayOk[COOP_LS_DELAY2 >= 1 && COOP_LS_DELAY2 <= COOP_LS_DELAY && COOP_LS_DELAY <= COOP_LS_MEET ? 1 : -1]; /* MEET's record is taken at frame MEET - DELAY >= 0 */
-typedef struct CoopLsIn {
+typedef char CoopLinkStepDelayOk[COOP_LS_DELAY2 >= 1 && COOP_LS_DELAY2 <= COOP_LS_DELAY && COOP_LS_DELAY <= COOP_LS_MEET ? 1 : -1]; /* MEET's record is taken at frame MEET - DELAY >= 0 */
+typedef struct CoopLinkStepIn {
     u16 keys;
     u16 yaw;          /* the camera's input yaw (g_local_input_record.input_yaw) */
     u8  tx, ty, touch, pad;
-} CoopLsIn;          /* 8 bytes */
-typedef struct CoopLsOwn {   /* the sender's own player after frame f: the truth */
+} CoopLinkStepIn;          /* 8 bytes */
+/* its bits */
+#define COOP_IN_KEYS        0x2fff /* keys: the buttons (PAD_ALL_MASK) */
+#define COOP_IN_REPAIR      0x8000 /* keys: a repair asked, of the aid in bits 12 and 14 */
+#define COOP_IN_REPAIR_LO   12     /* (the aid's bit 0 at 12, its bit 1 at 13 + 1) */
+#define COOP_IN_REPAIR_HI   13
+#define COOP_IN_BOSS_WAIT   0x4000 /* keys: a boss arena's intro waits (coop_boss_session) */
+#define COOP_IN_HAS_PLAYER  0x20   /* touch: a player in the level, its character in bits 3-4 */
+#define COOP_IN_CHAR_SHIFT  3
+#define COOP_IN_CHAR_MASK   3
+#define COOP_IN_LAKITU_DONE 0x40   /* touch: Lakitu's talk done on this console */
+#define COOP_IN_PAUSED      0x80   /* touch: this console's pause menu open */
+#define COOP_IN_PAUSED_SHIFT 7
+#define COOP_IN_MSG_SEQ     0x3f   /* pad: the message boxes closed (count), the last choice above */
+#define COOP_IN_ANS_SHIFT   6
+/* CoopSyncV.tm (coop_sync_take_v): the state's timer (15 bits), or in a talk the talk's id
+   (6 low bits) and the head's pitch; the body's animation plays once */
+#define COOP_TM_ONCE       0x8000u
+#define COOP_TM_TALK       0x4000u
+#define COOP_TM_TALK_ID    0x3f
+#define COOP_TM_TALK_SHIFT 8
+typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the truth */
     s16 f;            /* -1 = none yet */
     s16 ry;
     s32 x, y, z;
     u16 anim, afr;    /* animation (m_char_file_base >> 2) and its frame (curr_frame >> 8) */
     u32 st;           /* m_state */
     u16 mouth;        /* m_mouth_hold_timer: Yoshi swallows on its own when it runs out
-                         (COOP_FIX_INVTIMER: bits 0-8, m_invincible_timer in 9-14); bit 15 m_is_airborne */
+                         (bits 0-8, m_invincible_timer in 9-14); bit 15 m_is_airborne */
     s8  area;         /* m_area_id (a change of area empties the mouth timer) */
     u8  pad;
-} CoopLsOwn;         /* 28 bytes */
-typedef struct CoopLs {
+} CoopLinkStepOwn;         /* 28 bytes */
+typedef struct CoopLinkStep {
     u8  magic;        /* 'L' */
     u8  epoch;        /* the session key: the level it runs (g_current_sublevel) */
     s16 last;         /* frame of in[COOP_LS_N - 1] */
-    CoopLsIn in[COOP_LS_N];
+    CoopLinkStepIn in[COOP_LS_N];
     u32 hash;         /* fingerprint of the state at hashFrame */
     s16 hashFrame;
     s16 sry;          /* the sender's player at the session start: angle... */
     s32 sx, sy, sz;   /* ...and position (initial state, exchanged once) */
     u8  sch;          /* ...and character (create_param & 3), star + 1 << 2. From own.f
                          COOP_NS_VF on, own.f's speeds (sx..sz), state timer (sry)
-                         and step (sch) instead (Coop_NsTakeV) */
+                         and step (sch) instead (coop_sync_take_v) */
     u8  sess;         /* 1: running the lockstep session `epoch`, 0: not (left, elsewhere), 3: on its way to `epoch` */
     u8  rng;          /* the actor random state after frame own.f (low 8 bits): desync alarm */
     u8  ack;          /* low byte of the newest peer input frame held: the sender resends from there */
-    CoopLsOwn own;
+    CoopLinkStepOwn own;
     u32 echoH;        /* a level change this console made: seq 3 | level 7 | entrance 8 | star+1 4 | mode 3 | return+1 7 */
-} CoopLs;            /* 108 bytes: rides in the enemy block's place (unused in native sync) */
-typedef char CoopLsFits[sizeof(CoopLs) <= sizeof(CoopEnemyBlock) ? 1 : -1];
+} CoopLinkStep;            /* 108 bytes: rides in the enemy block's place (unused in native sync) */
+typedef char CoopLinkStepFits[sizeof(CoopLinkStep) <= sizeof(CoopEnemyBlock) ? 1 : -1];
 /* The 4-player mode (mods/extra/coop_four.cpp): a record as the host relays
    it, with what rides along it frame by frame. sess there is the state
    (bits 0-1) | the session's number << 3 (the host's plan; 0 in the
    2-player mode, whose bytes stay the v1.1 ones). */
 #define COOP_LS4_NCMD 4
-typedef struct CoopLs4X {
+typedef struct CoopLinkStep4X {
     s16 cmdLast;              /* the world transfer's source: the frame of cmd[NCMD - 1] */
-    u8  cmd[COOP_LS4_NCMD];   /* ...its apply counts by frame (as CoopWx's) */
+    u8  cmd[COOP_LS4_NCMD];   /* ...its apply counts by frame (as CoopTransfer's) */
     u8  age8;                 /* frames in this level / 8 (255: more) */
     u8  wxf;                  /* bit 0: a world transfer runs here */
-} CoopLs4X;                   /* 8 bytes */
-typedef struct CoopLs4 {
-    CoopLs ls;                /* its console's record (ls.ack: ours, set on receipt) */
+} CoopLinkStep4X;                   /* 8 bytes */
+typedef struct CoopLinkStep4 {
+    CoopLinkStep ls;                /* its console's record (ls.ack: ours, set on receipt) */
     u8 ack[COOP_MAX_PLAYERS]; /* low byte of the newest input frame it holds of each aid */
-    CoopLs4X x;
-} CoopLs4;                    /* 120 bytes */
+    CoopLinkStep4X x;
+} CoopLinkStep4;                    /* 120 bytes */
 /* The host's plan (every parent packet): which consoles form a session. */
 typedef struct CoopPlan {
     u8  pl[COOP_MAX_PLAYERS]; /* by aid: its session's number << 3 | its role (0 none / both fresh,
@@ -703,11 +567,22 @@ typedef struct CoopPlan {
     s16 fr;
 } CoopPlan;                   /* 8 bytes */
 #define COOP_SESS(s) ((s) & 3)
+#define COOP_MINIGAME_RNG_SEED 0x0badcafe /* g_minigame_rng at a session's start, every console alike */
+#define COOP_PLAYER_RNG_SEED   0x1234abcd
+/* file_flags: a door unlocked (with a star, with a key), shifted by its
+   variant's entry; a key held (door.cpp's DOOR_SAVE_* and key bits) */
+#define COOP_DOOR_STAR_UNLOCKED 0x8000u
+#define COOP_DOOR_KEY_UNLOCKED  0x100u
+#define COOP_DOOR_KEY_HELD      2u
+#define COOP_HEAP_SPARE 0x10000 /* (a heap keeps 64 KB more than our block: the game's own) */
+#define COOP_HOST_BIT   0x01 /* connectedMask: the host (aid 0) */
+#define COOP_GUEST_BITS 0x0e /* connectedMask: the guests (aids 1-3) */
 #define COOP_GEN(s)  ((u8)(s) >> 3)
-int Coop_Native(void);        /* native sync on (replication code stands down) */
-int Coop_NativeRunning(void); /* the lockstep is running in this stage */
-void Coop_StartFile(void);    /* the co-op adventure starts: start_file(1, 0), intro skipped, players apart */
-void Coop_NativeBegin(void);  /* stage start: new session, same seeds everywhere */
+int coop_native(void);        /* native sync on (replication code stands down) */
+int coop_native_running(void); /* the lockstep is running in this stage */
+void coop_start_file(void);    /* the co-op adventure starts: start_file(1, 0), a new file's opening first, players apart */
+void coop_own_entrance(void);  /* our player's first frame in a level: on its aid's entrance record */
+void coop_native_begin(void);  /* stage start: new session, same seeds everywhere */
 
 typedef struct CoopPlayerState {
     u8  magic;        /* 0x00: COOP_PKT_CHILD */
@@ -728,8 +603,8 @@ typedef struct CoopPlayerState {
     CoopFx fx;        /* 0x1C */
     u8  ptSeq;        /* bumps per one-shot particle (one[]) */
     u8  ptPad;
-    CoopPtcl em[3];   /* the emitters its player keeps alive this frame */
-    CoopPtcl one[3];  /* the last one-shot particles (ring, ptSeq) */
+    CoopParticle em[3];   /* the emitters its player keeps alive this frame */
+    CoopParticle one[3];  /* the last one-shot particles (ring, ptSeq) */
 } CoopPlayerState;
 
 /* 116-byte parent broadcast packet: all 4 players' latest states. */
@@ -740,11 +615,11 @@ typedef struct CoopChildPacket {
     u8 bulk[COOP_BULK]; /* the world transfer (mods/extra/coop_native.cpp) */
 } CoopChildPacket;
 /* the link's sends and receives, through the world transfer's bulk room */
-void Coop_TxEcho(const void *src, void *dst, unsigned int n);
-void Coop_TxTail(const void *src, void *dst, unsigned int n);
-void Coop_OnPortRecvX(void *arg);
-int Coop_ReplOn(void); /* active, outside a lockstep session: one console acts for the other */
-void Coop_OnPortRecv(void *arg); /* the link's own (Coop_OnPortRecvX calls it first) */
+void coop_send_echo(const void *src, void *dst, unsigned int n);
+void coop_send_tail(const void *src, void *dst, unsigned int n);
+void coop_on_port_recv_x(void *arg);
+int coop_repl_on(void); /* active, outside a lockstep session: one console acts for the other */
+void coop_on_port_recv(void *arg); /* the link's own (coop_on_port_recv_x calls it first) */
 
 typedef struct CoopParentBroadcast {
     u8  magic;         /* 0x00: COOP_PKT_PARENT */
@@ -755,69 +630,70 @@ typedef struct CoopParentBroadcast {
 } CoopParentBroadcast;
 
 /* Lifecycle */
-void Coop_StartHost(void);
-void Coop_StartJoin(void);
-void Coop_Stop(void);
-void Coop_Tick(void);
-void Coop_TickOutside(void); /* Coop_Tick unless a lockstep session sends (Coop_NsStep) */
+void coop_start_host(void);
+void coop_start_join(void);
+void coop_stop(void);
+void coop_tick(void);
+void coop_tick_outside(void); /* coop_tick unless a lockstep session sends (coop_sync_step) */
 
 /* Queries */
-int Coop_IsActive(void);
-void Coop_FixLifeIcon(void);
-void Coop_FixLifeIconHeads(void); /* Coop_FixLifeIcon + the story minimap heads (dMeter_c::init_resources) */
-void Coop_LobbyMario(void);  /* the lobby figures as the saved characters (mods/wbt_context.cpp) */
-int Coop_LobbyChar(int);     /* figure slot 0 host, 1 guest: its saved character, -1 not known yet */
-void Coop_EntryFrame(void);  /* Coop_Tick, every frame: Coop_LobbyMario + the "YOU ARE" screen */
-void Coop_IntroInPlace(u32, u32, u16);
-void Coop_IntroAid(void);    /* leaving "YOU ARE": g_link_local_player_id back to 0 once the lobby scene is gone */ /* lobby START: "YOU ARE" in the live lobby (start_scene_fade's arguments: its fallback) */
-int Coop_PeerLinked(void);
-void Coop_EnterLobby(void); /* title menu -> VS lobby scene */
-void Coop_LobbyLink(void);  /* link mode 3 step while the co-op lobby runs */
-void Coop_LobbyLinkX(void); /* the same, then the arrival hold, the "Touch to start" gate and the guest's slot 0 name (mods/extra) */
-void Coop_LobbyStart(void); /* host: leave the lobby for the adventure */
-int Coop_MenuHook(int result);  /* main menu: VS -> co-op save select; a test ROM's role picks for it */
-int Coop_TakeAutoStart(void *menuFader); /* title menu: start the adventure after the lobby (once) */
-int Coop_LobbyGo(void);     /* this console should leave the lobby now */ /* connected and a peer packet arrived recently */
-int Coop_IsHost(void);
-int Coop_GetLocalAid(void);
-int Coop_GetConnectedMask(void);
-int Coop_GetWmState(void);
-int Coop_DbgDue(void);
+int coop_is_active(void);
+void coop_fix_life_icon(void);
+void coop_fix_life_icon_heads(void); /* coop_fix_life_icon + the story minimap heads (dMeter_c::init_resources) */
+void coop_lobby_mario(void);  /* the lobby figures as the saved characters (mods/wbt_context.cpp) */
+int coop_lobby_char(int);     /* figure slot 0 host, 1 guest: its saved character, -1 not known yet */
+void coop_entry_frame(void);  /* coop_tick, every frame: coop_lobby_mario + the "YOU ARE" screen */
+void coop_intro_in_place(u32, u32, u16);
+void coop_intro_aid(void);    /* leaving "YOU ARE": g_link_local_player_id back to 0 once the lobby scene is gone */ /* lobby START: "YOU ARE" in the live lobby (start_scene_fade's arguments: its fallback) */
+int coop_peer_linked(void);
+void coop_enter_lobby(void); /* title menu -> VS lobby scene */
+void coop_lobby_link(void);  /* link mode 3 step while the co-op lobby runs */
+void coop_lobby_link_x(void); /* the same, then the arrival hold, the "Touch to start" gate and the guest's slot 0 name (mods/extra) */
+void coop_lobby_start(void); /* host: leave the lobby for the adventure */
+int coop_menu_hook(int result);  /* main menu: VS -> co-op save select; a test ROM's role picks for it */
+int coop_take_auto_start(void *menuFader); /* title menu: start the adventure after the lobby (once) */
+int coop_lobby_go(void);     /* this console should leave the lobby now */ /* connected and a peer packet arrived recently */
+int coop_is_host(void);
+int coop_get_local_aid(void);
+int coop_get_connected_mask(void);
+int coop_get_wm_state(void);
+int coop_debug_due(void);
 
 /* Hybrid remote players: fill player slot's PadInputState (0x18 bytes)
    from its peer's last input; 0 when it is not in this stage/area. */
-CoopFx *Coop_LocalFx(void);
-const CoopFx *Coop_PeerFx(int slot);
-u8 *Coop_SeenDust(int slot);
-u8 *Coop_SeenEv(int slot);
-void Coop_SendEvent(int type, int target_slot, int arg);
+CoopFx *coop_local_fx(void);
+const CoopFx *coop_peer_fx(int slot);
+u8 *coop_seen_dust(int slot);
+u8 *coop_seen_event(int slot);
+void coop_send_event(int type, int target_slot, int arg);
 
 /* State access */
-CoopPlayerState *Coop_GetLocalState(void);
-const CoopPlayerState *Coop_GetPeerState(int aid);
+CoopPlayerState *coop_get_local_state(void);
+const CoopPlayerState *coop_get_peer_state(int aid);
 
 /* Menu state (Green Co-Op save selection screen) */
-void Coop_SetSaveSelectGreen(int enabled);
-int  Coop_IsSaveSelectGreen(void);
-void Coop_TintSubBgGreen(void);
+void coop_set_save_select_green(int enabled);
+int  coop_is_save_select_green(void);
+void coop_tint_sub_bg_green(void);
 
 /* Puppet / color mapping helpers */
-int  Coop_PuppetToAid(int slot);
-int  Coop_SlotOfAid(int aid);  /* its player's g_players slot: 0 ours, the others in aid order (Coop_PuppetToAid's inverse) */
-int  Coop_ColorAid(int player_no);
-void Coop_MapPlayerIcon(int slot, int x, int y, int big); /* minimap: the head of the character played */
+int  coop_puppet_to_aid(int slot);
+int  coop_slot_of_aid(int aid);  /* its player's g_players slot: 0 ours, the others in aid order (coop_puppet_to_aid's inverse) */
+int  coop_color_aid(int player_no);
+void coop_map_player_icon(int slot, int x, int y, int big); /* minimap: the head of the character played */
 /* The link quality icon (mods/extra/coop_net.cpp) */
-void Coop_NetRx(void);                     /* a packet of the other's came (wireless interrupt) */
-void Coop_NetFrame(void);                  /* each frame's link step (Coop_NsStep) */
-void Coop_NetHeld(int held, int count);    /* its hold; count: a session frame that judges the link */
-void Coop_NetHold(int waited, int paused); /* each vblank of a hold */
-void Coop_NetLoad(void);                   /* the HUD's sheets are in (Coop_FixLifeIconHeads) */
-void Coop_NetDraw(void);                   /* the icon, with the minimap's sprites */
-int Coop_NetLevel(void);                   /* the bars, 0-3 (the lobby's icon, link_get_signal_level) */
-void Coop_NetMb(void);                     /* the icon on "LOADING GAME DATA..." (Coop_GuestWaitLink) */
-int  Coop_IsPeerInStage(int slot, u8 levelId, s8 areaId);
-int  Coop_ReadPuppetState(int slot, u8 levelId, s8 areaId, s32 *posXYZ, s16 *rot_y, u16 *animId, u16 *anim_frame);
-int  Coop_PublishLocalState(u8 levelId, s8 areaId, const s32 *posXYZ, s16 rot_y, u16 animId, u16 anim_frame, u8 ch, u8 hatCh);
+void coop_net_recv(void);                     /* a packet of the other's came (wireless interrupt) */
+void coop_net_frame(void);                  /* each frame's link step (coop_sync_step) */
+void coop_net_held(int held, int count);    /* its hold; count: a session frame that judges the link */
+void coop_net_hold(int waited, int paused); /* each vblank of a hold */
+void coop_net_load(void);                   /* the HUD's sheets are in (coop_fix_life_icon_heads) */
+void coop_net_draw(void);                   /* the icon, with the minimap's sprites */
+int coop_opening_running(void);             /* a new file's opening plays (coop_native.cpp): retail's screens */
+int coop_net_level(void);                   /* the bars, 0-3 (the lobby's icon, link_get_signal_level) */
+void coop_net_loading_scene(void);                     /* the icon on "LOADING GAME DATA..." (coop_guest_wait_link) */
+int  coop_is_peer_in_stage(int slot, u8 levelId, s8 areaId);
+int  coop_read_puppet_state(int slot, u8 levelId, s8 areaId, s32 *posXYZ, s16 *rot_y, u16 *animId, u16 *anim_frame);
+int  coop_publish_local_state(u8 levelId, s8 areaId, const s32 *posXYZ, s16 rot_y, u16 animId, u16 anim_frame, u8 ch, u8 hatCh);
 
 #ifdef __cplusplus
 }

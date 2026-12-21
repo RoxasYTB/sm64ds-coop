@@ -426,10 +426,11 @@ int dMap_c::render() {
         (level_clear_active != 0 && g_level_clear_step < 3)) {
         daPly_c *player = g_players[idx];
         /* sm64ds-coop: co-op uses the VS minimap (every player, coloured per AID). */
-        int coop = Coop_IsActive();
+        int coop = coop_is_active();
         if (coop) {
-            Coop_MapPlayerIcon(idx, this->m_player_icon_x[idx], this->m_player_icon_y[idx], 1);
-            {
+            if (this->m_in_intro_cutscene == 0) /* (as retail's: none in the opening's first part) */
+                coop_map_player_icon(idx, this->m_player_icon_x[idx], this->m_player_icon_y[idx], 1);
+            if (g_save_block.file.event_flags & FILE_EVENT_INTRO_DONE) { /* (as retail's: the arrow once in control) */
                 u16 ang = this->m_angle + ((player->m_angle.y ^ 0xffff) + 32769);
                 s16 cs = FX_CosIdx((u16)(s16)ang >> 4);
                 this->m_arrow_matrix_a = (s16)FX_MUL(cs, this->m_arrow_scale);
@@ -448,7 +449,7 @@ int dMap_c::render() {
                             int x = this->m_player_icon_x[i];
                             if (ICON_X_VISIBLE(x)) {
                                 if (g_current_minimap_id == this->m_player_map_i_ds[i]) {
-                                    Coop_MapPlayerIcon(i, x, y, 0);
+                                    coop_map_player_icon(i, x, y, 0);
                                 }
                             }
                         }
@@ -538,7 +539,7 @@ int dMap_c::render() {
         {
             u8 *shown = g_map_cap_icon_shown;
             u8 *character = g_map_cap_icon_characters;
-            OamEntry **tbl = g_oam::g_mm_cap_icons; /* coop ROM: no VS mode (Coop_FixLifeIcon points it at the VS icons) */
+            OamEntry **tbl = g_oam::g_mm_cap_icons; /* coop ROM: no VS mode (coop_fix_life_icon points it at the VS icons) */
             for (i = 0; i < 9; i++, shown++, character++) {
                 if (*shown != 0) {
                     if (g_current_minimap_id == this->m_cap_map_i_ds[i]) {
@@ -764,8 +765,8 @@ s32 dMap_c::behavior() {
                 this->m_player_icon_y[i] = (mini_pos.z + FX32_CONST(0.5)) >> 12;
                 if (i != g_local_player_id)
                     /* sm64ds-coop: a puppet has no floor info; trust the peer's stage/area. */
-                    this->m_player_map_i_ds[i] = !Coop_IsActive() ? get_minimap_id(o, -1)
-                        : (Coop_IsPeerInStage(i, (u8)g_current_sublevel, g_players[g_local_player_id]->m_area_id) ? g_current_minimap_id : -1);
+                    this->m_player_map_i_ds[i] = !coop_is_active() ? get_minimap_id(o, -1)
+                        : (coop_is_peer_in_stage(i, (u8)g_current_sublevel, g_players[g_local_player_id]->m_area_id) ? g_current_minimap_id : -1);
                 else
                     this->m_player_map_i_ds[i] = get_minimap_id(o, g_current_minimap_id);
             } else {

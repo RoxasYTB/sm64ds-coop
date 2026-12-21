@@ -7,8 +7,8 @@
 #include "engine/particle/particle_engine.h"
 #include "nitro/hw/memory_map.h"
 extern "C" char _ZN5g_oam14g_mm_cap_iconsE[], _ZN5g_oam17g_mm_vs_cap_iconsE[];
-#define Coop_MmCapIcons _ZN5g_oam14g_mm_cap_iconsE
-#define Coop_MmVsCapIcons _ZN5g_oam17g_mm_vs_cap_iconsE
+#define coop_minimap_cap_icons _ZN5g_oam14g_mm_cap_iconsE
+#define coop_minimap_vs_cap_icons _ZN5g_oam17g_mm_vs_cap_iconsE
 extern "C" {
 int sLastServedAid = -1;
 int sOwnAid = -1;
@@ -21,28 +21,28 @@ u8 sWbtBssTail[3936] __attribute__((aligned(4)));
 
 extern "C" daPly_c *g_players[];
 extern "C" unsigned char g_game_mode;
-#if COOP_NATIVE /* Coop_Native() whenever active: the old state streaming never runs */
-static inline int Coop_On(void) { return 0; }
+#if COOP_NATIVE /* coop_native() whenever active: the old state streaming never runs */
+static inline int coop_on(void) { return 0; }
 #else
-static inline int Coop_On(void) { return Coop_IsActive() && g_game_mode != 1 && !Coop_Native(); }
+static inline int coop_on(void) { return coop_is_active() && g_game_mode != 1 && !coop_native(); }
 #endif
 
 /* sm64ds-coop: the particles our player's code starts go to the other
    console too (d_a_ply_methods calls these instead of Particle::EffectSystem's). */
-static CoopPlayerState *Coop_LocalSt(void) {
-    CoopFx *fx = Coop_LocalFx();
+static CoopPlayerState *coop_local_stats(void) {
+    CoopFx *fx = coop_local_fx();
     return fx ? (CoopPlayerState *)((u8 *)fx - 28) : 0;
 }
 
-static void Coop_PtclNote(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d, int kind = 0) {
+static void coop_particle_note(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d, int kind = 0) {
     CoopSync *sy;
     CoopPlayerState *st;
-    CoopPtcl *c;
+    CoopParticle *c;
     daPly_c *me = g_players[0];
     int k;
-    if (!Coop_On() || me == 0 || (st = Coop_LocalSt()) == 0)
+    if (!coop_on() || me == 0 || (st = coop_local_stats()) == 0)
         return;
-    sy = Coop_GetSync();
+    sy = coop_get_sync();
     if (sy->cur != (dActor_c *)me)
         return; /* not our player's own update (the puppet's, or another actor) */
     pid &= COOP_PTCL_ID_MASK;
@@ -77,40 +77,40 @@ static void Coop_PtclNote(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector
 }
 
 /* the running/sliding/landing dust: its own helpers, ids 0x3ffe / 0x3ffd */
-extern "C++" void Coop_DustAt(fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(0, COOP_PTCL_RUN_DUST, x, y, z, 0);
+extern "C++" void coop_dust_at(fx32 x, fx32 y, fx32 z) {
+    coop_particle_note(0, COOP_PTCL_RUN_DUST, x, y, z, 0);
     ParticleFx::running_sliding_dust_at(x, y, z);
 }
 
-extern "C++" void Coop_MegaDustAt(fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(0, COOP_PTCL_LAND_DUST, x, y, z, 0);
+extern "C++" void coop_mega_dust_at(fx32 x, fx32 y, fx32 z) {
+    coop_particle_note(0, COOP_PTCL_LAND_DUST, x, y, z, 0);
     ParticleFx::mega_running_sliding_dust_at(x, y, z);
 }
 
 #define COOP_WATER(N, K) \
-extern "C++" u32 Coop_##N(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) { \
-    Coop_PtclNote(uid ? uid : 0, pid, x, y, z, d, K); \
+extern "C++" u32 coop_##N(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) { \
+    coop_particle_note(uid ? uid : 0, pid, x, y, z, d, K); \
     return ParticleFx::EffectSystem::N(uid, pid, x, y, z, d); \
 }
 COOP_WATER(new_fit_water, 1)
 COOP_WATER(new_check_water_ripple, 2)
 COOP_WATER(new_fit_water_raised, 3)
 COOP_WATER(new_check_water, 4)
-extern "C++" u32 Coop_NewSplash(fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(0, 1, x, y, z, 0, 5);
+extern "C++" u32 coop_new_splash(fx32 x, fx32 y, fx32 z) {
+    coop_particle_note(0, 1, x, y, z, 0, 5);
     return ParticleFx::EffectSystem::new_splash(x, y, z);
 }
-extern "C++" void Coop_NewBigSplash(fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(0, 1, x, y, z, 0, 6);
+extern "C++" void coop_new_big_splash(fx32 x, fx32 y, fx32 z) {
+    coop_particle_note(0, 1, x, y, z, 0, 6);
     ParticleFx::EffectSystem::new_big_splash(x, y, z);
 }
 
-extern "C++" u32 Coop_NewBubble(const FxVec3 &v) {
-    Coop_PtclNote(1, 1, v.x, v.y, v.z, 0, 7); /* kept: the ring stays free for the splashes */
+extern "C++" u32 coop_new_bubble(const FxVec3 &v) {
+    coop_particle_note(1, 1, v.x, v.y, v.z, 0, 7); /* kept: the ring stays free for the splashes */
     return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
 }
 
-static u32 Coop_PtclStart(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) {
+static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) {
     switch (kind) {
     case 1: return ParticleFx::EffectSystem::new_fit_water(uid, pid, x, y, z, d);
     case 2: return ParticleFx::EffectSystem::new_check_water_ripple(uid, pid, x, y, z, d);
@@ -123,21 +123,21 @@ static u32 Coop_PtclStart(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, co
     return (u32)ParticleFx::EffectSystem::New(uid, pid, x, y, z, d, 0);
 }
 
-extern "C++" void *Coop_PtclSimple(u32 pid, fx32 x, fx32 y, fx32 z) {
-    Coop_PtclNote(U32_MAX, pid, x, y, z, 0);
+extern "C++" void *coop_particle_simple(u32 pid, fx32 x, fx32 y, fx32 z) {
+    coop_particle_note(U32_MAX, pid, x, y, z, 0);
     return ParticleFx::EffectSystem::new_simple(pid, x, y, z);
 }
 
-extern "C++" int Coop_PtclNew(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d,
+extern "C++" int coop_particle_new(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d,
                               dPa_c::level_c::callback_c *cb) {
-    Coop_PtclNote(uid, pid, x, y, z, d);
+    coop_particle_note(uid, pid, x, y, z, d);
     return ParticleFx::EffectSystem::New(uid, pid, x, y, z, d, cb);
 }
 
 /* each frame: drop the emitters our player no longer keeps */
-void Coop_PtclOut(void) {
-    CoopSync *sy = Coop_GetSync();
-    CoopPlayerState *st = Coop_LocalSt();
+void coop_particle_out(void) {
+    CoopSync *sy = coop_get_sync();
+    CoopPlayerState *st = coop_local_stats();
     int k;
     if (st == 0)
         return;
@@ -147,12 +147,12 @@ void Coop_PtclOut(void) {
 }
 
 /* on the puppet's console: the same effects, at the puppet */
-void Coop_PtclIn(daPly_c *p, const CoopFx *fx) {
+void coop_particle_in(daPly_c *p, const CoopFx *fx) {
     const CoopPlayerState *st = (const CoopPlayerState *)((const u8 *)fx - 28);
-    CoopSync *sy = Coop_GetSync();
+    CoopSync *sy = coop_get_sync();
     int k, n;
     for (k = 0; k < 3; k++) {
-        const CoopPtcl *c = &st->em[k];
+        const CoopParticle *c = &st->em[k];
         Vector316f d;
         u32 pid = c->pid & COOP_PTCL_ID_MASK;
         if (c->pid == 0) {
@@ -163,7 +163,7 @@ void Coop_PtclIn(daPly_c *p, const CoopFx *fx) {
             sy->emUid[k] = 0;
         sy->emPid[k] = (u16)(pid | c->kind << 12);
         d.x = c->d[0], d.y = c->d[1], d.z = c->d[2];
-        sy->emUid[k] = Coop_PtclStart(c->kind, sy->emUid[k], pid, p->m_pos.x + ((s32)c->o[0] << 12),
+        sy->emUid[k] = coop_particle_start(c->kind, sy->emUid[k], pid, p->m_pos.x + ((s32)c->o[0] << 12),
             p->m_pos.y + ((s32)c->o[1] << 12), p->m_pos.z + ((s32)c->o[2] << 12), (c->pid & COOP_PTCL_DIR) ? &d : 0);
     }
     n = (u8)(st->ptSeq - sy->ptSeen);
@@ -171,7 +171,7 @@ void Coop_PtclIn(daPly_c *p, const CoopFx *fx) {
         n = 3;
     sy->ptSeen = st->ptSeq;
     for (; n > 0; n--) {
-        const CoopPtcl *c = &st->one[(u8)(st->ptSeq - n) % 3];
+        const CoopParticle *c = &st->one[(u8)(st->ptSeq - n) % 3];
         fx32 x = p->m_pos.x + ((s32)c->o[0] << 12), y = p->m_pos.y + ((s32)c->o[1] << 12), z = p->m_pos.z + ((s32)c->o[2] << 12);
         Vector316f d;
         d.x = c->d[0], d.y = c->d[1], d.z = c->d[2];
@@ -182,7 +182,7 @@ void Coop_PtclIn(daPly_c *p, const CoopFx *fx) {
         else if (c->pid & COOP_PTCL_SIMPLE)
             ParticleFx::EffectSystem::new_simple(c->pid & COOP_PTCL_ID_MASK, x, y, z);
         else
-            Coop_PtclStart(c->kind, 0, c->pid & COOP_PTCL_ID_MASK, x, y, z, (c->pid & COOP_PTCL_DIR) ? &d : 0);
+            coop_particle_start(c->kind, 0, c->pid & COOP_PTCL_ID_MASK, x, y, z, (c->pid & COOP_PTCL_DIR) ? &d : 0);
     }
 }
 
@@ -193,20 +193,20 @@ extern "C" void *load_file(int handle);
 extern "C" void deallocate(void *handle);
 /* sm64ds-coop: the life icon and minimap caps in the co-op (VS) colours */
 extern "C" u16 g_life_icon_yoshi[];
-void Coop_FixLifeIcon(void) {
+void coop_fix_life_icon(void) {
     volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_PLTT;
     int i, p;
     for (p = 10; p <= 13; p++) {
         obj[p * 16 + 14] = p == 10 ? GX_RGB(31, 20, 6) : GX_RGB(31, 9, 1);
         obj[p * 16 + 15] = p == 10 ? GX_RGB(31, 26, 14) : GX_RGB(31, 17, 12);
     }
-    p = Coop_GetLocalAid() & 3;
+    p = coop_get_local_aid() & 3;
     p = p == 0 ? 13 : 9 + p;
     for (i = 0; i < 2; i++)
         g_life_icon_yoshi[i * 4 + 2] = (u16)((g_life_icon_yoshi[i * 4 + 2] & OAM_ATTR2_NO_PALETTE) | (p << OAM_ATTR2_PALETTE_SHIFT));
     /* co-op loads the VS minimap sheet: its caps need the VS cap icons (palettes) */
     for (i = 0; i < 3; i++)
-        ((void **)Coop_MmCapIcons)[i] = ((void **)Coop_MmVsCapIcons)[i];
+        ((void **)coop_minimap_cap_icons)[i] = ((void **)coop_minimap_vs_cap_icons)[i];
     /* the same row on the main engine: the icon is drawn there when the HUD is on the top screen */
     for (i = 0; i < 16; i++)
         ((volatile u16 *)HW_OBJ_PLTT)[p * 16 + i] = ((u16 *)(sWbtBssTail + 0))[i] = obj[p * 16 + i];
@@ -214,7 +214,7 @@ void Coop_FixLifeIcon(void) {
     {   /* Mario, Luigi and Wario's own rows (the story palette, rows 10..12):
            kept to show their icons in row 11 (a VS row two players leave free) */
         u16 *h = (u16 *)load_file(554); /* d_2d_btm_icon_ncl.bin (rows 9..15) */
-        CoopSync *sy = Coop_GetSync();
+        CoopSync *sy = coop_get_sync();
         if (h != 0) {
             for (i = 0; i < 48; i++)
                 sy->storyPal[i] = h[16 + i];

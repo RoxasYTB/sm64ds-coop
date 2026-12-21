@@ -27,7 +27,7 @@ ap.add_argument('--win', type=int, default=300)
 ap.add_argument('--lat', type=int, default=2)
 ap.add_argument('--skip', default='', help='parts left out: arrival,stand,move,lat')
 ap.add_argument('--json', default='')
-ap.add_argument('--ab', type=int, default=-1, help="lab cmd 5's argument (gCoopPerfAB, debug ROMs) on every console after each warp")
+ap.add_argument('--ab', type=int, default=-1, help="lab cmd 5's argument (g_coop_perf_ab, debug ROMs) on every console after each warp")
 ap.add_argument('levels', nargs='+', type=int)
 A = ap.parse_args()
 H = 'http://127.0.0.1:%d' % A.port

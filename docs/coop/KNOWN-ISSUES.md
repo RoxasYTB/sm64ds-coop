@@ -140,7 +140,7 @@ console 0's view. "DS time" = the ARM9's time at 67 MHz.
 | Objects on our camera | 4.6 % | 7.7 % | 3.3 % |
 
 Inside them, nothing stands out: the heaviest single function is under
-4 % (`Coop_NsCull` 3.8 %, `MTX_Concat43` 3.1 %, `fBase_c::Process` 2.6 %,
+4 % (`coop_sync_cull` 3.8 %, `MTX_Concat43` 3.1 %, `fBase_c::Process` 2.6 %,
 then collision, matrices, model rendering, each 1 to 2 %). The draw pass
 is spread over model rendering (about 4.4 %), the actor loop (2.7 %) and
 the co-op's render flags and collision gather (3.5 %). The other players
@@ -177,7 +177,7 @@ is around the players, not far away.
 ### Measured: other players as puppets (December 12)
 
 Experiment ROM `pf_pup` (lab only, never shipped): the three other players
-always take the held path of `Coop_PuppetBehavior` (no logic of their own,
+always take the held path of `coop_puppet_behavior` (no logic of their own,
 the owner's sent position, angle, animation and frame; head, skeleton and
 collider still updated). It desyncs on purpose (the truths arrive at
 different frames on each console), so its repairs cost a little. Same
@@ -221,7 +221,7 @@ not needed. Instead:
   state, so a stomp, punch or grab is seen by the world k frames after
   the owner did it. The owner can predict the bounce locally.
 - Direct calls from the player's own code into objects (BgChEvt: ground
-  pound, hit from below, wall push; `Coop_ObjEv` exists), the Yoshi tongue
+  pound, hit from below, wall push; `coop_object_event` exists), the Yoshi tongue
   and eggs, held objects, riding a shell, and player against player need
   their own events.
 

@@ -22,22 +22,22 @@ extern u8 g_local_player_id;
 
 /* The other player's code runs: its update (g_active_player_slot = m_player_no
    from its update_event on) or a state the lockstep fix enters for it
-   (Coop_NsFix sets the slot too). 0 for ours. For the sites that have no
+   (coop_sync_fix sets the slot too). 0 for ours. For the sites that have no
    player at hand (state code only). */
-static int Coop_MuOther(void) {
-    return Coop_NativeRunning() && g_active_player_slot != 0;
+static int coop_music_other(void) {
+    return coop_native_running() && g_active_player_slot != 0;
 }
 /* p is not this console's player (in a session) */
-static int Coop_MuNotOurs(daPly_c *p) {
-    return Coop_NativeRunning() && p != g_players[0];
+static int coop_music_not_ours(daPly_c *p) {
+    return coop_native_running() && p != g_players[0];
 }
 
 /* sound_play_bank2_2_d (Sound::play2_d(2, id), NCS_SEQARC_SYSTEM) from a state:
    0x18 KUPPA_LAUGH (level entry), 0x16 DOKAN_IN / 0x17 POWER_UP / 0x1d
    RETURN_CASTLE (st_level_enter_init), 0x2d GET_STAR (the star dance,
    start_no_control_camera), 0x3a STARDOOR_UNLOCK, 0xe BUZZER (the far camera) */
-extern "C" unsigned int Coop_SysSe(unsigned int id) {
-    if (Coop_MuOther())
+extern "C" unsigned int coop_system_sound_effect(unsigned int id) {
+    if (coop_music_other())
         return 0;
     return sound_play_bank2_2_d(id);
 }
@@ -59,7 +59,7 @@ extern "C" unsigned int Coop_SysSe(unsigned int id) {
 #include "engine/file/shared_file_ref.h"
 #include "engine/animation/texture_pattern_anim_file.h"
 extern SharedFileRef *const g_player_tex_seq_files[100];
-static void Coop_HatFace(daPly_c *p) {
+static void coop_cap_face(daPly_c *p) {
     u32 c = p->m_hat_character & 3;
     s32 t = p->m_char_file_base;
     if (t >= 96)
@@ -68,67 +68,67 @@ static void Coop_HatFace(daPly_c *p) {
     p->m_models.m_tex_seq_body[c].set_file(*(BTPFile *)g_player_tex_seq_files[t]->file_ptr, (t >> 2) == 1 ? 0x40000000 : 0,
                                       4096, 0);
 }
-void Coop_HatChange(daPly_c *p, bool quiet) {
-    Coop_HatFace(p);
-    if (!quiet && !Coop_MuNotOurs(p))
+void coop_cap_change(daPly_c *p, bool quiet) {
+    coop_cap_face(p);
+    if (!quiet && !coop_music_not_ours(p))
         sound_play_bank2_2_d(p->m_hat_character != p->m_character ? 11 : 12);
     if (p->m_player_no == g_local_player_id)
         p->load_character_voices();
 }
 
 /* init_mega: set_no_control_state(0xd) and 0x2e SYS_BIG, ours only */
-void Coop_MegaStart(daPly_c *p) {
+void coop_mega_start(daPly_c *p) {
     p->set_no_control_state(13, -1, 0);
-    if (!Coop_MuNotOurs(p))
+    if (!coop_music_not_ours(p))
         sound_play_bank2_2_d(46);
 }
 
 /* The music ducked to 0x14 (update_door_reward: a character's cap given
    back or a star; update_unlock_star_door), and put back to 0x7f by st_talk_main
    (m_restore_music_volume): ours only. The other's flag clears at once. */
-void Coop_MusicDuck(daPly_c *p) {
-    if (!Coop_MuNotOurs(p))
+void coop_music_duck(daPly_c *p) {
+    if (!coop_music_not_ours(p))
         Audio::change_music_volume(20, 0x15666);
 }
-int Coop_MusicBack(daPly_c *p) {
-    if (Coop_MuNotOurs(p))
+int coop_music_back(daPly_c *p) {
+    if (coop_music_not_ours(p))
         return 1;
     return Audio::change_music_volume(127, 29218);
 }
 
 /* st_talk_cleanup's castle music (m_play_music_after_talk: the first visit's
    Kuppa message, our save's flag): ours only */
-void Coop_TalkBgm(daPly_c *p) {
-    if (!Coop_MuNotOurs(p))
+void coop_talk_bgm(daPly_c *p) {
+    if (!coop_music_not_ours(p))
         Audio::load_and_set_music_layer1(57);
 }
 
 /* update_ground_sub_sound's play_sub(0x35, NCS_BGM_MERRY): Big Boo's merry-go-round
    music fades in by our player's ground only (1: taken, as when it plays) */
-bool Coop_GroundSub(u32 a, u32 b, u32 c, fx32 d, int e) {
-    if (Coop_MuOther())
+bool coop_ground_sub(u32 a, u32 b, u32 c, fx32 d, int e) {
+    if (coop_music_other())
         return true;
     return Audio::play_sub(a, b, c, d, e);
 }
 
 /* play_long(h, 2, 0x27): SYS_ALARM_LV, the low-health alarm (health 2 or less
    under water or in the gas): ours only (0: no sound, as out of range) */
-int Coop_AlarmLong(u32 h, u32 a, u32 b, const FxVec3 &pos, s16 e) {
-    if (Coop_MuOther())
+int coop_alarm_long(u32 h, u32 a, u32 b, const FxVec3 &pos, s16 e) {
+    if (coop_music_other())
         return 0;
     return Audio::play_long(h, a, b, pos, e);
 }
 
 /* Our player's NCS_GRP_CHARBGM_x (s_character_voice_groups: 0x34 + create_param) back in
-   after the other's character change (Coop_SetPeerCharOf) or its voice load
-   (Coop_VoiceSync), only when a wave archive of it is out: a reload frees it
+   after the other's character change (coop_set_peer_char_of) or its voice load
+   (coop_voice_sync), only when a wave archive of it is out: a reload frees it
    first and cuts a power-up music of ours that is playing. */
 extern "C" {
 void *NNS_SndArcGetGroupInfo(int id);   /* u32 count, then {u8 kind (2: wave archive), 3 u8, u32 id} */
 void *NNS_SndArcGetWaveArcInfo(int id); /* u32 sound_file_id */
 void *NNS_SndArcGetFileAddress(u32 sound_file_id);
 }
-void Coop_OurCharBgm(void) {
+void coop_our_char_bgm(void) {
     daPly_c *me = g_players[0];
     const u32 *l, *w;
     u32 i;

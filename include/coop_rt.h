@@ -17,16 +17,25 @@ enum CoopWmState {
     COOP_WM_RUNNING
 };
 
+/* the WM buffers' sizes (32-byte multiples) */
+#define COOP_WM_BUF_BYTES          0x1300
+#define COOP_WM_SEND_BYTES         0x240 /* >= the 512-byte parent / 508-byte child packet + WM header */
+#define COOP_WM_RECV_BYTES         0x4c0 /* 2 x (512 + headers), 32-rounded */
+#define COOP_WM_PARENT_PARAM_BYTES 0x40
+#define COOP_WM_SCAN_PARAM_BYTES   0x20
+#define COOP_WM_BSS_BYTES          0xc0
+#define COOP_WM_TX_BYTES           0x200
+#define COOP_SAVED_FILE_BYTES      0x44 /* sizeof g_save_block.file */
 typedef struct CoopRuntime {
     /* 32-byte aligned WM DMA buffers (struct itself is allocated 32-byte aligned) */
-    u8 wmBuf[0x1300];
-    u8 sendBuf[0x240];  /* >= the 512-byte parent / 508-byte child packet + WM header */
-    u8 recv_buf[0x4c0];  /* 2 x (512 + headers), 32-rounded */
-    u8 parentParamBuf[0x40];
-    u8 scanParamBuf[0x20];
-    u8 scanBssBuf[0xC0];
-    u8 connectBssBuf[0xC0];
-    u8 txBuf[0x200];
+    u8 wmBuf[COOP_WM_BUF_BYTES];
+    u8 sendBuf[COOP_WM_SEND_BYTES];
+    u8 recv_buf[COOP_WM_RECV_BYTES];
+    u8 parentParamBuf[COOP_WM_PARENT_PARAM_BYTES];
+    u8 scanParamBuf[COOP_WM_SCAN_PARAM_BYTES];
+    u8 scanBssBuf[COOP_WM_BSS_BYTES];
+    u8 connectBssBuf[COOP_WM_BSS_BYTES];
+    u8 txBuf[COOP_WM_TX_BYTES];
 
     volatile u8 active;
     volatile u8 isHost;
@@ -43,10 +52,10 @@ typedef struct CoopRuntime {
     CoopPlayerState peers[COOP_MAX_PLAYERS];
     CoopParentBroadcast broadcast;
     u8 dbgTick;
-    u8 rxAge; /* Coop_Tick calls since the last peer packet (saturates) */
+    u8 rxAge; /* coop_tick calls since the last peer packet (saturates) */
     u8 started;     /* host: TOUCH TO START pressed in the lobby */
     u8 hostStarted; /* guest: the host's started bit (bit 7 of its broadcast mask) */
-    u8 inLobby;     /* Coop_EnterLobby already ran (the menu repeats its result) */
+    u8 inLobby;     /* coop_enter_lobby already ran (the menu repeats its result) */
     u8 autoStart;   /* 1: the title menu starts the adventure at once */
     u8 goDelay;     /* frames since the lobby was told to start */
     u8 askState;    /* 1: COMMENCER touched with friends, 2: prompt open */
@@ -55,7 +64,7 @@ typedef struct CoopRuntime {
     u8 promptOpen;  /* the start prompt is up: leave its text alone */
     u8 prevTouch;
     u8 savedActive;
-    u8 savedFile[0x44]; /* g_save_block.file when the lobby started the game */
+    u8 savedFile[COOP_SAVED_FILE_BYTES]; /* g_save_block.file when the lobby started the game */
     u32 slot0Sum;   /* checksum of the slot-0 name last drawn */
     u8 hostAsking;  /* guest: the host's start prompt is open (bit 6) */
     u8 introFrames; /* frames on the "YOU ARE" screen (0: not there) */
@@ -72,8 +81,8 @@ typedef struct CoopRuntime {
 #ifdef __cplusplus
 extern "C" {
 #endif
-void Coop_CharDoors(CoopRuntime *rt);  /* the castle's character doors, from the other's character */
-void Coop_CharDoorsX(CoopRuntime *rt); /* the same, outside courses only (coop_native.cpp) */
+void coop_char_doors(CoopRuntime *rt);  /* the castle's character doors, from the other's character */
+void coop_char_doors_x(CoopRuntime *rt); /* the same, outside courses only (coop_native.cpp) */
 #ifdef __cplusplus
 }
 #endif

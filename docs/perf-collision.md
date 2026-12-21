@@ -1,5 +1,7 @@
 # Collision et carte : optimisations CPU (branche perf/collision)
 
+> v1.3.6 : COOP_OPT_KCGND_DIV, COOP_OPT_KCGND_NZ, COOP_OPT_CC_HORZSQ et COOP_OPT_GM_BIG (à 0 après les A/B du 18/12 : aucun gain) ont été retirés du code au nettoyage, avec leur code. Leurs lignes restent ici comme trace des mesures ; le code est dans l'historique git (avant le commit « Dead code: the fixes' switches »).
+
 Lot écrit le 18/12 sans mesure ni lab. Le build release et le build debug compilent et linkent.
 Chaque interrupteur est dans `include/coop.h`, à 1 par défaut ; à 0, le code redevient celui d'avant.
 

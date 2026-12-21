@@ -36,6 +36,8 @@
    Log 121 on a change: state*100+wm*10+bars, held vblanks, gap*1000+misses. */
 #include "base_types.h"
 #include "coop.h"
+#include "nitro/hw/memory_map.h"
+#include "nitro/hw/io_registers.h"
 #include "coop_rt.h"
 #include "engine/render/sprite_oam.h"
 #include "engine/render/sprite_attributes.h"
@@ -60,24 +62,26 @@ void decompress_lz16(void *src, void *dst);
 #define NET_X 8
 #define NET_Y 184
 #define NET_WIN 32   /* frames a window */
-#define NET_OAM ((volatile u16 *)0x07000000)
-#define NET_POWCNT1 (*(volatile u16 *)0x04000304) /* bit 15: engine A on the top screen */
+#define NET_OAM ((volatile u16 *)HW_OAM)
+#define NET_DISP_A_TOP 0x8000 /* REG_POWCNT1 bit 15 (GX_SetDispSelect's): engine A on the top screen */
+#define NET_OAM_CHAR_NAME 0x3ff /* attr2: the character name */
+#define NET_OAM_OFF 0x200 /* attr0 bit 9 (not affine): not drawn */
 
 /* the blob's tile for each level (0x94 + n: 0, 1, 2 and 3 bars) */
-static const u8 sNetSrc[4] = {0, 2, 4, 8};
-static const u8 sNetPal[4] = {8, 8, 9, 9};
+static const u8 s_net_src[4] = {0, 2, 4, 8};
+static const u8 s_net_palette[4] = {8, 8, 9, 9};
 /* VS palette 5 -> row 8 / 9: f black, 5 white, 6 unlit bar (cream / pale
    green), 4 red, 1 orange, b green (the frame) */
-static const u8 sNetMap8[16] = {0, 3, 0, 0, 6, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 1};
-static const u8 sNetMap9[16] = {0, 0, 0, 0, 0, 2, 15, 0, 0, 0, 0, 13, 0, 0, 0, 1};
-static u16 sNetPx[4][64];  /* each level's four tiles (TL TR BL BR), recoloured */
-static u16 sNetOrig[64];   /* the sheet's own, while ours are in */
-static u8 sNetOk;
-static OamEntry sNetOam = {248, 16888, 0, 65535}; /* 16x16 at -8,-8 (the lobby's) */
+static const u8 s_net_map_8[16] = {0, 3, 0, 0, 6, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+static const u8 s_net_map_9[16] = {0, 0, 0, 0, 0, 2, 15, 0, 0, 0, 0, 13, 0, 0, 0, 1};
+static u16 s_net_px[4][64];  /* each level's four tiles (TL TR BL BR), recoloured */
+static u16 s_net_original[64];   /* the sheet's own, while ours are in */
+static u8 s_net_ok;
+static OamEntry s_net_oam = {248, 16888, 0, 65535}; /* 16x16 at -8,-8 (the lobby's) */
 
-static volatile u16 sNetRxN;  /* the other's packets since the last frame (wireless interrupt) */
-static volatile u8 sNetRxGap; /* ...the longest gap between two (vblanks) */
-static volatile u32 sNetRxVb; /* ...the vblank of the last one */
+static volatile u16 s_net_recv_n;  /* the other's packets since the last frame (wireless interrupt) */
+static volatile u8 s_net_recv_gap; /* ...the longest gap between two (vblanks) */
+static volatile u32 s_net_recv_vblank; /* ...the vblank of the last one */
 static struct {
     u32 vb;          /* vblank count at the last frame */
     u16 lost;        /* this window: vblanks lost in holds */
@@ -85,151 +89,151 @@ static struct {
     u8 f, n;         /* ...frames judged, frames */
     u8 wm;           /* ...best radio level */
     u16 hold;        /* the last step: vblanks its hold took (from the step's start) */
-    u8 held, count;  /* ...whether it held, whether it judges (Coop_NetHeld) */
+    u8 held, count;  /* ...whether it held, whether it judges (coop_net_held) */
     u8 shown;        /* the bars shown */
     u8 up;           /* windows in a row better than that */
     u8 state;        /* 0 hidden (solo, no link), 1 shown, 2 lost (blinks) */
     s8 slot;         /* the level whose tiles are in the slot, -1 the sheet's own */
     s16 oam;         /* the main OAM entry of the frame on screen, -1 none */
     s16 oamNow;      /* ...of the frame being drawn */
-} sNet = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, -1, -1, -1};
+} s_net = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, -1, -1, -1};
 
-/* the other's packet (Coop_OnPortRecvX, wireless interrupt) */
-extern "C" void Coop_NetRx(void) {
-    u32 v = OS_GetVBlankCount(), g = v - sNetRxVb;
-    sNetRxVb = v;
-    if (g > sNetRxGap)
-        sNetRxGap = (u8)(g > 255 ? 255 : g);
-    sNetRxN++;
+/* the other's packet (coop_on_port_recv_x, wireless interrupt) */
+extern "C" void coop_net_recv(void) {
+    u32 v = OS_GetVBlankCount(), g = v - s_net_recv_vblank;
+    s_net_recv_vblank = v;
+    if (g > s_net_recv_gap)
+        s_net_recv_gap = (u8)(g > 255 ? 255 : g);
+    s_net_recv_n++;
 }
 
-/* the end of a session step's hold (Coop_NsStep); count: a frame that
+/* the end of a session step's hold (coop_sync_step); count: a frame that
    judges the link */
-extern "C" void Coop_NetHeld(int held, int count) {
-    sNet.held = (u8)held;
-    sNet.count = (u8)count;
-    sNet.hold = held ? (u16)(OS_GetVBlankCount() - sNet.vb) : 0;
+extern "C" void coop_net_held(int held, int count) {
+    s_net.held = (u8)held;
+    s_net.count = (u8)count;
+    s_net.hold = held ? (u16)(OS_GetVBlankCount() - s_net.vb) : 0;
 }
 
-static void Coop_NetWin(void) {
-    sNet.lost = 0;
-    sNet.gap = sNet.miss = sNet.f = sNet.n = sNet.wm = 0;
+static void coop_net_window(void) {
+    s_net.lost = 0;
+    s_net.gap = s_net.miss = s_net.f = s_net.n = s_net.wm = 0;
 }
 /* the bars the window's counters allow; end: its radio level too */
-static int Coop_NetRaw(int end) {
+static int coop_net_raw(int end) {
     int r = 3, k;
     if (end)
-        r = sNet.wm >= 2 ? 3 : sNet.wm + 1;
-    if (sNet.f != 0) {
-        k = sNet.lost <= 2 ? 3 : sNet.lost <= 6 ? 2 : sNet.lost <= 15 ? 1 : 0;
+        r = s_net.wm >= 2 ? 3 : s_net.wm + 1;
+    if (s_net.f != 0) {
+        k = s_net.lost <= 2 ? 3 : s_net.lost <= 6 ? 2 : s_net.lost <= 15 ? 1 : 0;
         if (k < r)
             r = k;
-        k = sNet.gap <= 4 ? 3 : sNet.gap <= 8 ? 2 : sNet.gap <= 20 ? 1 : 0;
+        k = s_net.gap <= 4 ? 3 : s_net.gap <= 8 ? 2 : s_net.gap <= 20 ? 1 : 0;
         if (k < r)
             r = k;
-        k = sNet.miss <= 3 ? 3 : sNet.miss <= 8 ? 2 : 1;
+        k = s_net.miss <= 3 ? 3 : s_net.miss <= 8 ? 2 : 1;
         if (k < r)
             r = k;
     }
     return r;
 }
-static void Coop_NetSet(int state, int shown) {
-    if (state == sNet.state && shown == sNet.shown)
+static void coop_net_set(int state, int shown) {
+    if (state == s_net.state && shown == s_net.shown)
         return;
-    sNet.state = (u8)state;
-    sNet.shown = (u8)shown;
-    Coop_Log(121, state * 100 + sNet.wm * 10 + shown, sNet.lost, sNet.gap * 1000 + sNet.miss);
+    s_net.state = (u8)state;
+    s_net.shown = (u8)shown;
+    coop_log(121, state * 100 + s_net.wm * 10 + shown, s_net.lost, s_net.gap * 1000 + s_net.miss);
 }
 
-static void Coop_NetGive(void);
+static void coop_net_give(void);
 
-/* each frame's link step (Coop_NsStep's start): the last frame's counts */
-extern "C" void Coop_NetFrame(void) {
+/* each frame's link step (coop_sync_step's start): the last frame's counts */
+extern "C" void coop_net_frame(void) {
     const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
-    u32 v = OS_GetVBlankCount(), dv = v - sNet.vb, rx, gap, quiet;
-    int held = sNet.held, count = sNet.count, hold = sNet.hold, r;
+    u32 v = OS_GetVBlankCount(), dv = v - s_net.vb, rx, gap, quiet;
+    int held = s_net.held, count = s_net.count, hold = s_net.hold, r;
     OSIntrMode e;
-    sNet.vb = v;
-    sNet.held = sNet.count = 0;
-    sNet.oam = sNet.oamNow; /* (the last frame's OAM is the one shown) */
-    sNet.oamNow = -1;
+    s_net.vb = v;
+    s_net.held = s_net.count = 0;
+    s_net.oam = s_net.oamNow; /* (the last frame's OAM is the one shown) */
+    s_net.oamNow = -1;
     if (g_level_clear_screen_active != 0)
-        Coop_NetGive(); /* (also if its frame drew no map) */
+        coop_net_give(); /* (also if its frame drew no map) */
     e = OS_DisableInterrupts();
-    rx = sNetRxN;
-    gap = sNetRxGap;
-    quiet = v - sNetRxVb;
-    sNetRxN = 0;
-    sNetRxGap = 0;
+    rx = s_net_recv_n;
+    gap = s_net_recv_gap;
+    quiet = v - s_net_recv_vblank;
+    s_net_recv_n = 0;
+    s_net_recv_gap = 0;
     OS_RestoreInterrupts(e);
     if (quiet > gap)
         gap = quiet; /* (still silent) */
     if (rt == 0 || !rt->active || rt->solo) {
-        Coop_NetWin();
-        sNet.up = 0;
-        Coop_NetSet(0, 3);
+        coop_net_window();
+        s_net.up = 0;
+        coop_net_set(0, 3);
         return;
     }
-    if (!Coop_PeerLinked() || (quiet >= 90 && WM_GetLinkLevel() == WM_LINK_LEVEL_0)) {
-        Coop_NetWin();
-        sNet.up = 0;
-        Coop_NetSet(2, 0);
+    if (!coop_peer_linked() || (quiet >= 90 && WM_GetLinkLevel() == WM_LINK_LEVEL_0)) {
+        coop_net_window();
+        s_net.up = 0;
+        coop_net_set(2, 0);
         return;
     }
     /* (a frame longer than its hold explains: a load, our own stall, not judged) */
     if (count && dv <= (u32)hold + 4 && dv < 600) {
-        sNet.f++;
+        s_net.f++;
         if (held && dv > 2)
-            sNet.lost = (u16)(sNet.lost + dv - 2);
-        if (rx == 0 && dv >= 2 && sNet.miss < 255) /* (not a 1-vblank catch-up frame) */
-            sNet.miss++;
-        if (gap > sNet.gap)
-            sNet.gap = (u8)(gap > 255 ? 255 : gap);
+            s_net.lost = (u16)(s_net.lost + dv - 2);
+        if (rx == 0 && dv >= 2 && s_net.miss < 255) /* (not a 1-vblank catch-up frame) */
+            s_net.miss++;
+        if (gap > s_net.gap)
+            s_net.gap = (u8)(gap > 255 ? 255 : gap);
     }
-    if ((sNet.n & 7) == 0) {
+    if ((s_net.n & 7) == 0) {
         u8 wm = (u8)WM_GetLinkLevel();
-        if (wm > sNet.wm)
-            sNet.wm = wm;
+        if (wm > s_net.wm)
+            s_net.wm = wm;
     }
-    if (sNet.state != 1) { /* (back: from what the radio says, at once) */
-        sNet.up = 0;
-        Coop_NetSet(1, Coop_NetRaw(1));
+    if (s_net.state != 1) { /* (back: from what the radio says, at once) */
+        s_net.up = 0;
+        coop_net_set(1, coop_net_raw(1));
     }
-    r = Coop_NetRaw(0);
-    if (r < sNet.shown) { /* worse: at once */
-        sNet.up = 0;
-        Coop_NetSet(1, r);
+    r = coop_net_raw(0);
+    if (r < s_net.shown) { /* worse: at once */
+        s_net.up = 0;
+        coop_net_set(1, r);
     }
-    if (++sNet.n < NET_WIN)
+    if (++s_net.n < NET_WIN)
         return;
-    r = Coop_NetRaw(1);
-    if (r < sNet.shown) {
-        sNet.up = 0;
-        Coop_NetSet(1, r);
-    } else if (r > sNet.shown) {
-        if (++sNet.up >= 2) { /* better: a bar per two windows */
-            sNet.up = 0;
-            Coop_NetSet(1, sNet.shown + 1);
+    r = coop_net_raw(1);
+    if (r < s_net.shown) {
+        s_net.up = 0;
+        coop_net_set(1, r);
+    } else if (r > s_net.shown) {
+        if (++s_net.up >= 2) { /* better: a bar per two windows */
+            s_net.up = 0;
+            coop_net_set(1, s_net.shown + 1);
         }
     } else
-        sNet.up = 0;
-    Coop_NetWin();
+        s_net.up = 0;
+    coop_net_window();
 }
 
-static volatile u16 *Coop_NetVram(int q) {
-    return (volatile u16 *)(0x06400000 + (NET_T0 + (q & 1) + (q >> 1) * 32) * 32);
+static volatile u16 *coop_net_vram(int q) {
+    return (volatile u16 *)(HW_OBJ_VRAM + (NET_T0 + (q & 1) + (q >> 1) * 32) * 32);
 }
-static int Coop_NetIs(const u16 *p) {
+static int coop_net_is(const u16 *p) {
     int i;
     for (i = 0; i < 64; i++)
-        if (Coop_NetVram(i >> 4)[i & 15] != p[i])
+        if (coop_net_vram(i >> 4)[i & 15] != p[i])
             return 0;
     return 1;
 }
-static void Coop_NetCopy(u16 *to, const u16 *from) { /* (one of them 0: VRAM) */
+static void coop_net_copy(u16 *to, const u16 *from) { /* (one of them 0: VRAM) */
     int i;
     for (i = 0; i < 64; i++) {
-        volatile u16 *v = Coop_NetVram(i >> 4) + (i & 15);
+        volatile u16 *v = coop_net_vram(i >> 4) + (i & 15);
         if (to != 0)
             to[i] = *v;
         else
@@ -237,122 +241,122 @@ static void Coop_NetCopy(u16 *to, const u16 *from) { /* (one of them 0: VRAM) */
     }
 }
 /* the frame on screen's entry, if still ours */
-static volatile u16 *Coop_NetHw(void) {
+static volatile u16 *coop_net_hw(void) {
     volatile u16 *o;
-    if (sNet.oam < 0)
+    if (s_net.oam < 0)
         return 0;
-    o = NET_OAM + sNet.oam * 4;
-    return (o[2] & 0x3ff) == NET_T0 ? o : 0;
+    o = NET_OAM + s_net.oam * 4;
+    return (o[2] & NET_OAM_CHAR_NAME) == NET_T0 ? o : 0;
 }
 /* ours in the slot (not when the sheet was loaded again over them) */
-static int Coop_NetMine(void) {
-    if (sNet.slot >= 0 && !Coop_NetIs(sNetPx[sNet.slot]))
-        sNet.slot = -1;
-    return sNet.slot >= 0;
+static int coop_net_mine(void) {
+    if (s_net.slot >= 0 && !coop_net_is(s_net_px[s_net.slot]))
+        s_net.slot = -1;
+    return s_net.slot >= 0;
 }
 /* level L's tiles in the slot; the frame on screen takes its palette at once */
-static void Coop_NetShow(int L) {
+static void coop_net_show(int L) {
     volatile u16 *o;
-    if (!Coop_NetMine())
-        Coop_NetCopy(sNetOrig, 0);
-    else if (sNet.slot == L)
+    if (!coop_net_mine())
+        coop_net_copy(s_net_original, 0);
+    else if (s_net.slot == L)
         return;
-    if ((o = Coop_NetHw()) != 0)
-        o[2] = (u16)(sNetPal[L] << 12 | NET_T0);
-    Coop_NetCopy(0, sNetPx[L]);
-    sNet.slot = (s8)L;
+    if ((o = coop_net_hw()) != 0)
+        o[2] = (u16)(s_net_palette[L] << 12 | NET_T0);
+    coop_net_copy(0, s_net_px[L]);
+    s_net.slot = (s8)L;
 }
 /* the sheet's own back (the icon on screen off first) */
-static void Coop_NetGive(void) {
+static void coop_net_give(void) {
     volatile u16 *o;
-    if (!Coop_NetMine())
+    if (!coop_net_mine())
         return;
-    if ((o = Coop_NetHw()) != 0)
-        o[0] |= 0x0200;
-    Coop_NetCopy(0, sNetOrig);
-    sNet.slot = -1;
+    if ((o = coop_net_hw()) != 0)
+        o[0] |= NET_OAM_OFF;
+    coop_net_copy(0, s_net_original);
+    s_net.slot = -1;
 }
 
 /* each vblank of a hold (the picture stands still): the icon drawn last
    turns empty, then blinks. Not for the other's pause. */
-extern "C" void Coop_NetHold(int waited, int paused) {
+extern "C" void coop_net_hold(int waited, int paused) {
     volatile u16 *o;
-    if (paused || waited < 8 || sNet.state != 1 || g_level_clear_screen_active != 0 || (o = Coop_NetHw()) == 0)
+    if (paused || waited < 8 || s_net.state != 1 || g_level_clear_screen_active != 0 || (o = coop_net_hw()) == 0)
         return;
-    Coop_NetShow(0);
-    o[0] = (u16)((o[0] & ~0x0200) | (waited >= 30 && (waited & 8) ? 512 : 0)); /* (bit 9: off) */
+    coop_net_show(0);
+    o[0] = (u16)((o[0] & ~NET_OAM_OFF) | (waited >= 30 && (waited & 8) ? NET_OAM_OFF : 0));
 }
 
 /* the four icons, recoloured (once: the HUD's init_resources, co-op; the
    sheet is in again: the slot is its own) */
-extern "C" void Coop_NetLoad(void) {
+extern "C" void coop_net_load(void) {
     u16 *s;
     int L, q, k, n;
-    sNet.slot = -1;
-    if (sNetOk)
+    s_net.slot = -1;
+    if (s_net_ok)
         return;
     s = (u16 *)Memory::allocate(1344);
     if (s == 0)
         return;
     decompress_lz16(s_multiboot_obj_tiles_lz, s);
     for (L = 0; L < 4; L++) {
-        const u8 *m = sNetPal[L] == 8 ? sNetMap8 : sNetMap9;
+        const u8 *m = s_net_palette[L] == 8 ? s_net_map_8 : s_net_map_9;
         for (q = 0; q < 4; q++) {
-            const u16 *t = s + (sNetSrc[L] + (q & 1) + (q >> 1) * 32) * 16;
+            const u16 *t = s + (s_net_src[L] + (q & 1) + (q >> 1) * 32) * 16;
             for (k = 0; k < 16; k++) {
                 u16 w = t[k], c = 0;
                 for (n = 0; n < 16; n += 4)
                     c |= (u16)(m[(w >> n) & 15] << n);
-                sNetPx[L][q * 16 + k] = c;
+                s_net_px[L][q * 16 + k] = c;
             }
         }
     }
     Memory::deallocate(s);
-    sNetOk = 1;
+    s_net_ok = 1;
 }
-/* with the minimap's sprites (Coop_MapPlayerIcon, every frame of play) */
-extern "C" void Coop_NetDraw(void) {
+/* with the minimap's sprites (coop_map_player_icon, every frame of play) */
+extern "C" void coop_net_draw(void) {
     int L, ix;
-    if (sNet.state == 0 || !sNetOk || g_level_clear_screen_active != 0) {
-        Coop_NetGive(); /* (the level clear: its message) */
+    if (s_net.state == 0 || !s_net_ok || g_level_clear_screen_active != 0 || coop_opening_running()) {
+        coop_net_give(); /* (the level clear: its message; a new file's opening: retail's screen) */
         return;
     }
-    if ((NET_POWCNT1 & 0x8000) == 0)
+    if ((REG_POWCNT1 & NET_DISP_A_TOP) == 0)
         return; /* (engine A on the touch screen) */
-    L = sNet.state == 2 ? 0 : sNet.shown;
-    Coop_NetShow(L);
-    if (sNet.state == 2 && (OS_GetVBlankCount() & 16))
+    L = s_net.state == 2 ? 0 : s_net.shown;
+    coop_net_show(L);
+    if (s_net.state == 2 && (OS_GetVBlankCount() & 16))
         return; /* lost: blinks */
-    sNetOam.attr2 = (u16)(sNetPal[L] << 12 | NET_T0);
+    s_net_oam.attr2 = (u16)(s_net_palette[L] << 12 | NET_T0);
     ix = g_oam::obj_count_main;
-    g_oam::render(false, &sNetOam, NET_X, NET_Y, -1, -1, FX32_CONST(1), FX32_CONST(1), 0, -1);
+    g_oam::render(false, &s_net_oam, NET_X, NET_Y, -1, -1, FX32_CONST(1), FX32_CONST(1), 0, -1);
     if (g_oam::obj_count_main > ix)
-        sNet.oamNow = (s16)ix;
+        s_net.oamNow = (s16)ix;
 }
 
 /* the lobby's icon (link_get_signal_level, co-op): in play the bars shown, else
    the radio's level while the other is there */
-extern "C" int Coop_NetLevel(void) {
-    if (!Coop_PeerLinked())
+extern "C" int coop_net_level(void) {
+    if (!coop_peer_linked())
         return 0;
-    if (sNet.state == 1 && OS_GetVBlankCount() - sNet.vb < 8)
-        return sNet.shown;
+    if (s_net.state == 1 && OS_GetVBlankCount() - s_net.vb < 8)
+        return s_net.shown;
     return (int)WM_GetLinkLevel();
 }
 
 /* The guest's "LOADING GAME DATA..." (dScMB_c): retail draws the lobby's
    icon there (session_draw_link_icon from its graph callback's slot 3, in the vblank
    interrupt, with the sheet's tiles 0x94.. and palette 5 that the scene
-   loads), but only while g_session_state is set, which Coop_GuestWaitLink
+   loads), but only while g_session_state is set, which coop_guest_wait_link
    keeps at 0 (no Download Play session: its watchdog). Slot 3 is ours (the
    vptr of s_mb_graph_callback, a static object: ours until the next boot):
    the scene's, then the same icon at the same place, sent again (OAM::load).
    No session yet: the radio's level. (code, not a table) */
-static u32 sNetMbVt[6]; /* its vtable (header + 4 slots) */
-static u32 sNetMbGc3;   /* ...the scene's slot 3 */
-static int Coop_NetMbGc3(void *self) {
-    int r = ((int (*)(void *))sNetMbGc3)(self), L;
-    if (Coop_IsActive() && g_session_state == 0) {
+static u32 s_net_loading_scene_vt[6]; /* its vtable (header + 4 slots) */
+static u32 s_net_loading_scene_gc_3;   /* ...the scene's slot 3 */
+static int coop_net_loading_scene_gc_3(void *self) {
+    int r = ((int (*)(void *))s_net_loading_scene_gc_3)(self), L;
+    if (coop_is_active() && g_session_state == 0) {
         L = (int)WM_GetLinkLevel();
         g_oam::render(false, g_link_icon_oam_table[L > 3 ? 3 : L], 8, 184, -1, -1, 4096, 4096, 0, -1);
         g_oam::Flush();
@@ -360,17 +364,17 @@ static int Coop_NetMbGc3(void *self) {
     }
     return r;
 }
-/* each frame of the guest's wait (Coop_GuestWaitLink) */
-extern "C" void Coop_VerSignal(void); /* (coop_native.cpp: a host of another version seen) */
-extern "C" void Coop_NetMb(void) {
+/* each frame of the guest's wait (coop_guest_wait_link) */
+extern "C" void coop_ver_signal(void); /* (coop_native.cpp: a host of another version seen) */
+extern "C" void coop_net_loading_scene(void) {
     u32 **o = (u32 **)(void *)&s_mb_graph_callback;
     int i;
-    Coop_VerSignal();
-    if (*o == &sNetMbVt[2])
+    coop_ver_signal();
+    if (*o == &s_net_loading_scene_vt[2])
         return;
     for (i = 0; i < 6; i++)
-        sNetMbVt[i] = (*o)[i - 2];
-    sNetMbGc3 = sNetMbVt[5];
-    sNetMbVt[5] = (u32)&Coop_NetMbGc3;
-    *o = &sNetMbVt[2]; /* (last: the vblank interrupt calls it) */
+        s_net_loading_scene_vt[i] = (*o)[i - 2];
+    s_net_loading_scene_gc_3 = s_net_loading_scene_vt[5];
+    s_net_loading_scene_vt[5] = (u32)&coop_net_loading_scene_gc_3;
+    *o = &s_net_loading_scene_vt[2]; /* (last: the vblank interrupt calls it) */
 }

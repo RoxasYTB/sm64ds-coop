@@ -1,0 +1,312 @@
+/* coop_native.cpp's part: the other player: its spawn, the update order, star exits and deaths. Included by coop_native.cpp in its
+   place (one translation unit: not built alone). */
+/* The other player, spawned by the link step at frame COOP_LS_MEET on every
+   console: by then each holds the other's start state (the packet with the
+   other's input for that frame carries it). Players stand by aid: aid 0 where
+   the host's player started, aid 1 one body to its side, both facing the
+   host's way. Each console puts its own player on its aid's spot. */
+static void coop_peer_counters(int slot);
+static void coop_voice_sync(void);
+static void coop_red_prep(void);
+static void coop_sync_spawn(CoopSyncMember *pm) {
+    daPly_c *me = g_players[0], *q = g_players[pm->slot];
+    FxVec3 other;
+    Vector316 ang;
+#if COOP_MEET_ST
+    const CoopLinkStepOwn *tr;
+#endif
+#if COOP_PERF
+    u32 pt0 = OS_GetTickLo();
+#endif
+    if (me == 0)
+        return;
+    /* a meeting mid-level: each where it stands */
+    other.x = pm->sx; other.y = pm->sy; other.z = pm->sz;
+    ang.x = ang.z = 0;
+    ang.y = pm->sry;
+#if COOP_MEET_ST
+    {   /* where it stood after frame MEET - 1 (its truth, the newest one up to there): the
+           start state is its frame 0's, and it ran on alone since (a landing, a step) */
+        int f;
+        tr = 0;
+        for (f = COOP_LS_MEET - 1; f >= 0 && tr == 0; f--)
+            if (coop_frame_from_16(pm->rxr[f & 15].f) == f)
+                tr = &pm->rxr[f & 15];
+        if (tr != 0) {
+            other.x = tr->x; other.y = tr->y; other.z = tr->z;
+            ang.y = tr->ry;
+        }
+    }
+#endif
+    if (q != 0) { /* still here from a session before (hidden since): it comes back */
+        q->m_pos = other;
+        q->m_prev_pos = other;
+        q->m_angle.y = ang.y;
+        q->m_prev_angle.y = ang.y;
+        q->m_speed.x = q->m_speed.y = q->m_speed.z = 0;
+        q->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
+        q->m_area_id = me->m_area_id;
+        if ((q->create_param & 3) != (pm->sch & 3u)) {
+            /* (issue #6a) the form its owner wears now: hidden since, it kept the
+               cap form it had (its owner lost it, a death), the real character's
+               animations played through that model. A fresh copy gets it at its
+               Spawn (sch); here the cap change, quiet (log 257) */
+            coop_log(257, s_sync.F, q->create_param & 3, pm->sch & 3);
+            q->set_new_hat_character(pm->sch & 3u, 0, 1);
+        }
+    } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
+        const CoopLinkStepIn *r = &pm->in[COOP_LS_MEET & 31];
+        u32 real = (r->touch & COOP_IN_HAS_PLAYER) ? (u32)((r->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) : (u32)(pm->sch & 3);
+        u8 keep = g_carried_yoshi_egg_params;
+        /* the egg carried in is our own Yoshi's: init_resources (run inside
+           Spawn) would give it to any Yoshi it creates */
+        g_carried_yoshi_egg_params = 0;
+        g_players[pm->slot] = (daPly_c *)dActor_c::spawn(PROFILE_PLAYER, ((u32)pm->slot << 6) | ((u32)(pm->sch & 3) << 3) | real, other, &ang, -1, -1);
+        g_carried_yoshi_egg_params = keep;
+    }
+#if COOP_PERF
+    u32 pt1 = OS_GetTickLo();
+#endif
+#if COOP_MEET_ST
+    {   /* its owner's state as its newest truth (a frame before the meeting) says: the heal
+           (Coop_NsTruth) takes only those from COOP_LS_MEET on, a frame (newcomer) to four
+           (4P residents, the host's relay) later; the copy ran its spawn state meanwhile and
+           the objects reading players (Boos) parted (L3 4P) */
+        daPly_c *c = g_players[pm->slot];
+        u32 st = tr != 0 ? tr->st : 0;
+        if (c != 0 && st != 0 && (u32)c->m_state != st && coop_sync_free_state(st) &&
+            c->m_eating_player == 0) {
+            u8 slot = g_active_player_slot;
+            g_active_player_slot = c->m_player_no;
+            c->change_state(*(daPly_c::MachineState *)st);
+            g_active_player_slot = slot;
+        } else if (c != 0 && st != 0 && (u32)c->m_state != st) {
+            /* in Bowser's intro talk (coop_talk.cpp) */
+            u8 slot = g_active_player_slot;
+            g_active_player_slot = c->m_player_no;
+            coop_talk_meet(c, st);
+            g_active_player_slot = slot;
+        }
+#if COOP_DEBUG
+        coop_log(233, (tr != 0 ? coop_frame_from_16(tr->f) : -1) * 10 + pm->aid, (int)(st & U16_MAX), c ? (int)((u32)c->m_state & U16_MAX) : -1);
+#endif
+    }
+#endif
+    coop_eggs_give(g_players[pm->slot], pm->egg); /* its owner's egg, here as on its console */
+    coop_blob_for(s_four ? pm->aid : -1);
+    coop_health_spawn(pm->slot); /* its owner's health, not what an earlier session left in its slot */
+    coop_peer_counters(pm->slot);
+    s_coin_park[pm->aid & (COOP_MAX_PLAYERS - 1)].on = 0; /* (it stayed: its own count is back) */
+    coop_blob_for(-1);
+#if COOP_PERF
+    u32 pt2 = OS_GetTickLo();
+#endif
+    coop_voice_sync(); /* its character's voice, here too */
+#if COOP_PERF
+    u32 pt3 = OS_GetTickLo();
+#endif
+    coop_red_prep();
+#if COOP_PERF
+    /* 202 the meeting's spawn: body, the rest, voice, red coins (tenths of % of a frame) */
+    coop_log(202, coop_perf_t((u16)(pt1 - pt0)), coop_perf_t((u16)(pt2 - pt1)) * 1000 + coop_perf_t((u16)(OS_GetTickLo() - pt3)) % 1000,
+             coop_perf_t((u16)(pt3 - pt2)));
+#endif
+    coop_log(26, s_sync.F, other.x >> 12, other.z >> 12);
+}
+
+/* The update order by aid too: on the guest its own player (created first
+   by the level) moves behind the other one in the execute list, once that
+   one is alive. Collisions between the two resolve the same way everywhere. */
+struct PriorityList { struct List { void insert_by_priority(void *); }; };
+extern "C" int linked_list_remove(void *list, void *node);
+void coop_native_order(daPly_c *local) {
+    daPly_c *o = g_players[1];
+    if (s_four) { /* every player of the session to the list's end, by aid, once all are alive */
+        int k, aid;
+        if (s_sync.ordered == s_sync.epoch || s_sync.F <= COOP_LS_MEET)
+            return;
+        for (k = 0; k < s_sync.nm; k++) {
+            daPly_c *q = g_players[s_sync.m[k].slot];
+            if (q == 0 || q->alive_state != 1)
+                return;
+        }
+        s_sync.ordered = s_sync.epoch;
+        for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {
+            daPly_c *q = 0;
+            if (aid == coop_get_local_aid())
+                q = local;
+            else
+                for (k = 0; k < s_sync.nm; k++)
+                    if (s_sync.m[k].aid == aid)
+                        q = g_players[s_sync.m[k].slot];
+            if (q == 0)
+                continue;
+            linked_list_remove(&FManagerC::m_execute_manage, &q->manager.behavior_node);
+            ((PriorityList::List *)&FManagerC::m_execute_manage)->insert_by_priority(&q->manager.behavior_node);
+        }
+        coop_log(24, s_sync.F, s_sync.nm, 1);
+        return;
+    }
+    if (coop_get_local_aid() == 0 || o == 0 || o->alive_state != 1 || s_sync.ordered == s_sync.epoch)
+        return;
+    s_sync.ordered = s_sync.epoch;
+    linked_list_remove(&FManagerC::m_execute_manage, &local->manager.behavior_node);
+    ((PriorityList::List *)&FManagerC::m_execute_manage)->insert_by_priority(&local->manager.behavior_node);
+    coop_log(24, s_sync.F, 0, 0);
+}
+
+/* Every link step, any mode: a scene is about to be created (the old one is
+   gone and the next is queued, dScene_c::spawn_if_necessary runs next frame).
+   Seed the random states there, so whatever the new scene's objects draw at
+   their creation is the same on every console. */
+extern "C" u16 g_next_scene_id;
+extern "C" u8 g_scene_alive;
+static void coop_cap_enemy_hook(void);
+extern "C" void coop_save_frame(void); /* coop_save.cpp: the backup writer */
+extern "C" void coop_sync_pre_scene(void) {
+    coop_save_frame(); /* (its hooks before coop_prof's) */
+    MI_CpuClear8(s_kill_a, sizeof(s_kill_a)); /* (the scene's actors go) */
+    if (coop_is_active())
+        coop_cap_enemy_hook(); /* (before the stage's enemies are made) */
+    if (!coop_native() || g_next_scene_id == 391 || g_scene_alive != 0)
+        return;
+    coop_sync_end(3); /* this console leaves the level */
+    s_no_room_level = COOP_NO_LEVEL; /* (a new level: its room is asked again) */
+    coop_log(30, g_next_scene_id, (int)(g_actor_rng & U16_MAX), 0);
+    g_actor_rng = COOP_ACTOR_SEED;
+    g_minigame_rng = COOP_MINIGAME_RNG_SEED;
+}
+
+/* dActor_c::before_behavior's culling under native sync. The game logic reads
+   m_flags 0x08 (off screen), 0x10 (far) and 0x20 (area hidden); from the local
+   camera they would differ between consoles, so for the logic they come from
+   the distance to the nearest player, and nothing is skipped for being out
+   of view (as in VS). The camera's own result is kept in the spare byte at
+   0x0c5 for the drawing. Returns 0 when native sync is off (the normal
+   culling runs), 1 to go on, 2 to skip the update. */
+#include "engine/collision/view_culling.h"
+extern "C++" u8 is_area_showing(int areaId);
+extern "C++" Mat4x3 g_view_mtx;
+extern "C++" dClipper g_clipper;
+extern "C++" u8 g_in_cannon_view;
+extern "C" void MTX_MultVec43(const FxVec3 *v, const Mat4x3 *m, FxVec3 *out);
+#include "engine/math/calc.h"
+static inline u8 &CamBits(dActor_c *a) { return ((u8 *)a)[197]; }
+static void coop_cap_fix(dActor_c *a);
+/* A Power Star the other player takes in a session (daStar_c::collect, the
+   touching player). Its console runs the star-get and leaves the level. Here
+   the star is gone (Collect has counted it in this save) and the world goes
+   on: what Collect started on this console (the cutscene freeze, event bits
+   0x1e/0x1d) is undone, as finish_collection would, and the star dies before
+   its next update (no fanfare). The other player still dances here, in step
+   with its console; its exit_level at the end is skipped (coop_star_exit_level)
+   and the session ends when its console's scene changes. Only the dances that
+   leave the level (talk kinds 0 and 3); silver (2) and message (1) stars stay
+   in lockstep as before. */
+#include "game/actors/item/power_star.h"
+#include "game/stage/stage_events.h"
+extern s8 g_return_sublevel;
+extern u8 g_return_entrance_id;
+extern unsigned int g_next_actor_update_mask, g_actor_update_mask;
+void exit_level(void);
+#define s_sync_current COOP_HOT.nsCur /* the actor whose update runs (coop_sync_cull) */
+static u16 s_star_ep;   /* epoch + 1 of the session whose other player took a star */
+static s8 s_star_ret;   /* g_return_sublevel / g_return_entrance_id at that moment */
+static u8 s_star_ret_e;
+#define s_star_puppet COOP_HOT.starPup /* unique_id of that star, held up here as a picture (coop_star_puppet) */
+static u8 s_star_puppet_k, s_star_puppet_on;
+static u16 s_star_puppet_t;
+static int coop_star_other(daStar_c *s) {
+    daPly_c *me = g_players[0];
+    u8 k;
+    if (s->m_state != daStar_c::STATE_COLLECT_BEGIN || !coop_other_slot(s->m_player))
+        return 0;
+    k = s->pick_talk_state(); /* the kind Collect gave the collector */
+    if (k != 0 && k != 3)
+        return 0;
+    s_star_ep = (u16)(s_sync.epoch + 1);
+    s_star_ret = g_return_sublevel;
+    s_star_ret_e = g_return_entrance_id;
+    s->m_bits.visible = 0;
+    s->untrack_star(s->m_marker_slot);
+    s->track_in_death_table(); /* gone for good; until the dance ends, a picture on it */
+    s_star_puppet = s->unique_id;
+    s_star_puppet_k = k;
+    s_star_puppet_on = 0;
+    s_star_puppet_t = 0;
+    s->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE; /* (its m_flags' copy of the bit) */
+    if (me == 0 || (me->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0) { /* not in a cutscene of its own */
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+        g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+        Event::clear_bit(30);
+        Event::clear_bit(EVENT_COLLECTING_STAR);
+    }
+    coop_log(51, s_sync.F, s->mStarID, k);
+    return 1;
+}
+/* daPly_c::update_star_exit's exit_level (end of a star dance, kinds 0/3):
+   from the other player after coop_star_other in this session, it does not
+   take this console out (the dance's return level, written just before, is
+   put back). */
+void coop_star_exit_level(void) {
+    if (coop_native_running() && coop_other_slot(s_sync_current) && s_star_ep == (u16)(s_sync.epoch + 1)) {
+        s_star_ep = 0;
+        g_return_sublevel = s_star_ret;
+        g_return_entrance_id = s_star_ret_e;
+        coop_log(52, s_sync.F, 0, 0);
+        return;
+    }
+    exit_level();
+}
+/* daPly_c's death states call kill_player / hit_death_plane, which take this
+   console out of the level whoever is dying. The other player's death in a
+   session is its owner's: its console restarts and the session ends, and
+   its copy here waits for that. */
+extern "C" void kill_player(void);
+void hit_death_plane(int arg);
+static int coop_other_dying(void) {
+    return coop_native_running() && coop_other_slot(s_sync_current);
+}
+void coop_kill_player(void) {
+    if (coop_other_dying()) {
+        coop_log(72, s_sync.F, 0, 0);
+        return;
+    }
+    kill_player();
+}
+void coop_hit_death_plane(int arg) {
+    if (coop_other_dying()) {
+        coop_log(72, s_sync.F, 1, arg);
+        return;
+    }
+    hit_death_plane(arg);
+}
+
+static int coop_door_step(dActor_c *a);
+extern "C" int coop_gate_step(dActor_c *a); /* (coop_door.cpp) */
+static int coop_other_talk(dActor_c *a);
+static void coop_cap_gate(dActor_c *a);
+static void coop_flower_gate(dActor_c *a);
+static int coop_star_puppet(daStar_c *s);
+/* The other player, and what its door unlock puts on it (the star, kind 8;
+   the key): drawn in any room. (Out of ITCM: coop_sync_cull asks only for
+   those actor IDs, s_sync_own.) */
+static int coop_with_other(dActor_c *a) {
+    int s;
+    if (coop_other_slot(a))
+        return 1;
+    if (!((a->actor_id_value == PROFILE_STAR && ((daStar_c *)a)->m_kind == daStar_c::KIND_OPEN_ANIM) || a->actor_id_value == PROFILE_OBJ_KEY))
+        return 0;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++) {
+        daPly_c *q = coop_session_player(s);
+        if (q != 0 && vec3_dist(&a->m_pos, &q->m_pos) < (400 << 12))
+            return 1;
+    }
+    return 0;
+}
+static void coop_other_answer(dActor_c *a);
+static void coop_talk_later(void);
+extern "C" int coop_talk_npc(dActor_c *a);  /* (coop_talk.cpp) */
+extern "C" void coop_talk_after(void);
+static void coop_boss_view(dActor_c *a);
+static int coop_is_boss(int id);

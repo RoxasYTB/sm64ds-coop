@@ -28,56 +28,56 @@ extern s16 s_d_pad_angles[];       /* check_input's d-pad angles: [0] with none 
 }
 extern s8 g_next_sublevel;
 
-static CoopLsIn sLkRaw[32];       /* each frame's sample as taken, by frame (the menus') */
-static u32 sLkMute;               /* frames (bit f & 31) whose record went out neutral */
-static u16 sLkHeld;               /* buttons held since the lock: out of the record till released */
-static u8 sLkWhy;                 /* the lock's reasons last frame (log) */
-static u8 sLkPly;                 /* this frame: our player's controller to put back to neutral */
+static CoopLinkStepIn s_lock_raw[32];       /* each frame's sample as taken, by frame (the menus') */
+static u32 s_lock_mute;               /* frames (bit f & 31) whose record went out neutral */
+static u16 s_lock_held;               /* buttons held since the lock: out of the record till released */
+static u8 s_lock_why;                 /* the lock's reasons last frame (log) */
+static u8 s_lock_player;                 /* this frame: our player's controller to put back to neutral */
 
 /* bit 0 pause, 1 message box, 2 cutscene script, 3 level-clear screen, 4 level change */
-static u32 Coop_LockWhy(void) {
+static u32 coop_lock_why(void) {
     return (g_game_paused ? 1u : 0) | (g_msg_box_open ? 2u : 0) | (g_running_kuppa_script ? 4u : 0) |
            (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) ? 8u : 0) | (g_next_sublevel >= 0 ? 16u : 0);
 }
 
-/* Coop_NsCapture: `cur`, this frame's sample, goes under frames lo..hi (and
+/* coop_sync_capture: `cur`, this frame's sample, goes under frames lo..hi (and
    F itself before the meeting). Locked: it goes out neutral. */
-extern "C" void Coop_LockIn(CoopLsIn *cur, s32 F, s32 lo, s32 hi) {
-    CoopLsIn raw = *cur;
-    u32 why = Coop_LockWhy();
+extern "C" void coop_lock_in(CoopLinkStepIn *cur, s32 F, s32 lo, s32 hi) {
+    CoopLinkStepIn raw = *cur;
+    u32 why = coop_lock_why();
     u32 bit;
     s32 f;
-    if (why != sLkWhy) {
-        Coop_Log(114, F, (int)why, sLkWhy); /* 114 F reasons-now reasons-before */
-        sLkWhy = (u8)why;
+    if (why != s_lock_why) {
+        coop_log(114, F, (int)why, s_lock_why); /* 114 F reasons-now reasons-before */
+        s_lock_why = (u8)why;
     }
     if (why != 0) {
-        sLkHeld = raw.keys & ~(PAD_KEY_RIGHT | PAD_KEY_LEFT | PAD_KEY_UP | PAD_KEY_DOWN); /* (the d-pad, a stick in mode 0: held on, it walks on) */
+        s_lock_held = raw.keys & ~(PAD_KEY_RIGHT | PAD_KEY_LEFT | PAD_KEY_UP | PAD_KEY_DOWN); /* (the d-pad, a stick in mode 0: held on, it walks on) */
         cur->keys = 0;
         cur->tx = cur->ty = 0;
         cur->touch &= ~1;
     } else {
-        sLkHeld &= raw.keys;
-        cur->keys &= ~sLkHeld;
+        s_lock_held &= raw.keys;
+        cur->keys &= ~s_lock_held;
     }
-    bit = why != 0; /* (a record only masked is no lock's: slot 0 keeps it, see Coop_LockPly) */
+    bit = why != 0; /* (a record only masked is no lock's: slot 0 keeps it, see coop_lock_player) */
     if (F < COOP_LS_MEET) {
-        sLkRaw[F & 31] = raw;
-        sLkMute = (sLkMute & ~(1u << (F & 31))) | bit << (F & 31);
+        s_lock_raw[F & 31] = raw;
+        s_lock_mute = (s_lock_mute & ~(1u << (F & 31))) | bit << (F & 31);
     }
     for (f = lo; f <= hi; f++) {
-        sLkRaw[f & 31] = raw;
-        sLkMute = (sLkMute & ~(1u << (f & 31))) | bit << (f & 31);
+        s_lock_raw[f & 31] = raw;
+        s_lock_mute = (s_lock_mute & ~(1u << (f & 31))) | bit << (f & 31);
     }
 }
 
-/* Coop_NsStep, slot 0's record for frame F in place: a lock still on gets
+/* coop_sync_step, slot 0's record for frame F in place: a lock still on gets
    the sample back for this console's menus (a message box, the level-clear
    screen and the cutscene read slot 0 from the stage, before the actors). */
-extern "C" void Coop_LockOut(s32 F, InputLogRecord *r) {
-    const CoopLsIn *raw = &sLkRaw[F & 31];
-    sLkPly = 0;
-    if (((sLkMute >> (F & 31)) & 1) == 0 || Coop_LockWhy() == 0)
+extern "C" void coop_lock_out(s32 F, InputLogRecord *r) {
+    const CoopLinkStepIn *raw = &s_lock_raw[F & 31];
+    s_lock_player = 0;
+    if (((s_lock_mute >> (F & 31)) & 1) == 0 || coop_lock_why() == 0)
         return;
     r->keys = raw->keys;
     r->touch.x = raw->tx;
@@ -85,16 +85,16 @@ extern "C" void Coop_LockOut(s32 F, InputLogRecord *r) {
     r->touch.touch = raw->touch & 1;
     /* (a cutscene script: check_input already gives the players nothing but
        the presses and the stick the script itself puts there, kept) */
-    sLkPly = g_running_kuppa_script == 0;
+    s_lock_player = g_running_kuppa_script == 0;
 }
 
-/* Coop_NsOwnRun, before our player's update: its controller as the neutral
+/* coop_sync_own_run, before our player's update: its controller as the neutral
    record makes it on the other console (check_input with nothing held). */
-extern "C" void Coop_LockPly(void) {
+extern "C" void coop_lock_player(void) {
     PadInputState *c = &g_controller_inputs[0];
-    if (!sLkPly)
+    if (!s_lock_player)
         return;
-    sLkPly = 0;
+    s_lock_player = 0;
     c->held = 0;
     c->pressed = 0;
     c->mag = 0;

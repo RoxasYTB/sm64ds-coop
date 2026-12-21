@@ -48,7 +48,16 @@ the castle grounds.
 Each release has its own notes on the [Releases](../../releases) page, and a
 full changelog in [`docs/coop/`](docs/coop).
 
-- 1.3.5 (latest): when the game crashes or freezes, both screens now say
+- 1.3.6 (latest): a new file plays the game's opening in co-op (Peach's
+  letter, Lakitu, the roof), no more white and black flicker after "YOU
+  ARE", no more white screen or crash with TWiLight Menu++ or a flashcard's
+  loader (#32, #20), Dire, Dire Docks' whirlpool takes only the player it
+  caught (#31), and fixes for the coin count (#25), the castle grounds'
+  rabbit (#29), the Ghost Hunt's Big Boo (#30), the rabbits' colours (#37),
+  the cap icons (#27) and cloned files (#36). The crash screen now covers
+  the whole game, from the boot on. **1.3.6 does not pair with 1.3.5 or
+  older.** See the [1.3.6 changelog](docs/coop/CHANGELOG-1.3.6.md).
+- 1.3.5: when the game crashes or freezes, both screens now say
   so, in the game's language, with what a bug report needs: the place in
   the code (function names), the level, the players and a short code that
   `tools/crash_decode.py` reads back. A photo of both screens is enough to
@@ -99,7 +108,7 @@ full changelog in [`docs/coop/`](docs/coop).
 What is still wrong: the [open issues](../../issues),
 [KNOWN-ISSUES.md](docs/coop/KNOWN-ISSUES.md), and the known bugs listed in
 the [v1.3 release notes](../../releases/tag/v1.3) and in the
-[1.3.4 changelog](docs/coop/CHANGELOG-1.3.4.md#known-issues) (still true in 1.3.5).
+[1.3.4 changelog](docs/coop/CHANGELOG-1.3.4.md#known-issues) (still true in 1.3.6).
 
 ## Screenshots
 
@@ -179,7 +188,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
 3. Download the `.xdelta` from the
    [Latest release](../../releases/latest), under *Assets*. Its name carries
    the version, for example
-   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.5.Europe.En.Fr.De.Es.It.xdelta`.
+   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.6.Europe.En.Fr.De.Es.It.xdelta`.
    It is not the game, only the list of changes to make to your dump.
 4. Apply it with an xdelta tool, for example
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser
@@ -188,7 +197,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
    xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
 5. Check the result. Each release's notes give the SHA-1 of the patched
-   ROM. For v1.3.5: `461849d16040ed1a0b8d422fdd1c851e22ba1c52`.
+   ROM. For v1.3.6: `d12082754f6f724f648d5783b6412c72bbee6cb6`.
 6. Give the patched ROM a short name and keep it (for example
    `sm64ds-coop.nds`). Your save is stored under that name (see
    [Saves](#saves)).
@@ -199,7 +208,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
   with the new `.xdelta`. Never apply a new `.xdelta` to an already patched
   ROM: it will not work.
 - Update every console. Versions often do not pair with each other
-  (1.3.5 does not pair with 1.3.4 or older).
+  (1.3.6 does not pair with 1.3.5 or older).
 - Keep the same file name, in the same folder, so the emulator finds your
   save again. Keep a copy of your `.sav` files first: this is a test build.
 
@@ -325,7 +334,7 @@ Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=b
 one bug per issue, titled with what happens and where. The template asks
 for:
 
-1. The version of the co-op (v1.3.5...) and that the ROM is the Europe
+1. The version of the co-op (v1.3.6...) and that the ROM is the Europe
    one (SHA-1 `1367529f...6cd7` before patching).
 2. Where it runs: emulator and its version (melonDS 1.1...) and how the
    players were started (*Launch new instance*, several PCs), or real DS
@@ -862,14 +871,14 @@ portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
 3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest)
    (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
    avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
-   du résultat est dans les notes de chaque version (v1.3.5 :
-   `461849d16040ed1a0b8d422fdd1c851e22ba1c52`).
+   du résultat est dans les notes de chaque version (v1.3.6 :
+   `d12082754f6f724f648d5783b6412c72bbee6cb6`).
 4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
    rangée sous ce nom.
 
 Mettre à jour : repatchez votre dump européen d'origine, jamais
-l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.5 ne
-s'apparie pas avec la 1.3.4 ni les plus anciennes). Gardez le même nom de fichier, dans
+l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.6 ne
+s'apparie pas avec la 1.3.5 ni les plus anciennes). Gardez le même nom de fichier, dans
 le même dossier, pour retrouver vos sauvegardes.
 
 ### Jouer
@@ -895,7 +904,15 @@ le même dossier, pour retrouver vos sauvegardes.
   monde est arrivé. Toutes les consoles doivent avoir exactement la même
   version.
 
-Nouveautés : [1.3.5](docs/coop/CHANGELOG-1.3.5.md) (quand le jeu plante
+Nouveautés : [1.3.6](docs/coop/CHANGELOG-1.3.6.md) (une nouvelle
+sauvegarde joue l'introduction du jeu en coop ; plus de clignotement blanc
+et noir après « YOU ARE » ; plus d'écran blanc ni de plantage avec TWiLight
+Menu++ ou le loader d'une carte flash, #32, #20 ; le tourbillon
+d'Affreux Bassin ne prend que le joueur qu'il a attrapé, #31 ; corrections des
+pièces #25, du lapin des jardins #29, du Roi Boo du Safari Fantôme
+#30, des couleurs des lapins #37, des icônes de casquette #27 et des fichiers
+clonés #36 ; l'écran de plantage couvre tout le jeu dès le démarrage),
+[1.3.5](docs/coop/CHANGELOG-1.3.5.md) (quand le jeu plante
 ou se bloque, les deux écrans le disent dans la langue du jeu, avec ce
 qu'il faut pour un rapport de bug : l'endroit dans le code, le niveau, les
 joueurs et un code court ; une photo des deux écrans suffit),

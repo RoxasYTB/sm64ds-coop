@@ -183,13 +183,16 @@ def compile_mods(force):
     todo = []
     for src in srcs:
         obj = BUILD / "mods" / src.relative_to(REPO / "mods").with_suffix(".o")
-        if force or not obj.is_file() or max(src.stat().st_mtime, hdr_mtime) > obj.stat().st_mtime:
+        # (a source's parts, mods/extra/<stem>/*.inc, are in its translation unit)
+        parts = [p.stat().st_mtime for p in sorted((src.parent / src.stem).glob("*.inc"))]
+        if force or not obj.is_file() or max(src.stat().st_mtime, hdr_mtime, *parts) > obj.stat().st_mtime:
             todo.append((src, obj))
     jobs, n = [], max(1, int(os.environ.get("COOP_JOBS", "3")))
     for src, obj in todo:
         while sum(p.poll() is None for _, p in jobs) >= n:
             time.sleep(0.02)
-        jobs.append(start([*launcher(), str(CC), *CFLAGS, "-i", str(INCLUDE), "-c", str(src), "-o", str(obj)],
+        own = ["-i", str(src.parent)] if (src.parent / src.stem).is_dir() else []  # (its parts, after include/)
+        jobs.append(start([*launcher(), str(CC), *CFLAGS, "-i", str(INCLUDE), *own, "-c", str(src), "-o", str(obj)],
                           f"mwccarm {src.relative_to(REPO)}"))
     for job in jobs:
         finish(job)
@@ -405,7 +408,7 @@ ITCM_OBJS = (
     "vector3_distance.o", "vector3_distance_xz.o",
     "vector3_difference.o", "vector3_yaw_offset.o", "msl_square_root.o",
     "os_irq_enable.o",
-    # per-actor view test (BeforeBehavior/Coop_NsCull, shadows) and matrices
+    # per-actor view test (BeforeBehavior/coop_sync_cull, shadows) and matrices
     "view_culling.o", "fx_matrix43.o",
     # in the room ITCM_EVICT gives: helpers most actors call every frame (approach /
     # turn, model matrices, FX_Div & co: atan2 above calls FX_Div), the per-bone

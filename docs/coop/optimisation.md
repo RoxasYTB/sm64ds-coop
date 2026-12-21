@@ -38,7 +38,7 @@ Relevé du 6 décembre (château + Bataille Bob-omb, deux joueurs) :
 - Code chaud en ITCM (mémoire rapide du processeur) : calculs de vecteurs,
   racine carrée, `atan2`, clipper, matrices, hooks par objet de la coop.
   Environ 7 Ko libérés en RAM principale. Il reste ~700 octets d'ITCM
-  (ROM normale). Dans la ROM perf, `Coop_AfterBehavior`/`Coop_AfterRender`
+  (ROM normale). Dans la ROM perf, `coop_after_behavior`/`coop_after_render`
   restent hors ITCM (leurs chronomètres ne rentrent pas).
 - Attente fine : la boucle d'attente des entrées de l'autre regarde toutes
   les ~0,1 ms au lieu d'attendre un vblank entier.
@@ -117,27 +117,27 @@ seuls le dessin, les ombres, les particules et le moment du réveil peuvent
 différer.
 
 Pièces et collisions (`mods/extra/coop_actors.cpp`, `mods/d_a_coin.cpp`
-→ `asm b Coop_CoinBehavior`)
+→ `asm b coop_coin_behavior`)
 - Pièce posée au repos : chemin court en ITCM (180 octets), qui ne fait que ce
   que le jeu change vraiment, dans le même ordre. Tout autre cas : copie
   verbatim du Behavior d'origine.
 - Boucles de collision `dBgCh_*` : rejet sur un seul axe avant la racine
   carrée (exact, preuve dans le rapport). Concerne tous les objets.
 - 1-up et Roi Bob-omb : pas de sondage du sol pour une ombre non dessinée.
-- Hooks posés chaque image par `Coop_ActorHooks` (depuis `Coop_CapHookIn`),
+- Hooks posés chaque image par `coop_actor_hooks` (depuis `coop_cap_hook_in`),
   seulement si les premières instructions sont celles du jeu (overlays).
 - Pas fait (pas exact) : Bob-omb ordinaire, matrices des pièces au Render.
 - Log perf : 75 (pièces hors chemin ITCM, chemin lent, rayons de sol),
   76 (rejets rapides, appels complets), 77 (sondages 1-up / Roi évités).
 
 Surcoût de la coop (`coop_native.cpp`)
-- `Coop_WxIsUid` : sortie immédiate hors de [plus petit, plus grand] uid
+- `coop_transfer_is_uid` : sortie immédiate hors de [plus petit, plus grand] uid
   (empreintes du transfert ~3-4× plus rapides).
-- `Coop_CcProcess` : propriétaire lu après les tests de position.
-- `Coop_Native`/`NativeRunning`/`Closest` : lecture directe du bloc runtime.
-- `Coop_GoneApply`/`ObjApply` : une seule passe sur la liste des acteurs
+- `coop_collision_process` : propriétaire lu après les tests de position.
+- `coop_native`/`NativeRunning`/`Closest` : lecture directe du bloc runtime.
+- `coop_gone_apply`/`ObjApply` : une seule passe sur la liste des acteurs
   (table par numéro) au lieu d'une par objet : plus de pic à la rencontre.
-- `Coop_RedPal` : un échec de chargement n'est plus retenté chaque image.
+- `coop_red_palette` : un échec de chargement n'est plus retenté chaque image.
 - Pas fait : une seule racine dans `Coop_Closest` (+190 octets d'ITCM).
 
 Visuel (`coop_native.cpp`)
@@ -150,9 +150,9 @@ Visuel (`coop_native.cpp`)
 - L'autre joueur à plus de 2000 unités de notre joueur (réapparaît sous
   1800, pas en vue canon) : ni modèle, ni ombre, ni particules, ni ce qu'il
   porte (carapace, œufs, Bob-omb, bébé pingouin). Mini-carte inchangée.
-- ITCM libérée : blocs rares sortis de `Coop_NsCull`/`NsRenderFlags`/
+- ITCM libérée : blocs rares sortis de `coop_sync_cull`/`NsRenderFlags`/
   `AnsRestore`, table des 17 types d'objets à cas particulier, appels
-  `Coop_OtherTalk`/`OtherAnswer` filtrés par type (-664 octets d'ITCM).
+  `coop_other_talk`/`OtherAnswer` filtrés par type (-664 octets d'ITCM).
 - Log perf : 78 (passage loin/près : image, état, distance), 79 (toutes les
   256 images : Behaviors sans particules, ombres coupées).
 
@@ -181,7 +181,7 @@ Rythme et radio (`mods/extra/coop_pace.cpp`, `mods/Link.cpp`,
 
 Premier test (17 h) : framerate jugé mauvais, même hors niveaux ; le
 log (ROM normale, sans mesures perf) montre le transfert d'arrivée bloqué à
-zéro (95 `901 0 x1`, 97 `0 0 0`) : `Coop_WxApplyAt` sortait tant que les
+zéro (95 `901 0 x1`, 97 `0 0 0`) : `coop_transfer_apply_at` sortait tant que les
 tables n'existaient pas, or c'est lui qui les crée (bug de la synchro
 progressive, corrigé). Chaque session finissait donc au bout de 30 s et
 recommençait. Les attentes (code 23, cumulées par session) restent rares.
@@ -200,7 +200,7 @@ Rapports : `opt2/latency.md`, `engine.md`, `twoplayer.md`, `wifi.md`,
   attente moyenne 74 %), l'invité tourne 3 images derrière (88 `-4 -4`).
   Sans rattrapage, l'écart reste au maximum : l'hôte joue avec ses entrées
   lues avant l'attente (sensation de lourdeur).
-- À-coup n°1 suspecté : rechargement des voix (`Coop_VoiceSync` →
+- À-coup n°1 suspecté : rechargement des voix (`coop_voice_sync` →
   `Sound_LoadVoiceGroup`) à chaque début de session et porte de personnage,
   230-300 Ko lus sur la carte.
 - Radio peu chargée (~140 o utiles par paquet), jamais en retard dans melonDS.
@@ -229,28 +229,28 @@ Compilation : ROM normale ITCM 1312 octets utilisables, RAM principale
 -75 392 octets contre le retail (perf : -98 912). Budgets retail tenus.
 ROMs incompatibles avec les précédentes (GGID `0x64C2`).
 
-Réactivité (`coop_native.cpp` `Coop_NsStep`/`NsPublish`/`NsCapture`, `coop_pace.cpp`)
+Réactivité (`coop_native.cpp` `coop_sync_step`/`NsPublish`/`NsCapture`, `coop_pace.cpp`)
 - Rattrapage réactivé (`COOP_PACE_CATCH 1`) : au plus une image en 1 vblank
   sur 4 (sur 2 dans un moment calme : pause, message, fondu, St_NoControl,
   animation scriptée) ; écart faible : seulement au calme ou après 30 images.
 - Manette lue après l'attente (L2) : une image qui attend capture ses entrées
-  après l'attente (`PAD_Read`) ; chaque image écrite une seule fois (`sLsW`).
+  après l'attente (`PAD_Read`) ; chaque image écrite une seule fois (`s_link_step_w`).
 - Fusion avant publication (R2).
 - `COOP_LS_DELAY 2`, `COOP_LS_MEET 3` (rencontre, spawn, MeetSync,
   `COOP_WX_MF`, `COOP_NS_VF` inchangés).
-- Départ de l'autre vu dans la boucle d'attente (`Coop_PeerLeft`, log 99).
+- Départ de l'autre vu dans la boucle d'attente (`coop_peer_left`, log 99).
 - Log 98 (256 images) : images capturées tard, envoyées tout de suite, réveils de rattrapage.
 
 À-coups
 - Voix : notre groupe n'est plus relu ; voix de l'autre préchargée au
-  chargement du niveau (`Coop_VoPeer`). Log 84 au chargement, 35 (perf) durée.
+  chargement du niveau (`coop_voice_peer`). Log 84 au chargement, 35 (perf) durée.
 - Blob entier (108 o + somme de contrôle) dans la place libre du paquet ;
   reste valable tant que le niveau de l'autre ne change pas ; correction d'un
-  `Coop_MeetSync` exécuté d'un seul côté.
-- Sauvegarde miroir (`Coop_SaveSync`, déplacée dans `coop_native.cpp`) : hors
+  `coop_meet_sync` exécuté d'un seul côté.
+- Sauvegarde miroir (`coop_save_sync`, déplacée dans `coop_native.cpp`) : hors
   session ou à la sortie, forcée après 3600 ticks. Log 29.
-- Départ annoncé dès que la sortie est en file (`NsEnd(3)` dans `Coop_BlobStep`).
-- Palette de l'œuf rouge préparée au spawn (`Coop_RedPrep`).
+- Départ annoncé dès que la sortie est en file (`NsEnd(3)` dans `coop_blob_step`).
+- Palette de l'œuf rouge préparée au spawn (`coop_red_prep`).
 - Radio : compteurs perf (27 paquets/trou max/erreurs, 28 échanges MP et
   vcount) ; `COOP_WM_RETRY` (retry 1, fixFreq 0) codé, désactivé.
 - Icône réseau en jeu (`coop_net.cpp`, écran du haut en bas à gauche, 8,184
@@ -262,7 +262,7 @@ Réactivité (`coop_native.cpp` `Coop_NsStep`/`NsPublish`/`NsCapture`, `coop_pac
   (`état*100+wm*10+barres`, vblanks perdus en attente, `trou*1000+images sans paquet`).
   Sur « LOADING GAME DATA... » (dScMB_c, invité) : l'icône du lobby
   (gLinkIconOamTable, niveau radio WM), que Session_DrawLinkIcon saute car co-op garde
-  gSessionState à 0 ; dessinée par notre slot 3 du graph callback (`Coop_NetMb`).
+  gSessionState à 0 ; dessinée par notre slot 3 du graph callback (`coop_net_loading_scene`).
 - Reste : le `SetNewHatCharacter` de l'autre recharge sa musique de bonus
   (et remplace la nôtre), dans `d_a_ply_methods.cpp`.
 
@@ -325,10 +325,10 @@ Lecture du log (`tools/perflog.py`, nouvelle vue « avant le pic ») :
 - Chargements lents récurrents (67) : animations de Yoshi rechargées en
   boucle (`Y_wait` 5,1 ms, `Y_run`/`Y_walk` 1,8 ms) : le cache
   d'animations ne les garde pas en jeu (54 : 0-3 gardées / 256 images).
-- Début de session F 3 : `Coop_NsSpawn` charge `Y_wait` (5,6 ms) et
+- Début de session F 3 : `coop_sync_spawn` charge `Y_wait` (5,6 ms) et
   `ed_kiss_wait` (2,2 ms) dans le pas coop.
 
-Mesures ajoutées (`coop_prof.cpp`, crochets d'un mot `Coop_PfHook1`) :
+Mesures ajoutées (`coop_prof.cpp`, crochets d'un mot `coop_profile_hook_1`) :
 `OS_SleepThread`, `SaveData::SaveDataToCart`, `NNS_SndArcReadFile`, fil
 principal seulement. 110 `type temps phase*10000+détail` (1 sommeil > 2 ms
 dans mainLoop ou > 50 ms hors, 2 écriture EEPROM `fiche*1000+taille`,
@@ -343,7 +343,7 @@ Retour de test : perfs sans drop visible ; manquaient les états et animations
 de l'autre joueur après un join en cours de niveau, les flags déjà déclenchés,
 les portes et les entrées bloquées.
 
-- Joueur tenu = marionnette (`Coop_PuppetBehavior`, `Coop_NsFix`) : un état
+- Joueur tenu = marionnette (`coop_puppet_behavior`, `coop_sync_fix`) : un état
   que notre copie ne peut pas prendre (rebord, poteau, porte, élan...) n'exécute
   plus sa logique et affiche l'animation et la frame du propriétaire. Son
   collider reste actif. Au join, la tenue est immédiate pendant 30 vérités.
@@ -352,9 +352,9 @@ les portes et les entrées bloquées.
   rebord) : transmis dans `sry`/`sch` après la frame 10, sans octet en plus.
   Log 31.
 - Frame d'animation corrigée par différence (`dfr`), et animation adoptée
-  à la frame actuelle du propriétaire (`coop_head.cpp`, `Coop_AnimAdopt`).
+  à la frame actuelle du propriétaire (`coop_head.cpp`, `coop_anim_adopt`).
 - Tête : le regard caméra (R) de l'autre est reconstruit depuis ses
-  entrées (`Coop_ZoomLook`). Une marionnette garde une tête neutre plus le
+  entrées (`coop_zoom_look`). Une marionnette garde une tête neutre plus le
   regard.
 - Flags (`coop_flags.cpp`) : intro, Lakitu, tutoriels de casquettes,
   Bob-omb copain, portes à clé et à étoiles, clés, interrupteurs, lapins,
@@ -364,7 +364,7 @@ les portes et les entrées bloquées.
   cinématique, écran de sauvegarde et changement de niveau envoient une
   entrée neutre. Log 114 (bits 1 pause, 2 boîte, 4 cinématique, 8 fin de
   niveau, 16 changement).
-- Portes (`coop_door.cpp`, `Coop_DoorStep`) :
+- Portes (`coop_door.cpp`, `coop_door_step`) :
   - une porte à clé ouverte par l'autre s'ouvre enfin ici ;
   - les étoiles du propriétaire sont prises dans `own.pad` après la frame 10 ;
   - la porte peut s'ouvrir en retard (log 73 6) ;
@@ -379,7 +379,7 @@ les portes et les entrées bloquées.
 ## Alarme de désynchro et objets créés en cours de niveau (6 déc., nuit)
 
 - Empreinte (code 20) en trois parties (`mods/extra/coop_spawn.cpp`,
-  `Coop_SpHash`) : 8 bits pour l'état aléatoire des objets (ses 32 bits,
+  `coop_spawn_hash`) : 8 bits pour l'état aléatoire des objets (ses 32 bits,
   le contrôle 47/49 n'en voit que 8), 12 pour les objets du niveau, 12 pour
   les objets créés (sans death id). Le tirage aléatoire des joueurs
   (`sPlayerRng`) en sort : il ne choisit qu'une voix ou

@@ -98,7 +98,7 @@ void d_cc_c_start_player_climb(u32 id, dCc_c *self) {
     self->start_player_climb(id);
 }
 
-extern "C" int Coop_CcSkip(u32 a, u32 b);
+extern "C" int coop_collision_skip(u32 a, u32 b);
 void dCc_c::process() {
     u32 ownerID;
     fx32 vertical_overlap;
@@ -123,7 +123,7 @@ void dCc_c::process() {
             if (shared_flags == 0)
                 continue;
             oid = other->get_owner_id();
-            if ((ownerID != 0 && ownerID == oid) || Coop_CcSkip(ownerID, oid))
+            if ((ownerID != 0 && ownerID == oid) || coop_collision_skip(ownerID, oid))
                 continue; /* sm64ds-coop: a puppet only touches the local player */
 
             FxVec3 &other_position = other->get_pos();

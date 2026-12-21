@@ -2,30 +2,31 @@
    retail slot). Each one gives the same results as the function it takes
    over (same reads of its inputs, same writes, same order where it shows),
    with fewer instructions and memory accesses on the DS's ARM946E-S. They
-   are hooked at run time (Coop_FastTick, every frame, from Coop_ActorHooks:
+   are hooked at run time (coop_fast_tick, every frame, from coop_actor_hooks:
    the function's first words checked, then a jump written over them). */
 #include "base_types.h"
+#include "coop.h"
 #include "nitro/os/os_cache_ops.h"
 #include "nitro/os/os_cpu_mode.h"
 #include "audio/audio_capture_effect.h"
 
-static void Coop_FastHook(void *fn, void *to, const u32 *w, int n) {
+static void coop_fast_hook(void *fn, void *to, const u32 *w, int n) {
     volatile u32 *f = (volatile u32 *)fn;
     int i;
-    if (f[0] == 0xe51ff004u)
+    if (f[0] == COOP_ARM_LDR_PC_NEXT)
         return;
     for (i = 0; i < n; i++)
         if (f[i] != w[i])
             return;
-    f[0] = 0xe51ff004u; /* ldr pc, [pc, #-4] */
+    f[0] = COOP_ARM_LDR_PC_NEXT; /* ldr pc, [pc, #-4] */
     f[1] = (u32)to;
     DC_FlushRange((const void *)f, 8);
     IC_InvalidateRange((void *)f, 8);
 }
 
-static inline s32 Coop_Sat16(s32 v) {
+static inline s32 coop_saturate_16(s32 v) {
     if (v != (s16)v)
-        v = 0x7fff ^ (v >> 31);
+        v = S16_MAX ^ (v >> 31);
     return v;
 }
 
@@ -39,29 +40,29 @@ static inline s32 Coop_Sat16(s32 v) {
    time (4 loads, 2 stores a sample); here a word holds two samples and the
    two-sample lag is one word: one load and one store a word and channel.
    Buffers not word-aligned or shorter than 4 samples go the retail way. */
-static void Coop_WidenSlow(s16 *left, s16 *right, unsigned int len, AudioCaptureEffect *ctx) {
+static void coop_widen_slow(s16 *left, s16 *right, unsigned int len, AudioCaptureEffect *ctx) {
     s32 carry[2];
     int n = len >> 1, i;
     for (i = 0; i < 2; i++)
-        carry[i] = (s16)Coop_Sat16(left[i + n - 2] - right[i + n - 2]);
+        carry[i] = (s16)coop_saturate_16(left[i + n - 2] - right[i + n - 2]);
     for (i = n - 1; i >= 2; i--) {
         s32 d = left[i - 2] - right[i - 2];
-        left[i] = (s16)Coop_Sat16(left[i] + d);
-        right[i] = (s16)Coop_Sat16(right[i] - d);
+        left[i] = (s16)coop_saturate_16(left[i] + d);
+        right[i] = (s16)coop_saturate_16(right[i] - d);
     }
     for (i = 1; i >= 0; i--) {
-        left[i] = (s16)Coop_Sat16(left[i] + ctx->work.history[i]);
-        right[i] = (s16)Coop_Sat16(right[i] - ctx->work.history[i]);
+        left[i] = (s16)coop_saturate_16(left[i] + ctx->work.history[i]);
+        right[i] = (s16)coop_saturate_16(right[i] - ctx->work.history[i]);
     }
     for (i = 0; i < 2; i++)
         ctx->work.history[i] = carry[i];
 }
-/* Coop_Widen's words k = n-1 .. 1 (pL = &L[n-1], pR = &R[n-1], L0 = &L[0]; n >= 2):
+/* coop_widen's words k = n-1 .. 1 (pL = &L[n-1], pR = &R[n-1], L0 = &L[0]; n >= 2):
    one lane's sum v (|v| < 2^17) taken as v << 14, doubled twice by QADD
    (saturating at 2^31) is sat16(v) << 16 exactly; the high lane's carries
    the low lane's bits >> 2 below (< 2^14: no boundary of 2^14 crossed),
    cut by the shifts. Unrolled twice (no register copies). */
-extern "C" asm void Coop_WidenLoop(u32 *pL, u32 *pR, u32 *L0) {
+extern "C" asm void coop_widen_loop(u32 *pL, u32 *pR, u32 *L0) {
     stmdb   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, lr}
     ldr     r3, [r0]
     ldr     r12, [r1]
@@ -135,39 +136,39 @@ L_loop:
 L_done:
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
-extern "C" void Coop_Widen(s16 *left, s16 *right, unsigned int len, AudioCaptureEffect *ctx) {
+extern "C" void coop_widen(s16 *left, s16 *right, unsigned int len, AudioCaptureEffect *ctx) {
     if ((((u32)left | (u32)right | len) & 3) != 0 || len < 8) {
-        Coop_WidenSlow(left, right, len, ctx);
+        coop_widen_slow(left, right, len, ctx);
     } else {
         u32 *L = (u32 *)left, *R = (u32 *)right;
         int k = (int)(len >> 2) - 1;
         u32 l = L[k], r = R[k];
-        s32 c0 = Coop_Sat16((s32)(s16)l - (s16)r);
-        s32 c1 = Coop_Sat16(((s32)l >> 16) - ((s32)r >> 16));
+        s32 c0 = coop_saturate_16((s32)(s16)l - (s16)r);
+        s32 c1 = coop_saturate_16(((s32)l >> 16) - ((s32)r >> 16));
         s32 h0, h1;
-        Coop_WidenLoop(&L[k], &R[k], L); /* (words k..1; word 0 left as it was) */
+        coop_widen_loop(&L[k], &R[k], L); /* (words k..1; word 0 left as it was) */
         l = L[0];
         r = R[0];
         h0 = ctx->work.history[0];
         h1 = ctx->work.history[1];
-        L[0] = (u16)Coop_Sat16((s16)l + h0) | (u32)Coop_Sat16(((s32)l >> 16) + h1) << 16;
-        R[0] = (u16)Coop_Sat16((s16)r - h0) | (u32)Coop_Sat16(((s32)r >> 16) - h1) << 16;
+        L[0] = (u16)coop_saturate_16((s16)l + h0) | (u32)coop_saturate_16(((s32)l >> 16) + h1) << 16;
+        R[0] = (u16)coop_saturate_16((s16)r - h0) | (u32)coop_saturate_16(((s32)r >> 16) - h1) << 16;
         ctx->work.history[0] = c0;
         ctx->work.history[1] = c1;
     }
     DC_FlushRange(left, len);
     DC_FlushRange(right, len);
 }
-static const u32 sFaWWiden[] = {0xe92d41f0u, 0xe24dd008u, 0xe1a04002u, 0xe1a05001u, 0xe1a020a4u, 0xe3a01000u};
+static const u32 s_fast_w_widen[] = {0xe92d41f0u, 0xe24dd008u, 0xe1a04002u, 0xe1a05001u, 0xe1a020a4u, 0xe3a01000u};
 
-/* every frame (Coop_ActorHooks) */
-extern "C" void Coop_FastTick(void) {
+/* every frame (coop_actor_hooks) */
+extern "C" void coop_fast_tick(void) {
     static u8 hooked;
     OSIntrMode e;
     if (hooked)
         return;
     hooked = 1;
     e = OS_DisableInterrupts(); /* (the capture callback runs from an interrupt) */
-    Coop_FastHook((void *)&capture_effect_apply_surround, (void *)&Coop_Widen, sFaWWiden, sizeof(sFaWWiden) / sizeof(sFaWWiden[0]));
+    coop_fast_hook((void *)&capture_effect_apply_surround, (void *)&coop_widen, s_fast_w_widen, sizeof(s_fast_w_widen) / sizeof(s_fast_w_widen[0]));
     OS_RestoreInterrupts(e);
 }

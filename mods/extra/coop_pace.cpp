@@ -96,6 +96,7 @@ static volatile u16 s_pace_vcount_s_0 = 999, s_pace_vcount_s_1, s_pace_vcount_d_
 #ifndef COOP_PACE_EARLY
 #define COOP_PACE_EARLY 1
 #endif
+struct CoopFader { void *vt; s32 curr_interp, speed; }; /* dFader_c */
 #if COOP_PACE_EARLY
 #include "nitro/gx/gx_display.h"
 #include "nitro/gx/gx_2d.h"
@@ -148,7 +149,6 @@ static volatile u8 s_early_wake_held;
 static u32 s_early_wake_t_0; /* the frame's start: its wake or its early start */
 static u8 s_early_wake_frame;        /* the frame now under way began before that vblank */
 static u8 s_early_wake_3d_due;        /* its 3D reset (reset_matrix_stacks) waits for its DRAW phase */
-struct CoopFader { void *vt; s32 curr_interp, speed; }; /* dFader_c */
 extern "C" CoopFader *g_active_scene_fader, *g_transition_fader; /* the scene's fader, the transition's */
 extern CoopFader *g_soft_reset_fader;
 /* a fader whose next advance_fade writes MASTER_BRIGHT (frame start, BeginFrame) */
@@ -192,11 +192,59 @@ static volatile u8 s_catch_up_did;  /* the last wake was a catch-up one (set fro
 static volatile u16 s_catch_up_n;   /* catch-up wakes, for log 98 */
 static u8 s_catch_up_age = 255;    /* frames since the last catch-up wake */
 static u8 s_catch_up_small;         /* frames in a row with lead 0 */
+/* "YOU ARE" to the adventure: the lobby fades to white, then the main menu
+   (scene 1, its init a black blend), its fade out (black, behind the white
+   coop_take_auto_start keeps up), the stage's load (MASTER_BRIGHT back to 0
+   by its init, the menu's dark backdrop) and its first picture unfaded
+   before the fade in: a white, black, white, black flicker where solo goes
+   from the file select to the stage white all along. Held white here from
+   the lobby's fade out done to the stage's fade in begun (from white: no
+   step), at every vblank, the blend as well (white on all planes, as
+   solo's file select leaves it): the stage's init puts MASTER_BRIGHT back
+   to 0 in the vblank, after this, and its first picture shows through. */
+#include "nitro/hw/io_registers.h"
+#include "game/framework/process_root.h"
+#include "game/actor/profile_ids.h"
+extern "C" CoopFader *g_scene_fader; /* the scene's fade (dScene_c::set_faders) */
+extern fBase_c *g_current_scene;
+#include "nitro/gx/gx_2d.h"
+#define COOP_WHITE_PLANES (GX_PLANEMASK_ALL | GX_BLEND_PLANEMASK_BD) /* (dFdColor_c's) */
+#define COOP_WHITE_EVY 16 /* full white (dFdColor_c's FADER_BRIGHTNESS_MAX) */
+#define COOP_WHITE_HOLD_MAX 1200 /* vblanks, 20 s: the menu's wait for the others (10 s) and the stage's load */
+static u16 s_white_hold;  /* vblanks held so far, 0 none */
+static u8 s_white_done;   /* this start's hold is over (until autoStart is back to 0) */
+static void coop_white_hold(const CoopRuntime *rt) {
+    const CoopFader *f = g_scene_fader;
+    if (rt == 0 || f == 0)
+        return;
+    if (s_white_hold == 0) {
+        if (rt->autoStart == 0) {
+            s_white_done = 0;
+            return;
+        }
+        if (s_white_done || f->curr_interp != FX32_CONST(1))
+            return; /* (the lobby's fade out not done) */
+    } else if (s_white_hold >= COOP_WHITE_HOLD_MAX
+               || (g_current_scene != 0 && g_current_scene->actor_id_value == PROFILE_STAGE
+                   && f->speed < 0 && f->curr_interp < FX32_CONST(1))) {
+        s_white_hold = 0;
+        s_white_done = 1;
+        REG_MASTER_BRIGHT = 0;
+        REG_DB_MASTER_BRIGHT = 0;
+        return;
+    }
+    s_white_hold++;
+    REG_MASTER_BRIGHT = GX_MASTER_BRIGHT_WHITE_FULL;
+    REG_DB_MASTER_BRIGHT = GX_MASTER_BRIGHT_WHITE_FULL;
+    G2_SetBlendBrightness(COOP_WHITE_PLANES, COOP_WHITE_EVY);
+    G2S_SetBlendBrightness(COOP_WHITE_PLANES, COOP_WHITE_EVY);
+}
 static void coop_vblank_pace(void) {
     u32 n = s_vblank_n + 1;
 #if COOP_PACE_EARLY
     u8 ew = s_early_wake_due;
 #endif
+    coop_white_hold((const CoopRuntime *)g_mb_segment_buffer);
     s_vblank_n = n;
 #if COOP_PACE_EARLY
     if (ew) {
@@ -388,6 +436,12 @@ static void coop_vblank_pace_on(void) {
     s_vblank_next = OS_GetIrqFunction(OS_IE_V_BLANK);
     OS_SetIrqFunction(OS_IE_V_BLANK, coop_vblank_pace);
     OS_RestoreInterrupts(e);
+}
+
+/* "YOU ARE" begun (coop_intro_aid): the vblank hook on for coop_white_hold
+   (no stage yet on a first session, so no coop_pace_tick) */
+extern "C" void coop_white_hold_on(void) {
+    coop_vblank_pace_on();
 }
 
 /* WM_SetMPDataToPort's callback for every link send (mods/Link.cpp

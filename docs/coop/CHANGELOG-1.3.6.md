@@ -27,6 +27,15 @@ Changes since v1.3.5 (tag `v1.3.5`).
   more: 36 characters); tools/crash_decode.py reads them, and still reads
   the 34 characters of v1.3.5's.
 
+## From "YOU ARE" to the level
+
+- No more white and black flicker between the lobby's "YOU ARE" screen
+  and the level: the screen stays white from the lobby's fade out to the
+  level's fade in, as in solo from the file select. On the way, the game
+  goes through the main menu and loads the level, and each of those
+  showed black for a moment, then the level's first picture before its
+  fade.
+
 ## Dire, Dire Docks' whirlpool (#31)
 
 - The players no longer all die at the whirlpool on the way in. The

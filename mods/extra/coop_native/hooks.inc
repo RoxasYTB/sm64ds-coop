@@ -98,7 +98,9 @@ static dScEntry_c *s_voice_scene;
 extern "C" void *NNS_SndArcGetSeqArcParam(int kind, int id);
 static u8 s_voice_tried, s_voice_said, s_voice_mute; /* s_voice_mute: 1 + 0x122's volume, 0 untouched */
 static u8 s_aid_hold;
+extern "C" void coop_white_hold_on(void); /* (coop_pace.cpp) */
 extern "C" void coop_intro_aid(void) {
+    coop_white_hold_on(); /* white from the lobby's fade out to the stage's fade in */
     if (coop_entry_scene() != 0)
         s_aid_hold = 1; /* coop_entry_voice, once the lobby is gone */
     else

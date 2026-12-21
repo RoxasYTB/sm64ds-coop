@@ -592,6 +592,23 @@ static std::atomic<int> gWatchF0{0}, gWatchF1{100000};
 static std::atomic<u32> gWatchHot{0}, gWatchPly{0}; // + 0x100 bytes there (Mem9: DTCM too), + g_players[4] and their mPos
 static FILE *gWatchF[8];
 static void WatchFrame(LabInst &in);
+// LAB_IOLOG=1: each frame's display registers in run/io_<console>.tsv (a fade, a blank screen, frame
+// by frame): frame, DISPCNT, MASTER_BRIGHT, BLDCNT, BLDY (main, sub each), the backdrop colours
+static void IoLogFrame(LabInst &in) {
+    static const bool on = getenv("LAB_IOLOG") && atoi(getenv("LAB_IOLOG"));
+    static FILE *f[8];
+    if (!on) return;
+    FILE *&o = f[in.id & 7];
+    if (!o) o = fopen((gRun + "/io_" + std::to_string(in.id) + ".tsv").c_str(), "w");
+    if (!o) return;
+    GPU &g = in.nds->GPU;
+    u16 bd[2];
+    memcpy(&bd[0], &g.Palette[0], 2);     // (the backdrop: BG palette 0, main and sub)
+    memcpy(&bd[1], &g.Palette[0x400], 2);
+    fprintf(o, "%llu\t%08x\t%08x\t%04x\t%04x\t%04x\t%04x\t%d\t%d\t%04x\t%04x\n", (unsigned long long)in.frames.load(),
+            g.GPU2D_A.DispCnt, g.GPU2D_B.DispCnt, g.GPU2D_A.MasterBrightness, g.GPU2D_B.MasterBrightness,
+            g.GPU2D_A.BlendCnt, g.GPU2D_B.BlendCnt, g.GPU2D_A.EVY, g.GPU2D_B.EVY, bd[0], bd[1]);
+}
 static std::atomic<int> gWatchAct{-1}; // act=ID: every live object of that actorID, list order ('WTCA' records)
 static std::atomic<u32> gWatchLen{0x480}; // len=: the bytes of each object act= writes (a player is 0x768)
 static void WatchFrame(LabInst &in) {
@@ -824,6 +841,7 @@ static void Inst_Frame(LabInst &in) {
     in.nds->RunFrame();
     HwFrame(in);
     TrFrame(in, keys);
+    IoLogFrame(in);
     if (gWatchDid >= 0 || gWatchAct >= 0) WatchFrame(in);
     in.cpuMs = in.cpuMs * 0.95 + 0.05 * (ThreadCpuMs() - c0);
     in.frameMs = in.frameMs * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t0).count();

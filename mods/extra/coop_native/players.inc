@@ -56,7 +56,7 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
         }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
         const CoopLinkStepIn *r = &pm->in[COOP_LS_MEET & 31];
-        u32 real = (r->touch & 0x20) ? (u32)((r->touch >> 3) & 3) : (u32)(pm->sch & 3);
+        u32 real = (r->touch & COOP_IN_HAS_PLAYER) ? (u32)((r->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) : (u32)(pm->sch & 3);
         u8 keep = g_carried_yoshi_egg_params;
         /* the egg carried in is our own Yoshi's: init_resources (run inside
            Spawn) would give it to any Yoshi it creates */

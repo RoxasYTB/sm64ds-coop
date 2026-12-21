@@ -932,7 +932,7 @@ void link_step(void) {
     g_local_input_record.touch.y = sample.y;
     g_local_input_record.touch.touch = sample.touch;
     g_local_input_record.touch.validity = sample.validity;
-    g_local_input_record.flags |= 0x8000;
+    g_local_input_record.flags |= INPUT_RECORD_PRESENT;
 
     coop_sync_pre_scene();
     sel = g_link_mode;
@@ -1157,7 +1157,7 @@ void link_set_mode(int v) {
 int link_get_signal_level(void) {
     if (coop_is_active())
         return coop_net_level(); /* sm64ds-coop: the co-op link's bars (mods/extra/coop_net.cpp) */
-    if ((g_link_status_flags & 0x8000) == 0)
+    if ((g_link_status_flags & LINK_STATUS_SHARING) == 0)
         return 0;
     return WM_GetLinkLevel();
 }
@@ -1189,13 +1189,13 @@ int link_is_not_host(void) {
 /* Whether player i's record has flag 0x8000 (link_step sets it in each
  * frame's local record, g_local_input_record). */
 int link_is_player_present(int i) {
-    return (g_player_input_records[i].flags & 0x8000) != 0;
+    return (g_player_input_records[i].flags & INPUT_RECORD_PRESENT) != 0;
 }
 
 /* Drop the load request, flag 0x4000 of this console's input record
    (link_raise_load_request), once the course resources are in (dScEntry_c, dScMB_c). */
 void link_drop_load_request(void) {
-    g_local_input_record.flags &= 0xbfff;
+    g_local_input_record.flags &= (u16)~INPUT_RECORD_LOAD_REQUEST;
 }
 
 /* Raise flag 0x4000 of this console's input record, the load request:
@@ -1203,14 +1203,14 @@ void link_drop_load_request(void) {
    (link_step_wireless), which link_is_load_signal_raised reads. dScEntry_c::enter_match_loading
    and link_init raise it; link_drop_load_request drops it. */
 void link_raise_load_request(void) {
-    g_local_input_record.flags |= 0x4000;
+    g_local_input_record.flags |= INPUT_RECORD_LOAD_REQUEST;
 }
 
 /* Flag 0x2000 of player 0's input record (g_player_input_records[0].flags): the load
    signal player 0 raises once every present child has posted its load
    request (link_raise_load_request), and drops when none has. */
 int link_is_load_signal_raised(void) {
-    return (g_player_input_records[0].flags & 0x2000) != 0;
+    return (g_player_input_records[0].flags & INPUT_RECORD_LOAD_SIGNAL) != 0;
 }
 
 /* Raise g_download_play_wait_released, the flag the mode-3 link step (link_step_download_play_parent)
@@ -1260,7 +1260,7 @@ int get_owner_language(void) {
 /* Raise the link handshake flag, 0x1000 of this console's input record
    (session_arm_handshake; link_poll_handshake polls it). */
 void link_raise_handshake_flag(void) {
-    g_local_input_record.flags |= 0x1000;
+    g_local_input_record.flags |= INPUT_RECORD_HANDSHAKE;
 }
 
 /* Clear the link handshake's passed latch (session_arm_handshake). */
@@ -1273,7 +1273,7 @@ void link_clear_handshake_latch(void) {
    latch, once link_step_wireless has set g_link_handshake_passed -- which it does when every
    present player's record carries 0x1000. */
 int link_poll_handshake(void) {
-    g_local_input_record.flags |= 0x1000;
+    g_local_input_record.flags |= INPUT_RECORD_HANDSHAKE;
     if (g_link_handshake_passed != 0) {
         g_link_handshake_passed = 0;
         return 1;
@@ -1288,7 +1288,7 @@ int link_poll_handshake(void) {
 int link_check_file_result(int arg) {
     if (arg != 0)
         return 1;
-    g_link_status_flags |= 0x80;
+    g_link_status_flags |= LINK_STATUS_FILE_READ_FAILED;
     return MB_IsMultiBootChild() != 0;
 }
 
@@ -1296,7 +1296,7 @@ int link_check_file_result(int arg) {
    set by link_check_file_result). load_overlay, unload_overlay and unload_overlay_if_loaded
    then leave the overlay's RAM alone, and dScMb_c waits on it. */
 int link_has_file_read_failed(void) {
-    return (g_link_status_flags & 0x80) != 0;
+    return (g_link_status_flags & LINK_STATUS_FILE_READ_FAILED) != 0;
 }
 
 /* =========================================================================
@@ -2037,7 +2037,7 @@ void coop_guest_wait_link(void) {
        (session_update) from reporting "DS Download Play Failed!". */
     g_session_state = 0;
     g_session_abort_requested = 0;
-    g_link_status_flags &= ~0x9d;
+    g_link_status_flags &= ~LINK_STATUS_ERRORS;
     if (rt == 0 || rt->autoStart)
         return;
     if (!(rt->localState.flags & COOP_FLAG_IN_STAGE)) {
@@ -2047,13 +2047,13 @@ void coop_guest_wait_link(void) {
     g_link_local_player_id = rt->localAid ? rt->localAid : 1;
     /* Let the multiboot scene show "LOADING GAME DATA..." and load the lobby
        at once (its go, link_is_load_signal_raised); the host's start is awaited below. */
-    g_player_input_records[0].flags |= 0x2000;
+    g_player_input_records[0].flags |= INPUT_RECORD_LOAD_SIGNAL;
     /* Leave "LOADING GAME DATA..." once the host is up (it picked its file
        and opened the lobby): pass the scene's handshake (session_is_handshake_done, the
        latch a retail link step sets) and drop to link mode 0, so the lobby
        scene it fades to opens its recruit screen (mode 3, coop_lobby_link:
        the host's screen, not interactive) instead of "YOU ARE". */
-    if (!coop_peer_linked() || !(g_local_input_record.flags & 0x1000))
+    if (!coop_peer_linked() || !(g_local_input_record.flags & INPUT_RECORD_HANDSHAKE))
         return;
     g_link_handshake_passed = 1;
     g_link_local_player_id = 0;

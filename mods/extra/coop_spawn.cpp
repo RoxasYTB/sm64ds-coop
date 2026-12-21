@@ -143,7 +143,7 @@ static u16 coop_spawn_state_16(const dActor_c *a, u32 uLo, u32 uHi, u32 heapLo) 
         if (coin && ((off >= 140 && off < 152) || (off >= 216 && off < 376) || (off >= 872 && off < 920)))
             continue; /* a coin's turn and model matrices (coop_transfer_kind) */
         if (off == 176)
-            v &= ~0x38u;
+            v &= ~(u32)ACTOR_MFLAG_NOT_VISIBLE;
         if ((v >= heapLo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK || (v >= uLo && v < uHi))
             continue; /* a heap or VRAM pointer, an actor's number */
         h = h * 31u + v + off;
@@ -299,7 +299,7 @@ extern "C" void coop_spawn_trace(s32 F, s32 did) {
             if ((o >= 116 && o < 128) || (o >= 196 && o < 204))
                 continue;
             if (o == 176)
-                v &= ~0x38u;
+                v &= ~(u32)ACTOR_MFLAG_NOT_VISIBLE;
             if ((v >= heapLo && v < COOP_RAM_END) || (v >> 24) == COOP_VRAM_BANK || (v >= lo && v < hi))
                 continue;
             h = h * 31u + v + o;

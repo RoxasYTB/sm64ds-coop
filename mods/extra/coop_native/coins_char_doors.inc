@@ -12,10 +12,10 @@ extern "C" fx32 coop_coin_mag(const VecFx32 *cs) {
     /* the frame's start positions (coop_hot_frame), the same tests */
     for (q = COOP_HOT.pp[0], i = COOP_HOT.ppN; i > 0; i--, q += 3) {
         s32 dx = a->m_pos.x - q[0], dy = a->m_pos.y - q[1], dz = a->m_pos.z - q[2];
-        if ((u32)(dx + 0x31ffff) >= 0x63ffffu || (u32)(dy + 0x31ffff) >= 0x63ffffu ||
-            (u32)(dz + 0x31ffff) >= 0x63ffffu)
+        if ((u32)(dx + (COOP_COIN_NEAR - 1)) >= 2u * COOP_COIN_NEAR - 1 || (u32)(dy + (COOP_COIN_NEAR - 1)) >= 2u * COOP_COIN_NEAR - 1 ||
+            (u32)(dz + (COOP_COIN_NEAR - 1)) >= 2u * COOP_COIN_NEAR - 1)
             continue; /* (|d| >= 800 units on one axis) */
-        if ((u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz) < 0x9c3ffce0001ull)
+        if ((u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz) < COOP_COIN_NEAR_SQ)
             return 0;
     }
     return S32_MAX;
@@ -41,13 +41,13 @@ static fx32 coop_coin_mag_live(const dActor_c *a) {
         dx = a->m_pos.x - p->m_pos.x;
         dy = a->m_pos.y - p->m_pos.y;
         dz = a->m_pos.z - p->m_pos.z;
-        if (dx >= 0x320000 || dx <= -0x320000 || dy >= 0x320000 || dy <= -0x320000 || dz >= 0x320000 ||
-            dz <= -0x320000)
+        if (dx >= COOP_COIN_NEAR || dx <= -COOP_COIN_NEAR || dy >= COOP_COIN_NEAR || dy <= -COOP_COIN_NEAR ||
+            dz >= COOP_COIN_NEAR || dz <= -COOP_COIN_NEAR)
             continue; /* (800 units on one axis: farther than the test, no root) */
-        /* Both callers ask < 0x64000 only: vec3_dist >> 3 < 0x64000, i.e.
-           round(sqrt(sq)) < N = 0x320000 (cstd::sqrt rounds), i.e. sq < N^2 - N + 1. The first one that
+        /* Both callers ask < COOP_COIN_MAG_NEAR only: round(sqrt(sq)) <
+           COOP_COIN_NEAR, i.e. sq < COOP_COIN_NEAR_SQ. The first one that
            near answers, no root (L8 4P: 0.75 % of the DS time) */
-        if ((u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz) < 0x9c3ffce0001ull)
+        if ((u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz) < COOP_COIN_NEAR_SQ)
             return 0;
     }
     return best;

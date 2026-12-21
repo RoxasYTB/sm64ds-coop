@@ -83,7 +83,9 @@ extern s8 g_num_stage_stars[];
 /* CoopLinkStepOwn.mouth: the mouth's timer (COOP_NS_MM), the invincibility (COOP_NS_INV), bit 15 airborne */
 #if COOP_FIX_INVTIMER
 #define COOP_NS_MM 0x1ffu
-#define COOP_NS_INV(m) ((s32)(((u32)(m) >> 9) & 0x3f))
+#define COOP_NS_INV_SHIFT 9    /* mouth: the invincibility timer's 6 bits */
+#define COOP_NS_INV_MASK  0x3f
+#define COOP_NS_INV(m) ((s32)(((u32)(m) >> COOP_NS_INV_SHIFT) & COOP_NS_INV_MASK))
 #else
 #define COOP_NS_MM 0x7fffu
 #endif

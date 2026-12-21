@@ -275,28 +275,31 @@ static int coop_save_hook(void *fn, void *to, u32 *tramp, u32 w1) {
     IC_InvalidateRange((void *)f, 8);
     return 1;
 }
+/* the retail functions' second words (after COOP_ARM_PUSH_R4_R11_LR) */
+#define COOP_SV_WRITE_WORD_1 0xe24dd02cu /* sub sp, sp, #0x2c: save_data_to_cart */
+#define COOP_SV_READ_WORD_1  0xe24dd03cu /* sub sp, sp, #0x3c: read_data_from_cart */
 static int coop_save_start(void) {
     s32 id;
     volatile u32 *w = (volatile u32 *)(void *)&SaveImage::save_data_to_cart;
     volatile u32 *r = (volatile u32 *)(void *)&SaveImage::read_data_from_cart;
-    if (w[0] != COOP_ARM_PUSH_R4_R11_LR || w[1] != 0xe24dd02cu || r[0] != COOP_ARM_PUSH_R4_R11_LR || r[1] != 0xe24dd03cu)
+    if (w[0] != COOP_ARM_PUSH_R4_R11_LR || w[1] != COOP_SV_WRITE_WORD_1 || r[0] != COOP_ARM_PUSH_R4_R11_LR || r[1] != COOP_SV_READ_WORD_1)
         return 2; /* not the retail words (hooked already) */
     if (gCurrentBackupSpec == 0 || CARD_GetCurrentBackupType() != 3329 || CARD_GetBackupTotalSize() != 8192)
-        return 1 + 4 * coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, 0xe24dd02cu); /* not the EEPROM 64 Kbit the game identifies: the lent-file check alone */
+        return 1 + 4 * coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, COOP_SV_WRITE_WORD_1); /* not the EEPROM 64 Kbit the game identifies: the lent-file check alone */
     if ((id = OS_GetLockID()) < 0)
-        return 3 + 4 * coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, 0xe24dd02cu);
+        return 3 + 4 * coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, COOP_SV_WRITE_WORD_1);
     s_lock = (u16)id;
     s_thread.id = OS_THREAD_MAX_NUM;
     OS_CreateThread(&s_thread, coop_save_main, 0, s_stack + COOP_SV_STK / 8, COOP_SV_STK,
                     OS_GetThreadPriority(&OSi_LauncherThread) + 1);
     if (s_thread.id >= OS_THREAD_MAX_NUM || OSi_ThreadInfo.entry[s_thread.id] != &s_thread) {
         OS_ReleaseLockID(s_lock);
-        return 4 + 4 * coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, 0xe24dd02cu); /* no thread id left */
+        return 4 + 4 * coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, COOP_SV_WRITE_WORD_1); /* no thread id left */
     }
     OS_WakeupThreadDirect(&s_thread); /* (it sleeps on s_work_q at once) */
     s_on = 1;
-    coop_save_hook((void *)r, (void *)&coop_save_read, s_read_t, 0xe24dd03cu);
-    coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, 0xe24dd02cu);
+    coop_save_hook((void *)r, (void *)&coop_save_read, s_read_t, COOP_SV_READ_WORD_1);
+    coop_save_hook((void *)w, (void *)&coop_save_write, s_write_t, COOP_SV_WRITE_WORD_1);
     return 0;
 }
 extern "C" int coop_save_bg(void) { return s_on; }
@@ -400,7 +403,7 @@ extern "C" int coop_host_file_wait(void *scene) {
     if (g_coop_host_has == COOP_HF_ALL || s_host_half_wait >= COOP_HF_MAX)
         return 0;
     if (++s_host_half_wait == 1 || s_host_half_wait == COOP_HF_MAX)
-        coop_log(272, s_host_half_wait, (int)(g_coop_host_has & 0xfff), (int)(g_coop_host_has >> 12));
+        coop_log(272, s_host_half_wait, (int)(g_coop_host_has & COOP_LOG_LOW12), (int)(g_coop_host_has >> 12));
     return 1;
 }
 extern "C" void coop_guest_file(CoopRuntime *rt) {
@@ -433,7 +436,7 @@ extern "C" void coop_guest_file(CoopRuntime *rt) {
             if (has != 0)
                 how = 3;
             MI_CpuCopy8(blank, rt->savedFile, sizeof(SaveFileData));
-            coop_log(272, s_host_half_wait, (int)(has & 0xfff), (int)(has >> 12));
+            coop_log(272, s_host_half_wait, (int)(has & COOP_LOG_LOW12), (int)(has >> 12));
         }
     }
     for (i = 0; i < 30; i++) {

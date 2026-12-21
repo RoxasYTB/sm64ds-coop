@@ -5,6 +5,7 @@
 #include "coop.h"
 #include "nitro/hw/memory_map.h"
 #include "nitro/hw/io_registers.h"
+#include "nitro/pad/pad_key_masks.h"
 #include "game/player/player_actor.h"
 #include "game/actor/game_actor.h"
 #include "game/player/player_input_log.h"

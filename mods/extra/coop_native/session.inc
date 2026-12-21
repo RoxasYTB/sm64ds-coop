@@ -590,7 +590,7 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
        climb, a bounce), for the held copy that runs none of its own code */
     o->mouth = (u16)((p->m_mouth_hold_timer & COOP_NS_MM) | (p->m_is_airborne != 0 ? 32768u : 0));
 #if COOP_FIX_INVTIMER
-    o->mouth |= (u16)((p->m_invincible_timer > 63 ? 63 : p->m_invincible_timer) << 9);
+    o->mouth |= (u16)((p->m_invincible_timer > COOP_NS_INV_MASK ? COOP_NS_INV_MASK : p->m_invincible_timer) << COOP_NS_INV_SHIFT);
 #endif
     o->area = p->m_area_id;
     o->pad = 0;
@@ -606,6 +606,12 @@ extern "C" u32 coop_talk_id(const daPly_c *p);
 extern "C" int coop_talk_meet(daPly_c *c, u32 st);
 extern "C" void coop_talk_koopa_free(void);
 extern "C" void coop_talk_step(daPly_c *q, u32 st, u8 step, u8 base);
+/* CoopSyncV.tm: the state's timer (15 bits), or in a talk the talk's id
+   (6 low bits) and the head's pitch; the body's animation plays once */
+#define COOP_TM_ONCE       0x8000u
+#define COOP_TM_TALK       0x4000u
+#define COOP_TM_TALK_ID    0x3f
+#define COOP_TM_TALK_SHIFT 8
 static void coop_sync_take_v(CoopSyncV *v, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     u32 tm = p->m_state_timer > S16_MAX ? S16_MAX : p->m_state_timer;
@@ -616,8 +622,8 @@ static void coop_sync_take_v(CoopSyncV *v, daPly_c *p, s32 f) {
     v->xz = (s32)(((u32)(u16)(s16)(p->m_speed.x >> 8) << 16) | (u16)(s16)(p->m_speed.z >> 8));
     /* where its state is: the sleep's stage and the time to the next one */
     if (coop_sync_talk_stats((u32)p->m_state))
-        tm = 0x4000u | (tk & 0x3f) << 8 | (p->m_head_rot_mode == 3 ? (u8)(p->m_head_rot[0] >> 8) : 0);
-    v->tm = (u16)(tm | (body != 0 && (body->num_frames_and_flags & ANIM_FLAG_MASK) ? 32768u : 0));
+        tm = COOP_TM_TALK | (tk & COOP_TM_TALK_ID) << COOP_TM_TALK_SHIFT | (p->m_head_rot_mode == 3 ? (u8)(p->m_head_rot[0] >> 8) : 0);
+    v->tm = (u16)(tm | (body != 0 && (body->num_frames_and_flags & ANIM_FLAG_MASK) ? COOP_TM_ONCE : 0));
     v->step = (u8)(p->m_state_step | (tk >> 6) << 4); /* (a talk's steps: 0-8) */
 }
 static s32 coop_sync_vx(s32 xz) { return (s32)(s16)(u16)((u32)xz >> 16) * 256; }
@@ -699,7 +705,7 @@ static fx32 coop_sync_frame_in(const dExtAnm2Model_c *b, fx32 fr) {
 static void coop_sync_once(daPly_c *q, u32 tm) {
     dExtAnm2Model_c *b = q->m_models.m_body_models[q->get_body_model_id(q->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (b != 0 && ((b->num_frames_and_flags & ANIM_FLAG_MASK) != 0) != ((tm >> 15) & 1))
-        b->num_frames_and_flags = (b->num_frames_and_flags & ANIM_FRAME_COUNT_MASK) | (tm & 0x8000 ? (u32)ANIM_PLAY_ONCE : 0);
+        b->num_frames_and_flags = (b->num_frames_and_flags & ANIM_FRAME_COUNT_MASK) | (tm & COOP_TM_ONCE ? (u32)ANIM_PLAY_ONCE : 0);
 }
 
 /* The truth for frame f (the other player as its owner ran it) against our
@@ -772,10 +778,10 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
     }
     /* the owner began a talk ours did not: ours begins it too, with the
        same NPC (its box's count from the record at f: coop_talk.cpp) */
-    if (sp && coop_talk_truth(q, t->st, tv->tm, tv->step, tf, (u8)(pm->in[tf & 31].pad & 0x3f)))
+    if (sp && coop_talk_truth(q, t->st, tv->tm, tv->step, tf, (u8)(pm->in[tf & 31].pad & COOP_IN_MSG_SEQ)))
         healed = 1;
     if (sp)
-        coop_talk_step(q, t->st, tv->step, (u8)(pm->in[tf & 31].pad & 0x3f)); /* (Bowser's box, a newcomer's copy) */
+        coop_talk_step(q, t->st, tv->step, (u8)(pm->in[tf & 31].pad & COOP_IN_MSG_SEQ)); /* (Bowser's box, a newcomer's copy) */
     hold = t->st != h->st && !healed && (u32)q->m_state != t->st && q->m_eating_player == 0;
     /* the same state at a step ours cannot take (its spawn's level entrance
        against the owner's), right after the meeting or while still held:
@@ -829,7 +835,7 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
             h = &pm->hist[g & 15];
             if (h->f == (s16)g) {
                 s32 v = COOP_NS_INV(t->mouth) - (g - tf);
-                h->mouth = (u16)((h->mouth & ~(0x3fu << 9)) | (u32)(v < 0 ? 0 : v) << 9);
+                h->mouth = (u16)((h->mouth & ~((u32)COOP_NS_INV_MASK << COOP_NS_INV_SHIFT)) | (u32)(v < 0 ? 0 : v) << COOP_NS_INV_SHIFT);
             }
         }
         h = &pm->hist[t->f & 15];
@@ -907,7 +913,7 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
                 aligned |= 2;
             }
         }
-        if (sp && coop_sync_talk_stats(t->st) && (tv->tm & 0x4000) && ((tv->tm ^ hv->tm) & U8_MAX) &&
+        if (sp && coop_sync_talk_stats(t->st) && (tv->tm & COOP_TM_TALK) && ((tv->tm ^ hv->tm) & U8_MAX) &&
             (tv->step & 15) >= 2 && q->m_state_step >= 2 && (u8)(q->m_head_rot[0] >> 8) != (u8)tv->tm) {
             /* both talking: the head's pitch its owner's (the box, the target are its console's).
                Both turned (past step 1: a talk begun late here turns later); one already
@@ -996,7 +1002,7 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
                 v->step = (u8)step;
             if (aligned & 2) {
                 s32 tm = (s32)(tv->tm & S16_MAX) - (g - tf);
-                v->tm = (u16)((v->tm & 0x8000) | (tm < 0 ? 0 : tm));
+                v->tm = (u16)((v->tm & COOP_TM_ONCE) | (tm < 0 ? 0 : tm));
             }
         }
     }

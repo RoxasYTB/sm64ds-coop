@@ -71,7 +71,7 @@ static int coop_star_puppet(daStar_c *s) {
         s->m_scale.x = s->m_scale.y = s->m_scale.z = q->m_is_mega ? FX32_CONST(3) : FX32_CONST(1);
         s->stop_motion();
         s->m_anm_model1.set_anim((BCAFile *)(q->m_is_underwater ? g_power_star_swim_get_animation_file : g_power_star_get_animation_file).file_ptr,
-                              0x40000000, 4096, 0);
+                              ANIM_PLAY_ONCE, FX32_ONE, 0);
     }
     s->m_pos = q->m_pos;
     s->m_prev_angle.y = q->m_angle.y;
@@ -79,15 +79,20 @@ static int coop_star_puppet(daStar_c *s) {
     s->update_model_matrix();
     return 2;
 }
+/* file_flags: a door unlocked (with a star, with a key), shifted by its
+   variant's entry; a key held (door.cpp's DOOR_SAVE_* and key bits) */
+#define COOP_DOOR_STAR_UNLOCKED 0x8000u
+#define COOP_DOOR_KEY_UNLOCKED  0x100u
+#define COOP_DOOR_KEY_HELD      2u
 /* The door's save bit, from the first frame of its unlock (retail: the
    last), whoever unlocks it: the other player cannot find it locked again
    while the unlock still plays, nor after a session that ends mid-way */
 static void coop_door_flag(daDoor_c *d) {
     const s8 *e = g_door_variant_table + (d->create_param << 4);
     if (d->m_state == (void *)s_unlocking_with_star_state)
-        g_save_block.file.file_flags |= 0x8000u << e[10];
+        g_save_block.file.file_flags |= COOP_DOOR_STAR_UNLOCKED << e[10];
     else if (d->m_state == (void *)s_unlocking_with_key_state)
-        g_save_block.file.file_flags |= 0x100u << e[10];
+        g_save_block.file.file_flags |= COOP_DOOR_KEY_UNLOCKED << e[10];
 }
 /* The other player missed the door's start here (a puppet of its truths,
    coop_sync_fix hold: here it was not walking or waiting when it reached the
@@ -202,9 +207,9 @@ static int coop_door_plain(daDoor_c *d) {
     if (g_door_character_intro_active != 0)
         return 0;
     if (e[8] >= 0)
-        return (f & (0x8000u << e[10])) != 0;
+        return (f & (COOP_DOOR_STAR_UNLOCKED << e[10])) != 0;
     if (e[9] >= 0)
-        return (f & (0x100u << e[10])) != 0;
+        return (f & (COOP_DOOR_KEY_UNLOCKED << e[10])) != 0;
     return 1;
 }
 /* A character door's variant for the player passing it (coop_char_doors' rule,
@@ -301,13 +306,13 @@ static int coop_door_unlock(daDoor_c *d, daPly_c *pl) {
     u32 f = g_save_block.file.file_flags;
     int held = coop_door_held(pl->m_player_no);
     if (e[8] >= 0) {
-        if ((f & (0x8000u << e[10])) != 0 || coop_door_stars(pl->m_player_no) < e[8]) /* (its stars, not ours) */
+        if ((f & (COOP_DOOR_STAR_UNLOCKED << e[10])) != 0 || coop_door_stars(pl->m_player_no) < e[8]) /* (its stars, not ours) */
             return 0;
         if ((!held && pl->try_talk_to_door(0) != 0) || coop_door_late(pl, 14))
             d->set_state(s_unlocking_with_star_state, (int)pl);
         return 1;
     }
-    if (e[9] < 0 || d->m_key_model_idx != 0 || (f & (0x100u << e[10])) != 0 || (f & (2u << e[9])) == 0)
+    if (e[9] < 0 || d->m_key_model_idx != 0 || (f & (COOP_DOOR_KEY_UNLOCKED << e[10])) != 0 || (f & (COOP_DOOR_KEY_HELD << e[9])) == 0)
         return 0;
     if ((!held && pl->try_talk_to_key_door() != 0) || coop_door_late(pl, 11))
         d->set_state(s_unlocking_with_key_state, (int)pl); /* its enter: place_player, the key */

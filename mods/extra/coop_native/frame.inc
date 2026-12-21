@@ -22,8 +22,8 @@ static void coop_transfer_repair(s32 F) {
         all |= (u8)(1u << s_sync.m[k].aid);
     for (aid = 0; aid < COOP_MAX_PLAYERS && T < 0; aid++) { /* the first ask, by aid */
         const CoopLinkStepIn *r = (all >> aid) & 1 ? coop_rec_of_aid(aid, F) : 0;
-        if (r != 0 && (r->keys & 0x8000)) {
-            T = ((r->keys >> 12) & 1) | ((r->keys >> 13) & 2);
+        if (r != 0 && (r->keys & COOP_IN_REPAIR)) {
+            T = ((r->keys >> COOP_IN_REPAIR_LO) & 1) | ((r->keys >> COOP_IN_REPAIR_HI) & 2);
             if (!((all >> T) & 1))
                 T = -1;
         }
@@ -200,15 +200,15 @@ static void coop_sync_capture(s32 F) {
     /* bit 7: this console's pause menu is open (its player stands still) */
     if (g_controller_inputs[0].mode != s_sync.modeSet)
         s_sync.myMode = g_controller_inputs[0].mode; /* changed in the pause menu */
-    cur.touch = (u8)((g_local_input_record.touch.touch & 1) | ((s_sync.myMode & 3) << 1) | (g_game_paused ? 128 : 0) |
-                     (g_players[0] != 0 ? 0x20 | ((g_players[0]->m_character & 3) << 3) : 0) |
-                     ((g_save_block.file.event_flags & FILE_EVENT_LAKITU_TALK_DONE) ? 64 : 0)); /* 0x40: Lakitu's talk done here */
+    cur.touch = (u8)((g_local_input_record.touch.touch & 1) | ((s_sync.myMode & 3) << 1) | (g_game_paused ? COOP_IN_PAUSED : 0) |
+                     (g_players[0] != 0 ? COOP_IN_HAS_PLAYER | ((g_players[0]->m_character & COOP_IN_CHAR_MASK) << COOP_IN_CHAR_SHIFT) : 0) |
+                     ((g_save_block.file.event_flags & FILE_EVENT_LAKITU_TALK_DONE) ? COOP_IN_LAKITU_DONE : 0));
     if (s_sync.msgWas && !g_msg_box_open) {
         s_sync.msgSeq++; /* a local message box closed: its talker may go on */
         s_sync.msgAns = g_msg_choice_result & 3; /* with its choice, still held after the box */
     }
     s_sync.msgWas = g_msg_box_open;
-    cur.pad = (u8)((s_sync.msgSeq & 0x3f) | s_sync.msgAns << 6);
+    cur.pad = (u8)((s_sync.msgSeq & COOP_IN_MSG_SEQ) | s_sync.msgAns << COOP_IN_ANS_SHIFT);
     coop_lock_in(&cur, F, s_link_step_w + 1, want); /* a lock here: no input out (coop_lock.cpp) */
     if (s_repair_want && s_four && !s_repair_join) { /* (whom: from all the fingerprints held now) */
         u8 t = coop_repair_pick(coop_get_local_aid() & (COOP_MAX_PLAYERS - 1));
@@ -218,9 +218,9 @@ static void coop_sync_capture(s32 F) {
             s_repair_t = t;
     }
     if (s_repair_want) /* a repair asked, of aid s_repair_t (no buttons: PAD_ALL_MASK 0x2fff; past the lock) */
-        cur.keys |= (u16)(0x8000 | (s_repair_t & 1) << 12 | (s_repair_t & 2) << 13);
+        cur.keys |= (u16)(COOP_IN_REPAIR | (s_repair_t & 1) << COOP_IN_REPAIR_LO | (s_repair_t & 2) << COOP_IN_REPAIR_HI);
     else if (coop_boss_ask(F))
-        cur.keys |= 0x4000; /* a boss arena's intro waits (issue #12, coop_boss_session) */
+        cur.keys |= COOP_IN_BOSS_WAIT; /* (issue #12) */
     /* before the other player is here (frame COOP_LS_MEET) our own runs
        only on this console: it keeps its live input, no gap at a meeting
        (the other never reads our records before MEET) */
@@ -517,7 +517,8 @@ extern "C" int coop_sync_step(void) {
         s_sync.hashF[i] = F;
         s_sync.hashOut = s_sync.hash[i];
 #if COOP_LOG
-        if (g_coop_perf_ab & 0x100)
+#define COOP_AB_LOG_HASHES 0x100 /* g_coop_perf_ab (the lab's): log 272, each fingerprint */
+        if (g_coop_perf_ab & COOP_AB_LOG_HASHES)
             coop_log(272, F, (int)s_sync.hash[i], (int)g_coop_perf_ab);
 #endif
         /* one taken while our transfer still applies goes to no one: we skip
@@ -843,11 +844,11 @@ extern "C" int coop_sync_step(void) {
             continue; /* (no console's player in that slot) */
         in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[F & 31];
         r->frame = F;
-        if (in->keys & 0x8000)
+        if (in->keys & COOP_IN_REPAIR)
             s_repair_seen = 1;
-        else if (in->keys & 0x4000)
+        else if (in->keys & COOP_IN_BOSS_WAIT)
             bossAsk = 1; /* (a boss arena's intro waits: coop_boss_session) */
-        r->keys = in->keys & 0x2fff;
+        r->keys = in->keys & COOP_IN_KEYS;
         r->input_yaw = in->yaw;
         s_sync.camYaw[slot] = in->yaw; /* (kept: a pause puts the live yaw in the record) */
         r->touch.x = in->tx;
@@ -858,21 +859,21 @@ extern "C" int coop_sync_step(void) {
            frames later (its run of us is then put back by the corrections).
            A frame recorded during a pause carries no buttons: the menu's
            own presses (the one that closes it too) never reach the player. */
-        s_sync.slotPaused[slot] = slot == 0 ? (g_game_paused != 0) : (u8)(in->touch >> 7);
-        if (in->touch & 0x80) {
+        s_sync.slotPaused[slot] = slot == 0 ? (g_game_paused != 0) : (u8)(in->touch >> COOP_IN_PAUSED_SHIFT);
+        if (in->touch & COOP_IN_PAUSED) {
             r->keys = 0;
             r->touch.touch = 0;
         }
         r->touch.validity = 0;
-        s_sync.msgNow[slot] = in->pad & 0x3f;
-        s_sync.ansNow[slot] = in->pad >> 6;
+        s_sync.msgNow[slot] = in->pad & COOP_IN_MSG_SEQ;
+        s_sync.ansNow[slot] = in->pad >> COOP_IN_ANS_SHIFT;
         /* the other one went through a character door on its console */
-        if (slot != 0 && (in->touch & 0x20) && g_players[slot] != 0 && g_players[slot]->m_character != ((in->touch >> 3) & 3) &&
+        if (slot != 0 && (in->touch & COOP_IN_HAS_PLAYER) && g_players[slot] != 0 && g_players[slot]->m_character != ((in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) &&
             F - s_peer_char_fs[slot] > COOP_LS_DELAY + 1) /* (a door here just changed it: these records predate it; its delay, at most this) */
-            coop_set_peer_char_of(slot, (in->touch >> 3) & 3);
+            coop_set_peer_char_of(slot, (in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK);
         /* Lakitu talked to one of them (on its console only): the key rabbit
            comes out on both at this frame (coop_sync_cull, the rabbit's flag) */
-        if ((in->touch & 0x40) && (F >= COOP_LS_MEET || slot == 0) && !s_sync.keyOn) {
+        if ((in->touch & COOP_IN_LAKITU_DONE) && (F >= COOP_LS_MEET || slot == 0) && !s_sync.keyOn) {
             s_sync.keyOn = 1;
             g_save_block.file.event_flags |= FILE_EVENT_LAKITU_TALK_DONE; /* (the key on the map too) */
             coop_flags_lakitu(); /* a hidden Lakitu here goes before this frame runs */
@@ -899,7 +900,7 @@ extern "C" int coop_sync_step(void) {
 #endif
     coop_view_frame(); /* the logic culling's cameras for frame F */
     coop_lock_out(F, &g_player_input_records[0]); /* a lock on: our menus read our real pad (coop_lock.cpp) */
-    {   /* Issue #11: a player's talk (st_talk_main) sets the 0x800000 bit of
+    {   /* Issue #11: a player's talk (st_talk_main) sets ACTOR_UPDATE_MASK_TALK in
            g_next_actor_update_mask on every console running that player, and the
            stage opens its pause menu only with the mask clear: nobody could
            pause during another player's message. Our START with no box of ours
@@ -907,7 +908,7 @@ extern "C" int coop_sync_step(void) {
            the first actor runs (coop_answer_slow), the actors' gates as on every
            console. */
         extern unsigned int g_next_actor_update_mask;
-        if (!g_game_paused && !g_msg_box_open && g_next_actor_update_mask == 0x800000 && (g_player_input_records[0].keys & 8)) {
+        if (!g_game_paused && !g_msg_box_open && g_next_actor_update_mask == ACTOR_UPDATE_MASK_TALK && (g_player_input_records[0].keys & PAD_BUTTON_START)) {
             g_next_actor_update_mask = 0;
             COOP_HOT.ansSet |= 4;
             coop_log(260, F, 0, 0);

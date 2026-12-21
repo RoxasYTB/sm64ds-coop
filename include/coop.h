@@ -56,10 +56,18 @@ extern "C" {
 #define COOP_ARM_BRANCH_REACH 0x2000000    /* a branch's reach (bytes, either way) */
 /* a log argument: an address's low 24 bits (its bank is known) */
 #define COOP_LOG_LOW24        0xffffff
+#define COOP_LOG_LOW12 0xfff    /* (a log's value split in 12-bit halves: low, then >> 12) */
 /* main RAM with the debugger's extra 4 MB (a pointer test), and VRAM's bank */
 #define COOP_RAM_END          0x02800000u
 #define COOP_VRAM_BANK        6
 #define COOP_DISPCNT_OBJ_EXT_PLTT 0x80000000u /* DISPCNT bit 31: OBJ extended palettes */
+
+/* A coin's collider is on with a player nearer than this (coop_coin_mag's
+   callers: vec3_dist >> 3), i.e. COOP_COIN_NEAR in fx32 (800 units) */
+#define COOP_COIN_MAG_NEAR 0x64000
+#define COOP_COIN_NEAR     (COOP_COIN_MAG_NEAR << 3)
+/* round(sqrt(sq)) < COOP_COIN_NEAR (cstd::sqrt rounds) is sq < N^2 - N + 1 */
+#define COOP_COIN_NEAR_SQ  ((u64)COOP_COIN_NEAR * COOP_COIN_NEAR - COOP_COIN_NEAR + 1)
 
 /* Lobby messages appended to the message banks (tools/add_coop_messages.py). */
 /* Random seeds the consoles share: the stage's (link_get_frame_counter, the world
@@ -674,6 +682,20 @@ typedef struct CoopLinkStepIn {
     u16 yaw;          /* the camera's input yaw (g_local_input_record.input_yaw) */
     u8  tx, ty, touch, pad;
 } CoopLinkStepIn;          /* 8 bytes */
+/* its bits */
+#define COOP_IN_KEYS        0x2fff /* keys: the buttons (PAD_ALL_MASK) */
+#define COOP_IN_REPAIR      0x8000 /* keys: a repair asked, of the aid in bits 12 and 14 */
+#define COOP_IN_REPAIR_LO   12     /* (the aid's bit 0 at 12, its bit 1 at 13 + 1) */
+#define COOP_IN_REPAIR_HI   13
+#define COOP_IN_BOSS_WAIT   0x4000 /* keys: a boss arena's intro waits (coop_boss_session) */
+#define COOP_IN_HAS_PLAYER  0x20   /* touch: a player in the level, its character in bits 3-4 */
+#define COOP_IN_CHAR_SHIFT  3
+#define COOP_IN_CHAR_MASK   3
+#define COOP_IN_LAKITU_DONE 0x40   /* touch: Lakitu's talk done on this console */
+#define COOP_IN_PAUSED      0x80   /* touch: this console's pause menu open */
+#define COOP_IN_PAUSED_SHIFT 7
+#define COOP_IN_MSG_SEQ     0x3f   /* pad: the message boxes closed (count), the last choice above */
+#define COOP_IN_ANS_SHIFT   6
 typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the truth */
     s16 f;            /* -1 = none yet */
     s16 ry;

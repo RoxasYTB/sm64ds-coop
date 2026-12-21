@@ -89,7 +89,7 @@ extern "C" s32 coop_coin_behavior(daCoin_c *c) {
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static s32 coop_coin_off(daCoin_c *c) { /* off view: find_floor returned, the collider near a player */
     c->md_cc_c.clear();
-    if (c->m_no_clsn_timer == 0 && coop_coin_mag(&c->m_cam_space_pos) < 0x64000 &&
+    if (c->m_no_clsn_timer == 0 && coop_coin_mag(&c->m_cam_space_pos) < COOP_COIN_MAG_NEAR &&
         (c->m_coin_type != 1 || c->m_in_brick_block == 0))
         c->md_cc_c.refresh_frame();
     return 1;
@@ -167,7 +167,7 @@ static s32 coop_coin_slow(daCoin_c *c) {
     (c->*s_coin_states[c->m_behavior_type])();
     if (g_game_mode != 1 && (c->m_flags & 8) != 0) {
         c->md_cc_c.clear();
-        if (c->m_no_clsn_timer == 0 && coop_coin_mag(&c->m_cam_space_pos) < 0x64000) {
+        if (c->m_no_clsn_timer == 0 && coop_coin_mag(&c->m_cam_space_pos) < COOP_COIN_MAG_NEAR) {
             if (c->m_coin_type != 1 || c->m_in_brick_block == 0)
                 c->md_cc_c.refresh_frame();
         }

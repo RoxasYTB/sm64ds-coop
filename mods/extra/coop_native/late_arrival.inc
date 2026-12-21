@@ -193,8 +193,9 @@ static inline int coop_transfer_kind(const dActor_c *a, u32 off) {
     if (a->actor_id_value == PROFILE_HANACHAN && ((off >= 972 && off < 1144) || (off >= 1784 && off < 1800)))
         return 1; /* the Wiggler's segments (positions, scales, s16 angles, spacings, timers): plain,
                      an angle pair can look like a heap pointer (0x02yyxxxx) and stay ours (L26) */
+#define COOP_DOSSY_PLATFORM_BYTES 0x200 /* (Dorrie's platforms: 512-byte records from +336) */
     if (a->actor_id_value == PROFILE_DOSSY && (off == 228 || (off >= 4480 && off < 4492) || (off >= 4500 && off < 4536) ||
-                               (off >= 336 && off < 3920 && ((off - 336) & 0x1ff) >= 504)))
+                               (off >= 336 && off < 3920 && ((off - 336) & (COOP_DOSSY_PLATFORM_BYTES - 1)) >= 504)))
         return 1; /* Dorrie's s16 fields (head, ring angle, its platforms' rotations), home and ring (L13) */
 #if COOP_FIX_FLPUZZLE
     if (a->actor_id_value == PROFILE_FL_PUZZLE && off >= 808 && off < 828)
@@ -267,7 +268,7 @@ static u32 coop_transfer_hash_range(const dActor_c *a, u32 size, u32 from, u32 t
         if (k == 0)
             continue;
         if (off == 176)
-            v &= ~0x38u; /* m_flags' culling bits: from the camera before the session */
+            v &= ~(u32)ACTOR_MFLAG_NOT_VISIBLE; /* m_flags' culling bits: from the camera before the session */
         if (k == 2 && (coop_transfer_local(v) || coop_transfer_is_uid(v)))
             continue; /* (a unique_id: numbered on each console, compared by the data) */
         h = h * 31u + v + off;
@@ -285,6 +286,13 @@ static u16 coop_transfer_block_hash(const dActor_c *a, u32 size, int b) {
    the same order on both), from COOP_WX_SPID (below the level's: indexed
    and fingerprinted at the first frame, coop_transfer_fingerprint_step). -1: not sent. */
 #define COOP_WX_SPID (-0x4000)
+/* a word's token: its top byte (COOP_WX_STOK, COOP_WX_FTOK, COOP_WX_PTOK; an
+   actor by its unique id: all ones) */
+#define COOP_WX_TOKEN 0xff000000u
+#define COOP_WX_PTOK_MASK 0xfffffffcu /* (a player's: its aid in the low 2 bits) */
+/* a kind: the actor id, and above it the rank among those alike */
+#define COOP_WX_KIND_ID   0xfff
+#define COOP_WX_KIND_RANK 12
 /* spawned actors the transfer copies, by kind and rank (unique_id order): Boos
    (TERESA 0xd1), a Pokey's body parts (SANBO_BODY 0xf1, its head SANBO a level
    object: the head alone copied, its parts ran apart again, L16 4P repairs
@@ -328,7 +336,7 @@ static u32 coop_transfer_sanbo_key(const dActor_c *a) {
     }
     if (s != 0 && s->actor_id_value == PROFILE_SANBO && s->m_death_table_id >= 0 && k < 16)
         return (u32)s->m_death_table_id << 8 | (u32)k;
-    return 0xff000000u | (a->unique_id & 0xffffffu);
+    return COOP_WX_TOKEN | (a->unique_id & ~COOP_WX_TOKEN);
 }
 #if COOP_FIX_SANBOKILL
 /* A body part removed here leaves its Pokey's chain as unlink_segment does
@@ -580,7 +588,7 @@ static int coop_transfer_index(void) {
         for (j = i + 1; j < s_transfer.nIdx && s_transfer_m->idxD[j] == s_transfer_m->idxD[i]; j++)
             r += s_transfer_m->idx[j]->actor_id_value == s_transfer_m->idx[i]->actor_id_value && s_transfer_m->idx[j]->unique_id < s_transfer_m->idx[i]->unique_id;
         s_transfer_m->idxU[i] = s_transfer_m->idx[i]->unique_id;
-        s_transfer_m->idxK[i] = (u16)(s_transfer_m->idx[i]->actor_id_value | (r > 15 ? 15 : r) << 12);
+        s_transfer_m->idxK[i] = (u16)(s_transfer_m->idx[i]->actor_id_value | (r > 15 ? 15 : r) << COOP_WX_KIND_RANK);
         s_transfer_m->fN[i] = 0;
     }
     coop_transfer_uid_bm_make();
@@ -761,7 +769,7 @@ static u32 coop_transfer_man_hash(const u16 *fp, int n) {
     u32 h = COOP_FNV_BASIS;
     int b;
     for (b = 0; b < n; b++) {
-        h = (h ^ (u32)(fp[b] & 0xff)) * COOP_FNV_PRIME;
+        h = (h ^ (u32)(fp[b] & U8_MAX)) * COOP_FNV_PRIME;
         h = (h ^ (u32)(fp[b] >> 8)) * COOP_FNV_PRIME;
     }
     return h;
@@ -975,7 +983,7 @@ static int coop_transfer_is_file(const u32 *mo, int nm, u8 two, u32 off) {
 #define COOP_WX_LATE 32
 static u8 s_transfer_packet_late;
 static int coop_transfer_is_late(s16 id, u16 aid) {
-    return (aid & 0xfff) == 221 && id >= COOP_WX_SPID + COOP_WX_LATE && id < COOP_WX_SPID + 64;
+    return (aid & COOP_WX_KIND_ID) == PROFILE_GORO_ROCK && id >= COOP_WX_SPID + COOP_WX_LATE && id < COOP_WX_SPID + 64;
 }
 static int coop_transfer_pack(u8 *out, const dActor_c *a, u16 kind, int blk, u16 mask, const u32 *w, int n, int room) {
     u8 tag[4] = {0, 0, 0, 0}, body[64];
@@ -1020,7 +1028,7 @@ static dActor_c *coop_transfer_object(s16 id, u16 kind) {
     dActor_c *x;
     int n = 0;
     for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-        if (x->actor_id_value == (kind & 0xfff) && !x->should_be_killed && coop_transfer_did(x) == id && n++ == (kind >> 12))
+        if (x->actor_id_value == (kind & COOP_WX_KIND_ID) && !x->should_be_killed && coop_transfer_did(x) == id && n++ == (kind >> COOP_WX_KIND_RANK))
             return x;
     return 0;
 }
@@ -1303,7 +1311,7 @@ static int coop_transfer_has_object(s16 id, u16 kind) {
     dActor_c *x;
     int n = 0;
     for (x = dActor_c::next_after(0); x != 0; x = dActor_c::next_after(x))
-        if (x->actor_id_value == (kind & 0xfff) && !x->should_be_killed && coop_transfer_did(x) == id && n++ == (kind >> 12))
+        if (x->actor_id_value == (kind & COOP_WX_KIND_ID) && !x->should_be_killed && coop_transfer_did(x) == id && n++ == (kind >> COOP_WX_KIND_RANK))
             return 1; /* (kind's rank r: an r + 1th of them) */
     return 0;
 }
@@ -1432,7 +1440,7 @@ static void coop_transfer_make(s16 id, u16 kind, const u32 *v) {
         g_num_players = 1;
         g_save_block.file.m_character = src->m_character;
     }
-    a = dActor_c::spawn(kind & 0xfff, v[0], pos, &rot, (s8)(u8)(v[5] >> 16), id >= 0 ? id : -1); /* (a rank: none) */
+    a = dActor_c::spawn(kind & COOP_WX_KIND_ID, v[0], pos, &rot, (s8)(u8)(v[5] >> 16), id >= 0 ? id : -1); /* (a rank: none) */
     g_players[0] = p0;
     g_num_players = np;
     g_save_block.file.m_character = ch;
@@ -1461,7 +1469,7 @@ static dActor_c *coop_transfer_target(int ai, s16 id, u16 aid) {
         return s_transfer_m->idx[ai];
     if (s_transfer_mk_n != 0 && (m = coop_transfer_mk_find(id, aid)) != 0)
         return m;
-    if ((coop_transfer_make_kind(aid & 0xfff) || (aid & 0xfff) == 241) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)
+    if ((coop_transfer_make_kind(aid & COOP_WX_KIND_ID) || (aid & COOP_WX_KIND_ID) == PROFILE_SANBO_BODY) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)
         return coop_transfer_object(id, aid);
     return 0;
 }
@@ -1523,7 +1531,7 @@ static void coop_transfer_take_data(const u8 *d, int len) {
             coop_log(225, id, aid, n * 10 + coop_transfer_has_object(id, aid));
 #endif
             dActor_c *pv = 0;
-            if (n == 6 && (aid & 0xfff) == 241 && (vals[0] & 0xff000000u) == COOP_WX_STOK && id >= COOP_WX_SPID &&
+            if (n == 6 && (aid & COOP_WX_KIND_ID) == PROFILE_SANBO_BODY && (vals[0] & COOP_WX_TOKEN) == COOP_WX_STOK && id >= COOP_WX_SPID &&
                 id < COOP_WX_SPID + 64 && !coop_transfer_has_object(id, aid)) {
                 s16 pid = (s16)(vals[0] & U16_MAX);
                 u16 pk = (u16)(vals[0] >> 16 & U8_MAX);
@@ -1535,7 +1543,7 @@ static void coop_transfer_take_data(const u8 *d, int len) {
                         ((daSanbo_c *)pv)->m_next_segment == 0)
                         ((daSanbo_c *)pv)->m_next_segment = (daSanbo_c *)s_transfer_mk_a[s_transfer_mk_n - 1];
                 }
-            } else if (n == 6 && (id >= 0 || (coop_transfer_make_kind(aid & 0xfff) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)) &&
+            } else if (n == 6 && (id >= 0 || (coop_transfer_make_kind(aid & COOP_WX_KIND_ID) && id >= COOP_WX_SPID && id < COOP_WX_SPID + 64)) &&
                 !coop_transfer_has_object(coop_transfer_is_late(id, aid) ? (s16)(id - COOP_WX_LATE) : id, aid)) {
 #if COOP_PERF
                 u32 pk0 = OS_GetTickLo();
@@ -1571,7 +1579,7 @@ static void coop_transfer_take_data(const u8 *d, int len) {
                 sv[i] = (mask & (1u << i)) ? vals[t++] : 0;
             for (k2 = 0; k2 < nm; k2++) { /* a model's animation file in this block: ours of it */
                 u32 fo = mo[k2] + 96;
-                if (fo >= o && fo < o + COOP_WX_BLK && (sv[(fo - o) >> 2] & 0xff000000u) == COOP_WX_FTOK) {
+                if (fo >= o && fo < o + COOP_WX_BLK && (sv[(fo - o) >> 2] & COOP_WX_TOKEN) == COOP_WX_FTOK) {
                     void *f = coop_transfer_file_ptr((int)(sv[(fo - o) >> 2] & U16_MAX));
                     if (f != 0 && f != *(void **)((u8 *)a + fo))
                         nf[k2] = f; /* (another animation: its count and frame as the first one's) */
@@ -1588,14 +1596,14 @@ static void coop_transfer_take_data(const u8 *d, int len) {
                     continue;
                 dst = (u32 *)((u8 *)a + off);
                 if (nm != 0 && coop_transfer_is_file(mo, nm, two, off)) {
-                    if ((src & 0xff000000u) == COOP_WX_FTOK) {
+                    if ((src & COOP_WX_TOKEN) == COOP_WX_FTOK) {
                         void *f = coop_transfer_file_ptr((int)(src & U16_MAX));
                         if (f != 0)
                             *dst = (u32)f;
                     }
                     continue; /* (no file id: ours stays) */
                 }
-                if (k == 2 && (src & 0xfffffffcu) == COOP_WX_PTOK) { /* a player: ours of its aid */
+                if (k == 2 && (src & COOP_WX_PTOK_MASK) == COOP_WX_PTOK) { /* a player: ours of its aid */
                     daPly_c *q = g_players[s_sync.scan[src & 3]];
                     if (q != 0 && coop_session_player(s_sync.scan[src & 3]) != 0)
                         *dst = (u32)q;
@@ -1645,7 +1653,7 @@ static void coop_transfer_take_data(const u8 *d, int len) {
                     *fr = 0;
             }
 #if COOP_DEBUG
-            if ((aid & 0xfff) == 221 && id < 0) /* (debug) a rolling rock's block: frame*10+role, its number, block*1000+words written, branch */
+            if ((aid & COOP_WX_KIND_ID) == PROFILE_GORO_ROCK && id < 0) /* (debug) a rolling rock's block: frame*10+role, its number, block*1000+words written, branch */
                 coop_log(251, s_sync.F * 10 + s_transfer.role, (int)(a->unique_id & U16_MAX), blk * 1000 + nW251);
 #endif
             s_transfer.bytes += rl;
@@ -1655,7 +1663,7 @@ static void coop_transfer_take_data(const u8 *d, int len) {
 #endif
         }
 #if COOP_DEBUG
-        else if (blk != 255 && blk != 254 && (aid & 0xfff) == 221 && id < 0)
+        else if (blk != 255 && blk != 254 && (aid & COOP_WX_KIND_ID) == PROFILE_GORO_ROCK && id < 0)
             coop_log(252, s_sync.F * 10 + s_transfer.role, id, blk); /* (debug) a rock's block with no target here */
 #endif
         d += rl;

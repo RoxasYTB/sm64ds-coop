@@ -173,7 +173,7 @@ extern "C" void coop_sync_pre_scene(void) {
     s_no_room_level = COOP_NO_LEVEL; /* (a new level: its room is asked again) */
     coop_log(30, g_next_scene_id, (int)(g_actor_rng & U16_MAX), 0);
     g_actor_rng = COOP_ACTOR_SEED;
-    g_minigame_rng = 0x0badcafe;
+    g_minigame_rng = COOP_MINIGAME_RNG_SEED;
 }
 
 /* dActor_c::before_behavior's culling under native sync. The game logic reads
@@ -233,8 +233,8 @@ static int coop_star_other(daStar_c *s) {
     s_star_puppet_k = k;
     s_star_puppet_on = 0;
     s_star_puppet_t = 0;
-    s->m_flags &= ~0x4000000u;
-    if (me == 0 || (me->m_flags & 0x4000000u) == 0) { /* not in a cutscene of its own */
+    s->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE; /* (its m_flags' copy of the bit) */
+    if (me == 0 || (me->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0) { /* not in a cutscene of its own */
         g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
         g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
         Event::clear_bit(30);

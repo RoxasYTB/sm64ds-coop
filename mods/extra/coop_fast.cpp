@@ -26,7 +26,7 @@ static void coop_fast_hook(void *fn, void *to, const u32 *w, int n) {
 
 static inline s32 coop_saturate_16(s32 v) {
     if (v != (s16)v)
-        v = 0x7fff ^ (v >> 31);
+        v = S16_MAX ^ (v >> 31);
     return v;
 }
 

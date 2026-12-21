@@ -511,7 +511,7 @@ extern "C" void coop_send_4(void) {
     if (rt->isHost) {
         CoopPacket4Parent *o = (CoopPacket4Parent *)(void *)rt->txBuf;
         int a;
-        mask = (u16)(rt->connectedMask & 0x0e);
+        mask = (u16)(rt->connectedMask & COOP_GUEST_BITS);
         coop_gone_4_tick();
         coop_transfer_4_tick();
         if (mask == 0) {
@@ -810,11 +810,12 @@ extern "C" void coop_recv_4(const WMPortRecvCallback *cb) {
    stored ^ 3 so a file that never had them reads Yoshi (an unknown aid 1's
    default). The seats of the lobby go in aid order over the consoles here. */
 #include "engine/save/save_section.h"
+#define COOP_SAVE_AID1_KNOWN 0x80 /* the file's byte 67: aid 1's character is there */
 extern "C" int coop_saved_char_of(const u8 *f, int aid) {
     if (aid <= 0)
         return f[65] & 3;
     if (aid == 1)
-        return (f[67] & 0x80) ? (f[67] & 3) : 3;
+        return (f[67] & COOP_SAVE_AID1_KNOWN) ? (f[67] & 3) : 3;
     return ((f[67] >> (2 * aid - 2)) & 3) ^ 3;
 }
 /* the guests' real characters (create_param), the host once they play */
@@ -823,7 +824,7 @@ extern "C" void coop_save_guest_chars(CoopRuntime *rt) {
     u8 v = f[67];
     int a;
     if (rt->peers[1].flags & COOP_FLAG_IN_STAGE)
-        v = (u8)((v & ~0x83) | 0x80 | (rt->peers[1].character & 3));
+        v = (u8)((v & ~(COOP_SAVE_AID1_KNOWN | 3)) | COOP_SAVE_AID1_KNOWN | (rt->peers[1].character & 3));
     for (a = 2; a < COOP_MAX_PLAYERS; a++)
         if ((rt->connectedMask & (1u << a)) && (rt->peers[a].flags & COOP_FLAG_IN_STAGE))
             v = (u8)((v & ~(3u << (2 * a - 2))) | (((rt->peers[a].character & 3) ^ 3u) << (2 * a - 2)));

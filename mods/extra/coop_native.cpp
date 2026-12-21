@@ -7,6 +7,7 @@
 #include "nitro/hw/io_registers.h"
 #include "nitro/pad/pad_key_masks.h"
 #include "nitro/gx/gx_2d_oam.h"
+#include "nitro/hw/cpu_arch.h"
 #include "game/player/player_actor.h"
 #include "game/actor/game_actor.h"
 #include "game/player/player_input_log.h"

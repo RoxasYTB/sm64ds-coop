@@ -39,8 +39,8 @@ static void coop_cap_hook_in(void) {
     coop_actor_hooks();
     coop_load_file_hook();
 #if COOP_OPT_HOOK_B && COOP_LOG
-    if (f[0] == COOP_ARM_LDR_PC_NEXT && (g_coop_perf_ab & 0x400000) != s_hook_b_ab) {
-        s_hook_b_ab = g_coop_perf_ab & 0x400000; /* (lab, cmd 5: in a stage, b or ldr pc again as that bit says) */
+    if (f[0] == COOP_ARM_LDR_PC_NEXT && (g_coop_perf_ab & COOP_AB_HOOK_B) != s_hook_b_ab) {
+        s_hook_b_ab = g_coop_perf_ab & COOP_AB_HOOK_B; /* (lab, cmd 5: in a stage, b or ldr pc again as that bit says) */
         coop_boss_hooks();
         return;
     }
@@ -54,7 +54,7 @@ static void coop_cap_hook_in(void) {
     IC_InvalidateRange((void *)f, 8);
     coop_cap_enemy_hook();
 #if COOP_OPT_HOOK_B && COOP_LOG
-    s_hook_b_ab = g_coop_perf_ab & 0x400000;
+    s_hook_b_ab = g_coop_perf_ab & COOP_AB_HOOK_B;
 #endif
     coop_boss_hooks();
     {   /* the stage's first frame ran the retail tick for our player alone:

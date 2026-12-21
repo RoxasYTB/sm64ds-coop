@@ -79,11 +79,6 @@ static int coop_star_puppet(daStar_c *s) {
     s->update_model_matrix();
     return 2;
 }
-/* file_flags: a door unlocked (with a star, with a key), shifted by its
-   variant's entry; a key held (door.cpp's DOOR_SAVE_* and key bits) */
-#define COOP_DOOR_STAR_UNLOCKED 0x8000u
-#define COOP_DOOR_KEY_UNLOCKED  0x100u
-#define COOP_DOOR_KEY_HELD      2u
 /* The door's save bit, from the first frame of its unlock (retail: the
    last), whoever unlocks it: the other player cannot find it locked again
    while the unlock still plays, nor after a session that ends mid-way */

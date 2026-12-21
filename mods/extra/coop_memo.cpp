@@ -421,7 +421,7 @@ extern "C" void coop_memo_tick(void) {
         u32 size = COOP_MBG_SLOTS * sizeof(CoopInverseSlot);
         u8 *p;
         u32 i;
-        if (x == 0 || x->v_max_allocatable_size() < size + 0x10000)
+        if (x == 0 || x->v_max_allocatable_size() < size + COOP_HEAP_SPARE)
             return; /* (later: the heap made, room in it) */
         p = (u8 *)x->v_allocate(size, 4);
         if (p == 0)

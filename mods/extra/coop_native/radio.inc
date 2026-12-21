@@ -55,7 +55,7 @@ extern "C" void coop_on_start_mpx(void *arg) {
         rt->sendBusy = 0;
         rt->wmState = COOP_WM_RUNNING;
         if (rt->isHost)
-            rt->connectedMask |= 0x01;
+            rt->connectedMask |= COOP_HOST_BIT;
         else if (rt->localAid < COOP_MAX_PLAYERS)
             rt->connectedMask |= (u8)(1u << rt->localAid);
     }

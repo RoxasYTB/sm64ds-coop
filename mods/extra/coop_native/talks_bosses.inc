@@ -144,11 +144,14 @@ static void coop_whomp_players(dActor_c *a) {
     }
 }
 extern "C" char _ZN5Audio25load_and_set_music_layer3Ej[];
+#define COOP_ARM_LDR_R0_PC   0xe59f0000u /* ldr r0, [pc, #n] */
+#define COOP_ARM_LDR_PC_MASK 0xffff0000u
+#define COOP_ARM_LDR_IMM12   0xfff
 static int coop_boss_on(void) { /* its first ldr rX, [pc, #n] names s_layer3_music */
     const u32 *f = (const u32 *)(void *)_ZN5Audio25load_and_set_music_layer3Ej;
-    if ((f[0] & 0xffff0000u) != 0xe59f0000u)
+    if ((f[0] & COOP_ARM_LDR_PC_MASK) != COOP_ARM_LDR_R0_PC)
         return 0;
-    return **(volatile s32 **)((const u8 *)f + 8 + (f[0] & 0xfff)) >= 0;
+    return **(volatile s32 **)((const u8 *)f + 8 + (f[0] & COOP_ARM_LDR_IMM12)) >= 0;
 }
 #if !COOP_PERF /* (the diagnostic build's timers: no room) */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */

@@ -137,7 +137,7 @@ extern "C" int coop_gate_step(dActor_c *a) {
             }
             if ((g->pad_115[0] & 15) == 2 && g->m_state == &daStarGate_c::s_state_unlocking) {
                 if (!q->is_opening_door_with_star()) { /* st_unlocking_main */
-                    g_save_block.file.file_flags |= 0x8000u << s_star_gate_infos[g->create_param].save_flag;
+                    g_save_block.file.file_flags |= COOP_DOOR_STAR_UNLOCKED << s_star_gate_infos[g->create_param].save_flag;
                     coop_gate_open(g, q, F);
                 }
                 return 2;
@@ -176,7 +176,7 @@ extern "C" int coop_gate_step(dActor_c *a) {
     enough = coop_door_stars(slot) >= e->numStars;
     mario = pl->m_character == 0;
     g->pad_115[1] = coop_gate_shown(g);
-    if (!(g_save_block.file.file_flags & (0x8000u << e->save_flag)) &&
+    if (!(g_save_block.file.file_flags & (COOP_DOOR_STAR_UNLOCKED << e->save_flag)) &&
         (!special || (g->m_scale.z > 0 && (!enough || !mario)))) {
         if (!(mario && !special && enough))
             return busy ? 1 : 2; /* its message: its console's */

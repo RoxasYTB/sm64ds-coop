@@ -26,7 +26,7 @@ static void coop_shadow_render_all(void) {
 #if COOP_PERF
         s_perf_shadow_n++;
 #endif
-        if (g_clipper.clip_sphere(vp, (r << 1) + 0x10000, 0) == S32_MAX) {
+        if (g_clipper.clip_sphere(vp, (r << 1) + FX32_CONST(16), 0) == S32_MAX) {
 #if COOP_PERF
             s_perf_shadow_cut++;
 #endif

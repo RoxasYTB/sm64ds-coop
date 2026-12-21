@@ -28,7 +28,7 @@ extern "C" void coop_crash_log_exception(u32 ctx) { /* (from coop_crash_exceptio
         s_crash_in = 1;
         coop_log(39, (int)(c[16] >> 16), (int)(c[16] & U16_MAX), (int)(c[0] & U8_MAX));
         coop_log(40, (int)(c[15] >> 16), (int)(c[15] & U16_MAX), (int)(c[14] & U16_MAX));
-        coop_log(41, (int)(c[1] >> 16), (int)(c[1] & U16_MAX), (int)(c[29] & 0x1f));
+        coop_log(41, (int)(c[1] >> 16), (int)(c[1] & U16_MAX), (int)(c[29] & HW_PSR_CPU_MODE_MASK));
         coop_log(42, (int)s_sync.F, (int)(g_main_loop_step & U8_MAX), 0);
     }
 }

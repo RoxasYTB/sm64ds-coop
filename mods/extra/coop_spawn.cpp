@@ -1081,7 +1081,7 @@ extern "C" int coop_spawn_take(const u8 *d, int len) {
         /* the random states too: from the meeting to here each world drew
            for what was its own (its fish), and every draw after follows */
         g_actor_rng = COOP_ACTOR_SEED;
-        g_minigame_rng = 0x0badcafe;
+        g_minigame_rng = COOP_MINIGAME_RNG_SEED;
     }
     for (rl = 4, i = 0; i < n; i++) {
         u16 id = (u16)(d[rl] | d[rl + 1] << 8);

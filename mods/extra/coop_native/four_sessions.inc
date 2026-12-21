@@ -347,8 +347,8 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
 /* At the meeting's first common frame, on both consoles alike. */
 static void coop_meet_sync(void) {
     g_actor_rng = COOP_ACTOR_SEED; /* the random states: the same from here */
-    g_minigame_rng = 0x0badcafe;
-    s_player_rng = 0x1234abcd;
+    g_minigame_rng = COOP_MINIGAME_RNG_SEED;
+    s_player_rng = COOP_PLAYER_RNG_SEED;
     {
         int k, nk = s_four ? s_sync.nm : 1;
         for (k = 0; k < nk; k++) { /* (4-player mode: every member's, by aid) */

@@ -358,7 +358,7 @@ extern "C" void coop_draw_tick(void) {
         mHeap::Heap_t *x = coop_ex_heap();
         u32 size = COOP_TEX_SLOTS * sizeof(CoopTextureSlot), i;
         u8 *p;
-        if (x != 0 && x->v_max_allocatable_size() >= size + 0x10000 && (p = (u8 *)x->v_allocate(size, 4)) != 0) {
+        if (x != 0 && x->v_max_allocatable_size() >= size + COOP_HEAP_SPARE && (p = (u8 *)x->v_allocate(size, 4)) != 0) {
             for (i = 0; i < size; i++)
                 p[i] = 0;
             sTex = (CoopTextureSlot *)p;

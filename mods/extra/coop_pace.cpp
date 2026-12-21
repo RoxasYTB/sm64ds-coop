@@ -516,7 +516,7 @@ extern "C" void coop_pace_tick(int lead, int calm) {
 #endif
     if (rt == 0 || busy0 || cu || !rt->sendBusy || s_vblank_n != s_vblank_wake || rt->wmState != COOP_WM_RUNNING)
         return; /* (radio busy before: txBuf is not this frame's; or no time left) */
-    mask = rt->isHost ? (u16)(rt->connectedMask & 0x0e) : (u16)1;
+    mask = rt->isHost ? (u16)(rt->connectedMask & COOP_GUEST_BITS) : (u16)1;
     if (mask == 0)
         return;
     len = coop_transfer_build_b(s_send_second); /* (while the frame's packet is on the radio) */

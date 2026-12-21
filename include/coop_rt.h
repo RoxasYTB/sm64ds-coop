@@ -17,16 +17,25 @@ enum CoopWmState {
     COOP_WM_RUNNING
 };
 
+/* the WM buffers' sizes (32-byte multiples) */
+#define COOP_WM_BUF_BYTES          0x1300
+#define COOP_WM_SEND_BYTES         0x240 /* >= the 512-byte parent / 508-byte child packet + WM header */
+#define COOP_WM_RECV_BYTES         0x4c0 /* 2 x (512 + headers), 32-rounded */
+#define COOP_WM_PARENT_PARAM_BYTES 0x40
+#define COOP_WM_SCAN_PARAM_BYTES   0x20
+#define COOP_WM_BSS_BYTES          0xc0
+#define COOP_WM_TX_BYTES           0x200
+#define COOP_SAVED_FILE_BYTES      0x44 /* sizeof g_save_block.file */
 typedef struct CoopRuntime {
     /* 32-byte aligned WM DMA buffers (struct itself is allocated 32-byte aligned) */
-    u8 wmBuf[0x1300];
-    u8 sendBuf[0x240];  /* >= the 512-byte parent / 508-byte child packet + WM header */
-    u8 recv_buf[0x4c0];  /* 2 x (512 + headers), 32-rounded */
-    u8 parentParamBuf[0x40];
-    u8 scanParamBuf[0x20];
-    u8 scanBssBuf[0xC0];
-    u8 connectBssBuf[0xC0];
-    u8 txBuf[0x200];
+    u8 wmBuf[COOP_WM_BUF_BYTES];
+    u8 sendBuf[COOP_WM_SEND_BYTES];
+    u8 recv_buf[COOP_WM_RECV_BYTES];
+    u8 parentParamBuf[COOP_WM_PARENT_PARAM_BYTES];
+    u8 scanParamBuf[COOP_WM_SCAN_PARAM_BYTES];
+    u8 scanBssBuf[COOP_WM_BSS_BYTES];
+    u8 connectBssBuf[COOP_WM_BSS_BYTES];
+    u8 txBuf[COOP_WM_TX_BYTES];
 
     volatile u8 active;
     volatile u8 isHost;
@@ -55,7 +64,7 @@ typedef struct CoopRuntime {
     u8 promptOpen;  /* the start prompt is up: leave its text alone */
     u8 prevTouch;
     u8 savedActive;
-    u8 savedFile[0x44]; /* g_save_block.file when the lobby started the game */
+    u8 savedFile[COOP_SAVED_FILE_BYTES]; /* g_save_block.file when the lobby started the game */
     u32 slot0Sum;   /* checksum of the slot-0 name last drawn */
     u8 hostAsking;  /* guest: the host's start prompt is open (bit 6) */
     u8 introFrames; /* frames on the "YOU ARE" screen (0: not there) */

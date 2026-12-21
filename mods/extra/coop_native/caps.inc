@@ -237,9 +237,10 @@ extern "C" int coop_eat_refused(daPly_c *o) {
    address. With `tramp`, its first two words (no pc-relative ones) go there
    first, then a jump back past them: the retail body, callable. */
 #if COOP_OPT_HOOK_B
+#define COOP_AB_HOOK_B 0x400000 /* g_coop_perf_ab (the lab's, cmd 5): this one off, ldr pc again */
 #if COOP_LOG
-extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x400000, this one off: ldr pc again) */
-#define COOP_HOOK_B_ON (!(g_coop_perf_ab & 0x400000))
+extern "C" u32 g_coop_perf_ab;
+#define COOP_HOOK_B_ON (!(g_coop_perf_ab & COOP_AB_HOOK_B))
 #else
 #define COOP_HOOK_B_ON 1
 #endif

@@ -106,6 +106,7 @@ static void coop_sync_rng(const dActor_c *a) {
     s_rng_own = 1;
     g_actor_rng = (s32)(h ^ h >> 16);
 }
+#define COOP_AB_CAP_FIX 0x10000 /* g_coop_perf_ab (the lab's): this one off */
 #pragma section ITCM end
 #if COOP_FIX_WATERH
 extern "C" void coop_water_height_in(dActor_c *a); /* (each player's water height, below) */
@@ -145,7 +146,7 @@ extern "C" int coop_sync_cull(dActor_c *a) {
     /* (its own seed only once it runs: an actor the logic's view stops
        below draws nothing; one of ours, or a cap to fix, takes it here) */
     rk = (a->m_death_table_id >= 0 && id != PROFILE_PLAYER) || (id == PROFILE_FISH && a->m_death_table_id < 0);
-    if (rk && (own || s_cap_fix != 0 || COOP_AB_OFF(0x10000))) {
+    if (rk && (own || s_cap_fix != 0 || COOP_AB_OFF(COOP_AB_CAP_FIX))) {
         coop_sync_rng(a);
         rk = 0;
     }
@@ -554,7 +555,7 @@ static u32 coop_other_camera(dActor_c *a) {
     sp.y = (a->m_pos.y + FX32_CONST(96)) >> 3;
     sp.z = a->m_pos.z >> 3;
     MTX_MultVec43(&sp, &g_view_mtx, &vp);
-    if (g_clipper.clip_sphere(vp, 0x40000, 0) == S32_MAX)
+    if (g_clipper.clip_sphere(vp, FX32_CONST(64), 0) == S32_MAX)
         return 24;
     return 0;
 }
@@ -663,6 +664,7 @@ extern "C" u32 coop_sync_render_flags(dActor_c *a) {
         return (a->m_flags & ~ACTOR_MFLAG_NOT_VISIBLE) | (cb << 3);
     }
 }
+#define COOP_FAR_BELOW (-0x20000000) /* (y: below any level, out of every view) */
 #pragma section ITCM end
 
 /* The other player as a puppet (daPly_c::behavior, any slot but 0): it shows
@@ -722,7 +724,7 @@ int coop_puppet_behavior(daPly_c *p) {
         return 1;
     }
     if (coop_native()) { /* no session: no puppet either, the other is not here */
-        p->m_pos.y = -0x20000000;
+        p->m_pos.y = COOP_FAR_BELOW;
         p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
         p->md_cc_ac_pos_c.clear();
         coop_eggs_drop(p); /* nor its eggs (its owner keeps them: they come back at the next meeting) */
@@ -735,7 +737,7 @@ int coop_puppet_behavior(daPly_c *p) {
         p->m_pos.x = pm->rx.x; p->m_pos.y = pm->rx.y; p->m_pos.z = pm->rx.z;
         ry = pm->rx.ry; aid = pm->rx.anim; afr = pm->rx.afr;
     } else if (!coop_read_puppet_state(p->m_player_no, (u8)g_current_sublevel, localArea, &p->m_pos.x, &ry, &aid, &afr)) {
-        p->m_pos.y = -0x20000000;
+        p->m_pos.y = COOP_FAR_BELOW;
         return 1;
     }
     p->m_angle.y = ry;

@@ -764,6 +764,16 @@ typedef struct CoopPlan {
     s16 fr;
 } CoopPlan;                   /* 8 bytes */
 #define COOP_SESS(s) ((s) & 3)
+#define COOP_MINIGAME_RNG_SEED 0x0badcafe /* g_minigame_rng at a session's start, every console alike */
+#define COOP_PLAYER_RNG_SEED   0x1234abcd
+/* file_flags: a door unlocked (with a star, with a key), shifted by its
+   variant's entry; a key held (door.cpp's DOOR_SAVE_* and key bits) */
+#define COOP_DOOR_STAR_UNLOCKED 0x8000u
+#define COOP_DOOR_KEY_UNLOCKED  0x100u
+#define COOP_DOOR_KEY_HELD      2u
+#define COOP_HEAP_SPARE 0x10000 /* (a heap keeps 64 KB more than our block: the game's own) */
+#define COOP_HOST_BIT   0x01 /* connectedMask: the host (aid 0) */
+#define COOP_GUEST_BITS 0x0e /* connectedMask: the guests (aids 1-3) */
 #define COOP_GEN(s)  ((u8)(s) >> 3)
 int coop_native(void);        /* native sync on (replication code stands down) */
 int coop_native_running(void); /* the lockstep is running in this stage */

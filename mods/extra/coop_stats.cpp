@@ -23,6 +23,7 @@
    loads the sheet again over them). */
 #include "base_types.h"
 #include "coop.h"
+#include "nitro/gx/gx_2d_oam.h"
 #include "engine/render/sprite_oam.h"
 #include "engine/render/sprite_attributes.h"
 #if COOP_STATS
@@ -96,7 +97,7 @@ static void coop_stats_glyph(int g, int x, int y) {
     OamEntry e;
     e.attr0 = 32768; /* tall, 8x16 */
     e.attr1 = 0;
-    e.attr2 = (u16)(0x1000 | COOP_ST_TILE(g)); /* palette 1: the digits' */
+    e.attr2 = (u16)(1 << GX_OAM_ATTR2_CPARAM_SHIFT | COOP_ST_TILE(g)); /* palette 1: the digits' */
     e.attr3 = 65535;
     g_oam::render(true, &e, x, y, -1, 1, 0);
 }

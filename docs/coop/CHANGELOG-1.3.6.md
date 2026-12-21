@@ -46,6 +46,15 @@ Changes since v1.3.5 (tag `v1.3.5`).
   player only (the lowest player number still in the level), and a
   player who stays keeps its own.
 
+## The castle grounds' rabbit (#29)
+
+- The rabbit's music no longer plays on for good on the other consoles
+  once a player has caught the rabbit. It stopped only when the message
+  box closed on the console that showed it: the catcher's. And a player
+  who then talked to the rabbit no longer freezes before the message
+  (the rabbit waited for its music, which could not start while the
+  other one played).
+
 ## Dire, Dire Docks' whirlpool (#31)
 
 - The players no longer all die at the whirlpool on the way in. The

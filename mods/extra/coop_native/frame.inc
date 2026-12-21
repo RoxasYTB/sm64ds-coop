@@ -158,6 +158,7 @@ extern "C" void coop_lock_player(void);
 static void coop_transfer_drop_aid(int aid);
 static void coop_doors_drop_slot(int slot);
 extern "C" void coop_gates_drop_slot(s32 F, int slot); /* (coop_door.cpp) */
+static void coop_mips_music_step(void); /* (actor_fixes.inc) */
 static int coop_sync_drop(s32 F) {
     int k = 0, n = 0, j;
     while (k < s_sync.nm) {
@@ -418,6 +419,8 @@ extern "C" int coop_sync_step(void) {
     if (coop_my_level() != COOP_NO_LEVEL && s_level_age < 65535 && !coop_intro_due())
         s_level_age++; /* (the opening's end is the level's start: the players meet there as newcomers do) */
     coop_coin_park_step(); /* a parked player's counters: to the keeper, or dropped (issue #25) */
+    if (coop_native_running())
+        coop_mips_music_step(); /* a rabbit's music left over from another's talk (issue #29) */
     coop_blob_step(); /* the level, counters and objects gone, both ways */
     coop_boss_step(); /* a boss arena's intro: wait for the players on their way (issue #12) */
 #if COOP_PERF

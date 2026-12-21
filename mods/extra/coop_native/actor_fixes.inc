@@ -398,6 +398,57 @@ static void coop_mouth_free(daPly_c *p) {
     p->m_eating_player = 0;
     p->change_state(st_walk); /* (st_walk: its cleanup gives the collision back) */
 }
+/* ---- the rabbits' music on the other consoles (issue #29) ----
+   A rabbit's catch starts its jingle (play_sub NCS_BGM_USAGI_1) on every
+   console, and fades it out when the message box closes: the local box, so
+   on the consoles of the players who did not catch it the jingle played on
+   for good, the level's music ducked. Then a talk to a rabbit there waits
+   for play_sub(NCS_BGM_USAGI_0) to take, which it never does while another
+   sub music plays: that player stayed frozen before the talk (a softlock).
+   Here, once no rabbit talks for COOP_MIPS_QUIET frames, a rabbit's music
+   left fades out as the rabbit's own end does; and a rabbit's talk that waits
+   on a catch's jingle stops it at once. */
+#include "audio/sound_player.h"
+#include "audio/sound_ids.h"
+#include "nnsys/snd/nns_sound_player.h"
+#include "game/player/player_dialog_ids.h"
+extern int g_sub_sound_id;
+extern NNSSndHandle s_sub_handle;
+extern "C" char s_mip_talk_state[], s_save_talk_state[], s_caught_state[]; /* (their MipStatePair) */
+#define COOP_MIPS_QUIET 30          /* frames with no rabbit talk before its music goes */
+#define COOP_MIPS_FADE_BACK 0x7444  /* mips.cpp's MIP_MUSIC_FADE_RESTORE */
+static u8 s_mips_quiet;
+static int coop_mips_sub(void) {
+    return g_sub_sound_id == NCS_BGM_USAGI_0 || g_sub_sound_id == NCS_BGM_USAGI_1;
+}
+static void coop_mips_music(daMip_c *m) {
+    u32 st = (u32)m->m_state;
+    if (m->m_talking_player == 0 && st != (u32)s_mip_talk_state && st != (u32)s_save_talk_state && st != (u32)s_caught_state)
+        return;
+    s_mips_quiet = 0; /* a rabbit talks */
+    if (st == (u32)s_mip_talk_state && g_sub_sound_id == NCS_BGM_USAGI_1 && m->m_save_talk_player != 0 &&
+        m->m_save_talk_player->get_talk_state() == PLAYER_TALK_STARTING) {
+        coop_log(288, s_sync.F, m->m_save_talk_player->m_player_no, 1);
+        NNS_SndPlayerStopSeq(&s_sub_handle, 0);
+        g_sub_sound_id = -1; /* (sound_update's own end of it) */
+    }
+}
+/* each frame of a session (frame.inc) */
+static void coop_mips_music_step(void) {
+    if (!coop_mips_sub()) {
+        s_mips_quiet = 0;
+        return;
+    }
+    if (s_mips_quiet < COOP_MIPS_QUIET) {
+        s_mips_quiet++;
+        return;
+    }
+    if (s_mips_quiet == COOP_MIPS_QUIET) {
+        s_mips_quiet++;
+        coop_log(288, s_sync.F, g_sub_sound_id, 0);
+    }
+    Audio::play_sub((u32)g_sub_sound_id, SOUND_VOLUME_MAX, 0, COOP_MIPS_FADE_BACK, 0);
+}
 static void coop_mips_pre(dActor_c *a) {
     if (a->actor_id_value == PROFILE_PLAYER) {
         coop_mouth_free((daPly_c *)a);
@@ -405,6 +456,7 @@ static void coop_mips_pre(dActor_c *a) {
     }
     if (a->actor_id_value == 187) { /* MIP: out when the records say, not this console's talk */
         daMip_c *m = (daMip_c *)a;
+        coop_mips_music(m);
         s_sync.keyKeep = g_save_block.file.event_flags;
         COOP_HOT.keySet = 1;
         g_save_block.file.event_flags = (g_save_block.file.event_flags & ~FILE_EVENT_LAKITU_TALK_DONE) | (s_sync.keyOn ? (u32)FILE_EVENT_LAKITU_TALK_DONE : 0);

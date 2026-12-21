@@ -160,6 +160,7 @@ Release
 - [test] Loader simulé (LAB_LOADER=1, tools/loader_check.py) : sweep 2J et 4J niveaux 1-12, motif intact, pas de log 191 ; sans loader, le tas ExHeap existe toujours (#32, #20)
 - [test] "YOU ARE" vers le niveau (2J, hôte et invité, fichier existant et nouveau fichier) : blanc continu du fondu du lobby au fondu d'entrée du niveau, aucune image noire ni image du niveau avant son fondu (vidéo du lab, LAB_IOLOG=1 : run/io_N.tsv)
 - [test] Pièces (#25, coins25.py du tri) : 3J à BoB, 2 pièces chacun (6), P3 part puis revient : 6 partout ; 2J : 4 puis 4
+- [test] Lapin du jardin (#29) : nouveau fichier, 2J, P1 (Yoshi) mange le lapin : chez P2 la musique du lapin s'arrête (log 288) ; P2 parle ensuite au lapin : la boîte s'ouvre, pas de gel ; g_sub_sound_id à -1 sur les deux à la fin
 - [test] DDD (#31) : 2J à l'entrée 0, personne n'est aspiré ; P1 posé sur le tourbillon (place_sync) : P1 meurt seul, P2 reste ; puis P2 posé dessus : P2 aspiré et meurt
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
 

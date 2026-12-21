@@ -139,7 +139,7 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
   icon on the map in its first part, no arrow before the control, no
   link icon. Nobody meets nobody before the control (no lost lives, no
   stomps), and the level's age starts at the control.
-- Compared shot by shot with the game alone (EU ROM): the same picture,
+- Checked against the game alone (EU ROM): the same picture,
   sound and timing on every console in 2, 3 and 4 players, but for the
   roof's sleepers, the player's colour, and the clouds on the bottom
   screen and Mario's smoke, which are random (alone too).
@@ -165,8 +165,8 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
 - From "YOU ARE" to the level, host and guest, an existing file and a new
   one: the screens' brightness read every frame (the lab's register log),
   white from the lobby's fade out to the level's fade in.
-- The new file's opening in 2, 3 and 4 players, shot by shot against the
-  game alone.
+- The new file's opening in 2, 3 and 4 players, checked against the game
+  alone.
 - The crash screen on the title screen, the menus, the Nintendo logo and
   the boot (a crash made on purpose in a test build).
 - On the final debug build: the same state on every console in 2 and 4

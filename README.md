@@ -897,9 +897,9 @@ le même dossier, pour retrouver vos sauvegardes.
 Nouveautés : [1.3.6](docs/coop/CHANGELOG-1.3.6.md) (une nouvelle
 sauvegarde joue l'introduction du jeu en coop ; plus de clignotement blanc
 et noir après « YOU ARE » ; plus d'écran blanc ni de plantage avec TWiLight
-Menu++ ou le loader d'une carte flash, #32, #20 ; le tourbillon de
-Dire, Dire Docks ne prend que le joueur qu'il a attrapé, #31 ; corrections des
-pièces #25, du lapin des jardins #29, du Big Boo de Go on a Ghost Hunt
+Menu++ ou le loader d'une carte flash, #32, #20 ; le tourbillon
+d'Affreux Bassin ne prend que le joueur qu'il a attrapé, #31 ; corrections des
+pièces #25, du lapin des jardins #29, du Roi Boo du Safari Fantôme
 #30, des couleurs des lapins #37, des icônes de casquette #27 et des fichiers
 clonés #36 ; l'écran de plantage couvre tout le jeu dès le démarrage),
 [1.3.5](docs/coop/CHANGELOG-1.3.5.md) (quand le jeu plante

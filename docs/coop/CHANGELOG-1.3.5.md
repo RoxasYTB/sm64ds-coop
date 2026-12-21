@@ -39,8 +39,9 @@ needs it (the error screen of v1.3.4 says so, VERSION MISMATCH).
   shows the same details, without the function names (the cartridge, which
   holds their table, cannot be read at that moment).
 - The bug report template asks for a photo of both screens and the code.
-- The crash screen works from the first frame on, alone or in a session.
-  The freeze screen only in a session (a load alone may take longer).
+- Both screens cover the co-op session, from the LOADING GAME DATA screen
+  after HOST or JOIN on. A crash before that (on the title screen or the
+  menus) still stops on the picture.
 - Memory: nothing while the game runs. At a crash or a freeze, the screen
   borrows the actor index's pool (8 KB) for its buffers (its thread's
   stack, the exception's stack, the text) and the actor lookups fall back

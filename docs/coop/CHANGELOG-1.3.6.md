@@ -27,6 +27,18 @@ Changes since v1.3.5 (tag `v1.3.5`).
   more: 36 characters); tools/crash_decode.py reads them, and still reads
   the 34 characters of v1.3.5's.
 
+## Dire, Dire Docks' whirlpool (#31)
+
+- The players no longer all die at the whirlpool on the way in. The
+  entrance's second spot is the bottom, under the whirlpool: a player
+  went to its x and z, at the surface, right above it (a block's spots
+  now count only within 200 units in height: the spawn's own spot).
+- The whirlpool drags and kills only the player it caught. It read the
+  nearest player every frame and killed each console's own player, so
+  one player caught took everybody out of the level. It keeps its catch,
+  and only that player's console has it die; once that player has left
+  the level, it spins again and can catch the next one.
+
 ## Flashcards and nds-bootstrap (#32, #20)
 
 - No more white screen or crash with a loader that stays in memory

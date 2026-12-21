@@ -16,15 +16,50 @@ static void coop_jugem_pre(dActor_c *a) {
     if (((daC_Jugem_c *)a)->m_variant == 1 && g_players[0] != 0)
         g_closest_player_cache = g_players[0];
 }
+/* ---- Dire, Dire Docks' whirlpool (issue #31) ----
+   daWater_Tatumaki_c's drag reads closest_player() every frame (whoever is
+   nearest is dragged) and calls kill_player() at the bottom: this console's
+   own player dies, whoever was dragged, so every console lost its player to
+   the one the whirlpool caught. Here the drag keeps the player it caught
+   first (its unique_id in m_unused_word, which init_state_drag clears), and
+   only that player's own console has it die (its copies: m_player_killed,
+   as if done). Retail's drag never ends (its catch dies, the level loads
+   again): here, once another console's catch has left the level, it spins
+   again, free to catch ours. */
+#include "game/actors/object/whirlpool.h"
+extern daWater_Tatumaki_c::MachineState s_drag_state, s_spin_state;
+extern "C++" s8 g_current_area_id;
+#define COOP_WHIRL_NOBODY 1 /* m_unused_word: a drag that caught nobody (0: not looked yet) */
+static void coop_whirlpool_pre(dActor_c *a) {
+    daWater_Tatumaki_c *w = (daWater_Tatumaki_c *)a;
+    daPly_c *p;
+    if (w->m_state != &s_drag_state || g_players[0] == 0)
+        return;
+    if (w->m_unused_word == 0) {
+        p = w->closest_player();
+        w->m_unused_word = p != 0 ? (s32)p->unique_id : COOP_WHIRL_NOBODY;
+    }
+    p = (daPly_c *)dActor_c::find_with_id((u32)w->m_unused_word);
+    if (p != g_players[0] && (p == 0 || !coop_is_peer_in_stage(p->m_player_no, (u8)g_current_sublevel, g_current_area_id))) {
+        w->m_player_killed = 0;
+        w->m_unused_word = 0;
+        w->set_state(&s_spin_state);
+        return;
+    }
+    g_closest_player_cache = p; /* (the drag's closest_player) */
+    if (p != g_players[0])
+        w->m_player_killed = 1;
+}
 /* Actor IDs with a case of their own in coop_sync_cull: the cap 0x10d, Whomps
    0xa4/0xa5, the chomp 0xdb, MIP 0xbb, the star 0xb2, players 0xbf, the
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses
    (coop_is_boss), the door 0x161, the star gate 0x162, the door key 0x11a
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
-   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the flower 0x132
+   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the whirlpool
+   0xf6 (coop_whirlpool_pre), the flower 0x132
    (coop_flower_gate, FIXES.md FLOWER). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
-static const u32 s_sync_own[12] = {0, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u,
+static const u32 s_sync_own[12] = {0, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
                                75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 0, 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
@@ -423,6 +458,8 @@ static void coop_sync_pre(dActor_c *a) {
         coop_jugem_pre(a);
     if (a->actor_id_value == PROFILE_POWER_UP_ITEM) /* POWER_UP_ITEM: the mirror room's, Luigi's only (issue #24) */
         coop_flower_gate(a);
+    if (a->actor_id_value == PROFILE_WATER_TATUMAKI) /* WATER_TATUMAKI: drags and kills its catch only (issue #31) */
+        coop_whirlpool_pre(a);
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)g_players[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         coop_cannon_debug_warp();

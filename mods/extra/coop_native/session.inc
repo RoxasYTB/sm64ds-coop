@@ -225,12 +225,13 @@ void coop_start_file(void) {
    block instead, on its first frame in the level, where the game's own
    4-player table has it; kept on E's way in (its drop, its door, its
    camera). Only a block that is one: records E+1..E+aid players' standing
-   spots (kind 0) within 1000 units of E. The table is d_s_stage_methods.o's
+   spots (kind 0) within 1000 units of E, COOP_ENTRANCE_DY in height. The table is d_s_stage_methods.o's
    (a src file: its .bss stays as retail's), s_entrance_objs 0xc4 past
    g_current_entrance_id, s_num_entrance_objs 0x50 before it. */
 #include "game/stage/course_overlay.h"
 extern "C" u8 g_current_entrance_id;
 static u8 s_entrance_spread;
+#define COOP_ENTRANCE_DY 200 /* a block's spots: this near in height */
 static int coop_entrance_spread(daPly_c *p) {
     const LVLOverlay::CourseObject *t =
         *(LVLOverlay::CourseObject *const *)(const void *)((const u8 *)&g_current_entrance_id + 196);
@@ -244,8 +245,9 @@ static int coop_entrance_spread(daPly_c *p) {
     for (j = 1; j <= aid; j++) {
         const LVLOverlay::CourseObject *q = &t[e + j];
         s32 dx = q->x - e0->x, dz = q->z - e0->z;
-        if (((q->param >> 7) & 15) != 0 || (dx == 0 && dz == 0) || (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > 1000)
-            return 0;
+        if (((q->param >> 7) & 15) != 0 || (dx == 0 && dz == 0) || (dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) > 1000 ||
+            q->y - e0->y > COOP_ENTRANCE_DY || e0->y - q->y > COOP_ENTRANCE_DY)
+            return 0; /* (not one standing spot's block: Dire, Dire Docks' E+1 is the bottom, under the whirlpool, issue #31) */
     }
     ea = &t[e + aid];
     p->m_pos.x = (s32)ea->x << 12;

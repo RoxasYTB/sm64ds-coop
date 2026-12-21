@@ -158,6 +158,7 @@ Release
 - [test] Sauvegarde existante : pas d'intro, joueurs écartés ; build debug (COOP_START_LEVEL) : pas d'intro
 - [test] Join pendant l'intro de l'hôte (3J, 4J) : l'invité attend au lobby, pas sur le toit, puis arrive en contrôle sans intro
 - [test] Loader simulé (LAB_LOADER=1, tools/loader_check.py) : sweep 2J et 4J niveaux 1-12, motif intact, pas de log 191 ; sans loader, le tas ExHeap existe toujours (#32, #20)
+- [test] DDD (#31) : 2J à l'entrée 0, personne n'est aspiré ; P1 posé sur le tourbillon (place_sync) : P1 meurt seul, P2 reste ; puis P2 posé dessus : P2 aspiré et meurt
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
 
 ## Release

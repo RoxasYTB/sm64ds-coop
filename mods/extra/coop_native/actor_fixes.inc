@@ -69,7 +69,8 @@ static void coop_hot_own(void) { /* (out of ITCM: once) */
 }
 static void coop_sync_pre(dActor_c *a);
 static int coop_sync_own_run(dActor_c *a);
-static void coop_mips_pre(dActor_c *a);
+static int coop_mips_pre(dActor_c *a);
+struct daMip_c;
 static u32 coop_other_camera(dActor_c *a);
 static int coop_other_far(dActor_c *a);
 static s32 coop_near_d(dActor_c *a);
@@ -473,12 +474,222 @@ static void coop_mips_color(daMip_c *m) {
     coop_log(289, (int)(m->unique_id & COOP_LOG_LOW24), b, s_mips_base);
     m->m_material_color = s_mips_base + (m->m_color_variant << COOP_MIPS_COLOR_SHIFT);
 }
-static void coop_mips_pre(dActor_c *a) {
+/* ---- every played character's rabbits, for everyone ----
+   Alone, a rabbit (its character in its param) is made only when the
+   player is of its character (outside the playroom: create's nearest
+   player), and in the playroom it sleeps while the nearest player is
+   another one. In co-op the rabbits of every character a connected console
+   plays come out on every console, the set the same everywhere: our player's
+   and each peer's, wherever it is (its state: a lockstep record is only
+   its level's; kept until it leaves the session), taken at the room's
+   load (a join or a change shows at the next load, never midway). A rabbit's
+   nearest player is the nearest of its own character (it flees, talks and
+   gives its key to that one), only that character catches it
+   (coop_mips_refuse), and with none of it in this level it waits where it
+   is (in a session's first second too, on every console: the others'
+   copies get their characters then). The key rabbit (Lakitu's) stays everyone's. */
+#define COOP_MIPS_CHAR_MASK 0xf000 /* mips.cpp: MIP_PARAM_CHARACTER_MASK */
+#define COOP_MIPS_CHAR_SHIFT 12
+#define COOP_MIPS_NO_CHAR 0xf      /* (Mario's) */
+#define COOP_MIPS_ID_MASK 0xf00    /* mips.cpp: MIP_PARAM_RABBIT_ID_MASK */
+#define COOP_MIPS_ID_SHIFT 8
+#define COOP_MIPS_KEY_ID 7         /* mips.cpp: MIP_KEY_RABBIT_ID */
+#define COOP_MIPS_PLAYROOM SUBLEVEL_PLAYROOM
+#define COOP_MIPS_SETTLE 30        /* a session's first frames: a copy just spawned has no character yet (all wait, as everywhere) */
+static u8 s_mips_peer_char[COOP_MAX_PLAYERS]; /* by aid: its character + 1 (0: not known) */
+static u8 s_mips_on;                          /* the characters whose rabbits are out, this visit */
+static u16 s_mips_on_visit;
+static int coop_mips_char(const daMip_c *m) {
+    int c = (int)((m->create_param & COOP_MIPS_CHAR_MASK) >> COOP_MIPS_CHAR_SHIFT);
+    return c == COOP_MIPS_NO_CHAR ? PLAYER_CHAR_MARIO : c;
+}
+static int coop_mips_is_key(const daMip_c *m) {
+    return ((m->create_param & COOP_MIPS_ID_MASK) >> COOP_MIPS_ID_SHIFT) == COOP_MIPS_KEY_ID;
+}
+/* the characters played now: ours, this session's players', each connected peer's newest record's */
+extern "C" int coop_peer_state_whole(int aid); /* (coop_four.cpp) */
+#if COOP_LOG
+static u32 s_mips_dbg; /* (log 291: each peer state's magic, in stage, whole, character) */
+#endif
+static u32 coop_mips_chars_now(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, i, me = coop_get_local_aid(), two = coop_puppet_to_aid(1);
+    u32 m = 0;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        const daPly_c *p = i == 0 ? g_players[0] : coop_session_player(i);
+        if (p != 0)
+            m |= 1u << (p->m_character & COOP_IN_CHAR_MASK);
+    }
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopPlayerState *o;
+        if (a == me)
+            continue;
+        if (rt == 0 || !(rt->connectedMask & (1u << a)) || (!s_four && a != two)) {
+            s_mips_peer_char[a] = 0;
+            continue;
+        }
+        o = &rt->peers[a]; /* (its state, sent from any level: hatCharacter is its player's m_character) */
+#if COOP_LOG
+        s_mips_dbg = s_mips_dbg << 8 | (o->magic != 0) | ((o->flags & COOP_FLAG_IN_STAGE) ? 2 : 0) |
+                     (coop_peer_state_whole(a) ? 4 : 0) | (o->hatCharacter & COOP_IN_CHAR_MASK) << 4;
+#endif
+        if (o->magic != 0 && (o->flags & COOP_FLAG_IN_STAGE) && coop_peer_state_whole(a))
+            s_mips_peer_char[a] = (u8)((o->hatCharacter & COOP_IN_CHAR_MASK) + 1);
+        if (s_mips_peer_char[a] != 0)
+            m |= 1u << (s_mips_peer_char[a] - 1);
+    }
+    return m;
+}
+static u32 coop_mips_chars(void) {
+    if (s_mips_on_visit != s_level_visit || s_mips_on == 0) {
+        s_mips_on_visit = s_level_visit;
+        s_mips_on = (u8)coop_mips_chars_now();
+#if COOP_LOG
+        coop_log(291, s_level_visit, s_mips_on, (int)s_mips_dbg);
+        s_mips_dbg = 0;
+#endif
+    }
+    return s_mips_on;
+}
+static int coop_mips_aid_of(int slot) {
+    CoopSyncMember *pm;
+    if (slot == 0)
+        return coop_get_local_aid();
+    pm = coop_sync_member_of(slot);
+    return pm != 0 ? pm->aid : COOP_MAX_PLAYERS;
+}
+/* this session's nearest player of the character (the same on every console: a tie to the lower aid), or 0 */
+static daPly_c *coop_mips_target(const dActor_c *a, int c) {
+    u64 best = ~0ull;
+    daPly_c *t = 0;
+    int i, ta = COOP_MAX_PLAYERS;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        daPly_c *p = i == 0 ? g_players[0] : coop_session_player(i);
+        if (p != 0 && p->m_character == c) {
+            s32 dx = a->m_pos.x - p->m_pos.x, dy = a->m_pos.y - p->m_pos.y, dz = a->m_pos.z - p->m_pos.z;
+            u64 q = (u64)((s64)dx * dx + (s64)dy * dy + (s64)dz * dz);
+            int pa = coop_mips_aid_of(i);
+            if (q < best || (q == best && pa < ta)) {
+                best = q;
+                t = p;
+                ta = pa;
+            }
+        }
+    }
+    return t;
+}
+static int coop_mips_shared(void) { /* a peer connected: the rabbits of the session's characters */
+    const CoopRuntime *rt = COOP_RT;
+    return coop_native() && rt != 0 && (rt->connectedMask & COOP_AID_MASK & ~(1u << coop_get_local_aid())) != 0;
+}
+/* daMip_c's init_resources (its vtable's first slot, in its overlay's .data:
+   set again at each load, from the first rabbit's before_init_resources) */
+typedef s32 (*MipInitFn)(daMip_c *);
+#define COOP_ACTOR_INIT_SLOT 0     /* an actor's init_resources() in its vtable */
+#define COOP_ACTOR_BEHAVIOR_SLOT 6 /* its behavior() */
+static MipInitFn s_mips_init_original, s_mips_behavior_original;
+static s32 coop_mips_behavior(daMip_c *m);
+static s32 coop_mips_init(daMip_c *m) {
+    MipInitFn orig = s_mips_init_original;
+    daPly_c *p, *q;
+    s32 r;
+    int c = coop_mips_char(m);
+    u8 keepChar;
+    u32 keepParam;
+    if (coop_mips_is_key(m) || !coop_mips_shared() || !(coop_mips_chars() & (1u << c)))
+        return orig(m); /* (as alone) */
+    p = coop_mips_target(m, c);
+    if (p != 0) {
+        g_closest_player_cache = p; /* create's nearest player: one of its character */
+        r = orig(m);
+        g_closest_player_cache = 0;
+        return r;
+    }
+    q = g_players[0]; /* none here: create reads only its character (the gate, the glow's caught test) */
+    if (q == 0)
+        return orig(m);
+    keepChar = q->m_character;
+    keepParam = q->create_param;
+    q->m_character = (u8)c;
+    q->create_param = (u32)c;
+    g_closest_player_cache = q;
+    r = orig(m);
+    g_closest_player_cache = 0;
+    q->m_character = keepChar;
+    q->create_param = keepParam;
+    return r;
+}
+static void coop_mips_hook(daMip_c *m) {
+    MipInitFn *vt = *(MipInitFn **)(void *)m;
+    if (vt[COOP_ACTOR_INIT_SLOT] != coop_mips_init) {
+        s_mips_init_original = vt[COOP_ACTOR_INIT_SLOT];
+        vt[COOP_ACTOR_INIT_SLOT] = coop_mips_init;
+    }
+    if (vt[COOP_ACTOR_BEHAVIOR_SLOT] != coop_mips_behavior) {
+        s_mips_behavior_original = vt[COOP_ACTOR_BEHAVIOR_SLOT];
+        vt[COOP_ACTOR_BEHAVIOR_SLOT] = coop_mips_behavior;
+    }
+}
+/* dActor_c::before_init_resources (game_actor.cpp branches here): retail's, and
+   the rabbits' init hooked */
+extern "C" bool coop_before_init(dActor_c *a) {
+    if (!(a->m_flags & ACTOR_FLAG_SPAWN_IF_DEAD) && a->get_bit_in_death_table() != 0) {
+        a->mark_for_destruction();
+        return true;
+    }
+    if (!a->fBase_c::before_init_resources())
+        return false;
+    if (a->actor_id_value == PROFILE_MIP)
+        coop_mips_hook((daMip_c *)a);
+    return true;
+}
+/* before a rabbit's update: its nearest player, one of its character; 1: none here, it waits */
+static int coop_mips_own(daMip_c *m) {
+    daPly_c *p;
+    int c = coop_mips_char(m);
+    if (coop_mips_is_key(m) || !coop_mips_shared())
+        return 0;
+    p = coop_native_running() && s_sync.F < COOP_LS_MEET + COOP_MIPS_SETTLE ? 0 : coop_mips_target(m, c);
+    if (p != 0) {
+        g_closest_player_cache = p;
+        return 0;
+    }
+    if (g_current_sublevel == COOP_MIPS_PLAYROOM) /* (the playroom's gate: out once Lakitu talked, its character played) */
+        m->m_is_disabled = (u8)(!(g_save_block.file.event_flags & FILE_EVENT_LAKITU_TALK_DONE) || !(coop_mips_chars() & (1u << c)));
+    return 1;
+}
+/* daMip_c's behavior (its vtable's, hooked as its init): a rabbit that waits
+   only plays its animation where it is; before_behavior ran whole (the
+   camera's flags: it is drawn) */
+static s32 coop_mips_behavior(daMip_c *m) {
+    if (coop_mips_own(m)) {
+        m->m_anm_model.dExtFrameCtrl_c::advance();
+        m->update_matrix_and_shadow();
+        return 1;
+    }
+    return s_mips_behavior_original(m);
+}
+/* a pair's touch: a rabbit and a player of another character pass through (coop_collision_touch) */
+static dActor_c *coop_mips_cc_owner(dCc_c *c);
+static int coop_mips_refuse(dCc_c *x, dCc_c *y) {
+    dActor_c *a = coop_mips_cc_owner(x), *b = coop_mips_cc_owner(y);
+    if (a == 0 || b == 0)
+        return 0;
+    if (b->actor_id_value == PROFILE_MIP) {
+        dActor_c *t = a;
+        a = b;
+        b = t;
+    }
+    if (a->actor_id_value != PROFILE_MIP || b->actor_id_value != PROFILE_PLAYER || coop_mips_is_key((daMip_c *)a) || !coop_mips_shared())
+        return 0;
+    return ((daPly_c *)b)->m_character != coop_mips_char((daMip_c *)a);
+}
+static int coop_mips_pre(dActor_c *a) {
     if (a->actor_id_value == PROFILE_PLAYER) {
         coop_mouth_free((daPly_c *)a);
-        return;
+        return 0;
     }
-    if (a->actor_id_value == 187) { /* MIP: out when the records say, not this console's talk */
+    if (a->actor_id_value == PROFILE_MIP) { /* MIP: out when the records say, not this console's talk */
         daMip_c *m = (daMip_c *)a;
         coop_mips_music(m);
         coop_mips_color(m);
@@ -508,7 +719,7 @@ static void coop_mips_pre(dActor_c *a) {
                 s_mips_catcher = 0;
             }
         }
-        return;
+        return 0; /* (its wait: coop_mips_behavior, after the flags) */
     }
     { /* OBJ_MIP_KEY loose: to the rabbit's catcher (state_loose reads closest_player) */
         daObj_Mip_Key_c *k = (daObj_Mip_Key_c *)a;
@@ -519,6 +730,7 @@ static void coop_mips_pre(dActor_c *a) {
                 coop_log(254, s_sync.F, 2, (int)(a->unique_id & COOP_LOG_LOW24));
         }
     }
+    return 0;
 }
 /* coop_sync_cull's cases for its own actor IDs (s_sync_own), in its order. */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
@@ -550,7 +762,8 @@ static int coop_sync_own_run(dActor_c *a) {
     if (q1 == 0)
         q1 = g_players[2] != 0 ? g_players[2] : g_players[3]; /* (any other player: the talks find which) */
     if (a->actor_id_value == 187 || a->actor_id_value == 229 || a->actor_id_value == PROFILE_PLAYER) /* MIP (the key rabbit), OBJ_MIP_KEY, players (coop_mips_pre) */
-        coop_mips_pre(a);
+        if (coop_mips_pre(a))
+            return 1; /* (a rabbit whose character is elsewhere: it waits) */
     if (a->actor_id_value == PROFILE_STAR && coop_star_other((daStar_c *)a)) /* ACTOR_STAR */
         return 1;
     if (a == (dActor_c *)(void *)g_players[0])

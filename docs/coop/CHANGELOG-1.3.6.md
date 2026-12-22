@@ -73,12 +73,34 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
   rabbit took its colour from the model all the rabbits share, after
   another rabbit had already changed it.
 
-## A cap of another character on the icons (#27)
+## Every played character's rabbits
 
-- A character wearing another character's cap shows that cap on the
-  minimap and on the life icon (Mario with Luigi's cap: a green cap). The
-  cap's colours had to fit in the head's colours, found none free, and
-  took the nearest ones: Luigi's cap on Mario showed as Mario's own.
+- The castle's rabbits now follow the session, not the console: a
+  character's rabbits are there as soon as one player of the session
+  plays that character, wherever that player is (another level too). The
+  same rabbits, in the same colours, on every console, in the castle
+  grounds, the courtyard, the castle's floors and the playroom (its gate
+  too). Before, each console made only its own character's rabbits. A
+  rabbit whose character's player is in another level waits where it is,
+  drawn (each console's state, sent from any level, gives its character).
+- Only the player of the right character catches one of its rabbits. For
+  the others, no grab, no Yoshi tongue and no talk: they go through it,
+  and it neither notices nor flees them. The catch shows on every
+  console, as #29's. A caught rabbit comes back without its key, as alone.
+- A player who joins or changes character brings its rabbits at the
+  area's next load, not in the middle of it.
+
+## A cap of another character on the map (#27)
+
+- A character wearing another character's cap shows that cap on the map
+  (Mario with Luigi's cap: a green cap); the life icon keeps its own, as in
+  the game alone (power_meter.cpp render_life_count draws the character's
+  own icon, minimap.cpp the cap it wears). The cap's colours had to fit in
+  the head's colours, found none free, and took the nearest ones: Luigi's
+  cap on Mario showed as Mario's own. Another player's icon takes the cap's
+  colours and fits the head's in; a player's own icon shares its colours
+  with its life icon, so its cap is a sprite of its own above the head, in
+  the nearest of the game's two VS cap palettes.
 
 ## A file's character not unlocked (#36)
 
@@ -132,6 +154,8 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
   console's own, in its colour (one per player, the same row on every
   console, the host on the right). They go at the fade; then every
   player wakes in the garden, apart, and gets control at the same time.
+  Each sleeper has the game's shadow under it (the same cylinder and
+  size), and the game's spot, where no one sleeps in a session, none.
 - Luigi and Wario are drawn on every console (a co-op gate drew a player
   other than the first only for a peer in the level), and Luigi bounces
   off Wario's head as alone (the co-op sent the stomp to a peer).

@@ -31,7 +31,8 @@ extern "C" int coop_script_player(const daPly_c *p) { /* (mods/wireless_session.
    are one row along our Yoshi's side, centred on the game's spot, in aid order
    (the same row on every console), on the roof's floor there. They go with the
    fade that ends that part (the level loads again), and every player wakes on
-   the ground (coop_spread_step). */
+   the ground (coop_spread_step). Each has the game's shadow under it, and the
+   game's spot none (coop_roof_shadows, shadows_fx.inc). */
 #include "engine/collision/terrain_query_ground.h"
 extern u8 s_cutscene_intro_peach_letter[];
 extern u8 s_cutscene_intro_peach_fly_to_pipe[];
@@ -53,13 +54,39 @@ static int coop_opening_on_roof(void) {
 static int coop_opening_sleeper(const CoopRuntime *rt, int aid, int me) {
     return aid == me || ((rt->connectedMask & (1u << aid)) && (rt->peers[aid].flags & COOP_FLAG_IN_STAGE));
 }
+/* our Yoshi asleep on the roof in a session (0 when not) */
+static daPly_c *coop_roof_yoshi(void) {
+    const CoopRuntime *rt = COOP_RT;
+    daPly_c *p = g_players[0];
+    if (p == 0 || rt == 0 || !rt->active || !coop_intro_due() || !coop_opening_on_roof() ||
+        (p->create_param & PLAYER_PARAM_CHAR_MASK) != PLAYER_CHAR_YOSHI)
+        return 0;
+    return p;
+}
+static int coop_roof_sleepers(int me) {
+    int aid, n;
+    for (aid = 0, n = 0; aid < COOP_MAX_PLAYERS; aid++)
+        n += coop_opening_sleeper(COOP_RT, aid, me);
+    return n;
+}
+/* the rank-th of n sleepers' place: along our Yoshi's side (its angle +90),
+   centred on its spot, on the roof's floor there */
+static void coop_roof_place(const daPly_c *p, const FxVec3 *home, int rank, int n, FxVec3 *at) {
+    dBgCh_Gnd ground;
+    u16 side = (u16)((u16)p->m_angle.y + DEG(90));
+    s32 d = (2 * rank - (n - 1)) * FX32_CONST(COOP_ROOF_SPACING) / 2; /* (from the row's middle) */
+    at->x = home->x + FX_MUL(FX_SinIdx(side >> 4), d);
+    at->z = home->z + FX_MUL(FX_CosIdx(side >> 4), d);
+    at->y = home->y + FX32_CONST(COOP_ROOF_PROBE);
+    ground.set_obj_and_pos(*at, 0);
+    at->y = ground.detect_clsn() ? ground.clsn_y : home->y;
+}
 static s32 coop_player_render(daPly_c *p) {
     const CoopRuntime *rt = COOP_RT;
     FxVec3 home;
     s32 colour;
     int aid, me, n, rank;
     s32 r = 1;
-    u16 side;
     if (p->m_player_no != 0 && coop_script_player(p)) {
         u8 no = p->m_player_no;
         p->m_player_no = 0;
@@ -67,27 +94,17 @@ static s32 coop_player_render(daPly_c *p) {
         p->m_player_no = no;
         return r;
     }
-    if (p != g_players[0] || rt == 0 || !rt->active || !coop_intro_due() || !coop_opening_on_roof() ||
-        (p->create_param & PLAYER_PARAM_CHAR_MASK) != PLAYER_CHAR_YOSHI)
+    if (p != coop_roof_yoshi())
         return s_player_render_original(p);
     me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
-    for (aid = 0, n = 0; aid < COOP_MAX_PLAYERS; aid++)
-        n += coop_opening_sleeper(rt, aid, me);
+    n = coop_roof_sleepers(me);
     home = p->m_pos;
     colour = p->m_vs_yoshi_material_param;
-    side = (u16)((u16)p->m_angle.y + DEG(90));
     for (aid = 0, rank = 0; aid < COOP_MAX_PLAYERS; aid++) {
-        dBgCh_Gnd ground;
         FxVec3 at;
-        s32 d;
         if (!coop_opening_sleeper(rt, aid, me))
             continue;
-        d = (2 * rank++ - (n - 1)) * FX32_CONST(COOP_ROOF_SPACING) / 2; /* (its place in the row, from its middle) */
-        at.x = home.x + FX_MUL(FX_SinIdx(side >> 4), d);
-        at.z = home.z + FX_MUL(FX_CosIdx(side >> 4), d);
-        at.y = home.y + FX32_CONST(COOP_ROOF_PROBE);
-        ground.set_obj_and_pos(at, 0);
-        at.y = ground.detect_clsn() ? ground.clsn_y : home.y;
+        coop_roof_place(p, &home, rank++, n, &at);
         p->m_pos = at;
         p->m_vs_yoshi_material_param = colour + (aid - me) * COOP_YOSHI_PALETTE_STEP; /* (render adds our aid's) */
         p->update_player_matrices();

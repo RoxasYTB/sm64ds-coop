@@ -181,16 +181,12 @@ static inline int is_flag_set(dActor_c *actor, u32 bit) {
 }
 
 /* Kills an actor born dead: unless its profile sets 0x08000000 ("spawn even if
-   the death table says already killed"), a death-table hit destroys it. */
-bool dActor_c::before_init_resources()
+   the death table says already killed"), a death-table hit destroys it.
+   sm64ds-coop: the body is coop_before_init (mods/extra: the rabbits' init too). */
+extern "C" bool coop_before_init(dActor_c *a);
+asm bool dActor_c::before_init_resources()
 {
-    if (!is_flag_set(this, ACTOR_FLAG_SPAWN_IF_DEAD) && get_bit_in_death_table() != 0) {
-        mark_for_destruction();
-        return true;
-    }
-    if (!fBase_c::before_init_resources())
-        return false;
-    return true;
+    b coop_before_init
 }
 
 void dActor_c::after_init_resources(u32 vf_success)

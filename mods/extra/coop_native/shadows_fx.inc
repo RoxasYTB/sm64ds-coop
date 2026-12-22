@@ -9,38 +9,69 @@ extern u8 s_shadow_models_rendered;
 extern Mat4x3 g_scratch_mtx;
 extern "C" void MTX_Scale43_Veneer(Mat4x3 *m, fx32 sx, fx32 sy, fx32 sz);
 extern "C" void MTX_Concat43(const Mat4x3 *a, const Mat4x3 *b, Mat4x3 *out);
+/* one shadow volume, as render_all draws a queued one */
+static void coop_shadow_draw(ModelParts *model, const Mat4x3 *mat, const FxVec3 *scale, u8 opacity) {
+    FxVec3 vp;
+    fx32 r = scale->x;
+    if (scale->y > r)
+        r = scale->y;
+    if (scale->z > r)
+        r = scale->z;
+    MTX_MultVec43((const FxVec3 *)(const void *)&mat->t, &g_view_mtx, &vp);
+#if COOP_PERF
+    s_perf_shadow_n++;
+#endif
+    if (g_clipper.clip_sphere(vp, (r << 1) + FX32_CONST(16), 0) == S32_MAX) {
+#if COOP_PERF
+        s_perf_shadow_cut++;
+#endif
+        return;
+    }
+    MTX_Scale43_Veneer(&g_scratch_mtx, scale->x, scale->y, scale->z);
+    MTX_Concat43(&g_scratch_mtx, mat, &g_scratch_mtx);
+    g_scratch_mtx.t.y += FX32_CONST(2);
+    MTX_Concat43(&g_scratch_mtx, &g_view_mtx, &g_scratch_mtx);
+    model->set_shadow_mask(opacity);
+    model->render(&g_scratch_mtx, 0);
+    model->set_shadow_draw(opacity, 1);
+    model->render(&g_scratch_mtx, 0);
+}
+/* The roof's sleepers (opening.inc): our Yoshi's shadow is queued at the
+   game's spot, where no one sleeps in a session; each sleeper gets it under
+   its own place instead: the same cylinder, size and opacity, its matrix
+   moved by the sleeper's offset from that spot (update_player_matrices:
+   1/8 units). */
+static void coop_roof_shadows(daPly_c *p) {
+    dExtShadowModel_c *own = &p->m_shadow_model;
+    FxVec3 home = p->m_pos, at;
+    int aid, me, n, rank;
+    if (p->m_hide_shadow || own->data == 0)
+        return;
+    me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    n = coop_roof_sleepers(me);
+    for (aid = 0, rank = 0; aid < COOP_MAX_PLAYERS; aid++) {
+        Mat4x3 m;
+        if (!coop_opening_sleeper(COOP_RT, aid, me))
+            continue;
+        coop_roof_place(p, &home, rank++, n, &at);
+        m = p->m_shadow_matrix;
+        m.t.x += (at.x >> 3) - (home.x >> 3);
+        m.t.y += (at.y >> 3) - (home.y >> 3);
+        m.t.z += (at.z >> 3) - (home.z >> 3);
+        coop_shadow_draw(own->data, &m, &own->scale, own->opacity);
+    }
+}
 static void coop_shadow_render_all(void) {
     dExtShadowModel_c *node = s_shadow_model_list;
+    daPly_c *roof = coop_roof_yoshi();
 #if COOP_PERF
     u16 t0 = OS_GetTickLo();
 #endif
-    for (; node != 0; node = node->next) {
-        ModelParts *model = node->data;
-        FxVec3 vp;
-        fx32 r = node->scale.x;
-        if (node->scale.y > r)
-            r = node->scale.y;
-        if (node->scale.z > r)
-            r = node->scale.z;
-        MTX_MultVec43((const FxVec3 *)(const void *)&node->mat->t, &g_view_mtx, &vp);
-#if COOP_PERF
-        s_perf_shadow_n++;
-#endif
-        if (g_clipper.clip_sphere(vp, (r << 1) + FX32_CONST(16), 0) == S32_MAX) {
-#if COOP_PERF
-            s_perf_shadow_cut++;
-#endif
-            continue;
-        }
-        MTX_Scale43_Veneer(&g_scratch_mtx, node->scale.x, node->scale.y, node->scale.z);
-        MTX_Concat43(&g_scratch_mtx, node->mat, &g_scratch_mtx);
-        g_scratch_mtx.t.y += FX32_CONST(2);
-        MTX_Concat43(&g_scratch_mtx, &g_view_mtx, &g_scratch_mtx);
-        model->set_shadow_mask(node->opacity);
-        model->render(&g_scratch_mtx, 0);
-        model->set_shadow_draw(node->opacity, 1);
-        model->render(&g_scratch_mtx, 0);
-    }
+    for (; node != 0; node = node->next)
+        if (roof == 0 || node != &roof->m_shadow_model)
+            coop_shadow_draw(node->data, node->mat, &node->scale, node->opacity);
+    if (roof != 0)
+        coop_roof_shadows(roof);
     s_shadow_models_rendered = 1;
 #if COOP_PERF
     s_perf_shadow += (u16)(OS_GetTickLo() - t0);

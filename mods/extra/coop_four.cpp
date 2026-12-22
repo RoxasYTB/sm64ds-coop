@@ -421,6 +421,8 @@ volatile u16 g_coop_slot_got[COOP_MAX_PLAYERS];
 static int coop_state_whole(int aid) {
     return (g_coop_slot_got[aid & (COOP_MAX_PLAYERS - 1)] & COOP_SL_ALL) == COOP_SL_ALL;
 }
+/* a peer's state (rt->peers) all from its console: whole in the 4-player mode, one packet in the 2-player one */
+extern "C" int coop_peer_state_whole(int aid) { return !COOP_RT->four || coop_state_whole(aid); }
 static void coop_slice_in(const CoopSlice *sl) {
     CoopRuntime *rt = COOP_RT;
     u32 o, n;

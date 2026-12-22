@@ -155,6 +155,7 @@ Release
 
 - Retirés aussi : appuis automatiques (rôle ROM), détecteur de plantage/VBlank (seulement avec COOP_LOG), bloc START simulé.
 - [test] Nouvelle sauvegarde en co-op (2, 3, 4 joueurs) : l'intro du jeu seul (lettre « Dear Mario », Lakitu, Mario/Luigi/Wario, rebond de Luigi sur Wario), un Yoshi endormi par joueur sur le toit (sa couleur, même rangée partout), pas d'icône co-op ni de flèche ni d'icône de lien pendant la cinématique ; réveil au jardin écartés, contrôle en même temps
+- [test] Ombres du toit (nouvelle sauvegarde, build release) : 2J et 4J, une ombre sous chaque Yoshi endormi, plus aucune au milieu (place solo) ; vérifié à la caméra du jeu et à la caméra libre (dsfreecam, rendu avec et sans les polygones d'ombre)
 - [test] Sauvegarde existante : pas d'intro, joueurs écartés ; build debug (COOP_START_LEVEL) : pas d'intro
 - [test] Join pendant l'intro de l'hôte (3J, 4J) : l'invité attend au lobby, pas sur le toit, puis arrive en contrôle sans intro
 - [test] Loader simulé (LAB_LOADER=1, tools/loader_check.py) : sweep 2J et 4J niveaux 1-12, motif intact, pas de log 191 ; sans loader, le tas ExHeap existe toujours (#32, #20)
@@ -163,7 +164,11 @@ Release
 - [test] Lapin du jardin (#29) : nouveau fichier, 2J, P1 (Yoshi) mange le lapin : chez P2 la musique du lapin s'arrête (log 288) ; P2 parle ensuite au lapin : la boîte s'ouvre, pas de gel ; g_sub_sound_id à -1 sur les deux à la fin
 - [test] BBH étoile 1 (#30) : 2J, chacun bat des Boos (3 + 2) : chaque Boo battu disparaît sur les deux consoles, le Big Boo apparaît sur les deux après le 5e (pas rejoué au lab : viser les Boos par script n'a pas marché)
 - [test] Couleur des lapins (#37) : 2J, P1 au sous-sol, P2 arrive après : chez P2 le lapin transféré est recalé (log 289 base 3954 → 3944), même couleur sur les deux
-- [test] Casquette d'un autre (#27) : Mario avec la casquette de Luigi (create_param 1 au lab) : casquette verte sur la minimap et l'icône de vies ; celle de Wario : jaune ; la tête garde ses couleurs
+- [test] Lapins de chaque perso joué : 2J (Mario + Luigi) et 4J (M, L, W, Y) : mêmes lapins et mêmes couleurs sur toutes les consoles au jardin, à la cour, aux étages (B1, 1F, 2F) et à la salle de jeu, div 0 ; une console seule dans un autre niveau voit les lapins du perso de l'autre ; Mario et Wario frappent un lapin de Luigi : pas d'attrape, il ne fuit pas ; Luigi l'attrape : tenu par Luigi sur toutes les consoles, message et clé chez Luigi ; premier chargement après le démarrage : seulement les persos déjà connus (lapins des autres au chargement suivant)
+- [test] Lapins, perso dans un autre niveau : 2J, Luigi (P2) dans Bataille Bob-omb sans avoir croisé Mario depuis son changement de perso, Mario entre au jardin puis au 2F : les lapins de Luigi y sont (4L, 6L ; 5L), visibles (l'état du pair, envoyé de partout : le record de lockstep n'est que celui de son niveau) ; un lapin qui attend son perso est dessiné (avant : drapeaux de caméra jamais rafraîchis, invisible)
+- [test] Lapins superposés : aucun lapin de deux persos au même endroit (les plus proches à ~1300 unités : B1 5Y/4M, 2F 6M/5L, jardin 4L/4Y)
+- [connu] Après une capture, la clé suit le joueur qui l'a (gel du talk différent) : ~4 unités d'écart entre consoles, réparé (div 4 parts objets créés) jusqu'à sa disparition ; aussi sur la base
+- [test] Casquette d'un autre (#27) : Mario avec la casquette de Luigi (create_param 1 au lab) : casquette verte sur la minimap, l'icône de vies garde la casquette rouge de Mario (comme en solo) ; celle de Wario : jaune sur la minimap ; la tête garde ses couleurs
 - [test] Perso non débloqué (#36) : fichier A de l'hôte mis en Wario (non débloqué) avant START : l'hôte part en Yoshi (log 290 2 9) ; départ normal : P1 Yoshi, P2 Mario, pas de log 290
 - [test] DDD (#31) : 2J à l'entrée 0, personne n'est aspiré ; P1 posé sur le tourbillon (place_sync) : P1 meurt seul, P2 reste ; puis P2 posé dessus : P2 aspiré et meurt
 - Déverrouillage de test des portes et des persos retiré (portes et persos selon la sauvegarde, comme le jeu de base)
@@ -174,9 +179,9 @@ Release
 - [ok] « YOU ARE » vers le niveau : blanc continu (journal des registres LAB_IOLOG=1), fichier existant et nouveau fichier, hôte et invité
 - [ok] Intro d'une nouvelle sauvegarde 2J, 3J, 4J, vérifiée par rapport au jeu seul (par l'user)
 - [ok] Écran de plantage au démarrage, logo Nintendo, écran titre, menus, en session (cmd 8 du lab, build de test)
-- [ok] Build debug final (c36-d, tous les correctifs ; d136 n'en diffère que par COOP_PROTO) : samestate 2J et 4J PASS (château 1F, 0 image d'écart), sweeps 2J et 4J niveaux 1-12 : 30 i/s, div 0
-- [ok] Build release en français (LANG_FW=2) : deux consoles s'apparient en v1.3.6 et jouent
-- [ok] Patch : xdelta3 -e -9 -S none (Rom Patcher JS), réappliqué sur la ROM EU : SHA-1 d12082754f6f724f648d5783b6412c72bbee6cb6
+- [ok] Build debug final (ysh5-d : tous les correctifs, les lapins de chaque perso joué, les ombres du toit) : samestate 2J et 4J PASS (château 1F, 0 image d'écart), sweeps 2J et 4J niveaux 1-12 : 30 i/s, div 0
+- [ok] Build release en français (LANG_FW=2, r136b, SHA-1 6d3a5c31) : deux consoles s'apparient en v1.3.6 et jouent
+- [ok] Patch : xdelta3 -e -9 -S none (Rom Patcher JS), réappliqué sur la ROM EU : SHA-1 6d3a5c31e67ba5aa983cc6532d99799e1fa4907a
 - [non fait] Rien de 1.3.6 vérifié sur vraie DS ni sur nds-bootstrap réel (#32, #20 : loader simulé au lab)
 
 ## Release

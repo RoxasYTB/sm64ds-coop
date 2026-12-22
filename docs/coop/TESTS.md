@@ -155,6 +155,7 @@ Release
 
 - Retirés aussi : appuis automatiques (rôle ROM), détecteur de plantage/VBlank (seulement avec COOP_LOG), bloc START simulé.
 - [test] Nouvelle sauvegarde en co-op (2, 3, 4 joueurs) : l'intro du jeu seul (lettre « Dear Mario », Lakitu, Mario/Luigi/Wario, rebond de Luigi sur Wario), un Yoshi endormi par joueur sur le toit (sa couleur, même rangée partout), pas d'icône co-op ni de flèche ni d'icône de lien pendant la cinématique ; réveil au jardin écartés, contrôle en même temps
+- [test] Ombres du toit (nouvelle sauvegarde, build release) : 2J et 4J, une ombre sous chaque Yoshi endormi, plus aucune au milieu (place solo) ; vérifié à la caméra du jeu et à la caméra libre (dsfreecam, rendu avec et sans les polygones d'ombre)
 - [test] Sauvegarde existante : pas d'intro, joueurs écartés ; build debug (COOP_START_LEVEL) : pas d'intro
 - [test] Join pendant l'intro de l'hôte (3J, 4J) : l'invité attend au lobby, pas sur le toit, puis arrive en contrôle sans intro
 - [test] Loader simulé (LAB_LOADER=1, tools/loader_check.py) : sweep 2J et 4J niveaux 1-12, motif intact, pas de log 191 ; sans loader, le tas ExHeap existe toujours (#32, #20)

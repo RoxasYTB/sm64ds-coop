@@ -154,6 +154,8 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
   console's own, in its colour (one per player, the same row on every
   console, the host on the right). They go at the fade; then every
   player wakes in the garden, apart, and gets control at the same time.
+  Each sleeper has the game's shadow under it (the same cylinder and
+  size), and the game's spot, where no one sleeps in a session, none.
 - Luigi and Wario are drawn on every console (a co-op gate drew a player
   other than the first only for a peer in the level), and Luigi bounces
   off Wario's head as alone (the co-op sent the stomp to a peer).

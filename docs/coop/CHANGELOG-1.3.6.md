@@ -80,7 +80,9 @@ needs it (a v1.3.5 guest shows VERSION MISMATCH).
   plays that character, wherever that player is (another level too). The
   same rabbits, in the same colours, on every console, in the castle
   grounds, the courtyard, the castle's floors and the playroom (its gate
-  too). Before, each console made only its own character's rabbits.
+  too). Before, each console made only its own character's rabbits. A
+  rabbit whose character's player is in another level waits where it is,
+  drawn (each console's state, sent from any level, gives its character).
 - Only the player of the right character catches one of its rabbits. For
   the others, no grab, no Yoshi tongue and no talk: they go through it,
   and it neither notices nor flees them. The catch shows on every

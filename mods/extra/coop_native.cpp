@@ -41,6 +41,7 @@ extern "C" int coop_puppet_to_aid(int slot);
 /* the rest, by subject, in its order (one translation unit) */
 #include "coop_native/sync_state.inc"
 #include "coop_native/crash_log.inc"
+#include "coop_native/cap_loss.inc"
 #include "coop_native/session.inc"
 #include "coop_native/opening.inc"
 #include "coop_native/perf.inc"

@@ -15,11 +15,19 @@
 #include "game/actors/object/jet_stream.h"
 #include "game/actors/object/manta_ray.h"
 #include "game/actor/profile_ids.h"
+#include "game/actors/item/cap.h"
 extern "C" int g_actor_rng, s_player_rng, g_minigame_rng;
 extern "C" u32 OS_GetInitArenaLo(int id);
 
 /* Actors each console has its own way (its camera, the HUD's meter and
    map): out of the spawned part. */
+/* the cap in the castle Toad's hand (cap.cpp TYPE_DORMANT, toad.cpp's
+   KINOPIO_CAP_TYPE_DORMANT): the Toad's drawing puts it there, a Toad out of
+   a console's view leaves it where it was made */
+#define COOP_CAP_IN_TOAD_HAND 13
+static int coop_spawn_in_toad_hand(dActor_c *a) {
+    return a->actor_id_value == PROFILE_OBJ_MARIO_CAP && ((daObjMarioCap_c *)a)->m_type == COOP_CAP_IN_TOAD_HAND;
+}
 static int coop_spawn_own_view(u32 id) {
     /* (school fish 0x158 too: no collision, nothing reads them; they follow
        the nearest player as each console has it, their draws their own: coop_sync_cull) */
@@ -85,7 +93,7 @@ extern "C" u32 coop_spawn_hash(void) {
                has it (a copy, corrected late): there, not where (L20 4P) */
             s += pv = 9u * COOP_HASH_GOLDEN;
             key = 0x8000 | a->actor_id_value;
-        } else if (!coop_spawn_own_view(a->actor_id_value)) {
+        } else if (!coop_spawn_own_view(a->actor_id_value) && !coop_spawn_in_toad_hand(a)) {
             s += pv = coop_spawn_pos_v(a);
             key = 0x8000 | a->actor_id_value;
         }
@@ -172,7 +180,7 @@ static void coop_spawn_dump(s32 F) {
             nl++;
             coop_log(142, a->m_death_table_id * 1000 + a->actor_id_value % 1000, coop_spawn_fold_16(coop_spawn_pos_v(a)),
                      coop_spawn_state_16(a, lo, hi, heapLo));
-        } else if (!coop_spawn_own_view(a->actor_id_value)) {
+        } else if (!coop_spawn_own_view(a->actor_id_value) && !coop_spawn_in_toad_hand(a)) {
             if (ns >= 64) {
                 cut |= 2;
                 continue;

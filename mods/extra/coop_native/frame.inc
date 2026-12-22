@@ -233,8 +233,10 @@ static void coop_sync_capture(s32 F) {
     /* before the other player is here (frame COOP_LS_MEET) our own runs
        only on this console: it keeps its live input, no gap at a meeting
        (the other never reads our records before MEET) */
-    if (F < COOP_LS_MEET)
+    if (F < COOP_LS_MEET) {
         s_sync.loc[F & 31] = cur;
+        coop_cap_put(&s_sync.loc[F & 31], F); /* (our lost cap's bit for that frame) */
+    }
     /* the world's chunks both apply at frame F + delay: the first one's
        acknowledged count (the newcomer holds them by then), back to the end
        of an object: one whole at one frame, never half of it run a frame
@@ -263,6 +265,7 @@ static void coop_sync_capture(s32 F) {
     cmd = (u8)(s_transfer.on && s_transfer.role == 1 ? s_transfer.okAck : s_transfer.nApp);
     for (f = s_link_step_w + 1; f <= want; f++) {
         s_sync.loc[f & 31] = cur;
+        coop_cap_put(&s_sync.loc[f & 31], f); /* (our lost cap's bit for that frame: cap_loss.inc) */
         s_transfer.cmd[f & 31] = cmd;
 #if COOP_STATS
         s_link_step_t[f & 63] = (u32)OS_GetTick();
@@ -894,7 +897,9 @@ extern "C" int coop_sync_step(void) {
         g_controller_inputs[slot].mode = (u8)((in->touch >> 1) & 3);
         if (slot == 0)
             s_sync.modeSet = g_controller_inputs[slot].mode;
+        coop_cap_record(slot, F, in); /* its player's lost cap (cap_loss.inc) */
     }
+    coop_cap_frame(F);
     coop_boss_session(F, bossAsk);
     /* The stage's check_camera_input starts every player's buttons from zero,
        but not while this console has a message box or its pause menu open:

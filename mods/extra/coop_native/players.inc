@@ -61,7 +61,9 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
         /* the egg carried in is our own Yoshi's: init_resources (run inside
            Spawn) would give it to any Yoshi it creates */
         g_carried_yoshi_egg_params = 0;
+        coop_cap_force(COOP_CAP_NOBODY); /* its init's cap calls (the Toad's bit at a return) are its owner's */
         g_players[pm->slot] = (daPly_c *)dActor_c::spawn(PROFILE_PLAYER, ((u32)pm->slot << 6) | ((u32)(pm->sch & 3) << 3) | real, other, &ang, -1, -1);
+        coop_cap_force(0);
         g_carried_yoshi_egg_params = keep;
     }
 #if COOP_PERF
@@ -78,13 +80,17 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
             c->m_eating_player == 0) {
             u8 slot = g_active_player_slot;
             g_active_player_slot = c->m_player_no;
+            coop_cap_force(c);
             c->change_state(*(daPly_c::MachineState *)st);
+            coop_cap_force(0);
             g_active_player_slot = slot;
         } else if (c != 0 && st != 0 && (u32)c->m_state != st) {
             /* in Bowser's intro talk (coop_talk.cpp) */
             u8 slot = g_active_player_slot;
             g_active_player_slot = c->m_player_no;
+            coop_cap_force(c);
             coop_talk_meet(c, st);
+            coop_cap_force(0);
             g_active_player_slot = slot;
         }
 #if COOP_DEBUG

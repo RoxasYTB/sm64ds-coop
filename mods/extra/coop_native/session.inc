@@ -817,7 +817,9 @@ static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s
         if (step >= 0)
             q->m_state_step = (u8)step; /* (a crouch's Init starts at it) */
         g_active_player_slot = q->m_player_no; /* its Init reads its own buttons (a walk's stick) */
+        coop_cap_force(q); /* (and its own lost cap) */
         q->change_state(*(daPly_c::MachineState *)t->st);
+        coop_cap_force(0);
         g_active_player_slot = slot;
         if ((u32)q->m_state == t->st) {
             healed = 1;

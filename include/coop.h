@@ -498,6 +498,7 @@ typedef struct CoopLinkStepIn {
 #define COOP_IN_REPAIR_LO   12     /* (the aid's bit 0 at 12, its bit 1 at 13 + 1) */
 #define COOP_IN_REPAIR_HI   13
 #define COOP_IN_BOSS_WAIT   0x4000 /* keys: a boss arena's intro waits (coop_boss_session) */
+#define COOP_IN_CAP         0x1000 /* keys, no repair asked: our player's lost cap (even frames), the Toad's (odd) */
 #define COOP_IN_HAS_PLAYER  0x20   /* touch: a player in the level, its character in bits 3-4 */
 #define COOP_IN_CHAR_SHIFT  3
 #define COOP_IN_CHAR_MASK   3

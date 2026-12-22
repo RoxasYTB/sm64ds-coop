@@ -192,7 +192,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
    xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
 5. Check the result. Each release's notes give the SHA-1 of the patched
-   ROM. For v1.3.6: `d12082754f6f724f648d5783b6412c72bbee6cb6`.
+   ROM. For v1.3.6: `6d3a5c31e67ba5aa983cc6532d99799e1fa4907a`.
 6. Give the patched ROM a short name and keep it (for example
    `sm64ds-coop.nds`). Your save is stored under that name (see
    [Saves](#saves)).
@@ -862,7 +862,7 @@ portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
    (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
    avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
    du résultat est dans les notes de chaque version (v1.3.6 :
-   `d12082754f6f724f648d5783b6412c72bbee6cb6`).
+   `6d3a5c31e67ba5aa983cc6532d99799e1fa4907a`).
 4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
    rangée sous ce nom.
 

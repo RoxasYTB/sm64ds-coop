@@ -179,9 +179,9 @@ Release
 - [ok] « YOU ARE » vers le niveau : blanc continu (journal des registres LAB_IOLOG=1), fichier existant et nouveau fichier, hôte et invité
 - [ok] Intro d'une nouvelle sauvegarde 2J, 3J, 4J, vérifiée par rapport au jeu seul (par l'user)
 - [ok] Écran de plantage au démarrage, logo Nintendo, écran titre, menus, en session (cmd 8 du lab, build de test)
-- [ok] Build debug final (c36-d, tous les correctifs ; d136 n'en diffère que par COOP_PROTO) : samestate 2J et 4J PASS (château 1F, 0 image d'écart), sweeps 2J et 4J niveaux 1-12 : 30 i/s, div 0
-- [ok] Build release en français (LANG_FW=2) : deux consoles s'apparient en v1.3.6 et jouent
-- [ok] Patch : xdelta3 -e -9 -S none (Rom Patcher JS), réappliqué sur la ROM EU : SHA-1 d12082754f6f724f648d5783b6412c72bbee6cb6
+- [ok] Build debug final (ysh5-d : tous les correctifs, les lapins de chaque perso joué, les ombres du toit) : samestate 2J et 4J PASS (château 1F, 0 image d'écart), sweeps 2J et 4J niveaux 1-12 : 30 i/s, div 0
+- [ok] Build release en français (LANG_FW=2, r136b, SHA-1 6d3a5c31) : deux consoles s'apparient en v1.3.6 et jouent
+- [ok] Patch : xdelta3 -e -9 -S none (Rom Patcher JS), réappliqué sur la ROM EU : SHA-1 6d3a5c31e67ba5aa983cc6532d99799e1fa4907a
 - [non fait] Rien de 1.3.6 vérifié sur vraie DS ni sur nds-bootstrap réel (#32, #20 : loader simulé au lab)
 
 ## Release

@@ -13,13 +13,6 @@
 <main>
   <aside>
     <section>
-      <h3>Mise en page</h3>
-      <div class="seg" id="variant">
-        <button data-v="a" class="on">A · bois</button><button data-v="b">B · papier</button>
-      </div>
-      <p class="dim" id="variantNote"></p>
-    </section>
-    <section>
       <h3>Vue</h3>
       <div class="seg" id="view">
         <button data-v="btm" class="on">Écran du bas</button><button data-v="ds">DS complète</button>
@@ -36,12 +29,12 @@
       <label class="row">Nombre <input type="range" id="count" min="0" max="8" value="6"><span id="countV">6</span></label>
       <label class="row"><input type="checkbox" id="pulse" checked> cadre qui pulse</label>
       <div id="rooms"></div>
-      <p class="dim">Haut / bas (ou clic sur l'écran) : choisir. Le nom est le nom du profil DS de l'hôte (10 lettres au plus).</p>
+      <p class="dim">Haut / bas : choisir ; molette ou barre : défiler ; clic : choisir. Le nom : le profil DS de l'hôte (10 lettres au plus). Yoshi : la couleur de sa place (hôte vert, puis rouge, bleu, jaune).</p>
     </section>
   </aside>
   <div id="stage"><canvas id="cv" width="256" height="192"></canvas></div>
 </main>
-<footer class="dim">Graphismes : la ROM (police 3D, police des messages, têtes, casquettes de la minimap VS, antenne, flèches) et une capture du lab (parchemin, écran du haut), via extract_assets.py. Boutons : tools/button-gen.</footer>
+<footer class="dim">Graphismes : la ROM (police 3D, police des messages, icônes de vies, antenne) et une capture du lab (parchemin, écran du haut), via extract_assets.py. Boutons : tools/button-gen.</footer>
 <script src="assets.js"></script>
 <script src="../button-gen/js/font.js"></script>
 <script src="../button-gen/js/button.js"></script>

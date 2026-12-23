@@ -24,9 +24,9 @@ input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var
 .seg { display: flex; border: 1px solid var(--ink); border-radius: 6px; overflow: hidden; }
 .seg button { flex: 1; padding: 6px 4px; background: var(--bg3); border: 0; cursor: pointer; }
 .seg button.on { background: linear-gradient(#fff2a0, #ffd23c 50%, #f4a118); color: var(--gold-ink); font-weight: 600; }
-.room { display: grid; grid-template-columns: 30px 1fr 52px; gap: 6px; align-items: center; margin-top: 8px; }
+.room { display: grid; grid-template-columns: 30px 1fr 56px; gap: 6px; align-items: center; margin-top: 8px; }
 .room.sel input:not([type]) { border-color: var(--gold); }
-.room .pl { grid-column: 2 / 4; display: flex; gap: 4px; flex-wrap: wrap; }
+.room .pl { grid-column: 1 / 4; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
 .room .pl button { padding: 2px 6px; border-radius: 5px; border: 1px solid var(--ink); background: var(--bg3); cursor: pointer; }
 .room .pl button.on { background: #3d3418; color: var(--gold); }
 .room select { background: var(--bg3); border: 1px solid var(--ink); border-radius: 5px; color: var(--tx); }

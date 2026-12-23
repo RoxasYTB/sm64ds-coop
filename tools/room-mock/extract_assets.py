@@ -16,12 +16,11 @@ Writes assets.js beside this script: retail graphics, so it stays out of git
     that palette in code); advance = glyph width, no gap; space 6 px;
   - the 8x16 message font (d_2d_mario_3Dfont_PAL_ncg), 1 bit: the lobby's names'
     brown 824118, and its A / B button glyphs;
-  - the heads (d_2d_btm_icon, 24 px) and the VS minimap's caps
-    (arc0.narc, d_2d_battle_btm_icon), each in its character's palette row;
+  - the HUD's life icons (d_2d_cmn_icon_E, d_2d_upr_icon_P), Yoshi in the
+    co-op's four colours (the VS rows, the story Yoshi's red scales);
   - the lobby's antenna (d_2d_battle_cmn_icon, 0-3 bars): 3 bars in the
     capture's colours; 0-1 bar in cee 10's row 8 (red/orange, cream unlit
     bars), as mods/extra/coop_net.cpp recolours them;
-  - the bottom screen's scroll arrows (d_2d_btm_icon).
 """
 import base64, io, json, os, struct, sys
 from PIL import Image
@@ -151,24 +150,21 @@ A['font8'] = {'img': png(f8, {15: (255, 255, 255)}), 'glyphs': w8, 'space': 4, '
 
 # --- sprites
 S = {}
-bt = sheet('d_2d_btm_icon_ncg.bin'); bp = pal(load('d_2d_btm_icon_ncl.bin'))
 row = lambda P, r: {k: P[r * 16 + k] for k in range(1, 16)}
-for nm, (x0, x1, r) in {'mario': (4, 27, 1), 'luigi': (38, 58, 2), 'wario': (67, 92, 3), 'yoshi': (102, 121, 4)}.items():
-    S['head_' + nm] = png(crop_box(bt[36:60, x0:x1]), row(bp, r))
-S['arrows_ud_red'] = png(crop_box(bt[5:27, 193:208]), row(bp, 1))
-S['arrows_ud_white'] = png(crop_box(bt[5:27, 209:224]), row(bp, 1))
-S['frame'] = png(crop_box(bt[0:48, 225:256]), row(bp, 1))
-for nm, x0, x1 in (('arrow_l_red', 160, 186), ('arrow_r_red', 186, 208), ('arrow_l_white', 208, 232), ('arrow_r_white', 232, 256)):
-    S[nm] = png(crop_box(bt[50:64, x0:x1]), row(bp, 1))
-bb = sheet('d_2d_battle_btm_icon_ncg.bin')
-caps = bb[32:64, 0:128]
-cols = np.nonzero(caps.any(0))[0]
-runs = []; s = cols[0]
-for a, b in zip(cols, cols[1:]):
-    if b != a + 1: runs.append((s, a + 1)); s = b
-runs.append((s, cols[-1] + 1))
-for nm, (k, r) in {'mario': (0, 1), 'luigi': (0, 2), 'wario': (0, 3), 'yoshi': (3, 4)}.items():
-    x0, x1 = runs[k]; S['cap_' + nm] = png(crop_box(caps[:, x0:x1]), row(bp, r))   # (the btm icons' rows: red, green, yellow)
+# the HUD's life icons (OAM::LIFE_ICONS, src/ui/hud/oam_life.cpp): the story sheet
+# d_2d_cmn_icon_E_ncg, 2D mapping; Mario tile 0x69, Luigi 0x6c, Wario 0x6f (24x24),
+# Yoshi 0x72 (24x16); palettes OBJ rows 10-13 = d_2d_upr_icon_P_ncl (0x980f, at row 9)
+ci = sheet('EUR/ENG/d_2d_cmn_icon_E_ncg.bin')
+up = pal(ARC['d_2d_upr_icon_P_ncl.bin'])
+for nm, (c0, r) in {'mario': (9, 1), 'luigi': (12, 2), 'wario': (15, 3)}.items():
+    S['life_' + nm] = png(ci[24:48, c0 * 8:c0 * 8 + 24], row(up, r))
+# Yoshi in the co-op's colours (host green, then red, blue, yellow): the VS rows
+# (arc0 d_2d_battle_btm_icon_ncl, at row 9: 10 red, 11 blue, 12 yellow, 13 green),
+# whose scales (14, 15) are black: the story Yoshi's red-orange, on every Yoshi
+vs = pal(load('d_2d_battle_btm_icon_ncl.bin'))
+for nm, r in {'green': 4, 'red': 1, 'blue': 2, 'yellow': 3}.items():
+    c = row(vs, r); c[14], c[15] = up[4 * 16 + 14], up[4 * 16 + 15]
+    S['life_yoshi_' + nm] = png(ci[24:40, 18 * 8:18 * 8 + 24], c)
 cm = sheet('d_2d_battle_cmn_icon_E_ncg.bin')
 P10 = pal(ARC['#cee10'])[8 * 16:9 * 16]
 LIT3 = {15: (0, 0, 0), 5: (0xfb, 0xfb, 0xfb), 11: (0x38, 0xb2, 0x49)}

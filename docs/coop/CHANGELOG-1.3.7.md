@@ -1,44 +1,53 @@
 # Super Mario 64 DS - Co-op Edition: next release (draft)
 
-Changes since v1.3.6 (tag `v1.3.6`). Draft: not released yet. The lost cap
-adds a bit to each player's input record, so every console needs the new
-version (`COOP_PROTO` to raise at release).
+Changes since v1.3.6. Draft: not released yet. Every console will need the
+new version: it does not pair with v1.3.6 or older.
 
 ## A lost cap, for each player
 
-- Each player loses their own cap: hit by Klepto in Shifting Sand Land,
-  taken by Ukiki on Tall, Tall Mountain, or blown off by the wind. The
-  player is capless on every console (in the level and in the castle,
-  on the minimap too), and only that player is: the others keep theirs.
-  Yoshi never wears a cap.
-- The cap's logic runs for the right player, the same way on every console:
-  damage x1.5 without a cap, Klepto and Ukiki stealing from the player who
-  wears one, the Toad who holds a lost cap.
-- Only the player who lost it can get it back: by hitting Klepto, by
-  catching Ukiki, or from the Toad who keeps caps lost on leaving a level.
-  The Toad holds a cap while at least one player has theirs there; talking
-  to him gives back only the talker's.
-- The lost cap is saved on the player's own console: on the host's file for
-  the host, and on the guest's own file for a guest (a guest plays the
-  host's file and never wrote their own). A guest who saves with their cap
-  lost keeps it lost the next time, alone or in co-op.
-- How it is shared: each player's console puts its "cap lost" bit, and on
-  the next frame the Toad's bit, into its input record; every console reads
-  them from the records, so a cap lost or found reaches the others with the
-  inputs, in the same frame on all. The Toad's held cap stays out of the
-  level's fingerprint (its place depends on the camera).
+Before, when one player lost their cap, every console mixed it up: the
+wrong players showed up without a cap, and a guest got the host's cap state.
+
+- Each player now loses their own cap: hit by Klepto in Shifting Sand Land,
+  taken by Ukiki on Tall, Tall Mountain, or blown off by the wind. That
+  player shows without a cap on every console, in the level, in the castle
+  and on the minimap. The other players keep theirs. Yoshi has no cap.
+- Without a cap you take more damage, as in the game alone, and only the
+  player without a cap does.
+- Only the player who lost the cap can get it back: by hitting Klepto, by
+  catching Ukiki, or from the Toad who keeps the caps lost when you leave a
+  level. Talking to that Toad gives you back your own cap only.
+- The lost cap is saved on your own console, host or guest. A guest who
+  saves with their cap lost still has it lost the next time, alone or in
+  co-op.
+
+![Mario without his cap and Luigi with his, seen on both consoles: v1.3.6](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-mario-v1.3.6.png)
+
+![The same, fixed: only Mario is capless, in 3D and on the minimap](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-mario-fixed.png)
+
+Luigi and Wario without their cap:
+[before](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-luigi-v1.3.6.png),
+[after](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-luigi-fixed.png);
+[before](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-wario-v1.3.6.png),
+[after](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-wario-fixed.png).
+In 4 players: [mirror-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-4p-fixed.png).
 
 ## Fixes
 
-- Issue #41: a player who left a level wearing a character's cap (Yoshi
-  with Mario's cap, say) and came back no longer shows the cap change on
-  the others' screens, in the old form, as they arrive: their copy takes
-  the form they come back in at once. The cap that came back to its place
-  when they took it is now carried to the player who joins: it was on the
-  console that stayed only, on its minimap, and the player who stayed could
-  take it there.
-- The lost cap's minimap and icons: a player who has their cap showed
-  capless on the minimap (theirs and the others') as soon as another player
-  had lost theirs. The player's own cap functions (has_no_cap,
-  is_collecting_cap, take_damage) go in again each stage frame: their
-  overlay was loaded again over them.
+- Coming back to a level with a character's cap ([#41](https://github.com/RoxasYTB/sm64ds-coop/issues/41)):
+  a Yoshi who took Mario's cap, left the level and came back showed up as
+  Mario on the other players' screens and played the cap change animation
+  there. Now the others see them come back as Yoshi right away. The cap
+  that came back to its place could also be missing on the returning
+  player's console while the other player could still take it. It is now
+  there for everyone.
+
+  ![Coming back to the level: v1.3.6 (the other player sees Mario)](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/cap41-1-bug-v1.3.6.png)
+
+  ![The cap change seen by the other player in v1.3.6](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/cap41-1b-bug-v1.3.6-change-on-P1.png)
+
+  ![Fixed: Yoshi on both consoles](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/cap41-2-fixed-unstable.png)
+
+- Minimap icons and a lost cap: when one player had lost their cap, the
+  other players' minimap heads showed without a cap too, even though
+  they had theirs. Each head now shows its own player's cap.

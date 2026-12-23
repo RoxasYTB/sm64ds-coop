@@ -1,7 +1,8 @@
-# Super Mario 64 DS - Co-op Edition: next release (draft)
+# Super Mario 64 DS - Co-op Edition: v1.3.7
 
-Changes since v1.3.6. Draft: not released yet. Every console will need the
-new version: it does not pair with v1.3.6 or older.
+Changes since v1.3.6 (tag `v1.3.6`). The co-op version is now v1.3.7
+(COOP_PROTO 0x0137): v1.3.7 does not pair with v1.3.6 or older, every console
+needs it (a v1.3.6 guest shows VERSION MISMATCH).
 
 ## A lost cap, for each player
 
@@ -150,3 +151,42 @@ With 2 players, Luigi and Wario without their caps: [lobby-caps-2p-fixed.png](ht
   ![Fixed: still in the level, with the same lives](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lives-fixed.png)
 
   In 4 players: [lives-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lives-4p-fixed.png).
+
+## Tested
+
+- In the Coop Lab, each fix on the case of its issue, in 2 and 4 players:
+  the lost cap (Klepto, Ukiki, the wind, the Toad, a guest's save, the
+  lobby), #41, #39 and #42, #44, #40, #28, #43, and the lives after going
+  on alone (a guest leaves, or all three in 4 players).
+- On the final debug build: the level sweeps in 2 and 4 players, levels 1
+  to 40, and the warp sweep of Whomp's Fortress: 30 fps, no error, crash
+  or freeze screen. The same two known cases as in v1.3.6: Rainbow Ride
+  in 4 players waits for a player in the sweep, and one warp of Whomp's
+  Fortress can drift for a moment. Rainbow Ride's wait comes from the test
+  build's extra code: on a build with the release's memory (3 KB less, even),
+  Rainbow Ride in 4 players in French formed its session at 30 fps, 4 times
+  out of 4.
+- The release build in French, the language with the least memory to
+  spare, in 2 and 4 players: the consoles pair, play the castle grounds
+  (moved by the lab's bot), and every console sees every player at the
+  same place. This check found a white screen after "YOU ARE" in French:
+  the lobby's files were freed too late for the next screen. Fixed before
+  the release: they are now freed as soon as the lobby is gone.
+- A v1.3.6 guest joining a v1.3.7 host shows VERSION MISMATCH.
+
+## Known issues
+
+- Still open, waiting for a photo of the crash screen or a way to make it
+  happen: crashes in Lethal Lava Land (#33). Closed because we could not
+  make them happen in the lab, with many related bugs fixed since (please
+  reopen them if they still happen on v1.3.7): #26, #35, #38, #45.
+- After "Practice alone" in the lobby, or once you went on alone after
+  your partner left, the link is closed: a guest who tries to join stays
+  on LOADING GAME DATA. Start a new session from the title screen to play
+  together again.
+- The lost cap: a few rare cases are listed in
+  [KNOWN-ISSUES.md](KNOWN-ISSUES.md#lost-cap-v137).
+- melonDS with its JIT recompiler on (off by default) runs on after a bad
+  memory access, so the crash screen may not come up there.
+- The other known issues of v1.3.4 are still there (Castle Courtyard's
+  Boos in 4 players, the star select screen when the host leaves).

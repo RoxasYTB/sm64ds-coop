@@ -12,7 +12,7 @@ Never post links to ROMs: dump your own cartridge.
 -->
 
 ### Version
-- Co-op version (v1.3.6...):
+- Co-op version (v1.3.7...):
 - ROM: Super Mario 64 DS (Europe) (En,Fr,De,Es,It), SHA-1 before patching `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`? (yes / no / don't know)
 - Patched from the original dump with this version's `.xdelta`, on every console? (yes / no)
 

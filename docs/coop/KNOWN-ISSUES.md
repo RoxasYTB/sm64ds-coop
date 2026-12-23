@@ -75,7 +75,7 @@ both load. Seen only with the save poke; a cap worn in the room changes no
 set before the next load (as designed). Not tried: a real character change
 in game (character door) while the other console loads.
 
-### Lost cap (next release)
+### Lost cap (v1.3.7)
 
 - Klepto and Ukiki pick, as they load, whether they hold a cap from the
   console's own player (Klepto) or the closest one (Ukiki). A player who

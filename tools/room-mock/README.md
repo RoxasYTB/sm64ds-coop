@@ -16,7 +16,7 @@ The lobby's bottom screen (256×192) when a guest picks a room: the PictoChat
 - The choice: PictoChat's 4 corner brackets, in gold that pulses. Up / down to move.
 - More than 4 rooms (only then): a scroll bar (a dark veined groove, a thin wooden thumb: button-gen
   wood turned upright); the wheel, a drag or a click on it.
-- BACK (B) in the retail VS button's wood (#F66220), JOIN (A), grey on a full room:
+- BACK (B) in the retail VS button's wood (#F66220), JOIN (A) green, grey only while no room is found; the first room (A) is chosen before any press:
   button-gen planks with the message font's pad buttons. No wood behind the title or the buttons.
 - **DS view**: the lobby's top screen (the room with the figures) above.
 

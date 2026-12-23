@@ -33,7 +33,7 @@
     const h = new URLSearchParams(location.hash.slice(1));
     if (h.has('view')) S.view = h.get('view') === 'ds' ? 'ds' : 'btm';
     if (h.has('z')) S.z = Math.max(1, Math.min(8, +h.get('z') | 0));
-    if (h.has('sel')) S.sel = +h.get('sel') | 0;
+    if (h.has('sel')) { S.sel = +h.get('sel') | 0; S.had = true; }
     if (h.has('off')) S.off = +h.get('off') | 0;
     if (h.has('n')) S.n = Math.max(0, Math.min(ROOMS.length, +h.get('n') | 0));
     if (h.has('ph')) S.ph = +h.get('ph');
@@ -110,7 +110,7 @@
      the antenna; the choice: 4 corner brackets 4 px outside the row; Go back (B) at x 31,
      Join (A) at x 144, y 170. Wider rows here (x 4..239): the life icons; a scroll bar
      at the right when there are more than 4 rooms. --- */
-  const L = { x: 4, y: 32, w: 236, h: 32, rows: 4, barX: 249 };
+  const L = { x: 4, y: 32, w: 240, h: 32, rows: 4, barX: 250 };   // 4 px inside past the antenna; the brackets end at 247, the bar 248..254
   const DARK = '#4a1c08', PAPER = '#d3cb9a', PAPER2 = '#e8dfb0', BROWN = A.font8.brown;
   const VS_RED = '#F66220';                       // the retail VS button's wood (title_menu_E, median)
   function engraved(ctx, s, x, y, light) { text8(ctx, s, x, y + 1, light); return text8(ctx, s, x, y, DARK); }
@@ -178,7 +178,7 @@
       ctx.drawImage(ims[j], xs[j], y + 4 + Math.round((24 - ims[j].height) / 2));
     const c = r.players.length + '/4';
     text8(ctx, c, x + 195, y + 6, BROWN);
-    ctx.drawImage(IMG['signal' + r.sig], x + 219, y + 8);   // 5 px clear of the count
+    ctx.drawImage(IMG['signal' + r.sig], x + 219, y + 8);   // 5 px clear of the count, 4 px clear of the row's edge
   }
   function scrollBar(ctx, n) {                    // a dark veined groove, a thin wooden thumb
     const top = L.y, len = L.rows * L.h, x = L.barX;
@@ -196,6 +196,10 @@
     for (let y = 0; y < H; y += 32) for (let x = 0; x < W; x += 32) ctx.drawImage(IMG.parch, x, y);
     text16(ctx, S.title, W / 2, 4, t);
     const rooms = ROOMS.slice(0, S.n), hits = [];
+    // the choice is always on a room, A first: the first room found is chosen before any press,
+    // so A pressed straight away joins A
+    if (rooms.length && !S.had) { S.sel = 0; S.off = 0; }
+    S.had = rooms.length > 0;
     S.off = Math.max(0, Math.min(S.off, rooms.length - L.rows));
     if (!rooms.length) { const s = 'SEARCHING'; text8(ctx, s, 128 - Math.round(width8(s) / 2), 88, BROWN); S.bar = null; }
     rooms.slice(S.off, S.off + L.rows).forEach((r, k) => {
@@ -205,15 +209,14 @@
     const k = S.sel - S.off;
     if (rooms.length && k >= 0 && k < L.rows) brackets(ctx, L.x, L.y + k * L.h, L.w, L.h, t);
     if (rooms.length > L.rows) scrollBar(ctx, rooms.length); else S.bar = null;
-    // BACK (B) in the VS button's red, JOIN (A): grey on a full room
-    const full = rooms[S.sel] && rooms[S.sel].players.length >= 4;
+    // BACK (B) in the VS button's red, JOIN (A) green; grey only while no room is found
     const btn = (x, col, which, label) => {
       ctx.drawImage(plank(col, 80, 21), x, 170);
       const tw = 14 + 3 + width8(label), x0 = x + Math.round((80 - tw) / 2);
       glyphBtn(ctx, which, x0, 171, DARK); engraved(ctx, label, x0 + 17, 170, light(col));   // centred on the plank's face, its shadow included
     };
     btn(31, VS_RED, 'btnB', 'BACK');
-    btn(144, !rooms.length || full ? '#9AA0A8' : '#A4D539', 'btnA', 'JOIN');
+    btn(144, !rooms.length ? '#9AA0A8' : '#A4D539', 'btnA', 'JOIN');
     return hits;
   }
 

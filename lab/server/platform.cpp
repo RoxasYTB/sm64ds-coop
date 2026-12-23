@@ -213,8 +213,8 @@ static bool LabWaitMore(int inst, int kind, int other, u64 ts) {
         return w;
     }
     bool done = false; // (a client that took this frame, or lost it, and waits for our next: no reply more)
-    for (int k = 0; k < 4; k++)
-        if (k != inst && Lab_WifiClock(k, &u, &c, &m) && c && m && u < ts + kReplyUs) {
+    for (int k = 0; k < 8; k++)
+        if (k != inst && Lab_WifiClock(k, &u, &c, &m) && c && m && u < ts + kReplyUs) { // (up to 8 consoles)
             if (!(sOnHost[k] && MP().LabSeen[k] >= MP().LabCmdTs[inst & 15])) return true;
             done = true;
         }

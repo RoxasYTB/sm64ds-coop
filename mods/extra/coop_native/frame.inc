@@ -557,7 +557,7 @@ extern "C" int coop_sync_step(void) {
             }
     }
 #endif
-#if COOP_DEBUG
+#if COOP_LOG /* (coop_spawn.cpp's trace: the journal's) */
     {
         int ta = -100 - s_lab_trace_did;
         s_spawn_trace_player = ta >= 0 && ta < COOP_MAX_PLAYERS ? (void *)g_players[s_sync.scan[ta]] : 0;

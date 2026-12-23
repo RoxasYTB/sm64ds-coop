@@ -1346,7 +1346,7 @@ static CoopRuntime *coop_ensure_rt(void) {
     return rt;
 }
 
-static WMErrCode coop_end_scan(WMCallbackFunc cb) {
+WMErrCode coop_end_scan(WMCallbackFunc cb) {
     WMErrCode err = WM_CheckStateEx(1, WM_STATE_SCAN);
     if (err != WM_ERRCODE_SUCCESS)
         return err;
@@ -1452,7 +1452,7 @@ static void coop_on_start_parent(void *arg) {
     }
 }
 
-static void coop_on_set_parent_param(void *arg) {
+void coop_on_set_parent_param(void *arg) {
     WMCallback *cb = (WMCallback *)arg;
     CoopRuntime *rt = coop_get_rt();
     if (rt == 0)
@@ -1490,7 +1490,7 @@ static void coop_on_connect(void *arg) {
     }
 }
 
-static void coop_on_end_scan(void *arg) {
+void coop_on_end_scan(void *arg) {
     WMCallback *cb = (WMCallback *)arg;
     CoopRuntime *rt = coop_get_rt();
     if (rt == 0)
@@ -1503,7 +1503,7 @@ static void coop_on_end_scan(void *arg) {
     WM_StartConnect(coop_on_connect, (const WMBssDesc *)rt->connectBssBuf, g_coop_child_ssid); /* (coop_four.cpp: our version, for the host) */
 }
 
-extern "C" int coop_host_ver_ok(const u8 *gi); /* (mods/extra/coop_four.cpp) */
+extern "C" int coop_room_found(const void *cb); /* (mods/extra/coop_native/rooms.inc: the rooms, the one to join) */
 static void coop_on_scan(void *arg) {
     CoopStartScanCallback *cb = (CoopStartScanCallback *)arg;
     CoopRuntime *rt = coop_get_rt();
@@ -1520,10 +1520,8 @@ static void coop_on_scan(void *arg) {
         return;
     if (cb->state == WM_STATECODE_PARENT_FOUND) {
         bss = (WMBssDesc *)rt->scanBssBuf;
-        u16 gg = (u16)(cb->gameInfo[4] | cb->gameInfo[5] << 8);
-        /* (every host runs the 2-4 player mode, coop_want_four: a v1.1 host's
-           COOP_GGID_LO is not joined, its link is not this build's) */
-        if (gg == COOP_GGID4_LO && coop_host_ver_ok(cb->gameInfo)) {
+        /* (a room of ours, the one picked: its game id and version, rooms.inc) */
+        if (coop_room_found(cb)) {
             rt->four = 1; /* the host's mode */
             DC_InvalidateRange(bss, 192);
             MI_CpuCopy8(bss, rt->connectBssBuf, sizeof(WMBssDesc));
@@ -1536,7 +1534,7 @@ static void coop_on_scan(void *arg) {
     rt->wmState = COOP_WM_CHILD_SCAN_RETRY;
 }
 
-static void coop_start_next_scan(CoopRuntime *rt) {
+void coop_start_next_scan(CoopRuntime *rt) {
     WMScanParam *sp = (WMScanParam *)rt->scanParamBuf;
     u16 ch = 1;
     MI_CpuClear8(sp, sizeof(WMScanParam));
@@ -1558,37 +1556,11 @@ extern "C" void coop_save_guest_chars(CoopRuntime *rt);
 extern "C" int coop_saved_char_of(const u8 *f, int aid);
 extern "C" int coop_seat_aid(int seat);
 extern "C" void coop_send_4(void);
-static void coop_on_init_done(void *arg) {
-    WMCallback *cb = (WMCallback *)arg;
-    CoopRuntime *rt = coop_get_rt();
-    if (rt == 0)
-        return;
-    if (cb->errcode != WM_ERRCODE_SUCCESS) {
-        rt->wmState = COOP_WM_IDLE;
-        return;
-    }
-    if (rt->isHost) {
-        WMParentParam *pp = (WMParentParam *)rt->parentParamBuf;
-        MI_CpuClear8(pp, sizeof(WMParentParam));
-        rt->four = (u8)coop_want_four(); /* R held on the save file (coop_four.cpp) */
-        pp->ggid[0] = rt->four ? COOP_GGID4_LO : COOP_GGID_LO;
-        pp->ggid[1] = COOP_GGID_HI;
-        pp->tgid = 1;
-        pp->entry_flag = 1;
-        pp->maxEntry = rt->four ? 3 : 1; /* two players: room for the world sync */
-        pp->multi_boot_flag = 0;
-        pp->KS_Flag = 0;
-        pp->CS_Flag = 1;
-        pp->beacon_period = 100;
-        pp->channel = 1;
-        pp->parentMaxSize = rt->four ? COOP_P4 : sizeof(CoopParentBroadcast);
-        pp->childMaxSize = rt->four ? COOP_C4 : sizeof(CoopChildPacket);
-        rt->wmState = COOP_WM_HOST_SETPARAM;
-        WM_SetParentParameter(coop_on_set_parent_param, pp);
-    } else {
-        rt->scanChanIdx = 0;
-        coop_start_next_scan(rt);
-    }
+/* the body is coop_on_init_done_x (mods/extra/coop_native/rooms.inc): as
+   before, the host first listens for the other rooms (its letter) */
+extern "C" void coop_on_init_done_x(void *arg);
+static asm void coop_on_init_done(void *arg) {
+    b coop_on_init_done_x
 }
 
 static void coop_reset_state(int asHost) {
@@ -1994,17 +1966,14 @@ void coop_lobby_link(void) {
 /* The title menu's old VS entry (dScDSMT_c::behavior, choice 6): the VS
    archive, the text banks and overlays 100/102 that dScEntry_c needs, then
    the fade to scene 6. */
+extern "C" int coop_rooms_enter(void);
 void coop_enter_lobby(void) {
     CoopRuntime *rt = coop_get_rt();
     if (rt == 0 || rt->inLobby)
         return;
     rt->inLobby = 1;
-    if (!rt->isHost) {
-        /* The multiboot scene loads the lobby's resources itself. */
-        g_link_local_player_id = 1;
-        dScene_c::start_scene_fade(COOP_SCENE_MULTIBOOT, 0, S16_MAX);
+    if (coop_rooms_enter()) /* the host: straight into its game; a guest: the rooms (rooms.inc) */
         return;
-    }
     if (g_overlay_gap_heap == 0) {
         HeapBase *archive_heap = (HeapBase *)create_overlay_gap_heap();
         HeapBase *previous_heap = archive_heap->set_default();

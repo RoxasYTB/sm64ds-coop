@@ -77,6 +77,29 @@ static int coop_intro_gc_1(void *self) {
     return 1;
 }
 static void coop_entry_voice(dScEntry_c *s); /* (the end of this file) */
+/* the rooms (rooms.inc, 1.3.8) */
+static u32 s_entry_gc_cb3; /* the scene's own graph callback 3 */
+static int coop_rooms_gc_3(void *self);
+static void coop_rooms_tick(void);
+static int coop_rooms_browse(void);
+static int coop_rooms_screen_on(void);
+static int coop_rooms_walking(dScEntry_c *s);
+/* the scene's graph callback through our copy of its vtable: slot 1 the
+   YOU ARE face (coop_intro_gc_1), slot 3 the rooms' screen. The vptr stays
+   ours until ov075 is loaded again (its static init). */
+static int coop_intro_gc_1(void *self);
+static void coop_entry_gc_hook(void) {
+    u32 **o = (u32 **)(void *)&s_entry_graph_callback;
+    int i;
+    if (*o == &s_entry_gc_vt[2])
+        return;
+    for (i = 0; i < 6; i++)
+        s_entry_gc_vt[i] = (*o)[i - 2];
+    s_entry_gc_cb3 = s_entry_gc_vt[5];
+    s_entry_gc_vt[3] = (u32)&coop_intro_gc_1;
+    s_entry_gc_vt[5] = (u32)&coop_rooms_gc_3;
+    *o = &s_entry_gc_vt[2];
+}
 extern "C" void coop_lobby_cap_out(void);
 /* coop_tick_body, every frame (the link step, after the frame's vblank). */
 #include "nitro/gx/gx_vram_load.h"
@@ -110,6 +133,7 @@ extern "C" void coop_entry_frame(void) {
     dScEntry_c *s = coop_entry_scene();
     fBase_c *sc = g_current_scene;
     int c, i, k;
+    coop_rooms_tick(); /* (the beacons, the scans: rooms.inc) */
     coop_lobby_cap_out(); /* (our lost caps in our lobby state, for the figures: coop_four.cpp) */
     coop_star_sel_face();
     coop_entry_voice(s);
@@ -174,17 +198,9 @@ extern "C" void coop_entry_frame(void) {
         if (scr[13 * 32 + 11] != blank)
             return; /* (not loaded: the Yoshi head stays) */
     }
-    {   /* Draw it from the graph callback's slot 1: coop_tick runs after the
-           OAM flush, and the next frame's OAM::reset would drop it. The vptr
-           stays ours until ov075 is loaded again (its static init). */
-        u32 **o = (u32 **)(void *)&s_entry_graph_callback;
-        if (*o != &s_entry_gc_vt[2]) {
-            for (i = 0; i < 6; i++)
-                s_entry_gc_vt[i] = (*o)[i - 2];
-            s_entry_gc_vt[3] = (u32)&coop_intro_gc_1;
-            *o = &s_entry_gc_vt[2];
-        }
-    }
+    /* Draw it from the graph callback's slot 1: coop_tick runs after the
+       OAM flush, and the next frame's OAM::reset would drop it. */
+    coop_entry_gc_hook();
     s_intro_face = (u8)(c + 1);
 }
 
@@ -233,14 +249,55 @@ static void coop_uid_base(void) {
         fBase_c::m_root_unique_id = COOP_UID_BASE;
 }
 extern "C" int coop_host_file_wait(void *scene);
+/* The seats' names (coop_lobby_link: g_download_play_profiles from each
+   peer's pos_x and eventParam). A peer in a level sends its player there,
+   not its name: eventParam is then an event's, often over 10, and the
+   lobby's recruit step (update_recruit, each frame) draws seats 1-3 with
+   that length: a late third guest's lobby drew the second guest's "name"
+   ~3.5 KB past g_vs_msg_glyph_buffer, over the runtime's pointer (a data
+   abort). The name it last sent from a lobby, else none. */
+extern "C" MBUserInfo g_player_profiles[];
+static u16 s_seat_name[COOP_MAX_PLAYERS][10];
+static u8 s_seat_name_n[COOP_MAX_PLAYERS];
+static void coop_lobby_names(void) {
+    CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
+    int i, n = 0;
+    if (rt == 0 || !rt->active)
+        return;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        const CoopPlayerState *ps = &rt->peers[i];
+        MBUserInfo *u;
+        if (i != (int)rt->localAid && !(rt->connectedMask & (1u << i)))
+            continue;
+        u = &g_download_play_profiles[n++];
+        if (i == (int)rt->localAid)
+            continue;
+        if (ps->magic != 0 && !(ps->flags & COOP_FLAG_IN_STAGE) && ps->eventParam <= 10) {
+            s_seat_name_n[i] = ps->eventParam;
+            MI_CpuCopy8(&ps->pos_x, s_seat_name[i], sizeof(s_seat_name[i]));
+        } else {
+            u->nameLength = s_seat_name_n[i];
+            MI_CpuCopy8(s_seat_name[i], u->name, sizeof(u->name));
+        }
+    }
+    for (i = 0; i < 4; i++) { /* (never a length past the name's 10) */
+        if (g_download_play_profiles[i].nameLength > 10)
+            g_download_play_profiles[i].nameLength = 0;
+        if (g_player_profiles[i].nameLength > 10)
+            g_player_profiles[i].nameLength = 0;
+    }
+}
 extern "C" void coop_lobby_link_x(void) {
     dScEntry_c *s;
     const CoopPlayerState *ps;
     int i, hold, block;
     coop_uid_base();
-    if (coop_host_file_wait(coop_entry_scene())) /* a late guest: the host's file first (coop_save.cpp) */
-        ((CoopRuntime *)g_mb_segment_buffer)->goDelay = 0;
+    if (coop_rooms_browse()) /* a guest choosing its room, no link yet (rooms.inc) */
+        return;
+    if (coop_host_file_wait(coop_entry_scene()) || coop_rooms_walking(coop_entry_scene()))
+        ((CoopRuntime *)g_mb_segment_buffer)->goDelay = 0; /* a late guest: the host's file first (coop_save.cpp), its walk in */
     coop_lobby_link();
+    coop_lobby_names();
     s = coop_entry_scene();
     if (s != s_join_scene) { /* a new lobby (or none) */
         s_join_scene = s;
@@ -273,7 +330,7 @@ extern "C" void coop_lobby_link_x(void) {
         return;
     /* "WAITING FOR FRIENDS..." (coop_error.cpp), once a lobby, at its first
        recruit step (its sheets loaded by then) */
-    if (!s_friends_in && coop_same_step(&s->m_behavior_step, &s_entry_recruit_steps.m_behavior_slot)) {
+    if (!s_friends_in && !coop_rooms_screen_on() && coop_same_step(&s->m_behavior_step, &s_entry_recruit_steps.m_behavior_slot)) {
         s_friends_in = 1;
         coop_lobby_friends(1);
     }

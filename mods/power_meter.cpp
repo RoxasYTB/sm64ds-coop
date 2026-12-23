@@ -458,7 +458,9 @@ static inline void coop_lobby_step(void) {
         g_players[g_local_player_id] == 0 || g_scene_fader->is_at_start() == 0 ||
         (g_save_block.file.event_flags & FILE_EVENT_INTRO_DONE) == 0)
         return;
-    DialogMessage::open_message(coop_is_host() ? COOP_MSG_HOST : COOP_MSG_GUEST);
+    if (coop_is_host())
+        return; /* (1.3.8: a host stays open, alone or not) */
+    DialogMessage::open_message(COOP_MSG_GUEST);
     g_msg_saving = 1;
     g_msg_auto_close_timer = 0;
     g_next_actor_update_mask |= ACTOR_UPDATE_MASK_MESSAGE;

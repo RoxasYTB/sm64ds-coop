@@ -147,13 +147,17 @@ static void coop_lab_tick(void) {
     l->F = s_sync.F;
     l->hash = s_sync.hashOut;
     l->tick++;
+#if COOP_LOG /* (frame.inc's, with the journal) */
     l->holdN = s_hold_n;
     l->holdMs = s_hold_ms;
     l->holdMax = s_hold_max;
+#endif
+#if COOP_STATS /* (coop_stats.cpp's) */
     l->stFps = g_coop_lab_stats[0];
     l->stPing = g_coop_lab_stats[1];
     l->stLate = (u16)g_coop_lab_stats[2];
     l->stLost = (u16)g_coop_lab_stats[3];
+#endif
     l->rxN = s_recv_n;
     for (s = 0; s < COOP_MAX_PLAYERS; s++) {
         CoopLabPlan *q = &l->pl[s];

@@ -173,7 +173,7 @@ struct LabInst {
     u32 trTick = 0, trKeys = 0, trCmd = 0;
 };
 
-static LabInst gInst[4];
+static LabInst gInst[8];
 static int gN = 4;
 static std::atomic<bool> gRunning{false};
 static std::atomic<bool> gPaused{false};
@@ -192,7 +192,7 @@ static const double kFrameUs = 1e6 * 560190.0 / 33513982.0; // 16715.4 us (59.82
 int Lab_InstId(LabInst *inst) { return inst ? inst->id : 0; }
 bool Lab_Paused() { return gPaused; }
 bool Lab_WifiClock(int id, u64 *us, bool *mpClient, bool *mp) {
-    if (id < 0 || id >= 4) return false;
+    if (id < 0 || id >= 8) return false;
     LabInst &o = gInst[id];
     NDS *n = o.nds;
     if (!o.alive || o.stop || n == nullptr) return false;
@@ -203,7 +203,7 @@ bool Lab_WifiClock(int id, u64 *us, bool *mpClient, bool *mp) {
 }
 
 bool Lab_SysTime(int id, u64 *t) {
-    if (id < 0 || id >= 4) return false;
+    if (id < 0 || id >= 8) return false;
     LabInst &o = gInst[id];
     NDS *n = o.nds;
     if (!o.alive || o.stop || n == nullptr) return false;
@@ -665,7 +665,7 @@ static void HwFrame(LabInst &in) {
     if (!LabRead(in, b) || b.tick == in.hwTick) return;
     // in a session, a game frame ends where F moves: a loop pass on the same F
     // (a held frame, the link step waiting) is part of the frame under way
-    if (b.F >= 0 && in.hwSes && b.F == in.hwF) { in.hwTick = b.tick; return; }
+    if (b.F > 0 && (b.connected & (b.connected - 1)) && in.hwSes && b.F == in.hwF) { in.hwTick = b.tick; return; } // (F 0 or alone: no session running, every pass is a frame)
     const u64 vbc = 560190ull << n.ARM9ClockShift;
     std::lock_guard<std::mutex> l(in.hwMx);
     u32 nv = b.vbl - in.hwVbl;
@@ -721,7 +721,7 @@ static void HwLine(LabInst &in, const std::string &s) {
     }
 }
 static void HwReset() {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 8; i++) {
         std::lock_guard<std::mutex> l(gInst[i].hwMx);
         for (auto &a : gInst[i].hw) a = HwAcc{};
         gInst[i].hwOn = false;
@@ -1108,10 +1108,10 @@ static std::mutex gNdsMx; // (held while the consoles are deleted, and by the te
 static void StopAll() {
     std::lock_guard<std::mutex> nl(gNdsMx);
     gRunning = false;
-    for (int i = 0; i < 4; i++) gInst[i].stop = true;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 8; i++) gInst[i].stop = true;
+    for (int i = 0; i < 8; i++)
         if (gInst[i].th.joinable()) gInst[i].th.join(); // (all of them first: one still running reads the others' wifi clocks)
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 8; i++) {
         if (gInst[i].nds) {
             gInst[i].nds->Stop();
             delete gInst[i].nds;
@@ -1128,7 +1128,7 @@ static void StopAll() {
 static bool BootAll(int n) {
     StopAll();
     HwReset();
-    gN = n < 1 ? 1 : n > 4 ? 4 : n;
+    gN = n < 1 ? 1 : n > 8 ? 8 : n;
     fs::create_directories(gRun + "/saves");
     fs::create_directories(gRun + "/logs");
     fs::create_directories(gRun + "/states");
@@ -1486,7 +1486,7 @@ static std::string TelemetryBuild(bool acts) {
 static void WsSession(ws::Conn &c) {
     Lab_Event(nullptr, "page connected (live link)");
     std::atomic<u32> mask{0};
-    std::atomic<int> div[4] = {1, 2, 2, 2};
+    std::atomic<int> div[8] = {1, 2, 2, 2, 2, 2, 2, 2};
     std::atomic<bool> live{true};
     std::atomic<bool> acts{true};
     std::atomic<int> teleMs{33};
@@ -1506,7 +1506,7 @@ static void WsSession(ws::Conn &c) {
                 u32 k;
                 ss >> k;
                 mask = k;
-                for (int i = 0; i < 4; i++) { int d = 1; if (ss >> d) div[i] = d < 1 ? 1 : d; }
+                for (int i = 0; i < 8; i++) { int d = 1; if (ss >> d) div[i] = d < 1 ? 1 : d; }
             } else if (op == "hold" || op == "unhold") {
                 // live drag: "hold <i> <x> <y> <z>" (game units) pins the player each frame
                 int i;
@@ -1517,7 +1517,7 @@ static void WsSession(ws::Conn &c) {
                 u8 on = op == "hold";
                 LabInst &in = gInst[i];
                 {
-                    static bool held[4];
+                    static bool held[8];
                     char b[96];
                     snprintf(b, sizeof b, "%s %.0f %.0f %.0f", on ? "hold (drag) at" : "unhold", x, y, z);
                     if (!on || !held[i]) Lab_Event(&in, on ? b : "unhold (drag released)");
@@ -1542,7 +1542,7 @@ static void WsSession(ws::Conn &c) {
         live = false;
         gFrameCv.notify_all();
     });
-    u64 sent[4] = {0, 0, 0, 0}, sentF[4] = {0, 0, 0, 0};
+    u64 sent[8] = {}, sentF[8] = {};
     auto lastT = Clock::now();
     while (live && c.open) {
         {
@@ -1682,14 +1682,14 @@ int main(int argc, char **argv) {
     // dump=1 writes run/prof_<i>.txt "addr cycles" (nonzero words) and returns the total
     sv.Post("/api/prof", [](const httplib::Request &r, httplib::Response &res) {
         int i = r.has_param("i") ? atoi(r.get_param_value("i").c_str()) : 0;
-        if (i < 0 || i >= gN || i >= 4) { res.set_content("{\"err\":\"i\"}", "application/json"); return; }
+        if (i < 0 || i >= gN || i >= 8) { res.set_content("{\"err\":\"i\"}", "application/json"); return; }
         LabInst &in = gInst[i];
         std::lock_guard<std::mutex> l(gNdsMx);
         NDS *n = in.nds;
-        static u32 *buf[4], *bufI[4], *bufD[4], *bufC[4];
+        static u32 *buf[8], *bufI[8], *bufD[8], *bufC[8];
         const size_t N = 0x102001;
         std::ostringstream o;
-        static u64 t0[4], id0[4], ic0[4], dc0[4], wb0[4];
+        static u64 t0[8], id0[8], ic0[8], dc0[8], wb0[8];
         if (r.has_param("on")) {
             if (n) { t0[i] = n->ARM9Timestamp; id0[i] = n->LabIdle9; ic0[i] = n->ARM9.LabICMiss; dc0[i] = n->ARM9.LabDCMiss; wb0[i] = n->ARM9.LabDCWb; }
             if (!buf[i]) { buf[i] = new u32[N]; bufI[i] = new u32[N]; bufD[i] = new u32[N]; bufC[i] = new u32[N]; }
@@ -1699,7 +1699,7 @@ int main(int argc, char **argv) {
             memset(bufC[i], 0, N * 4);
             if (n) { n->LabProf = buf[i]; n->LabProfI = bufI[i]; n->LabProfD = bufD[i]; n->LabProfC = bufC[i];
                      n->LabCallee = r.has_param("callee") ? (u32)strtoul(r.get_param_value("callee").c_str(), nullptr, 0) : 0;
-                     static u64 *act[4];
+                     static u64 *act[8];
                      if (!act[i]) act[i] = new u64[0x410];
                      memset(act[i], 0, 0x410 * 8);
                      n->LabProfAct = nullptr;
@@ -1710,7 +1710,7 @@ int main(int argc, char **argv) {
                          }
                      } }
         }
-        static u64 *actKeep[4];
+        static u64 *actKeep[8];
         if (n && n->LabProfAct) actKeep[i] = n->LabProfAct;
         if (r.has_param("off") && n) { n->LabProf = n->LabProfI = n->LabProfD = n->LabProfC = nullptr; n->LabProfAct = nullptr; }
         u64 tot = 0;
@@ -1788,7 +1788,7 @@ int main(int argc, char **argv) {
     });
     // a fresh boot (saves from the template) that plays a recording (body) again, frame for frame
     sv.Post("/api/replay", [](const httplib::Request &r, httplib::Response &res) {
-        std::vector<Sched> q[4];
+        std::vector<Sched> q[8];
         std::istringstream is(r.body);
         std::string line;
         while (std::getline(is, line)) {
@@ -1796,20 +1796,20 @@ int main(int argc, char **argv) {
             char k;
             unsigned long long at;
             long long a, b, x, y, z;
-            if (sscanf(line.c_str(), "%d %c %llu %lld %lld %lld %lld %lld", &i, &k, &at, &a, &b, &x, &y, &z) == 8 && i >= 0 && i < 4)
+            if (sscanf(line.c_str(), "%d %c %llu %lld %lld %lld %lld %lld", &i, &k, &at, &a, &b, &x, &y, &z) == 8 && i >= 0 && i < 8)
                 q[i].push_back({at, k, (u32)a, (u32)b, (s32)x, (s32)y, (s32)z});
         }
         int n = r.has_param("n") ? atoi(r.get_param_value("n").c_str()) : gN;
-        for (int i = 0; i < 4; i++) fs::remove(gRun + "/saves/p" + std::to_string(i + 1) + ".sav");
+        for (int i = 0; i < 8; i++) fs::remove(gRun + "/saves/p" + std::to_string(i + 1) + ".sav");
         StopAll();
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 8; i++) {
             std::lock_guard<std::mutex> l(gInst[i].recMx);
             std::stable_sort(q[i].begin(), q[i].end(), [](const Sched &a, const Sched &b) { return a.at < b.at; });
             gInst[i].sched.assign(q[i].begin(), q[i].end());
         }
         bool ok = BootAll(n);
         size_t tot = 0;
-        for (int i = 0; i < 4; i++) tot += q[i].size();
+        for (int i = 0; i < 8; i++) tot += q[i].size();
         res.set_content(std::string("{\"ok\":") + (ok ? "true" : "false") + ",\"events\":" + std::to_string(tot) + "}", "application/json");
     });
     sv.Post("/api/hw", [](const httplib::Request &r, httplib::Response &res) {
@@ -1821,8 +1821,8 @@ int main(int argc, char **argv) {
         int n = r.has_param("n") ? atoi(r.get_param_value("n").c_str()) : gN;
         if (r.has_param("rom")) gRom = r.get_param_value("rom");
         if (r.has_param("fresh") && r.get_param_value("fresh") == "1")
-            for (int i = 0; i < 4; i++) fs::remove(gRun + "/saves/p" + std::to_string(i + 1) + ".sav");
-        for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 8; i++) fs::remove(gRun + "/saves/p" + std::to_string(i + 1) + ".sav");
+        for (int i = 0; i < 8; i++) {
             std::lock_guard<std::mutex> l(gInst[i].recMx);
             gInst[i].sched.clear();
         }
@@ -1888,11 +1888,11 @@ int main(int argc, char **argv) {
     // since=s0,s1,s2,s3 want=mask. Out: u32 seq[4], u32 mask, then the
     // frames in the mask (RGB565, 256x384 each), consoles in order.
     sv.Get("/api/frames", [](const httplib::Request &r, httplib::Response &res) {
-        u64 since[4] = {0, 0, 0, 0};
+        u64 since[8] = {};
         if (r.has_param("since")) {
             std::stringstream ss(r.get_param_value("since"));
             std::string t;
-            for (int k = 0; k < 4 && std::getline(ss, t, ','); k++) since[k] = strtoull(t.c_str(), nullptr, 10);
+            for (int k = 0; k < 8 && std::getline(ss, t, ','); k++) since[k] = strtoull(t.c_str(), nullptr, 10);
         }
         u32 want = r.has_param("want") ? (u32)atoi(r.get_param_value("want").c_str()) : 15;
         for (int i = 0; i < gN; i++) if (want & (1u << i)) gInst[i].watchUntil = gInst[i].fullUntil = NowMs() + 1500;
@@ -1910,7 +1910,7 @@ int main(int argc, char **argv) {
             }
         std::string out(20, '\0');
         u32 hdr[5] = {0, 0, 0, 0, 0};
-        for (int i = 0; i < gN; i++) {
+        for (int i = 0; i < gN && i < 4; i++) {
             LabInst &in = gInst[i];
             std::lock_guard<std::mutex> l(in.fbLock);
             hdr[i] = (u32)in.fbSeq;
@@ -2052,6 +2052,23 @@ int main(int argc, char **argv) {
         } else if (kind == "io") { // DISPCNT main, sub
             u32 v[2] = {g.GPU2D_A.DispCnt, g.GPU2D_B.DispCnt};
             out.assign((const char *)v, 8);
+        } else if (kind == "io2") { // per engine: DispCnt, BGCnt[4], BGXPos[4], BGYPos[4], BlendCnt (A then B)
+            for (int e = 0; e < 2; e++) {
+                auto &u = e ? g.GPU2D_B : g.GPU2D_A;
+                u32 v[14] = {u.DispCnt, u.BGCnt[0], u.BGCnt[1], u.BGCnt[2], u.BGCnt[3],
+                             u.BGXPos[0], u.BGXPos[1], u.BGXPos[2], u.BGXPos[3],
+                             u.BGYPos[0], u.BGYPos[1], u.BGYPos[2], u.BGYPos[3], u.BlendCnt};
+                out.append((const char *)v, sizeof v);
+            }
+            u8 vc[9];
+            for (int k = 0; k < 9; k++) vc[k] = g.VRAMCNT[k];
+            out.append((const char *)vc, 9);
+        } else if (kind == "bbg") { // sub BG VRAM (128 KB)
+            out.resize(0x20000);
+            for (u32 k = 0; k < 0x20000; k += 2) {
+                u16 v = g.ReadVRAM_BBG<u16>(k);
+                memcpy(&out[k], &v, 2);
+            }
         } else if (kind == "pal") {
             out.assign((const char *)g.Palette, sizeof g.Palette);
         } else if (kind == "oam") {

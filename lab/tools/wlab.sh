@@ -9,4 +9,4 @@ rm -f run-$NAME/saves/p*.sav
 setsid nohup nice -n 19 ./bin/cooplab-$NAME --rom "$ROM" ${LABSAVE:+--save $LABSAVE} --boot --n $N --port $PORT --ws $((PORT+1)) --run run-$NAME > run-$NAME.out 2>&1 &
 echo "PID $!"
 until curl -s -m 2 localhost:$PORT/api/state >/dev/null; do sleep 0.5; done
-timeout 400 sh tools/lobby.sh $PORT 2>&1 | tail -1
+timeout 800 sh tools/lobby.sh $PORT 2>&1 | tail -1

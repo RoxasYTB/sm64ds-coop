@@ -77,6 +77,36 @@
     };
   }
 
+  /* The wood: OKLab lightness offsets from its median at the 0, 5, ..., 100th percentile
+     (mean of retail ADVENTURE, REC ROOM and the mod's HOST, JOIN: SPEC.md) */
+  const TQ = [-.115, -.058, -.042, -.031, -.023, -.016, -.010, -.006, -.003, -.001, 0,
+    .002, .005, .009, .014, .020, .028, .040, .052, .064, .095];
+  /* a wood colour: the chosen colour is the wood's median; lights turn towards yellow
+     (+6 to +12 deg on retail) and lose a little chroma; darks turn a little away from
+     yellow on warm woods, and towards orange with more chroma on yellowish ones */
+  function makeWood(hex, contrast) {
+    const [Lu, Cu, hu] = rgbOklch(hexRgb(hex));
+    const d = ((YELLOW_H - hu + 540) % 360) - 180, toY = Math.max(-1, Math.min(1, d / 12));
+    const warm = hu < 80 || hu > 330 ? 1 : 0;
+    const cache = new Map();
+    return dL => {
+      dL *= contrast;
+      const key = Math.round(dL * 2000);
+      let c = cache.get(key);
+      if (c) return c;
+      // darks on a yellowish wood (hue 50-100) turn towards orange (hue 45) and gain chroma:
+      // on ADVENTURE a vein is only -0.08 in lightness but -20 deg (#EE8318 on #F6A439)
+      const amb = hu > 48 && hu < 100 ? Math.min(1, (hu - 48) / 20) : 0;
+      const dk = Math.min(1, -dL / .08);
+      const dh = dL > 0 ? toY * Math.min(12, 200 * dL)
+        : -toY * warm * Math.min(8, 110 * -dL) * (1 - amb) + (45 - hu) * .7 * amb * dk;
+      const C = Cu * (dL > 0 ? Math.max(.8, 1 - 1.2 * dL) : 1 + .25 * amb * dk);
+      c = q5(oklchRgb(Lu + dL, C, hu + dh));
+      cache.set(key, c);
+      return c;
+    };
+  }
+
   /* ---------- random ---------- */
   function rng(seed) {
     let s = (seed >>> 0) || 1;
@@ -103,8 +133,6 @@
   const WOOD = ['a43908', 'ac4110', 'bd4a18', 'd54a10', 'ee5208', 'f65a10', 'ff5a10', 'ff6210', 'ff6a18',
     'ff7320', 'ff7b20', 'ff8320', 'ff8b29', 'ff9429'];
   const W_BASE = 9;
-  // proportions of each grain shade (measured inside HOST)
-  const GRAIN = [[3, .012], [4, .04], [5, .10], [6, .07], [7, .19], [8, .19], [9, .17], [10, .15], [11, .04], [12, .02]];
   const CUT = {        // the cut letters: same browns on every colour
     fill: ['944a39', '944131', '944139', '944a31', '9c4a39', '8b4131'],
     wall1: ['5a2018', '521818', '5a2018'],
@@ -229,8 +257,8 @@
     const ang = (r() - .5) * .25;                               // nearly horizontal, never straight
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const per = 6 + r() * 2.2, ph = r();
-    const bend = noise2(r, 40 + r() * 30, 30), bend2 = noise2(r, 16 + r() * 8, 12);
-    const tone = noise2(r, 26, 14), fib = noise2(r, 14, 1.4);
+    const bend = noise2(r, 40 + r() * 30, 30), bend2 = noise2(r, 16 + r() * 8, 12), bend3 = noise2(r, 7 + r() * 3, 5);
+    const tone = noise2(r, 34, 16), fib = noise2(r, 14, 1.4);
     const hills = [];
     const nh = 2 + Math.floor(r() * 2) + Math.floor(w / 70);
     for (let k = 0; k < nh; k++) {
@@ -243,7 +271,7 @@
     const ids = [];
     const height = (x, y) => {
       const u = x * ca + y * sa, v0 = -x * sa + y * ca;
-      let h = v0 + 2.2 * bend(u, v0) + .9 * bend2(u, v0);
+      let h = v0 + 2.2 * bend(u, v0) + .9 * bend2(u, v0) + .8 * bend3(u, v0);   // bend3: the veins meander (short runs, as retail)
       for (const k of hills) {
         const e2 = ((x - k.x) / k.rx) ** 2 + ((y - k.y) / k.ry) ** 2;
         h += k.a * Math.exp(-Math.pow(e2, k.p / 2));          // flat-topped hills: rounder contours
@@ -257,47 +285,33 @@
       // distance to the nearest ring in pixels: the lines keep 1-2 px wherever they turn
       const t = h / per + ph, d = Math.abs(t - Math.round(t)) * per / g;
       ringAt[y * w + x] = Math.exp(-Math.pow(d / 1.35, 2));          // wide, soft veins (2-3 px), as on the retail wood
-      const f = ((t % 1) + 1) % 1, ramp = Math.min(1, f * 1.6) * (1 - .35 * f);   // a ring, then lighter wood that darkens slowly to the next
-      let v = .7 * ramp + .5 * tone(u, v0) + .08 * fib(u, h);   // tone: the broad light and dark patches
+      const f = ((t % 1) + 1) % 1, ramp = Math.min(1, f * 3) * (1 - .55 * f);   // a ring, then lighter wood that darkens slowly to the next
+      let v = .8 * ramp + .4 * tone(u, v0) + .05 * fib(u, h) - 1.3 * ringAt[y * w + x];   // the vein: part of the tone; the bands follow the rings (flames)
       v += .5 * Math.max(0, 1 - (y - 5) / 7);         // lighter under the top bevel, as on HOST/JOIN
       v -= .3 * Math.max(0, (y - 30) / 5);            // darker over the bottom bevel
       v -= .5 * Math.max(0, (x - (w - 9)) / 4);       // and towards the right bevel
       field[y * w + x] = v;
       if (inside(x, y)) ids.push(y * w + x);
     }
-    /* tone in shade units, continuous: the bands by quantiles (a fraction inside each
-       shade's share), the rings subtracted smoothly, then a light blur and a rounding
-       to the palette: the shades meet through their neighbours (a blend, as on the
-       retail wood) but each pixel stays one clean palette shade */
+    /* the wood's lightness, by rank: the field's order, the retail buttons' values. TQ is the
+       OKLab lightness offset from the wood's median at the 0, 5, ..., 100th percentiles,
+       the mean of ADVENTURE, REC ROOM (retail) and HOST, JOIN (mod): the veins come out
+       as dark and as rare as theirs whatever the field (SPEC.md) */
     const sorted = ids.slice().sort((a, b) => field[a] - field[b]);
-    const tone2 = new Float32Array(w * H).fill(W_BASE);
-    {
-      const n = sorted.length; let acc = 0, at = 0;
-      GRAIN.forEach(([li, p], gi) => {
-        const start = Math.round(acc * n); acc += p; const end = gi === GRAIN.length - 1 ? n : Math.round(acc * n);
-        const next = gi < GRAIN.length - 1 ? GRAIN[gi + 1][0] : li + 1;
-        for (at = start; at < end; at++) tone2[sorted[at]] = li - .5 + (next - li) * (at - start + .5) / Math.max(1, end - start);
-      });
-    }
-    for (const k of ids) tone2[k] -= 4.6 * ringAt[k];                   // the vein: a soft dip of ~4 shades
-    const lev = new Float32Array(w * H).fill(W_BASE);
-    const K = [[0, 0, .36], [1, 0, .11], [-1, 0, .11], [0, 1, .1], [0, -1, .1], [1, 1, .055], [-1, 1, .055], [1, -1, .055], [-1, -1, .055]];
+    const raw = new Float32Array(w * H);
+    { const n = sorted.length; sorted.forEach((k, i) => { const q = i / Math.max(1, n - 1) * 20, j = Math.min(19, Math.floor(q)); raw[k] = TQ[j] + (TQ[j + 1] - TQ[j]) * (q - j); }); }
+    const dLm = new Float32Array(w * H);
+    const K = [[0, 0, .76], [1, 0, .06], [-1, 0, .06], [0, 1, .06], [0, -1, .06]];   // light: a 1-2 px vein must keep its value
     for (const k of ids) {
       const x = k % w, y = (k - x) / w; let t = 0, ws = 0;
-      for (const [dx, dy, kw] of K) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= H) continue; t += tone2[yy * w + xx] * kw; ws += kw; }
-      lev[k] = Math.max(3, Math.min(12, t / ws));                   // continuous: anti-aliased below
+      for (const [dx, dy, kw] of K) { const xx = x + dx, yy = y + dy; if (!inside(xx, yy)) continue; t += raw[yy * w + xx] * kw; ws += kw; }
+      dLm[k] = t / ws;                                  // a touch of blur: the retail shades blend
     }
 
     /* --- pixels --- */
     const px = new Array(w * H).fill(null);
-    const colW = opts.contrast && opts.contrast !== 1 ? makeRecolor(opts.color || BASE, opts.contrast) : col;
+    const woodC = makeWood(opts.color || BASE, opts.contrast || 1);
     const wood = li => col(WOOD[Math.max(0, Math.min(WOOD.length - 1, Math.round(li)))]);
-    // anti-aliased: between two neighbouring shades by the fraction, then onto the RGB555 grid
-    const grain = li => {
-      li = Math.max(0, Math.min(WOOD.length - 1, li));
-      const a = Math.floor(li), b = Math.min(WOOD.length - 1, a + 1), t = li - a;
-      return t < .02 ? colW(WOOD[a]) : q5(mix(colW(WOOD[a]), colW(WOOD[b]), t));
-    };
     const pick = a => a[Math.floor(r() * a.length)];
     // run-length variation along the bevels
     const runs = (n, opts2) => { const out = []; let cur = 0, left = 0; for (let i = 0; i < n; i++) { if (left <= 0) { cur = Math.floor(r() * opts2.length); left = 3 + Math.floor(r() * 9); } out.push(opts2[cur]); left--; } return out; };
@@ -350,7 +364,7 @@
       else if (x === w - 5) c = r1[y];
       if (c) { px[k] = col(c); continue; }
       if (y === 5 && x < w - 8) { px[k] = col(top5[x]); continue; }
-      px[k] = grain(lev[k]);
+      px[k] = woodC(dLm[k]);
     }
 
     /* --- the cut letters --- */
@@ -362,24 +376,26 @@
         const up1 = !isM(x, y - 1), up2 = !isM(x, y - 2), up3 = !isM(x, y - 3);
         const lf = !isM(x - 1, y), rt = !isM(x + 1, y), dn = !isM(x, y + 1);
         let c;
-        // flat colours, one per wall: crisp at 1x (no per-pixel noise in the cut)
-        if (up1) c = hexRgb('5a2018');
-        else if (up2) c = hexRgb('733120');
-        else if (dn) c = hexRgb('a45231');
-        else if (lf) c = hexRgb('833929');
-        else c = fillC[(x * 7 + y * 3) % 13 === 0 ? 1 : 0];
+        // flat colours, measured on ADVENTURE / HOST / JOIN (SPEC.md): 2 dark rows under the
+        // top wall, a lighter bottom row, the sides as the fill
+        if (up1) c = hexRgb('6c3124');
+        else if (up2) c = hexRgb('6e3229');
+        else if (dn) c = hexRgb('a0563c');
+        else if (lf) c = hexRgb('8a4434');
+        else c = hexRgb('8e4636');
         px[k] = q5(c);
       } else if (x > 4 && x < w - 5 && y > 4 && y < H - 4) {
-        // the wood around the cut: dark over it and on its left, lit under it; no blended halo
+        // the wood around the cut (SPEC.md): 1 px of shadow over it, 2 lit rows under it,
+        // a little darker on its left, barely on its right
+        const d0 = dLm[k];
         const below = isM(x, y + 1), above = isM(x, y - 1), above2 = isM(x, y - 2);
         const diag = isM(x + 1, y + 1) || isM(x - 1, y + 1);
-        const leftOf = isM(x + 1, y);
-        if (below) px[k] = wood(2);
-        else if (above) px[k] = wood(13);
-        else if (leftOf) px[k] = wood(Math.min(lev[k], 3));
-        else if (diag) px[k] = grain(Math.min(lev[k], 5));
-        else if (above2) px[k] = wood(Math.max(lev[k], 12));
-        else if (isM(x - 1, y)) px[k] = wood(Math.max(lev[k], 12));         // lit right edge, as on ADVENTURE
+        if (below) px[k] = woodC(d0 - .13);
+        else if (above) px[k] = q5(mix(woodC(Math.max(d0, 0) + .045), hexRgb('a0563c'), .12));
+        else if (above2) px[k] = woodC(Math.max(d0, 0) + .05);
+        else if (isM(x + 1, y)) px[k] = woodC(d0 - .05);
+        else if (diag) px[k] = woodC(d0 - .07);
+        else if (isM(x - 1, y)) px[k] = woodC(d0 - .03);
       }
     }
 
@@ -388,8 +404,8 @@
        stay sharp (a halo all round made the letters look soft) --- */
     {
       const out = px.slice();
-      const edgeOf = (x, y) => isM(x, y + 1) || isM(x - 1, y + 1) || isM(x + 1, y + 1) ? hexRgb('5a2018')
-        : isM(x, y - 1) ? hexRgb('a45231') : hexRgb('833929');
+      const edgeOf = (x, y) => isM(x, y + 1) || isM(x - 1, y + 1) || isM(x + 1, y + 1) ? hexRgb('6c3124')
+        : isM(x, y - 1) ? hexRgb('a0563c') : hexRgb('8a4434');
       for (let y = 5; y < H - 4; y++) for (let x = 5; x < w - 5; x++) {
         const k = y * w + x;
         if (!px[k]) continue;
@@ -397,13 +413,8 @@
         const n4 = o.filter(Boolean).length;
         const nd = [isM(x - 1, y - 1), isM(x + 1, y - 1), isM(x - 1, y + 1), isM(x + 1, y + 1)].filter(Boolean).length;
         if (!isM(x, y)) {
-          const t = n4 >= 2 ? .45 : n4 === 1 && nd >= 2 ? .28 : n4 === 0 && nd >= 1 ? .22 : 0;
+          const t = n4 >= 2 ? .35 : n4 === 1 && nd >= 2 ? .2 : n4 === 0 && nd >= 1 ? .15 : 0;
           if (t) out[k] = q5(mix(px[k], edgeOf(x, y), t));
-        } else if (4 - n4 >= 2 && !(o[0] === false && o[1] === false) && !(o[2] === false && o[3] === false)) {
-          // a convex corner of the cut: take a little of the wood next to it
-          const nx = o[0] ? x + 1 : x - 1, ny = o[2] ? y + 1 : y - 1;
-          const nb = px[ny * w + nx];
-          if (nb) out[k] = q5(mix(px[k], nb, .3));
         }
       }
       for (let k = 0; k < px.length; k++) px[k] = out[k];

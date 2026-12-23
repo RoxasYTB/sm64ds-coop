@@ -33,12 +33,12 @@
   }
 
   /* presets: HOST and JOIN as in the mod (grain contrast 1: their own) */
-  const SWATCHES = ['#FF7320', '#A4D539', '#EEAC4A', '#E8B060', '#5A8CFF', '#C060E0', '#E04848', '#9AA0A8'];
+  const SWATCHES = ['#FF7320', '#A4D539', '#F6A439', '#E8B060', '#5A8CFF', '#C060E0', '#E04848', '#9AA0A8'];
   const EXAMPLES = [
     { text: 'HOST', color: '#FF7320', icon: true, minWidth: 96, contrast: 1, variant: 0 },
     { text: 'JOIN', color: '#A4D539', icon: true, minWidth: 96, contrast: 1, variant: 0 },
-    { text: 'OPTIONS', color: '#5A8CFF', icon: false, minWidth: 96, contrast: 1.2, variant: 0 },
-    { text: 'PLAY!', color: '#C060E0', icon: true, minWidth: 0, contrast: 1.2, variant: 0 },
+    { text: 'OPTIONS', color: '#5A8CFF', icon: false, minWidth: 96, contrast: 1, variant: 0 },
+    { text: 'PLAY!', color: '#C060E0', icon: true, minWidth: 0, contrast: 1, variant: 0 },
   ];
 
   const S = { text: 'HOST', color: '#FF7320', variant: 0, icon: true, bounce: false, minWidth: 96, contrast: 1 };

@@ -14,11 +14,13 @@ the retail ADVENTURE button (texBank_E, `title_menu_E`):
 - wood: the growth rings are contour lines of a smooth height field (the rows, a
   slow bend, 2-4 big elliptical hills and pits), so they curve into arches and close
   into ellipses as on the retail buttons; each ring is a 1-2 px dark line (its width
-  measured in pixels, so it never breaks where it turns), the bands between are
-  shaded by quantiles of the HOST proportions, as a continuous tone softened 3x3;
-  the veins are 2-3 px soft dips; the colour is anti-aliased (between two palette
-  shades by the fraction, then on the RGB555 grid): ~75 colours a button, as retail;
-  "grain contrast" pushes the shades apart;
+  measured in pixels, so it never breaks where it turns), a light band right after
+  it that darkens slowly to the next ring, plus a broad tone;
+- the wood's lightness is set by rank: the field only gives the order, the values
+  are the retail percentiles (OKLab offsets from the chosen colour, which is the
+  median; lights turn towards yellow, darks of yellowish woods towards orange),
+  then a light blur; all the numbers are in `SPEC.md`;
+  "grain contrast" scales them (1 = retail);
 - the seed is the text: one text always gives the same wood, whatever the colour;
   the "variant" number gives it another grain;
 - the letters are cut, in flat colours (crisp at 1x): the same browns on every

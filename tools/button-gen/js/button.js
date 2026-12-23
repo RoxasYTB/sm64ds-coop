@@ -256,7 +256,7 @@
       const g = Math.max(.15, Math.hypot(height(x + .5, y) - height(x - .5, y), height(x, y + .5) - height(x, y - .5)));
       // distance to the nearest ring in pixels: the lines keep 1-2 px wherever they turn
       const t = h / per + ph, d = Math.abs(t - Math.round(t)) * per / g;
-      ringAt[y * w + x] = Math.exp(-Math.pow(d / .75, 2));
+      ringAt[y * w + x] = Math.exp(-Math.pow(d / 1.35, 2));          // wide, soft veins (2-3 px), as on the retail wood
       const f = ((t % 1) + 1) % 1, ramp = Math.min(1, f * 1.6) * (1 - .35 * f);   // a ring, then lighter wood that darkens slowly to the next
       let v = .7 * ramp + .5 * tone(u, v0) + .08 * fib(u, h);   // tone: the broad light and dark patches
       v += .5 * Math.max(0, 1 - (y - 5) / 7);         // lighter under the top bevel, as on HOST/JOIN
@@ -279,21 +279,25 @@
         for (at = start; at < end; at++) tone2[sorted[at]] = li - .5 + (next - li) * (at - start + .5) / Math.max(1, end - start);
       });
     }
-    for (const k of ids) tone2[k] -= 6.2 * ringAt[k];                   // the ring: ~d54a10 at its core
+    for (const k of ids) tone2[k] -= 4.6 * ringAt[k];                   // the vein: a soft dip of ~4 shades
     const lev = new Float32Array(w * H).fill(W_BASE);
     const K = [[0, 0, .36], [1, 0, .11], [-1, 0, .11], [0, 1, .1], [0, -1, .1], [1, 1, .055], [-1, 1, .055], [1, -1, .055], [-1, -1, .055]];
     for (const k of ids) {
       const x = k % w, y = (k - x) / w; let t = 0, ws = 0;
       for (const [dx, dy, kw] of K) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= H) continue; t += tone2[yy * w + xx] * kw; ws += kw; }
-      // a little noise before rounding: the flat areas stay one shade, the transitions dither (the retail blend)
-      lev[k] = Math.max(3, Math.min(12, Math.round(t / ws + (r() - .5) * .9)));
+      lev[k] = Math.max(3, Math.min(12, t / ws));                   // continuous: anti-aliased below
     }
 
     /* --- pixels --- */
     const px = new Array(w * H).fill(null);
     const colW = opts.contrast && opts.contrast !== 1 ? makeRecolor(opts.color || BASE, opts.contrast) : col;
     const wood = li => col(WOOD[Math.max(0, Math.min(WOOD.length - 1, Math.round(li)))]);
-    const grain = li => colW(WOOD[Math.max(0, Math.min(WOOD.length - 1, Math.round(li)))]);
+    // anti-aliased: between two neighbouring shades by the fraction, then onto the RGB555 grid
+    const grain = li => {
+      li = Math.max(0, Math.min(WOOD.length - 1, li));
+      const a = Math.floor(li), b = Math.min(WOOD.length - 1, a + 1), t = li - a;
+      return t < .02 ? colW(WOOD[a]) : q5(mix(colW(WOOD[a]), colW(WOOD[b]), t));
+    };
     const pick = a => a[Math.floor(r() * a.length)];
     // run-length variation along the bevels
     const runs = (n, opts2) => { const out = []; let cur = 0, left = 0; for (let i = 0; i < n; i++) { if (left <= 0) { cur = Math.floor(r() * opts2.length); left = 3 + Math.floor(r() * 9); } out.push(opts2[cur]); left--; } return out; };
@@ -377,6 +381,32 @@
         else if (above2) px[k] = wood(Math.max(lev[k], 12));
         else if (isM(x - 1, y)) px[k] = wood(Math.max(lev[k], 12));         // lit right edge, as on ADVENTURE
       }
+    }
+
+    /* --- anti-aliasing on the cut's steps only: inner corners and diagonal steps get a
+       share of the edge's colour, convex corners a share of the wood; straight edges
+       stay sharp (a halo all round made the letters look soft) --- */
+    {
+      const out = px.slice();
+      const edgeOf = (x, y) => isM(x, y + 1) || isM(x - 1, y + 1) || isM(x + 1, y + 1) ? hexRgb('5a2018')
+        : isM(x, y - 1) ? hexRgb('a45231') : hexRgb('833929');
+      for (let y = 5; y < H - 4; y++) for (let x = 5; x < w - 5; x++) {
+        const k = y * w + x;
+        if (!px[k]) continue;
+        const o = [isM(x - 1, y), isM(x + 1, y), isM(x, y - 1), isM(x, y + 1)];
+        const n4 = o.filter(Boolean).length;
+        const nd = [isM(x - 1, y - 1), isM(x + 1, y - 1), isM(x - 1, y + 1), isM(x + 1, y + 1)].filter(Boolean).length;
+        if (!isM(x, y)) {
+          const t = n4 >= 2 ? .45 : n4 === 1 && nd >= 2 ? .28 : n4 === 0 && nd >= 1 ? .22 : 0;
+          if (t) out[k] = q5(mix(px[k], edgeOf(x, y), t));
+        } else if (4 - n4 >= 2 && !(o[0] === false && o[1] === false) && !(o[2] === false && o[3] === false)) {
+          // a convex corner of the cut: take a little of the wood next to it
+          const nx = o[0] ? x + 1 : x - 1, ny = o[2] ? y + 1 : y - 1;
+          const nb = px[ny * w + nx];
+          if (nb) out[k] = q5(mix(px[k], nb, .3));
+        }
+      }
+      for (let k = 0; k < px.length; k++) px[k] = out[k];
     }
 
     /* --- the DS icon --- */

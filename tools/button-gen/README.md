@@ -15,15 +15,16 @@ the retail ADVENTURE button (texBank_E, `title_menu_E`):
   slow bend, 2-4 big elliptical hills and pits), so they curve into arches and close
   into ellipses as on the retail buttons; each ring is a 1-2 px dark line (its width
   measured in pixels, so it never breaks where it turns), the bands between are
-  shaded by quantiles of the HOST proportions, as a continuous tone that is softened
-  (3x3) and dithered a little before it is rounded to the palette: the shades blend
-  through their neighbours, as on the retail wood, yet each stays a clean area;
+  shaded by quantiles of the HOST proportions, as a continuous tone softened 3x3;
+  the veins are 2-3 px soft dips; the colour is anti-aliased (between two palette
+  shades by the fraction, then on the RGB555 grid): ~75 colours a button, as retail;
   "grain contrast" pushes the shades apart;
 - the seed is the text: one text always gives the same wood, whatever the colour;
   the "variant" number gives it another grain;
 - the letters are cut, in flat colours (crisp at 1x): the same browns on every
   colour, 2 dark rows under the top wall, a lighter lip at the bottom; the wood is
-  dark over the cut and on its left, lit under it and on its right, with no blended halo;
+  dark over the cut and on its left, lit under it and on its right; anti-aliasing on
+  the cut's steps only (inner corners, diagonals), the straight edges stay sharp;
 - each shade is a HOST colour moved to the chosen one in OKLCH (lightness offset,
   chroma ratio, hue towards yellow in the lights; the shadows' lean to red only
   on warm woods).

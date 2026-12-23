@@ -61,9 +61,9 @@ In 4 players: [mirror-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/rele
   no longer freezes for only one player during the star dance. The player
   who took the star still gets the save prompt.
 
-  ![v1.3.6: a giant pillar on one console, the star still there on the other](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-1-bug-v1.3.6.png)
+  ![v1.3.6: on the DS of the player who took the star, the switch stretches into a giant pillar](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-1-pillar-v1.3.6.png)
 
-  ![Fixed: the switch is back to normal and the star is gone on both consoles](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-2-fixed-unstable.png)
+  ![Fixed: the same scene, the switch at its normal size on both DS](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-2-pillar-fixed.png)
 
   In 4 players: [sw39-3-fixed-4p.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-3-fixed-4p.png).
 

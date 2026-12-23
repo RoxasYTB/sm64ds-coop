@@ -137,3 +137,16 @@ With 2 players, Luigi and Wario without their caps: [lobby-caps-2p-fixed.png](ht
   ![Fixed: the star appears for both](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix43-star-fixed.png)
 
   In 4 players: [fix43-timer-fixed-4p.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix43-timer-fixed-4p.png).
+
+- Lives after going on alone: when your partner left and you pressed A
+  to go on playing alone, you lost a life and went back to the castle
+  door, as if you had fallen. The other player's character stayed in the
+  level after they left, and when it fell, the game counted it as your
+  fall. Now it no longer counts: you stay in the level and keep the
+  lives you had. The same goes with 4 players, when all the guests leave.
+
+  ![v1.3.6: after A, back at the castle door with one life less](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lives-v1.3.6.png)
+
+  ![Fixed: still in the level, with the same lives](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lives-fixed.png)
+
+  In 4 players: [lives-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lives-4p-fixed.png).

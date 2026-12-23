@@ -379,11 +379,14 @@ static void coop_star_save_other(daStar_c *s) {
 /* daPly_c's death states call kill_player / hit_death_plane, which take this
    console out of the level whoever is dying. The other player's death in a
    session is its owner's: its console restarts and the session ends, and
-   its copy here waits for that. */
+   its copy here waits for that. Once the session stopped in the level
+   (practice alone, a lost link) its copy stays until the next level: its
+   death is still not ours (a life lost, the level left). */
 extern "C" void kill_player(void);
 void hit_death_plane(int arg);
+extern "C" u8 g_coop_stopped; /* (title.inc) */
 static int coop_other_dying(void) {
-    return coop_native_running() && coop_other_slot(s_sync_current);
+    return (coop_native_running() || g_coop_stopped) && coop_other_slot(s_sync_current);
 }
 void coop_kill_player(void) {
     if (coop_other_dying()) {

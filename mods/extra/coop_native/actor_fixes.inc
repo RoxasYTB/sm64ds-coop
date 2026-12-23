@@ -174,8 +174,10 @@ extern "C" int coop_sync_cull(dActor_c *a) {
         coop_sync_pre(a); /* the cap, Whomps, the chomp */
     if (id == PROFILE_PLAYER || id == PROFILE_CAMERA) /* a player, the camera: its own water height (coop_water_height_in) */
         coop_water_height_in(a);
-    if (!coop_native_running())
+    if (!coop_native_running()) {
+        s_sync_current = a; /* (once stopped too: coop_other_dying) */
         return 0;
+    }
 #if COOP_OPT_RNG_LATE
     /* (its own seed only once it runs: an actor the logic's view stops
        below draws nothing; one of ours, or a cap to fix, takes it here) */

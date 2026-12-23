@@ -86,84 +86,91 @@
     c.getContext('2d').putImageData(new ImageData(o.data, o.w, o.h), 0, 0);
     cache.set(key, c); return c;
   }
-  // the selection (ph 0..1 fixes the pulse for captures): two rings round the button's outline (its corners cut in 3 steps)
-  function ring(ctx, x, y, w, h, t) {
-    const s = S.ph !== null ? S.ph : t;
-    const k = .5 + .5 * Math.sin(s * Math.PI * 2);
-    const mix = (a, b) => '#' + a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, '0')).join('');
-    const c1 = mix([255, 255, 255], [255, 214, 0]), c2 = '#4a1c08';   // a light ring that pulses, a dark one to part it from the parchment
-    const inside = (px, py) => px >= 0 && py >= 0 && px < w && py < h && Math.min(px, w - 1 - px) + Math.min(py, h - 1 - py) >= 3;
-    const near = (px, py, d) => { for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) if (Math.abs(i) + Math.abs(j) <= d && inside(px + i, py + j)) return true; return false; };
-    for (let py = -2; py < h + 2; py++) for (let px = -2; px < w + 2; px++) {
-      if (inside(px, py)) continue;
-      const c = near(px, py, 1) ? c1 : near(px, py, 2) ? c2 : null;
-      if (c) { ctx.fillStyle = c; ctx.fillRect(x + px, y + py, 1, 1); }
-    }
-  }
   const visibleRooms = () => ROOMS.slice(0, S.n);
   function sprite(ctx, k, x, y) { const i = IMG[k]; ctx.drawImage(i, x, y); return i; }
 
-  /* --- layout A: a list, 4 rooms, scrolled --- */
-  const LA = { x: 4, y: 21, w: 228, h: 32, step: 34, rows: 4 };
-  function drawA(ctx, t) {
-    const rooms = visibleRooms();
-    const off = Math.max(0, Math.min(S.sel - 1, rooms.length - LA.rows));   // keeps one room above the choice in view
-    S.offA = Math.max(0, Math.min(off, Math.max(0, rooms.length - LA.rows)));
-    const hits = [];
-    rooms.slice(S.offA, S.offA + LA.rows).forEach((r, k) => {
-      const i = S.offA + k, x = LA.x, y = LA.y + k * LA.step;
-      const b = wood({ text: r.name, color: r.color, height: LA.h, minWidth: LA.w, maxWidth: LA.w, side: 100, align: 'left' });
-      ctx.drawImage(b, x, y);
-      r.players.forEach((p, j) => { const im = IMG['cap_' + p]; ctx.drawImage(im, x + 130 + j * 14, y + Math.round((LA.h - im.height) / 2)); });
-      text8(ctx, r.players.length + '/4', x + 188, y + 6, A.font8.brown);
-      sprite(ctx, 'signal' + r.sig, x + 207, y + 8);
-      if (i === S.sel) ring(ctx, x, y, b.width, b.height, t);
-      hits.push({ i, x, y, w: b.width, h: b.height });
-    });
-    if (rooms.length > LA.rows) {                 // the bottom screen's arrows: white = more this way
-      const im = IMG.arrows_ud_red; ctx.drawImage(im, 236, LA.y + Math.round((LA.rows * LA.step - 2 - im.height) / 2));
-      const pos = (S.sel + 1) + '/' + rooms.length;
-      text8(ctx, pos, 244 - Math.round(width8(pos) / 2), LA.y + 2 * LA.step + 16, A.font8.brown);
-    }
-    return hits;
+  /* --- PictoChat's "Choose a Chat Room to join." layout, measured on its screen:
+     header 0..22 (line at 23), rooms x 31..222, 4 rows of 32 from y 32, the room's
+     icon square at the left (32 px), its name, a players box (x 147..194), the
+     antenna (x 201..216); the choice: 4 corner brackets 4 px outside the row;
+     footer 169..191 with Go back (B, x 31..110) and Join (A, x 144..223). --- */
+  const L = { x: 31, y: 32, w: 192, h: 32, rows: 4 };
+  const DARK = '#4a1c08', PAPER = '#d3cb9a', BROWN = A.font8.brown;
+  function engraved(ctx, s, x, y, light) { text8(ctx, s, x, y + 1, light); return text8(ctx, s, x, y, DARK); }
+  function inset(ctx, x, y, w, h, fill) {       // a box let into the wood: dark top/left, lit bottom/right
+    ctx.fillStyle = fill; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = DARK; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
+    ctx.fillStyle = '#fff0c8'; ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
   }
+  function brackets(ctx, x, y, w, h, t) {         // PictoChat's corner marks, in gold that pulses
+    const s = S.ph !== null ? S.ph : t, k = .5 + .5 * Math.sin(s * Math.PI * 2);
+    const gold = '#' + [255, 255 - 41 * k, 255 - 255 * k].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    const P = new Set(), key = (a, b) => a + ',' + b;
+    const corner = (cx, cy, sx, sy) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { P.add(key(cx + sx * i, cy + sy * j)); P.add(key(cx + sx * j, cy + sy * i)); } };
+    corner(x - 4, y - 4, 1, 1); corner(x + w + 3, y - 4, -1, 1); corner(x - 4, y + h + 3, 1, -1); corner(x + w + 3, y + h + 3, -1, -1);
+    ctx.fillStyle = DARK;
+    for (const p of P) { const [a, b] = p.split(',').map(Number); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!P.has(key(a + dx, b + dy))) ctx.fillRect(a + dx, b + dy, 1, 1); }
+    ctx.fillStyle = gold;
+    for (const p of P) { const [a, b] = p.split(',').map(Number); ctx.fillRect(a, b, 1, 1); }
+  }
+  const plank = (color, w, h) => wood({ text: '', color, height: h, minWidth: w, maxWidth: w });
+  const light = hex => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v + (255 - v) * .55)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 
-  /* --- layout B: 2x2 cards, the 24 px heads, pages --- */
-  const LB = { w: 122, h: 62, xs: [4, 130], ys: [21, 87] };
-  function drawB(ctx, t) {
-    const rooms = visibleRooms(), page = Math.floor(S.sel / 4), hits = [];
-    rooms.slice(page * 4, page * 4 + 4).forEach((r, k) => {
-      const i = page * 4 + k, x = LB.xs[k % 2], y = LB.ys[k >> 1];
-      const b = wood({ text: r.name, color: r.color, height: LB.h, minWidth: LB.w, maxWidth: LB.w, textY: -5 });
-      ctx.drawImage(b, x, y);
-      r.players.forEach((p, j) => { const im = IMG['head_' + p]; ctx.drawImage(im, x + 7 + j * 19 + Math.round((22 - im.width) / 2), y + 31); });
-      const c = r.players.length + '/4';
-      text8(ctx, c, x + 110 - Math.round(width8(c) / 2), y + 25, A.font8.brown);
-      sprite(ctx, 'signal' + r.sig, x + 102, y + 41);
-      if (i === S.sel) ring(ctx, x, y, b.width, b.height, t);
-      hits.push({ i, x, y, w: b.width, h: b.height });
+  function drawRow(ctx, r, x, y) {
+    const skinB = S.v === 'b';
+    if (skinB) {                                  // B: the lobby's names box, a row of paper
+      inset(ctx, x, y, L.w, L.h, PAPER); ctx.fillStyle = BROWN; ctx.fillRect(x, y + L.h - 1, L.w, 1);
+      ctx.fillStyle = r.color; ctx.fillRect(x + 1, y + 1, 4, L.h - 2);   // the room's colour, a strip
+    } else ctx.drawImage(plank(r.color, L.w, L.h), x, y);
+    // the room's icon: the host's head in a square (PictoChat: the room's letter)
+    const ix = x + (skinB ? 6 : 4), iy = y + 3;
+    inset(ctx, ix, iy, 26, 26, skinB ? '#e8dfb0' : PAPER);
+    const host = IMG['head_' + r.players[0]]; ctx.drawImage(host, ix + Math.round((26 - host.width) / 2), iy + 1);
+    // the name, small: the lobby names' font
+    const name = r.name.slice(0, 10);
+    if (skinB) text8(ctx, name, x + 38, y + 7, BROWN); else engraved(ctx, name, x + 37, y + 7, light(r.color));
+    // the players box: who is in (the VS minimap's caps), n/4
+    const bx = x + 106, bw = 60;
+    inset(ctx, bx, y + 7, bw, 18, skinB ? '#e8dfb0' : PAPER);
+    r.players.forEach((p, j) => { const im = IMG['cap_' + p]; ctx.drawImage(im, bx + 3 + j * 7, y + 16 - Math.round(im.height / 2)); });
+    const c = r.players.length + '/4'; text8(ctx, c, bx + bw - 3 - width8(c), y + 6, BROWN);
+    sprite(ctx, 'signal' + r.sig, x + 170, y + 8);
+  }
+  function drawList(ctx, t) {
+    const rooms = visibleRooms();
+    S.off = Math.max(0, Math.min(S.sel - 1, rooms.length - L.rows));
+    const hits = [];
+    rooms.slice(S.off, S.off + L.rows).forEach((r, k) => {
+      const i = S.off + k, y = L.y + k * L.h;
+      drawRow(ctx, r, L.x, y); hits.push({ i, x: L.x, y, w: L.w, h: L.h });
     });
-    const pages = Math.ceil(rooms.length / 4);
-    if (pages > 1) { const s = (page + 1) + '/' + pages; text8(ctx, s, 128 - Math.round(width8(s) / 2), 167, A.font8.brown); }
+    const k = S.sel - S.off;
+    if (k >= 0 && k < L.rows) brackets(ctx, L.x, L.y + k * L.h, L.w, L.h, t);
+    if (rooms.length > L.rows) {                  // more rooms: the bottom screen's arrow, the position
+      const im = IMG.arrows_ud_red; ctx.drawImage(im, 232, 80);
+      const pos = (S.sel + 1) + '/' + rooms.length; text8(ctx, pos, 240 - Math.round(width8(pos) / 2), 102, BROWN);
+    }
     return hits;
   }
 
   function drawBottom(ctx, t) {
     for (let y = 0; y < H; y += 32) for (let x = 0; x < W; x += 32) ctx.drawImage(IMG.parch, x, y);
-    text16(ctx, S.title, W / 2, 3, t);
+    const bar = plank('#B07840', 264, 28);
+    ctx.drawImage(bar, 4, 4, 256, 24, 0, 0, 256, 24);            // header: the plank's bottom edge
+    ctx.drawImage(bar, 4, 0, 256, 23, 0, 169, 256, 23);          // footer: its top edge
+    text16(ctx, S.title, W / 2, 4, t);
     const rooms = visibleRooms();
     let hits = [];
-    if (!rooms.length) {
-      const s = 'SEARCHING';
-      text8(ctx, s, 128 - Math.round(width8(s) / 2), 80, A.font8.brown);
-    } else hits = S.v === 'b' ? drawB(ctx, t) : drawA(ctx, t);
-    // BACK (B) and JOIN (A): the HOST/JOIN look, the pad's button where the DS icon goes
+    if (!rooms.length) { const s = 'SEARCHING'; engraved(ctx, s, 128 - Math.round(width8(s) / 2), 88, '#fff0c8'); }
+    else hits = drawList(ctx, t);
     const full = rooms[S.sel] && rooms[S.sel].players.length >= 4;
-    const bw = S.v === 'b' ? 100 : 118;
-    const back = wood({ text: 'BACK', color: '#E8B060', height: 30, minWidth: bw, maxWidth: bw, side: 22 });
-    const join = wood({ text: 'JOIN', color: !rooms.length || full ? '#9AA0A8' : '#A4D539', height: 30, minWidth: bw, maxWidth: bw, side: 22 });
-    ctx.drawImage(back, 4, 160); glyphBtn(ctx, 'btnB', 4 + bw - 21, 167, '#6c3124');
-    ctx.drawImage(join, W - 4 - bw, 160); glyphBtn(ctx, 'btnA', W - 4 - 21, 167, '#6c3124');
+    const btn = (x, col, which, label) => {
+      ctx.drawImage(plank(col, 80, 21), x, 170);
+      const tw = 14 + 3 + width8(label), x0 = x + Math.round((80 - tw) / 2);
+      glyphBtn(ctx, which, x0, 172, DARK); engraved(ctx, label, x0 + 17, 172, light(col));
+    };
+    btn(31, '#E8B060', 'btnB', 'BACK');
+    btn(144, !rooms.length || full ? '#9AA0A8' : '#A4D539', 'btnA', 'JOIN');
     return hits;
   }
 
@@ -199,8 +206,8 @@
   }
   function ui() {
     $('variantNote').textContent = S.v === 'a'
-      ? 'Comme PictoChat : 4 salles en liste, défilement. Casquettes de la minimap VS, joueurs /4, antenne.'
-      : 'Cartes 2 × 2, têtes en grand (24 px), pages de 4.';
+      ? 'La mise en page de PictoChat, salles en bois (button-gen), noms gravés.'
+      : 'La même, salles en papier comme la boîte des noms du lobby.';
     $('zoomV').textContent = S.z + 'x'; $('countV').textContent = S.n;
     S.sel = Math.max(0, Math.min(S.sel, S.n - 1));
     const box = $('rooms'); box.innerHTML = '';
@@ -231,9 +238,9 @@
   $('title').value = S.title; $('title').oninput = e => { S.title = e.target.value.toUpperCase(); redraw(); };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return;
-    const d = { ArrowUp: S.v === 'b' ? -2 : -1, ArrowDown: S.v === 'b' ? 2 : 1, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const d = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (d === undefined || !S.n) return;
-    if (S.v === 'a' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) S.sel += d * 4; else S.sel += d;
+    S.sel += (e.key === 'ArrowLeft' || e.key === 'ArrowRight') ? d * 4 : d;
     S.sel = Math.max(0, Math.min(S.n - 1, S.sel)); mark(); redraw(); e.preventDefault();
   });
   cv.addEventListener('click', e => {

@@ -6,14 +6,15 @@ The lobby's bottom screen (256×192) when a guest picks a room: the PictoChat
     python3 extract_assets.py      # once: writes assets.js (retail graphics, not in git)
     open index.html                # file:// is fine, nothing is fetched
 
-- **A, list**: 4 rooms of 228×32, scrolled (the bottom screen's ↕ arrow and the position),
-  each with the host's DS name carved in, the VS minimap's caps of who is in, n/4 and
-  the lobby's antenna.
-- **B, grid**: 2×2 cards of 122×62, the 24 px heads, pages of 4.
-- The choice: a light ring that pulses (white ↔ gold) and a dark one around it, following the
-  button's cut corners. JOIN turns grey on a full room.
-- BACK (B) / JOIN (A): button-gen buttons with the message font's pad buttons where
-  HOST/JOIN have the DS icon.
+- The layout is PictoChat's "Choose a Chat Room to join." as measured on its screen:
+  header 0..23, rooms x 31..222 in 4 rows of 32 from y 32, footer 169..191,
+  Go back / Join at x 31 and 144. In each room: the host's head where PictoChat has the
+  room's letter, the DS name in the lobby names' 8×16 font, a box with the
+  minimap caps of who is in and n/4, the antenna. More than 4 rooms: the ↕ arrow and the position.
+- The choice: PictoChat's 4 corner brackets, in gold that pulses. JOIN turns grey on a full room.
+- **A, wood**: each room is a button-gen plank in its colour, the name engraved.
+- **B, paper**: rows in the lobby names box's paper, a strip of the room's colour.
+- Header, footer, BACK (B) / JOIN (A): button-gen planks, with the message font's pad buttons.
 - **DS view**: the lobby's top screen (the room with the figures) above.
 
 Graphics: the ROM (16×16 "3D" font in WAITING FOR FRIENDS...'s blue, 8×16 message

@@ -216,7 +216,7 @@
     const r = rng(opts.seed !== undefined ? opts.seed : seedFor(opts.text, opts.variant));
     const col = makeRecolor(opts.color || BASE);
     const { gl, w, x0, icon } = layout(opts);
-    const H = Math.max(28, opts.height | 0 || H0);
+    const H = Math.max(20, opts.height | 0 || H0);
     const ty = opts.textY !== undefined ? opts.textY | 0 : Math.round((H - H0) / 2);   // the letters move with the height
     const data = new Uint8ClampedArray(w * H * 4);
     const inside = (x, y) => {

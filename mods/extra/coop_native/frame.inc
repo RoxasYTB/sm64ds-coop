@@ -391,12 +391,14 @@ static void coop_lab_warp(s32 F) {
 extern "C" u32 g_coop_perf_ab;
 u32 g_coop_perf_ab; /* the lab's A/B (cmd 5): each bit set turns one optimization off; 0x100 log 272 */
 #endif
+static void coop_star_camera_release(void); /* (players.inc: a star the other took mid-cutscene, its camera) */
 extern "C" int coop_sync_step(void) {
 
     s32 F;
     int slot, waited = 0, held = 0, late, bossAsk;
     u16 vt, vt0;
     coop_hot_run();
+    coop_star_camera_release();
     coop_trace_y(0);
     coop_puppet_out(); /* (a held copy: its own state back, coop_puppet_in) */
     coop_trace_y(1);

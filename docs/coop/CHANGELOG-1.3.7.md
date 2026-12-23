@@ -66,3 +66,28 @@ In 4 players: [mirror-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/rele
   ![Fixed: the switch is back to normal and the star is gone on both consoles](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-2-fixed-unstable.png)
 
   In 4 players: [sw39-3-fixed-4p.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-3-fixed-4p.png).
+
+- The camera stuck on a star ([#44](https://github.com/RoxasYTB/sm64ds-coop/issues/44)):
+  when a star appeared and its camera showed it, and another player took
+  the star before the camera was done, your camera stayed stuck on the
+  star's spot for the rest of the level. You could still move, but not
+  see yourself. Now your camera comes back to your player, as it does when
+  you take the star yourself. It happened with any star that appears, as
+  in Princess's Secret Slide.
+
+  ![v1.3.6: the star is taken, and the camera stays on its spot while Yoshi walks away](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix44-camera-v1.3.6.png)
+
+  ![Fixed: the camera is back on Yoshi](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix44-camera-fixed.png)
+
+  In 4 players: [fix44-camera-fixed-4p.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix44-camera-fixed-4p.png).
+
+- Silver stars and Klepto in the rec room's secret level ([#40](https://github.com/RoxasYTB/sm64ds-coop/issues/40)):
+  a silver star you drop when you get hit could be taken for the star
+  Klepto carries, if Klepto flew close by. Once Klepto's star was taken,
+  your silver star disappeared, and taking your silver star back made
+  Klepto's star disappear. Now the silver stars you drop are only yours:
+  they stay until you take them back, and Klepto keeps his star.
+
+  ![Before: hit near Klepto, then Klepto's star is gone once the silver star is taken back](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix40-klepto-bug.png)
+
+  ![Fixed: Klepto still carries his star](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix40-klepto-fixed.png)

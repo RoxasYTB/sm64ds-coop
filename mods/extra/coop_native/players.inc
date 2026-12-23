@@ -238,6 +238,44 @@ static u8 s_star_ret_e;
 #define s_star_puppet COOP_HOT.starPup /* unique_id of that star, held up here as a picture (coop_star_puppet) */
 static u8 s_star_puppet_k, s_star_puppet_on;
 static u16 s_star_puppet_t;
+/* A star taken over there while its "a star appears" (or flies to its
+   marker) camera runs here (daStar_c::step_camera_cutscene: the camera held
+   for the script, on the star) dies before its sequence ends: the camera
+   stayed held there, looking at the star's spot, until the player left the
+   level (issue #44). Its end, as STAR_CAM_SEQ_RESTORE then _END do: the view
+   from before the sequence back (once the sequence has saved it), the hold
+   off a frame later (coop_sync_step, the next frame's start: let go the
+   same frame, the camera drifted back to its player from the star's spot). */
+#include "game/camera/camera.h"
+extern dCamera_c *g_camera;
+#define COOP_STAR_CAM_FLY_START 0
+#define COOP_STAR_CAM_APPEAR_START 0x64
+#define COOP_STAR_CAM_END 0x1f5
+#define COOP_STAR_CAM_NONE 0xffff
+static u8 s_star_cam_release; /* the hold to let go at the star's next update */
+static void coop_star_camera_end(daStar_c *s) {
+    u16 q = s->m_cam_seq;
+    if (q == COOP_STAR_CAM_NONE)
+        return;
+    s->m_cam_seq = COOP_STAR_CAM_NONE;
+    if (q == COOP_STAR_CAM_FLY_START || q == COOP_STAR_CAM_APPEAR_START || g_camera == 0)
+        return; /* not started: nothing held yet */
+    coop_log(310, s_sync.F, s->mStarID, q);
+    if (q < COOP_STAR_CAM_END) {
+        g_camera->set_look_at(s->m_cam_look_at);
+        g_camera->set_pos(s->m_cam_pos);
+        s_star_cam_release = 1;
+        return;
+    }
+    g_camera->m_flags &= ~CAMERA_FLAG_SCRIPT_HOLD;
+}
+static void coop_star_camera_release(void) {
+    if (s_star_cam_release == 0)
+        return;
+    s_star_cam_release = 0;
+    if (g_camera != 0)
+        g_camera->m_flags &= ~CAMERA_FLAG_SCRIPT_HOLD;
+}
 static int coop_star_other(daStar_c *s) {
     daPly_c *me = g_players[0];
     u8 k;
@@ -262,6 +300,7 @@ static int coop_star_other(daStar_c *s) {
         g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
         Event::clear_bit(30);
         Event::clear_bit(EVENT_COLLECTING_STAR);
+        coop_star_camera_end(s);
     }
     coop_log(51, s_sync.F, s->mStarID, k);
     return 1;

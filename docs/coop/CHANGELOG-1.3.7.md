@@ -37,3 +37,8 @@ version (`COOP_PROTO` to raise at release).
   when they took it is now carried to the player who joins: it was on the
   console that stayed only, on its minimap, and the player who stayed could
   take it there.
+- The lost cap's minimap and icons: a player who has their cap showed
+  capless on the minimap (theirs and the others') as soon as another player
+  had lost theirs. The player's own cap functions (has_no_cap,
+  is_collecting_cap, take_damage) go in again each stage frame: their
+  overlay was loaded again over them.

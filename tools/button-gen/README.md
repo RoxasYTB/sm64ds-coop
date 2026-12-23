@@ -15,7 +15,10 @@ the retail ADVENTURE button (texBank_E, `title_menu_E`):
   slow bend, 2-4 big elliptical hills and pits), so they curve into arches and close
   into ellipses as on the retail buttons; each ring is a 1-2 px dark line (its width
   measured in pixels, so it never breaks where it turns), the bands between are
-  shaded by quantiles of the HOST proportions; "grain contrast" pushes the shades apart;
+  shaded by quantiles of the HOST proportions, as a continuous tone that is softened
+  (3x3) and dithered a little before it is rounded to the palette: the shades blend
+  through their neighbours, as on the retail wood, yet each stays a clean area;
+  "grain contrast" pushes the shades apart;
 - the seed is the text: one text always gives the same wood, whatever the colour;
   the "variant" number gives it another grain;
 - the letters are cut, in flat colours (crisp at 1x): the same browns on every

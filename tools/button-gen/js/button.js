@@ -265,13 +265,29 @@
       field[y * w + x] = v;
       if (inside(x, y)) ids.push(y * w + x);
     }
+    /* tone in shade units, continuous: the bands by quantiles (a fraction inside each
+       shade's share), the rings subtracted smoothly, then a light blur and a rounding
+       to the palette: the shades meet through their neighbours (a blend, as on the
+       retail wood) but each pixel stays one clean palette shade */
     const sorted = ids.slice().sort((a, b) => field[a] - field[b]);
+    const tone2 = new Float32Array(w * H).fill(W_BASE);
+    {
+      const n = sorted.length; let acc = 0, at = 0;
+      GRAIN.forEach(([li, p], gi) => {
+        const start = Math.round(acc * n); acc += p; const end = gi === GRAIN.length - 1 ? n : Math.round(acc * n);
+        const next = gi < GRAIN.length - 1 ? GRAIN[gi + 1][0] : li + 1;
+        for (at = start; at < end; at++) tone2[sorted[at]] = li - .5 + (next - li) * (at - start + .5) / Math.max(1, end - start);
+      });
+    }
+    for (const k of ids) tone2[k] -= 6.2 * ringAt[k];                   // the ring: ~d54a10 at its core
     const lev = new Float32Array(w * H).fill(W_BASE);
-    let acc = 0, at = 0;
-    for (const [li, p] of GRAIN) { acc += p; const end = Math.round(acc * sorted.length); for (; at < end && at < sorted.length; at++) lev[sorted[at]] = li; }
-    for (; at < sorted.length; at++) lev[sorted[at]] = GRAIN[GRAIN.length - 1][0];
-    // the rings: a bold dark line over the bands (ee5208, its core d54a10), whatever the band
-    for (const k of ids) { const l = ringAt[k]; if (l > .8) lev[k] = 3; else if (l > .42) lev[k] = Math.min(lev[k], 4); }
+    const K = [[0, 0, .36], [1, 0, .11], [-1, 0, .11], [0, 1, .1], [0, -1, .1], [1, 1, .055], [-1, 1, .055], [1, -1, .055], [-1, -1, .055]];
+    for (const k of ids) {
+      const x = k % w, y = (k - x) / w; let t = 0, ws = 0;
+      for (const [dx, dy, kw] of K) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= H) continue; t += tone2[yy * w + xx] * kw; ws += kw; }
+      // a little noise before rounding: the flat areas stay one shade, the transitions dither (the retail blend)
+      lev[k] = Math.max(3, Math.min(12, Math.round(t / ws + (r() - .5) * .9)));
+    }
 
     /* --- pixels --- */
     const px = new Array(w * H).fill(null);

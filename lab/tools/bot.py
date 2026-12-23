@@ -307,7 +307,7 @@ class Bot:
         K = self.stage(i) if jumps else None
         target = x if callable(x) else None
         t0 = time.time(); fails = 0; side = 0; sideT = 0; n = 0; cool = 0; sides = 0; runups = 0
-        hist = []; runup = None; walked = 0; dodges = 0; gone = 0
+        hist = []; runup = None; walked = 0; dodges = 0; gone = 0; talks = 0
         def start_runup(P, why):
             # back off along the line from the target, as far as RUNUP (less if the floor ends): then run at it
             ux, uz = (P.x - x), (P.z - z); dd = math.hypot(ux, uz) or 1; ux /= dd; uz /= dd
@@ -325,6 +325,19 @@ class Bot:
                     self.release(i, 1); self.say('goto %d: no player any more, given up' % i); return False
                 time.sleep(0.05); continue
             gone = 0
+            if P.st == 'talk':
+                # a box opened on the way (a sign walked into, a Toad): read through it (jump button), then on
+                talks += 1
+                if talks == 1: self.say('goto %d: a box opened at (%.0f %.0f), reading through it' % (i, P.x, P.z))
+                if talks > 60:
+                    self.release(i, 1); self.say('goto %d: the box does not close, given up' % i); return False
+                tb = time.time()
+                self.release(i, 4); self._send(i, J, 4); self.release(i, 8)   # (the jump button turns the pages)
+                # (the player stays in 'talk' a few frames after the box closed, and the state read lags
+                # the press: a press sent too soon reads the sign again. ~1 s a page)
+                self.drain(i, 0); self.wait_frames(i, 48); hist.clear(); n = 0
+                t0 += time.time() - tb   # (the reading does not count against the timeout)
+                continue
             if target: x, z = target()
             if runup and math.hypot(runup[0] - P.x, runup[1] - P.z) < 70: runup = None; hist.clear(); n = 0
             dx, dz = x - P.x, z - P.z; d = math.hypot(dx, dz)
@@ -405,7 +418,8 @@ class Bot:
                         if hi is not None and 140 < hi < 320 and runups < 2:
                             # a step too high for a standing jump: back off for a run-up (no jump on the spot)
                             runups += 1; fails = 0; runup = start_runup(P, 'step %.0f up, too high from a stop' % hi)
-                        elif fails <= 2 and unblock != 'soft':
+                        elif fails <= 2 and unblock != 'soft' and not talks:
+                            # (not after a box: the jump against a sign reads it again; side steps instead)
                             keys = J; self.say('goto %d: blocked at (%.0f %.0f %.0f) %s, jump' % (i, P.x, P.y, P.z, P.st))
                         elif sides >= 3 or unblock == 'soft':
                             self._send(i, '', 2, 0); self.release(i, 1)

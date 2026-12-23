@@ -56,10 +56,10 @@ static void coop_whirlpool_pre(dActor_c *a) {
    (coop_is_boss), the door 0x161, the star gate 0x162, the door key 0x11a
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
    cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the whirlpool
-   0xf6 (coop_whirlpool_pre), the flower 0x132
-   (coop_flower_gate, FIXES.md FLOWER). Every other actor
+   0xf6 (coop_whirlpool_pre), the flower 0x132 (coop_flower_gate, FIXES.md
+   FLOWER), the star switch 0x0c (coop_star_switch_pre). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
-static const u32 s_sync_own[12] = {0, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
+static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
                                75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 0, 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
@@ -69,6 +69,8 @@ static void coop_hot_own(void) { /* (out of ITCM: once) */
 }
 static void coop_sync_pre(dActor_c *a);
 static int coop_sync_own_run(dActor_c *a);
+static void coop_star_switch_pre(dActor_c *a);
+static void coop_star_save_other(daStar_c *s);
 static int coop_mips_pre(dActor_c *a);
 struct daMip_c;
 static u32 coop_other_camera(dActor_c *a);
@@ -172,8 +174,10 @@ extern "C" int coop_sync_cull(dActor_c *a) {
         coop_sync_pre(a); /* the cap, Whomps, the chomp */
     if (id == PROFILE_PLAYER || id == PROFILE_CAMERA) /* a player, the camera: its own water height (coop_water_height_in) */
         coop_water_height_in(a);
-    if (!coop_native_running())
+    if (!coop_native_running()) {
+        s_sync_current = a; /* (once stopped too: coop_other_dying) */
         return 0;
+    }
 #if COOP_OPT_RNG_LATE
     /* (its own seed only once it runs: an actor the logic's view stops
        below draws nothing; one of ours, or a cap to fix, takes it here) */
@@ -766,6 +770,10 @@ static int coop_sync_own_run(dActor_c *a) {
             return 1; /* (a rabbit whose character is elsewhere: it waits) */
     if (a->actor_id_value == PROFILE_STAR && coop_star_other((daStar_c *)a)) /* ACTOR_STAR */
         return 1;
+    if (a->actor_id_value == PROFILE_STAR) /* ACTOR_STAR: the other's, its save prompt (issue #39) */
+        coop_star_save_other((daStar_c *)a);
+    if (a->actor_id_value == PROFILE_STAR_SWITCH) /* STAR_SWITCH: its star gone (issue #39) */
+        coop_star_switch_pre(a);
     if (a == (dActor_c *)(void *)g_players[0])
         coop_lock_player(); /* a lock here: ours reads the neutral record, as on the other console */
     /* A player whose console is in its pause menu stands still, on every

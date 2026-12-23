@@ -14,8 +14,34 @@ extern "C" u8 coop_number_stars(void) {
     }
     return (u8)count;
 }
+/* each player's lost cap (cap_loss.inc): the save file's cap functions (arm9) and
+   three of the player's (ov002, loaded in every stage) */
+extern "C" char _ZN9SaveImage19has_player_lost_capEv[], _ZN9SaveImage15player_lose_capEv[], _Z17player_regain_capv[];
+extern "C" char is_cap_held_by_toad[], _Z20set_cap_held_by_toadv[], _Z22clear_cap_held_by_toadv[];
+extern "C" char _ZN7daPly_c10has_no_capEv[], _ZN7daPly_c17is_collecting_capEv[], _ZN7daPly_c11take_damageEii[];
+/* the player's three (ov002): that overlay is loaded again after coop_cap_hook_in
+   put them in (its code over theirs), so they go in again each stage frame
+   (coop_hook leaves a hook in place). Without them the minimap and the icons
+   asked has_no_cap through has_player_lost_cap, of no player of theirs: the
+   last actor's, so a capless player's bit made every icon capless. */
+static void coop_cap_player_hooks(void) {
+    coop_hook(_ZN7daPly_c10has_no_capEv, (void *)&coop_has_no_cap, 0);
+    coop_hook(_ZN7daPly_c17is_collecting_capEv, (void *)&coop_is_collecting_cap, 0);
+    coop_hook(_ZN7daPly_c11take_damageEii, (void *)&coop_take_damage, s_take_damage_t);
+}
+static void coop_cap_hooks(void) {
+    coop_hook(_ZN9SaveImage19has_player_lost_capEv, (void *)&coop_cap_has_lost, 0);
+    coop_hook(_ZN9SaveImage15player_lose_capEv, (void *)&coop_cap_lose, 0);
+    coop_hook(_Z17player_regain_capv, (void *)&coop_cap_regain, 0);
+    coop_hook(is_cap_held_by_toad, (void *)&coop_cap_toad_has, 0);
+    coop_hook(_Z20set_cap_held_by_toadv, (void *)&coop_cap_toad_set, 0);
+    coop_hook(_Z22clear_cap_held_by_toadv, (void *)&coop_cap_toad_clear, 0);
+    coop_cap_player_hooks();
+}
 static void coop_boss_hooks(void) {
     coop_hook(_Z11count_starsv, (void *)&coop_number_stars, 0);
+    coop_race_hooks(); /* the slide's timer (race_timer.inc) */
+    coop_cap_hooks(); /* each player's lost cap (cap_loss.inc) */
     coop_hook(_ZN10ParticleFx11Coordinator10add_systemEiR6FxVec3, (void *)&coop_add_system, s_add_system_t);
     coop_hook(_ZN8dActor_c14closest_playerEv, (void *)&coop_closest_player, 0);
     coop_hook(_ZN8dActor_c16dist_to_c_playerEv, (void *)&coop_dist_to_c, 0);
@@ -45,8 +71,12 @@ static void coop_cap_hook_in(void) {
         return;
     }
 #endif
-    if (!coop_is_active() || sc == 0 || sc->actor_id_value != 3 || f[0] == COOP_ARM_LDR_PC_NEXT)
+    if (!coop_is_active() || sc == 0 || sc->actor_id_value != 3)
         return;
+    if (f[0] == COOP_ARM_LDR_PC_NEXT) {
+        coop_cap_player_hooks();
+        return;
+    }
     coop_log(85, (int)(u32)f, (int)f[0], (int)(u32)(void *)&coop_cap_tick); /* the hook goes in */
     f[0] = COOP_ARM_LDR_PC_NEXT;
     f[1] = (u32)(void *)&coop_cap_tick;

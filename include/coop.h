@@ -17,7 +17,7 @@ extern "C" {
    version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
    sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
    join a 0 only. */
-#define COOP_PROTO       0x0136
+#define COOP_PROTO       0x0137
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
@@ -372,10 +372,10 @@ typedef struct CoopSnap {
 #define COOP_SNAPS 12
 struct SharedFileRef;
 typedef struct CoopLobby {
-    u32 fp[26];      /* 13 SharedFileRef: M/L/W x (body, head, wait, wait_end), Luigi's head BTP */
+    u32 fp[32];      /* 16 SharedFileRef: M/L/W x (body, head, wait, wait_end), Luigi's head BTP, M/L/W's capless heads */
     u8 done[4];      /* each figure set (or left a Yoshi) */
     u32 btp[12];     /* an empty texture sequence */
-    u32 nmat[12];    /* each model's material count (0 in the file while shown) */
+    u32 nmat[16];    /* each model's material count (0 in the file while shown) */
 } CoopLobby;
 typedef struct CoopSync {
     u8  seenDeath[4];
@@ -498,6 +498,7 @@ typedef struct CoopLinkStepIn {
 #define COOP_IN_REPAIR_LO   12     /* (the aid's bit 0 at 12, its bit 1 at 13 + 1) */
 #define COOP_IN_REPAIR_HI   13
 #define COOP_IN_BOSS_WAIT   0x4000 /* keys: a boss arena's intro waits (coop_boss_session) */
+#define COOP_IN_CAP         0x1000 /* keys, no repair asked: our player's lost cap (even frames), the Toad's (odd) */
 #define COOP_IN_HAS_PLAYER  0x20   /* touch: a player in the level, its character in bits 3-4 */
 #define COOP_IN_CHAR_SHIFT  3
 #define COOP_IN_CHAR_MASK   3

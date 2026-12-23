@@ -145,6 +145,7 @@ extern "C" u32 coop_pace_catch_n(void);
 #include "nitro/pad/pad_input.h"
 extern s8 g_next_sublevel;
 extern daPly_c::MachineState st_no_control; /* st_no_control (a star dance, a cutscene) */
+static void coop_star_dance_free(s32 F); /* (players.inc) */
 static int coop_peer_left(void);
 extern "C" void coop_flags_lakitu(void); /* mods/extra/coop_flags.cpp */
 static u16 s_late_n, s_late_send; /* frames whose sample waited for the hold's end, of them sent at once (log 98) */
@@ -233,8 +234,10 @@ static void coop_sync_capture(s32 F) {
     /* before the other player is here (frame COOP_LS_MEET) our own runs
        only on this console: it keeps its live input, no gap at a meeting
        (the other never reads our records before MEET) */
-    if (F < COOP_LS_MEET)
+    if (F < COOP_LS_MEET) {
         s_sync.loc[F & 31] = cur;
+        coop_cap_put(&s_sync.loc[F & 31], F); /* (our lost cap's bit for that frame) */
+    }
     /* the world's chunks both apply at frame F + delay: the first one's
        acknowledged count (the newcomer holds them by then), back to the end
        of an object: one whole at one frame, never half of it run a frame
@@ -263,6 +266,7 @@ static void coop_sync_capture(s32 F) {
     cmd = (u8)(s_transfer.on && s_transfer.role == 1 ? s_transfer.okAck : s_transfer.nApp);
     for (f = s_link_step_w + 1; f <= want; f++) {
         s_sync.loc[f & 31] = cur;
+        coop_cap_put(&s_sync.loc[f & 31], f); /* (our lost cap's bit for that frame: cap_loss.inc) */
         s_transfer.cmd[f & 31] = cmd;
 #if COOP_STATS
         s_link_step_t[f & 63] = (u32)OS_GetTick();
@@ -387,12 +391,14 @@ static void coop_lab_warp(s32 F) {
 extern "C" u32 g_coop_perf_ab;
 u32 g_coop_perf_ab; /* the lab's A/B (cmd 5): each bit set turns one optimization off; 0x100 log 272 */
 #endif
+static void coop_star_camera_release(void); /* (players.inc: a star the other took mid-cutscene, its camera) */
 extern "C" int coop_sync_step(void) {
 
     s32 F;
     int slot, waited = 0, held = 0, late, bossAsk;
     u16 vt, vt0;
     coop_hot_run();
+    coop_star_camera_release();
     coop_trace_y(0);
     coop_puppet_out(); /* (a held copy: its own state back, coop_puppet_in) */
     coop_trace_y(1);
@@ -894,7 +900,9 @@ extern "C" int coop_sync_step(void) {
         g_controller_inputs[slot].mode = (u8)((in->touch >> 1) & 3);
         if (slot == 0)
             s_sync.modeSet = g_controller_inputs[slot].mode;
+        coop_cap_record(slot, F, in); /* its player's lost cap (cap_loss.inc) */
     }
+    coop_cap_frame(F);
     coop_boss_session(F, bossAsk);
     /* The stage's check_camera_input starts every player's buttons from zero,
        but not while this console has a message box or its pause menu open:
@@ -933,6 +941,8 @@ extern "C" int coop_sync_step(void) {
         g_player_input_records[0].input_yaw = g_local_input_record.input_yaw;
     }
     coop_talk_koopa_free(); /* the players Bowser's intro talk left (coop_talk.cpp) */
+    coop_star_dance_free(F); /* our star dance that stays: no freeze of our own (issue #39) */
+    coop_race_frame(F); /* the slide's timer: frames under a session (issue #43) */
     {   /* every player's state change, by aid: both consoles' logs line up by frame */
         int aid;
         for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {

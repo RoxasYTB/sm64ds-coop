@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choix de salle · maquette 1.3.8</title>
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<header>
+  <b>Choix de salle</b><span class="dim">maquette de l'écran du bas, 1.3.8 · 256 × 192</span>
+</header>
+<main>
+  <aside>
+    <section>
+      <h3>Vue</h3>
+      <div class="seg" id="view">
+        <button data-v="btm" class="on">Écran du bas</button><button data-v="ds">DS complète</button>
+      </div>
+      <label class="row">Zoom <input type="range" id="zoom" min="1" max="6" value="3"><span id="zoomV">3x</span></label>
+    </section>
+    <section>
+      <h3>Titre</h3>
+      <input id="title" value="CHOOSE A GAME" maxlength="16">
+      <label class="row"><input type="checkbox" id="wave"> vague (comme FRIENDS...)</label>
+    </section>
+    <section>
+      <h3>Salles</h3>
+      <label class="row">Nombre <input type="range" id="count" min="0" max="8" value="4"><span id="countV">4</span></label>
+      <label class="row"><input type="checkbox" id="pulse" checked> cadre qui pulse</label>
+      <div id="rooms"></div>
+      <p class="dim">Haut / bas : choisir ; molette ou barre : défiler ; clic : choisir. Le nom : le profil DS de l'hôte (10 lettres au plus). Yoshi : la couleur de sa place (hôte vert, puis rouge, bleu, jaune).</p>
+    </section>
+  </aside>
+  <div id="stage"><canvas id="cv" width="256" height="192"></canvas></div>
+</main>
+<footer class="dim">Graphismes : la ROM (police 3D, police des messages, icônes de vies, antenne) et une capture du lab (parchemin, écran du haut), via extract_assets.py. Boutons : tools/button-gen.</footer>
+<script src="assets.js"></script>
+<script src="../button-gen/js/font.js"></script>
+<script src="../button-gen/js/button.js"></script>
+<script src="mock.js"></script>
+</body>
+</html>

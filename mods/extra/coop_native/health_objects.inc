@@ -302,13 +302,17 @@ static void coop_object_step(int first) {
    nothing spawns here), but a Jango (its star, held or dropped) and a
    daWanwan2_c (its chain end's) stay: one taken over there is still carried
    here. So each such star is keyed by its carrier's death id (the nearest
-   carrier, 1500 units at most, when it spawns: a Jango spawns its star
-   where it stands, a daWanwan2_c at its short chain's end) and, once
+   carrier when it spawns: a Jango spawns its star where it stands, so
+   only on its spot; a daWanwan2_c at its short chain's end, param 0, 1500
+   units at most) and, once
    in its collect states, sets the carrier's mirror bit 511 - id in the death
    table row (the levels hold far fewer than 256 objects: no real id there),
    which the blob shares like any gone bit. A star whose carrier's bit is set
    and that is not being taken here goes; a Jango is left empty-handed (as
-   over there after it dropped it; a daWanwan2_c latches on its own). */
+   over there after it dropped it; a daWanwan2_c latches on its own).
+   A player's dropped silver star (param 0x10, over its head) is nobody's:
+   keyed to a Klepto flying by, it went as soon as that Klepto's star was
+   taken, and taking it back took Klepto's star away (issue #40). */
 #include "game/actors/enemy/klepto_condor.h"
 #define COOP_SLV_N 8
 static struct { u32 uid; s16 src; } s_silver[COOP_SLV_N];
@@ -327,8 +331,12 @@ static void coop_silver_tag(dActor_c *o) {
         u32 d;
         if ((a->actor_id_value != PROFILE_JANGO && a->actor_id_value != PROFILE_WANWAN2) || a->m_death_table_id < 0 || a->m_death_table_id >= 256)
             continue; /* JANGO, WANWAN2 */
+        if (a->actor_id_value == PROFILE_WANWAN2 && o->create_param != 0)
+            continue; /* its chain end's star has param 0 */
         d = (u32)coop_sync_abs((a->m_pos.x - o->m_pos.x) >> 12) + (u32)coop_sync_abs((a->m_pos.y - o->m_pos.y) >> 12) +
             (u32)coop_sync_abs((a->m_pos.z - o->m_pos.z) >> 12);
+        if (a->actor_id_value == PROFILE_JANGO && d > 8)
+            continue; /* a Jango's star spawns on its own position */
         if (d < bd) {
             bd = d;
             best = a;

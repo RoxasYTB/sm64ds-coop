@@ -65,6 +65,28 @@ seen later.
   (`COOP_GONE_TX`, 20 sends without a packet before the guest is dropped).
   A shorter wait could drop a console that is only loading.
 
+### Rabbits: a character change during a shared load (v1.3.6, lab only)
+
+In the lab, P1 Yoshi and P2 Mario in the castle grounds, then P2's save
+character set to Yoshi and every console warped at once: for that load P1
+still has Mario's rabbit (0M) and P2 does not; the next load gives both the
+same set. P1 reads P2's character from P2's state, still the old one while
+both load. Seen only with the save poke; a cap worn in the room changes no
+set before the next load (as designed). Not tried: a real character change
+in game (character door) while the other console loads.
+
+### Lost cap (v1.3.7)
+
+- Klepto and Ukiki pick, as they load, whether they hold a cap from the
+  console's own player (Klepto) or the closest one (Ukiki). A player who
+  leaves a level after a theft and comes back while others are in it can
+  see the thief with or without the cap on one console only, until the cap
+  is taken back. Not seen in the lab, found by reading the code.
+- A player's character change in a session (character door) moves the cap
+  state to the new character a few frames later, through the records.
+- One Toad for every lost cap: he shows one cap while at least one player
+  has theirs there.
+
 ### From 1.1, still true
 
 - "Saved" shows before the save is on the cartridge: wait about 2 s before

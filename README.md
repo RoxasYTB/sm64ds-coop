@@ -48,7 +48,15 @@ the castle grounds.
 Each release has its own notes on the [Releases](../../releases) page, and a
 full changelog in [`docs/coop/`](docs/coop).
 
-- 1.3.6 (latest): a new file plays the game's opening in co-op (Peach's
+- 1.3.7 (latest): each player now loses their own cap (Klepto, Ukiki, the
+  wind) and gets it back on their own; it is saved on their own console and
+  shows in the lobby too. Fixes for the star switches (#39), a cap back in
+  a level (#41), the camera stuck on a star (#44), silver stars and Klepto
+  (#40), the icons after "practice alone" (#28) and the slide's timer
+  (#43), and no more life lost when you go on alone after your partner
+  left. **1.3.7 does not pair with 1.3.6 or older.** See the
+  [1.3.7 changelog](docs/coop/CHANGELOG-1.3.7.md).
+- 1.3.6: a new file plays the game's opening in co-op (Peach's
   letter, Lakitu, the roof), no more white and black flicker after "YOU
   ARE", no more white screen or crash with TWiLight Menu++ or a flashcard's
   loader (#32, #20), Dire, Dire Docks' whirlpool takes only the player it
@@ -108,7 +116,7 @@ full changelog in [`docs/coop/`](docs/coop).
 What is still wrong: the [open issues](../../issues),
 [KNOWN-ISSUES.md](docs/coop/KNOWN-ISSUES.md), and the known bugs listed in
 the [v1.3 release notes](../../releases/tag/v1.3) and in the
-[1.3.4 changelog](docs/coop/CHANGELOG-1.3.4.md#known-issues) (still true in 1.3.6).
+[1.3.4 changelog](docs/coop/CHANGELOG-1.3.4.md#known-issues) (still true in 1.3.7).
 
 ## Screenshots
 
@@ -188,7 +196,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
 3. Download the `.xdelta` from the
    [Latest release](../../releases/latest), under *Assets*. Its name carries
    the version, for example
-   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.6.Europe.En.Fr.De.Es.It.xdelta`.
+   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.7.Europe.En.Fr.De.Es.It.xdelta`.
    It is not the game, only the list of changes to make to your dump.
 4. Apply it with an xdelta tool, for example
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser
@@ -197,7 +205,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
    xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
 5. Check the result. Each release's notes give the SHA-1 of the patched
-   ROM. For v1.3.6: `6d3a5c31e67ba5aa983cc6532d99799e1fa4907a`.
+   ROM. For v1.3.7: `da0c17605c12db41957b2a8fd45ae1d208244f49`.
 6. Give the patched ROM a short name and keep it (for example
    `sm64ds-coop.nds`). Your save is stored under that name (see
    [Saves](#saves)).
@@ -208,7 +216,7 @@ the [v1.3 release notes](../../releases/tag/v1.3) and in the
   with the new `.xdelta`. Never apply a new `.xdelta` to an already patched
   ROM: it will not work.
 - Update every console. Versions often do not pair with each other
-  (1.3.6 does not pair with 1.3.5 or older).
+  (1.3.7 does not pair with 1.3.6 or older).
 - Keep the same file name, in the same folder, so the emulator finds your
   save again. Keep a copy of your `.sav` files first: this is a test build.
 
@@ -334,7 +342,7 @@ Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=b
 one bug per issue, titled with what happens and where. The template asks
 for:
 
-1. The version of the co-op (v1.3.6...) and that the ROM is the Europe
+1. The version of the co-op (v1.3.7...) and that the ROM is the Europe
    one (SHA-1 `1367529f...6cd7` before patching).
 2. Where it runs: emulator and its version (melonDS 1.1...) and how the
    players were started (*Launch new instance*, several PCs), or real DS
@@ -871,14 +879,14 @@ portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
 3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest)
    (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
    avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
-   du résultat est dans les notes de chaque version (v1.3.6 :
-   `6d3a5c31e67ba5aa983cc6532d99799e1fa4907a`).
+   du résultat est dans les notes de chaque version (v1.3.7 :
+   `da0c17605c12db41957b2a8fd45ae1d208244f49`).
 4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
    rangée sous ce nom.
 
 Mettre à jour : repatchez votre dump européen d'origine, jamais
-l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.6 ne
-s'apparie pas avec la 1.3.5 ni les plus anciennes). Gardez le même nom de fichier, dans
+l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.7 ne
+s'apparie pas avec la 1.3.6 ni les plus anciennes). Gardez le même nom de fichier, dans
 le même dossier, pour retrouver vos sauvegardes.
 
 ### Jouer
@@ -904,7 +912,14 @@ le même dossier, pour retrouver vos sauvegardes.
   monde est arrivé. Toutes les consoles doivent avoir exactement la même
   version.
 
-Nouveautés : [1.3.6](docs/coop/CHANGELOG-1.3.6.md) (une nouvelle
+Nouveautés : [1.3.7](docs/coop/CHANGELOG-1.3.7.md) (chaque joueur perd
+sa propre casquette, avec Klepto, Ukiki ou le vent, et la récupère lui-même ;
+elle est sauvegardée sur sa console et se voit aussi au salon ; corrections
+des interrupteurs d'étoile #39, d'une casquette au retour dans un niveau #41,
+de la caméra bloquée sur une étoile #44, des étoiles d'argent et de Klepto
+#40, des icônes après une partie seul #28 et du chrono de la Glissade de la
+Princesse #43 ; plus de vie perdue quand on continue seul après le départ de
+l'autre), [1.3.6](docs/coop/CHANGELOG-1.3.6.md) (une nouvelle
 sauvegarde joue l'introduction du jeu en coop ; plus de clignotement blanc
 et noir après « YOU ARE » ; plus d'écran blanc ni de plantage avec TWiLight
 Menu++ ou le loader d'une carte flash, #32, #20 ; le tourbillon

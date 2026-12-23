@@ -8,6 +8,21 @@
 static void coop_peer_counters(int slot);
 static void coop_voice_sync(void);
 static void coop_red_prep(void);
+/* (issue #41) a cap change run to its end at once: set_new_hat_character only
+   starts it (m_cap_flags 1), and update_character_change then takes ~2 s,
+   the old form's model drawn and the change's flicker shown (a returning
+   player's copy, hidden in the cap form it left with, played the change
+   there while its owner, back as itself, had none). Each step's timer is
+   zero, so every step ends in one call. */
+#define COOP_CAP_CHANGE_STEPS 8
+static void coop_cap_change_now(daPly_c *q) {
+    int k;
+    for (k = 0; k < COOP_CAP_CHANGE_STEPS && (q->m_cap_flags & 7) != 0; k++) {
+        q->m_cap_timer = 0;
+        q->update_character_change();
+    }
+    q->m_cap_palette_blend = 0;
+}
 static void coop_sync_spawn(CoopSyncMember *pm) {
     daPly_c *me = g_players[0], *q = g_players[pm->slot];
     FxVec3 other;
@@ -53,6 +68,7 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
                Spawn (sch); here the cap change, quiet (log 257) */
             coop_log(257, s_sync.F, q->create_param & 3, pm->sch & 3);
             q->set_new_hat_character(pm->sch & 3u, 0, 1);
+            coop_cap_change_now(q);
         }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
         const CoopLinkStepIn *r = &pm->in[COOP_LS_MEET & 31];
@@ -61,7 +77,9 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
         /* the egg carried in is our own Yoshi's: init_resources (run inside
            Spawn) would give it to any Yoshi it creates */
         g_carried_yoshi_egg_params = 0;
+        coop_cap_force(COOP_CAP_NOBODY); /* its init's cap calls (the Toad's bit at a return) are its owner's */
         g_players[pm->slot] = (daPly_c *)dActor_c::spawn(PROFILE_PLAYER, ((u32)pm->slot << 6) | ((u32)(pm->sch & 3) << 3) | real, other, &ang, -1, -1);
+        coop_cap_force(0);
         g_carried_yoshi_egg_params = keep;
     }
 #if COOP_PERF
@@ -78,13 +96,17 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
             c->m_eating_player == 0) {
             u8 slot = g_active_player_slot;
             g_active_player_slot = c->m_player_no;
+            coop_cap_force(c);
             c->change_state(*(daPly_c::MachineState *)st);
+            coop_cap_force(0);
             g_active_player_slot = slot;
         } else if (c != 0 && st != 0 && (u32)c->m_state != st) {
             /* in Bowser's intro talk (coop_talk.cpp) */
             u8 slot = g_active_player_slot;
             g_active_player_slot = c->m_player_no;
+            coop_cap_force(c);
             coop_talk_meet(c, st);
+            coop_cap_force(0);
             g_active_player_slot = slot;
         }
 #if COOP_DEBUG
@@ -163,8 +185,11 @@ extern "C" u16 g_next_scene_id;
 extern "C" u8 g_scene_alive;
 static void coop_cap_enemy_hook(void);
 extern "C" void coop_save_frame(void); /* coop_save.cpp: the backup writer */
+extern "C" void coop_lobby_drop_old(void); /* coop_anim.cpp: the lobby's files */
 extern "C" void coop_sync_pre_scene(void) {
     coop_save_frame(); /* (its hooks before coop_prof's) */
+    if (g_scene_alive == 0)
+        coop_lobby_drop_old(); /* (the old scene gone: the lobby's files with it) */
     MI_CpuClear8(s_kill_a, sizeof(s_kill_a)); /* (the scene's actors go) */
     if (coop_is_active())
         coop_cap_enemy_hook(); /* (before the stage's enemies are made) */
@@ -216,6 +241,44 @@ static u8 s_star_ret_e;
 #define s_star_puppet COOP_HOT.starPup /* unique_id of that star, held up here as a picture (coop_star_puppet) */
 static u8 s_star_puppet_k, s_star_puppet_on;
 static u16 s_star_puppet_t;
+/* A star taken over there while its "a star appears" (or flies to its
+   marker) camera runs here (daStar_c::step_camera_cutscene: the camera held
+   for the script, on the star) dies before its sequence ends: the camera
+   stayed held there, looking at the star's spot, until the player left the
+   level (issue #44). Its end, as STAR_CAM_SEQ_RESTORE then _END do: the view
+   from before the sequence back (once the sequence has saved it), the hold
+   off a frame later (coop_sync_step, the next frame's start: let go the
+   same frame, the camera drifted back to its player from the star's spot). */
+#include "game/camera/camera.h"
+extern dCamera_c *g_camera;
+#define COOP_STAR_CAM_FLY_START 0
+#define COOP_STAR_CAM_APPEAR_START 0x64
+#define COOP_STAR_CAM_END 0x1f5
+#define COOP_STAR_CAM_NONE 0xffff
+static u8 s_star_cam_release; /* the hold to let go at the star's next update */
+static void coop_star_camera_end(daStar_c *s) {
+    u16 q = s->m_cam_seq;
+    if (q == COOP_STAR_CAM_NONE)
+        return;
+    s->m_cam_seq = COOP_STAR_CAM_NONE;
+    if (q == COOP_STAR_CAM_FLY_START || q == COOP_STAR_CAM_APPEAR_START || g_camera == 0)
+        return; /* not started: nothing held yet */
+    coop_log(310, s_sync.F, s->mStarID, q);
+    if (q < COOP_STAR_CAM_END) {
+        g_camera->set_look_at(s->m_cam_look_at);
+        g_camera->set_pos(s->m_cam_pos);
+        s_star_cam_release = 1;
+        return;
+    }
+    g_camera->m_flags &= ~CAMERA_FLAG_SCRIPT_HOLD;
+}
+static void coop_star_camera_release(void) {
+    if (s_star_cam_release == 0)
+        return;
+    s_star_cam_release = 0;
+    if (g_camera != 0)
+        g_camera->m_flags &= ~CAMERA_FLAG_SCRIPT_HOLD;
+}
 static int coop_star_other(daStar_c *s) {
     daPly_c *me = g_players[0];
     u8 k;
@@ -240,6 +303,7 @@ static int coop_star_other(daStar_c *s) {
         g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
         Event::clear_bit(30);
         Event::clear_bit(EVENT_COLLECTING_STAR);
+        coop_star_camera_end(s);
     }
     coop_log(51, s_sync.F, s->mStarID, k);
     return 1;
@@ -258,14 +322,74 @@ void coop_star_exit_level(void) {
     }
     exit_level();
 }
+/* Issue #39. A star that leaves us in the level (talk kind 1: Bowser's
+   courses, PLAYER_NOCTRL_STAR_STAY): its dance's camera script runs on the
+   collector's console only (dCamera_c::start_dance_cutscene: the local
+   player), and CutsceneScript::run freezes that console's world with it
+   (ACTOR_UPDATE_MASK_KUPPA_SCRIPT). The other consoles go on, a star switch's
+   clock with them: the switch, its star and the rest of the level part ways.
+   Under a session the dance keeps its camera but not the freeze, as on the
+   other consoles (each frame's start, before the stage runs). */
+static void coop_star_dance_free(s32 F) {
+    daPly_c *me = g_players[0];
+    if (g_running_kuppa_script == 0 || (g_next_actor_update_mask & ACTOR_UPDATE_MASK_KUPPA_SCRIPT) == 0 || me == 0 ||
+        (u32)me->m_state != (u32)&st_no_control || me->m_no_ctrl_kind != PLAYER_NOCTRL_STAR_STAY)
+        return;
+    g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_KUPPA_SCRIPT;
+    g_actor_update_mask &= ~ACTOR_UPDATE_MASK_KUPPA_SCRIPT;
+    coop_log(296, F, 0, 0);
+}
+/* A star switch whose star is gone (taken: daObjSwitch_c::behavior sets
+   its target to 0, then runs no state again) keeps drawing its height from
+   m_timer over 3 frames (scale_over_time, no clamp) with the clock where it
+   stopped: hundreds of frames on a console that ran on, a pillar to the sky
+   (issue #39, #42); a switch still ticking then keeps the music ducked.
+   Retail never sees it (the star's console leaves, or its world froze for
+   the dance). Here it rests as a switch at rest: up (clock 3), idle, the
+   music back up; the same on every console once its star is gone there. */
+#include "game/actors/object/star_switch.h"
+#include "audio/sound_player.h"
+static void coop_star_switch_pre(dActor_c *a) {
+    daObjSwitch_c *w = (daObjSwitch_c *)a;
+    if (w->m_target_actor_id != 0)
+        return;
+    if (w->m_timer != 3 || w->m_state != 0) {
+        coop_log(297, s_sync.F, w->m_state, w->m_timer);
+        w->m_timer = 3;
+        w->m_state = 0; /* SWITCH_STATE_IDLE */
+        if (w->m_music_volume != SOUND_VOLUME_MAX) {
+            w->m_music_volume = SOUND_VOLUME_MAX;
+            w->m_music_fade_done = 0;
+        }
+    }
+    if (w->m_music_fade_done == 0)
+        w->m_music_fade_done = (u8)Audio::change_music_volume(SOUND_VOLUME_MAX, 0x64cc); /* (its restore, OBJ_SWITCH_MUSIC_RESTORE_RATE) */
+}
+/* The other player's star that leaves us in the level (talk kind 1, and
+   the stars given with a save prompt): once its message is over it waits
+   in STATE_SAVE_MESSAGE for an answer, a "Saving" box and the star count,
+   all its collector's console's own boxes: here nothing comes, the star
+   never went (with its event bit 30 kept: no other star could be taken
+   here) and the switch it came from still pointed at it. Here it ends at
+   once, without the boxes (its SAVE_STEP_FINISH); its console saves and
+   shows its count as retail does. */
+static void coop_star_save_other(daStar_c *s) {
+    if (s->m_state != daStar_c::STATE_SAVE_MESSAGE || !coop_other_slot(s->m_player) || s->m_talk_step == 6)
+        return;
+    coop_log(298, s_sync.F, s->mStarID, s->m_talk_step);
+    s->m_talk_step = 6; /* SAVE_STEP_FINISH */
+}
 /* daPly_c's death states call kill_player / hit_death_plane, which take this
    console out of the level whoever is dying. The other player's death in a
    session is its owner's: its console restarts and the session ends, and
-   its copy here waits for that. */
+   its copy here waits for that. Once the session stopped in the level
+   (practice alone, a lost link) its copy stays until the next level: its
+   death is still not ours (a life lost, the level left). */
 extern "C" void kill_player(void);
 void hit_death_plane(int arg);
+extern "C" u8 g_coop_stopped; /* (title.inc) */
 static int coop_other_dying(void) {
-    return coop_native_running() && coop_other_slot(s_sync_current);
+    return (coop_native_running() || g_coop_stopped) && coop_other_slot(s_sync_current);
 }
 void coop_kill_player(void) {
     if (coop_other_dying()) {

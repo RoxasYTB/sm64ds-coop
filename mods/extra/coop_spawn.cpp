@@ -15,11 +15,19 @@
 #include "game/actors/object/jet_stream.h"
 #include "game/actors/object/manta_ray.h"
 #include "game/actor/profile_ids.h"
+#include "game/actors/item/cap.h"
 extern "C" int g_actor_rng, s_player_rng, g_minigame_rng;
 extern "C" u32 OS_GetInitArenaLo(int id);
 
 /* Actors each console has its own way (its camera, the HUD's meter and
    map): out of the spawned part. */
+/* the cap in the castle Toad's hand (cap.cpp TYPE_DORMANT, toad.cpp's
+   KINOPIO_CAP_TYPE_DORMANT): the Toad's drawing puts it there, a Toad out of
+   a console's view leaves it where it was made */
+#define COOP_CAP_IN_TOAD_HAND 13
+static int coop_spawn_in_toad_hand(dActor_c *a) {
+    return a->actor_id_value == PROFILE_OBJ_MARIO_CAP && ((daObjMarioCap_c *)a)->m_type == COOP_CAP_IN_TOAD_HAND;
+}
 static int coop_spawn_own_view(u32 id) {
     /* (school fish 0x158 too: no collision, nothing reads them; they follow
        the nearest player as each console has it, their draws their own: coop_sync_cull) */
@@ -85,7 +93,7 @@ extern "C" u32 coop_spawn_hash(void) {
                has it (a copy, corrected late): there, not where (L20 4P) */
             s += pv = 9u * COOP_HASH_GOLDEN;
             key = 0x8000 | a->actor_id_value;
-        } else if (!coop_spawn_own_view(a->actor_id_value)) {
+        } else if (!coop_spawn_own_view(a->actor_id_value) && !coop_spawn_in_toad_hand(a)) {
             s += pv = coop_spawn_pos_v(a);
             key = 0x8000 | a->actor_id_value;
         }
@@ -172,7 +180,7 @@ static void coop_spawn_dump(s32 F) {
             nl++;
             coop_log(142, a->m_death_table_id * 1000 + a->actor_id_value % 1000, coop_spawn_fold_16(coop_spawn_pos_v(a)),
                      coop_spawn_state_16(a, lo, hi, heapLo));
-        } else if (!coop_spawn_own_view(a->actor_id_value)) {
+        } else if (!coop_spawn_own_view(a->actor_id_value) && !coop_spawn_in_toad_hand(a)) {
             if (ns >= 64) {
                 cut |= 2;
                 continue;
@@ -477,6 +485,15 @@ static u16 s_spawn_lost; /* coins past COOP_SP_N (purged, not spawned again) */
 static int coop_spawn_free(const dActor_c *a) { /* a spawned actor nothing holds */
     return a->m_death_table_id < 0 && !a->should_be_killed && a->m_eating_player == 0 && !(a->m_flags & (ACTOR_FLAG_IN_MOUTH | MFLAG_YOSHI_MOUTH_B));
 }
+/* (issue #41) a character's cap resting where a level's respawning one was:
+   a taken one (cap.cpp taken) makes it again at its home, a spawned actor.
+   The level's first one is dead by then, and the transfer kills it on the
+   newcomer too: the cap was only on the consoles that saw it taken. */
+#define COOP_SP_CAP_RESPAWNING 4 /* (cap.h TYPE_RESPAWNING) */
+static int coop_spawn_cap(const dActor_c *a) {
+    return a->actor_id_value == PROFILE_OBJ_MARIO_CAP && coop_spawn_free(a) &&
+           ((const daObjMarioCap_c *)a)->m_type == COOP_SP_CAP_RESPAWNING && ((const daObjMarioCap_c *)a)->m_taken == 0;
+}
 /* a dropped coin (an enemy's, a block's, spawn_coins'): not one paid to a
    player (it follows it), not a level one waiting for its switch */
 static int coop_spawn_coin(dActor_c *a) {
@@ -606,7 +623,7 @@ static void coop_spawn_snap(void) {
             q->trig = f->m_trigger_dist;
             continue;
         }
-        if (!coop_spawn_coin(a))
+        if (!coop_spawn_coin(a) && !coop_spawn_cap(a))
             continue;
         if (s_spawn_n >= COOP_SP_N) {
             s_spawn_lost++;
@@ -616,8 +633,8 @@ static void coop_spawn_snap(void) {
         r->aid = a->actor_id_value;
         r->param = (u16)a->create_param;
         r->area = a->m_area_id;
-        r->beh = (u8)c->m_behavior_type;
-        r->timer = c->m_disappear_timer;
+        r->beh = a->actor_id_value == PROFILE_OBJ_MARIO_CAP ? 0 : (u8)c->m_behavior_type;
+        r->timer = a->actor_id_value == PROFILE_OBJ_MARIO_CAP ? 0 : c->m_disappear_timer;
         r->ry = a->m_prev_angle.y;
         r->x = a->m_pos.x;
         r->y = a->m_pos.y;
@@ -836,6 +853,9 @@ static void coop_spawn_purge(int *nc, int *nb) {
         } else if (coop_spawn_coin(a)) {
             a->mark_for_destruction();
             ++*nc;
+        } else if (coop_spawn_cap(a)) { /* a respawned cap: the first one's made again below */
+            a->mark_for_destruction();
+            *nb += 10000;
         } else if (a->actor_id_value == PROFILE_FISH) { /* FISH */
             daFish_c *f = (daFish_c *)a;
             if (f->m_is_spawner != 0) {
@@ -1041,8 +1061,8 @@ static int coop_spawn_make(const u8 *d) {
     dActor_c *a;
     daCoin_c *c;
     u16 aid = (u16)(d[0] | d[1] << 8);
-    if (aid != PROFILE_COIN && aid != PROFILE_BLUE_COIN)
-        return 0; /* (only coins come this way) */
+    if (aid != PROFILE_COIN && aid != PROFILE_BLUE_COIN && aid != PROFILE_OBJ_MARIO_CAP)
+        return 0; /* (only coins and respawned caps come this way) */
     pos.x = (s32)coop_spawn_get_32(d + 10);
     pos.y = (s32)coop_spawn_get_32(d + 14);
     pos.z = (s32)coop_spawn_get_32(d + 18);
@@ -1051,6 +1071,8 @@ static int coop_spawn_make(const u8 *d) {
     a = dActor_c::spawn(aid, (u32)(d[2] | d[3] << 8), pos, &rot, (s8)d[4], -1);
     if (a == 0)
         return 0;
+    if (aid == PROFILE_OBJ_MARIO_CAP)
+        return 1; /* (a cap: as cap.cpp taken makes it again) */
     c = (daCoin_c *)a;
     a->m_prev_angle.y = rot.y;
     c->m_disappear_timer = (u16)(d[6] | d[7] << 8);

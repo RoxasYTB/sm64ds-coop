@@ -20,7 +20,14 @@ static void coop_transfer_generate(void) {
         if (s_transfer.role == 1) {
             if (!s_transfer.inDone)
                 return; /* the fingerprints first: the numbers to send are known then */
-            if (c == s_transfer.nChg && !s_transfer.spOut && !s_transfer_late_done &&
+            if (!s_race.out) { /* the race timer's section first (race_timer.inc): applied on both at once, the same way */
+                len = coop_race_fill(COOP_WX_CH(r));
+                s_race.out = 1;
+                coop_copy(COOP_WX_CH(r), COOP_WX_RW(r), (u32)len);
+                s_transfer_m->rawl[r] = (u16)len;
+                s_transfer.cut[r] = 0;
+                end = c;
+            } else if (c == s_transfer.nChg && !s_transfer.spOut && !s_transfer_late_done &&
                 (len = coop_transfer_fill_late(COOP_WX_CH(r), COOP_WX_RW(r), &s_transfer_m->rawl[r], &s_transfer.cut[r])) > 0) {
                 end = c; /* (the late rocks: coop_transfer_fill_late) */
             } else if (c == s_transfer.nChg && s_transfer.spOut && !coop_spawn_left()) { /* the queue and the section are out: the end */

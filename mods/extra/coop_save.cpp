@@ -214,6 +214,24 @@ static void coop_save_flush(int why) {
     OS_RestoreInterrupts(m);
 }
 
+/* A guest's own lost caps (file_flags 24..29: cap_loss.inc). Its file stays
+   its own on its cart, the lent one (the host's) is never written: its own
+   file and slot are kept when it takes the host's (coop_guest_file), the lent
+   one gets its own bits, and a save the guest would make (refused above)
+   writes its own file again with the bits it has now, when they changed and
+   the file is a real one (FILE_FLAG_SAVED: an empty slot stays empty). Log
+   294 slot, the bits before, after. */
+#define COOP_SV_CAP_BITS 0x3f000000u /* each character's lost cap (24..26) and Toad's (27..29) */
+static SaveFileData s_own_file;
+static u8 s_own_slot, s_own_ok;
+static void coop_save_own_caps(void) {
+    u32 b = g_save_block.file.file_flags & COOP_SV_CAP_BITS;
+    if (!s_own_ok || (s_own_file.file_flags & COOP_SV_CAP_BITS) == b)
+        return;
+    coop_log(294, s_own_slot, (int)((s_own_file.file_flags & COOP_SV_CAP_BITS) >> 24), (int)(b >> 24));
+    s_own_file.file_flags = (s_own_file.file_flags & ~COOP_SV_CAP_BITS) | b;
+    SaveImage::save_file(s_own_slot, &s_own_file);
+}
 typedef int (*CoopSaveFn)(char *, u32, u32);
 extern "C" int coop_save_write(char *data, u32 size, u32 file) {
     u8 *p;
@@ -226,6 +244,7 @@ extern "C" int coop_save_write(char *data, u32 size, u32 file) {
         if (g_mb_segment_buffer != 0) /* the host saves its file instead (coop_save_sync there) */
             ((CoopRuntime *)g_mb_segment_buffer)->localState.ptPad++;
         coop_log(258, (int)file, g_save_block.active_file, s_lent_n);
+        coop_save_own_caps();
         return 0;
     }
     if (!s_on || link_get_mode() == 2 || file > 3 || size + 10 > coop_save_cap(file) ||
@@ -420,8 +439,14 @@ extern "C" void coop_guest_file(CoopRuntime *rt) {
     const u8 *sf = rt->savedFile;
     int how = 0, i, n = 0;
     u8 mode = g_save_block.file.controller_mode;
+    u32 own = g_save_block.file.file_flags & COOP_SV_CAP_BITS; /* (ours, or the lent one's: ours already) */
     MI_CpuCopy8(&g_save_block.file, rt->savedFile, sizeof(g_save_block.file));
     rt->savedActive = g_save_block.active_file;
+    if (!rt->isHost && !s_lent) { /* our own file and slot (coop_save_own_caps) */
+        MI_CpuCopy8(&g_save_block.file, &s_own_file, sizeof(s_own_file));
+        s_own_slot = g_save_block.active_file;
+        s_own_ok = s_own_slot < 3 && (s_own_file.file_flags & FILE_FLAG_SAVED) != 0;
+    }
     if (!rt->isHost) {
         if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE)) { /* the host's file and slot */
             MI_CpuCopy8(&rt->peers[0].fx, rt->savedFile, sizeof(g_save_block.file));
@@ -446,6 +471,10 @@ extern "C" void coop_guest_file(CoopRuntime *rt) {
             MI_CpuCopy8(blank, rt->savedFile, sizeof(SaveFileData));
             coop_log(272, s_host_half_wait, (int)(has & COOP_LOG_LOW12), (int)(has >> 12));
         }
+    }
+    if (!rt->isHost) { /* our own lost caps in the lent file (file_flags' high byte, rt->savedFile not aligned) */
+        u8 *hi = rt->savedFile + 7;
+        *hi = (u8)((*hi & ~(COOP_SV_CAP_BITS >> 24)) | (own >> 24));
     }
     for (i = 0; i < 30; i++) {
         u32 b = sf[20 + i];

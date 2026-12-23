@@ -184,9 +184,19 @@ Release
 - [ok] Patch : xdelta3 -e -9 -S none (Rom Patcher JS), réappliqué sur la ROM EU : SHA-1 6d3a5c31e67ba5aa983cc6532d99799e1fa4907a
 - [non fait] Rien de 1.3.6 vérifié sur vraie DS ni sur nds-bootstrap réel (#32, #20 : loader simulé au lab)
 
+## Release 1.3.7 : liste de contrôle
+- [ok] Chaque correctif rejoué au lab sur le cas de son issue, 2J et 4J : casquette perdue (Klepto, Ukiki, le vent, le Toad, la sauvegarde d'un invité, le salon), #41, #39/#42, #44, #40, #28, #43, les vies après « continuer seul » (un invité part, ou les trois à 4)
+- [ok] Build debug final (d137f, cf8c9969) : sweeps 2J et 4J niveaux 1-40 et wsweep L7 : 30 i/s ; mêmes cas connus que la base : L28 « wait » à 4, L7 #0 DIV 2 (même signature sur la base, sw28/base)
+- [ok] 4J en français (d137f) : 1-27 et 29-40 OK ; L28 (Course Arc-en-ciel) « wait » ou, 2 fois sur 4, plus de mémoire (log 191 : 8604 octets, tas racine à 32 octets libres). Build lean137 (COOP_DEBUG 1, COOP_LOG 0, COOP_STATS 0 : SDK_MAIN_ARENA_LO 0x021880A0, la release 0x021873C0, la debug 0x0218E040) : L28 OK 4 fois sur 4, session formée, 30 i/s
+- [ok] Build release en français (LAB_LANG=2, r137f, SHA-1 da0c1760) : 2J et 4J s'apparient, jouent au jardin (bot du lab), mêmes positions sur chaque console. Trouvé avant : écran blanc après YOU ARE en français (log 191, 257 Ko d'un bloc pour le menu principal, les fichiers du salon encore là), corrigé en 90073ab
+- [ok] Une v1.3.6 (release) qui rejoint une v1.3.7 : VERSION MISMATCH (LAB_ROM2)
+- [ok] Patch : xdelta3 -e -9 -S none, réappliqué sur la ROM EU : SHA-1 da0c17605c12db41957b2a8fd45ae1d208244f49
+- [connu, 1.3.8] Après « Practice alone » au salon ou « continuer seul » : un invité qui fait JOIN reste sur LOADING GAME DATA (la radio de l'hôte est coupée)
+- [non fait] Rien de 1.3.7 vérifié sur vraie DS
+
 ## Release
 - Builder avec `#define COOP_LOG 0` (include/coop.h).
-- Passer `COOP_PROTO` (include/coop.h) au numéro de la version (0x0136 pour la 1.3.6) : c'est la version affichée sur l'écran de plantage, celle de son code (tools/crash_decode.py) et de la table des noms, et le GGID (pas d'appariement entre versions).
+- Passer `COOP_PROTO` (include/coop.h) au numéro de la version (0x0137 pour la 1.3.7) : c'est la version affichée sur l'écran de plantage, celle de son code (tools/crash_decode.py) et de la table des noms, et le GGID (pas d'appariement entre versions).
 - Patch : `xdelta3 -e -9 -S none -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
 - Les deux consoles doivent avoir exactement la même version (le paquet et le blob ont changé de format ; 1.1 : GGID `0x64C2`, ne s'appaire pas avec la 1.0).
 - Distribuer un patch (xdelta / BPS) à appliquer sur sa propre ROM, pas la ROM.

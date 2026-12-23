@@ -12,6 +12,8 @@
    Yoshi head (rows 11..20, columns 11..19) in this player's VS row; a real
    Mario, Luigi or Wario gets the star select's big head over it instead
    (d_2d_player_select_*_8bit, the dScStarSel_c face); a real Yoshi keeps it.
+   A capless player keeps that face too, as the star select shows it alone
+   (the game has none without its cap); its figure above is capless.
    Top: the local figure raises its hand under the arrow (play_select_anim) once
    the step is up. coop_lobby_link's START block then sets link mode 1, so
    coop_intro_link leaves for the adventure after its 60 frames. */
@@ -75,6 +77,7 @@ static int coop_intro_gc_1(void *self) {
     return 1;
 }
 static void coop_entry_voice(dScEntry_c *s); /* (the end of this file) */
+extern "C" void coop_lobby_cap_out(void);
 /* coop_tick_body, every frame (the link step, after the frame's vblank). */
 #include "nitro/gx/gx_vram_load.h"
 /* The star select's face (dScStarSel_c, scene 4): init_resources puts
@@ -107,6 +110,7 @@ extern "C" void coop_entry_frame(void) {
     dScEntry_c *s = coop_entry_scene();
     fBase_c *sc = g_current_scene;
     int c, i, k;
+    coop_lobby_cap_out(); /* (our lost caps in our lobby state, for the figures: coop_four.cpp) */
     coop_star_sel_face();
     coop_entry_voice(s);
     if (s != 0 || sc == 0 || sc->actor_id_value != 6) /* (not on a dying ENTRY scene) */

@@ -419,12 +419,15 @@ static void coop_error_ver(char *d, u16 v) {
 
 /* the screen, for good: the title, up to COOP_ER_LINES_MAX lines under it;
    on the bottom screen the same, or (sub) a text map in the debug font */
+extern "C" u8 g_coop_error_up;
+u8 g_coop_error_up; /* (coop_stop_x: the HUD's files not loaded again) */
 extern "C" void coop_error_show(const char *title, const char *const *lines, int nl, const u16 *sub) {
     OSIntrMode ie;
     int n;
     CoopErCallback cb; /* (on the stack, which this never leaves: the mods have no static constructors, a static one keeps a null vtable) */
     watchdog_suspend(&g_watchdog); /* (first: the font loads below take longer than its alarm) */
     coop_log(282, 0, 0, 0);
+    g_coop_error_up = 1;
     coop_stop_x();
     if (g_sound_initialized)
         Audio::stop_loaded_music_layer1(4);

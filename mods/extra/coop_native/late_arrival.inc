@@ -635,6 +635,9 @@ static dActor_c *s_transfer_late_a; /* the late rock being packed (coop_transfer
 static u32 s_transfer_late_u, s_transfer_late_last; /* its unique_id; the last one packed */
 static s16 s_transfer_late_b;            /* its next block (-1: its make) */
 static u8 s_transfer_late_done;
+static void coop_race_out_clear(void); /* (race_timer.inc) */
+static int coop_race_take(const u8 *d, int len);
+#define COOP_RACE_ID -3 /* the transfer stream's race timer section (race_timer.inc) */
 static void coop_transfer_reset(void) {
     s_sync_merge_all = 1;
     coop_transfer_free();
@@ -643,6 +646,7 @@ static void coop_transfer_reset(void) {
     s_transfer_late_a = 0;
     s_transfer_late_last = 0;
     s_transfer_late_done = 0;
+    coop_race_out_clear();
     s_transfer.on = 1;
     s_transfer.age = s_level_age;
     s_transfer.sentAt[0] = 65535;
@@ -1470,6 +1474,14 @@ static void coop_transfer_take_data(const u8 *d, int len) {
         u16 mask;
         u32 vals[16];
         int rl, bl = 0, t = 0;
+        if (id == COOP_RACE_ID) { /* the race timer's section (race_timer.inc), the stream's first */
+            rl = coop_race_take(d, len);
+            if (rl < 0)
+                break;
+            d += rl;
+            len -= rl;
+            continue;
+        }
         if (id == -2) { /* the spawned actors' section (coop_spawn.cpp), after every block */
 #if COOP_PERF
             u32 pk0 = OS_GetTickLo();

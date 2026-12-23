@@ -570,8 +570,11 @@ extern "C" void coop_anim_tick(void) {
 #endif
 }
 
-/* The lobby figures' 13 files (M/L/W body, head, waits, Luigi's head BTP,
-   wbt_context.cpp coop_lobby_mario) and their table: on the root heap, they
+#include "game/scene/versus_entry_object.h"
+#define COOP_LOBBY_FILES 16 /* (coop_lobby_file) */
+extern void *g_mb_segment_buffer;
+/* The lobby figures' 16 files (M/L/W body, heads, waits, Luigi's head BTP,
+   coop_lobby_mario_x below) and their table: on the root heap, they
    outlived the lobby (80 KB in every level). Released once the ENTRY scene
    is gone, so nothing draws them any more. */
 extern "C" void coop_lobby_drop(void) {
@@ -583,8 +586,119 @@ extern "C" void coop_lobby_drop(void) {
     if (l == 0)
         return;
     m = (SharedFileRef *)l->fp;
-    for (i = 0; i < 13; i++)
+    for (i = 0; i < COOP_LOBBY_FILES; i++)
         if (m[i].file_ptr != 0)
             m[i].release();
     ::operator delete[](l);
+}
+/* A scene about to be created, the old one gone (coop_sync_pre_scene,
+   g_scene_alive 0: dScene_c::after_cleanup_resources): the
+   lobby's files go now, before the next scene's init. Its first frame was
+   too late: the main menu after "YOU ARE" takes 257 KB in one block at its
+   init, which the French game's heap no longer had with them (a white
+   screen, log 191). */
+extern "C" void coop_lobby_drop_old(void) {
+    if (g_mb_segment_buffer != 0 && coop_get_sync()->lobby != 0) {
+        coop_lobby_drop();
+        coop_log(196, (int)Memory::root_heap_ptr->v_max_allocatable_size(), 0, 0);
+    }
+}
+
+/* The co-op lobby (scene ENTRY, 6) shows each player as the character saved
+   in the host's file (arc0 body + head, and the unused per-character lobby
+   waits) in place of the lobby's Yoshi, from coop_tick, every lobby frame.
+   A player whose own file lost that character's cap (coop_lobby_cap) gets
+   its capless head (the one daPly_c draws then: no texture sequence, Luigi's
+   BTP is the cap head's). Files: per character M, L, W: body, head, wait,
+   wait_end; Luigi's head BTP; M, L, W's capless heads. (code, not a table: a
+   mod's .rodata does not survive the link) */
+static u16 coop_lobby_file(u32 i) {
+    switch (i) {
+    case 0: return 0x8083; case 1: return 0x8081; case 2: return 1283; case 3: return 1284;
+    case 4: return 0x8080; case 5: return 0x807e; case 6: return 1260; case 7: return 1261;
+    case 8: return 0x80ba; case 9: return 0x80b8; case 10: return 1363; case 11: return 1364;
+    case 13: return 0x8082; case 14: return 0x807f; case 15: return 0x80b9; /* (player_states.cpp *_HEAD_NOCAP_BMD) */
+    default: return 32805; /* L_tx_headtrans.btp: Luigi's head shows its frame 0 */
+    }
+}
+extern "C" int coop_lobby_char(int slot);
+extern "C" int coop_lobby_cap(int slot, int c); /* coop_four.cpp: 1 capless, 0 not, -1 not known yet */
+extern "C" void coop_lobby_mario_x(void) {
+    SharedFileRef *m;
+    CoopSync *sy;
+    CoopLobby *l;
+    u8 *sc = (u8 *)g_current_scene;
+    dEntObj_c *e;
+    VsEntryPlayer *f;
+    BMDFile *head;
+    u32 i, k;
+    int p, c, nc;
+    if (sc == 0 || *(u16 *)(sc + 12) != 6 || (e = *(dEntObj_c **)(sc + 80)) == 0) {
+        if (g_mb_segment_buffer != 0)
+            coop_lobby_drop(); /* its files (80 KB on the root heap) go */
+        return;
+    }
+    if (g_mb_segment_buffer == 0)
+        return;
+    sy = coop_get_sync();
+    if (sy->lobby == 0) {
+        l = (CoopLobby *)::operator new[](sizeof(CoopLobby));
+        if (l == 0)
+            return;
+        for (i = 0; i < sizeof(CoopLobby) / 4; i++)
+            ((u32 *)l)[i] = 0;
+        l->btp[0] = 65535; /* the empty eye sequence: any frame the counter reaches */
+        sy->lobby = l;
+        m = (SharedFileRef *)l->fp;
+        for (i = 0; i < COOP_LOBBY_FILES; i++) {
+            m[i].init_handle(coop_lobby_file(i));
+            if (i == 12)
+                dExtAnmTexPat_c::load_file(m[i]);
+            else if (i < 12 && (i & 3) >= 2)
+                dExtFrameCtrl_c::load_file(m[i]);
+            else
+                dExtSimpleModel_c::load_file(m[i]);
+        }
+        for (i = 0; i < COOP_LOBBY_FILES; i++)
+            if (m[i].file_ptr == 0) {
+                l->done[0] = l->done[1] = l->done[2] = l->done[3] = 1; /* (missing: the Yoshis stay) */
+                return;
+            }
+        dExtAnmTexPat_c::prepare(*(BMDFile *)m[5].file_ptr, *(BTPFile *)m[12].file_ptr);
+        for (i = 0; i < COOP_LOBBY_FILES; i++)
+            if (i != 12)
+                l->nmat[i] = ((BMDFile *)m[i].file_ptr)->num_materials;
+    }
+    l = sy->lobby;
+    m = (SharedFileRef *)l->fp;
+    for (p = 0; p < 4; p++) {
+        f = &e->m_players[p];
+        if (l->done[p] || f->m_model.data.model_file == 0 || f->m_animation.data.model_file == 0)
+            continue;
+        c = coop_lobby_char(p);
+        if (c < 0)
+            continue; /* not known yet */
+        nc = c == 3 ? 0 : coop_lobby_cap(p, c);
+        if (nc < 0)
+            continue; /* its cap not known yet */
+        l->done[p] = 1;
+        if (c == 3)
+            continue; /* Yoshi: the lobby's own */
+        k = (u32)c * 4;
+        i = nc ? 13 + (u32)c : k + 1; /* the head */
+        head = (BMDFile *)m[i].file_ptr;
+        ((BMDFile *)m[k].file_ptr)->num_materials = (u16)l->nmat[k]; /* real counts while */
+        head->num_materials = (u16)l->nmat[i]; /* set_file builds */
+        f->m_animation.set_file(head, 1, 1); /* the head, where the Yoshi's was */
+        if (c == 1 && !nc)
+            f->m_texture_sequence.set_file(*(BTPFile *)m[12].file_ptr, 0, 0, 0); /* Luigi: held on frame 0 */
+        else {
+            f->m_texture_sequence.file = (BTPFile *)l->btp; /* no Yoshi eyes */
+            f->m_texture_sequence.curr_frame = 0;
+        }
+        f->m_model.set_file((BMDFile *)m[k].file_ptr, 1, 1);
+        f->m_model.set_anim(*(BCAFile *)m[k + 2].file_ptr, 0, 0, 4096, 0);
+        f->m_model.data.model_file->num_materials = 0; /* the lobby paints its Yoshi colour into */
+        f->m_animation.data.model_file->num_materials = 0; /* every material it counts: none */
+    }
 }

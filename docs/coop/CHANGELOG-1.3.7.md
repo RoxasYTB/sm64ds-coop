@@ -51,3 +51,18 @@ In 4 players: [mirror-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/rele
 - Minimap icons and a lost cap: when one player had lost their cap, the
   other players' minimap heads showed without a cap too, even though
   they had theirs. Each head now shows its own player's cap.
+
+- Star switches ([#39](https://github.com/RoxasYTB/sm64ds-coop/issues/39), [#42](https://github.com/RoxasYTB/sm64ds-coop/issues/42)):
+  when one player pressed a star switch and the other took its star,
+  mostly in Bowser's courses, the switch could grow into a giant brown
+  pillar, and the star stayed on the other console where nobody could take
+  it (nor any other star). The two games then went on differently. Now the
+  star is gone for everyone, the switch goes back to normal, and the game
+  no longer freezes for only one player during the star dance. The player
+  who took the star still gets the save prompt.
+
+  ![v1.3.6: a giant pillar on one console, the star still there on the other](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-1-bug-v1.3.6.png)
+
+  ![Fixed: the switch is back to normal and the star is gone on both consoles](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-2-fixed-unstable.png)
+
+  In 4 players: [sw39-3-fixed-4p.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/sw39-3-fixed-4p.png).

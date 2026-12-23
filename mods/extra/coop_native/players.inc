@@ -280,6 +280,63 @@ void coop_star_exit_level(void) {
     }
     exit_level();
 }
+/* Issue #39. A star that leaves us in the level (talk kind 1: Bowser's
+   courses, PLAYER_NOCTRL_STAR_STAY): its dance's camera script runs on the
+   collector's console only (dCamera_c::start_dance_cutscene: the local
+   player), and CutsceneScript::run freezes that console's world with it
+   (ACTOR_UPDATE_MASK_KUPPA_SCRIPT). The other consoles go on, a star switch's
+   clock with them: the switch, its star and the rest of the level part ways.
+   Under a session the dance keeps its camera but not the freeze, as on the
+   other consoles (each frame's start, before the stage runs). */
+static void coop_star_dance_free(s32 F) {
+    daPly_c *me = g_players[0];
+    if (g_running_kuppa_script == 0 || (g_next_actor_update_mask & ACTOR_UPDATE_MASK_KUPPA_SCRIPT) == 0 || me == 0 ||
+        (u32)me->m_state != (u32)&st_no_control || me->m_no_ctrl_kind != PLAYER_NOCTRL_STAR_STAY)
+        return;
+    g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_KUPPA_SCRIPT;
+    g_actor_update_mask &= ~ACTOR_UPDATE_MASK_KUPPA_SCRIPT;
+    coop_log(296, F, 0, 0);
+}
+/* A star switch whose star is gone (taken: daObjSwitch_c::behavior sets
+   its target to 0, then runs no state again) keeps drawing its height from
+   m_timer over 3 frames (scale_over_time, no clamp) with the clock where it
+   stopped: hundreds of frames on a console that ran on, a pillar to the sky
+   (issue #39, #42); a switch still ticking then keeps the music ducked.
+   Retail never sees it (the star's console leaves, or its world froze for
+   the dance). Here it rests as a switch at rest: up (clock 3), idle, the
+   music back up; the same on every console once its star is gone there. */
+#include "game/actors/object/star_switch.h"
+#include "audio/sound_player.h"
+static void coop_star_switch_pre(dActor_c *a) {
+    daObjSwitch_c *w = (daObjSwitch_c *)a;
+    if (w->m_target_actor_id != 0)
+        return;
+    if (w->m_timer != 3 || w->m_state != 0) {
+        coop_log(297, s_sync.F, w->m_state, w->m_timer);
+        w->m_timer = 3;
+        w->m_state = 0; /* SWITCH_STATE_IDLE */
+        if (w->m_music_volume != SOUND_VOLUME_MAX) {
+            w->m_music_volume = SOUND_VOLUME_MAX;
+            w->m_music_fade_done = 0;
+        }
+    }
+    if (w->m_music_fade_done == 0)
+        w->m_music_fade_done = (u8)Audio::change_music_volume(SOUND_VOLUME_MAX, 0x64cc); /* (its restore, OBJ_SWITCH_MUSIC_RESTORE_RATE) */
+}
+/* The other player's star that leaves us in the level (talk kind 1, and
+   the stars given with a save prompt): once its message is over it waits
+   in STATE_SAVE_MESSAGE for an answer, a "Saving" box and the star count,
+   all its collector's console's own boxes: here nothing comes, the star
+   never went (with its event bit 30 kept: no other star could be taken
+   here) and the switch it came from still pointed at it. Here it ends at
+   once, without the boxes (its SAVE_STEP_FINISH); its console saves and
+   shows its count as retail does. */
+static void coop_star_save_other(daStar_c *s) {
+    if (s->m_state != daStar_c::STATE_SAVE_MESSAGE || !coop_other_slot(s->m_player) || s->m_talk_step == 6)
+        return;
+    coop_log(298, s_sync.F, s->mStarID, s->m_talk_step);
+    s->m_talk_step = 6; /* SAVE_STEP_FINISH */
+}
 /* daPly_c's death states call kill_player / hit_death_plane, which take this
    console out of the level whoever is dying. The other player's death in a
    session is its owner's: its console restarts and the session ends, and

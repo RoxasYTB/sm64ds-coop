@@ -11,12 +11,16 @@ Measured on HOST (orange) and JOIN (green) from `menu_edit/coop_atlas.png`, and 
 the retail ADVENTURE button (texBank_E, `title_menu_E`):
 - 40 px high, corners cut in 3 steps, a dark 1 px outline;
 - bevel: light on top (4 rows) and left (4 columns), dark under (3 rows) and right (4 columns);
-- wood: growth lines along a random direction, bent by 2D noise, fibres along the
-  grain, 0-2 knots; the shades are given by quantiles (their HOST proportions),
-  so every seed has the same tone; "grain contrast" pushes the shades apart;
-- the letters are cut: the same browns on every colour, 2 dark rows under the
-  top wall, a lighter lip at the bottom, a 1 px blend ring, the wood dark over
-  the cut and lit under it;
+- wood: the growth rings are contour lines of a smooth height field (the rows, a
+  slow bend, 2-4 big elliptical hills and pits), so they curve into arches and close
+  into ellipses as on the retail buttons; each ring is a 1-2 px dark line (its width
+  measured in pixels, so it never breaks where it turns), the bands between are
+  shaded by quantiles of the HOST proportions; "grain contrast" pushes the shades apart;
+- the seed is the text: one text always gives the same wood, whatever the colour;
+  the "variant" number gives it another grain;
+- the letters are cut, in flat colours (crisp at 1x): the same browns on every
+  colour, 2 dark rows under the top wall, a lighter lip at the bottom; the wood is
+  dark over the cut and on its left, lit under it and on its right, with no blended halo;
 - each shade is a HOST colour moved to the chosen one in OKLCH (lightness offset,
   chroma ratio, hue towards yellow in the lights; the shadows' lean to red only
   on warm woods).

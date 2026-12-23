@@ -4,7 +4,7 @@
   const T = {
     fr: {
       sub: 'Boutons en bois du menu titre de Super Mario 64 DS', text: 'Texte', color: 'Couleur du bois', wood: 'Motif boisé',
-      reroll: 'Nouveau motif', seed: 'graine', contrast: 'Contraste des veines', shape: 'Forme',
+      reroll: 'Nouveau motif', seed: 'variante', contrast: 'Contraste des veines', shape: 'Forme',
       icon: 'Icône DS (comme HOST / JOIN / VS)', bounce: 'Lettres qui sautillent (±1 px)', minw: 'Largeur min.', minwHint: 'px (0 : suit le texte)',
       export: 'Export PNG', exportHint: '1x : un pixel par pixel DS, couleurs RGB555. 4x : agrandi au plus proche, net.',
       share: 'Lien', examples: 'Exemples', copied: 'lien copié',
@@ -14,7 +14,7 @@
     },
     en: {
       sub: 'Wooden title-menu buttons of Super Mario 64 DS', text: 'Text', color: 'Wood colour', wood: 'Wood grain',
-      reroll: 'New grain', seed: 'seed', contrast: 'Grain contrast', shape: 'Shape',
+      reroll: 'New grain', seed: 'variant', contrast: 'Grain contrast', shape: 'Shape',
       icon: 'DS icon (as on HOST / JOIN / VS)', bounce: 'Bouncy letters (±1 px)', minw: 'Min. width', minwHint: 'px (0: follows the text)',
       export: 'PNG export', exportHint: '1x: one pixel per DS pixel, RGB555 colours. 4x: nearest-neighbour, crisp.',
       share: 'Link', examples: 'Examples', copied: 'link copied',
@@ -35,32 +35,31 @@
   /* presets: HOST and JOIN as in the mod (grain contrast 1: their own) */
   const SWATCHES = ['#FF7320', '#A4D539', '#EEAC4A', '#E8B060', '#5A8CFF', '#C060E0', '#E04848', '#9AA0A8'];
   const EXAMPLES = [
-    { text: 'HOST', color: '#FF7320', icon: true, minWidth: 96, contrast: 1, seed: 1846 },
-    { text: 'JOIN', color: '#A4D539', icon: true, minWidth: 96, contrast: 1, seed: 3 },
-    { text: 'OPTIONS', color: '#5A8CFF', icon: false, minWidth: 96, contrast: 1.6, seed: 2024 },
-    { text: 'PLAY!', color: '#C060E0', icon: true, minWidth: 0, contrast: 1.8, seed: 77 },
+    { text: 'HOST', color: '#FF7320', icon: true, minWidth: 96, contrast: 1, variant: 0 },
+    { text: 'JOIN', color: '#A4D539', icon: true, minWidth: 96, contrast: 1, variant: 0 },
+    { text: 'OPTIONS', color: '#5A8CFF', icon: false, minWidth: 96, contrast: 1.2, variant: 0 },
+    { text: 'PLAY!', color: '#C060E0', icon: true, minWidth: 0, contrast: 1.2, variant: 0 },
   ];
 
-  const S = { text: 'HOST', color: '#FF7320', seed: 1846, icon: true, bounce: false, minWidth: 96, contrast: 1 };
-  const randSeed = () => 1 + Math.floor(Math.random() * 0xfffffffe);
+  const S = { text: 'HOST', color: '#FF7320', variant: 0, icon: true, bounce: false, minWidth: 96, contrast: 1 };
 
   function fromHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     if (p.has('t')) S.text = p.get('t');
     if (/^[0-9a-f]{6}$/i.test(p.get('c') || '')) S.color = '#' + p.get('c').toUpperCase();
-    if (p.has('s')) S.seed = (+p.get('s') >>> 0) || 1;
+    if (p.has('v')) S.variant = Math.max(0, +p.get('v') | 0);
     if (p.has('i')) S.icon = p.get('i') === '1';
     if (p.has('b')) S.bounce = p.get('b') === '1';
     if (p.has('w')) S.minWidth = Math.max(0, Math.min(256, +p.get('w') | 0));
     if (p.has('k')) S.contrast = Math.max(1, Math.min(2.6, +p.get('k') || 1));
   }
   function toHash() {
-    const p = new URLSearchParams({ t: S.text, c: S.color.slice(1), s: S.seed, i: S.icon ? 1 : 0, b: S.bounce ? 1 : 0, w: S.minWidth, k: S.contrast });
+    const p = new URLSearchParams({ t: S.text, c: S.color.slice(1), v: S.variant, i: S.icon ? 1 : 0, b: S.bounce ? 1 : 0, w: S.minWidth, k: S.contrast });
     history.replaceState(null, '', '#' + p.toString());
   }
   function toUi() {
     $('text').value = S.text; $('hex').value = S.color; $('pick').value = S.color.toLowerCase();
-    $('seed').value = S.seed; $('icon').checked = S.icon; $('bounce').checked = S.bounce; $('minw').value = S.minWidth;
+    $('seed').value = S.variant; $('icon').checked = S.icon; $('bounce').checked = S.bounce; $('minw').value = S.minWidth;
     $('contrast').value = S.contrast; $('contrastV').textContent = (+S.contrast).toFixed(1);
     document.querySelectorAll('#swatches button').forEach(b => b.classList.toggle('on', b.dataset.c === S.color));
   }
@@ -117,8 +116,8 @@
   $('text').oninput = e => { S.text = e.target.value; draw(); };
   $('pick').oninput = e => set('color', e.target.value.toUpperCase());
   $('hex').onchange = e => { let v = e.target.value.trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).replace(/./g, c => c + c); if (/^#[0-9a-f]{6}$/i.test(v)) set('color', v.toUpperCase()); else toUi(); };
-  $('reroll').onclick = () => set('seed', randSeed());
-  $('seed').onchange = e => set('seed', (+e.target.value >>> 0) || 1);
+  $('reroll').onclick = () => set('variant', S.variant + 1);
+  $('seed').onchange = e => set('variant', Math.max(0, +e.target.value | 0));
   $('contrast').oninput = e => set('contrast', +e.target.value);
   $('icon').onchange = e => set('icon', e.target.checked);
   $('bounce').onchange = e => set('bounce', e.target.checked);
@@ -128,7 +127,7 @@
   $('png4').onclick = () => download(4);
   $('share').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(location.href).then(() => { $('note').textContent = tr('copied'); }); };
   document.querySelectorAll('#lang button').forEach(b => b.onclick = () => { lang = b.dataset.lang; applyLang(); });
-  window.addEventListener('keydown', e => { if (e.key === 'r' && e.target.tagName !== 'INPUT') set('seed', randSeed()); });
+  window.addEventListener('keydown', e => { if (e.key === 'r' && e.target.tagName !== 'INPUT') set('variant', S.variant + 1); });
 
   if (location.hash.length > 1) fromHash();
   toUi(); examples(); applyLang();

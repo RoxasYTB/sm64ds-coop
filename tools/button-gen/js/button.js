@@ -1,6 +1,7 @@
 /* Wooden title-menu button renderer (Super Mario 64 DS style).
  *
- * render({ text, color, seed, icon, minWidth, bounce }) → { w, h, data }
+ * render({ text, color, variant, icon, minWidth, bounce, contrast }) → { w, h, data }
+ * (the grain's seed comes from the text; `seed` overrides it)
  * data: RGBA bytes, 1 px per DS pixel, every colour on the DS's RGB555 grid.
  *
  * Model, measured on the co-op mod's HOST (orange) and JOIN (green) buttons:
@@ -171,8 +172,17 @@
     return { gl, tw, w, x0, icon, squeezed };
   }
 
+  /* the wood's seed is the text: one text, one button, whatever the colour; `variant`
+     (0 by default) gives the same text another grain */
+  function seedFor(text, variant) {
+    const t = (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+    let h = 0x811c9dc5;
+    for (const ch of t + '#' + (variant | 0)) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h || 1;
+  }
+
   function render(opts) {
-    const r = rng(opts.seed);
+    const r = rng(opts.seed !== undefined ? opts.seed : seedFor(opts.text, opts.variant));
     const col = makeRecolor(opts.color || BASE);
     const { gl, w, x0, icon } = layout(opts);
     const data = new Uint8ClampedArray(w * H * 4);
@@ -212,37 +222,43 @@
       }
     }
 
-    /* --- wood: growth lines along a random direction, bent by 2D noise (domain warp),
-       fibres stretched along the grain, knots as rings; then the shades by quantiles --- */
-    const ang = (r() - .5) * (r() < .25 ? 1.1 : .45);          // mostly near horizontal, sometimes steep
+    /* --- wood: the growth rings are the contour lines of a smooth height field: the rows,
+       a slow bend, and big elliptical hills and pits (the knots and the arches of the
+       retail buttons) that the lines curve round, or close into ellipses over. Shading:
+       a dark line on each contour, a light-to-dark ramp between two lines. --- */
+    const ang = (r() - .5) * .25;                               // nearly horizontal, never straight
     const ca = Math.cos(ang), sa = Math.sin(ang);
-    const per = 4.4 + r() * 2, ph = r();
-    const warpA = noise2(r, 26 + r() * 14, 9 + r() * 5), warpB = noise2(r, 9 + r() * 4, 4 + r() * 2);
-    const fib = noise2(r, 7 + r() * 5, .9), fib2 = noise2(r, 3.5, .7);   // fibres: long along, thin across
-    const tone = noise2(r, 22, 9), wid = noise2(r, 14, 6);
-    const amp = 3 + r() * 3, amp2 = 1 + r() * .9;
-    const knots = [];
-    const nk = r() < .25 ? 0 : r() < .7 ? 1 : 2;
-    for (let k = 0; k < nk; k++) knots.push({ x: 8 + r() * (w - 16), y: 9 + r() * 22, rx: 7 + r() * 12, ry: 2.2 + r() * 2.4, a: (r() < .5 ? -1 : 1) * (1.5 + r() * 2.5) });
-    const field = new Float32Array(w * H);
+    const per = 6 + r() * 2.2, ph = r();
+    const bend = noise2(r, 40 + r() * 30, 30), bend2 = noise2(r, 16 + r() * 8, 12);
+    const tone = noise2(r, 26, 14), fib = noise2(r, 14, 1.4);
+    const hills = [];
+    const nh = 2 + Math.floor(r() * 2) + Math.floor(w / 70);
+    for (let k = 0; k < nh; k++) {
+      const big = k < 2;
+      hills.push({ x: -6 + r() * (w + 12), y: 4 + r() * 32,
+        rx: big ? 22 + r() * 30 : 12 + r() * 14, ry: big ? 6 + r() * 6 : 3.5 + r() * 3,
+        a: (r() < .5 ? -1 : 1) * per * (big ? 1.6 + r() * 1.6 : 1.2 + r() * 1.2), p: 1.6 + r() * .8 });
+    }
+    const field = new Float32Array(w * H), ringAt = new Float32Array(w * H);
     const ids = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
-      const u = x * ca + y * sa, v0 = -x * sa + y * ca;      // u along the grain, v across
-      let vv = v0 + amp * warpA(u, v0) + amp2 * warpB(u, v0);
-      let ring = 0, core = 0;
-      for (const k of knots) {
-        const ku = k.x * ca + k.y * sa, kv = -k.x * sa + k.y * ca;
-        const e = Math.hypot((u - ku) / k.rx, (v0 - kv) / k.ry);
-        vv += k.a * Math.exp(-e * e);
-        for (const ri of [.45, .9, 1.35]) ring = Math.max(ring, Math.exp(-Math.pow((e - ri) * k.ry / .7, 2)) * (ri > 1 ? .6 : 1));
-        if (e < .3) core = 1;
+    const height = (x, y) => {
+      const u = x * ca + y * sa, v0 = -x * sa + y * ca;
+      let h = v0 + 2.2 * bend(u, v0) + .9 * bend2(u, v0);
+      for (const k of hills) {
+        const e2 = ((x - k.x) / k.rx) ** 2 + ((y - k.y) / k.ry) ** 2;
+        h += k.a * Math.exp(-Math.pow(e2, k.p / 2));          // flat-topped hills: rounder contours
       }
-      const f = ((vv / per + ph) % 1 + 1) % 1;
-      const lw = .075 + .04 * (wid(u, v0) + 1);
-      const line = Math.exp(-Math.pow((f - .5) / lw, 2));
-      const late = Math.exp(-Math.pow((f - .78) / .07, 2)) * .45;  // a fainter second line in each ring
-      const band = Math.exp(-Math.pow((Math.min(f, 1 - f)) / .17, 2));
-      let v = .38 * tone(u, v0) + .32 * fib(u, vv) + .16 * fib2(u, vv) - 1.15 * line - late + .3 * band - .9 * ring * (1 - core) + .35 * core;
+      return h;
+    };
+    for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
+      const u = x * ca + y * sa, v0 = -x * sa + y * ca;
+      const h = height(x, y);
+      const g = Math.max(.15, Math.hypot(height(x + .5, y) - height(x - .5, y), height(x, y + .5) - height(x, y - .5)));
+      // distance to the nearest ring in pixels: the lines keep 1-2 px wherever they turn
+      const t = h / per + ph, d = Math.abs(t - Math.round(t)) * per / g;
+      ringAt[y * w + x] = Math.exp(-Math.pow(d / .75, 2));
+      const f = ((t % 1) + 1) % 1, ramp = Math.min(1, f * 1.6) * (1 - .35 * f);   // a ring, then lighter wood that darkens slowly to the next
+      let v = .7 * ramp + .5 * tone(u, v0) + .08 * fib(u, h);   // tone: the broad light and dark patches
       v += .5 * Math.max(0, 1 - (y - 5) / 7);         // lighter under the top bevel, as on HOST/JOIN
       v -= .3 * Math.max(0, (y - 30) / 5);            // darker over the bottom bevel
       v -= .5 * Math.max(0, (x - (w - 9)) / 4);       // and towards the right bevel
@@ -254,6 +270,8 @@
     let acc = 0, at = 0;
     for (const [li, p] of GRAIN) { acc += p; const end = Math.round(acc * sorted.length); for (; at < end && at < sorted.length; at++) lev[sorted[at]] = li; }
     for (; at < sorted.length; at++) lev[sorted[at]] = GRAIN[GRAIN.length - 1][0];
+    // the rings: a bold dark line over the bands (ee5208, its core d54a10), whatever the band
+    for (const k of ids) { const l = ringAt[k]; if (l > .8) lev[k] = 3; else if (l > .42) lev[k] = Math.min(lev[k], 4); }
 
     /* --- pixels --- */
     const px = new Array(w * H).fill(null);
@@ -324,24 +342,24 @@
         const up1 = !isM(x, y - 1), up2 = !isM(x, y - 2), up3 = !isM(x, y - 3);
         const lf = !isM(x - 1, y), rt = !isM(x + 1, y), dn = !isM(x, y + 1);
         let c;
-        if (up1) c = hexRgb(pick(CUT.wall1));
-        else if (up2) c = hexRgb(pick(CUT.wall2));
-        else if (dn) c = hexRgb('a45a31');
+        // flat colours, one per wall: crisp at 1x (no per-pixel noise in the cut)
+        if (up1) c = hexRgb('5a2018');
+        else if (up2) c = hexRgb('733120');
+        else if (dn) c = hexRgb('a45231');
         else if (lf) c = hexRgb('833929');
-        else if (up3) c = hexRgb(r() < .5 ? CUT.wall3 : '944131');
-        else { const v = r(); c = v < .5 ? fillC[0] : v < .7 ? fillC[1] : v < .82 ? fillC[2] : v < .9 ? fillC[3] : v < .96 ? fillC[4] : fillC[5]; }
+        else c = fillC[(x * 7 + y * 3) % 13 === 0 ? 1 : 0];
         px[k] = q5(c);
       } else if (x > 4 && x < w - 5 && y > 4 && y < H - 4) {
-        // a 1 px ring where the cut's edge blends with the wood: dark over it, lit under it
+        // the wood around the cut: dark over it and on its left, lit under it; no blended halo
         const below = isM(x, y + 1), above = isM(x, y - 1), above2 = isM(x, y - 2);
-        const side = isM(x + 1, y) || isM(x - 1, y);
         const diag = isM(x + 1, y + 1) || isM(x - 1, y + 1);
-        const brown = hexRgb('944a39');
-        if (below) px[k] = q5(mix(wood(2), hexRgb('733120'), .3));
-        else if (above) px[k] = q5(mix(wood(13), brown, .42));
-        else if (side) px[k] = q5(mix(grain(lev[k]), brown, .5));
-        else if (diag) px[k] = grain(Math.min(lev[k], 4));
-        else if (above2) px[k] = wood(Math.max(lev[k], 13));
+        const leftOf = isM(x + 1, y);
+        if (below) px[k] = wood(2);
+        else if (above) px[k] = wood(13);
+        else if (leftOf) px[k] = wood(Math.min(lev[k], 3));
+        else if (diag) px[k] = grain(Math.min(lev[k], 5));
+        else if (above2) px[k] = wood(Math.max(lev[k], 12));
+        else if (isM(x - 1, y)) px[k] = wood(Math.max(lev[k], 12));         // lit right edge, as on ADVENTURE
       }
     }
 
@@ -359,6 +377,6 @@
     return { w, h: H, data };
   }
 
-  const api = { render, layout, hexRgb, makeRecolor, BASE, MAX_W };
+  const api = { render, layout, hexRgb, makeRecolor, seedFor, BASE, MAX_W };
   if (typeof module !== 'undefined') module.exports = api; else root.SMButton = api;
 })(this);

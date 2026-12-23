@@ -40,6 +40,7 @@ static void coop_cap_hooks(void) {
 }
 static void coop_boss_hooks(void) {
     coop_hook(_Z11count_starsv, (void *)&coop_number_stars, 0);
+    coop_race_hooks(); /* the slide's timer (race_timer.inc) */
     coop_cap_hooks(); /* each player's lost cap (cap_loss.inc) */
     coop_hook(_ZN10ParticleFx11Coordinator10add_systemEiR6FxVec3, (void *)&coop_add_system, s_add_system_t);
     coop_hook(_ZN8dActor_c14closest_playerEv, (void *)&coop_closest_player, 0);

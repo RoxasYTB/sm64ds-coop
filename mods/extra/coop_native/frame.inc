@@ -942,6 +942,7 @@ extern "C" int coop_sync_step(void) {
     }
     coop_talk_koopa_free(); /* the players Bowser's intro talk left (coop_talk.cpp) */
     coop_star_dance_free(F); /* our star dance that stays: no freeze of our own (issue #39) */
+    coop_race_frame(F); /* the slide's timer: frames under a session (issue #43) */
     {   /* every player's state change, by aid: both consoles' logs line up by frame */
         int aid;
         for (aid = 0; aid < COOP_MAX_PLAYERS; aid++) {

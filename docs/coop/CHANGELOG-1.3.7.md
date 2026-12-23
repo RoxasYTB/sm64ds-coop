@@ -118,3 +118,22 @@ With 2 players, Luigi and Wario without their caps: [lobby-caps-2p-fixed.png](ht
   Mario alone:
   [before](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/i28-3-mario-v1.3.6.png),
   [after](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/i28-4-mario-fixed.png).
+
+- One timer in Princess's Secret Slide ([#43](https://github.com/RoxasYTB/sm64ds-coop/issues/43)):
+  a player who came into the slide while another was already sliding
+  had no timer, then a timer of their own. Only the first player's
+  console could make the star for finishing under 21 seconds appear.
+  Now everyone in the slide shares the timer of the player who was there
+  first, on every console, even when someone pauses. Whoever reaches the end
+  stops it for everyone. If the shared time is under 21 seconds, the star
+  appears for everyone. Everyone out and back in starts a new run.
+
+  ![v1.3.6: Mario came in during Yoshi's run and has no timer](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix43-timer-v1.3.6.png)
+
+  ![v1.3.6: Mario reaches the end, the star appears for Yoshi only](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix43-star-v1.3.6.png)
+
+  ![Fixed: Mario has Yoshi's timer](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix43-timer-fixed.png)
+
+  ![Fixed: the star appears for both](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix43-star-fixed.png)
+
+  In 4 players: [fix43-timer-fixed-4p.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix43-timer-fixed-4p.png).

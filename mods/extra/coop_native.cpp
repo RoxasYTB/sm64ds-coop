@@ -48,6 +48,7 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/late_arrival.inc"
 #include "coop_native/coins_char_doors.inc"
 #include "coop_native/radio.inc"
+#include "coop_native/race_timer.inc"
 #include "coop_native/transfer_stream.inc"
 #include "coop_native/transfer_four.inc"
 #include "coop_native/frame.inc"

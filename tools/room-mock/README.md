@@ -10,11 +10,11 @@ The lobby's bottom screen (256×192) when a guest picks a room: the PictoChat
   (title band, 4 rows of 32 from y 32, corner brackets, Go back / Join at x 31 and 144),
   rows a little wider (x 8..235) for the life icons.
 - A room: a row of the lobby names box's paper, its colour as a strip, its letter
-  (A B C D..., the title's font), the host's DS name in the lobby names' 8×16 font, who
+  (A B C D..., the title's font in the strip's colour), the host's DS name in the lobby names' 8×16 font, who
   plays whom (the HUD's life icons; a Yoshi in its player's colour: host green, then red,
   blue, yellow, every one with the story Yoshi's red scales), n/4, the antenna.
 - The choice: PictoChat's 4 corner brackets, in gold that pulses. Up / down to move.
-- More than 4 rooms: a scroll bar (a dark veined groove, a thin wooden thumb: button-gen
+- More than 4 rooms (only then): a scroll bar (a dark veined groove, a thin wooden thumb: button-gen
   wood turned upright); the wheel, a drag or a click on it.
 - BACK (B) in the retail VS button's wood (#F66220), JOIN (A), grey on a full room:
   button-gen planks with the message font's pad buttons. No wood behind the title or the buttons.

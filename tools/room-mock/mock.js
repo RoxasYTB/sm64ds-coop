@@ -23,7 +23,7 @@
     { name: 'TOM', color: '#E8B060', players: ['mario', 'luigi', 'wario', 'yoshi'], sig: 2 },
   ];
 
-  const S = { view: 'btm', z: 3, sel: 0, off: 0, n: 6, ph: null, cap: false, wave: false, pulse: true, title: 'CHOOSE A GAME' };
+  const S = { view: 'btm', z: 3, sel: 0, off: 0, n: 4, ph: null, cap: false, wave: false, pulse: true, title: 'CHOOSE A GAME' };
   {
     const h = new URLSearchParams(location.hash.slice(1));
     if (h.has('view')) S.view = h.get('view') === 'ds' ? 'ds' : 'btm';
@@ -128,6 +128,26 @@
   const lifeIcon = (p, slot) => IMG[p === 'yoshi' ? 'life_yoshi_' + YOSHI[slot & 3] : 'life_' + p];
   const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+  // the 16x16 font in a room's colour: its five blue shades (light to dark) become the
+  // colour's, the same steps (towards white, then black), on the DS's RGB555 grid
+  const BLUES = ['e3e3fb', 'aaaafb', '8a8afb', '6169fb', '4149fb'], STEPS = [.72, .42, .18, -.08, -.34];
+  const f16c = new Map();
+  function f16In(hex) {
+    if (f16c.has(hex)) return f16c.get(hex);
+    const n = parseInt(hex.slice(1), 16), base = [n >> 16, n >> 8 & 255, n & 255];
+    const q5 = v => Math.floor(Math.round(Math.max(0, Math.min(255, v)) * 31 / 255) * 255 / 31);
+    const to = STEPS.map(t => base.map(v => q5(t > 0 ? v + (255 - v) * t : v * (1 + t))));
+    const c = document.createElement('canvas'); c.width = IMG.f16.width; c.height = IMG.f16.height;
+    const x = c.getContext('2d'); x.drawImage(IMG.f16, 0, 0);
+    const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let k = 0; k < d.length; k += 4) {
+      if (!d[k + 3]) continue;
+      const j = BLUES.indexOf([d[k], d[k + 1], d[k + 2]].map(v => v.toString(16).padStart(2, '0')).join(''));
+      if (j >= 0) [d[k], d[k + 1], d[k + 2]] = to[j];
+    }
+    x.putImageData(im, 0, 0); f16c.set(hex, c); return c;
+  }
+
   function drawRow(ctx, r, i, x, y) {
     // a row of the lobby names box's paper, the room's colour as a strip at its left
     inset(ctx, x, y, L.w, L.h, PAPER); ctx.fillStyle = BROWN; ctx.fillRect(x, y + L.h - 1, L.w, 1);
@@ -135,7 +155,7 @@
     // the room's letter, as PictoChat's: A B C D (the title's font)
     inset(ctx, x + 8, y + 4, 24, 24, PAPER2);      // (3 px clear of the strip)
     const ch = LETTERS[i % 26], g = A.font16.glyphs[ch];
-    ctx.drawImage(IMG.f16, (g[0] % 16) * 16, Math.floor(g[0] / 16) * 16, g[1], 16, x + 8 + Math.round((24 - g[1]) / 2), y + 8, g[1], 16);
+    ctx.drawImage(f16In(r.color), (g[0] % 16) * 16, Math.floor(g[0] / 16) * 16, g[1], 16, x + 8 + Math.round((24 - g[1]) / 2), y + 8, g[1], 16);
     // the host's name, small: the lobby names' font
     // (cut to what fits before the players box, 1 px clear: 56 px, 9 letters; 10 with I or L)
     let nm = r.name.slice(0, 10);

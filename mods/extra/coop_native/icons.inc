@@ -18,6 +18,7 @@
 #include "engine/render/sprite_oam.h"
 #include "engine/render/sprite_attributes.h"
 #include "engine/heap/memory_api.h"
+#include "nitro/gx/gx_background_control.h"
 extern "C" void decompress_lz16(void *src, void *dst);
 /* An OAM entry's size in pixels: square 8 16 32 64; wide 16 32 32 64 by 8 8 16 32; tall the other way */
 static void coop_object_size(const OamEntry *a, int *w, int *h) {
@@ -97,7 +98,10 @@ static void coop_load_story_heads(void) {
 }
 extern "C" void coop_stats_draw(void);
 static void coop_vs_palette_load(void);
+static OamEntry *s_story_cap_icons[3]; /* g_mm_cap_icons as ov002 loads it (coop_hud_retail) */
 extern "C" void coop_fix_life_icon_heads(void) {
+    if (g_oam::g_mm_cap_icons[0] != g_oam::g_mm_vs_cap_icons[0])
+        MI_CpuCopy32(g_oam::g_mm_cap_icons, s_story_cap_icons, sizeof(s_story_cap_icons));
     coop_fix_life_icon();
     coop_vs_palette_load();
     coop_load_story_heads();
@@ -446,5 +450,42 @@ extern "C" void coop_fix_star_sel_icon_x(void) {
         OamEntry *l = ch == 0 ? g_life_icon_mario : ch == 1 ? g_life_icon_luigi : g_life_icon_wario;
         for (i = 0; i < 4; i++)
             l[i].attr2 = (u16)((l[i].attr2 & (u16)~GX_OAM_ATTR2_CPARAM_MASK) | (p << GX_OAM_ATTR2_CPARAM_SHIFT));
+    }
+}
+/* Issue #28: the co-op HUD left on once the co-op stops in a level ("practice
+   alone": the first level loads under the session; a guest that left). The
+   life icons back in their story rows (Mario 10, Luigi 11, Wario 12, Yoshi 13:
+   row p was the next level's Yoshi green), and in a level the story sheet and
+   palettes d_meter loads alone (the minimap's own heads, not the VS sheet's caps). */
+extern "C" u16 g_life_icon_yoshi[];
+extern "C" void GX_LoadOBJPltt(const void *, unsigned int, unsigned int);
+extern "C" void GXS_LoadOBJPltt(const void *, unsigned int, unsigned int);
+extern "C" void coop_hud_retail(int sheets) {
+    static OamEntry *const life[3] = {g_life_icon_mario, g_life_icon_luigi, g_life_icon_wario};
+    void *h;
+    int i, c;
+    if (sWbtBssTail[32] == 0)
+        return; /* (no co-op HUD loaded since boot) */
+    sWbtBssTail[32] = 0; /* (coop_fix_star_sel_icon_x: off) */
+    for (c = 0; c < 3; c++)
+        for (i = 0; i < 4; i++)
+            life[c][i].attr2 = (u16)((life[c][i].attr2 & (u16)~GX_OAM_ATTR2_CPARAM_MASK) | ((10 + c) << GX_OAM_ATTR2_CPARAM_SHIFT));
+    for (i = 0; i < 2; i++)
+        g_life_icon_yoshi[i * 4 + 2] = (u16)((g_life_icon_yoshi[i * 4 + 2] & (u16)~GX_OAM_ATTR2_CPARAM_MASK) | (13 << GX_OAM_ATTR2_CPARAM_SHIFT));
+    if (!sheets || g_players[0] == 0)
+        return;
+    if (s_story_cap_icons[0] != 0 && g_oam::g_mm_cap_icons[0] == g_oam::g_mm_vs_cap_icons[0])
+        MI_CpuCopy32(s_story_cap_icons, g_oam::g_mm_cap_icons, sizeof(s_story_cap_icons));
+    if ((h = load_file(553)) != 0) { /* d_2d_btm_icon_ncg.bin */
+        decompress_lz16(h, (u8 *)G2S_GetOBJCharPtr() + 0x2000);
+        deallocate(h);
+    }
+    if ((h = load_file(554)) != 0) { /* d_2d_btm_icon_ncl.bin */
+        GXS_LoadOBJPltt(h, 0x120, 0xE0);
+        deallocate(h);
+    }
+    if ((h = load_file(0x980f)) != 0) { /* d_2d_upr_icon_p_ncl.bin */
+        GX_LoadOBJPltt(h, 0x120, 0xE0);
+        deallocate(h);
     }
 }

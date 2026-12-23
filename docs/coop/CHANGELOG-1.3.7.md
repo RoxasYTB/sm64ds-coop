@@ -91,3 +91,18 @@ In 4 players: [mirror-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/rele
   ![Before: hit near Klepto, then Klepto's star is gone once the silver star is taken back](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix40-klepto-bug.png)
 
   ![Fixed: Klepto still carries his star](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/fix40-klepto-fixed.png)
+
+- Wrong icons after "practice alone" ([#28](https://github.com/RoxasYTB/sm64ds-coop/issues/28)):
+  in a game started alone, the first level kept the co-op icons. The
+  minimap showed no head for Mario, and a shrunken cap for Luigi. From the
+  next level on, the life icon had Yoshi's green colours. The same
+  happened when you went on alone after your partner left. Now the game
+  switches back to the normal icons as soon as you play alone.
+
+  ![v1.3.6: Luigi alone, a shrunken cap on the minimap, then Yoshi's green on the life icon](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/i28-1-luigi-v1.3.6.png)
+
+  ![Fixed: Luigi's own head on the minimap and his own life icon](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/i28-2-luigi-fixed.png)
+
+  Mario alone:
+  [before](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/i28-3-mario-v1.3.6.png),
+  [after](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/i28-4-mario-fixed.png).

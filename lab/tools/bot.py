@@ -37,12 +37,16 @@ import kcl as kclmod
 OFF = dict(pos=0x5c, ang=0x8c, horz_speed=0x98, speed=0xa4, state=0x370, prev_state=0x374,
            ground_y=0x644, desired_ang=0x6d2, airborne=0x6de, clsn=0x6e9, wall_n=0x560)
 PLY_LEN = 0x700
+PLAYER_ACTOR = 0xbf                # the players' actor id (daPly_c)
 CX, CY, R = 128, 96, 34          # the stick's centre on the touch screen and the offset used at full tilt
 ORIGIN_FRAMES = 14                # > TOUCH_DELAY_FRAMES (5 game frames = 10 emulated: the game runs at 30 fps)
 # the save's control mode, as seen in the lab: B jumps, A punches (and grabs), R crouches
 KEYS = dict(jump='B', punch='A', grab='A', crouch='R')
 J, PU, CR = KEYS['jump'], KEYS['punch'], KEYS['crouch']
 MAG_MIN = 0.42                    # below ~0.35 of the stick the player does not start walking
+DROP_OK = 900                     # a drop walked off as is (bigger: a stop at the edge, unless a jump lands)
+RUNUP = 450                       # the run-up a 140..320 step needs (a running jump at full speed)
+STOP_LAT = 7                      # game frames from letting the stick go to the skid (stop_dist)
 LAT = 5                           # game frames from a press here to the player's reaction (lockstep delay + queue)
 
 
@@ -52,7 +56,7 @@ def ang_of(dx, dz): return s16(round(math.atan2(dx, dz) * 32768 / math.pi))
 
 class Lab:
     def __init__(self, port):
-        self.port = port; self.lock = threading.Lock()
+        self.port = port; self.lock = threading.Lock(); self.trnow = True
 
     def _req(self, path, post=False, raw=False, t=10, tries=4):
         url = 'http://127.0.0.1:%d%s' % (self.port, path)
@@ -79,7 +83,16 @@ class Lab:
         if run: self.pause(False)
         if not (isinstance(r, dict) and r.get('ok')): raise RuntimeError('state %s slot %d failed' % ('save' if save else 'load', slot))
 
-    def frames(self): return json.loads(self._req('/api/trnow', raw=True))
+    def frames(self):
+        """every console's emulated frame now (/api/trnow; a lab binary older than c24 lacks it: then the
+        telemetry's, up to 30 ms old)"""
+        if self.trnow:
+            try:
+                return json.loads(self._req('/api/trnow', raw=True, tries=1))
+            except RuntimeError:
+                self.trnow = False
+                print('lab :%d has no /api/trnow (build lab/bin/cooplab-c24+): frames from the telemetry' % self.port, file=sys.stderr)
+        return [x['frames'] for x in self.state()]
     def state(self): return self._req('/api/state?acts=0')['inst']
 
     def press(self, i, keys='', frames=1, tx=None, ty=None):
@@ -97,7 +110,7 @@ def load_syms(xmap):
         p = line.split()
         if len(p) >= 4 and p[2].startswith('.'):
             nm = p[3]
-            if nm in ('g_players', 'g_controller_inputs', 'g_view_mtx'):
+            if nm in ('g_players', 'g_controller_inputs', 'g_view_mtx', 's_actor_list'):
                 s[nm] = int(p[0], 16)
             elif nm.startswith('daPly_c::s_state_'):
                 states[int(p[0], 16)] = nm[len('daPly_c::s_state_'):]
@@ -114,8 +127,9 @@ class Player:
 
 
 class Bot:
-    def __init__(self, port=8450, xmap=None, rom=None, log=True):
+    def __init__(self, port=8450, xmap=None, rom=None, log=True, run=None):
         self.lab = Lab(port)
+        self.run = run or os.environ.get('LABRUN')    # the lab's --run dir (the per-frame trajectory files)
         self.xmap = xmap or os.environ.get('XMAP'); self.rom = rom or os.environ.get('ROM')
         self.sym, self.states = load_syms(self.xmap)
         self.kcl = {}; self.touch = {}; self.log = log; self.out = sys.stdout
@@ -194,6 +208,9 @@ class Bot:
         self.qend[i] = end + frames
         return self.qend[i] - now
 
+    def now(self, i):
+        return self.lab.frames()[i]
+
     def ahead(self, i):
         return self.qend.get(i, 0) - self.lab.frames()[i]
 
@@ -220,96 +237,171 @@ class Bot:
         while self.lab.frames()[i] < f0 + n and time.time() - t0 < 10 + n / 20: time.sleep(0.004)
 
     # ---------- moves
+    def stop_dist(self, hs):
+        """how far the player still goes once the stick is let go at speed hs (game units, measured in the
+        lab: the input lands ~STOP_LAT game frames later, then a skid from <= 13.4 losing 2 a frame;
+        Mario 34 -> 290, Yoshi 30.2 -> 252, a walk at 4.4 -> 35)"""
+        v = min(hs, 13.4); tail = 0.0
+        while v > 0: tail += v; v -= 2
+        return hs * STOP_LAT + tail
+
+    def _step_ahead(self, K, P, ang, dists):
+        """the rise of the floor at these distances along ang (None: no floor within +400)"""
+        hx, hz = math.sin(ang * math.pi / 32768), math.cos(ang * math.pi / 32768)
+        out = []
+        for la in dists:
+            up = K.floor(P.x + hx * la, P.z + hz * la, P.y + 400)
+            out.append(None if up is None else up - P.y)
+        return out
+
+    def _edge(self, K, P, ang, la):
+        """(floor at la, True if the floor ends before la: none there, or a fall of > 120 within 20 units;
+        a slope down, however steep, is not an edge)"""
+        hx, hz = math.sin(ang * math.pi / 32768), math.cos(ang * math.pi / 32768)
+        prev = P.y; k = 20.0; edge = False; f = P.y
+        while k <= la:
+            f = K.floor(P.x + hx * k, P.z + hz * k, prev + 60)
+            if f is None or f < prev - 120: edge = True; break
+            prev = f; k += 20
+        if edge: f = K.floor(P.x + hx * la, P.z + hz * la, P.y + 60)
+        return f, edge
+
+    def _player_ahead(self, i, P, ang, dist=170, cone=0x2aaa):
+        """another player (g_players[1..3] of console i) within dist, within +-60 degrees of ang"""
+        ptrs = struct.unpack('<4I', self.lab.mem(i, self.sym['g_players'], 16))
+        for p in ptrs[1:]:
+            if not 0x02000000 <= p < 0x02400000: continue
+            x, y, z = (v / 4096 for v in struct.unpack('<3i', self.lab.mem(i, p + OFF['pos'], 12)))
+            if abs(y - P.y) < 200 and math.hypot(x - P.x, z - P.z) < dist and abs(s16(ang_of(x - P.x, z - P.z) - ang)) < cone:
+                return True
+        return False
+
+    def _flat_to(self, K, P, x, z):
+        """no step up (> 60) and no edge between the player and (x, z): a slide there is not stopped by a wall"""
+        if K is None: return True
+        d = math.hypot(x - P.x, z - P.z)
+        if d < 1: return True
+        ang = ang_of(x - P.x, z - P.z)
+        return not self._is_step(K, P, ang, d) and not self._edge(K, P, ang, d)[1]
+
+    def _is_step(self, K, P, ang, la):
+        """a step (a jump needed), not a slope: the floor rises > 50 within 40 units somewhere before la"""
+        hx, hz = math.sin(ang * math.pi / 32768), math.cos(ang * math.pi / 32768)
+        prev = P.y; k = 20.0
+        while k <= la:
+            f = K.floor(P.x + hx * k, P.z + hz * k, P.y + 400)
+            if f is not None and f - prev > 50: return True
+            if f is not None: prev = f
+            k += 20
+        return False
+
     def goto(self, i, x, z, tol=60, timeout=20, run=1.0, stop=True, jumps=True, settle=True, unblock=True):
         """runs console i's player to (x, z) in a straight line, with reflexes. True when within tol.
-        Reflexes (on the ground, heading the right way): the floor ends or drops > 300 ahead (KCL) -> jump;
-        a step up 60..400 ahead -> jump; blocked (no progress for 8 game frames) -> jump, twice, then a
-        side step (alternately left and right, 0.6 s)"""
+        x may be a function returning (x, z) (a moving target: follow). Reflexes, on the ground and heading
+        the right way: a step 60..320 up ahead (KCL) -> a running jump timed for the latency; a step too high
+        for a standing jump (> 140) with too little speed -> back off for a run-up first; the floor ends or drops
+        > 300 ahead -> jump if a landing is in reach, else stop at the edge; blocked (no progress for 8 game
+        frames) -> jump (twice), then side steps (3 at most), then give up.
+        Stopping: the stick is let go when the distance left is the slide (stop_dist), so the player brakes
+        before the target instead of sliding past; a short slow correction if it still misses by > tol."""
         K = self.stage(i) if jumps else None
         target = x if callable(x) else None
         t0 = time.time(); fails = 0; side = 0; sideT = 0; n = 0; cool = 0; sides = 0; runups = 0
-        hist = []
+        hist = []; runup = None; walked = 0; dodges = 0
+        def start_runup(P, why):
+            # back off along the line from the target, as far as RUNUP (less if the floor ends): then run at it
+            ux, uz = (P.x - x), (P.z - z); dd = math.hypot(ux, uz) or 1; ux /= dd; uz /= dd
+            for r in (RUNUP, RUNUP * 0.7, RUNUP * 0.45):
+                f = K.floor(P.x + ux * r, P.z + uz * r, P.y + 60) if K else P.y
+                if f is not None and abs(f - P.y) < 120: break
+            self.say('goto %d: %s: run-up of %.0f' % (i, why, r))
+            return (P.x + ux * r, P.z + uz * r)
         while time.time() - t0 < timeout:
             P = self.player(i)
             if not P.ok: time.sleep(0.05); continue
             if target: x, z = target()
+            if runup and math.hypot(runup[0] - P.x, runup[1] - P.z) < 70: runup = None; hist.clear(); n = 0
             dx, dz = x - P.x, z - P.z; d = math.hypot(dx, dz)
             hist.append((P.x, P.z)); n += 1; cool -= 1
-            self.trace.append((i, self.lab.frames()[i], round(P.x), round(P.y), round(P.z), round(P.hs, 1), P.st))
-            # (the input lands ~3 game frames later and the player slides: stop early when stopping)
-            lead = P.hs * (6 if stop else 2)
+            self.trace.append((i, self.now(i), round(P.x), round(P.y), round(P.z), round(P.hs, 1), P.st))
             ground = not P.air and abs(P.y - P.gy) < 2
-            if ground and (d < tol or (stop and d - lead < tol * 0.5 and n > 12)):
+            # (the slide is predicted from a run only: a landing ('land') brakes by itself)
+            if not runup and ground and (d < tol or (stop and n > 4 and P.st == 'walk' and d <= self.stop_dist(P.hs) + tol * 0.3
+                                                      and self._flat_to(K, P, x, z))):
                 if not stop:
                     self.say('goto %d: by (%.0f %.0f) d %.0f in %.1f s' % (i, P.x, P.z, d, time.time() - t0)); return True
                 self._send(i, '', 2, 0); self.release(i, 1)
-                if settle:
-                    for k in range(40):
-                        Q = self.player(i)
-                        if Q.hs < 0.5 and not Q.air: break
-                        time.sleep(0.02)
-                    Q = self.player(i); dd = math.hypot(x - Q.x, z - Q.z)
-                    if dd > tol and time.time() - t0 < timeout:
-                        self.say('goto %d: stopped %.0f from the target, slow correction' % (i, dd))
-                        return self.goto(i, target or x, z, tol, timeout - (time.time() - t0), run=0.45, stop=True, jumps=jumps, settle=dd > 2 * tol, unblock=False)
-                    self.say('goto %d: at (%.0f %.0f) d %.0f in %.1f s' % (i, Q.x, Q.z, dd, time.time() - t0))
-                else:
-                    self.say('goto %d: at (%.0f %.0f) d %.0f in %.1f s' % (i, P.x, P.z, d, time.time() - t0))
+                if not settle:
+                    self.say('goto %d: at (%.0f %.0f) d %.0f in %.1f s' % (i, P.x, P.z, d, time.time() - t0)); return True
+                Q = self.at_rest(i)
+                if target: x, z = target()
+                dd = math.hypot(x - Q.x, z - Q.z)
+                if dd > tol and time.time() - t0 < timeout:
+                    self.say('goto %d: stopped %.0f from the target, slow correction' % (i, dd))
+                    return self.goto(i, target or x, z, tol, timeout - (time.time() - t0), run=0.45, stop=True, jumps=jumps,
+                                     settle=dd > 2 * tol, unblock='soft')
+                self.say('goto %d: at (%.0f %.0f) d %.0f in %.1f s' % (i, Q.x, Q.z, dd, time.time() - t0))
                 return True
-            want = ang_of(dx, dz)
+            want = ang_of(dx, dz) if not runup else ang_of(runup[0] - P.x, runup[1] - P.z)
             if side and time.time() < sideT: want = s16(want + side)
             else: side = 0
-            mag = run if not stop else max(MAG_MIN, min(run, (d - lead) / 300))
+            mag = run
             pa = self.stick_for(i, want)
             keys = ''
             if P.st in ('ledge_grab', 'ledge_hang') and cool <= 0:
                 # hanging on a ledge: the stick to the wall and a jump climbs up
                 keys = J; self.say('goto %d: on a ledge at (%.0f %.0f %.0f), climb' % (i, P.x, P.y, P.z))
                 pa = self.stick_for(i, P.ry); mag = 1.0
-            elif ground and cool <= 0 and n > 12:
+            elif ground and cool <= 0 and n > 12 and not side and not runup:
                 head_ok = abs(s16(P.ry - want)) < 0x1800
                 if K is not None and head_ok and P.hs > 6:
                     # timing (game frames): the input lands LAT frames later, the body stops ~50 short of a
                     # wall, a running jump is above +250 from ~6 to ~13 frames after take-off
-                    hx, hz = math.sin(P.ry * math.pi / 32768), math.cos(P.ry * math.pi / 32768)
-                    def rise(la):
-                        up = K.floor(P.x + hx * la, P.z + hz * la, P.y + 400)
-                        return None if up is None else up - P.y
                     if P.hs > 18:
-                        for la in (P.hs * (LAT + 9) + 50, P.hs * (LAT + 7) + 50):
+                        # (the latest safe take-off: the earliest one lands far past a narrow block)
+                        for la in (P.hs * (LAT + 7) + 50, P.hs * (LAT + 6.2) + 50):
                             if la > d + 60: continue
-                            r_ = rise(la)
-                            if r_ is not None and 60 < r_ < 320:
+                            r_ = self._step_ahead(K, P, P.ry, [la])[0]
+                            if r_ is not None and 60 < r_ < 320 and self._is_step(K, P, P.ry, la):
                                 keys = J; self.say('goto %d: step %.0f up %.0f ahead at (%.0f %.0f), jump' % (i, r_, la, P.x, P.z)); break
-                    if not keys:
+                    elif runups < 2:
+                        # too slow for the jump a high step needs: back off for a run-up before reaching it
+                        near = [r for r in self._step_ahead(K, P, want, (70, 110, 150)) if r is not None]
+                        if near and 140 < max(near) < 320 and d > 150 and self._is_step(K, P, want, 150):
+                            runups += 1; runup = start_runup(P, 'step %.0f up close ahead, too slow for it' % max(near))
+                    if not keys and not side:
+                        hx, hz = math.sin(P.ry * math.pi / 32768), math.cos(P.ry * math.pi / 32768)
                         la = P.hs * (LAT + 1) + 20
                         if la < d:
-                            fy = K.floor(P.x + hx * la, P.z + hz * la, P.y + 60)
-                            if fy is None or fy < P.y - 300:
+                            fy, edge = self._edge(K, P, P.ry, la)
+                            if edge:
                                 # a landing within a running jump (~12 game frames of flight)?
                                 land = [K.floor(P.x + hx * (la + P.hs * k), P.z + hz * (la + P.hs * k), P.y + 200) for k in (4, 6, 8, 10, 12)]
                                 if any(f is not None and f > P.y - 150 for f in land):
                                     keys = J; self.say('goto %d: the floor ends ahead at (%.0f %.0f), jump' % (i, P.x, P.z))
+                                elif fy is not None and fy > P.y - DROP_OK and fy > -1500:
+                                    pass                     # (a drop the player just walks off: no fall damage)
                                 elif d > la + 100:
                                     self._send(i, '', 2, 0); self.release(i, 1)
                                     self.say('goto %d: the floor ends ahead at (%.0f %.0f) and no landing within a jump: stop' % (i, P.x, P.z))
                                     return False
                 # blocked: no progress over 8 game frames although the stick is held
-                if unblock and not keys and len(hist) > 8:
+                if unblock and not keys and not side and not runup and len(hist) > 8:
                     mv = math.hypot(hist[-1][0] - hist[-9][0], hist[-1][1] - hist[-9][1])
-                    if mv < 16:
+                    if mv < 16 and self._player_ahead(i, P, want) and dodges < 8:
+                        # another player in the way (a file, a crowd at a door): a dodge, not a jump nor a give-up
+                        dodges += 1; side = (0x2800 if dodges % 2 else -0x2800); sideT = time.time() + 0.4
+                        self.say('goto %d: a player in the way at (%.0f %.0f), dodge' % (i, P.x, P.z)); hist.clear()
+                    elif mv < 16:
                         fails += 1
-                        r_ = None
-                        if K is not None:
-                            hx, hz = math.sin(want * math.pi / 32768), math.cos(want * math.pi / 32768)
-                            up = K.floor(P.x + hx * 90, P.z + hz * 90, P.y + 400); r_ = None if up is None else up - P.y
-                        if r_ is not None and 140 < r_ < 320 and runups < 2:
-                            # a step too high for a standing jump: back off for a run-up
-                            runups += 1; side = 0x8000; sideT = time.time() + 0.7; fails = 0
-                            self.say('goto %d: step %.0f up, too high from a stop: run-up' % (i, r_))
-                        elif fails <= 2:
+                        near = [r for r in self._step_ahead(K, P, want, (60, 90, 120, 160)) if r is not None] if K is not None else []
+                        hi = max(near) if near else None
+                        if hi is not None and 140 < hi < 320 and runups < 2:
+                            # a step too high for a standing jump: back off for a run-up (no jump on the spot)
+                            runups += 1; fails = 0; runup = start_runup(P, 'step %.0f up, too high from a stop' % hi)
+                        elif fails <= 2 and unblock != 'soft':
                             keys = J; self.say('goto %d: blocked at (%.0f %.0f %.0f) %s, jump' % (i, P.x, P.y, P.z, P.st))
-                        elif sides >= 3:
+                        elif sides >= 3 or unblock == 'soft':
                             self._send(i, '', 2, 0); self.release(i, 1)
                             self.say('goto %d: gave up at (%.0f %.0f), %.0f from the target' % (i, P.x, P.z, d)); return False
                         else:
@@ -323,8 +415,18 @@ class Bot:
             self.drain(i, 2)     # (the queue short: latency; never empty: the finger would lift)
         self._send(i, '', 2, 0); self.release(i, 1)
         P = self.player(i)
+        if target: x, z = target()
         self.say('goto %d: timeout at (%.0f %.0f), %.0f from the target' % (i, P.x, P.z, math.hypot(x - P.x, z - P.z)))
         return False
+
+    def at_rest(self, i, timeout=1.5):
+        """waits till console i's player stands still on the ground; returns it"""
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            Q = self.player(i)
+            if Q.ok and Q.hs < 0.05 and not Q.air: return Q
+            time.sleep(0.02)
+        return self.player(i)
 
     def path(self, i, pts, tol=80, **k):
         for j, p in enumerate(pts):
@@ -366,13 +468,117 @@ class Bot:
         self.drain(i, 0, timeout=3)
         return True
 
-    def follow(self, i, j, tol=150, timeout=20, **k):
-        """console i's player to console j's player (Mario, Luigi, Wario or Yoshi), the target read each frame"""
+    def follow(self, i, j, tol=150, timeout=20, until=None, **k):
+        """console i's player to console j's player (Mario, Luigi, Wario or Yoshi), the target read each frame.
+        It aims at the point `tol` short of j on the line from j to i (not at j itself), so it ends about
+        `tol` away instead of running into j; True when within 1.25 tol of j, at rest.
+        until=cond: j is followed on (each time it gets > 1.1 tol away) till cond() is true"""
         def where():
-            Q = self.player(j); return Q.x, Q.z
-        ok = self.goto(i, where, None, tol=tol, timeout=timeout, **k)
-        self.say('follow %d->%d: %s' % (i, j, 'together' if ok else 'not there'))
+            Q = self.player(j); P = self.player(i)
+            dx, dz = P.x - Q.x, P.z - Q.z; dd = math.hypot(dx, dz) or 1
+            r = min(tol * 0.85, dd)
+            return Q.x + dx / dd * r, Q.z + dz / dd * r
+        t0 = time.time()
+        if until is None:
+            self.goto(i, where, None, tol=max(30, tol * 0.25), timeout=timeout, **k)
+        else:
+            # keep following (j moving on) till until() is true, then the last stretch
+            while time.time() - t0 < timeout and not until():
+                P, Q = self.player(i), self.player(j)
+                if math.hypot(P.x - Q.x, P.z - Q.z) > tol * 1.1:
+                    self.goto(i, where, None, tol=max(30, tol * 0.25), timeout=min(3, timeout - (time.time() - t0)), settle=False, **k)
+                else:
+                    time.sleep(0.05)
+            self.goto(i, where, None, tol=max(30, tol * 0.25), timeout=max(1, timeout - (time.time() - t0)), **k)
+        P, Q = self.at_rest(i), self.player(j)
+        d = math.hypot(P.x - Q.x, P.z - Q.z); ok = d <= tol * 1.25
+        self.say('follow %d->%d: %s, %.0f apart' % (i, j, 'together' if ok else 'not there', d))
         return ok
+
+    # ---------- tasks
+    def actors(self, i, ids=None):
+        """the live actors of console i: [(addr, actor id, x, y, z)], ids: only those actor ids"""
+        node = struct.unpack('<I', self.lab.mem(i, self.sym['s_actor_list'], 4))[0]; out = []
+        for g in range(1500):
+            if not 0x02000000 <= node < 0x02400000: break
+            b = self.lab.mem(i, node, 12); a = struct.unpack_from('<I', b, 8)[0]; node = struct.unpack_from('<I', b, 4)[0]
+            if not 0x02000000 <= a < 0x02400000: continue
+            h = self.lab.mem(i, a, 0x68)
+            aid = struct.unpack_from('<H', h, 0x0c)[0]
+            if h[0x0f] or (ids is not None and aid not in ids): continue
+            x, y, z = (v / 4096 for v in struct.unpack_from('<3i', h, 0x5c))
+            out.append((a, aid, x, y, z))
+        return out
+
+    def take(self, i, what, timeout=20, near=None):
+        """console i's player takes an object: an actor id (int) or a name in ACTOR_IDS ('coin', 'star', ...),
+        the nearest one (or the nearest to `near`=(x, z)). It runs there (jumping up to it if it floats above
+        reach), and is done when that actor is gone from the list. True if taken"""
+        ids = set(ACTOR_IDS.get(what, [what]) if isinstance(what, str) else [what])
+        P = self.player(i)
+        ref = near or (P.x, P.z)
+        cand = sorted(self.actors(i, ids), key=lambda a: math.hypot(a[2] - ref[0], a[4] - ref[1]))
+        if not cand:
+            self.say('take %d: no %s here' % (i, what)); return False
+        addr, aid, x, y, z = cand[0]
+        self.say('take %d: %s (actor 0x%x at %08x) at (%.0f %.0f %.0f)' % (i, what, aid, addr, x, y, z))
+        def alive():
+            return any(a[0] == addr and a[1] == aid for a in self.actors(i, {aid}))
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            self.goto(i, x, z, tol=40, timeout=max(1, timeout - (time.time() - t0)), settle=False)
+            if not alive(): self.say('take %d: taken' % i); return True
+            P = self.player(i)
+            if y > P.y + 60 and not P.air:          # above the head: a jump under it
+                self.act(i, 'jump')
+                if not alive(): self.say('take %d: taken (jump)' % i); return True
+            time.sleep(0.1)
+            if not alive(): self.say('take %d: taken' % i); return True
+        self.say('take %d: not taken' % i); return False
+
+    def climb(self, i, x, z, y=None, timeout=20, approach=450):
+        """console i's player onto the platform at (x, z) (its top: y, or the highest KCL floor there).
+        A step <= 320 is taken by goto's own running jump; for a higher one it backs off `approach` and
+        takes a run-up straight at it. True when standing on it (|y - top| < 40)"""
+        K = self.stage(i)
+        top = y if y is not None else (K.floor(x, z, 1e6) if K else None)
+        if top is None:
+            self.say('climb %d: no floor at (%.0f %.0f)' % (i, x, z)); return False
+        t0 = time.time(); tries = 0
+        while time.time() - t0 < timeout and tries < 3:
+            tries += 1
+            self.goto(i, x, z, tol=60, timeout=max(1, timeout - (time.time() - t0)))
+            P = self.at_rest(i)
+            if abs(P.y - top) < 40:
+                self.say('climb %d: on top (y %.0f) at (%.0f %.0f)' % (i, P.y, P.x, P.z)); return True
+            # a run-up: back off along the line, then straight at it
+            dx, dz = P.x - x, P.z - z; dd = math.hypot(dx, dz) or 1
+            self.say('climb %d: at y %.0f, the top is %.0f: run-up %d' % (i, P.y, top, tries))
+            self.goto(i, x + dx / dd * (dd + approach), z + dz / dd * (dd + approach), tol=80, timeout=4, jumps=False, settle=False)
+        P = self.player(i)
+        self.say('climb %d: not up (y %.0f, top %.0f)' % (i, P.y, top)); return False
+
+    def wait_until(self, cond, timeout=20, poll=0.03, what='condition'):
+        """polls cond(bot) (or cond()) till it is true; True, or False on timeout"""
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            try:
+                ok = cond(self)
+            except TypeError:
+                ok = cond()
+            if ok: return True
+            time.sleep(poll)
+        self.say('wait_until: %s not met in %.0f s' % (what, timeout)); return False
+
+    # ready-made conditions for wait_until
+    def near(self, i, j, d):
+        return lambda b: (lambda P, Q: math.hypot(P.x - Q.x, P.z - Q.z) < d)(b.player(i), b.player(j))
+
+    def in_state(self, i, *names):
+        return lambda b: b.player(i).st in names
+
+    def resting(self, i):
+        return lambda b: (lambda P: P.ok and not P.air and P.hs < 0.05)(b.player(i))
 
     def par(self, fns):
         ts = [threading.Thread(target=f) for f in fns]
@@ -380,12 +586,45 @@ class Bot:
         for t in ts: t.join()
 
     # ---------- recording / replay
+    # The trajectory, every emulated frame: the lab's /api/watch act=0xbf writes each live player object
+    # (every console, its own player and the copies of the others) to RUN/watch_<i>.bin, 'WTCA' records
+    # (F, vbl, len, then len bytes). The game's vbl counter is in the saved state: a replay from it
+    # has the same vbl at the same frame, the key the two runs are compared by.
+    def _watch(self, on):
+        L = self.lab
+        L.post('/api/watch?f1=-5')                      # (no record now: act=-1 closes the files, a write would reopen them empty)
+        if on:
+            L.post('/api/watch?act=-1')
+            L.post('/api/watch?f0=0&f1=2000000000&len=256&act=%d' % PLAYER_ACTOR)
+        else:
+            L.post('/api/watch?flush=1')
+
+    def _traj(self, n):
+        """the watch files read: {console: {vbl: [(x, y, z, ry, hs) raw, per player object in list order]}}"""
+        out = {}
+        for i in range(n):
+            fn = os.path.join(self.run, 'watch_%d.bin' % i)
+            d = open(fn, 'rb').read() if os.path.exists(fn) else b''
+            o = 0; t = {}
+            while o + 16 <= len(d):
+                mg, F, vbl, ln = struct.unpack_from('<4I', d, o); o += 16
+                if mg != 0x41435457 or o + ln > len(d): break
+                x, y, z = struct.unpack_from('<3i', d, o + OFF['pos'])
+                ry = struct.unpack_from('<h', d, o + OFF['ang'] + 2)[0]
+                hs = struct.unpack_from('<i', d, o + OFF['horz_speed'])[0]
+                t.setdefault(vbl, []).append([x, y, z, ry, hs]); o += ln
+            out[i] = t
+        self.lab.post('/api/watch?act=-1')
+        return out
+
     def record(self, path, slot=7):
         """pause, save the state (slot), load it (the replay starts from a load too), note every console's frame"""
         L = self.lab
         L.slot(slot, save=True, run=False); L.slot(slot, run=False)
         self.rec = dict(path=path, slot=slot, f0=L.frames(), t0=time.time(), n=len(L.state()))
         self.touch = {}; self.qend = {}
+        if self.run: self._watch(True)
+        else: self.say('record: no LABRUN (the lab run dir): the take keeps end positions only, no trajectory')
         L.pause(False)
 
     def stop(self, settle=4.0):
@@ -401,6 +640,10 @@ class Bot:
             time.sleep(0.03)
         L.post('/api/pause?on=1'); time.sleep(0.2)
         f1 = L.frames()
+        traj = None
+        if self.run:
+            self._watch(False); traj = self._traj(self.rec['n'])
+            json.dump({str(i): {str(k): v for k, v in t.items()} for i, t in traj.items()}, open(self.rec['path'][:-5] + '.traj.json' if self.rec['path'].endswith('.json') else self.rec['path'] + '.traj.json', 'w'))
         ev = []
         for line in L.get('/api/rec', raw=True).decode().splitlines():
             p = line.split()
@@ -415,23 +658,35 @@ class Bot:
                    events=ev, end=end, note='i frame-from-start keys frames tx ty (bot.py)')
         json.dump(doc, open(self.rec['path'], 'w'))
         L.post('/api/pause?on=0')
-        self.say('recorded %s: %d inputs, %s frames' % (self.rec['path'], len(ev), doc['frames']))
+        self.say('recorded %s: %d inputs, %s frames%s' % (self.rec['path'], len(ev), doc['frames'],
+                 ', trajectory %s player-frames' % [sum(len(v) for v in t.values()) for t in traj.values()] if traj else ''))
         return doc
 
-    def replay(self, path, check=True, video=None, speed=0.5, scale=2):
-        """the same state, the same inputs, frame for frame; True if every player ends where it did.
-        video=out.mp4: both screens of every console side by side, 30 fps of emulated time (the lab slowed
-        to `speed` meanwhile so that no frame is missed; a frame missed anyway repeats the one before)"""
-        doc = json.load(open(path)); L = self.lab
-        L.slot(doc['slot'], run=False); self.touch = {}; self.qend = {}
-        n = len(doc['frames'])
-        for i in range(n):
+    def queue_take(self, doc, lab=None):
+        """a take's inputs queued on every console (paused, right after its state is loaded), frame for frame:
+        the gaps between entries as empty entries (no key, finger up, as when the take's queue ran dry)"""
+        L = lab or self.lab
+        for i in range(len(doc['frames'])):
             cur = 0
             for e in sorted([e for e in doc['events'] if e[0] == i], key=lambda e: e[1]):
                 if e[1] > cur: L.press(i, '', e[1] - cur); cur = e[1]
                 L.post('/api/press?i=%d&frames=%d%s%s' % (i, e[3], '&keys=' + keyname(e[2]) if e[2] else '',
                        '&tx=%d&ty=%d' % (e[4], e[5]) if e[4] >= 0 else ''))
                 cur += e[3]
+
+    def replay(self, path, check=True, video=None, speed=0.5, scale=2):
+        """the same state, the same inputs, frame for frame. Checked: every player object's position, angle
+        and speed at every emulated frame of the take (its .traj.json, when the take has one and LABRUN is
+        set), else the end positions. video=out.mp4: both screens of every console side by side, 30 fps of
+        emulated time (the lab slowed to `speed` meanwhile; a picture missed repeats the one before)"""
+        doc = json.load(open(path)); L = self.lab
+        tp = path[:-5] + '.traj.json' if path.endswith('.json') else path + '.traj.json'
+        ref = json.load(open(tp)) if os.path.exists(tp) else None
+        L.slot(doc['slot'], run=False); self.touch = {}; self.qend = {}
+        n = len(doc['frames'])
+        self.queue_take(doc)
+        watch = bool(self.run and ref)
+        if watch: self._watch(True)
         f0 = L.frames()
         goal = max(doc['frames'])
         cap = None
@@ -440,20 +695,43 @@ class Bot:
             cap = Capture(L, n, video, scale); cap.start()
         L.post('/api/pause?on=0')
         t0 = time.time()
-        while min(L.frames()[i] - f0[i] for i in range(n)) < goal and time.time() - t0 < goal / 20 / speed + 30: time.sleep(0.01)
+        while min(L.frames()[i] - f0[i] for i in range(n)) < goal + 2 and time.time() - t0 < goal / 20 / speed + 30: time.sleep(0.01)
         L.post('/api/pause?on=1'); time.sleep(0.2)
         if cap:
             cap.stop(); L.post('/api/speed?x=1')
             self.say('video %s: %d frames (%d repeated)' % (video, cap.n, cap.rep))
         f1 = L.frames()
         ok = True
-        for i in range(n):
-            P = self.player(i); e = doc['end'][str(i)]
-            same = [round(P.x, 3), round(P.y, 3), round(P.z, 3), P.ry] == e
-            ok &= same
-            self.say('replay %d: end (%.1f %.1f %.1f) %s recorded, +%d frames' % (i, P.x, P.y, P.z, '=' if same else '!= %s' % e, f1[i] - f0[i]))
+        if watch:
+            self._watch(False); got = self._traj(n)
+            ok, rep = compare_traj(ref, got)
+            for line in rep: self.say('replay ' + line)
+        else:
+            for i in range(n):
+                P = self.player(i); e = doc['end'][str(i)]
+                same = [round(P.x, 3), round(P.y, 3), round(P.z, 3), P.ry] == e
+                ok &= same
+                self.say('replay %d: end (%.1f %.1f %.1f) %s recorded, +%d frames (end only: no trajectory)' % (i, P.x, P.y, P.z, '=' if same else '!= %s' % e, f1[i] - f0[i]))
         L.post('/api/pause?on=0')
         return ok
+
+
+def compare_traj(ref, got):
+    """ref: a take's .traj.json ({console: {vbl: [[x, y, z, ry, hs], ...]}}), got: a replay's. Every frame of the
+    take must be in the replay, the same. (ok, report lines)"""
+    ok = True; rep = []
+    for i, t in ref.items():
+        g = got.get(int(i), {}); keys = sorted(int(k) for k in t)
+        miss = [k for k in keys if k not in g]
+        # (the take's last frame may be cut between its two writes by the pause: a prefix there)
+        bad = [k for k in keys if k in g and ([list(v) for v in g[k]] if k != keys[-1] else [list(v) for v in g[k]][:len(t[str(k)])]) != t[str(k)]]
+        okc = not miss and not bad; ok &= okc
+        line = 'console %s: %d frames, %d player records: %s' % (i, len(keys), sum(len(v) for v in t.values()),
+               'identical' if okc else '%d missing, %d different' % (len(miss), len(bad)))
+        if bad:
+            k = bad[0]; line += '; first at vbl %d (frame %d of the take): %s vs %s' % (k, k - keys[0], t[str(k)], g[k])
+        rep.append(line)
+    return ok, rep
 
 
 class Capture(threading.Thread):
@@ -495,6 +773,21 @@ class Capture(threading.Thread):
         self.ff.stdin.close(); self.ff.wait()
 
 
+def _actor_ids():
+    """actor ids by name (take(i, 'coin')), from the lab's own table (lab/web/models.js: id: ["NAME", class, ...])"""
+    import re
+    out = {}
+    try:
+        for m in re.finditer(r'^\s+(\d+): \["([A-Z0-9_]+)"', open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'models.js')).read(), re.M):
+            out.setdefault(m.group(2).lower(), []).append(int(m.group(1)))
+    except OSError:
+        pass
+    out.setdefault('coin', [288]); out.setdefault('star', [178])
+    return out
+
+
+ACTOR_IDS = _actor_ids()
+
 KEYBITS = ['A', 'B', 'SELECT', 'START', 'RIGHT', 'LEFT', 'UP', 'DOWN', 'R', 'L', 'X', 'Y']
 
 
@@ -507,9 +800,10 @@ def main():
     ap.add_argument('--port', type=int, default=int(os.environ.get('XP', '8450')))
     ap.add_argument('--xmap', default=os.environ.get('XMAP'))
     ap.add_argument('--rom', default=os.environ.get('ROM'))
+    ap.add_argument('--run', default=os.environ.get('LABRUN'), help="the lab's --run dir (per-frame trajectories)")
     ap.add_argument('cmd'); ap.add_argument('args', nargs='*')
     A = ap.parse_args()
-    B = Bot(A.port, A.xmap, A.rom)
+    B = Bot(A.port, A.xmap, A.rom, run=A.run)
     a = A.args
     if A.cmd == 'state':
         for i in range(len(B.lab.state())): print(i, B.player(i), B.pad(i))

@@ -307,7 +307,7 @@ class Bot:
         K = self.stage(i) if jumps else None
         target = x if callable(x) else None
         t0 = time.time(); fails = 0; side = 0; sideT = 0; n = 0; cool = 0; sides = 0; runups = 0
-        hist = []; runup = None; walked = 0; dodges = 0
+        hist = []; runup = None; walked = 0; dodges = 0; gone = 0
         def start_runup(P, why):
             # back off along the line from the target, as far as RUNUP (less if the floor ends): then run at it
             ux, uz = (P.x - x), (P.z - z); dd = math.hypot(ux, uz) or 1; ux /= dd; uz /= dd
@@ -318,7 +318,13 @@ class Bot:
             return (P.x + ux * r, P.z + uz * r)
         while time.time() - t0 < timeout:
             P = self.player(i)
-            if not P.ok: time.sleep(0.05); continue
+            if not P.ok:
+                # (no player: a level loading, the console reset; gone for 2 s: given up)
+                gone = gone or time.time()
+                if time.time() - gone > 2:
+                    self.release(i, 1); self.say('goto %d: no player any more, given up' % i); return False
+                time.sleep(0.05); continue
+            gone = 0
             if target: x, z = target()
             if runup and math.hypot(runup[0] - P.x, runup[1] - P.z) < 70: runup = None; hist.clear(); n = 0
             dx, dz = x - P.x, z - P.z; d = math.hypot(dx, dz)
@@ -415,6 +421,8 @@ class Bot:
             self.drain(i, 2)     # (the queue short: latency; never empty: the finger would lift)
         self._send(i, '', 2, 0); self.release(i, 1)
         P = self.player(i)
+        if not P.ok:
+            self.say('goto %d: timeout, no player' % i); return False
         if target: x, z = target()
         self.say('goto %d: timeout at (%.0f %.0f), %.0f from the target' % (i, P.x, P.z, math.hypot(x - P.x, z - P.z)))
         return False

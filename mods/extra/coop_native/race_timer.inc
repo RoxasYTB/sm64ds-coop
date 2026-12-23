@@ -17,6 +17,7 @@
    reaches the goal. Alone, the retail clock again (from where the frames
    left it). */
 #include "game/stage/course_timer.h"
+#include "nitro/os/os_ticks.h"
 extern "C" CourseTimer g_race_timer;
 extern "C" u8 g_show_race_timer;
 extern "C" char _ZN11CourseTimer8get_timeEv[], _ZN11CourseTimer10stop_timerEv[], _ZN11CourseTimer11start_timerEv[], _ZN11CourseTimer11reset_timerEv[];

@@ -372,10 +372,10 @@ typedef struct CoopSnap {
 #define COOP_SNAPS 12
 struct SharedFileRef;
 typedef struct CoopLobby {
-    u32 fp[26];      /* 13 SharedFileRef: M/L/W x (body, head, wait, wait_end), Luigi's head BTP */
+    u32 fp[32];      /* 16 SharedFileRef: M/L/W x (body, head, wait, wait_end), Luigi's head BTP, M/L/W's capless heads */
     u8 done[4];      /* each figure set (or left a Yoshi) */
     u32 btp[12];     /* an empty texture sequence */
-    u32 nmat[12];    /* each model's material count (0 in the file while shown) */
+    u32 nmat[16];    /* each model's material count (0 in the file while shown) */
 } CoopLobby;
 typedef struct CoopSync {
     u8  seenDeath[4];

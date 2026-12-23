@@ -32,6 +32,18 @@ Luigi and Wario without their cap:
 [after](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-wario-fixed.png).
 In 4 players: [mirror-4p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/mirror-4p-fixed.png).
 
+- In the lobby, before the game starts, Mario, Luigi and Wario show up
+  without their cap when their player lost it, on every console. Each
+  player's own save says it. The "YOU ARE" screen shows your figure the same
+  way. The big face under it keeps its cap, as on the star select in the
+  game alone.
+
+![v1.3.6: the lobby with 4 players, all with their caps](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lobby-caps-v1.3.6.png)
+
+![Now: the host's Mario and a guest's Wario lost their caps, the same on all four DS](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lobby-caps-fixed.png)
+
+With 2 players, Luigi and Wario without their caps: [lobby-caps-2p-fixed.png](https://github.com/RoxasYTB/sm64ds-coop/releases/download/v1.3.7/lobby-caps-2p-fixed.png).
+
 ## Fixes
 
 - Coming back to a level with a character's cap ([#41](https://github.com/RoxasYTB/sm64ds-coop/issues/41)):

@@ -896,6 +896,42 @@ extern "C" int coop_lobby_char(int slot) {
     }
     return coop_saved_char_of(f, slot);
 }
+/* Each player's lost caps, as its own file has them (file_flags 24..26:
+   cap_loss.inc), in its lobby state: eventSeq and eventType are free there
+   (its name fills pos..hatCharacter, eventParam its length; in a stage they
+   carry the save words, coop_flags.cpp), so a mark there says the bits are
+   ours. The figures (coop_lobby_mario_x) and "YOU ARE" (lobby.inc) show a
+   player capless whose own file lost its character's cap, as the session
+   then does (coop_guest_file: a guest's own bits in the host's file). */
+#define COOP_LOBBY_CAP_SEQ 0xc0a0u /* | the bits */
+#define COOP_LOBBY_CAP_TYPE 0x5c
+extern "C" void coop_lobby_cap_out(void) {
+    CoopRuntime *rt = COOP_RT;
+    if (rt == 0 || !rt->active || (rt->localState.flags & COOP_FLAG_IN_STAGE))
+        return;
+    rt->localState.eventSeq = (u16)(COOP_LOBBY_CAP_SEQ | ((g_save_block.file.file_flags >> 24) & 7));
+    rt->localState.eventType = COOP_LOBBY_CAP_TYPE;
+}
+/* figure slot's player as character c (0..2): 1 capless, 0 not, -1 not known yet */
+extern "C" int coop_lobby_cap(int slot, int c) {
+    const CoopRuntime *rt = COOP_RT;
+    const CoopPlayerState *ps;
+    int aid;
+    if (c < 0 || c > 2)
+        return 0;
+    if (rt == 0 || (aid = coop_seat_aid(slot)) < 0)
+        return -1;
+    if (aid == rt->localAid)
+        return (int)(g_save_block.file.file_flags >> (24 + c)) & 1;
+    ps = &rt->peers[aid];
+    if (ps->magic == 0 || (rt->four && !coop_state_whole(aid)))
+        return -1;
+    if (ps->flags & COOP_FLAG_IN_STAGE)
+        return 0; /* (a game already running: its figure is the character it plays, its cap not in the state) */
+    if ((ps->eventSeq & ~7u) != COOP_LOBBY_CAP_SEQ || ps->eventType != COOP_LOBBY_CAP_TYPE)
+        return -1;
+    return (ps->eventSeq >> c) & 1;
+}
 
 /* ---- the link taken down for good (issue #8, log 255) ----
    coop_stop (mods/Link.cpp, its body here) called WM_End, which only

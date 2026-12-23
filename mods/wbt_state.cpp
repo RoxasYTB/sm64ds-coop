@@ -625,91 +625,10 @@ extern "C" void coop_fix_star_sel_icon(void) {
    coop_tick, every lobby frame. */
 #include "game/scene/versus_entry_object.h"
 #include "engine/file/shared_file_ref.h"
-#pragma thumb on
 extern void *g_mb_segment_buffer;
-/* The co-op lobby shows each player as the character saved in the host's file
-   (arc0 body + cap head, and the unused per-character lobby waits). Files: per character M, L, W: body, head, wait, wait_end;
-   then Luigi's head BTP. (code, not a table: a mod's .rodata does not survive the link) */
-static u16 coop_lobby_file(u32 i) {
-    switch (i) {
-    case 0: return DEG(180.72); case 1: return DEG(180.71); case 2: return DEG(7.05); case 3: return 1284;
-    case 4: return 32896; case 5: return DEG(180.69); case 6: return DEG(6.92); case 7: return 1261;
-    case 8: return DEG(181.02); case 9: return DEG(181.01); case 10: return 1363; case 11: return DEG(7.49);
-    default: return 32805; /* L_tx_headtrans.btp: Luigi's head shows its frame 0 */
-    }
+/* the body is coop_lobby_mario_x (mods/extra/coop_anim.cpp): each figure's
+   saved character, capless when that player's own file lost its cap */
+extern "C" void coop_lobby_mario_x(void);
+asm void coop_lobby_mario(void) {
+    b coop_lobby_mario_x
 }
-extern "C" int coop_lobby_char(int slot);
-extern "C" void coop_lobby_drop(void); /* mods/extra/coop_anim.cpp */
-extern "C" void coop_lobby_mario(void) {
-    SharedFileRef *m;
-    CoopSync *sy;
-    CoopLobby *l;
-    u8 *sc = (u8 *)g_current_scene;
-    dEntObj_c *e;
-    VsEntryPlayer *f;
-    u32 i, k;
-    int p, c;
-    if (sc == 0 || *(u16 *)(sc + 12) != 6 || (e = *(dEntObj_c **)(sc + 80)) == 0) {
-        if (g_mb_segment_buffer != 0)
-            coop_lobby_drop(); /* its 13 files (80 KB on the root heap) go */
-        return;
-    }
-    if (g_mb_segment_buffer == 0)
-        return;
-    sy = coop_get_sync();
-    if (sy->lobby == 0) {
-        l = (CoopLobby *)::operator new[](sizeof(CoopLobby));
-        if (l == 0)
-            return;
-        for (i = 0; i < sizeof(CoopLobby) / 4; i++)
-            ((u32 *)l)[i] = 0;
-        l->btp[0] = 65535; /* the empty eye sequence: any frame the counter reaches */
-        sy->lobby = l;
-        m = (SharedFileRef *)l->fp;
-        for (i = 0; i < 13; i++) {
-            m[i].init_handle(coop_lobby_file(i));
-            if (i == 12)
-                dExtAnmTexPat_c::load_file(m[i]);
-            else if ((i & 3) >= 2)
-                dExtFrameCtrl_c::load_file(m[i]);
-            else
-                dExtSimpleModel_c::load_file(m[i]);
-        }
-        for (i = 0; i < 13; i++)
-            if (m[i].file_ptr == 0) {
-                l->done[0] = l->done[1] = l->done[2] = l->done[3] = 1; /* (missing: the Yoshis stay) */
-                return;
-            }
-        dExtAnmTexPat_c::prepare(*(BMDFile *)m[5].file_ptr, *(BTPFile *)m[12].file_ptr);
-        for (i = 0; i < 12; i++)
-            l->nmat[i] = ((BMDFile *)m[i].file_ptr)->num_materials;
-    }
-    l = sy->lobby;
-    m = (SharedFileRef *)l->fp;
-    for (p = 0; p < 4; p++) {
-        f = &e->m_players[p];
-        if (l->done[p] || f->m_model.data.model_file == 0 || f->m_animation.data.model_file == 0)
-            continue;
-        c = coop_lobby_char(p);
-        if (c < 0)
-            continue; /* not known yet */
-        l->done[p] = 1;
-        if (c == 3)
-            continue; /* Yoshi: the lobby's own */
-        k = (u32)c * 4;
-        ((BMDFile *)m[k].file_ptr)->num_materials = (u16)l->nmat[k]; /* real counts while */
-        ((BMDFile *)m[k + 1].file_ptr)->num_materials = (u16)l->nmat[k + 1]; /* set_file builds */
-        f->m_animation.set_file((BMDFile *)m[k + 1].file_ptr, 1, 1); /* the head, where the Yoshi's was */
-        if (c == 1)
-            f->m_texture_sequence.set_file(*(BTPFile *)m[12].file_ptr, 0, 0, 0); /* Luigi: held on frame 0 */
-        else {
-            f->m_texture_sequence.file = (BTPFile *)l->btp; /* no Yoshi eyes */
-            f->m_texture_sequence.curr_frame = 0;
-        }
-        f->m_model.set_file((BMDFile *)m[k].file_ptr, 1, 1);
-        f->m_model.set_anim(*(BCAFile *)m[k + 2].file_ptr, 0, 0, 4096, 0);
-        f->m_model.data.model_file->num_materials = 0; /* the lobby paints its Yoshi colour into */
-        f->m_animation.data.model_file->num_materials = 0; /* every material it counts: none */
-    }
-}
-#pragma thumb off

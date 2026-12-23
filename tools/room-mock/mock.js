@@ -11,17 +11,22 @@
   const CHARS = ['mario', 'luigi', 'wario', 'yoshi'];
   const YOSHI = ['green', 'red', 'blue', 'yellow']; // the co-op's Yoshi by player slot: host green, then red, blue, yellow
 
-  /* sample rooms: the host's DS profile name (first player), a colour, who plays whom, the antenna */
+  /* sample rooms: the host's DS profile name (first player), a colour, who plays whom (seat
+     order), capless (Mario, Luigi and Wario's lost caps, file_flags 24..26), the antenna.
+     The host plays at once (no screen on its side); a guest hovering a room sees on the top
+     screen the room its beacon gives: the lobby's figures, taken in the lab (A.tops). */
   const ROOMS = [
-    { name: 'SAM', color: '#FF7320', players: ['mario', 'luigi', 'yoshi'], sig: 3 },
-    { name: 'LEA', color: '#A4D539', players: ['yoshi', 'yoshi', 'yoshi'], sig: 3 },
-    { name: 'MAXIME', color: '#5A8CFF', players: ['luigi'], sig: 2 },
-    { name: 'CHLOE', color: '#C060E0', players: ['wario', 'yoshi', 'luigi', 'yoshi'], sig: 1 },
-    { name: 'ALEXANDRE', color: '#E04848', players: ['mario', 'yoshi'], sig: 2 },
-    { name: 'NICO', color: '#F6A439', players: ['luigi', 'wario'], sig: 0 },
-    { name: 'EMMA', color: '#9AA0A8', players: ['yoshi', 'mario'], sig: 3 },
-    { name: 'TOM', color: '#E8B060', players: ['mario', 'luigi', 'wario', 'yoshi'], sig: 2 },
+    { name: 'SAM', color: '#FF7320', players: ['mario', 'luigi', 'wario', 'yoshi'], nocap: false, sig: 3 },
+    { name: 'LEA', color: '#A4D539', players: ['yoshi', 'yoshi', 'yoshi', 'yoshi'], nocap: false, sig: 3 },
+    { name: 'MAXIME', color: '#5A8CFF', players: ['luigi'], nocap: false, sig: 2 },
+    { name: 'CHLOE', color: '#C060E0', players: ['mario', 'luigi', 'wario'], nocap: true, sig: 1 },
+    { name: 'ALEXANDRE', color: '#E04848', players: ['mario', 'luigi'], nocap: false, sig: 2 },
+    { name: 'NICO', color: '#F6A439', players: ['wario', 'luigi', 'yoshi'], nocap: true, sig: 0 },
+    { name: 'EMMA', color: '#9AA0A8', players: ['yoshi', 'yoshi'], nocap: false, sig: 3 },
+    { name: 'TOM', color: '#E8B060', players: ['luigi', 'wario', 'yoshi', 'mario'], nocap: false, sig: 2 },
   ];
+  /* a room's top screen: its capture's name (M L W Y by seat, lower case capless) */
+  const topKey = r => r.players.map(p => p === 'yoshi' ? 'Y' : r.nocap ? p[0] : p[0].toUpperCase()).join('-');
 
   const S = { view: 'btm', z: 3, sel: 0, off: 0, n: 4, ph: null, cap: false, wave: false, pulse: true, title: 'CHOOSE A GAME' };
   {
@@ -43,6 +48,7 @@
   const IMG = {};
   const load = (k, src) => new Promise(ok => { const i = new Image(); i.onload = () => { IMG[k] = i; ok(); }; i.src = src; });
   const jobs = [load('top', A.top), load('parch', A.parch), load('f16', A.font16.img), load('f8', A.font8.img)];
+  for (const [k, v] of Object.entries(A.tops || {})) jobs.push(load('top:' + k, v));
   for (const [k, v] of Object.entries(A.sprites)) jobs.push(load(k, v));
 
   const tinted = new Map();                       // the 1-bit message font in a colour
@@ -212,6 +218,18 @@
   }
 
   /* --- frame --- */
+  /* the top screen: the hovered room as the lab shows it; no capture of that line-up: the
+     default lobby capture, dimmed, its line-up written over it */
+  function drawTop(o) {
+    const r = ROOMS.slice(0, S.n)[S.sel];
+    const img = r && IMG['top:' + topKey(r)];
+    o.drawImage(img || IMG.top, 0, 0);
+    if (r && !img) {
+      o.fillStyle = 'rgba(0,0,0,.6)'; o.fillRect(0, 0, W, H);
+      const s = topKey(r), w = width8(s);
+      text8(o, s, Math.round((W - w) / 2), 80, '#ffffff');
+    }
+  }
   const off = document.createElement('canvas');
   const cv = $('cv'), cx = cv.getContext('2d');
   let hits = [];
@@ -221,7 +239,7 @@
     if (off.width !== W || off.height !== h) { off.width = W; off.height = h; }
     const o = off.getContext('2d');
     o.fillStyle = '#101010'; o.fillRect(0, 0, W, h);
-    if (ds) o.drawImage(IMG.top, 0, 0);
+    if (ds) drawTop(o);
     o.save(); o.translate(0, ds ? H + GAP : 0);
     o.beginPath(); o.rect(0, 0, W, H); o.clip();
     hits = drawBottom(o, t);
@@ -280,10 +298,12 @@
     ROOMS.slice(0, S.n).forEach((r, i) => {
       const d = document.createElement('div'); d.className = 'room' + (i === S.sel ? ' sel' : '');
       const opt = (v, t) => `<option value="${v}">${t}</option>`;
-      d.innerHTML = `<input type="color"><input maxlength="10"><select class="sig">${[0, 1, 2, 3].map(k => opt(k, k + ' b.')).join('')}</select><div class="pl">${[0, 1, 2, 3].map(j =>
+      d.innerHTML = `<input type="color"><input maxlength="10"><select class="sig">${[0, 1, 2, 3].map(k => opt(k, k + ' b.')).join('')}</select><label class="nc"><input type="checkbox" class="cap"> sans casquette</label><div class="pl">${[0, 1, 2, 3].map(j =>
         `<select data-j="${j}">${(j ? opt('', '—') : '') + CHARS.map(c => opt(c, c === 'yoshi' ? 'Yoshi ' + YOSHI[j] : c[0].toUpperCase() + c.slice(1))).join('')}</select>`).join('')}</div>`;
       const [c, n] = d.querySelectorAll('input'), sg = d.querySelector('.sig');
       c.value = r.color; n.value = r.name; sg.value = r.sig;
+      const nc = d.querySelector('.cap'); nc.checked = r.nocap;
+      nc.onchange = () => { r.nocap = nc.checked; redraw(); };
       c.oninput = () => { r.color = c.value; redraw(); };
       n.oninput = () => { r.name = n.value.toUpperCase(); redraw(); };
       sg.onchange = () => { r.sig = +sg.value; redraw(); };

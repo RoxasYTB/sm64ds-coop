@@ -27,3 +27,15 @@ buttons: `../button-gen/js` (its `height`, `side`, `align`, `textY` options).
 
 Hash, for captures: `#cap=1&view=btm|ds&z=4&sel=1&off=0&n=6&ph=0.75`
 (`ph` fixes the pulse; `cap=1` shows the canvas alone).
+
+## Top screen: the hovered room
+
+The host starts its game at once (no screen on its side); the guests join it in
+the castle grounds. A guest hovering a room sees on the top screen what that
+room's beacon tells: who plays whom, in seat order, and their caps. Each line-up
+is a real lobby top screen, taken in the Coop Lab on a debug ROM (file A's
+character bytes and lost-cap bits set in the save, P1 hosts, the others join one
+by one), kept outside git in `~/youtube/drafts/room-mock/lab/` (`M-L-W-Y.png`,
+`m-l.png` capless, `Y-Y-Y-Y.png`...) and packed into `assets.js` by
+`extract_assets.py`. A line-up with no capture shows the default lobby, dimmed.
+The rooms' editor has a "sans casquette" box for Mario, Luigi and Wario.

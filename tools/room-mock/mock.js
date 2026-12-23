@@ -102,9 +102,9 @@
   /* --- PictoChat's layout, measured on its screen: title band 0..23, rooms in 4 rows
      of 32 from y 32, the room's letter in a square at the left, the name, a players box,
      the antenna; the choice: 4 corner brackets 4 px outside the row; Go back (B) at x 31,
-     Join (A) at x 144, y 170. Wider rows here (x 8..235): the life icons; a scroll bar
+     Join (A) at x 144, y 170. Wider rows here (x 4..239): the life icons; a scroll bar
      at the right when there are more than 4 rooms. --- */
-  const L = { x: 8, y: 32, w: 228, h: 32, rows: 4, barX: 246 };
+  const L = { x: 4, y: 32, w: 236, h: 32, rows: 4, barX: 249 };
   const DARK = '#4a1c08', PAPER = '#d3cb9a', PAPER2 = '#e8dfb0', BROWN = A.font8.brown;
   const VS_RED = '#F66220';                       // the retail VS button's wood (title_menu_E, median)
   function engraved(ctx, s, x, y, light) { text8(ctx, s, x, y + 1, light); return text8(ctx, s, x, y, DARK); }
@@ -137,16 +137,22 @@
     const ch = LETTERS[i % 26], g = A.font16.glyphs[ch];
     ctx.drawImage(IMG.f16, (g[0] % 16) * 16, Math.floor(g[0] / 16) * 16, g[1], 16, x + 8 + Math.round((24 - g[1]) / 2), y + 8, g[1], 16);
     // the host's name, small: the lobby names' font
-    text8(ctx, r.name.slice(0, 10), x + 36, y + 7, BROWN);
+    // (cut to what fits before the players box, 1 px clear: 56 px, 9 letters; 10 with I or L)
+    let nm = r.name.slice(0, 10);
+    while (nm && width8(nm) > 56) nm = nm.slice(0, -1);
+    text8(ctx, nm, x + 35, y + 7, BROWN);
     // who plays whom: the HUD's life icons (a Yoshi in its player's colour), n/4
-    const bx = x + 99, bw = 89;
+    const bx = x + 92, bw = 100;
     inset(ctx, bx, y + 3, bw, 26, PAPER2);
-    for (let j = r.players.length - 1; j >= 0; j--) {   // the host at the left, in front
-      const im = lifeIcon(r.players[j], j); ctx.drawImage(im, bx + 2 + j * 20, y + 4 + Math.round((24 - im.height) / 2));
-    }
+    // four slots of 24 px (a Yoshi's width), one per player, each icon centred in its own: the same
+    // columns in every room, the same room around each head whoever plays
+    const ims = r.players.map((p, j) => lifeIcon(p, j));
+    const xs = ims.map((im, j) => bx + 2 + j * 24 + Math.floor((24 - im.width) / 2));
+    for (let j = ims.length - 1; j >= 0; j--)     // the host at the left, in front
+      ctx.drawImage(ims[j], xs[j], y + 4 + Math.round((24 - ims[j].height) / 2));
     const c = r.players.length + '/4';
-    text8(ctx, c, x + 190, y + 6, BROWN);
-    ctx.drawImage(IMG['signal' + r.sig], x + 210, y + 8);   // (clear of the count)
+    text8(ctx, c, x + 195, y + 6, BROWN);
+    ctx.drawImage(IMG['signal' + r.sig], x + 219, y + 8);   // 5 px clear of the count
   }
   function scrollBar(ctx, n) {                    // a dark veined groove, a thin wooden thumb
     const top = L.y, len = L.rows * L.h, x = L.barX;

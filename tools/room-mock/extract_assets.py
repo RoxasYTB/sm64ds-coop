@@ -157,14 +157,14 @@ row = lambda P, r: {k: P[r * 16 + k] for k in range(1, 16)}
 ci = sheet('EUR/ENG/d_2d_cmn_icon_E_ncg.bin')
 up = pal(ARC['d_2d_upr_icon_P_ncl.bin'])
 for nm, (c0, r) in {'mario': (9, 1), 'luigi': (12, 2), 'wario': (15, 3)}.items():
-    S['life_' + nm] = png(ci[24:48, c0 * 8:c0 * 8 + 24], row(up, r))
+    S['life_' + nm] = png(crop_box(ci[24:48, c0 * 8:c0 * 8 + 24]), row(up, r))   # (cropped: spaced by their real widths)
 # Yoshi in the co-op's colours (host green, then red, blue, yellow): the VS rows
 # (arc0 d_2d_battle_btm_icon_ncl, at row 9: 10 red, 11 blue, 12 yellow, 13 green),
 # whose scales (14, 15) are black: the story Yoshi's red-orange, on every Yoshi
 vs = pal(load('d_2d_battle_btm_icon_ncl.bin'))
 for nm, r in {'green': 4, 'red': 1, 'blue': 2, 'yellow': 3}.items():
     c = row(vs, r); c[14], c[15] = up[4 * 16 + 14], up[4 * 16 + 15]
-    S['life_yoshi_' + nm] = png(ci[24:40, 18 * 8:18 * 8 + 24], c)
+    S['life_yoshi_' + nm] = png(crop_box(ci[24:40, 18 * 8:18 * 8 + 24]), c)
 cm = sheet('d_2d_battle_cmn_icon_E_ncg.bin')
 P10 = pal(ARC['#cee10'])[8 * 16:9 * 16]
 LIT3 = {15: (0, 0, 0), 5: (0xfb, 0xfb, 0xfb), 11: (0x38, 0xb2, 0x49)}

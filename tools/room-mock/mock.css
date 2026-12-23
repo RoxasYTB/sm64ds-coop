@@ -1,0 +1,38 @@
+/* the button generator's look (lab/web), trimmed */
+:root {
+  color-scheme: dark;
+  --bg1: #181818; --bg2: #1f1f1f; --bg3: #262626; --line: #2b2b2b; --ink: #070708;
+  --tx: #cccccc; --tx2: #9d9d9d; --hi: #f0f0f0; --gold: #ffc83d; --gold-ink: #4a2a00;
+  --ui: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg2); color: var(--tx); font: 12px/1.45 var(--ui); display: flex; flex-direction: column; }
+.dim { color: var(--tx2); }
+header { display: flex; gap: 12px; align-items: baseline; padding: 10px 16px; background: var(--bg1); border-bottom: 1px solid var(--ink); }
+header b { font-size: 15px; color: var(--hi); }
+main { flex: 1; display: flex; min-height: 0; }
+aside { width: 290px; flex: none; overflow: auto; background: var(--bg1); border-right: 1px solid var(--ink); padding: 4px 14px 14px; }
+section { border-bottom: 1px solid var(--line); padding: 10px 0; }
+h3 { margin: 0 0 8px; font-size: 13px; color: var(--hi); }
+p { margin: 6px 0 0; font-size: 11.5px; }
+.row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.row input[type=range] { flex: 1; }
+input, button { font: inherit; color: var(--tx); }
+input:not([type]), input[type=text] { width: 100%; background: #111112; border: 1px solid var(--ink); border-radius: 6px; padding: 6px 8px; text-transform: uppercase; }
+input[type=color] { width: 30px; height: 24px; padding: 0; border: 1px solid var(--ink); background: none; }
+.seg { display: flex; border: 1px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.seg button { flex: 1; padding: 6px 4px; background: var(--bg3); border: 0; cursor: pointer; }
+.seg button.on { background: linear-gradient(#fff2a0, #ffd23c 50%, #f4a118); color: var(--gold-ink); font-weight: 600; }
+.room { display: grid; grid-template-columns: 30px 1fr 52px; gap: 6px; align-items: center; margin-top: 8px; }
+.room.sel input:not([type]) { border-color: var(--gold); }
+.room .pl { grid-column: 2 / 4; display: flex; gap: 4px; flex-wrap: wrap; }
+.room .pl button { padding: 2px 6px; border-radius: 5px; border: 1px solid var(--ink); background: var(--bg3); cursor: pointer; }
+.room .pl button.on { background: #3d3418; color: var(--gold); }
+.room select { background: var(--bg3); border: 1px solid var(--ink); border-radius: 5px; color: var(--tx); }
+#stage { flex: 1; display: grid; place-items: center; overflow: auto; background: radial-gradient(circle at 50% 40%, #2a2d33, #121315); padding: 20px; }
+#cv { image-rendering: pixelated; image-rendering: crisp-edges; box-shadow: 0 10px 40px #000a; }
+footer { padding: 6px 16px; background: var(--bg1); border-top: 1px solid var(--ink); font-size: 11px; }
+body.capture header, body.capture aside, body.capture footer { display: none; }
+body.capture #stage { padding: 0; background: #000; place-items: start; }
+body.capture #cv { box-shadow: none; }

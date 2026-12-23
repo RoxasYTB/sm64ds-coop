@@ -1,6 +1,9 @@
 /* Wooden title-menu button renderer (Super Mario 64 DS style).
  *
- * render({ text, color, variant, icon, minWidth, bounce, contrast }) → { w, h, data }
+ * render({ text, color, variant, icon, minWidth, maxWidth, bounce, contrast,
+ *          height, textY, side, align }) → { w, h, data }
+ * (height: 40 by default, the letters stay centred unless textY moves them; side: px kept
+ * free on the right; align: "left")
  * (the grain's seed comes from the text; `seed` overrides it)
  * data: RGBA bytes, 1 px per DS pixel, every colour on the DS's RGB555 grid.
  *
@@ -142,7 +145,7 @@
   };
   const ICON_PAL = ['411000', '391808', '291810', '291818', '626262', 'ffffff', '625a62', '525252', '5a2010', '413939', '392020', '391008', '291010', '201810', '181818'];
   const ICON = ['0123222222222210', '1455555555555560', '1444444644444470', '1444555555554478', '1444444444444470', '1444445555444470', '1777777777777790', '1aaaaaaaaaaaaaa0', 'b555555555555550', 'b555522222255550', 'b555522222255550', 'b555522bb2255550', 'b535555555555350', 'bc3d52ccc225e5d0', '153552cc22255350', '0111bb1bbbbbbb00'];
-  const H = 40;
+  const H0 = 40;                                   // the title menu's buttons; opts.height for others
 
   /* The ADVENTURE button, the widest of the title menu, is 120 px: a longer text
      is drawn tighter (1 px gaps), then narrower, one column at a time over the whole
@@ -175,7 +178,7 @@
   function layout(opts) {
     const base = Font.glyphs(opts.text);
     const icon = !!opts.icon;
-    const side = icon ? 24 : 4;                      // icon block: 1 gap + 16 + 7 to the edge
+    const side = icon ? 24 : opts.side > 4 ? opts.side | 0 : 4;   // icon block: 1 gap + 16 + 7 to the edge; opts.side: room kept on the right
     const maxW = Math.max(40, opts.maxWidth || MAX_W);
     const avail = maxW - 12 - side;
     const width = list => list.reduce((t, g, i) => t + (i === list.length - 1 ? g.w : g.adv), 0);
@@ -196,7 +199,7 @@
     gl.forEach((g, i) => { g.x = x; x += i === gl.length - 1 ? g.w : g.adv; });
     const w = Math.max(opts.minWidth | 0, tw + 8 + 4 + side, 24);   // past maxW only when the text cannot be squeezed more
     const regionW = w - 4 - side;
-    const x0 = 4 + Math.floor((regionW - tw) / 2);
+    const x0 = opts.align === 'left' ? 8 : 4 + Math.floor((regionW - tw) / 2);
     return { gl, tw, w, x0, icon, squeezed };
   }
 
@@ -213,6 +216,8 @@
     const r = rng(opts.seed !== undefined ? opts.seed : seedFor(opts.text, opts.variant));
     const col = makeRecolor(opts.color || BASE);
     const { gl, w, x0, icon } = layout(opts);
+    const H = Math.max(28, opts.height | 0 || H0);
+    const ty = opts.textY !== undefined ? opts.textY | 0 : Math.round((H - H0) / 2);   // the letters move with the height
     const data = new Uint8ClampedArray(w * H * 4);
     const inside = (x, y) => {
       if (x < 0 || y < 0 || x >= w || y >= H) return false;
@@ -231,7 +236,7 @@
       g.rows.forEach((row, j) => {
         const sx = Math.round(shear * (mid - j));
         for (let i = 0; i < row.length; i++) if (row[i] === '#') {
-          const x = x0 + g.x + i + sx, y = g.top + j + dy;
+          const x = x0 + g.x + i + sx, y = g.top + j + dy + ty;
           if (x > 4 && x < w - 5 && y > 5 && y < H - 5) M[y * w + x] = 1;
         }
       });
@@ -239,7 +244,7 @@
         g.rows.forEach((row, j) => {
           const sx = Math.round(shear * (mid - j));
           for (let i = 0; i < row.length; i++) {
-            const x = x0 + g.x + i + sx, y = g.top + j + dy;
+            const x = x0 + g.x + i + sx, y = g.top + j + dy + ty;
             if (!isM(x, y)) continue;
             const n = [isM(x - 1, y), isM(x + 1, y), isM(x, y - 1), isM(x, y + 1)];
             const free = n.filter(v => !v).length;
@@ -263,7 +268,7 @@
     const nh = 2 + Math.floor(r() * 2) + Math.floor(w / 70);
     for (let k = 0; k < nh; k++) {
       const big = k < 2;
-      hills.push({ x: -6 + r() * (w + 12), y: 4 + r() * 32,
+      hills.push({ x: -6 + r() * (w + 12), y: 4 + r() * (H - 8),
         rx: big ? 22 + r() * 30 : 12 + r() * 14, ry: big ? 6 + r() * 6 : 3.5 + r() * 3,
         a: (r() < .5 ? -1 : 1) * per * (big ? 1.6 + r() * 1.6 : 1.2 + r() * 1.2), p: 1.6 + r() * .8 });
     }
@@ -288,7 +293,7 @@
       const f = ((t % 1) + 1) % 1, ramp = Math.min(1, f * 3) * (1 - .55 * f);   // a ring, then lighter wood that darkens slowly to the next
       let v = .8 * ramp + .4 * tone(u, v0) + .05 * fib(u, h) - 1.3 * ringAt[y * w + x];   // the vein: part of the tone; the bands follow the rings (flames)
       v += .5 * Math.max(0, 1 - (y - 5) / 7);         // lighter under the top bevel, as on HOST/JOIN
-      v -= .3 * Math.max(0, (y - 30) / 5);            // darker over the bottom bevel
+      v -= .3 * Math.max(0, (y - (H - 10)) / 5);            // darker over the bottom bevel
       v -= .5 * Math.max(0, (x - (w - 9)) / 4);       // and towards the right bevel
       field[y * w + x] = v;
       if (inside(x, y)) ids.push(y * w + x);

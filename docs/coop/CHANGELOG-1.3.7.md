@@ -27,3 +27,13 @@ version (`COOP_PROTO` to raise at release).
   them from the records, so a cap lost or found reaches the others with the
   inputs, in the same frame on all. The Toad's held cap stays out of the
   level's fingerprint (its place depends on the camera).
+
+## Fixes
+
+- Issue #41: a player who left a level wearing a character's cap (Yoshi
+  with Mario's cap, say) and came back no longer shows the cap change on
+  the others' screens, in the old form, as they arrive: their copy takes
+  the form they come back in at once. The cap that came back to its place
+  when they took it is now carried to the player who joins: it was on the
+  console that stayed only, on its minimap, and the player who stayed could
+  take it there.

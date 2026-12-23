@@ -8,6 +8,21 @@
 static void coop_peer_counters(int slot);
 static void coop_voice_sync(void);
 static void coop_red_prep(void);
+/* (issue #41) a cap change run to its end at once: set_new_hat_character only
+   starts it (m_cap_flags 1), and update_character_change then takes ~2 s,
+   the old form's model drawn and the change's flicker shown (a returning
+   player's copy, hidden in the cap form it left with, played the change
+   there while its owner, back as itself, had none). Each step's timer is
+   zero, so every step ends in one call. */
+#define COOP_CAP_CHANGE_STEPS 8
+static void coop_cap_change_now(daPly_c *q) {
+    int k;
+    for (k = 0; k < COOP_CAP_CHANGE_STEPS && (q->m_cap_flags & 7) != 0; k++) {
+        q->m_cap_timer = 0;
+        q->update_character_change();
+    }
+    q->m_cap_palette_blend = 0;
+}
 static void coop_sync_spawn(CoopSyncMember *pm) {
     daPly_c *me = g_players[0], *q = g_players[pm->slot];
     FxVec3 other;
@@ -53,6 +68,7 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
                Spawn (sch); here the cap change, quiet (log 257) */
             coop_log(257, s_sync.F, q->create_param & 3, pm->sch & 3);
             q->set_new_hat_character(pm->sch & 3u, 0, 1);
+            coop_cap_change_now(q);
         }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
         const CoopLinkStepIn *r = &pm->in[COOP_LS_MEET & 31];

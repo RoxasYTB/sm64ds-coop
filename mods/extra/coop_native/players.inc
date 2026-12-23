@@ -185,8 +185,11 @@ extern "C" u16 g_next_scene_id;
 extern "C" u8 g_scene_alive;
 static void coop_cap_enemy_hook(void);
 extern "C" void coop_save_frame(void); /* coop_save.cpp: the backup writer */
+extern "C" void coop_lobby_drop_old(void); /* coop_anim.cpp: the lobby's files */
 extern "C" void coop_sync_pre_scene(void) {
     coop_save_frame(); /* (its hooks before coop_prof's) */
+    if (g_scene_alive == 0)
+        coop_lobby_drop_old(); /* (the old scene gone: the lobby's files with it) */
     MI_CpuClear8(s_kill_a, sizeof(s_kill_a)); /* (the scene's actors go) */
     if (coop_is_active())
         coop_cap_enemy_hook(); /* (before the stage's enemies are made) */

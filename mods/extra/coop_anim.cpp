@@ -591,6 +591,18 @@ extern "C" void coop_lobby_drop(void) {
             m[i].release();
     ::operator delete[](l);
 }
+/* A scene about to be created, the old one gone (coop_sync_pre_scene,
+   g_scene_alive 0: dScene_c::after_cleanup_resources): the
+   lobby's files go now, before the next scene's init. Its first frame was
+   too late: the main menu after "YOU ARE" takes 257 KB in one block at its
+   init, which the French game's heap no longer had with them (a white
+   screen, log 191). */
+extern "C" void coop_lobby_drop_old(void) {
+    if (g_mb_segment_buffer != 0 && coop_get_sync()->lobby != 0) {
+        coop_lobby_drop();
+        coop_log(196, (int)Memory::root_heap_ptr->v_max_allocatable_size(), 0, 0);
+    }
+}
 
 /* The co-op lobby (scene ENTRY, 6) shows each player as the character saved
    in the host's file (arc0 body + head, and the unused per-character lobby

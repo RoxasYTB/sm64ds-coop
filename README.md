@@ -254,36 +254,36 @@ consoles, also between different models (see [Real hardware](#real-hardware)).
 ### Host and join
 
 1. Host: in the main menu, choose HOST, then the save file everyone
-   will play on.
-2. Guests (up to three): choose JOIN, wait on the *LOADING GAME
-   DATA...* screen until the host has picked a file, then walk into the lobby.
-   Guests play on the host's save, not on their own.
-3. Once every figure stands still at its place, the host touches *Touch to
-   start*.
+   will play on. The host's game starts at once; its room gets the first
+   free letter (A, B, ...) and stays open for the whole game.
+2. Guests (up to three): choose JOIN. The rooms screen lists every game
+   nearby with its letter, the host's name and how many play in it; the top
+   screen shows who plays in the room you point at. Pick one with A.
+3. *JOINING...* while the guest gets the host's save, then the guest's
+   character walks in, *YOU ARE* shows who it plays, and it starts in the
+   castle grounds. Guests play on the host's save, not on their own. A full
+   room (4/4) cannot be joined.
 
 <table>
 <tr>
-<td width="25%"><img src="docs/screenshots/ds-menu.png" alt="DS menu"></td>
-<td width="25%"><img src="docs/screenshots/title-host-join.png" alt="Title screen with HOST and JOIN"></td>
-<td width="25%"><img src="docs/screenshots/lobby.png" alt="Lobby"></td>
-<td width="25%"><img src="docs/screenshots/you-are.png" alt="YOU ARE screen"></td>
+<td width="33%"><img src="docs/screenshots/ds-menu.png" alt="DS menu"></td>
+<td width="33%"><img src="docs/screenshots/title-host-join.png" alt="Title screen with HOST and JOIN"></td>
+<td width="33%"><img src="docs/screenshots/rooms-waiting.png" alt="Rooms screen: WAITING FOR A HOST..."></td>
 </tr>
 <tr>
 <td><b>1. DS menu.</b> The patched cartridge shows its own icon (Mario and Luigi) and the title <i>Super Mario 64 DS CO-OP</i>.</td>
 <td><b>2. Title screen.</b> The solo Adventure button is replaced by <b>HOST</b> and <b>JOIN</b>.</td>
-<td><b>3. Lobby.</b> Both players walk in as the characters they play in the save file, here Mario and Luigi.</td>
-<td><b>4. "YOU ARE".</b> Each console points at its own player, with that character's head and voice.</td>
-</tr>
-</table>
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/lobby-mario-luigi.png" alt="Lobby on both consoles"></td>
-<td width="50%"><img src="docs/screenshots/lobby-saved-characters.png" alt="Lobby keeps the saved characters"></td>
+<td><b>3. No room yet.</b> After JOIN, the guest waits for a host: <i>WAITING FOR A HOST...</i></td>
 </tr>
 <tr>
-<td><b>The lobby on both consoles.</b> Host and guest see the same lobby and the host's name.</td>
-<td><b>Characters are remembered.</b> The lobby shows the character each player last used in this save (here Mario and the red Yoshi), not two Yoshis.</td>
+<td><img src="docs/screenshots/rooms-list.png" alt="Rooms screen with room A"></td>
+<td><img src="docs/screenshots/rooms-joining.png" alt="JOINING..."></td>
+<td><img src="docs/screenshots/you-are.png" alt="YOU ARE screen"></td>
+</tr>
+<tr>
+<td><b>4. Room A.</b> The host's name, its players' characters and 1/4. The top screen shows the room's line-up, here the host's Mario.</td>
+<td><b>5. JOINING...</b> The guest gets the host's save while its character walks in.</td>
+<td><b>6. "YOU ARE".</b> The arrow points at the guest's own player, with its character's head and voice; then it starts in the castle grounds.</td>
 </tr>
 </table>
 
@@ -291,15 +291,15 @@ Every console must run exactly the same version of the patch. If JOIN never
 finds the host, check that first, then (in melonDS) that every window came
 from *Launch new instance*.
 
-If a console leaves or stops answering for about five seconds, the others get
-*Partner disconnected*: press A, the host plays on alone and a guest goes back
-to the title screen. If the host quits, everyone starts over: a DS game cannot
-pass the host role to another console.
+If a guest leaves or stops answering, the host and the others play on, and
+the room is open again for the next one. If the host quits, its room leaves
+the list and its guests get *CONNECTION LOST*: a DS game cannot pass the host
+role to another console.
 
 ### Saves
 
-- The host's save file is the one everyone plays; it is sent to the guests in
-  the lobby and only the host's console writes it. A guest's own save files
+- The host's save file is the one everyone plays; it is sent to the guests
+  when they join and only the host's console writes it. A guest's own save files
   are never touched (up to 1.3.2 a guest's save wrote the host's file over
   the guest's file in the same slot, issue #10).
 - melonDS writes the save next to the ROM, under the ROM's name:
@@ -492,8 +492,8 @@ unchanged. Everything that decides the *world* had to stop depending on
   The bars take the worst of the radio level, the time spent waiting for the
   other console, the gaps between its packets and the frames with no packet;
   they drop at once and rise one bar at a time. The empty icon blinks when
-  the link is lost. The guest's "LOADING GAME DATA..." screen and the lobby
-  show the radio level.
+  the link is lost. It shows only in play with another player linked: not
+  in the rooms screen, JOINING... or YOU ARE, nor for a host playing alone.
 
 ### Sessions that start mid-level
 

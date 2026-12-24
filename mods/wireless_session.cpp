@@ -1534,6 +1534,7 @@ static void coop_on_scan(void *arg) {
     rt->wmState = COOP_WM_CHILD_SCAN_RETRY;
 }
 
+extern "C" void coop_scan_aim(u16 *bssid);
 void coop_start_next_scan(CoopRuntime *rt) {
     WMScanParam *sp = (WMScanParam *)rt->scanParamBuf;
     u16 ch = 1;
@@ -1541,9 +1542,7 @@ void coop_start_next_scan(CoopRuntime *rt) {
     sp->scan_buf = (WMBssDesc *)rt->scanBssBuf;
     sp->channel = ch;
     sp->max_channel_time = 200;
-    sp->bssid[0] = 65535;
-    sp->bssid[1] = 65535;
-    sp->bssid[2] = 65535;
+    coop_scan_aim(sp->bssid); /* (rooms.inc: any host, or one room's) */
     rt->wmState = COOP_WM_CHILD_SCAN;
     rt->sendCooldown = 0;
     if (WM_StartScan(coop_on_scan, sp) != WM_ERRCODE_OPERATING)

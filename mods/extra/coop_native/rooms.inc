@@ -41,6 +41,7 @@ void OS_GetMacAddress(void *p);
 void session_leave(void);
 extern u8 g_link_local_player_id;
 extern MBUserInfo g_player_profiles[];
+extern u8 g_debug_font_chars[];
 extern u8 g_session_slot_present[4];
 extern s8 g_session_slot_rank[4];
 extern u16 g_coop_proto_want;
@@ -57,6 +58,7 @@ extern u16 g_coop_proto_want;
 #define COOP_RM_BEACON_LEN  32
 #define COOP_RM_BEACON_VER  1
 #define COOP_RM_NONE        0xff
+#define COOP_RM_FLAG_LOBBY  1    /* beacon flags: the host still in its lobby (not started) */
 #define COOP_RM_WHO_CAPLESS 4
 #define COOP_RM_GI_USER     16   /* gameInfo: userGameInfo's offset (WMGameInfo) */
 #define COOP_RM_GI_USER_LEN 10
@@ -91,6 +93,7 @@ struct CoopRoom {
     u8 used, letter, sig, n, nameLen, claimed;
     u8 who[4];
     u8 fresh;      /* frames since first heard (used 1: its letter still by (claimed, mac), COOP_RM_SETTLE) */
+    u8 flags;      /* the beacon's (COOP_RM_FLAG_LOBBY) */
     u16 name[10];
     u16 age;
 };
@@ -206,7 +209,10 @@ extern "C" void coop_scan_aim(u16 *bssid) {
         MI_CpuCopy8(r->mac, bssid, 6);
 }
 
-/* ---- the list: the pending slots in, the old ones out, the letters */
+/* ---- the list: the pending slots in, the old ones out, the letters (ov075:
+   only in the lobby scene, coop_rooms_tick) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 static void coop_rooms_letters(void) {
     int i, j, n = 0, m = 0;
     u32 taken = 0;
@@ -278,6 +284,7 @@ static void coop_rooms_take(void) {
             r->claimed = p->b.letter;
             r->n = (u8)(p->b.n < 1 ? 1 : p->b.n > COOP_MAX_PLAYERS ? COOP_MAX_PLAYERS : p->b.n);
             r->nameLen = (u8)(p->b.nameLen > 10 ? 10 : p->b.nameLen);
+            r->flags = p->b.flags;
             MI_CpuCopy8((const void *)p->b.who, r->who, 4);
             MI_CpuCopy8((const void *)p->b.name, r->name, sizeof(r->name));
         }
@@ -291,6 +298,7 @@ static void coop_rooms_age(void) {
         if (s_room[i].used && ++s_room[i].age > COOP_RM_AGE_OUT)
             s_room[i].used = 0;
 }
+#pragma section coop_rmui end
 static void coop_rooms_clear(void) {
     int i;
     for (i = 0; i < COOP_RM_MAX; i++)
@@ -395,7 +403,7 @@ static void coop_rooms_beacon(const CoopRuntime *rt) {
         b->who[n++] = (u8)(c | (cap ? COOP_RM_WHO_CAPLESS : 0));
     }
     b->n = (u8)n;
-    b->flags = 0;
+    b->flags = rt->started ? 0 : COOP_RM_FLAG_LOBBY;
     b->nameLen = (u8)(me.nickNameLength > 10 ? 10 : me.nickNameLength);
     for (a = 0; a < 10; a++)
         b->name[a] = a < b->nameLen ? me.nickName[a] : 0;
@@ -430,7 +438,7 @@ static void coop_rooms_tick(void) {
     s_rm_gt = g_global_timer;
     coop_rooms_own_cap(rt);
     /* joined: our screen down at "YOU ARE" (link mode 1: the link step that browses no longer runs) */
-    if (coop_rm_screen_is_on() && s_rm_state != COOP_RM_BROWSE && s_rm_state != COOP_RM_JOINING &&
+    if (coop_rm_screen_is_on() && !s_rm_host && s_rm_state != COOP_RM_BROWSE && s_rm_state != COOP_RM_JOINING &&
         (s_rm_state == COOP_RM_OFF || rt->introFrames || coop_intro_scene() != 0 || coop_entry_scene() == 0)) {
         s_rm_state = COOP_RM_OFF;
         coop_rm_screen_off();
@@ -450,7 +458,7 @@ static void coop_rooms_tick(void) {
             }
         }
     }
-    if (frame) {
+    if (frame && coop_entry_scene() != 0) { /* (ov075's: the lobby scene up) */
         coop_rooms_take();
         coop_rooms_age();
         coop_rooms_letters();
@@ -459,7 +467,7 @@ static void coop_rooms_tick(void) {
         return;
     /* the host: its letter, then its parent */
     if (s_prescan > 0) {
-        if (frame && s_prescan > 1)
+        if (frame && s_prescan > 1 && coop_entry_scene() != 0) /* (the list's letters: the lobby's) */
             s_prescan--;
         if (s_prescan == 1 && (rt->wmState == COOP_WM_CHILD_SCAN_RETRY || (rt->wmState == COOP_WM_CHILD_SCAN && s_scan_parked))) {
             int i, l = 0;
@@ -514,11 +522,9 @@ extern "C" int coop_rooms_enter(void) {
     CoopRuntime *rt = COOP_RM_RT;
     if (rt == 0)
         return 1;
-    if (rt->isHost) { /* straight into its game, open */
-        rt->started = 1;
-        rt->solo = 0;
-        coop_start_file();
-        return 1;
+    if (rt->isHost) { /* its lobby, open from now on (rooms.inc's beacon) */
+        s_rm_state = COOP_RM_OFF;
+        return 0;
     }
     s_rm_state = COOP_RM_BROWSE;
     s_rm_join_t = 0;
@@ -569,7 +575,6 @@ extern "C" int coop_rooms_enter(void) {
 static void *s_ui_p;        /* the buffers while the screen is up (0 off) */
 static volatile u8 s_rs_on; /* 0 off, 1 asked (OBJ hidden a frame), 2 up */
 static u32 s_rs_disp;       /* DISPCNT_SUB's OBJ mapping bits before */
-#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
 #pragma section coop_rmui begin
 static u32 s_rm_room_rgb[8] = {0xFF7320, 0xA4D539, 0x5A8CFF, 0xC060E0, 0xE04848, 0xF6A439, 0x9AA0A8, 0xE8B060};
 static u32 s_rm_blue_rgb[6] = {0x000000, 0xe3e3fb, 0xaaaafb, 0x8a8afb, 0x6169fb, 0x4149fb}; /* indices 1..6 */
@@ -599,6 +604,19 @@ static CoopRmText s_rm_text[5] = {
     {"W\xc3\x84HLE EIN SPIEL", "ZUR\xc3\x9c" "CK", "BEITRETEN", "WARTE AUF EINEN HOST...", "WARTE AUF HOST...", "VERBINDE..."},
     {"SCEGLI UNA PARTITA", "INDIETRO", "ENTRA", "IN ATTESA DI UN HOST...", "ATTESA DI UN HOST...", "CONNESSIONE..."},
     {"ELIGE UNA PARTIDA", "VOLVER", "UNIRSE", "ESPERANDO A UN ANFITRI\xc3\x93N...", "BUSCANDO ANFITRI\xc3\x93N...", "UNI\xc3\x89NDOSE..."},
+};
+
+/* the host's lobby: its two choices, then its start; a room's state in the
+   list (the debug font's 8x8 ASCII: 7 letters at most) */
+struct CoopHpText {
+    char now[12], wait[12], go[12], lobby[8], game[8];
+};
+static CoopHpText s_hp_text[5] = {
+    {"START NOW", "WAIT", "START", "LOBBY", "PLAYING"},
+    {"JOUER", "ATTENDRE", "LANCER", "SALON", "EN JEU"},
+    {"JETZT LOS", "WARTEN", "STARTEN", "LOBBY", "SPIELT"},
+    {"GIOCA ORA", "ASPETTA", "INIZIA", "LOBBY", "GIOCANO"},
+    {"JUGAR YA", "ESPERAR", "EMPEZAR", "SALA", "JUGANDO"},
 };
 
 /* the fonts' codes (coop_error.cpp's): ASCII, Latin-1 less 0x30, upper case */
@@ -688,6 +706,8 @@ struct CoopRmScreen {
     u32 row_key[COOP_RM_ROWS];
     u32 bar_key;
     s8 join_lit;     /* the JOIN plank drawn: 1 green, 0 grey, -1 none */
+    u8 hp_state;     /* the host's buttons: 0 START NOW / WAIT, 1 START */
+    u8 hp_go;        /* 1 pressed (its players still walking in), 2 started */
     s8 br_row;       /* the brackets' row drawn, -1 none */
     u16 br_under[400];
     u16 pulse;
@@ -729,17 +749,25 @@ static int coop_rm_ui_take(void) {
 }
 
 /* ---- the bitmap */
+/* (the host's: only the bottom 64 rows, four sprites from COOP_RM_HOST_VRAM,
+   the lobby's own tiles below it untouched) */
+#define COOP_RM_HOST_Y0     128
+#define COOP_RM_HOST_VRAM   0x10000 /* (2D tile sprites reach 32 KB: the rest of bank D is free) */
 static inline u16 *coop_rm_at(int x, int y) {
+    if (s_rm_host)
+        return (u16 *)(COOP_RM_VRAM + COOP_RM_HOST_VRAM + (((y - COOP_RM_HOST_Y0) >> 6) * 4 + (x >> 6)) * COOP_RM_BLOCK +
+                       (((y & 63) << 6) + (x & 63)) * 2);
     return (u16 *)(COOP_RM_VRAM + ((y >> 6) * 4 + (x >> 6)) * COOP_RM_BLOCK + (((y & 63) << 6) + (x & 63)) * 2);
 }
+static inline int coop_rm_row_ok(int y) { return (u32)y < 192 && (!s_rm_host || y >= COOP_RM_HOST_Y0); }
 static inline void coop_rm_px(int x, int y, u16 c) {
-    if ((u32)x < 256 && (u32)y < 192)
+    if ((u32)x < 256 && coop_rm_row_ok(y))
         *coop_rm_at(x, y) = c;
 }
 static void coop_rm_fill(int x, int y, int w, int h, u16 c) {
     int i, j;
     for (j = y; j < y + h; j++) {
-        if ((u32)j >= 192)
+        if (!coop_rm_row_ok(j))
             continue;
         for (i = x; i < x + w;) {
             u16 *p;
@@ -1111,7 +1139,19 @@ static void coop_rm_row(int k, const CoopRoom *r) {
     t[n] = COOP_RM_END;
     while (n > 0 && coop_rm_width8(t, n) > 56)
         t[--n] = COOP_RM_END;
-    coop_rm_text8(t, n, x + 35, y + 7, COOP_RM_BROWN);
+    coop_rm_text8(t, n, x + 35, y + 6, COOP_RM_BROWN);
+    /* under it, small: in its lobby or playing (the debug font, 8x8 ASCII 4bpp) */
+    {
+        const char *st = r->flags & COOP_RM_FLAG_LOBBY ? s_hp_text[s_rs.lang].lobby : s_hp_text[s_rs.lang].game;
+        int cx = x + 35, gx, gy;
+        for (; *st != 0; st++, cx += 7)
+            for (gy = 0; gy < 8; gy++) {
+                u32 row = ((const u32 *)g_debug_font_chars)[(u8)*st * 8 + gy];
+                for (gx = 0; gx < 8; gx++)
+                    if ((row >> (gx * 4)) & 15)
+                        coop_rm_px(cx + gx, y + 22 + gy, r->flags & COOP_RM_FLAG_LOBBY ? COOP_RM_C(0x38a030) : COOP_RM_C(0xb05020));
+            }
+    }
     /* who plays whom: a 24 px slot each, the host in front */
     bx = x + 92;
     coop_rm_inset(bx, y + 3, 100, 26, COOP_RM_PAPER2);
@@ -1141,6 +1181,7 @@ static u32 coop_rm_row_key(const CoopRoom *r) {
     k = (k ^ r->letter) * 16777619u;
     k = (k ^ r->n) * 16777619u;
     k = (k ^ r->sig) * 16777619u;
+    k = (k ^ r->flags) * 16777619u;
     for (i = 0; i < 4; i++)
         k = (k ^ (i < r->n ? r->who[i] : 0xff)) * 16777619u;
     for (i = 0; i < 10; i++)
@@ -1232,19 +1273,22 @@ static void coop_rm_bar(int n, int off) {
 }
 
 /* ---- the buttons: wood, the pad button's glyph, the label engraved */
-static void coop_rm_button(int x, const u8 *art, const u16 *pal, u32 col, int glyph_x, const char *label) {
+static void coop_rm_button_w(int x, int y, int w, const u8 *art, const u16 *pal, u32 col, int glyph_x, const char *label) {
     u8 t[24];
     int n = coop_rm_decode(t, label, 20), tw, x0, gx, gy;
-    coop_rm_fill(x, COOP_RM_BTN_Y, 80, 21, 0);
-    coop_rm_art(art, pal, 80, 21, x, COOP_RM_BTN_Y, 21);
+    coop_rm_fill(x, y, w, 21, 0);
+    coop_rm_art(art, pal, w, 21, x, y, 21);
     tw = 14 + 3 + coop_rm_width8(t, n);
-    x0 = x + (80 - tw + 1) / 2;
+    x0 = x + (w - tw + 1) / 2;
     for (gy = 0; gy < 16; gy++)
         for (gx = 0; gx < 14; gx++)
             if (coop_rm_sheet8_px(glyph_x + gx, 112 + gy))
-                coop_rm_px(x0 + gx, COOP_RM_BTN_Y + 1 + gy, COOP_RM_DARK);
-    coop_rm_text8(t, n, x0 + 17, COOP_RM_BTN_Y + 1, coop_rm_light(col));
-    coop_rm_text8(t, n, x0 + 17, COOP_RM_BTN_Y, COOP_RM_DARK);
+                coop_rm_px(x0 + gx, y + 1 + gy, COOP_RM_DARK);
+    coop_rm_text8(t, n, x0 + 17, y + 1, coop_rm_light(col));
+    coop_rm_text8(t, n, x0 + 17, y, COOP_RM_DARK);
+}
+static void coop_rm_button(int x, const u8 *art, const u16 *pal, u32 col, int glyph_x, const char *label) {
+    coop_rm_button_w(x, COOP_RM_BTN_Y, 80, art, pal, col, glyph_x, label);
 }
 static void coop_rm_join_button(int lit) {
     if (s_rs.join_lit == lit)
@@ -1354,6 +1398,19 @@ static int coop_rooms_gc_3(void *self) {
     int n = 0;
     if (s_rs_on == 0)
         return r;
+    if (s_rm_host) { /* the host's buttons: four 64x64 bitmap sprites at the bottom, in the lobby's last OAM slots */
+        if (s_rs_on == 2) {
+            for (i = 0; i < 4; i++) {
+                volatile u16 *e = COOP_RM_OAM + (COOP_RM_OAM_N - 4 + i) * 4;
+                e[0] = (u16)(COOP_RM_HOST_Y0 | 3 << 10);
+                e[1] = (u16)((i * 64) | 3 << 14);
+                e[2] = (u16)((COOP_RM_HOST_VRAM / 128 + i * (COOP_RM_BLOCK / 128)) | 15 << 12);
+            }
+            /* (bitmap sprites 1D, 128-byte steps; the lobby's tile sprites stay 2D) */
+            REG_DISPCNT_SUB = (REG_DISPCNT_SUB & ~((1u << 5) | (1u << 6) | (1u << 22))) | (1u << 6);
+        }
+        return r;
+    }
     if (s_rs_on == 1) { /* the VRAM fills: no sprite this frame */
         REG_DISPCNT_SUB = (REG_DISPCNT_SUB & ~COOP_RM_DISP_PLANES) | ((u32)GX_PLANEMASK_BG3 << 8);
         return r;
@@ -1410,6 +1467,7 @@ static void coop_rm_screen_off(void) { /* (resident: the tick's, ov075 maybe gon
     e = OS_DisableInterrupts();
     s_rs_on = 0;
     REG_DISPCNT_SUB = (REG_DISPCNT_SUB & ~COOP_RM_DISP_MASK) | (s_rs_disp & COOP_RM_DISP_MASK);
+    s_rm_host = 0;
     OS_RestoreInterrupts(e);
     s_ui_p = 0;
 }
@@ -1639,6 +1697,114 @@ static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
     }
     return 1;
 }
+/* ---- the host's lobby (after HOST): the lobby's own screen, its "TOUCH TO
+   START" bar under our two planks, START NOW (A) and WAIT (B); WAIT leaves
+   START (A) alone. A start waits for the players still walking in. */
+#define COOP_HP_W      112
+#define COOP_HP_Y      158 /* on the bar (y 152-185) */
+#define COOP_HP_NOW_X  12
+#define COOP_HP_WAIT_X 132
+#define COOP_HP_GO_X   72
+#define COOP_HP_WAIT_BLUE 0x5A8CFF
+#define REG_BG2CNT_SUB (*(volatile u16 *)0x0400100C)
+#define REG_BG0CNT_SUB (*(volatile u16 *)0x04001008)
+/* the lobby's "TOUCH TO START" off (rows 19-23 of sub BG2, the bar, GAMESTART_P,
+   and of BG0, its words; both text 32x32): the host's planks there, a guest
+   can't use it */
+static void coop_rm_bar_hide(void) {
+    int b, i;
+    for (b = 0; b < 2; b++) {
+        u16 *scr = (u16 *)(0x06200000 + (((b ? REG_BG2CNT_SUB : REG_BG0CNT_SUB) >> 8) & 31) * 0x800);
+        for (i = 19 * 32; i < 24 * 32; i++)
+            scr[i] = 0;
+    }
+}
+static void coop_hp_draw(void) {
+    const CoopHpText *t = &s_hp_text[s_rs.lang];
+    coop_rm_fill(0, COOP_RM_HOST_Y0, 256, 192 - COOP_RM_HOST_Y0, 0);
+    if (s_rs.hp_state == 0) {
+        coop_rm_button_w(COOP_HP_NOW_X, COOP_HP_Y, COOP_HP_W, s_rm_art_now, s_rm_art_now_pal, COOP_RM_JOIN_GREEN, 162, t->now);
+        coop_rm_button_w(COOP_HP_WAIT_X, COOP_HP_Y, COOP_HP_W, s_rm_art_wait, s_rm_art_wait_pal, COOP_HP_WAIT_BLUE, 178, t->wait);
+    } else {
+        coop_rm_button_w(COOP_HP_GO_X, COOP_HP_Y, COOP_HP_W, s_rm_art_now, s_rm_art_now_pal, COOP_RM_JOIN_GREEN, 162, t->go);
+    }
+}
+static void coop_hp_up(void) {
+    int l = get_language_index(), i, x, y;
+    void *f;
+    s_rs.lang = (u8)(l >= 0 && l < 5 ? l : 0);
+    f = load_file(COOP_RM_F_FONT8); /* (the 8x16 font only: the lobby's tiles are below COOP_RM_HOST_VRAM) */
+    if (f != 0) {
+        MIi_CpuCopy32(f, COOP_RM_VRAM + COOP_RM_FONT8_AT, COOP_RM_FONT8_BYTES);
+        deallocate(f);
+    }
+    for (i = 0; i < 256; i++) {
+        int w = 0;
+        for (x = 0; x < 8; x++)
+            for (y = 0; y < 16; y++)
+                if (coop_rm_f8_px(i, x, y)) {
+                    w = x + 1;
+                    break;
+                }
+        s_rs.w8[i] = (u8)w;
+    }
+    coop_hp_draw();
+    s_ui->live = 1;
+}
+static int coop_hp_hit(int tx, int ty, int x) {
+    return ty >= COOP_HP_Y - 4 && ty < COOP_HP_Y + 25 && tx >= x && tx < x + COOP_HP_W;
+}
+static void coop_hp_frame(CoopRuntime *rt, int block) {
+    u16 k = g_local_input_record.keys, down = (u16)(k & ~s_prev_keys);
+    u16 tch = g_local_input_record.touch.touch, tap = (u16)(tch && !s_prev_touch);
+    int tx = g_local_input_record.touch.x, ty = g_local_input_record.touch.y, i, go = 0;
+    s_prev_keys = k;
+    s_prev_touch = tch;
+    for (i = 0; i < 4; i++) { /* the lobby's own start (its bar, START) is ours now */
+        g_player_input_records[i].keys = 0;
+        g_player_input_records[i].touch.touch = 0;
+    }
+    if (s_rs_on == 0) {
+        if (!coop_rm_ui_take())
+            return;
+        coop_entry_gc_hook();
+        s_rs_disp = REG_DISPCNT_SUB;
+        s_rm_host = 1;
+        s_rs_on = 1;
+        return;
+    }
+    coop_entry_gc_hook(); /* (a reloaded overlay puts the scene's vtable back) */
+    if (s_rs_on == 1 || !s_ui->live) {
+        coop_hp_up();
+        s_rs_on = 2;
+    }
+    coop_rm_bar_hide();
+    if (s_rs.hp_go) {
+        if (s_rs.hp_go == 1 && !block) {
+            s_rs.hp_go = 2;
+            rt->started = 1; /* (coop_lobby_link: YOU ARE for everyone half a second later) */
+            rt->solo = 0;
+            rt->goDelay = 0;
+            coop_log(305, rt->connectedMask, 0, 0);
+        }
+        return;
+    }
+    if (s_rs.hp_state == 0) {
+        if ((down & (PAD_BUTTON_A | PAD_BUTTON_START)) || (tap && coop_hp_hit(tx, ty, COOP_HP_NOW_X))) {
+            go = 1;
+        } else if ((down & PAD_BUTTON_B) || (tap && coop_hp_hit(tx, ty, COOP_HP_WAIT_X))) {
+            sound_play_bank2_2_d(NCS_SE_SYS_DECIDE);
+            s_rs.hp_state = 1;
+            coop_hp_draw();
+        }
+    } else if ((down & (PAD_BUTTON_A | PAD_BUTTON_START)) || (tap && coop_hp_hit(tx, ty, COOP_HP_GO_X))) {
+        go = 1;
+    }
+    if (go) {
+        sound_play_bank2_2_d(NCS_SE_SYS_DECIDE);
+        s_rs.hp_go = 1;
+    }
+}
 #pragma section coop_rmui end
 static int coop_rooms_browse(void) {
     CoopRuntime *rt = COOP_RM_RT;
@@ -1661,6 +1827,10 @@ static int coop_rooms_browse(void) {
         }
         if (s_joined_t < 0xffff)
             s_joined_t++;
+        /* a room still in its lobby: JOINING... was the link's wait, now our
+           walk in and the lobby with the others until the host starts */
+        if (s_rs_on != 0 && !rt->hostStarted && s_joined_t >= 2)
+            coop_rm_screen_off();
         if (s_rs_on == 2)
             coop_rm_screen_draw();
         return 0;
@@ -1687,4 +1857,9 @@ static int coop_rooms_walking(dScEntry_c *s) {
     return 0;
 }
 static int coop_rooms_screen_on(void) { return s_rs_on != 0; }
+#pragma section coop_rmui begin
+static void coop_rooms_host_frame(int block) {
+    coop_hp_frame(COOP_RM_RT, block);
+}
+#pragma section coop_rmui end
 static int coop_rm_screen_is_on(void) { return s_rs_on != 0; }

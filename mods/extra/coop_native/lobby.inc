@@ -84,6 +84,10 @@ static void coop_rooms_tick(void);
 static int coop_rooms_browse(void);
 static int coop_rooms_screen_on(void);
 static int coop_rooms_walking(dScEntry_c *s);
+static void coop_rooms_host_frame(int block);
+static void coop_rm_bar_hide(void);
+static u8 s_rm_host;
+static void coop_rm_screen_off(void);
 /* the scene's graph callback through our copy of its vtable: slot 1 the
    YOU ARE face (coop_intro_gc_1), slot 3 the rooms' screen. The vptr stays
    ours until ov075 is loaded again (its static init). */
@@ -280,6 +284,8 @@ static void coop_lobby_names(void) {
             MI_CpuCopy8(s_seat_name[i], u->name, sizeof(u->name));
         }
     }
+    for (; n < 4; n++) /* (a seat left: no name there, the lobby's list draws every seat) */
+        g_download_play_profiles[n].nameLength = 0;
     for (i = 0; i < 4; i++) { /* (never a length past the name's 10) */
         if (g_download_play_profiles[i].nameLength > 10)
             g_download_play_profiles[i].nameLength = 0;
@@ -398,6 +404,8 @@ extern "C" void coop_lobby_link_x(void) {
     }
     if (s->m_ent_obj == 0 || !coop_same_step(&s->m_behavior_step, &s_entry_recruit_steps.m_behavior_slot)) {
         s_start_gate = 0;
+        if (s_rm_host)
+            coop_rm_screen_off(); /* (YOU ARE: the host's buttons down) */
         return;
     }
     /* "Touch to start" */
@@ -416,6 +424,10 @@ extern "C" void coop_lobby_link_x(void) {
             g_player_input_records[i].keys &= ~(PAD_BUTTON_SELECT | PAD_BUTTON_START);
             g_player_input_records[i].touch.touch = 0;
         }
+    if (coop_is_host())
+        coop_rooms_host_frame(block); /* START NOW / WAIT (rooms.inc) */
+    else if (!coop_rooms_screen_on())
+        coop_rm_bar_hide(); /* (rooms.inc) */
     /* The guest's slot 0: the host's name */
     if (!coop_is_host() && !coop_lobby_go()) {
         MBUserInfo *u = &g_download_play_profiles[0];

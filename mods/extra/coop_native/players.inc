@@ -365,6 +365,29 @@ static void coop_star_switch_pre(dActor_c *a) {
     if (w->m_music_fade_done == 0)
         w->m_music_fade_done = (u8)Audio::change_music_volume(SOUND_VOLUME_MAX, 0x64cc); /* (its restore, OBJ_SWITCH_MUSIC_RESTORE_RATE) */
 }
+/* A silver star being taken ends at its collector's 5th talk frame
+   (daStar_c::state_collect_talk: the count up by one, finish_collection),
+   except when that player's count is already 5 there, a count only a
+   silver star counted twice reaches (the 1st frame takes a 4 to 5). Then
+   it never ended: the world stayed frozen for its cutscene, the star and
+   its collector alone running (the enemies and objects stood still and no
+   longer touched the player: Discord report, the 5th silver star), and no
+   other star could be taken (event bit 30). Here it ends a frame later, the
+   count as it is (each frame's start, the same on every console). */
+#define COOP_SILVER_LAST_TALK_FRAME 5 /* (power_star.cpp STAR_VS_NORMAL_STAR_FRAME) */
+static void coop_silver_end(s32 F) {
+    dActor_c *a;
+    if ((g_next_actor_update_mask & ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0)
+        return;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+        daStar_c *s = (daStar_c *)a;
+        if (a->actor_id_value != PROFILE_SILVER_STAR || s->m_state != daStar_c::STATE_COLLECT_TALK ||
+            s->m_seq_timer < COOP_SILVER_LAST_TALK_FRAME || a->should_be_killed)
+            continue;
+        coop_log(320, F, s->m_player != 0 ? s->m_player->m_player_no : -1, s->m_seq_timer);
+        s->finish_collection();
+    }
+}
 /* The other player's star that leaves us in the level (talk kind 1, and
    the stars given with a save prompt): once its message is over it waits
    in STATE_SAVE_MESSAGE for an answer, a "Saving" box and the star count,

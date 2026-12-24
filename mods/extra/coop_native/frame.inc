@@ -146,6 +146,7 @@ extern "C" u32 coop_pace_catch_n(void);
 extern s8 g_next_sublevel;
 extern daPly_c::MachineState st_no_control; /* st_no_control (a star dance, a cutscene) */
 static void coop_star_dance_free(s32 F); /* (players.inc) */
+static void coop_silver_end(s32 F);
 static int coop_peer_left(void);
 extern "C" void coop_flags_lakitu(void); /* mods/extra/coop_flags.cpp */
 static u16 s_late_n, s_late_send; /* frames whose sample waited for the hold's end, of them sent at once (log 98) */
@@ -942,6 +943,7 @@ extern "C" int coop_sync_step(void) {
     }
     coop_talk_koopa_free(); /* the players Bowser's intro talk left (coop_talk.cpp) */
     coop_star_dance_free(F); /* our star dance that stays: no freeze of our own (issue #39) */
+    coop_silver_end(F); /* a silver star taken that would never end */
     coop_race_frame(F); /* the slide's timer: frames under a session (issue #43) */
     {   /* every player's state change, by aid: both consoles' logs line up by frame */
         int aid;

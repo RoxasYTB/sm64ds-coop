@@ -452,7 +452,7 @@ static inline void coop_lobby_step(void) {
         return;
     }
     if (ours) {
-        coop_error_host_lost(); /* the host gone: the error screen, for good (coop_error.cpp, issue #8) */
+        coop_error_host_lost(); /* the host gone: the error screen, A the title (coop_error.cpp, issue #8) */
         g_next_actor_update_mask |= ACTOR_UPDATE_MASK_MESSAGE;
         return;
     }

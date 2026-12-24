@@ -14,9 +14,12 @@
    The screen takes the display for good (as the game's own link error,
    show_connection_error_screen + run_link_error_loop): the scene's graph
    callback is replaced (no display commit, no OAM of the scene's), the
-   link stopped, the music too. The console waits there until it is turned
-   off (no way back to a game whose host is gone). The game alone never
-   comes here. */
+   link stopped, the music too. CONNECTION LOST (back): A goes back to the
+   title as the game's own soft reset does (L+R+START+SELECT: the scene
+   destroyed, dScDSMT_c's init frees the archives, the overlays and the
+   lobby's heap), the radio down first and the runtime cleared at that title
+   (coop_title_quit). The other screens (another version, a crash) wait
+   until the console is turned off. The game alone never comes here. */
 #include "base_types.h"
 #include "coop.h"
 #include "coop_rt.h"
@@ -35,6 +38,8 @@
 #include "audio/sound_player.h"
 #include "audio/sound_ids.h"
 #include "engine/render/sprite_attributes.h"
+#include "engine/display/fader_brightness.h"
+#include "nitro/pad/pad_input.h"
 
 extern "C" {
 void *load_file(int id);
@@ -45,6 +50,13 @@ void turn_screens_back_on(void);
 void wait_for_next_frame(void);
 void sound_update(void);
 void coop_stop_x(void);
+int coop_wm_down_wait(int ms);
+void enable3_d_engines(void);
+void link_set_mode(int v);
+extern int g_session_state;
+extern u8 g_session_abort_requested;
+extern u8 g_soft_reset_pending;
+extern u8 g_soft_reset_disabled;
 extern dGraph_c::callback_c *g_graph_callback;
 extern u8 g_sound_initialized;
 extern u8 g_waiting_for_frame;
@@ -81,6 +93,10 @@ extern int g_frame_step;
 #define COOP_ER_WAVE_SHIFT  10     /* fx 1.0 >> 10: 4 pixels up and down */
 #define COOP_ER_STILL       120
 #define COOP_ER_ALARM_AT    60     /* vblanks: the alarm after the chime */
+#define COOP_ER_BACK_AT     60     /* vblanks before A is taken (a jump's A still held) */
+#define COOP_ER_KEY_A       1      /* reg_PAD_KEYINPUT bit 0, 0 while pressed */
+#define COOP_ER_RADIO_MS    1000   /* the radio's way down, at most */
+#define COOP_ER_BLACK       (-16)  /* master brightness: black */
 #define COOP_PROTO_LAST_UNSENT 0x0133 /* the last version whose beacon has no version (0): v1.3.3 */
 
 /* OAM, square 16x16 4bpp, 2D character mapping (the sheet's rows as they are) */
@@ -122,8 +138,20 @@ struct CoopErr {
 };
 static CoopErr s_error;
 static u16 s_error_oam[COOP_ER_OAM_N * 4];
-static u8 s_error_line[COOP_ER_SHEET_W * 2 * COOP_ER_TILE_BYTES]; /* a line's 32x2 tiles */
-static u16 s_error_map[COOP_ER_MAP_ENTRIES];
+/* the screen's line and map, and the lobby's LZ window below (coop_lobby_friends):
+   never in use together (an error screen ends the lobby, the window is
+   written before it is read): one block */
+#define COOP_LZ_WIN        4096 /* LZ10: a reference reaches 4 KB back */
+static union {
+    struct {
+        u8 line[COOP_ER_SHEET_W * 2 * COOP_ER_TILE_BYTES]; /* a line's 32x2 tiles */
+        u16 map[COOP_ER_MAP_ENTRIES];
+    } er;
+    u8 window[COOP_LZ_WIN];
+} s_error_buf __attribute__((aligned(32)));
+#define s_error_line   s_error_buf.er.line
+#define s_error_map    s_error_buf.er.map
+#define s_letter_window s_error_buf.window
 static u16 s_error_ink[16]; /* (not on the stack: the DMA does not read DTCM) */
 /* the crash screen's (coop_crash.cpp): the bottom screen a 32x24 text map in
    the game's debug font (the hidden crash screen's, g_debug_font_chars: ASCII
@@ -421,11 +449,44 @@ static void coop_error_ver(char *d, u16 v) {
    on the bottom screen the same, or (sub) a text map in the debug font */
 extern "C" u8 g_coop_error_up;
 u8 g_coop_error_up; /* (coop_stop_x: the HUD's files not loaded again) */
-extern "C" void coop_error_show(const char *title, const char *const *lines, int nl, const u16 *sub) {
+extern dFader_c *g_soft_reset_fader;
+extern dFdBrightness_c g_soft_reset_brightness_fader;
+/* back to the title (A): the soft reset's way (dScene_c::before_behavior,
+   g_soft_reset_pending), its fade already at its end (black, the scene
+   destroyed at the next frame, dScDSMT_c next); the screens off meanwhile
+   (the scene's VRAM is ours by now). Under a session the game disables the
+   soft reset (session_start): none is left (session_leave's). */
+static void coop_error_back(dGraph_c::callback_c *was, u8 wd) {
     OSIntrMode ie;
-    int n;
+    (void)coop_wm_down_wait(COOP_ER_RADIO_MS);
+    s_error.on = 0;
+    GX_SetMasterBrightness(COOP_ER_BLACK);
+    GXS_SetMasterBrightness(COOP_ER_BLACK);
+    GX_DispOff();
+    GXS_DispOff();
+    ie = OS_DisableInterrupts();
+    g_graph_callback = was;
+    OS_RestoreInterrupts(ie);
+    enable3_d_engines();
+    link_set_mode(0);
+    g_session_state = 0;
+    g_session_abort_requested = 0;
+    g_soft_reset_disabled = 0;
+    g_soft_reset_brightness_fader.set_to_end();
+    g_soft_reset_fader = &g_soft_reset_brightness_fader;
+    g_soft_reset_pending = 1;
+    g_coop_error_up = 0;
+    coop_log(282, 1, 0, 0);
+    watchdog_reset_base(&g_watchdog);
+    watchdog_set_suspended(&g_watchdog, wd); /* (as it was: off in a level, main_loop.cpp) */
+}
+static void coop_error_show_back(const char *title, const char *const *lines, int nl, const u16 *sub, int back) {
+    OSIntrMode ie;
+    int n, up = 0;
+    dGraph_c::callback_c *was = g_graph_callback;
+    u8 wd;
     CoopErCallback cb; /* (on the stack, which this never leaves: the mods have no static constructors, a static one keeps a null vtable) */
-    watchdog_suspend(&g_watchdog); /* (first: the font loads below take longer than its alarm) */
+    wd = watchdog_suspend(&g_watchdog); /* (first: the font loads below take longer than its alarm) */
     coop_log(282, 0, 0, 0);
     g_coop_error_up = 1;
     coop_stop_x();
@@ -455,14 +516,27 @@ extern "C" void coop_error_show(const char *title, const char *const *lines, int
         g_v_blanks_this_frame = 0;
         if (g_sound_initialized)
             sound_update();
+        if (back && n >= COOP_ER_BACK_AT) {
+            if (reg_PAD_KEYINPUT & COOP_ER_KEY_A)
+                up = 1; /* (released once: a new press) */
+            else if (up)
+                break;
+        }
     }
+    coop_error_back(was, wd);
 }
-extern "C" void coop_error_screen(const char *title, const char *l0, const char *l1, const char *l2) {
+extern "C" void coop_error_show(const char *title, const char *const *lines, int nl, const u16 *sub) {
+    coop_error_show_back(title, lines, nl, sub, 0);
+}
+static void coop_error_screen_back(const char *title, const char *l0, const char *l1, const char *l2, int back) {
     const char *l[3];
     l[0] = l0;
     l[1] = l1;
     l[2] = l2;
-    coop_error_show(title, l, 3, 0);
+    coop_error_show_back(title, l, 3, 0, back);
+}
+extern "C" void coop_error_screen(const char *title, const char *l0, const char *l1, const char *l2) {
+    coop_error_screen_back(title, l0, l1, l2, 0);
 }
 /* 1 while an error screen is up (the freeze watchdog's, coop_crash.cpp) */
 extern "C" int coop_error_on(void) { return s_error.on; }
@@ -480,31 +554,31 @@ struct CoopErrorText {
 /* (UTF-8 escapes: the compiler reads its sources as Shift-JIS; a string is cut where a hex digit follows one) */
 static const CoopErrorText s_error_text[COOP_ER_LANGS] = {
     {"VERSION MISMATCH", "Host: ", " or older", "This console: ", "Use the same version everywhere.",
-     "CONNECTION LOST", "The host left or is out of range.", "Turn this console off and on", "to play again.",
+     "CONNECTION LOST", "The host left or is out of range.", "Press A to go back", "to the title screen.",
      "WAITING FOR FRIENDS...",
      "THE GAME CRASHED", "THE GAME FROZE",
      {"Take a photo of both screens and", "report it on GitHub:", "github.com/RoxasYTB/sm64ds-coop", "Then turn the console off and on."}},
     {"MAUVAISE VERSION", "H\xc3\xb4te : ", " ou plus ancienne", "Cette console : ", "Mets la m\xc3\xaame version partout.",
-     "CONNEXION PERDUE", "L'h\xc3\xb4te est parti ou hors de port\xc3\xa9" "e.", "\xc3\x89teins et rallume cette console",
-     "pour rejouer.", "ATTENTE D'AMIS...",
+     "CONNEXION PERDUE", "L'h\xc3\xb4te est parti ou hors de port\xc3\xa9" "e.", "Appuie sur A pour revenir",
+     "\xc3\xa0 l'\xc3\xa9" "cran titre.", "ATTENTE D'AMIS...",
      "LE JEU A PLANT\xc3\x89", "LE JEU EST BLOQU\xc3\x89",
      {"Prends les deux \xc3\xa9" "crans en photo et", "signale-le sur GitHub :", "github.com/RoxasYTB/sm64ds-coop",
       "Puis \xc3\xa9teins et rallume la console."}},
     {"FALSCHE VERSION", "Host: ", " oder \xc3\xa4lter", "Diese Konsole: ", "\xc3\x9c" "berall dieselbe Version nutzen.",
-     "VERBINDUNG GETRENNT", "Der Host ist weg oder au\xc3\x9f" "er Reichweite.", "Schalte diese Konsole aus und an,",
-     "um wieder zu spielen.", "WARTE AUF FREUNDE...",
+     "VERBINDUNG GETRENNT", "Der Host ist weg oder au\xc3\x9f" "er Reichweite.", "Dr\xc3\xbc" "cke A, um zum",
+     "Titelbild zur\xc3\xbc" "ckzukehren.", "WARTE AUF FREUNDE...",
      "SPIEL ABGEST\xc3\x9cRZT", "SPIEL H\xc3\x84NGT",
      {"Fotografiere beide Bildschirme und", "melde es auf GitHub:", "github.com/RoxasYTB/sm64ds-coop",
       "Dann die Konsole aus- und einschalten."}},
     {"VERSIONE DIVERSA", "Host: ", " o precedente", "Questa console: ", "Usa la stessa versione ovunque.",
-     "CONNESSIONE PERSA", "L'host \xc3\xa8 uscito o \xc3\xa8 fuori portata.", "Spegni e riaccendi la console",
-     "per giocare di nuovo.", "IN ATTESA DI AMICI...",
+     "CONNESSIONE PERSA", "L'host \xc3\xa8 uscito o \xc3\xa8 fuori portata.", "Premi A per tornare",
+     "alla schermata del titolo.", "IN ATTESA DI AMICI...",
      "ARRESTO ANOMALO", "GIOCO BLOCCATO",
      {"Fai una foto a entrambi gli schermi", "e segnalalo su GitHub:", "github.com/RoxasYTB/sm64ds-coop",
       "Poi spegni e riaccendi la console."}},
     {"VERSI\xc3\x93N DISTINTA", "Anfitri\xc3\xb3n: ", " o anterior", "Esta consola: ", "Usa la misma versi\xc3\xb3n en todas.",
-     "CONEXI\xc3\x93N PERDIDA", "El anfitri\xc3\xb3n se fue o est\xc3\xa1 lejos.", "Apaga y enciende esta consola",
-     "para volver a jugar.", "ESPERANDO AMIGOS...",
+     "CONEXI\xc3\x93N PERDIDA", "El anfitri\xc3\xb3n se fue o est\xc3\xa1 lejos.", "Pulsa A para volver",
+     "a la pantalla de t\xc3\xadtulo.", "ESPERANDO AMIGOS...",
      "EL JUEGO HA FALLADO", "EL JUEGO SE COLG\xc3\x93",
      {"Haz una foto de las dos pantallas y", "av\xc3\xadsanos en GitHub:", "github.com/RoxasYTB/sm64ds-coop",
       "Luego apaga y enciende la consola."}},
@@ -538,7 +612,7 @@ extern "C" void coop_error_version(u16 host) {
 /* a guest whose host is gone (in a level, in the lobby) */
 extern "C" void coop_error_host_lost(void) {
     const CoopErrorText *t = coop_error_texts();
-    coop_error_screen(t->lostTitle, t->lost0, t->lost1, t->lost2);
+    coop_error_screen_back(t->lostTitle, t->lost0, t->lost1, t->lost2, 1); /* (A: the title) */
 }
 
 /* the crash screen (coop_crash.cpp): a crash or a freeze, the details on the
@@ -566,7 +640,6 @@ extern OamEntry *s_recruit_text_sprites_by_language[COOP_ER_LANGS];
 #define COOP_FR_GAP        0    /* between two letters (the game's text: 1, with its narrower letters) */
 #define COOP_FR_SPACE      6
 #define COOP_FR_NONE       0xff
-#define COOP_LZ_WIN        4096 /* LZ10: a reference reaches 4 KB back */
 #define COOP_LZ_SIZE_SHIFT 8    /* its header: the size above the type byte */
 #define COOP_LZ_HDR        4
 #define COOP_LZ_FLAG_TOP   0x80
@@ -577,7 +650,6 @@ extern OamEntry *s_recruit_text_sprites_by_language[COOP_ER_LANGS];
 static OamEntry s_letter_oam[COOP_FR_MAX];
 static OamEntry *s_letter_game[COOP_ER_LANGS]; /* the game's lists, while ours is in */
 static u8 s_letter_slot[COOP_FONT16_CODES];
-static u8 s_letter_window[COOP_LZ_WIN];
 static u8 s_letter_stage[COOP_FR_STAGE] __attribute__((aligned(32)));
 /* one byte of the font's sheet at p: into its glyph's slot, if one */
 static void coop_letter_keep(u32 p, u8 v) {

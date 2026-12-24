@@ -384,7 +384,7 @@ extern "C" void coop_lobby_link_x(void) {
                 const CoopRuntime *rt = COOP_RT;
                 s_host_gone = 0;
                 coop_log(261, rt->connectedMask, rt->wmState, rt->rxAge);
-                coop_error_host_lost(); /* (coop_error.cpp: the error screen, for good) */
+                coop_error_host_lost(); /* (coop_error.cpp: the error screen, A: the title) */
                 return;
             }
         } else {

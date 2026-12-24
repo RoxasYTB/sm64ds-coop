@@ -1974,9 +1974,11 @@ void coop_enter_lobby(void) {
     if (coop_rooms_enter()) /* the host: straight into its game; a guest: the rooms (rooms.inc) */
         return;
     if (g_overlay_gap_heap == 0) {
-        HeapBase *archive_heap = (HeapBase *)create_overlay_gap_heap();
-        HeapBase *previous_heap = archive_heap->set_default();
-        load_archive(1);
+        HeapBase *archive_heap, *previous_heap;
+        load_archive(1); /* (the lobby's pictures, 57 KB: the root heap; the gap after
+                            ov075 holds the room screen's code, rooms.inc) */
+        archive_heap = (HeapBase *)create_overlay_gap_heap();
+        previous_heap = archive_heap->set_default();
         load_text_narcs();
         archive_heap->rescue();
         previous_heap->set_default();

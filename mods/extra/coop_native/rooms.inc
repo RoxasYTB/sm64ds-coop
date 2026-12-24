@@ -560,9 +560,20 @@ extern "C" int coop_rooms_enter(void) {
 #define COOP_RM_BROWN       COOP_RM_C(0x824118)
 #define COOP_RM_DARK        COOP_RM_C(0x4a1c08)
 #define COOP_RM_LIT         COOP_RM_C(0xfff8dc)
-static const u32 s_rm_room_rgb[8] = {0xFF7320, 0xA4D539, 0x5A8CFF, 0xC060E0, 0xE04848, 0xF6A439, 0x9AA0A8, 0xE8B060};
-static const u32 s_rm_blue_rgb[6] = {0x000000, 0xe3e3fb, 0xaaaafb, 0x8a8afb, 0x6169fb, 0x4149fb}; /* indices 1..6 */
-static const s8 s_rm_steps[5] = {72, 42, 18, -8, -34}; /* % towards white, then black (indices 2..6) */
+/* the screen's code, pictures and buffers: in ov075 (the lobby scene's overlay,
+   loaded whenever the screen can be up, poisoned in a level), not in the
+   resident binary (1.3.8: a level's heap as 1.3.7's). Resident: the tick, the
+   beacons and scans, coop_rm_screen_off, the preview, the browse's head
+   (tools/fast_mod_build.py OV075_SECTIONS). No const in there: a const goes
+   to .rodata, resident. */
+static void *s_ui_p;        /* the buffers while the screen is up (0 off) */
+static volatile u8 s_rs_on; /* 0 off, 1 asked (OBJ hidden a frame), 2 up */
+static u32 s_rs_disp;       /* DISPCNT_SUB's OBJ mapping bits before */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
+static u32 s_rm_room_rgb[8] = {0xFF7320, 0xA4D539, 0x5A8CFF, 0xC060E0, 0xE04848, 0xF6A439, 0x9AA0A8, 0xE8B060};
+static u32 s_rm_blue_rgb[6] = {0x000000, 0xe3e3fb, 0xaaaafb, 0x8a8afb, 0x6169fb, 0x4149fb}; /* indices 1..6 */
+static s8 s_rm_steps[5] = {72, 42, 18, -8, -34}; /* % towards white, then black (indices 2..6) */
 #define COOP_RM_VS_RED      0xF66220
 #define COOP_RM_JOIN_GREEN  0xA4D539
 #define COOP_RM_JOIN_GREY   0x9AA0A8
@@ -578,11 +589,11 @@ static const s8 s_rm_steps[5] = {72, 42, 18, -8, -34}; /* % towards white, then 
 #define COOP_RM_JOIN_X 144
 #define COOP_RM_WAVE_Y 88 /* the list's middle (32..160), less half a letter */
 
-struct CoopRmText {
-    const char *title, *back, *join, *wait, *waitShort;
+struct CoopRmText { /* (arrays: string literals would be resident) */
+    char title[20], back[12], join[12], wait[32], waitShort[28];
 };
 /* (UTF-8 escapes: a string is cut where a hex digit follows one) */
-static const CoopRmText s_rm_text[5] = {
+static CoopRmText s_rm_text[5] = {
     {"CHOOSE A GAME", "BACK", "JOIN", "WAITING FOR A HOST...", "WAITING FOR HOST..."},
     {"CHOISIS UNE PARTIE", "RETOUR", "REJOINDRE", "EN ATTENTE D'UN H\xc3\x94TE...", "ATTENTE D'UN H\xc3\x94TE..."},
     {"W\xc3\x84HLE EIN SPIEL", "ZUR\xc3\x9c" "CK", "BEITRETEN", "WARTE AUF EINEN HOST...", "WARTE AUF HOST..."},
@@ -697,10 +708,10 @@ struct CoopRmUi {
     u16 ant_pal[4][16];
     CoopRmBr br[400];
     u16 br_n;
+    u8 live; /* (1 from the screen up: 0 again if ov075 came back under it) */
 };
-static CoopRmUi *s_ui;
-static volatile u8 s_rs_on; /* 0 off, 1 asked (OBJ hidden a frame), 2 up */
-static u32 s_rs_disp;       /* DISPCNT_SUB's OBJ mapping bits before */
+static CoopRmUi s_ui_mem; /* (ov075's bss: zero at each load, cleared at each screen up) */
+#define s_ui ((CoopRmUi *)s_ui_p)
 #define s_rs (s_ui->rs)
 #define s_g16 (s_ui->g16)
 #define s_icon (s_ui->icon)
@@ -709,9 +720,11 @@ static u32 s_rs_disp;       /* DISPCNT_SUB's OBJ mapping bits before */
 #define s_br (s_ui->br)
 #define s_br_n (s_ui->br_n)
 static int coop_rm_ui_take(void) {
-    if (s_ui == 0 && (s_ui = (CoopRmUi *)coop_transfer_take(sizeof(CoopRmUi))) != 0)
-        MI_CpuClear8(s_ui, sizeof(CoopRmUi));
-    return s_ui != 0;
+    if (s_ui_p == 0) {
+        MI_CpuClear8(&s_ui_mem, sizeof(CoopRmUi));
+        s_ui_p = &s_ui_mem;
+    }
+    return 1;
 }
 
 /* ---- the bitmap */
@@ -957,7 +970,7 @@ static void coop_rm_load(void) {
     }
     f = load_file(COOP_RM_F_ANT);
     if (f != 0) {
-        static const u8 ax[4] = {160, 176, 192, 224};
+        static u8 ax[4] = {160, 176, 192, 224};
         decompress_lz16(f, v + 0xa000);
         deallocate(f);
         for (i = 0; i < 4; i++) {
@@ -1134,7 +1147,7 @@ static u32 coop_rm_row_key(const CoopRoom *r) {
 
 /* ---- the brackets (PictoChat's corner marks), gold that pulses */
 static void coop_rm_br_make(void) {
-    static const s8 sx[4] = {1, -1, 1, -1}, sy[4] = {1, 1, -1, -1};
+    static s8 sx[4] = {1, -1, 1, -1}, sy[4] = {1, 1, -1, -1};
     int k, a, b, n = 0;
     for (k = 0; k < 4; k++) {
         int cx = sx[k] > 0 ? -4 : COOP_RM_LW + 3, cy = sy[k] > 0 ? -4 : COOP_RM_LH + 3;
@@ -1142,7 +1155,7 @@ static void coop_rm_br_make(void) {
             for (a = -1; a <= 8; a++) {
                 int in = a >= 0 && b >= 0 && ((a < 8 && b < 2) || (a < 2 && b < 8)), edge = 0;
                 if (!in) {
-                    static const s8 d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                    static s8 d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
                     int q;
                     for (q = 0; q < 4; q++) {
                         int aa = a + d[q][0], bb = b + d[q][1];
@@ -1263,10 +1276,13 @@ static void coop_rm_screen_up(void) {
     coop_rm_wave_place();
     s_rs.spin = 0;
     s_rs.still = 0;
+    s_ui->live = 1;
 }
 static void coop_rm_screen_draw(void) {
     int k, n = s_room_n;
     u32 bk;
+    if (!s_ui->live) /* (ov075 loaded again, its bss cleared: all of it again) */
+        coop_rm_screen_up();
     coop_rm_join_button(n > 0);
     s_rs.wave_on = n == 0;
     if (s_off > n - COOP_RM_ROWS)
@@ -1359,9 +1375,10 @@ static int coop_rooms_gc_3(void *self) {
     REG_DISPCNT_SUB = (REG_DISPCNT_SUB & ~(COOP_RM_DISP_PLANES | COOP_RM_DISP_MASK)) | COOP_RM_PLANES | COOP_RM_DISP_VAL;
     return r;
 }
+#pragma section coop_rmui end
 /* the scene's graph callback: our copy of its vtable, slot 1 lobby.inc's
    (the YOU ARE face), slot 3 ours (lobby.inc coop_entry_gc_hook) */
-static void coop_rm_screen_off(void) {
+static void coop_rm_screen_off(void) { /* (resident: the tick's, ov075 maybe gone) */
     OSIntrMode e;
     if (s_rs_on == 0)
         return;
@@ -1369,13 +1386,13 @@ static void coop_rm_screen_off(void) {
     s_rs_on = 0;
     REG_DISPCNT_SUB = (REG_DISPCNT_SUB & ~COOP_RM_DISP_MASK) | (s_rs_disp & COOP_RM_DISP_MASK);
     OS_RestoreInterrupts(e);
-    coop_transfer_give(s_ui);
-    s_ui = 0;
+    s_ui_p = 0;
 }
 
 /* ---- the guest's browsing (coop_lobby_link_x first, each frame): 1 while
    the lobby's own link step must wait */
 extern dScEntry_c::VsStepSet s_entry_recruit_steps;
+#pragma section coop_rmui begin
 static void coop_rm_place(dScEntry_c *s, int n) { /* the hovered room's line-up, at once */
     dEntObj_c *e = s->m_ent_obj;
     int p;
@@ -1399,6 +1416,7 @@ static void coop_rm_place(dScEntry_c *s, int n) { /* the hovered room's line-up,
     }
     e->m_player_count = (u8)n; /* (no "appended" sound) */
 }
+#pragma section coop_rmui end
 static const CoopRoom *coop_rm_hovered(void) {
     return s_room_n > 0 && s_sel >= 0 && s_sel < s_room_n ? &s_room[s_room_order[s_sel]] : 0;
 }
@@ -1415,6 +1433,7 @@ extern "C" int coop_rooms_preview(int p, int *c, int *nc) {
     }
     return 1;
 }
+#pragma section coop_rmui begin
 static void coop_rm_select(int i) {
     const CoopRoom *r;
     if (s_room_n == 0)
@@ -1498,12 +1517,14 @@ static void coop_rm_input(void) {
     else if (down & PAD_BUTTON_A)
         coop_rm_join();
 }
+#pragma section coop_rmui end
 static void coop_rm_reset_done(void *arg) { /* (WM callback: WM_Reset of a join that never linked) */
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
     (void)arg;
     if (rt != 0 && rt->wmState == COOP_WM_INITING)
         rt->wmState = COOP_WM_CHILD_SCAN_RETRY;
 }
+#pragma section coop_rmui begin
 /* the choice: room A (the first one) until the player moves, then by MAC across list changes */
 static void coop_rm_follow(void) {
     int i;
@@ -1534,34 +1555,9 @@ static void coop_rm_follow(void) {
         s_off = (s8)(s_sel - COOP_RM_ROWS + 1);
 }
 static void coop_entry_gc_hook(void); /* (lobby.inc) */
-static int coop_rooms_browse(void) {
-    CoopRuntime *rt = COOP_RM_RT;
-    dScEntry_c *s = coop_entry_scene();
-    int linked, i;
-    if (s_rm_state == COOP_RM_OFF)
-        return 0;
-    if (rt == 0 || !rt->active || rt->isHost || s == 0) {
-        s_rm_state = COOP_RM_OFF;
-        coop_rm_screen_off();
-        return 0;
-    }
-    linked = coop_peer_linked() && (rt->connectedMask & 1) && rt->peers[0].magic != 0;
-    if (s_rm_state == COOP_RM_JOINED) {
-        /* the lobby's steps again; our screen until "YOU ARE" */
-        if (rt->introFrames || coop_intro_scene() != 0) {
-            s_rm_state = COOP_RM_OFF;
-            coop_rm_screen_off();
-            return 0;
-        }
-        if (s_joined_t < 0xffff)
-            s_joined_t++;
-        if (s_rs_on == 2)
-            coop_rm_screen_draw();
-        return 0;
-    }
-    coop_tick();
-    if (rt->autoStart || s_rm_state == COOP_RM_OFF) /* (BACK) */
-        return 1;
+/* (the entry scene up: ov075 loaded) */
+static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
+    int i;
     for (i = 0; i < 4; i++) { /* the lobby takes no keys of ours */
         g_player_input_records[i].keys = 0;
         g_player_input_records[i].touch.touch = 0;
@@ -1617,6 +1613,37 @@ static int coop_rooms_browse(void) {
         coop_rm_screen_draw();
     }
     return 1;
+}
+#pragma section coop_rmui end
+static int coop_rooms_browse(void) {
+    CoopRuntime *rt = COOP_RM_RT;
+    dScEntry_c *s = coop_entry_scene();
+    int linked;
+    if (s_rm_state == COOP_RM_OFF)
+        return 0;
+    if (rt == 0 || !rt->active || rt->isHost || s == 0) {
+        s_rm_state = COOP_RM_OFF;
+        coop_rm_screen_off();
+        return 0;
+    }
+    linked = coop_peer_linked() && (rt->connectedMask & 1) && rt->peers[0].magic != 0;
+    if (s_rm_state == COOP_RM_JOINED) {
+        /* the lobby's steps again; our screen until "YOU ARE" */
+        if (rt->introFrames || coop_intro_scene() != 0) {
+            s_rm_state = COOP_RM_OFF;
+            coop_rm_screen_off();
+            return 0;
+        }
+        if (s_joined_t < 0xffff)
+            s_joined_t++;
+        if (s_rs_on == 2)
+            coop_rm_screen_draw();
+        return 0;
+    }
+    coop_tick();
+    if (rt->autoStart || s_rm_state == COOP_RM_OFF) /* (BACK) */
+        return 1;
+    return coop_rm_browse_ui(rt, s, linked);
 }
 /* the joiner's walk: "YOU ARE" (coop_lobby_link's go) once every figure stands */
 static int coop_rooms_walking(dScEntry_c *s) {

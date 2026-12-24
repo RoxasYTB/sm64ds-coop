@@ -196,11 +196,14 @@ void dActor_c::after_init_resources(u32 vf_success)
 }
 
 extern "C" void coop_note_gone(dActor_c *a);
+extern "C" void coop_actor_cleanup(dActor_c *a);
 extern "C" int coop_skip_actor(dActor_c *a);
 int dActor_c::before_cleanup_resources()
 {
 #if !COOP_NATIVE
     coop_note_gone(this); /* sm64ds-coop: tell the others it is gone */
+#else
+    coop_actor_cleanup(this); /* sm64ds-coop: a character door's own variant back (its key models) */
 #endif
     if (fBase_c::before_cleanup_resources() != 0)
         return 1;

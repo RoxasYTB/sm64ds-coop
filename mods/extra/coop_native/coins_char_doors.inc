@@ -96,3 +96,19 @@ extern "C" void coop_char_doors_x(CoopRuntime *rt) {
         a->create_param = (c != mine && coop_char_taken(rt, c)) ? 13 : (u32)(idx + 8);
     }
 }
+/* A character door goes (its level's end) with its own create_param back:
+   daDoor_c::cleanup_resources unloads the key models of create_param - 7,
+   the ones its init loaded from the level's (idx + 8). Left white (13), it
+   unloaded kind 6 instead: the character's key (player_key, ~3.7-4.1 KB on
+   the root heap) stayed loaded, then lost when the next level's load reset
+   its file refs: each level left there, a block per door whose character
+   another player is (a Yoshi with Mario, Luigi and Wario: ~12 KB), till the
+   heap ran out (dActor_c::before_cleanup_resources, mods/game_actor.cpp). */
+extern "C" void coop_actor_cleanup(dActor_c *a) {
+    int idx;
+    if (a->actor_id_value != 353 /* DOOR */)
+        return;
+    idx = ((daDoor_c *)a)->m_key_model_idx;
+    if (idx >= 1 && idx <= 3)
+        a->create_param = (u32)(idx + 8);
+}

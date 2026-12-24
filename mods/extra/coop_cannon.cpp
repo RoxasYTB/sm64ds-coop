@@ -390,6 +390,7 @@ static daCnn_c *coop_cannon_by_id(u32 id) {
 
 /* daPly_c::render's coop_is_peer_in_stage for the other player: its cannon
    drawn first; 0 (not drawn) while held inside one */
+extern "C" int coop_peer_settling(void); /* (coop_native/players.inc) */
 extern "C" int coop_cannon_peer_gate(int slot, u8 levelId, s8 areaId) {
     daPly_c *q;
     daCnn_c *c;
@@ -397,6 +398,13 @@ extern "C" int coop_cannon_peer_gate(int slot, u8 levelId, s8 areaId) {
     u32 *held;
     if (!coop_is_peer_in_stage(slot, levelId, areaId))
         return 0;
+    /* a body not updated yet (spawned by the meeting after the update, a
+       join): m_body_model_id is still 0, Mario's model, until its update
+       sets it from its character (create_param); not drawn till then, nor
+       before its owner's state reached it (coop_native/players.inc) */
+    if (slot >= 1 && slot < CNN_N && (q = g_players[slot]) != 0 &&
+        (q->m_body_model_id != (u8)q->create_param || coop_peer_settling()))
+        return 0; /* (its shadow: coop_shadow_render_all) */
     if (slot < 1 || slot >= CNN_N || g_players[slot] == 0 || !coop_native_running())
         return 1;
     q = g_players[slot];

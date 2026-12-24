@@ -136,6 +136,24 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
     coop_log(26, s_sync.F, other.x >> 12, other.z >> 12);
 }
 
+/* A player that joins (or comes back): the meeting spawns its body, or
+   brings back the one parked here, and its own state reaches it a frame to
+   four later (the newcomer's truth, the 4P relay: coop_sync_spawn's heal).
+   Until then its body showed whatever it held (the parked body's last pose,
+   a fresh body's Mario model before its first update): an instant "Mario"
+   where a red Yoshi arrives. Neither it nor its shadow drawn before
+   COOP_PEER_SHOWN (daPly_c::render's coop_cannon_peer_gate, coop_shadow_render_all). */
+#define COOP_PEER_SHOWN (COOP_LS_MEET + 6)
+extern "C" int coop_peer_settling(void) {
+    return coop_native_running() && s_sync.F < COOP_PEER_SHOWN;
+}
+static int coop_peer_shadow(const dExtShadowModel_c *m) { /* another player's drop shadow */
+    int s;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++)
+        if (g_players[s] != 0 && m == &g_players[s]->m_shadow_model)
+            return 1;
+    return 0;
+}
 /* The update order by aid too: on the guest its own player (created first
    by the level) moves behind the other one in the execute list, once that
    one is alive. Collisions between the two resolve the same way everywhere. */

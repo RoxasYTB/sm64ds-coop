@@ -2102,7 +2102,8 @@ int coop_take_auto_start(void *menuFader) {
             if (!ready && ++rt->askTimer < 20)
                 goto hold;
             rt->hostAsking = 1;
-        } else if (!rt->isHost && !rt->hostAsking && ++rt->askTimer < 20) {
+        } else if (!rt->isHost && !rt->hostAsking && !rt->hostStarted && ++rt->askTimer < 20) {
+            /* (a host already in its game asks no more: a guest joining it goes at once) */
             goto hold;
         }
         session_leave(); /* link mode 0, no session */

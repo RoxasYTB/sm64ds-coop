@@ -590,15 +590,15 @@ static s8 s_rm_steps[5] = {72, 42, 18, -8, -34}; /* % towards white, then black 
 #define COOP_RM_WAVE_Y 88 /* the list's middle (32..160), less half a letter */
 
 struct CoopRmText { /* (arrays: string literals would be resident) */
-    char title[20], back[12], join[12], wait[32], waitShort[28];
+    char title[20], back[12], join[12], wait[32], waitShort[28], joining[16];
 };
 /* (UTF-8 escapes: a string is cut where a hex digit follows one) */
 static CoopRmText s_rm_text[5] = {
-    {"CHOOSE A GAME", "BACK", "JOIN", "WAITING FOR A HOST...", "WAITING FOR HOST..."},
-    {"CHOISIS UNE PARTIE", "RETOUR", "REJOINDRE", "EN ATTENTE D'UN H\xc3\x94TE...", "ATTENTE D'UN H\xc3\x94TE..."},
-    {"W\xc3\x84HLE EIN SPIEL", "ZUR\xc3\x9c" "CK", "BEITRETEN", "WARTE AUF EINEN HOST...", "WARTE AUF HOST..."},
-    {"SCEGLI UNA PARTITA", "INDIETRO", "ENTRA", "IN ATTESA DI UN HOST...", "ATTESA DI UN HOST..."},
-    {"ELIGE UNA PARTIDA", "VOLVER", "UNIRSE", "ESPERANDO A UN ANFITRI\xc3\x93N...", "BUSCANDO ANFITRI\xc3\x93N..."},
+    {"CHOOSE A GAME", "BACK", "JOIN", "WAITING FOR A HOST...", "WAITING FOR HOST...", "JOINING..."},
+    {"CHOISIS UNE PARTIE", "RETOUR", "REJOINDRE", "EN ATTENTE D'UN H\xc3\x94TE...", "ATTENTE D'UN H\xc3\x94TE...", "CONNEXION..."},
+    {"W\xc3\x84HLE EIN SPIEL", "ZUR\xc3\x9c" "CK", "BEITRETEN", "WARTE AUF EINEN HOST...", "WARTE AUF HOST...", "VERBINDE..."},
+    {"SCEGLI UNA PARTITA", "INDIETRO", "ENTRA", "IN ATTESA DI UN HOST...", "ATTESA DI UN HOST...", "CONNESSIONE..."},
+    {"ELIGE UNA PARTIDA", "VOLVER", "UNIRSE", "ESPERANDO A UN ANFITRI\xc3\x93N...", "BUSCANDO ANFITRI\xc3\x93N...", "UNI\xc3\x89NDOSE..."},
 };
 
 /* the fonts' codes (coop_error.cpp's): ASCII, Latin-1 less 0x30, upper case */
@@ -674,6 +674,7 @@ struct CoopRmIcon {
 };
 struct CoopRmScreen {
     u8 wave_on;
+    u8 joining;  /* 1: JOIN pressed, "JOINING..." alone on the parchment */
     u8 lang;
     u8 still;
     s32 spin;
@@ -943,6 +944,8 @@ static void coop_rm_load(void) {
         coop_rm_take_text(v, t);
         coop_rm_decode(t, tx->waitShort, 30);
         coop_rm_take_text(v, t);
+        coop_rm_decode(t, tx->joining, 30);
+        coop_rm_take_text(v, t);
     }
     /* the life icons (2D sheet; OAM::LIFE_ICONS) and their palettes */
     f = load_file(COOP_RM_F_ICONS);
@@ -1020,12 +1023,12 @@ static void coop_rm_load(void) {
 }
 
 /* ---- the waiting text: its letters placed (centred) */
-static void coop_rm_wave_place(void) {
+static void coop_rm_wave_place(int joining) {
     const CoopRmText *tx = &s_rm_text[s_rs.lang];
     u8 t[32];
     int i, x = 0, n = 0, pass;
     for (pass = 0; pass < 2; pass++) {
-        coop_rm_decode(t, pass ? tx->waitShort : tx->wait, 30);
+        coop_rm_decode(t, joining ? tx->joining : pass ? tx->waitShort : tx->wait, 30);
         for (i = 0; t[i] != COOP_RM_END; i++)
             if (coop_rm_g16(t[i]) != 0 && coop_rm_g16(t[i])->w == 0 && coop_rm_plain(t[i]) != t[i])
                 t[i] = (u8)coop_rm_plain(t[i]);
@@ -1273,15 +1276,31 @@ static void coop_rm_screen_up(void) {
     for (i = 0; i < COOP_RM_ROWS; i++)
         s_rs.row_key[i] = 0;
     coop_rm_br_make();
-    coop_rm_wave_place();
+    s_rs.joining = 0;
+    coop_rm_wave_place(0);
     s_rs.spin = 0;
     s_rs.still = 0;
     s_ui->live = 1;
 }
 static void coop_rm_screen_draw(void) {
-    int k, n = s_room_n;
+    int k, n = s_room_n, drew = 0;
     u32 bk;
     if (!s_ui->live) /* (ov075 loaded again, its bss cleared: all of it again) */
+        coop_rm_screen_up();
+    if (s_rm_state == COOP_RM_JOINING || s_rm_state == COOP_RM_JOINED) {
+        /* JOIN pressed: the parchment and "JOINING..." alone (the room can't change now) */
+        if (!s_rs.joining) {
+            s_rs.joining = 1;
+            coop_rm_fill(0, 0, 256, 192, 0);
+            coop_rm_wave_place(1);
+            s_rs.spin = 0;
+            s_rs.still = 0;
+            s_rs.br_row = -1;
+        }
+        s_rs.wave_on = 1;
+        return;
+    }
+    if (s_rs.joining) /* (a join that never linked: the list again) */
         coop_rm_screen_up();
     coop_rm_join_button(n > 0);
     s_rs.wave_on = n == 0;
@@ -1290,7 +1309,7 @@ static void coop_rm_screen_draw(void) {
     if (s_off < 0)
         s_off = 0;
     {
-        int dirty = 0, row = s_sel - s_off;
+        int dirty = 0, row = s_sel - s_off, left = 0;
         u32 keys[COOP_RM_ROWS];
         for (k = 0; k < COOP_RM_ROWS; k++) {
             int i = s_off + k;
@@ -1301,21 +1320,27 @@ static void coop_rm_screen_draw(void) {
         if (n == 0 || row < 0 || row >= COOP_RM_ROWS)
             row = -1;
         if (dirty || row != s_rs.br_row) {
+            /* one row a frame (4 at once, a scroll, took more than a frame: a lag frame) */
             coop_rm_br_erase();
             for (k = 0; k < COOP_RM_ROWS; k++)
                 if (keys[k] != s_rs.row_key[k]) {
                     int i = s_off + k;
                     s_rs.row_key[k] = keys[k];
                     coop_rm_row(k, i < n ? &s_room[s_room_order[i]] : 0);
+                    drew = 1;
+                    break;
                 }
-            if (row >= 0)
+            for (k = 0; k < COOP_RM_ROWS; k++)
+                if (keys[k] != s_rs.row_key[k])
+                    left = 1;
+            if (row >= 0 && !left)
                 coop_rm_br_draw(row, 1);
         } else if (row >= 0) {
             coop_rm_br_draw(row, 0); /* (the pulse) */
         }
     }
     bk = n > COOP_RM_ROWS ? (u32)(n << 8 | s_off) : 1;
-    if (bk != s_rs.bar_key) {
+    if (bk != s_rs.bar_key && !drew) { /* (the bar in a frame of its own too) */
         s_rs.bar_key = bk;
         coop_rm_bar(n, s_off);
     }

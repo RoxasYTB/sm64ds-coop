@@ -287,11 +287,32 @@ static void coop_lobby_names(void) {
             g_player_profiles[i].nameLength = 0;
     }
 }
+/* update_recruit's `player_count < 4` (cmp r4, #4): a full lobby (4) skipped
+   "Touch to start" and left at once. In co-op it waits for the host's touch at
+   4 too (#5); retail's again outside co-op (ov075 reloads it anyway). Before
+   the rooms' browse: a guest hovering a full room (its line-up, 4) would else
+   start that lobby's session under the list (the parchment faded white). */
+#define COOP_ARM_CMP_R4_4 0xe3540004u /* cmp r4, #4 */
+#define COOP_ARM_CMP_R4_5 0xe3540005u /* cmp r4, #5 */
+static void coop_recruit_full_wait(void) {
+    volatile u32 *w;
+    u32 want;
+    if (coop_entry_scene() == 0)
+        return;
+    w = (volatile u32 *)(void *)(_ZN10dScEntry_c14update_recruitEv + 116);
+    want = coop_is_active() ? COOP_ARM_CMP_R4_5 : COOP_ARM_CMP_R4_4;
+    if ((*w & ~1u) == COOP_ARM_CMP_R4_4 && *w != want) {
+        *w = want;
+        DC_FlushRange((const void *)w, 4);
+        IC_InvalidateRange((void *)w, 4);
+    }
+}
 extern "C" void coop_lobby_link_x(void) {
     dScEntry_c *s;
     const CoopPlayerState *ps;
     int i, hold, block;
     coop_uid_base();
+    coop_recruit_full_wait();
     if (coop_rooms_browse()) /* a guest choosing its room, no link yet (rooms.inc) */
         return;
     if (coop_host_file_wait(coop_entry_scene()) || coop_rooms_walking(coop_entry_scene()))
@@ -310,19 +331,6 @@ extern "C" void coop_lobby_link_x(void) {
         s_slot_0_sum = 0;
         for (i = 0; i < COOP_MAX_PLAYERS; i++)
             s_join_ta[i] = s_join_oka[i] = 0, s_join_waita[i] = 0;
-    }
-#define COOP_ARM_CMP_R4_4 0xe3540004u /* cmp r4, #4 */
-#define COOP_ARM_CMP_R4_5 0xe3540005u /* cmp r4, #5 */
-    if (s != 0) { /* update_recruit's `player_count < 4` (cmp r4, #4): a full lobby (4) skipped
-                     "Touch to start" and left at once. In co-op it waits for the host's
-                     touch at 4 too (#5); retail's again outside co-op (ov075 reloads it anyway) */
-        volatile u32 *w = (volatile u32 *)(void *)(_ZN10dScEntry_c14update_recruitEv + 116);
-        u32 want = coop_is_active() ? COOP_ARM_CMP_R4_5 : COOP_ARM_CMP_R4_4;
-        if ((*w & ~1u) == COOP_ARM_CMP_R4_4 && *w != want) {
-            *w = want;
-            DC_FlushRange((const void *)w, 4);
-            IC_InvalidateRange((void *)w, 4);
-        }
     }
     if (s != 0 && !coop_is_active())
         coop_lobby_friends(0); /* (versus mode: the game's "WAITING FOR OPPONENTS...") */

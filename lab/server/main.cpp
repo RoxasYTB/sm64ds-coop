@@ -171,6 +171,13 @@ struct LabInst {
     std::vector<struct TrS> tr;
     u64 trN = 0;
     u32 trTick = 0, trKeys = 0, trCmd = 0;
+    // sound (/api/audio): the SPU's output drained each frame; kept while on, with each
+    // frame's end (samples so far) from frame auF0 on
+    std::mutex auMx;
+    bool auOn = false;
+    u64 auF0 = 0;
+    std::vector<s16> au;
+    std::vector<u32> auEnd;
 };
 
 static LabInst gInst[8];
@@ -839,6 +846,14 @@ static void Inst_Frame(LabInst &in) {
     auto t0 = Clock::now();
     double c0 = ThreadCpuMs();
     in.nds->RunFrame();
+    {
+        s16 ab[2 * 1024];
+        int an;
+        std::lock_guard<std::mutex> al(in.auMx);
+        while ((an = in.nds->SPU.ReadOutput(ab, 1024)) > 0)
+            if (in.auOn) in.au.insert(in.au.end(), ab, ab + 2 * an);
+        if (in.auOn) in.auEnd.push_back((u32)(in.au.size() / 2));
+    }
     HwFrame(in);
     TrFrame(in, keys);
     IoLogFrame(in);
@@ -1763,6 +1778,44 @@ int main(int argc, char **argv) {
             o << '\n';
         }
         res.set_content(o.str(), "text/plain");
+    });
+    // sound: POST /api/audio/start (every console: kept from the next frame on),
+    // GET /api/audio?i=I: u64 f0 (frames done at the start), u32 n, u32 end[n]
+    // (samples after each frame), then the samples (s16 stereo), POST /api/audio/stop
+    sv.Post("/api/audio/start", [](const httplib::Request &, httplib::Response &res) {
+        for (int i = 0; i < gN; i++) {
+            std::lock_guard<std::mutex> l(gInst[i].auMx);
+            gInst[i].au.clear();
+            gInst[i].auEnd.clear();
+            gInst[i].auF0 = gInst[i].frames.load();
+            gInst[i].auOn = true;
+        }
+        res.set_content("{}", "application/json");
+    });
+    sv.Post("/api/audio/stop", [](const httplib::Request &, httplib::Response &res) {
+        for (int i = 0; i < gN; i++) {
+            std::lock_guard<std::mutex> l(gInst[i].auMx);
+            gInst[i].auOn = false;
+        }
+        res.set_content("{}", "application/json");
+    });
+    sv.Get("/api/audio", [](const httplib::Request &r, httplib::Response &res) {
+        LabInst *in = Pick(r);
+        if (!in) {
+            res.status = 404;
+            return;
+        }
+        std::string out;
+        {
+            std::lock_guard<std::mutex> l(in->auMx);
+            u64 f0 = in->auF0;
+            u32 n = (u32)in->auEnd.size();
+            out.append((const char *)&f0, 8);
+            out.append((const char *)&n, 4);
+            out.append((const char *)in->auEnd.data(), n * 4);
+            out.append((const char *)in->au.data(), in->au.size() * 2);
+        }
+        res.set_content(out, "application/octet-stream");
     });
     sv.Get("/api/trnow", [](const httplib::Request &, httplib::Response &res) { // each console's emulated frame now
         std::ostringstream o;

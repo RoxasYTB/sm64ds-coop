@@ -1054,6 +1054,8 @@ int coop_puppet_behavior(daPly_c *p) {
         return 1;
     }
     if (coop_native()) { /* no session: no puppet either, the other is not here */
+        if (p->m_pos.y != COOP_FAR_BELOW)
+            coop_parked_release(p); /* (parked from here: what it held let go) */
         p->m_pos.y = COOP_FAR_BELOW;
         p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
         p->md_cc_ac_pos_c.clear();

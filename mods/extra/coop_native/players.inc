@@ -279,8 +279,22 @@ static void coop_star_camera_release(void) {
     if (g_camera != 0)
         g_camera->m_flags &= ~CAMERA_FLAG_SCRIPT_HOLD;
 }
-static int coop_star_other(daStar_c *s) {
+/* the world's hold for star s let go (another player's star), unless we
+   are in a cutscene of our own (its m_flags' copy of the bit too) */
+#pragma dont_inline on
+static void coop_star_free(daStar_c *s) {
     daPly_c *me = g_players[0];
+    s->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+    if (me == 0 || (me->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0) {
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+        g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+        Event::clear_bit(30);
+        Event::clear_bit(EVENT_COLLECTING_STAR);
+        coop_star_camera_end(s);
+    }
+}
+#pragma dont_inline reset
+static int coop_star_other(daStar_c *s) {
     u8 k;
     if (s->m_state != daStar_c::STATE_COLLECT_BEGIN || !coop_other_slot(s->m_player))
         return 0;
@@ -297,16 +311,40 @@ static int coop_star_other(daStar_c *s) {
     s_star_puppet_k = k;
     s_star_puppet_on = 0;
     s_star_puppet_t = 0;
-    s->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE; /* (its m_flags' copy of the bit) */
-    if (me == 0 || (me->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0) { /* not in a cutscene of its own */
-        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
-        g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
-        Event::clear_bit(30);
-        Event::clear_bit(EVENT_COLLECTING_STAR);
-        coop_star_camera_end(s);
-    }
+    coop_star_free(s);
     coop_log(51, s_sync.F, s->mStarID, k);
     return 1;
+}
+/* A player parked here (its console left the session: switched off, out
+   of range, gone to another level; coop_puppet_behavior) in the middle of
+   a star dance: its code no longer runs here, so what the dance holds in our
+   world was never let go. A star that leaves it in the level (talk kind 1,
+   2: not coop_star_other's) freezes the world for the dance
+   (ACTOR_UPDATE_MASK_STAR_CUTSCENE) until the star's finish_collection,
+   which waits for that player; its message holds the world too
+   (ACTOR_UPDATE_MASK_TALK). The host left alone after a guest went mid
+   dance stood frozen for good. Its star goes (taken: as on its console),
+   the holds go, ours stay (our own dance or talk). Log 314. */
+static void coop_parked_release(daPly_c *p) {
+    daPly_c *me = g_players[0];
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_STAR, a)) != 0) {
+        daStar_c *s = (daStar_c *)a;
+        if (s->m_player != p || !(s->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE))
+            continue; /* (not in its hands) */
+        coop_log(314, p->m_player_no, s->mStarID, s->m_state);
+        s->stop_collect_sound_obj();
+        s->untrack_star(s->m_marker_slot);
+        s->kill_and_track_in_death_table();
+        coop_star_free(s);
+    }
+    p->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+    if ((p->m_flags & ACTOR_UPDATE_MASK_TALK) && (me == 0 || !(me->m_flags & ACTOR_UPDATE_MASK_TALK))) {
+        coop_log(314, p->m_player_no, -1, 0);
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
+        g_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
+    }
+    p->m_flags &= ~(u32)ACTOR_UPDATE_MASK_TALK;
 }
 /* daPly_c::update_star_exit's exit_level (end of a star dance, kinds 0/3):
    from the other player after coop_star_other in this session, it does not

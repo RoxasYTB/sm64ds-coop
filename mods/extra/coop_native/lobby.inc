@@ -373,7 +373,7 @@ extern "C" void coop_lobby_link_x(void) {
            down) or lost the link. Its slot went to this console (the slots
            are packed from connectedMask) and the guest, whose lobby takes no
            keys, stayed there for good. Now the error screen (coop_error.cpp,
-           CONNECTION LOST), as from a level (coop_link_lost): at once when the
+           CONNECTION LOST), as from a level (coop_lobby_step): at once when the
            link to it is down (connectedMask 0, wireless_session.cpp
            coop_on_connect: the lobby's list was packed again without it, this
            console's name twice and the host's player gone, for the 120 frames

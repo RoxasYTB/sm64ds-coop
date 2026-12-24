@@ -33,6 +33,8 @@
    packet for ~8 s, or the radio gone and 1.5 s silent): the empty icon
    blinks. While a hold freezes the picture, the icon on screen turns
    empty (0.13 s), then blinks (0.5 s): the frozen OAM entry is patched.
+   A host never blinks: with no guest there (started alone, the last one
+   gone) the icon is hidden, back with a guest's link.
    Log 121 on a change: state*100+wm*10+bars, held vblanks, gap*1000+misses. */
 #include "base_types.h"
 #include "coop.h"
@@ -177,7 +179,7 @@ extern "C" void coop_net_frame(void) {
     if (!coop_peer_linked() || (quiet >= 90 && WM_GetLinkLevel() == WM_LINK_LEVEL_0)) {
         coop_net_window();
         s_net.up = 0;
-        coop_net_set(2, 0);
+        coop_net_set(2 & (rt->isHost - 1), 0); /* (2 lost; a host alone: 0, hidden) */
         return;
     }
     /* (a frame longer than its hold explains: a load, our own stall, not judged) */

@@ -1156,7 +1156,7 @@ void link_set_mode(int v) {
    link icon table g_link_icon_oam_table with it. */
 int link_get_signal_level(void) {
     if (coop_is_active())
-        return coop_net_level(); /* sm64ds-coop: the co-op link's bars (mods/extra/coop_net.cpp) */
+        return coop_net_level(); /* sm64ds-coop: no lobby icon (mods/extra/coop_net.cpp) */
     if ((g_link_status_flags & LINK_STATUS_SHARING) == 0)
         return 0;
     return WM_GetLinkLevel();

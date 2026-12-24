@@ -968,12 +968,14 @@ extern "C" u8 g_coop_stopped; /* (coop_native.cpp: the next title clears the res
 /* (coop_stop) */
 extern "C" void coop_hud_retail(int sheets); /* (coop_native/icons.inc: issue #28) */
 extern "C" u8 g_coop_error_up; /* (coop_error.cpp: no file loads under its screen) */
+extern "C" void coop_net_level_retail(void); /* (coop_net.cpp: the lobby's link icon back) */
 extern "C" void coop_stop_x(void) {
     CoopRuntime *rt = COOP_RT;
     if (rt == 0 || !rt->active)
         return;
     g_coop_stopped = 1;
     rt->active = 0;
+    coop_net_level_retail();
     coop_hud_retail(!g_coop_error_up);
     rt->isHost = 0;
     rt->connectedMask = 0;

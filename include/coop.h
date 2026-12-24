@@ -690,7 +690,7 @@ void coop_net_hold(int waited, int paused); /* each vblank of a hold */
 void coop_net_load(void);                   /* the HUD's sheets are in (coop_fix_life_icon_heads) */
 void coop_net_draw(void);                   /* the icon, with the minimap's sprites */
 int coop_opening_running(void);             /* a new file's opening plays (coop_native.cpp): retail's screens */
-int coop_net_level(void);                   /* the bars, 0-3 (the lobby's icon, link_get_signal_level) */
+int coop_net_level(void);                   /* the lobby's icon (link_get_signal_level): hidden in co-op */
 void coop_net_loading_scene(void);                     /* the icon on "LOADING GAME DATA..." (coop_guest_wait_link) */
 int  coop_is_peer_in_stage(int slot, u8 levelId, s8 areaId);
 int  coop_read_puppet_state(int slot, u8 levelId, s8 areaId, s32 *posXYZ, s16 *rot_y, u16 *animId, u16 *anim_frame);

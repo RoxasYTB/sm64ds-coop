@@ -212,8 +212,8 @@ static int coop_door_plain(daDoor_c *d) {
    the character behind it */
 static void coop_door_variant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
     int c = d->m_key_model_idx - 1, s, taken;
-    if (c < 0 || c > 2 || pl == 0)
-        return;
+    if (c < 0 || c > 2 || pl == 0 || COOP_DOOR_PASSING(pl))
+        return; /* (issue #48: the door it is going through stays as it was) */
     taken = other != 0 && other->m_character == c;
     for (s = 1; s < COOP_MAX_PLAYERS && s_four && coop_native_running(); s++) { /* (any other player of the session) */
         daPly_c *o = g_players[s];

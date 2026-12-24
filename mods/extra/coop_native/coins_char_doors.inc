@@ -63,6 +63,14 @@ static fx32 coop_coin_mag_live(const dActor_c *a) {
    left alone. (coop_char_doors in mods/Link.cpp, for any number.) */
 #include "game/actors/object/door.h"
 extern "C" char s_char_change_state[], s_open_close_state[];
+/* (issue #48) A player still in a door's sequence (st_no_control: the push,
+   the swap, the walk out) keeps the door it went through as it was: a Mario
+   who became Yoshi at Mario's door, with another Mario in the session, came
+   out in front of a door now white, whose locked message (no rabbit key)
+   opened on a player that could not talk: stuck behind the door for good.
+   Alone, the door it came out of stays its own character's. */
+extern daPly_c::MachineState st_no_control;
+#define COOP_DOOR_PASSING(p) ((u32)(p)->m_state == (u32)&st_no_control)
 static int coop_char_taken(const CoopRuntime *rt, int c) {
     int a;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
@@ -76,7 +84,7 @@ extern "C" void coop_char_doors_x(CoopRuntime *rt) {
     dActor_c *a = 0;
     int mine, c, idx;
     static u8 s_turn;
-    if (coop_in_course() || g_players[0] == 0 || (s_turn++ & 3) != 0)
+    if (coop_in_course() || g_players[0] == 0 || (s_turn++ & 3) != 0 || COOP_DOOR_PASSING(g_players[0]))
         return; /* (a whole actor-list walk: a tick in 4 is soon enough for a door) */
     mine = ((dActor_c *)(void *)g_players[0])->create_param & 3;
     while ((a = dActor_c::find_with_actor_id(353 /* DOOR */, a)) != 0) {

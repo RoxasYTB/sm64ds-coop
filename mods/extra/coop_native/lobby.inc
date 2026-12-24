@@ -425,7 +425,7 @@ extern "C" void coop_lobby_link_x(void) {
             g_player_input_records[i].touch.touch = 0;
         }
     if (coop_is_host())
-        coop_rooms_host_frame(block); /* START NOW / WAIT (rooms.inc) */
+        coop_rooms_host_frame(block); /* BACK / CONTINUE (rooms.inc) */
     else if (!coop_rooms_screen_on())
         coop_rm_bar_hide(); /* (rooms.inc) */
     /* The guest's slot 0: the host's name */

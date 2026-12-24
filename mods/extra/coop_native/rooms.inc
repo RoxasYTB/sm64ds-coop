@@ -41,7 +41,6 @@ void OS_GetMacAddress(void *p);
 void session_leave(void);
 extern u8 g_link_local_player_id;
 extern MBUserInfo g_player_profiles[];
-extern u8 g_debug_font_chars[];
 extern u8 g_session_slot_present[4];
 extern s8 g_session_slot_rank[4];
 extern u16 g_coop_proto_want;
@@ -58,7 +57,6 @@ extern u16 g_coop_proto_want;
 #define COOP_RM_BEACON_LEN  32
 #define COOP_RM_BEACON_VER  1
 #define COOP_RM_NONE        0xff
-#define COOP_RM_FLAG_LOBBY  1    /* beacon flags: the host still in its lobby (not started) */
 #define COOP_RM_WHO_CAPLESS 4
 #define COOP_RM_GI_USER     16   /* gameInfo: userGameInfo's offset (WMGameInfo) */
 #define COOP_RM_GI_USER_LEN 10
@@ -93,7 +91,6 @@ struct CoopRoom {
     u8 used, letter, sig, n, nameLen, claimed;
     u8 who[4];
     u8 fresh;      /* frames since first heard (used 1: its letter still by (claimed, mac), COOP_RM_SETTLE) */
-    u8 flags;      /* the beacon's (COOP_RM_FLAG_LOBBY) */
     u16 name[10];
     u16 age;
 };
@@ -284,7 +281,6 @@ static void coop_rooms_take(void) {
             r->claimed = p->b.letter;
             r->n = (u8)(p->b.n < 1 ? 1 : p->b.n > COOP_MAX_PLAYERS ? COOP_MAX_PLAYERS : p->b.n);
             r->nameLen = (u8)(p->b.nameLen > 10 ? 10 : p->b.nameLen);
-            r->flags = p->b.flags;
             MI_CpuCopy8((const void *)p->b.who, r->who, 4);
             MI_CpuCopy8((const void *)p->b.name, r->name, sizeof(r->name));
         }
@@ -403,7 +399,7 @@ static void coop_rooms_beacon(const CoopRuntime *rt) {
         b->who[n++] = (u8)(c | (cap ? COOP_RM_WHO_CAPLESS : 0));
     }
     b->n = (u8)n;
-    b->flags = rt->started ? 0 : COOP_RM_FLAG_LOBBY;
+    b->flags = 0;
     b->nameLen = (u8)(me.nickNameLength > 10 ? 10 : me.nickNameLength);
     for (a = 0; a < 10; a++)
         b->name[a] = a < b->nameLen ? me.nickName[a] : 0;
@@ -606,18 +602,8 @@ static CoopRmText s_rm_text[5] = {
     {"ELIGE UNA PARTIDA", "VOLVER", "UNIRSE", "ESPERANDO A UN ANFITRI\xc3\x93N...", "BUSCANDO ANFITRI\xc3\x93N...", "UNI\xc3\x89NDOSE..."},
 };
 
-/* the host's lobby: its two choices, then its start; a room's state in the
-   list (the debug font's 8x8 ASCII: 7 letters at most) */
-struct CoopHpText {
-    char now[12], wait[12], go[12], lobby[8], game[8];
-};
-static CoopHpText s_hp_text[5] = {
-    {"START NOW", "WAIT", "START", "LOBBY", "PLAYING"},
-    {"JOUER", "ATTENDRE", "LANCER", "SALON", "EN JEU"},
-    {"JETZT LOS", "WARTEN", "STARTEN", "LOBBY", "SPIELT"},
-    {"GIOCA ORA", "ASPETTA", "INIZIA", "LOBBY", "GIOCANO"},
-    {"JUGAR YA", "ESPERAR", "EMPEZAR", "SALA", "JUGANDO"},
-};
+/* the host's lobby: BACK (s_rm_text's) and CONTINUE */
+static char s_hp_go[5][12] = {"CONTINUE", "CONTINUER", "WEITER", "CONTINUA", "CONTINUAR"};
 
 /* the fonts' codes (coop_error.cpp's): ASCII, Latin-1 less 0x30, upper case */
 #define COOP_RM_SPACE 0x4d
@@ -706,8 +692,7 @@ struct CoopRmScreen {
     u32 row_key[COOP_RM_ROWS];
     u32 bar_key;
     s8 join_lit;     /* the JOIN plank drawn: 1 green, 0 grey, -1 none */
-    u8 hp_state;     /* the host's buttons: 0 START NOW / WAIT, 1 START */
-    u8 hp_go;        /* 1 pressed (its players still walking in), 2 started */
+    u8 hp_go;        /* the host's CONTINUE: 1 pressed (its players still walking in), 2 started */
     s8 br_row;       /* the brackets' row drawn, -1 none */
     u16 br_under[400];
     u16 pulse;
@@ -1139,19 +1124,7 @@ static void coop_rm_row(int k, const CoopRoom *r) {
     t[n] = COOP_RM_END;
     while (n > 0 && coop_rm_width8(t, n) > 56)
         t[--n] = COOP_RM_END;
-    coop_rm_text8(t, n, x + 35, y + 6, COOP_RM_BROWN);
-    /* under it, small: in its lobby or playing (the debug font, 8x8 ASCII 4bpp) */
-    {
-        const char *st = r->flags & COOP_RM_FLAG_LOBBY ? s_hp_text[s_rs.lang].lobby : s_hp_text[s_rs.lang].game;
-        int cx = x + 35, gx, gy;
-        for (; *st != 0; st++, cx += 7)
-            for (gy = 0; gy < 8; gy++) {
-                u32 row = ((const u32 *)g_debug_font_chars)[(u8)*st * 8 + gy];
-                for (gx = 0; gx < 8; gx++)
-                    if ((row >> (gx * 4)) & 15)
-                        coop_rm_px(cx + gx, y + 22 + gy, r->flags & COOP_RM_FLAG_LOBBY ? COOP_RM_C(0x38a030) : COOP_RM_C(0xb05020));
-            }
-    }
+    coop_rm_text8(t, n, x + 35, y + 7, COOP_RM_BROWN);
     /* who plays whom: a 24 px slot each, the host in front */
     bx = x + 92;
     coop_rm_inset(bx, y + 3, 100, 26, COOP_RM_PAPER2);
@@ -1181,7 +1154,6 @@ static u32 coop_rm_row_key(const CoopRoom *r) {
     k = (k ^ r->letter) * 16777619u;
     k = (k ^ r->n) * 16777619u;
     k = (k ^ r->sig) * 16777619u;
-    k = (k ^ r->flags) * 16777619u;
     for (i = 0; i < 4; i++)
         k = (k ^ (i < r->n ? r->who[i] : 0xff)) * 16777619u;
     for (i = 0; i < 10; i++)
@@ -1698,14 +1670,13 @@ static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
     return 1;
 }
 /* ---- the host's lobby (after HOST): the lobby's own screen, its "TOUCH TO
-   START" bar under our two planks, START NOW (A) and WAIT (B); WAIT leaves
-   START (A) alone. A start waits for the players still walking in. */
+   START" bar under our two planks, BACK (B) and CONTINUE (A). The host waits
+   there until CONTINUE, which waits for the players still walking in; BACK
+   takes its room down and goes back to the title, as a guest's BACK. */
 #define COOP_HP_W      112
 #define COOP_HP_Y      158 /* on the bar (y 152-185) */
-#define COOP_HP_NOW_X  12
-#define COOP_HP_WAIT_X 132
-#define COOP_HP_GO_X   72
-#define COOP_HP_WAIT_BLUE 0x5A8CFF
+#define COOP_HP_BACK_X 12
+#define COOP_HP_GO_X   132
 #define REG_BG2CNT_SUB (*(volatile u16 *)0x0400100C)
 #define REG_BG0CNT_SUB (*(volatile u16 *)0x04001008)
 /* the lobby's "TOUCH TO START" off (rows 19-23 of sub BG2, the bar, GAMESTART_P,
@@ -1720,14 +1691,9 @@ static void coop_rm_bar_hide(void) {
     }
 }
 static void coop_hp_draw(void) {
-    const CoopHpText *t = &s_hp_text[s_rs.lang];
     coop_rm_fill(0, COOP_RM_HOST_Y0, 256, 192 - COOP_RM_HOST_Y0, 0);
-    if (s_rs.hp_state == 0) {
-        coop_rm_button_w(COOP_HP_NOW_X, COOP_HP_Y, COOP_HP_W, s_rm_art_now, s_rm_art_now_pal, COOP_RM_JOIN_GREEN, 162, t->now);
-        coop_rm_button_w(COOP_HP_WAIT_X, COOP_HP_Y, COOP_HP_W, s_rm_art_wait, s_rm_art_wait_pal, COOP_HP_WAIT_BLUE, 178, t->wait);
-    } else {
-        coop_rm_button_w(COOP_HP_GO_X, COOP_HP_Y, COOP_HP_W, s_rm_art_now, s_rm_art_now_pal, COOP_RM_JOIN_GREEN, 162, t->go);
-    }
+    coop_rm_button_w(COOP_HP_BACK_X, COOP_HP_Y, COOP_HP_W, s_rm_art_quit, s_rm_art_quit_pal, COOP_RM_VS_RED, 178, s_rm_text[s_rs.lang].back);
+    coop_rm_button_w(COOP_HP_GO_X, COOP_HP_Y, COOP_HP_W, s_rm_art_go, s_rm_art_go_pal, COOP_RM_JOIN_GREEN, 162, s_hp_go[s_rs.lang]);
 }
 static void coop_hp_up(void) {
     int l = get_language_index(), i, x, y;
@@ -1757,7 +1723,7 @@ static int coop_hp_hit(int tx, int ty, int x) {
 static void coop_hp_frame(CoopRuntime *rt, int block) {
     u16 k = g_local_input_record.keys, down = (u16)(k & ~s_prev_keys);
     u16 tch = g_local_input_record.touch.touch, tap = (u16)(tch && !s_prev_touch);
-    int tx = g_local_input_record.touch.x, ty = g_local_input_record.touch.y, i, go = 0;
+    int tx = g_local_input_record.touch.x, ty = g_local_input_record.touch.y, i;
     s_prev_keys = k;
     s_prev_touch = tch;
     for (i = 0; i < 4; i++) { /* the lobby's own start (its bar, START) is ours now */
@@ -1771,6 +1737,7 @@ static void coop_hp_frame(CoopRuntime *rt, int block) {
         s_rs_disp = REG_DISPCNT_SUB;
         s_rm_host = 1;
         s_rs_on = 1;
+        s_rs.hp_go = 0;
         return;
     }
     coop_entry_gc_hook(); /* (a reloaded overlay puts the scene's vtable back) */
@@ -1789,18 +1756,10 @@ static void coop_hp_frame(CoopRuntime *rt, int block) {
         }
         return;
     }
-    if (s_rs.hp_state == 0) {
-        if ((down & (PAD_BUTTON_A | PAD_BUTTON_START)) || (tap && coop_hp_hit(tx, ty, COOP_HP_NOW_X))) {
-            go = 1;
-        } else if ((down & PAD_BUTTON_B) || (tap && coop_hp_hit(tx, ty, COOP_HP_WAIT_X))) {
-            sound_play_bank2_2_d(NCS_SE_SYS_DECIDE);
-            s_rs.hp_state = 1;
-            coop_hp_draw();
-        }
+    if ((down & PAD_BUTTON_B) || (tap && coop_hp_hit(tx, ty, COOP_HP_BACK_X))) {
+        coop_log(305, rt->connectedMask, 1, 0);
+        coop_rm_back(); /* (the link down: the guests' CONNECTION LOST, the room gone) */
     } else if ((down & (PAD_BUTTON_A | PAD_BUTTON_START)) || (tap && coop_hp_hit(tx, ty, COOP_HP_GO_X))) {
-        go = 1;
-    }
-    if (go) {
         sound_play_bank2_2_d(NCS_SE_SYS_DECIDE);
         s_rs.hp_go = 1;
     }

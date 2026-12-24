@@ -474,22 +474,25 @@ static void coop_mips_music_step(void) {
    colour. Alone, the rabbits of a room are all made before the first render.
    A rabbit made later (a newcomer's arrival, the world transfer) started from
    the colour the last render left and was shifted twice: yellow to brown,
-   green to orange. Here a rabbit's base (its colour less its shift) is the
-   level's lowest one (a load's rabbit has the model's own), and a rabbit off
-   it gets its colour from that base. */
+   green to orange.
+   That parameter is also where the model's texture sits in this console's
+   VRAM, not the same on every console (what each one loaded before, its
+   character's models), and the world transfer copies the colour as a plain
+   value: a newcomer's rabbits took the colour of the console that sent them,
+   another texture here (1.3.7, three players: the last one in saw a blue
+   rabbit). So the base is our own: the model's parameter as loaded, kept at
+   the init that loaded it (coop_mips_init, before any render), and each
+   rabbit's colour is that base plus its shift. */
+extern SharedFileRef g_mip_model_file; /* (mips.cpp: the rabbits' shared model) */
 static s32 s_mips_base;
-static u16 s_mips_base_visit;
+static void *s_mips_base_file; /* the model whose own parameter s_mips_base is */
 #define COOP_MIPS_COLOR_SHIFT 1 /* mips.cpp: m_color_variant << 1 */
 static void coop_mips_color(daMip_c *m) {
-    s32 b = m->m_material_color - (m->m_color_variant << COOP_MIPS_COLOR_SHIFT);
-    if (s_mips_base_visit != s_level_visit || b < s_mips_base) {
-        s_mips_base_visit = s_level_visit;
-        s_mips_base = b;
-    }
-    if (b == s_mips_base)
+    s32 c = s_mips_base + (m->m_color_variant << COOP_MIPS_COLOR_SHIFT);
+    if (s_mips_base_file == 0 || s_mips_base_file != g_mip_model_file.file_ptr || m->m_material_color == c)
         return;
-    coop_log(289, (int)(m->unique_id & COOP_LOG_LOW24), b, s_mips_base);
-    m->m_material_color = s_mips_base + (m->m_color_variant << COOP_MIPS_COLOR_SHIFT);
+    coop_log(289, (int)(m->unique_id & COOP_LOG_LOW24), m->m_material_color - (m->m_color_variant << COOP_MIPS_COLOR_SHIFT), s_mips_base);
+    m->m_material_color = c;
 }
 /* ---- every played character's rabbits, for everyone ----
    Alone, a rabbit (its character in its param) is made only when the
@@ -606,7 +609,7 @@ typedef s32 (*MipInitFn)(daMip_c *);
 #define COOP_ACTOR_BEHAVIOR_SLOT 6 /* its behavior() */
 static MipInitFn s_mips_init_original, s_mips_behavior_original;
 static s32 coop_mips_behavior(daMip_c *m);
-static s32 coop_mips_init(daMip_c *m) {
+static s32 coop_mips_init_as(daMip_c *m) {
     MipInitFn orig = s_mips_init_original;
     daPly_c *p, *q;
     s32 r;
@@ -634,6 +637,17 @@ static s32 coop_mips_init(daMip_c *m) {
     g_closest_player_cache = 0;
     q->m_character = keepChar;
     q->create_param = keepParam;
+    return r;
+}
+/* (issue #37) the init that loads the shared model: its parameter, before any
+   render, is this console's base (coop_mips_color) */
+static s32 coop_mips_init(daMip_c *m) {
+    void *had = g_mip_model_file.file_ptr;
+    s32 r = coop_mips_init_as(m);
+    if (had == 0 && g_mip_model_file.file_ptr != 0) {
+        s_mips_base_file = g_mip_model_file.file_ptr;
+        s_mips_base = (s32)m->m_anm_model.data.materials->tex_image_param;
+    }
     return r;
 }
 static void coop_mips_hook(daMip_c *m) {

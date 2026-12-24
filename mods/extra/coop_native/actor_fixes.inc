@@ -431,6 +431,19 @@ static void coop_mips_music(daMip_c *m) {
     if (m->m_talking_player == 0 && st != (u32)s_mip_talk_state && st != (u32)s_save_talk_state && st != (u32)s_caught_state)
         return;
     s_mips_quiet = 0; /* a rabbit talks */
+    /* (issue #46) A glowing rabbit caught asks its catcher to save
+       (state_save_talk: the box, then the choice, g_msg_choice_result). On
+       the other consoles the catcher is a copy: its box opens nowhere and the
+       choice never comes, so there the rabbit asked for good, its catcher
+       held in the talk, the rabbit's music on. There, once the question is
+       asked (past its first step), it ends as a "no" does, without the box:
+       the catcher's console does the save. */
+    if (st == (u32)s_save_talk_state && m->m_action_step != 0 && m->m_save_talk_player != g_players[0]) {
+        m->m_save_talk_player->m_state_flags &= ~PLAYER_SF_HELD_BY_MESSAGE;
+        m->set_state(s_released_state);
+        coop_log(288, s_sync.F, m->m_save_talk_player->m_player_no, 2);
+        return;
+    }
     if (st == (u32)s_mip_talk_state && g_sub_sound_id == NCS_BGM_USAGI_1 && m->m_save_talk_player != 0 &&
         m->m_save_talk_player->get_talk_state() == PLAYER_TALK_STARTING) {
         coop_log(288, s_sync.F, m->m_save_talk_player->m_player_no, 1);

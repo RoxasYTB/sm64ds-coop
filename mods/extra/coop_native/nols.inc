@@ -1,0 +1,256 @@
+/* coop_native.cpp's part: no lockstep (COOP_NOLS, agent B's prototype, branch
+   stab/no-lockstep). Included by coop_native.cpp in its place (one
+   translation unit: not built alone).
+
+   Each console runs its own player only, from its own pad with no delay, and
+   never waits for another console: a session's frame F goes on every frame
+   (coop_sync_step has no hold). The other players are puppets: their body
+   is held (coop_puppet_behavior's held path, for good: none of its own code
+   runs here), put where its owner's newest truth says (the record's own,
+   every frame), carried on by its last step while no newer one comes, and
+   eased out of the gap when one does. They touch nothing here (no collider:
+   coins, enemies and boxes meet our own player only, as in the solo game);
+   what their owner's player did to the level comes as its owner's gone ids
+   (the death table bits it set), in the first input slots of its record,
+   killed here as soon as they are read. The world transfer does not run. */
+#if COOP_NOLS
+#include "coop_world.h"
+static void coop_gone_apply(int w, u32 bits); /* (boss_arena.inc) */
+static u32 *coop_gone_row(void);              /* (title.inc) */
+static void coop_sync_spawn(CoopSyncMember *pm); /* (players.inc) */
+/* lab counters (read through /api/mem at its xMAP address): 0 gone ids out,
+   1 gone ids taken in, 2 truths taken, 3 snaps (a gap past COOP_NOLS_SNAP),
+   4 frames a puppet ran out of truths (carried past COOP_NOLS_XMAX), 5 late
+   spawns, 6 members dropped for good (lost), 7 the longest age seen, 8 enemy
+   snapshots sent, 9 enemies put on the truth at once, 10 enemies eased */
+extern "C" u32 g_coop_nols_st[12];
+u32 g_coop_nols_st[12];
+
+#define COOP_NOLS_LEAD 1  /* frames a truth is carried on at once: its way here */
+#define COOP_NOLS_XMAX 6  /* ...at most (200 ms): then it stands */
+#define COOP_NOLS_SNAP (500 << 12) /* a gap past this (fx32) is not eased: a warp, a door */
+#define COOP_NOLS_STEP (128 << 12) /* a step past this between two truths: a warp, not a step */
+static s32 coop_nols_abs(s32 v) { return v < 0 ? -v : v; }
+/* ---- the world (coop_world.cpp): our level's new death table bits out, as
+   COOP_WEV_KILL; theirs in, later (their objects' deaths played here first:
+   a COOP_WEV_HIT came with them) ---- */
+static struct {
+    u32 shadow[16];      /* the row as last scanned (and as applied from the others) */
+    s8 level;            /* the sublevel the shadow is of (-2: none) */
+    u8 n, pad[2];
+    u16 did[16];         /* KILLs taken, applied at frame at[] */
+    s32 at[16];
+} s_nols_g = {{0}, -2};
+#define COOP_NOLS_KILL_LATER 60 /* frames: a death played here (its COOP_WEV_HIT) ends first */
+/* (coop_gone_apply: a bit that came from another console is not ours to send) */
+static void coop_nols_gone_mark(int w, u32 bits) {
+    if ((u32)w < 16)
+        s_nols_g.shadow[w] |= bits;
+}
+/* each frame, before the record goes out: the row's bits new since the last scan */
+static void coop_nols_gone_scan(void) {
+    u32 *row;
+    int w, k;
+    if (coop_my_level() == COOP_NO_LEVEL)
+        return;
+    row = coop_gone_row();
+    if (s_nols_g.level != g_current_sublevel) { /* a new level: its row as it is, none of it sent */
+        s_nols_g.level = g_current_sublevel;
+        for (w = 0; w < 16; w++)
+            s_nols_g.shadow[w] = row[w];
+        s_nols_g.n = 0;
+        return;
+    }
+    for (k = 0; k < s_nols_g.n;) { /* the KILLs taken, due now */
+        if (s_sync.F - s_nols_g.at[k] >= 0 || s_sync.phase == 0) {
+            u32 id = s_nols_g.did[k];
+            if (!(row[id >> 5] & (1u << (id & 31))))
+                coop_gone_apply((int)(id >> 5), 1u << (id & 31)); /* (its death did not play here: it goes now) */
+            s_nols_g.did[k] = s_nols_g.did[s_nols_g.n - 1];
+            s_nols_g.at[k] = s_nols_g.at[s_nols_g.n - 1];
+            s_nols_g.n--;
+            continue;
+        }
+        k++;
+    }
+    for (w = 0; w < 16; w++) {
+        u32 d, i;
+        s_nols_g.shadow[w] &= row[w]; /* (a bit gone back to 0: the row made again) */
+        d = row[w] & ~s_nols_g.shadow[w];
+        if (d == 0)
+            continue;
+        s_nols_g.shadow[w] |= d;
+        for (i = 0; d != 0; i++, d >>= 1)
+            if (d & 1) {
+                CoopWorldEv e;
+                MI_CpuClear8(&e, sizeof(e));
+                e.type = COOP_WEV_KILL;
+                e.wid = (u16)(w * 32 + i);
+                e.arg[0] = COOP_WHOW_ANY;
+                e.arg[1] = (u8)(coop_get_local_aid() & 3);
+                coop_world_send(&e);
+                g_coop_nols_st[0]++;
+            }
+    }
+}
+extern "C" void coop_world_gone_in(int did) {
+    int k;
+    if ((u32)did >= 512)
+        return;
+    g_coop_nols_st[1]++;
+    for (k = 0; k < s_nols_g.n; k++)
+        if (s_nols_g.did[k] == did)
+            return;
+    if (s_nols_g.n >= 16) { /* (full: the oldest now) */
+        u32 id = s_nols_g.did[0];
+        coop_gone_apply((int)(id >> 5), 1u << (id & 31));
+        s_nols_g.did[0] = (u16)did;
+        s_nols_g.at[0] = s_sync.F + COOP_NOLS_KILL_LATER;
+        return;
+    }
+    s_nols_g.did[s_nols_g.n] = (u16)did;
+    s_nols_g.at[s_nols_g.n++] = s_sync.F + COOP_NOLS_KILL_LATER;
+}
+/* our record's world block: in[0..4] (in[5], the newest input, stays: its
+   pause, messages and character are read) and hash, hashFrame */
+static void coop_nols_gone_out(CoopLinkStep *o) {
+    u8 b[COOP_WORLD_BLK];
+    coop_world_out(b);
+    MI_CpuCopy8(b, &o->in[0], 40);
+    MI_CpuCopy8(b + 40, &o->hash, COOP_WORLD_BLK - 40);
+}
+static void coop_nols_gone_in(int aid, const CoopLinkStep *p) {
+    u8 b[COOP_WORLD_BLK];
+    if (coop_my_level() == COOP_NO_LEVEL)
+        return;
+    MI_CpuCopy8(&p->in[0], b, 40);
+    MI_CpuCopy8(&p->hash, b + 40, COOP_WORLD_BLK - 40);
+    coop_world_in(aid, b, p->own.f);
+}
+typedef char CoopNolsBlkFits[sizeof(CoopLinkStepIn) * 5 == 40 && sizeof(((CoopLinkStep *)0)->hash) + sizeof(((CoopLinkStep *)0)->hashFrame) == COOP_WORLD_BLK - 40 ? 1 : -1];
+
+/* ---- the puppets ---- */
+static struct CoopNolsPup {
+    s16 f;            /* the newest truth followed (its owner's frame) */
+    u8 on;            /* a truth followed since the session began */
+    u8 age;           /* our frames since it came */
+    u8 spawned;       /* its body spawned this session (coop_sync_spawn) */
+    u8 pad[3];
+    s32 tx, ty, tz;   /* that truth's position */
+    s32 vx, vy, vz;   /* its step per frame */
+    s32 ex, ey, ez;   /* shown - target: eased out */
+} s_nols_pup[COOP_MAX_PLAYERS];
+static void coop_nols_reset(void) { /* (coop_sync_reset: a new session) */
+    MI_CpuClear8(s_nols_pup, sizeof(s_nols_pup));
+}
+/* frames the puppet of aid carries its truth on now (its animation's lag too) */
+static s32 coop_nols_lag(int aid) {
+    const struct CoopNolsPup *P = &s_nols_pup[aid & (COOP_MAX_PLAYERS - 1)];
+    s32 n = (s32)P->age + COOP_NOLS_LEAD;
+    return n > COOP_NOLS_XMAX ? COOP_NOLS_XMAX : n;
+}
+/* each frame, before the stage runs (in coop_sync_correct's place) */
+static void coop_nols_world(s32 F) { /* (the core's view of the session, each frame) */
+    CoopWorldSes w;
+    int k;
+    MI_CpuClear8(&w, sizeof(w));
+    w.F = s_sync.phase != 0 ? F : -1;
+    w.level = g_current_sublevel;
+    w.me = (u8)(coop_get_local_aid() & 3);
+    w.mask = (u8)(1u << w.me);
+    for (k = 0; k < 4; k++)
+        w.slot[k] = 255;
+    w.slot[w.me] = 0;
+    for (k = 0; k < s_sync.nm; k++)
+        if (s_sync.m[k].endF < 0 && s_sync.m[k].started) {
+            w.mask |= (u8)(1u << (s_sync.m[k].aid & 3));
+            w.slot[s_sync.m[k].aid & 3] = s_sync.m[k].slot;
+        }
+    if (g_players[0] != 0)
+        w.ch = (u8)((g_players[0]->create_param & 3) | (g_players[0]->m_character & 3) << 2);
+    w.inLvl = s_level_age;
+    coop_world_frame(&w);
+}
+static void coop_nols_drive(s32 F) {
+    int k;
+    (void)F;
+    for (k = 0; k < s_sync.nm; k++) {
+        CoopSyncMember *pm = &s_sync.m[k];
+        struct CoopNolsPup *P = &s_nols_pup[pm->aid & (COOP_MAX_PLAYERS - 1)];
+        const CoopLinkStepOwn *t = &pm->rx;
+        const CoopSyncV *tv;
+        daPly_c *q;
+        s32 n, gx, gy, gz;
+        if (pm->endF >= 0 || !pm->started || t->f < 0 || t->st == 0 || F < COOP_LS_MEET)
+            continue; /* (leaving: its last pose stays; not here yet) */
+        if (!P->spawned) {
+            P->spawned = 1;
+            if (F > COOP_LS_MEET)
+                g_coop_nols_st[5]++;
+            coop_sync_spawn(pm);
+            P->on = 0;
+        }
+        q = g_players[pm->slot];
+        if (q == 0)
+            continue;
+        pm->stDiff = 2; /* held: never its own code (coop_puppet_behavior, coop_puppet_in) */
+        if (!P->on || (s16)(t->f - P->f) > 0) { /* a newer truth */
+            const CoopLinkStepOwn *b = &pm->rxr[(t->f - 1) & 15];
+            s32 vx = 0, vy = 0, vz = 0, d = (s16)(t->f - P->f);
+            if (b->f == (s16)(t->f - 1)) {
+                vx = t->x - b->x; vy = t->y - b->y; vz = t->z - b->z;
+            } else if (P->on && d > 0 && d <= COOP_NOLS_XMAX) {
+                vx = (t->x - P->tx) / d; vy = (t->y - P->ty) / d; vz = (t->z - P->tz) / d;
+            }
+            if (coop_nols_abs(vx) + coop_nols_abs(vy) + coop_nols_abs(vz) > COOP_NOLS_STEP)
+                vx = vy = vz = 0;
+            g_coop_nols_st[2]++;
+            P->tx = t->x; P->ty = t->y; P->tz = t->z;
+            P->vx = vx; P->vy = vy; P->vz = vz;
+            P->f = t->f;
+            P->age = 0;
+            n = COOP_NOLS_LEAD;
+            gx = P->tx + P->vx * n; gy = P->ty + P->vy * n; gz = P->tz + P->vz * n;
+            if (P->on) { /* where it shows now, kept: the gap eased out from here */
+                P->ex = q->m_pos.x - gx; P->ey = q->m_pos.y - gy; P->ez = q->m_pos.z - gz;
+            } else {
+                P->ex = P->ey = P->ez = 0;
+            }
+            P->on = 1;
+        } else { /* none newer: the last one carried on */
+            if (P->age < 255)
+                P->age++;
+            if ((u32)P->age + COOP_NOLS_LEAD > COOP_NOLS_XMAX)
+                g_coop_nols_st[4]++;
+            if (P->age > g_coop_nols_st[7])
+                g_coop_nols_st[7] = P->age;
+            n = coop_nols_lag(pm->aid);
+            gx = P->tx + P->vx * n; gy = P->ty + P->vy * n; gz = P->tz + P->vz * n;
+        }
+        if (coop_nols_abs(P->ex) + coop_nols_abs(P->ey) + coop_nols_abs(P->ez) > COOP_NOLS_SNAP || t->area != q->m_area_id) {
+            if (P->ex | P->ey | P->ez)
+                g_coop_nols_st[3]++;
+            P->ex = P->ey = P->ez = 0;
+        }
+        q->m_pos.x = gx + P->ex; q->m_pos.y = gy + P->ey; q->m_pos.z = gz + P->ez;
+        q->m_prev_pos.x = q->m_pos.x - P->vx; q->m_prev_pos.y = q->m_pos.y - P->vy; q->m_prev_pos.z = q->m_pos.z - P->vz;
+        P->ex /= 2; P->ey /= 2; P->ez /= 2; /* (half of the gap a frame) */
+        q->m_angle.y = q->m_prev_angle.y = t->ry;
+        q->m_is_airborne = (u8)(t->mouth >> 15);
+        q->m_area_id = t->area;
+        q->m_prev_area_id = (u16)(s16)t->area;
+        q->m_mouth_hold_timer = (u16)(t->mouth & COOP_NS_MM);
+        q->m_invincible_timer = (u16)COOP_NS_INV(t->mouth);
+        tv = &pm->rxv[t->f & 15];
+        if (tv->f == t->f) { /* (its speeds: what the objects here read of it) */
+            q->m_horz_speed = tv->h;
+            q->m_speed.x = coop_sync_vx(tv->xz); q->m_speed.y = tv->y; q->m_speed.z = coop_sync_vz(tv->xz);
+        }
+        {
+            s32 st[3];
+            st[0] = P->vx; st[1] = P->vy; st[2] = P->vz;
+            coop_world_truth(pm->aid, st, P->age);
+        }
+    }
+}
+#endif

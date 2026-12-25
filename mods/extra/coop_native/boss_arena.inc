@@ -133,6 +133,9 @@ static void coop_gone_apply(int w, u32 bits) {
         if (!(bits & 1))
             continue;
         row[w] |= 1u << i; /* not spawned again here */
+#if COOP_NOLS
+        coop_nols_gone_mark(w, 1u << i); /* (another's: not ours to send) */
+#endif
         a = coop_object_by_id(id);
         coop_log(59, id, a != 0 ? a->actor_id_value : -1, s_sync.phase);
         if (a != 0 && (a->actor_id_value == PROFILE_ONEUPKINOKO || a->actor_id_value == PROFILE_SCALEUP_KINOKO) && ((da1up_c *)a)->m_mushroom_type == 9 && !a->should_be_killed) {

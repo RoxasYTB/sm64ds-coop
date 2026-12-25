@@ -71,8 +71,16 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
             coop_cap_change_now(q);
         }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
+#if COOP_NOLS
+        const CoopLinkStepIn *r = &pm->in[pm->last & 31]; /* (its newest: frames are not common) */
+#else
         const CoopLinkStepIn *r = &pm->in[COOP_LS_MEET & 31];
+#endif
         u32 real = (r->touch & COOP_IN_HAS_PLAYER) ? (u32)((r->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) : (u32)(pm->sch & 3);
+#if COOP_NOLS
+        if (coop_world_char_of(pm->aid & 3) >= 0)
+            real = (u32)(coop_world_char_of(pm->aid & 3) >> 2) & 3; /* (its world block's: no input frame is common) */
+#endif
         u8 keep = g_carried_yoshi_egg_params;
         /* the egg carried in is our own Yoshi's: init_resources (run inside
            Spawn) would give it to any Yoshi it creates */

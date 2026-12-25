@@ -19,6 +19,12 @@ extern "C" u32 g_coop_perf_ab; /* (the lab's A/B, cmd 5: bit 0x1000000 flips COO
 #define COOP_LS4_D2_ON COOP_OPT_LS4_D2
 #endif
 #define COOP_LS_D() (!s_four || s_sync.nm <= 1 || COOP_LS4_D2_ON ? COOP_LS_DELAY2 : COOP_LS_DELAY)
+#if COOP_NOLS
+static void coop_nols_gone_in(int aid, const CoopLinkStep *p); /* (nols.inc) */
+static void coop_nols_gone_out(CoopLinkStep *o);
+static void coop_nols_reset(void);
+extern "C" u32 g_coop_nols_st[12];
+#endif
 static u8 s_sync_generate, s_sync_role, s_sync_generate_done;
 static u8 s_sync_pending, s_sync_pending_n; /* 4-player mode: a session given, waiting to see its members (coop_sync_pending_start) */
 extern "C" int coop_four(void);
@@ -182,6 +188,9 @@ static void coop_sync_reset(void) {
     s_repair_last = -1000;
     s_transfer_mf = COOP_LS_MEET + 2;
     coop_transfer_reset();
+#if COOP_NOLS
+    coop_nols_reset();
+#endif
 }
 /* The co-op adventure starts (every console, from the lobby): the players a
    little apart on the castle grounds instead of one inside the other. A new
@@ -395,6 +404,16 @@ static s32 coop_sync_min_last(void) { /* every member's input is here up to this
 }
 static int coop_sync_any_gone(void) { /* the session ends (4-player mode: one left at a frame unknown) */
     int k;
+#if COOP_NOLS
+    if (s_four) { /* (no lockstep: one lost goes now, the others play on: coop_sync_drop) */
+        for (k = 0; k < s_sync.nm; k++)
+            if (s_sync.m[k].lost && s_sync.m[k].endF < 0) {
+                s_sync.m[k].endF = s_sync.m[k].last;
+                g_coop_nols_st[6]++;
+            }
+        return 0;
+    }
+#endif
     for (k = 0; k < s_sync.nm; k++)
         if (s_four ? s_sync.m[k].lost : s_sync.m[k].gone)
             return 1;
@@ -501,6 +520,9 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
     }
     pm->seen = 1;
     pm->paused = p->sess == 2;
+#if COOP_NOLS
+    coop_nols_gone_in(pm->aid, p); /* what its level lost: gone here too, now */
+#endif
     if (coop_frame_from_16(p->own.f) < COOP_NS_VF && (p->sx != 0 || p->sz != 0)) { /* later: its speeds */
         pm->sx = p->sx; pm->sy = p->sy; pm->sz = p->sz; pm->sry = p->sry; pm->sch = p->sch;
         pm->egg = p->own.pad; /* its egg at the start (coop_sync_publish) */
@@ -547,7 +569,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
     }
     if (s_four)
         coop_transfer_command_4(pm->aid, &s_recv_snap_x); /* (the world's source: its apply counts, as its inputs) */
-    if (coop_frame_from_16(p->hashFrame) >= 0) {
+    if (!COOP_NOLS && coop_frame_from_16(p->hashFrame) >= 0) { /* (no lockstep: those bytes are the world's, nols.inc) */
         s32 hf = coop_frame_from_16(p->hashFrame);
         int i = (hf / 30) & 7;
         if (s_four)
@@ -565,7 +587,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
                 coop_spawn_dump_arm(s_sync.F, hf, parts);
             if (s_sync.desync <= 3)
                 coop_log(20, hf, parts, s_sync.desync);
-            if (!s_four || coop_is_host()) {
+            if (!COOP_NOLS && (!s_four || coop_is_host())) {
                 s_repair_want = 1; /* (coop_sync_capture: our next record asks for a repair) */
                 s_repair_t = (u8)(coop_is_host() ? pm->aid : coop_get_local_aid());
                 s_repair_hash_frame = hf;
@@ -633,6 +655,9 @@ static void coop_sync_publish(void) {
         else
             MI_CpuClear8(&o->in[k], sizeof(CoopLinkStepIn));
     }
+#if COOP_NOLS
+    coop_nols_gone_out(o); /* (in[0..2]: the gone ring, nols.inc) */
+#endif
 }
 
 /* Player state, both ways. Each console runs only its own player; the other

@@ -21,6 +21,7 @@
 #include "engine/math/calc.h"
 #include "game/player/player_actor.h"
 #include "nitro/fx/fx_coprocessor.h"
+#include "coop.h"
 
 #define DCC_NO_VERTICAL_PUSHBACK 0x10000000
 
@@ -99,6 +100,12 @@ void d_cc_c_start_player_climb(u32 id, dCc_c *self) {
 }
 
 extern "C" int coop_collision_skip(u32 a, u32 b);
+#if COOP_NOLS /* sm64ds-coop: no lockstep: who may mark whom (mods/extra/coop_world/cc.inc) */
+extern "C" void coop_cc_process(void);
+asm void dCc_c::process() {
+    b coop_cc_process
+}
+#else
 void dCc_c::process() {
     u32 ownerID;
     fx32 vertical_overlap;
@@ -249,3 +256,4 @@ void dCc_c::process() {
         }
     } while (s_list_head != 0);
 }
+#endif

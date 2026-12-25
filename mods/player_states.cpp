@@ -14408,6 +14408,12 @@ int daPly_c::st_dizzy_stars_init() {
     return 1;
 }
 
+#if COOP_NOLS /* sm64ds-coop: no lockstep: a puppet never is (mods/extra/coop_world/cc.inc) */
+extern "C" int coop_ply_vulnerable(daPly_c *p);
+asm int daPly_c::is_vulnerable() {
+    b coop_ply_vulnerable
+}
+#else
 int daPly_c::is_vulnerable() {
     if (m_invincible_timer != 0)
         return 0;
@@ -14421,6 +14427,7 @@ int daPly_c::is_vulnerable() {
         return 0;
     return 1;
 }
+#endif
 
 /* Hit by another player's attack: a clash, or hurt and knocked back by
  * s_player_vs_player_knockback. */

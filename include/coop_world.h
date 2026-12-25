@@ -1,0 +1,180 @@
+/* coop_world.h: the shared world with no lockstep (1.4, COOP_NOLS: include/coop.h).
+ *
+ * Each console runs its own player from its own pad and every object of the
+ * level with its retail code, at once, and never waits for another console.
+ * What is not ours comes three ways:
+ *  - truths: every other player's state, every frame: its puppet here (a
+ *    daPly_c in g_players[1..3] whose own code does not run: nols.inc puts it
+ *    where its owner says, coop_world_puppet tells the rest);
+ *  - events (CoopWorldEv): reliable and in order, per sender: each record
+ *    carries the oldest ones not yet acked by every member, again and again,
+ *    until each member's record acks them (coop_world_send);
+ *  - snapshots: an object's state from the console that decides for it,
+ *    newest first, never resent (CoopWorldClass.put / .take).
+ *
+ * ONE console decides each interaction, and every console plays its result:
+ *  - our own player's doing (a stomp, a punch, a coin or a star taken, a
+ *    grab, a door, a talk, an enemy touched): ours. coop_cc_process (the
+ *    collision pass) sends each new meeting of our player's colliders with an
+ *    object (COOP_WEV_HIT) or a puppet (COOP_WEV_PHIT); the others write it
+ *    into that object's (that player's) collider after their own pass, as if
+ *    our puppet had met it there: its own retail code plays it.
+ *  - damage to our own player: ours. A puppet's colliders never land on
+ *    anything here (coop_cc_process drops their marks on objects and keeps
+ *    only the passive ones on our player), and a puppet is never vulnerable
+ *    (daPly_c::is_vulnerable): its owner's console decides, its truth shows it.
+ *  - what an object does on its own: the console that owns it (the nearest
+ *    player's, with hysteresis, or the one whose player acts on it, a held
+ *    object's holder: COOP_WCF_NEAREST / COOP_WCF_CLAIM), else the level
+ *    authority's. The others run it too (a prediction) and ease it toward
+ *    its owner's snapshots.
+ *  - the level authority (coop_world_authority): the member longest in the
+ *    level (the first to come); when it goes, the next oldest, its own copy
+ *    of the level the truth from then on (no world transfer). It decides for
+ *    the objects nobody owns, the level-wide state, and two claims at once.
+ *
+ * An object's id (CoopWid) is the same on every console: its death table id
+ * for the level's own objects. Every function here is C, and runs only under
+ * COOP_NOLS while a session runs (coop_world_on): out of one, they answer as
+ * the solo game (we own everything, no puppet, no event sent).
+ *
+ * Stable interface: extend it (new event types, new class flags, new fields
+ * at the END of a struct), never change what is here. CORE-API.md (stability
+ * notes) says how to add one actor class. */
+#ifndef COOP_WORLD_H
+#define COOP_WORLD_H
+#include "coop.h"
+
+#ifdef __cplusplus
+struct dActor_c;
+struct daPly_c;
+struct dCc_c;
+extern "C" {
+#else
+typedef struct dActor_c dActor_c;
+typedef struct daPly_c daPly_c;
+typedef struct dCc_c dCc_c;
+#endif
+
+/* ---- ids ---- */
+typedef u16 CoopWid;
+#define COOP_WID_NONE 0xffff
+#define COOP_WID_DIDS 512    /* 0..511: a level object's death table id (m_death_table_id) */
+#define COOP_WID_DYN  0x8000 /* (reserved) an object a console spawned: COOP_WID_DYN | aid << 12 | its number */
+#define COOP_AID_NONE 0xff
+CoopWid coop_world_wid(const dActor_c *a);  /* a's id (COOP_WID_NONE: not shared: each console runs its own) */
+dActor_c *coop_world_find(CoopWid w);       /* the live object of that id here (0: none) */
+
+/* ---- the session as the core sees it ---- */
+int coop_world_on(void);                    /* 1: a session runs (others here) */
+int coop_world_me(void);                    /* our aid */
+u32 coop_world_members(void);               /* the aids in the session, ours too (bit a) */
+daPly_c *coop_world_player(int aid);        /* aid's player here: ours, or its puppet (0: none) */
+int coop_world_aid_of(const dActor_c *a);   /* a player's aid (-1: not a player of the session) */
+
+/* ---- puppets: what the world may read of another player ----
+   Its daPly_c holds its owner's newest truth carried on (m_pos, m_prev_pos,
+   m_angle, m_speed, m_horz_speed, m_area_id, m_is_airborne, m_state through
+   coop_head_held, its animation, its mouth and invincibility timers); this
+   holds the rest. */
+typedef struct CoopPuppet {
+    u8  aid;        /* its player's aid */
+    u8  on;         /* 1: a truth shown (0: none yet, or gone) */
+    u8  ch;         /* its character (create_param & 3) | the real one << 2 */
+    u8  age;        /* our frames since its newest truth */
+    u16 floorWid;   /* the object it stands on (COOP_WID_NONE: the level's ground) */
+    u16 heldWid;    /* the object in its hands or mouth (COOP_WID_NONE: none) */
+    s32 vx, vy, vz; /* its step per frame (fx32) */
+} CoopPuppet;
+const CoopPuppet *coop_world_puppet(const dActor_c *a); /* a puppet's (0: our own player, or not a player) */
+int coop_world_is_puppet(const dActor_c *a);
+
+/* ---- events ---- */
+enum {
+    COOP_WEV_NONE = 0,
+    COOP_WEV_KILL,    /* wid gone for good (its death table bit set): arg[0] how (COOP_WHOW_*), arg[1] by aid */
+    COOP_WEV_HIT,     /* our player's collider met wid's: arg[0..3] the flags wid's got (dCc_c hit_flags),
+                         arg[4..5] wid's collider (its byte offset in the actor): played here by the sender's puppet */
+    COOP_WEV_PHIT,    /* ...a puppet's (wid: its aid): its own console plays it on its own player */
+    COOP_WEV_OWN,     /* wid decided by arg[0] from now (a handover, a claim, the authority's ruling) */
+    COOP_WEV_STATE,   /* wid's state: arg[0] its key, arg[1..4] its value (a switch, a door, a box): its class's event */
+    COOP_WEV_SPAWN,   /* (reserved) wid (COOP_WID_DYN) spawned: arg[0..1] profile, arg[2..5] param */
+    COOP_WEV_DESPAWN, /* (reserved) wid (COOP_WID_DYN) gone */
+    COOP_WEV_CLASS,   /* its class's own: arg[0] its code, arg[1..7] its payload (CoopWorldClass.event) */
+    COOP_WEV_N
+};
+#define COOP_WHOW_ANY   0 /* (a death table bit seen: how is not known) */
+#define COOP_WHOW_HIT   1 /* by a player's collider (a COOP_WEV_HIT came first: its death plays there) */
+typedef struct CoopWorldEv {
+    u8  type;    /* COOP_WEV_* */
+    u8  from;    /* its sender's aid (set on receipt) */
+    u16 wid;     /* what it is about (COOP_WID_NONE: nothing) */
+    u8  arg[8];  /* by type (only its type's bytes go out: coop_world_ev_len) */
+} CoopWorldEv;
+int coop_world_ev_len(int type);            /* the arg bytes a type sends */
+int coop_world_send(const CoopWorldEv *e);  /* out to every member, in order, until each has it (0: the queue is full) */
+
+/* ---- who decides ---- */
+u8  coop_world_authority(void);             /* the level authority's aid */
+int coop_world_am_authority(void);
+u8  coop_world_owner(CoopWid w);            /* the aid deciding for w (COOP_AID_NONE: nobody: the authority) */
+int coop_world_decides(const dActor_c *a);  /* 1: this console decides what a does (its owner, or the authority) */
+void coop_world_claim(CoopWid w);           /* ours from now (our player acts on it): sent; the authority settles two claims */
+void coop_world_give(CoopWid w, u8 aid);    /* ours to aid (its player nearer): sent */
+
+/* ---- classes: what a kind of object shares ---- */
+#define COOP_WSNAP_MAX 16
+typedef struct CoopWorldClass {
+    u16 profile;    /* the actor's actor_id_value (PROFILE_*); 0 ends the table */
+    u8  len;        /* its snapshot's bytes (0..COOP_WSNAP_MAX; 0: none) */
+    u8  flags;      /* COOP_WCF_* */
+    void (*put)(const dActor_c *a, u8 *d);             /* its decider: its state now, len bytes */
+    void (*take)(dActor_c *a, const u8 *d, s32 age);   /* the others: toward that state (age: about our frames since it was taken) */
+    void (*event)(dActor_c *a, const CoopWorldEv *e);  /* a COOP_WEV_STATE / COOP_WEV_CLASS about it (0: none) */
+} CoopWorldClass;
+#define COOP_WCF_NEAREST 0x01 /* decided by the nearest player's console (hysteresis), else the authority's */
+#define COOP_WCF_CLAIM   0x02 /* our player's colliders meeting it make it ours (pushed, grabbed, kicked) */
+#define COOP_WCF_CLOCK   0x04 /* moved by the level clock (coop_world_clock): no snapshot, no owner */
+#define COOP_WCF_ALWAYS  0x08 /* snapshots even far from every other player (a boss) */
+const CoopWorldClass *coop_world_class(u16 profile); /* (0: not shared: its retail code on each console, alone) */
+/* the common snapshot: position (x, y, z >> 12), angle y, step per frame >> 12: 11 bytes */
+#define COOP_WSNAP_POS 11
+void coop_world_put_pos(const dActor_c *a, u8 *d);
+void coop_world_take_pos(dActor_c *a, const u8 *d, s32 age); /* carried on by its step, eased (3/4 a snapshot), put at once past 400 units */
+
+/* ---- the level clock ---- */
+s32 coop_world_clock(void); /* frames since the authority came in (its count, eased to here): what timed movers read */
+
+/* ---- lab counters (COOP_DEBUG, /api/mem at the xMAP's address) ----
+   0 events sent (first time) 1 events resent 2 events taken 3 events dropped (queue full)
+   4 HIT out 5 PHIT out 6 hits played 7 owner changes 8 snapshots out 9 snapshots in
+   10 snapshots put at once 11 clock snaps 12 rulings (two claims) 13 HIT with no object here
+   14 the longest queue 15 records with a world block taken */
+extern u32 g_coop_world_st[16];
+
+/* ---- the core's own hooks (nols.inc, mods/hitbox.cpp) ---- */
+#define COOP_WORLD_BLK 46 /* a record's world block: CoopLinkStep in[0..4] (40 bytes: only in[5], the newest
+                             input, is read with no lockstep) and hash, hashFrame (6: no fingerprints) */
+typedef struct CoopWorldSes {
+    s32 F;          /* our session frame (-1: no session) */
+    s8  level;      /* g_current_sublevel */
+    u8  me;         /* our aid */
+    u8  mask;       /* the aids in the session, ours too */
+    u8  slot[4];    /* each aid's player slot here (g_players[slot]; 255: none) */
+    u8  ch;         /* our player's character byte (CoopPuppet.ch) */
+    u8  pad;
+    u16 inLvl;      /* our frames in this level (the authority: the longest here) */
+} CoopWorldSes;
+void coop_world_frame(const CoopWorldSes *s);   /* each frame, before the stage runs */
+void coop_world_out(u8 *blk);                   /* our record's world block */
+void coop_world_in(int aid, const u8 *blk, s16 f); /* a member's record's (f: its frame) */
+void coop_world_truth(int aid, const s32 *step, u8 age); /* its puppet's step and age (nols.inc) */
+int  coop_world_char_of(int aid);               /* its character byte (CoopPuppet.ch; -1: none yet) */
+void coop_world_gone_in(int did);               /* (nols.inc) a KILL taken: the death table bit, its object later */
+void coop_cc_process(void);                     /* dCc_c::process (mods/hitbox.cpp branches here) */
+int  coop_ply_vulnerable(daPly_c *p);           /* daPly_c::is_vulnerable (a puppet never is) */
+
+#ifdef __cplusplus
+}
+#endif
+#endif

@@ -17,7 +17,20 @@ extern "C" {
    version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
    sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
    join a 0 only. */
+/* COOP_NOLS 1 (agent B's prototype, branch stab/no-lockstep): no lockstep.
+   Each console runs its own player only, with no input delay, and never
+   waits for another; the other players are puppets of the truths their
+   owners send every frame (mods/extra/coop_native/nols.inc), and what goes
+   from a level (a coin, an enemy, a box) goes everywhere at once. Its own
+   protocol version: it pairs with no release. */
+#ifndef COOP_NOLS
+#define COOP_NOLS 1
+#endif
+#if COOP_NOLS
+#define COOP_PROTO       0x01B9
+#else
 #define COOP_PROTO       0x0139
+#endif
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1

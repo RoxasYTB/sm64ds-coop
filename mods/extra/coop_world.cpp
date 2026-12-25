@@ -1,0 +1,563 @@
+/* coop_world.cpp: the shared world's core with no lockstep (include/coop_world.h:
+   what each part does, who decides what). Its parts: coop_world/cc.inc (the
+   collision pass: who may mark whom, our player's meetings out, the others'
+   played here), coop_world/classes.inc (what each kind of object shares).
+   nols.inc (coop_native.cpp) feeds it: the session each frame, each record's
+   world block in and out, the puppets' truths. */
+#include "base_types.h"
+#include "coop.h"
+#include "coop_world.h"
+#if COOP_NOLS
+#include "game/actor/game_actor.h"
+#include "game/player/player_actor.h"
+#include "game/actor/profile_ids.h"
+#include "engine/collision/hitbox.h"
+#include "nitro/fx/fx_types.h"
+#include "engine/math/calc.h"
+#include "nitro/fx/fx_coprocessor.h"
+#include "nitro/mi/mi_memory_ops.h"
+
+extern "C" {
+extern daPly_c *g_players[];
+}
+#pragma thumb on /* (the core in Thumb: half the bytes; the collision pass, cc.inc, stays ARM: it is hot) */
+dActor_c *coop_find_object(int id); /* (wbt_state.cpp) the live level object of death id id */
+
+u32 g_coop_world_st[16];
+#define ST(i) (g_coop_world_st[i]++)
+
+#define COOP_WQ 16           /* events kept until every member has them */
+#define COOP_WMAGIC 0x57     /* 'W' */
+#define COOP_WHDR 17         /* the block's header (coop_world_out) */
+#define COOP_WSCAN 40        /* actors looked at a frame (owners, snapshots) */
+#define COOP_WNEAR 3000      /* units: an object this near another player is sent */
+#define COOP_WESNAP (400 << 12)
+#define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
+#define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
+#define COOP_WREP 8          /* hits to play after the next collision pass */
+#define COOP_WHITS 8         /* our player's meetings a frame (each one sent once) */
+#define COOP_WCLAIMS 8       /* the authority's last claims (two at once: a ruling) */
+#define COOP_WCLAIM_WIN 15   /* frames */
+#define COOP_WAUTH_TIE 64    /* frames in the level closer than this: the lowest aid */
+
+struct CoopWHit { u16 wid, off; u32 flags; };
+struct CoopWRep { u16 wid, off; u32 flags; u8 by, ply, pad[2]; };
+struct CoopWClaim { u16 wid; u8 aid, pad; s32 F; };
+static struct {
+    CoopWorldSes s;
+    u8 on, auth, sesOk, pad0;
+    s32 clock;          /* our count of the level clock */
+    s16 clockAdj;       /* frames to make up toward the authority's (1 a frame) */
+    u16 inLvl;          /* our frames in this level (saturating) */
+    /* events out: q[qh] is seq q0 */
+    CoopWorldEv q[COOP_WQ];
+    u8 q0, qh, qn, ackOk;
+    u8 ack[4];          /* each member's ack of ours: the next seq it wants */
+    /* events in */
+    u8 want[4];         /* the next seq we want of each aid */
+    u8 wantOk, chOk, lastFOk, pad1;
+    s16 lastF[4];       /* each aid's newest record taken (its snapshots: the newest only) */
+    u16 inL[4];         /* each member's frames in the level */
+    u8 ch[4];
+    CoopPuppet pup[4];
+    u8 own[COOP_WID_DIDS]; /* by death table id: its decider (COOP_AID_NONE: the authority) */
+    CoopWClaim claim[COOP_WCLAIMS];
+    u8 claimN;
+    /* our player's meetings: this pass's and the last's */
+    u8 hitN, hitOldN, repN;
+    CoopWHit hit[COOP_WHITS], hitOld[COOP_WHITS];
+    CoopWRep rep[COOP_WREP];
+    /* this frame's snapshots, put in the records as they fit */
+    u8 snapN, snapLen[COOP_WSNAPS];
+    u8 snap[COOP_WSNAPS][3 + COOP_WSNAP_MAX];
+    u16 scan;           /* the next actor looked at (its place in the list) */
+} s_w;
+
+static void coop_w_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
+static u32 coop_w_get16(const u8 *d) { return (u32)(d[0] | d[1] << 8); }
+static s32 coop_w_abs(s32 v) { return v < 0 ? -v : v; }
+static int coop_w_has(int aid) { return (s_w.s.mask >> (aid & 3)) & 1; }
+
+#include "coop_world/classes.inc"
+
+/* ---- the session ---- */
+extern "C" int coop_world_on(void) { return s_w.on; }
+extern "C" int coop_world_me(void) { return s_w.s.me & 3; }
+extern "C" u32 coop_world_members(void) { return s_w.on ? (u32)s_w.s.mask : 1u << (s_w.s.me & 3); }
+extern "C" daPly_c *coop_world_player(int aid) {
+    u8 sl;
+    if ((u32)aid >= 4 || !coop_w_has(aid))
+        return aid == (s_w.s.me & 3) ? g_players[0] : 0;
+    sl = s_w.s.slot[aid];
+    return sl < 4 ? g_players[sl] : 0;
+}
+extern "C" int coop_world_aid_of(const dActor_c *a) {
+    int k;
+    if (a == 0 || a->actor_id_value != PROFILE_PLAYER)
+        return -1;
+    if (a == g_players[0])
+        return s_w.s.me & 3;
+    for (k = 0; k < 4; k++)
+        if (k != (s_w.s.me & 3) && coop_w_has(k) && s_w.s.slot[k] < 4 && g_players[s_w.s.slot[k]] == a)
+            return k;
+    return -1;
+}
+extern "C" const CoopPuppet *coop_world_puppet(const dActor_c *a) {
+    int k = s_w.on ? coop_world_aid_of(a) : -1;
+    return k < 0 || k == (s_w.s.me & 3) ? 0 : &s_w.pup[k];
+}
+extern "C" int coop_world_is_puppet(const dActor_c *a) { return coop_world_puppet(a) != 0; }
+extern "C" int coop_world_char_of(int aid) {
+    return (u32)aid < 4 && ((s_w.chOk >> aid) & 1) ? s_w.ch[aid] : -1;
+}
+extern "C" void coop_world_truth(int aid, const s32 *step, u8 age) {
+    CoopPuppet *p = &s_w.pup[aid & 3];
+    p->aid = (u8)(aid & 3);
+    p->on = 1;
+    p->age = age;
+    p->vx = step[0]; p->vy = step[1]; p->vz = step[2];
+}
+
+/* ---- ids ---- */
+extern "C" CoopWid coop_world_wid(const dActor_c *a) {
+    if (a == 0 || a->actor_id_value == PROFILE_PLAYER || (u32)(s32)a->m_death_table_id >= COOP_WID_DIDS)
+        return COOP_WID_NONE;
+    return (CoopWid)a->m_death_table_id;
+}
+extern "C" dActor_c *coop_world_find(CoopWid w) {
+    return w < COOP_WID_DIDS ? coop_find_object((int)w) : 0;
+}
+
+/* ---- events ---- */
+static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 6, 0, 8};
+extern "C" int coop_world_ev_len(int type) { return (u32)type < COOP_WEV_N ? s_wev_len[type] : -1; }
+extern "C" int coop_world_send(const CoopWorldEv *e) {
+    if (!s_w.on || (u32)e->type - 1 >= COOP_WEV_N - 1)
+        return 0;
+    if (s_w.qn == COOP_WQ) { /* (full: the oldest goes, a member that far behind has lost it) */
+        s_w.qh = (u8)((s_w.qh + 1) % COOP_WQ);
+        s_w.q0++;
+        s_w.qn--;
+        ST(3);
+    }
+    s_w.q[(s_w.qh + s_w.qn) % COOP_WQ] = *e;
+    s_w.q[(s_w.qh + s_w.qn) % COOP_WQ].from = (u8)(s_w.s.me & 3);
+    s_w.qn++;
+    ST(0);
+    if (s_w.qn > g_coop_world_st[14])
+        g_coop_world_st[14] = s_w.qn;
+    return 1;
+}
+static void coop_w_ev(u8 type, CoopWid w, const u8 *arg) {
+    CoopWorldEv e;
+    int k, n = s_wev_len[type];
+    e.type = type;
+    e.from = 0;
+    e.wid = w;
+    for (k = 0; k < 8; k++)
+        e.arg[k] = k < n ? arg[k] : 0;
+    coop_world_send(&e);
+}
+/* the events every member has: gone from the queue */
+static void coop_w_prune(void) {
+    int a, n = s_w.qn;
+    for (a = 0; a < 4; a++) {
+        int m;
+        if (a == (s_w.s.me & 3) || !coop_w_has(a))
+            continue;
+        m = ((s_w.ackOk >> a) & 1) ? (u8)(s_w.ack[a] - s_w.q0) : 0;
+        if (m > s_w.qn)
+            m = 0; /* (an ack from before: none) */
+        if (m < n)
+            n = m;
+    }
+    s_w.qh = (u8)((s_w.qh + n) % COOP_WQ);
+    s_w.q0 = (u8)(s_w.q0 + n);
+    s_w.qn = (u8)(s_w.qn - n);
+}
+
+/* ---- who decides ---- */
+extern "C" u8 coop_world_authority(void) { return s_w.on ? s_w.auth : (u8)(s_w.s.me & 3); }
+extern "C" int coop_world_am_authority(void) { return coop_world_authority() == (s_w.s.me & 3); }
+extern "C" u8 coop_world_owner(CoopWid w) {
+    u8 o;
+    if (w >= COOP_WID_DIDS || !s_w.on)
+        return COOP_AID_NONE;
+    o = s_w.own[w];
+    return o < 4 && coop_w_has(o) ? o : COOP_AID_NONE; /* (one who left: nobody's, the authority's) */
+}
+extern "C" int coop_world_decides(const dActor_c *a) {
+    CoopWid w;
+    u8 o;
+    if (!s_w.on)
+        return 1;
+    w = coop_world_wid(a);
+    if (w == COOP_WID_NONE)
+        return 1; /* (not shared: each console its own) */
+    o = coop_world_owner(w);
+    return o == COOP_AID_NONE ? coop_world_am_authority() : o == (s_w.s.me & 3);
+}
+static void coop_w_set_owner(CoopWid w, u8 aid) {
+    if (w < COOP_WID_DIDS && s_w.own[w] != aid) {
+        s_w.own[w] = aid;
+        ST(7);
+    }
+}
+extern "C" void coop_world_claim(CoopWid w) {
+    u8 me = (u8)(s_w.s.me & 3);
+    if (!s_w.on || w >= COOP_WID_DIDS || coop_world_owner(w) == me)
+        return;
+    coop_w_set_owner(w, me);
+    coop_w_ev(COOP_WEV_OWN, w, &me);
+}
+extern "C" void coop_world_give(CoopWid w, u8 aid) {
+    if (!s_w.on || w >= COOP_WID_DIDS || aid >= 4 || !coop_w_has(aid))
+        return;
+    coop_w_set_owner(w, aid);
+    coop_w_ev(COOP_WEV_OWN, w, &aid);
+}
+/* an owner change from aid (the authority settles two claims of one object at once: the first holds) */
+static void coop_w_own_in(u8 from, CoopWid w, u8 aid) {
+    int k;
+    if (w >= COOP_WID_DIDS || aid >= 4)
+        return;
+    if (from == s_w.auth || from != aid || !coop_world_am_authority()) {
+        coop_w_set_owner(w, aid); /* (the authority's ruling, a handover, or not ours to judge) */
+        return;
+    }
+    for (k = 0; k < s_w.claimN; k++) {
+        CoopWClaim *c = &s_w.claim[k];
+        if (c->wid == w && c->aid != aid && s_w.s.F - c->F <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
+            u8 win = c->aid; /* (two claims at once: the first holds) */
+            coop_w_set_owner(w, win);
+            coop_w_ev(COOP_WEV_OWN, w, &win);
+            ST(12);
+            return;
+        }
+    }
+    coop_w_set_owner(w, aid);
+    k = s_w.claimN < COOP_WCLAIMS ? s_w.claimN++ : (int)((u32)s_w.s.F % COOP_WCLAIMS);
+    s_w.claim[k].wid = w;
+    s_w.claim[k].aid = aid;
+    s_w.claim[k].F = s_w.s.F;
+}
+/* the authority: the member longest in the level; it stays while it is here */
+static void coop_w_pick_auth(void) {
+    int a, best = s_w.s.me & 3;
+    u32 bl = s_w.inLvl;
+    if (s_w.auth < 4 && coop_w_has(s_w.auth) && (s_w.auth == (s_w.s.me & 3) || ((s_w.chOk >> s_w.auth) & 1)))
+        return;
+    for (a = 0; a < 4; a++) {
+        u32 l;
+        if (a == (s_w.s.me & 3) || !coop_w_has(a) || !((s_w.chOk >> a) & 1))
+            continue;
+        l = s_w.inL[a];
+        if (l > bl + COOP_WAUTH_TIE || (l + COOP_WAUTH_TIE >= bl && a < best)) {
+            if (l > bl)
+                bl = l;
+            best = a;
+        }
+    }
+    s_w.auth = (u8)best;
+}
+
+/* ---- the level clock ---- */
+extern "C" s32 coop_world_clock(void) { return s_w.clock; }
+
+/* ---- snapshots ---- */
+extern "C" void coop_world_put_pos(const dActor_c *a, u8 *d) {
+    s32 v;
+    coop_w_put16(d + 0, (u32)(a->m_pos.x >> 12));
+    coop_w_put16(d + 2, (u32)(a->m_pos.y >> 12));
+    coop_w_put16(d + 4, (u32)(a->m_pos.z >> 12));
+    coop_w_put16(d + 6, (u16)a->m_angle.y);
+    v = (a->m_pos.x - a->m_prev_pos.x) >> 12; d[8] = (u8)(s8)(v > 127 ? 127 : v < -127 ? -127 : v);
+    v = (a->m_pos.y - a->m_prev_pos.y) >> 12; d[9] = (u8)(s8)(v > 127 ? 127 : v < -127 ? -127 : v);
+    v = (a->m_pos.z - a->m_prev_pos.z) >> 12; d[10] = (u8)(s8)(v > 127 ? 127 : v < -127 ? -127 : v);
+}
+extern "C" void coop_world_take_pos(dActor_c *a, const u8 *d, s32 age) {
+    s32 tx, ty, tz, ex, ey, ez;
+    tx = ((s32)(s16)coop_w_get16(d + 0) + (s32)(s8)d[8] * age) << 12;
+    ty = ((s32)(s16)coop_w_get16(d + 2) + (s32)(s8)d[9] * age) << 12;
+    tz = ((s32)(s16)coop_w_get16(d + 4) + (s32)(s8)d[10] * age) << 12;
+    ex = tx - a->m_pos.x; ey = ty - a->m_pos.y; ez = tz - a->m_pos.z;
+    if (coop_w_abs(ex) + coop_w_abs(ey) + coop_w_abs(ez) > COOP_WESNAP) {
+        ST(10); /* (far off: put there at once) */
+    } else { /* three quarters of the gap now, the rest with the next one */
+        ex -= ex >> 2; ey -= ey >> 2; ez -= ez >> 2;
+    }
+    a->m_pos.x += ex; a->m_pos.y += ey; a->m_pos.z += ez;
+    a->m_prev_pos.x += ex; a->m_prev_pos.y += ey; a->m_prev_pos.z += ez;
+    a->m_angle.y = (s16)coop_w_get16(d + 6);
+}
+/* the squared distance (units) from a to aid's player (big when none) */
+static u32 coop_w_dist2(const dActor_c *a, int aid) {
+    const daPly_c *p = coop_world_player(aid);
+    s32 dx, dy, dz;
+    if (p == 0)
+        return 0xffffffffu;
+    dx = (p->m_pos.x - a->m_pos.x) >> 12; dy = (p->m_pos.y - a->m_pos.y) >> 12; dz = (p->m_pos.z - a->m_pos.z) >> 12;
+    dx = coop_w_abs(dx); dy = coop_w_abs(dy); dz = coop_w_abs(dz);
+    if (dx > 20000) dx = 20000;
+    if (dy > 20000) dy = 20000;
+    if (dz > 20000) dz = 20000;
+    return (u32)(dx * dx) + (u32)(dy * dy) + (u32)(dz * dz);
+}
+/* each frame: a few actors looked at; ours handed to a nearer player's console, and snapshotted */
+static void coop_w_scan(void) {
+    dActor_c *a = dActor_c::next_after(0);
+    int i, pos = 0, me = s_w.s.me & 3;
+    s_w.snapN = 0;
+    if (a == 0)
+        return;
+    for (; a != 0 && pos < s_w.scan; pos++)
+        a = dActor_c::next_after(a);
+    if (a == 0) {
+        a = dActor_c::next_after(0);
+        pos = 0;
+    }
+    for (i = 0; i < COOP_WSCAN && a != 0; i++) {
+        const CoopWorldClass *c = coop_world_class(a->actor_id_value);
+        CoopWid w = c != 0 ? coop_world_wid(a) : COOP_WID_NONE;
+        if (w != COOP_WID_NONE && !a->should_be_killed && !(c->flags & COOP_WCF_CLOCK) && coop_world_decides(a)) {
+            u32 dm = coop_w_dist2(a, me), db = 0xffffffffu;
+            int k, b = me, near = (c->flags & COOP_WCF_ALWAYS) != 0;
+            for (k = 0; k < 4; k++) {
+                u32 d;
+                if (k == me || !coop_w_has(k))
+                    continue;
+                d = coop_w_dist2(a, k);
+                if (d < (u32)COOP_WNEAR * COOP_WNEAR)
+                    near = 1;
+                if (d < db) {
+                    db = d;
+                    b = k;
+                }
+            }
+            if ((c->flags & COOP_WCF_NEAREST) && b != me &&
+                (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN)) {
+                CoopWid hw = w;
+                coop_world_give(hw, (u8)b); /* (its player is the nearer: its console decides from now) */
+            } else if (near && c->len != 0 && c->put != 0 && s_w.snapN < COOP_WSNAPS) {
+                u8 *d = s_w.snap[s_w.snapN];
+                coop_w_put16(d, w);
+                d[2] = c->len;
+                c->put(a, d + 3);
+                s_w.snapLen[s_w.snapN++] = (u8)(3 + c->len);
+            }
+        }
+        a = dActor_c::next_after(a);
+        pos++;
+        if (a == 0) {
+            a = dActor_c::next_after(0);
+            pos = 0;
+        }
+    }
+    s_w.scan = (u16)pos;
+}
+static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
+    dActor_c *a = coop_world_find(w);
+    const CoopWorldClass *c;
+    u8 o;
+    if (a == 0 || a->should_be_killed)
+        return;
+    c = coop_world_class(a->actor_id_value);
+    if (c == 0 || c->len != len || c->take == 0 || coop_world_decides(a))
+        return; /* (ours to decide: theirs is from before a handover) */
+    o = coop_world_owner(w);
+    if (from != (o == COOP_AID_NONE ? s_w.auth : o))
+        return; /* (not its decider's) */
+    c->take(a, d, 2); /* (about our frames since it was taken: the link's way) */
+    ST(9);
+}
+
+/* ---- each frame (before the stage runs) ---- */
+static void coop_w_level(void) {
+    MI_CpuFill8(s_w.own, COOP_AID_NONE, sizeof(s_w.own));
+    s_w.clock = 0;
+    s_w.clockAdj = 0;
+    s_w.inLvl = 0;
+    s_w.claimN = 0;
+    s_w.scan = 0;
+    s_w.hitN = s_w.hitOldN = s_w.repN = 0;
+}
+static void coop_w_session_end(void) {
+    s_w.qn = 0;
+    s_w.ackOk = s_w.wantOk = s_w.chOk = s_w.lastFOk = 0;
+    s_w.auth = 255;
+    MI_CpuClear8(s_w.pup, sizeof(s_w.pup));
+}
+extern "C" void coop_world_frame(const CoopWorldSes *s) {
+    int on = s->F >= 0 && (s->mask & ~(1u << (s->me & 3)) & 15) != 0;
+    if (s->level != s_w.s.level || !s_w.sesOk) {
+        s_w.s.level = s->level;
+        coop_w_level();
+        coop_w_session_end();
+        s_w.sesOk = 1;
+    }
+    if (!on && s_w.on)
+        coop_w_session_end();
+    s_w.s = *s;
+    s_w.on = (u8)on;
+    s_w.inLvl = s->inLvl;
+    s_w.clock++;
+    if (s_w.clockAdj > 0) { /* (the authority's ahead: one more) */
+        s_w.clock++;
+        s_w.clockAdj--;
+    } else if (s_w.clockAdj < 0) { /* (behind: one frame held) */
+        s_w.clock--;
+        s_w.clockAdj++;
+    }
+    if (!on)
+        return;
+    coop_w_pick_auth();
+    coop_w_prune();
+    coop_w_scan();
+}
+
+/* ---- the record's world block ----
+   0 'W' | 1 our character | 2-3 our frames in the level | 4-5 our clock |
+   6-7 what our player stands on | 8-9 what it holds | 10 our first event's seq here |
+   11 events | snapshots << 4 | 12 the acks we have (bit a) | 13-16 the next seq we want of each aid |
+   17.. events (type, wid, its args), then snapshots (wid, len, bytes) */
+extern "C" void coop_world_out(u8 *blk) {
+    int pos = COOP_WHDR, ne = 0, ns = 0, k;
+    const daPly_c *p = g_players[0];
+    MI_CpuClear8(blk, COOP_WORLD_BLK);
+    blk[0] = COOP_WMAGIC;
+    blk[1] = s_w.s.ch;
+    coop_w_put16(blk + 2, s_w.inLvl);
+    coop_w_put16(blk + 4, (u32)s_w.clock);
+    coop_w_put16(blk + 6, COOP_WID_NONE); /* (what our player stands on: CORE-API.md, the platforms' part) */
+    coop_w_put16(blk + 8, p != 0 ? coop_world_wid(p->m_held_obj) : COOP_WID_NONE);
+    blk[10] = s_w.q0;
+    for (k = 0; k < s_w.qn && ne < 15; k++) {
+        const CoopWorldEv *e = &s_w.q[(s_w.qh + k) % COOP_WQ];
+        int n = s_wev_len[e->type];
+        if (pos + 3 + n > COOP_WORLD_BLK)
+            break;
+        blk[pos] = e->type;
+        coop_w_put16(blk + pos + 1, e->wid);
+        MI_CpuCopy8(e->arg, blk + pos + 3, (u32)n);
+        pos += 3 + n;
+        ne++;
+        ST(1);
+    }
+    for (k = 0; k < s_w.snapN && ns < 15; k++) {
+        if (pos + s_w.snapLen[k] > COOP_WORLD_BLK)
+            continue;
+        MI_CpuCopy8(s_w.snap[k], blk + pos, s_w.snapLen[k]);
+        pos += s_w.snapLen[k];
+        ns++;
+        ST(8);
+    }
+    blk[11] = (u8)(ne | ns << 4);
+    blk[12] = s_w.wantOk;
+    for (k = 0; k < 4; k++)
+        blk[13 + k] = s_w.want[k];
+}
+static void coop_w_play(const CoopWorldEv *e) {
+    switch (e->type) {
+    case COOP_WEV_KILL:
+        coop_world_gone_in((int)e->wid);
+        break;
+    case COOP_WEV_HIT:
+    case COOP_WEV_PHIT:
+        if (e->type == COOP_WEV_PHIT && e->wid != (s_w.s.me & 3))
+            break; /* (another console's player: its own console plays it) */
+        if (s_w.repN < COOP_WREP) {
+            CoopWRep *r = &s_w.rep[s_w.repN++];
+            r->wid = e->wid;
+            r->flags = (u32)(e->arg[0] | e->arg[1] << 8 | e->arg[2] << 16 | (u32)e->arg[3] << 24);
+            r->off = (u16)coop_w_get16(e->arg + 4);
+            r->by = e->from;
+            r->ply = e->type == COOP_WEV_PHIT;
+        }
+        break;
+    case COOP_WEV_OWN:
+        coop_w_own_in(e->from, e->wid, e->arg[0]);
+        break;
+    case COOP_WEV_STATE:
+    case COOP_WEV_CLASS: {
+        dActor_c *a = coop_world_find(e->wid);
+        const CoopWorldClass *c = a != 0 ? coop_world_class(a->actor_id_value) : 0;
+        if (c != 0 && c->event != 0)
+            c->event(a, e);
+        break;
+    }
+    default: /* (COOP_WEV_SPAWN, COOP_WEV_DESPAWN: not yet) */
+        break;
+    }
+}
+extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
+    int a = aid & 3, me = s_w.s.me & 3, pos = COOP_WHDR, k, ne, ns, newer;
+    u8 seq;
+    if (blk[0] != COOP_WMAGIC || a == me || !s_w.on || !coop_w_has(a))
+        return;
+    ST(15);
+    s_w.ch[a] = blk[1];
+    s_w.chOk |= (u8)(1u << a);
+    s_w.pup[a].ch = blk[1];
+    s_w.inL[a] = (u16)coop_w_get16(blk + 2);
+    s_w.pup[a].floorWid = (u16)coop_w_get16(blk + 6);
+    s_w.pup[a].heldWid = (u16)coop_w_get16(blk + 8);
+    newer = !((s_w.lastFOk >> a) & 1) || (s16)(f - s_w.lastF[a]) > 0;
+    if (newer && a == s_w.auth && a != me) { /* the authority's clock: ours eased to it (2 frames on the way) */
+        s16 d = (s16)(u16)(coop_w_get16(blk + 4) + 2 - (u32)s_w.clock);
+        if (d > 30 || d < -30) {
+            s_w.clock += d;
+            s_w.clockAdj = 0;
+            ST(11);
+        } else {
+            s_w.clockAdj = d;
+        }
+    }
+    if ((blk[12] >> me) & 1) {
+        s_w.ack[a] = blk[13 + me];
+        s_w.ackOk |= (u8)(1u << a);
+    }
+    seq = blk[10];
+    ne = blk[11] & 15;
+    ns = blk[11] >> 4;
+    for (k = 0; k < ne; k++) {
+        u8 type = blk[pos];
+        int n = type < COOP_WEV_N ? s_wev_len[type] : -1;
+        if (type == 0 || n < 0 || pos + 3 + n > COOP_WORLD_BLK)
+            return; /* (not a block of ours) */
+        if (!((s_w.wantOk >> a) & 1)) { /* its first: from here on */
+            s_w.want[a] = seq;
+            s_w.wantOk |= (u8)(1u << a);
+        }
+        if (seq == s_w.want[a]) {
+            CoopWorldEv e;
+            e.type = type;
+            e.from = (u8)a;
+            e.wid = (u16)coop_w_get16(blk + pos + 1);
+            MI_CpuClear8(e.arg, sizeof(e.arg));
+            MI_CpuCopy8(blk + pos + 3, e.arg, (u32)n);
+            s_w.want[a]++;
+            ST(2);
+            coop_w_play(&e);
+        }
+        pos += 3 + n;
+        seq++;
+    }
+    if (!newer)
+        return;
+    s_w.lastF[a] = f;
+    s_w.lastFOk |= (u8)(1u << a);
+    for (k = 0; k < ns; k++) {
+        int n;
+        if (pos + 3 > COOP_WORLD_BLK)
+            return;
+        n = blk[pos + 2];
+        if (n == 0 || n > COOP_WSNAP_MAX || pos + 3 + n > COOP_WORLD_BLK)
+            return;
+        coop_w_snap_in(a, (CoopWid)coop_w_get16(blk + pos), blk + pos + 3, n);
+        pos += 3 + n;
+    }
+}
+
+#pragma thumb off
+#include "coop_world/cc.inc"
+#endif

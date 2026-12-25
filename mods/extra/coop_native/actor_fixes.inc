@@ -1177,7 +1177,7 @@ int coop_puppet_behavior(daPly_c *p) {
     CoopSyncMember *pm = coop_sync_member_of(p->m_player_no); /* its console in the session (0: none) */
     if (coop_script_player(p))
         return 0; /* (the cutscene runs it) */
-    if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
+    if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (!COOP_NOLS && coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
         return 0; /* in a session: the other player runs its real code (VS), from
                      its spawn frame (a hidden one from before stays hidden till then) */
     if (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0) {
@@ -1191,9 +1191,22 @@ int coop_puppet_behavior(daPly_c *p) {
         s32 run = s_sync.F - 1;
         const CoopLinkStepOwn *t = &pm->rxr[run & 15];
         FxVec3 off;
+#if COOP_NOLS
+        (void)run;
+        t = &pm->rx; /* (no lockstep: its newest truth, carried on by its age: nols.inc) */
+        if (t->f < 0 || t->st == 0) { /* none yet: not shown */
+            p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
+            p->md_cc_ac_pos_c.clear();
+            p->m_attack_clsn.clear();
+            return 1;
+        }
+        p->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
+        coop_head_held(p, t->st, t->anim, t->afr, coop_nols_lag(pm->aid));
+#else
         if (t->f != (s16)run)
             t = &pm->rx;
         coop_head_held(p, t->st, t->anim, t->afr, (s16)((s16)run - t->f));
+#endif
         if (coop_sync_talk_stats(t->st) && pm->rxv[t->f & 15].f == t->f && (pm->rxv[t->f & 15].tm & COOP_TM_TALK)) {
             /* its look up (or down) at the one it talks to, as its owner has it */
             p->m_head_rot[0] = (s16)((s8)(u8)pm->rxv[t->f & 15].tm << 8);
@@ -1215,7 +1228,7 @@ int coop_puppet_behavior(daPly_c *p) {
         p->md_cc_ac_pos_c.set_pos_relative_to_actor(off);
         p->md_cc_ac_pos_c.clear();
         p->m_attack_clsn.clear();
-        if (p->m_is_body_clsn_enabled)
+        if (p->m_is_body_clsn_enabled) /* (no lockstep: it marks no object here, coop_world/cc.inc) */
             p->md_cc_ac_pos_c.refresh_frame();
         p->prepare_draw(); /* its model, shadow, and what it carries in its hands */
         return 1;

@@ -168,7 +168,7 @@ static int coop_sync_drop(s32 F) {
     while (k < s_sync.nm) {
         CoopSyncMember *pm = &s_sync.m[k];
         int slot = pm->slot & (COOP_MAX_PLAYERS - 1);
-        if (pm->endF < 0 || F <= pm->endF) {
+        if (pm->endF < 0 || (!COOP_NOLS && F <= pm->endF)) {
             k++;
             continue;
         }
@@ -210,7 +210,11 @@ static int coop_sync_drop(s32 F) {
 static void coop_sync_capture(s32 F) {
     CoopLinkStepIn cur;
     u8 cmd;
+#if COOP_NOLS
+    s32 f, want = F; /* (no lockstep: our player runs its pad of this frame) */
+#else
     s32 f, want = F + COOP_LS_D();
+#endif
     cur.keys = g_local_input_record.keys;
     cur.yaw = g_local_input_record.input_yaw;
     cur.tx = (u8)g_local_input_record.touch.x;
@@ -438,6 +442,10 @@ extern "C" int coop_sync_step(void) {
     coop_coin_park_step(); /* a parked player's counters: to the keeper, or dropped (issue #25) */
     if (coop_native_running())
         coop_mips_music_step(); /* a rabbit's music left over from another's talk (issue #29) */
+#if COOP_NOLS
+    coop_nols_world(s_sync.F); /* (the world core's frame: coop_world.cpp) */
+    coop_nols_gone_scan(); /* what our level lost since the last frame: out in this frame's record */
+#endif
     coop_blob_step(); /* the level, counters and objects gone, both ways */
     coop_boss_step(); /* a boss arena's intro: wait for the players on their way (issue #12) */
 #if COOP_PERF
@@ -465,7 +473,7 @@ extern "C" int coop_sync_step(void) {
         const CoopPlan *pl = coop_plan_4();
         u8 me = pl->pl[coop_get_local_aid() & (COOP_MAX_PLAYERS - 1)];
         if (pl->frOld == s_sync_generate && (me >> 3) != 0 && (me >> 3) != s_sync_generate) {
-            if (F == pl->fr) {
+            if (COOP_NOLS ? F >= pl->fr : F == pl->fr) {
                 /* (the members of this one start the new one at this same
                    frame: no wait for their first records at its frame 0) */
                 int k, old = 0;
@@ -500,7 +508,7 @@ extern "C" int coop_sync_step(void) {
        the other (behind) needs it only a delay later. No deadlock: the
        other can only wait for a record of a frame <= its own < F + delay,
        all written in earlier frames (both ways, the transfer's count too). */
-    late = F > COOP_NS_VF && !g_game_paused && !coop_sync_any_gone() &&
+    late = !COOP_NOLS && F > COOP_NS_VF && !g_game_paused && !coop_sync_any_gone() &&
            (coop_sync_min_last() < F || (s_transfer.on && (s_transfer.role == 2 || s_transfer.role == 4) && !s_transfer.done && s_transfer.pcmdLast < F));
     if (!late)
         coop_sync_capture(F);
@@ -593,7 +601,7 @@ extern "C" int coop_sync_step(void) {
         int lead = -128, calm, k;
         /* (several: the least ahead of us; only the console behind them all catches up) */
         int any = 0;
-        for (k = 0; k < s_sync.nm && F > COOP_NS_VF && !coop_sync_any_paused(); k++) {
+        for (k = 0; k < s_sync.nm && !COOP_NOLS && F > COOP_NS_VF && !coop_sync_any_paused(); k++) {
             const CoopLinkStep *p = coop_sync_recv_of(&s_sync.m[k]);
             int l;
             if (s_sync.m[k].endF >= 0)
@@ -669,6 +677,23 @@ extern "C" int coop_sync_step(void) {
     /* (frame 0: the first to start waits for the other's first packet, so
        the two begin together, not 1-3 vblanks apart: the input delay's
        slack is whole for the session) */
+#if COOP_NOLS
+    /* No hold: what used to end a session in its hold is looked at here, once a
+       frame, and nobody waits for it. The host silent (off, out of range): no one
+       relays, each alone (2.5 s, not 1: a radio cut stops nobody now). */
+    if (s_four && !((const CoopRuntime *)g_mb_segment_buffer)->isHost &&
+        ((const CoopRuntime *)g_mb_segment_buffer)->rxAge > (!coop_sync_has_aid(0) ? COOP_HOST_LOAD_VB : 150)) {
+        coop_sync_end(14);
+        coop_meet_cool();
+        return 0;
+    }
+    if (!coop_is_active() || (!coop_sync_all_seen() && F > 90)) {
+        coop_sync_end(2);
+        coop_meet_cool();
+        return 0;
+    }
+    (void)vt;
+#else
     while (coop_sync_min_last() < F || (F == COOP_LS_MEET && !s_four && !coop_blob_ready() && waited < 10 && s_transfer.role != 3) ||
 #if COOP_MEET_ST
            (F == COOP_LS_MEET && !coop_sync_meet_truths() && waited < 10) ||
@@ -755,6 +780,7 @@ extern "C" int coop_sync_step(void) {
         coop_sync_merge();
         coop_transfer_merge();
     }
+#endif
     if (s_four && waited > 30 && !coop_is_host() && !coop_sync_has_aid(0))
         coop_log(278, F, waited, ((const CoopRuntime *)g_mb_segment_buffer)->rxAge); /* a hold through the host's silence (its load) */
 #if COOP_LOG
@@ -841,9 +867,13 @@ extern "C" int coop_sync_step(void) {
 #if COOP_PERF
     s_perf_s[6] = OS_GetTickLo();
 #endif
+#if COOP_NOLS
+    coop_nols_drive(F); /* every other player: a puppet of its newest truth (nols.inc) */
+#else
     coop_sync_correct(F);
+#endif
     coop_health_step(F); /* the other's health: its owner's (blob byte 74) */
-    if (F == COOP_LS_MEET) {
+    if (F == COOP_LS_MEET && !COOP_NOLS) {
         int k;
         for (k = 0; k < s_sync.nm; k++)
             if (s_sync.m[k].started)
@@ -872,7 +902,11 @@ extern "C" int coop_sync_step(void) {
         InputLogRecord *r = &g_player_input_records[slot];
         if (slot != 0 && pm == 0)
             continue; /* (no console's player in that slot) */
+#if COOP_NOLS
+        in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[pm->last & 31];
+#else
         in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[F & 31];
+#endif
         if (in->touch & COOP_IN_HAS_PLAYER) /* (issue #54: its character, by aid, coins_char_doors.inc) */
             s_rec_char[slot == 0 ? coop_get_local_aid() & (COOP_MAX_PLAYERS - 1) : pm->aid & (COOP_MAX_PLAYERS - 1)] =
                     (u8)((in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK);

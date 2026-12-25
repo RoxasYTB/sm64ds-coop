@@ -687,6 +687,10 @@ static void coop_transfer_reset(void) {
             s_transfer.done = 1;
         }
     }
+#if COOP_NOLS
+    s_transfer.role = 3; /* (no lockstep: no world transfer, each its own level; the gone ids and the blob bring it in line) */
+    s_transfer.done = 1;
+#endif
 }
 /* Both consoles, at the same frames: index the level objects at frame MF,
    then fingerprint them by death id, COOP_WX_K ids a frame (each object at

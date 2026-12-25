@@ -236,7 +236,11 @@ extern "C" u32 coop_ack_tick(int aid) {
    taken (the others have dropped it); it sees its own relayed record say
    it left and ends its session (coop_dropped_4). Before: everyone waited
    10 s for its frame (log 34), then the session ended for all (3P L32). */
+#if COOP_NOLS
+#define COOP_GONE_TX 150 /* (no lockstep: nobody waits for it meanwhile; 2.5 s, past a radio cut) */
+#else
 #define COOP_GONE_TX 20
+#endif
 static u8 s_age_4[COOP_MAX_PLAYERS];  /* host: its sends since aid's last packet */
 static u8 s_dead_4[COOP_MAX_PLAYERS], s_dead_session[COOP_MAX_PLAYERS], s_dead_ep[COOP_MAX_PLAYERS];
 static u8 s_self_mag, s_self_session, s_self_ep; /* child: our own record as the host relays it */

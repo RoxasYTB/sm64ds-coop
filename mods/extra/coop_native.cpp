@@ -43,6 +43,7 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/crash_log.inc"
 #include "coop_native/cap_loss.inc"
 #include "coop_native/session.inc"
+#include "coop_native/nols.inc"
 #include "coop_native/opening.inc"
 #include "coop_native/perf.inc"
 #include "coop_native/late_arrival.inc"

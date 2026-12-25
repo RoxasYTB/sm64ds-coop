@@ -238,8 +238,8 @@ static void coop_wh_grabbed(const daPly_c *p, dActor_c *a) {
         t->tries = 0;
         t->F = s_w.s.F;
     }
+    coop_world_claim(w); /* (first: at the authority, a ruling for the other then hands it on after it) */
     coop_wh_send_grab(w, coop_wh_me(), 0, off);
-    coop_world_claim(w);
     HST(0);
 }
 /* our player let a go (how: COOP_WH_HOW_*) */

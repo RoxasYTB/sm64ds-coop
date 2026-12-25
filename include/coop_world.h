@@ -393,6 +393,14 @@ int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from it
                                            or it waits |n| frames, on any console, its decider's too; 0: not a CLOCK
                                            actor here, |n| past COOP_WCLK_SHIFT_MAX, or no place (next frame) */
 
+/* ---- (WP-P) the doors' and star gates' ids ----
+   load_door_objects spawns them with no death table id: each console gives
+   them one, from 512 - their count up to 511, in their order (class, x, z,
+   y), the same everywhere (coop_native/doors_nols.inc, coop_wd_ids). No
+   other object may hold one up there (checked: none of them shared in that
+   level then). */
+#define COOP_WID_DOORS 448 /* (the lowest it may give: 64 at most) */
+
 #ifdef __cplusplus
 }
 #endif

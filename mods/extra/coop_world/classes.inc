@@ -10,6 +10,7 @@
 #include "coop_world/w_ride.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+#include "coop_world/w_door.inc"
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -170,6 +171,10 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
+    /* WP-P: doors and star doors (coop_world/w_door.inc) */
+    COOP_WCLASS_EVENTS(PROFILE_DOOR, coop_wdoor_ev),
+    COOP_WCLASS_EVENTS(PROFILE_STAR_GATE, coop_wgate_ev),
+    COOP_WCLASS_EVENTS(36 /* C1_TRAP: the castle's trapdoor */, coop_wtrap_ev),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

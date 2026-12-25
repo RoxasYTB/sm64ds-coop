@@ -4,7 +4,7 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
-#include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit */
+#include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (their level parts: lv_pkgs.inc) */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -146,12 +146,6 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
-    /* WP-B2 (coop_world/w_b2.inc): the bosses, the authority's snapshots everywhere, their hits B2_HURT */
-    COOP_WCLASS_B2(PROFILE_BOMBKING),
-    COOP_WCLASS_B2(PROFILE_BATANKING),
-    COOP_WCLASS_B2(PROFILE_KURIKING),
-    COOP_WCLASS_B2(PROFILE_IWANTE),
-    COOP_WCLASS_B2(PROFILE_HANACHAN),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -179,7 +173,6 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
     /* (the resident packages' lines: here) */
-    coop_b2_frame(); /* WP-B2: the bosses' hits and talks */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -191,7 +184,6 @@ static void coop_world_pkg_play(const CoopWorldEv *e) {
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
     /* (the resident packages' lines: here) */
-    if (kind != 2 && coop_b2_meet(t)) return 1; /* WP-B2: a boss's hits go out as B2_HURT */
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */

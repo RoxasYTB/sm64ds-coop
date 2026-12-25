@@ -70,6 +70,26 @@ after JOIN is as before. (RedRobocon's idea, on the Discord.)
 
   ![2 players, the guest took Mario, Save & Quit, then the host took Mario, Save & Quit, and the guest joined again: v1.3.8 has two Marios, now Mario and the guest's red Yoshi](https://raw.githubusercontent.com/RoxasYTB/sm64ds-coop/release-media/v1.3.9/fix55-before-after.png)
 
+- Yoshis in the host's lobby after a Save & Quit ([#56](https://github.com/RoxasYTB/sm64ds-coop/issues/56)):
+  back at the title with the console still on, the next lobby showed
+  Yoshis in place of the host's players, and a guest saw a Yoshi above the
+  room whose row showed Mario (the game still knew each player's
+  character: YOU ARE was right). The new lobby kept the last one's figures
+  as they were. Now each lobby dresses its figures anew. A guest coming
+  back into the host's started game after a Save & Quit also waits again
+  for the host's save, as the first time.
+
+  ![2 players, host Mario and guest Luigi, both Save & Quit, then HOST and JOIN again: v1.3.8 shows Yoshis on the rooms screen and in the lobby, now Mario and Luigi](https://raw.githubusercontent.com/RoxasYTB/sm64ds-coop/release-media/v1.3.9/fix56-before-after.png)
+
+- A crash after a Yoshi spat a player out ([#58](https://github.com/RoxasYTB/sm64ds-coop/issues/58)):
+  when the radio dropped just after a Yoshi spat another player out, the
+  spat player could be hidden again in a mouth with no Yoshi, and its
+  console crashed. A player held in a Yoshi's mouth when the radio dropped
+  fell under the level and lost a life, or stayed stuck in the mouth of a
+  player who had left. Now a player held when a session ends jumps out
+  where it is, as when it escapes, and nothing old is played again after.
+
+  ![Castle hall, the radio cut just after a Yoshi spat the other player out: v1.3.8 on the crash screen, now the spat Yoshi stands in the hall](https://raw.githubusercontent.com/RoxasYTB/sm64ds-coop/release-media/v1.3.9/fix58-before-after.png)
 ## Tested
 
 - In the Coop Lab, each fix on the case of its issue, in 2 and 4 players,
@@ -98,6 +118,16 @@ after JOIN is as before. (RedRobocon's idea, on the Discord.)
     game; in 4 players, two guests taking Mario in turn, then everyone back
     through the host's lobby after the host took Mario: each console gets
     its own character back, and every console agrees.
+  - #56: host Mario and guest Luigi (4 players: Mario, Luigi, Wario and
+    Yoshi), both or one of them Save & Quit, then HOST and JOIN again, the
+    host's room first or the guests listening first, a guest alone back
+    into the started game: every lobby shows every player's character on
+    every console, and a guest back into the started game waits for the
+    host's save.
+  - #58: a radio cut of 1.6 s while a Yoshi holds another player or just
+    after it spat it out, 2 players (24 times) and 4 players (12 times):
+    the held player jumps out where it is, nothing hidden or under the
+    level, and the consoles still together agree.
 - On the final test build (the lab's controls on, its logs off): the level
   sweeps in 2 and 4 players, levels 1 to 40: 40 out of 40 in both, at
   30 fps, with no error, crash or freeze screen, and no difference between
@@ -117,10 +147,9 @@ after JOIN is as before. (RedRobocon's idea, on the Discord.)
 
 ## Known issues
 
-- Open: two new reports, the characters shown in the host's lobby after
-  going back to the title (#56) and the connection between 3DS consoles
-  (#57). Still open, waiting for a photo of the crash screen or a way to
-  make it happen: the crashes in Lethal Lava Land (#33).
+- Open: a new report, the connection between 3DS consoles (#57). Still
+  open, waiting for a photo of the crash screen or a way to make it
+  happen: the crashes in Lethal Lava Land (#33).
 - The caps' crash (#47, #49, #50) is guarded, but we could not make it
   happen in the lab: please tell us if you still see it.
 - On consoles with a loader in the ARM7's memory (#51): the other players'
@@ -211,6 +240,28 @@ change pas. (L'idée de RedRobocon, sur le Discord.)
 
   ![2 joueurs, l'invité prend Mario, sauvegarde et quitte, puis l'hôte prend Mario, sauvegarde et quitte, et l'invité revient : la v1.3.8 a deux Mario, maintenant Mario et le Yoshi rouge de l'invité](https://raw.githubusercontent.com/RoxasYTB/sm64ds-coop/release-media/v1.3.9/fix55-before-after.png)
 
+- Des Yoshi dans le salon de l'hôte après un « sauvegarder et quitter »
+  (#56) : de retour à l'écran titre, la console toujours allumée, le salon
+  suivant montrait des Yoshi à la place des joueurs de l'hôte, et un
+  invité voyait un Yoshi au-dessus de la salle dont la ligne montrait
+  Mario (le jeu savait toujours quel personnage chacun jouait). Le nouveau
+  salon gardait les figurines du précédent telles quelles. Maintenant,
+  chaque salon habille ses figurines à neuf. Un invité qui revient dans la
+  partie déjà lancée de l'hôte après un « sauvegarder et quitter » attend
+  aussi de nouveau la sauvegarde de l'hôte, comme la première fois.
+
+  ![2 joueurs, l'hôte Mario et l'invité Luigi, les deux sauvegardent et quittent, puis HÉBERGER et REJOINDRE de nouveau : la v1.3.8 montre des Yoshi sur l'écran des salles et dans le salon, maintenant Mario et Luigi](https://raw.githubusercontent.com/RoxasYTB/sm64ds-coop/release-media/v1.3.9/fix56-before-after.png)
+
+- Un plantage après qu'un Yoshi a recraché un joueur (#58) : quand la
+  radio coupait juste après qu'un Yoshi avait recraché un autre joueur,
+  celui-ci pouvait être caché de nouveau dans une bouche sans Yoshi, et sa
+  console plantait. Un joueur tenu dans la bouche d'un Yoshi quand la
+  radio coupait tombait sous le niveau et perdait une vie, ou restait
+  coincé dans la bouche d'un joueur parti. Maintenant, un joueur tenu
+  quand une session se termine saute dehors là où il est, comme quand il
+  s'échappe, et plus rien d'ancien n'est rejoué ensuite.
+
+  ![Le hall du château, la radio coupée juste après qu'un Yoshi a recraché l'autre joueur : la v1.3.8 sur l'écran de plantage, maintenant le Yoshi recraché est debout dans le hall](https://raw.githubusercontent.com/RoxasYTB/sm64ds-coop/release-media/v1.3.9/fix58-before-after.png)
 ### Testé
 
 - Au Coop Lab, chaque correction sur le cas de son issue, à 2 et à 4
@@ -243,6 +294,18 @@ change pas. (L'idée de RedRobocon, sur le Discord.)
     prennent Mario chacun leur tour, puis tout le monde qui revient par le
     salon de l'hôte après que l'hôte a pris Mario : chaque console récupère
     son personnage, et toutes sont d'accord.
+  - #56 : l'hôte Mario et l'invité Luigi (à 4 joueurs : Mario, Luigi,
+    Wario et Yoshi), les deux ou l'un des deux qui sauvegardent et
+    quittent, puis HÉBERGER et REJOINDRE de nouveau, la salle de l'hôte
+    d'abord ou les invités à l'écoute d'abord, un invité seul qui revient
+    dans la partie lancée : chaque salon montre le personnage de chaque
+    joueur sur chaque console, et un invité qui revient dans la partie
+    lancée attend la sauvegarde de l'hôte.
+  - #58 : une coupure radio de 1,6 s pendant qu'un Yoshi tient un autre
+    joueur ou juste après qu'il l'a recraché, à 2 joueurs (24 fois) et à
+    4 joueurs (12 fois) : le joueur tenu saute dehors là où il est, rien
+    de caché ni sous le niveau, et les consoles restées ensemble sont
+    d'accord.
 - Sur la version de test finale (les commandes du lab activées, ses
   journaux désactivés) : tous les niveaux (1 à 40) à 2 et à 4 joueurs :
   40 sur 40 dans les deux cas, à 30 images par seconde, sans aucun écran
@@ -266,11 +329,9 @@ change pas. (L'idée de RedRobocon, sur le Discord.)
 
 ### Problèmes connus
 
-- Ouvertes : deux nouveaux signalements, les personnages affichés dans le
-  salon de l'hôte après un retour à l'écran titre (#56) et la connexion
-  entre consoles 3DS (#57). Toujours ouverte, en attente d'une photo de
-  l'écran de plantage ou d'un moyen de le reproduire : les plantages dans
-  Laves Fatales (#33).
+- Ouverte : un nouveau signalement, la connexion entre consoles 3DS
+  (#57). Toujours ouverte, en attente d'une photo de l'écran de plantage
+  ou d'un moyen de le reproduire : les plantages dans Laves Fatales (#33).
 - Le plantage des casquettes (#47, #49, #50) est protégé, mais on n'a pas
   réussi à le reproduire au lab : dites-nous si vous le voyez encore.
 - Sur les consoles avec un loader dans la mémoire de l'ARM7 (#51) : les

@@ -59,6 +59,7 @@ typedef struct dCc_c dCc_c;
 /* ---- ids ---- */
 typedef u16 CoopWid;
 #define COOP_WID_NONE 0xffff
+#define COOP_WID_RIDE 0xfffe /* (a snapshot's wid) our player's place on what it stands on (G6: classes.inc) */
 #define COOP_WID_DIDS 512    /* 0..511: a level object's death table id (m_death_table_id) */
 #define COOP_WID_DYN  0x8000 /* (reserved) an object a console spawned: COOP_WID_DYN | aid << 12 | its number */
 #define COOP_AID_NONE 0xff
@@ -74,9 +75,10 @@ int coop_world_aid_of(const dActor_c *a);   /* a player's aid (-1: not a player 
 
 /* ---- puppets: what the world may read of another player ----
    Its daPly_c holds its owner's newest truth carried on (m_pos, m_prev_pos,
-   m_angle, m_speed, m_horz_speed, m_area_id, m_is_airborne, m_state through
-   coop_head_held, its animation, its mouth and invincibility timers); this
-   holds the rest. */
+   m_angle, m_speed, m_horz_speed, m_area_id, m_is_airborne, its animation
+   (coop_head_held), its mouth and invincibility timers, and its owner's
+   m_state and m_state_step while the stage runs: coop_puppet_in puts them,
+   coop_puppet_out takes them back); this holds the rest. */
 typedef struct CoopPuppet {
     u8  aid;        /* its player's aid */
     u8  on;         /* 1: a truth shown (0: none yet, or gone) */
@@ -101,6 +103,12 @@ enum {
     COOP_WEV_SPAWN,   /* (reserved) wid (COOP_WID_DYN) spawned: arg[0..1] profile, arg[2..5] param */
     COOP_WEV_DESPAWN, /* (reserved) wid (COOP_WID_DYN) gone */
     COOP_WEV_CLASS,   /* its class's own: arg[0] its code, arg[1..7] its payload (CoopWorldClass.event) */
+    COOP_WEV_LEVEL,   /* the level's state, no object (wid COOP_WID_NONE): arg[0] its key, arg[1..7] its value:
+                         coop_world_level_in (classes.inc), keys by package: 0x10-0x1f WP-W, 0x20-0x2f WP-S */
+    COOP_WEV_PLY,     /* (G7a) its sender's player's flags the world reads (metal, vanish, wings...): 4 bytes */
+    COOP_WEV_ACT,     /* (G7b) a hit's verdict, a player against a player: arg[0] its code, arg[1..7] its data
+                         (wid: the object, or the player's aid) */
+    /* a new type: here, before COOP_WEV_N, its length in s_wev_len (coop_world.cpp), played by coop_world_pkg_play */
     COOP_WEV_N
 };
 #define COOP_WHOW_ANY   0 /* (a death table bit seen: how is not known) */
@@ -131,6 +139,8 @@ typedef struct CoopWorldClass {
     void (*put)(const dActor_c *a, u8 *d);             /* its decider: its state now, len bytes */
     void (*take)(dActor_c *a, const u8 *d, s32 age);   /* the others: toward that state (age: about our frames since it was taken) */
     void (*event)(dActor_c *a, const CoopWorldEv *e);  /* a COOP_WEV_STATE / COOP_WEV_CLASS about it (0: none) */
+    int (*want)(const dActor_c *a);  /* its snapshot's turn, with a place free: 1 it goes out now, 0 not this
+                                        time (0: no function, always: a line without it is one) */
 } CoopWorldClass;
 #define COOP_WCF_NEAREST 0x01 /* decided by the nearest player's console (hysteresis), else the authority's */
 #define COOP_WCF_CLAIM   0x02 /* our player's colliders meeting it make it ours (pushed, grabbed, kicked) */
@@ -172,7 +182,16 @@ void coop_world_truth(int aid, const s32 *step, u8 age); /* its puppet's step an
 int  coop_world_char_of(int aid);               /* its character byte (CoopPuppet.ch; -1: none yet) */
 void coop_world_gone_in(int did);               /* (nols.inc) a KILL taken: the death table bit, its object later */
 void coop_cc_process(void);                     /* dCc_c::process (mods/hitbox.cpp branches here) */
+int  coop_cc_mark(dCc_c *h, dCc_c *o, u32 hid, u32 oid, u32 shared); /* a touching pair marked as the rules say,
+                                                   our meetings out: bit 0 h may be pushed, bit 1 o (both passes) */
+void coop_cc_after(void);                       /* after a pass: the others' hits played (coop_native's fast pass) */
 int  coop_ply_vulnerable(daPly_c *p);           /* daPly_c::is_vulnerable (a puppet never is) */
+void coop_world_pkg_frame(void);                 /* (classes.inc) the packages' frame, just after coop_world_frame */
+
+/* ---- for the packages ---- */
+int coop_world_replay_hit(CoopWid w, u16 off, u32 flags, u8 by); /* wid's collider (off) marked by aid by's player after
+                                                   the next pass, as a COOP_WEV_HIT is (1: queued, 0: full or no such off) */
+int coop_world_met(CoopWid w, u16 *off, int max); /* wid's colliders our player met in this pass and the last: their offs */
 
 #ifdef __cplusplus
 }

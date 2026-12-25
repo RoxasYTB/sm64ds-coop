@@ -54,27 +54,73 @@ static void coop_cc_out(dCc_c *cc, u32 id, u32 flags, int kind) {
         if (w == COOP_WID_NONE)
             return; /* (not shared: each console its own) */
     }
+    /* Our player's two colliders (its body, its attack) can both meet one
+       collider in a pass: one meeting, the union of their flags; it goes out
+       again only when an attack's flags come in that the first had not (a
+       grab, a punch: HOOKS.md g5-meet) */
     for (k = 0; k < s_w.hitN; k++)
-        if (s_w.hit[k].wid == w && s_w.hit[k].off == (u16)off)
-            return;
-    if (s_w.hitN < COOP_WHITS) {
+        if (s_w.hit[k].wid == w && s_w.hit[k].off == (u16)off) {
+            u32 more = flags & ~s_w.hit[k].flags & COOP_WACT;
+            s_w.hit[k].flags |= flags;
+            if (more == 0)
+                return;
+            flags = s_w.hit[k].flags;
+            break;
+        }
+    if (k == s_w.hitN && s_w.hitN < COOP_WHITS) {
         CoopWHit *h = &s_w.hit[s_w.hitN++];
         h->wid = w;
         h->off = (u16)off;
         h->flags = flags;
     }
     for (k = 0; k < s_w.hitOldN; k++)
-        if (s_w.hitOld[k].wid == w && s_w.hitOld[k].off == (u16)off && s_w.hitOld[k].flags == flags)
-            return; /* (the same meeting as the last pass: sent then) */
+        if (s_w.hitOld[k].wid == w && s_w.hitOld[k].off == (u16)off && (flags & ~s_w.hitOld[k].flags) == 0)
+            return; /* (the same meeting as the last pass, nothing new: sent then) */
     arg[0] = (u8)flags; arg[1] = (u8)(flags >> 8); arg[2] = (u8)(flags >> 16); arg[3] = (u8)(flags >> 24);
     coop_w_put16(arg + 4, (u32)off);
-    coop_w_ev(kind == 2 ? COOP_WEV_PHIT : COOP_WEV_HIT, w, arg);
-    ST(kind == 2 ? 5 : 4);
+    if (!coop_world_pkg_meet(cc, t, w, flags, kind)) { /* (1: a package sends it, later: classes.inc) */
+        coop_w_ev(kind == 2 ? COOP_WEV_PHIT : COOP_WEV_HIT, w, arg);
+        ST(kind == 2 ? 5 : 4);
+    }
     if (kind != 2 && (flags & COOP_WACT)) {
         const CoopWorldClass *c = coop_world_class(t->actor_id_value);
         if (c != 0 && (c->flags & COOP_WCF_CLAIM))
             coop_world_claim(w); /* (kicked, grabbed, punched: ours) */
     }
+}
+/* a touching pair (h of the actor id hid, o of oid, shared their common
+   flags): each marked as the rules above say, our player's new meetings
+   out. Bit 0: h may be pushed, bit 1: o (a puppet pushes no object here).
+   The fast pass (coop_native/collision.inc, coop_collision_touch) calls it
+   too: both passes keep the same rules. Out of a session: retail's marks. */
+extern "C" int coop_cc_mark(dCc_c *h, dCc_c *o, u32 hid, u32 oid, u32 shared) {
+    int ka = coop_cc_kind(hid), kb = coop_cc_kind(oid), wa = 1, wb = 1;
+    u32 fa = o->flags, fb = h->flags, t = (shared & DCC_TOUCH) ? DCC_TOUCHED : 0;
+    if (kb == 2) {
+        if (ka == 1)
+            fa &= ~COOP_WACT;
+        else if (ka == 0)
+            wa = 0;
+    }
+    if (ka == 2) {
+        if (kb == 1)
+            fb &= ~COOP_WACT;
+        else if (kb == 0)
+            wb = 0;
+    }
+    if (wa) {
+        h->hit_flags = fa | t;
+        h->other_owner = oid;
+    }
+    if (wb) {
+        o->hit_flags = fb | t;
+        o->other_owner = hid;
+    }
+    if (ka == 1 && kb != 1 && wb)
+        coop_cc_out(o, oid, o->hit_flags, kb);
+    if (kb == 1 && ka != 1 && wa)
+        coop_cc_out(h, hid, h->hit_flags, ka);
+    return wa | wb << 1;
 }
 /* after the pass: the others' hits, marked as their puppet's here */
 static void coop_cc_end(void) {
@@ -98,6 +144,37 @@ static void coop_cc_end(void) {
     }
     s_w.repN = 0;
 }
+extern "C" void coop_cc_after(void) {
+    if (s_w.on)
+        coop_cc_end();
+}
+/* (HOOKS.md g5-rep) a hit to play after the next pass, as a COOP_WEV_HIT taken is */
+extern "C" int coop_world_replay_hit(CoopWid w, u16 off, u32 flags, u8 by) {
+    CoopWRep *r;
+    if (!s_w.on || s_w.repN >= COOP_WREP || off >= 0x800 || (off & 3) || by >= 4)
+        return 0;
+    r = &s_w.rep[s_w.repN++];
+    r->wid = w;
+    r->off = off;
+    r->flags = flags;
+    r->by = by;
+    r->ply = 0;
+    return 1;
+}
+/* the colliders of w our player met, in this pass (so far) and the last: their offsets (each once) */
+extern "C" int coop_world_met(CoopWid w, u16 *off, int max) {
+    int k, j, n = 0;
+    for (k = 0; k < s_w.hitN + s_w.hitOldN && n < max; k++) {
+        const CoopWHit *h = k < s_w.hitN ? &s_w.hit[k] : &s_w.hitOld[k - s_w.hitN];
+        if (h->wid != w)
+            continue;
+        for (j = 0; j < n && off[j] != h->off; j++)
+            ;
+        if (j == n)
+            off[n++] = h->off;
+    }
+    return n;
+}
 
 extern "C" void coop_cc_process(void) {
     u32 ownerID;
@@ -120,8 +197,7 @@ extern "C" void coop_cc_process(void) {
         position = &h->get_pos();
         ownerID = h->get_owner_id();
         for (other = h->next; other != 0; other = other->next) {
-            int ka, kb, wa, wb;
-            u32 fa, fb;
+            int m, wa, wb;
             FxVec3 keepA, keepB;
             shared_flags = (h->flags & other->vuln_flags) | (h->vuln_flags & other->flags);
             if (shared_flags == 0)
@@ -151,43 +227,11 @@ extern "C" void coop_cc_process(void) {
                 continue;
 
             /* who may mark whom (wa: h by other, wb: other by h) */
-            ka = coop_cc_kind(ownerID);
-            kb = coop_cc_kind(oid);
-            fa = other->flags;
-            fb = h->flags;
-            wa = wb = 1;
-            if (kb == 2) {
-                if (ka == 1)
-                    fa &= ~COOP_WACT;
-                else if (ka == 0)
-                    wa = 0;
-            }
-            if (ka == 2) {
-                if (kb == 1)
-                    fb &= ~COOP_WACT;
-                else if (kb == 0)
-                    wb = 0;
-            }
+            m = coop_cc_mark(h, other, ownerID, oid, shared_flags);
+            wa = m & 1;
+            wb = m >> 1;
             keepA = h->pushback;
             keepB = other->pushback;
-            if (wa) {
-                h->hit_flags = fa;
-                h->other_owner = oid;
-            }
-            if (wb) {
-                other->hit_flags = fb;
-                other->other_owner = ownerID;
-            }
-            if (shared_flags & DCC_TOUCH) {
-                if (wa)
-                    h->hit_flags |= DCC_TOUCHED;
-                if (wb)
-                    other->hit_flags |= DCC_TOUCHED;
-            }
-            if (ka == 1 && kb != 1 && wb)
-                coop_cc_out(other, oid, other->hit_flags, kb);
-            if (kb == 1 && ka != 1 && wa)
-                coop_cc_out(h, ownerID, h->hit_flags, ka);
             if (shared_flags & DCC_TOUCH) {
                 overlap -= FX32_CONST(80);
                 if (overlap < 0)

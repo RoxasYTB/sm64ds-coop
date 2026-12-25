@@ -200,6 +200,42 @@ int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours 
                                                    (after coop_world_frame, which picks them): the others one place on, the
                                                    4th dropped when all were taken (1: taken, 0: no session or bad len) */
 
+/* ---- the puppet as a player (G7a, coop_world/w_g7a.inc) ----
+   Each frame a puppet gets what the world reads of a player from its owner
+   (its state and step: session.inc's coop_puppet_in, already): its flags below
+   and its m_state_flags (COOP_WEV_PLY, on change), its cap's form (CoopPuppet.ch),
+   its body cylinder as its behavior sizes it. The effect functions the world
+   calls on a player (bounce_off, set_no_control_state, start_talk, init_mega,
+   give_player_coins...) do nothing on a puppet: its own console decides. */
+#define COOP_WPLY_METAL      0x0001 /* m_is_metal */
+#define COOP_WPLY_VANISH     0x0002 /* m_is_vanish */
+#define COOP_WPLY_WINGS      0x0004 /* m_has_wings */
+#define COOP_WPLY_BALLOON    0x0008 /* m_is_balloon */
+#define COOP_WPLY_FIRE       0x0010 /* m_is_fire */
+#define COOP_WPLY_MEGA       0x0020 /* m_is_mega */
+#define COOP_WPLY_UNDERWATER 0x0040 /* m_is_underwater */
+#define COOP_WPLY_SHALLOW    0x0080 /* m_is_in_shallow_water */
+#define COOP_WPLY_NO_CONTROL 0x0100 /* m_is_no_control */
+#define COOP_WPLY_DAMAGE     0x0200 /* m_is_taking_damage */
+#define COOP_WPLY_NO_BODY    0x0400 /* !m_is_body_clsn_enabled */
+#define COOP_WPLY_PROJ       0x0800 /* its body cylinder's DCC_CHAR_PROJECTILE (disable_interaction) */
+#define COOP_WPLY_ALT_BODY   0x1000 /* m_use_alt_body_model (Yoshi's full mouth) */
+void coop_g7a_expose(daPly_c *p, int aid, u32 st); /* (coop_puppet_behavior's held path; st: its truth's state) */
+int  coop_g7a_free(daPly_c *p);     /* (its own code runs this frame: its own calls go through) 0 */
+void coop_g7a_spawned(int slot);    /* (coop_sync_spawn) */
+void coop_g7a_frame(void);          /* (each frame, after the core's) our flags out */
+void coop_g7a_play(const CoopWorldEv *e); /* a COOP_WEV_PLY in */
+void coop_g7a_hooks(void);          /* (each stage frame) the guards in */
+int  coop_g7a_guarded(const daPly_c *p); /* 1: the world's calls on p do nothing here (a member's puppet) */
+void coop_g7a_pass(int on);         /* 1 .. 0: our own calls into a puppet's code go through (nested) */
+int  coop_g7a_flags(int aid);       /* its COOP_WPLY_* (-1: none came yet) */
+/* lab counters (COOP_DEBUG builds only): 0 exposed 3 PLY out 4 PLY in
+   5 calls refused (debug: g_coop_g7a_blk, by hook) 6 hooks put in 8 forms changed 9 mega on/off;
+   g_coop_g7a_hk: each hook's (1 in, 2 refused: pc-relative, 3 another's there) */
+extern u32 g_coop_g7a_st[16];
+extern u8  g_coop_g7a_hk[];
+extern u16 g_coop_g7a_blk[];
+
 #ifdef __cplusplus
 }
 #endif

@@ -17,7 +17,7 @@ extern "C" {
    version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
    sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
    join a 0 only. */
-#define COOP_PROTO       0x0137
+#define COOP_PROTO       0x0138
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1

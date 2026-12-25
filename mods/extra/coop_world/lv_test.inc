@@ -11,7 +11,6 @@
 extern "C" u32 g_coop_lv_test[6];
 u32 g_coop_lv_test[6];
 extern CoopLvPkg coop_lv06_test;
-#pragma define_section coop_lv06 ".coop_lv06" ".coop_lv06_bss" RWX
 #pragma section coop_lv06 begin
 static u32 s_lv06_frames; /* (in the overlay's bss: cleared at its load) */
 static const CoopWorldClass *coop_lv06_cls(u16 profile) {

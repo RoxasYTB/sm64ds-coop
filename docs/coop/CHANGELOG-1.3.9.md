@@ -133,7 +133,7 @@ after JOIN is as before. (RedRobocon's idea, on the Discord.)
   30 fps, with no error, crash or freeze screen, and no difference between
   the consoles.
 - Memory: Rainbow Ride in French with 4 players, the level and language
-  with the least to spare: it loads and plays, with 28 KB left.
+  with the least to spare: it loads and plays, with 27 KB left.
 - Speed, with the DS's caches emulated: the loads take the same time as in
   v1.3.8 (hosting, joining and leaving, 4 consoles), and 4 players in
   Bob-omb Battlefield run at 29.7 fps as in v1.3.8, the CPU as busy.
@@ -313,7 +313,7 @@ change pas. (L'idée de RedRobocon, sur le Discord.)
   consoles.
 - Mémoire : la Course Arc-en-ciel en français à 4 joueurs, le niveau et la
   langue qui en ont le moins en réserve : elle se charge et se joue, avec
-  28 Ko de libre.
+  27 Ko de libre.
 - Vitesse, avec les caches de la DS émulés : les chargements prennent le
   même temps qu'en v1.3.8 (héberger, rejoindre et partir, 4 consoles), et à
   4 joueurs, la Guerre Bob-omb tourne à 29,7 images par seconde comme en

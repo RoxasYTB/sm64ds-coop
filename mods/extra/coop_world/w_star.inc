@@ -178,10 +178,24 @@ static daStar_c *coop_wps_star_live(u8 id) { /* a red coins' star here (no id) *
 }
 /* the star where retail puts it after the 8th coin (collect_red_coin): its
    marker's, 120 above, flying there; area: the coin's (-1: not known) */
+static int coop_wps_red_spawn(daStarBase_c *marker, u8 filter, s8 area) {
+    FxVec3 pos = marker->m_pos;
+    daStar_c *star;
+    pos.y += FX32_CONST(120);
+    star = (daStar_c *)dActor_c::spawn(PROFILE_STAR, filter | 0x40, pos, 0, marker->m_area_id, -1);
+    if (star == 0)
+        return 0;
+    if (area != star->m_area_id)
+        star->m_area_id = -1;
+    star->add_star_marker();
+    star->m_star_flags |= daStar_c::FLAG_COIN_REWARD;
+    star->m_marker_id = marker->unique_id;
+    marker->m_bits.spawned = 1;
+    return 1;
+}
+/* the set at 8 (or our count, settled), its star not out nor taken: out */
 static void coop_wps_red_check(u8 filter, s8 area) {
     daStarBase_c *marker;
-    daStar_c *star;
-    FxVec3 pos;
     int n;
     if (filter == 0 || filter > 7 || (marker = coop_wps_red_marker(filter)) == 0 || marker->m_bits.spawned)
         return;
@@ -192,17 +206,8 @@ static void coop_wps_red_check(u8 filter, s8 area) {
         marker->m_bits.spawned = 1; /* (taken already, or out: never again) */
         return;
     }
-    pos = marker->m_pos;
-    pos.y += FX32_CONST(120);
-    star = (daStar_c *)dActor_c::spawn(PROFILE_STAR, filter | 0x40, pos, 0, marker->m_area_id, -1);
-    if (star == 0)
+    if (!coop_wps_red_spawn(marker, filter, area))
         return;
-    if (area != star->m_area_id)
-        star->m_area_id = -1;
-    star->add_star_marker();
-    star->m_star_flags |= daStar_c::FLAG_COIN_REWARD;
-    star->m_marker_id = marker->unique_id;
-    marker->m_bits.spawned = 1;
     WST(n >= COOP_WPS_RED_STAR ? 4 : 5);
     coop_log(460, n, filter, num_red_coins());
 }
@@ -258,10 +263,9 @@ static void coop_wps_red_out(u8 filter, CoopWid w, u8 aid) {
     e.arg[5] = e.arg[6] = e.arg[7] = 0;
     coop_wps_send(&e, COOP_WID_NONE);
 }
-/* daCoin_c::collect_red_coin, retail's, with the set (ARM: mods/coin.cpp
-   branches here) */
-#pragma thumb off
-extern "C" void coop_wps_red_coin(daCoin_c *c, daPly_c *player) {
+/* daCoin_c::collect_red_coin, retail's, with the set (mods/coin.cpp branches
+   to coop_wps_red_coin, ARM, which calls this) */
+static void coop_wps_red_take(daCoin_c *c, daPly_c *player) {
     FxVec3 pos;
     u8 filter;
     CoopWid w = coop_world_wid(c);
@@ -291,24 +295,14 @@ extern "C" void coop_wps_red_coin(daCoin_c *c, daPly_c *player) {
     player->heal(2 * 256); /* (COIN_RED_VALUE * COIN_HEAL_PER_COIN) */
     if (!on) { /* alone: retail's star at the 8th */
         daStarBase_c *marker;
-        daStar_c *star;
-        if (num_red_coins() != COOP_WPS_RED_STAR || (marker = c->find_star_marker()) == 0)
-            return;
-        pos = marker->m_pos;
-        pos.y += FX32_CONST(120);
-        star = (daStar_c *)dActor_c::spawn(PROFILE_STAR, c->m_spawn_filter | 0x40, pos, 0, marker->m_area_id, -1);
-        if (star == 0)
-            return;
-        if (c->m_area_id != star->m_area_id)
-            star->m_area_id = -1;
-        star->add_star_marker();
-        star->m_star_flags |= daStar_c::FLAG_COIN_REWARD;
-        star->m_marker_id = marker->unique_id;
-        marker->m_bits.spawned = 1;
+        if (num_red_coins() == COOP_WPS_RED_STAR && (marker = c->find_star_marker()) != 0)
+            coop_wps_red_spawn(marker, c->m_spawn_filter, c->m_area_id);
         return;
     }
     coop_wps_red_check(filter, c->m_area_id);
 }
+#pragma thumb off
+extern "C" void coop_wps_red_coin(daCoin_c *c, daPly_c *player) { coop_wps_red_take(c, player); } /* (ARM: coin.cpp's b) */
 #pragma thumb on
 
 /* ---- stars ---- */

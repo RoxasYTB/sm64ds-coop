@@ -736,12 +736,12 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    puts the library back at 1.3.8's phase: 1.3.9 grew the extras by 7736 bytes there
    (6800, 904 for the Yoshi's mouth, 16 for issue #56, 16 for COOP_PROTO 0x0139's
    constants in the crash screen and the beacon), 8 short of a multiple of 32.
-   COOP_NOLS (no lockstep: nols.inc, coop_world.cpp) adds bytes there too: 44 more
+   COOP_NOLS (no lockstep: nols.inc, coop_world.cpp) adds bytes there too: 52 more
    here (lean and release alike: _dadd back at 1.3.8's phase, 20 mod 32).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS
-extern "C" const u8 coop_layout_pad[52] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[60] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #endif

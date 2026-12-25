@@ -45,7 +45,7 @@ struct CoopWRep { u16 wid, off; u32 flags; u8 by, ply, pad[2]; };
 struct CoopWClaim { u16 wid; u8 aid, pad; s32 F; };
 static struct {
     CoopWorldSes s;
-    u8 on, auth, sesOk, pad0;
+    u8 on, auth, sesOk, authMask; /* (authMask: the other members when the authority was picked, 0xff: not all known) */
     s32 clock;          /* our count of the level clock */
     s16 clockAdj;       /* frames to make up toward the authority's (1 a frame) */
     u16 inLvl;          /* our frames in this level (saturating) */
@@ -245,8 +245,13 @@ static void coop_w_own_in(u8 from, CoopWid w, u8 aid) {
 static void coop_w_pick_auth(void) {
     int a, best = s_w.s.me & 3;
     u32 bl = s_w.inLvl;
-    if (s_w.auth < 4 && coop_w_has(s_w.auth) && (s_w.auth == (s_w.s.me & 3) || ((s_w.chOk >> s_w.auth) & 1)))
-        return;
+    u8 others = (u8)(s_w.s.mask & ~(1u << (s_w.s.me & 3)) & 15);
+    if (s_w.auth < 4 && coop_w_has(s_w.auth) && s_w.authMask == others)
+        return; /* (it stays: picked when every member's frames in the level were known) */
+    if ((s_w.chOk & others) == others)
+        s_w.authMask = others; /* (this pick knows them all: it stays until the members change) */
+    else
+        s_w.authMask = 0xff;
     for (a = 0; a < 4; a++) {
         u32 l;
         if (a == (s_w.s.me & 3) || !coop_w_has(a) || !((s_w.chOk >> a) & 1))
@@ -385,6 +390,7 @@ static void coop_w_session_end(void) {
     s_w.qn = 0;
     s_w.ackOk = s_w.wantOk = s_w.chOk = s_w.lastFOk = 0;
     s_w.auth = 255;
+    s_w.authMask = 0xff;
     MI_CpuClear8(s_w.pup, sizeof(s_w.pup));
 }
 extern "C" void coop_world_frame(const CoopWorldSes *s) {

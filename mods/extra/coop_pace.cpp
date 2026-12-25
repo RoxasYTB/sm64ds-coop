@@ -727,3 +727,15 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
     s_pace_lead_max = -128;
 }
 #endif
+
+/* The layout's pad. The extras' code and rodata end here (coop_pace.o is the last
+   object with rodata), and the math library follows at once, ALIGN(4) (the soft-float
+   and 64-bit helpers the ITCM gave up: fast_mod_build ITCM_EVICT). Retail code after
+   ours runs as fast as before only while its cache-line phase (address mod 32) stays:
+   4 bytes more before game_actor.o cost about 21 frames a load (ff5d202). This pad
+   puts the library back at 1.3.8's phase: 1.3.9 grew the extras by 7736 bytes there
+   (6800, 904 for the Yoshi's mouth, 16 for issue #56, 16 for COOP_PROTO 0x0139's
+   constants in the crash screen and the beacon), 8 short of a multiple of 32.
+   When the extras' text or rodata change, the release's xMAP against the last one
+   tells the bytes: (32 - the math library's shift mod 32) mod 32. */
+extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};

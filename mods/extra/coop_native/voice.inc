@@ -20,6 +20,7 @@ struct SndHeap;
 extern struct SndHeap *s_snd_heap;
 extern int s_heap_state_after_voices;
 extern u8 s_player_voice_group;
+extern "C" u32 coop_sx_keep(int consoles); /* the room left for the root's (coop_anim.cpp) */
 void sound_load_voice_group(void *g);
 extern "C" {
 int link_is_not_host(void);
@@ -118,6 +119,19 @@ static int coop_voice_peers(int *pcs, int g) {
     }
     return n;
 }
+/* the consoles in play (coop_sx_keep) */
+static int coop_voice_consoles(void) {
+    const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
+    u32 m;
+    int n = 0;
+    if (!s_four)
+        return 2;
+    if (rt == 0)
+        return COOP_MAX_PLAYERS;
+    for (m = rt->connectedMask | 1u << rt->localAid; m != 0; m &= m - 1)
+        n++;
+    return n;
+}
 /* daPly_c::play_character_sound's sound_load_voice_group (any player's: set_real_character).
    In the co-op: always ours, read again only when it is not in (a level
    load, our own character change); then the other's voice when missing.
@@ -165,7 +179,7 @@ void coop_voice_group(void *g) {
         if (n > res)
             res = n;
     }
-    res += FX32_CONST(0.0625); /* the level record and section NNS_SndHeapSaveState adds */
+    res += FX32_CONST(0.0625) + coop_sx_keep(coop_voice_consoles()); /* the level record and section NNS_SndHeapSaveState adds */
     for (j = 0; j < np; j++) { /* each other's voice in turn, while there is room */
         og = 48 + pcs[j];
         l = (const u32 *)NNS_SndArcGetGroupInfo(og);

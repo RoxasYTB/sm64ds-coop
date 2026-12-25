@@ -232,11 +232,76 @@ static void coop_save_own_caps(void) {
     s_own_file.file_flags = (s_own_file.file_flags & ~COOP_SV_CAP_BITS) | b;
     SaveImage::save_file(s_own_slot, &s_own_file);
 }
+/* (1.3.9) Each guest console's character in the host's file. A file's
+   record (sum 2, magic 8, its 68 bytes) leaves the last 50 bytes of its
+   128-byte cart slot unused: retail never writes or reads them. The file's
+   table of who plays whom goes there, right after the record, in both
+   copies (the same job: the record's last page holds it), with the
+   record's sum: a record written without it (an older build, a file copied
+   or erased in the menu) leaves a table whose sum is not its record's, no
+   table then (every guest starts over as its Yoshi). By character (Mario,
+   Luigi, Wario): the 24-bit id of the guest console that plays it in this
+   file (its MAC: coop_four.cpp), 0 none; the host's own is the file's
+   m_character. Read with the file (read_data_from_cart of a file slot: the
+   title menu's), written with every save of the file played (the active
+   slot's g_save_block.file, a guest's own file); any other write of a file
+   slot clears it on the cart. [0..1] 'C' 'T', [2..3] the record's sum,
+   [4..12] the three ids, [13] the check. */
+#define COOP_CT_AT  78
+#define COOP_CT_LEN 14
+static u8 s_ct[3][COOP_CT_LEN];
+static u8 s_ct_ok; /* bit s: slot s's table known (read, or begun) */
+static u8 coop_ct_check(const u8 *t) {
+    u32 i;
+    u8 k = 0x5a;
+    for (i = 0; i < COOP_CT_LEN - 1; i++)
+        k = (u8)((k << 1 | k >> 7) ^ t[i]);
+    return k;
+}
+/* save_data_to_cart's sum: the magic's bytes, then each data byte (rotated) */
+static u16 coop_save_sum(const u8 *data, u32 size) {
+    u16 sum = 0;
+    u32 i;
+    for (i = 0; i < 8; i++)
+        sum = (u16)(sum + g_save_magic[i]);
+    for (i = 0; i < size; i++)
+        sum = (u16)(((sum << 1) | (sum >> 15)) ^ data[i]);
+    return sum;
+}
+/* the table of slot s, its record just read (sum; -1 none read) */
+static void coop_ct_read(u32 s, int sum) {
+    u8 *t = s_ct[s];
+    u32 c;
+    s_ct_ok &= (u8)~(1u << s);
+    for (c = 0; c < 2 && sum >= 0; c++) {
+        int ok;
+        CARD_LockBackup(s_lock);
+        ok = coop_save_io(0, (s << 7) + COOP_CT_AT + c * COOP_SV_HALF, t, COOP_CT_LEN);
+        CARD_UnlockBackup(s_lock);
+        if (ok && t[0] == 'C' && t[1] == 'T' && (t[2] | t[3] << 8) == sum && t[13] == coop_ct_check(t)) {
+            s_ct_ok |= (u8)(1u << s);
+            return;
+        }
+    }
+}
+/* the ids of the file played, its table begun empty if it had none (a new
+   file, one of an older build); 0: no table there (no file slot, the host's
+   file lent to us, no background writer) */
+extern "C" u8 *coop_ct_own(void) {
+    u32 s = g_save_block.active_file;
+    if (!s_on || s >= 3 || s_lent)
+        return 0;
+    if (!((s_ct_ok >> s) & 1)) {
+        MI_CpuClear8(s_ct[s], COOP_CT_LEN);
+        s_ct_ok |= (u8)(1u << s);
+    }
+    return s_ct[s] + 4;
+}
 typedef int (*CoopSaveFn)(char *, u32, u32);
 extern "C" int coop_save_write(char *data, u32 size, u32 file) {
     u8 *p;
-    u16 sum = 0;
-    u32 i;
+    u16 sum;
+    u32 n;
     OSIntrMode m;
     if (s_lent && file < 3 && data == (char *)&g_save_block.file) {
         if (s_lent_n < 65535)
@@ -252,17 +317,32 @@ extern "C" int coop_save_write(char *data, u32 size, u32 file) {
         coop_save_flush(4);
         return ((CoopSaveFn)(void *)s_write_t)(data, size, file);
     }
-    for (i = 0; i < 8; i++)
-        sum = (u16)(sum + g_save_magic[i]);
-    for (i = 0; i < size; i++)
-        sum = (u16)(((sum << 1) | (sum >> 15)) ^ (u8)data[i]);
+    sum = coop_save_sum((const u8 *)data, size);
     m = OS_DisableInterrupts(); /* (the writer copies an image out with them off) */
     p = s_image + (file << 7);
     p[0] = (u8)sum;
     p[1] = (u8)(sum >> 8);
     MI_CpuCopy8(g_save_magic, p + 2, 8);
     MI_CpuCopy8(data, p + 10, size);
-    s_len[file] = (u16)(size + 10);
+    n = size + 10;
+    if (file < 3 && size == sizeof(SaveFileData)) { /* (1.3.9) the file's table after it */
+        u8 *t = s_ct[file];
+        if (((s_ct_ok >> file) & 1) && (((const SaveFileData *)data)->file_flags & FILE_FLAG_SAVED) &&
+            ((data == (char *)&g_save_block.file && file == g_save_block.active_file) ||
+             (data == (char *)&s_own_file && file == s_own_slot))) {
+            t[0] = 'C';
+            t[1] = 'T';
+            t[2] = (u8)sum;
+            t[3] = (u8)(sum >> 8);
+            t[13] = coop_ct_check(t);
+            MI_CpuCopy8(t, p + COOP_CT_AT, COOP_CT_LEN);
+        } else { /* (another record there: a copy, an erase) */
+            s_ct_ok &= (u8)~(1u << file);
+            MI_CpuClear8(p + COOP_CT_AT, COOP_CT_LEN);
+        }
+        n = COOP_CT_AT + COOP_CT_LEN;
+    }
+    s_len[file] = (u16)n;
     s_t_0[file] = (u32)OS_GetTick();
     s_pending |= 1 << file;
     OS_WakeupThread(&s_work_q);
@@ -273,8 +353,12 @@ extern "C" int coop_save_write(char *data, u32 size, u32 file) {
     return s_result[file];
 }
 extern "C" int coop_save_read(char *buf, u32 len, u32 slot) {
+    int r;
     coop_save_flush(1);
-    return ((CoopSaveFn)(void *)s_read_t)(buf, len, slot);
+    r = ((CoopSaveFn)(void *)s_read_t)(buf, len, slot);
+    if (slot < 3 && len == sizeof(SaveFileData)) /* (1.3.9: its table, retail's sum check passed: 0) */
+        coop_ct_read(slot, r == 0 ? (int)coop_save_sum((const u8 *)buf, len) : -1);
+    return r;
 }
 
 /* the retail body's first two words to `tramp`, then a jump past them; fn
@@ -385,10 +469,11 @@ extern "C" void coop_save_frame(void) {
    Log 271 how (0 own, 1 the host's, 2 blank, 3 the host's words), slot,
    stars of the file taken; 272 the go held (frames), halves held. */
 extern "C" u32 coop_flags_mask_of(u32 w); /* coop_flags.cpp */
+extern "C" u8 coop_chars_67(void); /* coop_four.cpp: the host's guests' characters, its file's byte 67 */
 u16 g_coop_host_half[24];   /* the host's save words (1..12), by halves, as it sends them */
 volatile u32 g_coop_host_has; /* ...bit h: half h in (written in the wireless interrupt too) */
 static u16 s_host_half_wait;
-static void *s_host_half_scene;
+static u32 s_host_half_scene; /* the lobby the words are of: its scene's unique_id (0: none) */
 #define COOP_HF_ALL 0xffffffu
 #define COOP_HF_MAX 600 /* frames the lobby's go waits for the halves */
 /* Nobody joins a game in its opening: the go waits as long as the host's
@@ -417,8 +502,12 @@ extern "C" void coop_host_half_in(int h, u16 v) {
    1 while a guest's go must wait for the host's words (the caller holds it). */
 extern "C" int coop_host_file_wait(void *scene) {
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
-    if (scene != s_host_half_scene) { /* a new lobby: the words of this one's host */
-        s_host_half_scene = scene;
+    u32 id = scene != 0 ? ((fBase_c *)scene)->unique_id : 0;
+    /* a new lobby: the words of this one's host. Told by the scene's number, not
+       its address: the lobby after a Save & Quit is made where the last one was,
+       and kept the last one's words, so a late guest's go waited for none (#56) */
+    if (id != s_host_half_scene) {
+        s_host_half_scene = id;
         coop_host_file_reset();
     }
     if (rt == 0 || !rt->active || rt->isHost || rt->introFrames)
@@ -452,6 +541,8 @@ extern "C" void coop_guest_file(CoopRuntime *rt) {
             MI_CpuCopy8(&rt->peers[0].fx, rt->savedFile, sizeof(g_save_block.file));
             rt->savedActive = ((const u8 *)&rt->peers[0].fx)[70];
             how = 1;
+            if (coop_chars_67() != 0) /* (1.3.9) its guests' characters, as its plan has them now */
+                rt->savedFile[67] = coop_chars_67();
         } else {
             u32 has;
             OSIntrMode e;
@@ -469,6 +560,7 @@ extern "C" void coop_guest_file(CoopRuntime *rt) {
             if (has != 0)
                 how = 3;
             MI_CpuCopy8(blank, rt->savedFile, sizeof(SaveFileData));
+            rt->savedFile[67] = coop_chars_67(); /* (1.3.9) the characters the host's file keeps for us (the go: f[65]) */
             coop_log(272, s_host_half_wait, (int)(has & COOP_LOG_LOW12), (int)(has >> 12));
         }
     }

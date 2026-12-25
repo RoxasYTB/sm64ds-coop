@@ -33,6 +33,8 @@
 #include "engine/animation/frame_control.h"
 #include "engine/heap/memory_api.h"
 #include "engine/heap/heap_core.h"
+#include "engine/heap/heap_expanding.h"
+#include "nnsys/fnd/nns_foundation.h"
 #include "nitro/os/os_cache_ops.h"
 #include "nitro/os/os_cpu_mode.h"
 #include "nitro/mi/mi_memory_ops.h"
@@ -269,7 +271,8 @@ static int coop_gap_has(const void *p) {
     return 0;
 }
 /* Heap_t::allocate(u32, int), the same but for one more try on the root heap,
-   then where retail would stop: a root block from the actors' heap (fragments
+   then where retail would stop: a root block from the ARM7 arena's heap, then
+   from the sound heap's spare room in a stage (both below), then from the actors' heap (fragments
    of the root's free room add up to more than the biggest one: 4 players in
    Bob-omb Battlefield, the skybox's 35 KB, 34 KB in one block; the actors'
    heap has ~57 KB of one block before the actors come), keeping
@@ -312,9 +315,207 @@ static void coop_ex_heap_in(void) { /* (the main loop's first frame: NNS heap ca
         s_ex_heap = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo);
     coop_log(194, (int)(lo & COOP_LOG_LOW24), (int)(hi - lo), s_ex_heap != 0);
 }
+/* The sound heap's spare room in a stage: where the root's allocations go
+   after the ARM7 arena's heap, short or none (issue #51: a loader in the
+   arena, Hazy Maze Cave with 2 players ~50 KB short, 191 on a white screen).
+   The sound heap (1 MB, sound_init_archive) holds the resident groups, the
+   stage's group above them (level s_heap_state_before_voices), the player's
+   voices above that (sound_load_voice_group: again on a character change,
+   the castle's doors), its power-up music above those (level
+   s_heap_state_after_voices, sound_load_group_above_voices: again on each
+   cap), the others' voices where there is room, below the music (voice.inc).
+   Retail's download-play child makes a heap of its free room, loading no
+   more sound (create_heap_in_sound_memory). In a stage, the room above the
+   most the voices and a music can take there is the same until the next
+   scene's group: a heap of ours, from the frame heap's tail (sound loads take
+   its head; the saved levels keep our tail). Made when the root, its kept
+   files and the ARM7 arena's heap are short; given back as soon as it is
+   empty (a stage frees what it took by its end, before the next scene's
+   group: the root as it was, castle grounds, Hazy Maze Cave and back). With
+   no ARM7 arena's heap, the others' voices leave it COOP_SX_WANT
+   (coop_sx_keep). 197: made (address, size, KB from the head) or none; 198:
+   given back */
+#define COOP_SX_VOICES 0x37100 /* the most above the stage's group: Mario's voices (CHAR_MARIO 178,592 bytes in
+                                  sound_data.sdat), Wario's music (CHARBGM_WARIO 46,560), 3 levels of 64, a margin */
+#define COOP_SX_MUSIC 0xb800   /* the most above the voices' level: Wario's music, its level */
+#define COOP_SX_GAP 0x400      /* above the sound heap's head */
+#define COOP_SX_MIN 0x4000     /* less room: no heap */
+#define COOP_SX_WANT2 0x18000  /* the room the others' voices leave it with 2 consoles (Hazy Maze Cave: ~117 KB over */
+#define COOP_SX_WANT4 0x24000  /* the root, the rest in the actors' heap), with 3 or 4 (Rainbow Ride ~139 KB) */
+#define COOP_SX_SMALL 0x10000  /* less room above the voices' and the music's most (the castle's group, Tiny-Huge
+                                  Island's, Cool, Cool Mountain's; their actors' heap ~130 KB free): no room left */
+struct SndHeap;
+extern struct SndHeap *s_snd_heap;     /* (sound_player.cpp) its first word: the frame heap */
+extern int s_heap_state_before_voices; /* the level above the stage's group */
+extern int s_heap_state_after_voices;  /* the level above the voices */
+static HeapBase *s_sx_heap, *s_sy_heap; /* the root's spill, the world transfer's tables (coop_sy_alloc) */
+static u32 s_sx_lo, s_sx_end, s_sy_lo, s_sy_end; /* each one's block, the frame heap's tail: from lo, the tail before */
+static u8 s_sx_late; /* the spill's empty while the tables' was below it: its room back after theirs */
+static NNSiFndFrmHeapHead *coop_sx_frame(void) {
+    NNSiFndHeapHead *h = s_snd_heap != 0 ? *(NNSiFndHeapHead **)s_snd_heap : 0;
+    return h != 0 ? (NNSiFndFrmHeapHead *)(h + 1) : 0;
+}
+/* every saved level of the frame heap whose tail is from: to */
+static void coop_sx_levels(NNSiFndFrmHeapHead *f, u32 from, u32 to) {
+    NNSiFndFrmHeapState *s;
+    for (s = f->pState; s != 0; s = s->pPrevState)
+        if ((u32)s->tailAllocator == from)
+            s->tailAllocator = (void *)to;
+}
+/* the saved level's record (its tail: where that level's loads end), 0: none */
+static NNSiFndFrmHeapState *coop_sx_state(NNSiFndFrmHeapHead *f, int level) {
+    NNSiFndFrmHeapState *s;
+    for (s = f->pState; s != 0 && s->tagName != (u32)level; s = s->pPrevState)
+        ;
+    return s;
+}
+static int coop_sx_empty(HeapBase *x) {
+    return ((NNSiFndExpHeapHead *)(((ExpandableHeap *)x)->allocator + 1))->mbUsedList.head == 0;
+}
+/* the frame heap's tail from lo up as a heap of ours (*end: the tail before), 0: none */
+static HeapBase *coop_sx_carve(NNSiFndFrmHeapHead *f, u32 lo, u32 *end) {
+    u32 hi = (u32)f->tailAllocator & ~31u;
+    HeapBase *x = 0;
+    OSIntrMode m = OS_DisableInterrupts();
+    *end = (u32)f->tailAllocator;
+    if (NNS_FndAllocFromFrmHeapEx((NNSFndHeapHandle)((NNSiFndHeapHead *)f - 1), hi - lo, -32) == (void *)lo) {
+        coop_sx_levels(f, *end, lo);
+        if ((x = mHeap::Heap_t::create_root_heap((void *)lo, hi - lo)) == 0) {
+            f->tailAllocator = (void *)*end;
+            coop_sx_levels(f, lo, *end);
+        }
+    } else
+        f->tailAllocator = (void *)*end; /* (no room after all: as it was) */
+    OS_RestoreInterrupts(m);
+    return x;
+}
+/* that heap gone, the tail back from lo to end if nothing was carved below it since: 1 */
+static int coop_sx_uncarve(HeapBase *x, u32 lo, u32 end) {
+    NNSiFndFrmHeapHead *f = coop_sx_frame();
+    int back = 0;
+    OSIntrMode m;
+    x->destroy();
+    m = OS_DisableInterrupts();
+    if (f != 0 && (u32)f->tailAllocator == lo) {
+        f->tailAllocator = (void *)end;
+        coop_sx_levels(f, lo, end);
+        back = 1;
+    }
+    OS_RestoreInterrupts(m);
+    return back;
+}
+static void coop_sx_heap_in(void) {
+    NNSiFndFrmHeapHead *f = coop_sx_frame();
+    NNSiFndFrmHeapState *s;
+    u32 lo, hi;
+    if (f == 0 || s_sy_heap != 0 || g_current_scene == 0 || g_current_scene->actor_id_value != 3)
+        return; /* (a stage's only; none below the tables') */
+    if ((s = coop_sx_state(f, s_heap_state_before_voices)) == 0)
+        return;
+    lo = (u32)s + COOP_SX_VOICES;
+    if ((s = coop_sx_state(f, s_heap_state_after_voices)) == 0)
+        s = (NNSiFndFrmHeapState *)f->headAllocator; /* (none yet: the music above the head) */
+    if (lo < (u32)s + COOP_SX_MUSIC)
+        lo = (u32)s + COOP_SX_MUSIC;
+    if (lo < (u32)f->headAllocator + COOP_SX_GAP)
+        lo = (u32)f->headAllocator + COOP_SX_GAP;
+    lo = (lo + 31) & ~31u;
+    hi = (u32)f->tailAllocator & ~31u;
+    if (hi < lo + COOP_SX_MIN) {
+        coop_log(197, (int)(hi - (u32)f->headAllocator), 0, 0);
+        return;
+    }
+    s_sx_heap = coop_sx_carve(f, lo, &s_sx_end);
+    s_sx_lo = lo;
+    coop_log(197, (int)(lo & COOP_LOG_LOW24), (int)(hi - lo), (int)((lo - (u32)f->headAllocator) >> 10));
+}
+static void coop_sx_heap_out(void) {
+    if (!coop_sx_uncarve(s_sx_heap, s_sx_lo, s_sx_end))
+        s_sx_late = 1; /* (the tables' below: after them) */
+    s_sx_heap = 0;
+    coop_log(198, (int)(s_sx_lo & COOP_LOG_LOW24), (int)(s_sx_end - s_sx_lo), s_sx_late);
+}
+static void *coop_sx_alloc(u32 size, int align) {
+    void *p;
+    if (s_sx_heap == 0)
+        coop_sx_heap_in();
+    if (s_sx_heap == 0)
+        return 0;
+    if ((p = s_sx_heap->v_allocate(size, align)) == 0 && coop_sx_empty(s_sx_heap))
+        coop_sx_heap_out(); /* (made too small for it) */
+    return p;
+}
+/* The world transfer's tables (late_arrival.inc) when the ARM7 arena's heap
+   and the spill's are short (4 players in Hazy Maze Cave with a loader: ~28
+   KB, ~32 KB in the actors' heap that must keep its own): the rest of the
+   sound heap's room, the voices' and music's margin above its head, for the
+   few seconds of an arrival; given back with them. A sound read meanwhile does
+   not fit (a cap's power-up music: silent), no spill heap is made below. 205:
+   made (address, size, asked) or none; 220: given back */
+static void coop_sy_heap_out(void) {
+    u32 end = s_sx_late && s_sy_end == s_sx_lo ? s_sx_end : s_sy_end;
+    if (coop_sx_uncarve(s_sy_heap, s_sy_lo, end) && end == s_sx_end)
+        s_sx_late = 0;
+    s_sy_heap = 0;
+    coop_log(220, (int)(s_sy_lo & COOP_LOG_LOW24), (int)(end - s_sy_lo), 0);
+}
+static void *coop_sy_alloc(u32 size) {
+    NNSiFndFrmHeapHead *f = coop_sx_frame();
+    void *p;
+    u32 lo;
+    if (s_sy_heap == 0) {
+        if (f == 0 || g_current_scene == 0 || g_current_scene->actor_id_value != 3)
+            return 0;
+        lo = ((u32)f->headAllocator + COOP_SX_GAP + 31) & ~31u;
+        if (((u32)f->tailAllocator & ~31u) < lo + size + 256) { /* (the heap's head, the block's) */
+            coop_log(205, 0, (int)((u32)f->tailAllocator - lo), (int)size);
+            return 0;
+        }
+        s_sy_heap = coop_sx_carve(f, lo, &s_sy_end);
+        s_sy_lo = lo;
+        coop_log(205, (int)(lo & COOP_LOG_LOW24), (int)(s_sy_end - lo), (int)size);
+        if (s_sy_heap == 0)
+            return 0;
+    }
+    if ((p = s_sy_heap->v_allocate(size, 4)) == 0 && coop_sx_empty(s_sy_heap))
+        coop_sy_heap_out();
+    return p;
+}
+/* The sound heap's room above its head the others' voices leave (voice.inc,
+   on top of the music's), consoles in play: with no ARM7 arena's heap and
+   this one not made, in a stage, COOP_SX_WANT2 / 4 from its tail (all there
+   is above the voices' and the music's most where the stage's group is big:
+   Hazy Maze Cave, Tall, Tall Mountain), none where that is small. */
+extern "C" u32 coop_sx_keep(int consoles) {
+    NNSiFndFrmHeapHead *f = coop_sx_frame();
+    NNSiFndFrmHeapState *s;
+    u32 top, want = consoles > 2 ? COOP_SX_WANT4 : COOP_SX_WANT2;
+    if (s_ex_heap != 0 || s_sx_heap != 0 || f == 0 || g_current_scene == 0 || g_current_scene->actor_id_value != 3 ||
+        (s = coop_sx_state(f, s_heap_state_before_voices)) == 0)
+        return 0;
+    top = (u32)s + COOP_SX_VOICES;
+    if ((u32)f->tailAllocator < top + COOP_SX_SMALL)
+        return 0;
+    top = (u32)f->tailAllocator - top;
+    return top < want ? top : want;
+}
+/* a block of ours off the root (the world transfer's tables): the ARM7 arena's
+   heap, else the sound heap's room; freed through the root (coop_anim_heap_free) */
+extern "C" void *coop_spare_alloc(u32 size) {
+    void *p = s_ex_heap != 0 ? s_ex_heap->v_allocate(size, 4) : 0;
+    return p != 0 ? p : coop_sx_alloc(size, 4);
+}
+/* the same, the last: the sound heap's margin (coop_sy_alloc) */
+extern "C" void *coop_spare_alloc_late(u32 size) {
+    return coop_sy_alloc(size);
+}
 static HeapBase *coop_anim_heap_of(HeapBase *h, const void *p) {
     HeapBase *g = g_game_heap, *x = s_ex_heap;
     if (x != 0 && h != x && (u32)p - (u32)x->heapStart < x->heap_size)
+        return x;
+    if ((x = s_sx_heap) != 0 && h != x && (u32)p - (u32)x->heapStart < x->heap_size)
+        return x;
+    if ((x = s_sy_heap) != 0 && h != x && (u32)p - (u32)x->heapStart < x->heap_size)
         return x;
     if (g != 0 && h != g && (u32)p - (u32)g->heapStart < g->heap_size &&
         (h == Memory::root_heap_ptr || (u32)p - (u32)h->heapStart >= h->heap_size))
@@ -331,6 +532,9 @@ static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
             (p = x->v_allocate(size, align)) != 0) {
             if ((s_ex_n++ & 63) == 0)
                 coop_log(195, (int)size, (int)h->v_max_allocatable_size(), (int)x->v_max_allocatable_size());
+        } else if (h == Memory::root_heap_ptr && (p = coop_sx_alloc(size, align)) != 0) {
+            if ((s_ex_n++ & 63) == 0) /* (the sound heap's room: its largest block negative) */
+                coop_log(195, (int)size, (int)h->v_max_allocatable_size(), -(int)s_sx_heap->v_max_allocatable_size());
         } else if (h == Memory::root_heap_ptr && g != 0 && g->v_max_allocatable_size() >= size + COOP_AN_GAMEKEEP &&
             (p = g->v_allocate(size, align)) != 0)
             coop_log(193, (int)size, (int)h->v_max_allocatable_size(), (int)g->v_max_allocatable_size());
@@ -342,8 +546,14 @@ static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
     return p;
 }
 static void coop_anim_heap_free(HeapBase *h, void *p) { /* Heap_t::deallocate */
-    if (!coop_gap_free(p))
-        coop_anim_heap_of(h, p)->v_deallocate(p);
+    if (coop_gap_free(p))
+        return;
+    h = coop_anim_heap_of(h, p);
+    h->v_deallocate(p);
+    if (h == s_sx_heap && coop_sx_empty(h))
+        coop_sx_heap_out(); /* (the last block from the sound heap's room) */
+    else if (h == s_sy_heap && coop_sx_empty(h))
+        coop_sy_heap_out();
 }
 static int coop_anim_heap_size(HeapBase *h, void *p) { /* Heap_t::size_of_block */
     int i = p != 0 ? coop_gap_find((u32)p) : -1, size;
@@ -638,14 +848,19 @@ extern TexPatternFileRef s_ent_obj_y_tx_wait_tex_seq;
 extern EntAnimSlot *s_wait_anims_by_player[];
 static u8 s_dress_look[4];     /* each figure's look + 1 (c | nc << 2): 0 the lobby's Yoshi */
 static s32 s_dress_yoshi_colour[4];
-static void *s_dress_scene;
+static u32 s_dress_scene;      /* the lobby they are of: its scene's unique_id */
 extern "C" void coop_lobby_dress(CoopLobby *l, VsEntryPlayer *f, int p, int c, int nc) {
     SharedFileRef *m = (SharedFileRef *)l->fp;
     BMDFile *head;
     u32 i, k;
     int look = c == 3 ? 0 : (c | nc << 2) + 1;
-    if (s_dress_scene != (void *)g_current_scene) { /* a new lobby: its figures are Yoshis */
-        s_dress_scene = (void *)g_current_scene;
+    /* a new lobby: its figures are Yoshis. Told by the scene's number, not
+       its address: the lobby after a Save & Quit (HOST or JOIN again) is
+       made where the last one was, and its Yoshis kept the last one's
+       looks, so a figure whose look had not changed stayed a Yoshi (the
+       host's figures, the hovered room's host on a guest: issue #56) */
+    if (s_dress_scene != g_current_scene->unique_id) {
+        s_dress_scene = g_current_scene->unique_id;
         for (i = 0; i < 4; i++)
             s_dress_look[i] = 0;
     }

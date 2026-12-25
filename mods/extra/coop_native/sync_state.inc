@@ -104,6 +104,7 @@ struct CoopSyncMember {
         u32 pupSt;
         u8 lost;             /* 4-player mode: it left, its last frame unknown (the session ends here) */
         u8 pre;              /* 4-player mode: in the session we start over from, at the same frame: seen as such */
+        u8 keeps;            /* 4-player mode: its last record's COOP_SESS_KEEPS (its counters went with it: parked, not folded) */
         CoopLinkStepOwn rx;        /* its own player, newest received: its puppet here */
         CoopLinkStepOwn rxr[16];   /* every truth received, by frame (it can run ahead) */
         CoopLinkStepOwn hist[16];  /* our run of its player, by frame */
@@ -272,7 +273,9 @@ struct CoopHot {
     u8 scan[COOP_MAX_PLAYERS]; /* s_sync.scan, written with it (coop_sync_members): coop_closest_a */
     s32 F, rngF; /* s_sync.F and s_sync.rngF, written with them: the per-actor reads (coop_sync_cull, coop_sync_render_flags) */
     s32 hotF;  /* the frame areas and pp[] are of (F once the step is done: else the live reads) */
-    u8 ppN, padP[3];
+    u8 ppN;
+    u8 water;  /* the rooms with a water of their own this frame, bit r (Wet-Dry World in a session: coop_room_water_frame) */
+    u8 padP[2];
     s32 pp[COOP_MAX_PLAYERS][3]; /* the session's players' positions at the frame's start (coop_coin_mag) */
 };
 #define COOP_HOT (*(CoopHot *)COOP_DTCM_HOT)

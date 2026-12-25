@@ -133,10 +133,16 @@ static void coop_star_sel_face(void) {
     GXS_EndLoadOBJExtPltt();
     deallocate(q);
 }
+extern "C" void coop_save_guest_chars(CoopRuntime *rt); /* (coop_four.cpp) */
 extern "C" void coop_entry_frame(void) {
     dScEntry_c *s = coop_entry_scene();
     fBase_c *sc = g_current_scene;
     int c, i, k;
+    {   /* (1.3.9) the host's guests' characters in its lobby too (in a stage: coop_tick_body) */
+        CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
+        if (s != 0 && rt != 0 && rt->active && rt->isHost && !(rt->localState.flags & COOP_FLAG_IN_STAGE))
+            coop_save_guest_chars(rt);
+    }
     coop_rooms_tick(); /* (the beacons, the scans: rooms.inc) */
     coop_lobby_cap_out(); /* (our lost caps in our lobby state, for the figures: coop_four.cpp) */
     coop_star_sel_face();

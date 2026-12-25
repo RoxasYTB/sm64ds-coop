@@ -161,6 +161,8 @@ static void coop_transfer_drop_aid(int aid);
 static void coop_doors_drop_slot(int slot);
 extern "C" void coop_gates_drop_slot(s32 F, int slot); /* (coop_door.cpp) */
 static void coop_mips_music_step(void); /* (actor_fixes.inc) */
+static void coop_mouth_part(daPly_c *g); /* (actor_fixes.inc) */
+static void coop_mouth_free(daPly_c *p); /* (actor_fixes.inc) */
 static int coop_sync_drop(s32 F) {
     int k = 0, n = 0, j;
     while (k < s_sync.nm) {
@@ -174,6 +176,7 @@ static int coop_sync_drop(s32 F) {
         coop_transfer_drop_aid(pm->aid);
         coop_doors_drop_slot(slot); /* a door mid-swing for it: closed */
         coop_gates_drop_slot(F, slot);
+        coop_mouth_part(g_players[slot]); /* the one it held comes out, it leaves any mouth (parked from here) */
         {   /* the same keeper on every console (the members, in step): its slot */
             int keep = coop_get_local_aid(), to = 0;
             for (j = 0; j < s_sync.nm; j++)
@@ -181,7 +184,10 @@ static int coop_sync_drop(s32 F) {
                     keep = s_sync.m[j].aid;
                     to = s_sync.m[j].slot & (COOP_MAX_PLAYERS - 1);
                 }
-            coop_fold_slot(slot, to);
+            if (pm->keeps)
+                coop_coin_park(slot); /* its counters went with it: they come back with it (issue #52) */
+            else
+                coop_fold_slot(slot, to);
         }
         g_num_coins[slot] = 0;
         g_num_red_coins[slot] = 0;
@@ -194,6 +200,7 @@ static int coop_sync_drop(s32 F) {
         coop_sync_member_clear(&s_sync.m[s_sync.nm], 255, 255);
         n++;
     }
+    s_drop_f = (s16)F;
     if (n)
         coop_hot_member();
     return n;
@@ -403,6 +410,8 @@ extern "C" int coop_sync_step(void) {
     coop_trace_y(0);
     coop_puppet_out(); /* (a held copy: its own state back, coop_puppet_in) */
     coop_trace_y(1);
+    if (!coop_native_running() && g_players[0] != 0)
+        coop_mouth_free(g_players[0]); /* ours in a mouth whose eater is gone (in a session: coop_mips_pre) */
     if (coop_is_active())
         coop_uid_base();
     coop_net_frame(); /* the link icon: the last frame's counts (coop_net.cpp) */
@@ -425,6 +434,7 @@ extern "C" int coop_sync_step(void) {
     coop_player_render_hook(); /* (the cutscenes' players, a new file's sleepers on the roof) */
     if (coop_my_level() != COOP_NO_LEVEL && s_level_age < 65535 && !coop_intro_due())
         s_level_age++; /* (the opening's end is the level's start: the players meet there as newcomers do) */
+    coop_give_step(); /* our counters, left with the players who stay: given once they took them (issue #52) */
     coop_coin_park_step(); /* a parked player's counters: to the keeper, or dropped (issue #25) */
     if (coop_native_running())
         coop_mips_music_step(); /* a rabbit's music left over from another's talk (issue #29) */
@@ -463,8 +473,7 @@ extern "C" int coop_sync_step(void) {
                     if (!s_sync.m[k].gone && !s_sync.m[k].lost && s_sync.m[k].endF < 0)
                         old |= 1 << s_sync.m[k].aid;
                 coop_log(163, F, me >> 3, me & 7);
-                coop_sync_end(10);
-                s_sync_generate_done = s_sync_generate;
+                coop_sync_end(10); /* (the old number done there) */
                 s_sync_generate = (u8)(me >> 3);
                 s_sync_role = (u8)(me & 7);
                 coop_sync_reset();
@@ -855,6 +864,8 @@ extern "C" int coop_sync_step(void) {
     coop_cannon_frame(s_sync.slotPaused); /* the cannon aims after F - 1 (coop_cannon.cpp) */
     /* every player's record for frame F, slot by slot */
     bossAsk = 0;
+    for (slot = 0; slot < COOP_MAX_PLAYERS; slot++)
+        s_rec_char[slot] = 0xff;
     for (slot = 0; slot < COOP_MAX_PLAYERS; slot++) {
         const CoopSyncMember *pm = slot == 0 ? 0 : coop_sync_member_of(slot);
         const CoopLinkStepIn *in;
@@ -862,6 +873,9 @@ extern "C" int coop_sync_step(void) {
         if (slot != 0 && pm == 0)
             continue; /* (no console's player in that slot) */
         in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[F & 31];
+        if (in->touch & COOP_IN_HAS_PLAYER) /* (issue #54: its character, by aid, coins_char_doors.inc) */
+            s_rec_char[slot == 0 ? coop_get_local_aid() & (COOP_MAX_PLAYERS - 1) : pm->aid & (COOP_MAX_PLAYERS - 1)] =
+                    (u8)((in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK);
         r->frame = F;
         if (in->keys & COOP_IN_REPAIR)
             s_repair_seen = 1;
@@ -888,7 +902,8 @@ extern "C" int coop_sync_step(void) {
         s_sync.ansNow[slot] = in->pad >> COOP_IN_ANS_SHIFT;
         /* the other one went through a character door on its console */
         if (slot != 0 && (in->touch & COOP_IN_HAS_PLAYER) && g_players[slot] != 0 && g_players[slot]->m_character != ((in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) &&
-            F - s_peer_char_fs[slot] > COOP_LS_DELAY + 1) /* (a door here just changed it: these records predate it; its delay, at most this) */
+            (u32)(F - s_peer_char_fs[slot]) > COOP_LS_DELAY + 1) /* (a door here just changed it: these records predate it; its delay, at most this.
+                                                                     u32: a stamp from a session before, a later frame than ours now, holds nothing back) */
             coop_set_peer_char_of(slot, (in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK);
         /* Lakitu talked to one of them (on its console only): the key rabbit
            comes out on both at this frame (coop_sync_cull, the rabbit's flag) */
@@ -903,6 +918,7 @@ extern "C" int coop_sync_step(void) {
             s_sync.modeSet = g_controller_inputs[slot].mode;
         coop_cap_record(slot, F, in); /* its player's lost cap (cap_loss.inc) */
     }
+    coop_rec_chars_end(coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), F); /* (issue #54) */
     coop_cap_frame(F);
     coop_boss_session(F, bossAsk);
     /* The stage's check_camera_input starts every player's buttons from zero,
@@ -956,12 +972,6 @@ extern "C" int coop_sync_step(void) {
                          (int)(g_controller_inputs[s_sync.scan[aid]].held & U16_MAX) * 100 + (q->m_obj_in_mouth ? 1 : 0) * 10 + (q->m_mouth_hold_timer > 0));
             }
         }
-    }
-    {   /* the puppet events (coop_player_publish_fx) stand down in a session: mark them
-           seen, so none is replayed when the session ends */
-        const CoopFx *pf = coop_peer_fx(1);
-        if (pf != 0)
-            *coop_seen_event(1) = pf->evSeq;
     }
 #if COOP_PERF
     s_perf_s[8] = OS_GetTickLo();

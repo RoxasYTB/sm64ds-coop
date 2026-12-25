@@ -163,6 +163,7 @@ extern "C" void coop_wm_event(int state, int aid);
 extern "C" int coop_aid_in(int aid) {
     return aid >= 1 && aid < COOP_MAX_PLAYERS && !(s_ver_refused & (1 << aid));
 }
+static void coop_chars_console_in(int aid, const u8 *mac);
 extern "C" void coop_host_child_in(void *arg) { /* (WM callback) */
     const CoopParentCallback *cb = (const CoopParentCallback *)arg;
     CoopRuntime *rt = COOP_RT; /* (its caller checked it) */
@@ -182,6 +183,7 @@ extern "C" void coop_host_child_in(void *arg) { /* (WM callback) */
         return;
     }
     s_ver_refused &= (u8)~(1 << cb->aid);
+    coop_chars_console_in(cb->aid, cb->macAddress); /* (1.3.9: which console it is) */
     rt->connectedMask |= (u8)(1u << cb->aid);
 }
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
@@ -820,21 +822,132 @@ extern "C" int coop_saved_char_of(const u8 *f, int aid) {
         return (f[67] & COOP_SAVE_AID1_KNOWN) ? (f[67] & 3) : 3;
     return ((f[67] >> (2 * aid - 2)) & 3) ^ 3;
 }
+/* byte 67 with aid's character c (1..3) */
+static u8 coop_save_char_put(u8 v, int a, int c) {
+    if (a == 1)
+        return (u8)((v & ~(COOP_SAVE_AID1_KNOWN | 3)) | COOP_SAVE_AID1_KNOWN | (c & 3));
+    return (u8)((v & ~(3u << (2 * a - 2))) | (((c & 3) ^ 3u) << (2 * a - 2)));
+}
+/* (1.3.9) Each console's own character (issue #55): the host's file keeps,
+   by character, the console that plays it (its MAC's id, the file's table:
+   coop_save.cpp coop_ct_own), not a character by aid, which went to whoever
+   came in on that aid next. A console comes back as its own character if
+   nobody plays it now (the host, or a guest in a stage, any level), it is
+   unlocked, and no lower aid was given it first; any other one, a new
+   console, comes in as its Yoshi, as before, till it takes a door. The
+   table follows the players: a guest in a stage that plays Mario holds
+   Mario (whoever held it before lets go: a guest that took Mario while its
+   holder was away has it, the holder comes back a Yoshi), a guest that is
+   a Yoshi again lets go of its own, and the host's own character is nobody
+   else's (the host took Mario while the guest that played it was away: it
+   is the host's; issue #55, the guest came back a second Mario). A joining
+   console's character goes in byte 67 by aid, as before (the beacon, the
+   lobby's go: coop_saved_char_of), and to it in the host's plan
+   (coop_chars_pad: a late guest's file is made from the host's words,
+   coop_guest_file). By aid: its console's id, 0 none yet (the WM callback
+   writes it as the console connects; read only while it is connected). */
+static volatile u32 s_aid_id[COOP_MAX_PLAYERS];
+static u8 s_aid_stage_t[COOP_MAX_PLAYERS]; /* ticks it has been in a stage (its state's character is its player's once settled) */
+#define COOP_CT_SETTLE 60 /* (a state comes a slice a packet: its flags before its character) */
+static void coop_chars_console_in(int aid, const u8 *mac) { /* (WM callback) */
+    /* its MAC address's last three bytes (the console's own; the first three
+       the maker's) each in a byte of its own, whichever way round the WM
+       keeps the address's halfwords (melonDS: each one's bytes swapped) */
+    u32 id = (u32)(mac[2] ^ mac[3]) << 16 | (u32)(mac[0] ^ mac[4]) << 8 | (u32)(mac[1] ^ mac[5]);
+    s_aid_id[aid & (COOP_MAX_PLAYERS - 1)] = id != 0 ? id : 1;
+}
+static u32 coop_ct_get(const u8 *t, int c) {
+    t += 3 * c;
+    return (u32)t[0] | (u32)t[1] << 8 | (u32)t[2] << 16;
+}
+static void coop_ct_put(u8 *t, int c, u32 id) {
+    t += 3 * c;
+    t[0] = (u8)id;
+    t[1] = (u8)(id >> 8);
+    t[2] = (u8)(id >> 16);
+}
 /* the guests' real characters, the host once they play. (issue #47) Not
    the state's `character`: that is create_param, the cap worn (a Luigi with
    Mario's cap is a Mario there); a host's save then (a star, a pause Save)
    made that guest a Mario for good, from the next session on. hatCharacter
-   is its player's m_character, the real one (a character door's change too). */
+   is its player's m_character, the real one (a character door's change too).
+   (1.3.9) Then the table, and the consoles joining. */
+extern "C" u8 *coop_ct_own(void); /* (coop_save.cpp) */
 extern "C" void coop_save_guest_chars(CoopRuntime *rt) {
     u8 *f = (u8 *)&g_save_block.file;
+    u8 *t = coop_ct_own();
     u8 v = f[67];
-    int a;
-    if (rt->peers[1].flags & COOP_FLAG_IN_STAGE)
-        v = (u8)((v & ~(COOP_SAVE_AID1_KNOWN | 3)) | COOP_SAVE_AID1_KNOWN | (rt->peers[1].hatCharacter & 3));
-    for (a = 2; a < COOP_MAX_PLAYERS; a++)
-        if ((rt->connectedMask & (1u << a)) && (rt->peers[a].flags & COOP_FLAG_IN_STAGE))
-            v = (u8)((v & ~(3u << (2 * a - 2))) | (((rt->peers[a].hatCharacter & 3) ^ 3u) << (2 * a - 2)));
+    int a, c, k, taken = (1 << (f[65] & 3)) & 7; /* (the host's own) */
+    for (a = 1; a < COOP_MAX_PLAYERS; a++) {
+        u32 id;
+        if (!(rt->connectedMask & (1u << a))) {
+            s_aid_stage_t[a] = 0;
+            continue;
+        }
+        if (!(rt->peers[a].flags & COOP_FLAG_IN_STAGE)) {
+            s_aid_stage_t[a] = 0;
+            continue;
+        }
+        c = rt->peers[a].hatCharacter & 3;
+        v = coop_save_char_put(v, a, c);
+        taken |= (1 << c) & 7;
+        if (s_aid_stage_t[a] < COOP_CT_SETTLE) {
+            s_aid_stage_t[a]++;
+            continue;
+        }
+        if (t == 0 || (id = s_aid_id[a]) == 0)
+            continue;
+        for (k = 0; k < 3; k++)
+            if (k != c && coop_ct_get(t, k) == id)
+                coop_ct_put(t, k, 0); /* (not its own any more) */
+        if (c < 3)
+            coop_ct_put(t, c, id);
+    }
+    if (t != 0 && (f[65] & 3) < 3)
+        coop_ct_put(t, f[65] & 3, 0);
+    for (a = 1; a < COOP_MAX_PLAYERS; a++) { /* the consoles coming in, by aid */
+        if (!(rt->connectedMask & (1u << a)) || (rt->peers[a].flags & COOP_FLAG_IN_STAGE))
+            continue;
+        c = 3;
+        for (k = 0; k < 3 && t != 0 && s_aid_id[a] != 0; k++)
+            if (coop_ct_get(t, k) == s_aid_id[a] && !((taken >> k) & 1) && (g_save_block.file.event_flags & (1 << k)))
+                c = k;
+        taken |= (1 << c) & 7;
+        v = coop_save_char_put(v, a, c);
+    }
     f[67] = v;
+}
+/* (1.3.9) the host's plan's pad (four_sessions.inc coop_sync_plan_make):
+   bit 7 then each guest's character in the host's file, aid 1 bits 0-1,
+   aid 2 bits 2-3, aid 3 bits 4-5 (0 from older hosts: none said) */
+extern "C" u8 coop_chars_pad(void) {
+    const u8 *f = (const u8 *)&g_save_block.file;
+    int a;
+    u8 pd = 0x80;
+    for (a = 1; a < COOP_MAX_PLAYERS; a++)
+        pd |= (u8)(coop_saved_char_of(f, a) << (2 * a - 2));
+    return pd;
+}
+/* ...back as byte 67, on a guest (a late guest's file: coop_save.cpp
+   coop_guest_file); 0 (every guest a Yoshi) when the host said none */
+extern "C" u8 coop_chars_67(void) {
+    u8 pd = s_plan_4.pad, v = 0;
+    int a;
+    if (!(pd & 0x80))
+        return 0;
+    for (a = 1; a < COOP_MAX_PLAYERS; a++)
+        v = coop_save_char_put(v, a, (pd >> (2 * a - 2)) & 3);
+    return v;
+}
+/* a guest's character as the host's file keeps it for a guest's aid: the
+   plan's (whole in every packet; the file comes a slice a packet, and its
+   byte 67 changes as a console comes in), once our file is made ours (the
+   go: coop_guest_file); -1 none said (an older host) */
+static int coop_join_char(const CoopRuntime *rt, int aid) {
+    u8 pd = s_plan_4.pad;
+    if (aid == rt->localAid && rt->introFrames)
+        return coop_saved_char_of(rt->savedFile, aid);
+    return (pd & 0x80) && aid > 0 ? (pd >> (2 * aid - 2)) & 3 : -1;
 }
 /* the aid seated at lobby seat `seat` (-1: none) */
 extern "C" int coop_seat_aid(int seat) {
@@ -854,10 +967,13 @@ extern "C" int coop_seat_aid(int seat) {
 extern "C" int coop_my_lobby_char(void) {
     const CoopRuntime *rt = COOP_RT;
     const u8 *f;
+    int c;
     if (rt == 0)
         return -1;
     if (rt->isHost)
         f = (const u8 *)&g_save_block.file;
+    else if (rt->peers[0].magic != 0 && (c = coop_join_char(rt, rt->localAid)) >= 0)
+        return c; /* (1.3.9) */
     else if (rt->peers[0].magic != 0 && !(rt->peers[0].flags & COOP_FLAG_IN_STAGE))
         f = (const u8 *)&rt->peers[0].fx; /* (a host in a stage sends no file: issue #18) */
     else
@@ -879,6 +995,7 @@ extern "C" int coop_my_lobby_char(void) {
 extern "C" int coop_lobby_char(int slot) {
     const CoopRuntime *rt = COOP_RT;
     const u8 *f;
+    int c;
     if (rt == 0)
         return -1;
     if (rt->isHost)
@@ -892,12 +1009,14 @@ extern "C" int coop_lobby_char(int slot) {
         return -1;
     if (!rt->isHost && (rt->peers[0].flags & COOP_FLAG_IN_STAGE)) {
         if (slot == rt->localAid)
-            return 3;
+            return (c = coop_join_char(rt, slot)) < 0 ? 3 : c; /* (the Yoshi it starts with, or its own: 1.3.9) */
         if (rt->peers[slot].magic != 0 && (rt->peers[slot].flags & COOP_FLAG_IN_STAGE) &&
             (!rt->four || coop_state_whole(slot)))
             return rt->peers[slot].character & 3;
         return -1;
     }
+    if (!rt->isHost && (c = coop_join_char(rt, slot)) >= 0)
+        return c; /* (a guest's, 1.3.9) */
     return coop_saved_char_of(f, slot);
 }
 /* Each player's lost caps, as its own file has them (file_flags 24..26:

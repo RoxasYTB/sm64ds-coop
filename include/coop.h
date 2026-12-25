@@ -17,7 +17,7 @@ extern "C" {
    version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
    sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
    join a 0 only. */
-#define COOP_PROTO       0x0138
+#define COOP_PROTO       0x0139
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
@@ -552,7 +552,7 @@ typedef struct CoopLinkStep4X {
     s16 cmdLast;              /* the world transfer's source: the frame of cmd[NCMD - 1] */
     u8  cmd[COOP_LS4_NCMD];   /* ...its apply counts by frame (as CoopTransfer's) */
     u8  age8;                 /* frames in this level / 8 (255: more) */
-    u8  wxf;                  /* bit 0: a world transfer runs here */
+    u8  wxf;                  /* bit 0: a world transfer runs here; bit 1 (a last record): its frame own.f + 1's leavers went too (issue #52) */
 } CoopLinkStep4X;                   /* 8 bytes */
 typedef struct CoopLinkStep4 {
     CoopLinkStep ls;                /* its console's record (ls.ack: ours, set on receipt) */
@@ -664,6 +664,7 @@ int coop_debug_due(void);
    from its peer's last input; 0 when it is not in this stage/area. */
 CoopFx *coop_local_fx(void);
 const CoopFx *coop_peer_fx(int slot);
+const CoopFx *coop_peer_events(int slot); /* the fx whose events we play: none in the native build (coop_native.cpp) */
 u8 *coop_seen_dust(int slot);
 u8 *coop_seen_event(int slot);
 void coop_send_event(int type, int target_slot, int arg);

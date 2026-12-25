@@ -13,7 +13,9 @@
    recruit step is the rooms screen, "LOOKING FOR A GROUP..." (the mock-up in
    tools/room-mock), PictoChat's list in SM64DS's look: a row a room, its
    letter in the room's colour, the host's name, the players' HUD life icons,
-   n/4 and the antenna. The top screen shows the hovered room's line-up in
+   n/4 and the antenna; with no room heard, the title over the empty list
+   alone (Join a Group in NSMB DS's VS mini-games, RedRobocon's idea). The
+   top screen shows the hovered room's line-up in
    the lobby (its figures re-dressed and placed at once: coop_rooms_preview).
    A (or a tap) joins, B goes back to the title. Once linked the lobby's own
    steps run again (coop_lobby_link): the joiner walks in, then "YOU ARE"
@@ -21,7 +23,7 @@
 
    The bottom screen is ours while the screen is up: twelve 64x64 bitmap
    sprites (direct colour, 1D bitmap mapping) over the lobby's parchment
-   (BG3), the waiting text's 16x16 letters as tile sprites (1D, 128-byte
+   (BG3), "JOINING..."'s 16x16 letters as tile sprites (1D, 128-byte
    steps) above them. The OAM and the display mode go in from the scene's
    graph callback 3 (after its OAM flush), each vblank. */
 #include "nitro/gx/gx_display.h"
@@ -533,7 +535,7 @@ extern "C" int coop_rooms_enter(void) {
 #define COOP_RM_OAM         ((volatile u16 *)0x07000400)
 #define COOP_RM_OBJ_PLTT    ((volatile u16 *)0x05000600)
 #define COOP_RM_BLOCK       8192   /* a 64x64 direct colour sprite */
-#define COOP_RM_TILES_AT    0x18000 /* the waiting text's glyphs (name 768 + slot, 128-byte steps) */
+#define COOP_RM_TILES_AT    0x18000 /* "JOINING..."'s glyphs (name 768 + slot, 128-byte steps) */
 #define COOP_RM_TILE_NAME   768
 #define COOP_RM_FONT8_AT    0x1a000 /* the 8x16 font, as the ROM has it (16 KB) */
 #define COOP_RM_FONT8_BYTES 0x4000
@@ -590,15 +592,15 @@ static s8 s_rm_steps[5] = {72, 42, 18, -8, -34}; /* % towards white, then black 
 #define COOP_RM_WAVE_Y 88 /* the list's middle (32..160), less half a letter */
 
 struct CoopRmText { /* (arrays: string literals would be resident) */
-    char title[24], back[12], join[12], wait[32], waitShort[24], joining[16];
+    char title[24], back[12], join[12], joining[16];
 };
 /* (UTF-8 escapes: a string is cut where a hex digit follows one) */
 static CoopRmText s_rm_text[5] = {
-    {"LOOKING FOR A GROUP...", "BACK", "JOIN", "WAITING FOR A HOST...", "WAITING FOR HOST...", "JOINING..."},
-    {"CHOISIS UNE PARTIE", "RETOUR", "REJOINDRE", "EN ATTENTE D'UN H\xc3\x94TE...", "ATTENTE D'UN H\xc3\x94TE...", "CONNEXION..."},
-    {"W\xc3\x84HLE EIN SPIEL", "ZUR\xc3\x9c" "CK", "BEITRETEN", "WARTE AUF EINEN HOST...", "WARTE AUF HOST...", "VERBINDE..."},
-    {"SCEGLI UNA PARTITA", "INDIETRO", "ENTRA", "IN ATTESA DI UN HOST...", "ATTESA DI UN HOST...", "CONNESSIONE..."},
-    {"ELIGE UNA PARTIDA", "VOLVER", "UNIRSE", "ESPERANDO A UN ANFITRI\xc3\x93N...", "BUSCANDO ANFITRI\xc3\x93N...", "UNI\xc3\x89NDOSE..."},
+    {"LOOKING FOR A GROUP...", "BACK", "JOIN", "JOINING..."},
+    {"CHOISIS UNE PARTIE", "RETOUR", "REJOINDRE", "CONNEXION..."},
+    {"W\xc3\x84HLE EIN SPIEL", "ZUR\xc3\x9c" "CK", "BEITRETEN", "VERBINDE..."},
+    {"SCEGLI UNA PARTITA", "INDIETRO", "ENTRA", "CONNESSIONE..."},
+    {"ELIGE UNA PARTIDA", "VOLVER", "UNIRSE", "UNI\xc3\x89NDOSE..."},
 };
 
 /* the host's lobby: BACK (s_rm_text's) and CONTINUE */
@@ -943,7 +945,7 @@ static void coop_rm_load(void) {
     for (i = 0; i < 256; i++)
         s_rs.g16_slot[i] = COOP_RM_NONE;
     s_rs.g16_n = 0;
-    /* the 16x16 font: the letters A-H, the title's, the waiting text's */
+    /* the 16x16 font: the letters A-H, the title's, "JOINING..."'s */
     f = load_file(COOP_RM_F_FONT16);
     if (f != 0) {
         decompress_lz16(f, v);
@@ -951,10 +953,6 @@ static void coop_rm_load(void) {
         for (i = 0; i < 8; i++)
             coop_rm_take16(v, 10 + i);
         coop_rm_decode(t, tx->title, 30);
-        coop_rm_take_text(v, t);
-        coop_rm_decode(t, tx->wait, 30);
-        coop_rm_take_text(v, t);
-        coop_rm_decode(t, tx->waitShort, 30);
         coop_rm_take_text(v, t);
         coop_rm_decode(t, tx->joining, 30);
         coop_rm_take_text(v, t);
@@ -1024,7 +1022,7 @@ static void coop_rm_load(void) {
                 }
         s_rs.w8[i] = (u8)w;
     }
-    /* the waiting text's glyphs as tiles (name 768 + slot) */
+    /* the 16x16 glyphs as tiles (name 768 + slot), "JOINING..."'s among them */
     for (i = 0; i < s_rs.g16_n; i++)
         MIi_CpuCopy32(s_g16[i].px, v + COOP_RM_TILES_AT + i * 128, 128);
     s_rs.pal_blue[0] = 0;
@@ -1034,36 +1032,29 @@ static void coop_rm_load(void) {
         s_rs.pal_blue[i] = 0;
 }
 
-/* ---- the waiting text: its letters placed (centred) */
-static void coop_rm_wave_place(int joining) {
-    const CoopRmText *tx = &s_rm_text[s_rs.lang];
+/* ---- "JOINING...": its letters placed (centred) */
+static void coop_rm_wave_place(void) {
     u8 t[32];
-    int i, x = 0, n = 0, pass;
-    for (pass = 0; pass < 2; pass++) {
-        coop_rm_decode(t, joining ? tx->joining : pass ? tx->waitShort : tx->wait, 30);
-        for (i = 0; t[i] != COOP_RM_END; i++)
-            if (coop_rm_g16(t[i]) != 0 && coop_rm_g16(t[i])->w == 0 && coop_rm_plain(t[i]) != t[i])
-                t[i] = (u8)coop_rm_plain(t[i]);
-        x = 0;
-        n = 0;
-        for (i = 0; t[i] != COOP_RM_END && n < COOP_RM_WAVE_MAX; i++) {
-            const CoopRmGlyph *g = coop_rm_g16(t[i]);
-            if (t[i] == COOP_RM_SPACE || g == 0 || g->w == 0) {
-                x += 6;
-                continue;
-            }
-            s_rs.wave_x[n] = (s16)(x - g->l);
-            s_rs.wave_slot[n] = s_rs.g16_slot[t[i]];
-            n++;
-            x += g->w;
+    int i, x = 0, n = 0;
+    coop_rm_decode(t, s_rm_text[s_rs.lang].joining, 30);
+    for (i = 0; t[i] != COOP_RM_END; i++)
+        if (coop_rm_g16(t[i]) != 0 && coop_rm_g16(t[i])->w == 0 && coop_rm_plain(t[i]) != t[i])
+            t[i] = (u8)coop_rm_plain(t[i]);
+    for (i = 0; t[i] != COOP_RM_END && n < COOP_RM_WAVE_MAX; i++) {
+        const CoopRmGlyph *g = coop_rm_g16(t[i]);
+        if (t[i] == COOP_RM_SPACE || g == 0 || g->w == 0) {
+            x += 6;
+            continue;
         }
-        if (x <= 248)
-            break;
+        s_rs.wave_x[n] = (s16)(x - g->l);
+        s_rs.wave_slot[n] = s_rs.g16_slot[t[i]];
+        n++;
+        x += g->w;
     }
     for (i = 0; i < n; i++)
         s_rs.wave_x[i] = (s16)(s_rs.wave_x[i] + (256 - x) / 2);
     s_rs.wave_n = (u8)n;
-    coop_log(301, s_rs.lang, pass, x);
+    coop_log(301, s_rs.lang, n, x);
 }
 
 /* ---- rows */
@@ -1292,7 +1283,7 @@ static void coop_rm_screen_up(void) {
         s_rs.row_key[i] = 0;
     coop_rm_br_make();
     s_rs.joining = 0;
-    coop_rm_wave_place(0);
+    s_rs.wave_on = 0;
     s_rs.spin = 0;
     s_rs.still = 0;
     s_ui->live = 1;
@@ -1307,7 +1298,7 @@ static void coop_rm_screen_draw(void) {
         if (!s_rs.joining) {
             s_rs.joining = 1;
             coop_rm_fill(0, 0, 256, 192, 0);
-            coop_rm_wave_place(1);
+            coop_rm_wave_place();
             s_rs.spin = 0;
             s_rs.still = 0;
             s_rs.br_row = -1;
@@ -1318,7 +1309,7 @@ static void coop_rm_screen_draw(void) {
     if (s_rs.joining) /* (a join that never linked: the list again) */
         coop_rm_screen_up();
     coop_rm_join_button(n > 0);
-    s_rs.wave_on = n == 0;
+    s_rs.wave_on = 0; /* (no room: the title over the empty list, no other text) */
     if (s_off > n - COOP_RM_ROWS)
         s_off = (s8)(n - COOP_RM_ROWS);
     if (s_off < 0)
@@ -1386,7 +1377,7 @@ static int coop_rooms_gc_3(void *self) {
         REG_DISPCNT_SUB = (REG_DISPCNT_SUB & ~COOP_RM_DISP_PLANES) | ((u32)GX_PLANEMASK_BG3 << 8);
         return r;
     }
-    if (s_rs.wave_on) { /* the waiting text, along its wave (dScMB_c's: 45 degrees a letter, then still) */
+    if (s_rs.wave_on) { /* "JOINING...", along its wave (dScMB_c's: 45 degrees a letter, then still) */
         int any = 0;
         for (i = 0; i < s_rs.wave_n; i++) {
             s32 a = s_rs.spin - i * (0x10000 / 8);

@@ -392,6 +392,8 @@ extern "C" void coop_anim_flush(void); /* coop_anim.cpp */
 extern "C" void *coop_gap_alloc(u32 size, int align);
 extern "C" mHeap::Heap_t *g_game_heap;
 extern "C" mHeap::Heap_t *coop_ex_heap(void); /* mods/extra/coop_anim.cpp: the ARM7 arena's heap */
+extern "C" void *coop_spare_alloc(u32 size);  /* (coop_anim.cpp) its block, else the sound heap's room in a stage */
+extern "C" void *coop_spare_alloc_late(u32 size); /* the sound heap's margin, for the arrival's seconds */
 extern "C" int coop_gap_free(void *p);
 extern "C" int coop_gap_ok(const void *p);
 static u8 s_transfer_gap; /* (s_transfer_m a hole's, not the heap's) */
@@ -408,19 +410,18 @@ static void coop_transfer_give(void *p) {
         Memory::deallocate(p, Memory::root_heap_ptr);
 }
 static u8 *s_transfer_m_2; /* (the tables' second block: its index tables, s_transfer_m the chunk buffers) */
-/* z bytes in the first heap with room: the ARM7 arena's, the actors' (a
-   margin left), the root (its margin); never Memory::allocate blind */
+/* z bytes in the first heap with room: the ARM7 arena's or the sound heap's
+   room, the actors' (a margin left), the root (its margin); never Memory::allocate blind */
 static void *coop_transfer_take(u32 z) {
-    mHeap::Heap_t *ex = coop_ex_heap();
     void *p;
-    if (ex != 0 && ex->v_max_allocatable_size() >= z && (p = ex->v_allocate(z, 4)) != 0)
+    if ((p = coop_spare_alloc(z)) != 0)
         return p;
     if (g_game_heap != 0 && g_game_heap->v_max_allocatable_size() >= z + 4096 &&
         (p = g_game_heap->v_allocate(z, 4)) != 0)
         return p;
     if (Memory::root_heap_ptr->v_max_allocatable_size() >= z + 8192)
         return Memory::allocate(z, 4, Memory::root_heap_ptr);
-    return 0;
+    return coop_spare_alloc_late(z);
 }
 static void coop_transfer_free(void) {
     if (s_transfer_m != 0 && s_transfer_gap)
@@ -445,7 +446,6 @@ static void coop_transfer_gap_check(void) {
 /* at the hold: this console's level objects by death id, and its actors' numbers */
 static int coop_transfer_index(void) {
     dActor_c *x;
-    mHeap::Heap_t *ex;
     int i;
     if (s_transfer_m == 0) {
         /* Never Memory::allocate blind: a heap stops the game (OS_Terminate,
@@ -478,9 +478,8 @@ static int coop_transfer_index(void) {
         s_transfer_size = (s_transfer_size + 3) & ~3u;
         need = s_transfer_size + 8192;
         r0 = r = Memory::root_heap_ptr->v_max_allocatable_size();
-        if ((ex = coop_ex_heap()) != 0 && ex->v_max_allocatable_size() >= s_transfer_size &&
-            (s_transfer_m = (CoopTransferMember *)ex->v_allocate(s_transfer_size, 4)) != 0) {
-            /* (the ARM7 arena's heap first: the root stays the game's) */
+        if ((s_transfer_m = (CoopTransferMember *)coop_spare_alloc(s_transfer_size)) != 0) {
+            /* (the ARM7 arena's heap first, or the sound heap's room: the root stays the game's) */
             coop_log(187, (int)((u32)s_transfer_m & COOP_LOG_LOW24), (int)s_transfer_size, -1);
         } else if (r < need && g_game_heap != 0 && g_game_heap->v_max_allocatable_size() >= s_transfer_size + 4096 &&
             (s_transfer_m = (CoopTransferMember *)g_game_heap->v_allocate(s_transfer_size, 4)) != 0) {
@@ -490,6 +489,9 @@ static int coop_transfer_index(void) {
         } else if (r < need && (s_transfer_m = (CoopTransferMember *)coop_gap_alloc(s_transfer_size, 4)) != 0) {
             s_transfer_gap = 1;
             coop_log(187, (int)((u32)s_transfer_m & COOP_LOG_LOW24), (int)s_transfer_size, (int)(r >> 10));
+        } else if (r < need && (s_transfer_m = (CoopTransferMember *)coop_spare_alloc_late(s_transfer_size)) != 0) {
+            /* (the sound heap's margin, a loader in the ARM7 arena: issue #51) */
+            coop_log(187, (int)((u32)s_transfer_m & COOP_LOG_LOW24), (int)s_transfer_size, -2);
         }
         if (s_transfer_m == 0 && r < need) {
             coop_anim_flush();
@@ -1689,4 +1691,6 @@ static void coop_transfer_clear(void) { /* nothing of an old session read as thi
    coin's collider would join the list on one console only; the nearer
    player stands for it, the same on both */
 static fx32 coop_coin_mag_live(const dActor_c *a);
+#if !COOP_LOG /* (journal builds: out of the ITCM, whose last bytes the lab's A/B switches take there) */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#endif

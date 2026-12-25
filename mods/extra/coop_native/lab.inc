@@ -20,6 +20,8 @@
 extern "C" void load_level_no_return(int level_id, u32 entrance_id, u32 star_id, u32 load_mode);
 extern unsigned int g_next_actor_update_mask;
 extern unsigned int g_actor_update_mask;
+extern "C" void start_exit_fader_wipe(int); /* (stage_scene.cpp: a fall's, an exit's) */
+#define COOP_LAB_WIPE_CIRCLE 6 /* WIPE_CIRCLE */
 struct CoopLabPlan {
     s32 x, y, z;
     s16 ry;
@@ -86,8 +88,12 @@ static void coop_lab_tick(void) {
                     g_num_lives = COOP_LAB_LIVES;
             }
             load_level_no_return((int)(a & U8_MAX), (a >> 8) & U8_MAX, (u32)(int)(((a >> 16) & U8_MAX) - 1), 0);
-            g_next_actor_update_mask |= ACTOR_UPDATE_MASK_STAGE_ENDING; /* (as coop_follow_to) */
-            g_actor_update_mask = g_next_actor_update_mask;
+            if (a >> 24 & 1) {
+                start_exit_fader_wipe(COOP_LAB_WIPE_CIRCLE); /* (bit 24: the level change as a fall's, its wipe first: issue #52's tests) */
+            } else {
+                g_next_actor_update_mask |= ACTOR_UPDATE_MASK_STAGE_ENDING; /* (as coop_follow_to) */
+                g_actor_update_mask = g_next_actor_update_mask;
+            }
         }
 #if COOP_LOG
         if (l->cmd == 5)

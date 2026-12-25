@@ -207,14 +207,34 @@ static int coop_door_plain(daDoor_c *d) {
         return (f & (COOP_DOOR_KEY_UNLOCKED << e[10])) != 0;
     return 1;
 }
+/* (issue #54) The characters the character doors are giving now, but for
+   d: a door in its character change (not the white one) swaps its player at
+   the end of the push, once it has shut (st_char_change_main); till then the
+   player is still its old character, yet that door's character is spoken for.
+   A double door is two of them: a second player at the other leaf, while the
+   first was still in, became the same character. Every console alike: the
+   doors' states are the session's, and the actor list's order settles two
+   players pushing on the same frame (the first leaf's, the other the white
+   door: the Mamma mia). */
+static int coop_doors_giving(const daDoor_c *d) {
+    dActor_c *a = 0;
+    int m = 0;
+    while ((a = dActor_c::find_with_actor_id(353, a)) != 0) {
+        const daDoor_c *o = (const daDoor_c *)a;
+        int idx = o->m_key_model_idx;
+        if (o != d && idx >= 1 && idx <= 3 && o->m_state == (void *)s_char_change_state && o->create_param != 13)
+            m |= 1 << (idx - 1);
+    }
+    return m;
+}
 /* A character door's variant for the player passing it (coop_char_doors' rule,
    from the players themselves): the white door when the other one really is
-   the character behind it */
+   the character behind it, or another door is giving it */
 static void coop_door_variant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
     int c = d->m_key_model_idx - 1, s, taken;
     if (c < 0 || c > 2 || pl == 0 || COOP_DOOR_PASSING(pl))
         return; /* (issue #48: the door it is going through stays as it was) */
-    taken = other != 0 && other->m_character == c;
+    taken = (other != 0 && other->m_character == c) || (coop_doors_giving(d) >> c & 1) != 0;
     for (s = 1; s < COOP_MAX_PLAYERS && s_four && coop_native_running(); s++) { /* (any other player of the session) */
         daPly_c *o = g_players[s];
         if (o != 0 && o != pl && coop_sync_member_of(s) != 0 && o->m_character == c)
@@ -265,6 +285,7 @@ static void coop_door_swing(daDoor_c *d, daPly_c *pl) {
    behind it, its new character (the same frame as on its console), then out
    through the swing */
 static void coop_door_change(daDoor_c *d, daPly_c *pl) {
+    coop_door_claim(d, pl); /* (issue #54) */
     d->m_model.advance();
     if (d->m_model.finished() == 0)
         return;
@@ -343,6 +364,8 @@ static int coop_door_step(dActor_c *a) {
         unl = (d->pad_146[0] & 15) == 2 && st == (void *)s_stay_closed_state ? ds : 0;
         d->pad_146[0] = 0;
     }
+    if (d->m_state == (void *)s_char_change_state && g_players[0] != 0) /* (issue #54) ours */
+        coop_door_claim(d, g_players[0]);
     /* (busy: showing our player its message, s_talking_to_player_state then
        s_wait_state till its music fades. That is this console's alone:
        elsewhere the door stays closed and serves whoever comes, so here

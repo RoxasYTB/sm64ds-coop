@@ -395,7 +395,6 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
                                   0, 0, coop_lv##nn##_meet, 0, 0};
 
 /* ---- the level parts (one boss each, its level's overlay) ---- */
-#pragma define_section coop_lv06 ".coop_lv06" ".coop_lv06_bss" RWX
 #pragma section coop_lv06 begin
 /* ---- King Bob-omb ---- */
 #define KBO_IS(k, st) ((char *)(k)->m_state == (st))
@@ -595,7 +594,6 @@ static CoopB2Ops s_lv06_ops = {PROFILE_BOMBKING, B2_KBO, 0, coop_lv06_hp, coop_l
 B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_ops)
 #pragma section coop_lv06 end
 
-#pragma define_section coop_lv07 ".coop_lv07" ".coop_lv07_bss" RWX
 #pragma section coop_lv07 begin
 /* ---- King Whomp ---- */
 /* his back ignores a puppet: its pound and its coins are its own console's */
@@ -714,7 +712,6 @@ static CoopB2Ops s_lv07_ops = {PROFILE_BATANKING, B2_KW, 0, coop_lv07_hp, coop_l
 B2_LEVEL(07, SUBLEVEL_BATTAN_KING_MAP, PROFILE_BATANKING, s_lv07_ops)
 #pragma section coop_lv07 end
 
-#pragma define_section coop_lv17 ".coop_lv17" ".coop_lv17_bss" RWX
 #pragma section coop_lv17 begin
 static daIwante_c *coop_b2_eye_hand(daIwante_c *b, int part) {
     s32 id = part == 1 ? b->m_hand_unique_id1 : b->m_hand_unique_id2;
@@ -826,7 +823,6 @@ static CoopB2Ops s_lv17_ops = {PROFILE_IWANTE, B2_EYE, 0, coop_lv17_hp, coop_lv1
 B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_ops)
 #pragma section coop_lv17 end
 
-#pragma define_section coop_lv26 ".coop_lv26" ".coop_lv26_bss" RWX
 #pragma section coop_lv26 begin
 /* ---- Wiggler ---- */
 static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
@@ -908,7 +904,6 @@ static CoopB2Ops s_lv26_ops = {PROFILE_HANACHAN, B2_WIG, 0, coop_lv26_hp, coop_l
 B2_LEVEL(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_ops)
 #pragma section coop_lv26 end
 
-#pragma define_section coop_lv45 ".coop_lv45" ".coop_lv45_bss" RWX
 #pragma section coop_lv45 begin
 /* ---- Goomboss ---- */
 /* update_defeat's DEFEAT_STEP_WAIT_TALK_END, its talker a puppet whose talk is over (not what

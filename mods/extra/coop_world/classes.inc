@@ -4,8 +4,6 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
-#include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (their level parts: lv_pkgs.inc) */
-
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
 #ifndef COOP_LV_TEST
@@ -16,6 +14,7 @@ extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overla
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
 #include "coop_world/lv_sections.inc" /* (each level's section, once: before any package) */
 #include "coop_world/lv_test.inc"
+#include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
 #include "coop_world/lv_pkgs.inc"
 #undef COOP_LV

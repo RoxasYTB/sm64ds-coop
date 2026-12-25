@@ -74,8 +74,13 @@ static void coop_cc_out(dCc_c *cc, u32 id, u32 flags, int kind) {
         h->flags = flags;
     }
     for (k = 0; k < s_w.hitOldN; k++)
-        if (s_w.hitOld[k].wid == w && s_w.hitOld[k].off == (u16)off && (flags & ~s_w.hitOld[k].flags) == 0)
-            return; /* (the same meeting as the last pass, nothing new: sent then) */
+        if (s_w.hitOld[k].wid == w && s_w.hitOld[k].off == (u16)off && (flags & ~s_w.hitOld[k].flags) == 0) {
+            if (((u32)s_w.s.F + w) & (COOP_WHOLD - 1))
+                return; /* (the same meeting as the last pass, nothing new: sent then) */
+            break; /* (it lasts: out again every COOP_WHOLD frames, each object on its own frame, as
+                      retail marks it each frame it lasts; the others play a part of those: HOOKS.md
+                      g7a-cchold) */
+        }
     arg[0] = (u8)flags; arg[1] = (u8)(flags >> 8); arg[2] = (u8)(flags >> 16); arg[3] = (u8)(flags >> 24);
     coop_w_put16(arg + 4, (u32)off);
     if (!coop_world_pkg_meet(cc, t, w, flags, kind)) { /* (1: a package sends it, later: classes.inc) */

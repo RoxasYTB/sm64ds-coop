@@ -161,6 +161,8 @@ static void coop_transfer_drop_aid(int aid);
 static void coop_doors_drop_slot(int slot);
 extern "C" void coop_gates_drop_slot(s32 F, int slot); /* (coop_door.cpp) */
 static void coop_mips_music_step(void); /* (actor_fixes.inc) */
+static void coop_mouth_part(daPly_c *g); /* (actor_fixes.inc) */
+static void coop_mouth_free(daPly_c *p); /* (actor_fixes.inc) */
 static int coop_sync_drop(s32 F) {
     int k = 0, n = 0, j;
     while (k < s_sync.nm) {
@@ -174,6 +176,7 @@ static int coop_sync_drop(s32 F) {
         coop_transfer_drop_aid(pm->aid);
         coop_doors_drop_slot(slot); /* a door mid-swing for it: closed */
         coop_gates_drop_slot(F, slot);
+        coop_mouth_part(g_players[slot]); /* the one it held comes out, it leaves any mouth (parked from here) */
         {   /* the same keeper on every console (the members, in step): its slot */
             int keep = coop_get_local_aid(), to = 0;
             for (j = 0; j < s_sync.nm; j++)
@@ -407,6 +410,8 @@ extern "C" int coop_sync_step(void) {
     coop_trace_y(0);
     coop_puppet_out(); /* (a held copy: its own state back, coop_puppet_in) */
     coop_trace_y(1);
+    if (!coop_native_running() && g_players[0] != 0)
+        coop_mouth_free(g_players[0]); /* ours in a mouth whose eater is gone (in a session: coop_mips_pre) */
     if (coop_is_active())
         coop_uid_base();
     coop_net_frame(); /* the link icon: the last frame's counts (coop_net.cpp) */
@@ -967,12 +972,6 @@ extern "C" int coop_sync_step(void) {
                          (int)(g_controller_inputs[s_sync.scan[aid]].held & U16_MAX) * 100 + (q->m_obj_in_mouth ? 1 : 0) * 10 + (q->m_mouth_hold_timer > 0));
             }
         }
-    }
-    {   /* the puppet events (coop_player_publish_fx) stand down in a session: mark them
-           seen, so none is replayed when the session ends */
-        const CoopFx *pf = coop_peer_fx(1);
-        if (pf != 0)
-            *coop_seen_event(1) = pf->evSeq;
     }
 #if COOP_PERF
     s_perf_s[8] = OS_GetTickLo();

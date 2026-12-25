@@ -434,21 +434,115 @@ extern "C" void coop_water_height_in(dActor_c *a) {
    missed is set back by the owner's truth (its st_yoshi_power cleanup empties
    the mouth, no spit), and the player stayed in the mouth for good: frozen,
    no collision, only the level's exit worked. Here (steps 0 and 1): an eater
-   whose mouth does not hold it spits it out, as step 1 does. */
+   whose mouth does not hold it spits it out, as step 1 does.
+   The eater gone (report of 25/12: a data abort in st_in_yoshi_mouth_main,
+   step 1 with no eater): a session's end parks the other players' copies
+   (coop_puppet_behavior), a member's drop parks its copy; one held in a
+   parked Yoshi stayed hidden for good (its eater frozen: no hold timer, no
+   spit), one parked in our Yoshi's mouth was spat later from under the
+   level. Now, as the game's own escape does (st_in_yoshi_mouth_main: out
+   with a jump, the mouth empty): at the parting on every console
+   (coop_mouth_part), and for one whose eater is no more (0) or parked: before
+   each player's update in a session (coop_mips_pre), ours at the link step
+   out of one (coop_sync_step; no room left in ITCM for coop_sync_pre). */
+#define COOP_FAR_BELOW (-0x20000000) /* (y: below any level, out of every view: coop_puppet_behavior's parking) */
 extern daPly_c::MachineState st_in_yoshi_mouth; /* st_in_yoshi_mouth */
+extern daPly_c::MachineState st_jump, st_yoshi_power; /* st_jump, st_yoshi_power */
+/* a player to a state with its own buttons (the inits read the active slot's,
+   st_walk_init its stick: the same on every console in a session) */
+static void coop_mouth_state(daPly_c *q, daPly_c::MachineState &s) {
+    u8 slot = g_active_player_slot;
+    g_active_player_slot = q->m_player_no;
+    q->change_state(s);
+    g_active_player_slot = slot;
+}
+/* a Yoshi's mouth empty of the player it held: off its tongue's work first
+   (its steps read the mouthful; their end: st_fall in the air, else st_walk,
+   as its tongue's rewind), then the mouth at rest and nothing to come back to */
+static void coop_mouth_empty(daPly_c *y, daPly_c *p) {
+    if ((u32)y->m_state == (u32)&st_yoshi_power)
+        coop_mouth_state(y, y->m_is_airborne ? st_fall : st_walk); /* (its cleanup lets go of one mid-swallow) */
+    if (y->m_obj_in_mouth == (dActor_c *)p)
+        y->clear_mouth_object();
+    y->m_state_flags &= ~2; /* (try_resume_mouthful: a mouthful hidden) */
+    y->m_mouth_hold_timer = 0;
+}
+/* the player held comes out where it is (at its eater's, step 1 follows it),
+   seen and free again (st_in_yoshi_mouth's cleanup: its collision, its
+   opacity); jump 0: quiet (a copy about to be parked) */
+static void coop_mouth_out(daPly_c *p, int jump) {
+    int k;
+    for (k = 0; k < COOP_MAX_PLAYERS; k++)
+        if (g_players[k] != 0 && g_players[k] != p && g_players[k]->m_obj_in_mouth == (dActor_c *)p)
+            coop_mouth_empty(g_players[k], p);
+    p->m_flags &= ~(ACTOR_FLAG_IN_MOUTH | MFLAG_YOSHI_MOUTH_B);
+    p->m_eating_player = 0;
+    if ((u32)p->m_state == (u32)&st_in_yoshi_mouth && p->m_state_step <= 1) /* (spat, an egg: they end alone) */
+        coop_mouth_state(p, jump ? st_jump : st_walk);
+}
+/* its state's code runs this frame (coop_puppet_behavior): ours always, a copy
+   in a session once met and not held (a held one shows its owner's state) */
+static int coop_mouth_runs(daPly_c *p) {
+    CoopSyncMember *pm;
+    if (p->m_player_no == 0)
+        return 1;
+    pm = coop_sync_member_of(p->m_player_no);
+    return coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2;
+}
 static void coop_mouth_free(daPly_c *p) {
     daPly_c *e;
     if ((u32)p->m_state != (u32)&st_in_yoshi_mouth || p->m_state_step > 1)
         return;
     e = p->m_eating_player;
-    if (e != 0 && e->m_obj_in_mouth == (dActor_c *)p)
+    if (e != 0 && e->m_obj_in_mouth == (dActor_c *)p && e->m_pos.y != COOP_FAR_BELOW)
         return;
-    coop_log(256, s_sync.F, p->m_player_no, e != 0 ? 1 : 0);
-    p->m_flags &= ~ACTOR_FLAG_IN_MOUTH;
-    if (e != 0 && p->be_spit_out())
+    if (!coop_mouth_runs(p))
         return;
-    p->m_eating_player = 0;
-    p->change_state(st_walk); /* (st_walk: its cleanup gives the collision back) */
+    coop_log(256, s_sync.F, p->m_player_no, e == 0 ? 0 : e->m_pos.y == COOP_FAR_BELOW ? 2 : 1);
+    if (e != 0 && e->m_pos.y != COOP_FAR_BELOW) { /* its eater holds another: spat out (issue #7) */
+        p->m_flags &= ~ACTOR_FLAG_IN_MOUTH;
+        if (p->be_spit_out())
+            return;
+    }
+    coop_mouth_out(p, 1);
+}
+/* the copy of a player that goes (parked from here): what it held comes out,
+   as it does on its owner's console (the same frame on every member at a
+   drop: coop_sync_drop), and it leaves any mouth it was in */
+static void coop_mouth_part(daPly_c *g) {
+    int k;
+    if (g == 0)
+        return;
+    for (k = 0; k < COOP_MAX_PLAYERS; k++)
+        if (g_players[k] != 0 && g_players[k] != g && g_players[k]->m_eating_player == g)
+            coop_mouth_out(g_players[k], 1);
+    if (g->m_eating_player != 0 || ((u32)g->m_state == (u32)&st_in_yoshi_mouth && g->m_state_step <= 1))
+        coop_mouth_out(g, 0);
+    if (g->m_obj_in_mouth != 0 && g->m_obj_in_mouth->actor_id_value == PROFILE_PLAYER)
+        coop_mouth_empty(g, (daPly_c *)g->m_obj_in_mouth); /* (one already out) */
+}
+/* the session ends (coop_sync_end): every copy goes */
+extern "C" u8 g_scene_alive;
+static void coop_mouth_part_all(void) {
+    int k;
+    if (g_scene_alive == 0)
+        return; /* (the scene gone: its players with it) */
+    for (k = 1; k < COOP_MAX_PLAYERS; k++)
+        coop_mouth_part(g_players[k]);
+}
+/* The old puppet events (EATEN, HIDE, EGG, SPIT, ESCAPE, BOUNCE) stand down in
+   the native build: in a session every console runs every player, out of one the
+   others are parked. They used to go on in a session, where none is read, and
+   were played once it ended, on a state long gone (the report of 25/12: the HIDE
+   of a lick hid the player again after its spit, with no eater; a SPIT spat one
+   from a parked copy, under the level). wireless_session.cpp asks here: what our
+   player does to another is never forwarded (coop_player_fwd), and no event of
+   another console is played (coop_player_publish_fx). */
+extern "C" int coop_player_runs_itself(const daPly_c *p) {
+    return COOP_NATIVE || coop_script_player(p);
+}
+const CoopFx *coop_peer_events(int slot) {
+    return COOP_NATIVE ? 0 : coop_peer_fx(slot);
 }
 /* ---- the rabbits' music on the other consoles (issue #29) ----
    A rabbit's catch starts its jingle (play_sub NCS_BGM_USAGI_1) on every
@@ -1067,7 +1161,6 @@ extern "C" u32 coop_sync_render_flags(dActor_c *a) {
         return (a->m_flags & ~ACTOR_MFLAG_NOT_VISIBLE) | (cb << 3);
     }
 }
-#define COOP_FAR_BELOW (-0x20000000) /* (y: below any level, out of every view) */
 #pragma section ITCM end
 
 /* The other player as a puppet (daPly_c::behavior, any slot but 0): it shows

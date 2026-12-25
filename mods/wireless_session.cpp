@@ -2454,11 +2454,11 @@ void coop_player_publish_fx(daPly_c *p) {
             fx->atkOfs[2] = (s16)(p->m_sleep_bubble_scale.z >> 4);
         }
     }
-    {   /* events other consoles sent to us */
+    {   /* events other consoles sent to us (none in the native build: coop_peer_events) */
         int slot;
         int me = coop_get_local_aid();
         for (slot = 1; slot < COOP_MAX_PLAYERS; slot++) {
-            const CoopFx *pf = coop_peer_fx(slot);
+            const CoopFx *pf = coop_peer_events(slot);
             u8 *seen = coop_seen_event(slot);
             if (pf == 0 || g_players[slot] == 0 || pf->evSeq == *seen)
                 continue;
@@ -2546,6 +2546,7 @@ void coop_player_apply_fx(daPly_c *p) {
 /* The local player was stomped by `other`: a puppet cannot bounce itself, so
    ask its console to (the landing dust and sounds still play here). */
 extern "C" int coop_script_player(const daPly_c *p); /* a cutscene's own player (coop_native.cpp) */
+extern "C" int coop_player_runs_itself(const daPly_c *p); /* (coop_native.cpp) */
 int coop_player_bounce(daPly_c *other) {
     if (coop_repl_on() && !IsVsMode() && other->m_player_no != 0 && !coop_script_player(other)) { /* (a session: both bounce it) */
         coop_send_event(COOP_EV_BOUNCE, other->m_player_no, 0);
@@ -2558,9 +2559,9 @@ int coop_player_bounce(daPly_c *other) {
 /* (removed: unused) */
 
 /* The local player did something to a puppet that only its own console can
-   carry out: forward it. */
+   carry out: forward it (the native build: never, coop_player_runs_itself). */
 void coop_player_fwd(daPly_c *target, int ev) {
-    if (target != 0 && target->m_player_no != 0 && coop_is_active() && !IsVsMode() && !coop_script_player(target))
+    if (target != 0 && target->m_player_no != 0 && coop_is_active() && !IsVsMode() && !coop_player_runs_itself(target))
         coop_send_event(ev, target->m_player_no, 0);
 }
 

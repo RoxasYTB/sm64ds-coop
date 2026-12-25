@@ -1210,6 +1210,7 @@ static void coop_coin_park(int slot) {
     k->on = 1;
     k->wait = 0;
 }
+static void coop_mouth_part_all(void); /* (actor_fixes.inc) */
 static int coop_counters_leave(void); /* (title.inc: our session ends, issue #52) */
 /* (issue #52) the last frame whose leavers went (coop_sync_drop, each frame
    of a 4-player session), and our last record's word on it: its frame
@@ -1218,9 +1219,10 @@ static s16 s_drop_f;
 static u8 s_end_ran;
 static void coop_sync_end(int why) {
     CoopLinkStep *o = (CoopLinkStep *)(void *)coop_send_enemies();
-    int keeps = s_sync.phase != 0 ? coop_counters_leave() : (o->sess & COOP_SESS_KEEPS) != 0; /* (before the members go; the scene change after: the same record) */
+    int was = s_sync.phase != 0;
+    int keeps = was ? coop_counters_leave() : (o->sess & COOP_SESS_KEEPS) != 0; /* (before the members go; the scene change after: the same record) */
     coop_lab_warp_clear();
-    if (s_sync.phase != 0)
+    if (was)
         coop_log(22, s_sync.F, s_sync.m[0].last, why);
     s_sync.phase = 0;
     coop_hot_run();
@@ -1228,6 +1230,8 @@ static void coop_sync_end(int why) {
     coop_transfer_clear();
     coop_doors_drop(); /* a door mid-swing for the other player: closed */
     coop_puppet_out();
+    if (was)
+        coop_mouth_part_all(); /* one held by a copy comes out, a copy held lets go (they are parked from here) */
     o->sess = (u8)(s_sync_generate << 3 | (keeps ? COOP_SESS_KEEPS : 0)); /* (4-player mode: our last frame is o->last, the others run us up to there) */
     /* its number is done, a start over's too: the plan still gives it to us
        a while, and with a leaver still seen here we met it again at once, a

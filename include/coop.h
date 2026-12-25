@@ -664,6 +664,7 @@ int coop_debug_due(void);
    from its peer's last input; 0 when it is not in this stage/area. */
 CoopFx *coop_local_fx(void);
 const CoopFx *coop_peer_fx(int slot);
+const CoopFx *coop_peer_events(int slot); /* the fx whose events we play: none in the native build (coop_native.cpp) */
 u8 *coop_seen_dust(int slot);
 u8 *coop_seen_event(int slot);
 void coop_send_event(int type, int target_slot, int arg);

@@ -48,12 +48,17 @@ static void coop_title_quit(int result) {
    later the title's next scene needs about 263 KB in one block, gets only
    about 201 KB, and crashes (log 191). The fix starts the title on Mario's
    face, as at power-on. Called in place of clear_soft_reset by
-   dScDSMT_c::init_resources (menu_scene.cpp), after the status is set. */
+   dScDSMT_c::init_resources (menu_scene.cpp), after the status is set.
+   The same once the co-op has run (its runtime set up by a HOST or a JOIN):
+   HOST or JOIN turned the face to Yoshi's, and BACK from the rooms screen or
+   the host's lobby came back to a title on it. Its next scene then found the
+   root heap split (its largest free block 265 KB, 440 KB after power-on) and
+   the way back to the title stopped, out of memory, 30 to 90 s later. */
 #include "menu/core/settings_screen.h"
 extern MenuBootArgs g_dsmt_boot_args;
 extern "C" void clear_soft_reset(void);
 extern "C" void coop_title_soft_reset(void) {
-    if (g_dsmt_boot_args.status == BOOT_STATUS_SOFT_RESET)
+    if (g_dsmt_boot_args.status == BOOT_STATUS_SOFT_RESET || g_mb_segment_buffer != 0)
         g_dsmt_boot_args.boot_flags &= ~1; /* (next_figure_index: 0 = Mario) */
     clear_soft_reset();
 }

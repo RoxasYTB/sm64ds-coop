@@ -174,9 +174,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     /* WP-S, the stars and the level's counters (coop_world/w_star.inc): no
        snapshot, no owner (each console runs them; what a player does to them
        goes out as WP-S's events: these about the object, the rest the level's) */
-    {PROFILE_STAR, 0, 0, 0, 0, coop_wps_event},
-    {PROFILE_SILVER_STAR, 0, 0, 0, 0, coop_wps_event},
-    {PROFILE_STAR_SWITCH, 0, 0, 0, 0, coop_wps_event},
+    {PROFILE_STAR, 0, 0, 0, 0, coop_wps_ev},
+    {PROFILE_SILVER_STAR, 0, 0, 0, 0, coop_wps_ev},
+    {PROFILE_STAR_SWITCH, 0, 0, 0, 0, coop_wps_ev},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -221,13 +221,15 @@ static void coop_world_pkg_play(const CoopWorldEv *e) {
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
     /* (the resident packages' lines: here) */
+    if (kind == 0 && coop_wps_meet(t))
+        return 1; /* (WP-S: a star taken goes out as its event, never as a HIT) */
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
 static void coop_world_level_in(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
     if (e->arg[0] >= 0x20 && e->arg[0] < 0x30)
-        coop_wps_level_in(e);
+        coop_wps_ev(0, e);
     (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */

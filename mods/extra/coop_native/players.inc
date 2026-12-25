@@ -470,6 +470,7 @@ static void coop_star_save_other(daStar_c *s) {
     s->m_talk_step = 6; /* SAVE_STEP_FINISH */
 }
 #if COOP_NOLS
+#pragma thumb on /* (WP-S: cold, half the bytes) */
 /* No lockstep (WP-S, coop_world/w_star.inc): star s taken by puppet q's
    console (its event). It goes here as coop_star_other has it for a star our
    run of q took: gone for good, its hold on our world let go, and q's dance
@@ -498,6 +499,7 @@ static int coop_wps_truth_noctrl(const daPly_c *q) {
     const CoopSyncMember *pm = q != 0 ? coop_sync_member_of(q->m_player_no) : 0;
     return pm != 0 && pm->rx.f >= 0 && pm->rx.st == (u32)&st_no_control;
 }
+#pragma thumb off
 #endif
 /* daPly_c's death states call kill_player / hit_death_plane, which take this
    console out of the level whoever is dying. The other player's death in a

@@ -22,17 +22,22 @@
    heldWid (what its player holds, coop_world_out) is the slow net: a
    token that says otherwise for a second is put right.
 
+   A Bob-omb its holder (or thrower) has going off: where, out
+   (COOP_WH_BOOM); every other console's goes off there, its own fuse's
+   last frames (the blast's collider, then explode()).
+
    The events are COOP_WEV_CLASS ones (arg[0] its code, 0xf0..0xff: the
    token's), played by the class line's event (COOP_WCLASS_HELD) or by a
    package's own class event that hands them to coop_world_held_event. */
 #include "engine/model/model_dual_anim.h"
 #include "engine/file/shared_file_ref.h"
+#include "game/actors/enemy/bob_omb.h"
 
 extern daPly_c::MachineState st_walk, st_hold_light, st_hold_heavy, st_swing_player, st_throw;
 extern daPly_c::MachineState st_punch_kick, st_swim, st_dive, st_yoshi_power;
 extern SharedFileRef *const g_player_anim_files[];
 
-u32 g_coop_held_st[16];
+u32 g_coop_held_st[18];
 #define HST(i) (g_coop_held_st[i]++)
 
 #define COOP_WH_N 8          /* objects tracked at once */
@@ -49,6 +54,8 @@ u32 g_coop_held_st[16];
 #define COOP_WH_CARRY_POSE_FILE (0x31 * 4)   /* PLAYER_ANIM_CARRY_POSE * 4 files */
 #define COOP_WH_N_CARRY_POSE_FILE (0x89 * 4) /* PLAYER_ANIM_N_CARRY_POSE * 4 */
 #define COOP_WH_WARIO 2
+#define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
+#define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
 #define COOP_WH_HFLAGS (ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD | ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED | \
                         ACTOR_FLAG_SWUNG | ACTOR_FLAG_LET_GO)
 
@@ -63,18 +70,17 @@ struct CoopWhTok {
     s16 rx, ry, rz; /* where it was let go (units) */
     s16 ang;      /* its holder's angle then */
     u8 still;     /* frames it has not moved (FLYING) */
-    u8 pad;
+    u8 boom;      /* 1: its going off sent (a Bob-omb ours) */
     s32 F;        /* our frame of its last change */
 };
 static struct {
     CoopWhTok t[COOP_WH_N];
-    s32 F;                /* the frame coop_wh_frame last ran (once a frame) */
     s8 level, lossDue;    /* lossDue: our player lost tok lossWid, let go when it may (1) */
     u16 lossWid;
     u16 seen[4];          /* each member's heldWid as last seen, and for how long */
     u16 seenFor[4];
     u32 grabF[4];         /* (lab) each holder's grab frame here, for the latency */
-} s_wh = {{{0}}, -1, -2};
+} s_wh = {{{0}}, -2};
 
 static u8 coop_wh_me(void) { return (u8)(s_w.s.me & 3); }
 static CoopWhTok *coop_wh_tok(CoopWid w) {
@@ -181,22 +187,17 @@ static void coop_wh_send(CoopWid w, const u8 *arg) {
     coop_world_send(&e);
 }
 /* the collider of a (w) that our player p's grab marked in the last collision
-   pass: of those the core saw our player meet, the one marked DCC_GRAB by p
-   now (the core keeps one meeting a collider a pass, maybe its body's, not
-   its grab's: the flags it kept may lack the grab) */
+   pass: of those our player met (coop_world_met), the one marked DCC_GRAB by p */
 static u16 coop_wh_grab_off(const daPly_c *p, dActor_c *a, CoopWid w) {
-    int k, j;
-    for (j = 0; j < 2; j++) {
-        const CoopWHit *h = j ? s_w.hit : s_w.hitOld;
-        int n = j ? s_w.hitN : s_w.hitOldN;
-        for (k = 0; k < n; k++) {
-            const dCc_c *cc;
-            if (h[k].wid != w || h[k].off >= 0x800 || (h[k].off & 3))
-                continue;
-            cc = (const dCc_c *)((u8 *)a + h[k].off);
-            if ((cc->hit_flags & DCC_GRAB) && cc->other_owner == p->unique_id)
-                return h[k].off;
-        }
+    u16 off[8];
+    int k, n = coop_world_met(w, off, 8);
+    for (k = 0; k < n; k++) {
+        const dCc_c *cc;
+        if (off[k] >= 0x800 || (off[k] & 3))
+            continue;
+        cc = (const dCc_c *)((u8 *)a + off[k]);
+        if ((cc->hit_flags & DCC_GRAB) && cc->other_owner == p->unique_id)
+            return off[k];
     }
     return COOP_WH_OFF_NONE;
 }
@@ -209,14 +210,18 @@ static void coop_wh_send_grab(CoopWid w, u8 holder, int ruling, u16 off) {
     coop_w_put16(arg + 3, off);
     coop_wh_send(w, arg);
 }
-static void coop_wh_send_rel(const dActor_c *a, CoopWid w, int how, s16 ang) {
+/* code, then where a is (x, y, z in units), then b */
+static void coop_wh_send_at(const dActor_c *a, CoopWid w, u8 code, u8 b) {
     u8 arg[8];
-    arg[0] = (u8)(COOP_WH_REL | how);
+    arg[0] = code;
     coop_w_put16(arg + 1, (u32)(a->m_pos.x >> 12));
     coop_w_put16(arg + 3, (u32)(a->m_pos.y >> 12));
     coop_w_put16(arg + 5, (u32)(a->m_pos.z >> 12));
-    arg[7] = (u8)((u16)ang >> 8);
+    arg[7] = b;
     coop_wh_send(w, arg);
+}
+static void coop_wh_send_rel(const dActor_c *a, CoopWid w, int how, s16 ang) {
+    coop_wh_send_at(a, w, (u8)(COOP_WH_REL | how), (u8)((u16)ang >> 8));
 }
 /* our player took a (its try_grab said yes): ours, out to the others */
 static void coop_wh_grabbed(const daPly_c *p, dActor_c *a) {
@@ -288,6 +293,41 @@ static void coop_wh_lose(CoopWid w) {
         coop_wh_lose_now();
 }
 
+/* ---- a Bob-omb going off ---- */
+/* ours (we hold it, or threw it): once its fuse is in its last frames, where it is, out */
+static void coop_wh_boom_out(CoopWhTok *t, const daBmb_c *b) {
+    if (b->m_fuse == 0 || b->m_fuse > COOP_WH_BMB_BOOM || b->m_state == COOP_WH_BMB_RESPAWN) {
+        t->boom = 0;
+        return;
+    }
+    if (t->boom)
+        return;
+    t->boom = 1;
+    coop_wh_send_at(b, t->wid, COOP_WH_BOOM, 0);
+    HST(16);
+}
+/* another's: ours goes off there now (its fuse's last frames, as its own
+   landing or hands would have it), unless it is gone off or going off */
+static void coop_wh_boom_in(dActor_c *a, const CoopWorldEv *e) {
+    daBmb_c *b = (daBmb_c *)a;
+    daPly_c *q;
+    if (a->actor_id_value != PROFILE_BOMBHEI || b->m_state == COOP_WH_BMB_RESPAWN ||
+        (b->m_fuse != 0 && b->m_fuse <= COOP_WH_BMB_BOOM))
+        return;
+    q = coop_wh_holder_here(a);
+    if (q != 0 && q == g_players[0])
+        return; /* (in our player's hands: our fuse decides) */
+    if (q == 0) { /* (in no hands here: where it went off, still) */
+        a->m_pos.x = a->m_prev_pos.x = (s32)(s16)coop_w_get16(e->arg + 1) << 12;
+        a->m_pos.y = a->m_prev_pos.y = (s32)(s16)coop_w_get16(e->arg + 3) << 12;
+        a->m_pos.z = a->m_prev_pos.z = (s32)(s16)coop_w_get16(e->arg + 5) << 12;
+        a->m_horz_speed = 0;
+    }
+    b->m_fuse = COOP_WH_BMB_BOOM; /* (daBmb_c::light_fuse) */
+    a->m_flags &= ~ACTOR_MFLAG_CLIP_BEHAVIOR;
+    HST(17);
+}
+
 /* ---- in: the others' grabs and releases ---- */
 extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
     u8 code = e->arg[0], me = coop_wh_me(), from = e->from;
@@ -297,6 +337,10 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
         return 0;
     if (!s_w.on)
         return 1;
+    if (code == COOP_WH_BOOM) {
+        coop_wh_boom_in(a, e);
+        return 1;
+    }
     if (code < COOP_WH_REL) { /* a grab (code COOP_WH_GRAB) */
         u8 holder = e->arg[2] & 1 ? e->arg[1] : from;
         u16 off = (u16)coop_w_get16(e->arg + 3);
@@ -353,23 +397,14 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
 static void coop_wh_class_event(dActor_c *a, const CoopWorldEv *e) { coop_world_held_event(a, e); }
 
 /* ---- each frame ---- */
-/* the core's replay of a hit (coop_cc_end: after our collision pass, w's
-   collider at off gets flags, by aid's puppet) */
-static int coop_wh_mark(CoopWid w, u16 off, u32 flags, u8 aid) {
-    CoopWRep *r;
-    if (off >= 0x800 || (off & 3) || s_w.repN >= COOP_WREP)
-        return 0;
-    r = &s_w.rep[s_w.repN++];
-    r->wid = w;
-    r->off = off;
-    r->flags = flags;
-    r->by = aid;
-    r->ply = 0;
-    return 1;
-}
-/* the whole level's tokens, once a frame: the flights' ends, the records' heldWid */
+/* the whole level's tokens, each frame (coop_world_pkg_frame, classes.inc):
+   the flights' ends, our Bob-ombs going off, the records' heldWid */
 static void coop_wh_frame(void) {
     int k, me = coop_wh_me();
+    if (!s_w.on) {
+        s_wh.level = -2; /* (the next session's first frame starts afresh) */
+        return;
+    }
     if (s_wh.level != s_w.s.level) {
         s_wh.level = s_w.s.level;
         coop_wh_level();
@@ -390,6 +425,8 @@ static void coop_wh_frame(void) {
             }
             continue;
         }
+        if (a->actor_id_value == PROFILE_BOMBHEI && t->holder == me)
+            coop_wh_boom_out(t, (const daBmb_c *)a);
         if (t->st == COOP_WH_HELD && t->holder < 4 && !coop_w_has(t->holder)) {
             daPly_c *q = coop_wh_holder_here(a);
             if (q != 0 && q != g_players[0])
@@ -459,10 +496,6 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
     int k, aid;
     if (!s_w.on || p == 0 || p == g_players[0])
         return;
-    if (s_wh.F != s_w.s.F) {
-        s_wh.F = s_w.s.F;
-        coop_wh_frame();
-    }
     aid = coop_world_aid_of(p);
     if (aid < 0)
         return;
@@ -510,7 +543,7 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
         if (t->tries == 0)
             continue;
         t->tries--;
-        if (t->off == COOP_WH_OFF_NONE || !coop_wh_mark(t->wid, t->off, DCC_GRAB, (u8)aid))
+        if (t->off == COOP_WH_OFF_NONE || !coop_world_replay_hit(t->wid, t->off, DCC_GRAB, (u8)aid))
             HST(13);
         else
             HST(5);

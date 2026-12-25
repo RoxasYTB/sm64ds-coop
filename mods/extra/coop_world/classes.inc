@@ -187,6 +187,7 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
     /* (the resident packages' lines: here) */
+    coop_wh_frame(); /* G5: the grab tokens (coop_world/w_held.inc) */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

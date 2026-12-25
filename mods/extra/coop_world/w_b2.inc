@@ -538,8 +538,8 @@ static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
         coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
         s->sent |= B2_SENT_INTRO;
     }
-    if (g->m_state == B2_KK_DEFEAT && g->m_talk_player == ours && g->m_sub_state >= B2_KK_DEFEAT_SPAWN_KEY &&
-        !(s->sent & B2_SENT_DEFEAT_END)) {
+    if (g->m_state == B2_KK_DEFEAT && g->m_talk_player == ours && g->m_sub_state >= B2_KK_DEFEAT_CLEAR &&
+        g->m_sub_state != B2_HOLD_SUB && !(s->sent & B2_SENT_DEFEAT_END)) { /* (its box closed: what follows it, alike) */
         coop_b2_send(s->wid, B2_TALK, B2_TALK_DEFEAT, 1, 0);
         s->sent |= B2_SENT_DEFEAT_END;
     }
@@ -563,16 +563,21 @@ static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
             } else {
                 g->change_state(B2_KK_DEFEAT);
                 g->m_talk_player = p;
-                g->m_sub_state = B2_KK_DEFEAT_CLEAR;
+                g->m_sub_state = B2_HOLD_SUB; /* (its box, not ours: held till that player's closes) */
                 s->hold = 0;
                 B2ST(7);
             }
         }
     }
     if (g->m_state == B2_KK_DEFEAT && coop_b2_puppet(g->m_talk_player)) {
-        if (g->m_sub_state == B2_KK_DEFEAT_MESSAGE)
-            g->m_sub_state = B2_KK_DEFEAT_CLEAR;
-        else if (g->m_sub_state == B2_KK_DEFEAT_WAIT_TALK_END && (s->talkEnd == B2_TALK_DEFEAT || ++s->hold > B2_HOLD_MAX)) {
+        if (g->m_sub_state == B2_KK_DEFEAT_MESSAGE) {
+            g->m_sub_state = B2_HOLD_SUB;
+            s->hold = 0;
+        } else if (g->m_sub_state == B2_HOLD_SUB && (s->talkEnd == B2_TALK_DEFEAT || ++s->hold > B2_HOLD_MAX)) {
+            g->m_sub_state = B2_KK_DEFEAT_CLEAR; /* (its Goombas, its copies, its vanish: from its box's end, alike) */
+            s->talkEnd = B2_TALK_DEFEAT; /* (no word: no second wait at its vanish) */
+            s->hold = 0;
+        } else if (g->m_sub_state == B2_KK_DEFEAT_WAIT_TALK_END && (s->talkEnd == B2_TALK_DEFEAT || ++s->hold > B2_HOLD_MAX)) {
             coop_b2_kk_vanish(g);
             s->hold = 0;
         }

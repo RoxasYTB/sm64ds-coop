@@ -128,7 +128,7 @@ extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
        its console kept what moved meanwhile (L8 4P: a goomba on aid 1,
        COOP 20 360 frames later). (60 frames at most: an ask none takes
        stops no arrival.) */
-    x->wxf = (u8)coop_transfer_flag_now();
+    x->wxf = (u8)(coop_transfer_flag_now() | s_end_ran << 1); /* (bit 1: issue #52, coop_give_step) */
 }
 /* the host's plan */
 static struct {

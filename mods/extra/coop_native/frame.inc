@@ -181,7 +181,10 @@ static int coop_sync_drop(s32 F) {
                     keep = s_sync.m[j].aid;
                     to = s_sync.m[j].slot & (COOP_MAX_PLAYERS - 1);
                 }
-            coop_fold_slot(slot, to);
+            if (pm->keeps)
+                coop_coin_park(slot); /* its counters went with it: they come back with it (issue #52) */
+            else
+                coop_fold_slot(slot, to);
         }
         g_num_coins[slot] = 0;
         g_num_red_coins[slot] = 0;
@@ -194,6 +197,7 @@ static int coop_sync_drop(s32 F) {
         coop_sync_member_clear(&s_sync.m[s_sync.nm], 255, 255);
         n++;
     }
+    s_drop_f = (s16)F;
     if (n)
         coop_hot_member();
     return n;
@@ -425,6 +429,7 @@ extern "C" int coop_sync_step(void) {
     coop_player_render_hook(); /* (the cutscenes' players, a new file's sleepers on the roof) */
     if (coop_my_level() != COOP_NO_LEVEL && s_level_age < 65535 && !coop_intro_due())
         s_level_age++; /* (the opening's end is the level's start: the players meet there as newcomers do) */
+    coop_give_step(); /* our counters, left with the players who stay: given once they took them (issue #52) */
     coop_coin_park_step(); /* a parked player's counters: to the keeper, or dropped (issue #25) */
     if (coop_native_running())
         coop_mips_music_step(); /* a rabbit's music left over from another's talk (issue #29) */
@@ -463,8 +468,7 @@ extern "C" int coop_sync_step(void) {
                     if (!s_sync.m[k].gone && !s_sync.m[k].lost && s_sync.m[k].endF < 0)
                         old |= 1 << s_sync.m[k].aid;
                 coop_log(163, F, me >> 3, me & 7);
-                coop_sync_end(10);
-                s_sync_generate_done = s_sync_generate;
+                coop_sync_end(10); /* (the old number done there) */
                 s_sync_generate = (u8)(me >> 3);
                 s_sync_role = (u8)(me & 7);
                 coop_sync_reset();

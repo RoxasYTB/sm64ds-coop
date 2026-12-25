@@ -104,6 +104,7 @@ struct CoopSyncMember {
         u32 pupSt;
         u8 lost;             /* 4-player mode: it left, its last frame unknown (the session ends here) */
         u8 pre;              /* 4-player mode: in the session we start over from, at the same frame: seen as such */
+        u8 keeps;            /* 4-player mode: its last record's COOP_SESS_KEEPS (its counters went with it: parked, not folded) */
         CoopLinkStepOwn rx;        /* its own player, newest received: its puppet here */
         CoopLinkStepOwn rxr[16];   /* every truth received, by frame (it can run ahead) */
         CoopLinkStepOwn hist[16];  /* our run of its player, by frame */

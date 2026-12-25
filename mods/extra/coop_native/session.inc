@@ -32,6 +32,7 @@ extern "C" const CoopPlan *coop_plan_4(void);
 extern "C" const CoopLinkStep *coop_recv_4_link_step(int aid);
 extern "C" const CoopLinkStep4X *coop_recv_4_x(int aid);
 static u8 coop_session_on(void) { return (u8)(1 | s_sync_generate << 3); } /* our records' sess (1 in the 2-player mode) */
+#define COOP_SESS_KEEPS 4 /* sess bit 2 of a 4-player mode's last record: its counters stay with it, the others park them (coop_counters_leave, issue #52) */
 /* p is another console's player here: its g_players slot (1..3), else 0
    (the 2-player mode: g_players[1] alone) */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
@@ -467,7 +468,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             /* the 4-player mode: the others play on. Its last record says
                the frame it stopped at: every console runs its player up to
                there and lets it go after (coop_sync_drop) */
-            if (pm->endF < 0 && p->epoch == s_sync.epoch && p->sess == (u8)(s_sync_generate << 3) && pm->seen) {
+            if (pm->endF < 0 && p->epoch == s_sync.epoch && (u8)(p->sess & ~COOP_SESS_KEEPS) == (u8)(s_sync_generate << 3) && pm->seen) {
                 for (k = 0; k < COOP_LS_N; k++) {
                     s32 f = coop_frame_from_16(p->last) - (COOP_LS_N - 1) + k;
                     if (f == pm->last + 1) {
@@ -478,6 +479,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
                 if (pm->last >= coop_frame_from_16(p->last)) {
                     pm->endF = coop_frame_from_16(p->last);
                     pm->gone = 1;
+                    pm->keeps = (u8)((p->sess & COOP_SESS_KEEPS) != 0);
                     coop_log(160, s_sync.F, pm->aid, pm->endF);
                 } else if (!pm->lost) {
                     pm->lost = 1; /* (frames of it missing: no common end) */
@@ -1148,15 +1150,34 @@ extern "C" int coop_dropped_4(u8 sess, u8 epoch); /* coop_four.cpp */
    coins and silver stars are gone from the world on every console), so its
    counters come to ours instead of going with it. Without this, the red coin
    or silver star star could no longer appear (issue #16, #15) and the coin
-   count dropped. Not when we are the one leaving (our next level counts anew). */
+   count dropped. Not when we are the one leaving to where our counters start
+   over (our next level counts anew). */
 extern s8 g_next_sublevel;
+extern const signed char g_sublevel_level_table[];
+extern u8 s_return_state; /* (stage_scene.cpp: the queued level change's return, LEVEL_RETURN_*) */
+#define COOP_RETURN_DEATH 2 /* LEVEL_RETURN_DEATH */
+#define COOP_RED_COINS 8    /* a level's red coins (the red coin star at 8; the game counts to 99) */
+static int coop_arena_of(int lv); /* (boss_arena.inc: a boss fight's sublevel) */
+/* The game keeps the counters from sublevel from to sublevel to as
+   dScStage_c::init_resources does: the same course, not the castle, not a
+   boss fight (Bowser's three, the three character fights: they start over
+   there). A death goes to the castle. */
+static int coop_course_keeps(int from, int to) {
+    if ((u32)from > SUBLEVEL_VS_MAIN || (u32)to > SUBLEVEL_VS_MAIN)
+        return 0;
+    return g_sublevel_level_table[to] == g_sublevel_level_table[from] && g_sublevel_level_table[to] >= 0 &&
+           g_sublevel_level_table[to] != COURSE_CASTLE && !coop_arena_of(to);
+}
+static int coop_counters_kept(void) { /* our level change, queued: our counters go with us */
+    return g_next_sublevel >= 0 && s_return_state != COOP_RETURN_DEATH && coop_course_keeps(g_current_sublevel, g_next_sublevel);
+}
 /* (slot's counters onto slot to's: to is 0, ours, or the keeper's slot in a session) */
 static void coop_fold_slot(int slot, int to) {
-    if (slot <= 0 || slot >= COOP_MAX_PLAYERS || to < 0 || to >= COOP_MAX_PLAYERS || to == slot || g_next_sublevel >= 0)
+    if (slot <= 0 || slot >= COOP_MAX_PLAYERS || to < 0 || to >= COOP_MAX_PLAYERS || to == slot || (g_next_sublevel >= 0 && !coop_counters_kept()))
         return;
     coop_log(259, slot * 10 + to, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
     g_num_coins[to] = (short)(g_num_coins[to] + g_num_coins[slot] > 255 ? 255 : g_num_coins[to] + g_num_coins[slot]);
-    g_num_red_coins[to] = (s8)(g_num_red_coins[to] + g_num_red_coins[slot]);
+    g_num_red_coins[to] = (s8)(g_num_red_coins[to] + g_num_red_coins[slot] > COOP_RED_COINS ? COOP_RED_COINS : g_num_red_coins[to] + g_num_red_coins[slot]);
     g_num_stage_stars[to] = (s8)(g_num_stage_stars[to] + g_num_stage_stars[slot]);
 }
 /* What one player collected goes to one console only (issue #25): every
@@ -1164,13 +1185,15 @@ static void coop_fold_slot(int slot, int to) {
    one's count came to the others, so the coins doubled at each departure or
    arrival. A leaver's counters go to the keeper's: the lowest aid still in
    the level. When a session ends, a player may stay: its counters wait here
-   (by aid) until it is seen in another level or gone (they go to the keeper)
-   or back in a session with us (its own count comes with it). */
-struct CoopCoinPark { s16 coins; s8 red, stars; u8 on; };
+   (by aid) until it is seen where its counters start over or gone (they go
+   to the keeper) or back in a session with us (its own count comes with
+   it). In another part of the same course it still has them (issue #52). */
+struct CoopCoinPark { s16 coins; s8 red, stars; u8 on, wait; }; /* (wait: its frames on its way, coop_coin_park_step) */
 static CoopCoinPark s_coin_park[COOP_MAX_PLAYERS];
 static u16 s_coin_park_visit; /* s_level_visit at the park */
 static int coop_coin_keeper(int gone);  /* (title.inc: from the blobs) */
 static void coop_coin_park_step(void);  /* (title.inc, each frame) */
+static void coop_give_step(void);       /* (title.inc, each frame) */
 static void coop_coin_park(int slot) {
     int aid = coop_puppet_to_aid(slot) & (COOP_MAX_PLAYERS - 1);
     CoopCoinPark *k = &s_coin_park[aid];
@@ -1185,9 +1208,17 @@ static void coop_coin_park(int slot) {
     k->red = (s8)(k->red + g_num_red_coins[slot]);
     k->stars = (s8)(k->stars + g_num_stage_stars[slot]);
     k->on = 1;
+    k->wait = 0;
 }
+static int coop_counters_leave(void); /* (title.inc: our session ends, issue #52) */
+/* (issue #52) the last frame whose leavers went (coop_sync_drop, each frame
+   of a 4-player session), and our last record's word on it: its frame
+   own.f + 1's went too (x->wxf bit 1: coop_give_step) */
+static s16 s_drop_f;
+static u8 s_end_ran;
 static void coop_sync_end(int why) {
     CoopLinkStep *o = (CoopLinkStep *)(void *)coop_send_enemies();
+    int keeps = s_sync.phase != 0 ? coop_counters_leave() : (o->sess & COOP_SESS_KEEPS) != 0; /* (before the members go; the scene change after: the same record) */
     coop_lab_warp_clear();
     if (s_sync.phase != 0)
         coop_log(22, s_sync.F, s_sync.m[0].last, why);
@@ -1197,7 +1228,11 @@ static void coop_sync_end(int why) {
     coop_transfer_clear();
     coop_doors_drop(); /* a door mid-swing for the other player: closed */
     coop_puppet_out();
-    o->sess = (u8)(s_sync_generate << 3); /* (4-player mode: our last frame is o->last, the others run us up to there) */
+    o->sess = (u8)(s_sync_generate << 3 | (keeps ? COOP_SESS_KEEPS : 0)); /* (4-player mode: our last frame is o->last, the others run us up to there) */
+    /* its number is done, a start over's too: the plan still gives it to us
+       a while, and with a leaver still seen here we met it again at once, a
+       start that reset our last record before the leaver read it (#52) */
+    s_sync_generate_done = s_sync_generate;
     /* alone from here: the other player is not shown (coop_puppet_behavior
        hides it) and its counters no longer add to ours */
     g_num_players = 1;

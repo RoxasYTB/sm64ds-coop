@@ -243,18 +243,111 @@ static void coop_coin_park_step(void) {
         return;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
         CoopCoinPark *k = &s_coin_park[a];
+        u8 at = s_blob_p[a].pLevel;
         if (!k->on)
             continue;
-        if (rt != 0 && (rt->connectedMask & (1u << a)) && (!s_blob_p[a].pCtl || s_blob_p[a].pLevel == (u8)lv))
-            continue; /* (still here, or not said yet) */
+        if (at != COOP_NO_LEVEL)
+            k->wait = 0;
+        /* (still here, not said yet, on its way (some 8 seconds at most: else
+           a menu, the title), or in another part of the course with its
+           counters: issue #52) */
+        if (rt != 0 && (rt->connectedMask & (1u << a)) && (!s_blob_p[a].pCtl || at == (u8)lv || (at == COOP_NO_LEVEL && ++k->wait != 0) || coop_course_keeps(lv, at)))
+            continue;
         k->on = 0;
         coop_log(287, a, k->coins, coop_coin_keeper(a));
         if (coop_coin_keeper(a) != coop_get_local_aid())
             continue;
         g_num_coins[0] = (short)(g_num_coins[0] + k->coins > 255 ? 255 : g_num_coins[0] + k->coins);
-        g_num_red_coins[0] = (s8)(g_num_red_coins[0] + k->red);
+        g_num_red_coins[0] = (s8)(g_num_red_coins[0] + k->red > COOP_RED_COINS ? COOP_RED_COINS : g_num_red_coins[0] + k->red);
         g_num_stage_stars[0] = (s8)(g_num_stage_stars[0] + k->stars);
     }
+}
+/* Our session ends (issue #52). Staying in the level, our counters stay
+   ours: the others park them (COOP_SESS_KEEPS in our last record), they come
+   back with us when we meet. Leaving it, the game starts them over, or keeps
+   them to another part of the same course (a pipe, a fall): kept, they
+   counted twice once we met again, ours and the keeper's fold, more red
+   coins than there are (one more past 8 froze both consoles, seen on real
+   hardware). So they stay with the players who stay, as when we
+   leave the course, and ours go once one of them is seen past our last
+   frame (its keeper took them there: coop_give_step); if no one is seen
+   staying (all on their way out), they go with us. Returns COOP_SESS_KEEPS's
+   bit; sets our last record's s_end_ran. */
+static struct {
+    s16 D, coins;            /* the frame our last record lets us go at, low bits (coop_sync_drop); our counters then */
+    s8 red, stars;
+    u8 on, mask, epoch, gen; /* the players seen staying, by aid; the session */
+} s_give;
+static int coop_counters_leave(void) {
+    const CoopRuntime *rt = COOP_RT;
+    const CoopLinkStep *o = (const CoopLinkStep *)(const void *)coop_send_enemies();
+    int j, mask = 0;
+    s_end_ran = (u8)((s16)(s_drop_f - o->own.f) == 1);
+    if (!s_four || rt == 0)
+        return 0; /* (the 2-player mode: no last record) */
+    if (g_next_sublevel < 0)
+        return 1;
+    if (!coop_counters_kept())
+        return 0; /* (ours start over: the others fold them) */
+    for (j = 0; j < s_sync.nm; j++) {
+        int a = s_sync.m[j].aid & (COOP_MAX_PLAYERS - 1);
+        if (s_sync.m[j].endF < 0 && !s_sync.m[j].lost && (rt->connectedMask >> a & 1) && s_blob_p[a].pCtl && s_blob_p[a].pLevel == (u8)g_current_sublevel)
+            mask |= 1 << a; /* (seen in our level, not on its way out) */
+    }
+    if (mask == 0)
+        return 1;
+    s_give.on = 1;
+    s_give.mask = (u8)mask;
+    s_give.D = (s16)(o->last + 1);
+    s_give.epoch = s_sync.epoch;
+    s_give.gen = s_sync_generate;
+    s_give.coins = g_num_coins[0];
+    s_give.red = g_num_red_coins[0];
+    s_give.stars = g_num_stage_stars[0];
+    return 0;
+}
+/* Each frame from there (our wipe, the next level): a player seen staying
+   that ran the frame our record lets us go at folded ours into its keeper's
+   (its truth's frame, own.f; a last record says if the leavers of the
+   frame after it went too, s_end_ran); one that left before it, or went
+   elsewhere, did not. Ours go at the first (what we had then: we may have
+   met others since, another session's ends come and go), stay once none is
+   left (all left with us: a fall of two at once), or once the game started
+   them over (we went on to another course). */
+static void coop_give_step(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, lv;
+    if (!s_give.on || rt == 0)
+        return;
+    lv = coop_my_level();
+    if (lv != COOP_NO_LEVEL && lv != s_give.epoch && !coop_course_keeps(s_give.epoch, lv)) {
+        s_give.on = 0;
+        return;
+    }
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopLinkStep *r;
+        if (!(s_give.mask >> a & 1))
+            continue;
+        r = coop_recv_4_link_step(a);
+        if (r->magic == 'L' && r->epoch == s_give.epoch && COOP_GEN(r->sess) == s_give.gen && (rt->connectedMask >> a & 1)) {
+            /* (the last frame whose leavers it let go: its truth's, own.f;
+               in its last record one more if it says so, x->wxf bit 1) */
+            s16 ran = (s16)(r->own.f + ((r->sess & 3) == 0 && (coop_recv_4_x(a)->wxf >> 1 & 1)));
+            if ((s16)(ran - s_give.D) >= 0) {
+                coop_log(322, a, g_num_coins[0], g_num_red_coins[0] * 10 + g_num_stage_stars[0]);
+                g_num_coins[0] = (short)(g_num_coins[0] > s_give.coins ? g_num_coins[0] - s_give.coins : 0);
+                g_num_red_coins[0] = (s8)(g_num_red_coins[0] > s_give.red ? g_num_red_coins[0] - s_give.red : 0);
+                g_num_stage_stars[0] = (s8)(g_num_stage_stars[0] > s_give.stars ? g_num_stage_stars[0] - s_give.stars : 0);
+                s_give.on = 0;
+                return;
+            }
+            if (r->sess & 3)
+                continue; /* (in the session still, before that frame) */
+        }
+        s_give.mask &= (u8)~(1 << a);
+    }
+    if (s_give.mask == 0)
+        s_give.on = 0;
 }
 static int coop_peer_left(void) {
     return coop_blob_1()->pCtl && coop_blob_1()->pLevel != s_sync.epoch;

@@ -374,7 +374,17 @@ void daCoin_c::collect_blue_coin(daPly_c *player) {
  * gives 2 coins and 0x200 health. For a coin with a spawn filter of 1..7 it
  * also counts the red coin, puts up the running total as a score popup and plays
  * sound 0x2f + total. When the eighth is collected it spawns a STAR (0xb2) 120
- * units above the coin's STARBASE and hands that marker over to the star. */
+ * units above the coin's STARBASE and hands that marker over to the star.
+ * sm64ds-coop, no lockstep: the body is coop_wps_red_coin
+ * (mods/extra/coop_world/w_star.inc): the same, with the set of the level's
+ * red coins taken by every player, whose 8th brings the star everywhere. */
+#include "coop.h"
+#if COOP_NOLS
+extern "C" void coop_wps_red_coin(daCoin_c *c, daPly_c *player);
+asm void daCoin_c::collect_red_coin(daPly_c *player) {
+    b coop_wps_red_coin
+}
+#else
 void daCoin_c::collect_red_coin(daPly_c *player) {
     FxVec3 pos;
     FxVec3 star_pos;
@@ -419,6 +429,7 @@ void daCoin_c::collect_red_coin(daPly_c *player) {
     star->m_marker_id = marker->unique_id;
     marker->m_bits.spawned = 1;
 }
+#endif
 
 /* Yellow coin picked up: same sound choice as the red coin, 1 coin and 0x100
  * health. */

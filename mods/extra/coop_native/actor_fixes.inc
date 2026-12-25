@@ -78,6 +78,7 @@ static int coop_other_far(dActor_c *a);
 static s32 coop_near_d(dActor_c *a);
 static int coop_sync_own_end(dActor_c *a, int boss);
 static void coop_fx_hide(dActor_c *a, int boss);
+static void coop_room_water_frame(void);
 #ifndef COOP_DTH4
 #define COOP_DTH4 10 /* 3-4 players: the drawing's reach, in 16ths of retail's (16: retail's) */
 #endif
@@ -127,6 +128,7 @@ static void coop_hot_frame(s32 F) {
 #endif
     (void)n;
     (void)i;
+    coop_room_water_frame();
     COOP_HOT.hotF = F + 1;
 }
 /* An actor with a death id (or a spawned school fish: each console's own,
@@ -172,7 +174,7 @@ extern "C" int coop_sync_cull(dActor_c *a) {
         return coop_star_puppet((daStar_c *)a);
     if (own)
         coop_sync_pre(a); /* the cap, Whomps, the chomp */
-    if (id == PROFILE_PLAYER || id == PROFILE_CAMERA) /* a player, the camera: its own water height (coop_water_height_in) */
+    if (id == PROFILE_PLAYER || id == PROFILE_CAMERA || COOP_HOT.water != 0) /* a player, the camera: its own water height; any actor of a room with its own water (coop_water_height_in) */
         coop_water_height_in(a);
     if (!coop_native_running()) {
         s_sync_current = a; /* (once stopped too: coop_other_dying) */
@@ -364,18 +366,63 @@ extern "C" void coop_water_height_out(void) {
     g_water_height = s_water_height_world;
     s_water_height_current = 0;
 }
+/* ---- Wet-Dry World's two waters in a session (issue #53) ----
+   Wet-Dry World has a water in each of its two rooms (WC_MIZU: the pool's,
+   room 0, at the painting's band and its crystals' heights; the town's, room
+   1, at -560 and its own crystals'), and each one writes g_water_height at
+   every update. Alone, only the room shown runs (an actor of a hidden room
+   skips its update): g_water_height was the water of the player's room. In a
+   session every actor runs, the hidden town's water too: its -560 came after
+   the pool's every frame, and went to every player (above: written by
+   another) and to every object of the pool. A player deep in the pool walked
+   on its floor (its own probe looks 300 above it, no higher), a swimmer
+   rising to the surface fell back to the floor (st_swim's
+   is_water_below_surface: out of the water), the rafts and the Skeeters lay
+   on their floors. Here, in a session, each actor of a room with a water of
+   its own updates with that water's height of the frame's start (its
+   m_water_height, taken with the step: the same on every console, whatever
+   the order of the updates): a player by the room it is in (m_area_id), the
+   water itself by its own room (m_true_area_id: its m_area_id is each
+   console's own, from the rooms shown), and its write goes nowhere else.
+   Every other actor (no room, a room with no water) keeps the world's. */
+#include "game/actors/object/wet_dry_water.h"
+static s32 s_room_water[8]; /* by room: its water's height (COOP_HOT.water's bits) */
+static void coop_room_water_frame(void) { /* (coop_hot_frame: for the frame that runs next) */
+    dActor_c *w = 0;
+    u32 m = 0, r;
+    if (coop_native_running() && g_current_sublevel == SUBLEVEL_WATER_CITY)
+        while ((w = dActor_c::find_with_actor_id(PROFILE_WC_MIZU, w)) != 0) {
+            r = (u32)(s32)((daObjWc_Mizu_c *)w)->m_true_area_id;
+            if (r < 8) {
+                s_room_water[r] = ((daObjWc_Mizu_c *)w)->m_water_height;
+                m |= 1u << r;
+            }
+        }
+    COOP_HOT.water = (u8)m;
+}
 extern "C" void coop_water_height_in(dActor_c *a) {
     int k;
+    u32 id = a->actor_id_value, r;
     if (s_water_height_current != 0)
         coop_water_height_out(); /* (an update with no end call: never, but kept whole) */
+    if (!coop_native_running())
+        COOP_HOT.water = 0; /* (the session is over: alone again) */
     if (!s_water_height_ok || g_water_height != s_water_height_world) { /* written by another: everyone's, as alone */
         for (k = 0; k < COOP_MAX_PLAYERS; k++)
             s_water_height_player[k] = g_water_height;
         s_water_height_world = g_water_height;
         s_water_height_ok = 1;
     }
-    s_water_height_save = a->actor_id_value == PROFILE_PLAYER;
-    g_water_height = s_water_height_player[s_water_height_save ? ((daPly_c *)a)->m_player_no & 3 : 0];
+    r = (u32)(s32)(id == PROFILE_WC_MIZU ? ((daObjWc_Mizu_c *)a)->m_true_area_id : a->m_area_id);
+    if (r >= 8 || !(COOP_HOT.water >> r & 1))
+        r = 8; /* its room has no water of its own */
+    s_water_height_save = id == PROFILE_PLAYER;
+    if (s_water_height_save || id == PROFILE_CAMERA)
+        g_water_height = s_water_height_player[s_water_height_save ? ((daPly_c *)a)->m_player_no & 3 : 0];
+    else if (r == 8)
+        return; /* (another actor: here only with COOP_HOT.water) the world's */
+    if (id != PROFILE_CAMERA && r != 8)
+        g_water_height = s_room_water[r];
     s_water_height_current = a;
 }
 

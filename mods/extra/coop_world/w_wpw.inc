@@ -25,7 +25,12 @@
    Our events: the level's bits are COOP_WEV_LEVEL (keys 0x10-0x1f, played
    with no object: coop_world_level_in), the rest COOP_WEV_CLASS (arg[0]
    COOP_WPW_*) about the object, alive on the receiver. Each frame, after
-   coop_world_frame (coop_world_pkg_frame). */
+   coop_world_frame (coop_world_pkg_frame).
+   The shared part (every level with a switch: the switches, the level's
+   bits, the objects, our events out) is resident; each level's part
+   (coop_wpw_wdw, _thi, _ssl, _jrb, _cb, and TTC's coop_wpw_band_in) is
+   reached only through coop_wpw_part, by the object's kind (each kind is one
+   level's), and G12's band call: each goes to its level's overlay later. */
 #include "game/stage/area_ids.h"
 #include "game/stage/stage_events.h"
 #include "menu/hud/minimap.h"
@@ -56,8 +61,8 @@ extern const CoopWpwLift s_ct_mecha08_lift_motions[4][2];
 
 #define COOP_WPW_PROFILE_TT_FUTA 104 /* (not in profile_ids.h: between HM_BASKET and TT_WATER) */
 #define COOP_WPW_PROFILE_CT_MECHA12L 121
-#define COOP_WPW_N 24     /* objects of ours a level (WDW: 12) */
-#define COOP_WPW_OUT 10   /* our events waiting to go out (one a frame) */
+#define COOP_WPW_N 16     /* objects of ours a level (WDW 5, SSL 5, THI and the others fewer) */
+#define COOP_WPW_OUT 8    /* our events waiting to go out, one a frame (an arrival in WDW: 6) */
 #define COOP_WPW_QMAX 12  /* the core's queue this long: ours wait */
 #define COOP_WPW_ASK 60   /* frames: our ask unanswered, sent again (3 times) */
 #define COOP_WPW_MONO_BIT 14 /* Event bit 0xe: THI's drained islands, SSL's sunk pyramid */
@@ -123,7 +128,7 @@ CoopWpwView g_coop_wpw_view;
 #define WVF(f) ((void)0)
 #endif
 
-static struct {
+static struct { /* the shared part's: the level's objects of ours, its bits, our events out */
     s8 level;
     u8 lvlOk, on, mem, auth, burstMem, monoMem, any;
     u16 F;
@@ -133,9 +138,9 @@ static struct {
     u8 eGotOk;
     u8 pad[3];
     struct CoopWpwObj o[COOP_WPW_N];
-    struct CoopWpwWater w[2];
     CoopWorldEv out[COOP_WPW_OUT];
 } s_wp;
+static struct CoopWpwWater s_wpw_wdw[2]; /* WDW's part's: the pool's and the town's (its overlay's own, later) */
 
 static int coop_wpw_known(void) { return s_w.on && s_w.authMask != 0xff; } /* (the authority picked with every member's frames known) */
 static int coop_wpw_am_auth(void) { return coop_wpw_known() && coop_world_am_authority(); }
@@ -146,18 +151,16 @@ static struct CoopWpwObj *coop_wpw_obj(CoopWid w) {
             return &s_wp.o[k];
     return 0;
 }
+static const u16 s_wpw_kinds[][2] = { /* profile, what it is to us */
+    {PROFILE_HANSWITCH, COOP_WPK_SWITCH}, {PROFILE_WC_MIZU, COOP_WPK_WATER}, {PROFILE_C0_SWITCH, COOP_WPK_PILLAR},
+    {COOP_WPW_PROFILE_TT_FUTA, COOP_WPK_CORK}, {PROFILE_TD_FUTA, COOP_WPK_STILL}, {PROFILE_TD_WATER, COOP_WPK_STILL},
+    {PROFILE_DL_PYRAMID_DUMMY, COOP_WPK_PLATE}, {PROFILE_DL_PYRAMID, COOP_WPK_TOP}, {PROFILE_KS_MIZU, COOP_WPK_SHIP}
+};
 static int coop_wpw_kind(const dActor_c *a) {
-    switch (a->actor_id_value) {
-    case PROFILE_WC_MIZU: return COOP_WPK_WATER;
-    case PROFILE_HANSWITCH: return COOP_WPK_SWITCH;
-    case PROFILE_C0_SWITCH: return COOP_WPK_PILLAR;
-    case COOP_WPW_PROFILE_TT_FUTA: return COOP_WPK_CORK;
-    case PROFILE_DL_PYRAMID_DUMMY: return COOP_WPK_PLATE;
-    case PROFILE_DL_PYRAMID: return COOP_WPK_TOP;
-    case PROFILE_KS_MIZU: return COOP_WPK_SHIP;
-    case PROFILE_TD_FUTA: case PROFILE_TD_WATER:
-        return COOP_WPK_STILL;
-    }
+    int k;
+    for (k = 0; k < (int)(sizeof(s_wpw_kinds) / sizeof(s_wpw_kinds[0])); k++)
+        if (s_wpw_kinds[k][0] == a->actor_id_value)
+            return s_wpw_kinds[k][1];
     return 0;
 }
 static u16 coop_wpw_bits(void) {
@@ -168,7 +171,6 @@ static u16 coop_wpw_bits(void) {
             v |= (u16)(1u << b);
     return v;
 }
-
 /* (coop_world_pkg_evbits, HOOKS.md wpw-meet) the bits our events set and clear: the level's switch bits and its
    one-way bit, left by a meeting's union of the members' blobs (coop_meet_sync) */
 static u32 coop_wpw_evbits(void) {
@@ -194,6 +196,9 @@ static void coop_wpw_post(CoopWid wid, u8 code, const u8 *p, int n) {
         e->arg[1 + k] = k < n ? p[k] : 0;
     WST(0);
 }
+static void coop_wpw_post1(const struct CoopWpwObj *o, u8 code, u8 v) { /* one byte: 1 a state (an arrival's) */
+    coop_wpw_post(o->wid, code, &v, 1);
+}
 static void coop_wpw_flush(void) {
     if (s_wp.outN == 0)
         return;
@@ -207,111 +212,6 @@ static void coop_wpw_flush(void) {
         WST(1);
     s_wp.outH = (u8)((s_wp.outH + 1) % COOP_WPW_OUT);
     s_wp.outN--;
-}
-
-/* ---- the waters ---- */
-static void coop_wpw_wfull(const struct CoopWpwObj *o, u8 by, u8 n, int atOnce) {
-    const daObjWc_Mizu_c *m = (const daObjWc_Mizu_c *)o->a;
-    struct CoopWpwWater *w = &s_wp.w[o->bit & 1];
-    u8 d[7];
-    if (m == 0)
-        return;
-    d[0] = w->ver;
-    coop_w_put16(d + 1, (u32)(m->m_target_pos_y >> 12));
-    coop_w_put16(d + 3, (u32)(m->m_pos.y >> 12));
-    d[5] = (u8)((by < 4 ? by | 4 : 0) | (atOnce ? 0x80 : 0));
-    d[6] = n;
-    coop_wpw_post(o->wid, COOP_WPW_WFULL, d, 7);
-    WST(5);
-}
-static void coop_wpw_wset(struct CoopWpwObj *o, s32 t, s32 p, int atOnce) {
-    daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)o->a;
-    if (m == 0)
-        return;
-    m->m_target_pos_y = t;
-    if (atOnce) {
-        m->m_pos.y = p;
-        m->m_prev_pos.y = p;
-    }
-    o->val = t;
-    WVF(wF);
-}
-/* the authority's newest W_FULL for this water, taken if it is ours to take */
-static void coop_wpw_wtake(struct CoopWpwObj *o) {
-    struct CoopWpwWater *w = &s_wp.w[o->bit & 1];
-    u8 au, me = (u8)coop_world_me();
-    if (o->a == 0 || !coop_wpw_known() || coop_world_am_authority())
-        return;
-    au = coop_world_authority();
-    if (au >= 4 || !w->got[au].ok)
-        return;
-    if (w->pend) { /* our ask waits: only its answer */
-        if ((w->got[au].by & 7) != (me | 4) || w->got[au].n != w->pendN)
-            return;
-        w->pend = 0;
-    } else if (w->verOk && (s8)(w->got[au].ver - w->ver) <= 0) {
-        return;
-    }
-    coop_wpw_wset(o, (s32)w->got[au].t << 12, (s32)w->got[au].p << 12, !w->verOk || (w->got[au].by & 0x80));
-    w->ver = w->got[au].ver;
-    w->verOk = 1;
-    WST(6);
-}
-/* our player's crystal changed it here */
-static void coop_wpw_wlocal(struct CoopWpwObj *o, s32 t) {
-    struct CoopWpwWater *w = &s_wp.w[o->bit & 1];
-    o->val = t;
-    WVF(wF);
-    if (!s_wp.on)
-        return; /* (no session: ours; the authority's at the next one) */
-    if (coop_wpw_am_auth()) {
-        w->ver++;
-        w->verOk = 1;
-        coop_wpw_wfull(o, COOP_AID_NONE, 0, 0);
-        return;
-    }
-    {
-        u8 d[4];
-        w->n++;
-        w->pend = 1;
-        w->pendN = w->n;
-        w->pendF = 0;
-        w->pendT = t;
-        w->tries = 1;
-        d[0] = w->ver;
-        coop_w_put16(d + 1, (u32)(t >> 12));
-        d[3] = w->n;
-        coop_wpw_post(o->wid, COOP_WPW_WCHG, d, 4);
-        WST(4);
-    }
-}
-static void coop_wpw_wwait(struct CoopWpwObj *o) { /* our ask, unanswered: again, or ours if we are the authority now */
-    struct CoopWpwWater *w = &s_wp.w[o->bit & 1];
-    if (!w->pend || ++w->pendF < COOP_WPW_ASK)
-        return;
-    w->pendF = 0;
-    if (coop_wpw_am_auth()) {
-        w->pend = 0;
-        if (o->a != 0 && ((daObjWc_Mizu_c *)o->a)->m_target_pos_y == w->pendT) {
-            w->ver++;
-            w->verOk = 1;
-            coop_wpw_wfull(o, COOP_AID_NONE, 0, 0);
-        }
-        return;
-    }
-    if (w->tries >= 3) {
-        w->pend = 0; /* (lost three times: the authority's newest, as the others) */
-        return;
-    }
-    {
-        u8 d[4];
-        w->tries++;
-        d[0] = w->ver;
-        coop_w_put16(d + 1, (u32)(w->pendT >> 12));
-        d[3] = w->pendN;
-        coop_wpw_post(o->wid, COOP_WPW_WCHG, d, 4);
-        WST(4);
-    }
 }
 
 /* ---- the switches and the level's bits ---- */
@@ -353,6 +253,21 @@ static void coop_wpw_sw_send(const struct CoopWpwObj *o, int asState) {
     WST(10);
 }
 
+/* ---- each level's part: what the shared part asks of an object of another kind than a switch ---- */
+enum {
+    COOP_WPO_INIT,   /* new here: its state as it is now */
+    COOP_WPO_WATCH,  /* each frame (a 0: not here now): what our player did to it, out */
+    COOP_WPO_EVENT,  /* one of our COOP_WEV_CLASS events about it (a: its actor, here) */
+    COOP_WPO_BURST,  /* the authority's, at an arrival: its state, at once */
+    COOP_WPO_MONO,   /* every member's, at an arrival: its one-way state (1: one went) */
+    COOP_WPO_TAKE,   /* the authority's stored state, once it is known */
+    COOP_WPO_FOLLOW, /* the one-way bit set here: what follows it */
+    COOP_WPO_NOW,    /* the one-way bit set just now elsewhere (e->from's player): as there */
+    COOP_WPO_RESET,  /* a session begins */
+    COOP_WPO_AUTH    /* the authority is ours */
+};
+static int coop_wpw_part(int op, struct CoopWpwObj *o, dActor_c *a, const CoopWorldEv *e);
+
 /* ---- what follows the one-way bit here (an arrival's, or a console's that came first) ---- */
 static void coop_wpw_follow(void) {
     int k;
@@ -360,35 +275,18 @@ static void coop_wpw_follow(void) {
         return;
     for (k = 0; k < s_wp.n; k++) {
         struct CoopWpwObj *o = &s_wp.o[k];
-        dActor_c *a = o->a;
-        if (a == 0 || a->should_be_killed)
-            continue;
-        if (o->kind == COOP_WPK_CORK || a->actor_id_value == PROFILE_TD_FUTA || a->actor_id_value == PROFILE_TD_WATER) {
-            a->mark_for_destruction(); /* (as their start does with the bit: TT_WATER drains by itself) */
-            o->st = 1;
-            WST(14);
-        } else if (o->kind == COOP_WPK_TOP && ((daObjDlPyramid_c *)a)->m_state == 0) {
-            int j;
-            for (j = 0; j < s_wp.n; j++) /* (sunk elsewhere: its plates and itself gone, as at its end) */
-                if (s_wp.o[j].kind == COOP_WPK_PLATE && s_wp.o[j].a != 0 && !s_wp.o[j].a->should_be_killed) {
-                    s_wp.o[j].a->mark_for_destruction();
-                    s_wp.o[j].st = 1;
-                }
-            a->mark_for_destruction();
-            o->st = 1;
-            dMap_c::update_level_specific();
-            WST(14);
-        }
+        if (o->a != 0 && !o->a->should_be_killed)
+            coop_wpw_part(COOP_WPO_FOLLOW, o, o->a, 0);
     }
 }
 
 /* ---- a member's arrival ---- */
-static void coop_wpw_burst(void) { /* the authority's: its waters at once, its switch bits, its ticking switches */
+static void coop_wpw_burst(void) { /* the authority's: its level state at once (WDW's waters), its switch bits, its ticking switches */
     int k;
     u16 m = (u16)(s_wp.eMask & ~s_wp.eMono);
     for (k = 0; k < s_wp.n; k++)
-        if (s_wp.o[k].kind == COOP_WPK_WATER && s_wp.o[k].a != 0)
-            coop_wpw_wfull(&s_wp.o[k], COOP_AID_NONE, 0, 1);
+        if (s_wp.o[k].a != 0)
+            coop_wpw_part(COOP_WPO_BURST, &s_wp.o[k], s_wp.o[k].a, 0);
     if (m != 0) {
         u8 d[4];
         coop_w_put16(d, s_wp.eSeen & m);
@@ -402,28 +300,18 @@ static void coop_wpw_burst(void) { /* the authority's: its waters at once, its s
 }
 static void coop_wpw_mono(void) { /* every member's: what only goes one way */
     int k;
-    u8 d[1];
     u16 v = (u16)(s_wp.eSeen & s_wp.eMono);
     if (v != 0)
         coop_wpw_echg(v, 0, 0);
-    d[0] = 1;
-    for (k = 0; k < s_wp.n; k++) {
-        const struct CoopWpwObj *o = &s_wp.o[k];
-        if (o->kind == COOP_WPK_PILLAR && o->st)
-            coop_wpw_post(o->wid, COOP_WPW_POUND, d, 1);
-        else if (o->kind == COOP_WPK_PLATE && o->seen == 2)
-            coop_wpw_post(o->wid, COOP_WPW_PLATE, d, 1);
-        else if (o->kind == COOP_WPK_SHIP && o->st)
-            coop_wpw_post(o->wid, COOP_WPW_DRAIN, d, 1);
-        else
-            continue;
-        WST(13);
-    }
+    for (k = 0; k < s_wp.n; k++)
+        if (coop_wpw_part(COOP_WPO_MONO, &s_wp.o[k], s_wp.o[k].a, 0))
+            WST(13);
 }
 
 /* ---- each frame ---- */
 static void coop_wpw_level(s8 lv) {
     MI_CpuClear8(&s_wp, sizeof(s_wp));
+    MI_CpuClear8(s_wpw_wdw, sizeof(s_wpw_wdw)); /* (WDW's part's: its overlay's own, later) */
     s_wp.level = lv;
     s_wp.lvlOk = 1;
     if (lv == SUBLEVEL_TIBI_DEKA_D || lv == SUBLEVEL_TIBI_DEKA_T || lv == SUBLEVEL_DESERT_LAND)
@@ -458,10 +346,7 @@ static void coop_wpw_scan(void) {
             o->wid = w;
             o->kind = (u8)kind;
             o->by = COOP_AID_NONE;
-            if (kind == COOP_WPK_WATER) {
-                o->bit = ((daObjWc_Mizu_c *)a)->m_use_spawn_pos_y & 1;
-                o->val = ((daObjWc_Mizu_c *)a)->m_target_pos_y;
-            } else if (kind == COOP_WPK_SWITCH) {
+            if (kind == COOP_WPK_SWITCH) {
                 o->bit = ((daObjSwitch_c *)a)->m_event_bit & 15;
                 o->st = (u8)((daObjSwitch_c *)a)->m_state;
                 s_wp.eMask |= (u16)(1u << o->bit);
@@ -469,10 +354,8 @@ static void coop_wpw_scan(void) {
                     s_wp.eSeen |= (u16)(1u << o->bit);
                 else
                     s_wp.eSeen &= (u16)~(1u << o->bit);
-            } else if (kind == COOP_WPK_PILLAR) {
-                o->st = ((daObjC0_Switch_c *)a)->m_pressed != 0;
-            } else if (kind == COOP_WPK_SHIP) {
-                o->st = ((daObjKsWater_c *)a)->m_chests_open != 0;
+            } else {
+                coop_wpw_part(COOP_WPO_INIT, o, a, 0);
             }
             s_wp.any = 1;
         }
@@ -484,16 +367,14 @@ static void coop_wpw_scan(void) {
             s_wp.o[k].seen = 2;
 }
 static void coop_wpw_session(void) {
-    int on = coop_world_on();
+    int on = coop_world_on(), k;
     u8 me = (u8)coop_world_me();
     u8 mem = on ? (u8)coop_world_members() : 0, others = (u8)(mem & ~(1u << me));
     if (on && !s_wp.on) { /* a session begins: the authority's state to take, ours to give */
         s_wp.eAdopt = 0;
         s_wp.eGotOk = 0;
-        s_wp.w[0].verOk = s_wp.w[1].verOk = 0;
-        s_wp.w[0].pend = s_wp.w[1].pend = 0;
-        MI_CpuClear8(s_wp.w[0].got, sizeof(s_wp.w[0].got));
-        MI_CpuClear8(s_wp.w[1].got, sizeof(s_wp.w[1].got));
+        for (k = 0; k < s_wp.n; k++)
+            coop_wpw_part(COOP_WPO_RESET, &s_wp.o[k], s_wp.o[k].a, 0);
         s_wp.burstMem = s_wp.monoMem = 0;
         s_wp.auth = COOP_AID_NONE;
     }
@@ -509,7 +390,8 @@ static void coop_wpw_session(void) {
         if (au == me && ((others & ~s_wp.burstMem) || s_wp.auth != me))
             coop_wpw_burst(); /* (a member new, or the authority now ours) */
         if (au == me) {
-            s_wp.w[0].verOk = s_wp.w[1].verOk = 1;
+            for (k = 0; k < s_wp.n; k++)
+                coop_wpw_part(COOP_WPO_AUTH, &s_wp.o[k], s_wp.o[k].a, 0);
             s_wp.eAdopt = 1;
         }
         s_wp.burstMem = au == me ? others : 0;
@@ -524,50 +406,21 @@ static void coop_wpw_watch(void) {
     for (k = 0; k < s_wp.n; k++) {
         struct CoopWpwObj *o = &s_wp.o[k];
         dActor_c *a = o->a;
-        if (o->kind == COOP_WPK_PLATE) {
-            if (o->seen == 2 && !o->st) { /* (touched by our player: gone at once) */
-                o->st = 1;
-                coop_wpw_post(o->wid, COOP_WPW_PLATE, 0, 0);
-                WST(13);
-            }
+        u8 s;
+        if (o->kind != COOP_WPK_SWITCH) {
+            coop_wpw_part(COOP_WPO_WATCH, o, a, 0);
             continue;
         }
         if (a == 0)
             continue;
-        switch (o->kind) {
-        case COOP_WPK_WATER: {
-            s32 t = ((daObjWc_Mizu_c *)a)->m_target_pos_y;
-            if (t != o->val)
-                coop_wpw_wlocal(o, t);
-            coop_wpw_wwait(o);
-            break;
-        }
-        case COOP_WPK_SWITCH: {
-            u8 s = (u8)((daObjSwitch_c *)a)->m_state;
-            o->act = (u8)(o->st != COOP_WPW_SW_IDLE || s != COOP_WPW_SW_IDLE);
-            if (o->st == COOP_WPW_SW_IDLE && s != COOP_WPW_SW_IDLE) { /* pressed by our player */
-                o->by = COOP_AID_NONE;
-                o->st = s;
-                coop_wpw_sw_send(o, 0);
-            }
+        s = (u8)((daObjSwitch_c *)a)->m_state;
+        o->act = (u8)(o->st != COOP_WPW_SW_IDLE || s != COOP_WPW_SW_IDLE);
+        if (o->st == COOP_WPW_SW_IDLE && s != COOP_WPW_SW_IDLE) { /* pressed by our player */
+            o->by = COOP_AID_NONE;
             o->st = s;
-            break;
+            coop_wpw_sw_send(o, 0);
         }
-        case COOP_WPK_PILLAR:
-            if (!o->st && ((daObjC0_Switch_c *)a)->m_pressed) {
-                o->st = 1;
-                coop_wpw_post(o->wid, COOP_WPW_POUND, 0, 0);
-                WST(13);
-            }
-            break;
-        case COOP_WPK_SHIP:
-            if (!o->st && ((daObjKsWater_c *)a)->m_chests_open) {
-                o->st = 1;
-                coop_wpw_post(o->wid, COOP_WPW_DRAIN, 0, 0);
-                WST(13);
-            }
-            break;
-        }
+        o->st = s;
     }
     cur = coop_wpw_bits();
     diff = (u16)(cur ^ s_wp.eSeen);
@@ -610,8 +463,7 @@ static void coop_wpw_take(void) {
     int k;
     u8 au;
     for (k = 0; k < s_wp.n; k++)
-        if (s_wp.o[k].kind == COOP_WPK_WATER)
-            coop_wpw_wtake(&s_wp.o[k]);
+        coop_wpw_part(COOP_WPO_TAKE, &s_wp.o[k], s_wp.o[k].a, 0);
     if (s_wp.eAdopt || !coop_wpw_known() || coop_world_am_authority())
         return;
     au = coop_world_authority();
@@ -622,6 +474,7 @@ static void coop_wpw_take(void) {
         WST(9);
     }
 }
+
 #if COOP_DEBUG
 static void coop_wpw_view(void) {
     CoopWpwView *v = &g_coop_wpw_view;
@@ -637,8 +490,8 @@ static void coop_wpw_view(void) {
     v->F = s_wp.F;
     v->band = g_level_entry_band;
     for (k = 0; k < 2; k++) {
-        v->ver[k] = s_wp.w[k].ver;
-        v->pend[k] = s_wp.w[k].pend;
+        v->ver[k] = s_wpw_wdw[k].ver;
+        v->pend[k] = s_wpw_wdw[k].pend;
     }
     {
         int pl = 0, pi = 0;
@@ -749,19 +602,11 @@ static void coop_wpw_level_in(const CoopWorldEv *e) {
         set &= (u16)~s_wp.eSeen;
         clr &= s_wp.eSeen;
         if (e->arg[5] && ((set >> COOP_WPW_MONO_BIT) & 1) && (s_wp.eMono & (1u << COOP_WPW_MONO_BIT))) {
-            int k; /* just now elsewhere: the cork pounded, the pyramid at its end, as there */
+            int k; /* just now elsewhere: as there (THI's cork pounded, SSL's pyramid at its end) */
             for (k = 0; k < s_wp.n; k++) {
                 struct CoopWpwObj *c = &s_wp.o[k];
-                if (c->a == 0 || c->a->should_be_killed)
-                    continue;
-                if (c->kind == COOP_WPK_CORK) {
-                    daPly_c *p = coop_world_player(from);
-                    ((daObjTtFuta_c *)c->a)->on_ground_pounded(p != 0 ? *(dActor_c *)p : *c->a);
-                    c->st = 1;
-                } else if (c->kind == COOP_WPK_TOP && ((daObjDlPyramid_c *)c->a)->m_state == 0) {
-                    ((daObjDlPyramid_c *)c->a)->finish_descent();
-                    c->st = 1;
-                }
+                if (c->a != 0 && !c->a->should_be_killed)
+                    coop_wpw_part(COOP_WPO_NOW, c, c->a, e);
             }
         }
         coop_wpw_bits_set(set, clr);
@@ -773,98 +618,272 @@ static void coop_wpw_level_in(const CoopWorldEv *e) {
 /* ---- our events in (CoopWorldClass.event: a is the object of the wid, alive here) ---- */
 static void coop_wpw_event(dActor_c *a, const CoopWorldEv *e) {
     struct CoopWpwObj *o;
-    u8 me = (u8)coop_world_me(), from = (u8)(e->from & 3);
+    daObjSwitch_c *s = (daObjSwitch_c *)a;
     if (e->type != COOP_WEV_CLASS || (u32)e->arg[0] - COOP_WPW_WFULL > COOP_WPW_DRAIN - COOP_WPW_WFULL)
         return;
     o = coop_wpw_obj(coop_world_wid(a));
     WST(3);
-    switch (e->arg[0]) {
-    case COOP_WPW_WFULL: {
-        struct CoopWpwWater *w;
-        if (o == 0 || o->kind != COOP_WPK_WATER)
-            return;
-        w = &s_wp.w[o->bit & 1];
-        if (!w->got[from].ok || (s8)(e->arg[1] - w->got[from].ver) >= 0 || (e->arg[6] & 7) == (me | 4)) {
-            w->got[from].ok = 1;
-            w->got[from].ver = e->arg[1];
-            w->got[from].t = (s16)coop_w_get16(e->arg + 2);
-            w->got[from].p = (s16)coop_w_get16(e->arg + 4);
-            w->got[from].by = e->arg[6];
-            w->got[from].n = e->arg[7];
+    if (o == 0)
+        return;
+    if (e->arg[0] != COOP_WPW_SW) {
+        coop_wpw_part(COOP_WPO_EVENT, o, a, e);
+        return;
+    }
+    if (o->kind != COOP_WPK_SWITCH)
+        return;
+    o->a = a;
+    if (s->m_state == COOP_WPW_SW_IDLE) {
+        if (e->arg[4] && e->arg[1] == COOP_WPW_SW_TICKING) { /* (an arrival: ticking for as long as there) */
+            s->set_state(COOP_WPW_SW_TICKING);
+            s->m_timer = (u16)(coop_w_get16(e->arg + 2) + COOP_WPW_SW_LAG);
+            s->m_draw_scale.y = FX32_CONST(0.2);
+            s->m_displacement_y = FX32_CONST(48);
+        } else if (!e->arg[4] || e->arg[1] == COOP_WPW_SW_PRESSED) {
+            s->set_state(COOP_WPW_SW_PRESSED);
         }
-        if (o->a == 0)
-            o->a = a;
+        o->by = (u8)(e->from & 3); /* (its bit: its presser's to send) */
+        WST(11);
+    }
+    o->st = (u8)s->m_state;
+}
+
+/* ======== each level's part (its overlay's, later: reached only through coop_wpw_part) ======== */
+
+/* ---- WDW: the two waters (WC_MIZU), a crystal's height, the authority's ---- */
+static void coop_wpw_wfull(const struct CoopWpwObj *o, u8 by, u8 n, int atOnce) {
+    const daObjWc_Mizu_c *m = (const daObjWc_Mizu_c *)o->a;
+    struct CoopWpwWater *w = &s_wpw_wdw[o->bit & 1];
+    u8 d[7];
+    if (m == 0)
+        return;
+    d[0] = w->ver;
+    coop_w_put16(d + 1, (u32)(m->m_target_pos_y >> 12));
+    coop_w_put16(d + 3, (u32)(m->m_pos.y >> 12));
+    d[5] = (u8)((by < 4 ? by | 4 : 0) | (atOnce ? 0x80 : 0));
+    d[6] = n;
+    coop_wpw_post(o->wid, COOP_WPW_WFULL, d, 7);
+    WST(5);
+}
+static void coop_wpw_wset(struct CoopWpwObj *o, s32 t, s32 p, int atOnce) {
+    daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)o->a;
+    if (m == 0)
+        return;
+    m->m_target_pos_y = t;
+    if (atOnce) {
+        m->m_pos.y = p;
+        m->m_prev_pos.y = p;
+    }
+    o->val = t;
+    WVF(wF);
+}
+/* the authority's newest W_FULL for this water, taken if it is ours to take */
+static void coop_wpw_wtake(struct CoopWpwObj *o) {
+    struct CoopWpwWater *w = &s_wpw_wdw[o->bit & 1];
+    u8 au, me = (u8)coop_world_me();
+    if (o->a == 0 || !coop_wpw_known() || coop_world_am_authority())
+        return;
+    au = coop_world_authority();
+    if (au >= 4 || !w->got[au].ok)
+        return;
+    if (w->pend) { /* our ask waits: only its answer */
+        if ((w->got[au].by & 7) != (me | 4) || w->got[au].n != w->pendN)
+            return;
+        w->pend = 0;
+    } else if (w->verOk && (s8)(w->got[au].ver - w->ver) <= 0) {
+        return;
+    }
+    coop_wpw_wset(o, (s32)w->got[au].t << 12, (s32)w->got[au].p << 12, !w->verOk || (w->got[au].by & 0x80));
+    w->ver = w->got[au].ver;
+    w->verOk = 1;
+    WST(6);
+}
+static void coop_wpw_wask(struct CoopWpwObj *o) { /* our ask (again) */
+    struct CoopWpwWater *w = &s_wpw_wdw[o->bit & 1];
+    u8 d[4];
+    w->tries++;
+    d[0] = w->ver;
+    coop_w_put16(d + 1, (u32)(w->pendT >> 12));
+    d[3] = w->pendN;
+    coop_wpw_post(o->wid, COOP_WPW_WCHG, d, 4);
+    WST(4);
+}
+/* our player's crystal changed it here */
+static void coop_wpw_wlocal(struct CoopWpwObj *o, s32 t) {
+    struct CoopWpwWater *w = &s_wpw_wdw[o->bit & 1];
+    o->val = t;
+    WVF(wF);
+    if (!s_wp.on)
+        return; /* (no session: ours; the authority's at the next one) */
+    if (coop_wpw_am_auth()) {
+        w->ver++;
+        w->verOk = 1;
+        coop_wpw_wfull(o, COOP_AID_NONE, 0, 0);
+        return;
+    }
+    w->n++;
+    w->pend = 1;
+    w->pendN = w->n;
+    w->pendF = 0;
+    w->pendT = t;
+    w->tries = 0;
+    coop_wpw_wask(o);
+}
+static void coop_wpw_wwait(struct CoopWpwObj *o) { /* our ask, unanswered: again, or ours if we are the authority now */
+    struct CoopWpwWater *w = &s_wpw_wdw[o->bit & 1];
+    if (!w->pend || ++w->pendF < COOP_WPW_ASK)
+        return;
+    w->pendF = 0;
+    if (coop_wpw_am_auth()) {
+        w->pend = 0;
+        if (o->a != 0 && ((daObjWc_Mizu_c *)o->a)->m_target_pos_y == w->pendT) {
+            w->ver++;
+            w->verOk = 1;
+            coop_wpw_wfull(o, COOP_AID_NONE, 0, 0);
+        }
+        return;
+    }
+    if (w->tries >= 3) {
+        w->pend = 0; /* (lost three times: the authority's newest, as the others) */
+        return;
+    }
+    coop_wpw_wask(o);
+}
+static int coop_wpw_wdw(int op, struct CoopWpwObj *o, dActor_c *a, const CoopWorldEv *e) {
+    daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)a;
+    struct CoopWpwWater *w = &s_wpw_wdw[o->bit & 1];
+    switch (op) {
+    case COOP_WPO_INIT:
+        o->bit = m->m_use_spawn_pos_y & 1;
+        o->val = m->m_target_pos_y;
+        break;
+    case COOP_WPO_WATCH:
+        if (m == 0)
+            break;
+        if (m->m_target_pos_y != o->val)
+            coop_wpw_wlocal(o, m->m_target_pos_y);
+        coop_wpw_wwait(o);
+        break;
+    case COOP_WPO_BURST:
+        coop_wpw_wfull(o, COOP_AID_NONE, 0, 1);
+        break;
+    case COOP_WPO_TAKE:
         coop_wpw_wtake(o);
         break;
-    }
-    case COOP_WPW_WCHG: { /* (the authority: the first ask on its newest version holds) */
-        struct CoopWpwWater *w;
-        daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)a;
-        s32 t = (s32)(s16)coop_w_get16(e->arg + 2) << 12;
-        if (o == 0 || o->kind != COOP_WPK_WATER || !coop_wpw_am_auth())
-            return;
-        o->a = a;
-        w = &s_wp.w[o->bit & 1];
-        if (e->arg[1] == w->ver && m->m_target_pos_y != t) {
-            m->m_target_pos_y = t;
-            o->val = t;
-            w->ver++;
-            WVF(wF);
-        } else if (m->m_target_pos_y != t) {
-            WST(7);
-        }
-        coop_wpw_wfull(o, from, e->arg[4], 0);
+    case COOP_WPO_RESET:
+        w->verOk = 0;
+        w->pend = 0;
+        MI_CpuClear8(w->got, sizeof(w->got));
         break;
-    }
-    case COOP_WPW_SW: {
-        daObjSwitch_c *s = (daObjSwitch_c *)a;
-        if (o == 0 || o->kind != COOP_WPK_SWITCH)
-            return;
-        o->a = a;
-        if (s->m_state == COOP_WPW_SW_IDLE) {
-            if (e->arg[4] && e->arg[1] == COOP_WPW_SW_TICKING) { /* (an arrival: ticking for as long as there) */
-                s->set_state(COOP_WPW_SW_TICKING);
-                s->m_timer = (u16)(coop_w_get16(e->arg + 2) + COOP_WPW_SW_LAG);
-                s->m_draw_scale.y = FX32_CONST(0.2);
-                s->m_displacement_y = FX32_CONST(48);
-            } else if (!e->arg[4] || e->arg[1] == COOP_WPW_SW_PRESSED) {
-                s->set_state(COOP_WPW_SW_PRESSED);
+    case COOP_WPO_AUTH:
+        w->verOk = 1;
+        break;
+    case COOP_WPO_EVENT: {
+        u8 me = (u8)coop_world_me(), from = (u8)(e->from & 3);
+        if (e->arg[0] == COOP_WPW_WFULL) {
+            if (!w->got[from].ok || (s8)(e->arg[1] - w->got[from].ver) >= 0 || (e->arg[6] & 7) == (me | 4)) {
+                w->got[from].ok = 1;
+                w->got[from].ver = e->arg[1];
+                w->got[from].t = (s16)coop_w_get16(e->arg + 2);
+                w->got[from].p = (s16)coop_w_get16(e->arg + 4);
+                w->got[from].by = e->arg[6];
+                w->got[from].n = e->arg[7];
             }
-            o->by = from; /* (its bit: its presser's to send) */
-            WST(11);
+            if (o->a == 0)
+                o->a = a;
+            coop_wpw_wtake(o);
+        } else if (e->arg[0] == COOP_WPW_WCHG && coop_wpw_am_auth()) { /* (the authority: the first ask on its newest version holds) */
+            s32 t = (s32)(s16)coop_w_get16(e->arg + 2) << 12;
+            o->a = a;
+            if (e->arg[1] == w->ver && m->m_target_pos_y != t) {
+                m->m_target_pos_y = t;
+                o->val = t;
+                w->ver++;
+                WVF(wF);
+            } else if (m->m_target_pos_y != t) {
+                WST(7);
+            }
+            coop_wpw_wfull(o, from, e->arg[4], 0);
         }
-        o->st = (u8)s->m_state;
         break;
     }
-    case COOP_WPW_POUND:
-        if (o == 0 || o->kind != COOP_WPK_PILLAR)
-            return;
-        o->a = a;
-        if (!((daObjC0_Switch_c *)a)->m_pressed) {
-            daPly_c *p = coop_world_player(from);
-            ((daObjC0_Switch_c *)a)->on_ground_pounded(p != 0 ? *(dActor_c *)p : *a);
-            WST(14);
-        }
+    }
+    return 0;
+}
+
+/* ---- THI (both sizes): the cork (TT_FUTA) and the huge island's cover and water (TD_*), Event bit 0xe ---- */
+static int coop_wpw_thi(int op, struct CoopWpwObj *o, dActor_c *a, const CoopWorldEv *e) {
+    if (op == COOP_WPO_FOLLOW) {
+        a->mark_for_destruction(); /* (as their start does with the bit: TT_WATER drains by itself) */
         o->st = 1;
-        break;
-    case COOP_WPW_PLATE: {
-        daObjDlPyramidDummy_c *d = (daObjDlPyramidDummy_c *)a;
-        if (o == 0 || o->kind != COOP_WPK_PLATE)
-            return;
-        o->st = 1; /* (gone here too: not sent again) */
-        if (d->m_cylinder.other_owner == 0) { /* (met here this frame: its own code counts it) */
-            daObjDlPyramid_c *top = (daObjDlPyramid_c *)dActor_c::find_with_id(d->m_pyramid_top_id);
-            if (top != 0)
-                ++top->m_num_tags_triggered;
-            d->mark_for_destruction();
-            WST(14);
-        }
-        break;
+        WST(14);
+    } else if (op == COOP_WPO_NOW && o->kind == COOP_WPK_CORK) {
+        daPly_c *p = coop_world_player(e->from & 3);
+        ((daObjTtFuta_c *)a)->on_ground_pounded(p != 0 ? *(dActor_c *)p : *a);
+        o->st = 1;
     }
-    case COOP_WPW_DRAIN: {
-        daObjKsWater_c *s = (daObjKsWater_c *)a;
-        if (o == 0 || o->kind != COOP_WPK_SHIP)
-            return;
+    return 0;
+}
+
+/* ---- SSL: the pyramid's plates (DL_PYRAMID_DUMMY) and its top (DL_PYRAMID), Event bit 0xe ---- */
+static int coop_wpw_ssl(int op, struct CoopWpwObj *o, dActor_c *a, const CoopWorldEv *e) {
+    if (o->kind == COOP_WPK_PLATE) {
+        daObjDlPyramidDummy_c *d = (daObjDlPyramidDummy_c *)a;
+        if (op == COOP_WPO_WATCH && o->seen == 2 && !o->st) { /* (touched by our player: gone at once) */
+            o->st = 1;
+            coop_wpw_post(o->wid, COOP_WPW_PLATE, 0, 0);
+            WST(13);
+        } else if (op == COOP_WPO_MONO && o->seen == 2) {
+            coop_wpw_post1(o, COOP_WPW_PLATE, 1);
+            return 1;
+        } else if (op == COOP_WPO_EVENT && e->arg[0] == COOP_WPW_PLATE) {
+            o->st = 1; /* (gone here too: not sent again) */
+            if (d->m_cylinder.other_owner == 0) { /* (met here this frame: its own code counts it) */
+                daObjDlPyramid_c *top = (daObjDlPyramid_c *)dActor_c::find_with_id(d->m_pyramid_top_id);
+                if (top != 0)
+                    ++top->m_num_tags_triggered;
+                d->mark_for_destruction();
+                WST(14);
+            }
+        }
+        return 0;
+    }
+    if ((op != COOP_WPO_FOLLOW && op != COOP_WPO_NOW) || ((daObjDlPyramid_c *)a)->m_state != 0)
+        return 0; /* (the top: only what follows its bit) */
+    if (op == COOP_WPO_FOLLOW) {
+        int j;
+        for (j = 0; j < s_wp.n; j++) /* (sunk elsewhere: its plates and itself gone, as at its end) */
+            if (s_wp.o[j].kind == COOP_WPK_PLATE && s_wp.o[j].a != 0 && !s_wp.o[j].a->should_be_killed) {
+                s_wp.o[j].a->mark_for_destruction();
+                s_wp.o[j].st = 1;
+            }
+        a->mark_for_destruction();
+        o->st = 1;
+        dMap_c::update_level_specific();
+        WST(14);
+    } else if (op == COOP_WPO_NOW) {
+        ((daObjDlPyramid_c *)a)->finish_descent();
+        o->st = 1;
+    }
+    return 0;
+}
+
+/* ---- JRB: the sunken ship's water (KS_MIZU) ---- */
+static int coop_wpw_jrb(int op, struct CoopWpwObj *o, dActor_c *a, const CoopWorldEv *e) {
+    daObjKsWater_c *s = (daObjKsWater_c *)a;
+    if (op == COOP_WPO_INIT) {
+        o->st = s->m_chests_open != 0;
+    } else if (op == COOP_WPO_WATCH) {
+        if (s != 0 && !o->st && s->m_chests_open) {
+            o->st = 1;
+            coop_wpw_post(o->wid, COOP_WPW_DRAIN, 0, 0);
+            WST(13);
+        }
+    } else if (op == COOP_WPO_MONO) {
+        if (o->st) {
+            coop_wpw_post1(o, COOP_WPW_DRAIN, 1);
+            return 1;
+        }
+    } else if (op == COOP_WPO_EVENT && e->arg[0] == COOP_WPW_DRAIN) {
         if (!s->m_chests_open) {
             s->m_chests_open = 1;
             if (e->arg[1]) {
@@ -874,12 +893,51 @@ static void coop_wpw_event(dActor_c *a, const CoopWorldEv *e) {
             WST(14);
         }
         o->st = 1;
-        break;
     }
-    }
+    return 0;
 }
 
-/* ---- TTC's band (G1 carries it: HOOKS.md, lots/wpw.md) ---- */
+/* ---- the castle's basement: the pillars (C0_SWITCH; the water drains by its save flag) ---- */
+static int coop_wpw_cb(int op, struct CoopWpwObj *o, dActor_c *a, const CoopWorldEv *e) {
+    daObjC0_Switch_c *c = (daObjC0_Switch_c *)a;
+    if (op == COOP_WPO_INIT) {
+        o->st = c->m_pressed != 0;
+    } else if (op == COOP_WPO_WATCH) {
+        if (c != 0 && !o->st && c->m_pressed) {
+            o->st = 1;
+            coop_wpw_post(o->wid, COOP_WPW_POUND, 0, 0);
+            WST(13);
+        }
+    } else if (op == COOP_WPO_MONO) {
+        if (o->st) {
+            coop_wpw_post1(o, COOP_WPW_POUND, 1);
+            return 1;
+        }
+    } else if (op == COOP_WPO_EVENT && e->arg[0] == COOP_WPW_POUND) {
+        o->a = a;
+        if (!c->m_pressed) {
+            daPly_c *p = coop_world_player(e->from & 3);
+            c->on_ground_pounded(p != 0 ? *(dActor_c *)p : *a);
+            WST(14);
+        }
+        o->st = 1;
+    }
+    return 0;
+}
+
+/* an object's level part, by its kind (each kind is one level's: its overlay is in, later) */
+static int coop_wpw_part(int op, struct CoopWpwObj *o, dActor_c *a, const CoopWorldEv *e) {
+    switch (o->kind) {
+    case COOP_WPK_WATER: return coop_wpw_wdw(op, o, a, e);
+    case COOP_WPK_CORK: case COOP_WPK_STILL: return coop_wpw_thi(op, o, a, e);
+    case COOP_WPK_PLATE: case COOP_WPK_TOP: return coop_wpw_ssl(op, o, a, e);
+    case COOP_WPK_SHIP: return coop_wpw_jrb(op, o, a, e);
+    case COOP_WPK_PILLAR: return coop_wpw_cb(op, o, a, e);
+    }
+    return 0;
+}
+
+/* ---- TTC's band (G12 carries it: HOOKS.md, lots/wpw.md): band_out the shared part's, band_in TTC's ---- */
 #ifdef COOP_ACTOR_TICK
 #define COOP_WPW_TICK0(a) (COOP_ACTOR_TICK(a) = 0) /* (set back to its start: G1's clock brings it to the authority's tick) */
 #else

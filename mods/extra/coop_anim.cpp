@@ -848,14 +848,19 @@ extern TexPatternFileRef s_ent_obj_y_tx_wait_tex_seq;
 extern EntAnimSlot *s_wait_anims_by_player[];
 static u8 s_dress_look[4];     /* each figure's look + 1 (c | nc << 2): 0 the lobby's Yoshi */
 static s32 s_dress_yoshi_colour[4];
-static void *s_dress_scene;
+static u32 s_dress_scene;      /* the lobby they are of: its scene's unique_id */
 extern "C" void coop_lobby_dress(CoopLobby *l, VsEntryPlayer *f, int p, int c, int nc) {
     SharedFileRef *m = (SharedFileRef *)l->fp;
     BMDFile *head;
     u32 i, k;
     int look = c == 3 ? 0 : (c | nc << 2) + 1;
-    if (s_dress_scene != (void *)g_current_scene) { /* a new lobby: its figures are Yoshis */
-        s_dress_scene = (void *)g_current_scene;
+    /* a new lobby: its figures are Yoshis. Told by the scene's number, not
+       its address: the lobby after a Save & Quit (HOST or JOIN again) is
+       made where the last one was, and its Yoshis kept the last one's
+       looks, so a figure whose look had not changed stayed a Yoshi (the
+       host's figures, the hovered room's host on a guest: issue #56) */
+    if (s_dress_scene != g_current_scene->unique_id) {
+        s_dress_scene = g_current_scene->unique_id;
         for (i = 0; i < 4; i++)
             s_dress_look[i] = 0;
     }

@@ -135,6 +135,7 @@ static u32 coop_world_lv_evbits(void) { /* (every line's: resident, its level lo
         m |= s_lv_lines[k].ev;
     return m;
 }
+#include "coop_world/w_b4.inc" /* (WP-B4: the boss Bullies, Chief Chilly, his arena's ice) */
 
 /* the walkers: their place from their decider, their own code everywhere */
 #define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0}
@@ -146,6 +147,13 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* WP-B4 (w_b4.inc): the level authority's, its snapshot first in its record (coop_b4_frame) */
+    {PROFILE_BOSS_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put, coop_b4_bully_take, coop_b4_boss_event, coop_b4_want},
+    {PROFILE_ICE_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put, coop_b4_bully_take, coop_b4_boss_event, coop_b4_want},
+    {PROFILE_KING_DONKETU, COOP_B4_CSNAP, COOP_WCF_ALWAYS, coop_b4_chilly_put, coop_b4_chilly_take, coop_b4_boss_event, coop_b4_want},
+    {PROFILE_EWB_ICE_A, 0, 0, 0, 0, coop_b4_ice_event, 0},
+    {PROFILE_EWB_ICE_B, 0, 0, 0, 0, coop_b4_ice_event, 0},
+    {PROFILE_EWB_ICE_C, 0, 0, 0, 0, coop_b4_ice_event, 0},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -173,6 +181,7 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
     /* (the resident packages' lines: here) */
+    coop_b4_frame();
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -184,6 +193,8 @@ static void coop_world_pkg_play(const CoopWorldEv *e) {
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
     /* (the resident packages' lines: here) */
+    if (coop_b4_meet(t, kind))
+        return 1;
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */

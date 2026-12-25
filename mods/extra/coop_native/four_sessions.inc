@@ -186,6 +186,7 @@ static void coop_plan_give(int a, u8 g, u8 r) {
     s_plan.r[a] = r;
     s_plan.t[a] = 0;
 }
+extern "C" u8 coop_chars_pad(void); /* (coop_four.cpp) */
 extern "C" void coop_sync_plan_make(CoopPlan *out) {
     CoopPlanInfo in[COOP_MAX_PLAYERS];
     int a, b;
@@ -339,7 +340,7 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
     for (a = 0; a < COOP_MAX_PLAYERS; a++)
         out->pl[a] = (u8)(s_plan.g[a] << 3 | s_plan.r[a]);
     out->frOld = s_plan.frOld;
-    out->pad = 0;
+    out->pad = coop_chars_pad(); /* (1.3.9: the guests' characters, coop_four.cpp) */
     out->fr = s_plan.fr;
 }
 /* At the meeting's first common frame, on both consoles alike. */

@@ -10,6 +10,7 @@
 #include "coop_world/w_ride.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+#include "coop_world/w_wpw.inc" /* WP-W: the level's global states */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -171,6 +172,12 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
+    /* WP-W: the level's global states (coop_world/w_wpw.inc): events only */
+    {PROFILE_WC_MIZU, 0, 0, 0, 0, coop_wpw_event},          /* WDW's waters */
+    {PROFILE_HANSWITCH, 0, 0, 0, 0, coop_wpw_event},        /* purple switches */
+    {PROFILE_C0_SWITCH, 0, 0, 0, 0, coop_wpw_event},        /* the basement's pillars */
+    {PROFILE_DL_PYRAMID_DUMMY, 0, 0, 0, 0, coop_wpw_event}, /* the pyramid's plates */
+    {PROFILE_KS_MIZU, 0, 0, 0, 0, coop_wpw_event},          /* the sunken ship's water */
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -202,6 +209,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_wpw_frame(); /* WP-W */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -219,6 +227,7 @@ static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
 static void coop_world_level_in(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
+    if (e->arg[0] >= 0x10 && e->arg[0] < 0x20) coop_wpw_level_in(e); /* WP-W */
     (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */

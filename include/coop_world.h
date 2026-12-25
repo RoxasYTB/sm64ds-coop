@@ -395,6 +395,11 @@ int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from it
                                            its tick its decider's still: n more updates now (COOP_WCLK_RUNS a frame)
                                            or it waits |n| frames, on any console, its decider's too; 0: not a CLOCK
                                            actor here, |n| past COOP_WCLK_SHIFT_MAX, or no place (next frame) */
+/* ---- WP-W: the level's global states (coop_world/w_wpw.inc) ---- */
+#define COOP_WPW_BAND 1         /* (G1's coop_world/w_clock.inc: our band functions, not its defaults) */
+u8   coop_wpw_band_out(void);   /* the band a member takes from us: g_level_entry_band (TTC's, WDW's start) */
+void coop_wpw_band_in(u8 band); /* the authority's band, after our level's start: TTC's mechanisms set again with it */
+extern u32 g_coop_wpw_st[16];   /* (lab counters: w_wpw.inc) */
 
 #ifdef __cplusplus
 }

@@ -173,14 +173,11 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
     /* WP-T, the NPCs' talks (coop_world/w_talk.inc): each talk its talker's
        console's, the NPC busy elsewhere, its reward out once by event. No
-       snapshot: they stand (the snowman's body rolls its retail path from its
-       talk's end, its way at the end its talker's); the head's events ride
-       on its body's. */
+       snapshot: they stand. The mother penguin and the snowman: in Cool,
+       Cool Mountain's overlay (coop_lv10_wpt, its class). */
 #define COOP_WCLASS_TALK(p) {(p), 0, 0, 0, 0, coop_wt_class_event}
     COOP_WCLASS_TALK(PROFILE_KINOPIO),
     COOP_WCLASS_TALK(PROFILE_RED_BOMBHEI),
-    COOP_WCLASS_TALK(PROFILE_PENGUIN_MOTHER),
-    COOP_WCLASS_TALK(PROFILE_BIG_SNOWMAN_BODY),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

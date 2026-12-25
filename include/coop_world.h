@@ -61,6 +61,7 @@ typedef u16 CoopWid;
 #define COOP_WID_NONE 0xffff
 #define COOP_WID_RIDE 0xfffe /* (a snapshot's wid) our player's place on what it stands on (G6: classes.inc) */
 #define COOP_WID_STREAM 0xfffd /* (a snapshot's wid) a package's bulk, in the room the snapshots left (G12: classes.inc) */
+#define COOP_WID_LVSTREAM 0xfffc /* (a snapshot's wid) a level package's bulk: its level (1 byte), its bytes (CoopLvPkg) */
 #define COOP_WID_DIDS 512    /* 0..511: a level object's death table id (m_death_table_id) */
 #define COOP_WID_DYN  0x8000 /* (reserved) an object a console spawned: COOP_WID_DYN | aid << 12 | its number */
 #define COOP_AID_NONE 0xff
@@ -199,6 +200,40 @@ int coop_world_met(CoopWid w, u16 *off, int max); /* wid's colliders our player 
 int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours (len bytes) first among this frame's
                                                    (after coop_world_frame, which picks them): the others one place on, the
                                                    4th dropped when all were taken (1: taken, 0: no session or bad len) */
+
+/* ---- level packages: a package's code in its level's own overlay (CORE-API.md §10) ----
+   A level's overlay (s_level_overlay_ids, stage_scene.cpp) is loaded only while that level runs,
+   in the slot every level overlay shares: code there costs no resident byte, up to the overlay's
+   room in the slot (dead.md: 4 to 18 KB a level; HIGH_MT none). A package's code and data for
+   level NN (SUBLEVEL_*, two digits) go between
+       #pragma define_section coop_lvNN ".coop_lvNN" ".coop_lvNN_bss" RWX
+       #pragma section coop_lvNN begin
+       ...
+       #pragma section coop_lvNN end
+   (fast_mod_build puts .coop_lvNN in that overlay, its report says the room left), with its
+   CoopLvPkg there too, and its line COOP_LV(NN, name, evbits) in coop_world/lv_pkgs.inc.
+   Nothing const in it: CodeWarrior puts const data in .rodata, resident, section or not (the
+   CoopLvPkg and the package's tables: plain data, loaded with the overlay, as rooms.inc's).
+   The core calls a level package's hooks only while its overlay is loaded (the guard:
+   s_loaded_level_overlay), each after the resident packages' (classes.inc); out of its level
+   (another one, or between two) nothing of it runs and what comes for it is dropped. Nothing
+   resident may point into it (it is another level's code in the next level): the core asks
+   again each time (coop_world_class: the profile's class, the loaded level's then). */
+#define COOP_LV_MAGIC 0x564c5043 /* "CPLV": a pointer into another level's overlay finds no such word there */
+typedef struct CoopLvPkg {
+    u32 magic;  /* COOP_LV_MAGIC */
+    s8  level;  /* its level (SUBLEVEL_*): its line's */
+    u8  pad[3];
+    const CoopWorldClass *(*cls)(u16 profile); /* a class for a profile the core's table has not (0: none of its) */
+    void (*frame)(void);                       /* each frame, after coop_world_frame and the resident packages' */
+    int (*play)(const CoopWorldEv *e);         /* an event type the core does not play: 1 it was its own */
+    int (*level_in)(const CoopWorldEv *e);     /* a COOP_WEV_LEVEL: 1 its key (its key range: HOOKS.md) */
+    int (*meet)(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind); /* as coop_world_pkg_meet: 1 it sends it */
+    int (*stream_out)(u8 *d, int room);        /* its bulk in this record (room: at most COOP_WSNAP_MAX - 1 bytes):
+                                                  its size (0: none now); the core adds the wid and its level */
+    void (*stream_in)(int aid, const u8 *d, int len, s16 f); /* a member's (only its own level's: the core checks) */
+    /* (new hooks: here, at the end; 0 in a package that does not set them) */
+} CoopLvPkg;
 
 #ifdef __cplusplus
 }

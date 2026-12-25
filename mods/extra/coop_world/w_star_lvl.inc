@@ -1,41 +1,28 @@
-/* coop_world/w_star_lvl.inc: WP-S's parts that only a few levels have (a part
-   of w_star.inc, its hooks coop_wps_lvl_*):
+/* coop_world/w_star_lvl.inc: WP-S's parts that some levels have, too many
+   for one level's overlay (a part of w_star.inc, its hooks coop_wps_lvl_*):
    - secret coins: a replayed pass never plays on a collider already off (the
      leader's, counted twice). A console arriving gets the ones passed and the
      leader's count.
-   - water rings (DDD's manta ray, JRB's and DDD's jets): our player's pass
-     goes out, the others pass the same ring (the nearest live one where it
-     was); the star they give comes out everywhere (BORN), once.
    - star switches: our press goes out, the others press theirs.
-   COOP_WPS_LVL 0: none of it (for a level's overlay to have it instead). */
+   (The water rings: their two levels' overlays, w_star_rings.inc.)
+   COOP_WPS_LVL 0: none of it. */
 #ifndef COOP_WPS_LVL
 #define COOP_WPS_LVL 1
 #endif
 #if COOP_WPS_LVL
 #include "game/actors/trigger/secret_spot.h"
-#include "game/actors/object/water_ring.h"
-#include "game/actors/object/manta_ray.h"
-#include "game/actors/object/jet_stream.h"
 #include "game/actors/object/star_switch.h"
-extern daWater_Ring_c::MachineState s_passed_state;
-extern daWater_Ring_c::MachineState s_active_state;
 
 #define COOP_WPS_C_SCOIN 0x22 /* secret coins passed: arg[1] the leader's count, arg[2..7] three wids (none: 0xffff) */
-#define COOP_WPS_C_RING  0x23 /* a water ring passed: arg[1] its type, arg[2..7] x, z, y (units) */
 #define COOP_WPS_C_PRESS 0x24 /* a star switch pressed (the event's wid: the switch) */
 #define COOP_WPS_SCS   8
-#define COOP_WPS_RINGS 8
 #define COOP_WPS_SWS   4
-#define COOP_WPS_RING_NEAR 400 /* units */
 static struct {
     u16 sc[COOP_WPS_SCS];     /* the secret coins gone (passed: their wids) */
     u16 scSeen[COOP_WPS_SCS]; /* the level's secret coins with an id (COOP_WID_NONE: no more) */
-    u16 ring[COOP_WPS_RINGS]; /* rings passed here, ours sent or theirs played (unique_id & 0xffff) */
     u16 swId[COOP_WPS_SWS];   /* the star switches (unique_id & 0xffff) */
-    u32 spId[2];              /* the ring spawners (the manta, a jet: unique_id) */
-    s8 spCount[2];            /* their count a frame ago */
     s8 swSt[COOP_WPS_SWS];    /* their state a frame ago */
-    u8 nSc, scCount, ringN, alive, swForced, spForced; /* (alive, swForced, spForced: bits) */
+    u8 nSc, scCount, alive, swForced; /* (alive, swForced: bits) */
 } s_wpl;
 
 static void coop_wps_lvl_clear(void) {
@@ -104,83 +91,6 @@ static int coop_wps_lvl_resend(int k) {
     return coop_wps_send(&e, COOP_WID_NONE);
 }
 
-/* ---- water rings ---- */
-static void coop_wps_ring_frame(daWater_Ring_c *r) {
-    CoopWorldEv e;
-    if (r->m_state != &s_passed_state || coop_wps_u16_has(s_wpl.ring, COOP_WPS_RINGS, r->unique_id))
-        return;
-    s_wpl.ring[s_wpl.ringN++ & (COOP_WPS_RINGS - 1)] = (u16)r->unique_id; /* ours: a puppet never passes one here */
-    e.arg[0] = COOP_WPS_C_RING;
-    e.arg[1] = (u8)r->m_ring_type;
-    coop_wps_put_pos(e.arg + 2, &r->m_pos);
-    if (coop_wps_send(&e, COOP_WID_NONE))
-        WST(11);
-}
-static void coop_wps_ring_in(const CoopWorldEv *e) {
-    FxVec3 p;
-    dActor_c *a;
-    daWater_Ring_c *best = 0;
-    s32 bd = COOP_WPS_RING_NEAR * COOP_WPS_RING_NEAR, d, dy;
-    coop_wps_get_pos(e->arg + 2, &p);
-    for (a = dActor_c::find_with_actor_id(PROFILE_WATER_RING, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_WATER_RING, a)) {
-        daWater_Ring_c *r = (daWater_Ring_c *)a;
-        if (r->m_state != &s_active_state || r->m_ring_type != e->arg[1] || a->should_be_killed)
-            continue;
-        dy = (a->m_pos.y - p.y) >> 12;
-        if ((d = coop_wps_dist2(&a->m_pos, p.x, p.z) + dy * dy) < bd) {
-            bd = d;
-            best = r;
-        }
-    }
-    if (best == 0) {
-        WST(13);
-        return;
-    }
-    s_wpl.ring[s_wpl.ringN++ & (COOP_WPS_RINGS - 1)] = (u16)best->unique_id;
-    best->set_state(&s_passed_state); /* (its spawner counts it: m_hit_ring, m_passed_ring) */
-    WST(12);
-}
-/* the manta's and a jet's count: its star out here from our count (not a
-   BORN's) goes out where it came (the spawner's place: the manta's, the
-   jet's 100 below) */
-static void coop_wps_spawner_frame(dActor_c *a) {
-    int k, manta = a->actor_id_value == PROFILE_MANTA;
-    s32 n;
-    for (k = 0; k < 2 && s_wpl.spId[k] != a->unique_id && s_wpl.spId[k] != 0; k++)
-        ;
-    if (k == 2)
-        return;
-    if (s_wpl.spId[k] != a->unique_id) {
-        s_wpl.spId[k] = a->unique_id;
-        s_wpl.spForced &= (u8)~(1u << k);
-        s_wpl.spCount[k] = 0;
-    }
-    n = manta ? ((daManta_c *)a)->m_ring_count : ((daWater_Hakidasi_c *)a)->m_rings_passed;
-    if (s_wpl.spCount[k] == 5 && n == (manta ? 10 : 6) && !(s_wpl.spForced >> k & 1)) {
-        FxVec3 p = a->m_pos;
-        if (!manta)
-            p.y -= FX32_CONST(100);
-        coop_wps_born_out(COOP_WPS_C_BORN, ((manta ? ((daManta_c *)a)->mStarID : ((daWater_Hakidasi_c *)a)->mStarID) & 15) | 0x40, &p);
-    }
-    s_wpl.spCount[k] = (s8)n;
-}
-/* a ring star's BORN: our spawners give none any more; the last one (its angle, its area) */
-static dActor_c *coop_wps_lvl_born(void) {
-    dActor_c *sp = 0, *a;
-    int k;
-    for (k = 0; k < 2; k++) {
-        if (s_wpl.spId[k] == 0 || (a = dActor_c::find_with_id(s_wpl.spId[k])) == 0)
-            continue;
-        sp = a;
-        if (a->actor_id_value == PROFILE_MANTA)
-            ((daManta_c *)a)->m_ring_count = 10; /* (RAY_STAR_SPAWNED) */
-        else
-            ((daWater_Hakidasi_c *)a)->m_rings_passed = 6; /* (past WATER_HAKIDASI_RINGS_NEEDED: done) */
-        s_wpl.spForced |= (u8)(1u << k);
-    }
-    return sp;
-}
-
 /* ---- star switches ---- */
 static void coop_wps_switch_frame(daObjSwitch_c *w) {
     int k, f = -1;
@@ -225,13 +135,6 @@ static void coop_wps_lvl_actor(dActor_c *a) {
     case PROFILE_SECRET_COIN:
         coop_wps_scoin_frame((daSCoin_c *)a);
         break;
-    case PROFILE_WATER_RING:
-        coop_wps_ring_frame((daWater_Ring_c *)a);
-        break;
-    case PROFILE_MANTA:
-    case PROFILE_WATER_HAKIDASI:
-        coop_wps_spawner_frame(a);
-        break;
     case PROFILE_STAR_SWITCH:
         coop_wps_switch_frame((daObjSwitch_c *)a);
         break;
@@ -249,9 +152,6 @@ static void coop_wps_lvl_ev(dActor_c *a, const CoopWorldEv *e) {
     case COOP_WPS_C_SCOIN:
         coop_wps_scoin_in(e);
         break;
-    case COOP_WPS_C_RING:
-        coop_wps_ring_in(e);
-        break;
     case COOP_WPS_C_PRESS:
         coop_wps_press_in(a);
         break;
@@ -263,5 +163,4 @@ static void coop_wps_lvl_actor(dActor_c *a) { (void)a; }
 static void coop_wps_lvl_frame_end(void) {}
 static void coop_wps_lvl_ev(dActor_c *a, const CoopWorldEv *e) { (void)a; (void)e; }
 static int coop_wps_lvl_resend(int k) { (void)k; return -1; }
-static dActor_c *coop_wps_lvl_born(void) { return 0; }
 #endif

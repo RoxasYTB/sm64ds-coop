@@ -45,7 +45,7 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
                                  arg[2] its kind | its talk kind << 4, arg[3..5] x, z, y / 128 */
 #define COOP_WPS_C_BORN  0x25 /* a star with no id out: arg[1] its param, arg[2..7] x, z, y (units) */
 #define COOP_WPS_C_BORN_OLD 0x26 /* one out there before we came: the same, put as it stands (no cutscene) */
-/* (0x22 secret coins, 0x23 water rings, 0x24 star switches: w_star_lvl.inc) */
+/* (0x22 secret coins, 0x24 star switches: w_star_lvl.inc; 0x23 water rings: w_star_rings.inc, their levels' overlays) */
 
 #define COOP_WPS_REDS   16
 #define COOP_WPS_TAKENS 8
@@ -371,8 +371,9 @@ static void coop_wps_born_in(const CoopWorldEv *e) {
     u32 param = e->arg[1], id = param & 15, key = param == 0x20 ? 0x80 : id;
     FxVec3 p;
     daStar_c *s;
-    dActor_c *sp = 0;
     int old = e->arg[0] == COOP_WPS_C_BORN_OLD && param != 0x20;
+    if (!old && param != 0x20)
+        return; /* (a ring star: its level's package puts it, as its spawner does: w_star_rings.inc) */
     if (coop_wps_taken_of(key) != 0 || coop_wps_star_near(key, 0) != 0)
         return;
     coop_wps_get_pos(e->arg + 2, &p);
@@ -380,16 +381,12 @@ static void coop_wps_born_in(const CoopWorldEv *e) {
         if (Event::get_bit(31))
             return;
         Event::set_bit(31);
-    } else if ((param & 0xf0) == 0x40)
-        sp = coop_wps_lvl_born(); /* (a ring star: its spawner gives none any more) */
-    if (old) /* (out there before we came: as it stands, no cutscene; a red coins' one, its marker done by the set) */
-        s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, id, p, 0, -1, -1);
-    else /* (a ring star: as its spawner puts it, turned as ours) */
-        s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, param, p, sp != 0 ? &sp->m_angle : 0, sp != 0 ? sp->m_area_id : -1, -1);
+    }
+    /* (out there before we came: as it stands, no cutscene; a red coins' one, its marker done by the set) */
+    s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, old ? id : param, p, 0, -1, -1);
     if (s == 0)
         return;
-    if (param == 0x20 || old)
-        s->add_star_marker();
+    s->add_star_marker();
     if (param == 0x20)
         s_wps.hundred = s->unique_id;
     WST(10);
@@ -509,3 +506,33 @@ extern "C" void coop_wps_frame(void) {
     }
     coop_wps_lvl_frame_end();
 }
+
+/* ---- the water rings: in their two levels' overlays (CORE-API.md §10;
+   coop_world/lv_pkgs.inc: coop_lv08_wps, coop_lv18_wps; their sections:
+   lv_sections.inc) ---- */
+#include "game/stage/area_ids.h"
+#include "game/actors/object/water_ring.h"
+#include "game/actors/object/manta_ray.h"
+#include "game/actors/object/jet_stream.h"
+extern daWater_Ring_c::MachineState s_passed_state;
+extern daWater_Ring_c::MachineState s_active_state;
+/* Jolly Roger Bay: its jet */
+#define COOP_WPR(n) coop_lv08_##n
+#define COOP_WPR_LEVEL SUBLEVEL_KAIZOKU_IRIE
+#define COOP_WPR_MANTA 0
+#pragma section coop_lv08 begin
+#include "coop_world/w_star_rings.inc"
+#pragma section coop_lv08 end
+#undef COOP_WPR
+#undef COOP_WPR_LEVEL
+#undef COOP_WPR_MANTA
+/* Dire, Dire Docks: its manta ray and its jet */
+#define COOP_WPR(n) coop_lv18_##n
+#define COOP_WPR_LEVEL SUBLEVEL_WATER_LAND
+#define COOP_WPR_MANTA 1
+#pragma section coop_lv18 begin
+#include "coop_world/w_star_rings.inc"
+#pragma section coop_lv18 end
+#undef COOP_WPR
+#undef COOP_WPR_LEVEL
+#undef COOP_WPR_MANTA

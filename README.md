@@ -29,15 +29,16 @@ minigames are kept in step between every console, and the other players are
 drawn live, with their animations, voice and cap, and their heads on the
 bottom-screen map.
 
-## What's new in 1.3.8
+## What's new in 1.3.9
 
-Rooms: the host opens a room and waits in its lobby (BACK or CONTINUE), and
-JOIN lists every game nearby (LOOKING FOR A GROUP...). A game already started
-can be joined. CONNECTION LOST now goes back to the title with A, and the host
-plays on when its guests leave. Fixes for #46, #47, #48, #37 and #49, a
-host's freeze when a guest switches off, the silver stars and memory lost at
-the character doors. **1.3.8 does not pair with 1.3.7 or older.** See the
-[1.3.8 changelog](docs/coop/CHANGELOG-1.3.8.md); every version has its notes
+With no room nearby, JOIN now shows only its title, LOOKING FOR A GROUP...,
+until a host opens one. Fixes for a white screen in Hazy Maze Cave and
+Rainbow Ride on some loaders (#51), coins counted twice (#52), Wet-Dry
+World's water (#53), two players with the same character (#54, #55), the
+characters in the host's lobby after a Save & Quit (#56) and a crash when the
+connection drops while a Yoshi holds another player (#58). **1.3.9 does not
+pair with 1.3.8 or older.** See the
+[1.3.9 changelog](docs/coop/CHANGELOG-1.3.9.md); every version has its notes
 on the [Releases](../../releases) page and its changelog in
 [`docs/coop/`](docs/coop).
 
@@ -54,7 +55,7 @@ on the [Releases](../../releases) page and its changelog in
 3. Download the `.xdelta` from the
    [Latest release](../../releases/latest), under *Assets*. Its name carries
    the version, for example
-   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.8.Europe.En.Fr.De.Es.It.xdelta`.
+   `Super.Mario.64.DS.-.Co-op.Edition.v1.3.9.Europe.En.Fr.De.Es.It.xdelta`.
    It is not the game, only the list of changes to make to your dump.
 4. Apply it with an xdelta tool, for example
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in a browser
@@ -63,14 +64,14 @@ on the [Releases](../../releases) page and its changelog in
    xdelta3 -d -s "<your original EU dump>.nds" "<the .xdelta you downloaded>" "sm64ds-coop.nds"
    ```
 5. Check the result. Each release's notes give the SHA-1 of the patched
-   ROM. For v1.3.8: `e74e2f8065bd6666cbabe056c69ac81381b4e4d9`.
+   ROM. For v1.3.9: `@RESULT_SHA1_139@`.
 6. Give the patched ROM a short name and keep it (for example
    `sm64ds-coop.nds`). Your save is stored under that name (see
    [Saves](#saves)).
 
 To update, patch your original EU dump again (never an already patched ROM)
-on every console: versions often do not pair with each other (1.3.8 does not
-pair with 1.3.7 or older). Keep the same file name, in the same folder, so
+on every console: versions often do not pair with each other (1.3.9 does not
+pair with 1.3.8 or older). Keep the same file name, in the same folder, so
 the emulator finds your save again, and keep a copy of your `.sav` files
 first.
 
@@ -130,12 +131,12 @@ with the same patched ROM (Download Play is not used).
 <td><b>3. JOIN.</b> Room A: the host's name, its players' characters and 2/4. The top screen shows them.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/rooms-waiting.png" alt="JOIN with no room nearby: WAITING FOR A HOST..."></td>
+<td><img src="docs/screenshots/rooms-empty.png" alt="JOIN with no room nearby: only the title, LOOKING FOR A GROUP..., over an empty list"></td>
 <td><img src="docs/screenshots/rooms-joining.png" alt="JOINING..."></td>
 <td><img src="docs/screenshots/you-are.png" alt="YOU ARE screen"></td>
 </tr>
 <tr>
-<td><b>No room yet.</b> The guest waits for a host: <i>WAITING FOR A HOST...</i></td>
+<td><b>No room yet.</b> Only the title, <i>LOOKING FOR A GROUP...</i>, until a host opens a room.</td>
 <td><b>JOINING...</b> The guest gets the host's save while its character walks in.</td>
 <td><b>"YOU ARE".</b> The arrow points at the guest's own player; then the game starts.</td>
 </tr>
@@ -204,7 +205,7 @@ Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=b
 one bug per issue, titled with what happens and where. The template asks
 for:
 
-1. The version of the co-op (v1.3.8...) and that the ROM is the Europe
+1. The version of the co-op (v1.3.9...) and that the ROM is the Europe
    one (SHA-1 `1367529f...6cd7` before patching).
 2. Where it runs: emulator and its version (melonDS 1.1...) and how the
    players were started (*Launch new instance*, several PCs), or real DS
@@ -272,14 +273,14 @@ portes, casquettes et objets sont partagés en Wi-Fi local. Vidéos sur
 3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest)
    (*Latest*, rubrique *Assets*) et appliquez-le à votre dump, par exemple
    avec [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Le SHA-1
-   du résultat est dans les notes de chaque version (v1.3.8 :
-   `e74e2f8065bd6666cbabe056c69ac81381b4e4d9`).
+   du résultat est dans les notes de chaque version (v1.3.9 :
+   `@RESULT_SHA1_139@`).
 4. Donnez un nom court au fichier patché et gardez-le : la sauvegarde est
    rangée sous ce nom.
 
 Mettre à jour : repatchez votre dump européen d'origine, jamais
-l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.8 ne
-s'apparie pas avec la 1.3.7 ni les plus anciennes). Gardez le même nom de
+l'ancienne ROM patchée, et ce sur toutes les consoles (la 1.3.9 ne
+s'apparie pas avec la 1.3.8 ni les plus anciennes). Gardez le même nom de
 fichier, dans le même dossier, pour retrouver vos sauvegardes.
 
 ### Jouer
@@ -305,14 +306,16 @@ fichier, dans le même dossier, pour retrouver vos sauvegardes.
 - Si l'hôte part, ses invités ont CONNEXION PERDUE : A les ramène à
   l'écran titre. Si un invité part, les autres continuent.
 
-Nouveautés de la [1.3.8](docs/coop/CHANGELOG-1.3.8.md) : les salles (l'hôte
-attend dans son salon avec RETOUR et CONTINUER, REJOINDRE liste les parties
-proches, on peut rejoindre une partie lancée) ; CONNEXION PERDUE ramène à
-l'écran titre avec A, et l'hôte continue quand ses invités partent ;
-corrections #46, #47, #48, #37 et #49, du blocage de l'hôte quand un invité
-éteint sa console, des étoiles d'argent et de la mémoire perdue aux portes
-des personnages. Les versions précédentes ont leur journal dans
-[`docs/coop/`](docs/coop) et leurs notes sur la page
+Nouveautés de la [1.3.9](docs/coop/CHANGELOG-1.3.9.md) : sans salle à
+proximité, REJOINDRE n'affiche plus que son titre, CHOISIS UNE PARTIE, jusqu'à
+ce qu'un hôte en ouvre une ; corrections de l'écran blanc dans la Caverne
+Brumeuse et la Course Arc-en-ciel avec certains loaders (#51), des pièces
+comptées deux fois (#52), de l'eau du Monde Trempe-Sèche (#53), de deux
+joueurs avec le même personnage (#54, #55), des personnages du salon de l'hôte
+après un « sauvegarder et quitter » (#56) et d'un plantage quand la connexion
+coupe pendant qu'un Yoshi tient un autre joueur (#58). La 1.3.9 ne s'apparie
+pas avec la 1.3.8 ni les plus anciennes. Les versions précédentes ont leur
+journal dans [`docs/coop/`](docs/coop) et leurs notes sur la page
 [Releases](../../releases).
 
 Version de test : signalez les bugs dans les

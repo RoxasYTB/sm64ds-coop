@@ -25,7 +25,9 @@ extern "C" fx32 coop_coin_mag(const VecFx32 *cs) {
     return coop_coin_mag_live(a);
 #endif
 }
+#if !COOP_LOG
 #pragma section ITCM end
+#endif
 /* the live players (out of ITCM with COOP_OPT_COIN_SNAP) */
 #if !COOP_OPT_COIN_SNAP
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */

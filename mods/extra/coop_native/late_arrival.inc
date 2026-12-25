@@ -1691,4 +1691,6 @@ static void coop_transfer_clear(void) { /* nothing of an old session read as thi
    coin's collider would join the list on one console only; the nearer
    player stands for it, the same on both */
 static fx32 coop_coin_mag_live(const dActor_c *a);
+#if !COOP_LOG /* (journal builds: out of the ITCM, whose last bytes the lab's A/B switches take there) */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#endif

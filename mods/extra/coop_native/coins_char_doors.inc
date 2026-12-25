@@ -71,6 +71,53 @@ extern "C" char s_char_change_state[], s_open_close_state[];
    Alone, the door it came out of stays its own character's. */
 extern daPly_c::MachineState st_no_control;
 #define COOP_DOOR_PASSING(p) ((u32)(p)->m_state == (u32)&st_no_control)
+static int coop_doors_giving(const daDoor_c *d); /* (doors.inc) */
+/* (issue #54) Each player's character in its record for this frame, by aid
+   (frame.inc; 0xff: no player in the level): the same on every console,
+   whatever each one's run of the others. A character door gives only what no
+   other record holds (coop_door_claim, before the swap: else the empty room).
+   Should two records hold one of the three all the same (two consoles'
+   swaps within a record's delay, neither one's record in yet; a join
+   meanwhile), the lowest aid keeps it, every console alike: the other one's
+   own console puts its player back, as the empty room would have left it. */
+static u8 s_rec_char[COOP_MAX_PLAYERS];
+static u8 s_rec_mine = 3, s_rec_prev = 3; /* our records' character, the one before it */
+static void coop_door_claim(daDoor_c *d, const daPly_c *pl) {
+    int me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), c = d->m_key_model_idx - 1, a, aid;
+    if (c < 0 || c > 2 || d->create_param == 13 || pl == 0 || !coop_native_running() || s_sync.F <= COOP_LS_MEET)
+        return;
+    if (pl->m_character == c)
+        return; /* (its own door makes it Yoshi: never taken) */
+    aid = pl->m_player_no == 0 ? me : pl->m_player_no <= me ? pl->m_player_no - 1 : pl->m_player_no; /* (coop_slot_of_aid's inverse) */
+    for (a = 0; a < COOP_MAX_PLAYERS; a++)
+        if (a != aid && s_rec_char[a] == c) {
+            d->create_param = 13;
+            coop_log(73, s_sync.F, 7, c);
+            return;
+        }
+}
+static void coop_rec_chars_end(int me, s32 F) {
+    daPly_c *p = g_players[0];
+    int c = s_rec_char[me], a, k, b;
+    if (F <= COOP_LS_MEET)
+        s_rec_mine = s_rec_prev = 3; /* (a new session: what came before it is its own) */
+    if (c <= 3 && c != s_rec_mine) {
+        s_rec_prev = s_rec_mine;
+        s_rec_mine = (u8)c;
+    }
+    if (c > 2 || p == 0 || p->m_character != c || F <= COOP_LS_MEET)
+        return;
+    for (a = 0; a < me; a++)
+        if (s_rec_char[a] == c) {
+            b = s_rec_prev;
+            for (k = 0; k < COOP_MAX_PLAYERS; k++)
+                if (k != me && s_rec_char[k] == b)
+                    b = 3; /* (taken meanwhile: Yoshi) */
+            p->set_real_character((u32)b);
+            coop_log(73, F, 8, b);
+            return;
+        }
+}
 static int coop_char_taken(const CoopRuntime *rt, int c) {
     int a;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
@@ -82,18 +129,19 @@ static int coop_char_taken(const CoopRuntime *rt, int c) {
 }
 extern "C" void coop_char_doors_x(CoopRuntime *rt) {
     dActor_c *a = 0;
-    int mine, c, idx;
+    int mine, c, idx, giving;
     static u8 s_turn;
     if (coop_in_course() || g_players[0] == 0 || (s_turn++ & 3) != 0 || COOP_DOOR_PASSING(g_players[0]))
         return; /* (a whole actor-list walk: a tick in 4 is soon enough for a door) */
     mine = ((dActor_c *)(void *)g_players[0])->create_param & 3;
+    giving = coop_doors_giving(0); /* (issue #54: a door giving its character: taken too) */
     while ((a = dActor_c::find_with_actor_id(353 /* DOOR */, a)) != 0) {
         daDoor_c *d = (daDoor_c *)a;
         idx = d->m_key_model_idx;
         if (idx < 1 || idx > 3 || d->m_state == s_char_change_state || d->m_state == s_open_close_state)
             continue;
         c = idx - 1; /* the character behind it (s_key_model_characters) */
-        a->create_param = (c != mine && coop_char_taken(rt, c)) ? 13 : (u32)(idx + 8);
+        a->create_param = (c != mine && (coop_char_taken(rt, c) || (giving >> c & 1) != 0)) ? 13 : (u32)(idx + 8);
     }
 }
 /* A character door goes (its level's end) with its own create_param back:

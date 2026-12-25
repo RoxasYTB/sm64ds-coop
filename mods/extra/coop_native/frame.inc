@@ -859,6 +859,8 @@ extern "C" int coop_sync_step(void) {
     coop_cannon_frame(s_sync.slotPaused); /* the cannon aims after F - 1 (coop_cannon.cpp) */
     /* every player's record for frame F, slot by slot */
     bossAsk = 0;
+    for (slot = 0; slot < COOP_MAX_PLAYERS; slot++)
+        s_rec_char[slot] = 0xff;
     for (slot = 0; slot < COOP_MAX_PLAYERS; slot++) {
         const CoopSyncMember *pm = slot == 0 ? 0 : coop_sync_member_of(slot);
         const CoopLinkStepIn *in;
@@ -866,6 +868,9 @@ extern "C" int coop_sync_step(void) {
         if (slot != 0 && pm == 0)
             continue; /* (no console's player in that slot) */
         in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[F & 31];
+        if (in->touch & COOP_IN_HAS_PLAYER) /* (issue #54: its character, by aid, coins_char_doors.inc) */
+            s_rec_char[slot == 0 ? coop_get_local_aid() & (COOP_MAX_PLAYERS - 1) : pm->aid & (COOP_MAX_PLAYERS - 1)] =
+                    (u8)((in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK);
         r->frame = F;
         if (in->keys & COOP_IN_REPAIR)
             s_repair_seen = 1;
@@ -892,7 +897,8 @@ extern "C" int coop_sync_step(void) {
         s_sync.ansNow[slot] = in->pad >> COOP_IN_ANS_SHIFT;
         /* the other one went through a character door on its console */
         if (slot != 0 && (in->touch & COOP_IN_HAS_PLAYER) && g_players[slot] != 0 && g_players[slot]->m_character != ((in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) &&
-            F - s_peer_char_fs[slot] > COOP_LS_DELAY + 1) /* (a door here just changed it: these records predate it; its delay, at most this) */
+            (u32)(F - s_peer_char_fs[slot]) > COOP_LS_DELAY + 1) /* (a door here just changed it: these records predate it; its delay, at most this.
+                                                                     u32: a stamp from a session before, a later frame than ours now, holds nothing back) */
             coop_set_peer_char_of(slot, (in->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK);
         /* Lakitu talked to one of them (on its console only): the key rabbit
            comes out on both at this frame (coop_sync_cull, the rabbit's flag) */
@@ -907,6 +913,7 @@ extern "C" int coop_sync_step(void) {
             s_sync.modeSet = g_controller_inputs[slot].mode;
         coop_cap_record(slot, F, in); /* its player's lost cap (cap_loss.inc) */
     }
+    coop_rec_chars_end(coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), F); /* (issue #54) */
     coop_cap_frame(F);
     coop_boss_session(F, bossAsk);
     /* The stage's check_camera_input starts every player's buttons from zero,

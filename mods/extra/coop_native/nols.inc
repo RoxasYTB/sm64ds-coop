@@ -206,6 +206,9 @@ static void coop_nols_drive(s32 F) {
             }
             if (coop_nols_abs(vx) + coop_nols_abs(vy) + coop_nols_abs(vz) > COOP_NOLS_STEP)
                 vx = vy = vz = 0;
+            if (!(t->mouth >> 15))
+                vy = 0; /* on the ground: no fall carried on (its landing's step took it 16 units
+                           into the floor for a frame, and further with truths lost) */
             g_coop_nols_st[2]++;
             P->tx = t->x; P->ty = t->y; P->tz = t->z;
             P->vx = vx; P->vy = vy; P->vz = vz;

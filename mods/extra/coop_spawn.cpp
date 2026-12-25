@@ -1,6 +1,7 @@
 /* sm64ds-coop native sync (coop_native.cpp): the state fingerprint's parts
    and its dump, and the spawned actors at a mid-level join. A mods/extra
-   file: no retail slot, no budget. */
+   file: no retail slot, no budget. No lockstep (COOP_NOLS): no fingerprint,
+   no dump, no transfer: the lab's trace only (debug). */
 #include "base_types.h"
 #include "coop.h"
 #include "game/actor/game_actor.h"
@@ -19,6 +20,7 @@
 extern "C" int g_actor_rng, s_player_rng, g_minigame_rng;
 extern "C" u32 OS_GetInitArenaLo(int id);
 
+#if !COOP_NOLS /* (no lockstep: no fingerprint) */
 /* Actors each console has its own way (its camera, the HUD's meter and
    map): out of the spawned part. */
 /* the cap in the castle Toad's hand (cap.cpp TYPE_DORMANT, toad.cpp's
@@ -115,6 +117,7 @@ extern "C" u32 coop_spawn_hash(void) {
 extern "C" int coop_spawn_parts(u32 x) {
     return (x >> 24 ? 1 : 0) | (x & 0xfff000u ? 2 : 0) | (x & 0xfffu ? 4 : 0);
 }
+#endif
 
 /* ---- the dump (log 140-144), for the first mismatch of a session ----
    Both consoles, at the same frame (the mismatch's + 60, a fingerprint
@@ -129,9 +132,11 @@ extern "C" int coop_spawn_parts(u32 x) {
    console (camera, its view, heap pointers, actor numbers). At most 400 +
    64 lines, once a session. */
 #if COOP_LOG
+#if !COOP_NOLS
 #define COOP_SP_DUMPD 60
 static s32 s_dump_f = -1, s_dump_last = -1, s_dump_hash_frame;
 static u8 s_dump_parts;
+#endif
 static u16 coop_spawn_fold_16(u32 h) { return (u16)(h ^ h >> 16); }
 static u32 coop_spawn_size(const dActor_c *a) { /* its heap block's (as coop_transfer_size), else dActor_c's */
     const u8 *p = (const u8 *)a;
@@ -158,6 +163,7 @@ static u16 coop_spawn_state_16(const dActor_c *a, u32 uLo, u32 uHi, u32 heapLo) 
     }
     return coop_spawn_fold_16(h);
 }
+#if !COOP_NOLS /* (no lockstep: no desync dump) */
 static void coop_spawn_dump(s32 F) {
     dActor_c *a;
     u32 lo = U32_MAX, hi = fBase_c::m_root_unique_id, heapLo = OS_GetInitArenaLo(0);
@@ -217,6 +223,7 @@ extern "C" void coop_spawn_dump_step(s32 F) {
     s_dump_f = -1;
     coop_spawn_dump(F);
 }
+#endif
 /* (debug, the lab's cmd 4) the level object of death id did, block by block
    (64 bytes, the dump's words left out), every 5 session frames: 136 F blk h16 */
 extern "C" void *s_spawn_trace_player;
@@ -334,10 +341,13 @@ extern "C" void coop_spawn_trace(s32 F, s32 did) {
 }
 #else
 extern "C" void coop_spawn_trace(s32 F, s32 did) {}
+#if !COOP_NOLS
 extern "C" void coop_spawn_dump_arm(s32 F, s32 hf, int parts) {}
 extern "C" void coop_spawn_dump_step(s32 F) {}
 #endif
+#endif
 
+#if !COOP_NOLS /* (no lockstep: no world transfer, its spawned section with it) */
 /* ---- Spawned actors at a mid-level join ----
    The transfer (Coop_Wx*) copies level objects by death id; what was
    spawned since the level began has none, and the newcomer's differ from
@@ -1119,3 +1129,4 @@ extern "C" int coop_spawn_take(const u8 *d, int len) {
         coop_log(149, n, ns, (int)(d[4] | d[5] << 8)); /* records, made, the first one's kind */
     return rl;
 }
+#endif /* !COOP_NOLS */

@@ -206,11 +206,12 @@ int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours 
    in the slot every level overlay shares: code there costs no resident byte, up to the overlay's
    room in the slot (dead.md: 4 to 18 KB a level; HIGH_MT none). A package's code and data for
    level NN (SUBLEVEL_*, two digits) go between
-       #pragma define_section coop_lvNN ".coop_lvNN" ".coop_lvNN_bss" RWX
        #pragma section coop_lvNN begin
        ...
        #pragma section coop_lvNN end
-   (fast_mod_build puts .coop_lvNN in that overlay, its report says the room left), with its
+   (every level's section is declared once, in coop_world/lv_sections.inc: a package never writes
+   its own define_section; fast_mod_build puts .coop_lvNN in that overlay, its report says the room
+   left), with its
    CoopLvPkg there too, and its line COOP_LV(NN, name, evbits) in coop_world/lv_pkgs.inc.
    Nothing const in it: CodeWarrior puts const data in .rodata, resident, section or not (the
    CoopLvPkg and the package's tables: plain data, loaded with the overlay, as rooms.inc's).

@@ -2,7 +2,7 @@
 # Coop Lab: a fresh co-op session (P1 hosts, the others join), by the API.
 # usage: tools/lobby.sh [port]   (the server must be running with --boot)
 # 1.3.8 rooms: the host starts its game at once (its room A); each guest's
-# JOIN shows the rooms ("CHOOSE A GAME"), A joins the one chosen (A first).
+# JOIN shows the rooms ("LOOKING FOR A GROUP..."), A joins the one chosen (A first).
 H=localhost:${1:-8100}
 st() { curl -s $H/api/state; }
 press() { curl -s -d '' -XPOST "$H/api/press?i=$1&tx=$2&ty=$3&frames=4" >/dev/null; }

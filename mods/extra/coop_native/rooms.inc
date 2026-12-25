@@ -10,7 +10,7 @@
    sees the same letters.
 
    A guest opens the lobby (dScEntry_c, as the host did) with no link: its
-   recruit step is the rooms screen, "CHOOSE A GAME" (the mock-up in
+   recruit step is the rooms screen, "LOOKING FOR A GROUP..." (the mock-up in
    tools/room-mock), PictoChat's list in SM64DS's look: a row a room, its
    letter in the room's colour, the host's name, the players' HUD life icons,
    n/4 and the antenna. The top screen shows the hovered room's line-up in
@@ -590,11 +590,11 @@ static s8 s_rm_steps[5] = {72, 42, 18, -8, -34}; /* % towards white, then black 
 #define COOP_RM_WAVE_Y 88 /* the list's middle (32..160), less half a letter */
 
 struct CoopRmText { /* (arrays: string literals would be resident) */
-    char title[20], back[12], join[12], wait[32], waitShort[28], joining[16];
+    char title[24], back[12], join[12], wait[32], waitShort[24], joining[16];
 };
 /* (UTF-8 escapes: a string is cut where a hex digit follows one) */
 static CoopRmText s_rm_text[5] = {
-    {"CHOOSE A GAME", "BACK", "JOIN", "WAITING FOR A HOST...", "WAITING FOR HOST...", "JOINING..."},
+    {"LOOKING FOR A GROUP...", "BACK", "JOIN", "WAITING FOR A HOST...", "WAITING FOR HOST...", "JOINING..."},
     {"CHOISIS UNE PARTIE", "RETOUR", "REJOINDRE", "EN ATTENTE D'UN H\xc3\x94TE...", "ATTENTE D'UN H\xc3\x94TE...", "CONNEXION..."},
     {"W\xc3\x84HLE EIN SPIEL", "ZUR\xc3\x9c" "CK", "BEITRETEN", "WARTE AUF EINEN HOST...", "WARTE AUF HOST...", "VERBINDE..."},
     {"SCEGLI UNA PARTITA", "INDIETRO", "ENTRA", "IN ATTESA DI UN HOST...", "ATTESA DI UN HOST...", "CONNESSIONE..."},

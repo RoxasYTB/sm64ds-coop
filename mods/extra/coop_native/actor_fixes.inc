@@ -1202,6 +1202,7 @@ int coop_puppet_behavior(daPly_c *p) {
         }
         p->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
         coop_head_held(p, t->st, t->anim, t->afr, coop_nols_lag(pm->aid));
+        coop_world_held_puppet(p); /* what its holder's console says it holds, in its hands (coop_world/w_held.inc) */
 #else
         if (t->f != (s16)run)
             t = &pm->rx;

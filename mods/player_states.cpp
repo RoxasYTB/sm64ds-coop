@@ -15590,6 +15590,33 @@ int daPly_c::st_grab_bowser_tail_init() {
     return 1;
 }
 
+#if COOP_NOLS /* sm64ds-coop: no lockstep: the grab token (mods/extra/coop_world/w_held.inc): ours
+   as retail and sent, a puppet's only as its holder's console said */
+extern "C" int coop_ply_drop_actor(daPly_c *p);
+extern "C" int coop_ply_let_go(daPly_c *p);
+extern "C" int coop_ply_drop_held(daPly_c *p);
+extern "C" int coop_ply_throw_held(daPly_c *p);
+extern "C" int coop_ply_release_held(daPly_c *p);
+extern "C" int coop_ply_try_grab(daPly_c *p, dActor_c *a);
+asm int daPly_c::drop_actor() {
+    b coop_ply_drop_actor
+}
+asm int daPly_c::drop_held_object() {
+    b coop_ply_let_go
+}
+asm int daPly_c::drop_held_obj() {
+    b coop_ply_drop_held
+}
+asm int daPly_c::throw_held_obj() {
+    b coop_ply_throw_held
+}
+asm int daPly_c::release_held_actor() {
+    b coop_ply_release_held
+}
+asm int daPly_c::try_grab(dActor_c &actor_) {
+    b coop_ply_try_grab
+}
+#else
 int daPly_c::drop_actor() {
 
     u32 *s = (u32 *)m_held_obj;
@@ -15726,6 +15753,8 @@ int daPly_c::try_grab(dActor_c &actor_) {
     }
     return 0;
 }
+
+#endif
 
 int daPly_c::start_holding(dActor_c *actor) {
 

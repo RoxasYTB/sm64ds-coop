@@ -302,6 +302,35 @@ typedef struct CoopLvPkg {
     /* (new hooks: here, at the end; 0 in a package that does not set them) */
 } CoopLvPkg;
 
+/* ---- held objects: the grab token (G5, coop_world/w_held.inc) ----
+   An object a player holds is its holder's: its grab (retail, at once) goes
+   out, and every other console puts it in that player's puppet's hands (the
+   object's own code takes it from the puppet's try_grab); its release
+   (thrown, dropped, put down: where and toward where) is played there by
+   the puppet. A thrown object is its thrower's till it lands. Two grabs at
+   once: the level authority's ruling, the first it knew holds, the loser
+   lets go. The events are COOP_WEV_CLASS ones of these codes: a class line
+   COOP_WCLASS_HELD plays them, or a package's own class event hands them to
+   coop_world_held_event (an enemy that grabs, Bowser's tail). */
+#define COOP_WH_GRAB 0xf0 /* wid grabbed: arg[1] its holder, arg[2] 1: the authority's ruling, arg[3..4] its collider the grab met */
+#define COOP_WH_REL  0xf8 /* | how: wid let go: arg[1..6] where (x, y, z, units), arg[7] its holder's angle >> 8 */
+enum {
+    COOP_WH_HOW_REL = 0, /* release_held_actor (nothing set) */
+    COOP_WH_HOW_THROW,   /* throw_held_obj (ACTOR_FLAG_THROWN) */
+    COOP_WH_HOW_DROP,    /* drop_held_obj (ACTOR_FLAG_DROPPED) */
+    COOP_WH_HOW_LETGO,   /* drop_held_object (ACTOR_FLAG_LET_GO) */
+    COOP_WH_HOW_LOST,    /* the loser of two grabs at once */
+    COOP_WH_HOW_ALL      /* drop_actor (every hold flag cleared) */
+};
+int coop_world_held_event(dActor_c *a, const CoopWorldEv *e); /* the token's events (1: it was one) */
+int coop_world_held_by(CoopWid w);       /* its holder's aid (-1: nobody holds it) */
+int coop_world_held_pinned(CoopWid w);   /* its holder's, or its thrower's till it lands (-1: anyone's) */
+void coop_world_held_puppet(daPly_c *p); /* (coop_puppet_behavior, each puppet each frame: its hands) */
+/* lab counters: 0 grabs out 1 releases out 2 grabs in 3 releases in 4 puppets' grabs taken 5 grabs played
+   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid 9 frames from grabs in to taken
+   (sum) 11 the longest 12 releases played 13 no collider known 14 our grabs refused 15 landed */
+extern u32 g_coop_held_st[16];
+
 #ifdef __cplusplus
 }
 #endif

@@ -5,6 +5,7 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
+#include "coop_world/w_held.inc"
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -146,6 +147,19 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* G5, the grab token (coop_world/w_held.inc): held, carried, thrown. The
+       crates, signs and shells never move on their own: no snapshot, their
+       release is played where it was. The rest walk or jump: their place
+       from their decider, and none while in a player's hands. (BOMBHEI's
+       line takes the walkers' place: the last line of a profile holds.) */
+#define COOP_WCLASS_HELD(p) {(p), 0, COOP_WCF_CLAIM, 0, 0, coop_wh_class_event}
+#define COOP_WCLASS_HELD_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wh_take_pos, coop_wh_class_event}
+    COOP_WCLASS_HELD(PROFILE_BLOCK_S),
+    COOP_WCLASS_HELD(PROFILE_TATEFUDA),
+    COOP_WCLASS_HELD(PROFILE_SHELL),
+    COOP_WCLASS_HELD_WALKER(PROFILE_BOMBHEI),
+    COOP_WCLASS_HELD_WALKER(PROFILE_BATTA_BLOCK),
+    COOP_WCLASS_HELD_WALKER(PROFILE_PENGUIN_BABY),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

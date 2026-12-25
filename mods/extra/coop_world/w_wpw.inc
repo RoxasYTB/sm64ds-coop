@@ -169,6 +169,12 @@ static u16 coop_wpw_bits(void) {
     return v;
 }
 
+/* (coop_world_pkg_evbits, HOOKS.md wpw-meet) the bits our events set and clear: the level's switch bits and its
+   one-way bit, left by a meeting's union of the members' blobs (coop_meet_sync) */
+static u32 coop_wpw_evbits(void) {
+    return s_wp.level == g_current_sublevel ? (u32)(s_wp.eMask | s_wp.eMono) : 0;
+}
+
 /* ---- our events out: one a frame, while the core's queue has room ---- */
 static void coop_wpw_post(CoopWid wid, u8 code, const u8 *p, int n) {
     CoopWorldEv *e;

@@ -261,5 +261,6 @@ static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
    of the members' blobs (coop_meet_sync) leaves them. One line a package: m |= its bits */
 extern "C" u32 coop_world_pkg_evbits(void) {
     u32 m = coop_world_lv_evbits();
+    m |= coop_wpw_evbits(); /* WP-W */
     return m;
 }

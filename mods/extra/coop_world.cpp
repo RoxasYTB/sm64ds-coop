@@ -34,6 +34,7 @@ u32 g_coop_world_st[16];
 #define COOP_WESNAP (400 << 12)
 #define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
 #define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
+#define COOP_WHOLD 8         /* frames (a power of 2): a meeting that lasts goes out again this often (cc.inc) */
 #define COOP_WREP 8          /* hits to play after the next collision pass */
 #define COOP_WHITS 8         /* our player's meetings a frame (each one sent once) */
 #define COOP_WCLAIMS 8       /* the authority's last claims (two at once: a ruling) */
@@ -366,6 +367,23 @@ static void coop_w_scan(void) {
     }
     s_w.scan = (u16)pos;
 }
+/* (HOOKS.md b4-snap) a snapshot of ours first in our record: the scan's one place on */
+extern "C" int coop_world_snap_now(CoopWid w, const u8 *d, int len) {
+    int k;
+    if (!s_w.on || w == COOP_WID_NONE || len <= 0 || len > COOP_WSNAP_MAX)
+        return 0;
+    for (k = s_w.snapN < COOP_WSNAPS ? s_w.snapN : COOP_WSNAPS - 1; k > 0; k--) {
+        MI_CpuCopy8(s_w.snap[k - 1], s_w.snap[k], sizeof(s_w.snap[0]));
+        s_w.snapLen[k] = s_w.snapLen[k - 1];
+    }
+    coop_w_put16(s_w.snap[0], w);
+    s_w.snap[0][2] = (u8)len;
+    MI_CpuCopy8(d, s_w.snap[0] + 3, (u32)len);
+    s_w.snapLen[0] = (u8)(3 + len);
+    if (s_w.snapN < COOP_WSNAPS)
+        s_w.snapN++;
+    return 1;
+}
 static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
     dActor_c *a = coop_world_find(w);
     const CoopWorldClass *c;
@@ -430,7 +448,8 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
 /* ---- the record's world block ----
    0 'W' | 1 our character | 2-3 our frames in the level | 4-5 our clock |
    6-7 what our player stands on | 8-9 what it holds | 10 our first event's seq here |
-   11 events | snapshots << 4 | 12 the acks we have (bit a) | 13-16 the next seq we want of each aid |
+   11 events | snapshots << 4 | 12 the acks we have (bit a), our authority (bit 7: picked knowing every
+   member, bits 4-5: its aid) | 13-16 the next seq we want of each aid |
    17.. events (type, wid, its args), then snapshots (wid, len, bytes) */
 extern "C" void coop_world_out(u8 *blk) {
     int pos = COOP_WHDR, ne = 0, ns = 0, k;
@@ -468,8 +487,14 @@ extern "C" void coop_world_out(u8 *blk) {
         ns++;
         ST(8);
     }
+    k = ns < 15 ? coop_world_pkg_stream_out(blk + pos, COOP_WORLD_BLK - pos) : 0; /* (a package's bulk, in the room left: G12) */
+    if (k > 0 && pos + k <= COOP_WORLD_BLK) {
+        pos += k;
+        ns++;
+    }
     blk[11] = (u8)(ne | ns << 4);
-    blk[12] = s_w.wantOk;
+    blk[12] = (u8)(s_w.wantOk | (s_w.auth < 4 && s_w.authMask != 0xff ? 0x80 | s_w.auth << 4 : 0)); /* (and our
+                 pick once made knowing every member: bit 7, the aid in bits 4-5) */
     for (k = 0; k < 4; k++)
         blk[13 + k] = s_w.want[k];
 }
@@ -541,6 +566,11 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
         s_w.ack[a] = blk[13 + me];
         s_w.ackOk |= (u8)(1u << a);
     }
+    if ((blk[12] & 0x80) && s_w.auth < 4 && s_w.authMask != 0xff && ((blk[12] >> 4) & 3) < s_w.auth &&
+        coop_w_has((blk[12] >> 4) & 3))
+        s_w.auth = (u8)((blk[12] >> 4) & 3); /* (two picks made with every member known can still differ:
+            members in the level about COOP_WAUTH_TIE frames apart, each comparing its own count now with
+            the other's of a record before. Both held: the lowest aid named, on every console alike) */
     seq = blk[10];
     ne = blk[11] & 15;
     ns = blk[11] >> 4;
@@ -580,6 +610,8 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
             return;
         if ((CoopWid)coop_w_get16(blk + pos) == COOP_WID_RIDE)
             coop_world_pkg_ride_in(a, blk + pos + 3, n, f); /* (its player's place on what it stands on: G6) */
+        else if ((CoopWid)coop_w_get16(blk + pos) == COOP_WID_STREAM)
+            coop_world_pkg_stream_in(a, blk + pos + 3, n, f); /* (a package's bulk: G12) */
         else
             coop_w_snap_in(a, (CoopWid)coop_w_get16(blk + pos), blk + pos + 3, n);
         pos += 3 + n;

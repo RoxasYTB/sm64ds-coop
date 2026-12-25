@@ -60,6 +60,7 @@ typedef struct dCc_c dCc_c;
 typedef u16 CoopWid;
 #define COOP_WID_NONE 0xffff
 #define COOP_WID_RIDE 0xfffe /* (a snapshot's wid) our player's place on what it stands on (G6: classes.inc) */
+#define COOP_WID_STREAM 0xfffd /* (a snapshot's wid) a package's bulk, in the room the snapshots left (G12: classes.inc) */
 #define COOP_WID_DIDS 512    /* 0..511: a level object's death table id (m_death_table_id) */
 #define COOP_WID_DYN  0x8000 /* (reserved) an object a console spawned: COOP_WID_DYN | aid << 12 | its number */
 #define COOP_AID_NONE 0xff
@@ -188,11 +189,16 @@ int  coop_cc_mark(dCc_c *h, dCc_c *o, u32 hid, u32 oid, u32 shared); /* a touchi
 void coop_cc_after(void);                       /* after a pass: the others' hits played (coop_native's fast pass) */
 int  coop_ply_vulnerable(daPly_c *p);           /* daPly_c::is_vulnerable (a puppet never is) */
 void coop_world_pkg_frame(void);                 /* (classes.inc) the packages' frame, just after coop_world_frame */
+u32  coop_world_pkg_evbits(void);                /* (classes.inc) the s_event_flags bits the packages own: their events set
+                                                   and clear them, a meeting's union (coop_meet_sync) leaves them */
 
 /* ---- for the packages ---- */
 int coop_world_replay_hit(CoopWid w, u16 off, u32 flags, u8 by); /* wid's collider (off) marked by aid by's player after
                                                    the next pass, as a COOP_WEV_HIT is (1: queued, 0: full or no such off) */
 int coop_world_met(CoopWid w, u16 *off, int max); /* wid's colliders our player met in this pass and the last: their offs */
+int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours (len bytes) first among this frame's
+                                                   (after coop_world_frame, which picks them): the others one place on, the
+                                                   4th dropped when all were taken (1: taken, 0: no session or bad len) */
 
 #ifdef __cplusplus
 }

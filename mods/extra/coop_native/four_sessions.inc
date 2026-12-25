@@ -359,7 +359,13 @@ static void coop_meet_sync(void) {
                 s_by_id_n = 0; /* a new coop_object_by_id batch */
                 for (i = 0; i < 4; i++)
                     ev |= (u32)coop_blob_1()->have[6 + i] << (i * 8);
+#if COOP_NOLS
+                s_event_flags |= (s32)(ev & ~coop_world_pkg_evbits()); /* the union, both sides, of the bits no
+                                   package owns: theirs come from their events (a blob taken earlier brought back a
+                                   switch just run out, its bit stuck with no switch running: WP-W) */
+#else
                 s_event_flags |= (s32)ev; /* the union, both sides */
+#endif
                 for (w = 0; w < 16; w++)
                     coop_gone_apply(w, coop_have_word(w));
                 coop_object_apply(0); /* both consoles: the further state of each object */

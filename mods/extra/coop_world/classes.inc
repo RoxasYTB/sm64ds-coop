@@ -20,6 +20,11 @@ static const CoopWorldClass s_coop_world_classes[] = {
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
 static u8 s_wcls_idx[COOP_WCLASS_PROFILES]; /* profile -> its line + 1 (0: none) */
 static u8 s_wcls_ok;
+/* (HOOKS.md g12-class) a profile with no line here: a package's class for a list of profiles (0: none) */
+static const CoopWorldClass *coop_world_pkg_class(u16 profile) {
+    (void)profile;
+    return 0;
+}
 extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
     if (!s_wcls_ok) {
         int k;
@@ -29,7 +34,7 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
         s_wcls_ok = 1;
     }
     if (profile >= COOP_WCLASS_PROFILES || s_wcls_idx[profile] == 0)
-        return 0;
+        return coop_world_pkg_class(profile);
     return &s_coop_world_classes[s_wcls_idx[profile] - 1];
 }
 
@@ -64,4 +69,20 @@ static int coop_world_pkg_ride_out(u8 *d, int room) {
 /* a member's COOP_WID_RIDE snapshot (d its len bytes; f: its record's frame) (HOOKS.md g6) */
 static void coop_world_pkg_ride_in(int aid, const u8 *d, int len, s16 f) {
     (void)aid; (void)d; (void)len; (void)f;
+}
+/* (HOOKS.md g12-stream) a package's bulk after the snapshots, in the room left (room bytes at d): a whole
+   record (wid COOP_WID_STREAM, its len <= COOP_WSNAP_MAX, its bytes), its size (0: none) */
+static int coop_world_pkg_stream_out(u8 *d, int room) {
+    (void)d; (void)room;
+    return 0;
+}
+/* a member's COOP_WID_STREAM record (d its len bytes; f: its record's frame) */
+static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
+    (void)aid; (void)d; (void)len; (void)f;
+}
+/* (WP-W, 25/12) the s_event_flags bits a package owns (its events set and clear them): a meeting's union
+   of the members' blobs (coop_meet_sync) leaves them. One line a package: m |= its bits */
+extern "C" u32 coop_world_pkg_evbits(void) {
+    u32 m = 0;
+    return m;
 }

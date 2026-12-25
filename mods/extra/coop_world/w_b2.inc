@@ -59,7 +59,7 @@ extern "C" void sound_set_range0(void);
 
 #define B2_SNAP 12      /* x, y, z (units) 0-5, angle 6-7, HP of parts 0..2 8-10, flags 11 */
 #define B2_SNAP_INTRO 1 /* flags: its intro talk is over */
-#define B2_N 2          /* bosses followed at once (one a level: two for a level change's frame) */
+#define B2_N 1          /* bosses followed at once (one a level) */
 #define B2_LOOK 16      /* frames between two looks for a boss not yet followed */
 #define B2_HOLD_MAX 300 /* frames a talk of another console's may hold a boss here (then it goes on) */
 #define B2_FAR (400 << 12) /* a snapshot this far off (fx32, |x|+|y|+|z|): put there at once */
@@ -67,7 +67,7 @@ extern "C" void sound_set_range0(void);
 
 enum { B2_KBO = 1, B2_KW, B2_KK, B2_EYE, B2_WIG };
 
-/* what we follow of one boss (g_coop_b2: the lab reads it at the xMAP's address) */
+/* what we follow of one boss (g_coop_b2: the lab reads it at the xMAP's address); resident: 28 bytes */
 struct CoopB2 {
     u16 wid;            /* 0  COOP_WID_NONE: a free slot */
     u8 kind;            /* 2  B2_* */
@@ -75,20 +75,24 @@ struct CoopB2 {
     u32 uid;            /* 4  its actor here */
     s8 hp[3];           /* 8  the agreed HP, by part (the least decided anywhere) */
     s8 bumpHp;          /* 11 (his HP while bumped) */
-    s8 here[3];         /* 12 its HP here at our last look (-1: not known) */
-    u8 st;              /* 15 its state at our last look (King Bob-omb: k_kbo_st's index) */
-    u8 sub;             /* 16 its sub-state (or its step) */
-    u8 holder;          /* 17 King Bob-omb: the aid holding him at our last look (COOP_AID_NONE) */
-    u8 sent;            /* 18 B2_SENT_*: what of ours went out already */
-    u8 talkEnd;         /* 19 B2_TALK_* its talker's console said (0: none yet) */
-    u8 by;              /* 20 the last B2_HURT's sender */
-    u8 eyeDecide;       /* 21 Eyerok: the authority's body was picking (its pick goes out) */
-    u8 eyePend;         /* 22 Eyerok: the authority's pick not played yet (4..9; 0: none) */
-    u8 eyePhase;        /* 23 (its s_fight_phase) */
-    u16 hold;           /* 24 frames a talk of another console's held it */
-    u16 hold2;          /* 26 (Eyerok's body held picking; King Whomp off his back) */
-    u32 last;           /* 28 its state at our last look (a table's address, or a number) */
+    u8 st;              /* 12 its state at our last look (King Bob-omb: k_kbo_st's index; Eyerok: k_eye_pat's,
+                                 6 picking, 7 talking, 8 another; else its state) */
+    u8 sub;             /* 13 its sub-state (or its step) */
+    u8 holder;          /* 14 King Bob-omb: the aid holding him at our last look (COOP_AID_NONE) */
+    u8 sent;            /* 15 B2_SENT_*: what of ours went out already */
+    u8 talkEnd;         /* 16 B2_TALK_* its talker's console said (0: none yet) */
+    u8 by;              /* 17 the last B2_HURT's sender */
+    u8 eyeDecide;       /* 18 Eyerok: the authority's body was picking (its pick goes out) */
+    u8 eyePend;         /* 19 Eyerok: the authority's pick not played yet (4..9; 0: none) */
+    u8 eyePhase;        /* 20 (its s_fight_phase) */
+    u8 pad;             /* 21 */
+    u16 hold;           /* 22 frames a talk of another console's held it */
+    u16 hold2;          /* 24 (Eyerok's body held picking; King Whomp off his back) */
+#if COOP_DEBUG
+    s8 here[3];         /* 26 its HP here at our last look (-1: not known) (the lab) */
+    u8 pad2[3];         /* 29 */
     u32 addr;           /* 32 its actor (the lab) */
+#endif
 };
 #define B2_SENT_INTRO      1
 #define B2_SENT_INTRO_END  2
@@ -130,6 +134,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_KBO_FLY 0         /* THROWN_STEP_FLY */
 #define B2_KBO_LANDED 1      /* THROWN_STEP_LANDED, KNOCKBACK_STEP_LANDED */
 #define B2_KBO_HOME_LANDED 2 /* RETURN_STEP_LANDED */
+#define B2_KBO_ST_HELD 5     /* (k_kbo_st's s_held_by_player_state) */
 /* King Whomp (daBtn_c) */
 #define B2_KW_WAITING 0
 #define B2_KW_KING_WALKING 2
@@ -260,7 +265,9 @@ static CoopB2 *coop_b2_follow(dActor_c *a) {
     s->wid = w;
     s->kind = (u8)kind;
     s->uid = a->unique_id;
+#if COOP_DEBUG
     s->addr = (u32)a;
+#endif
     s->holder = COOP_AID_NONE;
     s->by = (u8)coop_world_authority();
     for (k = 0; k < 3; k++) {
@@ -308,7 +315,7 @@ static void coop_b2_kbo(daBombking_c *k, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     int j;
     /* a remote throw's landing is its thrower's to count */
-    if (KBO_IS(k, s_thrown_state) && k->m_action_step == B2_KBO_FLY && !s->bump && s->last == (u32)s_held_by_player_state &&
+    if (KBO_IS(k, s_thrown_state) && k->m_action_step == B2_KBO_FLY && !s->bump && s->st == B2_KBO_ST_HELD &&
         s->holder != me && k->m_health > 0) {
         k->m_health++;
         s->bump = 1;
@@ -391,7 +398,6 @@ static void coop_b2_kbo(daBombking_c *k, CoopB2 *s) {
 #endif
     )
         coop_world_give(s->wid, coop_world_authority());
-    s->last = (u32)k->m_state;
     for (j = 0; j < 18 && (char *)k->m_state != k_kbo_st[j]; j++)
         ;
     s->st = (u8)j;
@@ -465,7 +471,6 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
             s->hold = 0;
         }
     }
-    s->last = (u32)b->m_state;
     s->st = (u8)b->m_state;
     s->sub = b->m_sub_state;
 }
@@ -572,7 +577,6 @@ static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
             s->hold = 0;
         }
     }
-    s->last = (u32)g->m_state;
     s->st = (u8)g->m_state;
     s->sub = g->m_sub_state;
 }
@@ -646,7 +650,6 @@ static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
         ;
     if (j == 6)
         j = EYE_IS(b, s_body_decision_state) ? 6 : EYE_IS(b, s_body_talk_state) ? 7 : 8;
-    s->last = (u32)b->m_state;
     s->st = (u8)j;
     s->sub = (u8)b->m_sub_state;
 }
@@ -678,12 +681,12 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     /* its talks with our player: their start (its intro: the others' may not have begun it) and their
        end out (its retail wait is a one-frame step) */
-    if (g->m_state == B2_WIG_MOVE_STOP && s->last != B2_WIG_MOVE_STOP && g->m_player == ours && !(s->sent & B2_SENT_INTRO)) {
+    if (g->m_state == B2_WIG_MOVE_STOP && s->st != B2_WIG_MOVE_STOP && g->m_player == ours && !(s->sent & B2_SENT_INTRO)) {
         coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
         s->sent |= B2_SENT_INTRO;
     }
-    if ((s->last == B2_WIG_DAMAGETALK || s->last == B2_WIG_MOVE_STOP) && (u32)g->m_state != s->last && g->m_player == ours)
-        coop_b2_send(s->wid, B2_TALK, s->last == B2_WIG_MOVE_STOP ? B2_TALK_INTRO : B2_TALK_DAMAGE, 1, 0);
+    if ((s->st == B2_WIG_DAMAGETALK || s->st == B2_WIG_MOVE_STOP) && g->m_state != s->st && g->m_player == ours)
+        coop_b2_send(s->wid, B2_TALK, s->st == B2_WIG_MOVE_STOP ? B2_TALK_INTRO : B2_TALK_DAMAGE, 1, 0);
     if (coop_b2_puppet(g->m_player)) {
         if (g->m_state == B2_WIG_DEMOCALL) { /* (its box would open on the puppet: ours) */
             g->set_state(B2_WIG_MOVE_STOP);
@@ -704,7 +707,6 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
             s->talkEnd = 0;
         }
     }
-    s->last = (u32)g->m_state;
     s->st = (u8)g->m_state;
     s->sub = 0;
 }
@@ -949,7 +951,9 @@ extern "C" void coop_b2_frame(void) {
         /* what our copy decided in its last update: its HP lower, out */
         for (part = 0; part < 3; part++) {
             int h = coop_b2_hp_here(a, s->kind, part);
+#if COOP_DEBUG
             s->here[part] = (s8)h;
+#endif
             if (h < 0 || (s->kind == B2_KBO && s->bump))
                 continue; /* (not known; a remote throw's landing: its thrower's) */
             if (h < s->hp[part]) {

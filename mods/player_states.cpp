@@ -15677,7 +15677,9 @@ int daPly_c::try_grab(dActor_c &actor_) {
     if (coop_world_is_puppet(this)) {
         if (coop_world_held_by(coop_world_wid(actor)) != coop_world_aid_of(this) || (actor->m_flags & ACTOR_FLAG_GRABBABLE) == 0)
             return 0;
-        if (is_holding_object(this) && m_held_obj != actor)
+        if (m_held_obj == actor)
+            return 1; /* (in its hands already: a lasting meeting played again, e169aa1's g7a-cchold) */
+        if (is_holding_object(this))
             coop_world_held_let(this, COOP_WH_HOW_DROP); /* (something older there: its release lost) */
         start_holding(actor); /* (a puppet's: its hands only) */
         g_coop_held_st[4]++;

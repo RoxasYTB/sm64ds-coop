@@ -73,7 +73,9 @@ extern daWater_Ring_c::MachineState s_active_state;
 #define COOP_WPS_SEEN   16
 #define COOP_WPS_SWS    4
 #define COOP_WPS_SPAWNERS 2
-#define COOP_WPS_RED_STAR 8       /* red coins a star */
+#ifndef COOP_WPS_RED_STAR
+#define COOP_WPS_RED_STAR 8       /* red coins a star (a lab build may lower it: tools' red7 variant) */
+#endif
 #define COOP_WPS_RED_SETTLE 150   /* frames: num_red_coins() at 8 with our set short of it, the star all the same */
 #define COOP_WPS_RESEND_WAIT 30   /* frames from a new member to our level's state out to it */
 #define COOP_WPS_STAR_NEAR (2000 << 12)

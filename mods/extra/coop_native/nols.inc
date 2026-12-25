@@ -26,7 +26,8 @@ static void coop_sync_spawn(CoopSyncMember *pm); /* (players.inc) */
 extern "C" u32 g_coop_nols_st[12];
 u32 g_coop_nols_st[12];
 
-#define COOP_NOLS_LEAD 1  /* frames a truth is carried on at once: its way here */
+#define COOP_NOLS_LEAD 2  /* frames a truth is carried on at once, x and z: its way here (its owner's
+                             sample of the frame before, a frame on the radio: 2 in the lab) */
 #define COOP_NOLS_XMAX 6  /* ...at most (200 ms): then it stands */
 #define COOP_NOLS_SNAP (500 << 12) /* a gap past this (fx32) is not eased: a warp, a door */
 #define COOP_NOLS_STEP (128 << 12) /* a step past this between two truths: a warp, not a step */
@@ -197,6 +198,7 @@ static void coop_nols_drive(s32 F) {
         if (!P->on || (s16)(t->f - P->f) > 0) { /* a newer truth */
             const CoopLinkStepOwn *b = &pm->rxr[(t->f - 1) & 15];
             s32 vx = 0, vy = 0, vz = 0, d = (s16)(t->f - P->f);
+            s32 ox = P->vx, oy = P->vy, oz = P->vz; /* (the step it showed with) */
             if (b->f == (s16)(t->f - 1)) {
                 vx = t->x - b->x; vy = t->y - b->y; vz = t->z - b->z;
             } else if (P->on && d > 0 && d <= COOP_NOLS_XMAX) {
@@ -210,9 +212,12 @@ static void coop_nols_drive(s32 F) {
             P->f = t->f;
             P->age = 0;
             n = COOP_NOLS_LEAD;
-            gx = P->tx + P->vx * n; gy = P->ty + P->vy * n; gz = P->tz + P->vz * n;
-            if (P->on) { /* where it shows now, kept: the gap eased out from here */
-                P->ex = q->m_pos.x - gx; P->ey = q->m_pos.y - gy; P->ez = q->m_pos.z - gz;
+            /* (its height without the lead: carried on by its fall, a landing would show it
+               in the floor) */
+            gx = P->tx + P->vx * n; gy = P->ty; gz = P->tz + P->vz * n;
+            if (P->on) { /* the gap: where it would show now, carried on by its step, against the
+                            new aim (a puppet that moved as its truths say keeps its lead: none) */
+                P->ex = q->m_pos.x + ox - gx; P->ey = q->m_pos.y + oy - gy; P->ez = q->m_pos.z + oz - gz;
             } else {
                 P->ex = P->ey = P->ez = 0;
             }
@@ -225,7 +230,7 @@ static void coop_nols_drive(s32 F) {
             if (P->age > g_coop_nols_st[7])
                 g_coop_nols_st[7] = P->age;
             n = coop_nols_lag(pm->aid);
-            gx = P->tx + P->vx * n; gy = P->ty + P->vy * n; gz = P->tz + P->vz * n;
+            gx = P->tx + P->vx * n; gy = P->ty + P->vy * (n - COOP_NOLS_LEAD); gz = P->tz + P->vz * n;
         }
         if (coop_nols_abs(P->ex) + coop_nols_abs(P->ey) + coop_nols_abs(P->ez) > COOP_NOLS_SNAP || t->area != q->m_area_id) {
             if (P->ex | P->ey | P->ez)

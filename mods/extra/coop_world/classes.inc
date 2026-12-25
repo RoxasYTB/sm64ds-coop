@@ -32,3 +32,36 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
         return 0;
     return &s_coop_world_classes[s_wcls_idx[profile] - 1];
 }
+
+/* ---- the packages' hooks in the core (HOOKS.md: g7b-play, g7b-meet, g7b-frame), one line a package ---- */
+/* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
+extern "C" void coop_world_pkg_frame(void) {
+}
+/* a COOP_WEV_* type the core does not play (coop_w_play's default) */
+static void coop_world_pkg_play(const CoopWorldEv *e) {
+    (void)e;
+}
+/* our player's collider met cc of t (w its id; kind 2: a puppet, w its aid)
+   with flags, before the core sends it: 1, a package sends it itself, later */
+static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
+    (void)cc; (void)t; (void)w; (void)flags; (void)kind;
+    return 0;
+}
+/* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
+static void coop_world_level_in(const CoopWorldEv *e) {
+    (void)e;
+}
+/* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */
+static CoopWid coop_world_pkg_floor(void) {
+    return COOP_WID_NONE;
+}
+/* our player's place on it: a whole snapshot of wid COOP_WID_RIDE (wid, len, bytes) put
+   first in d (room bytes free), its size (0: none) (HOOKS.md g6) */
+static int coop_world_pkg_ride_out(u8 *d, int room) {
+    (void)d; (void)room;
+    return 0;
+}
+/* a member's COOP_WID_RIDE snapshot (d its len bytes; f: its record's frame) (HOOKS.md g6) */
+static void coop_world_pkg_ride_in(int aid, const u8 *d, int len, s16 f) {
+    (void)aid; (void)d; (void)len; (void)f;
+}

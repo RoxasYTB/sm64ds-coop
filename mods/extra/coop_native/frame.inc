@@ -444,6 +444,7 @@ extern "C" int coop_sync_step(void) {
         coop_mips_music_step(); /* a rabbit's music left over from another's talk (issue #29) */
 #if COOP_NOLS
     coop_nols_world(s_sync.F); /* (the world core's frame: coop_world.cpp) */
+    coop_world_pkg_frame(); /* (the packages' frame, after the core's: classes.inc) */
     coop_nols_gone_scan(); /* what our level lost since the last frame: out in this frame's record */
 #endif
     coop_blob_step(); /* the level, counters and objects gone, both ways */

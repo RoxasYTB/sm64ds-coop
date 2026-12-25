@@ -94,9 +94,25 @@ static dActor_c *coop_mips_cc_owner(dCc_c *c) {
 }
 static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid, u32 shared_flags, FxVec3 &separation,
                         fx32 vertical_overlap, fx32 horizontal_distance, fx32 overlap) {
-    int r = 0;
+    int r = 0, m = 3; /* (m: bit 0 head may be pushed and climbed, bit 1 other) */
+#if COOP_NOLS
+    FxVec3 keepA, keepB;
+#endif
     if (coop_mips_refuse(head, other))
         return r; /* (a rabbit and a player of another character: no touch) */
+#if COOP_NOLS
+    /* no lockstep: who may mark whom, our player's meetings out, as the
+       core's own pass does (coop_world/cc.inc): a puppet marks no object
+       here, nor pushes one */
+    m = coop_cc_mark(head, other, ownerID, oid, shared_flags);
+    keepA = head->pushback;
+    keepB = other->pushback;
+    if (shared_flags & DCC_TOUCH) {
+        overlap -= FX32_CONST(80); /* (hitbox.cpp's) */
+        if (overlap < 0)
+            return r;
+    }
+#else
     head->hit_flags = other->flags;
     other->hit_flags = head->flags;
     head->other_owner = oid;
@@ -108,6 +124,7 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
         if (overlap < 0)
             return r;
     }
+#endif
     {
         u32 flags = head->flags;
         if (flags & 2)
@@ -140,8 +157,10 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
                         overlap = 0;
                     else
                         overlap = FX_Div(adj, horizontal_distance);
-                    d_cc_c_start_player_climb(head->other_owner, head);
+                    if (m & 1) {
+                        d_cc_c_start_player_climb(head->other_owner, head);
                         r = 1;
+                    }
                 } else
                     overlap = FX_Div(overlap, horizontal_distance);
                 other->pushback.x = FX_MUL(separation.x, overlap);
@@ -161,8 +180,10 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
                     overlap = 0;
                 else
                     overlap = FX_Div(adj, horizontal_distance);
-                d_cc_c_start_player_climb(other->other_owner, other);
+                if (m & 2) {
+                    d_cc_c_start_player_climb(other->other_owner, other);
                     r = 1;
+                }
             } else
                 overlap = FX_Div(overlap, horizontal_distance);
             head->pushback.x = -FX_MUL(separation.x, overlap);
@@ -186,6 +207,12 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
             other->pushback.z = FX_MUL(separation.z, ratio);
         }
     }
+#if COOP_NOLS
+    if (!(m & 1))
+        head->pushback = keepA;
+    if (!(m & 2))
+        other->pushback = keepB;
+#endif
     return r;
 }
 /* The colliders as one compact snapshot, read by the pair rejects (most
@@ -450,6 +477,9 @@ static void coop_collision_process(void) {
             s_collision_l[i]->next = 0;
         }
         dCc_c::s_list_head = 0;
+#if COOP_NOLS
+        coop_cc_after(); /* (the others' hits, after the pass: coop_world/cc.inc) */
+#endif
 #if COOP_PERF
         s_perf_collision += (u16)(OS_GetTickLo() - t0);
 #endif
@@ -504,6 +534,9 @@ static void coop_collision_process(void) {
             dCc_c::s_list_head = head;
         }
     }
+#if COOP_NOLS
+    coop_cc_after();
+#endif
 #if COOP_PERF
     s_perf_collision += (u16)(OS_GetTickLo() - t0);
 #endif

@@ -32,19 +32,17 @@
 
    The events are COOP_WEV_CLASS ones (arg[0] its code, 0xf0..0xff: the
    token's), played by the class line's event (COOP_WCLASS_HELD) or by a
-   package's own class event that hands them to coop_world_held_event. */
-#include "engine/model/model_dual_anim.h"
-#include "engine/file/shared_file_ref.h"
+   package's own class event that hands them to coop_world_held_event.
+
+   The players' side is in mods/player_states.cpp (retail's grab and release
+   functions, a puppet's hands: coop_world_held_let, _hands, _carry) and
+   mods/terrain_actor.cpp (the wall push), in Thumb in retail's own room. */
 #include "game/actors/enemy/bob_omb.h"
 #include "game/actors/object/push_block.h"
-#include "engine/collision/terrain_query_actor.h"
-#include "engine/collision/surface_hit.h"
 
-extern daPly_c::MachineState st_walk, st_hold_light, st_hold_heavy, st_swing_player, st_throw;
-extern daPly_c::MachineState st_punch_kick, st_swim, st_dive, st_yoshi_power;
-extern SharedFileRef *const g_player_anim_files[];
+extern daPly_c::MachineState st_swim;
 
-u32 g_coop_held_st[20];
+u16 g_coop_held_st[20]; /* (lab) */
 #define HST(i) (g_coop_held_st[i]++)
 
 #define COOP_WH_N 8          /* objects tracked at once */
@@ -53,14 +51,7 @@ u32 g_coop_held_st[20];
 #define COOP_WH_STILL 8      /* frames a thrown object stays put: landed */
 #define COOP_WH_FLY 300      /* frames a thrown object is its thrower's at most */
 #define COOP_WH_OFF_NONE 0xffff
-#define COOP_WH_LIFT_FRAME 6 /* the lift's frame where retail sets ACTOR_FLAG_CARRIED */
-#define COOP_WH_ANIM_CARRY_START 0x2f /* PLAYER_ANIM_CARRY_START, _N_ (0x86), _H_ (0x8e) */
-#define COOP_WH_ANIM_N_CARRY_START 0x86
-#define COOP_WH_ANIM_H_CARRY_START 0x8e
 #define COOP_WH_SWIM_STEP_GRAB 7      /* PLAYER_SWIM_STEP_GRAB: its end writes m_held_obj unchecked */
-#define COOP_WH_CARRY_POSE_FILE (0x31 * 4)   /* PLAYER_ANIM_CARRY_POSE * 4 files */
-#define COOP_WH_N_CARRY_POSE_FILE (0x89 * 4) /* PLAYER_ANIM_N_CARRY_POSE * 4 */
-#define COOP_WH_WARIO 2
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
 #define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
 #define COOP_WH_PUSH_END 8    /* frames with no push from our player: its push is over */
@@ -75,7 +66,7 @@ struct CoopWhTok {
     u16 off;      /* its collider the holder's grab met (COOP_WH_OFF_NONE: not known) */
     u8 tries;     /* plays of the grab left (a puppet's hands) */
     u8 rel;       /* a release to play at the puppet (its how + 1; 0: none) */
-    s16 rx, ry, rz; /* where it was let go (units) */
+    u8 at[6];     /* where it was let go (x, y, z units, as the event says) */
     s16 ang;      /* its holder's angle then */
     u8 still;     /* frames it has not moved (FLYING) */
     u8 boom;      /* 1: its going off sent (a Bob-omb ours) */
@@ -87,7 +78,6 @@ static struct {
     u16 lossWid;
     u16 seen[4];          /* each member's heldWid as last seen, and for how long */
     u16 seenFor[4];
-    u32 grabF[4];         /* (lab) each holder's grab frame here, for the latency */
 } s_wh = {{{0}}, -2};
 
 static u8 coop_wh_me(void) { return (u8)(s_w.s.me & 3); }
@@ -124,65 +114,20 @@ static CoopWhTok *coop_wh_new(CoopWid w) {
     return old;
 }
 static void coop_wh_level(void) {
-    int k;
-    for (k = 0; k < COOP_WH_N; k++) {
-        MI_CpuClear8(&s_wh.t[k], sizeof(s_wh.t[k]));
-        s_wh.t[k].wid = COOP_WID_NONE;
-    }
+    MI_CpuFill8(s_wh.t, 0xff, sizeof(s_wh.t)); /* (each slot empty: wid COOP_WID_NONE; coop_wh_new clears the rest) */
+    MI_CpuFill8(s_wh.seen, 0xff, sizeof(s_wh.seen));
+    MI_CpuClear8(s_wh.seenFor, sizeof(s_wh.seenFor));
     s_wh.lossDue = 0;
-    for (k = 0; k < 4; k++) {
-        s_wh.seen[k] = COOP_WID_NONE;
-        s_wh.seenFor[k] = 0;
-    }
 }
-
-/* ---- the puppets' hands (their own code never runs: nothing here changes their state) ---- */
-/* start_holding, for a puppet: the object in its hands, and the carry pose
-   its hands take (the state and its animation are its owner's truth) */
-static void coop_wh_puppet_take(daPly_c *p, dActor_c *a) {
-    int file = COOP_WH_CARRY_POSE_FILE;
-    int ch = (int)(p->create_param & 3);
-    dExtAnm2Model_c *m;
-    p->m_held_obj = a;
-    a->m_flags &= ~(ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED);
-    a->m_flags |= ACTOR_FLAG_HELD;
-    if (a->m_flags & ACTOR_FLAG_CARRY_HIGH) {
-        file = COOP_WH_N_CARRY_POSE_FILE;
-        if (ch == COOP_WH_WARIO && a->actor_id_value == PROFILE_BOMBHEI)
-            file = COOP_WH_CARRY_POSE_FILE;
-    }
-    m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & 0xff, 0)];
-    if (m != 0 && g_player_anim_files[file + ch] != 0)
-        m->set_other_anim((BCAFile *)g_player_anim_files[file + ch]->file_ptr, 0, FX32_ONE, 0);
+/* a still where d says (x, y, z units) */
+static void coop_wh_put_at(dActor_c *a, const u8 *d) {
+    a->m_pos.x = a->m_prev_pos.x = (s32)(s16)coop_w_get16(d + 0) << 12;
+    a->m_pos.y = a->m_prev_pos.y = (s32)(s16)coop_w_get16(d + 2) << 12;
+    a->m_pos.z = a->m_prev_pos.z = (s32)(s16)coop_w_get16(d + 4) << 12;
 }
-/* a puppet lets go: the flags its holder's release set (THROWN, DROPPED,
-   LET_GO, none; all: drop_actor) */
-static void coop_wh_puppet_let(daPly_c *p, u32 clear, u32 set) {
-    dActor_c *a = p->m_held_obj;
-    if (a == 0)
-        return;
-    a->m_flags &= ~clear;
-    a->m_flags |= set;
-    p->m_held_obj = 0;
-}
-#define COOP_WH_LET_THROW  (ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD), ACTOR_FLAG_THROWN
-#define COOP_WH_LET_DROP   (ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD), ACTOR_FLAG_DROPPED
-#define COOP_WH_LET_LETGO  (ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD | ACTOR_FLAG_SWUNG), ACTOR_FLAG_LET_GO
-#define COOP_WH_LET_REL    (ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD), 0
-#define COOP_WH_LET_ALL    COOP_WH_HFLAGS, 0
-static const u32 s_wh_let[COOP_WH_HOW_ALL + 1][2] = {
-    {COOP_WH_LET_REL}, {COOP_WH_LET_THROW}, {COOP_WH_LET_DROP}, {COOP_WH_LET_LETGO}, {COOP_WH_LET_REL}, {COOP_WH_LET_ALL}};
-static void coop_wh_puppet_let_how(daPly_c *p, int how) {
-    const u32 *l = s_wh_let[(u32)how <= COOP_WH_HOW_ALL ? how : COOP_WH_HOW_REL];
-    coop_wh_puppet_let(p, l[0], l[1]);
-}
-/* the player (ours or a puppet) that holds a here (0: none) */
-static daPly_c *coop_wh_holder_here(const dActor_c *a) {
-    int k;
-    for (k = 0; k < 4; k++)
-        if (g_players[k] != 0 && g_players[k]->m_held_obj == a)
-            return g_players[k];
-    return 0;
+/* our player in a swim grab (its end writes m_held_obj unchecked: a loss waits for it) */
+static int coop_wh_swim_grab(void) {
+    return g_players[0] != 0 && g_players[0]->m_state == &st_swim && g_players[0]->m_state_step == COOP_WH_SWIM_STEP_GRAB;
 }
 
 /* ---- out: our player's grabs and releases ---- */
@@ -272,10 +217,10 @@ static void coop_wh_released(const daPly_c *p, dActor_c *a, int how) {
     coop_wh_send_rel(a, w, how, p->m_angle.y);
     HST(1);
 }
-/* may our player take a? not when the token says another player holds it */
-static int coop_wh_may_grab(const dActor_c *a) {
+/* may our player take a (daPly_c::try_grab)? not when the token says another player holds it */
+extern "C" int coop_world_held_may(const dActor_c *a) {
     const CoopWhTok *t = coop_wh_tok(coop_world_wid(a));
-    if (t == 0 || t->st != COOP_WH_HELD || t->holder == coop_wh_me() || t->holder >= 4 || !coop_w_has(t->holder))
+    if (!s_w.on || t == 0 || t->st != COOP_WH_HELD || t->holder == coop_wh_me() || t->holder >= 4 || !coop_w_has(t->holder))
         return 1;
     HST(14);
     return 0;
@@ -297,7 +242,7 @@ static void coop_wh_lose_now(void) {
 static void coop_wh_lose(CoopWid w) {
     s_wh.lossWid = w;
     s_wh.lossDue = 1;
-    if (!(g_players[0] != 0 && g_players[0]->m_state == &st_swim && g_players[0]->m_state_step == COOP_WH_SWIM_STEP_GRAB))
+    if (!coop_wh_swim_grab())
         coop_wh_lose_now();
 }
 
@@ -322,13 +267,11 @@ static void coop_wh_boom_in(dActor_c *a, const CoopWorldEv *e) {
     if (a->actor_id_value != PROFILE_BOMBHEI || b->m_state == COOP_WH_BMB_RESPAWN ||
         (b->m_fuse != 0 && b->m_fuse <= COOP_WH_BMB_BOOM))
         return;
-    q = coop_wh_holder_here(a);
+    q = coop_world_held_hands(a);
     if (q != 0 && q == g_players[0])
         return; /* (in our player's hands: our fuse decides) */
     if (q == 0) { /* (in no hands here: where it went off, still) */
-        a->m_pos.x = a->m_prev_pos.x = (s32)(s16)coop_w_get16(e->arg + 1) << 12;
-        a->m_pos.y = a->m_prev_pos.y = (s32)(s16)coop_w_get16(e->arg + 3) << 12;
-        a->m_pos.z = a->m_prev_pos.z = (s32)(s16)coop_w_get16(e->arg + 5) << 12;
+        coop_wh_put_at(a, e->arg + 1);
         a->m_horz_speed = 0;
     }
     b->m_fuse = COOP_WH_BMB_BOOM; /* (daBmb_c::light_fuse) */
@@ -343,32 +286,12 @@ static void coop_wh_block_moved(dActor_c *a) {
     b->update_model_pos_and_rot_y();
     b->update_clsn_pos_and_rot();
 }
-/* our player pushes a: ours while it does (claimed: its snapshots go out) */
-static void coop_wh_pushed(dActor_c *a) {
-    CoopWid w = coop_world_wid(a);
-    CoopWhTok *t;
-    if (w == COOP_WID_NONE)
-        return;
-    t = coop_wh_new(w);
-    if (t == 0)
-        return;
-    if (t->st != COOP_WH_HELD || t->holder != coop_wh_me()) {
-        t->holder = coop_wh_me();
-        t->st = COOP_WH_HELD;
-        t->rel = 0;
-        t->off = COOP_WH_OFF_NONE;
-        coop_world_claim(w);
-    }
-    t->F = s_w.s.F;
-}
 /* another's push over: its last place (not while ours pushes it) */
 static void coop_wh_pushed_in(dActor_c *a, const CoopWorldEv *e) {
     const CoopWhTok *t = coop_wh_tok(e->wid);
     if (a->actor_id_value != PROFILE_PUSHBLOCK || (t != 0 && t->st == COOP_WH_HELD && t->holder == coop_wh_me()))
         return;
-    a->m_pos.x = a->m_prev_pos.x = (s32)(s16)coop_w_get16(e->arg + 1) << 12;
-    a->m_pos.y = a->m_prev_pos.y = (s32)(s16)coop_w_get16(e->arg + 3) << 12;
-    a->m_pos.z = a->m_prev_pos.z = (s32)(s16)coop_w_get16(e->arg + 5) << 12;
+    coop_wh_put_at(a, e->arg + 1);
     coop_wh_block_moved(a);
     HST(19);
 }
@@ -380,22 +303,22 @@ static void coop_wh_take_block(dActor_c *a, const u8 *d, s32 age) {
     coop_world_take_pos(a, d, age);
     coop_wh_block_moved(a);
 }
-/* TerrainContactEvent::notify_wall_pushed (mods/terrain_actor.cpp branches here): retail's,
-   then a push block our player pushes is ours */
-static int coop_wh_wall_pushed(dBgCh_Actr *clsn, dActor_c *other) {
-    if (clsn->is_on_wall()) {
-        dBgPi *hit = clsn->get_wall_result();
-        if (hit->get_clsn_id() != (u32)-1) {
-            dActor_c *owner = (dActor_c *)dActor_c::find_with_id(hit->get_clsn_id());
-            if (owner != 0) {
-                owner->on_pushed(*other);
-                if (s_w.on && owner->actor_id_value == PROFILE_PUSHBLOCK && other == g_players[0])
-                    coop_wh_pushed(owner);
-                return 1;
-            }
-        }
+/* TerrainContactEvent::notify_wall_pushed (mods/terrain_actor.cpp), once retail's on_pushed ran:
+   a push block our player pushes is ours while it does (claimed: its snapshots go out) */
+extern "C" void coop_world_held_pushed(dActor_c *a, const dActor_c *by) {
+    CoopWid w;
+    CoopWhTok *t;
+    if (!s_w.on || a->actor_id_value != PROFILE_PUSHBLOCK || by != g_players[0] || (w = coop_world_wid(a)) == COOP_WID_NONE ||
+        (t = coop_wh_new(w)) == 0)
+        return;
+    if (t->st != COOP_WH_HELD || t->holder != coop_wh_me()) {
+        t->holder = coop_wh_me();
+        t->st = COOP_WH_HELD;
+        t->rel = 0;
+        t->off = COOP_WH_OFF_NONE;
+        coop_world_claim(w);
     }
-    return 0;
+    t->F = s_w.s.F;
 }
 
 /* ---- in: the others' grabs and releases ---- */
@@ -433,10 +356,8 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
             }
             return 1; /* (the others: the one they knew first, till the ruling) */
         }
-        if (t->holder != holder || t->st != COOP_WH_HELD) {
+        if (t->holder != holder || t->st != COOP_WH_HELD)
             t->F = s_w.s.F;
-            s_wh.grabF[holder] = (u32)s_w.s.F;
-        }
         t->holder = holder;
         t->st = COOP_WH_HELD;
         t->rel = 0;
@@ -453,16 +374,14 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
     if (t == 0 || t->holder != from || t->st != COOP_WH_HELD) {
         daPly_c *q = coop_world_player(from);
         if ((code & 7) != COOP_WH_HOW_LOST && q != 0 && q != g_players[0] && q->m_held_obj == a)
-            coop_wh_puppet_let_how(q, code & 7); /* (a token we did not follow: its hands let go anyway) */
+            coop_world_held_let(q, code & 7); /* (a token we did not follow: its hands let go anyway) */
         return 1; /* (a loser's: the ruling says who holds it; or old news) */
     }
     if ((code & 7) == COOP_WH_HOW_LOST)
         return 1;
     t->st = ((code & 7) == COOP_WH_HOW_THROW || (code & 7) == COOP_WH_HOW_DROP) ? COOP_WH_FLYING : COOP_WH_FREE;
     t->rel = (u8)((code & 7) + 1);
-    t->rx = (s16)coop_w_get16(e->arg + 1);
-    t->ry = (s16)coop_w_get16(e->arg + 3);
-    t->rz = (s16)coop_w_get16(e->arg + 5);
+    MI_CpuCopy8(e->arg + 1, t->at, sizeof(t->at));
     t->ang = (s16)(e->arg[7] << 8);
     t->still = 0;
     t->F = s_w.s.F;
@@ -483,8 +402,7 @@ static void coop_wh_frame(void) {
         s_wh.level = s_w.s.level;
         coop_wh_level();
     }
-    if (s_wh.lossDue && !(g_players[0] != 0 && g_players[0]->m_state == &st_swim &&
-                          g_players[0]->m_state_step == COOP_WH_SWIM_STEP_GRAB))
+    if (s_wh.lossDue && !coop_wh_swim_grab())
         coop_wh_lose_now();
     for (k = 0; k < COOP_WH_N; k++) {
         CoopWhTok *t = &s_wh.t[k];
@@ -510,9 +428,9 @@ static void coop_wh_frame(void) {
             continue; /* (no hands, no flight) */
         }
         if (t->st == COOP_WH_HELD && t->holder < 4 && !coop_w_has(t->holder)) {
-            daPly_c *q = coop_wh_holder_here(a);
+            daPly_c *q = coop_world_held_hands(a);
             if (q != 0 && q != g_players[0])
-                coop_wh_puppet_let(q, COOP_WH_LET_DROP); /* (its holder left: it falls) */
+                coop_world_held_let(q, COOP_WH_HOW_DROP); /* (its holder left: it falls) */
             t->st = COOP_WH_FREE;
         }
         if (t->st == COOP_WH_FLYING) {
@@ -563,7 +481,7 @@ static void coop_wh_frame(void) {
                     dActor_c *a = coop_world_find(u->wid);
                     daPly_c *q = coop_world_player(k);
                     if (a != 0 && q != 0 && q != g_players[0] && q->m_held_obj == a)
-                        coop_wh_puppet_let(q, COOP_WH_LET_DROP);
+                        coop_world_held_let(q, COOP_WH_HOW_DROP);
                     u->st = COOP_WH_FREE;
                     u->F = s_w.s.F;
                     HST(8);
@@ -594,34 +512,27 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
             int how = t->rel - 1;
             t->rel = 0;
             if (p->m_held_obj == a) {
-                a->m_pos.x = a->m_prev_pos.x = (s32)t->rx << 12;
-                a->m_pos.y = a->m_prev_pos.y = (s32)t->ry << 12;
-                a->m_pos.z = a->m_prev_pos.z = (s32)t->rz << 12;
+                coop_wh_put_at(a, t->at);
                 a->m_angle.y = a->m_prev_angle.y = t->ang;
                 p->m_angle.y = p->m_prev_angle.y = t->ang; /* (what the object reads of its carrier now) */
-                coop_wh_puppet_let_how(p, how);
+                coop_world_held_let(p, how);
                 HST(12);
             }
             continue;
         }
         if (t->st != COOP_WH_HELD)
             continue;
-        if (p->m_held_obj == a) { /* in its hands: carried once the lift is past (retail: its frame 6) */
-            u32 an = p->m_char_file_base >> 2;
-            dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & 0xff, 0)];
-            u32 fr = m != 0 ? ((u32)m->curr_frame << 4) >> 16 : COOP_WH_LIFT_FRAME;
-            if (!((an == COOP_WH_ANIM_CARRY_START || an == COOP_WH_ANIM_N_CARRY_START || an == COOP_WH_ANIM_H_CARRY_START) &&
-                  fr < COOP_WH_LIFT_FRAME))
-                a->m_flags |= ACTOR_FLAG_CARRIED;
+        if (p->m_held_obj == a) { /* in its hands: carried once the lift is past */
+            coop_world_held_carry(p);
             continue;
         }
-        q = coop_wh_holder_here(a);
+        q = coop_world_held_hands(a);
         if (q == g_players[0])
             continue; /* (ours too: two grabs at once, the ruling to come) */
         if (q != 0)
-            coop_wh_puppet_let(q, COOP_WH_LET_ALL); /* (in another puppet's hands here: the token moved) */
+            coop_world_held_let(q, COOP_WH_HOW_ALL); /* (in another puppet's hands here: the token moved) */
         if (p->m_held_obj != 0)
-            coop_wh_puppet_let(p, COOP_WH_LET_DROP); /* (something older there: its release lost) */
+            coop_world_held_let(p, COOP_WH_HOW_DROP); /* (something older there: its release lost) */
         if (t->tries == 0)
             continue;
         t->tries--;
@@ -653,86 +564,11 @@ extern "C" int coop_world_held_pinned(CoopWid w) {
     return t != 0 && t->st != COOP_WH_FREE ? t->holder : -1;
 }
 
-/* ---- the player's own (mods/player_states.cpp branches to the ARM entries at the end) ---- */
-/* daPly_c::try_grab: ours as retail (refused if another player holds it),
-   a puppet's only for its token */
-static int coop_wh_try_grab(daPly_c *p, dActor_c *a) {
-    if (coop_world_is_puppet(p)) {
-        const CoopWhTok *t = coop_wh_tok(coop_world_wid(a));
-        u32 d;
-        if (t == 0 || t->st != COOP_WH_HELD || (int)t->holder != coop_world_aid_of(p) || !(a->m_flags & ACTOR_FLAG_GRABBABLE))
-            return 0;
-        if (p->m_held_obj != 0 && p->m_held_obj != a)
-            coop_wh_puppet_let(p, COOP_WH_LET_DROP);
-        coop_wh_puppet_take(p, a);
-        HST(4);
-        d = (u32)s_w.s.F - s_wh.grabF[t->holder & 3];
-        g_coop_held_st[9] += d;
-        if (d > g_coop_held_st[11])
-            g_coop_held_st[11] = d;
-        return 1;
-    }
-    if (p->m_held_obj != 0 || (a->m_flags & ACTOR_FLAG_GRABBABLE) == 0)
-        return 0;
-    if (s_w.on && !coop_wh_may_grab(a))
-        return 0;
-    if ((p->m_state == &st_punch_kick && p->m_punch_kick_step != 2) || p->m_state == &st_swim ||
-        (a->actor_id_value != PROFILE_BOMBKING && a->actor_id_value != PROFILE_HOLHEI && p->m_state == &st_dive)) {
-        p->start_holding(a);
+/* ---- the player's own (mods/player_states.cpp: retail's grab and release functions call it) ---- */
+/* our player took a (how < 0) or let it go (how: COOP_WH_HOW_*): out */
+extern "C" void coop_world_held_out(daPly_c *p, dActor_c *a, int how) {
+    if (how < 0)
         coop_wh_grabbed(p, a);
-        return 1;
-    }
-    return 0;
+    else
+        coop_wh_released(p, a, how);
 }
-/* the releases: retail's flags on the object (and a held player thrown,
-   in retail's order: thrownBy 1 before the flags, 2 after), then out (ours) */
-static int coop_wh_rel(daPly_c *p, u32 clear, u32 set, int how, int thrownBy) {
-    dActor_c *a = p->m_held_obj;
-    if (a == 0)
-        return 0;
-    if (coop_world_is_puppet(p)) { /* (the world let it go here: flags only, its owner decides its state) */
-        coop_wh_puppet_let(p, clear, set);
-        return 1;
-    }
-    if (thrownBy == 1 && a->actor_id_value == PROFILE_PLAYER)
-        ((daPly_c *)a)->be_thrown(FX32_CONST(16), FX32_CONST(16), p->m_angle.y);
-    a->m_flags &= ~clear;
-    a->m_flags |= set;
-    if (thrownBy == 2 && a->actor_id_value == PROFILE_PLAYER)
-        ((daPly_c *)a)->be_thrown(FX32_CONST(48), FX32_CONST(16), p->m_angle.y);
-    p->m_held_obj = 0;
-    coop_wh_released(p, a, how);
-    return 1;
-}
-/* daPly_c::drop_actor: let go of what it holds (a not throwable one put
-   down by st_throw), else spit what is in its mouth */
-static int coop_wh_drop_actor(daPly_c *p) {
-    dActor_c *a = p->m_held_obj;
-    if (a != 0) {
-        if (coop_world_is_puppet(p))
-            return coop_wh_rel(p, COOP_WH_LET_ALL, COOP_WH_HOW_ALL, 0);
-        if (!(a->m_flags & ACTOR_FLAG_NOT_THROWABLE)) {
-            coop_wh_rel(p, COOP_WH_LET_ALL, COOP_WH_HOW_ALL, 0);
-            if (p->m_state == &st_hold_light || p->m_state == &st_hold_heavy || p->m_state == &st_swing_player)
-                p->change_state(st_walk);
-        } else {
-            p->change_state(st_throw);
-        }
-        return 1;
-    }
-    if (p->m_obj_in_mouth == 0)
-        return 0;
-    if (!coop_world_is_puppet(p)) /* (a puppet's: its owner's console spits it) */
-        p->change_state(st_yoshi_power);
-    return 1;
-}
-/* the entries: ARM, so that mods/player_states.cpp's b reaches them */
-#pragma thumb off
-extern "C" int coop_ply_try_grab(daPly_c *p, dActor_c *a) { return coop_wh_try_grab(p, a); }
-extern "C" int coop_ply_throw_held(daPly_c *p) { return coop_wh_rel(p, COOP_WH_LET_THROW, COOP_WH_HOW_THROW, 2); }
-extern "C" int coop_ply_drop_held(daPly_c *p) { return coop_wh_rel(p, COOP_WH_LET_DROP, COOP_WH_HOW_DROP, 1); }
-extern "C" int coop_ply_let_go(daPly_c *p) { return coop_wh_rel(p, COOP_WH_LET_LETGO, COOP_WH_HOW_LETGO, 0); }
-extern "C" int coop_ply_release_held(daPly_c *p) { return coop_wh_rel(p, COOP_WH_LET_REL, COOP_WH_HOW_REL, 1); }
-extern "C" int coop_ply_drop_actor(daPly_c *p) { return coop_wh_drop_actor(p); }
-extern "C" int coop_wall_pushed(dBgCh_Actr *clsn, dActor_c *other) { return coop_wh_wall_pushed(clsn, other); }
-#pragma thumb on

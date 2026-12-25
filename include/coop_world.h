@@ -328,11 +328,18 @@ int coop_world_held_event(dActor_c *a, const CoopWorldEv *e); /* the token's eve
 int coop_world_held_by(CoopWid w);       /* its holder's aid (-1: nobody holds it) */
 int coop_world_held_pinned(CoopWid w);   /* its holder's, or its thrower's till it lands (-1: anyone's) */
 void coop_world_held_puppet(daPly_c *p); /* (coop_puppet_behavior, each puppet each frame: its hands) */
+int  coop_world_held_may(const dActor_c *a);                 /* may our player take a (0: another player holds it) */
+void coop_world_held_out(daPly_c *p, dActor_c *a, int how); /* (mods/player_states.cpp) our grab (how < 0), release */
+void coop_world_held_pushed(dActor_c *a, const dActor_c *by); /* (mods/terrain_actor.cpp) a wall push, after retail's */
+/* a puppet's hands (mods/player_states.cpp): */
+void coop_world_held_let(daPly_c *p, int how);    /* it lets go as a release how did: the flags only */
+daPly_c *coop_world_held_hands(const dActor_c *a); /* the player that holds a here (0: none) */
+void coop_world_held_carry(daPly_c *p);           /* what it holds carried once its lift is past */
 /* lab counters: 0 grabs out 1 releases out 2 grabs in 3 releases in 4 puppets' grabs taken 5 grabs played
-   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid 9 frames from grabs in to taken
-   (sum) 11 the longest 12 releases played 13 no collider known 14 our grabs refused 15 landed 16 Bob-ombs
-   going off out 17 in, played 18 our pushes over, out 19 the others', played */
-extern u32 g_coop_held_st[20];
+   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid (9-11 unused) 12 releases played
+   13 no collider known 14 our grabs refused 15 landed 16 Bob-ombs going off out 17 in, played 18 our
+   pushes over, out 19 the others', played */
+extern u16 g_coop_held_st[20];
 
 #ifdef __cplusplus
 }

@@ -14,7 +14,7 @@
       lands on (B4_ICE). Elsewhere those transitions wait for its event (a hit on Chief Chilly at the
       edge goes to the authority: B4_CHIT 1).
     - the rest (the chase, the turns, the hops): each console's own retail code, a prediction, eased
-      to the authority's snapshot. Its snapshot goes first in its record (coop_b4_snap_first: 1 frame
+      to the authority's snapshot. Its snapshot goes first in its record (coop_world_snap_now: 1 frame
       in 2, every frame for a second after a change), not through the core's scan (40 actors a frame).
    Each console plays the talks with its own player (intro, defeat) and spawns its own star or key
    when its copy is beaten (once everywhere: the authority's event). The Big Bully's three
@@ -51,11 +51,20 @@ extern DaObjEwbIceState s_ewb_ice_report_state, s_ewb_ice_sink_state, s_ewb_ice_
    5 answers played 6 answers not taken (retail's no) 7 decisive out (authority) 8 decisive played
    9 ice out 10 ice played 11 decisive held (not the authority) 12 edge hits asked 13 locks
    released 14 locks run out 15 snapshots dropped (another state, or ours held) */
-u32 g_coop_b4_st[16];
-#define B4_ST(i) (g_coop_b4_st[i]++)
 /* the boss here, each frame (the lab: /api/mem): x, y, z (units), state, hits (Chief Chilly) or
-   the Big Bully's count, our frame, its id, the ice broken here (bit: B index, C 8 + index, A 16) */
+   the Big Bully's count, our frame, its id, the ice broken here (bit: B index, C 8 + index, A 16).
+   Test builds only (COOP_DEBUG): the release keeps none of them */
+#if COOP_DEBUG
+u32 g_coop_b4_st[16];
 s32 g_coop_b4_dbg[8];
+#define B4_ST(i) (g_coop_b4_st[i]++)
+#define B4_DBG(i, v) (g_coop_b4_dbg[i] = (v))
+#define B4_DBGOR(i, v) (g_coop_b4_dbg[i] |= (v))
+#else
+#define B4_ST(i) ((void)0)
+#define B4_DBG(i, v) ((void)0)
+#define B4_DBGOR(i, v) ((void)0)
+#endif
 
 #define COOP_B4_BSNAP 12   /* a Bully's snapshot */
 #define COOP_B4_CSNAP 13   /* Chief Chilly's */
@@ -197,11 +206,11 @@ static int coop_b4_shared(dActor_c *a) {
     s_b4.wid = w;
     s_b4.prof = a->actor_id_value;
     s_b4.F = s_w.s.F;
-    g_coop_b4_dbg[0] = a->m_pos.x >> 12;
-    g_coop_b4_dbg[1] = a->m_pos.y >> 12;
-    g_coop_b4_dbg[2] = a->m_pos.z >> 12;
-    g_coop_b4_dbg[5] = s_w.s.F;
-    g_coop_b4_dbg[6] = w;
+    B4_DBG(0, a->m_pos.x >> 12);
+    B4_DBG(1, a->m_pos.y >> 12);
+    B4_DBG(2, a->m_pos.z >> 12);
+    B4_DBG(5, s_w.s.F);
+    B4_DBG(6, w);
     return 1;
 }
 static int coop_b4_send(CoopWid w, const u8 *arg, int counter) {
@@ -216,21 +225,6 @@ static int coop_b4_send(CoopWid w, const u8 *arg, int counter) {
         B4_ST(counter);
     s_b4.hot = COOP_B4_HOT;
     return r;
-}
-/* the authority's snapshot, the first of its record's (HOOKS.md b4-snap: coop_world_snap_now) */
-static void coop_b4_snap_first(CoopWid w, const u8 *d, int n) {
-    int k = s_w.snapN < COOP_WSNAPS ? s_w.snapN : COOP_WSNAPS - 1;
-    for (; k > 0; k--) {
-        MI_CpuCopy8(s_w.snap[k - 1], s_w.snap[k], sizeof(s_w.snap[0]));
-        s_w.snapLen[k] = s_w.snapLen[k - 1];
-    }
-    coop_w_put16(s_w.snap[0], w);
-    s_w.snap[0][2] = (u8)n;
-    MI_CpuCopy8(d, s_w.snap[0] + 3, (u32)n);
-    s_w.snapLen[0] = (u8)(3 + n);
-    if (s_w.snapN < COOP_WSNAPS)
-        s_w.snapN++;
-    B4_ST(0);
 }
 /* (CoopWorldClass.want) never through the core's scan: coop_b4_frame sends it */
 static int coop_b4_want(const dActor_c *a) { (void)a; return 0; }
@@ -253,8 +247,8 @@ static int coop_b4_ots_shared(daOts_c *o) {
         return 0;
     if (!coop_b4_shared(o))
         return 0;
-    g_coop_b4_dbg[3] = o->tail().m_state;
-    g_coop_b4_dbg[4] = o->actor_id_value == PROFILE_BOSS_DONKETU ? ((daBDonketu_c *)o)->m_num_bullies_killed : 0;
+    B4_DBG(3, o->tail().m_state);
+    B4_DBG(4, o->actor_id_value == PROFILE_BOSS_DONKETU ? ((daBDonketu_c *)o)->m_num_bullies_killed : 0);
     return 1;
 }
 
@@ -684,8 +678,8 @@ static void coop_b4_chilly_hit_h(daKing_Donketu_c *k) {
 /* (his behavior's end: its update_model_and_shadow) kept for the authority's snapshot */
 static void coop_b4_chilly_post_h(daKing_Donketu_c *k) {
     if (coop_b4_shared(k)) {
-        g_coop_b4_dbg[3] = coop_b4_cidx(k->m_state);
-        g_coop_b4_dbg[4] = k->m_hits_remaining | k->m_edge_recovered << 4;
+        B4_DBG(3, coop_b4_cidx(k->m_state));
+        B4_DBG(4, k->m_hits_remaining | k->m_edge_recovered << 4);
     }
     k->update_model_and_shadow();
 }
@@ -823,7 +817,7 @@ static void coop_b4_ice_break(daObjEwbIce_c *ice) {
         ice->set_state(&s_ewb_ice_sink_state);
     else
         ice->set_state(&s_ewb_ice_arena_state);
-    g_coop_b4_dbg[7] |= 1 << bit;
+    B4_DBGOR(7, 1 << bit);
 }
 /* (chilly_arena_ice.cpp's on_stood_on: its set_state) Chief Chilly landed on this piece: it breaks where
    the level authority decides (B4_ICE out), the others on its event */
@@ -913,7 +907,7 @@ static void coop_b4_frame(void) {
         s_b4.level = s_w.s.level;
         s_b4.wid = COOP_WID_NONE;
         s_b4.lock = s_b4.hot = s_b4.mis = s_b4.ask = s_b4.bypass = s_b4.mdead = s_b4.rejoin = 0;
-        g_coop_b4_dbg[7] = 0;
+        B4_DBG(7, 0);
     }
     if (s_w.on && (s_w.s.mask & ~s_b4.mask & 15) != 0) {
         s_b4.rejoin = 60; /* (a member came: what is done for good, to it, in a second) */
@@ -948,7 +942,8 @@ static void coop_b4_frame(void) {
         s_b4.last = d[10];
         s_b4.hot = COOP_B4_HOT;
     }
-    coop_b4_snap_first(s_b4.wid, d, n);
+    if (coop_world_snap_now(s_b4.wid, d, n))
+        B4_ST(0);
 }
 
 /* the ARM entry points (mods/*.cpp are ARM: their calls and asm b land here), on to the Thumb bodies */

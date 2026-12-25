@@ -123,10 +123,12 @@ static void coop_gate_swing(daStarGate_c *g, daPly_c *pl, s32 F) {
 extern "C" void coop_gates_drop_slot(s32 F, int slot);
 #if COOP_NOLS
 /* ---- With no lockstep (COOP_NOLS, 1.4: WP-P): the castle's part ----
-   The star gates and the castle's trapdoor (C1_TRAP) are the castle's alone:
-   their code is here, apart from the doors' (coop_native/doors_nols.inc),
-   reached only from coop_door_step (the gates) and coop_door_step_nols
-   (the trapdoor), and from their class lines' handlers (w_door.inc).
+   The star gates, the castle's trapdoor (C1_TRAP) and the character doors'
+   claims (issue #54) are the castle's alone: their code is here, apart from
+   the doors' (coop_native/doors_nols.inc), reached only from coop_door_step
+   (the gates), coop_door_step_nols (the trapdoor), the doors' code for a
+   character door (coop_wchar_*; once a level, its doors numbered: none),
+   and from their class lines' handlers (w_door.inc).
    Each console runs its gates for its own player alone (the retail code):
    the opener's console decides (its stars, its character, its unlock), and
    the frame after the gate starts to open for it, it sends one event
@@ -312,6 +314,48 @@ extern "C" void coop_wtrap_take(dActor_c *a, int from, const u8 *arg) {
     }
     sp->m_trap_active = 1; /* both leaves open (state_closed) */
     sp->m_open_speed = 1;
+}
+/* ---- The castle's character doors (issue #54) ----
+   Two players becoming one character at once (the two leaves of a
+   character door, each pushed before the other's event came): the change
+   that started first on the level clock keeps it, then the lowest aid, on
+   every console alike from the same events (doors_nols.inc shows them and
+   turns the other one's door white). Each member's claim: the character its
+   change gives + 1 (0: none), its start as sent (the same numbers on every
+   console). One a member: it changes through one door at a time. A claim
+   older than COOP_WC_STALE frames, or a member gone, is none. */
+#define COOP_WC_STALE 500 /* frames (doors_nols.inc: COOP_WD_HOLD, 300, and its walk out) */
+static struct { u8 c[COOP_MAX_PLAYERS]; s16 T[COOP_MAX_PLAYERS]; } s_wc;
+/* aid's claim: c from T (c -1: none; aid -1: everyone's none, a level's doors numbered) */
+extern "C" void coop_wchar_set(int aid, int c, s16 T) {
+    if (aid < 0) {
+        MI_CpuClear8(&s_wc, sizeof(s_wc));
+        return;
+    }
+    s_wc.c[aid & 3] = (u8)(c + 1);
+    s_wc.T[aid & 3] = T;
+}
+/* x's claim on c comes after another one's: then none (1) */
+extern "C" int coop_wchar_lost(int x, int c) {
+    int a;
+    s16 d;
+    x &= 3;
+    if ((u32)c > 2 || s_wc.c[x] != c + 1)
+        return 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        if (a == x || s_wc.c[a] != c + 1)
+            continue;
+        if ((s16)(u16)((u16)coop_world_clock() - (u16)s_wc.T[a]) > COOP_WC_STALE || (a != coop_world_me() && coop_world_player(a) == 0)) {
+            s_wc.c[a] = 0; /* (stale: its door no longer giving it) */
+            continue;
+        }
+        d = (s16)(u16)((u16)s_wc.T[a] - (u16)s_wc.T[x]);
+        if (d < 0 || (d == 0 && a < x)) {
+            s_wc.c[x] = 0;
+            return 1;
+        }
+    }
+    return 0;
 }
 #pragma thumb off
 #endif

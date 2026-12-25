@@ -27,7 +27,8 @@
    a character door, each pushed before the other's event came): the change
    that started first on the level clock keeps it (then the lowest aid), on
    every console alike from the same two events; the other one's door turns
-   white (the empty room) before its swap. The records' rule
+   white (the empty room) before its swap; the claims are the castle's
+   part's (coop_door.cpp: coop_wchar_*). The records' rule
    (coop_rec_chars_end) stays for a change that came too late for that.
    The doors and star gates have no death table id (load_door_objects
    spawns them with -1): they get one here, 511 down in their order (class,
@@ -70,7 +71,7 @@ u8 g_coop_wdoor_view[64][4];
 #pragma thumb on /* (a few doors a frame: half the bytes) */
 /* a shared door's own state: in its actor, where m_horz_speed and
    m_vert_accel are (a door never moves: nothing reads them), so nothing
-   resident but s_wd and the claims */
+   resident but s_wd */
 struct CoopWDoor {
     u8 st, lf;  /* our step's last look: 0 none of ours, 1 swing, 2 change, 3 arrival; the leaf's frame then */
     u8 sk, sa;  /* another one's shown: 0 none, 1 swing, 2 change, 3 shut (its walk out to come); its aid */
@@ -79,10 +80,11 @@ struct CoopWDoor {
 };
 typedef char CoopWDoorFits[sizeof(CoopWDoor) == 8 ? 1 : -1]; /* (game_actor.h: m_horz_speed, then m_vert_accel) */
 static struct { u32 uid; u8 n, pad[3]; } s_wd; /* the newest door or gate when numbered; how many have ids */
-/* the characters being given (issue #54), by character and aid: its door's
-   rank + 1 (0: none), its start */
-static u8 s_wd_cr[3][COOP_MAX_PLAYERS];
-static s16 s_wd_cT[3][COOP_MAX_PLAYERS];
+/* the castle's character doors (issue #54: coop_door.cpp): a member's
+   claim on a character (c -1: none; aid -1: everyone's), and whether one
+   comes after another's (then none) */
+extern "C" void coop_wchar_set(int aid, int c, s16 T);
+extern "C" int coop_wchar_lost(int aid, int c);
 
 /* ---- ids ---- */
 static int coop_wd_before(const dActor_c *a, const dActor_c *b) {
@@ -116,7 +118,7 @@ extern "C" void coop_wd_ids(const dActor_c *who) {
     }
     s_wd.uid = top;
     s_wd.n = 0;
-    MI_CpuClear8(s_wd_cr, sizeof(s_wd_cr));
+    coop_wchar_set(-1, -1, 0);
     WDST(15);
     for (a = dActor_c::next_after(0); a != 0 && n <= COOP_WD_N; a = dActor_c::next_after(a))
         if (a->actor_id_value != PROFILE_DOOR && a->actor_id_value != PROFILE_STAR_GATE && a->m_death_table_id >= COOP_WID_DIDS - n &&
@@ -152,27 +154,6 @@ static s32 coop_wd_age(s16 T) { /* frames since T on the level clock */
     return n < 0 ? 0 : n;
 }
 static s32 coop_wd_last(daDoor_c *d) { return (s32)d->m_model.get_frame_count() - 1; }
-/* (a, Ta) began its change before (b, Tb): the first on the level clock, then the lowest aid */
-static int coop_wd_first(int a, s16 Ta, int b, s16 Tb) {
-    s16 d = (s16)(u16)((u16)Ta - (u16)Tb);
-    return d < 0 || (d == 0 && a < b);
-}
-/* the claim on c that comes first, but for aid x's: its aid (-1: none). A
-   claim gone stale (its door no longer giving it) is no claim. */
-static int coop_wd_rival(int c, int x) {
-    int a, w = -1;
-    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
-        if (a == x || s_wd_cr[c][a] == 0)
-            continue;
-        if (coop_wd_age(s_wd_cT[c][a]) > COOP_WD_HOLD + 200 || (a != coop_world_me() && coop_world_player(a) == 0)) {
-            s_wd_cr[c][a] = 0;
-            continue;
-        }
-        if (w < 0 || coop_wd_first(a, s_wd_cT[c][a], w, s_wd_cT[c][w]))
-            w = a;
-    }
-    return w;
-}
 static void coop_wd_send(daDoor_c *d, int kind, s32 lf) {
     CoopWorldEv e;
     u16 T = (u16)(coop_world_clock() - lf);
@@ -189,10 +170,8 @@ static void coop_wd_send(daDoor_c *d, int kind, s32 lf) {
     e.arg[7] = (u8)g_current_sublevel;
     if (e.wid != COOP_WID_NONE && coop_world_send(&e))
         WDST(0);
-    if (kind == 2 && d->m_key_model_idx >= 1 && d->m_key_model_idx <= 3 && d->create_param != 13) {
-        s_wd_cr[d->m_key_model_idx - 1][coop_world_me()] = (u8)(coop_wd_rank(d) + 1);
-        s_wd_cT[d->m_key_model_idx - 1][coop_world_me()] = (s16)T;
-    }
+    if (kind == 2 && d->m_key_model_idx >= 1 && d->m_key_model_idx <= 3 && d->create_param != 13)
+        coop_wchar_set(coop_world_me(), d->m_key_model_idx - 1, (s16)T); /* (our claim, as sent) */
     coop_log(73, s_sync.F, 21, kind);
 }
 /* another player's swing on d from now: the leaf where it is there */
@@ -225,10 +204,8 @@ static void coop_wd_show(daDoor_c *d, CoopWDoor *e, int kind, int aid, s16 T, in
     coop_log(73, s_sync.F, 22, kind);
 }
 static void coop_wd_close(daDoor_c *d, CoopWDoor *e) {
-    int c;
-    for (c = 0; c < 3; c++)
-        if (e->sk >= 2 && s_wd_cr[c][e->sa & 3] == (u8)(coop_wd_rank(d) + 1))
-            s_wd_cr[c][e->sa & 3] = 0;
+    if (e->sk >= 2)
+        coop_wchar_set(e->sa, -1, 0); /* (its change here over) */
     d->m_state = s_stay_closed_state;
     d->pad_146[0] = 0;
     e->sk = 0;
@@ -239,7 +216,7 @@ static void coop_wd_close(daDoor_c *d, CoopWDoor *e) {
 static int coop_wd_drive(daDoor_c *d, CoopWDoor *e) {
     s32 last = coop_wd_last(d), was = d->m_model.curr_frame >> 12, n;
     daPly_c *q = coop_world_player(e->sa);
-    int c = d->m_key_model_idx - 1, w;
+    int c = d->m_key_model_idx - 1;
     if (q == 0) {
         coop_wd_close(d, e);
         return 0; /* (it left) */
@@ -257,10 +234,8 @@ static int coop_wd_drive(daDoor_c *d, CoopWDoor *e) {
     if (n > last)
         n = last;
     d->m_model.curr_frame = n << 12;
-    if (e->sk == 2 && c >= 0 && c <= 2 && d->create_param != 13 && s_wd_cr[c][e->sa & 3] != 0 &&
-        (w = coop_wd_rival(c, e->sa)) >= 0 && coop_wd_first(w, s_wd_cT[c][w], e->sa, s_wd_cT[c][e->sa & 3])) {
+    if (e->sk == 2 && d->create_param != 13 && coop_wchar_lost(e->sa, c)) {
         d->create_param = 13; /* (issue #54) another's change came first: the empty room for this one, as there */
-        s_wd_cr[c][e->sa & 3] = 0;
         coop_log(73, s_sync.F, 24, c);
     }
     if (d->m_key_model_idx != 0 && e->sk == 1 && was < last - 28 && n >= last - 28) { /* (st_open_close_main: the walk out's voice) */
@@ -310,7 +285,7 @@ static int coop_wd_join(daDoor_c *d, CoopWDoor *e, daPly_c *p0) {
 extern "C" void coop_wdoor_take(dActor_c *a, int from, const u8 *arg) {
     daDoor_c *d = (daDoor_c *)a;
     CoopWDoor *e = coop_wd_of(a);
-    int kind = arg[1], var = arg[4], c, r;
+    int kind = arg[1], var = arg[4], c;
     s16 T = (s16)(u16)(arg[2] | arg[3] << 8);
     s32 n = coop_wd_age(T), lf = arg[6];
     void *st = d->m_state;
@@ -318,14 +293,8 @@ extern "C" void coop_wdoor_take(dActor_c *a, int from, const u8 *arg) {
         (u32)from >= COOP_MAX_PLAYERS || from == coop_world_me() || coop_world_player(from) == 0)
         return;
     WDST(1);
-    r = coop_wd_rank(a) + 1;
-    for (c = 0; c < 3; c++)
-        if (s_wd_cr[c][from] == r)
-            s_wd_cr[c][from] = 0; /* (its change here, done: its walk out) */
-    if (kind == 2 && var >= 9 && var <= 11) {
-        s_wd_cr[var - 9][from] = (u8)r;
-        s_wd_cT[var - 9][from] = T; /* (as sent: the same two numbers on every console) */
-    }
+    /* its change: its claim, as sent (the same numbers on every console); its walk out: none */
+    coop_wchar_set(from, kind == 2 && var >= 9 && var <= 11 ? var - 9 : -1, T);
     if (n < lf || n > lf + COOP_WD_SANE) {
         n = lf + 2; /* its clock or ours not the authority's yet: its leaf's frame then, and the way */
         WDLAG(4);
@@ -359,18 +328,17 @@ extern "C" void coop_wdoor_take(dActor_c *a, int from, const u8 *arg) {
 }
 /* our char change before its swap: the white door if another's came first */
 static void coop_wd_change(daDoor_c *d) {
-    int c = d->m_key_model_idx - 1, me = coop_world_me(), w;
+    int c = d->m_key_model_idx - 1;
     if (c < 0 || c > 2 || d->create_param == 13 || d->m_model.finished() != 0)
         return; /* (white already, or its swap done) */
     if (g_players[0] != 0)
         coop_door_claim(d, g_players[0]); /* (issue #54: another record holds it) */
     if (d->create_param == 13) {
-        s_wd_cr[c][me] = 0;
+        coop_wchar_set(coop_world_me(), -1, 0);
         return;
     }
-    if (s_wd_cr[c][me] != 0 && (w = coop_wd_rival(c, me)) >= 0 && coop_wd_first(w, s_wd_cT[c][w], me, s_wd_cT[c][me])) {
+    if (coop_wchar_lost(coop_world_me(), c)) {
         d->create_param = 13; /* another one's change came first: the empty room */
-        s_wd_cr[c][me] = 0;
         WDST(6);
         coop_log(73, s_sync.F, 24, c);
     }
@@ -419,8 +387,8 @@ static int coop_door_step_nols(dActor_c *a) {
         if (coop_world_player(e->sa) != 0 && coop_wd_age(e->sT) < coop_wd_last(d) - 24)
             coop_wd_show(d, e, 1, e->sa, e->sT, (int)d->create_param);
     }
-    if (e->st == 2 && code != 2 && (c = d->m_key_model_idx - 1) >= 0 && c <= 2 && s_wd_cr[c][coop_world_me()] == (u8)(coop_wd_rank(a) + 1))
-        s_wd_cr[c][coop_world_me()] = 0; /* (our change done) */
+    if (e->st == 2 && code != 2 && (c = d->m_key_model_idx - 1) >= 0 && c <= 2)
+        coop_wchar_set(coop_world_me(), -1, 0); /* (our change done) */
     e->st = (u8)code;
     e->lf = (u8)(lf > 255 ? 255 : lf);
     if (code == 2)

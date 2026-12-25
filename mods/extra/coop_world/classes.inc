@@ -150,10 +150,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
     /* WP-B4 (w_b4.inc): the level authority's, its snapshot first in its record (coop_b4_frame) */
     {PROFILE_BOSS_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put, coop_b4_bully_take, coop_b4_boss_event, coop_b4_want},
     {PROFILE_ICE_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put, coop_b4_bully_take, coop_b4_boss_event, coop_b4_want},
-    {PROFILE_KING_DONKETU, COOP_B4_CSNAP, COOP_WCF_ALWAYS, coop_b4_chilly_put, coop_b4_chilly_take, coop_b4_boss_event, coop_b4_want},
-    {PROFILE_EWB_ICE_A, 0, 0, 0, 0, coop_b4_ice_event, 0},
-    {PROFILE_EWB_ICE_B, 0, 0, 0, 0, coop_b4_ice_event, 0},
-    {PROFILE_EWB_ICE_C, 0, 0, 0, 0, coop_b4_ice_event, 0},
+    /* (Chief Chilly and the arena's ice: level 49's package, w_b4_ex.inc, lv_pkgs.inc) */
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

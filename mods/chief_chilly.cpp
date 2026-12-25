@@ -36,7 +36,7 @@ enum DaKingDonketuCAssetId {
 #include "game/player/player_dialog_ids.h"
 #include "coop.h"
 
-#if COOP_NOLS /* sm64ds-coop (1.4, WP-B4, mods/extra/coop_world/w_b4.inc): calls of the retail code go there,
+#if COOP_NOLS /* sm64ds-coop (1.4, WP-B4, mods/extra/coop_world/w_b4_ex.inc): calls of the retail code go there,
                  the same size (no function of this unit grows): the talks (intro, defeat) are with our own
                  player on each console; his hits on our player and ours on him sent, the others' played;
                  the frame's end keeps him for the level authority's snapshot */
@@ -1409,13 +1409,33 @@ int daKing_Donketu_c::enter_intro_talk()
     return 1;
 }
 
-#if COOP_NOLS /* sm64ds-coop (1.4, WP-B4): coop_b4_chilly_change (mods/extra/coop_world/w_b4.inc): a state
+#if COOP_NOLS /* sm64ds-coop (1.4, WP-B4): coop_b4_chilly_change (mods/extra/coop_world/w_b4_ex.inc): a state
                  change; on a console that does not decide for him, the ones the level authority
-                 decides (off the edge, the edge, the fall) wait for its event */
+                 decides (off the edge, the edge, the fall) wait for its event. The retail 80 bytes
+                 kept (the b, then nops): the unit keeps its retail size */
 extern "C" int coop_b4_chilly_change(ChiefChillyStateView* c, PMF* p);
 asm int chief_chilly_change_state(ChiefChillyStateView* c, PMF* p)
 {
     b coop_b4_chilly_change
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
 }
 #else
 int chief_chilly_change_state(ChiefChillyStateView* c, PMF* p)

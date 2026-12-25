@@ -96,13 +96,6 @@ enum {
     B4C_INTRO, B4C_INTRO_END, B4C_CHASE, B4C_TURN, B4C_HIT, B4C_OFF_EDGE, B4C_HOP1, B4C_HOP, B4C_LEAP,
     B4C_JUMP_END, B4C_WOBBLE, B4C_FALL, B4C_CUT1, B4C_CUT2, B4C_CUT3, B4C_DEFEAT, B4C_N
 };
-static daKing_Donketu_c::MachineState *const s_b4_cst[B4C_N] = {
-    &s_king_donketu_intro_talk_state, &s_intro_talk_end_state, &s_king_donketu_chase_state,
-    &s_turn_to_spawn_state, &s_hit_reaction_state, &s_knocked_off_edge_state, &s_first_waypoint_hop_state,
-    &s_waypoint_hop_state, &s_leap_to_spawn_state, &s_jump_end_state, &s_edge_wobble_state,
-    &s_defeat_fall_state, &s_defeat_cutscene1_state, &s_defeat_cutscene2_state, &s_defeat_cutscene3_state,
-    &s_defeat_state
-};
 #define B4C_BRAKE_AFTER_HIT 2 /* (chief_chilly.cpp's CHASE_PHASE_BRAKE_AFTER_HIT) */
 
 /* the Bullies' files (bully_base.cpp's), states' anims */
@@ -122,8 +115,10 @@ static struct {
     u8 mask;         /* the session's members last frame */
     u8 rejoin;       /* frames before the authority tells a newcomer what is done for good */
     u8 told;         /* ...of it, the events out already (the queue was full) */
-    u8 pad[3];
-} s_b4 = {0, COOP_WID_NONE, 0, 0, 0, 0, 0, 0, 0, -128, 0, 0, 0, 0, {0, 0, 0}};
+    u8 tell;         /* 1: the arena's ice to tell too (w_b4_ex.inc, its own count in its bss) */
+    u8 gen;          /* +1 a member that came (w_b4_ex.inc: its count again from 0) */
+    u8 pad;
+} s_b4 = {0, COOP_WID_NONE, 0, 0, 0, 0, 0, 0, 0, -128, 0, 0, 0, 0, 0, 0, 0};
 
 /* ---- small helpers ---- */
 static s32 coop_b4_g16(const u8 *d) { return (s32)(s16)coop_w_get16(d); }
@@ -560,300 +555,12 @@ static void coop_b4_bully_in(daOts_c *o, const CoopWorldEv *e) {
     B4_ST(5);
 }
 
-/* ======== Chief Chilly (daKing_Donketu_c) ======== */
-static int coop_b4_cidx(const void *s) {
-    int k;
-    for (k = 0; k < B4C_N; k++)
-        if (s_b4_cst[k] == s)
-            return k;
-    return -1;
-}
-/* a state each console plays with its own player (the talks), or the unknown */
-static int coop_b4_ctalk(int k) {
-    return k < 0 || k == B4C_INTRO || k == B4C_INTRO_END || k >= B4C_CUT1;
-}
-/* 1: off the edge or at it, from a hit (HP); 2: back from the edge; 3: beaten at the edge */
-static int coop_b4_cdec(const void *from, const void *to) {
-    if (from == &s_hit_reaction_state && (to == &s_knocked_off_edge_state || to == &s_edge_wobble_state))
-        return 1;
-    if (from == &s_edge_wobble_state && to == &s_leap_to_spawn_state)
-        return 2;
-    if (from == &s_edge_wobble_state && to == &s_defeat_fall_state)
-        return 3;
-    return 0;
-}
-static int coop_b4_cset_t(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p);
-/* a state put by an event or a snapshot (not held, its enter played) */
-static void coop_b4_cset(daKing_Donketu_c *k, int s) {
-    daPly_c *keep = g_closest_player_cache;
-    g_closest_player_cache = 0;
-    s_b4.bypass = 1;
-    coop_b4_cset_t(k, s_b4_cst[s]);
-    s_b4.bypass = 0;
-    g_closest_player_cache = keep;
-}
-static void coop_b4_chilly_out(daKing_Donketu_c *k, int code, int kind) {
-    u8 arg[8];
-    arg[0] = (u8)code;
-    arg[1] = (u8)(kind | (u32)(s_w.s.F & 0x7f) << 1);
-    arg[2] = (u8)((u16)k->m_prev_angle.y >> 8);
-    arg[3] = (u8)((u32)k->m_horz_speed >> 12);
-    coop_w_put16(arg + 4, (u32)(k->m_pos.x >> 12));
-    coop_w_put16(arg + 6, (u32)(k->m_pos.z >> 12));
-    coop_b4_send(s_b4.wid, arg, kind ? 12 : 4);
-}
-/* (the authority) its decisive change out: the state, the HP, back from the edge, where */
-static void coop_b4_cstate_out(daKing_Donketu_c *k, int dec) {
-    u8 arg[8];
-    int s = coop_b4_cidx(k->m_state);
-    if (s < 0)
-        return;
-    arg[0] = B4_CSTATE;
-    arg[1] = (u8)(s | (k->m_hits_remaining & 3) << 4 | (dec == 2 ? 1 : k->m_edge_recovered & 1) << 6);
-    coop_b4_put_xyz(s == B4C_WOBBLE ? &k->m_edge_pos : &k->m_pos, arg + 2);
-    coop_b4_send(s_b4.wid, arg, 7);
-}
-/* chief_chilly_change_state: retail's, and in a session the decisive ones the authority's alone */
-static int coop_b4_cset_t(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p) {
-    int dec = 0, r;
-    if (!s_b4.bypass && s_w.on && coop_world_wid(k) != COOP_WID_NONE)
-        dec = coop_b4_cdec(k->m_state, p);
-    if (dec != 0 && !coop_world_am_authority()) {
-        B4_ST(11);
-        if (dec == 1) { /* (update_hit_reaction took one: the authority's to take; he waits at the edge) */
-            k->m_hits_remaining++;
-            k->m_horz_speed = 0;
-            k->m_speed.x = 0;
-            k->m_speed.z = 0;
-        } else if (dec == 2) {
-            k->m_hits_remaining = 0; /* (update_edge_wobble's 1: the authority's to give) */
-        } else if (s_b4.ask == 0) { /* (our player's hit at the edge: the authority's to take) */
-            coop_b4_chilly_out(k, B4_CHIT, 1);
-            s_b4.ask = 20;
-        }
-        return 1;
-    }
-    k->m_state = p;
-    r = p->enter == 0 ? 1 : (k->*(p->enter))();
-    if (dec != 0)
-        coop_b4_cstate_out(k, dec);
-    return r;
-}
-/* handle_hit (from the chase), and our player's doing out: B4_CHIT 0, B4_CBUMP */
-static void coop_b4_chilly_hit(daKing_Donketu_c *k) {
-    daPly_c *me = g_players[0], *keep = g_closest_player_cache;
-    void *s0 = k->m_state;
-    s16 c0 = k->m_prev_angle.y;
-    u8 ph0 = k->m_phase;
-    s32 r;
-    if (me != 0 && k->md_cc_ac_pos_c.other_owner == me->unique_id)
-        g_closest_player_cache = me; /* (knocked away from its hitter: our player) */
-    r = k->handle_hit();
-    g_closest_player_cache = keep;
-    if (k->m_state == &s_hit_reaction_state && s0 != &s_hit_reaction_state) {
-        coop_b4_chilly_out(k, B4_CHIT, 0);
-        s_b4.lock = COOP_B4_LOCK;
-    } else if (r == 0 && k->m_phase == B4C_BRAKE_AFTER_HIT && ph0 != B4C_BRAKE_AFTER_HIT
-               && k->m_prev_angle.y == (s16)(c0 + 0x8000)) {
-        coop_b4_chilly_out(k, B4_CBUMP, 0);
-        s_b4.lock = COOP_B4_LOCK;
-    }
-}
-/* (chief_chilly.cpp's intro talk and defeat: their closest_player) in a session, our own player: each
-   console talks with its own (the rest of his frame too: the cache is this actor's, before_behavior) */
-static daPly_c *coop_b4_chilly_talker_h(daKing_Donketu_c *k) {
-    if (s_w.on && coop_world_wid(k) != COOP_WID_NONE && g_players[0] != 0) {
-        g_closest_player_cache = g_players[0];
-        return g_players[0];
-    }
-    return k->closest_player();
-}
-/* (his behavior: its handle_hit, while he chases or turns) */
-static void coop_b4_chilly_hit_h(daKing_Donketu_c *k) {
-    if (s_w.on && coop_world_wid(k) != COOP_WID_NONE)
-        coop_b4_chilly_hit(k);
-    else
-        k->handle_hit();
-}
-/* (his behavior's end: its update_model_and_shadow) kept for the authority's snapshot */
-static void coop_b4_chilly_post_h(daKing_Donketu_c *k) {
-    if (coop_b4_shared(k)) {
-        B4_DBG(3, coop_b4_cidx(k->m_state));
-        B4_DBG(4, k->m_hits_remaining | k->m_edge_recovered << 4);
-    }
-    k->update_model_and_shadow();
-}
-
-/* the snapshot: x, y, z, angle >> 8, course >> 8, speed, speed y, state | hits << 4 | back << 6,
-   timer, phase | waypoint << 2 | hops << 5 */
-static void coop_b4_chilly_put(const dActor_c *a, u8 *d) {
-    daKing_Donketu_c *k = (daKing_Donketu_c *)a;
-    int s = coop_b4_cidx(k->m_state), j = k->m_jump_count;
-    coop_b4_put_xyz(&k->m_pos, d);
-    d[6] = (u8)((u16)k->m_angle.y >> 8);
-    d[7] = (u8)((u16)k->m_prev_angle.y >> 8);
-    d[8] = coop_b4_s8(k->m_horz_speed >> 12);
-    d[9] = coop_b4_s8(k->m_speed.y >> 12);
-    d[10] = (u8)((s < 0 ? 15 : s) | (k->m_hits_remaining & 3) << 4 | (k->m_edge_recovered & 1) << 6);
-    d[11] = (u8)(k->m_state_timer > 255 ? 255 : k->m_state_timer);
-    d[12] = (u8)((k->m_phase & 3) | (k->m_waypoint_cursor & 7) << 2 | (j > 7 ? 7 : j < 0 ? 0 : j) << 5);
-}
-static void coop_b4_chilly_take(dActor_c *a, const u8 *d, s32 age) {
-    daKing_Donketu_c *k = (daKing_Donketu_c *)a;
-    int s = d[10] & 15, cur = coop_b4_cidx(k->m_state);
-    s32 hs = (s32)(s8)d[8] << 12, vy = (s32)(s8)d[9] << 12;
-    s16 c = (s16)(d[7] << 8 | 0x80), ang = (s16)(d[6] << 8 | 0x80);
-    B4_ST(1);
-    if (coop_b4_ctalk(cur) || coop_b4_ctalk(s) || cur >= B4C_FALL)
-        return; /* (the talks are each console's; beaten here: his own way to the end) */
-    if (s_b4.lock) {
-        if (s != cur || coop_b4_adiff(k->m_prev_angle.y, c) > 0x2000) {
-            B4_ST(15);
-            return;
-        }
-        s_b4.lock = 0;
-        B4_ST(13);
-    }
-    k->m_hits_remaining = (u8)((d[10] >> 4) & 3); /* (his HP: the authority's) */
-    if (s != cur) {
-        B4_ST(15);
-        if (++s_b4.mis < COOP_B4_MIS)
-            return;
-        k->m_edge_recovered = (u8)((d[10] >> 6) & 1);
-        k->m_waypoint_cursor = (u8)((d[12] >> 2) & 7);
-        k->m_jump_count = d[12] >> 5;
-        coop_b4_get_xyz(d, &k->m_pos);
-        k->m_prev_pos = k->m_pos;
-        if (s == B4C_WOBBLE)
-            k->m_ground_miss_pos = k->m_pos;
-        coop_b4_cset(k, s);
-        k->m_state_timer = d[11];
-        if (s == B4C_CHASE)
-            k->m_phase = (u8)(d[12] & 3);
-        s_b4.mis = 0;
-        B4_ST(3);
-        return;
-    }
-    s_b4.mis = 0;
-    k->m_edge_recovered = (u8)((d[10] >> 6) & 1);
-    coop_b4_ease(k, d, c, hs, age);
-    coop_b4_ease_rest(k, ang, c, hs, vy);
-}
-/* Chief Chilly's event: another console's answer, a hit at the edge (the authority), its ruling */
-static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
-    int cur = coop_b4_cidx(k->m_state), s;
-    s16 c = (s16)(e->arg[2] << 8 | 0x80);
-    s32 now, d;
-    FxVec3 p;
-    switch (e->arg[0]) {
-    case B4_CHIT:
-        if (e->arg[1] & 1) { /* (a hit at the edge: beaten if he still is there, the authority says) */
-            if (coop_world_am_authority() && cur == B4C_WOBBLE) {
-                play_bank3_sound_at_position(0x16b, &k->m_cam_space_pos);
-                coop_b4_cset_t(k, &s_defeat_fall_state);
-                B4_ST(5);
-            } else {
-                B4_ST(6);
-            }
-            return;
-        }
-        if ((cur != B4C_CHASE && cur != B4C_TURN) || k->m_hit_cooldown != 0) {
-            B4_ST(6); /* (retail's: hit only while he chases or turns, not twice in 16 frames) */
-            return;
-        }
-        k->m_hit_cooldown = 16;
-        play_bank3_sound_at_position(0x16b, &k->m_cam_space_pos);
-        k->spawn_hit_particles(k);
-        coop_b4_cset(k, B4C_HIT);
-        d = coop_b4_slide((s32)e->arg[3] << 12, FX32_ONE, coop_b4_age(e->arg[1] >> 1) - 1, &now);
-        coop_b4_put_at(k, coop_b4_g16(e->arg + 4) << 12 | 0x800, coop_b4_g16(e->arg + 6) << 12 | 0x800, c, d);
-        k->m_prev_angle.y = c;
-        k->m_horz_speed = now;
-        break;
-    case B4_CBUMP:
-        if (cur != B4C_CHASE && cur != B4C_TURN) {
-            B4_ST(6);
-            return;
-        }
-        k->m_prev_angle.y = c;
-        play_bank3_sound_at_position(0x16a, &k->m_cam_space_pos);
-        coop_b4_cset(k, B4C_CHASE);
-        k->m_blend_anm_model.set_anim(*(BCAFile *)g_king_ice_donketu_hit_animation_file.file_ptr, 4,
-                                      ANIM_PLAY_ONCE, FX32_ONE, 0);
-        k->m_blend_anm_model.speed = FX32_ONE;
-        k->m_phase = B4C_BRAKE_AFTER_HIT;
-        k->m_state_param = FX32_CONST(2);
-        k->m_state_timer = 30;
-        break;
-    case B4_CSTATE:
-        s = e->arg[1] & 15;
-        if (s >= B4C_N || coop_b4_ctalk(cur) || cur == s || (cur >= B4C_FALL && s < B4C_FALL)) {
-            B4_ST(6); /* (his talk first here: the snapshots after) */
-            return;
-        }
-        k->m_hits_remaining = (u8)((e->arg[1] >> 4) & 3);
-        k->m_edge_recovered = (u8)((e->arg[1] >> 6) & 1);
-        coop_b4_get_xyz(e->arg + 2, &p);
-        k->m_pos = p;
-        k->m_prev_pos = p;
-        if (s == B4C_WOBBLE)
-            k->m_ground_miss_pos = p;
-        coop_b4_cset(k, s);
-        s_b4.lock = 0;
-        s_b4.mis = 0;
-        B4_ST(8);
-        return;
-    default:
-        return;
-    }
-    s_b4.mis = 0;
-    B4_ST(5);
-}
-
-/* ======== the arena's ice (daObjEwbIce_c) ======== */
-static void coop_b4_ice_break(daObjEwbIce_c *ice) {
-    int bit = ice->m_variant == 0 ? 16 : (ice->m_variant == 2 ? 8 : 0) + (ice->m_spawn_index & 7);
-    if (ice->m_variant != 0)
-        ice->set_state(&s_ewb_ice_sink_state);
-    else
-        ice->set_state(&s_ewb_ice_arena_state);
-    B4_DBGOR(7, 1 << bit);
-}
-/* (chilly_arena_ice.cpp's on_stood_on: its set_state) Chief Chilly landed on this piece: it breaks where
-   the level authority decides (B4_ICE out), the others on its event */
-static int coop_b4_ice_break_h(daObjEwbIce_c *ice, DaObjEwbIceState *st) {
-    CoopWid w = s_w.on ? coop_world_wid(ice) : COOP_WID_NONE;
-    u8 arg[8];
-    (void)st; /* (the same as coop_b4_ice_break's: the sink, or the arena's fall for A) */
-    if (w != COOP_WID_NONE && !coop_world_am_authority()) {
-        B4_ST(11); /* (the authority's ice: its B4_ICE) */
-        return 1;
-    }
-    coop_b4_ice_break(ice);
-    if (w != COOP_WID_NONE) {
-        MI_CpuClear8(arg, sizeof(arg));
-        arg[0] = B4_ICE;
-        coop_b4_send(w, arg, 9);
-    }
-    return 1;
-}
-static void coop_b4_ice_event(dActor_c *a, const CoopWorldEv *e) {
-    daObjEwbIce_c *ice = (daObjEwbIce_c *)a;
-    if (e->type != COOP_WEV_CLASS || e->arg[0] != B4_ICE || ice->m_state != &s_ewb_ice_report_state)
-        return;
-    coop_b4_ice_break(ice);
-    B4_ST(10);
-}
-
 /* ======== the core's hooks (classes.inc) ======== */
 static void coop_b4_boss_event(dActor_c *a, const CoopWorldEv *e) {
     if (e->type != COOP_WEV_CLASS)
         return;
     s_b4.hot = COOP_B4_HOT;
-    if (a->actor_id_value == PROFILE_KING_DONKETU)
-        coop_b4_chilly_in((daKing_Donketu_c *)a, e);
-    else
-        coop_b4_bully_in((daOts_c *)a, e);
+    coop_b4_bully_in((daOts_c *)a, e);
 }
 /* (coop_world_pkg_meet) our player met a boss: its answer goes out, not the core's COOP_WEV_HIT */
 static int coop_b4_meet(const dActor_c *t, int kind) {
@@ -863,8 +570,9 @@ static int coop_b4_meet(const dActor_c *t, int kind) {
            || t->actor_id_value == PROFILE_KING_DONKETU;
 }
 /* (the authority, a second after a member came) what is done for good here, again: the Big Bully's
-   three that fell, the arena's ice that broke (each one's event again: where it was done already,
-   the event finds nothing to do). 1: the queue was full, the rest later (s_b4.told sent already) */
+   three that fell (each one's event again: where it was done already, the event finds nothing to
+   do; the arena's ice: w_b4_ex.inc, on s_b4.tell). 1: the queue was full, the rest later (s_b4.told
+   sent already) */
 static int coop_b4_tell_newcomer(void) {
     dActor_c *a;
     u8 arg[8];
@@ -885,59 +593,23 @@ static int coop_b4_tell_newcomer(void) {
                     return 1;
                 s_b4.told++;
             }
-        } else if ((a->actor_id_value == PROFILE_EWB_ICE_A || a->actor_id_value == PROFILE_EWB_ICE_B
-                    || a->actor_id_value == PROFILE_EWB_ICE_C)
-                   && ((daObjEwbIce_c *)a)->m_state != &s_ewb_ice_report_state) {
-            if (n++ < s_b4.told)
-                continue;
-            arg[0] = B4_ICE;
-            if (!coop_b4_send(w, arg, 9))
-                return 1;
-            s_b4.told++;
         }
     }
     return 0;
 }
-/* (coop_world_pkg_frame) each frame before the stage: the authority's snapshot first in its record */
-static void coop_b4_frame(void) {
+/* (the authority) the boss whose snapshot is due this frame (0: none): its code ran lately (near a
+   player), 1 frame in 2, every frame for a while after a change */
+static dActor_c *coop_b4_snap_due(void) {
     dActor_c *a;
-    u8 d[COOP_WSNAP_MAX];
-    int n;
-    if (s_b4.level != s_w.s.level) {
-        s_b4.level = s_w.s.level;
-        s_b4.wid = COOP_WID_NONE;
-        s_b4.lock = s_b4.hot = s_b4.mis = s_b4.ask = s_b4.bypass = s_b4.mdead = s_b4.rejoin = 0;
-        B4_DBG(7, 0);
-    }
-    if (s_w.on && (s_w.s.mask & ~s_b4.mask & 15) != 0) {
-        s_b4.rejoin = 60; /* (a member came: what is done for good, to it, in a second) */
-        s_b4.told = 0;
-    }
-    s_b4.mask = s_w.on ? s_w.s.mask : 0;
-    if (s_b4.rejoin != 0 && --s_b4.rejoin == 0 && s_w.on && coop_world_am_authority() && coop_b4_tell_newcomer())
-        s_b4.rejoin = 15; /* (the queue full: the rest a bit later) */
-    if (s_b4.lock != 0 && --s_b4.lock == 0)
-        B4_ST(14);
-    if (s_b4.hot != 0)
-        s_b4.hot--;
-    if (s_b4.ask != 0)
-        s_b4.ask--;
     if (!s_w.on || s_b4.wid == COOP_WID_NONE || !coop_world_am_authority() || (u32)(s_w.s.F - s_b4.F) > 2)
-        return; /* (not the authority, or its code did not run lately: far from every player, or gone) */
+        return 0; /* (not the authority, or its code did not run lately: far from every player, or gone) */
     if (s_b4.hot == 0 && (s_w.s.F & 1))
-        return;
+        return 0;
     a = coop_world_find(s_b4.wid);
-    if (a == 0 || a->actor_id_value != s_b4.prof)
-        return;
-    if (s_b4.prof == PROFILE_KING_DONKETU) {
-        coop_b4_chilly_put(a, d);
-        n = COOP_B4_CSNAP;
-    } else {
-        if (!coop_b4_ots_active((daOts_c *)a))
-            return;
-        coop_b4_bully_put(a, d);
-        n = COOP_B4_BSNAP;
-    }
+    return a != 0 && a->actor_id_value == s_b4.prof ? a : 0;
+}
+/* its snapshot d (n bytes, the state byte d[10]) first in our record */
+static void coop_b4_snap_out(const u8 *d, int n) {
     if (d[10] != s_b4.last) { /* (another state: every frame for a while) */
         s_b4.last = d[10];
         s_b4.hot = COOP_B4_HOT;
@@ -945,16 +617,47 @@ static void coop_b4_frame(void) {
     if (coop_world_snap_now(s_b4.wid, d, n))
         B4_ST(0);
 }
+/* (coop_world_pkg_frame) each frame before the stage: the authority's snapshot first in its record */
+static void coop_b4_frame(void) {
+    dActor_c *a;
+    u8 d[COOP_WSNAP_MAX];
+    if (s_b4.level != s_w.s.level) {
+        s_b4.level = s_w.s.level;
+        s_b4.wid = COOP_WID_NONE;
+        s_b4.lock = s_b4.hot = s_b4.mis = s_b4.ask = s_b4.bypass = s_b4.mdead = s_b4.rejoin = s_b4.tell = 0;
+        B4_DBG(7, 0);
+    }
+    if (s_w.on && (s_w.s.mask & ~s_b4.mask & 15) != 0) {
+        s_b4.rejoin = 60; /* (a member came: what is done for good, to it, in a second) */
+        s_b4.told = 0;
+        s_b4.gen++;
+    }
+    s_b4.mask = s_w.on ? s_w.s.mask : 0;
+    if (s_b4.rejoin != 0 && --s_b4.rejoin == 0 && s_w.on && coop_world_am_authority()) {
+        s_b4.tell = 1; /* (the arena's ice: w_b4_ex.inc, its level's frame, just after this one) */
+        if (coop_b4_tell_newcomer())
+            s_b4.rejoin = 15; /* (the queue full: the rest a bit later) */
+    }
+    if (s_b4.lock != 0 && --s_b4.lock == 0)
+        B4_ST(14);
+    if (s_b4.hot != 0)
+        s_b4.hot--;
+    if (s_b4.ask != 0)
+        s_b4.ask--;
+    a = coop_b4_snap_due();
+    if (a == 0 || a->actor_id_value == PROFILE_KING_DONKETU || !coop_b4_ots_active((daOts_c *)a))
+        return; /* (Chief Chilly's: w_b4_ex.inc, his level's frame) */
+    coop_b4_bully_put(a, d);
+    coop_b4_snap_out(d, COOP_B4_BSNAP);
+}
 
 /* the ARM entry points (mods/*.cpp are ARM: their calls and asm b land here), on to the Thumb bodies */
 #pragma thumb off
 #pragma dont_inline on
 extern "C" void coop_b4_ots_contact_a(daOts_c *o) { coop_b4_ots_contact_h(o); }
 extern "C" void coop_b4_ots_floor_a(daOts_c *o) { coop_b4_ots_floor_h(o); }
-extern "C" daPly_c *coop_b4_chilly_talker_a(daKing_Donketu_c *k) { return coop_b4_chilly_talker_h(k); }
-extern "C" void coop_b4_chilly_hit_a(daKing_Donketu_c *k) { coop_b4_chilly_hit_h(k); }
-extern "C" void coop_b4_chilly_post_a(daKing_Donketu_c *k) { coop_b4_chilly_post_h(k); }
-extern "C" int coop_b4_chilly_change(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p) { return coop_b4_cset_t(k, p); }
-extern "C" int coop_b4_ice_break_a(daObjEwbIce_c *ice, DaObjEwbIceState *st) { return coop_b4_ice_break_h(ice, st); }
 #pragma dont_inline reset
 #pragma thumb on
+
+/* Chief Chilly and his arena's ice: level 49's alone, in its overlay */
+#include "coop_world/w_b4_ex.inc"

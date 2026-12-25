@@ -25,7 +25,7 @@ enum DaObjEwbIceCAssetId {
 #include "audio/sound_ids.h"
 #include "coop.h"
 
-#if COOP_NOLS /* sm64ds-coop (1.4, WP-B4, mods/extra/coop_world/w_b4.inc): Chief Chilly landed on this piece:
+#if COOP_NOLS /* sm64ds-coop (1.4, WP-B4, mods/extra/coop_world/w_b4_ex.inc): Chief Chilly landed on this piece:
                  it sinks (the arena falls) where the level authority decides, the others on its event
                  (the calls of on_stood_on go there, the same size) */
 extern "C" int coop_b4_ice_break_a(daObjEwbIce_c* ice, DaObjEwbIceState* state);

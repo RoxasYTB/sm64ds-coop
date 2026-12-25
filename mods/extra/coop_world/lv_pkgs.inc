@@ -4,6 +4,7 @@
    CoopLvPkg (defined in its .coop_lvNN section), evbits: the s_event_flags bits it owns (0: none;
    resident, read even out of its level: coop_world_pkg_evbits). In level order; several packages
    may share a level (at most COOP_LV_MAX loaded at once). */
+COOP_LV(SUBLEVEL_CASTLE_1F, coop_lv02_trap, 0) /* WP-P: the castle's trapdoor (coop_world/w_trap.inc) */
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif

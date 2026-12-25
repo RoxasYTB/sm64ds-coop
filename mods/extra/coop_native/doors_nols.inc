@@ -1,6 +1,7 @@
-/* coop_native.cpp's part (doors.inc's end): the doors and the castle's
-   trapdoor with no lockstep (COOP_NOLS, 1.4: WP-P). One translation unit:
-   not built alone. The star gates' part is coop_door.cpp's.
+/* coop_native.cpp's part (doors.inc's end): the doors with no lockstep
+   (COOP_NOLS, 1.4: WP-P). One translation unit: not built alone. The star
+   gates' part is coop_door.cpp's, the castle's trapdoor CASTLE_1F's level
+   package (coop_world/w_trap.inc).
 
    Each console runs its doors for its own player alone, with their retail
    code (calculate_relative_player_pos reads g_players[0]): the opener's
@@ -343,7 +344,6 @@ static void coop_wd_change(daDoor_c *d) {
         coop_log(73, s_sync.F, 24, c);
     }
 }
-extern "C" int coop_trap_step(dActor_c *a); /* (the castle's trapdoor: coop_door.cpp) */
 static int coop_door_step_nols(dActor_c *a) {
     daDoor_c *d = (daDoor_c *)a;
     daPly_c *p0 = g_players[0];
@@ -351,8 +351,6 @@ static int coop_door_step_nols(dActor_c *a) {
     void *st;
     s32 lf;
     int code = 0, c;
-    if (a->actor_id_value == 36)
-        return coop_trap_step(a); /* (C1_TRAP: coop_sync_own_end sends it here too) */
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
     coop_door_flag(d);

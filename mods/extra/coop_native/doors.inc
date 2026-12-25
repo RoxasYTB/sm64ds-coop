@@ -349,7 +349,7 @@ static int coop_door_step(dActor_c *a) {
         return coop_gate_step(a); /* (STAR_GATE: coop_sync_own_end sends it here, coop_door.cpp) */
 #if COOP_NOLS
     (void)d; (void)pl; (void)aid; (void)slot; (void)unl; (void)busy;
-    return coop_door_step_nols(a); /* (the trapdoor too) */
+    return coop_door_step_nols(a);
 #else
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */

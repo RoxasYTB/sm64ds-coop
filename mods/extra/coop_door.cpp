@@ -123,12 +123,15 @@ static void coop_gate_swing(daStarGate_c *g, daPly_c *pl, s32 F) {
 extern "C" void coop_gates_drop_slot(s32 F, int slot);
 #if COOP_NOLS
 /* ---- With no lockstep (COOP_NOLS, 1.4: WP-P): the castle's part ----
-   The star gates, the castle's trapdoor (C1_TRAP) and the character doors'
-   claims (issue #54) are the castle's alone: their code is here, apart from
-   the doors' (coop_native/doors_nols.inc), reached only from coop_door_step
-   (the gates), coop_door_step_nols (the trapdoor), the doors' code for a
-   character door (coop_wchar_*; once a level, its doors numbered: none),
-   and from their class lines' handlers (w_door.inc).
+   The star gates and the character doors' claims (issue #54) are the
+   castle's alone: their code is here, apart from the doors'
+   (coop_native/doors_nols.inc), reached only from coop_door_step (the
+   gates), the doors' code for a character door (coop_wchar_*; once a level,
+   its doors numbered: none) and the gates' class line's handler
+   (w_door.inc). Resident all the same: the gates are in three of the
+   castle's levels (1F, B1, 2F), the claims are the resident doors' code's.
+   The castle's trapdoor, CASTLE_1F's alone, is that level's package
+   (coop_world/w_trap.inc, in its overlay).
    Each console runs its gates for its own player alone (the retail code):
    the opener's console decides (its stars, its character, its unlock), and
    the frame after the gate starts to open for it, it sends one event
@@ -148,7 +151,6 @@ extern "C" void coop_gates_drop_slot(s32 F, int slot);
    sent. */
 #include "coop_world.h"
 #include "nitro/mi/mi_memory_ops.h"
-#include "game/actors/object/castle_trap.h"
 extern "C" void coop_wd_ids(const dActor_c *who); /* (coop_native.cpp, doors_nols.inc) */
 #if COOP_DEBUG
 extern "C" u32 g_coop_wdoor_st[16]; /* (doors_nols.inc: its lab counters 9-12) */
@@ -161,7 +163,6 @@ extern "C" int coop_slot_of_aid(int aid);
 extern signed char g_current_sublevel;
 extern daPly_c::MachineState st_no_control;
 #define COOP_WDC_GATE 2 /* COOP_WEV_CLASS code: a star gate's opening (coop_world/w_door.inc) */
-#define COOP_WDS_TRAP 0x54 /* COOP_WEV_STATE key: the trapdoor opened (on C1_TRAP's spawner) */
 #pragma thumb on /* (one gate a frame: half the bytes) */
 static void coop_wgate_send(daStarGate_c *g) {
     CoopWorldEv e;
@@ -266,54 +267,6 @@ static int coop_gate_step_nols(daStarGate_c *g, s32 F) {
     }
     coop_gate_swing(g, q, F);
     return 2;
-}
-/* ---- The castle's trapdoor (C1_TRAP 36, Bowser's: castle_trap.cpp) ----
-   Its two leaves open when a player stands on one (on_stood_upon: the
-   passenger's own floor query, our player's alone here: a puppet runs
-   none). Our player's opening goes out (COOP_WEV_STATE on the spawner, a
-   level object with its own id, key COOP_WDS_TRAP); the others open theirs
-   if shut (m_trap_active, as a player standing on it would): a player
-   standing on it there falls too. A leaf's m_player_dist (the spawner alone
-   reads its own): the state its last step saw. The spawner's m_open_speed
-   (the leaves alone read theirs): 1 while an opening another console sent
-   plays (not sent back). */
-extern "C" int coop_trap_step(dActor_c *a) { /* (doors_nols.inc's step sends C1_TRAP here) */
-    daObjC1_Trap_c *t = (daObjC1_Trap_c *)a, *sp;
-    s32 was = t->m_player_dist;
-    CoopWorldEv e;
-    if (t->m_is_spawner || (t->create_param & 0xff) != 0)
-        return 1; /* (the first leaf tells) */
-    t->m_player_dist = t->m_state;
-    sp = t->m_spawner_id != 0 ? (daObjC1_Trap_c *)dActor_c::find_with_id(t->m_spawner_id) : 0;
-    if (sp == 0 || !coop_world_on())
-        return 1;
-    if (was == 0 && t->m_state == 1 && sp->m_open_speed == 0) { /* shut -> opening: ours */
-        MI_CpuClear8(&e, sizeof(e));
-        e.type = COOP_WEV_STATE;
-        e.wid = coop_world_wid(sp);
-        e.arg[0] = COOP_WDS_TRAP;
-        e.arg[1] = (u8)g_current_sublevel;
-        if (e.wid != COOP_WID_NONE && coop_world_send(&e))
-            WGST(13);
-    }
-    if (t->m_state != 0 || !sp->m_trap_active)
-        sp->m_open_speed = 0;
-    return 1;
-}
-/* (w_door.inc) another player's opening (COOP_WEV_STATE on the spawner) */
-extern "C" void coop_wtrap_take(dActor_c *a, int from, const u8 *arg) {
-    daObjC1_Trap_c *sp = (daObjC1_Trap_c *)a;
-    dActor_c *x = 0;
-    if (!sp->m_is_spawner || arg[0] != COOP_WDS_TRAP || (s8)arg[1] != g_current_sublevel || from == coop_world_me())
-        return;
-    WGST(14);
-    while ((x = dActor_c::find_with_actor_id(36, x)) != 0) {
-        const daObjC1_Trap_c *t = (const daObjC1_Trap_c *)x;
-        if (!t->m_is_spawner && t->m_spawner_id == sp->unique_id && t->m_state != 0)
-            return; /* open here too, or on its way: nothing more */
-    }
-    sp->m_trap_active = 1; /* both leaves open (state_closed) */
-    sp->m_open_speed = 1;
 }
 /* ---- The castle's character doors (issue #54) ----
    Two players becoming one character at once (the two leaves of a

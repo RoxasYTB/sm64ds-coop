@@ -57,10 +57,9 @@ static void coop_whirlpool_pre(dActor_c *a) {
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
    cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the whirlpool
    0xf6 (coop_whirlpool_pre), the flower 0x132 (coop_flower_gate, FIXES.md
-   FLOWER), the star switch 0x0c (coop_star_switch_pre), with no lockstep the
-   castle's trapdoor 0x24 (coop_trap_step). Every other actor
+   FLOWER), the star switch 0x0c (coop_star_switch_pre). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
-static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, (u32)COOP_NOLS << (36 & 31) /* C1_TRAP (coop_trap_step) */, 0, 0, 0, 3152281648u, 135692288u, 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
+static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
                                75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 0, 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
@@ -972,13 +971,9 @@ static int coop_sync_own_end(dActor_c *a, int boss) {
     if (boss)
         coop_boss_view(a);
     /* DOOR, STAR_GATE (the own IDs from 353 up: coop_door_step, which sends
-       a gate to coop_door.cpp's coop_gate_step); with no lockstep C1_TRAP too
-       (coop_trap_step). One test less than one by one: ITCM's bytes. */
-#if COOP_NOLS
-    if (a->actor_id_value >= 353 || a->actor_id_value == 36)
-#else
+       a gate to coop_door.cpp's coop_gate_step). One test, not two: ITCM's
+       bytes. */
     if (a->actor_id_value >= 353)
-#endif
         return coop_door_step(a);
     return 1;
 }

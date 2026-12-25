@@ -38,14 +38,12 @@
    24 white (a change lost) / 25 shut / 27 ids, its kind or count. */
 #if COOP_NOLS
 #include "coop_world.h"
-#include "game/actors/object/castle_trap.h"
 extern "C" char s_open_close_near_end_state[]; /* arriving through it (the leaf from near its end) */
 extern "C++" void show_area(int idx);
 #define COOP_WD_N 64       /* doors and star gates shared in a level (ids 511 down) */
 #define COOP_WD_HOLD 300   /* frames a character change stays shut, waiting for its walk out */
 #define COOP_WD_KEEP 8     /* frames: another one's swing joined this early keeps its leaf */
 #define COOP_WDC_SWING 1   /* COOP_WEV_CLASS code: a door's swing (w_door.inc) */
-#define COOP_WDS_TRAP 0x54 /* COOP_WEV_STATE key: the trapdoor opened (on C1_TRAP's spawner) */
 #define COOP_WD_SANE 60    /* frames on the way at most: a start further on the level clock is not ours (not agreed yet) */
 /* lab counters (/api/mem at the xMAP's address): 0 swings sent, 1 taken,
    2 shown, 3 joined, 4 merged (ours swung already), 5 dropped (over, busy),
@@ -70,13 +68,16 @@ u8 g_coop_wdoor_view[64][4];
 #define WDLAG(i) ((void)0)
 #endif
 #pragma thumb on /* (a few doors a frame: half the bytes) */
+/* a shared door's own state: in its actor, where m_horz_speed and
+   m_vert_accel are (a door never moves: nothing reads them), so nothing
+   resident but s_wd and the claims */
 struct CoopWDoor {
     u8 st, lf;  /* our step's last look: 0 none of ours, 1 swing, 2 change, 3 arrival; the leaf's frame then */
     u8 sk, sa;  /* another one's shown: 0 none, 1 swing, 2 change, 3 shut (its walk out to come); its aid */
     s16 sT;     /* its start on our level clock (low 16 bits) */
-    u16 hold;   /* frames shut */
+    u16 hold;   /* frames shut; 1 with sk 0: another one's swing to show once ours is over */
 };
-static CoopWDoor s_wdt[COOP_WD_N];
+typedef char CoopWDoorFits[sizeof(CoopWDoor) == 8 ? 1 : -1]; /* (game_actor.h: m_horz_speed, then m_vert_accel) */
 static struct { u32 uid; u8 n, pad[3]; } s_wd; /* the newest door or gate when numbered; how many have ids */
 /* the characters being given (issue #54), by character and aid: its door's
    rank + 1 (0: none), its start */
@@ -115,7 +116,6 @@ extern "C" void coop_wd_ids(const dActor_c *who) {
     }
     s_wd.uid = top;
     s_wd.n = 0;
-    MI_CpuClear8(s_wdt, sizeof(s_wdt));
     MI_CpuClear8(s_wd_cr, sizeof(s_wd_cr));
     WDST(15);
     for (a = dActor_c::next_after(0); a != 0 && n <= COOP_WD_N; a = dActor_c::next_after(a))
@@ -133,13 +133,17 @@ extern "C" void coop_wd_ids(const dActor_c *who) {
         for (r = 0, b = coop_wd_next(0); b != 0; b = coop_wd_next(b))
             r += b != a && !b->should_be_killed && coop_wd_before(b, a);
         a->m_death_table_id = (s16)(COOP_WID_DIDS - 1 - r);
+        if (a->actor_id_value == PROFILE_DOOR)
+            MI_CpuClear8(&a->m_horz_speed, sizeof(CoopWDoor)); /* (its state: none yet) */
     }
     s_wd.n = (u8)n;
     coop_log(73, s_sync.F, 27, n);
 }
-static CoopWDoor *coop_wd_of(const dActor_c *a) {
-    int r = COOP_WID_DIDS - 1 - a->m_death_table_id;
-    return a->m_death_table_id >= 0 && r >= 0 && r < s_wd.n ? &s_wdt[r] : 0;
+static int coop_wd_rank(const dActor_c *a) { return COOP_WID_DIDS - 1 - a->m_death_table_id; }
+static CoopWDoor *coop_wd_of(const dActor_c *a) { /* (a door: its state; 0, not shared) */
+    int r = coop_wd_rank(a);
+    return a->actor_id_value == PROFILE_DOOR && a->m_death_table_id >= 0 && r >= 0 && r < s_wd.n
+               ? (CoopWDoor *)&((dActor_c *)a)->m_horz_speed : 0;
 }
 
 /* ---- the swing ---- */
@@ -186,7 +190,7 @@ static void coop_wd_send(daDoor_c *d, int kind, s32 lf) {
     if (e.wid != COOP_WID_NONE && coop_world_send(&e))
         WDST(0);
     if (kind == 2 && d->m_key_model_idx >= 1 && d->m_key_model_idx <= 3 && d->create_param != 13) {
-        s_wd_cr[d->m_key_model_idx - 1][coop_world_me()] = (u8)(coop_wd_of(d) - s_wdt + 1);
+        s_wd_cr[d->m_key_model_idx - 1][coop_world_me()] = (u8)(coop_wd_rank(d) + 1);
         s_wd_cT[d->m_key_model_idx - 1][coop_world_me()] = (s16)T;
     }
     coop_log(73, s_sync.F, 21, kind);
@@ -223,7 +227,7 @@ static void coop_wd_show(daDoor_c *d, CoopWDoor *e, int kind, int aid, s16 T, in
 static void coop_wd_close(daDoor_c *d, CoopWDoor *e) {
     int c;
     for (c = 0; c < 3; c++)
-        if (e->sk >= 2 && s_wd_cr[c][e->sa & 3] == (u8)(e - s_wdt + 1))
+        if (e->sk >= 2 && s_wd_cr[c][e->sa & 3] == (u8)(coop_wd_rank(d) + 1))
             s_wd_cr[c][e->sa & 3] = 0;
     d->m_state = s_stay_closed_state;
     d->pad_146[0] = 0;
@@ -314,7 +318,7 @@ extern "C" void coop_wdoor_take(dActor_c *a, int from, const u8 *arg) {
         (u32)from >= COOP_MAX_PLAYERS || from == coop_world_me() || coop_world_player(from) == 0)
         return;
     WDST(1);
-    r = (int)(e - s_wdt) + 1;
+    r = coop_wd_rank(a) + 1;
     for (c = 0; c < 3; c++)
         if (s_wd_cr[c][from] == r)
             s_wd_cr[c][from] = 0; /* (its change here, done: its walk out) */
@@ -371,7 +375,7 @@ static void coop_wd_change(daDoor_c *d) {
         coop_log(73, s_sync.F, 24, c);
     }
 }
-static int coop_trap_step(dActor_c *a);
+extern "C" int coop_trap_step(dActor_c *a); /* (the castle's trapdoor: coop_door.cpp) */
 static int coop_door_step_nols(dActor_c *a) {
     daDoor_c *d = (daDoor_c *)a;
     daPly_c *p0 = g_players[0];
@@ -398,11 +402,11 @@ static int coop_door_step_nols(dActor_c *a) {
     lf = d->m_model.curr_frame >> 12;
 #if COOP_DEBUG
     {
-        u8 *v = g_coop_wdoor_view[(e - s_wdt) & 63];
+        u8 *v = g_coop_wdoor_view[coop_wd_rank(a) & 63];
         v[0] = (u8)(lf > 255 ? 255 : lf);
         v[1] = (u8)(d->pad_146[0] != 0 ? 4 + e->sk : e->st);
         v[2] = (u8)coop_world_clock();
-        v[3] = (u8)(e - s_wdt);
+        v[3] = (u8)coop_wd_rank(a);
     }
 #endif
     if (d->pad_146[0] == 0)
@@ -415,7 +419,7 @@ static int coop_door_step_nols(dActor_c *a) {
         if (coop_world_player(e->sa) != 0 && coop_wd_age(e->sT) < coop_wd_last(d) - 24)
             coop_wd_show(d, e, 1, e->sa, e->sT, (int)d->create_param);
     }
-    if (e->st == 2 && code != 2 && (c = d->m_key_model_idx - 1) >= 0 && c <= 2 && s_wd_cr[c][coop_world_me()] == (u8)(e - s_wdt + 1))
+    if (e->st == 2 && code != 2 && (c = d->m_key_model_idx - 1) >= 0 && c <= 2 && s_wd_cr[c][coop_world_me()] == (u8)(coop_wd_rank(a) + 1))
         s_wd_cr[c][coop_world_me()] = 0; /* (our change done) */
     e->st = (u8)code;
     e->lf = (u8)(lf > 255 ? 255 : lf);
@@ -438,53 +442,5 @@ static int coop_door_step_nols(dActor_c *a) {
     return 1;
 }
 
-/* ---- The castle's trapdoor (C1_TRAP 36, Bowser's: castle_trap.cpp) ----
-   Its two leaves open when a player stands on one (on_stood_upon: the
-   passenger's own floor query, our player's alone here: a puppet runs
-   none). Our player's opening goes out (COOP_WEV_STATE on the spawner, a
-   level object with its own id, key COOP_WDS_TRAP); the others open theirs
-   if shut (m_trap_active, as a player standing on it would): a player
-   standing on it there falls too. A leaf's m_player_dist (the spawner alone
-   reads its own): the state its last step saw. The spawner's m_open_speed
-   (the leaves alone read theirs): 1 while an opening another console sent
-   plays (not sent back). */
-static int coop_trap_step(dActor_c *a) {
-    daObjC1_Trap_c *t = (daObjC1_Trap_c *)a, *sp;
-    s32 was = t->m_player_dist;
-    CoopWorldEv e;
-    if (t->m_is_spawner || (t->create_param & 0xff) != 0)
-        return 1; /* (the first leaf tells) */
-    t->m_player_dist = t->m_state;
-    sp = t->m_spawner_id != 0 ? (daObjC1_Trap_c *)dActor_c::find_with_id(t->m_spawner_id) : 0;
-    if (sp == 0 || !coop_world_on())
-        return 1;
-    if (was == 0 && t->m_state == 1 && sp->m_open_speed == 0) { /* shut -> opening: ours */
-        MI_CpuClear8(&e, sizeof(e));
-        e.type = COOP_WEV_STATE;
-        e.wid = coop_world_wid(sp);
-        e.arg[0] = COOP_WDS_TRAP;
-        e.arg[1] = (u8)g_current_sublevel;
-        if (e.wid != COOP_WID_NONE && coop_world_send(&e))
-            WDST(13);
-    }
-    if (t->m_state != 0 || !sp->m_trap_active)
-        sp->m_open_speed = 0;
-    return 1;
-}
-/* (w_door.inc) another player's opening (COOP_WEV_STATE on the spawner) */
-extern "C" void coop_wtrap_take(dActor_c *a, int from, const u8 *arg) {
-    daObjC1_Trap_c *sp = (daObjC1_Trap_c *)a;
-    dActor_c *x = 0;
-    if (!sp->m_is_spawner || arg[0] != COOP_WDS_TRAP || (s8)arg[1] != g_current_sublevel || from == coop_world_me())
-        return;
-    WDST(14);
-    while ((x = dActor_c::find_with_actor_id(36, x)) != 0) {
-        const daObjC1_Trap_c *t = (const daObjC1_Trap_c *)x;
-        if (!t->m_is_spawner && t->m_spawner_id == sp->unique_id && t->m_state != 0)
-            return; /* open here too, or on its way: nothing more */
-    }
-    sp->m_trap_active = 1; /* both leaves open (state_closed) */
-    sp->m_open_speed = 1;
-}
 #pragma thumb off
 #endif

@@ -254,6 +254,20 @@ def unit_for(stem):
     return hits[0]
 
 
+def base_structor(name):
+    """A base-object constructor or destructor (C2, D2: Itanium's _ZN<len><name>...C2E<args>, ...D2Ev), read
+    component by component through the names' lengths: a name with "C2E" inside it is not one."""
+    if not name.startswith("_ZN"):
+        return False
+    i = 5 if name.startswith("_ZNSt") else 3    # (std::)
+    while i < len(name) and name[i].isdigit():
+        j = i
+        while j < len(name) and name[j].isdigit():
+            j += 1
+        i = j + int(name[i:j])
+    return i > 5 and (name.startswith("C2E", i) or name[i:] == "D2Ev")
+
+
 def coop_fit(raw, unit):
     """trim.fit_relaxed (the decomp's cut by name of an object compiled differently from
     the stock one), keeping our own code and data too, in the object's order: what
@@ -298,6 +312,11 @@ def coop_fit(raw, unit):
             continue
         names = [s for s in trim.first_name(obj, sec) if s.defined and not trim.is_compiler_local(s.name)]
         if any(s.name in DUP_RTTI or (s.name in rom_names and s.name not in where) for s in names):
+            continue
+        # a base-object structor (C2, D2) that the stock unit does not hold either (the retail calls C1, D1): no
+        # root, kept below only if something kept calls it (WP-B4: in OV073, dead D2 copies grew chief_chilly and
+        # chilly_arena_ice by 200 bytes, every retail address after them moved, and level 49 never started)
+        if names and all(base_structor(s.name) and s.name not in where for s in names):
             continue
         key[id(sec)], kind[id(sec)] = (0xFFFFFFFF, sec.index), range_for(sec)
     queue = [sec for sec in obj.sections if id(sec) in key]

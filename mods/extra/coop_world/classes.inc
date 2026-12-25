@@ -172,12 +172,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
-    /* WP-W: the level's global states (coop_world/w_wpw.inc): events only */
-    {PROFILE_WC_MIZU, 0, 0, 0, 0, coop_wpw_event},          /* WDW's waters */
-    {PROFILE_HANSWITCH, 0, 0, 0, 0, coop_wpw_event},        /* purple switches */
-    {PROFILE_C0_SWITCH, 0, 0, 0, 0, coop_wpw_event},        /* the basement's pillars */
-    {PROFILE_DL_PYRAMID_DUMMY, 0, 0, 0, 0, coop_wpw_event}, /* the pyramid's plates */
-    {PROFILE_KS_MIZU, 0, 0, 0, 0, coop_wpw_event},          /* the sunken ship's water */
+    /* WP-W (coop_world/w_wpw.inc): the purple switches, events only (the level parts' classes: their packages) */
+    {PROFILE_HANSWITCH, 0, 0, 0, 0, coop_wpw_event},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

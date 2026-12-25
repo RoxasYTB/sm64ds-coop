@@ -160,6 +160,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_HELD_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_HELD_WALKER(PROFILE_BATTA_BLOCK),
     COOP_WCLASS_HELD_WALKER(PROFILE_PENGUIN_BABY),
+    /* a push block: its pusher's snapshots, its model and collider with them (coop_wh_take_block) */
+    {PROFILE_PUSHBLOCK, COOP_WSNAP_POS, COOP_WCF_CLAIM, coop_world_put_pos, coop_wh_take_block, coop_wh_class_event},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

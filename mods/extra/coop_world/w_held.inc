@@ -26,18 +26,25 @@
    (COOP_WH_BOOM); every other console's goes off there, its own fuse's
    last frames (the blast's collider, then explode()).
 
+   A push block is its pusher's while pushed (our player's wall push,
+   TerrainContactEvent::notify_wall_pushed: ours, its snapshots), and its
+   last place goes out once the push is over (COOP_WH_PUSHED).
+
    The events are COOP_WEV_CLASS ones (arg[0] its code, 0xf0..0xff: the
    token's), played by the class line's event (COOP_WCLASS_HELD) or by a
    package's own class event that hands them to coop_world_held_event. */
 #include "engine/model/model_dual_anim.h"
 #include "engine/file/shared_file_ref.h"
 #include "game/actors/enemy/bob_omb.h"
+#include "game/actors/object/push_block.h"
+#include "engine/collision/terrain_query_actor.h"
+#include "engine/collision/surface_hit.h"
 
 extern daPly_c::MachineState st_walk, st_hold_light, st_hold_heavy, st_swing_player, st_throw;
 extern daPly_c::MachineState st_punch_kick, st_swim, st_dive, st_yoshi_power;
 extern SharedFileRef *const g_player_anim_files[];
 
-u32 g_coop_held_st[18];
+u32 g_coop_held_st[20];
 #define HST(i) (g_coop_held_st[i]++)
 
 #define COOP_WH_N 8          /* objects tracked at once */
@@ -56,6 +63,7 @@ u32 g_coop_held_st[18];
 #define COOP_WH_WARIO 2
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
 #define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
+#define COOP_WH_PUSH_END 8    /* frames with no push from our player: its push is over */
 #define COOP_WH_HFLAGS (ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD | ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED | \
                         ACTOR_FLAG_SWUNG | ACTOR_FLAG_LET_GO)
 
@@ -328,6 +336,68 @@ static void coop_wh_boom_in(dActor_c *a, const CoopWorldEv *e) {
     HST(17);
 }
 
+/* ---- a push block ---- */
+/* its model and its collider where it is now (a block moved by a snapshot or a push's end) */
+static void coop_wh_block_moved(dActor_c *a) {
+    daObjPushblock_c *b = (daObjPushblock_c *)a;
+    b->update_model_pos_and_rot_y();
+    b->update_clsn_pos_and_rot();
+}
+/* our player pushes a: ours while it does (claimed: its snapshots go out) */
+static void coop_wh_pushed(dActor_c *a) {
+    CoopWid w = coop_world_wid(a);
+    CoopWhTok *t;
+    if (w == COOP_WID_NONE)
+        return;
+    t = coop_wh_new(w);
+    if (t == 0)
+        return;
+    if (t->st != COOP_WH_HELD || t->holder != coop_wh_me()) {
+        t->holder = coop_wh_me();
+        t->st = COOP_WH_HELD;
+        t->rel = 0;
+        t->off = COOP_WH_OFF_NONE;
+        coop_world_claim(w);
+    }
+    t->F = s_w.s.F;
+}
+/* another's push over: its last place (not while ours pushes it) */
+static void coop_wh_pushed_in(dActor_c *a, const CoopWorldEv *e) {
+    const CoopWhTok *t = coop_wh_tok(e->wid);
+    if (a->actor_id_value != PROFILE_PUSHBLOCK || (t != 0 && t->st == COOP_WH_HELD && t->holder == coop_wh_me()))
+        return;
+    a->m_pos.x = a->m_prev_pos.x = (s32)(s16)coop_w_get16(e->arg + 1) << 12;
+    a->m_pos.y = a->m_prev_pos.y = (s32)(s16)coop_w_get16(e->arg + 3) << 12;
+    a->m_pos.z = a->m_prev_pos.z = (s32)(s16)coop_w_get16(e->arg + 5) << 12;
+    coop_wh_block_moved(a);
+    HST(19);
+}
+/* its snapshot: toward its pusher's place (not while ours pushes it), its model and collider with it */
+static void coop_wh_take_block(dActor_c *a, const u8 *d, s32 age) {
+    const CoopWhTok *t = coop_wh_tok(coop_world_wid(a));
+    if (t != 0 && t->st == COOP_WH_HELD && t->holder == coop_wh_me())
+        return;
+    coop_world_take_pos(a, d, age);
+    coop_wh_block_moved(a);
+}
+/* TerrainContactEvent::notify_wall_pushed (mods/terrain_actor.cpp branches here): retail's,
+   then a push block our player pushes is ours */
+static int coop_wh_wall_pushed(dBgCh_Actr *clsn, dActor_c *other) {
+    if (clsn->is_on_wall()) {
+        dBgPi *hit = clsn->get_wall_result();
+        if (hit->get_clsn_id() != (u32)-1) {
+            dActor_c *owner = (dActor_c *)dActor_c::find_with_id(hit->get_clsn_id());
+            if (owner != 0) {
+                owner->on_pushed(*other);
+                if (s_w.on && owner->actor_id_value == PROFILE_PUSHBLOCK && other == g_players[0])
+                    coop_wh_pushed(owner);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 /* ---- in: the others' grabs and releases ---- */
 extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
     u8 code = e->arg[0], me = coop_wh_me(), from = e->from;
@@ -339,6 +409,10 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
         return 1;
     if (code == COOP_WH_BOOM) {
         coop_wh_boom_in(a, e);
+        return 1;
+    }
+    if (code == COOP_WH_PUSHED) {
+        coop_wh_pushed_in(a, e);
         return 1;
     }
     if (code < COOP_WH_REL) { /* a grab (code COOP_WH_GRAB) */
@@ -427,6 +501,14 @@ static void coop_wh_frame(void) {
         }
         if (a->actor_id_value == PROFILE_BOMBHEI && t->holder == me)
             coop_wh_boom_out(t, (const daBmb_c *)a);
+        if (a->actor_id_value == PROFILE_PUSHBLOCK) {
+            if (t->st == COOP_WH_HELD && t->holder == me && s_w.s.F - t->F > COOP_WH_PUSH_END) {
+                t->st = COOP_WH_FREE; /* (our push is over: where it stopped, out) */
+                coop_wh_send_at(a, t->wid, COOP_WH_PUSHED, 0);
+                HST(18);
+            }
+            continue; /* (no hands, no flight) */
+        }
         if (t->st == COOP_WH_HELD && t->holder < 4 && !coop_w_has(t->holder)) {
             daPly_c *q = coop_wh_holder_here(a);
             if (q != 0 && q != g_players[0])
@@ -652,4 +734,5 @@ extern "C" int coop_ply_drop_held(daPly_c *p) { return coop_wh_rel(p, COOP_WH_LE
 extern "C" int coop_ply_let_go(daPly_c *p) { return coop_wh_rel(p, COOP_WH_LET_LETGO, COOP_WH_HOW_LETGO, 0); }
 extern "C" int coop_ply_release_held(daPly_c *p) { return coop_wh_rel(p, COOP_WH_LET_REL, COOP_WH_HOW_REL, 1); }
 extern "C" int coop_ply_drop_actor(daPly_c *p) { return coop_wh_drop_actor(p); }
+extern "C" int coop_wall_pushed(dBgCh_Actr *clsn, dActor_c *other) { return coop_wh_wall_pushed(clsn, other); }
 #pragma thumb on

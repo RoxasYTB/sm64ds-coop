@@ -216,6 +216,13 @@ int TerrainContactEvent::notify_front_kicked(dActor_c *mover) {
     return 0;
 }
 
+#if COOP_NOLS /* sm64ds-coop: no lockstep: a push block our player pushes is ours, its last place
+   out once the push is over (the grab token, mods/extra/coop_world/w_held.inc) */
+extern "C" int coop_wall_pushed(dBgCh_Actr *clsn, dActor_c *other);
+asm int TerrainContactEvent::notify_wall_pushed(dActor_c *other) {
+    b coop_wall_pushed
+}
+#else
 int TerrainContactEvent::notify_wall_pushed(dActor_c *other) {
     dBgCh_Actr *clsn = (dBgCh_Actr *)this;
     if (clsn->is_on_wall()) {
@@ -230,6 +237,7 @@ int TerrainContactEvent::notify_wall_pushed(dActor_c *other) {
     }
     return 0;
 }
+#endif
 
 int TerrainContactEvent::notify_wall_hit_by_cannon_blasted_char(dActor_c *other) {
     dBgCh_Actr *clsn = (dBgCh_Actr *)this;

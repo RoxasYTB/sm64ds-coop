@@ -314,6 +314,7 @@ typedef struct CoopLvPkg {
    coop_world_held_event (an enemy that grabs, Bowser's tail). */
 #define COOP_WH_GRAB 0xf0 /* wid grabbed: arg[1] its holder, arg[2] 1: the authority's ruling, arg[3..4] its collider the grab met */
 #define COOP_WH_BOOM 0xf1 /* wid (a Bob-omb its holder or thrower had) going off: arg[1..6] where (x, y, z, units) */
+#define COOP_WH_PUSHED 0xf2 /* wid (a push block) its pusher's push over: arg[1..6] where it stopped (x, y, z, units) */
 #define COOP_WH_REL  0xf8 /* | how: wid let go: arg[1..6] where (x, y, z, units), arg[7] its holder's angle >> 8 */
 enum {
     COOP_WH_HOW_REL = 0, /* release_held_actor (nothing set) */
@@ -330,8 +331,8 @@ void coop_world_held_puppet(daPly_c *p); /* (coop_puppet_behavior, each puppet e
 /* lab counters: 0 grabs out 1 releases out 2 grabs in 3 releases in 4 puppets' grabs taken 5 grabs played
    again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid 9 frames from grabs in to taken
    (sum) 11 the longest 12 releases played 13 no collider known 14 our grabs refused 15 landed 16 Bob-ombs
-   going off out 17 in, played */
-extern u32 g_coop_held_st[18];
+   going off out 17 in, played 18 our pushes over, out 19 the others', played */
+extern u32 g_coop_held_st[20];
 
 #ifdef __cplusplus
 }

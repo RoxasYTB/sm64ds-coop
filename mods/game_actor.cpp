@@ -196,19 +196,29 @@ void dActor_c::after_init_resources(u32 vf_success)
 }
 
 extern "C" void coop_note_gone(dActor_c *a);
-extern "C" void coop_actor_cleanup(dActor_c *a);
 extern "C" int coop_skip_actor(dActor_c *a);
+#if COOP_NATIVE
+/* sm64ds-coop: the body is coop_actor_before_cleanup (coins_char_doors.inc: a
+   character door's own variant back, its key models), called as retail calls
+   fBase_c's: the same 36 bytes in the same place, so the code after it stays
+   where it was (a 4-byte shift there cost ~21 lag frames per load, its cache
+   lines). */
+extern "C" int coop_actor_before_cleanup(dActor_c *a);
 int dActor_c::before_cleanup_resources()
 {
-#if !COOP_NATIVE
-    coop_note_gone(this); /* sm64ds-coop: tell the others it is gone */
+    if (coop_actor_before_cleanup(this) != 0)
+        return 1;
+    return 0;
+}
 #else
-    coop_actor_cleanup(this); /* sm64ds-coop: a character door's own variant back (its key models) */
-#endif
+int dActor_c::before_cleanup_resources()
+{
+    coop_note_gone(this); /* sm64ds-coop: tell the others it is gone */
     if (fBase_c::before_cleanup_resources() != 0)
         return 1;
     return 0;
 }
+#endif
 
 void dActor_c::after_cleanup_resources(u32 vf_success)
 {

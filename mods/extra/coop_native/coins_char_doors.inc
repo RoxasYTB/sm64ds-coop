@@ -103,12 +103,12 @@ extern "C" void coop_char_doors_x(CoopRuntime *rt) {
    the root heap) stayed loaded, then lost when the next level's load reset
    its file refs: each level left there, a block per door whose character
    another player is (a Yoshi with Mario, Luigi and Wario: ~12 KB), till the
-   heap ran out (dActor_c::before_cleanup_resources, mods/game_actor.cpp). */
-extern "C" void coop_actor_cleanup(dActor_c *a) {
-    int idx;
-    if (a->actor_id_value != 353 /* DOOR */)
-        return;
-    idx = ((daDoor_c *)a)->m_key_model_idx;
-    if (idx >= 1 && idx <= 3)
-        a->create_param = (u32)(idx + 8);
+   heap ran out. dActor_c::before_cleanup_resources' body (mods/game_actor.cpp). */
+extern "C" int coop_actor_before_cleanup(dActor_c *a) {
+    if (a->actor_id_value == 353 /* DOOR */) {
+        int idx = ((daDoor_c *)a)->m_key_model_idx;
+        if (idx >= 1 && idx <= 3)
+            a->create_param = (u32)(idx + 8);
+    }
+    return a->fBase_c::before_cleanup_resources() != 0;
 }

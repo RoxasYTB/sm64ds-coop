@@ -36,6 +36,8 @@ void coop_on_set_parent_param(void *arg);
 void coop_start_next_scan(CoopRuntime *rt);
 int coop_want_four(void);
 int coop_host_ver_ok(const u8 *gi);
+int coop_saved_char_of(const u8 *f, int aid); /* (coop_four.cpp: a seat's character, the host's file) */
+int coop_lobby_cap(int slot, int c);
 void coop_error_version(u16 host);
 void OS_GetMacAddress(void *p);
 void session_leave(void);
@@ -389,12 +391,9 @@ static void coop_rooms_beacon(const CoopRuntime *rt) {
         if (ps->flags & COOP_FLAG_IN_STAGE) {
             c = ps->character & 3;
             cap = c != 3 && (ps->hatCharacter & COOP_RM_WHO_CAPLESS) != 0;
-        } else if (a == 0) {
-            c = g_save_block.file.m_character & 3;
-            cap = c != 3 && ((g_save_block.file.file_flags >> (24 + c)) & 1);
-        } else {
-            c = 3; /* (a guest on its way: the lobby's Yoshi) */
-            cap = 0;
+        } else { /* in the lobby: its figure's (the host's file, its own lost caps; by seat, the seats in aid order as here) */
+            c = coop_saved_char_of((const u8 *)&g_save_block.file, a);
+            cap = coop_lobby_cap(n, c) == 1;
         }
         b->who[n++] = (u8)(c | (cap ? COOP_RM_WHO_CAPLESS : 0));
     }

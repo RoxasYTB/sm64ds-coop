@@ -88,7 +88,7 @@ struct CoopWpwObj {
     u8 st;        /* its state as last seen (a switch's m_state, a pillar pressed, a plate or a ship done) */
     u8 by;        /* a switch: whose player pressed it (COOP_AID_NONE: ours or nobody's) */
     u8 bit;       /* a switch: its Event bit; a water: which (0 the pool, 1 the town) */
-    u8 pad;
+    u8 act;       /* a switch: not idle this frame or the last (its bit's changes are its own) */
     s32 val;      /* a water: its target as last seen */
 };
 struct CoopWpwWater {
@@ -107,6 +107,7 @@ typedef struct CoopWpwView { /* (lab: /api/mem at the xMAP's g_coop_wpw_view) */
     s32 wt[2], wp[2];        /* the waters' target and height (units) */
     u8 sw[4];                /* the first 4 switches' state */
     u16 F, band;
+    u16 eF, wF;              /* the session frame (s_w.s.F) of the last change of the bits, of a water's target */
 } CoopWpwView;
 #if COOP_DEBUG
 extern "C" {
@@ -116,8 +117,10 @@ u32 g_coop_wpw_st[16]; /* 0 events queued 1 sent 2 dropped 3 taken 4 water asks 
 CoopWpwView g_coop_wpw_view;
 }
 #define WST(i) (g_coop_wpw_st[i]++)
+#define WVF(f) (g_coop_wpw_view.f = (u16)s_w.s.F)
 #else
 #define WST(i) ((void)0)
+#define WVF(f) ((void)0)
 #endif
 
 static struct {
@@ -225,6 +228,7 @@ static void coop_wpw_wset(struct CoopWpwObj *o, s32 t, s32 p, int atOnce) {
         m->m_prev_pos.y = p;
     }
     o->val = t;
+    WVF(wF);
 }
 /* the authority's newest W_FULL for this water, taken if it is ours to take */
 static void coop_wpw_wtake(struct CoopWpwObj *o) {
@@ -251,6 +255,7 @@ static void coop_wpw_wtake(struct CoopWpwObj *o) {
 static void coop_wpw_wlocal(struct CoopWpwObj *o, s32 t) {
     struct CoopWpwWater *w = &s_wp.w[o->bit & 1];
     o->val = t;
+    WVF(wF);
     if (!s_wp.on)
         return; /* (no session: ours; the authority's at the next one) */
     if (coop_wpw_am_auth()) {
@@ -320,6 +325,7 @@ static void coop_wpw_bits_set(u16 set, u16 clr) {
             Event::clear_bit((u32)b);
     }
     s_wp.eSeen = (u16)((s_wp.eSeen | set) & ~clr);
+    WVF(eF);
 }
 static void coop_wpw_echg(u16 set, u16 clr, int now) {
     u8 d[5];
@@ -532,6 +538,7 @@ static void coop_wpw_watch(void) {
         }
         case COOP_WPK_SWITCH: {
             u8 s = (u8)((daObjSwitch_c *)a)->m_state;
+            o->act = (u8)(o->st != COOP_WPW_SW_IDLE || s != COOP_WPW_SW_IDLE);
             if (o->st == COOP_WPW_SW_IDLE && s != COOP_WPW_SW_IDLE) { /* pressed by our player */
                 o->by = COOP_AID_NONE;
                 o->st = s;
@@ -570,6 +577,14 @@ static void coop_wpw_watch(void) {
                 continue;
             }
             sw = coop_wpw_switch_of(b);
+            if (sw != 0 && sw->a != 0 && !sw->act) { /* (not its switch's doing: a meeting's union of the */
+                if ((s_wp.eSeen >> b) & 1)            /*  bits, coop_meet_sync, from a blob taken earlier) */
+                    Event::set_bit((u32)b);
+                else
+                    Event::clear_bit((u32)b);
+                cur ^= (u16)(1u << b);
+                continue;
+            }
             if (sw != 0 && sw->by < 4 && sw->by != me)
                 continue; /* (a copy of another's press: its presser sends) */
             if ((cur >> b) & 1)
@@ -577,6 +592,8 @@ static void coop_wpw_watch(void) {
             else
                 clr |= (u16)(1u << b);
         }
+        if (cur != s_wp.eSeen)
+            WVF(eF);
         s_wp.eSeen = cur;
         if (s_wp.on && (set | clr))
             coop_wpw_echg(set, clr, 1);
@@ -786,6 +803,7 @@ static void coop_wpw_event(dActor_c *a, const CoopWorldEv *e) {
             m->m_target_pos_y = t;
             o->val = t;
             w->ver++;
+            WVF(wF);
         } else if (m->m_target_pos_y != t) {
             WST(7);
         }

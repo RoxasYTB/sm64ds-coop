@@ -542,6 +542,28 @@ def coopx_final(text):
     return text
 
 
+# Code and data of ours only the lobby scene's screen runs: in its overlay (ov075,
+# loaded whenever that screen can be up, unloaded in a level), not resident.
+# Sources put them there with `#pragma section coop_rmui` (rooms.inc).
+OV075_SECTIONS = ((".coop_rmui", "        . = ALIGN(32);\n        OV075_BSS_START = .;"),
+                  (".coop_rmui_bss", "        . = ALIGN(32);\n        OV075_BSS_END = .;"))
+
+
+def ov075_final(text):
+    for sec, marker in OV075_SECTIONS:
+        names = []
+        for o in extra_objects():
+            with open(o, "rb") as f:
+                if any(x.name == sec for x in ELFFile(f).iter_sections()):
+                    names.append(o.name)
+        if not names:
+            continue
+        assert text.count(marker) == 1, marker
+        text = text.replace(marker, "        . = ALIGN(4);\n" + "".join(f"        {n}({sec})\n" for n in names) + marker, 1)
+        log(f"lcf: {', '.join(names)} ({sec}) in ov075")
+    return text
+
+
 def new_unit_sections(text, extra_secs):
     """A unit of ours with a section kind its retail unit has not (a .bss of our own):
     its row at the end of that kind in the unit's module."""
@@ -672,7 +694,7 @@ def main():
     print("[3/5] objects and lcf")
     objects_txt = objects_list(fitted)
     text = (BUILD / "retail-ref" / "reloc.lcf").read_text(encoding="utf-8")
-    text = drop_final(itcm_final(coopx_final(new_unit_sections(text, extra_secs))))
+    text = drop_final(itcm_final(ov075_final(coopx_final(new_unit_sections(text, extra_secs)))))
     link_and_rom(text, objects_txt)
     print(f"OK in {time.time() - t0:.1f}s -> {ROM_OUT} ({ROM_OUT.stat().st_size:,} bytes)")
 

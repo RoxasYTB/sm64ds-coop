@@ -28,7 +28,7 @@
   /* a room's top screen: its capture's name (M L W Y by seat, lower case capless) */
   const topKey = r => r.players.map(p => p === 'yoshi' ? 'Y' : r.nocap ? p[0] : p[0].toUpperCase()).join('-');
 
-  const S = { view: 'btm', z: 3, sel: 0, off: 0, n: 4, ph: null, cap: false, wave: false, pulse: true, title: 'CHOOSE A GAME' };
+  const S = { view: 'btm', z: 3, sel: 0, off: 0, n: 4, ph: null, cap: false, wave: false, pulse: true, title: 'LOOKING FOR A GROUP...' };
   {
     const h = new URLSearchParams(location.hash.slice(1));
     if (h.has('view')) S.view = h.get('view') === 'ds' ? 'ds' : 'btm';

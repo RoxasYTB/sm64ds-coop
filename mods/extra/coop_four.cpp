@@ -820,16 +820,20 @@ extern "C" int coop_saved_char_of(const u8 *f, int aid) {
         return (f[67] & COOP_SAVE_AID1_KNOWN) ? (f[67] & 3) : 3;
     return ((f[67] >> (2 * aid - 2)) & 3) ^ 3;
 }
-/* the guests' real characters (create_param), the host once they play */
+/* the guests' real characters, the host once they play. (issue #47) Not
+   the state's `character`: that is create_param, the cap worn (a Luigi with
+   Mario's cap is a Mario there); a host's save then (a star, a pause Save)
+   made that guest a Mario for good, from the next session on. hatCharacter
+   is its player's m_character, the real one (a character door's change too). */
 extern "C" void coop_save_guest_chars(CoopRuntime *rt) {
     u8 *f = (u8 *)&g_save_block.file;
     u8 v = f[67];
     int a;
     if (rt->peers[1].flags & COOP_FLAG_IN_STAGE)
-        v = (u8)((v & ~(COOP_SAVE_AID1_KNOWN | 3)) | COOP_SAVE_AID1_KNOWN | (rt->peers[1].character & 3));
+        v = (u8)((v & ~(COOP_SAVE_AID1_KNOWN | 3)) | COOP_SAVE_AID1_KNOWN | (rt->peers[1].hatCharacter & 3));
     for (a = 2; a < COOP_MAX_PLAYERS; a++)
         if ((rt->connectedMask & (1u << a)) && (rt->peers[a].flags & COOP_FLAG_IN_STAGE))
-            v = (u8)((v & ~(3u << (2 * a - 2))) | (((rt->peers[a].character & 3) ^ 3u) << (2 * a - 2)));
+            v = (u8)((v & ~(3u << (2 * a - 2))) | (((rt->peers[a].hatCharacter & 3) ^ 3u) << (2 * a - 2)));
     f[67] = v;
 }
 /* the aid seated at lobby seat `seat` (-1: none) */
@@ -968,12 +972,14 @@ extern "C" u8 g_coop_stopped; /* (coop_native.cpp: the next title clears the res
 /* (coop_stop) */
 extern "C" void coop_hud_retail(int sheets); /* (coop_native/icons.inc: issue #28) */
 extern "C" u8 g_coop_error_up; /* (coop_error.cpp: no file loads under its screen) */
+extern "C" void coop_net_level_retail(void); /* (coop_net.cpp: the lobby's link icon back) */
 extern "C" void coop_stop_x(void) {
     CoopRuntime *rt = COOP_RT;
     if (rt == 0 || !rt->active)
         return;
     g_coop_stopped = 1;
     rt->active = 0;
+    coop_net_level_retail();
     coop_hud_retail(!g_coop_error_up);
     rt->isHost = 0;
     rt->connectedMask = 0;

@@ -63,6 +63,7 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/icons.inc"
 #include "coop_native/doors.inc"
 #include "coop_native/lobby.inc"
+#include "coop_native/rooms.inc"
 #include "coop_native/talks_bosses.inc"
 #include "coop_native/voice.inc"
 #include "coop_native/caps.inc"

@@ -51,10 +51,36 @@ static u16 coop_cap_collecting(void) {
     }
     return 0;
 }
+/* (issue #47) A map cap slot (g_map_cap_icon_owners) that no linked icon
+   holds any more: its actor gone without giving it back. dMap_c::behavior
+   reads each slot's actor every frame (get_minimap_id: its area): once the
+   memory was reused, a data abort (Shifting Sand Land, a guest). Every
+   held slot is checked against the icon lists, a slot no node owns is
+   given back here, before the map reads it again. */
+extern int g_map_cap_icon_owners[];
+extern u8 g_map_cap_icon_shown[];
+#define COOP_MAP_CAP_SLOTS 9 /* (stage_scene.cpp NUM_MAP_CAP_ICONS) */
+static void coop_cap_slots_check(void) {
+    u32 held = 0;
+    int i;
+    for (i = 0; i < 3; i++) {
+        dCapIcon_c *node;
+        for (node = g_cap_icon_list_heads[i]; node != 0; node = node->m_next)
+            if ((u32)node->m_slot < COOP_MAP_CAP_SLOTS && g_map_cap_icon_owners[node->m_slot] == (int)node->m_owner)
+                held |= 1u << node->m_slot;
+    }
+    for (i = 0; i < COOP_MAP_CAP_SLOTS; i++)
+        if (!(held >> i & 1) && g_map_cap_icon_owners[i] != 0) {
+            coop_log(321, i, g_map_cap_icon_owners[i] & COOP_LOG_LOW24, 0); /* log 321 slot owner */
+            g_map_cap_icon_owners[i] = 0;
+            g_map_cap_icon_shown[i] = 0;
+        }
+}
 /* cap_icon_mgr_update (dScStage_c::render, every frame) */
 extern "C" void coop_cap_tick(void) {
     daPly_c *player = g_players[0];
     int i;
+    coop_cap_slots_check();
     if (g_cap_icon_flash_timer != 0) { /* the map icon's blink after a commit: as retail */
         g_cap_icon_flash_timer -= 1;
         for (i = 0; i < 3; i++) {

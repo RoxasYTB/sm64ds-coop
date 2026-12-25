@@ -622,6 +622,66 @@ static u16 coop_lobby_file(u32 i) {
     }
 }
 extern "C" int coop_lobby_char(int slot);
+/* A figure as character c (3: the lobby's own Yoshi), capless (nc) or not.
+   Once a scene a figure is the lobby's Yoshi (VsEntryPlayer::init); a figure
+   is dressed again only when its look changes (the rooms' preview swaps
+   them as the guest moves through the list, rooms.inc), a Yoshi made again
+   as init made it, its colour the one init gave its seat. */
+struct EntAnimSlot { /* (versus_entry_object.cpp) */
+    u16 fileID;
+    u8 num_refs;
+    BCAFile *file;
+};
+extern ModelFileRef s_ent_obj_yoshi_model, s_ent_obj_yoshi_head_model;
+extern AnimationFileRef s_ent_obj_y_head_eat_anim;
+extern TexPatternFileRef s_ent_obj_y_tx_wait_tex_seq;
+extern EntAnimSlot *s_wait_anims_by_player[];
+static u8 s_dress_look[4];     /* each figure's look + 1 (c | nc << 2): 0 the lobby's Yoshi */
+static s32 s_dress_yoshi_colour[4];
+static void *s_dress_scene;
+extern "C" void coop_lobby_dress(CoopLobby *l, VsEntryPlayer *f, int p, int c, int nc) {
+    SharedFileRef *m = (SharedFileRef *)l->fp;
+    BMDFile *head;
+    u32 i, k;
+    int look = c == 3 ? 0 : (c | nc << 2) + 1;
+    if (s_dress_scene != (void *)g_current_scene) { /* a new lobby: its figures are Yoshis */
+        s_dress_scene = (void *)g_current_scene;
+        for (i = 0; i < 4; i++)
+            s_dress_look[i] = 0;
+    }
+    if (s_dress_look[p] == look)
+        return;
+    if (s_dress_look[p] == 0)
+        s_dress_yoshi_colour[p] = f->m_material_color; /* (its seat's, set by init) */
+    s_dress_look[p] = (u8)look;
+    if (c == 3) { /* the lobby's Yoshi again (VsEntryPlayer::init) */
+        f->m_model.set_file((BMDFile *)s_ent_obj_yoshi_model.file_ptr, 1, 1);
+        f->m_material_color = s_dress_yoshi_colour[p];
+        f->m_animation.set_file((BMDFile *)s_ent_obj_yoshi_head_model.file_ptr, 1, 1);
+        f->m_animation.set_anim((BCAFile *)s_ent_obj_y_head_eat_anim.file_ptr, ANIM_LOOP, FX32_ONE, 0);
+        dExtAnmTexPat_c::prepare(*(BMDFile *)s_ent_obj_yoshi_head_model.file_ptr, *(BTPFile *)s_ent_obj_y_tx_wait_tex_seq.file_ptr);
+        f->m_texture_sequence.set_file(*(BTPFile *)s_ent_obj_y_tx_wait_tex_seq.file_ptr, ANIM_LOOP, FX32_ONE, 0);
+        f->m_model.set_anim(*s_wait_anims_by_player[p]->file, 0, ANIM_LOOP, FX32_ONE, 0);
+        return;
+    }
+    k = (u32)c * 4;
+    i = nc ? 13 + (u32)c : k + 1; /* the head */
+    head = (BMDFile *)m[i].file_ptr;
+    ((BMDFile *)m[k].file_ptr)->num_materials = (u16)l->nmat[k]; /* real counts while */
+    head->num_materials = (u16)l->nmat[i]; /* set_file builds */
+    f->m_animation.set_file(head, 1, 1); /* the head, where the Yoshi's was */
+    if (c == 1 && !nc)
+        f->m_texture_sequence.set_file(*(BTPFile *)m[12].file_ptr, 0, 0, 0); /* Luigi: held on frame 0 */
+    else {
+        f->m_texture_sequence.file = (BTPFile *)l->btp; /* no Yoshi eyes */
+        f->m_texture_sequence.curr_frame = 0;
+    }
+    f->m_model.set_file((BMDFile *)m[k].file_ptr, 1, 1);
+    f->m_model.set_anim(*(BCAFile *)m[k + 2].file_ptr, 0, 0, 4096, 0);
+    f->m_model.data.model_file->num_materials = 0; /* the lobby paints its Yoshi colour into */
+    f->m_animation.data.model_file->num_materials = 0; /* every material it counts: none */
+}
+extern "C" int coop_rooms_preview(int p, int *c, int *nc); /* (coop_native/rooms.inc) */
 extern "C" int coop_lobby_cap(int slot, int c); /* coop_four.cpp: 1 capless, 0 not, -1 not known yet */
 extern "C" void coop_lobby_mario_x(void) {
     SharedFileRef *m;
@@ -670,35 +730,21 @@ extern "C" void coop_lobby_mario_x(void) {
                 l->nmat[i] = ((BMDFile *)m[i].file_ptr)->num_materials;
     }
     l = sy->lobby;
-    m = (SharedFileRef *)l->fp;
     for (p = 0; p < 4; p++) {
         f = &e->m_players[p];
         if (l->done[p] || f->m_model.data.model_file == 0 || f->m_animation.data.model_file == 0)
             continue;
+        if (coop_rooms_preview(p, &c, &nc)) { /* the room hovered (1.3.8, rooms.inc): its line-up, a figure re-dressed at once */
+            coop_lobby_dress(l, f, p, c, nc);
+            continue;
+        }
         c = coop_lobby_char(p);
         if (c < 0)
             continue; /* not known yet */
         nc = c == 3 ? 0 : coop_lobby_cap(p, c);
         if (nc < 0)
             continue; /* its cap not known yet */
+        coop_lobby_dress(l, f, p, c, nc);
         l->done[p] = 1;
-        if (c == 3)
-            continue; /* Yoshi: the lobby's own */
-        k = (u32)c * 4;
-        i = nc ? 13 + (u32)c : k + 1; /* the head */
-        head = (BMDFile *)m[i].file_ptr;
-        ((BMDFile *)m[k].file_ptr)->num_materials = (u16)l->nmat[k]; /* real counts while */
-        head->num_materials = (u16)l->nmat[i]; /* set_file builds */
-        f->m_animation.set_file(head, 1, 1); /* the head, where the Yoshi's was */
-        if (c == 1 && !nc)
-            f->m_texture_sequence.set_file(*(BTPFile *)m[12].file_ptr, 0, 0, 0); /* Luigi: held on frame 0 */
-        else {
-            f->m_texture_sequence.file = (BTPFile *)l->btp; /* no Yoshi eyes */
-            f->m_texture_sequence.curr_frame = 0;
-        }
-        f->m_model.set_file((BMDFile *)m[k].file_ptr, 1, 1);
-        f->m_model.set_anim(*(BCAFile *)m[k + 2].file_ptr, 0, 0, 4096, 0);
-        f->m_model.data.model_file->num_materials = 0; /* the lobby paints its Yoshi colour into */
-        f->m_animation.data.model_file->num_materials = 0; /* every material it counts: none */
     }
 }

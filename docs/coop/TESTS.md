@@ -194,9 +194,20 @@ Release
 - [connu, 1.3.8] Après « Practice alone » au salon ou « continuer seul » : un invité qui fait JOIN reste sur LOADING GAME DATA (la radio de l'hôte est coupée)
 - [non fait] Rien de 1.3.7 vérifié sur vraie DS
 
+## Release 1.3.8 : liste de contrôle
+- [ok] Chaque correctif rejoué au lab sur le cas de son issue, 2J et 4J : #46, #48, #47 (le perso), #37 (v1.3.7 à 3J et 4J), le gel de l'hôte (un invité qui a sauvegardé s'éteint), la mémoire des portes (même tas sur 4 allers-retours au château)
+- [ok] Salles : 1 à 5 hôtes (lettres, barre de défilement), arrivées une à une jusqu'à 4/4, salle pleine, hôte qui quitte, invité qui part, rejoindre pendant l'ouverture, RETOUR et CONTINUER de l'hôte avec 0 à 3 invités
+- [ok] Trouvé : HOST ou JOIN, BACK, puis le titre laissé 30 à 90 s : arrêt mémoire (coop_anim_heap_alloc). Le titre sur le visage de Yoshi, sa scène suivante trouve le tas racine coupé (plus grand bloc 265 Ko au lieu de 440, même total 651 Ko). Sur ab4fbb8 (lean EN et FR, release FR ; hôte et invité) et ff5d202 : pas lié au titre des salles ; chemin nouveau en 1.3.8 (en 1.3.7, B ne quitte pas LOADING GAME DATA). Corrigé en 07d20d7 (visage de Mario dès que la coop a tourné, comme après un soft reset) : plus aucun plantage sur 180 s (EN et FR, lean et release, hôte et invité, et la ROM release finale en FR) ; CONNECTION LOST puis A (e04fa6b) sans régression
+- [ok] Build lean final (finlean 979a5362 : COOP_DEBUG 1, COOP_LOG 0, COOP_STATS 0) : sweeps 2J et 4J niveaux 1-40 (warp, joueurs immobiles) : 40/40 et 40/40, 30 i/s, 0 plantage. Tas racine par niveau = ab4fbb8 (a0lean, sw2-a0/sw4-a0) au Ko près en 2J ; en 4J, les niveaux au plus bas (L12, L17) rejoués sur les deux builds : identiques au Ko (l'écart du sweep vient de l'instant de mesure). SDK_MAIN_ARENA_LO : release 0x02188060 sur les deux, lean 0x02188CC0 (32 octets d'alignement)
+- [ok] Build release en français (LAB_LANG=2, finrel, SHA-1 e74e2f80) : 2J et 4J s'apparient, jouent au jardin (bot du lab), mêmes positions sur chaque console
+- [ok] Une v1.3.7 invitée d'une v1.3.8, et une v1.3.8 invitée d'une v1.3.7 (LAB_ROM2, LAB_ROM1) : VERSION MISMATCH
+- [ok] Patch : xdelta3 -e -9 -S none, réappliqué sur la ROM EU : SHA-1 e74e2f8065bd6666cbabe056c69ac81381b4e4d9
+- [1.3.9] Le titre LOOKING FOR A GROUP... seulement au-dessus d'une liste avec une salle (idée de RedRobocon) : branche locale rooms-title-1.3.9 (f12b2758), pas dans la 1.3.8
+- [non fait] Rien de 1.3.8 vérifié sur vraie DS
+
 ## Release
 - Builder avec `#define COOP_LOG 0` (include/coop.h).
-- Passer `COOP_PROTO` (include/coop.h) au numéro de la version (0x0137 pour la 1.3.7) : c'est la version affichée sur l'écran de plantage, celle de son code (tools/crash_decode.py) et de la table des noms, et le GGID (pas d'appariement entre versions).
+- Passer `COOP_PROTO` (include/coop.h) au numéro de la version (0x0138 pour la 1.3.8) : c'est la version affichée sur l'écran de plantage, celle de son code (tools/crash_decode.py) et de la table des noms, et le GGID (pas d'appariement entre versions).
 - Patch : `xdelta3 -e -9 -S none -s <ROM EU> release.nds "dist/Super Mario 64 DS - Co-op Edition (Europe) (En,Fr,De,Es,It).xdelta"` (ROM EU sha1 1367529f2cb23e76ef295cb1727333ae8f0a6cd7).
 - Les deux consoles doivent avoir exactement la même version (le paquet et le blob ont changé de format ; 1.1 : GGID `0x64C2`, ne s'appaire pas avec la 1.0).
 - Distribuer un patch (xdelta / BPS) à appliquer sur sa propre ROM, pas la ROM.

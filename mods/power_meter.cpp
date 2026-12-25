@@ -425,7 +425,7 @@ int dMeter_c::init_resources() {
 }
 
 /* ROM ordinal 17 -- dMeter_c::behavior(), 0x020fd7a4, size 0x260 */
-/* sm64ds-coop lobby: while no partner is linked, hold the game under a
+/* sm64ds-coop lobby: while no host is linked, hold a guest's game under a
    message box that the buttons cannot close (g_msg_saving skips
    Message::refresh_frame; g_msg_auto_close_timer = 0 never times out) and freeze the actors
    (update mask bit 31, which update_window clears when the box closes). The
@@ -438,19 +438,21 @@ extern u8 g_msg_closing;
 extern u8 g_msg_auto_close_timer;
 extern s16 g_current_msg_id;
 extern u8 g_game_paused;
+void coop_error_host_lost(void);
 }
 static inline void coop_lobby_step(void) {
     int ours;
     if (!coop_is_active())
         return;
     coop_tick_outside();
-    ours = g_msg_box_open != 0 && (g_current_msg_id == COOP_MSG_HOST || g_current_msg_id == COOP_MSG_GUEST);
+    ours = g_msg_box_open != 0 && g_current_msg_id == COOP_MSG_GUEST; /* (a host never opens its box: 1.3.8) */
     if (coop_peer_linked()) {
         if (ours && g_msg_closing == 0)
             g_msg_closing = 1;
         return;
     }
     if (ours) {
+        coop_error_host_lost(); /* the host gone: the error screen, A the title (coop_error.cpp, issue #8) */
         g_next_actor_update_mask |= ACTOR_UPDATE_MASK_MESSAGE;
         return;
     }
@@ -458,7 +460,9 @@ static inline void coop_lobby_step(void) {
         g_players[g_local_player_id] == 0 || g_scene_fader->is_at_start() == 0 ||
         (g_save_block.file.event_flags & FILE_EVENT_INTRO_DONE) == 0)
         return;
-    DialogMessage::open_message(coop_is_host() ? COOP_MSG_HOST : COOP_MSG_GUEST);
+    if (coop_is_host())
+        return; /* (1.3.8: a host stays open, alone or not) */
+    DialogMessage::open_message(COOP_MSG_GUEST);
     g_msg_saving = 1;
     g_msg_auto_close_timer = 0;
     g_next_actor_update_mask |= ACTOR_UPDATE_MASK_MESSAGE;

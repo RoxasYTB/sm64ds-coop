@@ -136,6 +136,24 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
     coop_log(26, s_sync.F, other.x >> 12, other.z >> 12);
 }
 
+/* A player that joins (or comes back): the meeting spawns its body, or
+   brings back the one parked here, and its own state reaches it a frame to
+   four later (the newcomer's truth, the 4P relay: coop_sync_spawn's heal).
+   Until then its body showed whatever it held (the parked body's last pose,
+   a fresh body's Mario model before its first update): an instant "Mario"
+   where a red Yoshi arrives. Neither it nor its shadow drawn before
+   COOP_PEER_SHOWN (daPly_c::render's coop_cannon_peer_gate, coop_shadow_render_all). */
+#define COOP_PEER_SHOWN (COOP_LS_MEET + 6)
+extern "C" int coop_peer_settling(void) {
+    return coop_native_running() && s_sync.F < COOP_PEER_SHOWN;
+}
+static int coop_peer_shadow(const dExtShadowModel_c *m) { /* another player's drop shadow */
+    int s;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++)
+        if (g_players[s] != 0 && m == &g_players[s]->m_shadow_model)
+            return 1;
+    return 0;
+}
 /* The update order by aid too: on the guest its own player (created first
    by the level) moves behind the other one in the execute list, once that
    one is alive. Collisions between the two resolve the same way everywhere. */
@@ -279,8 +297,22 @@ static void coop_star_camera_release(void) {
     if (g_camera != 0)
         g_camera->m_flags &= ~CAMERA_FLAG_SCRIPT_HOLD;
 }
-static int coop_star_other(daStar_c *s) {
+/* the world's hold for star s let go (another player's star), unless we
+   are in a cutscene of our own (its m_flags' copy of the bit too) */
+#pragma dont_inline on
+static void coop_star_free(daStar_c *s) {
     daPly_c *me = g_players[0];
+    s->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+    if (me == 0 || (me->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0) {
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+        g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+        Event::clear_bit(30);
+        Event::clear_bit(EVENT_COLLECTING_STAR);
+        coop_star_camera_end(s);
+    }
+}
+#pragma dont_inline reset
+static int coop_star_other(daStar_c *s) {
     u8 k;
     if (s->m_state != daStar_c::STATE_COLLECT_BEGIN || !coop_other_slot(s->m_player))
         return 0;
@@ -297,16 +329,40 @@ static int coop_star_other(daStar_c *s) {
     s_star_puppet_k = k;
     s_star_puppet_on = 0;
     s_star_puppet_t = 0;
-    s->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE; /* (its m_flags' copy of the bit) */
-    if (me == 0 || (me->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0) { /* not in a cutscene of its own */
-        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
-        g_actor_update_mask &= ~ACTOR_UPDATE_MASK_STAR_CUTSCENE;
-        Event::clear_bit(30);
-        Event::clear_bit(EVENT_COLLECTING_STAR);
-        coop_star_camera_end(s);
-    }
+    coop_star_free(s);
     coop_log(51, s_sync.F, s->mStarID, k);
     return 1;
+}
+/* A player parked here (its console left the session: switched off, out
+   of range, gone to another level; coop_puppet_behavior) in the middle of
+   a star dance: its code no longer runs here, so what the dance holds in our
+   world was never let go. A star that leaves it in the level (talk kind 1,
+   2: not coop_star_other's) freezes the world for the dance
+   (ACTOR_UPDATE_MASK_STAR_CUTSCENE) until the star's finish_collection,
+   which waits for that player; its message holds the world too
+   (ACTOR_UPDATE_MASK_TALK). The host left alone after a guest went mid
+   dance stood frozen for good. Its star goes (taken: as on its console),
+   the holds go, ours stay (our own dance or talk). Log 314. */
+static void coop_parked_release(daPly_c *p) {
+    daPly_c *me = g_players[0];
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_STAR, a)) != 0) {
+        daStar_c *s = (daStar_c *)a;
+        if (s->m_player != p || !(s->m_flags & (u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE))
+            continue; /* (not in its hands) */
+        coop_log(314, p->m_player_no, s->mStarID, s->m_state);
+        s->stop_collect_sound_obj();
+        s->untrack_star(s->m_marker_slot);
+        s->kill_and_track_in_death_table();
+        coop_star_free(s);
+    }
+    p->m_flags &= ~(u32)ACTOR_UPDATE_MASK_STAR_CUTSCENE;
+    if ((p->m_flags & ACTOR_UPDATE_MASK_TALK) && (me == 0 || !(me->m_flags & ACTOR_UPDATE_MASK_TALK))) {
+        coop_log(314, p->m_player_no, -1, 0);
+        g_next_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
+        g_actor_update_mask &= ~ACTOR_UPDATE_MASK_TALK;
+    }
+    p->m_flags &= ~(u32)ACTOR_UPDATE_MASK_TALK;
 }
 /* daPly_c::update_star_exit's exit_level (end of a star dance, kinds 0/3):
    from the other player after coop_star_other in this session, it does not
@@ -364,6 +420,29 @@ static void coop_star_switch_pre(dActor_c *a) {
     }
     if (w->m_music_fade_done == 0)
         w->m_music_fade_done = (u8)Audio::change_music_volume(SOUND_VOLUME_MAX, 0x64cc); /* (its restore, OBJ_SWITCH_MUSIC_RESTORE_RATE) */
+}
+/* A silver star being taken ends at its collector's 5th talk frame
+   (daStar_c::state_collect_talk: the count up by one, finish_collection),
+   except when that player's count is already 5 there, a count only a
+   silver star counted twice reaches (the 1st frame takes a 4 to 5). Then
+   it never ended: the world stayed frozen for its cutscene, the star and
+   its collector alone running (the enemies and objects stood still and no
+   longer touched the player: Discord report, the 5th silver star), and no
+   other star could be taken (event bit 30). Here it ends a frame later, the
+   count as it is (each frame's start, the same on every console). */
+#define COOP_SILVER_LAST_TALK_FRAME 5 /* (power_star.cpp STAR_VS_NORMAL_STAR_FRAME) */
+static void coop_silver_end(s32 F) {
+    dActor_c *a;
+    if ((g_next_actor_update_mask & ACTOR_UPDATE_MASK_STAR_CUTSCENE) == 0)
+        return;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+        daStar_c *s = (daStar_c *)a;
+        if (a->actor_id_value != PROFILE_SILVER_STAR || s->m_state != daStar_c::STATE_COLLECT_TALK ||
+            s->m_seq_timer < COOP_SILVER_LAST_TALK_FRAME || a->should_be_killed)
+            continue;
+        coop_log(320, F, s->m_player != 0 ? s->m_player->m_player_no : -1, s->m_seq_timer);
+        s->finish_collection();
+    }
 }
 /* The other player's star that leaves us in the level (talk kind 1, and
    the stars given with a save prompt): once its message is over it waits

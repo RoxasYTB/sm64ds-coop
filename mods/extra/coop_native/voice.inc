@@ -231,19 +231,54 @@ extern "C" int coop_save_lent_now(void);
 extern "C" s16 g_current_msg_id;
 extern "C" u8 g_msg_auto_close_timer;
 extern "C" u8 s_save_menu_timer;
+/* The other consoles' saves, counted (2 to 4 players). This was the sum of
+   the ptPad of the consoles linked now, so a console that left took its
+   count out of the sum and one that came in put its own in: the host saved
+   when a guest went away, about 2 s after the link let it go, as if that
+   guest had saved. On a real DS that save came while the radio was still
+   calling the consoles just switched off, and the host froze there: its
+   game thread waited for good for the card, held by another (a backup
+   access: only our save writer makes one in play), in the middle of a file
+   load (Discord report, 4 Yoshis in the castle, v1.3.6: the freeze screen
+   in CARDi_LockResource from FSi_RomArchiveProc). Now only a
+   rise of a count is a save: each console's count is taken as it is when it
+   links (its earlier saves are not ours to repeat), and a console that left
+   takes nothing away. Log 299 aid, its count, the total (a count that
+   moved). */
+static u8 s_save_pt_of[COOP_MAX_PLAYERS]; /* each linked console's ptPad, as last seen */
+static u8 s_save_pt_linked;               /* the consoles counted (connectedMask, ours out) */
+static u8 s_save_pt_total;                /* their saves since they linked */
+static u8 coop_save_peer_count(const CoopRuntime *rt) {
+    int a;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        u8 bit = (u8)(1u << a), now = rt->peers[a].ptPad;
+        if (a == rt->localAid || !((rt->connectedMask >> a) & 1)) {
+            s_save_pt_linked &= (u8)~bit; /* (gone, or ours: not counted) */
+            continue;
+        }
+        if (!(s_save_pt_linked & bit)) { /* just linked: its count as it is now */
+            s_save_pt_linked |= bit;
+            s_save_pt_of[a] = now;
+            continue;
+        }
+        if (now != s_save_pt_of[a]) {
+            u8 d = (u8)(now - s_save_pt_of[a]);
+            if (d < 128) /* (a count that went down: a console started again in that seat, nothing saved) */
+                s_save_pt_total = (u8)(s_save_pt_total + d);
+            s_save_pt_of[a] = now;
+            coop_log(299, a, now, s_save_pt_total);
+        }
+    }
+    return s_save_pt_total;
+}
 extern "C" void coop_save_sync(u8 *mine, u8 peer, int inStage) {
     CoopSync *sy = coop_get_sync();
     u8 t = s_save_menu_timer;
     u16 w;
     {   /* every other console's count, not one's (2 to 4 players): their sum moves when one does */
         const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
-        int a;
-        if (rt != 0 && rt->four) {
-            peer = 0;
-            for (a = 0; a < COOP_MAX_PLAYERS; a++)
-                if (a != rt->localAid && (rt->connectedMask >> a) & 1)
-                    peer = (u8)(peer + rt->peers[a].ptPad);
-        }
+        if (rt != 0 && rt->four)
+            peer = coop_save_peer_count(rt);
     }
     if ((g_current_msg_id == 661 && g_msg_auto_close_timer == 60) || (t == 120 && sy->pad5 != 120))
         (*mine)++;

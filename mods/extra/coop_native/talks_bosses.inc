@@ -176,45 +176,13 @@ extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success) {
 /* coop_tick from the player's and the HUD's updates: under a session the
    lockstep step sends (coop_sync_step); a second send queued after it made the
    next frame's fresh input wait behind a stale copy. */
-/* ---- the link lost (issue #8, log 255 3) ----
-   With no other console linked, dMeter_c's coop_lobby_step holds the game
-   under message 711 (host: "Partner disconnected") or 712 (guest: "Host
-   disconnected") until packets flow again. It said "Restart your DS": a dead
-   end when the other had quit (Save & Quit). Now A, pressed at least 1.5 s
-   into the box, closes it: the host plays on alone (the link down, a plain
-   adventure from here, as "practice alone"). A guest (its progress is the
-   host's file) gets the error screen at once (coop_error.cpp, CONNECTION
-   LOST: v1.3.4; it went back to the title on A before). */
-extern "C" u8 g_msg_box_open, g_msg_closing; /* a message up; its close request */
-extern "C" s16 g_current_msg_id;
-extern "C" void coop_stop_x(void);
-extern "C" int coop_peer_linked(void);
-static u16 s_lost_n;
-static u8 s_lost_a;
-static void coop_link_lost(void) {
-    u16 k;
-    if (g_msg_box_open == 0 || (g_current_msg_id != COOP_MSG_HOST && g_current_msg_id != COOP_MSG_GUEST) ||
-        coop_peer_linked()) {
-        s_lost_n = 0;
-        s_lost_a = 1;
-        return;
-    }
-    if (g_current_msg_id == COOP_MSG_GUEST)
-        coop_error_host_lost(); /* the host gone: the error screen (coop_error.cpp), for good */
-    if (s_lost_n < 65535)
-        s_lost_n++; /* (two calls a frame: the player's and the HUD's updates) */
-    k = PAD_Read();
-    if (!(k & PAD_BUTTON_A)) {
-        s_lost_a = 0;
-        return;
-    }
-    if (s_lost_a || s_lost_n < 180)
-        return; /* (A held from before the box, or the box just up) */
-    s_lost_a = 1;
-    coop_log(255, 3, g_current_msg_id, 0);
-    g_msg_closing = 1; /* the box closes (update_window: the actors run again) */
-    coop_stop_x(); /* (the host's box: a guest left above) */
-}
+/* ---- the link lost (issue #8): dMeter_c's coop_lobby_step (mods/power_meter.cpp)
+   holds a guest with no host linked under message 712 ("Host disconnected")
+   and shows the error screen (coop_error.cpp, CONNECTION LOST: its progress
+   is the host's file). A host never stops for a guest that left (1.3.8): it
+   plays on, alone or with the others, with no message (its "Partner
+   disconnected" box and its A to play on alone are gone), open to the next
+   join. */
 /* A guest that found a host of another version (coop_four.cpp
    coop_host_ver_ok: not joined) leaves its "LOADING GAME DATA..." for the
    error screen (coop_error.cpp: both versions), once that scene's load is
@@ -232,7 +200,6 @@ extern "C" void coop_ver_signal(void) {
 void coop_tick_outside(void) {
     if (!coop_native_running())
         coop_tick();
-    coop_link_lost();
 }
 #if !COOP_PERF /* (the diagnostic build's timers: no room) */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */

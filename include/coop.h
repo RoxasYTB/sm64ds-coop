@@ -17,7 +17,7 @@ extern "C" {
    version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
    sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
    join a 0 only. */
-#define COOP_PROTO       0x0137
+#define COOP_PROTO       0x0138
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
@@ -690,7 +690,7 @@ void coop_net_hold(int waited, int paused); /* each vblank of a hold */
 void coop_net_load(void);                   /* the HUD's sheets are in (coop_fix_life_icon_heads) */
 void coop_net_draw(void);                   /* the icon, with the minimap's sprites */
 int coop_opening_running(void);             /* a new file's opening plays (coop_native.cpp): retail's screens */
-int coop_net_level(void);                   /* the bars, 0-3 (the lobby's icon, link_get_signal_level) */
+int coop_net_level(void);                   /* the lobby's icon (link_get_signal_level): hidden in co-op */
 void coop_net_loading_scene(void);                     /* the icon on "LOADING GAME DATA..." (coop_guest_wait_link) */
 int  coop_is_peer_in_stage(int slot, u8 levelId, s8 areaId);
 int  coop_read_puppet_state(int slot, u8 levelId, s8 areaId, s32 *posXYZ, s16 *rot_y, u16 *animId, u16 *anim_frame);

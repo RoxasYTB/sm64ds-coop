@@ -94,6 +94,7 @@ void start_minigame_menu(u8 return_to_rec_room);
 
 /* The download-play table, and the menu hooks init_resources hands it with. */
 extern MenuBootArgs g_dsmt_boot_args;
+extern "C" void coop_title_soft_reset(void);
 extern MenuMenuHooks s_dsmt_menu_hooks;
 
 /* Factory: the registry's spawn entry point. */
@@ -221,7 +222,7 @@ s32 dScDSMT_c::init_resources() {
     if (g_soft_reset_pending != 0)
         g_dsmt_boot_args.status = 1;
 
-    clear_soft_reset();
+    coop_title_soft_reset(); /* (clear_soft_reset, the title on Mario's face: coop_native/title.inc) */
     unload_archives();
     unload_overlay_if_loaded((int)&OVERLAY_100_ID);
     unload_overlay_if_loaded((int)&OVERLAY_102_ID);

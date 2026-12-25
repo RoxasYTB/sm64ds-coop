@@ -33,6 +33,9 @@
    packet for ~8 s, or the radio gone and 1.5 s silent): the empty icon
    blinks. While a hold freezes the picture, the icon on screen turns
    empty (0.13 s), then blinks (0.5 s): the frozen OAM entry is patched.
+   A host never blinks: with no guest there (started alone, the last one
+   gone) the icon is hidden, back with a guest's link. Never outside play
+   (the rooms, JOINING..., the VS lobby, YOU ARE).
    Log 121 on a change: state*100+wm*10+bars, held vblanks, gap*1000+misses. */
 #include "base_types.h"
 #include "coop.h"
@@ -47,11 +50,8 @@
 #include "nitro/os/os_cpu_mode.h"
 #include "nitro/wm/wm_types.h"
 #include "nitro/wm/wm_functions.h"
-#include "game/scene/download_play_scene.h"
-extern dScMB_c::graphCallback_c s_mb_graph_callback; /* (d_s_mb.cpp) */
 extern "C" {
 extern OamEntry *g_link_icon_oam_table[]; /* the lobby's link icons, 0-3 bars (session_draw_link_icon) */
-extern int g_session_state;        /* the retail session state (0 in co-op) */
 extern u8 s_multiboot_obj_tiles_lz[];  /* dScMB_c's link icons: LZ, 0x540 bytes from OBJ tile 0x94 */
 extern void *g_mb_segment_buffer; /* the link runtime */
 extern u8 g_level_clear_screen_active;    /* the level clear (lc_render draws its message) */
@@ -177,7 +177,7 @@ extern "C" void coop_net_frame(void) {
     if (!coop_peer_linked() || (quiet >= 90 && WM_GetLinkLevel() == WM_LINK_LEVEL_0)) {
         coop_net_window();
         s_net.up = 0;
-        coop_net_set(2, 0);
+        coop_net_set(2 & (rt->isHost - 1), 0); /* (2 lost; a host alone: 0, hidden) */
         return;
     }
     /* (a frame longer than its hold explains: a load, our own stall, not judged) */
@@ -334,47 +334,25 @@ extern "C" void coop_net_draw(void) {
         s_net.oamNow = (s16)ix;
 }
 
-/* the lobby's icon (link_get_signal_level, co-op): in play the bars shown, else
-   the radio's level while the other is there */
+/* The lobby's icon (session_draw_link_icon: the VS lobby, YOU ARE; its
+   index from link_get_signal_level, co-op): never there in co-op, only in
+   play (coop_net_draw, with someone else linked). Its table's entry 0
+   points to a sprite out of the screen (g_oam::render draws nothing); back
+   to the retail one when co-op stops (coop_stop_x). */
+extern "C" OamEntry g_link_icon_oam_signal_level0;
+static OamEntry s_net_none = {100, 0, 0, OAM_ATTR3_LAST}; /* (y 284: culled) */
 extern "C" int coop_net_level(void) {
-    if (!coop_peer_linked())
-        return 0;
-    if (s_net.state == 1 && OS_GetVBlankCount() - s_net.vb < 8)
-        return s_net.shown;
-    return (int)WM_GetLinkLevel();
+    g_link_icon_oam_table[0] = &s_net_none;
+    return 0;
+}
+extern "C" void coop_net_level_retail(void) {
+    g_link_icon_oam_table[0] = &g_link_icon_oam_signal_level0;
 }
 
-/* The guest's "LOADING GAME DATA..." (dScMB_c): retail draws the lobby's
-   icon there (session_draw_link_icon from its graph callback's slot 3, in the vblank
-   interrupt, with the sheet's tiles 0x94.. and palette 5 that the scene
-   loads), but only while g_session_state is set, which coop_guest_wait_link
-   keeps at 0 (no Download Play session: its watchdog). Slot 3 is ours (the
-   vptr of s_mb_graph_callback, a static object: ours until the next boot):
-   the scene's, then the same icon at the same place, sent again (OAM::load).
-   No session yet: the radio's level. (code, not a table) */
-static u32 s_net_loading_scene_vt[6]; /* its vtable (header + 4 slots) */
-static u32 s_net_loading_scene_gc_3;   /* ...the scene's slot 3 */
-static int coop_net_loading_scene_gc_3(void *self) {
-    int r = ((int (*)(void *))s_net_loading_scene_gc_3)(self), L;
-    if (coop_is_active() && g_session_state == 0) {
-        L = (int)WM_GetLinkLevel();
-        g_oam::render(false, g_link_icon_oam_table[L > 3 ? 3 : L], 8, 184, -1, -1, 4096, 4096, 0, -1);
-        g_oam::Flush();
-        g_oam::load();
-    }
-    return r;
-}
-/* each frame of the guest's wait (coop_guest_wait_link) */
+/* The guest's "LOADING GAME DATA..." (dScMB_c) and the rooms' JOINING...:
+   no icon (retail draws it only while g_session_state is set, which
+   coop_guest_wait_link keeps at 0). Each frame of the wait. */
 extern "C" void coop_ver_signal(void); /* (coop_native.cpp: a host of another version seen) */
 extern "C" void coop_net_loading_scene(void) {
-    u32 **o = (u32 **)(void *)&s_mb_graph_callback;
-    int i;
     coop_ver_signal();
-    if (*o == &s_net_loading_scene_vt[2])
-        return;
-    for (i = 0; i < 6; i++)
-        s_net_loading_scene_vt[i] = (*o)[i - 2];
-    s_net_loading_scene_gc_3 = s_net_loading_scene_vt[5];
-    s_net_loading_scene_vt[5] = (u32)&coop_net_loading_scene_gc_3;
-    *o = &s_net_loading_scene_vt[2]; /* (last: the vblank interrupt calls it) */
 }

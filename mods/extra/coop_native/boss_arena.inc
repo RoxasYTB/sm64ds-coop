@@ -217,6 +217,8 @@ static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
     }
 }
 extern "C" void coop_flags_step(void); /* mods/extra/coop_flags.cpp */
+#define COOP_STARS_SETTLE 150 /* frames (5 s): far past a blob's ~50 frames on the way, its newer one has come */
+extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp: the silver stars of every player in the level) */
 static void coop_blob_step(void) {
     CoopLinkStep *o;
     const CoopLinkStep *p;
@@ -294,10 +296,25 @@ static void coop_blob_step(void) {
         coop_share_step();
     }
     {   /* in a session the other's counters are its own console's: a coin
-           only our world had (taken by our run of it) does not count for it */
+           only our world had (taken by our run of it) does not count for it.
+           Not within COOP_STARS_SETTLE frames of a change to the silver star
+           count here: a blob made over there before that change (a star
+           taken or dropped by both runs of a player) can still come whole
+           just after it, and gave that player's count from before. A silver
+           star taken next was then counted twice (its 5th frame skipped:
+           coop_silver_end), or once too few (the star appeared on one console
+           only). The blob next to it is the newer one. */
         static u8 s_count_ver;
-        int k, nk = s_four ? s_sync.nm : 1;
-        for (k = 0; k < nk && coop_native_running() && s_sync.F > COOP_LS_MEET; k++) {
+        static s8 s_stars_seen; /* (all players' silver stars) */
+        static s32 s_stars_seen_f;
+        int k, nk = s_four ? s_sync.nm : 1, settled;
+        s8 n = (s8)num_vs_stars_obtained();
+        if (n != s_stars_seen) {
+            s_stars_seen = n;
+            s_stars_seen_f = s_sync.F;
+        }
+        settled = (u32)(s_sync.F - s_stars_seen_f) >= COOP_STARS_SETTLE;
+        for (k = 0; k < nk && settled && coop_native_running() && s_sync.F > COOP_LS_MEET; k++) {
             int slot = s_four ? s_sync.m[k].slot : 1;
             u8 *cv = s_four ? &s_blob_p[s_sync.m[k].aid & (COOP_MAX_PLAYERS - 1)].cntVer : &s_count_ver;
             if (s_four)

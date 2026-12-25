@@ -232,9 +232,12 @@ static void coop_nols_drive(s32 F) {
                 g_coop_nols_st[3]++;
             P->ex = P->ey = P->ez = 0;
         }
+        /* half of the gap a frame, before it shows: a newer truth every frame takes
+           its gap from where the puppet shows, halved after, it never closed (the
+           puppet stood still till the 500-unit snap) */
+        P->ex /= 2; P->ey /= 2; P->ez /= 2;
         q->m_pos.x = gx + P->ex; q->m_pos.y = gy + P->ey; q->m_pos.z = gz + P->ez;
         q->m_prev_pos.x = q->m_pos.x - P->vx; q->m_prev_pos.y = q->m_pos.y - P->vy; q->m_prev_pos.z = q->m_pos.z - P->vz;
-        P->ex /= 2; P->ey /= 2; P->ez /= 2; /* (half of the gap a frame) */
         q->m_angle.y = q->m_prev_angle.y = t->ry;
         q->m_is_airborne = (u8)(t->mouth >> 15);
         q->m_area_id = t->area;

@@ -833,13 +833,28 @@ static int coop_mips_own(daMip_c *m) {
 /* daMip_c's behavior (its vtable's, hooked as its init): a rabbit that waits
    only plays its animation where it is; before_behavior ran whole (the
    camera's flags: it is drawn) */
+#if COOP_NOLS /* (no lockstep, WP-M: coop_world/w_mips.inc) */
+extern "C" int coop_wmips_pre(daMip_c *m);
+extern "C" void coop_wmips_post(daMip_c *m);
+extern "C" void coop_wmips_key(dActor_c *a);
+#endif
 static s32 coop_mips_behavior(daMip_c *m) {
     if (coop_mips_own(m)) {
         m->m_anm_model.dExtFrameCtrl_c::advance();
         m->update_matrix_and_shadow();
         return 1;
     }
+#if COOP_NOLS
+    if (coop_wmips_pre(m))
+        return 1; /* in a puppet's hands (or mouth): its catcher's console plays its catch */
+    {
+        s32 r = s_mips_behavior_original(m);
+        coop_wmips_post(m); /* our player's catch and its end out, who decides it */
+        return r;
+    }
+#else
     return s_mips_behavior_original(m);
+#endif
 }
 /* a pair's touch: a rabbit and a player of another character pass through (coop_collision_touch) */
 static dActor_c *coop_mips_cc_owner(dCc_c *c);
@@ -895,6 +910,9 @@ static int coop_mips_pre(dActor_c *a) {
     }
     { /* OBJ_MIP_KEY loose: to the rabbit's catcher (state_loose reads closest_player) */
         daObj_Mip_Key_c *k = (daObj_Mip_Key_c *)a;
+#if COOP_NOLS
+        coop_wmips_key(a); /* taken by our player: its reward out (coop_world/w_mips.inc) */
+#endif
         if (k->m_state == &s_mip_key_loose_state && s_mips_catcher != 0 && k->m_mip_unique_id == (s32)s_mips_uid &&
             coop_mips_is_player(s_mips_catcher)) {
             g_closest_player_cache = s_mips_catcher;

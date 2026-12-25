@@ -33,3 +33,4 @@ COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wclk_pkg, 0)
 #endif
+COOP_LV(SUBLEVEL_PLAYROOM, coop_lv50_wmips, 0) /* (w_mips.inc: the closet, a puppet's touch) */

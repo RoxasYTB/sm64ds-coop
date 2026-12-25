@@ -10,6 +10,7 @@
 #include "coop_world/w_ride.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+#include "coop_world/w_talk.inc"
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -170,6 +171,16 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
+    /* WP-T, the NPCs' talks (coop_world/w_talk.inc): each talk its talker's
+       console's, the NPC busy elsewhere, its reward out once by event. No
+       snapshot: they stand (the snowman's body rolls its retail path from its
+       talk's end, its way at the end its talker's); the head's events ride
+       on its body's. */
+#define COOP_WCLASS_TALK(p) {(p), 0, 0, 0, 0, coop_wt_class_event}
+    COOP_WCLASS_TALK(PROFILE_KINOPIO),
+    COOP_WCLASS_TALK(PROFILE_RED_BOMBHEI),
+    COOP_WCLASS_TALK(PROFILE_PENGUIN_MOTHER),
+    COOP_WCLASS_TALK(PROFILE_BIG_SNOWMAN_BODY),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -201,6 +212,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_wt_frame(); /* WP-T */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

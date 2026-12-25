@@ -294,8 +294,15 @@ static void coop_talk_guard(void) {
     s_talk_view = g_in_cannon_view;
 }
 /* (coop_answer_slow, right after the NPC's update) */
+#if COOP_NOLS
+extern "C" int coop_wt_npc(dActor_c *a);  /* (coop_world/w_talk.inc, WP-T) */
+extern "C" void coop_wt_after(void);
+#endif
 extern "C" void coop_talk_after(void) {
     dCamera_c *c = s_talk_camera;
+#if COOP_NOLS
+    coop_wt_after(); /* WP-T: what its update gave our player's talk, out */
+#endif
     if (c != 0) {
         s_talk_camera = 0;
         c->lookAt.x = s_talk_look[0]; c->lookAt.y = s_talk_look[1]; c->lookAt.z = s_talk_look[2];
@@ -383,6 +390,22 @@ static int coop_talk_buddy(daRedBombhei_c *b, daPly_c *q, int start) {
 extern "C" int coop_talk_npc(dActor_c *a) {
     daPly_c *q = 0;
     int talk, start, sl;
+#if COOP_NOLS
+    /* no lockstep: Toad, the Bob-omb buddy, the mother penguin and the
+       snowman are WP-T's (each talk its talker's console's, w_talk.inc);
+       the 1.3.9 talk below (the other player's talk played here) only for
+       the others of 181..189 (signs, King Bob-omb) */
+    switch (a->actor_id_value) {
+    case TK_BUDDY:
+    case TK_TOAD:
+    case PROFILE_PENGUIN_MOTHER:
+    case PROFILE_BIG_SNOWMAN_BODY:
+    case PROFILE_BIG_SNOWMAN_HEAD:
+        return coop_wt_npc(a);
+    }
+    if (a->actor_id_value < TK_BUDDY || a->actor_id_value > TK_KING)
+        return 0;
+#endif
     for (sl = 1; sl < 4 && q == 0; sl++) { /* the other player in this NPC's talk (else the first one here) */
         daPly_c *c = g_players[sl];
         if (c != 0 && ((dActor_c *)(void *)c->m_talk_actor == a ||

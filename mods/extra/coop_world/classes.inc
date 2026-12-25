@@ -4,6 +4,7 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
+#include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit */
 
 /* the walkers: their place from their decider, their own code everywhere */
 #define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0}
@@ -15,6 +16,12 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* WP-B2 (coop_world/w_b2.inc): the bosses, the authority's snapshots everywhere, their hits B2_HURT */
+    COOP_WCLASS_B2(PROFILE_BOMBKING),
+    COOP_WCLASS_B2(PROFILE_BATANKING),
+    COOP_WCLASS_B2(PROFILE_KURIKING),
+    COOP_WCLASS_B2(PROFILE_IWANTE),
+    COOP_WCLASS_B2(PROFILE_HANACHAN),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -36,6 +43,7 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* ---- the packages' hooks in the core (HOOKS.md: g7b-play, g7b-meet, g7b-frame), one line a package ---- */
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
+    coop_b2_frame(); /* WP-B2: the bosses' hits and talks */
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
 static void coop_world_pkg_play(const CoopWorldEv *e) {
@@ -45,6 +53,7 @@ static void coop_world_pkg_play(const CoopWorldEv *e) {
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
     (void)cc; (void)t; (void)w; (void)flags; (void)kind;
+    if (kind != 2 && coop_b2_meet(t)) return 1; /* WP-B2: a boss's hits go out as B2_HURT */
     return 0;
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */

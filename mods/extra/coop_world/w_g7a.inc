@@ -7,8 +7,8 @@
       coop_puppet_in/out: its truth's over the stage's run, its own back
       after). Here: its power-ups and its other flags (COOP_WEV_PLY: metal, vanish,
       wings, balloon, fire, mega, under water, no control, its body cylinder
-      off...), its state flags (m_state_flags: the world's own writes on it
-      put back each frame), the form its cap gives it (CoopPuppet.ch), and
+      off...), its state flags the world reads (m_state_flags' HELD_BY_MESSAGE:
+      the world's own writes on it put back each frame), the form its cap gives it (CoopPuppet.ch), and
       its body cylinder as its own behavior sizes it (mega, balloon, low
       states, ground pound). Its place, angle, speeds, airborne, mouth and
       invincibility come from nols.inc already.
@@ -41,17 +41,21 @@ u32 g_coop_g7a_st[16];
 #endif
 
 #define COOP_G7A_GAP     8   /* frames between two of our COOP_WEV_PLY (the queue is the others' too) */
-#define COOP_G7A_AGAIN 120   /* frames: ours again while not zero (one lost to a full queue) */
+#define COOP_G7A_AGAIN 120   /* frames: ours again (one lost to a full queue) */
 #define COOP_G7A_QMAX    8   /* ours waits while the queue holds this many */
+#define COOP_G7A_SF PLAYER_SF_HELD_BY_MESSAGE /* m_state_flags' bits the world reads (King Bob-omb, Hoot, Mips) */
+#define COOP_G7A_STEADY  8   /* frames a member's form byte holds before its puppet takes it (its own
+                                change flickers create_param every 2 or 3 frames: player_states.cpp) */
 
 static struct {
     u16 fl[4];          /* each aid's COOP_WPLY_* (its COOP_WEV_PLY) */
-    u16 sf[4];          /* each aid's m_state_flags */
+    u16 sf[4];          /* each aid's m_state_flags (COOP_G7A_SF) */
     u8  flOk;           /* the aids whose came, in this level */
     u8  pass;           /* coop_g7a_pass: our own calls into a puppet's code */
     u8  sentMask;       /* the members ours last went to */
     s8  level;          /* the level flOk is of */
-    u8  pad[4];
+    u8  ch[4];          /* each aid's last form byte (CoopPuppet.ch) */
+    u8  chN[4];         /* the frames it has held */
     u16 sent, sentSf;   /* ours, last sent */
     s32 sentF;          /* when (0: never) */
     s32 ownF[4];        /* by slot: the frame its own code last ran (coop_g7a_free) */
@@ -76,8 +80,8 @@ static u16 coop_g7a_flags_of(const daPly_c *p) {
         f |= COOP_WPLY_PROJ;
     return (u16)(f ^ COOP_WPLY_NO_BODY);
 }
-/* each frame (frame.inc, after the core's): ours out when it changed, to a
-   new member, and again now and then while not zero */
+/* each frame (classes.inc's coop_world_pkg_frame, after the core's): ours
+   out when it changed, to a new member, and again now and then */
 extern "C" void coop_g7a_frame(void) {
     const daPly_c *me = g_players[0];
     u8 others;
@@ -100,11 +104,11 @@ extern "C" void coop_g7a_frame(void) {
         return;
     }
     fl = coop_g7a_flags_of(me);
-    sf = me->m_state_flags;
+    sf = me->m_state_flags & COOP_G7A_SF; /* (not its own code's: they change every few frames) */
     if ((u32)(s_w.s.F - s_g7a.sentF) < COOP_G7A_GAP || s_w.qn >= COOP_G7A_QMAX)
         return; /* (u32: a new session's frames start again) */
     if (fl != s_g7a.sent || sf != s_g7a.sentSf || (others & ~s_g7a.sentMask) != 0 ||
-        ((fl | sf) != 0 && (u32)(s_w.s.F - s_g7a.sentF) >= COOP_G7A_AGAIN)) {
+        (u32)(s_w.s.F - s_g7a.sentF) >= COOP_G7A_AGAIN) { /* (again: one lost to a full queue, a zero too) */
         CoopWorldEv e;
         int k;
         e.type = COOP_WEV_PLY;
@@ -185,11 +189,17 @@ extern "C" void coop_g7a_expose(daPly_c *p, int aid, u32 st) {
     int a = aid & 3, ch;
     u16 fl;
     G7A_ST(0);
-    /* the form its cap gives it: its owner's change (ended there: CoopPuppet.ch
-       is its form between frames) at once here, quiet (players.inc's
-       coop_cap_change_now: each step's timer zero, each step in one call) */
+    /* the form its cap gives it: its owner's, once it holds (CoopPuppet.ch is
+       its form between frames, which flickers while it changes there), at
+       once here and quiet (players.inc's coop_cap_change_now: each step's
+       timer zero, each step in one call) */
     ch = coop_world_char_of(a);
-    if (ch >= 0 && (u32)(ch & 3) != (p->create_param & 3) && p->m_cap_flags == 0) {
+    if (ch >= 0 && (u8)ch != s_g7a.ch[a]) {
+        s_g7a.ch[a] = (u8)ch;
+        s_g7a.chN[a] = 0;
+    } else if (s_g7a.chN[a] < COOP_G7A_STEADY)
+        s_g7a.chN[a]++;
+    if (ch >= 0 && s_g7a.chN[a] >= COOP_G7A_STEADY && (u32)(ch & 3) != (p->create_param & 3) && p->m_cap_flags == 0) {
         int k;
         s_g7a.pass++;
         p->set_new_hat_character((u32)(ch & 3), 0, 1);
@@ -203,7 +213,7 @@ extern "C" void coop_g7a_expose(daPly_c *p, int aid, u32 st) {
     }
     if ((s_g7a.flOk >> a) & 1) {
         fl = s_g7a.fl[a];
-        p->m_state_flags = s_g7a.sf[a];
+        p->m_state_flags = (u16)((p->m_state_flags & ~COOP_G7A_SF) | (s_g7a.sf[a] & COOP_G7A_SF));
     } else /* (none yet: what its state says) */
         fl = st == (u32)&st_swim ? COOP_WPLY_UNDERWATER : 0;
     coop_g7a_powers(p, fl);

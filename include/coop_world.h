@@ -203,7 +203,7 @@ int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours 
 /* ---- the puppet as a player (G7a, coop_world/w_g7a.inc) ----
    Each frame a puppet gets what the world reads of a player from its owner
    (its state and step: session.inc's coop_puppet_in, already): its flags below
-   and its m_state_flags (COOP_WEV_PLY, on change), its cap's form (CoopPuppet.ch),
+   and its m_state_flags' HELD_BY_MESSAGE (COOP_WEV_PLY, on change), its cap's form (CoopPuppet.ch),
    its body cylinder as its behavior sizes it. The effect functions the world
    calls on a player (bounce_off, set_no_control_state, start_talk, init_mega,
    give_player_coins...) do nothing on a puppet: its own console decides. */

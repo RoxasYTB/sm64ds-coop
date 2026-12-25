@@ -487,7 +487,13 @@ extern "C" void coop_world_out(u8 *blk) {
         ns++;
         ST(8);
     }
-    k = ns < 15 ? coop_world_pkg_stream_out(blk + pos, COOP_WORLD_BLK - pos) : 0; /* (a package's bulk, in the room left: G12) */
+    k = 0; /* (a package's bulk, in the room left: G12, the resident ones' and the level's in turn) */
+    if (ns < 15 && (s_w.s.F & 1) != 0)
+        k = coop_world_lv_stream_out(blk + pos, COOP_WORLD_BLK - pos);
+    if (ns < 15 && k == 0)
+        k = coop_world_pkg_stream_out(blk + pos, COOP_WORLD_BLK - pos);
+    if (ns < 15 && k == 0 && (s_w.s.F & 1) == 0)
+        k = coop_world_lv_stream_out(blk + pos, COOP_WORLD_BLK - pos);
     if (k > 0 && pos + k <= COOP_WORLD_BLK) {
         pos += k;
         ns++;
@@ -612,6 +618,8 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
             coop_world_pkg_ride_in(a, blk + pos + 3, n, f); /* (its player's place on what it stands on: G6) */
         else if ((CoopWid)coop_w_get16(blk + pos) == COOP_WID_STREAM)
             coop_world_pkg_stream_in(a, blk + pos + 3, n, f); /* (a package's bulk: G12) */
+        else if ((CoopWid)coop_w_get16(blk + pos) == COOP_WID_LVSTREAM)
+            coop_world_lv_stream_in(a, blk + pos + 3, n, f); /* (a level package's: classes.inc) */
         else
             coop_w_snap_in(a, (CoopWid)coop_w_get16(blk + pos), blk + pos + 3, n);
         pos += 3 + n;

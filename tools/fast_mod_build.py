@@ -564,6 +564,63 @@ def ov075_final(text):
     return text
 
 
+# Code and data of ours for one level only: in that level's own overlay (s_level_overlay_ids,
+# stage_scene.cpp: OV008 + the level), loaded only while the level runs: no resident byte, up to
+# that overlay's room in the slot all level overlays share (the biggest one's size: past it, every
+# overlay after the slot and the arena move up; level_report says). Sources put them there with
+# `#pragma define_section coop_lvNN ".coop_lvNN" ".coop_lvNN_bss" RWX` and
+# `#pragma section coop_lvNN begin` (NN: the level, SUBLEVEL_*, two digits; include/coop_world.h).
+LEVEL_OV0, LEVELS = 8, 52
+LEVEL_SEC = re.compile(r"\.coop_lv(\d\d)(_bss)?")
+
+
+def level_sections():
+    """{(level, bss): [the extra objects with that section]}"""
+    out = {}
+    for o in extra_objects():
+        with open(o, "rb") as f:
+            for x in ELFFile(f).iter_sections():
+                m = LEVEL_SEC.fullmatch(x.name)
+                if m and x["sh_size"] > 0:
+                    if int(m[1]) >= LEVELS:
+                        sys.exit(f"!! {o.name}: {x.name}, no level {m[1]} (00..{LEVELS - 1})")
+                    out.setdefault((int(m[1]), bool(m[2])), []).append(o.name)
+    return out
+
+
+def level_final(text):
+    for (lv, bss), names in sorted(level_sections().items()):
+        ov = f"OV{LEVEL_OV0 + lv:03d}"
+        sec = f".coop_lv{lv:02d}" + ("_bss" if bss else "")
+        marker = f"        . = ALIGN(32);\n        {ov}_BSS_{'END' if bss else 'START'} = .;"
+        assert text.count(marker) == 1, marker
+        names = list(dict.fromkeys(names))  # (an object may have several sections of that name)
+        text = text.replace(marker, "        . = ALIGN(4);\n" + "".join(f"        {n}({sec})\n" for n in names) + marker, 1)
+        log(f"lcf: {', '.join(names)} ({sec}) in {ov}")
+    return text
+
+
+def level_report(ref, s):
+    """each level overlay of ours: its growth, the room left in the levels' slot (the biggest retail
+    level overlay's size); the slot's own growth (every overlay after it and the arena moved)"""
+    lvs = sorted({lv for lv, _ in level_sections()})
+    if not lvs:
+        return {}
+    ovs = [f"OV{LEVEL_OV0 + k:03d}" for k in range(LEVELS)]
+    def size(q, o):
+        return q[f"{o}_BSS_END"] - q[f"{o}@base"]
+    slot = max(size(ref, o) for o in ovs)
+    rep = {}
+    for lv in lvs:
+        o = ovs[lv]
+        rep[o] = {"level": lv, "grew": size(s, o) - size(ref, o), "room": slot - size(s, o)}
+        log(f"levels: {o} (level {lv}) {rep[o]['grew']:+,} bytes, {rep[o]['room']:,} left in the slot")
+    grew = max(size(s, o) for o in ovs) - slot
+    if grew > 0:
+        log(f"!! levels: the slot grew {grew:+,} bytes: every overlay after it and the arena moved up")
+    return {"levelOverlays": rep, "levelSlotGrew": max(grew, 0)}
+
+
 def new_unit_sections(text, extra_secs):
     """A unit of ours with a section kind its retail unit has not (a .bss of our own):
     its row at the end of that kind in the unit's module."""
@@ -664,6 +721,10 @@ def link_and_rom(lcf_text, objects_txt):
     s, itcm_lo = MB.check_layout(final, lcf_text)
     report.update(arenaLo=s["SDK_MAIN_ARENA_LO"], itcmFree=ITCM_END - itcm_lo,
                   itcmUsable=ITCM_END - ITCM_SLACK - itcm_lo)
+    try:
+        report.update(level_report(ref, s))
+    except KeyError as e:
+        log(f"levels: no report ({e} not in the links' symbols)")
     log(f"main arena from 0x{s['SDK_MAIN_ARENA_LO']:08x} (retail 0x0214eaa0), itcm free "
         f"{report['itcmFree']} bytes ({report['itcmUsable']} usable), no overlap")
     print("[5/5] ROM")
@@ -694,7 +755,7 @@ def main():
     print("[3/5] objects and lcf")
     objects_txt = objects_list(fitted)
     text = (BUILD / "retail-ref" / "reloc.lcf").read_text(encoding="utf-8")
-    text = drop_final(itcm_final(ov075_final(coopx_final(new_unit_sections(text, extra_secs)))))
+    text = drop_final(itcm_final(level_final(ov075_final(coopx_final(new_unit_sections(text, extra_secs))))))
     link_and_rom(text, objects_txt)
     print(f"OK in {time.time() - t0:.1f}s -> {ROM_OUT} ({ROM_OUT.stat().st_size:,} bytes)")
 

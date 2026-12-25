@@ -569,8 +569,7 @@ static void coop_wt_frame(void) { coop_wt_sync(); }
    coop_wt_lv) right before and right after their update what coop_wt_npc and coop_wt_after do
    for Toad. Nothing const here (.rodata is resident), no switch (no table). ---- */
 extern CoopLvPkg coop_lv10_wpt;
-#pragma define_section coop_lv10 ".coop_lv10" ".coop_lv10_bss" RWX
-#pragma section coop_lv10 begin
+#pragma section coop_lv10 begin /* (declared in coop_world.h) */
 static u16 s_lv10_body1; /* the snowman body's wid + 1, the key of its head's events (0: none yet; 0 at each load) */
 static daPly_c *coop_lv10_talker(dActor_c *a, int kind) {
     if (kind == WT_MOTHER)

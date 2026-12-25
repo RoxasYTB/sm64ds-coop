@@ -130,6 +130,8 @@ static void coop_b4_get_xyz(const u8 *d, FxVec3 *p) {
     p->z = coop_b4_g16(d + 4) << 12 | 0x800;
 }
 static s32 coop_b4_adiff(s16 a, s16 b) { s16 d = (s16)(a - b); return d < 0 ? -d : d; }
+/* FX_MUL without the 64-bit product (Thumb: no smull, and no _ll_mul in the link): |a| < 2^27, |b| <= 1.0 */
+static s32 coop_b4_fxmul(s32 a, s32 b) { return ((a >> 4) * (b >> 4)) >> 4; }
 /* our frames since the sender's (its low 7 bits): the frames its copy ran on since, about */
 static s32 coop_b4_age(u32 f7) {
     s32 age = (s32)((u32)(s_w.s.F + 1 - f7) & 0x7f);
@@ -149,7 +151,7 @@ static s32 coop_b4_slide(s32 hs, s32 dec, s32 frames, s32 *now) {
 }
 /* a puts at x0, z0 carried d (fx32) along course c, if not far from where it is here */
 static void coop_b4_put_at(dActor_c *a, s32 x0, s32 z0, s16 c, s32 d) {
-    s32 x = x0 + FX_MUL(d, FX_SinIdx((u16)c >> 4)), z = z0 + FX_MUL(d, FX_CosIdx((u16)c >> 4));
+    s32 x = x0 + coop_b4_fxmul(d, FX_SinIdx((u16)c >> 4)), z = z0 + coop_b4_fxmul(d, FX_CosIdx((u16)c >> 4));
     s32 ex = x - a->m_pos.x, ez = z - a->m_pos.z;
     if (coop_w_abs(ex) + coop_w_abs(ez) > (600 << 12))
         return; /* (far off here: the snapshots bring it) */
@@ -162,8 +164,8 @@ static void coop_b4_ease(dActor_c *a, const u8 *d, s16 c, s32 hs, s32 age) {
     s32 ex, ey, ez;
     coop_b4_get_xyz(d, &t);
     if (hs != 0) {
-        t.x += FX_MUL(hs, FX_SinIdx((u16)c >> 4)) * age;
-        t.z += FX_MUL(hs, FX_CosIdx((u16)c >> 4)) * age;
+        t.x += coop_b4_fxmul(hs, FX_SinIdx((u16)c >> 4)) * age;
+        t.z += coop_b4_fxmul(hs, FX_CosIdx((u16)c >> 4)) * age;
     }
     ex = t.x - a->m_pos.x; ey = t.y - a->m_pos.y; ez = t.z - a->m_pos.z;
     if (coop_w_abs(ex) + coop_w_abs(ey) + coop_w_abs(ez) <= COOP_B4_EASE_FAR) {

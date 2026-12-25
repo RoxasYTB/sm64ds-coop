@@ -105,7 +105,7 @@ enum {
     COOP_WEV_CLASS,   /* its class's own: arg[0] its code, arg[1..7] its payload (CoopWorldClass.event) */
     COOP_WEV_LEVEL,   /* the level's state, no object (wid COOP_WID_NONE): arg[0] its key, arg[1..7] its value:
                          coop_world_level_in (classes.inc), keys by package: 0x10-0x1f WP-W, 0x20-0x2f WP-S,
-                         0x30-0x37 WP-K (a key range: HOOKS.md) */
+                         0x30-0x37 WP-K, 0x38-0x3f WP-R (a key range: HOOKS.md) */
     COOP_WEV_PLY,     /* (G7a) its sender's player's flags the world reads (metal, vanish, wings...): 4 bytes */
     COOP_WEV_ACT,     /* (G7b) a hit's verdict, a player against a player: arg[0] its code, arg[1..7] its data
                          (wid: the object, or the player's aid) */

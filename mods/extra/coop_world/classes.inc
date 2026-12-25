@@ -10,6 +10,7 @@
 #include "coop_world/w_ride.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+#include "coop_world/w_boo.inc" /* WP-B3: the Boos, Big Boo, King Boo, the manor's traps */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -170,6 +171,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
+    /* WP-B3 (w_boo.inc): a Boo, its nearest player's (Big Boo, King Boo: their levels' packages) */
+    {PROFILE_TERESA, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wboo_put, coop_wboo_take, coop_wboo_event, coop_wboo_want},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

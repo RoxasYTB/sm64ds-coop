@@ -473,7 +473,7 @@ extern "C" u8 coop_chars_67(void); /* coop_four.cpp: the host's guests' characte
 u16 g_coop_host_half[24];   /* the host's save words (1..12), by halves, as it sends them */
 volatile u32 g_coop_host_has; /* ...bit h: half h in (written in the wireless interrupt too) */
 static u16 s_host_half_wait;
-static void *s_host_half_scene;
+static u32 s_host_half_scene; /* the lobby the words are of: its scene's unique_id (0: none) */
 #define COOP_HF_ALL 0xffffffu
 #define COOP_HF_MAX 600 /* frames the lobby's go waits for the halves */
 /* Nobody joins a game in its opening: the go waits as long as the host's
@@ -502,8 +502,12 @@ extern "C" void coop_host_half_in(int h, u16 v) {
    1 while a guest's go must wait for the host's words (the caller holds it). */
 extern "C" int coop_host_file_wait(void *scene) {
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
-    if (scene != s_host_half_scene) { /* a new lobby: the words of this one's host */
-        s_host_half_scene = scene;
+    u32 id = scene != 0 ? ((fBase_c *)scene)->unique_id : 0;
+    /* a new lobby: the words of this one's host. Told by the scene's number, not
+       its address: the lobby after a Save & Quit is made where the last one was,
+       and kept the last one's words, so a late guest's go waited for none (#56) */
+    if (id != s_host_half_scene) {
+        s_host_half_scene = id;
         coop_host_file_reset();
     }
     if (rt == 0 || !rt->active || rt->isHost || rt->introFrames)

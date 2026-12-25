@@ -293,6 +293,11 @@ static void coop_b2_kbo_force(daBombking_c *k, int hp) {
     }
     if (!coop_b2_kbo_free(k) || !k->m_with_mesh_clsn.is_on_ground())
         return; /* (in the air, in hands, at home, beaten: later) */
+    if (KBO_IS(k, s_damaged_state) && hp > 0) {
+        k->m_health = hp; /* (his landing's damage plays already: a remote throw's, its verdict just after) */
+        B2ST(4);
+        return;
+    }
     k->m_health = hp + 1;
     coop_b2_kbo_set(k, s_thrown_state);
     k->m_horz_speed = 0; /* (in place) */

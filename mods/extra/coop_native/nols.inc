@@ -39,8 +39,8 @@ static struct {
     u32 shadow[16];      /* the row as last scanned (and as applied from the others) */
     s8 level;            /* the sublevel the shadow is of (-2: none) */
     u8 n, pad[2];
-    u16 did[16];         /* KILLs taken, applied at frame at[] */
-    s32 at[16];
+    u16 did[16];         /* KILLs taken, applied COOP_NOLS_KILL_LATER frames after at[] */
+    s32 at[16];          /* the frame each was taken */
 } s_nols_g = {{0}, -2};
 #define COOP_NOLS_KILL_LATER 60 /* frames: a death played here (its COOP_WEV_HIT) ends first */
 /* (coop_gone_apply: a bit that came from another console is not ours to send) */
@@ -63,7 +63,9 @@ static void coop_nols_gone_scan(void) {
         return;
     }
     for (k = 0; k < s_nols_g.n;) { /* the KILLs taken, due now */
-        if (s_sync.F - s_nols_g.at[k] >= 0 || s_sync.phase == 0) {
+        if ((u32)(s_sync.F - s_nols_g.at[k]) >= COOP_NOLS_KILL_LATER || s_sync.phase == 0) {
+            /* (unsigned, from when it was taken: one taken before a member's join, the session's frame back to 0
+               since, is due at once) */
             u32 id = s_nols_g.did[k];
             if (!(row[id >> 5] & (1u << (id & 31))))
                 coop_gone_apply((int)(id >> 5), 1u << (id & 31)); /* (its death did not play here: it goes now) */
@@ -106,11 +108,11 @@ extern "C" void coop_world_gone_in(int did) {
         u32 id = s_nols_g.did[0];
         coop_gone_apply((int)(id >> 5), 1u << (id & 31));
         s_nols_g.did[0] = (u16)did;
-        s_nols_g.at[0] = s_sync.F + COOP_NOLS_KILL_LATER;
+        s_nols_g.at[0] = s_sync.F;
         return;
     }
     s_nols_g.did[s_nols_g.n] = (u16)did;
-    s_nols_g.at[s_nols_g.n++] = s_sync.F + COOP_NOLS_KILL_LATER;
+    s_nols_g.at[s_nols_g.n++] = s_sync.F;
 }
 /* our record's world block: in[0..4] (in[5], the newest input, stays: its
    pause, messages and character are read) and hash, hashFrame */

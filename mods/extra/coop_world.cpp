@@ -240,7 +240,8 @@ static void coop_w_own_in(u8 from, CoopWid w, u8 aid) {
     }
     for (k = 0; k < s_w.claimN; k++) {
         CoopWClaim *c = &s_w.claim[k];
-        if (c->wid == w && c->aid != aid && s_w.s.F - c->F <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
+        if (c->wid == w && c->aid != aid && (u32)(s_w.s.F - c->F) <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
+            /* (unsigned: a claim from before a member's join, the session's frame back to 0 since, is not at once) */
             u8 win = c->aid; /* (two claims at once: the first holds) */
             coop_w_set_owner(w, win);
             coop_w_ev(COOP_WEV_OWN, w, &win);
@@ -489,6 +490,9 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
         coop_w_session_end();
     else if (on && s_w.on && ((s->mask ^ s_w.s.mask) & 15) != 0)
         coop_w_members((u8)(s->mask ^ s_w.s.mask), (u8)(s->mask & ~s_w.s.mask));
+    if (s->F < s_w.s.F) /* a member's join began the session again, its frame back to 0 (coop_sync_reset), the world
+                           going on: each one's newest record taken is from before, its next one newer (coop_world_in) */
+        s_w.lastFOk = 0;
     s_w.s = *s;
     s_w.on = (u8)on;
     s_w.inLvl = s->inLvl;

@@ -834,13 +834,13 @@ B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_ops)
 static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     /* its talks with our player: their start (its intro: the others' may not have begun it) and their
-       end out (its retail wait is a one-frame step) */
+       end out (its retail wait is a one-frame step), with the HP it is at (the hit it ends) */
     if (g->m_state == B2_WIG_MOVE_STOP && s->st != B2_WIG_MOVE_STOP && g->m_player == ours && !(s->sent & B2_SENT_INTRO)) {
         coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
         s->sent |= B2_SENT_INTRO;
     }
     if ((s->st == B2_WIG_DAMAGETALK || s->st == B2_WIG_MOVE_STOP) && g->m_state != s->st && g->m_player == ours)
-        coop_b2_send(s->wid, B2_TALK, s->st == B2_WIG_MOVE_STOP ? B2_TALK_INTRO : B2_TALK_DAMAGE, 1, 0);
+        coop_b2_send(s->wid, B2_TALK, s->st == B2_WIG_MOVE_STOP ? B2_TALK_INTRO : B2_TALK_DAMAGE, 1, (u8)s->hp[0]);
     if (coop_b2_puppet(g->m_player)) {
         if (g->m_state == B2_WIG_DEMOCALL) { /* (its box would open on the puppet: ours) */
             g->set_state(B2_WIG_MOVE_STOP);
@@ -883,7 +883,10 @@ static void coop_b2_wig_event(daHanachan_c *g, CoopB2 *s, const CoopWorldEv *e, 
         s->hold = 0;
         B2ST(9);
     }
-    if (e->arg[2] == 1 && q == g->m_player)
+    /* an end only for the talk ours still holds: past it (its retail wait saw the puppet's held step),
+       or another hit's, it would end the next talk at its start */
+    if (e->arg[2] == 1 && q == g->m_player && (s8)e->arg[3] == s->hp[0] &&
+        (g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK || g->m_state == B2_WIG_MOVE_STOP))
         s->talkEnd = e->arg[1];
 }
 

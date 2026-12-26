@@ -1,0 +1,895 @@
+/* w_b1.inc's: one copy of his sync a fight (B1_LV: 36, 38, 40; 0: the three, resident), in its own
+   namespace; no #include here. */
+#if COOP_DEBUG /* (the lab's: /api/mem at the xMAP's address, this copy's) */
+/* 0 events out 1 events in 2 states forced 3 states taken (ours ran the same) 4 ours undone
+   5 mine hits out 6 mine hits in 7 grabs out 8 grabs in 9 releases out 10 releases in
+   11 asks out 12 his state | step << 8 | hold state << 16 | health << 24 (his last behavior)
+   13 his epoch | we decide << 8 | ours ahead << 16 | snapshots off << 24 14 his timer | talk step << 16 |
+   step counter << 24 15 his behaviors in a session 16 his last change's lag here (his decider's
+   timer in the snapshot + its age: frames from his decider's change to ours) | the longest << 16
+   17 the lags' sum 18 their count 19 the last snapshot's age | the oldest << 16
+   20 coop_b1_hooks' calls sent here (bit 0 bowser_loop, 1 check_hit_mine, 2 rearm) */
+u32 g_coop_b1_st[21];
+#endif
+
+static struct {
+    u32 uid;            /* his unique id (0: none here) */
+    s32 f;              /* our frames with him */
+    u8  on;             /* a session runs: he is shared */
+    u8  dec;            /* we decided him in his last behavior */
+    u8  ep;             /* his epoch (the last of his decider's we took, or ours) */
+    u8  snapEp;         /* the epoch of our last snapshot put first (coop_world_snap_now) */
+    u8  pred;           /* his changes we ran on our own since */
+    u8  mism;           /* his snapshots with another state at the same epoch */
+    u8  snapNew;
+    u8  seen;           /* a snapshot of his decider's taken in this session */
+    u8  snap[COOP_B1_SNAP];
+    u8  holder;         /* the aid whose player holds his tail (COOP_AID_NONE) */
+    u8  pend;           /* another's grab while one held him (COOP_AID_NONE) */
+    u8  weHold;         /* our player holds his tail: we claimed him */
+    u8  relSent;
+    u8  lostN;          /* frames another owned him while ours held him */
+    s16 pupYaw;         /* the holding puppet's yaw at our last frame */
+    s32 giveAt;         /* the frame we give him back (0: none) */
+    u8  mineHit;        /* check_hit_mine went off here, this behavior */
+    u16 mineId;
+    u8  introSent, introHeld, introNext, introMask;
+    s32 introF;         /* the frame his decider's own intro talk ended */
+    u8  askSent, talkGiven, endDone, keySent, keyBy; /* (keyBy: 1 + the aid who took his key) */
+    u8  keep;           /* 1 + act_dead's step held over his behavior (0: none) */
+    u16 pieceSent;      /* the Sky's pieces sent (by variant) */
+    u16 pieceUp;        /* the Sky's pieces seen up here (by variant, kept over a session's end) */
+    s32 onF;            /* our frames in this session */
+    s32 putF;           /* the frame of our last snapshot of him */
+    s32 askF;
+    int rng;            /* his own random number */
+    u8  at[3];          /* coop_b1_hooks' calls: their words in their callers */
+#if COOP_DEBUG
+    u8  age;            /* (the lab's) his last snapshot's age */
+#endif
+} s_b1;
+#if COOP_DEBUG
+/* (the lab's) his decider's change taken here: frames since it changed there */
+static void coop_b1_lag(void) {
+    u32 lag = (u32)(s_b1.snap[14] & 15) + s_b1.age, hi = g_coop_b1_st[16] >> 16;
+    g_coop_b1_st[16] = lag | (lag > hi ? lag : hi) << 16;
+    g_coop_b1_st[17] += lag;
+    g_coop_b1_st[18]++;
+}
+#endif
+
+static u32 coop_b1_get16(const u8 *d) { return (u32)(d[0] | d[1] << 8); }
+static int coop_b1_is_sky(const daKpa_c *k) { /* (his snapshot's byte 15: the Sky's pieces, else his key's taker) */
+#if B1_LV == 0
+    return k->m_variant_id == COOP_B1_SKY;
+#else
+    (void)k;
+    return B1_SKY;
+#endif
+}
+static void coop_b1_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
+static int coop_b1_seed(u8 e) { return (int)((u32)(e + 1) * 0x6c078965u ^ 0x3a5c1f27u); }
+static u8 coop_b1_next(u8 e, int aid) { return (u8)(((e + 4) & 0xfc) | (aid & 3)); }
+static void coop_b1_reset(u32 uid) {
+    u16 up = uid == s_b1.uid ? s_b1.pieceUp : 0;
+    MI_CpuClear8(&s_b1, sizeof(s_b1));
+    s_b1.uid = uid;
+    s_b1.pieceUp = up;
+    s_b1.holder = s_b1.pend = COOP_AID_NONE;
+}
+static int coop_b1_level(void) {
+#if B1_LV
+    return g_current_sublevel == B1_LV;
+#else
+    int lv = g_current_sublevel;
+    return lv == SUBLEVEL_KOOPA1_BOSS || lv == SUBLEVEL_KOOPA2_BOSS || lv == SUBLEVEL_KOOPA3_BOSS;
+#endif
+}
+/* Bowser here (0: none, or not his fight's sublevel) */
+static daKpa_c *coop_b1_bowser(void) {
+    dActor_c *a;
+    if (!coop_b1_level())
+        return 0;
+    if (s_b1.uid != 0) {
+        a = dActor_c::find_with_id(s_b1.uid);
+        if (a != 0 && a->actor_id_value == PROFILE_KOOPA)
+            return (daKpa_c *)a;
+    }
+    a = dActor_c::find_with_actor_id(PROFILE_KOOPA, 0);
+    if (a == 0)
+        return 0;
+    if (a->unique_id != s_b1.uid)
+        coop_b1_reset(a->unique_id);
+    return (daKpa_c *)a;
+}
+static daKpaTail_c *coop_b1_tail(const daKpa_c *k) {
+    dActor_c *t = dActor_c::find_with_id((u32)k->m_tail_unique_id);
+    return t != 0 && t->actor_id_value == PROFILE_KOOPATAIL ? (daKpaTail_c *)t : 0;
+}
+/* a mine's id on every console: its death id, else its place among the mines */
+static u16 coop_b1_mine_id(daKirai_c *m) {
+    CoopWid w = coop_world_wid(m);
+    dActor_c *a = 0;
+    int n = 0;
+    if (w != COOP_WID_NONE)
+        return w;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KIRAI, a)) != 0 && a != m)
+        n++;
+    return (u16)(0x8000 | n);
+}
+static daKirai_c *coop_b1_mine(u32 id) {
+    dActor_c *a = 0;
+    u32 n = 0;
+    if (id < COOP_WID_DIDS) {
+        a = coop_world_find((CoopWid)id);
+        return a != 0 && a->actor_id_value == PROFILE_KIRAI ? (daKirai_c *)a : 0;
+    }
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KIRAI, a)) != 0)
+        if (n++ == (id & 0xff))
+            return (daKirai_c *)a;
+    return 0;
+}
+static void coop_b1_send(const daKpa_c *k, u8 code, const u8 *p, int n) {
+    CoopWorldEv e;
+    int i;
+    e.type = COOP_WEV_CLASS;
+    e.from = 0;
+    e.wid = coop_world_wid(k);
+    if (e.wid == COOP_WID_NONE)
+        return;
+    e.arg[0] = code;
+    for (i = 1; i < 8; i++)
+        e.arg[i] = i - 1 < n ? p[i - 1] : 0;
+    coop_world_send(&e);
+    B1_ST(0);
+}
+/* the state his intro talk's end starts his fight with (run_intro_talk's) */
+static u8 coop_b1_fight_start(const daKpa_c *k) {
+    return k->m_variant_id == COOP_B1_FIRE_SEA ? COOP_B1_JUMP : COOP_B1_IDLE;
+}
+/* every other member's intro talk is over (or his decider waited long enough) */
+static int coop_b1_intro_over(void) {
+    u32 others = coop_world_members() & ~(1u << coop_world_me()) & 15;
+    return (s_b1.introMask & others) == others || (s_b1.introHeld && s_b1.f - s_b1.introF > COOP_B1_INTRO_WAIT_F);
+}
+#if B1_FS
+/* (the Fire Sea's only) his ARENA_TILT from his decider: the floor flat again when his tilt here is cut
+   short (act_tilt_lava_platform's end), the floor it tilts when it starts here (as his jumps' landings set it) */
+static void coop_b1_tilt(daKpa_c *k, int from, int S) {
+    dActor_c *a = dActor_c::find_with_actor_id(PROFILE_KOOPA2BG, 0);
+    daKpa2Bg_c *g = (daKpa2Bg_c *)a;
+    if (g == 0)
+        return;
+    if (S == COOP_B1_TILT) {
+        k->m_arena_bg_unique_id = g->unique_id;
+    } else if (from == COOP_B1_TILT) {
+        g->m_angle_x_speed = g->m_angle_y_speed = g->m_angle_z_speed = 0;
+        g->m_angle.x = g->m_angle.y = g->m_angle.z = 0;
+    }
+}
+#endif
+#if B1_SKY
+/* (the Sky's only) the piece of his floor of variant v falls (COOP_B1_EV_PIECE) */
+static void coop_b1_piece_in(int v) {
+    dActor_c *a = 0;
+    if (v < 16)
+        s_b1.pieceSent |= (u16)(1u << v); /* (the others' already: not sent from here) */
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KOOPA3BG, a)) != 0) {
+        daKpa3Bg_c *g = (daKpa3Bg_c *)a;
+        if (g->m_variant == v && g->m_state == COOP_B1_PIECE_CHECK)
+            g->m_state = COOP_B1_PIECE_FALL;
+    }
+}
+/* the Sky's pieces fallen here (by variant): seen up here once, not up now (falling or gone) */
+static u32 coop_b1_fallen(void) {
+    dActor_c *a = 0;
+    u32 up = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KOOPA3BG, a)) != 0) {
+        const daKpa3Bg_c *g = (const daKpa3Bg_c *)a;
+        if (g->m_variant < 10 && (g->m_state == COOP_B1_PIECE_START || g->m_state == COOP_B1_PIECE_CHECK))
+            up |= 1u << g->m_variant;
+    }
+    s_b1.pieceUp |= (u16)up;
+    return s_b1.pieceUp & ~up;
+}
+#endif
+
+/* ---- his state, his decider's ---- */
+/* his decider's state S of epoch E, here from its step 0 */
+static void coop_b1_force(daKpa_c *k, int S, u8 E) {
+    int from = k->m_state;
+    if (from == COOP_B1_INTRO_WAIT || from == COOP_B1_INTRO) { /* (his fight began: our intro over, its camera let go) */
+        k->m_talk_step = COOP_B1_TALK_OVER;
+        k->m_cutscene_step = COOP_B1_CAM_RELEASE;
+        k->update_intro_camera();
+    }
+#if B1_FS
+    if ((from == COOP_B1_TILT) != (S == COOP_B1_TILT))
+        coop_b1_tilt(k, from, S);
+#endif
+    k->m_state = S;
+    k->m_step = 0;
+    k->m_timer = 0;
+    if (S == COOP_B1_FIREBALLS || S == COOP_B1_FIRE_BREATH || S == COOP_B1_ANIM_CHAIN)
+        k->m_fire_timer = 0; /* (as the Sky's picker sets it) */
+    s_b1.ep = E;
+    s_b1.pred = 0;
+    s_b1.mism = 0;
+    s_b1.rng = coop_b1_seed(E);
+    B1_ST(2);
+}
+/* his defeat on another console: its talk's steps (st, done: its end) */
+static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
+    if (k->m_step == COOP_B1_DEAD_WAIT && st >= COOP_B1_DEAD_TALK && st != COOP_B1_DEAD_HOLD) { /* (its player came) */
+        k->m_step = (u8)(st >= COOP_B1_DEAD_FINAL ? COOP_B1_DEAD_FINAL : COOP_B1_DEAD_TALK);
+        k->m_step_counter = 1;
+        k->m_talk_step = 0;
+    }
+    if ((k->m_step != COOP_B1_DEAD_TALK && k->m_step != COOP_B1_DEAD_FINAL) || k->m_step_counter > 1 || s_b1.endDone)
+        return;
+    if (!done && st != COOP_B1_DEAD_TALK + 1 && st != COOP_B1_DEAD_FINAL + 1)
+        return;
+    s_b1.endDone = 1; /* its talk's end (dead_default_stage_ending's, dead_final_stage_ending's): here */
+    Audio::stop_loaded_music_layer1(MUSIC_FADE_FRAMES);
+    if (k->m_step == COOP_B1_DEAD_TALK)
+        Audio::change_music_volume(SOUND_VOLUME_MAX, FX32_CONST(7.1333));
+    else
+        k->spawn_collectable(); /* (the Sky's star, where his decider's came out) */
+    k->m_step_counter = 2;
+    k->m_talk_step++;
+    k->init_animation(COOP_B1_ANIM_DEAD_ED, ANIM_PLAY_ONCE);
+}
+/* a newcomer after his end (his decider's talk over before we came, our copy of him fresh): his end here at once,
+   hidden as his end leaves him (dead_hide), no talk; his key comes out (where his decider's did: his place is its)
+   only if nobody took it, the Sky's star always (each console's own) */
+static void coop_b1_ended(daKpa_c *k, const u8 *d) {
+    coop_world_take_pos(k, d, 2);
+    k->m_talk_step = COOP_B1_TALK_OVER;
+    k->m_cutscene_step = COOP_B1_CAM_RELEASE;
+    k->update_intro_camera();
+    k->m_state = COOP_B1_DEFEATED;
+    k->m_step = (u8)(k->m_variant_id == COOP_B1_SKY ? COOP_B1_DEAD_FINAL + 1 : COOP_B1_DEAD_TALK + 1);
+    k->m_step_counter = 2;
+    k->m_health = 0;
+    k->dead_hide();
+    s_b1.endDone = 1;
+    s_b1.ep = d[11];
+    Audio::stop_loaded_music_layer1(MUSIC_FADE_FRAMES);
+#if B1_KEY
+    if (!coop_b1_is_sky(k) && (d[15] & 7))
+        s_b1.keyBy = (u8)(d[15] & 7);
+#endif
+    if (!s_b1.keyBy)
+        k->spawn_collectable();
+    B1_ST(2);
+}
+/* a snapshot of his decider's, before his behavior */
+static void coop_b1_follow(daKpa_c *k) {
+    const u8 *d = s_b1.snap;
+    int S, H, st, hp;
+    if (!s_b1.snapNew)
+        return;
+    s_b1.snapNew = 0;
+    S = d[12] & 31;
+    H = (d[12] >> 5) & 3;
+    st = d[13] & 15;
+    hp = (d[13] >> 4) & 3;
+    if (k->m_health > hp)
+        k->m_health = (s8)hp; /* (it only goes down: a newcomer's) */
+#if B1_SKY
+    if (coop_b1_is_sky(k)) {
+        u32 m = ((u32)(d[14] >> 4) | (u32)(d[15] & 63) << 4) & ~coop_b1_fallen(), v;
+        for (v = 0; m != 0; v++, m >>= 1)
+            if (m & 1)
+                coop_b1_piece_in((int)v); /* (fallen at his decider's before we came) */
+    }
+#endif
+#if B1_KEY
+    if (!coop_b1_is_sky(k) && !s_b1.keyBy && (d[15] & 7))
+        s_b1.keyBy = (u8)(d[15] & 7); /* (taken before we came: coop_b1_key_frame) */
+#endif
+    if (S == COOP_B1_DEFEATED && (d[12] >> 7) && (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO)) {
+        coop_b1_ended(k, d); /* (we came after his end) */
+        return;
+    }
+    if (k->m_hold_state != COOP_B1_HOLD_HELD && k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO &&
+        !(k->m_state == COOP_B1_DEFEATED && k->m_step >= COOP_B1_DEAD_TALK) && !(S == COOP_B1_DEFEATED && st >= COOP_B1_DEAD_TALK))
+        coop_world_take_pos(k, d, 2); /* (held: in its puppet's hands; his intro: ours; his end: in place) */
+    if (k->m_state == COOP_B1_DEFEATED) {
+        if (S == COOP_B1_DEFEATED)
+            coop_b1_dead_follow(k, st, d[12] >> 7);
+        s_b1.ep = d[11];
+        return; /* (his defeat is for good) */
+    }
+    if (k->m_hold_state != COOP_B1_HOLD_NONE || H != COOP_B1_HOLD_NONE)
+        return; /* (held, let go: the grab's events) */
+    if (S == COOP_B1_INTRO_WAIT || S == COOP_B1_INTRO) {
+        if (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO) {
+            s_b1.ep = d[11]; /* (his intro is each console's own) */
+            s_b1.pred = 0;
+            s_b1.mism = 0;
+        }
+        return;
+    }
+    if (d[11] != s_b1.ep) {
+        if (k->m_state == S) { /* ours ran the same */
+            s_b1.ep = d[11];
+            s_b1.pred = 0;
+            s_b1.mism = 0;
+            B1_ST(3);
+        } else {
+            coop_b1_force(k, S, d[11]);
+        }
+        B1_LAG();
+    } else if (k->m_state != S) {
+        if (++s_b1.mism > (s_b1.pred ? COOP_B1_MISM_PRED : COOP_B1_MISM))
+            coop_b1_force(k, S, d[11]);
+    } else {
+        s_b1.mism = 0;
+    }
+}
+/* before his behavior (a session) */
+static void coop_b1_pre(daKpa_c *k) {
+    int dec = coop_world_decides(k), me = coop_world_me();
+    if (dec && !s_b1.dec) { /* ours from now: an epoch of ours */
+        s_b1.ep = coop_b1_next(s_b1.ep, me);
+        s_b1.pred = 0;
+        s_b1.mism = 0;
+    }
+    s_b1.dec = (u8)dec;
+    if (!dec) {
+        coop_b1_follow(k);
+        if (k->m_state == COOP_B1_DEFEATED && (k->m_step == COOP_B1_DEAD_TALK || k->m_step == COOP_B1_DEAD_FINAL) &&
+            k->m_step_counter <= 1) {
+            s_b1.keep = (u8)(k->m_step + 1); /* (his talk is another console's player's: none here) */
+            k->m_step = COOP_B1_DEAD_HOLD;
+        }
+        return;
+    }
+    if (k->m_state == COOP_B1_INTRO && k->m_talk_step >= COOP_B1_TALK_OVER && !s_b1.introHeld) {
+        s_b1.introHeld = 1; /* (held here over his decider's start, ours now: its decider gone) */
+        s_b1.introNext = coop_b1_fight_start(k);
+        s_b1.introF = s_b1.f;
+    }
+    if (s_b1.introHeld && k->m_state == COOP_B1_INTRO && coop_b1_intro_over()) {
+        s_b1.introHeld = 0; /* the fight begins */
+        k->m_state = s_b1.introNext;
+        k->m_step = 0;
+        k->m_timer = 0;
+        s_b1.ep = coop_b1_next(s_b1.ep, me);
+        s_b1.rng = coop_b1_seed(s_b1.ep);
+    }
+    if (s_b1.weHold && !s_b1.relSent && (k->m_hold_state == COOP_B1_HOLD_NOW || k->m_hold_state == COOP_B1_HOLD_AFTER)) {
+        u8 p[4]; /* our player let go of his tail: his launch's swing and angle (thrown_dropped_update's) */
+        coop_b1_put16(p, (u32)(u16)k->m_swing_speed);
+        coop_b1_put16(p + 2, (u16)k->m_angle.y);
+        coop_b1_send(k, k->m_hold_state == COOP_B1_HOLD_NOW ? COOP_B1_EV_REL_NOW : COOP_B1_EV_REL_AFTER, p, 4);
+        B1_ST(9);
+        s_b1.relSent = 1;
+        s_b1.snapEp = (u8)~s_b1.ep; /* (his launch's place out at once too: coop_b1_frame) */
+    }
+}
+/* after bowser_loop (a session): s0, st0, t0, h0 his state, step, timer and hold state before it */
+#if B1_SKY
+static void coop_b1_pieces(const daKpa_c *k);
+#endif
+static void coop_b1_post(daKpa_c *k, int s0, u8 st0, u16 t0, int h0) {
+    int s1, me = coop_world_me();
+    if (s_b1.keep) {
+        k->m_step = (u8)(s_b1.keep - 1);
+        s_b1.keep = 0;
+    }
+    s1 = k->m_state;
+    if (s_b1.dec) {
+        if (s0 == COOP_B1_INTRO && (s1 == COOP_B1_IDLE || s1 == COOP_B1_JUMP) && !coop_b1_intro_over()) {
+            s_b1.introNext = (u8)s1; /* our intro talk is over: the fight waits for the others' */
+            s_b1.introHeld = 1;
+            s_b1.introF = s_b1.f;
+            k->m_state = s1 = COOP_B1_INTRO;
+            k->m_step = st0;
+            k->m_timer = (u16)(t0 + 1);
+        }
+        if (s1 != s0) {
+            s_b1.ep = coop_b1_next(s_b1.ep, me);
+            s_b1.rng = coop_b1_seed(s_b1.ep);
+        }
+        if (s_b1.mineHit) {
+            u8 p[5];
+            coop_b1_put16(p, s_b1.mineId);
+            p[2] = (u8)(k->m_health < 0 ? 0 : k->m_health);
+            p[3] = (u8)s1;
+            p[4] = s_b1.ep;
+            coop_b1_send(k, COOP_B1_EV_MINE, p, 5);
+            B1_ST(5);
+        }
+        if (s_b1.weHold && s0 == COOP_B1_THROWN && s1 != COOP_B1_THROWN && k->m_hold_state == COOP_B1_HOLD_NONE && s_b1.giveAt == 0)
+            s_b1.giveAt = s_b1.f + COOP_B1_GIVE; /* landed: his decider again soon */
+    } else if (s1 != s0 && h0 == COOP_B1_HOLD_NONE && k->m_hold_state == COOP_B1_HOLD_NONE) {
+        if (s0 == COOP_B1_IDLE || s1 == COOP_B1_HURT_HOP || s1 == COOP_B1_DEFEATED ||
+            (s0 == COOP_B1_INTRO && (s1 == COOP_B1_IDLE || s1 == COOP_B1_JUMP))) {
+            k->m_state = s0; /* his choices, his hits and his fight's start are his decider's */
+            k->m_step = st0;
+            k->m_timer = (u16)(t0 + 1);
+            B1_ST(4);
+        } else { /* what follows on its own: ours too, its rolls as his decider's will be */
+            s_b1.pred++;
+            s_b1.rng = coop_b1_seed((u8)(((s_b1.ep + 4 * s_b1.pred) & 0xfc) | (s_b1.ep & 3)));
+        }
+    }
+    s_b1.mineHit = 0;
+    if (!s_b1.dec && k->m_state == COOP_B1_DEFEATED && st0 == COOP_B1_DEAD_WAIT && k->m_step != COOP_B1_DEAD_WAIT) {
+        k->m_step = COOP_B1_DEAD_WAIT; /* our player came: his talk is his decider's to give */
+        k->m_step_counter = 0;
+        if (!s_b1.askSent || s_b1.f - s_b1.askF > COOP_B1_ASK_AGAIN) {
+            coop_b1_send(k, COOP_B1_EV_ASK, 0, 0);
+            B1_ST(11);
+            s_b1.askSent = 1;
+            s_b1.askF = s_b1.f;
+        }
+    }
+#if B1_LV == 0
+    if (k->m_variant_id == COOP_B1_SKY)
+        coop_b1_pieces(k);
+#elif B1_SKY
+    coop_b1_pieces(k);
+#endif
+}
+#if B1_SKY
+/* the Sky's floor: a piece he lands on falls at his decider's only (the others' touch cleared); a fall
+   here that no event or snapshot brought is sent from here, decider or not (it fell at his decider's last
+   frame before his decider changed: a grab's claim) */
+static void coop_b1_pieces(const daKpa_c *k) {
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KOOPA3BG, a)) != 0) {
+        daKpa3Bg_c *g = (daKpa3Bg_c *)a;
+        if (!s_b1.dec)
+            g->m_touched_koopa = 0;
+        if (g->m_state == COOP_B1_PIECE_FALL && !g->m_active && g->m_variant < 16 && !((s_b1.pieceSent >> g->m_variant) & 1)) {
+            u8 v = g->m_variant;
+            s_b1.pieceSent |= (u16)(1u << v);
+            coop_b1_send(k, COOP_B1_EV_PIECE, &v, 1);
+        }
+    }
+}
+#endif
+
+/* a newcomer's copy, fresh (his intro talk not begun): his talk waits for his decider's first snapshot, at most
+   COOP_B1_JOIN_WAIT frames of the session, and for good once that says his fight is on (coop_b1_follow then takes
+   him to it, with no talk) */
+static int coop_b1_join_hold(const daKpa_c *k) {
+    int S = s_b1.snap[12] & 31;
+    if (s_b1.dec || k->m_state != COOP_B1_INTRO_WAIT || k->m_talk_step != COOP_B1_TALK_START)
+        return 0;
+    return s_b1.seen ? S != COOP_B1_INTRO_WAIT && S != COOP_B1_INTRO : s_b1.onF < COOP_B1_JOIN_WAIT;
+}
+/* bowser_loop, as daKpa_c::behavior calls it (its call sent here): his sync around it (the retail
+   behavior picked the closest player before: his decider's here, or ours in his talks) */
+static void coop_b1_loop(daKpa_c *k) {
+    int rng, s0, h0;
+    u8 st0, hold;
+    u16 t0;
+    daPly_c *p = 0;
+    if (!s_b1.on || k->unique_id != s_b1.uid) {
+        k->bowser_loop();
+        return;
+    }
+    coop_b1_pre(k);
+    if (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO || k->m_state == COOP_B1_DEFEATED)
+        p = g_players[0];
+    else if (!s_b1.dec)
+        p = coop_world_player(s_b1.snap[13] >> 6);
+    if (p != 0) {
+        k->m_target_player = p;
+        k->m_angle_to_target = vec3_horz_angle(&k->m_pos, &p->m_pos);
+        k->m_dist_to_target = vec3_horz_dist(&k->m_pos, &p->m_pos);
+    }
+    s0 = k->m_state;
+    st0 = s_b1.keep ? (u8)(s_b1.keep - 1) : k->m_step;
+    t0 = k->m_timer;
+    h0 = k->m_hold_state;
+    rng = g_actor_rng.value; /* (his own rolls) */
+    g_actor_rng.value = s_b1.rng;
+    hold = g_coop_boss_hold;
+    if (coop_b1_join_hold(k))
+        g_coop_boss_hold = 1; /* (his talk refused this frame: start_talk) */
+    k->bowser_loop();
+    g_coop_boss_hold = hold;
+    s_b1.rng = g_actor_rng.value;
+    g_actor_rng.value = rng;
+    coop_b1_post(k, s0, st0, t0, h0);
+#if COOP_DEBUG
+    g_coop_b1_st[12] = (u32)(k->m_state & 0xff) | (u32)k->m_step << 8 | (u32)(k->m_hold_state & 0xff) << 16 | (u32)(u8)k->m_health << 24;
+    g_coop_b1_st[13] = (u32)s_b1.ep | (u32)s_b1.dec << 8 | (u32)s_b1.pred << 16 | (u32)s_b1.mism << 24;
+    g_coop_b1_st[14] = (u32)k->m_timer | (u32)k->m_talk_step << 16 | (u32)(k->m_step_counter > 255 ? 255 : k->m_step_counter) << 24;
+    B1_ST(15);
+#endif
+}
+/* check_hit_mine, as act_thrown calls it (its call sent here): his decider's */
+static int coop_b1_hit_mine(daKpa_c *k) {
+    if (s_b1.on && k->unique_id == s_b1.uid && !coop_world_decides(k))
+        return 0; /* (COOP_B1_EV_MINE) */
+    if (!k->check_hit_mine())
+        return 0;
+    if (s_b1.on) { /* (the mine it set off: still the closest) */
+        s_b1.mineHit = 1;
+        s_b1.mineId = coop_b1_mine_id((daKirai_c *)k->closest_with_actor_id(PROFILE_KIRAI));
+    }
+    return 1;
+}
+/* daKirai_c::rearm, as state_spent calls it (its call sent here; it picks a mine by the camera): the authority's */
+static void coop_b1_rearm(daKirai_c *m) {
+    daKpa_c *k;
+    u8 p[2];
+    if (coop_world_on() && !coop_world_am_authority())
+        return; /* (COOP_B1_EV_REARM) */
+    m->rearm();
+    if (!coop_world_on() || (k = coop_b1_bowser()) == 0)
+        return;
+    coop_b1_put16(p, coop_b1_mine_id(m));
+    coop_b1_send(k, COOP_B1_EV_REARM, p, 2);
+}
+#pragma push
+#pragma thumb off /* (called by his overlay's ARM code: a BL, no change of state; tools/arm_only.txt) */
+static void coop_b1_loop_a(daKpa_c *k) { coop_b1_loop(k); }
+static int coop_b1_hit_mine_a(daKpa_c *k) { return coop_b1_hit_mine(k); }
+static void coop_b1_rearm_a(daKirai_c *m) { coop_b1_rearm(m); }
+#pragma pop
+/* the BL to from in fn (its only call in his overlay) a BL to to (its word's place kept in s_b1.at[i]) */
+static void coop_b1_bl(int i, const char *fn, const char *from, void (*to)()) {
+    volatile u32 *w = (volatile u32 *)fn;
+    u32 n;
+    for (n = s_b1.at[i]; n < 160; n++) {
+        u32 v = w[n], at = (u32)&w[n] + 8, t = at + (u32)((s32)(v << 8) >> 6);
+        if ((v & 0x0f000000) != 0x0b000000 || v >> 28 == 0xf || (t != (u32)from && t != (u32)to))
+            continue;
+        s_b1.at[i] = (u8)n;
+        if (t == (u32)to)
+            return; /* (ours already) */
+        w[n] = (v & 0xff000000) | (((u32)to - at) >> 2 & 0xffffff);
+        DC_FlushRange((const void *)&w[n], 4);
+        IC_InvalidateRange((void *)&w[n], 4);
+#if COOP_DEBUG
+        g_coop_b1_st[20] |= 1u << i;
+#endif
+        return;
+    }
+    s_b1.at[i] = 0;
+}
+/* (his overlay, ov060, is loaded while he is here: its code is new at each load) */
+static void coop_b1_hooks(void) {
+    coop_b1_bl(0, _ZN7daKpa_c8behaviorEv, _ZN7daKpa_c11bowser_loopEv, (void (*)())&coop_b1_loop_a);
+    coop_b1_bl(1, _ZN7daKpa_c10act_thrownEv, _ZN7daKpa_c14check_hit_mineEv, (void (*)())&coop_b1_hit_mine_a);
+    coop_b1_bl(2, _ZN9daKirai_c11state_spentEv, _ZN9daKirai_c5rearmEv, (void (*)())&coop_b1_rearm_a);
+}
+
+/* ---- his class ---- */
+static void coop_b1_put(const dActor_c *a, u8 *d) {
+    const daKpa_c *k = (const daKpa_c *)a;
+    int aid = coop_world_aid_of(k->m_target_player), hp = k->m_health, done = 0;
+    coop_world_put_pos(a, d);
+    if (aid < 0)
+        aid = coop_world_me();
+    if (hp < 0)
+        hp = 0;
+    if (hp > 3)
+        hp = 3;
+    if (k->m_state == COOP_B1_DEFEATED)
+        done = ((k->m_step == COOP_B1_DEAD_TALK || k->m_step == COOP_B1_DEAD_FINAL) && k->m_step_counter >= 2) ||
+               k->m_step == COOP_B1_DEAD_TALK + 1 || k->m_step == COOP_B1_DEAD_FINAL + 1;
+    d[11] = s_b1.ep;
+    d[12] = (u8)((k->m_state & 31) | (k->m_hold_state & 3) << 5 | done << 7);
+    d[13] = (u8)((k->m_step & 15) | hp << 4 | (aid & 3) << 6);
+    d[14] = (u8)(k->m_timer > 15 ? 15 : k->m_timer);
+    d[15] = 0;
+#if B1_SKY
+    if (coop_b1_is_sky(k)) {
+        u32 m = coop_b1_fallen();
+        d[14] |= (u8)((m & 15) << 4);
+        d[15] = (u8)((m >> 4) & 63);
+    }
+#endif
+#if B1_KEY
+    if (!coop_b1_is_sky(k))
+        d[15] = (u8)(s_b1.keyBy ? s_b1.keyBy : s_b1.keySent ? coop_world_me() + 1 : 0); /* 1 + his key's taker (0: none) */
+#endif
+    s_b1.putF = s_b1.f;
+}
+static void coop_b1_take(dActor_c *a, const u8 *d, s32 age) {
+    (void)a;
+    (void)age;
+#if COOP_DEBUG
+    {
+        u32 g = age < 0 ? 0 : age > 255 ? 255 : (u32)age, hi = g_coop_b1_st[19] >> 16;
+        s_b1.age = (u8)g;
+        g_coop_b1_st[19] = g | (g > hi ? g : hi) << 16;
+    }
+#endif
+    MI_CpuCopy8(d, s_b1.snap, COOP_B1_SNAP);
+    s_b1.snapNew = 1; /* (his behavior takes it: coop_b1_follow) */
+    s_b1.seen = 1;
+}
+static int coop_b1_want(const dActor_c *a) { /* (after his end: every COOP_B1_ENDED_EVERY frames, for a newcomer) */
+    const daKpa_c *k = (const daKpa_c *)a;
+    return !(k->m_state == COOP_B1_DEFEATED && (k->m_step == COOP_B1_DEAD_TALK + 1 || k->m_step == COOP_B1_DEAD_FINAL + 1)) ||
+           s_b1.f - s_b1.putF >= COOP_B1_ENDED_EVERY;
+}
+/* aid's player holds his tail here */
+static void coop_b1_hold(daKpa_c *k, daKpaTail_c *t, int aid) {
+    daPly_c *p = coop_world_player(aid);
+    if (p == 0 || t == 0 || p == g_players[0] || k->m_state == COOP_B1_DEFEATED)
+        return;
+    t->m_state = COOP_B1_TAIL_HOLD;
+    t->m_held_player = p;
+    t->m_hold_countdown = COOP_B1_HOLD_FRAMES;
+    t->m_timer = 0;
+    t->m_flags &= ~ACTOR_FLAG_THROWN;
+    k->set_tangible(0);
+    k->m_hold_state = COOP_B1_HOLD_HELD;
+    k->m_grabbed_player = p;
+    k->m_hold_step = 0;
+    p->m_held_obj = t; /* (its truth's hands: the tail's own checks) */
+    s_b1.holder = (u8)aid;
+    s_b1.pend = COOP_AID_NONE;
+    s_b1.pupYaw = p->m_angle.y;
+}
+/* a puppet's hold of his tail ends here with no release from its owner (it left): he drops */
+static void coop_b1_drop(daKpa_c *k, daKpaTail_c *t) {
+    if (t != 0 && t->m_state == COOP_B1_TAIL_HOLD && t->m_held_player != g_players[0]) {
+        if (t->m_held_player != 0 && t->m_held_player->m_held_obj == t)
+            t->m_held_player->m_held_obj = 0;
+        t->m_state = COOP_B1_TAIL_COOL;
+        t->m_timer = 0;
+        t->m_held_player = 0;
+        if (k->m_hold_state == COOP_B1_HOLD_HELD) {
+            k->on_tail_released();
+            k->m_hold_state = COOP_B1_HOLD_AFTER;
+        }
+    }
+    s_b1.holder = COOP_AID_NONE;
+}
+static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
+    daKpa_c *k = (daKpa_c *)a;
+    daKpaTail_c *t = coop_b1_tail(k);
+    int from = e->from & 3;
+    if (e->type != COOP_WEV_CLASS)
+        return;
+    B1_ST(1);
+    switch (e->arg[0]) {
+    case COOP_B1_EV_GRAB:
+        B1_ST(8);
+        if (s_b1.weHold || (s_b1.holder != COOP_AID_NONE && s_b1.holder != from))
+            s_b1.pend = (u8)from; /* (one holds him: the owner's ruling says, coop_b1_frame) */
+        else
+            coop_b1_hold(k, t, from);
+        break;
+    case COOP_B1_EV_REL_NOW:
+    case COOP_B1_EV_REL_AFTER: {
+        daPly_c *p = coop_world_player(from);
+        s32 sw;
+        if (s_b1.holder != from || k->m_hold_state != COOP_B1_HOLD_HELD)
+            break;
+        B1_ST(10);
+        sw = (s16)coop_b1_get16(e->arg + 1);
+        if (t != 0) { /* (the tail's act_holding, its holder's) */
+            t->m_state = COOP_B1_TAIL_COOL;
+            t->m_timer = 0;
+            t->m_held_player = 0;
+        }
+        if (p != 0 && t != 0 && p->m_held_obj == t)
+            p->m_held_obj = 0;
+        k->on_tail_released();
+        k->m_swing_speed = sw;
+        k->m_angle.y = (s16)coop_b1_get16(e->arg + 3);
+        k->m_angle.x = (s16)-(sw < 0 ? -sw : sw);
+        k->m_hold_state = e->arg[0] == COOP_B1_EV_REL_NOW ? COOP_B1_HOLD_NOW : COOP_B1_HOLD_AFTER;
+        s_b1.holder = COOP_AID_NONE;
+        break;
+    }
+    case COOP_B1_EV_MINE: {
+        daKirai_c *m = coop_b1_mine(coop_b1_get16(e->arg + 1));
+        B1_ST(6);
+        if (m != 0 && m->m_state_index == COOP_B1_MINE_ARMED)
+            m->explode();
+        if (coop_world_decides(k))
+            break;
+        k->m_health = (s8)e->arg[3];
+        if (k->m_hold_state != COOP_B1_HOLD_NONE) { /* (his launch, if still to come here: past) */
+            k->m_hold_state = COOP_B1_HOLD_NONE;
+            k->m_hold_step = 0;
+            k->m_angle.x = 0;
+            k->set_tangible(1);
+        }
+        if (k->m_state != e->arg[4])
+            coop_b1_force(k, e->arg[4], e->arg[5]);
+        else
+            s_b1.ep = e->arg[5];
+        break;
+    }
+    case COOP_B1_EV_INTRO:
+        s_b1.introMask |= (u8)(1u << from);
+        break;
+    case COOP_B1_EV_ASK:
+        if (coop_world_decides(k) && k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_WAIT && !s_b1.talkGiven) {
+            s_b1.talkGiven = 1; /* his talk is the one who came first's */
+            coop_world_give(coop_world_wid(k), (u8)from);
+        }
+        break;
+#if B1_KEY
+    case COOP_B1_EV_KEY:
+        if (!s_b1.keyBy)
+            s_b1.keyBy = (u8)(from + 1);
+        break;
+#endif
+#if B1_SKY
+    case COOP_B1_EV_PIECE:
+        coop_b1_piece_in(e->arg[1]);
+        break;
+#endif
+    case COOP_B1_EV_REARM: {
+        daKirai_c *m = coop_b1_mine(coop_b1_get16(e->arg + 1));
+        if (m != 0 && m->m_state_index == COOP_B1_MINE_SPENT)
+            m->rearm();
+        break;
+    }
+    }
+}
+/* our player's meeting with his body: not sent (it only hurts the one who meets him, there) */
+static int coop_b1_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
+    (void)cc;
+    (void)w;
+    (void)flags;
+    return kind != 2 && t != 0 && t->actor_id_value == PROFILE_KOOPA;
+}
+
+/* ---- each frame (coop_world_pkg_frame: before the records, before the stage) ---- */
+/* our player let go of his tail by losing the race for it (another's grab holds) */
+static void coop_b1_lost(daKpa_c *k, daKpaTail_c *t, int to) {
+    daPly_c *p = g_players[0];
+    s_b1.weHold = 0;
+    s_b1.lostN = 0;
+    s_b1.giveAt = 0;
+    s_b1.holder = COOP_AID_NONE;
+    if (p != 0 && p->m_held_obj == t) {
+        u8 slot = g_active_player_slot;
+        p->m_held_obj = 0;
+        g_active_player_slot = p->m_player_no;
+        p->change_state(st_walk);
+        g_active_player_slot = slot;
+    }
+    k->m_grabbed_player = 0;
+    k->m_hold_state = COOP_B1_HOLD_NONE;
+    if (to != COOP_AID_NONE)
+        coop_b1_hold(k, t, to);
+}
+static void coop_b1_tail_frame(daKpa_c *k, daKpaTail_c *t, int me) {
+    CoopWid w = coop_world_wid(k);
+    u8 o = coop_world_owner(w);
+    if (t->m_state == COOP_B1_TAIL_HOLD && t->m_held_player == g_players[0] && !s_b1.weHold) {
+        u8 p = (u8)me; /* our player took his tail (its act_free, our last frame): ours until he lands */
+        s_b1.weHold = 1;
+        s_b1.relSent = 0;
+        s_b1.giveAt = 0;
+        s_b1.lostN = 0;
+        s_b1.holder = (u8)me;
+        coop_world_claim(w);
+        coop_b1_send(k, COOP_B1_EV_GRAB, &p, 1);
+        B1_ST(7);
+        return;
+    }
+    if (s_b1.weHold) {
+        if (o != COOP_AID_NONE && o != me && !s_b1.relSent) {
+            if (++s_b1.lostN > COOP_B1_LOST)
+                coop_b1_lost(k, t, s_b1.pend == o ? o : COOP_AID_NONE);
+        } else {
+            s_b1.lostN = 0;
+        }
+        if (s_b1.giveAt != 0 && s_b1.f >= s_b1.giveAt) {
+            if (!coop_world_am_authority())
+                coop_world_give(w, coop_world_authority());
+            s_b1.weHold = 0;
+            s_b1.giveAt = 0;
+            s_b1.holder = COOP_AID_NONE;
+        }
+        return;
+    }
+    if (s_b1.pend != COOP_AID_NONE && s_b1.pend == o && s_b1.holder != o && k->m_hold_state == COOP_B1_HOLD_HELD) {
+        if (++s_b1.lostN > COOP_B1_LOST) { /* (two grabs at once: the owner's holds) */
+            s_b1.lostN = 0;
+            coop_b1_hold(k, t, o);
+        }
+    }
+    if (s_b1.holder != COOP_AID_NONE && !((coop_world_members() >> s_b1.holder) & 1)) {
+        coop_b1_drop(k, t); /* (its holder left) */
+        return;
+    }
+    if (s_b1.holder != COOP_AID_NONE && t->m_state == COOP_B1_TAIL_HOLD) {
+        daPly_c *p = coop_world_player(s_b1.holder);
+        if (p != 0 && t->m_held_player == p) { /* a puppet holds it: its owner's release only */
+            s16 y = p->m_angle.y;
+            t->m_hold_countdown = COOP_B1_HOLD_FRAMES;
+            p->m_held_obj = t;
+            p->m_angle_y_speed = (s16)(y - s_b1.pupYaw); /* (his swing's tilt: held_update) */
+            s_b1.pupYaw = y;
+        }
+    }
+}
+#if B1_KEY
+static void coop_b1_key_frame(daKpa_c *k) {
+    daObjKey_c *key;
+    daPly_c *p;
+#if B1_LV == 0
+    if (k->m_variant_id == COOP_B1_SKY)
+        return;
+#endif
+    if (k->m_state != COOP_B1_DEFEATED)
+        return;
+    key = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0);
+    if (key == 0)
+        return;
+    if (!s_b1.keySent && !s_b1.keyBy && key->m_anim_id == COOP_B1_KEY_CARRY && key->m_player == g_players[0]) {
+        u8 kind = 0; /* our player took it */
+        s_b1.keySent = 1;
+        coop_b1_send(k, COOP_B1_EV_KEY, &kind, 1);
+        return;
+    }
+    if (!s_b1.keyBy || key->m_anim_id != 0 || (p = coop_world_player(s_b1.keyBy - 1)) == g_players[0])
+        return;
+    if (p == 0) {
+        key->mark_for_destruction(); /* (taken by one gone since: ours came out after, nobody's) */
+        return;
+    }
+    key->set_collect_anim(COOP_B1_KEY_CARRY); /* another's: it goes with its puppet (start_collect's carry) */
+    key->m_player = p;
+    key->m_pos = p->m_pos;
+    key->m_angle.y = p->m_angle.y;
+    key->m_flags &= ~COOP_B1_KEY_HIDDEN;
+}
+#endif
+static void coop_b1_frame(void) {
+    daKpa_c *k = coop_b1_bowser();
+    daKpaTail_c *t;
+    if (k == 0)
+        return;
+    coop_b1_hooks();
+    s_b1.f++;
+    if (!coop_world_on()) {
+        if (s_b1.on) { /* (alone again: his retail code) */
+            coop_b1_drop(k, coop_b1_tail(k));
+            if (k->m_state == COOP_B1_INTRO && k->m_talk_step >= COOP_B1_TALK_OVER) {
+                k->m_state = s_b1.introHeld ? s_b1.introNext : coop_b1_fight_start(k); /* (his intro held here over the others':
+                                                                                         his fight now, nothing else starts it) */
+                k->m_step = 0;
+                k->m_timer = 0;
+            }
+            coop_b1_reset(s_b1.uid);
+        }
+        return;
+    }
+    s_b1.on = 1;
+    s_b1.onF++;
+#if B1_SKY
+    if (coop_b1_is_sky(k))
+        coop_b1_fallen(); /* (the pieces seen up: his snapshot's mask, whoever decides him later) */
+#endif
+    t = coop_b1_tail(k);
+    if (t != 0)
+        coop_b1_tail_frame(k, t, coop_world_me());
+#if B1_KEY
+    coop_b1_key_frame(k);
+#endif
+    if (s_b1.ep != s_b1.snapEp && coop_world_decides(k) && coop_b1_want(k)) {
+        u8 d[COOP_B1_SNAP]; /* his change out at once, first (the scan's turn may be frames away) */
+        coop_b1_put(k, d);
+        if (coop_world_snap_now(coop_world_wid(k), d, COOP_B1_SNAP))
+            s_b1.snapEp = s_b1.ep;
+    }
+    if (!s_b1.introSent && k->m_talk_step >= COOP_B1_TALK_OVER && k->m_state != COOP_B1_DEFEATED) {
+        s_b1.introSent = 1; /* our intro talk is over */
+        coop_b1_send(k, COOP_B1_EV_INTRO, 0, 0);
+    }
+}
+/* his class (the core asks for it each time: coop_world_lv_class) */
+static CoopWorldClass s_b1_cls = {PROFILE_KOOPA, COOP_B1_SNAP, COOP_WCF_ALWAYS, coop_b1_put, coop_b1_take, coop_b1_event, coop_b1_want};
+static const CoopWorldClass *coop_b1_cls(u16 profile) {
+    return profile == PROFILE_KOOPA ? &s_b1_cls : 0;
+}

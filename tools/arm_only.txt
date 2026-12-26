@@ -25,6 +25,17 @@ coop_g7a_common
 coop_crash_terminate
 # coop_crash.cpp, coop_crash_hold_thread: its address in a held thread's pc_plus4, a context whose CPSR says ARM (B, 92369db)
 coop_crash_hold
+# coop_world/w_b1.inc (WP-B1), coop_b1_hooks: BLs written into Bowser's overlay (ov060) at each load, one copy
+# a level overlay (namespaces coop_b1_36, _38, _40)
+_ZN10coop_b1_3614coop_b1_loop_aEP7daKpa_c
+_ZN10coop_b1_3618coop_b1_hit_mine_aEP7daKpa_c
+_ZN10coop_b1_3615coop_b1_rearm_aEP9daKirai_c
+_ZN10coop_b1_3814coop_b1_loop_aEP7daKpa_c
+_ZN10coop_b1_3818coop_b1_hit_mine_aEP7daKpa_c
+_ZN10coop_b1_3815coop_b1_rearm_aEP9daKirai_c
+_ZN10coop_b1_4014coop_b1_loop_aEP7daKpa_c
+_ZN10coop_b1_4018coop_b1_hit_mine_aEP7daKpa_c
+_ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 
 # '!': a hook site with room for one B (a function shorter than 8 bytes whose address mods/extra takes; brcheck
 # fails on one this list does not name): its hook is one B to an ARM target above, checked by hand.

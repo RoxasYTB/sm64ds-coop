@@ -240,7 +240,7 @@ static int coop_wph_owl_want(const dActor_c *a) {
     int st = coop_wph_owl_st(o);
     if (st != COOP_WPH_OS_HOVER && st != COOP_WPH_OS_TALK)
         return 0; /* (asleep: nothing shown; carrying: its rider's records; going home: the same everywhere) */
-    return r == 0 || (u8)(st | (o->m_talk_state & 3) << 3) != r->snapSt || s_w.s.F - r->snapF >= COOP_WPH_OWL_EVERY;
+    return r == 0 || (u8)(st | (o->m_talk_state & 3) << 3) != r->snapSt || (u32)(s_w.s.F - r->snapF) >= COOP_WPH_OWL_EVERY;
 }
 static void coop_wph_owl_take(dActor_c *a, const u8 *d, s32 age) {
     daOwl_c *o = (daOwl_c *)a;
@@ -494,7 +494,7 @@ static void coop_wph_mky_frame(void) {
     }
     coop_wph_mky_sync();
     m = (daMky_c *)coop_wph_ref(&s_wph_mky.mky);
-    if (m == 0 && s_w.s.F - s_wph_mky.findF >= COOP_WPH_SCAN) {
+    if (m == 0 && (u32)(s_w.s.F - s_wph_mky.findF) >= COOP_WPH_SCAN) {
         s_wph_mky.findF = s_w.s.F;
         m = (daMky_c *)dActor_c::find_with_actor_id(PROFILE_MONKEY_STAR, 0);
         coop_wph_ref_set(&s_wph_mky.mky, m);
@@ -580,7 +580,7 @@ static void coop_wph_frame(void) {
         return;
     }
     coop_wph_sync();
-    if (s_w.s.F - s_wph.scanF >= COOP_WPH_SCAN) {
+    if ((u32)(s_w.s.F - s_wph.scanF) >= COOP_WPH_SCAN) {
         s_wph.scanF = s_w.s.F;
         coop_wph_scan();
     }
@@ -646,7 +646,7 @@ static void coop_wph_dsy_ev(dActor_c *a, const CoopWorldEv *e) {
 }
 static daDossy_c *coop_wph_dsy_get(void) {
     dActor_c *a = coop_wph_ref(&s_wph_dsy.ref);
-    if (a == 0 && s_w.s.F - s_wph_dsy.findF >= COOP_WPH_SCAN) {
+    if (a == 0 && (u32)(s_w.s.F - s_wph_dsy.findF) >= COOP_WPH_SCAN) {
         s_wph_dsy.findF = s_w.s.F;
         a = dActor_c::find_with_actor_id(PROFILE_DOSSY, 0);
         coop_wph_ref_set(&s_wph_dsy.ref, a);
@@ -676,7 +676,7 @@ static void coop_wph_dsy_put(const dActor_c *a, u8 *d) {
 }
 static int coop_wph_dsy_want(const dActor_c *a) {
     (void)a;
-    return !s_wph_dsy.ridden && s_w.s.F - s_wph_dsy.snapF >= COOP_WPH_DSY_EVERY; /* (ridden: each frame, ours) */
+    return !s_wph_dsy.ridden && (u32)(s_w.s.F - s_wph_dsy.snapF) >= COOP_WPH_DSY_EVERY; /* (ridden: each frame, ours) */
 }
 /* its push down by its head's frames (update_head_down: 10 a frame to 100, then 5 back to 0) */
 static s32 coop_wph_dsy_push(s32 n) {
@@ -806,7 +806,7 @@ static void coop_wph_dsy_frame(void) {
             coop_world_claim(w); /* (its lift is its head rider's) */
             WPH_ST(8);
         }
-    } else if (!mine && s_w.s.F - s_wph_dsy.onF > COOP_WPH_DSY_OFF) {
+    } else if (!mine && (u32)(s_w.s.F - s_wph_dsy.onF) > COOP_WPH_DSY_OFF) {
         for (k = 0; k < 4; k++)
             if (coop_wph_pup(k) != 0 && s_w.pup[k].floorWid == w) {
                 coop_world_give(w, (u8)k); /* (our player off it: to one who stands on it) */

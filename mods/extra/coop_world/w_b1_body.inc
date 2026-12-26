@@ -226,24 +226,38 @@ static int coop_b1_peer_here(void) {
             return 1;
     return 0;
 }
+/* 1: states from two other consoles or more seen (3 or 4 players: one reaches another child through the host's relay,
+   in slices; a console gone stays counted, it only waits longer) */
+static int coop_b1_many(void) {
+    int a, n = 0, me = coop_get_local_aid();
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopPlayerState *st = coop_get_peer_state(a);
+        if (a != me && st != 0 && st->magic != 0)
+            n++;
+    }
+    return n > 1;
+}
 /* (co-op, no session in his level yet: others may be coming in with ours, 26/12 15:14 in the lab: his intro camera
    begun on both consoles at his first frame, 5 frames before their session) his intro camera held back. For
    COOP_B1_CAM_LOOK_F frames it looks for another player in his level: none, it begins (ours alone, or the first to
    come: his decider when the others come; 26/12 15:37 in the lab, alone, the whole wait showed our own camera
    through the level's star wipe, then a cut); one, it waits for the session, at most COOP_B1_CAM_WAIT_F frames
-   (ours alone then: his intro as retail's, a little late). In the session it begins on his decider's console only
-   (coop_b1_cine) */
+   (ours alone then: his intro as retail's, a little late). With 3 or 4 players no look (the others' states come late):
+   it waits for a session COOP_B1_CAM_WAIT4_F frames. In the session it begins on his decider's console only, its
+   authority final (coop_b1_cine) */
 static void coop_b1_cam_wait(daKpa_c *k) {
+    int many;
     if (k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO) {
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_RELEASE;
         return;
     }
-    if (!s_b1.camSeen && s_b1.camWaitF < COOP_B1_CAM_WAIT_F && coop_is_active())
+    many = coop_b1_many();
+    if (!many && !s_b1.camSeen && s_b1.camWaitF < COOP_B1_CAM_WAIT_F && coop_is_active())
         s_b1.camSeen = (u8)coop_b1_peer_here();
-    if (!coop_is_active() || s_b1.camWaitF >= COOP_B1_CAM_WAIT_F ||
-        (!s_b1.camSeen && s_b1.camWaitF >= COOP_B1_CAM_LOOK_F)) {
-        s_b1.camWaitF = COOP_B1_CAM_WAIT_F; /* (begun: never held back again in this visit) */
+    if (!coop_is_active() || s_b1.camWaitF >= (many ? COOP_B1_CAM_WAIT4_F : COOP_B1_CAM_WAIT_F) ||
+        (!many && !s_b1.camSeen && s_b1.camWaitF >= COOP_B1_CAM_LOOK_F)) {
+        s_b1.camWaitF = COOP_B1_CAM_BEGUN;
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_START;
         return;
@@ -258,7 +272,7 @@ static void coop_b1_cine(daKpa_c *k) {
     int dec = coop_world_decides(k);
     u32 mark = 0;
     if (k->m_cutscene_step == COOP_B1_CAM_WAIT &&
-        (!intro || coop_world_auth_final() || ++s_b1.camWaitF >= COOP_B1_CAM_WAIT_F))
+        (!intro || coop_world_auth_final() || ++s_b1.camWaitF >= COOP_B1_CAM_FINAL_F))
         k->m_cutscene_step = intro && dec ? COOP_B1_CAM_START : COOP_B1_CAM_RELEASE; /* (held back: begun on his decider's only) */
     if (k->m_cutscene_step != COOP_B1_CAM_START && k->m_cutscene_step != COOP_B1_CAM_RELEASE &&
         k->m_cutscene_step != COOP_B1_CAM_WAIT && (!intro || !dec)) {

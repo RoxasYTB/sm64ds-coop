@@ -739,10 +739,13 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    COOP_NOLS (no lockstep: nols.inc, coop_world.cpp) adds bytes there too: 28 more
    here, then 20 more for coop_find_object's dying test (12 bytes, wbt_state.cpp's
    code is among the extras) and the lab's cmd 3 form (16, lean only): _dadd back at
-   1.3.8's phase, 20 mod 32, in lean and release alike.
+   1.3.8's phase, 20 mod 32, in lean and release alike. Debug builds only: 8 more for
+   the lab's cmd 3 waiting for a level (24 bytes of lab.inc).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
-#if COOP_NOLS
+#if COOP_NOLS && COOP_DEBUG
+extern "C" const u8 coop_layout_pad[64] = {'p', 'a', 'd'};
+#elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[56] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};

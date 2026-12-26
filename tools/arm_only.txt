@@ -56,6 +56,15 @@ _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 +coop_ply_vulnerable
 +coop_g7a_route
 +CoopWridePup::*
+# the packages' ARM entry points (mods/*.cpp's asm b lands on ARM; brcheck checks those relocations): WP-H's
+# release_owl, G7a's mole route, G7b's kill and forward; on to their Thumb bodies (WP-B4's: below, its own lines)
++coop_wph_release_owl
++coop_g7a_mole_route
++coop_g7b_kill_by_attack
++coop_g7b_fwd
+# FX_MUL's long multiply inline (Thumb has none): w_wpl_core.inc's wpl_mul (WP-L), coop_cannon.cpp's aim step (WP-C)
++wpl_mul
++coop_cannon_aim_step
 # coop_native.cpp: callers of a retail body's copy (coop_hook's tramp: a code buffer called through a cast)
 +coop_take_damage
 +coop_add_system

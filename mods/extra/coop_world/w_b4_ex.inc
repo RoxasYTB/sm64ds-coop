@@ -25,6 +25,8 @@ static daKing_Donketu_c::MachineState *s_b4_cst[B4C_N] = {
 /* a console that came (bss: 0 at each load; a new stage here: our player's id) */
 #define B4C_HOLD_MEET 300 /* frames his intro waits at most, a console here, till we meet it */
 #define B4C_HOLD_SNAP 90  /* ...met, till the authority's word (its snapshot; beaten there: its event) */
+#define B4C_HOLD_CALM 30  /* frames a hold goes on, its reason gone, before it ends (a meeting's gaps: the peers'
+                             flags while a session forms, a provisional authority) */
 static struct {
     u32 ply;      /* our player's unique_id (another: another stage, all again) */
     u16 hold;     /* frames his intro waited */
@@ -33,6 +35,7 @@ static struct {
     u8 beaten;    /* 1: beaten here (his fall on): told to a console that came */
     u8 told;      /* (the authority) ...told to the member s_b4.gen counts */
     u8 gen;
+    u8 calm;      /* frames held since its reason went */
 } s_b4c;
 
 /* ======== Chief Chilly (daKing_Donketu_c) ======== */
@@ -119,24 +122,30 @@ static int coop_b4_cset_t(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p
 /* (the talker in his intro) 1: it waits, a console here may be fighting him (the authority's word
    puts him where the fight is: coop_b4_ccatch) */
 static int coop_b4_chilly_hold(daPly_c *me) {
-    int k;
+    int k, why = 0;
     if (s_b4c.intro)
         return 0;
-    if (me->get_talk_state() == PLAYER_TALK_NONE) {
-        if (s_w.on) {
-            if (!coop_world_am_authority() && !s_b4c.seen && s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP) {
-                s_b4c.hold++;
-                B4_ST(17);
-                return 1;
-            }
-        } else if (s_b4c.hold < B4C_HOLD_MEET) {
+    if (me->get_talk_state() == PLAYER_TALK_NONE && s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP) {
+        if (s_w.on)
+            /* met: till the authority's word, unless we are the authority for good. A pick made before every
+               member's frames in the level are known (authMask 0xff) is ours at first, even as a newcomer:
+               the member longest here is the authority once they are */
+            why = !s_b4c.seen && (!coop_world_am_authority() || s_w.authMask == 0xff);
+        else if (s_b4c.hold < B4C_HOLD_MEET)
             for (k = 1; k < 4; k++)
-                if (coop_is_peer_in_stage(k, SUBLEVEL_EX_WARIO, 0)) {
-                    s_b4c.hold++;
-                    B4_ST(17);
-                    return 1;
-                }
+                if (coop_is_peer_in_stage(k, SUBLEVEL_EX_WARIO, 0))
+                    why = 1;
+        if (why)
+            s_b4c.calm = 0;
+        else if (s_b4c.hold != 0 && !s_b4c.seen && !(s_w.on && coop_world_am_authority()) && s_b4c.calm < B4C_HOLD_CALM) {
+            s_b4c.calm++;
+            why = 1; /* (held, its reason gone a few frames: a gap while the session forms) */
         }
+    }
+    if (why) {
+        s_b4c.hold++;
+        B4_ST(17);
+        return 1;
     }
     s_b4c.intro = 1; /* (ours from now: none here, we are the authority, or its intro is not over) */
     return 0;

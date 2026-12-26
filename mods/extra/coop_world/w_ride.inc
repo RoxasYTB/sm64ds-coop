@@ -619,8 +619,13 @@ CoopLvPkg coop_lv14_g6 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv1
    frames late), their copies leave at the event, set on by the updates they
    missed (G12's coop_wclk_shift: more updates, or a hold, the tick left
    alone). Two passengers at once: the earliest tick holds. A copy more than
-   COOP_WRIDE_GO_MAX behind (a member come late) asks its decider's whole
-   state (G12's coop_wclk_copy).
+   COOP_WRIDE_GO_MAX behind (a member come late): WF's rising step and the
+   fire sea's elevator (their way needs their passenger again at their foot)
+   ask their decider's whole state (G12's coop_wclk_copy, its net in their
+   levels' overlays); the others replay their whole way, their passenger's
+   puppet on them (the path lifts, the carpets: a lift that returns when left
+   has its 300 again at each frame's first update from the puppet's stood_on;
+   G12's copy takes no actor over 0x3fc, nor any in HMC or the pyramid).
    Their behavior priorities (their profile ids, 31 to 140) are under the
    players' (191): each updates before every player in a frame. A departure
    in its passenger's step (the path lifts' after_clsn, the step's m_move)
@@ -686,11 +691,15 @@ static int coop_wride_go_st(dActor_c *a, s32 *since, int leave) {
             n = (-t->m_speed.y * 161) >> 16; /* (its fall's frames, from still: -speed / 0x199, under 209 of them) */
             break;
         }
-        case PROFILE_DP_LIFT: { /* (STATE_IDLE 0, SHAKE 1 from its first shake) */
+        case PROFILE_DP_LIFT: { /* (STATE_IDLE 0, SHAKE 1 from its first shake, SINK 2, SETTLE 3) */
             daDpLift_c *p = (daDpLift_c *)a;
             s = &p->m_state;
             f = p->m_had_clsn;
-            n = p->m_shake_timer;
+            n = p->m_shake_timer; /* (its shakes; on its sink, their 9 and its steps of 10 down from its top: units / 10
+                                     as * 6554 >> 16, exact under 16380; settled, as many: its settling not counted, a
+                                     copy set on by that many settled at the same place) */
+            if (p->m_state >= 2)
+                n = 9 + ((((p->m_base_pos.y - p->m_pos.y) >> 12) * 6554) >> 16);
             if (leave)
                 p->m_shake_timer = 0;
             break;
@@ -748,6 +757,13 @@ static void coop_wride_go_look(dActor_c *a, CoopWid w) {
     /* the one that waited under our player at the last look: on its way since, ours to tell */
     b = s_wride_go.look == COOP_WID_NONE ? 0 : s_wride_go.look == w ? a : coop_world_find(s_wride_go.look);
     st = b != 0 ? coop_wride_go_st(b, &since, 0) : -1;
+    if (st < 0 && a != 0 && s_wride_go.inWid == COOP_WID_NONE && coop_wride_go_st(a, &since, 0) == 0 && since > 0) {
+        b = a; /* (on its way under our player, no departure known in this level: it left with our player on it before
+                  any look, a warp's entry onto it (the pyramid's lift): ours to tell, its tick less its updates on its
+                  way; a path lift's since is 0, never told so) */
+        st = 0;
+        s_wride_go.look = w;
+    }
     if (st == 0) {
         s_wride_go.wid = s_wride_go.inWid = s_wride_go.look; /* (the departure our copy follows: a tell of an earlier one sets it on) */
         s_wride_go.t0 = s_wride_go.inT0 = (u16)(COOP_ACTOR_TICK(b) - since);
@@ -783,14 +799,16 @@ extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
     CoopWid w = e->wid;
     u16 t0 = coop_w_get16(e->arg + 1);
     s32 n, since;
-    int st = coop_wride_go_st(a, &since, 0);
+    int st = coop_wride_go_st(a, &since, 0), cp;
     if (st < 0 || (w == s_wride_go.inWid && t0 == s_wride_go.inT0))
         return;
+    cp = a->actor_id_value == PROFILE_BK_LIFT01 || a->actor_id_value == PROFILE_KM2_AGARU; /* (its whole state when too
+                                                                                                late: the others replay) */
     if (st > 0) { /* (it waits here) */
         n = (s16)(u16)(COOP_ACTOR_TICK(a) - t0); /* (the updates since it left there) */
         if (n < -COOP_WCLK_SHIFT_MAX)
             return; /* (our tick far behind: a copy still coming to its phase, the next tell) */
-        if (n <= COOP_WRIDE_GO_MAX) {
+        if (n <= COOP_WRIDE_GO_MAX || !cp) {
             coop_wride_go_st(a, &since, 1); /* (it leaves) */
             if (s_wride_go.look == w)
                 s_wride_go.look = COOP_WID_NONE; /* (our player on it: not its departure) */
@@ -802,7 +820,7 @@ extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
     }
     s_wride_go.inWid = w;
     s_wride_go.inT0 = t0; /* (this tell's again: not again) */
-    if (n > COOP_WRIDE_GO_MAX) {
+    if (n > COOP_WRIDE_GO_MAX && cp) {
         coop_wclk_copy(a); /* (too long to replay, still waiting or left that late here (a member come late, its
                               player on it before the tell): its decider's state) */
         WRIDE_ST(14);

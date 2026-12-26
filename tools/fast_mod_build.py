@@ -277,9 +277,16 @@ def coop_fit(raw, unit):
     import layout
     import trim
     stock = elf.Object.read((BUILD / "obj" / unit.path).with_suffix(".o").read_bytes())
+    ztv_before = {id(r): (r.symbol.name, r.addend) for _, (_, _, rows) in stock.relocs.items() for r in rows
+                  if r.type == trim.R_ARM_ABS32 and r.symbol is not None and r.symbol.name.startswith("_ZTV")}
     sfit = trim.Fit(stock, unit).run()
     sfit.unknown_names, sfit.bound = set(), {}
     trim.apply(stock, sfit)
+    # the vtables the ROM holds at their address point (a gap object's, no header): trim.apply took the 8 bytes of
+    # our compiler's header off the stock's references to them; ours need the same (WP-B4: Chief Chilly's vptr 8 bytes
+    # on, his create slot read after_init_resources, he was never created and level 49 never began)
+    ztv_point = {ztv_before[id(r)][0] for _, (_, _, rows) in stock.relocs.items() for r in rows
+                 if id(r) in ztv_before and r.addend == ztv_before[id(r)][1] - 8}
     where = {}
     for sym in stock.symbols:
         if sym.defined and sym.section is not None and sym.section.alloc and sym.name and \
@@ -353,6 +360,8 @@ def coop_fit(raw, unit):
             if name not in imports:
                 imports[name] = elf.Symbol(name, 0, 0, elf.STB_GLOBAL, elf.STT_NOTYPE, 0, None, elf.SHN_UNDEF)
             r.symbol = imports[name]
+            if r.type == trim.R_ARM_ABS32 and name in ztv_point and r.addend >= 8:
+                r.addend -= 8
     syms = [s for s in obj.symbols if s.section is None or not s.section.alloc or id(s.section) in kept_ids]
     syms = [s for s in syms if s.defined or s is imports.get(s.name)]
     defined = {s.name for s in syms if s.defined and s.name}

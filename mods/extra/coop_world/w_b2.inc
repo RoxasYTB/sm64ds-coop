@@ -59,8 +59,8 @@ extern "C" void sound_set_range0(void);
 #define B2_TALK    0xb1 /* arg[1] B2_TALK_*, arg[2] 0 its talk began, 1 its talk is over (the sender's player talked) */
 #define B2_GRAB    0xb2 /* King Bob-omb took the sender's player in his hands */
 #define B2_PATTERN 0xb3 /* Eyerok's body: arg[1] s_fight_phase, arg[2] its body state (4..9: s_body_patternN_state) */
-#define B2_KNOCK   0xb4 /* the Goomboss's knockback, its hit's console's (after its B2_HURT): arg[1] B2_KNOCK_*, arg[2] his
-                           size after (his HP) */
+#define B2_KNOCK   0xb4 /* his knockback, its hit's console's (after its B2_HURT): the Goomboss's, arg[1] B2_KNOCK_*, arg[2]
+                           his size after (his HP); King Bob-omb's (a blast), arg[2] his HP after */
 #define B2_KNOCK_BACK 1 /* hit from behind (retail: ANIM_DAMAGE_B, knocked on along his walk; else from the front, back) */
 #define B2_KNOCK_DIR  2 /* his m_direction +1 (else -1) */
 #define B2_KNOCK_ON   0x80 /* (CoopB2.knock: one came; bits 2-3 the HP it is for) */
@@ -113,8 +113,8 @@ struct CoopB2 {
     u8 cine;            /* 26 (36 in debug builds) the camera rule: its cinematic's trigger, aid + 1 (0: none), its mark
                                  for its next update (coop_b2_cine_put) */
     u8 waker;           /* 27 (37) Eyerok: its wake's trigger, aid + 1 (0: asleep; two wakes: the lower aid's) */
-    u8 knock;           /* 28 (38) the Goomboss: his last knockback as its hit's console played it (B2_KNOCK_*, the HP
-                                 it is for in bits 2-3; 0: none came) */
+    u8 knock;           /* 28 (38) his last knockback as its hit's console played it (B2_KNOCK: B2_KNOCK_ON, the HP it is
+                                 for in bits 2-3; the Goomboss: its side, his direction (B2_KNOCK_*); 0: none came) */
 };
 #define B2_SENT_INTRO      1
 #define B2_SENT_INTRO_END  2
@@ -465,8 +465,9 @@ static int coop_b2_kbo_st(daBombking_c *k) { /* (B2_KST_N: none of them) */
 }
 static void coop_b2_kbo_set(daBombking_c *k, int st) { k->king_bob_omb_set_state(k_b2_kbo_st[st]); }
 /* down to hp by his own landing: a hop in place, his HP one more (the
-   landing's sounds, dust, damage and, at 0, his defeat talk) */
-static void coop_b2_kbo_force(daBombking_c *k, int hp) {
+   landing's sounds, dust, damage and, at 0, his defeat talk); by a blast (its console's B2_KNOCK for that HP
+   came): retail's knockback, its hops at that console's place (coop_lv06_b2_take) */
+static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
     int st = coop_b2_kbo_st(k);
     if (B2_KBO_IN(st, B2_KBO_HANDS)) {
         if (hp > 0) /* (a player in his hands: no hop, his HP only) */
@@ -481,6 +482,11 @@ static void coop_b2_kbo_force(daBombking_c *k, int hp) {
         return;
     }
     k->m_health = hp + 1;
+    if ((s->knock & B2_KNOCK_ON) && ((s->knock >> 2) & 3) == hp) {
+        coop_b2_kbo_set(k, B2_KST_KNOCKBACK); /* (enter_knockback: his HP one less, his first hop) */
+        B2ST(4);
+        return;
+    }
     coop_b2_kbo_set(k, B2_KST_THROWN);
     k->m_horz_speed = 0; /* (in place) */
     B2ST(4);
@@ -526,6 +532,7 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     /* his retail reset at home, alone long enough (full HP, his intro again): out as the authority's */
     if (st == B2_KST_INACTIVE && k->m_health == B2_KBO_HP && s->hp[0] < B2_KBO_HP && coop_world_am_authority()) {
         s->hp[0] = B2_KBO_HP;
+        s->knock = 0; /* (a knockback of before: none of these HP) */
         coop_b2_send(s->wid, B2_HURT, 0, B2_KBO_HP, B2_HURT_RESET);
     }
     /* a remote throw's landing is its thrower's to count */
@@ -607,8 +614,10 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
             B2ST(7);
         }
     }
-    /* his decider is the authority again once he is down (G5's claim made the holder his) */
-    if (st != B2_KST_HELD && st != B2_KST_THROWN && coop_world_owner(s->wid) == me && !coop_world_am_authority()
+    /* his decider is the authority again once he is down (G5's claim made the holder his; a blast of ours, us
+       till he is up) */
+    if (st != B2_KST_HELD && st != B2_KST_THROWN && st != B2_KST_KNOCKBACK && coop_world_owner(s->wid) == me &&
+        !coop_world_am_authority()
 #ifdef COOP_WH_GRAB
         && coop_world_held_pinned(s->wid) < 0
 #endif
@@ -617,6 +626,14 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     /* the camera rule: his star (born in his update, tick_defeated once his talker's talk is over) his talker's
        (retail: his last holder; another's: our camera as his update found it) */
     st = coop_b2_kbo_st(k); /* (as he is now: an enter of his may have moved him on) */
+    /* his knockback by our blast (its B2_HURT out just now): his copies hop it too, at our place, ours to decide
+       till he is up (retail's hops turn at random near the arena's centre, each console its own; the lab, b2-s32:
+       knocked back here, in place there, 850 apart for 7 s) */
+    if (st == B2_KST_KNOCKBACK && s->st != B2_KST_KNOCKBACK && s->by == me) {
+        coop_b2_send(s->wid, B2_KNOCK, 0, (u8)(k->m_health < 0 ? 0 : k->m_health), 0);
+        if (!coop_world_am_authority())
+            coop_world_claim(s->wid);
+    }
     s->cine = st == B2_KST_DEFEATED ? coop_b2_tag(k->m_talking_player, (u8)(coop_world_me() + 1)) : 0;
     s->st = (u8)st;
     s->sub = k->m_action_step;
@@ -628,8 +645,18 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
         s8 hp = (s8)e->arg[2];
         if (e->from == coop_world_authority() && hp > s->hp[0] && hp <= B2_KBO_HP) {
             s->hp[0] = hp;
+            s->knock = 0;
             if (k->m_health < hp)
                 k->m_health = hp;
+        }
+        return;
+    }
+    if (e->arg[0] == B2_KNOCK) { /* (its blast's console's, after its B2_HURT) */
+        s8 hp = (s8)e->arg[2];
+        s->knock = (u8)(B2_KNOCK_ON | (hp & 3) << 2);
+        if (st == B2_KST_THROWN && k->m_horz_speed == 0 && k->m_health == hp + 1 && s->hp[0] == hp) {
+            coop_b2_kbo_set(k, B2_KST_KNOCKBACK); /* (its B2_HURT's hop in place begun here: that knockback instead) */
+            B2ST(4);
         }
         return;
     }
@@ -662,23 +689,26 @@ static int coop_lv06_b2_hp(dActor_c *a, int part) {
 }
 static void coop_lv06_b2_down(dActor_c *a, CoopB2 *s) {
     if (!s->bump && ((daBombking_c *)a)->m_health > s->hp[0])
-        coop_b2_kbo_force((daBombking_c *)a, s->hp[0]);
+        coop_b2_kbo_force((daBombking_c *)a, s, s->hp[0]);
 }
-/* toward the authority's place while he walks on his own (not in hands, not flying) */
+/* toward his decider's place while he walks on his own (not in hands, not flying), and in a blast's knockback
+   (its console's then: its hops, its turns) */
 static void coop_lv06_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daBombking_c *g = (daBombking_c *)a;
     int st = coop_b2_kbo_st(g);
     (void)s;
-    if (B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(INACTIVE) | B2_KM(ACTIVATE) | B2_KM(THROW_BOMB)))
-        coop_b2_place(a, d, B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME)));
+    if (B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(INACTIVE) | B2_KM(ACTIVATE) | B2_KM(THROW_BOMB) | B2_KM(KNOCKBACK)))
+        coop_b2_place(a, d, B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(KNOCKBACK)));
+    if (st == B2_KST_KNOCKBACK)
+        g->m_target_ang_y = g->m_angle.y; /* (his next hops that way, not his own random turn) */
     if ((d[11] & B2_SNAP_INTRO) && st == B2_KST_INACTIVE && !g->m_intro_talked)
         g->m_intro_talked = 1; /* (its intro was over before we came) */
 }
 static u8 coop_lv06_b2_flags(const dActor_c *a) { return ((const daBombking_c *)a)->m_intro_talked ? B2_SNAP_INTRO : 0; }
 #if COOP_DEBUG
 static void coop_lv06_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
-    (void)s; (void)part;
-    coop_b2_kbo_force((daBombking_c *)a, hp);
+    (void)part;
+    coop_b2_kbo_force((daBombking_c *)a, s, hp);
 }
 #endif
 static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,

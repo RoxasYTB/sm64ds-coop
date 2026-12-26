@@ -2161,8 +2161,8 @@ int coop_is_save_select_green(void) {
 
 /* The co-op HUD uses the VS bottom-screen icons (arc0 file 1 palettes):
    10 red, 11 blue, 12 yellow, 13 green Yoshi, whose scales (colours 14
-   and 15) are black there. Give them the story palette's red-orange (a
-   yellow-orange on the red Yoshi), and draw the life icon in this player's
+   and 15) are black there. Give them the story palette's red-orange (the
+   red Yoshi's too, as every Yoshi's), and draw the life icon in this player's
    colour: host green, then red, blue, yellow. */
 extern "C" u16 g_life_icon_yoshi[];
 

@@ -301,6 +301,25 @@ typedef struct CoopLvPkg {
     void (*stream_in)(int aid, const u8 *d, int len, s16 f); /* a member's (only its own level's: the core checks) */
     /* (new hooks: here, at the end; 0 in a package that does not set them) */
 } CoopLvPkg;
+/* ---- G6: what a player stands on (coop_world/w_ride.inc) ----
+   Our record's world block says what our player stands on (bytes 6-7:
+   CoopPuppet.floorWid elsewhere) and, on a moving collider, where on it (a
+   snapshot of wid COOP_WID_RIDE), through classes.inc's coop_world_pkg_floor,
+   _ride_out and _ride_in: each puppet stands on its copy of that object
+   here, and the object's stood_on callback hears of it as of a rider. */
+#define COOP_WRIDE_LEN   7      /* COOP_WID_RIDE's bytes: the collider (its offset in its object >> 2), x, y, z on it (s16 units, its frame) */
+#define COOP_WCF_FOOT    0x40   /* a class whose objects hear a landing on them by event too (a trigger: a block that falls):
+                                   its event handler passes COOP_WEV_STATE on to coop_world_ride_foot_ev */
+#define COOP_WCF_RIDER   0x20   /* a class whose objects are ours while our player stands on them (coop_world_claim on landing:
+                                   a lift its rider steers). (HOOKS.md coord-bits: 0x40 and 0x20 G6's, 0x80 G12's COOP_WCF_TICK) */
+#define COOP_WSTATE_FOOT 0xf0   /* COOP_WEV_STATE key: the sender's player landed on wid: arg[1] the collider, arg[2..3] the level clock
+                                   (keys 0xf0-0xff: G6's, on every class) */
+#define COOP_WSTATE_GO   0xf1   /* COOP_WEV_STATE key: the sender's player made wid leave (a lift that waits for its rider, G12's
+                                   CLOCK PATH_LIFT): arg[1..2] its tick then (COOP_ACTOR_TICK); again every 2 s while it travels */
+void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e); /* (with G12) coop_world_pkg_clock_ev passes COOP_WSTATE_GO here */
+void coop_world_ride_puppet(daPly_c *p);                      /* a puppet's update (coop_puppet_behavior): on its floor here, the floor told */
+int  coop_world_ride_foot_ev(dActor_c *a, const CoopWorldEv *e); /* a COOP_WCF_FOOT class's event: 1 if it was a landing */
+extern u32 g_coop_wride_st[16];                               /* lab counters (w_ride.inc) */
 
 /* ---- the puppet as a player (G7a, coop_world/w_g7a.inc) ----
    Each frame a puppet gets what the world reads of a player from its owner
@@ -337,6 +356,42 @@ int  coop_g7a_flags(int aid);       /* its COOP_WPLY_* (-1: none came yet) */
 extern u32 g_coop_g7a_st[16];
 extern u8  g_coop_g7a_hk[];
 extern u16 g_coop_g7a_blk[];
+
+/* ---- (G12) the CLOCK actors' phase (coop_world/w_clock.inc, coop_native/clock.inc) ----
+   Every actor counts its updates (dActor_c::after_behavior): its tick, the
+   u16 at 0xc6 (dActor_c's padding after m_clip_result; 0 at its spawn). A
+   COOP_WCF_TICK class's decider's snapshots (COOP_WCLK_LEN bytes: F - tick,
+   F's low byte, the level's band) bring every other copy to the same tick at
+   the same session frame: updated again in a frame (behind) or held a frame
+   (ahead), its randomness drawn as its decider's was at that tick
+   (coop_sync_rng at that frame). */
+#define COOP_WCF_TICK 0x80 /* (G12) its phase kept by its tick (above): no owner, its snapshots w_clock.inc's */
+#ifndef COOP_WCLK_COPY
+#define COOP_WCLK_COPY 2 /* G2's net, a CLOCK actor's whole state from its decider: 2 in the overlays of its levels
+                            (coop_world/lv_pkgs.inc, w_clock.inc's end: 2,112 B each, 704 B resident), 1 resident in
+                            every level (2,528 B), 0 the phase alone */
+#endif
+#define COOP_WCLK_LEN 4
+#define COOP_ACTOR_TICK(a) (*(u16 *)((u8 *)(a) + 0xc6))
+int  coop_wclk_fix(const dActor_c *a, s16 *err, int stop); /* (coop_native/clock.inc) -1: hold it this frame, n > 0: n more updates
+                                           now, 0: as it is; *err its gap; stop 1: the players' view stops it (COOP_WCLK_STOPPED) */
+/* (G12) coop_sync_cull's stop by the players' view (the same on every console: its decider's copy stops too) */
+#define COOP_WCLK_STOPPED(a) (((a)->m_flags & ACTOR_MFLAG_OFF_SCREEN) && ((a)->m_flags & (ACTOR_MFLAG_CLIP_BEHAVIOR | ACTOR_MFLAG_NO_FORCE_THINK)))
+void coop_wclk_frame(void);             /* (coop_native/clock.inc) each frame, after coop_world_frame */
+void coop_wclk_native_frame(void);      /* (coop_world_pkg_frame) coop_native/clock.inc's frame, then coop_wclk_frame */
+extern u8  g_coop_wclk_n;               /* corrections due (0: no CLOCK actor's gate looks further) */
+extern u8  g_coop_wclk_cp;              /* 1: a copy here stands still while its state comes (G2's net) */
+extern u32 g_coop_wclk_st[14];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
+                                           taken in phase, taken out of phase, copies asked, taken, sent, their records */
+int  coop_wclk_held(const dActor_c *a); /* 1: its state is coming from its decider (it stands still) */
+int  coop_wclk_is(u32 profile);         /* a CLOCK profile (w_clock.inc's mask) */
+void coop_wclk_copy(const dActor_c *a); /* (WP-W, after coop_wpw_band_in: what its start did not set again) its whole state
+                                           from its decider, G2's net (COOP_WCLK_COPY 0: nothing) */
+#define COOP_WCLK_SHIFT_MAX 120 /* frames */
+int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from its tick's (n < 0: |n| frames behind),
+                                           its tick its decider's still: n more updates now (COOP_WCLK_RUNS a frame)
+                                           or it waits |n| frames, on any console, its decider's too; 0: not a CLOCK
+                                           actor here, |n| past COOP_WCLK_SHIFT_MAX, or no place (next frame) */
 
 #ifdef __cplusplus
 }

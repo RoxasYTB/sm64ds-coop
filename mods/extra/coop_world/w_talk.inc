@@ -21,12 +21,12 @@
    closest player here is ours: the others' consoles have their own).
 
    Classes: Toad (KINOPIO) and the Bob-omb buddy (RED_BOMBHEI), resident (a
-   line each, classes.inc; coop_wt_npc and coop_wt_after around their
+   line each, classes.inc; coop_wtalk_npc and coop_wtalk_after around their
    update). The mother penguin (PENGUIN_MOTHER) and the big snowman's body
    (BIG_SNOWMAN_BODY) are Cool, Cool Mountain's only: their code is in its
    overlay (coop_lv10_wpt below, CORE-API.md §10: their class, its event
-   for the others' events and, called with a local code by coop_wt_npc and
-   coop_wt_after, around their update). The snowman's head has no id
+   for the others' events and, called with a local code by coop_wtalk_npc and
+   coop_wtalk_after, around their update). The snowman's head has no id
    (BIG_SNOWMAN spawns it): its events ride on its body's (arg[1] bit 7).
    The baby penguin is G5's (held): the mother's drop_actor at the talk's
    end goes out as its release. Peach (PEACH_PRINCESS) is placed in no level
@@ -63,58 +63,58 @@ void open_cannon_in_cur_level(void);
 }
 
 #if COOP_LOG
-u32 g_coop_talk_st[12]; /* lab: 0 START out 1 END out 2 START in 3 END in 4 RULE out 5 RULE in
-                           6 reward out 7 reward in (put out) 8 reward in (already out) 9 puppet touch dropped
-                           10 busy frames 11 safety ends */
-#define WTST(i) (g_coop_talk_st[i]++)
-s32 g_coop_talk_f[4]; /* lab: the level clock (coop_world_clock) at the last START out, START in, reward out, reward in */
-#define WTF(i) (g_coop_talk_f[i] = coop_world_clock())
+u32 g_wtalk_st[12]; /* lab: 0 START out 1 END out 2 START in 3 END in 4 RULE out 5 RULE in
+                       6 reward out 7 reward in (put out) 8 reward in (already out) 9 puppet touch dropped
+                       10 busy frames 11 safety ends */
+#define WTALK_ST(i) (g_wtalk_st[i]++)
+s32 g_wtalk_f[4]; /* lab: the level clock (coop_world_clock) at the last START out, START in, reward out, reward in */
+#define WTALK_F(i) (g_wtalk_f[i] = coop_world_clock())
 #else
-#define WTST(i) ((void)0) /* (lean, release: no counters) */
-#define WTF(i) ((void)0)
+#define WTALK_ST(i) ((void)0) /* (lean, release: no counters) */
+#define WTALK_F(i) ((void)0)
 #endif
 
-#define COOP_WT_N 8
-#define COOP_WT_HEAD 0x8000 /* (a record's key: the head of the body of this wid) */
-#define COOP_WT_START 0x30
-#define COOP_WT_END 0x31
-#define COOP_WT_RULE 0x32
-#define COOP_WT_STAR 0x33
-#define COOP_WT_CANNON 0x34
-#define COOP_WT_BITS 0x35
-#define COOP_WT_JUMP 0x36
-#define COOP_WT_PRE 0x3e  /* (local, never sent: the overlay's NPC right before its update, coop_wt_lv) */
-#define COOP_WT_POST 0x3f /* (local: right after it) */
-#define COOP_WT_SAFE 3600 /* frames a talk shown here lasts at most with no END (its talker gone mid-way) */
-#define COOP_WT_STAR_NEAR 600 /* units: a star of the same number this near is the same */
-enum { WT_NONE, WT_TOAD, WT_BUDDY, WT_MOTHER, WT_BODY, WT_HEAD };
+#define WTALK_N 8
+#define WTALK_HEAD 0x8000 /* (a record's key: the head of the body of this wid) */
+#define WTALK_START 0x30
+#define WTALK_END 0x31
+#define WTALK_RULE 0x32
+#define WTALK_STAR 0x33
+#define WTALK_CANNON 0x34
+#define WTALK_BITS 0x35
+#define WTALK_JUMP 0x36
+#define WTALK_PRE 0x3e  /* (local, never sent: the overlay's NPC right before its update, coop_wtalk_lv) */
+#define WTALK_POST 0x3f /* (local: right after it) */
+#define WTALK_SAFE 3600 /* frames a talk shown here lasts at most with no END (its talker gone mid-way) */
+#define WTALK_STAR_NEAR 600 /* units: a star of the same number this near is the same */
+enum { WTALK_KIND_NONE, WTALK_KIND_TOAD, WTALK_KIND_BUDDY, WTALK_KIND_MOTHER, WTALK_KIND_BODY, WTALK_KIND_HEAD };
 /* retail's own numbers (the NPCs' .cpp) */
-#define WT_TOAD_WAIT 0
-#define WT_TOAD_TALK 1
-#define WT_TOAD_STAR_FLAG 0x20 /* KINOPIO_STAR_PARAM_FLAG */
-#define WT_BUDDY_IDLE 0
-#define WT_BUDDY_OPEN_SHUTTER 1 /* CANNON_STEP_OPEN_SHUTTER */
-#define WT_BUDDY_WAIT_SHUTTER 2
-#define WT_SHUTTER_PARAM_MASK 0xff /* RED_BOMBHEI_SHUTTER_PARAM_MASK */
-#define WT_MTHR_TALK 1 /* the mother's STATE_TALK */
-#define WT_MTHR_COOLDOWN 3 /* TALK_STEP_COOLDOWN */
-#define WT_MTHR_TIMER 60 /* PG_MTHR_STATE_TALK_ENTER_TALK_TIMER_FRAMES */
-#define WT_MTHR_TURN 0x400
-#define WT_STAR_NO_MARKER 0x40 /* the mother's and the head's (PG_MTHR_STAR_PARAM_NO_MARKER, SNM_HED_STAR_PARAM_FLAG) */
-#define WT_BDY_WAIT 0
-#define WT_BDY_TALK 1
-#define WT_BDY_ROLL 2
-#define WT_BDY_JUMP 3
-#define WT_BDY_OFF 4
-#define WT_BDY_TALK_WAIT 21 /* SNM_BDY_TALK_WAIT */
-#define WT_HED_CRY 0
-#define WT_HED_TALK 1
-#define WT_HED_GIVE 3
-#define WT_HED_TALK_WAIT 150 /* SNM_HED_TALK_WAIT */
-#define WT_HED_DONE 3 /* GIVE_STAR's substate past its star */
+#define WTALK_TOAD_WAIT 0
+#define WTALK_TOAD_TALK 1
+#define WTALK_TOAD_STAR_FLAG 0x20 /* KINOPIO_STAR_PARAM_FLAG */
+#define WTALK_BUDDY_IDLE 0
+#define WTALK_BUDDY_OPEN_SHUTTER 1 /* CANNON_STEP_OPEN_SHUTTER */
+#define WTALK_BUDDY_WAIT_SHUTTER 2
+#define WTALK_SHUTTER_PARAM_MASK 0xff /* RED_BOMBHEI_SHUTTER_PARAM_MASK */
+#define WTALK_MTHR_TALK 1 /* the mother's STATE_TALK */
+#define WTALK_MTHR_COOLDOWN 3 /* TALK_STEP_COOLDOWN */
+#define WTALK_MTHR_TIMER 60 /* PG_MTHR_STATE_TALK_ENTER_TALK_TIMER_FRAMES */
+#define WTALK_MTHR_TURN 0x400
+#define WTALK_STAR_NO_MARKER 0x40 /* the mother's and the head's (PG_MTHR_STAR_PARAM_NO_MARKER, SNM_HED_STAR_PARAM_FLAG) */
+#define WTALK_BDY_WAIT 0
+#define WTALK_BDY_TALK 1
+#define WTALK_BDY_ROLL 2
+#define WTALK_BDY_JUMP 3
+#define WTALK_BDY_OFF 4
+#define WTALK_BDY_TALK_WAIT 21 /* SNM_BDY_TALK_WAIT */
+#define WTALK_HED_CRY 0
+#define WTALK_HED_TALK 1
+#define WTALK_HED_GIVE 3
+#define WTALK_HED_TALK_WAIT 150 /* SNM_HED_TALK_WAIT */
+#define WTALK_HED_DONE 3 /* GIVE_STAR's substate past its star */
 
-typedef struct CoopWtRec {
-    u16 key;      /* the NPC's wid (| COOP_WT_HEAD: its head); COOP_WID_NONE: free */
+typedef struct CoopWtalkRec {
+    u16 key;      /* the NPC's wid (| WTALK_HEAD: its head); COOP_WID_NONE: free */
     u8 talkers;   /* the aids whose talk with it is on, as we know (ours: our player's) */
     u8 first;     /* the first of them we knew (the authority's ruling), COOP_AID_NONE: none */
     u8 shown;     /* the aid it shows talking here (COOP_AID_NONE: none) */
@@ -125,68 +125,68 @@ typedef struct CoopWtRec {
     u8 lag;       /* the body: frames its talker's END took to come (its roll from that talker's frame) */
     u16 age;      /* frames its shown talk has gone on */
     u8 pre[4];    /* its fields before its update (what its update gave) */
-} CoopWtRec;
+} CoopWtalkRec;
 static struct {
-    CoopWtRec r[COOP_WT_N];
+    CoopWtalkRec r[WTALK_N];
     s8 level;
     u8 ses;
-    dActor_c *cur;   /* the NPC whose update runs now (coop_wt_npc → coop_wt_after) */
-    CoopWtRec *curR;
+    dActor_c *cur;   /* the NPC whose update runs now (coop_wtalk_npc → coop_wtalk_after) */
+    CoopWtalkRec *curR;
     u32 curUid;
-} s_wt = {{{COOP_WID_NONE}}, -2};
+} s_wtalk = {{{COOP_WID_NONE}}, -2};
 
-static int coop_wt_kind(u16 id) {
+static int coop_wtalk_kind(u16 id) {
     switch (id) {
-    case PROFILE_KINOPIO: return WT_TOAD;
-    case PROFILE_RED_BOMBHEI: return WT_BUDDY;
-    case PROFILE_PENGUIN_MOTHER: return WT_MOTHER; /* (these three: their code in the overlay, coop_wt_lv) */
-    case PROFILE_BIG_SNOWMAN_BODY: return WT_BODY;
-    case PROFILE_BIG_SNOWMAN_HEAD: return WT_HEAD;
+    case PROFILE_KINOPIO: return WTALK_KIND_TOAD;
+    case PROFILE_RED_BOMBHEI: return WTALK_KIND_BUDDY;
+    case PROFILE_PENGUIN_MOTHER: return WTALK_KIND_MOTHER; /* (these three: their code in the overlay, coop_wtalk_lv) */
+    case PROFILE_BIG_SNOWMAN_BODY: return WTALK_KIND_BODY;
+    case PROFILE_BIG_SNOWMAN_HEAD: return WTALK_KIND_HEAD;
     }
-    return WT_NONE;
+    return WTALK_KIND_NONE;
 }
-static void coop_wt_reset(void) {
+static void coop_wtalk_reset(void) {
     int k;
-    MI_CpuClear8(s_wt.r, sizeof(s_wt.r));
-    for (k = 0; k < COOP_WT_N; k++) {
-        s_wt.r[k].key = COOP_WID_NONE;
-        s_wt.r[k].first = s_wt.r[k].shown = COOP_AID_NONE;
+    MI_CpuClear8(s_wtalk.r, sizeof(s_wtalk.r));
+    for (k = 0; k < WTALK_N; k++) {
+        s_wtalk.r[k].key = COOP_WID_NONE;
+        s_wtalk.r[k].first = s_wtalk.r[k].shown = COOP_AID_NONE;
     }
-    s_wt.cur = 0;
-    s_wt.curR = 0;
+    s_wtalk.cur = 0;
+    s_wtalk.curR = 0;
 }
 /* a new level or session: all anew (before any use: an event may come before the frame's call) */
-static void coop_wt_sync(void) {
-    if (s_wt.level != s_w.s.level || s_wt.ses != s_w.on) {
-        s_wt.level = s_w.s.level;
-        s_wt.ses = s_w.on;
-        coop_wt_reset();
+static void coop_wtalk_sync(void) {
+    if (s_wtalk.level != s_w.s.level || s_wtalk.ses != s_w.on) {
+        s_wtalk.level = s_w.s.level;
+        s_wtalk.ses = s_w.on;
+        coop_wtalk_reset();
     }
 }
-static CoopWtRec *coop_wt_rec(u16 key, int make) {
-    CoopWtRec *f = 0;
+static CoopWtalkRec *coop_wtalk_rec(u16 key, int make) {
+    CoopWtalkRec *f = 0;
     int k;
-    coop_wt_sync();
-    for (k = 0; k < COOP_WT_N; k++) {
-        if (s_wt.r[k].key == key)
-            return &s_wt.r[k];
-        if (f == 0 && s_wt.r[k].key == COOP_WID_NONE)
-            f = &s_wt.r[k];
+    coop_wtalk_sync();
+    for (k = 0; k < WTALK_N; k++) {
+        if (s_wtalk.r[k].key == key)
+            return &s_wtalk.r[k];
+        if (f == 0 && s_wtalk.r[k].key == COOP_WID_NONE)
+            f = &s_wtalk.r[k];
     }
     if (!make || f == 0)
         return 0;
     f->key = key;
     return f;
 }
-static void coop_wt_send(u16 key, u8 code, u8 a1, const FxVec3 *p) {
+static void coop_wtalk_send(u16 key, u8 code, u8 a1, const FxVec3 *p) {
     CoopWorldEv e;
     if (!s_w.on || (s_w.s.mask & ~(1u << (s_w.s.me & 3))) == 0)
         return; /* (alone: nobody to tell) */
     MI_CpuClear8(&e, sizeof(e));
     e.type = COOP_WEV_CLASS;
-    e.wid = (CoopWid)(key & ~COOP_WT_HEAD);
+    e.wid = (CoopWid)(key & ~WTALK_HEAD);
     e.arg[0] = code;
-    e.arg[1] = (u8)((key & COOP_WT_HEAD ? 0x80 : 0) | (a1 & 0x7f));
+    e.arg[1] = (u8)((key & WTALK_HEAD ? 0x80 : 0) | (a1 & 0x7f));
     if (p != 0) {
         coop_w_put16(e.arg + 2, (u32)(p->x >> 12));
         coop_w_put16(e.arg + 4, (u32)(p->y >> 12));
@@ -197,98 +197,98 @@ static void coop_wt_send(u16 key, u8 code, u8 a1, const FxVec3 *p) {
 }
 
 /* ---- Toad, the buddy: is our player its talker, its talker's player, its fields ---- */
-static daPly_c *coop_wt_talker(dActor_c *a, int kind) {
+static daPly_c *coop_wtalk_talker(dActor_c *a, int kind) {
     switch (kind) {
-    case WT_TOAD: return ((daKinopio_c *)a)->m_talk_player;
-    case WT_BUDDY: return ((daRedBombhei_c *)a)->m_talk_player;
+    case WTALK_KIND_TOAD: return ((daKinopio_c *)a)->m_talk_player;
+    case WTALK_KIND_BUDDY: return ((daRedBombhei_c *)a)->m_talk_player;
     }
     return 0;
 }
 /* 1: our player's talk with it is on (its box, or the scene it holds our player in) */
-static int coop_wt_ours(dActor_c *a, int kind) {
+static int coop_wtalk_ours(dActor_c *a, int kind) {
     daPly_c *me = g_players[0];
-    if (me == 0 || coop_wt_talker(a, kind) != me)
+    if (me == 0 || coop_wtalk_talker(a, kind) != me)
         return 0;
     switch (kind) {
-    case WT_TOAD: return ((daKinopio_c *)a)->m_state == WT_TOAD_TALK;
-    case WT_BUDDY: return ((daRedBombhei_c *)a)->m_state != WT_BUDDY_IDLE;
+    case WTALK_KIND_TOAD: return ((daKinopio_c *)a)->m_state == WTALK_TOAD_TALK;
+    case WTALK_KIND_BUDDY: return ((daRedBombhei_c *)a)->m_state != WTALK_BUDDY_IDLE;
     }
     return 0;
 }
-static void coop_wt_keep(dActor_c *a, int kind, u8 *pre) {
+static void coop_wtalk_keep(dActor_c *a, int kind, u8 *pre) {
     switch (kind) {
-    case WT_TOAD: pre[0] = ((daKinopio_c *)a)->m_talk_finished; pre[1] = (u8)((daKinopio_c *)a)->mMessageID; break;
-    case WT_BUDDY: pre[0] = ((daRedBombhei_c *)a)->m_cutscene_step; pre[1] = ((daRedBombhei_c *)a)->m_cannon_opened; break;
+    case WTALK_KIND_TOAD: pre[0] = ((daKinopio_c *)a)->m_talk_finished; pre[1] = (u8)((daKinopio_c *)a)->mMessageID; break;
+    case WTALK_KIND_BUDDY: pre[0] = ((daRedBombhei_c *)a)->m_cutscene_step; pre[1] = ((daRedBombhei_c *)a)->m_cannon_opened; break;
     }
 }
-static dCc_c *coop_wt_cc(dActor_c *a, int kind) {
+static dCc_c *coop_wtalk_cc(dActor_c *a, int kind) {
     switch (kind) {
-    case WT_TOAD: return &((daKinopio_c *)a)->m_collider;
-    case WT_BUDDY: return &((daRedBombhei_c *)a)->md_cc_ac_c;
+    case WTALK_KIND_TOAD: return &((daKinopio_c *)a)->m_collider;
+    case WTALK_KIND_BUDDY: return &((daRedBombhei_c *)a)->md_cc_ac_c;
     }
     return 0;
 }
 /* the touch of a puppet on an NPC's collider: its console's, never a talk here (all: ours too, put busy) */
-static void coop_wt_untouch(dCc_c *cc, int all) {
+static void coop_wtalk_untouch(dCc_c *cc, int all) {
     dActor_c *o;
     if (cc == 0 || !(cc->hit_flags & DCC_TOUCHED))
         return;
     if (!all && ((o = dActor_c::find_with_id(cc->other_owner)) == 0 || !coop_world_is_puppet(o)))
         return;
     cc->hit_flags &= ~DCC_TOUCHED;
-    WTST(9);
+    WTALK_ST(9);
 }
 
 /* ---- a star out (ours, or a STAR of another) ---- */
-static int coop_wt_star_near(u8 id, const FxVec3 *p) {
+static int coop_wtalk_star_near(u8 id, const FxVec3 *p) {
     dActor_c *s;
     for (s = dActor_c::find_with_actor_id(PROFILE_STAR, 0); s != 0; s = dActor_c::find_with_actor_id(PROFILE_STAR, s)) {
         s32 dx = (s->m_pos.x - p->x) >> 12, dz = (s->m_pos.z - p->z) >> 12;
-        if (((daStar_c *)s)->mStarID == id && !s->should_be_killed && dx * dx + dz * dz < COOP_WT_STAR_NEAR * COOP_WT_STAR_NEAR)
+        if (((daStar_c *)s)->mStarID == id && !s->should_be_killed && dx * dx + dz * dz < WTALK_STAR_NEAR * WTALK_STAR_NEAR)
             return 1;
     }
     return 0;
 }
 
 /* ---- busy here, for the shown talker's talk (the NPC's own code goes on, harmless) ---- */
-static void coop_wt_face(dActor_c *a, daPly_c *t, s16 step) {
+static void coop_wtalk_face(dActor_c *a, daPly_c *t, s16 step) {
     FxVec3 tp = t->m_pos;
     approach_linear(a->m_angle.y, vec3_horz_angle(&a->m_pos, &tp), step);
 }
-static void coop_wt_busy(dActor_c *a, int kind, CoopWtRec *r, daPly_c *t) {
+static void coop_wtalk_busy(dActor_c *a, int kind, CoopWtalkRec *r, daPly_c *t) {
     int first = !r->busy;
     r->busy = 1;
-    WTST(10);
-    coop_wt_untouch(coop_wt_cc(a, kind), 1); /* (no talk of ours while it lasts) */
+    WTALK_ST(10);
+    coop_wtalk_untouch(coop_wtalk_cc(a, kind), 1); /* (no talk of ours while it lasts) */
     switch (kind) {
-    case WT_TOAD: {
+    case WTALK_KIND_TOAD: {
         daKinopio_c *k = (daKinopio_c *)a;
         if (first) {
-            k->set_state(WT_TOAD_TALK); /* its talk pose (st_talk_init)... */
-            k->m_state = WT_TOAD_WAIT;  /* ...its idle's code (nothing with no touch): no box, no star, no music here */
+            k->set_state(WTALK_TOAD_TALK); /* its talk pose (st_talk_init)... */
+            k->m_state = WTALK_TOAD_WAIT;  /* ...its idle's code (nothing with no touch): no box, no star, no music here */
         }
         k->m_talk_player = t;
-        coop_wt_face(a, t, DEG(11.25));
+        coop_wtalk_face(a, t, DEG(11.25));
         break;
     }
-    case WT_BUDDY: {
+    case WTALK_KIND_BUDDY: {
         daRedBombhei_c *b = (daRedBombhei_c *)a;
-        if (b->m_state != WT_BUDDY_IDLE)
-            break; /* (a scene of ours: never here, coop_wt_ours) */
+        if (b->m_state != WTALK_BUDDY_IDLE)
+            break; /* (a scene of ours: never here, coop_wtalk_ours) */
         b->m_talk_player = t;
-        coop_wt_face(a, t, DEG(11.25));
+        coop_wtalk_face(a, t, DEG(11.25));
         break;
     }
     }
 }
-static void coop_wt_unbusy(dActor_c *a, int kind, CoopWtRec *r) {
+static void coop_wtalk_unbusy(dActor_c *a, int kind, CoopWtalkRec *r) {
     r->busy = 0;
-    if (kind == WT_TOAD)
-        ((daKinopio_c *)a)->set_state(WT_TOAD_WAIT);
+    if (kind == WTALK_KIND_TOAD)
+        ((daKinopio_c *)a)->set_state(WTALK_TOAD_WAIT);
 }
 
 /* ---- who it shows: the talks we know of ---- */
-static void coop_wt_pick(CoopWtRec *r) {
+static void coop_wtalk_pick(CoopWtalkRec *r) {
     int k, me = s_w.s.me & 3;
     if (r->shown != COOP_AID_NONE && r->shown != me && (r->talkers >> r->shown & 1))
         return;
@@ -305,21 +305,21 @@ static void coop_wt_pick(CoopWtRec *r) {
             return;
         }
 }
-static void coop_wt_talk_on(CoopWtRec *r, int aid) {
+static void coop_wtalk_talk_on(CoopWtalkRec *r, int aid) {
     int had = r->talkers;
     if (r->talkers == 0)
         r->first = (u8)aid;
     r->talkers |= (u8)(1 << aid);
     /* two talks at once: the authority's ruling, the first it knew */
     if (coop_world_am_authority() && (had & ~(1 << aid)) != 0 && r->first != (u8)aid && r->first != COOP_AID_NONE) {
-        coop_wt_send(r->key, COOP_WT_RULE, r->first, 0);
-        WTST(4);
+        coop_wtalk_send(r->key, WTALK_RULE, r->first, 0);
+        WTALK_ST(4);
         r->shown = r->first;
         r->ruled = 1;
     }
-    coop_wt_pick(r);
+    coop_wtalk_pick(r);
 }
-static void coop_wt_talk_off(CoopWtRec *r, int aid) {
+static void coop_wtalk_talk_off(CoopWtalkRec *r, int aid) {
     r->talkers &= (u8)~(1 << aid);
     if (r->talkers == 0)
         r->first = COOP_AID_NONE;
@@ -333,54 +333,54 @@ static void coop_wt_talk_off(CoopWtRec *r, int aid) {
     }
     if (r->shown == (u8)aid)
         r->shown = COOP_AID_NONE;
-    coop_wt_pick(r);
+    coop_wtalk_pick(r);
 }
 /* the talk it shows, before its update: its talker's player (0: none; a talker gone, its talk too) */
-static daPly_c *coop_wt_shown(CoopWtRec *r) {
+static daPly_c *coop_wtalk_shown(CoopWtalkRec *r) {
     while (r->shown != COOP_AID_NONE) {
         daPly_c *t = coop_world_player(r->shown);
-        if (t != 0 && (s_w.s.mask >> r->shown & 1) && ++r->age <= COOP_WT_SAFE)
+        if (t != 0 && (s_w.s.mask >> r->shown & 1) && ++r->age <= WTALK_SAFE)
             return t;
-        WTST(11);
-        coop_wt_talk_off(r, r->shown);
+        WTALK_ST(11);
+        coop_wtalk_talk_off(r, r->shown);
     }
     return 0;
 }
 /* our player's talk with it, after its update: START out as it starts, END as it ends (and,
    between, what the update gave: gave, the NPC's) */
-static void coop_wt_mine(CoopWtRec *r, int kind, int ours, int talker_ours, dActor_c *a,
-                         void (*gave)(dActor_c *a, int kind, CoopWtRec *r)) {
+static void coop_wtalk_mine(CoopWtalkRec *r, int kind, int ours, int talker_ours, dActor_c *a,
+                         void (*gave)(dActor_c *a, int kind, CoopWtalkRec *r)) {
     int me = s_w.s.me & 3;
     if (ours && !r->mine) {
         r->mine = 1;
-        coop_wt_send(r->key, COOP_WT_START, 0, 0);
-        WTST(0);
-        WTF(0);
-        coop_wt_talk_on(r, me);
+        coop_wtalk_send(r->key, WTALK_START, 0, 0);
+        WTALK_ST(0);
+        WTALK_F(0);
+        coop_wtalk_talk_on(r, me);
         coop_log(471, kind, r->key, r->talkers);
     }
     if (r->mine || talker_ours)
         gave(a, kind, r);
     if (!ours && r->mine) {
         r->mine = 0;
-        coop_wt_send(r->key, COOP_WT_END, 0, 0);
-        WTST(1);
-        coop_wt_talk_off(r, me);
+        coop_wtalk_send(r->key, WTALK_END, 0, 0);
+        WTALK_ST(1);
+        coop_wtalk_talk_off(r, me);
         coop_log(472, kind, r->key, r->talkers);
     }
 }
 
 /* ---- rewards: ours out (what the NPC's update gave), theirs put out here ---- */
 /* a STAR of another's: 1 the first here (the caller sets its NPC's fields then) */
-static int coop_wt_star_in(dActor_c *a, int kind, CoopWtRec *r, const CoopWorldEv *e) {
+static int coop_wtalk_star_in(dActor_c *a, int kind, CoopWtalkRec *r, const CoopWorldEv *e) {
     FxVec3 p;
     u8 param = (u8)(e->arg[1] & 0x7f);
     if (r->out & 1) {
-        WTST(8);
+        WTALK_ST(8);
         return 0;
     }
     r->out |= 1;
-    if (kind == WT_TOAD) {
+    if (kind == WTALK_KIND_TOAD) {
         daKinopio_c *k = (daKinopio_c *)a;
         k->m_talk_finished = 1; /* (its own talk gives none now) */
         k->mMessageID++;        /* (its words after the star, as its talker's Toad) */
@@ -388,59 +388,59 @@ static int coop_wt_star_in(dActor_c *a, int kind, CoopWtRec *r, const CoopWorldE
     p.x = (s32)(s16)coop_w_get16(e->arg + 2) << 12;
     p.y = (s32)(s16)coop_w_get16(e->arg + 4) << 12;
     p.z = (s32)(s16)coop_w_get16(e->arg + 6) << 12;
-    if (coop_wt_star_near((u8)(param & 15), &p)) {
-        WTST(8);
+    if (coop_wtalk_star_near((u8)(param & 15), &p)) {
+        WTALK_ST(8);
         return 1;
     }
     dActor_c::spawn(PROFILE_STAR, param, p, 0, a->m_area_id, -1);
-    WTST(7);
-    WTF(3);
+    WTALK_ST(7);
+    WTALK_F(3);
     coop_log(470, kind, param, p.x >> 12);
     return 1;
 }
-static void coop_wt_cannon_in(dActor_c *a, CoopWtRec *r) {
+static void coop_wtalk_cannon_in(dActor_c *a, CoopWtalkRec *r) {
     dActor_c *s;
     ((daRedBombhei_c *)a)->m_cannon_opened = 1;
     for (s = dActor_c::find_with_actor_id(PROFILE_CANNON_SHUTTER, 0); s != 0; s = dActor_c::find_with_actor_id(PROFILE_CANNON_SHUTTER, s)) {
         daObjCannonShutter_c *sh = (daObjCannonShutter_c *)s;
-        if ((s->create_param & WT_SHUTTER_PARAM_MASK) == 1 && sh->m_cannon_open == 0 && sh->m_opening == 0)
+        if ((s->create_param & WTALK_SHUTTER_PARAM_MASK) == 1 && sh->m_cannon_open == 0 && sh->m_opening == 0)
             sh->start_opening(); /* (as its talker's buddy's scene opens it there) */
     }
     if (!is_cannon_open_in_cur_level())
         open_cannon_in_cur_level();
     if (!(r->out & 2)) {
-        WTST(7);
-        WTF(3);
+        WTALK_ST(7);
+        WTALK_F(3);
     }
     r->out |= 2;
 }
 /* a star of ours out (its NPC's update gave it), once */
-static void coop_wt_star_out(CoopWtRec *r, u8 param, const FxVec3 *p) {
+static void coop_wtalk_star_out(CoopWtalkRec *r, u8 param, const FxVec3 *p) {
     if (r->out & 1)
         return; /* (out already: another's came first) */
     r->out |= 1;
-    coop_wt_send(r->key, COOP_WT_STAR, param, p);
-    WTST(6);
-    WTF(2);
+    coop_wtalk_send(r->key, WTALK_STAR, param, p);
+    WTALK_ST(6);
+    WTALK_F(2);
 }
 /* after its update, our player its talker: what it gave goes out */
-static void coop_wt_gave(dActor_c *a, int kind, CoopWtRec *r) {
+static void coop_wtalk_gave(dActor_c *a, int kind, CoopWtalkRec *r) {
     const u8 *pre = r->pre;
-    if (kind == WT_TOAD) {
+    if (kind == WTALK_KIND_TOAD) {
         daKinopio_c *k = (daKinopio_c *)a;
         if (pre[0] == 0 && k->m_talk_finished != 0 && (u8)k->mMessageID != pre[1] && k->mStarID != 0xff) {
             FxVec3 p = a->m_pos;
             p.y += FX32_CONST(200);
-            coop_wt_star_out(r, (u8)(k->mStarID | WT_TOAD_STAR_FLAG), &p);
+            coop_wtalk_star_out(r, (u8)(k->mStarID | WTALK_TOAD_STAR_FLAG), &p);
         }
     } else {
         daRedBombhei_c *b = (daRedBombhei_c *)a;
-        if (!(r->out & 2) && ((pre[0] == WT_BUDDY_OPEN_SHUTTER && b->m_cutscene_step == WT_BUDDY_WAIT_SHUTTER && b->m_state == 2) ||
+        if (!(r->out & 2) && ((pre[0] == WTALK_BUDDY_OPEN_SHUTTER && b->m_cutscene_step == WTALK_BUDDY_WAIT_SHUTTER && b->m_state == 2) ||
                               (pre[1] == 0 && b->m_cannon_opened != 0))) { /* (once: the shutter's start, or its scene's end) */
             r->out |= 2;
-            coop_wt_send(r->key, COOP_WT_CANNON, 0, 0);
-            WTST(6);
-            WTF(2);
+            coop_wtalk_send(r->key, WTALK_CANNON, 0, 0);
+            WTALK_ST(6);
+            WTALK_F(2);
         }
     }
 }
@@ -448,10 +448,10 @@ static void coop_wt_gave(dActor_c *a, int kind, CoopWtRec *r) {
 /* ---- the hooks: before and after an NPC's update (coop_talk_npc, coop_talk_after) ---- */
 /* the mother penguin, the snowman's body and head: their code is in Cool, Cool Mountain's overlay
    (coop_lv10_wpt, below): their class's event (the core's answer, asked each time: none kept),
-   here with a local code (COOP_WT_PRE, COOP_WT_POST) from no aid; the head's, its body's class.
+   here with a local code (WTALK_PRE, WTALK_POST) from no aid; the head's, its body's class.
    0: not loaded (out of its level) */
-static int coop_wt_lv(dActor_c *a, int kind, u8 code) {
-    const CoopWorldClass *c = coop_world_class(kind == WT_HEAD ? (u16)PROFILE_BIG_SNOWMAN_BODY : a->actor_id_value);
+static int coop_wtalk_lv(dActor_c *a, int kind, u8 code) {
+    const CoopWorldClass *c = coop_world_class(kind == WTALK_KIND_HEAD ? (u16)PROFILE_BIG_SNOWMAN_BODY : a->actor_id_value);
     CoopWorldEv e;
     if (c == 0 || c->event == 0)
         return 0;
@@ -462,82 +462,82 @@ static int coop_wt_lv(dActor_c *a, int kind, u8 code) {
     c->event(a, &e);
     return 1;
 }
-/* coop_talk_npc (coop_talk.cpp), before the update of an actor of ours: 1 coop_wt_after after it,
+/* coop_talk_npc (coop_talk.cpp), before the update of an actor of ours: 1 coop_wtalk_after after it,
    0 nothing more, -1 not one of its NPCs */
-extern "C" int coop_wt_npc(dActor_c *a) {
-    int kind = coop_wt_kind(a->actor_id_value);
-    CoopWtRec *r;
+extern "C" int coop_wtalk_npc(dActor_c *a) {
+    int kind = coop_wtalk_kind(a->actor_id_value);
+    CoopWtalkRec *r;
     daPly_c *t;
-    s_wt.cur = 0;
-    if (kind == WT_NONE)
+    s_wtalk.cur = 0;
+    if (kind == WTALK_KIND_NONE)
         return -1; /* (not one of WP-T's: coop_talk_npc's own) */
     if (!s_w.on)
         return 0;
-    if (kind >= WT_MOTHER) {
-        s_wt.curR = 0;
-        (void)coop_wt_lv(a, kind, COOP_WT_PRE); /* (its record, if it has one: s_wt.curR) */
-        r = s_wt.curR;
+    if (kind >= WTALK_KIND_MOTHER) {
+        s_wtalk.curR = 0;
+        (void)coop_wtalk_lv(a, kind, WTALK_PRE); /* (its record, if it has one: s_wtalk.curR) */
+        r = s_wtalk.curR;
     } else {
         u16 key = coop_world_wid(a);
-        coop_wt_untouch(coop_wt_cc(a, kind), 0);
-        if (key == COOP_WID_NONE || (r = coop_wt_rec(key, 1)) == 0)
+        coop_wtalk_untouch(coop_wtalk_cc(a, kind), 0);
+        if (key == COOP_WID_NONE || (r = coop_wtalk_rec(key, 1)) == 0)
             return 0;
-        if (coop_wt_ours(a, kind)) {
+        if (coop_wtalk_ours(a, kind)) {
             r->busy = 0; /* (our talk with it: its own code, untouched) */
             g_closest_player_cache = g_players[0]; /* (it faces its talker: a puppet as near turned it away) */
-        } else if ((t = coop_wt_shown(r)) != 0) {
-            coop_wt_busy(a, kind, r, t);
+        } else if ((t = coop_wtalk_shown(r)) != 0) {
+            coop_wtalk_busy(a, kind, r, t);
             g_closest_player_cache = t; /* (the Toad's head, the Bob-omb's turn: to the talker shown) */
         } else if (r->busy)
-            coop_wt_unbusy(a, kind, r);
-        coop_wt_keep(a, kind, r->pre);
+            coop_wtalk_unbusy(a, kind, r);
+        coop_wtalk_keep(a, kind, r->pre);
     }
     if (r == 0)
         return 0;
-    s_wt.cur = a;
-    s_wt.curR = r;
-    s_wt.curUid = a->unique_id;
+    s_wtalk.cur = a;
+    s_wtalk.curR = r;
+    s_wtalk.curUid = a->unique_id;
     return 1;
 }
 /* coop_talk_after: right after its update */
-extern "C" void coop_wt_after(void) {
-    dActor_c *a = s_wt.cur;
-    CoopWtRec *r = s_wt.curR;
+extern "C" void coop_wtalk_after(void) {
+    dActor_c *a = s_wtalk.cur;
+    CoopWtalkRec *r = s_wtalk.curR;
     int kind;
-    s_wt.cur = 0;
-    if (a == 0 || r == 0 || a->unique_id != s_wt.curUid || !s_w.on)
+    s_wtalk.cur = 0;
+    if (a == 0 || r == 0 || a->unique_id != s_wtalk.curUid || !s_w.on)
         return;
-    kind = coop_wt_kind(a->actor_id_value);
-    if (kind >= WT_MOTHER)
-        (void)coop_wt_lv(a, kind, COOP_WT_POST);
+    kind = coop_wtalk_kind(a->actor_id_value);
+    if (kind >= WTALK_KIND_MOTHER)
+        (void)coop_wtalk_lv(a, kind, WTALK_POST);
     else
-        coop_wt_mine(r, kind, coop_wt_ours(a, kind), coop_wt_talker(a, kind) == g_players[0], a, coop_wt_gave);
+        coop_wtalk_mine(r, kind, coop_wtalk_ours(a, kind), coop_wtalk_talker(a, kind) == g_players[0], a, coop_wtalk_gave);
 }
 
 /* ---- its events (its class's event: COOP_WEV_CLASS on its wid) ---- */
 /* an event's record (0: not one of WP-T's, its NPC not here, or no room) */
-static CoopWtRec *coop_wt_ev_rec(dActor_c *a, const CoopWorldEv *e) {
-    if (a == 0 || e->type != COOP_WEV_CLASS || e->arg[0] < COOP_WT_START || e->arg[0] > COOP_WT_JUMP || e->from > 3)
+static CoopWtalkRec *coop_wtalk_ev_rec(dActor_c *a, const CoopWorldEv *e) {
+    if (a == 0 || e->type != COOP_WEV_CLASS || e->arg[0] < WTALK_START || e->arg[0] > WTALK_JUMP || e->from > 3)
         return 0;
-    return coop_wt_rec((u16)(e->wid | (e->arg[1] & 0x80 ? COOP_WT_HEAD : 0)), 1);
+    return coop_wtalk_rec((u16)(e->wid | (e->arg[1] & 0x80 ? WTALK_HEAD : 0)), 1);
 }
 /* START, END, RULE: every NPC's */
-static void coop_wt_ev_talk(CoopWtRec *r, int kind, const CoopWorldEv *e) {
+static void coop_wtalk_ev_talk(CoopWtalkRec *r, int kind, const CoopWorldEv *e) {
     switch (e->arg[0]) {
-    case COOP_WT_START:
-        WTST(2);
-        WTF(1);
-        coop_wt_talk_on(r, e->from);
+    case WTALK_START:
+        WTALK_ST(2);
+        WTALK_F(1);
+        coop_wtalk_talk_on(r, e->from);
         coop_log(473, kind, e->from, r->shown);
         break;
-    case COOP_WT_END:
-        WTST(3);
-        coop_wt_talk_off(r, e->from);
+    case WTALK_END:
+        WTALK_ST(3);
+        coop_wtalk_talk_off(r, e->from);
         coop_log(474, kind, e->from, r->shown);
         break;
-    case COOP_WT_RULE: {
+    case WTALK_RULE: {
         int w = e->arg[1] & 3;
-        WTST(5);
+        WTALK_ST(5);
         r->first = (u8)w;
         if (r->talkers >> w & 1 && w != (s_w.s.me & 3)) {
             r->shown = (u8)w;
@@ -548,220 +548,220 @@ static void coop_wt_ev_talk(CoopWtRec *r, int kind, const CoopWorldEv *e) {
     }
     }
 }
-static void coop_wt_class_event(dActor_c *a, const CoopWorldEv *e) {
-    CoopWtRec *r;
+static void coop_wtalk_class_event(dActor_c *a, const CoopWorldEv *e) {
+    CoopWtalkRec *r;
     int kind;
-    if ((e->arg[1] & 0x80) || (r = coop_wt_ev_rec(a, e)) == 0)
+    if ((e->arg[1] & 0x80) || (r = coop_wtalk_ev_rec(a, e)) == 0)
         return;
-    kind = coop_wt_kind(a->actor_id_value);
-    coop_wt_ev_talk(r, kind, e);
-    if (e->arg[0] == COOP_WT_STAR)
-        (void)coop_wt_star_in(a, kind, r, e);
-    else if (e->arg[0] == COOP_WT_CANNON && kind == WT_BUDDY)
-        coop_wt_cannon_in(a, r);
+    kind = coop_wtalk_kind(a->actor_id_value);
+    coop_wtalk_ev_talk(r, kind, e);
+    if (e->arg[0] == WTALK_STAR)
+        (void)coop_wtalk_star_in(a, kind, r, e);
+    else if (e->arg[0] == WTALK_CANNON && kind == WTALK_KIND_BUDDY)
+        coop_wtalk_cannon_in(a, r);
 }
 
 /* each frame (coop_world_pkg_frame): a new level or session, all anew */
-static void coop_wt_frame(void) { coop_wt_sync(); }
+static void coop_wtalk_frame(void) { coop_wtalk_sync(); }
 
 /* ---- the mother penguin, the big snowman: Cool, Cool Mountain's only, in its overlay (SNOW_MT's,
    CORE-API.md §10): their class (cls) and its event: the others' events, and (local, from no aid:
-   coop_wt_lv) right before and right after their update what coop_wt_npc and coop_wt_after do
+   coop_wtalk_lv) right before and right after their update what coop_wtalk_npc and coop_wtalk_after do
    for Toad. Nothing const here (.rodata is resident), no switch (no table). ---- */
 extern CoopLvPkg coop_lv10_wpt;
 #pragma section coop_lv10 begin /* (declared in coop_world.h) */
-static u16 s_lv10_body1; /* the snowman body's wid + 1, the key of its head's events (0: none yet; 0 at each load) */
-static daPly_c *coop_lv10_talker(dActor_c *a, int kind) {
-    if (kind == WT_MOTHER)
+static u16 s_wtalk_lv10_body1; /* the snowman body's wid + 1, the key of its head's events (0: none yet; 0 at each load) */
+static daPly_c *coop_wtalk_lv10_talker(dActor_c *a, int kind) {
+    if (kind == WTALK_KIND_MOTHER)
         return ((daPgMthr_c *)a)->m_player;
-    if (kind == WT_BODY)
+    if (kind == WTALK_KIND_BODY)
         return ((daBgSnmBdy_c *)a)->m_talk_player;
     return ((daBgSnmHed_c *)a)->m_talk_player;
 }
 /* 1: our player's talk with it is on (its box, its star's scene) */
-static int coop_lv10_ours(dActor_c *a, int kind) {
-    if (g_players[0] == 0 || coop_lv10_talker(a, kind) != g_players[0])
+static int coop_wtalk_lv10_ours(dActor_c *a, int kind) {
+    if (g_players[0] == 0 || coop_wtalk_lv10_talker(a, kind) != g_players[0])
         return 0;
-    if (kind == WT_MOTHER) {
+    if (kind == WTALK_KIND_MOTHER) {
         daPgMthr_c *m = (daPgMthr_c *)a;
-        return m->m_current_state_id == WT_MTHR_TALK && m->m_talk_step >= 1 && m->m_talk_step < WT_MTHR_COOLDOWN;
+        return m->m_current_state_id == WTALK_MTHR_TALK && m->m_talk_step >= 1 && m->m_talk_step < WTALK_MTHR_COOLDOWN;
     }
-    if (kind == WT_BODY) {
+    if (kind == WTALK_KIND_BODY) {
         daBgSnmBdy_c *b = (daBgSnmBdy_c *)a;
-        return b->m_state_value == WT_BDY_TALK && b->m_substate < 2;
+        return b->m_state_value == WTALK_BDY_TALK && b->m_substate < 2;
     }
     {
         daBgSnmHed_c *h = (daBgSnmHed_c *)a;
-        return h->m_state_value == WT_HED_TALK || (h->m_state_value == WT_HED_GIVE && h->m_substate >= 1 && h->m_substate < WT_HED_DONE);
+        return h->m_state_value == WTALK_HED_TALK || (h->m_state_value == WTALK_HED_GIVE && h->m_substate >= 1 && h->m_substate < WTALK_HED_DONE);
     }
 }
-static void coop_lv10_keep(dActor_c *a, int kind, u8 *pre) {
-    if (kind == WT_MOTHER) {
+static void coop_wtalk_lv10_keep(dActor_c *a, int kind, u8 *pre) {
+    if (kind == WTALK_KIND_MOTHER) {
         pre[0] = ((daPgMthr_c *)a)->m_gave_star;
         pre[1] = ((daPgMthr_c *)a)->m_holding_baby;
-    } else if (kind == WT_BODY)
+    } else if (kind == WTALK_KIND_BODY)
         pre[0] = (u8)((daBgSnmBdy_c *)a)->m_state_value;
     else {
         pre[0] = (u8)((daBgSnmHed_c *)a)->m_state_value;
         pre[1] = ((daBgSnmHed_c *)a)->m_substate;
     }
 }
-static void coop_lv10_busy(dActor_c *a, int kind, CoopWtRec *r, daPly_c *t) {
+static void coop_wtalk_lv10_busy(dActor_c *a, int kind, CoopWtalkRec *r, daPly_c *t) {
     int first = !r->busy;
     r->busy = 1;
-    WTST(10);
-    if (kind == WT_MOTHER) {
+    WTALK_ST(10);
+    if (kind == WTALK_KIND_MOTHER) {
         daPgMthr_c *m = (daPgMthr_c *)a;
-        coop_wt_untouch(&m->md_cc_ac_c, 1); /* (no talk of ours while it lasts) */
-        if (m->m_current_state_id != WT_MTHR_TALK) {
+        coop_wtalk_untouch(&m->md_cc_ac_c, 1); /* (no talk of ours while it lasts) */
+        if (m->m_current_state_id != WTALK_MTHR_TALK) {
             m->m_player = t;
-            m->change_state(WT_MTHR_TALK);
+            m->change_state(WTALK_MTHR_TALK);
         }
         m->m_player = t; /* (its head looks at it: state_talk_update) */
-        m->m_talk_step = WT_MTHR_COOLDOWN; /* its cooldown's code, held: no talk, no star, no drop here */
-        m->m_talk_timer = WT_MTHR_TIMER;
-        coop_wt_face(a, t, WT_MTHR_TURN);
-    } else if (kind == WT_BODY) {
+        m->m_talk_step = WTALK_MTHR_COOLDOWN; /* its cooldown's code, held: no talk, no star, no drop here */
+        m->m_talk_timer = WTALK_MTHR_TIMER;
+        coop_wtalk_face(a, t, WTALK_MTHR_TURN);
+    } else if (kind == WTALK_KIND_BODY) {
         daBgSnmBdy_c *b = (daBgSnmBdy_c *)a;
-        if (first && b->m_state_value != WT_BDY_TALK) {
-            if (b->m_state_value != WT_BDY_WAIT) { /* (its roll here not over yet: home, as its respawn) */
+        if (first && b->m_state_value != WTALK_BDY_TALK) {
+            if (b->m_state_value != WTALK_BDY_WAIT) { /* (its roll here not over yet: home, as its respawn) */
                 b->m_pos = b->m_home_pos;
                 b->m_angle.x = b->m_prev_angle.x = b->m_home_angle_x;
                 b->m_angle.y = b->m_prev_angle.y = b->m_home_angle_y;
                 b->m_angle.z = b->m_prev_angle.z = b->m_home_angle_z;
-                b->set_state(WT_BDY_WAIT);
+                b->set_state(WTALK_BDY_WAIT);
             }
-            b->set_state(WT_BDY_TALK);
+            b->set_state(WTALK_BDY_TALK);
         }
         b->m_talk_player = t;
-        if (b->m_state_value == WT_BDY_TALK) {
-            b->m_substate = 2; /* the wait after its box, held: it rolls WT_BDY_TALK_WAIT frames after END, as there */
-            b->m_state_timer = WT_BDY_TALK_WAIT;
+        if (b->m_state_value == WTALK_BDY_TALK) {
+            b->m_substate = 2; /* the wait after its box, held: it rolls WTALK_BDY_TALK_WAIT frames after END, as there */
+            b->m_state_timer = WTALK_BDY_TALK_WAIT;
         }
     } else {
         daBgSnmHed_c *h = (daBgSnmHed_c *)a;
-        if (h->m_state_value == WT_HED_CRY)
-            h->m_state_timer = WT_HED_TALK_WAIT; /* (its next talk waits) */
-        else if (h->m_state_value == WT_HED_GIVE && h->m_substate == 0)
-            h->m_substate = WT_HED_DONE; /* (its star is the talker's: STAR) */
+        if (h->m_state_value == WTALK_HED_CRY)
+            h->m_state_timer = WTALK_HED_TALK_WAIT; /* (its next talk waits) */
+        else if (h->m_state_value == WTALK_HED_GIVE && h->m_substate == 0)
+            h->m_substate = WTALK_HED_DONE; /* (its star is the talker's: STAR) */
     }
 }
-static void coop_lv10_unbusy(dActor_c *a, int kind, CoopWtRec *r) {
+static void coop_wtalk_lv10_unbusy(dActor_c *a, int kind, CoopWtalkRec *r) {
     r->busy = 0;
-    if (kind == WT_BODY) {
+    if (kind == WTALK_KIND_BODY) {
         daBgSnmBdy_c *b = (daBgSnmBdy_c *)a;
         /* its wait after the box from its talker's frame on: it rolls at the frame
            it rolls there (a 2-3 frame late start was 100-200 units behind all the way) */
-        if (b->m_state_value == WT_BDY_TALK && b->m_substate == 2 && r->lag != 0)
-            b->m_state_timer = (s16)(r->lag < WT_BDY_TALK_WAIT ? WT_BDY_TALK_WAIT + 1 - r->lag : 1);
+        if (b->m_state_value == WTALK_BDY_TALK && b->m_substate == 2 && r->lag != 0)
+            b->m_state_timer = (s16)(r->lag < WTALK_BDY_TALK_WAIT ? WTALK_BDY_TALK_WAIT + 1 - r->lag : 1);
         r->lag = 0;
-    } else if (kind == WT_HEAD) {
+    } else if (kind == WTALK_KIND_HEAD) {
         daBgSnmHed_c *h = (daBgSnmHed_c *)a;
-        if (h->m_state_value == WT_HED_GIVE && h->m_substate == WT_HED_DONE && !(r->out & 1))
+        if (h->m_state_value == WTALK_HED_GIVE && h->m_substate == WTALK_HED_DONE && !(r->out & 1))
             h->m_substate = 0; /* (no star came: ours may talk) */
     } /* (the mother's cooldown runs out on its own, as there: its stand clears m_player) */
 }
 /* what its update gave our player's talk: out */
-static void coop_lv10_gave(dActor_c *a, int kind, CoopWtRec *r) {
+static void coop_wtalk_lv10_gave(dActor_c *a, int kind, CoopWtalkRec *r) {
     const u8 *pre = r->pre;
-    if (kind == WT_MOTHER) {
+    if (kind == WTALK_KIND_MOTHER) {
         daPgMthr_c *m = (daPgMthr_c *)a;
         if (pre[0] == 0 && m->m_gave_star != 0)
-            coop_wt_star_out(r, (u8)((a->create_param & 15) | WT_STAR_NO_MARKER), &a->m_pos);
+            coop_wtalk_star_out(r, (u8)((a->create_param & 15) | WTALK_STAR_NO_MARKER), &a->m_pos);
         if (pre[1] == 0 && m->m_holding_baby != 0)
-            coop_wt_send(r->key, COOP_WT_BITS, (u8)(m->m_gave_star | m->m_holding_baby << 1), 0);
-    } else if (kind == WT_BODY) {
+            coop_wtalk_send(r->key, WTALK_BITS, (u8)(m->m_gave_star | m->m_holding_baby << 1), 0);
+    } else if (kind == WTALK_KIND_BODY) {
         daBgSnmBdy_c *b = (daBgSnmBdy_c *)a;
-        if ((pre[0] == WT_BDY_ROLL || pre[0] == WT_BDY_OFF) && b->m_state_value == WT_BDY_JUMP)
-            coop_wt_send(r->key, COOP_WT_JUMP, 1, 0);
-        else if (pre[0] == WT_BDY_ROLL && b->m_state_value == WT_BDY_OFF)
-            coop_wt_send(r->key, COOP_WT_JUMP, 0, 0);
+        if ((pre[0] == WTALK_BDY_ROLL || pre[0] == WTALK_BDY_OFF) && b->m_state_value == WTALK_BDY_JUMP)
+            coop_wtalk_send(r->key, WTALK_JUMP, 1, 0);
+        else if (pre[0] == WTALK_BDY_ROLL && b->m_state_value == WTALK_BDY_OFF)
+            coop_wtalk_send(r->key, WTALK_JUMP, 0, 0);
     } else {
         daBgSnmHed_c *h = (daBgSnmHed_c *)a;
-        if (h->m_state_value == WT_HED_GIVE && pre[0] == WT_HED_GIVE && pre[1] == 2 && h->m_substate == WT_HED_DONE)
-            coop_wt_star_out(r, (u8)((a->create_param & 15) | WT_STAR_NO_MARKER), &a->m_pos);
+        if (h->m_state_value == WTALK_HED_GIVE && pre[0] == WTALK_HED_GIVE && pre[1] == 2 && h->m_substate == WTALK_HED_DONE)
+            coop_wtalk_star_out(r, (u8)((a->create_param & 15) | WTALK_STAR_NO_MARKER), &a->m_pos);
     }
 }
-/* right before its update (coop_wt_npc): its record in s_wt.curR (0: none) */
-static void coop_lv10_pre(dActor_c *a, int kind) {
-    CoopWtRec *r;
+/* right before its update (coop_wtalk_npc): its record in s_wtalk.curR (0: none) */
+static void coop_wtalk_lv10_pre(dActor_c *a, int kind) {
+    CoopWtalkRec *r;
     daPly_c *t;
     u16 key;
-    if (kind == WT_MOTHER) {
-        coop_wt_untouch(&((daPgMthr_c *)a)->md_cc_ac_c, 0);
+    if (kind == WTALK_KIND_MOTHER) {
+        coop_wtalk_untouch(&((daPgMthr_c *)a)->md_cc_ac_c, 0);
         key = coop_world_wid(a);
     } else {
         g_closest_player_cache = g_players[0]; /* (its forced talks: our player's only, theirs on their consoles) */
-        if (kind == WT_BODY) {
+        if (kind == WTALK_KIND_BODY) {
             key = coop_world_wid(a);
-            s_lv10_body1 = (u16)(key + 1);
+            s_wtalk_lv10_body1 = (u16)(key + 1);
         } else
-            key = s_lv10_body1 != 0 ? (u16)((s_lv10_body1 - 1) | COOP_WT_HEAD) : COOP_WID_NONE;
+            key = s_wtalk_lv10_body1 != 0 ? (u16)((s_wtalk_lv10_body1 - 1) | WTALK_HEAD) : COOP_WID_NONE;
     }
-    if (key == COOP_WID_NONE || (r = coop_wt_rec(key, 1)) == 0)
+    if (key == COOP_WID_NONE || (r = coop_wtalk_rec(key, 1)) == 0)
         return;
-    if (coop_lv10_ours(a, kind))
+    if (coop_wtalk_lv10_ours(a, kind))
         r->busy = 0; /* (our talk with it: its own code, untouched) */
-    else if ((t = coop_wt_shown(r)) != 0)
-        coop_lv10_busy(a, kind, r, t);
+    else if ((t = coop_wtalk_shown(r)) != 0)
+        coop_wtalk_lv10_busy(a, kind, r, t);
     else if (r->busy)
-        coop_lv10_unbusy(a, kind, r);
-    if (kind == WT_BODY) {
+        coop_wtalk_lv10_unbusy(a, kind, r);
+    if (kind == WTALK_KIND_BODY) {
         /* its way at its path's end is its talker's (JUMP): one shown here never reaches it */
         daBgSnmBdy_c *b = (daBgSnmBdy_c *)a;
-        if (b->m_talk_player != g_players[0] && b->m_state_value == WT_BDY_ROLL)
+        if (b->m_talk_player != g_players[0] && b->m_state_value == WTALK_BDY_ROLL)
             b->m_player_reached_path = 0;
-    } else if (kind == WT_HEAD && (r->out & 1) && ((daBgSnmHed_c *)a)->m_state_value == WT_HED_GIVE)
-        ((daBgSnmHed_c *)a)->m_substate = WT_HED_DONE; /* (a star of another's out here, none of its own) */
-    coop_lv10_keep(a, kind, r->pre);
-    s_wt.curR = r;
+    } else if (kind == WTALK_KIND_HEAD && (r->out & 1) && ((daBgSnmHed_c *)a)->m_state_value == WTALK_HED_GIVE)
+        ((daBgSnmHed_c *)a)->m_substate = WTALK_HED_DONE; /* (a star of another's out here, none of its own) */
+    coop_wtalk_lv10_keep(a, kind, r->pre);
+    s_wtalk.curR = r;
 }
-static void coop_lv10_event(dActor_c *a, const CoopWorldEv *e) {
-    CoopWtRec *r;
+static void coop_wtalk_lv10_event(dActor_c *a, const CoopWorldEv *e) {
+    CoopWtalkRec *r;
     int kind;
-    if (e->from == COOP_AID_NONE) { /* (local: around its update, coop_wt_lv) */
-        kind = coop_wt_kind(a->actor_id_value);
-        if (e->arg[0] == COOP_WT_PRE)
-            coop_lv10_pre(a, kind);
-        else if (e->arg[0] == COOP_WT_POST && s_wt.curR != 0)
-            coop_wt_mine(s_wt.curR, kind, coop_lv10_ours(a, kind), coop_lv10_talker(a, kind) == g_players[0], a, coop_lv10_gave);
+    if (e->from == COOP_AID_NONE) { /* (local: around its update, coop_wtalk_lv) */
+        kind = coop_wtalk_kind(a->actor_id_value);
+        if (e->arg[0] == WTALK_PRE)
+            coop_wtalk_lv10_pre(a, kind);
+        else if (e->arg[0] == WTALK_POST && s_wtalk.curR != 0)
+            coop_wtalk_mine(s_wtalk.curR, kind, coop_wtalk_lv10_ours(a, kind), coop_wtalk_lv10_talker(a, kind) == g_players[0], a, coop_wtalk_lv10_gave);
         return;
     }
     if (e->arg[1] & 0x80)
         a = dActor_c::find_with_actor_id(PROFILE_BIG_SNOWMAN_HEAD, 0); /* (the head's: on its body's id) */
-    if ((r = coop_wt_ev_rec(a, e)) == 0)
+    if ((r = coop_wtalk_ev_rec(a, e)) == 0)
         return;
-    kind = coop_wt_kind(a->actor_id_value);
-    coop_wt_ev_talk(r, kind, e);
-    if (e->arg[0] == COOP_WT_END && kind == WT_BODY) {
+    kind = coop_wtalk_kind(a->actor_id_value);
+    coop_wtalk_ev_talk(r, kind, e);
+    if (e->arg[0] == WTALK_END && kind == WTALK_KIND_BODY) {
         s32 lag = (s16)(u16)(coop_world_clock() - (s32)coop_w_get16(e->arg + 2));
         r->lag = (u8)(lag <= 0 ? 1 : lag > 60 ? 60 : lag);
-    } else if (e->arg[0] == COOP_WT_STAR) {
-        if (!coop_wt_star_in(a, kind, r, e))
+    } else if (e->arg[0] == WTALK_STAR) {
+        if (!coop_wtalk_star_in(a, kind, r, e))
             return;
-        if (kind == WT_MOTHER)
+        if (kind == WTALK_KIND_MOTHER)
             ((daPgMthr_c *)a)->m_gave_star = 1;
-        else if (kind == WT_HEAD && ((daBgSnmHed_c *)a)->m_state_value == WT_HED_GIVE)
-            ((daBgSnmHed_c *)a)->m_substate = WT_HED_DONE;
-    } else if (e->arg[0] == COOP_WT_BITS && kind == WT_MOTHER) {
+        else if (kind == WTALK_KIND_HEAD && ((daBgSnmHed_c *)a)->m_state_value == WTALK_HED_GIVE)
+            ((daBgSnmHed_c *)a)->m_substate = WTALK_HED_DONE;
+    } else if (e->arg[0] == WTALK_BITS && kind == WTALK_KIND_MOTHER) {
         ((daPgMthr_c *)a)->m_gave_star |= (u8)(e->arg[1] & 1);
         ((daPgMthr_c *)a)->m_holding_baby |= (u8)(e->arg[1] >> 1 & 1);
-    } else if (e->arg[0] == COOP_WT_JUMP && kind == WT_BODY) {
+    } else if (e->arg[0] == WTALK_JUMP && kind == WTALK_KIND_BODY) {
         daBgSnmBdy_c *b = (daBgSnmBdy_c *)a;
-        if (b->m_talk_player == g_players[0] && b->m_state_value != WT_BDY_WAIT)
+        if (b->m_talk_player == g_players[0] && b->m_state_value != WTALK_BDY_WAIT)
             return; /* (its roll is ours: our way) */
-        if ((e->arg[1] & 1) && (b->m_state_value == WT_BDY_ROLL || b->m_state_value == WT_BDY_OFF))
-            b->set_state(WT_BDY_JUMP); /* (it heads for its landing from where it is: lands there exactly) */
-        else if (!(e->arg[1] & 1) && b->m_state_value == WT_BDY_ROLL)
-            b->set_state(WT_BDY_OFF);
+        if ((e->arg[1] & 1) && (b->m_state_value == WTALK_BDY_ROLL || b->m_state_value == WTALK_BDY_OFF))
+            b->set_state(WTALK_BDY_JUMP); /* (it heads for its landing from where it is: lands there exactly) */
+        else if (!(e->arg[1] & 1) && b->m_state_value == WTALK_BDY_ROLL)
+            b->set_state(WTALK_BDY_OFF);
     }
 }
 /* their classes (the core asks each time: none kept out of the overlay) */
-static CoopWorldClass s_lv10_cls[2] = {
-    {PROFILE_PENGUIN_MOTHER, 0, 0, 0, 0, coop_lv10_event, 0},
-    {PROFILE_BIG_SNOWMAN_BODY, 0, 0, 0, 0, coop_lv10_event, 0}};
-static const CoopWorldClass *coop_lv10_cls(u16 profile) {
-    return profile == PROFILE_PENGUIN_MOTHER ? &s_lv10_cls[0] : profile == PROFILE_BIG_SNOWMAN_BODY ? &s_lv10_cls[1] : 0;
+static CoopWorldClass s_wtalk_lv10_cls[2] = {
+    {PROFILE_PENGUIN_MOTHER, 0, 0, 0, 0, coop_wtalk_lv10_event, 0},
+    {PROFILE_BIG_SNOWMAN_BODY, 0, 0, 0, 0, coop_wtalk_lv10_event, 0}};
+static const CoopWorldClass *coop_wtalk_lv10_cls(u16 profile) {
+    return profile == PROFILE_PENGUIN_MOTHER ? &s_wtalk_lv10_cls[0] : profile == PROFILE_BIG_SNOWMAN_BODY ? &s_wtalk_lv10_cls[1] : 0;
 }
-CoopLvPkg coop_lv10_wpt = {COOP_LV_MAGIC, SUBLEVEL_SNOW_MT, {0, 0, 0}, coop_lv10_cls, 0, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv10_wpt = {COOP_LV_MAGIC, SUBLEVEL_SNOW_MT, {0, 0, 0}, coop_wtalk_lv10_cls, 0, 0, 0, 0, 0, 0};
 #pragma section coop_lv10 end

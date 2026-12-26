@@ -295,13 +295,13 @@ static void coop_talk_guard(void) {
 }
 /* (coop_answer_slow, right after the NPC's update) */
 #if COOP_NOLS
-extern "C" int coop_wt_npc(dActor_c *a);  /* (coop_world/w_talk.inc, WP-T; -1: not one of its NPCs) */
-extern "C" void coop_wt_after(void);
+extern "C" int coop_wtalk_npc(dActor_c *a);  /* (coop_world/w_talk.inc, WP-T; -1: not one of its NPCs) */
+extern "C" void coop_wtalk_after(void);
 #endif
 extern "C" void coop_talk_after(void) {
     dCamera_c *c = s_talk_camera;
 #if COOP_NOLS
-    coop_wt_after(); /* WP-T: what its update gave our player's talk, out */
+    coop_wtalk_after(); /* WP-T: what its update gave our player's talk, out */
 #endif
     if (c != 0) {
         s_talk_camera = 0;
@@ -395,7 +395,7 @@ extern "C" int coop_talk_npc(dActor_c *a) {
        snowman are WP-T's (each talk its talker's console's, w_talk.inc);
        the 1.3.9 talk below (the other player's talk played here) only for
        the others of 181..189 (signs, King Bob-omb) */
-    if ((talk = coop_wt_npc(a)) >= 0)
+    if ((talk = coop_wtalk_npc(a)) >= 0)
         return talk;
     if (a->actor_id_value < TK_BUDDY || a->actor_id_value > TK_KING)
         return 0;

@@ -175,9 +175,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
        console's, the NPC busy elsewhere, its reward out once by event. No
        snapshot: they stand. The mother penguin and the snowman: in Cool,
        Cool Mountain's overlay (coop_lv10_wpt, its class). */
-#define COOP_WCLASS_TALK(p) {(p), 0, 0, 0, 0, coop_wt_class_event}
-    COOP_WCLASS_TALK(PROFILE_KINOPIO),
-    COOP_WCLASS_TALK(PROFILE_RED_BOMBHEI),
+#define WTALK_CLASS(p) {(p), 0, 0, 0, 0, coop_wtalk_class_event}
+    WTALK_CLASS(PROFILE_KINOPIO),
+    WTALK_CLASS(PROFILE_RED_BOMBHEI),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -209,7 +209,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
-    coop_wt_frame(); /* WP-T */
+    coop_wtalk_frame(); /* WP-T */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

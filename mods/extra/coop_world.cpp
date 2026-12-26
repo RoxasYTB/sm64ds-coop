@@ -490,6 +490,9 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
         coop_w_session_end();
     else if (on && s_w.on && ((s->mask ^ s_w.s.mask) & 15) != 0)
         coop_w_members((u8)(s->mask ^ s_w.s.mask), (u8)(s->mask & ~s_w.s.mask));
+    if (s->F < s_w.s.F) /* a member's join began the session again, its frame back to 0 (coop_sync_reset), the world
+                           going on: each one's newest record taken is from before, its next one newer (coop_world_in) */
+        s_w.lastFOk = 0;
     s_w.s = *s;
     s_w.on = (u8)on;
     s_w.inLvl = s->inLvl;

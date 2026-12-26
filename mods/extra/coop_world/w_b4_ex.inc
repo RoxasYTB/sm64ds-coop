@@ -8,7 +8,11 @@
    its player lands): while a console here may be fighting him, his intro waits (no box, no music)
    for the authority's snapshot, then he is where the fight is (his state, HP, edge, waypoint, hops,
    place; the fight's music) with no intro at all; beaten there, he goes as he does at his end (his
-   key out, as on every console) with no talk. The authority's intro not over: ours, as before. */
+   key out, as on every console) with no talk. The authority's intro not over: ours, as before.
+   His end is the console's whose player beat him (the camera rule, WP-S): the authority names that
+   player (an edge hit of its own, or the B4_CHIT 1 it took) in his B4_CSTATE and his snapshot; on
+   every other console he goes at once as he lands (no talk, our player free), his camera steps and
+   his key's undone there (COOP_ACTOR_CINE, coop_native/cine.inc). */
 extern CoopLvPkg coop_lv49_b4;
 extern "C" void sound_set_range7(void);
 /* (the section: declared in coop_world.h) */
@@ -33,6 +37,7 @@ static struct {
     u8 intro;     /* 1: his intro ours (begun, or let go: never skipped then) */
     u8 seen;      /* 1: the authority's snapshot taken */
     u8 beaten;    /* 1: beaten here (his fall on): told to a console that came */
+    u8 trig;      /* the player whose hit beat him, aid + 1 (0: none yet): his mark (the camera rule) */
     u8 told;      /* (the authority) ...told to the member s_b4.gen counts */
     u8 gen;
     u8 calm;      /* frames held since its reason went */
@@ -58,6 +63,27 @@ static int coop_b4_cdec(const void *from, const void *to) {
         return 2;
     if (from == &s_edge_wobble_state && to == &s_defeat_fall_state)
         return 3;
+    return 0;
+}
+/* (WP-S's camera rule) his mark: s_b4c.trig, whose cinematic his end is (coop_native/cine.inc: his key
+   takes it as it comes out) */
+static void coop_b4_cmark(daKing_Donketu_c *k) {
+    COOP_ACTOR_CINE(k) = (u8)((COOP_ACTOR_CINE(k) & ~7) | s_b4c.trig);
+}
+/* the state byte (B4_CSTATE's [1], the snapshot's [10]): its index | hits << 4 | back from the edge << 6;
+   beaten (B4C_FALL on: no hits), the player who beat him instead: aid << 4 | 0x80 */
+static u8 coop_b4_cbyte(int s, int hits, int back) {
+    u32 b = (u32)s | (u32)(back & 1) << 6;
+    if (s >= B4C_FALL && s_b4c.trig != 0)
+        return (u8)(b | (u32)(s_b4c.trig - 1) << 4 | 0x80);
+    return (u8)(b | (u32)(hits & 3) << 4);
+}
+/* a state byte in: its hits; the player who beat him there (0x80), his mark here */
+static u8 coop_b4_cbyte_in(daKing_Donketu_c *k, u32 b) {
+    if (!(b & 0x80))
+        return (u8)((b >> 4) & 3);
+    s_b4c.trig = (u8)(((b >> 4) & 3) + 1);
+    coop_b4_cmark(k);
     return 0;
 }
 static int coop_b4_cset_t(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p);
@@ -87,7 +113,7 @@ static void coop_b4_cstate_out(daKing_Donketu_c *k, int dec) {
     if (s < 0)
         return;
     arg[0] = B4_CSTATE;
-    arg[1] = (u8)(s | (k->m_hits_remaining & 3) << 4 | (dec == 2 ? 1 : k->m_edge_recovered & 1) << 6);
+    arg[1] = coop_b4_cbyte(s, k->m_hits_remaining, dec == 2 ? 1 : k->m_edge_recovered);
     coop_b4_put_xyz(s == B4C_WOBBLE ? &k->m_edge_pos : &k->m_pos, arg + 2);
     coop_b4_send(s_b4.wid, arg, 7);
 }
@@ -110,6 +136,17 @@ static int coop_b4_cset_t(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p
             s_b4.ask = 20;
         }
         return 1;
+    }
+    if (dec == 3) { /* (beaten here, the authority: by our player, unless the B4_CHIT 1 taken names another) */
+        if (s_b4c.trig == 0)
+            s_b4c.trig = (u8)(coop_world_me() + 1);
+        coop_b4_cmark(k);
+    }
+    /* (landed, his end another player's: its talk theirs; his dead anim, his end at once, our player free) */
+    if (p == &s_defeat_cutscene1_state && s_w.on && COOP_CINE_QUIET(k)) {
+        (k->*(p->enter))();
+        p = &s_defeat_state;
+        B4_ST(19);
     }
     k->m_state = p;
     if (coop_b4_cidx(p) >= B4C_FALL)
@@ -213,7 +250,7 @@ static void coop_b4_chilly_hit_h(daKing_Donketu_c *k) {
 static void coop_b4_chilly_post_h(daKing_Donketu_c *k) {
     coop_b4_shared(k);
     B4_DBG(3, coop_b4_cidx(k->m_state));
-    B4_DBG(4, k->m_hits_remaining | k->m_edge_recovered << 4);
+    B4_DBG(4, k->m_hits_remaining | k->m_edge_recovered << 4 | COOP_ACTOR_CINE(k) << 8);
     k->update_model_and_shadow();
 }
 
@@ -227,13 +264,13 @@ static void coop_b4_chilly_put(const dActor_c *a, u8 *d) {
     d[7] = (u8)((u16)k->m_prev_angle.y >> 8);
     d[8] = coop_b4_s8(k->m_horz_speed >> 12);
     d[9] = coop_b4_s8(k->m_speed.y >> 12);
-    d[10] = (u8)((s < 0 ? 15 : s) | (k->m_hits_remaining & 3) << 4 | (k->m_edge_recovered & 1) << 6);
+    d[10] = coop_b4_cbyte(s < 0 ? 15 : s, k->m_hits_remaining, k->m_edge_recovered);
     d[11] = (u8)(k->m_state_timer > 255 ? 255 : k->m_state_timer);
     d[12] = (u8)((k->m_phase & 3) | (k->m_waypoint_cursor & 7) << 2 | (j > 7 ? 7 : j < 0 ? 0 : j) << 5);
 }
 /* the snapshot's state s put here, with what goes with it (not held, its enter played) */
 static void coop_b4_cput(daKing_Donketu_c *k, const u8 *d, int s) {
-    k->m_hits_remaining = (u8)((d[10] >> 4) & 3);
+    k->m_hits_remaining = coop_b4_cbyte_in(k, d[10]);
     k->m_edge_recovered = (u8)((d[10] >> 6) & 1);
     k->m_waypoint_cursor = (u8)((d[12] >> 2) & 7);
     k->m_jump_count = d[12] >> 5;
@@ -253,6 +290,7 @@ static void coop_b4_chilly_take(dActor_c *a, const u8 *d, s32 age) {
     int s = d[10] & 15, cur = coop_b4_cidx(k->m_state), r;
     s32 hs = (s32)(s8)d[8] << 12, vy = (s32)(s8)d[9] << 12;
     s16 c = (s16)(d[7] << 8 | 0x80), ang = (s16)(d[6] << 8 | 0x80);
+    u8 hits = coop_b4_cbyte_in(k, d[10]); /* (beaten there: his mark here at once) */
     B4_ST(1);
     s_b4c.seen = 1;
     if (cur == B4C_INTRO && (r = coop_b4_ccatch(k, s)) != 0) {
@@ -272,7 +310,7 @@ static void coop_b4_chilly_take(dActor_c *a, const u8 *d, s32 age) {
         s_b4.lock = 0;
         B4_ST(13);
     }
-    k->m_hits_remaining = (u8)((d[10] >> 4) & 3); /* (his HP: the authority's) */
+    k->m_hits_remaining = hits; /* (his HP: the authority's) */
     if (s != cur) {
         B4_ST(15);
         if (++s_b4.mis < COOP_B4_MIS)
@@ -288,12 +326,13 @@ static void coop_b4_chilly_take(dActor_c *a, const u8 *d, s32 age) {
 /* Chief Chilly's event: another console's answer, a hit at the edge (the authority), its ruling
    (no switch: its table would be .rodata, resident) */
 static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
-    int cur = coop_b4_cidx(k->m_state), s, r;
+    int cur = coop_b4_cidx(k->m_state), s, r, hits;
     s16 c = (s16)(e->arg[2] << 8 | 0x80);
     s32 now, d;
     FxVec3 p;
     if (e->arg[0] == B4_CSTATE) {
         s = e->arg[1] & 15;
+        hits = coop_b4_cbyte_in(k, e->arg[1]); /* (beaten there: his mark here, before his end) */
         r = cur == B4C_INTRO ? coop_b4_ccatch(k, s) : 0; /* (a console that came: his intro skipped) */
         if (r == 1) { /* (beaten there: his end) */
             B4_ST(8);
@@ -303,7 +342,7 @@ static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
             B4_ST(6); /* (his talk first here: the snapshots after) */
             return;
         }
-        k->m_hits_remaining = (u8)((e->arg[1] >> 4) & 3);
+        k->m_hits_remaining = hits;
         k->m_edge_recovered = (u8)((e->arg[1] >> 6) & 1);
         coop_b4_get_xyz(e->arg + 2, &p);
         k->m_pos = p;
@@ -320,6 +359,7 @@ static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
         if (e->arg[1] & 1) { /* (a hit at the edge: beaten if he still is there, the authority says) */
             if (coop_world_am_authority() && cur == B4C_WOBBLE) {
                 play_bank3_sound_at_position(0x16b, &k->m_cam_space_pos);
+                s_b4c.trig = (u8)(e->from + 1); /* (its player beat him: his end its cinematic) */
                 coop_b4_cset_t(k, &s_defeat_fall_state);
                 B4_ST(5);
             } else {
@@ -418,7 +458,7 @@ static int coop_b4_tell_ice(void) {
     if (s_b4c.beaten && !s_b4c.told && s_b4.wid != COOP_WID_NONE && s_b4.prof == PROFILE_KING_DONKETU) {
         MI_CpuClear8(arg, sizeof(arg));
         arg[0] = B4_CSTATE;
-        arg[1] = B4C_DEFEAT;
+        arg[1] = coop_b4_cbyte(B4C_DEFEAT, 0, 0); /* (who beat him too: his end that player's cinematic there) */
         if (!coop_b4_send(s_b4.wid, arg, 7))
             return 1;
         s_b4c.told = 1;

@@ -95,6 +95,7 @@ extern "C" u32 coop_talk_id(const daPly_c *p) {
     return (u32)a->m_death_table_id + 1;
 }
 
+#if !COOP_NOLS /* (no lockstep: dead, its callers are lockstep only) */
 /* The NPC can start a talk with q now (idle, or King Bob-omb's own). */
 static int coop_talk_ready(dActor_c *a, daPly_c *q) {
     switch (a->actor_id_value) {
@@ -116,10 +117,13 @@ static int coop_talk_ready(dActor_c *a, daPly_c *q) {
     }
     return 0;
 }
+#endif
 
 /* by the player's slot (m_player_no): */
+#if !COOP_NOLS /* (no lockstep: coop_talk_truth's only) */
 static s32 s_talk_free_fs[4] = {-FX32_CONST(16), -FX32_CONST(16), -FX32_CONST(16), -FX32_CONST(16)}; /* the owner's last truth not in a talk */
 static s32 s_talk_last_fs[4];
+#endif
 static u8 s_talk_arms[4];              /* 1 + the record count the forced talk's first box waits from */
 static dActor_c *s_talk_arm_as[4];
 /* coop_sync_fix, every truth with its speeds (tm, step: coop_sync_take_v's), before
@@ -127,6 +131,7 @@ static dActor_c *s_talk_arm_as[4];
    base: the other's closed-box count in the record of frame tf. */
 #define TK_KOOPA 0x117
 extern "C" int coop_talk_meet(daPly_c *c, u32 st);
+#if !COOP_NOLS /* (no lockstep: dead, its callers are lockstep only) */
 extern "C" int coop_talk_truth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base) {
     dActor_c *a;
     FxVec3 pos;
@@ -184,6 +189,7 @@ extern "C" int coop_talk_truth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 b
 #undef s_talk_arm
 #undef s_talk_arm_a
 }
+#endif
 /* ---- Bowser's intro talk (run_intro_talk) ----
    His first update's start_talk(b_ 1) takes the player nearest, before the
    meeting: each console's own (the copies are not there yet), so each froze
@@ -225,6 +231,7 @@ extern "C" int coop_talk_meet(daPly_c *c, u32 st) {
    counted from the owner's record of the truth's frame (coop_talk_truth's
    base), so it ends on the frame it ends everywhere. coop_sync_fix, every
    truth with its speeds. */
+#if !COOP_NOLS /* (no lockstep: dead, its callers are lockstep only) */
 extern "C" void coop_talk_set_base(int slot, u8 b);
 extern "C" void coop_talk_step(daPly_c *q, u32 st, u8 step, u8 base) {
     dActor_c *a;
@@ -238,6 +245,7 @@ extern "C" void coop_talk_step(daPly_c *q, u32 st, u8 step, u8 base) {
     coop_talk_set_base(q->m_player_no, (u8)(base & COOP_IN_MSG_SEQ));
     coop_log(138, q->m_player_no, a->actor_id_value, base & COOP_IN_MSG_SEQ); /* log 138 slot actor_id_value base */
 }
+#endif
 extern daPly_c::MachineState st_walk; /* st_walk: a talk's own end (st_talk_main step 6) */
 extern "C" u8 g_active_player_slot;
 extern "C" void coop_talk_koopa_free(void) {

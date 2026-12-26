@@ -160,7 +160,9 @@ extern s8 g_next_sublevel;
 extern daPly_c::MachineState st_no_control; /* st_no_control (a star dance, a cutscene) */
 static void coop_star_dance_free(s32 F); /* (players.inc) */
 static void coop_silver_end(s32 F);
+#if !COOP_NOLS
 static int coop_peer_left(void);
+#endif
 extern "C" void coop_flags_lakitu(void); /* mods/extra/coop_flags.cpp */
 #if !COOP_NOLS
 static u16 s_late_n, s_late_send; /* frames whose sample waited for the hold's end, of them sent at once (log 98) */

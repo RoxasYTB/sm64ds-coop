@@ -263,11 +263,13 @@ extern "C" int coop_gap_free(void *p) {
     s_gap_z[i] = 0;
     return 1;
 }
+#if !COOP_NOLS /* (no lockstep: the world transfer's only, late_arrival.inc) */
 /* still ours, nothing over it */
 extern "C" int coop_gap_ok(const void *p) {
     int i = coop_gap_find((u32)p);
     return i >= 0 && !coop_gap_over(s_gap_a[i], s_gap_z[i]);
 }
+#endif
 static int coop_gap_has(const void *p) {
     int i;
     for (i = 0; i < COOP_GAP_N; i++)
@@ -510,10 +512,12 @@ extern "C" void *coop_spare_alloc(u32 size) {
     void *p = s_ex_heap != 0 ? s_ex_heap->v_allocate(size, 4) : 0;
     return p != 0 ? p : coop_sx_alloc(size, 4);
 }
+#if !COOP_NOLS /* (no lockstep: the world transfer's only, late_arrival.inc) */
 /* the same, the last: the sound heap's margin (coop_sy_alloc) */
 extern "C" void *coop_spare_alloc_late(u32 size) {
     return coop_sy_alloc(size);
 }
+#endif
 static HeapBase *coop_anim_heap_of(HeapBase *h, const void *p) {
     HeapBase *g = g_game_heap, *x = s_ex_heap;
     if (x != 0 && h != x && (u32)p - (u32)x->heapStart < x->heap_size)

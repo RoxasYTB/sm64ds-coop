@@ -1337,7 +1337,9 @@ void coop_talk_opened(daPly_c *p) {
    pans) goes out as a closed box, and each console reads a slot's count */
 extern "C" void coop_talk_bump(void) { s_sync.msgSeq++; }
 extern "C" int coop_talk_message_now(int slot) { return s_sync.msgNow[slot & (COOP_MAX_PLAYERS - 1)]; }
+#if !COOP_NOLS /* (no lockstep: coop_talk_step's only, itself lockstep only) */
 extern "C" void coop_talk_set_base(int slot, u8 b) { s_sync.talkBase[slot & (COOP_MAX_PLAYERS - 1)] = b; }
+#endif
 int coop_talk_waiting(daPly_c *p) {
     if (!coop_native_running() || p->m_player_no >= COOP_MAX_PLAYERS)
         return g_msg_box_open != 0;

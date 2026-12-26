@@ -277,6 +277,7 @@ static void coop_net_give(void) {
     s_net.slot = -1;
 }
 
+#if !COOP_NOLS /* (no lockstep: no hold, its caller is lockstep only) */
 /* each vblank of a hold (the picture stands still): the icon drawn last
    turns empty, then blinks. Not for the other's pause. */
 extern "C" void coop_net_hold(int waited, int paused) {
@@ -286,6 +287,7 @@ extern "C" void coop_net_hold(int waited, int paused) {
     coop_net_show(0);
     o[0] = (u16)((o[0] & ~NET_OAM_OFF) | (waited >= 30 && (waited & 8) ? NET_OAM_OFF : 0));
 }
+#endif
 
 /* the four icons, recoloured (once: the HUD's init_resources, co-op; the
    sheet is in again: the slot is its own) */

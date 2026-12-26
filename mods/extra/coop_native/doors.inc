@@ -246,6 +246,8 @@ static void coop_door_variant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
     }
     if (s_four && g_players[0] != 0 && g_players[0] != pl && g_players[0]->m_character == c)
         taken = 1;
+    if ((g_save_block.file.file_flags & (COOP_DOOR_KEY_UNLOCKED << (c + 2))) == 0)
+        taken = 0; /* (still locked: its own lock, its message or its key; variants 9-11, keys 2-4) */
     d->create_param = (taken && c != pl->m_character) ? 13 : (u32)(c + 9);
 }
 /* the slot a door swings for (pad_146[0] != 0) */

@@ -402,8 +402,15 @@ static int coop_door_step_nols(dActor_c *a) {
     }
     if (st == (void *)s_stay_closed_state && p0 != 0 && g_door_character_intro_active == 0) {
         coop_door_rel(d, p0); /* ours in front: the variant first (the retail door then sees it there) */
-        if (d->is_in_front_of_player(p0))
+        if (d->is_in_front_of_player(p0)) {
             coop_door_variant(d, p0, s_four ? 0 : g_players[1]);
+            if (d->create_param == 13 && (u32)(d->m_key_model_idx - 1) <= 2) {
+                /* (issue #54) the white door: straight into the empty room. Variant 13 is the retail's
+                   rabbit-key door: its lock would show the rabbits' message, or unlock it with key 6 */
+                d->try_open_door(s_char_change_state, p0);
+                return 2;
+            }
+        }
     }
     return 1;
 }

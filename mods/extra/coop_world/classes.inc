@@ -191,7 +191,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
        ones that stand still and answer the nearest player none (coop_world/w_g7a_foes.inc) */
     COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
     COOP_WCLASS_WALKER(PROFILE_MENBO),
-    {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, coop_g7a_heyho_event},
+    {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_g7a_heyho_take, coop_g7a_heyho_event},
     COOP_WCLASS_WALKER(PROFILE_SPIDER),
     COOP_WCLASS_WALKER(PROFILE_YUREI_MUCHO),
     COOP_WCLASS_WALKER(PROFILE_BASABASA),
@@ -303,7 +303,7 @@ extern "C" void coop_world_pkg_frame(void) {
     /* (the resident packages' lines: here) */
     coop_wh_frame(); /* G5: the grab tokens (coop_world/w_held.inc) */
     coop_g7a_frame(); /* G7a: our player's flags out */
-    coop_g7a_foes_frame(); /* G7a: a Mr. I of ours that falls, out */
+    coop_g7a_foes_frame(); /* G7a: the moles' and the Fly Guy's hooks, a Mr. I of ours that falls, out */
     coop_g7b_frame(); /* G7b: the holds and the mouths shown, our replays' answers */
     coop_wtake_frame(); /* the takes (w_take.inc) */
     coop_wcap_frame(); /* WP-K */

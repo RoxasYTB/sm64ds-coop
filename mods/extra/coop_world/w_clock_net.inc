@@ -188,6 +188,9 @@ static void WCN(event)(dActor_c *a, const CoopWorldEv *e) {
    record, in the room left (WCN_H: our own header, the resident stream's) */
 static int WCN(stream_out)(u8 *d, int room) {
     u32 k, n, j, m = 0, nw = s_wc.out.nw, *b = s_wc.out.buf;
+#if COOP_WCLK_COPY == 1
+    coop_wclk_burst_out(d, room); /* (the resident stream's: the burst's that went in, w_clock.inc) */
+#endif
     if (b == 0)
         return 0;
     s_wc.out.mask &= s_w.s.mask; /* (one who left takes it no more) */

@@ -163,10 +163,11 @@ static struct {
     CoopWorldEv out[COOP_WPW_OUT];
 } s_wpw;
 static u16 s_wpw_swprof[1] = {PROFILE_HANSWITCH};
-/* (G6, w_ride.inc) a puppet put on a purple switch here calls its stood_on as its own floor query would: retail's
-   press (m_player_nearby, star_switch.cpp) for a player near it, a press of ours here (coop_wpw_find's switches: their
-   watch sends it) at the frame the puppet's records put it there, without the event's lag, or on a rim its presser
-   stands off. Its presser's console decides, by its event: here only our player presses (or not a player: as retail) */
+/* A purple switch's press is its presser's console's, by its event: here only our player presses it (or not a
+   player: as retail). A guard: G6 (w_ride.inc) called a puppet's floor object's stood_on with the puppet (de49536),
+   retail's press then (m_player_nearby, star_switch.cpp), a press of ours here for the switches' watch, at the frame
+   the puppet's records put it there, without the event's lag, or on a rim its presser stands off. Since 1f0beb9
+   (w14/g6) G6 calls it for a puppet only on its carriers (path lifts, lifts, seesaws), not on a switch */
 static void coop_wpw_sw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
     if (other->actor_id_value == PROFILE_PLAYER && other != (dActor_c *)g_players[0])
         return;
@@ -1144,7 +1145,8 @@ CoopLvPkg coop_lv28_wpw = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, co
    ORs the others' file_flags into our save; retail reads the flag at the switch's start only): it goes down as at a
    press (its moving collider, then its own animation and sound, the press's particles here), with no talk (the
    presser's alone). Only our own player presses it here (its stood_on: question_switch.cpp's handle_clsn for our
-   player or a crate, not a puppet that G6 puts on it): the presser's console decides, its flag tells the others.
+   player or a crate, not a puppet: G6 called it for one on de49536, no more since 1f0beb9): the presser's console
+   decides, its flag tells the others.
    Its talk (the save prompt) goes to our player too: retail gives it to closest_player(), here a puppet that stands
    nearer on the switch (two players on it at its press); we start it instead (the same start_talk, our player
    on the ground), its talk off till then. ---- */

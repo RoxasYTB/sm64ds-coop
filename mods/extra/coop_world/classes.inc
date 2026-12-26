@@ -6,6 +6,7 @@
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
 #include "coop_world/w_held.inc"
+#include "coop_world/w_push.inc" /* (G5's push blocks: a package in WDW's overlay and one in BS's) */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -160,8 +161,6 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_HELD_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_HELD_WALKER(PROFILE_BATTA_BLOCK),
     COOP_WCLASS_HELD_WALKER(PROFILE_PENGUIN_BABY),
-    /* a push block: its pusher's snapshots, its model and collider with them (coop_wh_take_block) */
-    {PROFILE_PUSHBLOCK, COOP_WSNAP_POS, COOP_WCF_CLAIM, coop_world_put_pos, coop_wh_take_block, coop_wh_class_event},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

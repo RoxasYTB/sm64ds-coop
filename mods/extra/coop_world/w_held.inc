@@ -28,7 +28,9 @@
 
    A push block is its pusher's while pushed (our player's wall push,
    TerrainContactEvent::notify_wall_pushed: ours, its snapshots), and its
-   last place goes out once the push is over (COOP_WH_PUSHED).
+   last place goes out once the push is over (COOP_WH_PUSHED): a level
+   package in each of its two levels (coop_world/w_push.inc), only the wall
+   our player pushed is here (s_wh.pushed).
 
    The events are COOP_WEV_CLASS ones (arg[0] its code, 0xf0..0xff: the
    token's), played by the class line's event (COOP_WCLASS_HELD) or by a
@@ -78,6 +80,7 @@ static struct {
     u16 lossWid;
     u16 seen[4];          /* each member's heldWid as last seen, and for how long */
     u16 seenFor[4];
+    u16 pushed;           /* the wall our player pushed in the last frame (coop_world_held_pushed): w_push.inc's */
 } s_wh = {{{0}}, -2};
 
 static u8 coop_wh_me(void) { return (u8)(s_w.s.me & 3); }
@@ -118,6 +121,7 @@ static void coop_wh_level(void) {
     MI_CpuFill8(s_wh.seen, 0xff, sizeof(s_wh.seen));
     MI_CpuClear8(s_wh.seenFor, sizeof(s_wh.seenFor));
     s_wh.lossDue = 0;
+    s_wh.pushed = COOP_WID_NONE; /* (another level's wall) */
 }
 /* a still where d says (x, y, z units) */
 static void coop_wh_put_at(dActor_c *a, const u8 *d) {
@@ -296,46 +300,12 @@ static void coop_wh_boom_wait(CoopWhTok *t, daBmb_c *b) {
     HST(9);
 }
 
-/* ---- a push block ---- */
-/* its model and its collider where it is now (a block moved by a snapshot or a push's end) */
-static void coop_wh_block_moved(dActor_c *a) {
-    daObjPushblock_c *b = (daObjPushblock_c *)a;
-    b->update_model_pos_and_rot_y();
-    b->update_clsn_pos_and_rot();
-}
-/* another's push over: its last place (not while ours pushes it) */
-static void coop_wh_pushed_in(dActor_c *a, const CoopWorldEv *e) {
-    const CoopWhTok *t = coop_wh_tok(e->wid);
-    if (a->actor_id_value != PROFILE_PUSHBLOCK || (t != 0 && t->st == COOP_WH_HELD && t->holder == coop_wh_me()))
-        return;
-    coop_wh_put_at(a, e->arg + 1);
-    coop_wh_block_moved(a);
-    HST(19);
-}
-/* its snapshot: toward its pusher's place (not while ours pushes it), its model and collider with it */
-static void coop_wh_take_block(dActor_c *a, const u8 *d, s32 age) {
-    const CoopWhTok *t = coop_wh_tok(coop_world_wid(a));
-    if (t != 0 && t->st == COOP_WH_HELD && t->holder == coop_wh_me())
-        return;
-    coop_world_take_pos(a, d, age);
-    coop_wh_block_moved(a);
-}
+/* ---- a push block (its packages: coop_world/w_push.inc) ---- */
 /* TerrainContactEvent::notify_wall_pushed (mods/terrain_actor.cpp), once retail's on_pushed ran:
-   a push block our player pushes is ours while it does (claimed: its snapshots go out) */
+   the wall our player pushed, for the level's push block package (each frame, w_push_one.inc) */
 extern "C" void coop_world_held_pushed(dActor_c *a, const dActor_c *by) {
-    CoopWid w;
-    CoopWhTok *t;
-    if (!s_w.on || a->actor_id_value != PROFILE_PUSHBLOCK || by != g_players[0] || (w = coop_world_wid(a)) == COOP_WID_NONE ||
-        (t = coop_wh_new(w)) == 0)
-        return;
-    if (t->st != COOP_WH_HELD || t->holder != coop_wh_me()) {
-        t->holder = coop_wh_me();
-        t->st = COOP_WH_HELD;
-        t->rel = 0;
-        t->off = COOP_WH_OFF_NONE;
-        coop_world_claim(w);
-    }
-    t->F = s_w.s.F;
+    if (by == g_players[0])
+        s_wh.pushed = coop_world_wid(a);
 }
 
 /* ---- in: the others' grabs and releases ---- */
@@ -349,10 +319,6 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
         return 1;
     if (code == COOP_WH_BOOM) {
         coop_wh_boom_in(a, e);
-        return 1;
-    }
-    if (code == COOP_WH_PUSHED) {
-        coop_wh_pushed_in(a, e);
         return 1;
     }
     if (code < COOP_WH_REL) { /* a grab (code COOP_WH_GRAB) */
@@ -439,14 +405,6 @@ static void coop_wh_frame(void) {
                 coop_wh_boom_out(t, (const daBmb_c *)a);
             else
                 coop_wh_boom_wait(t, (daBmb_c *)a);
-        }
-        if (a->actor_id_value == PROFILE_PUSHBLOCK) {
-            if (t->st == COOP_WH_HELD && t->holder == me && s_w.s.F - t->F > COOP_WH_PUSH_END) {
-                t->st = COOP_WH_FREE; /* (our push is over: where it stopped, out) */
-                coop_wh_send_at(a, t->wid, COOP_WH_PUSHED, 0);
-                HST(18);
-            }
-            continue; /* (no hands, no flight) */
         }
         if (t->st == COOP_WH_HELD && t->holder < 4 && !coop_w_has(t->holder)) {
             daPly_c *q = coop_world_held_hands(a);

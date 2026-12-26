@@ -33,9 +33,50 @@ static u32 WCN(size)(const dActor_c *a) {
    from its place or this console's (its coins' manager's number, its script) */
 static u16 WCN(fl_puzzle)[4] = {0x328, 0x330, 0x334, 0x338}; /* (nothing const in a level's section) */
 #endif
+/* (for the 1.4) a looping sound's registry number (Audio::play_long's: each
+   console's own counter) and a particle's (the tornado's) are never copied:
+   the decider's would be another sound or effect live here, moved to this
+   actor and kept alive. The classes of this level that keep one (its course's
+   objects in decomp-readable's course/*.cpp), one word each, its profile above
+   its offset, compared with constants (no table: 52 B at most in a level's
+   overlay); the tornado's three words in one range */
+#ifndef WCN_K
+#define WCN_K(p, o) ((u32)(p) << 16 | (o))
+#define WCN_TORNADO(k) ((k) - WCN_K(PROFILE_TORNADO, 0x364) <= 8) /* (0x364, 0x368: its particles; 0x36c: its sound) */
+#endif
+#undef WCN_SND
+#if COOP_WCN_NUM == 7
+#define WCN_SND(k) ((k) == WCN_K(PROFILE_BK_ROTEBAR, 0x320) || (k) == WCN_K(PROFILE_UPDOWN_LIFT, 0x378) || (k) == WCN_K(PROFILE_BK_LIFT01, 0x38c))
+#elif COOP_WCN_NUM == 14
+#define WCN_SND(k) ((k) == WCN_K(PROFILE_PATH_LIFT, 0x4a8))
+#elif COOP_WCN_NUM == 16
+#define WCN_SND(k)                                                                                                         \
+    ((k) == WCN_K(PROFILE_PATH_LIFT, 0x4a8) || (k) == WCN_K(PROFILE_HS_UPDOWN_LIFT, 0x378) || (k) == WCN_K(PROFILE_CT_MECHA04S, 0x398) \
+     || WCN_TORNADO(k))
+#elif COOP_WCN_NUM == 17 || COOP_WCN_NUM == 21
+#define WCN_SND(k) ((k) == WCN_K(PROFILE_BIRIKYU, 0x428))
+#elif COOP_WCN_NUM == 27
+#define WCN_SND(k) ((k) == WCN_K(PROFILE_CT_MECHA04L, 0x398) || (k) == WCN_K(PROFILE_CT_MECHA04S, 0x398) || (k) == WCN_K(PROFILE_BIRIKYU, 0x428))
+#elif COOP_WCN_NUM == 28 || COOP_WCN_NUM == 35 || COOP_WCN_NUM == 37 || COOP_WCN_NUM == 39
+#define WCN_SND(k) ((k) == WCN_K(PROFILE_BIRIKYU, 0x428) || (k) == WCN_K(PROFILE_OBJ_FLAMETHROWER, 0x468))
+#elif COOP_WCLK_COPY == 1
+#define WCN_SND(k) /* (the resident net: every class) */                                                                    \
+    ((k) == WCN_K(PROFILE_CT_MECHA04L, 0x398) || (k) == WCN_K(PROFILE_CT_MECHA04S, 0x398) || (k) == WCN_K(PROFILE_PATH_LIFT, 0x4a8)    \
+     || (k) == WCN_K(PROFILE_UPDOWN_LIFT, 0x378) || (k) == WCN_K(PROFILE_HS_UPDOWN_LIFT, 0x378)                                     \
+     || (k) == WCN_K(PROFILE_SL_ICEBLOCK, 0x328) || (k) == WCN_K(PROFILE_BK_ROTEBAR, 0x320) || (k) == WCN_K(PROFILE_BIRIKYU, 0x428)  \
+     || (k) == WCN_K(PROFILE_SLIDE_BOX, 0x4f0) || (k) == WCN_K(PROFILE_OBJ_FLAMETHROWER, 0x468)                                     \
+     || (k) == WCN_K(PROFILE_BK_LIFT01, 0x38c) || WCN_TORNADO(k))
+#endif
 static int WCN(kind)(const dActor_c *a, u32 off) {
     if ((off >= 116 && off < 128) || (off >= 196 && off < 200))
         return 0;
+#ifdef WCN_SND
+    {
+        const u32 key = WCN_K(a->actor_id_value, off);
+        if (WCN_SND(key))
+            return 0;
+    }
+#endif
 #if COOP_WCN_NUM == 14
     if (a->actor_id_value == PROFILE_FL_PUZZLE && off >= 212) {
         int k;

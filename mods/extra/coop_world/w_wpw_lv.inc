@@ -1,20 +1,32 @@
 /* coop_world/w_wpw_lv.inc (w_wpw.inc's): one level's shared Event bits and, with WPW_SW, its purple
    switches (HANSWITCH), in that level's section: included once a level, its code there each time
    (CORE-API.md §10: a package of several levels, here one CoopLvPkg a level; lots/wpw.md: measured
-   against the resident one). Before it: WPL(x), this level's name for x (coop_lvNN_##x), WPW_SW (1:
-   the level has switches), WPW_MONO (1: Event bit 0xe, one way: THI's islands, SSL's pyramid). It
-   gives WPL(b), its state, and WPL(bcls), WPL(bframe), WPL(blevel_in) for the level's CoopLvPkg (its
+   against the resident one). Before it:
+   - WPL(x): this level's name for x (coop_lvNN_##x);
+   - WPW_SW: 1, the level has switches; WPW_SW_N: how many (lots/wpw.md, a sweep of every star);
+   - WPW_SW_TIMED: 1, one of them ends (a timed or a hold switch: its presser's timer rules its bit's
+     end, the authority's bits at an arrival); 0, permanent ones only (star_switch.cpp's type 0: once
+     pressed its bit stays, so it goes one way, as bit 0xe: every member's at an arrival);
+   - WPW_MONO: 1, Event bit 0xe, one way (THI's islands, SSL's pyramid).
+   It gives WPL(b), its state, and WPL(bcls), WPL(bframe), WPL(blevel_in) for the level's CoopLvPkg (its
    frame: WPL(bframe), the level's own part, then coop_wpw_flush). The resident part (w_wpw.inc): the
    session (s_wr.arr), our events out, the level's bits for a meeting (s_wr.ev). */
+#if !WPW_SW
+#undef WPW_SW_TIMED
+#define WPW_SW_TIMED 0
+#endif
 
 static struct {
     u8 gen;                  /* the level start it is for (s_wr.gen) */
-    u8 n, any, eAdopt, eGotOk;
     u8 now;                  /* the one-way bit set just now elsewhere: its sender | 0x80 (the level's part: as there) */
-    u16 eMask, eMono, eSeen; /* the level's switch bits, its one-way bit, the bits as last seen */
-    u16 eGot[4];             /* each member's newest E_FULL bits */
+    u16 eMask, eMono, eSeen; /* the level's ending switch bits, its one-way bits, the bits as last seen */
 #if WPW_SW
-    struct CoopWpwObj o[COOP_WPW_N]; /* the switches */
+    u8 n, any;
+    struct CoopWpwObj o[WPW_SW_N]; /* the switches */
+#endif
+#if WPW_SW_TIMED
+    u8 eAdopt, eGotOk;
+    u16 eGot[4];             /* each member's newest E_FULL bits */
 #endif
 } WPL(b);
 
@@ -39,13 +51,6 @@ static void WPL(bits_set)(u16 set, u16 clr) {
 }
 
 #if WPW_SW
-static struct CoopWpwObj *WPL(switch_of)(int bit) {
-    int k;
-    for (k = 0; k < WPL(b).n; k++)
-        if (WPL(b).o[k].bit == bit)
-            return &WPL(b).o[k];
-    return 0;
-}
 static void WPL(sw_send)(const struct CoopWpwObj *o, int asState) {
     const daObjSwitch_c *s = (const daObjSwitch_c *)o->a;
     u8 d[4];
@@ -62,17 +67,23 @@ static void WPL(scan)(void) { /* the level's switches this frame */
     int k;
     if (s_wr.F > 90 && !WPL(b).any && (s_wr.F & 31) != 0)
         return; /* (none yet: looked at now and then) */
-    nw = coop_wpw_find(WPL(b).o, &WPL(b).n, COOP_WPW_N, s_wpw_swprof, 1);
+    nw = coop_wpw_find(WPL(b).o, &WPL(b).n, WPW_SW_N, s_wpw_swprof, 1);
     for (k = 0; k < WPL(b).n; k++)
         if ((nw >> k) & 1) {
             struct CoopWpwObj *o = &WPL(b).o[k];
+            u16 m;
             o->bit = ((daObjSwitch_c *)o->a)->m_event_bit & 15;
             o->st = (u8)((daObjSwitch_c *)o->a)->m_state;
-            WPL(b).eMask |= (u16)(1u << o->bit);
+            m = (u16)(1u << o->bit);
+#if WPW_SW_TIMED
+            WPL(b).eMask |= m;
+#else
+            WPL(b).eMono |= m; /* (a permanent switch: its bit one way) */
+#endif
             if (Event::get_bit(o->bit) != 0) /* (its bit as it is now: not a change) */
-                WPL(b).eSeen |= (u16)(1u << o->bit);
+                WPL(b).eSeen |= m;
             else
-                WPL(b).eSeen &= (u16)~(1u << o->bit);
+                WPL(b).eSeen &= (u16)~m;
             WPL(b).any = 1;
         }
 }
@@ -102,19 +113,32 @@ static CoopWorldClass WPL(swc) = {PROFILE_HANSWITCH, 0, 0, 0, 0, WPL(swev), 0};
 static const CoopWorldClass *WPL(bcls)(u16 profile) { return profile == PROFILE_HANSWITCH ? &WPL(swc) : 0; }
 #endif
 
+#if WPW_SW_TIMED
+static struct CoopWpwObj *WPL(switch_of)(int bit) {
+    int k;
+    for (k = 0; k < WPL(b).n; k++)
+        if (WPL(b).o[k].bit == bit)
+            return &WPL(b).o[k];
+    return 0;
+}
+#endif
 /* what changed here since the last frame (not by an event of ours): out */
 static void WPL(watch)(void) {
     u16 cur, diff, set = 0, clr = 0;
 #if WPW_SW
     int k;
+#if WPW_SW_TIMED
     u8 me = (u8)coop_world_me();
+#endif
     for (k = 0; k < WPL(b).n; k++) {
         struct CoopWpwObj *o = &WPL(b).o[k];
         u8 s;
         if (o->a == 0)
             continue;
         s = (u8)((daObjSwitch_c *)o->a)->m_state;
+#if WPW_SW_TIMED
         o->act = (u8)(o->st != COOP_WPW_SW_IDLE || s != COOP_WPW_SW_IDLE);
+#endif
         if (o->st == COOP_WPW_SW_IDLE && s != COOP_WPW_SW_IDLE) { /* pressed by our player */
             o->by = COOP_AID_NONE;
             o->st = s;
@@ -130,7 +154,7 @@ static void WPL(watch)(void) {
     {
         int b;
         for (b = 0; b < 16; b++) {
-#if WPW_SW
+#if WPW_SW_TIMED
             const struct CoopWpwObj *sw;
 #endif
             if (!((diff >> b) & 1))
@@ -140,7 +164,7 @@ static void WPL(watch)(void) {
                     set |= (u16)(1u << b); /* (one way: only its setting goes) */
                 continue;
             }
-#if WPW_SW
+#if WPW_SW_TIMED
             sw = WPL(switch_of)(b);
             if (sw != 0 && sw->a != 0 && !sw->act) { /* (not its switch's doing: set back) */
                 if ((WPL(b).eSeen >> b) & 1)
@@ -165,7 +189,7 @@ static void WPL(watch)(void) {
     if (s_wr.on && (set | clr))
         coop_wpw_echg(set, clr, 1);
 }
-#if WPW_SW
+#if WPW_SW_TIMED
 /* the authority's switch bits, once it is known */
 static void WPL(take)(void) {
     u8 au;
@@ -182,10 +206,12 @@ static void WPL(take)(void) {
 #endif
 /* our COOP_WEV_LEVEL keys (CoopLvPkg.level_in): 1, ours */
 static int WPL(blevel_in)(const CoopWorldEv *e) {
+#if WPW_SW_TIMED || WPW_MONO
     u8 from = (u8)(e->from & 3);
+#endif
     if (e->arg[0] == COOP_WPW_EFULL) {
         WST(3);
-#if WPW_SW
+#if WPW_SW_TIMED
         WPL(b).eGot[from] = (u16)coop_w_get16(e->arg + 1);
         WPL(b).eGotOk |= (u8)(1u << from);
         WPL(take)();
@@ -235,16 +261,19 @@ static void WPL(bframe)(void) {
 #endif
 #endif
     WPL(watch)();
+#if WPW_SW_TIMED
     if (arr & COOP_WPA_BEGIN) /* (a session begins: the authority's bits to take) */
         WPL(b).eAdopt = WPL(b).eGotOk = 0;
-    if (arr & COOP_WPA_MONO) { /* (a member new to us: our one-way bit) */
+#endif
+    if (arr & COOP_WPA_MONO) { /* (a member new to us: our one-way bits) */
         u16 v = (u16)(WPL(b).eSeen & WPL(b).eMono);
         if (v != 0)
             coop_wpw_echg(v, 0, 0);
     }
 #if WPW_SW
-    if (arr & COOP_WPA_BURST) { /* (the authority's, at an arrival: its switch bits, its ticking switches) */
+    if (arr & COOP_WPA_BURST) { /* (the authority's, at an arrival: its ending switch bits, its switches not idle) */
         int k;
+#if WPW_SW_TIMED
         u16 m = (u16)(WPL(b).eMask & ~WPL(b).eMono);
         if (m != 0) {
             u8 d[4];
@@ -252,10 +281,13 @@ static void WPL(bframe)(void) {
             coop_w_put16(d + 2, m);
             coop_wpw_post(COOP_WID_NONE, COOP_WPW_EFULL, d, 4);
         }
+#endif
         for (k = 0; k < WPL(b).n; k++)
             if (WPL(b).o[k].a != 0 && ((daObjSwitch_c *)WPL(b).o[k].a)->m_state != COOP_WPW_SW_IDLE)
                 WPL(sw_send)(&WPL(b).o[k], 1);
     }
+#endif
+#if WPW_SW_TIMED
     if (coop_wpw_am_auth())
         WPL(b).eAdopt = 1;
     WPL(take)();

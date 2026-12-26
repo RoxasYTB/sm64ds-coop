@@ -399,6 +399,8 @@ CoopLvPkg coop_lv04_wpw = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_B1, {0, 0, 0}, coop_lv
 #pragma section coop_lv06 begin
 #define WPL(x) coop_lv06_##x
 #define WPW_SW 1
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 0
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv06_frame(void) {
@@ -409,12 +411,16 @@ CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv06 end
 
 /* ---- 08 JRB: its purple switches ---- */
 #pragma section coop_lv08 begin
 #define WPL(x) coop_lv08_##x
 #define WPW_SW 1
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv08_frame(void) {
@@ -425,6 +431,8 @@ CoopLvPkg coop_lv08_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_IRIE, {0, 0, 0}, coop
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv08 end
 
 /* ---- 09 the sunken ship: its water (KS_MIZU), drained once its chests are open ---- */
@@ -490,6 +498,8 @@ CoopLvPkg coop_lv09_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, coop
 #pragma section coop_lv13 begin
 #define WPL(x) coop_lv13_##x
 #define WPW_SW 1
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv13_frame(void) {
@@ -500,12 +510,16 @@ CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, coop_lv13_bc
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv13 end
 
 /* ---- 16 SSL: the pyramid's plates (DL_PYRAMID_DUMMY) and its top (DL_PYRAMID), Event bit 0xe ---- */
 #pragma section coop_lv16 begin
 #define WPL(x) coop_lv16_##x
 #define WPW_SW 0
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 0
 #define WPW_MONO 1
 #include "coop_world/w_wpw_lv.inc"
 static struct CoopWpwObj s_lv16_o[6];
@@ -603,12 +617,16 @@ CoopLvPkg coop_lv16_wpw = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, coop_
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv16 end
 
 /* ---- 18 SL: its purple switches ---- */
 #pragma section coop_lv18 begin
 #define WPL(x) coop_lv18_##x
 #define WPW_SW 1
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv18_frame(void) {
@@ -619,12 +637,16 @@ CoopLvPkg coop_lv18_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, coop_l
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv18 end
 
 /* ---- 21 WDW: the two waters (WC_MIZU), a crystal's height, the authority's ---- */
 #pragma section coop_lv21 begin
 #define WPL(x) coop_lv21_##x
 #define WPW_SW 1
+#define WPW_SW_N 3
+#define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static struct CoopWpwObj s_lv21_o[2];
@@ -806,12 +828,16 @@ CoopLvPkg coop_lv21_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_CITY, {0, 0, 0}, coop_l
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv21 end
 
 /* ---- 24 THI, the huge island: its cover and water (TD_FUTA, TD_WATER), gone with Event bit 0xe ---- */
 #pragma section coop_lv24 begin
 #define WPL(x) coop_lv24_##x
 #define WPW_SW 0
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 0
 #define WPW_MONO 1
 #include "coop_world/w_wpw_lv.inc"
 static struct CoopWpwObj s_lv24_o[4];
@@ -838,12 +864,16 @@ CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, 0, co
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv24 end
 
 /* ---- 25 THI, the tiny island: the cork (TT_FUTA), Event bit 0xe (TT_WATER drains by itself) ---- */
 #pragma section coop_lv25 begin
 #define WPL(x) coop_lv25_##x
 #define WPW_SW 1
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 1
 #define WPW_MONO 1
 #include "coop_world/w_wpw_lv.inc"
 static struct CoopWpwObj s_lv25_o[2];
@@ -885,6 +915,8 @@ CoopLvPkg coop_lv25_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, coop_
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv25 end
 
 /* ---- 27 TTC: the authority's band taken (coop_wpw_band_in): the mechanisms set again as their start
@@ -958,6 +990,8 @@ CoopLvPkg coop_lv27_wpw = {COOP_LV_MAGIC, SUBLEVEL_CLOCK_TOWER, {0, 0, 0}, 0, co
 #pragma section coop_lv28 begin
 #define WPL(x) coop_lv28_##x
 #define WPW_SW 1
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv28_frame(void) {
@@ -968,12 +1002,16 @@ CoopLvPkg coop_lv28_wpw = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, co
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv28 end
 
 /* ---- 35 Bowser in the Dark World: its purple switches ---- */
 #pragma section coop_lv35 begin
 #define WPL(x) coop_lv35_##x
 #define WPW_SW 1
+#define WPW_SW_N 2
+#define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv35_frame(void) {
@@ -984,12 +1022,16 @@ CoopLvPkg coop_lv35_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA1_MAP, {0, 0, 0}, coop_l
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv35 end
 
 /* ---- 39 Bowser in the Sky: its purple switches ---- */
 #pragma section coop_lv39 begin
 #define WPL(x) coop_lv39_##x
 #define WPW_SW 1
+#define WPW_SW_N 1
+#define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv39_frame(void) {
@@ -1000,5 +1042,7 @@ CoopLvPkg coop_lv39_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA3_MAP, {0, 0, 0}, coop_l
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
+#undef WPW_SW_N
+#undef WPW_SW_TIMED
 #pragma section coop_lv39 end
 

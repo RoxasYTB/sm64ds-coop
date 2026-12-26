@@ -586,6 +586,8 @@ extern "C" void coop_wps_frame(void) {
 #include "game/actors/object/manta_ray.h"
 #include "game/actors/object/jet_stream.h"
 #include "game/actors/object/treasure_chest.h"
+#include "game/actors/object/lava_puzzle_piece.h"
+#include "game/actors/object/lava_puzzle_manager.h"
 #include "audio/sound_player.h"
 #include "audio/sound_ids.h"
 extern daWater_Ring_c::MachineState s_passed_state;
@@ -625,6 +627,14 @@ CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coo
 #undef COOP_WPT
 #undef COOP_WPR_MANTA
 
+/* Lethal Lava Land: its puzzle's reward, its pieces' hold (w_star_puzzle.inc) */
+#define COOP_WPZ(n) coop_lv14_z_##n
+#pragma section coop_lv14 begin
+#include "coop_world/w_star_puzzle.inc"
+CoopLvPkg coop_lv14_wps = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, 0, coop_lv14_z_frame, 0, coop_lv14_z_in, 0, 0, 0};
+#pragma section coop_lv14 end
+#undef COOP_WPZ
+
 #if COOP_WPS_TEST
 /* ---- g_coop_wps_test (a lab test build only, never lean or release): code | n << 8, written by the lab
    (cmd 6), played once here by our player, then 0. Not a teleport: our player does not move, and what it
@@ -632,7 +642,10 @@ CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coo
      1 the jet's ring passed (its state, as check_player_pass: its launcher counts it, m_hit_ring), 2 the
        manta's: n 0 the next one (the row's next slot; the oldest one at 0), n > 0 the n-th live one after it
      3 the chest of order n touched (as update_closed: in front of it, its timer at 0)
-     4 the blue coin switch pressed (as on_stood_on: a ground pound) ---- */
+     4 the blue coin switch pressed (as on_stood_on: a ground pound)
+     5 Lethal Lava Land's puzzle: n 1 its reward at our pieces' next wrap (as its manager gives it, a player
+       within 1000: kept till then), n 2 our coins of it gone (as our player's take: no coin counted), n 3 a
+       piece touched (as its stood_on by our player) ---- */
 extern "C" volatile u32 g_coop_wps_test;
 volatile u32 g_coop_wps_test = 0;
 static void coop_wps_test_ring(dActor_c *a, s32 *ids, s32 count, s32 read, s32 write, u32 n) {
@@ -706,6 +719,20 @@ static void coop_wps_test_frame(void) {
         daObjBC_Switch_c *w = coop_wps_bc();
         if (w != 0 && !w->m_pressed)
             w->m_pressed = 1;
+    } else if ((t & 0xff) == 5 && (a = dActor_c::find_with_actor_id(PROFILE_FL_COIN, 0)) != 0) {
+        daObjFl_Coin_c *m = (daObjFl_Coin_c *)a;
+        daObjFl_Puzzle_c *q = (daObjFl_Puzzle_c *)dActor_c::find_with_actor_id(PROFILE_FL_PUZZLE, 0);
+        if (n == 1 && q != 0 && m->m_phase == 0) {
+            if (q->m_step_index == 0 && q->m_step_timer == 1 && q->m_state == PIECE_STATE_WAIT)
+                m->m_phase = 1; /* (the wrap's frame: the pieces let out their coins in this stage) */
+            else
+                g_coop_wps_test = t; /* (till our wrap) */
+        } else if (n == 2) {
+            for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
+                if (a->actor_id_value == PROFILE_COIN && ((daCoin_c *)a)->m_puzzle_manager_id == (s32)m->unique_id)
+                    a->mark_for_destruction();
+        } else if (n == 3 && q != 0)
+            q->m_had_clsn = 1;
     }
 }
 #endif

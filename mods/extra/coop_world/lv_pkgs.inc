@@ -26,4 +26,5 @@ COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wclk_pkg, 0)
 #endif
 COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wps, 0) /* (WP-S: its chests) */
 COOP_LV(SUBLEVEL_KAIZOKU_SHIP, coop_lv09_wps, 0) /* (WP-S: its chest) */
+COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wps, 0)    /* (WP-S: its puzzle's reward, its pieces' hold) */
 COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_wps, 0)   /* (WP-S: its manta ray's and its jet's water rings, its chests) */

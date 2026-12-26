@@ -167,8 +167,9 @@ static void coop_wps_bc_frame(daObjBC_Switch_c *w) {
     }
     if (s_wpl.bcOn || !w->m_pressed)
         return;
-    s_wpl.bcOn = 1; /* (pressed in the stage's last frame: by our player, or a puppet's prediction (G6), whose
-                       own console's press comes with an earlier frame: the first one stands) */
+    s_wpl.bcOn = 1; /* (pressed in the stage's last frame: by our player; G6's 1f0beb9 on, a puppet presses
+                       nothing here (before it, a puppet's prediction, whose own console's press comes with an
+                       earlier frame: the first one stands) */
     s_wpl.bcF = (s16)(coop_world_clock() - 1);
     if (coop_world_on() && coop_wps_bc_out() > 0)
         WST(14);

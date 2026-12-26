@@ -541,3 +541,15 @@ static void coop_collision_process(void) {
     s_perf_collision += (u16)(OS_GetTickLo() - t0);
 #endif
 }
+/* the hook's way in (hooks.inc): dCc_c::process is one word with no lockstep (mods/hitbox.cpp: b coop_cc_process),
+   and coop_hook writes two for a Thumb target (ldr pc, then the address): the second was the first of
+   d_cc_c_start_player_climb, and the first climb jumped through r12 (26/12, WF: a frozen console). ARM, the hook
+   is one B again (tools/arm_only.txt). In ITCM: the main RAM's layout behind it does not move. */
+#pragma section ITCM begin
+#pragma push
+#pragma thumb off
+extern "C" asm void coop_collision_process_a(void) {
+    ldr     pc, =coop_collision_process
+}
+#pragma pop
+#pragma section ITCM end

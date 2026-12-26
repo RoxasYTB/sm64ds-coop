@@ -13,7 +13,8 @@
    holder's, given back to the authority once he is down).
    - A hit is decided where it happens: on our copy, by the retail code, for
      our player's doing or one of our own unshared objects' (a Goomba thrown
-     at Goomboss, a Bob-omb's blast); the HP after it goes out (B2_HURT).
+     at Goomboss, a Bob-omb's blast: our player's Bob-omb only, the one he
+     carried, kicked or that chases him); the HP after it goes out (B2_HURT).
      The agreed HP is the least one any console decided: every copy is
      brought down to it by the boss's own damage path, once (a hit seen on
      two copies says the same HP: counted once). Nothing else takes HP away
@@ -35,6 +36,7 @@
      (B2_PATTERN: its coin flip, the players' places); its hands, spawned
      with no death id, are its parts 1 and 2. */
 #include "game/actors/boss/king_bob_omb.h"
+#include "game/actors/enemy/bob_omb.h"
 #include "game/actors/enemy/whomp.h"
 #include "game/actors/boss/goomboss.h"
 #include "game/actors/boss/eyerok.h"
@@ -65,8 +67,9 @@ extern "C" void sound_set_range0(void);
 #define B2_SNAP 12      /* x, y, z (units) 0-5, angle 6-7, HP of parts 0..2 8-10, flags 11 */
 #define B2_SNAP_INTRO 1 /* flags: its intro talk is over (Eyerok: its body awake) */
 #define B2_LOOK 16      /* frames between two looks for a boss not yet followed */
-#define B2_KINGS 0 /* 1: King Bob-omb (BoB) and King Whomp (WF) too; 0 till the lab has tried them (the bot can not
-                       reach them yet): their packages out of the build, their levels as with the core alone */
+#define B2_KINGS 1 /* the kings in the build, each once the lab has tried him: 1 King Bob-omb (BoB), 2 King Whomp
+                       (WF), 3 both. King Whomp out (the bot's wf.tower can not reach him yet): his package out of
+                       the build, WF as with the core alone */
 #define B2_HOLD_MAX 300 /* frames a talk of another console's may hold a boss here (then it goes on) */
 #define B2_FAR (400 << 12) /* a snapshot this far off (fx32, |x|+|y|+|z|): put there at once */
 #define B2_HOLD_SUB 0x40 /* (a sub-state none of their steps has: their update does nothing) */
@@ -428,7 +431,7 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
                                   0, 0, coop_lv##nn##_b2_meet, 0, 0};
 
 /* ---- the level parts (one boss each, its level's overlay) ---- */
-#if B2_KINGS /* (King Bob-omb, King Whomp: B2_KINGS 0 leaves them out, their levels as with the core alone) */
+#if B2_KINGS & 1 /* King Bob-omb (without: BoB as with the core alone) */
 #pragma section coop_lv06 begin
 /* ---- King Bob-omb ---- */
 /* his states, by their index in k_b2_kbo_st (one look a call, small compares: his part fits OV014) */
@@ -474,12 +477,42 @@ static void coop_b2_kbo_force(daBombking_c *k, int hp) {
     k->m_horz_speed = 0; /* (in place) */
     B2ST(4);
 }
+/* a blast is his hit on its Bob-omb's console only (retail's check_knockback_hit takes any): each copy
+   of him throws its own Bob-ombs at its nearest player, a puppet too. A Bob-omb's player is its
+   m_chase_player (retail's chase): who carried or kicked it last, else whom it chases */
+static void coop_b2_bmb_own(dActor_c *a) {
+    daBmb_c *b = (daBmb_c *)a;
+    dActor_c *p;
+    if (a == 0 || a->actor_id_value != PROFILE_BOMBHEI)
+        return;
+    p = (dActor_c *)b->m_carrier;
+    if (p == 0 && (b->md_cc_c.hit_flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) != 0)
+        p = dActor_c::find_with_id(b->md_cc_c.other_owner); /* (its kick, its update's next) */
+    if (p != 0 && p->actor_id_value == PROFILE_PLAYER)
+        b->m_chase_player = (daPly_c *)p;
+}
 static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     daBombking_c *k = (daBombking_c *)a;
     u8 me = (u8)coop_world_me();
     daPly_c *ours = g_players[0];
     int st = coop_b2_kbo_st(k);
     int fly = st == B2_KST_THROWN && k->m_action_step == B2_KBO_FLY;
+    int i;
+    /* his Bob-ombs and the one in our hands: whose they are. Another player's blast on him (none's: the
+       authority's) is not his hit here, but there: that player's own Bob-omb (his next update reads this) */
+    for (i = 0; i < 2; i++)
+        if (k->m_spawned_id[i] != 0)
+            coop_b2_bmb_own(dActor_c::find_with_id((u32)k->m_spawned_id[i]));
+    if (ours != 0)
+        coop_b2_bmb_own(ours->m_held_obj);
+    if ((k->m_hurt_clsn.hit_flags & DCC_EXPLOSION) && k->m_hurt_clsn.other_owner != 0) {
+        daBmb_c *b = (daBmb_c *)dActor_c::find_with_id(k->m_hurt_clsn.other_owner);
+        if (b != 0 && b->actor_id_value == PROFILE_BOMBHEI && b->m_chase_player != ours &&
+            (b->m_chase_player != 0 || !coop_world_am_authority())) {
+            k->m_hurt_clsn.hit_flags &= ~DCC_EXPLOSION;
+            B2ST(14);
+        }
+    }
     /* his retail reset at home, alone long enough (full HP, his intro again): out as the authority's */
     if (st == B2_KST_INACTIVE && k->m_health == B2_KBO_HP && s->hp[0] < B2_KBO_HP && coop_world_am_authority()) {
         s->hp[0] = B2_KBO_HP;
@@ -634,6 +667,8 @@ static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 0, coop_lv06_b2_hp, 
                                coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test)};
 B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)
 #pragma section coop_lv06 end
+#endif /* B2_KINGS & 1 */
+#if B2_KINGS & 2 /* King Whomp (without: WF as with the core alone) */
 
 #pragma section coop_lv07 begin
 /* ---- King Whomp ---- */
@@ -753,7 +788,7 @@ static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 0, coop_lv07_b2_hp, 
                                coop_lv07_b2_event, coop_lv07_b2_take, coop_lv07_b2_flags, B2_TEST(coop_lv07_b2_test)};
 B2_LEVEL(07, SUBLEVEL_BATTAN_KING_MAP, PROFILE_BATANKING, s_lv07_b2_ops)
 #pragma section coop_lv07 end
-#endif /* B2_KINGS */
+#endif /* B2_KINGS & 2 */
 
 #pragma section coop_lv17 begin
 static daIwante_c *coop_b2_eye_hand(daIwante_c *b, int part) {

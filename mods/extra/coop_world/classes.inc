@@ -14,6 +14,7 @@
 #include "coop_world/w_ride.inc"
 #include "coop_world/w_wpl.inc" /* WP-L: the platforms their rider moves, tilts or rolls (a resident core; their classes in their levels' packages) */
 #include "coop_world/w_mount.inc"
+#include "coop_world/w_wpy.inc" /* WP-Y: Yoshi's mouth and eggs */
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
 #include "coop_world/w_take.inc" /* the takes (CORE-API.md §11.7: coop_world_take; WP-K's, B's to review) */
@@ -304,6 +305,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wps_frame();
     coop_wtalk_frame(); /* WP-T */
     coop_wpw_frame(); /* WP-W */
+    coop_wpy_frame(); /* WP-Y */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -328,7 +330,7 @@ static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int
         return 1; /* (WP-S: a star taken goes out as its event, never as a HIT) */
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
-/* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
+/* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S, 0x40-0x47 WP-Y) */
 static void coop_world_level_in(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
     if (e->arg[0] >= 0x30 && e->arg[0] < 0x38)
@@ -337,6 +339,8 @@ static void coop_world_level_in(const CoopWorldEv *e) {
         coop_wpd_level_in(e); /* WP-D (HOOKS.md wpd-level) */
     if (e->arg[0] >= 0x20 && e->arg[0] < 0x30)
         coop_wps_ev(0, e);
+    if (e->arg[0] >= 0x40 && e->arg[0] < 0x48)
+        coop_wpy_level_in(e); /* WP-Y */
     (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */

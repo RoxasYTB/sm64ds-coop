@@ -48,6 +48,9 @@ static void coop_eggs_give(daPly_c *p, u8 egg) {
     if (p == 0 || p->m_held_obj_queue == 0)
         return;
     coop_eggs_drop(p);
+#if COOP_NOLS
+    egg &= 3; /* (a copy pays nothing: its owner's coins and star are born there, coop_world/w_wpy.inc) */
+#endif
     if (egg == 0 || (p->create_param & PLAYER_PARAM_CHAR_MASK) != 3)
         return;
     p->m_egg_params = egg;
@@ -58,6 +61,10 @@ static void coop_eggs_give(daPly_c *p, u8 egg) {
     }
     coop_log(61, s_sync.F, egg, 0);
 }
+#if COOP_NOLS
+/* (coop_world/w_wpy.inc) a member's new egg, behind its puppet: the one there before goes */
+extern "C" void coop_eggs_lay(daPly_c *p, u8 egg) { coop_eggs_give(p, egg); }
+#endif
 #include "engine/file/shared_file_ref.h"
 #include "nitro/os/os_cache_ops.h"
 extern "C" void *load_file(int handle);

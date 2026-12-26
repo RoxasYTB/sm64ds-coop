@@ -285,17 +285,19 @@ extern "C" char _ZN7daPly_c12change_stateERNS_12MachineStateE[], _ZN7daPly_c4hea
     _ZN7daPly_c17bounce_off_playerEv[], _ZN7daPly_c11be_spit_outEv[], _ZN7daPly_c18try_fall_off_climbEv[],
     _ZN7daPly_c16start_shell_rideEP7daShl_c[], _ZN8dActor_c17give_player_coinsER7daPly_chj[];
 #define COOP_G7A_HOOKS 35
+/* (12 and 27 are 0: their rewriters', COOP_G7A_K_HOLD and COOP_G7A_K_THROWN below; no comment in the
+   table: the integrator's patch.py reads every name in it as a hooked function) */
 static char *const s_g7a_fn[COOP_G7A_HOOKS] = {
     _ZN7daPly_c12change_stateERNS_12MachineStateE, _ZN7daPly_c4healEi, _ZN7daPly_c10bounce_offEi,
     _ZN7daPly_c11spin_bounceEi, _ZN7daPly_c9blow_awayEs, _ZN7daPly_c16crush_from_aboveEj,
     _ZN7daPly_c13enter_tornadoEP8dActor_c, _ZN7daPly_c3dieEi, _ZN7daPly_c18jump_into_boo_cageER6FxVec3,
     _ZN7daPly_c8grab_owlEP8dActor_cP6FxVec3, _ZN7daPly_c14eaten_by_yoshiEPS_, _ZN7daPly_c20set_no_control_stateEhih,
-    0 /* start_holding: G5's (COOP_G7A_K_HOLD) */, _ZN7daPly_c11start_climbEP5dCc_c, _ZN7daPly_c10start_talkER7fBase_cb,
+    0, _ZN7daPly_c11start_climbEP5dCc_c, _ZN7daPly_c10start_talkER7fBase_cb,
     _ZN7daPly_c22try_enter_cannon_stateEv, _ZN7daPly_c19try_enter_star_doorER6FxVec3s, _ZN7daPly_c14can_enter_doorEh,
     _ZN7daPly_c18init_wing_feathersEb, _ZN7daPly_c16init_metal_warioEv, _ZN7daPly_c17init_vanish_luigiEv,
     _ZN7daPly_c18init_balloon_marioEv, _ZN7daPly_c15init_fire_yoshiEv, _ZN7daPly_c9init_megaEv,
     _ZN7daPly_c19turn_into_yoshi_eggEv, _ZN7daPly_c20try_grabbed_by_warioEPS_i, _ZN7daPly_c10grabbed_byEP8dActor_c,
-    0 /* be_thrown: G7b's (COOP_G7A_K_THROWN) */, _ZN7daPly_c19inc_mega_kill_countEv, _ZN7daPly_c23register_egg_coin_countEjbb,
+    0, _ZN7daPly_c19inc_mega_kill_countEv, _ZN7daPly_c23register_egg_coin_countEjbb,
     _ZN7daPly_c17bounce_off_playerEv, _ZN7daPly_c11be_spit_outEv, _ZN7daPly_c18try_fall_off_climbEv,
     _ZN7daPly_c16start_shell_rideEP7daShl_c, _ZN8dActor_c17give_player_coinsER7daPly_chj
 };

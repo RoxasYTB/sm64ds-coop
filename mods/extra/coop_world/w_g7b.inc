@@ -97,6 +97,7 @@ static struct {
     struct CoopG7bGot got[COOP_G7B_GOT]; /* the others' verdicts, for their HIT here */
     struct CoopG7bPose pose[4];          /* by attacker aid: where it was when its attack met us */
     u8 dim[4];                           /* by aid: 1 its body put off here, 2 hidden here; << 2: frames a third console's hold is free */
+    FxVec3 at;                           /* our player's last place on its side of every wall and floor, 50 up (coop_g7b_frame) */
     u8 ownN;
     u8 hold;                             /* our player hidden in a puppet's mouth: its timer as counted here (0: not) */
     u8 quiet;                            /* coop_player_fwd sends nothing (an ESCAPE played: hurt's spit) */
@@ -646,27 +647,19 @@ static void coop_g7b_on_fwd(const CoopWorldEv *e) {
    COOP_G7B_ACT_THROW), the victim out of its hands by its own doing (mashed
    free: be_thrown; hurt, gone: st_grabbed_cleanup: COOP_G7B_ACT_DROP). A
    third console shows the hold (the hands pose the puppet there too). The
-   victim let go starts on Wario's side of whatever lies between them, over a
-   floor, else where Wario stands (coop_g7b_safe): held through a wall, it was
-   let go beyond it (1.3.9's "Wario can send you to the void if he grabs you
-   too close to a wall"). coop_g7b_grab, the throw, the hands and the way
+   victim let go starts on its last safe place's side of any wall or floor
+   (coop_g7b_safe): held through a wall, it was let go beyond it (1.3.9's
+   "Wario can send you to the void if he grabs you too close to a wall"). coop_g7b_grab, the throw, the hands and the way
    out are in mods/player_states.cpp (be_thrown's room). */
 #define COOP_G7B_HOLD (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED)
 
-/* p let go by g: from g's middle, on its side of whatever lies between them
-   and over a floor, else where g stands */
-extern "C" void coop_g7b_safe(daPly_c *p, const dActor_c *g) {
-    FxVec3 s = g->m_pos, e = p->m_pos;
-    s.y += FX32_CONST(100);
-    if (!p->detect_raycast_clsn(s, e, false)) {
-        s = e;
-        s.y += FX32_CONST(50);
-        e.y -= FX32_CONST(4000);
-        if (p->detect_raycast_clsn(s, e, false))
-            return;
-    }
-    p->m_pos = g->m_pos;
-    G7ST(27);
+/* our player p let go from *at (be_thrown: Wario's middle; out of its hands some other way: where they held
+   it): if the line from its last safe place meets a wall or a floor, from just before it instead. A puppet
+   shows where its truth says it goes, carried on by its last step (nols.inc): a Wario diving at a wall
+   showed past its face, the hands with it, and the one let go started there, beyond the wall (all9, 3P) */
+extern "C" void coop_g7b_safe(daPly_c *p, FxVec3 *at) {
+    if (coop_world_on() && p->detect_raycast_clsn(s_g7b.at, *at, true))
+        G7ST(27); /* (*at: where the line met it, a unit before it) */
 }
 
 /* the ARM entry points (mods/*.cpp's asm b lands on ARM): on to the Thumb bodies */
@@ -803,6 +796,13 @@ extern "C" void coop_g7b_frame(void) {
         dActor_c *g = me != 0 ? me->m_grabbed_by_actor : 0;
         if (g != 0 && g->actor_id_value == PROFILE_PLAYER && coop_world_aid_of(g) < 0 && me->is_state(st_grabbed))
             me->be_thrown(FX32_CONST(16), FX32_CONST(16), me->m_angle.y);
+        /* its safe place: its own while free; held, the hands' pose, while the line to it meets nothing */
+        if (me != 0) {
+            FxVec3 v = me->m_pos;
+            v.y += FX32_CONST(50);
+            if (!me->is_state(st_grabbed) || !me->detect_raycast_clsn(s_g7b.at, v, false))
+                s_g7b.at = v;
+        }
     }
     /* our held meetings, their object's reaction run: its verdict, then the HIT */
     for (k = 0; k < s_g7b.ownN;) {

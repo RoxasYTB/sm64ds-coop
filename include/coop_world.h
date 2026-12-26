@@ -419,7 +419,7 @@ int  coop_g7b_contact_retail(daPly_c *self, daPly_c *other); /* ...the base game
 int  coop_g7b_swallow(daPly_c *self, daPly_c *other); /* daPly_c::try_swallow_player's body */
 int  coop_g7b_grab(daPly_c *me, daPly_c *w, int aid); /* Wario's grab (its PHIT) on our player: 1 taken */
 void coop_g7b_unhold(daPly_c *h, daPly_c *p);         /* h holds p no more (what shows here) */
-void coop_g7b_safe(daPly_c *p, const dActor_c *g);   /* p let go by g: from a safe place */
+void coop_g7b_safe(daPly_c *p, FxVec3 *at);         /* our player p let go from *at: on its safe place's side */
 #if COOP_STATS
 extern u32 g_coop_g7b_st[29];                         /* (the lab's counters: w_g7b.inc) */
 #define G7ST(i) (g_coop_g7b_st[i]++)

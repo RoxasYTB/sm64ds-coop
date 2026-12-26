@@ -24,5 +24,4 @@ COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wclk_pkg, 0)
 #endif
-COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wps, 0) /* (WP-S: its jet's water rings, w_star_rings.inc) */
 COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_wps, 0)   /* (WP-S: its manta ray's and its jet's water rings) */

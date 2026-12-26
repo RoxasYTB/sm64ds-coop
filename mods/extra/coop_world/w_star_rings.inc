@@ -3,7 +3,7 @@
    level, inside that level's section, with
      COOP_WPR(n)     its names (coop_lvNN_n),
      COOP_WPR_LEVEL  its SUBLEVEL_*,
-     COOP_WPR_MANTA  1: the level has a manta ray (DDD), 0: jets only (JRB).
+     COOP_WPR_MANTA  1: the level has a manta ray (DDD), 0: jets only.
    Our player's pass goes out (COOP_WPS_C_RING); the others pass the same ring
    (the nearest live one of its type where it was: its spawner counts it). The
    star a spawner gives comes out everywhere, once (BORN, 0x40 | its id): here,

@@ -507,25 +507,15 @@ extern "C" void coop_wps_frame(void) {
     coop_wps_lvl_frame_end();
 }
 
-/* ---- the water rings: in their two levels' overlays (CORE-API.md §10;
-   coop_world/lv_pkgs.inc: coop_lv08_wps, coop_lv18_wps; their sections:
-   lv_sections.inc) ---- */
+/* ---- the water rings: in Dire, Dire Docks' overlay (CORE-API.md §10;
+   coop_world/lv_pkgs.inc: coop_lv18_wps). Their spawners, the manta ray and
+   the jet, are in no other level, any star (the lab's scan, ringscan2.py) ---- */
 #include "game/stage/area_ids.h"
 #include "game/actors/object/water_ring.h"
 #include "game/actors/object/manta_ray.h"
 #include "game/actors/object/jet_stream.h"
 extern daWater_Ring_c::MachineState s_passed_state;
 extern daWater_Ring_c::MachineState s_active_state;
-/* Jolly Roger Bay: its jet */
-#define COOP_WPR(n) coop_lv08_##n
-#define COOP_WPR_LEVEL SUBLEVEL_KAIZOKU_IRIE
-#define COOP_WPR_MANTA 0
-#pragma section coop_lv08 begin
-#include "coop_world/w_star_rings.inc"
-#pragma section coop_lv08 end
-#undef COOP_WPR
-#undef COOP_WPR_LEVEL
-#undef COOP_WPR_MANTA
 /* Dire, Dire Docks: its manta ray and its jet */
 #define COOP_WPR(n) coop_lv18_##n
 #define COOP_WPR_LEVEL SUBLEVEL_WATER_LAND

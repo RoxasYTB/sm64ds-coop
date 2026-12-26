@@ -224,8 +224,8 @@ static void coop_wps_red_check(u32 filter, s8 area) {
         return;
     for (k = 0; k < s_wps.nRed; k++)
         n += ((s_wps.red[k] >> 9) & 7) == filter;
-    if (n < COOP_WPS_RED_STAR && s_wps.redLong < COOP_WPS_RED_SETTLE)
-        return;
+    if (n < COOP_WPS_RED_STAR && (s_wps.redLong < COOP_WPS_RED_SETTLE || n == 0))
+        return; /* (settled: a set we have a coin of only; a free marker of another star is not the red coins' star) */
     if (coop_wps_taken_of(filter) == 0 && coop_wps_star_near(filter, 0) == 0) {
         u8 kc = g_coop_cine_ctx, t = 0;
         for (k = 0; k < s_wps.nRed; k++)

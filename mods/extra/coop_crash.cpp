@@ -773,11 +773,16 @@ static u32 s_crash_hold_top, s_crash_stack_top;
 static OSThread s_crash_thread;
 static OSThreadQueue s_crash_hold_q;
 static u8 s_crash_armed, s_crash_full;
-/* a held thread's next run: asleep for good */
+/* a held thread's next run: asleep for good (ARM: its context's CPSR says
+   ARM, a Thumb build ran it as ARM words: an undefined instruction, the
+   plain screen for every crash) */
+#pragma push
+#pragma thumb off
 static void coop_crash_hold(void) {
     for (;;)
         OS_SleepThread(&s_crash_hold_q);
 }
+#pragma pop
 #define COOP_CR_HOLD_CPSR HW_PSR_SYS_MODE /* ARM, interrupts on */
 #define COOP_CR_HOLD_BYTES 0x100 /* one stack for all of them: none ever wakes */
 static void coop_crash_hold_thread(OSThread *t) {

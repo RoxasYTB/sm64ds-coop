@@ -5,6 +5,7 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
+#include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -173,11 +174,13 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
     /* (the resident packages' lines: here) */
+    coop_g7a_frame(); /* G7a: our player's flags out */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
 static void coop_world_pkg_play(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
+    if (e->type == COOP_WEV_PLY) coop_g7a_play(e); /* G7a: a member's player's flags */
     (void)coop_world_lv_play(e);
 }
 /* our player's collider met cc of t (w its id; kind 2: a puppet, w its aid)

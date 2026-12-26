@@ -1127,7 +1127,9 @@ static void cnn_wall_hook(dActor_c *a) { /* (the class's vtable: ov079's .data, 
     if (vt[CNN_WALL_SLOT] != cnn_wall_hit)
         vt[CNN_WALL_SLOT] = cnn_wall_hit;
 }
-/* another's shot broke it: ours too, as its own hit does (its sound, its pieces, BK_KABE00's star) */
+/* another's shot broke it: ours too, as its own hit does (its sound, its pieces, BK_KABE00's star).
+   That star is born in the wall's update, once the secret's jingle is over, not in kill(): the wall takes the
+   shooter's mark, so its update runs in that context and the star is the shooter's cinematic (the camera rule) */
 static void cnn_wall_event(dActor_c *a, const CoopWorldEv *e) {
     daPly_c *by;
     if (e->type != COOP_WEV_CLASS || !coop_world_on() || e->arg[0] != CNN_WALL)
@@ -1137,6 +1139,7 @@ static void cnn_wall_event(dActor_c *a, const CoopWorldEv *e) {
     by = e->arg[1] < 4 ? coop_world_player(e->arg[1]) : 0;
     if (cnn_wall_broken(a) || by == 0)
         return;
+    COOP_ACTOR_CINE(a) = (u8)(e->arg[1] + 1);
     cnn_wall_break(a, (dActor_c *)by);
     CNN_ST(13);
     coop_log(268, coop_door_frame(), e->wid, 10 + e->arg[1]);

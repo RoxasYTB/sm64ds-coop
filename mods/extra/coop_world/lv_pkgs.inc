@@ -7,3 +7,15 @@
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif
+#if COOP_WCLK_COPY == 2 /* (G12) G2's net, its code in each of these overlays (coop_world/w_clock.inc's end, the same list) */
+COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_DESERT_LAND, coop_lv16_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_CLOCK_TOWER, coop_lv27_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wclk_pkg, 0)
+#endif

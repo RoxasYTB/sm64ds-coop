@@ -6,6 +6,8 @@
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
 
+#include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
 #ifndef COOP_LV_TEST
@@ -153,6 +155,8 @@ static u8 s_wcls_idx[COOP_WCLASS_PROFILES]; /* profile -> its line + 1 (0: none)
 static u8 s_wcls_ok;
 /* (HOOKS.md g12-class) a profile with no line here: a package's class for a list of profiles (0: none) */
 static const CoopWorldClass *coop_world_pkg_class(u16 profile) {
+    if (coop_wclk_is(profile))
+        return coop_wclk_class(profile); /* (G12) the CLOCK actors: coop_world/w_clock.inc */
     /* (the resident packages' lines: here) */
     return coop_world_lv_class(profile);
 }
@@ -172,6 +176,7 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* ---- the packages' hooks in the core (HOOKS.md: g7b-play, g7b-meet, g7b-frame), one line a package ---- */
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
+    coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_world_lv_frame();
 }
@@ -205,15 +210,19 @@ static int coop_world_pkg_ride_out(u8 *d, int room) {
 static void coop_world_pkg_ride_in(int aid, const u8 *d, int len, s16 f) {
     (void)aid; (void)d; (void)len; (void)f;
 }
+/* (HOOKS.md g12-clock-ev) a COOP_WEV_STATE / COOP_WEV_CLASS about a CLOCK actor (its class G12's,
+   coop_world/w_clock.inc) that is not G12's own: a package's (G6: 0xf0 FOOT, 0xf1 a lift's departure) */
+static void coop_world_pkg_clock_ev(dActor_c *a, const CoopWorldEv *e) {
+    (void)a; (void)e;
+}
 /* (HOOKS.md g12-stream) a package's bulk after the snapshots, in the room left (room bytes at d): a whole
    record (wid COOP_WID_STREAM, its len <= COOP_WSNAP_MAX, its bytes), its size (0: none) */
 static int coop_world_pkg_stream_out(u8 *d, int room) {
-    (void)d; (void)room;
-    return 0;
+    return coop_wclk_stream_out(d, room); /* (G12) a CLOCK actor's state, G2's net: coop_world/w_clock.inc */
 }
 /* a member's COOP_WID_STREAM record (d its len bytes; f: its record's frame) */
 static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
-    (void)aid; (void)d; (void)len; (void)f;
+    coop_wclk_stream_in(aid, d, len, f); /* (G12) */
 }
 /* (WP-W, 25/12) the s_event_flags bits a package owns (its events set and clear them): a meeting's union
    of the members' blobs (coop_meet_sync) leaves them. One line a package: m |= its bits */

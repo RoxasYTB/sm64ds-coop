@@ -54,7 +54,7 @@ extern u16 g_coop_proto_want;
 #define COOP_RM_MAX         8    /* rooms kept */
 #define COOP_RM_LETTERS     26
 #define COOP_RM_SETTLE      90 /* a new room's letter, by (claimed, mac) among the new ones, then kept: every host heard by then */
-#define COOP_RM_AGE_OUT     240  /* frames a room stays unheard (4 s) */
+#define COOP_RM_AGE_OUT     240  /* frames a room stays unheard (8 s: the frames are the game's, 30 a second) */
 #define COOP_RM_AIM_AGE     12   /* frames unheard before a scan asks for that room alone */
 #define COOP_RM_AIM_LATE    60   /* past it, every scan asks for it (no open scan between) */
 #define COOP_RM_PRESCAN     60   /* frames a host listens before it opens */
@@ -65,13 +65,30 @@ extern u16 g_coop_proto_want;
 #define COOP_RM_GI_USER     16   /* gameInfo: userGameInfo's offset (WMGameInfo) */
 #define COOP_RM_GI_USER_LEN 10
 #define COOP_RM_PENDING     4
-#define COOP_RM_JOIN_WAIT   600  /* frames a JOIN waits for its link (10 s) */
+#define COOP_RM_JOIN_WAIT   600  /* frames a JOIN waits for its link (20 s) */
 /* once the radio is in (the host took this aid), the host's packets can
    take longer: it admits one newcomer at a time (lobby.inc, the seats'
-   hold), a late one waits for the one before to arrive. A reset at 10 s
-   there cut the host's new link (it saw this aid leave): a fourth player's
-   first JOIN sometimes failed. */
-#define COOP_RM_JOIN_WAIT_IN 2400 /* (40 s) */
+   hold), a late one waits for the one before to arrive. A reset at 600
+   frames there cut the host's new link (it saw this aid leave): a fourth
+   player's first JOIN sometimes failed. */
+#define COOP_RM_JOIN_WAIT_IN 2400 /* (80 s) */
+/* A JOIN whose room closed (its host's BACK, a Save & Quit, a console off,
+   at the guest's A): its scans, aimed at that host alone, heard nothing for
+   5 s. It waited the whole 20 s on JOINING..., then fell back to a list
+   that had lost the room by then (8 s unheard): the player saw a JOIN that
+   failed for no reason (Discord, 25/12, v1.3.8). It ends now, the room out
+   of the list. Counted in the scan's states only: a link on its way (the
+   radio connecting, its first packets) hears no beacon and keeps its wait. */
+#define COOP_RM_JOIN_GONE   150
+/* (issue #59) A JOIN whose radio hangs half way: an END_SCAN or a
+   connection that never calls back (a command the radio dropped: their
+   return codes are not read, wireless_session.cpp coop_on_scan and
+   coop_on_end_scan; only the scan has its watchdog). It stayed on
+   JOINING... for the whole 20 s, then the list, where a second JOIN went in
+   at once (DSi XL + New 3DS XL, v1.3.9: the room unheard by then, out of
+   the list). The radio is reset after this many frames and its JOIN goes
+   on: scans for its room, a new connection. */
+#define COOP_RM_JOIN_HANG   90
 #define COOP_RM_BAD_VER_AT  240  /* frames with no room but another version's host: its error */
 #define COOP_RM_SCAN_DELAY  6    /* 0..5 frames between two scans (no host's beacon phase hides another's) */
 #define COOP_RM_GI_ATTR     (WM_ATTR_FLAG_ENTRY | WM_ATTR_FLAG_CS)
@@ -124,7 +141,8 @@ static u8 s_gi_t, s_beacon_on;
 static u8 s_rm_state, s_prescan, s_scan_parked, s_rm_rand_seed;
 static u8 s_rm_join_mac[6];
 static volatile u8 s_rm_join_armed;
-static u16 s_rm_join_t, s_bad_t, s_joined_t;
+static volatile u8 s_rm_join_heard; /* (the scan callback: a beacon of the room to join) */
+static u16 s_rm_join_t, s_bad_t, s_joined_t, s_rm_join_quiet;
 static volatile u8 s_bad_seen;
 static volatile u16 s_bad_ver;
 static u8 s_sel_mac[6];
@@ -181,8 +199,11 @@ extern "C" int coop_room_found(const void *arg) {
         p->sig = (u8)(cb->linkLevel > 3 ? 3 : cb->linkLevel);
         p->full = 1;
     }
-    if (s_rm_join_armed && coop_rm_mac_eq(s_rm_join_mac, cb->macAddress) && b->n < COOP_MAX_PLAYERS)
-        return coop_host_ver_ok(gi);
+    if (s_rm_join_armed && coop_rm_mac_eq(s_rm_join_mac, cb->macAddress)) {
+        s_rm_join_heard = 1; /* (its room still open: COOP_RM_JOIN_GONE) */
+        if (b->n < COOP_MAX_PLAYERS)
+            return coop_host_ver_ok(gi);
+    }
     return 0;
 }
 
@@ -197,8 +218,9 @@ extern "C" void coop_scan_aim(u16 *bssid) {
     const CoopRoom *r = 0;
     int i;
     bssid[0] = bssid[1] = bssid[2] = 0xffff; /* (any host) */
-    if (s_rm_join_armed) {
-        MI_CpuCopy8(s_rm_join_mac, bssid, 6);
+    if (s_rm_join_armed) { /* (issue #59: every other one for any host, should its room's aimed scans go unheard) */
+        if (++s_scan_n & 1)
+            MI_CpuCopy8(s_rm_join_mac, bssid, 6);
         return;
     }
     for (i = 0; i < COOP_RM_MAX; i++)
@@ -1503,6 +1525,8 @@ static void coop_rm_join(void) {
     }
     sound_play_bank2_2_d(NCS_SE_SYS_DECIDE);
     MI_CpuCopy8(r->mac, s_rm_join_mac, 6);
+    s_rm_join_heard = 0;
+    s_rm_join_quiet = 0;
     s_rm_join_armed = 1;
     s_rm_join_t = 0;
     s_rm_state = COOP_RM_JOINING;
@@ -1599,6 +1623,7 @@ static void coop_rm_follow(void) {
         s_off = (s8)(s_sel - COOP_RM_ROWS + 1);
 }
 static void coop_entry_gc_hook(void); /* (lobby.inc) */
+static u8 s_rm_hang; /* (frames its JOIN's radio has been half way: COOP_RM_JOIN_HANG) */
 /* (the entry scene up: ov075 loaded) */
 static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
     int i;
@@ -1613,12 +1638,38 @@ static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
         coop_log(303, rt->localAid, rt->connectedMask, 0);
         return 0;
     }
+    if (s_rm_state == COOP_RM_JOINING) { /* its room's beacons, while the scans look for it (COOP_RM_JOIN_GONE) */
+        if (s_rm_join_heard) {
+            s_rm_join_heard = 0;
+            s_rm_join_quiet = 0;
+        } else if (rt->wmState == COOP_WM_CHILD_SCAN || rt->wmState == COOP_WM_CHILD_SCAN_RETRY) {
+            s_rm_join_quiet++;
+        }
+    }
+    if (s_rm_state == COOP_RM_JOINING && (rt->wmState == COOP_WM_CHILD_ENDSCAN || rt->wmState == COOP_WM_CHILD_CONNECT)) {
+        if (++s_rm_hang >= COOP_RM_JOIN_HANG) { /* (COOP_RM_JOIN_HANG: the radio reset, the JOIN goes on) */
+            s_rm_hang = 0;
+            coop_log(306, rt->wmState, s_rm_join_t, 0); /* 306 a JOIN's radio that hung half way (its state): reset */
+            rt->connectedMask = 0;
+            rt->wmState = COOP_WM_INITING;
+            if (WM_Reset(coop_rm_reset_done) != WM_ERRCODE_OPERATING)
+                rt->wmState = COOP_WM_CHILD_SCAN_RETRY;
+        }
+    } else {
+        s_rm_hang = 0;
+    }
     if (s_rm_state == COOP_RM_JOINING &&
-        ++s_rm_join_t >= (rt->wmState >= COOP_WM_CHILD_MP && (rt->connectedMask & (1u << rt->localAid)) && rt->localAid != 0
-                              ? COOP_RM_JOIN_WAIT_IN : COOP_RM_JOIN_WAIT)) { /* never linked: choose again */
+        (s_rm_join_quiet >= COOP_RM_JOIN_GONE ||
+         ++s_rm_join_t >= (rt->wmState >= COOP_WM_CHILD_MP && (rt->connectedMask & (1u << rt->localAid)) && rt->localAid != 0
+                               ? COOP_RM_JOIN_WAIT_IN : COOP_RM_JOIN_WAIT))) { /* never linked: choose again */
+        int gone = s_rm_join_quiet >= COOP_RM_JOIN_GONE;
         s_rm_state = COOP_RM_BROWSE;
         s_rm_join_armed = 0;
-        coop_log(304, rt->wmState, rt->connectedMask, 0); /* 304 a join that never linked: the radio's state then */
+        coop_log(304, rt->wmState, rt->connectedMask, gone); /* 304 a join that never linked: the radio's state then (1: its room closed) */
+        if (gone) /* (its row out at the next ageing, coop_rooms_age: no A again on a room gone) */
+            for (i = 0; i < COOP_RM_MAX; i++)
+                if (s_room[i].used && coop_rm_mac_eq(s_rm_join_mac, s_room[i].mac))
+                    s_room[i].age = COOP_RM_AGE_OUT;
         if (rt->wmState >= COOP_WM_CHILD_ENDSCAN && rt->wmState <= COOP_WM_RUNNING) {
             /* (connected or half way: back to the scan, else the list stays empty) */
             rt->connectedMask = 0;
@@ -1788,12 +1839,30 @@ static int coop_rooms_browse(void) {
         return 1;
     return coop_rm_browse_ui(rt, s, linked);
 }
+#pragma section coop_rmui begin
+/* (issue #61) a guest's arrival (lobby.inc): once the figures it will seat
+   wear their looks (coop_lobby_mario_x: l->done), or after t frames (a
+   figure never known stays the lobby's Yoshi, as before). With no lobby
+   files of ours, its Yoshis stay: nothing to wait for. */
+static int coop_rm_dressed(int t) {
+    const CoopLobby *l = coop_get_sync()->lobby;
+    int p;
+    if (t >= COOP_JOIN_DRESS_MAX)
+        return 1;
+    if (l == 0)
+        return 0;
+    for (p = 0; p < g_link_posted_player_count; p++)
+        if (!l->done[p & 3])
+            return 0;
+    return 1;
+}
+#pragma section coop_rmui end
 /* the joiner's walk: "YOU ARE" (coop_lobby_link's go) once every figure stands */
 static int coop_rooms_walking(dScEntry_c *s) {
     int p;
     if (s_rm_state != COOP_RM_JOINED || s == 0 || s->m_ent_obj == 0)
         return 0;
-    if (s_joined_t < 20)
+    if (s_joined_t < 20 || !s_join_ok) /* (lobby.inc: its arrival, its figures dressed first) */
         return 1;
     if (g_session_player_count != g_link_posted_player_count)
         return 1;

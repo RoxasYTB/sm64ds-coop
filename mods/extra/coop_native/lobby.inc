@@ -250,9 +250,11 @@ extern "C" u8 g_session_player_count; /* the seated player count */
 extern "C" MBUserInfo g_download_play_profiles[4];
 extern dScEntry_c::VsStepSet s_entry_recruit_steps; /* recruit ("Touch to start") */
 #define COOP_JOIN_HOLD 30
+#define COOP_JOIN_DRESS_MAX 60 /* (issue #61) frames a guest's arrival waits for its figures' looks (2 s) */
 static dScEntry_c *s_join_scene;
 static void coop_join_forget(void) { s_join_scene = 0; } /* (a quit: the next lobby is new, wherever it is) */
-static u8 s_join_t, s_join_ok, s_start_gate, s_host_gone, s_friends_in;
+static u8 s_join_t, s_join_ok, s_start_gate, s_host_gone, s_friends_in, s_join_dress_t;
+static int coop_rm_dressed(int t); /* (rooms.inc, ov075: the seated figures in their looks, or t frames waited) */
 extern "C" void coop_lobby_friends(int on); /* (coop_error.cpp) */
 static u16 s_join_wait; /* host: frames the guest is linked (a fallback: 10 s) */
 static u8 s_join_ta[COOP_MAX_PLAYERS], s_join_oka[COOP_MAX_PLAYERS]; /* host: each guest's (by aid) */
@@ -348,6 +350,7 @@ extern "C" void coop_lobby_link_x(void) {
         s_join_t = 0;
         s_join_wait = 0;
         s_join_ok = 0;
+        s_join_dress_t = 0;
         s_start_gate = 0;
         s_host_gone = 0;
         s_friends_in = 0;
@@ -419,7 +422,11 @@ static void coop_lobby_link_up(dScEntry_c *s) {
         } else {
             s_host_gone = 0;
         }
-        if (!s_join_ok && (coop_lobby_go() || ++s_join_t >= COOP_JOIN_HOLD))
+        /* (issue #61) and once its figures wear their looks: a game already
+           running seats a guest at once (coop_lobby_go), and its own figure
+           walked in as its seat's Yoshi, its character only once the host's
+           state was whole (coop_lobby_char), 10 frames later */
+        if (!s_join_ok && (coop_lobby_go() || ++s_join_t >= COOP_JOIN_HOLD) && coop_rm_dressed(++s_join_dress_t))
             s_join_ok = 1;
         hold = !s_join_ok;
         if (hold && g_link_posted_player_count > 1)

@@ -387,10 +387,19 @@ static int WPL_F(wpl_ami_want)(const dActor_c *a) {
    KM3_LIFT in BS): a rider 20 frames on one sets it off, 10 units a frame
    node to node to its last one and back; BFS's then goes back and forth
    for good, BS's waits 20 frames at the far end and, back, waits for a
-   rider again. Its decider's snapshot: its state, its node, its frames in
-   that state, its place (units). ---- */
+   rider again. It is at a node once a step brings it within 5 units of it
+   (step_along_path): a copy put off its line, or nearer its node than a
+   step, would miss it and run on until a snapshot of another leg. Its
+   decider's snapshot: its state, its node, its frames in that state, its
+   place (units). ---- */
 #define WPL_LINE_SNAP 9
 #define WPL_LINE_WAIT 20 /* (its frames on hold: before it leaves, and BS's at the far end) */
+#define WPL_LINE_NEAR 0x999 /* (0.6 of a step: 6 units before its node, out of step_along_path's 5) */
+/* (x, y, z) along a's line, in frames of its speed (x 4096: 10 units a
+   frame, RIDE_SPEED's) */
+static s32 WPL_F(wpl_along)(const dActor_c *a, s32 x, s32 y, s32 z) {
+    return (wpl_mul(x, a->m_speed.x) + wpl_mul(y, a->m_speed.y) + wpl_mul(z, a->m_speed.z)) / 100;
+}
 static void WPL_F(wpl_line_put)(const dActor_c *a, u8 *d) {
     const daLinelift2_c *L = (const daLinelift2_c *)a;
     d[0] = (u8)L->m_state;
@@ -408,6 +417,28 @@ static void WPL_F(wpl_line_take)(dActor_c *a, const u8 *d, s32 age) {
     if (st > 2 || node >= L->m_node_count)
         return;
     age = wpl_age(age, 30);
+    L->m_state_timer = (u16)(tm + age < 255 ? tm + age : 255);
+    if (same && st != 0) { /* on its way: carried on (after BS's hold at the far end), along its line
+                              only, three quarters of the way to its decider's place now; never nearer
+                              its node than WPL_LINE_NEAR, set back there if it is */
+        s32 f, r;
+        n = st == 2 && L->m_variant == 0 ? tm + age - WPL_LINE_WAIT : age;
+        n = n < 0 ? 0 : n > age ? age : n;
+        f = WPL_F(wpl_along)(a, tx + a->m_speed.x * n - a->m_pos.x, ty + a->m_speed.y * n - a->m_pos.y,
+                             tz + a->m_speed.z * n - a->m_pos.z);
+        r = WPL_F(wpl_along)(a, L->m_target_pos.x - a->m_pos.x, L->m_target_pos.y - a->m_pos.y,
+                             L->m_target_pos.z - a->m_pos.z) - WPL_LINE_NEAR;
+        f -= f >> 2;
+        if (f > r)
+            f = r;
+        tx = wpl_mul(a->m_speed.x, f);
+        ty = wpl_mul(a->m_speed.y, f);
+        tz = wpl_mul(a->m_speed.z, f);
+        a->m_pos.x += tx; a->m_pos.y += ty; a->m_pos.z += tz;
+        a->m_prev_pos.x += tx; a->m_prev_pos.y += ty; a->m_prev_pos.z += tz;
+        WPL_ST(8);
+        return;
+    }
     if (!same) { /* another leg: from here to its node, 10 units a frame (set_velocity_toward's) */
         FxVec3 v;
         s32 h;
@@ -431,14 +462,7 @@ static void WPL_F(wpl_line_take)(dActor_c *a, const u8 *d, s32 age) {
         a->m_speed.y = wpl_mul(a->m_horz_speed, FX_SinIdx(pi));
         a->m_speed.z = wpl_mul(h, FX_CosIdx(yi));
         a->m_angle.y = (s16)(st == 2 ? L->m_base_angle_y + 0x8000 : L->m_base_angle_y);
-    } else if (st == 1 || st == 2) { /* (on its way: carried on, after BS's hold at the far end) */
-        n = st == 2 && L->m_variant == 0 ? tm + age - WPL_LINE_WAIT : age;
-        n = n < 0 ? 0 : n > age ? age : n;
-        tx += a->m_speed.x * n;
-        ty += a->m_speed.y * n;
-        tz += a->m_speed.z * n;
     }
-    L->m_state_timer = (u16)(tm + age < 255 ? tm + age : 255);
     wpl_ease(a, tx, ty, tz, !same);
 }
 static int WPL_F(wpl_line_want)(const dActor_c *a) {
@@ -556,6 +580,7 @@ CoopLvPkg WPL_PKG = {COOP_LV_MAGIC, WPL_LEVEL, {0, 0, 0}, WPL_F(wpl_cls), WPL_FR
 #undef WPL_AMI_SNAP
 #undef WPL_LINE_SNAP
 #undef WPL_LINE_WAIT
+#undef WPL_LINE_NEAR
 #undef WPL_BOB_STEP
 #undef WPL_HAS_GURA
 #undef WPL_HAS_FLOAT

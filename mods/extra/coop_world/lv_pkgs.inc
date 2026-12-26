@@ -34,6 +34,7 @@ COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wclk_pkg, 0)
 #endif
 /* WP-W (coop_world/w_wpw.inc): each level's part of the level's global states (evbits 0: the level's own, resident, s_wr.ev) */
+COOP_LV(SUBLEVEL_MAIN_CASTLE, coop_lv01_wpw, 0)    /* the moat drained here too (the basement's save flag) */
 COOP_LV(SUBLEVEL_CASTLE_B1, coop_lv04_wpw, 0)      /* the basement's pillars */
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_wpw, 0)    /* its switches */
 COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wpw, 0)   /* its switches */
@@ -46,5 +47,6 @@ COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_wpw, 0)    /* THI's huge island: its cov
 COOP_LV(SUBLEVEL_TIBI_DEKA_T, coop_lv25_wpw, 0)    /* THI's tiny island: its switch, the cork, the bit */
 COOP_LV(SUBLEVEL_CLOCK_TOWER, coop_lv27_wpw, 0)    /* TTC: the band's mechanisms */
 COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_wpw, 0) /* its switch */
+COOP_LV(SUBLEVEL_HABATAKE, coop_lv31_wpw, 0)       /* the wing cap's switch pressed here too (its save flag) */
 COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wpw, 0)     /* its switches */
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wpw, 0)     /* its switch */

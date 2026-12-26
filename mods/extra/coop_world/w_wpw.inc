@@ -22,6 +22,10 @@
      and ticking switches (their time), and every member's one-way state.
    - TTC's band: G1 carries it; coop_wpw_band_out gives ours,
      coop_wpw_band_in sets the mechanisms again as their start would.
+   - two save flags the others' file brings in (coop_flags.cpp) while we
+     are in their level, which retail reads at the object's start only: the
+     moat drained (the castle's grounds, 01) and the wing cap's "?" switch
+     pressed (its course, 31), done here as they happen there.
    Our events: the level's bits are COOP_WEV_LEVEL (keys 0x10-0x1f, played
    with no object: the level part's level_in), the rest COOP_WEV_CLASS (arg[0]
    COOP_WPW_*) about the object, alive on the receiver. Each frame, after
@@ -30,11 +34,12 @@
    start, a member new to us, the authority's arrival burst), our events out
    (coop_wpw_post, coop_wpw_flush), the level's bits for a meeting (s_wpw.ev),
    TTC's band. Each level's part is a level package in its own overlay
-   (CORE-API.md §10, coop_world/lv_pkgs.inc): the basement (04), the sunken
-   ship (09), SSL (16), WDW (21), THI's two islands (24, 25), TTC (27), and
-   the switch levels (06 08 13 18 21 25 28 35 39: lots/wpw.md, a sweep of
-   every level): their bits and switches, coop_world/w_wpw_lv.inc, its code
-   in each (one copy a level). */
+   (CORE-API.md §10, coop_world/lv_pkgs.inc): the castle's grounds (01), the
+   basement (04), the sunken ship (09), SSL (16), WDW (21), THI's two islands
+   (24, 25), TTC (27), the wing cap's course (31), and the switch levels (06
+   08 13 18 21 25 28 35 39: lots/wpw.md, a sweep of every level): their bits
+   and switches, coop_world/w_wpw_lv.inc, its code in each (one copy a
+   level). */
 #include "game/stage/area_ids.h"
 #include "game/stage/stage_events.h"
 #include "menu/hud/minimap.h"
@@ -52,6 +57,14 @@
 #include "game/actors/platform/clockwork_moving_cube.h"
 #include "game/actors/platform/clockwork_hand.h"
 #include "game/actors/platform/clockwork_rotating_block.h"
+#include "game/actors/object/castle_moat_water.h"
+#include "game/actors/object/question_switch.h"
+#include "engine/save/save_section.h"
+#include "engine/particle/particle_engine.h"
+#include "engine/particle/particle_effect_ids.h"
+#include "audio/sound_player.h"
+#include "audio/sound_ids.h"
+#include "game/game_mode.h"
 
 extern u8 g_level_entry_band;
 extern s32 s_event_flags; /* (the level's Event bits: stage_scene.cpp; Event::get_bit, set_bit, clear_bit are its bits alone) */
@@ -335,6 +348,107 @@ extern "C" void coop_wpw_band_in(u8 band) {
 
 /* ======== each level's part: a level package in its overlay (CORE-API.md §10: its section declared once in
    coop_world/lv_sections.inc; nothing const in a section) ======== */
+
+/* ---- 01 the castle's grounds: the moat (MC_WATER) drained here too when the basement's flag comes in while we are
+   here (coop_flags.cpp ORs the others' event_flags into our save; retail reads the flag at the moat's start only):
+   lowered as the basement's own water drains (basement_water.cpp: 5 units a frame, its sound, g_water_height), the
+   waterfalls' mist taken along to their low places, then the moat's grates (MC_METALNET's water ones) gone and the
+   map's moat redrawn, as a start with the flag has them. The flag is the save's: no event of ours. ---- */
+#pragma section coop_lv01 begin
+extern FxVec3 s_mc_water_waterfall_positions[7];
+extern FxVec3 s_mc_water_lowered_waterfall_positions[7];
+extern int g_water_height;
+extern unsigned char g_game_mode;
+#define COOP_WPW_PROFILE_MC_METALNET 339 /* (not in profile_ids.h) */
+#define COOP_WPW_MOAT_LOW (-FX32_CONST(700)) /* (castle_moat_water.cpp: a start with the flag) */
+#define COOP_WPW_MOAT_STEP FX32_CONST(5)     /* (basement_water.cpp's drain, a frame) */
+static struct { u32 uid; u8 k; } s_wpw_lv01_wf[16]; /* the moats' waterfalls (spawn_waterfalls: 7 a moat), their place k */
+static u8 s_wpw_lv01_nwf, s_wpw_lv01_st; /* st: 0 up (or not here yet), 1 draining, 2 down (here, or at our start) */
+static u16 s_wpw_lv01_i, s_wpw_lv01_n;   /* the drain's frame, its frames (the highest moat's) */
+static u32 s_wpw_lv01_snd;
+static void coop_lv01_wpw_frame(void) {
+    dActor_c *a;
+    int k, high = 0;
+    if (s_wpw_lv01_st == 2 || g_game_mode == GAME_MODE_VS || !(g_save_block.file.event_flags & FILE_EVENT_BASEMENT_WATER_DRAINED))
+        return;
+    if (s_wpw_lv01_st == 0) { /* the flag new here: the moats up, their waterfalls at their places */
+        for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+            if (a->should_be_killed)
+                continue;
+            if (a->actor_id_value == PROFILE_MC_WATER) {
+                k = (a->m_pos.y - COOP_WPW_MOAT_LOW) / COOP_WPW_MOAT_STEP;
+                high |= 1;
+                if (k > (int)s_wpw_lv01_n)
+                    s_wpw_lv01_n = (u16)k;
+            } else if (a->actor_id_value == PROFILE_WATERFALL && s_wpw_lv01_nwf < 16) {
+                for (k = 0; k < 7; k++)
+                    if (a->m_pos.x == s_mc_water_waterfall_positions[k].x && a->m_pos.z == s_mc_water_waterfall_positions[k].z) {
+                        s_wpw_lv01_wf[s_wpw_lv01_nwf].uid = a->unique_id;
+                        s_wpw_lv01_wf[s_wpw_lv01_nwf++].k = (u8)k;
+                        break;
+                    }
+            }
+        }
+        if (!high)
+            return; /* (no moat yet: the level's start) */
+        if (s_wpw_lv01_n == 0) {
+            s_wpw_lv01_st = 2; /* (down at its start: the flag was in our save) */
+            return;
+        }
+        s_wpw_lv01_st = 1;
+        WPW_VF(wF);
+    }
+    s_wpw_lv01_i++;
+    high = 0;
+    for (a = dActor_c::find_with_actor_id(PROFILE_MC_WATER, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_MC_WATER, a)) {
+        daObjMcWater_c *w = (daObjMcWater_c *)a;
+        if (a->should_be_killed || w->m_pos.y <= COOP_WPW_MOAT_LOW)
+            continue;
+        w->m_pos.y -= COOP_WPW_MOAT_STEP;
+        if (w->m_pos.y <= COOP_WPW_MOAT_LOW)
+            w->m_pos.y = COOP_WPW_MOAT_LOW;
+        else
+            high = 1;
+        w->update_model_pos_and_rot_y();
+        w->update_clsn_pos_and_rot();
+        if (g_water_height > w->m_pos.y - FX32_CONST(100))
+            g_water_height = w->m_pos.y - FX32_CONST(100);
+        s_wpw_lv01_snd = (u32)Audio::play_long(s_wpw_lv01_snd, NCS_SEQARC_SCENE, NCS_SE_SCL_WATERLEVEL_UPDOWN, w->m_cam_space_pos, 0);
+#if COOP_DEBUG
+        g_coop_wpw_view.wp[0] = w->m_pos.y >> 12;
+#endif
+    }
+    for (k = 0; k < s_wpw_lv01_nwf; k++) { /* the mist along, from its place to its low one as the water goes */
+        const FxVec3 *f = &s_mc_water_waterfall_positions[s_wpw_lv01_wf[k].k], *t = &s_mc_water_lowered_waterfall_positions[s_wpw_lv01_wf[k].k];
+        int i = high ? s_wpw_lv01_i : s_wpw_lv01_n;
+        a = dActor_c::find_with_id(s_wpw_lv01_wf[k].uid);
+        if (a == 0 || i > s_wpw_lv01_n)
+            continue;
+        a->m_pos.x = f->x + (t->x - f->x) / s_wpw_lv01_n * i;
+        a->m_pos.y = f->y + (t->y - f->y) / s_wpw_lv01_n * i;
+        a->m_pos.z = f->z + (t->z - f->z) / s_wpw_lv01_n * i;
+        if (!high)
+            a->m_pos = *t;
+    }
+#if COOP_DEBUG
+    g_coop_wpw_view.wt[0] = COOP_WPW_MOAT_LOW >> 12;
+    g_coop_wpw_view.sw[0] = s_wpw_lv01_nwf;
+#endif
+    if (high)
+        return;
+    s_wpw_lv01_st = 2; /* down: the grates the water held go, the map's moat */
+    for (a = dActor_c::find_with_actor_id(COOP_WPW_PROFILE_MC_METALNET, 0); a != 0; a = dActor_c::find_with_actor_id(COOP_WPW_PROFILE_MC_METALNET, a))
+        if (!a->should_be_killed && (a->create_param & 0xff) == 0xff) { /* (castle_metal_net.cpp's water one: not made with the flag) */
+            a->mark_for_destruction();
+#if COOP_DEBUG
+            g_coop_wpw_view.sw[1]++;
+#endif
+        }
+    dMap_c::update_level_specific();
+    WPW_VF(eF);
+}
+CoopLvPkg coop_lv01_wpw = {COOP_LV_MAGIC, SUBLEVEL_MAIN_CASTLE, {0, 0, 0}, 0, coop_lv01_wpw_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv01 end
 
 /* ---- 04 the castle's basement: the pillars (C0_SWITCH; the water drains by its save flag) ---- */
 #pragma section coop_lv04 begin
@@ -1014,6 +1128,59 @@ CoopLvPkg coop_lv28_wpw = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, co
 #undef WPW_SW_N
 #undef WPW_SW_TIMED
 #pragma section coop_lv28 end
+
+/* ---- 31 the wing cap's course: its "?" switch (HATENA_SWITCH) pressed here too when its flag comes in (coop_flags.cpp
+   ORs the others' file_flags into our save; retail reads the flag at the switch's start only): it goes down as at a
+   press (its moving collider, then its own animation and sound, the press's particles here), with no talk (the
+   presser's alone). Only our own player presses it here (its stood_on: question_switch.cpp's handle_clsn for our
+   player or a crate, not a puppet that G6 puts on it): the presser's console decides, its flag tells the others. ---- */
+#pragma section coop_lv31 begin
+static u8 s_wpw_lv31_st; /* 0 not seen yet, 1 up (its stood_on ours), 2 down */
+static void coop_lv31_wpw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
+    daObjHatenaSwitch_c *s = (daObjHatenaSwitch_c *)owner;
+    (void)c;
+    if (other->actor_id_value == PROFILE_PLAYER ? other != (dActor_c *)g_players[0] : other->actor_id_value != PROFILE_BLOCK_S)
+        return;
+    if (other->m_pos.y > s->m_pos.y + FX32_CONST(100))
+        s->m_pressed_this_frame = 1;
+}
+static void coop_lv31_wpw_frame(void) {
+    daObjHatenaSwitch_c *s;
+    dActor_c *a;
+    if (s_wpw_lv31_st == 2)
+        return;
+    a = dActor_c::find_with_actor_id(PROFILE_HATENA_SWITCH, 0);
+    if (a == 0 || a->should_be_killed)
+        return;
+    s = (daObjHatenaSwitch_c *)a;
+    if (s_wpw_lv31_st == 0) {
+        s->m_static_mesh_collider.set_stood_on_callback(&coop_lv31_wpw_stood);
+        s_wpw_lv31_st = 1;
+    }
+#if COOP_DEBUG
+    g_coop_wpw_view.sw[0] = s_wpw_lv31_st;
+    g_coop_wpw_view.sw[1] = s->m_active_mesh_collider == &s->m_moving_mesh_collider;
+    g_coop_wpw_view.sw[2] = (u8)(s->m_anm_model.curr_frame >> 12);
+#endif
+    if (!(g_save_block.file.file_flags & FILE_FLAG_QUESTION_SWITCH_PRESSED))
+        return;
+    s_wpw_lv31_st = 2;
+    WPW_VF(eF);
+    if (s->m_active_mesh_collider != &s->m_static_mesh_collider)
+        return; /* (pressed here, or down at its start) */
+    if (s->m_static_mesh_collider.is_enabled())
+        s->m_static_mesh_collider.disable();
+    s->m_active_mesh_collider = &s->m_moving_mesh_collider;
+    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_A, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
+    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_B, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
+    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_C, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
+    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_D, s->m_pos.x, s->m_pos.y, s->m_pos.z);
+#if COOP_DEBUG
+    g_coop_wpw_view.flags |= 1;
+#endif
+}
+CoopLvPkg coop_lv31_wpw = {COOP_LV_MAGIC, SUBLEVEL_HABATAKE, {0, 0, 0}, 0, coop_lv31_wpw_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv31 end
 
 /* ---- 35 Bowser in the Dark World: its purple switches ---- */
 #pragma section coop_lv35 begin

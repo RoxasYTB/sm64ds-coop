@@ -8,6 +8,7 @@
 #include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
 #include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
 #include "coop_world/w_ride.inc"
+#include "coop_world/w_wpl.inc" /* WP-L: the platforms their rider moves, tilts or rolls (a resident core; their classes in their levels' packages) */
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
 

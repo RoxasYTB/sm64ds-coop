@@ -65,10 +65,62 @@
    m_muzzle_pos (variants 0/1's) keeps the start pitch and yaw. Solid again
    from step 5 frame 16 (the shot well away) to the sink.
 
+   ---- No lockstep (COOP_NOLS, 1.4: WP-C) ----
+   Each console runs only its own player; the others are puppets whose code
+   never runs here (coop_world.h). So:
+    - Who rides: a token per cannon, the level authority's to grant (its own
+      player at once). Our player touching a free cannon gets in at once when
+      we are the authority, or when no other player is near it here (none can
+      be there within the link's delay); else we ask (CNN_REQ), it stays out
+      till the grant (CNN_GRANT, every console keeps whose it is) and gets in
+      at its next touch. A grant our player did not use goes back (CNN_FREE).
+      Two grants of one cannon (two authorities for a moment): the earlier by
+      the level clock holds, the same on every console. A puppet inside a
+      cannon by its truth keeps it full too (a member who came after the
+      grant). coop_cannon_busy is the gate (try_enter_cannon_state's).
+      Nothing waits for room in the core's queue: a lost CNN_REQ goes again
+      (45 frames), a lost GRANT with the next REQ, a lost FREE ends here when
+      its holder is not seen at its cannon for 90 frames (CNN_HOLD_LOST), a
+      lost SHOT by its rider's truth; only a wall's CNN_WALL is kept (two).
+    - Its ride on the other consoles: driven from its truth (st_cannon, its
+      step, where it sits: 208 above its cannon), no bytes added. A puppet
+      inside a cannon here by its truth starts that cannon's ride as its own
+      steps 8-11, which state_load leaves alone (no case, no rider pinned:
+      the puppet shows its truth, hidden by coop_cannon_peer_gate):
+        8   rise to its spawn height (from where its truth says it is), quake
+        9   turn to its aim's start, 10 tilt to 45 degrees (retail's steps 0-2)
+        11  aimed as its rider aims: yaw from its record (get_angle_to_camera),
+            pitch run here from its pad (coop_cannon_frame) and set by its
+            console's CNN_AIM (every 8 frames it moves, once a second else)
+      Its shot (its truth's step 2, or CNN_SHOT with its aim then, first of
+      the two) stows it (steps 5-7, from that aim) with retail's launch sound
+      here. A rider gone with no shot (left, its session over) stows it too.
+      Solid from step 9 (risen): the others bump off it. Coop_cannon_pre is
+      the driver, before the cannon's update.
+    - The aim and the shot are the rider's console's (its own camera); the
+      flight is its truth.
+    - A wall the shot breaks (BK_KABE00/01 of Whomp's Fortress, its only
+      on_hit_by_cannon_blasted_char, vtable slot 26 hooked once a level)
+      goes out (CNN_WALL on its id): every console breaks its copy with the
+      puppet as the char (its sound, its pieces, BK_KABE00's star). That part
+      is WF's level package, in WF's overlay (coop_lv07_cannon: its class for
+      the two walls, its frame; CORE-API.md §10), the rest is resident.
+    - The lid (CANNON_SHUTTER): the cannon's save bit comes from the shared
+      save words (coop_flags.cpp) a while after the Bob-omb Buddy opened it
+      on its talker's console; a lid still closed here then opens (its own
+      slide, its sound). Retail lids read the bit only at their spawn.
+   The events are COOP_WEV_CLASS ones (coop_world/w_cannon.inc's class
+   lines for CANNON, BK_KABE00, BK_KABE01). g_coop_cnn_st: lab counters.
+
    Log 150 F emulated real (our pitch run here differs from our camera),
    151 F aid*10+held pitch0 (an aim starts), 152 F aid pitch (a shot's
-   pitch: compare the two consoles), 153 F aid otherAid (entry refused),
-   154 F cannon on (solid), 156 F cannon step (stowing: a phase starts). */
+   pitch: compare the two consoles), 153 F aid otherAid (entry refused;
+   no lockstep: why, 1 full by a truth, 2 another's token, 3 asked),
+   154 F cannon on (solid), 156 F cannon step (stowing: a phase starts),
+   266 F (code & 15)*10+aid wid (one of ours out: REQ 0x, GRANT 1x, FREE 2x, AIM 3x, SHOT 4x,
+   WALL 8x; in: 100 more), 267 F wid how (a ride: a puppet's starts at step*10+slot, ends at
+   90+how*100+slot (how 0 no shot, 1 its truth's, 2 its CNN_SHOT); 80: ours starts),
+   268 F wid aid (a wall broken by a shot: out aid, in 10+aid; 99: a lid opened by the bit). */
 #include "game/game_common.h"
 #include "base_types.h"
 #include "coop.h"
@@ -81,6 +133,16 @@
 #include "nitro/fx/fx_types.h"
 #include "audio/sound_player.h"
 #include "game/actor/profile_ids.h"
+#if COOP_NOLS
+#include "coop_world.h"
+#include "game/actors/object/cannon_shutter.h"
+#include "game/actors/object/fortress_wall.h"
+#include "game/stage/area_ids.h"
+#include "nitro/mi/mi_memory_ops.h"
+#include "audio/sound_ids.h"
+#endif
+
+#pragma thumb on /* (as the world core: half the bytes; nothing here is hot) */
 
 extern daPly_c *g_players[];
 extern dCamera_c *g_camera;
@@ -103,8 +165,10 @@ struct CnnAim {
     u8 on, held, bad;
 };
 static CnnAim s_aim[CNN_N];
+#if !COOP_NOLS
 static u32 s_cannon_others[CNN_N]; /* by slot: unique_id of the cannon that other player rides (coop_cannon_pre) */
 static u32 s_cannon_helds[CNN_N];  /* the cannon shown for that held other */
+#endif
 static s16 s_camera_keep;   /* our camera's pitch, while the other's shot reads its own */
 static u8 s_camera_set;
 static u8 s_busy_n;
@@ -112,6 +176,7 @@ static s16 s_shot_yaw[CNN_N], s_shot_pitch[CNN_N]; /* each slot's last shot: the
 static u8 s_shot_set[CNN_N];
 
 static int coop_cannon_aid(int slot) { return slot == 0 ? coop_get_local_aid() : coop_puppet_to_aid(slot); }
+#if !COOP_NOLS
 /* p is another player of the session: its slot, else 0 */
 static int coop_cannon_slot(const daPly_c *p) {
     int s;
@@ -120,6 +185,7 @@ static int coop_cannon_slot(const daPly_c *p) {
             return s;
     return 0;
 }
+#endif
 /* inside a cannon: st_cannon before the shot (is_inside_of_cannon also counts
    step 3, the wing cap's flight out) */
 static int coop_cannon_riding(daPly_c *p) {
@@ -132,6 +198,175 @@ static int coop_cannon_truth_in(int slot, FxVec3 *at) {
         return -1;
     return step;
 }
+
+#if COOP_NOLS
+/* ---- no lockstep: the token, a puppet's ride (the header's last part) ---- */
+extern "C" int is_cannon_open_in_cur_level(void);
+extern "C" unsigned int sound_play_bank3_2_d(unsigned int);
+extern signed char g_current_sublevel;
+#define CNN_REQ   0x30 /* COOP_WEV_CLASS codes on the cannon's id: arg[1] the aid asking */
+#define CNN_GRANT 0x31 /* arg[1] the aid it is granted to, arg[2..3] the level clock then (low bits) */
+#define CNN_FREE  0x32 /* arg[1] the aid giving it back */
+#define CNN_AIM   0x33 /* arg[1] the rider's aid, arg[2..3] its pitch (its camera's m_angle_x), arg[4..5] its yaw */
+#define CNN_SHOT  0x34 /* the same, at its shot (the token goes with it) */
+#define CNN_WALL  0x38 /* (on a BK_KABE's id) arg[1] the aid whose shot broke it */
+#define CNN_TOKS 4           /* cannons followed in a level */
+#define CNN_HOLD_LOST 90     /* frames: a holder not seen at its cannon this long loses it here (its FREE lost) */
+#define CNN_SEEN 64          /* frames: no player cannon updated this long, none in the level (no lid, no walls) */
+#define CNN_ASK_AGAIN 45     /* frames: a CNN_REQ with no answer goes again */
+#define CNN_GRANT_USE 30     /* frames: a grant of ours our player did not take goes back */
+#define CNN_AIM_GAP 8        /* frames between two of our CNN_AIM while it moves */
+#define CNN_AIM_AGAIN 30     /* ...and while it does not (a member who came) */
+#define CNN_AIM_MOVE 0x100   /* (1.4 degrees) */
+#define CNN_SHOT_FRESH 60    /* frames a CNN_SHOT stands for its rider (no new ride of its from a late truth) */
+#define CNN_ALONE (1500 << 12) /* no other player this near the cannon here: ours at once */
+#define CNN_RIDE_UP FX32_CONST(208) /* a rider sits this far above its cannon (state_load) */
+#define CNN_STEP_RISE 8      /* a puppet's ride: state_load has no case for these */
+#define CNN_STEP_TURN 9
+#define CNN_STEP_TILT 10
+#define CNN_STEP_AIM 11
+#define CNN_WALL_SLOT 26     /* dActor_c::on_hit_by_cannon_blasted_char's vtable slot */
+/* lab counters (debug builds, /api/mem at its xMAP address): 0 REQ out 1 GRANT out 2 GRANT in 3 FREE out
+   4 AIM out 5 SHOT out 6 events in 7 puppet rides started 8 ended by its truth 9 by CNN_SHOT 10 ended with
+   no shot 11 our player kept out 12 walls out 13 walls played 14 lids opened by the bit 15 two grants of one
+   (COOP_STATS: not in release builds nor in the lean ones the heap is measured on) */
+#if COOP_STATS
+#define CNN_ST(i) (g_coop_cnn_st[i]++)
+extern "C" u32 g_coop_cnn_st[16];
+u32 g_coop_cnn_st[16];
+#else
+#define CNN_ST(i) ((void)0)
+#endif
+/* Resident state, all of it zero at the boot (.bss, 76 bytes): the frame stamps are our
+   session frames (s_cnn.f, never 0), 0 is none, their age is (u16)(f - stamp) */
+struct CnnTok {
+    u16 wid;   /* the cannon's (COOP_WID_NONE: unused) */
+    u8 tok;    /* the aid it is granted to (COOP_AID_NONE: free) */
+    u8 pad;
+    u16 at;    /* the level clock it was granted at (its low bits: the earlier grant holds) */
+    u16 stamp; /* free: our CNN_REQ's; ours: the grant's, our player not in yet (0: in);
+                  another's: when its holder was last seen at it (its grant, its ride here) */
+};
+static struct {
+    CnnTok t[CNN_TOKS];
+    daCnn_c *now;    /* the cannon updating now (coop_cannon_pre) */
+    u16 f;           /* our session frames (the stamps' clock) */
+    u16 mine;        /* the cannon our player rides (COOP_WID_NONE) */
+    s16 aimP;        /* our pitch as last sent */
+    u16 aimF;
+    u16 seenF;       /* a player cannon's last update (coop_cannon_pre) */
+    u16 shotF[CNN_N];               /* by slot: its CNN_SHOT's stamp (0: none) */
+    s16 shotP[CNN_N], shotY[CNN_N]; /* its aim then (camera pitch, yaw) */
+    u8 lvl;          /* g_current_sublevel + 2, the one t[] is of (0: none yet, the boot's zeros) */
+    u8 open;         /* the level's cannon open in the save, as last seen */
+    u8 hid;          /* by slot (bit): not drawn, inside a cannon by its truth (coop_cannon_peer_gate) */
+    u8 pad;
+} s_cnn;
+#define CNN_AGE(st) ((u16)(s_cnn.f - (st)))
+
+static void cnn_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
+static s32 cnn_get16(const u8 *d) { return (s16)(u16)(d[0] | d[1] << 8); }
+/* 0: the core's queue full, not sent (the token's go again by themselves: the asker asks again,
+   a lost FREE ends by CNN_HOLD_LOST, a lost SHOT by the truth; a wall's: cnn_frame again) */
+static int cnn_send(CoopWid w, int code, int aid, u32 v1, u32 v2) {
+    CoopWorldEv e;
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_CLASS;
+    e.wid = w;
+    e.arg[0] = (u8)code;
+    e.arg[1] = (u8)aid;
+    cnn_put16(e.arg + 2, v1);
+    cnn_put16(e.arg + 4, v2);
+    coop_log(266, coop_door_frame(), (code & 15) * 10 + aid, w);
+    return coop_world_send(&e);
+}
+static void cnn_free(CnnTok *t) {
+    t->tok = COOP_AID_NONE;
+    t->stamp = 0;
+}
+/* a new level: nothing followed */
+static void cnn_level(void) {
+    int k;
+    if (s_cnn.lvl == (u8)(g_current_sublevel + 2))
+        return;
+    s_cnn.lvl = (u8)(g_current_sublevel + 2); /* (-1, none: 1) */
+    for (k = 0; k < CNN_TOKS; k++) {
+        s_cnn.t[k].wid = COOP_WID_NONE;
+        cnn_free(&s_cnn.t[k]);
+    }
+    for (k = 0; k < CNN_N; k++)
+        s_cnn.shotF[k] = 0;
+    s_cnn.hid = 0;
+    s_cnn.open = (u8)(is_cannon_open_in_cur_level() != 0);
+    s_cnn.mine = COOP_WID_NONE;
+    s_cnn.now = 0;
+    s_cnn.seenF = 0;
+}
+/* cannon w's token (0: the table full) */
+static CnnTok *cnn_tok(CoopWid w) {
+    int k, n = -1;
+    if (w == COOP_WID_NONE)
+        return 0;
+    cnn_level();
+    for (k = 0; k < CNN_TOKS; k++) {
+        if (s_cnn.t[k].wid == w)
+            return &s_cnn.t[k];
+        if (s_cnn.t[k].wid == COOP_WID_NONE && n < 0)
+            n = k;
+    }
+    if (n < 0)
+        return 0;
+    MI_CpuClear8(&s_cnn.t[n], sizeof(CnnTok));
+    s_cnn.t[n].wid = w;
+    cnn_free(&s_cnn.t[n]);
+    return &s_cnn.t[n];
+}
+static void cnn_grant(CoopWid w, CnnTok *t, int aid) {
+    t->tok = (u8)aid;
+    t->at = (u16)coop_world_clock();
+    t->stamp = s_cnn.f; /* (ours: not in yet; another's: seen now) */
+    cnn_send(w, CNN_GRANT, aid, t->at, 0);
+    CNN_ST(1);
+}
+/* a puppet inside cannon c by its truth (its step: 0 going up, 1 aiming): its slot, else 0 */
+static int cnn_truth_rider(const daCnn_c *c, u8 *step, FxVec3 *at) {
+    int s;
+    for (s = 1; s < CNN_N; s++) {
+        int k;
+        if (g_players[s] == 0 || !coop_sync_has_slot(s))
+            continue;
+        k = coop_cannon_truth_in(s, at);
+        if (k >= 0 && vec3_horz_dist(at, &c->m_spawn_pos) < COOP_CNN_NEAR) {
+            *step = (u8)k;
+            return s;
+        }
+    }
+    return 0;
+}
+/* another member's player near cannon c here (it might reach it within the link's delay) */
+static int cnn_others_near(const daCnn_c *c) {
+    int a, me = coop_world_me();
+    u32 m = coop_world_members();
+    for (a = 0; a < 4; a++) {
+        const daPly_c *p;
+        if (a == me || !((m >> a) & 1) || (p = coop_world_player(a)) == 0)
+            continue;
+        if (vec3_dist(&p->m_pos, &c->m_spawn_pos) < CNN_ALONE)
+            return 1;
+    }
+    return 0;
+}
+/* aid's puppet's slot (0: none) */
+static int cnn_slot_of(int aid) {
+    int s;
+    daPly_c *p = coop_world_player(aid);
+    for (s = 1; s < CNN_N; s++)
+        if (p != 0 && g_players[s] == p && coop_sync_has_slot(s))
+            return s;
+    return 0;
+}
+static int cnn_shot_fresh(int s) { return (u32)s < CNN_N && s_cnn.shotF[s] != 0 && CNN_AGE(s_cnn.shotF[s]) < CNN_SHOT_FRESH; }
+#endif
 
 /* player_start_cannon_aim's set_inside_cannon_state: the aim starts (the camera's
    Init: m_angle_x = the rider's m_angle.x, m_input_scale 0) */
@@ -147,7 +382,8 @@ extern "C" void coop_cannon_inside(dCamera_c *cam, unsigned char no) {
     cam->set_inside_cannon_state(no);
 }
 
-/* inside_cannon_state_main's pitch for slot s, one frame */
+/* inside_cannon_state_main's pitch for slot s, one frame (ARM: FX_MUL's long multiply, inline) */
+#pragma thumb off
 static void coop_cannon_aim_step(CnnAim *a, const PadInputState *c) {
     s16 mag = c->mag;
     approach_linear2(a->scale, mag, (s16)(mag != 0 ? 160 : FX32_CONST(0.25)));
@@ -164,17 +400,21 @@ static void coop_cannon_aim_step(CnnAim *a, const PadInputState *c) {
         a->pitch = (s16)p;
     }
 }
+#pragma thumb on
 
 /* The link step, before frame F's records: each aim as the camera left it
    after frame F - 1 (paused: the frame its slot was paused in). */
+#if COOP_NOLS
+static void cnn_frame(void);
+#endif
 extern "C" void coop_cannon_frame(const u8 *paused) {
     int s;
     for (s = 0; s < CNN_N; s++) {
         daPly_c *p = g_players[s];
         CnnAim *a = &s_aim[s];
         FxVec3 at;
-        int in = p != 0 && (u32)p->m_state == (u32)&st_cannon && p->m_state_step == 1;
-        if (!in && s != 0 && p != 0 && coop_cannon_truth_in(s, &at) == 1) {
+        int in = p != 0 && (u32)p->m_state == (u32)&st_cannon && p->m_state_step == 1 && (!COOP_NOLS || s == 0);
+        if (!in && s != 0 && p != 0 && coop_cannon_truth_in(s, &at) == 1) { /* (no lockstep: a puppet's, always) */
             in = 1; /* held: from its truths, from 45 degrees */
             if (!a->on || !a->held) {
                 a->on = a->held = 1;
@@ -197,6 +437,9 @@ extern "C" void coop_cannon_frame(const u8 *paused) {
             a->pitch = g_camera->m_angle_x; /* (ours: the camera's own) */
         }
     }
+#if COOP_NOLS
+    cnn_frame();
+#endif
 }
 
 /* st_cannon_main's shot: its yaw (get_angle_to_camera), and for the other
@@ -216,6 +459,16 @@ extern "C" short coop_cannon_yaw(int no) {
             s_shot_yaw[no] = (s16)(yaw + DEG(180));
             s_shot_pitch[no] = (s16)(DEG(90) - g_camera->m_angle_x);
             s_shot_set[no] = 1;
+#if COOP_NOLS
+            if (no == 0 && coop_world_on() && s_cnn.mine != COOP_WID_NONE) { /* our shot: its aim out, the token with it */
+                CnnTok *t = cnn_tok(s_cnn.mine);
+                cnn_send(s_cnn.mine, CNN_SHOT, coop_world_me(), (u16)g_camera->m_angle_x, (u16)yaw);
+                CNN_ST(5);
+                if (t != 0 && t->tok == coop_world_me())
+                    cnn_free(t);
+                s_cnn.mine = COOP_WID_NONE;
+            }
+#endif
         }
         return yaw;
     }
@@ -230,12 +483,65 @@ extern "C" void coop_cannon_fly(dCamera_c *cam, unsigned char no) {
 
 /* try_enter_cannon_state's is_flying: also no, the other player being inside a
    cannon this close (one rider per cannon) */
+#if COOP_NOLS
+/* the cannon whose touch asks (state_wait_for_rider, in its update: coop_cannon_pre's), else the nearest waiting one */
+static daCnn_c *cnn_asking(const daPly_c *p) {
+    dActor_c *e = 0;
+    daCnn_c *c = s_cnn.now;
+    if (c != 0 && c->m_variant == 2 && c->m_state == 2 && c->md_cc_ac_c.other_owner == p->unique_id)
+        return c;
+    while ((e = dActor_c::find_with_actor_id(PROFILE_CANNON, e)) != 0) {
+        c = (daCnn_c *)e;
+        if (c->m_variant == 2 && c->m_state == 2 && vec3_horz_dist(&c->m_pos, &p->m_pos) < COOP_CNN_NEAR)
+            return c;
+    }
+    return 0;
+}
+static int cnn_kept_out(const daPly_c *p, int why) {
+    CNN_ST(11);
+    if ((s_busy_n++ & 31) == 0) /* (asked every frame of the touch) */
+        coop_log(153, coop_door_frame(), coop_cannon_aid(p->m_player_no & 3), why);
+    return 1;
+}
+#endif
 extern "C" int coop_cannon_busy(daPly_c *p) {
     int s;
     if (p->is_flying())
         return 1;
     if (!coop_native_running() || g_players[0] == 0)
         return 0;
+#if COOP_NOLS
+    if (p != g_players[0])
+        return 1; /* a puppet: its console's to decide (its ride comes here as its truth) */
+    if (coop_world_on()) {
+        daCnn_c *c = cnn_asking(p);
+        CoopWid w = c != 0 ? coop_world_wid(c) : COOP_WID_NONE;
+        CnnTok *t = cnn_tok(w);
+        int me = coop_world_me();
+        u8 step;
+        FxVec3 at;
+        if (t == 0)
+            return 0; /* (not one of the level's: as alone) */
+        if (cnn_truth_rider(c, &step, &at))
+            return cnn_kept_out(p, 1); /* full: a puppet inside by its truth */
+        if (t->tok == me)
+            return 0; /* granted: in */
+        if (t->tok != COOP_AID_NONE)
+            return cnn_kept_out(p, 2);
+        if (coop_world_am_authority() || !cnn_others_near(c)) {
+            cnn_grant(w, t, me); /* ours at once: the authority's own, or nobody else near */
+            return 0;
+        }
+        if (t->stamp == 0 || CNN_AGE(t->stamp) > CNN_ASK_AGAIN) { /* the authority's to say */
+            t->stamp = s_cnn.f;
+            cnn_send(w, CNN_REQ, me, 0, 0);
+            CNN_ST(0);
+        }
+        return cnn_kept_out(p, 3);
+    }
+    (void)s;
+    return 0;
+#else
     for (s = 0; s < CNN_N; s++) { /* every other player of the session */
         daPly_c *o = g_players[s];
         FxVec3 at;
@@ -252,6 +558,7 @@ extern "C" int coop_cannon_busy(daPly_c *p) {
         return 1;
     }
     return 0;
+#endif
 }
 
 /* The class's Render (vtable slot 9): steps 5-7 drawn, the rest retail's */
@@ -328,6 +635,168 @@ static void coop_cannon_stow(daCnn_c *c) {
     }
 }
 
+#if COOP_NOLS
+/* ---- no lockstep: a puppet's ride on our copy of its cannon (steps 8-11) ---- */
+/* the puppet cannon c carries in such a ride: its slot (0: gone) */
+static int cnn_ride_slot(const daCnn_c *c) {
+    int s;
+    for (s = 1; s < CNN_N; s++)
+        if (c->m_player != 0 && g_players[s] == c->m_player && coop_sync_has_slot(s))
+            return s;
+    return 0;
+}
+/* back in its hole at once, waiting (as coop_cannon_stow's end) */
+static void cnn_stow_now(daCnn_c *c) {
+    c->m_state = 2;
+    c->md_cc_ac_c.flags &= ~1;
+    c->m_pos.y = c->m_spawn_pos.y - FX32_CONST(400);
+    c->m_angle.x = 0;
+    c->m_angle.y = c->m_home_angle_y;
+    c->m_prev_angle.y = c->m_angle.y;
+    c->m_player = 0;
+}
+/* slot s's truth inside cannon c: it starts its ride here (its truth's step: 0 the cannon going up, 1 aiming) */
+static void cnn_ride_start(daCnn_c *c, int s, int step, const FxVec3 *at) {
+    s32 y = at->y - CNN_RIDE_UP, lo = c->m_spawn_pos.y - FX32_CONST(400);
+    c->m_state = 3;
+    c->m_player = g_players[s];
+    c->md_cc_ac_c.flags |= 1; /* (as state_wait_for_rider takes its rider) */
+    c->m_timer = 0;
+    c->m_angle.x = 0;
+    c->m_angle.y = c->m_home_angle_y;
+    c->m_pos.y = c->m_spawn_pos.y;
+    if (step == 0 && y < c->m_spawn_pos.y) { /* still going up there: from where it is */
+        c->m_pos.y = y < lo ? lo : y;
+        c->m_load_step = CNN_STEP_RISE;
+        Audio::play_bank3(NCS_SE_SCT_THO_SET0, c->m_cam_space_pos);
+    } else if (step == 0) { /* risen there: turning (its rider faces as it does) */
+        c->m_angle.y = g_players[s]->m_angle.y;
+        c->m_load_step = CNN_STEP_TURN;
+    } else { /* aiming there already (we came later) */
+        c->m_angle.x = DEG(45);
+        c->m_angle.y = c->m_target_angle_y;
+        c->m_load_step = CNN_STEP_AIM;
+    }
+    CNN_ST(7);
+    coop_log(267, coop_door_frame(), coop_world_wid(c), c->m_load_step * 10 + s);
+}
+/* its ride over (how: 0 no shot, 1 its truth's shot, 2 its CNN_SHOT): stowed from where it aims */
+static void cnn_ride_end(daCnn_c *c, int s, int how) {
+    CnnTok *t = cnn_tok(coop_world_wid(c));
+    if (t != 0 && s != 0 && t->tok == coop_cannon_aid(s))
+        t->tok = COOP_AID_NONE;
+    CNN_ST(how == 0 ? 10 : how == 1 ? 8 : 9);
+    coop_log(267, coop_door_frame(), coop_world_wid(c), 90 + how * 100 + s);
+    if (how == 0 && c->m_load_step < CNN_STEP_AIM) {
+        cnn_stow_now(c); /* (left before it aimed: no barrel to bring down) */
+        return;
+    }
+    if (how != 0 && cnn_shot_fresh(s)) { /* its aim at the shot */
+        c->m_muzzle_pos.x = (s16)(DEG(90) - s_cnn.shotP[s]);
+        c->m_muzzle_pos.y = (s16)(s_cnn.shotY[s] + DEG(180));
+    } else {
+        c->m_muzzle_pos.x = c->m_angle.x;
+        c->m_muzzle_pos.y = c->m_angle.y;
+    }
+    c->m_pos.y = c->m_spawn_pos.y;
+    coop_cannon_phase(c, 5);
+    if (how != 0)
+        Audio::play_bank3(NCS_SE_SCT_THO_LAUNCH, c->m_cam_space_pos); /* (its rider's st_cannon_main plays it there) */
+}
+/* one frame of slot s's ride (step: its truth's), before the update (state_load then counts m_timer) */
+static void cnn_ride_step(daCnn_c *c, int s, int step) {
+    int t = c->m_timer;
+    if (step >= 1 && c->m_load_step < CNN_STEP_TILT) { /* its aim started there: risen at once */
+        c->m_pos.y = c->m_spawn_pos.y;
+        c->m_angle.x = DEG(45);
+        c->m_angle.y = c->m_target_angle_y;
+        coop_cannon_phase(c, CNN_STEP_AIM);
+    }
+    switch (c->m_load_step) {
+    case CNN_STEP_RISE: /* retail's steps 0-2, as state_load plays them */
+        c->m_pos.y += FX32_CONST(10);
+        if (c->m_pos.y < c->m_spawn_pos.y)
+            break;
+        c->m_pos.y = c->m_spawn_pos.y;
+        coop_cannon_phase(c, CNN_STEP_TURN);
+        c->earthquake(c->m_pos, FX32_CONST(500));
+        Audio::play_bank3(NCS_SE_SCT_THO_SET1, c->m_cam_space_pos);
+        break;
+    case CNN_STEP_TURN:
+        if (t <= 10 || !approach_linear(c->m_angle.y, c->m_target_angle_y, 0x200))
+            break;
+        coop_cannon_phase(c, CNN_STEP_TILT);
+        Audio::play_bank3(NCS_SE_SCT_THO_SET1_1, c->m_cam_space_pos);
+        break;
+    case CNN_STEP_TILT: /* (and then waits for its aim to start there) */
+        if ((t <= 10 && step < 1) || !approach_linear(c->m_angle.x, (s16)DEG(45), 0x200) || step < 1)
+            break;
+        coop_cannon_phase(c, CNN_STEP_AIM);
+        Audio::play_bank3(NCS_SE_SCT_THO_SET2, c->m_cam_space_pos);
+        break;
+    case CNN_STEP_AIM: /* aimed as its rider aims (the barrel as coop_cannon_show drew it) */
+        c->m_angle.x = (s16)(DEG(90) - (s_aim[s].on ? s_aim[s].pitch : DEG(45)));
+        c->m_angle.y = (s16)(get_angle_to_camera(s) + DEG(180));
+        break;
+    }
+}
+/* Before cannon c's update, in a session: our own ride noted, a puppet's ride run */
+/* slot s's puppet at cannon c by its truth: the token of its aid here stays */
+static void cnn_seen(daCnn_c *c, int s) {
+    CnnTok *t = cnn_tok(coop_world_wid(c));
+    if (t != 0 && t->tok == coop_cannon_aid(s))
+        t->stamp = s_cnn.f;
+}
+static void cnn_pre(daCnn_c *c) {
+    u8 step;
+    FxVec3 at;
+    int s;
+    daPly_c *p = g_players[0];
+    if (c->m_state == 3 && c->m_load_step < 4) {
+        if (p != 0 && c->m_player == p && coop_cannon_riding(p)) { /* ours: its token ours, till the shot */
+            CoopWid w = coop_world_wid(c);
+            CnnTok *t = cnn_tok(w);
+            if (s_cnn.mine != w)
+                coop_log(267, coop_door_frame(), w, 80); /* (our own ride starts) */
+            s_cnn.mine = w;
+            if (t != 0) {
+                t->tok = (u8)coop_world_me(); /* (in: whoever it was granted to here, it is ours by our ride) */
+                t->stamp = 0;
+            }
+        }
+        return; /* (one ride: a puppet inside too stays hidden) */
+    }
+    if (c->m_state == 3 && c->m_load_step >= CNN_STEP_RISE) { /* a puppet's ride */
+        int rs = cnn_ride_slot(c);
+        u32 st;
+        if (rs == 0) {
+            cnn_ride_end(c, 0, 0); /* (its player left the session) */
+            return;
+        }
+        if (cnn_shot_fresh(rs)) {
+            cnn_ride_end(c, rs, 2);
+            return;
+        }
+        cnn_seen(c, rs);
+        st = coop_held_truth(rs, &at, &step);
+        if (st == (u32)&st_cannon && step == 255) /* (its step not known this frame) */
+            step = vec3_horz_dist(&at, &c->m_spawn_pos) >= COOP_CNN_NEAR ? 2 : c->m_load_step >= CNN_STEP_AIM ? 1 : 0;
+        if (st == (u32)&st_cannon && step < 2 && vec3_horz_dist(&at, &c->m_spawn_pos) < COOP_CNN_NEAR)
+            cnn_ride_step(c, rs, step);
+        else
+            cnn_ride_end(c, rs, st == (u32)&st_cannon && step >= 2 ? 1 : 0);
+        return;
+    }
+    s = cnn_truth_rider(c, &step, &at);
+    if (s == 0 || cnn_shot_fresh(s))
+        return;
+    cnn_seen(c, s);
+    if (c->m_state == 3) /* stowing after a shot: done at once */
+        cnn_stow_now(c);
+    cnn_ride_start(c, s, step, &at);
+}
+#endif
+
 /* Every cannon before its update (coop_sync_pre): stowed after a shot, the
    occupied one solid, and which one the other player rides */
 extern "C" void coop_cannon_pre(dActor_c *a) {
@@ -337,6 +806,19 @@ extern "C" void coop_cannon_pre(dActor_c *a) {
     if (c->m_variant != 2)
         return;
     coop_cannon_hook(c);
+#if COOP_NOLS
+    s_cnn.now = c;
+    s_cnn.seenF = s_cnn.f;
+    if (run && coop_world_on())
+        cnn_pre(c);
+    if (c->m_state == 3 && c->m_load_step >= 4 && c->m_load_step < CNN_STEP_RISE)
+        coop_cannon_stow(c);
+    r = c->m_state == 3 ? c->m_player : 0;
+    up = c->m_state == 3 && (c->m_load_step == 6 || (c->m_load_step == 5 && c->m_timer >= 16) ||
+                             (c->m_load_step >= CNN_STEP_TURN && c->m_load_step <= CNN_STEP_AIM));
+    solid = run && ((r != 0 && r == g_players[0] && c->m_load_step >= 1 && c->m_load_step <= 3 && coop_cannon_riding(r) &&
+                     !r->m_is_body_clsn_enabled) || up);
+#else
     if (c->m_state == 3 && c->m_load_step >= 4)
         coop_cannon_stow(c);
     r = c->m_state == 3 ? c->m_player : 0;
@@ -345,6 +827,7 @@ extern "C" void coop_cannon_pre(dActor_c *a) {
                      !r->m_is_body_clsn_enabled) || up);
     if (run && coop_cannon_slot(r))
         s_cannon_others[coop_cannon_slot(r)] = c->unique_id;
+#endif
     if (c->m_state == 3) {
         u32 f = solid ? c->md_cc_ac_c.flags & ~1u : c->md_cc_ac_c.flags | 1u; /* (retail: off in state 3) */
         if (f != c->md_cc_ac_c.flags)
@@ -356,6 +839,7 @@ extern "C" void coop_cannon_pre(dActor_c *a) {
     }
 }
 
+#if !COOP_NOLS
 /* Draw cannon c risen at `at` (0: where it is), aimed by the other player */
 static void coop_cannon_show(daCnn_c *c, const FxVec3 *at, int slot) {
     dExtSimpleModel_c *m = &c->m_model;
@@ -387,15 +871,18 @@ static daCnn_c *coop_cannon_by_id(u32 id) {
     dActor_c *a = id != 0 ? dActor_c::find_with_id(id) : 0;
     return a != 0 && a->actor_id_value == PROFILE_CANNON ? (daCnn_c *)a : 0;
 }
+#endif
 
 /* daPly_c::render's coop_is_peer_in_stage for the other player: its cannon
    drawn first; 0 (not drawn) while held inside one */
 extern "C" int coop_peer_settling(void); /* (coop_native/players.inc) */
 extern "C" int coop_cannon_peer_gate(int slot, u8 levelId, s8 areaId) {
     daPly_c *q;
-    daCnn_c *c;
+    daCnn_c *c = 0;
     FxVec3 at;
+#if !COOP_NOLS
     u32 *held;
+#endif
     if (!coop_is_peer_in_stage(slot, levelId, areaId))
         return 0;
     /* a body not updated yet (spawned by the meeting after the update, a
@@ -407,6 +894,18 @@ extern "C" int coop_cannon_peer_gate(int slot, u8 levelId, s8 areaId) {
         return 0; /* (its shadow: coop_shadow_render_all) */
     if (slot < 1 || slot >= CNN_N || g_players[slot] == 0 || !coop_native_running())
         return 1;
+#if COOP_NOLS
+    { /* no lockstep: hidden while its truth is inside a cannon (that cannon shows its ride: cnn_pre) */
+        u8 step;
+        u32 st = coop_held_truth(slot, &at, &step);
+        if (st != (u32)&st_cannon)
+            s_cnn.hid &= (u8)~(1 << slot);
+        else if (step != 255)
+            s_cnn.hid = (u8)((s_cnn.hid & ~(1 << slot)) | (step < 2) << slot);
+        (void)q; (void)c;
+        return !((s_cnn.hid >> slot) & 1);
+    }
+#else
     q = g_players[slot];
     held = &s_cannon_helds[slot];
     if (coop_cannon_riding(q)) {
@@ -434,7 +933,233 @@ extern "C" int coop_cannon_peer_gate(int slot, u8 levelId, s8 areaId) {
     if (c != 0 && c->m_state == 2) /* (sunk here: shown risen; one here in use shows itself) */
         coop_cannon_show(c, &c->m_spawn_pos, slot);
     return 0;
+#endif
 }
+
+#if COOP_NOLS
+/* ---- no lockstep: each session frame (coop_cannon_frame), before the stage ---- */
+static void cnn_frame(void) {
+    int k, me;
+    u32 m;
+    daPly_c *p = g_players[0];
+    FxVec3 at;
+    if (++s_cnn.f == 0)
+        s_cnn.f = 1; /* (never 0: a stamp of 0 is none) */
+    cnn_level();
+    s_cnn.now = 0;
+    if (!coop_world_on())
+        return;
+    me = coop_world_me();
+    m = coop_world_members();
+    for (k = 0; k < CNN_TOKS; k++) {
+        CnnTok *t = &s_cnn.t[k];
+        if (t->wid == COOP_WID_NONE)
+            continue;
+        if (t->tok == COOP_AID_NONE) {
+            if (t->stamp != 0 && CNN_AGE(t->stamp) > 4 * CNN_ASK_AGAIN)
+                t->stamp = 0;
+        } else if (t->tok == me) {
+            if (t->stamp != 0 && s_cnn.mine != t->wid && CNN_AGE(t->stamp) > CNN_GRANT_USE) {
+                cnn_free(t); /* granted, not taken: back */
+                cnn_send(t->wid, CNN_FREE, me, 0, 0);
+                CNN_ST(3);
+            }
+        } else if (t->tok > 3 || !((m >> t->tok) & 1) || CNN_AGE(t->stamp) > CNN_HOLD_LOST)
+            cnn_free(t); /* its holder left, or not seen at it since its grant (its FREE lost) */
+    }
+    if (s_cnn.mine != COOP_WID_NONE && (p == 0 || !coop_cannon_riding(p))) { /* our ride over with no shot */
+        CnnTok *t = cnn_tok(s_cnn.mine);
+        if (t != 0 && t->tok == me) {
+            cnn_free(t);
+            cnn_send(s_cnn.mine, CNN_FREE, me, 0, 0);
+            CNN_ST(3);
+        }
+        s_cnn.mine = COOP_WID_NONE;
+    }
+    if (s_cnn.mine != COOP_WID_NONE && (u32)p->m_state == (u32)&st_cannon && p->m_state_step == 1 && g_camera != 0) {
+        s16 pitch = g_camera->m_angle_x; /* our aim, out: its barrel there */
+        u16 gap = CNN_AGE(s_cnn.aimF);
+        int d = pitch - s_cnn.aimP;
+        if (d < 0)
+            d = -d;
+        if ((d >= CNN_AIM_MOVE && gap >= CNN_AIM_GAP) || gap >= CNN_AIM_AGAIN) {
+            s_cnn.aimP = pitch;
+            s_cnn.aimF = s_cnn.f;
+            cnn_send(s_cnn.mine, CNN_AIM, me, (u16)pitch, (u16)get_angle_to_camera(0));
+            CNN_ST(4);
+        }
+    }
+    for (k = 1; k < CNN_N; k++) /* a CNN_SHOT stands till its rider's truth is out of the cannon */
+        if (s_cnn.shotF[k] != 0 && !cnn_shot_fresh(k) && coop_cannon_truth_in(k, &at) < 0)
+            s_cnn.shotF[k] = 0;
+    if (s_cnn.seenF == 0 || CNN_AGE(s_cnn.seenF) > CNN_SEEN)
+        return; /* no player cannon here: no lid */
+    if ((s_cnn.f & 7) == 0) { /* the lid: open as the save bit says (retail's lids read it at their spawn) */
+        int open = is_cannon_open_in_cur_level() != 0;
+        if (open && !s_cnn.open) {
+            dActor_c *e = 0;
+            while ((e = dActor_c::find_with_actor_id(PROFILE_CANNON_SHUTTER, e)) != 0) {
+                daObjCannonShutter_c *l = (daObjCannonShutter_c *)e;
+                if (l->m_cannon_open || l->m_opening)
+                    continue;
+                sound_play_bank3_2_d(NCS_SE_SCT_TAIHOUCAP_OPEN); /* (start_opening) */
+                l->m_opening = 1;
+                CNN_ST(14);
+                coop_log(268, coop_door_frame(), coop_world_wid(e), 99);
+            }
+        }
+        s_cnn.open = (u8)open;
+    }
+}
+
+/* ---- no lockstep: our COOP_WEV_CLASS events on a cannon in (coop_world/classes.inc's line) ---- */
+extern "C" void coop_wpc_event(dActor_c *a, const CoopWorldEv *e) {
+    daCnn_c *c = (daCnn_c *)a;
+    CnnTok *t;
+    int code, aid, me, s;
+    if (e->type != COOP_WEV_CLASS || !coop_world_on())
+        return;
+    code = e->arg[0];
+    aid = e->arg[1];
+    me = coop_world_me();
+    CNN_ST(6);
+    coop_log(266, coop_door_frame(), 100 + (code & 15) * 10 + aid, e->wid);
+    if (a->actor_id_value != PROFILE_CANNON || c->m_variant != 2 || (t = cnn_tok(e->wid)) == 0)
+        return;
+    s = cnn_slot_of(e->from);
+    switch (code) {
+    case CNN_REQ: /* the authority's to answer: whose it is */
+        if (!coop_world_am_authority())
+            break;
+        if (t->tok == COOP_AID_NONE) {
+            u8 step;
+            FxVec3 at;
+            int rs = cnn_truth_rider(c, &step, &at);
+            if (s_cnn.mine == e->wid)
+                t->tok = (u8)me;
+            else if (rs != 0)
+                t->tok = (u8)coop_cannon_aid(rs);
+            if (t->tok == COOP_AID_NONE) {
+                cnn_grant(e->wid, t, aid);
+                break;
+            }
+            t->at = (u16)coop_world_clock();
+            t->stamp = s_cnn.mine == e->wid ? 0 : s_cnn.f;
+        }
+        cnn_send(e->wid, CNN_GRANT, t->tok, t->at, 0);
+        break;
+    case CNN_GRANT: {
+        u16 at = (u16)cnn_get16(e->arg + 2);
+        CNN_ST(2);
+        if (aid > 3)
+            break;
+        if (t->tok != COOP_AID_NONE && t->tok != aid) { /* two grants: the earlier holds, everywhere */
+            CNN_ST(15);
+            if (!((s16)(at - t->at) < 0 || (at == t->at && aid < t->tok)))
+                break;
+        } else if (t->tok == aid && (s16)(t->at - at) <= 0)
+            at = t->at;
+        t->tok = (u8)aid;
+        t->at = at;
+        t->stamp = aid == me && s_cnn.mine == e->wid ? 0 : s_cnn.f; /* ours: our player gets in at its next touch */
+        break;
+    }
+    case CNN_FREE:
+        if (t->tok == e->from)
+            cnn_free(t);
+        break;
+    case CNN_AIM:
+        if (s != 0) {
+            CnnAim *m = &s_aim[s];
+            m->pitch = (s16)cnn_get16(e->arg + 2);
+            m->on = m->held = 1;
+            m->bad = 0;
+        }
+        break;
+    case CNN_SHOT:
+        if (s != 0) {
+            s_cnn.shotF[s] = s_cnn.f;
+            s_cnn.shotP[s] = (s16)cnn_get16(e->arg + 2);
+            s_cnn.shotY[s] = (s16)cnn_get16(e->arg + 4);
+            if (c->m_state == 3 && c->m_load_step == 5 && c->m_timer < 4) { /* stowed by its truth just now: from this aim */
+                c->m_muzzle_pos.x = (s16)(DEG(90) - s_cnn.shotP[s]);
+                c->m_muzzle_pos.y = (s16)(s_cnn.shotY[s] + DEG(180));
+            }
+        }
+        if (t->tok == e->from)
+            cnn_free(t);
+        break;
+    }
+}
+/* ---- no lockstep, Whomp's Fortress only: the walls a shot breaks, in WF's overlay (CORE-API.md §10:
+   its CoopLvPkg's class for BK_KABE00/01 and its frame; out of WF none of it runs, nor exists) ---- */
+extern CoopLvPkg coop_lv07_cannon; /* (coop_world/lv_pkgs.inc's line) */
+#pragma section coop_lv07 begin /* (declared in coop_world.h) */
+typedef void (*CnnWallFn)(dActor_c *wall, dActor_c *other);
+static u16 s_wall_w[2]; /* (its bss: 0 at each load) walls our shot broke whose CNN_WALL found the core's
+                           queue full, their id + 1: again */
+static u8 s_wall_f;
+static int cnn_wall_broken(const dActor_c *a) {
+    return a->should_be_killed || (a->actor_id_value == PROFILE_BK_KABE00 && ((const daObjBk_Kabe_c *)a)->m_broken);
+}
+static void cnn_wall_break(dActor_c *a, dActor_c *by) { /* (retail's, not through its vtable: ours is there) */
+    ((daObjBk_Kabe_c *)a)->daObjBk_Kabe_c::on_hit_by_cannon_blasted_char(*by);
+}
+/* daObjBk_Kabe_c::on_hit_by_cannon_blasted_char (vtable slot 26): our player's shot broke it, out */
+static void cnn_wall_hit(dActor_c *a, dActor_c *other) {
+    int was = cnn_wall_broken(a);
+    cnn_wall_break(a, other);
+    if (!was && coop_world_on() && (void *)other == (void *)g_players[0]) {
+        CoopWid w = coop_world_wid(a);
+        if (w != COOP_WID_NONE) {
+            if (!cnn_send(w, CNN_WALL, coop_world_me(), 0, 0)) /* (the queue full: its frame, again) */
+                s_wall_w[s_wall_w[0] != 0] = (u16)(w + 1);
+            CNN_ST(12);
+            coop_log(268, coop_door_frame(), w, coop_world_me());
+        }
+    }
+}
+static void cnn_wall_hook(dActor_c *a) { /* (the class's vtable: ov079's .data, here only with WF) */
+    CnnWallFn *vt = *(CnnWallFn **)(void *)a;
+    if (vt[CNN_WALL_SLOT] != cnn_wall_hit)
+        vt[CNN_WALL_SLOT] = cnn_wall_hit;
+}
+/* another's shot broke it: ours too, as its own hit does (its sound, its pieces, BK_KABE00's star) */
+static void cnn_wall_event(dActor_c *a, const CoopWorldEv *e) {
+    daPly_c *by;
+    if (e->type != COOP_WEV_CLASS || !coop_world_on() || e->arg[0] != CNN_WALL)
+        return;
+    CNN_ST(6);
+    coop_log(266, coop_door_frame(), 100 + (CNN_WALL & 15) * 10 + e->arg[1], e->wid);
+    by = e->arg[1] < 4 ? coop_world_player(e->arg[1]) : 0;
+    if (cnn_wall_broken(a) || by == 0)
+        return;
+    cnn_wall_break(a, (dActor_c *)by);
+    CNN_ST(13);
+    coop_log(268, coop_door_frame(), e->wid, 10 + e->arg[1]);
+}
+static CoopWorldClass s_wall_class = {PROFILE_BK_KABE00, 0, 0, 0, 0, cnn_wall_event, 0}; /* (not const) */
+static const CoopWorldClass *cnn_wall_cls(u16 profile) {
+    return profile == PROFILE_BK_KABE00 || profile == PROFILE_BK_KABE01 ? &s_wall_class : 0;
+}
+static void cnn_wall_frame(void) {
+    int k;
+    if (!coop_world_on())
+        return;
+    for (k = 0; k < 2; k++) /* our walls' CNN_WALL the core had no room for */
+        if (s_wall_w[k] != 0 && cnn_send((CoopWid)(s_wall_w[k] - 1), CNN_WALL, coop_world_me(), 0, 0))
+            s_wall_w[k] = 0;
+    if ((++s_wall_f & 31) == 1) { /* the walls' hook (the vtable of both kinds) */
+        dActor_c *e = dActor_c::find_with_actor_id(PROFILE_BK_KABE00, 0);
+        if (e == 0)
+            e = dActor_c::find_with_actor_id(PROFILE_BK_KABE01, 0);
+        if (e != 0)
+            cnn_wall_hook(e);
+    }
+}
+CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, cnn_wall_cls, cnn_wall_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv07 end
+#endif
 
 #if COOP_DEBUG_LEVEL >= 0
 /* DEBUG (coop.h COOP_DEBUG_LEVEL): once per boot, our player in the castle with
@@ -461,3 +1186,4 @@ extern "C" void coop_cannon_debug_warp(void) {
     coop_follow_to(COOP_DEBUG_LEVEL);
 }
 #endif
+#pragma thumb off

@@ -173,6 +173,12 @@ static void coop_sync_reset(void) {
         s_sync.lastSt[i] = 0;
         s_sync.msgNow[i] = s_sync.talkBase[i] = s_sync.ansNow[i] = 0;
     }
+#if COOP_NOLS
+    /* (a session may begin with our player's box open: coop_can_meet) its talk
+       waits for that box to close, from our count now (0 would let it go on at
+       once, the box still up: a boss waiting for its talker held, Wiggler's) */
+    s_sync.msgNow[0] = s_sync.talkBase[0] = (u8)(s_sync.msgSeq & COOP_IN_MSG_SEQ);
+#endif
     coop_sync_members();
     s_sync.myMode = s_sync.modeSet = g_controller_inputs[0].mode;
     s_sync.healN = s_sync.areaN = s_sync.mouthN = s_sync.rngBadN = s_sync.animN = 0;

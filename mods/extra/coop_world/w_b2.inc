@@ -13,7 +13,8 @@
    holder's, given back to the authority once he is down).
    - A hit is decided where it happens: on our copy, by the retail code, for
      our player's doing or one of our own unshared objects' (a Goomba thrown
-     at Goomboss, a Bob-omb's blast); the HP after it goes out (B2_HURT).
+     at Goomboss, a Bob-omb's blast: our player's Bob-omb only, the one he
+     carried, kicked or that chases him); the HP after it goes out (B2_HURT).
      The agreed HP is the least one any console decided: every copy is
      brought down to it by the boss's own damage path, once (a hit seen on
      two copies says the same HP: counted once). Nothing else takes HP away
@@ -35,6 +36,7 @@
      (B2_PATTERN: its coin flip, the players' places); its hands, spawned
      with no death id, are its parts 1 and 2. */
 #include "game/actors/boss/king_bob_omb.h"
+#include "game/actors/enemy/bob_omb.h"
 #include "game/actors/enemy/whomp.h"
 #include "game/actors/boss/goomboss.h"
 #include "game/actors/boss/eyerok.h"
@@ -475,12 +477,42 @@ static void coop_b2_kbo_force(daBombking_c *k, int hp) {
     k->m_horz_speed = 0; /* (in place) */
     B2ST(4);
 }
+/* a blast is his hit on its Bob-omb's console only (retail's check_knockback_hit takes any): each copy
+   of him throws its own Bob-ombs at its nearest player, a puppet too. A Bob-omb's player is its
+   m_chase_player (retail's chase): who carried or kicked it last, else whom it chases */
+static void coop_b2_bmb_own(dActor_c *a) {
+    daBmb_c *b = (daBmb_c *)a;
+    dActor_c *p;
+    if (a == 0 || a->actor_id_value != PROFILE_BOMBHEI)
+        return;
+    p = (dActor_c *)b->m_carrier;
+    if (p == 0 && (b->md_cc_c.hit_flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) != 0)
+        p = dActor_c::find_with_id(b->md_cc_c.other_owner); /* (its kick, its update's next) */
+    if (p != 0 && p->actor_id_value == PROFILE_PLAYER)
+        b->m_chase_player = (daPly_c *)p;
+}
 static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     daBombking_c *k = (daBombking_c *)a;
     u8 me = (u8)coop_world_me();
     daPly_c *ours = g_players[0];
     int st = coop_b2_kbo_st(k);
     int fly = st == B2_KST_THROWN && k->m_action_step == B2_KBO_FLY;
+    int i;
+    /* his Bob-ombs and the one in our hands: whose they are. Another player's blast on him (none's: the
+       authority's) is not his hit here, but there: that player's own Bob-omb (his next update reads this) */
+    for (i = 0; i < 2; i++)
+        if (k->m_spawned_id[i] != 0)
+            coop_b2_bmb_own(dActor_c::find_with_id((u32)k->m_spawned_id[i]));
+    if (ours != 0)
+        coop_b2_bmb_own(ours->m_held_obj);
+    if ((k->m_hurt_clsn.hit_flags & DCC_EXPLOSION) && k->m_hurt_clsn.other_owner != 0) {
+        daBmb_c *b = (daBmb_c *)dActor_c::find_with_id(k->m_hurt_clsn.other_owner);
+        if (b != 0 && b->actor_id_value == PROFILE_BOMBHEI && b->m_chase_player != ours &&
+            (b->m_chase_player != 0 || !coop_world_am_authority())) {
+            k->m_hurt_clsn.hit_flags &= ~DCC_EXPLOSION;
+            B2ST(14);
+        }
+    }
     /* his retail reset at home, alone long enough (full HP, his intro again): out as the authority's */
     if (st == B2_KST_INACTIVE && k->m_health == B2_KBO_HP && s->hp[0] < B2_KBO_HP && coop_world_am_authority()) {
         s->hp[0] = B2_KBO_HP;

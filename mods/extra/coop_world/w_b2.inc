@@ -39,6 +39,7 @@
 #include "game/actors/enemy/bob_omb.h"
 #include "game/actors/enemy/whomp.h"
 #include "game/actors/boss/goomboss.h"
+#include "msl/msl_core.h"
 #include "game/actors/boss/eyerok.h"
 #include "game/actors/boss/wiggler.h"
 #include "game/camera/camera.h"
@@ -1242,8 +1243,13 @@ static void coop_lv45_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
 static void coop_lv45_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daKuriKing_c *g = (daKuriKing_c *)a;
     (void)s;
-    if (g->m_state == B2_KK_WALK || g->m_state == B2_KK_BEHIND)
+    if (g->m_state == B2_KK_WALK || g->m_state == B2_KK_BEHIND) {
         coop_b2_place(a, d, 1);
+        /* his place on the ring is his walk angle's: walk_along_ring puts him there each frame he is on the
+           ground, so the place above held for one frame only (the lab, b2-s32: his two copies 1400 apart once
+           their nearest players differed). That angle from the place, his next step on from it */
+        g->m_walk_angle = CoreLib::atan2(g->m_pos.x, g->m_pos.z);
+    }
 }
 #if COOP_DEBUG
 static void coop_lv45_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {

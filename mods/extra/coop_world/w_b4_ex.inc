@@ -469,6 +469,7 @@ CoopLvPkg coop_lv49_b4 = {COOP_LV_MAGIC, SUBLEVEL_EX_WARIO, {0, 0, 0}, coop_lv49
 
 /* the ARM entry points of chief_chilly.cpp and chilly_arena_ice.cpp (OV073, ARM: their calls and asm b
    land here), on to the Thumb bodies */
+#pragma push /* (HOOKS.md thumb: an ARM zone, the state before it back after) */
 #pragma thumb off
 #pragma dont_inline on
 extern "C" daPly_c *coop_b4_chilly_talker_a(daKing_Donketu_c *k) { return coop_b4_chilly_talker_h(k); }
@@ -477,5 +478,5 @@ extern "C" void coop_b4_chilly_post_a(daKing_Donketu_c *k) { coop_b4_chilly_post
 extern "C" int coop_b4_chilly_change(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p) { return coop_b4_cset_t(k, p); }
 extern "C" int coop_b4_ice_break_a(daObjEwbIce_c *ice, DaObjEwbIceState *st) { return coop_b4_ice_break_h(ice, st); }
 #pragma dont_inline reset
-#pragma thumb on
+#pragma pop
 #pragma section coop_lv49 end

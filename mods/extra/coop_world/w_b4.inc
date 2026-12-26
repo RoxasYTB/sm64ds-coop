@@ -698,12 +698,13 @@ static void coop_b4_frame(void) {
 }
 
 /* the ARM entry points (mods/*.cpp are ARM: their calls and asm b land here), on to the Thumb bodies */
+#pragma push /* (HOOKS.md thumb: an ARM zone, the state before it back after) */
 #pragma thumb off
 #pragma dont_inline on
 extern "C" void coop_b4_ots_contact_a(daOts_c *o) { coop_b4_ots_contact_h(o); }
 extern "C" void coop_b4_ots_floor_a(daOts_c *o) { coop_b4_ots_floor_h(o); }
 #pragma dont_inline reset
-#pragma thumb on
+#pragma pop
 
 /* each boss's own: its level's alone, in that level's overlay (the Big Bully LLL's, the Chill Bully
    SL's, Chief Chilly and his arena's ice level 49's) */

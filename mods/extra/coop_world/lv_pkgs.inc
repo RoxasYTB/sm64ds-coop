@@ -12,8 +12,10 @@ COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism'
 COOP_LV(SUBLEVEL_WATER_CITY, coop_lv_push_lv21, 0) /* G5: its push blocks (w_push.inc) */
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv_push_lv39, 0) /* G5: its push blocks (w_push.inc) */
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_race, 0)  /* WP-R: Koopa the Quick (w_race.inc) */
-#if B2_KINGS /* (w_b2.inc's: 0 till the lab has tried them) */
+#if B2_KINGS & 1 /* (w_b2.inc's: each king once the lab has tried him) */
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_b2, 0)     /* WP-B2: King Bob-omb (coop_world/w_b2.inc) */
+#endif
+#if B2_KINGS & 2
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_b2, 0) /* WP-B2: King Whomp */
 #endif
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wpd, 0) /* WP-D (w_wpd.inc): Whomp's Fortress' plank */

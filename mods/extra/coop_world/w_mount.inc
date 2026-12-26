@@ -367,6 +367,9 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     for (k = 0; k < 4; k++) { /* a puppet that let go (its record says so): out of its hands, the owl goes home */
         q = coop_wph_pup(k);
         if (q != 0 && k != theirs && q->m_held_obj == (dActor_c *)o) {
+#ifdef COOP_WH_GRAB
+            coop_world_held_let(q, COOP_WH_HOW_ALL); /* (G5's token for what it held: its flags cleared) */
+#endif
             q->m_held_obj = 0;
             WPH_ST(3);
         }

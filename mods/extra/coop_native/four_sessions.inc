@@ -26,6 +26,14 @@ static int coop_star_of(int aid, int lv, u8 *star) {
         *star = g_current_star_id;
         return 1;
     }
+#if COOP_NOLS
+    if (pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)lv && pb->pStar != 0) {
+        *star = (u8)(pb->pStar - 1); /* (its control part first: every packet's, the star it plays now. A blob
+                                        from its last visit of this level, on another star, kept it out of the
+                                        others' session for minutes: dead, HMC stars 4 to 6) */
+        return 1;
+    }
+#endif
     if (pb->haveOk && pb->have[0] == (u8)lv) {
         *star = pb->have[5];
         return 1;
@@ -82,6 +90,41 @@ static int coop_meet_no(int why, int a, int b) {
 }
 #else
 #define coop_meet_no(why, a, b) 0
+#endif
+#if COOP_NOLS
+/* (no lockstep) the net under the meeting: no session while another member's console plays our level
+   (its control part fresh) for 5 s: log 323 then every 5 s (why we do not start: coop_can_meet_why | 4096
+   pending | 65536 * seconds; our plan's byte << 8 | the number just done; how many there | coop_meet_now_4's
+   last no << 8). Past 10 s nothing of ours keeps it off: the number just done is free again (a plan still
+   giving it: taken), no cooldown. */
+static u16 s_meet_watch;
+static void coop_meet_watch(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, n = 0, lv = coop_my_level(), me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    if (coop_native_running() || lv == COOP_NO_LEVEL || rt == 0 || !coop_native()) {
+        s_meet_watch = 0;
+        return;
+    }
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != me && (rt->connectedMask & (1u << a)) && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)lv)
+            n++;
+    }
+    if (n == 0) {
+        s_meet_watch = 0;
+        return;
+    }
+    if (++s_meet_watch % 150 != 0)
+        return;
+#if COOP_LOG
+    coop_log(323, coop_can_meet_why() | s_sync_pending << 12 | (s_meet_watch / 30) << 16,
+             (coop_four() ? coop_plan_4()->pl[me] : 0) << 8 | s_sync_generate_done, n | s_meet_why << 8);
+#endif
+    if (s_meet_watch >= 300) {
+        s_sync_generate_done = 0;
+        s_blob.cool = 0;
+    }
+}
 #endif
 static int coop_meet_now_4(void) {
     const CoopPlan *pl = coop_plan_4();
@@ -144,6 +187,8 @@ static struct {
     u8 lv[32];                                   /* by number: its level */
     u8 next, frOld, frT;
     s16 fr;
+    u8 mg;                                       /* (no lockstep) the aids given a start over's number out of another
+                                                    session here (a merge): kept while they run their old one */
 } s_plan;
 typedef struct CoopPlanInfo { u8 lv, meet, run, age, busy; s32 f; } CoopPlanInfo;
 static void coop_plan_info(int a, CoopPlanInfo *o) {
@@ -202,16 +247,17 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
     /* what was given: kept while it runs, else for COOP_PLAN_WAIT frames in its level */
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
         u8 g = s_plan.g[a];
-        if (in[a].run != 0 && in[a].run != g && in[a].run != s_plan.frOld)
+        if (in[a].run != 0 && in[a].run != g && in[a].run != s_plan.frOld && !((s_plan.mg >> a) & 1))
             coop_plan_give(a, in[a].run, s_plan.r[a]); /* (it runs another: that one) */
         else if (g != 0 && in[a].run == g)
-            s_plan.t[a] = 0;
+            s_plan.t[a] = 0, s_plan.mg &= (u8)~(1u << a);
         else if (g != 0 && (in[a].lv != s_plan.lv[g & 31] || ++s_plan.t[a] > COOP_PLAN_WAIT) &&
                  (s_plan.frOld == 0 || in[a].run != s_plan.frOld)) {
             /* (frOld 0 is no start over: a console running nothing loses its
                number too, else a session over kept it forever, never a new one) */
             coop_log(175, a, g, in[a].lv * 1000 + s_plan.lv[g & 31]);
             s_plan.g[a] = s_plan.r[a] = 0;
+            s_plan.mg &= (u8)~(1u << a);
         }
     }
     if (s_plan.frOld != 0) { /* a start over: done when none runs the old number (or given up) */
@@ -225,6 +271,7 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
         for (a = 0; a < COOP_MAX_PLAYERS; a++) {
             u8 lv = in[a].lv, rg = 0, st0 = 0, st;
             int nR = 0, nC = 0, busy = 0, c[COOP_MAX_PLAYERS], src = -1, n = -1, fresh = COOP_PLAN_TRUST, course;
+            int nO = 0, o[COOP_MAX_PLAYERS]; /* (no lockstep) another session's members here: into the main one */
             s32 fmax = 0;
             if (lv == COOP_NO_LEVEL)
                 continue;
@@ -259,6 +306,9 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                         fresh = 0;
                 } else if (in[b].run == 0 && in[b].meet && s_plan.g[b] == 0) {
                     c[nC++] = b;
+                } else if (COOP_NOLS && rg != 0 && in[b].run != 0 && !((s_plan.mg >> b) & 1)) {
+                    o[nO++] = b; /* (two sessions in one level: with no world to copy, the smaller one's members
+                                    join the other's start over, at once: B4, level 49) */
                 }
             }
             if (course) { /* the same star only (the session's, or the first one's) */
@@ -291,12 +341,17 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                         c[k++] = c[b];
                 }
                 nC = k;
+                k = 0;
+                for (b = 0; b < nO; b++) /* (another star's session: other objects, each its own) */
+                    if (ok && coop_star_of(o[b], lv, &st) && st == st0)
+                        o[k++] = o[b];
+                nO = k;
             }
             if (nR >= 2) {
                 u8 g;
-                if (busy || nC == 0)
+                if (busy || nC + nO == 0)
                     continue;
-                n = c[0];
+                n = nC > 0 ? c[0] : o[0];
                 if (in[n].age >= COOP_PLAN_FRESH)
                     fresh = 0;
                 for (b = 0; b < COOP_MAX_PLAYERS && fresh; b++) /* (came together with the group's) */
@@ -310,7 +365,23 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                 for (b = 0; b < COOP_MAX_PLAYERS; b++)
                     if (in[b].lv == lv && in[b].run == rg)
                         coop_plan_give(b, g, fresh ? 0 : b == src ? 1 : 3);
+#if COOP_NOLS
+                {   /* (no world transfer: every newcomer here at once, another session's members too, which go
+                       over at once, the start over's frame being the old session's: frame.inc) */
+                    int k, om = 0;
+                    for (k = 0; k < nC; k++)
+                        coop_plan_give(c[k], g, fresh ? 0 : 2);
+                    for (k = 0; k < nO; k++) {
+                        coop_plan_give(o[k], g, 2);
+                        om |= 1 << o[k];
+                    }
+                    s_plan.mg |= (u8)om;
+                    if (om)
+                        coop_log(324, lv, g, rg * 1000 + om * 10 + nC);
+                }
+#else
                 coop_plan_give(n, g, fresh ? 0 : 2);
+#endif
                 s_plan.frOld = rg;
                 s_plan.frT = 0;
                 s_plan.fr = (s16)(fmax + COOP_PLAN_FR);

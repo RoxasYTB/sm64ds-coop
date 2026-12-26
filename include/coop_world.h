@@ -184,6 +184,8 @@ void coop_world_in(int aid, const u8 *blk, s16 f); /* a member's record's (f: it
 void coop_world_truth(int aid, const s32 *step, u8 age); /* its puppet's step and age (nols.inc) */
 int  coop_world_char_of(int aid);               /* its character byte (CoopPuppet.ch; -1: none yet) */
 void coop_world_gone_in(int did);               /* (nols.inc) a KILL taken: the death table bit, its object later */
+void coop_world_restart(void);                  /* (frame.inc) our session left for another in this level: what we knew of
+                                                   it goes, as at its end (its owners, its events not taken), the world on */
 void coop_cc_process(void);                     /* dCc_c::process (mods/hitbox.cpp branches here) */
 int  coop_cc_mark(dCc_c *h, dCc_c *o, u32 hid, u32 oid, u32 shared); /* a touching pair marked as the rules say,
                                                    our meetings out: bit 0 h may be pushed, bit 1 o (both passes) */

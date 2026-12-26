@@ -10253,6 +10253,9 @@ int daPly_c::is_water_below_surface() {
 
 /* While rising: grabs a ceiling grate (st_ceiling_grate) or bonks the actor above
  * (on_hit_from_underneath). */
+#if COOP_NOLS
+extern "C" void coop_wpd_hit(dActor_c *owner, dActor_c *other, int kind); /* (1.4, WP-D) */
+#endif
 int daPly_c::check_ceiling_hit() {
     FxVec3 v1, v2;
     int lim;
@@ -10302,7 +10305,9 @@ int daPly_c::check_ceiling_hit() {
                 dBgPi hit(line);
                 dActor_c *a = dActor_c::find_with_id(hit.get_clsn_id());
                 if (a) /* sm64ds-coop: shared like the other hits */
-#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+#if COOP_NOLS
+                    coop_wpd_hit(a, this, COOP_OBJ_UNDER); /* (1.4, WP-D: mods/extra/coop_world/w_wpd.inc) */
+#elif COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
                     a->on_hit_from_underneath(*this);
 #else
                     coop_object_event(a, this, COOP_OBJ_UNDER);

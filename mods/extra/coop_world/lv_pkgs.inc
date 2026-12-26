@@ -16,6 +16,7 @@ COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_race, 0)  /* WP-R: Koopa the Quick (w_ra
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_b2, 0)     /* WP-B2: King Bob-omb (coop_world/w_b2.inc) */
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_b2, 0) /* WP-B2: King Whomp */
 #endif
+COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wpd, 0) /* WP-D (w_wpd.inc): Whomp's Fortress' plank */
 COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wpl, 0) /* (WP-L, w_wpl.inc: JRB's floating board) */
 COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_g6, 0) /* (G6, w_ride.inc: CCM's ski lift, its nearest player's) */
 COOP_LV(SUBLEVEL_SNOW_SLIDER, coop_lv11_race, 0)  /* WP-R: the racing penguin, the slider manager */

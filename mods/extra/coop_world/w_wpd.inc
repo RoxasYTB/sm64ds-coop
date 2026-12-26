@@ -1,0 +1,413 @@
+/* coop_world.cpp's part (classes.inc): WP-D, the scenery a player hits -- bricks,
+   "?" blocks, posts, ice, Wario's black blocks, Whomp's Fortress' plank (1.4,
+   COOP_NOLS; ~/youtube/drafts/stability-139/lots/wpd.md).
+
+   A hit on level geometry (TerrainContactEvent::notify_*: a punch, a kick, a
+   ground pound, a head bump, Mega, the cannon) is no collider meeting: no
+   COOP_WEV_HIT goes out for it, and only our own player's state code calls
+   them (a puppet's code does not run). So a brick broken over there stayed
+   solid here, and a "?" block's prize came out on its hitter's console only.
+
+   The hitter's console decides. coop_wpd_hit (mods/terrain_actor.cpp's
+   notify_*, daPly_c::check_ceiling_hit in mods/player_states.cpp) plays the
+   retail on_* here first, then, when our own player's hit changed one of these
+   objects (broken, bounced, sunk, knocked over), sends that result. The others
+   play the RESULT on their copy, not the hit: their puppet of the hitter is
+   late and elsewhere, and the hit's verdict reads the hitter (its character,
+   Mega, under water: is_hit_blocked reads the nearest player). A break runs
+   with the hitter's g_actor_rng, as its kill did: its coins fly the same way on
+   every console, and a "?" block's prize comes out from its hitter's seed
+   (coop_wpd_bounce). What a block holds (its BLK_*_TAG's item, a red coin, a
+   star) comes out of each console's own copy, from the same code: those are
+   spawned objects (no id: the identities package's).
+
+   What is broken for good goes in the death table, as an enemy killed does:
+   our player's break (bricks, black blocks, ice: their kill() leaves no bit),
+   and a "?" block whose star came out (no bit either; its coins' or 1-up's
+   block has one), in a session even with nobody else in the level (a member
+   arriving later). The core takes it from there (nols.inc, boss_arena.inc):
+   its COOP_WEV_KILL to the others (60 frames later, nothing left to do: they
+   played the break), the death rows to a console arriving or still loading
+   (coop_gone_apply: gone with no sound, or never made). A red coin in a brick
+   gone that way stays inside (no kill(), no notify_linked_actor): it comes
+   out (coop_wpd_red_step). A switch's block (SW_BLOCK_L) has no bit: it comes
+   back with its switch, as in retail. Out of a session nothing changes.
+
+   Posts (PILE) and the Chain Chomp's gate (WANWAN_SHUTTER) are also shared
+   by the 1.3.9 blob (coop_native/health_objects.inc, coop_object_fill): how
+   far a post is pounded, every 45 frames, with no coins. Both bring a post to
+   a depth, never further than asked, so neither plays twice: the event comes
+   first (its coins and sound with it), the blob finds nothing left to do, and
+   it still brings a console arriving up to date. The Chomp's own post has no
+   id: it stays the blob's.
+
+   COOP_WEV_LEVEL, keys 0x48-0x4f (HOOKS.md wpd-level), played whether the
+   object lives here or not. */
+#include "game/actors/object/brick_block.h"
+#include "game/actors/object/question_block.h"
+#include "game/actors/object/stump.h"
+#include "game/actors/object/knock_down_plank.h"
+#include "game/actors/object/ice_block.h"
+#include "game/actors/platform/ice_sheet.h"
+#include "game/actors/item/coin.h"
+#include "game/stage/stage_events.h"
+#include "engine/math/course_random.h"
+#include "audio/sound_player.h"
+#include "audio/sound_ids.h"
+
+#define COOP_WPD_K_HIT 0x48 /* a hit's result: e.wid the object, arg[1] the code (COOP_WPD_*), arg[6] its
+                               profile's low byte */
+#define COOP_WPD_BREAK 1 /* its kill(): arg[2..5] the hitter's g_actor_rng before it (its coins) */
+#define COOP_WPD_POP   2 /* a "?" block bounces: arg[2] its hitter's character (m_hitter_param, its
+                            prize), arg[3] bit 0 hit from underneath (its jump), arg[4..5] its prize's seed */
+#define COOP_WPD_SINK  3 /* a post sinks: arg[2..5] the rng (its coins), arg[7] (bit 0 off) its steps
+                            left << 1 */
+#define COOP_WPD_PLANK 4 /* the plank: arg[2] m_state, arg[3] m_knock_dir, arg[4..5] m_wobble_timer
+                            (coop_lv07_wpd) */
+#define COOP_WPD_POPS  4   /* "?" blocks bouncing at once with their prize's seed (coop_wpd_bounce) */
+#define COOP_WPD_RED   32  /* frames between two looks for a red coin left in a brick that is no more */
+#define COOP_WPD_WAIT  30  /* (WF) frames from a member's arrival to the plank's fall out to it */
+#ifdef COOP_WDF_MAKE
+/* (identities, CORE-API §11.1) a break's coins are born, over there, in its hitter's player's code: here
+   from its puppet, so that each copy takes the wid its hitter gave it, in order */
+#define COOP_WPD_PARENT(p) coop_world_parent_set((dActor_c *)(p))
+#else
+#define COOP_WPD_PARENT(p) ((void)0)
+#endif
+
+#if COOP_DEBUG
+/* lab counters (/api/mem at the xMAP's address): 0 results sent, 1 results played here,
+   2 results with no object here (the core's KILL ends it when it comes), 3 death bits ours set
+   (a break for good, a "?" block's star out), 4 red coins let out of a brick gone quietly,
+   5 (WF) the plank's fall sent to a member arriving, 6 sends refused (queue full),
+   7 results dropped (another kind of object under that id) */
+extern "C" u32 g_coop_wpd_st[8];
+u32 g_coop_wpd_st[8];
+#define COOP_WPD_ST(i) (g_coop_wpd_st[i]++)
+#else
+#define COOP_WPD_ST(i) ((void)0)
+#endif
+
+static struct {
+    u32 plyId;                    /* our player's unique_id: another one, another stage */
+    u16 popW[COOP_WPD_POPS], popS[COOP_WPD_POPS]; /* "?" blocks bounced (wid, their prize's seed); popK the next */
+    u8 popK, t, pad[2];
+} s_wpd;
+
+enum { COOP_WPD_NONE, COOP_WPD_KILLS, COOP_WPD_SWITCHED, COOP_WPD_HATENA, COOP_WPD_POST, COOP_WPD_BOARD };
+/* what kind of ours a profile is (0: not ours): BLOCK_L to PILE (15..27), then three more */
+static const u8 s_wpd_kinds[PROFILE_PILE - PROFILE_BLOCK_L + 1] = {
+    COOP_WPD_KILLS,    /* BLOCK_L (kill(): gone for good) */
+    COOP_WPD_KILLS,    /* DP_BLOCK_L */
+    COOP_WPD_KILLS,    /* BLOCK_LL */
+    COOP_WPD_KILLS,    /* ICE_BLOCK_LL */
+    COOP_WPD_SWITCHED, /* SW_BLOCK_L (kill() hides it until its switch's bit changes) */
+    COOP_WPD_HATENA,   /* HATENA_BLOCK */
+    COOP_WPD_HATENA,   /* ITEM_BLOCK */
+    COOP_WPD_HATENA,   /* VS_ITEM_BLOCK */
+    COOP_WPD_HATENA,   /* CAP_BLOCK_M */
+    COOP_WPD_HATENA,   /* CAP_BLOCK_W */
+    COOP_WPD_HATENA,   /* CAP_BLOCK_L */
+    COOP_WPD_NONE,     /* (HATENA_SWITCH) */
+    COOP_WPD_POST,     /* PILE */
+};
+static int coop_wpd_kind(u32 profile) {
+    if (profile - PROFILE_BLOCK_L <= PROFILE_PILE - PROFILE_BLOCK_L)
+        return s_wpd_kinds[profile - PROFILE_BLOCK_L];
+    if (profile == PROFILE_BK_FUTA || profile == PROFILE_ICE_BOARD)
+        return COOP_WPD_KILLS;
+    return profile == PROFILE_BK_BOTAOSI ? COOP_WPD_BOARD : COOP_WPD_NONE; /* (Whomp's plank: coop_lv07_wpd) */
+}
+/* (HOOKS.md g12-class) our profiles' class: no snapshot, no owner (the hitter's console decides each hit) */
+static const CoopWorldClass s_wpd_class = {PROFILE_BLOCK_L, 0, 0, 0, 0, 0, 0};
+
+static u32 coop_wpd_get32(const u8 *d) { return (u32)(d[0] | d[1] << 8 | d[2] << 16 | (u32)d[3] << 24); }
+static void coop_wpd_put32(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); d[2] = (u8)(v >> 16); d[3] = (u8)(v >> 24); }
+
+/* what a hit may change, before and after it */
+static u32 coop_wpd_state(const dActor_c *a, int k) {
+    switch (k) {
+    case COOP_WPD_KILLS:
+        return a->should_be_killed;
+    case COOP_WPD_SWITCHED:
+        return ((const daObjBlockL_c *)a)->m_broken;
+    case COOP_WPD_HATENA:
+        return (u32)((const daObjHatenaBlock_c *)a)->m_state;
+    case COOP_WPD_POST:
+        return ((const daObjPile_c *)a)->m_steps_left;
+    default: {
+        const daObjBk_Botaosi_c *b = (const daObjBk_Botaosi_c *)a;
+        return b->m_state | (u32)(u8)b->m_knock_dir << 8 | (u32)(u16)b->m_wobble_timer << 16;
+    }
+    }
+}
+
+/* ---- a "?" block's prize: the same on every console ----
+   Its prize comes out 7 frames after its bounce, in its own code (update_bouncing), on each console
+   at its own frame, with its own g_actor_rng: its coins (and a cap) would fly off differently on each.
+   Its BOUNCING state's update in s_hatena_block_states (question_block.cpp's PMF table, filled when its
+   code loads: {function, this adjustment << 1 | virtual}, called with blx) goes through coop_wpd_bounce,
+   which runs its prize's frame from the seed its bounce came with (the hitter's), the same on every
+   console. A block whose star comes out ends there with no death bit (its coins' and its 1-up's have
+   one): in a session it gets one, so that a console arriving has no second star to take out of it. */
+extern "C" void _ZN18daObjHatenaBlock_c15update_bouncingEv(void);
+extern u32 s_hatena_block_states[3][2][2];
+static void coop_wpd_pop_note(CoopWid w, u16 seed) {
+    int k = s_wpd.popK;
+    s_wpd.popW[k] = w;
+    s_wpd.popS[k] = seed;
+    s_wpd.popK = (u8)((k + 1) % COOP_WPD_POPS);
+}
+extern "C" void coop_wpd_bounce(daObjHatenaBlock_c *h) {
+    CoopWid w = coop_world_wid(h);
+    s32 r = g_actor_rng.value;
+    u8 gone = h->should_be_killed;
+    int k = COOP_WPD_POPS;
+    if (h->m_bounce_timer <= 1 && w != COOP_WID_NONE) /* (its prize this frame) */
+        for (k = 0; k < COOP_WPD_POPS && s_wpd.popW[k] != w; k++)
+            ;
+    if (k < COOP_WPD_POPS) {
+        g_actor_rng.value = (s32)(s_wpd.popS[k] * 0x10001u ^ 0x5bd1e995u);
+        s_wpd.popW[k] = COOP_WID_NONE;
+    }
+    h->update_bouncing();
+    if (k < COOP_WPD_POPS)
+        g_actor_rng.value = r;
+    if (!gone && h->should_be_killed && coop_is_active()) {
+        h->track_in_death_table(); /* (its star out: gone for good, as a coins' or a 1-up's block; in a
+                                       session even alone in the level) */
+        COOP_WPD_ST(3);
+    }
+}
+static void coop_wpd_hook(void) {
+    u32 *t = s_hatena_block_states[1][1];
+    if (t[0] == (u32)_ZN18daObjHatenaBlock_c15update_bouncingEv && t[1] == 0)
+        t[0] = (u32)coop_wpd_bounce; /* (its code loaded again: its table filled again) */
+}
+
+/* ---- our player's hit: the retail on_* here, then its result out ---- */
+extern "C" void coop_wpd_hit(dActor_c *o, dActor_c *by, int kind) {
+    s32 seed = g_actor_rng.value; /* (its kill's coins: the others start from the same) */
+    int k = COOP_WPD_NONE;
+    u32 was = 0, now;
+    CoopWorldEv e;
+    if (by == (dActor_c *)g_players[0] && coop_is_active())
+        k = coop_wpd_kind(o->actor_id_value);
+    if (k != COOP_WPD_NONE)
+        was = coop_wpd_state(o, k);
+    switch (kind) {
+    case COOP_OBJ_POUND: o->on_ground_pounded(*by); break;
+    case COOP_OBJ_ATK1: o->on_attacked1(*by); break;
+    case COOP_OBJ_ATK2: o->on_attacked2(*by); break;
+    case COOP_OBJ_KICK: o->on_kicked(*by); break; /* (COOP_OBJ_PUSH: no notify_* sends it) */
+    case COOP_OBJ_CANNON: o->on_hit_by_cannon_blasted_char(*by); break;
+    case COOP_OBJ_MEGA: o->on_hit_by_mega_char(*(daPly_c *)by); break;
+    default: o->on_hit_from_underneath(*by); break;
+    }
+    if (k == COOP_WPD_NONE || (now = coop_wpd_state(o, k)) == was)
+        return;
+    if (k == COOP_WPD_KILLS) { /* broken for good: in a session even alone in the level (the death rows take
+                                  it to a member arriving: coop_gone_apply), with the others here their KILL */
+        o->track_in_death_table();
+        COOP_WPD_ST(3);
+    }
+    if (!coop_world_on() || coop_world_wid(o) == COOP_WID_NONE)
+        return; /* (nobody else in the level: nothing to play over there) */
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_LEVEL;
+    e.wid = coop_world_wid(o);
+    e.arg[0] = COOP_WPD_K_HIT;
+    e.arg[6] = (u8)o->actor_id_value;
+    switch (k) {
+    case COOP_WPD_KILLS:
+    case COOP_WPD_SWITCHED:
+        e.arg[1] = COOP_WPD_BREAK;
+        coop_wpd_put32(e.arg + 2, (u32)seed);
+        break;
+    case COOP_WPD_HATENA:
+        if (now != daObjHatenaBlock_c::STATE_BOUNCING)
+            return;
+        e.arg[1] = COOP_WPD_POP;
+        e.arg[2] = ((daObjHatenaBlock_c *)o)->m_hitter_param;
+        e.arg[3] = kind == COOP_OBJ_UNDER;
+        e.arg[4] = (u8)seed;
+        e.arg[5] = (u8)(seed >> 8);
+        coop_wpd_pop_note(e.wid, (u16)seed);
+        break;
+    case COOP_WPD_POST:
+        if (now > was)
+            return;
+        e.arg[1] = COOP_WPD_SINK;
+        coop_wpd_put32(e.arg + 2, (u32)seed);
+        e.arg[7] = (u8)(now << 1);
+        break;
+    default:
+        e.arg[1] = COOP_WPD_PLANK;
+        e.arg[2] = (u8)now;
+        e.arg[3] = (u8)(now >> 8);
+        e.arg[4] = (u8)(now >> 16);
+        e.arg[5] = (u8)(now >> 24);
+        break;
+    }
+    if (coop_world_send(&e))
+        COOP_WPD_ST(0);
+    else
+        COOP_WPD_ST(6);
+}
+
+/* ---- the others' results, on our copy ---- */
+extern "C" void coop_wpd_level_in(const CoopWorldEv *e) {
+    dActor_c *a;
+    s32 r;
+    int k;
+    if (e->arg[0] != COOP_WPD_K_HIT)
+        return;
+    a = coop_world_find(e->wid);
+    if (a == 0) {
+        COOP_WPD_ST(2); /* (not made here yet: the core's KILL ends it, or never makes it) */
+        return;
+    }
+    k = coop_wpd_kind(a->actor_id_value);
+    if (k == COOP_WPD_NONE || (u8)a->actor_id_value != e->arg[6]) {
+        COOP_WPD_ST(7);
+        return;
+    }
+    COOP_WPD_ST(1);
+    switch (e->arg[1]) {
+    case COOP_WPD_BREAK:
+        if (k == COOP_WPD_SWITCHED) {
+            daObjBlockL_c *s = (daObjBlockL_c *)a;
+            if (s->m_broken || Event::get_bit(s->mEventID) == 0)
+                return; /* (already, or not out here: its switch's bit decides) */
+        } else if (k != COOP_WPD_KILLS || a->should_be_killed) {
+            return; /* (broken here too: two hits at once, one break) */
+        }
+        r = g_actor_rng.value;
+        g_actor_rng.value = (s32)coop_wpd_get32(e->arg + 2);
+        COOP_WPD_PARENT(coop_world_player(e->from));
+        ((dBgActor_c *)a)->kill();
+        COOP_WPD_PARENT(0);
+        g_actor_rng.value = r;
+        break;
+    case COOP_WPD_POP: {
+        daObjHatenaBlock_c *h = (daObjHatenaBlock_c *)a;
+        if (k != COOP_WPD_HATENA || h->m_state != daObjHatenaBlock_c::STATE_IDLE || a->should_be_killed)
+            return; /* (bounced or popped here already: two hits at once, one prize. A popped block is
+                       hidden, out of reach, till it comes back: update_popped) */
+        if (e->arg[3] & 1) { /* (from underneath: its jump, as on_hit_from_underneath) */
+            h->m_vert_accel = -FX32_CONST(8);
+            h->m_speed.y = FX32_CONST(30);
+        }
+        h->m_hitter_param = e->arg[2];
+        h->change_state(daObjHatenaBlock_c::STATE_BOUNCING);
+        coop_wpd_pop_note(e->wid, (u16)(e->arg[4] | e->arg[5] << 8));
+        break;
+    }
+    case COOP_WPD_SINK: {
+        daObjPile_c *p = (daObjPile_c *)a;
+        int left = e->arg[7] >> 1;
+        if (k != COOP_WPD_POST || p->m_busy || left >= p->m_steps_left)
+            return; /* (as deep already: the blob, or our own pound) */
+        Audio::play_bank3(NCS_SE_SCT_PILE_HIT, p->m_cam_space_pos);
+        r = g_actor_rng.value;
+        g_actor_rng.value = (s32)coop_wpd_get32(e->arg + 2);
+        COOP_WPD_PARENT(coop_world_player(e->from));
+        if (left == 0 && p->m_steps_left > 1)
+            p->sink(1); /* (Wario's or Mega's: all at once) */
+        while (p->m_steps_left > left)
+            p->sink(0);
+        COOP_WPD_PARENT(0);
+        g_actor_rng.value = r;
+        break;
+    }
+    } /* (COOP_WPD_PLANK: WF's package's, coop_lv07_wpd) */
+}
+
+/* a red coin in a brick (daCoin_c::link_to_block) that the core ended with no kill() (coop_gone_apply:
+   a console arriving, or still loading): no brick of ours holds it any more, it comes out */
+static void coop_wpd_red_step(void) {
+    dActor_c *c, *b;
+    for (c = dActor_c::find_with_actor_id(PROFILE_RED_COIN, 0); c != 0; c = dActor_c::find_with_actor_id(PROFILE_RED_COIN, c)) {
+        if (((daCoin_c *)c)->m_in_brick_block == 0)
+            continue;
+        for (b = dActor_c::find_with_actor_id(PROFILE_BLOCK_L, 0); b != 0; b = dActor_c::find_with_actor_id(PROFILE_BLOCK_L, b))
+            if (((daObjBlockL_c *)b)->m_linked_actor == c && !b->should_be_killed)
+                break;
+        if (b == 0) {
+            ((daCoin_c *)c)->m_in_brick_block = 0;
+            COOP_WPD_ST(4);
+        }
+    }
+}
+
+/* ---- each frame, before the stage runs (coop_world_pkg_frame) ---- */
+extern "C" void coop_wpd_frame(void) {
+    daPly_c *me = g_players[0];
+    if (me == 0)
+        return;
+    if (me->unique_id != s_wpd.plyId) { /* another stage: no bounce of the last one's left */
+        MI_CpuFill8(s_wpd.popW, 0xff, sizeof(s_wpd.popW)); /* (COOP_WID_NONE) */
+        s_wpd.plyId = me->unique_id;
+    }
+    coop_wpd_hook();
+    if (coop_world_on() && (++s_wpd.t % COOP_WPD_RED) == 0)
+        coop_wpd_red_step();
+}
+
+/* ---- Whomp's Fortress (its overlay, OV015: CORE-API.md §10): the plank (BK_BOTAOSI, this
+   level only). The others' knock on our copy (its hitter's console decides: knocked down or
+   wobbling, which side), and its fall to a member arriving (it stays down, with no death bit) */
+extern CoopLvPkg coop_lv07_wpd;
+#pragma section coop_lv07 begin
+static struct {
+    u8 mask, t, pad[2]; /* (its BSS: from 0 at each entry) the members here, the wait for the newest */
+} s_lv07_wpd;
+static int coop_lv07_wpd_in(const CoopWorldEv *e) {
+    dActor_c *a;
+    daObjBk_Botaosi_c *b;
+    if (e->arg[0] != COOP_WPD_K_HIT || e->arg[1] != COOP_WPD_PLANK)
+        return 0;
+    a = coop_world_find(e->wid);
+    if (a == 0 || a->actor_id_value != PROFILE_BK_BOTAOSI)
+        return 1;
+    b = (daObjBk_Botaosi_c *)a;
+    if (b->m_state >= 2 || e->arg[2] < b->m_state)
+        return 1; /* (falling or down here: its own fall) */
+    b->m_knock_dir = (s8)e->arg[3];
+    b->m_wobble_timer = (s16)(e->arg[4] | e->arg[5] << 8);
+    b->m_state = (u8)(e->arg[2] > 2 ? 2 : e->arg[2]); /* (down over there: it falls here) */
+    return 1;
+}
+static void coop_lv07_wpd_frame(void) {
+    dActor_c *a;
+    CoopWorldEv e;
+    u8 m = 0;
+    if (coop_world_on())
+        m = (u8)(coop_world_members() & ~(1u << coop_world_me()));
+    if (m & ~s_lv07_wpd.mask)
+        s_lv07_wpd.t = COOP_WPD_WAIT; /* (a member came: once it has settled in) */
+    s_lv07_wpd.mask = m;
+    if (s_lv07_wpd.t == 0 || --s_lv07_wpd.t != 0)
+        return;
+    for (a = dActor_c::find_with_actor_id(PROFILE_BK_BOTAOSI, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_BK_BOTAOSI, a)) {
+        daObjBk_Botaosi_c *b = (daObjBk_Botaosi_c *)a;
+        if (b->m_state < 2 || a->should_be_killed || coop_world_wid(a) == COOP_WID_NONE)
+            continue;
+        MI_CpuClear8(&e, sizeof(e));
+        e.type = COOP_WEV_LEVEL;
+        e.wid = coop_world_wid(a);
+        e.arg[0] = COOP_WPD_K_HIT;
+        e.arg[1] = COOP_WPD_PLANK;
+        e.arg[2] = 2;
+        e.arg[3] = (u8)b->m_knock_dir;
+        e.arg[6] = (u8)a->actor_id_value;
+        if (coop_world_send(&e)) {
+            COOP_WPD_ST(5);
+        } else {
+            s_lv07_wpd.t = 1; /* (the queue full: again next frame) */
+            COOP_WPD_ST(6);
+        }
+    }
+}
+CoopLvPkg coop_lv07_wpd = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, 0, coop_lv07_wpd_frame, 0, coop_lv07_wpd_in, 0, 0, 0};
+#pragma section coop_lv07 end

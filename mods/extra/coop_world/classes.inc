@@ -30,6 +30,7 @@
 extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
 extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
+#include "coop_world/w_wpd.inc" /* WP-D: the scenery a player hits (bricks, "?" blocks, posts, ice) */
 #include "coop_world/lv_test.inc"
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #include "coop_world/w_b1.inc" /* WP-B1: Bowser's three fights (their levels' sections) */
@@ -241,6 +242,8 @@ static const CoopWorldClass *coop_world_pkg_class(u16 profile) {
     if (coop_wclk_is(profile))
         return coop_wclk_class(profile); /* (G12) the CLOCK actors: coop_world/w_clock.inc */
     /* (the resident packages' lines: here) */
+    if (coop_wpd_kind(profile) != COOP_WPD_NONE)
+        return &s_wpd_class; /* WP-D */
     return coop_world_lv_class(profile);
 }
 extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
@@ -268,6 +271,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wtake_frame(); /* the takes (w_take.inc) */
     coop_wcap_frame(); /* WP-K */
     coop_wph_frame(); /* WP-H */
+    coop_wpd_frame(); /* WP-D */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -293,6 +297,8 @@ static void coop_world_level_in(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
     if (e->arg[0] >= 0x30 && e->arg[0] < 0x38)
         coop_wcap_level_in(e); /* WP-K (HOOKS.md wpk-level) */
+    if (e->arg[0] >= 0x48 && e->arg[0] < 0x50)
+        coop_wpd_level_in(e); /* WP-D (HOOKS.md wpd-level) */
     (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */

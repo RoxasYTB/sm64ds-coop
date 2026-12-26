@@ -2333,6 +2333,12 @@ extern daPly_c::MachineState st_walk; /* walk */
 }
 
 /* An interaction another console's player did to ours. `src` is its puppet. */
+#if COOP_NOLS /* sm64ds-coop 1.4: never reached (the native build gets no CoopFx: coop_peer_events);
+                 G7b plays these as COOP_WEV_ACT (mods/extra/coop_world/w_g7b.inc) */
+static void coop_player_on_event(daPly_c *p, daPly_c *src, int ev) {
+    (void)p; (void)src; (void)ev;
+}
+#else
 static void coop_player_on_event(daPly_c *p, daPly_c *src, int ev) {
     switch (ev) {
     case COOP_EV_BOUNCE:
@@ -2366,6 +2372,7 @@ static void coop_player_on_event(daPly_c *p, daPly_c *src, int ev) {
     }
     }
 }
+#endif
 
 void coop_player_sync_eggs(daPly_c *p, int want);
 
@@ -2560,10 +2567,17 @@ int coop_player_bounce(daPly_c *other) {
 
 /* The local player did something to a puppet that only its own console can
    carry out: forward it (the native build: never, coop_player_runs_itself). */
+#if COOP_NOLS /* sm64ds-coop 1.4: no lockstep, a COOP_WEV_ACT to its console (mods/extra/coop_world/w_g7b.inc) */
+extern "C" void coop_g7b_fwd(daPly_c *target, int ev);
+asm void coop_player_fwd(daPly_c *target, int ev) {
+    b coop_g7b_fwd
+}
+#else
 void coop_player_fwd(daPly_c *target, int ev) {
     if (target != 0 && target->m_player_no != 0 && coop_is_active() && !IsVsMode() && !coop_player_runs_itself(target))
         coop_send_event(ev, target->m_player_no, 0);
 }
+#endif
 
 void coop_apply_spawn(const CoopSpawn *q);
 void coop_mark_replay(dActor_c *o);

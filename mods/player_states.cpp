@@ -8861,7 +8861,44 @@ int daPly_c::st_climb_init() {
 
 #define LA(p) ((int)(p))
 
-/* Two players on one climb collider push each other's m_attach_offset_y apart. */
+/* Two players on one climb collider push each other's m_attach_offset_y apart.
+ * sm64ds-coop 1.4 (G7b, mods/extra/coop_world/w_g7b.inc): with a puppet, our own player's half only,
+ * twice (its call there gave it too: its pushback is ours turned round), and its own half is its
+ * console's. In Thumb: retail's room holds it (G7b's player side, here and below, is out of the arena). */
+#if COOP_NOLS
+#include "coop_world.h"
+#pragma thumb on
+int daPly_c::push_apart_climbing_players() {
+    daPly_c *o;
+    s32 amt;
+    int pup;
+    if (md_cc_ac_pos_c.other_owner == 0 || (md_cc_ac_pos_c.hit_flags & DCC_PLAYER) == 0)
+        return 0;
+    o = (daPly_c *)dActor_c::find_with_id(md_cc_ac_pos_c.other_owner);
+    if (o == 0 || o == this || !is_player_actor(o))
+        return 0;
+    if (m_climb_clsn == 0 || o->m_climb_clsn == 0)
+        return 0;
+    pup = coop_world_on() && coop_world_is_puppet(o);
+    if (try_fall_off_climb() != 0 || (!pup && o->try_fall_off_climb() != 0))
+        return 1;
+    amt = md_cc_ac_pos_c.pushback.y;
+    if (m_speed.y == 0 || o->m_speed.y == 0)
+        amt <<= 1;
+    if (m_speed.y != 0) {
+        m_attach_offset_y += amt << (pup ? 2 : 1);
+        m_angle_y_speed = 0;
+        m_speed.y = 0;
+    }
+    if (!pup && o->m_speed.y != 0) {
+        o->m_attach_offset_y -= amt << 1;
+        o->m_angle_y_speed = 0;
+        o->m_speed.y = 0;
+    }
+    return 0;
+}
+#pragma thumb off
+#else
 int daPly_c::push_apart_climbing_players() {
     daPly_c *o;
     int amt;
@@ -8902,6 +8939,7 @@ int daPly_c::push_apart_climbing_players() {
     }
     return 0;
 }
+#endif
 
 #undef LA
 
@@ -13317,6 +13355,30 @@ int daPly_c::be_spit_out() {
 /* Called on a player Yoshi has just taken into his mouth: if he is not in st_in_yoshi_mouth the
  * eater link is dropped and he returns to the walk state; otherwise PLAYER_MOUTH_STEP_HIDDEN with a 90 frame timer
  * and m_opacity 0 (see is_hidden_in_yoshi_mouth). */
+#if COOP_NOLS /* sm64ds-coop 1.4 (G7b): a puppet held hides as its eater decided (g_coop_g7b_mouth, w_g7b.inc). In
+   Thumb: retail's room holds it */
+#pragma thumb on
+int daPly_c::hide_in_yoshi_mouth() {
+    if (coop_world_on() && coop_world_is_puppet(this)) {
+        int aid = coop_world_aid_of(this);
+        if (aid < 0 || (m_eating_player == 0 && !is_state(st_in_yoshi_mouth)))
+            return 0;
+        g_coop_g7b_mouth[aid & 3].hide = COOP_G7B_MOUTH_TTL;
+        m_opacity = 0;
+        return 1;
+    }
+    if (!is_state(st_in_yoshi_mouth)) {
+        m_eating_player = 0;
+        change_state(st_walk);
+        return 0;
+    }
+    m_state_step = PLAYER_MOUTH_STEP_HIDDEN;
+    m_state_timer = 90;
+    m_opacity = 0;
+    return 1;
+}
+#pragma thumb off
+#else
 int daPly_c::hide_in_yoshi_mouth() {
 
     if (!this->is_state(st_in_yoshi_mouth)) {
@@ -13329,6 +13391,7 @@ int daPly_c::hide_in_yoshi_mouth() {
     this->m_opacity = 0;
     return 1;
 }
+#endif
 
 /* Swallowed by a Yoshi player: unless one already holds this player, remember
  * the Yoshi and enter the in-Yoshi's-mouth state. */
@@ -13358,6 +13421,18 @@ int daPly_c::get_egg_wobble(unsigned char *a, unsigned char *b) {
 
 /* 1 while the player is hidden in st_in_yoshi_mouth (PLAYER_MOUTH_STEP_HIDDEN), the stage hide_in_yoshi_mouth starts.
  * Asked by try_resume_mouthful. */
+#if COOP_NOLS /* sm64ds-coop 1.4 (G7b): a puppet: hidden as its eater decided, till its truth shows it (w_g7b.inc).
+   In Thumb: retail's room holds it */
+#pragma thumb on
+int daPly_c::is_hidden_in_yoshi_mouth() {
+    int aid;
+    if (is_state(st_in_yoshi_mouth) && m_state_step == PLAYER_MOUTH_STEP_HIDDEN)
+        return 1;
+    return coop_world_on() && coop_world_is_puppet(this) && (aid = coop_world_aid_of(this)) >= 0 &&
+           g_coop_g7b_mouth[aid & 3].hide != 0;
+}
+#pragma thumb off
+#else
 int daPly_c::is_hidden_in_yoshi_mouth() {
     if (this->is_state(st_in_yoshi_mouth)) {
         if (this->m_state_step == PLAYER_MOUTH_STEP_HIDDEN)
@@ -13365,6 +13440,7 @@ int daPly_c::is_hidden_in_yoshi_mouth() {
     }
     return 0;
 }
+#endif
 
 extern "C" {
 extern daPly_c::MachineState st_in_yoshi_mouth;
@@ -13754,6 +13830,50 @@ int daPly_c::check_tongue_hit() {
  * check_tongue_hit for a player actor playing Yoshi): needs it vulnerable and nobody in
  * the mouth, then either swallows a spawned cap actor, OBJ_MARIO_CAP (when its m_character differs
  * from its create_param) or calls eaten_by_yoshi. */
+#if COOP_NOLS /* sm64ds-coop 1.4 (G7b): the body is coop_g7b_swallow, below: a puppet, the base game's rule,
+   its truth for its guard, its console eaten. In Thumb, in retail's room (G7b's share of ov002's slot) */
+#pragma thumb on
+int daPly_c::try_swallow_player(daPly_c *other) { return coop_g7b_swallow(this, other); }
+/* the puppet's guard from its truth (coop_g7b_open), its half to its console (coop_g7b_fwd_t) */
+extern "C" int coop_eat_refused(daPly_c *o); /* (coop_native/caps.inc: issue #19) */
+extern "C" int coop_g7b_swallow(daPly_c *self, daPly_c *other) {
+    int aid = coop_world_aid_of(other), pup = coop_world_on() && coop_world_is_puppet(other) && aid >= 0;
+    struct CoopG7bMouth *m = &g_coop_g7b_mouth[aid & 3];
+    if (pup ? !coop_g7b_open(other) || other->m_eating_player != 0 || (m->eat | m->hide) != 0
+            : other->is_vulnerable() == 0)
+        return 0;
+    if (other->m_obj_in_mouth != 0 || coop_eat_refused(other))
+        return 0;
+    if (other->m_character != other->create_param) { /* its cap */
+        FxVec3 v;
+        dActor_c *sp;
+        v.x = self->m_pos.x;
+        v.y = self->m_pos.y + FX32_CONST(100);
+        v.z = self->m_pos.z;
+        sp = dActor_c::spawn(COOP_G7B_CAP_ACTOR, (other->create_param << 8) | 5, v, &self->m_angle, self->m_area_id, -1);
+        if (sp == 0)
+            return 0;
+        self->take_into_mouth(sp);
+        if (pup)
+            coop_g7b_fwd_t(other, COOP_G7B_EV_CAP);
+        else
+            other->set_new_hat_character(self->m_character, 0, 0);
+        self->disable_interaction();
+        return 1;
+    }
+    if (pup)
+        other->m_eating_player = self; /* (its state: its console's) */
+    else if (other->eaten_by_yoshi(self) == 0)
+        return 0;
+    coop_g7b_fwd_t(other, COOP_EV_EATEN);
+    self->m_obj_in_mouth = other;
+    other->m_flags |= COOP_G7B_IN_MOUTH;
+    self->end_tongue(1);
+    self->disable_interaction();
+    return 1;
+}
+#pragma thumb off
+#else
 int daPly_c::try_swallow_player(daPly_c *other) {
     FxVec3 v;
     int b;
@@ -13785,6 +13905,7 @@ int daPly_c::try_swallow_player(daPly_c *other) {
     }
     return 0;
 }
+#endif
 
 /* The line hit is copied into a local dBgPi (its implicit copy
  * constructor) before the collider owner is looked up. */
@@ -14535,7 +14656,127 @@ int daPly_c::try_grabbed_by_wario(daPly_c *arg, int flags) {
     return 0;
 }
 
-/* Behavior: player against player (attacks, Wario's grab, head bounces). */
+/* Behavior: player against player (attacks, Wario's grab, head bounces).
+ * sm64ds-coop 1.4 (G7b): the body is coop_g7b_contact, below: a puppet's attack is its console's (a
+ * PHIT) and plays here with no damage (coop_g7b_take); a stomp is the stomper's console's
+ * (coop_g7b_stomps, w_g7b.inc). In Thumb in retail's room (G7b's share of ov002's slot), with the base
+ * game's body alone (no session, or another kind of player), and Wario's grab on our player. */
+#if COOP_NOLS
+#pragma thumb on
+int daPly_c::update_player_contact() { return coop_g7b_contact(this); }
+/* our player takes a puppet's attack (its PHIT, coop_g7b_contact): the attacker's puppet put where it
+ * was there (its PPOSE), the base game's take_player_attack with no damage; a clash's half to its
+ * console, a hit's sparks to the others */
+static void coop_g7b_take(daPly_c *me, daPly_c *by, int aid, u32 flags) { /* (C++: its raw extern below as the others') */
+    extern char g_debug_settings[]; /* (raw, as above: no layout of it here) */
+    CoopG7bPose *ps = &g_coop_g7b_pose[aid & 3];
+    s32 kx = by->m_pos.x, kz = by->m_pos.z, kh = by->m_horz_speed;
+    s16 ka = by->m_angle.y;
+    Vector316 kp = by->m_prev_angle;
+    u8 kc = by->m_attack_clashed, was = me->m_attack_clashed;
+    daPly_c::MachineState *st = me->m_state;
+    int *nd = (int *)(g_debug_settings + COOP_G7B_NO_DAMAGE);
+    int nd0 = *nd;
+    by->m_attack_clashed = 0; /* (a puppet's own is never set back here) */
+    if (ps->ttl != 0) {
+        coop_g7b_at_put(by, me, &ps->at);
+        by->m_attack_clashed = ps->clashed;
+        ps->ttl = 0;
+    }
+    *nd = 1;
+    me->take_player_attack(by, flags);
+    *nd = nd0;
+    if (me->m_attack_clashed != 0 && was == 0) { /* a clash: its half to its console */
+        CoopWorldEv e;
+        coop_g7b_ev(COOP_G7B_ACT_PCLASH, (u16)aid, &e);
+        u16 an = (u16)vec3_horz_angle(&by->m_pos, &me->m_pos);
+        e.arg[2] = (u8)an;
+        e.arg[3] = (u8)(an >> 8);
+        coop_world_send(&e);
+        G7ST(10);
+    } else if (me->m_state == st || (me->m_state != &st_hurt && me->m_state != &st_hurt_water)) {
+        G7ST(18);
+    } else {
+        CoopWorldEv e;
+        coop_g7b_ev(COOP_G7B_ACT_PFX, (u16)coop_world_me(), &e);
+        e.arg[2] = (u8)me->m_angle.y;
+        e.arg[3] = (u8)((u16)me->m_angle.y >> 8);
+        e.arg[4] = (u8)flags;
+        e.arg[5] = (u8)(flags >> 8);
+        e.arg[6] = (u8)(flags >> 16);
+        coop_world_send(&e);
+        G7ST(7);
+    }
+    by->m_pos.x = kx;
+    by->m_pos.z = kz;
+    by->m_angle.y = ka;
+    by->m_horz_speed = kh;
+    by->m_prev_angle = kp;
+    by->m_attack_clashed = kc;
+}
+/* update_player_contact's body: a puppet's marks on our player are its console's attacks (PHIT),
+ * played here (coop_g7b_take); its body on ours decides nothing here (a stomp: the stomper's) */
+extern "C" int coop_g7b_contact(daPly_c *self) {
+    daPly_c *other;
+    u32 flags;
+    int aid;
+    if (coop_world_on() && self == g_players[0])
+        coop_g7b_mouths();
+    if (self->m_eating_player != 0 || self->m_is_body_clsn_enabled == 0)
+        return 0;
+    if (self->md_cc_ac_pos_c.other_owner == 0)
+        return 0;
+    other = (daPly_c *)dActor_c::find_with_id(self->md_cc_ac_pos_c.other_owner);
+    if (other == 0 || other == self || other->actor_id_value != PROFILE_PLAYER)
+        return 0;
+    if (!coop_world_on() || self != g_players[0] || !coop_world_is_puppet(other) || (aid = coop_world_aid_of(other)) < 0)
+        return coop_g7b_contact_retail(self, other);
+    G7ST(16);
+    flags = self->md_cc_ac_pos_c.hit_flags & COOP_G7B_PATK;
+    if ((flags & DCC_GRAB) && coop_g7b_grab(self, other, aid))
+        return 0;
+    flags &= ~DCC_GRAB;
+    if (flags != 0) {
+        G7ST(17);
+        coop_g7b_take(self, other, aid, flags);
+    }
+    return 1;
+}
+extern "C" int coop_g7b_contact_retail(daPly_c *self, daPly_c *other) {
+    u32 flags = self->md_cc_ac_pos_c.hit_flags & PLAYER_ATTACK_HIT_MASK;
+    if (flags != 0) {
+        if (self->try_grabbed_by_wario(other, flags) == 1)
+            return 0;
+        if (flags & ~DCC_GRAB)
+            self->take_player_attack(other, flags & ~DCC_GRAB);
+        return 1;
+    }
+    if (self->m_is_no_control != 0)
+        return 0;
+    if (coop_g7b_jumped_retail(self, &self->md_cc_ac_pos_c, other)) {
+        if (other->is_in_air() == 0)
+            return 0;
+        if (coop_player_bounce(other) != 0)
+            coop_g7b_pressed(self, 1);
+    }
+    return 1;
+}
+/* Wario's grab (its PHIT, w a puppet) on our player: the base game's try_grabbed_by_wario with our
+ * state as it is here; the puppet holds us here, its console is told (COOP_G7B_ACT_GRAB) */
+extern "C" int coop_g7b_grab(daPly_c *me, daPly_c *w, int aid) {
+    CoopWorldEv e;
+    if (w->create_param != PLAYER_CHAR_WARIO || w->m_held_obj != 0 || (me->m_flags & ACTOR_FLAG_GRABBABLE) == 0 ||
+        !(me->is_state(st_dizzy_stars) || (me->is_state(st_hurt) && me->m_state_timer != 0)) || me->grabbed_by(w) == 0)
+        return 0;
+    w->m_held_obj = me;
+    me->m_flags = (me->m_flags & ~(ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED)) | ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED;
+    coop_g7b_ev(COOP_G7B_ACT_GRAB, (u16)aid, &e);
+    coop_world_send(&e);
+    G7ST(24);
+    return 1;
+}
+#pragma thumb off
+#else
 int daPly_c::update_player_contact() {
     daPly_c *other;
     u32 flags;
@@ -14584,6 +14825,7 @@ int daPly_c::update_player_contact() {
     }
     return 1;
 }
+#endif
 
 // Set bit 0x20 in m_state_flags. d_bg_actor.cpp calls it when a ray from the player
 // hits a level object.
@@ -16045,7 +16287,38 @@ int daPly_c::st_thrown_init() {
  *
  * m_grabbed_by_actor is NOT m_held_obj -- those are different slots: the
  * object the player holds and the actor holding the player.
+ *
+ * sm64ds-coop 1.4 (G7b, mods/extra/coop_world/w_g7b.inc): our player out of a puppet's Wario's
+ * hands by its own doing has that Wario's console let go (COOP_G7B_ACT_DROP): here, out some other
+ * way than a throw (hurt, gone), from a safe place first; be_thrown's, mashed free. In Thumb:
+ * retail's room holds them.
  */
+#if COOP_NOLS
+#pragma thumb on
+/* our player p out of a puppet g's hands by its own doing: g's console lets go */
+static void coop_g7b_out(daPly_c *p, dActor_c *g, int safe) {
+    CoopWorldEv e;
+    int aid;
+    if (!coop_world_on() || p != g_players[0] || (aid = coop_world_aid_of(g)) < 0)
+        return;
+    if (safe)
+        coop_g7b_safe(p, &p->m_pos);
+    coop_g7b_ev(COOP_G7B_ACT_DROP, (u16)aid, &e);
+    coop_world_send(&e);
+    G7ST(26);
+}
+int daPly_c::st_grabbed_cleanup() {
+    dActor_c *a = m_grabbed_by_actor;
+    md_cc_ac_pos_c.flags &= ~2;
+    if (a != 0 && is_player_actor(a)) {
+        coop_g7b_out(this, a, 1);
+        ((daPly_c *)a)->drop_actor();
+        m_grabbed_by_actor = 0;
+    }
+    return 1;
+}
+#pragma thumb off
+#else
 int daPly_c::st_grabbed_cleanup() {
     daPly_c *a;
     *&md_cc_ac_pos_c.flags &= ~2;
@@ -16058,6 +16331,7 @@ int daPly_c::st_grabbed_cleanup() {
     }
     return 1;
 }
+#endif
 
 int daPly_c::st_grabbed_main() {
     dActor_c *grab;
@@ -16119,6 +16393,72 @@ int daPly_c::st_grabbed_init() {
     return 1;
 }
 
+/* sm64ds-coop 1.4 (G7b, mods/extra/coop_world/w_g7b.inc): a puppet our Wario lets go of is thrown on its
+ * own console (COOP_G7B_ACT_THROW), any other throw of a puppet is its own console's (G7a's guard,
+ * coop_g7a_be_thrown: one owner a retail function), of a body parked here none; ours is let go on its last safe place's side of any
+ * wall or floor (coop_g7b_safe), then as here. Its first word stays a b (G7a's runtime
+ * guards leave a b as it is); its body, in Thumb, and Wario's hands are in retail's room (the safe
+ * place, coop_g7b_safe: w_g7b.inc). */
+#if COOP_NOLS
+extern "C" void coop_g7b_be_thrown(daPly_c *p, int h, int v, int ang);
+asm void daPly_c::be_thrown(int, int, short) {
+    b coop_g7b_be_thrown
+}
+#pragma thumb on
+/* h holds p no more (what shows here: never h's m_held_obj from a release of h's own, which writes to
+ * it after be_thrown) */
+extern "C" void coop_g7b_unhold(daPly_c *h, daPly_c *p) {
+    if (h->m_held_obj == p)
+        h->m_held_obj = 0;
+    if (p->m_grabbed_by_actor == h)
+        p->m_grabbed_by_actor = 0;
+    p->m_flags &= ~(ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED);
+}
+static void coop_g7b_thrown(daPly_c *p, int h, int v, int ang) {
+    dActor_c *g = p->m_grabbed_by_actor;
+    if (coop_world_on() && p != g_players[0]) { /* (a puppet, or a body parked here) */
+        int aid = coop_world_aid_of(p);
+        if (g != 0 && g == g_players[0]) {
+            CoopWorldEv e;
+            coop_g7b_ev(COOP_G7B_ACT_THROW, (u16)aid, &e);
+            e.arg[1] = (u8)(h >> 8);
+            e.arg[2] = (u8)(h >> 16);
+            e.arg[3] = (u8)(v >> 8);
+            e.arg[4] = (u8)(v >> 16);
+            e.arg[5] = (u8)ang;
+            e.arg[6] = (u8)(ang >> 8);
+            if (aid >= 0 && coop_world_send(&e))
+                G7ST(25);
+            p->m_grabbed_by_actor = 0;
+            p->m_flags &= ~(ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED);
+            return;
+        }
+        if (aid < 0 || coop_g7a_be_thrown(p))
+            return;
+    }
+    p->m_prev_angle.y = (s16)ang;
+    p->m_horz_speed = h;
+    p->m_speed.y = v;
+    if (g != 0 && is_player_actor(g)) {
+        FxVec3 c = g->m_pos;
+        c.y += FX32_CONST(100);
+        coop_g7b_safe(p, &c);
+        if (coop_world_on()) {
+            if (((daPly_c *)g)->m_held_obj != p)
+                coop_g7b_out(p, g, 0); /* (mashed free: its drop_actor here let go first) */
+            coop_g7b_unhold((daPly_c *)g, p); /* (its puppet, or its body parked here: holds us no more) */
+        }
+        d_bg_ch_actr_set_actor_pos(&p->m_mesh_clsn, &c);
+        p->m_prev_pos = c;
+    }
+    p->m_grabbed_by_actor = 0;
+    p->change_state(st_thrown);
+}
+#pragma thumb off
+#pragma dont_inline on
+extern "C" void coop_g7b_be_thrown(daPly_c *p, int h, int v, int ang) { coop_g7b_thrown(p, h, v, ang); }
+#pragma dont_inline reset
+#else
 void daPly_c::be_thrown(int a, int b, short c) {
     daPly_c *p = (daPly_c *)this;
     void *node;
@@ -16145,6 +16485,7 @@ void daPly_c::be_thrown(int a, int b, short c) {
     p->m_grabbed_by_actor = 0;
     p->change_state(st_thrown);
 }
+#endif
 
 int daPly_c::grabbed_by(dActor_c *arg) {
     daPly_c *player = this;

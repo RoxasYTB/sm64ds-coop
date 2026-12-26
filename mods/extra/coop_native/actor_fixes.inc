@@ -970,10 +970,11 @@ static int coop_sync_own_run(dActor_c *a) {
 static int coop_sync_own_end(dActor_c *a, int boss) {
     if (boss)
         coop_boss_view(a);
-    if (a->actor_id_value == 353) /* DOOR: whichever player reaches it (coop_door_step) */
+    /* DOOR, STAR_GATE (the own IDs from 353 up: coop_door_step, which sends
+       a gate to coop_door.cpp's coop_gate_step). One test, not two: ITCM's
+       bytes. */
+    if (a->actor_id_value >= 353)
         return coop_door_step(a);
-    if (a->actor_id_value == 354) /* STAR_GATE: the same (coop_door.cpp) */
-        return coop_gate_step(a);
     return 1;
 }
 #pragma section ITCM end

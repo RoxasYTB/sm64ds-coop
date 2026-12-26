@@ -489,6 +489,14 @@ void coop_world_held_carry(daPly_c *p);           /* what it holds carried once 
    pushes over, out 19 the others', played */
 extern u16 g_coop_held_st[20];
 
+/* ---- (WP-P) the doors' and star gates' ids ----
+   load_door_objects spawns them with no death table id: each console gives
+   them one, from 512 - their count up to 511, in their order (class, x, z,
+   y), the same everywhere (coop_native/doors_nols.inc, coop_wd_ids). No
+   other object may hold one up there (checked: none of them shared in that
+   level then). */
+#define COOP_WID_DOORS 448 /* (the lowest it may give: 64 at most) */
+
 #ifdef __cplusplus
 }
 #endif

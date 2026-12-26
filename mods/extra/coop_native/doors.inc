@@ -89,6 +89,7 @@ static void coop_door_flag(daDoor_c *d) {
     else if (d->m_state == (void *)s_unlocking_with_key_state)
         g_save_block.file.file_flags |= COOP_DOOR_KEY_UNLOCKED << e[10];
 }
+#if !COOP_NOLS /* (lockstep: with none, doors_nols.inc) */
 /* The other player missed the door's start here (a puppet of its truths,
    coop_sync_fix hold: here it was not walking or waiting when it reached the
    door): its owner has it in no control and our run did not at the same
@@ -111,6 +112,7 @@ static int coop_door_late(daPly_c *pl, int kind) {
     coop_log(73, s_sync.F, 5, kind);
     return 1;
 }
+#endif
 /* What a door asks of the other player is its console's: its star count
    (the truths' spare byte from COOP_NS_VF on, coop_sync_publish; ours till
    then). A held player's state is not its owner's: it decides nothing
@@ -149,6 +151,7 @@ extern "C" int coop_sync_has_slot(int slot) {
 extern "C" s32 coop_door_frame(void) {
     return coop_native_running() && s_sync.F > COOP_LS_MEET ? s_sync.F : -1;
 }
+#if !COOP_NOLS /* (lockstep: with none, doors_nols.inc) */
 /* A plain or character door the other player went through on its console
    and not here (held, or met mid-way): its truth plays the push or pull
    (no control kind 7, anims 140/141) by this door. It goes in now, the door
@@ -188,6 +191,7 @@ static int coop_door_late_in(daDoor_c *d, daPly_c *pl, void *st) {
     coop_log(73, s_sync.F, 6, n);
     return 1;
 }
+#endif
 /* calculate_relative_player_pos for any player: its offset in the door's frame, in m_scale */
 static void coop_door_rel(daDoor_c *d, daPly_c *p) {
     FxVec3 v;
@@ -242,6 +246,8 @@ static void coop_door_variant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
     }
     if (s_four && g_players[0] != 0 && g_players[0] != pl && g_players[0]->m_character == c)
         taken = 1;
+    if ((g_save_block.file.file_flags & (COOP_DOOR_KEY_UNLOCKED << (c + 2))) == 0)
+        taken = 0; /* (still locked: its own lock, its message or its key; variants 9-11, keys 2-4) */
     d->create_param = (taken && c != pl->m_character) ? 13 : (u32)(c + 9);
 }
 /* the slot a door swings for (pad_146[0] != 0) */
@@ -254,6 +260,7 @@ static void coop_door_rooms(daDoor_c *d) {
     if (!(d->pad_146[1] & 2) && az != g_current_area_id)
         hide_area(az);
 }
+#if !COOP_NOLS /* (lockstep: with none, doors_nols.inc) */
 /* st_open_close_main of a plain door (no latch, no m_key_model_idx), for the other
    player: what its console runs, less this console's view */
 static void coop_door_swing(daDoor_c *d, daPly_c *pl) {
@@ -332,10 +339,20 @@ static int coop_door_unlock(daDoor_c *d, daPly_c *pl) {
         d->set_state(s_unlocking_with_key_state, (int)pl); /* its enter: place_player, the key */
     return 1;
 }
+#endif
+#if COOP_NOLS
+static int coop_door_step_nols(dActor_c *a); /* (no lockstep: doors_nols.inc) */
+#endif
 static int coop_door_step(dActor_c *a) {
     daDoor_c *d = (daDoor_c *)a;
     daPly_c *pl = 0;
     int aid, slot = 0, unl = 0, busy;
+    if (a->actor_id_value == 354)
+        return coop_gate_step(a); /* (STAR_GATE: coop_sync_own_end sends it here, coop_door.cpp) */
+#if COOP_NOLS
+    (void)d; (void)pl; (void)aid; (void)slot; (void)unl; (void)busy;
+    return coop_door_step_nols(a);
+#else
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
     coop_door_flag(d);
@@ -423,6 +440,7 @@ static int coop_door_step(dActor_c *a) {
         }
     }
     return 2;
+#endif
 }
 /* The session ends: a door swinging for the other player (a puppet from now
    on) closes, so the retail swing does not finish it for ours (the star
@@ -457,3 +475,6 @@ static void coop_doors_drop_slot(int slot) {
         coop_log(73, s_sync.F, 3, 0);
     }
 }
+#if COOP_NOLS
+#include "coop_native/doors_nols.inc"
+#endif

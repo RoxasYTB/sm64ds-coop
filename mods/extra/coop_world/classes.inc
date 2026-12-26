@@ -18,6 +18,8 @@
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
 #include "coop_world/w_take.inc" /* the takes (CORE-API.md §11.7: coop_world_take; WP-K's, B's to review) */
 #include "coop_world/w_cap.inc" /* WP-K: the caps */
+#include "coop_world/w_door.inc" /* WP-P: the doors and star doors */
+#include "coop_world/w_trap.inc" /* WP-P: CASTLE_1F's package, the castle's trapdoor (its level part) */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -223,6 +225,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     /* WP-H (w_mount.inc): Hoot (its rider's console's: the others' copy in its puppet's hands); the cage's
        Ukiki and Dorrie: their level's packages (lv_pkgs.inc: coop_lv22_wph, coop_lv13_wph) */
     {PROFILE_OWL, COOP_WPH_OWL_SNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wph_owl_put, coop_wph_owl_take, coop_wph_owl_ev, coop_wph_owl_want},
+    /* WP-P: doors and star doors (coop_world/w_door.inc) */
+    COOP_WCLASS_EVENTS(PROFILE_DOOR, coop_wdoor_ev),
+    COOP_WCLASS_EVENTS(PROFILE_STAR_GATE, coop_wgate_ev),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

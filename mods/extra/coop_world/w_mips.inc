@@ -384,7 +384,8 @@ extern "C" int coop_wmips_pre(daMip_c *m) {
         m->md_cc_ac_c.hit_flags &= ~DCC_TOUCHED; /* (a puppet's touch: its talk is its own console's) */
         WMIPS_ST(11);
     }
-    if (s->catcher != 0 && coop_wmips_free_phase(p) && s_w.s.F - s->seenF >= COOP_WMIPS_GRACE) {
+    if (s->catcher != 0 && coop_wmips_free_phase(p) && (u32)(s_w.s.F - s->seenF) >= COOP_WMIPS_GRACE) { /* (elapsed: a member's
+        arrival puts the session frame back to 0, coop_sync_reset; signed, the catch waited as long as the session before) */
         coop_wmips_catch_here(m, coop_world_player(s->catcher - 1)); /* (no hands came: its snapshots say where) */
         p = coop_wmips_phase(m);
         t = m->m_talking_player;

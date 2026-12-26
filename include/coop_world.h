@@ -301,6 +301,25 @@ typedef struct CoopLvPkg {
     void (*stream_in)(int aid, const u8 *d, int len, s16 f); /* a member's (only its own level's: the core checks) */
     /* (new hooks: here, at the end; 0 in a package that does not set them) */
 } CoopLvPkg;
+/* ---- G6: what a player stands on (coop_world/w_ride.inc) ----
+   Our record's world block says what our player stands on (bytes 6-7:
+   CoopPuppet.floorWid elsewhere) and, on a moving collider, where on it (a
+   snapshot of wid COOP_WID_RIDE), through classes.inc's coop_world_pkg_floor,
+   _ride_out and _ride_in: each puppet stands on its copy of that object
+   here, and the object's stood_on callback hears of it as of a rider. */
+#define COOP_WRIDE_LEN   7      /* COOP_WID_RIDE's bytes: the collider (its offset in its object >> 2), x, y, z on it (s16 units, its frame) */
+#define COOP_WCF_FOOT    0x40   /* a class whose objects hear a landing on them by event too (a trigger: a block that falls):
+                                   its event handler passes COOP_WEV_STATE on to coop_world_ride_foot_ev */
+#define COOP_WCF_RIDER   0x20   /* a class whose objects are ours while our player stands on them (coop_world_claim on landing:
+                                   a lift its rider steers). (HOOKS.md coord-bits: 0x40 and 0x20 G6's, 0x80 G12's COOP_WCF_TICK) */
+#define COOP_WSTATE_FOOT 0xf0   /* COOP_WEV_STATE key: the sender's player landed on wid: arg[1] the collider, arg[2..3] the level clock
+                                   (keys 0xf0-0xff: G6's, on every class) */
+#define COOP_WSTATE_GO   0xf1   /* COOP_WEV_STATE key: the sender's player made wid leave (a lift that waits for its rider, G12's
+                                   CLOCK PATH_LIFT): arg[1..2] its tick then (COOP_ACTOR_TICK); again every 2 s while it travels */
+void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e); /* (with G12) coop_world_pkg_clock_ev passes COOP_WSTATE_GO here */
+void coop_world_ride_puppet(daPly_c *p);                      /* a puppet's update (coop_puppet_behavior): on its floor here, the floor told */
+int  coop_world_ride_foot_ev(dActor_c *a, const CoopWorldEv *e); /* a COOP_WCF_FOOT class's event: 1 if it was a landing */
+extern u32 g_coop_wride_st[16];                               /* lab counters (w_ride.inc) */
 
 /* ---- the puppet as a player (G7a, coop_world/w_g7a.inc) ----
    Each frame a puppet gets what the world reads of a player from its owner

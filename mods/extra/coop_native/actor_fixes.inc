@@ -1228,6 +1228,9 @@ int coop_puppet_behavior(daPly_c *p) {
            the world as its owner's does there (a Goomba into a sleeper),
            where Behavior puts it (below a ledge, above a pole's top), and no
            hit kept for its state's code when it runs again */
+#if COOP_NOLS
+        coop_world_ride_puppet(p); /* on what its truth stands on, that told as of a rider (G6: coop_world/w_ride.inc) */
+#endif
         off.x = off.y = off.z = 0;
         if (t->st == (u32)&st_ledge_hang)
             off.y = p->m_is_mega ? -FX32_CONST(300) : -FX32_CONST(100);

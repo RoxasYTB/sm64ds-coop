@@ -57,6 +57,7 @@
 #define COOP_G7B_LATE 8          /* frames after our Wario's grab met a puppet its GRAB still undoes a wall bonk (coop_g7b_late) */
 #define COOP_G7B_REACH FX32_CONST(400) /* from us: the dive's grab, 40-280 ahead and 120 aside (set_stomach_slide_attack_clsn), a body, the bonk's way back */
 #define COOP_G7B_HURT_WALL 0x20  /* st_hurt's source (HURT_SOURCE_MASK) from start_wall_bonk */
+#define COOP_G7B_WARM 60         /* frames from a session's start: a member out of the world is not gone yet (coop_g7b_gone) */
 
 /* lab counters (COOP_DEBUG, /api/mem at the xMAP's address):
    0 meetings held  1 verdicts out  2 verdicts in  3 stomp verdicts given  4 bump verdicts given
@@ -136,6 +137,12 @@ static void coop_g7b_tick(u8 *p, int n, int step) {
     for (; n > 0; n--, p += step)
         if (*p != 0)
             (*p)--;
+}
+/* player a's console out of the session (a Wario's: its body parked here). Out of the world is not enough: a
+   member's join starts the session over (F from 0), and each other member comes back in with its first record
+   there (nols.inc's started), a frame or a few apart. One not back yet, a Wario holding us, is not gone */
+static int coop_g7b_gone(const dActor_c *a) {
+    return coop_world_aid_of(a) < 0 && s_w.s.F >= COOP_G7B_WARM;
 }
 /* a COOP_WEV_ACT, cleared */
 extern "C" void coop_g7b_ev(int code, u16 wid, CoopWorldEv *e) {
@@ -454,7 +461,7 @@ extern "C" void coop_g7b_mouths(void) {
             /* a third console's Wario hold (ACT GRAB; its Wario a puppet): its hands pose the puppet while its
                truth is held; undone once its truth is free for 30 frames (a THROW or DROP heard before the GRAB),
                at once for a Wario gone (its body parked here, below every level: its hands with it) */
-            int gone = coop_world_aid_of(t->m_grabbed_by_actor) < 0;
+            int gone = coop_g7b_gone(t->m_grabbed_by_actor);
             if (t->is_state(st_grabbed) && !gone) {
                 t->m_flags |= ACTOR_FLAG_CARRIED;
                 *dm &= 3;
@@ -711,8 +718,8 @@ static void coop_g7b_play(const CoopWorldEv *e) {
    from there, its hands gone) goes free as in one (coop_g7b_frame), from its last safe place: s_g7b.at, kept up
    to this first frame with no session, the line from it to us met nothing. Our Wario holding a copy lets go.
    A member's join takes coop_world_on() down a few frames while the session runs (coop_sync_reset): nothing
-   let go there. (all14 off15: 2 players, Wario's console off 15 frames after its grab; the session over at its
-   drop, the one it held stayed held, frozen in the hands' last pose) */
+   let go there, the safe place kept. (all14 off15: 2 players, Wario's console off 15 frames after its grab;
+   the session over at its drop, the one it held stayed held, frozen in the hands' last pose) */
 extern void d_bg_ch_actr_set_actor_pos(dBgCh_Actr *, const FxVec3 *);
 static void coop_g7b_alone(daPly_c *me) {
     dActor_c *g = me->m_grabbed_by_actor;
@@ -737,11 +744,14 @@ static void coop_g7b_alone(daPly_c *me) {
 extern "C" void coop_g7b_frame(void) {
     int k;
     if (!coop_world_on()) {
+        FxVec3 at = s_g7b.at;
         if (!coop_native_running() && g_players[0] != 0)
             coop_g7b_alone(g_players[0]);
         MI_CpuClear8(&s_g7b, sizeof(s_g7b));
         MI_CpuClear8(g_coop_g7b_mouth, sizeof(g_coop_g7b_mouth));
         MI_CpuClear8(g_coop_g7b_pose, sizeof(g_coop_g7b_pose));
+        if (coop_native_running())
+            s_g7b.at = at; /* (a member's join: the world down a few frames, the session on) */
         return;
     }
     coop_g7b_hook();
@@ -750,18 +760,18 @@ extern "C" void coop_g7b_frame(void) {
            safe place, as its own letting go would */
         daPly_c *me = g_players[0];
         dActor_c *g = me != 0 ? me->m_grabbed_by_actor : 0;
-        if (g != 0 && g->actor_id_value == PROFILE_PLAYER && coop_world_aid_of(g) < 0 && me->is_state(st_grabbed))
+        if (g != 0 && g->actor_id_value == PROFILE_PLAYER && coop_g7b_gone(g) && me->is_state(st_grabbed))
             me->be_thrown(FX32_CONST(16), FX32_CONST(16), me->m_angle.y);
         /* our Wario holding one gone (its body parked here, below every level): let go, the base game's drop (as
            coop_mouth_part lets a parted one out of a Yoshi's mouth) */
         g = me != 0 ? me->m_held_obj : 0;
-        if (g != 0 && g->actor_id_value == PROFILE_PLAYER && coop_world_aid_of(g) < 0) {
+        if (g != 0 && g->actor_id_value == PROFILE_PLAYER && coop_g7b_gone(g)) {
             me->drop_actor();
             coop_g7b_unhold(me, (daPly_c *)g);
         }
         /* its safe place: its own while free; held, the hands' pose, while the line to it meets nothing (and
-           is not far: a body parked). None yet (0: a session begun with us held, or a member's join, the world
-           down a few frames, s_g7b cleared): the hands' pose, else a let-go would start at the level's origin */
+           is not far: a body parked). None yet (0: a session begun with us held): the hands' pose, else a let-go
+           would start at the level's origin */
         if (me != 0) {
             FxVec3 v = me->m_pos;
             v.y += FX32_CONST(50);

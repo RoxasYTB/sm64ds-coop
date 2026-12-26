@@ -1169,6 +1169,11 @@ extern "C" u32 coop_sync_render_flags(dActor_c *a) {
    pause stay on its owner's console. Under native sync the world still runs
    in lockstep around it. Returns 1 when the update was handled. */
 void coop_player_apply_fx(daPly_c *p);
+#if COOP_NOLS
+#define COOP_G7A_FREE(p) coop_g7a_free(p) /* (its own code runs: its own calls go through, G7a) */
+#else
+#define COOP_G7A_FREE(p) 0
+#endif
 int coop_puppet_behavior(daPly_c *p) {
     s16 ry;
     u16 aid, afr;
@@ -1176,9 +1181,9 @@ int coop_puppet_behavior(daPly_c *p) {
     dExtAnm2Model_c *body;
     CoopSyncMember *pm = coop_sync_member_of(p->m_player_no); /* its console in the session (0: none) */
     if (coop_script_player(p))
-        return 0; /* (the cutscene runs it) */
+        return COOP_G7A_FREE(p); /* (the cutscene runs it) */
     if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (!COOP_NOLS && coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
-        return 0; /* in a session: the other player runs its real code (VS), from
+        return COOP_G7A_FREE(p); /* in a session: the other player runs its real code (VS), from
                      its spawn frame (a hidden one from before stays hidden till then) */
     if (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0) {
         /* held (coop_sync_fix): a state our run cannot take (a ledge, a pole,
@@ -1215,11 +1220,17 @@ int coop_puppet_behavior(daPly_c *p) {
         }
         if (pm->rxv[t->f & 15].f == t->f)
             coop_sync_once(p, pm->rxv[t->f & 15].tm); /* (what its state's code will find on its way back) */
+#if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
+        coop_g7a_expose(p, pm->aid, t->st);
+#endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from
            before it: its cap, power-ups, eggs, cylinders) Its body still meets
            the world as its owner's does there (a Goomba into a sleeper),
            where Behavior puts it (below a ledge, above a pole's top), and no
            hit kept for its state's code when it runs again */
+#if COOP_NOLS
+        coop_world_ride_puppet(p); /* on what its truth stands on, that told as of a rider (G6: coop_world/w_ride.inc) */
+#endif
         off.x = off.y = off.z = 0;
         if (t->st == (u32)&st_ledge_hang)
             off.y = p->m_is_mega ? -FX32_CONST(300) : -FX32_CONST(100);

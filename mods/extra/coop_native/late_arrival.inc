@@ -26,6 +26,7 @@ extern "C" void *g_mb_segment_buffer; /* the link runtime (coop_rt.h) */
 #include "nitro/wm/wm_internal_views.h"
 #include "nitro/wm/wm_types.h"
 #include "engine/heap/memory_api.h"
+#if !COOP_NOLS /* (no lockstep: none of the transfer is built, its stand-ins below) */
 #define COOP_WX_OFS 0x5c
 #define COOP_WX_BLK 64
 #define COOP_WX_HDR 24
@@ -687,10 +688,6 @@ static void coop_transfer_reset(void) {
             s_transfer.done = 1;
         }
     }
-#if COOP_NOLS
-    s_transfer.role = 3; /* (no lockstep: no world transfer, each its own level; the gone ids and the blob bring it in line) */
-    s_transfer.done = 1;
-#endif
 }
 /* Both consoles, at the same frames: index the level objects at frame MF,
    then fingerprint them by death id, COOP_WX_K ids a frame (each object at
@@ -1688,6 +1685,53 @@ static void coop_transfer_clear(void) { /* nothing of an old session read as thi
     s_transfer.on = 0;
     coop_transfer_free();
 }
+#else /* COOP_NOLS */
+/* No lockstep: no world transfer. A newcomer plays at once on its own copy of
+   the level; the gone ids (COOP_WEV_KILL), the blob and the world core's
+   snapshots bring it in line (nols.inc, coop_world.cpp). What the rest of
+   coop_native.cpp still names of this part: */
+#include "game/actors/enemy/pokey.h"
+#include "engine/heap/heap_core.h"
+#include "engine/animation/bone_anim_file.h"
+#include "engine/file/shared_file_ref.h"
+#include "nitro/os/os_cache_ops.h"
+#include "engine/model/model_simple.h"
+extern "C" char _ZTV10dBgW_KcMbg[];
+extern "C" void coop_anim_flush(void);
+extern "C" void *coop_gap_alloc(u32 size, int align);
+extern "C" mHeap::Heap_t *g_game_heap;
+extern "C" mHeap::Heap_t *coop_ex_heap(void);
+extern "C" void *coop_spare_alloc(u32 size);
+extern "C" void *coop_spare_alloc_late(u32 size);
+extern "C" int coop_gap_free(void *p);
+extern "C" int coop_gap_ok(const void *p);
+extern "C" void *coop_load_file(SharedFileRef *f);
+extern "C" char _ZTV17dExtSimpleModel_c[];
+extern "C" char _ZTV15dExtAnm2Model_c[];
+struct dExtSimpleModel_c;
+#define COOP_WX_MF (COOP_LS_MEET + 2) /* (boss_arena.inc: a session's first frames) */
+/* the transfer's state as the other parts read it: none runs, each one's world is its own (role 3) */
+static const struct { u8 on, role, done, fail; } s_transfer = {0, 3, 1, 0};
+static u8 s_no_room_level = COOP_NO_LEVEL; /* (no transfer tables: never set, the meeting's test stays) */
+/* A body part removed here leaves its Pokey's chain as unlink_segment does
+   (sync_state.inc's kills: as above) */
+static void coop_sanbo_cut(dActor_c *a) {
+    daSanbo_c *s = (daSanbo_c *)a, *p, *n;
+    if (a->actor_id_value != PROFILE_SANBO_BODY || a->should_be_killed)
+        return;
+    p = s->m_prev_segment;
+    n = s->m_next_segment;
+    if (p != 0 && p->m_next_segment == s)
+        p->m_next_segment = n;
+    if (n != 0 && n->m_prev_segment == s)
+        n->m_prev_segment = p;
+}
+/* a new session: its merge takes every member's record again (the transfer's reset kept that part) */
+static void coop_transfer_reset(void) {
+    s_sync_merge_all = 1;
+}
+static void coop_load_file_hook(void) {} /* (its 384 files' table: the transfer's file tokens only) */
+#endif /* COOP_NOLS */
 #include "nitro/fx/fx_vector.h"
 #include "engine/math/calc.h"
 /* an off-screen coin still collides near the camera (retail: 800 units, in

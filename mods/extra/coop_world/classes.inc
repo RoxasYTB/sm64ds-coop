@@ -5,6 +5,12 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
+#include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
+#include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
+#include "coop_world/w_ride.inc"
+
+#include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
 #ifndef COOP_LV_TEST
@@ -146,6 +152,25 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* G6 (puppets standing on objects, w_ride.inc): the seesaws' tilt from
+       the one on them; the blocks that fall and the lifts that latch their
+       rider hear a landing by event too (HMC's arrow lift: w_ride.inc's level package) */
+#define COOP_WCLASS_SEESAW(p) {(p), COOP_WRIDE_SEESAW_SNAP, COOP_WCF_NEAREST, coop_wride_seesaw_put, coop_wride_seesaw_take, 0}
+#define COOP_WCLASS_FOOT(p) {(p), 0, COOP_WCF_FOOT, 0, 0, coop_wride_foot_only_ev}
+    COOP_WCLASS_SEESAW(PROFILE_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_BOMB_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_RC_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM1_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM2_YOKOSEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM3_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM3_YOKOSEESAW),
+    COOP_WCLASS_FOOT(PROFILE_BK_DOWN_B),
+    COOP_WCLASS_FOOT(PROFILE_TH_DOWN_B),
+    COOP_WCLASS_FOOT(PROFILE_FL_KUZURE),
+    COOP_WCLASS_FOOT(PROFILE_KM2_KUZURE),
+    COOP_WCLASS_FOOT(PROFILE_UDLIFT),
+    COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
+    COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -153,6 +178,8 @@ static u8 s_wcls_idx[COOP_WCLASS_PROFILES]; /* profile -> its line + 1 (0: none)
 static u8 s_wcls_ok;
 /* (HOOKS.md g12-class) a profile with no line here: a package's class for a list of profiles (0: none) */
 static const CoopWorldClass *coop_world_pkg_class(u16 profile) {
+    if (coop_wclk_is(profile))
+        return coop_wclk_class(profile); /* (G12) the CLOCK actors: coop_world/w_clock.inc */
     /* (the resident packages' lines: here) */
     return coop_world_lv_class(profile);
 }
@@ -172,12 +199,15 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* ---- the packages' hooks in the core (HOOKS.md: g7b-play, g7b-meet, g7b-frame), one line a package ---- */
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
+    coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
+    coop_g7a_frame(); /* G7a: our player's flags out */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
 static void coop_world_pkg_play(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
+    if (e->type == COOP_WEV_PLY) coop_g7a_play(e); /* G7a: a member's player's flags */
     (void)coop_world_lv_play(e);
 }
 /* our player's collider met cc of t (w its id; kind 2: a puppet, w its aid)
@@ -193,27 +223,30 @@ static void coop_world_level_in(const CoopWorldEv *e) {
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */
 static CoopWid coop_world_pkg_floor(void) {
-    return COOP_WID_NONE;
+    return coop_world_ride_floor(); /* G6 */
 }
 /* our player's place on it: a whole snapshot of wid COOP_WID_RIDE (wid, len, bytes) put
    first in d (room bytes free), its size (0: none) (HOOKS.md g6) */
 static int coop_world_pkg_ride_out(u8 *d, int room) {
-    (void)d; (void)room;
-    return 0;
+    return coop_world_ride_out(d, room); /* G6 */
 }
 /* a member's COOP_WID_RIDE snapshot (d its len bytes; f: its record's frame) (HOOKS.md g6) */
 static void coop_world_pkg_ride_in(int aid, const u8 *d, int len, s16 f) {
-    (void)aid; (void)d; (void)len; (void)f;
+    coop_world_ride_in(aid, d, len, f); /* G6 */
+}
+/* (HOOKS.md g12-clock-ev) a COOP_WEV_STATE / COOP_WEV_CLASS about a CLOCK actor (its class G12's,
+   coop_world/w_clock.inc) that is not G12's own: a package's (G6: 0xf0 FOOT, 0xf1 a lift's departure) */
+static void coop_world_pkg_clock_ev(dActor_c *a, const CoopWorldEv *e) {
+    if (e->type == COOP_WEV_STATE && e->arg[0] == COOP_WSTATE_GO) coop_world_ride_go_ev(a, e); /* G6: a waiting PATH_LIFT's departure */
 }
 /* (HOOKS.md g12-stream) a package's bulk after the snapshots, in the room left (room bytes at d): a whole
    record (wid COOP_WID_STREAM, its len <= COOP_WSNAP_MAX, its bytes), its size (0: none) */
 static int coop_world_pkg_stream_out(u8 *d, int room) {
-    (void)d; (void)room;
-    return 0;
+    return coop_wclk_stream_out(d, room); /* (G12) a CLOCK actor's state, G2's net: coop_world/w_clock.inc */
 }
 /* a member's COOP_WID_STREAM record (d its len bytes; f: its record's frame) */
 static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
-    (void)aid; (void)d; (void)len; (void)f;
+    coop_wclk_stream_in(aid, d, len, f); /* (G12) */
 }
 /* (WP-W, 25/12) the s_event_flags bits a package owns (its events set and clear them): a meeting's union
    of the members' blobs (coop_meet_sync) leaves them. One line a package: m |= its bits */

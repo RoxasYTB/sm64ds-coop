@@ -300,9 +300,9 @@ static void coop_vs_palette_load(void) { /* (d_2d_battle_btm_icon_ncl.bin, rows 
     for (r = 10; r <= 13; r++)
         for (i = 0; i < 16; i++)
             s_vs_palette[r - 10][i] = h[(r - 9) * 16 + i];
-    for (r = 10; r <= 13; r++) { /* (coop_fix_life_icon's cap colours) */
-        s_vs_palette[r - 10][14] = r == 10 ? 6815 : 1343;
-        s_vs_palette[r - 10][15] = r == 10 ? 15199 : 12863;
+    for (r = 10; r <= 13; r++) { /* (coop_fix_life_icon's scale colours: every Yoshi's red-orange) */
+        s_vs_palette[r - 10][14] = 1343;  /* GX_RGB(31, 9, 1) */
+        s_vs_palette[r - 10][15] = 12863; /* GX_RGB(31, 17, 12) */
     }
     s_vs_palette_ok = 1;
     deallocate(h);

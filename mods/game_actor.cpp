@@ -252,6 +252,7 @@ extern daPly_c *g_farthest_player_cache;
 /* sm64ds-coop native sync: like VS (g_session_state), what the local camera
    culls still runs, so every console runs the same actors. */
 extern "C" int coop_sync_cull(dActor_c *a);
+extern "C" int coop_wclk_cull(dActor_c *a); /* (G12, mods/extra/coop_native/clock.inc: coop_sync_cull, then the CLOCK actors' gate) */
 extern "C" u32 coop_sync_render_flags(dActor_c *a);
 int dActor_c::before_behavior()
 {
@@ -267,7 +268,11 @@ int dActor_c::before_behavior()
        measured from the players (the same everywhere), the camera's view is
        kept apart for the drawing; the whole gate there (coop_sync_cull: 2 stop,
        3 run, 0 retail's below; coop_sync_render_flags). */
+#if COOP_NOLS
+    int nc = coop_wclk_cull(this);
+#else
     int nc = coop_sync_cull(this);
+#endif
     if (nc != 0)
         return nc & 1;
     int vsLike = g_session_state;
@@ -319,10 +324,20 @@ int dActor_c::before_behavior()
 }
 
 extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success);
+#if COOP_NOLS
+/* (G12) its update counted, then coop_after_behavior, then a CLOCK actor's
+   extra updates (mods/extra/coop_native/clock.inc) */
+extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success);
+asm void dActor_c::after_behavior(u32 vf_success)
+{
+    b coop_wclk_after_behavior
+}
+#else
 void dActor_c::after_behavior(u32 vf_success)
 {
     coop_after_behavior(this, vf_success); /* fBase_c's, then the views a boss saw go back (mods/extra) */
 }
+#endif
 
 /* Skips render when the area is not showing (0x20), or when the actor is off
    screen (0x08) and m_flags has the profile's 0x02 skip-render bit. */

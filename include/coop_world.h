@@ -336,7 +336,7 @@ void coop_world_held_let(daPly_c *p, int how);    /* it lets go as a release how
 daPly_c *coop_world_held_hands(const dActor_c *a); /* the player that holds a here (0: none) */
 void coop_world_held_carry(daPly_c *p);           /* what it holds carried once its lift is past */
 /* lab counters: 0 grabs out 1 releases out 2 grabs in 3 releases in 4 puppets' grabs taken 5 grabs played
-   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid (9-11 unused) 12 releases played
+   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid 9 frames another's Bob-omb waited for its BOOM (10-11 unused) 12 releases played
    13 no collider known 14 our grabs refused 15 landed 16 Bob-ombs going off out 17 in, played 18 our
    pushes over, out 19 the others', played */
 extern u16 g_coop_held_st[20];

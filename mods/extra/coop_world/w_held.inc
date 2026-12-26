@@ -69,7 +69,7 @@ struct CoopWhTok {
     u8 at[6];     /* where it was let go (x, y, z units, as the event says) */
     s16 ang;      /* its holder's angle then */
     u8 still;     /* frames it has not moved (FLYING) */
-    u8 boom;      /* 1: its going off sent (a Bob-omb ours) */
+    u8 boom;      /* 1: its going off sent (ours) or come (another's) */
     s32 F;        /* our frame of its last change */
 };
 static struct {
@@ -260,23 +260,40 @@ static void coop_wh_boom_out(CoopWhTok *t, const daBmb_c *b) {
     HST(16);
 }
 /* another's: ours goes off there now (its fuse's last frames, as its own
-   landing or hands would have it), unless it is gone off or going off */
+   landing or hands would have it), unless it is gone off */
 static void coop_wh_boom_in(dActor_c *a, const CoopWorldEv *e) {
     daBmb_c *b = (daBmb_c *)a;
     daPly_c *q;
-    if (a->actor_id_value != PROFILE_BOMBHEI || b->m_state == COOP_WH_BMB_RESPAWN ||
-        (b->m_fuse != 0 && b->m_fuse <= COOP_WH_BMB_BOOM))
+    CoopWhTok *t = coop_wh_tok(e->wid);
+    if (a->actor_id_value != PROFILE_BOMBHEI || b->m_state == COOP_WH_BMB_RESPAWN)
         return;
     q = coop_world_held_hands(a);
     if (q != 0 && q == g_players[0])
         return; /* (in our player's hands: our fuse decides) */
+    if (t != 0)
+        t->boom = 1; /* (come: its fuse waits no more, coop_wh_boom_wait) */
     if (q == 0) { /* (in no hands here: where it went off, still) */
         coop_wh_put_at(a, e->arg + 1);
         a->m_horz_speed = 0;
     }
-    b->m_fuse = COOP_WH_BMB_BOOM; /* (daBmb_c::light_fuse) */
+    if (b->m_fuse == 0 || b->m_fuse > COOP_WH_BMB_BOOM)
+        b->m_fuse = COOP_WH_BMB_BOOM; /* (daBmb_c::light_fuse) */
     a->m_flags &= ~ACTOR_MFLAG_CLIP_BEHAVIOR;
     HST(17);
+}
+/* another's in its holder's hands or flying from them: where and when it
+   goes off are its holder's, so its fuse stays at its last frames' start
+   till that comes (coop_wh_boom_in), its holder here; once it lands, as long
+   as it stays its thrower's (COOP_WH_STILL frames) */
+static void coop_wh_boom_wait(CoopWhTok *t, daBmb_c *b) {
+    if (b->m_fuse == 0 || b->m_fuse > COOP_WH_BMB_BOOM || b->m_state == COOP_WH_BMB_RESPAWN) {
+        t->boom = 0;
+        return;
+    }
+    if (t->boom || t->st == COOP_WH_FREE || !coop_w_has(t->holder))
+        return;
+    b->m_fuse = COOP_WH_BMB_BOOM;
+    HST(9);
 }
 
 /* ---- a push block ---- */
@@ -417,8 +434,12 @@ static void coop_wh_frame(void) {
             }
             continue;
         }
-        if (a->actor_id_value == PROFILE_BOMBHEI && t->holder == me)
-            coop_wh_boom_out(t, (const daBmb_c *)a);
+        if (a->actor_id_value == PROFILE_BOMBHEI) {
+            if (t->holder == me)
+                coop_wh_boom_out(t, (const daBmb_c *)a);
+            else
+                coop_wh_boom_wait(t, (daBmb_c *)a);
+        }
         if (a->actor_id_value == PROFILE_PUSHBLOCK) {
             if (t->st == COOP_WH_HELD && t->holder == me && s_w.s.F - t->F > COOP_WH_PUSH_END) {
                 t->st = COOP_WH_FREE; /* (our push is over: where it stopped, out) */

@@ -74,7 +74,7 @@ extern "C" void sound_set_range0(void);
 enum { B2_KBO = 1, B2_KW, B2_KK, B2_EYE, B2_WIG };
 
 /* what we follow of a level's boss (its level part's g_coop_b2_NN, in that overlay's bss: 0 at each
-   load; the lab reads it at the xMAP's address while that level runs): 28 bytes, 36 in debug builds */
+   load; the lab reads it at the xMAP's address while that level runs): 28 bytes, 40 in debug builds */
 struct CoopB2 {
     u16 wid;            /* 0  (kind 0: none followed) */
     u8 kind;            /* 2  B2_* (0: none) */
@@ -89,7 +89,7 @@ struct CoopB2 {
     u8 sent;            /* 15 B2_SENT_*: what of ours went out already */
     u8 talkEnd;         /* 16 B2_TALK_* its talker's console said (0: none yet); Eyerok: 1 once its puppet
                                  talker's talk showed, 2 once our player's did */
-    u8 by;              /* 17 the last B2_HURT's sender */
+    u8 by;              /* 17 the last hit's decider (its B2_HURT's sender, ours too; two to one HP: the lower aid) */
     u8 eyeDecide;       /* 18 Eyerok: the authority's body was picking (its pick goes out) */
     u8 eyePend;         /* 19 Eyerok: the authority's pick not played yet (4..9; 0: none) */
     u8 eyePhase;        /* 20 (its s_fight_phase) */
@@ -102,6 +102,9 @@ struct CoopB2 {
                                  state then), that end's HP) */
     u32 addr;           /* 32 its actor (the lab) */
 #endif
+    u8 cine;            /* 26 (36 in debug builds) the camera rule: its cinematic's trigger, aid + 1 (0: none), its mark
+                                 for its next update (coop_b2_cine_put) */
+    u8 waker;           /* 27 (37) Eyerok: its wake's trigger, aid + 1 (0: asleep; two wakes: the lower aid's) */
 };
 #define B2_SENT_INTRO      1
 #define B2_SENT_INTRO_END  2
@@ -237,7 +240,7 @@ static void coop_b2_place(dActor_c *a, const u8 *d, int angle) {
 typedef struct CoopB2Ops {
     u16 profile; /* its boss's */
     u8 kind;     /* B2_* */
-    u8 pad;
+    u8 cine;     /* 1: its step gives it its camera rule mark (s->cine) each frame */
     int (*hp)(dActor_c *a, int part);                       /* its HP here, by part (-1: none, not known) */
     void (*step)(dActor_c *a, CoopB2 *s);                   /* its own, each frame (its talks, its holds) */
     void (*down)(dActor_c *a, CoopB2 *s);                   /* a copy above the agreed HP: down, by its own damage */
@@ -321,10 +324,28 @@ static void coop_b2_event_with(dActor_c *a, const CoopWorldEv *e, CoopB2 *s, con
             s->hp[part] = hp;
             s->by = e->from;
             o->down(a, s);
+        } else if (part < 3 && hp == s->hp[part] && e->from < s->by) {
+            s->by = e->from; /* (two hits to that HP, decided apart: the lower aid's, alike everywhere) */
         }
         return;
     }
     o->event(a, s, e, q);
+}
+extern daPly_c *g_closest_player_cache; /* closest_player's answer, its actor's update (0: none yet) */
+/* the camera rule (user 26/12: a cinematic takes the camera and the controls of its trigger only; WP-S's
+   coop_native/cine.inc): p's mark, aid + 1 (ours: me1) */
+static u8 coop_b2_tag(const daPly_c *p, u8 me1) {
+    return coop_b2_puppet(p) ? (u8)(coop_world_aid_of((const dActor_c *)p) + 1) : me1;
+}
+/* the mark its step gave it (s->cine), for its update this frame. Another player's: our camera as that update
+   found it, its nearest player that player's puppet (no talk, no lock of ours: the puppet branches below);
+   ours: as retail (our player its talker, the steps' own where a puppet is nearer). A star or a key born in
+   that update takes it (Goomboss's key, Eyerok's and the Wiggler's star) */
+static void coop_b2_cine_put(dActor_c *a, const CoopB2 *s) {
+    u8 t = s->cine;
+    if (t != 0 && t != (u8)(coop_world_me() + 1))
+        t |= COOP_CINE_NEAR;
+    COOP_ACTOR_CINE(a) = (u8)((COOP_ACTOR_CINE(a) & COOP_CINE_HOLD) | t);
 }
 /* each frame, from its level's frame hook (after the core's, before the stage runs) */
 static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
@@ -371,12 +392,17 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
             continue; /* (not known; a remote throw's landing: its thrower's) */
         if (h < s->hp[part]) {
             s->hp[part] = (s8)h;
+            s->by = (u8)coop_world_me(); /* (ours: what that hit sets off, ours) */
             coop_b2_send(s->wid, B2_HURT, (u8)part, (u8)h, B2_HURT_HIT);
             B2ST(12);
         }
     }
+    g_closest_player_cache = 0; /* (its own nearest player: the cache held the last update's, another actor's) */
     o->step(a, s);
     o->down(a, s); /* (a copy not down yet, it could not be then: again) */
+    if (o->cine)
+        coop_b2_cine_put(a, s);
+    g_closest_player_cache = 0;
 }
 
 /* a level's part: its boss's state (that overlay's bss), its class (asked again each use: coop_world_class),
@@ -759,6 +785,8 @@ static int coop_b2_eye_hands_waiting(daIwante_c *b) {
 }
 static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
     int j;
+    u8 me1 = (u8)(coop_world_me() + 1), t;
+    daPly_c *tp;
     /* its attack pattern: the authority's pick (B2_PATTERN), the others' body held at its own */
     if (B2_EYE_IS(b, s_body_decision_state) && s_hands_alive != 0) {
         if (coop_world_am_authority()) {
@@ -786,16 +814,25 @@ static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
         s->hold2 = 0;
     if (!B2_EYE_IS(b, s_body_talk_state))
         s->talkEnd = 0;
-    /* its talk, the nearest a puppet: past its box (no freeze of that player, no box of ours) */
+    /* its talk's player (the camera rule): who woke it (two wakes: the lower aid's), who beat its last hand;
+       none known, the nearest */
+    t = s_hands_alive == 0 ? (u8)(s->by + 1) : s->waker;
+    tp = t != 0 ? coop_b2_ply(t - 1) : b->closest_player();
+    /* its talk, that player a puppet: past its box (no freeze of that player, no box of ours) */
     if (B2_EYE_IS(b, s_body_talk_state) && b->m_sub_state == 0 && b->m_timer2 <= 1) {
-        daPly_c *p = b->closest_player();
-        if (coop_b2_puppet(p)) {
-            b->m_talk_player = p;
+        if (coop_b2_puppet(tp)) {
+            b->m_talk_player = tp;
             b->m_sub_state = 1;
             b->m_state_work1 = 1;
             s->hold = 0;
             s->talkEnd = 0;
             B2ST(7);
+        } else if (coop_b2_puppet(b->closest_player()) && g_players[0] != 0 && g_camera != 0) {
+            g_camera->hold_for_script(); /* (ours, a puppet nearer: its first step for our player, its update's
+                                            would freeze that puppet) */
+            b->m_talk_player = g_players[0];
+            g_players[0]->set_no_control_state(PLAYER_NOCTRL_WATCH_EVENT, -1, 0);
+            b->m_sub_state = 1;
         }
     }
     /* ...then held (its execute returns while m_timer2 counts) till that puppet's talk shows, and while it
@@ -833,8 +870,13 @@ static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
        copy off its console's screen would sleep on, its authority's picks with it) */
     if (s->st == 9 && j != 9 && !(s->sent & B2_SENT_INTRO)) {
         s->sent |= B2_SENT_INTRO;
+        if (s->waker == 0)
+            s->waker = me1;
         coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
     }
+    /* the camera rule: its talks (their lock, their box, the star after the last) its talk's player's (another's:
+       our camera as its update found it) */
+    s->cine = j == 7 ? coop_b2_tag(tp, me1) : 0;
     s->st = (u8)j;
     s->sub = (u8)b->m_sub_state;
 }
@@ -856,9 +898,12 @@ static void coop_b2_eye_force(daIwante_c *b, int part, int hp) {
     }
     B2ST(4);
 }
-/* another copy's wake (its event, its authority's snapshot): ours too, past its dormant state */
-static void coop_b2_eye_wake(daIwante_c *b, CoopB2 *s) {
+/* another copy's wake (its event, its authority's snapshot): ours too, past its dormant state; aid its
+   trigger (two wakes: the lower aid's, while its talk here has not begun) */
+static void coop_b2_eye_wake(daIwante_c *b, CoopB2 *s, int aid) {
     s->sent |= B2_SENT_INTRO; /* (not ours to send) */
+    if (s->waker == 0 || ((u8)(aid + 1) < s->waker && !(B2_EYE_IS(b, s_body_talk_state) && b->m_sub_state != 0)))
+        s->waker = (u8)(aid + 1);
     if (B2_EYE_IS(b, s_body_dormant_state))
         s_completion_count = B2_EYE_WAKE;
 }
@@ -872,7 +917,7 @@ static void coop_b2_eye_event(daIwante_c *b, CoopB2 *s, const CoopWorldEv *e, da
         return;
     }
     if (e->arg[0] == B2_TALK && e->arg[1] == B2_TALK_INTRO) {
-        coop_b2_eye_wake(b, s);
+        coop_b2_eye_wake(b, s, e->from);
         return;
     }
     if (e->arg[0] != B2_PATTERN || j >= 6 || coop_world_am_authority() || e->from != coop_world_authority())
@@ -903,7 +948,7 @@ static void coop_lv17_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
 }
 static void coop_lv17_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     if (d[11] & B2_SNAP_INTRO)
-        coop_b2_eye_wake((daIwante_c *)a, s); /* (its fight began before we came) */
+        coop_b2_eye_wake((daIwante_c *)a, s, coop_world_authority()); /* (its fight began before we came) */
 }
 static u8 coop_lv17_b2_flags(const dActor_c *a) {
     return (char *)((const daIwante_c *)a)->m_state != s_body_dormant_state ? B2_SNAP_INTRO : 0;
@@ -914,7 +959,7 @@ static void coop_lv17_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     coop_b2_eye_force((daIwante_c *)a, part, hp);
 }
 #endif
-static CoopB2Ops s_lv17_b2_ops = {PROFILE_IWANTE, B2_EYE, 0, coop_lv17_b2_hp, coop_lv17_b2_step, coop_lv17_b2_down,
+static CoopB2Ops s_lv17_b2_ops = {PROFILE_IWANTE, B2_EYE, 1, coop_lv17_b2_hp, coop_lv17_b2_step, coop_lv17_b2_down,
                                coop_lv17_b2_event, coop_lv17_b2_take, coop_lv17_b2_flags, B2_TEST(coop_lv17_b2_test)};
 B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_b2_ops)
 #pragma section coop_lv17 end
@@ -959,6 +1004,10 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
             s->hold = 0;
         }
     }
+    /* the camera rule: its talks its talker's (its intro's caller, its stomper; its caller here was the
+       nearest, the first word from elsewhere took it from a puppet's or our box not open yet), its star its
+       last stomper's (another's: our camera as its update found it) */
+    s->cine = g->m_player != 0 ? coop_b2_tag(g->m_player, (u8)(coop_world_me() + 1)) : 0;
     s->st = (u8)g->m_state;
     s->sub = 0;
 #if COOP_DEBUG
@@ -1014,7 +1063,7 @@ static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     coop_b2_wig_force((daHanachan_c *)a, s, hp, coop_world_me());
 }
 #endif
-static CoopB2Ops s_lv26_b2_ops = {PROFILE_HANACHAN, B2_WIG, 0, coop_lv26_b2_hp, coop_lv26_b2_step, coop_lv26_b2_down,
+static CoopB2Ops s_lv26_b2_ops = {PROFILE_HANACHAN, B2_WIG, 1, coop_lv26_b2_hp, coop_lv26_b2_step, coop_lv26_b2_down,
                                coop_lv26_b2_event, coop_lv26_b2_take, 0, B2_TEST(coop_lv26_b2_test)};
 B2_LEVEL(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_b2_ops)
 #pragma section coop_lv26 end
@@ -1040,7 +1089,8 @@ static void coop_b2_kk_vanish(daKuriKing_c *g) {
     g->m_sub_state = B2_KK_DEFEAT_SPAWN_KEY;
 }
 static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
-    daPly_c *ours = g_players[0];
+    daPly_c *ours = g_players[0], *p;
+    u8 me1 = (u8)(coop_world_me() + 1), was = s->cine;
     /* his talks with our player: out */
     if (g->m_state == B2_KK_INTRO_TALK_END && g->m_talk_player == ours && !(s->sent & B2_SENT_INTRO)) {
         coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
@@ -1062,18 +1112,27 @@ static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
     } else if (g->m_state == B2_KK_INTRO_TALK) {
         s->hold = 0;
     }
-    /* his defeat with a puppet the nearest: past its box */
+    /* his defeat: his last hit's player talks to him (the camera rule), a puppet past its box; ours with a
+       puppet nearer: retail's start for our player (his update's asks that puppet: refused) */
     if (g->m_state == B2_KK_KNOCKBACK && g->m_size_index == 0 && g->m_walk_speed == 0 && g->m_anm_model.finished()) {
-        daPly_c *p = g->closest_player();
-        if (coop_b2_puppet(p)) {
+        p = coop_b2_ply(s->by);
+        if (coop_b2_puppet(p))
+            ;
+        else if (ours != 0 && coop_b2_puppet(g->closest_player()) && ours->start_talk(*g, 1))
+            DialogMessage::prepare_talk();
+        else
+            p = 0; /* (ours the nearest: his update's own; ours not ready yet: again) */
+        if (p != 0) {
             if (g->is_anim_playing(B2_KK_ANIM_DAMAGE_B) || g->is_anim_playing(B2_KK_ANIM_DAMAGE_F)) {
                 g->play_anim(B2_KK_ANIM_WAIT_ONCE);
             } else {
                 g->change_state(B2_KK_DEFEAT);
                 g->m_talk_player = p;
-                g->m_sub_state = B2_HOLD_SUB; /* (its box, not ours: held till that player's closes) */
-                s->hold = 0;
-                B2ST(7);
+                if (p != ours) {
+                    g->m_sub_state = B2_HOLD_SUB; /* (its box, not ours: held till that player's closes) */
+                    s->hold = 0;
+                    B2ST(7);
+                }
             }
         }
     }
@@ -1089,6 +1148,17 @@ static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
             coop_b2_kk_vanish(g);
             s->hold = 0;
         }
+    }
+    /* the camera rule: his intro its nearest player's (another's: our camera as his update found it, our view
+       his update held while ours was the nearest let go), his defeat (his talk, his key) his last hit's */
+    if (g->m_state == B2_KK_INTRO_TALK) {
+        s->cine = coop_b2_tag(g->closest_player(), me1);
+        if (was == me1 && s->cine != me1 && g_camera != 0)
+            g_camera->m_flags &= ~CAMERA_FLAG_SCRIPT_HOLD;
+    } else if (g->m_state == B2_KK_DEFEAT) {
+        s->cine = coop_b2_tag(g->m_talk_player, me1);
+    } else {
+        s->cine = g->m_state == B2_KK_KNOCKBACK && g->m_size_index == 0 ? coop_b2_tag(coop_b2_ply(s->by), me1) : 0;
     }
     s->st = (u8)g->m_state;
     s->sub = g->m_sub_state;
@@ -1134,7 +1204,7 @@ static void coop_lv45_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     coop_b2_kk_force((daKuriKing_c *)a, hp);
 }
 #endif
-static CoopB2Ops s_lv45_b2_ops = {PROFILE_KURIKING, B2_KK, 0, coop_lv45_b2_hp, coop_lv45_b2_step, coop_lv45_b2_down,
+static CoopB2Ops s_lv45_b2_ops = {PROFILE_KURIKING, B2_KK, 1, coop_lv45_b2_hp, coop_lv45_b2_step, coop_lv45_b2_down,
                                coop_lv45_b2_event, coop_lv45_b2_take, 0, B2_TEST(coop_lv45_b2_test)};
 B2_LEVEL(45, SUBLEVEL_EX_MARIO, PROFILE_KURIKING, s_lv45_b2_ops)
 #pragma section coop_lv45 end

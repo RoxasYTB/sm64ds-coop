@@ -305,24 +305,79 @@ extern "C" u8 s_num_entrance_objs;
 static int coop_entrance_near(s32 dx, s32 dz) {
     return dx > -COOP_ENTRANCE_NEAR && dx < COOP_ENTRANCE_NEAR && dz > -COOP_ENTRANCE_NEAR && dz < COOP_ENTRANCE_NEAR;
 }
+/* An aid with no spot at its entrance (no block, no record of its own near
+   id's: BoB's aids 1 and 2, DDD's 2 and 3, the castle's 2nd floor, the boss
+   arenas) stood on record id inside the others, who were pushed off one
+   another's late copies, together (BoB 26/12: aids 0-2 on one spot 8 s,
+   then off +500 in x with no input). From its spawn it is set COOP_PLACE_D
+   from id by aid, in id's facing: aid 1 to the left, 2 ahead right, 3
+   ahead left (out of each other's bodies, in the camera's view; at least
+   107 from any other aid's spot over every level's entrances, B's
+   e3check.py, 26/12: aids 2 and 3 to the side fell within 50 of WF's,
+   CCM's and RCT's row, 9 in SL's igloo), onto a floor
+   one stands on as on id's, by the player's own probe at both
+   (probe_surfaces): one there, COOP_PLACE_DY from id's in height, not lava,
+   a death floor or quicksand (types 1, 4-9, 19: check_ground_events,
+   update_quicksand) nor a slippery class (3-5: floor_is_slippery), water
+   over it only as over id's, no wall between them 80 above the floors. Else it
+   stays on id, as before. Each console sets its own player by the same
+   rule: one spot on all 4. */
+#define COOP_PLACE_D 150
+#define COOP_PLACE_DY 50
+#define COOP_NO_FLOOR ((s32)0x80000000) /* (the probe's PLY_NO_FLOOR_Y) */
+static const u16 s_place_ang[3] = {0x4000, 0xe000, 0x2000}; /* aid 1, 2, 3: off id's facing */
+static void coop_own_place(daPly_c *p, const LVLOverlay::CourseObject *e0, int aid) {
+    FxVec3 o = p->m_pos, a;
+    s32 g0, gy, w0;
+    u16 t = (u16)(e0->rot.y + s_place_ang[aid - 1]);
+    if ((o.x >> 12) != e0->x || (o.z >> 12) != e0->z)
+        return; /* (not on its spawn: set already) */
+    p->probe_surfaces();
+    g0 = p->m_probed_ground_y;
+    w0 = p->m_water_surface_y > g0; /* (water over id's floor) */
+    p->m_pos.x += FX_SinIdx(t >> 4) * COOP_PLACE_D;
+    p->m_pos.z += FX_CosIdx(t >> 4) * COOP_PLACE_D;
+    p->probe_surfaces();
+    gy = p->m_probed_ground_y;
+    a = p->m_pos;
+    a.y = (s32)((u32)gy + FX32_CONST(80));
+    o.y = (s32)((u32)g0 + FX32_CONST(80));
+    if (g0 == COOP_NO_FLOOR || gy == COOP_NO_FLOOR || ((0x803f2u >> (p->m_surface_type & 31)) & 1) ||
+        p->m_floor_class >= 3 || (p->m_water_surface_y > gy) != w0 || gy - g0 > FX32_CONST(COOP_PLACE_DY) || g0 - gy > FX32_CONST(COOP_PLACE_DY) || p->detect_raycast_clsn(o, a, false)) {
+        p->m_pos.x = o.x; /* (stays on id) */
+        p->m_pos.z = o.z;
+        p->probe_surfaces(); /* (its own floor again: the spot's till its next ground step) */
+    } else if (gy > g0)
+        p->m_pos.y += gy - g0;
+    p->m_prev_pos = p->m_pos;
+    coop_log(336, aid, p->m_pos.x != o.x || p->m_pos.z != o.z, g0 == COOP_NO_FLOOR || gy == COOP_NO_FLOOR ? -524288 : (gy - g0) >> 12);
+    /* 336 place: aid, set (0: on id), the spot's floor above id's (-524288: no floor at one) */
+}
 void coop_own_entrance(void) {
     const LVLOverlay::CourseObject *e = (const LVLOverlay::CourseObject *)s_entrance_objs;
     daPly_c *p = g_players[0];
-    int id = g_current_entrance_id, k = id + (coop_get_local_aid() & 3);
+    int id = g_current_entrance_id, aid = coop_get_local_aid() & 3, k = id + aid;
     s32 dx, dz;
-    if (e == 0 || p == 0 || k >= s_num_entrance_objs)
+    if (e == 0 || p == 0 || id >= s_num_entrance_objs)
         return;
     if (!coop_entrance_near((p->m_pos.x >> 12) - e[id].x, (p->m_pos.z >> 12) - e[id].z))
         return; /* (far from its entrance: a cutscene's spot) */
-    dx = e[k].x - e[id].x;
-    dz = e[k].z - e[id].z;
-    coop_log(12, k, dx, dz); /* 12 entrance record, its offset from id's */
-    if (coop_entrance_near(dx, dz)) {
-        p->m_pos.x = (s32)e[k].x << 12;
-        p->m_pos.y = (s32)e[k].y << 12;
-        p->m_pos.z = (s32)e[k].z << 12;
-        p->m_angle.y = e[k].rot.y;
+    if (k < s_num_entrance_objs) {
+        dx = e[k].x - e[id].x;
+        dz = e[k].z - e[id].z;
+        coop_log(12, k, dx, dz); /* 12 entrance record, its offset from id's */
+        if (coop_entrance_near(dx, dz)) {
+            p->m_pos.x = (s32)e[k].x << 12;
+            p->m_pos.y = (s32)e[k].y << 12;
+            p->m_pos.z = (s32)e[k].z << 12;
+            p->m_angle.y = e[k].rot.y;
+            return; /* (aid 0 always: id itself) */
+        }
     }
+    if (coop_entrance_spread(p))
+        s_spread = 0; /* (its block's spot first, as coop_spread_step: no sideways step) */
+    else
+        coop_own_place(p, &e[id], aid); /* (no spot of its own: beside id) */
 }
 static void coop_spread_step(void) {
     daPly_c *p = g_players[0];

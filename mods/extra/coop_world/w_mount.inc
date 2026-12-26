@@ -1,6 +1,6 @@
 /* coop_world/w_mount.inc: WP-H, the mounts and the carriers with no lockstep
-   (1.4): Hoot (OWL), Dorrie (DOSSY), the cage's Ukiki (MONKEY_STAR) and its
-   cage (HM_BASKET). A part of classes.inc (coop_world.cpp, Thumb: s_w and
+   (1.4): Hoot (OWL), Dorrie (DOSSY), the cage's Ukiki (MONKEY_STAR) and, by
+   it, its cage (HM_BASKET). A part of classes.inc (coop_world.cpp, Thumb: s_w and
    G6's w_ride.inc are in reach; one function in ARM, coop_wph_release_owl,
    for mods/player_states.cpp's branch).
 
@@ -47,8 +47,7 @@
    puppet never talks); its end goes out (COOP_WPH_MKY_TALKED), the copies
    still waiting for a talk jump onto the cage then. Each copy pushes its
    own cage off and its own star comes out of it (WP-S: one star for all,
-   by its number); the first fall goes out (COOP_WPH_CAGE_FALL) and a copy
-   whose cage still stands 3 s later pushes it off. Our player's talk there
+   by its number: the cage has no line of its own). Our player's talk there
    ends by our player even when a puppet comes nearer meanwhile (retail asks
    its closest player each frame: our player's box would wait for good).
 
@@ -56,12 +55,10 @@
      0x50 WAKE   (owl) arg[1..6] its anchor (x, y, z: units)
      0x58 CAGE   (Ukiki) its holder said yes: arg[1..6] where (x, y, z)
      0x59 TALKED (Ukiki) its talk at the cage over: arg[1..6] where, arg[7] its angle >> 8
-     0x5a FALL   (cage) pushed off (arg[1..2]: the level clock)
    Codes 0xf0.. on Ukiki's id are G5's (coop_world_held_event). */
 #include "game/actors/npc/hoot.h"
 #include "game/actors/npc/dorrie.h"
 #include "game/actors/enemy/ukiki.h"
-#include "game/actors/object/ukiki_cage.h"
 #include "engine/file/shared_file_ref.h"
 #include "engine/math/vector3.h"
 #include "game/player/player_dialog_ids.h" /* (PLAYER_TALK_HELD) */
@@ -75,9 +72,8 @@ extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (
    4 our player let go (two at once) 5 owl snapshots taken 6 owl copies woken by a snapshot
    7 Dorrie claims (rider) 8 Dorrie claims (head) 9 Dorrie snapshots out (ridden) 10 taken
    11 taken while our player is lifted (state kept) 12 Ukiki CAGE out 13 CAGE in 14 TALKED out
-   15 TALKED in (played) 16 FALL out 17 FALL in 18 cages pushed off late 19 our talk ended by us
-   (a puppet nearer) 20 Dorrie gives 21 owl talks claimed */
-u32 g_coop_wph_st[24];
+   15 TALKED in (played) 16 our talk ended by us (a puppet nearer) 17 Dorrie gives 18 owl talks claimed */
+u32 g_coop_wph_st[20];
 #define WPH_ST(i) (g_coop_wph_st[i]++)
 #else
 #define WPH_ST(i) ((void)0) /* (lean, release: no counters) */
@@ -86,7 +82,6 @@ u32 g_coop_wph_st[24];
 #define COOP_WPH_OWL_WAKE    0x50
 #define COOP_WPH_MKY_CAGE    0x58
 #define COOP_WPH_MKY_TALKED  0x59
-#define COOP_WPH_CAGE_FALL   0x5a
 #define COOP_WPH_SCAN        32  /* frames between two looks for our objects (each frame: the ones found) */
 
 static void coop_wph_sync(void); /* (the level's lines put right: below) */
@@ -135,17 +130,6 @@ static void coop_wph_send(CoopWid w, u8 code, const u8 *arg, int n) {
         MI_CpuCopy8(arg, e.arg + 1, (u32)n);
     coop_world_send(&e);
 }
-/* three quarters of the gap now (the rest with the next one), all of it past 400 units */
-static void coop_wph_ease(dActor_c *a, s32 tx, s32 ty, s32 tz, int y) {
-    s32 ex = tx - a->m_pos.x, ey = y ? ty - a->m_pos.y : 0, ez = tz - a->m_pos.z;
-    if (coop_w_abs(ex) + coop_w_abs(ey) + coop_w_abs(ez) <= (400 << 12)) {
-        ex -= ex >> 2;
-        ey -= ey >> 2;
-        ez -= ez >> 2;
-    }
-    a->m_pos.x += ex; a->m_pos.y += ey; a->m_pos.z += ez;
-    a->m_prev_pos.x += ex; a->m_prev_pos.y += ey; a->m_prev_pos.z += ez;
-}
 
 /* ======== Hoot (daOwl_c) ======== */
 extern daOwl_c::MachineState s_dormant_state;
@@ -153,7 +137,6 @@ extern daOwl_c::MachineState s_owl_hover_state;
 extern daOwl_c::MachineState s_owl_talk_state;
 extern daOwl_c::MachineState s_carrying_state;
 extern daOwl_c::MachineState s_owl_return_state;
-#define COOP_WPH_OWLS        2  /* owls followed at once (one a level in retail) */
 #define COOP_WPH_OWL_SNAP    13 /* x, y, z (s16 units), its angle y, its wander's >> 8, state | talk << 3, opacity, timer, bob >> 8 */
 #define COOP_WPH_OWL_EVERY   8  /* frames between two snapshots while it hovers (and one at each change) */
 #define COOP_WPH_OWL_OPAQUE  0x1f
@@ -175,7 +158,7 @@ static struct {
     s8 level;
     u8 on;
     s32 scanF;
-    CoopWphOwl owl[COOP_WPH_OWLS];
+    CoopWphOwl owl; /* (one a level in retail: a second one runs on each console alone) */
 } s_wph = {-2};
 static int coop_wph_owl_st(const daOwl_c *o) {
     const daOwl_c::MachineState *s = o->m_current_state;
@@ -192,23 +175,18 @@ static int coop_wph_owl_st(const daOwl_c *o) {
     return COOP_WPH_OS_NONE;
 }
 static CoopWphOwl *coop_wph_owl_rec(CoopWid w, int make) {
-    int k;
-    CoopWphOwl *free = 0;
+    CoopWphOwl *r = &s_wph.owl;
     if (w == COOP_WID_NONE)
         return 0;
-    for (k = 0; k < COOP_WPH_OWLS; k++) {
-        if (s_wph.owl[k].w == w)
-            return &s_wph.owl[k];
-        if (free == 0 && s_wph.owl[k].w == COOP_WID_NONE)
-            free = &s_wph.owl[k];
-    }
-    if (!make || free == 0)
-        return 0;
-    MI_CpuClear8(free, sizeof(*free));
-    free->w = w;
-    free->st = COOP_WPH_OS_NONE;
-    free->rider = COOP_AID_NONE;
-    return free;
+    if (r->w == w)
+        return r;
+    if (!make || r->w != COOP_WID_NONE)
+        return 0; /* (a second owl: each console runs it alone) */
+    MI_CpuClear8(r, sizeof(*r));
+    r->w = w;
+    r->st = COOP_WPH_OS_NONE;
+    r->rider = COOP_AID_NONE;
+    return r;
 }
 /* its decider's aid (its owner, else the authority) */
 static u8 coop_wph_decider(CoopWid w) {
@@ -265,17 +243,16 @@ static void coop_wph_owl_take(dActor_c *a, const u8 *d, s32 age) {
     CoopWphOwl *r = (coop_wph_sync(), coop_wph_owl_rec(w, 1));
     daPly_c *p0 = g_players[0], *talker = coop_wph_pup(coop_wph_decider(w));
     int st = coop_wph_owl_st(o), sst = d[9] & 7, stalk = (d[9] >> 3) & 3;
-    FxVec3 t;
+    u8 p[COOP_WSNAP_POS];
     if (r == 0 || st == COOP_WPH_OS_CARRY || st == COOP_WPH_OS_NONE)
         return; /* (in its rider's hands: the records say where) */
     if (sst != COOP_WPH_OS_HOVER && sst != COOP_WPH_OS_TALK)
         return;
-    coop_wph_get_xyz(&t, d);
     if (st == COOP_WPH_OS_DORMANT) { /* awake there, asleep here (a wake not seen: a member come late) */
         if (!r->anchorOk) {
-            r->ax = (s16)(t.x >> 12);
-            r->ay = (s16)(t.y >> 12);
-            r->az = (s16)(t.z >> 12);
+            r->ax = (s16)coop_w_get16(d);
+            r->ay = (s16)coop_w_get16(d + 2);
+            r->az = (s16)coop_w_get16(d + 4);
             r->anchorOk = 1;
         }
         coop_wph_owl_wake(o, r, talker);
@@ -296,13 +273,15 @@ static void coop_wph_owl_take(dActor_c *a, const u8 *d, s32 age) {
     } else if (sst == COOP_WPH_OS_HOVER && st == COOP_WPH_OS_TALK && (p0 == 0 || o->m_talk_target != p0)) {
         o->change_state(&s_owl_hover_state);
     }
+    MI_CpuCopy8(d, p, 8); /* (x, y, z, its angle: the core's position snapshot, its step below) */
+    p[8] = p[9] = p[10] = 0;
     if (sst == COOP_WPH_OS_HOVER) { /* carried on by its step for age frames */
         u32 i = (u16)coop_w_get16(d + 6) >> 4;
-        t.x += FX_SinIdx(i) * COOP_WPH_OWL_STEP * age;
-        t.z += FX_CosIdx(i) * COOP_WPH_OWL_STEP * age;
+        p[8] = (u8)(s8)((FX_SinIdx(i) * COOP_WPH_OWL_STEP) >> 12);
+        p[10] = (u8)(s8)((FX_CosIdx(i) * COOP_WPH_OWL_STEP) >> 12);
         o->m_owl_scratch = (s32)((u32)d[12] << 8) + 0x200 * age; /* (its bob's phase: update_hover's step) */
     }
-    coop_wph_ease(a, t.x, t.y, t.z, 1);
+    coop_world_take_pos(a, p, age);
     o->m_prev_angle.y = (s16)coop_w_get16(d + 6);
     o->m_wander_angle_y = (s16)((u32)d[8] << 8);
     o->m_state_timer = (u16)(d[11] > age ? d[11] - age : 0);
@@ -351,7 +330,7 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     }
     if (r->st != COOP_WPH_OS_TALK && st == COOP_WPH_OS_TALK && p0 != 0 && o->m_talk_target == p0) {
         coop_world_claim(w); /* our player's talk: its pose and its end from here */
-        WPH_ST(21);
+        WPH_ST(18);
     }
     if (ours) {
         if (r->rider != me) {
@@ -399,7 +378,7 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     r->st = (u8)coop_wph_owl_st(o);
 }
 
-/* ======== the cage's Ukiki (daMky_c) and its cage (daObjHmBskt_c) ======== */
+/* ======== the cage's Ukiki (daMky_c): its cage follows it on each console ======== */
 extern AnimationFileRef g_monkey_run_animation_file;
 extern AnimationFileRef g_monkey_wait3_animation_file;
 #define COOP_WPH_MKY_STAR_GRABBED 4  /* ukiki.cpp's STATE_* */
@@ -410,16 +389,12 @@ extern AnimationFileRef g_monkey_wait3_animation_file;
 #define COOP_WPH_PUSH_TALK        2
 #define COOP_WPH_PUSH_WAIT_TALK   3
 #define COOP_WPH_PUSH_TURN_TO_CAGE 4
-#define COOP_WPH_PUSH_JUMP_OFF    9
-#define COOP_WPH_PUSH_GONE        10
 #define COOP_WPH_MKY_MSG          0xbd /* MKY_MSG_ST_PUSH_CAGE_MAIN */
-#define COOP_WPH_CAGE_LATE        180  /* level clock frames a copy's cage may stand after the first fell */
 static struct {
-    CoopWphRef mky, cage;
+    CoopWphRef mky;
     s32 mkySt;
     u8 mkySub, forced;   /* forced: its talk's end played from an event (not ours to tell) */
-    u8 sentCage, sentTalk, sentFall, gotFall;
-    s32 fallClock;
+    u8 sentCage, sentTalk;
 } s_wph_mky;
 static void coop_wph_mky_take(dActor_c *a, const u8 *d, s32 age) {
     daMky_c *m = (daMky_c *)a;
@@ -486,20 +461,8 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
         }
     }
 }
-static void coop_wph_cage_ev(dActor_c *a, const CoopWorldEv *e) {
-    (void)a;
-    if (e->type != COOP_WEV_CLASS || e->arg[0] != COOP_WPH_CAGE_FALL)
-        return;
-    coop_wph_sync();
-    if (s_wph_mky.gotFall)
-        return;
-    s_wph_mky.gotFall = 1;
-    s_wph_mky.fallClock = s_w.clock;
-    WPH_ST(17);
-}
 static void coop_wph_mky_frame(void) {
     daMky_c *m = (daMky_c *)coop_wph_ref(&s_wph_mky.mky);
-    daObjHmBskt_c *c = (daObjHmBskt_c *)coop_wph_ref(&s_wph_mky.cage);
     daPly_c *p0 = g_players[0];
     u8 arg[7];
     if (m != 0) {
@@ -529,7 +492,7 @@ static void coop_wph_mky_frame(void) {
                     p0->has_finished_talking();
                     m->m_anm_model.set_anim((BCAFile *)g_monkey_run_animation_file.file_ptr, ANIM_LOOP, FX32_ONE, 0);
                     m->m_sub_state = COOP_WPH_PUSH_TURN_TO_CAGE;
-                    WPH_ST(19);
+                    WPH_ST(16);
                 }
                 sub = m->m_sub_state;
             }
@@ -543,37 +506,17 @@ static void coop_wph_mky_frame(void) {
             s_wph_mky.sentTalk = 1;
             WPH_ST(14);
         }
-        if (st == COOP_WPH_MKY_PUSH_CAGE && sub >= COOP_WPH_PUSH_GONE && s_wph_mky.mkySub < COOP_WPH_PUSH_GONE &&
-            !s_wph_mky.gotFall && !s_wph_mky.sentFall && c != 0) {
-            coop_w_put16(arg, (u32)s_w.clock); /* the first cage off: the late copies' safety net */
-            coop_wph_send(coop_world_wid(c), COOP_WPH_CAGE_FALL, arg, 2);
-            s_wph_mky.sentFall = 1;
-            WPH_ST(16);
-        }
         s_wph_mky.mkySt = st;
         s_wph_mky.mkySub = (u8)sub;
-    }
-    if (s_wph_mky.gotFall && c != 0 && c->m_vert_accel == 0 && s_w.clock - s_wph_mky.fallClock > COOP_WPH_CAGE_LATE) {
-        if (m != 0 && m->m_state == COOP_WPH_MKY_PUSH_CAGE && m->m_sub_state >= COOP_WPH_PUSH_TURN_TO_CAGE &&
-            m->m_sub_state < COOP_WPH_PUSH_JUMP_OFF) {
-            m->m_sub_state = COOP_WPH_PUSH_JUMP_OFF; /* its jump off now: the cage falls as there */
-        } else {
-            c->m_vert_accel = -FX32_CONST(2);
-            c->m_terminal_velocity = -FX32_CONST(60);
-        }
-        s_wph_mky.gotFall = 0;
-        WPH_ST(18);
     }
 }
 
 /* ======== each frame, before the stage (classes.inc's coop_world_pkg_frame) ======== */
 static void coop_wph_level(void) {
-    int k;
     s_wph.level = (s8)s_w.s.level;
     s_wph.on = s_w.on;
     s_wph.scanF = s_w.s.F - COOP_WPH_SCAN;
-    for (k = 0; k < COOP_WPH_OWLS; k++)
-        s_wph.owl[k].w = COOP_WID_NONE;
+    s_wph.owl.w = COOP_WID_NONE;
     MI_CpuClear8(&s_wph_mky, sizeof(s_wph_mky));
     s_wph_mky.mkySt = -1;
 }
@@ -583,28 +526,18 @@ static void coop_wph_sync(void) {
         coop_wph_level();
 }
 static void coop_wph_scan(void) {
-    dActor_c *a;
-    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
-        u32 id = a->actor_id_value;
-        if (a->should_be_killed)
-            continue;
-        if (id == PROFILE_OWL) {
-            CoopWphOwl *r = coop_wph_owl_rec(coop_world_wid(a), 1);
-            if (r != 0 && coop_wph_ref(&r->ref) == 0) {
-                coop_wph_ref_set(&r->ref, a);
-                r->st = (u8)coop_wph_owl_st((daOwl_c *)a);
-            }
-        } else if (id == PROFILE_MONKEY_STAR) {
-            if (coop_wph_ref(&s_wph_mky.mky) == 0)
-                coop_wph_ref_set(&s_wph_mky.mky, a);
-        } else if (id == PROFILE_HM_BASKET) {
-            if (coop_wph_ref(&s_wph_mky.cage) == 0)
-                coop_wph_ref_set(&s_wph_mky.cage, a);
-        }
+    dActor_c *a = dActor_c::find_with_actor_id(PROFILE_OWL, 0);
+    CoopWphOwl *r;
+    if (a != 0 && (r = coop_wph_owl_rec(coop_world_wid(a), 1)) != 0 && coop_wph_ref(&r->ref) == 0) {
+        coop_wph_ref_set(&r->ref, a);
+        r->st = (u8)coop_wph_owl_st((daOwl_c *)a);
     }
+    if (coop_wph_ref(&s_wph_mky.mky) == 0)
+        coop_wph_ref_set(&s_wph_mky.mky, dActor_c::find_with_actor_id(PROFILE_MONKEY_STAR, 0));
 }
 static void coop_wph_frame(void) {
-    int k;
+    CoopWphOwl *r = &s_wph.owl;
+    daOwl_c *o;
     if (!s_w.on) {
         s_wph.on = 0;
         return;
@@ -614,12 +547,9 @@ static void coop_wph_frame(void) {
         s_wph.scanF = s_w.s.F;
         coop_wph_scan();
     }
-    for (k = 0; k < COOP_WPH_OWLS; k++) {
-        CoopWphOwl *r = &s_wph.owl[k];
-        daOwl_c *o = r->w != COOP_WID_NONE ? (daOwl_c *)coop_wph_ref(&r->ref) : 0;
-        if (o != 0)
-            coop_wph_owl_frame(r, o);
-    }
+    o = r->w != COOP_WID_NONE ? (daOwl_c *)coop_wph_ref(&r->ref) : 0;
+    if (o != 0)
+        coop_wph_owl_frame(r, o);
     coop_wph_mky_frame();
 }
 
@@ -704,18 +634,23 @@ static void coop_wph_dsy_take(dActor_c *a, const u8 *d, s32 age) {
     daPly_c *p0 = g_players[0];
     s32 sp = (s32)d[6] << 10, ang = (s16)coop_w_get16(d + 4), av = (s32)(s8)d[7] << 2;
     s32 st = d[8] & 3, sst = (d[8] >> 2) & 3, an = (d[8] >> 4) & 3, fr = d[9] + age;
-    s32 tx = (s32)(s16)coop_w_get16(d) << 12, tz = (s32)(s16)coop_w_get16(d + 2) << 12, ea;
+    s32 ea;
     BCAFile *file;
     u32 i;
+    u8 p[COOP_WSNAP_POS];
     if (age < 0)
         age = 0;
     ang += av * age;
     i = (u16)ang >> 4;
-    tx += ((sp * FX_SinIdx(i)) >> 12) * age; /* (carried on by its swim for age frames: speed <= 7 units, 32 bits) */
-    tz += ((sp * FX_CosIdx(i)) >> 12) * age;
-    coop_wph_ease(a, tx, 0, tz, 0);
     ea = (s16)(ang - y->m_angle.y);
-    y->m_angle.y = (s16)(y->m_angle.y + ea - (ea >> 2));
+    p[0] = d[0]; p[1] = d[1]; /* (the core's position snapshot: x, its own y, z, its angle eased, its swim's step) */
+    coop_w_put16(p + 2, (u32)((y->m_pos.y + 0x800) >> 12));
+    p[4] = d[2]; p[5] = d[3];
+    coop_w_put16(p + 6, (u16)(y->m_angle.y + ea - (ea >> 2)));
+    p[8] = (u8)(s8)((sp * FX_SinIdx(i)) >> 24); /* (speed < 64 units, 32 bits) */
+    p[9] = 0;
+    p[10] = (u8)(s8)((sp * FX_CosIdx(i)) >> 24);
+    coop_world_take_pos(a, p, age);
     y->m_prev_angle.y = y->m_angle.y;
     y->m_horz_speed = sp;
     y->m_ang_vel_y = (s16)av;
@@ -802,7 +737,7 @@ static void coop_wph_dsy_frame(void) {
         for (k = 0; k < 4; k++)
             if (coop_wph_pup(k) != 0 && s_w.pup[k].floorWid == w) {
                 coop_world_give(w, (u8)k); /* (our player off it: to one who stands on it) */
-                WPH_ST(20);
+                WPH_ST(17);
                 break;
             }
     }

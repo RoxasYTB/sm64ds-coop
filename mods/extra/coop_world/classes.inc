@@ -176,7 +176,6 @@ static const CoopWorldClass s_coop_world_classes[] = {
        Hazy Maze Cave's package (coop_lv13_wph) */
     {PROFILE_OWL, COOP_WPH_OWL_SNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wph_owl_put, coop_wph_owl_take, coop_wph_owl_ev, coop_wph_owl_want},
     {PROFILE_MONKEY_STAR, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wph_mky_take, coop_wph_mky_ev, 0},
-    {PROFILE_HM_BASKET, 0, 0, 0, 0, coop_wph_cage_ev, 0},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

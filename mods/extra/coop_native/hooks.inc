@@ -28,6 +28,9 @@ static void coop_cap_player_hooks(void) {
     coop_hook(_ZN7daPly_c10has_no_capEv, (void *)&coop_has_no_cap, 0);
     coop_hook(_ZN7daPly_c17is_collecting_capEv, (void *)&coop_is_collecting_cap, 0);
     coop_hook(_ZN7daPly_c11take_damageEii, (void *)&coop_take_damage, s_take_damage_t);
+#if COOP_NOLS
+    coop_g7a_hooks(); /* the effect functions do nothing on a puppet (G7a: coop_world/w_g7a.inc) */
+#endif
 }
 static void coop_cap_hooks(void) {
     coop_hook(_ZN9SaveImage19has_player_lost_capEv, (void *)&coop_cap_has_lost, 0);

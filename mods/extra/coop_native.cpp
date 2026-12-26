@@ -73,3 +73,6 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/shadows_fx.inc"
 #include "coop_native/hooks.inc"
 #include "coop_native/lab.inc"
+#if COOP_NOLS
+#include "coop_native/clock.inc" /* (G12) the CLOCK actors' phase */
+#endif

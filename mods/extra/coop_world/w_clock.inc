@@ -1,0 +1,433 @@
+/* coop_world/w_clock.inc (G12): the CLOCK actors' phase (include/coop_world.h,
+   COOP_WCF_TICK; their per-actor half: coop_native/clock.inc).
+   Each copy of such an actor counts its updates (its tick, COOP_ACTOR_TICK):
+   the copies of two consoles are in phase when their ticks are the same at the
+   same session frame. Its decider (the level authority: these have no owner)
+   sends how far its tick is behind its session frame (lag = F - tick), with
+   that frame's low byte and the level's band (g_level_entry_band: TTC's
+   speed, WDW's water; WP-W's values). Here, a copy whose lag is larger (it
+   came later, or it stood out of every player's view here a while longer) is
+   updated again in the same frames, COOP_WCLK_RUNS at most a frame, till both
+   lags match; one whose lag is smaller holds a frame. Then both run the same
+   updates at the same frames: retail's own code, its randomness drawn by its
+   tick (coop_sync_rng), its stops out of the players' view the same on every
+   console (coop_view_r: every player's view, puppets' too; a copy behind
+   catches up while stopped, unseen). A gap too long
+   to replay (past COOP_WCLK_COPY_AT) is G2's net's: the whole state from its
+   decider, below. */
+#define COOP_WCLK_FIX    24   /* corrections due at once */
+#define COOP_WCLK_RUNS   8    /* an actor's extra updates a frame */
+#define COOP_WCLK_BUDGET 48   /* every actor's a frame */
+#define COOP_WCLK_TRANS  60   /* frames (2 s): a snapshot older than this, or of another session frame's count, is dropped */
+#define COOP_WCLK_AHEAD  30   /* frames: or newer than our F by more (a member's clock a few frames behind its authority's: 5 seen in 4P) */
+#define COOP_WCLK_FAR    7200 /* frames (4 min): a gap past this is not replayed */
+/* the lab's counters: 0 snapshots put, 1 taken, 2 dropped (too old, another
+   session's), 3 corrections set, 4 frames held, 5 extra updates, 6 bands
+   taken, 7 the largest gap seen (frames), 8 taken in phase (same tick at the
+   same frame), 9 taken out of phase, 10 copies asked, 11 copies taken, 12
+   copies sent (as the decider), 13 copy records sent */
+extern "C" {
+u32 g_coop_wclk_st[14];
+u8 g_coop_wclk_n;  /* corrections due (each CLOCK actor's gate reads it: 0, nothing to look up) */
+u8 g_coop_wclk_cp; /* 1: a copy here stands still while its state comes (coop_wclk_held) */
+}
+static void coop_world_pkg_clock_ev(dActor_c *a, const CoopWorldEv *e); /* (classes.inc, HOOKS.md g12-clock-ev) a
+                 COOP_WEV_STATE / COOP_WEV_CLASS about a CLOCK actor that is not G12's (G6's 0xf0, 0xf1) */
+struct CoopWClkFix {
+    u16 wid, lag; /* its decider's lag (F - tick) */
+};
+#if COOP_WCLK_COPY /* (G2's net, below) */
+#define COOP_WCLK_COPY_AT 3600 /* frames (2 min): a gap past this is copied (2 words a frame: ~3 min for TTC's 57), not replayed (48 a frame) */
+#define COOP_WCLK_EV_COPY 0x40 /* (COOP_WEV_CLASS arg[0]) its decider: send its state */
+#define COOP_WCLK_EV_DONE 0x41 /* (COOP_WEV_CLASS arg[0]) its state is in here */
+#define COOP_WCLK_OFS     0x5c /* copied from m_pos on */
+#define COOP_WCLK_CW      2    /* words a record */
+#define COOP_WCLK_MAXW    232  /* words at most past m_pos (a 0x400-byte actor) */
+#define COOP_WCLK_CHDR    6    /* a record's bytes before its words: wid, Tc, its first word / CW, its words' skip bits */
+#define COOP_WCLK_COPYS   ((COOP_WCLK_MAXW + COOP_WCLK_CW - 1) / COOP_WCLK_CW)
+struct CoopWClkOut {
+    u32 *buf;              /* its nw words at Tc, then their skip bits */
+    u16 wid, Tc, nw, next; /* its actor, its tick then, its words, the next record */
+    s32 t0;
+    u8 rounds, mask;       /* its rounds sent, the members taking it (each one's COPY in, its DONE out) */
+};
+struct CoopWClkIn {
+    u16 wid, Tc, nc, lag; /* the copy we take: its actor, its decider's tick, its records, its decider's lag */
+    u8 st, lagOk;         /* 0 none, 1 asked, 2 taking (it stands still); its lag known (a snapshot meanwhile) */
+    s32 t;                /* when it was asked, or its last record */
+    u32 got[(COOP_WCLK_COPYS + 31) / 32];
+};
+#endif
+static struct { /* (one place: Thumb's literals) */
+    CoopWClkFix fix[COOP_WCLK_FIX];
+    s32 lastF;
+    u32 shift; /* the corrections that are coop_wclk_shift's (bit k: fix[k]; its decider keeps those) */
+    u8 runs, bandT, scan, wantN;
+    s8 level;
+#if COOP_WCLK_COPY
+    u16 needN;
+    u32 heapLo, uLo, uHi;           /* this console's pointers' and actors' numbers' bands (coop_wclk_bands) */
+    u32 need[COOP_WID_DIDS / 32];   /* level objects whose gap asks for a copy */
+    CoopWClkOut out;
+    CoopWClkIn in;
+#if COOP_WCLK_COPY == 2
+    s32 netF; /* the last frame its level's net ran (w_clock_net.inc in that overlay) */
+#endif
+#endif
+} s_wc;
+
+#ifndef COOP_WPW_BAND /* (WP-W's coop_wpw_band_out / coop_wpw_band_in, include/coop_world.h: until then, the band alone) */
+extern unsigned char g_level_entry_band;
+static u8 coop_wpw_band_out(void) { return g_level_entry_band; }
+static void coop_wpw_band_in(u8 b) { g_level_entry_band = b; }
+#endif
+
+static void coop_wclk_drop(int k) {
+    int l = --g_coop_wclk_n;
+    u32 b = s_wc.shift >> l & 1;
+    s_wc.fix[k] = s_wc.fix[l];
+    s_wc.shift = (s_wc.shift & ~(1u << k | 1u << l)) | (k != l ? b << k : 0);
+}
+/* its correction's place (g_coop_wclk_n: none) */
+static int coop_wclk_find(CoopWid w) {
+    int k;
+    for (k = 0; k < g_coop_wclk_n && s_wc.fix[k].wid != w; k++)
+        ;
+    return k;
+}
+/* its correction (k: its place, g_coop_wclk_n a new one): its decider's lag */
+static void coop_wclk_set(int k, CoopWid w, u32 lag) {
+    if (k == g_coop_wclk_n) {
+        if (k == COOP_WCLK_FIX)
+            return; /* (full: its next snapshot) */
+        g_coop_wclk_n++;
+        s_wc.fix[k].wid = w;
+        s_wc.shift &= ~(1u << k);
+        g_coop_wclk_st[3]++;
+    }
+    s_wc.fix[k].lag = (u16)lag;
+}
+
+#if COOP_WCLK_COPY
+/* ---- G2's net: a CLOCK actor's whole state from its decider (INVENTAIRE G2:
+   a slow copy of its blocks, never a hold of the game). A gap past
+   COOP_WCLK_COPY_AT (a member came here minutes after the authority) is too
+   long to replay: our copy asks for the state (COOP_WEV_CLASS
+   COOP_WCLK_EV_COPY, the nearest one first); its decider takes it at its
+   tick then (Tc: every word from m_pos on, its pointers and actors'
+   numbers marked, as late_arrival's transfer had it) and sends it in the
+   records' room left, COOP_WCLK_CW words a record, round after round; our
+   copy stands still meanwhile and takes the plain words (its own pointers
+   and numbers stay); with all of them in, its tick is Tc and its replay
+   brings it to now. Here its resident half (its state, the gaps that ask
+   for it, its held actor); its code in coop_world/w_clock_net.inc, resident
+   (COOP_WCLK_COPY 1) or in the overlays of its levels (2). ---- */
+extern "C" u32 OS_GetInitArenaLo(int id);
+extern "C" char _ZTV10dBgW_KcMbg[]; /* (a dBgActor_c's mesh collider's vtable, at +0x124) */
+extern "C" void *coop_wclk_buf(u32 size); /* (coop_native/clock.inc) a block while a state goes out (0: none) */
+extern "C" void coop_wclk_buf_free(void *p);
+static void coop_wclk_need(CoopWid w) {
+    if (w < COOP_WID_DIDS && !(s_wc.need[w >> 5] >> (w & 31) & 1)) {
+        s_wc.need[w >> 5] |= 1u << (w & 31);
+        s_wc.needN++;
+    }
+}
+static void coop_wclk_out_end(void) {
+    coop_wclk_buf_free(s_wc.out.buf);
+    s_wc.out.buf = 0;
+}
+/* (coop_native/clock.inc's gate, g_coop_wclk_cp) 1: its state is coming, it stands still */
+extern "C" int coop_wclk_held(const dActor_c *a) {
+    return s_wc.in.st == 2 && coop_world_wid(a) == s_wc.in.wid;
+}
+/* (WP-W, after band_in: what its start did not set again) its state from its decider */
+extern "C" void coop_wclk_copy(const dActor_c *a) {
+    coop_wclk_need(coop_world_wid(a));
+}
+#if COOP_WCLK_COPY == 2 /* (its code in its levels' overlays: the end of this file) */
+#define COOP_WCLK_NET_ON ((u32)(s_w.s.F - s_wc.netF) < 3u) /* (its level's net ran a frame ago) */
+static int coop_wclk_stream_out(u8 *d, int room) { (void)d; (void)room; return 0; }
+static void coop_wclk_stream_in(int aid, const u8 *d, int len, s16 f) { (void)aid; (void)d; (void)len; (void)f; }
+#define COOP_WCLK_EVENT coop_world_pkg_clock_ev /* (its level's net's class hands the others on too) */
+#else /* (resident: every level) */
+#define COOP_WCLK_NET_ON 1
+#include "coop_world/w_clock_net.inc"
+#define COOP_WCLK_EVENT coop_wclk_event
+#endif
+#else /* (no net: the phase alone) */
+static int coop_wclk_stream_out(u8 *d, int room) { (void)d; (void)room; return 0; }
+static void coop_wclk_stream_in(int aid, const u8 *d, int len, s16 f) { (void)aid; (void)d; (void)len; (void)f; }
+extern "C" int coop_wclk_held(const dActor_c *a) { (void)a; return 0; }
+extern "C" void coop_wclk_copy(const dActor_c *a) { (void)a; }
+#define COOP_WCLK_EVENT coop_world_pkg_clock_ev
+#endif
+
+static void coop_wclk_put(const dActor_c *a, u8 *d) {
+    u32 F = (u32)s_w.s.F;
+    int k = coop_wclk_find(coop_world_wid(a));
+    coop_w_put16(d, k < g_coop_wclk_n ? s_wc.fix[k].lag : F - COOP_ACTOR_TICK(a)); /* (a correction on its way here,
+                 a shift: the phase it keeps) */
+    d[2] = (u8)F;
+    d[3] = coop_wpw_band_out();
+    g_coop_wclk_st[0]++;
+}
+static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
+    s32 F = s_w.s.F, tr = (s8)(u8)((u32)F - d[2]), e;
+    CoopWid w = coop_world_wid(a);
+    u32 lag = coop_w_get16(d);
+    int k;
+    (void)age;
+    if (F < 0 || tr < -COOP_WCLK_AHEAD || tr > COOP_WCLK_TRANS || w == COOP_WID_NONE) {
+        g_coop_wclk_st[2]++;
+        return;
+    }
+    g_coop_wclk_st[1]++;
+    if (COOP_WCLK_STOPPED(a))
+        lag += tr; /* (the players' view stops it here, its decider's copy too: its tick then, not tr updates on) */
+    if (d[3] != coop_wpw_band_out() && s_wc.bandT == 0) { /* (WP-W: what depends on it) */
+        coop_wpw_band_in(d[3]);
+        s_wc.bandT = 60;
+        g_coop_wclk_st[6]++;
+    }
+#if COOP_WCLK_COPY
+    if (s_wc.in.st != 0 && s_wc.in.wid == w) { /* (its state is on its way: its lag for after) */
+        s_wc.in.lag = (u16)lag;
+        s_wc.in.lagOk = 1;
+        return;
+    }
+#endif
+    e = (s16)(u16)((u32)F - COOP_ACTOR_TICK(a) - lag);
+    g_coop_wclk_st[e == 0 ? 8 : 9]++;
+    if ((u32)coop_w_abs(e) > g_coop_wclk_st[7])
+        g_coop_wclk_st[7] = (u32)coop_w_abs(e);
+    k = coop_wclk_find(w);
+#if COOP_WCLK_COPY
+    if (COOP_WCLK_NET_ON && (e > COOP_WCLK_COPY_AT || e < -COOP_WCLK_COPY_AT)) {
+        if (k < g_coop_wclk_n)
+            coop_wclk_drop(k);
+        coop_wclk_need(w); /* (too long to replay: its state) */
+        return;
+    }
+#endif
+    if (e == 0 || e > COOP_WCLK_FAR) {
+        if (k < g_coop_wclk_n)
+            coop_wclk_drop(k);
+        return;
+    }
+    coop_wclk_set(k, w, lag);
+}
+/* (coop_native/clock.inc: a CLOCK actor about to run while corrections are
+   due) -1: hold it this frame, n > 0: n more updates after this one, 0: run
+   it as it is; *err: how far behind it is (frames, its decider's copy). stop
+   1: the players' view stops it this frame (its decider's copy too: its lag
+   one more), its updates due run unseen all the same */
+extern "C" int coop_wclk_fix(const dActor_c *a, s16 *err, int stop) {
+    CoopWid w = coop_world_wid(a);
+    s32 e, n;
+    int k;
+    *err = 0;
+    if ((k = coop_wclk_find(w)) == g_coop_wclk_n)
+        return 0;
+    s_wc.fix[k].lag = (u16)(s_wc.fix[k].lag + stop);
+    e = (s16)(u16)((u32)s_w.s.F - COOP_ACTOR_TICK(a) - s_wc.fix[k].lag);
+    *err = (s16)e;
+    if (e == 0 || s_w.s.F < 0 || (coop_world_decides(a) && !(s_wc.shift >> k & 1))) {
+        coop_wclk_drop(k); /* (its decider's phase is the phase: a shift alone moves its state there) */
+        return 0;
+    }
+    if (e < 0)
+        return -1;
+    n = COOP_WCLK_BUDGET - s_wc.runs;
+    if (n > COOP_WCLK_RUNS)
+        n = COOP_WCLK_RUNS;
+    if (n > e)
+        n = e;
+    s_wc.runs = (u8)(s_wc.runs + n);
+    return n;
+}
+/* (G6, HOOKS.md g12-shift) a's state n updates on from its tick's (n < 0: |n|
+   behind), its tick its decider's still: a correction (the gate runs the n
+   updates now, COOP_WCLK_RUNS a frame, or holds it |n| frames), kept by its
+   decider too; 0: not a CLOCK actor here, |n| past COOP_WCLK_SHIFT_MAX, or no
+   place (again next frame) */
+extern "C" int coop_wclk_shift(dActor_c *a, int n) {
+    CoopWid w = coop_world_wid(a);
+    int k;
+    if (n == 0 || n > COOP_WCLK_SHIFT_MAX || n < -COOP_WCLK_SHIFT_MAX || w == COOP_WID_NONE || s_w.s.F < 0 ||
+        !coop_wclk_is(a->actor_id_value))
+        return 0;
+    if ((k = coop_wclk_find(w)) == g_coop_wclk_n) {
+        if (k == COOP_WCLK_FIX)
+            return 0;
+        coop_wclk_set(k, w, (u32)s_w.s.F - COOP_ACTOR_TICK(a)); /* (in phase as far as we know: our lag its decider's) */
+    }
+    s_wc.shift |= 1u << k;
+    COOP_ACTOR_TICK(a) = (u16)(COOP_ACTOR_TICK(a) - n);
+    return 1;
+}
+/* (CoopWorldClass.want, coop_w_scan with a place free: COOP_WCF_ALWAYS,
+   so the far ones too) a CLOCK actor's snapshot now? Its lag only changes
+   when one copy stood still and the other ran: once every 256 frames (8 s)
+   each, staggered by its id (the scan comes by every few frames), every 64
+   while a member is new here (its first 20 s); 2 a frame at most (the
+   others' places), none while nobody else is here. */
+static int coop_wclk_want(const dActor_c *a) {
+    u32 F = (u32)s_w.s.F, m = 0;
+    int k;
+    if (s_wc.wantN >= 2)
+        return 0;
+    for (k = 0; k < 4; k++)
+        if (k != (s_w.s.me & 3) && coop_w_has(k) && m != 63)
+            m = s_w.inL[k] < 600 ? 63 : 255;
+    if (m == 0 || ((F + coop_world_wid(a) * 37) & m) >= 6)
+        return 0;
+    s_wc.wantN++;
+    return 1;
+}
+/* the CLOCK profiles, one class for them all (classes.inc's coop_world_pkg_class,
+   HOOKS.md g12-class): their bits, w the word (numbers: not in the decomp's enum) */
+#define COOP_WCLK_PROFILES(X, w) \
+    X(PROFILE_CT_MECHA01, w) X(PROFILE_CT_MECHA02, w) X(PROFILE_CT_MECHA03, w) X(PROFILE_CT_MECHA04L, w) \
+    X(PROFILE_CT_MECHA04S, w) X(PROFILE_CT_MECHA05, w) X(PROFILE_CT_MECHA06, w) X(PROFILE_CT_MECHA07, w) \
+    X(PROFILE_CT_MECHA08A, w) X(PROFILE_CT_MECHA08B, w) X(PROFILE_CT_MECHA09, w) X(PROFILE_CT_MECHA10, w) \
+    X(PROFILE_CT_MECHA11, w) X(121 /* CT_MECHA12L */, w) X(PROFILE_CT_MECHA12S, w) X(PROFILE_PATH_LIFT, w) \
+    X(PROFILE_UPDOWN_LIFT, w) X(PROFILE_HS_UPDOWN_LIFT, w) X(89 /* WL_POLELIFT */, w) X(PROFILE_DP_BROCK, w) \
+    X(PROFILE_EWM_ICE_BLOCK, w) X(174 /* EMM_LOG */, w) X(PROFILE_EMM_YUKA, w) X(PROFILE_BK_UKISIMA, w) \
+    X(PROFILE_BK_ROTEBAR, w) X(PROFILE_BK_DOSSUNBAR_L, w) X(PROFILE_BK_DOSSUNBAR_S, w) \
+    X(PROFILE_BK_TRANSBAR, w) X(PROFILE_FL_LONDON, w) X(PROFILE_FL_UKIYUKA, w) X(PROFILE_FL_UKIYUKA_L, w) \
+    X(PROFILE_FL_SEESAW, w) X(PROFILE_FL_KOMA_D, w) X(PROFILE_FL_KOMA_U, w) X(PROFILE_FL_UKI_KI, w) \
+    X(PROFILE_FM_BATTAN, w) X(PROFILE_WC_UKISIMA, w) X(PROFILE_WC_OBJ04, w) X(PROFILE_RC_DORIFU, w) \
+    X(PROFILE_RC_RIFT01, w) X(PROFILE_RC_HANE, w) X(PROFILE_RC_BURANKO, w) X(PROFILE_RC_KAITEN, w) \
+    X(PROFILE_RC_GURUGURU, w) X(134 /* KM1_DORIFU */, w) X(PROFILE_KM1_UKISHIMA, w) X(PROFILE_KM1_KURUMA, w) \
+    X(PROFILE_KM1_KURUMAJIKU, w) X(PROFILE_KM1_DERU, w) X(PROFILE_KM2_AMI_BOU, w) X(PROFILE_KM2_UKISHIMA, w) \
+    X(PROFILE_KM2_RIFUT02, w) X(PROFILE_KM2_RIFUT01, w) X(PROFILE_KM2_NOBIRU, w) X(PROFILE_KM3_KURUMA, w) \
+    X(PROFILE_KM3_KURUMAJIKU, w) X(PROFILE_KM3_DORIFU, w) X(PROFILE_KM3_DERU01, w) X(PROFILE_KM3_DERU02, w) \
+    X(156 /* KM3_KAITENDAI */, w) X(PROFILE_DOSUN, w) X(PROFILE_DONKAKU, w) X(PROFILE_DONGURU, w) \
+    X(PROFILE_BUBBLE, w) X(PROFILE_SHARK, w) X(PROFILE_MANTA, w) X(PROFILE_OBJ_VOLCANO_CANNON, w) \
+    X(PROFILE_WATER_HAKIDASI, w) X(PROFILE_WATER_TATUMAKI, w) X(PROFILE_WATER_SUIKOMI, w) \
+    X(PROFILE_BIRIKYU, w) X(PROFILE_SNOWMAN_BREATH, w) X(PROFILE_CLOCK_SHORT, w) X(PROFILE_CLOCK_LONG, w) \
+    X(PROFILE_CLOCK_HURIKO, w) X(PROFILE_TORNADO, w) X(PROFILE_ONIMASU, w) X(PROFILE_SLIDE_BOX, w) \
+    X(PROFILE_OBJ_SHELL, w) X(PROFILE_OBJ_FLAMETHROWER, w)
+#define COOP_WCLK_B(p, w) | ((p) >> 5 == (w) ? 1u << ((p) & 31) : 0u)
+#define COOP_WCLK_W(w) (0u COOP_WCLK_PROFILES(COOP_WCLK_B, w))
+static const u32 s_wclk_bits[12] = {COOP_WCLK_W(0), COOP_WCLK_W(1), COOP_WCLK_W(2), COOP_WCLK_W(3), COOP_WCLK_W(4), COOP_WCLK_W(5),
+                                    COOP_WCLK_W(6), COOP_WCLK_W(7), COOP_WCLK_W(8), COOP_WCLK_W(9), COOP_WCLK_W(10), COOP_WCLK_W(11)};
+extern "C" int coop_wclk_is(u32 id) { return id < 384 && (s_wclk_bits[id >> 5] >> (id & 31) & 1); }
+static const CoopWorldClass s_wclk_class = {0, COOP_WCLK_LEN, COOP_WCF_TICK | COOP_WCF_ALWAYS, coop_wclk_put, coop_wclk_take, COOP_WCLK_EVENT, coop_wclk_want};
+#if COOP_WCLK_COPY == 2
+static const CoopWorldClass *coop_world_lv_class(u16 profile); /* (classes.inc) */
+/* (classes.inc's coop_world_pkg_class) a CLOCK profile's class: its level's
+   net's while that overlay is here (the same, with the net's event), else ours */
+static const CoopWorldClass *coop_wclk_class(u16 profile) {
+    const CoopWorldClass *c = coop_world_lv_class(profile);
+    return c != 0 ? c : &s_wclk_class;
+}
+#else
+#define coop_wclk_class(p) (&s_wclk_class)
+#endif
+/* each frame, after coop_world_frame (coop_native/clock.inc) */
+extern "C" void coop_wclk_frame(void) {
+    if (!s_w.on || s_w.s.level != s_wc.level || s_w.s.F < 0 || s_w.s.F < s_wc.lastF) { /* (another level, session: lags of another count) */
+        g_coop_wclk_n = 0;
+        s_wc.shift = 0;
+        s_wc.level = s_w.s.level;
+#if COOP_WCLK_COPY
+        MI_CpuClear8(s_wc.need, sizeof(s_wc.need));
+        s_wc.needN = 0;
+        s_wc.in.st = 0;
+        g_coop_wclk_cp = 0;
+        if (s_wc.out.buf != 0)
+            coop_wclk_out_end();
+#if COOP_WCLK_COPY == 2
+        s_wc.netF = -64;
+#endif
+#endif
+    }
+    s_wc.lastF = s_w.s.F;
+    s_wc.runs = s_wc.wantN = 0;
+    if (s_wc.bandT != 0)
+        s_wc.bandT--;
+    if (g_coop_wclk_n != 0) { /* (one a frame: a correction whose actor is gone) */
+        int k = s_wc.scan++ % g_coop_wclk_n;
+        if (coop_world_find(s_wc.fix[k].wid) == 0)
+            coop_wclk_drop(k);
+    }
+#if COOP_WCLK_COPY == 1
+    coop_wclk_net_frame();
+#endif
+}
+#if COOP_WCLK_COPY == 2
+/* G2's net in the overlays of the levels that have it (CORE-API.md §10), its
+   code once in each: the levels whose mechanisms a late member meets (their
+   lines in coop_world/lv_pkgs.inc, the same list) */
+#define COOP_WCN_LV 07
+#define COOP_WCN_NUM 7
+#pragma section coop_lv07 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv07 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 14
+#define COOP_WCN_NUM 14
+#pragma section coop_lv14 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv14 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 16
+#define COOP_WCN_NUM 16
+#pragma section coop_lv16 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv16 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 18
+#define COOP_WCN_NUM 18
+#pragma section coop_lv18 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv18 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 21
+#define COOP_WCN_NUM 21
+#pragma section coop_lv21 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv21 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 27
+#define COOP_WCN_NUM 27
+#pragma section coop_lv27 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv27 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 28
+#define COOP_WCN_NUM 28
+#pragma section coop_lv28 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv28 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 35
+#define COOP_WCN_NUM 35
+#pragma section coop_lv35 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv35 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 37
+#define COOP_WCN_NUM 37
+#pragma section coop_lv37 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv37 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#define COOP_WCN_LV 39
+#define COOP_WCN_NUM 39
+#pragma section coop_lv39 begin
+#include "coop_world/w_clock_net.inc"
+#pragma section coop_lv39 end
+#undef COOP_WCN_LV
+#undef COOP_WCN_NUM
+#endif

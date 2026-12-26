@@ -610,7 +610,9 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
     pm->seen = 1;
     pm->paused = p->sess == 2;
 #if COOP_NOLS
-    coop_nols_gone_in(pm->aid, p); /* what its level lost: gone here too, now */
+    if (!pm->lost) /* (one lost, its world not ours (above), on its way out: none of its world, a run of the level
+                      not ours, applied here; it is dropped at once, coop_sync_any_gone and coop_sync_drop) */
+        coop_nols_gone_in(pm->aid, p); /* what its level lost: gone here too, now */
 #endif
     if (coop_frame_from_16(p->own.f) < COOP_NS_VF && (p->sx != 0 || p->sz != 0)) { /* later: its speeds */
         pm->sx = p->sx; pm->sy = p->sy; pm->sz = p->sz; pm->sry = p->sry; pm->sch = p->sch;

@@ -5,7 +5,7 @@
    actor bank of that level alone). It calls the resident part (w_b4.inc) freely. Nothing const
    here (CodeWarrior's .rodata is resident). */
 extern CoopLvPkg coop_lv49_b4;
-#pragma define_section coop_lv49 ".coop_lv49" ".coop_lv49_bss" RWX
+/* (the section: declared in coop_world.h) */
 #pragma section coop_lv49 begin
 /* Chief Chilly's states, by index (the snapshot's) */
 static daKing_Donketu_c::MachineState *s_b4_cst[B4C_N] = {

@@ -148,7 +148,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
     /* G6 (puppets standing on objects, w_ride.inc): the seesaws' tilt from
-       the one on them; the blocks that fall hear a landing by event too */
+       the one on them; the blocks that fall and the lifts that latch their
+       rider hear a landing by event too (HMC's arrow lift: w_ride.inc's level package) */
 #define COOP_WCLASS_SEESAW(p) {(p), COOP_WR_SEESAW_SNAP, COOP_WCF_NEAREST, coop_wr_seesaw_put, coop_wr_seesaw_take, 0}
 #define COOP_WCLASS_FOOT(p) {(p), 0, COOP_WCF_FOOT, 0, 0, coop_wr_foot_only_ev}
     COOP_WCLASS_SEESAW(PROFILE_SEESAW),
@@ -162,6 +163,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_TH_DOWN_B),
     COOP_WCLASS_FOOT(PROFILE_FL_KUZURE),
     COOP_WCLASS_FOOT(PROFILE_KM2_KUZURE),
+    COOP_WCLASS_FOOT(PROFILE_UDLIFT),
+    COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
+    COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

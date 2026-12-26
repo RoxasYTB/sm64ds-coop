@@ -7,3 +7,4 @@
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif
+COOP_LV(SUBLEVEL_CAVE, coop_lv13_g6, 0) /* (G6, w_ride.inc: HMC's arrow lift, its rider's) */

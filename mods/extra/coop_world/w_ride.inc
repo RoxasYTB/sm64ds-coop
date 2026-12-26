@@ -20,8 +20,11 @@
       query would (coop_world_ride_puppet, from coop_puppet_behavior);
     - landing on an object of a COOP_WCF_FOOT class sends a COOP_WEV_STATE
       (key COOP_WSTATE_FOOT): its trigger is not lost with the records of a
-      short stay (a block that falls, a lost radio burst); the others call
-      the callback once if the truth never showed the puppet there.
+      short stay (a block that falls, a lift that latches its rider, a lost
+      radio burst); the others call the callback once if the truth never
+      showed the puppet there;
+    - landing on an object of a COOP_WCF_RIDER class claims it: its rider's
+      console decides (HMC's arrow lift, steered by the button it stands on).
    What the object then does is decided as for any object (CORE-API.md):
    every console runs the retail callback as a prediction, the object's
    decider corrects with its snapshots (the seesaws below). What the
@@ -32,17 +35,21 @@
 #include "engine/collision/surface_hit.h"
 #include "engine/collision/terrain_query_actor.h"
 #include "game/actors/platform/seesaw.h"
+#include "game/actors/platform/work_elevator.h"
+#include "nitro/fx/fx_trigonometry.h"
+#include "game/actor/path_platform.h"
+#include "game/stage/area_ids.h"
 #include "engine/math/matrix_stack.h"
 
 /* lab counters (/api/mem at the xMAP's address): 0 ride snapshots out, 1 in,
    2 stood_on calls for a puppet (its truth), 3 ...for a FOOT whose truth never
    showed it there, 4 FOOT out, 5 FOOT in, 6 frames a puppet was put on its
    floor, 7 gaps put at once (past COOP_WR_SNAP), 8 floors not found here,
-   9 seesaw snapshots taken, 10 the largest gap eased (units), 11 frames a
-   puppet's floor moved after it (carried on once); at that largest gap:
-   12 its frames carried on (n), 13 its cause (1 onto a floor, 2 off it,
-   3 onto another), 14 its y (units, low half) and base - core (high half),
-   15 its x (low half) and z (high half) */
+   9 class snapshots taken (seesaws, the arrow lift), 10 the largest gap
+   eased (units), 11 frames a puppet's floor moved after it (carried on
+   once); a lift that waits for its rider (G12's tick): 12 departures told,
+   13 taken (left at a tell, or set on to an earlier one), 14 copies asked
+   (too late to replay), 15 updates set on (coop_wclk_shift) */
 extern "C" u32 g_coop_wride_st[16];
 u32 g_coop_wride_st[16];
 #define WRST(i) (g_coop_wride_st[i]++)
@@ -101,6 +108,11 @@ static dBgW *coop_wr_collider(const dActor_c *a, u8 cid) {
     return any;
 }
 
+#ifdef COOP_ACTOR_TICK /* (with G12's CLOCK actors: a lift that waits for its rider leaves at its rider's tick) */
+static void coop_wr_go_look(dActor_c *a, CoopWid w);
+static int coop_wr_go_waits(const dActor_c *a);
+#endif
+
 /* ---- ours, out ---- */
 static struct {
     s32 at;          /* the session frame it was looked at (once a frame) */
@@ -140,8 +152,13 @@ static CoopWid coop_world_ride_floor(void) {
             }
         }
     }
+#ifdef COOP_ACTOR_TICK
+    coop_wr_go_look(s_wr.floor != COOP_WID_NONE ? a : 0, s_wr.floor);
+#endif
     if (s_wr.floor != s_wr.last) {
         const CoopWorldClass *c = s_wr.floor != COOP_WID_NONE ? coop_world_class(a->actor_id_value) : 0;
+        if (c != 0 && (c->flags & COOP_WCF_RIDER))
+            coop_world_claim(s_wr.floor); /* (ours while our player steers it) */
         if (c != 0 && (c->flags & COOP_WCF_FOOT)) { /* a landing on a trigger: sure to reach the others */
             CoopWorldEv e;
             MI_CpuClear8(&e, sizeof(e));
@@ -236,6 +253,10 @@ static int coop_wr_stood(dBgW *w, dActor_c *a, daPly_c *q) {
     fx32 hs;
     if (fn == 0)
         return 0;
+#ifdef COOP_ACTOR_TICK
+    if (coop_wr_go_waits(a))
+        return 1; /* (its wait: it leaves at its rider's tick, COOP_WSTATE_GO, not by the puppet's late steps) */
+#endif
     pos = q->m_pos; prev = q->m_prev_pos; sp = q->m_speed; ang = q->m_angle; hs = q->m_horz_speed;
     fn(w, a, q);
     q->m_pos = pos; q->m_prev_pos = prev; q->m_speed = sp; q->m_angle = ang; q->m_horz_speed = hs;
@@ -249,8 +270,7 @@ extern "C" void coop_world_ride_puppet(daPly_c *p) {
     dActor_c *a = 0;
     dBgW *w = 0;
     FxVec3 base, step;
-    int mode = 0, aid, why = 0;
-    s32 nn = -1;
+    int mode = 0, aid;
     if (pp == 0)
         return;
     aid = pp->aid & 3;
@@ -277,7 +297,6 @@ extern "C" void coop_world_ride_puppet(daPly_c *p) {
             if (n < 0 || late > COOP_WR_XMAX)
                 n = 0; /* (a place that stopped coming: where it was, not carried on further) */
             ny = n > COOP_WR_LEAD ? n - COOP_WR_LEAD : 0; /* (its height on it without the lead, as the core's y) */
-            nn = n;
             r.x = P->rx + P->vx * n;
             r.y = P->ry + P->vy * ny;
             r.z = P->rz + P->vz * n;
@@ -296,7 +315,6 @@ extern "C" void coop_world_ride_puppet(daPly_c *p) {
     step.y = p->m_pos.y - p->m_prev_pos.y;
     step.z = p->m_pos.z - p->m_prev_pos.z;
     if (mode != P->mode || (mode == 1 && P->shownFloor != pp->floorWid)) {
-        why = mode != P->mode ? (mode == 1 ? 1 : 2) : 3;
         if (P->shownOk) { /* from where it showed, on its way (no jump) */
             P->ex = P->shown.x + step.x - base.x;
             P->ey = P->shown.y + step.y - base.y;
@@ -311,14 +329,8 @@ extern "C" void coop_world_ride_puppet(daPly_c *p) {
         P->ex = P->ey = P->ez = 0;
     } else {
         u32 g = (u32)((coop_w_abs(P->ex) + coop_w_abs(P->ey) + coop_w_abs(P->ez)) >> 12);
-        if (g > g_coop_wride_st[10]) {
-            u32 bc = (u32)((coop_w_abs(base.x - p->m_pos.x) + coop_w_abs(base.y - p->m_pos.y) + coop_w_abs(base.z - p->m_pos.z)) >> 12);
+        if (g > g_coop_wride_st[10])
             g_coop_wride_st[10] = g;
-            g_coop_wride_st[12] = (u32)nn;
-            g_coop_wride_st[13] = (u32)why;
-            g_coop_wride_st[14] = ((u32)(P->ey >> 12) & 0xffff) | bc << 16;
-            g_coop_wride_st[15] = ((u32)(P->ex >> 12) & 0xffff) | (u32)(P->ez >> 12) << 16;
-        }
     }
     if (mode == 1 || (P->ex | P->ey | P->ez)) {
         s32 dx = base.x + P->ex - p->m_pos.x, dy = base.y + P->ey - p->m_pos.y, dz = base.z + P->ez - p->m_pos.z;
@@ -384,3 +396,201 @@ static void coop_wr_seesaw_take(dActor_c *a, const u8 *d, s32 age) {
     s->m_angle_x_speed = (s16)sp;
     WRST(9);
 }
+
+/* ---- HMC's arrow lift (daObjCvNewsLift_c): the button its rider stands on
+   steers it, 5 units a frame (its walls bump it back: 60 frames of wobble,
+   then the other way), and it goes home 300 frames after its last rider.
+   Its rider's console decides (COOP_WCF_RIDER), 5 snapshots a second and one
+   at each change of button or bump; the others' copies, steered meanwhile by
+   their puppets' stood_on, are eased to it. Its tilt toward its rider stays
+   each console's own (a look: its buttons' places do not change by it).
+   HMC's alone: a level package, in its overlay (CORE-API.md §10: nothing
+   const, its class asked each time by the core). ---- */
+#define COOP_WR_NEWS_SNAP 10 /* x, z (s16 units), its button (s8: -1 none), bumped, reset timer, wobble timer (u16) */
+#define COOP_WR_NEWS_EVERY 6 /* frames between two snapshots while it is not still at home (5 a second) */
+#pragma section coop_lv13 begin
+static u16 s_wr_news_yaw[4] = {0, 0x8000, 0x4000, 0xc000}; /* (work_elevator.cpp's s_news_lift_platform_yaws) */
+static struct {
+    s32 F;          /* the session frame of our last snapshot */
+    s8 low;         /* its button then */
+    u8 bump;
+} s_wr_news;
+static void coop_wr_news_put(const dActor_c *a, u8 *d) {
+    const daObjCvNewsLift_c *n = (const daObjCvNewsLift_c *)a;
+    coop_w_put16(d, (u16)(n->m_pos.x >> 12));
+    coop_w_put16(d + 2, (u16)(n->m_pos.z >> 12));
+    d[4] = (u8)n->m_lowered_platform;
+    d[5] = n->m_bumped;
+    coop_w_put16(d + 6, n->m_reset_timer);
+    coop_w_put16(d + 8, n->m_wobble_timer);
+    s_wr_news.F = s_w.s.F;
+    s_wr_news.low = n->m_lowered_platform;
+    s_wr_news.bump = n->m_bumped;
+}
+static int coop_wr_news_want(const dActor_c *a) {
+    const daObjCvNewsLift_c *n = (const daObjCvNewsLift_c *)a;
+    s32 since = s_w.s.F - s_wr_news.F;
+    if (n->m_lowered_platform != s_wr_news.low || n->m_bumped != s_wr_news.bump)
+        return 1; /* (a new button, a bump: now) */
+    if (n->m_lowered_platform < 0 && n->m_reset_timer == 0)
+        return since >= COOP_WR_NEWS_EVERY * 10; /* (still at home: now and then) */
+    return since >= COOP_WR_NEWS_EVERY;
+}
+static void coop_wr_news_take(dActor_c *a, const u8 *d, s32 age) {
+    daObjCvNewsLift_c *n = (daObjCvNewsLift_c *)a;
+    s32 low = (s8)d[4], bump = d[5], rt = coop_w_get16(d + 6), wt = coop_w_get16(d + 8);
+    s32 tx = (s32)(s16)coop_w_get16(d) << 12, tz = (s32)(s16)coop_w_get16(d + 2) << 12, ex, ez;
+    if (age < 0)
+        age = 0;
+    if (age > 30)
+        age = 30;
+    if (low >= 0 && low < 4 && !bump && rt >= 270 + age) { /* (moving all along: carried on by its 5 a frame) */
+        u32 i = s_wr_news_yaw[low] >> 4;
+        tx += FX_SinIdx(i) * 5 * age;
+        tz += FX_CosIdx(i) * 5 * age;
+    }
+    ex = tx - n->m_pos.x;
+    ez = tz - n->m_pos.z;
+    if (coop_w_abs(ex) + coop_w_abs(ez) > (400 << 12)) { /* (gone home, or far off: at once) */
+        n->m_pos.x = tx;
+        n->m_pos.z = tz;
+    } else { /* three quarters of the gap now: its riders carried by its collider's step, as by its own move */
+        n->m_pos.x += ex - (ex >> 2);
+        n->m_pos.z += ez - (ez >> 2);
+    }
+    n->m_lowered_platform = (s8)low;
+    n->m_bumped = (u8)bump;
+    n->m_reset_timer = (u16)(rt > age ? rt - age : 0);
+    n->m_wobble_timer = (u16)(wt > age ? wt - age : 0);
+    WRST(9);
+}
+static CoopWorldClass s_wr_news_class = {PROFILE_CV_NEWS_LIFT, COOP_WR_NEWS_SNAP, COOP_WCF_RIDER, coop_wr_news_put,
+                                         coop_wr_news_take, 0, coop_wr_news_want};
+static const CoopWorldClass *coop_lv13_g6_cls(u16 profile) {
+    return profile == PROFILE_CV_NEWS_LIFT ? &s_wr_news_class : 0;
+}
+CoopLvPkg coop_lv13_g6 = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, coop_lv13_g6_cls, 0, 0, 0, 0, 0, 0};
+#pragma section coop_lv13 end
+
+#ifdef COOP_ACTOR_TICK
+/* ---- a lift that waits for its rider (dPathLiftActor_c, PATH_LIFT: G12's
+   CLOCK class, its copies in phase by their tick): it leaves 24 frames after
+   its rider lands, at a tick every copy must share. The rider's console tells
+   that tick (COOP_WSTATE_GO; again every 2 s while it travels and a member
+   is new here); the others' puppets do not count in its wait (their steps
+   come 2-3 frames late), their copies leave at the event, set on by the
+   updates they missed (G12's coop_wclk_shift: more updates, or a hold, the
+   tick left alone). Two riders at once: the earliest tick holds. A copy more
+   than COOP_WR_GO_MAX behind (a member come late) asks its decider's whole
+   state (G12's coop_wclk_copy). ---- */
+#define COOP_WR_GO_AGAIN 60  /* frames between two tells of a departure, while it travels and a member is new here */
+#define COOP_WR_GO_MAX   240 /* updates a copy may be set on by (under the 300 a lift that returns when left counts alone) */
+static struct {
+    CoopWid look;   /* the waiting lift our player stood on at the last look */
+    u8 lookSt, pad; /* its state then */
+    CoopWid wid;    /* the one our player made leave (COOP_WID_NONE: none) */
+    u16 t0;         /* its tick then */
+    s32 F;          /* our last tell of it */
+    CoopWid inWid;  /* the departure our copy follows: its lift, its tick */
+    u16 inT0;
+    CoopWid pend;   /* updates still to set it on by (coop_wclk_shift refused: again next frame) */
+    s16 pendN;
+} s_wr_go = {COOP_WID_NONE, 0, 0, COOP_WID_NONE, 0, 0, COOP_WID_NONE, 0, COOP_WID_NONE, 0};
+static int coop_wr_go_waits(const dActor_c *a) {
+    const dPathLiftActor_c *L = (const dPathLiftActor_c *)a;
+    return a->actor_id_value == PROFILE_PATH_LIFT && L->m_state == 0 /* (PATH_LIFT_STATE_WAIT) */ && L->waits_for_rider();
+}
+static void coop_wr_go_tell(void) {
+    CoopWorldEv e;
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_STATE;
+    e.wid = s_wr_go.wid;
+    e.arg[0] = COOP_WSTATE_GO;
+    coop_w_put16(e.arg + 1, s_wr_go.t0);
+    coop_world_send(&e); /* (it fails only out of a session: a full queue drops its oldest) */
+    s_wr_go.F = s_w.s.F;
+    WRST(12);
+}
+/* n updates on (n < 0: |n| behind), COOP_WCLK_SHIFT_MAX at a time; what is
+   refused, again next frame */
+static void coop_wr_go_shift(dActor_c *a, CoopWid w, s32 n) {
+    while (n != 0) {
+        s32 k = n > COOP_WCLK_SHIFT_MAX ? COOP_WCLK_SHIFT_MAX : n;
+        if (!coop_wclk_shift(a, k))
+            break;
+        n -= k;
+        g_coop_wride_st[15] += (u32)k;
+    }
+    s_wr_go.pend = n != 0 ? w : COOP_WID_NONE;
+    s_wr_go.pendN = (s16)n;
+}
+/* once a frame (coop_world_ride_floor): a, w what our player stands on (0: nothing) */
+static void coop_wr_go_look(dActor_c *a, CoopWid w) {
+    dActor_c *b;
+    int k;
+    if (a != 0 && a->actor_id_value == PROFILE_PATH_LIFT && ((const dPathLiftActor_c *)a)->waits_for_rider()) {
+        s32 st = ((const dPathLiftActor_c *)a)->m_state;
+        if (w == s_wr_go.look && s_wr_go.lookSt == 0 && st != 0) { /* it left under our player: ours to tell */
+            s_wr_go.wid = s_wr_go.inWid = w; /* (the departure our copy follows: a tell of an earlier one sets it on) */
+            s_wr_go.t0 = s_wr_go.inT0 = COOP_ACTOR_TICK(a);
+            coop_wr_go_tell();
+        }
+        s_wr_go.lookSt = (u8)st;
+    } else {
+        w = COOP_WID_NONE;
+    }
+    s_wr_go.look = w;
+    if (s_wr_go.wid != COOP_WID_NONE && s_w.s.F - s_wr_go.F >= COOP_WR_GO_AGAIN) {
+        b = coop_world_find(s_wr_go.wid);
+        s_wr_go.F = s_w.s.F; /* (the next look in 2 s) */
+        if (b == 0 || ((const dPathLiftActor_c *)b)->m_state == 0)
+            s_wr_go.wid = COOP_WID_NONE; /* (home again, or gone) */
+        else
+            for (k = 0; k < 4; k++)
+                if (k != (s_w.s.me & 3) && coop_w_has(k) && s_w.inL[k] < 600) {
+                    coop_wr_go_tell(); /* (a member new here: its copy may not have it) */
+                    break;
+                }
+    }
+    if (s_wr_go.pend != COOP_WID_NONE) {
+        b = coop_world_find(s_wr_go.pend);
+        if (b != 0)
+            coop_wr_go_shift(b, s_wr_go.pend, s_wr_go.pendN);
+        else
+            s_wr_go.pend = COOP_WID_NONE;
+    }
+}
+/* (G12's coop_world_pkg_clock_ev, classes.inc) a COOP_WSTATE_GO: our copy
+   leaves at that tick, or is set on to it if it left later here */
+extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
+    dPathLiftActor_c *L = (dPathLiftActor_c *)a;
+    CoopWid w = e->wid;
+    u16 t0 = coop_w_get16(e->arg + 1);
+    s32 n;
+    if (a->actor_id_value != PROFILE_PATH_LIFT || !L->waits_for_rider() || (w == s_wr_go.inWid && t0 == s_wr_go.inT0))
+        return;
+    if (L->m_state == 0) {
+        n = (s16)(u16)(COOP_ACTOR_TICK(a) - t0); /* (the updates since it left there) */
+        if (n < -COOP_WCLK_SHIFT_MAX)
+            return; /* (our tick far behind: a copy still coming to its phase, the next tell) */
+        if (n > COOP_WR_GO_MAX) {
+            coop_wclk_copy(a); /* (too long to replay: its decider's state) */
+            WRST(14);
+            return;
+        }
+        L->set_state(1 /* PATH_LIFT_STATE_PATH */);
+        if (s_wr_go.look == w)
+            s_wr_go.lookSt = 1; /* (our player on it: not its departure) */
+    } else if (w == s_wr_go.inWid && (s16)(u16)(s_wr_go.inT0 - t0) > 0) {
+        n = (s16)(u16)(s_wr_go.inT0 - t0); /* (it left here later: by our own player, or by a later tell) */
+        if (n > COOP_WR_GO_MAX)
+            return;
+    } else {
+        return;
+    }
+    s_wr_go.inWid = w;
+    s_wr_go.inT0 = t0;
+    coop_wr_go_shift(a, w, n);
+    WRST(13);
+}
+#endif

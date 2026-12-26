@@ -308,9 +308,15 @@ typedef struct CoopLvPkg {
    _ride_out and _ride_in: each puppet stands on its copy of that object
    here, and the object's stood_on callback hears of it as of a rider. */
 #define COOP_WRIDE_LEN   7      /* COOP_WID_RIDE's bytes: the collider (its offset in its object >> 2), x, y, z on it (s16 units, its frame) */
-#define COOP_WCF_FOOT    0x80   /* a class whose objects hear a landing on them by event too (a trigger: a block that falls):
+#define COOP_WCF_FOOT    0x40   /* a class whose objects hear a landing on them by event too (a trigger: a block that falls):
                                    its event handler passes COOP_WEV_STATE on to coop_world_ride_foot_ev */
-#define COOP_WSTATE_FOOT 0xf0   /* COOP_WEV_STATE key: the sender's player landed on wid: arg[1] the collider, arg[2..3] the level clock */
+#define COOP_WCF_RIDER   0x20   /* a class whose objects are ours while our player stands on them (coop_world_claim on landing:
+                                   a lift its rider steers). (HOOKS.md coord-bits: 0x40 and 0x20 G6's, 0x80 G12's COOP_WCF_TICK) */
+#define COOP_WSTATE_FOOT 0xf0   /* COOP_WEV_STATE key: the sender's player landed on wid: arg[1] the collider, arg[2..3] the level clock
+                                   (keys 0xf0-0xff: G6's, on every class) */
+#define COOP_WSTATE_GO   0xf1   /* COOP_WEV_STATE key: the sender's player made wid leave (a lift that waits for its rider, G12's
+                                   CLOCK PATH_LIFT): arg[1..2] its tick then (COOP_ACTOR_TICK); again every 2 s while it travels */
+void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e); /* (with G12) coop_world_pkg_clock_ev passes COOP_WSTATE_GO here */
 void coop_world_ride_puppet(daPly_c *p);                      /* a puppet's update (coop_puppet_behavior): on its floor here, the floor told */
 int  coop_world_ride_foot_ev(dActor_c *a, const CoopWorldEv *e); /* a COOP_WCF_FOOT class's event: 1 if it was a landing */
 extern u32 g_coop_wride_st[16];                               /* lab counters (w_ride.inc) */

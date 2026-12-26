@@ -273,16 +273,19 @@ static dActor_c *coop_wride_object(struct CoopWridePup *P, CoopWid w) {
       update: else a copy at its foot sees its rider gone, and goes back
       alone; their landing comes by COOP_WSTATE_FOOT too).
     - The seesaws (on_stood_on: the rider's weight on the tilt; their
-      decider, the nearest player's console, must have every rider's).
+      decider, the nearest player's console, must have every rider's), and
+      Big Boo's Haunt's tilting floor (TERESAPIT, daTrsTrap_c's
+      TRAP_TILTING: m_standing_actor, the tilt toward its rider; B3's,
+      NEAREST as the seesaws).
    No other: the switches (purple, blue coin, ?), the Whomps' backs, the
-   traps, Eyerok's hands, Dorrie, the falling floors, the lifts that a
+   other traps, Eyerok's hands, Dorrie, the falling floors, the lifts that a
    rider starts or steers (WP-L's, the arrow lift, the ones that wait:
    their decider, or COOP_WSTATE_FOOT and _GO), the ski lift's and the
    wobbling floors' tilt. */
 static const u8 s_wride_carry[] = {
     PROFILE_PATH_LIFT, PROFILE_RC_CARPET, PROFILE_UDLIFT, PROFILE_UDLIFT_TERESA, PROFILE_RC_RIFT02,
     PROFILE_SEESAW, PROFILE_BOMB_SEESAW, PROFILE_RC_SEESAW, PROFILE_KM1_SEESAW, PROFILE_KM2_YOKOSEESAW,
-    PROFILE_KM3_SEESAW, PROFILE_KM3_YOKOSEESAW}; /* (all under 256: u8) */
+    PROFILE_KM3_SEESAW, PROFILE_KM3_YOKOSEESAW, PROFILE_TERESAPIT}; /* (all under 256: u8) */
 static int coop_wride_carries(const dActor_c *a) {
     u32 k;
     for (k = 0; k < sizeof(s_wride_carry); k++)

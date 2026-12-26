@@ -52,8 +52,7 @@ extern daPly_c::MachineState st_grabbed;
 }
 struct HolheiState;
 extern HolheiState s_lift_state, s_lift_loop_state, s_throw_state, s_grabbed_state, s_holhei_thrown_state, s_walk_state;
-extern u32 s_actor_death_table[3][16]; /* (retail) each level part's death bits */
-s8 get_level_part(s32 level);
+unsigned int death_table_get_bit(int id); /* (retail, stage_scene.cpp: this level's death bit of id, 0 for id < 0; as coop_actors.cpp) */
 
 #ifndef PROFILE_BAKUBAKU
 #define PROFILE_BAKUBAKU 228 /* (Bubba: g_profile_bakubaku's id, 0xe4; not in profile_ids.h) */
@@ -103,12 +102,8 @@ static struct CoopWgR {
     u16 n;
 } s_wgr[COOP_WG_N];
 
-static int coop_wg_dead_bit(CoopWid w) { /* its death bit set here (a KILL applied, or its own death) */
-    int part = s_w.s.level >= 0 ? get_level_part(s_w.s.level) : 0;
-    if (w >= COOP_WID_DIDS)
-        return 0;
-    return (s_actor_death_table[part >= 0 && part < 3 ? part : 0][w >> 5] >> (w & 31)) & 1;
-}
+/* its death bit set here (a KILL applied, or its own death) */
+#define coop_wg_dead_bit(w) ((w) < COOP_WID_DIDS && death_table_get_bit((int)(w)) != 0)
 static void coop_wg_send(CoopWid w, int code, s32 v) {
     CoopWorldEv e;
     if (w == COOP_WID_NONE)
@@ -368,15 +363,17 @@ static void coop_wg_holhei_take(dActor_c *a, const u8 *d, s32 age) {
         return;
 #endif
     coop_world_take_pos(a, d, age);
+    h->m_prev_pos_x = a->m_pos.x; /* (its edge stop's own copy of its place) */
+    h->m_prev_pos_y = a->m_pos.y;
+    h->m_prev_pos_z = a->m_pos.z;
+    if (st != 0 && d[11] < st)
+        return; /* (taken before its victim's throw, ours begun: its place only, the throw's angle kept) */
     ang = (s16)(d[6] | d[7] << 8);
     if (st == 2 && d[11] == 2)
         ang = (s16)(ang + COOP_WG_SPIN * age); /* (both spinning: where its spin is now) */
     h->m_prev_angle.y = h->m_angle.y = ang;
     if (h->m_state == &s_walk_state)
         h->m_target_ang_y = ang; /* (its heading, not our own walk's pick) */
-    h->m_prev_pos_x = a->m_pos.x; /* (its edge stop's own copy of its place) */
-    h->m_prev_pos_y = a->m_pos.y;
-    h->m_prev_pos_z = a->m_pos.z;
 }
 
 static s8 s_wg_level = -2; /* the level s_wgv and s_wgr are of (their wids are its death ids) */

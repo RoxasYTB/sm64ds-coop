@@ -68,7 +68,7 @@
    22 Yoshi's mouth: forwarded out  23 ...played on our player
    24 Wario's grab: we were taken  25 ...a puppet let go by our Wario (its THROW out)
    26 ...out of a puppet's hands by our own doing (its DROP out)  27 ...let go from where Wario stands (a wall, no floor;
-   or far: its body parked)  28 a third console's Wario hold undone (its truth free 30 frames: a THROW or DROP before its
+   or far: its body parked; or no session any more: coop_g7b_alone)  28 a third console's Wario hold undone (its truth free 30 frames: a THROW or DROP before its
    GRAB; a Wario gone)  29 a GRAB after our Wario's dive met a wall: the grab first, the bonk undone (coop_g7b_late) */
 #if COOP_STATS /* (none in a lean or release build; G7ST: coop_world.h) */
 u32 g_coop_g7b_st[30];
@@ -706,10 +706,39 @@ static void coop_g7b_play(const CoopWorldEv *e) {
     }
 }
 
+/* no session any more (the last other one left: coop_sync_end, alone): out of one no copy holds anyone, as the
+   core's coop_mouth_free lets ours out of a mouth whose eater is gone. Our player still held by a copy (parked
+   from there, its hands gone) goes free as in one (coop_g7b_frame), from its last safe place: s_g7b.at, kept up
+   to this first frame with no session, the line from it to us met nothing. Our Wario holding a copy lets go.
+   A member's join takes coop_world_on() down a few frames while the session runs (coop_sync_reset): nothing
+   let go there. (all14 off15: 2 players, Wario's console off 15 frames after its grab; the session over at its
+   drop, the one it held stayed held, frozen in the hands' last pose) */
+extern void d_bg_ch_actr_set_actor_pos(dBgCh_Actr *, const FxVec3 *);
+static void coop_g7b_alone(daPly_c *me) {
+    dActor_c *g = me->m_grabbed_by_actor;
+    if (g != 0 && g != me && g->actor_id_value == PROFILE_PLAYER && me->is_state(st_grabbed)) {
+        FxVec3 c = s_g7b.at;
+        if (c.x == 0 && c.y == 0 && c.z == 0)
+            c = me->m_pos; /* (no safe place kept: from where it is) */
+        me->be_thrown(FX32_CONST(16), FX32_CONST(16), me->m_angle.y); /* (from the copy's middle, parked: then) */
+        d_bg_ch_actr_set_actor_pos(&me->m_mesh_clsn, &c);
+        me->m_prev_pos = c;
+        coop_g7b_unhold((daPly_c *)g, me);
+        G7ST(27);
+    }
+    g = me->m_held_obj;
+    if (g != 0 && g->actor_id_value == PROFILE_PLAYER) {
+        me->drop_actor();
+        coop_g7b_unhold(me, (daPly_c *)g);
+    }
+}
+
 /* ---- each frame, before the stage runs ---- */
 extern "C" void coop_g7b_frame(void) {
     int k;
     if (!coop_world_on()) {
+        if (!coop_native_running() && g_players[0] != 0)
+            coop_g7b_alone(g_players[0]);
         MI_CpuClear8(&s_g7b, sizeof(s_g7b));
         MI_CpuClear8(g_coop_g7b_mouth, sizeof(g_coop_g7b_mouth));
         MI_CpuClear8(g_coop_g7b_pose, sizeof(g_coop_g7b_pose));

@@ -8,12 +8,15 @@
    and ack takes seq. The rest is this console's state, written every frame:
    what it sees of each slot's player (the 3D view, the palette checks).
    cmd 1: go to level arg & 0xff, entrance (arg >> 8) & 0xff, star
-          (arg >> 16) & 0xff minus 1 (0: as it is) (load_level_no_return), health full.
+          (arg >> 16) & 0xff minus 1 (0: as it is) (load_level_no_return), health full;
+          sent with no player (a menu, a level loading), in a level change or a fade,
+          it waits for the level to be playable (log 263, 264).
    cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
    cmd 3: play character arg & 3 (the file's, in its own form), this level loaded again;
-          sent with no level to load again (a level change, a menu) it waits for one.
+          it waits as cmd 1.
    cmd 4: trace the level object of death id arg (0xffff: none), log 136.
    cmd 5: g_coop_perf_ab = arg (frame.inc: optimizations off, log 272).
+   cmd 9: no game frame for arg & 0xffff ms, interrupts off too if bit 16 (coop_lab_stall).
    cmd 7: as cmd 2 for the player of aid (arg >> 16) & 3, on every console at
           session frame arg & 0xffff (coop_lab_warp, log 262), angle arg >> 18 << 4.
    hold != 0: our player kept at (ax, ay, az) every frame (the bench's drag). */
@@ -66,13 +69,79 @@ struct ActorList;
 extern ActorList s_actor_list;
 extern "C++" s8 g_num_lives;
 #define COOP_LAB_LIVES 4 /* stage_scene.cpp START_NUM_LIVES */
+/* a cmd 1 or 3 this console cannot run yet stays (no ack) until it can: no
+   player (a menu, a level loading), its scene already ending (a level change
+   under way, the session's own), a level change asked, or the scene's fade
+   not at its start. An ack lost it: the console stayed where it was, nothing
+   said (QA's wing case, 26/12: a guest left behind looked like the coop's; a
+   cmd 3 sent in a level change ran nowhere, the new level kept the old
+   character). Run in an arrival's fade-in, its load_level stopped the fade
+   there: the console frozen for good (QA's JOIN in progress, 26/12: the cmd 3
+   46 frames into the hall's fade-in; LAB-RULES' "a warp during an arrival
+   never ends"). Each wait in the journal: log 263 (cmd, why: COOP_LAB_WHY_*,
+   the arg's low 24 bits) at its start and at each change of why, log 264
+   (cmd | the cmd acked in its place << 8, frames waited, arg) at its end */
+#define COOP_LAB_WHY_NO_PLAYER 1
+#define COOP_LAB_WHY_ENDING 2
+#define COOP_LAB_WHY_LEVEL 4 /* a level change asked (g_next_sublevel), its fade not begun */
+#define COOP_LAB_WHY_FADE 8  /* the scene's fade not at its start: an arrival's fade-in, a fade out
+                                (load_level stopped it there: coop_fade_unstick) */
+#define COOP_LAB_ARG_IN_FADE (1u << 25) /* cmd 1: in a fade all the same (coop_fade_unstick's test) */
+static u32 s_lab_wait_arg;
+static s32 s_lab_wait_n; /* (frames waited: 0, none waits) */
+static u8 s_lab_wait_cmd, s_lab_wait_why;
+/* cmd 9: no game frame for arg & 0xffff ms (a load's stall on a real DS, the
+   radio still up); bit 16: interrupts off too, the console deaf (what its
+   radio got then lost, nothing sent: as the lab's own stall of one console,
+   "left out of the shared clock"). Frames counted on the scanline counter (no
+   vblank interrupt with them off); log 265 (ms, bit 16) */
+#define COOP_LAB_STALL_DEAF (1u << 16)
+static void coop_lab_spin_frames(u32 n) {
+    u16 was = REG_VCOUNT, vc;
+    while (n != 0) {
+        vc = REG_VCOUNT;
+        if (vc < was) /* (past the last scanline: a frame) */
+            n--;
+        was = vc;
+    }
+}
+static void coop_lab_stall(u32 a) {
+    u32 n = ((a & U16_MAX) * 60 + 999) / 1000; /* frames */
+    coop_log(265, (int)(a & U16_MAX), (int)((a & COOP_LAB_STALL_DEAF) != 0), 0);
+    if (a & COOP_LAB_STALL_DEAF) {
+        OSIntrMode ie = OS_DisableInterrupts();
+        coop_lab_spin_frames(n);
+        (void)OS_RestoreInterrupts(ie);
+    } else {
+        coop_lab_spin_frames(n);
+    }
+}
 static void coop_lab_tick(void) {
     CoopLab *l = &g_coop_lab;
     const CoopRuntime *rt = COOP_RT;
     int s, wait = 0;
     if (l->seq != l->ack) {
         u32 a = l->arg;
-        if ((l->cmd == 1 || l->cmd == 3) && g_players[0] != 0 && !(g_next_actor_update_mask & ACTOR_UPDATE_MASK_STAGE_ENDING)) {
+        int why = (g_players[0] == 0 ? COOP_LAB_WHY_NO_PLAYER : 0) |
+                  ((g_next_actor_update_mask & ACTOR_UPDATE_MASK_STAGE_ENDING) != 0 ? COOP_LAB_WHY_ENDING : 0) |
+                  (g_next_sublevel >= 0 ? COOP_LAB_WHY_LEVEL : 0) |
+                  ((g_scene_fader == 0 || !g_scene_fader->is_at_start()) && !(l->cmd == 1 && (a & COOP_LAB_ARG_IN_FADE))
+                       ? COOP_LAB_WHY_FADE : 0);
+        if ((l->cmd == 1 || l->cmd == 3) && why != 0) {
+            wait = 1;
+            if (s_lab_wait_n == 0 || why != s_lab_wait_why || l->cmd != s_lab_wait_cmd || a != s_lab_wait_arg)
+                coop_log(263, (int)l->cmd, why, (int)(a & COOP_LOG_LOW24));
+            if (l->cmd != s_lab_wait_cmd || a != s_lab_wait_arg)
+                s_lab_wait_n = 0; /* (another command in its place: its own wait) */
+            s_lab_wait_cmd = (u8)l->cmd;
+            s_lab_wait_arg = a;
+            s_lab_wait_why = (u8)why;
+            s_lab_wait_n++;
+        } else if (s_lab_wait_n != 0) {
+            coop_log(264, s_lab_wait_cmd | (int)(l->cmd << 8), s_lab_wait_n, (int)(s_lab_wait_arg & COOP_LOG_LOW24));
+            s_lab_wait_n = 0;
+        }
+        if ((l->cmd == 1 || l->cmd == 3) && why == 0) {
             if (l->cmd == 3) {
                 g_save_block.file.m_character = (u8)(a & 3);
                 /* ...and its form: load_entrance_objects spawns the file's character in
@@ -101,8 +170,6 @@ static void coop_lab_tick(void) {
                 g_next_actor_update_mask |= ACTOR_UPDATE_MASK_STAGE_ENDING; /* (as coop_follow_to) */
                 g_actor_update_mask = g_next_actor_update_mask;
             }
-        } else if (l->cmd == 3) {
-            wait = 1; /* (no ack: sent in a level change, it ran nowhere and the new level kept the old character) */
         }
 #if COOP_LOG
         if (l->cmd == 5)
@@ -128,6 +195,10 @@ static void coop_lab_tick(void) {
         if (l->cmd == 8) { /* a crash or a freeze on purpose (coop_crash.cpp coop_crash_test: 1-8) */
             l->ack = l->seq;
             coop_crash_test(a);
+        }
+        if (l->cmd == 9) {
+            l->ack = l->seq;
+            coop_lab_stall(a);
         }
         if (l->cmd == 2 && g_players[0] != 0) {
             daPly_c *p = g_players[0];

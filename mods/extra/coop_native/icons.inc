@@ -417,9 +417,36 @@ extern "C" OamEntry g_life_icon_wario[], g_life_icon_mario[], g_life_icon_luigi[
 static void coop_lab_tick(void);
 extern "C" void coop_crash_test(u32 kind);
 #endif
+/* A level change asked during the scene's fade (an arrival's fade-in): load_level
+   stops the colour fade where it is (dScene_c::set_and_stop_color_fader). The
+   stage's behavior waits for the fade at its start, the scene's for it at its
+   end, and neither comes: the console stays in the level for good, its player
+   frozen (the stage ending), every later level change refused (QA's JOIN in
+   progress, 26/12: the lab's cmd 3 46 frames into the hall's fade-in). After
+   COOP_FADE_STUCK_FRAMES so, the fade goes back to its start: the stage then
+   takes the change (log 269: the fade's point, the level asked). */
+#include "engine/display/screen_fader.h"
+extern "C" dFader_c *g_scene_fader; /* the scene's fade (dScene_c::set_faders) */
+#define COOP_FADE_STUCK_FRAMES 10
+#define COOP_FADE_RESUME_FRAMES 30 /* (the scene's own fade: scene_base.cpp SCENE_FADE_FRAMES) */
+static u8 s_fade_stuck;
+static void coop_fade_unstick(void) {
+    dFader_c *f = g_scene_fader;
+    if (g_next_sublevel < 0 || f == 0 || f->speed != 0 || !f->is_between_start_and_end() ||
+        g_current_scene == 0 || g_current_scene->actor_id_value != PROFILE_STAGE) {
+        s_fade_stuck = 0;
+        return;
+    }
+    if (++s_fade_stuck < COOP_FADE_STUCK_FRAMES)
+        return;
+    s_fade_stuck = 0;
+    coop_log(269, f->curr_interp, g_next_sublevel, 0);
+    (void)f->set_backward_time(COOP_FADE_RESUME_FRAMES, 0);
+}
 extern "C" void coop_fix_star_sel_icon_x(void) {
     int i, p = sWbtBssTail[32], ch, star;
     CoopSync *sy = coop_get_sync();
+    coop_fade_unstick(); /* (every frame, every scene) */
 #if COOP_DEBUG
     coop_lab_tick(); /* (every frame, every scene: the lab's mailbox) */
 #endif

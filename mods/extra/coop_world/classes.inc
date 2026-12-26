@@ -22,6 +22,7 @@
 #include "coop_world/w_trap.inc" /* WP-P: CASTLE_1F's package, the castle's trapdoor (its level part) */
 #include "coop_world/w_boo.inc" /* WP-B3: the Boos, Big Boo, King Boo, the manor's traps */
 #include "coop_world/w_talk.inc"
+#include "coop_world/w_cannon.inc"
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -257,6 +258,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     /* WP-M, the rabbits (coop_world/w_mips.inc): each decided by the nearest
        player of its lot's character, its catch and its end as events */
     {PROFILE_MIP, COOP_WMIPS_SNAP, 0, coop_wmips_put, coop_wmips_take, coop_wmips_event, coop_wmips_want},
+    /* WP-C (canons): events only, coop_cannon.cpp (WF's walls: its level package, lv_pkgs.inc) */
+    {PROFILE_CANNON, 0, 0, 0, 0, coop_wpc_event},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

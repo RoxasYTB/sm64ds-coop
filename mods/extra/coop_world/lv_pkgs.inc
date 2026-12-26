@@ -81,3 +81,4 @@ COOP_LV(SUBLEVEL_HABATAKE, coop_lv31_wpw, 0)       /* the wing cap's switch pres
 COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wpw, 0)     /* its switches */
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wpw, 0)     /* its switch */
 COOP_LV(SUBLEVEL_PLAYROOM, coop_lv50_wmips, 0) /* (w_mips.inc: the closet, a puppet's touch) */
+COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_cannon, 0) /* WP-C: the walls a cannon shot breaks (coop_cannon.cpp) */

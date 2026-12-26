@@ -383,6 +383,9 @@ extern "C" void coop_frame_wait(void) {
 extern "C" void _Z19reset_matrix_stacksv(void);
 extern "C" char _ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv[];
 extern "C" char _Z10BeginFramev[], _ZN9FManagerC9main_loopEv[];
+/* (the Thumb trial: ARM, coop_early_wake_blob writes a BL to these two in retail code) */
+#pragma push
+#pragma thumb off
 extern "C" void coop_early_wake_3d_reset(void) {
     if (s_early_wake_3d_due) { /* (a frame without its DRAW phase) */
         s_early_wake_3d_due = 0;
@@ -404,6 +407,7 @@ extern "C" int coop_early_wake_draw(void *list) {
     }
     return ((int (*)(void *))(void *)_ZN11ProcessList21ProcessListDescriptor13run_each_nodeEv)(list);
 }
+#pragma pop
 /* the k-th (0-based) BL of fn (n words) to `to`, made a BL to `by`; 1: done */
 static int coop_early_wake_blob(char *fn, int n, char *to, int k, void *by) {
     u32 *f = (u32 *)(void *)fn;

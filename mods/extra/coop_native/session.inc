@@ -76,8 +76,12 @@ static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     pm->last = COOP_LS_MEET - 1; /* (its records before the meeting are never read) */
     pm->ack = COOP_LS_MEET - 1;
     for (i = 0; i < 16; i++) {
+#if COOP_NOLS
+        pm->hist[i].f = pm->rxr[i].f = pm->rxv[i].f = -1;
+#else
         pm->hist[i].f = pm->rxr[i].f = pm->hv[i].f = pm->rxv[i].f = -1;
         pm->rngF[i] = -1;
+#endif
     }
     pm->rx.f = -1;
     pm->rxDone = -1;
@@ -154,8 +158,10 @@ static void coop_sync_reset(void) {
     s_link_step_w = COOP_LS_MEET - 1;
     s_sync.stallMax = 0;
     MI_CpuClear8(s_sync.loc, sizeof(s_sync.loc));
+#if !COOP_NOLS
     for (i = 0; i < 8; i++)
         s_sync.hashF[i] = -1;
+#endif
     s_sync.hashOutF = -1;
     s_sync.started = 0;
     s_sync.me.f = s_sync.mv.f = -1;
@@ -509,7 +515,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
                 for (k = 0; k < COOP_LS_N; k++) {
                     s32 f = coop_frame_from_16(p->last) - (COOP_LS_N - 1) + k;
                     if (f == pm->last + 1) {
-                        pm->in[f & 31] = p->in[k];
+                        pm->in[COOP_NS_IN_AT(f)] = p->in[k];
                         pm->last = f;
                     }
                 }
@@ -559,8 +565,10 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             v->tm = (u16)p->sry;
             v->step = p->sch;
         }
+#if !COOP_NOLS
         pm->rng[p->own.f & 15] = p->rng;
         pm->rngF[p->own.f & 15] = p->own.f;
+#endif
     }
     {   /* what it holds of ours (within a few frames of F) */
         s32 a = s_sync.F + (s8)(u8)(p->ack - (u8)s_sync.F);
@@ -581,7 +589,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
     for (k = 0; k < COOP_LS_N; k++) {
         s32 f = coop_frame_from_16(p->last) - (COOP_LS_N - 1) + k;
         if (f == pm->last + 1) {
-            pm->in[f & 31] = p->in[k];
+            pm->in[COOP_NS_IN_AT(f)] = p->in[k];
             pm->last = f;
         }
     }
@@ -670,7 +678,11 @@ static void coop_sync_publish(void) {
     /* the spare byte: our egg at the start, with the start state; then our
        star count (a door's, coop_door_stars) */
     o->own.pad = coop_frame_from_16(s_sync.me.f) < COOP_NS_VF ? s_sync.segg : coop_stars_out(s_sync.F);
+#if COOP_NOLS
+    o->rng = 0; /* (no lockstep: no random-state compare; the byte stays in the record) */
+#else
     o->rng = (u8)s_sync.rngMine[s_sync.me.f & 15];
+#endif
     o->ack = (u8)s_sync.m[0].last; /* (one member: its inputs held; several: one ack each, the link's) */
     for (k = 0; k < COOP_LS_N; k++) {
         s32 f = last - (COOP_LS_N - 1) + k;

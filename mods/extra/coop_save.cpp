@@ -298,6 +298,9 @@ extern "C" u8 *coop_ct_own(void) {
     return s_ct[s] + 4;
 }
 typedef int (*CoopSaveFn)(char *, u32, u32);
+/* (the Thumb trial: ARM, as each caller of a code buffer: the BL of a cast stays a BL, HOOKS.md « thumb ») */
+#pragma push
+#pragma thumb off
 extern "C" int coop_save_write(char *data, u32 size, u32 file) {
     u8 *p;
     u16 sum;
@@ -360,6 +363,7 @@ extern "C" int coop_save_read(char *buf, u32 len, u32 slot) {
         coop_ct_read(slot, r == 0 ? (int)coop_save_sum((const u8 *)buf, len) : -1);
     return r;
 }
+#pragma pop
 
 /* the retail body's first two words to `tramp`, then a jump past them; fn
    goes to `to`. Only over the expected words (no pc-relative one). */

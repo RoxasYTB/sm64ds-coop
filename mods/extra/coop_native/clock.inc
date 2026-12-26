@@ -43,6 +43,7 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
     if (a == s_wn.moreA && vf_success != FBASE_PROCESS_SKIPPED)
         coop_wclk_runs(a);
 }
+#pragma push
 #pragma thumb on /* (the rest: half the bytes) */
 extern "C" void coop_wclk_native_frame(void) { /* (classes.inc's coop_world_pkg_frame, after coop_world_frame) */
     s_wn.moreA = 0;
@@ -143,4 +144,4 @@ extern "C" void coop_wclk_buf_free(void *p) {
         Memory::deallocate(p, Memory::root_heap_ptr); /* (coop_anim_heap_free: back to the heap it came from) */
 }
 #endif
-#pragma thumb off
+#pragma pop

@@ -140,10 +140,9 @@ extern "C" void coop_intro_aid(void) {
         g_link_local_player_id = 0;
 }
 static void coop_loading_scene_beep(void); /* (the end of this file) */
+static void coop_entry_voice_up(dScEntry_c *s, u8 *prm); /* (ov075) */
 static void coop_entry_voice(dScEntry_c *s) {
     u8 *prm = (u8 *)NNS_SndArcGetSeqArcParam(2, 290);
-    int c, i, ok;
-    u32 n;
     coop_loading_scene_beep();
     if (s == 0) {
         if (s_voice_mute != 0 && prm != 0)
@@ -156,6 +155,13 @@ static void coop_entry_voice(dScEntry_c *s) {
         }
         return;
     }
+    coop_entry_voice_up(s, prm);
+}
+/* the lobby's part (ov075: the ENTRY scene alive) */
+#pragma section coop_rmui begin
+static void coop_entry_voice_up(dScEntry_c *s, u8 *prm) {
+    int c, i, ok;
+    u32 n;
     if (s != s_voice_scene) {
         s_voice_scene = s;
         s_voice_tried = 0;
@@ -191,6 +197,7 @@ static void coop_entry_voice(dScEntry_c *s) {
             Audio::play2_d(1, 33 + 64 * c);
     }
 }
+#pragma section coop_rmui end
 
 /* The guest's "LOADING GAME DATA..." (dScMB_c, scene 0x168, link mode 2:
    coop_guest_wait_link) with the lobby's waiting beep. dScMB_c plays no loop of

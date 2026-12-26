@@ -212,7 +212,6 @@ extern "C" void coop_scan_aim(u16 *bssid) {
 
 /* ---- the list: the pending slots in, the old ones out, the letters (ov075:
    only in the lobby scene, coop_rooms_tick) */
-#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
 #pragma section coop_rmui begin
 static void coop_rooms_letters(void) {
     int i, j, n = 0, m = 0;

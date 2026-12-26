@@ -197,12 +197,12 @@ static void coop_b4_chilly_hit_h(daKing_Donketu_c *k) {
     else
         k->handle_hit();
 }
-/* (his behavior's end: its update_model_and_shadow) kept for the authority's snapshot */
+/* (his behavior's end: its update_model_and_shadow) kept for the authority's snapshot (the lab's look:
+   alone too) */
 static void coop_b4_chilly_post_h(daKing_Donketu_c *k) {
-    if (coop_b4_shared(k)) {
-        B4_DBG(3, coop_b4_cidx(k->m_state));
-        B4_DBG(4, k->m_hits_remaining | k->m_edge_recovered << 4);
-    }
+    coop_b4_shared(k);
+    B4_DBG(3, coop_b4_cidx(k->m_state));
+    B4_DBG(4, k->m_hits_remaining | k->m_edge_recovered << 4);
     k->update_model_and_shadow();
 }
 

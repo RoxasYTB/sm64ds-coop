@@ -29,8 +29,10 @@
 
    Dorrie: Hazy Maze Cave's only (its code in that level's overlay,
    coop_lv13_wph: CORE-API.md §10). A platform its rider steers (it swims
-   the way its rider faces, G6's stood_on calls showing the puppets on it
-   everywhere): ours while our player stands on it and its decider's does
+   the way its rider faces; G6 carries the puppets on it everywhere, with
+   no stood_on call: it is not one of G6's pure carriers, 1f0beb9, so a
+   copy sees no puppet on its head or back and its decider's snapshots say
+   it all): ours while our player stands on it and its decider's does
    not, and ours too when our player stands on its lowered head and its
    decider's player is not there (the lift is its head rider's: its no
    control and its end are its own console's). Its decider sends its state

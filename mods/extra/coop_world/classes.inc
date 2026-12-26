@@ -6,6 +6,7 @@
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
 #include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
+#include "coop_world/w_g7a_foes.inc" /* G7a: the enemies no package had, their own cases */
 #include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
 #include "coop_world/w_ride.inc"
 
@@ -151,6 +152,28 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* G7a (COUVERTURE §4 group 5): the enemies no package had, walkers like the Goomba; the
+       Pokey, Mr. Blizzard and Mr. I their own way, the ones that stand still and answer the
+       nearest player none (coop_world/w_g7a_foes.inc) */
+    COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
+    COOP_WCLASS_WALKER(PROFILE_MENBO),
+    COOP_WCLASS_WALKER(PROFILE_PROPELLER_HEYHO),
+    COOP_WCLASS_WALKER(PROFILE_SPIDER),
+    COOP_WCLASS_WALKER(PROFILE_YUREI_MUCHO),
+    COOP_WCLASS_WALKER(PROFILE_BASABASA),
+    COOP_WCLASS_WALKER(PROFILE_JUGEM),
+    COOP_WCLASS_WALKER(PROFILE_BATAN),
+    COOP_WCLASS_WALKER(PROFILE_CHAIR),
+    COOP_WCLASS_WALKER(PROFILE_KILLER_BOOK),
+    COOP_WCLASS_WALKER(PROFILE_MORAY),
+    COOP_WCLASS_WALKER(PROFILE_WANWAN2),
+    COOP_WCLASS_WALKER(PROFILE_GAMAGUCHI),
+    COOP_WCLASS_WALKER(PROFILE_PUKUPUKU),
+    COOP_WCLASS_WALKER(PROFILE_PIANO),
+    COOP_WCLASS_WALKER(PROFILE_PENGUIN_DEFENDER),
+    {PROFILE_SANBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_pokey_put, coop_g7a_pokey_take, 0},
+    {PROFILE_SNOWMAN, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_g7a_snowman_take, 0, coop_g7a_snowman_want},
+    {PROFILE_EYEKUN, 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_eyk_put, coop_g7a_eyk_take, coop_g7a_eyk_event},
     /* G6 (puppets standing on objects, w_ride.inc): the seesaws' tilt from
        the one on them; the blocks that fall and the lifts that latch their
        rider hear a landing by event too (HMC's arrow lift: w_ride.inc's level package) */
@@ -201,6 +224,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_g7a_foes_frame(); /* G7a: a Mr. I of ours that falls, out */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

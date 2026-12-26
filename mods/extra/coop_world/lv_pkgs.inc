@@ -45,6 +45,7 @@ COOP_LV(SUBLEVEL_EX_WARIO, coop_lv49_b4, 0) /* (WP-B4, w_b4_ex.inc: Chief Chilly
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_DESERT_LAND, coop_lv16_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_DESERT_PY, coop_lv17_wclk_pkg, 0) /* (the pyramid's steps, Grindels and Spindel) */
 COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_CLOCK_TOWER, coop_lv27_wclk_pkg, 0)

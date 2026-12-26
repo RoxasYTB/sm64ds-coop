@@ -6,8 +6,10 @@
    (a COOP_WCF_TICK profile) ahead of its decider's copy holds a frame, one
    behind runs again right after its update, as w_clock.inc says. Those
    extra updates are its own behavior() once more, each with the random
-   stream its decider's copy had at that tick (its session frame then: tick
-   + lag), its sounds far (its camera-space place out of reach), its
+   stream its decider's copy had at that tick (each of its updates draws
+   from a stream seeded by its tick, coop_wclk_rng: the same draws at the
+   same tick on every console, whatever its phase did meanwhile), its sounds
+   far (its camera-space place out of reach), its
    particles hidden as an update for another player's alone. What an update
    queues once a frame stays queued once: its colliders (dCc_c::refresh_frame
    pushes each onto the frame's list: twice, a loop the collision pass never
@@ -20,44 +22,214 @@ extern "C" void *coop_spare_alloc(u32 size); /* (coop_anim.cpp) the ARM7 arena's
 static struct { /* (one place: Thumb's literals) */
     dActor_c *moreA; /* the actor to run again after its update */
     dCc_c *cc0;      /* the frame's collider list before its update (its own go on top) */
-    s16 e;           /* how far behind it is (frames) */
+#if COOP_DEBUG
+    u32 tf;          /* (the lab's) this frame's OS ticks in extra updates */
+#endif
+    u32 tl;          /* the last frame's start (OS ticks: the fade's hold) */
+    u16 ht, htmax;   /* while it holds: this frame's OS ticks in extra updates, their most */
+    u16 la;          /* the last frame's s_level_age */
     u8 more;         /* its extra updates */
+    u8 hold, hf, hpend; /* the fade in waits (ours: g_coop_fade_hold); its frames; the last frame's CLOCK actors
+                           in view out of phase (coop_wclk_unready) */
+    s8 lv;           /* the last frame's level */
 } s_wn;
+#if COOP_DEBUG
+extern "C" {
+u32 g_coop_wclk_tm[3];
+u32 g_coop_wclk_hs[7];
+}
+#define COOP_WCLK_HS(i, n) (g_coop_wclk_hs[i] += (n))
+#else
+#define COOP_WCLK_HS(i, n) ((void)0)
+#endif
 static int coop_wclk_gate(dActor_c *a, int r);
 static void coop_wclk_runs(dActor_c *a);
 static void coop_wclk_cc_back(void);
+static void coop_wclk_rng(const dActor_c *a);
+static void coop_wclk_rng_cull(const dActor_c *a, int r);
+static void coop_wclk_carry(dActor_c *a);
 /* (ARM: mods/game_actor.cpp's bl and b land here) dActor_c::before_behavior's
-   gate: coop_sync_cull's (3 run, 2 stop, 0 retail's), then a CLOCK actor's */
+   gate: coop_sync_cull's (3 run, 2 stop, 0 retail's), then a CLOCK actor's
+   (coop_wclk_is's test, here in place: every actor comes by), and the
+   stream of a CLOCK actor that runs: its tick's. Alone in its level too
+   (0: the native sync off there, the link up): the authority's past there
+   is what a console that comes later replays (TTC's random band: the
+   blocks' and bars' timers). A CLOCK actor's tick bits 16-20 share its CamBits
+   byte (COOP_ACTOR_TICK_HI), which coop_sync_cull writes whole: kept */
 extern "C" int coop_wclk_cull(dActor_c *a) {
+    u8 hi = COOP_ACTOR_TICK_HI(a);
     int r = coop_sync_cull(a);
-    if ((g_coop_wclk_n | g_coop_wclk_cp) != 0 && coop_wclk_is(a->actor_id_value))
-        r = coop_wclk_gate(a, r);
+    u32 id = a->actor_id_value;
+    if (id < 384 && (g_coop_wclk_bits[id >> 5] >> (id & 31) & 1)) {
+        COOP_ACTOR_TICK_HI(a) |= hi & 0xf8;
+        if (s_wn.hold != 0 && !(CamBits(a) & 1) && s_wn.hpend != 255 && coop_wclk_unready(a))
+            s_wn.hpend++; /* (the fade in waits: one in view out of phase) */
+        if ((g_coop_wclk_n | g_coop_wclk_cp | g_coop_wclk_bh) != 0)
+            r = coop_wclk_gate(a, r);
+        if (r != 2)
+            coop_wclk_rng_cull(a, r);
+    }
     return r;
 }
 /* dActor_c::after_behavior: its update counted, coop_after_behavior, then
    its extra updates (behind) */
 extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
-    if (vf_success != FBASE_PROCESS_SKIPPED)
-        COOP_ACTOR_TICK(a)++;
+    if (vf_success != FBASE_PROCESS_SKIPPED && ++COOP_ACTOR_TICK(a) == 0)
+        coop_wclk_carry(a);
     coop_after_behavior(a, vf_success);
     if (a == s_wn.moreA && vf_success != FBASE_PROCESS_SKIPPED)
         coop_wclk_runs(a);
 }
 #pragma push
 #pragma thumb on /* (the rest: half the bytes) */
+/* The stage's fade in held while the mechanisms in view come into phase
+   (decision (c), 26/12: hidden, 1 s more at most). At a level's first frame
+   with another player here (on our star in a course: coop_share_pending's
+   test), g_coop_fade_hold (coop_pace.cpp's: vblanks, the fade's colour on both
+   screens meanwhile) is set; it is let go once no CLOCK actor in this
+   console's view is out of its decider's phase (coop_wclk_unready, counted by
+   the last frame's gates) and every blob of the visit is whole (B's
+   coop_share_pending: what went over there gone here too), or counted down.
+   Meanwhile those in view have their extra updates first, as many as
+   COOP_WCLK_HOLD_T of a frame's time allows (coop_wclk_runs), half of it on
+   from a frame that went past its 2 vblanks (a frame stays within 33 ms) */
+#define COOP_WCLK_HOLD      60    /* vblanks (1 s) at most */
+#define COOP_WCLK_HOLD_T    4189  /* OS ticks (8 ms): the extra updates' time a frame while it holds */
+#define COOP_WCLK_HOLD_LATE 21819 /* OS ticks (2.5 vblanks): a frame past its 2 */
+#define COOP_WCLK_HOLD_MORE() coop_share_pending() /* (B, boss_arena.inc: a peer here whose gone bits of this visit are not taken yet) */
+static int coop_wclk_others_in(void) { /* another console's player here, by its blob (in a course: on our star) */
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != me && (rt->connectedMask >> a & 1) && pb->pCtl && pb->pLevel == (u8)g_current_sublevel &&
+            (!coop_in_course() || pb->pStar == 0 || pb->pStar - 1 == g_current_star_id)) /* (as coop_same_star: the castle's any) */
+            return 1;
+    }
+    return 0;
+}
+static void coop_wclk_hold_frame(u32 t) {
+    u8 p = s_wn.hpend;
+    s_wn.hpend = 0;
+    if (g_current_sublevel != s_wn.lv || s_level_age < s_wn.la) { /* a level's first frame */
+        s_wn.lv = g_current_sublevel;
+        s_wn.hold = 0;
+        if (s_level_age < 4 && (coop_wclk_others_in() || COOP_WCLK_HOLD_MORE())) {
+            g_coop_fade_hold = COOP_WCLK_HOLD;
+            s_wn.hold = 1;
+            s_wn.hf = 0;
+            s_wn.htmax = COOP_WCLK_HOLD_T;
+            COOP_WCLK_HS(0, 1);
+        }
+    } else if (s_wn.hold != 0) {
+        COOP_WCLK_HS(3, 1);
+        if (s_wn.ht != 0 && t - s_wn.tl > COOP_WCLK_HOLD_LATE) { /* (one with extra updates: not a load's) */
+            s_wn.htmax >>= 1;
+            COOP_WCLK_HS(4, 1);
+        }
+        if (g_coop_fade_hold == 0 || s_wn.hf >= COOP_WCLK_HOLD / 2 + 2) { /* (counted down: 1 s) */
+            COOP_WCLK_HS(2, 1);
+            COOP_WCLK_HS(5, p);
+            g_coop_fade_hold = s_wn.hold = 0;
+        } else if (p == 0 && !COOP_WCLK_HOLD_MORE()) {
+            COOP_WCLK_HS(1, 1);
+            g_coop_fade_hold = s_wn.hold = 0;
+        } else if (p == 0) {
+            COOP_WCLK_HS(6, 1); /* (in phase in view: held for a blob alone) */
+        }
+        s_wn.hf++;
+    }
+    s_wn.la = s_level_age;
+    s_wn.tl = t;
+    s_wn.ht = 0;
+}
 extern "C" void coop_wclk_native_frame(void) { /* (classes.inc's coop_world_pkg_frame, after coop_world_frame) */
     s_wn.moreA = 0;
+    coop_wclk_hold_frame((u32)OS_GetTick());
+#if COOP_DEBUG
+    if (s_wn.tf != 0) { /* (the lab's: the last frame's extra updates' time) */
+        g_coop_wclk_tm[0] += s_wn.tf;
+        if (s_wn.tf > g_coop_wclk_tm[1])
+            g_coop_wclk_tm[1] = s_wn.tf;
+        g_coop_wclk_tm[2]++;
+        s_wn.tf = 0;
+    }
+#endif
+#if COOP_WCLK_COPY == 2
+    if (g_next_sublevel >= 0) /* (a level comes: TTC's mechanisms stand at their start till its net looked, TTC's band) */
+        g_coop_wclk_bh = (u8)(g_next_sublevel == SUBLEVEL_CLOCK_TOWER);
+#endif
     coop_wclk_frame();
+}
+/* a CLOCK actor's own stream for this update: coop_sync_rng's, seeded by
+   its tick in its frame's place (the copies of every console draw the same
+   at the same tick: in phase, catching up, or a frame apart at a view's
+   edge) */
+static void coop_wclk_rng_cull(const dActor_c *a, int r) { /* (coop_wclk_cull's, r 3 or 0) */
+    if (r == 3 ? s_rng_own != 0 : a->m_death_table_id >= 0 && COOP_RT != 0 && COOP_RT->active)
+        coop_wclk_rng(a);
+}
+static void coop_wclk_rng(const dActor_c *a) {
+    u8 fx = s_fx_hid;
+    s32 F = COOP_HOT.F;
+    COOP_RNG_BACK();
+    s_fx_hid = fx;
+    COOP_HOT.F = (s32)coop_wclk_tick(a);
+    coop_sync_rng(a);
+    COOP_HOT.F = F;
+}
+#if COOP_WCLK_COPY == 2
+/* TTC's band at our arrival (its clock's speed: where the castle clock's
+   long hand stood as our player jumped in, a turn every 2.8 s; two players
+   who come in apart seldom have the same). Its mechanisms read it as they
+   start (the pendulums' swing, the blocks', bars' and hands' timers, the
+   belts' and lifts' speeds); the authority's wins (its snapshots' band).
+   From TTC's level change on, our CLOCK actors there stand at their start
+   (g_coop_wclk_bh 1, coop_wclk_native_frame; coop_wclk_gate); TTC's net
+   (w_clock_net.inc, its overlay) lets them go at once with nobody to wait
+   for, else once the authority's band came (what their start read of it
+   set again: they catch up as any copy behind) or we are the authority. */
+#pragma section coop_lv27 begin
+/* (TTC's net alone) someone whose band can be TTC's: another player here on
+   our star; or, trans, one of a lower aid on its way somewhere (here within
+   the authority's tie window, coop_world.cpp's COOP_WAUTH_TIE: it would win) */
+extern "C" int coop_wclk_band_others(int trans) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a == me || !(rt->connectedMask >> a & 1) || !pb->pCtl)
+            continue;
+        if (pb->pLevel == (u8)g_current_sublevel && pb->pStar == (u8)((g_current_star_id + 1) & 15))
+            return 1;
+        if (trans && a < me && pb->pLevel == COOP_NO_LEVEL)
+            return 1;
+    }
+    return 0;
+}
+#pragma section coop_lv27 end
+#endif
+/* its tick's u16 went round (dActor_c::after_behavior): a CLOCK actor's bits
+   16-20 one more (the other actors' tick is 16 bits: their CamBits whole) */
+static void coop_wclk_carry(dActor_c *a) {
+    if (coop_wclk_is(a->actor_id_value))
+        COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8);
 }
 /* (r: coop_sync_cull's) 3: run it (n more updates after, s_wn.more), 2: hold
    it a frame (ahead). Stopped by the players' view (its decider's copy too)
    while a correction is due: its lag one more, as its decider's; behind, its
    updates due run now, unseen, and none of their colliders stays (it stands
-   still this frame) */
+   still this frame). One in this console's view (CamBits) has its updates
+   due before the unseen ones' (coop_wclk_fix) */
 static int coop_wclk_gate(dActor_c *a, int r) {
     int n;
+    s16 e;
+#if COOP_WCLK_COPY == 2
+    if (g_coop_wclk_bh != 0 && g_current_sublevel == SUBLEVEL_CLOCK_TOWER)
+        return 2; /* (TTC's band to come: they stand at their start) */
+#endif
     if (r != 3) {
-        if (r == 2 && g_coop_wclk_n != 0 && COOP_WCLK_STOPPED(a) && (n = coop_wclk_fix(a, &s_wn.e, 1)) > 0) {
+        if (r == 2 && g_coop_wclk_n != 0 && COOP_WCLK_STOPPED(a) && (n = coop_wclk_fix(a, &e, 1)) > 0) {
             s_wn.more = (u8)n;
             s_wn.cc0 = dCc_c::s_list_head;
             coop_wclk_runs(a);
@@ -71,19 +243,10 @@ static int coop_wclk_gate(dActor_c *a, int r) {
     }
     if (g_coop_wclk_n == 0)
         return 3;
-    n = coop_wclk_fix(a, &s_wn.e, 0);
+    n = coop_wclk_fix(a, &e, (CamBits(a) & 1) ? 0 : COOP_WCLK_FIX_SEEN);
     if (n < 0) {
         g_coop_wclk_st[4]++;
         return 2;
-    }
-    if (s_wn.e != 0 && s_rng_own) { /* (behind: this update's stream is its decider's at this tick, e frames ago) */
-        u8 fx = s_fx_hid;
-        s32 F = COOP_HOT.F;
-        COOP_RNG_BACK();
-        s_fx_hid = fx;
-        COOP_HOT.F = F - s_wn.e;
-        coop_sync_rng(a);
-        COOP_HOT.F = F;
     }
     if (n > 0) {
         s_wn.moreA = a;
@@ -106,28 +269,35 @@ static void coop_wclk_cc_back(void) { /* (its colliders, queued by its last upda
 }
 static void coop_wclk_runs(dActor_c *a) {
     FxVec3 cs = a->m_cam_space_pos;
-    s32 F = COOP_HOT.F, k = 0;
     int n = s_wn.more;
     u8 shad = s_shadow_models_rendered;
+    u32 t0 = (u32)OS_GetTick();
     s_wn.moreA = 0;
     s_shadow_models_rendered = 1;
     while (n-- > 0 && !a->should_be_killed) {
+        if (s_wn.hold != 0 && s_wn.ht + ((u32)OS_GetTick() - t0) >= s_wn.htmax)
+            break; /* (the fade in waits: this frame's time for them spent) */
         coop_wclk_cc_back();
         a->m_prev_pos = a->m_pos;
         a->m_cam_space_pos.x = a->m_cam_space_pos.y = a->m_cam_space_pos.z = S32_MAX; /* (its sounds: unheard) */
         g_closest_player_cache = 0;
         coop_fx_hide(a, 0);
-        COOP_HOT.F = F - s_wn.e + ++k; /* (its decider's frame at this tick: its stream then) */
         if (a->m_death_table_id >= 0)
-            coop_sync_rng(a);
-        COOP_HOT.F = F;
+            coop_wclk_rng(a); /* (its tick's stream: its decider's copy drew from it at this tick) */
         a->behavior();
         COOP_RNG_BACK();
-        COOP_ACTOR_TICK(a)++;
+        if (++COOP_ACTOR_TICK(a) == 0)
+            COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8); /* (its tick's bits 16-20) */
         g_coop_wclk_st[5]++;
     }
     s_shadow_models_rendered = shad;
     a->m_cam_space_pos = cs;
+    t0 = (u32)OS_GetTick() - t0;
+    if (s_wn.hold != 0)
+        s_wn.ht = (u16)(s_wn.ht + t0);
+#if COOP_DEBUG
+    s_wn.tf += t0;
+#endif
 }
 #if COOP_WCLK_COPY
 /* (w_clock.inc's copy out) a block while a CLOCK actor's state goes out: the

@@ -27,9 +27,24 @@ static u32 WCN(size)(const dActor_c *a) {
    position, its clip result, view bits and tick, a mesh collider's place in
    this console's table, issue #6b), 1 always (dActor_c's plain values), 2
    unless it is a pointer or an actor's number on either console */
+#if COOP_WCN_NUM == 14
+/* (LLL, WP-S's) the puzzle pieces' own words past dActor_c (daObjFl_Puzzle_c:
+   its step, shake, timer, state, type, flags), the rest of the block derived
+   from its place or this console's (its coins' manager's number, its script) */
+static u16 WCN(fl_puzzle)[4] = {0x328, 0x330, 0x334, 0x338}; /* (nothing const in a level's section) */
+#endif
 static int WCN(kind)(const dActor_c *a, u32 off) {
     if ((off >= 116 && off < 128) || (off >= 196 && off < 200))
         return 0;
+#if COOP_WCN_NUM == 14
+    if (a->actor_id_value == PROFILE_FL_PUZZLE && off >= 212) {
+        int k;
+        for (k = 0; k < 4; k++)
+            if (off == WCN(fl_puzzle)[k])
+                return 1;
+        return 0;
+    }
+#endif
     if (off >= 296 && off < 316 && *(const u32 *)((const u8 *)a + 292) == (u32)_ZTV10dBgW_KcMbg)
         return 0;
     return off < 208 && !(off >= 200 && off < 204) ? 1 : 2;
@@ -70,6 +85,9 @@ static void WCN(in_end)(int done) {
         coop_wclk_need(s_wc.in.wid); /* (asked again later) */
     else {
         dActor_c *a = coop_world_find(s_wc.in.wid);
+        int k = coop_wclk_find(s_wc.in.wid);
+        if (k < g_coop_wclk_n) /* (G6: a correction set meanwhile, a coop_wclk_shift too, is not the copy's) */
+            coop_wclk_drop(k);
         if (a != 0 && s_wc.in.lagOk) /* (its replay from Tc to now: due now) */
             coop_wclk_set(coop_wclk_find(s_wc.in.wid), s_wc.in.wid, s_wc.in.lag);
         if (WCN(ev)(s_wc.in.wid, COOP_WCLK_EV_DONE))
@@ -117,6 +135,7 @@ static void WCN(event)(dActor_c *a, const CoopWorldEv *e) {
     s_wc.out.buf = b;
     s_wc.out.wid = e->wid;
     s_wc.out.Tc = COOP_ACTOR_TICK(a);
+    s_wc.out.TcHi = (u8)(COOP_ACTOR_TICK_HI(a) >> 3);
     s_wc.out.nw = (u16)n;
     s_wc.out.next = 0;
     s_wc.out.rounds = 0;
@@ -149,7 +168,7 @@ static int WCN(stream_out)(u8 *d, int room) {
     d[4] = (u8)s_wc.out.next;
     for (j = 0; j < n; j++)
         m |= (b[nw + ((k + j) >> 5)] >> ((k + j) & 31) & 1) << j;
-    d[5] = (u8)m;
+    d[5] = (u8)(m | s_wc.out.TcHi << 2); /* (its skip bits, Tc's bits 16-20) */
     MI_CpuCopy8(b + k, d + 6, 4 * n);
     if (++s_wc.out.next * COOP_WCLK_CW >= nw) {
         s_wc.out.next = 0;
@@ -175,10 +194,11 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     o = coop_world_owner(s_wc.in.wid);
     if (aid != (o == COOP_AID_NONE ? s_w.auth : o))
         return; /* (not its decider's) */
-    Tc = coop_w_get16(d + 2);
-    if (s_wc.in.st == 1 || Tc != s_wc.in.Tc) { /* (its first record, or a copy taken again there) */
+    Tc = coop_w_get16(d + 2) | (u32)(d[5] >> 2 & 31) << 16;
+    if (s_wc.in.st == 1 || Tc != ((u32)s_wc.in.TcHi << 16 | s_wc.in.Tc)) { /* (its first record, or a copy taken again there) */
         s_wc.in.st = 2;
         s_wc.in.Tc = (u16)Tc;
+        s_wc.in.TcHi = (u8)(Tc >> 16);
         s_wc.in.nc = (u16)((nw + COOP_WCLK_CW - 1) / COOP_WCLK_CW);
         MI_CpuClear8(s_wc.in.got, sizeof(s_wc.in.got));
         g_coop_wclk_cp = 1;
@@ -206,7 +226,7 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     for (k = 0; k < s_wc.in.nc && (s_wc.in.got[k >> 5] >> (k & 31) & 1); k++)
         ;
     if (k == s_wc.in.nc) { /* all in: its tick is its decider's then, its replay brings it to now */
-        COOP_ACTOR_TICK(a) = (u16)Tc;
+        coop_wclk_tick_set(a, Tc);
         WCN(in_end)(1);
     }
 }
@@ -244,11 +264,121 @@ static void WCN(ask)(void) {
     s_wc.in.t = s_w.s.F;
     g_coop_wclk_st[10]++;
 }
+#if COOP_WCN_NUM == 27
+/* (TTC's net alone, this overlay's bss: 0 at each load) our arrival looked
+   at; a band come once our mechanisms ran; the band come (for
+   coop_wclk_ttc_band); the frames they stood for its band */
+static u8 s_ttc_go, s_ttc_late, s_ttc_band;
+static u16 s_ttc_wait;
+/* (TTC's net alone) the belts' behavior (daObjCtMecha04_c, CT_MECHA04L and
+   04S: slot 6 of its class's vtable, in ov065's .data, loaded and unloaded
+   with this overlay, TTC's: our frame sets it again at each load). Out of
+   the players' view retail's skips its logic (clockwork_conveyor_belt.cpp
+   :176), the random band's draws and the timer of its way among it, while
+   its tick counts on (its profile's 0x02: never stopped): its state was its
+   view's past, not its tick's (a replay from tick 0, or a console that saw it
+   cross a view's edge a few frames apart, drew at other ticks). With the
+   link up its logic runs as in view, its sound unheard as retail's out of
+   view (play_long out of reach), its view bit back after (the drawing reads
+   CamBits, not this bit): its tick's alone in every band, as it comes, in a
+   replay or at a view's edge (coordinator 26/12 10:16) */
+typedef s32 (*CoopWclkBehavior)(dActor_c *);
+extern "C" CoopWclkBehavior _ZTV16daObjCtMecha04_c[]; /* (ov065: its class's vtable) */
+#define COOP_WCLK_BELT_SLOT 6                          /* (an actor's behavior() in its vtable) */
+static CoopWclkBehavior s_ttc_belt;                    /* (retail's) */
+static s32 coop_wclk_belt(dActor_c *a) {
+    FxVec3 cs;
+    s32 r;
+    if (!(a->m_flags & ACTOR_MFLAG_OFF_SCREEN) || !coop_native())
+        return s_ttc_belt(a);
+    cs = a->m_cam_space_pos;
+    a->m_cam_space_pos.x = a->m_cam_space_pos.y = a->m_cam_space_pos.z = S32_MAX; /* (its sound: unheard) */
+    a->m_flags &= ~ACTOR_MFLAG_OFF_SCREEN;
+    r = s_ttc_belt(a);
+    a->m_flags |= ACTOR_MFLAG_OFF_SCREEN;
+    a->m_cam_space_pos = cs;
+    return r;
+}
+/* each frame (coop_native/clock.inc: our mechanisms stand from the level
+   change on, g_coop_wclk_bh 1): at our arrival, nobody whose band can be
+   TTC's, they go; else at the band's coming (coop_wclk_ttc_take), or once we
+   are the authority (every member known), nobody is left to wait for, or
+   after COOP_WCLK_BAND_WAIT frames (ours: a band later asks for their states) */
+static void coop_wclk_ttc_wait(void) {
+    if (g_next_sublevel >= 0) { /* (a level comes, TTC again too) */
+        s_ttc_go = 0;
+        s_ttc_wait = 0;
+        return;
+    }
+    if (!s_ttc_go) {
+        s_ttc_go = 1;
+        if (g_coop_wclk_bh == 1 && !(coop_native() && coop_wclk_band_others(1)))
+            g_coop_wclk_bh = 0;
+    }
+    if (g_coop_wclk_bh == 1 && (++s_ttc_wait > COOP_WCLK_BAND_WAIT || (s_w.on && s_w.authMask != 0xff && s_w.auth == (s_w.s.me & 3)) ||
+                                !coop_wclk_band_others(s_ttc_wait < COOP_WAUTH_TIE + 32)))
+        g_coop_wclk_bh = 0;
+    if (g_coop_wclk_bh == 0 && s_ttc_wait != 0) {
+        g_coop_wclk_st[14] = s_ttc_wait; /* (the lab's) */
+        s_ttc_wait = 0;
+    }
+}
+/* (TTC's class's take) a snapshot's band (d[3], its decider's), another
+   than ours: kept for coop_wclk_ttc_band, which gives it to WP-W (the take's
+   own coop_wpw_band_in not in TTC: s_wc.bandT set first); our mechanisms
+   still stand (g_coop_wclk_bh 2), or they ran (s_ttc_late). Ours the same
+   while they stand: they go */
+static void coop_wclk_ttc_take(dActor_c *a, const u8 *d, s32 age) {
+    u8 b = (u8)(d[3] & 3); /* (its bits 2-6: the lag's) */
+    if (b != coop_wpw_band_out()) {
+        if (s_wc.bandT == 0) {
+            s_ttc_band = b;
+            s_wc.bandT = 60;
+            g_coop_wclk_st[6]++;
+            if (g_coop_wclk_bh == 1)
+                g_coop_wclk_bh = 2;
+            else
+                s_ttc_late = 1;
+        }
+    } else if (g_coop_wclk_bh == 1) {
+        g_coop_wclk_bh = 0;
+    }
+    coop_wclk_take(a, d, age);
+}
+#define COOP_WCN_TAKE coop_wclk_ttc_take
+/* (TTC's net alone) TTC's band come from its authority (coop_wclk_ttc_take),
+   given to WP-W once: its TTC part (coop_lv27_wpw_frame) sets the mechanisms
+   again with it, as their start would have, and brings back to tick 0 or asks
+   the whole state of one that ran (coordinator 26/12 09:55: WP-W owns their
+   state at the band's coming, G12 the clock: when it comes, when it is set).
+   Ours that still stand (g_coop_wclk_bh 2) stand one frame more (3), so that
+   WP-W's part ran before they go, whatever the packages' order */
+static void coop_wclk_ttc_band(void) {
+    if (g_coop_wclk_bh == 3) {
+        g_coop_wclk_bh = 0;
+        return;
+    }
+    coop_wpw_band_in(s_ttc_band);
+    g_coop_wclk_st[s_ttc_late ? 16 : 15]++;
+    s_ttc_late = 0;
+    if (g_coop_wclk_bh == 2)
+        g_coop_wclk_bh = 3;
+}
+#endif
 /* each frame: a copy asked with no answer, or whose records stopped, asked
    again later; the next one asked every 16 frames */
 static void WCN(net_frame)(void) {
 #if COOP_WCLK_COPY == 2
     s_wc.netF = s_w.s.F; /* (its level's net is here: take's long gaps go to it) */
+#endif
+#if COOP_WCN_NUM == 27
+    if (_ZTV16daObjCtMecha04_c[COOP_WCLK_BELT_SLOT] != coop_wclk_belt) { /* (TTC loaded: retail's vtable again) */
+        s_ttc_belt = _ZTV16daObjCtMecha04_c[COOP_WCLK_BELT_SLOT];
+        _ZTV16daObjCtMecha04_c[COOP_WCLK_BELT_SLOT] = coop_wclk_belt;
+    }
+    if (g_coop_wclk_bh >= 2 || s_ttc_late)
+        coop_wclk_ttc_band(); /* (TTC: its band come) */
+    coop_wclk_ttc_wait();
 #endif
     if (s_wc.in.st != 0 && s_w.s.F - s_wc.in.t > (s_wc.in.st == 1 ? 240 : 90))
         WCN(in_end)(0);
@@ -258,11 +388,15 @@ static void WCN(net_frame)(void) {
 #if COOP_WCLK_COPY == 2
 /* its level's CLOCK class: the resident one's, with the net's event
    (coop_wclk_class asks for it, through coop_world_lv_class) */
-static CoopWorldClass WCN(cls_) = {0, COOP_WCLK_LEN, COOP_WCF_TICK | COOP_WCF_ALWAYS, coop_wclk_put, coop_wclk_take, WCN(event), coop_wclk_want};
+#ifndef COOP_WCN_TAKE
+#define COOP_WCN_TAKE coop_wclk_take
+#endif
+static CoopWorldClass WCN(cls_) = {0, COOP_WCLK_LEN, COOP_WCF_TICK | COOP_WCF_ALWAYS, coop_wclk_put, COOP_WCN_TAKE, WCN(event), coop_wclk_want};
 static const CoopWorldClass *WCN(cls)(u16 profile) {
     return coop_wclk_is(profile) ? &WCN(cls_) : 0;
 }
 CoopLvPkg WCN(pkg) = {COOP_LV_MAGIC, COOP_WCN_NUM, {0, 0, 0}, WCN(cls), WCN(net_frame), 0, 0, 0, WCN(stream_out), WCN(stream_in)};
 #endif
+#undef COOP_WCN_TAKE
 #undef WCN_H
 #undef WCN

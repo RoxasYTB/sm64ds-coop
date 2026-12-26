@@ -379,7 +379,7 @@ void coop_b3_boo_born(dActor_c *a, dActor_c *parent, int made); /* (dyn.inc's TE
    F's low byte, the level's band) bring every other copy to the same tick at
    the same session frame: updated again in a frame (behind) or held a frame
    (ahead), its randomness drawn as its decider's was at that tick
-   (coop_sync_rng at that frame). */
+   (coop_sync_rng's stream, seeded by its tick). */
 #define COOP_WCF_TICK 0x80 /* (G12) its phase kept by its tick (above): no owner, its snapshots w_clock.inc's */
 #ifndef COOP_WCLK_COPY
 #define COOP_WCLK_COPY 2 /* G2's net, a CLOCK actor's whole state from its decider: 2 in the overlays of its levels
@@ -388,6 +388,16 @@ void coop_b3_boo_born(dActor_c *a, dActor_c *parent, int made); /* (dyn.inc's TE
 #endif
 #define COOP_WCLK_LEN 4
 #define COOP_ACTOR_TICK(a) (*(u16 *)((u8 *)(a) + 0xc6))
+/* (G12) a CLOCK actor's whole tick: 21 bits (19 h at 30 updates a second), its
+   bits 16-20 in bits 3-7 of the byte at 0xc5 (bits 0-2: coop_native's CamBits,
+   this console's view of it, written whole by coop_sync_cull: coop_native/clock.inc
+   keeps the others); the other actors' tick is the u16 alone */
+#define COOP_ACTOR_TICK_HI(a) (*((u8 *)(a) + 0xc5))
+#define COOP_WCLK_TICK_BITS 21
+#define coop_wclk_tick(a) ((u32)(COOP_ACTOR_TICK_HI(a) >> 3) << 16 | COOP_ACTOR_TICK(a))
+#define COOP_WCLK_FIX_SEEN 2 /* (coop_wclk_fix's stop) it runs in this console's view: its updates due before the unseen ones' */
+extern u32 g_coop_wclk_tm[3]; /* (G12, the lab's: COOP_DEBUG builds) OS ticks (1.91 us) in CLOCK actors' extra updates, the
+                                 most in a frame, the frames with any (their count: g_coop_wclk_st[5]) */
 int  coop_wclk_fix(const dActor_c *a, s16 *err, int stop); /* (coop_native/clock.inc) -1: hold it this frame, n > 0: n more updates
                                            now, 0: as it is; *err its gap; stop 1: the players' view stops it (COOP_WCLK_STOPPED) */
 /* (G12) coop_sync_cull's stop by the players' view (the same on every console: its decider's copy stops too) */
@@ -396,12 +406,21 @@ void coop_wclk_frame(void);             /* (coop_native/clock.inc) each frame, a
 void coop_wclk_native_frame(void);      /* (coop_world_pkg_frame) coop_native/clock.inc's frame, then coop_wclk_frame */
 extern u8  g_coop_wclk_n;               /* corrections due (0: no CLOCK actor's gate looks further) */
 extern u8  g_coop_wclk_cp;              /* 1: a copy here stands still while its state comes (G2's net) */
-extern u32 g_coop_wclk_st[14];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
-                                           taken in phase, taken out of phase, copies asked, taken, sent, their records */
+extern u32 g_coop_wclk_st[17];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
+                                           taken in phase, taken out of phase, copies asked, taken, sent, their records,
+                                           TTC's band wait at our last arrival (frames), bands given to WP-W at an arrival,
+                                           bands given to WP-W once our mechanisms ran (come late) */
+extern u8  g_coop_wclk_bh;              /* TTC's band at our arrival: 1 our CLOCK actors there stand at their start (from
+                                           the level change on) till TTC's net lets them go, 2 the authority's came (given
+                                           to WP-W next frame, coop_wpw_band_in), 3 given (they stand one frame more: WP-W's
+                                           TTC part sets them again first), 0 they run */
+extern const u32 g_coop_wclk_bits[12];  /* the CLOCK profiles' bits (coop_wclk_is's mask, read in place by clock.inc's gate) */
+int  coop_wclk_band_others(int trans); /* (coop_native/clock.inc, TTC's overlay: TTC's net alone) someone whose band can be TTC's */
 int  coop_wclk_held(const dActor_c *a); /* 1: its state is coming from its decider (it stands still) */
 int  coop_wclk_is(u32 profile);         /* a CLOCK profile (w_clock.inc's mask) */
 void coop_wclk_copy(const dActor_c *a); /* (WP-W, after coop_wpw_band_in: what its start did not set again) its whole state
-                                           from its decider, G2's net (COOP_WCLK_COPY 0: nothing) */
+                                           from its decider, G2's net (COOP_WCLK_COPY 0: nothing); nothing for one at tick 0
+                                           (it has not run: its start set again is its state) */
 #define COOP_WCLK_SHIFT_MAX 120 /* frames */
 int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from its tick's (n < 0: |n| frames behind),
                                            its tick its decider's still: n more updates now (COOP_WCLK_RUNS a frame)
@@ -499,6 +518,16 @@ extern u16 g_coop_held_st[20];
    other object may hold one up there (checked: none of them shared in that
    level then). */
 #define COOP_WID_DOORS 448 /* (the lowest it may give: 64 at most) */
+/* (G12) the stage's fade in held while the mechanisms in view come into phase: dead's g_coop_fade_hold
+   (mods/extra/coop_pace.cpp: vblanks, 60 at most), set by coop_native/clock.inc at a level's first frame with
+   another player there, let go once those in view are in phase (or counted down) */
+extern volatile u8 g_coop_fade_hold;
+int  coop_wclk_unready(const dActor_c *a); /* (w_clock.inc) 1: a CLOCK actor not in its decider's phase yet (the session
+                                           or its authority not known, its snapshot to come, its correction due, its
+                                           state on its way), 0 in phase or ours */
+extern u32 g_coop_wclk_hs[7]; /* (the lab's: COOP_DEBUG builds) holds set, let go in phase, counted down, their frames,
+                                 frames past 2 vblanks in them, CLOCK actors in view still out of phase at a count down,
+                                 frames held for a blob alone (coop_share_pending) */
 
 #ifdef __cplusplus
 }

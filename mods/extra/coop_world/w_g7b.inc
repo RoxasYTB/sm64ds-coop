@@ -46,16 +46,12 @@
 #define COOP_G7B_ACT_VERDICT 1 /* wid: an object our player met: what its reaction asked (arg[1] COOP_G7B_V*, 2-3 our angle, 4-5 / 6-7 our x / z from it) */
 #define COOP_G7B_ACT_PPOSE   2 /* wid: the aid our attack met: where we were (its PHIT comes next; arg[1] our m_attack_clashed, 2-3 angle, 4-7 x z from it) */
 #define COOP_G7B_ACT_PSTOMP  3 /* wid: the aid we bounced on: its half (squashed) */
-#define COOP_G7B_ACT_PCLASH  4 /* wid: the aid whose attack clashed with ours here: its half (arg[2..3] the angle from it to us) */
-#define COOP_G7B_ACT_PFX     5 /* wid: our aid, hit by another's attack: its sparks and sound for the others (arg[2..3] our angle, 4-7 the flags) */
 /* (the verdict's bits, COOP_G7B_V*: coop_world.h) */
 
-#define COOP_G7B_PATK 0x27fe0u /* a player's attack flags another player takes (player_states.cpp's PLAYER_ATTACK_HIT_MASK) */
 #define COOP_G7B_OWN 6         /* our meetings held a frame (more: the core sends them at once) */
 #define COOP_G7B_GOT 4         /* the verdicts we got (a power of 2) */
 #define COOP_G7B_TTL 45        /* frames a verdict or a pose waits for its HIT or PHIT */
 #define COOP_G7B_FLAG_DEATH 0x10000000u /* (dEnemyBase_c::kill_by_attack clears it twice) */
-#define COOP_G7B_NO_DAMAGE 0x248 /* g_debug_settings: take_damage takes nothing */
 #define COOP_G7B_WARIO 2         /* PLAYER_CHAR_WARIO */
 #define COOP_G7B_FAR FX32_CONST(1024) /* a let-go point this far from the last safe place: not a hold's (a body parked) */
 #define COOP_G7B_LATE 8          /* frames after our Wario's grab met a puppet its GRAB still undoes a wall bonk (coop_g7b_late) */
@@ -93,14 +89,12 @@ int coop_eat_refused(daPly_c *o); /* (coop_native/caps.inc: issue #19) */
 typedef void (dEnemyBase_c::*CoopG7bDeathStart)(dActor_c *, dBgCh_Actr *);
 extern CoopG7bDeathStart s_enemy_death_start_funcs[]; /* (enemy.cpp: by m_death_state - 1) */
 
-struct CoopG7bAt { s16 ang, dx, dz; }; /* a player's pose from an actor: its angle, its x and z from it (units) */
+/* (CoopG7bAt, CoopG7bPose: coop_world.h) */
 struct CoopG7bOwn { u16 wid, off; u32 flags; u8 age, bits; struct CoopG7bAt at; };
 struct CoopG7bGot { u16 wid; u8 from, bits, ttl, pad; struct CoopG7bAt at; };
-struct CoopG7bPose { u8 ttl, clashed; struct CoopG7bAt at; };
 static struct {
     struct CoopG7bOwn own[COOP_G7B_OWN]; /* ours, held */
     struct CoopG7bGot got[COOP_G7B_GOT]; /* the others' verdicts, for their HIT here */
-    struct CoopG7bPose pose[4];          /* by attacker aid: where it was when its attack met us */
     u8 dim[4];                           /* by aid: 1 its body put off here, 2 hidden here; << 2: frames a third console's hold is free */
     FxVec3 at;                           /* our player's last place on its side of every wall and floor, 50 up (coop_g7b_frame) */
     s16 gang;                            /* our Wario's grab met puppet gaid, our facing gang, gttl frames ago (coop_g7b_late) */
@@ -110,8 +104,8 @@ static struct {
     u8 quiet;                            /* coop_player_fwd sends nothing (an ESCAPE played: hurt's spit) */
 } s_g7b;
 CoopG7bMouth g_coop_g7b_mouth[4];        /* (coop_world.h) by aid: a puppet held in a Yoshi's mouth */
+CoopG7bPose g_coop_g7b_pose[4];          /* (coop_world.h) by attacker aid: where it was when its attack met us */
 
-static void coop_g7b_mouths(void); /* (Yoshi's mouth, below) */
 
 static s16 coop_g7b_units(s32 v) { /* fx32 to whole units, kept in an s16 */
     v >>= 12;
@@ -124,7 +118,7 @@ static void coop_g7b_at(struct CoopG7bAt *p, const dActor_c *a, const dActor_c *
     p->dz = coop_g7b_units(a->m_pos.z - t->m_pos.z);
 }
 /* a put at its pose p from t */
-static void coop_g7b_at_put(dActor_c *a, const dActor_c *t, const struct CoopG7bAt *p) {
+extern "C" void coop_g7b_at_put(dActor_c *a, const dActor_c *t, const struct CoopG7bAt *p) {
     a->m_pos.x = t->m_pos.x + ((s32)p->dx << 12);
     a->m_pos.z = t->m_pos.z + ((s32)p->dz << 12);
     a->m_angle.y = p->ang;
@@ -353,78 +347,7 @@ static void coop_g7b_stomps(void) {
 }
 /* another's attack (its PHIT) on our player: the base game's own reaction,
    its puppet put where it was, with no damage (VS's knockback) */
-static void coop_g7b_take(daPly_c *me, daPly_c *by, int aid, u32 flags) {
-    struct CoopG7bPose *ps = &s_g7b.pose[aid & 3];
-    s32 kx = by->m_pos.x, kz = by->m_pos.z, kh = by->m_horz_speed;
-    s16 ka = by->m_angle.y;
-    Vector316 kp = by->m_prev_angle;
-    u8 kc = by->m_attack_clashed, was = me->m_attack_clashed;
-    daPly_c::MachineState *st = me->m_state;
-    int *nd = (int *)(g_debug_settings + COOP_G7B_NO_DAMAGE);
-    int nd0 = *nd;
-    by->m_attack_clashed = 0; /* (a puppet's own is never set back here) */
-    if (ps->ttl != 0) {
-        coop_g7b_at_put(by, me, &ps->at);
-        by->m_attack_clashed = ps->clashed;
-        ps->ttl = 0;
-    }
-    *nd = 1;
-    me->take_player_attack(by, flags);
-    *nd = nd0;
-    if (me->m_attack_clashed != 0 && was == 0) { /* a clash: its half to its console */
-        CoopWorldEv e;
-        coop_g7b_ev(COOP_G7B_ACT_PCLASH, (u16)aid, &e);
-        coop_w_put16(e.arg + 2, (u16)vec3_horz_angle(&by->m_pos, &me->m_pos));
-        coop_world_send(&e);
-        G7ST(10);
-    } else if (me->m_state == st || (me->m_state != &st_hurt && me->m_state != &st_hurt_water)) {
-        G7ST(18);
-    } else {
-        CoopWorldEv e;
-        coop_g7b_ev(COOP_G7B_ACT_PFX, (u16)coop_world_me(), &e);
-        coop_w_put16(e.arg + 2, (u16)me->m_angle.y);
-        e.arg[4] = (u8)flags;
-        e.arg[5] = (u8)(flags >> 8);
-        e.arg[6] = (u8)(flags >> 16);
-        coop_world_send(&e);
-        G7ST(7);
-    }
-    by->m_pos.x = kx;
-    by->m_pos.z = kz;
-    by->m_angle.y = ka;
-    by->m_horz_speed = kh;
-    by->m_prev_angle = kp;
-    by->m_attack_clashed = kc;
-}
-/* daPly_c::update_player_contact's body (mods/player_states.cpp): a puppet's
-   marks on our player are its console's attacks (PHIT), played here; its
-   body on ours decides nothing here (a stomp: the stomper's) */
-extern "C" int coop_g7b_contact(daPly_c *self) {
-    daPly_c *other;
-    u32 flags;
-    int aid;
-    if (coop_world_on() && self == g_players[0])
-        coop_g7b_mouths();
-    if (self->m_eating_player != 0 || self->m_is_body_clsn_enabled == 0)
-        return 0;
-    if (self->md_cc_ac_pos_c.other_owner == 0)
-        return 0;
-    other = (daPly_c *)dActor_c::find_with_id(self->md_cc_ac_pos_c.other_owner);
-    if (other == 0 || other == self || other->actor_id_value != PROFILE_PLAYER)
-        return 0;
-    if (!coop_world_on() || self != g_players[0] || !coop_world_is_puppet(other) || (aid = coop_world_aid_of(other)) < 0)
-        return coop_g7b_contact_retail(self, other);
-    G7ST(16);
-    flags = self->md_cc_ac_pos_c.hit_flags & COOP_G7B_PATK;
-    if ((flags & DCC_GRAB) && coop_g7b_grab(self, other, aid))
-        return 0;
-    flags &= ~DCC_GRAB;
-    if (flags != 0) {
-        G7ST(17);
-        coop_g7b_take(self, other, aid, flags);
-    }
-    return 1;
-}
+/* (coop_g7b_contact, update_player_contact's body: in Thumb in retail's room, mods/player_states.cpp) */
 /* ---- Yoshi's mouth, player against player ----
    The base game's rule: Yoshi's tongue swallows a player whose own character
    is Yoshi (check_tongue_hit: its create_param), and takes the cap of one
@@ -439,14 +362,11 @@ extern "C" int coop_g7b_contact(daPly_c *self) {
    A player is never laid as an egg in the base game (st_swallow_init sends
    a player in the mouth to st_yoshi_power): COOP_EV_EGG is not played. */
 #define COOP_G7B_ACT_FWD 6 /* wid: the aid our player did it to: arg[1] a COOP_EV_* (wireless_session.cpp's) or COOP_G7B_EV_* */
-#define COOP_G7B_EV_CAP    0x20 /* our Yoshi took its cap: a Yoshi again */
 #define COOP_G7B_EV_REFUSE 0x21 /* (to the eater) not eaten here after all: let go */
-#define COOP_G7B_CAP_ACTOR 269  /* OBJ_MARIO_CAP (player_states.cpp's da_ply_actor_obj_mario_cap) */
-#define COOP_G7B_IN_MOUTH  0x20000u /* m_flags: on Yoshi's tongue (MFLAG_YOSHI_MOUTH_A, ACTOR_FLAG_IN_MOUTH) */
 #define COOP_G7B_OPAQUE    31
 
 /* the base game's guard (is_vulnerable), from a puppet's truth */
-static int coop_g7b_open(const daPly_c *p) {
+extern "C" int coop_g7b_open(const daPly_c *p) {
     return p->m_invincible_timer == 0 && p->m_is_mega == 0 && p->m_cap_flags == 0 && p->m_is_vanish == 0 &&
            p->m_is_taking_damage == 0 && p->m_is_no_control == 0;
 }
@@ -477,7 +397,7 @@ static void coop_g7b_note(daPly_c *t, int aid, int ev, daPly_c *eater) {
 }
 /* coop_player_fwd (wireless_session.cpp branches here): our player's code
    did ev to t, a puppet: its console plays it */
-static void coop_g7b_fwd_t(daPly_c *t, int ev) {
+extern "C" void coop_g7b_fwd_t(daPly_c *t, int ev) {
     CoopWorldEv e;
     int aid;
     daPly_c *me = g_players[0];
@@ -493,48 +413,11 @@ static void coop_g7b_fwd_t(daPly_c *t, int ev) {
     if (coop_world_send(&e))
         G7ST(22);
 }
-/* daPly_c::try_swallow_player's body (mods/player_states.cpp): a puppet's
-   guard from its truth, the puppet's half to its console */
-extern "C" int coop_g7b_swallow(daPly_c *self, daPly_c *other) {
-    int aid = coop_world_aid_of(other), pup = coop_world_on() && coop_world_is_puppet(other) && aid >= 0;
-    struct CoopG7bMouth *m = &g_coop_g7b_mouth[aid & 3];
-    if (pup ? !coop_g7b_open(other) || other->m_eating_player != 0 || (m->eat | m->hide) != 0
-            : other->is_vulnerable() == 0)
-        return 0;
-    if (other->m_obj_in_mouth != 0 || coop_eat_refused(other))
-        return 0;
-    if (other->m_character != other->create_param) { /* its cap */
-        FxVec3 v;
-        dActor_c *sp;
-        v.x = self->m_pos.x;
-        v.y = self->m_pos.y + FX32_CONST(100);
-        v.z = self->m_pos.z;
-        sp = dActor_c::spawn(COOP_G7B_CAP_ACTOR, (other->create_param << 8) | 5, v, &self->m_angle, self->m_area_id, -1);
-        if (sp == 0)
-            return 0;
-        self->take_into_mouth(sp);
-        if (pup)
-            coop_g7b_fwd_t(other, COOP_G7B_EV_CAP);
-        else
-            other->set_new_hat_character(self->m_character, 0, 0);
-        self->disable_interaction();
-        return 1;
-    }
-    if (pup)
-        other->m_eating_player = self; /* (its state: its console's) */
-    else if (other->eaten_by_yoshi(self) == 0)
-        return 0;
-    coop_g7b_fwd_t(other, COOP_EV_EATEN);
-    self->m_obj_in_mouth = other;
-    other->m_flags |= COOP_G7B_IN_MOUTH;
-    self->end_tongue(1);
-    self->disable_interaction();
-    return 1;
-}
+/* (coop_g7b_swallow, try_swallow_player's body: in Thumb in retail's room, mods/player_states.cpp) */
 /* each frame in the stage (our player's update_player_contact): the
    puppets held, as their eater decided till their truth shows it: hidden,
    no body */
-static void coop_g7b_mouths(void) {
+extern "C" void coop_g7b_mouths(void) {
     int k;
     for (k = 1; k < 4; k++) {
         daPly_c *t = g_players[k];
@@ -737,7 +620,7 @@ static void coop_g7b_play(const CoopWorldEv *e) {
     }
     case COOP_G7B_ACT_PPOSE:
         if (e->wid == me) {
-            struct CoopG7bPose *ps = &s_g7b.pose[e->from & 3];
+            struct CoopG7bPose *ps = &g_coop_g7b_pose[e->from & 3];
             ps->clashed = e->arg[1];
             MI_CpuCopy8(e->arg + 2, &ps->at, sizeof(ps->at));
             ps->ttl = COOP_G7B_TTL;
@@ -829,6 +712,7 @@ extern "C" void coop_g7b_frame(void) {
     if (!coop_world_on()) {
         MI_CpuClear8(&s_g7b, sizeof(s_g7b));
         MI_CpuClear8(g_coop_g7b_mouth, sizeof(g_coop_g7b_mouth));
+        MI_CpuClear8(g_coop_g7b_pose, sizeof(g_coop_g7b_pose));
         return;
     }
     coop_g7b_hook();
@@ -886,7 +770,7 @@ extern "C" void coop_g7b_frame(void) {
             MI_CpuCopy8(&s_g7b.own[k + 1], o, sizeof(*o) * (s_g7b.ownN - k));
     }
     coop_g7b_tick(&s_g7b.got[0].ttl, COOP_G7B_GOT, sizeof(s_g7b.got[0]));
-    coop_g7b_tick(&s_g7b.pose[0].ttl, 4, sizeof(s_g7b.pose[0]));
+    coop_g7b_tick(&g_coop_g7b_pose[0].ttl, 4, sizeof(g_coop_g7b_pose[0]));
     if (s_g7b.gttl != 0)
         s_g7b.gttl--;
     coop_g7b_tick(&g_coop_g7b_mouth[0].eat, sizeof(g_coop_g7b_mouth), 1);

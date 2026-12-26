@@ -403,7 +403,17 @@ int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from it
 #define COOP_G7B_ACT_THROW 8  /* wid: the aid our Wario let go of: arg[1..2] its horizontal speed, 3..4 its vertical one
                                  (1/16 units), 5..6 the angle */
 #define COOP_G7B_ACT_DROP  9  /* wid: the aid whose Wario held us: we are out of its hands */
+#define COOP_G7B_PATK 0x27fe0u /* a player's attack flags another player takes (player_states.cpp's PLAYER_ATTACK_HIT_MASK) */
+#define COOP_G7B_ACT_PCLASH 4 /* wid: the aid whose attack clashed with ours here: its half (arg[2..3] the angle from it to us) */
+#define COOP_G7B_ACT_PFX   5  /* wid: our aid, hit by another's attack: its sparks and sound for the others (arg[2..3] our angle, 4-7 the flags) */
+#define COOP_G7B_EV_CAP    0x20 /* (a COOP_G7B_ACT_FWD's) our Yoshi took its cap: a Yoshi again */
+#define COOP_G7B_NO_DAMAGE 0x248   /* g_debug_settings: take_damage takes nothing */
+#define COOP_G7B_CAP_ACTOR 269     /* OBJ_MARIO_CAP (player_states.cpp's da_ply_actor_obj_mario_cap) */
+#define COOP_G7B_IN_MOUTH  0x20000u /* m_flags: on Yoshi's tongue (MFLAG_YOSHI_MOUTH_A, ACTOR_FLAG_IN_MOUTH) */
 #define COOP_G7B_MOUTH_TTL 90 /* frames a puppet held in a Yoshi's mouth waits for its truth */
+typedef struct CoopG7bAt { s16 ang, dx, dz; } CoopG7bAt;        /* a player's pose from an actor: its angle, its x and z from it (units) */
+typedef struct CoopG7bPose { u8 ttl, clashed; CoopG7bAt at; } CoopG7bPose; /* by attacker aid: where it was when its attack met us */
+extern CoopG7bPose g_coop_g7b_pose[4];
 typedef struct CoopG7bMouth { u8 eat, hide; } CoopG7bMouth; /* a puppet held, by aid: what its eater decided, till its truth shows it */
 extern CoopG7bMouth g_coop_g7b_mouth[4];
 #define COOP_G7B_VJ_ASKED 0x01 /* (a verdict's bits) jumped_on_by_player was asked */
@@ -423,6 +433,10 @@ int  coop_g7b_swallow(daPly_c *self, daPly_c *other); /* daPly_c::try_swallow_pl
 int  coop_g7b_grab(daPly_c *me, daPly_c *w, int aid); /* Wario's grab (its PHIT) on our player: 1 taken */
 void coop_g7b_unhold(daPly_c *h, daPly_c *p);         /* h holds p no more (what shows here) */
 void coop_g7b_safe(daPly_c *p, FxVec3 *at);         /* our player p let go from *at: on its safe place's side */
+void coop_g7b_mouths(void);                          /* (our update_player_contact, each frame) the puppets held in mouths */
+void coop_g7b_at_put(dActor_c *a, const dActor_c *t, const CoopG7bAt *p); /* a put where p says, from t */
+int  coop_g7b_open(const daPly_c *p);               /* a puppet's truth would let it be eaten */
+void coop_g7b_fwd_t(daPly_c *t, int ev);             /* our player's code did ev to t, a puppet: its console plays it */
 #if COOP_STATS
 extern u32 g_coop_g7b_st[30];                         /* (the lab's counters: w_g7b.inc) */
 #define G7ST(i) (g_coop_g7b_st[i]++)

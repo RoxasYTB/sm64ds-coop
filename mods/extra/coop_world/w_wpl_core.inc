@@ -73,7 +73,7 @@ static struct {
     CoopWid pf[4];            /* each puppet's floor at the last look */
     CoopWid clWid;            /* our last claim */
     u16 tellF;                /* our last tell, of any platform (the core's queue holds 16 events in all) */
-    s32 clF;
+    s32 clF;                  /* its session frame (s_w.s.F) */
 } s_wpl_lv;
 static struct {
     s8 lv;  /* g_current_sublevel */
@@ -268,7 +268,10 @@ static void wpl_frame(void) {
         if (w != COOP_WID_NONE && o != me) {
             if (o < 4 && wpl_on(o, a, w)) {
                 WPL_ST(1); /* (its first rider's, still on it) */
-            } else if (s_wpl_lv.clWid != w || s_w.s.F - s_wpl_lv.clF >= WPL_CLAIM) {
+            } else if (s_wpl_lv.clWid != w || (u32)(s_w.s.F - s_wpl_lv.clF) >= WPL_CLAIM) {
+                /* (the time since our last claim, unsigned: an arrival puts
+                   the session frame back to 0, and a signed gap would wait
+                   as long as the last session lasted; this one claims at once) */
                 coop_world_claim(w);
                 s_wpl_lv.clWid = w;
                 s_wpl_lv.clF = s_w.s.F;

@@ -48,6 +48,8 @@
 #include "game/actors/enemy/unagi.h"
 #include "game/actors/enemy/lakitu.h"
 #include "game/actors/enemy/spiny.h"
+#include "audio/sound_ids.h" /* (NCS_SE_SCT_ENEMYDOWN) */
+extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v); /* (as w_b2.inc, included after us) */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*, g_current_sublevel) */
 #include "engine/math/course_random.h"
 #include "engine/math/calc.h"
@@ -139,7 +141,10 @@ static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
    Spiny by its Lakitu's wid and that throw's number (the nearest Lakitu throwing, its Spiny still to come); the
    deciding console streams its Spinies' places in turn (coop_world_put_pos), and a copy takes them while it
    spins or walks, and walks its decider's way only; a Spiny dead anywhere (a fall, a Yoshi, a mega hit) is dead
-   everywhere (its wid and number told eight times; one told dead before it came dies as it comes) ---- */
+   everywhere (its wid and number told eight times; one told dead before it came dies as it comes). A newcomer's
+   Spinies (late_arrival.inc's transfer: no throw's here) take their names from their decider's word, by the
+   nearest place (G7b's review, 00:55); none is told dead once its Lakitu is gone (the level left: all its actors
+   going); all in one walk of the actor list, each other frame ---- */
 #pragma section coop_lv28 begin
 #define COOP_G7A_JGM_N 4     /* RR's Lakitus followed at once */
 #define COOP_G7A_JGM_HOVER 0 /* lakitu.cpp's STATE_HOVER and STATE_THROW (s_jgm_states' order) */
@@ -161,18 +166,22 @@ static struct {
     u8 pend;             /* (a copy) a throw of its decider's to play once it hovers */
     u8 tagq;             /* a throw of its started, its Spiny still to come */
     u8 doa;              /* (1 + a throw's number) told dead before its Spiny came */
-    u8 sent;             /* (ours) its byte last streamed */
+    u8 here;             /* (seen this frame) */
+    u8 byte, sent;       /* (ours) its byte this frame (coop_lv28_jgm_byte), and last streamed */
 } s_g7a_jgm[COOP_G7A_JGM_N];
 static struct {
     u32 uid;                  /* its unique_id */
     CoopWid wid;              /* its Lakitu's */
     u8 used, seq, seen, told; /* (in use; its throw's number; here this frame; dead by a member's word) */
+    u8 mine;                  /* (its Lakitu decided here: pos streamed) */
+    u8 pos[11];               /* (ours) its place this frame (coop_world_put_pos), for the stream: no list walk there */
 } s_g7a_tgz[COOP_G7A_TGZ_N];
 static struct {
     CoopWid wid;
     u8 seq, reps; /* (told reps times more) */
 } s_g7a_dead[4];  /* our Spinies dead here */
-static u8 s_g7a_tick, s_g7a_next; /* (our stream's turns; the next Spiny it tells) */
+static u8 s_g7a_tick, s_g7a_next, s_g7a_news, s_g7a_fr; /* (our stream's turns; the next Spiny it tells; a throw
+                                                           or a wall of ours not streamed yet; our frames) */
 static int coop_lv28_jgm_of(CoopWid w) {
     int k;
     for (k = 0; k < COOP_G7A_JGM_N; k++)
@@ -213,6 +222,7 @@ static daTgz_c *coop_lv28_tgz_actor(int i) { /* (its Spiny, alive, or 0) */
 static void coop_lv28_tgz_kill(int i, daTgz_c *t) {
     s_g7a_tgz[i].told = 1; /* (not told again: dead by a member's word) */
     t->poof_dust();
+    play_bank3_sound_at_position(NCS_SE_SCT_ENEMYDOWN, &t->m_cam_space_pos); /* (spiny.cpp's, with its poof) */
     t->mark_for_destruction();
 }
 /* a Spiny new here: the throw of the nearest Lakitu throwing, its Spiny still to come (none: no throw's) */
@@ -249,66 +259,114 @@ static void coop_lv28_tgz_new(daTgz_c *t) {
         coop_lv28_tgz_kill(i, t); /* (told dead before it came) */
     }
 }
-/* each frame, before the stage: ours counts its throws as they start; a copy plays its decider's, and never
-   picks one of its own; each new Spiny named, each one gone told (dead here), a copy's walking its decider's way */
-static void coop_lv28_frame(void) {
-    dActor_c *a = 0, *l;
-    int i, k;
-    if (!coop_world_on())
-        return;
-    while ((a = dActor_c::find_with_actor_id(PROFILE_JUGEM, a)) != 0) {
-        daJgm_c *j = (daJgm_c *)a;
-        CoopWid w = coop_world_wid(a);
-        if (w == COOP_WID_NONE || (k = coop_lv28_jgm_slot(w)) < 0)
-            continue;
-        if (coop_world_decides(a)) {
-            if (s_g7a_jgm[k].mine && j->m_state == COOP_G7A_JGM_THROW && s_g7a_jgm[k].last != COOP_G7A_JGM_THROW) {
-                s_g7a_jgm[k].count = (u8)((s_g7a_jgm[k].count + 1) & 0x7f);
-                s_g7a_jgm[k].tagq = 1;
-            }
-            s_g7a_jgm[k].mine = 1; /* (from a handover on, its count goes on from its last word) */
-            s_g7a_jgm[k].pend = 0;
-            s_g7a_jgm[k].last = (u8)j->m_state;
-            continue;
-        }
-        s_g7a_jgm[k].mine = 0;
-        s_g7a_jgm[k].last = (u8)j->m_state;
-        if (j->m_state != COOP_G7A_JGM_HOVER)
-            continue;
-        if (s_g7a_jgm[k].pend) {
-            s_g7a_jgm[k].pend = 0;
-            s_g7a_jgm[k].tagq = 1;
-            j->m_state_handlers += COOP_G7A_JGM_THROW - COOP_G7A_JGM_HOVER; /* (set_state(STATE_THROW)'s) */
-            j->enter_throw_state();
-            s_g7a_jgm[k].last = COOP_G7A_JGM_THROW;
-        } else if (j->m_timer < 2)
-            j->m_timer = 2; /* (its hover's countdown never reaches its own throw) */
-    }
-    for (i = 0; i < COOP_G7A_TGZ_N; i++)
-        s_g7a_tgz[i].seen = 0;
+/* (a word of its decider's on its Spiny of throw seq, none of that name here) the Spiny of no throw's nearest
+   its place, within 150, takes that name: one a newcomer got with the level (late_arrival.inc's transfer, born
+   at its member's places); never while that Lakitu's throw of seq is still to come here */
+static int coop_lv28_tgz_adopt(CoopWid w, int seq, const u8 *pos) {
+    dActor_c *a = 0;
+    s32 x = (s16)coop_w_get16(pos), z = (s16)coop_w_get16(pos + 4), d, bd = 150;
+    int i, k = coop_lv28_jgm_of(w), bi = -1;
+    if (k >= 0 && s_g7a_jgm[k].count == seq && (s_g7a_jgm[k].tagq || s_g7a_jgm[k].pend))
+        return -1;
     while ((a = dActor_c::find_with_actor_id(PROFILE_TOGEZO, a)) != 0) {
-        daTgz_c *t = (daTgz_c *)a;
         if (!COOP_G7A_LIVE(a))
             continue;
         for (i = 0; i < COOP_G7A_TGZ_N && !(s_g7a_tgz[i].used && s_g7a_tgz[i].uid == a->unique_id); i++)
             ;
-        if (i == COOP_G7A_TGZ_N) {
-            coop_lv28_tgz_new(t);
+        if (i == COOP_G7A_TGZ_N || s_g7a_tgz[i].seq != COOP_G7A_NOSEQ)
             continue;
-        }
-        s_g7a_tgz[i].seen = 1;
-        if (s_g7a_tgz[i].seq != COOP_G7A_NOSEQ && t->m_state == COOP_G7A_TGZ_WALK &&
-            (l = coop_world_find(s_g7a_tgz[i].wid)) != 0 && !coop_world_decides(l)) {
-            t->m_turn_target = t->m_angle.y; /* (a copy's: its decider's way only, coop_lv28_jugem_in) */
-            if (t->m_action_timer < 2)
-                t->m_action_timer = 2;
+        d = coop_w_abs((a->m_pos.x >> 12) - x) + coop_w_abs((a->m_pos.z >> 12) - z);
+        if (d < bd) {
+            bd = d;
+            bi = i;
         }
     }
+    if (bi >= 0) {
+        s_g7a_tgz[bi].wid = w;
+        s_g7a_tgz[bi].seq = (u8)seq;
+    }
+    return bi;
+}
+/* a Lakitu (each other frame, before the stage): ours counts its throws as they start; a copy plays its
+   decider's, and never picks one of its own */
+static void coop_lv28_jgm_frame(daJgm_c *j) {
+    CoopWid w = coop_world_wid(j);
+    int k;
+    if (w == COOP_WID_NONE || (k = coop_lv28_jgm_slot(w)) < 0)
+        return;
+    s_g7a_jgm[k].here = 1;
+    if (coop_world_decides(j)) {
+        if (s_g7a_jgm[k].mine && j->m_state == COOP_G7A_JGM_THROW && s_g7a_jgm[k].last != COOP_G7A_JGM_THROW) {
+            s_g7a_jgm[k].count = (u8)((s_g7a_jgm[k].count + 1) & 0x7f);
+            s_g7a_jgm[k].tagq = 1;
+        }
+        s_g7a_jgm[k].mine = 1; /* (from a handover on, its count goes on from its last word) */
+        s_g7a_jgm[k].pend = 0;
+        s_g7a_jgm[k].last = (u8)j->m_state;
+        s_g7a_jgm[k].byte = coop_lv28_jgm_byte(j, k);
+        if (s_g7a_jgm[k].byte != s_g7a_jgm[k].sent)
+            s_g7a_news = 1;
+        return;
+    }
+    s_g7a_jgm[k].mine = 0;
+    s_g7a_jgm[k].last = (u8)j->m_state;
+    if (j->m_state != COOP_G7A_JGM_HOVER)
+        return;
+    if (s_g7a_jgm[k].pend) {
+        s_g7a_jgm[k].pend = 0;
+        s_g7a_jgm[k].tagq = 1;
+        j->m_state_handlers += COOP_G7A_JGM_THROW - COOP_G7A_JGM_HOVER; /* (set_state(STATE_THROW)'s) */
+        j->enter_throw_state();
+        s_g7a_jgm[k].last = COOP_G7A_JGM_THROW;
+    } else if (j->m_timer < 3)
+        j->m_timer = 3; /* (two of its hover's countdowns till our next look: never its own throw) */
+}
+/* a Spiny, alive (each other frame): a new one named; ours its place kept for the stream, a copy kept to its
+   decider's way */
+static void coop_lv28_tgz_frame(daTgz_c *t) {
+    dActor_c *l;
+    int i;
+    for (i = 0; i < COOP_G7A_TGZ_N && !(s_g7a_tgz[i].used && s_g7a_tgz[i].uid == t->unique_id); i++)
+        ;
+    if (i == COOP_G7A_TGZ_N) {
+        coop_lv28_tgz_new(t);
+        return;
+    }
+    s_g7a_tgz[i].seen = 1;
+    s_g7a_tgz[i].mine = 0;
+    if (s_g7a_tgz[i].seq == COOP_G7A_NOSEQ || (l = coop_world_find(s_g7a_tgz[i].wid)) == 0)
+        return;
+    if (coop_world_decides(l)) {
+        s_g7a_tgz[i].mine = 1;
+        coop_world_put_pos(t, s_g7a_tgz[i].pos);
+    } else if (t->m_state == COOP_G7A_TGZ_WALK) {
+        t->m_turn_target = t->m_angle.y; /* (a copy's: its decider's way only, coop_lv28_jugem_in) */
+        if (t->m_action_timer < 3)
+            t->m_action_timer = 3;
+    }
+}
+/* each other frame, before the stage: RR's Lakitus and Spinies in one walk of the actor list (~800 nodes), then
+   each Spiny gone since told (dead here), unless its Lakitu is gone too (the level left: all its actors going) */
+static void coop_lv28_frame(void) {
+    dActor_c *a;
+    int i, k;
+    if (!coop_world_on() || (++s_g7a_fr & 1) != 0)
+        return;
+    for (k = 0; k < COOP_G7A_JGM_N; k++)
+        s_g7a_jgm[k].here = 0;
+    for (i = 0; i < COOP_G7A_TGZ_N; i++)
+        s_g7a_tgz[i].seen = 0;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
+        if (a->actor_id_value == PROFILE_JUGEM)
+            coop_lv28_jgm_frame((daJgm_c *)a);
+        else if (a->actor_id_value == PROFILE_TOGEZO && COOP_G7A_LIVE(a))
+            coop_lv28_tgz_frame((daTgz_c *)a);
     for (i = 0; i < COOP_G7A_TGZ_N; i++) {
         if (!s_g7a_tgz[i].used || s_g7a_tgz[i].seen)
             continue;
         s_g7a_tgz[i].used = 0; /* (gone) */
-        if (s_g7a_tgz[i].told || s_g7a_tgz[i].seq == COOP_G7A_NOSEQ)
+        if (s_g7a_tgz[i].told || s_g7a_tgz[i].seq == COOP_G7A_NOSEQ || (a = coop_world_find(s_g7a_tgz[i].wid)) == 0 ||
+            !COOP_G7A_LIVE(a))
             continue;
         for (k = 0; k < 3 && s_g7a_dead[k].reps != 0; k++)
             ;
@@ -318,11 +376,9 @@ static void coop_lv28_frame(void) {
     }
 }
 /* our record, in turn (every other one ours, our dead and our Lakitus' news at once): our dead Spinies, our
-   Lakitus, or one of our Spinies' places */
+   Lakitus, or one of our Spinies' places; from what our last frame saw (coop_lv28_frame: no list walk here) */
 static int coop_lv28_jugem_out(u8 *d, int room) {
-    dActor_c *a = 0;
-    daTgz_c *t;
-    int n = 1, k, i, news = 0;
+    int n = 1, k, i, news = s_g7a_news;
     if (!coop_world_on() || room < 4)
         return 0;
     s_g7a_tick++;
@@ -338,39 +394,31 @@ static int coop_lv28_jugem_out(u8 *d, int room) {
         d[0] = COOP_G7A_RR_D;
         return n;
     }
-    while ((a = dActor_c::find_with_actor_id(PROFILE_JUGEM, a)) != 0) {
-        CoopWid w = coop_world_wid(a);
-        if (w != COOP_WID_NONE && coop_world_decides(a) && (k = coop_lv28_jgm_of(w)) >= 0 &&
-            s_g7a_jgm[k].sent != coop_lv28_jgm_byte(a, k))
-            news = 1; /* (a throw, or a wall) */
-    }
     if (!news && (s_g7a_tick & 1) != 0)
         return 0;
     if (!news && (s_g7a_tick & 6) != 0 && room >= 15)
         for (k = 0; k < COOP_G7A_TGZ_N; k++) {
             i = (s_g7a_next + k) % COOP_G7A_TGZ_N;
-            if (!s_g7a_tgz[i].used || s_g7a_tgz[i].seq == COOP_G7A_NOSEQ || (a = coop_world_find(s_g7a_tgz[i].wid)) == 0 ||
-                !coop_world_decides(a) || (t = coop_lv28_tgz_actor(i)) == 0)
+            if (!s_g7a_tgz[i].used || !s_g7a_tgz[i].mine)
                 continue;
             s_g7a_next = (u8)(i + 1);
             d[0] = COOP_G7A_RR_S;
             d[1] = (u8)s_g7a_tgz[i].wid;
             d[2] = (u8)(s_g7a_tgz[i].wid >> 8);
             d[3] = s_g7a_tgz[i].seq;
-            coop_world_put_pos(t, d + 4);
+            MI_CpuCopy8(s_g7a_tgz[i].pos, d + 4, 11);
             return 15;
         }
-    a = 0;
-    while ((a = dActor_c::find_with_actor_id(PROFILE_JUGEM, a)) != 0 && n + 3 <= room) {
-        CoopWid w = coop_world_wid(a);
-        if (w == COOP_WID_NONE || !coop_world_decides(a) || (k = coop_lv28_jgm_slot(w)) < 0)
+    for (k = 0; k < COOP_G7A_JGM_N && n + 3 <= room; k++) {
+        if (!s_g7a_jgm[k].used || !s_g7a_jgm[k].here || !s_g7a_jgm[k].mine)
             continue;
-        s_g7a_jgm[k].sent = coop_lv28_jgm_byte(a, k);
-        d[n] = (u8)w;
-        d[n + 1] = (u8)(w >> 8);
-        d[n + 2] = s_g7a_jgm[k].sent;
+        s_g7a_jgm[k].sent = s_g7a_jgm[k].byte;
+        d[n] = (u8)s_g7a_jgm[k].wid;
+        d[n + 1] = (u8)(s_g7a_jgm[k].wid >> 8);
+        d[n + 2] = s_g7a_jgm[k].byte;
         n += 3;
     }
+    s_g7a_news = 0; /* (each of ours with room told; the rest's news again next frame) */
     if (n == 1)
         return 0;
     d[0] = COOP_G7A_RR_L;
@@ -404,9 +452,12 @@ static void coop_lv28_jugem_in(int aid, const u8 *d, int len, s16 f) {
         a = coop_world_find(w);
         o = coop_world_owner(w);
         if (a == 0 || a->actor_id_value != PROFILE_JUGEM || coop_world_decides(a) ||
-            (o == COOP_AID_NONE ? coop_world_authority() : o) != aid || (i = coop_lv28_tgz_of(w, d[3])) < 0 ||
-            (t = coop_lv28_tgz_actor(i)) == 0 || (t->m_state != COOP_G7A_TGZ_SPIN && t->m_state != COOP_G7A_TGZ_WALK))
-            return; /* (not its decider's word, or not come, or knocked or in a mouth here: its own) */
+            (o == COOP_AID_NONE ? coop_world_authority() : o) != aid)
+            return; /* (not its decider's word) */
+        if ((i = coop_lv28_tgz_of(w, d[3])) < 0 && (i = coop_lv28_tgz_adopt(w, d[3], d + 4)) < 0)
+            return; /* (not come here yet) */
+        if ((t = coop_lv28_tgz_actor(i)) == 0 || (t->m_state != COOP_G7A_TGZ_SPIN && t->m_state != COOP_G7A_TGZ_WALK))
+            return; /* (knocked, or in a mouth, here: its own) */
         coop_world_take_pos(t, d + 4, 2);
         t->m_turn_target = t->m_angle.y;
         return;

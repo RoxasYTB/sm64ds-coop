@@ -21,6 +21,7 @@
 #include "coop_world/w_door.inc" /* WP-P: the doors and star doors */
 #include "coop_world/w_trap.inc" /* WP-P: CASTLE_1F's package, the castle's trapdoor (its level part) */
 #include "coop_world/w_boo.inc" /* WP-B3: the Boos, Big Boo, King Boo, the manor's traps */
+#include "coop_world/w_talk.inc"
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -244,6 +245,13 @@ static const CoopWorldClass s_coop_world_classes[] = {
     {PROFILE_STAR, 0, 0, 0, 0, coop_wps_ev},
     {PROFILE_SILVER_STAR, 0, 0, 0, 0, coop_wps_ev},
     {PROFILE_STAR_SWITCH, 0, 0, 0, 0, coop_wps_ev},
+    /* WP-T, the NPCs' talks (coop_world/w_talk.inc): each talk its talker's
+       console's, the NPC busy elsewhere, its reward out once by event. No
+       snapshot: they stand. The mother penguin and the snowman: in Cool,
+       Cool Mountain's overlay (coop_lv10_wpt, its class). */
+#define WTALK_CLASS(p) {(p), 0, 0, 0, 0, coop_wtalk_class_event}
+    WTALK_CLASS(PROFILE_KINOPIO),
+    WTALK_CLASS(PROFILE_RED_BOMBHEI),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -286,6 +294,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wpd_frame(); /* WP-D */
     coop_b4_frame();
     coop_wps_frame();
+    coop_wtalk_frame(); /* WP-T */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

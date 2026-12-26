@@ -65,6 +65,12 @@ static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
     for (i = 0; i < 12; i++)
         COOP_HOT.own[i] = s_sync_own[i];
+#if COOP_NOLS
+    /* WP-T's NPCs past 189 (coop_talk_npc): PENGUIN_MOTHER, BIG_SNOWMAN_HEAD, BIG_SNOWMAN_BODY */
+    COOP_HOT.own[PROFILE_PENGUIN_MOTHER >> 5] |= 1u << (PROFILE_PENGUIN_MOTHER & 31);
+    COOP_HOT.own[PROFILE_BIG_SNOWMAN_HEAD >> 5] |= 1u << (PROFILE_BIG_SNOWMAN_HEAD & 31);
+    COOP_HOT.own[PROFILE_BIG_SNOWMAN_BODY >> 5] |= 1u << (PROFILE_BIG_SNOWMAN_BODY & 31);
+#endif
     COOP_HOT.ownOk = 1;
 }
 static void coop_sync_pre(dActor_c *a);
@@ -961,7 +967,11 @@ static int coop_sync_own_run(dActor_c *a) {
         return 1;
     if (q1 != 0 && (a->actor_id_value == 188 || a->actor_id_value == 259))
         coop_other_answer(a); /* a race NPC reads the other's answer */
+#if COOP_NOLS
+    if (coop_talk_npc(a)) /* (it picks its NPCs itself: 181..189 and WP-T's) */
+#else
     if (a->actor_id_value >= 181 && a->actor_id_value <= 189 && coop_talk_npc(a))
+#endif
         coop_talk_later(); /* an NPC's talk with the other player (coop_talk.cpp): undone after its update */
     return 0;
 }

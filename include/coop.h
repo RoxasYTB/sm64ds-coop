@@ -31,6 +31,12 @@ extern "C" {
 #else
 #define COOP_PROTO       0x0139
 #endif
+/* The release the screens show (the crash screen's first row, in decimal): raised at each release, apart from
+   COOP_PROTO, the link's word (the no-lockstep line's 0x01B9 pairs with no release: its crash screen said
+   "CO-OP v1.B.9", QA 26/12; a 1.3.10 would have said "v1.3.A") */
+#define COOP_VERSION_MAJOR 1
+#define COOP_VERSION_MINOR 4
+#define COOP_VERSION_PATCH 0
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1

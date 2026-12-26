@@ -70,12 +70,17 @@
    never runs here (coop_world.h). So:
     - Who rides: a token per cannon, the level authority's to grant (its own
       player at once). Our player touching a free cannon gets in at once when
-      we are the authority, or when no other player is near it here (none can
-      be there within the link's delay); else we ask (CNN_REQ), it stays out
-      till the grant (CNN_GRANT, every console keeps whose it is) and gets in
-      at its next touch. A grant our player did not use goes back (CNN_FREE).
-      Two grants of one cannon (two authorities for a moment): the earlier by
-      the level clock holds, the same on every console. A puppet inside a
+      we are the authority and it is final (coop_world_auth_final: picked
+      with every member's frames known), or when no other player is near it
+      here (none can be there within the link's delay); else we ask (CNN_REQ),
+      it stays out till the grant (CNN_GRANT, every console keeps whose it is)
+      and gets in at its next touch. A grant our player did not use goes back
+      (CNN_FREE). Two grants of one cannon (two authorities for a moment, as
+      when a member comes into the level: a pick made before the others'
+      frames are known is itself): the earlier by the level clock holds, the
+      same on every console. Neither such authority takes a cannon at once
+      with another player near, so the two grants are settled before either
+      player gets in. A puppet inside a
       cannon by its truth keeps it full too (a member who came after the
       grant). coop_cannon_busy is the gate (try_enter_cannon_state's).
       Nothing waits for room in the core's queue: a lost CNN_REQ goes again
@@ -382,8 +387,8 @@ extern "C" void coop_cannon_inside(dCamera_c *cam, unsigned char no) {
     cam->set_inside_cannon_state(no);
 }
 
-/* inside_cannon_state_main's pitch for slot s, one frame (ARM: FX_MUL's long multiply, inline) */
-#pragma thumb off
+/* inside_cannon_state_main's pitch for slot s, one frame (Thumb like the rest: its two FX_MULs call _ll_mul, for
+   three riders at most a frame) */
 static void coop_cannon_aim_step(CnnAim *a, const PadInputState *c) {
     s16 mag = c->mag;
     approach_linear2(a->scale, mag, (s16)(mag != 0 ? 160 : FX32_CONST(0.25)));
@@ -400,7 +405,6 @@ static void coop_cannon_aim_step(CnnAim *a, const PadInputState *c) {
         a->pitch = (s16)p;
     }
 }
-#pragma thumb on
 
 /* The link step, before frame F's records: each aim as the camera left it
    after frame F - 1 (paused: the frame its slot was paused in). */
@@ -528,8 +532,8 @@ extern "C" int coop_cannon_busy(daPly_c *p) {
             return 0; /* granted: in */
         if (t->tok != COOP_AID_NONE)
             return cnn_kept_out(p, 2);
-        if (coop_world_am_authority() || !cnn_others_near(c)) {
-            cnn_grant(w, t, me); /* ours at once: the authority's own, or nobody else near */
+        if ((coop_world_am_authority() && coop_world_auth_final()) || !cnn_others_near(c)) {
+            cnn_grant(w, t, me); /* ours at once: the (final) authority's own, or nobody else near */
             return 0;
         }
         if (t->stamp == 0 || CNN_AGE(t->stamp) > CNN_ASK_AGAIN) { /* the authority's to say */
@@ -939,7 +943,7 @@ extern "C" int coop_cannon_peer_gate(int slot, u8 levelId, s8 areaId) {
 #if COOP_NOLS
 /* ---- no lockstep: each session frame (coop_cannon_frame), before the stage ---- */
 static void cnn_frame(void) {
-    int k, me;
+    int k, me, open;
     u32 m;
     daPly_c *p = g_players[0];
     FxVec3 at;
@@ -994,22 +998,21 @@ static void cnn_frame(void) {
             s_cnn.shotF[k] = 0;
     if (s_cnn.seenF == 0 || CNN_AGE(s_cnn.seenF) > CNN_SEEN)
         return; /* no player cannon here: no lid */
-    if ((s_cnn.f & 7) == 0) { /* the lid: open as the save bit says (retail's lids read it at their spawn) */
-        int open = is_cannon_open_in_cur_level() != 0;
-        if (open && !s_cnn.open) {
-            dActor_c *e = 0;
-            while ((e = dActor_c::find_with_actor_id(PROFILE_CANNON_SHUTTER, e)) != 0) {
-                daObjCannonShutter_c *l = (daObjCannonShutter_c *)e;
-                if (l->m_cannon_open || l->m_opening)
-                    continue;
-                sound_play_bank3_2_d(NCS_SE_SCT_TAIHOUCAP_OPEN); /* (start_opening) */
-                l->m_opening = 1;
-                CNN_ST(14);
-                coop_log(268, coop_door_frame(), coop_world_wid(e), 99);
-            }
+    open = is_cannon_open_in_cur_level() != 0; /* the lid: opened the frame the save bit comes here (retail's
+        lids read it at their spawn only; the read is 24 bytes of code, so every frame) */
+    if (open && !s_cnn.open) {
+        dActor_c *e = 0;
+        while ((e = dActor_c::find_with_actor_id(PROFILE_CANNON_SHUTTER, e)) != 0) {
+            daObjCannonShutter_c *l = (daObjCannonShutter_c *)e;
+            if (l->m_cannon_open || l->m_opening)
+                continue;
+            sound_play_bank3_2_d(NCS_SE_SCT_TAIHOUCAP_OPEN); /* (start_opening) */
+            l->m_opening = 1;
+            CNN_ST(14);
+            coop_log(268, coop_door_frame(), coop_world_wid(e), 99);
         }
-        s_cnn.open = (u8)open;
     }
+    s_cnn.open = (u8)open;
 }
 
 /* ---- no lockstep: our COOP_WEV_CLASS events on a cannon in (coop_world/classes.inc's line) ---- */

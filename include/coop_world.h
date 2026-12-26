@@ -128,6 +128,7 @@ int coop_world_send(const CoopWorldEv *e);  /* out to every member, in order, un
 /* ---- who decides ---- */
 u8  coop_world_authority(void);             /* the level authority's aid */
 int coop_world_am_authority(void);
+int coop_world_auth_final(void);            /* 1: the authority picked with every member's frames in the level known (it stays until the members change); 0: a first pick, or no session */
 u8  coop_world_owner(CoopWid w);            /* the aid deciding for w (COOP_AID_NONE: nobody: the authority) */
 int coop_world_decides(const dActor_c *a);  /* 1: this console decides what a does (its owner, or the authority) */
 void coop_world_claim(CoopWid w);           /* ours from now (our player acts on it): sent; the authority settles two claims */

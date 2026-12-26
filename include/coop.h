@@ -597,6 +597,7 @@ int coop_native_running(void); /* the lockstep is running in this stage */
 void coop_start_file(void);    /* the co-op adventure starts: start_file(1, 0), a new file's opening first, players apart */
 void coop_own_entrance(void);  /* our player's first frame in a level: on its aid's entrance record */
 void coop_native_begin(void);  /* stage start: new session, same seeds everywhere */
+int coop_share_pending(void);  /* a peer here (level, star) whose gone bits of this visit are not taken yet: its blob not whole */
 
 typedef struct CoopPlayerState {
     u8  magic;        /* 0x00: COOP_PKT_CHILD */

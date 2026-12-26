@@ -17,6 +17,7 @@ COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_b2, 0)     /* WP-B2: King Bob-omb (coop_
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_b2, 0) /* WP-B2: King Whomp */
 #endif
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wpd, 0) /* WP-D (w_wpd.inc): Whomp's Fortress' plank */
+COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_wpd, 0)    /* WP-D (w_wpd.inc): the Chain Chomp's release, its post's pounds */
 COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wpl, 0) /* (WP-L, w_wpl.inc: JRB's floating board) */
 COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_g6, 0) /* (G6, w_ride.inc: CCM's ski lift, its nearest player's) */
 COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_wpt, 0) /* (w_talk.inc, WP-T: the mother penguin, the big snowman) */

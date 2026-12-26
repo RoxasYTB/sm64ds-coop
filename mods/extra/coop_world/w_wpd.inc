@@ -39,7 +39,8 @@
    a depth, never further than asked, so neither plays twice: the event comes
    first (its coins and sound with it), the blob finds nothing left to do, and
    it still brings a console arriving up to date. The Chomp's own post has no
-   id: it stays the blob's.
+   id: Bob-omb Battlefield's package plays its pounds and the Chomp's release
+   (coop_lv06_wpd, at the end).
 
    COOP_WEV_LEVEL, keys 0x48-0x4f (HOOKS.md wpd-level), played whether the
    object lives here or not. */
@@ -49,6 +50,7 @@
 #include "game/actors/object/knock_down_plank.h"
 #include "game/actors/object/ice_block.h"
 #include "game/actors/platform/ice_sheet.h"
+#include "game/actors/enemy/chain_chomp.h"
 #include "game/actors/item/coin.h"
 #include "game/stage/stage_events.h"
 #include "engine/math/course_random.h"
@@ -90,8 +92,9 @@ u32 g_coop_wpd_st[8];
 
 static struct {
     u32 plyId;                    /* our player's unique_id: another one, another stage */
+    u32 stump;                    /* (BoB) our player's pound on a post with no id, this frame: its unique_id (0: none) */
     u16 popW[COOP_WPD_POPS], popS[COOP_WPD_POPS]; /* "?" blocks bounced (wid, their prize's seed); popK the next */
-    u8 popK, t, pad[2];
+    u8 popK, t, stumpLeft, pad;   /* (stumpLeft: that post's steps left) */
 } s_wpd;
 
 enum { COOP_WPD_NONE, COOP_WPD_KILLS, COOP_WPD_SWITCHED, COOP_WPD_HATENA, COOP_WPD_POST, COOP_WPD_BOARD };
@@ -211,8 +214,13 @@ extern "C" void coop_wpd_hit(dActor_c *o, dActor_c *by, int kind) {
         o->track_in_death_table();
         COOP_WPD_ST(3);
     }
-    if (!coop_world_on() || coop_world_wid(o) == COOP_WID_NONE)
+    if (!coop_world_on() || coop_world_wid(o) == COOP_WID_NONE) {
+        if (k == COOP_WPD_POST) { /* (a post with no id: the Chain Chomp's, its pound told by BoB's package) */
+            s_wpd.stump = o->unique_id;
+            s_wpd.stumpLeft = (u8)now;
+        }
         return; /* (nobody else in the level: nothing to play over there) */
+    }
     MI_CpuClear8(&e, sizeof(e));
     e.type = COOP_WEV_LEVEL;
     e.wid = coop_world_wid(o);
@@ -411,3 +419,110 @@ static void coop_lv07_wpd_frame(void) {
 }
 CoopLvPkg coop_lv07_wpd = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, 0, coop_lv07_wpd_frame, 0, coop_lv07_wpd_in, 0, 0, 0};
 #pragma section coop_lv07 end
+
+/* ---- Bob-omb Battlefield (its overlay: coop_lv06): the Chain Chomp's release (PILE, WANWAN_SHUTTER;
+   the camera rule, user 26/12: its cinematic its pounder's only). Retail: its post (born from the chomp,
+   no id) sinks a notch a pound (Wario's or Mega's: all three), and at 0 daWanwan_c's
+   try_start_release_cutscene locks its nearest player (no-control kind 4), breaks out (state 3, its chain
+   broken), takes the camera, smashes its gate (WANWAN_SHUTTER, step 6) and frees its nearest player at
+   step 8. Before, the others saw its post sink and the chomp put away with its gate open, silently, 45 to
+   90 frames late (the 1.3.9 blob: coop_native/health_objects.inc), and no release.
+   Here our player's pounds on that post go out as they happen: their sound and depth over there, never its
+   last notch (a post at 0 there would lock their nearest player). The console where the chomp breaks out
+   with no word from another (the pounder's, whoever its lock took) tells the others: theirs breaks out too,
+   state 3 set with no lock, at the pounder's frame (its first step's wait shortened by the frames since,
+   coop_world_clock), its post down to 0 with its sound. WP-S's camera rule (coop_native/cine.inc) keeps
+   their camera and their player's controls: their chomp is marked the pounder's (COOP_ACTOR_CINE, with
+   COOP_CINE_NEAR: the one it faces at step 0 and frees at step 8 is the pounder's puppet), the mark kept
+   to its end; step 8 ends with nobody locked here (coop_chomp_pin, coop_native/view.inc). The blob stays
+   for a console arriving later (its gate's 7: the chomp put away, its gate open) and finds nothing left to
+   do here (state 3: its cinematic ends it). (From WP-S's coop_lv06_wps, wps-cam-wip, 26/12.) */
+#define COOP_WPD_K_CHOMP   0x49 /* BoB's Chain Chomp (the level's one: no wid), by the sender's player: arg[1] the code */
+#define COOP_WPD_C_SINK    1    /* its post sinks: arg[7] its steps left (one at least kept here) */
+#define COOP_WPD_C_OUT     2    /* it breaks out: arg[2..5] the level clock (coop_world_clock) at its first frame */
+#define COOP_WPD_CHOMP_OUT 3    /* (chain_chomp.cpp STATE_ESCAPE_DEMO) */
+extern CoopLvPkg coop_lv06_wpd;
+#pragma section coop_lv06 begin
+static struct {
+    u32 chomp; /* (its BSS: from 0 at each entry) the chomp out by our pound or by another's word (its unique_id) */
+    s32 clk;   /* (ours: its first frame's level clock, told until the queue takes it) */
+    u8 tell, mark, pad[2]; /* tell: ours still to tell; mark: another's, its trigger's mark (kept to its end) */
+} s_lv06_wpd;
+static int coop_lv06_wpd_send(u8 code, u8 left, s32 clk) {
+    CoopWorldEv e;
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_LEVEL;
+    e.wid = COOP_WID_NONE;
+    e.arg[0] = COOP_WPD_K_CHOMP;
+    e.arg[1] = code;
+    coop_wpd_put32(e.arg + 2, (u32)clk);
+    e.arg[7] = left;
+    if (coop_world_send(&e)) {
+        COOP_WPD_ST(0);
+        return 1;
+    }
+    COOP_WPD_ST(6);
+    return 0;
+}
+static int coop_lv06_wpd_in(const CoopWorldEv *e) {
+    daWanwan_c *w;
+    daObjPile_c *p;
+    s32 d;
+    int left;
+    if (e->arg[0] != COOP_WPD_K_CHOMP)
+        return 0;
+    w = (daWanwan_c *)dActor_c::find_with_actor_id(PROFILE_WANWAN, 0);
+    if (w == 0 || w->should_be_killed) {
+        COOP_WPD_ST(2); /* (put away here: the blob, a console arriving) */
+        return 1;
+    }
+    p = (daObjPile_c *)dActor_c::find_with_id(w->m_stump_unique_id);
+    left = e->arg[1] == COOP_WPD_C_OUT ? 0 : (e->arg[7] != 0 ? e->arg[7] : 1);
+    if (w->m_state == COOP_WPD_CHOMP_OUT || w->m_chain_broken)
+        return 1; /* (out here already: ours, or its word came) */
+    COOP_WPD_ST(1);
+    if (p != 0 && left < p->m_steps_left) { /* (its busy flag: no coins at its bottom) */
+        Audio::play_bank3(NCS_SE_SCT_PILE_HIT, p->m_cam_space_pos);
+        while (p->m_steps_left > left)
+            p->sink(0);
+    }
+    if (e->arg[1] != COOP_WPD_C_OUT)
+        return 1;
+#ifdef COOP_ACTOR_CINE
+    COOP_ACTOR_CINE(w) = s_lv06_wpd.mark = (u8)((e->from + 1) | COOP_CINE_NEAR); /* (WP-S's camera rule) */
+#endif
+    s_lv06_wpd.chomp = (u32)w->unique_id;
+    w->set_state(COOP_WPD_CHOMP_OUT); /* (try_start_release_cutscene's, without its lock) */
+    w->m_chain_broken = 1;
+    d = coop_world_clock() - (s32)coop_wpd_get32(e->arg + 2);
+    if (d > 0)
+        w->m_action_timer = (u16)(d < w->m_action_timer ? w->m_action_timer - d : 0);
+    return 1;
+}
+static void coop_lv06_wpd_frame(void) {
+    daWanwan_c *w = (daWanwan_c *)dActor_c::find_with_actor_id(PROFILE_WANWAN, 0);
+    u32 st = s_wpd.stump;
+    s_wpd.stump = 0;
+    if (w == 0 || w->should_be_killed)
+        return;
+#ifdef COOP_ACTOR_CINE
+    if ((u32)w->unique_id == s_lv06_wpd.chomp && s_lv06_wpd.mark != 0) /* (the pounder's to its end: a hit of ours on it rewrites it, cc.inc) */
+        COOP_ACTOR_CINE(w) = (u8)((COOP_ACTOR_CINE(w) & COOP_CINE_HOLD) | s_lv06_wpd.mark);
+#endif
+    if (st != 0 && st == (u32)w->m_stump_unique_id && coop_world_on() && w->m_state != COOP_WPD_CHOMP_OUT)
+        (void)coop_lv06_wpd_send(COOP_WPD_C_SINK, s_wpd.stumpLeft, 0); /* (our pound on its post, last frame) */
+    if (w->m_state == COOP_WPD_CHOMP_OUT && (u32)w->unique_id != s_lv06_wpd.chomp) {
+        /* out here with no word from another: ours (whoever its lock took: our player, or a puppet nearer) */
+#ifdef COOP_ACTOR_CINE
+        COOP_ACTOR_CINE(w) &= (u8)~7; /* (its first step runs after this: its cinematic ours) */
+#endif
+        s_lv06_wpd.chomp = (u32)w->unique_id;
+        s_lv06_wpd.mark = 0;
+        s_lv06_wpd.clk = coop_world_clock(); /* (its first update in the release: this frame's) */
+        s_lv06_wpd.tell = (u8)coop_world_on();
+    }
+    if (s_lv06_wpd.tell && (!coop_world_on() || coop_lv06_wpd_send(COOP_WPD_C_OUT, 0, s_lv06_wpd.clk)))
+        s_lv06_wpd.tell = 0; /* (told, or nobody left to tell; the queue full: again next frame) */
+}
+CoopLvPkg coop_lv06_wpd = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, coop_lv06_wpd_frame, 0, coop_lv06_wpd_in, 0, 0, 0};
+#pragma section coop_lv06 end

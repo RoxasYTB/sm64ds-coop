@@ -555,8 +555,10 @@ extern "C" int coop_sync_step(void) {
         coop_sync_start_state();
     if (g_players[0] != 0)
         coop_native_order(g_players[0]); /* here, outside the execute loop */
+#if !COOP_NOLS
     if (F > 0)
         s_sync.rngMine[(F - 1) & 15] = (u8)g_actor_rng; /* 8 bits travel */
+#endif
     if (F > 0 && g_players[0] != 0) {
         coop_sync_take(&s_sync.me, g_players[0], F - 1);
         coop_sync_take_v(&s_sync.mv, g_players[0], F - 1);
@@ -569,7 +571,9 @@ extern "C" int coop_sync_step(void) {
             if (q == 0)
                 continue;
             coop_sync_take(&pm->hist[(F - 1) & 15], q, F - 1);
+#if !COOP_NOLS
             coop_sync_take_v(&pm->hv[(F - 1) & 15], q, F - 1);
+#endif
         }
     }
 #if COOP_PERF
@@ -977,7 +981,7 @@ extern "C" int coop_sync_step(void) {
         if (slot != 0 && pm == 0)
             continue; /* (no console's player in that slot) */
 #if COOP_NOLS
-        in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[pm->last & 31];
+        in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[COOP_NS_IN_AT(pm->last)];
 #else
         in = slot == 0 ? &s_sync.loc[F & 31] : &pm->in[F & 31];
 #endif

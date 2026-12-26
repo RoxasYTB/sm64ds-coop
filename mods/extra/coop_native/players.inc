@@ -75,7 +75,7 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
         }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
 #if COOP_NOLS
-        const CoopLinkStepIn *r = &pm->in[pm->last & 31]; /* (its newest: frames are not common) */
+        const CoopLinkStepIn *r = &pm->in[COOP_NS_IN_AT(pm->last)]; /* (its newest: frames are not common) */
 #else
         const CoopLinkStepIn *r = &pm->in[COOP_LS_MEET & 31];
 #endif

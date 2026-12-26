@@ -553,10 +553,12 @@ extern "C" int coop_sync_step(void) {
         } else
 #endif
         if (pl->frOld == s_sync_generate && (me >> 3) != 0 && (me >> 3) != s_sync_generate) {
-            if (COOP_NOLS ? F >= pl->fr : F == pl->fr) {
+            if (COOP_NOLS ? F >= pl->fr || s_sync_ahead != 0 : F == pl->fr) {
                 /* (the members of this one start the new one at this same
-                   frame: no wait for their first records at its frame 0) */
-                int k, old = 0;
+                   frame: no wait for their first records at its frame 0. No
+                   lockstep: one of them there before us, our frames behind,
+                   we go now, it one of its members with us, session.inc) */
+                int k, old = s_sync_ahead;
                 for (k = 0; k < s_sync.nm; k++)
                     if (!s_sync.m[k].gone && !s_sync.m[k].lost && s_sync.m[k].endF < 0)
                         old |= 1 << s_sync.m[k].aid;
@@ -575,6 +577,10 @@ extern "C" int coop_sync_step(void) {
                 return 0;
             }
         }
+#if COOP_NOLS
+        else
+            s_sync_ahead = 0; /* (no start over of ours planned: none gone over to it) */
+#endif
     }
     if (F < 5)
         coop_log(33, F, g_players[0] != 0, g_players[1] != 0); /* start trace */

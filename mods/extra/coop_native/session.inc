@@ -27,6 +27,7 @@ extern "C" u32 g_coop_nols_st[12];
 #endif
 static u8 s_sync_generate, s_sync_role, s_sync_generate_done;
 static u8 s_sync_pending, s_sync_pending_n; /* 4-player mode: a session given, waiting to see its members (coop_sync_pending_start) */
+static u8 s_sync_ahead; /* (no lockstep) by aid: the members gone over before us to the start over the host's plan gives us too */
 extern "C" int coop_four(void);
 extern "C" void coop_recv_4_diag(int F);
 #if COOP_LOG
@@ -164,6 +165,7 @@ static void coop_sync_reset(void) {
 #endif
     s_sync.hashOutF = -1;
     s_sync.started = 0;
+    s_sync_ahead = 0;
     s_sync.me.f = s_sync.mv.f = -1;
     s_sync.holdN = s_sync.alignN = 0;
     COOP_HOT.rngF = s_sync.rngF = -1;
@@ -550,6 +552,23 @@ extern "C" u8 coop_sync_ack_of(int aid) {
             return (u8)s_sync.m[k].last;
     return 0;
 }
+#if COOP_NOLS
+/* (no lockstep) a member's frame came to the host's start over before ours (our frames behind: lag frames, a load):
+   its last record, or one of the session it went to, the one the plan gives us too. We go over at once (frame.inc),
+   it one of that session's members with us (pre): never lost here, nor taken for one whose world is not ours there.
+   1: so (its bit in s_sync_ahead) */
+#pragma dont_inline on
+static int coop_sync_gone_ahead(const CoopSyncMember *pm, const CoopLinkStep *p) {
+    const CoopPlan *pl = coop_plan_4();
+    u8 to = (u8)(pl->pl[coop_get_local_aid() & (COOP_MAX_PLAYERS - 1)] >> 3), g = COOP_GEN(p->sess);
+    if (!pm->seen || pm->endF >= 0 || p->epoch != s_sync.epoch || pl->frOld != s_sync_generate || to == 0 ||
+        to == s_sync_generate || (u8)(pl->pl[pm->aid & (COOP_MAX_PLAYERS - 1)] >> 3) != to || (g != to && g != s_sync_generate))
+        return 0;
+    s_sync_ahead |= (u8)(1u << (pm->aid & (COOP_MAX_PLAYERS - 1)));
+    return 1;
+}
+#pragma dont_inline reset
+#endif
 /* Take whatever new frames a member's latest packet holds. */
 static CoopLinkStep s_recv_snap;
 #if !COOP_NOLS
@@ -576,6 +595,11 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             /* the 4-player mode: the others play on. Its last record says
                the frame it stopped at: every console runs its player up to
                there and lets it go after (coop_sync_drop) */
+#if COOP_NOLS
+            int ahead = coop_sync_gone_ahead(pm, p);
+#else
+            const int ahead = 0;
+#endif
             if (pm->endF < 0 && p->epoch == s_sync.epoch && (u8)(p->sess & ~COOP_SESS_KEEPS) == (u8)(s_sync_generate << 3) && pm->seen) {
                 for (k = 0; k < COOP_LS_N; k++) {
                     s32 f = coop_frame_from_16(p->last) - (COOP_LS_N - 1) + k;
@@ -589,11 +613,11 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
                     pm->gone = 1;
                     pm->keeps = (u8)((p->sess & COOP_SESS_KEEPS) != 0);
                     coop_log(160, s_sync.F, pm->aid, pm->endF);
-                } else if (!pm->lost) {
+                } else if (!pm->lost && !ahead) {
                     pm->lost = 1; /* (frames of it missing: no common end) */
                     coop_log(161, s_sync.F, pm->aid, pm->last);
                 }
-            } else if (pm->endF < 0 && pm->seen && !pm->lost && (p->epoch != s_sync.epoch || COOP_GEN(p->sess) != s_sync_generate)) {
+            } else if (pm->endF < 0 && pm->seen && !pm->lost && !ahead && (p->epoch != s_sync.epoch || COOP_GEN(p->sess) != s_sync_generate)) {
                 pm->lost = 1; /* elsewhere already, its end never seen */
                 coop_log(161, s_sync.F, pm->aid, -1);
             }
@@ -603,14 +627,18 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             pm->gone = 1; /* it was here and left: stop now, no waiting */
         return;
     }
-    if (!pm->seen && (u16)p->last > 60 && s_sync.F < 30) {
+    if (!pm->seen && !pm->pre && (u16)p->last > 60 && s_sync.F < 30) {
+        /* (not one of the session we start over from, pre: a member's join, the same world going on, its frame
+           ahead of ours by more than 60 when its frames drifted apart there, lag frames) */
         pm->gone = 1;     /* it runs this level since long: its world is not ours */
         pm->lost = 1;
     }
     pm->seen = 1;
     pm->paused = p->sess == 2;
 #if COOP_NOLS
-    coop_nols_gone_in(pm->aid, p); /* what its level lost: gone here too, now */
+    if (!pm->lost) /* (one lost, its world not ours (above), on its way out: none of its world, a run of the level
+                      not ours, applied here; it is dropped at once, coop_sync_any_gone and coop_sync_drop) */
+        coop_nols_gone_in(pm->aid, p); /* what its level lost: gone here too, now */
 #endif
     if (coop_frame_from_16(p->own.f) < COOP_NS_VF && (p->sx != 0 || p->sz != 0)) { /* later: its speeds */
         pm->sx = p->sx; pm->sy = p->sy; pm->sz = p->sz; pm->sry = p->sry; pm->sch = p->sch;

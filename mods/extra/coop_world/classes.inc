@@ -33,7 +33,7 @@ static const struct CoopLvLine {
 #include "coop_world/lv_pkgs.inc"
     {-1, 0, 0}};
 #undef COOP_LV
-#define COOP_LV_MAX 4
+#define COOP_LV_MAX 6 /* (a level's packages loaded at once: the build stops on a level with more, tools/fast_mod_build.py level_check) */
 static int s_lv_ov = -2;                     /* the overlay s_lv_pkg is for (-2: none looked up yet) */
 static u8 s_lv_n, s_lv_turn;                 /* its packages; the next one's turn to stream */
 static u8 s_lv_line[COOP_LV_MAX];            /* their lines (a stream record's tag) */

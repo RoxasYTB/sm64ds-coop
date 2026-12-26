@@ -759,6 +759,7 @@ def level_check(s):
     num = {m[1]: int(m[2]) for m in re.finditer(r"\b(SUBLEVEL_\w+)\s*=\s*(\d+)", ids.read_text(errors="replace"))}
     src = re.sub(r"/\*.*?\*/|//[^\n]*", "", pkgs.read_text(errors="replace"), flags=re.S)
     bad = []
+    per = {}  # level -> its packages linked (a line off, #if, links none: it loads none)
     for lvname, name in LV_LINE.findall(src):
         lv = int(lvname) if lvname.isdigit() else num.get(lvname)
         if lv is None or not 0 <= lv < LEVELS:
@@ -773,8 +774,17 @@ def level_check(s):
         lo, hi = s[f"{ov}@base"], s[f"{ov}_BSS_END"]
         if lo <= s[name] < hi:
             log(f"levels: {name} in {ov} (level {lv})")
+            per.setdefault(lv, []).append(name)
         else:
             bad.append(f"{name} (level {lv}) at {s[name]:#010x}, not in {ov} ({lo:#010x}-{hi:#010x})")
+    # at most COOP_LV_MAX of a level's packages are loaded at once (classes.inc): a level with more
+    # would lose the last ones without a word, so the build stops (HOOKS.md, the integrator's)
+    m = re.search(r"#define\s+COOP_LV_MAX\s+(\d+)", (REPO / "mods" / "extra" / "coop_world" / "classes.inc").read_text(errors="replace"))
+    lvmax = int(m[1]) if m else 0
+    lvname_of = {v: k for k, v in num.items()}
+    over = [f"level {lv} ({lvname_of.get(lv, '?')}): {len(p)} packages ({', '.join(p)})" for lv, p in sorted(per.items()) if len(p) > lvmax]
+    if over:
+        sys.exit(f"!! levels: more packages in a level than COOP_LV_MAX ({lvmax}, coop_world/classes.inc) loads at once: " + "; ".join(over))
     if bad:
         sys.exit("!! levels: a package's CoopLvPkg is not in its level's overlay, its #pragma section did not "
                  "take (include coop_world.h, which declares every level's section, before the package's code): " + "; ".join(bad))

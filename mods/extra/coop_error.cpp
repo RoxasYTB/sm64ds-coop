@@ -40,6 +40,10 @@
 #include "engine/render/sprite_attributes.h"
 #include "engine/display/fader_brightness.h"
 #include "nitro/pad/pad_input.h"
+#if COOP_NOLS
+#include "engine/heap/memory_api.h"
+#include "engine/heap/heap_core.h"
+#endif
 
 extern "C" {
 void *load_file(int id);
@@ -650,7 +654,32 @@ extern OamEntry *s_recruit_text_sprites_by_language[COOP_ER_LANGS];
 static OamEntry s_letter_oam[COOP_FR_MAX];
 static OamEntry *s_letter_game[COOP_ER_LANGS]; /* the game's lists, while ours is in */
 static u8 s_letter_slot[COOP_FONT16_CODES];
+#if COOP_NOLS
+/* no lockstep: the stage a block of the root heap while coop_lobby_friends
+   writes it (the lobby: no level in), the window as before (in the error
+   screen's block, the same size as its line and map). The error screens'
+   block stays here: they open in a level, its heap at its lowest, and the
+   crash screen takes nothing from a heap. Room asked first (Memory::allocate
+   stops the game when short), the font's file after it; short: the game's text */
+#define COOP_FR_ROOM       0x8000 /* (the font's file loaded after: under its 32 KB sheet) */
+static u8 *s_letter_stage;
+static int coop_letter_take(void) {
+    if (Memory::root_heap_ptr->v_max_allocatable_size() < COOP_FR_STAGE + COOP_FR_ROOM)
+        return 0;
+    s_letter_stage = (u8 *)Memory::allocate(COOP_FR_STAGE, 32, Memory::root_heap_ptr);
+    return s_letter_stage != 0;
+}
+static void coop_letter_give(void) {
+    Memory::deallocate(s_letter_stage, Memory::root_heap_ptr);
+    s_letter_stage = 0;
+}
+#else
 static u8 s_letter_stage[COOP_FR_STAGE] __attribute__((aligned(32)));
+#endif
+/* (the letters' code: in the lobby scene's overlay, ov075, tools/fast_mod_build.py OV075_SECTIONS:
+   only coop_lobby_link_x's lobby part calls coop_lobby_friends, an ENTRY scene alive) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 /* one byte of the font's sheet at p: into its glyph's slot, if one */
 static void coop_letter_keep(u32 p, u8 v) {
     u32 t = p / COOP_ER_TILE_BYTES, r = t / COOP_ER_SHEET_W, c = t % COOP_ER_SHEET_W;
@@ -702,11 +731,19 @@ extern "C" void coop_lobby_friends(int on) {
     for (i = 0; txt[i] != COOP_ER_END; i++)
         if (txt[i] != COOP_ER_SPACE && s_letter_slot[txt[i]] == COOP_FR_NONE && slots < COOP_FR_SLOTS)
             s_letter_slot[txt[i]] = (u8)slots++;
+#if COOP_NOLS
+    if (!coop_letter_take())
+        return;
+#endif
     for (i = 0; i < COOP_FR_STAGE; i++)
         s_letter_stage[i] = 0;
     f = (const u8 *)load_file(COOP_ER_FONT16_FILE);
-    if (f == 0)
+    if (f == 0) {
+#if COOP_NOLS
+        coop_letter_give();
+#endif
         return;
+    }
     coop_letter_inflate(f);
     deallocate((void *)f);
     /* the letters, centred on the wave's x */
@@ -724,12 +761,20 @@ extern "C" void coop_lobby_friends(int on) {
         n++;
         x += w + COOP_FR_GAP;
     }
-    if (n == 0)
+    if (n == 0) {
+#if COOP_NOLS
+        coop_letter_give();
+#endif
         return;
+    }
     for (i = 0; i < n; i++)
         s_letter_oam[i].attr1 = (u16)(((s16)s_letter_oam[i].attr1 - x / 2) & COOP_ER_OAM_X_MASK) | COOP_ER_OAM_16;
     s_letter_oam[n - 1].attr3 = OAM_ATTR3_LAST;
-    DC_FlushRange(s_letter_stage, sizeof(s_letter_stage));
-    GXS_LoadOBJ(s_letter_stage, 0, sizeof(s_letter_stage));
+    DC_FlushRange(s_letter_stage, COOP_FR_STAGE);
+    GXS_LoadOBJ(s_letter_stage, 0, COOP_FR_STAGE); /* (the copy done on return: the block can go) */
+#if COOP_NOLS
+    coop_letter_give();
+#endif
     s_recruit_text_sprites_by_language[lang] = s_letter_oam;
 }
+#pragma section coop_rmui end

@@ -39,6 +39,11 @@
 #include "nitro/os/os_cpu_mode.h"
 #include "nitro/mi/mi_memory_ops.h"
 #include "nitro/hw/memory_map.h"
+#if COOP_NOLS
+#include "nitro/fs/fs_file_handle.h"
+#include "engine/file/archive_table.h"
+#include "engine/file/file_system.h"
+#endif
 
 extern SharedFileRef *const g_player_anim_files[196];
 extern SharedFileRef *const g_player_char_anim_files[540]; /* (AnimationFileRef) the same table's rest */
@@ -522,6 +527,28 @@ static HeapBase *coop_anim_heap_of(HeapBase *h, const void *p) {
         return g; /* (the root's own blocks are never in it; a heap carved from it keeps its own) */
     return h;
 }
+#if COOP_DEBUG && COOP_NOLS
+/* (the lab, tools/heapsweep.py: in this scene, the least largest free block of the spill (the
+   ARM7 arena's heap or the sound heap's room) and of the actors' heap, each read right after a
+   root block went there; the blocks that went to each, then to the holes between the overlays) */
+static u32 s_fb_uid; /* (the scene's unique_id: a new stage can take the old one's block) */
+static u32 s_fb_least[2];
+static u16 s_fb_n[3];
+static void coop_fb_note(HeapBase *x, int k) {
+    u32 f, uid = g_current_scene != 0 ? g_current_scene->unique_id : 0;
+    if (s_fb_uid != uid) {
+        s_fb_uid = uid;
+        s_fb_least[0] = s_fb_least[1] = U32_MAX;
+        s_fb_n[0] = s_fb_n[1] = s_fb_n[2] = 0;
+    }
+    s_fb_n[k]++;
+    if (x != 0 && (f = x->v_max_allocatable_size()) < s_fb_least[k])
+        s_fb_least[k] = f;
+}
+#define COOP_FB_NOTE(x, k) coop_fb_note(x, k)
+#else
+#define COOP_FB_NOTE(x, k) ((void)0)
+#endif
 static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
     void *p = h->v_allocate(size, align);
     if (p == 0 && h == Memory::root_heap_ptr && coop_anim_shed() != 0)
@@ -532,16 +559,20 @@ static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
             (p = x->v_allocate(size, align)) != 0) {
             if ((s_ex_n++ & 63) == 0)
                 coop_log(195, (int)size, (int)h->v_max_allocatable_size(), (int)x->v_max_allocatable_size());
+            COOP_FB_NOTE(x, 0);
         } else if (h == Memory::root_heap_ptr && (p = coop_sx_alloc(size, align)) != 0) {
             if ((s_ex_n++ & 63) == 0) /* (the sound heap's room: its largest block negative) */
                 coop_log(195, (int)size, (int)h->v_max_allocatable_size(), -(int)s_sx_heap->v_max_allocatable_size());
+            COOP_FB_NOTE(s_sx_heap, 0);
         } else if (h == Memory::root_heap_ptr && g != 0 && g->v_max_allocatable_size() >= size + COOP_AN_GAMEKEEP &&
-            (p = g->v_allocate(size, align)) != 0)
+            (p = g->v_allocate(size, align)) != 0) {
             coop_log(193, (int)size, (int)h->v_max_allocatable_size(), (int)g->v_max_allocatable_size());
-        else if ((p = coop_gap_alloc(size, align)) == 0) {
+            COOP_FB_NOTE(g, 1);
+        } else if ((p = coop_gap_alloc(size, align)) == 0) {
             coop_log(191, (int)size, (int)h->v_max_allocatable_size(), h == Memory::root_heap_ptr);
             OS_Terminate();
-        }
+        } else
+            COOP_FB_NOTE(0, 2);
     }
     return p;
 }
@@ -576,6 +607,159 @@ static u32 coop_anim_heap_re(HeapBase *h, void *p, u32 size) { /* Heap_t::reallo
     s_gap_z[i] = size;
     return size;
 }
+#if COOP_NOLS
+/* An archived file whose archive is not mounted (ar1 out of the castle: the blue coin;
+   en1...). Retail mounts the whole archive for it (get_archived_file_data, open_game_file:
+   load_archive), then unmounts it once the file is copied out (unload_auto_mounted_archive):
+   43 KB of the default heap for a 1.2 KB file, the root's first overflow in Rainbow Ride
+   with 4 players. The file alone instead, read off the card at its place in the NARC
+   (FS_OpenFileDirect, as the overlays' table is read), into a block at the heap's tail
+   where the archive went; unload_auto_mounted_archive frees it. Any failure: retail's mount. */
+extern "C" {
+unsigned char *get_archived_file_data(unsigned int val);
+int open_game_file(FSFile *file, unsigned int id);
+void unload_auto_mounted_archive(void);
+void unload_archive(int i);
+int load_archive(int idx);
+FSFileID make_rom_file_id(int arg);
+void *NNS_FndGetArchiveFileByIndex(struct ArchiveHandle *arc, u32 index);
+int NNS_FndOpenArchiveFileByIndex(FSFile *file, struct ArchiveHandle *arc, u32 index);
+}
+#define COOP_ARC_HEAD 16          /* a NARC's header, then its 3 chunks (magic, size): BTAF (the file count at +8,
+                                     then each file's (start, end) from +12), BTNF (the names), GMIF (the bytes, from +8) */
+#define COOP_ARC_GMIF 0x46494D47u /* 'GMIF' */
+#define COOP_ARC_TAIL 16          /* (the archive's own alignment, from the tail: mount_archive_from_path) */
+static void *s_arc_one; /* the file read alone, until unload_auto_mounted_archive */
+static HeapBase *s_arc_one_heap;
+static ArchiveListEntry *coop_arc_entry(u32 id, int *k) {
+    int i;
+    for (i = 0; i < ARCHIVE_TABLE_COUNT; i++)
+        if (g_archive_table[i].first_file_id <= id && id < g_archive_table[i].end_file_id) {
+            *k = i;
+            return &g_archive_table[i];
+        }
+    return 0;
+}
+static int coop_arc_read(FSFile *f, u32 at, u32 *w, int n) {
+    return FS_SeekFile(f, (s32)at, FS_SEEK_SET) && FS_ReadFile(f, w, n * 4) == n * 4;
+}
+/* the file `index` of the NARC at `path`, opened alone in the card's archive (0: not found) */
+static int coop_arc_open_one(FSFile *f, const char *path, u32 index) {
+    FSFile n;
+    u32 w[3], se[2], at = 0;
+    int k, ok = 0;
+    FS_InitFile(&n);
+    if (!FS_OpenFile(&n, path))
+        return 0;
+    w[1] = COOP_ARC_HEAD;
+    for (k = 0; k < 3; k++) { /* (each chunk's head: at += the size before it) */
+        at += w[1];
+        if (!coop_arc_read(&n, at, w, 3) ||
+            (k == 0 && (index >= (w[2] & 0xffff) || !coop_arc_read(&n, at + 12 + index * 8, se, 2))))
+            break;
+    }
+    if (k == 3 && w[0] == COOP_ARC_GMIF && se[0] <= se[1] && at + 8 + se[1] <= FS_GetLength(&n)) {
+        FS_InitFile(f);
+        ok = FS_OpenFileDirect(f, n.arc, n.prop.file.top + at + 8 + se[0], n.prop.file.top + at + 8 + se[1], (u32)-1);
+    }
+    FS_CloseFile(&n);
+    return ok;
+}
+static unsigned char *coop_arc_data(unsigned int val) { /* get_archived_file_data */
+    ArchiveListEntry *e;
+    FSFile f;
+    HeapBase *h;
+    void *p;
+    u32 size;
+    int i;
+    if (val < ARCHIVED_FILE_ID_FIRST)
+        return 0;
+    if ((e = coop_arc_entry(val, &i)) == 0) {
+        OS_Terminate();
+        return 0;
+    }
+    if (e->archive == 0 && s_arc_one == 0 && coop_arc_open_one(&f, e->path, val - e->first_file_id)) {
+        size = FS_GetLength(&f);
+        h = Memory::default_heap_ptr;
+        p = size != 0 ? Memory::allocate(size, -COOP_ARC_TAIL, h) : 0;
+        if (p != 0) {
+            DC_FlushRange(p, size);
+            if (FS_ReadFile(&f, p, (s32)size) == (s32)size) {
+                FS_CloseFile(&f);
+                s_arc_one = p;
+                s_arc_one_heap = h;
+                return (unsigned char *)p;
+            }
+            Memory::deallocate(p, h);
+        }
+        FS_CloseFile(&f);
+    }
+    if (e->archive == 0) {
+        if (load_archive(i))
+            g_auto_mounted_archive = (signed char)i;
+        if (e->archive == 0) {
+            OS_Terminate();
+            return 0;
+        }
+    }
+    return (unsigned char *)NNS_FndGetArchiveFileByIndex(e->archive, val - e->first_file_id);
+}
+static int coop_arc_open(FSFile *file, unsigned int id) { /* open_game_file */
+    ArchiveListEntry *e;
+    int i, result = 0;
+    FS_InitFile(file);
+    if (id < ARCHIVED_FILE_ID_FIRST) {
+        FSFileID arg;
+        arg = make_rom_file_id((int)id);
+        result = myFS_OpenFileFast(file, arg);
+    } else if ((e = coop_arc_entry(id, &i)) != 0) {
+        if (e->archive == 0 && coop_arc_open_one(file, e->path, id - e->first_file_id))
+            return 1;
+        if (e->archive == 0) {
+            if (load_archive(i) != 0)
+                g_auto_mounted_archive = (signed char)i;
+            if (e->archive == 0) {
+                OS_Terminate();
+                return 0;
+            }
+        }
+        FS_InitFile(file);
+        result = NNS_FndOpenArchiveFileByIndex(file, e->archive, id - e->first_file_id);
+    }
+    if (result == 0)
+        OS_Terminate();
+    return result;
+}
+static void coop_arc_unload(void) { /* unload_auto_mounted_archive */
+    if (s_arc_one != 0) {
+        Memory::deallocate(s_arc_one, s_arc_one_heap);
+        s_arc_one = 0;
+    }
+    if (g_auto_mounted_archive < 0)
+        return;
+    unload_archive(g_auto_mounted_archive);
+    g_auto_mounted_archive = -1;
+}
+/* The 2D archive and the language's (c2d, ce?: load_text_narcs) stay mounted from the first
+   level to the menu: 80 KB at the root heap's top, right where a full level runs out. Once a
+   level is up (its 2D screens, HUD and font read in its init: g_stage_resources_ready) they
+   go. Every later reader copies its file out (the pause menu's controls page, game over, the
+   credits, coop_hud_retail): it gets that file alone (coop_arc_data); the error screen reads
+   its fonts without the heap (coop_error.cpp). The next level's load_text_narcs mounts them
+   again, at the top: the level below has gone by then. */
+extern "C" s32 g_stage_resources_ready;
+static u32 s_txt_uid; /* (the stage scene they went in: its unique_id) */
+static void coop_txt_out(void) {
+    int i;
+    if (g_current_scene == 0 || g_current_scene->actor_id_value != 3 || g_stage_resources_ready == 0 ||
+        s_txt_uid == g_current_scene->unique_id || !coop_is_active())
+        return;
+    s_txt_uid = g_current_scene->unique_id;
+    for (i = ARCHIVE_C2D; i < ARCHIVE_TABLE_COUNT; i++)
+        if (i != ARCHIVE_AR1 && i != g_auto_mounted_archive) /* (ar1: the castle's, in the actors' heap) */
+            unload_archive(i);
+}
+#endif
 static void coop_anim_patch(char *fn, void *to) {
     volatile u32 *f = (volatile u32 *)(void *)fn;
     if (f[0] == COOP_ARM_LDR_PC_NEXT)
@@ -591,6 +775,11 @@ static void coop_anim_hook_in(void) {
     coop_anim_patch(_ZN5mHeap6Heap_t10reallocateEPvj, (void *)&coop_anim_heap_re);
     coop_anim_patch(_ZN5mHeap6Heap_t13size_of_blockEPv, (void *)&coop_anim_heap_size);
     coop_anim_patch(_ZN5mHeap6Heap_t8allocateEji, (void *)&coop_anim_heap_alloc);
+#if COOP_NOLS
+    coop_anim_patch((char *)(void *)&unload_auto_mounted_archive, (void *)&coop_arc_unload); /* (the free first) */
+    coop_anim_patch((char *)(void *)&open_game_file, (void *)&coop_arc_open);
+    coop_anim_patch((char *)(void *)&get_archived_file_data, (void *)&coop_arc_data);
+#endif
 }
 static void coop_anim_map_in(void) {
     u32 lo = U32_MAX, hi = 0, a;
@@ -740,6 +929,9 @@ extern "C" void coop_anim_tick(void) {
         coop_anim_hook_in(); /* (from the first frame: a full heap anywhere) */
     if (!s_ex_tried)
         coop_ex_heap_in();
+#if COOP_NOLS
+    coop_txt_out();
+#endif
     if (coop_anim_let_go()) {
         if (s_anim_n != 0)
             coop_anim_flush();

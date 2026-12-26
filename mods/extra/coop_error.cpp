@@ -43,6 +43,10 @@
 #if COOP_NOLS
 #include "engine/heap/memory_api.h"
 #include "engine/heap/heap_core.h"
+#include "nitro/fs/fs_file_handle.h"
+#include "nitro/mi/mi_memory_ops.h"
+#include "nitro/hw/memory_map.h"
+extern "C" int open_game_file(FSFile *file, unsigned int id);
 #endif
 
 extern "C" {
@@ -346,10 +350,36 @@ int CoopErCallback::graph_callback3() {
     return 1;
 }
 
+#if COOP_NOLS
+/* The fonts come from c2d, which a full level has let go (coop_anim.cpp coop_txt_out): read
+   alone they would take twice their size from a heap that may have none. So none: a file
+   goes through s_error_line (main RAM: VRAM takes no byte stores) into the main BG's
+   VRAM above the lines' tiles, copied on as words, and is read from there. */
+#define COOP_ER_FONT_AT ((u8 *)HW_BG_VRAM + 0x10000) /* (bank A: the lines' tiles end at 0xA020) */
+static const u8 *coop_error_font(int id) {
+    FSFile f;
+    u8 *at = COOP_ER_FONT_AT;
+    s32 n;
+    open_game_file(&f, (unsigned int)id); /* (no heap: c2d's own handle, or the file alone) */
+    do {
+        DC_FlushRange(s_error_line, sizeof(s_error_line));
+        n = FS_ReadFile(&f, s_error_line, sizeof(s_error_line));
+        if (n > 0)
+            MI_CpuCopy32(s_error_line, at, ((u32)n + 3) & ~3u);
+        at += sizeof(s_error_line);
+    } while (n == (s32)sizeof(s_error_line));
+    FS_CloseFile(&f);
+    return COOP_ER_FONT_AT;
+}
+#endif
 /* the display as ours: BG1 the lines, OBJ the title, on both screens */
 static void coop_error_display(void) {
     int i;
+#if !COOP_NOLS
     void *f;
+#else
+    const u8 *f;
+#endif
     GX_DispOff();
     GXS_DispOff();
     disable3_d_engines();
@@ -418,6 +448,7 @@ static void coop_error_display(void) {
     if (s_error_sub == 0)
         GXS_LoadBG1Char(s_error_line, COOP_ER_LINES_MAX * sizeof(s_error_line), COOP_ER_TILE_BYTES);
     /* the title's font into both OBJ blocks, its letters placed; the lines drawn */
+#if !COOP_NOLS
     f = load_file(COOP_ER_FONT16_FILE);
     if (f != 0) {
         decompress_lz16(f, G2_GetOBJCharPtr());
@@ -431,6 +462,15 @@ static void coop_error_display(void) {
             coop_error_line((const u8 *)f, i);
         deallocate(f);
     }
+#else
+    f = coop_error_font(COOP_ER_FONT16_FILE);
+    decompress_lz16((void *)f, G2_GetOBJCharPtr());
+    decompress_lz16((void *)f, G2S_GetOBJCharPtr());
+    coop_error_title((const u8 *)G2_GetOBJCharPtr());
+    f = coop_error_font(COOP_ER_FONT8_FILE);
+    for (i = 0; i < COOP_ER_LINES_MAX; i++)
+        coop_error_line(f, i);
+#endif
     GX_SetVisiblePlane(GX_PLANEMASK_BG1 | GX_PLANEMASK_OBJ);
     GXS_SetVisiblePlane(GX_PLANEMASK_BG1 | GX_PLANEMASK_OBJ);
     turn_screens_back_on();

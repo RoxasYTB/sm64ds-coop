@@ -174,8 +174,8 @@ static void coop_wpw_sw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
     daObjSwitch_c::on_stood_upon(c, owner, other);
 }
 
-static int coop_wpw_known(void) { return s_w.on && s_w.authMask != 0xff; } /* (the authority picked with every member's frames known) */
-static int coop_wpw_am_auth(void) { return coop_wpw_known() && coop_world_am_authority(); }
+/* (the authority picked with every member's frames known: B's coop_world_auth_final, m12) */
+static int coop_wpw_am_auth(void) { return coop_world_auth_final() && coop_world_am_authority(); }
 static struct CoopWpwObj *coop_wpw_obj_in(struct CoopWpwObj *t, int n, CoopWid w) {
     int k;
     for (k = 0; k < n; k++)
@@ -304,7 +304,7 @@ static void coop_wpw_session(void) {
     if (others & ~s_wpw.monoMem)
         s_wpw.arr |= COOP_WPW_A_MONO; /* (a member new to us: our one-way state) */
     s_wpw.monoMem = others;
-    if (coop_wpw_known()) {
+    if (coop_world_auth_final()) {
         u8 au = coop_world_authority();
         if (au == me && ((others & ~s_wpw.burstMem) || s_wpw.auth != me)) { /* (a member new, or the authority now ours) */
             s_wpw.arr |= COOP_WPW_A_BURST;
@@ -807,7 +807,7 @@ static void coop_lv21_wpw_wtake(struct CoopWpwObj *o) {
     struct CoopWpwWater *w = &s_wpw_lv21_w[o->bit & 1];
     daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)o->a;
     u8 au, me = (u8)coop_world_me();
-    if (m == 0 || !coop_wpw_known() || coop_world_am_authority())
+    if (m == 0 || !coop_world_auth_final() || coop_world_am_authority())
         return;
     au = coop_world_authority();
     if (au >= 4 || !w->got[au].ok)

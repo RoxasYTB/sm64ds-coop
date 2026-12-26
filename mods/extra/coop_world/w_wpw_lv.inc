@@ -214,7 +214,7 @@ static void WPW_L(watch)(void) {
 /* the authority's switch bits, once it is known */
 static void WPW_L(take)(void) {
     u8 au;
-    if (WPW_L(b).eAdopt || !coop_wpw_known() || coop_world_am_authority())
+    if (WPW_L(b).eAdopt || !coop_world_auth_final() || coop_world_am_authority())
         return;
     au = coop_world_authority();
     if (au < 4 && ((WPW_L(b).eGotOk >> au) & 1)) {

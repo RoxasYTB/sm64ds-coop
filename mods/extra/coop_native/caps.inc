@@ -56,19 +56,13 @@ static u16 coop_cap_collecting(void) {
    reads each slot's actor every frame (get_minimap_id: its area): once the
    memory was reused, a data abort (Shifting Sand Land, a guest). Every
    held slot is checked against the icon lists, a slot no node owns is
-   given back here, before the map reads it again. (#47 #49 #50) The
-   dispatch, just after, can leave one more: a commit claims a new slot for
-   an icon that already held one (best->m_slot, cap_icon_manager.cpp), and
-   the old one still names its actor. Checked only at the next frame's
-   render, that slot was read by the map in between, even if its actor had
-   gone at that frame's DELETE: checked again after the dispatch (log 328). */
+   given back here, before the map reads it again. */
 extern int g_map_cap_icon_owners[];
 extern u8 g_map_cap_icon_shown[];
 #define COOP_MAP_CAP_SLOTS 9 /* (stage_scene.cpp NUM_MAP_CAP_ICONS) */
-static void coop_cap_slots_check(int code) {
+static void coop_cap_slots_check(void) {
     u32 held = 0;
     int i;
-    (void)code; /* (the journal's only) */
     for (i = 0; i < 3; i++) {
         dCapIcon_c *node;
         for (node = g_cap_icon_list_heads[i]; node != 0; node = node->m_next)
@@ -77,7 +71,7 @@ static void coop_cap_slots_check(int code) {
     }
     for (i = 0; i < COOP_MAP_CAP_SLOTS; i++)
         if (!(held >> i & 1) && g_map_cap_icon_owners[i] != 0) {
-            coop_log(code, i, g_map_cap_icon_owners[i] & COOP_LOG_LOW24, 0); /* log 321 (328 after the dispatch) slot owner */
+            coop_log(321, i, g_map_cap_icon_owners[i] & COOP_LOG_LOW24, 0); /* log 321 slot owner */
             g_map_cap_icon_owners[i] = 0;
             g_map_cap_icon_shown[i] = 0;
         }
@@ -86,7 +80,7 @@ static void coop_cap_slots_check(int code) {
 extern "C" void coop_cap_tick(void) {
     daPly_c *player = g_players[0];
     int i;
-    coop_cap_slots_check(321);
+    coop_cap_slots_check();
     if (g_cap_icon_flash_timer != 0) { /* the map icon's blink after a commit: as retail */
         g_cap_icon_flash_timer -= 1;
         for (i = 0; i < 3; i++) {
@@ -141,7 +135,6 @@ extern "C" void coop_cap_tick(void) {
         player->m_character = ch;
         player->create_param = pa;
         player->m_cap_flags = cf;
-        coop_cap_slots_check(328); /* (#47 #49 #50: a slot its commits let go, before the map's next read) */
     } else {
         cap_icon_mgr_dispatch();
     }

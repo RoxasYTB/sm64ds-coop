@@ -25,12 +25,22 @@ static struct { /* (one place: Thumb's literals) */
 #if COOP_DEBUG
     u32 tf;          /* (the lab's) this frame's OS ticks in extra updates */
 #endif
+    u32 tl;          /* the last frame's start (OS ticks: the fade's hold) */
+    u16 ht, htmax;   /* while it holds: this frame's OS ticks in extra updates, their most */
+    u16 la;          /* the last frame's s_level_age */
     u8 more;         /* its extra updates */
+    u8 hold, hf, hpend; /* the fade in waits (ours: g_coop_fade_hold); its frames; the last frame's CLOCK actors
+                           in view out of phase (coop_wclk_unready) */
+    s8 lv;           /* the last frame's level */
 } s_wn;
 #if COOP_DEBUG
 extern "C" {
 u32 g_coop_wclk_tm[3];
+u32 g_coop_wclk_hs[6];
 }
+#define COOP_WCLK_HS(i, n) (g_coop_wclk_hs[i] += (n))
+#else
+#define COOP_WCLK_HS(i, n) ((void)0)
 #endif
 static int coop_wclk_gate(dActor_c *a, int r);
 static void coop_wclk_runs(dActor_c *a);
@@ -52,6 +62,8 @@ extern "C" int coop_wclk_cull(dActor_c *a) {
     u32 id = a->actor_id_value;
     if (id < 384 && (g_coop_wclk_bits[id >> 5] >> (id & 31) & 1)) {
         COOP_ACTOR_TICK_HI(a) |= hi & 0xf8;
+        if (s_wn.hold != 0 && !(CamBits(a) & 1) && s_wn.hpend != 255 && coop_wclk_unready(a))
+            s_wn.hpend++; /* (the fade in waits: one in view out of phase) */
         if ((g_coop_wclk_n | g_coop_wclk_cp | g_coop_wclk_bh) != 0)
             r = coop_wclk_gate(a, r);
         if (r != 2)
@@ -70,8 +82,69 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
 }
 #pragma push
 #pragma thumb on /* (the rest: half the bytes) */
+/* The stage's fade in held while the mechanisms in view come into phase
+   (decision (c), 26/12: hidden, 1 s more at most). At a level's first frame
+   with another player here on our star, g_coop_fade_hold (coop_pace.cpp's:
+   vblanks, the fade's colour on both screens meanwhile) is set; it is let go
+   once no CLOCK actor in this console's view is out of its decider's phase
+   (coop_wclk_unready, counted by the last frame's gates) and
+   COOP_WCLK_HOLD_MORE() is 0, or counted down. Meanwhile those in view have
+   their extra updates first, as many as COOP_WCLK_HOLD_T of a frame's time
+   allows (coop_wclk_runs), half of it on from a frame that went past its 2
+   vblanks (a frame stays within 33 ms) */
+#define COOP_WCLK_HOLD      60    /* vblanks (1 s) at most */
+#define COOP_WCLK_HOLD_T    4189  /* OS ticks (8 ms): the extra updates' time a frame while it holds */
+#define COOP_WCLK_HOLD_LATE 21819 /* OS ticks (2.5 vblanks): a frame past its 2 */
+#ifndef COOP_WCLK_HOLD_MORE
+#define COOP_WCLK_HOLD_MORE() 0   /* (B: the visit's blob not whole yet, coop_share_step's; its accessor to come) */
+#endif
+static int coop_wclk_others_in(void) { /* another player here on our star (its blob), in a session */
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != me && (rt->connectedMask >> a & 1) && pb->pCtl && pb->pLevel == (u8)g_current_sublevel &&
+            pb->pStar == (u8)((g_current_star_id + 1) & 15))
+            return 1;
+    }
+    return 0;
+}
+static void coop_wclk_hold_frame(u32 t) {
+    u8 p = s_wn.hpend;
+    s_wn.hpend = 0;
+    if (g_current_sublevel != s_wn.lv || s_level_age < s_wn.la) { /* a level's first frame */
+        s_wn.lv = g_current_sublevel;
+        s_wn.hold = 0;
+        if (s_level_age < 4 && coop_wclk_others_in()) {
+            g_coop_fade_hold = COOP_WCLK_HOLD;
+            s_wn.hold = 1;
+            s_wn.hf = 0;
+            s_wn.htmax = COOP_WCLK_HOLD_T;
+            COOP_WCLK_HS(0, 1);
+        }
+    } else if (s_wn.hold != 0) {
+        COOP_WCLK_HS(3, 1);
+        if (s_wn.ht != 0 && t - s_wn.tl > COOP_WCLK_HOLD_LATE) { /* (one with extra updates: not a load's) */
+            s_wn.htmax >>= 1;
+            COOP_WCLK_HS(4, 1);
+        }
+        if (g_coop_fade_hold == 0 || s_wn.hf >= COOP_WCLK_HOLD / 2 + 2) { /* (counted down: 1 s) */
+            COOP_WCLK_HS(2, 1);
+            COOP_WCLK_HS(5, p);
+            g_coop_fade_hold = s_wn.hold = 0;
+        } else if (p == 0 && !COOP_WCLK_HOLD_MORE()) {
+            COOP_WCLK_HS(1, 1);
+            g_coop_fade_hold = s_wn.hold = 0;
+        }
+        s_wn.hf++;
+    }
+    s_wn.la = s_level_age;
+    s_wn.tl = t;
+    s_wn.ht = 0;
+}
 extern "C" void coop_wclk_native_frame(void) { /* (classes.inc's coop_world_pkg_frame, after coop_world_frame) */
     s_wn.moreA = 0;
+    coop_wclk_hold_frame((u32)OS_GetTick());
 #if COOP_DEBUG
     if (s_wn.tf != 0) { /* (the lab's: the last frame's extra updates' time) */
         g_coop_wclk_tm[0] += s_wn.tf;
@@ -197,12 +270,12 @@ static void coop_wclk_runs(dActor_c *a) {
     FxVec3 cs = a->m_cam_space_pos;
     int n = s_wn.more;
     u8 shad = s_shadow_models_rendered;
-#if COOP_DEBUG
     u32 t0 = (u32)OS_GetTick();
-#endif
     s_wn.moreA = 0;
     s_shadow_models_rendered = 1;
     while (n-- > 0 && !a->should_be_killed) {
+        if (s_wn.hold != 0 && s_wn.ht + ((u32)OS_GetTick() - t0) >= s_wn.htmax)
+            break; /* (the fade in waits: this frame's time for them spent) */
         coop_wclk_cc_back();
         a->m_prev_pos = a->m_pos;
         a->m_cam_space_pos.x = a->m_cam_space_pos.y = a->m_cam_space_pos.z = S32_MAX; /* (its sounds: unheard) */
@@ -218,8 +291,11 @@ static void coop_wclk_runs(dActor_c *a) {
     }
     s_shadow_models_rendered = shad;
     a->m_cam_space_pos = cs;
+    t0 = (u32)OS_GetTick() - t0;
+    if (s_wn.hold != 0)
+        s_wn.ht = (u16)(s_wn.ht + t0);
 #if COOP_DEBUG
-    s_wn.tf += (u32)OS_GetTick() - t0;
+    s_wn.tf += t0;
 #endif
 }
 #if COOP_WCLK_COPY

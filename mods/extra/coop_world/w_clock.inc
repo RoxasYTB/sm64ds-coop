@@ -18,6 +18,8 @@
 #define COOP_WCLK_FIX    24   /* corrections due at once */
 #define COOP_WCLK_RUNS   48   /* an actor's extra updates a frame */
 #define COOP_WCLK_BUDGET 48   /* every actor's a frame: the ones in this console's view first (coop_wclk_fix) */
+#define COOP_WCLK_HRUNS  240  /* an actor in view's a frame while the fade in waits (g_coop_fade_hold): as many as
+                                 coop_native/clock.inc's time for them allows (COOP_WCLK_HOLD_T) */
 #define COOP_WCLK_TRANS  60   /* frames (2 s): a snapshot older than this, or of another session frame's count, is dropped */
 #define COOP_WCLK_AHEAD  30   /* frames: or newer than our F by more (a member's clock a few frames behind its authority's: 5 seen in 4P) */
 #define COOP_WCLK_FAR    7200 /* frames (4 min): a gap past this is not replayed */
@@ -75,6 +77,7 @@ static struct { /* (one place: Thumb's literals) */
     s8 level;
     u8 vruns;          /* this frame's extra updates of actors in this console's view */
     u16 vneed, vlast;  /* their updates due this frame (at most COOP_WCLK_RUNS each), the last frame's */
+    u32 took[COOP_WID_DIDS / 32]; /* level objects whose decider's phase came (coop_wclk_take): the fade's hold */
 #if COOP_WCLK_COPY
     u16 needN;
     u32 heapLo, uLo, uHi;           /* this console's pointers' and actors' numbers' bands (coop_wclk_bands) */
@@ -136,8 +139,11 @@ static int coop_wclk_find(CoopWid w) {
 /* its correction (k: its place, g_coop_wclk_n a new one): its decider's lag */
 static void coop_wclk_set(int k, CoopWid w, u32 lag) {
     if (k == g_coop_wclk_n) {
-        if (k == COOP_WCLK_FIX)
-            return; /* (full: its next snapshot) */
+        if (k == COOP_WCLK_FIX) {
+            if (w < COOP_WID_DIDS)
+                s_wc.took[w >> 5] &= ~(1u << (w & 31)); /* (full: its next snapshot; not in phase till then) */
+            return;
+        }
         g_coop_wclk_n++;
         s_wc.fix[k].wid = w;
         s_wc.shift &= ~(1u << k);
@@ -234,6 +240,8 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
         return;
     }
     g_coop_wclk_st[1]++;
+    if (w < COOP_WID_DIDS)
+        s_wc.took[w >> 5] |= 1u << (w & 31); /* (its phase came: the fade's hold, coop_wclk_unready) */
     if (COOP_WCLK_STOPPED(a))
         lag += tr; /* (the players' view stops it here, its decider's copy too: its tick then, not tr updates on) */
     if (b != coop_wpw_band_out() && s_wc.bandT == 0) { /* (WP-W: what depends on it) */
@@ -293,6 +301,10 @@ extern "C" int coop_wclk_fix(const dActor_c *a, s16 *err, int stop) {
     }
     if (e < 0)
         return -1;
+    if (stop == COOP_WCLK_FIX_SEEN && g_coop_fade_hold != 0) { /* (the fade in waits: in view, what the frame's time allows) */
+        s_wc.vneed = (u16)(s_wc.vneed + (e < COOP_WCLK_RUNS ? e : COOP_WCLK_RUNS));
+        return e < COOP_WCLK_HRUNS ? e : COOP_WCLK_HRUNS;
+    }
     n = COOP_WCLK_BUDGET - s_wc.runs;
     if (stop != COOP_WCLK_FIX_SEEN && s_wc.vlast > s_wc.vruns)
         n -= s_wc.vlast - s_wc.vruns;
@@ -308,6 +320,26 @@ extern "C" int coop_wclk_fix(const dActor_c *a, s16 *err, int stop) {
     }
     s_wc.runs = (u8)(s_wc.runs + n);
     return n;
+}
+/* (coop_native/clock.inc, while the fade in waits) 1: a CLOCK actor in this
+   console's view not in its decider's phase yet: the session or its
+   authority not known yet, its snapshot not come, its correction due, or its
+   state on its way (G2's net). 0 too while we decide its phase */
+extern "C" int coop_wclk_unready(const dActor_c *a) {
+    CoopWid w = coop_world_wid(a);
+    if (!s_w.on || s_w.authMask == 0xff)
+        return 1;
+    if (coop_world_am_authority() || w == COOP_WID_NONE)
+        return 0;
+    if (coop_wclk_find(w) < g_coop_wclk_n)
+        return 1;
+    if (w >= COOP_WID_DIDS)
+        return 0;
+#if COOP_WCLK_COPY
+    if ((s_wc.need[w >> 5] >> (w & 31) & 1) || (s_wc.in.st != 0 && s_wc.in.wid == w))
+        return 1;
+#endif
+    return !(s_wc.took[w >> 5] >> (w & 31) & 1);
 }
 /* (G6, HOOKS.md g12-shift) a's state n updates on from its tick's (n < 0: |n|
    behind), its tick its decider's still: a correction (the gate runs the n
@@ -398,6 +430,7 @@ extern "C" void coop_wclk_frame(void) {
         g_coop_wclk_n = 0;
         s_wc.shift = 0;
         s_wc.level = s_w.s.level;
+        MI_CpuClear8(s_wc.took, sizeof(s_wc.took));
 #if COOP_WCLK_COPY
         MI_CpuClear8(s_wc.need, sizeof(s_wc.need));
         s_wc.needN = 0;

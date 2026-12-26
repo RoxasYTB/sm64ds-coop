@@ -1,0 +1,263 @@
+/* coop_world/w_clock_ff.inc (G12 26/12 l7): a long gap's fast-forward of
+   TTC's mechanisms, all of it in TTC's overlay (w_clock.inc includes it in
+   section coop_lv27; its package coop_lv27_wclk_ff, lv_pkgs.inc; its hook
+   CoopLvPkg.clk, HOOKS.md g12-clk; nothing const: plain data, loaded with
+   the overlay). A copy behind its decider replays its gap (coop_native/
+   clock.inc's extra updates): 70 s behind is 2100 updates each, 27 us each,
+   more than the fade's hold has. A mechanism of TTC in a band without
+   randomness runs a cycle: its state (its fields below) is the same again
+   every lam updates, but for its drifts (an angle that turns on, Δ more a
+   cycle; an s16 that turns with it, compared as their difference). None of
+   its updates reads a drift but by such a difference (approach_linear's
+   short diff: the same steps from any angle), so k·lam updates on from any
+   tick are its state with k·Δ more on each drift, its tick k·lam on. A copy
+   COOP_WCLK_FF_MIN updates behind or more looks for its lam as it replays
+   (Brent's, its drifts left out: each of its states seen, at its gate and
+   after its update and each extra one; the lam its profile's first had,
+   looked at first), sees one more cycle the same (each drift Δ on again),
+   then jumps all the whole cycles of its gap left at once, the rest
+   replayed (one update at least after: its model's matrices and colliders
+   its own again): ~300 updates each at 70 s. Not seen again (a band's
+   change), it looks again; a cycle longer than COOP_WCLK_FF_LMAX, or the
+   random band: replayed. */
+#pragma push
+#pragma thumb on
+#define COOP_WCLK_FF_MIN  400  /* updates (13 s): a gap from this on is fast-forwarded */
+#define COOP_WCLK_FF_LMAX 1024 /* updates: no longer cycle looked for */
+#define COOP_WCLK_FFN     4    /* actors fast-forwarded at once */
+#define COOP_WCLK_FFV     12   /* halfwords of a state at most */
+#define COOP_TTC_RANDOM   2    /* (g_level_entry_band: TTC's random band, its mechanisms' draws: no cycle) */
+#define COOP_WCLK_FF_PROF(a) ((u32)(a)->actor_id_value - 108 < 15u) /* (CT_MECHA01-12S: TTC's) */
+struct CoopWClkFfF { /* a field: kind 0 n halfwords as they are, 1 a drift (n 1: an s16, 2: an s32), 2 an s16 that
+                        turns with the drift before it (their difference as it is) */
+    u16 off;
+    u8 kind, n;
+};
+struct CoopWClkFf {
+    dActor_c *a;
+    u32 uid, t, tl;     /* its actor's unique id; the tick of the state kept (v); the last tick seen */
+    u16 pw, lam;        /* Brent's power; its cycle (0: not seen yet) */
+    u8 st, f, band, fr; /* 0 free, 1 looking, 2 a cycle seen (the next looked at), 3 seen twice: its jump; its
+                           first field; the band; the frame it was last seen (s_wff.F) */
+    s32 dl[2];          /* its drifts' Δ a cycle */
+    u16 v[COOP_WCLK_FFV];
+};
+static struct { /* (one place: Thumb's literals; the overlay's bss: none at TTC's load) */
+    u8 F, band;  /* frames (their low byte); the band of the cycles kept */
+    u16 lam[15]; /* the cycle of the first one of each of TTC's profiles (108-122) seen twice */
+    CoopWClkFf c[COOP_WCLK_FFN];
+} s_wff;
+#if COOP_DEBUG
+extern "C" {
+u32 g_coop_wclk_ff[7]; /* (the lab's, in TTC's overlay: its load clears them) fast-forwards: 0 begun, 1 cycles seen, 2
+                          seen twice, 3 updates jumped, 4 not seen again (looked for again), 5 the last cycle seen
+                          twice, 6 its profile */
+}
+#define COOP_WCLK_FFS(i, n) (g_coop_wclk_ff[i] += (n))
+#else
+#define COOP_WCLK_FFS(i, n) ((void)0)
+#endif
+#define COOP_WCLK_FP(o, n) {o, 0, n}
+#define COOP_WCLK_FD(o, n) {o, 1, n}
+#define COOP_WCLK_FR(o) {o, 2, 1}
+static CoopWClkFfF s_wclk_ff_f[] = {
+    {0, 0, 0},
+    /* 1: CT_MECHA01-02, the rotating blocks: m_angle.z, m_target_angle_z with it; m_offset_y, m_wait_timer, m_state
+       (m_variant); m_speed.y */
+    COOP_WCLK_FD(0x90, 1), COOP_WCLK_FR(0x378), COOP_WCLK_FP(0x370, 4), COOP_WCLK_FP(0xa8, 2), {0, 0, 0},
+    /* 6: CT_MECHA03, the pendulum: its swing's dir, accel, angle, speed, sound and pause timers (m_angle.z its angle) */
+    COOP_WCLK_FP(0x31e, 6), {0, 0, 0},
+    /* 8: CT_MECHA04L-S, the belts: m_belt_speed, m_direction_timer (their texture's place, drawn alone: left out) */
+    COOP_WCLK_FP(0x38c, 2), COOP_WCLK_FP(0x39c, 1), {0, 0, 0},
+    /* 11: CT_MECHA05, the bar: m_pos.x, z (its travel's, along its angle); m_travel, m_prev_travel, m_state_timer,
+       m_state; m_horz_speed */
+    COOP_WCLK_FD(0x5c, 2), COOP_WCLK_FD(0x64, 2), COOP_WCLK_FP(0x32c, 6), COOP_WCLK_FP(0x98, 2), {0, 0, 0},
+    /* 16: CT_MECHA06-07, the cogs: m_prev_angle.y, m_angle.y with it; m_prev_angle.z their speed */
+    COOP_WCLK_FD(0x94, 1), COOP_WCLK_FR(0x8e), COOP_WCLK_FP(0x96, 1), {0, 0, 0},
+    /* 20: CT_MECHA08A-B, the lifts: m_pos.y, m_speed.y, m_move_timer, m_move_dir */
+    COOP_WCLK_FP(0x60, 2), COOP_WCLK_FP(0xa8, 2), COOP_WCLK_FP(0x32c, 2), {0, 0, 0},
+    /* 24: CT_MECHA09, the elevator: m_pos.y, m_direction, m_leg_timer, m_leg_length */
+    COOP_WCLK_FP(0x60, 2), COOP_WCLK_FP(0x328, 3), {0, 0, 0},
+    /* 27: CT_MECHA10, 12L-S, the hands: m_angle.y, m_target_angle_y with it; m_step_timer, m_dir_timer,
+       m_angle_y_step */
+    COOP_WCLK_FD(0x8e, 1), COOP_WCLK_FR(0x322), COOP_WCLK_FP(0x31e, 2), COOP_WCLK_FP(0x324, 1), {0, 0, 0},
+    /* 32: CT_MECHA11, the spinner: m_angle.x; m_prev_angle.x its speed; its random direction and timers */
+    COOP_WCLK_FD(0x8c, 1), COOP_WCLK_FP(0x92, 1), COOP_WCLK_FP(0x31e, 3), {0, 0, 0},
+};
+static u8 s_wclk_ff_p[15] = {1, 1, 6, 8, 8, 11, 16, 16, 20, 20, 24, 27, 32, 27, 27}; /* (profiles 108-122) */
+static CoopWClkFf *coop_wclk_ff_find(const dActor_c *a) {
+    CoopWClkFf *c;
+    for (c = s_wff.c; c < s_wff.c + COOP_WCLK_FFN; c++)
+        if (c->st != 0 && c->a == a && c->uid == a->unique_id)
+            return c;
+    return 0;
+}
+/* over its state's fields: mode 0 kept, 1 the same as kept (k > 0: each drift
+   k·Δ on too), 2 its drifts' Δ from kept, 3 each drift k·Δ on */
+static int coop_wclk_ff_walk(dActor_c *a, CoopWClkFf *c, int mode, s32 k) {
+    const CoopWClkFfF *f = &s_wclk_ff_f[c->f];
+    u16 *v = c->v;
+    s32 *dl = c->dl, an = 0, av = 0;
+    for (; f->n != 0; f++) {
+        u8 *p = (u8 *)a + f->off;
+        int i;
+        if (f->kind == 0) {
+            for (i = 0; i < f->n; i++, v++) {
+                u16 x = ((const u16 *)p)[i];
+                if (mode == 0)
+                    *v = x;
+                else if (mode == 1 && x != *v)
+                    return 0;
+            }
+            continue;
+        }
+        {
+            int w = f->n == 2;
+            s32 x = w ? *(s32 *)p : *(s16 *)p, o = w ? (s32)(v[0] | (u32)v[1] << 16) : (s16)v[0], y = o + k * *dl;
+            if (f->kind == 1) {
+                an = x;
+                av = o;
+            }
+            if (mode == 0) {
+                v[0] = (u16)x;
+                if (w)
+                    v[1] = (u16)((u32)x >> 16);
+            } else if (mode == 1) {
+                if ((f->kind == 2 && (s16)(x - an) != (s16)(o - av)) || (k != 0 && (w ? x != y : (s16)x != (s16)y)))
+                    return 0;
+            } else if (mode == 2) {
+                *dl = w ? x - o : (s16)(x - o);
+            } else if (w) {
+                *(s32 *)p = x + k * *dl;
+            } else {
+                *(s16 *)p = (s16)(x + k * *dl);
+            }
+            v += f->n;
+            dl++;
+        }
+    }
+    return 1;
+}
+/* its state at its tick now: Brent's, a cycle seen once then again */
+static void coop_wclk_ff_see(dActor_c *a, CoopWClkFf *c) {
+    u32 t, d;
+    if (c == 0 || c->st == 3)
+        return;
+    c->fr = s_wff.F;
+    t = coop_wclk_tick(a);
+    if (t == c->tl)
+        return; /* (seen: no update since) */
+    c->tl = t;
+    d = (t - c->t) & ((1u << COOP_WCLK_TICK_BITS) - 1);
+    if (c->band != g_level_entry_band) { /* (another band: other cycles) */
+        c->band = g_level_entry_band;
+        c->st = c->band == COOP_TTC_RANDOM ? 0 : 1;
+        c->lam = 0;
+        c->pw = 1;
+    } else if (c->st == 2) { /* a cycle seen: the next the same, its drifts Δ on again? */
+        if (d < c->lam)
+            return;
+        if (d == c->lam && coop_wclk_ff_walk(a, c, 1, 1)) {
+            c->st = 3;
+            s_wff.lam[a->actor_id_value - 108] = c->lam;
+            COOP_WCLK_FFS(2, 1);
+#if COOP_DEBUG
+            g_coop_wclk_ff[5] = c->lam;
+            g_coop_wclk_ff[6] = a->actor_id_value;
+#endif
+            return;
+        }
+        c->st = 1; /* (not: looked for again from here) */
+        c->lam = 0;
+        c->pw = 1;
+        COOP_WCLK_FFS(4, 1);
+    } else if (coop_wclk_ff_walk(a, c, 1, 0) && (c->lam == 0 || d == c->lam)) { /* the state kept again: a cycle */
+        coop_wclk_ff_walk(a, c, 2, 0);
+        c->lam = (u16)d;
+        c->st = 2;
+        COOP_WCLK_FFS(1, 1);
+    } else if (d < (c->lam != 0 ? c->lam : c->pw)) {
+        return;
+    } else if (c->lam != 0) { /* (its profile's first one's cycle is not its: Brent's from here) */
+        c->lam = 0;
+        c->pw = 1;
+    } else if ((c->pw <<= 1) > COOP_WCLK_FF_LMAX) {
+        c->st = 0; /* (none: replayed) */
+        return;
+    }
+    coop_wclk_ff_walk(a, c, 0, 0); /* (Brent's tortoise here; or the cycle's first state) */
+    c->t = t;
+}
+/* its whole cycles within its gap e jumped, one update at least left after
+   (what it draws and shows comes from its state): the updates jumped */
+static s32 coop_wclk_ff_jump(dActor_c *a, CoopWClkFf *c, s32 e) {
+    s32 k = (e - 1) / c->lam;
+    u32 t;
+    c->st = 0;
+    if (k <= 0 || c->band != g_level_entry_band)
+        return 0;
+    coop_wclk_ff_walk(a, c, 3, k);
+    k *= c->lam;
+    t = coop_wclk_tick(a) + (u32)k;
+    COOP_ACTOR_TICK(a) = (u16)t;
+    COOP_ACTOR_TICK_HI(a) = (u8)((COOP_ACTOR_TICK_HI(a) & 7) | (t >> 16 & 31) << 3);
+    COOP_WCLK_FFS(3, (u32)k);
+    return k;
+}
+/* (CoopLvPkg.clk, HOOKS.md g12-clk; coop_native/clock.inc's gate and extra
+   updates, w_clock.inc's take) one of TTC's mechanisms e updates behind (n
+   its extra updates now, then those left): SEE its state seen (n > 0: its
+   jump, if seen twice); GATE, after coop_wclk_fix: one begun from
+   COOP_WCLK_FF_MIN on, given up below half of it, its jump (its update
+   follows); CAN, 1: the random band is not ours. The updates jumped */
+static s32 coop_lv27_wclk_ff_clk(dActor_c *a, int op, s32 e, int n) {
+    CoopWClkFf *c;
+    if (!COOP_WCLK_FF_PROF(a))
+        return 0;
+    if (op == COOP_LV_CLK_CAN)
+        return g_level_entry_band != COOP_TTC_RANDOM;
+    c = coop_wclk_ff_find(a);
+    if (op == COOP_LV_CLK_SEE) {
+        coop_wclk_ff_see(a, c);
+        return c != 0 && c->st == 3 && n > 0 ? coop_wclk_ff_jump(a, c, e) : 0;
+    }
+    if (c != 0 && c->st != 3 && e < COOP_WCLK_FF_MIN / 2) {
+        c->st = 0; /* (its gap replayed: none to jump) */
+        return 0;
+    }
+    if (c != 0)
+        return c->st == 3 ? coop_wclk_ff_jump(a, c, e) : 0;
+    if (n <= 0 || e < COOP_WCLK_FF_MIN || g_level_entry_band == COOP_TTC_RANDOM)
+        return 0;
+    for (c = s_wff.c; c->st != 0;)
+        if (++c == s_wff.c + COOP_WCLK_FFN)
+            return 0; /* (all under way: replayed meanwhile) */
+    c->a = a;
+    c->uid = a->unique_id;
+    c->f = s_wclk_ff_p[a->actor_id_value - 108];
+    c->band = g_level_entry_band;
+    c->st = 1;
+    c->pw = 1;
+    c->lam = s_wff.lam[a->actor_id_value - 108];
+    c->fr = s_wff.F;
+    c->t = c->tl = coop_wclk_tick(a);
+    coop_wclk_ff_walk(a, c, 0, 0);
+    COOP_WCLK_FFS(0, 1);
+    return 0;
+}
+/* (CoopLvPkg.frame) one whose gate has not come by for 2 frames given up
+   (its actor gone, or no correction due); another band, other cycles */
+static void coop_lv27_wclk_ff_frame(void) {
+    CoopWClkFf *c;
+    s_wff.F++;
+    for (c = s_wff.c; c < s_wff.c + COOP_WCLK_FFN; c++)
+        if (c->st != 0 && (u8)(s_wff.F - c->fr) > 2)
+            c->st = 0;
+    if (s_wff.band != g_level_entry_band) {
+        s_wff.band = g_level_entry_band;
+        MI_CpuClear8(s_wff.lam, sizeof(s_wff.lam));
+    }
+}
+CoopLvPkg coop_lv27_wclk_ff = {COOP_LV_MAGIC, 27 /* SUBLEVEL_CLOCK_TOWER */, {0, 0, 0}, 0, coop_lv27_wclk_ff_frame, 0, 0, 0,
+                               0, 0, coop_lv27_wclk_ff_clk};
+#pragma pop

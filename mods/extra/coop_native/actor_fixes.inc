@@ -343,12 +343,20 @@ static int coop_mips_is_player(daPly_c *p) {
    World, a star in the water, a level's load) goes to every player, as it
    went to the only one. Between the players' updates the level's objects
    read the session's lowest aid player's (the same on every console); the
-   camera (its water line) reads our player's. */
+   camera (its water line) reads our player's.
+   No lockstep (COOP_NOLS): the objects read our player's too, as alone. The
+   others' copies run none of their code (coop_puppet_behavior): their slots
+   keep the last value written for every player (a level's load:
+   WATER_HEIGHT_NONE), and on every console but the lowest aid's the objects
+   near our player (ours to run) saw no water. */
 static s32 s_water_height_player[COOP_MAX_PLAYERS]; /* each slot's */
 static s32 s_water_height_world;                 /* the value left between the players' updates */
 static u8 s_water_height_ok, s_water_height_save;
 static void *s_water_height_current;                 /* the actor whose update has its value in place */
 extern int g_water_height;
+#if COOP_NOLS
+#define coop_water_height_low_slot() 0 /* (ours) */
+#else
 static int coop_water_height_low_slot(void) { /* the slot of the session's lowest aid (0: ours, or no session) */
     int k, best = coop_get_local_aid(), bs = 0;
     if (!coop_native_running())
@@ -358,6 +366,7 @@ static int coop_water_height_low_slot(void) { /* the slot of the session's lowes
             best = s_sync.m[k].aid, bs = s_sync.m[k].slot;
     return bs;
 }
+#endif
 extern "C" void coop_water_height_out(void) {
     if (s_water_height_save)
         s_water_height_player[((daPly_c *)s_water_height_current)->m_player_no & 3] = g_water_height;

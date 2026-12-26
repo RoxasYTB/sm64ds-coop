@@ -418,8 +418,9 @@ extern volatile u8 g_coop_fade_hold;
 int  coop_wclk_unready(const dActor_c *a); /* (w_clock.inc) 1: a CLOCK actor not in its decider's phase yet (the session
                                            or its authority not known, its snapshot to come, its correction due, its
                                            state on its way), 0 in phase or ours */
-extern u32 g_coop_wclk_hs[6]; /* (the lab's: COOP_DEBUG builds) holds set, let go in phase, counted down, their frames,
-                                 frames past 2 vblanks in them, CLOCK actors in view still out of phase at a count down */
+extern u32 g_coop_wclk_hs[7]; /* (the lab's: COOP_DEBUG builds) holds set, let go in phase, counted down, their frames,
+                                 frames past 2 vblanks in them, CLOCK actors in view still out of phase at a count down,
+                                 frames held for a blob alone (coop_share_pending) */
 
 #ifdef __cplusplus
 }

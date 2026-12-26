@@ -36,7 +36,7 @@ static struct { /* (one place: Thumb's literals) */
 #if COOP_DEBUG
 extern "C" {
 u32 g_coop_wclk_tm[3];
-u32 g_coop_wclk_hs[6];
+u32 g_coop_wclk_hs[7];
 }
 #define COOP_WCLK_HS(i, n) (g_coop_wclk_hs[i] += (n))
 #else
@@ -84,27 +84,26 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
 #pragma thumb on /* (the rest: half the bytes) */
 /* The stage's fade in held while the mechanisms in view come into phase
    (decision (c), 26/12: hidden, 1 s more at most). At a level's first frame
-   with another player here on our star, g_coop_fade_hold (coop_pace.cpp's:
-   vblanks, the fade's colour on both screens meanwhile) is set; it is let go
-   once no CLOCK actor in this console's view is out of its decider's phase
-   (coop_wclk_unready, counted by the last frame's gates) and
-   COOP_WCLK_HOLD_MORE() is 0, or counted down. Meanwhile those in view have
-   their extra updates first, as many as COOP_WCLK_HOLD_T of a frame's time
-   allows (coop_wclk_runs), half of it on from a frame that went past its 2
-   vblanks (a frame stays within 33 ms) */
+   with another player here (on our star in a course: coop_share_pending's
+   test), g_coop_fade_hold (coop_pace.cpp's: vblanks, the fade's colour on both
+   screens meanwhile) is set; it is let go once no CLOCK actor in this
+   console's view is out of its decider's phase (coop_wclk_unready, counted by
+   the last frame's gates) and every blob of the visit is whole (B's
+   coop_share_pending: what went over there gone here too), or counted down.
+   Meanwhile those in view have their extra updates first, as many as
+   COOP_WCLK_HOLD_T of a frame's time allows (coop_wclk_runs), half of it on
+   from a frame that went past its 2 vblanks (a frame stays within 33 ms) */
 #define COOP_WCLK_HOLD      60    /* vblanks (1 s) at most */
 #define COOP_WCLK_HOLD_T    4189  /* OS ticks (8 ms): the extra updates' time a frame while it holds */
 #define COOP_WCLK_HOLD_LATE 21819 /* OS ticks (2.5 vblanks): a frame past its 2 */
-#ifndef COOP_WCLK_HOLD_MORE
-#define COOP_WCLK_HOLD_MORE() 0   /* (B: the visit's blob not whole yet, coop_share_step's; its accessor to come) */
-#endif
-static int coop_wclk_others_in(void) { /* another player here on our star (its blob), in a session */
+#define COOP_WCLK_HOLD_MORE() coop_share_pending() /* (B, boss_arena.inc: a peer here whose gone bits of this visit are not taken yet) */
+static int coop_wclk_others_in(void) { /* another console's player here, by its blob (in a course: on our star) */
     const CoopRuntime *rt = COOP_RT;
     int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
     for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
         const CoopBlobPeer *pb = &s_blob_p[a];
         if (a != me && (rt->connectedMask >> a & 1) && pb->pCtl && pb->pLevel == (u8)g_current_sublevel &&
-            pb->pStar == (u8)((g_current_star_id + 1) & 15))
+            (!coop_in_course() || pb->pStar == 0 || pb->pStar - 1 == g_current_star_id)) /* (as coop_same_star: the castle's any) */
             return 1;
     }
     return 0;
@@ -115,7 +114,7 @@ static void coop_wclk_hold_frame(u32 t) {
     if (g_current_sublevel != s_wn.lv || s_level_age < s_wn.la) { /* a level's first frame */
         s_wn.lv = g_current_sublevel;
         s_wn.hold = 0;
-        if (s_level_age < 4 && coop_wclk_others_in()) {
+        if (s_level_age < 4 && (coop_wclk_others_in() || COOP_WCLK_HOLD_MORE())) {
             g_coop_fade_hold = COOP_WCLK_HOLD;
             s_wn.hold = 1;
             s_wn.hf = 0;
@@ -135,6 +134,8 @@ static void coop_wclk_hold_frame(u32 t) {
         } else if (p == 0 && !COOP_WCLK_HOLD_MORE()) {
             COOP_WCLK_HS(1, 1);
             g_coop_fade_hold = s_wn.hold = 0;
+        } else if (p == 0) {
+            COOP_WCLK_HS(6, 1); /* (in phase in view: held for a blob alone) */
         }
         s_wn.hf++;
     }

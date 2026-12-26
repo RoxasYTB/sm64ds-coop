@@ -13,7 +13,11 @@
    verdicts, our pose when it died: coop_g7b_jumped_on, coop_g7b_bumped,
    coop_g7b_kill_by_attack), and the verdict goes out just before the HIT
    (COOP_G7B_ACT_VERDICT): there, the same questions get the same answers,
-   and the death plays once, the same way, from the same place.
+   and the death plays once, the same way, from the same place. A verdict
+   sent is kept a few frames: a later answer that changes it (a Goomba that
+   hurt us, stomped from its hop the frame its verdict went out) sends it
+   again at once with its HIT, and a lasting meeting held again (COOP_WHOLD)
+   carries the last one, not an older one left there.
 
    Player against player, the attacker's console decides (as for objects):
     - its attack goes out as a COOP_WEV_PHIT, just after where it stood
@@ -49,6 +53,8 @@
 /* (the verdict's bits, COOP_G7B_V*: coop_world.h) */
 
 #define COOP_G7B_OWN 6         /* our meetings held a frame (more: the core sends them at once) */
+#define COOP_G7B_KEPT 4        /* our verdicts sent, kept for a later answer that changes one (coop_g7b_frame) */
+#define COOP_G7B_KEEP 8        /* frames one is kept from its last send (COOP_WHOLD: a lasting meeting is held again by then) */
 #define COOP_G7B_GOT 4         /* the verdicts we got (a power of 2) */
 #define COOP_G7B_TTL 45        /* frames a verdict or a pose waits for its HIT or PHIT */
 #define COOP_G7B_FLAG_DEATH 0x10000000u /* (dEnemyBase_c::kill_by_attack clears it twice) */
@@ -70,9 +76,11 @@
    24 Wario's grab: we were taken  25 ...a puppet let go by our Wario (its THROW out)
    26 ...out of a puppet's hands by our own doing (its DROP out)  27 ...let go from where Wario stands (a wall, no floor;
    or far: its body parked; or no session any more: coop_g7b_alone)  28 a third console's Wario hold undone (its truth free 30 frames: a THROW or DROP before its
-   GRAB; a Wario gone)  29 a GRAB after our Wario's dive met a wall: the grab first, the bonk undone (coop_g7b_late) */
+   GRAB; a Wario gone)  29 a GRAB after our Wario's dive met a wall: the grab first, the bonk undone (coop_g7b_late)
+   30 a verdict of ours sent, changed by a later answer: out again at once, its HIT with it
+   31 a meeting held again whose reaction asked nothing: our last verdict of it out with its HIT */
 #if COOP_STATS /* (none in a lean or release build; G7ST: coop_world.h) */
-u32 g_coop_g7b_st[30];
+u32 g_coop_g7b_st[32];
 #endif
 
 extern "C" {
@@ -91,10 +99,13 @@ typedef void (dEnemyBase_c::*CoopG7bDeathStart)(dActor_c *, dBgCh_Actr *);
 extern CoopG7bDeathStart s_enemy_death_start_funcs[]; /* (enemy.cpp: by m_death_state - 1) */
 
 /* (CoopG7bAt, CoopG7bPose: coop_world.h) */
-struct CoopG7bOwn { u16 wid, off; u32 flags; u8 age, bits; struct CoopG7bAt at; };
+/* our meeting: held (own: age its frames from 0), or sent with a verdict and kept (kept: left its frames to go,
+   sent the bits that went out last, bits the answers since) */
+struct CoopG7bOwn { u16 wid, off; u32 flags; u8 age, bits, sent, left; struct CoopG7bAt at; };
 struct CoopG7bGot { u16 wid; u8 from, bits, ttl, pad; struct CoopG7bAt at; };
 static struct {
     struct CoopG7bOwn own[COOP_G7B_OWN]; /* ours, held */
+    struct CoopG7bOwn kept[COOP_G7B_KEPT]; /* ours sent with a verdict, for a later answer */
     struct CoopG7bGot got[COOP_G7B_GOT]; /* the others' verdicts, for their HIT here */
     u8 dim[4];                           /* by aid: 1 its body put off here, 2 hidden here; << 2: frames a third console's hold is free */
     FxVec3 at;                           /* our player's last place on its side of every wall and floor, 50 up (coop_g7b_frame) */
@@ -151,12 +162,20 @@ extern "C" void coop_g7b_ev(int code, u16 wid, CoopWorldEv *e) {
     e->wid = wid;
     e->arg[0] = (u8)code;
 }
+static struct CoopG7bOwn *coop_g7b_kept(CoopWid w) {
+    int k;
+    for (k = 0; k < COOP_G7B_KEPT; k++)
+        if (s_g7b.kept[k].left != 0 && s_g7b.kept[k].wid == w)
+            return &s_g7b.kept[k];
+    return 0;
+}
+/* where our player's answers to w's reaction go: its meeting held, else its verdict kept */
 static struct CoopG7bOwn *coop_g7b_own(CoopWid w) {
     int k;
     for (k = 0; k < s_g7b.ownN; k++)
         if (s_g7b.own[k].wid == w && s_g7b.own[k].age < 2)
             return &s_g7b.own[k];
-    return 0;
+    return coop_g7b_kept(w);
 }
 static struct CoopG7bGot *coop_g7b_got(CoopWid w, int from) {
     int k;
@@ -221,7 +240,7 @@ extern "C" int coop_g7b_bumped_retail(const dActor_c *self, const daPly_c *playe
     return player->m_is_airborne != 0 && player->m_speed.y > 0 && player->m_pos.y < self->m_pos.y;
 }
 /* the reaction of self (an object) asked one of them of player (its answer r):
-   noted for our held meeting; for a puppet's replayed one, its console's
+   noted for our held meeting (or our verdict kept); for a puppet's replayed one, its console's
    answer (ask: COOP_G7B_VJ_ASKED or COOP_G7B_VB_ASKED, its YES bit the next) */
 extern "C" int coop_g7b_ask(const dActor_c *self, const daPly_c *player, int r, u32 ask) {
     CoopWid w;
@@ -740,6 +759,39 @@ static void coop_g7b_alone(daPly_c *me) {
     }
 }
 
+/* our meeting o out: its verdict first (verdict: its bits, our pose), then its HIT; 1: the HIT in the queue */
+static int coop_g7b_out(const struct CoopG7bOwn *o, int verdict) {
+    CoopWorldEv e;
+    if (verdict) {
+        coop_g7b_ev(COOP_G7B_ACT_VERDICT, o->wid, &e);
+        e.arg[1] = o->bits;
+        MI_CpuCopy8(&o->at, e.arg + 2, sizeof(o->at));
+        if (coop_world_send(&e))
+            G7ST(1);
+    }
+    coop_g7b_ev((u8)o->flags, o->wid, &e);
+    e.type = COOP_WEV_HIT; /* (the core's: arg 0-3 the flags, 4-5 the collider's offset) */
+    e.arg[1] = (u8)(o->flags >> 8);
+    e.arg[2] = (u8)(o->flags >> 16);
+    e.arg[3] = (u8)(o->flags >> 24);
+    coop_w_put16(e.arg + 4, o->off);
+    return coop_world_send(&e);
+}
+/* held meeting o, its verdict out: kept for a later answer (in its object's place, else the one closest to its end) */
+static void coop_g7b_keep(const struct CoopG7bOwn *o) {
+    struct CoopG7bOwn *q = coop_g7b_kept(o->wid);
+    int k;
+    if (q == 0) {
+        q = &s_g7b.kept[0];
+        for (k = 1; k < COOP_G7B_KEPT; k++)
+            if (s_g7b.kept[k].left < q->left)
+                q = &s_g7b.kept[k];
+    }
+    *q = *o;
+    q->sent = o->bits;
+    q->left = COOP_G7B_KEEP;
+}
+
 /* ---- each frame, before the stage runs ---- */
 extern "C" void coop_g7b_frame(void) {
     int k;
@@ -780,28 +832,41 @@ extern "C" void coop_g7b_frame(void) {
                 s_g7b.at = v;
         }
     }
+    /* our verdicts out and kept, one changed by a later answer: out again at once, its HIT with it, for the
+       same reaction to play it there (i3c: a Goomba hurt us, its meeting's verdict went out two frames on, and
+       in that frame we stomped it from its hop; the stomp went nowhere, the others' Goomba died 2.4 s later, by
+       the core's KILL) */
+    for (k = 0; k < COOP_G7B_KEPT; k++) {
+        struct CoopG7bOwn *q = &s_g7b.kept[k];
+        if (q->left == 0)
+            continue;
+        q->left--;
+        if (q->bits != q->sent && coop_g7b_out(q, 1)) {
+            ST(4);
+            G7ST(30);
+            q->sent = q->bits;
+            q->left = COOP_G7B_KEEP;
+        }
+    }
     /* our held meetings, their object's reaction run: its verdict, then the HIT */
     for (k = 0; k < s_g7b.ownN;) {
         struct CoopG7bOwn *o = &s_g7b.own[k];
-        CoopWorldEv e;
         if (++o->age < 2) {
             k++;
             continue;
         }
-        if (o->bits != 0 && o->age == 2) {
-            coop_g7b_ev(COOP_G7B_ACT_VERDICT, o->wid, &e);
-            e.arg[1] = o->bits;
-            MI_CpuCopy8(&o->at, e.arg + 2, sizeof(o->at));
-            if (coop_world_send(&e))
-                G7ST(1);
+        if (o->age == 2) {
+            const struct CoopG7bOwn *q = coop_g7b_kept(o->wid);
+            if (o->bits == 0 && q != 0) { /* (a lasting meeting held again, its reaction asking nothing: our
+                                             last verdict with it, not an older one left there) */
+                o->bits = q->bits;
+                o->at = q->at;
+                G7ST(31);
+            }
+            if (o->bits != 0)
+                coop_g7b_keep(o);
         }
-        coop_g7b_ev((u8)o->flags, o->wid, &e);
-        e.type = COOP_WEV_HIT; /* (the core's: arg 0-3 the flags, 4-5 the collider's offset) */
-        e.arg[1] = (u8)(o->flags >> 8);
-        e.arg[2] = (u8)(o->flags >> 16);
-        e.arg[3] = (u8)(o->flags >> 24);
-        coop_w_put16(e.arg + 4, o->off);
-        if (!coop_world_send(&e) && o->age < 8) {
+        if (!coop_g7b_out(o, o->age == 2 && o->bits != 0) && o->age < 8) {
             k++;
             continue; /* (the queue is full: again next frame) */
         }

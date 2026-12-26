@@ -36,6 +36,7 @@
 #include "engine/collision/terrain_query_actor.h"
 #include "game/actors/platform/seesaw.h"
 #include "game/actors/platform/work_elevator.h"
+#include "game/actors/npc/dorrie.h"
 #include "nitro/fx/fx_trigonometry.h"
 #include "game/actor/path_platform.h"
 #include "game/stage/area_ids.h"
@@ -79,10 +80,15 @@ static dBgW *coop_wride_floor_of(const daPly_c *p, dActor_c **owner) {
     *owner = w->owner;
     return w;
 }
-/* a collider's name in its object: its offset >> 2, low 8 bits (an object
-   with more than one: Dorrie, a Whomp, Bowser's arena) */
+/* a collider's name in its object (one with more than one: Dorrie, Eyerok,
+   Bowser's arena, the staircase, the arrow lift): its offset >> 4, low 8
+   bits. Every collider is a member of its owner (enable_for(this) in all of
+   the game's calls) and at least 0x1c8 bytes long, so two names agree only
+   4 KB apart: the one object with colliders over 4 KB is Dorrie (0x11b8),
+   whose seven sit at 0x180 + i*0x200 (names 0x18..0xd8). */
+typedef char CoopWrideCidFits[(u32)&((daDossy_c *)0)->m_platforms[6].m_clsn < 0xff0 ? 1 : -1];
 static u8 coop_wride_cid(const dActor_c *a, const dBgW *w) {
-    return (u8)(((u32)((const u8 *)w - (const u8 *)a)) >> 2);
+    return (u8)(((u32)((const u8 *)w - (const u8 *)a)) >> 4);
 }
 /* a moving collider (dBgW_KcMbg: its frame is its mat): the only kind whose
    transform_pos carries a rider (dBgW's says 0) */

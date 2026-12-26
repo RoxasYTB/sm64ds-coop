@@ -34,6 +34,7 @@ u32 g_coop_world_st[16];
 #define COOP_WESNAP (400 << 12)
 #define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
 #define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
+#define COOP_WROT_LEFT 0x80  /* snapRot: one of the scan's picks left out by coop_world_snap_now (its turn one on after the block) */
 #define COOP_WHOLD 8         /* frames (a power of 2): a meeting that lasts goes out again this often (cc.inc) */
 #define COOP_WREP 8          /* hits to play after the next collision pass */
 #define COOP_WHITS 8         /* our player's meetings a frame (each one sent once) */
@@ -56,7 +57,8 @@ static struct {
     u8 ack[4];          /* each member's ack of ours: the next seq it wants */
     /* events in */
     u8 want[4];         /* the next seq we want of each aid */
-    u8 wantOk, chOk, lastFOk, pad1;
+    u8 wantOk, chOk, lastFOk;
+    u8 snapNow;         /* this frame's snapshots of the packages' own, first (coop_world_snap_now): snap[0..snapNow-1] */
     s16 lastF[4];       /* each aid's newest record taken (its snapshots: the newest only) */
     u16 inL[4];         /* each member's frames in the level */
     u8 ch[4];
@@ -73,7 +75,8 @@ static struct {
     u8 snap[COOP_WSNAPS][3 + COOP_WSNAP_MAX];
     u16 scan;           /* the next actor looked at (its place in the list) */
     u16 annW;           /* (a newcomer) the next death id whose owner we tell again, if ours */
-    u8 ann, pad2;       /* 1: telling them (coop_w_announce) */
+    u8 ann;             /* 1: telling them (coop_w_announce) */
+    u8 snapRot;         /* the scan's picks' turn in the block, 0..11 (one on after a block that left one out) | COOP_WROT_LEFT */
 } s_w;
 
 static void coop_w_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
@@ -323,7 +326,7 @@ static u32 coop_w_dist2(const dActor_c *a, int aid) {
 static void coop_w_scan(void) {
     dActor_c *a = dActor_c::next_after(0);
     int i, pos = 0, me = s_w.s.me & 3;
-    s_w.snapN = 0;
+    s_w.snapN = s_w.snapNow = 0;
     if (a == 0)
         return;
     for (; a != 0 && pos < s_w.scan; pos++)
@@ -373,10 +376,20 @@ static void coop_w_scan(void) {
 }
 /* (HOOKS.md b4-snap) a snapshot of ours first in our record: the scan's one place on */
 extern "C" int coop_world_snap_now(CoopWid w, const u8 *d, int len) {
-    int k;
+    int k = s_w.snapN, m = s_w.snapN - s_w.snapNow, r = s_w.snapRot & 15;
     if (!s_w.on || w == COOP_WID_NONE || len <= 0 || len > COOP_WSNAP_MAX)
         return 0;
-    for (k = s_w.snapN < COOP_WSNAPS ? s_w.snapN : COOP_WSNAPS - 1; k > 0; k--) {
+    if (k >= COOP_WSNAPS) { /* all taken: one of the scan's picks goes, the one of its turn (coop_world_out's first),
+        the turn one on after the block (the last pick was the one each time, its want spent: G7b 26/12); none: the last */
+        k = COOP_WSNAPS - 1;
+        if (m > 0) {
+            while (r >= m)
+                r -= m;
+            k = s_w.snapNow + r;
+            s_w.snapRot |= COOP_WROT_LEFT;
+        }
+    }
+    for (; k > 0; k--) {
         MI_CpuCopy8(s_w.snap[k - 1], s_w.snap[k], sizeof(s_w.snap[0]));
         s_w.snapLen[k] = s_w.snapLen[k - 1];
     }
@@ -386,6 +399,8 @@ extern "C" int coop_world_snap_now(CoopWid w, const u8 *d, int len) {
     s_w.snapLen[0] = (u8)(3 + len);
     if (s_w.snapN < COOP_WSNAPS)
         s_w.snapN++;
+    if (s_w.snapNow < s_w.snapN)
+        s_w.snapNow++;
     return 1;
 }
 static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
@@ -546,13 +561,28 @@ extern "C" void coop_world_out(u8 *blk) {
         pos += k;
         ns++;
     }
-    for (k = 0; k < s_w.snapN && ns < 15; k++) {
-        if (pos + s_w.snapLen[k] > COOP_WORLD_BLK)
-            continue;
-        MI_CpuCopy8(s_w.snap[k], blk + pos, s_w.snapLen[k]);
-        pos += s_w.snapLen[k];
-        ns++;
-        ST(8);
+    { /* the packages' own first, then the scan's picks from their turn on: a block too full for them all leaves
+         out another one next time. (Picked in the same frames, as things at rest are once the session frame began
+         again, the same last one was never out, its want spent: 26/12 4P, WP-M's rabbit 53 released on three
+         consoles, its new copy on the fourth, back in the level, never told: two of its snapshots fit, three picked) */
+        int n0 = s_w.snapNow, m = s_w.snapN - s_w.snapNow, t = s_w.snapRot & 15, r = t, cut = s_w.snapRot & COOP_WROT_LEFT, j;
+        while (m > 0 && r >= m)
+            r -= m; /* (no divide: 0..11) */
+        for (j = 0; j < s_w.snapN && ns < 15; j++) {
+            k = j < n0 ? j : j + r < s_w.snapN ? j + r : j + r - m;
+            if (pos + s_w.snapLen[k] > COOP_WORLD_BLK) {
+                cut |= j >= n0;
+                continue;
+            }
+            MI_CpuCopy8(s_w.snap[k], blk + pos, s_w.snapLen[k]);
+            pos += s_w.snapLen[k];
+            ns++;
+            ST(8);
+        }
+        if (j < s_w.snapN)
+            cut = 1; /* (15 put: the rest left out too) */
+        if (cut)
+            s_w.snapRot = (u8)(t >= 11 ? 0 : t + 1); /* (once a block: 0..11, the same turns for 1 to 4 picks) */
     }
     k = 0; /* (a package's bulk, in the room left: G12, the resident ones' and the level's in turn) */
     if (ns < 15 && (s_w.s.F & 1) != 0)

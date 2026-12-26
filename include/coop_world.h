@@ -204,8 +204,9 @@ int coop_world_replay_hit(CoopWid w, u16 off, u32 flags, u8 by); /* wid's collid
                                                    the next pass, as a COOP_WEV_HIT is (1: queued, 0: full or no such off) */
 int coop_world_met(CoopWid w, u16 *off, int max); /* wid's colliders our player met in this pass and the last: their offs */
 int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours (len bytes) first among this frame's
-                                                   (after coop_world_frame, which picks them): the others one place on, the
-                                                   4th dropped when all were taken (1: taken, 0: no session or bad len) */
+                                                   (after coop_world_frame, which picks them): the others one place on, one
+                                                   of the scan's dropped when all were taken, in turn (none: the last)
+                                                   (1: taken, 0: no session or bad len) */
 int coop_world_take(dActor_c *a); /* (CORE-API.md §11.7, coop_world/w_take.inc) our player's collect code, a shared object
                                      it is about to take: 1 take it now, 0 not now (another has it, or the authority
                                      decides: its class's event gets the verdict, COOP_WEV_TAKE) */

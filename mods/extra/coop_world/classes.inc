@@ -11,6 +11,7 @@
 #include "coop_world/w_ride.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+#include "coop_world/w_wpg.inc" /* WP-G: the enemies that grab a player (every grab ends, on every console) */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -194,6 +195,13 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
+    /* WP-G: the enemies that grab a player (coop_world/w_wpg.inc) */
+    COOP_WCLASS_WPG_HOLHEI,
+    COOP_WCLASS_WPG_WALKER(PROFILE_POPOI),
+    COOP_WCLASS_WPG_WALKER(PROFILE_BAKUBAKU),
+    COOP_WCLASS_WPG_WALKER(PROFILE_JANGO),
+    COOP_WCLASS_WPG_WALKER(PROFILE_MONKEY_THIEF),
+    COOP_WCLASS_WPG_WALKER(PROFILE_HYUHYU),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -226,6 +234,7 @@ extern "C" void coop_world_pkg_frame(void) {
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
     coop_g7a_foes_frame(); /* G7a: a Mr. I of ours that falls, out */
+    coop_wg_frame(); /* WP-G: our player's grab watched, the others' copies spinning till their throw */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

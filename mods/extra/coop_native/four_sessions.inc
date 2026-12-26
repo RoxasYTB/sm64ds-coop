@@ -96,8 +96,11 @@ static int coop_meet_no(int why, int a, int b) {
    (its control part fresh) for 5 s: log 323 then every 5 s (why we do not start: coop_can_meet_why | 4096
    pending | 65536 * seconds; our plan's byte << 8 | the number just done; how many there | coop_meet_now_4's
    last no << 8). Past 10 s nothing of ours keeps it off: the number just done is free again (a plan still
-   giving it: taken), no cooldown. */
+   giving it: taken), no cooldown. g_coop_meet_net_n: its catches, in every build (the gates of lean and
+   release, as g_coop_fade_unstick_n: 0 expected). */
 static u16 s_meet_watch;
+extern "C" u8 g_coop_meet_net_n;
+u8 g_coop_meet_net_n;
 static void coop_meet_watch(void) {
     const CoopRuntime *rt = COOP_RT;
     int a, n = 0, lv = coop_my_level(), me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
@@ -121,6 +124,8 @@ static void coop_meet_watch(void) {
              (coop_four() ? coop_plan_4()->pl[me] : 0) << 8 | s_sync_generate_done, n | s_meet_why << 8);
 #endif
     if (s_meet_watch >= 300) {
+        if (s_meet_watch == 300)
+            g_coop_meet_net_n++; /* (once a catch: it frees again every 5 s while nothing meets) */
         s_sync_generate_done = 0;
         s_blob.cool = 0;
     }

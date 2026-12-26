@@ -10,7 +10,8 @@
    cmd 1: go to level arg & 0xff, entrance (arg >> 8) & 0xff, star
           (arg >> 16) & 0xff minus 1 (0: as it is) (load_level_no_return), health full.
    cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
-   cmd 3: play character arg & 3 (the file's, in its own form), this level loaded again.
+   cmd 3: play character arg & 3 (the file's, in its own form), this level loaded again;
+          sent with no level to load again (a level change, a menu) it waits for one.
    cmd 4: trace the level object of death id arg (0xffff: none), log 136.
    cmd 5: g_coop_perf_ab = arg (frame.inc: optimizations off, log 272).
    cmd 7: as cmd 2 for the player of aid (arg >> 16) & 3, on every console at
@@ -68,7 +69,7 @@ extern "C++" s8 g_num_lives;
 static void coop_lab_tick(void) {
     CoopLab *l = &g_coop_lab;
     const CoopRuntime *rt = COOP_RT;
-    int s;
+    int s, wait = 0;
     if (l->seq != l->ack) {
         u32 a = l->arg;
         if ((l->cmd == 1 || l->cmd == 3) && g_players[0] != 0 && !(g_next_actor_update_mask & ACTOR_UPDATE_MASK_STAGE_ENDING)) {
@@ -100,6 +101,8 @@ static void coop_lab_tick(void) {
                 g_next_actor_update_mask |= ACTOR_UPDATE_MASK_STAGE_ENDING; /* (as coop_follow_to) */
                 g_actor_update_mask = g_next_actor_update_mask;
             }
+        } else if (l->cmd == 3) {
+            wait = 1; /* (no ack: sent in a level change, it ran nowhere and the new level kept the old character) */
         }
 #if COOP_LOG
         if (l->cmd == 5)
@@ -136,7 +139,8 @@ static void coop_lab_tick(void) {
             if (a < 0x10000)
                 p->m_angle.y = p->m_prev_angle.y = (s16)a;
         }
-        l->ack = l->seq;
+        if (!wait)
+            l->ack = l->seq;
     }
     if (l->hold != 0 && g_players[0] != 0) {
         daPly_c *p = g_players[0];

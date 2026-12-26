@@ -22,6 +22,7 @@
 #include "coop.h"
 #include "coop_names.h"
 #include "game/actor/game_actor.h"
+#include "game/actor/profile_ids.h"
 #include "game/framework/process_tree_node.h"
 #include "nitro/os/os_cache_ops.h"
 #include "nitro/os/os_cpu_mode.h"
@@ -34,7 +35,8 @@ extern CoopActorIndexList s_actor_list; /* mods/d_actor.cpp's ActorList */
 
 #define COOP_AI_N 512   /* nodes indexed at most */
 #define COOP_AI_H 1024  /* hash slots (a power of 2, twice the nodes) */
-#define COOP_AI_IDS 0x200
+#define COOP_AI_IDS PROFILE_COUNT /* (an actor ID is its profile's, below PROFILE_COUNT: actor_core.cpp,
+   actor_id_value = m_tmp_ct_prof_name; was 0x200, 484 resident bytes more) */
 struct CoopActorIndex {
     u32 uid;
     FLiNdBaC *node;

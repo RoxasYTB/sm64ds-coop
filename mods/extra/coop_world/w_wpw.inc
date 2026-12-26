@@ -26,9 +26,9 @@
    with no object: the level part's level_in), the rest COOP_WEV_CLASS (arg[0]
    COOP_WPW_*) about the object, alive on the receiver. Each frame, after
    coop_world_frame (coop_world_pkg_frame).
-   Resident (s_wr): the session as the level parts need it (s_wr.arr: its
+   Resident (s_wpw): the session as the level parts need it (s_wpw.arr: its
    start, a member new to us, the authority's arrival burst), our events out
-   (coop_wpw_post, coop_wpw_flush), the level's bits for a meeting (s_wr.ev),
+   (coop_wpw_post, coop_wpw_flush), the level's bits for a meeting (s_wpw.ev),
    TTC's band. Each level's part is a level package in its own overlay
    (CORE-API.md §10, coop_world/lv_pkgs.inc): the basement (04), the sunken
    ship (09), SSL (16), WDW (21), THI's two islands (24, 25), TTC (27), and
@@ -86,10 +86,10 @@ enum { /* arg[0]: our COOP_WEV_LEVEL keys (0x10-0x1f), then our COOP_WEV_CLASS c
     COOP_WPW_PLATE,        /* one of the pyramid's plates touched */
     COOP_WPW_DRAIN         /* the ship's water draining: 1 1: a state (at once) */
 };
-enum { /* s_wr.arr: what came this frame (the resident part sets it each frame), for the level parts */
-    COOP_WPA_MONO = 1,  /* a member new to us: our one-way states */
-    COOP_WPA_BURST = 2, /* the authority's arrival burst (ours): our level state, at once */
-    COOP_WPA_BEGIN = 4  /* a session began */
+enum { /* s_wpw.arr: what came this frame (the resident part sets it each frame), for the level parts */
+    COOP_WPW_A_MONO = 1,  /* a member new to us: our one-way states */
+    COOP_WPW_A_BURST = 2, /* the authority's arrival burst (ours): our level state, at once */
+    COOP_WPW_A_BEGIN = 4  /* a session began */
 };
 struct CoopWpwObj {
     dActor_c *a;  /* this frame's (0: not here now) */
@@ -130,11 +130,11 @@ u32 g_coop_wpw_test; /* (lab, cmd 6) code | n << 8: 1 the switch of Event bit n 
                         cork pounded, 4 plate n touched, 5 the ship's chests open, 6 band n taken (as G12's clock
                         would hand it); done here (1, 6) or by its level part, as our player would, then 0 */
 }
-#define WST(i) (g_coop_wpw_st[i]++)
-#define WVF(f) (g_coop_wpw_view.f = (u16)s_w.s.F)
+#define WPW_ST(i) (g_coop_wpw_st[i]++)
+#define WPW_VF(f) (g_coop_wpw_view.f = (u16)s_w.s.F)
 #else
-#define WST(i) ((void)0)
-#define WVF(f) ((void)0)
+#define WPW_ST(i) ((void)0)
+#define WPW_VF(f) ((void)0)
 #endif
 
 /* ======== resident: the session for the level parts, our events out, the level's bits for a meeting, the band ======== */
@@ -142,13 +142,13 @@ static struct {
     s8 level;
     u8 lvlOk, gen;                 /* gen: this level start's number (never 0: a level part's BSS starts at 0) */
     u8 on, mem, auth, burstMem, monoMem;
-    u8 arr;                        /* COOP_WPA_*: this frame's, for the level's part */
+    u8 arr;                        /* COOP_WPW_A_*: this frame's, for the level's part */
     u8 band;                       /* 1: the authority's band taken here (TTC's part: its mechanisms set again) */
     u8 outH, outN;
     u16 F;
     u16 ev;                        /* the level's bits our events own (its part sets them: coop_world_pkg_evbits) */
     CoopWorldEv out[COOP_WPW_OUT];
-} s_wr;
+} s_wpw;
 static u16 s_wpw_swprof[1] = {PROFILE_HANSWITCH};
 
 static int coop_wpw_known(void) { return s_w.on && s_w.authMask != 0xff; } /* (the authority picked with every member's frames known) */
@@ -203,27 +203,27 @@ static u32 coop_wpw_find(struct CoopWpwObj *t, u8 *n, int max, const u16 *prof, 
 /* (coop_world_pkg_evbits, HOOKS.md wpw-meet) the bits our events set and clear: the level's switch bits and its
    one-way bit, left by a meeting's union of the members' blobs (coop_meet_sync) */
 static u32 coop_wpw_evbits(void) {
-    return s_wr.level == g_current_sublevel ? (u32)s_wr.ev : 0;
+    return s_wpw.level == g_current_sublevel ? (u32)s_wpw.ev : 0;
 }
 
 /* ---- our events out: one a frame (coop_wpw_flush, at the end of the level part's frame), while the core's queue has room ---- */
 static void coop_wpw_post(CoopWid wid, u8 code, const u8 *p, int n) {
     CoopWorldEv *e;
     int k;
-    if (!s_wr.on || (code >= 0x20 && wid == COOP_WID_NONE))
+    if (!s_wpw.on || (code >= 0x20 && wid == COOP_WID_NONE))
         return;
-    if (s_wr.outN == COOP_WPW_OUT) {
-        WST(2);
+    if (s_wpw.outN == COOP_WPW_OUT) {
+        WPW_ST(2);
         return;
     }
-    e = &s_wr.out[(s_wr.outH + s_wr.outN++) % COOP_WPW_OUT];
+    e = &s_wpw.out[(s_wpw.outH + s_wpw.outN++) % COOP_WPW_OUT];
     e->type = code < 0x20 ? COOP_WEV_LEVEL : COOP_WEV_CLASS;
     e->from = 0;
     e->wid = code < 0x20 ? COOP_WID_NONE : wid;
     e->arg[0] = code;
     for (k = 0; k < 7; k++)
         e->arg[1 + k] = k < n ? p[k] : 0;
-    WST(0);
+    WPW_ST(0);
 }
 static void coop_wpw_post1(const struct CoopWpwObj *o, u8 code, u8 v) { /* one byte: 1 a state (an arrival's) */
     coop_wpw_post(o->wid, code, &v, 1);
@@ -234,69 +234,69 @@ static void coop_wpw_echg(u16 set, u16 clr, int now) { /* the level's bits chang
     coop_w_put16(d + 2, clr);
     d[4] = (u8)(now != 0);
     coop_wpw_post(COOP_WID_NONE, COOP_WPW_ECHG, d, 5);
-    WST(8);
+    WPW_ST(8);
 }
 static void coop_wpw_flush(void) {
-    if (s_wr.outN == 0)
+    if (s_wpw.outN == 0)
         return;
-    if (!s_wr.on) {
-        s_wr.outN = 0;
+    if (!s_wpw.on) {
+        s_wpw.outN = 0;
         return;
     }
     if (s_w.qn >= COOP_WPW_QMAX)
         return;
-    if (coop_world_send(&s_wr.out[s_wr.outH]))
-        WST(1);
-    s_wr.outH = (u8)((s_wr.outH + 1) % COOP_WPW_OUT);
-    s_wr.outN--;
+    if (coop_world_send(&s_wpw.out[s_wpw.outH]))
+        WPW_ST(1);
+    s_wpw.outH = (u8)((s_wpw.outH + 1) % COOP_WPW_OUT);
+    s_wpw.outN--;
 }
 
 /* ---- each frame (coop_world_pkg_frame, classes.inc; the level's part after it, coop_world_lv_frame) ---- */
 static void coop_wpw_level(s8 lv) {
-    u8 g = (u8)(s_wr.gen + 1);
-    MI_CpuClear8(&s_wr, sizeof(s_wr));
+    u8 g = (u8)(s_wpw.gen + 1);
+    MI_CpuClear8(&s_wpw, sizeof(s_wpw));
 #if COOP_DEBUG
     MI_CpuClear8(&g_coop_wpw_view, sizeof(g_coop_wpw_view));
 #endif
-    s_wr.level = lv;
-    s_wr.lvlOk = 1;
-    s_wr.gen = g != 0 ? g : 1;
+    s_wpw.level = lv;
+    s_wpw.lvlOk = 1;
+    s_wpw.gen = g != 0 ? g : 1;
 }
-/* the session, for the level's part (s_wr.arr): its start, a member new to us, the authority's arrival burst */
+/* the session, for the level's part (s_wpw.arr): its start, a member new to us, the authority's arrival burst */
 static void coop_wpw_session(void) {
     int on = coop_world_on();
     u8 me = (u8)coop_world_me();
     u8 mem = on ? (u8)coop_world_members() : 0, others = (u8)(mem & ~(1u << me));
-    if (on && !s_wr.on) { /* a session begins: the authority's state to take, ours to give */
-        s_wr.burstMem = s_wr.monoMem = 0;
-        s_wr.auth = COOP_AID_NONE;
-        s_wr.arr |= COOP_WPA_BEGIN;
+    if (on && !s_wpw.on) { /* a session begins: the authority's state to take, ours to give */
+        s_wpw.burstMem = s_wpw.monoMem = 0;
+        s_wpw.auth = COOP_AID_NONE;
+        s_wpw.arr |= COOP_WPW_A_BEGIN;
     }
-    s_wr.on = (u8)on;
-    s_wr.mem = mem;
+    s_wpw.on = (u8)on;
+    s_wpw.mem = mem;
     if (!on)
         return;
-    if (others & ~s_wr.monoMem)
-        s_wr.arr |= COOP_WPA_MONO; /* (a member new to us: our one-way state) */
-    s_wr.monoMem = others;
+    if (others & ~s_wpw.monoMem)
+        s_wpw.arr |= COOP_WPW_A_MONO; /* (a member new to us: our one-way state) */
+    s_wpw.monoMem = others;
     if (coop_wpw_known()) {
         u8 au = coop_world_authority();
-        if (au == me && ((others & ~s_wr.burstMem) || s_wr.auth != me)) { /* (a member new, or the authority now ours) */
-            s_wr.arr |= COOP_WPA_BURST;
-            WST(12);
+        if (au == me && ((others & ~s_wpw.burstMem) || s_wpw.auth != me)) { /* (a member new, or the authority now ours) */
+            s_wpw.arr |= COOP_WPW_A_BURST;
+            WPW_ST(12);
         }
-        s_wr.burstMem = au == me ? others : 0;
-        s_wr.auth = au;
+        s_wpw.burstMem = au == me ? others : 0;
+        s_wpw.auth = au;
     }
 }
 #if COOP_DEBUG
 static void coop_wpw_view(void) { /* (ours; the level's part fills n, bits, mask, sw, ver, pend, wt, wp, flags) */
     CoopWpwView *v = &g_coop_wpw_view;
     v->magic = 'w';
-    v->on = s_wr.on;
-    v->auth = s_wr.on ? coop_world_authority() : COOP_AID_NONE;
-    v->level = s_wr.level;
-    v->F = s_wr.F;
+    v->on = s_wpw.on;
+    v->auth = s_wpw.on ? coop_world_authority() : COOP_AID_NONE;
+    v->level = s_wpw.level;
+    v->F = s_wpw.F;
     v->band = g_level_entry_band;
 }
 static void coop_wpw_test(void) { /* (code 6 here, the others: their level part's) */
@@ -312,11 +312,11 @@ static void coop_wpw_test(void) { /* (code 6 here, the others: their level part'
 #endif
 static void coop_wpw_frame(void) { /* (coop_world_pkg_frame, classes.inc; the level's part after it) */
     s8 lv = g_current_sublevel;
-    if (!s_wr.lvlOk || lv != s_wr.level)
+    if (!s_wpw.lvlOk || lv != s_wpw.level)
         coop_wpw_level(lv);
-    if (s_wr.F < 0xffff)
-        s_wr.F++;
-    s_wr.arr = 0;
+    if (s_wpw.F < 0xffff)
+        s_wpw.F++;
+    s_wpw.arr = 0;
     coop_wpw_test();
     coop_wpw_session();
     coop_wpw_view();
@@ -330,7 +330,7 @@ extern "C" void coop_wpw_band_in(u8 band) {
         return;
     g_level_entry_band = band;
     if (g_current_sublevel == SUBLEVEL_CLOCK_TOWER)
-        s_wr.band = 1;
+        s_wpw.band = 1;
 }
 
 /* ======== each level's part: a level package in its overlay (CORE-API.md §10: its section declared once in
@@ -338,51 +338,51 @@ extern "C" void coop_wpw_band_in(u8 band) {
 
 /* ---- 04 the castle's basement: the pillars (C0_SWITCH; the water drains by its save flag) ---- */
 #pragma section coop_lv04 begin
-static struct CoopWpwObj s_lv04_o[4];
-static u8 s_lv04_n;
-static u16 s_lv04_prof[1] = {PROFILE_C0_SWITCH};
-static void coop_lv04_event(dActor_c *a, const CoopWorldEv *e) { /* a pillar pounded elsewhere */
-    struct CoopWpwObj *o = coop_wpw_obj_in(s_lv04_o, s_lv04_n, coop_world_wid(a));
+static struct CoopWpwObj s_wpw_lv04_o[4];
+static u8 s_wpw_lv04_n;
+static u16 s_wpw_lv04_prof[1] = {PROFILE_C0_SWITCH};
+static void coop_lv04_wpw_event(dActor_c *a, const CoopWorldEv *e) { /* a pillar pounded elsewhere */
+    struct CoopWpwObj *o = coop_wpw_obj_in(s_wpw_lv04_o, s_wpw_lv04_n, coop_world_wid(a));
     daObjC0_Switch_c *c = (daObjC0_Switch_c *)a;
     if (e->type != COOP_WEV_CLASS || e->arg[0] != COOP_WPW_POUND || o == 0)
         return;
-    WST(3);
+    WPW_ST(3);
     o->a = a;
     if (!c->m_pressed) {
         daPly_c *p = coop_world_player(e->from & 3);
         c->on_ground_pounded(p != 0 ? *(dActor_c *)p : *a);
-        WST(14);
+        WPW_ST(14);
     }
     o->st = 1;
 }
-static CoopWorldClass s_lv04_cls = {PROFILE_C0_SWITCH, 0, 0, 0, 0, coop_lv04_event, 0};
-static const CoopWorldClass *coop_lv04_cls(u16 profile) { return profile == PROFILE_C0_SWITCH ? &s_lv04_cls : 0; }
-static void coop_lv04_frame(void) {
+static CoopWorldClass s_wpw_lv04_cls = {PROFILE_C0_SWITCH, 0, 0, 0, 0, coop_lv04_wpw_event, 0};
+static const CoopWorldClass *coop_lv04_wpw_cls(u16 profile) { return profile == PROFILE_C0_SWITCH ? &s_wpw_lv04_cls : 0; }
+static void coop_lv04_wpw_frame(void) {
     int k, pi = 0;
-    u32 nw = coop_wpw_find(s_lv04_o, &s_lv04_n, 4, s_lv04_prof, 1);
-    u8 arr = s_wr.arr;
+    u32 nw = coop_wpw_find(s_wpw_lv04_o, &s_wpw_lv04_n, 4, s_wpw_lv04_prof, 1);
+    u8 arr = s_wpw.arr;
 #if COOP_DEBUG
     if ((g_coop_wpw_test & 0xff) == 2) { /* (lab: pillar n pounded by our player) */
         int n = (int)((g_coop_wpw_test >> 8) & 0xff);
         g_coop_wpw_test = 0;
-        if (n < s_lv04_n && s_lv04_o[n].a != 0 && g_players[0] != 0)
-            ((daObjC0_Switch_c *)s_lv04_o[n].a)->on_ground_pounded(*(dActor_c *)g_players[0]);
+        if (n < s_wpw_lv04_n && s_wpw_lv04_o[n].a != 0 && g_players[0] != 0)
+            ((daObjC0_Switch_c *)s_wpw_lv04_o[n].a)->on_ground_pounded(*(dActor_c *)g_players[0]);
     }
     g_coop_wpw_view.flags = 0;
 #endif
-    for (k = 0; k < s_lv04_n; k++) {
-        struct CoopWpwObj *o = &s_lv04_o[k];
+    for (k = 0; k < s_wpw_lv04_n; k++) {
+        struct CoopWpwObj *o = &s_wpw_lv04_o[k];
         daObjC0_Switch_c *c = (daObjC0_Switch_c *)o->a;
         if ((nw >> k) & 1) {
             o->st = c->m_pressed != 0;
         } else if (c != 0 && !o->st && c->m_pressed) { /* pounded by our player */
             o->st = 1;
             coop_wpw_post(o->wid, COOP_WPW_POUND, 0, 0);
-            WST(13);
+            WPW_ST(13);
         }
-        if ((arr & COOP_WPA_MONO) && o->st) {
+        if ((arr & COOP_WPW_A_MONO) && o->st) {
             coop_wpw_post1(o, COOP_WPW_POUND, 1);
-            WST(13);
+            WPW_ST(13);
         }
 #if COOP_DEBUG
         if (o->st && pi < 2)
@@ -393,28 +393,28 @@ static void coop_lv04_frame(void) {
     (void)pi;
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv04_wpw = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_B1, {0, 0, 0}, coop_lv04_cls, coop_lv04_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv04_wpw = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_B1, {0, 0, 0}, coop_lv04_wpw_cls, coop_lv04_wpw_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv04 end
 
 /* ---- 06 BoB: its purple switch (one, permanent: param 0xff00, bit 0) ---- */
 #pragma section coop_lv06 begin
-#define WPL(x) coop_lv06_##x
+#define WPW_L(x) coop_lv06_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 0
 #define WPW_SW_EV 0 /* (1: its switch's events too, wpw10's copy, ~1.5 KB lean) */
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static void coop_lv06_frame(void) {
-    coop_lv06_bframe();
+static void coop_lv06_wpw_frame(void) {
+    coop_lv06_wpw_bframe();
     coop_wpw_flush();
 }
 #if WPW_SW_EV
-CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_lv06_bcls, coop_lv06_frame, 0, coop_lv06_blevel_in, 0, 0, 0};
+CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_lv06_wpw_bcls, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0};
 #else
-CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, coop_lv06_frame, 0, coop_lv06_blevel_in, 0, 0, 0};
+CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0};
 #endif
-#undef WPL
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -424,18 +424,18 @@ CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, co
 
 /* ---- 08 JRB: its purple switches ---- */
 #pragma section coop_lv08 begin
-#define WPL(x) coop_lv08_##x
+#define WPW_L(x) coop_lv08_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static void coop_lv08_frame(void) {
-    coop_lv08_bframe();
+static void coop_lv08_wpw_frame(void) {
+    coop_lv08_wpw_bframe();
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv08_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_IRIE, {0, 0, 0}, coop_lv08_bcls, coop_lv08_frame, 0, coop_lv08_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv08_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_IRIE, {0, 0, 0}, coop_lv08_wpw_bcls, coop_lv08_wpw_frame, 0, coop_lv08_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -444,52 +444,52 @@ CoopLvPkg coop_lv08_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_IRIE, {0, 0, 0}, coop
 
 /* ---- 09 the sunken ship: its water (KS_MIZU), drained once its chests are open ---- */
 #pragma section coop_lv09 begin
-static struct CoopWpwObj s_lv09_o[2];
-static u8 s_lv09_n;
-static u16 s_lv09_prof[1] = {PROFILE_KS_MIZU};
-static void coop_lv09_event(dActor_c *a, const CoopWorldEv *e) { /* the water draining elsewhere (arg 1: a state, at once) */
-    struct CoopWpwObj *o = coop_wpw_obj_in(s_lv09_o, s_lv09_n, coop_world_wid(a));
+static struct CoopWpwObj s_wpw_lv09_o[2];
+static u8 s_wpw_lv09_n;
+static u16 s_wpw_lv09_prof[1] = {PROFILE_KS_MIZU};
+static void coop_lv09_wpw_event(dActor_c *a, const CoopWorldEv *e) { /* the water draining elsewhere (arg 1: a state, at once) */
+    struct CoopWpwObj *o = coop_wpw_obj_in(s_wpw_lv09_o, s_wpw_lv09_n, coop_world_wid(a));
     daObjKsWater_c *s = (daObjKsWater_c *)a;
     if (e->type != COOP_WEV_CLASS || e->arg[0] != COOP_WPW_DRAIN || o == 0)
         return;
-    WST(3);
+    WPW_ST(3);
     if (!s->m_chests_open) {
         s->m_chests_open = 1;
         if (e->arg[1]) {
             s->m_pos.y = s->m_original_pos_y - FX32_CONST(2350);
             s->m_prev_pos.y = s->m_pos.y;
         }
-        WST(14);
+        WPW_ST(14);
     }
     o->st = 1;
 }
-static CoopWorldClass s_lv09_cls = {PROFILE_KS_MIZU, 0, 0, 0, 0, coop_lv09_event, 0};
-static const CoopWorldClass *coop_lv09_cls(u16 profile) { return profile == PROFILE_KS_MIZU ? &s_lv09_cls : 0; }
-static void coop_lv09_frame(void) {
+static CoopWorldClass s_wpw_lv09_cls = {PROFILE_KS_MIZU, 0, 0, 0, 0, coop_lv09_wpw_event, 0};
+static const CoopWorldClass *coop_lv09_wpw_cls(u16 profile) { return profile == PROFILE_KS_MIZU ? &s_wpw_lv09_cls : 0; }
+static void coop_lv09_wpw_frame(void) {
     int k;
-    u32 nw = coop_wpw_find(s_lv09_o, &s_lv09_n, 2, s_lv09_prof, 1);
-    u8 arr = s_wr.arr;
+    u32 nw = coop_wpw_find(s_wpw_lv09_o, &s_wpw_lv09_n, 2, s_wpw_lv09_prof, 1);
+    u8 arr = s_wpw.arr;
 #if COOP_DEBUG
     if ((g_coop_wpw_test & 0xff) == 5) { /* (lab: the ship's chests open, by our player) */
         g_coop_wpw_test = 0;
-        if (s_lv09_n != 0 && s_lv09_o[0].a != 0)
-            ((daObjKsWater_c *)s_lv09_o[0].a)->m_chests_open = 1;
+        if (s_wpw_lv09_n != 0 && s_wpw_lv09_o[0].a != 0)
+            ((daObjKsWater_c *)s_wpw_lv09_o[0].a)->m_chests_open = 1;
     }
     g_coop_wpw_view.flags = 0;
 #endif
-    for (k = 0; k < s_lv09_n; k++) {
-        struct CoopWpwObj *o = &s_lv09_o[k];
+    for (k = 0; k < s_wpw_lv09_n; k++) {
+        struct CoopWpwObj *o = &s_wpw_lv09_o[k];
         daObjKsWater_c *s = (daObjKsWater_c *)o->a;
         if ((nw >> k) & 1) {
             o->st = s->m_chests_open != 0;
         } else if (s != 0 && !o->st && s->m_chests_open) {
             o->st = 1;
             coop_wpw_post(o->wid, COOP_WPW_DRAIN, 0, 0);
-            WST(13);
+            WPW_ST(13);
         }
-        if ((arr & COOP_WPA_MONO) && o->st) {
+        if ((arr & COOP_WPW_A_MONO) && o->st) {
             coop_wpw_post1(o, COOP_WPW_DRAIN, 1);
-            WST(13);
+            WPW_ST(13);
         }
 #if COOP_DEBUG
         if (o->st)
@@ -498,24 +498,24 @@ static void coop_lv09_frame(void) {
     }
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv09_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, coop_lv09_cls, coop_lv09_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv09_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, coop_lv09_wpw_cls, coop_lv09_wpw_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv09 end
 
 /* ---- 13 HMC: its purple switch (one, permanent: param 0xff08, bit 1, area 5) ---- */
 #pragma section coop_lv13 begin
-#define WPL(x) coop_lv13_##x
+#define WPW_L(x) coop_lv13_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 0
 #define WPW_SW_EV 0
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static void coop_lv13_frame(void) {
-    coop_lv13_bframe();
+static void coop_lv13_wpw_frame(void) {
+    coop_lv13_wpw_bframe();
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, 0, coop_lv13_frame, 0, coop_lv13_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, 0, coop_lv13_wpw_frame, 0, coop_lv13_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_SW_EV
 #undef WPW_MONO
@@ -525,49 +525,49 @@ CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, 0, coop_lv13
 
 /* ---- 16 SSL: the pyramid's plates (DL_PYRAMID_DUMMY) and its top (DL_PYRAMID), Event bit 0xe ---- */
 #pragma section coop_lv16 begin
-#define WPL(x) coop_lv16_##x
+#define WPW_L(x) coop_lv16_wpw_##x
 #define WPW_SW 0
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 0
 #define WPW_MONO 1
 #include "coop_world/w_wpw_lv.inc"
-static struct CoopWpwObj s_lv16_o[6];
-static u8 s_lv16_n;
-static u16 s_lv16_prof[2] = {PROFILE_DL_PYRAMID_DUMMY, PROFILE_DL_PYRAMID}; /* (kind 1 a plate, 2 the top) */
-static void coop_lv16_event(dActor_c *a, const CoopWorldEv *e) { /* a plate touched elsewhere */
-    struct CoopWpwObj *o = coop_wpw_obj_in(s_lv16_o, s_lv16_n, coop_world_wid(a));
+static struct CoopWpwObj s_wpw_lv16_o[6];
+static u8 s_wpw_lv16_n;
+static u16 s_wpw_lv16_prof[2] = {PROFILE_DL_PYRAMID_DUMMY, PROFILE_DL_PYRAMID}; /* (kind 1 a plate, 2 the top) */
+static void coop_lv16_wpw_event(dActor_c *a, const CoopWorldEv *e) { /* a plate touched elsewhere */
+    struct CoopWpwObj *o = coop_wpw_obj_in(s_wpw_lv16_o, s_wpw_lv16_n, coop_world_wid(a));
     daObjDlPyramidDummy_c *d = (daObjDlPyramidDummy_c *)a;
     if (e->type != COOP_WEV_CLASS || e->arg[0] != COOP_WPW_PLATE || o == 0 || o->kind != 1)
         return;
-    WST(3);
+    WPW_ST(3);
     o->st = 1; /* (gone here too: not sent again) */
     if (d->m_cylinder.other_owner == 0) { /* (met here this frame: its own code counts it) */
         daObjDlPyramid_c *top = (daObjDlPyramid_c *)dActor_c::find_with_id(d->m_pyramid_top_id);
         if (top != 0)
             ++top->m_num_tags_triggered;
         d->mark_for_destruction();
-        WST(14);
+        WPW_ST(14);
     }
 }
-static CoopWorldClass s_lv16_cls = {PROFILE_DL_PYRAMID_DUMMY, 0, 0, 0, 0, coop_lv16_event, 0};
-static const CoopWorldClass *coop_lv16_cls(u16 profile) { return profile == PROFILE_DL_PYRAMID_DUMMY ? &s_lv16_cls : 0; }
-static void coop_lv16_frame(void) {
+static CoopWorldClass s_wpw_lv16_cls = {PROFILE_DL_PYRAMID_DUMMY, 0, 0, 0, 0, coop_lv16_wpw_event, 0};
+static const CoopWorldClass *coop_lv16_wpw_cls(u16 profile) { return profile == PROFILE_DL_PYRAMID_DUMMY ? &s_wpw_lv16_cls : 0; }
+static void coop_lv16_wpw_frame(void) {
     int k, pl = 0;
     u8 arr, now;
     int sunk;
-    coop_lv16_bframe();
-    arr = s_wr.arr;
-    now = coop_lv16_b.now;
-    sunk = ((coop_lv16_b.eSeen & coop_lv16_b.eMono) >> COOP_WPW_MONO_BIT) & 1;
-    coop_lv16_b.now = 0;
-    coop_wpw_find(s_lv16_o, &s_lv16_n, 6, s_lv16_prof, 2);
+    coop_lv16_wpw_bframe();
+    arr = s_wpw.arr;
+    now = coop_lv16_wpw_b.now;
+    sunk = ((coop_lv16_wpw_b.eSeen & coop_lv16_wpw_b.eMono) >> COOP_WPW_MONO_BIT) & 1;
+    coop_lv16_wpw_b.now = 0;
+    coop_wpw_find(s_wpw_lv16_o, &s_wpw_lv16_n, 6, s_wpw_lv16_prof, 2);
 #if COOP_DEBUG
     if ((g_coop_wpw_test & 0xff) == 4) { /* (lab: plate n touched by our player) */
         int n = (int)((g_coop_wpw_test >> 8) & 0xff), m = 0;
         g_coop_wpw_test = 0;
-        for (k = 0; k < s_lv16_n; k++) {
-            daObjDlPyramidDummy_c *d = (daObjDlPyramidDummy_c *)s_lv16_o[k].a;
-            if (s_lv16_o[k].kind == 1 && d != 0 && m++ == n) {
+        for (k = 0; k < s_wpw_lv16_n; k++) {
+            daObjDlPyramidDummy_c *d = (daObjDlPyramidDummy_c *)s_wpw_lv16_o[k].a;
+            if (s_wpw_lv16_o[k].kind == 1 && d != 0 && m++ == n) {
                 daObjDlPyramid_c *top = (daObjDlPyramid_c *)dActor_c::find_with_id(d->m_pyramid_top_id);
                 if (top != 0)
                     ++top->m_num_tags_triggered;
@@ -577,18 +577,18 @@ static void coop_lv16_frame(void) {
     }
     g_coop_wpw_view.flags = 0;
 #endif
-    for (k = 0; k < s_lv16_n; k++) {
-        struct CoopWpwObj *o = &s_lv16_o[k];
+    for (k = 0; k < s_wpw_lv16_n; k++) {
+        struct CoopWpwObj *o = &s_wpw_lv16_o[k];
         daObjDlPyramid_c *t = (daObjDlPyramid_c *)o->a;
         if (o->kind == 1) {
             if (o->seen == 2 && !o->st) { /* (touched by our player: gone at once) */
                 o->st = 1;
                 coop_wpw_post(o->wid, COOP_WPW_PLATE, 0, 0);
-                WST(13);
+                WPW_ST(13);
             }
-            if ((arr & COOP_WPA_MONO) && o->seen == 2) {
+            if ((arr & COOP_WPW_A_MONO) && o->seen == 2) {
                 coop_wpw_post1(o, COOP_WPW_PLATE, 1);
-                WST(13);
+                WPW_ST(13);
             }
 #if COOP_DEBUG
             if (o->seen == 2 && pl < 4)
@@ -608,22 +608,22 @@ static void coop_lv16_frame(void) {
             o->st = 1;
         } else if (sunk) { /* (sunk elsewhere: its plates and itself gone, as at its end) */
             int j;
-            for (j = 0; j < s_lv16_n; j++)
-                if (s_lv16_o[j].kind == 1 && s_lv16_o[j].a != 0 && !s_lv16_o[j].a->should_be_killed) {
-                    s_lv16_o[j].a->mark_for_destruction();
-                    s_lv16_o[j].st = 1;
+            for (j = 0; j < s_wpw_lv16_n; j++)
+                if (s_wpw_lv16_o[j].kind == 1 && s_wpw_lv16_o[j].a != 0 && !s_wpw_lv16_o[j].a->should_be_killed) {
+                    s_wpw_lv16_o[j].a->mark_for_destruction();
+                    s_wpw_lv16_o[j].st = 1;
                 }
             t->mark_for_destruction();
             o->st = 1;
             dMap_c::update_level_specific();
-            WST(14);
+            WPW_ST(14);
         }
     }
     (void)pl;
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv16_wpw = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, coop_lv16_cls, coop_lv16_frame, 0, coop_lv16_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv16_wpw = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, coop_lv16_wpw_cls, coop_lv16_wpw_frame, 0, coop_lv16_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -632,18 +632,18 @@ CoopLvPkg coop_lv16_wpw = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, coop_
 
 /* ---- 18 SL: its purple switches ---- */
 #pragma section coop_lv18 begin
-#define WPL(x) coop_lv18_##x
+#define WPW_L(x) coop_lv18_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static void coop_lv18_frame(void) {
-    coop_lv18_bframe();
+static void coop_lv18_wpw_frame(void) {
+    coop_lv18_wpw_bframe();
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv18_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, coop_lv18_bcls, coop_lv18_frame, 0, coop_lv18_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv18_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, coop_lv18_wpw_bcls, coop_lv18_wpw_frame, 0, coop_lv18_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -652,19 +652,19 @@ CoopLvPkg coop_lv18_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, coop_l
 
 /* ---- 21 WDW: the two waters (WC_MIZU), a crystal's height, the authority's ---- */
 #pragma section coop_lv21 begin
-#define WPL(x) coop_lv21_##x
+#define WPW_L(x) coop_lv21_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 3
 #define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static struct CoopWpwObj s_lv21_o[2];
-static u8 s_lv21_n;
-static struct CoopWpwWater s_lv21_w[2]; /* (by o->bit: the pool's, the town's) */
-static u16 s_lv21_prof[1] = {PROFILE_WC_MIZU};
-static void coop_lv21_wfull(const struct CoopWpwObj *o, u8 by, u8 n, int atOnce) {
+static struct CoopWpwObj s_wpw_lv21_o[2];
+static u8 s_wpw_lv21_n;
+static struct CoopWpwWater s_wpw_lv21_w[2]; /* (by o->bit: the pool's, the town's) */
+static u16 s_wpw_lv21_prof[1] = {PROFILE_WC_MIZU};
+static void coop_lv21_wpw_wfull(const struct CoopWpwObj *o, u8 by, u8 n, int atOnce) {
     const daObjWc_Mizu_c *m = (const daObjWc_Mizu_c *)o->a;
-    struct CoopWpwWater *w = &s_lv21_w[o->bit & 1];
+    struct CoopWpwWater *w = &s_wpw_lv21_w[o->bit & 1];
     u8 d[7];
     if (m == 0)
         return;
@@ -674,11 +674,11 @@ static void coop_lv21_wfull(const struct CoopWpwObj *o, u8 by, u8 n, int atOnce)
     d[5] = (u8)((by < 4 ? by | 4 : 0) | (atOnce ? 0x80 : 0));
     d[6] = n;
     coop_wpw_post(o->wid, COOP_WPW_WFULL, d, 7);
-    WST(5);
+    WPW_ST(5);
 }
 /* the authority's newest W_FULL for this water, taken if it is ours to take */
-static void coop_lv21_wtake(struct CoopWpwObj *o) {
-    struct CoopWpwWater *w = &s_lv21_w[o->bit & 1];
+static void coop_lv21_wpw_wtake(struct CoopWpwObj *o) {
+    struct CoopWpwWater *w = &s_wpw_lv21_w[o->bit & 1];
     daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)o->a;
     u8 au, me = (u8)coop_world_me();
     if (m == 0 || !coop_wpw_known() || coop_world_am_authority())
@@ -699,32 +699,32 @@ static void coop_lv21_wtake(struct CoopWpwObj *o) {
         m->m_prev_pos.y = m->m_pos.y;
     }
     o->val = m->m_target_pos_y;
-    WVF(wF);
+    WPW_VF(wF);
     w->ver = w->got[au].ver;
     w->verOk = 1;
-    WST(6);
+    WPW_ST(6);
 }
-static void coop_lv21_wask(struct CoopWpwObj *o) { /* our ask (again) */
-    struct CoopWpwWater *w = &s_lv21_w[o->bit & 1];
+static void coop_lv21_wpw_wask(struct CoopWpwObj *o) { /* our ask (again) */
+    struct CoopWpwWater *w = &s_wpw_lv21_w[o->bit & 1];
     u8 d[4];
     w->tries++;
     d[0] = w->ver;
     coop_w_put16(d + 1, (u32)(w->pendT >> 12));
     d[3] = w->pendN;
     coop_wpw_post(o->wid, COOP_WPW_WCHG, d, 4);
-    WST(4);
+    WPW_ST(4);
 }
 /* our player's crystal changed it here */
-static void coop_lv21_wlocal(struct CoopWpwObj *o, s32 t) {
-    struct CoopWpwWater *w = &s_lv21_w[o->bit & 1];
+static void coop_lv21_wpw_wlocal(struct CoopWpwObj *o, s32 t) {
+    struct CoopWpwWater *w = &s_wpw_lv21_w[o->bit & 1];
     o->val = t;
-    WVF(wF);
-    if (!s_wr.on)
+    WPW_VF(wF);
+    if (!s_wpw.on)
         return; /* (no session: ours; the authority's at the next one) */
     if (coop_wpw_am_auth()) {
         w->ver++;
         w->verOk = 1;
-        coop_lv21_wfull(o, COOP_AID_NONE, 0, 0);
+        coop_lv21_wpw_wfull(o, COOP_AID_NONE, 0, 0);
         return;
     }
     w->n++;
@@ -733,10 +733,10 @@ static void coop_lv21_wlocal(struct CoopWpwObj *o, s32 t) {
     w->pendF = 0;
     w->pendT = t;
     w->tries = 0;
-    coop_lv21_wask(o);
+    coop_lv21_wpw_wask(o);
 }
-static void coop_lv21_wwait(struct CoopWpwObj *o) { /* our ask, unanswered: again, or ours if we are the authority now */
-    struct CoopWpwWater *w = &s_lv21_w[o->bit & 1];
+static void coop_lv21_wpw_wwait(struct CoopWpwObj *o) { /* our ask, unanswered: again, or ours if we are the authority now */
+    struct CoopWpwWater *w = &s_wpw_lv21_w[o->bit & 1];
     if (!w->pend || ++w->pendF < COOP_WPW_ASK)
         return;
     w->pendF = 0;
@@ -745,7 +745,7 @@ static void coop_lv21_wwait(struct CoopWpwObj *o) { /* our ask, unanswered: agai
         if (o->a != 0 && ((daObjWc_Mizu_c *)o->a)->m_target_pos_y == w->pendT) {
             w->ver++;
             w->verOk = 1;
-            coop_lv21_wfull(o, COOP_AID_NONE, 0, 0);
+            coop_lv21_wpw_wfull(o, COOP_AID_NONE, 0, 0);
         }
         return;
     }
@@ -753,17 +753,17 @@ static void coop_lv21_wwait(struct CoopWpwObj *o) { /* our ask, unanswered: agai
         w->pend = 0; /* (lost three times: the authority's newest, as the others) */
         return;
     }
-    coop_lv21_wask(o);
+    coop_lv21_wpw_wask(o);
 }
-static void coop_lv21_event(dActor_c *a, const CoopWorldEv *e) {
-    struct CoopWpwObj *o = coop_wpw_obj_in(s_lv21_o, s_lv21_n, coop_world_wid(a));
+static void coop_lv21_wpw_event(dActor_c *a, const CoopWorldEv *e) {
+    struct CoopWpwObj *o = coop_wpw_obj_in(s_wpw_lv21_o, s_wpw_lv21_n, coop_world_wid(a));
     daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)a;
     struct CoopWpwWater *w;
     u8 me = (u8)coop_world_me(), from = (u8)(e->from & 3);
     if (e->type != COOP_WEV_CLASS || o == 0)
         return;
-    WST(3);
-    w = &s_lv21_w[o->bit & 1];
+    WPW_ST(3);
+    w = &s_wpw_lv21_w[o->bit & 1];
     if (e->arg[0] == COOP_WPW_WFULL) {
         if (!w->got[from].ok || (s8)(e->arg[1] - w->got[from].ver) >= 0 || (e->arg[6] & 7) == (me | 4)) {
             w->got[from].ok = 1;
@@ -775,7 +775,7 @@ static void coop_lv21_event(dActor_c *a, const CoopWorldEv *e) {
         }
         if (o->a == 0)
             o->a = a;
-        coop_lv21_wtake(o);
+        coop_lv21_wpw_wtake(o);
     } else if (e->arg[0] == COOP_WPW_WCHG && coop_wpw_am_auth()) { /* (the authority: the first ask on its newest version holds) */
         s32 t = (s32)(s16)coop_w_get16(e->arg + 2) << 12;
         o->a = a;
@@ -783,45 +783,45 @@ static void coop_lv21_event(dActor_c *a, const CoopWorldEv *e) {
             m->m_target_pos_y = t;
             o->val = t;
             w->ver++;
-            WVF(wF);
+            WPW_VF(wF);
         } else if (m->m_target_pos_y != t) {
-            WST(7);
+            WPW_ST(7);
         }
-        coop_lv21_wfull(o, from, e->arg[4], 0);
+        coop_lv21_wpw_wfull(o, from, e->arg[4], 0);
     }
 }
-static CoopWorldClass s_lv21_cls = {PROFILE_WC_MIZU, 0, 0, 0, 0, coop_lv21_event, 0};
-static const CoopWorldClass *coop_lv21_cls(u16 profile) { return profile == PROFILE_WC_MIZU ? &s_lv21_cls : coop_lv21_bcls(profile); }
-static void coop_lv21_frame(void) {
+static CoopWorldClass s_wpw_lv21_cls = {PROFILE_WC_MIZU, 0, 0, 0, 0, coop_lv21_wpw_event, 0};
+static const CoopWorldClass *coop_lv21_wpw_cls(u16 profile) { return profile == PROFILE_WC_MIZU ? &s_wpw_lv21_cls : coop_lv21_wpw_bcls(profile); }
+static void coop_lv21_wpw_frame(void) {
     int k;
-    u8 arr = s_wr.arr;
+    u8 arr = s_wpw.arr;
     u32 nw;
-    coop_lv21_bframe();
-    nw = coop_wpw_find(s_lv21_o, &s_lv21_n, 2, s_lv21_prof, 1);
-    for (k = 0; k < s_lv21_n; k++) {
-        struct CoopWpwObj *o = &s_lv21_o[k];
+    coop_lv21_wpw_bframe();
+    nw = coop_wpw_find(s_wpw_lv21_o, &s_wpw_lv21_n, 2, s_wpw_lv21_prof, 1);
+    for (k = 0; k < s_wpw_lv21_n; k++) {
+        struct CoopWpwObj *o = &s_wpw_lv21_o[k];
         daObjWc_Mizu_c *m = (daObjWc_Mizu_c *)o->a;
         struct CoopWpwWater *w;
         if ((nw >> k) & 1) {
             o->bit = m->m_use_spawn_pos_y & 1;
             o->val = m->m_target_pos_y;
         }
-        w = &s_lv21_w[o->bit & 1];
-        if (arr & COOP_WPA_BEGIN) { /* (a session begins: the authority's to take) */
+        w = &s_wpw_lv21_w[o->bit & 1];
+        if (arr & COOP_WPW_A_BEGIN) { /* (a session begins: the authority's to take) */
             w->verOk = 0;
             w->pend = 0;
             MI_CpuClear8(w->got, sizeof(w->got));
         }
         if (m != 0) {
             if (m->m_target_pos_y != o->val)
-                coop_lv21_wlocal(o, m->m_target_pos_y);
-            coop_lv21_wwait(o);
+                coop_lv21_wpw_wlocal(o, m->m_target_pos_y);
+            coop_lv21_wpw_wwait(o);
         }
         if (coop_wpw_am_auth())
             w->verOk = 1;
-        if (arr & COOP_WPA_BURST)
-            coop_lv21_wfull(o, COOP_AID_NONE, 0, 1);
-        coop_lv21_wtake(o);
+        if (arr & COOP_WPW_A_BURST)
+            coop_lv21_wpw_wfull(o, COOP_AID_NONE, 0, 1);
+        coop_lv21_wpw_wtake(o);
 #if COOP_DEBUG
         g_coop_wpw_view.ver[o->bit & 1] = w->ver;
         g_coop_wpw_view.pend[o->bit & 1] = w->pend;
@@ -833,8 +833,8 @@ static void coop_lv21_frame(void) {
     }
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv21_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_CITY, {0, 0, 0}, coop_lv21_cls, coop_lv21_frame, 0, coop_lv21_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv21_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_CITY, {0, 0, 0}, coop_lv21_wpw_cls, coop_lv21_wpw_frame, 0, coop_lv21_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -843,34 +843,34 @@ CoopLvPkg coop_lv21_wpw = {COOP_LV_MAGIC, SUBLEVEL_WATER_CITY, {0, 0, 0}, coop_l
 
 /* ---- 24 THI, the huge island: its cover and water (TD_FUTA, TD_WATER), gone with Event bit 0xe ---- */
 #pragma section coop_lv24 begin
-#define WPL(x) coop_lv24_##x
+#define WPW_L(x) coop_lv24_wpw_##x
 #define WPW_SW 0
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 0
 #define WPW_MONO 1
 #include "coop_world/w_wpw_lv.inc"
-static struct CoopWpwObj s_lv24_o[4];
-static u8 s_lv24_n;
-static u16 s_lv24_prof[2] = {PROFILE_TD_FUTA, PROFILE_TD_WATER};
-static void coop_lv24_frame(void) {
+static struct CoopWpwObj s_wpw_lv24_o[4];
+static u8 s_wpw_lv24_n;
+static u16 s_wpw_lv24_prof[2] = {PROFILE_TD_FUTA, PROFILE_TD_WATER};
+static void coop_lv24_wpw_frame(void) {
     int k;
-    coop_lv24_bframe();
-    coop_lv24_b.now = 0;
-    coop_wpw_find(s_lv24_o, &s_lv24_n, 4, s_lv24_prof, 2);
+    coop_lv24_wpw_bframe();
+    coop_lv24_wpw_b.now = 0;
+    coop_wpw_find(s_wpw_lv24_o, &s_wpw_lv24_n, 4, s_wpw_lv24_prof, 2);
     coop_wpw_flush();
-    if (!(((coop_lv24_b.eSeen & coop_lv24_b.eMono) >> COOP_WPW_MONO_BIT) & 1))
+    if (!(((coop_lv24_wpw_b.eSeen & coop_lv24_wpw_b.eMono) >> COOP_WPW_MONO_BIT) & 1))
         return;
-    for (k = 0; k < s_lv24_n; k++) { /* (drained elsewhere: as their start does with the bit) */
-        dActor_c *a = s_lv24_o[k].a;
+    for (k = 0; k < s_wpw_lv24_n; k++) { /* (drained elsewhere: as their start does with the bit) */
+        dActor_c *a = s_wpw_lv24_o[k].a;
         if (a != 0 && !a->should_be_killed) {
             a->mark_for_destruction();
-            s_lv24_o[k].st = 1;
-            WST(14);
+            s_wpw_lv24_o[k].st = 1;
+            WPW_ST(14);
         }
     }
 }
-CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, 0, coop_lv24_frame, 0, coop_lv24_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, 0, coop_lv24_wpw_frame, 0, coop_lv24_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -879,27 +879,27 @@ CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, 0, co
 
 /* ---- 25 THI, the tiny island: the cork (TT_FUTA), Event bit 0xe (TT_WATER drains by itself) ---- */
 #pragma section coop_lv25 begin
-#define WPL(x) coop_lv25_##x
+#define WPW_L(x) coop_lv25_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 1
 #define WPW_MONO 1
 #include "coop_world/w_wpw_lv.inc"
-static struct CoopWpwObj s_lv25_o[2];
-static u8 s_lv25_n;
-static u16 s_lv25_prof[1] = {COOP_WPW_PROFILE_TT_FUTA};
-static void coop_lv25_frame(void) {
+static struct CoopWpwObj s_wpw_lv25_o[2];
+static u8 s_wpw_lv25_n;
+static u16 s_wpw_lv25_prof[1] = {COOP_WPW_PROFILE_TT_FUTA};
+static void coop_lv25_wpw_frame(void) {
     int k;
     u8 now;
     int drained;
-    coop_lv25_bframe();
-    now = coop_lv25_b.now;
-    drained = ((coop_lv25_b.eSeen & coop_lv25_b.eMono) >> COOP_WPW_MONO_BIT) & 1;
-    coop_lv25_b.now = 0;
-    coop_wpw_find(s_lv25_o, &s_lv25_n, 2, s_lv25_prof, 1);
+    coop_lv25_wpw_bframe();
+    now = coop_lv25_wpw_b.now;
+    drained = ((coop_lv25_wpw_b.eSeen & coop_lv25_wpw_b.eMono) >> COOP_WPW_MONO_BIT) & 1;
+    coop_lv25_wpw_b.now = 0;
+    coop_wpw_find(s_wpw_lv25_o, &s_wpw_lv25_n, 2, s_wpw_lv25_prof, 1);
     coop_wpw_flush();
-    for (k = 0; k < s_lv25_n; k++) {
-        daObjTtFuta_c *c = (daObjTtFuta_c *)s_lv25_o[k].a;
+    for (k = 0; k < s_wpw_lv25_n; k++) {
+        daObjTtFuta_c *c = (daObjTtFuta_c *)s_wpw_lv25_o[k].a;
         if (c == 0 || c->should_be_killed)
             continue;
 #if COOP_DEBUG
@@ -912,16 +912,16 @@ static void coop_lv25_frame(void) {
         if (now) { /* (pounded just now elsewhere: as there) */
             daPly_c *p = coop_world_player(now & 3);
             c->on_ground_pounded(p != 0 ? *(dActor_c *)p : *(dActor_c *)c);
-            s_lv25_o[k].st = 1;
+            s_wpw_lv25_o[k].st = 1;
         } else if (drained) { /* (drained elsewhere: as its start does with the bit) */
             c->mark_for_destruction();
-            s_lv25_o[k].st = 1;
-            WST(14);
+            s_wpw_lv25_o[k].st = 1;
+            WPW_ST(14);
         }
     }
 }
-CoopLvPkg coop_lv25_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, coop_lv25_bcls, coop_lv25_frame, 0, coop_lv25_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv25_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, coop_lv25_wpw_bcls, coop_lv25_wpw_frame, 0, coop_lv25_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -941,13 +941,13 @@ CoopLvPkg coop_lv25_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, coop_
 #define COOP_WPW_COPY(a) ((void)0)
 #endif
 #pragma section coop_lv27 begin
-static void coop_lv27_frame(void) {
+static void coop_lv27_wpw_frame(void) {
     dActor_c *a;
     u8 band = g_level_entry_band;
-    if (!s_wr.band || band > 3)
+    if (!s_wpw.band || band > 3)
         return;
-    s_wr.band = 0;
-    WST(15);
+    s_wpw.band = 0;
+    WPW_ST(15);
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         u16 pr = a->actor_id_value;
         if (a->should_be_killed)
@@ -992,23 +992,23 @@ static void coop_lv27_frame(void) {
         }
     }
 }
-CoopLvPkg coop_lv27_wpw = {COOP_LV_MAGIC, SUBLEVEL_CLOCK_TOWER, {0, 0, 0}, 0, coop_lv27_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv27_wpw = {COOP_LV_MAGIC, SUBLEVEL_CLOCK_TOWER, {0, 0, 0}, 0, coop_lv27_wpw_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv27 end
 
 /* ---- 28 RR: its purple switches ---- */
 #pragma section coop_lv28 begin
-#define WPL(x) coop_lv28_##x
+#define WPW_L(x) coop_lv28_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static void coop_lv28_frame(void) {
-    coop_lv28_bframe();
+static void coop_lv28_wpw_frame(void) {
+    coop_lv28_wpw_bframe();
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv28_wpw = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, coop_lv28_bcls, coop_lv28_frame, 0, coop_lv28_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv28_wpw = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, coop_lv28_wpw_bcls, coop_lv28_wpw_frame, 0, coop_lv28_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -1017,18 +1017,18 @@ CoopLvPkg coop_lv28_wpw = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, co
 
 /* ---- 35 Bowser in the Dark World: its purple switches ---- */
 #pragma section coop_lv35 begin
-#define WPL(x) coop_lv35_##x
+#define WPW_L(x) coop_lv35_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 2
 #define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static void coop_lv35_frame(void) {
-    coop_lv35_bframe();
+static void coop_lv35_wpw_frame(void) {
+    coop_lv35_wpw_bframe();
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv35_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA1_MAP, {0, 0, 0}, coop_lv35_bcls, coop_lv35_frame, 0, coop_lv35_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv35_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA1_MAP, {0, 0, 0}, coop_lv35_wpw_bcls, coop_lv35_wpw_frame, 0, coop_lv35_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
@@ -1037,18 +1037,18 @@ CoopLvPkg coop_lv35_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA1_MAP, {0, 0, 0}, coop_l
 
 /* ---- 39 Bowser in the Sky: its purple switches ---- */
 #pragma section coop_lv39 begin
-#define WPL(x) coop_lv39_##x
+#define WPW_L(x) coop_lv39_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 1
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
-static void coop_lv39_frame(void) {
-    coop_lv39_bframe();
+static void coop_lv39_wpw_frame(void) {
+    coop_lv39_wpw_bframe();
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv39_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA3_MAP, {0, 0, 0}, coop_lv39_bcls, coop_lv39_frame, 0, coop_lv39_blevel_in, 0, 0, 0};
-#undef WPL
+CoopLvPkg coop_lv39_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA3_MAP, {0, 0, 0}, coop_lv39_wpw_bcls, coop_lv39_wpw_frame, 0, coop_lv39_wpw_blevel_in, 0, 0, 0};
+#undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N

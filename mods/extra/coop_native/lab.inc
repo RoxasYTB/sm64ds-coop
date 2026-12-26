@@ -10,7 +10,7 @@
    cmd 1: go to level arg & 0xff, entrance (arg >> 8) & 0xff, star
           (arg >> 16) & 0xff minus 1 (0: as it is) (load_level_no_return), health full.
    cmd 2: our player to (ax, ay, az), standing, angle arg if arg < 0x10000.
-   cmd 3: play character arg & 3 (the file's), this level loaded again.
+   cmd 3: play character arg & 3 (the file's, in its own form), this level loaded again.
    cmd 4: trace the level object of death id arg (0xffff: none), log 136.
    cmd 5: g_coop_perf_ab = arg (frame.inc: optimizations off, log 272).
    cmd 7: as cmd 2 for the player of aid (arg >> 16) & 3, on every console at
@@ -60,6 +60,7 @@ CoopLab g_coop_lab = {{'C', 'O', 'O', 'P', 'L', 'A', 'B', '1'}};
 extern "C++" s8 g_current_area_id;
 extern SharedFileRef *const g_player_anim_files[196];
 extern SharedFileRef *const g_player_char_anim_files[540];
+extern "C++" u8 g_player_characters[]; /* (each slot's form: the cap it wears) */
 struct ActorList;
 extern ActorList s_actor_list;
 extern "C++" s8 g_num_lives;
@@ -73,6 +74,11 @@ static void coop_lab_tick(void) {
         if ((l->cmd == 1 || l->cmd == 3) && g_players[0] != 0 && !(g_next_actor_update_mask & ACTOR_UPDATE_MASK_STAGE_ENDING)) {
             if (l->cmd == 3) {
                 g_save_block.file.m_character = (u8)(a & 3);
+                /* ...and its form: load_entrance_objects spawns the file's character in
+                   g_player_characters[0]'s form, which only the castle sets back to the
+                   character (daPly_c's init): elsewhere the body stayed (G7a, e169aa1:
+                   four Yoshis, each with another character underneath) */
+                g_player_characters[0] = (u8)(a & 3);
                 a = (u8)g_current_sublevel;
             } else {
                 /* a warp is a new visit, health full: a lab warp has no way back,

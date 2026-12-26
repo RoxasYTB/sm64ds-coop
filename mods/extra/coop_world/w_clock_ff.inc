@@ -51,9 +51,10 @@ static struct { /* (one place: Thumb's literals; the overlay's bss: none at TTC'
 } s_wff;
 #if COOP_DEBUG
 extern "C" {
-u32 g_coop_wclk_ff[7]; /* (the lab's, in TTC's overlay: its load clears them) fast-forwards: 0 begun, 1 cycles seen, 2
+u32 g_coop_wclk_ff[8]; /* (the lab's, in TTC's overlay: its load clears them) fast-forwards: 0 begun, 1 cycles seen, 2
                           seen twice, 3 updates jumped, 4 not seen again (looked for again), 5 the last cycle seen
-                          twice, 6 its profile */
+                          twice, 6 its profile, 7 given up (no cycle within COOP_WCLK_FF_LMAX: its profile left to the
+                          net's copy in this band) */
 }
 #define COOP_WCLK_FFS(i, n) (g_coop_wclk_ff[i] += (n))
 #else
@@ -188,6 +189,7 @@ static void coop_wclk_ff_see(dActor_c *a, CoopWClkFf *c) {
     } else if ((c->pw <<= 1) > COOP_WCLK_FF_LMAX) {
         c->st = 0; /* (none: replayed, its profile given up in this band) */
         s_wff.no |= (u16)(1u << (a->actor_id_value - 108));
+        COOP_WCLK_FFS(7, 1);
         return;
     }
     coop_wclk_ff_walk(a, c, 0, 0); /* (Brent's tortoise here; or the cycle's first state) */

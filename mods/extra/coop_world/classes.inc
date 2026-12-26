@@ -236,7 +236,7 @@ static void coop_world_pkg_ride_in(int aid, const u8 *d, int len, s16 f) {
 /* (HOOKS.md g12-clock-ev) a COOP_WEV_STATE / COOP_WEV_CLASS about a CLOCK actor (its class G12's,
    coop_world/w_clock.inc) that is not G12's own: a package's (G6: 0xf0 FOOT, 0xf1 a lift's departure) */
 static void coop_world_pkg_clock_ev(dActor_c *a, const CoopWorldEv *e) {
-    if (e->type == COOP_WEV_STATE && e->arg[0] == COOP_WSTATE_GO) coop_world_ride_go_ev(a, e); /* G6: a waiting PATH_LIFT's departure */
+    if (e->type == COOP_WEV_STATE && e->arg[0] == COOP_WSTATE_GO) coop_world_ride_go_ev(a, e); /* G6: a waiting lift's departure (w_ride.inc) */
 }
 /* (HOOKS.md g12-stream) a package's bulk after the snapshots, in the room left (room bytes at d): a whole
    record (wid COOP_WID_STREAM, its len <= COOP_WSNAP_MAX, its bytes), its size (0: none) */

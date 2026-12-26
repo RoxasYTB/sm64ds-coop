@@ -1816,12 +1816,30 @@ static int coop_rooms_browse(void) {
         return 1;
     return coop_rm_browse_ui(rt, s, linked);
 }
+#pragma section coop_rmui begin
+/* (issue #61) a guest's arrival (lobby.inc): once the figures it will seat
+   wear their looks (coop_lobby_mario_x: l->done), or after t frames (a
+   figure never known stays the lobby's Yoshi, as before). With no lobby
+   files of ours, its Yoshis stay: nothing to wait for. */
+static int coop_rm_dressed(int t) {
+    const CoopLobby *l = coop_get_sync()->lobby;
+    int p;
+    if (t >= COOP_JOIN_DRESS_MAX)
+        return 1;
+    if (l == 0)
+        return 0;
+    for (p = 0; p < g_link_posted_player_count; p++)
+        if (!l->done[p & 3])
+            return 0;
+    return 1;
+}
+#pragma section coop_rmui end
 /* the joiner's walk: "YOU ARE" (coop_lobby_link's go) once every figure stands */
 static int coop_rooms_walking(dScEntry_c *s) {
     int p;
     if (s_rm_state != COOP_RM_JOINED || s == 0 || s->m_ent_obj == 0)
         return 0;
-    if (s_joined_t < 20)
+    if (s_joined_t < 20 || !s_join_ok) /* (lobby.inc: its arrival, its figures dressed first) */
         return 1;
     if (g_session_player_count != g_link_posted_player_count)
         return 1;

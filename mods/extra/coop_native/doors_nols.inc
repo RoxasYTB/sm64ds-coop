@@ -69,6 +69,7 @@ u8 g_coop_wdoor_view[64][4];
 #define WDST(i) ((void)0)
 #define WDLAG(i) ((void)0)
 #endif
+#pragma push
 #pragma thumb on /* (a few doors a frame: half the bytes) */
 /* a shared door's own state: in its actor, where m_horz_speed and
    m_vert_accel are (a door never moves: nothing reads them), so nothing
@@ -415,5 +416,5 @@ static int coop_door_step_nols(dActor_c *a) {
     return 1;
 }
 
-#pragma thumb off
+#pragma pop
 #endif

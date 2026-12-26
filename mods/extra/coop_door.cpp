@@ -163,6 +163,7 @@ extern "C" int coop_slot_of_aid(int aid);
 extern signed char g_current_sublevel;
 extern daPly_c::MachineState st_no_control;
 #define COOP_WDC_GATE 2 /* COOP_WEV_CLASS code: a star gate's opening (coop_world/w_door.inc) */
+#pragma push
 #pragma thumb on /* (one gate a frame: half the bytes) */
 static void coop_wgate_send(daStarGate_c *g) {
     CoopWorldEv e;
@@ -310,7 +311,7 @@ extern "C" int coop_wchar_lost(int x, int c) {
     }
     return 0;
 }
-#pragma thumb off
+#pragma pop
 #endif
 extern "C" int coop_gate_step(dActor_c *a) {
     daStarGate_c *g = (daStarGate_c *)a;

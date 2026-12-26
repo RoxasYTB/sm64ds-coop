@@ -668,7 +668,9 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
             MI_CpuCopy8(blk + pos + 3, e.arg, (u32)n);
             s_w.want[a]++;
             ST(2);
+            g_coop_cine_ctx = (u8)(a + 1); /* (WP-S: what it sets off here is its player's cinematic, coop_native/cine.inc) */
             coop_w_play(&e);
+            g_coop_cine_ctx = 0;
         }
         pos += 3 + n;
         seq++;

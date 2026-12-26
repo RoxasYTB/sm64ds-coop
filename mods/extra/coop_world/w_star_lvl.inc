@@ -106,6 +106,13 @@ static int coop_wps_lvl_resend(int k) {
 }
 
 /* ---- star switches ---- */
+/* the switch and its star: whose press (its cinematic's player: the camera rule, coop_native/cine.inc) */
+static void coop_wps_switch_mark(daObjSwitch_c *w, u8 t) {
+    dActor_c *s = w->m_target_actor_id != 0 ? dActor_c::find_with_id(w->m_target_actor_id) : 0;
+    COOP_ACTOR_CINE(w) = (u8)((COOP_ACTOR_CINE(w) & ~7) | t);
+    if (s != 0)
+        COOP_ACTOR_CINE(s) = (u8)((COOP_ACTOR_CINE(s) & ~7) | t);
+}
 static void coop_wps_switch_frame(daObjSwitch_c *w) {
     int k, f = -1;
     for (k = 0; k < COOP_WPS_SWS; k++) {
@@ -126,6 +133,8 @@ static void coop_wps_switch_frame(daObjSwitch_c *w) {
         CoopWid id = coop_world_wid(w);
         MI_CpuClear8(e.arg, sizeof(e.arg));
         e.arg[0] = COOP_WPS_C_PRESS;
+        if (!(s_wpl.swForced >> k & 1))
+            coop_wps_switch_mark(w, 0); /* (our press: its star's cinematic ours) */
         if (!(s_wpl.swForced >> k & 1) && id != COOP_WID_NONE && coop_wps_send(&e, id))
             WST(14);
         s_wpl.swForced &= (u8)~(1u << k);
@@ -139,6 +148,7 @@ static void coop_wps_press_in(dActor_c *a) {
     for (k = 0; k < COOP_WPS_SWS; k++)
         if (s_wpl.swId[k] == (u16)a->unique_id)
             s_wpl.swForced |= (u8)(1u << k);
+    coop_wps_switch_mark((daObjSwitch_c *)a, g_coop_cine_ctx); /* (the presser's: its star's cinematic its own) */
     ((daObjSwitch_c *)a)->set_state(1); /* (on_ground_pounded's) */
     WSTN(14, 1 << 8);
 }

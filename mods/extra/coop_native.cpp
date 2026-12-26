@@ -58,6 +58,7 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/frame.inc"
 #include "coop_native/players.inc"
 #include "coop_native/view.inc"
+#include "coop_native/cine.inc" /* (WP-S) the camera rule: a cinematic on its trigger's console only */
 #include "coop_native/actor_fixes.inc"
 #include "coop_native/title.inc"
 #include "coop_native/health_objects.inc"

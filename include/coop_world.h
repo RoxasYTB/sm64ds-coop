@@ -534,6 +534,20 @@ u8   coop_wpw_band_out(void);   /* the band a member takes from us: g_level_entr
 void coop_wpw_band_in(u8 band); /* the authority's band, after our level's start, once an arrival: TTC's mechanisms in its phase */
 extern u32 g_coop_wpw_st[16];   /* (lab counters: w_wpw.inc) */
 
+/* ---- (WP-S) the camera rule (user 26/12): a cinematic plays on its trigger's console only ----
+   The player who set an event off gets retail's cinematic (its camera, its lock); every other console sees
+   what the event does (a star coming out, the Chain Chomp breaking free, a key, a boss going down) with its
+   own camera and controls (coop_native/cine.inc). An actor's byte +0xcd (fBase_c's new zeroes it; free
+   under COOP_NATIVE: game_actor.cpp gives no id there): bits 0-2 that player's aid + 1 (0: none, retail's),
+   COOP_CINE_HOLD the star cutscene's hold it keeps for that player (ACTOR_UPDATE_MASK_STAR_CUTSCENE, hidden
+   from the rest of our world), COOP_CINE_NEAR its nearest player that player's puppet in its update. */
+#define COOP_ACTOR_CINE(a) (*((u8 *)(a) + 0xcd))
+#define COOP_CINE_HOLD 0x08
+#define COOP_CINE_NEAR 0x80
+#define COOP_CINE_QUIET(a) ((COOP_ACTOR_CINE(a) & 7) != 0 && (COOP_ACTOR_CINE(a) & 7) != coop_world_me() + 1) /* another player's */
+extern u8 g_coop_cine_ctx; /* the aid + 1 whose action plays now (an event of its, its hit played here, the update of
+                              an actor it set off; 0: none): a star or a key born meanwhile takes it */
+
 #ifdef __cplusplus
 }
 #endif

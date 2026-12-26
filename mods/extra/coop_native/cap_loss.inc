@@ -183,6 +183,9 @@ static u32 s_take_damage_t[4];
 #if COOP_NOLS
 extern "C" int coop_g7a_guarded(const daPly_c *p); /* (coop_world/w_g7a.inc) */
 #endif
+/* (the Thumb trial: ARM, as each caller of a code buffer: the BL of a cast stays a BL, HOOKS.md « thumb ») */
+#pragma push
+#pragma thumb off
 extern "C" int coop_take_damage(daPly_c *p, int damage, int do_pre) {
     daPly_c *was = s_cap_force;
     int r;
@@ -195,6 +198,7 @@ extern "C" int coop_take_damage(daPly_c *p, int damage, int do_pre) {
     s_cap_force = was;
     return r;
 }
+#pragma pop
 /* our record for frame f: our player's bit for f (lost on even frames, the Toad's on odd ones) */
 static void coop_cap_put(CoopLinkStepIn *r, s32 f) {
     u32 c;

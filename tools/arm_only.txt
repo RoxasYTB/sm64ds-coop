@@ -1,0 +1,18 @@
+# tools/arm_only.txt: the functions that must stay ARM code (tools/brcheck.py fails the build otherwise),
+# HOOKS.md « thumb ». The targets of the B and BL our code writes into the game's code at run time (an ARM B or BL
+# cannot change state, and the linker never sees them), and the code buffers declared as functions.
+# One name per line (its C name; C++ names match their mangled prefix). '?': may be compiled out of a build.
+# (A caller of a code buffer through a cast stays ARM too, and needs no line here: brcheck fails the build on
+# any Thumb BL into a data object.)
+
+# coop_pace.cpp, coop_early_wake_blob: BLs written into BeginFrame and FManager::main_loop
+coop_early_wake_3d_reset
+coop_early_wake_draw
+# coop_actors.cpp, coop_kc_ground_patch: a B written into dBgW_Kc::detect_clsn; the buffer itself (asm)
+coop_kc_ground_t
+# coop_world/w_g7a.inc, coop_g7a_hook: each hook's code ends in a B to it
+coop_g7a_common
+# coop_prof.cpp, coop_profile_hook_1: a B (it refuses a Thumb target: no crash, but no profile in the lab)
+?coop_profile_sleep
+?coop_profile_save
+?coop_profile_sound_read

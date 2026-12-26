@@ -67,9 +67,8 @@ extern "C" void sound_set_range0(void);
 #define B2_SNAP 12      /* x, y, z (units) 0-5, angle 6-7, HP of parts 0..2 8-10, flags 11 */
 #define B2_SNAP_INTRO 1 /* flags: its intro talk is over (Eyerok: its body awake) */
 #define B2_LOOK 16      /* frames between two looks for a boss not yet followed */
-#define B2_KINGS 1 /* the kings in the build, each once the lab has tried him: 1 King Bob-omb (BoB), 2 King Whomp
-                       (WF), 3 both. King Whomp out (the bot's wf.tower can not reach him yet): his package out of
-                       the build, WF as with the core alone */
+#define B2_KINGS 3 /* the kings in the build, each once the lab has tried him: 1 King Bob-omb (BoB), 2 King Whomp
+                       (WF), 3 both. King Whomp in for the lab's bot (the routes package's wf.tower, 5c877cf) */
 #define B2_HOLD_MAX 300 /* frames a talk of another console's may hold a boss here (then it goes on) */
 #define B2_FAR (400 << 12) /* a snapshot this far off (fx32, |x|+|y|+|z|): put there at once */
 #define B2_HOLD_SUB 0x40 /* (a sub-state none of their steps has: their update does nothing) */

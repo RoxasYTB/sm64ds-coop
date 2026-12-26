@@ -4,11 +4,13 @@
    - coop_world_take(a): our player's collect code, for a shared object it is about to take: 1, take it
      now; 0, not now.
    - A free take (no other player within COOP_WTAKE_NEAR of the object here) is taken now and goes out
-     (COOP_WEV_TAKE arg[0] 0, arg[1] our aid): the authority writes it down.
+     (COOP_WEV_TAKE arg[0] 0, arg[1] our aid), the authority's own too: the authority writes it down.
    - A disputed one is not taken: our ask goes out once (arg[0] 0, arg[1] COOP_WTAKE_ASK). The authority's
      verdict (arg[0] 1, arg[1] the aid that takes it) gives the object to the first take it hears of, a free
      one or an ask; it answers every ask, and a free take only when another came first. While the verdict
-     for us holds (COOP_WTAKE_HOLD frames) coop_world_take gives 1; a lost ask gives 0 as long.
+     for us holds (COOP_WTAKE_HOLD frames) coop_world_take gives 1; a lost ask gives 0 as long. Our asks and
+     verdicts: COOP_WTAKE_MINE objects at once (two disputed in a row: a line of coins, two players on it).
+   - A take that cannot go out (the queue full) is not taken: asked again at the next touch.
    - Every COOP_WEV_TAKE about an object here goes to its class's event (CoopWorldClass.event, our verdicts
      too): the class takes it on our verdict even if our player has left it (a cap puts our player's touch
      back), and does what another's take means to its copy. The core removes no copy itself.
@@ -19,17 +21,37 @@
 #include "game/stage/area_ids.h"
 #define COOP_WTAKE_NEAR (600 << 12)     /* another player this near the object: the authority decides */
 #define COOP_WTAKE_HOLD 60              /* frames an ask waits for its verdict, a verdict holds */
-#define COOP_WTAKE_BOOK 8
+#define COOP_WTAKE_BOOK 8               /* (a power of 2) */
+#define COOP_WTAKE_MINE 4
 #define COOP_WTAKE_ASK  0xff            /* (arg[1] of an ask: no one has it yet) */
 typedef struct CoopWTake {
     u32 uid;     /* its copy's unique_id at the authority (0: none there) */
     CoopWid w;
     u8 aid, on;
 } CoopWTake;
+typedef struct CoopWTakeMine {
+    CoopWid w;
+    u8 t, won; /* its frames left (0: a free line); 1 ours (the verdict, our free take), 0 asked or lost */
+} CoopWTakeMine;
 static CoopWTake s_wtake_book[COOP_WTAKE_BOOK];
-static u8 s_wtake_bn, s_wtake_ask_t, s_wtake_won_t;
+static CoopWTakeMine s_wtake_mine[COOP_WTAKE_MINE]; /* our asks and the verdicts for us, while their frames run */
+static u8 s_wtake_bn;
 static s8 s_wtake_lvl;
-static CoopWid s_wtake_ask, s_wtake_won; /* our ask (waiting, or lost), the verdict for us: while their frames run */
+/* our line for w (0: none); mk: a new one if none, the free line or the one nearest its end */
+static CoopWTakeMine *coop_wtake_mine(CoopWid w, int mk) {
+    CoopWTakeMine *m = 0;
+    int k;
+    for (k = 0; k < COOP_WTAKE_MINE; k++) {
+        CoopWTakeMine *q = &s_wtake_mine[k];
+        if (q->t != 0 && q->w == w)
+            return q;
+        if (mk && (m == 0 || q->t < m->t))
+            m = q;
+    }
+    if (m != 0)
+        m->w = w;
+    return m;
+}
 /* its class's event, the object here */
 static void coop_wtake_class(const CoopWorldEv *e) {
     dActor_c *a = coop_world_find(e->wid);
@@ -46,50 +68,62 @@ static void coop_wtake_ev(CoopWorldEv *e, CoopWid w, int verdict, int aid) {
 }
 /* a verdict (heard, or ours as the authority) */
 static void coop_wtake_verdict(const CoopWorldEv *e) {
-    if (e->arg[1] == coop_world_me()) {
-        s_wtake_won = e->wid;
-        s_wtake_won_t = COOP_WTAKE_HOLD;
+    int won = e->arg[1] == coop_world_me();
+    CoopWTakeMine *m = coop_wtake_mine(e->wid, won); /* (another's: only if we asked) */
+    if (m != 0) {
+        m->t = COOP_WTAKE_HOLD; /* (won: taken now; lost: nothing as long) */
+        m->won = (u8)won;
     }
-    if (s_wtake_ask_t != 0 && s_wtake_ask == e->wid)
-        s_wtake_ask_t = COOP_WTAKE_HOLD; /* (won: taken now; lost: nothing as long) */
     coop_wtake_class(e);
 }
-/* the authority: aid takes w (ask: it waits for the answer). The first take stands: its aid */
+/* the authority: aid takes w (ask: it waits for the answer). The first take stands: its aid (-1: ours could
+   not go out, not now) */
 static int coop_wtake_decide(CoopWid w, int aid, int ask) {
     dActor_c *a = coop_world_find(w);
     u32 uid = a != 0 ? a->unique_id : 0;
     CoopWTake *b = 0;
     CoopWorldEv v;
-    int k;
-    for (k = 0; k < COOP_WTAKE_BOOK; k++)
-        if (s_wtake_book[k].on && s_wtake_book[k].w == w && (a == 0 || s_wtake_book[k].uid == uid))
-            b = &s_wtake_book[k];
+    int k, me = coop_world_me(), fresh = 0;
+    for (k = 1; k <= COOP_WTAKE_BOOK && b == 0; k++) { /* (the latest first: with no copy here, w alone) */
+        CoopWTake *q = &s_wtake_book[(s_wtake_bn - k) & (COOP_WTAKE_BOOK - 1)];
+        if (q->on && q->w == w && (a == 0 || q->uid == uid))
+            b = q;
+    }
     if (b == 0) {
+        if (!ask && aid == me) {
+            coop_wtake_ev(&v, w, 0, aid); /* (our free take goes out as a guest's does) */
+            if (!coop_world_send(&v))
+                return -1;
+        }
         b = &s_wtake_book[s_wtake_bn];
-        s_wtake_bn = (u8)((s_wtake_bn + 1) % COOP_WTAKE_BOOK);
+        s_wtake_bn = (u8)((s_wtake_bn + 1) & (COOP_WTAKE_BOOK - 1));
         b->uid = uid;
         b->w = w;
         b->aid = (u8)aid;
         b->on = 1;
+        if (!ask)
+            return aid;
+        fresh = 1;
     } else if (b->aid == aid && !ask)
         return aid;
-    if (ask || b->aid != aid) {
-        coop_wtake_ev(&v, w, 1, b->aid);
-        coop_world_send(&v);
-        coop_wtake_verdict(&v);
+    coop_wtake_ev(&v, w, 1, b->aid);
+    if (!coop_world_send(&v) && b->aid == me) {
+        b->on = (u8)!fresh; /* (our own ask's verdict: as if not heard yet) */
+        return -1;
     }
+    coop_wtake_verdict(&v);
     return b->aid;
 }
 extern "C" int coop_world_take(dActor_c *a) {
     CoopWid w = coop_world_wid(a);
     CoopWorldEv e;
+    CoopWTakeMine *m;
     int aid, me = coop_world_me(), near = 0;
     if (!coop_world_on() || w == COOP_WID_NONE)
         return 1; /* (not shared: as retail) */
-    if (s_wtake_won_t != 0 && s_wtake_won == w)
-        return 1;
-    if (s_wtake_ask_t != 0 && s_wtake_ask == w)
-        return 0;
+    m = coop_wtake_mine(w, 0);
+    if (m != 0)
+        return m->won; /* (ours, the next touches too, with nothing more sent; asked or lost: nothing as long) */
     for (aid = 0; aid < 4 && !near; aid++) {
         daPly_c *p = aid == me ? 0 : coop_world_player(aid);
         if (p != 0) {
@@ -99,20 +133,19 @@ extern "C" int coop_world_take(dActor_c *a) {
         }
     }
     if (coop_world_am_authority()) {
-        near = coop_wtake_decide(w, me, near) != me;
+        aid = coop_wtake_decide(w, me, near);
+        if (aid < 0)
+            return 0; /* (the queue full: again at the next touch) */
+        near = aid != me;
     } else {
         coop_wtake_ev(&e, w, 0, near ? COOP_WTAKE_ASK : me);
-        if (!coop_world_send(&e) && near)
-            return 0; /* (the queue full: asked again at the next touch) */
+        if (!coop_world_send(&e))
+            return 0; /* (the queue full: again at the next touch, a free take too) */
     }
-    if (near) {
-        s_wtake_ask = w; /* (asked, or lost here: nothing as long) */
-        s_wtake_ask_t = COOP_WTAKE_HOLD;
-        return 0;
-    }
-    s_wtake_won = w; /* (ours: the next touches too, as long, with nothing more sent) */
-    s_wtake_won_t = COOP_WTAKE_HOLD;
-    return 1;
+    m = coop_wtake_mine(w, 1);
+    m->t = COOP_WTAKE_HOLD;
+    m->won = (u8)!near; /* (asked, or lost here: nothing as long) */
+    return !near;
 }
 /* a COOP_WEV_TAKE (coop_world_pkg_play) */
 static void coop_world_take_in(const CoopWorldEv *e) {
@@ -126,12 +159,13 @@ static void coop_world_take_in(const CoopWorldEv *e) {
 }
 /* each frame (coop_world_pkg_frame) */
 static void coop_wtake_frame(void) {
-    if (s_wtake_ask_t != 0)
-        s_wtake_ask_t--;
-    if (s_wtake_won_t != 0)
-        s_wtake_won_t--;
+    int k;
+    for (k = 0; k < COOP_WTAKE_MINE; k++)
+        if (s_wtake_mine[k].t != 0)
+            s_wtake_mine[k].t--;
     if (s_wtake_lvl != g_current_sublevel) {
         s_wtake_lvl = g_current_sublevel;
         MI_CpuClear8(s_wtake_book, sizeof(s_wtake_book));
+        MI_CpuClear8(s_wtake_mine, sizeof(s_wtake_mine));
     }
 }

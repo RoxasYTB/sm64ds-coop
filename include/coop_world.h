@@ -492,6 +492,9 @@ extern u32 g_coop_g7b_st[30];                         /* (the lab's counters: w_
 #define COOP_WH_GRAB 0xf0 /* wid grabbed: arg[1] its holder, arg[2] 1: the authority's ruling, arg[3..4] its collider the grab met */
 #define COOP_WH_BOOM 0xf1 /* wid (a Bob-omb its holder or thrower had) going off: arg[1..6] where (x, y, z, units) */
 #define COOP_WH_PUSHED 0xf2 /* wid (a push block) its pusher's push over: arg[1..6] where it stopped (x, y, z, units) */
+#define COOP_WH_LAND 0xf3 /* wid where it lies: arg[1..6] (x, y, z, units), arg[7] 1: broken. Its thrower's as its throw
+                             ends (a crate, a sign, a held shell: no snapshots; the others' copy put there once it lies
+                             still), or a crate broken anywhere (every copy broken) */
 #define COOP_WH_REL  0xf8 /* | how: wid let go: arg[1..6] where (x, y, z, units), arg[7] its holder's angle >> 8 */
 enum {
     COOP_WH_HOW_REL = 0, /* release_held_actor (nothing set) */
@@ -513,10 +516,11 @@ void coop_world_held_let(daPly_c *p, int how);    /* it lets go as a release how
 daPly_c *coop_world_held_hands(const dActor_c *a); /* the player that holds a here (0: none) */
 void coop_world_held_carry(daPly_c *p);           /* what it holds carried once its lift is past */
 /* lab counters: 0 grabs out 1 releases out 2 grabs in 3 releases in 4 puppets' grabs taken 5 grabs played
-   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid 9 frames another's Bob-omb waited for its BOOM (10-11 unused) 12 releases played
+   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid 9 frames another's Bob-omb waited for its BOOM 10 a riding puppet's shell found 12 releases played
    13 no collider known 14 our grabs refused 15 landed 16 Bob-ombs going off out 17 in, played 18 our
-   pushes over, out 19 the others', played */
-extern u16 g_coop_held_st[20];
+   pushes over, out 19 the others', played; 11 our crate's break out 20 our throw's landing out 21 another's
+   landing played 22 another's crate break played */
+extern u16 g_coop_held_st[24];
 
 /* ---- (WP-P) the doors' and star gates' ids ----
    load_door_objects spawns them with no death table id: each console gives

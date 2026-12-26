@@ -32,6 +32,14 @@
    no id), ridden by the puppet: it follows it and puffs out when its truth
    gets off (daShl_c::st_ridden_main), as there.
 
+   A thrown crate, sign or held shell (no snapshots: each console's copy
+   flies on its own, and a wall's bounce makes the small odds big) lies
+   where its thrower's came to rest: that goes out as it lands
+   (COOP_WH_LAND), and the others' copy is put there once it lies still. A
+   crate's break is no death (daObjBlockS_c::kill: STATE_BROKEN, back home,
+   again there later): one followed here (a token) that breaks out of any
+   hands goes out (COOP_WH_LAND, broken), and every copy breaks.
+
    A push block is its pusher's while pushed (our player's wall push,
    TerrainContactEvent::notify_wall_pushed: ours, its snapshots), and its
    last place goes out once the push is over (COOP_WH_PUSHED): a level
@@ -48,11 +56,12 @@
 #include "game/actors/enemy/bob_omb.h"
 #include "game/actors/object/push_block.h"
 #include "game/actors/item/koopa_shell.h"
+#include "game/actors/object/crate.h"
 
 extern daPly_c::MachineState st_swim, st_shell;
 extern "C" char s_shell_idle_state[], s_shell_ridden_state[]; /* (koopa_shell.cpp's ShlState records) */
 
-u16 g_coop_held_st[20]; /* (lab) */
+u16 g_coop_held_st[24]; /* (lab) */
 #define HST(i) (g_coop_held_st[i]++)
 
 #define COOP_WH_N 8          /* objects tracked at once */
@@ -84,6 +93,8 @@ struct CoopWhTok {
     s16 ang;      /* its holder's angle then */
     u8 still;     /* frames it has not moved (FLYING) */
     u8 boom;      /* 1: its going off sent (ours) or come (another's) */
+    u8 cst;       /* a crate's state last frame (0xff: not seen yet) */
+    u8 land;      /* 1: its thrower's landing place come (at), ours put there once it lies still */
     s32 F;        /* our frame of its last change */
 };
 static struct {
@@ -129,6 +140,7 @@ static CoopWhTok *coop_wh_new(CoopWid w) {
     old->holder = COOP_AID_NONE;
     old->off = COOP_WH_OFF_NONE;
     old->F = s_w.s.F;
+    old->cst = 0xff;
     return old;
 }
 static void coop_wh_level(void) {
@@ -318,6 +330,35 @@ static void coop_wh_boom_wait(CoopWhTok *t, daBmb_c *b) {
     HST(9);
 }
 
+/* ---- a throw's landing, a crate's break (COOP_WH_LAND) ---- */
+static int coop_wh_crate(const dActor_c *a) { return a->actor_id_value == PROFILE_BLOCK_S; }
+/* thrown, it lies where its thrower's came to rest (no snapshots: a crate, a sign, a held shell) */
+static int coop_wh_lies(const dActor_c *a) {
+    return a->actor_id_value == PROFILE_BLOCK_S || a->actor_id_value == PROFILE_TATEFUDA ||
+           a->actor_id_value == PROFILE_SHELL;
+}
+/* another's word: broken (a crate: ours too, out of any hands or mouth), or where its throw came to
+   rest (its thrower's: ours is put there once it lies still, coop_wh_frame) */
+static void coop_wh_land_in(dActor_c *a, const CoopWorldEv *e) {
+    CoopWhTok *t = coop_wh_tok(e->wid);
+    if (e->arg[7] != 0) {
+        s32 cs = ((daObjBlockS_c *)a)->m_state;
+        if (!coop_wh_crate(a) || coop_world_held_hands(a) != 0 || (cs & 1) || cs > daObjBlockS_c::STATE_BOUNCING)
+            return; /* (in hands, a mouth, spat out, or broken already: idle, thrown, bouncing only) */
+        ((daObjBlockS_c *)a)->kill();
+        if (t != 0) {
+            t->cst = daObjBlockS_c::STATE_BROKEN; /* (no word back) */
+            t->land = 0;
+        }
+        HST(22);
+        return;
+    }
+    if (t == 0 || t->holder != e->from || t->st == COOP_WH_HELD || t->rel != 0)
+        return; /* (not its thrower's word, or taken again) */
+    MI_CpuCopy8(e->arg + 1, t->at, sizeof(t->at));
+    t->land = 1;
+}
+
 /* ---- a push block (its packages: coop_world/w_push.inc) ---- */
 /* TerrainContactEvent::notify_wall_pushed (mods/terrain_actor.cpp), once retail's on_pushed ran:
    the wall our player pushed, for the level's push block package (each frame, w_push_one.inc) */
@@ -337,6 +378,10 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
         return 1;
     if (code == COOP_WH_BOOM) {
         coop_wh_boom_in(a, e);
+        return 1;
+    }
+    if (code == COOP_WH_LAND) {
+        coop_wh_land_in(a, e);
         return 1;
     }
     if (code < COOP_WH_REL) { /* a grab (code COOP_WH_GRAB) */
@@ -408,6 +453,7 @@ static void coop_wh_frame(void) {
     for (k = 0; k < COOP_WH_N; k++) {
         CoopWhTok *t = &s_wh.t[k];
         dActor_c *a;
+        int cs;
         if (t->wid == COOP_WID_NONE)
             continue;
         a = coop_world_find(t->wid);
@@ -424,6 +470,25 @@ static void coop_wh_frame(void) {
             else
                 coop_wh_boom_wait(t, (daBmb_c *)a);
         }
+        cs = coop_wh_crate(a) ? (u8)((daObjBlockS_c *)a)->m_state : daObjBlockS_c::STATE_IDLE; /* (else: as an idle one) */
+        if (cs == daObjBlockS_c::STATE_BROKEN) { /* (a crate broken here out of any hands: every copy breaks) */
+            if (t->cst < daObjBlockS_c::STATE_BROKEN && t->st != COOP_WH_HELD) {
+                coop_wh_send_at(a, t->wid, COOP_WH_LAND, 1);
+                HST(11);
+            }
+            t->land = 0; /* (no landing place for it: back home, and again there later) */
+        }
+        t->cst = (u8)cs;
+        /* its thrower's landing place: ours there once it lies still too (taken again: its holder's) */
+        if (t->land && t->st != COOP_WH_FLYING && (t->st == COOP_WH_HELD || cs == daObjBlockS_c::STATE_IDLE)) {
+            t->land = 0;
+            if (t->st == COOP_WH_FREE) {
+                coop_wh_put_at(a, t->at);
+                a->m_horz_speed = 0;
+                a->m_speed.y = 0;
+                HST(21);
+            }
+        }
         if (t->st == COOP_WH_HELD && t->holder < 4 && !coop_w_has(t->holder)) {
             daPly_c *q = coop_world_held_hands(a);
             if (q != 0 && q != g_players[0])
@@ -436,6 +501,10 @@ static void coop_wh_frame(void) {
             t->still = d < (2 << 12) ? (u8)(t->still + 1) : 0;
             if (t->rel == 0 && (t->still >= COOP_WH_STILL || (u32)(s_w.s.F - t->F) > COOP_WH_FLY)) {
                 t->st = COOP_WH_FREE; /* landed: anyone's again */
+                if (t->holder == me && t->cst != daObjBlockS_c::STATE_BROKEN && coop_wh_lies(a)) {
+                    coop_wh_send_at(a, t->wid, COOP_WH_LAND, 0); /* (our throw: where it lies) */
+                    HST(20);
+                }
                 HST(15);
             }
         }

@@ -348,6 +348,9 @@ static int coop_can_meet_why(void); /* (health_objects.inc) */
 static void coop_sync_start_state(void) { /* our start state, sent with every packet */
     if (g_players[0] == 0)
         return;
+    if (coop_get_sync()->dc[6] != (u16)(u32)g_players[0])
+        coop_own_entrance(); /* (a session that starts in our player's level_enter, before coop_sync_world saw it: its
+                                own entrance first, or every player stays on record id's spot, BitS 26/12) */
     s_sync.sx = g_players[0]->m_pos.x; s_sync.sy = g_players[0]->m_pos.y; s_sync.sz = g_players[0]->m_pos.z;
     s_sync.sry = g_players[0]->m_angle.y;
     s_sync.sch = (u8)((((dActor_c *)(void *)g_players[0])->create_param & 3) | (((coop_current_star() + 1) & 15) << 2));

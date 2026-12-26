@@ -17,15 +17,19 @@
       to the authority's snapshot. Its snapshot goes first in its record (coop_world_snap_now: 1 frame
       in 2, every frame for a second after a change), not through the core's scan (40 actors a frame).
    Each console plays the talks with its own player (intro, defeat) and spawns its own star or key
-   when its copy is beaten (once everywhere: the authority's event). The Big Bully's three
-   (LLL star 2, PROFILE_DONKETU spawned by it, no id of their own) are each console's, but a knock
-   and a fall in the lava on one console go to the others on the Big Bully's id (B4_MKNOCK,
-   B4_MDIE: the console whose copy fell decides, the first one), so it comes down everywhere once
-   they are beaten. The other Bullies (PROFILE_DONKETU with an id: LLL, its volcano, BFS) are the
-   nearest player's console's (COOP_WCF_NEAREST, hysteresis; ours once our player hits one:
-   COOP_WCF_CLAIM): the same answers out (B4_KNOCK, B4_MEGA), the same snapshot from their decider
-   through the core's scan, their fall in the lava or a pit their decider's (B4_DIE), told again to
-   a newcomer. Each console spawns its own coin when its copy sinks, as for a broken box.
+   when its copy is beaten (once everywhere: the authority's event). The camera rule (WP-S, user
+   26/12): the star's or the key's cinematic, Chief Chilly's talk at his end, are the console's whose
+   player beat the boss (its last hitter, named by the authority: B4_LAVA, B4_MEGA, B4_CSTATE); every
+   other console sees them with its own camera and controls (COOP_ACTOR_CINE, coop_native/cine.inc).
+   The Big Bully's three (LLL star 2, PROFILE_DONKETU spawned by it, no id of their own) are each
+   console's, but a knock and a fall in the lava on one console go to the others on the Big Bully's
+   id (B4_MKNOCK, B4_MDIE: the console whose copy fell decides, the first one), so it comes down
+   everywhere once they are beaten. The other Bullies (PROFILE_DONKETU with an id: LLL, its volcano,
+   BFS) are the nearest player's console's (COOP_WCF_NEAREST, hysteresis; ours once our player hits
+   one: COOP_WCF_CLAIM): the same answers out (B4_KNOCK, B4_MEGA), the same snapshot from their
+   decider through the core's scan, their fall in the lava or a pit their decider's (B4_LAVA,
+   B4_DIE), told again to a newcomer. Each console spawns its own coin when its copy sinks, as for a
+   broken box.
    Resident here: what every level with Bullies runs (LLL, its volcano, SL, BFS: our player's doing
    and a fall out, their answers played, the other Bullies' class). Each boss's own (its class, its
    snapshot, what a console that came finds of it) is its level's, in that level's overlay: the Big
@@ -63,9 +67,11 @@ extern DaObjEwbIceState s_ewb_ice_report_state, s_ewb_ice_sink_state, s_ewb_ice_
    9 ice out 10 ice played 11 decisive held (not the authority) 12 edge hits asked 13 locks
    released 14 locks run out 15 snapshots dropped (another state, or ours held) 16 a console that
    came put where the fight is (Chief Chilly's intro skipped, the Big Bully down at once) 17 frames
-   Chief Chilly's intro waited 18 bosses gone at once (beaten before we came) */
-/* the boss here, each frame (the lab: /api/mem): x, y, z (units), state, hits (Chief Chilly) or
-   the Big Bully's count, our frame, its id, the ice broken here (bit: B index, C 8 + index, A 16).
+   Chief Chilly's intro waited 18 bosses gone at once (beaten before we came) 19 Chief Chilly's end
+   another player's here (no talk, no camera: his end at once) */
+/* the boss here, each frame (the lab: /api/mem): x, y, z (units), state, hits | back << 4 | mark << 8
+   (Chief Chilly) or the Big Bully's count, our frame, its id, the ice broken here (bit: B index, C 8 +
+   index, A 16).
    Test builds only (COOP_DEBUG): the release keeps none of them */
 #if COOP_DEBUG
 u32 g_coop_b4_st[20];
@@ -91,12 +97,14 @@ enum {
     B4_KNOCK = 0x41,  /* (a Bully) knocked back: [1] walk anim (1) | our frame << 1, [2] its course >> 8,
                          [3] its speed (units), [4..7] x, z where it was (units) */
     B4_MEGA = 0x42,   /* (a Bully) sent flying by a mega player: [1] its aid, [2..3] its course */
-    B4_DIE = 0x43,    /* (a Bully, its decider: a boss's, the authority) in the lava (0) or a pit (1), or
-                         gone long ago (2: the authority to a newcomer): [1] how | height over the
-                         lava << 2, [2..7] x, y, z (units) */
+    B4_DIE = 0x43,    /* (a Bully, its decider: a boss's, the authority) in a pit (1), or gone long ago
+                         (2: the authority to a newcomer): [1] how | height over the lava << 2 (how 0,
+                         the lava: B4_LAVA), [2..7] x, y, z (units) */
     B4_MKNOCK = 0x44, /* | k (1..3): one of the Big Bully's three knocked back (on the Big Bully's id): as B4_KNOCK */
     B4_MDIE = 0x48,   /* | k (1..3): one of the three in the lava or a pit (the console whose copy fell): as B4_DIE;
                          [1] bit 1: told again for a newcomer (gone at once, counted) */
+    B4_LAVA = 0x4c,   /* | aid (0..3): (a Bully, its decider) in the lava, as B4_DIE how 0; aid the player whose
+                         knock sent it there (a boss's star: that player's cinematic, coop_b4_ots_by) */
     B4_CHIT = 0x51,   /* (Chief Chilly) hit: [1] 0 while he chases (A), 1 at the edge (asked of the
                          authority) | our frame << 1, [2] course >> 8, [3] speed, [4..7] x, z */
     B4_CBUMP = 0x52,  /* (Chief Chilly) turned back after hurting our player: as B4_CHIT */
@@ -300,14 +308,21 @@ static CoopWid coop_b4_dk(daOts_c *o) {
     return coop_world_wid(o);
 }
 
-/* check_floor_death, its fall its decider's alone (bully_base.cpp's, + B4_DIE on its id w): a boss's,
-   the authority's */
+/* (WP-S's camera rule) a boss Bully's last hitter, aid: its mark (COOP_ACTOR_CINE), which its star takes
+   as it comes out (coop_native/cine.inc: the star's cinematic on that player's console alone). The
+   others spawn no star: no mark */
+static void coop_b4_ots_by(daOts_c *o, int aid) {
+    if (o->actor_id_value != PROFILE_DONKETU)
+        COOP_ACTOR_CINE(o) = (u8)((COOP_ACTOR_CINE(o) & ~7) | (aid + 1));
+}
+/* check_floor_death, its fall its decider's alone (bully_base.cpp's, + B4_DIE, B4_LAVA on its id w): a
+   boss's, the authority's */
 static void coop_b4_ots_floor(daOts_c *o, CoopWid w) {
     daOts_c::BullyTail &t = o->tail();
     dBgCh_Gnd rg;
     FxVec3 v;
     s32 dy;
-    int r;
+    int r, by;
     u8 arg[8];
     v.x = o->m_pos.x;
     v.y = o->m_pos.y + t.m_model_y_offset + FX32_CONST(150);
@@ -340,6 +355,13 @@ static void coop_b4_ots_floor(daOts_c *o, CoopWid w) {
         t.m_state = daOts_c::STATE_REMOVE;
     }
     arg[0] = B4_DIE;
+    if (r == SURFACE_TYPE_LAVA) { /* (its star its last hitter's: ours if our player's attack met it last, or none) */
+        by = COOP_ACTOR_CINE(o) & 7;
+        if (by == 0)
+            by = (s_w.s.me & 3) + 1;
+        coop_b4_ots_by(o, by - 1);
+        arg[0] = (u8)(B4_LAVA | (by - 1));
+    }
     arg[1] = (u8)((r == SURFACE_TYPE_LAVA ? 0 : 1) | (dy > 31 ? 31 : dy) << 2);
     coop_b4_put_xyz(&o->m_pos, arg + 2);
     if (o->actor_id_value == PROFILE_DONKETU) {
@@ -363,6 +385,7 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
         return;
     MI_CpuClear8(arg, sizeof(arg));
     if (code == B4_KNOCK && o->m_death_state != ds0 && o->m_death_state == ENEMY_DEATH_INVINCIBLE_CHAR) {
+        coop_b4_ots_by(o, s_w.s.me & 3);
         arg[0] = B4_MEGA;
         arg[1] = (u8)(s_w.s.me & 3);
         coop_w_put16(arg + 2, (u16)o->m_prev_angle.y);
@@ -377,6 +400,7 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     }
     if (t.m_state != daOts_c::STATE_KNOCKED_BACK || st0 == daOts_c::STATE_KNOCKED_BACK)
         return;
+    coop_b4_ots_by(o, s_w.s.me & 3);
     arg[0] = (u8)code;
     arg[1] = (u8)((coop_b4_ots_anim(o) == B4_OTS_WALK ? 1 : 0) | (u32)(s_w.s.F & 0x7f) << 1);
     arg[2] = (u8)((u16)o->m_prev_angle.y >> 8);
@@ -512,6 +536,7 @@ static int coop_b4_knock_in(daOts_c *o, const CoopWorldEv *e) {
     s32 now, d;
     if (t.m_state == daOts_c::STATE_KNOCKED_BACK)
         return 0;
+    coop_b4_ots_by(o, e->from);
     d = coop_b4_slide((s32)e->arg[3] << 12, t.m_horz_decel, coop_b4_age(e->arg[1] >> 1), &now);
     coop_b4_put_at(o, coop_b4_g16(e->arg + 4) << 12 | 0x800, coop_b4_g16(e->arg + 6) << 12 | 0x800, c, d);
     o->m_prev_angle.y = c;
@@ -559,18 +584,24 @@ static void coop_b4_die_in(daOts_c *o, const CoopWorldEv *e) {
 static void coop_b4_bully_in(daOts_c *o, const CoopWorldEv *e, CoopB4Dk *dk) {
     daOts_c::BullyTail &t = o->tail();
     FxVec3 p;
+    int c = e->arg[0];
     if (o->m_death_state != 0 || t.m_state >= daOts_c::STATE_DYING) {
         B4_ST(6);
         return;
     }
-    switch (e->arg[0]) {
+    if ((c & 0xfc) == B4_LAVA) { /* (in the lava: its star its hitter's) */
+        coop_b4_ots_by(o, c & 3);
+        c = B4_DIE;
+    }
+    switch (c) {
     case B4_KNOCK:
         if (!coop_b4_knock_in(o, e)) {
             B4_ST(6); /* (retail's: no second knock while knocked back) */
             return;
         }
         break;
-    case B4_MEGA: /* kill_by_invincible_char, its 1-up count its player's own */
+    case B4_MEGA: /* kill_by_invincible_char, its 1-up count its player's own (its star its player's) */
+        coop_b4_ots_by(o, e->arg[1] & 3);
         o->m_flags &= ~0x10000001u;
         o->m_prev_angle.y = (s16)coop_w_get16(e->arg + 2);
         o->m_horz_speed = FX32_CONST(10);

@@ -127,6 +127,9 @@ static void coop_wclk_hold_frame(u32 t) {
     s_wn.hpend = s_wn.hran = 0;
     if (g_current_sublevel != s_wn.lv || s_level_age < s_wn.la) { /* a level's first frame */
         s_wn.lv = g_current_sublevel;
+        if (s_wn.hold != 0)
+            g_coop_fade_hold = 0; /* (ours of the level before, not let go: its count, 2 s at most, would hold this one's
+                                     fade with nothing here to let it go; coop_pace.cpp's put back to 0. G7b's review) */
         s_wn.hold = 0;
         if (s_level_age < 4 && (coop_wclk_others_in() || COOP_WCLK_HOLD_MORE())) {
             g_coop_fade_hold = coop_world_on() ? COOP_WCLK_HOLD : 2 * COOP_WCLK_HOLD;

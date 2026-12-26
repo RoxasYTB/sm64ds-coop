@@ -472,7 +472,8 @@ static void coop_wride_news_put(const dActor_c *a, u8 *d) {
 }
 static int coop_wride_news_want(const dActor_c *a) {
     const daObjCvNewsLift_c *n = (const daObjCvNewsLift_c *)a;
-    s32 since = s_w.s.F - s_wride_news.F;
+    u32 since = (u32)(s_w.s.F - s_wride_news.F); /* (unsigned: a session begun again, its frame back to 0, makes it
+                                                    due at once, not after the old count) */
     if (n->m_lowered_platform != s_wride_news.low || n->m_bumped != s_wride_news.bump)
         return 1; /* (a new button, a bump: now) */
     if (n->m_lowered_platform < 0 && n->m_reset_timer == 0)
@@ -773,7 +774,8 @@ static void coop_wride_go_look(dActor_c *a, CoopWid w) {
         s_wride_go.look = w; /* (it waits under our player) */
     else if (st != 2)
         s_wride_go.look = COOP_WID_NONE; /* (one our player just left armed: looked at once more, it leaves at its next update) */
-    if (s_wride_go.wid != COOP_WID_NONE && s_w.s.F - s_wride_go.F >= COOP_WRIDE_GO_AGAIN) {
+    if (s_wride_go.wid != COOP_WID_NONE && (u32)(s_w.s.F - s_wride_go.F) >= COOP_WRIDE_GO_AGAIN) { /* (unsigned: a
+           member's join begins the session again, its frame back to 0: due at once, not 18 s on) */
         b = coop_world_find(s_wride_go.wid);
         s_wride_go.F = s_w.s.F; /* (the next look in 2 s) */
         if (b == 0 || coop_wride_go_st(b, &since, 0) != 0)

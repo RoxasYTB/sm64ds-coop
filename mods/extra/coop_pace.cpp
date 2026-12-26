@@ -852,12 +852,14 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    the lab's cmd 3 waiting for a level (24 bytes of lab.inc).
    4 less for the actor index's per-ID tables sized by PROFILE_COUNT (coop_alist.cpp: its
    clear loop's bound, 391, from a literal now).
+   16 more in lean and 16 less in release for l12's 496 bytes (G5's walker put back on
+   its ledge, B's held meetings).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
-#elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+#elif COOP_NOLS
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

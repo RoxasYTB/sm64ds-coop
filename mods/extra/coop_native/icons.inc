@@ -430,6 +430,8 @@ extern "C" dFader_c *g_scene_fader; /* the scene's fade (dScene_c::set_faders) *
 #define COOP_FADE_STUCK_FRAMES 10
 #define COOP_FADE_RESUME_FRAMES 30 /* (the scene's own fade: scene_base.cpp SCENE_FADE_FRAMES) */
 static u8 s_fade_stuck;
+extern "C" u8 g_coop_fade_unstick_n; /* (its count, for the gates of a build with no journal: lean, release) */
+u8 g_coop_fade_unstick_n;
 static void coop_fade_unstick(void) {
     dFader_c *f = g_scene_fader;
     if (g_next_sublevel < 0 || f == 0 || f->speed != 0 || !f->is_between_start_and_end() ||
@@ -440,6 +442,7 @@ static void coop_fade_unstick(void) {
     if (++s_fade_stuck < COOP_FADE_STUCK_FRAMES)
         return;
     s_fade_stuck = 0;
+    g_coop_fade_unstick_n++;
     coop_log(269, f->curr_interp, g_next_sublevel, 0);
     (void)f->set_backward_time(COOP_FADE_RESUME_FRAMES, 0);
 }

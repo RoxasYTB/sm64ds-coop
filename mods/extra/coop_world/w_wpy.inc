@@ -45,6 +45,9 @@ enum { COOP_WPY_IN, COOP_WPY_SPIT, COOP_WPY_GONE, COOP_WPY_EGG };
 #define COOP_WPY_ROOM      0x2400   /* the actors' heap's largest block kept above this by a copy (BoB, WF, SSL, RR in 4P) */
 #define COOP_WPY_DOOM      6        /* frames a copy in flight has left once its egg burst */
 #define COOP_WPY_EGGS      8        /* ours (one behind, the rest in flight) and the others' copies */
+#ifndef COOP_FAR_BELOW
+#define COOP_FAR_BELOW (-0x20000000) /* (coop_native/actor_fixes.inc's: y of a puppet parked below every level) */
+#endif
 
 #if COOP_STATS /* (none in a lean or release build) */
 extern "C" u32 g_coop_wpy_st[16];
@@ -74,10 +77,12 @@ static struct {
     s8 lv;         /* the level the table is for */
     u8 num;        /* our last egg's number */
     u8 nd;         /* 1: no damage set for a copy's hit, till the next frame */
+    u8 mask;       /* the session's members at the last frame (one gone: coop_wpy_let_go) */
     dActor_c *mouth; /* the object in our mouth, announced */
     u32 muid;
     CoopWid mwid;
-    struct { dActor_c *x; u32 uid; } pm[4]; /* what we put in each puppet's mouth (let go if the session ends) */
+    struct { dActor_c *x; u32 uid; FxVec3 at; } pm[4]; /* what we put in each puppet's mouth (let go if the session ends or
+                                                          its member leaves), where it was while its puppet was not parked */
     CoopWpyEgg eg[COOP_WPY_EGGS];
 } s_wpy;
 
@@ -235,25 +240,59 @@ static void coop_wpy_eggs(daPly_c *me, int aid) {
     }
 }
 
+/* what aid a's puppet holds in its mouth here, let go: its swallow will not come (the session ended, or a
+   left it). Where it was before its puppet was parked (COOP_FAR_BELOW): in the frame between, it followed
+   its eater under the level. eggs: its copies burst too (its owner's world is its own now; its puppet's
+   queue let go of the one behind it) */
+static void coop_wpy_let_go(int a, int eggs) {
+    dActor_c *x = s_wpy.pm[a].x;
+    CoopWpyEgg *c;
+    if (coop_wpy_alive(x, s_wpy.pm[a].uid) && (x->m_flags & COOP_WPY_IN_MOUTH)) {
+        x->m_flags &= ~COOP_WPY_FLAGS;
+        x->m_eating_player = 0;
+        x->m_pos = s_wpy.pm[a].at;
+        x->m_prev_pos = s_wpy.pm[a].at;
+    }
+    s_wpy.pm[a].x = 0;
+    if (!eggs)
+        return;
+    for (c = s_wpy.eg; c < s_wpy.eg + COOP_WPY_EGGS; c++)
+        if (c->e != 0 && c->from == a) {
+            if (coop_wpy_alive(c->e, c->uid)) {
+                daPly_c *p = c->e->m_player;
+                if (p != 0 && COOP_WPY_IS_YOSHI(p) && p->m_held_obj_queue[0] == c->e)
+                    p->m_held_obj_queue[0] = 0;
+                c->e->burst_and_pay_out();
+            }
+            c->e = 0;
+        }
+}
+
 static void coop_wpy_frame(void) {
     int a;
+    u32 gone;
     if (s_wpy.nd != 0) /* (a copy's hit in the last frame took nothing) */
         *s_wpy_nd = s_wpy.nd = 0;
     if (!s_w.on || s_wpy.lv != g_current_sublevel) {
-        if (s_wpy.lv == g_current_sublevel) /* (the session ended here: what the puppets' mouths hold let go
-                                                where it is, before they are parked) */
-            for (a = 0; a < 4; a++) {
-                dActor_c *x = s_wpy.pm[a].x;
-                if (coop_wpy_alive(x, s_wpy.pm[a].uid) && (x->m_flags & COOP_WPY_IN_MOUTH)) {
-                    x->m_flags &= ~COOP_WPY_FLAGS;
-                    x->m_eating_player = 0;
-                }
-            }
+        if (s_wpy.lv == g_current_sublevel) /* (the session ended here) */
+            for (a = 0; a < 4; a++)
+                coop_wpy_let_go(a, 0);
         MI_CpuClear8(&s_wpy, sizeof(s_wpy)); /* (another level: its actors are gone) */
         s_wpy.lv = g_current_sublevel;
         if (!s_w.on)
             return;
     }
+    for (a = 0; a < 4; a++) { /* (each puppet's mouthful: where it is, its eater not parked, nor it under the level) */
+        dActor_c *x = s_wpy.pm[a].x;
+        if (coop_wpy_alive(x, s_wpy.pm[a].uid) && x->m_eating_player != 0 &&
+            x->m_eating_player->m_pos.y != COOP_FAR_BELOW && x->m_pos.y > COOP_FAR_BELOW / 2)
+            s_wpy.pm[a].at = x->m_pos;
+    }
+    gone = s_wpy.mask & ~s_w.s.mask & 15; /* (members gone, the session going on: coop_w_members) */
+    s_wpy.mask = s_w.s.mask;
+    for (a = 0; a < 4; a++)
+        if ((gone >> a) & 1)
+            coop_wpy_let_go(a, 1);
     if (g_players[0] != 0)
         coop_wpy_eggs(g_players[0], s_w.s.me & 3);
 }
@@ -282,6 +321,7 @@ static void coop_wpy_level_in(const CoopWorldEv *e) {
             coop_wpy_eaten(x);
             s_wpy.pm[from].x = x;
             s_wpy.pm[from].uid = x->unique_id;
+            s_wpy.pm[from].at = x->m_pos;
             return;
         }
         s_wpy.pm[from].x = 0;

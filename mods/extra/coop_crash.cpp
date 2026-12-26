@@ -646,7 +646,7 @@ static void coop_crash_text(int names) {
         coop_crash_symbol_open();
     s_crash.ovPc = coop_crash_overlay_code(s_crash.pc);
     s_crash.ovLr = coop_crash_overlay_code(s_crash.lr);
-    coop_crash_row(0, "CO-OP v%X.%X.%X  %s", (COOP_PROTO >> 8) & 15, (COOP_PROTO >> 4) & 15, COOP_PROTO & 15,
+    coop_crash_row(0, "CO-OP v%d.%d.%d  %s", COOP_VERSION_MAJOR, COOP_VERSION_MINOR, COOP_VERSION_PATCH,
                s_crash_kind[s_crash.type <= COOP_CR_TERMINATE ? s_crash.type : 0]);
     coop_crash_at(2, "PC", s_crash.pc, names);
     coop_crash_at(4, "LR", s_crash.lr, names);

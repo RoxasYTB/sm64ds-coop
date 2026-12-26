@@ -679,6 +679,19 @@ def ov075_final(text):
 # `#pragma section coop_lvNN begin` (NN: the level, SUBLEVEL_*, two digits; include/coop_world.h).
 LEVEL_OV0, LEVELS = 8, 52
 LEVEL_SEC = re.compile(r"\.coop_lv(\d\d)(_bss)?")
+# The slot all level overlays share is reserved whole: the biggest retail level overlay's size
+# (OV030, 19,744 bytes) + LEVEL_SLOT_RESERVE (the coordinator's rule of 26/12, 05:18: 21,792 bytes,
+# the arena paid once). link_and_rom places the slot's children (OV061 and every overlay after it)
+# and the arena past it, so they move up once by the reserve. A level overlay that grows into the
+# reserve moves nothing. One past the slot fails the build (level_report).
+LEVEL_SLOT_RESERVE = 2048
+
+
+def level_slot(ref):
+    """(the biggest retail level overlay, the slot's size: its size + LEVEL_SLOT_RESERVE)"""
+    ovs = [f"OV{LEVEL_OV0 + k:03d}" for k in range(LEVELS)]
+    big = max(ovs, key=lambda o: ref[f"{o}_BSS_END"] - ref[f"{o}@base"])
+    return big, ref[f"{big}_BSS_END"] - ref[f"{big}@base"] + LEVEL_SLOT_RESERVE
 
 
 def level_sections():
@@ -708,24 +721,28 @@ def level_final(text):
 
 
 def level_report(ref, s):
-    """each level overlay of ours: its growth, the room left in the levels' slot (the biggest retail
-    level overlay's size); the slot's own growth (every overlay after it and the arena moved)"""
-    lvs = sorted({lv for lv, _ in level_sections()})
-    if not lvs:
-        return {}
+    """each level overlay of ours: its growth and the room it has left in the levels' slot
+    (level_slot: the biggest retail level overlay's size + the reserve). A level overlay past the
+    slot fails the build: every overlay after the slot and the arena would move again"""
     ovs = [f"OV{LEVEL_OV0 + k:03d}" for k in range(LEVELS)]
+
     def size(q, o):
         return q[f"{o}_BSS_END"] - q[f"{o}@base"]
-    slot = max(size(ref, o) for o in ovs)
+    big, slot = level_slot(ref)
+    over = [(o, size(s, o) - slot) for o in ovs if size(s, o) > slot]
+    if over:
+        sys.exit(f"!! levels: past the slot ({slot:,} bytes: {big} + {LEVEL_SLOT_RESERVE:,}): "
+                 + ", ".join(f"{o} {n:+,} bytes" for o, n in over)
+                 + " (code of that level's own out of its overlay, or less of it)")
     rep = {}
-    for lv in lvs:
+    for lv in sorted({lv for lv, _ in level_sections()}):
         o = ovs[lv]
         rep[o] = {"level": lv, "grew": size(s, o) - size(ref, o), "room": slot - size(s, o)}
         log(f"levels: {o} (level {lv}) {rep[o]['grew']:+,} bytes, {rep[o]['room']:,} left in the slot")
-    grew = max(size(s, o) for o in ovs) - slot
-    if grew > 0:
-        log(f"!! levels: the slot grew {grew:+,} bytes: every overlay after it and the arena moved up")
-    return {"levelOverlays": rep, "levelSlotGrew": max(grew, 0)}
+    full = max(ovs, key=lambda o: size(s, o))
+    log(f"levels: the slot {slot:,} bytes ({big} + {LEVEL_SLOT_RESERVE:,}), the fullest {full}: "
+        f"{slot - size(s, full):,} left")
+    return {"levelOverlays": rep, "levelSlot": slot, "levelSlotGrew": 0}
 
 
 LV_LINE = re.compile(r"^\s*COOP_LV\(\s*(\w+)\s*,\s*(\w+)\s*,", re.M)
@@ -851,7 +868,20 @@ def link_and_rom(lcf_text, objects_txt):
     ref, new = MB.symbols(BUILD / "retail-ref" / "final.o"), MB.symbols(first)
     ovs = MB.overlay_ids(lcf_text)
     groups = MB.ambiguity_groups(REPO / "config" / "rom", ovs)
-    bases, d = MB.place_overlays(ref, new, lcf_text, groups)
+    # the levels' slot reserved whole (level_slot): for the placement, the biggest retail level
+    # overlay ends at its base + the slot. It then counts as grown: a pointer group holding it and an
+    # overlay loaded after it would be split, its pointers left to the audit. None does today; if
+    # one ever did, the build stops here rather than split it without a word.
+    big, slot = level_slot(ref)
+    MB.place_overlays(ref, new, lcf_text, groups)
+    split0 = [sorted(g) for g in MB.place_overlays.split]
+    seen = dict(new)
+    seen[f"{big}_BSS_END"] = max(new[f"{big}_BSS_END"], new[f"{big}@base"] + slot)
+    bases, d = MB.place_overlays(ref, seen, lcf_text, groups)
+    more = [g for g in MB.place_overlays.split if sorted(g) not in split0]
+    if more:
+        sys.exit(f"!! levels: reserving the slot splits pointer group(s) {more} (fast_mod_build.level_slot)")
+    log(f"levels: the slot reserved, {slot:,} bytes ({big} {new[big + '_BSS_END'] - new[big + '@base']:,} + the rest)")
     report["mainGrowth"] = new["ARM9_BSS_END"] - ref["ARM9_BSS_END"]
     report["overlayShift"] = {o: d[o] for o in ovs}
     report["groupsSplit"] = MB.place_overlays.split

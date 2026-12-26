@@ -143,8 +143,10 @@ static void coop_wr_nk_post(daRNk_c *k) {
         g_msg_choice_result = s_wr.choiceKeep;
         s_wr.choiceSet = 0;
     }
-    if (s_wr.st == daRNk_c::STATE_WAIT_FOR_PLAYER && st == daRNk_c::STATE_OFFER_RACE && !coop_wr_busy()) {
-        coop_world_claim(s_wr.wid); /* (our player talks to him: ours) */
+    if (s_wr.st == daRNk_c::STATE_WAIT_FOR_PLAYER && st == daRNk_c::STATE_OFFER_RACE && !coop_wr_busy() &&
+        k->m_player != 0 && k->m_player->create_param == PLAYER_CHAR_MARIO) {
+        coop_world_claim(s_wr.wid); /* (Mario talks to him: ours. He races Mario only: another player's chat
+                                       claims nothing, or it could turn down Mario's yes at the same moment) */
         WRST(18);
     }
     if (st == daRNk_c::STATE_RACE && sp >= COOP_WR_NK_RUN && !s_wr.launched && dec) {

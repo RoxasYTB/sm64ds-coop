@@ -349,6 +349,10 @@ static void coop_spread_step(void) {
    session starts when both are in it (coop_meet_now). */
 extern "C" void coop_ping_reset(void); /* coop_actors.cpp: the pictures' meshes due */
 void coop_native_begin(void) {
+    if (g_mb_segment_buffer != 0) /* (alone: no runtime) */
+        coop_get_sync()->dc[6] = 0; /* a new player: its own entrance due (coop_own_entrance). The marker alone never
+                                       saw one after the first level: every level's heap puts our player at one
+                                       address (0x021af578 in BitS and BoB, 26/12), the 4 on record id's spot */
     coop_egg_reset(); /* the stage's palette VRAM starts over */
     coop_ping_reset();
     if (!coop_native())

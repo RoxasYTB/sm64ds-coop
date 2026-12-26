@@ -226,37 +226,43 @@ static int coop_b1_peer_here(void) {
             return 1;
     return 0;
 }
-/* 1: states from two other consoles or more seen (3 or 4 players: one reaches another child through the host's relay,
-   in slices; a console gone stays counted, it only waits longer) */
-static int coop_b1_many(void) {
-    int a, n = 0, me = coop_get_local_aid();
-    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
-        const CoopPlayerState *st = coop_get_peer_state(a);
-        if (a != me && st != 0 && st->magic != 0)
-            n++;
-    }
-    return n > 1;
+extern "C" const CoopPlan *coop_plan_4(void); /* (coop_four.cpp) the host's plan: its own, a child's newest from it */
+/* 1: the host's plan gives us a session with another console: a number is given to two consoles or more in one level,
+   or to the newcomers of a session running there (four_sessions.inc); ours of the level we left goes while we load
+   (our level none). The others' states come too late for it with 3 or 4 players: a child's reaches another child in
+   slices through the host's relay, ~20 frames (lab, l7 key k7b1b: two children saw nobody in 8 frames, his intro
+   camera theirs 10 frames, l8), and the plan had theirs at clock 5-7 */
+static int coop_b1_planned(void) {
+    const CoopPlan *pl = coop_plan_4();
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    u8 g = (u8)(pl->pl[me] >> 3);
+    if (g == 0)
+        return 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++)
+        if (a != me && (u8)(pl->pl[a] >> 3) == g)
+            return 1;
+    return 0;
 }
 /* (co-op, no session in his level yet: others may be coming in with ours, 26/12 15:14 in the lab: his intro camera
    begun on both consoles at his first frame, 5 frames before their session) his intro camera held back. For
    COOP_B1_CAM_LOOK_F frames it looks for another player in his level: none, it begins (ours alone, or the first to
    come: his decider when the others come; 26/12 15:37 in the lab, alone, the whole wait showed our own camera
    through the level's star wipe, then a cut); one, it waits for the session, at most COOP_B1_CAM_WAIT_F frames
-   (ours alone then: his intro as retail's, a little late). With 3 or 4 players no look (the others' states come late):
-   it waits for a session COOP_B1_CAM_WAIT4_F frames. In the session it begins on his decider's console only, its
+   (ours alone then: his intro as retail's, a little late). A session the host's plan gave us with another console
+   holds it too, up to COOP_B1_CAM_FINAL_F frames. In the session it begins on his decider's console only, its
    authority final (coop_b1_cine) */
 static void coop_b1_cam_wait(daKpa_c *k) {
-    int many;
+    int plan;
     if (k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO) {
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_RELEASE;
         return;
     }
-    many = coop_b1_many();
-    if (!many && !s_b1.camSeen && s_b1.camWaitF < COOP_B1_CAM_WAIT_F && coop_is_active())
+    plan = coop_is_active() && coop_b1_planned();
+    if (!s_b1.camSeen && s_b1.camWaitF < COOP_B1_CAM_WAIT_F && coop_is_active())
         s_b1.camSeen = (u8)coop_b1_peer_here();
-    if (!coop_is_active() || s_b1.camWaitF >= (many ? COOP_B1_CAM_WAIT4_F : COOP_B1_CAM_WAIT_F) ||
-        (!many && !s_b1.camSeen && s_b1.camWaitF >= COOP_B1_CAM_LOOK_F)) {
+    if (!coop_is_active() || s_b1.camWaitF >= (plan ? COOP_B1_CAM_FINAL_F : COOP_B1_CAM_WAIT_F) ||
+        (!plan && !s_b1.camSeen && s_b1.camWaitF >= COOP_B1_CAM_LOOK_F)) {
         s_b1.camWaitF = COOP_B1_CAM_BEGUN;
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_START;

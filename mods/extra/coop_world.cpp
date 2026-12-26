@@ -180,6 +180,7 @@ static void coop_w_prune(void) {
 /* ---- who decides ---- */
 extern "C" u8 coop_world_authority(void) { return s_w.on ? s_w.auth : (u8)(s_w.s.me & 3); }
 extern "C" int coop_world_am_authority(void) { return coop_world_authority() == (s_w.s.me & 3); }
+extern "C" int coop_world_auth_final(void) { return s_w.on && s_w.authMask != 0xff; } /* (coop_w_pick_auth: for the packages' waits, B4's and WP-W's) */
 extern "C" u8 coop_world_owner(CoopWid w) {
     u8 o;
     if (w >= COOP_WID_DIDS || !s_w.on)

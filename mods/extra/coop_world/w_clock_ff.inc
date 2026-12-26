@@ -45,6 +45,8 @@ struct CoopWClkFf {
 static struct { /* (one place: Thumb's literals; the overlay's bss: none at TTC's load) */
     u8 F, band;  /* frames (their low byte); the band of the cycles kept */
     u16 lam[15]; /* the cycle of the first one of each of TTC's profiles (108-122) seen twice */
+    u16 no;      /* (G7b's review of 7429b99) the profiles given up in this band (no cycle within COOP_WCLK_FF_LMAX):
+                    CAN 0 for them, the net's copy past COOP_WCLK_COPY_AT as before l7, not 30000 updates replayed */
     CoopWClkFf c[COOP_WCLK_FFN];
 } s_wff;
 #if COOP_DEBUG
@@ -141,9 +143,11 @@ static int coop_wclk_ff_walk(dActor_c *a, CoopWClkFf *c, int mode, s32 k) {
 /* its state at its tick now: Brent's, a cycle seen once then again */
 static void coop_wclk_ff_see(dActor_c *a, CoopWClkFf *c) {
     u32 t, d;
-    if (c == 0 || c->st == 3)
+    if (c == 0)
         return;
-    c->fr = s_wff.F;
+    c->fr = s_wff.F; /* (seen: kept, its jump to come too; G7b's review of 7429b99) */
+    if (c->st == 3)
+        return;
     t = coop_wclk_tick(a);
     if (t == c->tl)
         return; /* (seen: no update since) */
@@ -182,7 +186,8 @@ static void coop_wclk_ff_see(dActor_c *a, CoopWClkFf *c) {
         c->lam = 0;
         c->pw = 1;
     } else if ((c->pw <<= 1) > COOP_WCLK_FF_LMAX) {
-        c->st = 0; /* (none: replayed) */
+        c->st = 0; /* (none: replayed, its profile given up in this band) */
+        s_wff.no |= (u16)(1u << (a->actor_id_value - 108));
         return;
     }
     coop_wclk_ff_walk(a, c, 0, 0); /* (Brent's tortoise here; or the cycle's first state) */
@@ -215,7 +220,7 @@ static s32 coop_lv27_wclk_ff_clk(dActor_c *a, int op, s32 e, int n) {
     if (!COOP_WCLK_FF_PROF(a))
         return 0;
     if (op == COOP_LV_CLK_CAN)
-        return g_level_entry_band != COOP_TTC_RANDOM;
+        return g_level_entry_band != COOP_TTC_RANDOM && !(s_wff.no >> (a->actor_id_value - 108) & 1);
     c = coop_wclk_ff_find(a);
     if (op == COOP_LV_CLK_SEE) {
         coop_wclk_ff_see(a, c);
@@ -227,7 +232,7 @@ static s32 coop_lv27_wclk_ff_clk(dActor_c *a, int op, s32 e, int n) {
     }
     if (c != 0)
         return c->st == 3 ? coop_wclk_ff_jump(a, c, e) : 0;
-    if (n <= 0 || e < COOP_WCLK_FF_MIN || g_level_entry_band == COOP_TTC_RANDOM)
+    if (n <= 0 || e < COOP_WCLK_FF_MIN || g_level_entry_band == COOP_TTC_RANDOM || (s_wff.no >> (a->actor_id_value - 108) & 1))
         return 0;
     for (c = s_wff.c; c->st != 0;)
         if (++c == s_wff.c + COOP_WCLK_FFN)
@@ -256,6 +261,7 @@ static void coop_lv27_wclk_ff_frame(void) {
     if (s_wff.band != g_level_entry_band) {
         s_wff.band = g_level_entry_band;
         MI_CpuClear8(s_wff.lam, sizeof(s_wff.lam));
+        s_wff.no = 0;
     }
 }
 CoopLvPkg coop_lv27_wclk_ff = {COOP_LV_MAGIC, 27 /* SUBLEVEL_CLOCK_TOWER */, {0, 0, 0}, 0, coop_lv27_wclk_ff_frame, 0, 0, 0,

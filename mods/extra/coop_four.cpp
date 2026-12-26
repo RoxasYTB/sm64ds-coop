@@ -326,6 +326,11 @@ static void coop_link_step_4_in(int aid, const CoopLinkStep4 *in) {
 static u16 s_flag_tab[COOP_MAX_PLAYERS][COOP_FL_H]; /* host: each console's halves as it sent them */
 static u32 s_flag_has[COOP_MAX_PLAYERS];             /* ...bit h: half h held */
 static u8 s_flag_mine, s_flag_rel;                       /* our next half; the host's next (aid, half) relayed */
+/* A half that changed goes out first, in the next packet, then the turn goes on (a lost one comes back with it):
+   in turn only, a bit set on one console took up to 96 halves' packets a hop (4P: 3.2 s, WP-C 26/12, c12b0cf). */
+static u16 s_flag_sent[COOP_FL_H];               /* our halves as last sent */
+static u32 s_flag_new[COOP_MAX_PLAYERS];         /* host: bit h, another console's half h changed, not relayed yet */
+static u8 s_flag_alt;                            /* every other packet only: the turn goes on whatever changes */
 static volatile u8 s_flag_qw, s_flag_qr;
 static u8 s_flag_qa[COOP_FLQ], s_flag_qh[COOP_FLQ];
 static u16 s_flag_qv[COOP_FLQ];
@@ -339,21 +344,49 @@ static u16 coop_flag_half(int h) {
     u32 v = ((const u32 *)&g_save_block.file)[h / 2 + 1];
     return (u16)((h & 1) ? v >> 16 : v);
 }
+static int coop_flag_changed(void) { /* our first half changed since sent, -1: none */
+    int h;
+    for (h = 0; h < COOP_FL_H; h++)
+        if (coop_flag_half(h) != s_flag_sent[h])
+            return h;
+    return -1;
+}
 static void coop_flag_out(CoopSlice *sl) {
     const CoopRuntime *rt = COOP_RT;
-    int k;
+    int k, a, h;
     sl->fl = 0;
     sl->fv = 0;
     if (!rt->isHost) {
         if (!coop_flag_mine_ok())
             return;
-        s_flag_mine = (u8)((s_flag_mine + 1) % COOP_FL_H);
-        sl->fl = (u8)(rt->localAid << 6 | (s_flag_mine + 1));
-        sl->fv = coop_flag_half(s_flag_mine);
+        h = (s_flag_alt ^= 1) != 0 ? coop_flag_changed() : -1;
+        if (h < 0)
+            h = s_flag_mine = (u8)((s_flag_mine + 1) % COOP_FL_H);
+        s_flag_sent[h] = coop_flag_half(h);
+        sl->fl = (u8)(rt->localAid << 6 | (h + 1));
+        sl->fv = s_flag_sent[h];
         return;
     }
+    if ((s_flag_alt ^= 1) != 0) {
+        if (coop_flag_mine_ok() && (h = coop_flag_changed()) >= 0) {
+            s_flag_sent[h] = coop_flag_half(h);
+            sl->fl = (u8)(rt->localAid << 6 | (h + 1));
+            sl->fv = s_flag_sent[h];
+            return;
+        }
+        for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+            u32 m = s_flag_new[a] & s_flag_has[a];
+            if (a == rt->localAid || m == 0 || !(rt->connectedMask & (1u << a)))
+                continue;
+            for (h = 0; !((m >> h) & 1); h++)
+                ;
+            s_flag_new[a] &= ~(1u << h);
+            sl->fl = (u8)(a << 6 | (h + 1));
+            sl->fv = s_flag_tab[a][h];
+            return;
+        }
+    }
     for (k = 0; k < COOP_MAX_PLAYERS * COOP_FL_H; k++) {
-        int a, h;
         s_flag_rel = (u8)((s_flag_rel + 1) % (COOP_MAX_PLAYERS * COOP_FL_H));
         a = s_flag_rel / COOP_FL_H;
         h = s_flag_rel % COOP_FL_H;
@@ -409,6 +442,8 @@ extern "C" int coop_flag_4_take(int *aid, int *h, u16 *v) {
     s_flag_qr = (u8)(r + 1);
     OS_RestoreInterrupts(e);
     if (COOP_RT->isHost && *aid < COOP_MAX_PLAYERS) {
+        if (!((s_flag_has[*aid] >> *h) & 1) || s_flag_tab[*aid][*h] != *v)
+            s_flag_new[*aid] |= 1u << *h; /* (relayed first: coop_flag_out) */
         s_flag_tab[*aid][*h] = *v;
         s_flag_has[*aid] |= 1u << *h;
     }

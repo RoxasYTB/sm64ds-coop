@@ -12,8 +12,10 @@
    its focus and framed actor, the cannon view), and its star cutscene hold (the one mask its kind sets
    and reads) hidden from the rest of our world: the quiet actors alone see it, as their trigger's
    world does there (a star's camera steps run to their end, a switch's clock stops as long as there).
-   COOP_CINE_NEAR: closest_player is that player's puppet in its update (a lock or a talk retail gives
-   its nearest player goes to the puppet, whose own console plays it; G7a refuses it here).
+   COOP_CINE_NEAR: closest_player is that player in its update: its puppet on the other consoles (a lock
+   or a talk retail gives its nearest player goes to the puppet, whose own console plays it; G7a refuses
+   it here), our own player on its own console (its talk there even with a puppet nearer; B3, 15:10).
+   Out of a session every cinematic is ours: a mark left by a session gone is cleared at its update.
    A star or a key born while such a context runs takes it (coop_cine_born): an event from that player
    (coop_world_in), a hit of its played here (cc.inc), an update of an actor it set off. Our player's
    own meeting with an actor makes it ours again (cc.inc's coop_cc_out). */
@@ -45,11 +47,17 @@ static struct {
 static void coop_cine_in(dActor_c *a) {
     dCamera_c *c = g_camera;
     u8 k = COOP_ACTOR_CINE(a), t = (u8)(k & 7);
-    if (t != 0 && a->actor_id_value == PROFILE_STAR && ((daStar_c *)a)->m_player != 0 && ((daStar_c *)a)->m_player == g_players[0]) {
-        COOP_ACTOR_CINE(a) = k = (u8)(k & ~7); /* (our player took it: its collection's cinematic ours) */
+    if (t != 0 && (!coop_world_on() ||
+                   (a->actor_id_value == PROFILE_STAR && ((daStar_c *)a)->m_player != 0 && ((daStar_c *)a)->m_player == g_players[0]))) {
+        COOP_ACTOR_CINE(a) = k = (u8)(k & COOP_CINE_HOLD); /* (our player took it: its collection's cinematic ours; no session: all ours) */
         t = 0;
     }
     g_coop_cine_ctx = t;
+    if (k & COOP_CINE_NEAR) { /* (its nearest player: that one, our own on its own console) */
+        daPly_c *p = coop_world_player(t - 1);
+        if (p != 0)
+            g_closest_player_cache = p;
+    }
     if (t == 0 || t == (u8)(coop_world_me() + 1) || c == 0) {
         if (k & COOP_CINE_HOLD) { /* ours now (our player met it): its hidden hold ends, its camera steps with it */
             COOP_ACTOR_CINE(a) = (u8)(k & ~COOP_CINE_HOLD);
@@ -71,11 +79,6 @@ static void coop_cine_in(dActor_c *a) {
     s_cine.foc = *(CoopCineFoc *)&c->m_framed_actor;
     s_cine.hold = c->m_flags & CAMERA_FLAG_SCRIPT_HOLD;
     s_cine.view = g_in_cannon_view;
-    if (k & COOP_CINE_NEAR) {
-        daPly_c *p = coop_world_player(t - 1);
-        if (p != 0)
-            g_closest_player_cache = p;
-    }
 }
 /* (coop_after_behavior, while a context is set) */
 static void coop_cine_out(fBase_c *b) {

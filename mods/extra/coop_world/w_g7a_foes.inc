@@ -45,6 +45,7 @@
 #include "game/actors/enemy/pokey.h"
 #include "game/actors/enemy/monty_mole.h"
 #include "game/actors/enemy/fly_guy.h"
+#include "game/actors/enemy/unagi.h"
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*, g_current_sublevel) */
 #include "engine/math/course_random.h"
 #include "engine/math/calc.h"
@@ -178,6 +179,25 @@ static void coop_g7a_heyho_hook(void) {
 /* each frame (coop_world_pkg_frame): the moles' hooks in their levels; in Mr. I's, the falls of ours
    out, once each */
 static void coop_g7a_mole_hooks(void);
+/* the moray's star, the camera rule (WP-S's cine.inc): behavior gives its star out on every console, once
+   its closest_player (a puppet there too) is within 250 of it, and the star's "a star appears" took every
+   camera. Each frame before the stage, the moray names that player (aid + 1) while one is near its star:
+   the star born in its update takes it, and plays on that player's console alone. No lock, no talk: no
+   COOP_CINE_NEAR */
+#define COOP_G7A_MORAY_NEAR FX32_CONST(400) /* (its release at 250: a puppet a few frames behind) */
+static void coop_g7a_moray_cine(dActor_c *a) {
+    daMoray_c *m = (daMoray_c *)a;
+    int k, d, best = 0x7fffffff, t = 0;
+    if (m->m_star_unique_id != 0 && m->m_variant == 1) /* (its star on its tail: behavior's test) */
+        for (k = 0; k < 4; k++) {
+            daPly_c *p = coop_world_player(k);
+            if (p == 0 || (d = vec3_dist(&a->m_pos, &p->m_pos)) >= best)
+                continue;
+            best = d; /* (closest_player's: the nearest to the moray, then its distance to the star) */
+            t = vec3_dist(&m->m_star_pos, &p->m_pos) < COOP_G7A_MORAY_NEAR ? k + 1 : 0;
+        }
+    COOP_ACTOR_CINE(a) = (u8)((COOP_ACTOR_CINE(a) & ~7) | t);
+}
 extern "C" void coop_g7a_foes_frame(void) {
     dActor_c *a;
     int lv = g_current_sublevel, k;
@@ -188,10 +208,15 @@ extern "C" void coop_g7a_foes_frame(void) {
     coop_g7a_heyho_hook(); /* (any level: a Fly Guy is in several) */
     if (lv == SUBLEVEL_CAVE || lv == SUBLEVEL_HIGH_MT)
         coop_g7a_mole_hooks(); /* (in or out of a session: retail's code runs on out of one) */
-    if (!s_w.on || (lv != SUBLEVEL_TERESA_HOUSE && lv != SUBLEVEL_CAVE && lv != SUBLEVEL_FIRE_LAND && lv != SUBLEVEL_EX_L_MAP))
+    if (!s_w.on || (lv != SUBLEVEL_TERESA_HOUSE && lv != SUBLEVEL_CAVE && lv != SUBLEVEL_FIRE_LAND && lv != SUBLEVEL_EX_L_MAP &&
+                    lv != SUBLEVEL_KAIZOKU_IRIE))
         return;
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         CoopWid w;
+        if (a->actor_id_value == PROFILE_MORAY) {
+            coop_g7a_moray_cine(a);
+            continue;
+        }
         if (a->actor_id_value != PROFILE_EYEKUN || ((daEykn_c *)a)->mStateID != COOP_G7A_EYK_STATE_DIE)
             continue;
         w = coop_world_wid(a);

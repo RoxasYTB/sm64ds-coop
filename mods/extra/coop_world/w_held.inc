@@ -70,6 +70,7 @@ u16 g_coop_held_st[24]; /* (lab) */
 #define COOP_WH_STILL 8      /* frames a thrown object stays put: landed */
 #define COOP_WH_FLY 300      /* frames a thrown object is its thrower's at most */
 #define COOP_WH_LEDGE (64 << 12) /* a copy this far under its decider's snapshot: off a ledge it stands on */
+#define COOP_WH_STAND (-(8 << 12)) /* a walker's speed y on level ground, pressed on its floor (daPgBby_c::update_floor_and_walls) */
 /* (times are frames gone by, unsigned: (u32)(s_w.s.F - then). A member's arrival puts F back to 0
    (coop_sync_reset), and a time taken before it is then long past, not ahead) */
 #define COOP_WH_OFF_NONE 0xffff
@@ -666,7 +667,7 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
 
 /* the snapshot of a held class: none while in a player's hands (the hands
    say where), and only its thrower's while it flies. A copy fallen off a
-   ledge its decider's stands on is put there, still: three quarters of the
+   ledge its decider's stands on is put there, standing: three quarters of the
    gap a snapshot (coop_world_take_pos) lift it into the ledge's wall, and it
    falls back before the next one, never up again (CCM's baby penguin at its
    platform's south edge: y 3160-3290 against 3398 for 5 s, g5w12; it fell
@@ -687,7 +688,10 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
         coop_wh_put_at(a, d); /* (the snapshot's place: x, y, z its first 6 bytes, coop_world_put_pos) */
         a->m_angle.y = (s16)coop_w_get16(d + 6);
         a->m_horz_speed = 0;
-        a->m_speed.y = 0;
+        a->m_speed.y = COOP_WH_STAND; /* (standing, as its decider's: its own first step from there finds its floor,
+            and its edge guard holds it, as its decider's (daPgBby_c::guard_step_height: on the ground only). At 0, a
+            baby penguin fleeing Mario's puppet, its decider's 3.6 units from the edge, stepped 5 units from there, past it,
+            in the air: put back every 22 frames, 15 times in 5 s, g5w15) */
         HST(23);
         return;
     }

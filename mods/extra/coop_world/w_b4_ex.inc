@@ -179,12 +179,14 @@ static void coop_b4_chilly_hit(daKing_Donketu_c *k) {
         s_b4.lock = COOP_B4_LOCK;
     }
 }
-/* (chief_chilly.cpp's intro talk and defeat: their closest_player) in a session, our own player: each
-   console talks with its own (the rest of his frame too: the cache is this actor's, before_behavior) */
+/* (chief_chilly.cpp's intro talk and defeat: their closest_player, the player of their three start_talk)
+   our own player, always: each console talks with its own, never with a puppet (G7a's guard: its
+   start_talk would do nothing, his talk would wait); alone, retail's closest is ours too. The rest of
+   his frame as well: the cache is this actor's, before_behavior */
 static daPly_c *coop_b4_chilly_talker_h(daKing_Donketu_c *k) {
     if (k->m_state == &s_king_donketu_intro_talk_state && g_players[0] != 0 && coop_b4_chilly_hold(g_players[0]))
         return 0; /* (update_intro_talk waits: no box, no camera, no music) */
-    if (s_w.on && coop_world_wid(k) != COOP_WID_NONE && g_players[0] != 0) {
+    if (g_players[0] != 0) {
         g_closest_player_cache = g_players[0];
         return g_players[0];
     }

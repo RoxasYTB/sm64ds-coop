@@ -120,20 +120,47 @@ static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
     if (ev->type == COOP_WEV_STATE && ev->arg[0] == COOP_G7A_EYK_FALL && e->mStateID != COOP_G7A_EYK_STATE_DIE)
         e->set_state(COOP_G7A_EYK_STATE_DIE);
 }
-/* ---- RR's Lakitu (JUGEM): a walker, and its way round. Within 400 of its player it circles it
-   (daJgm_c::update_flight: its heading m_angle.y plus or minus turn_offset_from_dist, by m_turn_dir),
-   and each wall it meets turns it the other way (update_wall_and_water: m_turn_dir ^= 1). RR's east
-   turntable carries a block round with it: a copy that meets a wall the other does not goes round the
-   other way till a snapshot or another wall (lab p3k, l10lean, 26/12 23:09: gap p95 160, max 256, jumps
-   of 110-120 in 0.2 s). Its snapshot: the common one, then its m_turn_dir; a copy takes both ---- */
-static void coop_g7a_jugem_put(const dActor_c *a, u8 *d) {
-    coop_world_put_pos(a, d);
-    d[COOP_WSNAP_POS] = ((const daJgm_c *)a)->m_turn_dir;
+/* ---- RR's Lakitu (JUGEM): a walker (classes.inc), and its way round by RR's own package. Within 400 of
+   its player it circles it (daJgm_c::update_flight: its heading m_angle.y plus or minus
+   turn_offset_from_dist, by m_turn_dir), and each wall it meets turns it the other way
+   (update_wall_and_water: m_turn_dir ^= 1). RR's east turntable carries a block round with it: a copy
+   that meets a wall the other does not goes round the other way till another wall (lab p3k, l10lean,
+   26/12 23:09: gap p95 160, max 256, jumps of 110-120 in 0.2 s). The console deciding a Lakitu streams
+   its m_turn_dir (its wid, then it) in each record with room for it; a copy takes it on from its
+   decider's word only. In RR's overlay, nothing resident but its line in lv_pkgs.inc (27/12, for l13's
+   heap: its first take, d6a9e6f, put it in the Lakitu's snapshot, 68 resident bytes) ---- */
+#pragma section coop_lv28 begin
+static int coop_lv28_jugem_out(u8 *d, int room) {
+    dActor_c *a = 0;
+    int n = 0;
+    if (!coop_world_on())
+        return 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_JUGEM, a)) != 0 && n + 3 <= room) {
+        CoopWid w = coop_world_wid(a);
+        if (w == COOP_WID_NONE || !coop_world_decides(a))
+            continue;
+        d[n] = (u8)w;
+        d[n + 1] = (u8)(w >> 8);
+        d[n + 2] = ((daJgm_c *)a)->m_turn_dir;
+        n += 3;
+    }
+    return n;
 }
-static void coop_g7a_jugem_take(dActor_c *a, const u8 *d, s32 age) {
-    coop_world_take_pos(a, d, age);
-    ((daJgm_c *)a)->m_turn_dir = (u8)(d[COOP_WSNAP_POS] & 1);
+static void coop_lv28_jugem_in(int aid, const u8 *d, int len, s16 f) {
+    int k;
+    (void)f;
+    for (k = 0; k + 3 <= len; k += 3) {
+        CoopWid w = (CoopWid)(d[k] | d[k + 1] << 8);
+        dActor_c *a = coop_world_find(w);
+        u8 o = coop_world_owner(w);
+        if (a == 0 || a->actor_id_value != PROFILE_JUGEM || coop_world_decides(a) ||
+            (o == COOP_AID_NONE ? coop_world_authority() : o) != aid)
+            continue; /* (ours, or not its decider's word) */
+        ((daJgm_c *)a)->m_turn_dir = (u8)(d[k + 2] & 1);
+    }
 }
+CoopLvPkg coop_lv28_g7a = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, 0, 0, 0, 0, 0, coop_lv28_jugem_out, coop_lv28_jugem_in, 0};
+#pragma section coop_lv28 end
 /* ---- the Fly Guy: its decider's fireballs only (a copy's own st_fire_main spits none: each
    copy picked its own target, and its decider's, never fired, burnt nobody) ---- */
 extern "C" char _ZN19daPropeller_Heyho_c12st_fire_mainEv[], _ZN8dActor_c14spawn_fireballERK6FxVec3PK9Vector316iij[];

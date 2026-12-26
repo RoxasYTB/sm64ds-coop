@@ -181,6 +181,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_WIG_DAMAGE 5
 #define B2_WIG_DAMAGETALK 6
 #define B2_WIG_DEAD 7
+#define B2_WIG_START_MAX 30 /* frames its walk start may wait for a puppet's held step (retail: ~18 for its talker) */
 
 static int coop_b2_puppet(const daPly_c *p) { return p != 0 && coop_world_is_puppet((const dActor_c *)p); }
 static void coop_b2_send(CoopWid w, u8 code, u8 a1, u8 a2, u8 a3) {
@@ -841,6 +842,8 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     }
     if ((s->st == B2_WIG_DAMAGETALK || s->st == B2_WIG_MOVE_STOP) && g->m_state != s->st && g->m_player == ours)
         coop_b2_send(s->wid, B2_TALK, s->st == B2_WIG_MOVE_STOP ? B2_TALK_INTRO : B2_TALK_DAMAGE, 1, (u8)s->hp[0]);
+    if (g->m_state != s->st)
+        s->hold = 0; /* (a state its retail update took: its wait from now) */
     if (coop_b2_puppet(g->m_player)) {
         if (g->m_state == B2_WIG_DEMOCALL) { /* (its box would open on the puppet: ours) */
             g->set_state(B2_WIG_MOVE_STOP);
@@ -859,6 +862,9 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
             g->set_state(g->m_health > 1 ? B2_WIG_MOVE_START : B2_WIG_DEAD);
             s->hold = 0;
             s->talkEnd = 0;
+        } else if (g->m_state == B2_WIG_MOVE_START && ++s->hold > B2_WIG_START_MAX) {
+            g->set_state(B2_WIG_MOVE); /* (its retail wait lets the puppet's held step go: often past already) */
+            s->hold = 0;
         }
     }
     s->st = (u8)g->m_state;
@@ -866,9 +872,9 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
 }
 /* down to hp: its own damage, aid's player its stomper */
 static void coop_b2_wig_force(daHanachan_c *g, CoopB2 *s, int hp, int aid) {
-    if (g->m_health - 1 <= hp || g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK || g->m_state == B2_WIG_DEAD ||
-        g->m_state == B2_WIG_DEMOCALL || g->m_state == B2_WIG_MOVE_STOP || g->m_state == 0 /* STATE_DEMOWAIT */)
-        return; /* (mid-hit, mid-talk, before its fight: later) */
+    if (g->m_health - 1 <= hp || ((1u << g->m_state) & ~(1u << B2_WIG_MOVE) & 0xff))
+        return; /* (before its fight, mid-talk, its talker not let go yet (its walk start: a hit there would keep
+                   our player talking for good), mid-hit: later; its staggers 8..10 take it) */
     g->m_player = coop_b2_ply(aid);
     g->m_health = (u8)(hp + 2); /* (state_damage_init takes one) */
     g->set_state(B2_WIG_DAMAGE);

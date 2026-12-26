@@ -201,7 +201,8 @@ static int WPL_F(wpl_log_want)(const dActor_c *a) {
 #define WPL_BLOCK_SNAP 2
 static void WPL_F(wpl_block_put)(const dActor_c *a, u8 *d) {
     const daObjFl_Block_c *b = (const daObjFl_Block_c *)a;
-    d[0] = (u8)((b->m_max_pos_y - a->m_pos.y) >> 12);
+    s32 n = (b->m_max_pos_y - a->m_pos.y) >> 12; /* (a hair above its top: -1, not 255) */
+    d[0] = (u8)(n < 0 ? 0 : n > 200 ? 200 : n);
     d[1] = (u8)WPL_RIDDEN(a);
 }
 static void WPL_F(wpl_block_take)(dActor_c *a, const u8 *d, s32 age) {
@@ -284,10 +285,12 @@ static void WPL_F(wpl_cage_put)(const dActor_c *a, u8 *d) {
 }
 static void WPL_F(wpl_cage_take)(dActor_c *a, const u8 *d, s32 age) {
     daObjWc_Obj05_c *c = (daObjWc_Obj05_c *)a;
-    s32 st = d[0] & 0x7f, deep = (s32)coop_w_get16(d + 1), dw = d[3];
+    s32 st = d[0] & 0x7f, deep = wpl_s16(d + 1), dw = d[3];
     int same = st == c->m_state;
     if (st > 3)
         return;
+    if (deep < 0) /* (a hair above its rest: -1, not 65535) */
+        deep = 0;
     age = wpl_age(age, 30);
     if (same && st == 1) { /* (going down: carried on) */
         deep += 20 * age;

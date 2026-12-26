@@ -44,6 +44,7 @@
 #include "game/actors/enemy/mr_blizzard.h"
 #include "game/actors/enemy/pokey.h"
 #include "game/actors/enemy/monty_mole.h"
+#include "game/actors/enemy/fly_guy.h"
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*, g_current_sublevel) */
 #include "engine/math/course_random.h"
 #include "engine/math/calc.h"
@@ -136,6 +137,15 @@ static dActor_c *coop_g7a_heyho_spit(dActor_c *a, const FxVec3 *pos, const Vecto
         coop_g7a_foe_send(w, COOP_G7A_HEYHO_FIRE, (u32)(aid < 0 ? 4 : aid) | (u32)(u16)rot->y << 8);
     }
     return a->spawn_fireball(*pos, rot, hs, ts, cp);
+}
+/* a copy: its decider's place and heading. take_pos sets m_angle.y, but the Fly Guy flies by
+   m_prev_angle.y and copies it back over m_angle.y each frame (fly_guy.cpp:217), and its wander turns it
+   to its own random m_target_ang_y: both from the snapshot's, or each copy wanders its own way */
+static void coop_g7a_heyho_take(dActor_c *a, const u8 *d, s32 age) {
+    daPropeller_Heyho_c *h = (daPropeller_Heyho_c *)a;
+    coop_world_take_pos(a, d, age);
+    h->m_prev_angle.y = a->m_angle.y;
+    h->m_target_ang_y = a->m_angle.y;
 }
 /* a copy: its decider's fireball, from here, at the same player (as st_fire_main aims: its facing, the
    pitch to the player) */

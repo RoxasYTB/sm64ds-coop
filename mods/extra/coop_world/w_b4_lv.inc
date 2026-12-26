@@ -113,7 +113,7 @@ static void coop_lv14_b4_event(dActor_c *a, const CoopWorldEv *e) {
 }
 static CoopWorldClass s_lv14_b4_cls = {PROFILE_BOSS_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put,
                                         coop_lv14_b4_take, coop_lv14_b4_event, coop_b4_want};
-static const CoopWorldClass *coop_lv14_cls(u16 profile) { return profile == PROFILE_BOSS_DONKETU ? &s_lv14_b4_cls : 0; }
+static const CoopWorldClass *coop_lv14_b4_cls(u16 profile) { return profile == PROFILE_BOSS_DONKETU ? &s_lv14_b4_cls : 0; }
 /* (the authority, s_b4.tell: a member came a second ago) the three that fell (each one's event again:
    where it fell already, it finds nothing to do), the boss beaten. 1: the queue was full, the rest
    next frame */
@@ -156,7 +156,7 @@ static int coop_lv14_b4_tell(void) {
 }
 /* each frame, after w_b4.inc's (its countdowns): what to tell a console that came, the Big Bully's
    snapshot once it is down */
-static void coop_lv14_frame(void) {
+static void coop_lv14_b4_frame(void) {
     dActor_c *a;
     u8 d[COOP_WSNAP_MAX];
     if (s_b4.tell != 0 && (!s_w.on || !coop_world_am_authority() || !coop_lv14_b4_tell()))
@@ -168,7 +168,7 @@ static void coop_lv14_frame(void) {
     coop_b4_bully_put(a, d);
     coop_b4_snap_out(d, COOP_B4_BSNAP);
 }
-CoopLvPkg coop_lv14_b4 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv14_cls, coop_lv14_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv14_b4 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv14_b4_cls, coop_lv14_b4_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv14 end
 
 #pragma section coop_lv19 begin
@@ -192,10 +192,10 @@ static void coop_lv19_b4_event(dActor_c *a, const CoopWorldEv *e) {
 }
 static CoopWorldClass s_lv19_b4_cls = {PROFILE_ICE_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put,
                                         coop_lv19_b4_take, coop_lv19_b4_event, coop_b4_want};
-static const CoopWorldClass *coop_lv19_cls(u16 profile) { return profile == PROFILE_ICE_DONKETU ? &s_lv19_b4_cls : 0; }
+static const CoopWorldClass *coop_lv19_b4_cls(u16 profile) { return profile == PROFILE_ICE_DONKETU ? &s_lv19_b4_cls : 0; }
 static u8 s_lv19_b4_gen, s_lv19_b4_told; /* (bss: 0 at each load) the member it is for, its end told */
 /* each frame, after w_b4.inc's: the boss beaten, to a console that came; its snapshot */
-static void coop_lv19_frame(void) {
+static void coop_lv19_b4_frame(void) {
     dActor_c *a;
     u8 d[COOP_WSNAP_MAX];
     if (s_b4.tell != 0) {
@@ -220,5 +220,5 @@ static void coop_lv19_frame(void) {
     coop_b4_bully_put(a, d);
     coop_b4_snap_out(d, COOP_B4_BSNAP);
 }
-CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_cls, coop_lv19_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_b4_cls, coop_lv19_b4_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv19 end

@@ -439,7 +439,7 @@ static CoopWorldClass s_b4_ex_cls[4] = {
     {PROFILE_EWB_ICE_B, 0, 0, 0, 0, coop_b4_ice_event, 0},
     {PROFILE_EWB_ICE_C, 0, 0, 0, 0, coop_b4_ice_event, 0},
 };
-static const CoopWorldClass *coop_lv49_cls(u16 profile) {
+static const CoopWorldClass *coop_lv49_b4_cls(u16 profile) {
     int k;
     for (k = 0; k < 4; k++)
         if (s_b4_ex_cls[k].profile == profile)
@@ -448,7 +448,7 @@ static const CoopWorldClass *coop_lv49_cls(u16 profile) {
 }
 /* each frame, after w_b4.inc's (its countdowns): a new stage here, what to tell a console that came,
    Chief Chilly's snapshot */
-static void coop_lv49_frame(void) {
+static void coop_lv49_b4_frame(void) {
     dActor_c *a;
     u8 d[COOP_WSNAP_MAX];
     if (g_players[0] != 0 && g_players[0]->unique_id != s_b4c.ply) { /* (a new stage in this overlay: all again) */
@@ -463,7 +463,7 @@ static void coop_lv49_frame(void) {
     coop_b4_chilly_put(a, d);
     coop_b4_snap_out(d, COOP_B4_CSNAP);
 }
-CoopLvPkg coop_lv49_b4 = {COOP_LV_MAGIC, SUBLEVEL_EX_WARIO, {0, 0, 0}, coop_lv49_cls, coop_lv49_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv49_b4 = {COOP_LV_MAGIC, SUBLEVEL_EX_WARIO, {0, 0, 0}, coop_lv49_b4_cls, coop_lv49_b4_frame, 0, 0, 0, 0, 0};
 
 /* the ARM entry points of chief_chilly.cpp and chilly_arena_ice.cpp (OV073, ARM: their calls and asm b
    land here), on to the Thumb bodies */

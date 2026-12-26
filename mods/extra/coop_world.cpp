@@ -72,6 +72,8 @@ static struct {
     u8 snapN, snapLen[COOP_WSNAPS];
     u8 snap[COOP_WSNAPS][3 + COOP_WSNAP_MAX];
     u16 scan;           /* the next actor looked at (its place in the list) */
+    u16 annW;           /* (a newcomer) the next death id whose owner we tell again, if ours */
+    u8 ann, pad2;       /* 1: telling them (coop_w_announce) */
 } s_w;
 
 static void coop_w_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
@@ -180,6 +182,7 @@ static void coop_w_prune(void) {
 /* ---- who decides ---- */
 extern "C" u8 coop_world_authority(void) { return s_w.on ? s_w.auth : (u8)(s_w.s.me & 3); }
 extern "C" int coop_world_am_authority(void) { return coop_world_authority() == (s_w.s.me & 3); }
+extern "C" int coop_world_auth_final(void) { return s_w.on && s_w.authMask != 0xff; } /* (coop_w_pick_auth: for the packages' waits, B4's and WP-W's) */
 extern "C" u8 coop_world_owner(CoopWid w) {
     u8 o;
     if (w >= COOP_WID_DIDS || !s_w.on)
@@ -411,11 +414,68 @@ static void coop_w_level(void) {
     s_w.hitN = s_w.hitOldN = s_w.repN = 0;
 }
 static void coop_w_session_end(void) {
+    /* the events not every member took go with it, and their seqs are not used again: a member still
+       wanting one of them (its world went on: a session we left for another, coop_world_restart) takes
+       our next block's first instead, none of them played twice, none of the next ones skipped */
+    s_w.qh = (u8)((s_w.qh + s_w.qn) % COOP_WQ);
+    s_w.q0 = (u8)(s_w.q0 + s_w.qn);
     s_w.qn = 0;
     s_w.ackOk = s_w.wantOk = s_w.chOk = s_w.lastFOk = 0;
     s_w.auth = 255;
     s_w.authMask = 0xff;
     MI_CpuClear8(s_w.pup, sizeof(s_w.pup));
+    /* who decides what was that session's (an owner gone with it, or one the next session's members
+       never heard of): the authority's, till the next one's tell theirs (coop_w_members) */
+    MI_CpuFill8(s_w.own, COOP_AID_NONE, sizeof(s_w.own));
+    s_w.claimN = 0;
+    s_w.repN = 0;
+    s_w.ann = 0;
+}
+/* the members changed, the session going on: what we knew of one that left or came is from before (one
+   back, its own session over meanwhile: its seqs went on, an old want of ours would drop them). A newcomer
+   knows none of our objects' owners: ours told again, a few a frame (coop_w_announce) */
+static void coop_w_members(u8 ch, u8 add) {
+    int a;
+    ch &= 15;
+    s_w.wantOk &= (u8)~ch;
+    s_w.ackOk &= (u8)~ch;
+    s_w.chOk &= (u8)~ch;
+    s_w.lastFOk &= (u8)~ch;
+    for (a = 0; a < 4; a++)
+        if ((ch >> a) & 1)
+            MI_CpuClear8(&s_w.pup[a], sizeof(s_w.pup[a]));
+    /* what one that left decided is the authority's now; one back (its world began again, its own
+       owners forgotten: coop_world_restart) decides nothing of before, or nobody would */
+    for (a = 0; a < COOP_WID_DIDS; a++)
+        if (s_w.own[a] < 4 && ((ch >> s_w.own[a]) & 1))
+            s_w.own[a] = COOP_AID_NONE;
+    if (add & 15) {
+        s_w.ann = 1;
+        s_w.annW = 0;
+    }
+}
+static void coop_w_announce(void) {
+    u8 me = (u8)(s_w.s.me & 3);
+    int n = 0, k = 0;
+    while (s_w.ann && n < 4 && k < 128 && s_w.qn + 2 < COOP_WQ) {
+        CoopWid w = s_w.annW;
+        if (w >= COOP_WID_DIDS) {
+            s_w.ann = 0;
+            break;
+        }
+        s_w.annW++;
+        k++;
+        if (s_w.own[w] == me) {
+            coop_w_ev(COOP_WEV_OWN, w, &me);
+            n++;
+        }
+    }
+}
+/* (nols.inc) our session left for another one in this level (a merge, frame.inc): what we knew of
+   it goes as at its end, the world on (the next one's members: coop_w_members) */
+extern "C" void coop_world_restart(void) {
+    if (s_w.on)
+        coop_w_session_end();
 }
 extern "C" void coop_world_frame(const CoopWorldSes *s) {
     int on = s->F >= 0 && (s->mask & ~(1u << (s->me & 3)) & 15) != 0;
@@ -427,6 +487,8 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
     }
     if (!on && s_w.on)
         coop_w_session_end();
+    else if (on && s_w.on && ((s->mask ^ s_w.s.mask) & 15) != 0)
+        coop_w_members((u8)(s->mask ^ s_w.s.mask), (u8)(s->mask & ~s_w.s.mask));
     s_w.s = *s;
     s_w.on = (u8)on;
     s_w.inLvl = s->inLvl;
@@ -442,6 +504,7 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
         return;
     coop_w_pick_auth();
     coop_w_prune();
+    coop_w_announce();
     coop_w_scan();
 }
 
@@ -578,6 +641,13 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
             members in the level about COOP_WAUTH_TIE frames apart, each comparing its own count now with
             the other's of a record before. Both held: the lowest aid named, on every console alike) */
     seq = blk[10];
+    if (((s_w.wantOk >> a) & 1) && (u8)(seq - s_w.want[a]) - 1u < 127u) {
+        /* its events from our want up to its first one here are gone for good: its queue full dropped its
+           oldest (coop_world_send), or its world began again (coop_w_session_end: their seqs not used again).
+           Waited for, none of its events would ever play here again: from its first here on */
+        coop_log(325, a, seq, s_w.want[a]);
+        s_w.want[a] = seq;
+    }
     ne = blk[11] & 15;
     ns = blk[11] >> 4;
     for (k = 0; k < ne; k++) {

@@ -125,7 +125,7 @@ static void coop_lab_tick(void) {
             s_lab_warp_ry = (s16)(u16)((a >> 18) << 4);
             s_lab_warp_x = l->ax; s_lab_warp_y = l->ay; s_lab_warp_z = l->az;
         }
-        if (l->cmd == 8) { /* a crash or a freeze on purpose (coop_crash.cpp coop_crash_test: 1-6) */
+        if (l->cmd == 8) { /* a crash or a freeze on purpose (coop_crash.cpp coop_crash_test: 1-8) */
             l->ack = l->seq;
             coop_crash_test(a);
         }

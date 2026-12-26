@@ -466,6 +466,11 @@ static int coop_blob_ready(void) {
 }
 /* In a course, the other plays the same star (other stars: other objects). */
 static int coop_same_star(void) {
+#if COOP_NOLS
+    const CoopBlobPeer *pb = coop_blob_1();
+    if (coop_in_course() && pb->pCtl && pb->ctlAge <= 30 && pb->pStar != 0)
+        return pb->pStar - 1 == g_current_star_id; /* (its control part first: coop_star_of) */
+#endif
     return !coop_in_course() || coop_blob_1()->have[5] == g_current_star_id;
 }
 static u32 coop_have_word(int w) {
@@ -485,9 +490,25 @@ static int coop_entering(void) {
 /* This console could start a session now (alone in a level, free). */
 static int coop_boss_on(void);
 static int coop_boss_fight(void);
+/* (no lockstep: a box open, a boss's music, an arena's fight begun stop no
+   meeting. Each was the world transfer's: the newcomer's world was put over
+   by the source's, a box's talker or a boss's fight in it lost. With none,
+   each console's player and boss go on as they were; the boss's package
+   brings its copies together. Kept, they cut the world for a whole fight:
+   Wiggler's intro opens as the players land in his room, his music after it,
+   no frame free to meet (B2); in an arena, a pair taking a third whose intro
+   had opened waited for it, broke at F 90 and could meet no more, its own
+   intro open by then: two sessions in one level (B4, level 49). The talk
+   open at the meeting waits for its own box: coop_sync_reset. Our player in
+   its level entrance neither: no copy is placed from its truths, its records
+   place it, the fall or the pipe in too. Kept, a console met at its level's
+   first frame and its entrance began the next: its start broke (log 240 n 0),
+   the others waited for it 45 frames, all cooled 180 (level 49 in 4P: each
+   alone 7 s).) */
 static int coop_can_meet(void) {
-    return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !g_game_paused && !g_msg_box_open && !s_blob.cool &&
-           !coop_boss_on() && coop_my_level() != s_no_room_level && !coop_entering() && !coop_boss_fight() && !coop_intro_due();
+    return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !g_game_paused && !s_blob.cool &&
+           coop_my_level() != s_no_room_level && !coop_intro_due() &&
+           (COOP_NOLS || (!coop_entering() && !g_msg_box_open && !coop_boss_on() && !coop_boss_fight()));
 }
 #if COOP_LOG
 /* (log 169 why 1) which of coop_can_meet's tests fail: 1 not native, 2 no

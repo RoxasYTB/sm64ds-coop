@@ -237,7 +237,8 @@ extern "C" u32 coop_ack_tick(int aid) {
    it left and ends its session (coop_dropped_4). Before: everyone waited
    10 s for its frame (log 34), then the session ended for all (3P L32). */
 #if COOP_NOLS
-#define COOP_GONE_TX 150 /* (no lockstep: nobody waits for it meanwhile; 2.5 s, past a radio cut) */
+#define COOP_GONE_TX 75 /* (no lockstep: nobody waits for it meanwhile; 2.5 s at 30 sends a second, past a radio cut,
+   before the link's own drop (about 4 s): a console off leaves the others in under 3 s) */
 #else
 #define COOP_GONE_TX 20
 #endif
@@ -261,11 +262,18 @@ static void coop_gone_4_tick(void) { /* (host, each send: interrupts on) */
     for (a = 1; a < COOP_MAX_PLAYERS; a++) {
         CoopLinkStep *r = &s_recv_4[a].ls;
         OSIntrMode e;
-        if (!(rt->connectedMask & (1u << a)) || s_dead_4[a] || r->magic != 'L' || COOP_SESS(r->sess) != 1) {
+        if ((!COOP_NOLS && !(rt->connectedMask & (1u << a))) || s_dead_4[a] || r->magic != 'L' || COOP_SESS(r->sess) != 1) {
             s_age_4[a] = 0;
             continue;
         }
         e = OS_DisableInterrupts();
+#if COOP_NOLS
+        /* (no lockstep: off the link (off, out of range, its room left), it is let go now. Kept
+           waiting for, it never was: nobody waits, its age began again there, and every member
+           counted it for good; its newest record is its last, relayed to all: coop_send_4) */
+        if (!(rt->connectedMask & (1u << a)))
+            s_age_4[a] = COOP_GONE_TX; /* (over it below) */
+#endif
         if (s_age_4[a] < 255)
             s_age_4[a]++;
 #if COOP_DEBUG
@@ -478,7 +486,7 @@ extern "C" void coop_send_4_relay(void) {
     if (!rt->four || !rt->isHost || o->magic != COOP_PKT4_PARENT)
         return;
     for (a = 1; a < COOP_MAX_PLAYERS; a++)
-        if (rt->connectedMask & (1u << a))
+        if ((rt->connectedMask & (1u << a)) || (COOP_NOLS && s_dead_4[a]))
             coop_copy(&s_recv_4[a], &o->ls[a], sizeof(CoopLinkStep4));
     DC_FlushRange(rt->txBuf, COOP_P4);
 }
@@ -575,7 +583,7 @@ extern "C" void coop_send_4(void) {
         coop_link_step_4_out(&o->ls[0]);
         for (a = 1; a < COOP_MAX_PLAYERS; a++) {
             OSIntrMode e = OS_DisableInterrupts();
-            if (rt->connectedMask & (1u << a))
+            if ((rt->connectedMask & (1u << a)) || (COOP_NOLS && s_dead_4[a])) /* (one let go: its last record, "left") */
                 coop_copy(&s_recv_4[a], &o->ls[a], sizeof(CoopLinkStep4));
             else
                 MI_CpuClear8(&o->ls[a], sizeof(CoopLinkStep4));

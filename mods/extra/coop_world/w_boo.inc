@@ -129,7 +129,7 @@ extern void sound_set_range6(void);
 #define B3_BOOKF(b) ((b)->pad_44a[0]) /* a book switch's: 1 its push is known (ours sent, or theirs played) */
 #define B3_SHELFF(s) ((s)->pad_13e[0]) /* the bookshelf's: 1 its opening went out */
 
-/* COOP_WEV_STATE keys on our classes' objects (arg[1..5]; arg[5]: the cinematic's player, aid + 1: the camera
+/* COOP_WEV_STATE keys on our classes' objects (arg[1..4]; arg[2] >> 4: the cinematic's player, aid + 1: the camera
    rule, WP-S's COOP_ACTOR_CINE; what it sets off here plays on that player's console, ours keeps its camera) */
 #define B3_KEY_HUNT     0x30 /* a hunt Boo killed: arg[1] its killer's aid, arg[2] B3_RESYNC */
 #define B3_KEY_BIG_DOWN 0x31 /* a Big Boo, King Boo defeated: arg[1] aid, arg[2] B3_RESYNC */

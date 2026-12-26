@@ -4,8 +4,9 @@
    CORE-API.md §10). Its table is the overlay's bss: empty at each entry, its level loaded again with it.
    - A one-way state (a hunt Boo's kill, a Big Boo's defeat, the bookshelf open, Big Mr. I's death, the
      merry-go-round stopped) goes out once from the console where it happens (B3P(say): COOP_WEV_STATE on its
-     object, arg[1] our aid, arg[3..4] its angle y, arg[5] its cinematic's player: its COOP_ACTOR_CINE here,
-     else ours), is noted there and where it comes in (B3P(note));
+     object, arg[1] our aid, arg[2] >> 4 its cinematic's player: its COOP_ACTOR_CINE here, else ours (all in
+     arg[0..4]: a COOP_WEV_STATE carries no more), arg[3..4] its angle y), is noted there and where it comes in
+     (B3P(note));
    - a member who comes in later gets every noted state again from each member (B3_RESYNC: the union), once
      B3_RESYNC_DELAY frames have passed (B3P(resend), each frame from its level's frame, a session on or not:
      the members it saw last). */
@@ -30,6 +31,7 @@ static int B3P(send)(CoopWid w, u8 key, u8 a1, u8 a2) {
     CoopWorldEv e;
     dActor_c *o;
     u16 y;
+    u8 c;
     if (w == COOP_WID_NONE)
         return 1;
     MI_CpuClear8(&e, sizeof(e));
@@ -37,14 +39,14 @@ static int B3P(send)(CoopWid w, u8 key, u8 a1, u8 a2) {
     e.wid = w;
     e.arg[0] = key;
     e.arg[1] = a1;
-    e.arg[2] = a2;
     o = coop_world_find(w); /* (arg[3..4] its angle y: where the merry-go-round stopped) */
     y = o != 0 ? (u16)o->m_angle.y : 0;
     e.arg[3] = (u8)y;
     e.arg[4] = (u8)(y >> 8);
-    e.arg[5] = (u8)(o != 0 ? COOP_ACTOR_CINE(o) & 7 : 0); /* (what it sets off: the camera rule's player, aid + 1) */
-    if (e.arg[5] == 0)
-        e.arg[5] = (u8)(coop_world_me() + 1); /* (ours: our player's hit, ours alone) */
+    c = (u8)(o != 0 ? COOP_ACTOR_CINE(o) & 7 : 0); /* (what it sets off: the camera rule's player, aid + 1) */
+    if (c == 0)
+        c = (u8)(coop_world_me() + 1); /* (ours: our player's hit, ours alone) */
+    e.arg[2] = (u8)(a2 | c << 4);
     return coop_world_send(&e);
 }
 static int B3P(say)(dActor_c *a, u8 key) { /* our word on a one-way state (noted for a member who comes): 1 sent */
@@ -56,9 +58,9 @@ static int B3P(say)(dActor_c *a, u8 key) { /* our word on a one-way state (noted
 }
 #if B3_WITH_BIG
 /* a member's word on a one-way state: what it sets off here (a boss's defeat, a star) its cinematic's player's
-   (arg[5]; the camera rule, WP-S's cine.inc: on every other console its camera and lock given back) */
+   (arg[2] >> 4; the camera rule, WP-S's cine.inc: on every other console its camera and lock given back) */
 static void B3P(cine)(dActor_c *o, const CoopWorldEv *e) {
-    u8 t = (u8)(e->arg[5] & 7);
+    u8 t = (u8)(e->arg[2] >> 4 & 7);
     if (t == 0)
         t = g_coop_cine_ctx; /* (its sender's, coop_world_in) */
     COOP_ACTOR_CINE(o) = (u8)((COOP_ACTOR_CINE(o) & ~7) | t);

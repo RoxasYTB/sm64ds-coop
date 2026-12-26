@@ -44,7 +44,7 @@ static void B3P(big_put)(const dActor_c *a, u8 *d) {
    not begun then has his intro quiet (its trigger's puppet his talker: no talk, no camera, no box) till his
    fight begins (B3_KEY_KING_IN, or the authority's past its intro): skipped, as for a member who came in
    the middle of the fight. His defeat (his camera, his talk, his key's fall): his last hitter's console's
-   (cc.inc names it, B3_KEY_BIG_DOWN's arg[5] too), its talk there if its player is the nearest; elsewhere
+   (cc.inc names it, B3_KEY_BIG_DOWN's arg[2] too), its talk there if its player is the nearest; elsewhere
    its end at once, the key falls. Its key: below (B3P(king_key)). */
 static u8 B3P(kd9), B3P(kok), B3P(key_sent), B3P(key_by); /* the authority's last d[9]; 1: one came; key: ours
                                                              out; 1 + the aid who took it (bss: 0 at each entry) */

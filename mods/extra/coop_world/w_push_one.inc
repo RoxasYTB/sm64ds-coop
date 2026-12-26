@@ -22,9 +22,11 @@ static void COOP_PB(coop_pb_take)(dActor_c *a, const u8 *d, s32 age) {
     coop_world_take_pos(a, d, age);
     COOP_PB(coop_pb_moved)(a);
 }
-/* another's push over: its last place (not while ours pushes it) */
+/* another's push over: its last place (not while ours pushes it), its owner's only: two pushing at
+   once both claimed it, the authority's ruling says whose last place it is */
 static void COOP_PB(coop_pb_event)(dActor_c *a, const CoopWorldEv *e) {
-    if (e->type != COOP_WEV_CLASS || e->arg[0] != COOP_WH_PUSHED || COOP_PB(coop_pb_ours)(a))
+    if (e->type != COOP_WEV_CLASS || e->arg[0] != COOP_WH_PUSHED || COOP_PB(coop_pb_ours)(a) ||
+        coop_world_owner(coop_world_wid(a)) != e->from)
         return;
     coop_wh_put_at(a, e->arg + 1);
     COOP_PB(coop_pb_moved)(a);
@@ -53,8 +55,8 @@ static void COOP_PB(coop_pb_frame)(void) {
         }
         COOP_PB(s_pb_F) = s_w.s.F;
     } else if (COOP_PB(s_pb_on) && s_w.s.F - COOP_PB(s_pb_F) > COOP_WH_PUSH_END) {
-        COOP_PB(s_pb_on) = 0; /* (our push is over: where it stopped, out) */
-        if ((a = coop_world_find(COOP_PB(s_pb_w))) != 0) {
+        COOP_PB(s_pb_on) = 0; /* (our push is over: where it stopped, out, if it is still ours) */
+        if ((a = coop_world_find(COOP_PB(s_pb_w))) != 0 && coop_world_owner(COOP_PB(s_pb_w)) == coop_wh_me()) {
             coop_wh_send_at(a, COOP_PB(s_pb_w), COOP_WH_PUSHED, 0);
             HST(18);
         }

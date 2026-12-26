@@ -11,6 +11,8 @@ coop_early_wake_draw
 # coop_native/collision.inc, hooks.inc: coop_hook's B into dCc_c::process (one word with no lockstep: no room for
 # the ldr pc pair a Thumb target takes)
 coop_collision_process_a
+# coop_crash.cpp, coop_crash_hold_thread: a held thread's context pc (pc_plus4), its CPSR ARM (COOP_CR_HOLD_CPSR)
+coop_crash_hold
 # coop_actors.cpp, coop_kc_ground_patch: a B written into dBgW_Kc::detect_clsn; the buffer itself (asm)
 coop_kc_ground_t
 # coop_world/w_g7a.inc, coop_g7a_hook: each hook's code ends in a B to it
@@ -23,3 +25,43 @@ coop_g7a_common
 coop_crash_terminate
 # coop_crash.cpp, coop_crash_hold_thread: its address in a held thread's pc_plus4, a context whose CPSR says ARM (B, 92369db)
 coop_crash_hold
+
+# '!': a hook site with room for one B (a function shorter than 8 bytes whose address mods/extra takes; brcheck
+# fails on one this list does not name): its hook is one B to an ARM target above, checked by hand.
+# mods/hitbox.cpp, dCc_c::process with no lockstep (b coop_cc_process): coop_hook's B to coop_collision_process_a
+!dCc_c::process
+
+# '+': mods/extra ARM code by choice (hot, ITCM, asm, a code buffer's caller), not required: brcheck lists the ARM
+# functions of mods/extra this list does not name, with their size, and fails past --arm-slack bytes (256): an
+# unbalanced #pragma thumb off turns the rest of a file ARM (twice the bytes). A name or a pattern (fnmatch).
+# coop_world.cpp (from its #pragma thumb off: cc.inc, the collision pass with no lockstep, hot; w_g7a.inc's way in)
++coop_cc_*
++coop_world_met
++coop_world_replay_hit
++coop_ply_vulnerable
++coop_g7a_route
++CoopWridePup::*
+# coop_native.cpp: callers of a retail body's copy (coop_hook's tramp: a code buffer called through a cast)
++coop_take_damage
++coop_add_system
++coop_camera_ease
+# coop_native.cpp, ITCM (view.inc, closest_player.inc: every actor, every frame)
++coop_view_ra
++coop_clip_c
++coop_camera_spawn
++coop_closest_a
++coop_closest_player
++coop_closest_non_vanish
+# coop_actors.cpp, ITCM (the far actors, the moving meshes)
++coop_actors_far_a
++coop_moving_mesh_sphere
+# coop_crash.cpp: the exception's way in, the crash test
++coop_crash_entry
++coop_crash_test
+# coop_fast.cpp: the widened loop, the 64-bit products
++coop_widen_loop
++_ll_mul
++_ull_mul
+# coop_save.cpp: the card's read and write
++coop_save_read
++coop_save_write

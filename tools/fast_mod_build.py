@@ -680,11 +680,13 @@ def ov075_final(text):
 LEVEL_OV0, LEVELS = 8, 52
 LEVEL_SEC = re.compile(r"\.coop_lv(\d\d)(_bss)?")
 # The slot all level overlays share is reserved whole: the biggest retail level overlay's size
-# (OV030, 19,744 bytes) + LEVEL_SLOT_RESERVE (the coordinator's rule of 26/12, 05:18: 21,792 bytes,
-# the arena paid once). link_and_rom places the slot's children (OV061 and every overlay after it)
-# and the arena past it, so they move up once by the reserve. A level overlay that grows into the
-# reserve moves nothing. One past the slot fails the build (level_report).
-LEVEL_SLOT_RESERVE = 2048
+# (OV030, 19,744 bytes) + LEVEL_SLOT_RESERVE (the coordinator, 26/12 06:40: 1,696 bytes, a slot of
+# 21,440: TTM's own code, WP-L's 512 and WP-H's Ukiki 1,184, with WP-L's resident core).
+# link_and_rom places the slot's children (OV061 and every overlay after it) and the arena past it,
+# so they move up once by the reserve: as long as OV030 is the biggest, a byte of the reserve costs
+# a byte of arena, as a resident one. A level overlay that grows into the reserve moves nothing.
+# One past the slot fails the build (level_report). A later need raises it by multiples of 32.
+LEVEL_SLOT_RESERVE = 1696
 
 
 def level_slot(ref):

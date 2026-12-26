@@ -129,7 +129,8 @@ static void coop_wg_let_go(daPly_c *p, int alive, int how) {
     dActor_c *g = s_wgv.by;
     if (alive && s_wgv.prof == PROFILE_HOLHEI && ((daHolhei_c *)g)->m_held == p)
         ((daHolhei_c *)g)->m_held = 0; /* (its throw would come later, from wherever we are) */
-    p->be_thrown(FX32_CONST(40), FX32_CONST(80), s_wgv.ang); /* (m_grabbed_by_actor 0, st_thrown) */
+    p->m_grabbed_by_actor = 0; /* (first: be_thrown reads its grabber's kind through it, maybe freed) */
+    p->be_thrown(FX32_CONST(40), FX32_CONST(80), s_wgv.ang); /* (st_thrown) */
     coop_log(381, s_w.s.F, how, s_wgv.n);
     if (s_wgv.sent)
         coop_wg_send(s_wgv.w, COOP_WG_END, how);

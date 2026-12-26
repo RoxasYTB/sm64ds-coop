@@ -91,33 +91,27 @@ static struct { /* (one place: Thumb's literals) */
 } s_wc;
 
 #if COOP_WCLK_COPY == 2
-/* (TTC's net, w_clock_net.inc: what its mechanisms' starts read of its band) */
-#include "game/actors/platform/clockwork_rotating_block.h"
-#include "game/actors/platform/clockwork_pendulum.h"
-#include "game/actors/platform/clockwork_conveyor_belt.h"
-#include "game/actors/platform/clockwork_moving_bar.h"
-#include "game/actors/platform/clockwork_moving_cube.h"
-#include "game/actors/platform/clockwork_hand.h"
-#define COOP_TTC_STOPPED 3 /* (CLOCK_SETTING_STOPPED: the clock's hand at 12) */
 extern s8 g_next_sublevel; /* (stage_scene.cpp: the level a change goes to, -1 none) */
+#endif
+/* TTC's band tables (its mechanisms' starts; TTC's actors' overlays), their types as retail's: WP-W's TTC part
+   (coop_wpw_band_in, w_wpw.inc) reads them through these declarations (coordinator 26/12 09:55, a3da714) */
 struct CoopTtcLift { /* clockwork_moving_cube.cpp's LiftMotion */
     s32 vert_speed;
     u16 move_timer;
 };
-extern u8 s_ttc_rotating_solid_initial_delays[4];      /* (their tables: TTC's actors' overlays) */
+extern u8 s_ttc_rotating_solid_initial_delays[4];
 extern const s16 s_ttc_pendulum_initial_accels[4];
 extern const int s_ct_mecha04_belt_speeds[4];
 extern const s16 s_ttc_moving_bar_delays[4];
 extern const CoopTtcLift s_ct_mecha08_lift_motions[4][2];
 extern const s16 s_ct_mecha10_step_timers[2][4];
-#endif
 /* a gap of 21-bit ticks (COOP_WCLK_TICK_BITS), signed */
 #define COOP_WCLK_E(x) ((s32)((u32)(x) << (32 - COOP_WCLK_TICK_BITS)) >> (32 - COOP_WCLK_TICK_BITS))
 static void coop_wclk_tick_set(dActor_c *a, u32 t) { /* (its CamBits kept) */
     COOP_ACTOR_TICK(a) = (u16)t;
     COOP_ACTOR_TICK_HI(a) = (u8)((COOP_ACTOR_TICK_HI(a) & 7) | (t >> 16 & 31) << 3);
 }
-extern unsigned char g_level_entry_band; /* (w_clock_net.inc's coop_wclk_ttc_band reads it too, WP-W's band or not) */
+extern unsigned char g_level_entry_band; /* (declared whatever COOP_WPW_BAND says, b355ac9; WP-W's band functions read it) */
 #ifndef COOP_WPW_BAND /* (WP-W's coop_wpw_band_out / coop_wpw_band_in, include/coop_world.h: until then, the band alone) */
 static u8 coop_wpw_band_out(void) { return g_level_entry_band; }
 static void coop_wpw_band_in(u8 b) { g_level_entry_band = b; }
@@ -194,8 +188,8 @@ static int coop_wclk_copyable(const dActor_c *a) {
     return *(const u16 *)(p - 16) == 21828 && (*(const u32 *)(p - 12) & ~3u) <= COOP_WCLK_OFS + 4 * COOP_WCLK_MAXW;
 }
 /* (WP-W, after band_in: what its start did not set again) its state from its decider */
-extern "C" void coop_wclk_copy(const dActor_c *a) {
-    if (coop_wclk_copyable(a))
+extern "C" void coop_wclk_copy(const dActor_c *a) { /* (one at tick 0 has not run: its start set again is its state) */
+    if (coop_wclk_tick(a) != 0 && coop_wclk_copyable(a))
         coop_wclk_need(coop_world_wid(a));
 }
 #if COOP_WCLK_COPY == 2 /* (its code in its levels' overlays: the end of this file) */

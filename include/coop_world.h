@@ -396,16 +396,19 @@ extern u8  g_coop_wclk_n;               /* corrections due (0: no CLOCK actor's 
 extern u8  g_coop_wclk_cp;              /* 1: a copy here stands still while its state comes (G2's net) */
 extern u32 g_coop_wclk_st[17];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
                                            taken in phase, taken out of phase, copies asked, taken, sent, their records,
-                                           TTC's band wait at our last arrival (frames), starts set again, bands come late */
+                                           TTC's band wait at our last arrival (frames), bands given to WP-W at an arrival,
+                                           bands given to WP-W once our mechanisms ran (come late) */
 extern u8  g_coop_wclk_bh;              /* TTC's band at our arrival: 1 our CLOCK actors there stand at their start (from
-                                           the level change on) till TTC's net lets them go, 2 the authority's came (what
-                                           their start read set again first), 0 they run */
+                                           the level change on) till TTC's net lets them go, 2 the authority's came (given
+                                           to WP-W next frame, coop_wpw_band_in), 3 given (they stand one frame more: WP-W's
+                                           TTC part sets them again first), 0 they run */
 extern const u32 g_coop_wclk_bits[12];  /* the CLOCK profiles' bits (coop_wclk_is's mask, read in place by clock.inc's gate) */
 int  coop_wclk_band_others(int trans); /* (coop_native/clock.inc, TTC's overlay: TTC's net alone) someone whose band can be TTC's */
 int  coop_wclk_held(const dActor_c *a); /* 1: its state is coming from its decider (it stands still) */
 int  coop_wclk_is(u32 profile);         /* a CLOCK profile (w_clock.inc's mask) */
 void coop_wclk_copy(const dActor_c *a); /* (WP-W, after coop_wpw_band_in: what its start did not set again) its whole state
-                                           from its decider, G2's net (COOP_WCLK_COPY 0: nothing) */
+                                           from its decider, G2's net (COOP_WCLK_COPY 0: nothing); nothing for one at tick 0
+                                           (it has not run: its start set again is its state) */
 #define COOP_WCLK_SHIFT_MAX 120 /* frames */
 int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from its tick's (n < 0: |n| frames behind),
                                            its tick its decider's still: n more updates now (COOP_WCLK_RUNS a frame)

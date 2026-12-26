@@ -22,24 +22,36 @@ extern "C" void *coop_spare_alloc(u32 size); /* (coop_anim.cpp) the ARM7 arena's
 static struct { /* (one place: Thumb's literals) */
     dActor_c *moreA; /* the actor to run again after its update */
     dCc_c *cc0;      /* the frame's collider list before its update (its own go on top) */
+#if COOP_DEBUG
+    u32 tf;          /* (the lab's) this frame's OS ticks in extra updates */
+#endif
     u8 more;         /* its extra updates */
 } s_wn;
+#if COOP_DEBUG
+extern "C" {
+u32 g_coop_wclk_tm[3];
+}
+#endif
 static int coop_wclk_gate(dActor_c *a, int r);
 static void coop_wclk_runs(dActor_c *a);
 static void coop_wclk_cc_back(void);
 static void coop_wclk_rng(const dActor_c *a);
 static void coop_wclk_rng_cull(const dActor_c *a, int r);
+static void coop_wclk_carry(dActor_c *a);
 /* (ARM: mods/game_actor.cpp's bl and b land here) dActor_c::before_behavior's
    gate: coop_sync_cull's (3 run, 2 stop, 0 retail's), then a CLOCK actor's
    (coop_wclk_is's test, here in place: every actor comes by), and the
    stream of a CLOCK actor that runs: its tick's. Alone in its level too
    (0: the native sync off there, the link up): the authority's past there
    is what a console that comes later replays (TTC's random band: the
-   blocks' and bars' timers) */
+   blocks' and bars' timers). A CLOCK actor's tick bits 16-20 share its CamBits
+   byte (COOP_ACTOR_TICK_HI), which coop_sync_cull writes whole: kept */
 extern "C" int coop_wclk_cull(dActor_c *a) {
+    u8 hi = COOP_ACTOR_TICK_HI(a);
     int r = coop_sync_cull(a);
     u32 id = a->actor_id_value;
     if (id < 384 && (g_coop_wclk_bits[id >> 5] >> (id & 31) & 1)) {
+        COOP_ACTOR_TICK_HI(a) |= hi & 0xf8;
         if ((g_coop_wclk_n | g_coop_wclk_cp | g_coop_wclk_bh) != 0)
             r = coop_wclk_gate(a, r);
         if (r != 2)
@@ -50,8 +62,8 @@ extern "C" int coop_wclk_cull(dActor_c *a) {
 /* dActor_c::after_behavior: its update counted, coop_after_behavior, then
    its extra updates (behind) */
 extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
-    if (vf_success != FBASE_PROCESS_SKIPPED)
-        COOP_ACTOR_TICK(a)++;
+    if (vf_success != FBASE_PROCESS_SKIPPED && ++COOP_ACTOR_TICK(a) == 0)
+        coop_wclk_carry(a);
     coop_after_behavior(a, vf_success);
     if (a == s_wn.moreA && vf_success != FBASE_PROCESS_SKIPPED)
         coop_wclk_runs(a);
@@ -60,6 +72,15 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
 #pragma thumb on /* (the rest: half the bytes) */
 extern "C" void coop_wclk_native_frame(void) { /* (classes.inc's coop_world_pkg_frame, after coop_world_frame) */
     s_wn.moreA = 0;
+#if COOP_DEBUG
+    if (s_wn.tf != 0) { /* (the lab's: the last frame's extra updates' time) */
+        g_coop_wclk_tm[0] += s_wn.tf;
+        if (s_wn.tf > g_coop_wclk_tm[1])
+            g_coop_wclk_tm[1] = s_wn.tf;
+        g_coop_wclk_tm[2]++;
+        s_wn.tf = 0;
+    }
+#endif
 #if COOP_WCLK_COPY == 2
     if (g_next_sublevel >= 0) /* (a level comes: TTC's mechanisms stand at their start till its net looked, TTC's band) */
         g_coop_wclk_bh = (u8)(g_next_sublevel == SUBLEVEL_CLOCK_TOWER);
@@ -79,7 +100,7 @@ static void coop_wclk_rng(const dActor_c *a) {
     s32 F = COOP_HOT.F;
     COOP_RNG_BACK();
     s_fx_hid = fx;
-    COOP_HOT.F = (s32)COOP_ACTOR_TICK(a);
+    COOP_HOT.F = (s32)coop_wclk_tick(a);
     coop_sync_rng(a);
     COOP_HOT.F = F;
 }
@@ -114,11 +135,18 @@ extern "C" int coop_wclk_band_others(int trans) {
 }
 #pragma section coop_lv27 end
 #endif
+/* its tick's u16 went round (dActor_c::after_behavior): a CLOCK actor's bits
+   16-20 one more (the other actors' tick is 16 bits: their CamBits whole) */
+static void coop_wclk_carry(dActor_c *a) {
+    if (coop_wclk_is(a->actor_id_value))
+        COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8);
+}
 /* (r: coop_sync_cull's) 3: run it (n more updates after, s_wn.more), 2: hold
    it a frame (ahead). Stopped by the players' view (its decider's copy too)
    while a correction is due: its lag one more, as its decider's; behind, its
    updates due run now, unseen, and none of their colliders stays (it stands
-   still this frame) */
+   still this frame). One in this console's view (CamBits) has its updates
+   due before the unseen ones' (coop_wclk_fix) */
 static int coop_wclk_gate(dActor_c *a, int r) {
     int n;
     s16 e;
@@ -141,7 +169,7 @@ static int coop_wclk_gate(dActor_c *a, int r) {
     }
     if (g_coop_wclk_n == 0)
         return 3;
-    n = coop_wclk_fix(a, &e, 0);
+    n = coop_wclk_fix(a, &e, (CamBits(a) & 1) ? 0 : COOP_WCLK_FIX_SEEN);
     if (n < 0) {
         g_coop_wclk_st[4]++;
         return 2;
@@ -169,6 +197,9 @@ static void coop_wclk_runs(dActor_c *a) {
     FxVec3 cs = a->m_cam_space_pos;
     int n = s_wn.more;
     u8 shad = s_shadow_models_rendered;
+#if COOP_DEBUG
+    u32 t0 = (u32)OS_GetTick();
+#endif
     s_wn.moreA = 0;
     s_shadow_models_rendered = 1;
     while (n-- > 0 && !a->should_be_killed) {
@@ -181,11 +212,15 @@ static void coop_wclk_runs(dActor_c *a) {
             coop_wclk_rng(a); /* (its tick's stream: its decider's copy drew from it at this tick) */
         a->behavior();
         COOP_RNG_BACK();
-        COOP_ACTOR_TICK(a)++;
+        if (++COOP_ACTOR_TICK(a) == 0)
+            COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8); /* (its tick's bits 16-20) */
         g_coop_wclk_st[5]++;
     }
     s_shadow_models_rendered = shad;
     a->m_cam_space_pos = cs;
+#if COOP_DEBUG
+    s_wn.tf += (u32)OS_GetTick() - t0;
+#endif
 }
 #if COOP_WCLK_COPY
 /* (w_clock.inc's copy out) a block while a CLOCK actor's state goes out: the

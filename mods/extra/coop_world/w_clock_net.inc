@@ -27,9 +27,24 @@ static u32 WCN(size)(const dActor_c *a) {
    position, its clip result, view bits and tick, a mesh collider's place in
    this console's table, issue #6b), 1 always (dActor_c's plain values), 2
    unless it is a pointer or an actor's number on either console */
+#if COOP_WCN_NUM == 14
+/* (LLL, WP-S's) the puzzle pieces' own words past dActor_c (daObjFl_Puzzle_c:
+   its step, shake, timer, state, type, flags), the rest of the block derived
+   from its place or this console's (its coins' manager's number, its script) */
+static u16 WCN(fl_puzzle)[4] = {0x328, 0x330, 0x334, 0x338}; /* (nothing const in a level's section) */
+#endif
 static int WCN(kind)(const dActor_c *a, u32 off) {
     if ((off >= 116 && off < 128) || (off >= 196 && off < 200))
         return 0;
+#if COOP_WCN_NUM == 14
+    if (a->actor_id_value == PROFILE_FL_PUZZLE && off >= 212) {
+        int k;
+        for (k = 0; k < 4; k++)
+            if (off == WCN(fl_puzzle)[k])
+                return 1;
+        return 0;
+    }
+#endif
     if (off >= 296 && off < 316 && *(const u32 *)((const u8 *)a + 292) == (u32)_ZTV10dBgW_KcMbg)
         return 0;
     return off < 208 && !(off >= 200 && off < 204) ? 1 : 2;
@@ -117,6 +132,7 @@ static void WCN(event)(dActor_c *a, const CoopWorldEv *e) {
     s_wc.out.buf = b;
     s_wc.out.wid = e->wid;
     s_wc.out.Tc = COOP_ACTOR_TICK(a);
+    s_wc.out.TcHi = (u8)(COOP_ACTOR_TICK_HI(a) >> 3);
     s_wc.out.nw = (u16)n;
     s_wc.out.next = 0;
     s_wc.out.rounds = 0;
@@ -149,7 +165,7 @@ static int WCN(stream_out)(u8 *d, int room) {
     d[4] = (u8)s_wc.out.next;
     for (j = 0; j < n; j++)
         m |= (b[nw + ((k + j) >> 5)] >> ((k + j) & 31) & 1) << j;
-    d[5] = (u8)m;
+    d[5] = (u8)(m | s_wc.out.TcHi << 2); /* (its skip bits, Tc's bits 16-20) */
     MI_CpuCopy8(b + k, d + 6, 4 * n);
     if (++s_wc.out.next * COOP_WCLK_CW >= nw) {
         s_wc.out.next = 0;
@@ -175,10 +191,11 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     o = coop_world_owner(s_wc.in.wid);
     if (aid != (o == COOP_AID_NONE ? s_w.auth : o))
         return; /* (not its decider's) */
-    Tc = coop_w_get16(d + 2);
-    if (s_wc.in.st == 1 || Tc != s_wc.in.Tc) { /* (its first record, or a copy taken again there) */
+    Tc = coop_w_get16(d + 2) | (u32)(d[5] >> 2 & 31) << 16;
+    if (s_wc.in.st == 1 || Tc != ((u32)s_wc.in.TcHi << 16 | s_wc.in.Tc)) { /* (its first record, or a copy taken again there) */
         s_wc.in.st = 2;
         s_wc.in.Tc = (u16)Tc;
+        s_wc.in.TcHi = (u8)(Tc >> 16);
         s_wc.in.nc = (u16)((nw + COOP_WCLK_CW - 1) / COOP_WCLK_CW);
         MI_CpuClear8(s_wc.in.got, sizeof(s_wc.in.got));
         g_coop_wclk_cp = 1;
@@ -206,7 +223,7 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     for (k = 0; k < s_wc.in.nc && (s_wc.in.got[k >> 5] >> (k & 31) & 1); k++)
         ;
     if (k == s_wc.in.nc) { /* all in: its tick is its decider's then, its replay brings it to now */
-        COOP_ACTOR_TICK(a) = (u16)Tc;
+        coop_wclk_tick_set(a, Tc);
         WCN(in_end)(1);
     }
 }
@@ -281,11 +298,11 @@ static void coop_wclk_ttc_wait(void) {
 static void coop_wclk_ttc_take(dActor_c *a, const u8 *d, s32 age) {
     u8 b = coop_wpw_band_out();
     if (g_coop_wclk_bh == 1) {
-        if (d[3] != b) {
-            coop_wpw_band_in(d[3]);
+        if ((d[3] & 3) != b) { /* (its bits 2-6: the lag's) */
+            coop_wpw_band_in((u8)(d[3] & 3));
             s_wc.bandT = 60;
             g_coop_wclk_st[6]++;
-            b = d[3];
+            b = (u8)(d[3] & 3);
             g_coop_wclk_bh = 2;
         } else {
             g_coop_wclk_bh = 0;
@@ -316,7 +333,7 @@ static void coop_wclk_ttc_band(void) {
         }
         if (id == PROFILE_CT_MECHA06 || id == PROFILE_CT_MECHA07 || id == PROFILE_CT_MECHA09 || id == PROFILE_CT_MECHA11)
             continue; /* (its start reads no band) */
-        if (COOP_ACTOR_TICK(a) != 0)
+        if (coop_wclk_tick(a) != 0)
             continue; /* (copied while it stood: G2's net) */
         if (id <= PROFILE_CT_MECHA02) { /* the rotating blocks */
             ((daObjCtRotateBlock_c *)a)->m_wait_timer = s_ttc_rotating_solid_initial_delays[b];

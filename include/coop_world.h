@@ -376,6 +376,16 @@ extern u16 g_coop_g7a_blk[];
 #endif
 #define COOP_WCLK_LEN 4
 #define COOP_ACTOR_TICK(a) (*(u16 *)((u8 *)(a) + 0xc6))
+/* (G12) a CLOCK actor's whole tick: 21 bits (19 h at 30 updates a second), its
+   bits 16-20 in bits 3-7 of the byte at 0xc5 (bits 0-2: coop_native's CamBits,
+   this console's view of it, written whole by coop_sync_cull: coop_native/clock.inc
+   keeps the others); the other actors' tick is the u16 alone */
+#define COOP_ACTOR_TICK_HI(a) (*((u8 *)(a) + 0xc5))
+#define COOP_WCLK_TICK_BITS 21
+#define coop_wclk_tick(a) ((u32)(COOP_ACTOR_TICK_HI(a) >> 3) << 16 | COOP_ACTOR_TICK(a))
+#define COOP_WCLK_FIX_SEEN 2 /* (coop_wclk_fix's stop) it runs in this console's view: its updates due before the unseen ones' */
+extern u32 g_coop_wclk_tm[3]; /* (G12, the lab's: COOP_DEBUG builds) OS ticks (1.91 us) in CLOCK actors' extra updates, the
+                                 most in a frame, the frames with any (their count: g_coop_wclk_st[5]) */
 int  coop_wclk_fix(const dActor_c *a, s16 *err, int stop); /* (coop_native/clock.inc) -1: hold it this frame, n > 0: n more updates
                                            now, 0: as it is; *err its gap; stop 1: the players' view stops it (COOP_WCLK_STOPPED) */
 /* (G12) coop_sync_cull's stop by the players' view (the same on every console: its decider's copy stops too) */

@@ -80,6 +80,15 @@ extern u16 g_coop_proto_want;
    of the list. Counted in the scan's states only: a link on its way (the
    radio connecting, its first packets) hears no beacon and keeps its wait. */
 #define COOP_RM_JOIN_GONE   150
+/* (issue #59) A JOIN whose radio hangs half way: an END_SCAN or a
+   connection that never calls back (a command the radio dropped: their
+   return codes are not read, wireless_session.cpp coop_on_scan and
+   coop_on_end_scan; only the scan has its watchdog). It stayed on
+   JOINING... for the whole 20 s, then the list, where a second JOIN went in
+   at once (DSi XL + New 3DS XL, v1.3.9: the room unheard by then, out of
+   the list). The radio is reset after this many frames and its JOIN goes
+   on: scans for its room, a new connection. */
+#define COOP_RM_JOIN_HANG   90
 #define COOP_RM_BAD_VER_AT  240  /* frames with no room but another version's host: its error */
 #define COOP_RM_SCAN_DELAY  6    /* 0..5 frames between two scans (no host's beacon phase hides another's) */
 #define COOP_RM_GI_ATTR     (WM_ATTR_FLAG_ENTRY | WM_ATTR_FLAG_CS)
@@ -209,8 +218,9 @@ extern "C" void coop_scan_aim(u16 *bssid) {
     const CoopRoom *r = 0;
     int i;
     bssid[0] = bssid[1] = bssid[2] = 0xffff; /* (any host) */
-    if (s_rm_join_armed) {
-        MI_CpuCopy8(s_rm_join_mac, bssid, 6);
+    if (s_rm_join_armed) { /* (issue #59: every other one for any host, should its room's aimed scans go unheard) */
+        if (++s_scan_n & 1)
+            MI_CpuCopy8(s_rm_join_mac, bssid, 6);
         return;
     }
     for (i = 0; i < COOP_RM_MAX; i++)
@@ -1613,6 +1623,7 @@ static void coop_rm_follow(void) {
         s_off = (s8)(s_sel - COOP_RM_ROWS + 1);
 }
 static void coop_entry_gc_hook(void); /* (lobby.inc) */
+static u8 s_rm_hang; /* (frames its JOIN's radio has been half way: COOP_RM_JOIN_HANG) */
 /* (the entry scene up: ov075 loaded) */
 static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
     int i;
@@ -1634,6 +1645,18 @@ static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
         } else if (rt->wmState == COOP_WM_CHILD_SCAN || rt->wmState == COOP_WM_CHILD_SCAN_RETRY) {
             s_rm_join_quiet++;
         }
+    }
+    if (s_rm_state == COOP_RM_JOINING && (rt->wmState == COOP_WM_CHILD_ENDSCAN || rt->wmState == COOP_WM_CHILD_CONNECT)) {
+        if (++s_rm_hang >= COOP_RM_JOIN_HANG) { /* (COOP_RM_JOIN_HANG: the radio reset, the JOIN goes on) */
+            s_rm_hang = 0;
+            coop_log(306, rt->wmState, s_rm_join_t, 0); /* 306 a JOIN's radio that hung half way (its state): reset */
+            rt->connectedMask = 0;
+            rt->wmState = COOP_WM_INITING;
+            if (WM_Reset(coop_rm_reset_done) != WM_ERRCODE_OPERATING)
+                rt->wmState = COOP_WM_CHILD_SCAN_RETRY;
+        }
+    } else {
+        s_rm_hang = 0;
     }
     if (s_rm_state == COOP_RM_JOINING &&
         (s_rm_join_quiet >= COOP_RM_JOIN_GONE ||

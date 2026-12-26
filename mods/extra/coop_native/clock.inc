@@ -101,8 +101,12 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
    phase in the session's first frames (w_clock.inc's burst). Meanwhile those
    in view have their extra updates first, then the unseen ones, as many as
    COOP_WCLK_HOLD_T of a frame's time allows (coop_wclk_runs), half of it on
-   from a frame that went past its 2 vblanks (a frame stays within 33 ms) */
-#define COOP_WCLK_HOLD      60    /* vblanks (1 s) at most */
+   from a frame that went past its 2 vblanks (a frame stays within 33 ms).
+   Its second counts from our session's start here: till then no phase can
+   come (a join of 4: ~34 vblanks, the burst from the session's frame 2 on;
+   G12 26/12, run26p), so it waits for it 1 s at most first, 2 s in all
+   (local vblanks: g_coop_fade_hold's count) */
+#define COOP_WCLK_HOLD      60    /* vblanks (1 s) at most, from our session's start here */
 #define COOP_WCLK_HOLD_T    7330  /* OS ticks (14 ms): the extra updates' time a frame while it holds (8 ms till l6:
                                      8.4 ms at most a frame, no frame past its 2 vblanks; G12 26/12 l7) */
 #define COOP_WCLK_HOLD_LATE 21819 /* OS ticks (2.5 vblanks): a frame past its 2 */
@@ -125,13 +129,19 @@ static void coop_wclk_hold_frame(u32 t) {
         s_wn.lv = g_current_sublevel;
         s_wn.hold = 0;
         if (s_level_age < 4 && (coop_wclk_others_in() || COOP_WCLK_HOLD_MORE())) {
-            g_coop_fade_hold = COOP_WCLK_HOLD;
+            g_coop_fade_hold = coop_world_on() ? COOP_WCLK_HOLD : 2 * COOP_WCLK_HOLD;
             s_wn.hold = 1;
             s_wn.hf = s_wn.hok = 0;
             s_wn.htmax = COOP_WCLK_HOLD_T;
             COOP_WCLK_HS(0, 1);
         }
     } else if (s_wn.hold != 0) {
+        if (g_coop_fade_hold > COOP_WCLK_HOLD) { /* (it waits for our session here: each CLOCK actor in view is out of
+                                                    phase then, coop_wclk_unready; none in view lets it go as before) */
+            s_wn.hf = 0;
+            if (coop_world_on())
+                g_coop_fade_hold = COOP_WCLK_HOLD; /* (begun: its second from here) */
+        }
         COOP_WCLK_HS(3, 1);
         if (p != 0 || !ran)
             s_wn.hok = 0; /* (one out of phase, or no actor ran: the level's first frame, its actors just made) */

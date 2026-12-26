@@ -57,6 +57,7 @@
 #define COOP_G7B_FLAG_DEATH 0x10000000u /* (dEnemyBase_c::kill_by_attack clears it twice) */
 #define COOP_G7B_NO_DAMAGE 0x248 /* g_debug_settings: take_damage takes nothing */
 #define COOP_G7B_WARIO 2         /* PLAYER_CHAR_WARIO */
+#define COOP_G7B_FAR FX32_CONST(1024) /* a let-go point this far from the last safe place: not a hold's (a body parked) */
 
 /* lab counters (COOP_DEBUG, /api/mem at the xMAP's address):
    0 meetings held  1 verdicts out  2 verdicts in  3 stomp verdicts given  4 bump verdicts given
@@ -67,8 +68,9 @@
    19 our body on a puppet's  20 ...the stomp test true  21 replayed meetings with no verdict here
    22 Yoshi's mouth: forwarded out  23 ...played on our player
    24 Wario's grab: we were taken  25 ...a puppet let go by our Wario (its THROW out)
-   26 ...out of a puppet's hands by our own doing (its DROP out)  27 ...let go from where Wario stands (a wall, no floor)
-   28 a third console's Wario hold undone (its truth free 30 frames: a THROW or DROP before its GRAB, a Wario gone) */
+   26 ...out of a puppet's hands by our own doing (its DROP out)  27 ...let go from where Wario stands (a wall, no floor;
+   or far: its body parked)  28 a third console's Wario hold undone (its truth free 30 frames: a THROW or DROP before its
+   GRAB; a Wario gone) */
 #if COOP_STATS /* (none in a lean or release build; G7ST: coop_world.h) */
 u32 g_coop_g7b_st[29];
 #endif
@@ -556,15 +558,16 @@ static void coop_g7b_mouths(void) {
         *dm = (u8)((*dm & ~3u) | (held ? 1 : 0) | (hid ? 2 : 0));
         if (t->m_grabbed_by_actor != 0 && t->m_grabbed_by_actor->actor_id_value == PROFILE_PLAYER &&
             t->m_grabbed_by_actor != g_players[0]) {
-            /* a third console's Wario hold (ACT GRAB; its Wario a puppet, or parked here): its hands pose the puppet
-               while its truth is held; undone once its truth is free for 30 frames (a THROW or DROP heard before the
-               GRAB, a Wario gone) */
-            if (t->is_state(st_grabbed)) {
+            /* a third console's Wario hold (ACT GRAB; its Wario a puppet): its hands pose the puppet while its
+               truth is held; undone once its truth is free for 30 frames (a THROW or DROP heard before the GRAB),
+               at once for a Wario gone (its body parked here, below every level: its hands with it) */
+            int gone = coop_world_aid_of(t->m_grabbed_by_actor) < 0;
+            if (t->is_state(st_grabbed) && !gone) {
                 t->m_flags |= ACTOR_FLAG_CARRIED;
                 *dm &= 3;
             } else {
                 t->m_flags &= ~ACTOR_FLAG_CARRIED;
-                if ((*dm += 4) >= 30 * 4) {
+                if ((*dm += 4) >= 30 * 4 || gone) {
                     coop_g7b_unhold((daPly_c *)t->m_grabbed_by_actor, t);
                     *dm &= 3;
                     G7ST(28);
@@ -653,13 +656,25 @@ static void coop_g7b_on_fwd(const CoopWorldEv *e) {
    out are in mods/player_states.cpp (be_thrown's room). */
 #define COOP_G7B_HOLD (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED)
 
+/* b within COOP_G7B_FAR of a on each axis */
+static int coop_g7b_near(const FxVec3 *a, const FxVec3 *b) {
+    return (u32)(b->x - a->x + COOP_G7B_FAR) <= 2u * COOP_G7B_FAR && (u32)(b->y - a->y + COOP_G7B_FAR) <= 2u * COOP_G7B_FAR &&
+           (u32)(b->z - a->z + COOP_G7B_FAR) <= 2u * COOP_G7B_FAR;
+}
 /* our player p let go from *at (be_thrown: Wario's middle; out of its hands some other way: where they held
    it): if the line from its last safe place meets a wall or a floor, from just before it instead. A puppet
    shows where its truth says it goes, carried on by its last step (nols.inc): a Wario diving at a wall
-   showed past its face, the hands with it, and the one let go started there, beyond the wall (all9, 3P) */
+   showed past its face, the hands with it, and the one let go started there, beyond the wall (all9, 3P).
+   Far from that place, from the place itself: a Wario whose console went off is parked below every level
+   (COOP_FAR_BELOW), the line from there met no floor, and the one it held fell out of the level (all13) */
 extern "C" void coop_g7b_safe(daPly_c *p, FxVec3 *at) {
-    if (coop_world_on() && p->detect_raycast_clsn(s_g7b.at, *at, true))
-        G7ST(27); /* (*at: where the line met it, a unit before it) */
+    if (!coop_world_on())
+        return;
+    if (!coop_g7b_near(&s_g7b.at, at))
+        *at = s_g7b.at;
+    else if (!p->detect_raycast_clsn(s_g7b.at, *at, true))
+        return; /* (else *at: where the line met it, a unit before it) */
+    G7ST(27);
 }
 
 /* the ARM entry points (mods/*.cpp's asm b lands on ARM): on to the Thumb bodies */
@@ -796,11 +811,19 @@ extern "C" void coop_g7b_frame(void) {
         dActor_c *g = me != 0 ? me->m_grabbed_by_actor : 0;
         if (g != 0 && g->actor_id_value == PROFILE_PLAYER && coop_world_aid_of(g) < 0 && me->is_state(st_grabbed))
             me->be_thrown(FX32_CONST(16), FX32_CONST(16), me->m_angle.y);
-        /* its safe place: its own while free; held, the hands' pose, while the line to it meets nothing */
+        /* our Wario holding one gone (its body parked here, below every level): let go, the base game's drop (as
+           coop_mouth_part lets a parted one out of a Yoshi's mouth) */
+        g = me != 0 ? me->m_held_obj : 0;
+        if (g != 0 && g->actor_id_value == PROFILE_PLAYER && coop_world_aid_of(g) < 0) {
+            me->drop_actor();
+            coop_g7b_unhold(me, (daPly_c *)g);
+        }
+        /* its safe place: its own while free; held, the hands' pose, while the line to it meets nothing (and
+           is not far: a body parked) */
         if (me != 0) {
             FxVec3 v = me->m_pos;
             v.y += FX32_CONST(50);
-            if (!me->is_state(st_grabbed) || !me->detect_raycast_clsn(s_g7b.at, v, false))
+            if (!me->is_state(st_grabbed) || (coop_g7b_near(&s_g7b.at, &v) && !me->detect_raycast_clsn(s_g7b.at, v, false)))
                 s_g7b.at = v;
         }
     }

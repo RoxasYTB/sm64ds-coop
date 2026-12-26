@@ -107,6 +107,10 @@ static short coop_view_yaw_at(const FxVec3 *pos) {
 static s16 s_cap_camera;
 static void coop_egg_hook(dActor_c *o); /* the red Yoshi's red shards (below) */
 static void coop_silver_tag(dActor_c *o); /* a carried silver star's carrier (below) */
+#if COOP_NOLS
+extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, const FxVec3 *pos); /* (coop_world/w_cap.inc) */
+extern "C" void coop_wcap_spawned(dActor_c *o);
+#endif
 struct SpawnArg { /* d_actor.cpp: the spawn position, its rotation, area and death id */
     void stage_next_spawn(const Vector316 *rot, s8 areaID, s16 death_table_id);
 };
@@ -120,8 +124,17 @@ extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec
             ((Vector316 *)rot)->y = (s16)(coop_view_yaw_at(pos) + DEG(90));
         cap = actor_id_value == PROFILE_OBJ_MARIO_CAP && (spawn_param & U8_MAX) == 18;
     }
+#if COOP_NOLS
+    if ((actor_id_value == PROFILE_OBJ_MARIO_CAP || actor_id_value == PROFILE_POWER_UP_ITEM || actor_id_value == PROFILE_FEATHER) &&
+        death_table_id < 0) /* a cap's, a flower's, a feather's id: the same everywhere (coop_world/w_cap.inc) */
+        death_table_id = coop_wcap_spawn_id(actor_id_value, COOP_HOT.nsCur, spawn_param, pos);
+#endif
     ((SpawnArg *)(void *)pos)->stage_next_spawn(rot, areaID, death_table_id);
     o = (dActor_c *)dBase_c::spawn(actor_id_value, g_current_scene, spawn_param, 2);
+#if COOP_NOLS
+    if (o != 0 && actor_id_value == PROFILE_OBJ_MARIO_CAP)
+        coop_wcap_spawned(o);
+#endif
 #if COOP_DEBUG
     if (o == 0) /* lab: a spawn that failed */
         coop_log(244, s_sync.F, (int)actor_id_value | (o != 0) << 16, pos->x >> 12);

@@ -162,22 +162,42 @@ static int coop_cap_refused(daPly_c *p, int c) {
    left in its collider (the toucher's unique_id), so a touch by a player that
    may not take it is dropped there. A level cap once taken is gone from the
    death table row too (retail only mark_for_destruction's it), so the other
-   console's copy goes as well when they meet (coop_gone_apply). */
+   console's copy goes as well when they meet (coop_gone_apply). With no
+   lockstep a puppet's touch is its own console's: dropped here, its take
+   comes as an event (coop_world/w_cap.inc), and ours goes out. */
+#if COOP_NOLS
+extern "C" int coop_wcap_gate(dActor_c *a); /* (coop_world/w_cap.inc) */
+extern "C" int coop_wcap_race(dActor_c *a); /* (coop_world/w_cap.inc: our touch with another player near waits for the authority) */
+extern s16 s_next_death_table_id;           /* (stage_object_list.cpp: the level's ids; the ones above, the caps' own) */
+#endif
 static void coop_cap_gate(dActor_c *a) {
     daObjMarioCap_c *cap = (daObjMarioCap_c *)a;
-    u32 who = cap->md_cc_ac_c.other_owner;
+    u32 who;
     int i;
     if (!coop_is_active() || g_game_mode == 1)
         return;
     if (cap->m_taken && cap->m_type != daObjMarioCap_c::TYPE_RESPAWNING &&
-        a->m_death_table_id >= 0 && a->m_death_table_id < 512)
+        a->m_death_table_id >= 0 && a->m_death_table_id < 512
+#if COOP_NOLS
+        && a->m_death_table_id < s_next_death_table_id
+#endif
+        )
         coop_gone_row()[a->m_death_table_id >> 5] |= 1u << (a->m_death_table_id & 31);
+#if COOP_NOLS
+    if (coop_wcap_gate(a))
+        return;
+#endif
+    who = cap->md_cc_ac_c.other_owner;
     if (who == 0 || (unsigned)(cap->m_type - 6) <= 3) /* vanish / metal: for anyone */
         return;
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = g_players[i];
         if (p != 0 && p->unique_id == who) {
-            if (coop_cap_refused(p, cap->m_model_index))
+            if (coop_cap_refused(p, cap->m_model_index)
+#if COOP_NOLS
+                || (p == g_players[0] && coop_wcap_race(a))
+#endif
+                )
                 cap->md_cc_ac_c.other_owner = 0;
             return;
         }

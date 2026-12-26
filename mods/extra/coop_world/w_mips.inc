@@ -10,7 +10,11 @@
       (coop_wmips_check: the core's NEAREST would take any character's). The
       others run it too and take that console's snapshot: place, heading,
       phase, path node and direction (its flight is retail's path following:
-      the same node, the same run).
+      the same node, the same run). Its snapshots go out at any distance
+      (COOP_WCF_ALWAYS: a handful of rabbits; a far copy left alone diverged).
+      A released one is never handed over: it only stands and talks, so its
+      decider stays one that saw its release, and a new copy (a console back
+      in the level) is released by its first snapshot.
     - a catch (a grab, a Yoshi's mouth) is its catcher's: retail there, the
       rabbit claimed and COOP_WMIPS_EV_CAUGHT out. Elsewhere the rabbit is in the
       catcher's puppet's hands (G5's grab token, or after COOP_WMIPS_GRACE frames
@@ -435,9 +439,9 @@ extern "C" void coop_wmips_post(daMip_c *m) {
         coop_world_claim(w); /* (our catch goes on, its owner forgotten: our session merged into another, coop_world_restart) */
         WMIPS_ST(18);
     }
-    if (coop_world_decides(m) && ph != COOP_WMIPS_CAUGHT && ph != COOP_WMIPS_TALK && ph != COOP_WMIPS_SAVE && m->m_talking_player == 0 &&
-        !(m->m_flags & (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED)) && (u32)(s_w.s.F + w) % COOP_WMIPS_CHECK == 0)
-        coop_wmips_check(m, w);
+    if (coop_world_decides(m) && coop_wmips_free_phase(ph) && m->m_talking_player == 0 && !(m->m_flags & (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED)) &&
+        (u32)(s_w.s.F + w) % COOP_WMIPS_CHECK == 0)
+        coop_wmips_check(m, w); /* (a free one: a released one stays with a decider that saw its release) */
     s->phase = (u8)ph;
 }
 

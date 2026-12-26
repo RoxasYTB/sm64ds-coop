@@ -16,3 +16,5 @@ coop_g7a_common
 ?coop_profile_sleep
 ?coop_profile_save
 ?coop_profile_sound_read
+# coop_crash.cpp, coop_crash_boot: a jump (ldr pc) written over OS_Terminate's first two words (B, b11e931)
+coop_crash_terminate

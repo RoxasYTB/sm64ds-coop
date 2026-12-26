@@ -304,7 +304,7 @@ extern "C" void coop_world_pkg_frame(void) {
     /* (the resident packages' lines: here) */
     coop_wh_frame(); /* G5: the grab tokens (coop_world/w_held.inc) */
     coop_g7a_frame(); /* G7a: our player's flags out */
-    coop_g7a_foes_frame(); /* G7a: the moles' and the Fly Guy's hooks, a Mr. I of ours that falls, out */
+    coop_g7a_foes_frame(); /* G7a: the moles' and the Fly Guy's hooks, a Mr. I of ours that falls, out, the moray star's trigger */
     coop_g7b_frame(); /* G7b: the holds and the mouths shown, our replays' answers */
     coop_wtake_frame(); /* the takes (w_take.inc) */
     coop_wcap_frame(); /* WP-K */

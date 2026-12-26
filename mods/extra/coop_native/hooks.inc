@@ -50,7 +50,7 @@ static void coop_boss_hooks(void) {
     coop_hook(_ZN8dActor_c16dist_to_c_playerEv, (void *)&coop_dist_to_c, 0);
     coop_hook(_ZN8dActor_c25closest_non_vanish_playerEv, (void *)&coop_closest_non_vanish, 0);
     coop_hook((void *)&camera_ease_out_toward, (void *)&coop_camera_ease, s_camera_ease_t);
-    coop_hook((void *)&dCc_c::process, (void *)&coop_collision_process, 0);
+    coop_hook((void *)&dCc_c::process, (void *)&coop_collision_process_a, 0); /* (one word: an ARM way in) */
     coop_hook((void *)&dExtShadowModel_c::render_all, (void *)&coop_shadow_render_all, 0);
     coop_hook(_ZN8dActor_c22drop_shadow_rad_heightER17dExtShadowModel_cR6Mat4x3iih, (void *)&coop_drop_shadow_rh, 0);
     coop_hook(_ZN8dActor_c21drop_shadow_scale_xyzER17dExtShadowModel_cR6Mat4x3iiih, (void *)&coop_drop_shadow_xyz, 0);

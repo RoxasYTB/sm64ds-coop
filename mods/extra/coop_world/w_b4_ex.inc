@@ -128,9 +128,9 @@ static int coop_b4_chilly_hold(daPly_c *me) {
     if (me->get_talk_state() == PLAYER_TALK_NONE && s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP) {
         if (s_w.on)
             /* met: till the authority's word, unless we are the authority for good. A pick made before every
-               member's frames in the level are known (authMask 0xff) is ours at first, even as a newcomer:
-               the member longest here is the authority once they are */
-            why = !s_b4c.seen && (!coop_world_am_authority() || s_w.authMask == 0xff);
+               member's frames in the level are known (not coop_world_auth_final yet) is ours at first, even
+               as a newcomer: the member longest here is the authority once they are */
+            why = !s_b4c.seen && (!coop_world_am_authority() || !coop_world_auth_final());
         else if (s_b4c.hold < B4C_HOLD_MEET)
             for (k = 1; k < 4; k++)
                 if (coop_is_peer_in_stage(k, SUBLEVEL_EX_WARIO, 0))

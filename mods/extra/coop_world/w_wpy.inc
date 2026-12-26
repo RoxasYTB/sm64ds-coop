@@ -5,7 +5,9 @@
    stage runs, it looks at what its Yoshi did in the last one and sends it.
 
    - MOUTH: an object past the tongue (MFLAG_YOSHI_MOUTH_B) goes into its
-     puppet's mouth here (its own code follows its eater, hidden), then how
+     puppet's mouth here (its own code follows its eater, hidden; the ones
+     that go in only from the tongue's hit, take_into_mouth's MOUTH_A on the
+     eater's console alone, in their eaten state at once), then how
      it left: spat out (its own code launches it from the puppet), else
      swallowed: gone (it died there), or alive (a crate broken till it is
      back home, a Bob-omb gone home: its own on_turn_into_egg here too).
@@ -94,6 +96,33 @@ static int coop_wpy_skip(dActor_c *x) {
     return x->on_yoshi_try_eat() == YOSHI_EAT_CARRY || k - PROFILE_STAR < 2 || k == PROFILE_OBJ_MARIO_CAP ||
            k - PROFILE_ONEUPKINOKO <= PROFILE_LAST_STAR - PROFILE_ONEUPKINOKO || k - PROFILE_COIN < 3 ||
            k == PROFILE_POWER_UP_ITEM || k == PROFILE_FEATHER;
+}
+/* x into a puppet's mouth: the objects whose own code goes into its eaten state only when the
+   tongue's hit finds it on the tongue (their check_interactions, after take_into_mouth's MOUTH_A,
+   which runs on the eater's console alone) go there at once, as there (after their eater, hidden,
+   their collider off; spat out or swallowed from it). Without it a Scuttlebug walks on here,
+   hidden, its collider on. The others follow the flags on their own (dEnemyBase_c's
+   update_yoshi_eat: the Goombas, the Koopas, Bob-ombs...). Their state setters by symbol (Lakitu's is
+   private), in plain arrays (an array of an unnamed struct gets an ARM destructor, brcheck) */
+extern "C" char _ZN7daSpd_c9set_stateEi[], _ZN8daGmch_c9set_stateEi[], _ZN7daJgm_c9set_stateEi[],
+    _ZN9daBttBk_c9set_stateEi[], _ZN9daSanbo_c12change_stateEi[];
+#define COOP_WPY_EATEN 5
+static const u16 s_wpy_eaten_p[COOP_WPY_EATEN] = {PROFILE_SPIDER, PROFILE_GAMAGUCHI, PROFILE_JUGEM, PROFILE_BATTA_BLOCK,
+                                                  PROFILE_SANBO};
+static const u8 s_wpy_eaten_s[COOP_WPY_EATEN] = {
+    6, /* the Scuttlebug: STATE_EATEN */
+    6, /* the Moneybag: GMCH_STATE_EATEN */
+    2, /* Lakitu: STATE_YOSHI_MOUTH */
+    2, /* the crazed crate: STATE_YOSHI_MOUTH */
+    3  /* a Pokey's part: STATE_IN_MOUTH (let go of the rest) */
+};
+static void *const s_wpy_eaten_f[COOP_WPY_EATEN] = {_ZN7daSpd_c9set_stateEi, _ZN8daGmch_c9set_stateEi, _ZN7daJgm_c9set_stateEi,
+                                                    _ZN9daBttBk_c9set_stateEi, _ZN9daSanbo_c12change_stateEi};
+static void coop_wpy_eaten(dActor_c *x) {
+    int k;
+    for (k = 0; k < COOP_WPY_EATEN; k++)
+        if (s_wpy_eaten_p[k] == x->actor_id_value)
+            ((void (*)(dActor_c *, int))s_wpy_eaten_f[k])(x, s_wpy_eaten_s[k]);
 }
 /* a key's event (arg[1] b, arg[2..4] c; the core's queue takes it, its oldest out if full) */
 static void coop_wpy_ev(CoopWid w, u32 key, u32 b, u32 c) {
@@ -250,6 +279,7 @@ static void coop_wpy_level_in(const CoopWorldEv *e) {
         if (b == COOP_WPY_IN) {
             x->m_flags = (x->m_flags & ~COOP_WPY_FLAGS) | COOP_WPY_IN_MOUTH;
             x->m_eating_player = p;
+            coop_wpy_eaten(x);
             s_wpy.pm[from].x = x;
             s_wpy.pm[from].uid = x->unique_id;
             return;

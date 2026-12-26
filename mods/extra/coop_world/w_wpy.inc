@@ -299,6 +299,12 @@ static void coop_wpy_level_in(const CoopWorldEv *e) {
     if (p->m_held_obj_queue[0] == g)
         p->m_held_obj_queue[0] = 0;
     g->change_yegg_state(COOP_WPY_SEEK); /* (its own target here: its owner's in its place) */
+    g->m_targeted_count = 0; /* (and that pick forgotten: a re-seek finding nothing would burst it at once) */
+    if (p->m_carry_matrix != 0) { /* (out of the puppet's hand, as update_model_matrix: from behind it, low, it met the slope) */
+        g->m_pos.x = g->m_prev_pos.x = p->m_carry_matrix->t.x << 3;
+        g->m_pos.y = g->m_prev_pos.y = p->m_carry_matrix->t.y << 3;
+        g->m_pos.z = g->m_prev_pos.z = p->m_carry_matrix->t.z << 3;
+    }
     g->mTargetId = x != 0 ? x->unique_id : 0;
     g->m_angle.y = g->m_prev_angle.y = (s16)coop_w_get16(e->arg + 3);
     g->m_flags |= ACTOR_FLAG_THROWN;

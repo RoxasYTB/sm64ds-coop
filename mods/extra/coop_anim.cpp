@@ -821,7 +821,11 @@ extern "C" void coop_lobby_drop_old(void) {
    its capless head (the one daPly_c draws then: no texture sequence, Luigi's
    BTP is the cap head's). Files: per character M, L, W: body, head, wait,
    wait_end; Luigi's head BTP; M, L, W's capless heads. (code, not a table: a
-   mod's .rodata does not survive the link) */
+   mod's .rodata does not survive the link) The dressing's code is in the lobby scene's
+   overlay (ov075, tools/fast_mod_build.py OV075_SECTIONS): only an ENTRY scene with its
+   figures runs it; the files' release (coop_lobby_drop) stays resident. */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 static u16 coop_lobby_file(u32 i) {
     switch (i) {
     case 0: return 0x8083; case 1: return 0x8081; case 2: return 1283; case 3: return 1284;
@@ -831,6 +835,7 @@ static u16 coop_lobby_file(u32 i) {
     default: return 32805; /* L_tx_headtrans.btp: Luigi's head shows its frame 0 */
     }
 }
+#pragma section coop_rmui end
 extern "C" int coop_lobby_char(int slot);
 /* A figure as character c (3: the lobby's own Yoshi), capless (nc) or not.
    Once a scene a figure is the lobby's Yoshi (VsEntryPlayer::init); a figure
@@ -849,6 +854,7 @@ extern EntAnimSlot *s_wait_anims_by_player[];
 static u8 s_dress_look[4];     /* each figure's look + 1 (c | nc << 2): 0 the lobby's Yoshi */
 static s32 s_dress_yoshi_colour[4];
 static u32 s_dress_scene;      /* the lobby they are of: its scene's unique_id */
+#pragma section coop_rmui begin
 extern "C" void coop_lobby_dress(CoopLobby *l, VsEntryPlayer *f, int p, int c, int nc) {
     SharedFileRef *m = (SharedFileRef *)l->fp;
     BMDFile *head;
@@ -896,25 +902,29 @@ extern "C" void coop_lobby_dress(CoopLobby *l, VsEntryPlayer *f, int p, int c, i
     f->m_model.data.model_file->num_materials = 0; /* the lobby paints its Yoshi colour into */
     f->m_animation.data.model_file->num_materials = 0; /* every material it counts: none */
 }
+#pragma section coop_rmui end
 extern "C" int coop_rooms_preview(int p, int *c, int *nc); /* (coop_native/rooms.inc) */
 extern "C" int coop_lobby_cap(int slot, int c); /* coop_four.cpp: 1 capless, 0 not, -1 not known yet */
+static void coop_lobby_mario_up(dEntObj_c *e); /* (ov075) */
 extern "C" void coop_lobby_mario_x(void) {
-    SharedFileRef *m;
-    CoopSync *sy;
-    CoopLobby *l;
     u8 *sc = (u8 *)g_current_scene;
     dEntObj_c *e;
-    VsEntryPlayer *f;
-    BMDFile *head;
-    u32 i, k;
-    int p, c, nc;
     if (sc == 0 || *(u16 *)(sc + 12) != 6 || (e = *(dEntObj_c **)(sc + 80)) == 0) {
         if (g_mb_segment_buffer != 0)
             coop_lobby_drop(); /* its files (80 KB on the root heap) go */
         return;
     }
-    if (g_mb_segment_buffer == 0)
-        return;
+    if (g_mb_segment_buffer != 0)
+        coop_lobby_mario_up(e); /* (an ENTRY scene alive with its figures: coop_entry_frame) */
+}
+#pragma section coop_rmui begin
+static void coop_lobby_mario_up(dEntObj_c *e) {
+    SharedFileRef *m;
+    CoopSync *sy;
+    CoopLobby *l;
+    VsEntryPlayer *f;
+    u32 i;
+    int p, c, nc;
     sy = coop_get_sync();
     if (sy->lobby == 0) {
         l = (CoopLobby *)::operator new[](sizeof(CoopLobby));
@@ -963,3 +973,4 @@ extern "C" void coop_lobby_mario_x(void) {
         l->done[p] = 1;
     }
 }
+#pragma section coop_rmui end

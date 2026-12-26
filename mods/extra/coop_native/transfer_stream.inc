@@ -1,5 +1,6 @@
 /* coop_native.cpp's part: the world's transfer while the players play: its stream and chunks. Included by coop_native.cpp in its
    place (one translation unit: not built alone). */
+#if !COOP_NOLS
 /* the stream runs while the two play: the newcomer's once its fingerprints
    are taken, the first one's once it has them all */
 static int coop_transfer_live(void) {
@@ -331,3 +332,8 @@ static void coop_transfer_merge(void) { /* the other's parts since the last time
             coop_transfer_merge_1();
     }
 }
+#else /* COOP_NOLS: no world transfer (late_arrival.inc) */
+#if COOP_LOG
+extern "C" s32 coop_transfer_end_frame(void) { return -1000; } /* (coop_spawn.cpp's probe: no transfer ends) */
+#endif
+#endif /* COOP_NOLS */

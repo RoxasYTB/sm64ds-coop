@@ -89,6 +89,12 @@ struct CoopSyncV {
 };
 /* One other console of the session: its records and our run of its player.
    m[k] is the k-th other console in aid order; slot is its g_players slot. */
+#if COOP_NOLS
+#define COOP_NS_IN 1  /* no lockstep: of its inputs only the newest is read (players.inc, frame.inc) */
+#else
+#define COOP_NS_IN 32
+#endif
+#define COOP_NS_IN_AT(f) ((f) & (COOP_NS_IN - 1))
 struct CoopSyncMember {
         u8 aid, slot;        /* its link aid, its player's g_players / m_player_no slot */
         u8 started, seen;    /* its start state is here / its records were seen this session */
@@ -96,7 +102,7 @@ struct CoopSyncMember {
         u8 sch, egg;         /* its character (and star) / its egg at the start */
         s32 last;            /* newest of its input frames we hold */
         s32 ack;             /* newest of our input frames it holds */
-        CoopLinkStepIn in[32];     /* its inputs, by frame */
+        CoopLinkStepIn in[COOP_NS_IN]; /* its inputs, by frame */
         s32 sx, sy, sz;      /* its start state: position... */
         s16 sry;             /* ...and angle */
         u8 stDiff;           /* truths in a row whose state our run could not take */
@@ -109,12 +115,16 @@ struct CoopSyncMember {
         CoopLinkStepOwn rxr[16];   /* every truth received, by frame (it can run ahead) */
         CoopLinkStepOwn hist[16];  /* our run of its player, by frame */
         CoopSyncV rxv[16];     /* its truth speeds, by frame */
+#if !COOP_NOLS /* (no lockstep: no compare of our run with its truths) */
         CoopSyncV hv[16];      /* our run of its player's speeds, by frame */
+#endif
         s32 rxDone;          /* last frame checked */
         u16 corrOk, corrN;   /* truths that matched / needed a correction */
         u16 stBad;           /* truths whose state differed (logged, not forced) */
+#if !COOP_NOLS /* (no lockstep: the random states are not compared) */
         u16 rng[16];         /* its random state after each frame (low 16 bits)... */
         s16 rngF[16];        /* ...for this frame */
+#endif
         s32 endF;            /* 4-player mode: it left after this frame (its last input), -1 not */
 };
 #define COOP_NS_MEMS (COOP_MAX_PLAYERS - 1)
@@ -126,8 +136,10 @@ struct CoopSyncState {
         s32 F;          /* next frame to run */
         u16 stall, stallMax;
         CoopLinkStepIn loc[32];
+#if !COOP_NOLS /* (no lockstep: no fingerprints) */
         u32 hash[8];
         s32 hashF[8];
+#endif
         u32 hashOut;
         s32 hashOutF;
         u8 started, dump, nm, pad2; /* nm: the other consoles in the session (m[0..nm-1]) */
@@ -149,7 +161,9 @@ struct CoopSyncState {
         u8 myMode, modeSet;  /* our controller mode / the one the records last applied to slot 0 */
         u16 healN;           /* states put back on the owner's */
         u16 areaN, mouthN;   /* rooms / mouth timers put back on the owner's */
+#if !COOP_NOLS
         u16 rngMine[16];     /* our random state after each frame (low 16 bits) */
+#endif
         s32 rngBadF;         /* first frame the random states differed (-1: never) */
         u16 rngBadN, animN;
         u8 keyOn, keySet;    /* Lakitu's talk done (the key rabbit out), from the records / swapped in for a rabbit */
@@ -172,6 +186,7 @@ static s32 s_link_step_w;
 static u32 s_link_step_t[64];
 static volatile u32 s_recv_tick[COOP_MAX_PLAYERS];
 #endif
+#if !COOP_NOLS /* (no lockstep: no transfer, no repair, no fingerprints) */
 static s32 s_transfer_end_f = -1000; /* the session frame the transfer ended at (fingerprints before: not compared) */
 /* A repair (2-player mode): a desync seen after the transfer asks for one
    through bit 15 of our input (a record both consoles run at the same frame,
@@ -223,6 +238,7 @@ static u8 coop_repair_pick(int me) {
     return 255;
 }
 static s32 s_repair_last = -1000;
+#endif
 #if COOP_STATS
 extern "C" u32 coop_ack_tick(int aid); /* coop_four.cpp */
 static u32 s_ping_sum, s_ping_n;

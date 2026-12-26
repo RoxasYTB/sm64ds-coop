@@ -37,6 +37,7 @@ COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wpl, 0) /* (WP-L: TTM's rolling log) */
 COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wph, 0) /* (WP-H, w_mount.inc: the cage's Ukiki, its way to the cage told) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_race, 0)  /* WP-R: Koopa the Quick */
 COOP_LV(SUBLEVEL_TIBI_DEKA_IN, coop_lv26_b2, 0)    /* WP-B2: Wiggler */
+COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_g7a, 0) /* (G7a, w_g7a_foes.inc: RR's Lakitu, its way round) */
 COOP_LV(SUBLEVEL_PEACH_SLIDER, coop_lv29_race, 0) /* WP-R: the slide's star */
 COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wpl, 0) /* (WP-L: BFS's tilting platforms, its lift on a line) */
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wpl, 0) /* (WP-L: BS's lift on a line) */

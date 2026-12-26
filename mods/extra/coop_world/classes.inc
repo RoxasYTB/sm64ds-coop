@@ -197,8 +197,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_HELD_WALKER(PROFILE_BATTA_BLOCK),
     COOP_WCLASS_HELD_WALKER(PROFILE_PENGUIN_BABY),
     /* G7a (COUVERTURE §4 group 5): the enemies no package had, walkers like the Goomba; the
-       Pokey, Mr. Blizzard, Mr. I, the Monty Moles and the Fly Guy's fireballs their own way, the
-       ones that stand still and answer the nearest player none (coop_world/w_g7a_foes.inc) */
+       Pokey, Mr. Blizzard, Mr. I, the Monty Moles and the Fly Guy's fireballs their own way (RR's
+       Lakitu's way round by RR's package, lv_pkgs.inc), the ones that stand still and answer the
+       nearest player none (coop_world/w_g7a_foes.inc) */
     COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
     COOP_WCLASS_WALKER(PROFILE_MENBO),
     {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_g7a_heyho_take, coop_g7a_heyho_event},

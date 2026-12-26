@@ -56,6 +56,7 @@ u8 is_area_showing(int areaId);
 extern "C" {
 extern signed char g_current_sublevel;
 extern dCamera_c *g_camera; /* (boo.cpp's, King Boo's) */
+extern daPly_c *g_closest_player_cache; /* (game_actor.cpp's closest_player answer: coop_sync_cull zeroes it before each update) */
 extern void sound_set_range0(void);
 }
 void play_bank3_sound_at_position(unsigned int a, const FxVec3 *p);
@@ -123,11 +124,13 @@ extern void sound_set_range6(void);
 #define B3F_PLAYED 16 /* that word played here (its level's frame) */
 #define B3F_INTRO  32 /* King Boo: his fight begun here, out (B3_KEY_KING_IN) */
 #define B3F_SKIP   64 /* King Boo: a member's fight begun while ours was not yet in his intro: skipped there */
+#define B3F_TALK  128 /* King Boo: his intro's talk begun here, out (B3_KEY_KING_TALK: the cinematic ours) */
 #define B3_KILLER(t) ((t)->pad_5d6[1]) /* its killer's aid (B3F_WORD) */
 #define B3_BOOKF(b) ((b)->pad_44a[0]) /* a book switch's: 1 its push is known (ours sent, or theirs played) */
 #define B3_SHELFF(s) ((s)->pad_13e[0]) /* the bookshelf's: 1 its opening went out */
 
-/* COOP_WEV_STATE keys on our classes' objects (arg[1..4]) */
+/* COOP_WEV_STATE keys on our classes' objects (arg[1..5]; arg[5]: the cinematic's player, aid + 1: the camera
+   rule, WP-S's COOP_ACTOR_CINE; what it sets off here plays on that player's console, ours keeps its camera) */
 #define B3_KEY_HUNT     0x30 /* a hunt Boo killed: arg[1] its killer's aid, arg[2] B3_RESYNC */
 #define B3_KEY_BIG_DOWN 0x31 /* a Big Boo, King Boo defeated: arg[1] aid, arg[2] B3_RESYNC */
 #define B3_KEY_BOOK     0x32 /* a book pushed: arg[1] its switch (create_param), arg[2] aid */
@@ -135,6 +138,7 @@ extern void sound_set_range6(void);
 #define B3_KEY_EYE      0x34 /* Big Mr. I dead: arg[1] aid, arg[2] B3_RESYNC */
 #define B3_KEY_MGR      0x35 /* the merry-go-round stopped: arg[1] aid, arg[2] B3_RESYNC, arg[3..4] its angle y */
 #define B3_KEY_KING_IN  0x36 /* King Boo's fight begun on a member's console (his intro over): arg[1] aid */
+#define B3_KEY_KING_TALK 0x37 /* King Boo's intro begun on a member's console (its talk): arg[1] aid, his intro its */
 #define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
@@ -533,7 +537,13 @@ static void coop_lv12_books(void) {
 /* ---- Big Mr. I ---- */
 static void coop_lv12_eye(void) { /* our copy's death out (its circling, a hit, an egg: here) */
     daEykn_c *m = (daEykn_c *)dActor_c::find_with_actor_id(PROFILE_EYEKUN_BOSS, 0);
-    if (m != 0 && m->mStateID == B3_EYE_DIE && !s_lv12_eye && coop_lv12_say(m, B3_KEY_EYE)) {
+    int aid;
+    if (m == 0 || m->mStateID != B3_EYE_DIE || s_lv12_eye)
+        return;
+    aid = coop_world_aid_of(m->m_target); /* (the player it watched died it: its star's cinematic, the camera rule) */
+    if (aid >= 0)
+        COOP_ACTOR_CINE(m) = (u8)((COOP_ACTOR_CINE(m) & ~7) | (aid + 1));
+    if (coop_lv12_say(m, B3_KEY_EYE)) {
         s_lv12_eye = 1;
         B3ST(5);
     }
@@ -547,10 +557,12 @@ static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
     B3ST(6);
     if (m->mStateID == B3_EYE_DIE)
         return;
-    if (e->arg[2] & B3_RESYNC)
+    if (e->arg[2] & B3_RESYNC) {
         a->mark_for_destruction(); /* (dead before we came: its star, if still out, comes from WP-S) */
-    else
-        m->set_state(B3_EYE_DIE); /* (its spin, its star here) */
+        return;
+    }
+    coop_lv12_cine(a, e); /* (its star's cinematic: its killer's) */
+    m->set_state(B3_EYE_DIE); /* (its spin, its star here) */
 }
 
 /* ---- the package ---- */
@@ -681,8 +693,12 @@ static void coop_lv47_frame(void) {
     dActor_c *a = 0;
     coop_lv47_resend();
     coop_lv47_king_key(); /* (he is gone once it falls; a session on or not) */
-    if (!coop_world_on())
+    if (!coop_world_on()) {
+        while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
+            if (B3_LIVE(a) && ((daTrs_c *)a)->m_variant == B3_KING)
+                coop_lv47_king_alone((daTrs_c *)a);
         return;
+    }
     while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
         if (B3_LIVE(a)) {
             if (((daTrs_c *)a)->m_variant == B3_KING)

@@ -35,6 +35,7 @@ static struct {
     u16 mineId;
     u8  introSent, introHeld, introNext, introMask;
     u8  camWaitF;       /* frames his intro's camera was held back (COOP_B1_CAM_WAIT) */
+    u8  camSeen;        /* another player's state seen in his level while it was (coop_b1_cam_wait) */
     s32 introF;         /* the frame his decider's own intro talk ended */
     u8  askSent, talkGiven, endDone, keySent, keyBy; /* (keyBy: 1 + the aid who took his key) */
     u8  keep;           /* 1 + act_dead's step held over his behavior (0: none) */
@@ -217,17 +218,32 @@ static u32 coop_b1_fallen(void) {
 #define B1_CINE_GET(a)    0
 #define B1_CINE_SET(a, v) ((void)0)
 #endif
+/* another player in our level: its console's newest state says so (before any session of ours) */
+static int coop_b1_peer_here(void) {
+    int s;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++) /* (the others' player slots) */
+        if (coop_is_peer_in_stage(s, (u8)g_current_sublevel, 0))
+            return 1;
+    return 0;
+}
 /* (co-op, no session in his level yet: others may be coming in with ours, 26/12 15:14 in the lab: his intro camera
-   begun on both consoles at his first frame, 5 frames before their session) his intro camera held back, at most
-   COOP_B1_CAM_WAIT_F frames (ours alone then: his intro as retail's, a little late); in the session it begins on
-   his decider's console only (coop_b1_cine) */
+   begun on both consoles at his first frame, 5 frames before their session) his intro camera held back. For
+   COOP_B1_CAM_LOOK_F frames it looks for another player in his level: none, it begins (ours alone, or the first to
+   come: his decider when the others come; 26/12 15:37 in the lab, alone, the whole wait showed our own camera
+   through the level's star wipe, then a cut); one, it waits for the session, at most COOP_B1_CAM_WAIT_F frames
+   (ours alone then: his intro as retail's, a little late). In the session it begins on his decider's console only
+   (coop_b1_cine) */
 static void coop_b1_cam_wait(daKpa_c *k) {
     if (k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO) {
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_RELEASE;
         return;
     }
-    if (!coop_is_active() || s_b1.camWaitF >= COOP_B1_CAM_WAIT_F) {
+    if (!s_b1.camSeen && s_b1.camWaitF < COOP_B1_CAM_WAIT_F && coop_is_active())
+        s_b1.camSeen = (u8)coop_b1_peer_here();
+    if (!coop_is_active() || s_b1.camWaitF >= COOP_B1_CAM_WAIT_F ||
+        (!s_b1.camSeen && s_b1.camWaitF >= COOP_B1_CAM_LOOK_F)) {
+        s_b1.camWaitF = COOP_B1_CAM_WAIT_F; /* (begun: never held back again in this visit) */
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_START;
         return;

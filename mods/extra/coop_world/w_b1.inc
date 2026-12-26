@@ -124,6 +124,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_CAM_WAIT    5   /* m_cutscene_step (no retail step: update_intro_camera does nothing): his intro's
                                    camera held back, a level session forming (coop_b1_cam_wait) */
 #define COOP_B1_CAM_WAIT_F  20  /* frames his intro's camera waits for the session and its final authority, at most */
+#define COOP_B1_CAM_LOOK_F  8   /* ...of which it looks for another player in his level first (none: it begins) */
 #define COOP_B1_ANIM_DEAD_ED 4
 #define COOP_B1_FIRE_SEA    1   /* m_variant_id */
 #define COOP_B1_SKY         2

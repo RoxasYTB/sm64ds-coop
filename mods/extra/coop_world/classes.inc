@@ -281,7 +281,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WPG_WALKER(PROFILE_HYUHYU),
     {0, 0, 0, 0, 0, 0}
 };
-#define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
+#define COOP_WCLASS_PROFILES PROFILE_COUNT /* (profile ids are below it; was 512: 121 resident bytes more) */
 static u8 s_wcls_idx[COOP_WCLASS_PROFILES]; /* profile -> its line + 1 (0: none) */
 static u8 s_wcls_ok;
 /* (HOOKS.md g12-class) a profile with no line here: a package's class for a list of profiles (0: none) */

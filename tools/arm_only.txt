@@ -21,6 +21,8 @@ coop_g7a_common
 coop_g7a_mole_common
 # coop_world/w_g7a_foes.inc, coop_g7a_heyho_hook: the bl it writes in st_fire_main lands on it
 coop_g7a_heyho_fire
+# coop_world/w_mky_cap.inc, coop_mky_cap_frame: the B it writes over daMky_c::behavior's first word lands on it (#50)
+coop_mky_cap_in
 # coop_prof.cpp, coop_profile_hook_1: a B (it refuses a Thumb target: no crash, but no profile in the lab)
 ?coop_profile_sleep
 ?coop_profile_save
@@ -56,6 +58,8 @@ _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 +coop_ply_vulnerable
 +coop_g7a_route
 +CoopWridePup::*
+# coop_world/w_mky_cap.inc: its way in's C part, called by coop_mky_cap_in's bl (#50)
++coop_mky_cap_route
 # the packages' ARM entry points (mods/*.cpp's asm b lands on ARM; brcheck checks those relocations): WP-H's
 # release_owl, G7a's mole route, G7b's kill and forward; on to their Thumb bodies (WP-B4's: below, its own lines)
 +coop_wph_release_owl

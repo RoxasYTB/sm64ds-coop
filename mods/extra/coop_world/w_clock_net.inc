@@ -85,6 +85,9 @@ static void WCN(in_end)(int done) {
         coop_wclk_need(s_wc.in.wid); /* (asked again later) */
     else {
         dActor_c *a = coop_world_find(s_wc.in.wid);
+        int k = coop_wclk_find(s_wc.in.wid);
+        if (k < g_coop_wclk_n) /* (G6: a correction set meanwhile, a coop_wclk_shift too, is not the copy's) */
+            coop_wclk_drop(k);
         if (a != 0 && s_wc.in.lagOk) /* (its replay from Tc to now: due now) */
             coop_wclk_set(coop_wclk_find(s_wc.in.wid), s_wc.in.wid, s_wc.in.lag);
         if (WCN(ev)(s_wc.in.wid, COOP_WCLK_EV_DONE))

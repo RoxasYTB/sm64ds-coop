@@ -50,7 +50,7 @@ struct CoopWClkFix {
 #define COOP_WCLK_EV_DONE 0x41 /* (COOP_WEV_CLASS arg[0]) its state is in here */
 #define COOP_WCLK_OFS     0x5c /* copied from m_pos on */
 #define COOP_WCLK_CW      2    /* words a record */
-#define COOP_WCLK_MAXW    232  /* words at most past m_pos (a 0x400-byte actor) */
+#define COOP_WCLK_MAXW    336  /* words at most past m_pos (a 0x5a0-byte actor: ONIMASU's 0x594 fits) */
 #define COOP_WCLK_CHDR    6    /* a record's bytes before its words: wid, Tc, its first word / CW, its words' skip bits
                                   (bits 0-1) and Tc's bits 16-20 (2-6) */
 #define COOP_WCLK_COPYS   ((COOP_WCLK_MAXW + COOP_WCLK_CW - 1) / COOP_WCLK_CW)
@@ -186,10 +186,9 @@ extern "C" int coop_wclk_held(const dActor_c *a) {
 }
 
 /* a copy can take it: its heap block within COOP_WCLK_MAXW words past m_pos.
-   A larger one (SNOWMAN_BREATH, RR's and BitS's DORIFU, ONIMASU, FL_KOMA_U,
-   SLIDE_BOX, RC_TIKUWA, RC_CARPET, PATH_LIFT, OBJ_FLAMETHROWER, BIRIKYU,
-   MANTA) replays its gap instead: its decider would never answer, and the
-   net, one copy at a time, would ask it again and again */
+   A larger one (SNOWMAN_BREATH, RR's and BitS's DORIFU) replays its gap
+   instead: its decider would never answer, and the net, one copy at a time,
+   would ask it again and again */
 static int coop_wclk_copyable(const dActor_c *a) {
     const u8 *p = (const u8 *)a;
     return *(const u16 *)(p - 16) == 21828 && (*(const u32 *)(p - 12) & ~3u) <= COOP_WCLK_OFS + 4 * COOP_WCLK_MAXW;

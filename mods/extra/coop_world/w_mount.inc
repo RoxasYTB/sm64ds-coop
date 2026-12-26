@@ -189,11 +189,14 @@ static u8 coop_wph_decider(CoopWid w) {
     u8 o = coop_world_owner(w);
     return o == COOP_AID_NONE ? s_w.auth : o;
 }
-/* wake it here, at its waker's anchor (as update_dormant did there) */
-static void coop_wph_owl_wake(daOwl_c *o, const CoopWphOwl *r, daPly_c *by) {
+static void coop_wph_owl_anchor(daOwl_c *o, const CoopWphOwl *r) {
     o->m_anchor.x = (s32)r->ax << 12;
     o->m_anchor.y = (s32)r->ay << 12;
     o->m_anchor.z = (s32)r->az << 12;
+}
+/* wake it here, at its waker's anchor (as update_dormant did there) */
+static void coop_wph_owl_wake(daOwl_c *o, const CoopWphOwl *r, daPly_c *by) {
+    coop_wph_owl_anchor(o, r);
     o->m_pos.y = o->m_anchor.y;
     o->m_prev_pos.y = o->m_pos.y;
     o->m_prev_angle.y = vec3_horz_angle(&o->m_pos, &o->m_anchor);
@@ -300,11 +303,8 @@ static void coop_wph_owl_ev(dActor_c *a, const CoopWorldEv *e) {
     WPH_ST(1);
     if (coop_wph_owl_st(o) == COOP_WPH_OS_DORMANT)
         coop_wph_owl_wake(o, r, coop_wph_pup(e->from));
-    else if (coop_wph_owl_st(o) != COOP_WPH_OS_CARRY) { /* (awake here already: its anchor is its waker's) */
-        o->m_anchor.x = (s32)r->ax << 12;
-        o->m_anchor.y = (s32)r->ay << 12;
-        o->m_anchor.z = (s32)r->az << 12;
-    }
+    else if (coop_wph_owl_st(o) != COOP_WPH_OS_CARRY)
+        coop_wph_owl_anchor(o, r); /* (awake here already: its anchor is its waker's) */
 }
 /* each frame, before the stage: who hangs from it, by the records */
 static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
@@ -369,6 +369,7 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     for (k = 0; k < 4; k++)
         if (coop_wph_pup(k) != 0)
             here |= (u8)(1u << k);
+    r->told &= (u8)(here | 1u << me); /* (one gone from here: told again when back, its copy asleep there) */
     if ((here & ~r->told) && r->anchorOk && dec == me && st != COOP_WPH_OS_DORMANT)
         coop_wph_owl_tell(r);
     r->st = (u8)coop_wph_owl_st(o);

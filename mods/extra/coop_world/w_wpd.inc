@@ -55,7 +55,7 @@
                                arg[1..6] the next 48 ids' bits, arg[7] the level */
 #define COOP_WPD_BREAK 1 /* its kill(): arg[2..5] the hitter's g_actor_rng before it (its coins) */
 #define COOP_WPD_POP   2 /* a "?" block bounces: arg[2] its hitter's character (m_hitter_param, its
-                            prize), arg[3] bit 0 hit from underneath (its jump) */
+                            prize), arg[3] bit 0 hit from underneath (its jump), arg[4..5] its coins' seed */
 #define COOP_WPD_SINK  3 /* a post sinks: arg[2..5] the rng (its coins), arg[7] (bit 0 off) its steps
                             left << 1 */
 #define COOP_WPD_PLANK 4 /* the plank: arg[2] m_state, arg[3] m_knock_dir, arg[4..5] m_wobble_timer */
@@ -64,6 +64,7 @@
 #define COOP_WPD_PEND  75  /* looks (8 frames apart) for an id's object before it is dropped */
 #define COOP_WPD_ROOM  12  /* our events queued past this: no chunk of the bitmap this frame */
 #define COOP_WPD_WATCH 4   /* "?" blocks with a star bouncing at once (watched till they go) */
+#define COOP_WPD_POPS  4   /* "?" blocks bouncing at once with their coins' seed (coop_wpd_coins) */
 #ifdef COOP_WDF_MAKE
 /* (identities, CORE-API §11.1) a break's coins are born, over there, in its hitter's player's code: here
    from its puppet, so that each copy takes the wid its hitter gave it, in order */
@@ -86,6 +87,8 @@ static struct {
     u32 plyId;                    /* our player's unique_id: another one, another stage */
     u32 mask;                     /* the members our bitmap went to */
     u16 watch[COOP_WPD_WATCH];    /* "?" blocks with a star, bouncing: gone for good when they go */
+    u16 popW[COOP_WPD_POPS], popS[COOP_WPD_POPS]; /* "?" blocks bounced (wid, their coins' seed); popK the next */
+    u8 popK, popPad[3];
     u8 resendT, resend, cursor;   /* a console arriving: the wait, then chunk by chunk */
     u8 pendN, t, board, pad[2];   /* board: the bitmap went out, WF's plank next (coop_lv07_wpd) */
 } s_wpd;
@@ -170,6 +173,42 @@ static void coop_wpd_watch_step(void) {
     }
 }
 
+/* ---- a "?" block's coins: the same spray on every console ----
+   Its prize comes out 7 frames after its bounce, in its own code (update_bouncing), on each console
+   at its own frame, with its own g_actor_rng: its coins would fly off differently on each. The coins'
+   row of s_hatena_block_prize_spawners (question_block.cpp's PMF table, in .bss, filled when its code
+   loads: {function, this adjustment << 1 | virtual}, called with blx) goes through coop_wpd_coins,
+   which sprays them from the seed its bounce came with (the hitter's), the same on every console. */
+extern "C" void _ZN18daObjHatenaBlock_c17spawn_prize_coinsEv(void);
+extern u32 s_hatena_block_prize_spawners[8][4][2];
+static void coop_wpd_pop_note(CoopWid w, u16 seed) {
+    int k = s_wpd.popK;
+    s_wpd.popW[k] = w;
+    s_wpd.popS[k] = seed;
+    s_wpd.popK = (u8)((k + 1) % COOP_WPD_POPS);
+}
+extern "C" void coop_wpd_coins(daObjHatenaBlock_c *h) {
+    CoopWid w = coop_world_wid(h);
+    s32 r = g_actor_rng.value;
+    int k;
+    for (k = 0; k < COOP_WPD_POPS && (s_wpd.popW[k] != w || w == COOP_WID_NONE); k++)
+        ;
+    if (k < COOP_WPD_POPS) {
+        g_actor_rng.value = (s32)(s_wpd.popS[k] * 0x10001u ^ 0x5bd1e995u);
+        s_wpd.popW[k] = COOP_WID_NONE;
+    }
+    h->spawn_prize_coins();
+    if (k < COOP_WPD_POPS)
+        g_actor_rng.value = r;
+}
+static void coop_wpd_coins_hook(void) {
+    u32 *t = s_hatena_block_prize_spawners[0][0];
+    int k;
+    for (k = 0; k < 4; k++, t += 2)
+        if (t[0] == (u32)_ZN18daObjHatenaBlock_c17spawn_prize_coinsEv && t[1] == 0)
+            t[0] = (u32)coop_wpd_coins; /* (its code loaded again: its table filled again) */
+}
+
 /* ---- our player's hit: the retail on_* here, then its result out ---- */
 extern "C" void coop_wpd_hit(dActor_c *o, dActor_c *by, int kind) {
     s32 seed = g_actor_rng.value; /* (its kill's coins: the others start from the same) */
@@ -212,6 +251,9 @@ extern "C" void coop_wpd_hit(dActor_c *o, dActor_c *by, int kind) {
         e.arg[1] = COOP_WPD_POP;
         e.arg[2] = ((daObjHatenaBlock_c *)o)->m_hitter_param;
         e.arg[3] = kind == COOP_OBJ_UNDER;
+        e.arg[4] = (u8)seed;
+        e.arg[5] = (u8)(seed >> 8);
+        coop_wpd_pop_note(e.wid, (u16)seed);
         coop_wpd_watch(o, e.wid);
         break;
     case COOP_WPD_POST:
@@ -300,6 +342,7 @@ static void coop_wpd_play(const CoopWorldEv *e) {
         }
         h->m_hitter_param = e->arg[2];
         h->change_state(daObjHatenaBlock_c::STATE_BOUNCING);
+        coop_wpd_pop_note(e->wid, (u16)(e->arg[4] | e->arg[5] << 8));
         coop_wpd_watch(a, e->wid);
         break;
     }
@@ -403,10 +446,12 @@ extern "C" void coop_wpd_frame(void) {
     if (me->unique_id != s_wpd.plyId) { /* another stage: this level's bitmap starts over */
         MI_CpuClear8(&s_wpd, sizeof(s_wpd));
         MI_CpuFill8(s_wpd.watch, 0xff, sizeof(s_wpd.watch)); /* (COOP_WID_NONE) */
+        MI_CpuFill8(s_wpd.popW, 0xff, sizeof(s_wpd.popW));
         s_wpd.plyId = me->unique_id;
     }
     if ((s_wpd.watch[0] & s_wpd.watch[1] & s_wpd.watch[2] & s_wpd.watch[3]) != COOP_WID_NONE)
         coop_wpd_watch_step();
+    coop_wpd_coins_hook();
     s_wpd.t++;
     if ((s_wpd.t & 7) == 0) {
         u32 any = 0;

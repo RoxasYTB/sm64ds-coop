@@ -528,6 +528,11 @@ int  coop_wclk_unready(const dActor_c *a); /* (w_clock.inc) 1: a CLOCK actor not
 extern u32 g_coop_wclk_hs[7]; /* (the lab's: COOP_DEBUG builds) holds set, let go in phase, counted down, their frames,
                                  frames past 2 vblanks in them, CLOCK actors in view still out of phase at a count down,
                                  frames held for a blob alone (coop_share_pending) */
+/* ---- WP-W: the level's global states (coop_world/w_wpw.inc) ---- */
+#define COOP_WPW_BAND 1         /* (G1's coop_world/w_clock.inc: our band functions, not its defaults) */
+u8   coop_wpw_band_out(void);   /* the band a member takes from us: g_level_entry_band (TTC's, WDW's start) */
+void coop_wpw_band_in(u8 band); /* the authority's band, after our level's start, once an arrival: TTC's mechanisms in its phase */
+extern u32 g_coop_wpw_st[16];   /* (lab counters: w_wpw.inc) */
 
 #ifdef __cplusplus
 }

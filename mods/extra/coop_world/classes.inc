@@ -36,6 +36,7 @@ extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overla
 #include "coop_world/lv_test.inc"
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #include "coop_world/w_b1.inc" /* WP-B1: Bowser's three fights (their levels' sections) */
+#include "coop_world/w_wpw.inc" /* WP-W: the level's global states (its level parts: after lv_sections.inc) */
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
 #include "coop_world/lv_pkgs.inc"
 #undef COOP_LV
@@ -295,6 +296,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_b4_frame();
     coop_wps_frame();
     coop_wtalk_frame(); /* WP-T */
+    coop_wpw_frame(); /* WP-W */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -362,5 +364,6 @@ static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
 extern "C" u32 coop_world_pkg_evbits(void) {
     u32 m = coop_world_lv_evbits();
     m |= coop_wps_evbits(); /* (WP-S: the blue coin switch's bit while it is there) */
+    m |= coop_wpw_evbits(); /* WP-W */
     return m;
 }

@@ -17891,12 +17891,10 @@ int daPly_c::st_owl_init() {
     return 1;
 }
 
-int daPly_c::release_owl() {
-    if (this->is_state(daPly_c::s_state_owl) == 0)
-        return 0;
-    this->st_owl_cleanup();
-    this->change_state(st_fall);
-    return 1;
+/* (WP-H: coop_world/w_mount.inc's coop_wph_release_owl, retail's there: a puppet lets go on its own console only) */
+extern "C" int coop_wph_release_owl(daPly_c *p);
+asm int daPly_c::release_owl() {
+    b coop_wph_release_owl
 }
 
 /* daOwl_c: -1 when the player does not hang from it, else whether he lets go. */

@@ -8,6 +8,7 @@
 #include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
 #include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
 #include "coop_world/w_ride.inc"
+#include "coop_world/w_mount.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
 
@@ -170,6 +171,12 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
+    /* WP-H (w_mount.inc): Hoot (its rider's console's: the others' copy in its puppet's hands), the cage's
+       Ukiki (held: G5; its way to the cage and its talk there told), its cage (its fall told); Dorrie:
+       Hazy Maze Cave's package (coop_lv13_wph) */
+    {PROFILE_OWL, COOP_WPH_OWL_SNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wph_owl_put, coop_wph_owl_take, coop_wph_owl_ev, coop_wph_owl_want},
+    {PROFILE_MONKEY_STAR, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wph_mky_take, coop_wph_mky_ev, 0},
+    {PROFILE_HM_BASKET, 0, 0, 0, 0, coop_wph_cage_ev, 0},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -201,6 +208,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_wph_frame(); /* WP-H */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

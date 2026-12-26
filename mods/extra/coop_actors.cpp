@@ -205,6 +205,8 @@ static inline int coop_actors_near(s32 d) { return (u32)d + (COOP_ACTORS_NEAR - 
    as (u32)d + 0x1fffffff < 0x3fffffff), -d > r as d + r < 0 (signed flags:
    exact), then its square test and vec3_dist. */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#pragma push
+#pragma thumb off
 extern "C" asm int coop_actors_far_a(const FxVec3 *a, const FxVec3 *b, s32 r) {
     stmdb   sp!, {r4, r5, lr}
     ldmia   r0, {r3, r4, r5}
@@ -265,6 +267,7 @@ AF_dist:
     movle   r0, #0
     ldmia   sp!, {r4, r5, pc}
 }
+#pragma pop
 #pragma section ITCM end
 #define coop_actors_far(a, b, r) coop_actors_far_a(a, b, r)
 #ifndef COOP_O1_VERIFY
@@ -738,6 +741,9 @@ static int coop_moving_mesh_line(dBgW_KcMbg *w, dBgCh_Lin &ray) { /* dBgW_KcMbg:
    first two words, then back into it). */
 #pragma section ITCM end
 static u32 s_moving_mesh_sphere_t[4];
+/* (the Thumb trial: ARM, as each caller of a code buffer: the BL of a cast stays a BL, HOOKS.md « thumb ») */
+#pragma push
+#pragma thumb off
 #pragma section ITCM begin /* (lab LAB_CACHE 4P profile: I-cache misses per byte, fast_mod_build ITCM) */
 static int coop_moving_mesh_sphere(dBgW_KcMbg *w, dBgCh_SphCrr &sphere) {
     const FxVec3 &c = ((dM3dGSph &)sphere).centre;
@@ -751,6 +757,7 @@ static int coop_moving_mesh_sphere(dBgW_KcMbg *w, dBgCh_SphCrr &sphere) {
     return ((int (*)(dBgW_KcMbg *, dBgCh_SphCrr &))(void *)s_moving_mesh_sphere_t)(w, sphere);
 }
 #pragma section ITCM end
+#pragma pop
 extern "C" char _ZN10dBgW_KcMbg11detect_clsnER12dBgCh_SphCrr[];
 static const u32 s_actors_w_moving_mesh_sphere[] = {0xe92d4070u, 0xe24ddf56u, 0xe1a06000u, 0xe28d0048u, 0xe1a05001u};
 extern "C" char _ZN10dBgW_KcMbg11detect_clsnER9dBgCh_Gnd[];
@@ -1114,6 +1121,8 @@ static void coop_actors_hook_t(void *fn, void *to, const u32 *w, int n, u32 *tra
 extern "C" char _ZN7dBgW_Kc11detect_clsnER9dBgCh_Gnd[];
 /* the trampoline's 14 words, in the ITCM (no I-cache miss): written at the patch */
 #pragma section ITCM begin
+#pragma push
+#pragma thumb off
 extern "C" asm void coop_kc_ground_t(void) {
     mov r0, r0
     mov r0, r0
@@ -1130,6 +1139,7 @@ extern "C" asm void coop_kc_ground_t(void) {
     mov r0, r0
     mov r0, r0
 }
+#pragma pop
 #pragma section ITCM end
 static const u32 s_actors_w_kc_ground[] = {0xe1a00140u, 0xe2606000u, 0xe1d710b8u, 0xe3a02006u}; /* +0x254 */
 static const u32 s_actors_w_kc_ground_h[] = {0xe59b1004u, 0xe5990018u, 0xe0861001u, 0xe1510000u, 0xba00000fu,

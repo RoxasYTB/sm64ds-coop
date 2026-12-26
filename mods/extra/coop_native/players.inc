@@ -469,6 +469,39 @@ static void coop_star_save_other(daStar_c *s) {
     coop_log(298, s_sync.F, s->mStarID, s->m_talk_step);
     s->m_talk_step = 6; /* SAVE_STEP_FINISH */
 }
+#if COOP_NOLS
+#pragma push
+#pragma thumb on /* (WP-S: cold, half the bytes; Thumb anyway since 9a19a7e, and kept so with COOP_XARM=1) */
+/* No lockstep (WP-S, coop_world/w_star.inc): star s taken by puppet q's
+   console (its event). It goes here as coop_star_other has it for a star our
+   run of q took: gone for good, its hold on our world let go, and q's dance
+   shows it in its hands (coop_star_puppet: while q's truth has no control). */
+extern "C" void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k) {
+    dActor_c *was = s_star_puppet != 0 ? dActor_c::find_with_id(s_star_puppet) : 0;
+    s->m_player = q;
+    s->m_bits.visible = 0;
+    s->untrack_star(s->m_marker_slot);
+    s->track_in_death_table();
+    s->md_cc_c.flags |= DCC_DISABLED;
+    s->md_cc_c.clear();
+    coop_star_free(s);
+    if (was != 0 && was != s && !was->should_be_killed) {
+        s->mark_for_destruction(); /* (one star in a puppet's hands at a time) */
+        return;
+    }
+    s_star_puppet = s->unique_id;
+    s_star_puppet_k = k;
+    s_star_puppet_on = 0;
+    s_star_puppet_t = 0;
+    coop_log(51, s_sync.F, s->mStarID, k | 0x10);
+}
+/* its owner's player in no control now (its newest truth): its dance */
+static int coop_wps_truth_noctrl(const daPly_c *q) {
+    const CoopSyncMember *pm = q != 0 ? coop_sync_member_of(q->m_player_no) : 0;
+    return pm != 0 && pm->rx.f >= 0 && pm->rx.st == (u32)&st_no_control;
+}
+#pragma pop
+#endif
 /* daPly_c's death states call kill_player / hit_death_plane, which take this
    console out of the level whoever is dying. The other player's death in a
    session is its owner's: its console restarts and the session ends, and

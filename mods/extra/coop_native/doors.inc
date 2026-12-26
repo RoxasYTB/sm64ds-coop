@@ -51,7 +51,11 @@ extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_anim
    5 s if the dance never comes, or when the session ends). */
 static int coop_star_puppet(daStar_c *s) {
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
+#if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
+    int on = coop_native_running() && q != 0 && s->m_player == q && (q->is_in_no_control_kind(s_star_puppet_k) || coop_wps_truth_noctrl(q));
+#else
     int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(s_star_puppet_k);
+#endif
     CamBits(s) = 0;
     s->md_cc_c.clear();
     if (!on) {

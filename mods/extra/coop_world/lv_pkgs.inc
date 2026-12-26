@@ -57,3 +57,7 @@ COOP_LV(SUBLEVEL_KOOPA2_BOSS, coop_lv38_b1, 0)
 COOP_LV(SUBLEVEL_KOOPA3_BOSS, coop_lv40_b1, 0)
 COOP_LV(SUBLEVEL_EX_L_MAP, coop_lv46_boo, 0) /* WP-B3 (w_boo.inc): the merry-go-round, the tilting floor */
 COOP_LV(SUBLEVEL_EX_LUIGI, coop_lv47_boo, 0) /* WP-B3 (w_boo.inc): King Boo */
+COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wps, 0) /* (WP-S: its chests) */
+COOP_LV(SUBLEVEL_KAIZOKU_SHIP, coop_lv09_wps, 0) /* (WP-S: its chest) */
+COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wps, 0)    /* (WP-S: its puzzle's reward, its pieces' hold) */
+COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_wps, 0)   /* (WP-S: its manta ray's and its jet's water rings, its chests) */

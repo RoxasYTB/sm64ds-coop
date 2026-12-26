@@ -374,7 +374,21 @@ void daCoin_c::collect_blue_coin(daPly_c *player) {
  * gives 2 coins and 0x200 health. For a coin with a spawn filter of 1..7 it
  * also counts the red coin, puts up the running total as a score popup and plays
  * sound 0x2f + total. When the eighth is collected it spawns a STAR (0xb2) 120
- * units above the coin's STARBASE and hands that marker over to the star. */
+ * units above the coin's STARBASE and hands that marker over to the star.
+ * sm64ds-coop, no lockstep (mods/extra/coop_world/w_star.inc): the coin also
+ * goes into the set of the level's red coins taken by every player
+ * (coop_wps_red_count, with give_red_coins), whose 8th brings the star
+ * everywhere; in a session this one never puts it out (coop_wps_red_n). */
+#include "coop.h"
+#if COOP_NOLS
+extern "C" void coop_wps_red_count(daCoin_c *c, daPly_c *player);
+extern "C" int coop_wps_red_n(void);
+#define COOP_GIVE_RED(c, p) coop_wps_red_count((c), (p))
+#define COOP_RED_N() coop_wps_red_n()
+#else
+#define COOP_GIVE_RED(c, p) give_red_coins((p)->m_player_no, 1)
+#define COOP_RED_N() num_red_coins()
+#endif
 void daCoin_c::collect_red_coin(daPly_c *player) {
     FxVec3 pos;
     FxVec3 star_pos;
@@ -393,7 +407,7 @@ void daCoin_c::collect_red_coin(daPly_c *player) {
 
     filter = m_spawn_filter;
     if (filter != 0 && filter <= 7) {
-        give_red_coins(player->m_player_no, 1);
+        COOP_GIVE_RED(this, player);
         pos = m_pos;
         pos.y += FX32_CONST(100);
         popup_pos = pos;
@@ -403,7 +417,7 @@ void daCoin_c::collect_red_coin(daPly_c *player) {
 
     give_coins(player->m_player_no, 2);
     player->heal((COIN_RED_VALUE * COIN_HEAL_PER_COIN));
-    if (num_red_coins() != 8) return;
+    if (COOP_RED_N() != 8) return;
     marker = find_star_marker();
     if (marker == 0) return;
     marker_pos = &marker->m_pos;

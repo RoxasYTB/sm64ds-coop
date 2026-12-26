@@ -31,6 +31,7 @@ extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay l
 extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
 #include "coop_world/w_wpd.inc" /* WP-D: the scenery a player hits (bricks, "?" blocks, posts, ice) */
+#include "coop_world/w_star.inc" /* (WP-S: its water rings and chests in coop_lv08, 09, 18) */
 #include "coop_world/lv_test.inc"
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #include "coop_world/w_b1.inc" /* WP-B1: Bowser's three fights (their levels' sections) */
@@ -237,6 +238,12 @@ static const CoopWorldClass s_coop_world_classes[] = {
     {PROFILE_DONKETU, COOP_B4_BSNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_b4_bully_put, coop_b4_dk_take, coop_b4_dk_event, 0}, /* (the other Bullies: the core's scan) */
     /* (the Big Bully, the Chill Bully, Chief Chilly and the arena's ice: their levels' packages, w_b4_lv.inc,
        w_b4_ex.inc, lv_pkgs.inc) */
+    /* WP-S, the stars and the level's counters (coop_world/w_star.inc): no
+       snapshot, no owner (each console runs them; what a player does to them
+       goes out as WP-S's events: these about the object, the rest the level's) */
+    {PROFILE_STAR, 0, 0, 0, 0, coop_wps_ev},
+    {PROFILE_SILVER_STAR, 0, 0, 0, 0, coop_wps_ev},
+    {PROFILE_STAR_SWITCH, 0, 0, 0, 0, coop_wps_ev},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -278,6 +285,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wph_frame(); /* WP-H */
     coop_wpd_frame(); /* WP-D */
     coop_b4_frame();
+    coop_wps_frame();
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -298,6 +306,8 @@ static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int
         return 1; /* WP-K: a cap's, a flower's, a feather's take goes out as its own event (w_cap.inc) */
     if (coop_b4_meet(t, kind))
         return 1;
+    if (kind == 0 && coop_wps_meet(t))
+        return 1; /* (WP-S: a star taken goes out as its event, never as a HIT) */
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
@@ -307,6 +317,8 @@ static void coop_world_level_in(const CoopWorldEv *e) {
         coop_wcap_level_in(e); /* WP-K (HOOKS.md wpk-level) */
     if (e->arg[0] >= 0x48 && e->arg[0] < 0x50)
         coop_wpd_level_in(e); /* WP-D (HOOKS.md wpd-level) */
+    if (e->arg[0] >= 0x20 && e->arg[0] < 0x30)
+        coop_wps_ev(0, e);
     (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */
@@ -340,5 +352,6 @@ static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
    of the members' blobs (coop_meet_sync) leaves them. One line a package: m |= its bits */
 extern "C" u32 coop_world_pkg_evbits(void) {
     u32 m = coop_world_lv_evbits();
+    m |= coop_wps_evbits(); /* (WP-S: the blue coin switch's bit while it is there) */
     return m;
 }

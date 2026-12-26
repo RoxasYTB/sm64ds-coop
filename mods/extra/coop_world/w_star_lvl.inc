@@ -1,0 +1,260 @@
+/* coop_world/w_star_lvl.inc: WP-S's parts that some levels have, too many
+   for one level's overlay (a part of w_star.inc, its hooks coop_wps_lvl_*):
+   - secret coins: a replayed pass never plays on a collider already off (the
+     leader's, counted twice). A console arriving gets the ones passed and the
+     leader's count.
+   - star switches: our press goes out, the others press theirs.
+   - the blue coin switch (BC_SWITCH, 13 levels, one each): a press here goes
+     out with its clock frame (PRESS); the others press theirs, its time (its
+     coins take the switch's) shortened by the frames since, so its coins go
+     at the same clock frame everywhere. Two presses: the first one's frame,
+     everywhere. Its event bit is ours while it is there (coop_wps_evbits: a
+     meeting's union leaves it, the press brings it). A console arriving
+     gets the press from each console where the switch still runs.
+   (The water rings, the chests: their levels' overlays, w_star_rings.inc,
+   w_star_tbox.inc.)
+   COOP_WPS_LVL 0: none of it. */
+#ifndef COOP_WPS_LVL
+#define COOP_WPS_LVL 1
+#endif
+#if COOP_WPS_LVL
+#include "game/actors/trigger/secret_spot.h"
+#include "game/actors/object/star_switch.h"
+#include "game/actors/object/blue_coin_switch.h"
+
+#define COOP_WPS_C_SCOIN 0x22 /* secret coins passed: arg[1] the leader's count, arg[2..7] three wids (none: 0xffff) */
+#define COOP_WPS_C_PRESS 0x24 /* a star switch pressed (the event's wid: the switch) */
+#define COOP_WPS_C_BCSW  0x28 /* the blue coin switch pressed: arg[1..2] its clock frame (coop_world_clock, low 16 bits) */
+#define COOP_WPS_SCS   8
+#define COOP_WPS_SWS   4
+static struct {
+    u16 sc[COOP_WPS_SCS];     /* the secret coins gone (passed: their wids) */
+    u16 scSeen[COOP_WPS_SCS]; /* the level's secret coins with an id (COOP_WID_NONE: no more) */
+    u16 swId[COOP_WPS_SWS];   /* the star switches (unique_id & 0xffff) */
+    s8 swSt[COOP_WPS_SWS];    /* their state a frame ago */
+    u8 nSc, scCount, alive, swForced; /* (alive, swForced: bits) */
+    u16 bcId;                 /* the blue coin switch (unique_id & 0xffff; 0: none seen) */
+    s16 bcF;                  /* its press's clock frame, as it stands here */
+    u8 bcOn;                  /* 1: pressed here (ours seen, or theirs played) */
+} s_wpl;
+
+static void coop_wps_lvl_clear(void) {
+    MI_CpuClear8(&s_wpl, sizeof(s_wpl));
+    MI_CpuFill8(s_wpl.scSeen, 0xff, sizeof(s_wpl.scSeen)); /* (COOP_WID_NONE) */
+}
+static int coop_wps_u16_has(const u16 *l, int n, u32 v) {
+    while (n-- > 0)
+        if (l[n] == (u16)v)
+            return 1;
+    return 0;
+}
+
+/* ---- secret coins ---- */
+static void coop_wps_scoin_frame(daSCoin_c *c) {
+    CoopWid w = coop_world_wid(c);
+    int k;
+    if ((c->md_cc_ac_c.flags & DCC_DISABLED) && c->md_cc_ac_c.other_owner != 0) {
+        c->md_cc_ac_c.other_owner = 0; /* (a replayed pass on a collider off: the leader's, taken already) */
+        c->md_cc_ac_c.hit_flags = 0;
+    }
+    if (c->m_group_role == 1 && c->m_collected_count > s_wpl.scCount && c->m_collected_count <= 5)
+        s_wpl.scCount = (u8)c->m_collected_count;
+    if (w == COOP_WID_NONE)
+        return;
+    for (k = 0; k < COOP_WPS_SCS && s_wpl.scSeen[k] != w && s_wpl.scSeen[k] != COOP_WID_NONE; k++)
+        ;
+    if (k == COOP_WPS_SCS)
+        return;
+    s_wpl.scSeen[k] = w;
+    if (!(c->md_cc_ac_c.flags & DCC_DISABLED) && !c->should_be_killed)
+        s_wpl.alive |= (u8)(1u << k);
+}
+static void coop_wps_scoin_gone(u32 w) {
+    if (!coop_wps_u16_has(s_wpl.sc, s_wpl.nSc, w) && s_wpl.nSc < COOP_WPS_SCS)
+        s_wpl.sc[s_wpl.nSc++] = (u16)w;
+}
+static void coop_wps_scoin_in(const CoopWorldEv *e) { /* what a console there had passed: passed here */
+    dActor_c *a;
+    int k;
+    for (k = 0; k < 3; k++) {
+        CoopWid w = (CoopWid)(e->arg[2 + 2 * k] | e->arg[3 + 2 * k] << 8);
+        daSCoin_c *c = w != COOP_WID_NONE ? (daSCoin_c *)coop_world_find(w) : 0;
+        if (c == 0 || c->actor_id_value != PROFILE_SECRET_COIN || (c->md_cc_ac_c.flags & DCC_DISABLED))
+            continue;
+        coop_wps_scoin_gone(w);
+        c->md_cc_ac_c.flags |= DCC_DISABLED;
+        if (c->m_group_role != 1)
+            c->mark_for_destruction();
+    }
+    if (e->arg[1] != 0 && e->arg[1] < 5) /* the leader's count */
+        for (a = dActor_c::find_with_actor_id(PROFILE_SECRET_COIN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_SECRET_COIN, a))
+            if (((daSCoin_c *)a)->m_group_role == 1 && ((daSCoin_c *)a)->m_collected_count < e->arg[1])
+                ((daSCoin_c *)a)->m_collected_count = e->arg[1];
+}
+/* to a console arriving: the k-th three passed (1 sent, 0 the queue full, -1 no more) */
+static int coop_wps_bc_out(void);
+static int coop_wps_lvl_resend(int k) {
+    CoopWorldEv e;
+    int j;
+    if (k * 3 >= s_wpl.nSc)
+        return k == (s_wpl.nSc + 2) / 3 ? coop_wps_bc_out() : -1;
+    e.arg[0] = COOP_WPS_C_SCOIN;
+    e.arg[1] = s_wpl.scCount;
+    for (j = 0; j < 3; j++)
+        coop_wps_put16(e.arg + 2 + 2 * j, k * 3 + j < s_wpl.nSc ? s_wpl.sc[k * 3 + j] : COOP_WID_NONE);
+    return coop_wps_send(&e, COOP_WID_NONE);
+}
+
+/* ---- star switches ---- */
+static void coop_wps_switch_frame(daObjSwitch_c *w) {
+    int k, f = -1;
+    for (k = 0; k < COOP_WPS_SWS; k++) {
+        if (s_wpl.swId[k] == (u16)w->unique_id)
+            break;
+        if (s_wpl.swId[k] == 0 && f < 0)
+            f = k;
+    }
+    if (k == COOP_WPS_SWS) {
+        if (f >= 0) {
+            s_wpl.swId[f] = (u16)w->unique_id;
+            s_wpl.swSt[f] = (s8)w->m_state;
+        }
+        return;
+    }
+    if (s_wpl.swSt[k] == 0 && w->m_state == 1) { /* (SWITCH_STATE_IDLE to _PRESSED) */
+        CoopWorldEv e;
+        CoopWid id = coop_world_wid(w);
+        MI_CpuClear8(e.arg, sizeof(e.arg));
+        e.arg[0] = COOP_WPS_C_PRESS;
+        if (!(s_wpl.swForced >> k & 1) && id != COOP_WID_NONE && coop_wps_send(&e, id))
+            WST(14);
+        s_wpl.swForced &= (u8)~(1u << k);
+    }
+    s_wpl.swSt[k] = (s8)w->m_state;
+}
+static void coop_wps_press_in(dActor_c *a) {
+    int k;
+    if (a == 0 || a->actor_id_value != PROFILE_STAR_SWITCH || ((daObjSwitch_c *)a)->m_state != 0)
+        return;
+    for (k = 0; k < COOP_WPS_SWS; k++)
+        if (s_wpl.swId[k] == (u16)a->unique_id)
+            s_wpl.swForced |= (u8)(1u << k);
+    ((daObjSwitch_c *)a)->set_state(1); /* (on_ground_pounded's) */
+    WSTN(14, 1 << 8);
+}
+
+/* ---- the blue coin switch ---- */
+static daObjBC_Switch_c *coop_wps_bc(void) { /* the level's (0: none, or gone) */
+    dActor_c *a = dActor_c::find_with_actor_id(PROFILE_BC_SWITCH, 0);
+    return a != 0 && !a->should_be_killed ? (daObjBC_Switch_c *)a : 0;
+}
+/* our press out (and to a console arriving, while it still runs): 1 sent, 0 the queue full, -1 none to send */
+static int coop_wps_bc_out(void) {
+    CoopWorldEv e;
+    daObjBC_Switch_c *w = coop_wps_bc();
+    if (w == 0 || !s_wpl.bcOn || (u16)w->unique_id != s_wpl.bcId || (w->m_coin_timer == 1 && w->m_pos.y <= w->m_stop_pos_y))
+        return -1;
+    MI_CpuClear8(e.arg, sizeof(e.arg));
+    e.arg[0] = COOP_WPS_C_BCSW;
+    coop_wps_put16(e.arg + 1, s_wpl.bcF);
+    return coop_wps_send(&e, COOP_WID_NONE);
+}
+static void coop_wps_bc_frame(daObjBC_Switch_c *w) {
+    if ((u16)w->unique_id != s_wpl.bcId) {
+        s_wpl.bcId = (u16)w->unique_id;
+        s_wpl.bcOn = w->m_pressed;
+        return;
+    }
+    if (s_wpl.bcOn || !w->m_pressed)
+        return;
+    s_wpl.bcOn = 1; /* (pressed in the stage's last frame: by our player; G6's 1f0beb9 on, a puppet presses
+                       nothing here (before it, a puppet's prediction, whose own console's press comes with an
+                       earlier frame: the first one stands) */
+    s_wpl.bcF = (s16)(coop_world_clock() - 1);
+    if (coop_world_on() && coop_wps_bc_out() > 0)
+        WST(14);
+}
+/* the coins out and the switch's time d frames shorter (at least 1 left) */
+static u16 coop_wps_bc_less(u32 t, s32 d) { return (u16)(t > (u32)d + 1 ? t - (u32)d : 1); }
+static void coop_wps_bc_in(const CoopWorldEv *e) {
+    daObjBC_Switch_c *w = coop_wps_bc();
+    s32 f = coop_wps_get16(e->arg + 1), d;
+    dActor_c *a;
+    if (w == 0)
+        return;
+    if ((u16)w->unique_id != s_wpl.bcId) {
+        s_wpl.bcId = (u16)w->unique_id;
+        s_wpl.bcOn = 0;
+    }
+    if (!w->m_pressed) { /* pressed here now: its time shortened by the frames since theirs */
+        d = (s16)((s16)coop_world_clock() - (s16)f);
+        w->m_coin_timer_seed = coop_wps_bc_less(w->m_coin_timer_seed, d > 0 ? d : 0);
+        w->m_pressed = 1;
+        s_wpl.bcOn = 1;
+        s_wpl.bcF = (s16)f;
+        WSTN(14, 1 << 8);
+        return;
+    }
+    if (!s_wpl.bcOn) {
+        s_wpl.bcOn = 1;
+        s_wpl.bcF = (s16)f;
+        return;
+    }
+    if ((d = (s16)(s_wpl.bcF - (s16)f)) <= 0)
+        return; /* (ours came first, or the same) */
+    s_wpl.bcF = (s16)f;
+    w->m_coin_timer_seed = coop_wps_bc_less(w->m_coin_timer_seed, d);
+    if (w->m_coin_timer != 0)
+        w->m_coin_timer = coop_wps_bc_less(w->m_coin_timer, d);
+    for (a = dActor_c::find_with_actor_id(PROFILE_BLUE_COIN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_BLUE_COIN, a))
+        if (((daCoin_c *)a)->m_coin_flags & 1) /* (out: CoinFlagBits.active) */
+            ((daCoin_c *)a)->m_disappear_timer = coop_wps_bc_less(((daCoin_c *)a)->m_disappear_timer, d);
+}
+/* (coop_world_pkg_evbits) the blue coin switch's event bit while it is there */
+static u32 coop_wps_evbits(void) {
+    daObjBC_Switch_c *w = coop_wps_bc();
+    return w != 0 ? 1u << (w->m_event_bit & 31) : 0;
+}
+
+/* ---- the hooks (w_star.inc) ---- */
+static void coop_wps_lvl_actor(dActor_c *a) {
+    switch (a->actor_id_value) {
+    case PROFILE_SECRET_COIN:
+        coop_wps_scoin_frame((daSCoin_c *)a);
+        break;
+    case PROFILE_STAR_SWITCH:
+        coop_wps_switch_frame((daObjSwitch_c *)a);
+        break;
+    case PROFILE_BC_SWITCH:
+        coop_wps_bc_frame((daObjBC_Switch_c *)a);
+        break;
+    }
+}
+static void coop_wps_lvl_frame_end(void) { /* the secret coins gone this frame */
+    int k;
+    for (k = 0; k < COOP_WPS_SCS && s_wpl.scSeen[k] != COOP_WID_NONE; k++)
+        if (!(s_wpl.alive >> k & 1))
+            coop_wps_scoin_gone(s_wpl.scSeen[k]);
+    s_wpl.alive = 0;
+}
+static void coop_wps_lvl_ev(dActor_c *a, const CoopWorldEv *e) {
+    switch (e->arg[0]) {
+    case COOP_WPS_C_SCOIN:
+        coop_wps_scoin_in(e);
+        break;
+    case COOP_WPS_C_PRESS:
+        coop_wps_press_in(a);
+        break;
+    case COOP_WPS_C_BCSW:
+        coop_wps_bc_in(e);
+        break;
+    }
+}
+#else
+static void coop_wps_lvl_clear(void) {}
+static void coop_wps_lvl_actor(dActor_c *a) { (void)a; }
+static void coop_wps_lvl_frame_end(void) {}
+static void coop_wps_lvl_ev(dActor_c *a, const CoopWorldEv *e) { (void)a; (void)e; }
+static int coop_wps_lvl_resend(int k) { (void)k; return -1; }
+static u32 coop_wps_evbits(void) { return 0; }
+#endif

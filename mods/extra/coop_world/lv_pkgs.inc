@@ -45,3 +45,6 @@ COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wclk_pkg, 0)
 #endif
+COOP_LV(SUBLEVEL_KOOPA1_BOSS, coop_lv36_b1, 0) /* WP-B1 (w_b1.inc): Bowser's fights */
+COOP_LV(SUBLEVEL_KOOPA2_BOSS, coop_lv38_b1, 0)
+COOP_LV(SUBLEVEL_KOOPA3_BOSS, coop_lv40_b1, 0)

@@ -1,0 +1,230 @@
+/* coop_world.cpp's part (classes.inc includes it): WP-B1, Bowser's three
+   fights with no lockstep (INVENTAIRE-1.4.md §4 WP-B1): the Dark World's
+   (sublevel 36), the Fire Sea's (38) and the Sky's (40).
+
+   Bowser (daKpa_c) is decided by the level authority (his class has no
+   owner of its own: COOP_WCF_ALWAYS, his snapshot at each turn of the
+   scan), by the console whose player holds his tail from the grab to his
+   landing (it claims him, and gives him back COOP_B1_GIVE frames after),
+   and at his defeat by the console whose player comes to talk to him
+   (COOP_B1_EV_ASK: the authority gives him to it). Every console runs his
+   retail code: daKpa_c::behavior's call of bowser_loop goes to
+   coop_b1_loop, with these around it (coop_b1_hooks: three calls of his
+   overlay sent here, the retail functions untouched):
+   - his state machine's choices are his decider's. The others never leave
+     his idle state on their own (his pickers' rolls, the players' places):
+     they take his decider's state from his snapshot, at its step 0, when
+     its epoch (his decider's count of his changes << 2 | its aid) is new;
+     what follows on its own (an attack's end, a fall, a landing) they run
+     as a prediction. His own rolls (his fire's rows, his fireballs'
+     count) come from his own random number, started anew from each epoch
+     (the same rolls everywhere);
+   - his target is his decider's (its aid in his snapshot), but in his
+     intro and at his defeat: there, each console's own player;
+   - his intro talk runs on each console with its own player; his decider
+     starts the fight once every member's talk is over (COOP_B1_EV_INTRO, at
+     most COOP_B1_INTRO_WAIT frames after its own);
+   - a grab of his tail is the grabber's (COOP_B1_EV_GRAB: the others put him
+     in that puppet's hands), its release too (COOP_B1_REL_*: the swing and
+     the angle that throw him, his retail launch everywhere);
+   - a mine he lands on is his decider's (check_hit_mine answers 0
+     elsewhere; COOP_B1_EV_MINE: that mine goes off, his health and state
+     after it); the mines' rearm is the authority's (daKirai_c::rearm,
+     COOP_B1_EV_REARM); a player's own meeting with a mine is the core's
+     (COOP_WEV_HIT: the mines have death ids);
+   - his defeat talk is the one who came's; the others hold his act_dead
+     between its steps and play its end with it (his snapshot's bit: the
+     music stops, he twirls up, the key or the star comes out at the same
+     place); whoever takes the key, the others see it go with that puppet
+     (COOP_B1_EV_KEY); the Sky's star is each console's own (its ending);
+   - the Sky's floor: a piece he lands on falls at his decider's only
+     (COOP_B1_EV_PIECE); the floor's end (his health at 1) follows his state;
+   - a newcomer (a member come in the middle of his fight, its copy of him
+     fresh): his intro talk waits there for his decider's first snapshot
+     (COOP_B1_JOIN_WAIT frames at most: g_coop_boss_hold); a fight on takes
+     him to its state with no talk (coop_b1_force), his health as low, the
+     Sky's fallen pieces fall (his snapshot's mask); after his end (his
+     snapshot, now and then) he is at his end at once, hidden, and his key
+     comes out only if nobody took it (coop_b1_ended).
+   The damage he, his fire, his shockwave and his mines do to a player is
+   that player's console's (coop_ply_vulnerable). His fire is each
+   console's own (its rows from his rolls). Our player's meetings with his
+   body are not sent (coop_b1_meet: they only hurt the one who meets him).
+
+   Where: w_b1_body.inc, once a fight, in that level's overlay (CORE-API.md §10: OV044, OV046,
+   OV048, loaded with the level, in the slot all level overlays share), each copy with only its
+   fight's parts (B1_FS the floor's tilt, B1_SKY its pieces, B1_KEY the key) and its own
+   CoopLvPkg (coop_world/lv_pkgs.inc): nothing of him resident but those three lines. (The sections
+   are declared in coop_world.h.) His
+   overlay's three calls sent to the loaded copy (coop_b1_hooks) are safe: ov060 is loaded for
+   these three levels only, with their overlay, and both go together (stage_scene.cpp's
+   load_level_overlays, unload_level_overlays); a new load is retail code again.
+   COOP_B1_RESIDENT 1 (a measure only): one copy for the three, resident, with their three
+   CoopLvPkg resident too. */
+#include "game/actors/boss/bowser.h"
+#include "game/actors/boss/bowser_tail.h"
+#include "game/actors/boss/bowser_fire_sea_arena.h"
+#include "game/actors/boss/bowser_sky_arena.h"
+#include "game/actors/enemy/spike_bomb.h"
+#include "game/actors/item/key.h"
+#include "game/stage/area_ids.h"
+#include "engine/math/course_random.h"
+#include "engine/math/vector3.h"
+#include "engine/animation/frame_control.h"
+#include "audio/sound_player.h"
+#include "nitro/os/os_cache_ops.h"
+
+#include "game/player/player_controls.h" /* (g_active_player_slot) */
+
+extern "C" {
+/* (his overlay's calls coop_b1_hooks sends to ours: ov060, loaded with him) */
+extern char _ZN7daKpa_c8behaviorEv[], _ZN7daKpa_c11bowser_loopEv[], _ZN7daKpa_c10act_thrownEv[];
+extern char _ZN7daKpa_c14check_hit_mineEv[], _ZN9daKirai_c11state_spentEv[], _ZN9daKirai_c5rearmEv[];
+}
+extern daPly_c::MachineState st_walk;
+extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk while it is set (issue #12's, boss_arena.inc) */
+
+/* his states (bowser.cpp's BowserState) */
+#define COOP_B1_IDLE        0x00
+#define COOP_B1_THROWN      0x01
+#define COOP_B1_DEFEATED    0x04
+#define COOP_B1_INTRO_WAIT  0x05
+#define COOP_B1_INTRO       0x06
+#define COOP_B1_FIRE_BREATH 0x08
+#define COOP_B1_FIREBALLS   0x09
+#define COOP_B1_HURT_HOP    0x0c
+#define COOP_B1_JUMP        0x0d
+#define COOP_B1_ANIM_CHAIN  0x0f
+#define COOP_B1_TILT        0x13
+/* his hold states, his tail's */
+#define COOP_B1_HOLD_NONE   0
+#define COOP_B1_HOLD_HELD   1
+#define COOP_B1_HOLD_NOW    2
+#define COOP_B1_HOLD_AFTER  3
+#define COOP_B1_TAIL_COOL   1
+#define COOP_B1_TAIL_HOLD   2
+#define COOP_B1_HOLD_FRAMES 150 /* (KPA_HOLD_FRAMES) */
+/* act_dead's steps */
+#define COOP_B1_DEAD_WAIT   2   /* waits for the player to come */
+#define COOP_B1_DEAD_TALK   3   /* his talk, then he twirls up (4: done) */
+#define COOP_B1_DEAD_HOLD   5   /* (no case: nothing) his steps held over a talk on another console */
+#define COOP_B1_DEAD_FINAL  10  /* the Sky's: his talk, then he fades (11: done) */
+#define COOP_B1_TALK_OVER   3   /* m_talk_step past a talk */
+#define COOP_B1_CAM_RELEASE 4   /* m_cutscene_step: the intro's camera let go */
+#define COOP_B1_ANIM_DEAD_ED 4
+#define COOP_B1_FIRE_SEA    1   /* m_variant_id */
+#define COOP_B1_SKY         2
+#define COOP_B1_KEY_CARRY   3   /* daObjKey_c's carry (KEY_ANIM_CARRY) */
+#define COOP_B1_KEY_HIDDEN  0x40000
+#define COOP_B1_MINE_ARMED  0
+#define COOP_B1_MINE_SPENT  3
+#define COOP_B1_PIECE_START 0
+#define COOP_B1_PIECE_CHECK 1
+#define COOP_B1_PIECE_FALL  2
+/* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his
+   defeat talk over << 7 | 13 step (4 bits), health << 4, target's aid << 6 | 14 timer (4 bits,
+   at most 15), the Sky's fallen pieces 0-3 << 4 | 15 its pieces 4-9, else 1 + his key's taker's
+   aid (0: none) (a newcomer's catch-up: coop_b1_follow, coop_b1_ended) */
+#define COOP_B1_SNAP        16
+#define COOP_B1_PIECES      0x3ff /* the Sky's ten pieces (by variant) */
+#define COOP_B1_TALK_START  0    /* m_talk_step: his talk not begun */
+#define COOP_B1_JOIN_WAIT   45   /* frames a newcomer's intro talk waits for his decider's first snapshot (his fight
+                                    may be on: then no talk) */
+#define COOP_B1_ENDED_EVERY 8    /* frames between his snapshots after his end (a newcomer's) */
+#define COOP_B1_INTRO_WAIT_F 600 /* frames his decider's fight waits for the others' intro talks */
+#define COOP_B1_GIVE        6    /* frames after his landing: back to the authority */
+#define COOP_B1_ASK_AGAIN   90   /* frames: our ask again (his decider had not his talk free) */
+#define COOP_B1_LOST        20   /* frames another console owns him while ours holds him: ours lost */
+#define COOP_B1_MISM        8    /* his snapshots with another state at the same epoch: his decider's */
+#define COOP_B1_MISM_PRED   30   /* ...ours ran ahead of it */
+/* his COOP_WEV_CLASS codes (arg[0]; on his wid) */
+#define COOP_B1_EV_GRAB      0x01 /* its sender's player holds his tail */
+#define COOP_B1_EV_REL_NOW   0x02 /* thrown: arg[1..2] his swing, arg[3..4] his angle */
+#define COOP_B1_EV_REL_AFTER 0x03 /* ...let go (his throw animation first) */
+#define COOP_B1_EV_MINE      0x04 /* he hit a mine: arg[1..2] its id, arg[3] his health, arg[4] his state, arg[5] his epoch */
+#define COOP_B1_EV_INTRO     0x05 /* its sender's intro talk is over */
+#define COOP_B1_EV_ASK       0x06 /* its sender's player came to his defeat talk */
+#define COOP_B1_EV_KEY       0x07 /* its sender's player took his key */
+#define COOP_B1_EV_PIECE     0x08 /* the Sky's floor: arg[1] the piece he made fall */
+#define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
+
+#if COOP_DEBUG
+#define B1_ST(i) (g_coop_b1_st[i]++)
+#define B1_LAG() coop_b1_lag()
+#else
+#define B1_ST(i) ((void)0)
+#define B1_LAG() ((void)0)
+#endif
+
+#ifndef COOP_B1_RESIDENT
+#define COOP_B1_RESIDENT 0
+#endif
+extern CoopLvPkg coop_lv36_b1, coop_lv38_b1, coop_lv40_b1;
+#if COOP_B1_RESIDENT
+#define B1_LV  0 /* (the three: each fight's parts, by its sublevel) */
+#define B1_FS  1
+#define B1_SKY 1
+#define B1_KEY 1
+namespace coop_b1_all {
+#include "coop_world/w_b1_body.inc"
+}
+#define COOP_B1_PKG(name, lv) \
+    CoopLvPkg name = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_b1_all::coop_b1_cls, coop_b1_all::coop_b1_frame, 0, 0, coop_b1_all::coop_b1_meet, 0, 0};
+COOP_B1_PKG(coop_lv36_b1, SUBLEVEL_KOOPA1_BOSS)
+COOP_B1_PKG(coop_lv38_b1, SUBLEVEL_KOOPA2_BOSS)
+COOP_B1_PKG(coop_lv40_b1, SUBLEVEL_KOOPA3_BOSS)
+#undef COOP_B1_PKG
+#undef B1_LV
+#undef B1_FS
+#undef B1_SKY
+#undef B1_KEY
+#else
+/* the Dark World's fight (OV044): the key */
+#define B1_LV  36
+#define B1_FS  0
+#define B1_SKY 0
+#define B1_KEY 1
+#pragma section coop_lv36 begin
+namespace coop_b1_36 {
+#include "coop_world/w_b1_body.inc"
+}
+CoopLvPkg coop_lv36_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA1_BOSS, {0, 0, 0}, coop_b1_36::coop_b1_cls, coop_b1_36::coop_b1_frame, 0, 0,
+                          coop_b1_36::coop_b1_meet, 0, 0};
+#pragma section coop_lv36 end
+#undef B1_LV
+#undef B1_FS
+#undef B1_SKY
+#undef B1_KEY
+/* the Fire Sea's fight (OV046): the floor's tilt, the key */
+#define B1_LV  38
+#define B1_FS  1
+#define B1_SKY 0
+#define B1_KEY 1
+#pragma section coop_lv38 begin
+namespace coop_b1_38 {
+#include "coop_world/w_b1_body.inc"
+}
+CoopLvPkg coop_lv38_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA2_BOSS, {0, 0, 0}, coop_b1_38::coop_b1_cls, coop_b1_38::coop_b1_frame, 0, 0,
+                          coop_b1_38::coop_b1_meet, 0, 0};
+#pragma section coop_lv38 end
+#undef B1_LV
+#undef B1_FS
+#undef B1_SKY
+#undef B1_KEY
+/* the Sky's fight (OV048): the floor's pieces (its star: each console's own) */
+#define B1_LV  40
+#define B1_FS  0
+#define B1_SKY 1
+#define B1_KEY 0
+#pragma section coop_lv40 begin
+namespace coop_b1_40 {
+#include "coop_world/w_b1_body.inc"
+}
+CoopLvPkg coop_lv40_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA3_BOSS, {0, 0, 0}, coop_b1_40::coop_b1_cls, coop_b1_40::coop_b1_frame, 0, 0,
+                          coop_b1_40::coop_b1_meet, 0, 0};
+#pragma section coop_lv40 end
+#undef B1_LV
+#undef B1_FS
+#undef B1_SKY
+#undef B1_KEY
+#endif

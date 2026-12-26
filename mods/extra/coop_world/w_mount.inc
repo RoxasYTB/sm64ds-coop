@@ -589,9 +589,11 @@ static void coop_wph_frame(void) {
         coop_wph_owl_frame(r, o);
 }
 
-/* daPly_c::release_owl (mods/player_states.cpp branches here, ARM): retail's,
-   but a puppet does not let go here (its own console does: its owl follows
-   it till its record says it let go) */
+/* daPly_c::release_owl (mods/player_states.cpp's asm B branches here, so ARM:
+   push / thumb off / pop, HOOKS.md « thumb »): retail's, but a puppet does not
+   let go here (its own console does: its owl follows it till its record says
+   it let go) */
+#pragma push
 #pragma thumb off
 extern "C" int coop_wph_release_owl(daPly_c *p) {
     if (coop_world_is_puppet(p))
@@ -602,7 +604,7 @@ extern "C" int coop_wph_release_owl(daPly_c *p) {
     p->change_state(st_fall);
     return 1;
 }
-#pragma thumb on
+#pragma pop
 
 /* ======== Dorrie (daDossy_c): Hazy Maze Cave's overlay ======== */
 extern AnimationFileRef g_dossy_head_down_animation_file;

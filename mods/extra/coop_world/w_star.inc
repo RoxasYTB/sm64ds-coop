@@ -518,6 +518,12 @@ static void coop_wps_resend_step(void) {
 }
 
 /* ---- each frame, before the stage runs (coop_world_pkg_frame) ---- */
+#ifndef COOP_WPS_TEST
+#define COOP_WPS_TEST 0 /* 1 (a lab test build only: the tools' tst variant): g_coop_wps_test, at the end */
+#endif
+#if COOP_WPS_TEST
+static void coop_wps_test_frame(void);
+#endif
 extern "C" void coop_wps_frame(void) {
     daPly_c *me = g_players[0];
     dActor_c *a;
@@ -530,6 +536,9 @@ extern "C" void coop_wps_frame(void) {
         s_wps.plyId = me->unique_id;
         coop_wps_lvl_clear();
     }
+#if COOP_WPS_TEST
+    coop_wps_test_frame();
+#endif
     if (!coop_world_on()) {
         s_wps.mask = 0; /* (the next session's members get our state) */
         return;
@@ -615,3 +624,88 @@ CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coo
 #undef COOP_WPR
 #undef COOP_WPT
 #undef COOP_WPR_MANTA
+
+#if COOP_WPS_TEST
+/* ---- g_coop_wps_test (a lab test build only, never lean or release): code | n << 8, written by the lab
+   (cmd 6), played once here by our player, then 0. Not a teleport: our player does not move, and what it
+   does goes out as in a game. A help for the sync's logic, not its proof (the bot's own input is):
+     1 the jet's ring passed (its state, as check_player_pass: its launcher counts it, m_hit_ring), 2 the
+       manta's: n 0 the next one (the row's next slot; the oldest one at 0), n > 0 the n-th live one after it
+     3 the chest of order n touched (as update_closed: in front of it, its timer at 0)
+     4 the blue coin switch pressed (as on_stood_on: a ground pound) ---- */
+extern "C" volatile u32 g_coop_wps_test;
+volatile u32 g_coop_wps_test = 0;
+static void coop_wps_test_ring(dActor_c *a, s32 *ids, s32 count, s32 read, s32 write, u32 n) {
+    s32 k, i;
+    dActor_c *r;
+    for (k = 0; k < COOP_WPR_SLOTS; k++) {
+        i = (count == 0 ? write + k : read + 1 + k) % COOP_WPR_SLOTS;
+        if (ids[i] == 0 || (r = dActor_c::find_with_id((u32)ids[i])) == 0 || r->actor_id_value != PROFILE_WATER_RING ||
+            r->should_be_killed || ((daWater_Ring_c *)r)->m_state != &s_active_state || ((daWater_Ring_c *)r)->m_spawner != a) {
+            if (count != 0 && n == 0)
+                return; /* (the row's next one not out yet) */
+            continue;
+        }
+        if (n-- != 0)
+            continue;
+        ((daWater_Ring_c *)r)->m_texture_transformer.speed = FX32_CONST(4);
+        ((daWater_Ring_c *)r)->set_state(&s_passed_state);
+        return;
+    }
+}
+static void coop_wps_test_chest(daPly_c *me, u32 order) {
+    dActor_c *a;
+    daObjTbox_c *b = 0;
+    int open = 0, n = 0;
+    for (a = dActor_c::find_with_actor_id(PROFILE_TREASURE_BOX, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_TREASURE_BOX, a)) {
+        n++;
+        if (((daObjTbox_c *)a)->m_order == order)
+            b = (daObjTbox_c *)a;
+        else if (((daObjTbox_c *)a)->m_state != COOP_WPT_CLOSED)
+            open++;
+    }
+    if (b == 0 || b->m_state != COOP_WPT_CLOSED || b->m_state_timer != 0)
+        return;
+    if (open + 1 == (int)order) {
+        if (n == (int)order) {
+            b->spawn_sound_obj(0);
+            b->m_is_last_chest = 1;
+        } else
+            sound_play_bank2_2_d(NCS_SE_SYS_CORRECT_CHIME);
+        play_bank3_sound_at_position(me->m_is_underwater ? NCS_SE_SCT_BOXOPEN_WATER : NCS_SE_SCT_BOXOPEN, &b->m_cam_space_pos);
+        b->set_state(COOP_WPT_OPENING);
+        return;
+    }
+    b->m_state_timer = COOP_WPT_WRONG_FRAMES;
+    me->shock(me->m_is_metal ? 0 : 1);
+    for (a = dActor_c::find_with_actor_id(PROFILE_TREASURE_BOX, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_TREASURE_BOX, a))
+        if (a != b)
+            ((daObjTbox_c *)a)->set_state(COOP_WPT_CLOSED);
+}
+static void coop_wps_test_frame(void) {
+    u32 t = g_coop_wps_test, n = t >> 8;
+    daPly_c *me = g_players[0];
+    dActor_c *a;
+    if (t == 0 || me == 0)
+        return;
+    g_coop_wps_test = 0;
+    if ((t & 0xff) == 1) {
+        for (a = dActor_c::find_with_actor_id(PROFILE_WATER_HAKIDASI, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_WATER_HAKIDASI, a))
+            if (((daWater_Hakidasi_c *)a)->m_no_rings == 0) {
+                daWater_Hakidasi_c *h = (daWater_Hakidasi_c *)a;
+                coop_wps_test_ring(a, (s32 *)h->m_spawned_i_ds, h->m_rings_passed, h->m_matched_slot, h->m_spawned_head, n);
+                break;
+            }
+    } else if ((t & 0xff) == 2) {
+        if ((a = dActor_c::find_with_actor_id(PROFILE_MANTA, 0)) != 0)
+            coop_wps_test_ring(a, ((daManta_c *)a)->m_ring_i_ds, ((daManta_c *)a)->m_ring_count, ((daManta_c *)a)->m_ring_read,
+                               ((daManta_c *)a)->m_ring_write, n);
+    } else if ((t & 0xff) == 3)
+        coop_wps_test_chest(me, n);
+    else if ((t & 0xff) == 4) {
+        daObjBC_Switch_c *w = coop_wps_bc();
+        if (w != 0 && !w->m_pressed)
+            w->m_pressed = 1;
+    }
+}
+#endif

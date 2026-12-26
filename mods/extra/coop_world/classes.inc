@@ -154,6 +154,7 @@ static u32 coop_world_lv_evbits(void) { /* (every line's: resident, its level lo
         m |= s_lv_lines[k].ev;
     return m;
 }
+#include "coop_world/w_b4.inc" /* (WP-B4: the boss Bullies, Chief Chilly, his arena's ice) */
 
 /* the walkers: their place from their decider, their own code everywhere */
 #define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0}
@@ -232,6 +233,10 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_EVENTS(PROFILE_STAR_GATE, coop_wgate_ev),
     /* WP-B3 (w_boo.inc): a Boo, its nearest player's (Big Boo, King Boo: their levels' packages) */
     {PROFILE_TERESA, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wboo_put, coop_wboo_take, coop_wboo_event, coop_wboo_want},
+    /* WP-B4 (w_b4.inc): the level authority's, its snapshot first in its record (coop_b4_frame) */
+    {PROFILE_DONKETU, COOP_B4_BSNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_b4_bully_put, coop_b4_dk_take, coop_b4_dk_event, 0}, /* (the other Bullies: the core's scan) */
+    /* (the Big Bully, the Chill Bully, Chief Chilly and the arena's ice: their levels' packages, w_b4_lv.inc,
+       w_b4_ex.inc, lv_pkgs.inc) */
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -272,6 +277,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wcap_frame(); /* WP-K */
     coop_wph_frame(); /* WP-H */
     coop_wpd_frame(); /* WP-D */
+    coop_b4_frame();
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -290,6 +296,8 @@ static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int
     if (coop_g7b_meet(cc, t, w, flags, kind)) return 1; /* G7b: a hit on a puppet, its own act */
     if (kind != 2 && t != 0 && coop_wcap_meet(t, w))
         return 1; /* WP-K: a cap's, a flower's, a feather's take goes out as its own event (w_cap.inc) */
+    if (coop_b4_meet(t, kind))
+        return 1;
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */

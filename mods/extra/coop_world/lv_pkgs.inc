@@ -25,7 +25,9 @@ COOP_LV(SUBLEVEL_CAVE, coop_lv13_g6, 0) /* (G6, w_ride.inc: HMC's arrow lift, it
 COOP_LV(SUBLEVEL_CAVE, coop_lv13_wph, 0) /* (WP-H, w_mount.inc: Dorrie, its rider's) */
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_g6, 0) /* (G6, w_ride.inc: LLL's ring, its nearest player's) */
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wpl, 0) /* (WP-L: LLL's tilting platforms, net lifts, the raft that sinks, its log) */
+COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_b4, 0) /* (WP-B4, w_b4_lv.inc: the Big Bully and its three) */
 COOP_LV(SUBLEVEL_DESERT_PY, coop_lv17_b2, 0)       /* WP-B2: Eyerok */
+COOP_LV(SUBLEVEL_SNOW_LAND, coop_lv19_b4, 0) /* (WP-B4, w_b4_lv.inc: the Chill Bully) */
 COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_wpl, 0) /* (WP-L: WDW's floating boards, arrow lifts, cage lifts) */
 COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wpl, 0) /* (WP-L: TTM's rolling log) */
 COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wph, 0) /* (WP-H, w_mount.inc: the cage's Ukiki, its way to the cage told) */
@@ -37,6 +39,7 @@ COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wpl, 0) /* (WP-L: BS's lift on a line) */
 COOP_LV(SUBLEVEL_EX_M_MAP, coop_lv44_wpl, 0) /* (WP-L: the Goomboss's course's tilting platforms) */
 COOP_LV(SUBLEVEL_EX_MARIO, coop_lv45_b2, 0)        /* WP-B2: Goomboss */
 COOP_LV(SUBLEVEL_EX_W_MAP, coop_lv48_wpl, 0) /* (WP-L: Chief Chilly's course's tilting platforms, its net lift) */
+COOP_LV(SUBLEVEL_EX_WARIO, coop_lv49_b4, 0) /* (WP-B4, w_b4_ex.inc: Chief Chilly, his arena's ice) */
 #if COOP_WCLK_COPY == 2 /* (G12) G2's net, its code in each of these overlays (coop_world/w_clock.inc's end, the same list) */
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wclk_pkg, 0)

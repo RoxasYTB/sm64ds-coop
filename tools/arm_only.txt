@@ -80,3 +80,7 @@ _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 # coop_save.cpp: the card's read and write
 +coop_save_read
 +coop_save_write
+# coop_world/w_b4.inc, w_b4_ex.inc (WP-B4): the entry points of bully_base.cpp, chief_chilly.cpp and
+# chilly_arena_ice.cpp's calls, each a call on to its Thumb body
++coop_b4_*_a
++coop_b4_chilly_change

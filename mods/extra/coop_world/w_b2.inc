@@ -88,7 +88,7 @@ struct CoopB2 {
     u8 holder;          /* 14 King Bob-omb: the aid holding him at our last look (COOP_AID_NONE) */
     u8 sent;            /* 15 B2_SENT_*: what of ours went out already */
     u8 talkEnd;         /* 16 B2_TALK_* its talker's console said (0: none yet); Eyerok: 1 once its puppet
-                                 talker's talk showed */
+                                 talker's talk showed, 2 once our player's did */
     u8 by;              /* 17 the last B2_HURT's sender */
     u8 eyeDecide;       /* 18 Eyerok: the authority's body was picking (its pick goes out) */
     u8 eyePend;         /* 19 Eyerok: the authority's pick not played yet (4..9; 0: none) */
@@ -133,7 +133,7 @@ extern "C" char s_inactive_state[], s_intro_talk_state[], s_activate_state[], s_
     s_defeated_state[];
 extern "C" char s_body_dormant_state[], s_body_decision_state[], s_body_talk_state[], s_body_pattern4_state[],
     s_body_pattern5_state[], s_body_pattern6_state[], s_body_pattern7_state[], s_body_pattern8_state[],
-    s_body_pattern9_state[], s_hand_defeat_state[];
+    s_body_pattern9_state[], s_hand_waiting_state[], s_hand_defeat_state[];
 extern "C" unsigned char s_hands_alive, s_fight_phase, s_completion_count, s_hands_ready;
 extern "C" int s_special_pattern_threshold;
 extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* (ARM, below) */
@@ -745,14 +745,25 @@ static int coop_b2_eye_pat(const daIwante_c *b) {
         ;
     return j;
 }
+/* its hands back in their waiting state (follow_phase: from there a hand takes the next pattern; past one it
+   waits on till s_fight_phase leaves that one, so the same pick at once would hold it there for good) */
+static int coop_b2_eye_hands_waiting(daIwante_c *b) {
+    int part;
+    for (part = 1; part <= 2; part++) {
+        daIwante_c *h = coop_b2_eye_hand(b, part);
+        if ((s_hands_alive & part) && h != 0 && !B2_EYE_IS(h, s_hand_waiting_state))
+            return 0;
+    }
+    return 1;
+}
 static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
     int j;
     /* its attack pattern: the authority's pick (B2_PATTERN), the others' body held at its own */
     if (B2_EYE_IS(b, s_body_decision_state) && s_hands_alive != 0) {
         if (coop_world_am_authority()) {
             s->eyeDecide = 1;
-        } else if (s->eyePend) {
-            s_completion_count = 0; /* (body_decision_execute's, at its pick) */
+        } else if (s->eyePend && b->m_timer2 <= 1 && coop_b2_eye_hands_waiting(b)) {
+            s_completion_count = 0; /* (body_decision_execute's, at its pick: once its own delay ran out) */
             s_hands_ready = 0;
             s_fight_phase = s->eyePhase;
             b->m_timer2 = 0;
@@ -772,6 +783,8 @@ static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
     }
     if (!B2_EYE_IS(b, s_body_decision_state))
         s->hold2 = 0;
+    if (!B2_EYE_IS(b, s_body_talk_state))
+        s->talkEnd = 0;
     /* its talk, the nearest a puppet: past its box (no freeze of that player, no box of ours) */
     if (B2_EYE_IS(b, s_body_talk_state) && b->m_sub_state == 0 && b->m_timer2 <= 1) {
         daPly_c *p = b->closest_player();
@@ -799,6 +812,17 @@ static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
             b->m_talk_player = g_players[0];
         else if ((on || !s->talkEnd) && b->m_timer2 < 2)
             b->m_timer2 = 2;
+    }
+    /* our player's talk with it, seen, now over (body_talk_execute ends it this frame): out, the copies
+       holding it for our puppet end theirs now (our puppet's state comes ~17 frames later) */
+    if (B2_EYE_IS(b, s_body_talk_state) && b->m_state_work1 == 1 && b->m_talk_player == g_players[0] &&
+        g_players[0] != 0) {
+        if (g_players[0]->get_talk_state() >= 0) {
+            s->talkEnd = 2;
+        } else if (s->talkEnd == 2) {
+            s->talkEnd = 0;
+            coop_b2_send(s->wid, B2_TALK, s_hands_alive == 0 ? B2_TALK_DEFEAT : B2_TALK_INTRO, 1, 0);
+        }
     }
     j = coop_b2_eye_pat(b);
     if (j == 6)
@@ -837,8 +861,15 @@ static void coop_b2_eye_wake(daIwante_c *b, CoopB2 *s) {
     if (B2_EYE_IS(b, s_body_dormant_state))
         s_completion_count = B2_EYE_WAKE;
 }
-static void coop_b2_eye_event(daIwante_c *b, CoopB2 *s, const CoopWorldEv *e) {
+static void coop_b2_eye_event(daIwante_c *b, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     u32 j = (u32)e->arg[2] - 4;
+    if (e->arg[0] == B2_TALK && e->arg[2] == 1) {
+        /* its talker's box closed there: our hold for that puppet ends (its talk, the same one) */
+        if (B2_EYE_IS(b, s_body_talk_state) && b->m_state_work1 == 1 && b->m_talk_player == q && g_players[0] != 0 &&
+            (e->arg[1] == B2_TALK_DEFEAT) == (s_hands_alive == 0))
+            b->m_talk_player = g_players[0];
+        return;
+    }
     if (e->arg[0] == B2_TALK && e->arg[1] == B2_TALK_INTRO) {
         coop_b2_eye_wake(b, s);
         return;
@@ -867,8 +898,7 @@ static void coop_lv17_b2_down(dActor_c *a, CoopB2 *s) {
         coop_b2_eye_force((daIwante_c *)a, part, s->hp[part]);
 }
 static void coop_lv17_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
-    (void)q;
-    coop_b2_eye_event((daIwante_c *)a, s, e);
+    coop_b2_eye_event((daIwante_c *)a, s, e, q);
 }
 static void coop_lv17_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     if (d[11] & B2_SNAP_INTRO)

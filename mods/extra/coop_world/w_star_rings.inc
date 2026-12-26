@@ -15,7 +15,9 @@
    and its number. The star: the authority's launcher puts it, its BORN brings
    it everywhere, at its place; a launcher of another console at 5 waits for it
    (its own star only if none came in COOP_WPR_STAR_WAIT frames: the authority
-   gone). The authority rules once it knows every member (coop_wps_auth: a
+   gone). Its cinematic is the last counted ring's passer's (the camera rule,
+   user 26/12: its launcher's mark at 5, the context of its BORN's star). The
+   authority rules once it knows every member (coop_wps_auth: a
    console arriving takes itself for it until then, and rules nothing); our
    passes out by then are its own counts. Its counts go out (COUNT, by nobody)
    to a console arriving, when the authority is handed over (our passes still
@@ -53,6 +55,8 @@ static struct {
     u8 slot[2], by[2], pend[2]; /* (the authority) our pass to tell: its ring's slot, by whom; our pass out, its COUNT not here yet */
     u8 age[2];                /* (the authority) frames to tell our pass with its count as it stands */
     u8 spForced;              /* (bits) */
+    u8 cine[2];               /* the camera rule: the last counted ring's passer, aid + 1 (0: none known); its star's
+                                 cinematic that player's (its launcher's mark at 5, its BORN's context) */
 } COOP_WPR(s);
 
 /* 1: a is a launcher with rings, its fields in v */
@@ -149,6 +153,8 @@ static void COOP_WPR(out)(dActor_c *a, const CoopWprView *v, u32 op, u32 slot, u
 /* (the authority) launcher k's count out, with the pass of ours waiting to be told */
 static void COOP_WPR(tell)(dActor_c *a, const CoopWprView *v, int k) {
     COOP_WPR(out)(a, v, COOP_WPR_COUNT, COOP_WPR(s).slot[k], COOP_WPR(s).by[k]);
+    if (COOP_WPR(s).by[k] != COOP_WPR_NONE)
+        COOP_WPR(s).cine[k] = (u8)(COOP_WPR(s).by[k] + 1);
     COOP_WPR(s).slot[k] = COOP_WPR(s).by[k] = COOP_WPR_NONE;
     COOP_WPR(s).age[k] = 0;
     COOP_WPR(s).spCount[k] = (s8)*v->count;
@@ -186,6 +192,10 @@ static void COOP_WPR(spawner_frame)(dActor_c *a) {
     if (!COOP_WPR(view)(a, &v) || (k = COOP_WPR(k)(a)) < 0)
         return;
     n = *v.count;
+#ifdef COOP_ACTOR_CINE
+    /* the camera rule: at 5 (its star in 30 frames, its update's), the last ring's passer's mark */
+    COOP_ACTOR_CINE(a) = (u8)((COOP_ACTOR_CINE(a) & COOP_CINE_HOLD) | (n == COOP_WPR_GOAL && coop_world_on() ? COOP_WPR(s).cine[k] : 0));
+#endif
     if (COOP_WPR(s).spCount[k] == COOP_WPR_GOAL && n == COOP_WPR_DONE && !(COOP_WPR(s).spForced >> k & 1)) {
         FxVec3 p = a->m_pos; /* (its star out here: everywhere, at its place: the manta's, the jet's 100 below) */
         if (v.jet)
@@ -288,6 +298,8 @@ static void COOP_WPR(ring_in)(const CoopWorldEv *e) {
             COOP_WPR(pass)(r);
             COOP_WPR(step)(a, &v, r);
         }
+        if (r != 0)
+            COOP_WPR(s).cine[k] = (u8)(e->from + 1);
         COOP_WPR(out)(a, &v, COOP_WPR_COUNT, r != 0 ? slot : COOP_WPR_NONE, e->from); /* (r gone: its count as it stands) */
         COOP_WPR(s).spCount[k] = (s8)*v.count;
         COOP_WPR(s).spRead[k] = (s8)*v.read;
@@ -305,6 +317,8 @@ static void COOP_WPR(ring_in)(const CoopWorldEv *e) {
             a->spawn_number(r->m_pos, (u32)n, false, 0, 0);
         }
     }
+    if (by != COOP_WPR_NONE)
+        COOP_WPR(s).cine[k] = (u8)(by + 1);
     if (n > COOP_WPR_GOAL) { /* (its star out there: its BORN brings it) */
         *v.count = COOP_WPR_DONE;
         COOP_WPR(s).spForced |= (u8)(1u << k);
@@ -326,9 +340,14 @@ static int COOP_WPR(level_in)(const CoopWorldEv *e) {
         dActor_c *sp = COOP_WPR(done)(param & 15);
         FxVec3 p;
         if (c == COOP_WPS_C_BORN && coop_wps_taken_of(param & 15) == 0 && coop_wps_star_near(param & 15, 0) == 0) {
+            u8 kc = g_coop_cine_ctx;
+            int k;
             coop_wps_get_pos(e->arg + 2, &p);
+            if (sp != 0 && (k = COOP_WPR(k)(sp)) >= 0 && COOP_WPR(s).cine[k] != 0)
+                g_coop_cine_ctx = COOP_WPR(s).cine[k]; /* (the camera rule: its last ring's passer's, not its sender's) */
             if (dActor_c::spawn(PROFILE_STAR, param, p, sp != 0 ? &sp->m_angle : 0, sp != 0 ? sp->m_area_id : -1, -1) != 0)
                 WST(10);
+            g_coop_cine_ctx = kc;
         }
     }
     return 0;

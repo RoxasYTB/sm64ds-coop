@@ -41,6 +41,7 @@
 #define OAM_ATTR2_PALETTE_SHIFT 12      /* an OBJ's attribute 2: its palette row in bits 12-15 */
 #define OAM_ATTR2_NO_PALETTE    0x0fff  /* ...the rest (character, priority) */
 #define GX_MASTER_BRIGHT_MODE_UP     0x4000 /* REG_MASTER_BRIGHT: towards white */
+#define GX_MASTER_BRIGHT_MODE_DOWN   0x8000 /* REG_MASTER_BRIGHT: towards black */
 #define GX_MASTER_BRIGHT_MAX         16
 #define GX_MASTER_BRIGHT_WHITE_FULL  (GX_MASTER_BRIGHT_MODE_UP | GX_MASTER_BRIGHT_MAX)
 #define NOCASH_DEBUG_PRINT_PORT 0x04fffa10 /* no$gba/melonDS: a string's address written here is printed */

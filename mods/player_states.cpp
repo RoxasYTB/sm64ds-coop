@@ -15681,7 +15681,9 @@ int daPly_c::try_grab(dActor_c &actor_) {
             return 1; /* (in its hands already: a lasting meeting played again, e169aa1's g7a-cchold) */
         if (is_holding_object(this))
             coop_world_held_let(this, COOP_WH_HOW_DROP); /* (something older there: its release lost) */
+        coop_g7a_pass(1); /* (our own call into a puppet's code: G7a's guard lets it through) */
         start_holding(actor); /* (a puppet's: its hands only) */
+        coop_g7a_pass(0);
         g_coop_held_st[4]++;
         return 1;
     }
@@ -15837,10 +15839,15 @@ int daPly_c::try_grab(dActor_c &actor_) {
 #endif
 
 #if COOP_NOLS /* sm64ds-coop: no lockstep: a puppet's (G5, try_grab): the object in its hands and their carry
-   pose only, its state and speed are its owner's. In Thumb: retail's room holds the guard */
+   pose only, its state and speed are its owner's; G7a's guard first (coop_g7a_start_holding). In Thumb: retail's
+   room holds the guards */
 #pragma thumb on
 #endif
 int daPly_c::start_holding(dActor_c *actor) {
+#if COOP_NOLS
+    if (coop_g7a_start_holding(this))
+        return 0; /* (G7a's guard, its hook once: the world's call on a member's puppet does nothing here) */
+#endif
 
     m_held_obj = actor;
     m_held_obj->m_flags &= ~ACTOR_FLAG_THROWN;

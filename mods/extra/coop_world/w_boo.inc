@@ -1,0 +1,694 @@
+/* coop_world/w_boo.inc (WP-B3): the Boos, Big Boo, King Boo and the manor's
+   traps with no lockstep (classes.inc includes it: coop_world.cpp's Thumb part).
+   Who decides what (include/coop_world.h):
+   - an ordinary Boo (TERESA): its nearest player's console (NEAREST | CLAIM),
+     its place in its snapshots; its death by the death table (COOP_WEV_KILL),
+     played first by its killer's hit (COOP_WEV_HIT);
+   - a ghost hunt Boo (variant 2) dies with no death table bit: its killer's
+     console says so (B3_KEY_HUNT), every console counts it once on its Big
+     Boo (each Boo dies once here), so the count is the same everywhere and the
+     Big Boo comes at the fifth. Its talk and message stay on the killer's
+     console: a member's kill played here skips them (B3_STEP_PARKED until the
+     killer's word, then the count). Where its room is not shown it is counted
+     and gone at once (its own code would send it home, alive again);
+   - a Big Boo, King Boo (BOSS_TERESA): the level authority (ALWAYS), its place
+     and hit points in its snapshots; its defeat on any console is everyone's
+     (B3_KEY_BIG_DOWN: one way), the staircase and the star follow on each;
+   - the cage Boo (variant 5, the courtyard): its killer's word too (B3_KEY_HUNT),
+     its cage falls on every console (its death has no death table bit either);
+   - the bookshelf (BOOKSHELF): a book our player pushes is pushed everywhere
+     (B3_KEY_BOOK: the same order), its opening is everyone's (B3_KEY_SHELF);
+   - Big Mr. I (EYEKUN_BOSS): its death on any console is everyone's (B3_KEY_EYE:
+     no death table bit out of Luigi's course), each its own star;
+   - a member who comes in later gets every one-way state again (each member
+     sends its own: B3_RESYNC, the union), counted with no talk.
+   Where the code is (CORE-API.md §10): resident, only what several levels run
+   (an ordinary Boo's class: the castle, the courtyard, the manor, Luigi's
+   course; a Boo made in play's setting); the rest in the overlays of the levels
+   that run it: the one-way states' words and their resending (w_boo_word.inc)
+   in the courtyard's (coop_lv03_boo, with the cage Boo), Big Boo's Haunt's
+   (coop_lv12_boo) and King Boo's arena's (coop_lv47_boo); in Big Boo's
+   Haunt's its Big Boos' class (w_boo_big.inc), the ghost hunt, the staircase,
+   the bookshelf, Big Mr. I, the merry-go-round and the tilting floor
+   (w_boo_mgr.inc); in Luigi's course's (coop_lv46_boo) its merry-go-round and
+   tilting floor; in King Boo's arena's King Boo's class. A word for a Boo
+   comes to its class, which marks it; its level's frame (right after the
+   core's, before the stage) plays it and notes it.
+   The merry-go-round turns by the level clock; stopped (its Big Boo's star), it
+   is where the authority's stopped on every console (B3_KEY_MGR). The Boos a
+   Boo makes in play (the merry-go-round's, the courtyard's three, a capped
+   Boo's dormant copy) are made by their maker's decider only and given to the
+   others by the core (CORE-API.md §11: dyn.inc's TERESA line, coop_b3_boo_born),
+   their deaths as a placed Boo's (the replayed HIT).
+   King Boo (w_boo_big.inc): the authority's leads his fight; a member who
+   comes in the middle of it has no intro and no talk; his key is taken once
+   (B3_LV_KING_KEY: on the others it goes with the taker's puppet).
+   What waits (lots/b3.md). */
+#include "game/actors/enemy/boo.h"
+#include "game/actors/object/mansion_trap_door.h"
+#include "game/actors/enemy/flying_book.h"
+#include "game/actors/enemy/mr_i.h"
+#include "game/stage/area_ids.h"
+#include "game/actors/item/key.h"
+#include "game/camera/camera.h"
+#include "audio/sound_player.h"
+u8 is_area_showing(int areaId);
+extern "C" {
+extern signed char g_current_sublevel;
+extern dCamera_c *g_camera; /* (boo.cpp's, King Boo's) */
+extern void sound_set_range0(void);
+}
+void play_bank3_sound_at_position(unsigned int a, const FxVec3 *p);
+extern void sound_set_range6(void);
+
+/* boo.cpp's (its own defines) */
+#define B3_TRS_INACTIVE 0
+#define B3_TRS_CHASE 1
+#define B3_TRS_DYING 3
+#define B3_TRS_DEFEATED 5
+#define B3_TRS_EMERGE 6
+#define B3_CAGE 5                /* TRS_VARIANT_CAGE */
+#define B3_HUNT 2                /* TRS_VARIANT_GHOST_HUNT */
+#define B3_BIG_FIRST 12          /* TRS_VARIANT_BIG_GHOST_HUNT: the Big Boos 12..14, King Boo 15 */
+#define B3_BIG_MGR 13            /* TRS_VARIANT_BIG_MERRY_GO_ROUND */
+#define B3_BIG_LOBBY 14          /* TRS_VARIANT_BIG_BALCONY (the ghost hunt's) */
+#define B3_KING 15               /* TRS_VARIANT_BIG_KEY */
+#define B3_STEP_COUNT_KILL 2     /* DEFEATED_STEP_COUNT_KILL */
+#define B3_STEP_PARKED 4         /* (ours: no case of update_defeated, it waits) */
+#define B3_BOOS_TO_DEFEAT 5      /* TRS_BOOS_TO_DEFEAT */
+#define B3_BIG_CHASE 1           /* BIG_BOO_STATE_CHASE (KEY_BOO_STATE_CHASE too) */
+#define B3_BIG_HIT 3             /* BIG_BOO_STATE_HIT (KEY_BOO_STATE_HIT too) */
+#define B3_BIG_DEFEATED 4        /* BIG_BOO_STATE_DEFEATED */
+#define B3_BIG_APPROACH 5        /* BIG_BOO_STATE_APPROACH */
+#define B3_KING_ATTACK 4         /* KEY_BOO_STATE_ATTACK */
+#define B3_KING_CHASE 1          /* KEY_BOO_STATE_CHASE */
+#define B3_KING_DEFEATED 5       /* KEY_BOO_STATE_DEFEATED */
+#define B3_KING_RELOCATE 6       /* KEY_BOO_STATE_RELOCATE */
+#define B3_KING_INTRO 7          /* KEY_BOO_STATE_INTRO */
+#define B3_KING_TALK 8           /* KEY_BOO_STATE_TALK (his defeat's) */
+#define B3_KING_INTRO_WAIT 1     /* INTRO_STEP_WAIT */
+#define B3_KING_INTRO_TALK 2     /* INTRO_STEP_START_TALK */
+#define B3_KING_TALKING 3        /* INTRO_STEP_CAMERA_TO_PLAYER: his talk begun */
+#define B3_OPACITY_FULL 0xff     /* TRS_OPACITY_FULL */
+#define B3_KING_WARP_FRAMES 120  /* TRS_UPDATE_KEY_BOO_HIT_RELOCATE_TIMER_FRAMES */
+#define B3_KING_HOLD 16          /* (frames: a timer of ours kept above 0 while the authority's runs) */
+#define B3_KING_ATTACK_FRAMES 212   /* TRS_ATTACK_FRAMES + TRS_ATTACK_JITTER_MASK / 2 (its draw's middle) */
+#define B3_KING_RELOCATE_FRAMES 375 /* TRS_RELOCATE_MIN_FRAMES + TRS_RELOCATE_RANGE_FRAMES / 2 */
+#define B3_D9_MIRRORED 0x40      /* (his snapshot's d[9]: his side of the mirror) */
+#define B3_D9_BACK 0x80          /* (his relocation's second half: on his way back) */
+#define B3_BGM_BOSS 45           /* NCS_BGM_BOSS */
+#define B3_SE_KING_WARP_IN 339   /* NCS_SE_SCT_KTL_WARP_IN */
+#define B3_SE_KING_WARP_OUT 340  /* NCS_SE_SCT_KTL_WARP_OUT */
+#define B3_KEY_CARRY 3           /* daObjKey_c's carry (start_collect's: KEY_ANIM_CARRY) */
+#define B3_KEY_HIDDEN 0x40000    /* its hidden flag (w_b1_body.inc's COOP_B1_KEY_HIDDEN) */
+#define B3_HIT_SHRINK 0x255      /* TRS_HIT_SHRINK */
+#define B3_TRAP_STEP_SHIFT 8     /* TRS_TRAP_STEP_SHIFT (the staircase's step: create_param >> 8 & 3) */
+#define B3_EYE_DIE 2             /* mr_i.cpp's STATE_DIE */
+/* flying_book.cpp's / mansion_trap_door.cpp's */
+#define B3_BOOK_HIT_ATTACKED 1   /* its collider's "pushed" flag (flying_book.cpp HIT_ATTACKED) */
+#define B3_BOOK_RETRACT_Z (40 << 12)
+#define B3_CAP_MASK 0xf          /* TRS_CAP_ID_MASK */
+#define B3_NO_CAP 6              /* TRS_NO_CAP */
+#define B3_CARRYING 0x2          /* TRS_FLAG_CARRYING */
+/* an actor still in its update's world: connect_proc clears should_be_killed when it moves a marked
+   actor to the delete list (alive_state FBASE_STATE_DYING), still in the actor list a frame more */
+#define B3_LIVE(a) ((a)->alive_state == 1 && !(a)->should_be_killed) /* (FBASE_STATE_ALIVE) */
+
+/* our marks in their spare bytes (no retail code reads them) */
+#define B3F(t) ((t)->pad_5d6[0]) /* a Boo's */
+#define B3F_SENT   1 /* ours: its word went out (our player's kill, its defeat here) */
+#define B3F_WORD   2 /* its killer's word came (B3_KILLER: who) */
+#define B3F_TAKEN  4 /* a member's kill counted here */
+#define B3F_RSY    8 /* that word sent again (a member who came: its end at once, unseen) */
+#define B3F_PLAYED 16 /* that word played here (its level's frame) */
+#define B3F_INTRO  32 /* King Boo: his fight begun here, out (B3_KEY_KING_IN) */
+#define B3F_SKIP   64 /* King Boo: a member's fight begun while ours was not yet in his intro: skipped there */
+#define B3_KILLER(t) ((t)->pad_5d6[1]) /* its killer's aid (B3F_WORD) */
+#define B3_BOOKF(b) ((b)->pad_44a[0]) /* a book switch's: 1 its push is known (ours sent, or theirs played) */
+#define B3_SHELFF(s) ((s)->pad_13e[0]) /* the bookshelf's: 1 its opening went out */
+
+/* COOP_WEV_STATE keys on our classes' objects (arg[1..4]) */
+#define B3_KEY_HUNT     0x30 /* a hunt Boo killed: arg[1] its killer's aid, arg[2] B3_RESYNC */
+#define B3_KEY_BIG_DOWN 0x31 /* a Big Boo, King Boo defeated: arg[1] aid, arg[2] B3_RESYNC */
+#define B3_KEY_BOOK     0x32 /* a book pushed: arg[1] its switch (create_param), arg[2] aid */
+#define B3_KEY_SHELF    0x33 /* the bookshelf open: arg[1] aid, arg[2] B3_RESYNC */
+#define B3_KEY_EYE      0x34 /* Big Mr. I dead: arg[1] aid, arg[2] B3_RESYNC */
+#define B3_KEY_MGR      0x35 /* the merry-go-round stopped: arg[1] aid, arg[2] B3_RESYNC, arg[3..4] its angle y */
+#define B3_KEY_KING_IN  0x36 /* King Boo's fight begun on a member's console (his intro over): arg[1] aid */
+#define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
+#define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
+#define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
+#define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */
+#define B3_GONE_MAX 8 /* (a level's: 5 hunt Boos and a Big Boo, the bookshelf, Big Mr. I, the cage Boo) */
+
+/* lab counters (COOP_DEBUG only, the xMAP's address): 0 HUNT out 1 HUNT in 2 counted (a member's kill)
+   3 killed here by the word 4 reverted 5 BIG_DOWN, EYE out 6 BIG_DOWN, EYE in 7 BOOK out 8 BOOK in
+   9 SHELF out 10 SHELF in 11 resent 12 Boo snapshots taken 13 Big Boo snapshots taken
+   14 hit points taken 15 the merry-go-round's stop (ours out, a member's in) */
+#if COOP_DEBUG
+extern "C" {
+u32 g_coop_wboo_st[16];
+}
+#define B3ST(i) (g_coop_wboo_st[i]++)
+#else
+#define B3ST(i) ((void)0)
+#endif
+
+/* ======== resident: what several levels run ======== */
+static daTrs_c *coop_wboo_trs(dActor_c *a) {
+    return a != 0 && (a->actor_id_value == PROFILE_TERESA || a->actor_id_value == PROFILE_BOSS_TERESA) ? (daTrs_c *)a : 0;
+}
+/* ---- the classes ---- */
+/* a Boo whose chase runs: its place may come from its decider */
+#define B3_CHASERS 0x747 /* the variants update_boo / update_leashed_boo run: 0, 1, 2, 6, 8, 9, 10 */
+static int coop_wboo_free(const daTrs_c *t) {
+    return t->m_variant < 16 && ((B3_CHASERS >> t->m_variant) & 1) &&
+           (t->m_state == B3_TRS_CHASE || t->m_state == B3_TRS_EMERGE) && is_area_showing(t->m_area_idx);
+}
+static int coop_wboo_want(const dActor_c *a) { return coop_wboo_free((const daTrs_c *)a); }
+static void coop_wboo_put(const dActor_c *a, u8 *d) {
+    coop_world_put_pos(a, d);
+    d[9] = ((const daTrs_c *)a)->m_state; /* (its vertical step: a Boo floats, small) */
+}
+static void coop_wboo_take(dActor_c *a, const u8 *d, s32 age) {
+    daTrs_c *t = (daTrs_c *)a;
+    u8 b[COOP_WSNAP_POS];
+    if (!coop_wboo_free(t) || (d[9] != B3_TRS_CHASE && d[9] != B3_TRS_EMERGE))
+        return;
+    MI_CpuCopy8(d, b, COOP_WSNAP_POS);
+    b[9] = 0;
+    coop_world_take_pos(a, b, age);
+    if (t->m_boo_flags.follow_heading)
+        t->m_prev_angle.y = t->m_angle.y; /* (its heading: behavior copies it back) */
+    B3ST(12);
+}
+static void coop_wboo_event(dActor_c *a, const CoopWorldEv *e) {
+    daTrs_c *t = coop_wboo_trs(a);
+    if (t == 0 || e->type != COOP_WEV_STATE)
+        return;
+    if (e->arg[0] == B3_KEY_HUNT) { /* a hunt Boo's, the cage Boo's killer's word: its level's frame plays it */
+        if (B3F(t) & (B3F_SENT | B3F_WORD | B3F_TAKEN))
+            return;
+        B3F(t) |= (u8)(B3F_WORD | ((e->arg[2] & B3_RESYNC) ? B3F_RSY : 0));
+        B3_KILLER(t) = e->arg[1]; /* (noted for a member who comes as its level's frame plays it) */
+        B3ST(1);
+    }
+}
+#ifdef COOP_WDF_ONE
+/* ---- the Boos a Boo makes in play (CORE-API.md §11, dyn.inc's TERESA line: ONE | MAKE | PLACE) ----
+   only its maker's decider makes one (elsewhere its spawn gives 0: update_child_spawner, respawn_if_has_cap
+   and its callers take it); the others get their copy from the core, at its place (made 1), set here as its
+   maker sets it: the merry-go-round's Boo its spawner's marks, a capped Boo's dormant copy its dormancy */
+#define B3_SPAWNER 3           /* TRS_VARIANT_CHILD_SPAWNER (the merry-go-round's) */
+#define B3_MGR_BOO 0xfff1      /* TRS_SPAWN_HIGH_BITS | 1: update_child_spawner's Boo */
+#define B3_TRIO_BOO 0xfff6     /* TRS_SPAWN_HIGH_BITS | TRS_VARIANT_COIN: spawn_courtyard_boo_triplet's */
+static daTrs_c *coop_wboo_spawner(void) {
+    dActor_c *f = 0;
+    while ((f = dActor_c::find_with_actor_id(PROFILE_TERESA, f)) != 0)
+        if (B3_LIVE(f) && ((daTrs_c *)f)->m_variant == B3_SPAWNER)
+            return (daTrs_c *)f;
+    return 0;
+}
+extern "C" void coop_b3_boo_born(dActor_c *a, dActor_c *parent, int made) {
+    daTrs_c *t = (daTrs_c *)a, *s = coop_wboo_trs(parent);
+    if (!made)
+        return; /* (its maker's code made it here: what it sets is set) */
+    if ((a->create_param & 0xffff) == B3_MGR_BOO) {
+        if (s == 0 || s->actor_id_value != PROFILE_TERESA || s->m_variant != B3_SPAWNER)
+            s = coop_wboo_spawner();
+        if (s != 0) { /* (its count: coop_lv12_spawner) */
+            t->m_spawner_id = s->unique_id;
+            t->m_cached_actor_id = s->m_cached_actor_id;
+        }
+        return;
+    }
+    if ((a->create_param & 0xffff) == B3_TRIO_BOO)
+        return; /* (its place and its turn: the PLACE) */
+    t->m_is_dormant = 1; /* (respawn_if_has_cap's, its callers' carrying flag) */
+    t->m_dormant_flags = a->m_flags;
+    t->m_coin_type = 0;
+    a->m_flags &= ~(1u | 0x10000000u);
+    t->m_trs_flags &= ~B3_CARRYING;
+}
+#endif
+
+/* ======== Big Boo's Haunt (SUBLEVEL_TERESA_HOUSE): in its overlay, run only there (nothing const) ======== */
+#pragma section coop_lv12 begin
+static u8 s_lv12_eye; /* Big Mr. I's death known (its bss: 0 at each entry) */
+static u8 s_lv12_mgr;    /* the merry-go-round stopped: 1 its angle there known (s_lv12_mgr_y), 2 ours out */
+static u16 s_lv12_mgr_y;
+#define B3P(n) coop_lv12_##n
+#define B3_WITH_BIG 1   /* (its Big Boos) */
+#define B3_WITH_KING 0
+#define B3_WITH_TRAPS 1 /* (the bookshelf, Big Mr. I, the merry-go-round) */
+#include "coop_world/w_boo_word.inc" /* (the one-way states' words, their resending) */
+#include "coop_world/w_boo_big.inc" /* (its three Big Boos' class) */
+#include "coop_world/w_boo_mgr.inc" /* (the merry-go-round's turn, the tilting floor) */
+#undef B3_WITH_TRAPS
+#undef B3_WITH_KING
+#undef B3_WITH_BIG
+#undef B3P
+
+/* ---- the merry-go-round stopped (its Big Boo's star, award_star_and_arm_trap, as its defeat plays on each
+   console: a latency apart): where the authority's stopped, on every console (B3_KEY_MGR), ours eased to it ---- */
+static void coop_lv12_mgr_event(dActor_c *a, const CoopWorldEv *e) {
+    if (e->type != COOP_WEV_STATE || e->arg[0] != B3_KEY_MGR)
+        return;
+    s_lv12_mgr_y = (u16)(e->arg[3] | e->arg[4] << 8);
+    s_lv12_mgr |= 1;
+    coop_lv12_note(coop_world_wid(a), B3_KEY_MGR);
+    B3ST(15);
+}
+static void coop_lv12_mgr_stop(void) {
+    daTrsTrap_c *m = (daTrsTrap_c *)dActor_c::find_with_actor_id(PROFILE_MERRYGOROUND, 0);
+    s32 e;
+    if (m == 0 || !B3_LIVE(m) || m->m_state == 0)
+        return;
+    if (coop_world_am_authority()) {
+        if (!(s_lv12_mgr & 2) && coop_lv12_say(m, B3_KEY_MGR)) {
+            s_lv12_mgr |= 2;
+            B3ST(15);
+        }
+        return;
+    }
+    if (!(s_lv12_mgr & 1))
+        return;
+    e = (s16)(s_lv12_mgr_y - (u16)m->m_angle.y); /* (the short way round) */
+    m->m_angle.y = (e > -4 && e < 4) ? (s16)s_lv12_mgr_y : (s16)(m->m_angle.y + e - (e >> 2));
+}
+
+#ifdef COOP_WDF_ONE
+/* ---- the merry-go-round's spawner: its count of the Boos it made. Only its decider makes them (ONE); the
+   others count each try that made none. When it turns to us (NEAREST) its count is made again from its Boos
+   here and their deaths, its spawns held while a SPAWN the console before us sent may still come ---- */
+static u8 s_lv12_sdec, s_lv12_shold; /* its decider us last frame; frames its spawns wait */
+#define B3_SPAWNER_HOLD 45 /* COOP_WDYN_WAIT */
+#define B3_SP_SPAWN 0      /* SPAWNER_STATE_SPAWN */
+#define B3_SP_COOLDOWN 1   /* SPAWNER_STATE_COOLDOWN */
+#define B3_SP_WAIT 60      /* TRS_UPDATE_CHILD_SPAWNER_STATE_TIMER_FRAMES_LIMIT */
+static void coop_lv12_spawner(void) {
+    daTrs_c *s = coop_wboo_spawner();
+    dActor_c *f = 0;
+    int d, n = 0;
+    if (s == 0)
+        return;
+    d = coop_world_decides(s);
+    if (d && !s_lv12_sdec)
+        s_lv12_shold = B3_SPAWNER_HOLD;
+    s_lv12_sdec = (u8)d;
+    if (!d || s_lv12_shold == 0)
+        return;
+    s_lv12_shold--;
+    while ((f = dActor_c::find_with_actor_id(PROFILE_TERESA, f)) != 0)
+        if (B3_LIVE(f) && ((daTrs_c *)f)->m_spawner_id == s->unique_id)
+            n++;
+    s->m_spawn_count = (u8)(n + s->m_child_deaths);
+    if (s->m_state == B3_SP_SPAWN) /* (held at its cooldown's end: its next try right after) */
+        s->m_state = B3_SP_COOLDOWN;
+    if (s->m_state == B3_SP_COOLDOWN && s->m_state_timer > B3_SP_WAIT)
+        s->m_state_timer = B3_SP_WAIT;
+}
+#endif
+
+/* ---- the ghost hunt ---- */
+/* its Big Boo (find_parent_big_boo's, as its message step finds it: its inactive state may never have run here) */
+static daTrs_c *coop_lv12_big_of(daTrs_c *t) {
+    if (t->m_big_boo_id == 0)
+        t->find_parent_big_boo();
+    return t->m_big_boo_id != 0 ? coop_wboo_trs(dActor_c::find_with_id(t->m_big_boo_id)) : 0;
+}
+static void coop_lv12_count(daTrs_c *t) { /* update_defeated's message step, without its message */
+    daTrs_c *b = coop_lv12_big_of(t);
+    if (b != 0)
+        b->m_boo_defeat_count++;
+    B3F(t) |= B3F_TAKEN;
+    B3ST(2);
+}
+static void coop_lv12_gone(daTrs_c *t) { /* its count step and its end, at once (no sound: not seen here) */
+    daTrs_c *b = coop_lv12_big_of(t);
+    dActor_c *r;
+    if (b != 0 && b->m_boo_defeat_count == B3_BOOS_TO_DEFEAT)
+        b->spawn_star_marker();
+    t->mark_for_destruction();
+    if ((t->m_cap_id & B3_CAP_MASK) >= B3_NO_CAP)
+        return;
+    /* a cap on it: its dormant copy at its home, the cap on it, as update_defeated's end
+       makes on its killer's console (respawn_if_has_cap: a new actor, no death id) */
+    t->m_pos.x = t->m_home_pos.x;
+    t->m_pos.y = t->m_home_pos.y;
+    t->m_pos.z = t->m_home_pos.z;
+    t->m_area_id = t->m_area_idx;
+    t->m_prev_angle.x = t->m_home_angle_x;
+    t->m_prev_angle.y = t->m_home_angle_y;
+    t->m_prev_angle.z = t->m_home_angle_z;
+    t->m_angle.x = t->m_prev_angle.x;
+    t->m_angle.y = t->m_prev_angle.y;
+    t->m_angle.z = t->m_prev_angle.z;
+#ifdef COOP_WDF_ONE
+    coop_world_parent_set(t); /* (its maker: only its decider makes the copy, the others get it: CORE-API.md §11) */
+#endif
+    r = t->respawn_if_has_cap();
+#ifdef COOP_WDF_ONE
+    coop_world_parent_set(0);
+#endif
+    if (r != 0)
+        ((daTrs_c *)r)->m_trs_flags &= ~B3_CARRYING;
+}
+static void coop_lv12_revert(daTrs_c *t) { /* its inactive state: it comes again (update_inactive, emerge) */
+    t->m_state = B3_TRS_INACTIVE;
+    t->m_sub_state = 0;
+    t->m_talk_player = 0;
+    B3F(t) = 0;
+    B3ST(4);
+}
+/* its killer's word (coop_wboo_event marked it), once: a member's kill */
+static void coop_lv12_word(daTrs_c *t, int dead) {
+    daPly_c *by;
+    B3F(t) |= B3F_PLAYED;
+    coop_lv12_note(coop_world_wid(t), B3_KEY_HUNT); /* (for a member who comes) */
+    if (t->m_state == B3_TRS_DEFEATED && t->m_sub_state == B3_STEP_PARKED) {
+        coop_lv12_count(t); /* (its hit played here first) */
+        t->m_sub_state = B3_STEP_COUNT_KILL;
+        return;
+    }
+    if (dead)
+        return; /* (its death plays here: coop_lv12_hunt counts it at its end) */
+    by = coop_world_player(B3_KILLER(t));
+    B3ST(3);
+    if (!(B3F(t) & B3F_RSY) && by != 0 && t->m_sound_count == 0 && is_area_showing(t->m_area_idx)) {
+        t->md_cc_ac_pos_c.flags |= DCC_DISABLED; /* its death as its killer's hit (get_attack_status, begin_defeat) */
+        t->m_talk_player = by;
+        t->m_boo_flags.hit_by_param3_player = 0;
+        t->begin_defeat();
+        t->m_state_timer = 0;
+        return;
+    }
+    coop_lv12_count(t);
+    coop_lv12_gone(t);
+}
+/* a hunt Boo, each frame before its update */
+static void coop_lv12_hunt(daTrs_c *t) {
+    daPly_c *k = t->m_talk_player;
+    int dead = t->m_state == B3_TRS_DYING || t->m_state == B3_TRS_DEFEATED;
+    if (dead && k == g_players[0]) { /* our player's: its talk, its message here, as alone */
+        if (!(B3F(t) & B3F_SENT) && coop_lv12_say(t, B3_KEY_HUNT)) {
+            B3F(t) |= B3F_SENT;
+            B3ST(0);
+        }
+        return;
+    }
+    if (B3F(t) & B3F_SENT)
+        return;
+    if ((B3F(t) & (B3F_WORD | B3F_PLAYED)) == B3F_WORD) {
+        coop_lv12_word(t, dead);
+        return;
+    }
+    if ((B3F(t) & B3F_PLAYED) && !dead) { /* its death undone here (sent home by its update: is_player_beyond_limit) */
+        if (!(B3F(t) & B3F_TAKEN))
+            coop_lv12_count(t);
+        coop_lv12_gone(t); /* (at once) */
+        return;
+    }
+    if (t->m_sound_count == 0 && !is_area_showing(t->m_area_idx)) { /* its update would send it home */
+        if (B3F(t) & (B3F_WORD | B3F_TAKEN)) {
+            if (!(B3F(t) & B3F_TAKEN))
+                coop_lv12_count(t);
+            coop_lv12_gone(t);
+        }
+        return;
+    }
+    if (!dead || k == 0 || !coop_world_is_puppet((const dActor_c *)k) || t->m_state != B3_TRS_DEFEATED ||
+        (B3F(t) & B3F_TAKEN))
+        return;
+    if (B3F(t) & B3F_WORD) { /* a member's kill, played here: counted, no talk (its console has it) */
+        coop_lv12_count(t);
+        t->m_sub_state = B3_STEP_COUNT_KILL;
+    } else if (t->m_sub_state != B3_STEP_PARKED) {
+        t->m_sub_state = B3_STEP_PARKED; /* (its killer's word first) */
+    } else if (t->m_state_timer > B3_REVERT_FRAMES) {
+        coop_lv12_revert(t); /* (no word: its hit did not kill it there) */
+    }
+}
+
+/* ---- Big Boo: its fight over before we came (coop_lv12_big_event), what it leaves ---- */
+static void coop_lv12_big(daTrs_c *t) {
+    dActor_c *a = 0;
+    if ((B3F(t) & (B3F_RSY | B3F_PLAYED)) != B3F_RSY)
+        return;
+    B3F(t) |= B3F_PLAYED;
+    if (t->m_variant == B3_BIG_LOBBY) { /* update_big_boo_defeated's: the staircase's first step goes up */
+        while ((a = dActor_c::find_with_actor_id(PROFILE_KAIDAN, a)) != 0)
+            if (((a->create_param >> B3_TRAP_STEP_SHIFT) & 3) == 0) {
+                ((daTrsTrap_c *)a)->m_triggered = 1;
+                break;
+            }
+    } else if (t->m_variant == B3_BIG_MGR && t->m_cached_actor_id != 0) {
+        a = dActor_c::find_with_id(t->m_cached_actor_id);
+        if (a != 0)
+            ((daTrsTrap_c *)a)->m_state = 1; /* (award_star_and_arm_trap's) */
+    }
+    coop_lv12_big_leave(t);
+}
+
+/* ---- the bookshelf and its books ---- */
+static daBook_c *coop_lv12_book(const daTrsTrap_c *s, int idx) {
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BOOK_SWITCH, a)) != 0)
+        if (((daBook_c *)a)->m_linked_actor_id == s->unique_id && (int)a->create_param == idx)
+            return (daBook_c *)a;
+    return 0;
+}
+static void coop_lv12_book_in(daTrsTrap_c *s, int idx) { /* a member's push: this book pushed here too */
+    daBook_c *b = coop_lv12_book(s, idx);
+    B3ST(8);
+    if (b == 0 || s->m_state != BOOKSHELF_STATE_WAIT_BOOKS || !is_area_showing(s->m_saved_area_id))
+        return; /* (its room not shown here: the shelf forgets its books every frame) */
+    if (b->m_state == daBook_c::STATE_SWITCH_PUSH || b->m_state == daBook_c::STATE_SWITCH_DONE)
+        return; /* (pushed here too) */
+    B3_BOOKF(b) = 1;
+    b->m_pos.z = b->m_home_pos_z - B3_BOOK_RETRACT_Z;
+    b->m_state = daBook_c::STATE_SWITCH_PUSH; /* (update_switch_book's push: its order checked at its end) */
+    b->md_cc_ac_pos_c.flags |= B3_BOOK_HIT_ATTACKED;
+    s->m_book_flags |= BOOKSHELF_FLAG_PLAYER_NEAR;
+}
+static void coop_lv12_shelf_in(daTrsTrap_c *s, int resync) { /* open: all books in, or gone at once */
+    dActor_c *a = 0;
+    B3_SHELFF(s) = 1;
+    coop_lv12_note(coop_world_wid(s), B3_KEY_SHELF);
+    B3ST(10);
+    if (s->m_state != BOOKSHELF_STATE_WAIT_BOOKS)
+        return;
+    if (!resync && is_area_showing(s->m_saved_area_id)) { /* seen: its chime and its slide, the books with it */
+        s->m_book_flags = BOOKSHELF_FLAG_PLAYER_NEAR | BOOKSHELF_BOOKS_ALL;
+        while ((a = dActor_c::find_with_actor_id(PROFILE_BOOK_SWITCH, a)) != 0)
+            if (((daBook_c *)a)->m_linked_actor_id == s->unique_id) {
+                daBook_c *b = (daBook_c *)a;
+                B3_BOOKF(b) = 1;
+                b->m_pos.z = b->m_home_pos_z;
+                b->m_state = daBook_c::STATE_SWITCH_DONE;
+            }
+        return;
+    }
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BOOK_SWITCH, a)) != 0)
+        if (((daBook_c *)a)->m_linked_actor_id == s->unique_id)
+            a->mark_for_destruction();
+    s->mark_for_destruction(); /* (where its slide ends: gone) */
+}
+static void coop_lv12_shelf_event(dActor_c *a, const CoopWorldEv *e) {
+    if (a->actor_id_value != PROFILE_BOOKSHELF || e->type != COOP_WEV_STATE)
+        return;
+    if (e->arg[0] == B3_KEY_BOOK)
+        coop_lv12_book_in((daTrsTrap_c *)a, e->arg[1]);
+    else if (e->arg[0] == B3_KEY_SHELF)
+        coop_lv12_shelf_in((daTrsTrap_c *)a, e->arg[2] & B3_RESYNC);
+}
+/* each frame: our player's pushes out (a book's collider meets ours only), the opening out */
+static void coop_lv12_books(void) {
+    dActor_c *a = 0;
+    daTrsTrap_c *s = (daTrsTrap_c *)dActor_c::find_with_actor_id(PROFILE_BOOKSHELF, 0);
+    CoopWid w;
+    if (s == 0 || !B3_LIVE(s))
+        return;
+    w = coop_world_wid(s);
+    if (s->m_state != BOOKSHELF_STATE_WAIT_BOOKS && !B3_SHELFF(s) && coop_lv12_say(s, B3_KEY_SHELF)) {
+        B3_SHELFF(s) = 1;
+        B3ST(9);
+    }
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BOOK_SWITCH, a)) != 0) {
+        daBook_c *b = (daBook_c *)a;
+        if (b->m_linked_actor_id != s->unique_id)
+            continue;
+        if (b->m_state != daBook_c::STATE_SWITCH_PUSH) {
+            if (b->m_state != daBook_c::STATE_SWITCH_DONE)
+                B3_BOOKF(b) = 0;
+            continue;
+        }
+        if (B3_BOOKF(b) == 0 && coop_lv12_send(w, B3_KEY_BOOK, (u8)b->create_param, (u8)coop_world_me())) {
+            B3_BOOKF(b) = 1; /* (ours: no puppet's collider marks a book) */
+            B3ST(7);
+        }
+    }
+}
+
+/* ---- Big Mr. I ---- */
+static void coop_lv12_eye(void) { /* our copy's death out (its circling, a hit, an egg: here) */
+    daEykn_c *m = (daEykn_c *)dActor_c::find_with_actor_id(PROFILE_EYEKUN_BOSS, 0);
+    if (m != 0 && m->mStateID == B3_EYE_DIE && !s_lv12_eye && coop_lv12_say(m, B3_KEY_EYE)) {
+        s_lv12_eye = 1;
+        B3ST(5);
+    }
+}
+static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
+    daEykn_c *m = (daEykn_c *)a;
+    if (a->actor_id_value != PROFILE_EYEKUN_BOSS || e->type != COOP_WEV_STATE || e->arg[0] != B3_KEY_EYE)
+        return;
+    s_lv12_eye = 1;
+    coop_lv12_note(coop_world_wid(a), B3_KEY_EYE);
+    B3ST(6);
+    if (m->mStateID == B3_EYE_DIE)
+        return;
+    if (e->arg[2] & B3_RESYNC)
+        a->mark_for_destruction(); /* (dead before we came: its star, if still out, comes from WP-S) */
+    else
+        m->set_state(B3_EYE_DIE); /* (its spin, its star here) */
+}
+
+/* ---- the package ---- */
+static CoopWorldClass s_lv12_cls[5] = { /* (the bookshelf, Big Mr. I, the merry-go-round: events only; the tilting floor, the Big Boos) */
+    {PROFILE_BOOKSHELF, 0, 0, 0, 0, coop_lv12_shelf_event, 0},
+    {PROFILE_EYEKUN_BOSS, 0, 0, 0, 0, coop_lv12_eye_event, 0},
+    {PROFILE_TERESAPIT, B3_PIT_SNAP, COOP_WCF_NEAREST, coop_lv12_pit_put, coop_lv12_pit_take, 0, coop_lv12_pit_want},
+    {PROFILE_MERRYGOROUND, 0, COOP_WCF_CLOCK, 0, 0, coop_lv12_mgr_event, 0},
+    {PROFILE_BOSS_TERESA, COOP_WSNAP_POS, COOP_WCF_ALWAYS, coop_lv12_big_put, coop_lv12_big_take, coop_lv12_big_event, coop_lv12_big_want},
+};
+static const CoopWorldClass *coop_lv12_cls(u16 profile) {
+    if (profile == PROFILE_BOOKSHELF)
+        return &s_lv12_cls[0];
+    if (profile == PROFILE_TERESAPIT)
+        return &s_lv12_cls[2];
+    if (profile == PROFILE_MERRYGOROUND)
+        return &s_lv12_cls[3];
+    if (profile == PROFILE_BOSS_TERESA)
+        return &s_lv12_cls[4];
+    return profile == PROFILE_EYEKUN_BOSS ? &s_lv12_cls[1] : 0;
+}
+static void coop_lv12_frame(void) {
+    dActor_c *a = 0;
+    coop_lv12_resend(); /* (a session on or not: the members it saw last) */
+    coop_lv12_mgr();    /* (alone too: no jump when a session begins) */
+    if (!coop_world_on())
+        return;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_TERESA, a)) != 0)
+        if (B3_LIVE(a) && ((daTrs_c *)a)->m_variant == B3_HUNT && coop_world_wid(a) != COOP_WID_NONE)
+            coop_lv12_hunt((daTrs_c *)a); /* (no death id: a capped Boo's dormant copy, its console's own) */
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
+        if (B3_LIVE(a)) {
+            coop_lv12_big_pre((daTrs_c *)a);
+            coop_lv12_big((daTrs_c *)a);
+        }
+    coop_lv12_books();
+    coop_lv12_eye();
+    coop_lv12_mgr_stop();
+#ifdef COOP_WDF_ONE
+    coop_lv12_spawner();
+#endif
+}
+CoopLvPkg coop_lv12_boo = {COOP_LV_MAGIC, SUBLEVEL_TERESA_HOUSE, {0, 0, 0}, coop_lv12_cls, coop_lv12_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv12 end
+
+/* ======== the castle's courtyard (SUBLEVEL_MAIN_GARDEN): the cage Boo, in its overlay ======== */
+#pragma section coop_lv03 begin
+#define B3P(n) coop_lv03_##n
+#define B3_WITH_BIG 0
+#define B3_WITH_KING 0
+#define B3_WITH_TRAPS 0
+#include "coop_world/w_boo_word.inc" /* (the cage Boo's word, its resending) */
+#undef B3_WITH_TRAPS
+#undef B3_WITH_KING
+#undef B3_WITH_BIG
+#undef B3P
+/* our player's kill out; a member's (coop_wboo_event marked it): its cage falling here (update_cage_chase's) */
+static void coop_lv03_cage(daTrs_c *t) {
+    dActor_c *r;
+    if (t->m_state == B3_TRS_DYING) {
+        if (t->m_talk_player == g_players[0] && !(B3F(t) & B3F_SENT) && coop_lv03_say(t, B3_KEY_HUNT)) {
+            B3F(t) |= B3F_SENT;
+            B3ST(0);
+        }
+        return;
+    }
+    if ((B3F(t) & (B3F_WORD | B3F_SENT)) != B3F_WORD)
+        return;
+    B3F(t) |= B3F_SENT;
+    coop_lv03_note(coop_world_wid(t), B3_KEY_HUNT); /* (for a member who comes) */
+    B3ST(3);
+    t->md_cc_ac_pos_c.flags |= DCC_DISABLED;
+    t->m_state = B3_TRS_DYING;
+    t->m_state_timer = 0;
+    if (t->m_boo_flags.carrying) {
+        r = dActor_c::spawn(t->m_carried_id, 0, t->m_carried_pos, 0, t->m_area_idx, -1);
+        if (r != 0) {
+            r->m_speed.x = r->m_speed.z = 0;
+            r->m_speed.y = 50 << 12;
+        }
+        t->m_boo_flags.carrying = 0;
+    }
+}
+static void coop_lv03_frame(void) {
+    dActor_c *a = 0;
+    coop_lv03_resend();
+    if (!coop_world_on())
+        return;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_TERESA, a)) != 0)
+        if (B3_LIVE(a) && ((daTrs_c *)a)->m_variant == B3_CAGE)
+            coop_lv03_cage((daTrs_c *)a);
+}
+CoopLvPkg coop_lv03_boo = {COOP_LV_MAGIC, SUBLEVEL_MAIN_GARDEN, {0, 0, 0}, 0, coop_lv03_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv03 end
+
+/* ======== Luigi's course (SUBLEVEL_EX_L_MAP): its merry-go-round and its tilting floor, in its overlay ======== */
+#pragma section coop_lv46 begin
+#define B3P(n) coop_lv46_##n
+#include "coop_world/w_boo_mgr.inc"
+#undef B3P
+static CoopWorldClass s_lv46_cls[1] = {
+    {PROFILE_TERESAPIT, B3_PIT_SNAP, COOP_WCF_NEAREST, coop_lv46_pit_put, coop_lv46_pit_take, 0, coop_lv46_pit_want},
+};
+static const CoopWorldClass *coop_lv46_cls(u16 profile) { return profile == PROFILE_TERESAPIT ? &s_lv46_cls[0] : 0; }
+static void coop_lv46_frame(void) {
+    coop_lv46_mgr(); /* (alone too: no jump when a session begins) */
+}
+CoopLvPkg coop_lv46_boo = {COOP_LV_MAGIC, SUBLEVEL_EX_L_MAP, {0, 0, 0}, coop_lv46_cls, coop_lv46_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv46 end
+
+/* ======== King Boo's arena (SUBLEVEL_EX_LUIGI): King Boo's class, in its overlay ======== */
+#pragma section coop_lv47 begin
+#define B3P(n) coop_lv47_##n
+#define B3_WITH_BIG 1
+#define B3_WITH_KING 1  /* (King Boo: his intro, relocations, talk and key) */
+#define B3_WITH_TRAPS 0
+#include "coop_world/w_boo_word.inc"
+#include "coop_world/w_boo_big.inc"
+#undef B3_WITH_TRAPS
+#undef B3_WITH_KING
+#undef B3_WITH_BIG
+#undef B3P
+static CoopWorldClass s_lv47_cls[1] = {
+    {PROFILE_BOSS_TERESA, COOP_WSNAP_POS, COOP_WCF_ALWAYS, coop_lv47_big_put, coop_lv47_big_take, coop_lv47_big_event, coop_lv47_big_want},
+};
+static const CoopWorldClass *coop_lv47_cls(u16 profile) { return profile == PROFILE_BOSS_TERESA ? &s_lv47_cls[0] : 0; }
+static void coop_lv47_frame(void) {
+    dActor_c *a = 0;
+    coop_lv47_resend();
+    coop_lv47_king_key(); /* (he is gone once it falls; a session on or not) */
+    if (!coop_world_on())
+        return;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
+        if (B3_LIVE(a)) {
+            if (((daTrs_c *)a)->m_variant == B3_KING)
+                coop_lv47_king_frame((daTrs_c *)a);
+            coop_lv47_big_pre((daTrs_c *)a);
+        }
+}
+CoopLvPkg coop_lv47_boo = {COOP_LV_MAGIC, SUBLEVEL_EX_LUIGI, {0, 0, 0}, coop_lv47_cls, coop_lv47_frame, 0, coop_lv47_level_in, 0, 0, 0};
+#pragma section coop_lv47 end

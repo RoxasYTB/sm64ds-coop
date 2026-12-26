@@ -20,6 +20,7 @@
 #include "coop_world/w_cap.inc" /* WP-K: the caps */
 #include "coop_world/w_door.inc" /* WP-P: the doors and star doors */
 #include "coop_world/w_trap.inc" /* WP-P: CASTLE_1F's package, the castle's trapdoor (its level part) */
+#include "coop_world/w_boo.inc" /* WP-B3: the Boos, Big Boo, King Boo, the manor's traps */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -228,6 +229,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     /* WP-P: doors and star doors (coop_world/w_door.inc) */
     COOP_WCLASS_EVENTS(PROFILE_DOOR, coop_wdoor_ev),
     COOP_WCLASS_EVENTS(PROFILE_STAR_GATE, coop_wgate_ev),
+    /* WP-B3 (w_boo.inc): a Boo, its nearest player's (Big Boo, King Boo: their levels' packages) */
+    {PROFILE_TERESA, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wboo_put, coop_wboo_take, coop_wboo_event, coop_wboo_want},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

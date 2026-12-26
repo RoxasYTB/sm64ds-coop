@@ -368,6 +368,9 @@ int  coop_g7a_flags(int aid);       /* its COOP_WPLY_* (-1: none came yet) */
 extern u32 g_coop_g7a_st[16];
 extern u8  g_coop_g7a_hk[];
 extern u16 g_coop_g7a_blk[];
+/* ---- WP-B3 (coop_world/w_boo.inc): the Boos, Big Boo, King Boo, the manor's traps ---- */
+extern u32 g_coop_wboo_st[16];   /* lab counters (w_boo.inc) */
+void coop_b3_boo_born(dActor_c *a, dActor_c *parent, int made); /* (dyn.inc's TERESA line: CORE-API.md §11) */
 
 /* ---- (G12) the CLOCK actors' phase (coop_world/w_clock.inc, coop_native/clock.inc) ----
    Every actor counts its updates (dActor_c::after_behavior): its tick, the

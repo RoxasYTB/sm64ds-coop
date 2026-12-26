@@ -1133,9 +1133,13 @@ CoopLvPkg coop_lv28_wpw = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, co
    ORs the others' file_flags into our save; retail reads the flag at the switch's start only): it goes down as at a
    press (its moving collider, then its own animation and sound, the press's particles here), with no talk (the
    presser's alone). Only our own player presses it here (its stood_on: question_switch.cpp's handle_clsn for our
-   player or a crate, not a puppet that G6 puts on it): the presser's console decides, its flag tells the others. ---- */
+   player or a crate, not a puppet that G6 puts on it): the presser's console decides, its flag tells the others.
+   Its talk (the save prompt) goes to our player too: retail gives it to closest_player(), here a puppet that stands
+   nearer on the switch (two players on it at its press); we start it instead (the same start_talk, our player
+   on the ground), its talk off till then. ---- */
 #pragma section coop_lv31 begin
-static u8 s_wpw_lv31_st; /* 0 not seen yet, 1 up (its stood_on ours), 2 down */
+static u8 s_wpw_lv31_st;   /* 0 not seen yet, 1 up (its stood_on ours), 2 down */
+static u8 s_wpw_lv31_talk; /* 1: its press's talk, our player's to start */
 static void coop_lv31_wpw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
     daObjHatenaSwitch_c *s = (daObjHatenaSwitch_c *)owner;
     (void)c;
@@ -1146,11 +1150,8 @@ static void coop_lv31_wpw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
 }
 static void coop_lv31_wpw_frame(void) {
     daObjHatenaSwitch_c *s;
+    daPly_c *p;
     dActor_c *a;
-#if !COOP_DEBUG
-    if (s_wpw_lv31_st == 2)
-        return;
-#endif
     a = dActor_c::find_with_actor_id(PROFILE_HATENA_SWITCH, 0);
     if (a == 0 || a->should_be_killed)
         return;
@@ -1175,10 +1176,21 @@ static void coop_lv31_wpw_frame(void) {
 #endif
         }
     }
+    if (s->m_talking != 0 && s->m_talking_player == 0) { /* (its press here, last frame: its talk not started) */
+        s->m_talking = 0;
+        s_wpw_lv31_talk = 1;
+    }
+    p = g_players[0];
+    if (s_wpw_lv31_talk != 0 && p != 0 && p->m_is_airborne == 0 && p->start_talk(*s, true) != 0) {
+        s->m_talking = 1;
+        s->m_talking_player = p;
+        s_wpw_lv31_talk = 0;
+    }
 #if COOP_DEBUG
     g_coop_wpw_view.sw[0] = s_wpw_lv31_st;
     g_coop_wpw_view.sw[1] = s->m_active_mesh_collider == &s->m_moving_mesh_collider;
     g_coop_wpw_view.sw[2] = (u8)(s->m_anm_model.curr_frame >> 12);
+    g_coop_wpw_view.sw[3] = (u8)(s_wpw_lv31_talk | (s->m_talking_player == 0 ? 0 : s->m_talking_player == p ? 2 : 4));
 #endif
 }
 CoopLvPkg coop_lv31_wpw = {COOP_LV_MAGIC, SUBLEVEL_HABATAKE, {0, 0, 0}, 0, coop_lv31_wpw_frame, 0, 0, 0, 0, 0};

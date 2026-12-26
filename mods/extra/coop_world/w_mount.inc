@@ -37,9 +37,13 @@
    decider's player is not there (the lift is its head rider's: its no
    control and its end are its own console's). Its decider sends its state
    every frame while anyone rides it (x, z, angle, speed, turn, its state
-   and step, its animation's frame), now and then otherwise; the others
-   ease to it, their copy never raising its head on its own (its decider
-   does), and never touched while their own player is the one it lifts
+   and step, its animation's frame), every 8 frames otherwise, a player
+   near it or not (COOP_WCF_ALWAYS, l7: its lake is seen from far off,
+   and a copy out of phase, a member's come late from its spawn, was put
+   in place only once a player came within COOP_WNEAR of its decider's);
+   the others ease to it, their copy never raising its head on its own
+   (its decider does), and never touched while their own player is the
+   one it lifts
    (a forced state there would leave that player in its no control: a
    softlock). The Wario cap on its head (star 1, DOSSY_CAP): our player's
    to take here (a puppet's touch is its own console's); taken, it is gone
@@ -831,7 +835,7 @@ static void coop_wph_dsy_frame(void) {
             WPH_ST(9);
     }
 }
-static CoopWorldClass s_wph_dsy_class = {PROFILE_DOSSY, COOP_WPH_DSY_SNAP, 0, coop_wph_dsy_put,
+static CoopWorldClass s_wph_dsy_class = {PROFILE_DOSSY, COOP_WPH_DSY_SNAP, COOP_WCF_ALWAYS, coop_wph_dsy_put,
                                          coop_wph_dsy_take, coop_wph_dsy_ev, coop_wph_dsy_want};
 static const CoopWorldClass *coop_wph_dsy_cls(u16 profile) {
     return profile == PROFILE_DOSSY ? &s_wph_dsy_class : 0;

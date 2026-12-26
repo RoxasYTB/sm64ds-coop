@@ -1,6 +1,9 @@
 /* sm64ds-coop native sync (lockstep). A mods/extra file: no retail slot, the
    relocatable link places it (tools/fast_mod_build.py, coopx). */
 #pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX
+/* the lobby scene's overlay (ov075: tools/fast_mod_build.py OV075_SECTIONS): code only an ENTRY
+   scene that is alive runs (coop_entry_scene), the rooms' screen and the lobby's (lobby.inc) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
 #include "base_types.h"
 #include "coop.h"
 #include "nitro/hw/memory_map.h"

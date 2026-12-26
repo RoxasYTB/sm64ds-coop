@@ -651,6 +651,10 @@ static OamEntry s_letter_oam[COOP_FR_MAX];
 static OamEntry *s_letter_game[COOP_ER_LANGS]; /* the game's lists, while ours is in */
 static u8 s_letter_slot[COOP_FONT16_CODES];
 static u8 s_letter_stage[COOP_FR_STAGE] __attribute__((aligned(32)));
+/* (the letters' code: in the lobby scene's overlay, ov075, tools/fast_mod_build.py OV075_SECTIONS:
+   only coop_lobby_link_x's lobby part calls coop_lobby_friends, an ENTRY scene alive) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 /* one byte of the font's sheet at p: into its glyph's slot, if one */
 static void coop_letter_keep(u32 p, u8 v) {
     u32 t = p / COOP_ER_TILE_BYTES, r = t / COOP_ER_SHEET_W, c = t % COOP_ER_SHEET_W;
@@ -733,3 +737,4 @@ extern "C" void coop_lobby_friends(int on) {
     GXS_LoadOBJ(s_letter_stage, 0, sizeof(s_letter_stage));
     s_recruit_text_sprites_by_language[lang] = s_letter_oam;
 }
+#pragma section coop_rmui end

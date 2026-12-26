@@ -270,6 +270,35 @@ static void WCN(ask)(void) {
    coop_wclk_ttc_band); the frames they stood for its band */
 static u8 s_ttc_go, s_ttc_late, s_ttc_band;
 static u16 s_ttc_wait;
+/* (TTC's net alone) the belts' behavior (daObjCtMecha04_c, CT_MECHA04L and
+   04S: slot 6 of its class's vtable, in ov065's .data, loaded and unloaded
+   with this overlay, TTC's: our frame sets it again at each load). Out of
+   the players' view retail's skips its logic (clockwork_conveyor_belt.cpp
+   :176), the random band's draws and the timer of its way among it, while
+   its tick counts on (its profile's 0x02: never stopped): its state was its
+   view's past, not its tick's (a replay from tick 0, or a console that saw it
+   cross a view's edge a few frames apart, drew at other ticks). With the
+   link up its logic runs as in view, its sound unheard as retail's out of
+   view (play_long out of reach), its view bit back after (the drawing reads
+   CamBits, not this bit): its tick's alone in every band, as it comes, in a
+   replay or at a view's edge (coordinator 26/12 10:16) */
+typedef s32 (*CoopWclkBehavior)(dActor_c *);
+extern "C" CoopWclkBehavior _ZTV16daObjCtMecha04_c[]; /* (ov065: its class's vtable) */
+#define COOP_WCLK_BELT_SLOT 6                          /* (an actor's behavior() in its vtable) */
+static CoopWclkBehavior s_ttc_belt;                    /* (retail's) */
+static s32 coop_wclk_belt(dActor_c *a) {
+    FxVec3 cs;
+    s32 r;
+    if (!(a->m_flags & ACTOR_MFLAG_OFF_SCREEN) || !coop_native())
+        return s_ttc_belt(a);
+    cs = a->m_cam_space_pos;
+    a->m_cam_space_pos.x = a->m_cam_space_pos.y = a->m_cam_space_pos.z = S32_MAX; /* (its sound: unheard) */
+    a->m_flags &= ~ACTOR_MFLAG_OFF_SCREEN;
+    r = s_ttc_belt(a);
+    a->m_flags |= ACTOR_MFLAG_OFF_SCREEN;
+    a->m_cam_space_pos = cs;
+    return r;
+}
 /* each frame (coop_native/clock.inc: our mechanisms stand from the level
    change on, g_coop_wclk_bh 1): at our arrival, nobody whose band can be
    TTC's, they go; else at the band's coming (coop_wclk_ttc_take), or once we
@@ -343,6 +372,10 @@ static void WCN(net_frame)(void) {
     s_wc.netF = s_w.s.F; /* (its level's net is here: take's long gaps go to it) */
 #endif
 #if COOP_WCN_NUM == 27
+    if (_ZTV16daObjCtMecha04_c[COOP_WCLK_BELT_SLOT] != coop_wclk_belt) { /* (TTC loaded: retail's vtable again) */
+        s_ttc_belt = _ZTV16daObjCtMecha04_c[COOP_WCLK_BELT_SLOT];
+        _ZTV16daObjCtMecha04_c[COOP_WCLK_BELT_SLOT] = coop_wclk_belt;
+    }
     if (g_coop_wclk_bh >= 2 || s_ttc_late)
         coop_wclk_ttc_band(); /* (TTC: its band come) */
     coop_wclk_ttc_wait();

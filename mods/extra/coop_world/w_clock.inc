@@ -105,6 +105,7 @@ extern const int s_ct_mecha04_belt_speeds[4];
 extern const s16 s_ttc_moving_bar_delays[4];
 extern const CoopTtcLift s_ct_mecha08_lift_motions[4][2];
 extern const s16 s_ct_mecha10_step_timers[2][4];
+#define COOP_TTC_STOPPED 1 /* (G12's TTC declarations, here: WP-W's w_wpw.inc, 4dd3cda, then takes them, not its own) */
 /* a gap of 21-bit ticks (COOP_WCLK_TICK_BITS), signed */
 #define COOP_WCLK_E(x) ((s32)((u32)(x) << (32 - COOP_WCLK_TICK_BITS)) >> (32 - COOP_WCLK_TICK_BITS))
 static void coop_wclk_tick_set(dActor_c *a, u32 t) { /* (its CamBits kept) */

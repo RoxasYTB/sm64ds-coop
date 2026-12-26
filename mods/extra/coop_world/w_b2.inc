@@ -599,7 +599,11 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
 #endif
     )
         coop_world_give(s->wid, coop_world_authority());
-    s->st = (u8)coop_b2_kbo_st(k); /* (as he is now: an enter of his may have moved him on) */
+    /* the camera rule: his star (born in his update, tick_defeated once his talker's talk is over) his talker's
+       (retail: his last holder; another's: our camera as his update found it) */
+    st = coop_b2_kbo_st(k); /* (as he is now: an enter of his may have moved him on) */
+    s->cine = st == B2_KST_DEFEATED ? coop_b2_tag(k->m_talking_player, (u8)(coop_world_me() + 1)) : 0;
+    s->st = (u8)st;
     s->sub = k->m_action_step;
 }
 static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
@@ -662,7 +666,7 @@ static void coop_lv06_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     coop_b2_kbo_force((daBombking_c *)a, hp);
 }
 #endif
-static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 0, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,
+static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,
                                coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test)};
 B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)
 #pragma section coop_lv06 end
@@ -716,14 +720,19 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
             s->hold = 0;
         }
     }
+    /* the camera rule: his star (born in his update, DEFEAT_SPAWN_STAR) his pounder's (another's: our camera as
+       his update found it) */
+    s->cine = b->m_state == B2_KW_DEFEATED ? coop_b2_tag(b->m_pounder, (u8)(coop_world_me() + 1)) : 0;
     s->st = (u8)b->m_state;
     s->sub = b->m_sub_state;
 }
 /* down to hp: his own pound while he lies on his face, else (a while off it) his HP at once */
 static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
     if (b->m_hit_points <= hp || b->m_state == B2_KW_DEFEATED || b->m_state == B2_KW_KING_BEATEN ||
-        b->m_state == B2_KW_WAITING)
+        b->m_state == B2_KW_WAITING) {
+        s->hold2 = 0; /* (ours took him there first: the next one's wait from its start) */
         return;
+    }
     if (b->m_state == B2_KW_GETTING_UP && b->m_sub_state == B2_KW_LIE_IDLE) {
         b->m_hit_points = (u8)(hp + 1); /* (king_on_ground: its sound, its damage, at 0 his defeat) */
         b->m_pounded = 1;
@@ -738,6 +747,7 @@ static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
     b->m_hit_points = (u8)hp;
     if (hp == 0) {
         b->m_pounder = coop_b2_ply(aid);
+        b->m_horz_speed = 0; /* (in place: DEFEATED's update_pos moves him on, its talk held up to B2_HOLD_MAX) */
         b->m_state = B2_KW_DEFEATED;
         b->m_sub_state = B2_KW_DEFEAT_START_TALK;
     }
@@ -783,7 +793,7 @@ static void coop_lv07_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) { /* (hi
     }
 }
 #endif
-static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 0, coop_lv07_b2_hp, coop_lv07_b2_step, coop_lv07_b2_down,
+static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 1, coop_lv07_b2_hp, coop_lv07_b2_step, coop_lv07_b2_down,
                                coop_lv07_b2_event, coop_lv07_b2_take, coop_lv07_b2_flags, B2_TEST(coop_lv07_b2_test)};
 B2_LEVEL(07, SUBLEVEL_BATTAN_KING_MAP, PROFILE_BATANKING, s_lv07_b2_ops)
 #pragma section coop_lv07 end

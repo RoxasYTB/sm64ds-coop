@@ -46,6 +46,7 @@
 #include "game/actors/enemy/monty_mole.h"
 #include "game/actors/enemy/fly_guy.h"
 #include "game/actors/enemy/unagi.h"
+#include "game/actors/enemy/lakitu.h"
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*, g_current_sublevel) */
 #include "engine/math/course_random.h"
 #include "engine/math/calc.h"
@@ -118,6 +119,20 @@ static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
     daEykn_c *e = (daEykn_c *)a;
     if (ev->type == COOP_WEV_STATE && ev->arg[0] == COOP_G7A_EYK_FALL && e->mStateID != COOP_G7A_EYK_STATE_DIE)
         e->set_state(COOP_G7A_EYK_STATE_DIE);
+}
+/* ---- RR's Lakitu (JUGEM): a walker, and its way round. Within 400 of its player it circles it
+   (daJgm_c::update_flight: its heading m_angle.y plus or minus turn_offset_from_dist, by m_turn_dir),
+   and each wall it meets turns it the other way (update_wall_and_water: m_turn_dir ^= 1). RR's east
+   turntable carries a block round with it: a copy that meets a wall the other does not goes round the
+   other way till a snapshot or another wall (lab p3k, l10lean, 26/12 23:09: gap p95 160, max 256, jumps
+   of 110-120 in 0.2 s). Its snapshot: the common one, then its m_turn_dir; a copy takes both ---- */
+static void coop_g7a_jugem_put(const dActor_c *a, u8 *d) {
+    coop_world_put_pos(a, d);
+    d[COOP_WSNAP_POS] = ((const daJgm_c *)a)->m_turn_dir;
+}
+static void coop_g7a_jugem_take(dActor_c *a, const u8 *d, s32 age) {
+    coop_world_take_pos(a, d, age);
+    ((daJgm_c *)a)->m_turn_dir = (u8)(d[COOP_WSNAP_POS] & 1);
 }
 /* ---- the Fly Guy: its decider's fireballs only (a copy's own st_fire_main spits none: each
    copy picked its own target, and its decider's, never fired, burnt nobody) ---- */

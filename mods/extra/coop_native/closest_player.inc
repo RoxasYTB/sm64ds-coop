@@ -37,6 +37,8 @@ static daPly_c *coop_closest_n(daPly_c *const *pl, const u64 *sq, int c, u64 sn,
    Frame: [sp] the call's words, +12 pl[4], +28 sq[4] (low, high), +60 a,
    +64 novanish. */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+#pragma push
+#pragma thumb off
 extern "C" asm daPly_c *coop_closest_a(dActor_c *a, int novanish) {
     ldr     r2, =g_closest_player_cache
     ldr     r3, [r2]
@@ -216,6 +218,7 @@ CL_all:
     add     sp, sp, #68
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
+#pragma pop
 #pragma section ITCM end
 #if COOP_O1_VERIFY
 static daPly_c *coop_closest_c(dActor_c *a, int novanish) {
@@ -343,16 +346,22 @@ extern "C" daPly_c *coop_o1_clo_v(dActor_c *a, int nv) {
 #define coop_closest_a coop_o1_clo_v
 #endif
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+#pragma push
+#pragma thumb off
 extern "C" asm daPly_c *coop_closest_player(dActor_c *a) { /* a tail call: 8 bytes */
     mov r1, #0
     b coop_closest_a
 }
+#pragma pop
 #pragma section ITCM end
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+#pragma push
+#pragma thumb off
 extern "C" asm daPly_c *coop_closest_non_vanish(dActor_c *a) {
     mov r1, #1
     b coop_closest_a
 }
+#pragma pop
 #pragma section ITCM end
 /* dActor_c::dist_to_c_player: the nearest's distance, its root taken now when
    Coop_Closest left it (the same value: the same square) */
@@ -367,7 +376,11 @@ extern "C" s32 coop_dist_to_c(dActor_c *a) {
 }
 extern "C" int camera_ease_out_toward(void *cam, FxVec3 *out, const FxVec3 *target);
 static u32 s_camera_ease_t[4];
+/* (the Thumb trial: ARM, as each caller of a code buffer: the BL of a cast stays a BL, HOOKS.md « thumb ») */
+#pragma push
+#pragma thumb off
 extern "C" int coop_camera_ease(void *cam, FxVec3 *out, const FxVec3 *target) {
     int r = ((int (*)(void *, FxVec3 *, const FxVec3 *))(void *)s_camera_ease_t)(cam, out, target);
     return (s_logic != 0 && coop_native_running()) ? 1 : r;
 }
+#pragma pop

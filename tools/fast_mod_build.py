@@ -174,28 +174,43 @@ def ensure_stock():
 
 # ---- 2. compile ---------------------------------------------------------------------
 
+def extra_flags():
+    """mods/extra's flags: Thumb (lot 2t, HOOKS.md « thumb »), about a third less code than ARM; mods/*.cpp stay
+    ARM. COOP_XARM=1 builds mods/extra in ARM (to compare), COOP_XOPT replaces its -O4 option, COOP_XFLAGS adds
+    flags. tools/brcheck.py checks the linked build's ARM/Thumb branches."""
+    f = [os.environ.get("COOP_XOPT", "-O4,s") if x == "-O4,p" else x for x in CFLAGS]
+    if os.environ.get("COOP_XARM", "") != "1":
+        f.append("-thumb")
+    return f + os.environ.get("COOP_XFLAGS", "").split()
+
+
 def compile_mods(force):
     coop_h = INCLUDE / "coop.h"
     hdr_mtime = max((p.stat().st_mtime for p in (coop_h, INCLUDE / "coop_rt.h", INCLUDE / "coop_names.h", INCLUDE / "coop_world.h") if p.is_file()), default=0.0)
     srcs = sorted((REPO / "mods").glob("*.cpp")) + sorted((REPO / "mods" / "extra").glob("*.cpp"))
     (BUILD / "mods" / "extra").mkdir(parents=True, exist_ok=True)
     print(f"[1/5] {len(srcs)} mod source(s)")
+    xflags = extra_flags(); xstamp = BUILD / "mods" / "extra" / "flags.txt"  # (other flags: mods/extra again)
+    xnew = not xstamp.is_file() or xstamp.read_text() != " ".join(xflags)
     todo = []
     for src in srcs:
         obj = BUILD / "mods" / src.relative_to(REPO / "mods").with_suffix(".o")
         # (a source's parts, mods/extra/<stem>/*.inc, are in its translation unit)
         parts = [p.stat().st_mtime for p in sorted((src.parent / src.stem).glob("*.inc"))]
-        if force or not obj.is_file() or max(src.stat().st_mtime, hdr_mtime, *parts) > obj.stat().st_mtime:
+        if force or (xnew and src.parent.name == "extra") or not obj.is_file() or \
+                max(src.stat().st_mtime, hdr_mtime, *parts) > obj.stat().st_mtime:
             todo.append((src, obj))
     jobs, n = [], max(1, int(os.environ.get("COOP_JOBS", "3")))
     for src, obj in todo:
         while sum(p.poll() is None for _, p in jobs) >= n:
             time.sleep(0.02)
         own = ["-i", str(src.parent)] if (src.parent / src.stem).is_dir() else []  # (its parts, after include/)
-        jobs.append(start([*launcher(), str(CC), *CFLAGS, "-i", str(INCLUDE), *own, "-c", str(src), "-o", str(obj)],
+        flags = xflags if src.parent.name == "extra" else CFLAGS
+        jobs.append(start([*launcher(), str(CC), *flags, "-i", str(INCLUDE), *own, "-c", str(src), "-o", str(obj)],
                           f"mwccarm {src.relative_to(REPO)}"))
     for job in jobs:
         finish(job)
+    xstamp.write_text(" ".join(xflags))
     # objects of sources that are gone
     for obj in sorted((BUILD / "mods").rglob("*.o")):
         rel = obj.relative_to(BUILD / "mods").with_suffix(".cpp")
@@ -902,6 +917,11 @@ def main():
     text = (BUILD / "retail-ref" / "reloc.lcf").read_text(encoding="utf-8")
     text = drop_final(itcm_final(level_final(ov075_final(coopx_final(new_unit_sections(text, extra_secs))))))
     link_and_rom(text, objects_txt)
+    here = pathlib.Path(__file__).resolve().parent
+    r = subprocess.run([sys.executable, str(here / "brcheck.py"), "--elf", str(BUILD / "final_link.o"), "--rom", str(ROM_OUT),
+                        "--arm-list", str(here / "arm_only.txt")])
+    if r.returncode:
+        sys.exit("!! brcheck: an ARM/Thumb branch, pointer or function is wrong (above; HOOKS.md « thumb »)")
     print(f"OK in {time.time() - t0:.1f}s -> {ROM_OUT} ({ROM_OUT.stat().st_size:,} bytes)")
 
 

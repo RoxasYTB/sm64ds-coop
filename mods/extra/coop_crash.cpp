@@ -909,6 +909,8 @@ static void coop_crash_alarm(void *) {
    (coop_native's at its top), too few for this handler or the game's. Its
    own stack first (a second exception starts it over: the first one never
    returns); the SDK's before it is armed. */
+#pragma push
+#pragma thumb off
 extern "C" asm void coop_crash_entry(u32 context, void *arg) {
     ldr     ip, =g_coop_crash_exception_top
     ldr     ip, [ip]
@@ -922,6 +924,7 @@ extern "C" asm void coop_crash_entry(u32 context, void *arg) {
     mov     sp, r2
     bx      lr
 }
+#pragma pop
 
 /* at boot (NitroMain, mods/main.cpp, in place of the game's handler): all of
    it set up, once. The pool is .bss (there from the start), the alarms are
@@ -964,6 +967,9 @@ static OSAlarm s_crash_test_alarm;
 static void coop_crash_test_irq(void *) {
     s_crash_test_spin = *(volatile u32 *)COOP_CR_TEST_NOWHERE;
 }
+/* (the Thumb trial: ARM, its undefined instruction is called with a BL, an ARM word) */
+#pragma push
+#pragma thumb off
 extern "C" void coop_crash_test(u32 kind) {
     if (kind == COOP_CR_TEST_DATA)
         s_crash_test_spin = *(volatile u32 *)COOP_CR_TEST_NOWHERE;
@@ -982,4 +988,5 @@ extern "C" void coop_crash_test(u32 kind) {
         OS_SetAlarm(&s_crash_test_alarm, COOP_CR_TEST_IRQ_TICKS, coop_crash_test_irq, 0);
     }
 }
+#pragma pop
 #endif

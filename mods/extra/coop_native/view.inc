@@ -54,6 +54,8 @@ static void coop_view_frame(void) {
    (u32)(v + 299) < 599 for every s32 v), depth < -m as depth + m < 0 (no
    wrap: |depth| <= 2^19, |m| <= 2^22 + 250), and no clamp to 0x3fffff:
    (-(s32)) >> 12 is < 2^19, the near depth 1000. c: s_camera_view) */
+#pragma push
+#pragma thumb off
 extern "C" asm s32 coop_view_ra(const dActor_c *a, s32 *own, s32 stop, const CoopHot::CoopCameraView *c) {
     stmdb   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, lr}
     ldr     r4, [r0, #0x5c]
@@ -119,6 +121,7 @@ VR_next:
     blt     VR_cam
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
+#pragma pop
 #pragma section ITCM end
 #define coop_view_r(a, own, stop) coop_view_ra(a, own, stop, s_camera_view)
 /* The retail cached-plane clip_sphere (dClipper::clip_sphere with a hint),
@@ -129,6 +132,8 @@ VR_next:
    any order), out when r < that (64-bit signed); a plane out other than
    the hint's own is the new hint. Same arguments as the member call. */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+#pragma push
+#pragma thumb off
 extern "C" asm int coop_clip_c(const dClipper *c, const FxVec3 *v, s32 r, u8 *h) {
     stmdb   sp!, {r4, r5, r6, r7, r8, r9, r11, lr}
     ldr     r8, [r1, #8]
@@ -173,6 +178,7 @@ CC_out:
     mvn     r0, #0x80000000
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r11, pc}
 }
+#pragma pop
 #pragma section ITCM end
 /* NsCull's camera-space position: sp = (x >> 3, (y + m_clip_offset_y) >> 3,
    z >> 3), then MTX_MultVec43(&sp, m, cs) inline, step for step: each
@@ -183,6 +189,8 @@ CC_out:
    matrix by rows in four ldm (a cached word read in sequence is cheaper than
    one ldr each). */
 #pragma section ITCM begin /* hot: every actor, every frame (fast_mod_build ITCM) */
+#pragma push
+#pragma thumb off
 extern "C" asm void coop_camera_spawn(const dActor_c *a, const Mat4x3 *m, FxVec3 *cs) {
     stmdb   sp!, {r0, r2, r4, r5, r6, r7, r8, r9, r10, r11, lr}
     add     r12, r0, #0x5c
@@ -220,6 +228,7 @@ extern "C" asm void coop_camera_spawn(const dActor_c *a, const Mat4x3 *m, FxVec3
     stmia   r0, {r7, r9, r11}
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
+#pragma pop
 #pragma section ITCM end
 #ifndef COOP_O1_VERIFY
 #define COOP_O1_VERIFY 0 /* 1: coop_view_ra, coop_clip_c, coop_closest_a and the DTCM copies checked

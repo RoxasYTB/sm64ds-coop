@@ -436,8 +436,15 @@ CoopLvPkg coop_lv07_wpd = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, 0
    COOP_CINE_NEAR: the one it faces at step 0 and frees at step 8 is the pounder's puppet), the mark kept
    to its end; step 8 ends with nobody locked here (coop_chomp_pin, coop_native/view.inc). The blob stays
    for a console arriving later (its gate's 7: the chomp put away, its gate open) and finds nothing left to
-   do here (state 3: its cinematic ends it). (From WP-S's coop_lv06_wps, wps-cam-wip, 26/12.) */
-#define COOP_WPD_K_CHOMP   0x49 /* BoB's Chain Chomp (the level's one: no wid), by the sender's player: arg[1] the code */
+   do here (state 3: its cinematic ends it). (From WP-S's coop_lv06_wps, wps-cam-wip, 26/12.)
+   From its first hop (step 1) each console plays the rest of it alone: its copy is no longer shared
+   (m_death_table_id -1: no snapshots; retail's death table skips an id below 0, and the chomp sets no bit).
+   Its hops, the hop to its anchor and the lunge at its gate start from where it stands (its ground: a
+   height, its rest's) at fixed speeds, so they are the same everywhere; step 0 stands still, and its
+   snapshots bring every copy to the same spot first. While shared, the walker's pull (classes.inc) put
+   a copy back on its ground just after a hop had started there, and it hopped again at once: one hop
+   ahead, its lunge 1.6 s early and up to ~500 units away (2J lab, chomp-1518, 26/12). */
+#define COOP_WPD_K_CHOMP   0x49 /* BoB's Chain Chomp (its event: no wid, the level's one), by the sender's player: arg[1] the code */
 #define COOP_WPD_C_SINK    1    /* its post sinks: arg[7] its steps left (one at least kept here) */
 #define COOP_WPD_C_OUT     2    /* it breaks out: arg[2..5] the level clock (coop_world_clock) at its first frame */
 #define COOP_WPD_CHOMP_OUT 3    /* (chain_chomp.cpp STATE_ESCAPE_DEMO) */
@@ -521,6 +528,8 @@ static void coop_lv06_wpd_frame(void) {
         s_lv06_wpd.clk = coop_world_clock(); /* (its first update in the release: this frame's) */
         s_lv06_wpd.tell = (u8)coop_world_on();
     }
+    if (w->m_state == COOP_WPD_CHOMP_OUT && w->m_release_step != 0 && w->m_death_table_id >= 0)
+        w->m_death_table_id = -1; /* (its hops on: ours alone, as on every console; see above) */
     if (s_lv06_wpd.tell && (!coop_world_on() || coop_lv06_wpd_send(COOP_WPD_C_OUT, 0, s_lv06_wpd.clk)))
         s_lv06_wpd.tell = 0; /* (told, or nobody left to tell; the queue full: again next frame) */
 }

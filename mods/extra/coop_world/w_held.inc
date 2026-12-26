@@ -167,18 +167,19 @@ static void coop_wh_send_grab(CoopWid w, u8 holder, int ruling, u16 off) {
     coop_w_put16(arg + 3, off);
     coop_wh_send(w, arg);
 }
-/* code, then where a is (x, y, z in units), then b */
+/* code, then where a is (x, y, z in units, the nearest), then b */
 static void coop_wh_send_at(const dActor_c *a, CoopWid w, u8 code, u8 b) {
     u8 arg[8];
     arg[0] = code;
-    coop_w_put16(arg + 1, (u32)(a->m_pos.x >> 12));
-    coop_w_put16(arg + 3, (u32)(a->m_pos.y >> 12));
-    coop_w_put16(arg + 5, (u32)(a->m_pos.z >> 12));
+    coop_w_put16(arg + 1, (u32)((a->m_pos.x + 0x800) >> 12));
+    coop_w_put16(arg + 3, (u32)((a->m_pos.y + 0x800) >> 12));
+    coop_w_put16(arg + 5, (u32)((a->m_pos.z + 0x800) >> 12));
     arg[7] = b;
     coop_wh_send(w, arg);
 }
+/* ang: the object's own (it flies or bounces along it), in 256ths of a turn, the nearest */
 static void coop_wh_send_rel(const dActor_c *a, CoopWid w, int how, s16 ang) {
-    coop_wh_send_at(a, w, (u8)(COOP_WH_REL | how), (u8)((u16)ang >> 8));
+    coop_wh_send_at(a, w, (u8)(COOP_WH_REL | how), (u8)(((u16)ang + 0x80) >> 8));
 }
 /* our player took a (its try_grab said yes): ours, out to the others */
 static void coop_wh_grabbed(const daPly_c *p, dActor_c *a) {
@@ -205,7 +206,7 @@ static void coop_wh_grabbed(const daPly_c *p, dActor_c *a) {
     HST(0);
 }
 /* our player let a go (how: COOP_WH_HOW_*) */
-static void coop_wh_released(const daPly_c *p, dActor_c *a, int how) {
+static void coop_wh_released(dActor_c *a, int how) {
     CoopWid w = coop_world_wid(a);
     CoopWhTok *t;
     if (!s_w.on || w == COOP_WID_NONE)
@@ -218,7 +219,7 @@ static void coop_wh_released(const daPly_c *p, dActor_c *a, int how) {
         t->rel = 0;
         t->F = s_w.s.F;
     }
-    coop_wh_send_rel(a, w, how, p->m_angle.y);
+    coop_wh_send_rel(a, w, how, a->m_angle.y); /* (not its player's: a hurt player turns to its hurt before it lets go) */
     HST(1);
 }
 /* may our player take a (daPly_c::try_grab)? not when the token says another player holds it */
@@ -240,7 +241,7 @@ static void coop_wh_lose_now(void) {
         return;
     a->m_flags &= ~COOP_WH_HFLAGS;
     p->m_held_obj = 0; /* (its hold state's code sees it gone: st_walk, as when an object drops itself) */
-    coop_wh_released(p, a, COOP_WH_HOW_LOST);
+    coop_wh_released(a, COOP_WH_HOW_LOST);
     HST(7);
 }
 static void coop_wh_lose(CoopWid w) {
@@ -549,5 +550,5 @@ extern "C" void coop_world_held_out(daPly_c *p, dActor_c *a, int how) {
     if (how < 0)
         coop_wh_grabbed(p, a);
     else
-        coop_wh_released(p, a, how);
+        coop_wh_released(a, how);
 }

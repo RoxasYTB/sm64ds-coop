@@ -19,7 +19,9 @@
    replayed (one update at least after: its model's matrices and colliders
    its own again): ~300 updates each at 70 s. Not seen again (a band's
    change), it looks again; a cycle longer than COOP_WCLK_FF_LMAX, or the
-   random band: replayed. */
+   random band: replayed. The random band's fade in too (coop_lv27_wclk_hold,
+   in the package's frame: nothing of it resident). */
+#include "nitro/os/os_irq_vblank.h" /* (OS_GetVBlankCount: the fade's count, coop_lv27_wclk_hold) */
 #pragma push
 #pragma thumb on
 #define COOP_WCLK_FF_MIN  400  /* updates (13 s): a gap from this on is fast-forwarded */
@@ -28,6 +30,8 @@
 #define COOP_WCLK_FFV     12   /* halfwords of a state at most */
 #define COOP_TTC_RANDOM   2    /* (g_level_entry_band: TTC's random band, its mechanisms' draws: no cycle) */
 #define COOP_WCLK_FF_PROF(a) ((u32)(a)->actor_id_value - 108 < 15u) /* (CT_MECHA01-12S: TTC's) */
+#define COOP_WCLK_FF_HOLD 60   /* vblanks: coop_native/clock.inc's COOP_WCLK_HOLD (the fade in's 1 s from our session's
+                                  start; its 2 s bound from the level's first frame) */
 struct CoopWClkFfF { /* a field: kind 0 n halfwords as they are, 1 a drift (n 1: an s16, 2: an s32), 2 an s16 that
                         turns with the drift before it (their difference as it is) */
     u16 off;
@@ -47,6 +51,9 @@ static struct { /* (one place: Thumb's literals; the overlay's bss: none at TTC'
     u16 lam[15]; /* the cycle of the first one of each of TTC's profiles (108-122) seen twice */
     u16 no;      /* (G7b's review of 7429b99) the profiles given up in this band (no cycle within COOP_WCLK_FF_LMAX):
                     CAN 0 for them, the net's copy past COOP_WCLK_COPY_AT as before l7, not 30000 updates replayed */
+    u8 hh, hd;   /* (l10, coop_lv27_wclk_hold) the stage's fade in: 0 not held (or let go), 1 held, our session not here
+                    yet, 2 begun (hd: the vblanks coop_wclk_hold_frame took off its count then), 3 held, not ours */
+    u16 v0;      /* (its low half) OS_GetVBlankCount at the level's first frame: coop_wclk_hold_frame's count from it */
     CoopWClkFf c[COOP_WCLK_FFN];
 } s_wff;
 #if COOP_DEBUG
@@ -252,10 +259,49 @@ static s32 coop_lv27_wclk_ff_clk(dActor_c *a, int op, s32 e, int n) {
     COOP_WCLK_FFS(0, 1);
     return 0;
 }
+/* (l10, the coordinator 26/12 22:1x and 27/12 00:42: none of it resident)
+   TTC's random band: no cycle to jump, a copy's whole gap replayed (70 s
+   behind: 4 of 8 in view out of phase up to 5 s after 1 s, k7clk 26/12),
+   so the stage's fade in may wait 2 s from the level's first frame (coop_
+   native/clock.inc's bound), not 1 s from our session's start. coop_wclk_
+   hold_frame runs before this (classes.inc's coop_world_pkg_frame: the
+   level's packages last) and takes its count to 1 s at our session's
+   start, each frame it is past it; here it is put back to the level's
+   count in the random band, and kept to that 1 s in the others (a band
+   that comes after our session's start, the authority's, too). Let go (0:
+   in phase, or counted down), it stays so. */
+static void coop_lv27_wclk_hold(void) {
+    u8 v = g_coop_fade_hold;
+    u16 k = (u16)OS_GetVBlankCount();
+    int t;
+    if (v == 0) {
+        s_wff.hh = 0; /* (none held, or let go: the next one's at a level's first frame) */
+        return;
+    }
+    if (s_wff.hh == 0) { /* (one begun: coop_wclk_hold_frame's count from the level's first frame, whole till our session) */
+        s_wff.hh = v > COOP_WCLK_FF_HOLD ? 1 : 3;
+        s_wff.v0 = (u16)(k - (2 * COOP_WCLK_FF_HOLD - v));
+        return;
+    }
+    if (s_wff.hh == 3 || !coop_world_on())
+        return;
+    t = 2 * COOP_WCLK_FF_HOLD - (u16)(k - s_wff.v0); /* (the level's count: 2 s from its first frame) */
+    if (s_wff.hh == 1) { /* (our session's start here: coop_wclk_hold_frame's 1 s from now) */
+        s_wff.hd = t > COOP_WCLK_FF_HOLD ? (u8)(t - COOP_WCLK_FF_HOLD) : 0;
+        s_wff.hh = 2;
+    }
+    if (g_level_entry_band != COOP_TTC_RANDOM)
+        t -= s_wff.hd; /* (1 s from our session's start) */
+    if (t < 0)
+        t = 0;
+    if (g_level_entry_band == COOP_TTC_RANDOM ? t > v : t < v)
+        g_coop_fade_hold = (u8)t;
+}
 /* (CoopLvPkg.frame) one whose gate has not come by for 2 frames given up
    (its actor gone, or no correction due); another band, other cycles */
 static void coop_lv27_wclk_ff_frame(void) {
     CoopWClkFf *c;
+    coop_lv27_wclk_hold();
     s_wff.F++;
     for (c = s_wff.c; c < s_wff.c + COOP_WCLK_FFN; c++)
         if (c->st != 0 && (u8)(s_wff.F - c->fr) > 2)

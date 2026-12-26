@@ -11,13 +11,17 @@
      for us holds (COOP_WTAKE_HOLD frames) coop_world_take gives 1; a lost ask gives 0 as long. Our asks and
      verdicts: COOP_WTAKE_MINE objects at once (two disputed in a row: a line of coins, two players on it).
    - A take that cannot go out (the queue full) is not taken: asked again at the next touch.
-   - Every COOP_WEV_TAKE about an object here goes to its class's event (CoopWorldClass.event, our verdicts
-     too): the class takes it on our verdict even if our player has left it (a cap puts our player's touch
-     back), and does what another's take means to its copy. The core removes no copy itself.
+   - Every take and verdict about an object here goes to its class's event (CoopWorldClass.event, our
+     verdicts too; not the asks, the authority's alone: coop_world_take_in): the class takes it on our verdict
+     even if our player has left it (a cap puts our player's touch back), and does what another's take means
+     to its copy. The core removes no copy itself.
    - The authority's book: the last COOP_WTAKE_BOOK takes, each with the unique_id of its copy there; an
      object made again (a respawning cap: a new actor, the same wid) is a new take. Emptied at a new level.
    - Not done (§11.7): a free take that loses a race (another's ask got there first) is not undone. Both
-     see each other within COOP_WTAKE_NEAR unless a puppet is more than ~500 units behind. */
+     see each other within COOP_WTAKE_NEAR unless a puppet is more than ~500 units behind.
+   - Not done: the book is the authority's only; a new authority starts with none, and may give again a
+     take the former one gave (an ask for an object its copy still has). Its death table bit would tell
+     (refuse a set one), at ~88 bytes here (get_level_part, s_actor_death_table): over the budget. */
 #include "game/stage/area_ids.h"
 #define COOP_WTAKE_NEAR (600 << 12)     /* another player this near the object: the authority decides */
 #define COOP_WTAKE_HOLD 60              /* frames an ask waits for its verdict, a verdict holds */
@@ -153,7 +157,8 @@ static void coop_world_take_in(const CoopWorldEv *e) {
         coop_wtake_verdict(e);
         return;
     }
-    coop_wtake_class(e); /* (another's take, or its ask) */
+    if (e->arg[1] != COOP_WTAKE_ASK)
+        coop_wtake_class(e); /* (another's free take; an ask is for the authority only) */
     if (coop_world_am_authority())
         coop_wtake_decide(e->wid, e->from, e->arg[1] == COOP_WTAKE_ASK);
 }

@@ -40,6 +40,10 @@ coop_crash_hold
 +coop_world_replay_hit
 +coop_ply_vulnerable
 +coop_g7a_route
+# coop_world/w_g7b.inc: the ARM ways in, on to the Thumb bodies (coop_g7b_hook's ldr pc pair into
+# dEnemyBase_c::kill_by_attack, mods/player_states.cpp's coop_player_fwd: b coop_g7b_fwd)
++coop_g7b_kill_by_attack
++coop_g7b_fwd
 +CoopWridePup::*
 # coop_native.cpp: callers of a retail body's copy (coop_hook's tramp: a code buffer called through a cast)
 +coop_take_damage

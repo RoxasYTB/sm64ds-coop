@@ -163,6 +163,15 @@ static struct {
     CoopWorldEv out[COOP_WPW_OUT];
 } s_wpw;
 static u16 s_wpw_swprof[1] = {PROFILE_HANSWITCH};
+/* (G6, w_ride.inc) a puppet put on a purple switch here calls its stood_on as its own floor query would: retail's
+   press (m_player_nearby, star_switch.cpp) for a player near it, a press of ours here (coop_wpw_find's switches: their
+   watch sends it) at the frame the puppet's records put it there, without the event's lag, or on a rim its presser
+   stands off. Its presser's console decides, by its event: here only our player presses (or not a player: as retail) */
+static void coop_wpw_sw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
+    if (other->actor_id_value == PROFILE_PLAYER && other != (dActor_c *)g_players[0])
+        return;
+    daObjSwitch_c::on_stood_upon(c, owner, other);
+}
 
 static int coop_wpw_known(void) { return s_w.on && s_w.authMask != 0xff; } /* (the authority picked with every member's frames known) */
 static int coop_wpw_am_auth(void) { return coop_wpw_known() && coop_world_am_authority(); }
@@ -207,6 +216,8 @@ static u32 coop_wpw_find(struct CoopWpwObj *t, u8 *n, int max, const u16 *prof, 
         }
         o->a = a;
         o->seen = 1;
+        if (a->actor_id_value == PROFILE_HANSWITCH)
+            ((daObjSwitch_c *)a)->m_mesh_collider.set_stood_on_callback(&coop_wpw_sw_stood);
     }
     for (k = 0; k < *n; k++)
         if (t[k].a == 0 && t[k].seen)

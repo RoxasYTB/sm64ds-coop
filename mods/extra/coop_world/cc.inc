@@ -43,6 +43,8 @@ static void coop_cc_out(dCc_c *cc, u32 id, u32 flags, int kind) {
     off = (s32)((u8 *)cc - (u8 *)t);
     if (off < 0 || off >= 0x800)
         return; /* (not a collider of its own) */
+    if (flags & COOP_WACT)
+        COOP_ACTOR_CINE(t) &= (u8)~7; /* (WP-S: our player's attack met it: what it sets off now is ours, coop_native/cine.inc) */
     if (kind == 2) {
         int aid = coop_world_aid_of(t);
         flags &= COOP_WACT; /* (its body against ours: each console plays its own) */
@@ -145,6 +147,8 @@ static void coop_cc_end(void) {
         cc = (dCc_c *)((u8 *)t + r->off);
         cc->hit_flags = r->flags;
         cc->other_owner = by->unique_id;
+        if (!r->ply)
+            COOP_ACTOR_CINE(t) = (u8)((COOP_ACTOR_CINE(t) & ~7) | (r->by + 1)); /* (WP-S: what this hit sets off is its player's cinematic) */
         ST(6);
     }
     s_w.repN = 0;

@@ -290,8 +290,8 @@ static void coop_star_camera_end(daStar_c *s) {
     if (q == COOP_STAR_CAM_NONE)
         return;
     s->m_cam_seq = COOP_STAR_CAM_NONE;
-    if (q == COOP_STAR_CAM_FLY_START || q == COOP_STAR_CAM_APPEAR_START || g_camera == 0)
-        return; /* not started: nothing held yet */
+    if (q == COOP_STAR_CAM_FLY_START || q == COOP_STAR_CAM_APPEAR_START || g_camera == 0 || COOP_CINE_QUIET(s))
+        return; /* not started: nothing held yet (another player's: never held here, coop_native/cine.inc) */
     coop_log(310, s_sync.F, s->mStarID, q);
     if (q < COOP_STAR_CAM_END) {
         g_camera->set_look_at(s->m_cam_look_at);

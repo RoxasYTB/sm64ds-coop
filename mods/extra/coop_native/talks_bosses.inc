@@ -156,6 +156,8 @@ extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success) {
     (void)b; (void)vf_success; /* (fBase_c's own is empty) */
     if ((void *)b == s_water_height_current)
         coop_water_height_out();
+    if (g_coop_cine_ctx)
+        coop_cine_out(b); /* (WP-S: our camera as that update found it, cine.inc) */
     coop_answer_restore();
     COOP_RNG_BACK();
 #if COOP_PERF

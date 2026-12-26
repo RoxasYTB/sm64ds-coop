@@ -97,9 +97,10 @@ static void COOP_WPT(open)(daObjTbox_c *b, int n, int quiet) {
         return;
     }
     b->m_is_last_chest = b->m_order == n; /* (its star 45 frames after, as retail) */
-    if (b->m_is_last_chest)
+    if (b->m_is_last_chest) {
+        COOP_ACTOR_CINE(b) = (u8)((COOP_ACTOR_CINE(b) & ~7) | g_coop_cine_ctx); /* (its toucher's: its star's cinematic its own) */
         b->spawn_sound_obj(0);
-    else
+    } else
         sound_play_bank2_2_d(NCS_SE_SYS_CORRECT_CHIME);
     play_bank3_sound_at_position(me != 0 && me->m_is_underwater ? NCS_SE_SCT_BOXOPEN_WATER : NCS_SE_SCT_BOXOPEN, &b->m_cam_space_pos);
     b->set_state(COOP_WPT_OPENING);
@@ -244,7 +245,9 @@ static int COOP_WPT(in)(const CoopWorldEv *e) {
             COOP_WPT(s).shocked &= (u8)~bit;
         } else if (wrong && by != (u32)coop_world_me())
             sound_play_bank2_2_d(NCS_SE_SYS_BUZZER); /* (another's wrong touch) */
+        g_coop_cine_ctx = (u8)((by & 3) + 1); /* (its toucher's cinematic, not the authority's) */
         ch = COOP_WPT(apply)(mask, COOP_WPT(s).pend, 0);
+        g_coop_cine_ctx = (u8)(e->from + 1);
         if (cool && (b = COOP_WPT(nth)(order, &n)) != 0) {
             b->m_state_timer = COOP_WPT_WRONG_FRAMES; /* (its buzzer 2 frames on, its 90 frames: retail's) */
             COOP_WPT(s).forced |= (u8)bit;

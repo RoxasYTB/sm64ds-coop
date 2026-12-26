@@ -227,9 +227,16 @@ static void coop_wps_red_check(u32 filter, s8 area) {
     if (n < COOP_WPS_RED_STAR && s_wps.redLong < COOP_WPS_RED_SETTLE)
         return;
     if (coop_wps_taken_of(filter) == 0 && coop_wps_star_near(filter, 0) == 0) {
+        u8 kc = g_coop_cine_ctx, t = 0;
+        for (k = 0; k < s_wps.nRed; k++)
+            if (((s_wps.red[k] >> 9) & 7) == filter)
+                t = (u8)((s_wps.red[k] >> 12 & 3) + 1); /* (the set's last coin's taker: its cinematic) */
         pos = marker->m_pos;
         pos.y += FX32_CONST(120);
-        if ((star = (daStar_c *)dActor_c::spawn(PROFILE_STAR, filter | 0x40, pos, 0, marker->m_area_id, -1)) == 0)
+        g_coop_cine_ctx = t;
+        star = (daStar_c *)dActor_c::spawn(PROFILE_STAR, filter | 0x40, pos, 0, marker->m_area_id, -1);
+        g_coop_cine_ctx = kc;
+        if (star == 0)
             return;
         if (area != star->m_area_id)
             star->m_area_id = -1;
@@ -517,6 +524,63 @@ static void coop_wps_resend_step(void) {
     }
 }
 
+#if COOP_DEBUG
+/* (the lab's, debug builds only: the camera rule's proof, read every frame by its watch, hot=) what our
+   console showed and let our player do at the end of the last frame: [0] g_global_timer [1] the level clock
+   [2] g_next_actor_update_mask [3] the camera's flags [4..6] its look [7..9] its place [10] its focus actor
+   [11] our player's state [12] its no-control kind | its input's held keys << 16 [13] its stick's magnitude
+   [14] the Chain Chomp: state | step << 8 | timer << 16 (0xffffffff: none) [15] its mark | chain broken << 8 |
+   its gate's disabled << 16 | its post's steps left << 24 [16] the newest star (the last in the actor list):
+   state | camera step << 16 (0xffffffff: none) [17..19] its place [20] its mark | unique id << 8 */
+#include "game/camera/camera.h"
+#include "engine/task/frame_counters.h"
+#include "engine/input/controller_state.h"
+#include "game/actors/enemy/chain_chomp.h"
+#include "game/actors/object/chain_chomp_fence.h"
+#include "game/actors/object/stump.h"
+extern dCamera_c *g_camera;
+extern unsigned int g_next_actor_update_mask;
+extern PadInputState g_controller_inputs[];
+extern "C" u32 g_coop_cine_dbg[24];
+u32 g_coop_cine_dbg[24];
+static void coop_wps_cine_dbg(daPly_c *me) {
+    u32 *d = g_coop_cine_dbg;
+    dCamera_c *c = g_camera;
+    daWanwan_c *w = (daWanwan_c *)dActor_c::find_with_actor_id(PROFILE_WANWAN, 0);
+    dActor_c *s, *t = 0;
+    for (s = dActor_c::find_with_actor_id(PROFILE_STAR, 0); s != 0; s = dActor_c::find_with_actor_id(PROFILE_STAR, s))
+        if (!s->should_be_killed)
+            t = s;
+    d[0] = (u32)g_global_timer;
+    d[1] = (u32)coop_world_clock();
+    d[2] = g_next_actor_update_mask;
+    if (c != 0) {
+        d[3] = c->m_flags;
+        d[4] = (u32)c->lookAt.x; d[5] = (u32)c->lookAt.y; d[6] = (u32)c->lookAt.z;
+        d[7] = (u32)c->pos.x; d[8] = (u32)c->pos.y; d[9] = (u32)c->pos.z;
+        d[10] = (u32)c->m_focus_actor;
+    }
+    d[11] = (u32)me->m_state;
+    d[12] = me->m_no_ctrl_kind | (u32)g_controller_inputs[0].held << 16;
+    d[13] = (u32)(u16)g_controller_inputs[0].mag;
+    d[14] = 0xffffffffu;
+    d[15] = 0;
+    if (w != 0 && !w->should_be_killed) {
+        daObjWanwanShutter_c *f = (daObjWanwanShutter_c *)dActor_c::find_with_id(w->m_fence_unique_id);
+        daObjPile_c *p = (daObjPile_c *)dActor_c::find_with_id(w->m_stump_unique_id);
+        d[14] = (u32)(u8)w->m_state | (u32)w->m_release_step << 8 | (u32)w->m_action_timer << 16;
+        d[15] = COOP_ACTOR_CINE(w) | (u32)w->m_chain_broken << 8 | (u32)(f != 0 ? f->m_disabled : 0xff) << 16 |
+                (u32)(p != 0 ? p->m_steps_left : 0xff) << 24;
+    }
+    d[16] = 0xffffffffu;
+    d[17] = d[18] = d[19] = d[20] = 0;
+    if (t != 0) {
+        d[16] = (u32)(u16)((daStar_c *)t)->m_state | (u32)((daStar_c *)t)->m_cam_seq << 16;
+        d[17] = (u32)t->m_pos.x; d[18] = (u32)t->m_pos.y; d[19] = (u32)t->m_pos.z;
+        d[20] = COOP_ACTOR_CINE(t) | (u32)t->unique_id << 8;
+    }
+}
+#endif
 /* ---- each frame, before the stage runs (coop_world_pkg_frame) ---- */
 #ifndef COOP_WPS_TEST
 #define COOP_WPS_TEST 0 /* 1 (a lab test build only: the tools' tst variant): g_coop_wps_test, at the end */
@@ -538,6 +602,9 @@ extern "C" void coop_wps_frame(void) {
     }
 #if COOP_WPS_TEST
     coop_wps_test_frame();
+#endif
+#if COOP_DEBUG
+    coop_wps_cine_dbg(me);
 #endif
     if (!coop_world_on()) {
         s_wps.mask = 0; /* (the next session's members get our state) */

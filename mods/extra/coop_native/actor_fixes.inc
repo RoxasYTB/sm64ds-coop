@@ -167,6 +167,8 @@ extern "C" int coop_sync_cull(dActor_c *a) {
     int rk;
 #endif
     g_closest_player_cache = 0; /* (before_behavior's: closest_player's answer, fresh) */
+    if (COOP_ACTOR_CINE(a) | g_coop_cine_ctx)
+        coop_cine_in(a); /* (WP-S: another player's cinematic, cine.inc) */
     if (!COOP_HOT.ownOk)
         coop_hot_own();
     own = id < 384 && (COOP_HOT.own[id >> 5] >> (id & 31) & 1);
@@ -826,6 +828,7 @@ extern "C" bool coop_before_init(dActor_c *a) {
     }
     if (!a->fBase_c::before_init_resources())
         return false;
+    coop_cine_born(a); /* (WP-S: a star, a key born in another player's cinematic, cine.inc) */
     if (a->actor_id_value == PROFILE_MIP)
         coop_mips_hook((daMip_c *)a);
     return true;

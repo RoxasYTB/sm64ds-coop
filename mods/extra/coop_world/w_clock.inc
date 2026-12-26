@@ -15,7 +15,7 @@
    catches up while stopped, unseen). A gap too long
    to replay (past COOP_WCLK_COPY_AT) is G2's net's: the whole state from its
    decider, below. */
-#define COOP_WCLK_FIX    24   /* corrections due at once */
+#define COOP_WCLK_FIX    32   /* corrections due at once (s_wc.shift's bits: 32 at most; a newcomer's burst, below) */
 #define COOP_WCLK_RUNS   48   /* an actor's extra updates a frame */
 #define COOP_WCLK_BUDGET 48   /* every actor's a frame: the ones in this console's view first (coop_wclk_fix) */
 #define COOP_WCLK_HRUNS  240  /* an actor in view's a frame while the fade in waits (g_coop_fade_hold): as many as
@@ -24,6 +24,10 @@
 #define COOP_WCLK_AHEAD  30   /* frames: or newer than our F by more (a member's clock a few frames behind its authority's: 5 seen in 4P) */
 #define COOP_WCLK_FAR    7200 /* frames (4 min): a gap past this is not replayed */
 #define COOP_WCLK_BAND_WAIT 300 /* frames (10 s): TTC's band not come by then, ours (w_clock_net.inc's TTC wait) */
+#define COOP_WCLK_BURST  64   /* frames (2 s): a session's first (a member came), from its frame 2 on: every CLOCK actor's
+                                 snapshot out once, then once more from frame 32 on (coop_wclk_want): the newcomer's fade
+                                 in waits for those in its view (coop_native/clock.inc), 1 s at most */
+#define COOP_WCLK_BURST_N 3   /* snapshots a frame meanwhile (of the scan's COOP_WSNAPS 4: one left for the others) */
 /* the lab's counters: 0 snapshots put, 1 taken, 2 dropped (too old, another
    session's), 3 corrections set, 4 frames held, 5 extra updates, 6 bands
    taken, 7 the largest gap seen (frames), 8 taken in phase (same tick at the
@@ -78,6 +82,7 @@ static struct { /* (one place: Thumb's literals) */
     u8 vruns;          /* this frame's extra updates of actors in this console's view */
     u16 vneed, vlast;  /* their updates due this frame (at most COOP_WCLK_RUNS each), the last frame's */
     u32 took[COOP_WID_DIDS / 32]; /* level objects whose decider's phase came (coop_wclk_take): the fade's hold */
+    u32 sent[COOP_WID_DIDS / 32]; /* (their decider) those whose snapshot went out in this round of the session's burst */
 #if COOP_WCLK_COPY
     u16 needN;
     u32 heapLo, uLo, uHi;           /* this console's pointers' and actors' numbers' bands (coop_wclk_bands) */
@@ -295,8 +300,11 @@ extern "C" int coop_wclk_fix(const dActor_c *a, s16 *err, int stop) {
     }
     if (e < 0)
         return -1;
-    if (stop == COOP_WCLK_FIX_SEEN && g_coop_fade_hold != 0) { /* (the fade in waits: in view, what the frame's time allows) */
-        s_wc.vneed = (u16)(s_wc.vneed + (e < COOP_WCLK_RUNS ? e : COOP_WCLK_RUNS));
+    if (g_coop_fade_hold != 0 && (stop == COOP_WCLK_FIX_SEEN || s_wc.vlast == 0)) {
+        /* (the fade in waits: in view, what the frame's time allows; the unseen ones too once those in view
+           had theirs: nothing is seen yet, and the corrections' places come free for the burst's next ones) */
+        if (stop == COOP_WCLK_FIX_SEEN)
+            s_wc.vneed = (u16)(s_wc.vneed + (e < COOP_WCLK_RUNS ? e : COOP_WCLK_RUNS));
         return e < COOP_WCLK_HRUNS ? e : COOP_WCLK_HRUNS;
     }
     n = COOP_WCLK_BUDGET - s_wc.runs;
@@ -360,16 +368,28 @@ extern "C" int coop_wclk_shift(dActor_c *a, int n) {
    when one copy stood still and the other ran: once every 256 frames (8 s)
    each, staggered by its id (the scan comes by every few frames), every 64
    while a member is new here (its first 20 s); 2 a frame at most (the
-   others' places), none while nobody else is here. */
+   others' places), none while nobody else is here. A session's first frames
+   (a member came: the session begins again, F from 0) are the newcomer's
+   fade in, which waits for the phase of each one in its view: from frame 2
+   on (its pick of us as the authority made: our first record came before)
+   each one goes once, at the scan's first look, COOP_WCLK_BURST_N a frame
+   (TTC's 57: 19 frames), and once more from frame 32 on (one lost, or taken
+   while the newcomer's corrections were all in use) */
 static int coop_wclk_want(const dActor_c *a) {
     u32 F = (u32)s_w.s.F, m = 0;
+    CoopWid w;
     int k;
-    if (s_wc.wantN >= 2)
+    if (s_wc.wantN >= COOP_WCLK_BURST_N)
         return 0;
     for (k = 0; k < 4; k++)
         if (k != (s_w.s.me & 3) && coop_w_has(k) && m != 63)
             m = s_w.inL[k] < 600 ? 63 : 255;
-    if (m == 0 || ((F + coop_world_wid(a) * 37) & m) >= 6)
+    if (m == 0)
+        return 0;
+    w = coop_world_wid(a);
+    if (F - 2 < COOP_WCLK_BURST - 2 && w < COOP_WID_DIDS && !(s_wc.sent[w >> 5] >> (w & 31) & 1))
+        s_wc.sent[w >> 5] |= 1u << (w & 31); /* (the burst: not sent yet in this round) */
+    else if (s_wc.wantN >= 2 || ((F + w * 37) & m) >= 6)
         return 0;
     s_wc.wantN++;
     return 1;
@@ -425,6 +445,7 @@ extern "C" void coop_wclk_frame(void) {
         s_wc.shift = 0;
         s_wc.level = s_w.s.level;
         MI_CpuClear8(s_wc.took, sizeof(s_wc.took));
+        MI_CpuClear8(s_wc.sent, sizeof(s_wc.sent));
 #if COOP_WCLK_COPY
         MI_CpuClear8(s_wc.need, sizeof(s_wc.need));
         s_wc.needN = 0;
@@ -437,6 +458,8 @@ extern "C" void coop_wclk_frame(void) {
 #endif
 #endif
     }
+    if (s_w.s.F == COOP_WCLK_BURST / 2)
+        MI_CpuClear8(s_wc.sent, sizeof(s_wc.sent)); /* (the burst's second round: one lost, or come before its pick) */
     s_wc.lastF = s_w.s.F;
     s_wc.runs = s_wc.wantN = s_wc.vruns = 0;
     s_wc.vlast = s_wc.vneed;

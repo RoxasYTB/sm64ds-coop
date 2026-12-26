@@ -31,6 +31,8 @@ static struct { /* (one place: Thumb's literals) */
     u8 more;         /* its extra updates */
     u8 hold, hf, hpend; /* the fade in waits (ours: g_coop_fade_hold); its frames; the last frame's CLOCK actors
                            in view out of phase (coop_wclk_unready) */
+    u8 hran, hok;       /* an actor ran the last frame (none: the level's first, just made); frames in a row with
+                           actors run and none of those out of phase */
     s8 lv;           /* the last frame's level */
 } s_wn;
 #if COOP_DEBUG
@@ -60,6 +62,7 @@ extern "C" int coop_wclk_cull(dActor_c *a) {
     u8 hi = COOP_ACTOR_TICK_HI(a);
     int r = coop_sync_cull(a);
     u32 id = a->actor_id_value;
+    s_wn.hran = 1; /* (the fade's hold: the stage's actors run) */
     if (id < 384 && (g_coop_wclk_bits[id >> 5] >> (id & 31) & 1)) {
         COOP_ACTOR_TICK_HI(a) |= hi & 0xf8;
         if (s_wn.hold != 0 && !(CamBits(a) & 1) && s_wn.hpend != 255 && coop_wclk_unready(a))
@@ -88,9 +91,13 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
    test), g_coop_fade_hold (coop_pace.cpp's: vblanks, the fade's colour on both
    screens meanwhile) is set; it is let go once no CLOCK actor in this
    console's view is out of its decider's phase (coop_wclk_unready, counted by
-   the last frame's gates) and every blob of the visit is whole (B's
-   coop_share_pending: what went over there gone here too), or counted down.
-   Meanwhile those in view have their extra updates first, as many as
+   the last frame's gates) two frames in a row with the stage's actors run
+   (the level's first frame makes them, their gates run from the next: none
+   counted then is no proof; G12 26/12, the user's TTC clip) and every blob
+   of the visit is whole (B's coop_share_pending: what went over there gone
+   here too), or counted down. The authority sends every CLOCK actor's
+   phase in the session's first frames (w_clock.inc's burst). Meanwhile those
+   in view have their extra updates first, then the unseen ones, as many as
    COOP_WCLK_HOLD_T of a frame's time allows (coop_wclk_runs), half of it on
    from a frame that went past its 2 vblanks (a frame stays within 33 ms) */
 #define COOP_WCLK_HOLD      60    /* vblanks (1 s) at most */
@@ -109,20 +116,24 @@ static int coop_wclk_others_in(void) { /* another console's player here, by its 
     return 0;
 }
 static void coop_wclk_hold_frame(u32 t) {
-    u8 p = s_wn.hpend;
-    s_wn.hpend = 0;
+    u8 p = s_wn.hpend, ran = s_wn.hran;
+    s_wn.hpend = s_wn.hran = 0;
     if (g_current_sublevel != s_wn.lv || s_level_age < s_wn.la) { /* a level's first frame */
         s_wn.lv = g_current_sublevel;
         s_wn.hold = 0;
         if (s_level_age < 4 && (coop_wclk_others_in() || COOP_WCLK_HOLD_MORE())) {
             g_coop_fade_hold = COOP_WCLK_HOLD;
             s_wn.hold = 1;
-            s_wn.hf = 0;
+            s_wn.hf = s_wn.hok = 0;
             s_wn.htmax = COOP_WCLK_HOLD_T;
             COOP_WCLK_HS(0, 1);
         }
     } else if (s_wn.hold != 0) {
         COOP_WCLK_HS(3, 1);
+        if (p != 0 || !ran)
+            s_wn.hok = 0; /* (one out of phase, or no actor ran: the level's first frame, its actors just made) */
+        else if (s_wn.hok < 255)
+            s_wn.hok++;
         if (s_wn.ht != 0 && t - s_wn.tl > COOP_WCLK_HOLD_LATE) { /* (one with extra updates: not a load's) */
             s_wn.htmax >>= 1;
             COOP_WCLK_HS(4, 1);
@@ -131,10 +142,11 @@ static void coop_wclk_hold_frame(u32 t) {
             COOP_WCLK_HS(2, 1);
             COOP_WCLK_HS(5, p);
             g_coop_fade_hold = s_wn.hold = 0;
-        } else if (p == 0 && !COOP_WCLK_HOLD_MORE()) {
+        } else if (s_wn.hok >= 2 && !COOP_WCLK_HOLD_MORE()) { /* (two frames in a row: a CLOCK actor made with
+                                                                  the others runs a frame after them at most) */
             COOP_WCLK_HS(1, 1);
             g_coop_fade_hold = s_wn.hold = 0;
-        } else if (p == 0) {
+        } else if (s_wn.hok >= 2) {
             COOP_WCLK_HS(6, 1); /* (in phase in view: held for a blob alone) */
         }
         s_wn.hf++;

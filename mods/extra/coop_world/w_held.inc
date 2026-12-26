@@ -69,6 +69,7 @@ u16 g_coop_held_st[24]; /* (lab) */
 #define COOP_WH_NET 30       /* frames a record's heldWid must say otherwise before it is followed */
 #define COOP_WH_STILL 8      /* frames a thrown object stays put: landed */
 #define COOP_WH_FLY 300      /* frames a thrown object is its thrower's at most */
+#define COOP_WH_LEDGE (64 << 12) /* a copy this far under its decider's snapshot: off a ledge it stands on */
 /* (times are frames gone by, unsigned: (u32)(s_w.s.F - then). A member's arrival puts F back to 0
    (coop_sync_reset), and a time taken before it is then long past, not ahead) */
 #define COOP_WH_OFF_NONE 0xffff
@@ -664,7 +665,16 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
 }
 
 /* the snapshot of a held class: none while in a player's hands (the hands
-   say where), and only its thrower's while it flies */
+   say where), and only its thrower's while it flies. A copy fallen off a
+   ledge its decider's stands on is put there, still: three quarters of the
+   gap a snapshot (coop_world_take_pos) lift it into the ledge's wall, and it
+   falls back before the next one, never up again (CCM's baby penguin at its
+   platform's south edge: y 3160-3290 against 3398 for 5 s, g5w12; it fell
+   there fleeing, before any grab, and after a release played 4-9 units past
+   where its thrower's stopped). Only while its decider's keeps its height,
+   on level ground: one on its way up is a hop, its copy kept smoothed, and
+   one falling is above a copy falling with it, its snapshot frames old (a
+   thrown one's coming down: |speed| x age past 64 units) */
 static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
     CoopWid w = coop_world_wid(a);
     const CoopWhTok *t = coop_wh_tok(w);
@@ -673,6 +683,14 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
     if (t != 0 && (t->st == COOP_WH_HELD || t->rel != 0 ||
                    (t->st == COOP_WH_FLYING && coop_world_owner(w) != t->holder)))
         return;
+    if (d[9] == 0 && ((s32)(s16)coop_w_get16(d + 2) << 12) - a->m_pos.y > COOP_WH_LEDGE) { /* (d[9]: its decider's height a frame, coop_world_put_pos) */
+        coop_wh_put_at(a, d); /* (the snapshot's place: x, y, z its first 6 bytes, coop_world_put_pos) */
+        a->m_angle.y = (s16)coop_w_get16(d + 6);
+        a->m_horz_speed = 0;
+        a->m_speed.y = 0;
+        HST(23);
+        return;
+    }
     coop_world_take_pos(a, d, age);
 }
 extern "C" int coop_world_held_by(CoopWid w) {

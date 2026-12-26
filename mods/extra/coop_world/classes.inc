@@ -10,6 +10,7 @@
 #include "coop_world/w_ride.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+#include "coop_world/w_take.inc" /* the takes (CORE-API.md §11.7: coop_world_take; WP-K's, B's to review) */
 #include "coop_world/w_cap.inc" /* WP-K: the caps */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
@@ -207,6 +208,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_wtake_frame(); /* the takes (w_take.inc) */
     coop_wcap_frame(); /* WP-K */
     coop_world_lv_frame();
 }
@@ -214,6 +216,8 @@ extern "C" void coop_world_pkg_frame(void) {
 static void coop_world_pkg_play(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
     if (e->type == COOP_WEV_PLY) coop_g7a_play(e); /* G7a: a member's player's flags */
+    if (e->type == COOP_WEV_TAKE)
+        coop_world_take_in(e); /* the takes (w_take.inc) */
     (void)coop_world_lv_play(e);
 }
 /* our player's collider met cc of t (w its id; kind 2: a puppet, w its aid)

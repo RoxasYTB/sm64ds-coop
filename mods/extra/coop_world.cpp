@@ -132,7 +132,7 @@ extern "C" dActor_c *coop_world_find(CoopWid w) {
 }
 
 /* ---- events ---- */
-static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 6, 0, 8, 8, 4, 8}; /* (..., CLASS, LEVEL, PLY, ACT) */
+static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 6, 0, 8, 8, 4, 8, 8, 2}; /* (..., CLASS, LEVEL, PLY, ACT, PLACE, TAKE) */
 extern "C" int coop_world_ev_len(int type) { return (u32)type < COOP_WEV_N ? s_wev_len[type] : -1; }
 extern "C" int coop_world_send(const CoopWorldEv *e) {
     if (!s_w.on || (u32)e->type - 1 >= COOP_WEV_N - 1)

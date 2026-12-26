@@ -334,7 +334,8 @@ static void coop_g7a_mole_event(dActor_c *a, const CoopWorldEv *ev) {
             p->m_has_turn = 1;
     } else if (ev->arg[0] == COOP_G7A_MOLE_UP && ev->arg[3] == m->m_times_hit) { /* (else a hit came first: a late word) */
         m->m_angle.y = (s16)v;
-        COOP_G7A_MOLE_GO_UP(m) = 1;
+        if (m->m_state != da_choropu_st_emerge) /* (coming up here already: the word of a decider that took it meanwhile) */
+            COOP_G7A_MOLE_GO_UP(m) = 1;
     } else if (ev->arg[0] == COOP_G7A_MOLE_MOVE && v >= da_choropu_st_throw_rock && v <= da_choropu_st_leap) {
         if (COOP_G7A_MOLE_WAIT(m) && m->m_state == da_choropu_st_wait) { /* (up here, looking round for it) */
             if (v != da_choropu_st_wait)

@@ -1147,8 +1147,10 @@ static void coop_lv31_wpw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
 static void coop_lv31_wpw_frame(void) {
     daObjHatenaSwitch_c *s;
     dActor_c *a;
+#if !COOP_DEBUG
     if (s_wpw_lv31_st == 2)
         return;
+#endif
     a = dActor_c::find_with_actor_id(PROFILE_HATENA_SWITCH, 0);
     if (a == 0 || a->should_be_killed)
         return;
@@ -1157,26 +1159,26 @@ static void coop_lv31_wpw_frame(void) {
         s->m_static_mesh_collider.set_stood_on_callback(&coop_lv31_wpw_stood);
         s_wpw_lv31_st = 1;
     }
+    if (s_wpw_lv31_st != 2 && (g_save_block.file.file_flags & FILE_FLAG_QUESTION_SWITCH_PRESSED)) {
+        s_wpw_lv31_st = 2;
+        WPW_VF(eF);
+        if (s->m_active_mesh_collider == &s->m_static_mesh_collider) { /* (not pressed here, nor down at its start) */
+            if (s->m_static_mesh_collider.is_enabled())
+                s->m_static_mesh_collider.disable();
+            s->m_active_mesh_collider = &s->m_moving_mesh_collider;
+            ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_A, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
+            ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_B, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
+            ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_C, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
+            ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_D, s->m_pos.x, s->m_pos.y, s->m_pos.z);
+#if COOP_DEBUG
+            g_coop_wpw_view.flags |= 1; /* (down by the flag: another's press) */
+#endif
+        }
+    }
 #if COOP_DEBUG
     g_coop_wpw_view.sw[0] = s_wpw_lv31_st;
     g_coop_wpw_view.sw[1] = s->m_active_mesh_collider == &s->m_moving_mesh_collider;
     g_coop_wpw_view.sw[2] = (u8)(s->m_anm_model.curr_frame >> 12);
-#endif
-    if (!(g_save_block.file.file_flags & FILE_FLAG_QUESTION_SWITCH_PRESSED))
-        return;
-    s_wpw_lv31_st = 2;
-    WPW_VF(eF);
-    if (s->m_active_mesh_collider != &s->m_static_mesh_collider)
-        return; /* (pressed here, or down at its start) */
-    if (s->m_static_mesh_collider.is_enabled())
-        s->m_static_mesh_collider.disable();
-    s->m_active_mesh_collider = &s->m_moving_mesh_collider;
-    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_A, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
-    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_B, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
-    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_C, s->m_pos.x, s->m_pos.y + FX32_CONST(100), s->m_pos.z);
-    ParticleFx::EffectSystem::new_simple(PTCL_HATENA_SWITCH_PRESS_D, s->m_pos.x, s->m_pos.y, s->m_pos.z);
-#if COOP_DEBUG
-    g_coop_wpw_view.flags |= 1;
 #endif
 }
 CoopLvPkg coop_lv31_wpw = {COOP_LV_MAGIC, SUBLEVEL_HABATAKE, {0, 0, 0}, 0, coop_lv31_wpw_frame, 0, 0, 0, 0, 0};

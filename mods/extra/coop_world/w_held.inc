@@ -60,6 +60,8 @@ u16 g_coop_held_st[20]; /* (lab) */
 #define COOP_WH_NET 30       /* frames a record's heldWid must say otherwise before it is followed */
 #define COOP_WH_STILL 8      /* frames a thrown object stays put: landed */
 #define COOP_WH_FLY 300      /* frames a thrown object is its thrower's at most */
+/* (times are frames gone by, unsigned: (u32)(s_w.s.F - then). A member's arrival puts F back to 0
+   (coop_sync_reset), and a time taken before it is then long past, not ahead) */
 #define COOP_WH_OFF_NONE 0xffff
 #define COOP_WH_SWIM_STEP_GRAB 7      /* PLAYER_SWIM_STEP_GRAB: its end writes m_held_obj unchecked */
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
@@ -116,7 +118,8 @@ static CoopWhTok *coop_wh_new(CoopWid w) {
             old = c;
             break;
         }
-        if (c->st != COOP_WH_HELD && (old == 0 || old->st > c->st || (old->st == c->st && c->F - old->F < 0)))
+        if (c->st != COOP_WH_HELD && (old == 0 || old->st > c->st ||
+                                      (old->st == c->st && (u32)(s_w.s.F - c->F) > (u32)(s_w.s.F - old->F))))
             old = c;
     }
     if (old == 0)
@@ -409,7 +412,7 @@ static void coop_wh_frame(void) {
             continue;
         a = coop_world_find(t->wid);
         if (a == 0 || a->should_be_killed) {
-            if (t->st != COOP_WH_HELD || s_w.s.F - t->F > COOP_WH_FLY) {
+            if (t->st != COOP_WH_HELD || (u32)(s_w.s.F - t->F) > COOP_WH_FLY) {
                 t->wid = COOP_WID_NONE; /* (gone: broken, exploded, eaten) */
                 continue;
             }
@@ -431,7 +434,7 @@ static void coop_wh_frame(void) {
             s32 d = coop_w_abs(a->m_pos.x - a->m_prev_pos.x) + coop_w_abs(a->m_pos.y - a->m_prev_pos.y) +
                     coop_w_abs(a->m_pos.z - a->m_prev_pos.z);
             t->still = d < (2 << 12) ? (u8)(t->still + 1) : 0;
-            if (t->rel == 0 && (t->still >= COOP_WH_STILL || s_w.s.F - t->F > COOP_WH_FLY)) {
+            if (t->rel == 0 && (t->still >= COOP_WH_STILL || (u32)(s_w.s.F - t->F) > COOP_WH_FLY)) {
                 t->st = COOP_WH_FREE; /* landed: anyone's again */
                 HST(15);
             }

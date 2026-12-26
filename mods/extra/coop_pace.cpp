@@ -855,7 +855,7 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
 #if COOP_NOLS && COOP_DEBUG
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #endif

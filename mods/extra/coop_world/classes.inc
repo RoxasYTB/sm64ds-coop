@@ -6,6 +6,7 @@
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
 #include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
+#include "coop_world/w_g7b.inc" /* G7b: the puppet as its player's hand, player against player */
 #include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
 #include "coop_world/w_ride.inc"
 
@@ -202,18 +203,21 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_g7b_frame(); /* G7b: the holds and the mouths shown, our replays' answers */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
 static void coop_world_pkg_play(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
     if (e->type == COOP_WEV_PLY) coop_g7a_play(e); /* G7a: a member's player's flags */
+    if (e->type == COOP_WEV_ACT) coop_g7b_play(e); /* G7b: a member's player's acts */
     (void)coop_world_lv_play(e);
 }
 /* our player's collider met cc of t (w its id; kind 2: a puppet, w its aid)
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
     /* (the resident packages' lines: here) */
+    if (coop_g7b_meet(cc, t, w, flags, kind)) return 1; /* G7b: a hit on a puppet, its own act */
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */

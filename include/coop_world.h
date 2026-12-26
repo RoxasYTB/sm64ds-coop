@@ -398,6 +398,37 @@ int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from it
                                            its tick its decider's still: n more updates now (COOP_WCLK_RUNS a frame)
                                            or it waits |n| frames, on any console, its decider's too; 0: not a CLOCK
                                            actor here, |n| past COOP_WCLK_SHIFT_MAX, or no place (next frame) */
+/* ---- G7b's (mods/extra/coop_world/w_g7b.inc), and its player side in Thumb in retail's room (mods/player_states.cpp) ---- */
+#define COOP_G7B_ACT_GRAB  7  /* (COOP_WEV_ACT codes) wid: the aid whose Wario holds us now */
+#define COOP_G7B_ACT_THROW 8  /* wid: the aid our Wario let go of: arg[1..2] its horizontal speed, 3..4 its vertical one
+                                 (1/16 units), 5..6 the angle */
+#define COOP_G7B_ACT_DROP  9  /* wid: the aid whose Wario held us: we are out of its hands */
+#define COOP_G7B_MOUTH_TTL 90 /* frames a puppet held in a Yoshi's mouth waits for its truth */
+typedef struct CoopG7bMouth { u8 eat, hide; } CoopG7bMouth; /* a puppet held, by aid: what its eater decided, till its truth shows it */
+extern CoopG7bMouth g_coop_g7b_mouth[4];
+#define COOP_G7B_VJ_ASKED 0x01 /* (a verdict's bits) jumped_on_by_player was asked */
+#define COOP_G7B_VJ_YES   0x02
+#define COOP_G7B_VB_ASKED 0x04 /* bumped_underneath_by_player was asked */
+#define COOP_G7B_VB_YES   0x08
+#define COOP_G7B_VK_POSE  0x10 /* kill_by_attack: our angle and place then */
+void coop_g7b_ev(int code, u16 wid, CoopWorldEv *e); /* a COOP_WEV_ACT, cleared */
+int  coop_g7b_jumped_retail(const dActor_c *self, const dCc_c *clsn, const daPly_c *player); /* the base game's stomp test */
+int  coop_g7b_bumped_retail(const dActor_c *self, const daPly_c *player); /* ...and its bump from below */
+int  coop_g7b_ask(const dActor_c *self, const daPly_c *player, int r, u32 ask); /* an object's reaction asked one of
+                                                   them (its answer r): noted, or a puppet's console's answer */
+void coop_g7b_pressed(daPly_c *v, int ours);         /* the victim's half of a stomp on its head (ours: its own) */
+int  coop_g7b_contact(daPly_c *self);                /* daPly_c::update_player_contact's body */
+int  coop_g7b_contact_retail(daPly_c *self, daPly_c *other); /* ...the base game's, alone */
+int  coop_g7b_swallow(daPly_c *self, daPly_c *other); /* daPly_c::try_swallow_player's body */
+int  coop_g7b_grab(daPly_c *me, daPly_c *w, int aid); /* Wario's grab (its PHIT) on our player: 1 taken */
+void coop_g7b_unhold(daPly_c *h, daPly_c *p);         /* h holds p no more (what shows here) */
+void coop_g7b_safe(daPly_c *p, const dActor_c *g);   /* p let go by g: from a safe place */
+#if COOP_STATS
+extern u32 g_coop_g7b_st[29];                         /* (the lab's counters: w_g7b.inc) */
+#define G7ST(i) (g_coop_g7b_st[i]++)
+#else
+#define G7ST(i) ((void)0)
+#endif
 
 #ifdef __cplusplus
 }

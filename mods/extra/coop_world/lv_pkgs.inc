@@ -8,8 +8,10 @@
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_race, 0)  /* WP-R: Koopa the Quick (w_race.inc) */
+COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_g6, 0) /* (G6, w_ride.inc: CCM's ski lift, its nearest player's) */
 COOP_LV(SUBLEVEL_SNOW_SLIDER, coop_lv11_race, 0)  /* WP-R: the racing penguin, the slider manager */
 COOP_LV(SUBLEVEL_CAVE, coop_lv13_g6, 0) /* (G6, w_ride.inc: HMC's arrow lift, its rider's) */
+COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_g6, 0) /* (G6, w_ride.inc: LLL's ring, its nearest player's) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_race, 0)  /* WP-R: Koopa the Quick */
 COOP_LV(SUBLEVEL_PEACH_SLIDER, coop_lv29_race, 0) /* WP-R: the slide's star */
 #if COOP_WCLK_COPY == 2 /* (G12) G2's net, its code in each of these overlays (coop_world/w_clock.inc's end, the same list) */

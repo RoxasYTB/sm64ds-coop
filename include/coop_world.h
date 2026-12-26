@@ -314,8 +314,8 @@ typedef struct CoopLvPkg {
                                    a lift its rider steers). (HOOKS.md coord-bits: 0x40 and 0x20 G6's, 0x80 G12's COOP_WCF_TICK) */
 #define COOP_WSTATE_FOOT 0xf0   /* COOP_WEV_STATE key: the sender's player landed on wid: arg[1] the collider, arg[2..3] the level clock
                                    (keys 0xf0-0xff: G6's, on every class) */
-#define COOP_WSTATE_GO   0xf1   /* COOP_WEV_STATE key: the sender's player made wid leave (a lift that waits for its rider, G12's
-                                   CLOCK PATH_LIFT): arg[1..2] its tick then (COOP_ACTOR_TICK); again every 2 s while it travels */
+#define COOP_WSTATE_GO   0xf1   /* COOP_WEV_STATE key: the sender's player made wid leave (an object that waits for its passenger,
+                                   G12's CLOCK actors: w_ride.inc's list): arg[1..2] its tick then (COOP_ACTOR_TICK); again every 2 s while it travels */
 void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e); /* (with G12) coop_world_pkg_clock_ev passes COOP_WSTATE_GO here */
 void coop_world_ride_puppet(daPly_c *p);                      /* a puppet's update (coop_puppet_behavior): on its floor here, the floor told */
 int  coop_world_ride_foot_ev(dActor_c *a, const CoopWorldEv *e); /* a COOP_WCF_FOOT class's event: 1 if it was a landing */

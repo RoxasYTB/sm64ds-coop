@@ -95,7 +95,8 @@ struct CoopB2 {
     u16 hold2;          /* 24 (Eyerok's body held picking; King Whomp off his back) */
 #if COOP_DEBUG
     s8 here[3];         /* 26 its HP here at our last look (-1: not known) (the lab) */
-    u8 pad2[3];         /* 29 */
+    u8 dbg[3];          /* 29 (the lab, the Wiggler: its talker's aid, the last talk end taken (from << 4 | its
+                                 state then), that end's HP) */
     u32 addr;           /* 32 its actor (the lab) */
 #endif
 };
@@ -835,15 +836,18 @@ B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_ops)
 static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     /* its talks with our player: their start (its intro: the others' may not have begun it) and their
-       end out (its retail wait is a one-frame step), with the HP it is at (the hit it ends) */
+       end out (its retail wait is a one-frame step), with its HP (the hit that talk was for) */
     if (g->m_state == B2_WIG_MOVE_STOP && s->st != B2_WIG_MOVE_STOP && g->m_player == ours && !(s->sent & B2_SENT_INTRO)) {
         coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
         s->sent |= B2_SENT_INTRO;
     }
     if ((s->st == B2_WIG_DAMAGETALK || s->st == B2_WIG_MOVE_STOP) && g->m_state != s->st && g->m_player == ours)
-        coop_b2_send(s->wid, B2_TALK, s->st == B2_WIG_MOVE_STOP ? B2_TALK_INTRO : B2_TALK_DAMAGE, 1, (u8)s->hp[0]);
-    if (g->m_state != s->st)
+        coop_b2_send(s->wid, B2_TALK, s->st == B2_WIG_MOVE_STOP ? B2_TALK_INTRO : B2_TALK_DAMAGE, 1, (u8)(g->m_health - 1));
+    if (g->m_state != s->st) {
         s->hold = 0; /* (a state its retail update took: its wait from now) */
+        if (s->st == B2_WIG_DAMAGETALK || s->st == B2_WIG_MOVE_STOP)
+            s->talkEnd = 0; /* (an end taken after our last look, its talk left since by the retail wait: not the next one's) */
+    }
     if (coop_b2_puppet(g->m_player)) {
         if (g->m_state == B2_WIG_DEMOCALL) { /* (its box would open on the puppet: ours) */
             g->set_state(B2_WIG_MOVE_STOP);
@@ -869,6 +873,9 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     }
     s->st = (u8)g->m_state;
     s->sub = 0;
+#if COOP_DEBUG
+    s->dbg[0] = (u8)coop_world_aid_of((const dActor_c *)g->m_player);
+#endif
 }
 /* down to hp: its own damage, aid's player its stomper */
 static void coop_b2_wig_force(daHanachan_c *g, CoopB2 *s, int hp, int aid) {
@@ -889,11 +896,16 @@ static void coop_b2_wig_event(daHanachan_c *g, CoopB2 *s, const CoopWorldEv *e, 
         s->hold = 0;
         B2ST(9);
     }
-    /* an end only for the talk ours still holds: past it (its retail wait saw the puppet's held step),
-       or another hit's, it would end the next talk at its start */
-    if (e->arg[2] == 1 && q == g->m_player && (s8)e->arg[3] == s->hp[0] &&
-        (g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK || g->m_state == B2_WIG_MOVE_STOP))
+    /* an end only for the talk ours still holds, at that hit's HP: past it (its retail wait saw the puppet's
+       held step), or another hit's, it would end the next talk at its start */
+    if (e->arg[2] == 1 && q == g->m_player && (s8)e->arg[3] == g->m_health - 1 &&
+        (g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK || g->m_state == B2_WIG_MOVE_STOP)) {
         s->talkEnd = e->arg[1];
+#if COOP_DEBUG
+        s->dbg[1] = (u8)(e->from << 4 | (g->m_state & 15));
+        s->dbg[2] = e->arg[3];
+#endif
+    }
 }
 
 static int coop_lv26_hp(dActor_c *a, int part) { return part != 0 ? -1 : ((daHanachan_c *)a)->m_health - 1; }

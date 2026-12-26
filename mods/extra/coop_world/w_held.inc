@@ -695,6 +695,14 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
         HST(23);
         return;
     }
+    if ((s8)d[9] < 0) /* its decider's falling: where it goes from there is not foretold, in x, y or z (it may land, or
+        stop by an edge): at age 0, coop_world_take_pos takes the snapshot's place, its speed unused. Our copy's own
+        gravity and steps play the fall; foretold (two frames of the snapshot's speed), one taken as it lands put our
+        copy under its floor, past the edge it stopped by (CCM's baby penguin set down at its platform's south edge: 46
+        under and 12 past the edge in a frame, g5w13; y alone not foretold, still 2 runs in 3, g5w15; G7b's review).
+        (So is one going down any slope: coop_world_put_pos's >> 12 makes any descent -1. Two frames behind at its walk's
+        speed at most) */
+        age = 0;
     coop_world_take_pos(a, d, age);
 }
 extern "C" int coop_world_held_by(CoopWid w) {

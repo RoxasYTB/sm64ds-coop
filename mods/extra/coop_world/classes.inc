@@ -154,8 +154,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
     /* G7a (COUVERTURE §4 group 5): the enemies no package had, walkers like the Goomba; the
-       Pokey, Mr. Blizzard and Mr. I their own way, the ones that stand still and answer the
-       nearest player none (coop_world/w_g7a_foes.inc) */
+       Pokey, Mr. Blizzard, Mr. I and the Monty Moles their own way, the ones that stand still
+       and answer the nearest player none (coop_world/w_g7a_foes.inc) */
     COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
     COOP_WCLASS_WALKER(PROFILE_MENBO),
     COOP_WCLASS_WALKER(PROFILE_PROPELLER_HEYHO),
@@ -175,6 +175,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
     {PROFILE_SANBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_pokey_put, coop_g7a_pokey_take, 0},
     {PROFILE_SNOWMAN, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_g7a_snowman_take, 0, coop_g7a_snowman_want},
     {PROFILE_EYEKUN, 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_eyk_put, coop_g7a_eyk_take, coop_g7a_eyk_event},
+    {PROFILE_CHOROPU, 0, COOP_WCF_NEAREST | COOP_WCF_CLAIM, 0, 0, coop_g7a_mole_event},
     /* G6 (puppets standing on objects, w_ride.inc): the seesaws' tilt from
        the one on them; the blocks that fall and the lifts that latch their
        rider hear a landing by event too (HMC's arrow lift: w_ride.inc's level package) */

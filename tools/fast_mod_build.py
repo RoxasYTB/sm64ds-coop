@@ -230,6 +230,58 @@ def strip_dup_rtti(obj_path):
     return changed
 
 
+def rom_vtable_at_point(name):
+    """A vtable the ROM holds at its address point (a dsd gap object's: its header, 0 and the _ZTI, labelled apart):
+    the word at its label is its first slot, a pointer the ROM relocates (a header's first word is a plain offset)."""
+    import layout
+    return any(layout.relocs(m).get(s.addr) is not None for m, s in layout.all_symbol_names().get(name, ()))
+
+
+def extra_vtables(obj_path):
+    """mods/extra has no stock object to learn from: its references to a vtable the ROM holds at its address point
+    (rom_vtable_at_point) take our compiler's 8 bytes of header off here, as coop_fit's do (WP-B4 73cfd8b; B4, in
+    coop_error.o: CoopErCallback's typeinfo vptr, and its base's vptr while `CoopErCallback cb` is built). Runs
+    after strip_dup_rtti: a dropped duplicate's relocations are empty. In place, like strip_dup_rtti (the object
+    is kept until its source changes). Returns {name: references moved}."""
+    raw = bytearray(obj_path.read_bytes())
+    elf = ELFFile(io.BytesIO(raw))
+    symtab = elf.get_section_by_name(".symtab")
+    if symtab is None:
+        return {}
+    point, moved = {}, {}
+    for sec in elf.iter_sections():
+        if sec["sh_type"] not in ("SHT_REL", "SHT_RELA") or not sec["sh_size"]:
+            continue
+        ent = sec["sh_entsize"] or (12 if sec["sh_type"] == "SHT_RELA" else 8)
+        for off in range(sec["sh_offset"], sec["sh_offset"] + sec["sh_size"], ent):
+            r_offset, r_info = struct.unpack_from("<II", raw, off)
+            if r_info & 0xff != 2:  # R_ARM_ABS32
+                continue
+            sym = symtab.get_symbol(r_info >> 8)
+            if not sym.name.startswith("_ZTV") or sym["st_shndx"] != "SHN_UNDEF":
+                continue
+            if sec["sh_type"] == "SHT_REL":
+                sys.exit(f"!! {obj_path.name}: a REL relocation to {sym.name} (extra_vtables reads RELA addends only)")
+            addend = struct.unpack_from("<i", raw, off + 8)[0]
+            if addend < 8:
+                continue
+            if sym.name not in point:
+                point[sym.name] = rom_vtable_at_point(sym.name)
+            if not point[sym.name]:
+                continue
+            if addend != 8:  # (the object stays between builds: only our +8 moves, to +0, so twice is once)
+                sys.exit(f"!! {obj_path.name}: {sym.name}{addend:+#x} refers into the slots of a vtable the ROM holds "
+                         f"at its address point (extra_vtables moves the vptr, +0x8, only)")
+            if os.environ.get("COOP_ZTV_LOG"):  # (each one moved, for a look)
+                log(f"ztv {obj_path.name} {elf.get_section(sec['sh_info']).name}+{r_offset:#x} "
+                    f"{sym.name}{addend:+#x} -> {addend - 8:+#x}")
+            struct.pack_into("<i", raw, off + 8, addend - 8)
+            moved[sym.name] = moved.get(sym.name, 0) + 1
+    if moved:
+        obj_path.write_bytes(raw)
+    return moved
+
+
 def check_itcm_obj(obj_path):
     """#pragma section ITCM may hold functions only: a variable inside the
     begin/end lands in .itcm/.itcm.bss, which the lcf does not zero or keep."""
@@ -277,9 +329,22 @@ def coop_fit(raw, unit):
     import layout
     import trim
     stock = elf.Object.read((BUILD / "obj" / unit.path).with_suffix(".o").read_bytes())
+    ztv_before = {id(r): (r.symbol.name, r.addend) for _, (_, _, rows) in stock.relocs.items() for r in rows
+                  if r.type == trim.R_ARM_ABS32 and r.symbol is not None and r.symbol.name.startswith("_ZTV")}
     sfit = trim.Fit(stock, unit).run()
     sfit.unknown_names, sfit.bound = set(), {}
     trim.apply(stock, sfit)
+    # the vtables the ROM holds at their address point (a gap object's, no header): trim.apply took the 8 bytes of
+    # our compiler's header off the stock's references to them; ours need the same (WP-B4: Chief Chilly's vptr 8 bytes
+    # on, his create slot read after_init_resources, he was never created and level 49 never began)
+    ztv_point = {ztv_before[id(r)][0] for _, (_, _, rows) in stock.relocs.items() for r in rows
+                 if id(r) in ztv_before and r.addend == ztv_before[id(r)][1] - 8}
+    ztv_stock = {}  # each vtable the stock refers to: its references' addends, trimmed (the check below)
+    for _, (_, _, rows) in stock.relocs.items():
+        for r in rows:
+            if id(r) in ztv_before:
+                ztv_stock.setdefault(ztv_before[id(r)][0], set()).add(r.addend)
+    ztv_moved, ztv_bad = {}, []
     where = {}
     for sym in stock.symbols:
         if sym.defined and sym.section is not None and sym.section.alloc and sym.name and \
@@ -353,6 +418,25 @@ def coop_fit(raw, unit):
             if name not in imports:
                 imports[name] = elf.Symbol(name, 0, 0, elf.STB_GLOBAL, elf.STT_NOTYPE, 0, None, elf.SHN_UNDEF)
             r.symbol = imports[name]
+            if r.type == trim.R_ARM_ABS32 and name in ztv_point and r.addend >= 8:
+                if os.environ.get("COOP_ZTV_LOG"):  # (each one moved, for a look)
+                    log(f"ztv {unit.path} {sec.name}+{r.offset:#x} {name}{r.addend:+#x} -> {r.addend - 8:+#x}")
+                r.addend -= 8
+                ztv_moved[name] = ztv_moved.get(name, 0) + 1
+            if r.type == trim.R_ARM_ABS32 and name.startswith("_ZTV"):
+                # (the check) a vtable the ROM holds at its address point: ours must refer to it as the stock does,
+                # trimmed; one the stock never refers to cannot be checked here (no stock reference to learn from):
+                # stop if the ROM holds it at its address point (its first word a relocation: no header there)
+                if name in ztv_point and r.addend not in ztv_stock[name]:
+                    ztv_bad.append(f"{name}{r.addend:+#x} (the stock: {', '.join(f'{a:+#x}' for a in sorted(ztv_stock[name]))})")
+                elif name not in ztv_stock and r.addend >= 8 and rom_vtable_at_point(name):
+                    ztv_bad.append(f"{name}{r.addend:+#x} (held by the ROM at its address point, never referred to by the stock unit)")
+    if ztv_bad:
+        sys.exit(f"!! coop_fit {unit.path}: a reference to a vtable the ROM holds without its header, off the stock's "
+                 f"(its vptr would be 8 bytes on, WP-B4 73cfd8b): " + "; ".join(ztv_bad))
+    if ztv_moved:
+        log(f"coop_fit {unit.path}: {sum(ztv_moved.values())} vtable reference(s) to the address point ("
+            + ", ".join(f"{n} x{k}" for n, k in sorted(ztv_moved.items())) + ")")
     syms = [s for s in obj.symbols if s.section is None or not s.section.alloc or id(s.section) in kept_ids]
     syms = [s for s in syms if s.defined or s is imports.get(s.name)]
     defined = {s.name for s in syms if s.defined and s.name}
@@ -395,6 +479,10 @@ def fit_mods(srcs):
         if src.parent.name == "extra":
             if strip_dup_rtti(obj):
                 log(f"stripped duplicate ancestor RTTI in {obj.name}")
+            moved = extra_vtables(obj)
+            if moved:
+                log(f"{obj.name}: {sum(moved.values())} vtable reference(s) to the address point ("
+                    + ", ".join(f"{n} x{k}" for n, k in sorted(moved.items())) + ")")
             continue
         unit = unit_for(src.stem)
         out = (COOP / "src" / unit.path).with_suffix(".o")

@@ -180,9 +180,16 @@ extern "C" int coop_is_collecting_cap(daPly_c *p) {
 }
 /* daPly_c::take_damage: its own bit (the 1.5x of a capless player), whoever hurts it */
 static u32 s_take_damage_t[4];
+#if COOP_NOLS
+extern "C" int coop_g7a_guarded(const daPly_c *p); /* (coop_world/w_g7a.inc) */
+#endif
 extern "C" int coop_take_damage(daPly_c *p, int damage, int do_pre) {
     daPly_c *was = s_cap_force;
     int r;
+#if COOP_NOLS
+    if (coop_g7a_guarded(p))
+        return 0; /* a puppet: its own console hurts it (G7a) */
+#endif
     s_cap_force = p;
     r = ((int (*)(daPly_c *, int, int))(void *)s_take_damage_t)(p, damage, do_pre);
     s_cap_force = was;

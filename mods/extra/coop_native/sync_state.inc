@@ -172,6 +172,7 @@ static s32 s_link_step_w;
 static u32 s_link_step_t[64];
 static volatile u32 s_recv_tick[COOP_MAX_PLAYERS];
 #endif
+#if !COOP_NOLS /* (no lockstep: no transfer, no repair, no fingerprints) */
 static s32 s_transfer_end_f = -1000; /* the session frame the transfer ended at (fingerprints before: not compared) */
 /* A repair (2-player mode): a desync seen after the transfer asks for one
    through bit 15 of our input (a record both consoles run at the same frame,
@@ -223,6 +224,7 @@ static u8 coop_repair_pick(int me) {
     return 255;
 }
 static s32 s_repair_last = -1000;
+#endif
 #if COOP_STATS
 extern "C" u32 coop_ack_tick(int aid); /* coop_four.cpp */
 static u32 s_ping_sum, s_ping_n;

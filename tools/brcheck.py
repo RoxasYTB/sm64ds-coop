@@ -12,8 +12,19 @@ ITCM and DTCM autoloads, the overlays). Exit 1 if:
   - a word holds a Thumb function's address without its T bit, or an ARM function's with it;
   - an ARM function that Thumb code calls returns with a MOV PC (no state change on ARMv5);
   - a function of the ARM list (the targets of the B and BL our code writes into the game's at run time, and the
-    code buffers) is Thumb code. A name with a leading '?' may be missing from the build (compiled out)."""
-import bisect, os, struct, sys
+    code buffers) is Thumb code. A name with a leading '?' may be missing from the build (compiled out).
+With the link map (final_link.o.xMAP, beside the ELF) and the sources (--src, the tree above tools/), also:
+  - a hook site with room for one B: a function shorter than 8 bytes whose address mods/extra takes. coop_hook's
+    ldr pc pair (a Thumb target, or HOOK_B off) overwrites the next function there (26/12: dCc_c::process with no
+    lockstep, d_cc_c_start_player_climb lost its first word, the first climb froze). Fails unless the list names
+    it with '!' (its hook checked: one B to an ARM target of the list);
+  - a thread context's pc set by hand (pc_plus4 = a function, its CPSR ARM: COOP_CR_HOLD_CPSR): the function must
+    be ARM code (a Thumb one runs as ARM: an undefined instruction);
+  - mods/extra's ARM code (mods/extra builds Thumb: an unbalanced #pragma thumb off turns the rest of a file ARM,
+    twice the bytes, and nothing else sees it): each ARM function the list does not name (as required, or with
+    '+', ARM by choice: hot code, ITCM, asm; '+' takes a pattern) warns with its size, and their sum past
+    --arm-slack bytes (256) fails."""
+import bisect, fnmatch, os, re, struct, sys
 
 R_ABS32, R_PC24, R_THM_CALL = 2, 1, 10
 
@@ -114,6 +125,37 @@ def overlays(rom):
     return out
 
 
+CODE = ('.text', '.itcm')  # (the link map's code sections)
+MAPLINE = re.compile(r'\s+([0-9A-F]{8}) ([0-9A-F]{8}) (\.\w+)\s+(.*?)\t\((.*?)\)')
+
+
+def xmap_entries(path):
+    """the link map: block ('arm9', 'itcm', 'ov075'...) -> [(address, size, section, name, object, state)], the state
+    ('a' 't' 'd', '?') from the object's own mapping symbols at or before the address (a line may come before its
+    mapping symbol's)"""
+    blocks, cur = {}, None
+    for line in open(path, errors='replace'):
+        if line.startswith('# .'): cur = line[3:].strip().lower(); continue
+        r = MAPLINE.match(line)
+        if r and cur: blocks.setdefault(cur, []).append((int(r.group(1), 16), int(r.group(2), 16), r.group(3), r.group(4), r.group(5)))
+    out = {}
+    for blk, ents in blocks.items():
+        maps = {}
+        for a, sz, sec, n, o in ents:
+            if n in ('$a', '$t', '$d'): maps.setdefault(o, []).append((a, n[1]))
+        for m in maps.values(): m.sort()
+        for a, sz, sec, n, o in ents:
+            if n.startswith('$'): continue
+            m = maps.get(o, []); k = bisect.bisect_right(m, (a, '~')) - 1
+            out.setdefault(blk, []).append((a, sz, sec, n, o, m[k][1] if k >= 0 else '?'))
+    return out
+
+
+def base_name(n):
+    """a map name's function: 'coop_cc_out(dCc_c*, int)' -> 'coop_cc_out', 'dCc_c::process()' -> 'dCc_c::process'"""
+    return n.split('(')[0].strip()
+
+
 def is_mov_pc(w):
     """MOV/MVN pc, <op2> (cond not 15, outside the multiply and extra load/store space)"""
     return (w >> 28) != 15 and (w >> 26) & 3 == 0 and (w >> 12) & 15 == 15 and (w >> 21) & 15 in (13, 15) \
@@ -126,13 +168,17 @@ def main():
     ap.add_argument('builddir', nargs='?')
     ap.add_argument('--elf'); ap.add_argument('--rom'); ap.add_argument('--arm-list')
     ap.add_argument('--arm', nargs='*', default=[])
-    a = ap.parse_args()
+    ap.add_argument('--src', help='the tree with mods/ and include/ (default: the one above tools/)')
+    ap.add_argument('--arm-slack', type=int, default=256, help="mods/extra ARM bytes the list does not name, at most")
+    a = args = ap.parse_args()  # (a: an address below)
     elf = a.elf or os.path.join(a.builddir, 'final_link.o'); rom = a.rom or os.path.join(a.builddir, 'rom.nds')
-    arm_only = list(a.arm)
+    arm_only = list(a.arm); arm_choice, one_b = [], []  # (required ARM; '+' ARM by choice; '!' one-B hook sites)
     if a.arm_list:
         for line in open(a.arm_list, encoding='utf-8'):
             line = line.split('#')[0].strip()
-            if line: arm_only.append(line)
+            if line.startswith('+'): arm_choice.append(line[1:].strip())
+            elif line.startswith('!'): one_b.append(line[1:].strip())
+            elif line: arm_only.append(line)
     e = Elf(elf); img = images(rom, e, quiet=bool(a.elf))
     maps, funcs = {}, {}
     for n, v, sz, info, ndx in e.syms:
@@ -258,7 +304,12 @@ def main():
             continue
         for k in hits:
             for ndx, v in byname[k]:
-                if state(ndx, v) != 'a': errs.append('%s must stay ARM (a hook writes a B/BL to it): it is %s code' % (k, state(ndx, v)))
+                if state(ndx, v) != 'a': errs.append('%s must stay ARM (tools/arm_only.txt: the target of a B/BL written at run time, a code buffer, a context pc): it is %s code' % (k, state(ndx, v)))
+    xm = elf + '.xMAP'
+    if os.path.exists(xm):
+        extra_checks(e, xm, args, arm_only, arm_choice, one_b, state, errs, warns)
+    else:
+        warns.append('no link map %s: the hook sites, context pcs and mods/extra ARM code are not checked' % xm)
     print('relocations checked: ARM B %(arm_b)d, ARM BL %(arm_bl)d, ARM BLX %(arm_blx)d, Thumb BL %(th_bl)d, '
           'Thumb BLX %(th_blx)d, Thumb BL into data %(th_bl_data)d; pointers to Thumb functions %(ptr_t)d, to ARM functions %(ptr_a)d; no bytes %(nobytes)d; bytes not matching the relocation %(mismatch)d' % n)
     print('ARM functions called from Thumb: %d; MOV PC in ARM code: %d; --arm symbols: %d' % (len(thumb_calls_arm), movpc, len(arm_only)))
@@ -266,6 +317,76 @@ def main():
     for x in errs: print('ERROR:', x)
     print('RESULT %s (%d errors)' % ('FAIL' if errs else 'ok', len(errs)))
     return 1 if errs else 0
+
+
+def extra_checks(e, xm, a, arm_only, arm_choice, one_b, state, errs, warns):
+    """the three checks the link map and the sources make (the docstring's last three)"""
+    src = a.src or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    xdir = os.path.join(src, 'mods', 'extra')
+    if not os.path.isdir(xdir):
+        warns.append('no %s: the hook sites, context pcs and mods/extra ARM code are not checked' % xdir); return
+    extra = {f[:-4] + '.o' for f in os.listdir(xdir) if f.endswith('.cpp')}
+    ents = xmap_entries(xm)
+    spans = {blk: sorted((x[0], x[0] + x[1], x[4]) for x in v if x[1] > 0) for blk, v in ents.items()}
+
+    def obj_at(blk, addr):
+        m = spans.get(blk, []); k = bisect.bisect_right(m, (addr, 0xFFFFFFFF, '~')) - 1
+        for j in range(k, max(k - 8, -1), -1):  # (a function and the names inside it: the innermost that holds it)
+            if m[j][0] <= addr < m[j][1]: return m[j][2]
+        return None
+    # 1. one-word hook sites
+    small = {}
+    for blk, v in ents.items():
+        for addr, sz, sec, n, o, st in v:
+            if sec in CODE and 0 < sz < 8 and o not in extra: small[(blk, addr)] = (base_name(n), sz, o)
+    sites = {}
+    for sec, addr, typ, si, add in e.relocs():
+        if typ != R_ABS32: continue
+        sn, sv, ssz, sinfo, sndx = e.syms[si]
+        if not (sinfo & 15 == 2 and sndx): continue
+        t = small.get((e.names[sndx].lower(), sv & ~1))
+        if t and obj_at(e.names[sec].lower(), addr) in extra: sites.setdefault(t, set()).add(obj_at(e.names[sec].lower(), addr))
+    listed = 0
+    for (nm, sz, o), by in sorted(sites.items()):
+        if any(fnmatch.fnmatchcase(nm, p) for p in one_b): listed += 1; continue
+        errs.append('%s (%s) is %d bytes and %s takes its address: a hook there has room for one B only (coop_hook\'s '
+                    'ldr pc pair overwrites the next function): make its hook one B to an ARM target of the list, then '
+                    'name it with ! in tools/arm_only.txt' % (nm, o, sz, ', '.join(sorted(by))))
+    # 2. thread contexts' pc
+    pcs = {}
+    for top in ('mods', 'include'):
+        for dp, dn, fn in os.walk(os.path.join(src, top)):
+            for f in fn:
+                if not f.endswith(('.cpp', '.inc', '.h', '.c')): continue
+                for k, line in enumerate(open(os.path.join(dp, f), encoding='utf-8', errors='replace')):
+                    r = re.search(r'pc_plus4\s*=\s*\(\s*u32\s*\)\s*(?:\(\s*void\s*\*\s*\)\s*)?&?\s*([A-Za-z_]\w*)', line)
+                    if r: pcs.setdefault(r.group(1), []).append('%s:%d' % (os.path.relpath(os.path.join(dp, f), src), k + 1))
+    byname = {}
+    for nm, v, sz, info, ndx in e.syms:
+        if info & 15 == 2: byname.setdefault(nm, []).append((ndx, v & ~1))
+    for f, where in sorted(pcs.items()):
+        if any(f == x.lstrip('?') for x in arm_only): continue  # (the ARM list's own check above)
+        hits = [k for k in byname if k == f or k.startswith('_Z%d%s' % (len(f), f))]
+        for k in hits:
+            for ndx, v in byname[k]:
+                if state(ndx, v) != 'a':
+                    errs.append('%s is a thread context\'s pc (%s, its CPSR ARM): it is %s code; it must stay ARM '
+                                '(#pragma thumb off, and tools/arm_only.txt)' % (k, ', '.join(where), state(ndx, v)))
+    # 3. mods/extra's ARM code
+    def named(nm):
+        return any(nm == s.lstrip('?') for s in arm_only) or any(fnmatch.fnmatchcase(nm, p) for p in arm_choice)
+    arm = [(sz, base_name(n), o, blk, addr) for blk, v in ents.items() for addr, sz, sec, n, o, st in v
+           if sec in CODE and st == 'a' and o in extra and sz > 0]
+    loose = sorted((x for x in arm if not named(x[1])), reverse=True)
+    nb = sum(x[0] for x in loose)
+    for sz, nm, o, blk, addr in loose:
+        warns.append('mods/extra ARM code the list does not name: %s (%s, %s %#x, %d bytes)' % (nm, o, blk, addr, sz))
+    if nb > a.arm_slack:
+        errs.append('%d bytes of mods/extra ARM code the list does not name (past --arm-slack %d: an unbalanced '
+                    '#pragma thumb off? or name it in tools/arm_only.txt, + for ARM by choice)' % (nb, a.arm_slack))
+    print('one-word hook sites: %d (%d named with !); context pcs: %d; mods/extra ARM code: %d functions, %d bytes '
+          '(%d of them, %d bytes, not named)' % (len(sites), listed, len(pcs), len(arm), sum(x[0] for x in arm),
+                                                 len(loose), nb))
 
 
 if __name__ == '__main__':

@@ -94,6 +94,7 @@ extern fBase_c *g_current_scene;
 #define COOP_CR_PREFETCH 2 /* prefetch abort: a jump to no code */
 #define COOP_CR_UNDEF    3 /* undefined instruction */
 #define COOP_CR_FREEZE   4
+#define COOP_CR_TERMINATE 5 /* OS_Terminate: a heap's fail-fast (an allocation it cannot make), the SDK's stops */
 /* s_crash.state */
 #define COOP_CR_IDLE     0
 #define COOP_CR_WOKEN    1 /* the crash thread called */
@@ -635,7 +636,7 @@ static u8 coop_crash_overlay_code(u32 a) {
     return COOP_CR_NO_OV;
 }
 
-static const char *const s_crash_kind[] = {"", "DATA ABORT", "PREFETCH ABORT", "UNDEFINED", "FREEZE"};
+static const char *const s_crash_kind[] = {"", "DATA ABORT", "PREFETCH ABORT", "UNDEFINED", "FREEZE", "TERMINATE"};
 /* the bottom screen's text (names: the card free to read the table) */
 static void coop_crash_text(int names) {
     int i, r;
@@ -646,7 +647,7 @@ static void coop_crash_text(int names) {
     s_crash.ovPc = coop_crash_overlay_code(s_crash.pc);
     s_crash.ovLr = coop_crash_overlay_code(s_crash.lr);
     coop_crash_row(0, "CO-OP v%X.%X.%X  %s", (COOP_PROTO >> 8) & 15, (COOP_PROTO >> 4) & 15, COOP_PROTO & 15,
-               s_crash_kind[s_crash.type <= COOP_CR_FREEZE ? s_crash.type : 0]);
+               s_crash_kind[s_crash.type <= COOP_CR_TERMINATE ? s_crash.type : 0]);
     coop_crash_at(2, "PC", s_crash.pc, names);
     coop_crash_at(4, "LR", s_crash.lr, names);
     if (s_crash.addr != COOP_CR_NO_ADDR)
@@ -725,6 +726,7 @@ static void coop_crash_static(void) {
     GX_SetGraphicsMode(GX_DISPMODE_GRAPHICS, GX_BGMODE_0, GX_BG0_AS_2D);
     GXS_SetGraphicsMode(GX_BGMODE_0);
     GX_SetDispSelect(GX_DISP_SELECT_MAIN_SUB);
+    GX_SetPower(GX_POWER_ALL); /* (both engines on, as each scene sets them: a stop anywhere) */
     G2_BlendNone();
     G2S_BlendNone();
     GX_SetMasterBrightness(0);
@@ -771,11 +773,16 @@ static u32 s_crash_hold_top, s_crash_stack_top;
 static OSThread s_crash_thread;
 static OSThreadQueue s_crash_hold_q;
 static u8 s_crash_armed, s_crash_full;
-/* a held thread's next run: asleep for good */
+/* a held thread's next run: asleep for good (ARM: its context's CPSR says
+   ARM, a Thumb build ran it as ARM words: an undefined instruction, the
+   plain screen for every crash) */
+#pragma push
+#pragma thumb off
 static void coop_crash_hold(void) {
     for (;;)
         OS_SleepThread(&s_crash_hold_q);
 }
+#pragma pop
 #define COOP_CR_HOLD_CPSR HW_PSR_SYS_MODE /* ARM, interrupts on */
 #define COOP_CR_HOLD_BYTES 0x100 /* one stack for all of them: none ever wakes */
 static void coop_crash_hold_thread(OSThread *t) {
@@ -821,6 +828,37 @@ extern "C" void GameExceptionHandler(u32 context, void *arg);
 #if COOP_LOG
 extern "C" void coop_crash_log_exception(u32 context); /* (coop_native.cpp: the journal's lines) */
 #endif
+/* a crash's start, an exception's or a stop's: one at a time (one in its
+   handling: the plain screen, at once) */
+#pragma dont_inline on
+static void coop_crash_begin(void) {
+    coop_actor_index_lend(); /* (its pool is this stack already) */
+    if (s_crash.state != COOP_CR_IDLE) { /* (a crash in the crash's handling) */
+        if (s_crash.state != COOP_CR_STATIC)
+            coop_crash_static();
+        for (;;)
+            ;
+    }
+    s_crash.state = COOP_CR_WOKEN;
+    s_crash.addr = COOP_CR_NO_ADDR;
+    s_crash_crashed = *OSi_CurrentThreadPtr;
+    s_crash.thread = s_crash_crashed != 0 ? (u8)s_crash_crashed->id : 0;
+}
+/* and its end: the game's state, the calls under it, then the crash
+   thread, unless in an interrupt (no switch there) or in it: the plain
+   screen then */
+static void coop_crash_end(u32 sp, u32 cpsr) {
+    coop_crash_game();
+    coop_crash_backtrace(sp);
+    if (s_crash_full && (cpsr & HW_PSR_CPU_MODE_MASK) != HW_PSR_IRQ_MODE && OSi_ThreadInfo.irqDepth == 0 &&
+        s_crash_crashed != &s_crash_thread)
+        coop_crash_start(); /* (not in an interrupt: the switch is at once) */
+    if (s_crash.state == COOP_CR_WOKEN)
+        coop_crash_static();
+    for (;;)
+        ;
+}
+#pragma dont_inline reset
 extern "C" void coop_crash_exception(u32 context, void *arg) {
     const CoopExceptionContext *x = (const CoopExceptionContext *)context;
     u32 at;
@@ -831,21 +869,11 @@ extern "C" void coop_crash_exception(u32 context, void *arg) {
         GameExceptionHandler(context, arg); /* (the game's: not armed yet) */
         return;
     }
-    coop_actor_index_lend(); /* (its pool is this stack already) */
-    if (s_crash.state != COOP_CR_IDLE) { /* (a crash in the crash's handling) */
-        if (s_crash.state != COOP_CR_STATIC)
-            coop_crash_static();
-        for (;;)
-            ;
-    }
-    s_crash.state = COOP_CR_WOKEN;
+    coop_crash_begin();
     s_crash.cpsr = x->cpsr;
     s_crash.thumb = (x->cpsr & HW_PSR_THUMB_STATE) != 0;
     s_crash.sp = x->sp;
     s_crash.lr = x->lr;
-    s_crash.addr = COOP_CR_NO_ADDR;
-    s_crash_crashed = *OSi_CurrentThreadPtr;
-    s_crash.thread = s_crash_crashed != 0 ? (u8)s_crash_crashed->id : 0;
     if ((x->mode & HW_PSR_CPU_MODE_MASK) == HW_PSR_UNDEF_MODE) {
         s_crash.type = COOP_CR_UNDEF;
         s_crash.pc = x->pc - (s_crash.thumb ? 2 : COOP_CR_WORD);
@@ -862,16 +890,54 @@ extern "C" void coop_crash_exception(u32 context, void *arg) {
             s_crash.addr = s_crash.thumb ? coop_crash_thumb_address(*(const u16 *)at, x->r, x->sp, at)
                                  : coop_crash_arm_address(*(const u32 *)at, x->r, x->sp, x->lr, at);
     }
-    coop_crash_game();
-    coop_crash_backtrace(x->sp);
-    /* the crash thread now, unless in an interrupt (no switch there) or in it */
-    if (s_crash_full && (x->cpsr & HW_PSR_CPU_MODE_MASK) != HW_PSR_IRQ_MODE && OSi_ThreadInfo.irqDepth == 0 &&
-        s_crash_crashed != &s_crash_thread)
-        coop_crash_start(); /* (SYS mode, not in an interrupt: the switch is at once) */
-    if (s_crash.state == COOP_CR_WOKEN)
-        coop_crash_static();
-    for (;;)
-        ;
+    coop_crash_end(x->sp, x->cpsr);
+}
+
+/* ---- OS_Terminate: a heap's fail-fast (Heap_t::allocate, an allocation it
+   cannot make: the title's face demo 10 KB short, 26/12) and the SDK's own
+   stops. Retail goes on to GameExceptionHandler, whose screen
+   (run_crash_screen_frame) shows only after a key sequence: the console
+   looked frozen, at the title as in a level. coop_crash_boot puts a jump to
+   coop_crash_terminate over OS_Terminate's first two words: the crash screen
+   then, as for an exception (the call's place, the calls under it; the crash
+   thread's screen, or in an interrupt the plain one), each one set up from
+   scratch whatever the display was: master brightness, the display modes,
+   both screens. */
+extern "C" void coop_crash_terminated(u32 lr, u32 sp) {
+    (void)OS_DisableInterrupts();
+    coop_crash_begin();
+    s_crash.type = COOP_CR_TERMINATE;
+    s_crash.cpsr = (u32)OS_GetProcMode() | HW_PSR_IRQ_DISABLE;
+    s_crash.thumb = (lr & 1) != 0;
+    s_crash.lr = lr & ~1u;
+    s_crash.pc = s_crash.lr - COOP_CR_WORD; /* (the call: a BL, 4 bytes in ARM and in Thumb) */
+    s_crash.sp = sp;
+    coop_crash_end(sp, s_crash.cpsr);
+}
+/* OS_Terminate's jump lands here: its caller's lr and sp kept, then the
+   exception's stack (a caller's may be an interrupt's, a few hundred bytes) */
+#pragma push
+#pragma thumb off
+extern "C" asm void coop_crash_terminate(void) {
+    mov     r0, lr
+    mov     r1, sp
+    ldr     ip, =g_coop_crash_exception_top
+    ldr     ip, [ip]
+    cmp     ip, #0
+    movne   sp, ip
+    bl      coop_crash_terminated
+}
+#pragma pop
+/* a jump over a retail function's first two words: ldr pc, [pc, #-4] and
+   where to (an ARM or a Thumb target: ldr pc keeps its T bit) */
+static void coop_crash_jump(void *fn, const void *to) {
+    volatile u32 *f = (volatile u32 *)fn;
+    if (((u32)fn & 3) != 0)
+        return; /* (a Thumb function: no ARM words there) */
+    f[1] = (u32)to;
+    f[0] = COOP_ARM_LDR_PC_NEXT;
+    DC_FlushRange((const void *)f, 2 * COOP_CR_WORD);
+    IC_InvalidateRange((void *)f, 2 * COOP_CR_WORD);
 }
 
 /* ---- the freeze watchdog */
@@ -936,6 +1002,7 @@ extern "C" void coop_crash_boot(void) {
     if (!OS_IsAlarmAvailable() || lo + COOP_CR_MEM_BYTES > m + n)
         return;
     s_crash_armed = 1;
+    coop_crash_jump((void *)OS_Terminate, (const void *)coop_crash_terminate); /* (from now: its stops on our screen) */
     s_crash_map = (u16 *)lo; /* (the addresses only: nothing written there before the crash) */
     s_crash_stack_top = lo += COOP_CR_MAP_BYTES + COOP_CR_STACK_BYTES;
     g_coop_crash_exception_top = lo += COOP_CR_EX_STACK_BYTES;
@@ -956,6 +1023,9 @@ extern "C" void coop_crash_arm(void) { s_crash_full = s_crash_armed; }
 #define COOP_CR_TEST_BUSY     4
 #define COOP_CR_TEST_SLEEP    5
 #define COOP_CR_TEST_IRQ      6 /* a data abort in an alarm (an interrupt): the plain screen */
+#define COOP_CR_TEST_TERMINATE 7 /* OS_Terminate: our screen, not retail's hidden one */
+#define COOP_CR_TEST_FAIL_FAST 8 /* an allocation no heap can make: Heap_t::allocate's fail-fast */
+#define COOP_CR_TEST_TOO_BIG  0x00800000 /* 8 MB: more than the whole main RAM's heaps */
 #define COOP_CR_TEST_IRQ_TICKS 1000
 #define COOP_CR_TEST_NOWHERE  0x10000000 /* no memory there (the protection unit's) */
 #define COOP_CR_TEST_UNDEF_OP 0xe7f000f0 /* ARM's permanently undefined */
@@ -983,6 +1053,10 @@ extern "C" void coop_crash_test(u32 kind) {
     else if (kind == COOP_CR_TEST_SLEEP)
         for (;;)
             OS_SleepThread(&s_crash_test_q);
+    else if (kind == COOP_CR_TEST_TERMINATE)
+        OS_Terminate();
+    else if (kind == COOP_CR_TEST_FAIL_FAST)
+        (void)Memory::allocate(COOP_CR_TEST_TOO_BIG);
     else if (kind == COOP_CR_TEST_IRQ) {
         OS_CreateAlarm(&s_crash_test_alarm);
         OS_SetAlarm(&s_crash_test_alarm, COOP_CR_TEST_IRQ_TICKS, coop_crash_test_irq, 0);

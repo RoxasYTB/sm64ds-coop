@@ -342,6 +342,9 @@ static void coop_trace_y(int tag) { /* (probe) the traced object's y, here; afte
 #define coop_trace_y(t)
 #endif
 static int coop_can_meet(void);
+#if COOP_LOG
+static int coop_can_meet_why(void); /* (health_objects.inc) */
+#endif
 static void coop_sync_start_state(void) { /* our start state, sent with every packet */
     if (g_players[0] == 0)
         return;
@@ -383,8 +386,25 @@ static int coop_sync_pending_step(void) { /* each frame while pending: 1 begin n
     const CoopPlan *pl = coop_plan_4();
     u8 me = pl->pl[coop_get_local_aid() & (COOP_MAX_PLAYERS - 1)];
     coop_sync_merge();
+#if COOP_NOLS
+    if ((me >> 3) != 0 && (me >> 3) != s_sync_generate && coop_can_meet() && g_next_sublevel < 0) {
+        /* (no lockstep) the host's plan moved our start to another number: a start over of the one we
+           were starting (a start counts as running it: coop_plan_info), another console come in the same frame.
+           That one now, from its first frame. Before: our start broke (log 240 n 0), the others waited
+           for us 45 frames, all cooled 180 (level 49 in 4P: each alone 6 s) */
+        coop_log(327, s_sync_generate, me, s_sync_pending_n);
+        s_sync_generate = (u8)(me >> 3);
+        s_sync_role = (u8)(me & 7);
+        s_sync_generate_done = s_sync_generate;
+        coop_sync_reset();
+        return coop_sync_pending_start();
+    }
+#endif
     if ((me >> 3) != s_sync_generate || !coop_can_meet() || g_next_sublevel >= 0 || coop_sync_any_gone() || ++s_sync_pending_n > COOP_NS_PEND_MAX) {
         coop_log(240, s_sync_pending_n, me, coop_sync_any_gone());
+#if COOP_LOG
+        coop_log(326, coop_can_meet_why(), g_next_sublevel, s_level_age); /* (which test broke it) */
+#endif
         s_sync_pending = 0;
         s_sync.phase = 1;
         coop_hot_run();
@@ -434,6 +454,9 @@ extern "C" u32 g_coop_perf_ab;
 u32 g_coop_perf_ab; /* the lab's A/B (cmd 5): each bit set turns one optimization off; 0x100 log 272 */
 #endif
 static void coop_star_camera_release(void); /* (players.inc: a star the other took mid-cutscene, its camera) */
+#if COOP_NOLS
+static void coop_meet_watch(void); /* (four_sessions.inc) */
+#endif
 extern "C" int coop_sync_step(void) {
 
     s32 F;
@@ -487,6 +510,9 @@ extern "C" int coop_sync_step(void) {
     s_perf_s[1] = OS_GetTickLo();
 #endif
 
+#if COOP_NOLS
+    coop_meet_watch(); /* (no session for long with another member here: logged, nothing of ours keeps it off) */
+#endif
     if (!coop_native_running()) {
         if (s_sync_pending) {
             if (!coop_sync_pending_step())
@@ -507,6 +533,20 @@ extern "C" int coop_sync_step(void) {
            newcomer (every member at the same frame: our worlds stay one) */
         const CoopPlan *pl = coop_plan_4();
         u8 me = pl->pl[coop_get_local_aid() & (COOP_MAX_PLAYERS - 1)];
+#if COOP_NOLS
+        if (pl->frOld != 0 && pl->frOld != s_sync_generate && (me >> 3) != 0 && (me >> 3) != s_sync_generate) {
+            /* (no lockstep) two sessions in this level, ours the smaller: the host gave us the other's start over
+               (four_sessions.inc). Over now, as its members go at its frame (no frame in common: none is
+               waited for, each member seen in its first 90 frames), our world's view new (coop_world_restart) */
+            coop_log(324, F, s_sync_generate, me);
+            coop_sync_end(15);
+            s_sync_generate = (u8)(me >> 3);
+            s_sync_role = (u8)(me & 7);
+            coop_sync_reset();
+            coop_world_restart();
+            F = 0;
+        } else
+#endif
         if (pl->frOld == s_sync_generate && (me >> 3) != 0 && (me >> 3) != s_sync_generate) {
             if (COOP_NOLS ? F >= pl->fr : F == pl->fr) {
                 /* (the members of this one start the new one at this same

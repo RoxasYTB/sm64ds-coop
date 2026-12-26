@@ -21,8 +21,14 @@
      (the same rolls everywhere);
    - his target is his decider's (its aid in his snapshot), but in his
      intro and at his defeat: there, each console's own player;
-   - his intro talk runs on each console with its own player; his decider
-     starts the fight once every member's talk is over (COOP_B1_EV_INTRO, at
+   - his intro and his end are his decider's player's cinematics (the camera
+     rule, user 26/12: coop_b1_cine): his intro talk and its camera run on
+     his decider's console only; elsewhere no talk begins (g_coop_boss_hold),
+     his intro camera never starts, its player keeps its camera and its
+     controls, and his updates there run quiet under that player's mark
+     (coop_native/cine.inc), from his defeat on too; his decider starts the
+     fight after its own talk once every other member sent COOP_B1_EV_INTRO
+     (at once with no talk; a talk begun before the session, at its end; at
      most COOP_B1_INTRO_WAIT frames after its own);
    - a grab of his tail is the grabber's (COOP_B1_EV_GRAB: the others put him
      in that puppet's hands), its release too (COOP_B1_REL_*: the swing and
@@ -35,13 +41,14 @@
    - his defeat talk is the one who came's; the others hold his act_dead
      between its steps and play its end with it (his snapshot's bit: the
      music stops, he twirls up, the key or the star comes out at the same
-     place); whoever takes the key, the others see it go with that puppet
-     (COOP_B1_EV_KEY); the Sky's star is each console's own (its ending);
+     place, its camera that player's: quiet here); whoever takes the key, the
+     others see it go with that puppet (COOP_B1_EV_KEY); the Sky's star is
+     each console's own (its ending);
    - the Sky's floor: a piece he lands on falls at his decider's only
      (COOP_B1_EV_PIECE); the floor's end (his health at 1) follows his state;
    - a newcomer (a member come in the middle of his fight, its copy of him
-     fresh): his intro talk waits there for his decider's first snapshot
-     (COOP_B1_JOIN_WAIT frames at most: g_coop_boss_hold); a fight on takes
+     fresh): no intro there, as on any other console than his decider's
+     (no talk, no camera); a fight on takes
      him to its state with no talk (coop_b1_force), his health as low, the
      Sky's fallen pieces fall (his snapshot's mask); after his end (his
      snapshot, now and then) he is at his end at once, hidden, and his key
@@ -67,6 +74,7 @@
 #include "game/actors/boss/bowser_sky_arena.h"
 #include "game/actors/enemy/spike_bomb.h"
 #include "game/actors/item/key.h"
+#include "game/camera/camera.h"
 #include "game/stage/area_ids.h"
 #include "engine/math/course_random.h"
 #include "engine/math/vector3.h"
@@ -82,6 +90,7 @@ extern char _ZN7daKpa_c8behaviorEv[], _ZN7daKpa_c11bowser_loopEv[], _ZN7daKpa_c1
 extern char _ZN7daKpa_c14check_hit_mineEv[], _ZN9daKirai_c11state_spentEv[], _ZN9daKirai_c5rearmEv[];
 }
 extern daPly_c::MachineState st_walk;
+extern dCamera_c *g_camera;
 extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk while it is set (issue #12's, boss_arena.inc) */
 
 /* his states (bowser.cpp's BowserState) */
@@ -110,7 +119,11 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_DEAD_HOLD   5   /* (no case: nothing) his steps held over a talk on another console */
 #define COOP_B1_DEAD_FINAL  10  /* the Sky's: his talk, then he fades (11: done) */
 #define COOP_B1_TALK_OVER   3   /* m_talk_step past a talk */
+#define COOP_B1_CAM_START   0   /* m_cutscene_step: the intro's camera not begun */
 #define COOP_B1_CAM_RELEASE 4   /* m_cutscene_step: the intro's camera let go */
+#define COOP_B1_CAM_WAIT    5   /* m_cutscene_step (no retail step: update_intro_camera does nothing): his intro's
+                                   camera held back, a level session forming (coop_b1_cam_wait) */
+#define COOP_B1_CAM_WAIT_F  20  /* frames his intro's camera waits for the session and its final authority, at most */
 #define COOP_B1_ANIM_DEAD_ED 4
 #define COOP_B1_FIRE_SEA    1   /* m_variant_id */
 #define COOP_B1_SKY         2
@@ -128,8 +141,6 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_SNAP        16
 #define COOP_B1_PIECES      0x3ff /* the Sky's ten pieces (by variant) */
 #define COOP_B1_TALK_START  0    /* m_talk_step: his talk not begun */
-#define COOP_B1_JOIN_WAIT   45   /* frames a newcomer's intro talk waits for his decider's first snapshot (his fight
-                                    may be on: then no talk) */
 #define COOP_B1_ENDED_EVERY 8    /* frames between his snapshots after his end (a newcomer's) */
 #define COOP_B1_INTRO_WAIT_F 600 /* frames his decider's fight waits for the others' intro talks */
 #define COOP_B1_GIVE        6    /* frames after his landing: back to the authority */

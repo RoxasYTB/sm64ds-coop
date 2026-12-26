@@ -19,7 +19,7 @@
 extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
 extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
-#include "coop_world/w_star.inc" /* (WP-S: its water rings in coop_lv18) */
+#include "coop_world/w_star.inc" /* (WP-S: its water rings and chests in coop_lv08, 09, 18) */
 #include "coop_world/lv_test.inc"
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
 #include "coop_world/lv_pkgs.inc"
@@ -263,5 +263,6 @@ static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
    of the members' blobs (coop_meet_sync) leaves them. One line a package: m |= its bits */
 extern "C" u32 coop_world_pkg_evbits(void) {
     u32 m = coop_world_lv_evbits();
+    m |= coop_wps_evbits(); /* (WP-S: the blue coin switch's bit while it is there) */
     return m;
 }

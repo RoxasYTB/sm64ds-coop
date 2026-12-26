@@ -82,6 +82,67 @@ u32 g_coop_wps_st[16];
 #define WSTN(i, n) ((void)0)
 #endif
 
+/* 1: every other member's record has come here: an authority picked now is
+   picked knowing them all (coop_w_pick_auth), not a console arriving that
+   takes itself for it (the level packages' rulings: w_star_tbox.inc,
+   w_star_rings.inc) */
+static int coop_wps_known(void) {
+    u32 m = coop_world_members() & ~(1u << coop_world_me());
+    int a;
+    for (a = 0; a < 4; a++)
+        if ((m >> a & 1) && coop_world_char_of(a) < 0)
+            return 0;
+    return 1;
+}
+/* ---- a level package's authority (w_star_tbox.inc, w_star_rings.inc) ----
+   It rules once it knows every member (sure); it sends its state to a member
+   arriving, when the authority is handed to it, and again a while after
+   another one's ruling came to it once it had ruled (two of them, a moment).
+   Each frame, what the package does now (COOP_WPA_*). */
+#define COOP_WPA_OFF  1 /* no session: what waits for a ruling is dropped */
+#define COOP_WPA_LOST 2 /* the authority another's now: ours waiting for a ruling go to it */
+#define COOP_WPA_SURE 4 /* we rule from now on: ours waiting are ours to rule */
+#define COOP_WPA_SYNC 8 /* our state out now */
+typedef struct CoopWpa {
+    u32 members;          /* the other members a frame ago */
+    u8 auth, sure, ruled; /* the authority a frame ago (0xff: none); 1: we rule; 1: a ruling of ours out since */
+    u8 syncT;             /* frames to our state out */
+} CoopWpa;
+static u32 coop_wps_auth(CoopWpa *s) {
+    u32 m, au, r = 0;
+    if (!coop_world_on()) {
+        MI_CpuClear8(s, sizeof(*s));
+        s->auth = 0xff;
+        return COOP_WPA_OFF;
+    }
+    m = coop_world_members() & ~(1u << coop_world_me());
+    if ((au = coop_world_authority()) != s->auth) {
+        s->auth = (u8)au;
+        if (!coop_world_am_authority()) {
+            s->sure = s->ruled = 0;
+            r = COOP_WPA_LOST;
+        }
+    }
+    if (coop_world_am_authority() && !s->sure && coop_wps_known()) {
+        s->sure = 1; /* (a member arriving, or the authority handed to us: ours stand, everyone's) */
+        s->syncT = COOP_WPS_RESEND_WAIT;
+        r |= COOP_WPA_SURE;
+    }
+    if ((m & ~s->members) && s->sure)
+        s->syncT = COOP_WPS_RESEND_WAIT;
+    s->members = m;
+    if (s->syncT != 0 && --s->syncT == 0 && s->sure && m != 0)
+        r |= COOP_WPA_SYNC;
+    return r;
+}
+/* another console's ruling come: 1 play it (0: ours stand, we ruled: our state out again in a while) */
+static int coop_wps_auth_in(CoopWpa *s) {
+    if (!s->sure || !s->ruled)
+        return 1;
+    s->syncT = COOP_WPS_RESEND_WAIT;
+    return 0;
+}
+
 /* out to every member: about object on (its class's event) or the level's
    (COOP_WEV_LEVEL); 0: not sent (the queue full) */
 static int coop_wps_send(CoopWorldEv *e, CoopWid on) {
@@ -255,8 +316,8 @@ extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins
 
 /* ---- stars ---- */
 /* our player's collider met t: a star's meeting goes out as no HIT (its take is our event) */
-static int coop_wps_meet(const dActor_c *t) {
-    return t->actor_id_value == PROFILE_STAR || t->actor_id_value == PROFILE_SILVER_STAR;
+static int coop_wps_meet(const dActor_c *t) { /* (a chest: its order is the authority's, w_star_tbox.inc) */
+    return t->actor_id_value == PROFILE_STAR || t->actor_id_value == PROFILE_SILVER_STAR || t->actor_id_value == PROFILE_TREASURE_BOX;
 }
 /* star idf (arg[1]'s, old 0x20 aside) taken by aid at p: its entry (0: no room) */
 static CoopWpsTaken *coop_wps_taken_note(u32 idf, u32 kind, u32 aid, const FxVec3 *p) {
@@ -507,22 +568,50 @@ extern "C" void coop_wps_frame(void) {
     coop_wps_lvl_frame_end();
 }
 
-/* ---- the water rings: in Dire, Dire Docks' overlay (CORE-API.md §10;
-   coop_world/lv_pkgs.inc: coop_lv18_wps). Their spawners, the manta ray and
-   the jet, are in no other level, any star (the lab's scan, ringscan2.py) ---- */
+/* ---- the levels' own parts, in their overlays (CORE-API.md §10; coop_world/lv_pkgs.inc: coop_lvNN_wps):
+   the water rings in Dire, Dire Docks (their spawners, the manta ray and the jet, are in no other level, any
+   star: the lab's scan, ringscan2.py), the treasure chests in Jolly Roger Bay's cave, its ship and Dire, Dire
+   Docks (the decomp's course data: objscan.py) ---- */
 #include "game/stage/area_ids.h"
 #include "game/actors/object/water_ring.h"
 #include "game/actors/object/manta_ray.h"
 #include "game/actors/object/jet_stream.h"
+#include "game/actors/object/treasure_chest.h"
+#include "audio/sound_player.h"
+#include "audio/sound_ids.h"
 extern daWater_Ring_c::MachineState s_passed_state;
 extern daWater_Ring_c::MachineState s_active_state;
-/* Dire, Dire Docks: its manta ray and its jet */
+extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v); /* (as mods/coin.cpp has it) */
+/* Jolly Roger Bay: its four chests */
+#define COOP_WPT(n) coop_lv08_t_##n
+#pragma section coop_lv08 begin
+#include "coop_world/w_star_tbox.inc"
+CoopLvPkg coop_lv08_wps = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_IRIE, {0, 0, 0}, 0, coop_lv08_t_frame, 0, coop_lv08_t_in, 0, 0, 0};
+#pragma section coop_lv08 end
+#undef COOP_WPT
+/* its ship: one chest */
+#define COOP_WPT(n) coop_lv09_t_##n
+#pragma section coop_lv09 begin
+#include "coop_world/w_star_tbox.inc"
+CoopLvPkg coop_lv09_wps = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, 0, coop_lv09_t_frame, 0, coop_lv09_t_in, 0, 0, 0};
+#pragma section coop_lv09 end
+#undef COOP_WPT
+/* Dire, Dire Docks: its manta ray and its jet, its three chests */
 #define COOP_WPR(n) coop_lv18_##n
-#define COOP_WPR_LEVEL SUBLEVEL_WATER_LAND
+#define COOP_WPT(n) coop_lv18_t_##n
 #define COOP_WPR_MANTA 1
 #pragma section coop_lv18 begin
 #include "coop_world/w_star_rings.inc"
+#include "coop_world/w_star_tbox.inc"
+static void coop_lv18_both_frame(void) {
+    coop_lv18_frame();
+    coop_lv18_t_frame();
+}
+static int coop_lv18_both_in(const CoopWorldEv *e) {
+    return coop_lv18_t_in(e) || coop_lv18_level_in(e);
+}
+CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coop_lv18_both_frame, 0, coop_lv18_both_in, 0, 0, 0};
 #pragma section coop_lv18 end
 #undef COOP_WPR
-#undef COOP_WPR_LEVEL
+#undef COOP_WPT
 #undef COOP_WPR_MANTA

@@ -1,145 +1,321 @@
 /* coop_world/w_star_rings.inc: WP-S's water rings, in the overlay of a level
-   that has them (CORE-API.md §10, a CoopLvPkg): w_star.inc includes it once a
-   level, inside that level's section, with
+   that has their launchers (CORE-API.md §10): w_star.inc includes it inside
+   that level's section, and puts its frame and its level_in in that level's
+   CoopLvPkg, with
      COOP_WPR(n)     its names (coop_lvNN_n),
-     COOP_WPR_LEVEL  its SUBLEVEL_*,
      COOP_WPR_MANTA  1: the level has a manta ray (DDD), 0: jets only.
-   Our player's pass goes out (COOP_WPS_C_RING); the others pass the same ring
-   (the nearest live one of its type where it was: its spawner counts it). The
-   star a spawner gives comes out everywhere, once (BORN, 0x40 | its id): here,
-   as that spawner puts it; our spawners give none any more after one.
+   A launcher (the manta, a jet) counts the rings passed in a row: at 5, its
+   star. Its count is the authority's. Our player's pass plays here as retail
+   does (a prediction) and goes out (PASS: the launcher, the ring's slot in its
+   list). The authority counts it on its launcher as retail does (the first
+   ring anywhere in the list, then each one the next slot; else the row is
+   broken), and its count goes out at each change (COUNT: the count, the row's
+   slot, the ring passed, by whom). Each console makes its launchers' counts
+   the authority's; another's ring passes here too (its fade), with its jingle
+   and its number. The star: the authority's launcher puts it, its BORN brings
+   it everywhere, at its place; a launcher of another console at 5 waits for it
+   (its own star only if none came in COOP_WPR_STAR_WAIT frames: the authority
+   gone). The authority rules once it knows every member (coop_wps_auth: a
+   console arriving takes itself for it until then, and rules nothing); our
+   passes out by then are its own counts. Its counts go out (COUNT, by nobody)
+   to a console arriving, when the authority is handed over (our passes still
+   out go to the new one), and when another one's count came to it once it had
+   ruled (two authorities, a moment). An authority that has ruled nothing yet
+   plays the counts that come as the others do.
+   A ring is named by its launcher's wid and its slot in that launcher's list
+   (the lists are the same where the launchers run in phase: G12's clock), not
+   by a DYN wid.
    Nothing const here (CodeWarrior puts it in .rodata, resident), no switch
    (its table too). Its BSS is cleared at each load of the overlay; a new
    stage in the same overlay clears it too (our player's unique_id). */
-#ifndef COOP_WPS_C_RING
-#define COOP_WPS_C_RING  0x23 /* a water ring passed: arg[1] its type, arg[2..7] x, z, y (units) */
-#define COOP_WPS_RINGS 8
-#define COOP_WPS_RING_NEAR 400 /* units */
+#ifndef COOP_WPS_C_RING /* (once; its headers: w_star.inc's, out of the sections) */
+#define COOP_WPS_C_RING 0x23 /* the rings: arg[1] its op (COOP_WPR_*), arg[2] the ring's slot (0xff: none), arg[3] the
+                                count, arg[4] the row's slot, arg[5] by aid (0xff: nobody), arg[6..7] the launcher's wid */
+#define COOP_WPR_PASS  0
+#define COOP_WPR_COUNT 1
+#define COOP_WPR_GOAL  5   /* (RAY_RING_GOAL, WATER_HAKIDASI_RINGS_NEEDED) */
+#define COOP_WPR_DONE  10  /* (RAY_STAR_SPAWNED, WATER_HAKIDASI_RINGS_DONE: its star out) */
+#define COOP_WPR_SLOTS 20  /* (RAY_RING_SLOTS, SPAWNED_RING_NUM) */
+#define COOP_WPR_STAR_WAIT 150 /* frames a launcher of ours at 5 waits for the authority's star */
+#define COOP_WPR_NONE 0xff
+typedef struct CoopWprView { /* a launcher's fields (the manta's, a jet's) */
+    s32 *count, *read, *delay, *ids;
+    dActor_c **hit;
+    s32 star, jet;
+} CoopWprView;
 #endif
+
 static struct {
     u32 plyId;                /* our player's unique_id: another one, another stage */
-    u16 ring[COOP_WPS_RINGS]; /* rings passed here, ours sent or theirs played (unique_id & 0xffff) */
-    u32 spId[2];              /* the ring spawners (the manta, a jet: unique_id) */
-    s8 spCount[2];            /* their count a frame ago */
-    u8 ringN, spForced;       /* (spForced: bits) */
+    CoopWpa a;                /* (w_star.inc: the authority as we see it) */
+    u32 spId[2];              /* the launchers (unique_id) */
+    s8 spCount[2], spRead[2]; /* their count, their row's slot a frame ago */
+    u8 slot[2], by[2], pend[2]; /* (the authority) our pass to tell: its ring's slot, by whom; our pass out, its COUNT not here yet */
+    u8 age[2];                /* (the authority) frames to tell our pass with its count as it stands */
+    u8 spForced;              /* (bits) */
 } COOP_WPR(s);
 
-static int COOP_WPR(has)(u32 v) {
-    int n = COOP_WPS_RINGS;
-    while (n-- > 0)
-        if (COOP_WPR(s).ring[n] == (u16)v)
-            return 1;
+/* 1: a is a launcher with rings, its fields in v */
+static int COOP_WPR(view)(dActor_c *a, CoopWprView *v) {
+#if COOP_WPR_MANTA
+    if (a->actor_id_value == PROFILE_MANTA) {
+        daManta_c *m = (daManta_c *)a;
+        v->count = &m->m_ring_count;
+        v->read = &m->m_ring_read;
+        v->delay = &m->m_star_delay;
+        v->ids = m->m_ring_i_ds;
+        v->hit = &m->m_hit_ring;
+        v->star = m->mStarID;
+        v->jet = 0;
+        return 1;
+    }
+#endif
+    if (a->actor_id_value == PROFILE_WATER_HAKIDASI && ((daWater_Hakidasi_c *)a)->m_no_rings == 0) {
+        daWater_Hakidasi_c *h = (daWater_Hakidasi_c *)a;
+        v->count = &h->m_rings_passed;
+        v->read = &h->m_matched_slot;
+        v->delay = &h->m_reward_timer;
+        v->ids = (s32 *)h->m_spawned_i_ds;
+        v->hit = &h->m_passed_ring;
+        v->star = h->mStarID;
+        v->jet = 1;
+        return 1;
+    }
     return 0;
 }
-static void COOP_WPR(ring_frame)(daWater_Ring_c *r) {
-    CoopWorldEv e;
-    if (r->m_state != &s_passed_state || COOP_WPR(has)(r->unique_id))
+static int COOP_WPR(k)(const dActor_c *a) { /* a's index among the launchers (-1: no room) */
+    int k;
+    for (k = 0; k < 2; k++)
+        if (COOP_WPR(s).spId[k] == a->unique_id)
+            return k;
+    for (k = 0; k < 2; k++)
+        if (COOP_WPR(s).spId[k] == 0) {
+            COOP_WPR(s).spId[k] = a->unique_id;
+            return k;
+        }
+    return -1;
+}
+/* the live ring in that slot of v's list, still to pass (0: none) */
+static daWater_Ring_c *COOP_WPR(at)(const CoopWprView *v, u32 slot) {
+    dActor_c *r;
+    if (slot >= COOP_WPR_SLOTS || v->ids[slot] == 0 || (r = dActor_c::find_with_id((u32)v->ids[slot])) == 0 ||
+        r->actor_id_value != PROFILE_WATER_RING || r->should_be_killed)
+        return 0;
+    return ((daWater_Ring_c *)r)->m_state == &s_active_state ? (daWater_Ring_c *)r : 0;
+}
+/* retail's count of ring r passed (manta_ray.cpp, jet_stream.cpp: the first one anywhere in the list, then each one
+   the next slot; else the row broken), its jingle and its number */
+static void COOP_WPR(step)(dActor_c *a, CoopWprView *v, const dActor_c *r) {
+    s32 i = 0;
+    if (*v->count >= COOP_WPR_GOAL)
         return;
-    COOP_WPR(s).ring[COOP_WPR(s).ringN++ & (COOP_WPS_RINGS - 1)] = (u16)r->unique_id; /* ours: a puppet never passes one here */
-    if (!coop_world_on())
-        return; /* (kept all the same: a session that starts later never gets it) */
+    if (*v->count == 0) {
+        while (i < COOP_WPR_SLOTS && (u32)v->ids[i] != r->unique_id)
+            i++;
+    } else if ((i = *v->read + 1) >= COOP_WPR_SLOTS)
+        i = 0;
+    if (i < COOP_WPR_SLOTS && (u32)v->ids[i] == r->unique_id) {
+        *v->read = i;
+        (*v->count)++;
+        sound_play_bank2_2_d(NCS_SE_SYS_SECRETPOINT); /* (the manta's RAY_COLLECT_JINGLE too) */
+        a->spawn_number(r->m_pos, (u32)*v->count, false, 0, 0);
+        return;
+    }
+    *v->count = 0;
+    *v->read = 0;
+}
+/* another's ring r passed here: its fade; with no launcher (its own pass's: water_ring.cpp's init_state_passed),
+   ours counts nothing of it, and it is not ours (COOP_WPR(ring_frame)) */
+static void COOP_WPR(pass)(daWater_Ring_c *r) {
+    r->m_spawner = 0;
+    r->m_texture_transformer.speed = FX32_CONST(4);
+    r->set_state(&s_passed_state);
+}
+static void COOP_WPR(out)(dActor_c *a, const CoopWprView *v, u32 op, u32 slot, u32 by) {
+    CoopWorldEv e;
+    if (op == COOP_WPR_COUNT)
+        COOP_WPR(s).a.ruled = 1;
+    MI_CpuClear8(e.arg, sizeof(e.arg));
     e.arg[0] = COOP_WPS_C_RING;
-    e.arg[1] = (u8)r->m_ring_type;
-    coop_wps_put_pos(e.arg + 2, &r->m_pos);
+    e.arg[1] = (u8)op;
+    e.arg[2] = (u8)slot;
+    e.arg[3] = (u8)*v->count;
+    e.arg[4] = (u8)*v->read;
+    e.arg[5] = (u8)by;
+    coop_wps_put16(e.arg + 6, coop_world_wid(a));
     if (coop_wps_send(&e, COOP_WID_NONE))
         WST(11);
 }
-static void COOP_WPR(ring_in)(const CoopWorldEv *e) {
-    FxVec3 p;
-    dActor_c *a;
-    daWater_Ring_c *best = 0;
-    s32 bd = COOP_WPS_RING_NEAR * COOP_WPS_RING_NEAR, d, dy;
-    coop_wps_get_pos(e->arg + 2, &p);
-    for (a = dActor_c::find_with_actor_id(PROFILE_WATER_RING, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_WATER_RING, a)) {
-        daWater_Ring_c *r = (daWater_Ring_c *)a;
-        if (r->m_state != &s_active_state || r->m_ring_type != e->arg[1] || a->should_be_killed)
-            continue;
-        dy = (a->m_pos.y - p.y) >> 12;
-        if ((d = coop_wps_dist2(&a->m_pos, p.x, p.z) + dy * dy) < bd) {
-            bd = d;
-            best = r;
-        }
-    }
-    if (best == 0) {
-        WST(13);
-        return;
-    }
-    COOP_WPR(s).ring[COOP_WPR(s).ringN++ & (COOP_WPS_RINGS - 1)] = (u16)best->unique_id;
-    best->set_state(&s_passed_state); /* (its spawner counts it: m_hit_ring, m_passed_ring) */
-    WST(12);
-}
-/* the manta's and a jet's count: its star out here from our count (not a
-   BORN's) goes out where it came (the spawner's place: the manta's, the
-   jet's 100 below) */
-static void COOP_WPR(spawner_frame)(dActor_c *a) {
-    int k, manta = COOP_WPR_MANTA && a->actor_id_value == PROFILE_MANTA;
-    s32 n, id;
-    for (k = 0; k < 2 && COOP_WPR(s).spId[k] != a->unique_id && COOP_WPR(s).spId[k] != 0; k++)
-        ;
-    if (k == 2)
-        return;
-    if (COOP_WPR(s).spId[k] != a->unique_id) {
-        COOP_WPR(s).spId[k] = a->unique_id;
-        COOP_WPR(s).spForced &= (u8)~(1u << k);
-        COOP_WPR(s).spCount[k] = 0;
-    }
-#if COOP_WPR_MANTA
-    if (manta) {
-        n = ((daManta_c *)a)->m_ring_count;
-        id = ((daManta_c *)a)->mStarID;
-    } else
-#endif
-    {
-        n = ((daWater_Hakidasi_c *)a)->m_rings_passed;
-        id = ((daWater_Hakidasi_c *)a)->mStarID;
-    }
-    if (COOP_WPR(s).spCount[k] == 5 && n == (manta ? 10 : 6) && !(COOP_WPR(s).spForced >> k & 1)) {
-        FxVec3 p = a->m_pos;
-        if (!manta)
-            p.y -= FX32_CONST(100);
-        coop_wps_born_out(COOP_WPS_C_BORN, (id & 15) | 0x40, &p);
-    }
-    COOP_WPR(s).spCount[k] = (s8)n;
-}
-/* a ring star's BORN: our spawners give none any more; the last one (its angle, its area) */
-static dActor_c *COOP_WPR(done)(void) {
-    dActor_c *sp = 0, *a;
-    int k;
-    for (k = 0; k < 2; k++) {
-        if (COOP_WPR(s).spId[k] == 0 || (a = dActor_c::find_with_id(COOP_WPR(s).spId[k])) == 0)
-            continue;
-        sp = a;
-#if COOP_WPR_MANTA
-        if (a->actor_id_value == PROFILE_MANTA)
-            ((daManta_c *)a)->m_ring_count = 10; /* (RAY_STAR_SPAWNED) */
-        else
-#endif
-            ((daWater_Hakidasi_c *)a)->m_rings_passed = 6; /* (past WATER_HAKIDASI_RINGS_NEEDED: done) */
-        COOP_WPR(s).spForced |= (u8)(1u << k);
-    }
-    return sp;
+/* (the authority) launcher k's count out, with the pass of ours waiting to be told */
+static void COOP_WPR(tell)(dActor_c *a, const CoopWprView *v, int k) {
+    COOP_WPR(out)(a, v, COOP_WPR_COUNT, COOP_WPR(s).slot[k], COOP_WPR(s).by[k]);
+    COOP_WPR(s).slot[k] = COOP_WPR(s).by[k] = COOP_WPR_NONE;
+    COOP_WPR(s).age[k] = 0;
+    COOP_WPR(s).spCount[k] = (s8)*v->count;
+    COOP_WPR(s).spRead[k] = (s8)*v->read;
 }
 
-/* ---- its hooks (CoopLvPkg) ---- */
+/* ---- each frame, before the stage runs ---- */
+static void COOP_WPR(ring_frame)(daWater_Ring_c *r) { /* our player's pass: told, or out to the authority */
+    dActor_c *a = r->m_spawner;
+    CoopWprView v;
+    u32 slot = 0;
+    int k;
+    if (r->m_state != &s_passed_state || a == 0)
+        return;
+    r->m_spawner = 0; /* (ours, seen: a puppet never passes one here; its launcher had it, init_state_passed) */
+    if (!coop_world_on() || !COOP_WPR(view)(a, &v) || (k = COOP_WPR(k)(a)) < 0)
+        return;
+    while (slot < COOP_WPR_SLOTS && (u32)v.ids[slot] != r->unique_id)
+        slot++;
+    if (slot == COOP_WPR_SLOTS)
+        return; /* (out of its launcher's list: nothing to count) */
+    if (COOP_WPR(s).a.sure) { /* (with our count: at its change, or in 2 frames as it stands) */
+        COOP_WPR(s).slot[k] = (u8)slot;
+        COOP_WPR(s).by[k] = (u8)coop_world_me();
+        COOP_WPR(s).age[k] = 2;
+        return;
+    }
+    COOP_WPR(s).pend[k] = (u8)slot;
+    COOP_WPR(out)(a, &v, COOP_WPR_PASS, slot, (u32)coop_world_me());
+}
+static void COOP_WPR(spawner_frame)(dActor_c *a) {
+    CoopWprView v;
+    int k;
+    s32 n;
+    if (!COOP_WPR(view)(a, &v) || (k = COOP_WPR(k)(a)) < 0)
+        return;
+    n = *v.count;
+    if (COOP_WPR(s).spCount[k] == COOP_WPR_GOAL && n == COOP_WPR_DONE && !(COOP_WPR(s).spForced >> k & 1)) {
+        FxVec3 p = a->m_pos; /* (its star out here: everywhere, at its place: the manta's, the jet's 100 below) */
+        if (v.jet)
+            p.y -= FX32_CONST(100);
+        coop_wps_born_out(COOP_WPS_C_BORN, (v.star & 15) | 0x40, &p);
+    }
+    if (COOP_WPR(s).a.sure) {
+        if (COOP_WPR(s).age[k] != 0)
+            COOP_WPR(s).age[k]--;
+        if (n != COOP_WPR(s).spCount[k] || *v.read != COOP_WPR(s).spRead[k] || (COOP_WPR(s).slot[k] != COOP_WPR_NONE && COOP_WPR(s).age[k] == 0))
+            COOP_WPR(tell)(a, &v, k);
+        return;
+    }
+    if (n == COOP_WPR_GOAL && COOP_WPR(s).spCount[k] != COOP_WPR_GOAL && coop_world_on())
+        *v.delay = -COOP_WPR_STAR_WAIT; /* (the authority's star: its BORN; ours only if none comes) */
+    COOP_WPR(s).spCount[k] = (s8)n;
+    COOP_WPR(s).spRead[k] = (s8)*v.read;
+}
+/* a ring star's BORN: the launcher of that star gives none any more (it, 0: none here) */
+static dActor_c *COOP_WPR(done)(u32 id) {
+    dActor_c *a, *sp = 0;
+    CoopWprView v;
+    int k;
+    for (k = 0; k < 2; k++)
+        if (COOP_WPR(s).spId[k] != 0 && (a = dActor_c::find_with_id(COOP_WPR(s).spId[k])) != 0 && COOP_WPR(view)(a, &v) &&
+            (u32)(v.star & 15) == id) {
+            *v.count = COOP_WPR_DONE;
+            COOP_WPR(s).spCount[k] = COOP_WPR_DONE;
+            COOP_WPR(s).spForced |= (u8)(1u << k);
+            sp = a;
+        }
+    return sp;
+}
 static void COOP_WPR(frame)(void) {
     daPly_c *me = g_players[0];
-    dActor_c *a;
+    dActor_c *a, *sp[2];
+    CoopWprView v;
+    int n = 0, k;
+    u32 r;
     if (me == 0)
         return;
     if (me->unique_id != COOP_WPR(s).plyId) {
         MI_CpuClear8(&COOP_WPR(s), sizeof(COOP_WPR(s)));
+        MI_CpuFill8(COOP_WPR(s).slot, COOP_WPR_NONE, 6); /* (slot, by, pend) */
+        COOP_WPR(s).a.auth = COOP_WPR_NONE;
         COOP_WPR(s).plyId = me->unique_id;
     }
-    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) { /* (the rings first: our pass told with its count) */
         u16 p = a->actor_id_value;
         if (p == PROFILE_WATER_RING)
             COOP_WPR(ring_frame)((daWater_Ring_c *)a);
-        else if (p == PROFILE_WATER_HAKIDASI || (COOP_WPR_MANTA && p == PROFILE_MANTA))
-            COOP_WPR(spawner_frame)(a);
+        else if ((p == PROFILE_WATER_HAKIDASI || (COOP_WPR_MANTA && p == PROFILE_MANTA)) && n < 2)
+            sp[n++] = a;
+    }
+    for (k = 0; k < n; k++)
+        COOP_WPR(spawner_frame)(sp[k]);
+    r = coop_wps_auth(&COOP_WPR(s).a);
+    for (k = 0; k < 2; k++) {
+        if (COOP_WPR(s).spId[k] == 0 || (a = dActor_c::find_with_id(COOP_WPR(s).spId[k])) == 0 || !COOP_WPR(view)(a, &v))
+            continue;
+        if (COOP_WPR(s).pend[k] != COOP_WPR_NONE) {
+            if (r & COOP_WPA_LOST) /* (our pass out to the one gone: to the new one) */
+                COOP_WPR(out)(a, &v, COOP_WPR_PASS, COOP_WPR(s).pend[k], (u32)coop_world_me());
+            else if (r & COOP_WPA_SURE) { /* (our pass nobody counted: ours, told with our count) */
+                COOP_WPR(s).slot[k] = COOP_WPR(s).pend[k];
+                COOP_WPR(s).by[k] = (u8)coop_world_me();
+                COOP_WPR(s).age[k] = 1;
+            }
+            if (r & (COOP_WPA_OFF | COOP_WPA_SURE))
+                COOP_WPR(s).pend[k] = COOP_WPR_NONE;
+        }
+        if (r & COOP_WPA_SYNC)
+            COOP_WPR(out)(a, &v, COOP_WPR_COUNT, COOP_WPR_NONE, COOP_WPR_NONE);
     }
 }
-/* a COOP_WEV_LEVEL (WP-S's keys: its rings; a ring star's BORN, after
-   w_star.inc's: put here, or its spawners done when it came as it stands) */
+
+/* ---- a COOP_WEV_LEVEL ---- */
+static void COOP_WPR(ring_in)(const CoopWorldEv *e) {
+    dActor_c *a = coop_world_find((CoopWid)coop_wps_get16(e->arg + 6)), *h;
+    daWater_Ring_c *r;
+    CoopWprView v;
+    u32 slot = e->arg[2], by = e->arg[5];
+    s32 n = e->arg[3];
+    int k;
+    if (a == 0 || !COOP_WPR(view)(a, &v) || (k = COOP_WPR(k)(a)) < 0) {
+        WST(13);
+        return;
+    }
+    r = COOP_WPR(at)(&v, slot);
+    if (e->arg[1] == COOP_WPR_PASS) {
+        if (!COOP_WPR(s).a.sure)
+            return;
+        if ((h = *v.hit) != 0) { /* (a pass of our player's, not counted yet: first, as our launcher would) */
+            *v.hit = 0;
+            COOP_WPR(step)(a, &v, h);
+            if (COOP_WPR(s).slot[k] != COOP_WPR_NONE)
+                COOP_WPR(tell)(a, &v, k);
+        }
+        if (r != 0) {
+            COOP_WPR(pass)(r);
+            COOP_WPR(step)(a, &v, r);
+        }
+        COOP_WPR(out)(a, &v, COOP_WPR_COUNT, r != 0 ? slot : COOP_WPR_NONE, e->from); /* (r gone: its count as it stands) */
+        COOP_WPR(s).spCount[k] = (s8)*v.count;
+        COOP_WPR(s).spRead[k] = (s8)*v.read;
+        WST(12);
+        return;
+    }
+    if (!coop_wps_auth_in(&COOP_WPR(s).a))
+        return; /* (another one ruled as the authority too, a moment: our counts again, once it knows) */
+    if (by == (u32)coop_world_me())
+        COOP_WPR(s).pend[k] = COOP_WPR_NONE;
+    else if (r != 0) {
+        COOP_WPR(pass)(r);
+        if (n > *v.count && n <= COOP_WPR_GOAL) { /* (another's pass counted: its jingle, its number) */
+            sound_play_bank2_2_d(NCS_SE_SYS_SECRETPOINT);
+            a->spawn_number(r->m_pos, (u32)n, false, 0, 0);
+        }
+    }
+    if (n > COOP_WPR_GOAL) { /* (its star out there: its BORN brings it) */
+        *v.count = COOP_WPR_DONE;
+        COOP_WPR(s).spForced |= (u8)(1u << k);
+    } else {
+        *v.count = n;
+        *v.read = e->arg[4] < COOP_WPR_SLOTS ? e->arg[4] : 0;
+    }
+    WST(12);
+}
+/* WP-S's keys: its rings; a ring star's BORN, after w_star.inc's: put here at its place, or (BORN_OLD, put by
+   w_star.inc as it stands) its launcher done */
 static int COOP_WPR(level_in)(const CoopWorldEv *e) {
     u32 c = e->arg[0], param = e->arg[1];
     if (c == COOP_WPS_C_RING) {
@@ -147,7 +323,7 @@ static int COOP_WPR(level_in)(const CoopWorldEv *e) {
         return 1;
     }
     if ((c == COOP_WPS_C_BORN || c == COOP_WPS_C_BORN_OLD) && (param & 0xf0) == 0x40) {
-        dActor_c *sp = COOP_WPR(done)();
+        dActor_c *sp = COOP_WPR(done)(param & 15);
         FxVec3 p;
         if (c == COOP_WPS_C_BORN && coop_wps_taken_of(param & 15) == 0 && coop_wps_star_near(param & 15, 0) == 0) {
             coop_wps_get_pos(e->arg + 2, &p);
@@ -157,4 +333,3 @@ static int COOP_WPR(level_in)(const CoopWorldEv *e) {
     }
     return 0;
 }
-CoopLvPkg COOP_WPR(wps) = {COOP_LV_MAGIC, COOP_WPR_LEVEL, {0, 0, 0}, 0, COOP_WPR(frame), 0, COOP_WPR(level_in), 0, 0, 0};

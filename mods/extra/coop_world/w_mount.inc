@@ -38,7 +38,10 @@
    ease to it, their copy never raising its head on its own (its decider
    does), and never touched while their own player is the one it lifts
    (a forced state there would leave that player in its no control: a
-   softlock).
+   softlock). The Wario cap on its head (star 1, DOSSY_CAP): our player's
+   to take here (a puppet's touch is its own console's); taken, it is gone
+   everywhere (COOP_WPH_DSY_CAP, and a bit of the snapshot for a member come
+   late); the cap it leaves, and the taker's new form, are WP-K's.
 
    The cage's Ukiki: grabbed and held by G5 (the grab token, its holder's);
    its holder's yes to its question (or Yoshi's) sends it to the cage
@@ -53,11 +56,13 @@
 
    The events are COOP_WEV_CLASS ones, codes 0x50..0x5f (HOOKS.md wph):
      0x50 WAKE   (owl) arg[1..6] its anchor (x, y, z: units)
+     0x51 CAP    (Dorrie) the Wario cap on its head taken (touched, or eaten by Yoshi)
      0x58 CAGE   (Ukiki) its holder said yes: arg[1..6] where (x, y, z)
      0x59 TALKED (Ukiki) its talk at the cage over: arg[1..6] where, arg[7] its angle >> 8
    Codes 0xf0.. on Ukiki's id are G5's (coop_world_held_event). */
 #include "game/actors/npc/hoot.h"
 #include "game/actors/npc/dorrie.h"
+#include "game/actors/npc/dorrie_cap.h"
 #include "game/actors/enemy/ukiki.h"
 #include "engine/file/shared_file_ref.h"
 #include "engine/math/vector3.h"
@@ -72,7 +77,8 @@ extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (
    4 our player let go (two at once) 5 owl snapshots taken 6 owl copies woken by a snapshot
    7 Dorrie claims (rider) 8 Dorrie claims (head) 9 Dorrie snapshots out (ridden) 10 taken
    11 taken while our player is lifted (state kept) 12 Ukiki CAGE out 13 CAGE in 14 TALKED out
-   15 TALKED in (played) 16 our talk ended by us (a puppet nearer) 17 Dorrie gives 18 owl talks claimed */
+   15 TALKED in (played) 16 our talk ended by us (a puppet nearer) 17 Dorrie gives 18 owl talks claimed
+   19 Dorrie's cap taken here (out) */
 u32 g_coop_wph_st[20];
 #define WPH_ST(i) (g_coop_wph_st[i]++)
 #else
@@ -569,13 +575,16 @@ extern "C" int coop_wph_release_owl(daPly_c *p) {
 extern AnimationFileRef g_dossy_head_down_animation_file;
 extern AnimationFileRef g_dossy_head_up_animation_file;
 extern AnimationFileRef g_dossy_swim_animation_file;
-#define COOP_WPH_DSY_SNAP      10 /* x, z (s16 units), angle y, speed >> 10, turn >> 2, state | step << 2 | anim << 4 | rider << 6, frame */
+#define COOP_WPH_DSY_SNAP      10 /* x, z (s16 units), angle y, speed >> 10, turn >> 2, state | step << 2 | anim << 4 | rider << 6 | cap gone << 7, frame */
 #define COOP_WPH_DSY_EVERY     8  /* frames between two snapshots while nobody rides it */
 #define COOP_WPH_DSY_SWIM      0  /* dorrie.cpp's STATE_SWIM, HEAD_DOWN, HEAD_UP */
 #define COOP_WPH_DSY_HEAD_DOWN 1
 #define COOP_WPH_DSY_HEAD_UP   2
 #define COOP_WPH_DSY_HEAD      2  /* its head's platform (DOSSY_HEAD_PLATFORM) */
 #define COOP_WPH_DSY_OFF       60 /* frames our player is off it (a jump on its back is not a leave) before it goes to a rider */
+#define COOP_WPH_DSY_CAP       0x51
+#define COOP_WPH_DSY_CAP_REAL  0x02 /* its cap's icon flag (daDossyCap_c::is_real_cap: shown, to take) */
+#define COOP_WPH_DSY_CAP_CHAR  2    /* Wario's (its init's attach_to) */
 #pragma section coop_lv13 begin
 static struct {
     CoopWphRef ref;
@@ -583,8 +592,23 @@ static struct {
     s32 findF;
     s32 onF;           /* the last frame our player stood on it */
     u8 ridden;         /* someone stood on it at our last look */
-    u8 pad[3];
+    u8 capSeen;        /* the Wario cap on its head (star 1) seen there, to take */
+    u8 capGone;        /* taken: here, or told */
+    u8 pad;
 } s_wph_dsy;
+/* the cap on its head taken elsewhere: gone here too, as release_cap_if_touched leaves it (its cap, the taker's) */
+static void coop_wph_dsy_cap_off(daDossy_c *y) {
+    daDossyCap_c *c = y->m_cap;
+    s_wph_dsy.capGone = 1;
+    if (c != 0 && (c->m_cap_icon.m_flags & COOP_WPH_DSY_CAP_REAL)) {
+        c->m_cap_icon.unlink();
+        c->m_cap_icon.attach_to(c, COOP_WPH_DSY_CAP_CHAR, 0, 0);
+    }
+}
+static void coop_wph_dsy_ev(dActor_c *a, const CoopWorldEv *e) {
+    if (e->type == COOP_WEV_CLASS && e->arg[0] == COOP_WPH_DSY_CAP)
+        coop_wph_dsy_cap_off((daDossy_c *)a);
+}
 static daDossy_c *coop_wph_dsy_get(void) {
     dActor_c *a = coop_wph_ref(&s_wph_dsy.ref);
     if (a == 0 && s_w.s.F - s_wph_dsy.findF >= COOP_WPH_SCAN) {
@@ -610,7 +634,8 @@ static void coop_wph_dsy_put(const dActor_c *a, u8 *d) {
     coop_w_put16(d + 4, (u16)y->m_angle.y);
     d[6] = (u8)((u32)y->m_horz_speed >> 10 > 255 ? 255 : (u32)y->m_horz_speed >> 10);
     d[7] = (u8)(s8)(y->m_ang_vel_y >> 2);
-    d[8] = (u8)((y->m_state & 3) | (y->m_state_state & 3) << 2 | coop_wph_dsy_anim(y) << 4 | (y->m_rider != 0) << 6);
+    d[8] = (u8)((y->m_state & 3) | (y->m_state_state & 3) << 2 | coop_wph_dsy_anim(y) << 4 | (y->m_rider != 0) << 6 |
+                s_wph_dsy.capGone << 7);
     d[9] = (u8)(fr > 255 ? 255 : fr);
     s_wph_dsy.snapF = s_w.s.F;
 }
@@ -652,6 +677,8 @@ static void coop_wph_dsy_take(dActor_c *a, const u8 *d, s32 age) {
     y->m_horz_speed = sp;
     y->m_ang_vel_y = (s16)av;
     WPH_ST(10);
+    if (d[8] & 0x80)
+        coop_wph_dsy_cap_off(y); /* (a member come late: the cap taken before) */
     if (p0 != 0 && y->m_rider == p0) {
         WPH_ST(11); /* (our player on its head's lift here: its steps its own till that lift is over) */
         return;
@@ -702,6 +729,20 @@ static void coop_wph_dsy_frame(void) {
     w = coop_world_wid(y);
     if (w == COOP_WID_NONE)
         return;
+    if (y->m_cap != 0) { /* its cap: our player's to take here (a puppet's touch is its own console's), its loss told */
+        daDossyCap_c *c = y->m_cap;
+        if (c->m_cap_icon.m_flags & COOP_WPH_DSY_CAP_REAL) {
+            if (s_wph_dsy.capGone)
+                coop_wph_dsy_cap_off(y); /* (told before it was there) */
+            s_wph_dsy.capSeen = 1;
+            if (c->md_cc_ac_c.other_owner != 0 && (p0 == 0 || c->md_cc_ac_c.other_owner != p0->unique_id))
+                c->md_cc_ac_c.other_owner = 0;
+        } else if (s_wph_dsy.capSeen && !s_wph_dsy.capGone) {
+            s_wph_dsy.capGone = 1; /* taken by our player (or eaten by our Yoshi) */
+            coop_wph_send(w, COOP_WPH_DSY_CAP, 0, 0);
+            WPH_ST(19);
+        }
+    }
     dec = coop_wph_decider(w);
     fw = p0 != 0 ? coop_wride_floor_of(p0, &fo) : 0;
     mine = fo == (dActor_c *)y;
@@ -746,7 +787,7 @@ static void coop_wph_dsy_frame(void) {
     }
 }
 static CoopWorldClass s_wph_dsy_class = {PROFILE_DOSSY, COOP_WPH_DSY_SNAP, 0, coop_wph_dsy_put,
-                                         coop_wph_dsy_take, 0, coop_wph_dsy_want};
+                                         coop_wph_dsy_take, coop_wph_dsy_ev, coop_wph_dsy_want};
 static const CoopWorldClass *coop_wph_dsy_cls(u16 profile) {
     return profile == PROFILE_DOSSY ? &s_wph_dsy_class : 0;
 }

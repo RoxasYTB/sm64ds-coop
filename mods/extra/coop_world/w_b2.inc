@@ -548,6 +548,10 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     if (st == B2_KST_HELD && k->m_held_actor != 0) {
         int h = coop_world_aid_of((const dActor_c *)k->m_held_actor);
         s->holder = h >= 0 ? (u8)h : COOP_AID_NONE;
+        /* his talker his last holder, as retail makes it the last player he threw: his defeat's talk, then his
+           star, that of the player whose throw beat him (the lab, b2-s32: Luigi's from the intro, Mario's throw,
+           Luigi's console took the star's camera) */
+        k->m_talking_player = k->m_held_actor;
     }
     /* our player in his hands: ours to say (the victim decides) */
     if (st == B2_KST_GRAB_PLAYER && k->m_held_actor == ours && ours != 0) {

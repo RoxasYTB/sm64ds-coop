@@ -102,11 +102,7 @@ static void coop_wph_ref_set(CoopWphRef *r, dActor_c *a) {
 }
 /* a member's puppet here (0: none, or our own player) */
 static daPly_c *coop_wph_pup(int k) {
-    daPly_c *q;
-    if (k < 0 || k > 3 || k == (s_w.s.me & 3) || !coop_w_has(k) || !s_w.pup[k].on)
-        return 0;
-    q = coop_world_player(k);
-    return q != g_players[0] ? q : 0;
+    return (u32)k < 4 && k != (s_w.s.me & 3) && s_w.pup[k].on ? coop_world_player(k) : 0; /* (the core's: a member here) */
 }
 static void coop_wph_put_xyz(u8 *d, const FxVec3 *v) {
     coop_w_put16(d, (u32)(v->x >> 12));

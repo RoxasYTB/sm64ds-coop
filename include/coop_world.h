@@ -474,7 +474,7 @@ void coop_g7b_at_put(dActor_c *a, const dActor_c *t, const CoopG7bAt *p); /* a p
 int  coop_g7b_open(const daPly_c *p);               /* a puppet's truth would let it be eaten */
 void coop_g7b_fwd_t(daPly_c *t, int ev);             /* our player's code did ev to t, a puppet: its console plays it */
 #if COOP_STATS
-extern u32 g_coop_g7b_st[30];                         /* (the lab's counters: w_g7b.inc) */
+extern u32 g_coop_g7b_st[32];                         /* (the lab's counters: w_g7b.inc) */
 #define G7ST(i) (g_coop_g7b_st[i]++)
 #else
 #define G7ST(i) ((void)0)

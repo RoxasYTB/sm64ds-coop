@@ -97,20 +97,25 @@ static int coop_meet_no(int why, int a, int b) {
    pending | 65536 * seconds; our plan's byte << 8 | the number just done; how many there | coop_meet_now_4's
    last no << 8). Past 10 s nothing of ours keeps it off: the number just done is free again (a plan still
    giving it: taken), no cooldown. g_coop_meet_net_n: its catches, in every build (the gates of lean and
-   release, as g_coop_fade_unstick_n: 0 expected). */
+   release, as g_coop_fade_unstick_n: 0 expected). In a course, a member on our star only: on another star
+   no session is ours to have (coop_meet_now_4's no 4, the plan's same star), each alone is the game's own
+   way (QA 26/12, signrep3c: two consoles alone on stars 0 and 1 of LLL, the net taken on both). */
 static u16 s_meet_watch;
 extern "C" u8 g_coop_meet_net_n;
 u8 g_coop_meet_net_n;
 static void coop_meet_watch(void) {
     const CoopRuntime *rt = COOP_RT;
-    int a, n = 0, lv = coop_my_level(), me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    int a, n = 0, lv = coop_my_level(), me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), course;
+    u8 st;
     if (coop_native_running() || lv == COOP_NO_LEVEL || rt == 0 || !coop_native()) {
         s_meet_watch = 0;
         return;
     }
+    course = coop_in_course();
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
         const CoopBlobPeer *pb = &s_blob_p[a];
-        if (a != me && (rt->connectedMask & (1u << a)) && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)lv)
+        if (a != me && (rt->connectedMask & (1u << a)) && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)lv &&
+            (!course || (coop_star_of(a, lv, &st) && st == g_current_star_id)))
             n++;
     }
     if (n == 0) {

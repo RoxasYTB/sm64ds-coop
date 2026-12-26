@@ -871,6 +871,14 @@ extern "C" void coop_g7b_frame(void) {
             if (o->bits != 0)
                 coop_g7b_keep(o);
         }
+        if (o->age > 2) { /* (its HIT waited for the queue: the answers since went to its verdict kept, which may go
+                             out this frame; the same verdict in both, not an older one after it there) */
+            const struct CoopG7bOwn *q = coop_g7b_kept(o->wid);
+            if (q != 0) {
+                o->bits = q->bits;
+                o->at = q->at;
+            }
+        }
         if (!coop_g7b_out(o, o->bits != 0) && o->age < 8) { /* (a verdict again: the same one replaced there) */
             k++;
             continue; /* (the queue is full: again next frame) */

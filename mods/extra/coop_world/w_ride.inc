@@ -15,9 +15,14 @@
       them through classes.inc's coop_world_pkg_floor, _ride_out, _ride_in);
     - each frame a puppet whose truth stands on an object is put on that
       object's collider here (its place in the collider's frame, carried on
-      by its step on it, the gap eased out), and the collider's stood_on
-      callback is called with the puppet as the rider, as its own floor
-      query would (coop_world_ride_puppet, from coop_puppet_behavior);
+      by its step on it, the gap eased out: coop_world_ride_puppet, from
+      coop_puppet_behavior). Its stood_on callback is called with the
+      puppet as the rider only where that callback just bears its
+      passenger (s_wride_carry: the path lifts on their way, the up-down
+      lifts, the seesaws); any other callback's effect (a switch, a coin, a
+      fall, a trap, a departure) would play on every console that shows a
+      puppet there, late and from where the puppet is put: it comes from
+      the object's decider or from its rider's console's events;
     - landing on an object of a COOP_WCF_FOOT class sends a COOP_WEV_STATE
       (key COOP_WSTATE_FOOT): its trigger is not lost with the records of a
       short stay (a block that falls, a lift that latches its rider, a lost
@@ -26,10 +31,9 @@
     - landing on an object of a COOP_WCF_RIDER class claims it: its rider's
       console decides (HMC's arrow lift, steered by the button it stands on).
    What the object then does is decided as for any object (CORE-API.md):
-   every console runs the retail callback as a prediction, the object's
-   decider corrects with its snapshots (the seesaws below). What the
-   callback does to its rider (a conveyor's push) is undone: the rider's
-   own console decides for it. */
+   its decider's snapshots (the seesaws below, whose callback every
+   console runs for every rider's weight). What a callback does to its
+   rider is undone: the rider's own console decides for it. */
 #include "engine/collision/terrain_world.h"
 #include "engine/collision/terrain_mesh_moving.h"
 #include "engine/collision/surface_hit.h"
@@ -49,8 +53,8 @@
 #include "engine/math/matrix_stack.h"
 
 /* lab counters (/api/mem at the xMAP's address): 0 ride snapshots out, 1 in,
-   2 stood_on calls for a puppet (its truth), 3 ...for a FOOT whose truth never
-   showed it there, 4 FOOT out, 5 FOOT in, 6 frames a puppet was put on its
+   2 stood_on calls for a puppet (its truth on an s_wride_carry one), 3 ...for a
+   FOOT landing (its event), 4 FOOT out, 5 FOOT in, 6 frames a puppet was put on its
    floor, 7 gaps put at once (past COOP_WRIDE_SNAP), 8 floors not found here,
    9 class snapshots taken (seesaws, the arrow lift, the ski lift, the
    volcano's ring), 10 the largest gap eased (units), 11 frames a puppet's
@@ -256,23 +260,50 @@ static dActor_c *coop_wride_object(struct CoopWridePup *P, CoopWid w) {
     P->auid = P->a != 0 ? P->a->unique_id : 0;
     return P->a;
 }
+/* the objects whose stood_on callback a puppet calls each frame (the
+   coordinator's rule, 26/12): those whose callback just bears its
+   passenger, by profile (a callback's address is no name: the levels'
+   overlays share theirs).
+    - The path lifts on their way (on_path_lift_stood_on ->
+      m_after_clsn_ran, its rider still on it: else one that returns when
+      left counts 300 frames, then goes home under the rider's puppet).
+      Their wait is not theirs: it is the departure, COOP_WSTATE_GO
+      (coop_wride_stood leaves it alone).
+    - The up-down lifts (latch_rider: m_rider, m_is_ridden cleared each
+      update: else a copy at its foot sees its rider gone, and goes back
+      alone; their landing comes by COOP_WSTATE_FOOT too).
+    - The seesaws (on_stood_on: the rider's weight on the tilt; their
+      decider, the nearest player's console, must have every rider's).
+   No other: the switches (purple, blue coin, ?), the Whomps' backs, the
+   traps, Eyerok's hands, Dorrie, the falling floors, the lifts that a
+   rider starts or steers (WP-L's, the arrow lift, the ones that wait:
+   their decider, or COOP_WSTATE_FOOT and _GO), the ski lift's and the
+   wobbling floors' tilt. */
+static const u8 s_wride_carry[] = {
+    PROFILE_PATH_LIFT, PROFILE_RC_CARPET, PROFILE_UDLIFT, PROFILE_UDLIFT_TERESA, PROFILE_RC_RIFT02,
+    PROFILE_SEESAW, PROFILE_BOMB_SEESAW, PROFILE_RC_SEESAW, PROFILE_KM1_SEESAW, PROFILE_KM2_YOKOSEESAW,
+    PROFILE_KM3_SEESAW, PROFILE_KM3_YOKOSEESAW}; /* (all under 256: u8) */
+static int coop_wride_carries(const dActor_c *a) {
+    u32 k;
+    for (k = 0; k < sizeof(s_wride_carry); k++)
+        if (a->actor_id_value == s_wride_carry[k])
+            return 1;
+    return 0;
+}
 /* its stood_on callback with the puppet q as the rider, as q's own floor
-   query would call it: what it does to the object is played; what it does
-   to q (a conveyor's push) is undone (q's own console decides that) */
+   query would call it. Those called here leave their rider alone (the path
+   lifts', latch_rider, the seesaws', the falling floors' request_shake):
+   q is its own console's to move */
 static int coop_wride_stood(dBgW *w, dActor_c *a, daPly_c *q) {
     on_stood_upon fn = w->stood_on_callback;
-    FxVec3 pos, prev, sp;
-    Vector316 ang;
-    fx32 hs;
+    s32 since;
     if (fn == 0)
         return 0;
 #ifdef COOP_ACTOR_TICK
-    if (coop_wride_go_st(a, &hs, 0) > 0) /* (hs: set just below) */
+    if (coop_wride_go_st(a, &since, 0) > 0)
         return 1; /* (its wait: it leaves at its passenger's tick, COOP_WSTATE_GO, not by the puppet's late steps) */
 #endif
-    pos = q->m_pos; prev = q->m_prev_pos; sp = q->m_speed; ang = q->m_angle; hs = q->m_horz_speed;
     fn(w, a, q);
-    q->m_pos = pos; q->m_prev_pos = prev; q->m_speed = sp; q->m_angle = ang; q->m_horz_speed = hs;
     return 1;
 }
 /* coop_puppet_behavior (actor_fixes.inc), each frame, once its truth is put
@@ -357,32 +388,27 @@ extern "C" void coop_world_ride_puppet(daPly_c *p) {
     P->shownFloor = mode == 1 ? pp->floorWid : COOP_WID_NONE;
     P->shown = p->m_pos;
     P->shownOk = 1;
-    if (w != 0 && coop_wride_stood(w, a, p))
+    if (w != 0 && coop_wride_carries(a) && coop_wride_stood(w, a, p))
         WRIDE_ST(2);
 }
 /* a COOP_WCF_FOOT class's events (its own handler calls this one first):
-   a landing whose truth never showed its puppet there (lost records, a
-   short stay) is played once now, the puppet at the object's place */
+   its rider's landing, played once now (a falling floor's only trigger
+   here: its callback is not called for a puppet standing on it; an up-down
+   lift's latch again, the same; neither looks at where its rider is) */
 extern "C" int coop_world_ride_foot_ev(dActor_c *a, const CoopWorldEv *e) {
     daPly_c *q;
     dBgW *w;
-    FxVec3 pos;
     if (e->type != COOP_WEV_STATE || e->arg[0] != COOP_WSTATE_FOOT)
         return 0;
     WRIDE_ST(5);
-    if (s_w.pup[e->from & 3].floorWid == e->wid)
-        return 1; /* (its truth stands there: its puppet's own update calls it) */
     if ((s16)(u16)((u32)s_w.clock - coop_w_get16(e->arg + 2)) > COOP_WRIDE_FOOT_OLD)
         return 1; /* (long ago: a burst lost a while, the block since back where it was) */
     q = coop_world_player(e->from);
     w = q != 0 && q != g_players[0] ? coop_wride_collider(a, e->arg[1]) : 0;
     if (w == 0)
         return 1;
-    pos = q->m_pos;
-    q->m_pos = a->m_pos;
     if (coop_wride_stood(w, a, q))
         WRIDE_ST(3);
-    q->m_pos = pos;
     return 1;
 }
 static void coop_wride_foot_only_ev(dActor_c *a, const CoopWorldEv *e) { coop_world_ride_foot_ev(a, e); }
@@ -414,9 +440,10 @@ static void coop_wride_seesaw_take(dActor_c *a, const u8 *d, s32 age) {
    steers it, 5 units a frame (its walls bump it back: 60 frames of wobble,
    then the other way), and it goes home 300 frames after its last rider.
    Its rider's console decides (COOP_WCF_RIDER), 5 snapshots a second and one
-   at each change of button or bump; the others' copies, steered meanwhile by
-   their puppets' stood_on, are eased to it. Its tilt toward its rider stays
-   each console's own (a look: its buttons' places do not change by it).
+   at each change of button or bump; the others' copies are eased to it (a
+   puppet does not steer them: its callback is not called for one). Its
+   tilt toward its rider stays each console's own (a look: its buttons'
+   places do not change by it).
    HMC's alone: a level package, in its overlay (CORE-API.md §10: nothing
    const, its class asked each time by the core). ---- */
 #define COOP_WRIDE_NEWS_SNAP 10 /* x, z (s16 units), its button (s8: -1 none), bumped, reset timer, wobble timer (u16) */

@@ -292,8 +292,8 @@ extern "C" void coop_wpd_level_in(const CoopWorldEv *e) {
     case COOP_WPD_POP: {
         daObjHatenaBlock_c *h = (daObjHatenaBlock_c *)a;
         if (k != COOP_WPD_HATENA || h->m_state != daObjHatenaBlock_c::STATE_IDLE || a->should_be_killed)
-            return; /* (bounced or popped here already: two hits at once, one prize, as retail's
-                       on_* leave a popped block alone) */
+            return; /* (bounced or popped here already: two hits at once, one prize. A popped block is
+                       hidden, out of reach, till it comes back: update_popped) */
         if (e->arg[3] & 1) { /* (from underneath: its jump, as on_hit_from_underneath) */
             h->m_vert_accel = -FX32_CONST(8);
             h->m_speed.y = FX32_CONST(30);

@@ -21,6 +21,11 @@
      alike (the same run), and the file only for this console's own player; for
      a few frames after a write the records (older than it) are not taken;
    - who "the player" is for a call: coop_cap_who.
+   With no lockstep (COOP_NOLS) frames are not common: a member's bits are
+   read from its two newest records at its own frames (lost on its even
+   ones, Toad on its odd ones), and the game's writes here change only our
+   own player's bits: another player's are its own console's (the victim
+   decides), its records bring them.
    daPly_c::has_no_cap reads its own player's bit (the model, the minimap, the
    icons). The Toad holding caps holds one while a player of the session has
    its bit (coop_cap_toad_fix); it gives it to the one who talks to it, if that
@@ -127,6 +132,10 @@ static void coop_cap_write_of(daPly_c *p, int toad, int on) {
     }
     if (p == 0)
         return;
+#if COOP_NOLS
+    if (p != g_players[0])
+        return; /* (another player's bits: its own console's, its records bring them) */
+#endif
     c = p->m_character;
     if (c >= COOP_CAP_CHARS)
         return;
@@ -235,11 +244,20 @@ static void coop_cap_toad_fix(void) {
         }
     }
 }
+/* slot's player's bit (toad: the Toad's) as one of its records gives it */
+static void coop_cap_bit_in(int slot, u32 c, int toad, u32 on) {
+    u8 *m = toad ? &s_cap_toad : &s_cap_lost, was = *m;
+    *m = (u8)(on ? was | (1u << c) : was & ~(1u << c));
+    if (*m != was)
+        coop_log(293, slot << 4 | (int)c, toad | 2, (int)on);
+}
+#if COOP_NOLS
+static CoopSyncMember *coop_sync_member_of(int slot); /* (session.inc) */
+#endif
 /* Frame F's record of slot's player (frame.inc, every slot, in order): its bit
    for F. A new session starts from our own bits alone. */
 static void coop_cap_record(int slot, s32 F, const CoopLinkStepIn *in) {
-    u32 c, o, on;
-    u8 *m, was;
+    u32 c, o;
     if (!s_cap_ok || s_cap_epoch != s_sync.epoch || F < s_cap_F) {
         int k;
         s_cap_ok = 1;
@@ -270,14 +288,26 @@ static void coop_cap_record(int slot, s32 F, const CoopLinkStepIn *in) {
         }
         s_cap_rc[slot] = (u8)c;
     }
+#if COOP_NOLS
+    if (slot != 0) { /* its two newest records, each at its own frame (`in` is the newest) */
+        const CoopSyncMember *pm = coop_sync_member_of(slot);
+        int k;
+        if (c >= COOP_CAP_CHARS || pm == 0)
+            return;
+        for (k = 1; k >= 0; k--) {
+            s32 rf = pm->last - k;
+            const CoopLinkStepIn *r = &pm->in[rf & 31];
+            if (rf < 0 || !(r->touch & COOP_IN_HAS_PLAYER) || (r->keys & COOP_IN_REPAIR) ||
+                ((r->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) != c)
+                continue;
+            coop_cap_bit_in(slot, c, (int)(rf & 1), (r->keys & COOP_IN_CAP) != 0);
+        }
+        return;
+    }
+#endif
     if (c >= COOP_CAP_CHARS || (in->keys & COOP_IN_REPAIR) || F - s_cap_wf[c] <= COOP_CAP_WINDOW)
         return;
-    on = (in->keys & COOP_IN_CAP) != 0;
-    m = (F & 1) ? &s_cap_toad : &s_cap_lost;
-    was = *m;
-    *m = (u8)(on ? was | (1u << c) : was & ~(1u << c));
-    if (*m != was)
-        coop_log(293, slot << 4 | (int)c, (int)(F & 1) | 2, (int)on);
+    coop_cap_bit_in(slot, c, (int)(F & 1), (in->keys & COOP_IN_CAP) != 0);
 }
 /* after every slot's record of frame F */
 static void coop_cap_frame(s32 F) {

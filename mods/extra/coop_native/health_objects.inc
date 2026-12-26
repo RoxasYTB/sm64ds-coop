@@ -54,8 +54,8 @@ static void coop_health_step_of(int slot, s32 F) { /* (the blob: coop_blob_1's) 
         pb->hpAt = F;
         return;
     }
-    if (cur == want || want <= 0 || F - pb->hpAt < COOP_HP_HOLD)
-        return;
+    if (cur == want || want <= 0 || (u32)(F - pb->hpAt) < COOP_HP_HOLD)
+        return; /* (unsigned: a hold begun before a member's join, the session's frame back to 0 since, is over) */
     g_player_health[slot] = want;
     pb->hpCur = want;
     pb->hpAt = F;

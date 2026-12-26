@@ -240,7 +240,8 @@ static void coop_w_own_in(u8 from, CoopWid w, u8 aid) {
     }
     for (k = 0; k < s_w.claimN; k++) {
         CoopWClaim *c = &s_w.claim[k];
-        if (c->wid == w && c->aid != aid && s_w.s.F - c->F <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
+        if (c->wid == w && c->aid != aid && (u32)(s_w.s.F - c->F) <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
+            /* (unsigned: a claim from before a member's join, the session's frame back to 0 since, is not at once) */
             u8 win = c->aid; /* (two claims at once: the first holds) */
             coop_w_set_owner(w, win);
             coop_w_ev(COOP_WEV_OWN, w, &win);

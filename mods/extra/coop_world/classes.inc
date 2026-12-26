@@ -19,6 +19,7 @@
 extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
 extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
+#include "coop_world/w_wpd.inc" /* WP-D: the scenery a player hits (bricks, "?" blocks, posts, ice) */
 #include "coop_world/lv_test.inc"
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
 #include "coop_world/lv_pkgs.inc"
@@ -180,6 +181,8 @@ static const CoopWorldClass *coop_world_pkg_class(u16 profile) {
     if (coop_wclk_is(profile))
         return coop_wclk_class(profile); /* (G12) the CLOCK actors: coop_world/w_clock.inc */
     /* (the resident packages' lines: here) */
+    if (coop_wpd_kind(profile) != COOP_WPD_NONE)
+        return &s_wpd_class; /* WP-D */
     return coop_world_lv_class(profile);
 }
 extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
@@ -201,6 +204,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_wpd_frame(); /* WP-D */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -218,6 +222,8 @@ static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
 static void coop_world_level_in(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
+    if (e->arg[0] >= 0x48 && e->arg[0] < 0x50)
+        coop_wpd_level_in(e); /* WP-D (HOOKS.md wpd-level) */
     (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */

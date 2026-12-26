@@ -111,6 +111,9 @@ enum {
     COOP_WEV_PLY,     /* (G7a) its sender's player's flags the world reads (metal, vanish, wings...): 4 bytes */
     COOP_WEV_ACT,     /* (G7b) a hit's verdict, a player against a player: arg[0] its code, arg[1..7] its data
                          (wid: the object, or the player's aid) */
+    COOP_WEV_PLACE,   /* (B, CORE-API.md §11.5) a born object's place: arg[0..5] x, y, z >> 12, arg[6..7] its angle y */
+    COOP_WEV_TAKE,    /* (§11.7, coop_world/w_take.inc) a take of wid: arg[0] 0 by its sender (arg[1] its aid; 0xff: it
+                         asks the authority), 1 the authority's verdict (arg[1] the aid that takes it) */
     /* a new type: here, before COOP_WEV_N, its length in s_wev_len (coop_world.cpp), played by coop_world_pkg_play */
     COOP_WEV_N
 };
@@ -200,6 +203,9 @@ int coop_world_met(CoopWid w, u16 *off, int max); /* wid's colliders our player 
 int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours (len bytes) first among this frame's
                                                    (after coop_world_frame, which picks them): the others one place on, the
                                                    4th dropped when all were taken (1: taken, 0: no session or bad len) */
+int coop_world_take(dActor_c *a); /* (CORE-API.md §11.7, coop_world/w_take.inc) our player's collect code, a shared object
+                                     it is about to take: 1 take it now, 0 not now (another has it, or the authority
+                                     decides: its class's event gets the verdict, COOP_WEV_TAKE) */
 
 /* ---- level packages: a package's code in its level's own overlay (CORE-API.md §10) ----
    A level's overlay (s_level_overlay_ids, stage_scene.cpp) is loaded only while that level runs,

@@ -87,6 +87,7 @@ static void coop_anim_at(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
     face->curr_frame = coop_frame_on(face, 0, lag);
 }
 
+#if !COOP_NOLS /* (no lockstep: dead, its callers are lockstep only) */
 /* ---- The wait's idles (st_wait_main), met at another step ----
    Its 900 frames to the look around (0xd), then 1800 to the sleep, run from
    the wait's start: after a meeting mid-wait ours started later. Each
@@ -150,6 +151,7 @@ void coop_anim_adopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag) {
         flags = coop_wait_step(q, anim, lag);
     coop_anim_at(q, anim, afr, lag, flags);
 }
+#endif
 
 /* coop_puppet_behavior, held (no logic of its own): the owner's animation at
    its frame now, the face stepped as advance_anims does, and the bones as

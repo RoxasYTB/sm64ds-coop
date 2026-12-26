@@ -362,6 +362,8 @@ static void coop_give_step(void) {
     if (s_give.mask == 0)
         s_give.on = 0;
 }
+#if !COOP_NOLS /* (no lockstep: its caller, the hold in frame.inc, is lockstep only) */
 static int coop_peer_left(void) {
     return coop_blob_1()->pCtl && coop_blob_1()->pLevel != s_sync.epoch;
 }
+#endif

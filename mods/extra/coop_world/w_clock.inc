@@ -117,8 +117,8 @@ static void coop_wclk_tick_set(dActor_c *a, u32 t) { /* (its CamBits kept) */
     COOP_ACTOR_TICK(a) = (u16)t;
     COOP_ACTOR_TICK_HI(a) = (u8)((COOP_ACTOR_TICK_HI(a) & 7) | (t >> 16 & 31) << 3);
 }
+extern unsigned char g_level_entry_band; /* (w_clock_net.inc's coop_wclk_ttc_band reads it too, WP-W's band or not) */
 #ifndef COOP_WPW_BAND /* (WP-W's coop_wpw_band_out / coop_wpw_band_in, include/coop_world.h: until then, the band alone) */
-extern unsigned char g_level_entry_band;
 static u8 coop_wpw_band_out(void) { return g_level_entry_band; }
 static void coop_wpw_band_in(u8 b) { g_level_entry_band = b; }
 #endif

@@ -230,6 +230,58 @@ def strip_dup_rtti(obj_path):
     return changed
 
 
+def rom_vtable_at_point(name):
+    """A vtable the ROM holds at its address point (a dsd gap object's: its header, 0 and the _ZTI, labelled apart):
+    the word at its label is its first slot, a pointer the ROM relocates (a header's first word is a plain offset)."""
+    import layout
+    return any(layout.relocs(m).get(s.addr) is not None for m, s in layout.all_symbol_names().get(name, ()))
+
+
+def extra_vtables(obj_path):
+    """mods/extra has no stock object to learn from: its references to a vtable the ROM holds at its address point
+    (rom_vtable_at_point) take our compiler's 8 bytes of header off here, as coop_fit's do (WP-B4 73cfd8b; B4, in
+    coop_error.o: CoopErCallback's typeinfo vptr, and its base's vptr while `CoopErCallback cb` is built). Runs
+    after strip_dup_rtti: a dropped duplicate's relocations are empty. In place, like strip_dup_rtti (the object
+    is kept until its source changes). Returns {name: references moved}."""
+    raw = bytearray(obj_path.read_bytes())
+    elf = ELFFile(io.BytesIO(raw))
+    symtab = elf.get_section_by_name(".symtab")
+    if symtab is None:
+        return {}
+    point, moved = {}, {}
+    for sec in elf.iter_sections():
+        if sec["sh_type"] not in ("SHT_REL", "SHT_RELA") or not sec["sh_size"]:
+            continue
+        ent = sec["sh_entsize"] or (12 if sec["sh_type"] == "SHT_RELA" else 8)
+        for off in range(sec["sh_offset"], sec["sh_offset"] + sec["sh_size"], ent):
+            r_offset, r_info = struct.unpack_from("<II", raw, off)
+            if r_info & 0xff != 2:  # R_ARM_ABS32
+                continue
+            sym = symtab.get_symbol(r_info >> 8)
+            if not sym.name.startswith("_ZTV") or sym["st_shndx"] != "SHN_UNDEF":
+                continue
+            if sec["sh_type"] == "SHT_REL":
+                sys.exit(f"!! {obj_path.name}: a REL relocation to {sym.name} (extra_vtables reads RELA addends only)")
+            addend = struct.unpack_from("<i", raw, off + 8)[0]
+            if addend < 8:
+                continue
+            if sym.name not in point:
+                point[sym.name] = rom_vtable_at_point(sym.name)
+            if not point[sym.name]:
+                continue
+            if addend != 8:  # (the object stays between builds: only our +8 moves, to +0, so twice is once)
+                sys.exit(f"!! {obj_path.name}: {sym.name}{addend:+#x} refers into the slots of a vtable the ROM holds "
+                         f"at its address point (extra_vtables moves the vptr, +0x8, only)")
+            if os.environ.get("COOP_ZTV_LOG"):  # (each one moved, for a look)
+                log(f"ztv {obj_path.name} {elf.get_section(sec['sh_info']).name}+{r_offset:#x} "
+                    f"{sym.name}{addend:+#x} -> {addend - 8:+#x}")
+            struct.pack_into("<i", raw, off + 8, addend - 8)
+            moved[sym.name] = moved.get(sym.name, 0) + 1
+    if moved:
+        obj_path.write_bytes(raw)
+    return moved
+
+
 def check_itcm_obj(obj_path):
     """#pragma section ITCM may hold functions only: a variable inside the
     begin/end lands in .itcm/.itcm.bss, which the lcf does not zero or keep."""
@@ -254,6 +306,20 @@ def unit_for(stem):
     return hits[0]
 
 
+def base_structor(name):
+    """A base-object constructor or destructor (C2, D2: Itanium's _ZN<len><name>...C2E<args>, ...D2Ev), read
+    component by component through the names' lengths: a name with "C2E" inside it is not one."""
+    if not name.startswith("_ZN"):
+        return False
+    i = 5 if name.startswith("_ZNSt") else 3    # (std::)
+    while i < len(name) and name[i].isdigit():
+        j = i
+        while j < len(name) and name[j].isdigit():
+            j += 1
+        i = j + int(name[i:j])
+    return i > 5 and (name.startswith("C2E", i) or name[i:] == "D2Ev")
+
+
 def coop_fit(raw, unit):
     """trim.fit_relaxed (the decomp's cut by name of an object compiled differently from
     the stock one), keeping our own code and data too, in the object's order: what
@@ -263,9 +329,22 @@ def coop_fit(raw, unit):
     import layout
     import trim
     stock = elf.Object.read((BUILD / "obj" / unit.path).with_suffix(".o").read_bytes())
+    ztv_before = {id(r): (r.symbol.name, r.addend) for _, (_, _, rows) in stock.relocs.items() for r in rows
+                  if r.type == trim.R_ARM_ABS32 and r.symbol is not None and r.symbol.name.startswith("_ZTV")}
     sfit = trim.Fit(stock, unit).run()
     sfit.unknown_names, sfit.bound = set(), {}
     trim.apply(stock, sfit)
+    # the vtables the ROM holds at their address point (a gap object's, no header): trim.apply took the 8 bytes of
+    # our compiler's header off the stock's references to them; ours need the same (WP-B4: Chief Chilly's vptr 8 bytes
+    # on, his create slot read after_init_resources, he was never created and level 49 never began)
+    ztv_point = {ztv_before[id(r)][0] for _, (_, _, rows) in stock.relocs.items() for r in rows
+                 if id(r) in ztv_before and r.addend == ztv_before[id(r)][1] - 8}
+    ztv_stock = {}  # each vtable the stock refers to: its references' addends, trimmed (the check below)
+    for _, (_, _, rows) in stock.relocs.items():
+        for r in rows:
+            if id(r) in ztv_before:
+                ztv_stock.setdefault(ztv_before[id(r)][0], set()).add(r.addend)
+    ztv_moved, ztv_bad = {}, []
     where = {}
     for sym in stock.symbols:
         if sym.defined and sym.section is not None and sym.section.alloc and sym.name and \
@@ -298,6 +377,11 @@ def coop_fit(raw, unit):
             continue
         names = [s for s in trim.first_name(obj, sec) if s.defined and not trim.is_compiler_local(s.name)]
         if any(s.name in DUP_RTTI or (s.name in rom_names and s.name not in where) for s in names):
+            continue
+        # a base-object structor (C2, D2) that the stock unit does not hold either (the retail calls C1, D1): no
+        # root, kept below only if something kept calls it (WP-B4: in OV073, dead D2 copies grew chief_chilly and
+        # chilly_arena_ice by 200 bytes, every retail address after them moved, and level 49 never started)
+        if names and all(base_structor(s.name) and s.name not in where for s in names):
             continue
         key[id(sec)], kind[id(sec)] = (0xFFFFFFFF, sec.index), range_for(sec)
     queue = [sec for sec in obj.sections if id(sec) in key]
@@ -334,6 +418,25 @@ def coop_fit(raw, unit):
             if name not in imports:
                 imports[name] = elf.Symbol(name, 0, 0, elf.STB_GLOBAL, elf.STT_NOTYPE, 0, None, elf.SHN_UNDEF)
             r.symbol = imports[name]
+            if r.type == trim.R_ARM_ABS32 and name in ztv_point and r.addend >= 8:
+                if os.environ.get("COOP_ZTV_LOG"):  # (each one moved, for a look)
+                    log(f"ztv {unit.path} {sec.name}+{r.offset:#x} {name}{r.addend:+#x} -> {r.addend - 8:+#x}")
+                r.addend -= 8
+                ztv_moved[name] = ztv_moved.get(name, 0) + 1
+            if r.type == trim.R_ARM_ABS32 and name.startswith("_ZTV"):
+                # (the check) a vtable the ROM holds at its address point: ours must refer to it as the stock does,
+                # trimmed; one the stock never refers to cannot be checked here (no stock reference to learn from):
+                # stop if the ROM holds it at its address point (its first word a relocation: no header there)
+                if name in ztv_point and r.addend not in ztv_stock[name]:
+                    ztv_bad.append(f"{name}{r.addend:+#x} (the stock: {', '.join(f'{a:+#x}' for a in sorted(ztv_stock[name]))})")
+                elif name not in ztv_stock and r.addend >= 8 and rom_vtable_at_point(name):
+                    ztv_bad.append(f"{name}{r.addend:+#x} (held by the ROM at its address point, never referred to by the stock unit)")
+    if ztv_bad:
+        sys.exit(f"!! coop_fit {unit.path}: a reference to a vtable the ROM holds without its header, off the stock's "
+                 f"(its vptr would be 8 bytes on, WP-B4 73cfd8b): " + "; ".join(ztv_bad))
+    if ztv_moved:
+        log(f"coop_fit {unit.path}: {sum(ztv_moved.values())} vtable reference(s) to the address point ("
+            + ", ".join(f"{n} x{k}" for n, k in sorted(ztv_moved.items())) + ")")
     syms = [s for s in obj.symbols if s.section is None or not s.section.alloc or id(s.section) in kept_ids]
     syms = [s for s in syms if s.defined or s is imports.get(s.name)]
     defined = {s.name for s in syms if s.defined and s.name}
@@ -376,6 +479,10 @@ def fit_mods(srcs):
         if src.parent.name == "extra":
             if strip_dup_rtti(obj):
                 log(f"stripped duplicate ancestor RTTI in {obj.name}")
+            moved = extra_vtables(obj)
+            if moved:
+                log(f"{obj.name}: {sum(moved.values())} vtable reference(s) to the address point ("
+                    + ", ".join(f"{n} x{k}" for n, k in sorted(moved.items())) + ")")
             continue
         unit = unit_for(src.stem)
         out = (COOP / "src" / unit.path).with_suffix(".o")
@@ -564,6 +671,100 @@ def ov075_final(text):
     return text
 
 
+# Code and data of ours for one level only: in that level's own overlay (s_level_overlay_ids,
+# stage_scene.cpp: OV008 + the level), loaded only while the level runs: no resident byte, up to
+# that overlay's room in the slot all level overlays share (the biggest one's size: past it, every
+# overlay after the slot and the arena move up; level_report says). Sources put them there with
+# `#pragma define_section coop_lvNN ".coop_lvNN" ".coop_lvNN_bss" RWX` and
+# `#pragma section coop_lvNN begin` (NN: the level, SUBLEVEL_*, two digits; include/coop_world.h).
+LEVEL_OV0, LEVELS = 8, 52
+LEVEL_SEC = re.compile(r"\.coop_lv(\d\d)(_bss)?")
+
+
+def level_sections():
+    """{(level, bss): [the extra objects with that section]}"""
+    out = {}
+    for o in extra_objects():
+        with open(o, "rb") as f:
+            for x in ELFFile(f).iter_sections():
+                m = LEVEL_SEC.fullmatch(x.name)
+                if m and x["sh_size"] > 0:
+                    if int(m[1]) >= LEVELS:
+                        sys.exit(f"!! {o.name}: {x.name}, no level {m[1]} (00..{LEVELS - 1})")
+                    out.setdefault((int(m[1]), bool(m[2])), []).append(o.name)
+    return out
+
+
+def level_final(text):
+    for (lv, bss), names in sorted(level_sections().items()):
+        ov = f"OV{LEVEL_OV0 + lv:03d}"
+        sec = f".coop_lv{lv:02d}" + ("_bss" if bss else "")
+        marker = f"        . = ALIGN(32);\n        {ov}_BSS_{'END' if bss else 'START'} = .;"
+        assert text.count(marker) == 1, marker
+        names = list(dict.fromkeys(names))  # (an object may have several sections of that name)
+        text = text.replace(marker, "        . = ALIGN(4);\n" + "".join(f"        {n}({sec})\n" for n in names) + marker, 1)
+        log(f"lcf: {', '.join(names)} ({sec}) in {ov}")
+    return text
+
+
+def level_report(ref, s):
+    """each level overlay of ours: its growth, the room left in the levels' slot (the biggest retail
+    level overlay's size); the slot's own growth (every overlay after it and the arena moved)"""
+    lvs = sorted({lv for lv, _ in level_sections()})
+    if not lvs:
+        return {}
+    ovs = [f"OV{LEVEL_OV0 + k:03d}" for k in range(LEVELS)]
+    def size(q, o):
+        return q[f"{o}_BSS_END"] - q[f"{o}@base"]
+    slot = max(size(ref, o) for o in ovs)
+    rep = {}
+    for lv in lvs:
+        o = ovs[lv]
+        rep[o] = {"level": lv, "grew": size(s, o) - size(ref, o), "room": slot - size(s, o)}
+        log(f"levels: {o} (level {lv}) {rep[o]['grew']:+,} bytes, {rep[o]['room']:,} left in the slot")
+    grew = max(size(s, o) for o in ovs) - slot
+    if grew > 0:
+        log(f"!! levels: the slot grew {grew:+,} bytes: every overlay after it and the arena moved up")
+    return {"levelOverlays": rep, "levelSlotGrew": max(grew, 0)}
+
+
+LV_LINE = re.compile(r"^\s*COOP_LV\(\s*(\w+)\s*,\s*(\w+)\s*,", re.M)
+
+
+def level_check(s):
+    """each level package's CoopLvPkg (a line of coop_world/lv_pkgs.inc) must sit in its own level's
+    overlay: else its "#pragma section coop_lvNN begin" did not take (CodeWarrior ignores, without a
+    word, a section not declared yet: the package's code went resident, HOOKS.md wpr-lvsec). From the
+    final link's symbols: a package in any unit (WP-C's coop_cannon.cpp too). A line off (#if) links
+    no CoopLvPkg: nothing to check."""
+    pkgs = REPO / "mods" / "extra" / "coop_world" / "lv_pkgs.inc"
+    ids = INCLUDE / "game" / "stage" / "area_ids.h"
+    if not pkgs.is_file():
+        return
+    num = {m[1]: int(m[2]) for m in re.finditer(r"\b(SUBLEVEL_\w+)\s*=\s*(\d+)", ids.read_text(errors="replace"))}
+    src = re.sub(r"/\*.*?\*/|//[^\n]*", "", pkgs.read_text(errors="replace"), flags=re.S)
+    bad = []
+    for lvname, name in LV_LINE.findall(src):
+        lv = int(lvname) if lvname.isdigit() else num.get(lvname)
+        if lv is None or not 0 <= lv < LEVELS:
+            bad.append(f"{name}: no level {lvname}")
+            continue
+        if name not in s:
+            continue
+        ov = f"OV{LEVEL_OV0 + lv:03d}"
+        if f"{ov}@base" not in s or f"{ov}_BSS_END" not in s:
+            bad.append(f"{name}: {ov} not in the final link's symbols")
+            continue
+        lo, hi = s[f"{ov}@base"], s[f"{ov}_BSS_END"]
+        if lo <= s[name] < hi:
+            log(f"levels: {name} in {ov} (level {lv})")
+        else:
+            bad.append(f"{name} (level {lv}) at {s[name]:#010x}, not in {ov} ({lo:#010x}-{hi:#010x})")
+    if bad:
+        sys.exit("!! levels: a package's CoopLvPkg is not in its level's overlay, its #pragma section did not "
+                 "take (include coop_world.h, which declares every level's section, before the package's code): " + "; ".join(bad))
+
+
 def new_unit_sections(text, extra_secs):
     """A unit of ours with a section kind its retail unit has not (a .bss of our own):
     its row at the end of that kind in the unit's module."""
@@ -664,6 +865,11 @@ def link_and_rom(lcf_text, objects_txt):
     s, itcm_lo = MB.check_layout(final, lcf_text)
     report.update(arenaLo=s["SDK_MAIN_ARENA_LO"], itcmFree=ITCM_END - itcm_lo,
                   itcmUsable=ITCM_END - ITCM_SLACK - itcm_lo)
+    try:
+        report.update(level_report(ref, s))
+    except KeyError as e:
+        log(f"levels: no report ({e} not in the links' symbols)")
+    level_check(s)
     log(f"main arena from 0x{s['SDK_MAIN_ARENA_LO']:08x} (retail 0x0214eaa0), itcm free "
         f"{report['itcmFree']} bytes ({report['itcmUsable']} usable), no overlap")
     print("[5/5] ROM")
@@ -694,7 +900,7 @@ def main():
     print("[3/5] objects and lcf")
     objects_txt = objects_list(fitted)
     text = (BUILD / "retail-ref" / "reloc.lcf").read_text(encoding="utf-8")
-    text = drop_final(itcm_final(ov075_final(coopx_final(new_unit_sections(text, extra_secs)))))
+    text = drop_final(itcm_final(level_final(ov075_final(coopx_final(new_unit_sections(text, extra_secs))))))
     link_and_rom(text, objects_txt)
     print(f"OK in {time.time() - t0:.1f}s -> {ROM_OUT} ({ROM_OUT.stat().st_size:,} bytes)")
 

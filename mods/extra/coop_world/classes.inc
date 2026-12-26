@@ -1,3 +1,4 @@
+#include "coop_world/lv_sections.inc" /* (first, before any package: each level's section declared, HOOKS.md wpr-lvsec) */
 /* coop_world.cpp's part: what each kind of object shares (include/coop_world.h,
    CORE-API.md: how to add one). One line a class, its functions in its own
    part (coop_world/w_<name>.inc) when the common ones are not enough. A
@@ -5,6 +6,136 @@
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
 #include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
+
+/* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
+   level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
+#ifndef COOP_LV_TEST
+#define COOP_LV_TEST 0 /* (1: lv_test.inc, the mechanism's own test package: a test build only) */
+#endif
+extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
+extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
+#include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
+#include "coop_world/lv_test.inc"
+#define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
+#include "coop_world/lv_pkgs.inc"
+#undef COOP_LV
+#define COOP_LV(lv, name, ev) {(s8)(lv), &name, (u32)(ev)},
+static const struct CoopLvLine {
+    s8 lv;
+    CoopLvPkg *p;
+    u32 ev;
+} s_lv_lines[] = {
+#include "coop_world/lv_pkgs.inc"
+    {-1, 0, 0}};
+#undef COOP_LV
+#define COOP_LV_MAX 4
+static int s_lv_ov = -2;                     /* the overlay s_lv_pkg is for (-2: none looked up yet) */
+static u8 s_lv_n, s_lv_turn;                 /* its packages; the next one's turn to stream */
+static u8 s_lv_line[COOP_LV_MAX];            /* their lines (a stream record's tag) */
+static const CoopLvPkg *s_lv_pkg[COOP_LV_MAX];
+/* the loaded level overlay's packages, s_lv_pkg[0..n): the guard (none out of their level) */
+static int coop_world_lv_pkgs(void) {
+    int ov = s_loaded_level_overlay, k;
+    if (ov != s_lv_ov) {
+        s_lv_ov = ov;
+        s_lv_n = 0;
+        for (k = 0; s_lv_lines[k].p != 0; k++) {
+            const CoopLvPkg *p = s_lv_lines[k].p;
+            if (ov < 0 || s_lv_lines[k].lv < 0 || s_level_overlay_ids[s_lv_lines[k].lv] != ov)
+                continue; /* (not this level's: its overlay is not here, nor may it be read) */
+            if (p->magic != COOP_LV_MAGIC || p->level != s_lv_lines[k].lv || s_lv_n >= COOP_LV_MAX)
+                continue; /* (a line naming a package of another level's section) */
+            s_lv_line[s_lv_n] = (u8)k;
+            s_lv_pkg[s_lv_n++] = p;
+        }
+#if COOP_LV_TEST
+        if (s_lv_n != 0)
+            g_coop_lv_test[2]++;
+#endif
+    }
+    return s_lv_n;
+}
+static const CoopWorldClass *coop_world_lv_class(u16 profile) {
+    int k, n = coop_world_lv_pkgs();
+    for (k = 0; k < n; k++)
+        if (s_lv_pkg[k]->cls != 0) {
+            const CoopWorldClass *c = s_lv_pkg[k]->cls(profile);
+            if (c != 0)
+                return c;
+        }
+    return 0;
+}
+static void coop_world_lv_frame(void) {
+    int k, n = coop_world_lv_pkgs();
+    for (k = 0; k < n; k++)
+        if (s_lv_pkg[k]->frame != 0) {
+            s_lv_pkg[k]->frame();
+#if COOP_LV_TEST
+            g_coop_lv_test[3]++;
+#endif
+        }
+}
+static int coop_world_lv_play(const CoopWorldEv *e) {
+    int k, n = coop_world_lv_pkgs();
+    for (k = 0; k < n; k++)
+        if (s_lv_pkg[k]->play != 0 && s_lv_pkg[k]->play(e))
+            return 1;
+    return 0;
+}
+static int coop_world_lv_level_in(const CoopWorldEv *e) {
+    int k, n = coop_world_lv_pkgs();
+    for (k = 0; k < n; k++)
+        if (s_lv_pkg[k]->level_in != 0 && s_lv_pkg[k]->level_in(e))
+            return 1;
+    return 0;
+}
+static int coop_world_lv_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
+    int k, n = coop_world_lv_pkgs();
+    for (k = 0; k < n; k++)
+        if (s_lv_pkg[k]->meet != 0 && s_lv_pkg[k]->meet(cc, t, w, flags, kind))
+            return 1;
+    return 0;
+}
+/* a level package's bulk, the packages in turn: a whole record at d (room bytes free): wid
+   COOP_WID_LVSTREAM, its len, its package's line, its bytes; its size (0: none) */
+static int coop_world_lv_stream_out(u8 *d, int room) {
+    int k, n = coop_world_lv_pkgs(), max = room - 4, m;
+    if (max > COOP_WSNAP_MAX - 1)
+        max = COOP_WSNAP_MAX - 1;
+    if (n == 0 || max < 1)
+        return 0;
+    for (k = 0; k < n; k++) {
+        int j = (s_lv_turn + k) % n;
+        const CoopLvPkg *p = s_lv_pkg[j];
+        if (p->stream_out == 0)
+            continue;
+        m = p->stream_out(d + 4, max);
+        if (m > 0 && m <= max) {
+            coop_w_put16(d, COOP_WID_LVSTREAM);
+            d[2] = (u8)(1 + m);
+            d[3] = s_lv_line[j];
+            s_lv_turn = (u8)(j + 1);
+            return 4 + m;
+        }
+    }
+    return 0;
+}
+/* a member's COOP_WID_LVSTREAM record (d: its line, its bytes): to that package if it is loaded here */
+static void coop_world_lv_stream_in(int aid, const u8 *d, int len, s16 f) {
+    int k, n = coop_world_lv_pkgs();
+    if (len < 2)
+        return;
+    for (k = 0; k < n; k++)
+        if (s_lv_line[k] == d[0] && s_lv_pkg[k]->stream_in != 0)
+            s_lv_pkg[k]->stream_in(aid, d + 1, len - 1, f);
+}
+static u32 coop_world_lv_evbits(void) { /* (every line's: resident, its level loaded or not) */
+    u32 m = 0;
+    int k;
+    for (k = 0; s_lv_lines[k].p != 0; k++)
+        m |= s_lv_lines[k].ev;
+    return m;
+}
 
 /* the walkers: their place from their decider, their own code everywhere */
 #define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0}
@@ -23,8 +154,8 @@ static u8 s_wcls_idx[COOP_WCLASS_PROFILES]; /* profile -> its line + 1 (0: none)
 static u8 s_wcls_ok;
 /* (HOOKS.md g12-class) a profile with no line here: a package's class for a list of profiles (0: none) */
 static const CoopWorldClass *coop_world_pkg_class(u16 profile) {
-    (void)profile;
-    return 0;
+    /* (the resident packages' lines: here) */
+    return coop_world_lv_class(profile);
 }
 extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
     if (!s_wcls_ok) {
@@ -42,22 +173,26 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 /* ---- the packages' hooks in the core (HOOKS.md: g7b-play, g7b-meet, g7b-frame), one line a package ---- */
 /* each frame, just after coop_world_frame, before the stage runs (coop_native/frame.inc) */
 extern "C" void coop_world_pkg_frame(void) {
+    /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
 static void coop_world_pkg_play(const CoopWorldEv *e) {
-    (void)e;
+    /* (the resident packages' lines: here) */
     if (e->type == COOP_WEV_PLY) coop_g7a_play(e); /* G7a: a member's player's flags */
+    (void)coop_world_lv_play(e);
 }
 /* our player's collider met cc of t (w its id; kind 2: a puppet, w its aid)
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
-    (void)cc; (void)t; (void)w; (void)flags; (void)kind;
-    return 0;
+    /* (the resident packages' lines: here) */
+    return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
 static void coop_world_level_in(const CoopWorldEv *e) {
-    (void)e;
+    /* (the resident packages' lines: here) */
+    (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */
 static CoopWid coop_world_pkg_floor(void) {
@@ -86,6 +221,6 @@ static void coop_world_pkg_stream_in(int aid, const u8 *d, int len, s16 f) {
 /* (WP-W, 25/12) the s_event_flags bits a package owns (its events set and clear them): a meeting's union
    of the members' blobs (coop_meet_sync) leaves them. One line a package: m |= its bits */
 extern "C" u32 coop_world_pkg_evbits(void) {
-    u32 m = 0;
+    u32 m = coop_world_lv_evbits();
     return m;
 }

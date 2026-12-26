@@ -61,6 +61,7 @@ typedef u16 CoopWid;
 #define COOP_WID_NONE 0xffff
 #define COOP_WID_RIDE 0xfffe /* (a snapshot's wid) our player's place on what it stands on (G6: classes.inc) */
 #define COOP_WID_STREAM 0xfffd /* (a snapshot's wid) a package's bulk, in the room the snapshots left (G12: classes.inc) */
+#define COOP_WID_LVSTREAM 0xfffc /* (a snapshot's wid) a level package's bulk: its level (1 byte), its bytes (CoopLvPkg) */
 #define COOP_WID_DIDS 512    /* 0..511: a level object's death table id (m_death_table_id) */
 #define COOP_WID_DYN  0x8000 /* (reserved) an object a console spawned: COOP_WID_DYN | aid << 12 | its number */
 #define COOP_AID_NONE 0xff
@@ -199,6 +200,107 @@ int coop_world_met(CoopWid w, u16 *off, int max); /* wid's colliders our player 
 int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours (len bytes) first among this frame's
                                                    (after coop_world_frame, which picks them): the others one place on, the
                                                    4th dropped when all were taken (1: taken, 0: no session or bad len) */
+
+/* ---- level packages: a package's code in its level's own overlay (CORE-API.md §10) ----
+   A level's overlay (s_level_overlay_ids, stage_scene.cpp) is loaded only while that level runs,
+   in the slot every level overlay shares: code there costs no resident byte, up to the overlay's
+   room in the slot (dead.md: 4 to 18 KB a level; HIGH_MT none). A package's code and data for
+   level NN (SUBLEVEL_*, two digits) go between
+       #pragma section coop_lvNN begin
+       ...
+       #pragma section coop_lvNN end
+   (every level's section is declared once, just below: a package never
+   writes its own define_section; fast_mod_build puts .coop_lvNN in that overlay, from any unit, its
+   report says the room left, and it stops the build if a CoopLvPkg is not in its level's overlay),
+   with its
+   CoopLvPkg there too, and its line COOP_LV(NN, name, evbits) in coop_world/lv_pkgs.inc.
+   Nothing const in it: CodeWarrior puts const data in .rodata, resident, section or not (the
+   CoopLvPkg and the package's tables: plain data, loaded with the overlay, as rooms.inc's).
+   The core calls a level package's hooks only while its overlay is loaded (the guard:
+   s_loaded_level_overlay), each after the resident packages' (classes.inc); out of its level
+   (another one, or between two) nothing of it runs and what comes for it is dropped. Nothing
+   resident may point into it (it is another level's code in the next level): the core asks
+   again each time (coop_world_class: the profile's class, the loaded level's then). */
+/* ---- every level package's section, declared once (CORE-API.md §10, HOOKS.md wps-lv, wpr-lvsec).
+   Here in coop_world.h, so any unit that has CoopLvPkg has every section declared before its
+   code: coop_world.cpp's packages and a package in its own unit alike (WP-C, coop_cannon.cpp).
+   A package writes only "#pragma section coop_lvNN begin" and "... end" around its code, no
+   define_section of its own (a unit that keeps one writes it word for word as below: CodeWarrior
+   takes the same one twice, p16dup). CodeWarrior ignores, without a word, a "section ...
+   begin" on a section not declared yet: the code goes resident; fast_mod_build stops the build then
+   (each CoopLvPkg of coop_world/lv_pkgs.inc must sit in its level's overlay). NN is the level's
+   SUBLEVEL_* on two digits; fast_mod_build puts .coop_lvNN and .coop_lvNN_bss in that level's
+   overlay, from any unit. A section no package uses costs nothing (no byte, no lcf line). */
+#ifndef COOP_LV_SECTIONS_H
+#define COOP_LV_SECTIONS_H
+#pragma define_section coop_lv00 ".coop_lv00" ".coop_lv00_bss" RWX
+#pragma define_section coop_lv01 ".coop_lv01" ".coop_lv01_bss" RWX
+#pragma define_section coop_lv02 ".coop_lv02" ".coop_lv02_bss" RWX
+#pragma define_section coop_lv03 ".coop_lv03" ".coop_lv03_bss" RWX
+#pragma define_section coop_lv04 ".coop_lv04" ".coop_lv04_bss" RWX
+#pragma define_section coop_lv05 ".coop_lv05" ".coop_lv05_bss" RWX
+#pragma define_section coop_lv06 ".coop_lv06" ".coop_lv06_bss" RWX
+#pragma define_section coop_lv07 ".coop_lv07" ".coop_lv07_bss" RWX
+#pragma define_section coop_lv08 ".coop_lv08" ".coop_lv08_bss" RWX
+#pragma define_section coop_lv09 ".coop_lv09" ".coop_lv09_bss" RWX
+#pragma define_section coop_lv10 ".coop_lv10" ".coop_lv10_bss" RWX
+#pragma define_section coop_lv11 ".coop_lv11" ".coop_lv11_bss" RWX
+#pragma define_section coop_lv12 ".coop_lv12" ".coop_lv12_bss" RWX
+#pragma define_section coop_lv13 ".coop_lv13" ".coop_lv13_bss" RWX
+#pragma define_section coop_lv14 ".coop_lv14" ".coop_lv14_bss" RWX
+#pragma define_section coop_lv15 ".coop_lv15" ".coop_lv15_bss" RWX
+#pragma define_section coop_lv16 ".coop_lv16" ".coop_lv16_bss" RWX
+#pragma define_section coop_lv17 ".coop_lv17" ".coop_lv17_bss" RWX
+#pragma define_section coop_lv18 ".coop_lv18" ".coop_lv18_bss" RWX
+#pragma define_section coop_lv19 ".coop_lv19" ".coop_lv19_bss" RWX
+#pragma define_section coop_lv20 ".coop_lv20" ".coop_lv20_bss" RWX
+#pragma define_section coop_lv21 ".coop_lv21" ".coop_lv21_bss" RWX
+#pragma define_section coop_lv22 ".coop_lv22" ".coop_lv22_bss" RWX
+#pragma define_section coop_lv23 ".coop_lv23" ".coop_lv23_bss" RWX
+#pragma define_section coop_lv24 ".coop_lv24" ".coop_lv24_bss" RWX
+#pragma define_section coop_lv25 ".coop_lv25" ".coop_lv25_bss" RWX
+#pragma define_section coop_lv26 ".coop_lv26" ".coop_lv26_bss" RWX
+#pragma define_section coop_lv27 ".coop_lv27" ".coop_lv27_bss" RWX
+#pragma define_section coop_lv28 ".coop_lv28" ".coop_lv28_bss" RWX
+#pragma define_section coop_lv29 ".coop_lv29" ".coop_lv29_bss" RWX
+#pragma define_section coop_lv30 ".coop_lv30" ".coop_lv30_bss" RWX
+#pragma define_section coop_lv31 ".coop_lv31" ".coop_lv31_bss" RWX
+#pragma define_section coop_lv32 ".coop_lv32" ".coop_lv32_bss" RWX
+#pragma define_section coop_lv33 ".coop_lv33" ".coop_lv33_bss" RWX
+#pragma define_section coop_lv34 ".coop_lv34" ".coop_lv34_bss" RWX
+#pragma define_section coop_lv35 ".coop_lv35" ".coop_lv35_bss" RWX
+#pragma define_section coop_lv36 ".coop_lv36" ".coop_lv36_bss" RWX
+#pragma define_section coop_lv37 ".coop_lv37" ".coop_lv37_bss" RWX
+#pragma define_section coop_lv38 ".coop_lv38" ".coop_lv38_bss" RWX
+#pragma define_section coop_lv39 ".coop_lv39" ".coop_lv39_bss" RWX
+#pragma define_section coop_lv40 ".coop_lv40" ".coop_lv40_bss" RWX
+#pragma define_section coop_lv41 ".coop_lv41" ".coop_lv41_bss" RWX
+#pragma define_section coop_lv42 ".coop_lv42" ".coop_lv42_bss" RWX
+#pragma define_section coop_lv43 ".coop_lv43" ".coop_lv43_bss" RWX
+#pragma define_section coop_lv44 ".coop_lv44" ".coop_lv44_bss" RWX
+#pragma define_section coop_lv45 ".coop_lv45" ".coop_lv45_bss" RWX
+#pragma define_section coop_lv46 ".coop_lv46" ".coop_lv46_bss" RWX
+#pragma define_section coop_lv47 ".coop_lv47" ".coop_lv47_bss" RWX
+#pragma define_section coop_lv48 ".coop_lv48" ".coop_lv48_bss" RWX
+#pragma define_section coop_lv49 ".coop_lv49" ".coop_lv49_bss" RWX
+#pragma define_section coop_lv50 ".coop_lv50" ".coop_lv50_bss" RWX
+#pragma define_section coop_lv51 ".coop_lv51" ".coop_lv51_bss" RWX
+#endif
+#define COOP_LV_MAGIC 0x564c5043 /* "CPLV": a pointer into another level's overlay finds no such word there */
+typedef struct CoopLvPkg {
+    u32 magic;  /* COOP_LV_MAGIC */
+    s8  level;  /* its level (SUBLEVEL_*): its line's */
+    u8  pad[3];
+    const CoopWorldClass *(*cls)(u16 profile); /* a class for a profile the core's table has not (0: none of its) */
+    void (*frame)(void);                       /* each frame, after coop_world_frame and the resident packages' */
+    int (*play)(const CoopWorldEv *e);         /* an event type the core does not play: 1 it was its own */
+    int (*level_in)(const CoopWorldEv *e);     /* a COOP_WEV_LEVEL: 1 its key (its key range: HOOKS.md) */
+    int (*meet)(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind); /* as coop_world_pkg_meet: 1 it sends it */
+    int (*stream_out)(u8 *d, int room);        /* its bulk in this record (room: at most COOP_WSNAP_MAX - 1 bytes):
+                                                  its size (0: none now); the core adds the wid and its level */
+    void (*stream_in)(int aid, const u8 *d, int len, s16 f); /* a member's (only its own level's: the core checks) */
+    /* (new hooks: here, at the end; 0 in a package that does not set them) */
+} CoopLvPkg;
 
 /* ---- the puppet as a player (G7a, coop_world/w_g7a.inc) ----
    Each frame a puppet gets what the world reads of a player from its owner

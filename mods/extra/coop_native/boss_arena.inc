@@ -187,6 +187,22 @@ static void coop_share_step(void) {
     }
 }
 
+/* a peer's gone bits not taken yet this visit (G12's fade hold at a level's
+   entry: an object gone over there, spawned here until its blob is whole,
+   about 1 s): one heard now in our level, on our star, its first pass to come */
+extern "C" int coop_share_pending(void) {
+    int a;
+    if (coop_my_level() == COOP_NO_LEVEL)
+        return 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != coop_get_local_aid() && pb->shFirst && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)g_current_sublevel &&
+            (!coop_in_course() || pb->pStar == 0 || pb->pStar - 1 == g_current_star_id))
+            return 1;
+    }
+    return 0;
+}
+
 /* A control part or a blob part of another console's (its record's echoH). */
 static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
     u32 g;

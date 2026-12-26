@@ -35,6 +35,7 @@ static struct {
     u16 mineId;
     u8  introSent, introHeld, introNext, introMask;
     u8  camWaitF;       /* frames his intro's camera was held back (COOP_B1_CAM_WAIT) */
+    u8  camSeen;        /* another player's state seen in his level while it was (coop_b1_cam_wait) */
     s32 introF;         /* the frame his decider's own intro talk ended */
     u8  askSent, talkGiven, endDone, keySent, keyBy; /* (keyBy: 1 + the aid who took his key) */
     u8  keep;           /* 1 + act_dead's step held over his behavior (0: none) */
@@ -217,17 +218,32 @@ static u32 coop_b1_fallen(void) {
 #define B1_CINE_GET(a)    0
 #define B1_CINE_SET(a, v) ((void)0)
 #endif
+/* another player in our level: its console's newest state says so (before any session of ours) */
+static int coop_b1_peer_here(void) {
+    int s;
+    for (s = 1; s < COOP_MAX_PLAYERS; s++) /* (the others' player slots) */
+        if (coop_is_peer_in_stage(s, (u8)g_current_sublevel, 0))
+            return 1;
+    return 0;
+}
 /* (co-op, no session in his level yet: others may be coming in with ours, 26/12 15:14 in the lab: his intro camera
-   begun on both consoles at his first frame, 5 frames before their session) his intro camera held back, at most
-   COOP_B1_CAM_WAIT_F frames (ours alone then: his intro as retail's, a little late); in the session it begins on
-   his decider's console only (coop_b1_cine) */
+   begun on both consoles at his first frame, 5 frames before their session) his intro camera held back. For
+   COOP_B1_CAM_LOOK_F frames it looks for another player in his level: none, it begins (ours alone, or the first to
+   come: his decider when the others come; 26/12 15:37 in the lab, alone, the whole wait showed our own camera
+   through the level's star wipe, then a cut); one, it waits for the session, at most COOP_B1_CAM_WAIT_F frames
+   (ours alone then: his intro as retail's, a little late). In the session it begins on his decider's console only
+   (coop_b1_cine) */
 static void coop_b1_cam_wait(daKpa_c *k) {
     if (k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO) {
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_RELEASE;
         return;
     }
-    if (!coop_is_active() || s_b1.camWaitF >= COOP_B1_CAM_WAIT_F) {
+    if (!s_b1.camSeen && s_b1.camWaitF < COOP_B1_CAM_WAIT_F && coop_is_active())
+        s_b1.camSeen = (u8)coop_b1_peer_here();
+    if (!coop_is_active() || s_b1.camWaitF >= COOP_B1_CAM_WAIT_F ||
+        (!s_b1.camSeen && s_b1.camWaitF >= COOP_B1_CAM_LOOK_F)) {
+        s_b1.camWaitF = COOP_B1_CAM_WAIT_F; /* (begun: never held back again in this visit) */
         if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
             k->m_cutscene_step = COOP_B1_CAM_START;
         return;
@@ -936,11 +952,59 @@ static void coop_b1_key_frame(daKpa_c *k) {
     key->m_flags &= ~COOP_B1_KEY_HIDDEN;
 }
 #endif
+/* the mines' icon on the minimap (issue #64). Co-op's VS icon sheet (power_meter.cpp's dMeter_c::init_resources)
+   has no mine: its tiles 0x114.. are blank, and the castle key co-op draws into that sheet (coop_native/icons.inc,
+   coop_key_icon: the bright one at 0x116) showed in their place, a key at each mine. Its tiles blank here (the VS
+   sheet: a probe word of its middle tile, never the key's), the story sheet's mine goes in, in VS palette row 15
+   (its gold ramp, its blue), and its sprite is drawn in that row; with the story sheet (no co-op) in its own row
+   14, retail. (No castle key in these levels: its rabbit is the castle grounds'. The next level's meter loads
+   the sheet anew.) */
+static u32 s_b1_mine_uid; /* the Bowser its tiles went in for */
+static u16 s_b1_mine_sig; /* the probe word they put there (0: not yet) */
+static u8 s_b1_mine_n;    /* their loads for him */
+static u32 coop_b1_mine_colour(u32 c) { /* the story row 14's colour c in VS row 15 */
+    return (c < 8 ? COOP_B1_MINE_MAP_LO >> (c * 4) : COOP_B1_MINE_MAP_HI >> ((c - 8) * 4)) & 15;
+}
+static void coop_b1_mine_icon(const daKpa_c *k) {
+    volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
+    void *h;
+    u16 *s = 0;
+    int i, w, n;
+    if (k->unique_id != s_b1_mine_uid) {
+        s_b1_mine_uid = k->unique_id;
+        s_b1_mine_n = 0;
+    }
+    if (obj[COOP_B1_MINE_PROBE] == 0 && s_b1_mine_n < COOP_B1_MINE_LOADS) {
+        s_b1_mine_n++;
+        h = load_file(COOP_B1_MINE_SHEET);
+        if (h != 0)
+            s = (u16 *)Memory::allocate(COOP_B1_MINE_SHEET_SZ);
+        if (s != 0) {
+            decompress_lz16(h, s);
+            for (i = 0; i < 16; i++) { /* its 4x4 tiles */
+                int t = COOP_B1_MINE_TILE + (i >> 2) * 32 + (i & 3);
+                for (w = 0; w < 16; w++) {
+                    u32 v = s[(t - COOP_B1_MINE_SHEET_T0) * 16 + w], o = 0;
+                    for (n = 0; n < 16; n += 4)
+                        o |= coop_b1_mine_colour((v >> n) & 15) << n;
+                    obj[t * 16 + w] = (u16)o;
+                }
+            }
+            Memory::deallocate(s);
+            s_b1_mine_sig = obj[COOP_B1_MINE_PROBE];
+        }
+        if (h != 0)
+            deallocate(h);
+    }
+    g_oam::g_mm_spike_bomb.attr2 =
+        (u16)(s_b1_mine_sig != 0 && obj[COOP_B1_MINE_PROBE] == s_b1_mine_sig ? COOP_B1_MINE_ATTR2_VS : COOP_B1_MINE_ATTR2);
+}
 static void coop_b1_frame(void) {
     daKpa_c *k = coop_b1_bowser();
     daKpaTail_c *t;
     if (k == 0)
         return;
+    coop_b1_mine_icon(k); /* (issue #64) */
     coop_b1_hooks();
     s_b1.f++;
     if (!coop_world_on()) {

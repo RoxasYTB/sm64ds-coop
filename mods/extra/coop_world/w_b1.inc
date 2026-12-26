@@ -81,6 +81,10 @@
 #include "engine/animation/frame_control.h"
 #include "audio/sound_player.h"
 #include "nitro/os/os_cache_ops.h"
+#include "nitro/hw/memory_map.h"           /* (HW_DB_OBJ_VRAM) */
+#include "engine/render/sprite_oam.h"      /* (g_oam::g_mm_spike_bomb) */
+#include "engine/render/sprite_attributes.h"
+#include "engine/heap/memory_api.h"
 
 #include "game/player/player_controls.h" /* (g_active_player_slot) */
 
@@ -88,6 +92,10 @@ extern "C" {
 /* (his overlay's calls coop_b1_hooks sends to ours: ov060, loaded with him) */
 extern char _ZN7daKpa_c8behaviorEv[], _ZN7daKpa_c11bowser_loopEv[], _ZN7daKpa_c10act_thrownEv[];
 extern char _ZN7daKpa_c14check_hit_mineEv[], _ZN9daKirai_c11state_spentEv[], _ZN9daKirai_c5rearmEv[];
+/* (the mines' minimap icon: the story sheet's, coop_b1_mine_icon) */
+void *load_file(int handle);
+void deallocate(void *ptr);
+void decompress_lz16(void *src, void *dst);
 }
 extern daPly_c::MachineState st_walk;
 extern dCamera_c *g_camera;
@@ -124,6 +132,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_CAM_WAIT    5   /* m_cutscene_step (no retail step: update_intro_camera does nothing): his intro's
                                    camera held back, a level session forming (coop_b1_cam_wait) */
 #define COOP_B1_CAM_WAIT_F  20  /* frames his intro's camera waits for the session and its final authority, at most */
+#define COOP_B1_CAM_LOOK_F  8   /* ...of which it looks for another player in his level first (none: it begins) */
 #define COOP_B1_ANIM_DEAD_ED 4
 #define COOP_B1_FIRE_SEA    1   /* m_variant_id */
 #define COOP_B1_SKY         2
@@ -158,6 +167,18 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_KEY       0x07 /* its sender's player took his key */
 #define COOP_B1_EV_PIECE     0x08 /* the Sky's floor: arg[1] the piece he made fall */
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
+/* the mines' minimap icon (issue #64: coop_b1_mine_icon) */
+#define COOP_B1_MINE_SHEET   553    /* d_2d_btm_icon_ncg.bin: the story's bottom-screen icon sheet (LZ) */
+#define COOP_B1_MINE_SHEET_T0 0x100 /* ...its first tile (sub OBJ +0x2000), 0x2000 bytes */
+#define COOP_B1_MINE_SHEET_SZ 0x2000
+#define COOP_B1_MINE_TILE    0x114  /* g_mm_spike_bomb's first tile: 32x32, 4 rows of 4 tiles (2D mapping: 32 a row) */
+#define COOP_B1_MINE_PROBE   (0x155 * 16) /* a word of its middle tile (the castle key's: 0x116 0x117 0x136 0x137) */
+#define COOP_B1_MINE_ATTR2   0xe114 /* its retail attr2: palette row 14, tile 0x114 */
+#define COOP_B1_MINE_ATTR2_VS 0xf114 /* ...in VS row 15 */
+#define COOP_B1_MINE_MAP_LO  0x0789ac00u /* the story row 14's colours 0-7 in VS row 15 (a nibble each): white 2
+                                            to 12, the gold ramp 3-6 to 10 9 8 7 */
+#define COOP_B1_MINE_MAP_HI  0x00003661u /* ...8-15: the outline 8 to black 1, the blues 9 10 to 6, 11 to 3 */
+#define COOP_B1_MINE_LOADS   4      /* its tiles put in at most this often for one Bowser (the sheet loaded over them) */
 
 #if COOP_DEBUG
 #define B1_ST(i) (g_coop_b1_st[i]++)

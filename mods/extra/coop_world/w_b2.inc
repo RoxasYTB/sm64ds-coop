@@ -65,6 +65,8 @@ extern "C" void sound_set_range0(void);
 #define B2_SNAP 12      /* x, y, z (units) 0-5, angle 6-7, HP of parts 0..2 8-10, flags 11 */
 #define B2_SNAP_INTRO 1 /* flags: its intro talk is over */
 #define B2_LOOK 16      /* frames between two looks for a boss not yet followed */
+#define B2_KINGS 0 /* 1: King Bob-omb (BoB) and King Whomp (WF) too; 0 till the lab has tried them (the bot can not
+                       reach them yet): their packages out of the build, their levels as with the core alone */
 #define B2_HOLD_MAX 300 /* frames a talk of another console's may hold a boss here (then it goes on) */
 #define B2_FAR (400 << 12) /* a snapshot this far off (fx32, |x|+|y|+|z|): put there at once */
 #define B2_HOLD_SUB 0x40 /* (a sub-state none of their steps has: their update does nothing) */
@@ -396,6 +398,7 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
                                   0, 0, coop_lv##nn##_b2_meet, 0, 0};
 
 /* ---- the level parts (one boss each, its level's overlay) ---- */
+#if B2_KINGS /* (King Bob-omb, King Whomp: B2_KINGS 0 leaves them out, their levels as with the core alone) */
 #pragma section coop_lv06 begin
 /* ---- King Bob-omb ---- */
 /* his states, by their index in k_b2_kbo_st (one look a call, small compares: his part fits OV014) */
@@ -719,6 +722,7 @@ static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 0, coop_lv07_b2_hp, 
                                coop_lv07_b2_event, coop_lv07_b2_take, coop_lv07_b2_flags, B2_TEST(coop_lv07_b2_test)};
 B2_LEVEL(07, SUBLEVEL_BATTAN_KING_MAP, PROFILE_BATANKING, s_lv07_b2_ops)
 #pragma section coop_lv07 end
+#endif /* B2_KINGS */
 
 #pragma section coop_lv17 begin
 static daIwante_c *coop_b2_eye_hand(daIwante_c *b, int part) {

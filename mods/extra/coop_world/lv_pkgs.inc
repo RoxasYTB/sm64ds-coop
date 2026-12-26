@@ -7,8 +7,10 @@
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif
+#if B2_KINGS /* (w_b2.inc's: 0 till the lab has tried them) */
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_b2, 0)     /* WP-B2: King Bob-omb (coop_world/w_b2.inc) */
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_b2, 0) /* WP-B2: King Whomp */
+#endif
 COOP_LV(SUBLEVEL_DESERT_PY, coop_lv17_b2, 0)       /* WP-B2: Eyerok */
 COOP_LV(SUBLEVEL_TIBI_DEKA_IN, coop_lv26_b2, 0)    /* WP-B2: Wiggler */
 COOP_LV(SUBLEVEL_EX_MARIO, coop_lv45_b2, 0)        /* WP-B2: Goomboss */

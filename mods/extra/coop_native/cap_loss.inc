@@ -22,10 +22,10 @@
      a few frames after a write the records (older than it) are not taken;
    - who "the player" is for a call: coop_cap_who.
    With no lockstep (COOP_NOLS) frames are not common: a member's bits are
-   read from its two newest records at its own frames (lost on its even
-   ones, Toad on its odd ones), and the game's writes here change only our
-   own player's bits: another player's are its own console's (the victim
-   decides), its records bring them.
+   read from its newest record (the only one held) at its own frame (lost
+   on its even ones, Toad on its odd ones), and the game's writes here
+   change only our own player's bits: another player's are its own
+   console's (the victim decides), its records bring them.
    daPly_c::has_no_cap reads its own player's bit (the model, the minimap, the
    icons). The Toad holding caps holds one while a player of the session has
    its bit (coop_cap_toad_fix); it gives it to the one who talks to it, if that
@@ -289,19 +289,14 @@ static void coop_cap_record(int slot, s32 F, const CoopLinkStepIn *in) {
         s_cap_rc[slot] = (u8)c;
     }
 #if COOP_NOLS
-    if (slot != 0) { /* its two newest records, each at its own frame (`in` is the newest) */
+    if (slot != 0) {
+        /* its newest record (`in`), at its own frame pm->last: a member keeps that one alone (COOP_NS_IN 1). Its
+           two newest were read here as in[f & 31], past the end of in[1], into the member's next fields: bits
+           made up, the other players' caps flickered on the model, the map and the icons */
         const CoopSyncMember *pm = coop_sync_member_of(slot);
-        int k;
-        if (c >= COOP_CAP_CHARS || pm == 0)
+        if (c >= COOP_CAP_CHARS || pm == 0 || pm->last < 0 || (in->keys & COOP_IN_REPAIR))
             return;
-        for (k = 1; k >= 0; k--) {
-            s32 rf = pm->last - k;
-            const CoopLinkStepIn *r = &pm->in[rf & 31];
-            if (rf < 0 || !(r->touch & COOP_IN_HAS_PLAYER) || (r->keys & COOP_IN_REPAIR) ||
-                ((r->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) != c)
-                continue;
-            coop_cap_bit_in(slot, c, (int)(rf & 1), (r->keys & COOP_IN_CAP) != 0);
-        }
+        coop_cap_bit_in(slot, c, (int)(pm->last & 1), (in->keys & COOP_IN_CAP) != 0);
         return;
     }
 #endif

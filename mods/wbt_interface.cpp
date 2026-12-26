@@ -197,8 +197,8 @@ void coop_fix_life_icon(void) {
     volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_PLTT;
     int i, p;
     for (p = 10; p <= 13; p++) {
-        obj[p * 16 + 14] = p == 10 ? GX_RGB(31, 20, 6) : GX_RGB(31, 9, 1);
-        obj[p * 16 + 15] = p == 10 ? GX_RGB(31, 26, 14) : GX_RGB(31, 17, 12);
+        obj[p * 16 + 14] = GX_RGB(31, 9, 1); /* the scales: every Yoshi's red-orange, the red one's too */
+        obj[p * 16 + 15] = GX_RGB(31, 17, 12);
     }
     p = coop_get_local_aid() & 3;
     p = p == 0 ? 13 : 9 + p;
@@ -224,3 +224,14 @@ void coop_fix_life_icon(void) {
     }
 }
 #pragma thumb off
+/* (never run) the 28 bytes the red Yoshi's own scale colours took in coop_fix_life_icon: a mods/ unit keeps its
+   retail size, and its neighbours their places */
+asm void coop_fix_life_icon_pad(void) {
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+}

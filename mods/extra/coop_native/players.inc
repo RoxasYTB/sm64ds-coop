@@ -35,6 +35,9 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
 #endif
     if (me == 0)
         return;
+#if COOP_NOLS
+    coop_g7a_spawned(pm->slot); /* (the spawn's calls on it go through: G7a) */
+#endif
     /* a meeting mid-level: each where it stands */
     other.x = pm->sx; other.y = pm->sy; other.z = pm->sz;
     ang.x = ang.z = 0;

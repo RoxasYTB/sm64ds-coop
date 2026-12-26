@@ -7,6 +7,23 @@
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif
+COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_race, 0)  /* WP-R: Koopa the Quick (w_race.inc) */
+COOP_LV(SUBLEVEL_SNOW_SLIDER, coop_lv11_race, 0)  /* WP-R: the racing penguin, the slider manager */
+COOP_LV(SUBLEVEL_CAVE, coop_lv13_g6, 0) /* (G6, w_ride.inc: HMC's arrow lift, its rider's) */
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_b4, 0) /* (WP-B4, w_b4_lv.inc: the Big Bully and its three) */
 COOP_LV(SUBLEVEL_SNOW_LAND, coop_lv19_b4, 0) /* (WP-B4, w_b4_lv.inc: the Chill Bully) */
+COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_race, 0)  /* WP-R: Koopa the Quick */
+COOP_LV(SUBLEVEL_PEACH_SLIDER, coop_lv29_race, 0) /* WP-R: the slide's star */
 COOP_LV(SUBLEVEL_EX_WARIO, coop_lv49_b4, 0) /* (WP-B4, w_b4_ex.inc: Chief Chilly, his arena's ice) */
+#if COOP_WCLK_COPY == 2 /* (G12) G2's net, its code in each of these overlays (coop_world/w_clock.inc's end, the same list) */
+COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_DESERT_LAND, coop_lv16_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_CLOCK_TOWER, coop_lv27_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wclk_pkg, 0)
+#endif

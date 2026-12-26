@@ -70,24 +70,36 @@ static u32 coop_blob_sum(const CoopBlobPacket *k) {
 /* the link's sends: the parent's players[1] (an echo the child never
    reads), the child's tail */
 extern "C" void coop_send_echo(const void *src, void *dst, unsigned int n) {
+#if !COOP_NOLS
     if (s_transfer_bulk)
         MI_CpuCopy8((const u8 *)&s_transfer_send + COOP_WX_EM, dst, COOP_BULK);
-    else if (s_blob_send.magic == 'B')
+    else
+#endif
+    if (s_blob_send.magic == 'B')
         MI_CpuCopy8(&s_blob_send, dst, sizeof(s_blob_send));
     else
         MI_CpuCopy8(src, dst, n);
 }
 extern "C" void coop_send_tail(const void *src, void *dst, unsigned int n) {
     coop_copy(src, dst, n);
+#if COOP_NOLS /* (no transfer: the bulk room is the blob's, or zeros) */
+    if (s_blob_send.magic == 'B')
+        coop_copy(&s_blob_send, (u8 *)dst + n, sizeof(s_blob_send));
+    else
+        MI_CpuClear8((u8 *)dst + n, COOP_BULK);
+#else
     if (!s_transfer_bulk && s_blob_send.magic == 'B')
         coop_copy(&s_blob_send, (u8 *)dst + n, sizeof(s_blob_send));
     else
         coop_copy((const u8 *)&s_transfer_send + COOP_WX_EM, (u8 *)dst + n, COOP_BULK);
+#endif
 }
 /* the link's receive (wireless interrupt): the other's 296 bytes kept whole,
    each packet's in the queue (a frame can bring two) */
 extern "C" void coop_recv_4(const WMPortRecvCallback *cb); /* (coop_four.cpp) */
+#if !COOP_NOLS
 static u32 s_hold_recv;
+#endif
 extern "C" int coop_aid_in(int aid);
 extern "C" void coop_on_port_recv_x(void *arg) {
     const WMPortRecvCallback *cb = (const WMPortRecvCallback *)arg;
@@ -132,9 +144,13 @@ extern "C" void coop_on_port_recv_x(void *arg) {
     }
 #endif
     {   /* its whole blob, when the bulk room is not the transfer's chunk */
+#if COOP_NOLS /* (no lockstep: the bulk room never holds a transfer chunk) */
+        if (*(const u8 *)bulk == 'B') {
+#else
         const u8 *e = (const u8 *)em;
         if (!(e[0] == 'W' && (e[6] | e[7] << 8) != 65535 && (e[14] | e[15] << 8) > COOP_WX_EM - COOP_WX_HDR) &&
             *(const u8 *)bulk == 'B') {
+#endif
             coop_copy(bulk, &s_blob_recv, sizeof(s_blob_recv));
             if (s_blob_recv.sum == coop_blob_sum(&s_blob_recv)) {
                 coop_copy(&s_blob_recv, &s_blob_packet, sizeof(s_blob_packet));
@@ -142,6 +158,7 @@ extern "C" void coop_on_port_recv_x(void *arg) {
             }
         }
     }
+#if !COOP_NOLS
     if ((u8)(s_transfer_qw - s_transfer_qr) >= COOP_WX_Q)
         s_transfer_qr++; /* full: the oldest goes (the main thread moves it with interrupts off) */
     {
@@ -150,8 +167,11 @@ extern "C" void coop_on_port_recv_x(void *arg) {
         coop_copy(bulk, (u8 *)d + COOP_WX_EM, COOP_BULK);
     }
     s_transfer_qw++;
+#endif
 }
+#if !COOP_NOLS
 static int coop_transfer_acked(u16 k) {
     u16 d = (u16)(k - s_transfer.txAck);
     return d >= 32768 || (d != 0 && d <= 16 && ((s_transfer.txSack >> (d - 1)) & 1));
 }
+#endif

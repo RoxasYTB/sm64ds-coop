@@ -116,10 +116,17 @@ static int coop_meet_now_4(void) {
 }
 /* what rides along our record (coop_four.cpp) */
 extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
+#if COOP_NOLS /* (no world transfer: cmdLast, cmd[] free, kept at 0: the core's reserve, CORE-API §6) */
+    int i;
+    x->cmdLast = 0;
+    for (i = 0; i < COOP_LS4_NCMD; i++)
+        x->cmd[i] = 0;
+#else
     int i;
     x->cmdLast = (s16)s_transfer_publish_last;
     for (i = 0; i < COOP_LS4_NCMD; i++)
         x->cmd[i] = s_transfer.cmd[(s_transfer_publish_last - (COOP_LS4_NCMD - 1) + i) & 31];
+#endif
     x->age8 = (u8)(s_level_age >= 255 * 8 ? 255 : s_level_age >> 3);
     /* busy too from an arrival's first pass to its second (asked at the
        first's end, coop_transfer_end; the frames coop_transfer_repair waits for the ask

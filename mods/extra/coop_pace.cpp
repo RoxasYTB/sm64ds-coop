@@ -19,7 +19,9 @@
        vblank, not a frame), or, while the world transfer runs, the same
        with its next chunk (coop_transfer_build_b: twice the stream). Never on a
        catch-up frame (its next packet goes out a vblank early and must
-       find the radio free), nor in a hold (it sends every period itself). */
+       find the radio free), nor in a hold (it sends every period itself).
+   No lockstep (COOP_NOLS): no catch-up, no hold, no transfer: the vblank
+   count, the early wake, the white hold and the identical resend only. */
 #include "base_types.h"
 #include "coop.h"
 #include "coop_rt.h"
@@ -37,18 +39,22 @@ extern void *g_mb_segment_buffer; /* the link runtime */
 static OSIrqFunction s_vblank_next;       /* the chain: the game's handler (or coop_vblank_watch) */
 static volatile u32 s_vblank_n;           /* vblanks seen here */
 static volatile u32 s_vblank_wake = U32_MAX; /* s_vblank_n at the main loop's last wake */
+#if !COOP_NOLS
 static volatile u8 s_vblank_catch;        /* this vblank may wake the loop (behind, frame done) */
+#endif
 static volatile u8 s_pace_on;         /* the link step since the last wake was a session's */
 static volatile u8 s_send_re;           /* 1: a second packet (s_send_re_buffer) when the frame's send is done, 2: it is out */
 static u32 s_send_re_vblank;                 /* ...if that is still in this vblank (s_vblank_n) */
 static u16 s_send_re_len, s_send_re_mask;
 static const u8 *s_send_re_buffer;
+#if !COOP_NOLS /* (no lockstep: the second packet is the frame's own, again) */
 static volatile u8 s_send_second_stats;          /* s_send_second: 1 armed, 2 sent, 3 did not go (coop_pace_b_fate) */
 static volatile u16 s_second_gone;         /* second packets that went (ever) */
 static u16 s_second_gone_seen;
 static u8 s_second_dry;                    /* frames since one went (coop_pace_b_dry) */
 static u8 s_send_second[sizeof(CoopParentBroadcast)] __attribute__((aligned(32))); /* the second packet (the radio reads it) */
 extern "C" int coop_transfer_build_b(u8 *b);
+#endif
 extern "C" int coop_send_4_len(void); /* the 4-player packets (coop_four.cpp) */
 extern "C" void coop_send_4_relay(void);
 static u8 s_vblank_on;
@@ -139,7 +145,9 @@ static u8 s_early_wake_chain;
    them, the run ends (it woke at the vblank: in step again). Run on by one
    console alone, ahead of the others, its next frames held in turn (4P L6
    28.4 -> 23.2 fps, holds 25 -> 100) */
+#if !COOP_NOLS
 static volatile u8 s_early_wake_held;
+#endif
 /* and its own work more than two vblanks (OS ticks, 523656 a second): late
    wherever it had begun. One that began early and is late only for that
    (its work fit, 4P L6/L22: 1.9 vblanks) waits for its vblank as before,
@@ -185,6 +193,7 @@ static void coop_early_wake_commit(void) {
 }
 #include "nitro/mi/mi_memory_ops.h" /* (MI_CpuCopyFast: 8 words a ldm/stm) */
 #endif
+#if !COOP_NOLS /* (no lockstep: no catch-up) */
 #define COOP_CU_EVERY 4  /* a 1-vblank frame, then 3 whole ones at least */
 #define COOP_CU_CALM 2   /* ...1 while the picture stands still */
 #define COOP_CU_WAIT 30  /* frames a small gap (lead 0) waits for a still picture */
@@ -192,6 +201,7 @@ static volatile u8 s_catch_up_did;  /* the last wake was a catch-up one (set fro
 static volatile u16 s_catch_up_n;   /* catch-up wakes, for log 98 */
 static u8 s_catch_up_age = 255;    /* frames since the last catch-up wake */
 static u8 s_catch_up_small;         /* frames in a row with lead 0 */
+#endif
 /* "YOU ARE" to the adventure: the lobby fades to white, then the main menu
    (scene 1, its init a black blend), its fade out (black, behind the white
    coop_take_auto_start keeps up), the stage's load (MASTER_BRIGHT back to 0
@@ -249,7 +259,9 @@ static void coop_vblank_pace(void) {
 #if COOP_PACE_EARLY
     if (ew) {
         s_early_wake_due = 0;
+#if !COOP_NOLS
         s_vblank_catch = 0; /* (no catch-up wake here: the next frame's commit would hide this one's) */
+#endif
         coop_early_wake_commit();
     }
 #endif
@@ -267,7 +279,9 @@ static void coop_vblank_pace(void) {
 #if COOP_PERF
             s_pace_given++;
 #endif
-        } else if (s_vblank_catch) {
+        }
+#if !COOP_NOLS
+        else if (s_vblank_catch) {
             g_v_blanks_this_frame = 1; /* behind, and the frame was done within one vblank */
             s_catch_up_did = 1;
             s_catch_up_n++;
@@ -275,12 +289,15 @@ static void coop_vblank_pace(void) {
             s_pace_catch++;
 #endif
         }
+#endif
     }
 #if COOP_PERF
     if (s_pace_on && n - s_vblank_wake == 1 && g_waiting_for_frame != 0)
         s_pace_one_vblank++;
 #endif
+#if !COOP_NOLS
     s_vblank_catch = 0; /* (one vblank's credit) */
+#endif
 #if COOP_STATS
     /* a vblank that should wake the loop (its count due) while the frame is
        not done (the loop not waiting yet): one lost, the picture stays a
@@ -309,9 +326,15 @@ static void coop_vblank_pace(void) {
 /* wait_for_next_frame's body (OS_SleepThread(&g_frame_thread_queue)), the late case first */
 extern "C" void coop_frame_wait(void) {
     OSIntrMode e = OS_DisableInterrupts();
+#if COOP_NOLS
+    const u8 held = 0; /* (no lockstep: no hold) */
+#else
     u8 held = s_early_wake_held;
+#endif
     u32 t = (u32)OS_GetTick(), work = t - s_early_wake_t_0;
+#if !COOP_NOLS
     s_early_wake_held = 0;
+#endif
     if (s_pace_on && g_frame_step == 2 && g_waiting_for_frame != 0 && (s_vblank_n - s_vblank_wake >= 2 || (s_early_wake_chain && !held && work > COOP_EW_WORK && s_vblank_n - s_vblank_wake == 1)) && !s_early_wake_due &&
         g_graph_callback == (void *)&s_stage_graph_callback && g_transition_fader == 0 && !coop_early_wake_fading(g_active_scene_fader) &&
         !coop_early_wake_fading(g_soft_reset_fader)) {
@@ -336,8 +359,10 @@ extern "C" void coop_frame_wait(void) {
         s_early_wake_frame = 1;
         s_early_wake_chain = 1;
         s_early_wake_t_0 = t;
+#if !COOP_NOLS
         s_catch_up_age = 0; /* (and no catch-up wake for COOP_CU_EVERY frames: the lead it reads assumes wakes at a
                        vblank; with early ones it saw the others behind, every console caught up: 32 fps) */
+#endif
         /* (the wake: v_blank_handler's count and coop_vblank_pace's) */
         g_v_blanks_this_frame = 0;
         s_vblank_wake = s_vblank_n;
@@ -456,11 +481,13 @@ extern "C" void coop_on_send_done_x(void *arg) {
     rt->sendBusy = 0;
     re = s_send_re;
     s_send_re = 0;
+#if !COOP_NOLS
     if (re == 1 && s_send_re_buffer == s_send_second)
         s_send_second_stats = 3; /* (unless it goes, below) */
 #if COOP_LOG
     if (re == 1 && s_send_re_buffer == s_send_second && (s_vblank_n != s_send_re_vblank || rt->wmState != COOP_WM_RUNNING))
         s_second_lost++;
+#endif
 #endif
 #if COOP_PERF
     if (re == 1) {
@@ -482,6 +509,7 @@ extern "C" void coop_on_send_done_x(void *arg) {
         rt->sendBusy = 0;
         s_send_re = 0;
     } else {
+#if !COOP_NOLS
         if (s_send_re_buffer == s_send_second) {
             s_send_second_stats = 2;
             s_second_gone++;
@@ -489,6 +517,7 @@ extern "C" void coop_on_send_done_x(void *arg) {
             s_second_went++;
 #endif
         }
+#endif
 #if COOP_PERF
         s_pace_re++;
 #endif
@@ -496,8 +525,10 @@ extern "C" void coop_on_send_done_x(void *arg) {
 }
 
 static void coop_pace_disarm(void) { /* (interrupts off) */
+#if !COOP_NOLS
     if (s_send_re == 1 && s_send_second_stats == 1)
         s_send_second_stats = 3;
+#endif
     s_send_re = 0; /* (2: one out, its end clears the radio only) */
 }
 /* The frame's send (coop_sync_step, in place of its coop_tick). lead: the
@@ -509,10 +540,19 @@ static void coop_pace_disarm(void) { /* (interrupts off) */
 extern "C" void coop_pace_tick(int lead, int calm) {
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
     OSIntrMode e;
+#if COOP_NOLS
+    u8 busy0;
+    const u8 cu = 0; /* (no lockstep: no catch-up; lead and calm unread) */
+#else
     u8 busy0, cu, want;
+#endif
     u16 mask;
     int len;
     coop_vblank_pace_on();
+#if COOP_NOLS
+    (void)lead;
+    (void)calm;
+#else
     if (lead == 0) {
         if (s_catch_up_small < 255)
             s_catch_up_small++;
@@ -523,9 +563,11 @@ extern "C" void coop_pace_tick(int lead, int calm) {
         s_second_dry = 0;
     } else if (s_second_dry < 255)
         s_second_dry++;
+#endif
     e = OS_DisableInterrupts();
     s_pace_on = 1;
     coop_pace_disarm(); /* (an older send's resend is no more wanted) */
+#if !COOP_NOLS
     if (s_catch_up_did) { /* the frame before ended a vblank early */
         s_catch_up_did = 0;
         s_catch_up_age = 0;
@@ -543,6 +585,7 @@ extern "C" void coop_pace_tick(int lead, int calm) {
                        or not: a frame that never is, a heavy level, would else try every frame and its
                        second packet never go: a 4-player world transfer then stalls for good) */
     s_vblank_catch = cu;
+#endif
     busy0 = rt == 0 || rt->sendBusy;
     OS_RestoreInterrupts(e);
 #if COOP_PERF
@@ -573,19 +616,33 @@ extern "C" void coop_pace_tick(int lead, int calm) {
     mask = rt->isHost ? (u16)(rt->connectedMask & COOP_GUEST_BITS) : (u16)1;
     if (mask == 0)
         return;
+#if COOP_NOLS
+    len = 0; /* (no world transfer: the frame's bytes again) */
+#else
     len = coop_transfer_build_b(s_send_second); /* (while the frame's packet is on the radio) */
+#endif
     e = OS_DisableInterrupts();
     if (rt->sendBusy && s_vblank_n == s_vblank_wake) { /* sent, not done yet */
+#if COOP_NOLS
+        s_send_re_buffer = rt->txBuf;
+        s_send_re_len = rt->four ? (u16)coop_send_4_len() : (u16)(rt->isHost ? sizeof(CoopParentBroadcast) : sizeof(CoopChildPacket));
+#else
         s_send_re_buffer = len != 0 ? s_send_second : rt->txBuf;
         s_send_re_len = len != 0 ? (u16)len : rt->four ? (u16)coop_send_4_len() :
                    (u16)(rt->isHost ? sizeof(CoopParentBroadcast) : sizeof(CoopChildPacket));
+#endif
         s_send_re_mask = mask;
         s_send_re_vblank = s_vblank_n;
         s_send_re = 1;
+#if !COOP_NOLS
         if (len != 0)
             s_send_second_stats = 1;
-    } else if (len != 0)
+#endif
+    }
+#if !COOP_NOLS
+    else if (len != 0)
         s_send_second_stats = 3;
+#endif
 #if COOP_LOG
     if (len != 0)
         s_second_arm++;
@@ -598,6 +655,7 @@ extern "C" void coop_pace_tick(int lead, int calm) {
    part). Disarmed, a 4-player transfer whose frames all held a little (the
    inputs a few ms late, every frame) never had its host's relay go: the
    members waited for the newcomer's numbers 20 s, log 185 armed 256 went 0. */
+#if !COOP_NOLS /* (no lockstep: no hold) */
 extern "C" void coop_pace_hold(void) {
     OSIntrMode e = OS_DisableInterrupts();
     if (!(s_send_re == 1 && s_send_re_buffer == s_send_second))
@@ -608,6 +666,7 @@ extern "C" void coop_pace_hold(void) {
 #endif
     OS_RestoreInterrupts(e);
 }
+#endif
 #if COOP_STATS
 /* the vblank hook on (it also runs outside a session: only counts there) */
 extern "C" void coop_pace_watch(void) {
@@ -622,12 +681,14 @@ extern "C" int coop_pace_miss_take(void) {
     return n;
 }
 #endif
+#if !COOP_NOLS
 /* the hold is over (debug: log 181) */
 extern "C" void coop_pace_hold_end(void) {
 #if COOP_LOG
     s_in_hold = 0;
 #endif
 }
+#endif
 /* frames turned late since the last call: in a hold * 1000 + in the frame's work */
 extern "C" int coop_pace_late_take(void) {
 #if COOP_LOG
@@ -660,6 +721,7 @@ extern "C" void coop_pace_b_take(int *a, int *b, int *c) {
    the frame's send (coop_four.cpp coop_send_4) then sends the part in place
    of the record now and then (the record carries COOP_LS_N frames: the
    next one covers it). Timing only. */
+#if !COOP_NOLS /* (no lockstep: no transfer parts) */
 extern "C" int coop_pace_b_dry(void) { return s_second_dry; }
 extern "C" void coop_pace_b_fed(void) { s_second_dry = 0; }
 /* the second packet built last (coop_transfer_build_b): 1 still to go, 2 went,
@@ -680,10 +742,14 @@ extern "C" void coop_pace_here(void) {
     s_vblank_catch = 0;
     OS_RestoreInterrupts(e);
 }
+#endif
+#if !COOP_NOLS || COOP_PERF
 /* vblanks since the main loop's last wake (0: still the wake's) */
 extern "C" u32 coop_pace_late(void) {
     return s_vblank_on ? s_vblank_n - s_vblank_wake : 0;
 }
+#endif
+#if !COOP_NOLS
 /* catch-up wakes since the last call (log 98) */
 extern "C" u32 coop_pace_catch_n(void) {
     OSIntrMode e = OS_DisableInterrupts();
@@ -692,6 +758,7 @@ extern "C" u32 coop_pace_catch_n(void) {
     OS_RestoreInterrupts(e);
     return n;
 }
+#endif
 #if COOP_PERF
 /* the end of a session frame's link step: held (it waited for the other),
    late (vblanks since the wake). Every 256 frames:
@@ -744,9 +811,9 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[64] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[56] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #endif

@@ -48,6 +48,9 @@ static void coop_eggs_give(daPly_c *p, u8 egg) {
     if (p == 0 || p->m_held_obj_queue == 0)
         return;
     coop_eggs_drop(p);
+#if COOP_NOLS
+    egg &= 3; /* (a copy pays nothing: its owner's coins and star are born there, coop_world/w_wpy.inc) */
+#endif
     if (egg == 0 || (p->create_param & PLAYER_PARAM_CHAR_MASK) != 3)
         return;
     p->m_egg_params = egg;

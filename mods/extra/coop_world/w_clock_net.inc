@@ -191,7 +191,7 @@ static int WCN(stream_out)(u8 *d, int room) {
     if (b == 0)
         return 0;
     s_wc.out.mask &= s_w.s.mask; /* (one who left takes it no more) */
-    if (s_wc.out.mask == 0 || s_wc.out.rounds >= 8 || s_w.s.F - s_wc.out.t0 > 1800 || !s_w.on) {
+    if (s_wc.out.mask == 0 || s_wc.out.rounds >= 8 || (u32)(s_w.s.F - s_wc.out.t0) > 1800u || !s_w.on) {
         coop_wclk_out_end(); /* (taken or not: asked again) */
         return 0;
     }
@@ -421,7 +421,8 @@ static void WCN(net_frame)(void) {
         coop_wclk_ttc_band(); /* (TTC: its band come) */
     coop_wclk_ttc_wait();
 #endif
-    if (s_wc.in.st != 0 && s_w.s.F - s_wc.in.t > (s_wc.in.st == 1 ? 240 : 90))
+    /* (elapsed times unsigned, here and in stream_out: F is 0 again at a newcomer's coop_sync_reset) */
+    if (s_wc.in.st != 0 && (u32)(s_w.s.F - s_wc.in.t) > (s_wc.in.st == 1 ? 240u : 90u))
         WCN(in_end)(0);
     if (s_wc.in.st == 0 && s_wc.needN != 0 && (s_w.s.F & 15) == 0)
         WCN(ask)();

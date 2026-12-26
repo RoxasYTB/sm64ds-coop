@@ -44,7 +44,8 @@
    everywhere (COOP_WPH_DSY_CAP, and a bit of the snapshot for a member come
    late); the cap it leaves, and the taker's new form, are WP-K's.
 
-   The cage's Ukiki: grabbed and held by G5 (the grab token, its holder's);
+   The cage's Ukiki: Tall, Tall Mountain's only (that level's overlay,
+   coop_lv22_wph). Grabbed and held by G5 (the grab token, its holder's);
    its holder's yes to its question (or Yoshi's) sends it to the cage
    (COOP_WPH_MKY_CAGE, its place): every copy runs its path from there. Its
    talk at the cage is its talker's (the closest player there: G7a, a
@@ -55,7 +56,8 @@
    ends by our player even when a puppet comes nearer meanwhile (retail asks
    its closest player each frame: our player's box would wait for good).
 
-   The events are COOP_WEV_CLASS ones, codes 0x50..0x5f (HOOKS.md wph):
+   The events are COOP_WEV_CLASS ones, each class's own codes (0x50..0x5f;
+   0xf0.. are G5's, on any class):
      0x50 WAKE   (owl) arg[1..6] its anchor (x, y, z: units)
      0x51 CAP    (Dorrie) the Wario cap on its head taken (touched, or eaten by Yoshi)
      0x58 CAGE   (Ukiki) its holder said yes: arg[1..6] where (x, y, z)
@@ -115,11 +117,6 @@ static void coop_wph_put_xyz(u8 *d, const FxVec3 *v) {
     coop_w_put16(d, (u32)(v->x >> 12));
     coop_w_put16(d + 2, (u32)(v->y >> 12));
     coop_w_put16(d + 4, (u32)(v->z >> 12));
-}
-static void coop_wph_get_xyz(FxVec3 *v, const u8 *d) {
-    v->x = (s32)(s16)coop_w_get16(d) << 12;
-    v->y = (s32)(s16)coop_w_get16(d + 2) << 12;
-    v->z = (s32)(s16)coop_w_get16(d + 4) << 12;
 }
 static void coop_wph_send(CoopWid w, u8 code, const u8 *arg, int n) {
     CoopWorldEv e;
@@ -385,7 +382,7 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     r->st = (u8)coop_wph_owl_st(o);
 }
 
-/* ======== the cage's Ukiki (daMky_c): its cage follows it on each console ======== */
+/* ======== the cage's Ukiki (daMky_c): its cage follows it on each console; Tall, Tall Mountain's overlay ======== */
 extern AnimationFileRef g_monkey_run_animation_file;
 extern AnimationFileRef g_monkey_wait3_animation_file;
 #define COOP_WPH_MKY_STAR_GRABBED 4  /* ukiki.cpp's STATE_* */
@@ -397,12 +394,29 @@ extern AnimationFileRef g_monkey_wait3_animation_file;
 #define COOP_WPH_PUSH_WAIT_TALK   3
 #define COOP_WPH_PUSH_TURN_TO_CAGE 4
 #define COOP_WPH_MKY_MSG          0xbd /* MKY_MSG_ST_PUSH_CAGE_MAIN */
+#pragma section coop_lv22 begin
 static struct {
     CoopWphRef mky;
-    s32 mkySt;
+    s32 mkySt;           /* its state and step at our last look (0 at the level's start: none of those below) */
+    s32 findF;
     u8 mkySub, forced;   /* forced: its talk's end played from an event (not ours to tell) */
     u8 sentCage, sentTalk;
-} s_wph_mky;
+    u8 on;               /* a session's (0: its lines from before put right at the next look) */
+    u8 pad[3];
+} s_wph_mky; /* (the overlay's bss: 0 at each entry in the level) */
+/* a session begun since our last look: what an earlier one told forgotten */
+static void coop_wph_mky_sync(void) {
+    if (!s_wph_mky.on) {
+        MI_CpuClear8(&s_wph_mky, sizeof(s_wph_mky));
+        s_wph_mky.findF = s_w.s.F - COOP_WPH_SCAN;
+        s_wph_mky.on = 1;
+    }
+}
+static void coop_wph_get_xyz(FxVec3 *v, const u8 *d) {
+    v->x = (s32)(s16)coop_w_get16(d) << 12;
+    v->y = (s32)(s16)coop_w_get16(d + 2) << 12;
+    v->z = (s32)(s16)coop_w_get16(d + 4) << 12;
+}
 static void coop_wph_mky_take(dActor_c *a, const u8 *d, s32 age) {
     daMky_c *m = (daMky_c *)a;
     if (a->m_flags & (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED))
@@ -447,7 +461,7 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
 #endif
     if (e->type != COOP_WEV_CLASS)
         return;
-    coop_wph_sync();
+    coop_wph_mky_sync();
     if (e->arg[0] == COOP_WPH_MKY_CAGE) {
         WPH_ST(13);
         if (m->m_state != COOP_WPH_MKY_PUSH_CAGE)
@@ -469,9 +483,20 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
     }
 }
 static void coop_wph_mky_frame(void) {
-    daMky_c *m = (daMky_c *)coop_wph_ref(&s_wph_mky.mky);
+    daMky_c *m;
     daPly_c *p0 = g_players[0];
     u8 arg[7];
+    if (!s_w.on) {
+        s_wph_mky.on = 0;
+        return;
+    }
+    coop_wph_mky_sync();
+    m = (daMky_c *)coop_wph_ref(&s_wph_mky.mky);
+    if (m == 0 && s_w.s.F - s_wph_mky.findF >= COOP_WPH_SCAN) {
+        s_wph_mky.findF = s_w.s.F;
+        m = (daMky_c *)dActor_c::find_with_actor_id(PROFILE_MONKEY_STAR, 0);
+        coop_wph_ref_set(&s_wph_mky.mky, m);
+    }
     if (m != 0) {
         s32 st = m->m_state, sub = m->m_sub_state;
         CoopWid w = coop_world_wid(m);
@@ -517,6 +542,13 @@ static void coop_wph_mky_frame(void) {
         s_wph_mky.mkySub = (u8)sub;
     }
 }
+static CoopWorldClass s_wph_mky_class = {PROFILE_MONKEY_STAR, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM,
+                                         coop_world_put_pos, coop_wph_mky_take, coop_wph_mky_ev, 0};
+static const CoopWorldClass *coop_wph_mky_cls(u16 profile) {
+    return profile == PROFILE_MONKEY_STAR ? &s_wph_mky_class : 0;
+}
+CoopLvPkg coop_lv22_wph = {COOP_LV_MAGIC, SUBLEVEL_HIGH_MT, {0, 0, 0}, coop_wph_mky_cls, coop_wph_mky_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv22 end
 
 /* ======== each frame, before the stage (classes.inc's coop_world_pkg_frame) ======== */
 static void coop_wph_level(void) {
@@ -524,8 +556,6 @@ static void coop_wph_level(void) {
     s_wph.on = s_w.on;
     s_wph.scanF = s_w.s.F - COOP_WPH_SCAN;
     s_wph.owl.w = COOP_WID_NONE;
-    MI_CpuClear8(&s_wph_mky, sizeof(s_wph_mky));
-    s_wph_mky.mkySt = -1;
 }
 /* (the records' snapshots and events come before our frame: the level's lines put right first) */
 static void coop_wph_sync(void) {
@@ -539,8 +569,6 @@ static void coop_wph_scan(void) {
         coop_wph_ref_set(&r->ref, a);
         r->st = (u8)coop_wph_owl_st((daOwl_c *)a);
     }
-    if (coop_wph_ref(&s_wph_mky.mky) == 0)
-        coop_wph_ref_set(&s_wph_mky.mky, dActor_c::find_with_actor_id(PROFILE_MONKEY_STAR, 0));
 }
 static void coop_wph_frame(void) {
     CoopWphOwl *r = &s_wph.owl;
@@ -557,7 +585,6 @@ static void coop_wph_frame(void) {
     o = r->w != COOP_WID_NONE ? (daOwl_c *)coop_wph_ref(&r->ref) : 0;
     if (o != 0)
         coop_wph_owl_frame(r, o);
-    coop_wph_mky_frame();
 }
 
 /* daPly_c::release_owl (mods/player_states.cpp branches here, ARM): retail's,

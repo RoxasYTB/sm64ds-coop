@@ -63,7 +63,7 @@ extern "C" void sound_set_range0(void);
 #define B2_TALK_DAMAGE 3
 
 #define B2_SNAP 12      /* x, y, z (units) 0-5, angle 6-7, HP of parts 0..2 8-10, flags 11 */
-#define B2_SNAP_INTRO 1 /* flags: its intro talk is over */
+#define B2_SNAP_INTRO 1 /* flags: its intro talk is over (Eyerok: its body awake) */
 #define B2_LOOK 16      /* frames between two looks for a boss not yet followed */
 #define B2_KINGS 0 /* 1: King Bob-omb (BoB) and King Whomp (WF) too; 0 till the lab has tried them (the bot can not
                        reach them yet): their packages out of the build, their levels as with the core alone */
@@ -83,11 +83,12 @@ struct CoopB2 {
     s8 hp[3];           /* 8  the agreed HP, by part (the least decided anywhere) */
     s8 bumpHp;          /* 11 (his HP while bumped) */
     u8 st;              /* 12 its state at our last look (King Bob-omb: k_b2_kbo_st's index; Eyerok: k_b2_eye_pat's,
-                                 6 picking, 7 talking, 8 another; else its state) */
+                                 6 picking, 7 talking, 8 another, 9 dormant; else its state) */
     u8 sub;             /* 13 its sub-state (or its step) */
     u8 holder;          /* 14 King Bob-omb: the aid holding him at our last look (COOP_AID_NONE) */
     u8 sent;            /* 15 B2_SENT_*: what of ours went out already */
-    u8 talkEnd;         /* 16 B2_TALK_* its talker's console said (0: none yet) */
+    u8 talkEnd;         /* 16 B2_TALK_* its talker's console said (0: none yet); Eyerok: 1 once its puppet
+                                 talker's talk showed */
     u8 by;              /* 17 the last B2_HURT's sender */
     u8 eyeDecide;       /* 18 Eyerok: the authority's body was picking (its pick goes out) */
     u8 eyePend;         /* 19 Eyerok: the authority's pick not played yet (4..9; 0: none) */
@@ -130,9 +131,9 @@ extern "C" char s_inactive_state[], s_intro_talk_state[], s_activate_state[], s_
     s_return_home_state[], s_home_talk_state[], s_damaged_state[], s_knockback_state[], s_get_up_state[],
     s_grab_player_state[], s_carry_player_state[], s_throw_player_state[], s_walk_home_state[],
     s_defeated_state[];
-extern "C" char s_body_decision_state[], s_body_talk_state[], s_body_pattern4_state[], s_body_pattern5_state[],
-    s_body_pattern6_state[], s_body_pattern7_state[], s_body_pattern8_state[], s_body_pattern9_state[],
-    s_hand_defeat_state[];
+extern "C" char s_body_dormant_state[], s_body_decision_state[], s_body_talk_state[], s_body_pattern4_state[],
+    s_body_pattern5_state[], s_body_pattern6_state[], s_body_pattern7_state[], s_body_pattern8_state[],
+    s_body_pattern9_state[], s_hand_defeat_state[];
 extern "C" unsigned char s_hands_alive, s_fight_phase, s_completion_count, s_hands_ready;
 extern "C" int s_special_pattern_threshold;
 extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* (ARM, below) */
@@ -175,6 +176,9 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_EYE_HAND_HP 3
 #define B2_EYE_SPECIAL_PICKS 3 /* IWANTE_SPECIAL_PATTERN_PICKS */
 #define B2_EYE_DECIDE_LATE 300 /* frames a body waits for the authority's pick, then picks itself */
+#define B2_EYE_TALK_LATE 90 /* frames a body waits for its puppet talker's box to show (its console's) */
+#define B2_EYE_WAKE 3 /* s_completion_count past IWANTE_NUM_HANDS: body_dormant_execute wakes it */
+#define B2_EYE_BOTH 3 /* HANDS_BOTH (s_hands_alive, s_hands_ready: part 1 | part 2) */
 /* Wiggler (daHanachan_c): 4 HP, its third stomp beats it */
 #define B2_WIG_HP 3 /* m_health - 1 */
 #define B2_WIG_DEMOCALL 1
@@ -734,6 +738,13 @@ static daIwante_c *coop_b2_eye_hand(daIwante_c *b, int part) {
 #define B2_EYE_IS(b, st) ((char *)(b)->m_state == (st))
 static char *k_b2_eye_pat[6] = {s_body_pattern4_state, s_body_pattern5_state, s_body_pattern6_state,
                                    s_body_pattern7_state, s_body_pattern8_state, s_body_pattern9_state};
+/* its body's pattern: k_b2_eye_pat's index, 6 if none */
+static int coop_b2_eye_pat(const daIwante_c *b) {
+    int j;
+    for (j = 0; j < 6 && (char *)b->m_state != k_b2_eye_pat[j]; j++)
+        ;
+    return j;
+}
 static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
     int j;
     /* its attack pattern: the authority's pick (B2_PATTERN), the others' body held at its own */
@@ -755,28 +766,50 @@ static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
         }
     } else if (s->eyeDecide) {
         s->eyeDecide = 0;
-        for (j = 0; j < 6 && (char *)b->m_state != k_b2_eye_pat[j]; j++)
-            ;
+        j = coop_b2_eye_pat(b);
         if (j < 6 && coop_world_am_authority())
             coop_b2_send(s->wid, B2_PATTERN, s_fight_phase, (u8)(4 + j), 0);
     }
     if (!B2_EYE_IS(b, s_body_decision_state))
         s->hold2 = 0;
-    /* its talk, the nearest a puppet: past its box (no freeze of that player, no box of ours),
-       its end awaited (body_talk_execute waits while its talker talks) */
+    /* its talk, the nearest a puppet: past its box (no freeze of that player, no box of ours) */
     if (B2_EYE_IS(b, s_body_talk_state) && b->m_sub_state == 0 && b->m_timer2 <= 1) {
         daPly_c *p = b->closest_player();
         if (coop_b2_puppet(p)) {
             b->m_talk_player = p;
             b->m_sub_state = 1;
             b->m_state_work1 = 1;
+            s->hold = 0;
+            s->talkEnd = 0;
             B2ST(7);
         }
     }
-    for (j = 0; j < 6 && (char *)b->m_state != k_b2_eye_pat[j]; j++)
-        ;
+    /* ...then held (its execute returns while m_timer2 counts) till that puppet's talk shows, and while it
+       lasts: body_talk_execute ends at once on a puppet not talking yet (its console opens its box once its
+       hands rose, like ours), and eases our camera to it each frame it runs. Late (no box there once our
+       hands rose, a long one, the puppet gone): its end on our player, not talking */
+    if (B2_EYE_IS(b, s_body_talk_state) && b->m_state_work1 == 1 && b->m_talk_player != g_players[0] &&
+        g_players[0] != 0) {
+        daPly_c *p = b->m_talk_player;
+        int on = coop_b2_puppet(p) && p->get_talk_state() >= 0;
+        if (on)
+            s->talkEnd = 1;
+        if (!coop_b2_puppet(p) || ((s->talkEnd || s_hands_alive != B2_EYE_BOTH || s_hands_ready == B2_EYE_BOTH) &&
+                                   ++s->hold >= (s->talkEnd ? B2_HOLD_MAX : B2_EYE_TALK_LATE)))
+            b->m_talk_player = g_players[0];
+        else if ((on || !s->talkEnd) && b->m_timer2 < 2)
+            b->m_timer2 = 2;
+    }
+    j = coop_b2_eye_pat(b);
     if (j == 6)
-        j = B2_EYE_IS(b, s_body_decision_state) ? 6 : B2_EYE_IS(b, s_body_talk_state) ? 7 : 8;
+        j = B2_EYE_IS(b, s_body_decision_state) ? 6 : B2_EYE_IS(b, s_body_talk_state) ? 7
+          : B2_EYE_IS(b, s_body_dormant_state) ? 9 : 8;
+    /* its wake here (a player in its room, its body on our screen): out, every copy wakes (one Eyerok; a
+       copy off its console's screen would sleep on, its authority's picks with it) */
+    if (s->st == 9 && j != 9 && !(s->sent & B2_SENT_INTRO)) {
+        s->sent |= B2_SENT_INTRO;
+        coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
+    }
     s->st = (u8)j;
     s->sub = (u8)b->m_sub_state;
 }
@@ -791,12 +824,25 @@ static void coop_b2_eye_force(daIwante_c *b, int part, int hp) {
         s_completion_count++;
         s_special_pattern_threshold = -B2_EYE_SPECIAL_PICKS;
         h->set_state(s_hand_defeat_state);
+        if (b->m_sub_state == 0 && coop_b2_eye_pat(b) < 6)
+            s_hands_ready = (u8)(s_hands_ready | part); /* (its body waits in a pattern for both hands ready,
+                                                           wait_for_hands_ready: this one never will; retail
+                                                           beats a hand only once a pattern runs) */
     }
     B2ST(4);
 }
+/* another copy's wake (its event, its authority's snapshot): ours too, past its dormant state */
+static void coop_b2_eye_wake(daIwante_c *b, CoopB2 *s) {
+    s->sent |= B2_SENT_INTRO; /* (not ours to send) */
+    if (B2_EYE_IS(b, s_body_dormant_state))
+        s_completion_count = B2_EYE_WAKE;
+}
 static void coop_b2_eye_event(daIwante_c *b, CoopB2 *s, const CoopWorldEv *e) {
     u32 j = (u32)e->arg[2] - 4;
-    (void)b;
+    if (e->arg[0] == B2_TALK && e->arg[1] == B2_TALK_INTRO) {
+        coop_b2_eye_wake(b, s);
+        return;
+    }
     if (e->arg[0] != B2_PATTERN || j >= 6 || coop_world_am_authority() || e->from != coop_world_authority())
         return;
     s->eyePend = (u8)(4 + j); /* (played once its body picks: coop_b2_eye) */
@@ -824,6 +870,13 @@ static void coop_lv17_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
     (void)q;
     coop_b2_eye_event((daIwante_c *)a, s, e);
 }
+static void coop_lv17_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
+    if (d[11] & B2_SNAP_INTRO)
+        coop_b2_eye_wake((daIwante_c *)a, s); /* (its fight began before we came) */
+}
+static u8 coop_lv17_b2_flags(const dActor_c *a) {
+    return (char *)((const daIwante_c *)a)->m_state != s_body_dormant_state ? B2_SNAP_INTRO : 0;
+}
 #if COOP_DEBUG
 static void coop_lv17_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     (void)s;
@@ -831,7 +884,7 @@ static void coop_lv17_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 }
 #endif
 static CoopB2Ops s_lv17_b2_ops = {PROFILE_IWANTE, B2_EYE, 0, coop_lv17_b2_hp, coop_lv17_b2_step, coop_lv17_b2_down,
-                               coop_lv17_b2_event, 0, 0, B2_TEST(coop_lv17_b2_test)};
+                               coop_lv17_b2_event, coop_lv17_b2_take, coop_lv17_b2_flags, B2_TEST(coop_lv17_b2_test)};
 B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_b2_ops)
 #pragma section coop_lv17 end
 

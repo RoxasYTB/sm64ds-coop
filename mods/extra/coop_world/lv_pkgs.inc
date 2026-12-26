@@ -23,10 +23,9 @@ COOP_LV(SUBLEVEL_PEACH_SLIDER, coop_lv29_race, 0) /* WP-R: the slide's star */
 COOP_LV(SUBLEVEL_EX_MARIO, coop_lv45_b2, 0)        /* WP-B2: Goomboss */
 #if COOP_WCLK_COPY == 2 /* (G12) G2's net, its code in each of these overlays (coop_world/w_clock.inc's end, the same list) */
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_wclk_pkg, 0)
-COOP_LV(SUBLEVEL_CAVE, coop_lv13_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_DESERT_LAND, coop_lv16_wclk_pkg, 0)
-COOP_LV(SUBLEVEL_DESERT_PY, coop_lv17_wclk_pkg, 0)
+COOP_LV(SUBLEVEL_DESERT_PY, coop_lv17_wclk_pkg, 0) /* (the pyramid's steps, Grindels and Spindel) */
 COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_wclk_pkg, 0)
 COOP_LV(SUBLEVEL_CLOCK_TOWER, coop_lv27_wclk_pkg, 0)

@@ -179,9 +179,19 @@ extern "C" int coop_wclk_held(const dActor_c *a) {
     return s_wc.in.st == 2 && coop_world_wid(a) == s_wc.in.wid;
 }
 
+/* a copy can take it: its heap block within COOP_WCLK_MAXW words past m_pos.
+   A larger one (SNOWMAN_BREATH, RR's and BitS's DORIFU, ONIMASU, FL_KOMA_U,
+   SLIDE_BOX, RC_TIKUWA, RC_CARPET, PATH_LIFT, OBJ_FLAMETHROWER, BIRIKYU,
+   MANTA) replays its gap instead: its decider would never answer, and the
+   net, one copy at a time, would ask it again and again */
+static int coop_wclk_copyable(const dActor_c *a) {
+    const u8 *p = (const u8 *)a;
+    return *(const u16 *)(p - 16) == 21828 && (*(const u32 *)(p - 12) & ~3u) <= COOP_WCLK_OFS + 4 * COOP_WCLK_MAXW;
+}
 /* (WP-W, after band_in: what its start did not set again) its state from its decider */
 extern "C" void coop_wclk_copy(const dActor_c *a) {
-    coop_wclk_need(coop_world_wid(a));
+    if (coop_wclk_copyable(a))
+        coop_wclk_need(coop_world_wid(a));
 }
 #if COOP_WCLK_COPY == 2 /* (its code in its levels' overlays: the end of this file) */
 #define COOP_WCLK_NET_ON ((u32)(s_w.s.F - s_wc.netF) < 3u) /* (its level's net ran a frame ago) */
@@ -244,7 +254,7 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
         g_coop_wclk_st[7] = (u32)coop_w_abs(e);
     k = coop_wclk_find(w);
 #if COOP_WCLK_COPY
-    if (COOP_WCLK_NET_ON && (e > COOP_WCLK_COPY_AT || e < -COOP_WCLK_COPY_AT)) {
+    if (COOP_WCLK_NET_ON && (e > COOP_WCLK_COPY_AT || e < -COOP_WCLK_COPY_AT) && coop_wclk_copyable(a)) {
         if (k < g_coop_wclk_n)
             coop_wclk_drop(k);
         coop_wclk_need(w); /* (too long to replay: its state) */
@@ -424,13 +434,6 @@ extern "C" void coop_wclk_frame(void) {
 #pragma section coop_lv07 begin
 #include "coop_world/w_clock_net.inc"
 #pragma section coop_lv07 end
-#undef COOP_WCN_LV
-#undef COOP_WCN_NUM
-#define COOP_WCN_LV 13
-#define COOP_WCN_NUM 13
-#pragma section coop_lv13 begin
-#include "coop_world/w_clock_net.inc"
-#pragma section coop_lv13 end
 #undef COOP_WCN_LV
 #undef COOP_WCN_NUM
 #define COOP_WCN_LV 14

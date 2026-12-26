@@ -57,6 +57,9 @@ unsigned int death_table_get_bit(int id); /* (retail, stage_scene.cpp: this leve
 #ifndef PROFILE_BAKUBAKU
 #define PROFILE_BAKUBAKU 228 /* (Bubba: g_profile_bakubaku's id, 0xe4; not in profile_ids.h) */
 #endif
+#ifndef FBASE_STATE_ALIVE
+#define FBASE_STATE_ALIVE 1 /* (process_root.h's) */
+#endif
 
 #define COOP_WG_MAX 120  /* frames: retail's longest Chuckya grab is ~103 (lift 32, loop 20-51, its throw's frame 20) */
 #define COOP_WG_HOLD 150 /* frames another console's copy spins at most, waiting for its victim's throw */
@@ -159,7 +162,8 @@ static void coop_wg_victim(void) {
         if (s_wgv.n > g_coop_wpg_st[15])
             g_coop_wpg_st[15] = s_wgv.n;
 #endif
-        alive = dActor_c::find_with_id(s_wgv.uid) == g && !g->should_be_killed;
+        alive = dActor_c::find_with_id(s_wgv.uid) == g && !g->should_be_killed &&
+                g->alive_state == FBASE_STATE_ALIVE; /* (a dying one is still listed, its behavior off) */
         if (!alive || coop_wg_dead_bit(s_wgv.w)) {
             if (s_wgv.prof == PROFILE_HOLHEI)
                 WGST(8);

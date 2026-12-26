@@ -640,6 +640,43 @@ def level_report(ref, s):
     return {"levelOverlays": rep, "levelSlotGrew": max(grew, 0)}
 
 
+LV_LINE = re.compile(r"^\s*COOP_LV\(\s*(\w+)\s*,\s*(\w+)\s*,", re.M)
+
+
+def level_check(s):
+    """each level package's CoopLvPkg (a line of coop_world/lv_pkgs.inc) must sit in its own level's
+    overlay: else its "#pragma section coop_lvNN begin" did not take (CodeWarrior ignores, without a
+    word, a section not declared yet: the package's code went resident, HOOKS.md wpr-lvsec). From the
+    final link's symbols: a package in any unit (WP-C's coop_cannon.cpp too). A line off (#if) links
+    no CoopLvPkg: nothing to check."""
+    pkgs = REPO / "mods" / "extra" / "coop_world" / "lv_pkgs.inc"
+    ids = INCLUDE / "game" / "stage" / "area_ids.h"
+    if not pkgs.is_file():
+        return
+    num = {m[1]: int(m[2]) for m in re.finditer(r"\b(SUBLEVEL_\w+)\s*=\s*(\d+)", ids.read_text(errors="replace"))}
+    src = re.sub(r"/\*.*?\*/|//[^\n]*", "", pkgs.read_text(errors="replace"), flags=re.S)
+    bad = []
+    for lvname, name in LV_LINE.findall(src):
+        lv = int(lvname) if lvname.isdigit() else num.get(lvname)
+        if lv is None or not 0 <= lv < LEVELS:
+            bad.append(f"{name}: no level {lvname}")
+            continue
+        if name not in s:
+            continue
+        ov = f"OV{LEVEL_OV0 + lv:03d}"
+        if f"{ov}@base" not in s or f"{ov}_BSS_END" not in s:
+            bad.append(f"{name}: {ov} not in the final link's symbols")
+            continue
+        lo, hi = s[f"{ov}@base"], s[f"{ov}_BSS_END"]
+        if lo <= s[name] < hi:
+            log(f"levels: {name} in {ov} (level {lv})")
+        else:
+            bad.append(f"{name} (level {lv}) at {s[name]:#010x}, not in {ov} ({lo:#010x}-{hi:#010x})")
+    if bad:
+        sys.exit("!! levels: a package's CoopLvPkg is not in its level's overlay, its #pragma section did not "
+                 "take (include coop_world.h, which declares every level's section, before the package's code): " + "; ".join(bad))
+
+
 def new_unit_sections(text, extra_secs):
     """A unit of ours with a section kind its retail unit has not (a .bss of our own):
     its row at the end of that kind in the unit's module."""
@@ -744,6 +781,7 @@ def link_and_rom(lcf_text, objects_txt):
         report.update(level_report(ref, s))
     except KeyError as e:
         log(f"levels: no report ({e} not in the links' symbols)")
+    level_check(s)
     log(f"main arena from 0x{s['SDK_MAIN_ARENA_LO']:08x} (retail 0x0214eaa0), itcm free "
         f"{report['itcmFree']} bytes ({report['itcmUsable']} usable), no overlap")
     print("[5/5] ROM")

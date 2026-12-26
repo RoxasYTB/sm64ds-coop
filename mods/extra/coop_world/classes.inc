@@ -1,3 +1,4 @@
+#include "coop_world/lv_sections.inc" /* (first, before any package: each level's section declared, HOOKS.md wpr-lvsec) */
 /* coop_world.cpp's part: what each kind of object shares (include/coop_world.h,
    CORE-API.md: how to add one). One line a class, its functions in its own
    part (coop_world/w_<name>.inc) when the common ones are not enough. A
@@ -12,7 +13,6 @@
 extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
 extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
-#include "coop_world/lv_sections.inc" /* (each level's section, once: before any package) */
 #include "coop_world/lv_test.inc"
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */

@@ -17,17 +17,22 @@
      to its copy. The core removes no copy itself.
    - The authority's book: the last COOP_WTAKE_BOOK takes, each with the unique_id of its copy there; an
      object made again (a respawning cap: a new actor, the same wid) is a new take. Emptied at a new level.
+   - A level object with no line in the book whose death table bit is set here was taken before: under a
+     former authority (a new one starts with no book), or out of the book. No one gets it: an ask has the
+     verdict COOP_WTAKE_ASK, written down so, and every console takes that verdict as the object's KILL
+     (coop_world_gone_in: a copy still alive somewhere, a console back in the level, goes). A free take of it
+     stands (not undone, as below).
    - Not done (§11.7): a free take that loses a race (another's ask got there first) is not undone. Both
      see each other within COOP_WTAKE_NEAR unless a puppet is more than ~500 units behind.
-   - Not done: the book is the authority's only; a new authority starts with none, and may give again a
-     take the former one gave (an ask for an object its copy still has). Its death table bit would tell
-     (refuse a set one), at ~88 bytes here (get_level_part, s_actor_death_table): over the budget. */
+   - Not done: a new authority, with no book, gives again what the former one gave if its own copy is not
+     dead yet (that take still on its way here when the ask comes). */
 #include "game/stage/area_ids.h"
 #define COOP_WTAKE_NEAR (600 << 12)     /* another player this near the object: the authority decides */
 #define COOP_WTAKE_HOLD 60              /* frames an ask waits for its verdict, a verdict holds */
 #define COOP_WTAKE_BOOK 8               /* (a power of 2) */
 #define COOP_WTAKE_MINE 4
-#define COOP_WTAKE_ASK  0xff            /* (arg[1] of an ask: no one has it yet) */
+#define COOP_WTAKE_ASK  0xff            /* (arg[1] of an ask: no one has it yet; of a verdict: no one, it is dead) */
+unsigned int death_table_get_bit(int id); /* (stage_scene.cpp: this level's row) */
 typedef struct CoopWTake {
     u32 uid;     /* its copy's unique_id at the authority (0: none there) */
     CoopWid w;
@@ -78,6 +83,8 @@ static void coop_wtake_verdict(const CoopWorldEv *e) {
         m->t = COOP_WTAKE_HOLD; /* (won: taken now; lost: nothing as long) */
         m->won = (u8)won;
     }
+    if (e->arg[1] == COOP_WTAKE_ASK)
+        coop_world_gone_in((int)e->wid); /* (dead at the authority: here too, as its KILL) */
     coop_wtake_class(e);
 }
 /* the authority: aid takes w (ask: it waits for the answer). The first take stands: its aid (-1: ours could
@@ -103,7 +110,8 @@ static int coop_wtake_decide(CoopWid w, int aid, int ask) {
         s_wtake_bn = (u8)((s_wtake_bn + 1) & (COOP_WTAKE_BOOK - 1));
         b->uid = uid;
         b->w = w;
-        b->aid = (u8)aid;
+        b->aid = (u8)(w < COOP_WID_DIDS && death_table_get_bit(w) ? COOP_WTAKE_ASK : aid); /* (dead here: given
+                   before, no one gets it) */
         b->on = 1;
         if (!ask)
             return aid;

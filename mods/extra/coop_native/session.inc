@@ -603,7 +603,9 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             pm->gone = 1; /* it was here and left: stop now, no waiting */
         return;
     }
-    if (!pm->seen && (u16)p->last > 60 && s_sync.F < 30) {
+    if (!pm->seen && !pm->pre && (u16)p->last > 60 && s_sync.F < 30) {
+        /* (not one of the session we start over from, pre: a member's join, the same world going on, its frame
+           ahead of ours by more than 60 when its frames drifted apart there, lag frames) */
         pm->gone = 1;     /* it runs this level since long: its world is not ours */
         pm->lost = 1;
     }

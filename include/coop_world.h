@@ -307,7 +307,7 @@ typedef struct CoopLvPkg {
    snapshot of wid COOP_WID_RIDE), through classes.inc's coop_world_pkg_floor,
    _ride_out and _ride_in: each puppet stands on its copy of that object
    here, and the object's stood_on callback hears of it as of a rider. */
-#define COOP_WRIDE_LEN   7      /* COOP_WID_RIDE's bytes: the collider (its offset in its object >> 2), x, y, z on it (s16 units, its frame) */
+#define COOP_WRIDE_LEN   7      /* COOP_WID_RIDE's bytes: the collider (its offset in its object >> 4), x, y, z on it (s16 units, its frame) */
 #define COOP_WCF_FOOT    0x40   /* a class whose objects hear a landing on them by event too (a trigger: a block that falls):
                                    its event handler passes COOP_WEV_STATE on to coop_world_ride_foot_ev */
 #define COOP_WCF_RIDER   0x20   /* a class whose objects are ours while our player stands on them (coop_world_claim on landing:

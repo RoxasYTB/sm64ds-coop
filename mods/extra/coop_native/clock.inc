@@ -34,6 +34,7 @@ static struct { /* (one place: Thumb's literals) */
     u8 hran, hok;       /* an actor ran the last frame (none: the level's first, just made); frames in a row with
                            actors run and none of those out of phase */
     s8 lv;           /* the last frame's level */
+    s32 fe;          /* the gap left of the actor whose extra updates run (its gate's e, less those run and jumped) */
 } s_wn;
 #if COOP_DEBUG
 extern "C" {
@@ -50,6 +51,7 @@ static void coop_wclk_cc_back(void);
 static void coop_wclk_rng(const dActor_c *a);
 static void coop_wclk_rng_cull(const dActor_c *a, int r);
 static void coop_wclk_carry(dActor_c *a);
+static int coop_wclk_ff(dActor_c *a, s32 e, int n);
 /* (ARM: mods/game_actor.cpp's bl and b land here) dActor_c::before_behavior's
    gate: coop_sync_cull's (3 run, 2 stop, 0 retail's), then a CLOCK actor's
    (coop_wclk_is's test, here in place: every actor comes by), and the
@@ -101,7 +103,8 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
    COOP_WCLK_HOLD_T of a frame's time allows (coop_wclk_runs), half of it on
    from a frame that went past its 2 vblanks (a frame stays within 33 ms) */
 #define COOP_WCLK_HOLD      60    /* vblanks (1 s) at most */
-#define COOP_WCLK_HOLD_T    4189  /* OS ticks (8 ms): the extra updates' time a frame while it holds */
+#define COOP_WCLK_HOLD_T    7330  /* OS ticks (14 ms): the extra updates' time a frame while it holds (8 ms till l6:
+                                     8.4 ms at most a frame, no frame past its 2 vblanks; G12 26/12 l7) */
 #define COOP_WCLK_HOLD_LATE 21819 /* OS ticks (2.5 vblanks): a frame past its 2 */
 #define COOP_WCLK_HOLD_MORE() coop_share_pending() /* (B, boss_arena.inc: a peer here whose gone bits of this visit are not taken yet) */
 static int coop_wclk_others_in(void) { /* another console's player here, by its blob (in a course: on our star) */
@@ -240,9 +243,10 @@ static int coop_wclk_gate(dActor_c *a, int r) {
     if (g_coop_wclk_bh != 0 && g_current_sublevel == SUBLEVEL_CLOCK_TOWER)
         return 2; /* (TTC's band to come: they stand at their start) */
 #endif
+    coop_world_lv_clk(a, COOP_LV_CLK_SEE, 0, 0); /* (its level's fast-forward: its state from its last update) */
     if (r != 3) {
         if (r == 2 && g_coop_wclk_n != 0 && COOP_WCLK_STOPPED(a) && (n = coop_wclk_fix(a, &e, 1)) > 0) {
-            s_wn.more = (u8)n;
+            s_wn.more = (u8)coop_wclk_ff(a, e, n);
             s_wn.cc0 = dCc_c::s_list_head;
             coop_wclk_runs(a);
             coop_wclk_cc_back();
@@ -256,6 +260,7 @@ static int coop_wclk_gate(dActor_c *a, int r) {
     if (g_coop_wclk_n == 0)
         return 3;
     n = coop_wclk_fix(a, &e, (CamBits(a) & 1) ? 0 : COOP_WCLK_FIX_SEEN);
+    n = coop_wclk_ff(a, e, n);
     if (n < 0) {
         g_coop_wclk_st[4]++;
         return 2;
@@ -279,6 +284,14 @@ static void coop_wclk_cc_back(void) { /* (its colliders, queued by its last upda
     if (s_wn.cc0 != 0)
         s_wn.cc0->prev = 0;
 }
+/* (its gate, after coop_wclk_fix: e its gap, n its extra updates now) its
+   level's fast-forward (CoopLvPkg.clk, HOOKS.md g12-clk: TTC's mechanisms,
+   coop_world/w_clock_ff.inc in TTC's overlay): its whole cycles jumped now,
+   n within its gap left (s_wn.fe, for coop_wclk_runs) */
+static int coop_wclk_ff(dActor_c *a, s32 e, int n) {
+    s_wn.fe = e -= coop_world_lv_clk(a, COOP_LV_CLK_GATE, e, n);
+    return n > e && e >= 0 ? e : n;
+}
 static void coop_wclk_runs(dActor_c *a) {
     FxVec3 cs = a->m_cam_space_pos;
     int n = s_wn.more;
@@ -286,6 +299,10 @@ static void coop_wclk_runs(dActor_c *a) {
     u32 t0 = (u32)OS_GetTick();
     s_wn.moreA = 0;
     s_shadow_models_rendered = 1;
+    s_wn.fe -= coop_world_lv_clk(a, COOP_LV_CLK_SEE, s_wn.fe, n); /* (its update just run: its level's fast-forward
+                                                                      may jump its whole cycles, the rest replayed) */
+    if (n > s_wn.fe)
+        n = s_wn.fe;
     while (n-- > 0 && !a->should_be_killed) {
         if (s_wn.hold != 0 && s_wn.ht + ((u32)OS_GetTick() - t0) >= s_wn.htmax)
             break; /* (the fade in waits: this frame's time for them spent) */
@@ -301,6 +318,9 @@ static void coop_wclk_runs(dActor_c *a) {
         if (++COOP_ACTOR_TICK(a) == 0)
             COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8); /* (its tick's bits 16-20) */
         g_coop_wclk_st[5]++;
+        s_wn.fe -= 1 + coop_world_lv_clk(a, COOP_LV_CLK_SEE, s_wn.fe - 1, n);
+        if (n > s_wn.fe)
+            n = s_wn.fe;
     }
     s_shadow_models_rendered = shad;
     a->m_cam_space_pos = cs;

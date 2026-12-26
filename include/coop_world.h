@@ -309,7 +309,14 @@ typedef struct CoopLvPkg {
                                                   its size (0: none now); the core adds the wid and its level */
     void (*stream_in)(int aid, const u8 *d, int len, s16 f); /* a member's (only its own level's: the core checks) */
     /* (new hooks: here, at the end; 0 in a package that does not set them) */
+    s32 (*clk)(dActor_c *a, int op, s32 e, int n); /* (G12 26/12 l7, HOOKS.md g12-clk) a CLOCK actor of its level behind
+                                                      its decider by e updates (n its extra updates now, then those
+                                                      left): op COOP_LV_CLK_*; the updates it jumped (CAN: 1 it can) */
 } CoopLvPkg;
+#define COOP_LV_CLK_SEE  0 /* (coop_native/clock.inc) its state seen (its gate, its update or an extra one): n > 0, it may jump */
+#define COOP_LV_CLK_GATE 1 /* its gate, its gap e and its extra updates n known (coop_wclk_fix): before its update, it may jump */
+#define COOP_LV_CLK_CAN  2 /* (w_clock.inc's take) 1: its gap is the package's (replayed with its jumps, not copied) */
+s32 coop_world_lv_clk(dActor_c *a, int op, s32 e, int n); /* (classes.inc) the loaded level's package's clk; 0 none */
 /* ---- G6: what a player stands on (coop_world/w_ride.inc) ----
    Our record's world block says what our player stands on (bytes 6-7:
    CoopPuppet.floorWid elsewhere) and, on a moving collider, where on it (a

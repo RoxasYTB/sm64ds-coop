@@ -91,6 +91,15 @@ static const CoopWorldClass *coop_world_lv_class(u16 profile) {
         }
     return 0;
 }
+/* (G12 26/12 l7, HOOKS.md g12-clk) a CLOCK actor's fast-forward: its level's package's (CoopLvPkg.clk, the first
+   that has one); 0 none (out of its level) */
+extern "C" s32 coop_world_lv_clk(dActor_c *a, int op, s32 e, int n) {
+    int k, m = coop_world_lv_pkgs();
+    for (k = 0; k < m; k++)
+        if (s_lv_pkg[k]->clk != 0)
+            return s_lv_pkg[k]->clk(a, op, e, n);
+    return 0;
+}
 static void coop_world_lv_frame(void) {
     int k, n = coop_world_lv_pkgs();
     for (k = 0; k < n; k++)

@@ -102,7 +102,9 @@ static volatile u16 s_pace_vcount_s_0 = 999, s_pace_vcount_s_1, s_pace_vcount_d_
 #ifndef COOP_PACE_EARLY
 #define COOP_PACE_EARLY 1
 #endif
-struct CoopFader { void *vt; s32 curr_interp, speed; }; /* dFader_c */
+/* dFader_c, then dFdColor_c's color (0 black, else white): every scene fader is a dFdColor_c (the colour fade,
+   the stage's wipes, KuppaScript's), the soft reset's (a dFdBrightness_c) is not, and has no color */
+struct CoopFader { void *vt; s32 curr_interp, speed; u16 color; };
 #if COOP_PACE_EARLY
 #include "nitro/gx/gx_display.h"
 #include "nitro/gx/gx_2d.h"
@@ -249,11 +251,47 @@ static void coop_white_hold(const CoopRuntime *rt) {
     G2_SetBlendBrightness(COOP_WHITE_PLANES, COOP_WHITE_EVY);
     G2S_SetBlendBrightness(COOP_WHITE_PLANES, COOP_WHITE_EVY);
 }
+/* (G12, coop_world/w_clock.inc) vblanks (60 at most) the stage's fade in
+   still waits at its colour: G12 sets it at a level's first frame when someone
+   else is already there, and puts it back to 0 once the mechanisms in view are
+   in phase (in a session: this hook is on from its first link step, and
+   nothing reads it outside one). Held at every vblank: MASTER_BRIGHT at the
+   fade's colour on both engines, over whatever the fader blends (white for a
+   white fade, the star select's and a painting's, black else: no white, black,
+   white step), and the fade kept at its end, so that the scene's BeforeBehavior
+   starts its fade in from there again when let go. Let go (counted down here,
+   or put back to 0): MASTER_BRIGHT back to 0, the stage's faders blending
+   (coop_white_hold's end). Before coop_white_hold, which wins while it holds:
+   it waits for the fade in to begin, not while this keeps the fade at its end. */
+extern "C" {
+volatile u8 g_coop_fade_hold;
+}
+static u8 s_fade_held; /* MASTER_BRIGHT is this hold's (the count it last saw) */
+static void coop_fade_hold(void) {
+    CoopFader *f = g_scene_fader;
+    u8 n = g_coop_fade_hold;
+    u16 mb = 0;
+    if ((n | s_fade_held) == 0)
+        return;
+    s_fade_held = n;
+    if (n != 0) {
+        g_coop_fade_hold = n - 1;
+        mb = GX_MASTER_BRIGHT_MODE_DOWN | GX_MASTER_BRIGHT_MAX;
+        if (f != 0) {
+            if (f->color != 0)
+                mb = GX_MASTER_BRIGHT_WHITE_FULL;
+            f->curr_interp = FX32_CONST(1);
+        }
+    }
+    REG_MASTER_BRIGHT = mb;
+    REG_DB_MASTER_BRIGHT = mb;
+}
 static void coop_vblank_pace(void) {
     u32 n = s_vblank_n + 1;
 #if COOP_PACE_EARLY
     u8 ew = s_early_wake_due;
 #endif
+    coop_fade_hold();
     coop_white_hold((const CoopRuntime *)g_mb_segment_buffer);
     s_vblank_n = n;
 #if COOP_PACE_EARLY

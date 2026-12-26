@@ -5,6 +5,8 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
+#include "coop_world/w_held.inc"
+#include "coop_world/w_push.inc" /* (G5's push blocks: a package in WDW's overlay and one in BS's) */
 #include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
 #include "coop_world/w_g7a_foes.inc" /* G7a: the enemies no package had, their own cases */
 #include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
@@ -153,6 +155,19 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* G5, the grab token (coop_world/w_held.inc): held, carried, thrown. The
+       crates, signs and shells never move on their own: no snapshot, their
+       release is played where it was. The rest walk or jump: their place
+       from their decider, and none while in a player's hands. (BOMBHEI's
+       line takes the walkers' place: the last line of a profile holds.) */
+#define COOP_WCLASS_HELD(p) {(p), 0, COOP_WCF_CLAIM, 0, 0, coop_wh_class_event}
+#define COOP_WCLASS_HELD_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wh_take_pos, coop_wh_class_event}
+    COOP_WCLASS_HELD(PROFILE_BLOCK_S),
+    COOP_WCLASS_HELD(PROFILE_TATEFUDA),
+    COOP_WCLASS_HELD(PROFILE_SHELL),
+    COOP_WCLASS_HELD_WALKER(PROFILE_BOMBHEI),
+    COOP_WCLASS_HELD_WALKER(PROFILE_BATTA_BLOCK),
+    COOP_WCLASS_HELD_WALKER(PROFILE_PENGUIN_BABY),
     /* G7a (COUVERTURE §4 group 5): the enemies no package had, walkers like the Goomba; the
        Pokey, Mr. Blizzard, Mr. I, the Monty Moles and the Fly Guy's fireballs their own way, the
        ones that stand still and answer the nearest player none (coop_world/w_g7a_foes.inc) */
@@ -225,6 +240,7 @@ extern "C" const CoopWorldClass *coop_world_class(u16 profile) {
 extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
+    coop_wh_frame(); /* G5: the grab tokens (coop_world/w_held.inc) */
     coop_g7a_frame(); /* G7a: our player's flags out */
     coop_g7a_foes_frame(); /* G7a: a Mr. I of ours that falls, out */
     coop_world_lv_frame();

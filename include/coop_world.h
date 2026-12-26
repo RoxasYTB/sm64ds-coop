@@ -399,6 +399,45 @@ int  coop_wclk_shift(dActor_c *a, int n); /* (G6) a's state n updates on from it
                                            or it waits |n| frames, on any console, its decider's too; 0: not a CLOCK
                                            actor here, |n| past COOP_WCLK_SHIFT_MAX, or no place (next frame) */
 
+/* ---- held objects: the grab token (G5, coop_world/w_held.inc) ----
+   An object a player holds is its holder's: its grab (retail, at once) goes
+   out, and every other console puts it in that player's puppet's hands (the
+   object's own code takes it from the puppet's try_grab); its release
+   (thrown, dropped, put down: where and toward where) is played there by
+   the puppet. A thrown object is its thrower's till it lands. Two grabs at
+   once: the level authority's ruling, the first it knew holds, the loser
+   lets go. The events are COOP_WEV_CLASS ones of these codes: a class line
+   COOP_WCLASS_HELD plays them, or a package's own class event hands them to
+   coop_world_held_event (an enemy that grabs, Bowser's tail). */
+#define COOP_WH_GRAB 0xf0 /* wid grabbed: arg[1] its holder, arg[2] 1: the authority's ruling, arg[3..4] its collider the grab met */
+#define COOP_WH_BOOM 0xf1 /* wid (a Bob-omb its holder or thrower had) going off: arg[1..6] where (x, y, z, units) */
+#define COOP_WH_PUSHED 0xf2 /* wid (a push block) its pusher's push over: arg[1..6] where it stopped (x, y, z, units) */
+#define COOP_WH_REL  0xf8 /* | how: wid let go: arg[1..6] where (x, y, z, units), arg[7] its holder's angle >> 8 */
+enum {
+    COOP_WH_HOW_REL = 0, /* release_held_actor (nothing set) */
+    COOP_WH_HOW_THROW,   /* throw_held_obj (ACTOR_FLAG_THROWN) */
+    COOP_WH_HOW_DROP,    /* drop_held_obj (ACTOR_FLAG_DROPPED) */
+    COOP_WH_HOW_LETGO,   /* drop_held_object (ACTOR_FLAG_LET_GO) */
+    COOP_WH_HOW_LOST,    /* the loser of two grabs at once */
+    COOP_WH_HOW_ALL      /* drop_actor (every hold flag cleared) */
+};
+int coop_world_held_event(dActor_c *a, const CoopWorldEv *e); /* the token's events (1: it was one) */
+int coop_world_held_by(CoopWid w);       /* its holder's aid (-1: nobody holds it) */
+int coop_world_held_pinned(CoopWid w);   /* its holder's, or its thrower's till it lands (-1: anyone's) */
+void coop_world_held_puppet(daPly_c *p); /* (coop_puppet_behavior, each puppet each frame: its hands) */
+int  coop_world_held_may(const dActor_c *a);                 /* may our player take a (0: another player holds it) */
+void coop_world_held_out(daPly_c *p, dActor_c *a, int how); /* (mods/player_states.cpp) our grab (how < 0), release */
+void coop_world_held_pushed(dActor_c *a, const dActor_c *by); /* (mods/terrain_actor.cpp) a wall push, after retail's */
+/* a puppet's hands (mods/player_states.cpp): */
+void coop_world_held_let(daPly_c *p, int how);    /* it lets go as a release how did: the flags only */
+daPly_c *coop_world_held_hands(const dActor_c *a); /* the player that holds a here (0: none) */
+void coop_world_held_carry(daPly_c *p);           /* what it holds carried once its lift is past */
+/* lab counters: 0 grabs out 1 releases out 2 grabs in 3 releases in 4 puppets' grabs taken 5 grabs played
+   again 6 rulings sent 7 our player lost one 8 tokens put right by heldWid 9 frames another's Bob-omb waited for its BOOM (10-11 unused) 12 releases played
+   13 no collider known 14 our grabs refused 15 landed 16 Bob-ombs going off out 17 in, played 18 our
+   pushes over, out 19 the others', played */
+extern u16 g_coop_held_st[20];
+
 #ifdef __cplusplus
 }
 #endif

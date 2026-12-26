@@ -15590,6 +15590,115 @@ int daPly_c::st_grab_bowser_tail_init() {
     return 1;
 }
 
+#if COOP_NOLS /* sm64ds-coop: no lockstep: the grab token (mods/extra/coop_world/w_held.inc): ours
+   as retail and sent, a puppet's only as its holder's console said, and a puppet's hands. In Thumb:
+   retail's room holds them (the token's code outside the arena's budget) */
+#include "coop_world.h"
+#pragma thumb on
+/* a puppet lets go as its holder's release (how: COOP_WH_HOW_*) set the flags: those only */
+extern "C" void coop_world_held_let(daPly_c *p, int how) {
+    u32 clear = ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD, set = 0;
+    if (how == COOP_WH_HOW_THROW)
+        set = ACTOR_FLAG_THROWN;
+    else if (how == COOP_WH_HOW_DROP)
+        set = ACTOR_FLAG_DROPPED;
+    else if (how == COOP_WH_HOW_LETGO) {
+        clear |= ACTOR_FLAG_SWUNG;
+        set = ACTOR_FLAG_LET_GO;
+    } else if (how == COOP_WH_HOW_ALL)
+        clear |= ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED | ACTOR_FLAG_SWUNG | ACTOR_FLAG_LET_GO;
+    if (is_holding_object(p)) {
+        p->m_held_obj->m_flags = (p->m_held_obj->m_flags & ~clear) | set;
+        p->m_held_obj = 0;
+    }
+}
+/* the player (ours or a puppet) that holds a here (0: none) */
+extern "C" daPly_c *coop_world_held_hands(const dActor_c *a) {
+    int k;
+    for (k = 0; k < 4; k++)
+        if (g_players[k] != 0 && g_players[k]->m_held_obj == a)
+            return g_players[k];
+    return 0;
+}
+/* a puppet's hands carry what they hold once its lift is past (retail sets ACTOR_FLAG_CARRIED at the
+   lift's frame 6) */
+extern "C" void coop_world_held_carry(daPly_c *p) {
+    u32 an = p->m_char_file_base >> 2;
+    dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
+    if (!is_holding_object(p))
+        return;
+    if ((an == PLAYER_ANIM_CARRY_START || an == PLAYER_ANIM_N_CARRY_START || an == PLAYER_ANIM_H_CARRY_START) &&
+        m != 0 && (((u32)m->curr_frame << 4) >> 16) < 6)
+        return;
+    p->m_held_obj->m_flags |= ACTOR_FLAG_CARRIED;
+}
+/* a release: retail's (a held player thrown, in retail's order: be 1 before the flags, 2 after), then
+   out; a puppet's: the flags only (its owner's console decides its state) */
+static int coop_ply_let(daPly_c *p, int how, int be) {
+    dActor_c *a = p->m_held_obj;
+    int ours;
+    if (!is_holding_object(p))
+        return 0;
+    ours = !coop_world_is_puppet(p);
+    if (ours && be == 1 && is_player_actor(a))
+        ((daPly_c *)a)->be_thrown(FX32_CONST(16), FX32_CONST(16), p->m_angle.y);
+    coop_world_held_let(p, how);
+    if (ours && be == 2 && is_player_actor(a))
+        ((daPly_c *)a)->be_thrown(FX32_CONST(48), FX32_CONST(16), p->m_angle.y);
+    if (ours)
+        coop_world_held_out(p, a, how);
+    return 1;
+}
+int daPly_c::drop_actor() {
+    int ours = !coop_world_is_puppet(this);
+    if (is_holding_object(this)) {
+        if (!ours || !is_flag_set(m_held_obj, ACTOR_FLAG_NOT_THROWABLE)) {
+            coop_ply_let(this, COOP_WH_HOW_ALL, 0);
+            if (ours && (is_state(st_hold_light) || is_state(st_hold_heavy) || is_state(st_swing_player)))
+                change_state(st_walk);
+        } else {
+            change_state(st_throw);
+        }
+        return 1;
+    }
+    if (!has_obj_in_mouth(this))
+        return 0;
+    if (ours) /* (a puppet's: its owner's console spits it) */
+        change_state(st_yoshi_power);
+    return 1;
+}
+int daPly_c::drop_held_object() { return coop_ply_let(this, COOP_WH_HOW_LETGO, 0); }
+int daPly_c::drop_held_obj() { return coop_ply_let(this, COOP_WH_HOW_DROP, 1); }
+int daPly_c::throw_held_obj() { return coop_ply_let(this, COOP_WH_HOW_THROW, 2); }
+int daPly_c::release_held_actor() { return coop_ply_let(this, COOP_WH_HOW_REL, 1); }
+/* ours as retail (refused while another player holds it), a puppet's only what its token gives it */
+int daPly_c::try_grab(dActor_c &actor_) {
+    dActor_c *actor = &actor_;
+    if (coop_world_is_puppet(this)) {
+        if (coop_world_held_by(coop_world_wid(actor)) != coop_world_aid_of(this) || (actor->m_flags & ACTOR_FLAG_GRABBABLE) == 0)
+            return 0;
+        if (m_held_obj == actor)
+            return 1; /* (in its hands already: a lasting meeting played again, e169aa1's g7a-cchold) */
+        if (is_holding_object(this))
+            coop_world_held_let(this, COOP_WH_HOW_DROP); /* (something older there: its release lost) */
+        coop_g7a_pass(1); /* (our own call into a puppet's code: G7a's guard lets it through) */
+        start_holding(actor); /* (a puppet's: its hands only) */
+        coop_g7a_pass(0);
+        g_coop_held_st[4]++;
+        return 1;
+    }
+    if (is_holding_object(this) || (actor->m_flags & ACTOR_FLAG_GRABBABLE) == 0 || !coop_world_held_may(actor))
+        return 0;
+    if ((is_state(st_punch_kick) && m_punch_kick_step != 2) || is_state(st_swim) ||
+        (!is_actor_id(actor, da_ply_actor_bombking) && !is_actor_id(actor, da_ply_actor_holhei) && is_state(st_dive))) {
+        start_holding(actor);
+        coop_world_held_out(this, actor, -1);
+        return 1;
+    }
+    return 0;
+}
+#pragma thumb off
+#else
 int daPly_c::drop_actor() {
 
     u32 *s = (u32 *)m_held_obj;
@@ -15727,12 +15836,26 @@ int daPly_c::try_grab(dActor_c &actor_) {
     return 0;
 }
 
+#endif
+
+#if COOP_NOLS /* sm64ds-coop: no lockstep: a puppet's (G5, try_grab): the object in its hands and their carry
+   pose only, its state and speed are its owner's; G7a's guard first (coop_g7a_start_holding). In Thumb: retail's
+   room holds the guards */
+#pragma thumb on
+#endif
 int daPly_c::start_holding(dActor_c *actor) {
+#if COOP_NOLS
+    if (coop_g7a_start_holding(this))
+        return 0; /* (G7a's guard, its hook once: the world's call on a member's puppet does nothing here) */
+#endif
 
     m_held_obj = actor;
     m_held_obj->m_flags &= ~ACTOR_FLAG_THROWN;
     m_held_obj->m_flags &= ~ACTOR_FLAG_DROPPED;
     m_held_obj->m_flags |= ACTOR_FLAG_HELD;
+#if COOP_NOLS
+    if (!coop_world_is_puppet(this)) {
+#endif
     m_horz_speed = 0;
 
     if (m_is_underwater != 0) {
@@ -15751,6 +15874,9 @@ int daPly_c::start_holding(dActor_c *actor) {
                 change_state(st_hold_light);
         }
     }
+#if COOP_NOLS
+    }
+#endif
 
     {
         dActor_c *a2 = m_held_obj;
@@ -15772,6 +15898,9 @@ int daPly_c::start_holding(dActor_c *actor) {
     }
     return 1;
 }
+#if COOP_NOLS
+#pragma thumb off
+#endif
 
 int daPly_c::st_throw_main() {
     if (m_is_airborne == 0) {

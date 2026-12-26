@@ -7,6 +7,8 @@
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif
+COOP_LV(SUBLEVEL_WATER_CITY, coop_lv_push_lv21, 0) /* G5: its push blocks (w_push.inc) */
+COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv_push_lv39, 0) /* G5: its push blocks (w_push.inc) */
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_race, 0)  /* WP-R: Koopa the Quick (w_race.inc) */
 #if B2_KINGS /* (w_b2.inc's: 0 till the lab has tried them) */
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_b2, 0)     /* WP-B2: King Bob-omb (coop_world/w_b2.inc) */

@@ -760,11 +760,13 @@ extern "C" void coop_g7b_frame(void) {
             coop_g7b_unhold(me, (daPly_c *)g);
         }
         /* its safe place: its own while free; held, the hands' pose, while the line to it meets nothing (and
-           is not far: a body parked) */
+           is not far: a body parked). None yet (0: a session begun with us held, or a member's join, the world
+           down a few frames, s_g7b cleared): the hands' pose, else a let-go would start at the level's origin */
         if (me != 0) {
             FxVec3 v = me->m_pos;
             v.y += FX32_CONST(50);
-            if (!me->is_state(st_grabbed) || (coop_g7b_near(&s_g7b.at, &v, COOP_G7B_FAR) && !me->detect_raycast_clsn(s_g7b.at, v, false)))
+            if (!me->is_state(st_grabbed) || (s_g7b.at.x | s_g7b.at.y | s_g7b.at.z) == 0 ||
+                (coop_g7b_near(&s_g7b.at, &v, COOP_G7B_FAR) && !me->detect_raycast_clsn(s_g7b.at, v, false)))
                 s_g7b.at = v;
         }
     }

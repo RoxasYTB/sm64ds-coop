@@ -41,6 +41,7 @@ extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overla
 #include "coop_world/w_b1.inc" /* WP-B1: Bowser's three fights (their levels' sections) */
 #include "coop_world/w_wpw.inc" /* WP-W: the level's global states (its level parts: after lv_sections.inc) */
 #include "coop_world/w_mips.inc" /* (WP-M: the rabbits, and the closet's level package) */
+#include "coop_world/w_mky_cap.inc" /* (issues, #50: the thief Ukiki's cap number checked; resident, its hook in TTM's overlay) */
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
 #include "coop_world/lv_pkgs.inc"
 #undef COOP_LV
@@ -315,6 +316,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wpw_frame(); /* WP-W */
     coop_wpy_frame(); /* WP-Y */
     coop_wg_frame(); /* WP-G: our player's grab watched, the others' copies spinning till their throw */
+    coop_mky_cap_frame(); /* (issues, #50: the thief Ukiki's hook in, w_mky_cap.inc) */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

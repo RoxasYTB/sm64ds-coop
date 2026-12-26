@@ -56,7 +56,6 @@ u8 is_area_showing(int areaId);
 extern "C" {
 extern signed char g_current_sublevel;
 extern dCamera_c *g_camera; /* (boo.cpp's, King Boo's) */
-extern daPly_c *g_closest_player_cache; /* (game_actor.cpp's closest_player answer: coop_sync_cull zeroes it before each update) */
 extern void sound_set_range0(void);
 }
 void play_bank3_sound_at_position(unsigned int a, const FxVec3 *p);

@@ -144,7 +144,9 @@ extern "C" void coop_race_reset(CourseTimer *t) {
     if (t == &g_race_timer)
         s_race.n = 0;
 }
+#if !COOP_NOLS /* (no lockstep: no world transfer, its race section with it) */
 static void coop_race_out_clear(void) { s_race.out = 0; }
+#endif
 static void coop_hook(void *fn, void *to, u32 *tramp); /* (caps.inc) */
 static void coop_race_hooks(void) {
     coop_hook(_ZN11CourseTimer8get_timeEv, (void *)&coop_race_get, 0);
@@ -162,6 +164,7 @@ static void coop_race_frame(s32 F) {
         s_race.F = F;
     }
 }
+#if !COOP_NOLS
 /* The first one's race section, made at frame F (coop_transfer_generate):
    id -3, then shown, running, the frames counted, the frame they count to. */
 static int coop_race_fill(u8 *out) {
@@ -202,3 +205,4 @@ static int coop_race_take(const u8 *d, int len) {
     s_race.n = n;
     return COOP_RACE_LEN;
 }
+#endif /* !COOP_NOLS */

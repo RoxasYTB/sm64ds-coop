@@ -488,11 +488,13 @@ extern "C" int coop_send_4_len(void) {
     return COOP_RT->isHost ? COOP_P4 : COOP_C4;
 }
 static u16 s_seq_4;
+#if !COOP_NOLS /* (no lockstep: no world transfer, no parts in place of a record) */
 extern "C" void coop_transfer_4_tick(void);
 extern "C" int coop_transfer_4_pending(void);
 extern "C" int coop_transfer_build_b(u8 *b); /* coop_native.cpp: our transfer part, as a WXC packet */
 extern "C" int coop_pace_b_dry(void);  /* coop_pace.cpp */
 extern "C" void coop_pace_b_fed(void);
+#endif
 /* ---- WM events (log 186): a child linked or gone, from the WM callbacks.
    The 4th console that took aid 1 again was a MAC clash: melonDS's instance 1
    booted firmware.bin.2, a copy with its MAC already shifted, and shifted it
@@ -510,24 +512,33 @@ static void coop_wm_event_flush(void) {
         coop_log(186, e >> 8, e & U8_MAX, COOP_RT->connectedMask * 10 + COOP_RT->isHost);
     }
 }
+#if !COOP_NOLS
 static u8 s_send_4_idle_b; /* the last frame's packet was the parts (a host in no session) */
+#endif
 extern "C" void coop_send_4(void) {
     CoopRuntime *rt = COOP_RT;
     u16 mask;
+#if COOP_NOLS
+    int len;
+#else
     int len, idle, run;
+#endif
     coop_wm_event_flush();
     if (rt->isHost) {
         CoopPacket4Parent *o = (CoopPacket4Parent *)(void *)rt->txBuf;
         int a;
         mask = (u16)(rt->connectedMask & COOP_GUEST_BITS);
         coop_gone_4_tick();
+#if !COOP_NOLS
         coop_transfer_4_tick();
+#endif
         if (mask == 0) {
 #if COOP_LOG
             s_send_4_skip++;
 #endif
             return;
         }
+#if !COOP_NOLS
         /* (issue #18) a host in no session sends no second packet (coop_pace.cpp
            coop_pace_tick is a session's), and s_second_dry stood still: the parts of two
            children's world transfer (a meeting of theirs, the host elsewhere) never
@@ -557,6 +568,7 @@ extern "C" void coop_send_4(void) {
             }
             return;
         }
+#endif
         o->magic = COOP_PKT4_PARENT;
         o->mask = (u8)(rt->connectedMask | (rt->started << 7) | (rt->hostAsking << 6));
         o->seq = ++s_seq_4;
@@ -578,10 +590,13 @@ extern "C" void coop_send_4(void) {
         rt->localState.magic = COOP_PKT_CHILD;
         rt->localState.flags |= COOP_FLAG_ACTIVE;
         mask = 1;
+#if !COOP_NOLS
         if (coop_pace_b_dry() >= 2 && (len = coop_transfer_build_b(rt->txBuf)) > 0) {
             coop_pace_b_fed(); /* (no second packet for 2 frames: the part goes as this one, coop_pace.cpp) */
             len = COOP_C4;
-        } else {
+        } else
+#endif
+        {
             o->magic = COOP_PKT4_CHILD;
             o->aid = rt->localAid;
             o->seq = ++s_seq_4;
@@ -604,6 +619,7 @@ extern "C" void coop_send_4(void) {
     }
 }
 
+#if !COOP_NOLS /* (no lockstep: no world transfer) */
 /* ---- the world transfer's parts (the frame's second packet) ----
    The host keeps each child's newest part and sends them all on, with its
    own, in its second packet: a part's chunk once, its head (the acks, the
@@ -717,6 +733,7 @@ extern "C" int coop_transfer_4_pending(void) {
             return 1;
     return 0;
 }
+#endif /* !COOP_NOLS */
 
 /* ---- the receive (coop_on_port_recv_x, the wireless interrupt) ---- */
 extern "C" void coop_net_recv(void);
@@ -754,12 +771,14 @@ extern "C" void coop_recv_4(const WMPortRecvCallback *cb) {
             return;
         }
         s_age_4[cb->aid] = 0;
+#if !COOP_NOLS
         if (k->magic == COOP_PKT4_WXC && cb->length >= 4 + COOP_WX4_HEAD) {
             coop_transfer_relay_in(cb->aid, ((const CoopPacket4TransferC *)(const void *)k)->w, cb->length - 4);
             rt->rxAge = 0;
             coop_net_recv();
             return;
         }
+#endif
         if (cb->length < COOP_C4 || k->magic != COOP_PKT4_CHILD) {
             COOP_RX4_BAD(cb, k->magic);
             return;
@@ -780,12 +799,14 @@ extern "C" void coop_recv_4(const WMPortRecvCallback *cb) {
             COOP_RX4_BAD(cb, 253);
             return;
         }
+#if !COOP_NOLS
         if (b->magic == COOP_PKT4_WXP) {
             coop_transfer_parts_in(cb->data, cb->length);
             rt->rxAge = 0;
             coop_net_recv();
             return;
         }
+#endif
         if (cb->length < COOP_P4 || b->magic != COOP_PKT4_PARENT) {
             COOP_RX4_BAD(cb, b->magic);
             return;
@@ -1131,8 +1152,10 @@ extern "C" void coop_four_reset(void) {
         s_ack_tick[i] = 0;
 #endif
         s_age_4[i] = s_dead_4[i] = s_dead_session[i] = s_dead_ep[i] = 0;
+#if !COOP_NOLS
         s_transfer_r_len[i] = s_transfer_r_new[i] = 0;
         s_transfer_r_age[i] = 255;
+#endif
     }
     s_self_mag = s_self_session = s_self_ep = 0;
 #if COOP_DEBUG
@@ -1145,5 +1168,7 @@ extern "C" void coop_four_reset(void) {
     s_flag_qw = s_flag_qr = 0;
     s_wm_event_w = s_wm_event_r = 0;
     s_seq_4 = 0;
+#if !COOP_NOLS
     s_transfer_seq = 0;
+#endif
 }

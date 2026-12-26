@@ -181,12 +181,14 @@ static void coop_sync_reset(void) {
         ((CoopLinkStep *)(void *)coop_send_enemies())->echoH = go;
     }
     coop_log(21, s_sync.epoch, (u8)g_current_sublevel, (int)((u32)g_actor_rng >> 16));
+#if !COOP_NOLS /* (no lockstep: no transfer, no repair, no fingerprints) */
     coop_transfer_clear();
     s_transfer_repair = s_repair_want = s_repair_seen = s_repair_join = 0;
     s_repair_hash_frame = -1;
     MI_CpuFill8(s_fingerprints, 255, sizeof(s_fingerprints));
     s_repair_last = -1000;
     s_transfer_mf = COOP_LS_MEET + 2;
+#endif
     coop_transfer_reset();
 #if COOP_NOLS
     coop_nols_reset();
@@ -350,7 +352,9 @@ void coop_native_begin(void) {
     s_boss_prev = s_boss_last;
     g_coop_boss_hold = 0;
     s_entrance_spread = 1; /* (its first frame: coop_entrance_spread) */
+#if !COOP_NOLS
     coop_transfer_clear();
+#endif
     ((CoopLinkStep *)(void *)coop_send_enemies())->sess = 0;
     coop_share_reset();
     coop_crash_log_on();
@@ -360,27 +364,35 @@ void coop_native_begin(void) {
 /* The state fingerprint: the actors' random state, the level objects, the
    spawned ones, a part each (coop_spawn.cpp; not the players' random state,
    which only picks voice clips). */
+#if !COOP_NOLS /* (no lockstep: no fingerprints, no desync dump) */
 extern "C" u32 coop_spawn_hash(void);
 extern "C" int coop_spawn_parts(u32 x);
 extern "C" void coop_spawn_dump_arm(s32 F, s32 hf, int parts);
+#endif
 extern "C" void coop_error_host_lost(void); /* (coop_error.cpp: the error screen, for good) */
 #define COOP_HOST_GONE_SILENT 120 /* frames: a guest's lobby, the host linked but silent */
 #define COOP_HOST_GONE_DOWN   1   /* the link to it down: at once (its list is packed again the next frame) */
+#if !COOP_NOLS
 extern "C" void coop_spawn_dump_step(s32 F);
+#endif
 extern "C" void coop_spawn_trace(s32 F, s32 did);
 extern "C" void *s_spawn_trace_player; /* (debug) the player coop_spawn_trace follows: lab trace id -100 - aid */
 #if COOP_DEBUG
 static s32 s_lab_trace_did = -1; /* (the lab's cmd 4: a level object traced, log 136) */
 extern "C" s32 s_lab_trace_f;
 s32 s_lab_trace_f = 128; /* (its frames traced one by one from there: coop_spawn.cpp) */
+#if !COOP_NOLS
 static u8 s_trace_dump;  /* (debug: the traced object's words, after its apply) */
 #endif
-#if COOP_LOG
+#endif
+#if COOP_LOG && !COOP_NOLS
 extern "C" void coop_spawn_ring_f(s32 F);
 #endif
+#if !COOP_NOLS
 static u32 coop_sync_hash(void) {
     return coop_spawn_hash();
 }
+#endif
 
 /* A member's newest lockstep record, as the link received it (the wireless
    IRQ writes it; read it whole with interrupts off). */
@@ -390,6 +402,7 @@ static const CoopLinkStep *coop_sync_recv_of(const CoopSyncMember *pm) {
     return (const CoopLinkStep *)(const void *)coop_recv_enemies();
 }
 /* The session as a whole, from its members. */
+#if !COOP_NOLS /* (no lockstep: nobody waits for the inputs) */
 static s32 coop_sync_min_last(void) { /* every member's input is here up to this frame */
     s32 m = S32_MAX;
     int k;
@@ -402,6 +415,7 @@ static s32 coop_sync_min_last(void) { /* every member's input is here up to this
     }
     return m;
 }
+#endif
 static int coop_sync_any_gone(void) { /* the session ends (4-player mode: one left at a frame unknown) */
     int k;
 #if COOP_NOLS
@@ -467,8 +481,10 @@ extern "C" u8 coop_sync_ack_of(int aid) {
 }
 /* Take whatever new frames a member's latest packet holds. */
 static CoopLinkStep s_recv_snap;
+#if !COOP_NOLS
 static CoopLinkStep4X s_recv_snap_x;
 static void coop_transfer_command_4(int aid, const CoopLinkStep4X *x);
+#endif
 static void coop_sync_merge_member(CoopSyncMember *pm) {
     const CoopLinkStep *p = &s_recv_snap;
     int k;
@@ -476,8 +492,10 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
            and fields of two packets mixed could put an input on a wrong frame */
         OSIntrMode e = OS_DisableInterrupts();
         coop_copy(coop_sync_recv_of(pm), &s_recv_snap, sizeof(CoopLinkStep));
+#if !COOP_NOLS
         if (s_four)
             coop_copy(coop_recv_4_x(pm->aid), &s_recv_snap_x, sizeof(CoopLinkStep4X));
+#endif
         OS_RestoreInterrupts(e);
     }
     if (p->magic != 'L')
@@ -567,9 +585,10 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             pm->last = f;
         }
     }
+#if !COOP_NOLS /* (no lockstep: those bytes are the world's, nols.inc) */
     if (s_four)
         coop_transfer_command_4(pm->aid, &s_recv_snap_x); /* (the world's source: its apply counts, as its inputs) */
-    if (!COOP_NOLS && coop_frame_from_16(p->hashFrame) >= 0) { /* (no lockstep: those bytes are the world's, nols.inc) */
+    if (coop_frame_from_16(p->hashFrame) >= 0) {
         s32 hf = coop_frame_from_16(p->hashFrame);
         int i = (hf / 30) & 7;
         if (s_four)
@@ -587,13 +606,14 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
                 coop_spawn_dump_arm(s_sync.F, hf, parts);
             if (s_sync.desync <= 3)
                 coop_log(20, hf, parts, s_sync.desync);
-            if (!COOP_NOLS && (!s_four || coop_is_host())) {
+            if (!s_four || coop_is_host()) {
                 s_repair_want = 1; /* (coop_sync_capture: our next record asks for a repair) */
                 s_repair_t = (u8)(coop_is_host() ? pm->aid : coop_get_local_aid());
                 s_repair_hash_frame = hf;
             }
         }
     }
+#endif
 }
 /* (a merge again with no packet since, at the same frame and epoch, takes
    nothing new: the second of each frame, after the publish, mostly. s_recv_n is
@@ -618,7 +638,9 @@ static void coop_sync_merge(void) {
         coop_sync_merge_member(&s_sync.m[k]);
 }
 
+#if !COOP_NOLS
 static s32 s_transfer_publish_last; /* the last frame of the inputs the packet carries (coop_transfer_publish) */
+#endif
 extern "C" u8 coop_stars_out(s32 F); /* (coop_door.cpp) */
 static void coop_sync_publish(void) {
     CoopLinkStep *o = (CoopLinkStep *)(void *)coop_send_enemies();
@@ -632,7 +654,9 @@ static void coop_sync_publish(void) {
     o->epoch = s_sync.epoch;
     o->sess = coop_session_on();
     o->last = (s16)last;
+#if !COOP_NOLS
     s_transfer_publish_last = last;
+#endif
     if (coop_frame_from_16(s_sync.me.f) >= COOP_NS_VF && s_sync.mv.f == s_sync.me.f) { /* spawned by now: our speeds, state timer and step */
         o->sx = s_sync.mv.h; o->sy = s_sync.mv.y; o->sz = s_sync.mv.xz;
         o->sry = (s16)s_sync.mv.tm; o->sch = s_sync.mv.step;
@@ -722,7 +746,7 @@ extern "C" u8 g_active_player_slot; /* the slot whose buttons a player's code re
 #define COOP_MEET_ST 1 /* the copies spawned where and as their owners stood after MEET - 1 */
 /* every member's truth for frame MEET - 1 held (its packet of frame MEET: the copies spawn
    from it, the same on every console; each sends its own while it waits, no deadlock) */
-#if COOP_MEET_ST
+#if COOP_MEET_ST && !COOP_NOLS /* (no lockstep: no wait for them) */
 static int coop_sync_meet_truths(void) {
     int k;
     for (k = 0; k < s_sync.nm; k++) {
@@ -738,6 +762,7 @@ static int coop_sync_free_state(u32 st) {
            st == (u32)&st_fall || st == (u32)&st_swim ||
            st == (u32)&st_crouch || st == (u32)&st_crawl;
 }
+#if !COOP_NOLS /* (no lockstep: coop_sync_fix's, below) */
 /* The owner's step in a state whose step (m_state_step) is only where its
    animation is: the wait's idles and sleep stages, a crouch's, a crawl's,
    a ledge hang's. Sent from COOP_NS_VF; before, read off the animation
@@ -781,6 +806,7 @@ static fx32 coop_sync_frame_in(const dExtAnm2Model_c *b, fx32 fr) {
     }
     return fr < 0 ? 0 : fr >= len ? len - 1 : fr;
 }
+#endif
 /* the animation taken plays once or loops as the owner's (bit 15 of tm):
    set_anim's flags are its state's, a loop by default here */
 static void coop_sync_once(daPly_c *q, u32 tm) {
@@ -809,6 +835,7 @@ static int coop_crash_c(int i) { return s_crash_w[i] > 999 ? 999 : s_crash_w[i];
 void coop_anim_adopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag); /* coop_head.cpp */
 void coop_head_held(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag);
 extern "C" int coop_talk_truth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base); /* coop_talk.cpp */
+#if !COOP_NOLS /* (no lockstep: every other player a puppet of its newest truth, nols.inc coop_nols_drive) */
 static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s32 tf) {
     daPly_c *q = g_players[pm->slot];
     CoopLinkStepOwn *h = &pm->hist[t->f & 15];
@@ -1129,6 +1156,7 @@ static void coop_sync_correct(s32 F) {
     for (k = 0; k < s_sync.nm; k++)
         coop_sync_correct_member(&s_sync.m[k], F);
 }
+#endif
 
 /* The session ends (the other left, never came, or this console leaves the
    level): the next packets say so at once, so the other stops waiting too.
@@ -1252,7 +1280,9 @@ static void coop_sync_end(int why) {
     s_sync.phase = 0;
     coop_hot_run();
     s_sync_pending = 0;
+#if !COOP_NOLS
     coop_transfer_clear();
+#endif
     coop_doors_drop(); /* a door mid-swing for the other player: closed */
     coop_puppet_out();
     if (was)

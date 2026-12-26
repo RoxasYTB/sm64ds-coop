@@ -4,7 +4,9 @@
    Who decides (INVENTAIRE-1.4.md §0): a player's change of character and
    its lost cap are its own console's (the victim's: the lost bits come with
    its records, coop_native/cap_loss.inc); a cap on the ground is shared, its
-   take is the taker's console's (the actor), two at once the authority's.
+   take is the taker's console's (the actor), two at once the authority's
+   (coop_world_take, coop_world/w_take.inc: with another player near, the
+   first take the authority hears of; coop_wcap_race).
    - Each cap has an id the same everywhere: a level cap its death id, the
      cap a respawning one makes again the same (coop_wcap_spawn_id), the one
      an enemy or a '?' block lets go 447 - its maker's id (the 64 ids from
@@ -58,6 +60,7 @@ extern s16 s_next_death_table_id;        /* (ov002 stage_object_list.cpp: the le
 #define COOP_WCAP_MINE 0x04              /* knocked off our player: we announce it and send its place */
 #define COOP_WCAP_REL  0x08              /* let go by an enemy, a '?' block: its place is the authority's */
 #define COOP_WCAP_ANN  0x10              /* to announce at its first update (its maker sets its heading and speed after the spawn) */
+#define COOP_WCAP_WON  0x20              /* ours by the authority's verdict: our player's touch put back till taken */
 #define COOP_WCAP_FL(c) ((c)->pad_3f8[0])
 static u8 s_wcap_n;                      /* our knocked-off caps' count (their ids) */
 static u8 s_wcap_kind;                   /* coop_wcap_spawn_id's kind for the cap of id s_wcap_kid, made next */
@@ -147,9 +150,22 @@ static void coop_wcap_taken_by(daObjMarioCap_c *cap, daPly_c *p, int step) {
     cap->m_anm_model.set_anim((BCAFile *)f->file_ptr, ANIM_PLAY_ONCE, FX32_ONE, 0);
     cap->m_anim_started = 1;
 }
+/* our player's touch, one it may take (coop_native/caps.inc coop_cap_gate): 1, not now (coop_world_take) */
+extern "C" int coop_wcap_race(dActor_c *a) {
+    daObjMarioCap_c *cap = (daObjMarioCap_c *)a;
+    if (cap->m_taken || g_players[0]->has_no_cap() || coop_world_take(a))
+        return 0; /* (with no cap: its own, no one else's: caps.inc coop_cap_refused) */
+    COOP_WCAP_FL(cap) &= ~COOP_WCAP_WON;
+    return 1;
+}
 /* the class's event (COOP_WEV_CLASS on a cap's id) */
 static void coop_wcap_class_ev(dActor_c *a, const CoopWorldEv *e) {
     daObjMarioCap_c *cap = (daObjMarioCap_c *)a;
+    if (e->type == COOP_WEV_TAKE && a->actor_id_value == PROFILE_OBJ_MARIO_CAP) {
+        if (e->arg[0] == 1 && e->arg[1] == coop_world_me())
+            COOP_WCAP_FL(cap) |= COOP_WCAP_WON; /* (our player's touch put back: coop_wcap_gate) */
+        return;
+    }
     if (e->type != COOP_WEV_CLASS)
         return;
     if (a->actor_id_value != PROFILE_OBJ_MARIO_CAP) { /* a flower, a feather */
@@ -226,11 +242,14 @@ extern "C" int coop_wcap_gate(dActor_c *a) {
             fl &= ~COOP_WCAP_ANN;
             coop_wcap_announce(cap, w);
         }
+        if ((fl & COOP_WCAP_WON) && !cap->m_taken && cap->md_cc_ac_c.other_owner == 0)
+            cap->md_cc_ac_c.other_owner = g_players[0]->unique_id; /* ours by the verdict: taken as touched */
         if (cap->m_taken && !(fl & COOP_WCAP_SENT) && cap->m_player == g_players[0] && cap->m_taken_step != COOP_WCAP_STEP_PUT_ON) {
             coop_wcap_ev(&e, COOP_WEV_CLASS, w, COOP_WCAP_EV_TAKEN);
             e.arg[1] = cap->m_taken_step;
             if (coop_world_send(&e))
                 fl |= COOP_WCAP_SENT;
+            fl &= ~COOP_WCAP_WON;
         }
         if (!cap->m_taken && !(fl & COOP_WCAP_POS) && ((fl & COOP_WCAP_MINE) || ((fl & COOP_WCAP_REL) && coop_world_am_authority())) &&
             cap->m_with_mesh_clsn.is_on_ground()) {

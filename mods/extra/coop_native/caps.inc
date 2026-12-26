@@ -167,6 +167,7 @@ static int coop_cap_refused(daPly_c *p, int c) {
    comes as an event (coop_world/w_cap.inc), and ours goes out. */
 #if COOP_NOLS
 extern "C" int coop_wcap_gate(dActor_c *a); /* (coop_world/w_cap.inc) */
+extern "C" int coop_wcap_race(dActor_c *a); /* (coop_world/w_cap.inc: our touch with another player near waits for the authority) */
 extern s16 s_next_death_table_id;           /* (stage_object_list.cpp: the level's ids; the ones above, the caps' own) */
 #endif
 static void coop_cap_gate(dActor_c *a) {
@@ -192,7 +193,11 @@ static void coop_cap_gate(dActor_c *a) {
     for (i = 0; i < COOP_MAX_PLAYERS; i++) {
         daPly_c *p = g_players[i];
         if (p != 0 && p->unique_id == who) {
-            if (coop_cap_refused(p, cap->m_model_index))
+            if (coop_cap_refused(p, cap->m_model_index)
+#if COOP_NOLS
+                || (p == g_players[0] && coop_wcap_race(a))
+#endif
+                )
                 cap->md_cc_ac_c.other_owner = 0;
             return;
         }

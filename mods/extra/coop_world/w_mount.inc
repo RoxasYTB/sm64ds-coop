@@ -17,10 +17,11 @@
    home by itself (retail: its grip gone). A puppet never lets go here at a
    wall (coop_wph_release_owl: its own console's update does). Two players
    hanging from it at once (each grabbed before the other's record came):
-   its decider's holds (the first claim, the authority's ruling), the other
-   lets go. Its wake (a climber at its tree) is its waker's: out with its
-   anchor (COOP_WPH_OWL_WAKE), the copies elsewhere wake there, the waker's
-   puppet the one they wait on to talk (G7a: a puppet never talks here).
+   its decider's holds (the first claim, the authority's ruling), else the
+   lower aid's; the other lets go. Its wake (a climber at its tree) is its
+   waker's: out with its anchor (COOP_WPH_OWL_WAKE), the copies elsewhere
+   wake there, the waker's puppet the one they wait on to talk (G7a: a
+   puppet never talks here).
    Its talk is its talker's console's (the owner from then, a claim); the
    others show it turned to the talker's puppet. Its hover (a random wander)
    comes from its decider's snapshots (COOP_WCF_NEAREST, claimed by a touch,
@@ -339,7 +340,7 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
             coop_world_claim(w);
             r->rider = (u8)me;
         }
-        if (theirs >= 0 && theirs == dec && dec != me) { /* two at once: its decider's holds */
+        if (theirs >= 0 && dec != me && (theirs == dec || theirs < me)) { /* two at once: its decider's holds, else the lower aid's */
             p0->release_owl();
             r->rider = COOP_AID_NONE;
             theirs = -1;

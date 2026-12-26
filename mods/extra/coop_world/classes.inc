@@ -5,6 +5,7 @@
    kind not here is not shared: each console runs its own, alone (its
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
+#include "coop_world/w_ride.inc"
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -146,6 +147,21 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* G6 (puppets standing on objects, w_ride.inc): the seesaws' tilt from
+       the one on them; the blocks that fall hear a landing by event too */
+#define COOP_WCLASS_SEESAW(p) {(p), COOP_WR_SEESAW_SNAP, COOP_WCF_NEAREST, coop_wr_seesaw_put, coop_wr_seesaw_take, 0}
+#define COOP_WCLASS_FOOT(p) {(p), 0, COOP_WCF_FOOT, 0, 0, coop_wr_foot_only_ev}
+    COOP_WCLASS_SEESAW(PROFILE_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_BOMB_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_RC_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM1_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM2_YOKOSEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM3_SEESAW),
+    COOP_WCLASS_SEESAW(PROFILE_KM3_YOKOSEESAW),
+    COOP_WCLASS_FOOT(PROFILE_BK_DOWN_B),
+    COOP_WCLASS_FOOT(PROFILE_TH_DOWN_B),
+    COOP_WCLASS_FOOT(PROFILE_FL_KUZURE),
+    COOP_WCLASS_FOOT(PROFILE_KM2_KUZURE),
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -193,17 +209,16 @@ static void coop_world_level_in(const CoopWorldEv *e) {
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */
 static CoopWid coop_world_pkg_floor(void) {
-    return COOP_WID_NONE;
+    return coop_world_ride_floor(); /* G6 */
 }
 /* our player's place on it: a whole snapshot of wid COOP_WID_RIDE (wid, len, bytes) put
    first in d (room bytes free), its size (0: none) (HOOKS.md g6) */
 static int coop_world_pkg_ride_out(u8 *d, int room) {
-    (void)d; (void)room;
-    return 0;
+    return coop_world_ride_out(d, room); /* G6 */
 }
 /* a member's COOP_WID_RIDE snapshot (d its len bytes; f: its record's frame) (HOOKS.md g6) */
 static void coop_world_pkg_ride_in(int aid, const u8 *d, int len, s16 f) {
-    (void)aid; (void)d; (void)len; (void)f;
+    coop_world_ride_in(aid, d, len, f); /* G6 */
 }
 /* (HOOKS.md g12-stream) a package's bulk after the snapshots, in the room left (room bytes at d): a whole
    record (wid COOP_WID_STREAM, its len <= COOP_WSNAP_MAX, its bytes), its size (0: none) */

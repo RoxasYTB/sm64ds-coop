@@ -14,7 +14,7 @@
    coop_g7b_kill_by_attack), and the verdict goes out just before the HIT
    (COOP_G7B_ACT_VERDICT): there, the same questions get the same answers,
    and the death plays once, the same way, from the same place. A verdict
-   sent is kept a few frames: a later answer that changes it (a Goomba that
+   sent is kept a few frames: a later answer that adds to it (a Goomba that
    hurt us, stomped from its hop the frame its verdict went out) sends it
    again at once with its HIT, and a lasting meeting held again (COOP_WHOLD)
    carries the last one, not an older one left there.
@@ -53,8 +53,9 @@
 /* (the verdict's bits, COOP_G7B_V*: coop_world.h) */
 
 #define COOP_G7B_OWN 6         /* our meetings held a frame (more: the core sends them at once) */
-#define COOP_G7B_KEPT 4        /* our verdicts sent, kept for a later answer that changes one (coop_g7b_frame) */
-#define COOP_G7B_KEEP 8        /* frames one is kept from its last send (COOP_WHOLD: a lasting meeting is held again by then) */
+#define COOP_G7B_KEPT 4        /* our verdicts sent, kept for a later answer that adds to one (coop_g7b_frame) */
+#define COOP_G7B_KEEP (COOP_WHOLD + 2) /* frames one is kept from its last send: a lasting meeting is held again
+                                         COOP_WHOLD frames on, its verdict out at its age 2 (G7b's review of 6a3f637) */
 #define COOP_G7B_GOT 4         /* the verdicts we got (a power of 2) */
 #define COOP_G7B_TTL 45        /* frames a verdict or a pose waits for its HIT or PHIT */
 #define COOP_G7B_FLAG_DEATH 0x10000000u /* (dEnemyBase_c::kill_by_attack clears it twice) */
@@ -77,7 +78,7 @@
    26 ...out of a puppet's hands by our own doing (its DROP out)  27 ...let go from where Wario stands (a wall, no floor;
    or far: its body parked; or no session any more: coop_g7b_alone)  28 a third console's Wario hold undone (its truth free 30 frames: a THROW or DROP before its
    GRAB; a Wario gone)  29 a GRAB after our Wario's dive met a wall: the grab first, the bonk undone (coop_g7b_late)
-   30 a verdict of ours sent, changed by a later answer: out again at once, its HIT with it
+   30 a verdict of ours sent, added to by a later answer: out again at once, its HIT with it
    31 a meeting held again whose reaction asked nothing: our last verdict of it out with its HIT */
 #if COOP_STATS /* (none in a lean or release build; G7ST: coop_world.h) */
 u32 g_coop_g7b_st[32];
@@ -832,16 +833,20 @@ extern "C" void coop_g7b_frame(void) {
                 s_g7b.at = v;
         }
     }
-    /* our verdicts out and kept, one changed by a later answer: out again at once, its HIT with it, for the
-       same reaction to play it there (i3c: a Goomba hurt us, its meeting's verdict went out two frames on, and
-       in that frame we stomped it from its hop; the stomp went nowhere, the others' Goomba died 2.4 s later, by
-       the core's KILL) */
+    /* our verdicts out and kept, one a later answer adds to (a question asked the first time, a no become yes,
+       our pose at the kill): out again at once, its HIT with it, for the same reaction to play it there (i3c: a
+       Goomba hurt us, its meeting's verdict went out two frames on, and in that frame we stomped it from its hop;
+       the stomp went nowhere, the others' Goomba died 2.4 s later, by the core's KILL). A no after a yes stays
+       here: there, one verdict an object and a sender, played at the object's next reaction, it would take the
+       place of a yes not played yet (the same record, after a loss), and an object stomped, bumped or killed has
+       nothing to play for it (dying, or done). A yes taken back, then given again, goes again */
     for (k = 0; k < COOP_G7B_KEPT; k++) {
         struct CoopG7bOwn *q = &s_g7b.kept[k];
         if (q->left == 0)
             continue;
         q->left--;
-        if (q->bits != q->sent && coop_g7b_out(q, 1)) {
+        q->sent &= q->bits;
+        if ((q->bits & ~q->sent) != 0 && coop_g7b_out(q, 1)) {
             ST(4);
             G7ST(30);
             q->sent = q->bits;
@@ -866,7 +871,7 @@ extern "C" void coop_g7b_frame(void) {
             if (o->bits != 0)
                 coop_g7b_keep(o);
         }
-        if (!coop_g7b_out(o, o->age == 2 && o->bits != 0) && o->age < 8) {
+        if (!coop_g7b_out(o, o->bits != 0) && o->age < 8) { /* (a verdict again: the same one replaced there) */
             k++;
             continue; /* (the queue is full: again next frame) */
         }

@@ -37,6 +37,7 @@ extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overla
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #include "coop_world/w_b1.inc" /* WP-B1: Bowser's three fights (their levels' sections) */
 #include "coop_world/w_wpw.inc" /* WP-W: the level's global states (its level parts: after lv_sections.inc) */
+#include "coop_world/w_mips.inc" /* (WP-M: the rabbits, and the closet's level package) */
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
 #include "coop_world/lv_pkgs.inc"
 #undef COOP_LV
@@ -253,6 +254,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
 #define WTALK_CLASS(p) {(p), 0, 0, 0, 0, coop_wtalk_class_event}
     WTALK_CLASS(PROFILE_KINOPIO),
     WTALK_CLASS(PROFILE_RED_BOMBHEI),
+    /* WP-M, the rabbits (coop_world/w_mips.inc): each decided by the nearest
+       player of its lot's character, its catch and its end as events */
+    {PROFILE_MIP, COOP_WMIPS_SNAP, 0, coop_wmips_put, coop_wmips_take, coop_wmips_event, coop_wmips_want},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

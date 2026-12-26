@@ -80,3 +80,4 @@ COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_wpw, 0) /* its switch */
 COOP_LV(SUBLEVEL_HABATAKE, coop_lv31_wpw, 0)       /* the wing cap's switch pressed here too (its save flag) */
 COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wpw, 0)     /* its switches */
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wpw, 0)     /* its switch */
+COOP_LV(SUBLEVEL_PLAYROOM, coop_lv50_wmips, 0) /* (w_mips.inc: the closet, a puppet's touch) */

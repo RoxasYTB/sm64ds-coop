@@ -32,6 +32,14 @@ static u32 coop_flags_mask(u32 w) {
 
 extern "C" u32 coop_flags_mask_of(u32 w) { return coop_flags_mask(w); } /* (a late guest's file: coop_save.cpp) */
 
+/* (WP-M) Word 3, the minigame rabbits: a rabbit caught elsewhere (another
+   level: its key's event never comes here) gives its bit, and its minigame
+   (save_file.cpp collect_minigame_key: the same bit of mg.unlocked) is
+   unlocked here too, or this console's next load of the file drops the bit
+   again (read_file_data: minigame_rabbits &= mg.unlocked): the host's
+   file, the one a guest plays, would lose a guest's rabbit. */
+#define COOP_FLAGS_RABBITS 3
+
 /* Lakitu (C_JUGEM variant 1) spawns only while its talk is not done, then
    hides until the main door sets 0x10000. The talk done elsewhere (the
    other's word, the lockstep record) after it spawned: the hidden one goes,
@@ -73,6 +81,8 @@ extern "C" void coop_flags_recv(const CoopPlayerState *ps) {
     if (v == 0)
         return;
     f[w] |= v;
+    if (w == COOP_FLAGS_RABBITS)
+        g_save_block.mg.unlocked |= v; /* (WP-M) their minigames too, as collect_minigame_key */
     coop_log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX)); /* the bits it gave, in halves */
 }
 
@@ -96,6 +106,8 @@ static void coop_flags_4(void) {
         if (v == 0)
             continue;
         f[w] |= v;
+        if (w == COOP_FLAGS_RABBITS)
+            g_save_block.mg.unlocked |= v; /* (WP-M) their minigames too */
         coop_log(120, (int)w, (int)(v >> 16), (int)(v & U16_MAX) + a * 100000); /* (+ whose * 100000) */
     }
 }

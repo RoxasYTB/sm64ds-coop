@@ -47,7 +47,7 @@ static void B3P(big_put)(const dActor_c *a, u8 *d) {
    (cc.inc names it, B3_KEY_BIG_DOWN's arg[2] too), with our player his nearest there (COOP_CINE_NEAR on its
    own console, cine.inc); elsewhere its end at once, the key falls. Its key: below (B3P(king_key)). */
 static u8 B3P(kd9), B3P(kok), B3P(key_sent), B3P(key_by), B3P(kdown); /* the authority's last d[9]; 1: one came;
-                       key: ours out; 1 + the aid who took it; his defeat: 1 ours, 2 another's (bss: 0 at each entry) */
+                       key: ours out; 1 + the aid who took it; his defeat: its player, aid + 1 (bss: 0 at each entry) */
 static void B3P(king_shrink)(daTrs_c *t, int hp) { /* its hit points the authority's (update_key_boo_hit's shrink) */
     if (hp > 0 && hp < t->m_hit_points) {
         t->m_clsn_scale -= (s32)(t->m_hit_points - hp) * B3_HIT_SHRINK;
@@ -150,12 +150,15 @@ static void B3P(king_frame)(daTrs_c *t) {
             B3F(t) |= B3F_TALK; /* (our talk begun: his intro ours, the others' quiet) */
     }
     if (B3P(down)(t)) {
-        if (B3P(kdown) == 0) /* (whose, as his defeat began here: kept, a member's body meeting him since names that
-                                member, cc.inc, not his defeat's player) */
-            B3P(kdown) = (u8)(COOP_CINE_QUIET(t) ? 2 : 1);
-        if (B3P(kdown) == 1 || !COOP_CINE_QUIET(t))
+        if (B3P(kdown) == 0) /* (whose, as his defeat began here, its aid + 1: kept, a member's body meeting him since
+                                names that member, cc.inc, and our own attack clears it, not his defeat's player) */
+            B3P(kdown) = (u8)(COOP_CINE_QUIET(t) ? (COOP_ACTOR_CINE(t) & 7) : coop_world_me() + 1);
+        if (B3P(kdown) == coop_world_me() + 1)
             COOP_ACTOR_CINE(t) = (u8)((coop_world_me() + 1) | COOP_CINE_NEAR); /* (his defeat ours: in his update our
                                     player his nearest, his death camera and his talk ours even with a puppet nearer) */
+        else
+            COOP_ACTOR_CINE(t) = (u8)((COOP_ACTOR_CINE(t) & ~7) | B3P(kdown)); /* (another's: his talk skipped here
+                                    even once our punch on him dying has cleared it, its HOLD kept) */
     }
     if (t->m_state == B3_KING_TALK && t->m_sub_state == 0 && COOP_CINE_QUIET(t)) {
         t->m_state = B3_KING_DEFEATED; /* (his defeat's talk: his last hitter's console's; its end here at once) */
@@ -329,7 +332,8 @@ static void B3P(big_event)(dActor_c *a, const CoopWorldEv *e) { /* a member's de
     B3P(cine)(t, e); /* (his defeat, his star or key: his last hitter's cinematic) */
 #if B3_WITH_KING
     if (t->m_variant == B3_KING)
-        B3P(kdown) = (u8)(COOP_CINE_QUIET(t) ? 2 : 1); /* (whose: its word's, B3P(king_frame) keeps it) */
+        B3P(kdown) = (u8)(COOP_CINE_QUIET(t) ? (COOP_ACTOR_CINE(t) & 7) : coop_world_me() + 1); /* (whose: its word's,
+                                    B3P(king_frame) keeps it) */
 #endif
     t->m_state = B3_BIG_HIT; /* its last hit, as here: update_big_boo_hit takes the last point */
     t->m_state_timer = 0;

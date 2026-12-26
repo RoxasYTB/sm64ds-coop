@@ -14,23 +14,23 @@
 /* ---- a ridden platform another console decides: its rider here is a
    puppet, which calls no stood_on (G6's rule), so its retail code would
    let it level out, rise or stop sinking between two of its decider's
-   snapshots (the core's scan sends one about every 8 frames); its
-   decider's ridden state held instead, each frame (wpl_lvframe, before
-   the stage runs), WPL_HOLD frames at most from its last snapshot that
-   said ridden: a tilting platform's target, a raft's sinking, a board's or
-   a net lift's sink. ---- */
-#define WPL_HOLD 24 /* frames (three scan rounds) */
+   snapshots (the core's scan comes back to it every 8 to 20 frames, by
+   the level's actors); its decider's ridden state held instead, each
+   frame (wpl_lvframe, before the stage runs), WPL_HOLD frames at most
+   from its last snapshot that said ridden: a tilting platform's target, a
+   raft's sinking, a board's rider (its decider's player: it sinks, bobs
+   and tilts as there), a net lift's. ---- */
+#define WPL_HOLD 48 /* frames (two scan rounds of JRB's, and the way) */
 #define WPL_HMAX 3  /* platforms held at once: one under each other player */
 static struct {
     dActor_c *a;
     CoopWid w;
     u16 prof;
-    u16 F;    /* its snapshot's frame (the session's) */
-    u16 in;   /* our frames in the level then */
-    s16 v[3]; /* a board's sink (units) and tilt, a net lift's sink */
+    u16 F;  /* its snapshot's frame (the session's) */
+    u16 in; /* our frames in the level then */
 } WPL_F(s_wpl_hold)[WPL_HMAX];
 /* (a held kind's take) a's snapshot, age frames old, says ridden or not */
-static void WPL_F(wpl_keep)(dActor_c *a, s32 age, int ridden, s32 v0, s32 v1, s32 v2) {
+static void WPL_F(wpl_keep)(dActor_c *a, s32 age, int ridden) {
     int k, f = WPL_HMAX;
     for (k = 0; k < WPL_HMAX && WPL_F(s_wpl_hold)[k].a != a; k++)
         if (f == WPL_HMAX && WPL_F(s_wpl_hold)[k].a == 0)
@@ -48,9 +48,6 @@ static void WPL_F(wpl_keep)(dActor_c *a, s32 age, int ridden, s32 v0, s32 v1, s3
     WPL_F(s_wpl_hold)[k].prof = a->actor_id_value;
     WPL_F(s_wpl_hold)[k].F = (u16)(s_w.s.F - age);
     WPL_F(s_wpl_hold)[k].in = s_w.inLvl;
-    WPL_F(s_wpl_hold)[k].v[0] = (s16)v0;
-    WPL_F(s_wpl_hold)[k].v[1] = (s16)v1;
-    WPL_F(s_wpl_hold)[k].v[2] = (s16)v2;
 }
 #endif
 
@@ -83,7 +80,7 @@ static void WPL_F(wpl_gura_take)(dActor_c *a, const u8 *d, s32 age) {
     q[0] = wpl_s16(d); q[1] = 0; q[2] = wpl_s16(d + 2); q[3] = WPL_F(wpl_qw)(q[0], q[2]);
     t[0] = wpl_s16(d + 4); t[1] = 0; t[2] = wpl_s16(d + 6); t[3] = WPL_F(wpl_qw)(t[0], t[2]);
     age = wpl_age(age, 8);
-    WPL_F(wpl_keep)(a, age, r, 0, 0, 0);
+    WPL_F(wpl_keep)(a, age, r);
     for (k = 0; k < age; k++) { /* (its frames since: daObjGuragura_c::behavior's; ridden, its target held) */
         if (s > 0 && !r)
             s--;
@@ -111,6 +108,17 @@ static int WPL_F(wpl_gura_want)(const dActor_c *a) {
 
 #if defined(WPL_HAS_FLOAT) || defined(WPL_HAS_AMI)
 #define WPL_BOB_STEP 0x0a00 /* (a bob's step a frame at its sink: float boards and net lifts alike) */
+/* (a board's or a net lift's take) its sink age frames after its snapshot
+   (units: 5 a frame down to its 40 with a rider, back up to 0 without);
+   *ph, its bob's phase, stepped on each of those frames at its sink (the
+   one it gets there included: ApproachLinear's nonzero) */
+static s32 WPL_F(wpl_sink)(s32 s, int on, s32 age, s16 *ph) {
+    s32 t = on ? -40 : 0, d = s > t ? s - t : t - s, n = (d + 4) / 5;
+    if (age < n)
+        return s > t ? s - 5 * age : s + 5 * age;
+    *ph = (s16)(*ph + WPL_BOB_STEP * (n > 0 ? age - n + 1 : age));
+    return t;
+}
 #endif
 
 #ifdef WPL_HAS_FLOAT
@@ -132,15 +140,16 @@ static void WPL_F(wpl_float_put)(const dActor_c *a, u8 *d) {
 static void WPL_F(wpl_float_take)(dActor_c *a, const u8 *d, s32 age) {
     daObjFloatBoard_c *f = (daObjFloatBoard_c *)a;
     s32 e;
+    s16 ph = (s16)coop_w_get16(d + 5);
     age = wpl_age(age, 30);
     e = (s16)(u16)(coop_w_get16(d) - (u32)(u16)a->m_angle.x);
     a->m_angle.x = (s16)(a->m_angle.x + e - (e >> 2));
     e = (s16)(u16)(coop_w_get16(d + 2) - (u32)(u16)a->m_angle.z);
     a->m_angle.z = (s16)(a->m_angle.z + e - (e >> 2));
-    f->m_sink_offset = (s32)(s8)d[4] << 12;
-    f->m_bob_phase = (s16)(coop_w_get16(d + 5) + (u32)(WPL_BOB_STEP * age));
-    f->m_bob_offset = 10 * FX_SinIdx((u16)f->m_bob_phase >> 4);
-    WPL_F(wpl_keep)(a, age, d[7], (s8)d[4], wpl_s16(d), wpl_s16(d + 2));
+    f->m_sink_offset = WPL_F(wpl_sink)((s8)d[4], d[7], age, &ph) << 12;
+    f->m_bob_phase = ph;
+    f->m_bob_offset = 10 * FX_SinIdx((u16)ph >> 4);
+    WPL_F(wpl_keep)(a, age, d[7]);
     WPL_ST(8);
 }
 static int WPL_F(wpl_float_want)(const dActor_c *a) {
@@ -192,7 +201,8 @@ static int WPL_F(wpl_log_want)(const dActor_c *a) {
 #define WPL_BLOCK_SNAP 2
 static void WPL_F(wpl_block_put)(const dActor_c *a, u8 *d) {
     const daObjFl_Block_c *b = (const daObjFl_Block_c *)a;
-    d[0] = (u8)((b->m_max_pos_y - a->m_pos.y) >> 12);
+    s32 n = (b->m_max_pos_y - a->m_pos.y) >> 12; /* (a hair above its top: -1, not 255) */
+    d[0] = (u8)(n < 0 ? 0 : n > 200 ? 200 : n);
     d[1] = (u8)WPL_RIDDEN(a);
 }
 static void WPL_F(wpl_block_take)(dActor_c *a, const u8 *d, s32 age) {
@@ -204,7 +214,7 @@ static void WPL_F(wpl_block_take)(dActor_c *a, const u8 *d, s32 age) {
         n = 200;
     wpl_ease(a, a->m_pos.x, b->m_max_pos_y - (n << 12), a->m_pos.z, 0);
     b->m_had_clsn = d[1];
-    WPL_F(wpl_keep)(a, age, d[1], 0, 0, 0);
+    WPL_F(wpl_keep)(a, age, d[1]);
 }
 static int WPL_F(wpl_block_want)(const dActor_c *a) {
     const daObjFl_Block_c *b = (const daObjFl_Block_c *)a;
@@ -275,10 +285,12 @@ static void WPL_F(wpl_cage_put)(const dActor_c *a, u8 *d) {
 }
 static void WPL_F(wpl_cage_take)(dActor_c *a, const u8 *d, s32 age) {
     daObjWc_Obj05_c *c = (daObjWc_Obj05_c *)a;
-    s32 st = d[0] & 0x7f, deep = (s32)coop_w_get16(d + 1), dw = d[3];
+    s32 st = d[0] & 0x7f, deep = wpl_s16(d + 1), dw = d[3];
     int same = st == c->m_state;
     if (st > 3)
         return;
+    if (deep < 0) /* (a hair above its rest: -1, not 65535) */
+        deep = 0;
     age = wpl_age(age, 30);
     if (same && st == 1) { /* (going down: carried on) */
         deep += 20 * age;
@@ -340,6 +352,7 @@ static void WPL_F(wpl_ami_take)(dActor_c *a, const u8 *d, s32 age) {
     s32 st = d[0] & 0x7f, node = d[1], hs = (s32)d[2] << 11, fr = d[3];
     s32 tx = wpl_s16(d + 4) << 12, tz = wpl_s16(d + 6) << 12;
     int same = st == L->m_state && node == L->m_node_index;
+    s16 ph = (s16)coop_w_get16(d + 9);
     if (st > 2 || node >= L->m_node_count)
         return;
     age = wpl_age(age, 30);
@@ -356,11 +369,11 @@ static void WPL_F(wpl_ami_take)(dActor_c *a, const u8 *d, s32 age) {
     }
     a->m_horz_speed = hs;
     L->m_state_frames = (u16)(fr + age < 255 ? fr + age : 255);
-    L->m_sink_offset = (s32)(s8)d[8] << 12;
-    L->m_bob_phase = (s16)(coop_w_get16(d + 9) + (u32)(WPL_BOB_STEP * age));
-    L->m_bob_offset = FX_SinIdx((u16)L->m_bob_phase >> 4) * 10;
+    L->m_sink_offset = WPL_F(wpl_sink)((s8)d[8], d[0] >> 7, age, &ph) << 12;
+    L->m_bob_phase = ph;
+    L->m_bob_offset = FX_SinIdx((u16)ph >> 4) * 10;
     wpl_ease(a, tx, a->m_pos.y, tz, !same);
-    WPL_F(wpl_keep)(a, age, d[0] >> 7, (s8)d[8], 0, 0);
+    WPL_F(wpl_keep)(a, age, d[0] >> 7);
 }
 static int WPL_F(wpl_ami_want)(const dActor_c *a) {
     const daObjFl_Amilift_c *L = (const daObjFl_Amilift_c *)a;
@@ -374,10 +387,19 @@ static int WPL_F(wpl_ami_want)(const dActor_c *a) {
    KM3_LIFT in BS): a rider 20 frames on one sets it off, 10 units a frame
    node to node to its last one and back; BFS's then goes back and forth
    for good, BS's waits 20 frames at the far end and, back, waits for a
-   rider again. Its decider's snapshot: its state, its node, its frames in
-   that state, its place (units). ---- */
+   rider again. It is at a node once a step brings it within 5 units of it
+   (step_along_path): a copy put off its line, or nearer its node than a
+   step, would miss it and run on until a snapshot of another leg. Its
+   decider's snapshot: its state, its node, its frames in that state, its
+   place (units). ---- */
 #define WPL_LINE_SNAP 9
 #define WPL_LINE_WAIT 20 /* (its frames on hold: before it leaves, and BS's at the far end) */
+#define WPL_LINE_NEAR 0x999 /* (0.6 of a step: 6 units before its node, out of step_along_path's 5) */
+/* (x, y, z) along a's line, in frames of its speed (x 4096: 10 units a
+   frame, RIDE_SPEED's) */
+static s32 WPL_F(wpl_along)(const dActor_c *a, s32 x, s32 y, s32 z) {
+    return (wpl_mul(x, a->m_speed.x) + wpl_mul(y, a->m_speed.y) + wpl_mul(z, a->m_speed.z)) / 100;
+}
 static void WPL_F(wpl_line_put)(const dActor_c *a, u8 *d) {
     const daLinelift2_c *L = (const daLinelift2_c *)a;
     d[0] = (u8)L->m_state;
@@ -395,6 +417,28 @@ static void WPL_F(wpl_line_take)(dActor_c *a, const u8 *d, s32 age) {
     if (st > 2 || node >= L->m_node_count)
         return;
     age = wpl_age(age, 30);
+    L->m_state_timer = (u16)(tm + age < 255 ? tm + age : 255);
+    if (same && st != 0) { /* on its way: carried on (after BS's hold at the far end), along its line
+                              only, three quarters of the way to its decider's place now; never nearer
+                              its node than WPL_LINE_NEAR, set back there if it is */
+        s32 f, r;
+        n = st == 2 && L->m_variant == 0 ? tm + age - WPL_LINE_WAIT : age;
+        n = n < 0 ? 0 : n > age ? age : n;
+        f = WPL_F(wpl_along)(a, tx + a->m_speed.x * n - a->m_pos.x, ty + a->m_speed.y * n - a->m_pos.y,
+                             tz + a->m_speed.z * n - a->m_pos.z);
+        r = WPL_F(wpl_along)(a, L->m_target_pos.x - a->m_pos.x, L->m_target_pos.y - a->m_pos.y,
+                             L->m_target_pos.z - a->m_pos.z) - WPL_LINE_NEAR;
+        f -= f >> 2;
+        if (f > r)
+            f = r;
+        tx = wpl_mul(a->m_speed.x, f);
+        ty = wpl_mul(a->m_speed.y, f);
+        tz = wpl_mul(a->m_speed.z, f);
+        a->m_pos.x += tx; a->m_pos.y += ty; a->m_pos.z += tz;
+        a->m_prev_pos.x += tx; a->m_prev_pos.y += ty; a->m_prev_pos.z += tz;
+        WPL_ST(8);
+        return;
+    }
     if (!same) { /* another leg: from here to its node, 10 units a frame (set_velocity_toward's) */
         FxVec3 v;
         s32 h;
@@ -418,14 +462,7 @@ static void WPL_F(wpl_line_take)(dActor_c *a, const u8 *d, s32 age) {
         a->m_speed.y = wpl_mul(a->m_horz_speed, FX_SinIdx(pi));
         a->m_speed.z = wpl_mul(h, FX_CosIdx(yi));
         a->m_angle.y = (s16)(st == 2 ? L->m_base_angle_y + 0x8000 : L->m_base_angle_y);
-    } else if (st == 1 || st == 2) { /* (on its way: carried on, after BS's hold at the far end) */
-        n = st == 2 && L->m_variant == 0 ? tm + age - WPL_LINE_WAIT : age;
-        n = n < 0 ? 0 : n > age ? age : n;
-        tx += a->m_speed.x * n;
-        ty += a->m_speed.y * n;
-        tz += a->m_speed.z * n;
     }
-    L->m_state_timer = (u16)(tm + age < 255 ? tm + age : 255);
     wpl_ease(a, tx, ty, tz, !same);
 }
 static int WPL_F(wpl_line_want)(const dActor_c *a) {
@@ -479,15 +516,16 @@ static const CoopWorldClass *WPL_F(wpl_cls)(u16 profile) {
 
 #ifdef WPL_HOLD_ON
 /* (the package's frame hook) the core's frame, then each held platform's
-   ridden state (its snapshot's: a sink goes on down 5 units a frame to its
-   40, as its decider's does) */
+   ridden state (its snapshot's), as its rider's stood_on would set it: its
+   own code then sinks it 5 units a frame to its 40 and bobs it there, as
+   its decider's does */
 static void WPL_F(wpl_lvframe)(void) {
     int k;
     u16 pr;
     wpl_frame();
     for (k = 0; k < WPL_HMAX; k++) {
         dActor_c *a = WPL_F(s_wpl_hold)[k].a;
-        s32 age = (u16)(s_w.s.F - WPL_F(s_wpl_hold)[k].F), sk;
+        s32 age = (u16)(s_w.s.F - WPL_F(s_wpl_hold)[k].F);
         if (a == 0)
             continue;
         if (age > WPL_HOLD || s_w.inLvl < WPL_F(s_wpl_hold)[k].in || a->actor_id_value != WPL_F(s_wpl_hold)[k].prof ||
@@ -495,9 +533,6 @@ static void WPL_F(wpl_lvframe)(void) {
             WPL_F(s_wpl_hold)[k].a = 0; /* (left, gone, or ours now: its own code plays it) */
             continue;
         }
-        sk = WPL_F(s_wpl_hold)[k].v[0] - 5 * age;
-        if (sk < -40)
-            sk = -40;
         pr = a->actor_id_value; /* (no switch: its table would be const) */
 #ifdef WPL_HAS_GURA
         if (pr == PROFILE_FL_GURA || pr == PROFILE_KM2_GURA)
@@ -508,15 +543,18 @@ static void WPL_F(wpl_lvframe)(void) {
             ((daObjFl_Block_c *)a)->m_had_clsn = 1;
 #endif
 #ifdef WPL_HAS_FLOAT
-        if (wpl_kind(pr) == 2) {
-            ((daObjFloatBoard_c *)a)->m_sink_offset = sk << 12;
-            a->m_angle.x = WPL_F(s_wpl_hold)[k].v[1];
-            a->m_angle.z = WPL_F(s_wpl_hold)[k].v[2];
+        if (wpl_kind(pr) == 2) { /* (its decider's player: ours here, or its puppet; its tilt toward where it stands here) */
+            u8 o = coop_world_owner(WPL_F(s_wpl_hold)[k].w);
+            dActor_c *r = o < 4 ? (dActor_c *)coop_world_player(o) : 0;
+            ((daObjFloatBoard_c *)a)->m_rider = r;
+            ((daObjFloatBoard_c *)a)->m_rider_timeout = r != 0 ? 5 : 0; /* (on_stood_on's) */
+            if (r == 0)
+                WPL_F(s_wpl_hold)[k].a = 0;
         }
 #endif
 #ifdef WPL_HAS_AMI
         if (pr == PROFILE_FL_AMILIFT)
-            ((daObjFl_Amilift_c *)a)->m_sink_offset = sk << 12;
+            ((daObjFl_Amilift_c *)a)->m_rider_on = 1;
 #endif
     }
 }
@@ -542,6 +580,7 @@ CoopLvPkg WPL_PKG = {COOP_LV_MAGIC, WPL_LEVEL, {0, 0, 0}, WPL_F(wpl_cls), WPL_FR
 #undef WPL_AMI_SNAP
 #undef WPL_LINE_SNAP
 #undef WPL_LINE_WAIT
+#undef WPL_LINE_NEAR
 #undef WPL_BOB_STEP
 #undef WPL_HAS_GURA
 #undef WPL_HAS_FLOAT

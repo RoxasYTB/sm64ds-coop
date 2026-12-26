@@ -24,7 +24,8 @@
    What is broken for good goes in the death table, as an enemy killed does:
    our player's break (bricks, black blocks, ice: their kill() leaves no bit),
    and a "?" block whose star came out (no bit either; its coins' or 1-up's
-   block has one). The core takes it from there (nols.inc, boss_arena.inc):
+   block has one), in a session even with nobody else in the level (a member
+   arriving later). The core takes it from there (nols.inc, boss_arena.inc):
    its COOP_WEV_KILL to the others (60 frames later, nothing left to do: they
    played the break), the death rows to a console arriving or still loading
    (coop_gone_apply: gone with no sound, or never made). A red coin in a brick
@@ -172,8 +173,9 @@ extern "C" void coop_wpd_bounce(daObjHatenaBlock_c *h) {
     h->update_bouncing();
     if (k < COOP_WPD_POPS)
         g_actor_rng.value = r;
-    if (!gone && h->should_be_killed && w != COOP_WID_NONE && coop_world_on()) {
-        h->track_in_death_table(); /* (its star out: gone for good, as a coins' or a 1-up's block) */
+    if (!gone && h->should_be_killed && coop_is_active()) {
+        h->track_in_death_table(); /* (its star out: gone for good, as a coins' or a 1-up's block; in a
+                                       session even alone in the level) */
         COOP_WPD_ST(3);
     }
 }
@@ -189,7 +191,7 @@ extern "C" void coop_wpd_hit(dActor_c *o, dActor_c *by, int kind) {
     int k = COOP_WPD_NONE;
     u32 was = 0, now;
     CoopWorldEv e;
-    if (by == (dActor_c *)g_players[0] && coop_world_on() && coop_world_wid(o) != COOP_WID_NONE)
+    if (by == (dActor_c *)g_players[0] && coop_is_active())
         k = coop_wpd_kind(o->actor_id_value);
     if (k != COOP_WPD_NONE)
         was = coop_wpd_state(o, k);
@@ -204,6 +206,13 @@ extern "C" void coop_wpd_hit(dActor_c *o, dActor_c *by, int kind) {
     }
     if (k == COOP_WPD_NONE || (now = coop_wpd_state(o, k)) == was)
         return;
+    if (k == COOP_WPD_KILLS) { /* broken for good: in a session even alone in the level (the death rows take
+                                  it to a member arriving: coop_gone_apply), with the others here their KILL */
+        o->track_in_death_table();
+        COOP_WPD_ST(3);
+    }
+    if (!coop_world_on() || coop_world_wid(o) == COOP_WID_NONE)
+        return; /* (nobody else in the level: nothing to play over there) */
     MI_CpuClear8(&e, sizeof(e));
     e.type = COOP_WEV_LEVEL;
     e.wid = coop_world_wid(o);
@@ -211,9 +220,6 @@ extern "C" void coop_wpd_hit(dActor_c *o, dActor_c *by, int kind) {
     e.arg[6] = (u8)o->actor_id_value;
     switch (k) {
     case COOP_WPD_KILLS:
-        o->track_in_death_table(); /* (broken for good: the core's KILL takes it to every death table) */
-        COOP_WPD_ST(3);
-        /* fall through */
     case COOP_WPD_SWITCHED:
         e.arg[1] = COOP_WPD_BREAK;
         coop_wpd_put32(e.arg + 2, (u32)seed);

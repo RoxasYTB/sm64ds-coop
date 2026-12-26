@@ -748,6 +748,20 @@ void dActor_c::play_landing_sound(u32 flags) {
     }
 }
 
+#if COOP_NOLS
+/* sm64ds-coop 1.4 (G7b, mods/extra/coop_world/w_g7b.inc): the same tests (coop_g7b_jumped_retail,
+   coop_g7b_bumped_retail), and a puppet's stomp replayed here gets its own console's answer, its
+   puppet being late here (coop_g7b_ask). In Thumb */
+#include "coop_world.h"
+#pragma thumb on
+int dActor_c::jumped_on_by_player(dCc_c &clsn, daPly_c &player) {
+    return coop_g7b_ask(this, &player, coop_g7b_jumped_retail(this, &clsn, &player), COOP_G7B_VJ_ASKED);
+}
+int dActor_c::bumped_underneath_by_player(daPly_c &player) {
+    return coop_g7b_ask(this, &player, coop_g7b_bumped_retail(this, &player), COOP_G7B_VB_ASKED);
+}
+#pragma thumb off
+#else
 int dActor_c::jumped_on_by_player(dCc_c &clsn, daPly_c &player) {
     s32 vel = player.m_speed.y;
 
@@ -771,6 +785,7 @@ int dActor_c::bumped_underneath_by_player(daPly_c &player) {
 
     return 0;
 }
+#endif
 
 bool dActor_c::is_player_in_range(s32 max_dist)
 {

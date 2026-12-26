@@ -57,6 +57,12 @@
    by its number: the cage has no line of its own). Our player's talk there
    ends by our player even when a puppet comes nearer meanwhile (retail asks
    its closest player each frame: our player's box would wait for good).
+   The camera rule (user 26/12, coop_native/cine.inc): the star the cage lets
+   out when it lands flies with retail's cinematic (the camera on it, the
+   players held) on its talker's console only, the one whose talk sent Ukiki
+   onto it; each copy of the cage carries that player (COOP_ACTOR_CINE, ours
+   at our talk's end, the sender's at its TALKED), its star born in its
+   update takes it.
 
    The events are COOP_WEV_CLASS ones, each class's own codes (0x50..0x5f;
    0xf0.. are G5's, on any class):
@@ -81,9 +87,9 @@ extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (
 /* lab counters: 0 owl wakes out 1 in 2 owl carries put on a puppet here 3 puppets' hands let go
    4 our player let go (two at once) 5 owl snapshots taken 6 owl copies woken by a snapshot
    7 Dorrie claims (rider) 8 Dorrie claims (head) 9 Dorrie snapshots out (ridden) 10 taken
-   11 taken while our player is lifted (state kept) 12 Ukiki CAGE out 13 CAGE in 14 TALKED out
-   15 TALKED in (played) 16 our talk ended by us (a puppet nearer) 17 Dorrie gives 18 owl talks claimed
-   19 Dorrie's cap taken here (out) */
+   11 taken while our player is lifted (state kept) 12-16 none (the cage's Ukiki's, out of Tall, Tall
+   Mountain's overlay, full since the camera rule's cage mark: its state and step say it in RAM,
+   daMky_c 0x3b4 and 0x3c7) 17 Dorrie gives 18 owl talks claimed 19 Dorrie's cap taken here (out) */
 u32 g_coop_wph_st[20];
 #define WPH_ST(i) (g_coop_wph_st[i]++)
 #else
@@ -397,6 +403,13 @@ extern AnimationFileRef g_monkey_wait3_animation_file;
 #define COOP_WPH_PUSH_TURN_TO_CAGE 4
 #define COOP_WPH_MKY_MSG          0xbd /* MKY_MSG_ST_PUSH_CAGE_MAIN */
 #pragma section coop_lv22 begin
+/* the cage's talker (aid + 1): its star's cinematic that player's (coop_native/cine.inc; the cage
+   itself never holds the star cutscene nor asks for its nearest player: its byte is that alone) */
+static void coop_wph_cage_mark(int t) {
+    dActor_c *c = dActor_c::find_with_actor_id(PROFILE_HM_BASKET, 0);
+    if (c != 0)
+        COOP_ACTOR_CINE(c) = (u8)t;
+}
 static struct {
     CoopWphRef mky;
     s32 mkySt;           /* its state and step at our last look (0 at the level's start: none of those below) */
@@ -415,9 +428,9 @@ static void coop_wph_mky_sync(void) {
     }
 }
 static void coop_wph_get_xyz(FxVec3 *v, const u8 *d) {
-    v->x = (s32)(s16)coop_w_get16(d) << 12;
-    v->y = (s32)(s16)coop_w_get16(d + 2) << 12;
-    v->z = (s32)(s16)coop_w_get16(d + 4) << 12;
+    int k;
+    for (k = 0; k < 3; k++)
+        (&v->x)[k] = (s32)(s16)coop_w_get16(d + 2 * k) << 12;
 }
 static void coop_wph_mky_take(dActor_c *a, const u8 *d, s32 age) {
     daMky_c *m = (daMky_c *)a;
@@ -465,7 +478,6 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
         return;
     coop_wph_mky_sync();
     if (e->arg[0] == COOP_WPH_MKY_CAGE) {
-        WPH_ST(13);
         if (m->m_state != COOP_WPH_MKY_PUSH_CAGE)
             coop_wph_mky_to_cage(m, e->arg + 1);
         s_wph_mky.sentCage = 1; /* (told: never again) */
@@ -480,7 +492,7 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
             m->m_anm_model.set_anim((BCAFile *)g_monkey_run_animation_file.file_ptr, ANIM_LOOP, FX32_ONE, 0);
             m->m_sub_state = COOP_WPH_PUSH_TURN_TO_CAGE;
             s_wph_mky.forced = 1;
-            WPH_ST(15);
+            coop_wph_cage_mark(e->from + 1); /* (its talker's cinematic) */
         }
     }
 }
@@ -502,13 +514,12 @@ static void coop_wph_mky_frame(void) {
     if (m != 0) {
         s32 st = m->m_state, sub = m->m_sub_state;
         CoopWid w = coop_world_wid(m);
-        if (st == COOP_WPH_MKY_PUSH_CAGE && s_wph_mky.mkySt != COOP_WPH_MKY_PUSH_CAGE && !s_wph_mky.sentCage &&
+        if (st == COOP_WPH_MKY_PUSH_CAGE && !s_wph_mky.sentCage &&
             (s_wph_mky.mkySt == COOP_WPH_MKY_STAR_GRABBED || s_wph_mky.mkySt == COOP_WPH_MKY_STAR_EATEN ||
              s_wph_mky.mkySt == COOP_WPH_MKY_LEAVE_MOUTH) && p0 != 0 && m->m_player == p0) {
             coop_wph_put_xyz(arg, &m->m_pos); /* our player's yes: it runs to the cage everywhere */
             coop_wph_send(w, COOP_WPH_MKY_CAGE, arg, 6);
             s_wph_mky.sentCage = 1;
-            WPH_ST(12);
         }
         if (st == COOP_WPH_MKY_PUSH_CAGE && p0 != 0 && coop_wph_mky_ours_talk(m) &&
             (sub == COOP_WPH_PUSH_TALK || sub == COOP_WPH_PUSH_WAIT_TALK)) {
@@ -526,7 +537,6 @@ static void coop_wph_mky_frame(void) {
                     p0->has_finished_talking();
                     m->m_anm_model.set_anim((BCAFile *)g_monkey_run_animation_file.file_ptr, ANIM_LOOP, FX32_ONE, 0);
                     m->m_sub_state = COOP_WPH_PUSH_TURN_TO_CAGE;
-                    WPH_ST(16);
                 }
                 sub = m->m_sub_state;
             }
@@ -537,8 +547,8 @@ static void coop_wph_mky_frame(void) {
             coop_wph_put_xyz(arg, &m->m_pos); /* our player's talk over: theirs jump onto the cage too */
             arg[6] = (u8)((u16)m->m_angle.y >> 8);
             coop_wph_send(w, COOP_WPH_MKY_TALKED, arg, 7);
+            coop_wph_cage_mark(coop_world_me() + 1); /* (ours) */
             s_wph_mky.sentTalk = 1;
-            WPH_ST(14);
         }
         s_wph_mky.mkySt = st;
         s_wph_mky.mkySub = (u8)sub;

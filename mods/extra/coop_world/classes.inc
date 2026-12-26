@@ -260,7 +260,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
     WTALK_CLASS(PROFILE_RED_BOMBHEI),
     /* WP-M, the rabbits (coop_world/w_mips.inc): each decided by the nearest
        player of its lot's character, its catch and its end as events */
-    {PROFILE_MIP, COOP_WMIPS_SNAP, 0, coop_wmips_put, coop_wmips_take, coop_wmips_event, coop_wmips_want},
+    {PROFILE_MIP, COOP_WMIPS_SNAP, COOP_WCF_ALWAYS, coop_wmips_put, coop_wmips_take, coop_wmips_event, coop_wmips_want},
     /* WP-C (canons): events only, coop_cannon.cpp (WF's walls: its level package, lv_pkgs.inc) */
     {PROFILE_CANNON, 0, 0, 0, 0, coop_wpc_event},
     /* WP-G: the enemies that grab a player (coop_world/w_wpg.inc) */

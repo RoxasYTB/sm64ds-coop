@@ -10,7 +10,11 @@
       (coop_wmips_check: the core's NEAREST would take any character's). The
       others run it too and take that console's snapshot: place, heading,
       phase, path node and direction (its flight is retail's path following:
-      the same node, the same run).
+      the same node, the same run). Its snapshots go out at any distance
+      (COOP_WCF_ALWAYS: a handful of rabbits; a far copy left alone diverged).
+      A released one is never handed over: it only stands and talks, so its
+      decider stays one that saw its release, and a new copy (a console back
+      in the level) is released by its first snapshot.
     - a catch (a grab, a Yoshi's mouth) is its catcher's: retail there, the
       rabbit claimed and COOP_WMIPS_EV_CAUGHT out. Elsewhere the rabbit is in the
       catcher's puppet's hands (G5's grab token, or after COOP_WMIPS_GRACE frames
@@ -40,7 +44,7 @@ extern "C" char s_caught_state[], s_released_state[], s_mip_talk_state[], s_save
 extern RabbitKeyState s_mip_key_carried_state;          /* the key in its taker's hands (state_carried) */
 
 #if COOP_DEBUG /* (the lab's: no resident bytes in a release) */
-u32 g_coop_wmips_st[17];
+u32 g_coop_wmips_st[19];
 s32 g_coop_wmips_f[4]; /* (lab) the session frame of our last catch out, catch in, end out, end in */
 #define WMIPS_ST(i) (g_coop_wmips_st[i]++)
 #define WMIPS_F(i) (g_coop_wmips_f[i] = s_w.s.F)
@@ -51,7 +55,8 @@ s32 g_coop_wmips_f[4]; /* (lab) the session frame of our last catch out, catch i
 /* lab counters: 0 catches out 1 frees out 2 rewards out 3 catches in 4 frees in 5 rewards taken
    6 handovers 7 phases taken 8 snapshots taken 9 put at once 10 catches played here (no hands)
    11 a puppet's touch dropped (a rabbit) 12 passive frames 13 freed here (its catcher gone, or none)
-   14 snapshots out 15 a puppet's touch dropped (the closet) 16 the closet's frames (its hook: the playroom only) */
+   14 snapshots out 15 a puppet's touch dropped (the closet) 16 the closet's frames (its hook: the playroom only)
+   17 claimed on a stale catch of ours 18 claimed again in our catch (both: a merge, coop_world_restart) */
 
 #define COOP_WMIPS_SNAP 10          /* its snapshot's bytes */
 #define COOP_WMIPS_CHECK 8          /* frames between two looks at who should decide it */
@@ -258,6 +263,12 @@ static void coop_wmips_take(dActor_c *a, const u8 *d, s32 age) {
     WMIPS_ST(8);
     if (coop_wmips_ours(m, p))
         return; /* (ours to play: our player's doing) */
+    if (q == COOP_WMIPS_CAUGHT && ta == (s_w.s.me & 3)) {
+        coop_world_claim(coop_world_wid(m)); /* (in our player's hands, it says, long after: its end lost with a session
+                                                merged into another, coop_world_restart: ours to tell from now) */
+        WMIPS_ST(17);
+        return;
+    }
     if (m->m_rabbit_id != COOP_WMIPS_KEY_RABBIT && !(d[7] & COOP_WMIPS_S_GLOW) != !m->m_is_glowing) {
         m->m_is_glowing = (u8)((d[7] & COOP_WMIPS_S_GLOW) != 0); /* (its glow is a draw at its init: its decider's) */
         m->m_color_variant = m->m_is_glowing ? COOP_WMIPS_GLOWING : m->m_character_id == COOP_WMIPS_YOSHI ? 0 : m->m_character_id + 1;
@@ -291,7 +302,7 @@ static void coop_wmips_take(dActor_c *a, const u8 *d, s32 age) {
             }
         }
     } else if (q == COOP_WMIPS_CAUGHT) { /* caught there: by ta's player */
-        if (coop_wmips_free_phase(p) && ta >= 0 && ta != (s_w.s.me & 3) && s->catcher == 0) {
+        if (coop_wmips_free_phase(p) && ta >= 0 && s->catcher == 0) {
             s->catcher = (u8)(ta + 1); /* (its COOP_WMIPS_EV_CAUGHT not here yet: a newcomer's, or late) */
             s->seenF = s_w.s.F;
         }
@@ -424,10 +435,13 @@ extern "C" void coop_wmips_post(daMip_c *m) {
             WMIPS_F(2);
         }
         s->sent = 0;
+    } else if (s->sent && coop_world_owner(w) == COOP_AID_NONE) {
+        coop_world_claim(w); /* (our catch goes on, its owner forgotten: our session merged into another, coop_world_restart) */
+        WMIPS_ST(18);
     }
-    if (coop_world_decides(m) && ph != COOP_WMIPS_CAUGHT && ph != COOP_WMIPS_TALK && ph != COOP_WMIPS_SAVE && m->m_talking_player == 0 &&
-        !(m->m_flags & (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED)) && (u32)(s_w.s.F + w) % COOP_WMIPS_CHECK == 0)
-        coop_wmips_check(m, w);
+    if (coop_world_decides(m) && coop_wmips_free_phase(ph) && m->m_talking_player == 0 && !(m->m_flags & (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED)) &&
+        (u32)(s_w.s.F + w) % COOP_WMIPS_CHECK == 0)
+        coop_wmips_check(m, w); /* (a free one: a released one stays with a decider that saw its release) */
     s->phase = (u8)ph;
 }
 

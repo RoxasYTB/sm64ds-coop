@@ -183,12 +183,16 @@ static void B3P(king_key)(void) {
             B3P(key_sent) = 1; /* (our player took it) */
         return;
     }
-    if (!B3P(key_by) || k->m_anim_id != 0 || (p = coop_world_player(B3P(key_by) - 1)) == me)
+    if (!B3P(key_by) || (p = coop_world_player(B3P(key_by) - 1)) == me)
         return;
-    if (p == 0) {
-        k->mark_for_destruction(); /* (taken by one gone since: nobody's here) */
+    if (p == 0) { /* (taken by one gone since, or carried by its puppet and its taker gone with it, as the key
+                     takes its player out: nobody's here. 3P/4P: the session stays on for the others, so the
+                     solo case above never takes it away) */
+        k->mark_for_destruction();
         return;
     }
+    if (k->m_anim_id != 0)
+        return; /* (carried already) */
     k->set_collect_anim(B3_KEY_CARRY); /* (a member's: it goes with its puppet, start_collect's carry) */
     k->m_player = p;
     k->m_pos = p->m_pos;

@@ -18,3 +18,5 @@ coop_g7a_common
 ?coop_profile_sound_read
 # coop_crash.cpp, coop_crash_boot: a jump (ldr pc) written over OS_Terminate's first two words (B, b11e931)
 coop_crash_terminate
+# coop_crash.cpp, coop_crash_hold_thread: its address in a held thread's pc_plus4, a context whose CPSR says ARM (B, 92369db)
+coop_crash_hold

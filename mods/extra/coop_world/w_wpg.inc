@@ -394,4 +394,10 @@ static void coop_wg_frame(void) {
 }
 /* the package's class lines (classes.inc, WP-G's block) */
 #define COOP_WCLASS_WPG_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wg_take_pos, 0}
+/* the Klepto (JANGO): its place sent even with no other player within COOP_WNEAR. After a theft only the victim's
+   copy holds the cap (each console's Klepto carries its local player's, WP-K), and update_circle_state pitches a
+   Klepto holding nothing at its spawn's height (y -400 in THI tiny), one holding something at its path node's (200):
+   with no snapshot, the witness's copy dived ~650 under the victim's for up to 1.2 s at a time (a4 26/12, the witness
+   at entry 5, 3000-3250 off). It flies high and is seen from afar; one actor a level. */
+#define COOP_WCLASS_WPG_FLYER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos, coop_wg_take_pos, 0}
 #define COOP_WCLASS_WPG_HOLHEI {PROFILE_HOLHEI, COOP_WSNAP_POS + 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wg_holhei_put, coop_wg_holhei_take, coop_wg_holhei_event}

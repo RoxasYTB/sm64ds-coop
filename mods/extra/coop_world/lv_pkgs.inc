@@ -18,11 +18,13 @@ COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wpl, 0) /* (WP-L, w_wpl.inc: JRB's floa
 COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_g6, 0) /* (G6, w_ride.inc: CCM's ski lift, its nearest player's) */
 COOP_LV(SUBLEVEL_SNOW_SLIDER, coop_lv11_race, 0)  /* WP-R: the racing penguin, the slider manager */
 COOP_LV(SUBLEVEL_CAVE, coop_lv13_g6, 0) /* (G6, w_ride.inc: HMC's arrow lift, its rider's) */
+COOP_LV(SUBLEVEL_CAVE, coop_lv13_wph, 0) /* (WP-H, w_mount.inc: Dorrie, its rider's) */
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_g6, 0) /* (G6, w_ride.inc: LLL's ring, its nearest player's) */
 COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_wpl, 0) /* (WP-L: LLL's tilting platforms, net lifts, the raft that sinks, its log) */
 COOP_LV(SUBLEVEL_DESERT_PY, coop_lv17_b2, 0)       /* WP-B2: Eyerok */
 COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_wpl, 0) /* (WP-L: WDW's floating boards, arrow lifts, cage lifts) */
 COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wpl, 0) /* (WP-L: TTM's rolling log) */
+COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wph, 0) /* (WP-H, w_mount.inc: the cage's Ukiki, its way to the cage told) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_race, 0)  /* WP-R: Koopa the Quick */
 COOP_LV(SUBLEVEL_TIBI_DEKA_IN, coop_lv26_b2, 0)    /* WP-B2: Wiggler */
 COOP_LV(SUBLEVEL_PEACH_SLIDER, coop_lv29_race, 0) /* WP-R: the slide's star */

@@ -13,6 +13,7 @@
 #include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
 #include "coop_world/w_ride.inc"
 #include "coop_world/w_wpl.inc" /* WP-L: the platforms their rider moves, tilts or rolls (a resident core; their classes in their levels' packages) */
+#include "coop_world/w_mount.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
 #include "coop_world/w_take.inc" /* the takes (CORE-API.md §11.7: coop_world_take; WP-K's, B's to review) */
@@ -218,6 +219,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     {PROFILE_OBJ_MARIO_CAP, 0, 0, 0, 0, coop_wcap_class_ev},
     {PROFILE_POWER_UP_ITEM, 0, 0, 0, 0, coop_wcap_class_ev},
     {PROFILE_FEATHER, 0, 0, 0, 0, coop_wcap_class_ev},
+    /* WP-H (w_mount.inc): Hoot (its rider's console's: the others' copy in its puppet's hands); the cage's
+       Ukiki and Dorrie: their level's packages (lv_pkgs.inc: coop_lv22_wph, coop_lv13_wph) */
+    {PROFILE_OWL, COOP_WPH_OWL_SNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wph_owl_put, coop_wph_owl_take, coop_wph_owl_ev, coop_wph_owl_want},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -254,6 +258,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_g7b_frame(); /* G7b: the holds and the mouths shown, our replays' answers */
     coop_wtake_frame(); /* the takes (w_take.inc) */
     coop_wcap_frame(); /* WP-K */
+    coop_wph_frame(); /* WP-H */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */

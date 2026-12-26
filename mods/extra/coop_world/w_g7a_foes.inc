@@ -47,6 +47,7 @@
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*, g_current_sublevel) */
 #include "engine/math/course_random.h"
 #include "engine/math/calc.h"
+#include "engine/math/vector3.h" /* (vec3_vert_angle) */
 #include "engine/animation/frame_control.h"
 #include "engine/file/shared_file_ref.h"
 #include "audio/sound_player.h"
@@ -116,6 +117,54 @@ static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
     if (ev->type == COOP_WEV_STATE && ev->arg[0] == COOP_G7A_EYK_FALL && e->mStateID != COOP_G7A_EYK_STATE_DIE)
         e->set_state(COOP_G7A_EYK_STATE_DIE);
 }
+/* ---- the Fly Guy: its decider's fireballs only (a copy's own st_fire_main spits none: each
+   copy picked its own target, and its decider's, never fired, burnt nobody) ---- */
+extern "C" char _ZN19daPropeller_Heyho_c12st_fire_mainEv[], _ZN8dActor_c14spawn_fireballERK6FxVec3PK9Vector316iij[];
+#define COOP_G7A_HEYHO_FIRE 5   /* COOP_WEV_STATE key: wid spat at arg[1]'s player (its aid; 4: none), facing arg[2..3] */
+#define COOP_G7A_HEYHO_AT 0x10c /* st_fire_main's call of dActor_c::spawn_fireball, as built (fly_guy.cpp) */
+#define COOP_ARM_BL_BIT 0x01000000u /* b -> bl */
+/* (st_fire_main's call, by coop_g7a_heyho_fire) ours spits and tells whom it aimed at; a copy, nothing */
+static dActor_c *coop_g7a_heyho_spit(dActor_c *a, const FxVec3 *pos, const Vector316 *rot, fx32 hs, fx32 ts, u32 cp) {
+    CoopWid w = coop_world_wid(a);
+    if (s_w.on && w != COOP_WID_NONE) {
+        daPly_c *p;
+        int aid;
+        if (!coop_world_decides(a))
+            return 0; /* (a copy: its decider's word spits here) */
+        p = a->closest_player(); /* (st_fire_main's aim) */
+        aid = p != 0 ? coop_world_aid_of(p) : -1;
+        coop_g7a_foe_send(w, COOP_G7A_HEYHO_FIRE, (u32)(aid < 0 ? 4 : aid) | (u32)(u16)rot->y << 8);
+    }
+    return a->spawn_fireball(*pos, rot, hs, ts, cp);
+}
+/* a copy: its decider's fireball, from here, at the same player (as st_fire_main aims: its facing, the
+   pitch to the player) */
+static void coop_g7a_heyho_event(dActor_c *a, const CoopWorldEv *ev) {
+    Vector316 r = a->m_angle;
+    daPly_c *p;
+    if (ev->type != COOP_WEV_STATE || ev->arg[0] != COOP_G7A_HEYHO_FIRE)
+        return;
+    r.y = (s16)(ev->arg[2] | ev->arg[3] << 8);
+    p = ev->arg[1] < 4 ? coop_world_player(ev->arg[1]) : 0;
+    if (p != 0)
+        r.x = vec3_vert_angle(&a->m_pos, &p->m_pos);
+    a->spawn_fireball(a->m_pos, &r, FX32_CONST(30), FX32_CONST(10), 1); /* (st_fire_main's) */
+}
+#pragma thumb off /* (st_fire_main's bl lands here: ARM, tools/arm_only.txt) */
+extern "C" dActor_c *coop_g7a_heyho_fire(dActor_c *a, const FxVec3 *pos, const Vector316 *rot, fx32 hs, fx32 ts, u32 cp) {
+    return coop_g7a_heyho_spit(a, pos, rot, hs, ts, cp);
+}
+#pragma thumb on
+/* each frame: st_fire_main's call to us, once its overlay (ov070, an address ov071-074 share) is in */
+static void coop_g7a_heyho_hook(void) {
+    volatile u32 *p = (volatile u32 *)(void *)(_ZN19daPropeller_Heyho_c12st_fire_mainEv + COOP_G7A_HEYHO_AT);
+    u32 bl = coop_g7a_b(p, (const void *)&coop_g7a_heyho_fire) | COOP_ARM_BL_BIT;
+    if (*p == bl || *p != (coop_g7a_b(p, _ZN8dActor_c14spawn_fireballERK6FxVec3PK9Vector316iij) | COOP_ARM_BL_BIT))
+        return; /* (in, or not ov070's code as built) */
+    *p = bl;
+    DC_FlushRange((const void *)p, 4);
+    IC_InvalidateRange((void *)p, 4);
+}
 /* each frame (coop_world_pkg_frame): the moles' hooks in their levels; in Mr. I's, the falls of ours
    out, once each */
 static void coop_g7a_mole_hooks(void);
@@ -126,6 +175,7 @@ extern "C" void coop_g7a_foes_frame(void) {
         s_g7a_foe.level = (s8)lv;
         s_g7a_foe.sentN = 0;
     }
+    coop_g7a_heyho_hook(); /* (any level: a Fly Guy is in several) */
     if (lv == SUBLEVEL_CAVE || lv == SUBLEVEL_HIGH_MT)
         coop_g7a_mole_hooks(); /* (in or out of a session: retail's code runs on out of one) */
     if (!s_w.on || (lv != SUBLEVEL_TERESA_HOUSE && lv != SUBLEVEL_CAVE && lv != SUBLEVEL_FIRE_LAND && lv != SUBLEVEL_EX_L_MAP))

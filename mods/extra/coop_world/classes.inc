@@ -154,11 +154,11 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
     /* G7a (COUVERTURE §4 group 5): the enemies no package had, walkers like the Goomba; the
-       Pokey, Mr. Blizzard, Mr. I and the Monty Moles their own way, the ones that stand still
-       and answer the nearest player none (coop_world/w_g7a_foes.inc) */
+       Pokey, Mr. Blizzard, Mr. I, the Monty Moles and the Fly Guy's fireballs their own way, the
+       ones that stand still and answer the nearest player none (coop_world/w_g7a_foes.inc) */
     COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
     COOP_WCLASS_WALKER(PROFILE_MENBO),
-    COOP_WCLASS_WALKER(PROFILE_PROPELLER_HEYHO),
+    {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, coop_g7a_heyho_event},
     COOP_WCLASS_WALKER(PROFILE_SPIDER),
     COOP_WCLASS_WALKER(PROFILE_YUREI_MUCHO),
     COOP_WCLASS_WALKER(PROFILE_BASABASA),

@@ -10,6 +10,7 @@
 #include "coop_world/w_ride.inc"
 
 #include "coop_world/w_clock.inc" /* (G12) the CLOCK actors' phase */
+#include "coop_world/w_cap.inc" /* WP-K: the caps */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */
@@ -170,6 +171,10 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_FOOT(PROFILE_UDLIFT),
     COOP_WCLASS_FOOT(PROFILE_UDLIFT_TERESA),
     COOP_WCLASS_FOOT(PROFILE_RC_RIFT02),
+    /* WP-K: the caps, the power flowers, the feathers (w_cap.inc): their takes and places as events, no snapshot */
+    {PROFILE_OBJ_MARIO_CAP, 0, 0, 0, 0, coop_wcap_class_ev},
+    {PROFILE_POWER_UP_ITEM, 0, 0, 0, 0, coop_wcap_class_ev},
+    {PROFILE_FEATHER, 0, 0, 0, 0, coop_wcap_class_ev},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */
@@ -201,6 +206,7 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_wclk_native_frame(); /* (G12) the CLOCK actors' corrections: coop_native/clock.inc */
     /* (the resident packages' lines: here) */
     coop_g7a_frame(); /* G7a: our player's flags out */
+    coop_wcap_frame(); /* WP-K */
     coop_world_lv_frame();
 }
 /* a COOP_WEV_* type the core does not play (coop_w_play's default) */
@@ -213,11 +219,15 @@ static void coop_world_pkg_play(const CoopWorldEv *e) {
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
     /* (the resident packages' lines: here) */
+    if (kind != 2 && t != 0 && coop_wcap_meet(t, w))
+        return 1; /* WP-K: a cap's, a flower's, a feather's take goes out as its own event (w_cap.inc) */
     return coop_world_lv_meet(cc, t, w, flags, kind);
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S) */
 static void coop_world_level_in(const CoopWorldEv *e) {
     /* (the resident packages' lines: here) */
+    if (e->arg[0] >= 0x30 && e->arg[0] < 0x38)
+        coop_wcap_level_in(e); /* WP-K (HOOKS.md wpk-level) */
     (void)coop_world_lv_level_in(e);
 }
 /* what our player stands on (the record's bytes 6-7; COOP_WID_NONE: the level's ground) (HOOKS.md g6) */

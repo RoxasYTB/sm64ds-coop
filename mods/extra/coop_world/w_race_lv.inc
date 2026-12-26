@@ -31,7 +31,7 @@ static int coop_wr_nk_racing(const daRNk_c *k) {
 static void coop_wr_nk_start(daRNk_c *k, daPly_c *me) {
     daPly_c *p = coop_world_player(s_wr.launcher);
     daRFlag_c *f = coop_wr_flag(k);
-    s32 since = coop_world_clock() - (s32)s_wr.startClk;
+    s32 since = (u16)((u16)coop_world_clock() - s_wr.startClk); /* (in u16, as it travels) */
     k->m_player = p != 0 ? p : me;
     if (f != 0) {
         k->m_flag_id = (s32)f->unique_id;

@@ -1,0 +1,224 @@
+/* WP-B4, the boss Bullies' own, each in its level's overlay (#pragma section coop_lvNN, CORE-API.md
+   section 10): the Big Bully and its three LLL's (SUBLEVEL_FIRE_LAND, coop_lv14), the Chill Bully
+   SL's (SUBLEVEL_SNOW_LAND, coop_lv19). Reached only while that level is loaded, through its
+   CoopLvPkg (its class, its frame). What every level with Bullies runs stays resident (w_b4.inc:
+   our player's doing and a fall out, their answers played), and is called from here freely.
+   Nothing const here (CodeWarrior's .rodata is resident), no switch (its table too).
+   A console that comes during the fight has a fresh copy: the authority's snapshot puts it where
+   the fight is (the Big Bully down from the sky at once, its three gone, no jingle); one that comes
+   after it is told the boss is beaten (B4_DIE, how 2): its copy is gone at once, no star of its
+   own (the star still out there comes to it from WP-S: COOP_WPS_C_BORN_OLD), its star marker let
+   go as retail's death lets it go. */
+extern CoopLvPkg coop_lv14_b4, coop_lv19_b4;
+#define COOP_B4_BB_THREE 3 /* (big_bully.cpp's BDONKETU_NUM_BULLIES) its three beaten: it falls from the sky */
+#define COOP_B4_BB_DOWN  4 /* (BDONKETU_BOSS_PHASE) landed: it fights */
+
+#pragma section coop_lv14 begin
+/* ======== the Big Bully (daBDonketu_c) and its three ======== */
+/* the Big Bully's k here, still on its feet (0: gone, or falling already) */
+static daOts_c *coop_lv14_b4_minion_find(daOts_c *boss, int k) {
+    dActor_c *a;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+        daOts_c *o = (daOts_c *)a, *b = 0;
+        if (a->actor_id_value != PROFILE_DONKETU || ((daDonketu_c *)a)->m_big_bully_id != (s32)boss->unique_id
+            || a->should_be_killed || o->m_death_state != 0 || o->tail().m_state >= daOts_c::STATE_DYING)
+            continue;
+        if (coop_b4_minion(o, &b) == k && b == boss)
+            return o;
+    }
+    return 0;
+}
+/* its three still on their feet here gone at once, as they are on the authority's (no coin: none
+   sank here) */
+static void coop_lv14_b4_minions_gone(daOts_c *boss) {
+    int k;
+    for (k = 1; k <= 3; k++) {
+        daOts_c *m = coop_lv14_b4_minion_find(boss, k);
+        if (m != 0)
+            m->tail().m_state = daOts_c::STATE_REMOVE;
+    }
+    s_b4.mdead = 0xe;
+}
+/* a console that came: the authority's Big Bully is down and fighting (its snapshots come only
+   then), ours still waits for its three here: down at once where it is, no fall, no jingle */
+static void coop_lv14_b4_down(daBDonketu_c *b, const u8 *d) {
+    coop_lv14_b4_minions_gone(b);
+    b->m_num_bullies_killed = COOP_B4_BB_DOWN;
+    b->m_secret_sound_counter = 0;
+    b->m_speed.y = 0;
+    coop_b4_get_xyz(d, &b->m_pos);
+    b->m_prev_pos = b->m_pos;
+    s_b4.mis = COOP_B4_MIS - 1; /* (the snapshot's state at once: coop_b4_ots_take, just after) */
+    B4_ST(16);
+}
+static void coop_lv14_b4_take(dActor_c *a, const u8 *d, s32 age) {
+    daBDonketu_c *b = (daBDonketu_c *)a;
+    if ((d[10] & 7) >= daOts_c::STATE_DYING)
+        return; /* (dying there: its event; for a console that came, what it is told then) */
+    if (b->m_num_bullies_killed < COOP_B4_BB_THREE)
+        coop_lv14_b4_down(b, d);
+    else if (b->m_num_bullies_killed < COOP_B4_BB_DOWN)
+        return; /* (falling from the sky here: it lands its own way, the snapshots after) */
+    coop_b4_ots_take((daOts_c *)a, d, age, &s_b4.mis, 1);
+}
+/* the Big Bully's event about one of its three (on its id): that one here, if still on its feet */
+static void coop_lv14_b4_minion_in(daOts_c *boss, const CoopWorldEv *e) {
+    daOts_c *m = coop_lv14_b4_minion_find(boss, e->arg[0] & 3);
+    if (m == 0) {
+        B4_ST(6); /* (fallen here too, or gone) */
+        return;
+    }
+    if ((e->arg[0] & 0xfc) == B4_MDIE) {
+        s_b4.mdead |= (u8)(1u << (e->arg[0] & 3));
+        if (e->arg[1] & 2) { /* (a newcomer's: it fell long ago, counted at once) */
+            m->tail().m_state = daOts_c::STATE_REMOVE;
+            if (((daBDonketu_c *)boss)->m_num_bullies_killed < COOP_B4_BB_THREE)
+                ((daBDonketu_c *)boss)->m_num_bullies_killed++;
+        } else {
+            coop_b4_die_in(m, e);
+        }
+        B4_ST(8);
+        return;
+    }
+    if (!coop_b4_knock_in(m, e)) {
+        B4_ST(6);
+        return;
+    }
+    B4_ST(5);
+}
+static void coop_lv14_b4_event(dActor_c *a, const CoopWorldEv *e) {
+    daBDonketu_c *b = (daBDonketu_c *)a;
+    if (e->type != COOP_WEV_CLASS)
+        return;
+    s_b4.hot = COOP_B4_HOT;
+    if ((e->arg[0] & 3) != 0 && ((e->arg[0] & 0xfc) == B4_MKNOCK || (e->arg[0] & 0xfc) == B4_MDIE)) {
+        coop_lv14_b4_minion_in(b, e);
+        return;
+    }
+    if (e->arg[0] == B4_DIE && (e->arg[1] & 3) == 2) { /* (beaten before we came: gone, its three too) */
+        if (b->m_death_state != 0 || b->tail().m_state >= daOts_c::STATE_DYING || b->should_be_killed)
+            return;
+        coop_lv14_b4_minions_gone(b);
+        b->untrack_star(b->m_track_star_id);
+        b->mark_for_destruction();
+        s_b4.gone = 1;
+        B4_ST(18);
+        return;
+    }
+    if (b->m_num_bullies_killed < COOP_B4_BB_DOWN) {
+        B4_ST(6); /* (not down here yet: nothing of its own to play) */
+        return;
+    }
+    coop_b4_bully_in(b, e, 0);
+}
+static CoopWorldClass s_lv14_b4_cls = {PROFILE_BOSS_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put,
+                                        coop_lv14_b4_take, coop_lv14_b4_event, coop_b4_want};
+static const CoopWorldClass *coop_lv14_cls(u16 profile) { return profile == PROFILE_BOSS_DONKETU ? &s_lv14_b4_cls : 0; }
+/* (the authority, s_b4.tell: a member came a second ago) the three that fell (each one's event again:
+   where it fell already, it finds nothing to do), the boss beaten. 1: the queue was full, the rest
+   next frame */
+static u8 s_lv14_b4_gen, s_lv14_b4_told; /* (bss: 0 at each load) the member it is for, the events out */
+static int coop_lv14_b4_tell(void) {
+    dActor_c *a;
+    u8 arg[8];
+    int n = 0, k;
+    if (s_lv14_b4_gen != s_b4.gen) {
+        s_lv14_b4_gen = s_b4.gen;
+        s_lv14_b4_told = 0;
+    }
+    MI_CpuClear8(arg, sizeof(arg));
+    if (s_b4.gone && s_b4.wid != COOP_WID_NONE && s_b4.prof == PROFILE_BOSS_DONKETU) {
+        if (s_lv14_b4_told == 0) {
+            arg[0] = B4_DIE;
+            arg[1] = 2;
+            if (!coop_b4_send(s_b4.wid, arg, 7))
+                return 1;
+            s_lv14_b4_told = 1;
+        }
+        return 0;
+    }
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+        CoopWid w;
+        if (a->actor_id_value != PROFILE_BOSS_DONKETU || ((daBDonketu_c *)a)->m_num_bullies_killed >= COOP_B4_BB_DOWN
+            || (w = coop_world_wid(a)) == COOP_WID_NONE)
+            continue;
+        for (k = 1; k <= 3; k++) {
+            if (!((s_b4.mdead >> k) & 1) || n++ < s_lv14_b4_told)
+                continue;
+            arg[0] = (u8)(B4_MDIE | k);
+            arg[1] = 2;
+            if (!coop_b4_send(w, arg, 7))
+                return 1;
+            s_lv14_b4_told++;
+        }
+    }
+    return 0;
+}
+/* each frame, after w_b4.inc's (its countdowns): what to tell a console that came, the Big Bully's
+   snapshot once it is down */
+static void coop_lv14_frame(void) {
+    dActor_c *a;
+    u8 d[COOP_WSNAP_MAX];
+    if (s_b4.tell != 0 && (!s_w.on || !coop_world_am_authority() || !coop_lv14_b4_tell()))
+        s_b4.tell = 0;
+    a = coop_b4_snap_due();
+    if (a == 0 || a->actor_id_value != PROFILE_BOSS_DONKETU
+        || ((daBDonketu_c *)a)->m_num_bullies_killed < COOP_B4_BB_DOWN)
+        return;
+    coop_b4_bully_put(a, d);
+    coop_b4_snap_out(d, COOP_B4_BSNAP);
+}
+CoopLvPkg coop_lv14_b4 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv14_cls, coop_lv14_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv14 end
+
+#pragma section coop_lv19 begin
+/* ======== the Chill Bully (daIDonketu_c) ======== */
+static void coop_lv19_b4_take(dActor_c *a, const u8 *d, s32 age) { coop_b4_ots_take((daOts_c *)a, d, age, &s_b4.mis, 1); }
+static void coop_lv19_b4_event(dActor_c *a, const CoopWorldEv *e) {
+    daOts_c *o = (daOts_c *)a;
+    if (e->type != COOP_WEV_CLASS)
+        return;
+    s_b4.hot = COOP_B4_HOT;
+    if (e->arg[0] == B4_DIE && (e->arg[1] & 3) == 2) { /* (beaten before we came: gone) */
+        if (o->m_death_state != 0 || o->tail().m_state >= daOts_c::STATE_DYING || o->should_be_killed)
+            return;
+        o->untrack_star(((daIDonketu_c *)o)->m_star_slot);
+        o->mark_for_destruction();
+        s_b4.gone = 1;
+        B4_ST(18);
+        return;
+    }
+    coop_b4_bully_in(o, e, 0);
+}
+static CoopWorldClass s_lv19_b4_cls = {PROFILE_ICE_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put,
+                                        coop_lv19_b4_take, coop_lv19_b4_event, coop_b4_want};
+static const CoopWorldClass *coop_lv19_cls(u16 profile) { return profile == PROFILE_ICE_DONKETU ? &s_lv19_b4_cls : 0; }
+static u8 s_lv19_b4_gen, s_lv19_b4_told; /* (bss: 0 at each load) the member it is for, its end told */
+/* each frame, after w_b4.inc's: the boss beaten, to a console that came; its snapshot */
+static void coop_lv19_frame(void) {
+    dActor_c *a;
+    u8 d[COOP_WSNAP_MAX];
+    if (s_b4.tell != 0) {
+        if (s_lv19_b4_gen != s_b4.gen) {
+            s_lv19_b4_gen = s_b4.gen;
+            s_lv19_b4_told = 0;
+        }
+        if (s_w.on && coop_world_am_authority() && s_b4.gone && !s_lv19_b4_told && s_b4.wid != COOP_WID_NONE
+            && s_b4.prof == PROFILE_ICE_DONKETU) {
+            MI_CpuClear8(d, 8);
+            d[0] = B4_DIE;
+            d[1] = 2;
+            if (!coop_b4_send(s_b4.wid, d, 7))
+                return; /* (the queue full: next frame) */
+            s_lv19_b4_told = 1;
+        }
+        s_b4.tell = 0;
+    }
+    a = coop_b4_snap_due();
+    if (a == 0 || a->actor_id_value != PROFILE_ICE_DONKETU)
+        return;
+    coop_b4_bully_put(a, d);
+    coop_b4_snap_out(d, COOP_B4_BSNAP);
+}
+CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_cls, coop_lv19_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv19 end

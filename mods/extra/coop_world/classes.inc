@@ -148,10 +148,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
     /* WP-B4 (w_b4.inc): the level authority's, its snapshot first in its record (coop_b4_frame) */
-    {PROFILE_BOSS_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put, coop_b4_bully_take, coop_b4_boss_event, coop_b4_want},
-    {PROFILE_ICE_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put, coop_b4_bully_take, coop_b4_boss_event, coop_b4_want},
     {PROFILE_DONKETU, COOP_B4_BSNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_b4_bully_put, coop_b4_dk_take, coop_b4_dk_event, 0}, /* (the other Bullies: the core's scan) */
-    /* (Chief Chilly and the arena's ice: level 49's package, w_b4_ex.inc, lv_pkgs.inc) */
+    /* (the Big Bully, the Chill Bully, Chief Chilly and the arena's ice: their levels' packages, w_b4_lv.inc,
+       w_b4_ex.inc, lv_pkgs.inc) */
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES 512 /* (profile ids are below this) */

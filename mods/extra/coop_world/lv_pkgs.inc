@@ -7,4 +7,6 @@
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */
 #endif
+COOP_LV(SUBLEVEL_FIRE_LAND, coop_lv14_b4, 0) /* (WP-B4, w_b4_lv.inc: the Big Bully and its three) */
+COOP_LV(SUBLEVEL_SNOW_LAND, coop_lv19_b4, 0) /* (WP-B4, w_b4_lv.inc: the Chill Bully) */
 COOP_LV(SUBLEVEL_EX_WARIO, coop_lv49_b4, 0) /* (WP-B4, w_b4_ex.inc: Chief Chilly, his arena's ice) */

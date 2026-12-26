@@ -73,9 +73,13 @@ static int coop_b1_seed(u8 e) { return (int)((u32)(e + 1) * 0x6c078965u ^ 0x3a5c
 static u8 coop_b1_next(u8 e, int aid) { return (u8)(((e + 4) & 0xfc) | (aid & 3)); }
 static void coop_b1_reset(u32 uid) {
     u16 up = uid == s_b1.uid ? s_b1.pieceUp : 0;
+    /* his key's taker, kept for the same Bowser: a session gone (its taker left), the next one's newcomers are
+       told (his snapshot's d[15]), so none has a second key born (coop_b1_ended) */
+    u8 kb = uid != s_b1.uid ? 0 : s_b1.keyBy ? s_b1.keyBy : s_b1.keySent ? (u8)(coop_world_me() + 1) : 0;
     MI_CpuClear8(&s_b1, sizeof(s_b1));
     s_b1.uid = uid;
     s_b1.pieceUp = up;
+    s_b1.keyBy = kb;
     s_b1.holder = s_b1.pend = COOP_AID_NONE;
 }
 static int coop_b1_level(void) {

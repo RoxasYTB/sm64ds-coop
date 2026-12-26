@@ -21,7 +21,11 @@
    (LLL star 2, PROFILE_DONKETU spawned by it, no id of their own) are each console's, but a knock
    and a fall in the lava on one console go to the others on the Big Bully's id (B4_MKNOCK,
    B4_MDIE: the console whose copy fell decides, the first one), so it comes down everywhere once
-   they are beaten. The other Bullies run retail, unshared here. */
+   they are beaten. The other Bullies (PROFILE_DONKETU with an id: LLL, its volcano, BFS) are the
+   nearest player's console's (COOP_WCF_NEAREST, hysteresis; ours once our player hits one:
+   COOP_WCF_CLAIM): the same answers out (B4_KNOCK, B4_MEGA), the same snapshot from their decider
+   through the core's scan, their fall in the lava or a pit their decider's (B4_DIE), told again to
+   a newcomer. Each console spawns its own coin when its copy sinks, as for a broken box. */
 #include "game/actors/enemy/bully_base.h"
 #include "game/actors/enemy/bully.h"
 #include "game/actor/enemy_defeat_ids.h"
@@ -78,7 +82,8 @@ enum {
     B4_KNOCK = 0x41,  /* (a Bully) knocked back: [1] walk anim (1) | our frame << 1, [2] its course >> 8,
                          [3] its speed (units), [4..7] x, z where it was (units) */
     B4_MEGA = 0x42,   /* (a Bully) sent flying by a mega player: [1] its aid, [2..3] its course */
-    B4_DIE = 0x43,    /* (a Bully, the authority) in the lava (0) or a pit (1): [1] how | height over the
+    B4_DIE = 0x43,    /* (a Bully, its decider: a boss's, the authority) in the lava (0) or a pit (1), or
+                         gone long ago (2: the authority to a newcomer): [1] how | height over the
                          lava << 2, [2..7] x, y, z (units) */
     B4_MKNOCK = 0x44, /* | k (1..3): one of the Big Bully's three knocked back (on the Big Bully's id): as B4_KNOCK */
     B4_MDIE = 0x48,   /* | k (1..3): one of the three in the lava or a pit (the console whose copy fell): as B4_DIE;
@@ -119,6 +124,16 @@ static struct {
     u8 gen;          /* +1 a member that came (w_b4_ex.inc: its count again from 0) */
     u8 pad;
 } s_b4 = {0, COOP_WID_NONE, 0, 0, 0, 0, 0, 0, 0, -128, 0, 0, 0, 0, 0, 0, 0};
+
+/* the other Bullies here, each by its id (COOP_B4_DKN at most, a spare past them) */
+#define COOP_B4_DKN 24
+typedef struct CoopB4Dk {
+    u16 wid;
+    u8 mis;          /* its decider's snapshots in another state, in a row */
+    u8 gone;         /* 1: fallen, or sent flying (told again to a newcomer) */
+} CoopB4Dk;
+static CoopB4Dk s_b4dk[COOP_B4_DKN + 1];
+static u8 s_b4dkN;
 
 /* ---- small helpers ---- */
 static s32 coop_b4_g16(const u8 *d) { return (s32)(s16)coop_w_get16(d); }
@@ -221,8 +236,33 @@ static int coop_b4_send(CoopWid w, const u8 *arg, int counter) {
     s_b4.hot = COOP_B4_HOT;
     return r;
 }
+/* another Bully's event out (the boss's snapshot not hurried by it) */
+static int coop_b4_send_dk(CoopWid w, const u8 *arg, int counter) {
+    u8 hot = s_b4.hot;
+    int r = coop_b4_send(w, arg, counter);
+    s_b4.hot = hot;
+    return r;
+}
 /* (CoopWorldClass.want) never through the core's scan: coop_b4_frame sends it */
 static int coop_b4_want(const dActor_c *a) { (void)a; return 0; }
+/* another Bully's line (its id w): the spare if every line is taken */
+static CoopB4Dk *coop_b4_dk_of(CoopWid w) {
+    int k;
+    for (k = 0; k < s_b4dkN; k++)
+        if (s_b4dk[k].wid == w)
+            return &s_b4dk[k];
+    if (k == COOP_B4_DKN) {
+        k = COOP_B4_DKN;
+        if (s_b4dk[k].wid == w)
+            return &s_b4dk[k];
+    } else {
+        s_b4dkN++;
+    }
+    s_b4dk[k].wid = w;
+    s_b4dk[k].mis = 0;
+    s_b4dk[k].gone = 0;
+    return &s_b4dk[k];
+}
 
 /* ======== the Bullies (daOts_c) ======== */
 static BCAFile *coop_b4_bca(daOts_c *o, int k) { return (BCAFile *)o->m_file_table->files[k]->file_ptr; }
@@ -247,8 +287,17 @@ static int coop_b4_ots_shared(daOts_c *o) {
     return 1;
 }
 
-/* check_floor_death, its fall the authority's alone (bully_base.cpp's, + B4_DIE) */
-static void coop_b4_ots_floor(daOts_c *o) {
+/* another Bully in a session (PROFILE_DONKETU with an id of its own: not one of the Big Bully's
+   three): its id (COOP_WID_NONE: none, or alone) */
+static CoopWid coop_b4_dk(daOts_c *o) {
+    if (!s_w.on || o->actor_id_value != PROFILE_DONKETU || ((daDonketu_c *)o)->m_big_bully_id != 0)
+        return COOP_WID_NONE;
+    return coop_world_wid(o);
+}
+
+/* check_floor_death, its fall its decider's alone (bully_base.cpp's, + B4_DIE on its id w): a boss's,
+   the authority's */
+static void coop_b4_ots_floor(daOts_c *o, CoopWid w) {
     daOts_c::BullyTail &t = o->tail();
     dBgCh_Gnd rg;
     FxVec3 v;
@@ -267,8 +316,8 @@ static void coop_b4_ots_floor(daOts_c *o) {
     r = rg.surface.clps.get_surface_type();
     if (r != SURFACE_TYPE_DEATH_PIT && r != SURFACE_TYPE_SAFE_PIT && r != SURFACE_TYPE_WIND && r != SURFACE_TYPE_LAVA)
         return;
-    if (!coop_world_am_authority()) {
-        B4_ST(11); /* (its fall is the authority's: its B4_DIE) */
+    if (!coop_world_decides(o)) {
+        B4_ST(11); /* (its fall is its decider's: its B4_DIE) */
         return;
     }
     dy = (o->m_pos.y - rg.clsn_y) >> 12;
@@ -288,7 +337,12 @@ static void coop_b4_ots_floor(daOts_c *o) {
     arg[0] = B4_DIE;
     arg[1] = (u8)((r == SURFACE_TYPE_LAVA ? 0 : 1) | (dy > 31 ? 31 : dy) << 2);
     coop_b4_put_xyz(&o->m_pos, arg + 2);
-    coop_b4_send(s_b4.wid, arg, 7);
+    if (o->actor_id_value == PROFILE_DONKETU) {
+        coop_b4_dk_of(w)->gone = 1;
+        coop_b4_send_dk(w, arg, 7);
+    } else {
+        coop_b4_send(w, arg, 7);
+    }
 }
 /* check_mario_collision, and our player's doing out (its answer: B4_KNOCK, B4_MEGA; for one of the
    Big Bully's three, code B4_MKNOCK | k on the Big Bully's id w) */
@@ -306,7 +360,12 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
         arg[0] = B4_MEGA;
         arg[1] = (u8)(s_w.s.me & 3);
         coop_w_put16(arg + 2, (u16)o->m_prev_angle.y);
-        coop_b4_send(w, arg, 4);
+        if (o->actor_id_value == PROFILE_DONKETU) {
+            coop_b4_dk_of(w)->gone = 1;
+            coop_b4_send_dk(w, arg, 4);
+        } else {
+            coop_b4_send(w, arg, 4);
+        }
         return;
     }
     if (t.m_state != daOts_c::STATE_KNOCKED_BACK || st0 == daOts_c::STATE_KNOCKED_BACK)
@@ -317,6 +376,11 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     arg[3] = (u8)((u32)o->m_horz_speed >> 12);
     coop_w_put16(arg + 4, (u32)(o->m_pos.x >> 12));
     coop_w_put16(arg + 6, (u32)(o->m_pos.z >> 12));
+    if (o->actor_id_value == PROFILE_DONKETU) {
+        coop_b4_send_dk(w, arg, 4); /* (its decider plays it, or we decide: its line's mis holds ours
+                                       against its decider's older snapshots meanwhile) */
+        return;
+    }
     coop_b4_send(w, arg, 4);
     if (code == B4_KNOCK)
         s_b4.lock = COOP_B4_LOCK;
@@ -353,9 +417,15 @@ static daOts_c *coop_b4_minion_find(daOts_c *boss, int k) {
    or one of the Big Bully's three, and its answer out; the others' retail */
 static void coop_b4_ots_contact_h(daOts_c *o) {
     daOts_c *boss = 0;
+    CoopWid w;
     int mk;
     if (coop_b4_ots_shared(o)) {
         coop_b4_ots_contact(o, s_b4.wid, B4_KNOCK);
+        return;
+    }
+    w = coop_b4_dk(o);
+    if (w != COOP_WID_NONE) {
+        coop_b4_ots_contact(o, w, B4_KNOCK);
         return;
     }
     mk = coop_b4_minion(o, &boss);
@@ -370,10 +440,13 @@ static void coop_b4_ots_floor_h(daOts_c *o) {
     daOts_c::BullyTail &t = o->tail();
     daOts_c *boss = 0;
     s32 st0 = t.m_state;
+    CoopWid w = coop_b4_dk(o);
     int mk;
     if (s_w.on && (o->actor_id_value == PROFILE_BOSS_DONKETU || o->actor_id_value == PROFILE_ICE_DONKETU)
-        && coop_world_wid(o) != COOP_WID_NONE) {
-        coop_b4_ots_floor(o);
+        && coop_world_wid(o) != COOP_WID_NONE)
+        w = coop_world_wid(o);
+    if (w != COOP_WID_NONE) {
+        coop_b4_ots_floor(o, w);
         return;
     }
     mk = coop_b4_minion(o, &boss);
@@ -401,8 +474,9 @@ static void coop_b4_bully_put(const dActor_c *a, u8 *d) {
     d[10] = (u8)((t.m_state & 7) | (t.m_hop_count & 3) << 3 | coop_b4_ots_anim(o) << 5);
     d[11] = (u8)(o->m_state_timer > 255 ? 255 : o->m_state_timer);
 }
-static void coop_b4_bully_take(dActor_c *a, const u8 *d, s32 age) {
-    daOts_c *o = (daOts_c *)a;
+/* toward its decider's snapshot: *mis its snapshots in another state in a row; lock: a boss's (our
+   answer held while s_b4.lock runs) */
+static void coop_b4_ots_take(daOts_c *o, const u8 *d, s32 age, u8 *mis, int lock) {
     daOts_c::BullyTail &t = o->tail();
     s32 st = d[10] & 7, an = d[10] >> 5, hs = (s32)(s8)d[8] << 12, vy = (s32)(s8)d[9] << 12;
     s16 c = (s16)(d[7] << 8 | 0x80), ang = (s16)(d[6] << 8 | 0x80);
@@ -410,7 +484,7 @@ static void coop_b4_bully_take(dActor_c *a, const u8 *d, s32 age) {
     if (!coop_b4_ots_active(o) || o->m_death_state != 0 || t.m_state >= daOts_c::STATE_DYING
         || st >= daOts_c::STATE_DYING)
         return; /* (dying: its own way, from the authority's event) */
-    if (s_b4.lock) {
+    if (lock && s_b4.lock) {
         if (st != t.m_state || coop_b4_adiff(o->m_prev_angle.y, c) > 0x2000) {
             B4_ST(15);
             return; /* (ours shown until the authority's snapshot has it too) */
@@ -420,7 +494,7 @@ static void coop_b4_bully_take(dActor_c *a, const u8 *d, s32 age) {
     }
     if (st != t.m_state) {
         B4_ST(15);
-        if (++s_b4.mis < COOP_B4_MIS)
+        if (++*mis < COOP_B4_MIS)
             return;
         t.m_state = st; /* (its state, after a few: a turn, a ledge we did not see) */
         t.m_hop_count = (u8)((d[10] >> 3) & 3);
@@ -429,9 +503,13 @@ static void coop_b4_bully_take(dActor_c *a, const u8 *d, s32 age) {
             o->m_anm_model.set_anim(coop_b4_bca(o, an), ANIM_LOOP, st == daOts_c::STATE_CHASE ? 0x2000 : FX32_ONE, 0);
         B4_ST(3);
     }
-    s_b4.mis = 0;
+    *mis = 0;
     coop_b4_ease(o, d, c, hs, age);
     coop_b4_ease_rest(o, ang, c, hs, vy);
+}
+static void coop_b4_bully_take(dActor_c *a, const u8 *d, s32 age) { coop_b4_ots_take((daOts_c *)a, d, age, &s_b4.mis, 1); }
+static void coop_b4_dk_take(dActor_c *a, const u8 *d, s32 age) {
+    coop_b4_ots_take((daOts_c *)a, d, age, &coop_b4_dk_of(coop_world_wid(a))->mis, 0);
 }
 /* a Bully knocked back by another console's player (B4_KNOCK, B4_MKNOCK): from where it was there,
    carried as far as it slid since; 0: retail's no (no second knock while knocked back) */
@@ -457,10 +535,16 @@ static int coop_b4_knock_in(daOts_c *o, const CoopWorldEv *e) {
         o->play_shell_hit_sound();
     return 1;
 }
-/* a Bully's fall (B4_DIE, B4_MDIE): where it fell there, as check_floor_death has it */
+/* a Bully's fall (B4_DIE, B4_MDIE): where it fell there, as check_floor_death has it; gone at once
+   for a newcomer (B4_DIE how 2: it fell long ago) */
 static void coop_b4_die_in(daOts_c *o, const CoopWorldEv *e) {
     daOts_c::BullyTail &t = o->tail();
     FxVec3 p;
+    if ((e->arg[1] & 3) == 2) {
+        t.m_state = daOts_c::STATE_REMOVE;
+        o->m_state_timer = 0;
+        return;
+    }
     coop_b4_get_xyz(e->arg + 2, &p);
     o->m_pos = p;
     o->m_prev_pos = p;
@@ -503,8 +587,9 @@ static void coop_b4_minion_in(daOts_c *boss, const CoopWorldEv *e) {
     }
     B4_ST(5);
 }
-/* a Bully's event: another console's answer (its player's doing), or the authority's fall */
-static void coop_b4_bully_in(daOts_c *o, const CoopWorldEv *e) {
+/* a Bully's event: another console's answer (its player's doing), or its decider's fall (dk: another
+   Bully's line, 0: a boss) */
+static void coop_b4_bully_in(daOts_c *o, const CoopWorldEv *e, CoopB4Dk *dk) {
     daOts_c::BullyTail &t = o->tail();
     FxVec3 p;
     if (o->actor_id_value == PROFILE_BOSS_DONKETU && (e->arg[0] & 3) != 0
@@ -541,17 +626,27 @@ static void coop_b4_bully_in(daOts_c *o, const CoopWorldEv *e) {
         ParticleFx::EffectSystem::new_simple(PTCL_KNOCK_AWAY_A, p.x, p.y, p.z);
         ParticleFx::EffectSystem::new_simple(PTCL_KNOCK_AWAY_B, p.x, p.y, p.z);
         o->play_hit_sound();
+        if (dk != 0)
+            dk->gone = 1;
         break;
     case B4_DIE:
         coop_b4_die_in(o, e);
         B4_ST(8);
-        s_b4.mis = 0;
-        s_b4.lock = 0;
+        if (dk != 0) {
+            dk->gone = 1;
+            dk->mis = 0;
+        } else {
+            s_b4.mis = 0;
+            s_b4.lock = 0;
+        }
         return;
     default:
         return;
     }
-    s_b4.mis = 0;
+    if (dk != 0)
+        dk->mis = 0;
+    else
+        s_b4.mis = 0;
     B4_ST(5);
 }
 
@@ -560,26 +655,41 @@ static void coop_b4_boss_event(dActor_c *a, const CoopWorldEv *e) {
     if (e->type != COOP_WEV_CLASS)
         return;
     s_b4.hot = COOP_B4_HOT;
-    coop_b4_bully_in((daOts_c *)a, e);
+    coop_b4_bully_in((daOts_c *)a, e, 0);
+}
+static void coop_b4_dk_event(dActor_c *a, const CoopWorldEv *e) {
+    if (e->type != COOP_WEV_CLASS || ((daDonketu_c *)a)->m_big_bully_id != 0)
+        return;
+    coop_b4_bully_in((daOts_c *)a, e, coop_b4_dk_of(coop_world_wid(a)));
 }
 /* (coop_world_pkg_meet) our player met a boss: its answer goes out, not the core's COOP_WEV_HIT */
 static int coop_b4_meet(const dActor_c *t, int kind) {
     if (kind == 2 || t == 0)
         return 0;
     return t->actor_id_value == PROFILE_BOSS_DONKETU || t->actor_id_value == PROFILE_ICE_DONKETU
-           || t->actor_id_value == PROFILE_KING_DONKETU;
+           || t->actor_id_value == PROFILE_KING_DONKETU || t->actor_id_value == PROFILE_DONKETU;
 }
-/* (the authority, a second after a member came) what is done for good here, again: the Big Bully's
-   three that fell (each one's event again: where it was done already, the event finds nothing to
-   do; the arena's ice: w_b4_ex.inc, on s_b4.tell). 1: the queue was full, the rest later (s_b4.told
-   sent already) */
+/* (the authority, a second after a member came) what is done for good here, again: the other
+   Bullies gone (B4_DIE, gone at once), the Big Bully's three that fell (each one's event again:
+   where it was done already, the event finds nothing to do; the arena's ice: w_b4_ex.inc, on
+   s_b4.tell). 1: the queue was full, the rest later (s_b4.told sent already) */
 static int coop_b4_tell_newcomer(void) {
     dActor_c *a;
     u8 arg[8];
-    int n = 0;
+    int n = 0, k;
+    for (k = 0; k <= COOP_B4_DKN; k++) {
+        if ((k < s_b4dkN || k == COOP_B4_DKN) && s_b4dk[k].gone && s_b4dk[k].wid != COOP_WID_NONE
+            && n++ >= s_b4.told) {
+            MI_CpuClear8(arg, sizeof(arg));
+            arg[0] = B4_DIE;
+            arg[1] = 2; /* (a newcomer's: gone long ago, gone at once) */
+            if (!coop_b4_send_dk(s_b4dk[k].wid, arg, 7))
+                return 1;
+            s_b4.told++;
+        }
+    }
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         CoopWid w = coop_world_wid(a);
-        int k;
         if (w == COOP_WID_NONE)
             continue;
         MI_CpuClear8(arg, sizeof(arg));
@@ -625,6 +735,9 @@ static void coop_b4_frame(void) {
         s_b4.level = s_w.s.level;
         s_b4.wid = COOP_WID_NONE;
         s_b4.lock = s_b4.hot = s_b4.mis = s_b4.ask = s_b4.bypass = s_b4.mdead = s_b4.rejoin = s_b4.tell = 0;
+        s_b4dkN = 0;
+        s_b4dk[COOP_B4_DKN].wid = COOP_WID_NONE;
+        s_b4dk[COOP_B4_DKN].gone = 0;
         B4_DBG(7, 0);
     }
     if (s_w.on && (s_w.s.mask & ~s_b4.mask & 15) != 0) {

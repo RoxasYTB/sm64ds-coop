@@ -534,6 +534,8 @@ extern u16 g_coop_held_st[24];
    (mods/extra/coop_pace.cpp: vblanks, 120 at most: 1 s from our session's start, after 1 s at most waiting for it),
    set by coop_native/clock.inc at a level's first frame with another player there, let go once those in view are in
    phase (or counted down), put back to 0 at the next level's first frame if it still holds */
+/* (G12 27/12 l10) in TTC's random band, 2 s from the level's first frame: TTC's package puts it back after
+   coop_wclk_hold_frame's 1 s from our session's start (coop_world/w_clock_ff.inc, coop_lv27_wclk_hold) */
 extern volatile u8 g_coop_fade_hold;
 int  coop_wclk_unready(const dActor_c *a); /* (w_clock.inc) 1: a CLOCK actor not in its decider's phase yet (the session
                                            or its authority not known, its snapshot to come, its correction due, its

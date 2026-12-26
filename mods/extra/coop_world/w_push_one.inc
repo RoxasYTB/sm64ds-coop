@@ -54,7 +54,7 @@ static void COOP_PB(coop_pb_frame)(void) {
             coop_world_claim(w);
         }
         COOP_PB(s_pb_F) = s_w.s.F;
-    } else if (COOP_PB(s_pb_on) && s_w.s.F - COOP_PB(s_pb_F) > COOP_WH_PUSH_END) {
+    } else if (COOP_PB(s_pb_on) && (u32)(s_w.s.F - COOP_PB(s_pb_F)) > COOP_WH_PUSH_END) {
         COOP_PB(s_pb_on) = 0; /* (our push is over: where it stopped, out, if it is still ours) */
         if ((a = coop_world_find(COOP_PB(s_pb_w))) != 0 && coop_world_owner(COOP_PB(s_pb_w)) == coop_wh_me()) {
             coop_wh_send_at(a, COOP_PB(s_pb_w), COOP_WH_PUSHED, 0);

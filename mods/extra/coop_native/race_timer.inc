@@ -56,14 +56,60 @@ static int coop_race_frames(CourseTimer *t) {
         coop_race_to_clock(t);
     return 0;
 }
+#if COOP_NOLS
+/* 1.4 (WP-R): each player's own timer (each console counts for its own
+   player: no transfer). The slide's goal is our player's stop_timer (in its
+   update: COOP_HOT.nsCur), its get_time just after, the star's 21 s test
+   (daPly_c::check_ground_events): ours comes out and goes out, or none of
+   ours while one is out here (coop_world/w_race.inc). */
+#define COOP_RACE_21S 10996775 /* (retail's test, (t << 6) / 33513982 <= 20: t at most this) */
+#ifndef COOP_WR_SLIDE_LIMIT
+#define COOP_WR_SLIDE_LIMIT COOP_RACE_21S /* (a lab build only may raise it: the star after a slower run) */
+#endif
+static u8 s_race_goal;
+extern "C" int coop_wr_slide_star(const FxVec3 *at); /* (coop_world/w_race.inc) 0: one is out here, none of ours */
+static s64 coop_race_goal(s64 v) {
+    daPly_c *me = coop_world_player(coop_world_me());
+    s_race_goal = 0;
+    if (me != 0 && v >= 0 && v <= COOP_WR_SLIDE_LIMIT) {
+        FxVec3 at = me->m_pos;
+        at.y += 130 << 12;
+        if (!coop_wr_slide_star(&at))
+            return (s64)COOP_RACE_21S * 2; /* (past 21 s: retail puts none) */
+#if COOP_WR_SLIDE_LIMIT != COOP_RACE_21S
+        return COOP_RACE_21S; /* (the lab build's slower run: retail's test passes) */
+#endif
+    }
+    return v;
+}
+/* a START played late (w_race.inc): our timer, running, from the race's start */
+extern "C" void coop_race_since(u32 frames) {
+    if (coop_race_frames(&g_race_timer) && g_race_timer.m_is_running) {
+        s_race.n = frames;
+        s_race.F = s_sync.F;
+    }
+}
+#endif
 extern "C" s64 coop_race_get(CourseTimer *t) {
+    s64 v;
     if (coop_race_frames(t))
-        return t->m_is_running ? (s64)s_race.n * COOP_RACE_TPF : t->m_time;
-    if (!t->m_is_running)
-        return t->m_time;
-    return (s64)OS_GetTick() - t->m_time;
+        v = t->m_is_running ? (s64)s_race.n * COOP_RACE_TPF : t->m_time;
+    else if (!t->m_is_running)
+        v = t->m_time;
+    else
+        v = (s64)OS_GetTick() - t->m_time;
+#if COOP_NOLS
+    if (s_race_goal && t == &g_race_timer)
+        v = coop_race_goal(v);
+#endif
+    return v;
 }
 extern "C" void coop_race_stop(CourseTimer *t) {
+#if COOP_NOLS
+    if (t == &g_race_timer && t->m_is_running && !g_game_paused && coop_world_on() &&
+        COOP_HOT.nsCur == (dActor_c *)coop_world_player(coop_world_me()))
+        s_race_goal = 1; /* (our player's goal, in its update: its 21 s test next) */
+#endif
     if (coop_race_frames(t)) {
         /* the pause menu's stop (g_game_paused just set): the world goes
            on under a session, the timer with it */

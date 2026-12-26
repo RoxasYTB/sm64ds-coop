@@ -6,6 +6,7 @@
    deaths still go out as COOP_WEV_KILL, its meetings with our player as
    COOP_WEV_HIT). */
 #include "coop_world/w_g7a.inc" /* G7a: the puppet as a player (what the world reads, the guards) */
+#include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
 
 /* ---- the level packages (include/coop_world.h CoopLvPkg, CORE-API.md §10): their code in their
    level's overlay, their hooks called after the resident packages', only while it is loaded ---- */

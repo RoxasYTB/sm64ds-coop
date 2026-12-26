@@ -20,8 +20,12 @@
      plates (PLATE), the sunken ship's water (KS_MIZU: DRAIN).
    - a member's arrival: the authority's waters (at once), its switch bits
      and ticking switches (their time), and every member's one-way state.
-   - TTC's band: G1 carries it; coop_wpw_band_out gives ours,
-     coop_wpw_band_in sets the mechanisms again as their start would.
+   - TTC's band: G12 carries it; coop_wpw_band_out gives ours,
+     coop_wpw_band_in takes the authority's, once an arrival (G12's
+     coop_wclk_ttc_band, coordinator 26/12 09:55): TTC's part puts each
+     mechanism in the band's phase, a still one as its start with it would,
+     one that ran here back to its start (G12's replay) or by its decider's
+     whole state.
    - two save flags the others' file brings in (coop_flags.cpp) while we
      are in their level, which retail reads at the object's start only: the
      moat drained (the castle's grounds, 01) and the wing cap's "?" switch
@@ -57,6 +61,7 @@
 #include "game/actors/platform/clockwork_moving_cube.h"
 #include "game/actors/platform/clockwork_hand.h"
 #include "game/actors/platform/clockwork_rotating_block.h"
+#include "engine/math/course_random.h"
 #include "game/actors/object/castle_moat_water.h"
 #include "game/actors/object/question_switch.h"
 #include "engine/save/save_section.h"
@@ -68,14 +73,20 @@
 
 extern u8 g_level_entry_band;
 extern s32 s_event_flags; /* (the level's Event bits: stage_scene.cpp; Event::get_bit, set_bit, clear_bit are its bits alone) */
-/* TTC's band tables (their mechanisms' starts) */
-extern short s_ttc_pendulum_initial_accels[];
-extern short s_ttc_moving_bar_delays[];
-extern u8 s_ttc_rotating_solid_initial_delays[];
+/* TTC's band tables (their mechanisms' starts), retail's types: G12's w_clock.inc, included first, declares them the
+   same (w14/g12; the integrator's a3da714) */
+extern u8 s_ttc_rotating_solid_initial_delays[4];
+extern const s16 s_ttc_pendulum_initial_accels[4];
 extern const int s_ct_mecha04_belt_speeds[4];
+extern const s16 s_ttc_moving_bar_delays[4];
 extern const s16 s_ct_mecha10_step_timers[2][4];
-struct CoopWpwLift { s32 vert_speed; u16 move_timer; }; /* (clockwork_moving_cube.cpp's LiftMotion) */
-extern const CoopWpwLift s_ct_mecha08_lift_motions[4][2];
+#ifndef COOP_TTC_STOPPED /* (no TTC declarations from G12 in this build: ours) */
+struct CoopTtcLift { /* clockwork_moving_cube.cpp's LiftMotion */
+    s32 vert_speed;
+    u16 move_timer;
+};
+extern const CoopTtcLift s_ct_mecha08_lift_motions[4][2];
+#endif
 
 #define COOP_WPW_PROFILE_TT_FUTA 104 /* (not in profile_ids.h: between HM_BASKET and TT_WATER) */
 #define COOP_WPW_PROFILE_CT_MECHA12L 121
@@ -137,7 +148,7 @@ typedef struct CoopWpwView { /* (lab: /api/mem at the xMAP's g_coop_wpw_view) */
 extern "C" {
 u32 g_coop_wpw_st[16]; /* 0 events queued 1 sent 2 dropped 3 taken 4 water asks out 5 water fulls out 6 water taken
                           7 asks refused 8 bits out 9 bits taken 10 presses out 11 presses played 12 arrivals (ours)
-                          13 one-way states out 14 one-way played 15 band set again */
+                          13 one-way states out 14 one-way played 15 bands taken (TTC's part: once an arrival) */
 CoopWpwView g_coop_wpw_view;
 u32 g_coop_wpw_test; /* (lab, cmd 6) code | n << 8: 1 the switch of Event bit n pressed, 2 pillar n pounded, 3 the
                         cork pounded, 4 plate n touched, 5 the ship's chests open, 6 band n taken (as G12's clock
@@ -156,7 +167,7 @@ static struct {
     u8 lvlOk, gen;                 /* gen: this level start's number (never 0: a level part's BSS starts at 0) */
     u8 on, mem, auth, burstMem, monoMem;
     u8 arr;                        /* COOP_WPW_A_*: this frame's, for the level's part */
-    u8 band;                       /* 1: the authority's band taken here (TTC's part: its mechanisms set again) */
+    u8 band;                       /* 1: the authority's band taken here (TTC's part: its mechanisms in its phase) */
     u8 outH, outN;
     u16 F;
     u16 ev;                        /* the level's bits our events own (its part sets them: coop_world_pkg_evbits) */
@@ -347,9 +358,10 @@ static void coop_wpw_frame(void) { /* (coop_world_pkg_frame, classes.inc; the le
     coop_wpw_view();
 }
 
-/* ---- TTC's band (G12 carries it: HOOKS.md, lots/wpw.md): TTC's part sets its mechanisms again ---- */
+/* ---- TTC's band (G12 carries it: HOOKS.md, lots/wpw.md): TTC's part puts its mechanisms in its phase ---- */
 extern "C" u8 coop_wpw_band_out(void) { return g_level_entry_band; }
-/* the authority's band, taken after our level's start (WDW's pool follows the authority's water, not the band) */
+/* the authority's band, taken after our level's start, once an arrival (G12's coop_wclk_ttc_band: its mechanisms stand
+   one frame more, TTC's part runs before they go); WDW's pool follows the authority's water, not the band */
 extern "C" void coop_wpw_band_in(u8 band) {
     if (band > 3 || band == g_level_entry_band)
         return;
@@ -1054,17 +1066,20 @@ CoopLvPkg coop_lv25_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, coop_
 #undef WPW_SW_TIMED
 #pragma section coop_lv25 end
 
-/* ---- 27 TTC: the authority's band taken (coop_wpw_band_in): the mechanisms set again as their start
-   (init_resources) would have with it ---- */
-#ifdef COOP_ACTOR_TICK
-#define COOP_WPW_TICK0(a) (COOP_ACTOR_TICK(a) = 0) /* (set back to its start: G12's clock brings it to the authority's tick) */
+/* ---- 27 TTC: the authority's band taken (coop_wpw_band_in, once an arrival; WP-W owns the mechanisms' state then,
+   coordinator 26/12 09:55): each mechanism in the band's phase. One still at its start (its local tick 0: it never ran
+   here, G12's hold) gets what its start (init_resources) read of the band; G12's clock then replays it to its decider's
+   tick. One that ran here ran in our old band: a pendulum, a bar or a cube goes back to its start in this one, its
+   tick 0, for that replay; a belt, a hand or a rotating block asks its decider's whole state (G12's net, coop_wclk_copy:
+   every band mechanism is under its 0x5a0 bytes). The same in every band: the random one's draws (a belt's way, a
+   hand's step, a block's wait, a pendulum's pull, a bar's or a cube's timer) are all in their Behavior(), which G12's
+   clock seeds by its tick (coop_native/clock.inc's coop_wclk_rng, w14/g12): a replay draws as its decider did ---- */
+#ifdef coop_wclk_tick
+#define COOP_WPW_TICK(a) coop_wclk_tick(a)         /* (G12's, 21 bits) */
+#define COOP_WPW_TICK0(a) coop_wclk_tick_set(a, 0) /* (its CamBits kept) */
 #else
-#define COOP_WPW_TICK0(a) ((void)0)
-#endif
-#ifdef COOP_WCLK_COPY
-#define COOP_WPW_COPY(a) coop_wclk_copy(a) /* (G12, 8c8f4fc: what its start does not set again, its whole state from its decider) */
-#else
-#define COOP_WPW_COPY(a) ((void)0)
+#define COOP_WPW_TICK(a) ((u32)COOP_ACTOR_TICK(a))
+#define COOP_WPW_TICK0(a) (COOP_ACTOR_TICK(a) = 0)
 #endif
 #pragma section coop_lv27 begin
 static void coop_lv27_wpw_frame(void) {
@@ -1076,46 +1091,70 @@ static void coop_lv27_wpw_frame(void) {
     WPW_ST(15);
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         u16 pr = a->actor_id_value;
-        if (a->should_be_killed)
+        int ran, k = pr == PROFILE_CT_MECHA03                               ? 1  /* the pendulums */
+                   : pr == PROFILE_CT_MECHA04L || pr == PROFILE_CT_MECHA04S ? 2  /* the belts */
+                   : pr == PROFILE_CT_MECHA05                               ? 3  /* the bars */
+                   : pr == PROFILE_CT_MECHA08A || pr == PROFILE_CT_MECHA08B ? 4  /* the lifting cubes */
+                   : pr == PROFILE_CT_MECHA10 || pr == COOP_WPW_PROFILE_CT_MECHA12L || pr == PROFILE_CT_MECHA12S ? 5 /* the hands */
+                   : pr == PROFILE_CT_MECHA01 || pr == PROFILE_CT_MECHA02   ? 6  /* the rotating blocks */
+                   : 0; /* (the others' start reads no band) */
+        if (k == 0 || a->should_be_killed)
             continue;
-        if (pr == PROFILE_CT_MECHA03) {
-            daObjCtMecha03_c *p = (daObjCtMecha03_c *)a;
-            p->m_swing_dir = 1;
-            p->m_swing_accel = s_ttc_pendulum_initial_accels[band];
-            p->m_swing_angle = (s16)DEG(35.706);
-            p->m_swing_speed = 0;
-            p->m_angle.z = p->m_swing_angle;
-            p->m_mesh_collider.set_before_clsn_callback(band != 3 ? &dBgW::update_pos_with_transform : 0);
+        ran = COOP_WPW_TICK(a) != 0;
+        if (k == 1) /* (3: stopped, no collision move) */
+            ((daObjCtMecha03_c *)a)->m_mesh_collider.set_before_clsn_callback(band != 3 ? &dBgW::update_pos_with_transform : 0);
+        if (ran && (k == 1 || k == 3 || k == 4)) { /* back to its start in this band, for the replay */
+            /* (every member its behavior() writes, as its init_resources leaves it: G12's audit 10:16) */
+            if (k == 1) {
+                daObjCtMecha03_c *p = (daObjCtMecha03_c *)a;
+                p->m_swing_dir = 1;
+                p->m_swing_accel = s_ttc_pendulum_initial_accels[band];
+                p->m_swing_angle = (s16)DEG(35.706);
+                p->m_swing_speed = 0;
+                p->m_sound_timer = 0;
+                p->m_pause_timer = 0;
+                p->m_angle.z = p->m_swing_angle;
+            } else if (k == 3) {
+                daObjCtMecha05_c *p = (daObjCtMecha05_c *)a;
+                int seed = g_actor_rng.value;
+                p->reset_to_home(); /* (its state, travel, speed, place, timer) */
+                g_actor_rng.value = seed; /* (the random band's draw there: not ours to take) */
+                p->m_state_timer = (u16)s_ttc_moving_bar_delays[band]; /* (its init's, in every band) */
+                p->m_prev_travel = 0;
+            } else {
+                daObjCtMecha08_c *p = (daObjCtMecha08_c *)a;
+                p->m_pos = p->m_home_pos;
+                p->m_move_dir = 0;
+                p->m_move_timer = s_ct_mecha08_lift_motions[band][0].move_timer;
+                p->m_speed.y = s_ct_mecha08_lift_motions[band][0].vert_speed;
+            }
             COOP_WPW_TICK0(a);
-        } else if (pr == PROFILE_CT_MECHA04L || pr == PROFILE_CT_MECHA04S) {
+            continue;
+        }
+        /* what its start read of the band (one that ran: until its copy comes) */
+        if (k == 1) {
+            ((daObjCtMecha03_c *)a)->m_swing_accel = s_ttc_pendulum_initial_accels[band];
+        } else if (k == 2) {
             daObjCtMecha04_c *p = (daObjCtMecha04_c *)a;
             p->m_target_belt_speed = s_ct_mecha04_belt_speeds[band];
             p->m_belt_speed = p->m_target_belt_speed;
             p->m_texture_transformer.speed = p->m_belt_speed;
-            COOP_WPW_COPY(a);
-        } else if (pr == PROFILE_CT_MECHA05) {
-            daObjCtMecha05_c *p = (daObjCtMecha05_c *)a;
-            p->m_state = 0;
-            p->m_pos = p->m_home_pos;
-            p->m_state_timer = (u16)s_ttc_moving_bar_delays[band];
-            COOP_WPW_TICK0(a);
-        } else if (pr == PROFILE_CT_MECHA08A || pr == PROFILE_CT_MECHA08B) {
+        } else if (k == 3) {
+            ((daObjCtMecha05_c *)a)->m_state_timer = (u16)s_ttc_moving_bar_delays[band];
+        } else if (k == 4) {
             daObjCtMecha08_c *p = (daObjCtMecha08_c *)a;
-            p->m_pos = p->m_home_pos;
-            p->m_move_dir = 0;
-            p->m_move_timer = s_ct_mecha08_lift_motions[band][0].move_timer;
-            p->m_speed.y = s_ct_mecha08_lift_motions[band][0].vert_speed;
-            COOP_WPW_TICK0(a);
-        } else if (pr == PROFILE_CT_MECHA10 || pr == COOP_WPW_PROFILE_CT_MECHA12L || pr == PROFILE_CT_MECHA12S) {
+            p->m_move_timer = s_ct_mecha08_lift_motions[band][p->m_move_dir & 1].move_timer;
+            p->m_speed.y = s_ct_mecha08_lift_motions[band][p->m_move_dir & 1].vert_speed;
+        } else if (k == 5) {
             daObjCtMecha10_c *p = (daObjCtMecha10_c *)a;
             p->m_step_timer = (u16)s_ct_mecha10_step_timers[p->m_rotation_state & 1][band];
-            COOP_WPW_COPY(a);
-        } else if (pr == PROFILE_CT_MECHA01 || pr == PROFILE_CT_MECHA02) {
+        } else {
             daObjCtRotateBlock_c *p = (daObjCtRotateBlock_c *)a;
             if (p->m_state == 0)
                 p->m_wait_timer = s_ttc_rotating_solid_initial_delays[band];
-            COOP_WPW_COPY(a);
         }
+        if (ran)
+            coop_wclk_copy(a); /* (its decider's whole state) */
     }
 }
 CoopLvPkg coop_lv27_wpw = {COOP_LV_MAGIC, SUBLEVEL_CLOCK_TOWER, {0, 0, 0}, 0, coop_lv27_wpw_frame, 0, 0, 0, 0, 0};

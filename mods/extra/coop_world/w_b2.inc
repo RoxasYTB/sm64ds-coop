@@ -612,13 +612,14 @@ B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)
 #pragma section coop_lv07 begin
 /* ---- King Whomp ---- */
 /* his back ignores a puppet: its pound and its coins are its own console's */
-#pragma thumb off
+#pragma push
+#pragma thumb off /* (ARM: the game's code calls it through its collider's stood_on_callback) */
 extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
     if (other != 0 && coop_world_is_puppet(other))
         return;
     daBtn_c::on_stood_upon(c, owner, other);
 }
-#pragma thumb on
+#pragma pop
 static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     if (b->m_moving_mesh_collider.stood_on_callback == (on_stood_upon)daBtn_c::on_stood_upon)

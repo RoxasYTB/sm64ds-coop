@@ -526,8 +526,9 @@ extern u16 g_coop_held_st[20];
    level then). */
 #define COOP_WID_DOORS 448 /* (the lowest it may give: 64 at most) */
 /* (G12) the stage's fade in held while the mechanisms in view come into phase: dead's g_coop_fade_hold
-   (mods/extra/coop_pace.cpp: vblanks, 60 at most), set by coop_native/clock.inc at a level's first frame with
-   another player there, let go once those in view are in phase (or counted down) */
+   (mods/extra/coop_pace.cpp: vblanks, 120 at most: 1 s from our session's start, after 1 s at most waiting for it),
+   set by coop_native/clock.inc at a level's first frame with another player there, let go once those in view are in
+   phase (or counted down), put back to 0 at the next level's first frame if it still holds */
 extern volatile u8 g_coop_fade_hold;
 int  coop_wclk_unready(const dActor_c *a); /* (w_clock.inc) 1: a CLOCK actor not in its decider's phase yet (the session
                                            or its authority not known, its snapshot to come, its correction due, its

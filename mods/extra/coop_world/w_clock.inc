@@ -10,7 +10,7 @@
    updated again in the same frames, COOP_WCLK_RUNS at most a frame, till both
    lags match; one whose lag is smaller holds a frame. Then both run the same
    updates at the same frames: retail's own code, its randomness drawn by its
-   tick (coop_sync_rng), its stops out of the players' view the same on every
+   tick (coop_native/clock.inc's coop_wclk_rng), its stops out of the players' view the same on every
    console (coop_view_r: every player's view, puppets' too; a copy behind
    catches up while stopped, unseen). A gap too long
    to replay (past COOP_WCLK_COPY_AT) is G2's net's: the whole state from its
@@ -21,15 +21,21 @@
 #define COOP_WCLK_TRANS  60   /* frames (2 s): a snapshot older than this, or of another session frame's count, is dropped */
 #define COOP_WCLK_AHEAD  30   /* frames: or newer than our F by more (a member's clock a few frames behind its authority's: 5 seen in 4P) */
 #define COOP_WCLK_FAR    7200 /* frames (4 min): a gap past this is not replayed */
+#define COOP_WCLK_BAND_WAIT 300 /* frames (10 s): TTC's band not come by then, ours (w_clock_net.inc's TTC wait) */
 /* the lab's counters: 0 snapshots put, 1 taken, 2 dropped (too old, another
    session's), 3 corrections set, 4 frames held, 5 extra updates, 6 bands
    taken, 7 the largest gap seen (frames), 8 taken in phase (same tick at the
    same frame), 9 taken out of phase, 10 copies asked, 11 copies taken, 12
-   copies sent (as the decider), 13 copy records sent */
+   copies sent (as the decider), 13 copy records sent, 14 frames TTC's
+   mechanisms stood at our last arrival (its band's wait), 15 their starts set
+   again (its band), 16 bands come once they ran (their states asked) */
 extern "C" {
-u32 g_coop_wclk_st[14];
+u32 g_coop_wclk_st[17];
 u8 g_coop_wclk_n;  /* corrections due (each CLOCK actor's gate reads it: 0, nothing to look up) */
 u8 g_coop_wclk_cp; /* 1: a copy here stands still while its state comes (coop_wclk_held) */
+u8 g_coop_wclk_bh; /* TTC's band at our arrival: 1 our CLOCK actors there stand at their start (from the level change
+                      on, coop_native/clock.inc) till TTC's net lets them go (w_clock_net.inc), 2 the authority's came:
+                      what their start read of it set again first, 0 they run */
 }
 static void coop_world_pkg_clock_ev(dActor_c *a, const CoopWorldEv *e); /* (classes.inc, HOOKS.md g12-clock-ev) a
                  COOP_WEV_STATE / COOP_WEV_CLASS about a CLOCK actor that is not G12's (G6's 0xf0, 0xf1) */
@@ -76,6 +82,27 @@ static struct { /* (one place: Thumb's literals) */
 #endif
 } s_wc;
 
+#if COOP_WCLK_COPY == 2
+/* (TTC's net, w_clock_net.inc: what its mechanisms' starts read of its band) */
+#include "game/actors/platform/clockwork_rotating_block.h"
+#include "game/actors/platform/clockwork_pendulum.h"
+#include "game/actors/platform/clockwork_conveyor_belt.h"
+#include "game/actors/platform/clockwork_moving_bar.h"
+#include "game/actors/platform/clockwork_moving_cube.h"
+#include "game/actors/platform/clockwork_hand.h"
+#define COOP_TTC_STOPPED 3 /* (CLOCK_SETTING_STOPPED: the clock's hand at 12) */
+extern s8 g_next_sublevel; /* (stage_scene.cpp: the level a change goes to, -1 none) */
+struct CoopTtcLift { /* clockwork_moving_cube.cpp's LiftMotion */
+    s32 vert_speed;
+    u16 move_timer;
+};
+extern u8 s_ttc_rotating_solid_initial_delays[4];      /* (their tables: TTC's actors' overlays) */
+extern const s16 s_ttc_pendulum_initial_accels[4];
+extern const int s_ct_mecha04_belt_speeds[4];
+extern const s16 s_ttc_moving_bar_delays[4];
+extern const CoopTtcLift s_ct_mecha08_lift_motions[4][2];
+extern const s16 s_ct_mecha10_step_timers[2][4];
+#endif
 #ifndef COOP_WPW_BAND /* (WP-W's coop_wpw_band_out / coop_wpw_band_in, include/coop_world.h: until then, the band alone) */
 extern unsigned char g_level_entry_band;
 static u8 coop_wpw_band_out(void) { return g_level_entry_band; }
@@ -140,6 +167,7 @@ static void coop_wclk_out_end(void) {
 extern "C" int coop_wclk_held(const dActor_c *a) {
     return s_wc.in.st == 2 && coop_world_wid(a) == s_wc.in.wid;
 }
+
 /* (WP-W, after band_in: what its start did not set again) its state from its decider */
 extern "C" void coop_wclk_copy(const dActor_c *a) {
     coop_wclk_need(coop_world_wid(a));
@@ -307,14 +335,15 @@ static int coop_wclk_want(const dActor_c *a) {
     X(PROFILE_WATER_HAKIDASI, w) X(PROFILE_WATER_TATUMAKI, w) X(PROFILE_WATER_SUIKOMI, w) \
     X(PROFILE_BIRIKYU, w) X(PROFILE_SNOWMAN_BREATH, w) X(PROFILE_CLOCK_SHORT, w) X(PROFILE_CLOCK_LONG, w) \
     X(PROFILE_CLOCK_HURIKO, w) X(PROFILE_TORNADO, w) X(PROFILE_ONIMASU, w) X(PROFILE_SLIDE_BOX, w) \
-    X(PROFILE_OBJ_SHELL, w) X(PROFILE_OBJ_FLAMETHROWER, w) \
+    X(PROFILE_OBJ_SHELL, w) X(PROFILE_OBJ_FLAMETHROWER, w) X(PROFILE_SL_ICEBLOCK, w) \
     /* (G6's: still till a passenger, its start the passenger's console's) */ \
     X(PROFILE_RC_TIKUWA, w) X(PROFILE_BK_LIFT01, w) X(PROFILE_RC_CARPET, w) X(PROFILE_DP_LIFT, w) X(PROFILE_KM2_AGARU, w)
 #define COOP_WCLK_B(p, w) | ((p) >> 5 == (w) ? 1u << ((p) & 31) : 0u)
 #define COOP_WCLK_W(w) (0u COOP_WCLK_PROFILES(COOP_WCLK_B, w))
-static const u32 s_wclk_bits[12] = {COOP_WCLK_W(0), COOP_WCLK_W(1), COOP_WCLK_W(2), COOP_WCLK_W(3), COOP_WCLK_W(4), COOP_WCLK_W(5),
-                                    COOP_WCLK_W(6), COOP_WCLK_W(7), COOP_WCLK_W(8), COOP_WCLK_W(9), COOP_WCLK_W(10), COOP_WCLK_W(11)};
-extern "C" int coop_wclk_is(u32 id) { return id < 384 && (s_wclk_bits[id >> 5] >> (id & 31) & 1); }
+extern "C" const u32 g_coop_wclk_bits[12] = {COOP_WCLK_W(0), COOP_WCLK_W(1), COOP_WCLK_W(2), COOP_WCLK_W(3), COOP_WCLK_W(4),
+                                              COOP_WCLK_W(5), COOP_WCLK_W(6), COOP_WCLK_W(7), COOP_WCLK_W(8), COOP_WCLK_W(9),
+                                              COOP_WCLK_W(10), COOP_WCLK_W(11)};
+extern "C" int coop_wclk_is(u32 id) { return id < 384 && (g_coop_wclk_bits[id >> 5] >> (id & 31) & 1); }
 static const CoopWorldClass s_wclk_class = {0, COOP_WCLK_LEN, COOP_WCF_TICK | COOP_WCF_ALWAYS, coop_wclk_put, coop_wclk_take, COOP_WCLK_EVENT, coop_wclk_want};
 #if COOP_WCLK_COPY == 2
 static const CoopWorldClass *coop_world_lv_class(u16 profile); /* (classes.inc) */

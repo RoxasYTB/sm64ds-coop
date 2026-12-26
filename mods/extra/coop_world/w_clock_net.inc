@@ -244,11 +244,120 @@ static void WCN(ask)(void) {
     s_wc.in.t = s_w.s.F;
     g_coop_wclk_st[10]++;
 }
+#if COOP_WCN_NUM == 27
+/* (TTC's net alone, this overlay's bss: 0 at each load) our arrival looked
+   at; a band come once our mechanisms ran (their whole states asked); the
+   frames they stood for its band */
+static u8 s_ttc_go, s_ttc_late;
+static u16 s_ttc_wait;
+/* each frame (coop_native/clock.inc: our mechanisms stand from the level
+   change on, g_coop_wclk_bh 1): at our arrival, nobody whose band can be
+   TTC's, they go; else at the band's coming (coop_wclk_ttc_take), or once we
+   are the authority (every member known), nobody is left to wait for, or
+   after COOP_WCLK_BAND_WAIT frames (ours: a band later asks for their states) */
+static void coop_wclk_ttc_wait(void) {
+    if (g_next_sublevel >= 0) { /* (a level comes, TTC again too) */
+        s_ttc_go = 0;
+        s_ttc_wait = 0;
+        return;
+    }
+    if (!s_ttc_go) {
+        s_ttc_go = 1;
+        if (g_coop_wclk_bh == 1 && !(coop_native() && coop_wclk_band_others(1)))
+            g_coop_wclk_bh = 0;
+    }
+    if (g_coop_wclk_bh == 1 && (++s_ttc_wait > COOP_WCLK_BAND_WAIT || (s_w.on && s_w.authMask != 0xff && s_w.auth == (s_w.s.me & 3)) ||
+                                !coop_wclk_band_others(s_ttc_wait < COOP_WAUTH_TIE + 32)))
+        g_coop_wclk_bh = 0;
+    if (g_coop_wclk_bh == 0 && s_ttc_wait != 0) {
+        g_coop_wclk_st[14] = s_ttc_wait; /* (the lab's) */
+        s_ttc_wait = 0;
+    }
+}
+/* (TTC's class's take) a snapshot's band (d[3], its decider's): while our
+   mechanisms stand, theirs at once (what their start read of it set again
+   by this net, coop_wclk_ttc_band), or ours the same (they go); taken once
+   they ran (coop_wclk_take's), their whole states asked */
+static void coop_wclk_ttc_take(dActor_c *a, const u8 *d, s32 age) {
+    u8 b = coop_wpw_band_out();
+    if (g_coop_wclk_bh == 1) {
+        if (d[3] != b) {
+            coop_wpw_band_in(d[3]);
+            s_wc.bandT = 60;
+            g_coop_wclk_st[6]++;
+            b = d[3];
+            g_coop_wclk_bh = 2;
+        } else {
+            g_coop_wclk_bh = 0;
+        }
+    }
+    coop_wclk_take(a, d, age);
+    if (coop_wpw_band_out() != b)
+        s_ttc_late = 1;
+}
+#define COOP_WCN_TAKE coop_wclk_ttc_take
+/* (TTC's net alone) TTC's band come from its authority (coop_wclk_ttc_take):
+   our mechanisms still at their start (g_coop_wclk_bh 2: they stood since
+   their spawn, tick 0) get what their start (init_resources) read of it
+   again, as their start with it would have (one whose whole state came
+   meanwhile has its decider's: left as it is); once they ran (a band come
+   later, s_ttc_late) each asks for its whole state */
+static void coop_wclk_ttc_band(void) {
+    dActor_c *a;
+    u32 b = g_level_entry_band & 3;
+    int late = g_coop_wclk_bh != 2;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+        u32 id = a->actor_id_value;
+        if (id < PROFILE_CT_MECHA01 || id > PROFILE_CT_MECHA12S || a->should_be_killed)
+            continue;
+        if (late) {
+            coop_wclk_need(coop_world_wid(a)); /* (every mechanism: the turntables', beams' and spinners' updates read it too) */
+            continue;
+        }
+        if (id == PROFILE_CT_MECHA06 || id == PROFILE_CT_MECHA07 || id == PROFILE_CT_MECHA09 || id == PROFILE_CT_MECHA11)
+            continue; /* (its start reads no band) */
+        if (COOP_ACTOR_TICK(a) != 0)
+            continue; /* (copied while it stood: G2's net) */
+        if (id <= PROFILE_CT_MECHA02) { /* the rotating blocks */
+            ((daObjCtRotateBlock_c *)a)->m_wait_timer = s_ttc_rotating_solid_initial_delays[b];
+        } else if (id == PROFILE_CT_MECHA03) { /* the pendulums */
+            daObjCtMecha03_c *p = (daObjCtMecha03_c *)a;
+            p->m_swing_accel = s_ttc_pendulum_initial_accels[b];
+            p->m_mesh_collider.set_before_clsn_callback(b != COOP_TTC_STOPPED ? &dBgW::update_pos_with_transform : (BeforeClsnCallback)0);
+        } else if (id <= PROFILE_CT_MECHA04S) { /* the belts */
+            daObjCtMecha04_c *p = (daObjCtMecha04_c *)a;
+            p->m_target_belt_speed = s_ct_mecha04_belt_speeds[b];
+            p->m_belt_speed = p->m_target_belt_speed;
+            p->m_texture_transformer.speed = p->m_belt_speed;
+        } else if (id == PROFILE_CT_MECHA05) { /* the bars */
+            ((daObjCtMecha05_c *)a)->m_state_timer = (u16)s_ttc_moving_bar_delays[b];
+        } else if (id <= PROFILE_CT_MECHA08B) { /* the lifting cubes */
+            daObjCtMecha08_c *p = (daObjCtMecha08_c *)a;
+            p->m_move_timer = s_ct_mecha08_lift_motions[b][p->m_move_dir].move_timer;
+            p->m_speed.y = s_ct_mecha08_lift_motions[b][p->m_move_dir].vert_speed;
+        } else { /* the hands (CT_MECHA10, 12L, 12S) */
+            daObjCtMecha10_c *p = (daObjCtMecha10_c *)a;
+            p->m_step_timer = (u16)s_ct_mecha10_step_timers[p->m_rotation_state & 1][b];
+        }
+        g_coop_wclk_st[15]++;
+    }
+    if (late)
+        g_coop_wclk_st[16]++;
+    s_ttc_late = 0;
+    if (g_coop_wclk_bh == 2)
+        g_coop_wclk_bh = 0;
+}
+#endif
 /* each frame: a copy asked with no answer, or whose records stopped, asked
    again later; the next one asked every 16 frames */
 static void WCN(net_frame)(void) {
 #if COOP_WCLK_COPY == 2
     s_wc.netF = s_w.s.F; /* (its level's net is here: take's long gaps go to it) */
+#endif
+#if COOP_WCN_NUM == 27
+    if (g_coop_wclk_bh == 2 || s_ttc_late)
+        coop_wclk_ttc_band(); /* (TTC: its band come) */
+    coop_wclk_ttc_wait();
 #endif
     if (s_wc.in.st != 0 && s_w.s.F - s_wc.in.t > (s_wc.in.st == 1 ? 240 : 90))
         WCN(in_end)(0);
@@ -258,11 +367,15 @@ static void WCN(net_frame)(void) {
 #if COOP_WCLK_COPY == 2
 /* its level's CLOCK class: the resident one's, with the net's event
    (coop_wclk_class asks for it, through coop_world_lv_class) */
-static CoopWorldClass WCN(cls_) = {0, COOP_WCLK_LEN, COOP_WCF_TICK | COOP_WCF_ALWAYS, coop_wclk_put, coop_wclk_take, WCN(event), coop_wclk_want};
+#ifndef COOP_WCN_TAKE
+#define COOP_WCN_TAKE coop_wclk_take
+#endif
+static CoopWorldClass WCN(cls_) = {0, COOP_WCLK_LEN, COOP_WCF_TICK | COOP_WCF_ALWAYS, coop_wclk_put, COOP_WCN_TAKE, WCN(event), coop_wclk_want};
 static const CoopWorldClass *WCN(cls)(u16 profile) {
     return coop_wclk_is(profile) ? &WCN(cls_) : 0;
 }
 CoopLvPkg WCN(pkg) = {COOP_LV_MAGIC, COOP_WCN_NUM, {0, 0, 0}, WCN(cls), WCN(net_frame), 0, 0, 0, WCN(stream_out), WCN(stream_in)};
 #endif
+#undef COOP_WCN_TAKE
 #undef WCN_H
 #undef WCN

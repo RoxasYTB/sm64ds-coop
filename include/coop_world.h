@@ -367,7 +367,7 @@ extern u16 g_coop_g7a_blk[];
    F's low byte, the level's band) bring every other copy to the same tick at
    the same session frame: updated again in a frame (behind) or held a frame
    (ahead), its randomness drawn as its decider's was at that tick
-   (coop_sync_rng at that frame). */
+   (coop_sync_rng's stream, seeded by its tick). */
 #define COOP_WCF_TICK 0x80 /* (G12) its phase kept by its tick (above): no owner, its snapshots w_clock.inc's */
 #ifndef COOP_WCLK_COPY
 #define COOP_WCLK_COPY 2 /* G2's net, a CLOCK actor's whole state from its decider: 2 in the overlays of its levels
@@ -384,8 +384,14 @@ void coop_wclk_frame(void);             /* (coop_native/clock.inc) each frame, a
 void coop_wclk_native_frame(void);      /* (coop_world_pkg_frame) coop_native/clock.inc's frame, then coop_wclk_frame */
 extern u8  g_coop_wclk_n;               /* corrections due (0: no CLOCK actor's gate looks further) */
 extern u8  g_coop_wclk_cp;              /* 1: a copy here stands still while its state comes (G2's net) */
-extern u32 g_coop_wclk_st[14];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
-                                           taken in phase, taken out of phase, copies asked, taken, sent, their records */
+extern u32 g_coop_wclk_st[17];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
+                                           taken in phase, taken out of phase, copies asked, taken, sent, their records,
+                                           TTC's band wait at our last arrival (frames), starts set again, bands come late */
+extern u8  g_coop_wclk_bh;              /* TTC's band at our arrival: 1 our CLOCK actors there stand at their start (from
+                                           the level change on) till TTC's net lets them go, 2 the authority's came (what
+                                           their start read set again first), 0 they run */
+extern const u32 g_coop_wclk_bits[12];  /* the CLOCK profiles' bits (coop_wclk_is's mask, read in place by clock.inc's gate) */
+int  coop_wclk_band_others(int trans); /* (coop_native/clock.inc, TTC's overlay: TTC's net alone) someone whose band can be TTC's */
 int  coop_wclk_held(const dActor_c *a); /* 1: its state is coming from its decider (it stands still) */
 int  coop_wclk_is(u32 profile);         /* a CLOCK profile (w_clock.inc's mask) */
 void coop_wclk_copy(const dActor_c *a); /* (WP-W, after coop_wpw_band_in: what its start did not set again) its whole state

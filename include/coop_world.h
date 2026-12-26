@@ -352,10 +352,13 @@ void coop_g7a_play(const CoopWorldEv *e); /* a COOP_WEV_PLY in */
 void coop_g7a_hooks(void);          /* (each stage frame) the guards in */
 int  coop_g7a_guarded(const daPly_c *p); /* 1: the world's calls on p do nothing here (a member's puppet) */
 void coop_g7a_pass(int on);         /* 1 .. 0: our own calls into a puppet's code go through (nested) */
+int  coop_g7a_start_holding(const daPly_c *p); /* (G5's start_holding, first) 1: refused (it returns 0, touches nothing) */
+int  coop_g7a_be_thrown(const daPly_c *p);     /* (G7b's be_thrown, first) 1: refused (it returns at once) */
 int  coop_g7a_flags(int aid);       /* its COOP_WPLY_* (-1: none came yet) */
 /* lab counters (COOP_DEBUG builds only): 0 exposed 3 PLY out 4 PLY in
    5 calls refused (debug: g_coop_g7a_blk, by hook) 6 hooks put in 8 forms changed 9 mega on/off;
-   g_coop_g7a_hk: each hook's (1 in, 2 refused: pc-relative, 3 another's there) */
+   g_coop_g7a_hk: each hook's (1 in, 2 refused: pc-relative, 3 another's there, 4 its rewriter's: start_holding 12,
+   be_thrown 27, their guard coop_g7a_start_holding / coop_g7a_be_thrown) */
 extern u32 g_coop_g7a_st[16];
 extern u8  g_coop_g7a_hk[];
 extern u16 g_coop_g7a_blk[];

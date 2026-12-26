@@ -54,6 +54,7 @@
 #include "game/actors/platform/clockwork_rotating_block.h"
 
 extern u8 g_level_entry_band;
+extern s32 s_event_flags; /* (the level's Event bits: stage_scene.cpp; Event::get_bit, set_bit, clear_bit are its bits alone) */
 /* TTC's band tables (their mechanisms' starts) */
 extern short s_ttc_pendulum_initial_accels[];
 extern short s_ttc_moving_bar_delays[];
@@ -395,24 +396,30 @@ static void coop_lv04_frame(void) {
 CoopLvPkg coop_lv04_wpw = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_B1, {0, 0, 0}, coop_lv04_cls, coop_lv04_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv04 end
 
-/* ---- 06 BoB: its purple switches ---- */
+/* ---- 06 BoB: its purple switch (one, permanent: param 0xff00, bit 0) ---- */
 #pragma section coop_lv06 begin
 #define WPL(x) coop_lv06_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
 #define WPW_SW_TIMED 0
+#define WPW_SW_EV 0 /* (1: its switch's events too, wpw10's copy, ~1.5 KB lean) */
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv06_frame(void) {
     coop_lv06_bframe();
     coop_wpw_flush();
 }
+#if WPW_SW_EV
 CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_lv06_bcls, coop_lv06_frame, 0, coop_lv06_blevel_in, 0, 0, 0};
+#else
+CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, coop_lv06_frame, 0, coop_lv06_blevel_in, 0, 0, 0};
+#endif
 #undef WPL
 #undef WPW_SW
 #undef WPW_MONO
 #undef WPW_SW_N
 #undef WPW_SW_TIMED
+#undef WPW_SW_EV
 #pragma section coop_lv06 end
 
 /* ---- 08 JRB: its purple switches ---- */
@@ -494,21 +501,23 @@ static void coop_lv09_frame(void) {
 CoopLvPkg coop_lv09_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, coop_lv09_cls, coop_lv09_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv09 end
 
-/* ---- 13 HMC: its purple switches ---- */
+/* ---- 13 HMC: its purple switch (one, permanent: param 0xff08, bit 1, area 5) ---- */
 #pragma section coop_lv13 begin
 #define WPL(x) coop_lv13_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
-#define WPW_SW_TIMED 1
+#define WPW_SW_TIMED 0
+#define WPW_SW_EV 0
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv13_frame(void) {
     coop_lv13_bframe();
     coop_wpw_flush();
 }
-CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, coop_lv13_bcls, coop_lv13_frame, 0, coop_lv13_blevel_in, 0, 0, 0};
+CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, 0, coop_lv13_frame, 0, coop_lv13_blevel_in, 0, 0, 0};
 #undef WPL
 #undef WPW_SW
+#undef WPW_SW_EV
 #undef WPW_MONO
 #undef WPW_SW_N
 #undef WPW_SW_TIMED

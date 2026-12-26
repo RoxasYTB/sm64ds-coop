@@ -16057,7 +16057,7 @@ static void coop_g7b_out(daPly_c *p, dActor_c *g, int safe) {
     if (!coop_world_on() || p != g_players[0] || (aid = coop_world_aid_of(g)) < 0)
         return;
     if (safe)
-        coop_g7b_safe(p, g);
+        coop_g7b_safe(p, &p->m_pos);
     coop_g7b_ev(COOP_G7B_ACT_DROP, (u16)aid, &e);
     coop_world_send(&e);
     G7ST(26);
@@ -16150,8 +16150,8 @@ int daPly_c::st_grabbed_init() {
 
 /* sm64ds-coop 1.4 (G7b, mods/extra/coop_world/w_g7b.inc): a puppet our Wario lets go of is thrown on its
  * own console (COOP_G7B_ACT_THROW), any other throw of a puppet is its own console's (G7a's guard,
- * coop_g7a_be_thrown: one owner a retail function), of a body parked here none; ours is let go on Wario's side of the walls and floors
- * between them, over a floor (coop_g7b_safe), then as here. Its first word stays a b (G7a's runtime
+ * coop_g7a_be_thrown: one owner a retail function), of a body parked here none; ours is let go on its last safe place's side of any
+ * wall or floor (coop_g7b_safe), then as here. Its first word stays a b (G7a's runtime
  * guards leave a b as it is); its body, in Thumb, and Wario's hands are in retail's room (the safe
  * place, coop_g7b_safe: w_g7b.inc). */
 #if COOP_NOLS
@@ -16197,7 +16197,7 @@ static void coop_g7b_thrown(daPly_c *p, int h, int v, int ang) {
     if (g != 0 && is_player_actor(g)) {
         FxVec3 c = g->m_pos;
         c.y += FX32_CONST(100);
-        coop_g7b_safe(p, g);
+        coop_g7b_safe(p, &c);
         if (coop_world_on()) {
             if (((daPly_c *)g)->m_held_obj != p)
                 coop_g7b_out(p, g, 0); /* (mashed free: its drop_actor here let go first) */

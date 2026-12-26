@@ -26,6 +26,12 @@
    (COOP_WH_BOOM); every other console's goes off there, its own fuse's
    last frames (the blast's collider, then explode()).
 
+   A puppet on a shell (its truth's state st_shell): the shell here under it,
+   as on its own console (the nearest idle one a player rides, at its ride's
+   start: a spawned shell, a brick block's or a Koopa's, is each console's own,
+   no id), ridden by the puppet: it follows it and puffs out when its truth
+   gets off (daShl_c::st_ridden_main), as there.
+
    A push block is its pusher's while pushed (our player's wall push,
    TerrainContactEvent::notify_wall_pushed: ours, its snapshots), and its
    last place goes out once the push is over (COOP_WH_PUSHED): a level
@@ -41,8 +47,10 @@
    mods/terrain_actor.cpp (the wall push), in Thumb in retail's own room. */
 #include "game/actors/enemy/bob_omb.h"
 #include "game/actors/object/push_block.h"
+#include "game/actors/item/koopa_shell.h"
 
-extern daPly_c::MachineState st_swim;
+extern daPly_c::MachineState st_swim, st_shell;
+extern "C" char s_shell_idle_state[], s_shell_ridden_state[]; /* (koopa_shell.cpp's ShlState records) */
 
 u16 g_coop_held_st[20]; /* (lab) */
 #define HST(i) (g_coop_held_st[i]++)
@@ -57,6 +65,8 @@ u16 g_coop_held_st[20]; /* (lab) */
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
 #define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
 #define COOP_WH_PUSH_END 8    /* frames with no push from our player: its push is over */
+#define COOP_WH_RIDE_NEAR (300 << 12) /* a shell this near a puppet whose ride starts: the one it got on */
+#define COOP_WH_RIDE_LOOK 30  /* frames from a puppet's ride's start a shell is looked for */
 #define COOP_WH_HFLAGS (ACTOR_FLAG_CARRIED | ACTOR_FLAG_HELD | ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED | \
                         ACTOR_FLAG_SWUNG | ACTOR_FLAG_LET_GO)
 
@@ -81,6 +91,8 @@ static struct {
     u16 seen[4];          /* each member's heldWid as last seen, and for how long */
     u16 seenFor[4];
     u16 pushed;           /* the wall our player pushed in the last frame (coop_world_held_pushed): w_push.inc's */
+    u32 rideUid[4];       /* each member's puppet's shell here (its unique_id, 0: none) */
+    u8 rideLook[4];       /* its ride: 0xff none; else the frames left to look for its shell, from its start */
 } s_wh = {{{0}}, -2};
 
 static u8 coop_wh_me(void) { return (u8)(s_w.s.me & 3); }
@@ -122,6 +134,8 @@ static void coop_wh_level(void) {
     MI_CpuClear8(s_wh.seenFor, sizeof(s_wh.seenFor));
     s_wh.lossDue = 0;
     s_wh.pushed = COOP_WID_NONE; /* (another level's wall) */
+    MI_CpuClear8(s_wh.rideUid, sizeof(s_wh.rideUid)); /* (the puppets are new: no shell, drawn at 0) */
+    MI_CpuFill8(s_wh.rideLook, 0xff, sizeof(s_wh.rideLook));
 }
 /* a still where d says (x, y, z units) */
 static void coop_wh_put_at(dActor_c *a, const u8 *d) {
@@ -470,8 +484,61 @@ static void coop_wh_frame(void) {
         }
     }
 }
+/* a puppet whose truth rides (st_shell, its state over the stage's run): the
+   shell here under it, ridden as daShl_c::on_jumped_on has it (its carrier,
+   its ridden state, never clipped), the puppet drawn on top as st_shell_main
+   draws its rider (and at 0 after, as change_state has it). Off it: the shell
+   here puffs out by itself (its carrier is on no shell: st_ridden_main), as
+   its own console's did */
+static void coop_wh_ride(daPly_c *p, int aid) {
+    u32 *uid = &s_wh.rideUid[aid];
+    u8 *look = &s_wh.rideLook[aid];
+    daShl_c *sh;
+    dActor_c *a = 0;
+    s32 best = COOP_WH_RIDE_NEAR;
+    if (p->m_state != &st_shell) {
+        if (*look != 0xff) {
+            *look = 0xff;
+            *uid = 0;
+            p->m_riding_shell = 0;
+            p->m_model_offset_y = 0;
+        }
+        return;
+    }
+    if (*look == 0xff)
+        *look = COOP_WH_RIDE_LOOK;
+    p->m_model_offset_y = FX32_CONST(70);
+    sh = *uid != 0 ? (daShl_c *)dActor_c::find_with_id(*uid) : 0;
+    if (sh != 0 && sh->m_carrier == p)
+        return;
+    *uid = 0;
+    p->m_riding_shell = 0;
+    if (*look == 0)
+        return; /* (none here at its ride's start: it rides none, a later one is not its) */
+    (*look)--;
+    sh = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_SHELL, a)) != 0) {
+        daShl_c *c = (daShl_c *)a;
+        s32 d = coop_w_abs(a->m_pos.x - p->m_pos.x) + coop_w_abs(a->m_pos.z - p->m_pos.z);
+        /* (idle, and the kind one rides: m_model_index and m_variant both 0) */
+        if (c->m_state == (ShlState *)(void *)s_shell_idle_state && *(const u16 *)&c->m_model_index == 0 &&
+            coop_w_abs(a->m_pos.y - p->m_pos.y) < COOP_WH_RIDE_NEAR && d < best) {
+            best = d;
+            sh = c;
+        }
+    }
+    if (sh == 0)
+        return;
+    sh->m_carrier = p;
+    sh->m_state = (ShlState *)(void *)s_shell_ridden_state;
+    sh->m_flags &= ~(ACTOR_MFLAG_CLIP_BEHAVIOR | ACTOR_MFLAG_CLIP_RENDER);
+    p->m_riding_shell = sh;
+    *uid = sh->unique_id;
+    *look = 0;
+    HST(10);
+}
 /* coop_puppet_behavior (actor_fixes.inc), each puppet each frame, its truth
-   put on it: what its token says it holds, in its hands */
+   put on it: what its token says it holds, in its hands; the shell it rides */
 extern "C" void coop_world_held_puppet(daPly_c *p) {
     int k, aid;
     if (!s_w.on || p == 0 || p == g_players[0])
@@ -479,6 +546,7 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
     aid = coop_world_aid_of(p);
     if (aid < 0)
         return;
+    coop_wh_ride(p, aid & 3);
     for (k = 0; k < COOP_WH_N; k++) {
         CoopWhTok *t = &s_wh.t[k];
         dActor_c *a;

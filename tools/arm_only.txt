@@ -8,6 +8,9 @@
 # coop_pace.cpp, coop_early_wake_blob: BLs written into BeginFrame and FManager::main_loop
 coop_early_wake_3d_reset
 coop_early_wake_draw
+# coop_native/collision.inc, hooks.inc: coop_hook's B into dCc_c::process (one word with no lockstep: no room for
+# the ldr pc pair a Thumb target takes)
+coop_collision_process_a
 # coop_actors.cpp, coop_kc_ground_patch: a B written into dBgW_Kc::detect_clsn; the buffer itself (asm)
 coop_kc_ground_t
 # coop_world/w_g7a.inc, coop_g7a_hook: each hook's code ends in a B to it

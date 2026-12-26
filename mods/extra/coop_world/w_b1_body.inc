@@ -34,6 +34,7 @@ static struct {
     u8  mineHit;        /* check_hit_mine went off here, this behavior */
     u16 mineId;
     u8  introSent, introHeld, introNext, introMask;
+    u8  camWaitF;       /* frames his intro's camera was held back (COOP_B1_CAM_WAIT) */
     s32 introF;         /* the frame his decider's own intro talk ended */
     u8  askSent, talkGiven, endDone, keySent, keyBy; /* (keyBy: 1 + the aid who took his key) */
     u8  keep;           /* 1 + act_dead's step held over his behavior (0: none) */
@@ -194,6 +195,86 @@ static u32 coop_b1_fallen(void) {
 }
 #endif
 
+/* ---- the camera rule (user 26/12, LAB-RULES): his intro and his end are his decider's player's cinematics ----
+   His intro's trigger is his decider (the authority when it starts), his end's the one who came to his talk (his
+   decider then: COOP_B1_EV_ASK). On any other console, a newcomer's too: his intro camera never starts (let go
+   here, out of his update, if it had, before the session; on his decider too, should his intro end before its
+   camera's: his tail taken by another meanwhile), no talk begins (coop_b1_no_talk), its player keeps
+   its camera and its controls; and his updates, in his intro and from his defeat on, run quiet under that
+   player's mark (coop_native/cine.inc, WP-S: our camera as they found it; a key born in them that player's
+   cinematic, coop_cine_born: its fall's camera hidden here). The Sky's star (PROFILE_LAST_STAR, daObjKey_c's
+   kind 7, its camera over its flight to the middle) is marked at its birth (coop_b1_star_cine: coop_cine_born
+   marks a star's and a key's profiles only). A player's own pick of the key or the star is its own (its
+   no-control state: its update, not the actor's). */
+#ifdef COOP_ACTOR_CINE
+#define B1_CINE_GET(a)    (COOP_ACTOR_CINE(a) & 7)
+#define B1_CINE_SET(a, v) (COOP_ACTOR_CINE(a) = (u8)((COOP_ACTOR_CINE(a) & COOP_CINE_HOLD) | (v)))
+#else
+#define B1_CINE_GET(a)    0
+#define B1_CINE_SET(a, v) ((void)0)
+#endif
+/* (co-op, no session in his level yet: others may be coming in with ours, 26/12 15:14 in the lab: his intro camera
+   begun on both consoles at his first frame, 5 frames before their session) his intro camera held back, at most
+   COOP_B1_CAM_WAIT_F frames (ours alone then: his intro as retail's, a little late); in the session it begins on
+   his decider's console only (coop_b1_cine) */
+static void coop_b1_cam_wait(daKpa_c *k) {
+    if (k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO) {
+        if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
+            k->m_cutscene_step = COOP_B1_CAM_RELEASE;
+        return;
+    }
+    if (!coop_is_active() || s_b1.camWaitF >= COOP_B1_CAM_WAIT_F) {
+        if (k->m_cutscene_step == COOP_B1_CAM_WAIT)
+            k->m_cutscene_step = COOP_B1_CAM_START;
+        return;
+    }
+    if (k->m_cutscene_step == COOP_B1_CAM_START || k->m_cutscene_step == COOP_B1_CAM_WAIT) {
+        k->m_cutscene_step = COOP_B1_CAM_WAIT;
+        s_b1.camWaitF++;
+    }
+}
+static void coop_b1_cine(daKpa_c *k) {
+    int intro = k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO;
+    int dec = coop_world_decides(k);
+    u32 mark = 0;
+    if (k->m_cutscene_step == COOP_B1_CAM_WAIT &&
+        (!intro || coop_world_auth_final() || ++s_b1.camWaitF >= COOP_B1_CAM_WAIT_F))
+        k->m_cutscene_step = intro && dec ? COOP_B1_CAM_START : COOP_B1_CAM_RELEASE; /* (held back: begun on his decider's only) */
+    if (k->m_cutscene_step != COOP_B1_CAM_START && k->m_cutscene_step != COOP_B1_CAM_RELEASE &&
+        k->m_cutscene_step != COOP_B1_CAM_WAIT && (!intro || !dec)) {
+        /* his intro camera begun here and not ours to end: begun before the session, or our decision gone, or his
+           intro left before its end (his tail taken by another player while ours talks: retail has no such way out,
+           its one player held by the talk): let go, as its end does */
+        if (g_camera != 0)
+            g_camera->m_flags &= ~(u32)CAMERA_FLAG_SCRIPT_HOLD;
+        k->m_cutscene_step = COOP_B1_CAM_RELEASE;
+    }
+    if ((intro || k->m_state == COOP_B1_DEFEATED) && !dec) {
+        u8 o = coop_world_owner(coop_world_wid(k));
+        mark = (u32)(o == COOP_AID_NONE ? coop_world_authority() : o) + 1;
+        if (intro && k->m_cutscene_step != COOP_B1_CAM_WAIT)
+            k->m_cutscene_step = COOP_B1_CAM_RELEASE; /* (never to begin here) */
+#ifdef COOP_CINE_NEAR
+        if (intro)
+            mark |= COOP_CINE_NEAR; /* (his nearest player in his updates: its puppet) */
+#endif
+    }
+    B1_CINE_SET(k, mark);
+    (void)mark;
+}
+#if B1_SKY
+/* the Sky's star just born here for another console's player (his end, coop_b1_dead_follow, coop_b1_ended):
+   that player's cinematic, as his */
+static void coop_b1_star_cine(const daKpa_c *k) {
+    dActor_c *a = 0;
+    u32 t = (u32)B1_CINE_GET(k);
+    if (t == 0)
+        return;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_LAST_STAR, a)) != 0)
+        if (B1_CINE_GET(a) == 0)
+            B1_CINE_SET(a, t);
+}
+#endif
 /* ---- his state, his decider's ---- */
 /* his decider's state S of epoch E, here from its step 0 */
 static void coop_b1_force(daKpa_c *k, int S, u8 E) {
@@ -233,8 +314,12 @@ static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
     Audio::stop_loaded_music_layer1(MUSIC_FADE_FRAMES);
     if (k->m_step == COOP_B1_DEAD_TALK)
         Audio::change_music_volume(SOUND_VOLUME_MAX, FX32_CONST(7.1333));
-    else
+    else {
         k->spawn_collectable(); /* (the Sky's star, where his decider's came out) */
+#if B1_SKY
+        coop_b1_star_cine(k);
+#endif
+    }
     k->m_step_counter = 2;
     k->m_talk_step++;
     k->init_animation(COOP_B1_ANIM_DEAD_ED, ANIM_PLAY_ONCE);
@@ -259,8 +344,12 @@ static void coop_b1_ended(daKpa_c *k, const u8 *d) {
     if (!coop_b1_is_sky(k) && (d[15] & 7))
         s_b1.keyBy = (u8)(d[15] & 7);
 #endif
-    if (!s_b1.keyBy)
-        k->spawn_collectable();
+    if (!s_b1.keyBy) {
+        k->spawn_collectable(); /* (born in his update: our mark's, coop_b1_cine) */
+#if B1_SKY
+        coop_b1_star_cine(k);
+#endif
+    }
     B1_ST(2);
 }
 /* a snapshot of his decider's, before his behavior */
@@ -453,14 +542,12 @@ static void coop_b1_pieces(const daKpa_c *k) {
 }
 #endif
 
-/* a newcomer's copy, fresh (his intro talk not begun): his talk waits for his decider's first snapshot, at most
-   COOP_B1_JOIN_WAIT frames of the session, and for good once that says his fight is on (coop_b1_follow then takes
-   him to it, with no talk) */
-static int coop_b1_join_hold(const daKpa_c *k) {
-    int S = s_b1.snap[12] & 31;
-    if (s_b1.dec || k->m_state != COOP_B1_INTRO_WAIT || k->m_talk_step != COOP_B1_TALK_START)
-        return 0;
-    return s_b1.seen ? S != COOP_B1_INTRO_WAIT && S != COOP_B1_INTRO : s_b1.onF < COOP_B1_JOIN_WAIT;
+/* his intro talk: none on another console than his decider's (the camera rule, coop_b1_cine), a newcomer's
+   too; its start refused there (start_talk) while it has not begun (one begun before the session runs to its
+   end, and his decider's fight waits for it: COOP_B1_EV_INTRO) */
+static int coop_b1_no_talk(const daKpa_c *k) {
+    return (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO) && k->m_talk_step == COOP_B1_TALK_START &&
+           !coop_world_decides(k);
 }
 /* bowser_loop, as daKpa_c::behavior calls it (its call sent here): his sync around it (the retail
    behavior picked the closest player before: his decider's here, or ours in his talks) */
@@ -490,7 +577,7 @@ static void coop_b1_loop(daKpa_c *k) {
     rng = g_actor_rng.value; /* (his own rolls) */
     g_actor_rng.value = s_b1.rng;
     hold = g_coop_boss_hold;
-    if (coop_b1_join_hold(k))
+    if (coop_b1_no_talk(k))
         g_coop_boss_hold = 1; /* (his talk refused this frame: start_talk) */
     k->bowser_loop();
     g_coop_boss_hold = hold;
@@ -862,11 +949,14 @@ static void coop_b1_frame(void) {
                 k->m_timer = 0;
             }
             coop_b1_reset(s_b1.uid);
+            B1_CINE_SET(k, 0); /* (his updates ours again) */
         }
+        coop_b1_cam_wait(k);
         return;
     }
     s_b1.on = 1;
     s_b1.onF++;
+    coop_b1_cine(k);
 #if B1_SKY
     if (coop_b1_is_sky(k))
         coop_b1_fallen(); /* (the pieces seen up: his snapshot's mask, whoever decides him later) */
@@ -883,8 +973,8 @@ static void coop_b1_frame(void) {
         if (coop_world_snap_now(coop_world_wid(k), d, COOP_B1_SNAP))
             s_b1.snapEp = s_b1.ep;
     }
-    if (!s_b1.introSent && k->m_talk_step >= COOP_B1_TALK_OVER && k->m_state != COOP_B1_DEFEATED) {
-        s_b1.introSent = 1; /* our intro talk is over */
+    if (!s_b1.introSent && k->m_state != COOP_B1_DEFEATED && (k->m_talk_step >= COOP_B1_TALK_OVER || coop_b1_no_talk(k))) {
+        s_b1.introSent = 1; /* our intro talk is over, or none here (his decider's: coop_b1_cine) */
         coop_b1_send(k, COOP_B1_EV_INTRO, 0, 0);
     }
 }

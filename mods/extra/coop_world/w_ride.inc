@@ -760,23 +760,24 @@ extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
         n = (s16)(u16)(COOP_ACTOR_TICK(a) - t0); /* (the updates since it left there) */
         if (n < -COOP_WCLK_SHIFT_MAX)
             return; /* (our tick far behind: a copy still coming to its phase, the next tell) */
-        if (n > COOP_WRIDE_GO_MAX) {
-            coop_wclk_copy(a); /* (too long to replay: its decider's state) */
-            WRIDE_ST(14);
-            return;
+        if (n <= COOP_WRIDE_GO_MAX) {
+            coop_wride_go_st(a, &since, 1); /* (it leaves) */
+            if (s_wride_go.look == w)
+                s_wride_go.look = COOP_WID_NONE; /* (our player on it: not its departure) */
         }
-        coop_wride_go_st(a, &since, 1); /* (it leaves) */
-        if (s_wride_go.look == w)
-            s_wride_go.look = COOP_WID_NONE; /* (our player on it: not its departure) */
     } else if (w == s_wride_go.inWid && (s16)(u16)(s_wride_go.inT0 - t0) > 0) {
         n = (s16)(u16)(s_wride_go.inT0 - t0); /* (it left here later: by our own player, or by a later tell) */
-        if (n > COOP_WRIDE_GO_MAX)
-            return;
     } else {
         return;
     }
     s_wride_go.inWid = w;
-    s_wride_go.inT0 = t0;
+    s_wride_go.inT0 = t0; /* (this tell's again: not again) */
+    if (n > COOP_WRIDE_GO_MAX) {
+        coop_wclk_copy(a); /* (too long to replay, still waiting or left that late here (a member come late, its
+                              player on it before the tell): its decider's state) */
+        WRIDE_ST(14);
+        return;
+    }
     coop_wride_go_shift(a, w, n);
     WRIDE_ST(13);
 }

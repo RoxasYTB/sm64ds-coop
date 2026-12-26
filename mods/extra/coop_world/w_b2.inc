@@ -118,7 +118,8 @@ struct CoopB2 {
 #if COOP_DEBUG
 /* the lab's: 0 events out 1 bosses followed 2 snapshots taken 3 events taken 4 copies brought down
    5 remote throws (bumped) 6 held by a remote player 7 talks of a puppet passed 8 grabs of a puppet
-   9 intros of a puppet 10 patterns taken 11 snapshots put at once 12 hits out 13 tests */
+   9 intros of a puppet 10 patterns taken 11 snapshots put at once 12 hits out 13 tests
+   14 blasts on King Bob-omb not his hit here (another player's Bob-omb) */
 u32 g_coop_b2_st[16];
 #define B2ST(i) (g_coop_b2_st[i]++)
 /* the lab's test word (lab cmd 6): cmd | part << 8: 1 a hit decided here, on the boss's part,
@@ -479,14 +480,16 @@ static void coop_b2_kbo_force(daBombking_c *k, int hp) {
 /* a blast is his hit on its Bob-omb's console only (retail's check_knockback_hit takes any): each copy
    of him throws its own Bob-ombs at its nearest player, a puppet too. A Bob-omb's player is its
    m_chase_player (retail's chase): who carried or kicked it last, else whom it chases */
+#define B2_BMB_MAX_HIT_STATE 2 /* (bob_omb.cpp BMB_MAX_HIT_STATE: a kick past that state does nothing) */
 static void coop_b2_bmb_own(dActor_c *a) {
     daBmb_c *b = (daBmb_c *)a;
     dActor_c *p;
     if (a == 0 || a->actor_id_value != PROFILE_BOMBHEI)
         return;
     p = (dActor_c *)b->m_carrier;
-    if (p == 0 && (b->md_cc_c.hit_flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) != 0)
-        p = dActor_c::find_with_id(b->md_cc_c.other_owner); /* (its kick, its update's next) */
+    if (p == 0 && (b->md_cc_c.hit_flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) != 0 &&
+        b->m_state >= 0 && b->m_state <= B2_BMB_MAX_HIT_STATE)
+        p = dActor_c::find_with_id(b->md_cc_c.other_owner); /* (its kick, its update's next: one it takes) */
     if (p != 0 && p->actor_id_value == PROFILE_PLAYER)
         b->m_chase_player = (daPly_c *)p;
 }

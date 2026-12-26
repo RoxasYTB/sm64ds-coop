@@ -17,6 +17,8 @@ coop_crash_hold
 coop_kc_ground_t
 # coop_world/w_g7a.inc, coop_g7a_hook: each hook's code ends in a B to it
 coop_g7a_common
+# coop_world/w_g7a_foes.inc, coop_g7a_mole_hooks: each mole hook's code ends in a B to it
+coop_g7a_mole_common
 # coop_prof.cpp, coop_profile_hook_1: a B (it refuses a Thumb target: no crash, but no profile in the lab)
 ?coop_profile_sleep
 ?coop_profile_save

@@ -1,0 +1,635 @@
+/* coop_world/w_race.inc's level part (WP-R), one copy in each race's level overlay (CORE-API.md §10):
+   included inside #pragma section coop_lvNN with
+     WR_NS     its namespace (each copy its own names)    WR_PKG   its CoopLvPkg (coop_world/lv_pkgs.inc)
+     WR_LEVEL  its SUBLEVEL_*                             WR_NK    Koopa the Quick and his flag (ov062)
+     WR_PG     the racing penguin (ov019), the slider manager            WR_PSS   the slide's star
+   Its bss is 0 at each load of the overlay; the race's state (s_wr) and the helpers the copies share are
+   resident (w_race.inc). Nothing const here: CodeWarrior puts const data in .rodata, resident. */
+namespace WR_NS {
+
+static u32 s_members; /* the session's members last frame (one new: told again) */
+#if WR_PG
+static u32 s_sld_id;    /* the slider manager playing its jingle (unique_id) */
+static u16 s_sld_timer; /* ...its kill timer then */
+#endif
+
+#if WR_NK
+/* ---- Koopa the Quick (PROFILE_RACE_NOKO) and his flag (PROFILE_RACE_FLAG) ---- */
+static u32 s_w_nk[4] = {0xe92d4010u, 0xe1a04000u, 0xe594038cu, 0xe59f1070u};   /* daRNk_c::behavior */
+static u32 s_w_flag[4] = {0xe92d4010u, 0xe24dd008u, 0xe1a04000u, 0xe5d4016eu}; /* daRFlag_c::behavior */
+static u32 s_t_nk[5], s_t_flag[5]; /* their retail bodies (coop_wr_hook) */
+static daRFlag_c *coop_wr_flag(daRNk_c *k) {
+    dActor_c *f = k->m_flag_id != 0 ? dActor_c::find_with_id((u32)k->m_flag_id) : 0;
+    if (f == 0)
+        f = dActor_c::find_with_actor_id(PROFILE_RACE_FLAG, 0);
+    return (daRFlag_c *)f;
+}
+static int coop_wr_nk_racing(const daRNk_c *k) {
+    return k->m_state == daRNk_c::STATE_RACE && k->m_step >= COOP_WR_NK_RUN;
+}
+/* a START played on our Koopa: as his RACE_STEP_WAIT_TALK_END ends, the launcher his player */
+static void coop_wr_nk_start(daRNk_c *k, daPly_c *me) {
+    daPly_c *p = coop_world_player(s_wr.launcher);
+    daRFlag_c *f = coop_wr_flag(k);
+    s32 since = coop_world_clock() - (s32)s_wr.startClk;
+    k->m_player = p != 0 ? p : me;
+    if (f != 0) {
+        k->m_flag_id = (s32)f->unique_id;
+        f->m_has_touched_flag = s_wr.shared ? 1 : 0;
+    }
+    k->m_state = daRNk_c::STATE_RACE;
+    k->m_step = COOP_WR_NK_RUN;
+    k->m_state_timer = 0;
+    k->m_is_talking_to_mario = 0;
+    k->m_anm_model.set_anim((BCAFile *)g_r_nk_nokonoko_walk_st_animation_file.file_ptr, 0x40000000, FX32_ONE, 0);
+    Audio::load_and_set_music_layer2(0x41); /* (MUSIC_RACE) */
+    k->m_is_racing = 1;
+    play_bank3_sound_at_position(0x4d, &k->m_cam_space_pos); /* (SFX4_D) */
+    g_show_race_timer = 1;
+    g_race_timer.reset_timer();
+    g_race_timer.start_timer();
+    if (since > 0 && since < 30 * 60 * 10)
+        coop_race_since((u32)since); /* (a START played late: our timer from the race's start) */
+    s_wr.applied = 1;
+    s_wr.meDone = 0;
+    WRST(3);
+    coop_log(542, s_wr.launcher, since, k->m_cur_path_pt);
+}
+/* a race over before we came: our Koopa where its result leaves him (his chats) */
+static void coop_wr_nk_done(daRNk_c *k, daPly_c *me) {
+    daRFlag_c *f = coop_wr_flag(k);
+    if (f != 0)
+        f->m_has_touched_flag = 1;
+    k->m_player = me;
+    k->m_state = daRNk_c::STATE_POST_RACE_TALK;
+    k->m_step = COOP_WR_NK_IDLE;
+    k->m_state_timer = 0;
+    k->m_has_finished = 1;
+    k->m_is_racing = 0;
+    k->m_player_won = s_wr.result == 1;
+    s_wr.applied = 1;
+    coop_log(543, s_wr.result, 0, 0);
+}
+/* his end here, from the decider's snapshot: as retail's PATH_DONE */
+static void coop_wr_nk_end(daRNk_c *k) {
+    daRFlag_c *f = coop_wr_flag(k);
+    k->m_state = daRNk_c::STATE_PULL_UP;
+    k->m_step = 0;
+    if (g_race_timer.m_is_running)
+        g_race_timer.stop_timer();
+    k->m_player_won = s_wr.shared; /* (the decider's RESULT has the last word) */
+    if (f != 0)
+        f->m_has_touched_flag = 1;
+    WRST(12);
+}
+static void coop_wr_nk_pre(daRNk_c *k) {
+    daPly_c *me = coop_wr_me();
+    int dec;
+    coop_wr_follow(k, 1);
+    dec = coop_world_decides(k);
+    if (k->m_player != 0 && k->m_player != me && (!coop_wr_is_player(k->m_player) || coop_world_aid_of(k->m_player) < 0))
+        k->m_player = me; /* (its player gone: ours from now) */
+    switch (k->m_state) {
+    case daRNk_c::STATE_WAIT_FOR_PLAYER:
+        if (s_wr.launched && !s_wr.applied && s_wr.launcher != coop_world_me() &&
+            !(me != 0 && (dActor_c *)me->m_talk_actor == (dActor_c *)k && me->get_talk_state() != PLAYER_TALK_NONE)) {
+            if (s_wr.result != 0xff)
+                coop_wr_nk_done(k, me);
+            else
+                coop_wr_nk_start(k, me);
+            return;
+        }
+        if (coop_wr_busy()) {
+            if (k->m_state_timer == 0)
+                k->m_state_timer = 1; /* (no talk: it is someone else's now) */
+            return;
+        }
+        g_closest_player_cache = me; /* (only our player talks to it here) */
+        break;
+    case daRNk_c::STATE_OFFER_RACE:
+        if (k->m_step == COOP_WR_NK_TALK && (!dec || (s_wr.launched && s_wr.launcher != coop_world_me()))) {
+            s_wr.choiceKeep = g_msg_choice_result;
+            s_wr.choiceSet = 1;
+            if (g_msg_choice_result == 1)
+                WRST(13);
+            g_msg_choice_result = 2; /* (R_NK_CHOICE_NO: another player has it) */
+        }
+        break;
+    case daRNk_c::STATE_POST_RACE_TALK:
+        if (dec)
+            break;
+        k->m_player = me; /* (its chats are ours here; its result, the decider's) */
+        if (s_wr.result != 0xff) {
+            if (k->m_step < COOP_WR_NK_IDLE) {
+                k->m_step = COOP_WR_NK_IDLE;
+                k->m_player_won = s_wr.result == 1;
+            }
+        } else if (k->m_state_timer < 2)
+            k->m_state_timer = 2; /* (no result talk here) */
+        if (k->m_is_racing && (s_wr.result != 0xff || (me != 0 && vec3_dist(&k->m_pos, &me->m_pos) < COOP_WR_NK_CHAT))) {
+            Audio::stop_loaded_music_layer2(); /* (as his first talk does: the race over, or our player at him) */
+            k->m_is_racing = 0;
+            k->m_has_finished = 1;
+        }
+        break;
+    default:
+        break;
+    }
+}
+static void coop_wr_nk_post(daRNk_c *k) {
+    u8 st = (u8)k->m_state, sp = k->m_step, me = (u8)coop_world_me();
+    int dec = coop_world_decides(k);
+    if (s_wr.choiceSet) {
+        g_msg_choice_result = s_wr.choiceKeep;
+        s_wr.choiceSet = 0;
+    }
+    if (s_wr.st == daRNk_c::STATE_WAIT_FOR_PLAYER && st == daRNk_c::STATE_OFFER_RACE && !coop_wr_busy()) {
+        coop_world_claim(s_wr.wid); /* (our player talks to him: ours) */
+        WRST(18);
+    }
+    if (st == daRNk_c::STATE_RACE && sp >= COOP_WR_NK_RUN && !s_wr.launched && dec) {
+        coop_wr_race_new(me, (u16)coop_world_clock()); /* (our player said yes: the race is ours) */
+        s_wr.applied = 1;
+        coop_wr_send_clk(COOP_WR_C_START, me, s_wr.startClk);
+        coop_log(544, me, s_wr.startClk, 0);
+    }
+    if (dec && st == daRNk_c::STATE_POST_RACE_TALK && sp >= COOP_WR_NK_RESULT_END && !s_wr.resultOut && s_wr.launched) {
+        u8 won = k->m_player_won != 0;
+        s_wr.result = won;
+        s_wr.resultOut = 1;
+        coop_wr_send(COOP_WR_C_RESULT, &won, 1); /* (his result message is up: final) */
+        WRST(6);
+        coop_log(545, won, k->m_has_player_used_cannon, 0);
+    }
+    if (dec && s_wr.st == daRNk_c::STATE_POST_RACE_TALK && s_wr.sp == COOP_WR_NK_RESULT_END && sp == COOP_WR_NK_IDLE &&
+        k->m_player_won && !s_wr.starOut) {
+        FxVec3 p = k->m_pos;
+        p.y += 100 << 12; /* (STAR_SPAWN_HEIGHT: where retail just put it) */
+        coop_wr_star_out((u8)((k->mStarID & 15) | 0x40), &p);
+    }
+    s_wr.st = st;
+    s_wr.sp = sp;
+}
+static int coop_wr_nk_behavior(daRNk_c *k) {
+    int r;
+    if (!coop_world_on()) {
+        daPly_c *me = g_players[0];
+        if (k->m_player != 0 && k->m_player != me && !coop_wr_is_player(k->m_player))
+            k->m_player = me;
+        return ((int (*)(daRNk_c *))COOP_WR_BODY(s_t_nk))(k);
+    }
+    coop_wr_nk_pre(k);
+    r = ((int (*)(daRNk_c *))COOP_WR_BODY(s_t_nk))(k);
+    coop_wr_nk_post(k);
+    return r;
+}
+/* the flag: our own player at it (a puppet's touch is its console's TOUCH);
+   then its retail body with no touch to see (its jingle's end, its model) */
+static int coop_wr_flag_behavior(daRFlag_c *f) {
+    if (coop_world_on()) {
+        daPly_c *me = coop_wr_me();
+        dActor_c *r = s_wr.kind == 1 ? dActor_c::find_with_id(s_wr.id) : 0;
+        daRNk_c *k = (daRNk_c *)r;
+        if (me != 0 && k != 0 && f->md_cc_ac_c.other_owner == me->unique_id && !s_wr.meDone && coop_wr_nk_racing(k)) {
+            s_wr.meDone = 1;
+            s_wr.shared = 1;
+            f->m_has_touched_flag = 1;
+            g_race_timer.stop_timer();
+            f->m_victory_timer = 1;
+            Audio::play_sub(NCS_BGM_GOAL, SOUND_VOLUME_DUCKED, SOUND_VOLUME_MAX, 107 << 12, 0);
+            coop_wr_send_clk(COOP_WR_C_TOUCH, (u8)coop_world_me(), (u16)coop_world_clock());
+            WRST(4);
+            coop_log(546, coop_world_me(), coop_world_clock(), k->m_cur_path_pt);
+        }
+        f->md_cc_ac_c.other_owner = 0; /* (retail's own test: not under a session) */
+    }
+    return ((int (*)(daRFlag_c *))COOP_WR_BODY(s_t_flag))(f);
+}
+static void coop_wr_nk_put(const dActor_c *a, u8 *d) {
+    const daRNk_c *k = (const daRNk_c *)a;
+    s32 v = k->m_horz_speed >> 12;
+    coop_world_put_pos(a, d);
+    d[11] = (u8)((k->m_state & 15) | (k->m_step << 4));
+    d[12] = (u8)k->m_cur_path_pt;
+    d[13] = (u8)(v < 0 ? 0 : v > 255 ? 255 : v);
+    d[14] = (u8)((k->m_player_won ? 1 : 0) | (s_wr.shared ? 2 : 0) | (s_wr.launched ? 4 : 0));
+    d[15] = s_wr.launcher;
+}
+static int coop_wr_nk_want(const dActor_c *a) {
+    return ((const daRNk_c *)a)->m_state != daRNk_c::STATE_WAIT_FOR_PLAYER || (coop_world_clock() & 63) == 0;
+}
+static void coop_wr_nk_take(dActor_c *a, const u8 *d, s32 age) {
+    daRNk_c *k = (daRNk_c *)a;
+    u8 st = d[11] & 15, pt = d[12];
+    coop_wr_follow(a, 1);
+    s_wr.rst = st;
+    WRST(11);
+    if (k->m_state == daRNk_c::STATE_RACE && st == daRNk_c::STATE_RACE && s_wr.applied) {
+        coop_world_take_pos(a, d, age);
+        k->m_prev_angle.y = k->m_angle.y; /* (his facing: behavior sets m_angle from it) */
+        if (pt != (u8)k->m_cur_path_pt && pt < k->m_num_path_pts) {
+            k->m_cur_path_pt = pt;
+            k->m_path_ptr.get_node(k->m_path_target, pt);
+            if (pt > 0)
+                k->m_path_ptr.get_node(k->m_prev_path_pt, pt - 1);
+            else
+                k->m_prev_path_pt = k->m_pos;
+        }
+        k->m_horz_speed = (s32)d[13] << 12;
+    } else if (k->m_state == daRNk_c::STATE_RACE && st >= daRNk_c::STATE_PULL_UP && s_wr.applied) {
+        coop_wr_nk_end(k); /* (there on the decider's screen) */
+        coop_wr_take_place(a, d, age);
+    } else if (k->m_state >= daRNk_c::STATE_PULL_UP && st >= daRNk_c::STATE_PULL_UP)
+        coop_wr_take_place(a, d, age);
+}
+static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
+    daRNk_c *k = (daRNk_c *)a;
+    daRFlag_c *f;
+    u8 me = (u8)coop_world_me();
+    coop_wr_follow(a, 1);
+    WRST(2);
+    switch (e->arg[0]) {
+    case COOP_WR_C_START:
+        if (s_wr.launched && s_wr.launcher == e->arg[1])
+            break; /* (told again) */
+        if (s_wr.launched && s_wr.launcher == me && coop_wr_nk_racing(k))
+            break; /* (two races at once: ours holds where it runs) */
+        coop_wr_race_new(e->arg[1], (u16)coop_w_get16(e->arg + 2));
+        s_wr.applied = 0;
+        if (coop_world_owner(s_wr.wid) == me) {
+            coop_world_give(s_wr.wid, e->arg[1]); /* (our claim crossed its race: back to its launcher) */
+            WRST(19);
+        }
+        coop_log(547, e->arg[1], s_wr.startClk, k->m_state);
+        break;
+    case COOP_WR_C_TOUCH:
+        WRST(5);
+        s_wr.shared = 1;
+        f = coop_wr_flag(k);
+        if (f != 0 && f->m_has_touched_flag == 0)
+            f->m_has_touched_flag = 1;
+        if (coop_world_decides(k) && s_wr.result == 0xff && k->m_state >= daRNk_c::STATE_PULL_UP &&
+            !(k->m_state == daRNk_c::STATE_POST_RACE_TALK && k->m_step > 2))
+            k->m_player_won = 1; /* (there before him on its screen, here before his result) */
+        coop_log(548, e->arg[1], (s32)coop_w_get16(e->arg + 2), k->m_state);
+        break;
+    case COOP_WR_C_RESULT:
+        WRST(7);
+        s_wr.result = e->arg[1] ? 1 : 0;
+        if (!coop_world_decides(k))
+            k->m_player_won = s_wr.result;
+        coop_log(549, s_wr.result, k->m_state, k->m_step);
+        break;
+    case COOP_WR_C_STAR:
+        coop_wr_star_in(a, e);
+        break;
+    }
+}
+static CoopWorldClass s_cls_nk = {PROFILE_RACE_NOKO, 16, COOP_WCF_ALWAYS, coop_wr_nk_put, coop_wr_nk_take, coop_wr_nk_event,
+                                  coop_wr_nk_want};
+#endif /* WR_NK */
+
+#if WR_PG
+/* ---- the racing penguin (PROFILE_PENGUIN_RACER, CCM's slide) ---- */
+static u32 s_w_pg[4] = {0xe92d4010u, 0xe1a04000u, 0, 0xe2840f49u}; /* daPgRcer_c::behavior (its bl: any) */
+static u32 s_t_pg[5];
+static int coop_wr_pg_racing(const daPgRcer_c *p) { return p->m_action == COOP_WR_PG_RACE; }
+static void coop_wr_pg_start(daPgRcer_c *p, daPly_c *me) {
+    daPly_c *q = coop_world_player(s_wr.launcher);
+    p->m_talk_player = q != 0 ? q : me;
+    p->m_penguin_finished = 0;
+    p->m_player_cheated = 0;
+    p->m_penguin_won = 0;
+    p->m_penguin_checkpoints = 0;
+    p->m_player_checkpoints = 0;
+    p->m_fall_accum = 0;
+    p->set_state(COOP_WR_PG_RACE); /* (init_state_race: its dive, as after its countdown) */
+    play_bank3_sound_at(NCS_SE_SCT_READY_GO_SHOT, &p->m_cam_space_pos);
+    s_wr.applied = 1;
+    s_wr.meDone = 0;
+    WRST(3);
+    coop_log(542, s_wr.launcher, coop_world_clock() - (s32)s_wr.startClk, 100 + p->m_path_node_index);
+}
+static void coop_wr_pg_done(daPgRcer_c *p, daPly_c *me) {
+    p->m_talk_player = me;
+    p->m_penguin_finished = 1;
+    p->m_penguin_won = s_wr.result != 1;
+    p->set_state(COOP_WR_PG_FINAL_TEXT);
+    p->m_action_step = COOP_WR_PG_DONE;
+    s_wr.applied = 1;
+    coop_log(543, s_wr.result, 1, 0);
+}
+static void coop_wr_pg_pre(daPgRcer_c *p) {
+    daPly_c *me = coop_wr_me();
+    int dec;
+    coop_wr_follow(p, 2);
+    dec = coop_world_decides(p);
+    if (p->m_talk_player != 0 && p->m_talk_player != me &&
+        (!coop_wr_is_player(p->m_talk_player) || coop_world_aid_of(p->m_talk_player) < 0))
+        p->m_talk_player = me;
+    switch (p->m_action) {
+    case COOP_WR_PG_WAIT:
+        if (s_wr.launched && !s_wr.applied && s_wr.launcher != coop_world_me() &&
+            !(me != 0 && (dActor_c *)me->m_talk_actor == (dActor_c *)p && me->get_talk_state() != PLAYER_TALK_NONE)) {
+            if (s_wr.result != 0xff)
+                coop_wr_pg_done(p, me);
+            else
+                coop_wr_pg_start(p, me);
+            return;
+        }
+        if (coop_wr_busy()) {
+            p->m_talk_wait_timer = 2; /* (no talk: it is someone else's now) */
+            return;
+        }
+        g_closest_player_cache = me;
+        break;
+    case COOP_WR_PG_INIT_TEXT:
+        if (p->m_action_step == 1 && (!dec || (s_wr.launched && s_wr.launcher != coop_world_me()))) {
+            s_wr.choiceKeep = g_msg_choice_result;
+            s_wr.choiceSet = 1;
+            if (g_msg_choice_result == 1)
+                WRST(13);
+            g_msg_choice_result = 2; /* (PG_RCER_CHOICE_NO) */
+        }
+        break;
+    case COOP_WR_PG_FINAL_TEXT:
+        if (!dec && p->m_action_step < COOP_WR_PG_DONE)
+            p->m_action_step = COOP_WR_PG_DONE; /* (its result talk is the decider's: it stands here) */
+        break;
+    default:
+        break;
+    }
+}
+/* our player's own run beside it (not its launcher's): the goal, the shortcut, a fall (check_fall_cheat's count) */
+static void coop_wr_pg_mine(daPgRcer_c *p, daPly_c *me) {
+    if (me == 0 || s_wr.meDone || !coop_wr_pg_racing(p) || p->m_penguin_finished)
+        return;
+    if (vec3_dist(&s_race_talk_pos, &me->m_pos) < (640 << 12))
+        s_wr.meCheat = 1;
+    if (me->m_is_airborne) {
+        if (me->m_speed.y <= me->m_terminal_velocity) {
+            s32 d = me->m_speed.y < 0 ? -me->m_speed.y : me->m_speed.y;
+            s_wr.fall += d;
+            if (s_wr.fall > (2000 << 12))
+                s_wr.meCheat = 1;
+        }
+    } else
+        s_wr.fall = 0;
+    if (vec3_dist(&s_race_goal_pos, &me->m_pos) < (400 << 12)) {
+        s_wr.meDone = 1;
+        if (!s_wr.meCheat) {
+            s_wr.shared = 1;
+            coop_wr_send_clk(COOP_WR_C_TOUCH, (u8)coop_world_me(), (u16)coop_world_clock());
+            WRST(4);
+        }
+        coop_log(546, coop_world_me(), coop_world_clock(), 100 + s_wr.meCheat);
+    }
+}
+static void coop_wr_pg_post(daPgRcer_c *p) {
+    u8 st = (u8)p->m_action, sp = p->m_action_step, me = (u8)coop_world_me();
+    int dec = coop_world_decides(p);
+    daPly_c *pm = coop_wr_me();
+    if (s_wr.choiceSet) {
+        g_msg_choice_result = s_wr.choiceKeep;
+        s_wr.choiceSet = 0;
+    }
+    if (s_wr.st == COOP_WR_PG_WAIT && st == COOP_WR_PG_INIT_TEXT && !coop_wr_busy()) {
+        coop_world_claim(s_wr.wid);
+        WRST(18);
+    }
+    if (st == COOP_WR_PG_RACE && !s_wr.launched && dec) {
+        coop_wr_race_new(me, (u16)coop_world_clock());
+        s_wr.applied = 1;
+        coop_wr_send_clk(COOP_WR_C_START, me, s_wr.startClk);
+        coop_log(544, me, s_wr.startClk, 1);
+    }
+    if (p->m_talk_player != pm)
+        coop_wr_pg_mine(p, pm); /* (its launcher's own run is its retail check) */
+    if (dec && st == COOP_WR_PG_FINAL_TEXT && sp >= 2 && !s_wr.resultOut && s_wr.launched) {
+        u8 won = p->m_penguin_won == 0;
+        s_wr.result = won;
+        s_wr.resultOut = 1;
+        coop_wr_send(COOP_WR_C_RESULT, &won, 1);
+        WRST(6);
+        coop_log(545, won, p->m_player_cheated, 1);
+    }
+    if (dec && s_wr.st == COOP_WR_PG_FINAL_TEXT && s_wr.sp == 2 && sp == 3 && !p->m_penguin_won && !s_wr.starOut)
+        coop_wr_star_out((u8)(((p->create_param >> 8) & 15) | 0x40), &p->m_pos);
+    s_wr.st = st;
+    s_wr.sp = sp;
+}
+static int coop_wr_pg_behavior(daPgRcer_c *p) {
+    int r;
+    if (!coop_world_on()) {
+        if (p->m_talk_player != 0 && p->m_talk_player != g_players[0] && !coop_wr_is_player(p->m_talk_player))
+            p->m_talk_player = g_players[0];
+        return ((int (*)(daPgRcer_c *))COOP_WR_BODY(s_t_pg))(p);
+    }
+    coop_wr_pg_pre(p);
+    r = ((int (*)(daPgRcer_c *))COOP_WR_BODY(s_t_pg))(p);
+    coop_wr_pg_post(p);
+    return r;
+}
+static void coop_wr_pg_put(const dActor_c *a, u8 *d) {
+    const daPgRcer_c *p = (const daPgRcer_c *)a;
+    s32 v = p->m_horz_speed >> 12;
+    coop_world_put_pos(a, d);
+    d[11] = (u8)((p->m_action & 15) | (p->m_action_step << 4));
+    d[12] = (u8)p->m_path_node_index;
+    d[13] = (u8)(v < 0 ? 0 : v > 255 ? 255 : v);
+    d[14] = (u8)((p->m_penguin_finished ? 1 : 0) | (p->m_player_finished ? 2 : 0) | (p->m_player_cheated ? 4 : 0) |
+                 (p->m_penguin_won ? 8 : 0) | (s_wr.launched ? 16 : 0));
+    d[15] = p->m_penguin_checkpoints;
+}
+static int coop_wr_pg_want(const dActor_c *a) {
+    return ((const daPgRcer_c *)a)->m_action != COOP_WR_PG_WAIT || (coop_world_clock() & 63) == 0;
+}
+static void coop_wr_pg_take(dActor_c *a, const u8 *d, s32 age) {
+    daPgRcer_c *p = (daPgRcer_c *)a;
+    u8 st = d[11] & 15, idx = d[12];
+    coop_wr_follow(a, 2);
+    s_wr.rst = st;
+    WRST(11);
+    if (p->m_action == COOP_WR_PG_RACE && st == COOP_WR_PG_RACE && s_wr.applied) {
+        coop_world_take_pos(a, d, age);
+        if (idx != (u8)p->m_path_node_index && idx > 0 && idx < p->m_path.count_points()) {
+            FxVec3 n;
+            p->m_path_node_index = idx;
+            p->m_path.get_node(n, idx);
+            p->m_path_dist = vec3_dist(&p->m_pos, &n);
+            p->m_target_ang_y = vec3_horz_angle(&p->m_pos, &n);
+        }
+        p->m_horz_speed = (s32)d[13] << 12;
+        p->m_penguin_checkpoints = d[15];
+        if (d[14] & 2)
+            p->m_player_finished = 1;
+    } else if (p->m_action == COOP_WR_PG_RACE && st >= COOP_WR_PG_FINISH && s_wr.applied) {
+        p->m_penguin_finished = 1;
+        p->m_penguin_won = (d[14] & 8) != 0;
+        p->set_state(COOP_WR_PG_FINISH); /* (there on the decider's screen) */
+        coop_wr_take_place(a, d, age);
+        WRST(12);
+    } else if (p->m_action >= COOP_WR_PG_FINISH && st >= COOP_WR_PG_FINISH)
+        coop_wr_take_place(a, d, age);
+}
+static void coop_wr_pg_event(dActor_c *a, const CoopWorldEv *e) {
+    daPgRcer_c *p = (daPgRcer_c *)a;
+    u8 me = (u8)coop_world_me();
+    coop_wr_follow(a, 2);
+    WRST(2);
+    switch (e->arg[0]) {
+    case COOP_WR_C_START:
+        if (s_wr.launched && s_wr.launcher == e->arg[1])
+            break;
+        if (s_wr.launched && s_wr.launcher == me && coop_wr_pg_racing(p))
+            break;
+        coop_wr_race_new(e->arg[1], (u16)coop_w_get16(e->arg + 2));
+        s_wr.applied = 0;
+        if (coop_world_owner(s_wr.wid) == me) {
+            coop_world_give(s_wr.wid, e->arg[1]);
+            WRST(19);
+        }
+        coop_log(547, e->arg[1], s_wr.startClk, 100 + p->m_action);
+        break;
+    case COOP_WR_C_TOUCH:
+        WRST(5);
+        s_wr.shared = 1;
+        if (coop_world_decides(p) && s_wr.result == 0xff) {
+            if (!p->m_penguin_finished)
+                p->m_player_finished = 1; /* (another player at the goal first: as its launcher would be) */
+            else if (!(p->m_action == COOP_WR_PG_FINAL_TEXT && p->m_action_step >= 2))
+                p->m_penguin_won = 0; /* (there before it on its screen, here before its result) */
+        }
+        coop_log(548, e->arg[1], (s32)coop_w_get16(e->arg + 2), 100 + p->m_action);
+        break;
+    case COOP_WR_C_RESULT:
+        WRST(7);
+        s_wr.result = e->arg[1] ? 1 : 0;
+        if (!coop_world_decides(p))
+            p->m_penguin_won = s_wr.result != 1;
+        coop_log(549, s_wr.result, 100 + p->m_action, p->m_action_step);
+        break;
+    case COOP_WR_C_STAR:
+        coop_wr_star_in(a, e);
+        break;
+    }
+}
+static CoopWorldClass s_cls_pg = {PROFILE_PENGUIN_RACER, 16, COOP_WCF_ALWAYS, coop_wr_pg_put, coop_wr_pg_take, coop_wr_pg_event,
+                                  coop_wr_pg_want};
+/* the slider manager: its jingle ends here too when another console's KILL takes it */
+static void coop_wr_slider(void) {
+    daSldMng_c *m = s_sld_id != 0 ? (daSldMng_c *)dActor_c::find_with_id(s_sld_id) : 0;
+    if (s_sld_id != 0 && (m == 0 || m->should_be_killed)) {
+        if (s_sld_timer > 1) { /* (gone before its own end: its music back) */
+            Audio::play_sub(NCS_BGM_NAZO, SOUND_VOLUME_MAX, 0, (s32)(21.4 * 4096), false);
+            WRST(21);
+        }
+        s_sld_id = 0;
+        return;
+    }
+    if (m == 0) {
+        m = (daSldMng_c *)dActor_c::find_with_actor_id(PROFILE_SLIDER_MANAGER, 0);
+        if (m == 0 || m->m_state != 1)
+            return;
+        s_sld_id = m->unique_id;
+    }
+    s_sld_timer = m->m_kill_timer;
+}
+#endif /* WR_PG */
+
+#if WR_NK || WR_PG
+static const CoopWorldClass *coop_wr_cls(u16 profile) {
+#if WR_NK
+    if (profile == PROFILE_RACE_NOKO)
+        return &s_cls_nk;
+#endif
+#if WR_PG
+    if (profile == PROFILE_PENGUIN_RACER)
+        return &s_cls_pg;
+#endif
+    return 0;
+}
+#endif
+
+#if WR_PSS
+/* the slide's star from another console (COOP_WEV_LEVEL, key COOP_WR_K_SLIDE): ours too, once */
+static int coop_wr_level_in(const CoopWorldEv *e) {
+    FxVec3 p;
+    if (e->arg[0] < 0x38 || e->arg[0] >= 0x40)
+        return 0;
+    if (e->arg[0] != COOP_WR_K_SLIDE)
+        return 1;
+    WRST(2);
+    if (coop_wr_star_live(e->arg[1])) {
+        WRST(10);
+        return 1;
+    }
+    coop_wr_get_xyz(e->arg + 2, &p);
+    dActor_c::spawn(PROFILE_STAR, e->arg[1], p, 0, -1, -1);
+    WRST(15);
+    coop_log(551, p.x >> 12, p.y >> 12, p.z >> 12);
+    return 1;
+}
+#endif
+
+/* each frame (its level's overlay loaded): the hooks, a member come in told again, the lab's probe */
+static void coop_wr_frame(void) {
+    u32 mem;
+#if WR_NK
+    coop_wr_hook(_ZN7daRNk_c8behaviorEv, (void *)&coop_wr_nk_behavior, s_w_nk, s_t_nk);
+    coop_wr_hook(_ZN9daRFlag_c8behaviorEv, (void *)&coop_wr_flag_behavior, s_w_flag, s_t_flag);
+#endif
+#if WR_PG
+    coop_wr_hook(_ZN10daPgRcer_c8behaviorEv, (void *)&coop_wr_pg_behavior, s_w_pg, s_t_pg);
+#endif
+    if (!coop_world_on()) {
+        s_members = 0;
+        return;
+    }
+#if WR_PG
+    coop_wr_slider();
+#endif
+    mem = coop_world_members();
+    if ((mem & ~s_members) != 0) {
+#if WR_NK || WR_PG
+        coop_wr_retell(); /* (a member came in: the race told again) */
+#endif
+#if WR_PSS
+        daStar_c *st = coop_wr_star_live(COOP_WR_SLIDE_PARAM); /* (a member came in: the slide's star out here, its too) */
+        if (st != 0) {
+            coop_wr_slide_send(&st->m_pos);
+            WRST(20);
+        }
+#endif
+    }
+    s_members = mem;
+#if COOP_LOG
+    coop_wr_probe();
+#endif
+}
+
+} /* namespace WR_NS */
+
+#if !WR_NO_PKG
+CoopLvPkg WR_PKG = {COOP_LV_MAGIC, WR_LEVEL, {0, 0, 0},
+#if WR_NK || WR_PG
+                    WR_NS::coop_wr_cls,
+#else
+                    0,
+#endif
+                    WR_NS::coop_wr_frame, 0,
+#if WR_PSS
+                    WR_NS::coop_wr_level_in,
+#else
+                    0,
+#endif
+                    0, 0, 0};
+#endif
+
+#undef WR_NO_PKG
+#undef WR_NS
+#undef WR_PKG
+#undef WR_LEVEL
+#undef WR_NK
+#undef WR_PG
+#undef WR_PSS

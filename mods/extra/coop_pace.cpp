@@ -901,12 +901,17 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    in that overlay, 1,984 bytes less in lean, a multiple of 32, and 1,916 of text in
    release; B's put_pos 24 less; SYNC-FX's burst on the victim's copy, w_g7b.inc, +32;
    WP-C's fish and perched birds, mods/fish.cpp and mods/perched_bird.cpp, +0 in the arena).
+   16 less in lean and 16 more in release for l40's 1,328 bytes less before _dadd (dead's hot
+   code in the ITCM, 1,280 bytes out of main RAM, coop_draw.cpp, coop_fast.cpp and
+   collision.inc; G7b's verdict that takes the oldest slot, w_g7b.inc, 32 less; B1's ending
+   without guard (b), players.inc and actor_fixes.inc; G7a's Chief Chilly intro, in OV057
+   only): the release's pad, at 12, cannot give 16.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

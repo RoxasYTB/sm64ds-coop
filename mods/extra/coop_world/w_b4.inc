@@ -191,6 +191,10 @@ static void coop_b4_put_at(dActor_c *a, s32 x0, s32 z0, s16 c, s32 d) {
     s32 ex = x - a->m_pos.x, ez = z - a->m_pos.z;
     if (coop_w_abs(ex) + coop_w_abs(ez) > (600 << 12))
         return; /* (far off here: the snapshots bring it) */
+    if (a->actor_id_value != PROFILE_KING_DONKETU && !coop_world_decides(a)) {
+        ex >>= 1; /* (a Bully on a console that only watches it: half the way now, its decider's snapshots the rest; */
+        ez >>= 1; /*  k7b4c3, 3J: the whole way was 287 in a frame there, its age off by our F's offset; Chief Chilly's as before) */
+    }
     a->m_pos.x += ex; a->m_pos.z += ez;
     a->m_prev_pos.x += ex; a->m_prev_pos.z += ez;
 }

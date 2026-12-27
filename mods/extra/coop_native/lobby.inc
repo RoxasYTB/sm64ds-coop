@@ -138,6 +138,11 @@ static void coop_star_sel_face(void) {
     GXS_EndLoadOBJExtPltt();
     deallocate(q);
 }
+/* (issue #63) wireless_session.cpp's "it swallowed us and left": an eater in
+   its ending publishes no level (coop_entry_frame), and its ending starts in
+   the castle grounds (sCutsceneEndingMarioFall), where we go, as before. */
+void coop_follow_to(int level);
+void coop_follow_eater(int level) { coop_follow_to(level == COOP_NO_LEVEL ? SUBLEVEL_MAIN_CASTLE : level); }
 extern "C" void coop_save_guest_chars(CoopRuntime *rt); /* (coop_four.cpp) */
 static void coop_entry_frame_up(dScEntry_c *s); /* (ov075) */
 extern "C" void coop_entry_frame(void) {
@@ -147,6 +152,13 @@ extern "C" void coop_entry_frame(void) {
         CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
         if (s != 0 && rt != 0 && rt->active && rt->isHost && !(rt->localState.flags & COOP_FLAG_IN_STAGE))
             coop_save_guest_chars(rt);
+        /* (issue #63) the ending and its credits (g_game_mode 2, coop_my_level): our
+           state, published each frame by our player, goes out with no level, so no
+           console shows our ending's Mario as a puppet in its own level
+           (coop_is_peer_in_stage). IN_STAGE stays: with it cleared a peer reads
+           the lobby's name and file in its place. */
+        if (rt != 0 && g_game_mode == 2)
+            rt->localState.levelId = COOP_NO_LEVEL;
     }
     coop_rooms_tick(); /* (the beacons, the scans: rooms.inc) */
     coop_lobby_cap_out(); /* (our lost caps in our lobby state, for the figures: coop_four.cpp) */

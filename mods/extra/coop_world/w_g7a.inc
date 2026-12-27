@@ -185,8 +185,9 @@ static int coop_g7a_low(u32 st) {
            st == (u32)&st_dive || st == (u32)&st_sweep_kick || st == (u32)&st_slide_kick;
 }
 /* coop_puppet_behavior's held path, each frame, after its animation and before
-   its body cylinder goes in: st its truth's state */
-extern "C" void coop_g7a_expose(daPly_c *p, int aid, u32 st) {
+   its body cylinder goes in: st its truth's state. Its flags back (its owner's
+   COOP_WPLY_*, none yet: what its state says): coop_fx_echo's dizzy stars */
+extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
     int a = aid & 3, ch;
     u16 fl;
     G7A_ST(0);
@@ -237,6 +238,7 @@ extern "C" void coop_g7a_expose(daPly_c *p, int aid, u32 st) {
         if (fl & COOP_WPLY_PROJ)
             c->flags |= DCC_CHAR_PROJECTILE;
     }
+    return fl;
 }
 /* its own code runs (coop_puppet_behavior's return 0: a cutscene's player,
    VS, no co-op): its own calls go through this frame */

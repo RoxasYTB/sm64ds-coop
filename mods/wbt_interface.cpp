@@ -235,12 +235,12 @@ static void coop_echo_tongue(daPly_c *p, dExtAnm2Model_c *m) {
 }
 #define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
 #define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
-/* (in coop_g7a_expose's place there, the same arguments: it runs it first. Its animation:
-   its truth's, coop_head_held put it on it) */
+/* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
+   animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
-    int a = aid & 3, fl, puff = 0;
+    int a = aid & 3, puff = 0;
     u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
-    coop_g7a_expose(p, aid, st);
+    u32 fl = coop_g7a_expose(p, aid, st);
     if (!p->m_is_airborne && !p->m_is_in_shallow_water) {
         if (st == (u32)&st_thrown)
             puff = p->m_horz_speed != 0; /* (st_thrown_main: each frame it slides, landed) */
@@ -278,8 +278,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     }
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
         coop_echo_tongue(p, p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)]);
-    fl = coop_g7a_flags(a);
-    if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && fl >= 0 && (fl & COOP_WPLY_DIZZY))) {
+    if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && (fl & COOP_WPLY_DIZZY))) {
         dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
         VecFx32 v;
         MTX_MultVec43(&m->data.transforms[15].t, &m->mat4x3, &v);
@@ -299,7 +298,7 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
 }
 
 /* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out
-   and the notes: 580): a mods/ unit keeps its retail size, and its neighbours their places */
+   and the notes: 584): a mods/ unit keeps its retail size, and its neighbours their places */
 asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
@@ -319,7 +318,7 @@ asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0
+    mov r0, r0; mov r0, r0
 }
 #else
 /* on the puppet's console: the same effects, at the puppet */

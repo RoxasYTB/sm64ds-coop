@@ -20,7 +20,11 @@
    the retail sequence for it, the far room at its own swing's end), the
    leaf kept where it is if the other one's is COOP_WD_KEEP frames old at
    most. Another one's swing that comes while ours goes on shows once ours
-   is over, from its frame then (its player still in the doorway). Its
+   is over and the leaf shut a frame, from its frame then (its player still
+   in the doorway). A shown leaf never jumps ahead: it starts shut, then
+   opens to its swing's frame COOP_WD_CATCH frames a frame at most, so a
+   late one (a late event, a held swing) catches it up (coop_wd_show,
+   coop_wd_drive). Its
    message (a star door it cannot open yet) gives way to another
    player's swing, as in 1.3.9 (FIXES.md DOORMSG); its unlock, its change
    and its character intro do not.
@@ -45,6 +49,7 @@ extern "C++" void show_area(int idx);
 #define COOP_WD_N 64       /* doors and star gates shared in a level (ids 511 down) */
 #define COOP_WD_HOLD 300   /* frames a character change stays shut, waiting for its walk out */
 #define COOP_WD_KEEP 8     /* frames: another one's swing joined this early keeps its leaf */
+#define COOP_WD_CATCH 4    /* frames a frame at most a shown leaf moves ahead: a late swing's leaf catches up, never jumps */
 #define COOP_WDC_SWING 1   /* COOP_WEV_CLASS code: a door's swing (w_door.inc) */
 #define COOP_WD_SANE 60    /* frames on the way at most: a start further on the level clock is not ours (not agreed yet) */
 /* lab counters (/api/mem at the xMAP's address): 0 swings sent, 1 taken,
@@ -179,6 +184,12 @@ static void coop_wd_send(daDoor_c *d, int kind, s32 lf) {
 /* another player's swing on d from now: the leaf where it is there */
 static void coop_wd_show(daDoor_c *d, CoopWDoor *e, int kind, int aid, s16 T, int var) {
     s32 n = coop_wd_age(T), last = coop_wd_last(d);
+#if COOP_DEBUG
+    g_coop_wdoor_lag[0] += (u32)n;
+    g_coop_wdoor_lag[1]++;
+    if ((u32)n > g_coop_wdoor_lag[2])
+        g_coop_wdoor_lag[2] = (u32)n;
+#endif
     if (d->pad_146[0] == 0)
         d->pad_146[1] = (u8)((is_area_showing((s8)d->m_angle.x) ? 1 : 0) | (is_area_showing((s8)d->m_angle.z) ? 2 : 0));
     show_area((s8)d->m_angle.x);
@@ -188,21 +199,19 @@ static void coop_wd_show(daDoor_c *d, CoopWDoor *e, int kind, int aid, s16 T, in
     if (d->m_key_model_idx >= 1 && d->m_key_model_idx <= 3 && (var == 13 || (var >= 9 && var <= 11)))
         d->create_param = (u32)var; /* (a character door: what it gives there) */
     d->m_model.speed = FX32_ONE;
-    d->m_model.curr_frame = (n > last ? last : n) << 12;
+    if (n > last)
+        n = last;
+    e->sk = (u8)(kind == 2 && n >= last ? 3 : kind);
+    if (n < last)
+        n = 0; /* (from shut, no jump: coop_wd_drive opens it to its frame, COOP_WD_CATCH frames a frame; one over shows over) */
+    d->m_model.curr_frame = n << 12;
     if (n < 6)
         play_bank3_sound_at_position(d->create_param == 16 ? 6 : 4, &d->m_cam_space_pos);
     d->pad_146[0] = (u8)(1 | ((coop_slot_of_aid(aid) - 1) & 3) << 4);
-    e->sk = (u8)(kind == 2 && n >= last ? 3 : kind);
     e->sa = (u8)aid;
     e->sT = T;
     e->hold = 0;
     WDST(2);
-#if COOP_DEBUG
-    g_coop_wdoor_lag[0] += (u32)n;
-    g_coop_wdoor_lag[1]++;
-    if ((u32)n > g_coop_wdoor_lag[2])
-        g_coop_wdoor_lag[2] = (u32)n;
-#endif
     coop_log(73, s_sync.F, 22, kind);
 }
 static void coop_wd_close(daDoor_c *d, CoopWDoor *e) {
@@ -235,6 +244,8 @@ static int coop_wd_drive(daDoor_c *d, CoopWDoor *e) {
     n = coop_wd_age(e->sT);
     if (n > last)
         n = last;
+    if (n > was + COOP_WD_CATCH)
+        n = was + COOP_WD_CATCH; /* (behind its swing: catching up, no jump) */
     d->m_model.curr_frame = n << 12;
     if (e->sk == 2 && d->create_param != 13 && coop_wchar_lost(e->sa, c)) {
         d->create_param = 13; /* (issue #54) another's change came first: the empty room for this one, as there */
@@ -380,11 +391,15 @@ static int coop_door_step_nols(dActor_c *a) {
         code = st == (void *)s_open_close_state ? 1 : st == (void *)s_char_change_state ? 2 : st == (void *)s_open_close_near_end_state ? 3 : 0;
     if (code != 0 && (code != e->st || lf < e->lf))
         coop_wd_send(d, code == 2 ? 2 : 1, lf); /* ours, new: out */
-    if (code == 0 && e->st != 0 && e->hold == 1 && d->pad_146[0] == 0 && st == (void *)s_stay_closed_state) {
-        e->hold = 0; /* ours over: another one's swing that came meanwhile, from where it is, if its player is not
-                        past the leaf yet (st_open_close_main's camera behind it, 24 frames before the end) */
-        if (coop_world_player(e->sa) != 0 && coop_wd_age(e->sT) < coop_wd_last(d) - 24)
-            coop_wd_show(d, e, 1, e->sa, e->sT, (int)d->create_param);
+    if (code == 0 && e->hold != 0 && d->pad_146[0] == 0 && st == (void *)s_stay_closed_state) {
+        if (e->st != 0) {
+            e->hold = 2; /* ours over: the leaf shut this frame */
+        } else if (e->hold == 2) {
+            e->hold = 0; /* then another one's swing that came meanwhile, from where it is, if its player is not
+                            past the leaf yet (st_open_close_main's camera behind it, 24 frames before the end) */
+            if (coop_world_player(e->sa) != 0 && coop_wd_age(e->sT) < coop_wd_last(d) - 24)
+                coop_wd_show(d, e, 1, e->sa, e->sT, (int)d->create_param);
+        }
     }
     if (e->st == 2 && code != 2 && (c = d->m_key_model_idx - 1) >= 0 && c <= 2)
         coop_wchar_set(coop_world_me(), -1, 0); /* (our change done) */

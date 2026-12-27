@@ -142,15 +142,15 @@ extern "C" void coop_drop_shadow_xyz(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *
 /* (s_fx_hid: coop_add_system, the particle manager's spawn, gives none) */
 extern "C" char _ZN10ParticleFx11Coordinator10add_systemEiR6FxVec3[];
 static u32 s_add_system_t[4];
-/* (the Thumb trial: ARM, as each caller of a code buffer: the BL of a cast stays a BL, HOOKS.md « thumb ») */
-#pragma push
-#pragma thumb off
+/* (Thumb: the code buffer called through a volatile pointer, a BLX register, HOOKS.md « thumb » case 4;
+   add_system returns by bx lr only) */
 static ParticleFx::EffectSystem *coop_add_system(ParticleFx::Coordinator *m, int def, FxVec3 &pos) {
+    ParticleFx::EffectSystem *(*volatile fn)(ParticleFx::Coordinator *, int, FxVec3 &) =
+        (ParticleFx::EffectSystem * (*)(ParticleFx::Coordinator *, int, FxVec3 &))(void *)s_add_system_t;
     if (s_fx_hid && g_particle_control != 0 && m == g_particle_control->m_manager)
         return 0; /* (as its free list empty: nothing taken) */
-    return ((ParticleFx::EffectSystem * (*)(ParticleFx::Coordinator *, int, FxVec3 &))(void *)s_add_system_t)(m, def, pos);
+    return fn(m, def, pos);
 }
-#pragma pop
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static void coop_fx_hide(dActor_c *a, int boss) {
     ParticleFx::Coordinator *m;

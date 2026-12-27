@@ -337,12 +337,13 @@ extern "C" int coop_g7a_start_holding(const daPly_c *p) {
 extern "C" int coop_g7a_be_thrown(const daPly_c *p) {
     return coop_g7a_refuse(p, COOP_G7A_K_THROWN);
 }
-#pragma thumb off /* (the hooks' way in: ARM) */
+/* (the hooks' way in, its C part in Thumb: coop_g7a_common's bl becomes a BLX) */
 extern "C" u32 coop_g7a_route(const u32 *regs, u32 k) {
     if (k >= COOP_G7A_HOOKS || coop_g7a_refuse((const daPly_c *)regs[k == COOP_G7A_R1 ? 1 : 0], k))
         return 0;
     return (u32)&s_g7a_t[k][2];
 }
+#pragma thumb off /* (the hooks' way in: ARM) */
 /* every hook's: its arguments kept, coop_g7a_route asked; 0: return 0, else on there */
 extern "C" asm void coop_g7a_common(void) {
     stmdb   sp!, {r0, r1, r2, r3, r12, lr}

@@ -192,10 +192,10 @@ static u32 s_take_damage_t[4];
 #if COOP_NOLS
 extern "C" int coop_g7a_guarded(const daPly_c *p); /* (coop_world/w_g7a.inc) */
 #endif
-/* (the Thumb trial: ARM, as each caller of a code buffer: the BL of a cast stays a BL, HOOKS.md « thumb ») */
-#pragma push
-#pragma thumb off
+/* (Thumb: the code buffer called through a volatile pointer, a BLX register, HOOKS.md « thumb » case 4;
+   take_damage returns by bx lr only) */
 extern "C" int coop_take_damage(daPly_c *p, int damage, int do_pre) {
+    int (*volatile fn)(daPly_c *, int, int) = (int (*)(daPly_c *, int, int))(void *)s_take_damage_t;
     daPly_c *was = s_cap_force;
     int r;
 #if COOP_NOLS
@@ -203,11 +203,10 @@ extern "C" int coop_take_damage(daPly_c *p, int damage, int do_pre) {
         return 0; /* a puppet: its own console hurts it (G7a) */
 #endif
     s_cap_force = p;
-    r = ((int (*)(daPly_c *, int, int))(void *)s_take_damage_t)(p, damage, do_pre);
+    r = fn(p, damage, do_pre);
     s_cap_force = was;
     return r;
 }
-#pragma pop
 /* our record for frame f: our player's bit for f (lost on even frames, the Toad's on odd ones) */
 static void coop_cap_put(CoopLinkStepIn *r, s32 f) {
     u32 c;

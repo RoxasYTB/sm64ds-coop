@@ -548,9 +548,11 @@ static void coop_lv06_wpw_frame(void) {
     coop_wpw_flush();
 }
 #if WPW_SW_EV
-CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_lv06_wpw_bcls, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0};
+CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_lv06_wpw_bcls, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0,
+                           0, &s_lv06_g7a_tab}; /* (G7a: the iron balls born shared, w_g7a_lv.inc) */
 #else
-CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0};
+CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0,
+                           0, &s_lv06_g7a_tab}; /* (G7a: the iron balls born shared, w_g7a_lv.inc) */
 #endif
 #undef WPW_L
 #undef WPW_SW
@@ -1065,7 +1067,8 @@ static void coop_lv25_wpw_frame(void) {
         }
     }
 }
-CoopLvPkg coop_lv25_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, coop_lv25_wpw_bcls, coop_lv25_wpw_frame, 0, coop_lv25_wpw_blevel_in, 0, 0, 0};
+CoopLvPkg coop_lv25_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, coop_lv25_wpw_bcls, coop_lv25_wpw_frame, 0, coop_lv25_wpw_blevel_in, 0, 0, 0,
+                           0, &s_lv25_g7a_tab}; /* (G7a: the iron balls born shared, w_g7a_lv.inc) */
 #undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO

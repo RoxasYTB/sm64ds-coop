@@ -129,6 +129,7 @@ static int WCN(ev)(CoopWid w, u8 code) {
    its level's alone; given back before its level goes (net_frame), never in another load: a stage gone in the middle
    of a copy (no frame of its net between) would leave it taken for good, none frees itself (G7b) */
 static u32 *WCN(ibuf);
+#define WCN_RIDES(w) (s_wc.rid1 == (u16)((w) + 1)) /* our player on it, or in the air since it last stood on it (w_clock.inc) */
 static void WCN(in_free)(void) {
     if (WCN(ibuf) != 0)
         coop_wclk_buf_free(WCN(ibuf)); /* (in its actor already, or never: one stopped halfway leaves it as it was) */
@@ -150,6 +151,37 @@ static void WCN(in_end)(int done) {
     }
     s_wc.in.st = 0;
     g_coop_wclk_cp = 0;
+}
+/* all its records in: its plain words in at once, its tick its decider's then (Tc), its replay brings it to
+   now (in_end). (G12 27/12, WP-L 06:04) not while our player stands on it (stream_in, st 3): the pyramid's lift
+   that a late member, back by the top, stood on, its own still up there, went down to its decider's at once,
+   from under it (a fall of ~4 700 units). It runs meanwhile, ours, under our player (its puppet elsewhere on its
+   decider's). Once our player stands on something else (a jump from it is still on it, WCN_RIDES): in, within 3 s
+   of its last record, else asked again (net_frame); 60 s on, in all the same (the lift's ride down is 16 s; a copy
+   at a time) */
+static void WCN(apply)(dActor_c *a) {
+    u32 nw = WCN(size)(a), k, *b = WCN(ibuf), *p, *t;
+    if (b == 0 || (nw + COOP_WCLK_CW - 1) / COOP_WCLK_CW != s_wc.in.nc) {
+        WCN(in_end)(0);
+        return;
+    }
+    p = b + nw; /* (its words' bits) */
+    WCN(bands)();
+    t = (u32 *)((u8 *)a + COOP_WCLK_OFS);
+    for (k = 0; k < nw; k++) {
+        u32 v = b[k];
+        int kd;
+        if (!(p[k >> 5] >> (k & 31) & 1))
+            continue;
+        kd = WCN(kind)(a, COOP_WCLK_OFS + 4 * k);
+        if (kd == 0 || (kd == 2 && WCN(ptr)(t[k])))
+            continue;
+        if (COOP_WCLK_OFS + 4 * k == 176) /* (m_flags: its view bits ours) */
+            v = (v & ~(u32)ACTOR_MFLAG_NOT_VISIBLE) | (t[k] & ACTOR_MFLAG_NOT_VISIBLE);
+        t[k] = v;
+    }
+    coop_wclk_tick_set(a, (u32)s_wc.in.TcHi << 16 | s_wc.in.Tc);
+    WCN(in_end)(1);
 }
 /* (CoopWorldClass.event) its decider: a copy asked (its state at its tick now,
    one at a time: another asks again), or taken (no more of it) */
@@ -242,11 +274,11 @@ static int WCN(stream_out)(u8 *d, int room) {
    the late member's reach) */
 static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     dActor_c *a;
-    u32 nw, c, n, j, k, Tc, *t, *b, *p;
+    u32 nw, c, n, j, k, Tc, *b, *p;
     u8 o;
     (void)f;
-    if (s_wc.in.st == 0 || len < COOP_WCLK_CHDR + 4 || (CoopWid)coop_w_get16(d) != s_wc.in.wid)
-        return;
+    if (s_wc.in.st == 0 || s_wc.in.st == 3 || len < COOP_WCLK_CHDR + 4 || (CoopWid)coop_w_get16(d) != s_wc.in.wid)
+        return; /* (st 3: all in already) */
     a = coop_world_find(s_wc.in.wid);
     if (a == 0 || coop_world_decides(a) || (nw = WCN(size)(a)) == 0) {
         WCN(in_end)(0);
@@ -294,23 +326,14 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
         ;
     if (k < s_wc.in.nc)
         return;
-    /* all in: its plain words in at once, its tick its decider's then, its replay brings it to now */
-    WCN(bands)();
-    t = (u32 *)((u8 *)a + COOP_WCLK_OFS);
-    for (k = 0; k < nw; k++) {
-        u32 v = b[k];
-        int kd;
-        if (!(p[k >> 5] >> (k & 31) & 1))
-            continue;
-        kd = WCN(kind)(a, COOP_WCLK_OFS + 4 * k);
-        if (kd == 0 || (kd == 2 && WCN(ptr)(t[k])))
-            continue;
-        if (COOP_WCLK_OFS + 4 * k == 176) /* (m_flags: its view bits ours) */
-            v = (v & ~(u32)ACTOR_MFLAG_NOT_VISIBLE) | (t[k] & ACTOR_MFLAG_NOT_VISIBLE);
-        t[k] = v;
+    if (WCN_RIDES(s_wc.in.wid)) { /* all in, our player on it (or jumping from it): its words once it is off (net_frame) */
+        (void)WCN(ev)(s_wc.in.wid, COOP_WCLK_EV_DONE); /* (its decider's records stop: we have them all) */
+        s_wc.in.st = 3;
+        s_wc.in.t = s_w.s.F;
+        g_coop_wclk_cp = 0; /* (it runs meanwhile, under our player: not held) */
+        return;
     }
-    coop_wclk_tick_set(a, Tc);
-    WCN(in_end)(1);
+    WCN(apply)(a);
 }
 /* the nearest level object whose gap asks for a copy: asked of its decider */
 static void WCN(ask)(void) {
@@ -477,7 +500,22 @@ static void WCN(net_frame)(void) {
         coop_wclk_out_end(); /* (ours going out, the same: back to its heap before the level goes, WP-L) */
 #undef WCN_GOING
     /* (elapsed times unsigned, here and in stream_out: F is 0 again at a newcomer's coop_sync_reset) */
-    if (s_wc.in.st != 0 && (u32)(s_w.s.F - s_wc.in.t) > (s_wc.in.st == 1 ? 240u : 90u))
+    if (g_players[0] != 0 && (g_players[0]->m_mesh_clsn.m_flags & BGCH_ACTR_ON_GROUND))
+        s_wc.rid1 = (u16)(coop_world_pkg_floor() + 1); /* (in the air: the last, a jump from it; coop_wclk_fix's too) */
+    if (s_wc.in.st == 3) { /* (all in, our player on it when they came: in once it stands on something else, or 60 s on) */
+        dActor_c *a = coop_world_find(s_wc.in.wid);
+        u32 dt = (u32)(s_w.s.F - s_wc.in.t);
+        if (a == 0 || coop_world_decides(a))
+            WCN(in_end)(0);
+        else if (dt > 1800u)
+            WCN(apply)(a);
+        else if (!WCN_RIDES(s_wc.in.wid)) {
+            if (dt > 90u)
+                WCN(in_end)(0); /* (G7b: words of long ago, and a replay blind to its decider's passengers: a fresh copy) */
+            else
+                WCN(apply)(a);
+        }
+    } else if (s_wc.in.st != 0 && (u32)(s_w.s.F - s_wc.in.t) > (s_wc.in.st == 1 ? 240u : 90u))
         WCN(in_end)(0);
     if (s_wc.in.st == 0 && s_wc.needN != 0 && (s_w.s.F & 15) == 0)
         WCN(ask)();

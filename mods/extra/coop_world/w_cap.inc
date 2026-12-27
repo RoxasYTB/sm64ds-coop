@@ -260,8 +260,15 @@ static void coop_wcap_level_in(const CoopWorldEv *e) {
         s_wkrb_by = g;
         g->release_cap(pos); /* (a cap shown: out, its id 447 - W; hidden or let go already: none) */
         s_wkrb_by = 0;
-        if (g->m_death_state == 0) /* its stomp death, ended at its next update (its timer: an awake one's 0) */
+        if (g->m_death_state == 0) { /* its stomp death, retail's whole start (kill_by_attack, as react_to_collision
+            after DEATH_STOMPED; no attacker: G7b's hook plays retail's body alone): 15 frames, still, no egg's target.
+            Ended at once before, its copy W was made before a hit on it from there came (the key goes out as it
+            reacts, G7b's meeting 2 frames later), which marked the copy asleep: kept, played at its wake, it died
+            there (27/12 gbc14, Luigi's dive 0x40140a on Yoshi's console; gbc10b). Now it falls on the dying one,
+            which no longer reacts (a hit more than 15 frames late, resent after a loss, still marks the copy) */
             g->m_death_state = daKrb_c::DEATH_STOMPED;
+            g->kill_by_attack(0, 0);
+        }
         return;
     }
     p = coop_world_player(e->from);
@@ -277,6 +284,15 @@ static void coop_wcap_level_in(const CoopWorldEv *e) {
     o->m_angle.y = o->m_prev_angle.y;
     o->m_horz_speed = (s32)e->arg[4] << 12;
     o->m_speed.y = (s32)(s8)e->arg[5] << 12;
+}
+/* (CoopWorldClass.want, classes.inc) a Goomba's place out from its decider: not while it sleeps, a capped one's copy
+   at its home (respawn_if_has_cap; c1be59b: the dead one's id W), nor while it dies, its death each console's own.
+   Retail's copy never moves; the place sent for W was the dead one's, rolling away from where it died there, and the
+   copy asleep elsewhere took it: it woke there, off its home (27/12 gbc10a: 1 490 units off on Yoshi's console, dead
+   at its wake; gbc12b: the test map's 42). The copy's home sent pulled a dying one there */
+static int coop_wkrb_want(const dActor_c *a) {
+    const daKrb_c *g = (const daKrb_c *)a;
+    return !(g->m_is_dormant | g->m_death_state);
 }
 /* before each cap's update (coop_native/caps.inc coop_cap_gate): 1, a puppet's touch dropped */
 extern "C" int coop_wcap_gate(dActor_c *a) {

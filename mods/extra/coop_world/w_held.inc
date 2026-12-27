@@ -23,11 +23,13 @@
    token that says otherwise for a second is put right.
 
    A holder that leaves (the session, or the level: a death's too) holding
-   it, or with its release not played here yet (our stage stood meanwhile: a
-   pause), lets go here: its puppet, parked under the level, drops it, and a
-   baby penguin's held state ends with it. The last other one gone ends the
-   session here: its first frame without one still does that, in the level
-   we stayed in.
+   it, or with its release taken here but not played yet (taken the frame
+   its puppet is parked), lets go here: its puppet, parked under the level,
+   drops it, and a baby penguin's held state ends with it. The last other
+   one gone ends the session here: its first frame without one still does
+   that, in the level we stayed in. Not in a session's first two seconds:
+   its members come in at their first record, one not in yet is not gone (a
+   start over, 4J: Luigi's copy fell out of Mario's hands for 1.1 s).
 
    A Bob-omb its holder (or thrower) has going off: where, out
    (COOP_WH_BOOM); every other console's goes off there, its own fuse's
@@ -504,7 +506,8 @@ static void coop_wh_frame(void) {
                 HST(21);
             }
         }
-        if ((t->st == COOP_WH_HELD || t->rel != 0) && t->holder < 4 && !coop_w_has(t->holder)) {
+        if ((t->st == COOP_WH_HELD || t->rel != 0) && t->holder < 4 && !coop_w_has(t->holder) &&
+            (u32)s_w.s.F >= 2 * COOP_WH_NET) { /* (F -1 past: no session, its end's frame) */
             daPly_c *q = coop_world_held_hands(a);
             if (q != 0 && q != g_players[0])
                 coop_world_held_let(q, COOP_WH_HOW_DROP); /* (its holder left: it falls) */

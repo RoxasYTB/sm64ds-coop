@@ -24,7 +24,16 @@
    flames' colliders and particles those of each update). CAN: 1 for them (a gap up to
    COOP_WCLK_FF_FAR jumped, not copied). G6's platforms waiting for their
    passenger: their decider's phase at the take (WP-L's, w_clock.inc). The
-   others are replayed as before. */
+   others are replayed as before.
+   (G12 27/12, QA's rrcopy on l27lean) a carpet (RC_CARPET,
+   dPathLiftActor_c) that returns when left counts 300 updates without its
+   rider (m_after_clsn_ran, cleared by each update), then goes home: its
+   rider's puppet gives it once a frame (its stood_on, G6's w_ride.inc), so
+   a replay of 455 updates in 12 frames (a newcomer's copy of the carpet
+   under W, put in 15 s after it was taken) ran its 300 out on the way and
+   sent it home, W's puppet on it there, waiting for good. Each of its
+   replay's updates (n more to come in this frame) has its rider's while a
+   member here stands on it (its newest record's floor). */
 #pragma push
 #pragma thumb on
 #include "game/actors/object/flamethrower.h"
@@ -38,8 +47,16 @@ u32 g_coop_wclk_rr[3]; /* (the lab's) turntables jumped, flamethrowers jumped, t
 #endif
 static s32 coop_lv28_wclk_rr_clk(dActor_c *a, int op, s32 e, int n) {
     u32 p = a->actor_id_value;
-    (void)n;
-    if (op == COOP_LV_CLK_SEE || (op == COOP_LV_CLK_GATE && e <= 0))
+    if (op == COOP_LV_CLK_SEE) {
+        if (p == PROFILE_RC_CARPET && n > 0) { /* (one with a replay has a wid: its correction's) */
+            int k;
+            for (k = 0; k < 4; k++)
+                if (s_w.pup[k].on && s_w.pup[k].floorWid == (CoopWid)a->m_death_table_id)
+                    ((dPathLiftActor_c *)a)->m_after_clsn_ran = 1;
+        }
+        return 0;
+    }
+    if (op == COOP_LV_CLK_GATE && e <= 0)
         return 0;
     if (p == PROFILE_RC_KAITEN) {
         if (op == COOP_LV_CLK_CAN)

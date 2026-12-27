@@ -14284,6 +14284,7 @@ int daPly_c::st_yoshi_power_main() {
     case PLAYER_YOSHI_STEP_SWALLOW:
         if (m_state_timer == 0) {
             if (m_obj_in_mouth == 0) {
+            swim_or_walk: /* (the spit's end too: sm64ds-coop) */
                 if (m_is_underwater != 0) {
                     this->change_state(st_swim);
                 } else {
@@ -14327,10 +14328,11 @@ int daPly_c::st_yoshi_power_main() {
             m_obj_in_mouth = 0;
             Audio::play_char_voice(0, NCS_SE_PT_YOSSY_HAKU, m_cam_space_pos);
         }
-        if (this->finished_anim() != 0) {
-            this->change_state(st_walk);
-            return 1;
-        }
+        /* sm64ds-coop (Discord, 27/12): retail's st_walk here, in the water too, stood a Yoshi that spat a player
+           out on the moat's floor (st_walk_init clears m_is_underwater, and 300 under the surface the ground probe
+           sees no water). The swallow's end instead: back to the swim under water. */
+        if (this->finished_anim() != 0)
+            goto swim_or_walk;
         break;
     }
 

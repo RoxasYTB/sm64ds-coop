@@ -146,7 +146,15 @@ static void coop_gone_apply(int w, u32 bits) {
             ((da1up_c *)a)->update_spawner();
             continue;
         }
-        if (a != 0 && a->actor_id_value != PROFILE_PILE) /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
+        if (a != 0 && a->actor_id_value != PROFILE_PILE && /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
+            ((u32)(a->actor_id_value - PROFILE_STAR) > 1 || ((daStar_c *)a)->m_player == 0 ||
+             ((daStar_c *)a)->m_player != g_players[0]))
+            /* (nor a star or a silver star in our player's hands, WP-S: its bit is its copy's over there, put in our
+               puppet's hands at our take's event (coop_wps_star_other; a silver one killed then). Back here, 60 frames
+               on as its KILL or about 100 as its blob (coop_share_step's two rounds), it took the star from our dance:
+               one that leaves us in the level never ran its finish_collection, our world left frozen for its cutscene,
+               event bit 30 on; Bob-omb Battlefield's 7th gone from Mario's hands before the fade. Its dance's end
+               kills it, as in retail. A silver star's pose and its 5 frames after end near those 60: the same race) */
             coop_sync_kill(a);
     }
 }

@@ -475,18 +475,13 @@ static void coop_star_save_other(daStar_c *s) {
 /* No lockstep (WP-S, coop_world/w_star.inc): star s taken by puppet q's
    console (its event). It goes here as coop_star_other has it for a star our
    run of q took: gone for good, its hold on our world let go, and q's dance
-   shows it in its hands (coop_star_puppet: while q's truth has no control).
-   Its death's bit is its taker's, as one from coop_gone_apply: not ours to
-   send (sent back as a KILL, it took the star from its taker's hands there
-   60 frames on, its dance not over: one that leaves the player in the level
-   never ran its finish_collection, its world left frozen, event bit 30 on). */
+   shows it in its hands (coop_star_puppet: while q's truth has no control). */
 extern "C" void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k) {
     dActor_c *was = s_star_puppet != 0 ? dActor_c::find_with_id(s_star_puppet) : 0;
     s->m_player = q;
     s->m_bits.visible = 0;
     s->untrack_star(s->m_marker_slot);
     s->track_in_death_table();
-    coop_nols_gone_mark(s->m_death_table_id >> 5, 1u << (s->m_death_table_id & 31)); /* (none: -1, no row) */
     s->md_cc_c.flags |= DCC_DISABLED;
     s->md_cc_c.clear();
     coop_star_free(s);

@@ -50,6 +50,8 @@
 #include "game/actors/enemy/mr_i.h"
 #include "game/stage/area_ids.h"
 #include "game/actors/item/key.h"
+#include "game/actors/item/star_marker.h"
+#include "game/actors/object/big_boo_icon.h"
 #include "game/camera/camera.h"
 #include "audio/sound_player.h"
 u8 is_area_showing(int areaId);
@@ -434,6 +436,29 @@ static void coop_lv12_hunt(daTrs_c *t) {
 }
 
 /* ---- Big Boo: its fight over before we came (coop_lv12_big_event), what it leaves ---- */
+/* its star out here too, where it ends on its fighter's console (state_fly_to_marker's: its marker, 200 above),
+   as it stands: no flight, no cutscene (WP-S's BORN_OLD way). Out of its room here, ours had none: its fighter's
+   star, not taken there yet, was nowhere here (27/12, H8j). One taken over there goes as it comes (w_star.inc:
+   coop_wps_star_frame, its save too) */
+static void coop_lv12_big_star(daTrs_c *t) {
+    u32 id = (t->create_param >> 8) & 15; /* (TRS_STAR_ID_PARAM_SHIFT: its icon's star, from its param) */
+    dActor_c *a = 0;
+    daStar_c *s;
+    FxVec3 p;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_STAR, a)) != 0)
+        if (((daStar_c *)a)->mStarID == id)
+            return; /* (out here already) */
+    while ((a = dActor_c::find_with_actor_id(PROFILE_STARBASE, a)) != 0)
+        if (((daStarBase_c *)a)->mStarID == id && ((daStarBase_c *)a)->m_state == 0)
+            break; /* (daStar_c::find_marker's) */
+    if (a == 0)
+        return; /* (no marker: its star would go there too, state_launch) */
+    p = a->m_pos;
+    p.y += FX32_CONST(200);
+    s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, id, p, 0, t->m_area_id, -1); /* (its room's, as untrack_and_spawn_star) */
+    if (s != 0)
+        s->add_star_marker();
+}
 static void coop_lv12_big(daTrs_c *t) {
     dActor_c *a = 0;
     if ((B3F(t) & (B3F_RSY | B3F_PLAYED)) != B3F_RSY)
@@ -450,6 +475,7 @@ static void coop_lv12_big(daTrs_c *t) {
         if (a != 0)
             ((daTrsTrap_c *)a)->m_state = 1; /* (award_star_and_arm_trap's) */
     }
+    coop_lv12_big_star(t);
     coop_lv12_big_leave(t);
 }
 

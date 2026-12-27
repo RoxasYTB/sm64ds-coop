@@ -274,8 +274,11 @@ static void B3P(big_take)(dActor_c *a, const u8 *d, s32 age) {
 static void B3P(big_leave)(daTrs_c *t) { /* gone, with its star's icon (its fight over before we came) */
     if (t->m_spawned_actor_id != 0) {
         dActor_c *i = dActor_c::find_with_id(t->m_spawned_actor_id);
-        if (i != 0)
+        if (i != 0) {
+            if (i->actor_id_value == PROFILE_ICON_TERESA) /* (its map mark first: g_star_markers kept it, gone) */
+                i->untrack_star(((daTrsIcon_c *)i)->m_track_star_id);
             i->mark_for_destruction();
+        }
     }
     t->mark_for_destruction();
 }

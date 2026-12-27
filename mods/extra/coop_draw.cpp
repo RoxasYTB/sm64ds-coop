@@ -40,6 +40,7 @@
    Its switch: COOP_OPT_DRAW_DL (0: retail's function, not hooked). The
    texture-matrix memo (COOP_OPT_TEX_MTX) was measured and dropped (no gain,
    docs/perf-cpu.md). */
+#pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX
 #include "base_types.h"
 #include "coop.h"
 #include "engine/model/model_base.h"
@@ -114,6 +115,7 @@ extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0, retail's sequence for ever
 #define COOP_DRAW_OFF(b) 0
 #endif
 #define COOP_DRAW_RETAIL(bone) ((bone).scaled || COOP_DRAW_OFF(1))
+#pragma section ITCM begin /* (dead, ITCM: hot code, out of main RAM: no heap; of the 2,560 usable bytes, B's 1,152 in lean (1,088 in release), this lot's 1,280, 128 left): every display list drawn */
 extern "C" void coop_draw_display_list(ModelParts *mc, int index, const VecFx32 *scale) {
     s32 M[9];
     s32 N[16];
@@ -207,6 +209,7 @@ extern "C" void coop_draw_display_list(ModelParts *mc, int index, const VecFx32 
         MI_SendGXCommand(3, part->dl, part->dl_size);
     }
 }
+#pragma section ITCM end
 
 /* ---- the hooks ---- */
 extern "C" char _ZN10ModelParts17draw_display_listEiPK7VecFx32[]; /* draw_display_list */

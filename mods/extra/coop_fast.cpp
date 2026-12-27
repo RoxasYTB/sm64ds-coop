@@ -4,6 +4,7 @@
    with fewer instructions and memory accesses on the DS's ARM946E-S. They
    are hooked at run time (coop_fast_tick, every frame, from coop_actor_hooks:
    the function's first words checked, then a jump written over them). */
+#pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX
 #include "base_types.h"
 #include "coop.h"
 #include "nitro/os/os_cache_ops.h"
@@ -64,6 +65,7 @@ static void coop_widen_slow(s16 *left, s16 *right, unsigned int len, AudioCaptur
    cut by the shifts. Unrolled twice (no register copies). */
 #pragma push
 #pragma thumb off
+#pragma section ITCM begin /* (dead, ITCM: hot code, out of main RAM: no heap; of the 2,560 usable bytes, B's 1,152 in lean (1,088 in release), this lot's 1,280, 128 left) */
 extern "C" asm void coop_widen_loop(u32 *pL, u32 *pR, u32 *L0) {
     stmdb   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, lr}
     ldr     r3, [r0]
@@ -138,11 +140,13 @@ L_loop:
 L_done:
     ldmia   sp!, {r4, r5, r6, r7, r8, r9, r10, r11, pc}
 }
+#pragma section ITCM end
 #ifdef __thumb /* (mwccarm -thumb: mods/extra in Thumb) */
 /* (the Thumb trial, agent « code mort ») The 64-bit products of the Thumb code: Thumb-1 has no long
    multiply, so mwccarm -thumb calls _ll_mul and _ull_mul (its runtime library's, not linked here): a in
    r0:r1, b in r2:r3, the product in r0:r1 (its low 64 bits, the same signed or not). ARM, reached by BLX;
    the other registers and the flags kept. */
+#pragma section ITCM begin /* (every fx32 product of the Thumb code: 65 calls) */
 extern "C" asm long long _ll_mul(long long a, long long b) {
     stmdb   sp!, {r2, r3, r12}
     mul     r3, r0, r3
@@ -153,6 +157,7 @@ extern "C" asm long long _ll_mul(long long a, long long b) {
     ldmia   sp!, {r2, r3, r12}
     bx      lr
 }
+#pragma section ITCM end
 extern "C" asm unsigned long long _ull_mul(unsigned long long a, unsigned long long b) {
     stmdb   sp!, {r2, r3, r12}
     mul     r3, r0, r3

@@ -319,6 +319,7 @@ static inline u32 coop_collision_own(dCc_c *c) {
         return (*(dActor_c **)((u8 *)c + 48))->unique_id;
     return c->get_owner_id();
 }
+#pragma section ITCM begin /* (dead, ITCM: hot code, out of main RAM: no heap; of the 2,560 usable bytes, B's 1,152 in lean (1,088 in release), this lot's 1,280, 128 left): each collider, each frame (the gather, the snap) */
 static void coop_collision_put(int i, dCc_c *c, u32 o) {
     const FxVec3 *p = coop_collision_pos(c);
     s_collision_f[i].f = c->flags;
@@ -332,6 +333,7 @@ static void coop_collision_put(int i, dCc_c *c, u32 o) {
     s_collision_g[i].r = c->radius;
     s_collision_g[i].o = o;
 }
+#pragma section ITCM end
 static void coop_collision_snap(int i, int n) {
     for (; i < n; i++)
         coop_collision_put(i, s_collision_l[i], coop_collision_own(s_collision_l[i]));
@@ -407,6 +409,7 @@ extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x200000, this one off; frame
    stable) at 12 - np .. 11, just below; *start = 12 - np, the first index
    the pass walks. More others than COOP_CC_N - 12: -1, the list walk (as
    the gather above past COOP_CC_N). */
+#pragma section ITCM begin /* (each frame: the list walked once, coop_collision_put) */
 static int coop_collision_gather(int *start) {
     dCc_c *pl[12], *c;
     u32 po[12], uid[4];
@@ -456,6 +459,7 @@ static int coop_collision_gather(int *start) {
     }
     return no;
 }
+#pragma section ITCM end
 #else
 static int coop_collision_gather(int *start) {
     *start = 0;

@@ -50,9 +50,9 @@ u8 g_coop_wclk_bh; /* TTC's band at our arrival: 1 our CLOCK actors there stand 
 }
 static void coop_world_pkg_clock_ev(dActor_c *a, const CoopWorldEv *e); /* (classes.inc, HOOKS.md g12-clock-ev) a
                  COOP_WEV_STATE / COOP_WEV_CLASS about a CLOCK actor that is not G12's (G6's 0xf0, 0xf1) */
-static CoopWid coop_world_pkg_floor(void); /* (classes.inc, G6's: what our player stands on, once a frame; w_clock_net.inc's
-                                              copy waits while it is its actor. Declared here, out of the levels' sections:
-                                              first declared in one of them, its code would go to that level's overlay) */
+static CoopWid coop_world_pkg_floor(void); /* (classes.inc, G6's: what our player stands on, once a frame: s_wc.rid1. Declared
+                                              here, out of the levels' sections: first declared in one of them, its code
+                                              would go to that level's overlay, though the resident code calls it) */
 struct CoopWClkFix {
     u16 wid, lag; /* its decider's lag (F - tick) */
 };
@@ -91,6 +91,10 @@ static struct { /* (one place: Thumb's literals) */
     s8 level;
     u8 vruns;          /* this frame's extra updates of actors in this console's view */
     u16 vneed, vlast;  /* their updates due this frame (at most COOP_WCLK_RUNS each), the last frame's */
+    u16 rid1;          /* what our player stands on, + 1 (0: the level's ground, none), kept while it is in the air:
+                          a jump from it is still on it (G7b's review of cc59293). Its level's net's each frame
+                          (w_clock_net.inc, the levels with CLOCK mechanisms; 0 in the others), from G6's floor (none in
+                          the air); its replay waits meanwhile (coop_wclk_fix), its copy too */
     u32 took[COOP_WID_DIDS / 32]; /* level objects whose decider's phase came (coop_wclk_take): the fade's hold */
     u32 sent[COOP_WID_DIDS / 32]; /* (their decider) those whose snapshot went out in this round of the session's burst */
     u32 ask[COOP_WID_DIDS / 32];  /* a newcomer's: those in its view without their phase; the authority's: those asked */
@@ -344,6 +348,11 @@ extern "C" int coop_wclk_fix(const dActor_c *a, s16 *err, int stop) {
     }
     if (e < 0)
         return -1;
+    if (s_wc.rid1 == (u16)(w + 1))
+        return 0; /* (our player on it, or jumping from it: as it is, its gap kept for once it is off. Its updates due at
+                     once, the fade's hold's too, would take it its way from under our player: the pyramid's lift, our
+                     player back on it 60 s on, its decider's long down (G6's go: a gap of 1 987), went down 3 350
+                     units in 0.3 s, our player left in the air: 4 of its health; WP-L's PB, G12 27/12) */
     if (g_coop_fade_hold != 0 && (stop == COOP_WCLK_FIX_SEEN || s_wc.vlast == 0)) {
         /* (the fade in waits: in view, what the frame's time allows; the unseen ones too once those in view
            had theirs: nothing is seen yet, and the corrections' places come free for the burst's next ones) */
@@ -604,6 +613,7 @@ extern "C" void coop_wclk_frame(void) {
     if (!s_w.on || s_w.s.level != s_wc.level || s_w.s.F < 0 || s_w.s.F < s_wc.lastF) { /* (another level, session: lags of another count) */
         g_coop_wclk_n = 0;
         s_wc.shift = s_wc.seen = 0;
+        s_wc.rid1 = 0; /* (another level's: none here till our player lands) */
         s_wc.level = s_w.s.level;
         MI_CpuClear8(s_wc.took, sizeof(s_wc.took));
         MI_CpuClear8(s_wc.sent, sizeof(s_wc.sent));

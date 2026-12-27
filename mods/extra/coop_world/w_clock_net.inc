@@ -129,18 +129,7 @@ static int WCN(ev)(CoopWid w, u8 code) {
    its level's alone; given back before its level goes (net_frame), never in another load: a stage gone in the middle
    of a copy (no frame of its net between) would leave it taken for good, none frees itself (G7b) */
 static u32 *WCN(ibuf);
-/* (G7b's review of cc59293) what our player last stood on, + 1 (0: none, this overlay's bss), net_frame's each frame:
-   G6's floor is none in the air, and a jump on the lift while its copy waits put it in mid-jump, from under the
-   player's landing */
-static u16 WCN(lf);
-static int WCN(rides)(CoopWid w) { /* our player on it, or in the air since it last stood on it */
-    const daPly_c *q = g_players[0];
-    if (q == 0)
-        return 0;
-    if (q->m_mesh_clsn.m_flags & BGCH_ACTR_ON_GROUND)
-        return coop_world_pkg_floor() == w;
-    return WCN(lf) == (u16)(w + 1);
-}
+#define WCN_RIDES(w) (s_wc.rid1 == (u16)((w) + 1)) /* our player on it, or in the air since it last stood on it (w_clock.inc) */
 static void WCN(in_free)(void) {
     if (WCN(ibuf) != 0)
         coop_wclk_buf_free(WCN(ibuf)); /* (in its actor already, or never: one stopped halfway leaves it as it was) */
@@ -167,7 +156,7 @@ static void WCN(in_end)(int done) {
    now (in_end). (G12 27/12, WP-L 06:04) not while our player stands on it (stream_in, st 3): the pyramid's lift
    that a late member, back by the top, stood on, its own still up there, went down to its decider's at once,
    from under it (a fall of ~4 700 units). It runs meanwhile, ours, under our player (its puppet elsewhere on its
-   decider's). Once our player stands on something else (a jump from it is still on it, WCN(rides)): in, within 3 s
+   decider's). Once our player stands on something else (a jump from it is still on it, WCN_RIDES): in, within 3 s
    of its last record, else asked again (net_frame); 60 s on, in all the same (the lift's ride down is 16 s; a copy
    at a time) */
 static void WCN(apply)(dActor_c *a) {
@@ -337,7 +326,7 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
         ;
     if (k < s_wc.in.nc)
         return;
-    if (WCN(rides)(s_wc.in.wid)) { /* all in, our player on it (or jumping from it): its words once it is off (net_frame) */
+    if (WCN_RIDES(s_wc.in.wid)) { /* all in, our player on it (or jumping from it): its words once it is off (net_frame) */
         (void)WCN(ev)(s_wc.in.wid, COOP_WCLK_EV_DONE); /* (its decider's records stop: we have them all) */
         s_wc.in.st = 3;
         s_wc.in.t = s_w.s.F;
@@ -512,7 +501,7 @@ static void WCN(net_frame)(void) {
 #undef WCN_GOING
     /* (elapsed times unsigned, here and in stream_out: F is 0 again at a newcomer's coop_sync_reset) */
     if (g_players[0] != 0 && (g_players[0]->m_mesh_clsn.m_flags & BGCH_ACTR_ON_GROUND))
-        WCN(lf) = (u16)(coop_world_pkg_floor() + 1);
+        s_wc.rid1 = (u16)(coop_world_pkg_floor() + 1); /* (in the air: the last, a jump from it; coop_wclk_fix's too) */
     if (s_wc.in.st == 3) { /* (all in, our player on it when they came: in once it stands on something else, or 60 s on) */
         dActor_c *a = coop_world_find(s_wc.in.wid);
         u32 dt = (u32)(s_w.s.F - s_wc.in.t);
@@ -520,7 +509,7 @@ static void WCN(net_frame)(void) {
             WCN(in_end)(0);
         else if (dt > 1800u)
             WCN(apply)(a);
-        else if (!WCN(rides)(s_wc.in.wid)) {
+        else if (!WCN_RIDES(s_wc.in.wid)) {
             if (dt > 90u)
                 WCN(in_end)(0); /* (G7b: words of long ago, and a replay blind to its decider's passengers: a fresh copy) */
             else

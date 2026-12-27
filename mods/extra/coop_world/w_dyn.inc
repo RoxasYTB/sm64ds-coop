@@ -8,7 +8,7 @@
    DESPAWN is the net. Its maker's console decides it (the authority once its maker left). Thumb, as the core. */
 #if COOP_DEBUG
 u32 g_coop_wdyn_st[8]; /* (lab, /api/mem) 0 births told 1 copies made 2 spawns given 0 (ONE) 3 born dead (DEAD)
-                          4 DESPAWN out 5 copies ended by a DESPAWN 6 copies not made (heap) */
+                          4 DESPAWN out 5 copies ended by a DESPAWN 6 copies not made (heap) 7 births not told (ring full) */
 #define WDST(i) (g_coop_wdyn_st[i]++)
 #else
 #define WDST(i) ((void)0)
@@ -84,8 +84,10 @@ extern "C" int coop_world_dyn_spawn(u32 prof, u32 param, s16 did, u16 *parent) {
 extern "C" void coop_world_dyn_new(dActor_c *a, u32 param, u16 parent) {
     const CoopWorldDyn *l;
     CoopWid w;
-    if (s_wd.annN >= COOP_WDYN_ANN)
+    if (s_wd.annN >= COOP_WDYN_ANN) {
+        WDST(7);
         return; /* (no room to tell it: ours alone, as one born before the session) */
+    }
     s_wd.n = (u16)((s_wd.n + 1) & 0xfff);
     w = (CoopWid)(COOP_WID_DYN | (s_w.s.me & 3) << 12 | s_wd.n);
     a->m_death_table_id = (s16)w;
@@ -237,7 +239,8 @@ static void coop_wdyn_frame(void) {
             play_bank3_sound_at_position(s_wd.snd, &a->m_cam_space_pos);
     }
 }
-/* the session over: its births' words with it; the next one's numbers from the level's clock (none of before's) */
+/* the session or the level over: its births' words with it (the numbers from the clock: 0 after a level's start,
+   its events gone with it) */
 static void coop_wdyn_end(void) {
     u16 n = (u16)s_w.clock;
     MI_CpuClear8(&s_wd, sizeof(s_wd));

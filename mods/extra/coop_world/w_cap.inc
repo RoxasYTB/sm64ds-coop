@@ -116,7 +116,7 @@ extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, cons
     if ((!cap || type == COOP_WCAP_T_SPAWNED) && parent != 0 && parent->actor_id_value != PROFILE_PLAYER &&
         coop_wcap_near(&parent->m_pos, pos, COOP_WCAP_NEAR)) {
         CoopWid pw = coop_world_wid(parent);
-        if (pw != COOP_WID_NONE) {
+        if (pw < COOP_WID_DIDS) { /* (a level object's: not a born one's, COOP_WID_DYN, G7a 27/12) */
             id = (COOP_WID_DIDS - 1 - COOP_WCAP_DOORS) - pw; /* let go by an enemy, out of a '?' block, a landed wind cap's */
             if (parent->actor_id_value - PROFILE_KURIBO < 3u) {
                 coop_wkrb_send(parent); /* (a Goomba's cap, the only thing one lets go: let go there too, and its end) */

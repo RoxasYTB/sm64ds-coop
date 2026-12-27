@@ -26,7 +26,6 @@
    its blink as it begins (start_eye_anim sets the timer: told, one less; its shot sets it again, at rest) */
 static void B3P(eyes)(void) {
     dActor_c *a;
-    int aid;
     if (!coop_world_on())
         return;
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
@@ -34,7 +33,7 @@ static void B3P(eyes)(void) {
         u8 *t = B3_EYE_T(e);
         u32 k = (u32)(a->actor_id_value - PROFILE_EYEKUN);
         if (k == PROFILE_EYEKUN_BEAM - PROFILE_EYEKUN) { /* (a beam: by a puppet, it ends) */
-            for (k = 1; k < 4; k++)
+            for (k = 3; k != 0; k--) /* (the puppets' slots) */
                 if (g_players[k] != 0 && vec3_dist(&g_players[k]->m_pos, &a->m_pos) >> 12 < B3_EYE_REACH)
                     ((daEyBm_c *)a)->m_life_timer = 1;
             continue;
@@ -43,15 +42,13 @@ static void B3P(eyes)(void) {
             continue; /* (a Mr. I, Big Mr. I) */
         if (!coop_world_decides(a))
             t[0] = B3_EYE_SHOT_DELAY + 2;
-        else if (t[0] == B3_EYE_SHOT_DELAY && t[1] != 0 && e->mStateID == B3_EYE_ATTACK &&
-                 (aid = coop_world_aid_of(e->m_target)) >= 0) {
+        else if (t[0] == B3_EYE_SHOT_DELAY && t[1] != 0 && e->mStateID == B3_EYE_ATTACK) {
             CoopWorldEv ev; /* (its arg[4..7] not read) */
             ev.type = COOP_WEV_LEVEL;
             ev.wid = coop_world_wid(a);
             ev.arg[0] = B3_LV_EYE_BLINK;
-            ev.arg[1] = (u8)aid;
-            ev.arg[2] = (u8)a->m_angle.y;
-            ev.arg[3] = (u8)((u16)a->m_angle.y >> 8);
+            ev.arg[1] = (u8)coop_world_aid_of(e->m_target); /* (none: 0xff, a player nowhere: nobody plays it) */
+            *(u16 *)&ev.arg[2] = (u16)a->m_angle.y; /* (arg[2..3], aligned: the event's u16 wid before them) */
             coop_world_send(&ev);
             t[0] = B3_EYE_SHOT_DELAY - 1; /* (an unshared one's: about no object, nobody plays it) */
         }
@@ -65,14 +62,14 @@ static int B3P(eye_in)(const CoopWorldEv *ev) {
     if (ev->type != COOP_WEV_LEVEL || ev->arg[0] != B3_LV_EYE_BLINK)
         return 0;
     e = (daEykn_c *)coop_world_find(ev->wid);
-    if (e != 0 && (u32)(e->actor_id_value - PROFILE_EYEKUN) <= 1u && e->mStateID != B3_EYE_DIE &&
-        (p = coop_world_player(ev->arg[1])) != 0) { /* (a Mr. I or Big Mr. I, alive) */
-        s16 y = (s16)(ev->arg[2] | ev->arg[3] << 8);
+    if (e != 0 && e->actor_id_value >> 1 == PROFILE_EYEKUN >> 1 && e->mStateID != B3_EYE_DIE &&
+        (p = coop_world_player(ev->arg[1])) != 0) { /* (a Mr. I or Big Mr. I (262, 263; 264 its beam), alive) */
+        u16 y = *(const u16 *)&ev->arg[2];
         e->set_state(B3_EYE_ATTACK); /* (st_attack_init: its timers, its eye at rest) */
         e->m_target = p;
-        e->m_turn_ref_angle_y = y;
-        e->m_angle.y = y;
-        B3_EYE_T(e)[1] = 1; /* (BLINK_STEP_CLOSE_1: start_eye_anim's) */
+        e->m_turn_ref_angle_y = (s16)y;
+        e->m_angle.y = (s16)y;
+        e->start_eye_anim(); /* (its blink begun: BLINK_STEP_CLOSE_1, from the rest set_state left) */
     } /* (only its decider tells: a word to one that decides too, as a claim moves, blinks it once more) */
     return 1;
 }

@@ -22,6 +22,10 @@
    heldWid (what its player holds, coop_world_out) is the slow net: a
    token that says otherwise for a second is put right.
 
+   A holder that leaves (the session, or the level: a death's too) holding
+   it lets go here: its puppet, parked under the level, drops it, and a baby
+   penguin's held state ends with it.
+
    A Bob-omb its holder (or thrower) has going off: where, out
    (COOP_WH_BOOM); every other console's goes off there, its own fuse's
    last frames (the blast's collider, then explode()).
@@ -57,6 +61,7 @@
 #include "game/actors/object/push_block.h"
 #include "game/actors/item/koopa_shell.h"
 #include "game/actors/object/crate.h"
+#include "game/actors/npc/baby_penguin.h"
 
 extern daPly_c::MachineState st_swim, st_shell;
 extern "C" char s_shell_idle_state[], s_shell_ridden_state[]; /* (koopa_shell.cpp's ShlState records) */
@@ -77,6 +82,7 @@ u16 g_coop_held_st[24]; /* (lab) */
 #define COOP_WH_SWIM_STEP_GRAB 7      /* PLAYER_SWIM_STEP_GRAB: its end writes m_held_obj unchecked */
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
 #define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
+#define COOP_WH_PG_KEEP 0     /* daPgBby_c's STATE_KEEP_DISTANCE */
 #define COOP_WH_PUSH_END 8    /* frames with no push from our player: its push is over */
 #define COOP_WH_RIDE_NEAR (300 << 12) /* a shell this near a puppet whose ride starts: the one it got on */
 #define COOP_WH_RIDE_LOOK 30  /* frames from a puppet's ride's start a shell is looked for */
@@ -495,6 +501,15 @@ static void coop_wh_frame(void) {
             daPly_c *q = coop_world_held_hands(a);
             if (q != 0 && q != g_players[0])
                 coop_world_held_let(q, COOP_WH_HOW_DROP); /* (its holder left: it falls) */
+            if (a->actor_id_value == PROFILE_PENGUIN_BABY) {
+                /* its held state ends here, keep_distance where it is, as state_held_update ends it but with no
+                   raycast from that parked carrier (from under the level). Its own update would not end it: one
+                   lying off screen 2000 from every player only checks its respawn (daPgBby_c::behavior). k7wtb4
+                   (WP-T, 4J): Luigi fell in CCM's pit with it; on the 3 other consoles check_respawn put it home
+                   from his parked puppet's hands, and it stayed held there, by nobody, nobody's to take */
+                ((daPgBby_c *)a)->m_carrier = 0;
+                ((daPgBby_c *)a)->change_state(COOP_WH_PG_KEEP);
+            }
             t->st = COOP_WH_FREE;
         }
         if (t->st == COOP_WH_FLYING) {

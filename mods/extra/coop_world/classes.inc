@@ -199,9 +199,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_HELD_WALKER(PROFILE_BATTA_BLOCK),
     COOP_WCLASS_HELD_WALKER(PROFILE_PENGUIN_BABY),
     /* G7a (COUVERTURE §4 group 5): the enemies no package had, walkers like the Goomba; the
-       Pokey, Mr. Blizzard, Mr. I, the Monty Moles and the Fly Guy's fireballs their own way (RR's
-       Lakitu's way round by RR's package, lv_pkgs.inc), the ones that stand still and answer the
-       nearest player none (coop_world/w_g7a_foes.inc) */
+       Pokey, Mr. I, the Monty Moles and the Fly Guy's fireballs their own way (RR's Lakitu's way
+       round by RR's package, lv_pkgs.inc), the ones that stand still and answer the nearest player
+       none (coop_world/w_g7a_foes.inc); Mr. Blizzard: CCM's package (w_wpl.inc, coop_lv10_wpl) */
     COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
     COOP_WCLASS_WALKER(PROFILE_MENBO),
     {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_g7a_heyho_take, coop_g7a_heyho_event},
@@ -219,7 +219,6 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_PIANO),
     COOP_WCLASS_WALKER(PROFILE_PENGUIN_DEFENDER),
     {PROFILE_SANBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_pokey_put, coop_g7a_pokey_take, 0},
-    {PROFILE_SNOWMAN, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_g7a_snowman_take, 0, coop_g7a_snowman_want},
     {PROFILE_EYEKUN, 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_eyk_put, coop_g7a_eyk_take, coop_g7a_eyk_event},
     {PROFILE_CHOROPU, 0, COOP_WCF_NEAREST | COOP_WCF_CLAIM, 0, 0, coop_g7a_mole_event},
     /* G6 (puppets standing on objects, w_ride.inc): the seesaws' tilt from

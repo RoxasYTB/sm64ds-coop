@@ -23,6 +23,7 @@ COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_wpd, 0)    /* WP-D (w_wpd.inc): the Chai
 COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wpl, 0) /* (WP-L, w_wpl.inc: JRB's floating board) */
 COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_g6, 0) /* (G6, w_ride.inc: CCM's ski lift, its nearest player's) */
 COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_wpt, 0) /* (w_talk.inc, WP-T: the mother penguin, the big snowman) */
+COOP_LV(SUBLEVEL_SNOW_MT, coop_lv10_wpl, 0) /* (WP-L, w_wpl.inc: CCM's two Mr. Blizzards that hop along their path) */
 COOP_LV(SUBLEVEL_SNOW_SLIDER, coop_lv11_race, 0)  /* WP-R: the racing penguin, the slider manager */
 COOP_LV(SUBLEVEL_TERESA_HOUSE, coop_lv12_boo, 0) /* WP-B3 (w_boo.inc): the ghost hunt, the staircase, the bookshelf, Big Mr. I, the merry-go-round, the tilting floor */
 COOP_LV(SUBLEVEL_CAVE, coop_lv13_g6, 0) /* (G6, w_ride.inc: HMC's arrow lift, its rider's) */

@@ -123,7 +123,10 @@ extern "C" void coop_cap_tick(void) {
         if (as != s_cap_as) { /* other players: every list looked at again (one set aside would stay so) */
             if (s_cap_as != 255)
                 for (i = 0; i < 3; i++) {
-                    g_cap_icon_request_flags[i] &= ~3;
+                    /* (set aside only, back to unset: an active list keeps its state; looked at again with its cap
+                       already shown, it saw no other kind and was set aside for good. 27/12 gbc5: BoB's Mario list
+                       on the console of a Luigi joined by a Yoshi, its capped Goomba never back there) */
+                    g_cap_icon_request_flags[i] &= ~2;
                     g_cap_icon_dispatch_flags[i] &= ~3;
                 }
             s_cap_as = as;

@@ -116,8 +116,15 @@ extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, cons
         CoopWid pw = coop_world_wid(parent);
         if (pw != COOP_WID_NONE) {
             id = (COOP_WID_DIDS - 1 - COOP_WCAP_DOORS) - pw; /* let go by an enemy, out of a '?' block, a landed wind cap's */
-            if (parent->actor_id_value - PROFILE_KURIBO < 3u)
+            if (parent->actor_id_value - PROFILE_KURIBO < 3u) {
                 coop_wkrb_send(parent); /* (a Goomba's cap, the only thing one lets go: let go there too, and its end) */
+                /* its icon's kind (create_param's bits 8-11) back for its copy, made by respawn_if_has_cap from it:
+                   masked off at its init, so retail's copy has kind 0 and the cap's next carrier was the oldest
+                   kind-0 one or this copy by the order of each console's own spawns (27/12 gbc5: BoB's 188
+                   punched, 187 back on the other console instead). Kept, it is this copy again on every console
+                   once its cap is gone (cap_icon_mgr_dispatch: the highest kind first) */
+                parent->create_param |= (u32)((daKrb_c *)parent)->m_had_bank1_cap << 8;
+            }
         }
         kind = !cap ? 0 : parent->actor_id_value != PROFILE_OBJ_MARIO_CAP ? COOP_WCAP_REL
                          : (COOP_WCAP_FL((daObjMarioCap_c *)parent) & COOP_WCAP_MINE);

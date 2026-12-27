@@ -34,6 +34,7 @@ static struct { /* (one place: Thumb's literals) */
     u8 hran, hok;       /* an actor ran the last frame (none: the level's first, just made); frames in a row with
                            actors run and none of those out of phase */
     s8 lv;           /* the last frame's level */
+    u8 hl;           /* while it holds: its frames past their 2 vblanks with extra updates */
     s32 fe;          /* the gap left of the actor whose extra updates run (its gate's e, less those run and jumped) */
 } s_wn;
 #if COOP_DEBUG
@@ -101,7 +102,7 @@ extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success) {
    phase in the session's first frames (w_clock.inc's burst). Meanwhile those
    in view have their extra updates first, then the unseen ones, as many as
    COOP_WCLK_HOLD_T of a frame's time allows (coop_wclk_runs), half of it on
-   from a frame that went past its 2 vblanks (a frame stays within 33 ms).
+   from a second frame that went past its 2 vblanks (a frame stays within 33 ms).
    Its second counts from our session's start here: till then no phase can
    come (a join of 4: ~34 vblanks, the burst from the session's frame 2 on;
    G12 26/12, run26p), so it waits for it 1 s at most first, 2 s in all
@@ -134,7 +135,7 @@ static void coop_wclk_hold_frame(u32 t) {
         if (s_level_age < 4 && (coop_wclk_others_in() || COOP_WCLK_HOLD_MORE())) {
             g_coop_fade_hold = coop_world_on() ? COOP_WCLK_HOLD : 2 * COOP_WCLK_HOLD;
             s_wn.hold = 1;
-            s_wn.hf = s_wn.hok = 0;
+            s_wn.hf = s_wn.hok = s_wn.hl = 0;
             s_wn.htmax = COOP_WCLK_HOLD_T;
             COOP_WCLK_HS(0, 1);
         }
@@ -151,7 +152,11 @@ static void coop_wclk_hold_frame(u32 t) {
         else if (s_wn.hok < 255)
             s_wn.hok++;
         if (s_wn.ht != 0 && t - s_wn.tl > COOP_WCLK_HOLD_LATE) { /* (one with extra updates: not a load's) */
-            s_wn.htmax >>= 1;
+            if (s_wn.hl++ != 0)
+                s_wn.htmax >>= 1; /* (the first let be: a newcomer in TTC's band, its mechanisms going at its session's
+                                     frame 2 as the burst comes, has its frame 3 past 2.5 vblanks, its extra updates
+                                     14 ms of it: halved, its hold's whole 2 s caught up half as far, 3 of its blocks
+                                     out of phase as shown; G12 27/12, QA's ttcr RANDOM/RANDOM) */
             COOP_WCLK_HS(4, 1);
         }
         if (g_coop_fade_hold == 0 || s_wn.hf >= COOP_WCLK_HOLD / 2 + 2) { /* (counted down: 1 s) */

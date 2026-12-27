@@ -131,8 +131,13 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_CAM_RELEASE 4   /* m_cutscene_step: the intro's camera let go */
 #define COOP_B1_CAM_WAIT    5   /* m_cutscene_step (no retail step: update_intro_camera does nothing): his intro's
                                    camera held back, a level session forming (coop_b1_cam_wait) */
-#define COOP_B1_CAM_WAIT_F  20  /* frames his intro's camera waits for the session and its final authority, at most */
-#define COOP_B1_CAM_LOOK_F  8   /* ...of which it looks for another player in his level first (none: it begins) */
+#define COOP_B1_CAM_WAIT_F  20  /* frames his intro's camera waits for a session, another player seen in his level, at most */
+#define COOP_B1_CAM_LOOK_F  8   /* ...of which it looks for another player in his level first (none, and no session given us
+                                   with another console by the host's plan: it begins) */
+#define COOP_B1_CAM_FINAL_F 45  /* frames of the wait in all for a session the host's plan gave us, and in a session for its
+                                   final authority (lab, l7 key k7b1b, 4P warped together: two children's session came at
+                                   clock 17-20; l6's 20 had its end come first there, his intro camera theirs a frame) */
+#define COOP_B1_CAM_BEGUN   0xff /* camWaitF: begun, never held back again in this visit */
 #define COOP_B1_ANIM_DEAD_ED 4
 #define COOP_B1_FIRE_SEA    1   /* m_variant_id */
 #define COOP_B1_SKY         2

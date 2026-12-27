@@ -20,7 +20,9 @@
    the loser's console lets it go (COOP_WH_REL | COOP_WH_HOW_LOST), and the
    object goes to the winner's puppet's hands there. Each record's own
    heldWid (what its player holds, coop_world_out) is the slow net: a
-   token that says otherwise for a second is put right.
+   token that says otherwise for a second is put right. Its token has no
+   grab to play (a newcomer's: the grab went out before it came): the
+   puppet takes it by its class's grab collider (s_wh_grab_cc), where it is.
 
    A holder that leaves (the session, or the level: a death's too) holding
    it, or with its release taken here but not played yet (taken the frame
@@ -67,6 +69,7 @@
 #include "game/actors/item/koopa_shell.h"
 #include "game/actors/object/crate.h"
 #include "game/actors/npc/baby_penguin.h"
+#include "game/actors/object/sign_post.h"
 
 extern daPly_c::MachineState st_swim, st_shell;
 extern "C" char s_shell_idle_state[], s_shell_ridden_state[]; /* (koopa_shell.cpp's ShlState records) */
@@ -637,6 +640,17 @@ static void coop_wh_ride(daPly_c *p, int aid) {
     *look = 0;
     HST(10);
 }
+/* each held class's grab collider, its one a grab can mark (what its tokens' off says), for a token with no grab to
+   play: its profile id << 16 | its offset in it. Not from the colliders' list: the collision pass empties it each
+   frame, and each object puts its own back in its behavior, after the players' for all but the sign (their
+   profile ids are their run order) */
+#define COOP_WH_CC(id, T, m) ((u32)(id) << 16 | (u16)(u32)(&((T *)0)->m)) /* (m's offset in T: no stddef here) */
+static const u32 s_wh_grab_cc[] = {
+    COOP_WH_CC(PROFILE_TATEFUDA, daObjTatefuda_c, md_cc_ac_c),
+    COOP_WH_CC(PROFILE_BLOCK_S, daObjBlockS_c, m_body_clsn),
+    COOP_WH_CC(PROFILE_BOMBHEI, daBmb_c, md_cc_c),
+    COOP_WH_CC(PROFILE_PENGUIN_BABY, daPgBby_c, m_cyl_clsn),
+};
 /* coop_puppet_behavior (actor_fixes.inc), each puppet each frame, its truth
    put on it: what its token says it holds, in its hands; the shell it rides */
 extern "C" void coop_world_held_puppet(daPly_c *p) {
@@ -684,6 +698,12 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
         if (t->tries == 0)
             continue;
         t->tries--;
+        { /* (its class's: a newcomer's token has none, its grab sent before it came) */
+            int c;
+            for (c = 0; c < 4; c++)
+                if (s_wh_grab_cc[c] >> 16 == a->actor_id_value)
+                    t->off = (u16)s_wh_grab_cc[c];
+        }
         if (t->off == COOP_WH_OFF_NONE || !coop_world_replay_hit(t->wid, t->off, DCC_GRAB, (u8)aid))
             HST(13);
         else

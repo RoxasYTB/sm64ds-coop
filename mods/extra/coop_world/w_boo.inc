@@ -150,9 +150,8 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_KEY_KING_TALK 0x37 /* King Boo's intro begun on a member's console (its talk): arg[1] aid, his intro its */
 #define B3_KEY_KING_OVER 0x38 /* King Boo's defeat's talk over on a member's console: arg[1] aid (the others' keys fall) */
 #define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
-#define B3_LV_EYE_BLINK 0x51 /* (a COOP_WEV_STATE on a Mr. I, in that range: G7a's class hands it to its level's package's
-                                level_in) its decider's begins the blink before a shot: arg[1] at that player (aid),
-                                arg[2..3] facing (w_boo_eye.inc) */
+#define B3_LV_EYE_BLINK 0x51 /* (COOP_WEV_LEVEL on a Mr. I's wid: its level's packages' level_in) its decider's
+                                begins the blink before a shot: arg[1] at that player (aid), arg[2..3] facing (w_boo_eye.inc) */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
 #define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */
@@ -591,8 +590,6 @@ static void coop_lv12_eye(void) { /* our copy's death out (its circling, a hit, 
 }
 static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
     daEykn_c *m = (daEykn_c *)a;
-    if (coop_lv12_eye_in(e))
-        return; /* (its authority's blink: w_boo_eye.inc) */
     if (a->actor_id_value != PROFILE_EYEKUN_BOSS || e->type != COOP_WEV_STATE || e->arg[0] != B3_KEY_EYE)
         return;
     s_lv12_eye = 1;

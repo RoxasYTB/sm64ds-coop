@@ -9,8 +9,8 @@
    class streams no facing: its turns would add up to a dizzy fall), so a beam came on one console alone
    (DESYNC.md, LLL 2P, 21:34: 2.0 s at 364 from Luigi, none on Mario's screen).
    Now the console that decides a Mr. I (its class's: the nearest player's for one, the authority's for
-   Big Mr. I) tells each blink as it begins (B3_LV_EYE_BLINK, a COOP_WEV_STATE: at that player, its
-   facing; G7a's class hands it to its level's package, Big Mr. I's is ours); on the others it never begins
+   Big Mr. I) tells each blink as it begins (B3_LV_EYE_BLINK, a COOP_WEV_LEVEL on its wid: at that player,
+   its facing; the core hands it to the level's packages' level_in: nothing resident); on the others it never begins
    one of its own (its timer held), and blinks by that word: in its attack, at that player, facing that
    way (its turn not counted as one: m_turn_ref_angle_y too). At the blink's end its own update shoots,
    as retail's: its beam and its sound on every console, a link's delay apart. What it hurts: each
@@ -45,20 +45,28 @@ static void B3P(eyes)(void) {
             t[0] = B3_EYE_SHOT_DELAY + 2;
         else if (t[0] == B3_EYE_SHOT_DELAY && t[1] != 0 && e->mStateID == B3_EYE_ATTACK &&
                  (aid = coop_world_aid_of(e->m_target)) >= 0) {
-            coop_g7a_foe_send(coop_world_wid(a), B3_LV_EYE_BLINK, (u32)aid | (u32)(u16)a->m_angle.y << 8);
+            CoopWorldEv ev; /* (its arg[4..7] not read) */
+            ev.type = COOP_WEV_LEVEL;
+            ev.wid = coop_world_wid(a);
+            ev.arg[0] = B3_LV_EYE_BLINK;
+            ev.arg[1] = (u8)aid;
+            ev.arg[2] = (u8)a->m_angle.y;
+            ev.arg[3] = (u8)((u16)a->m_angle.y >> 8);
+            coop_world_send(&ev);
             t[0] = B3_EYE_SHOT_DELAY - 1; /* (an unshared one's: about no object, nobody plays it) */
         }
     }
 }
-/* a member's Mr. I begins its blink (a COOP_WEV_STATE on it: G7a's class's event, or Big Mr. I's): ours
-   blinks, at that player, its way */
+/* a member's Mr. I begins its blink (a COOP_WEV_LEVEL on its wid: the level's packages' level_in, in turn):
+   ours blinks, at that player, its way */
 static int B3P(eye_in)(const CoopWorldEv *ev) {
     daEykn_c *e;
     daPly_c *p;
-    if (ev->type != COOP_WEV_STATE || ev->arg[0] != B3_LV_EYE_BLINK)
+    if (ev->type != COOP_WEV_LEVEL || ev->arg[0] != B3_LV_EYE_BLINK)
         return 0;
-    e = (daEykn_c *)coop_world_find(ev->wid); /* (a Mr. I: only their classes' events come here) */
-    if (e != 0 && e->mStateID != B3_EYE_DIE && (p = coop_world_player(ev->arg[1])) != 0) {
+    e = (daEykn_c *)coop_world_find(ev->wid);
+    if (e != 0 && (u32)(e->actor_id_value - PROFILE_EYEKUN) <= 1u && e->mStateID != B3_EYE_DIE &&
+        (p = coop_world_player(ev->arg[1])) != 0) { /* (a Mr. I or Big Mr. I, alive) */
         s16 y = (s16)(ev->arg[2] | ev->arg[3] << 8);
         e->set_state(B3_EYE_ATTACK); /* (st_attack_init: its timers, its eye at rest) */
         e->m_target = p;

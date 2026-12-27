@@ -461,6 +461,18 @@ static void coop_meet_sync(void) {
         }
         coop_blob_for(-1);
     }
+#if COOP_NOLS
+    {   /* (B 27/12, DESYNC.md's THI return row, G7a's find) a big fire piranha plant is made even dead (its
+           profile's ACTOR_FLAG_SPAWN_IF_DEAD: on_create only puts m_alive at 0, it fights again), so the row
+           bit coop_gone_apply put before it was made (the share's first pass, at once for one back in the
+           level) never kept it away. One whose bit is set here now goes, as on the console that beat it
+           (G7a's 74ff6af: the first one alive then leads them, its counts as seen here) */
+        dActor_c *a;
+        for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
+            if (a->actor_id_value == PROFILE_FIREPAKUN && !a->should_be_killed && a->get_bit_in_death_table())
+                coop_sync_kill(a);
+    }
+#endif
     coop_log(55, g_current_sublevel, g_current_star_id, coop_blob_ready());
 }
 /* The other player's counters, from its blob (both consoles alike). */

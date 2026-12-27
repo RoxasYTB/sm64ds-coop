@@ -890,12 +890,16 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    whose copy is coming, w_ride.inc): the pads, at 24 and 20, cannot give 24.
    4 more in lean and in release for l34's 28 bytes (B1's cutscene players keep their health
    full in the ending, actor_fixes.inc): the release's pad, at 28, cannot give 28.
+   20 less in lean and in release for l36's 20 bytes (coop_native +76: B1's players out of
+   the ending's script keep their health, players.inc, and WP-C's cap hint's Bob-omb made on
+   every console, coop_rb_hint, actor_fixes.inc; coop_world -56: WP-L's two hopping Mr.
+   Blizzards of CCM, w_wpl.inc).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[36] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

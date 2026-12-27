@@ -12,8 +12,11 @@
      with no rock made (coop_lv13_g7a_clk), not ~14 rocks at once under a newcomer.
    - THI (huge): the five fire piranha plants count their deaths in their leader's copy, each console its
      own (fire_piranha_plant.cpp:470-492): one removed by the core's KILL (its HIT lost) never counts, and no
-     star comes out there. All five dead here and no star of theirs: it comes out (flying to its mark, no
-     one's cinematic).
+     star comes out there. None of them alive here (those beaten before we came too: killed at our meeting
+     before we saw them) and no star of theirs: it comes out (flying to its mark, no one's cinematic), their
+     leftover counter gone. Their leader beaten on another console stays there as their counter (STATE_DEFEATED,
+     its death bit set), and its KILL took it here: the others waited for it for good, never out again
+     (state_wait: find_with_id of their leader 0). The first one alive here leads them now (G7b's review).
    - SL: the big snowman's breath (daSnmBth_c) blows only after its talk with this console's player
      (big_snowman_breath.cpp:256-285; a puppet's start_talk is refused): its talk's end goes out (key 0x58),
      its breath for all; a talk begun here ends as it is.
@@ -41,9 +44,10 @@
 #define COOP_G7A_CCM_STAR 1     /* (cool_cool_mountain.cpp's star 1 objects: the STAR_CREATE's param 0xff01) */
 #if COOP_DEBUG
 /* (the lab's) 0 rock breaks sent, 1 played here (our copy found), 2 their stars out here, 3 THI's star out
-   here, 4 CCM's star told, 5 snowman talks taken, 6 tornado claims (it carried our player), 7 launcher gaps jumped */
-extern "C" u32 g_coop_g7a_lv_st[8];
-u32 g_coop_g7a_lv_st[8];
+   here, 4 CCM's star told, 5 snowman talks taken, 6 tornado claims (it carried our player), 7 launcher gaps jumped,
+   8 THI's plants led anew here (their leader gone) */
+extern "C" u32 g_coop_g7a_lv_st[9];
+u32 g_coop_g7a_lv_st[9];
 #define G7LV_ST(i) (g_coop_g7a_lv_st[i]++)
 #else
 #define G7LV_ST(i) ((void)0)
@@ -224,43 +228,69 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
 /* ======== 24 THI (huge): the fire piranha plants' star ======== */
 #pragma section coop_lv24 begin
 static struct {
-    s16 did[COOP_G7A_PKN_N]; /* the plants' death ids */
-    u8 n, key, done, wait;
-    s32 at[3];               /* the last one alive's place (x, y, z: no FxVec3 in a static) */
+    u8 seen, key, done, wait; /* (seen: one of them here, its star's id known) */
+    s32 at[3];                /* the last one alive's place (x, y, z: no FxVec3 in a static) */
 } s_lv24_g7a;
 static void coop_lv24_g7a_frame(void) {
     dActor_c *a;
+    daFPkn_c *f, *ldr = 0, *up = 0;
     daStar_c *s;
     FxVec3 p;
     u8 kc;
-    int k;
+    int live = 0, out = 0;
+    u32 lid = 0;
     if (!coop_world_on() || s_lv24_g7a.done)
         return;
     for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a)) {
         s16 w = a->m_death_table_id;
+        f = (daFPkn_c *)a;
         if (w < 0)
             continue;
-        for (k = 0; k < s_lv24_g7a.n && s_lv24_g7a.did[k] != w; k++)
-            ;
-        if (k == s_lv24_g7a.n && k < COOP_G7A_PKN_N)
-            s_lv24_g7a.did[s_lv24_g7a.n++] = w;
-        s_lv24_g7a.key = (u8)(((daFPkn_c *)a)->mStarID & 15);
+        s_lv24_g7a.seen = 1;
+        s_lv24_g7a.key = (u8)(f->mStarID & 15);
         if (!death_table_get_bit(w)) {
             s_lv24_g7a.at[0] = a->m_pos.x;
             s_lv24_g7a.at[1] = a->m_pos.y;
             s_lv24_g7a.at[2] = a->m_pos.z;
+            if (!a->should_be_killed) {
+                live++;
+                out += f->m_emerged != 0;
+                if (up == 0)
+                    up = f;
+            }
+        }
+        if (f->m_group_leader_id != 0) { /* (state_init ran: its leader's id, the leader's its own) */
+            lid = (u32)f->m_group_leader_id;
+            if (lid == f->unique_id && !a->should_be_killed)
+                ldr = f;
         }
     }
-    if (s_lv24_g7a.n < COOP_G7A_PKN_N)
-        return; /* (some dead before we came: never made here; their star, if out somewhere, came with WP-S's BORN_OLD) */
-    for (k = 0; k < COOP_G7A_PKN_N; k++)
-        if (!death_table_get_bit(s_lv24_g7a.did[k])) {
-            s_lv24_g7a.wait = 0;
-            return;
-        }
+    if (ldr == 0 && up != 0 && lid != 0 && dActor_c::find_with_id(lid) == 0) {
+        /* their leader gone here (another console's defeat of it, its KILL): the first one alive leads them, as
+           state_init makes one, its counts as this console sees them (the dead: those not here alive) */
+        up->m_respawn_mode = 1;
+        up->m_star_marker_idx = -1;
+        up->m_group_alive_count = (u8)out;
+        up->m_group_defeated_count = (u8)(COOP_G7A_PKN_N - live);
+        for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a))
+            ((daFPkn_c *)a)->m_group_leader_id = (s32)up->unique_id;
+        G7LV_ST(8);
+    }
+    if (!s_lv24_g7a.seen)
+        return; /* (all five dead before we came, none of them here: their star, if out somewhere, came with WP-S's BORN_OLD) */
+    if (live != 0) {
+        s_lv24_g7a.wait = 0;
+        return;
+    }
+    /* none of them alive here: those beaten before we came too, killed at our meeting before we saw them (BOT-S5's
+       s5e, B's review: counted by the death ids seen, they were not, and no star came out for a late one) */
     if (++s_lv24_g7a.wait < COOP_G7A_PKN_WAIT)
         return;
     s_lv24_g7a.done = 1;
+    for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a))
+        if (a->m_death_table_id >= 0 && !a->should_be_killed)
+            a->kill_and_track_in_death_table(); /* (their leader left here as their counter, its count short: gone, as
+                                                   where its count made their star) */
     if (coop_wps_taken_of(s_lv24_g7a.key) != 0 || coop_wps_star_near(s_lv24_g7a.key, 0) != 0)
         return; /* (counted here: its own star) */
     p.x = s_lv24_g7a.at[0];

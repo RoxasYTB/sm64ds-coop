@@ -28,7 +28,7 @@ static daKing_Donketu_c::MachineState *s_b4_cst[B4C_N] = {
 
 /* a console that came (bss: 0 at each load; a new stage here: our player's id) */
 #define B4C_HOLD_MEET 300 /* frames his intro waits at most, a console here, till we meet it */
-#define B4C_HOLD_SNAP 90  /* ...met, till the authority's word (its snapshot; beaten there: its event) */
+#define B4C_HOLD_SNAP 90  /* ...met, till a snapshot of the authority's (none: ours plays; one seen: we wait for its fight) */
 #define B4C_HOLD_CALM 30  /* frames a hold goes on, its reason gone, before it ends (a meeting's gaps: the peers'
                              flags while a session forms, a provisional authority) */
 static struct {
@@ -162,14 +162,16 @@ static int coop_b4_chilly_hold(daPly_c *me) {
     int k, why = 0;
     if (s_b4c.intro)
         return 0;
-    if (me->get_talk_state() == PLAYER_TALK_NONE && (s_w.on || s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP)) {
+    if (me->get_talk_state() == PLAYER_TALK_NONE && (s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP || (s_w.on && s_b4c.seen))) {
         if (s_w.on)
             /* met: his intro is the authority's player's alone, unless we are the authority for good (G7a 27/12,
                the coordinator's 18:03, as Bowser's: G12 saw him 1755 apart, 3.0 s, his talk on one console while he
                already ran on another). Here no talk, no camera, no music; his place and his look the authority's
-               (coop_b4_chilly_take); his fight at once with its state (coop_b4_ccatch). A pick made before every
-               member's frames in the level are known (not coop_world_auth_final yet) is ours at first, even as a
-               newcomer: the member longest here is the authority once they are */
+               (coop_b4_chilly_take); his fight at once with its state (coop_b4_ccatch). With no snapshot of his
+               there in B4C_HOLD_MEET + B4C_HOLD_SNAP frames (his actor not made there), ours plays as before; one
+               seen, we wait for it as long as it takes (WP-B4's review). A pick made before every member's frames
+               in the level are known (not coop_world_auth_final yet) holds every console, the authority so far
+               too, till it is final: the member longest here is the authority then */
             why = !coop_world_am_authority() || !coop_world_auth_final();
         else if (s_b4c.hold < B4C_HOLD_MEET)
             for (k = 1; k < 4; k++)

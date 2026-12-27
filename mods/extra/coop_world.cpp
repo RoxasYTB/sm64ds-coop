@@ -284,14 +284,19 @@ extern "C" s32 coop_world_clock(void) { return s_w.clock; }
 
 /* ---- snapshots ---- */
 extern "C" void coop_world_put_pos(const dActor_c *a, u8 *d) {
-    s32 v;
+    s32 vx = (a->m_pos.x - a->m_prev_pos.x) >> 12, vy = (a->m_pos.y - a->m_prev_pos.y) >> 12, vz = (a->m_pos.z - a->m_prev_pos.z) >> 12;
     coop_w_put16(d + 0, (u32)(a->m_pos.x >> 12));
     coop_w_put16(d + 2, (u32)(a->m_pos.y >> 12));
     coop_w_put16(d + 4, (u32)(a->m_pos.z >> 12));
     coop_w_put16(d + 6, (u16)a->m_angle.y);
-    v = (a->m_pos.x - a->m_prev_pos.x) >> 12; d[8] = (u8)(s8)(v > 127 ? 127 : v < -127 ? -127 : v);
-    v = (a->m_pos.y - a->m_prev_pos.y) >> 12; d[9] = (u8)(s8)(v > 127 ? 127 : v < -127 ? -127 : v);
-    v = (a->m_pos.z - a->m_prev_pos.z) >> 12; d[10] = (u8)(s8)(v > 127 ? 127 : v < -127 ? -127 : v);
+    /* its speed, units a frame: none past 127 on an axis. That is one that never ran here: its m_prev_pos still the
+       constructor's 0, its place as its speed, a copy put 127 a frame of its age off for good (the far crown's
+       Chain Chomp and Bob-ombs 254 off, all players 4800 away, dynp-1738) */
+    if ((u32)(vx + 127) > 254u || (u32)(vy + 127) > 254u || (u32)(vz + 127) > 254u)
+        vx = vy = vz = 0;
+    d[8] = (u8)vx;
+    d[9] = (u8)vy;
+    d[10] = (u8)vz;
 }
 extern "C" void coop_world_take_pos(dActor_c *a, const u8 *d, s32 age) {
     s32 tx, ty, tz, ex, ey, ez;

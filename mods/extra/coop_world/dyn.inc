@@ -9,4 +9,11 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        bomb cannons' (WATERBOMB 3, cannon.cpp): their aim, coop_cannon_seed) */
     {PROFILE_WATERBOMB, COOP_WDF_MAKE | COOP_WDF_DEAD | COOP_WDF_PLACE | COOP_WDF_HOLD, 30, 0, 0, 0, 0xf, 1,
      PROFILE_WATERBOMB, 0, NCS_SE_SCT_WAT_FALL, 0},
+    /* (WP-K, SYNC-COINS, 27/12) the yellow and blue coins born in play (a foe's, a box's, a block's: spawn_coins, a
+       Piranha Plant's, a Pokey's, a Koopa's...): made by their launcher's decider, or the level's authority for a
+       launcher each console has its own (AUTH: Bowser's flames, bowser_fire.cpp:338); the others' launcher makes
+       none (ONE: every call site tests its spawn), their copy at its place, its flight by its class's snapshots
+       (classes.inc, the common position one), its take by coop_world_take (mods/coin.cpp) */
+    {PROFILE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {PROFILE_BLUE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

@@ -125,8 +125,9 @@ extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec
         cap = actor_id_value == PROFILE_OBJ_MARIO_CAP && (spawn_param & U8_MAX) == 18;
     }
 #if COOP_NOLS
-    if ((actor_id_value == PROFILE_OBJ_MARIO_CAP || actor_id_value == PROFILE_POWER_UP_ITEM || actor_id_value == PROFILE_FEATHER) &&
-        death_table_id < 0) /* a cap's, a flower's, a feather's id: the same everywhere (coop_world/w_cap.inc) */
+    if ((actor_id_value == PROFILE_OBJ_MARIO_CAP || actor_id_value == PROFILE_POWER_UP_ITEM || actor_id_value == PROFILE_FEATHER ||
+         actor_id_value - PROFILE_KURIBO < 3u) && death_table_id < 0)
+        /* a cap's, a flower's, a feather's, a capped Goomba's copy's id: the same everywhere (coop_world/w_cap.inc) */
         death_table_id = coop_wcap_spawn_id(actor_id_value, COOP_HOT.nsCur, spawn_param, pos);
 #endif
     ((SpawnArg *)(void *)pos)->stage_next_spawn(rot, areaID, death_table_id);

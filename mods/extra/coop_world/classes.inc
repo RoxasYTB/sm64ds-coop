@@ -317,7 +317,6 @@ extern "C" void coop_world_pkg_frame(void) {
     coop_g7a_foes_frame(); /* G7a: the moles' and the Fly Guy's hooks, a Mr. I of ours that falls, out, the moray star's trigger */
     coop_g7b_frame(); /* G7b: the holds and the mouths shown, our replays' answers */
     coop_wtake_frame(); /* the takes (w_take.inc) */
-    coop_wcap_frame(); /* WP-K */
     coop_wph_frame(); /* WP-H */
     coop_wpd_frame(); /* WP-D */
     coop_b4_frame();

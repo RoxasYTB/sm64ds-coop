@@ -79,6 +79,9 @@ static void coop_lv16_g7a_tor_take(dActor_c *a, const u8 *d, s32 age) {
         t->m_trigger_count = (u8)tr;
         t->m_state_timer = (u16)((d[14] << 1) + age);
         t->m_chase_timer = (u16)((d[15] << 2) + age);
+        if (st != 2)
+            t->md_cc_ac_c.flags &= ~DCC_DISABLED; /* (its vanish's end cuts it, update_wait's WAIT 0 alone gives it back:
+                                                    that frame not seen here, G7b's review) */
     }
 }
 static CoopWorldClass s_lv16_g7a_tor = {PROFILE_TORNADO, 16, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS,
@@ -145,7 +148,7 @@ static int coop_lv13_g7a_level_in(const CoopWorldEv *e) {
     FxVec3 p;
     u32 key = e->arg[1];
     s32 bd = 0x7fffffff, d;
-    int k;
+    int k, ar = -1; /* (no copy of the rock here: its star in its launcher's area, G7b) */
     if (e->arg[0] != COOP_G7A_LV_ROCK)
         return 0;
     coop_wps_get_pos(e->arg + 2, &p);
@@ -153,8 +156,10 @@ static int coop_lv13_g7a_level_in(const CoopWorldEv *e) {
         g = (daGrock_c *)a;
         if (a->should_be_killed || (g->mStarID & 15) != key)
             continue;
-        if (g->m_type == COOP_G7A_GROCK_STAR_SPAWNER)
+        if (g->m_type == COOP_G7A_GROCK_STAR_SPAWNER) {
             g->m_star_rock_out = 1;
+            ar = a->m_area_id;
+        }
         else if (g->m_type == COOP_G7A_GROCK_STAR && (d = coop_lv13_g7a_far(a, p.x, p.z)) < bd) {
             bd = d;
             r = a;
@@ -172,7 +177,7 @@ static int coop_lv13_g7a_level_in(const CoopWorldEv *e) {
         G7LV_ST(1);
     }
     if (coop_wps_taken_of(key) == 0 && coop_wps_star_near(key, 0) == 0 &&
-        dActor_c::spawn(PROFILE_STAR, key | 0x40, p, 0, r != 0 ? r->m_area_id : -1, -1) != 0)
+        dActor_c::spawn(PROFILE_STAR, key | 0x40, p, 0, r != 0 ? r->m_area_id : ar, -1) != 0)
         G7LV_ST(2);
     return 1;
 }

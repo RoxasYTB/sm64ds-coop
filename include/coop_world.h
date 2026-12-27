@@ -642,6 +642,8 @@ extern u32 g_coop_wpw_st[16];   /* (lab counters: w_wpw.inc) */
 #define COOP_CINE_QUIET(a) ((COOP_ACTOR_CINE(a) & 7) != 0 && (COOP_ACTOR_CINE(a) & 7) != coop_world_me() + 1) /* another player's */
 extern u8 g_coop_cine_ctx; /* the aid + 1 whose action plays now (an event of its, its hit played here, the update of
                               an actor it set off; 0: none): a star or a key born meanwhile takes it */
+void coop_wps_h100(daPly_c *p); /* (WP-S, coop_world/w_star.inc) a member's blob brought its count here, p its player: the
+                                   100 coins' star, the authority's, if none came out at a give_coins */
 
 #ifdef __cplusplus
 }

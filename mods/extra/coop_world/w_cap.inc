@@ -21,8 +21,17 @@
    - A cap with an id of its own (let go, knocked off) lies where one console
      says (code 2: its place, once on the ground): the authority's for an
      enemy's, ours for our player's.
-   - Each puppet wears the form its owner's world block gives (coop_wcap_frame,
-     until G7a's coop_g7a_expose does it: the same calls).
+   - Each puppet wears the form its owner's world block gives: G7a's
+     coop_g7a_expose (ours, the same calls, taken out since).
+   - A capped Goomba of the level (its id W) that dies is made again at its
+     home, dormant (respawn_if_has_cap): its copy has W too. Its cap let go
+     (a cap shown) and its end go out (COOP_WEV_LEVEL key 0x31, wid W) and
+     play on each console where it still lives, awake: its cap let go there
+     too (the cap 447 - W), then its own stomp death at once (its copy made
+     there: W). Where it died already (its HIT played first) or sleeps:
+     nothing (the echoes too). A copy wakes on each console by its own cap
+     logic (retail's: that console's player); one Yoshi swallows is its
+     console's own (-1), as before (WP-Y's GONE ends it elsewhere).
    - A power flower or a feather (POWER_UP_ITEM, FEATHER) on the ground is
      the same: one out of a '?' block has 447 - the block's id; our player's
      touch (coop_wcap_meet, where the core would send it) goes out as its
@@ -31,16 +40,17 @@
      owner's: G7a).
    Its flags are the cap's own (COOP_WCAP_FL): a cap made again starts clean. */
 #include "game/actors/item/cap.h"
+#include "game/actors/enemy/goomba.h"
 #include "engine/file/shared_file_ref.h"
 #include "engine/animation/frame_control.h"
 extern char s_mario_cap_taken_state[];   /* (ov002 cap.cpp: the taken state's record) */
 extern AnimationFileRef g_mario_cap_puton_animation_file, g_mario_cap_puton_true_animation_file;
 extern s16 s_next_death_table_id;        /* (ov002 stage_object_list.cpp: the level's ids so far) */
-#define COOP_WCAP_FORM 1                 /* each puppet's form from its world block (G7a's when it lands) */
 #define COOP_WCAP_EV_TAKEN 1             /* COOP_WEV_CLASS: taken by its sender's player, arg[1] its step */
 #define COOP_WCAP_EV_POS 2               /* ...lies here: arg[1..6] x, y, z (units), arg[7] its horizontal speed */
 #define COOP_WCAP_EV_GONE 3              /* ...(a flower, a feather) taken by its sender's player: gone here */
 #define COOP_WCAP_KEY_SPAWN 0x30         /* COOP_WEV_LEVEL (HOOKS.md wpk-level): knocked off its sender's player */
+#define COOP_WCAP_KEY_KRB 0x31           /* ...a capped Goomba's (wid: its id) cap let go or end on its sender's console */
 #define COOP_WCAP_DOORS 64               /* (WP-P doors_nols.inc COOP_WD_N: the ids from 511 down are the shared doors') */
 #define COOP_WCAP_LUIGI 0xffff           /* (power_flower.cpp FLOWER_PARAM_PERSISTENT: the mirror room's, Luigi's) */
 #define COOP_WCAP_MOUTH_A 0x20000        /* (MFLAG_YOSHI_MOUTH_A: being eaten) */
@@ -65,6 +75,7 @@ extern s16 s_next_death_table_id;        /* (ov002 stage_object_list.cpp: the le
 static u8 s_wcap_n;                      /* our knocked-off caps' count (their ids) */
 static u8 s_wcap_kind;                   /* coop_wcap_spawn_id's kind for the cap of id s_wcap_kid, made next */
 static s16 s_wcap_kid;
+static dActor_c *s_wkrb_by;              /* a Goomba whose cap is let go here (coop_wcap_level_in): its maker */
 static int coop_wcap_near(const FxVec3 *a, const FxVec3 *b, s32 r) {
     s32 dx = a->x - b->x, dy = a->y - b->y, dz = a->z - b->z;
     return dx < r && dx > -r && dy < r && dy > -r && dz < r && dz > -r;
@@ -75,20 +86,39 @@ static void coop_wcap_ev(CoopWorldEv *e, u8 type, CoopWid w, u8 code) {
     e->wid = w;
     e->arg[0] = code;
 }
-/* dActor_c::spawn of a cap, a flower or a feather with no death id (title.inc coop_spawn): its id (-1: its own here) */
+/* a capped Goomba g's cap let go or end, out */
+static void coop_wkrb_send(dActor_c *g) {
+    CoopWorldEv e;
+    coop_wcap_ev(&e, COOP_WEV_LEVEL, (CoopWid)g->m_death_table_id, COOP_WCAP_KEY_KRB);
+    coop_world_send(&e);
+}
+/* dActor_c::spawn of a cap, a flower, a feather or a Goomba with no death id (title.inc coop_spawn): its id (-1: its own here) */
 extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, const FxVec3 *pos) {
     int type = (int)(param & 0xff), id = -1, n = s_next_death_table_id, kind = 0, cap = profile == PROFILE_OBJ_MARIO_CAP;
     s_wcap_kind = 0;
     if (!coop_world_on() || g_players[0] == 0)
         return -1;
+    if (s_wkrb_by != 0)
+        parent = s_wkrb_by; /* (a Goomba's cap let go here: its) */
+    if (profile - PROFILE_KURIBO < 3u) { /* respawn_if_has_cap: a capped Goomba's copy, its maker's id (one swallowed:
+        made in its eater's update, its own) */
+        if (parent == 0 || parent->actor_id_value != profile || (u32)parent->m_death_table_id >= (u32)n)
+            return -1;
+        parent->untrack_in_death_table(); /* (its death's bit, cleared by retail just after: set, no copy would be made) */
+        coop_wkrb_send(parent); /* (one played here goes out again: a copy there, asleep) */
+        return parent->m_death_table_id;
+    }
     if (cap && parent != 0 && parent->actor_id_value == PROFILE_OBJ_MARIO_CAP && ((daObjMarioCap_c *)parent)->m_taken &&
         parent->create_param == param && (u32)parent->m_death_table_id < COOP_WID_DIDS)
         return parent->m_death_table_id; /* a respawning cap made again: its place's id */
     if ((!cap || type == COOP_WCAP_T_SPAWNED) && parent != 0 && parent->actor_id_value != PROFILE_PLAYER &&
         coop_wcap_near(&parent->m_pos, pos, COOP_WCAP_NEAR)) {
         CoopWid pw = coop_world_wid(parent);
-        if (pw != COOP_WID_NONE)
+        if (pw != COOP_WID_NONE) {
             id = (COOP_WID_DIDS - 1 - COOP_WCAP_DOORS) - pw; /* let go by an enemy, out of a '?' block, a landed wind cap's */
+            if (parent->actor_id_value - PROFILE_KURIBO < 3u)
+                coop_wkrb_send(parent); /* (a Goomba's cap, the only thing one lets go: let go there too, and its end) */
+        }
         kind = !cap ? 0 : parent->actor_id_value != PROFILE_OBJ_MARIO_CAP ? COOP_WCAP_REL
                          : (COOP_WCAP_FL((daObjMarioCap_c *)parent) & COOP_WCAP_MINE);
     } else if (cap && (type == COOP_WCAP_T_DROPPED || type == COOP_WCAP_T_WIND || type == COOP_WCAP_T_BREATH) &&
@@ -207,12 +237,27 @@ static int coop_wcap_meet(dActor_c *t, CoopWid w) {
     coop_world_send(&e);
     return 1;
 }
-/* a COOP_WEV_LEVEL of ours (keys 0x30-0x37): a cap knocked off its sender's player, made here from its puppet */
+/* a COOP_WEV_LEVEL of ours (keys 0x30-0x37): a cap knocked off its sender's player, made here from its puppet;
+   key 0x31, a capped Goomba's cap let go or end there: ours of its id, awake, lets its cap go and dies */
 static void coop_wcap_level_in(const CoopWorldEv *e) {
-    daPly_c *p = coop_world_player(e->from);
+    daPly_c *p;
     dActor_c *o;
     FxVec3 pos;
     CoopWid w = e->wid;
+    if (e->arg[0] == COOP_WCAP_KEY_KRB) {
+        daKrb_c *g = (daKrb_c *)coop_world_find(w);
+        if (g == 0 || g->actor_id_value - PROFILE_KURIBO >= 3u || g->m_is_dormant || g->m_eating_player != 0)
+            return; /* (dead here, its copy asleep: an echo's too) */
+        pos.x = pos.z = 0;
+        pos.y = 108 << 12; /* (its cap's place on it: release_cap's callers') */
+        s_wkrb_by = g;
+        g->release_cap(pos); /* (a cap shown: out, its id 447 - W; hidden or let go already: none) */
+        s_wkrb_by = 0;
+        if (g->m_death_state == 0) /* its stomp death, ended at its next update (its timer: an awake one's 0) */
+            g->m_death_state = daKrb_c::DEATH_STOMPED;
+        return;
+    }
+    p = coop_world_player(e->from);
     if (e->arg[0] != COOP_WCAP_KEY_SPAWN || p == 0 || w >= COOP_WID_DIDS || (s32)w < s_next_death_table_id ||
         coop_world_find(w) != 0)
         return;
@@ -273,45 +318,4 @@ extern "C" int coop_wcap_gate(dActor_c *a) {
         }
     }
     return 0;
-}
-/* each frame (coop_world_pkg_frame): every puppet in the form its owner wears,
-   once that form held COOP_WCAP_FORM_HOLD frames (its owner's change flickers
-   create_param between the two forms every 2-3 frames: G7a's 078d164 note) */
-#define COOP_WCAP_FORM_HOLD 8
-#if COOP_WCAP_FORM
-static u8 s_wcap_ch[4], s_wcap_hold[4]; /* by aid: its form last seen, frames it held */
-#endif
-static void coop_wcap_frame(void) {
-#if COOP_WCAP_FORM
-    int aid, k;
-    if (!coop_world_on())
-        return;
-    for (aid = 0; aid < 4; aid++) {
-        daPly_c *p;
-        int ch;
-        if (aid == coop_world_me() || !((coop_world_members() >> aid) & 1))
-            continue;
-        ch = coop_world_char_of(aid);
-        if (ch < 0)
-            continue;
-        if ((u8)(ch & 3) != s_wcap_ch[aid]) {
-            s_wcap_ch[aid] = (u8)(ch & 3);
-            s_wcap_hold[aid] = 0;
-            continue;
-        }
-        if (s_wcap_hold[aid] < COOP_WCAP_FORM_HOLD) {
-            s_wcap_hold[aid]++;
-            continue;
-        }
-        p = coop_world_player(aid);
-        if (p == 0 || !coop_world_is_puppet((dActor_c *)p) || (u32)(ch & 3) == (p->create_param & 3) || p->m_cap_flags != 0)
-            continue;
-        p->set_new_hat_character((u32)(ch & 3), 0, 1); /* (a cap change run to its end at once: players.inc coop_cap_change_now) */
-        for (k = 0; k < 8 && (p->m_cap_flags & 7) != 0; k++) {
-            p->m_cap_timer = 0;
-            p->update_character_change();
-        }
-        p->m_cap_palette_blend = 0;
-    }
-#endif
 }

@@ -177,14 +177,15 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    air state when its one st_land step was not seen, and a jump kick's landing), its dust
    as it brakes, turns round or slides, down a wall too (spawn_ground_dust, play_slide_sound_and_dust,
    their slip sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
-   st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its tongue stopped
+   st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
+   (coop_echo_pound), its tongue stopped
    at the player it meets and that hit shown (coop_echo_tongue). They draw from
    the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
    sprint and dash dust and the run dust as it lands (its owner's stick, touch screen and
    dash button). */
 extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
     st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
-    st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide;
+    st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound;
 /* (Yoshi's copy, its eat animation going out) its tongue stopped at the player in its way, as its
    owner's was (check_tongue_hit: that player's body met, end_tongue) where the copy, its animation
    carried on by its age (coop_frame_on), would put it through: cut at that player's body (minus its
@@ -233,12 +234,44 @@ static void coop_echo_tongue(daPly_c *p, dExtAnm2Model_c *m) {
         Audio::play_char_voice(0, NCS_SE_PT_YOSSY_PACHIN, p->m_cam_space_pos);
     }
 }
+/* (its ground pound landing, as its owner's st_ground_pound_main has it on its first frame on the ground: its
+   sound, and its burst by its form, Wario's, or the others', its dry ones out of shallow water; not the camera's
+   shake, its owner's) */
+static void coop_echo_pound(daPly_c *p) {
+    fx32 x = p->m_pos.x, y = p->m_pos.y, z = p->m_pos.z;
+    int dry = !p->m_is_in_shallow_water;
+    if (p->m_is_mega) {
+        Audio::play_bank0(NCS_SE_PT_BIG_HIPATTACK, p->m_cam_space_pos);
+        ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_A, x, y + FX32_CONST(20), z);
+        ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_B, x, y + FX32_CONST(20), z);
+        if (dry) {
+            ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_DRY_A, x, y + FX32_CONST(20), z);
+            ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_DRY_B, x, y + FX32_CONST(60), z);
+        }
+        return;
+    }
+    Audio::play_bank0((u32)p->m_ground_sound_type + NCS_SE_PT_HIPATTACK_NOCODE, p->m_cam_space_pos);
+    if (p->create_param != PLAYER_CHAR_WARIO) {
+        ParticleFx::EffectSystem::new_simple(PTCL_GROUND_POUND, x, y + FX32_CONST(10), z);
+        if (dry) {
+            ParticleFx::EffectSystem::new_simple(PTCL_GROUND_POUND_DRY_A, x, y + FX32_CONST(60), z);
+            ParticleFx::EffectSystem::new_simple(PTCL_GROUND_POUND_DRY_B, x, y + FX32_CONST(60), z);
+        }
+    } else {
+        ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_A, x, y + FX32_CONST(10), z);
+        ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_B, x, y + FX32_CONST(10), z);
+        if (dry) {
+            ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_DRY_A, x, y + FX32_CONST(50), z);
+            ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_DRY_B, x, y + FX32_CONST(50), z);
+        }
+    }
+}
 #define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
 #define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
 /* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
-    int a = aid & 3, puff = 0;
+    int a = aid & 3, puff = 0, air = COOP_ECHO_AIR[a];
     u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
     u32 fl = coop_g7a_expose(p, aid, st);
     if (!p->m_is_airborne && !p->m_is_in_shallow_water) {
@@ -246,12 +279,12 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             puff = p->m_horz_speed != 0; /* (st_thrown_main: each frame it slides, landed) */
         else if (st != was)
             puff = st == (u32)&st_land || st == (u32)&st_hurt ||
-                   (st == (u32)&st_walk && COOP_ECHO_AIR[a] &&
+                   (st == (u32)&st_walk && air &&
                     (was == (u32)&st_jump || was == (u32)&st_fall || was == (u32)&st_long_jump ||
                      was == (u32)&st_side_flip || was == (u32)&st_wall_jump || was == (u32)&st_spin ||
                      was == (u32)&st_punch_kick || was == (u32)&st_small_launch_up));
         else
-            puff = st == (u32)&st_hurt && COOP_ECHO_AIR[a]; /* (hit in the air: its phase 0 lands) */
+            puff = st == (u32)&st_hurt && air; /* (hit in the air: its phase 0 lands) */
     }
     COOP_ECHO_AIR[a] = p->m_is_airborne;
     COOP_ECHO_ST[a] = st;
@@ -276,6 +309,8 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             p->m_looping_sound_handle = sound_keep_looping_at_scaled(p->m_looping_sound_handle, NCS_SEQARC_PLAYER,
                 p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
     }
+    if (st == (u32)&st_ground_pound && air && !p->m_is_airborne)
+        coop_echo_pound(p);
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
         coop_echo_tongue(p, p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)]);
     if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && (fl & COOP_WPLY_DIZZY))) {
@@ -298,7 +333,7 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
 }
 
 /* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out
-   and the notes: 584): a mods/ unit keeps its retail size, and its neighbours their places */
+   and the notes: 252): a mods/ unit keeps its retail size, and its neighbours their places */
 asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
@@ -307,18 +342,7 @@ asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 #else
 /* on the puppet's console: the same effects, at the puppet */

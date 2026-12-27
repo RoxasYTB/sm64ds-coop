@@ -85,9 +85,7 @@ static void coop_w_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
 static u32 coop_w_get16(const u8 *d) { return (u32)(d[0] | d[1] << 8); }
 static s32 coop_w_abs(s32 v) { return v < 0 ? -v : v; }
 static int coop_w_has(int aid) { return (s_w.s.mask >> (aid & 3)) & 1; }
-static int coop_w_shared(CoopWid w) { return w < COOP_WID_DIDS || COOP_WID_IS_DYN(w); } /* (a level object's, a born one's) */
-static u8 coop_wdyn_owner(CoopWid w); /* (coop_world/w_dyn.inc: the born objects) */
-static void coop_wdyn_set_owner(CoopWid w, u8 aid);
+#define COOP_W_SHARED(w) ((w) < COOP_WID_DIDS || COOP_WID_IS_DYN(w)) /* (a level object's wid, a born one's) */
 
 #include "coop_world/classes.inc"
 
@@ -131,12 +129,12 @@ extern "C" void coop_world_truth(int aid, const s32 *step, u8 age) {
 
 /* ---- ids ---- */
 extern "C" CoopWid coop_world_wid(const dActor_c *a) {
-    if (a == 0 || a->actor_id_value == PROFILE_PLAYER || !coop_w_shared((CoopWid)a->m_death_table_id))
+    if (a == 0 || a->actor_id_value == PROFILE_PLAYER || !COOP_W_SHARED((CoopWid)a->m_death_table_id))
         return COOP_WID_NONE;
     return (CoopWid)a->m_death_table_id;
 }
 extern "C" dActor_c *coop_world_find(CoopWid w) {
-    return coop_w_shared(w) ? coop_find_object((int)(s16)w) : 0; /* (a born one's wid is its m_death_table_id, an s16) */
+    return COOP_W_SHARED(w) ? coop_find_object((int)(s16)w) : 0; /* (a born one's wid is its m_death_table_id, an s16) */
 }
 
 /* ---- events ---- */
@@ -193,9 +191,10 @@ extern "C" int coop_world_am_authority(void) { return coop_world_authority() == 
 extern "C" int coop_world_auth_final(void) { return s_w.on && s_w.authMask != 0xff; } /* (coop_w_pick_auth: for the packages' waits, B4's and WP-W's) */
 extern "C" u8 coop_world_owner(CoopWid w) {
     u8 o;
-    if (!coop_w_shared(w) || !s_w.on)
+    if (!COOP_W_SHARED(w) || !s_w.on)
         return COOP_AID_NONE;
-    o = w < COOP_WID_DIDS ? s_w.own[w] : coop_wdyn_owner(w); /* (a born one: its maker, unless it changed hands) */
+    o = w < COOP_WID_DIDS ? s_w.own[w] : (u8)((w >> 12) & 3); /* (a born one: its maker's console; claims and
+        handovers not yet for them: coop_world_claim and give pass them by) */
     return o < 4 && coop_w_has(o) ? o : COOP_AID_NONE; /* (one who left: nobody's, the authority's) */
 }
 extern "C" int coop_world_decides(const dActor_c *a) {
@@ -213,8 +212,6 @@ static void coop_w_set_owner(CoopWid w, u8 aid) {
     if (w < COOP_WID_DIDS && s_w.own[w] != aid) {
         s_w.own[w] = aid;
         ST(7);
-    } else if (COOP_WID_IS_DYN(w)) {
-        coop_wdyn_set_owner(w, aid);
     }
 }
 /* a claim the authority knows (its own, or one it took): another of the same object in the next frames loses */
@@ -226,7 +223,7 @@ static void coop_w_claim_note(CoopWid w, u8 aid) {
 }
 extern "C" void coop_world_claim(CoopWid w) {
     u8 me = (u8)(s_w.s.me & 3);
-    if (!s_w.on || !coop_w_shared(w) || coop_world_owner(w) == me)
+    if (!s_w.on || w >= COOP_WID_DIDS || coop_world_owner(w) == me)
         return;
     coop_w_set_owner(w, me);
     if (coop_world_am_authority())
@@ -234,7 +231,7 @@ extern "C" void coop_world_claim(CoopWid w) {
     coop_w_ev(COOP_WEV_OWN, w, &me);
 }
 extern "C" void coop_world_give(CoopWid w, u8 aid) {
-    if (!s_w.on || !coop_w_shared(w) || aid >= 4 || !coop_w_has(aid))
+    if (!s_w.on || w >= COOP_WID_DIDS || aid >= 4 || !coop_w_has(aid))
         return;
     coop_w_set_owner(w, aid);
     coop_w_ev(COOP_WEV_OWN, w, &aid);
@@ -242,7 +239,7 @@ extern "C" void coop_world_give(CoopWid w, u8 aid) {
 /* an owner change from aid (the authority settles two claims of one object at once: the first holds) */
 static void coop_w_own_in(u8 from, CoopWid w, u8 aid) {
     int k;
-    if (!coop_w_shared(w) || aid >= 4)
+    if (w >= COOP_WID_DIDS || aid >= 4)
         return;
     if (from == s_w.auth || from != aid || !coop_world_am_authority()) {
         coop_w_set_owner(w, aid); /* (the authority's ruling, a handover, or not ours to judge) */
@@ -483,7 +480,6 @@ static void coop_w_members(u8 ch, u8 add) {
         s_w.ann = 1;
         s_w.annW = 0;
     }
-    coop_wdyn_members(ch, add); /* (the born ones: their owners that left, ours told to a newcomer) */
 }
 static void coop_w_announce(void) {
     u8 me = (u8)(s_w.s.me & 3);
@@ -650,9 +646,18 @@ static void coop_w_play(const CoopWorldEv *e) {
     case COOP_WEV_LEVEL:
         coop_world_level_in(e);
         break;
-    default: /* (SPAWN, PLACE, DESPAWN: the born objects, w_dyn.inc; a package's own type: classes.inc) */
-        if (!coop_wdyn_play(e))
-            coop_world_pkg_play(e);
+    case COOP_WEV_SPAWN: /* (the born objects: w_dyn.inc) its args kept till its PLACE */
+        coop_w_put16(s_wd.pend[e->from & 3], e->wid);
+        MI_CpuCopy8(e->arg, s_wd.pend[e->from & 3] + 2, 8);
+        break;
+    case COOP_WEV_PLACE:
+        coop_wdyn_make(e);
+        break;
+    case COOP_WEV_DESPAWN:
+        coop_wdyn_despawn_in(e->wid);
+        break;
+    default: /* (a package's own type: classes.inc) */
+        coop_world_pkg_play(e);
         break;
     }
 }

@@ -224,11 +224,13 @@ int coop_world_take(dActor_c *a); /* (CORE-API.md §11.7, coop_world/w_take.inc)
    class's first snapshot). The others never make it with their own code: ONE (their spawn gives 0: a call
    site that tests it), DEAD (born dead, as one killed before: a site that does not), HOLD (the launcher
    itself held: its update does not run there); the core makes their copy at the PLACE (MAKE), with the
-   same wid. Each copy ends by its own code (a replayed HIT); its decider's DESPAWN is the net. A member
-   who comes is told the ones still alive. Then coop_world_wid, find, owner, decides, claim and give, the
-   snapshots of its class and the replayed HITs are as for a level object. One line per shared child: */
+   same wid. Each copy ends by its own code (a replayed HIT); its decider's DESPAWN is the net. Its
+   maker's console decides it (the authority once it left): coop_world_wid, find, owner and decides, the
+   snapshots of its class and the replayed HITs are as for a level object; claim and give not yet (they
+   pass it by), nor is a member who comes told the ones born before (lots/b-dyn.md: their lives are
+   short). One line per shared child: */
 enum { /* (enum, not macros: B3's and WP-D's code under #ifdef COOP_WDF_ONE / COOP_WDF_MAKE waits for its own switch) */
-    COOP_WDF_MAKE  = 0x01, /* the others' copy made by the core at the PLACE (its line's make, else dActor_c::spawn) */
+    COOP_WDF_MAKE  = 0x01, /* the others' copy made by the core at the PLACE (coop_spawn, as its maker did) */
     COOP_WDF_ONE   = 0x02, /* elsewhere its spawn gives 0 (its call site tests it) */
     COOP_WDF_KEEP  = 0x04, /* not shared: each console its own (a line that keeps a narrower param out of a wider one) */
     COOP_WDF_PLACE = 0x08, /* the copy takes the PLACE's course (m_prev_angle.y) */
@@ -239,7 +241,7 @@ typedef struct CoopWorldDyn {
     u16 profile;      /* the child's actor_id_value (0 ends a table) */
     u8  flags;        /* COOP_WDF_* */
     u8  wait;         /* frames a copy may outlive its decider's DESPAWN (its own end first) (0: 30) */
-    dActor_c *(*make)(dActor_c *parent, const CoopWorldEv *spawn); /* MAKE: our copy (coop_world_dyn_at: its PLACE) (0: the core's) */
+    dActor_c *(*make)(dActor_c *parent, const CoopWorldEv *spawn); /* (reserved: 0; MAKE's copy is the core's, at the PLACE) */
     void (*born)(dActor_c *a, dActor_c *parent, int made); /* each console, its wid set (made 1: the core's copy) (0: none) */
     void (*gone)(dActor_c *a); /* a copy still here wait frames after the DESPAWN (0: destroyed; never one a player holds or stands on) */
     u16 pmask, pval;  /* shared when (param & pmask) == pval (its low 16 bits) */
@@ -248,7 +250,6 @@ typedef struct CoopWorldDyn {
 } CoopWorldDyn;
 void coop_world_parent_set(dActor_c *a); /* the maker of what is born now (a retail call replayed out of its actor: WP-D's
                                             break, B3's respawn), 0 after it; the core puts it back to 0 each frame */
-s16  coop_world_dyn_at(s32 *xyz);        /* (a line's make) the PLACE of the copy made now: x, y, z; its course */
 /* (coop_native's hooks: coop_spawn, coop_before_init, coop_sync_cull, the cleanup) */
 int  coop_world_dyn_spawn(u32 profile, u32 param, s16 did, u16 *parent); /* before a spawn: 0 as retail, 1 none (ONE),
                                             2 born dead (DEAD), 3 ours to tell (its maker's wid: coop_world_dyn_new after) */

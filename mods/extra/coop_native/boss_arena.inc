@@ -351,6 +351,9 @@ static void coop_blob_step(void) {
                 if (g_num_coins[slot] != (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8) || g_num_red_coins[slot] != (s8)coop_blob_1()->have[3])
                     coop_log(63, g_num_coins[slot], coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8, g_num_red_coins[slot] * 10 + coop_blob_1()->have[3]);
                 coop_peer_counters(slot);
+#if COOP_NOLS
+                coop_wps_h100(g_players[slot]); /* (WP-S: its coins the last counted here: the 100 coins' star, if no taker's came out) */
+#endif
             }
         }
         coop_blob_for(-1);

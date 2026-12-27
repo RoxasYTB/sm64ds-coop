@@ -321,6 +321,21 @@ extern "C" void coop_wps_red_count(daCoin_c *c, daPly_c *player) {
 }
 /* (mods/coin.cpp: collect_red_coin's star at the 8th) in a session, the set's (coop_wps_red_check) */
 extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins(); }
+/* the 100 coins' star when another member's coins brought the total there: no give_coins here for them (mods/coin.cpp's
+   coop_take_in counts none: a member's count is its blob's, coop_native/boss_arena.inc), so no spawn_hundred_coin_star.
+   Two members, each at its own coin within a blob's way (~45 frames) of the other's: each one saw 99, none came out.
+   The authority's alone, as soon as a blob brings the count: over p, the member whose blob it was (its coins the last
+   counted here), in no member's cinematic (mark 7, cine.inc: quiet here; its BORN too, its sender's mark); its own
+   tests (bit 31, a course, 100 together). One out at its taker's already: its BORN, an event (a few frames), came
+   before its count (a blob), bit 31 here. (p's own cinematic, p's mark in the BORN: 64 bytes more, past the budget) */
+void spawn_hundred_coin_star(char *raw); /* (mods/coin.cpp) */
+extern "C" void coop_wps_h100(daPly_c *p) {
+    if (coop_world_am_authority() && coop_world_auth_final()) {
+        g_coop_cine_ctx = 7; /* (no member's: quiet on every console) */
+        spawn_hundred_coin_star((char *)p);
+        g_coop_cine_ctx = 0;
+    }
+}
 
 /* ---- stars ---- */
 /* our player's collider met t: a star's meeting goes out as no HIT (its take is our event) */

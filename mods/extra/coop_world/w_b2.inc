@@ -1185,26 +1185,47 @@ static void coop_lv26_b2_down(dActor_c *a, CoopB2 *s) { coop_b2_wig_force((daHan
 static void coop_lv26_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     coop_b2_wig_event((daHanachan_c *)a, s, e, q);
 }
-/* its snapshot's flags: where it turns to (m_target_angle_y, its high byte). Retail picks it on each console from
-   that console's g_actor_rng and nearest player, and turns its head toward it at its speed's rate: the lab (b2-s37)
-   saw its copies 18 degrees apart for good once walking, up to 160 before its first stomp */
+/* its snapshot's flags: B2_SNAP_INTRO its fight on (its intro talk over: its walk start on), and where it turns to
+   (m_target_angle_y, its 7 high bits). Retail picks that on each console from that console's g_actor_rng and
+   nearest player, and turns its head toward it at its speed's rate: the lab (b2-s37) saw its copies 18 degrees
+   apart for good once walking, up to 160 before its first stomp */
+#define B2_WIG_AIM 0xfe
 static u8 coop_lv26_b2_flags(const dActor_c *a) {
-    return (u8)(((u16)((const daHanachan_c *)a)->m_target_angle_y + 0x80) >> 8);
+    const daHanachan_c *g = (const daHanachan_c *)a;
+    return (u8)(((u32)(u16)g->m_target_angle_y + 0x100) >> 9 << 1 | (g->m_state >= B2_WIG_MOVE_START ? B2_SNAP_INTRO : 0));
 }
 /* toward its decider's place: walking, stomped (its stomper's then: its slide, its talk), stopped by its head.
    Walking (its wait before its fight, its walk start, its walk): its heading and where it turns to, its decider's;
    its own pick held while snapshots come (its timer: the frames to its next one, but in its walk start) */
 static void coop_lv26_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daHanachan_c *g = (daHanachan_c *)a;
-    int walk = g->m_state == 0 /* STATE_DEMOWAIT */ || g->m_state == B2_WIG_MOVE_START || g->m_state == B2_WIG_MOVE;
-    (void)s;
+    int walk;
+    if ((d[11] & B2_SNAP_INTRO) &&
+        (g->m_state <= B2_WIG_DEMOCALL || (g->m_state == B2_WIG_MOVE_STOP && coop_b2_puppet(g->m_player)))) {
+        /* a newcomer (DESYNC.md's THI Wiggler rows: its copy fresh, its fight on there; s4 and s5, 18 s): no intro
+           talk of its player here (the camera rule: its intro its talker's, long over), nor a wait for that one's
+           end (coop_b2_wig: its walk start next). Its HP as low as there (no stagger); before its intro, its walk
+           at once, as after its intro (the fight's music, its angry face; its walk start would wait for a talker's
+           end: none) */
+        if (s->hp[0] < g->m_health - 1)
+            g->m_health = (u8)(s->hp[0] + 1);
+        if (g->m_state == B2_WIG_MOVE_STOP) {
+            s->talkEnd = B2_TALK_INTRO;
+        } else {
+            Audio::load_and_set_music_layer3(NCS_BGM_BOSS);
+            g->m_intro_done = 1; /* (its angry face at full HP, its head's particles: its intro talk's) */
+            g->set_state(B2_WIG_MOVE);
+            s->hold = 0;
+        }
+    }
+    walk = g->m_state == 0 /* STATE_DEMOWAIT */ || g->m_state == B2_WIG_MOVE_START || g->m_state == B2_WIG_MOVE;
     if ((u32)g->m_state > 15 || !((1u << g->m_state) & B2_WIG_PLACED))
         return;
     coop_b2_place(a, d, 0);
     if (walk || g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK)
         g->m_segment_rot[0].y = g->m_prev_angle.y = (s16)coop_w_get16(d + 6); /* (its heading there) */
     if (walk) {
-        g->m_target_angle_y = (s16)(d[11] << 8);
+        g->m_target_angle_y = (s16)((d[11] & B2_WIG_AIM) << 8);
         if (g->m_state != B2_WIG_MOVE_START)
             g->m_state_timer = B2_WIG_AIM_HOLD;
     }

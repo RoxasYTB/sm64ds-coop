@@ -472,9 +472,11 @@ static int coop_b2_kbo_st(daBombking_c *k) { /* (B2_KST_N: none of them) */
 static void coop_b2_kbo_set(daBombking_c *k, int st) { k->king_bob_omb_set_state(k_b2_kbo_st[st]); }
 /* down to hp by his own landing: a hop in place, his HP one more (the
    landing's sounds, dust, damage and, at 0, his defeat talk); by a blast (its console's B2_KNOCK for that HP
-   came): retail's knockback, its hops at that console's place (coop_lv06_b2_take) */
+   came): retail's knockback, its hops at that console's place (coop_lv06_b2_take). Just landed from a remote
+   throw (its verdict just after his landing): no hop, his HP only; at 0, landed there as at retail's landing at 0 */
 static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
     int st = coop_b2_kbo_st(k);
+    int knock = (s->knock & B2_KNOCK_ON) && ((s->knock >> 2) & 3) == hp;
     if (B2_KBO_IN(st, B2_KBO_HANDS)) {
         if (hp > 0) /* (a player in his hands: no hop, his HP only) */
             k->m_health = hp;
@@ -482,13 +484,22 @@ static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
     }
     if (!B2_KBO_IN(st, B2_KBO_FREE) || !k->m_with_mesh_clsn.is_on_ground())
         return; /* (in the air, in hands, at home, beaten: later) */
-    if (st == B2_KST_DAMAGED && hp > 0) {
+    if (st == B2_KST_DAMAGED && (hp > 0 || !knock)) {
         k->m_health = hp; /* (his landing's damage plays already: a remote throw's, its verdict just after) */
+        if (hp <= 0) {
+            /* (that verdict his last: landed at 0 where he is, as his thrower's copy, not a hop more (b2-s39: 380 up,
+               his defeat a second after its console's); retail's landing at 0 waits there for his talker, a puppet:
+               its console's word, then his defeat (coop_lv06_b2_step). enter_thrown: not grabbable at 0) */
+            coop_b2_kbo_set(k, B2_KST_THROWN);
+            k->m_action_step = B2_KBO_LANDED;
+            k->m_speed.y = 0;
+            k->m_horz_speed = 0;
+        }
         B2ST(4);
         return;
     }
     k->m_health = hp + 1;
-    if ((s->knock & B2_KNOCK_ON) && ((s->knock >> 2) & 3) == hp) {
+    if (knock) {
         /* (set from the frame hook, before his update: his tick_knockback, before update_pos, would see last frame's
            ground and land at once; enter_thrown clears it, enter_knockback does not) */
         k->m_with_mesh_clsn.clear_ground_flag();

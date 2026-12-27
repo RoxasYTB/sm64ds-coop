@@ -124,8 +124,10 @@ static int WCN(ev)(CoopWid w, u8 code) {
     e.arg[0] = code;
     return coop_world_send(&e);
 }
-/* (G12 27/12, WP-L's R3) the copy under way as it comes, a block of the game's heap: in this overlay's bss (0 at
-   each load), its level's alone (the game's heap goes with it: a block of another load is never freed here) */
+/* (G12 27/12, WP-L's R3) the copy under way as it comes, a block from where the sender's comes (coop_wclk_buf: the
+   ARM7 arena's heap, the sound heap's room, the actors' heap with 8 KB kept): in this overlay's bss (0 at each load),
+   its level's alone; given back before its level goes (net_frame), never in another load: a stage gone in the middle
+   of a copy (no frame of its net between) would leave it taken for good, none frees itself (G7b) */
 static u32 *WCN(ibuf);
 static void WCN(in_free)(void) {
     if (WCN(ibuf) != 0)
@@ -259,11 +261,9 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     }
     Tc = coop_w_get16(d + 2) | (u32)(d[5] >> 2 & 31) << 16;
     if (s_wc.in.st == 1 || Tc != ((u32)s_wc.in.TcHi << 16 | s_wc.in.Tc)) { /* (its first record, or a copy taken again there) */
-        if (s_wc.in.st == 1) { /* (its block, nw words and their bits: the game's heap, 8 KB left, else asked again later) */
-            u32 z = 4 * WCN_BW(nw);
+        if (s_wc.in.st == 1) { /* (its block, nw words and their bits; none: asked again later) */
             WCN(in_free)();
-            if (g_game_heap == 0 || g_game_heap->v_max_allocatable_size() < z + 8192 ||
-                (WCN(ibuf) = (u32 *)g_game_heap->v_allocate(z, 4)) == 0) {
+            if ((WCN(ibuf) = (u32 *)coop_wclk_buf(4 * WCN_BW(nw))) == 0) {
                 WCN(in_end)(0);
                 return;
             }

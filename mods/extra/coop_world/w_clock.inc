@@ -192,8 +192,8 @@ static void coop_wclk_set(int k, CoopWid w, u32 lag, int seen) {
    tick then (Tc: every word from m_pos on, its pointers and actors'
    numbers marked, as late_arrival's transfer had it) and sends it in the
    records' room left, COOP_WCLK_CW words a record, round after round; our
-   copy stands still meanwhile and keeps them aside (a block of the game's
-   heap, its level overlay's); with all of them in, it takes the plain words
+   copy stands still meanwhile and keeps them aside (a block from where the
+   sender's comes, coop_wclk_buf); with all of them in, it takes the plain words
    at once (its own pointers and numbers stay), its tick is Tc and its
    replay brings it to now; one stopped before (its decider gone, its
    records late, a session at F 0 again, a level's coming) leaves it as it
@@ -203,9 +203,7 @@ static void coop_wclk_set(int k, CoopWid w, u32 lag, int seen) {
    1) or in the overlays of its levels (2). ---- */
 extern "C" u32 OS_GetInitArenaLo(int id);
 extern "C" char _ZTV10dBgW_KcMbg[]; /* (a dBgActor_c's mesh collider's vtable, at +0x124) */
-extern "C" void *coop_wclk_buf(u32 size); /* (coop_native/clock.inc) a block while a state goes out (0: none) */
-#include "engine/heap/heap_core.h"
-extern "C" mHeap::Heap_t *g_game_heap; /* (coop_anim.cpp) the actors' heap: a copy as it comes (w_clock_net.inc) */
+extern "C" void *coop_wclk_buf(u32 size); /* (coop_native/clock.inc) a block while a state goes out or comes (0: none) */
 extern "C" void coop_wclk_buf_free(void *p);
 static void coop_wclk_need(CoopWid w) {
     if (w < COOP_WID_DIDS && !(s_wc.need[w >> 5] >> (w & 31) & 1)) {

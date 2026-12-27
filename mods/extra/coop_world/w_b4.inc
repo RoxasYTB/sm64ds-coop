@@ -4,7 +4,7 @@
    Who decides (INVENTAIRE §0):
     - what our player does to the boss (a hit, a push) and what the boss does to our player (a bump
       that hurts it): our console, at once, as retail plays it. The boss's answer then goes out (its
-      course, its speed, where it was, our frame: B4_KNOCK, B4_CHIT, B4_CBUMP) and every other console
+      course, its speed, where it was: B4_KNOCK, B4_CHIT, B4_CBUMP, aged the link's way) and every other console
       plays it on its copy as retail would take it (a Bully knocked back takes no second knock;
       Chief Chilly only while he chases). The hurt stays its victim's. A puppet marks nothing here
       (cc.inc), and coop_b4_meet keeps the core's COOP_WEV_HIT of these out: the answer is the only
@@ -106,7 +106,7 @@ enum {
     B4_LAVA = 0x4c,   /* | aid (0..3): (a Bully, its decider) in the lava, as B4_DIE how 0; aid the player whose
                          knock sent it there (a boss's star: that player's cinematic, coop_b4_ots_by) */
     B4_CHIT = 0x51,   /* (Chief Chilly) hit: [1] 0 while he chases (A), 1 at the edge (asked of the
-                         authority) | our frame << 1, [2] course >> 8, [3] speed, [4..7] x, z */
+                         authority), [2] course >> 8, [3] speed, [4..7] x, z */
     B4_CBUMP = 0x52,  /* (Chief Chilly) turned back after hurting our player: as B4_CHIT */
     B4_CSTATE = 0x53, /* (Chief Chilly, the authority) a decisive state: [1] its index | hits << 4 |
                          back from the edge << 6, [2..7] x, y, z */

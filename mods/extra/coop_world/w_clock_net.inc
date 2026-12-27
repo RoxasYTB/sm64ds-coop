@@ -41,6 +41,9 @@ static u16 WCN(fl_puzzle)[4] = {0x328, 0x330, 0x334, 0x338}; /* (nothing const i
    its offset, compared with constants (no table: 52 B at most in a level's
    overlay); the tornado's three words in one range */
 #ifndef WCN_K
+/* (G12 27/12, WP-L's R3) the copy as it comes (WCN(ibuf), nw its words): its words, then their bits (each one come,
+   not skipped by its decider); none in its actor before all are in (its records' bits: s_wc.in.got) */
+#define WCN_BW(nw) ((nw) + ((nw) + 31) / 32)
 #define WCN_K(p, o) ((u32)(p) << 16 | (o))
 #define WCN_TORNADO(k) ((k) - WCN_K(PROFILE_TORNADO, 0x364) <= 8) /* (0x364, 0x368: its particles; 0x36c: its sound) */
 #endif
@@ -121,7 +124,16 @@ static int WCN(ev)(CoopWid w, u8 code) {
     e.arg[0] = code;
     return coop_world_send(&e);
 }
+/* (G12 27/12, WP-L's R3) the copy under way as it comes, a block of the game's heap: in this overlay's bss (0 at
+   each load), its level's alone (the game's heap goes with it: a block of another load is never freed here) */
+static u32 *WCN(ibuf);
+static void WCN(in_free)(void) {
+    if (WCN(ibuf) != 0)
+        coop_wclk_buf_free(WCN(ibuf)); /* (in its actor already, or never: one stopped halfway leaves it as it was) */
+    WCN(ibuf) = 0;
+}
 static void WCN(in_end)(int done) {
+    WCN(in_free)();
     if (!done)
         coop_wclk_need(s_wc.in.wid); /* (asked again later) */
     else {
@@ -222,10 +234,13 @@ static int WCN(stream_out)(u8 *d, int room) {
     return WCN_H + COOP_WCLK_CHDR + 4 * (int)n;
 }
 /* (classes.inc's coop_world_pkg_stream_in, or its level package's) a member's record: a part of the
-   state we asked for, its plain words in */
+   state we asked for, kept; all in, its plain words in its actor at once (G12 27/12, WP-L's R3: each
+   record went in as it came, and a copy stopped halfway, its decider gone, its records late or a
+   newcomer's session at F 0, left its actor half copied: RR's carpet up in the air, waiting, out of
+   the late member's reach) */
 static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     dActor_c *a;
-    u32 nw, c, n, j, k, Tc, *t;
+    u32 nw, c, n, j, k, Tc, *t, *b, *p;
     u8 o;
     (void)f;
     if (s_wc.in.st == 0 || len < COOP_WCLK_CHDR + 4 || (CoopWid)coop_w_get16(d) != s_wc.in.wid)
@@ -238,41 +253,64 @@ static void WCN(stream_in)(int aid, const u8 *d, int len, s16 f) {
     o = coop_world_owner(s_wc.in.wid);
     if (aid != (o == COOP_AID_NONE ? s_w.auth : o))
         return; /* (not its decider's) */
+    if (s_wc.in.st == 2 && WCN(ibuf) == 0) { /* (its records kept in another load of this level: gone with its heap) */
+        WCN(in_end)(0);
+        return;
+    }
     Tc = coop_w_get16(d + 2) | (u32)(d[5] >> 2 & 31) << 16;
     if (s_wc.in.st == 1 || Tc != ((u32)s_wc.in.TcHi << 16 | s_wc.in.Tc)) { /* (its first record, or a copy taken again there) */
+        if (s_wc.in.st == 1) { /* (its block, nw words and their bits: the game's heap, 8 KB left, else asked again later) */
+            u32 z = 4 * WCN_BW(nw);
+            WCN(in_free)();
+            if (g_game_heap == 0 || g_game_heap->v_max_allocatable_size() < z + 8192 ||
+                (WCN(ibuf) = (u32 *)g_game_heap->v_allocate(z, 4)) == 0) {
+                WCN(in_end)(0);
+                return;
+            }
+        }
         s_wc.in.st = 2;
         s_wc.in.Tc = (u16)Tc;
         s_wc.in.TcHi = (u8)(Tc >> 16);
         s_wc.in.nc = (u16)((nw + COOP_WCLK_CW - 1) / COOP_WCLK_CW);
         MI_CpuClear8(s_wc.in.got, sizeof(s_wc.in.got));
+        MI_CpuClear8(WCN(ibuf) + nw, 4 * (WCN_BW(nw) - nw));
         g_coop_wclk_cp = 1;
     }
-    WCN(bands)();
+    b = WCN(ibuf);
+    p = b + nw; /* (its words' bits) */
     c = d[4];
     n = (u32)(len - COOP_WCLK_CHDR) / 4;
-    t = (u32 *)((u8 *)a + COOP_WCLK_OFS);
     for (j = 0; j < n && j < COOP_WCLK_CW; j++) {
-        u32 i = c * COOP_WCLK_CW + j, v;
-        int kd;
+        u32 i = c * COOP_WCLK_CW + j;
         if (i >= nw || (d[5] >> j & 1))
             continue;
-        kd = WCN(kind)(a, COOP_WCLK_OFS + 4 * i);
-        if (kd == 0 || (kd == 2 && WCN(ptr)(t[i])))
-            continue;
-        MI_CpuCopy8(d + 6 + 4 * j, &v, 4);
-        if (COOP_WCLK_OFS + 4 * i == 176) /* (m_flags: its view bits ours) */
-            v = (v & ~(u32)ACTOR_MFLAG_NOT_VISIBLE) | (t[i] & ACTOR_MFLAG_NOT_VISIBLE);
-        t[i] = v;
+        MI_CpuCopy8(d + 6 + 4 * j, b + i, 4);
+        p[i >> 5] |= 1u << (i & 31);
     }
     if (c < s_wc.in.nc)
         s_wc.in.got[c >> 5] |= 1u << (c & 31);
     s_wc.in.t = s_w.s.F;
     for (k = 0; k < s_wc.in.nc && (s_wc.in.got[k >> 5] >> (k & 31) & 1); k++)
         ;
-    if (k == s_wc.in.nc) { /* all in: its tick is its decider's then, its replay brings it to now */
-        coop_wclk_tick_set(a, Tc);
-        WCN(in_end)(1);
+    if (k < s_wc.in.nc)
+        return;
+    /* all in: its plain words in at once, its tick its decider's then, its replay brings it to now */
+    WCN(bands)();
+    t = (u32 *)((u8 *)a + COOP_WCLK_OFS);
+    for (k = 0; k < nw; k++) {
+        u32 v = b[k];
+        int kd;
+        if (!(p[k >> 5] >> (k & 31) & 1))
+            continue;
+        kd = WCN(kind)(a, COOP_WCLK_OFS + 4 * k);
+        if (kd == 0 || (kd == 2 && WCN(ptr)(t[k])))
+            continue;
+        if (COOP_WCLK_OFS + 4 * k == 176) /* (m_flags: its view bits ours) */
+            v = (v & ~(u32)ACTOR_MFLAG_NOT_VISIBLE) | (t[k] & ACTOR_MFLAG_NOT_VISIBLE);
+        t[k] = v;
     }
+    coop_wclk_tick_set(a, Tc);
+    WCN(in_end)(1);
 }
 /* the nearest level object whose gap asks for a copy: asked of its decider */
 static void WCN(ask)(void) {
@@ -424,6 +462,20 @@ static void WCN(net_frame)(void) {
         coop_wclk_ttc_band(); /* (TTC: its band come) */
     coop_wclk_ttc_wait();
 #endif
+#if COOP_WCLK_COPY == 2
+#define WCN_GOING (g_next_sublevel >= 0) /* (a level comes: this overlay goes) */
+#else
+#define WCN_GOING 0
+#endif
+    if (WCN(ibuf) != 0 && (s_wc.in.st == 0 || WCN_GOING)) { /* (a copy stopped by the session's change,
+            coop_wclk_frame, or by its level's coming: its block back while its heap is, its actor left as it was) */
+        WCN(in_free)();
+        s_wc.in.st = 0;
+        g_coop_wclk_cp = 0;
+    }
+    if (WCN_GOING && s_wc.out.buf != 0)
+        coop_wclk_out_end(); /* (ours going out, the same: back to its heap before the level goes, WP-L) */
+#undef WCN_GOING
     /* (elapsed times unsigned, here and in stream_out: F is 0 again at a newcomer's coop_sync_reset) */
     if (s_wc.in.st != 0 && (u32)(s_w.s.F - s_wc.in.t) > (s_wc.in.st == 1 ? 240u : 90u))
         WCN(in_end)(0);

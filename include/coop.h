@@ -85,6 +85,9 @@ extern "C" {
 #define COOP_DTCM             0x023c0000
 #define COOP_DTCM_HOT         (COOP_DTCM + 0x100)
 #define COOP_DTCM_COLLISION   (COOP_DTCM + 0x400)
+#define COOP_DTCM_BYID        (COOP_DTCM + 0x1000) /* (health_objects.inc's s_by_id) */
+#define COOP_DTCM_BYID_SIZE   0x800
+#define COOP_DTCM_BLOCKS_END  (COOP_DTCM_BYID + COOP_DTCM_BYID_SIZE) /* (the system stack's area above) */
 #define COOP_VRAM_BANK        6
 #define COOP_DISPCNT_OBJ_EXT_PLTT 0x80000000u /* DISPCNT bit 31: OBJ extended palettes */
 

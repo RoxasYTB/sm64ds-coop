@@ -307,8 +307,11 @@ struct CoopHot {
 };
 #define COOP_HOT (*(CoopHot *)COOP_DTCM_HOT)
 /* the DTCM block's map: 0x023c0100 COOP_HOT (<= 0x300), 0x023c0400 s_collision_f
-   (coop_collision_process's flag and height snapshot, COOP_CC_N * 16 = 0xc00), up
-   to 0x023c1000 (the stack's low water: 0x023c2000) */
+   (coop_collision_process's flag and height snapshot, COOP_CC_N * 16 = 0xc00),
+   0x023c1000 s_by_id (coop_object_by_id's batch table, 0x800), up to 0x023c1800.
+   The stack's lowest point: 0x023c2190 on every console (27/12, 39 of them on 13
+   labs: the title, every level they played, a boss, 4P sessions, 34 min): the
+   title's, reached in its first seconds. */
 typedef char CoopHotFits[sizeof(CoopHot) <= 768 ? 1 : -1];
 /* (the asm's offsets: coop_view_ra, coop_closest_a) */
 #define COOP_OFS(t, f) ((u32)(&((t *)0)->f))

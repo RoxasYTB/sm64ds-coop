@@ -344,6 +344,8 @@ static void coop_stack_paint(void) {
     u32 here = 0, sp = (u32)&here, *p, *e;
     OSIntrMode m;
     s_stack_lo = OSi_LauncherThread.stackTop + 4; /* (its check word below) */
+    if (s_stack_lo < COOP_DTCM_BLOCKS_END)
+        s_stack_lo = COOP_DTCM_BLOCKS_END; /* (our blocks below, include/coop.h's DTCM map: never painted) */
     if (sp < s_stack_lo + 512 || sp >= OSi_LauncherThread.stack_bottom)
         return; /* not on the launcher thread's stack */
     e = (u32 *)((sp - 256) & ~3u);

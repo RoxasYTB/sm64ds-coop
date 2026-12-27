@@ -8,6 +8,7 @@
 #include "base_types.h"
 #include "coop.h"
 #include "coop_world.h"
+#include "coop_rt.h" /* (w_dyn.inc: its rings behind CoopRuntime) */
 #if COOP_NOLS
 #include "game/actor/game_actor.h"
 #include "game/player/player_actor.h"
@@ -678,8 +679,8 @@ static void coop_w_play(const CoopWorldEv *e) {
         coop_world_level_in(e);
         break;
     case COOP_WEV_SPAWN: /* (the born objects: w_dyn.inc) its args kept till its PLACE */
-        coop_w_put16(s_wd.pend[e->from & 3], e->wid);
-        MI_CpuCopy8(e->arg, s_wd.pend[e->from & 3] + 2, 8);
+        coop_w_put16(s_wdr.pend[e->from & 3], e->wid);
+        MI_CpuCopy8(e->arg, s_wdr.pend[e->from & 3] + 2, 8);
         break;
     case COOP_WEV_PLACE:
         coop_wdyn_make(e);

@@ -22,14 +22,22 @@ extern void *g_executing_process_node; /* (actor_core.cpp) the process whose cod
 #include "coop_world/dyn.inc"
 u8 g_coop_wdyn_dead;
 static struct {
-    u32 ann[COOP_WDYN_ANN];   /* ours to tell, from annH: its wid | its maker's << 16 */
-    u32 gone[COOP_WDYN_GONE]; /* a DESPAWN's copy: its wid | frames left << 16 (0: free) */
-    u8 pend[4][10];           /* by sender: its SPAWN (wid, args), till its PLACE */
     dActor_c *parent;         /* coop_world_parent_set's (0 each frame) */
     u32 sndUid;               /* a copy whose sound plays once its place on screen is known */
     u16 snd, n;               /* that sound; our last number */
     u8 annH, annN, making, sndT;
 } s_wd;
+/* its rings: no heap of their own (the coordinator 27/12, l41: HMC's heap), in what the link runtime leaves of its
+   block (mods/wireless_session.cpp: CoopRuntime in the Download-Play WFS work, unused since VS and Download Play
+   went; never cleared past CoopRuntime there, zero from the boot, no one else's) */
+typedef struct CoopWdRings {
+    u32 ann[COOP_WDYN_ANN];   /* ours to tell, from annH: its wid | its maker's << 16 */
+    u32 gone[COOP_WDYN_GONE]; /* a DESPAWN's copy: its wid | frames left << 16 (0: free) */
+    u8 pend[4][10];           /* by sender: its SPAWN (wid, args), till its PLACE */
+} CoopWdRings;
+extern u8 g_wfs_work[0x2b80]; /* (WFSWork, engine/file/file_share_table.h: its size checked there) */
+typedef char CoopWdRingsFit[sizeof(CoopRuntime) + sizeof(CoopWdRings) <= sizeof(g_wfs_work) ? 1 : -1];
+#define s_wdr (*(CoopWdRings *)(g_wfs_work + sizeof(CoopRuntime)))
 
 /* the line of a child (0: not shared): the resident ones, then the loaded level's packages' (read at each use) */
 static const CoopWorldDyn *coop_wdyn_in(const CoopWorldDyn *l, u32 prof, u32 param) {
@@ -94,7 +102,7 @@ extern "C" void coop_world_dyn_new(dActor_c *a, u32 param, u16 parent) {
     s_wd.n = (u16)((s_wd.n + 1) & 0xfff);
     w = (CoopWid)(COOP_WID_DYN | (s_w.s.me & 3) << 12 | s_wd.n);
     a->m_death_table_id = (s16)w;
-    s_wd.ann[(s_wd.annH + s_wd.annN++) & (COOP_WDYN_ANN - 1)] = w | (u32)parent << 16;
+    s_wdr.ann[(s_wd.annH + s_wd.annN++) & (COOP_WDYN_ANN - 1)] = w | (u32)parent << 16;
     l = coop_wdyn_line(a->actor_id_value, param);
     if (l != 0 && l->born != 0)
         l->born(a, coop_wdyn_parent(), 0);
@@ -150,7 +158,7 @@ extern "C" void coop_world_dyn_hold_mask(u32 *own) {
 /* ---- the word taken (coop_w_play: SPAWN kept by sender till its PLACE) ---- */
 #pragma section ITCM begin
 static void coop_wdyn_make(const CoopWorldEv *e) {
-    const u8 *g = s_wd.pend[e->from & 3];
+    const u8 *g = s_wdr.pend[e->from & 3];
     const CoopWorldDyn *l;
     dActor_c *a;
     FxVec3 pos;
@@ -210,8 +218,8 @@ static void coop_wdyn_despawn_in(CoopWid w) {
         return;
     l = coop_wdyn_line(a->actor_id_value, a->create_param);
     for (k = 0; k < COOP_WDYN_GONE; k++)
-        if (s_wd.gone[k] == 0) {
-            s_wd.gone[k] = w | (u32)(l != 0 && l->wait != 0 ? l->wait : 30) << 16;
+        if (s_wdr.gone[k] == 0) {
+            s_wdr.gone[k] = w | (u32)(l != 0 && l->wait != 0 ? l->wait : 30) << 16;
             return;
         }
     coop_wdyn_end_copy(w); /* (no room to wait: now) */
@@ -221,7 +229,7 @@ static void coop_wdyn_despawn_in(CoopWid w) {
 static void coop_wdyn_frame(void) {
     int k;
     while (s_wd.annN != 0 && s_w.qn + 3 < COOP_WQ) { /* (our births, oldest first, as the queue has room) */
-        u32 e = s_wd.ann[s_wd.annH];
+        u32 e = s_wdr.ann[s_wd.annH];
         dActor_c *a = coop_world_find((CoopWid)e);
         s_wd.annH = (u8)((s_wd.annH + 1) & (COOP_WDYN_ANN - 1));
         s_wd.annN--;
@@ -229,14 +237,14 @@ static void coop_wdyn_frame(void) {
             coop_wdyn_tell(a, e);
     }
     for (k = 0; k < COOP_WDYN_GONE; k++) { /* the DESPAWNs' copies still here */
-        u32 g = s_wd.gone[k];
+        u32 g = s_wdr.gone[k];
         if (g == 0)
             continue;
         if (g >= 0x20000) {
-            s_wd.gone[k] = g - 0x10000;
+            s_wdr.gone[k] = g - 0x10000;
             continue;
         }
-        s_wd.gone[k] = 0;
+        s_wdr.gone[k] = 0;
         coop_wdyn_end_copy((CoopWid)g);
     }
     if (s_wd.sndT != 0 && --s_wd.sndT == 0) {
@@ -250,5 +258,6 @@ static void coop_wdyn_frame(void) {
 static void coop_wdyn_end(void) {
     u16 n = s_wd.n;
     MI_CpuClear8(&s_wd, sizeof(s_wd));
+    MI_CpuClear8(&s_wdr, sizeof(s_wdr));
     s_wd.n = n;
 }

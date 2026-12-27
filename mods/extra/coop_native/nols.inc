@@ -198,7 +198,7 @@ static void coop_nols_drive(s32 F) {
             continue;
         pm->stDiff = 2; /* held: never its own code (coop_puppet_behavior, coop_puppet_in) */
         if (!P->on || (s16)(t->f - P->f) > 0) { /* a newer truth */
-            const CoopLinkStepOwn *b = &pm->rxr[(t->f - 1) & 15];
+            const CoopLinkStepOwn *b = &pm->rxr[COOP_NS_AT(t->f - 1)];
             s32 vx = 0, vy = 0, vz = 0, d = (s16)(t->f - P->f);
             s32 ox = P->vx, oy = P->vy, oz = P->vz; /* (the step it showed with) */
             if (b->f == (s16)(t->f - 1)) {
@@ -254,7 +254,7 @@ static void coop_nols_drive(s32 F) {
         q->m_prev_area_id = (u16)(s16)t->area;
         q->m_mouth_hold_timer = (u16)(t->mouth & COOP_NS_MM);
         q->m_invincible_timer = (u16)COOP_NS_INV(t->mouth);
-        tv = &pm->rxv[t->f & 15];
+        tv = &pm->rxv[COOP_NS_AT(t->f)];
         if (tv->f == t->f) { /* (its speeds: what the objects here read of it) */
             q->m_horz_speed = tv->h;
             q->m_speed.x = coop_sync_vx(tv->xz); q->m_speed.y = tv->y; q->m_speed.z = coop_sync_vz(tv->xz);

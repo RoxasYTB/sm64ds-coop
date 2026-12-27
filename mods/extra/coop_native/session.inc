@@ -76,9 +76,9 @@ static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     pm->slot = (u8)slot;
     pm->last = COOP_LS_MEET - 1; /* (its records before the meeting are never read) */
     pm->ack = COOP_LS_MEET - 1;
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < COOP_NS_RING; i++) {
 #if COOP_NOLS
-        pm->hist[i].f = pm->rxr[i].f = pm->rxv[i].f = -1;
+        pm->rxr[i].f = pm->rxv[i].f = -1;
 #else
         pm->hist[i].f = pm->rxr[i].f = pm->hv[i].f = pm->rxv[i].f = -1;
         pm->rngF[i] = -1;
@@ -648,9 +648,9 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
     if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f))
         pm->rx = p->own;
     if (coop_frame_from_16(p->own.f) >= 0) {
-        pm->rxr[p->own.f & 15] = p->own;
+        pm->rxr[COOP_NS_AT(p->own.f)] = p->own;
         if (coop_frame_from_16(p->own.f) >= COOP_NS_VF) {
-            CoopSyncV *v = &pm->rxv[p->own.f & 15];
+            CoopSyncV *v = &pm->rxv[COOP_NS_AT(p->own.f)];
             v->f = p->own.f;
             v->h = p->sx;
             v->y = p->sy;
@@ -1291,7 +1291,7 @@ static void coop_puppet_in(void) {
     for (k = 0; k < s_sync.nm; k++) {
         CoopSyncMember *pm = &s_sync.m[k];
         daPly_c *q = g_players[pm->slot];
-        const CoopSyncV *v = &pm->rxv[pm->rx.f & 15];
+        const CoopSyncV *v = &pm->rxv[COOP_NS_AT(pm->rx.f)];
         if (q == 0 || pm->pupOn || !pm->started || pm->stDiff < 2 || s_sync.F <= COOP_LS_MEET || coop_frame_from_16(pm->rx.f) < 0 || pm->rx.st == 0)
             continue;
         pm->pupOn = 1;

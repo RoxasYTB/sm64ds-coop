@@ -356,11 +356,23 @@ static int coop_wps_taken_ev(const CoopWpsTaken *t, u32 old, CoopWid on) {
     e.arg[6] = e.arg[7] = 0;
     return coop_wps_send(&e, on);
 }
+/* the Star Sphere's star (KIND_SILVER_STARS, not a switch's): its coming out at the 5th silver star is the last
+   silver star's taker's cinematic (t: aid + 1, 0 ours; the camera rule, cine.inc). Each console's count of all
+   players reaches 5 there: unmarked, the star took every console's camera. Two players' last two within the
+   way's delay: the later one each console heard of is the other's (no cinematic then, never two) */
+static void coop_wps_sphere_mark(u8 t) {
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_STAR, a)) != 0)
+        if (((daStar_c *)a)->m_kind == daStar_c::KIND_SILVER_STARS && !((daStar_c *)a)->m_bits.switch_star)
+            COOP_ACTOR_CINE(a) = (u8)((COOP_ACTOR_CINE(a) & ~7) | t);
+}
 /* our player took s: out (by its own id when it has one: it lives there) */
 static void coop_wps_taken_out(daStar_c *s) {
     CoopWid w = coop_world_wid(s);
     u32 idf = coop_wps_key(s) | (w != COOP_WID_NONE ? 0x40 : 0);
     CoopWpsTaken *t;
+    if (s->actor_id_value == PROFILE_SILVER_STAR)
+        coop_wps_sphere_mark(0); /* (before our count has it: its give comes frames later) */
     s_wps.sent = s->unique_id;
     t = coop_wps_taken_note(idf, (s->m_kind & 15) | (s->pick_talk_state() & 15) << 4, (u32)coop_world_me(), &s->m_pos);
     if (t != 0 && coop_wps_taken_ev(t, 0, w))
@@ -393,6 +405,8 @@ static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     p.z = (s32)(s8)e->arg[4] << 19;
     p.y = (s32)(s8)e->arg[5] << 19;
     coop_wps_taken_note(idf & 0xdf, e->arg[2], e->from, &p);
+    if (idf & 0x10)
+        coop_wps_sphere_mark((u8)(e->from + 1)); /* (a silver star, here or not out yet: its count comes after) */
     if (idf & 0x40)
         s = a != 0 && coop_wps_meet(a) ? (daStar_c *)a : 0;
     else

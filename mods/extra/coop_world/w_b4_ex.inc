@@ -99,7 +99,7 @@ static void coop_b4_cset(daKing_Donketu_c *k, int s) {
 static void coop_b4_chilly_out(daKing_Donketu_c *k, int code, int kind) {
     u8 arg[8];
     arg[0] = (u8)code;
-    arg[1] = (u8)(kind | (u32)(s_w.s.F & 0x7f) << 1);
+    arg[1] = (u8)kind; /* (no F: a B4_CHIT 0's age is the link's way, COOP_B4_AGE) */
     arg[2] = (u8)((u16)k->m_prev_angle.y >> 8);
     arg[3] = (u8)((u32)k->m_horz_speed >> 12);
     coop_w_put16(arg + 4, (u32)(k->m_pos.x >> 12));
@@ -375,7 +375,7 @@ static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
         play_bank3_sound_at_position(0x16b, &k->m_cam_space_pos);
         k->spawn_hit_particles(k);
         coop_b4_cset(k, B4C_HIT);
-        d = coop_b4_slide((s32)e->arg[3] << 12, FX32_ONE, coop_b4_age(e->arg[1] >> 1) - 1, &now);
+        d = coop_b4_slide((s32)e->arg[3] << 12, FX32_ONE, COOP_B4_AGE, &now);
         coop_b4_put_at(k, coop_b4_g16(e->arg + 4) << 12 | 0x800, coop_b4_g16(e->arg + 6) << 12 | 0x800, c, d);
         k->m_prev_angle.y = c;
         k->m_horz_speed = now;

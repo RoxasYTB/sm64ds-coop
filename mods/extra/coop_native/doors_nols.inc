@@ -355,6 +355,14 @@ static int coop_door_step_nols(dActor_c *a) {
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
     coop_door_flag(d);
+    /* (Discord, 27/12) our Yoshi at a big key door, a player in its mouth: the key turned in the lock, it waits
+       for the door (st_no_control, step WAIT_FOR_BIG_DOOR), whose try_open_door (can_enter_door) asks it to swallow
+       first: change_state(st_swallow), a player's spit, which st_no_control refuses (change_state, m_is_no_control).
+       It stood there for good. The player comes out first, as release_held_and_mouth_objs spits one (its console
+       told), and the door takes our Yoshi in. */
+    if (p0 != 0 && p0->m_obj_in_mouth != 0 && p0->m_obj_in_mouth->actor_id_value == PROFILE_PLAYER && p0->m_is_opening_big_door != 0 &&
+        p0->m_state_step == PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR && p0->is_state(st_no_control))
+        p0->release_held_and_mouth_objs(0);
     if (a->m_death_table_id < 0)
         coop_wd_ids(a);
     e = coop_wd_of(a);

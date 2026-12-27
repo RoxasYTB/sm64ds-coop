@@ -143,6 +143,7 @@
 #include "coop_world.h"
 #include "game/actors/object/cannon_shutter.h"
 #include "game/actors/object/fortress_wall.h"
+#include "game/actors/object/fish.h" /* (the fish's schools: their levels' packages, at the end) */
 #include "game/stage/area_ids.h"
 #include "nitro/mi/mi_memory_ops.h"
 #include "audio/sound_ids.h"
@@ -1235,6 +1236,46 @@ static void cnn_wall_frame(void) {
 }
 CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, cnn_wall_cls, cnn_wall_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv07 end
+
+/* ---- (WP-C, the coordinator 28/12: the fish, no network) A school (a FISH spawner's fish, born in play) comes
+   out the same on every console (fish.cpp: its places and its draws from its spawner's place, 9f134ca), but at
+   each console's own time: as a player comes near, so at each one's own entry, and again at a re-entry (its
+   level loaded again: its schools new, the others' as old as their stay). The same fish swam at two places.
+   Here, as a member comes into the level's session (every console sees it, a few frames apart), each school
+   out goes and is born again: its spawner back to STATE_WAIT_SCHOOL_GONE (its fish go by themselves,
+   is_spawner_idle; then retail's birth near a player). So every console's schools start again together. In each
+   FISH level's overlay (JRB, DDD, THI's two islands, the aquarium; the castle's hall had none left out of
+   step), its line 12 bytes, resident (coop_world/lv_pkgs.inc). ---- */
+#define FSH_AWAY 1 /* (fish.cpp's STATE_WAIT_PLAYER_AWAY: its school out) */
+#define FSH_GONE 2 /* (STATE_WAIT_SCHOOL_GONE: its fish go, then its birth again) */
+#define COOP_FSH_PKG(nn, lv)                                                                                      \
+    static u32 coop_lv##nn##_fsh_mem; /* (its bss: 0 at each load) the members last frame */                     \
+    static void coop_lv##nn##_fsh_frame(void) {                                                                  \
+        u32 m = coop_world_members(), add = m & ~coop_lv##nn##_fsh_mem & ~(1u << coop_world_me());                \
+        dActor_c *a = 0;                                                                                          \
+        coop_lv##nn##_fsh_mem = m;                                                                                \
+        if (add != 0)                                                                                             \
+            while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                      \
+                if (((daFish_c *)a)->m_is_spawner != 0 && ((daFish_c *)a)->m_state == FSH_AWAY)                   \
+                    ((daFish_c *)a)->m_state = FSH_GONE;                                                          \
+    }                                                                                                             \
+    CoopLvPkg coop_lv##nn##_fsh = {COOP_LV_MAGIC, lv, {0, 0, 0}, 0, coop_lv##nn##_fsh_frame, 0, 0, 0, 0, 0};
+extern CoopLvPkg coop_lv08_fsh, coop_lv18_fsh, coop_lv24_fsh, coop_lv25_fsh, coop_lv30_fsh; /* (lv_pkgs.inc's lines) */
+#pragma section coop_lv08 begin
+COOP_FSH_PKG(08, SUBLEVEL_KAIZOKU_IRIE)
+#pragma section coop_lv08 end
+#pragma section coop_lv18 begin
+COOP_FSH_PKG(18, SUBLEVEL_WATER_LAND)
+#pragma section coop_lv18 end
+#pragma section coop_lv24 begin
+COOP_FSH_PKG(24, SUBLEVEL_TIBI_DEKA_D)
+#pragma section coop_lv24 end
+#pragma section coop_lv25 begin
+COOP_FSH_PKG(25, SUBLEVEL_TIBI_DEKA_T)
+#pragma section coop_lv25 end
+#pragma section coop_lv30 begin
+COOP_FSH_PKG(30, SUBLEVEL_SUISOU)
+#pragma section coop_lv30 end
 #endif
 
 #if COOP_DEBUG_LEVEL >= 0

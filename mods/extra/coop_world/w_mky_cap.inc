@@ -37,8 +37,8 @@
 extern "C" char _ZN7daMky_c8behaviorEv[];
 extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
 extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
-#pragma thumb off /* (the hook's way in: ARM, tools/arm_only.txt) */
-/* (behavior's way in) m's cap number checked; where behavior goes on: its second word */
+/* (behavior's way in, in Thumb: coop_mky_cap_in's bl becomes a BLX) m's cap number checked; where behavior goes on:
+   its second word */
 extern "C" u32 coop_mky_cap_route(daMky_c *m) {
     u32 id = (u32)m->m_cap_unique_id;
     if (id != 0 && dActor_c::find_with_id(id) == 0) {
@@ -51,6 +51,7 @@ extern "C" u32 coop_mky_cap_route(daMky_c *m) {
         m->m_sub_state = COOP_MKY_GRAB_WAIT_LET_GO; /* (a give-back with nothing to give: retail's never is) */
     return (u32)(_ZN7daMky_c8behaviorEv + 4);
 }
+#pragma thumb off /* (the hook's way in: ARM, tools/arm_only.txt) */
 /* behavior's first word branches here: its arguments kept, the check, then its first word
    (COOP_MKY_BEHAVIOR_W0) and on at its second */
 extern "C" asm void coop_mky_cap_in(void) {

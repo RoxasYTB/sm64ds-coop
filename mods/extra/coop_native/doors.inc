@@ -120,12 +120,18 @@ static int coop_door_late(daPly_c *pl, int kind) {
 /* What a door asks of the other player is its console's: its star count
    (the truths' spare byte from COOP_NS_VF on, coop_sync_publish; ours till
    then). A held player's state is not its owner's: it decides nothing
-   (coop_door_step, coop_gate_step), its truths do. (coop_door.cpp too) */
-extern "C" int coop_door_stars(int slot) { /* (slot: the other player's g_players slot) */
+   (coop_door_step, coop_gate_step), its truths do. (coop_door.cpp too, its lockstep gate step: with no lockstep,
+   this file's only, static inline: inlined, no copy; a static one alone still had its copy) */
+#if COOP_NOLS
+#define COOP_DOOR_ASK static inline
+#else
+#define COOP_DOOR_ASK extern "C"
+#endif
+COOP_DOOR_ASK int coop_door_stars(int slot) { /* (slot: the other player's g_players slot) */
     const CoopSyncMember *pm = coop_sync_member_of(slot);
     return pm != 0 && coop_frame_from_16(pm->rx.f) >= COOP_NS_VF ? (int)pm->rx.pad : (int)count_stars();
 }
-extern "C" int coop_door_held(int slot) {
+COOP_DOOR_ASK int coop_door_held(int slot) {
     const CoopSyncMember *pm = coop_sync_member_of(slot);
     return pm != 0 && pm->stDiff >= 2;
 }

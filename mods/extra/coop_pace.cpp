@@ -731,31 +731,25 @@ extern "C" void coop_pace_hold_end(void) {
 #endif
 }
 #endif
+#if COOP_LOG /* (logs 181 and 185, frame.inc's: none without the journal) */
 /* frames turned late since the last call: in a hold * 1000 + in the frame's work */
 extern "C" int coop_pace_late_take(void) {
-#if COOP_LOG
     OSIntrMode e = OS_DisableInterrupts();
     int r = (s_late_hold > 999 ? 999 : s_late_hold) * 1000 + (s_late_cpu > 999 ? 999 : s_late_cpu);
     s_late_hold = s_late_cpu = 0;
     OS_RestoreInterrupts(e);
     return r;
-#else
-    return 0;
-#endif
 }
 /* (log 185) the second packets' counts since the last call */
 extern "C" void coop_pace_b_take(int *a, int *b, int *c) {
-#if COOP_LOG
     OSIntrMode e = OS_DisableInterrupts();
     *a = (s_second_no_done > 999 ? 999 : s_second_no_done) * 1000 + (s_second_no_vblank > 999 ? 999 : s_second_no_vblank);
     *b = s_second_arm;
     *c = (s_second_went > 999 ? 999 : s_second_went) * 1000 + (s_second_lost > 999 ? 999 : s_second_lost);
     s_second_no_done = s_second_no_vblank = s_second_arm = s_second_went = s_second_lost = 0;
     OS_RestoreInterrupts(e);
-#else
-    *a = *b = *c = 0;
-#endif
 }
+#endif
 /* A 4-player child's second packet goes only when the host's poll takes
    its frame's within the wake's vblank: with the two clocks in an unlucky
    phase, never (a newcomer's fingerprints stuck at their 5th chunk, the

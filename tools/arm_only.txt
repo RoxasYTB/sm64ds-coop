@@ -51,15 +51,11 @@ _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 # '+': mods/extra ARM code by choice (hot, ITCM, asm, a code buffer's caller), not required: brcheck lists the ARM
 # functions of mods/extra this list does not name, with their size, and fails past --arm-slack bytes (256): an
 # unbalanced #pragma thumb off turns the rest of a file ARM (twice the bytes). A name or a pattern (fnmatch).
-# coop_world.cpp (from its #pragma thumb off: cc.inc, the collision pass with no lockstep, hot; w_g7a.inc's way in)
+# coop_world.cpp (its #pragma push / thumb off / pop: cc.inc, the collision pass with no lockstep, hot)
 +coop_cc_*
 +coop_world_met
 +coop_world_replay_hit
 +coop_ply_vulnerable
-+coop_g7a_route
-+CoopWridePup::*
-# coop_world/w_mky_cap.inc: its way in's C part, called by coop_mky_cap_in's bl (#50)
-+coop_mky_cap_route
 # the packages' ARM entry points (mods/*.cpp's asm b lands on ARM; brcheck checks those relocations): WP-H's
 # release_owl, G7a's mole route, G7b's kill and forward; on to their Thumb bodies (WP-B4's: below, its own lines)
 +coop_wph_release_owl
@@ -69,9 +65,8 @@ _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 # FX_MUL's long multiply inline (Thumb has none): w_wpl_core.inc's wpl_mul (WP-L), coop_cannon.cpp's aim step (WP-C)
 +wpl_mul
 +coop_cannon_aim_step
-# coop_native.cpp: callers of a retail body's copy (coop_hook's tramp: a code buffer called through a cast)
-+coop_take_damage
-+coop_add_system
+# coop_native.cpp: a caller of a retail body's copy (coop_hook's tramp: a code buffer called through a cast), every
+# frame (coop_take_damage and coop_add_system call theirs through a volatile pointer, a BLX register: Thumb)
 +coop_camera_ease
 # coop_native.cpp, ITCM (view.inc, closest_player.inc: every actor, every frame)
 +coop_view_ra
@@ -90,9 +85,6 @@ _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 +coop_widen_loop
 +_ll_mul
 +_ull_mul
-# coop_save.cpp: the card's read and write
-+coop_save_read
-+coop_save_write
 # coop_world/w_b4.inc, w_b4_ex.inc (WP-B4): the entry points of bully_base.cpp, chief_chilly.cpp and
 # chilly_arena_ice.cpp's calls, each a call on to its Thumb body
 +coop_b4_*_a

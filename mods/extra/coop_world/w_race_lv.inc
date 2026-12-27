@@ -287,6 +287,27 @@ static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
         break;
     }
 }
+/* the level clock come to the authority's at once (coop_world_in's snap, past 30 frames): a START played here
+   before it, its catch-up again. A newcomer's: its decider's retell comes in its first records, its authority
+   picked once they are in, its clock the authority's with the next one; the START played in between counted on
+   its own clock (k7wprq2, 27/12: no catch-up, its timer 502 frames short; G7b's reserve: or a false one) */
+static u16 s_nk_clk; /* (the level clock last frame) */
+static u8 s_nk_clk_ok;
+static void coop_wr_nk_clock(void) {
+    u16 c = (u16)coop_world_clock();
+    s32 d = (s16)(u16)(c - s_nk_clk), since;
+    u8 ok = s_nk_clk_ok;
+    s_nk_clk = c;
+    s_nk_clk_ok = 1;
+    if (!ok || (d >= -29 && d <= 31) || s_wr.kind != 1 || !s_wr.applied ||
+        s_wr.launcher == coop_world_me() || !g_race_timer.m_is_running)
+        return; /* (a frame's step: 1, or 0 and 2 easing; a snap's: 1 and over 30 either way) */
+    since = (u16)(c - s_wr.startClk);
+    if (since > 0 && since < 30 * 60 * 10)
+        coop_race_since((u32)since);
+    WRST(22);
+    coop_log(552, since, d, s_wr.startClk);
+}
 static CoopWorldClass s_cls_nk = {PROFILE_RACE_NOKO, 16, COOP_WCF_ALWAYS, coop_wr_nk_put, coop_wr_nk_take, coop_wr_nk_event,
                                   coop_wr_nk_want};
 #endif /* WR_NK */
@@ -580,6 +601,7 @@ static void coop_wr_frame(void) {
 #if WR_NK
     coop_wr_hook(_ZN7daRNk_c8behaviorEv, (void *)&coop_wr_nk_behavior, s_w_nk, s_t_nk);
     coop_wr_hook(_ZN9daRFlag_c8behaviorEv, (void *)&coop_wr_flag_behavior, s_w_flag, s_t_flag);
+    coop_wr_nk_clock(); /* (before the session's test: the clock read every frame) */
 #endif
 #if WR_PG
     coop_wr_hook(_ZN10daPgRcer_c8behaviorEv, (void *)&coop_wr_pg_behavior, s_w_pg, s_t_pg);

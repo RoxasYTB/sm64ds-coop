@@ -162,12 +162,15 @@ static int coop_b4_chilly_hold(daPly_c *me) {
     int k, why = 0;
     if (s_b4c.intro)
         return 0;
-    if (me->get_talk_state() == PLAYER_TALK_NONE && s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP) {
+    if (me->get_talk_state() == PLAYER_TALK_NONE && (s_w.on || s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP)) {
         if (s_w.on)
-            /* met: till the authority's word, unless we are the authority for good. A pick made before every
-               member's frames in the level are known (not coop_world_auth_final yet) is ours at first, even
-               as a newcomer: the member longest here is the authority once they are */
-            why = !s_b4c.seen && (!coop_world_am_authority() || !coop_world_auth_final());
+            /* met: his intro is the authority's player's alone, unless we are the authority for good (G7a 27/12,
+               the coordinator's 18:03, as Bowser's: G12 saw him 1755 apart, 3.0 s, his talk on one console while he
+               already ran on another). Here no talk, no camera, no music; his place and his look the authority's
+               (coop_b4_chilly_take); his fight at once with its state (coop_b4_ccatch). A pick made before every
+               member's frames in the level are known (not coop_world_auth_final yet) is ours at first, even as a
+               newcomer: the member longest here is the authority once they are */
+            why = !coop_world_am_authority() || !coop_world_auth_final();
         else if (s_b4c.hold < B4C_HOLD_MEET)
             for (k = 1; k < 4; k++)
                 if (coop_is_peer_in_stage(k, SUBLEVEL_EX_WARIO, 0))
@@ -298,6 +301,14 @@ static void coop_b4_chilly_take(dActor_c *a, const u8 *d, s32 age) {
             coop_b4_cput(k, d, s);
             coop_b4_ease_rest(k, ang, c, hs, vy);
         }
+        return;
+    }
+    if (cur == B4C_INTRO && !s_b4c.intro && s <= B4C_INTRO_END) { /* (his intro held here, the authority's on: where he
+                                                                       stands there, his look at its player) */
+        coop_b4_get_xyz(d, &k->m_pos);
+        k->m_prev_pos = k->m_pos;
+        k->m_angle.y = ang;
+        k->m_prev_angle.y = c;
         return;
     }
     if (coop_b4_ctalk(cur) || coop_b4_ctalk(s) || cur >= B4C_FALL)

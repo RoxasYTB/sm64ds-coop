@@ -438,6 +438,7 @@ static void coop_w_level(void) {
     s_w.claimN = 0;
     s_w.scan = 0;
     s_w.hitN = s_w.hitOldN = s_w.repN = 0;
+    s_wd.n = 0; /* (the born ones' numbers: the level's actors all new) */
 }
 static void coop_w_session_end(void) {
     /* the events not every member took go with it, and their seqs are not used again: a member still

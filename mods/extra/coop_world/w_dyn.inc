@@ -239,10 +239,10 @@ static void coop_wdyn_frame(void) {
             play_bank3_sound_at_position(s_wd.snd, &a->m_cam_space_pos);
     }
 }
-/* the session or the level over: its births' words with it (the numbers from the clock: 0 after a level's start,
-   its events gone with it) */
+/* the session over: its births' words with it; our numbers go on (0 at a level's start, coop_w_level: one who left
+   and came back within a bomb's life never meets an old wid of ours again, G7a 27/12) */
 static void coop_wdyn_end(void) {
-    u16 n = (u16)s_w.clock;
+    u16 n = s_wd.n;
     MI_CpuClear8(&s_wd, sizeof(s_wd));
     s_wd.n = n;
 }

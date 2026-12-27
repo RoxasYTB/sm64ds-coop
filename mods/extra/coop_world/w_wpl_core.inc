@@ -21,6 +21,7 @@
 #define WPL_TELL_GAP 8 /* frames between two tells, of any platform */
 #define WPL_FAR (400 << 12) /* a gap past this is put at once */
 #define WPL_NMAX 13   /* platforms of these classes in one level, at most (WDW's, every star) */
+#define WPL_REST_FAR (COOP_WNEAR * 2) /* wpl_d (a sum of three): past it, a player is farther than COOP_WNEAR */
 
 /* ---- the helpers ---- */
 #if !WPL_STATS
@@ -240,6 +241,9 @@ static int wpl_want(const dActor_c *a, int key, int busy) {
             WPL_ST(2);
             return 0;
         }
+        if ((key | busy) == 0 && s_wpl_lv.last[k].key == 0 && db > (u32)WPL_REST_FAR)
+            return 0; /* (at rest, its rest said, every other player far: nothing to send. COOP_WCF_ALWAYS is for one
+                         that moves far from them; resent every WPL_IDLE, WDW's 13 put out other things' snapshots) */
     }
     if ((u8)key == s_wpl_lv.last[k].key && (u16)(F - s_wpl_lv.last[k].F) < (busy ? WPL_BUSY : WPL_IDLE))
         return 0;

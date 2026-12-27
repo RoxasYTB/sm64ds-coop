@@ -483,7 +483,8 @@ static int WPL_F(wpl_line_want)(const dActor_c *a) {
    other player (COOP_WCF_ALWAYS): they are drawn thousands of units away (WDW's arrow lifts to 4096, most to
    8192), and a rider farther than COOP_WNEAR from the others moved, tilted or sank its platform on its console
    alone; the others saw its player ride on nothing, then the platform jump to its place once they came within
-   COOP_WNEAR. wpl_want keeps the rate: 5 a second under a rider, one every 2 s at rest. */
+   COOP_WNEAR. wpl_want keeps the rate: 5 a second under a rider, one every 2 s at rest near another player, none
+   at rest far from all of them (WPL_REST_FAR). */
 #define WPL_CF COOP_WCF_ALWAYS
 static CoopWorldClass WPL_F(s_wpl_cls)[] = {
 #ifdef WPL_HAS_GURA

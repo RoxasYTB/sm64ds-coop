@@ -17,6 +17,10 @@
      leftover counter gone. Their leader beaten on another console stays there as their counter (STATE_DEFEATED,
      its death bit set), and its KILL took it here: the others waited for it for good, never out again
      (state_wait: find_with_id of their leader 0). The first one alive here leads them now (G7b's review).
+     Their fireballs (FPAKUN_BALL, variant 3) each console spat its own (its aim, its frame): born shared now,
+     their plant's decider's, the others' a copy (its line in WP-W's package: THI's tab, nothing resident).
+   - BoB, THI (both islands): the iron balls a spawner sends down its slope, each console its own: born
+     shared now, their spawner's decider's (the level's authority), the others' a copy (WP-W's packages' tabs).
    - SL: the big snowman's breath (daSnmBth_c) blows only after its talk with this console's player
      (big_snowman_breath.cpp:256-285; a puppet's start_talk is refused): its talk's end goes out (key 0x58),
      its breath for all; a talk begun here ends as it is.
@@ -26,6 +30,7 @@
 #include "game/actors/enemy/tornado.h"
 #include "game/actors/object/rolling_rock.h"
 #include "game/actors/enemy/fire_piranha_plant.h"
+#include "game/actors/enemy/piranha_fireball.h"
 #include "game/actors/npc/big_snowman_breath.h"
 #include "game/actors/item/power_star.h"
 #include "engine/particle/particle_engine.h"
@@ -225,7 +230,27 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
 }
 #pragma section coop_lv13 end
 
-/* ======== 24 THI (huge): the fire piranha plants' star ======== */
+/* ======== 6 BoB, 24 and 25 THI: the iron balls, born shared (their lines below, in each level's section) ======== */
+/* (G7a 28/12) A spawner (IRONBALL variant 0) sends a ball down its slope when the player nearest it is under it and
+   512 to 7000 away (rolling_iron_ball.cpp:476-533): each console its own nearest player, its own count, so their
+   balls rolled at other places of the slope, or on one console alone (G12's scanner: THI's tiny island 2300 apart,
+   the huge one one-sided 7.1 s; BoB's summit 19.5 s). Its decider's spawner makes them now (AUTH: the level's
+   authority, none has a death id), the others' spawn none (ONE: its call site tests its spawn; their timer runs,
+   their count stays 0), and the core makes their copy at its place on its course (PLACE: its angle), rolling the
+   same slope by its own code (no class line: no snapshot spent). A ball's init takes its variant from its param and
+   keeps the rest (create_param >>= 4, rolling_iron_ball.cpp:581-583), and its word sends create_param: its born,
+   ours, puts its spawner's back (the param it was made with, read at its init alone), so the copy's init finds the
+   same variant and path (ibllean's copies, without it: a spawner each, still: G7a's thit cells 28/12). TTM's
+   overlay has no room: its balls as before. Their spawners out of the CLOCK list (w_clock.inc) */
+#define COOP_G7A_IBL_LINE(born) \
+    {PROFILE_IRONBALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, born, 0, 0, 0, 0, 0, 0, 0}
+#define COOP_G7A_IBL_BORN(name) \
+    static void name(dActor_c *a, dActor_c *parent, int made) { \
+        if (!made && parent != 0) \
+            a->create_param = parent->create_param; \
+    }
+
+/* ======== 24 THI (huge): the fire piranha plants' star, their fireballs; its iron balls ======== */
 #pragma section coop_lv24 begin
 static struct {
     u8 seen, key, done, wait; /* (seen: one of them here, its star's id known) */
@@ -303,7 +328,46 @@ static void coop_lv24_g7a_frame(void) {
     if (s != 0)
         G7LV_ST(3);
 }
+/* the plants' fireballs, born shared (G7a 28/12). Each plant spat its own at its frame of its own animation, aimed at
+   its console's nearest player (fire_piranha_plant.cpp:404-427), so a fireball flew on one screen alone, burning
+   there (BOT-S5's s5g, t3lean: 38 lasting, up to 3.8 s). Their plant's decider makes them now, the others' spit none
+   (ONE: spawn_fireball tests its spawn, game_actor.cpp:796), and the core makes their copy at its place: spawned
+   with no angle, it gets here what spawn_fireball and the plant gave the first (its speeds, 30 and 10; the plant's
+   aim, its heading as PLACE's, its pitch 22.5 degrees), so it flies the same line (KEEPS_HEADING: variant 3, the
+   plants' alone), its link's few frames behind. A hit on a player there ends it there and, replayed, here (cc.inc:
+   its wid) */
+static void coop_lv24_g7a_fball(dActor_c *a, dActor_c *parent, int made) {
+    (void)parent;
+    if (made) {
+        a->m_angle.y = a->m_prev_angle.y;
+        a->m_angle.x = a->m_prev_angle.x = (s16)DEG(22.5);
+        a->m_horz_speed = FX32_CONST(30);
+        ((daFPknBall_c *)a)->m_target_speed = FX32_CONST(10);
+    }
+}
+COOP_G7A_IBL_BORN(coop_lv24_g7a_ibl)
+static CoopWorldDyn s_lv24_g7a_dyn[] = {
+    {PROFILE_FPAKUN_BALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv24_g7a_fball, 0, 7, 3, 0, 0, 0, 0},
+    COOP_G7A_IBL_LINE(coop_lv24_g7a_ibl),
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv24_g7a_tab = {s_lv24_g7a_dyn}; /* (WP-W's package of THI, coop_lv24_wpw: its tab) */
 #pragma section coop_lv24 end
+
+/* ======== 25 THI (tiny): its iron balls ======== */
+#pragma section coop_lv25 begin
+COOP_G7A_IBL_BORN(coop_lv25_g7a_ibl)
+static CoopWorldDyn s_lv25_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv25_g7a_ibl), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv25_g7a_tab = {s_lv25_g7a_dyn}; /* (WP-W's package of THI's tiny island, coop_lv25_wpw: its tab) */
+#pragma section coop_lv25 end
+
+/* ======== 6 BoB: its iron balls (the summit's) ======== */
+#pragma section coop_lv06 begin
+COOP_G7A_IBL_BORN(coop_lv06_g7a_ibl)
+static CoopWorldDyn s_lv06_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv06_g7a_ibl), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv06_g7a_tab = {s_lv06_g7a_dyn}; /* (WP-W's package of BoB, coop_lv06_wpw: its tab) */
+#pragma section coop_lv06 end
+#undef COOP_G7A_IBL_LINE
+#undef COOP_G7A_IBL_BORN
 
 /* ======== 19 SL: the snowman's breath ======== */
 #pragma section coop_lv19 begin

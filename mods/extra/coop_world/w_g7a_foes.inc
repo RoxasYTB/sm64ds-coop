@@ -9,11 +9,12 @@
       and once its body has grown the head rides on top while the lowest
       segment walks (daSanbo_c::update_stacked_body): the head's snapshot is
       the lowest segment's place, and goes to the lowest segment here;
-    - Mr. Blizzard (SNOWMAN): only the one that hops along a path (type 0)
-      moves. The others rise where they stand, turn to their player and fall
-      dizzy when it circles them faster than they turn
-      (daSnowman_c::rotate_toward_player): a yaw from their decider, a few
-      frames old, would make a copy lag and fall first. They send none;
+    - Mr. Blizzard (SNOWMAN): now CCM's package (w_wpl.inc, coop_lv10_wpl):
+      the ones that hop along a path (type 0, CCM's two) their whole state,
+      the others none, as here before (they rise where they stand, turn to
+      their player and fall dizzy when it circles them faster than they
+      turn, daSnowman_c::rotate_toward_player: a yaw from their decider, a
+      few frames old, would make a copy lag and fall first);
     - Mr. I (EYEKUN) stands still, turns to watch its target, and the turns
       past SMALL_TURN_LIMIT a frame add up until it falls dizzy
       (daEykn_c::update_circling). That fall writes no death table bit
@@ -96,15 +97,6 @@ static void coop_g7a_pokey_put(const dActor_c *a, u8 *d) {
 }
 static void coop_g7a_pokey_take(dActor_c *a, const u8 *d, s32 age) {
     coop_world_take_pos(coop_g7a_pokey_foot(a), d, age);
-}
-
-/* ---- Mr. Blizzard: the hopper's place only ---- */
-static int coop_g7a_snowman_want(const dActor_c *a) {
-    return ((const daSnowman_c *)a)->m_type == 0;
-}
-static void coop_g7a_snowman_take(dActor_c *a, const u8 *d, s32 age) {
-    if (((daSnowman_c *)a)->m_type == 0)
-        coop_world_take_pos(a, d, age);
 }
 
 /* ---- Mr. I: a copy falls by its decider's word ---- */

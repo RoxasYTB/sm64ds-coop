@@ -858,10 +858,13 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    Lakitu): the release's pad cannot go below the 3 bytes of its 'pad'.
    4 less for the lobby's code in ov075 (coop_four.cpp's lobby characters, rooms.inc's
    hovered room, coop_error.cpp's letters: 828 bytes out of the extras' code).
+   1312 more in lean for l14, the lobby's 1312 bytes out of the resident code: lean's
+   arena stays at l13's 0x02180420 for the heap test (l13phm: with lean's arena 32
+   bytes up, a console lost a block of about 1460 bytes in HMC); the release takes them.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[1324] = {'p', 'a', 'd'};
 #elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
 #else

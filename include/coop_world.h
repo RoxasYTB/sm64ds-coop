@@ -358,7 +358,10 @@ extern u32 g_coop_wride_st[16];                               /* lab counters (w
 #define COOP_WPLY_NO_BODY    0x0400 /* !m_is_body_clsn_enabled */
 #define COOP_WPLY_PROJ       0x0800 /* its body cylinder's DCC_CHAR_PROJECTILE (disable_interaction) */
 #define COOP_WPLY_ALT_BODY   0x1000 /* m_use_alt_body_model (Yoshi's full mouth) */
+#define COOP_WPLY_DIZZY      0x2000 /* its dizzy stars: st_hurt's phase 2 while its timer runs (not a byte: wbt_interface.cpp's coop_fx_echo) */
 void coop_g7a_expose(daPly_c *p, int aid, u32 st); /* (coop_puppet_behavior's held path; st: its truth's state) */
+void coop_fx_echo(daPly_c *p, int aid, u32 st); /* (in its place there) it, then a copy's own effects from its truth (wbt_interface.cpp) */
+u32  coop_fx_flags(const daPly_c *p); /* (coop_g7a_flags_of) COOP_WPLY_PROJ, COOP_WPLY_DIZZY of a player (wbt_interface.cpp) */
 int  coop_g7a_free(daPly_c *p);     /* (its own code runs this frame: its own calls go through) 0 */
 void coop_g7a_spawned(int slot);    /* (coop_sync_spawn) */
 void coop_g7a_frame(void);          /* (each frame, after the core's) our flags out */

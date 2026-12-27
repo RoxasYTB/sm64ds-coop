@@ -4,8 +4,12 @@
 #include "game/player/player_actor.h"
 #include "game/actor/game_actor.h"
 #include "coop.h"
+#include "coop_world.h"
 #include "engine/particle/particle_engine.h"
 #include "nitro/hw/memory_map.h"
+#include "engine/math/matrix_stack.h"
+#include "engine/model/model_dual_anim.h"
+#include "engine/particle/particle_effect_ids.h"
 extern "C" char _ZN5g_oam14g_mm_cap_iconsE[], _ZN5g_oam17g_mm_vs_cap_iconsE[];
 #define coop_minimap_cap_icons _ZN5g_oam14g_mm_cap_iconsE
 #define coop_minimap_vs_cap_icons _ZN5g_oam17g_mm_vs_cap_iconsE
@@ -110,6 +114,7 @@ extern "C++" u32 coop_new_bubble(const FxVec3 &v) {
     return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
 }
 
+#if !COOP_NOLS
 static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) {
     switch (kind) {
     case 1: return ParticleFx::EffectSystem::new_fit_water(uid, pid, x, y, z, d);
@@ -122,6 +127,7 @@ static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 
     }
     return (u32)ParticleFx::EffectSystem::New(uid, pid, x, y, z, d, 0);
 }
+#endif
 
 extern "C++" void *coop_particle_simple(u32 pid, fx32 x, fx32 y, fx32 z) {
     coop_particle_note(U32_MAX, pid, x, y, z, 0);
@@ -146,6 +152,84 @@ void coop_particle_out(void) {
             st->em[k].pid = 0;
 }
 
+#if COOP_NOLS
+/* (a session sends no CoopFx: coop_powers_in's caller, the old puppet path, never runs) */
+void coop_particle_in(daPly_c *, const CoopFx *) {}
+
+/* sm64ds-coop (1.4): a copy's own effects, started on each console from what its truth
+   shows, each frame (coop_puppet_behavior's held path, after coop_g7a_expose has put its
+   owner's shallow water and mega on it). Its own code starts none of them while it is
+   held, and a session sends no effect. Its landing puff (spawn_mega_landing_puff:
+   st_land_init, st_hurt's first frame on the ground, st_thrown's slide; st_walk after an
+   air state when its one st_land step was not seen, and a jump kick's landing), its dust
+   as it brakes, turns round or slides (spawn_ground_dust, play_slide_sound_and_dust and its
+   sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
+   st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY). They draw from
+   the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
+   sprint and dash dust and the run dust as it lands (its owner's stick, touch screen and
+   dash button). */
+extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
+    st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
+    st_stomach_slide, st_slide_kick, st_crouch;
+#define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
+#define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
+/* (in coop_g7a_expose's place there, the same arguments: it runs it first. Its animation:
+   its truth's, coop_head_held put it on it) */
+extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
+    int a = aid & 3, fl, puff = 0;
+    u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
+    coop_g7a_expose(p, aid, st);
+    if (!p->m_is_airborne && !p->m_is_in_shallow_water) {
+        if (st == (u32)&st_thrown)
+            puff = p->m_horz_speed != 0; /* (st_thrown_main: each frame it slides, landed) */
+        else if (st != was)
+            puff = st == (u32)&st_land || st == (u32)&st_hurt ||
+                   (st == (u32)&st_walk && COOP_ECHO_AIR[a] &&
+                    (was == (u32)&st_jump || was == (u32)&st_fall || was == (u32)&st_long_jump ||
+                     was == (u32)&st_side_flip || was == (u32)&st_wall_jump || was == (u32)&st_spin ||
+                     was == (u32)&st_punch_kick || was == (u32)&st_small_launch_up));
+        else
+            puff = st == (u32)&st_hurt && COOP_ECHO_AIR[a]; /* (hit in the air: its phase 0 lands) */
+    }
+    COOP_ECHO_AIR[a] = p->m_is_airborne;
+    COOP_ECHO_ST[a] = st;
+    if (puff)
+        p->spawn_mega_landing_puff();
+    if (st == (u32)&st_thrown || st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide ||
+        st == (u32)&st_slide_kick || st == (u32)&st_crouch)
+        p->play_slide_sound_and_dust();
+    else if ((st == (u32)&st_walk && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
+             (st == (u32)&st_turn_around && anim != PLAYER_ANIM_TRNED))
+        p->spawn_ground_dust(); /* (update_walking_speed's braking, st_turn_around_main's slip) */
+    fl = coop_g7a_flags(a);
+    if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && fl >= 0 && (fl & COOP_WPLY_DIZZY))) {
+        dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
+        VecFx32 v;
+        MTX_MultVec43(&m->data.transforms[15].t, &m->mat4x3, &v);
+        p->m_particle1 = (s32)ParticleFx::EffectSystem::New(p->m_particle1, PTCL_DIZZY_STARS,
+            v.x << 3, (v.y << 3) + FX32_CONST(80), v.z << 3, 0, 0);
+    }
+}
+/* the owner's side of two of G7a's flags (w_g7a.inc's coop_g7a_flags_of): its body cylinder
+   as a projectile, and its dizzy stars (st_hurt_main's update_dizzy_stars: phase 2 while its
+   timer runs, not its knockback before) */
+extern "C" u32 coop_fx_flags(const daPly_c *p) {
+    u32 f = (p->md_cc_ac_pos_c.flags & DCC_CHAR_PROJECTILE) ? COOP_WPLY_PROJ : 0;
+    if (p->m_state == &st_hurt && p->m_state_phase == 2 && p->m_state_timer != 0)
+        f |= COOP_WPLY_DIZZY;
+    return f;
+}
+
+/* (never run) the rest of the 960 bytes coop_particle_start and coop_particle_in took (148): a
+   mods/ unit keeps its retail size, and its neighbours their places */
+asm void coop_fx_echo_pad(void) {
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+}
+#else
 /* on the puppet's console: the same effects, at the puppet */
 void coop_particle_in(daPly_c *p, const CoopFx *fx) {
     const CoopPlayerState *st = (const CoopPlayerState *)((const u8 *)fx - 28);
@@ -185,6 +269,7 @@ void coop_particle_in(daPly_c *p, const CoopFx *fx) {
             coop_particle_start(c->kind, 0, c->pid & COOP_PTCL_ID_MASK, x, y, z, (c->pid & COOP_PTCL_DIR) ? &d : 0);
     }
 }
+#endif
 
 
 

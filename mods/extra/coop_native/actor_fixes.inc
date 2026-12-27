@@ -1281,7 +1281,7 @@ int coop_puppet_behavior(daPly_c *p) {
         if (pm->rxv[t->f & 15].f == t->f)
             coop_sync_once(p, pm->rxv[t->f & 15].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
-        coop_g7a_expose(p, pm->aid, t->st);
+        coop_fx_echo(p, pm->aid, t->st); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from
            before it: its cap, power-ups, eggs, cylinders) Its body still meets

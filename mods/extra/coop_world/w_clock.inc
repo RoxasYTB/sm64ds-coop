@@ -50,6 +50,9 @@ u8 g_coop_wclk_bh; /* TTC's band at our arrival: 1 our CLOCK actors there stand 
 }
 static void coop_world_pkg_clock_ev(dActor_c *a, const CoopWorldEv *e); /* (classes.inc, HOOKS.md g12-clock-ev) a
                  COOP_WEV_STATE / COOP_WEV_CLASS about a CLOCK actor that is not G12's (G6's 0xf0, 0xf1) */
+static CoopWid coop_world_pkg_floor(void); /* (classes.inc, G6's: what our player stands on, once a frame; w_clock_net.inc's
+                                              copy waits while it is its actor. Declared here, out of the levels' sections:
+                                              first declared in one of them, its code would go to that level's overlay) */
 struct CoopWClkFix {
     u16 wid, lag; /* its decider's lag (F - tick) */
 };
@@ -72,7 +75,8 @@ struct CoopWClkOut {
 };
 struct CoopWClkIn {
     u16 wid, Tc, nc, lag; /* the copy we take: its actor, its decider's tick, its records, its decider's lag */
-    u8 st, lagOk;         /* 0 none, 1 asked, 2 taking (it stands still); its lag known (a snapshot meanwhile) */
+    u8 st, lagOk;         /* 0 none, 1 asked, 2 taking (it stands still), 3 all in, our player on it (in once off it,
+                             w_clock_net.inc); its lag known (a snapshot meanwhile) */
     u8 TcHi;              /* Tc's bits 16-20 */
     s32 t;                /* when it was asked, or its last record */
     u32 got[(COOP_WCLK_COPYS + 31) / 32]; /* its records come (their words kept aside till all are in: w_clock_net.inc) */

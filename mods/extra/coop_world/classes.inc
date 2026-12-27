@@ -173,6 +173,18 @@ static u32 coop_world_lv_evbits(void) { /* (every line's: resident, its level lo
 }
 #include "coop_world/w_b4.inc" /* (WP-B4: the boss Bullies, Chief Chilly, his arena's ice) */
 
+/* (B) a born water bomb: its place and its course (m_prev_angle.y, where its bounces aim: not its facing),
+   its decider's (coop_world/w_dyn.inc); its own code everywhere */
+static void coop_wdyn_put_mv(const dActor_c *a, u8 *d) {
+    coop_world_put_pos(a, d);
+    coop_w_put16(d + 6, (u16)a->m_prev_angle.y);
+}
+static void coop_wdyn_take_mv(dActor_c *a, const u8 *d, s32 age) {
+    s16 f = a->m_angle.y;
+    coop_world_take_pos(a, d, age);
+    a->m_angle.y = f;
+    a->m_prev_angle.y = (s16)coop_w_get16(d + 6);
+}
 /* the walkers: their place from their decider, their own code everywhere */
 #define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0}
 static const CoopWorldClass s_coop_world_classes[] = {
@@ -185,6 +197,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    {PROFILE_WATERBOMB, COOP_WSNAP_POS, COOP_WCF_DYN, coop_wdyn_put_mv, coop_wdyn_take_mv, 0}, /* (B: the born bombs,
+        not their droppers, w_dyn.inc: a bomb's maker's console decides it) */
     /* G5, the grab token (coop_world/w_held.inc): held, carried, thrown. The
        crates, signs and shells never move on their own: no snapshot, their
        release is played where it was. The rest walk or jump: their place

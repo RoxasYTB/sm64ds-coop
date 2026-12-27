@@ -507,30 +507,22 @@ static int coop_wps_truth_noctrl(const daPly_c *q) {
    session is its owner's: its console restarts and the session ends, and
    its copy here waits for that. Once the session stopped in the level
    (practice alone, a lost link) its copy stays until the next level: its
-   death is still not ours (a life lost, the level left). In the ending
-   (issue #63) a script Mario means ours is out of the script: retail's
-   taker of the last star is always Mario (the endless stairs let no one
-   else through), the credits' own player (find_script_player gives ours
-   for its own). Ours, any other, stands free at each credits level's
-   entrance, where its death (DDD's water, a fall out of Rainbow Ride) took
-   this console out of its credits, a life lost: no death does there now. */
+   death is still not ours (a life lost, the level left). */
 extern "C" void kill_player(void);
 void hit_death_plane(int arg);
 extern "C" u8 g_coop_stopped; /* (title.inc) */
-static int coop_death_stays(void) {
-    if (g_game_mode == GAME_MODE_CASTLE_FALL && g_kuppa_script_player_i_ds[0] != 0)
-        return 1;
+static int coop_other_dying(void) {
     return (coop_native_running() || g_coop_stopped) && coop_other_slot(s_sync_current);
 }
 void coop_kill_player(void) {
-    if (coop_death_stays()) {
+    if (coop_other_dying()) {
         coop_log(72, s_sync.F, 0, 0);
         return;
     }
     kill_player();
 }
 void coop_hit_death_plane(int arg) {
-    if (coop_death_stays()) {
+    if (coop_other_dying()) {
         coop_log(72, s_sync.F, 1, arg);
         return;
     }

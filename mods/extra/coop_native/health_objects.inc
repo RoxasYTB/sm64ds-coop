@@ -236,7 +236,12 @@ static u16 coop_object_rec(int i) {
    own kills) goes to coop_find_object, a spawn since (the root id moved) walks
    again. A batch starts with s_by_id_n = 0 (coop_share_step, coop_meet_sync): a
    table never outlives it (deletions free its actors between frames). */
-static dActor_c *s_by_id[512];
+/* (in the DTCM, include/coop.h: zero-wait, and its 2 KB of main RAM given back to
+   the heap. The stack's lowest point is 2,448 bytes above its end (sync_state.inc's
+   map), and each batch fills it before it reads it: between batches it holds nothing) */
+typedef dActor_c *CoopById[512];
+#define s_by_id (*(CoopById *)COOP_DTCM_BYID)
+typedef char CoopByIdFits[sizeof(CoopById) == COOP_DTCM_BYID_SIZE ? 1 : -1];
 static u32 s_by_id_u; /* fBase_c::m_root_unique_id at the walk */
 static int s_by_id_n; /* lookups this batch */
 static dActor_c *coop_object_by_id(int id) {

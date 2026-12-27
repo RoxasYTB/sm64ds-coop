@@ -312,7 +312,8 @@ static void WPL_F(wpl_cage_take)(dActor_c *a, const u8 *d, s32 age) {
 }
 static int WPL_F(wpl_cage_want)(const dActor_c *a) {
     const daObjWc_Obj05_c *c = (const daObjWc_Obj05_c *)a;
-    return wpl_want(a, c->m_state, (c->m_state == 1 || c->m_state == 2) && WPL_RIDDEN(a));
+    return c->m_state != 3 && wpl_want(a, c->m_state, (c->m_state == 1 || c->m_state == 2) && WPL_RIDDEN(a)); /* (3:
+               parked, its param's bit 0: it never moves) */
 }
 #endif
 
@@ -385,7 +386,8 @@ static void WPL_F(wpl_ami_take)(dActor_c *a, const u8 *d, s32 age) {
 static int WPL_F(wpl_ami_want)(const dActor_c *a) {
     const daObjFl_Amilift_c *L = (const daObjFl_Amilift_c *)a;
     int on = WPL_RIDDEN(a);
-    return wpl_want(a, L->m_state | L->m_node_index << 2 | on << 7, on); /* (on in its key: a rider off, said at once) */
+    return wpl_want(a, L->m_state == 0 && !on ? 0 : L->m_state | L->m_node_index << 2 | on << 7, on); /* (on in its
+               key: a rider off, said at once. 0 at rest, m_node_index is 1 there: wpl_want's rest, every other player far) */
 }
 #endif
 
@@ -474,12 +476,19 @@ static void WPL_F(wpl_line_take)(dActor_c *a, const u8 *d, s32 age) {
 }
 static int WPL_F(wpl_line_want)(const dActor_c *a) {
     const daLinelift2_c *L = (const daLinelift2_c *)a;
-    return wpl_want(a, L->m_state | L->m_node_index << 2, L->m_state != 0 && WPL_RIDDEN(a));
+    return wpl_want(a, L->m_state != 0 ? L->m_state | L->m_node_index << 2 : 0, L->m_state != 0 && WPL_RIDDEN(a)); /* (0
+               at rest, at its start: m_node_index is 1 there when its path starts on it) */
 }
 #endif
 
 /* ---- this level's classes, its package ---- */
-#define WPL_CF 0 /* (no COOP_WCF_NEAREST, no COOP_WCF_RIDER: wpl_want hands it on, wpl_frame claims it) */
+/* (no COOP_WCF_NEAREST, no COOP_WCF_RIDER: wpl_want hands it on, wpl_frame claims it.) Sent even far from every
+   other player (COOP_WCF_ALWAYS): they are drawn thousands of units away (WDW's arrow lifts to 4096, most to
+   8192), and a rider farther than COOP_WNEAR from the others moved, tilted or sank its platform on its console
+   alone; the others saw its player ride on nothing, then the platform jump to its place once they came within
+   COOP_WNEAR. wpl_want keeps the rate: 5 a second under a rider, one every 2 s at rest near another player, none
+   at rest far from all of them (the scan's COOP_WNEAR, its key 0 there). */
+#define WPL_CF COOP_WCF_ALWAYS
 static CoopWorldClass WPL_F(s_wpl_cls)[] = {
 #ifdef WPL_HAS_GURA
     {PROFILE_FL_GURA, WPL_GURA_SNAP, WPL_CF, WPL_F(wpl_gura_put), WPL_F(wpl_gura_take), 0, WPL_F(wpl_gura_want)},
@@ -506,8 +515,7 @@ static CoopWorldClass WPL_F(s_wpl_cls)[] = {
     {PROFILE_WC_OBJ05, WPL_CAGE_SNAP, WPL_CF, WPL_F(wpl_cage_put), WPL_F(wpl_cage_take), 0, WPL_F(wpl_cage_want)},
 #endif
 #ifdef WPL_HAS_AMI
-    {PROFILE_FL_AMILIFT, WPL_AMI_SNAP, WPL_CF | COOP_WCF_ALWAYS, WPL_F(wpl_ami_put), WPL_F(wpl_ami_take), 0,
-     WPL_F(wpl_ami_want)},
+    {PROFILE_FL_AMILIFT, WPL_AMI_SNAP, WPL_CF, WPL_F(wpl_ami_put), WPL_F(wpl_ami_take), 0, WPL_F(wpl_ami_want)},
 #endif
 #ifdef WPL_HAS_LINE
     {PROFILE_KM2_SUSUMU, WPL_LINE_SNAP, WPL_CF, WPL_F(wpl_line_put), WPL_F(wpl_line_take), 0, WPL_F(wpl_line_want)},

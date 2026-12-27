@@ -362,7 +362,7 @@ static int coop_door_step_nols(dActor_c *a) {
     CoopWDoor *e;
     void *st;
     s32 lf;
-    int code = 0, c;
+    int code = 0;
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
     coop_door_flag(d);
@@ -372,7 +372,7 @@ static int coop_door_step_nols(dActor_c *a) {
        It stood there for good. The player comes out first, as release_held_and_mouth_objs spits one (its console
        told), and the door takes our Yoshi in. */
     if (p0 != 0 && p0->m_obj_in_mouth != 0 && p0->m_obj_in_mouth->actor_id_value == PROFILE_PLAYER && p0->m_is_opening_big_door != 0 &&
-        p0->m_state_step == PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR && p0->is_state(st_no_control))
+        p0->m_state_step == PLAYER_NOCTRL_STEP_WAIT_FOR_BIG_DOOR && p0->is_state_no_control())
         p0->release_held_and_mouth_objs(0);
     if (a->m_death_table_id < 0)
         coop_wd_ids(a);
@@ -409,7 +409,7 @@ static int coop_door_step_nols(dActor_c *a) {
                 coop_wd_show(d, e, 1, e->sa, e->sT, (int)d->create_param);
         }
     }
-    if (e->st == 2 && code != 2 && (c = d->m_key_model_idx - 1) >= 0 && c <= 2)
+    if (e->st == 2 && code != 2 && (u32)(d->m_key_model_idx - 1) <= 2)
         coop_wchar_set(coop_world_me(), -1, 0); /* (our change done) */
     e->st = (u8)code;
     e->lf = (u8)(lf > 255 ? 255 : lf);

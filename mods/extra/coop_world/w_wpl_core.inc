@@ -21,7 +21,6 @@
 #define WPL_TELL_GAP 8 /* frames between two tells, of any platform */
 #define WPL_FAR (400 << 12) /* a gap past this is put at once */
 #define WPL_NMAX 13   /* platforms of these classes in one level, at most (WDW's, every star) */
-#define WPL_REST_FAR (COOP_WNEAR * 2) /* wpl_d (a sum of three): past it, a player is farther than COOP_WNEAR */
 
 /* ---- the helpers ---- */
 #if !WPL_STATS
@@ -190,6 +189,7 @@ static void wpl_hook(dActor_c *a) {
 }
 
 /* ---- the snapshots' turn, and who decides when nobody rides it ---- */
+static u32 coop_w_dist2(const dActor_c *a, int aid); /* (coop_world.cpp's, after the classes: the scan's COOP_WNEAR test) */
 /* the distance (units, |x| + |y| + |z|) from a to aid's player (big when none) */
 static u32 wpl_d(const dActor_c *a, int aid) {
     const daPly_c *p = coop_world_player(aid);
@@ -230,20 +230,25 @@ static int wpl_want(const dActor_c *a, int key, int busy) {
                 break;
             }
     if (!wpl_on(me, a, w)) {
+        int nr = 0; /* (another player within COOP_WNEAR, as the scan tells it) */
         dm = wpl_d(a, me);
         for (j = 0; j < 4; j++)
-            if (j != me && ((m >> j) & 1) && (d = wpl_d(a, j)) < db) {
-                db = d;
-                b = j;
+            if (j != me && ((m >> j) & 1)) {
+                if (coop_w_dist2(a, j) < (u32)COOP_WNEAR * COOP_WNEAR)
+                    nr = 1;
+                if ((d = wpl_d(a, j)) < db) {
+                    db = d;
+                    b = j;
+                }
             }
         if (b >= 0 && db < dm - (dm >> 3) /* (an eighth nearer) */ && dm - db > (u32)COOP_WHYST_MIN) {
             coop_world_give(w, (u8)b); /* (its player is the nearer: its console decides from now) */
             WPL_ST(2);
             return 0;
         }
-        if ((key | busy) == 0 && s_wpl_lv.last[k].key == 0 && db > (u32)WPL_REST_FAR)
-            return 0; /* (at rest, its rest said, every other player far: nothing to send. COOP_WCF_ALWAYS is for one
-                         that moves far from them; resent every WPL_IDLE, WDW's 13 put out other things' snapshots) */
+        if ((key | busy) == 0 && s_wpl_lv.last[k].key == 0 && !nr)
+            return 0; /* (at rest, its rest said, no other player within COOP_WNEAR: nothing to send. COOP_WCF_ALWAYS is
+                         for one that moves far from them; resent every WPL_IDLE, WDW's 13 put out other things' snapshots) */
     }
     if ((u8)key == s_wpl_lv.last[k].key && (u16)(F - s_wpl_lv.last[k].F) < (busy ? WPL_BUSY : WPL_IDLE))
         return 0;

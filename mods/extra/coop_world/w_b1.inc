@@ -107,7 +107,6 @@ extern "C" CoopB1Behavior _ZTV11daKpaFire_c[];
 #define COOP_B1_FIRE_SLOT    6 /* (an actor's behavior() in its vtable) */
 /* (bowser_fire.cpp's variants) */
 #define COOP_B1_FIRE_GROW    1 /* his spit into the sky's: its flights from its rolls */
-#define COOP_B1_FIRE_SCATTER 3 /* aimed at closest_player at its first frame */
 #define COOP_B1_FIRE_SPRAY   5 /* his breath's (from his mouth fire): a fall from its roll as it lands */
 #define COOP_B1_FIRE_FALL    6
 #define COOP_B1_FIRE_TOSS    7

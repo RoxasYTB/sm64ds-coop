@@ -716,8 +716,8 @@ static u32 coop_b1_fire_id(daKpaFire_c *f) {
 /* his fire's behavior (daKpaFire_c, its vtable's: coop_b1_hooks). Its draws were each console's own: its flight,
    its splits, its bounces, its falls, its coins (g_actor_rng), and its scatter aimed at each console's closest
    player (G12's Sky: 580 apart, on one side only 1.9 s). In a session they come from its own seed: its number
-   (coop_b1_fire_id), its kind and its age; the scatter aims at his target, his decider's (G7a 27/12, the
-   coordinator's 17:42: overlay only) */
+   (coop_b1_fire_id), its kind and its age; its closest player is his target, his decider's: the scatter's aim,
+   and a burnt-out fire's cap for a Yoshi (G7a 27/12, the coordinator's 17:42: overlay only) */
 static s32 coop_b1_fire(dActor_c *a) {
     daKpaFire_c *f = (daKpaFire_c *)a;
     int was;
@@ -725,8 +725,9 @@ static s32 coop_b1_fire(dActor_c *a) {
     if (!s_b1.on)
         return f->daKpaFire_c::behavior(); /* (retail's: a call by its name, not through the vtable) */
     was = coop_world_rng_in(coop_world_seed(coop_b1_fire_id(f) | (u32)f->m_variant << 16, (u32)f->m_tick_count));
-    if (f->m_variant == COOP_B1_FIRE_SCATTER && f->m_frame_count == 0 && s_b1.tgt != 0)
-        g_closest_player_cache = s_b1.tgt; /* (before_behavior cleared it: update_scatter's closest_player) */
+    if (s_b1.tgt != 0) /* (before_behavior cleared it; its two closest_player calls: a scatter's aim and a burnt-out
+                          fire's Yoshi test, his target's on every console: B1's review) */
+        g_closest_player_cache = s_b1.tgt;
     r = f->daKpaFire_c::behavior();
     coop_world_rng_out(was);
     return r;

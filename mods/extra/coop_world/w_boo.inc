@@ -62,6 +62,7 @@ extern void sound_set_range0(void);
 }
 void play_bank3_sound_at_position(unsigned int a, const FxVec3 *p);
 extern void sound_set_range6(void);
+void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no player has it) */
 
 /* boo.cpp's (its own defines) */
 #define B3_TRS_INACTIVE 0

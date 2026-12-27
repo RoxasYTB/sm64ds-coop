@@ -197,6 +197,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_RESIDENT 0
 #endif
 extern CoopLvPkg coop_lv36_b1, coop_lv38_b1, coop_lv40_b1;
+void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no player has it; out of the namespaces) */
 #if COOP_B1_RESIDENT
 #define B1_LV  0 /* (the three: each fight's parts, by its sublevel) */
 #define B1_FS  1

@@ -81,9 +81,11 @@ static inline BCAFile* loaded_bca(SharedFileRef* ptr)
 
 /* (sm64ds-coop) every draw of a fish from its own stream, m_seed (retail seeded it here and never read it), not
    the actors' shared one: seeded by what every console gives it alike, a school's place at each of its births,
-   a fish's place at its birth; it moves on only at its draws (its state's changes), never at each update. So a
-   school comes out the same on every console, each fish with the same speeds and the same delays; what follows
-   the nearest player (its chase and its flight) and the school's birth near 5000 stay each console's own. */
+   a fish's place at its birth; it moves on only at its draws (its state's changes), never at each update. A fish
+   that follows the players (no wanderer) draws its wait's and its flight's values from its birth's stream, the
+   same each time: they follow no path (a flight one console saw alone moves nothing after it). So a school comes
+   out the same on every console, each fish with the same speeds and the same delays; what follows the nearest
+   player (its chase, when its flight starts) and the school's birth near 5000 stay each console's own. */
 inline daFish_c::daFish_c()
 { }
 
@@ -196,7 +198,7 @@ void daFish_c::state_wait_for_player()
         kind = this->m_model_index;
     }
 
-    this->m_seed = this->m_pos.x ^ this->m_pos.z; /* (sm64ds-coop) each birth of the school from its place */
+    this->m_seed = this->m_pos.x ^ (this->m_pos.z >> 12); /* (sm64ds-coop) each birth of the school from its place */
     for (i = 0; i < n; i++) {
         u32 r;
         if (this->m_variant != 0) {
@@ -251,9 +253,11 @@ void daFish_c::run_idle()
     FxVec3 d;
     int st = this->m_state_timer;
     if (st == 0) {
-        unsigned r = random_int_internal(&this->m_seed);
+        int s = this->m_seed; /* (sm64ds-coop) from its birth's stream, the same at each wait: a flight one console
+                                 made alone does not move the draws that follow */
+        unsigned r = random_int_internal(&s);
         this->m_horz_speed = ((r >> 15) & 0x1fff) + FX32_CONST(3);
-        r = random_int_internal(&this->m_seed);
+        r = random_int_internal(&s);
         this->m_trigger_dist = ((r % 500) + 150) << 0xc;
         this->m_anm_model.speed = FX32_CONST(2);
     } else if (st == FISH_SPEED_RESET_FRAME) {
@@ -290,9 +294,10 @@ void daFish_c::state_flee()
     daPly_c* pl;
     FxVec3 v;
     if (this->m_state_timer == 0) {
-        this->m_max_speed = (random_int_internal(&this->m_seed) & 0x3fff) + FX32_CONST(13);
-        this->m_trigger_dist = (((unsigned int)random_int_internal(&this->m_seed) % 300) + 500) << 12;
-        this->m_turn_speed = (random_int_internal(&this->m_seed) & 0x3ff) + DEG(5.625);
+        int s = this->m_seed; /* (sm64ds-coop) the same at each flight (as at each wait) */
+        this->m_max_speed = (random_int_internal(&s) & 0x3fff) + FX32_CONST(13);
+        this->m_trigger_dist = (((unsigned int)random_int_internal(&s) % 300) + 500) << 12;
+        this->m_turn_speed = (random_int_internal(&s) & 0x3ff) + DEG(5.625);
         this->m_anm_model.speed = FX32_CONST(4);
     } else if (this->m_state_timer == FISH_FLEE_SPEED_FRAME) {
         this->m_anm_model.speed = FX32_ONE;
@@ -352,7 +357,8 @@ int daFish_c::is_spawner_idle()
 
 void daFish_c::init_from_spawner(u32 spawner_id)
 {
-    this->m_seed = this->m_pos.x ^ this->m_pos.z; /* (sm64ds-coop) its place at its birth */
+    this->m_seed = this->m_pos.x ^ (this->m_pos.z >> 12); /* (sm64ds-coop) its place at its birth (z's units in the low
+                                                              bits: a school's fish apart there too, G7a) */
     this->m_vert_accel = 0;
     this->m_terminal_velocity = -FX32_CONST(30);
     unsigned int r = random_int_internal(&this->m_seed);

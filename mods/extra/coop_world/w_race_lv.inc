@@ -543,6 +543,48 @@ static void coop_wr_pg_event(dActor_c *a, const CoopWorldEv *e) {
 }
 static CoopWorldClass s_cls_pg = {PROFILE_PENGUIN_RACER, 16, COOP_WCF_ALWAYS, coop_wr_pg_put, coop_wr_pg_take, coop_wr_pg_event,
                                   coop_wr_pg_want};
+/* (WP-C, the coordinator 27/12 22:16; DESYNC.md: CCM's slide, a BLUE_COIN 3000 from its copies 11.5 s, 4P) the slide's
+   blue coin at its top (did 77, param 0x45: behaviour 5, coin.cpp's state_launch_near_player) waits for the closest
+   player within 600, then flies off at that one's speed (20..40, doubled here), hopping at each landing, its heading
+   turned by the walls, killed with its death bit 450 frames on: each console's at its own time, at its own player's
+   speed. Its flight from its decider (the level's authority: no owner, no claim) to every console, near it or not
+   (COOP_WCF_ALWAYS: the copies 3000 apart), as long as it flies: its place (the walkers' snapshot, 3/4 of the gap or
+   at once), its heading, its speeds, its frames left, a copy not gone yet gone as it. Waiting, none goes out; dead,
+   its KILL. Out: the place's 11 bytes, d[6] its heading instead of its spin; d[11] m_horz_speed >> 4; d[13] the
+   frames left, bit 15 gone; d[15] m_speed.y in units. */
+struct CoopWrCoinBits { u8 active : 1; u8 sound : 1; u8 bounces : 3; u8 floor : 3; }; /* (coin.cpp's CoinFlagBits) */
+#define COOP_WR_BC_GONE(c) (((CoopWrCoinBits *)&(c)->m_coin_flags)->bounces != 0)
+static void coop_wr_bc_put(const dActor_c *a, u8 *d) {
+    daCoin_c *c = (daCoin_c *)a;
+    s32 v = a->m_speed.y >> 12;
+    coop_world_put_pos(a, d);
+    coop_w_put16(d + 6, (u16)a->m_prev_angle.y);
+    coop_w_put16(d + 11, (u32)(a->m_horz_speed >> 4));
+    coop_w_put16(d + 13, (c->m_disappear_timer & 0x7fff) | (COOP_WR_BC_GONE(c) ? 0x8000 : 0));
+    d[15] = (u8)(s8)(v > 127 ? 127 : v < -127 ? -127 : v);
+}
+static void coop_wr_bc_take(dActor_c *a, const u8 *d, s32 age) {
+    daCoin_c *c = (daCoin_c *)a;
+    s16 spin = a->m_angle.y;
+    u32 t = coop_w_get16(d + 13);
+    s32 left = (s32)(t & 0x7fff) - age;
+    coop_world_take_pos(a, d, age);
+    a->m_angle.y = spin; /* (d[6]: its heading) */
+    a->m_prev_angle.y = (s16)coop_w_get16(d + 6);
+    a->m_horz_speed = (s32)coop_w_get16(d + 11) << 4;
+    a->m_speed.y = (s32)(s8)d[15] << 12;
+    if ((t & 0x8000) && !COOP_WR_BC_GONE(c)) { /* (gone there, not yet here: gone as there) */
+        ((CoopWrCoinBits *)&c->m_coin_flags)->bounces = 1;
+        c->m_with_mesh_clsn.set_lim_mov_flag();
+    }
+    c->m_disappear_timer = (u16)(left > 2 ? left : 2);
+}
+static int coop_wr_bc_want(const dActor_c *a) {
+    const daCoin_c *c = (const daCoin_c *)a;
+    return c->m_behavior_type == 5 && COOP_WR_BC_GONE(c);
+}
+static CoopWorldClass s_cls_bc = {PROFILE_BLUE_COIN, 16, COOP_WCF_ALWAYS, coop_wr_bc_put, coop_wr_bc_take, 0,
+                                  coop_wr_bc_want};
 /* the slider manager: its jingle ends here too when another console's KILL takes it */
 static void coop_wr_slider(void) {
     daSldMng_c *m = s_sld_id != 0 ? (daSldMng_c *)dActor_c::find_with_id(s_sld_id) : 0;
@@ -573,6 +615,8 @@ static const CoopWorldClass *coop_wr_cls(u16 profile) {
 #if WR_PG
     if (profile == PROFILE_PENGUIN_RACER)
         return &s_cls_pg;
+    if (profile == PROFILE_BLUE_COIN)
+        return &s_cls_bc; /* (WP-C: the slide's blue coin) */
 #endif
     return 0;
 }

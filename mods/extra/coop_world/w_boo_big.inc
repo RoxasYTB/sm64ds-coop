@@ -45,7 +45,9 @@ static void B3P(big_put)(const dActor_c *a, u8 *d) {
    fight begins (B3_KEY_KING_IN, or the authority's past its intro): skipped, as for a member who came in
    the middle of the fight. His defeat (his camera, his talk, his key's fall): his last hitter's console's
    (cc.inc names it, B3_KEY_BIG_DOWN's arg[2] too), with our player his nearest there (COOP_CINE_NEAR on its
-   own console, cine.inc); elsewhere its end at once, the key falls. Its key: below (B3P(king_key)). */
+   own console, cine.inc); elsewhere his talk waits, unseen (that player's puppet his nearest: its start_talk
+   does nothing), till it ends there (B3_KEY_KING_OVER, that player gone, or B3_KING_TALK_MAX frames), and the
+   key falls then, as there (QA l37: 0.8 to 1.4 s before when it ended at once). Its key: below (B3P(king_key)). */
 static u8 B3P(kd9), B3P(kok), B3P(key_sent), B3P(key_by), B3P(kdown); /* the authority's last d[9]; 1: one came;
                        key: ours out; 1 + the aid who took it; his defeat: its player, aid + 1 (bss: 0 at each entry) */
 static void B3P(king_shrink)(daTrs_c *t, int hp) { /* its hit points the authority's (update_key_boo_hit's shrink) */
@@ -157,11 +159,17 @@ static void B3P(king_frame)(daTrs_c *t) {
             COOP_ACTOR_CINE(t) = (u8)((coop_world_me() + 1) | COOP_CINE_NEAR); /* (his defeat ours: in his update our
                                     player his nearest, his death camera and his talk ours even with a puppet nearer) */
         else
-            COOP_ACTOR_CINE(t) = (u8)((COOP_ACTOR_CINE(t) & ~7) | B3P(kdown)); /* (another's: his talk skipped here
-                                    even once our punch on him dying has cleared it, its HOLD kept) */
+            COOP_ACTOR_CINE(t) = (u8)((COOP_ACTOR_CINE(t) & ~7) | B3P(kdown) | COOP_CINE_NEAR); /* (another's: his talk
+                                    not here even once our punch on him dying has cleared it, its HOLD kept; in his
+                                    update that player his nearest, its puppet here: its start_talk does nothing) */
+        if (t->m_state == B3_KING_DEFEATED && !(B3F(t) & B3F_OVER) &&
+            B3P(send)(coop_world_wid(t), B3_KEY_KING_OVER, (u8)coop_world_me(), 0))
+            B3F(t) |= B3F_OVER; /* (his talk over here: the others' ends, their keys fall with ours) */
     }
-    if (t->m_state == B3_KING_TALK && t->m_sub_state == 0 && COOP_CINE_QUIET(t)) {
-        t->m_state = B3_KING_DEFEATED; /* (his defeat's talk: his last hitter's console's; its end here at once) */
+    if (t->m_state == B3_KING_TALK && t->m_sub_state == 0 && COOP_CINE_QUIET(t) &&
+        ((B3F(t) & B3F_OVER) || coop_world_player(B3P(kdown) - 1) == 0 || t->m_state_timer >= B3_KING_TALK_MAX)) {
+        t->m_state = B3_KING_DEFEATED; /* (his defeat's talk: his last hitter's console's; its end here with its end
+                                           there: its word, that player gone, or too long) */
         t->m_state_timer = 0;
         Audio::stop_loaded_music_layer3();
         sound_set_range0();
@@ -295,6 +303,10 @@ static void B3P(big_event)(dActor_c *a, const CoopWorldEv *e) { /* a member's de
     if (t == 0 || e->type != COOP_WEV_STATE || t->m_variant < B3_BIG_FIRST)
         return;
 #if B3_WITH_KING
+    if (e->arg[0] == B3_KEY_KING_OVER) { /* his defeat's talk over on a member's console: ours ends (B3P(king_frame)) */
+        B3F(t) |= B3F_OVER;
+        return;
+    }
     if (e->arg[0] == B3_KEY_KING_TALK) { /* a member's talk begun: his intro its, ours quiet if not begun */
         if (t->m_variant != B3_KING ||
             !(t->m_state == B3_TRS_INACTIVE || (t->m_state == B3_KING_INTRO && t->m_sub_state < B3_KING_TALKING)))

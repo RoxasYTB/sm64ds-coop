@@ -61,10 +61,16 @@ static CoopWTakeMine *coop_wtake_mine(CoopWid w, int mk) {
         m->w = w;
     return m;
 }
-/* its class's event, the object here */
+/* a take or a verdict about an object here: a coin's, a 1-up's, a silver star's is mods/coin.cpp's
+   coop_take_in (in their overlay: on_turn_into_egg for its taker, as Yoshi's mouth); any other object's goes
+   to its class's event (WP-K's caps: w_cap.inc) */
+extern "C" int coop_take_in(dActor_c *a, int aid); /* (mods/coin.cpp) */
 static void coop_wtake_class(const CoopWorldEv *e) {
     dActor_c *a = coop_world_find(e->wid);
-    const CoopWorldClass *c = a != 0 ? coop_world_class(a->actor_id_value) : 0;
+    const CoopWorldClass *c;
+    if (a == 0 || coop_take_in(a, e->arg[1]))
+        return;
+    c = coop_world_class(a->actor_id_value);
     if (c != 0 && c->event != 0)
         c->event(a, e);
 }

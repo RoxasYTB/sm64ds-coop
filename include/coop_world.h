@@ -225,7 +225,7 @@ int coop_world_take(dActor_c *a); /* (CORE-API.md §11.7, coop_world/w_take.inc)
    site that tests it), DEAD (born dead, as one killed before: a site that does not), HOLD (the launcher
    itself held: its update does not run there); the core makes their copy at the PLACE (MAKE), with the
    same wid. Each copy ends by its own code (a replayed HIT); its decider's DESPAWN is the net. Its
-   maker's console decides it (the authority once it left): coop_world_wid, find, owner and decides, the
+   maker's console decides it (the authority once it left; AUTH: the authority, its maker each console's own): coop_world_wid, find, owner and decides, the
    snapshots of its class and the replayed HITs are as for a level object; claim and give not yet (they
    pass it by), nor is a member who comes told the ones born before (lots/b-dyn.md: their lives are
    short). One line per shared child: */
@@ -235,7 +235,8 @@ enum { /* (enum, not macros: B3's and WP-D's code under #ifdef COOP_WDF_ONE / CO
     COOP_WDF_KEEP  = 0x04, /* not shared: each console its own (a line that keeps a narrower param out of a wider one) */
     COOP_WDF_PLACE = 0x08, /* the copy takes the PLACE's course (m_prev_angle.y) */
     COOP_WDF_DEAD  = 0x10, /* elsewhere it is born dead (the default with no ONE: a call site that writes in it) */
-    COOP_WDF_HOLD  = 0x20  /* its launcher (hprof, hval) not run where it is not decided (an unseen one: no model) */
+    COOP_WDF_HOLD  = 0x20, /* its launcher (hprof, hval) not run where it is not decided (an unseen one: no model) */
+    COOP_WDF_AUTH  = 0x40  /* a maker each console has its own (no wid: a butterfly): the level's authority makes it */
 };
 typedef struct CoopWorldDyn {
     u16 profile;      /* the child's actor_id_value (0 ends a table) */

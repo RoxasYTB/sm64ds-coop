@@ -14,6 +14,8 @@
 #include "engine/collision/hitbox.h"
 #include "nitro/fx/fx_types.h"
 #include "engine/math/calc.h"
+#include "engine/math/course_random.h"
+#include "game/actors/object/butterfly.h" /* (w_btfly.inc) */
 #include "nitro/fx/fx_coprocessor.h"
 #include "nitro/mi/mi_memory_ops.h"
 
@@ -428,6 +430,21 @@ static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
 }
 
 #include "coop_world/w_dyn.inc" /* (B) the objects born in play */
+/* (B) the butterflies' draws, alike on every console: in the overlays of WF and THI's tiny island (w_btfly.inc) */
+#define BTF_LV 07
+#define BTF_NUM 7
+#pragma section coop_lv07 begin
+#include "coop_world/w_btfly.inc"
+#pragma section coop_lv07 end
+#undef BTF_LV
+#undef BTF_NUM
+#define BTF_LV 25
+#define BTF_NUM 25
+#pragma section coop_lv25 begin
+#include "coop_world/w_btfly.inc"
+#pragma section coop_lv25 end
+#undef BTF_LV
+#undef BTF_NUM
 
 /* ---- each frame (before the stage runs) ---- */
 static void coop_w_level(void) {

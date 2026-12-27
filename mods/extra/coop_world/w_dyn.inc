@@ -1,6 +1,6 @@
 /* coop_world.cpp's part (B, CORE-API.md §11, lots/b-dyn.md): the objects born in play.
    One console makes each: the decider of its maker (coop_world_parent_set's, else the actor whose process
-   runs), at once with its retail code; it gets its wid (COOP_WID_DYN | our aid << 12 | n, in its
+   runs; the level's authority for a maker each console has its own, AUTH), at once with its retail code; it gets its wid (COOP_WID_DYN | our aid << 12 | n, in its
    m_death_table_id) and its word goes out the next frame, once its maker wrote in it: COOP_WEV_SPAWN,
    COOP_WEV_PLACE and its class's first snapshot. The others never make it with their own code (its line's
    ONE, DEAD or HOLD: coop_native's coop_spawn, coop_before_init, coop_sync_cull); their copy is made here at
@@ -68,9 +68,9 @@ extern "C" int coop_world_dyn_spawn(u32 prof, u32 param, s16 did, u16 *parent) {
         return 0; /* (not shared, or the core's own copy) */
     aid = coop_world_aid_of(p); /* (a player's: its console makes it) */
     pw = aid >= 0 ? (CoopWid)COOP_WID_PLY(aid) : coop_world_wid(p);
-    if (pw == COOP_WID_NONE)
+    if (pw == COOP_WID_NONE && !(l->flags & COOP_WDF_AUTH))
         return 0; /* (its maker is each console's own: so is it) */
-    if (aid >= 0 ? aid == (s_w.s.me & 3) : coop_world_decides(p)) {
+    if (aid >= 0 ? aid == (s_w.s.me & 3) : pw == COOP_WID_NONE ? coop_world_am_authority() : coop_world_decides(p)) {
         *parent = pw;
         return 3;
     }

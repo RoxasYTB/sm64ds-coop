@@ -9,4 +9,16 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        bomb cannons' (WATERBOMB 3, cannon.cpp): their aim, coop_cannon_seed) */
     {PROFILE_WATERBOMB, COOP_WDF_MAKE | COOP_WDF_DEAD | COOP_WDF_PLACE | COOP_WDF_HOLD, 30, 0, 0, 0, 0xf, 1,
      PROFILE_WATERBOMB, 0, NCS_SE_SCT_WAT_FALL, 0},
+    /* (WP-K, SYNC-COINS, 27/12) the yellow and blue coins born in play (a foe's, a box's, a block's: spawn_coins, a
+       Piranha Plant's, a Pokey's, a Koopa's...): made by their launcher's decider, or the level's authority for a
+       launcher each console has its own (AUTH: Bowser's flames, bowser_fire.cpp:338); the others' launcher makes
+       none (ONE: every call site tests its spawn), their copy at its place, its flight by its class's snapshots
+       (classes.inc, the common position one), its take by coop_world_take (mods/coin.cpp) */
+    {PROFILE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {PROFILE_BLUE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    /* (WP-K, 27/12, DESYNC.md's BitS cap row) the cap a fire lets go for a Yoshi (type 0xb: Bowser's flames,
+       KPA_FIRE_CAP_TYPE, bowser_fire.cpp; a Fire Piranha's fireballs, FPKN_CAP_SPAWN_KIND): the level's
+       authority's (its fire a cap or a coin by its own closest player), a copy at its place on the others; its
+       take is w_cap.inc's (coop_wcap_race, the TAKEN event: the taker's puppet puts it on) */
+    {PROFILE_OBJ_MARIO_CAP, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0xff, 0x0b, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

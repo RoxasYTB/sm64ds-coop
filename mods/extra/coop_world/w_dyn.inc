@@ -61,6 +61,8 @@ static dActor_c *coop_wdyn_parent(void) {
     if (s_wd.parent != 0)
         return s_wd.parent;
     a = n != 0 ? *(dActor_c *const *)(n + 8) : 0;
+    if (a != 0 && a->actor_id_value == PROFILE_YOSHI_EGG) /* (WP-K 27/12, B's OK: an egg's coins (pay_out, the eaten one's), its thrower's: a copy pays nothing, WP-Y) */
+        a = (dActor_c *)((daYegg_c *)a)->m_player;
     return a != 0 && *((const u8 *)a + 0x12) == 2 ? a : 0;
 }
 extern "C" void coop_world_parent_set(dActor_c *a) { s_wd.parent = a; }

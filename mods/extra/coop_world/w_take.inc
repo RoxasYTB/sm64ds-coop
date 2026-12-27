@@ -42,8 +42,10 @@ typedef struct CoopWTakeMine {
     CoopWid w;
     u8 t, won; /* its frames left (0: a free line); 1 ours (the verdict, our free take), 0 asked or lost */
 } CoopWTakeMine;
-static CoopWTake s_wtake_book[COOP_WTAKE_BOOK];
-static CoopWTakeMine s_wtake_mine[COOP_WTAKE_MINE]; /* our asks and the verdicts for us, while their frames run */
+static struct {
+    CoopWTake book[COOP_WTAKE_BOOK];
+    CoopWTakeMine mine[COOP_WTAKE_MINE]; /* our asks and the verdicts for us, while their frames run */
+} s_wt; /* (one struct: one clear at a new level) */
 static u8 s_wtake_bn;
 static s8 s_wtake_lvl;
 /* our line for w (0: none); mk: a new one if none, the free line or the one nearest its end */
@@ -51,7 +53,7 @@ static CoopWTakeMine *coop_wtake_mine(CoopWid w, int mk) {
     CoopWTakeMine *m = 0;
     int k;
     for (k = 0; k < COOP_WTAKE_MINE; k++) {
-        CoopWTakeMine *q = &s_wtake_mine[k];
+        CoopWTakeMine *q = &s_wt.mine[k];
         if (q->t != 0 && q->w == w)
             return q;
         if (mk && (m == 0 || q->t < m->t))
@@ -61,10 +63,31 @@ static CoopWTakeMine *coop_wtake_mine(CoopWid w, int mk) {
         m->w = w;
     return m;
 }
-/* its class's event, the object here */
+/* a take or a verdict about an object here: a coin's, a 1-up's, a silver star's is mods/coin.cpp's
+   coop_take_in (in their overlay: on_turn_into_egg for its taker, as Yoshi's mouth); any other object's goes
+   to its class's event (WP-K's caps: w_cap.inc) */
+extern "C" int coop_take_in(dActor_c *a, int aid); /* (mods/coin.cpp) */
+extern short g_num_coins[]; /* (stage_scene.cpp: each player's coins, by its player number) */
 static void coop_wtake_class(const CoopWorldEv *e) {
     dActor_c *a = coop_world_find(e->wid);
-    const CoopWorldClass *c = a != 0 ? coop_world_class(a->actor_id_value) : 0;
+    const CoopWorldClass *c;
+    u32 k, sl;
+    if (a == 0)
+        return;
+    /* another's take of a coin, free or its verdict (an ask is not here): its taker's (arg[1]) coins, its count
+       before it (arg[2-3]: a free take's sender's; a verdict's, its asker's, 0xffff when another's take came
+       first and told them, nk2 27/12: G12's coins row 2.3-2.8 s after a disputed take) plus the coin's 1, 2 or 5
+       (yellow, red, blue), now, as its blob sets them later (31 parts: up to 2.5 s, sc3 27/12). A set, not an
+       add: a take heard after its blob gives the blob's number again, never one more (num_coins, all players'
+       coins, makes the 100 coins' star at our own take). Its red coins wait for the blob. No 100 coins' star
+       here (WP-S: the taker's BORN comes after this event; coop_wps_h100 at the blob). Slot 0 is ours: our own
+       collect counts it */
+    k = a->actor_id_value - PROFILE_COIN;
+    if (k < 3u && e->arg[1] < 4 && *(const u16 *)(e->arg + 2) != 0xffff && (sl = s_w.s.slot[e->arg[1]]) - 1 < 3u)
+        g_num_coins[sl] = (short)(*(const u16 *)(e->arg + 2) + 1 + k + (k & 2));
+    if (coop_take_in(a, e->arg[1]))
+        return;
+    c = coop_world_class(a->actor_id_value);
     if (c != 0 && c->event != 0)
         c->event(a, e);
 }
@@ -74,6 +97,8 @@ static void coop_wtake_ev(CoopWorldEv *e, CoopWid w, int verdict, int aid) {
     e->wid = w;
     e->arg[0] = (u8)verdict;
     e->arg[1] = (u8)aid;
+    *(u16 *)(e->arg + 2) = (u16)g_num_coins[0]; /* (our coins before a take of ours, coop_wtake_class's: a local event,
+                                                    arg + 2 at 6, aligned) */
 }
 /* a verdict (heard, or ours as the authority) */
 static void coop_wtake_verdict(const CoopWorldEv *e) {
@@ -85,18 +110,19 @@ static void coop_wtake_verdict(const CoopWorldEv *e) {
     }
     if (e->arg[1] == COOP_WTAKE_ASK)
         coop_world_gone_in((int)e->wid); /* (dead at the authority: here too, as its KILL) */
+    g_coop_cine_ctx = 0; /* (WP-S: its payout is its taker's own action, not its sender's: a star it makes is its cinematic) */
     coop_wtake_class(e);
 }
-/* the authority: aid takes w (ask: it waits for the answer). The first take stands: its aid (-1: ours could
-   not go out, not now) */
-static int coop_wtake_decide(CoopWid w, int aid, int ask) {
+/* the authority: aid takes w (ask: it waits for the answer; cnt: its coins before it). The first take stands:
+   its aid (-1: ours could not go out, not now) */
+static int coop_wtake_decide(CoopWid w, int aid, int ask, u32 cnt) {
     dActor_c *a = coop_world_find(w);
     u32 uid = a != 0 ? a->unique_id : 0;
     CoopWTake *b = 0;
     CoopWorldEv v;
     int k, me = coop_world_me(), fresh = 0;
     for (k = 1; k <= COOP_WTAKE_BOOK && b == 0; k++) { /* (the latest first: with no copy here, w alone) */
-        CoopWTake *q = &s_wtake_book[(s_wtake_bn - k) & (COOP_WTAKE_BOOK - 1)];
+        CoopWTake *q = &s_wt.book[(s_wtake_bn - k) & (COOP_WTAKE_BOOK - 1)];
         if (q->on && q->w == w && (a == 0 || q->uid == uid))
             b = q;
     }
@@ -106,7 +132,7 @@ static int coop_wtake_decide(CoopWid w, int aid, int ask) {
             if (!coop_world_send(&v))
                 return -1;
         }
-        b = &s_wtake_book[s_wtake_bn];
+        b = &s_wt.book[s_wtake_bn];
         s_wtake_bn = (u8)((s_wtake_bn + 1) & (COOP_WTAKE_BOOK - 1));
         b->uid = uid;
         b->w = w;
@@ -119,6 +145,8 @@ static int coop_wtake_decide(CoopWid w, int aid, int ask) {
     } else if (b->aid == aid && !ask)
         return aid;
     coop_wtake_ev(&v, w, 1, b->aid);
+    *(u16 *)(v.arg + 2) = (u16)(fresh ? cnt : 0xffff); /* (its asker's coins: it takes it; else another's take
+                                                         came first, it told them) */
     if (!coop_world_send(&v) && b->aid == me) {
         b->on = (u8)!fresh; /* (our own ask's verdict: as if not heard yet) */
         return -1;
@@ -145,7 +173,7 @@ extern "C" int coop_world_take(dActor_c *a) {
         }
     }
     if (coop_world_am_authority()) {
-        aid = coop_wtake_decide(w, me, near);
+        aid = coop_wtake_decide(w, me, near, (u16)g_num_coins[0]);
         if (aid < 0)
             return 0; /* (the queue full: again at the next touch) */
         near = aid != me;
@@ -168,17 +196,16 @@ static void coop_world_take_in(const CoopWorldEv *e) {
     if (e->arg[1] != COOP_WTAKE_ASK)
         coop_wtake_class(e); /* (another's free take; an ask is for the authority only) */
     if (coop_world_am_authority())
-        coop_wtake_decide(e->wid, e->from, e->arg[1] == COOP_WTAKE_ASK);
+        coop_wtake_decide(e->wid, e->from, e->arg[1] == COOP_WTAKE_ASK, *(const u16 *)(e->arg + 2));
 }
 /* each frame (coop_world_pkg_frame) */
 static void coop_wtake_frame(void) {
     int k;
     for (k = 0; k < COOP_WTAKE_MINE; k++)
-        if (s_wtake_mine[k].t != 0)
-            s_wtake_mine[k].t--;
+        if (s_wt.mine[k].t != 0)
+            s_wt.mine[k].t--;
     if (s_wtake_lvl != g_current_sublevel) {
         s_wtake_lvl = g_current_sublevel;
-        MI_CpuClear8(s_wtake_book, sizeof(s_wtake_book));
-        MI_CpuClear8(s_wtake_mine, sizeof(s_wtake_mine));
+        MI_CpuClear8(&s_wt, sizeof(s_wt));
     }
 }

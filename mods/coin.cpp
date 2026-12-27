@@ -31,6 +31,7 @@
 #include "game/actors/item/star_marker.h"
 #include "game/actors/object/brick_block.h"
 #include "game/stage/area_ids.h"
+#include "coop.h" /* (COOP_NOLS: kill_if_collected, the takes) */
 
 #define ACTOR_KAITENDAI 156
 
@@ -166,6 +167,12 @@ int daCoin_c::kill_if_collected() {
     daStarBase_c *marker;
 
     if (get_bit_in_death_table() == 0) return 0;
+#if COOP_NOLS
+    /* sm64ds-coop, no lockstep: the bit can be another player's take (its KILL, or its take's end
+     * here: coop_take_in), a coin in a Yoshi's mouth or on its tongue here: not now, that Yoshi's
+     * pointer to it would dangle (coop_sync_kill ends it once let go; its swallow, as retail) */
+    if (m_flags & COIN_YOSHI_MOUTH_BITS) return 0;
+#endif
     marker = find_star_marker();
     if (marker) marker->spawn_red_coin_star_if_necessary();
     kill_and_track_in_death_table();
@@ -482,7 +489,87 @@ void spawn_hundred_coin_star(char *raw) {
 /* Collection by the player: if the coin was hit by a player (hit_flags 0x400000)
  * it stops its disappear timer and hands out the reward for its coin type
  * (blue: collect_blue_coin, red: collect_red_coin, else
- * collect_yellow_coin). Returns 1 when it did. */
+ * collect_yellow_coin). Returns 1 when it did.
+ * sm64ds-coop, no lockstep: our player's touch only, and a shared coin's take
+ * first (mods/extra/coop_world/w_take.inc, coop_world_take: with another player
+ * near, the first one there has it; its verdict for us takes it through
+ * on_turn_into_egg, below). A puppet's touch (its player's HIT played here) takes
+ * nothing: that player's take ends our copy. One not shared (born in play, a box's,
+ * a Goomba's: coop_world_wid none, coop_world_take's "as retail"): as before, any
+ * player's touch, our copy gone at once (its taker's count here: its blob). In Thumb,
+ * in this object's room: its one caller is Thumb (mods/extra/coop_actors.cpp,
+ * coop_coin_behavior). */
+#if COOP_NOLS
+#include "game/actor/profile_ids.h"
+#include "coop_world.h"
+extern "C" int coop_world_take(dActor_c *a);
+extern "C" daPly_c *coop_world_player(int aid);
+extern "C" short g_num_coins[];
+#pragma thumb on
+int daCoin_c::check_player_hit() {
+    unsigned int player_id = md_cc_c.other_owner;
+    daPly_c *player;
+    if (player_id == 0 || (player = (daPly_c *)dActor_c::find_with_id(player_id)) == 0 || !(md_cc_c.hit_flags & DCC_PLAYER))
+        return 0;
+    if (player != g_players[0] ? coop_world_wid(this) != COOP_WID_NONE : !coop_world_take(this))
+        return 0;
+    if (should_be_killed)
+        return 1; /* (the authority's own verdict took it just now: done, as a take) */
+    m_disappear_timer = 0;
+    if (m_coin_type == COIN_RED)
+        collect_red_coin(player);
+    else if (m_coin_type == COIN_BLUE)
+        collect_blue_coin(player);
+    else
+        collect_yellow_coin(player);
+    return 1;
+}
+/* The takes' end here, in this overlay (OV002, this object's room: no arena): the core's
+ * (w_take.inc's coop_wtake_class) for each take and verdict about a here, aid its taker.
+ * 1 if a is a coin, a 1-up or a silver star (done here), 0 for any other object.
+ * - Ours (our verdict, or our free take as the authority): the payout as Yoshi's mouth's
+ *   (on_turn_into_egg: the coin's sound, count and heal, the 1-up's life; a silver star
+ *   collected, even with our player gone from it, unless ours already).
+ * - Another's: our copy ends (its death table bit, coop_sync_kill: once let go, in a Yoshi's
+ *   mouth or on its tongue), with no sound, heal, life or count here (its taker's console has
+ *   them, its blob its count; a silver star: WP-S's TAKEN ends our copy, w_star.inc). A red coin
+ *   still in its brick here (its taker's hit on the brick not played yet): the brick holds itself
+ *   instead, so its break later neither touches the coin gone nor makes coins of its own
+ *   (brick_block.cpp: notify_linked_actor, spawn_coins with no linked actor). A copy killed
+ *   already: nothing. */
+void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc, C++) */
+extern "C" int coop_take_in(dActor_c *a, int aid) {
+    daPly_c *p = coop_world_player(aid);
+    dActor_c *b = 0;
+    u32 k = a->actor_id_value;
+    if (k - PROFILE_COIN >= 3u && k != PROFILE_ONEUPKINOKO && k != PROFILE_SILVER_STAR)
+        return 0;
+    if (a->should_be_killed == 0) {
+        if (p == g_players[0]) {
+            if (k != PROFILE_SILVER_STAR || ((daStar_c *)a)->m_player == 0)
+                a->on_turn_into_egg(*p);
+        } else if (k != PROFILE_SILVER_STAR) {
+            if (k == PROFILE_RED_COIN && ((daCoin_c *)a)->m_in_brick_block)
+                while ((b = dActor_c::find_with_actor_id(ACTOR_BLOCK_L, b)) != 0)
+                    if (((daObjBlockL_c *)b)->m_linked_actor == a)
+                        ((daObjBlockL_c *)b)->m_linked_actor = b;
+            a->track_in_death_table();
+            coop_sync_kill(a);
+        }
+    }
+    return 1;
+}
+/* mods/power_star.cpp's check_pickup, its collect call (our player's touch; the same size there): a silver
+ * star through the take first. 1 also when the authority's own verdict took it just now (coop_take_in,
+ * inside coop_world_take): check_pickup goes on as after its collect (its marker). */
+extern "C" int coop_star_collect(daStar_c *s, daPly_c *p) {
+    int r;
+    if (s->actor_id_value != PROFILE_SILVER_STAR || ((r = coop_world_take(s)) != 0 && s->m_player == 0))
+        r = s->collect(p);
+    return r;
+}
+#pragma thumb off
+#else
 int daCoin_c::check_player_hit() {
     /* sm64ds-coop: any player (both run on every console, in lockstep) */
     unsigned int player_id = md_cc_c.other_owner;
@@ -503,6 +590,7 @@ int daCoin_c::check_player_hit() {
     }
     return 0;
 }
+#endif
 
 /* Follows m_follow_target: copies its position (raised by 0xc8000), and marks
  * the coin for destruction once the disappear timer, counted up here, passes

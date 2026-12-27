@@ -95,6 +95,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_OPACITY_FULL 0xff     /* TRS_OPACITY_FULL */
 #define B3_KING_WARP_FRAMES 120  /* TRS_UPDATE_KEY_BOO_HIT_RELOCATE_TIMER_FRAMES */
 #define B3_KING_HOLD 16          /* (frames: a timer of ours kept above 0 while the authority's runs) */
+#define B3_KING_TALK_MAX 1024    /* (frames, about 17 s: his defeat's talk on another console waited for at most here) */
 #define B3_KING_ATTACK_FRAMES 212   /* TRS_ATTACK_FRAMES + TRS_ATTACK_JITTER_MASK / 2 (its draw's middle) */
 #define B3_KING_RELOCATE_FRAMES 375 /* TRS_RELOCATE_MIN_FRAMES + TRS_RELOCATE_RANGE_FRAMES / 2 */
 #define B3_D9_MIRRORED 0x40      /* (his snapshot's d[9]: his side of the mirror) */
@@ -127,6 +128,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3F_INTRO  32 /* King Boo: his fight begun here, out (B3_KEY_KING_IN) */
 #define B3F_SKIP   64 /* King Boo: a member's fight begun while ours was not yet in his intro: skipped there */
 #define B3F_TALK  128 /* King Boo: his intro's talk begun here, out (B3_KEY_KING_TALK: the cinematic ours) */
+#define B3F_OVER   2  /* King Boo: his defeat's talk over, ours out or a member's in (B3_KEY_KING_OVER; a hunt Boo's B3F_WORD) */
 #define B3_KILLER(t) ((t)->pad_5d6[1]) /* its killer's aid (B3F_WORD) */
 #define B3_BOOKF(b) ((b)->pad_44a[0]) /* a book switch's: 1 its push is known (ours sent, or theirs played) */
 #define B3_SHELFF(s) ((s)->pad_13e[0]) /* the bookshelf's: 1 its opening went out */
@@ -141,6 +143,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_KEY_MGR      0x35 /* the merry-go-round stopped: arg[1] aid, arg[2] B3_RESYNC, arg[3..4] its angle y */
 #define B3_KEY_KING_IN  0x36 /* King Boo's fight begun on a member's console (his intro over): arg[1] aid */
 #define B3_KEY_KING_TALK 0x37 /* King Boo's intro begun on a member's console (its talk): arg[1] aid, his intro its */
+#define B3_KEY_KING_OVER 0x38 /* King Boo's defeat's talk over on a member's console: arg[1] aid (the others' keys fall) */
 #define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */

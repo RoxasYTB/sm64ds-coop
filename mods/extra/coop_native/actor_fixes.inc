@@ -1302,11 +1302,18 @@ int coop_puppet_behavior(daPly_c *p) {
         if (p->m_is_body_clsn_enabled) /* (no lockstep: it marks no object here, coop_world/cc.inc) */
             p->md_cc_ac_pos_c.refresh_frame();
         p->prepare_draw(); /* its model, shadow, and what it carries in its hands */
-        {   /* Yoshi's tongue cut where its probe met a wall (coop_head_held), as daPly_c::behavior's
-               after its prepare_draw, which poses the head's bones from its animation */
+        {   /* Yoshi's tongue cut where its probe met a wall (coop_head_held) or a player (coop_fx_echo's,
+               minus), as daPly_c::behavior's after its prepare_draw, which poses the head's bones from
+               its animation: at most that long, its rewind shorter (its owner's end_tongue drops its cut,
+               the copy's stays till its eat animation ends: held, it stood out at the wall) */
             s32 d = p->m_tongue_hit_dist;
-            if (d != 0)
-                p->m_models.m_head_models[(p->m_use_alt_body_model << 2) + 3]->data.transforms[3].t.z = (d < 0 ? -d : d) >> 3;
+            if (d != 0) {
+                fx32 *z = &p->m_models.m_head_models[(p->m_use_alt_body_model << 2) + 3]->data.transforms[3].t.z;
+                if (d < 0)
+                    d = -d;
+                if (*z > (d >>= 3))
+                    *z = d;
+            }
         }
         return 1;
     }

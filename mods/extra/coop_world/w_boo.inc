@@ -395,6 +395,9 @@ static void coop_lv12_word(daTrs_c *t, int dead) {
 static void coop_lv12_hunt(daTrs_c *t) {
     daPly_c *k = t->m_talk_player;
     int dead = t->m_state == B3_TRS_DYING || t->m_state == B3_TRS_DEFEATED;
+    if (t->m_eating_player != 0)
+        return; /* (our Yoshi carries it: its word once it is dropped, as coop_lv12_gone's kill would leave
+                   that Yoshi's pointer dangling; its defeat waits in the mouth too, behavior's yoshi-eat step) */
     if (dead && k == g_players[0]) { /* our player's: its talk, its message here, as alone */
         if (!(B3F(t) & B3F_SENT) && coop_lv12_say(t, B3_KEY_HUNT)) {
             B3F(t) |= B3F_SENT;

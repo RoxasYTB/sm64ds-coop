@@ -253,13 +253,14 @@ static int coop_lv28_tgz_room(void) { /* (a free slot, else the oldest grave's; 
     }
     return b;
 }
+void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc) */
 static void coop_lv28_tgz_kill(int i, daTgz_c *t) {
     s_g7a_tgz[i].told = 1; /* (not told again: dead by a member's word) */
     s_g7a_tgz[i].mine = 0; /* (its place not streamed any more) */
     s_g7a_tgz[i].grave = COOP_G7A_GRAVE;
     t->poof_dust();
     play_bank3_sound_at_position(NCS_SE_SCT_ENEMYDOWN, &t->m_cam_space_pos); /* (spiny.cpp's, with its poof) */
-    t->mark_for_destruction();
+    coop_sync_kill(t); /* (in a Yoshi's mouth: once let go, else that Yoshi's pointer dangles) */
 }
 /* a Spiny new here: the throw of the nearest Lakitu throwing, its Spiny still to come (none: no throw's) */
 static void coop_lv28_tgz_new(daTgz_c *t) {
@@ -433,7 +434,8 @@ static void coop_lv28_tgz_frame(daTgz_c *t) {
     s_g7a_tgz[i].mine = 0;
     s_g7a_tgz[i].fresh = 0;
     if (s_g7a_tgz[i].told) {
-        coop_lv28_tgz_kill(i, t); /* (made here, told dead before it was alive) */
+        if (s_g7a_tgz[i].grave == 0)
+            coop_lv28_tgz_kill(i, t); /* (made here, told dead before it was alive; killed already: in a mouth till let go) */
         return;
     }
     if (s_g7a_tgz[i].seq == COOP_G7A_NOSEQ && s_g7a_on >= COOP_G7A_ON_WAIT)

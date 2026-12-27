@@ -16,7 +16,8 @@
     - each frame a puppet whose truth stands on an object is put on that
       object's collider here (its place in the collider's frame, carried on
       by its step on it, the gap eased out: coop_world_ride_puppet, from
-      coop_puppet_behavior). Its stood_on callback is called with the
+      coop_puppet_behavior; not on one whose copy is coming, G12's
+      coop_wclk_held: it stands where it was). Its stood_on callback is called with the
       puppet as the rider only where that callback just bears its
       passenger (s_wride_carry: the path lifts on their way, the up-down
       lifts, the seesaws); any other callback's effect (a switch, a coin, a
@@ -335,6 +336,10 @@ extern "C" void coop_world_ride_puppet(daPly_c *p) {
         w = a != 0 ? coop_wride_collider(a, mine ? P->cid : 0xff) : 0;
         if (w == 0)
             WRIDE_ST(8);
+#ifdef COOP_ACTOR_TICK
+        else if (coop_wclk_held(a))
+            w = 0; /* (G12: its state is coming from its decider, it stands where it was; its rider stays where its truth is) */
+#endif
         else if (mine && coop_wride_moving(w)) { /* its place on the collider as it is here */
             s32 late = (s16)(s_w.lastF[aid] - P->f); /* (records since its place came: none if it keeps coming) */
             s32 n = (s32)pp->age + COOP_WRIDE_LEAD + late, ny;

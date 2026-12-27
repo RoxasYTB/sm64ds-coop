@@ -532,6 +532,12 @@ static void coop_lv06_wpd_frame(void) {
     }
     if (w->m_state == COOP_WPD_CHOMP_OUT && w->m_release_step != 0 && w->m_death_table_id >= 0)
         w->m_death_table_id = -1; /* (its hops on: ours alone, as on every console; see above) */
+    if (s_w.s.F == 2 && (u32)w->unique_id == s_lv06_wpd.chomp && s_lv06_wpd.mark == 0 && w->m_state == COOP_WPD_CHOMP_OUT)
+        s_lv06_wpd.tell = 1; /* (B 28/12) a member came while ours is out (F from 0 again; its frame 2: the newcomer's
+                                pick of its authority made): told again, its first frame's clock. Out already on the
+                                others (their test); the newcomer's breaks out late, from its post, where it stayed
+                                chained 11.2 s till the blob's 7 put it away (BOT-S1, BoB 7, l41lean). Gone at the
+                                release's end (its despawn step): no word after it, the blob's 7 then */
     if (s_lv06_wpd.tell && (!coop_world_on() || coop_lv06_wpd_send(COOP_WPD_C_OUT, 0, s_lv06_wpd.clk)))
         s_lv06_wpd.tell = 0; /* (told, or nobody left to tell; the queue full: again next frame) */
 }

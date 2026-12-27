@@ -13,8 +13,12 @@
    facing; G7a's class hands it to its level's package, Big Mr. I's is ours); on the others it never begins
    one of its own (its timer held), and blinks by that word: in its attack, at that player, facing that
    way (its turn not counted as one: m_turn_ref_angle_y too). At the blink's end its own update shoots,
-   as retail's: its beam and its sound on every console, a link's delay apart. What it hits: each
-   console's own player, as before (daEyBm_c::hurt_player). */
+   as retail's: its beam and its sound on every console, a link's delay apart. What it hurts: each
+   console's own player, as before (daEyBm_c::hurt_player). A beam bursts on that player only (a
+   puppet marks no object here, cc.inc): elsewhere it flew through the puppet for its whole life, 4 s
+   more there (G12's scanner, e2 27/12 23:47: "only EYEKUN_BEAM"). So within B3_EYE_REACH of a puppet
+   it ends there too (its life to 1: its own update bursts it, no hurt), about where its retail
+   cylinders meet that player's (35 + 40 apart, aimed 75 over its feet); our own player's, retail's. */
 #define B3_EYE_T(e) (&(e)->m_shot_timer) /* [0] its shot timer, [1] its blink's step (m_sub_state) */
 
 /* each frame of a session: a copy holds its timer (no blink of its own: 85 or 84 after its update, never 83,
@@ -28,7 +32,14 @@ static void B3P(eyes)(void) {
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         daEykn_c *e = (daEykn_c *)a;
         u8 *t = B3_EYE_T(e);
-        if ((u32)(a->actor_id_value - PROFILE_EYEKUN) > 1u)
+        u32 k = (u32)(a->actor_id_value - PROFILE_EYEKUN);
+        if (k == PROFILE_EYEKUN_BEAM - PROFILE_EYEKUN) { /* (a beam: by a puppet, it ends) */
+            for (k = 1; k < 4; k++)
+                if (g_players[k] != 0 && vec3_dist(&g_players[k]->m_pos, &a->m_pos) >> 12 < B3_EYE_REACH)
+                    ((daEyBm_c *)a)->m_life_timer = 1;
+            continue;
+        }
+        if (k > 1u)
             continue; /* (a Mr. I, Big Mr. I) */
         if (!coop_world_decides(a))
             t[0] = B3_EYE_SHOT_DELAY + 2;
@@ -47,11 +58,13 @@ static int B3P(eye_in)(const CoopWorldEv *ev) {
     if (ev->type != COOP_WEV_STATE || ev->arg[0] != B3_LV_EYE_BLINK)
         return 0;
     e = (daEykn_c *)coop_world_find(ev->wid); /* (a Mr. I: only their classes' events come here) */
-    if (e != 0 && e->mStateID != B3_EYE_DIE && (p = coop_world_player(ev->arg[1])) != 0 && !coop_world_decides(e)) {
+    if (e != 0 && e->mStateID != B3_EYE_DIE && (p = coop_world_player(ev->arg[1])) != 0) {
+        s16 y = (s16)(ev->arg[2] | ev->arg[3] << 8);
         e->set_state(B3_EYE_ATTACK); /* (st_attack_init: its timers, its eye at rest) */
         e->m_target = p;
-        e->m_angle.y = e->m_turn_ref_angle_y = (s16)(ev->arg[2] | ev->arg[3] << 8);
+        e->m_turn_ref_angle_y = y;
+        e->m_angle.y = y;
         B3_EYE_T(e)[1] = 1; /* (BLINK_STEP_CLOSE_1: start_eye_anim's) */
-    }
+    } /* (only its decider tells: a word to one that decides too, as a claim moves, blinks it once more) */
     return 1;
 }

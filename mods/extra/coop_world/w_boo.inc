@@ -49,6 +49,7 @@
 #include "game/actors/object/mansion_trap_door.h"
 #include "game/actors/enemy/flying_book.h"
 #include "game/actors/enemy/mr_i.h"
+#include "game/actors/enemy/mr_i_projectile.h"
 #include "game/stage/area_ids.h"
 #include "game/actors/item/key.h"
 #include "game/actors/item/star_marker.h"
@@ -96,7 +97,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_OPACITY_FULL 0xff     /* TRS_OPACITY_FULL */
 #define B3_KING_WARP_FRAMES 120  /* TRS_UPDATE_KEY_BOO_HIT_RELOCATE_TIMER_FRAMES */
 #define B3_KING_HOLD 16          /* (frames: a timer of ours kept above 0 while the authority's runs) */
-#define B3_KING_TALK_MAX 1024    /* (frames, about 17 s: his defeat's talk on another console waited for at most here) */
+#define B3_KING_TALK_MAX 1024    /* (frames, about 34 s at 30 a second: his defeat's talk on another console waited for at most here) */
 #define B3_KING_ATTACK_FRAMES 212   /* TRS_ATTACK_FRAMES + TRS_ATTACK_JITTER_MASK / 2 (its draw's middle) */
 #define B3_KING_RELOCATE_FRAMES 375 /* TRS_RELOCATE_MIN_FRAMES + TRS_RELOCATE_RANGE_FRAMES / 2 */
 #define B3_D9_MIRRORED 0x40      /* (his snapshot's d[9]: his side of the mirror) */
@@ -111,6 +112,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_EYE_DIE 2             /* mr_i.cpp's STATE_DIE */
 #define B3_EYE_ATTACK 1          /* mr_i.cpp's STATE_ATTACK */
 #define B3_EYE_SHOT_DELAY 83     /* mr_i.cpp's EYKN_SHOT_DELAY: set as its blink begins, and at its shot */
+#define B3_EYE_REACH 110         /* units: a beam this near a puppet's feet ends (w_boo_eye.inc) */
 /* flying_book.cpp's / mansion_trap_door.cpp's */
 #define B3_BOOK_HIT_ATTACKED 1   /* its collider's "pushed" flag (flying_book.cpp HIT_ATTACKED) */
 #define B3_BOOK_RETRACT_Z (40 << 12)

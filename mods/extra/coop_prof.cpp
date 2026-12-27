@@ -316,6 +316,8 @@ static int coop_perf_t(u32 t) { /* ticks -> tenths of % of a 30 fps frame (17,45
     u32 v = t < 4000000u ? t * 1000u / 17455u : t / 17455u * 1000u;
     return (int)(v > 999999u ? 999999u : v);
 }
+#pragma thumb off /* (ARM: these two call their trampolines, ARM code in a data buffer, through a cast:
+                      a Thumb BL there cannot change state; HOOKS.md « thumb », tools/arm_only.txt) */
 extern "C" void *coop_profile_load_file(SharedFileRef *f) {
     u32 t0 = (u32)OS_GetTick(), t;
     u8 in = s_inside;
@@ -338,6 +340,7 @@ extern "C" void coop_profile_send_gx(u32 dmaNo, const void *src, u32 len) {
     ((void (*)(u32, const void *, u32))(void *)s_gx_trampoline)(dmaNo, src, len);
     s_gx_frame += (u16)(OS_GetTickLo() - t0);
 }
+#pragma thumb on
 
 /* the stacks: what lies below the deepest use so far stays the pattern */
 static void coop_stack_paint(void) {

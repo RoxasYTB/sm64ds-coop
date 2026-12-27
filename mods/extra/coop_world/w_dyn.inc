@@ -81,6 +81,9 @@ extern "C" int coop_world_dyn_spawn(u32 prof, u32 param, s16 did, u16 *parent) {
     WDST(3);
     return 2;
 }
+/* (the coordinator 27/12 18:51: the cold code, a birth here, its word, a copy made, in the ITCM: no heap of the
+   main arena, the ITCM's autoload source under the .bss; never each frame) */
+#pragma section ITCM begin
 extern "C" void coop_world_dyn_new(dActor_c *a, u32 param, u16 parent) {
     const CoopWorldDyn *l;
     CoopWid w;
@@ -119,6 +122,7 @@ static void coop_wdyn_tell(dActor_c *a, u32 e) {
     }
     WDST(0);
 }
+#pragma section ITCM end
 /* its cleanup: one of ours that goes, its DESPAWN (a net: none when the queue is full) */
 extern "C" void coop_world_dyn_end(dActor_c *a) {
     CoopWid w = (CoopWid)a->m_death_table_id;
@@ -144,6 +148,7 @@ extern "C" void coop_world_dyn_hold_mask(u32 *own) {
 }
 
 /* ---- the word taken (coop_w_play: SPAWN kept by sender till its PLACE) ---- */
+#pragma section ITCM begin
 static void coop_wdyn_make(const CoopWorldEv *e) {
     const u8 *g = s_wd.pend[e->from & 3];
     const CoopWorldDyn *l;
@@ -179,6 +184,7 @@ static void coop_wdyn_make(const CoopWorldEv *e) {
     }
     WDST(1);
 }
+#pragma section ITCM end
 /* a DESPAWN's copy, past its wait: it goes, unless a player holds it or ours stands on it */
 static void coop_wdyn_end_copy(CoopWid w) {
     dActor_c *a = coop_world_find(w);

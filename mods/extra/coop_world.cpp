@@ -4,6 +4,7 @@
    played here), coop_world/classes.inc (what each kind of object shares).
    nols.inc (coop_native.cpp) feeds it: the session each frame, each record's
    world block in and out, the puppets' truths. */
+#pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX /* (word for word as coop_native.cpp: w_dyn.inc's cold code) */
 #include "base_types.h"
 #include "coop.h"
 #include "coop_world.h"

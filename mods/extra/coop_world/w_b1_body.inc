@@ -988,7 +988,8 @@ static void coop_b1_key_frame(daKpa_c *k) {
     if (!s_b1.keyBy || key->m_anim_id != 0 || (p = coop_world_player(s_b1.keyBy - 1)) == g_players[0])
         return;
     if (p == 0) {
-        key->mark_for_destruction(); /* (taken by one gone since: ours came out after, nobody's) */
+        coop_sync_kill(key); /* (taken by one gone since: ours came out after, nobody's; in a player's hands
+                                or mouth here, once let go) */
         return;
     }
     key->set_collect_anim(COOP_B1_KEY_CARRY); /* another's: it goes with its puppet (start_collect's carry) */

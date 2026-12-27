@@ -448,7 +448,8 @@ static int coop_door_step(dActor_c *a) {
 }
 /* The session ends: a door swinging for the other player (a puppet from now
    on) closes, so the retail swing does not finish it for ours (the star
-   gates too, coop_door.cpp) */
+   gates too, coop_door.cpp); without lockstep a plain swing shown plays on
+   to shut by our own step instead (coop_sync_cull, doors_nols.inc) */
 extern "C" void coop_gates_drop(s32 F);
 static void coop_doors_drop_slot(int slot);
 extern "C" void coop_warp_drop(int slot); /* (coop_two.cpp) */
@@ -469,6 +470,11 @@ static void coop_doors_drop_slot(int slot) {
         daDoor_c *d = (daDoor_c *)a;
         if (d->pad_146[0] == 0 || (slot != 0 && coop_door_slot(d) != slot))
             continue;
+#if COOP_NOLS
+        if (d->m_state == (void *)s_open_close_state)
+            continue; /* (a plain swing shown: on to shut, then closed, coop_wd_drive, the session stopped too, coop_sync_cull;
+                         snapped shut here, the castle's door did so the moment its player went through into the castle) */
+#endif
         d->pad_146[0] = 0;
         if (d->m_state == (void *)s_open_close_state || d->m_state == (void *)s_char_change_state ||
             d->m_state == (void *)s_unlocking_with_star_state || d->m_state == (void *)s_unlocking_with_key_state) {

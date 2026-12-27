@@ -24,7 +24,13 @@
    in the doorway). A shown leaf never jumps ahead: it starts shut, then
    opens to its swing's frame COOP_WD_CATCH frames a frame at most, so a
    late one (a late event, a held swing) catches it up (coop_wd_show,
-   coop_wd_drive). Its
+   coop_wd_drive). A shown swing whose player goes (into another level:
+   its slot dropped, the world off with it) plays on to shut on the level
+   clock, which runs on, before the door is ours again, by this step also
+   once the session stops (coop_sync_cull), never the retail's swing (it
+   would end it on our player: the camera behind ours, its rooms): no
+   longer snapped shut (coop_doors_drop_slot) the frame its player went
+   through the castle's door, wide open on its own screen till its fade. Its
    message (a star door it cannot open yet) gives way to another
    player's swing, as in 1.3.9 (FIXES.md DOORMSG); its unlock, its change
    and its character intro do not.
@@ -223,14 +229,14 @@ static void coop_wd_close(daDoor_c *d, CoopWDoor *e) {
     e->hold = 0;
     coop_door_rooms(d); /* not change_area: ours */
 }
-/* a shown swing, each frame: the leaf from the clock, its sounds. 0: over */
+/* a shown swing, each frame: the leaf from the clock, its sounds (its player gone, a swing plays on to shut). 0: over */
 static int coop_wd_drive(daDoor_c *d, CoopWDoor *e) {
     s32 last = coop_wd_last(d), was = d->m_model.curr_frame >> 12, n;
     daPly_c *q = coop_world_player(e->sa);
     int c = d->m_key_model_idx - 1;
-    if (q == 0) {
+    if (q == 0 && e->sk != 1) {
         coop_wd_close(d, e);
-        return 0; /* (it left) */
+        return 0; /* (it left: a change shut, not waiting for its walk out) */
     }
     if (!daDoor_c::is_kuppa_msg_bgm_over())
         daDoor_c::fade_out_kuppa_msg_bgm(); /* (our message's music, when the door left it for this) */
@@ -251,7 +257,7 @@ static int coop_wd_drive(daDoor_c *d, CoopWDoor *e) {
         d->create_param = 13; /* (issue #54) another's change came first: the empty room for this one, as there */
         coop_log(73, s_sync.F, 24, c);
     }
-    if (d->m_key_model_idx != 0 && e->sk == 1 && was < last - 28 && n >= last - 28) { /* (st_open_close_main: the walk out's voice) */
+    if (q != 0 && d->m_key_model_idx != 0 && e->sk == 1 && was < last - 28 && n >= last - 28) { /* (st_open_close_main: the walk out's voice) */
         if (d->create_param != 13)
             Audio::play_char_voice(q->m_character, 33, d->m_cam_space_pos);
         else
@@ -378,8 +384,8 @@ static int coop_door_step_nols(dActor_c *a) {
         coop_wd_ids(a);
     e = coop_wd_of(a);
     if (e == 0 || !coop_world_on()) {
-        if (e != 0 && d->pad_146[0] != 0)
-            coop_wd_close(d, e); /* (not for our player's swing end: its room) */
+        if (e != 0 && d->pad_146[0] != 0 && coop_wd_drive(d, e))
+            return 2; /* (another one's swing, its player gone with the world: on to shut first, not the retail's) */
         return 1; /* alone: the retail door */
     }
     if (d->pad_146[0] == 0)

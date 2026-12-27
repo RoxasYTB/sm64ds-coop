@@ -186,6 +186,14 @@ extern "C" int coop_sync_cull(dActor_c *a) {
         coop_water_height_in(a);
     if (!coop_native_running()) {
         s_sync_current = a; /* (once stopped too: coop_other_dying) */
+#if COOP_NOLS
+        /* a door still showing another one's swing as the session stopped (its player gone, ours
+           alone here): on to shut, ours (coop_door_step, doors_nols.inc), not the retail's swing,
+           which would end it on our player (the camera behind ours, its rooms); held by our pause
+           as the retail's gate holds it */
+        if (id == PROFILE_DOOR && ((daDoor_c *)a)->pad_146[0] != 0 && !g_game_paused && coop_door_step(a) == 2)
+            return 2;
+#endif
         return 0;
     }
 #if COOP_OPT_RNG_LATE

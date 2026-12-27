@@ -640,6 +640,8 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
        knocked back here, in place there, 850 apart for 7 s) */
     if (st == B2_KST_KNOCKBACK && s->st != B2_KST_KNOCKBACK && s->by == me) {
         coop_b2_send(s->wid, B2_KNOCK, 0, (u8)(k->m_health < 0 ? 0 : k->m_health), 0);
+        if (k->m_health <= 0)
+            k->m_talking_player = g_players[0]; /* (beaten by our blast: his defeat talk and his star ours, the trigger's) */
         if (!coop_world_am_authority())
             coop_world_claim(s->wid);
     }
@@ -663,6 +665,8 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
     if (e->arg[0] == B2_KNOCK) { /* (its blast's console's, after its B2_HURT) */
         s8 hp = (s8)e->arg[2];
         s->knock = (u8)(B2_KNOCK_ON | (hp & 3) << 2);
+        if (hp == 0)
+            k->m_talking_player = q; /* (beaten by that blast: his defeat talk and his star its player's) */
         if (st == B2_KST_THROWN && k->m_horz_speed == 0 && k->m_health == hp + 1 && s->hp[0] == hp) {
             coop_b2_kbo_set(k, B2_KST_KNOCKBACK); /* (its B2_HURT's hop in place begun here: that knockback instead) */
             B2ST(4);

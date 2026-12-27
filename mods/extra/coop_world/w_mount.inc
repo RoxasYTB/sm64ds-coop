@@ -29,8 +29,9 @@
    4P, 27/12: 67.6 s at two heights, unseen, its wake then from there).
    Its talk is its talker's console's (the owner from then, a claim); the
    others show it turned to the talker's puppet. Its hover (a random wander)
-   comes from its decider's snapshots (COOP_WCF_NEAREST, claimed by a touch,
-   a wake, a talk, a grab), each wander's next way drawn alike everywhere
+   comes from its decider's snapshots (its last claimer's: a touch, a wake,
+   a talk, a grab; no COOP_WCF_NEAREST handover, or its talker's talk went
+   to the nearest player's console), each wander's next way drawn alike everywhere
    between them (G7a's shared seed: the wander it had, the same everywhere), its way
    home is the same everywhere.
 
@@ -347,7 +348,7 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
         here = p0 != 0 && o->m_talk_target == p0; /* (followed at the last stage: set there each frame, cleared here) */
         if (here) {
             if (!r->climbed)
-                coop_world_claim(w); /* (once: a nearer one's handover, or two climbing at once, settled for that climb) */
+                coop_world_claim(w); /* (once a climb: two climbing at once, settled for that climb) */
             o->m_talk_target = 0;
         }
         r->climbed = here;

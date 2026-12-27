@@ -244,9 +244,11 @@ static const CoopWorldClass s_coop_world_classes[] = {
     {PROFILE_OBJ_MARIO_CAP, 0, 0, 0, 0, coop_wcap_class_ev},
     {PROFILE_POWER_UP_ITEM, 0, 0, 0, 0, coop_wcap_class_ev},
     {PROFILE_FEATHER, 0, 0, 0, 0, coop_wcap_class_ev},
-    /* WP-H (w_mount.inc): Hoot (its rider's console's: the others' copy in its puppet's hands); the cage's
-       Ukiki and Dorrie: their level's packages (lv_pkgs.inc: coop_lv22_wph, coop_lv13_wph) */
-    {PROFILE_OWL, COOP_WPH_OWL_SNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_wph_owl_put, coop_wph_owl_take, coop_wph_owl_ev, coop_wph_owl_want},
+    /* WP-H (w_mount.inc): Hoot (its rider's console's: the others' copy in its puppet's hands; its last claimer's
+       otherwise, no COOP_WCF_NEAREST: its talker, often the farthest, lost it at once to the nearest, its talk then
+       on its own console only and its end nowhere else, s40-s41); the cage's Ukiki and Dorrie: their level's
+       packages (lv_pkgs.inc: coop_lv22_wph, coop_lv13_wph) */
+    {PROFILE_OWL, COOP_WPH_OWL_SNAP, COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_wph_owl_put, coop_wph_owl_take, coop_wph_owl_ev, coop_wph_owl_want},
     /* WP-P: doors and star doors (coop_world/w_door.inc) */
     COOP_WCLASS_EVENTS(PROFILE_DOOR, coop_wdoor_ev),
     COOP_WCLASS_EVENTS(PROFILE_STAR_GATE, coop_wgate_ev),

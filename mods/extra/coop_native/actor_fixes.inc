@@ -982,11 +982,16 @@ static void coop_sync_pre(dActor_c *a) {
 #pragma section ITCM end
 /* 1: no update */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#if COOP_NOLS
+extern "C" void coop_cannon_seed(dActor_c *a); /* (coop_cannon.cpp: a water bomb cannon's aim) */
+#endif
 static int coop_sync_own_run(dActor_c *a) {
     daPly_c *q1 = g_players[1];
 #if COOP_NOLS
     if (coop_world_dyn_hold(a))
         return 1; /* (HOLD: a launcher another console decides, what it makes comes on its word, w_dyn.inc) */
+    if (a->actor_id_value == PROFILE_CANNON && s_rng_own)
+        coop_cannon_seed(a); /* (its aim the same on every console: coop_cannon.cpp) */
 #endif
     if (q1 == 0)
         q1 = g_players[2] != 0 ? g_players[2] : g_players[3]; /* (any other player: the talks find which) */

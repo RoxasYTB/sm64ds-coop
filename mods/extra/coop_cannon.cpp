@@ -126,6 +126,7 @@
    WALL 8x; in: 100 more), 267 F wid how (a ride: a puppet's starts at step*10+slot, ends at
    90+how*100+slot (how 0 no shot, 1 its truth's, 2 its CNN_SHOT); 80: ours starts),
    268 F wid aid (a wall broken by a shot: out aid, in 10+aid; 99: a lid opened by the bit). */
+#pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX /* (word for word as coop_native.cpp: coop_cannon_seed) */
 #include "game/game_common.h"
 #include "base_types.h"
 #include "coop.h"
@@ -145,9 +146,34 @@
 #include "game/stage/area_ids.h"
 #include "nitro/mi/mi_memory_ops.h"
 #include "audio/sound_ids.h"
+#include "engine/math/course_random.h"
 #endif
 
 #pragma thumb on /* (as the world core: half the bytes; nothing here is hot) */
+
+#if COOP_NOLS
+/* (B 27/12, DESYNC.md's BoB rows: the water bombs a player meets on the way to the Chomp are the water bomb
+   cannons', WATERBOMB 3, each console's own) A water bomb cannon (variant 0, 1) draws its next aim (pick_next_aim:
+   a pitch and a yaw) as it turns to it after each shot; from the frame's stream (coop_sync_rng) the consoles,
+   a few frames apart, drew two aims. Here, at each of its updates (coop_sync_own_run, its stream its own then:
+   coop_sync_rng's, put back at the next actor), its stream is seeded by its id and its aim now: an aim it
+   reached, its last one; at its first update, its rest (45 degrees, its home's yaw), init's aim drawn again so
+   (pad_17e: its mark). So each one aims the same way on every console, shot after shot, and its bombs fly
+   alike (each its own, a few frames apart). Not yet for one who comes once it shot (its first aim again). */
+#pragma section ITCM begin /* (no heap: the ITCM's autoload source lies under the .bss; not hot) */
+extern "C" void coop_cannon_seed(dActor_c *a) {
+    daCnn_c *c = (daCnn_c *)a;
+    u32 b = c->pad_17e[0] == 0 ? (u32)(u16)DEG(45) | (u32)(u16)c->m_home_angle_y << 16
+                               : (u32)(u16)c->m_target_pitch | (u32)(u16)c->m_target_angle_y << 16;
+    g_actor_rng.value = (int)coop_world_seed((u16)a->m_death_table_id, b);
+    if (c->pad_17e[0] == 0) {
+        c->pad_17e[0] = 1;
+        if (c->m_variant != 2) /* (the player cannon draws no aim) */
+            c->pick_next_aim();
+    }
+}
+#pragma section ITCM end
+#endif
 
 extern daPly_c *g_players[];
 extern dCamera_c *g_camera;

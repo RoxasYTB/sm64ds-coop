@@ -49,6 +49,7 @@ static struct {
 #if COOP_DEBUG
     u8  age;            /* (the lab's) his last snapshot's age */
 #endif
+    u8  camPl[COOP_MAX_PLAYERS]; /* the plan's numbers as his intro's camera was first held back (coop_b1_plan_moves) */
 } s_b1;
 #if COOP_DEBUG
 /* (the lab's) his decider's change taken here: frames since it changed there */
@@ -243,14 +244,30 @@ static int coop_b1_planned(void) {
             return 1;
     return 0;
 }
+/* 1: the host's plan moves while his intro's camera is held back: a number given to another console since, or a
+   session there taking newcomers (frOld). Consoles come into a level now, ours likely: a console the host sees come
+   late gets its number late (lab, b1f11 27/12, l10f2lean, 4P warped together into the Sky's arena: the host saw the
+   4th 12 frames after the others, its number at clock 16, its look over at 10, his intro camera its 12 frames) */
+static int coop_b1_plan_moves(void) {
+    const CoopPlan *pl = coop_plan_4();
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), mv = pl->frOld != 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        u8 g = (u8)(pl->pl[a] >> 3);
+        if (s_b1.camWaitF == 0)
+            s_b1.camPl[a] = g; /* (its first frame held back: the numbers it began with) */
+        else if (a != me && g != 0 && g != s_b1.camPl[a])
+            mv = 1;
+    }
+    return mv;
+}
 /* (co-op, no session in his level yet: others may be coming in with ours, 26/12 15:14 in the lab: his intro camera
    begun on both consoles at his first frame, 5 frames before their session) his intro camera held back. For
    COOP_B1_CAM_LOOK_F frames it looks for another player in his level: none, it begins (ours alone, or the first to
    come: his decider when the others come; 26/12 15:37 in the lab, alone, the whole wait showed our own camera
    through the level's star wipe, then a cut); one, it waits for the session, at most COOP_B1_CAM_WAIT_F frames
-   (ours alone then: his intro as retail's, a little late). A session the host's plan gave us with another console
-   holds it too, up to COOP_B1_CAM_FINAL_F frames. In the session it begins on his decider's console only, its
-   authority final (coop_b1_cine) */
+   (ours alone then: his intro as retail's, a little late); the host's plan moving while it looks counts as one seen.
+   A session the host's plan gave us with another console holds it too, up to COOP_B1_CAM_FINAL_F frames. In the
+   session it begins on his decider's console only, its authority final (coop_b1_cine) */
 static void coop_b1_cam_wait(daKpa_c *k) {
     int plan;
     if (k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO) {
@@ -260,7 +277,7 @@ static void coop_b1_cam_wait(daKpa_c *k) {
     }
     plan = coop_is_active() && coop_b1_planned();
     if (!s_b1.camSeen && s_b1.camWaitF < COOP_B1_CAM_WAIT_F && coop_is_active())
-        s_b1.camSeen = (u8)coop_b1_peer_here();
+        s_b1.camSeen = (u8)(coop_b1_plan_moves() | coop_b1_peer_here()); /* (both: the plan's first numbers kept) */
     if (!coop_is_active() || s_b1.camWaitF >= (plan ? COOP_B1_CAM_FINAL_F : COOP_B1_CAM_WAIT_F) ||
         (!plan && !s_b1.camSeen && s_b1.camWaitF >= COOP_B1_CAM_LOOK_F)) {
         s_b1.camWaitF = COOP_B1_CAM_BEGUN;

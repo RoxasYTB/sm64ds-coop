@@ -66,6 +66,7 @@ static struct {
     u16 red[COOP_WPS_REDS]; /* the set: wid | its star << 9 | its keeper's aid << 12 (ours: our count has it) */
     CoopWpsTaken taken[COOP_WPS_TAKENS];
     u8 nRed, nTaken, resend, cursor, resendT, redLong;
+    u8 silT;                /* 7 - the last silver star's taker's aid + 1 (0: none heard of here): the Star Sphere's star's cinematic */
 } s_wps;
 #if COOP_LOG
 /* lab counters (debug builds with the journal, /api/mem at the xMAP's address):
@@ -326,10 +327,13 @@ extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins
 static int coop_wps_meet(const dActor_c *t) { /* (a chest: its order is the authority's, w_star_tbox.inc) */
     return t->actor_id_value == PROFILE_STAR || t->actor_id_value == PROFILE_SILVER_STAR || t->actor_id_value == PROFILE_TREASURE_BOX;
 }
-/* star idf (arg[1]'s, old 0x20 aside) taken by aid at p: its entry (0: no room) */
+/* star idf (arg[1]'s, old 0x20 aside) taken by aid at p: its entry (0: no room). A silver star's taker (idf's
+   0x10), ours (coop_wps_taken_out) or another's (coop_wps_taken_in), is the Star Sphere's star's cinematic's */
 static CoopWpsTaken *coop_wps_taken_note(u32 idf, u32 kind, u32 aid, const FxVec3 *p) {
     CoopWpsTaken *t;
     s32 x = p->x >> 19, z = p->z >> 19; /* (/128) */
+    if ((s32)(idf << 27) < 0) /* (idf's 0x10: half the bytes) */
+        s_wps.silT = (u8)(6 - aid); /* (7 - (aid + 1): our own aid's is ours, cine.inc) */
     for (t = s_wps.taken; t < s_wps.taken + s_wps.nTaken; t++)
         if (((t->idf ^ idf) & 0xdf) == 0 && ((idf & 0x40) || (t->x - x) * (t->x - x) + (t->z - z) * (t->z - z) < 25))
             return t; /* (the same one: 640 units) */
@@ -379,8 +383,10 @@ static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
             coop_wps_star_other(s, q, (u8)(kind >> 4));
             return;
         }
-    } else if (!old && q != 0 && q->m_player_no < 4)
-        g_num_stage_stars[q->m_player_no]++; /* (as its HIT played here did: its blob tells it after) */
+    }
+    /* (a silver star: no count here, its taker's blob brings it, from its give there (state_collect_talk): the Star
+       Sphere's star comes out here as it does there, its mark (coop_wps_star_frame) in place since this event. A count
+       here at the event came after that frame's marks: the star out unmarked, every console's camera taken) */
     s->m_bits.visible = 0;
     s->untrack_star(s->m_marker_slot);
     s->kill_and_track_in_death_table();
@@ -403,12 +409,20 @@ static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     }
     coop_wps_star_gone(s, e->from, e->arg[2], (idf & 0x20) != 0);
 }
-/* each frame, each star: ours taken goes out; one taken over there before it came out here goes */
+/* each frame, each star: ours taken goes out; one taken over there before it came out here goes. The Star Sphere's
+   star (KIND_SILVER_STARS, not a switch's), its coming out not begun (m_appear_timer 0 till then): it comes out at
+   the 5th silver star with the last silver star's taker's cinematic (s_wps.silT; the camera rule, cine.inc). Each
+   console counts all players' silver stars: unmarked, it took every console's camera. Its first frame's mark it keeps
+   (one changed on the way left its hold on our world: frozen); none heard of here, nobody's (7: a console come after
+   the five). Two players' last two within the way's delay: the later one each console heard of is the other's (no
+   cinematic then, never two) */
 static void coop_wps_star_frame(daStar_c *s) {
     s32 st = s->m_state;
     CoopWpsTaken *t;
     if (!coop_wps_star_kind_ok(s))
         return;
+    if (s->m_kind == daStar_c::KIND_SILVER_STARS && ((s->m_star_flags & daStar_c::FLAG_SWITCH_STAR) | s->m_appear_timer) == 0)
+        COOP_ACTOR_CINE(s) = (u8)(7 - s_wps.silT); /* (no hold nor near of its own before it) */
     if (s->m_player != 0) {
         if (s->m_player == g_players[0] && s->unique_id != s_wps.sent &&
             ((st >= daStar_c::STATE_COLLECT_BEGIN && st <= daStar_c::STATE_COLLECT_TALK) || st == daStar_c::STATE_SAVE_MESSAGE ||

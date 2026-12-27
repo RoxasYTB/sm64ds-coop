@@ -92,7 +92,9 @@ daObjPowerUpItem_c::~daObjPowerUpItem_c()
 extern "C" daPly_c* coop_world_player(int aid);
 #pragma thumb on
 /* a mirror room's flower with no Luigi among this level's players (ours, the session's: coop_world_player):
-   not drawn, not touched, its sparkles and shadow off */
+   not drawn, not touched, its sparkles and shadow off. A Luigi is a player whose create_param is, as
+   check_pickup's test and retail's init (closest_player()->create_param): its form, the cap it wears (ours
+   while it wears another's: a flower shown to it is one it takes, G7a 27/12) */
 extern "C" int coop_flower_hidden(daObjPowerUpItem_c* f)
 {
     int a;
@@ -100,7 +102,7 @@ extern "C" int coop_flower_hidden(daObjPowerUpItem_c* f)
     if (f->create_param != FLOWER_PARAM_PERSISTENT)
         return 0;
     for (a = 0; a < 4; a++)
-        if ((p = coop_world_player(a)) != 0 && (p->m_character & COOP_IN_CHAR_MASK) == CHARACTER_LUIGI)
+        if ((p = coop_world_player(a)) != 0 && p->create_param == CHARACTER_LUIGI)
             return 0;
     return 1;
 }

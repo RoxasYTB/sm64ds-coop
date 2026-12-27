@@ -888,12 +888,14 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    8 more in lean and in release for l33's 56 bytes (WP-K's capped Goomba asleep at its home on
    another console, coop_wkrb_want, w_cap.inc and classes.inc; G12's puppet kept off an object
    whose copy is coming, w_ride.inc): the pads, at 24 and 20, cannot give 24.
+   4 more in lean and in release for l34's 28 bytes (B1's cutscene players keep their health
+   full in the ending, actor_fixes.inc): the release's pad, at 28, cannot give 28.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[36] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

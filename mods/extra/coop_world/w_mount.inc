@@ -307,7 +307,13 @@ static void coop_wph_owl_take(dActor_c *a, const u8 *d, s32 age) {
     coop_world_take_pos(a, p, age);
     o->m_prev_angle.y = (s16)coop_w_get16(d + 6);
     o->m_wander_angle_y = (s16)((u32)d[8] << 8);
-    o->m_state_timer = (u16)(d[11] > age ? d[11] - age : 0);
+    {   /* its timer 2 at least: a take comes after this frame's coop_wph_owl_frame (frame.inc's merges are after the
+           packages' frame), so a 0 or 1 here left update_hover its own draw at this frame's stage, from this console's
+           own stream (s40, the free flight: 3 of each copy's 19 draws, just after a snapshot sent as its decider's
+           timer ran out); at 2 our next frame draws it, from the wander just taken, as its decider did */
+        s32 tm = (s32)d[11] - age;
+        o->m_state_timer = (u16)(tm > 1 ? tm : 2);
+    }
     o->m_opacity = d[10];
     WPH_ST(5);
 }

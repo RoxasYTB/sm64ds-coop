@@ -20,7 +20,8 @@
    its own again): ~300 updates each at 70 s. Not seen again (a band's
    change), it looks again; a cycle longer than COOP_WCLK_FF_LMAX, or the
    random band: replayed. The random band's fade in too (coop_lv27_wclk_hold,
-   in the package's frame: nothing of it resident). */
+   in the package's frame: nothing of it resident), and a newcomer's asks past
+   the session's burst, its fade in held on for them (coop_lv27_wclk_re). */
 #include "nitro/os/os_irq_vblank.h" /* (OS_GetVBlankCount: the fade's count, coop_lv27_wclk_hold) */
 #pragma push
 #pragma thumb on
@@ -32,6 +33,10 @@
 #define COOP_WCLK_FF_PROF(a) ((u32)(a)->actor_id_value - 108 < 15u) /* (CT_MECHA01-12S: TTC's) */
 #define COOP_WCLK_FF_HOLD 60   /* vblanks: coop_native/clock.inc's COOP_WCLK_HOLD (the fade in's 1 s from our session's
                                   start; its 2 s bound from the level's first frame) */
+#define COOP_WCLK_RE   2       /* (l13, coop_lv27_wclk_re) asked ones the authority sends again a frame */
+#define COOP_WCLK_REF  8       /* frames: one sent again no sooner than this after (its snapshot on its way) */
+#define COOP_WCLK_REN  32      /* those kept (sent again, or seen asked again in the burst) */
+#define COOP_WCLK_REA  192     /* session frames (6 s): none sent again past this (no fade in waits so long) */
 struct CoopWClkFfF { /* a field: kind 0 n halfwords as they are, 1 a drift (n 1: an s16, 2: an s32), 2 an s16 that
                         turns with the drift before it (their difference as it is) */
     u16 off;
@@ -54,6 +59,10 @@ static struct { /* (one place: Thumb's literals; the overlay's bss: none at TTC'
     u8 hh, hd;   /* (l10, coop_lv27_wclk_hold) the stage's fade in: 0 not held (or let go), 1 held, our session not here
                     yet, 2 begun (hd: the vblanks coop_wclk_hold_frame took off its count then), 3 held, not ours */
     u16 v0;      /* (its low half) OS_GetVBlankCount at the level's first frame: coop_wclk_hold_frame's count from it */
+    u8 ri;       /* (l13, coop_lv27_wclk_re) the authority's: the next place in rw */
+    u8 rf[COOP_WCLK_REN];  /* their frames' low byte */
+    u8 rs[COOP_WCLK_REN];  /* 1 sent again then, 0 seen asked again then (in the burst: sent again COOP_WCLK_REF frames on) */
+    u16 rw[COOP_WCLK_REN]; /* the asked ones (their wid + 1) */
     CoopWClkFf c[COOP_WCLK_FFN];
 } s_wff;
 #if COOP_DEBUG
@@ -62,10 +71,15 @@ u32 g_coop_wclk_ff[8]; /* (the lab's, in TTC's overlay: its load clears them) fa
                           seen twice, 3 updates jumped, 4 not seen again (looked for again), 5 the last cycle seen
                           twice, 6 its profile, 7 given up (no cycle within COOP_WCLK_FF_LMAX: its profile left to the
                           net's copy in this band) */
+u32 g_coop_wclk_re[4]; /* (the lab's, l13: coop_lv27_wclk_re) 0 asked ones sent again (the authority), 1 asks sent past
+                          the burst (a newcomer), 2 frames its fade in was held on for those in view, 3 the last
+                          frame's ones in view without their phase */
 }
 #define COOP_WCLK_FFS(i, n) (g_coop_wclk_ff[i] += (n))
+#define COOP_WCLK_RES(i, n) (g_coop_wclk_re[i] += (n))
 #else
 #define COOP_WCLK_FFS(i, n) ((void)0)
+#define COOP_WCLK_RES(i, n) ((void)0)
 #endif
 #define COOP_WCLK_FP(o, n) {o, 0, n}
 #define COOP_WCLK_FD(o, n) {o, 1, n}
@@ -259,6 +273,102 @@ static s32 coop_lv27_wclk_ff_clk(dActor_c *a, int op, s32 e, int n) {
     COOP_WCLK_FFS(0, 1);
     return 0;
 }
+/* (l13, the coordinator 27/12 02:12: the asks first, then the hold; none
+   of it resident) a newcomer's CLOCK actors in its view without their phase
+   (w_clock.inc's coop_wclk_unready: its asks, COOP_WCLK_ASK) were sent only
+   by the session's burst, F 2-63, each once a round: one lost, or taken
+   while its corrections were all in use (coop_wclk_set: out of phase, asked
+   again), waited for the scan's next look, 64 frames on. 4J TTC (run29 27/12,
+   the burst's second round cut at F 64): 3 of 8 in view out of phase at its
+   first frame shown, theirs at F 55-115. Here the newcomer asks on past F 64
+   while its fade in waits, and the authority sends one asked again at once
+   (its burst's sent it this round, or is done), COOP_WCLK_RE a frame, not
+   one sent again COOP_WCLK_REF frames before (its snapshot on its way). A
+   lost ask or snapshot breaks nothing: the next frame's asks again, the
+   burst and the scan as before. */
+static int coop_lv27_wclk_re_at(CoopWid w) { /* its place in rw, -1 none */
+    int i;
+    for (i = 0; i < COOP_WCLK_REN; i++)
+        if (s_wff.rw[i] == w + 1)
+            return i;
+    return -1;
+}
+static void coop_lv27_wclk_ask_on(void) { /* (a newcomer past the burst: w_clock.inc's coop_wclk_ask_out, past F 64) */
+    u8 b[COOP_WSNAP_MAX];
+    const u8 *m = (const u8 *)s_wc.ask;
+    int i, j, n = 0;
+    for (i = 0; i < COOP_WID_DIDS / 8 && m[(s_wc.askAt + i) % (COOP_WID_DIDS / 8)] == 0; i++)
+        ;
+    if (i == COOP_WID_DIDS / 8)
+        return;
+    i = (s_wc.askAt + i) % (COOP_WID_DIDS / 8);
+    b[0] = COOP_WCLK_ASK;
+    b[1] = (u8)i;
+    for (j = 0; j < COOP_WSNAP_MAX - 2 && i + j < COOP_WID_DIDS / 8; j++)
+        if ((b[2 + j] = m[i + j]) != 0)
+            n = j + 1;
+    s_wc.askAt = (u8)((i + n) % (COOP_WID_DIDS / 8));
+    if (coop_world_snap_now(COOP_WID_STREAM, b, 2 + n))
+        COOP_WCLK_RES(1, 1);
+}
+static void coop_lv27_wclk_re(void) {
+    u32 F = (u32)s_w.s.F;
+    u8 *m = (u8 *)s_wc.ask, d[COOP_WCLK_LEN];
+    int i, b, k, burst, n = 0;
+    if (!s_w.on || F - 2 >= COOP_WCLK_REA - 2)
+        return;
+    if (!coop_world_am_authority()) {
+        if (F >= COOP_WCLK_BURST && g_coop_fade_hold != 0)
+            coop_lv27_wclk_ask_on();
+        return;
+    }
+    burst = F < COOP_WCLK_BURST && s_wc.bround < 2;
+    for (i = 0; i < COOP_WID_DIDS / 8 && n < COOP_WCLK_RE; i++)
+        for (b = 0; m[i] != 0 && b < 8 && n < COOP_WCLK_RE; b++) {
+            CoopWid w = (CoopWid)(i * 8 + b);
+            dActor_c *a;
+            int seen;
+            if (!(m[i] >> b & 1) || (burst && !(s_wc.sent[w >> 5] >> (w & 31) & 1)))
+                continue; /* (the burst's to send first) */
+            k = coop_lv27_wclk_re_at(w);
+            if (k >= 0 && (u8)(F - s_wff.rf[k]) < COOP_WCLK_REF) {
+                if (s_wff.rs[k] == 0)
+                    m[i] &= (u8)~(1u << b); /* (seen asked again a moment ago: those asks were on their way) */
+                continue;                   /* (sent again a moment ago: its snapshot on its way, still asked) */
+            }
+            m[i] &= (u8)~(1u << b); /* (asked again next frame if it does not come) */
+            seen = k >= 0 && s_wff.rs[k] == 0; /* (seen asked again COOP_WCLK_REF frames ago, and still: lost) */
+            if (k < 0) {
+                k = s_wff.ri;
+                s_wff.ri = (u8)((s_wff.ri + 1) % COOP_WCLK_REN);
+                s_wff.rw[k] = (u16)(w + 1);
+            }
+            s_wff.rf[k] = (u8)F;
+            s_wff.rs[k] = 0;
+            if (burst && !seen)
+                continue; /* (in the burst, its snapshot just sent: asked on past COOP_WCLK_REF frames, sent again) */
+            a = coop_world_find(w);
+            if (a == 0 || a->should_be_killed || !coop_wclk_is(a->actor_id_value))
+                continue;
+            coop_wclk_put(a, d);
+            if (!coop_world_snap_now(w, d, COOP_WCLK_LEN))
+                return;
+            s_wff.rs[k] = 1;
+            n++;
+            COOP_WCLK_RES(0, 1);
+        }
+}
+/* (l13, the hold's bound, the coordinator 02:12) our CLOCK actors in our
+   view without their phase (coop_wclk_unready: asked for, its correction
+   due, or its snapshot not come) */
+static int coop_lv27_wclk_unseen_n(void) {
+    dActor_c *a;
+    int n = 0;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
+        if (!a->should_be_killed && coop_wclk_is(a->actor_id_value) && !(COOP_ACTOR_TICK_HI(a) & 1) && coop_wclk_unready(a))
+            n++;
+    return n;
+}
 /* (l10, the coordinator 26/12 22:1x and 27/12 00:42: none of it resident)
    TTC's random band: no cycle to jump, a copy's whole gap replayed (70 s
    behind: 4 of 8 in view out of phase up to 5 s after 1 s, k7clk 26/12),
@@ -273,7 +383,7 @@ static s32 coop_lv27_wclk_ff_clk(dActor_c *a, int op, s32 e, int n) {
 static void coop_lv27_wclk_hold(void) {
     u8 v = g_coop_fade_hold;
     u16 k = (u16)OS_GetVBlankCount();
-    int t;
+    int t, i;
     if (v == 0) {
         s_wff.hh = 0; /* (none held, or let go: the next one's at a level's first frame) */
         return;
@@ -292,6 +402,19 @@ static void coop_lv27_wclk_hold(void) {
     }
     if (g_level_entry_band != COOP_TTC_RANDOM)
         t -= s_wff.hd; /* (1 s from our session's start) */
+    if (t + COOP_WCLK_FF_HOLD > 0 && (i = coop_lv27_wclk_unseen_n()) != 0) {
+        /* (l13: one in view still without its phase: held on, its bound's 1 s more at most; above 1 s left, coop_wclk_
+           hold_frame's count of frames held stays 0 there, so it lets it go in phase, or here at that bound) */
+        t += COOP_WCLK_FF_HOLD;
+        if (t > v) {
+            g_coop_fade_hold = (u8)(t > 255 ? 255 : t);
+            COOP_WCLK_RES(2, 1);
+        }
+#if COOP_DEBUG
+        g_coop_wclk_re[3] = (u32)i;
+#endif
+        return;
+    }
     if (t < 0)
         t = 0;
     if (g_level_entry_band == COOP_TTC_RANDOM ? t > v : t < v)
@@ -302,6 +425,7 @@ static void coop_lv27_wclk_hold(void) {
 static void coop_lv27_wclk_ff_frame(void) {
     CoopWClkFf *c;
     coop_lv27_wclk_hold();
+    coop_lv27_wclk_re();
     s_wff.F++;
     for (c = s_wff.c; c < s_wff.c + COOP_WCLK_FFN; c++)
         if (c->st != 0 && (u8)(s_wff.F - c->fr) > 2)

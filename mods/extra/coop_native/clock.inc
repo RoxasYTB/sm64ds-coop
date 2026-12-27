@@ -345,9 +345,9 @@ static void coop_wclk_runs(dActor_c *a) {
 #endif
 }
 #if COOP_WCLK_COPY
-/* (w_clock.inc's copy out) a block while a CLOCK actor's state goes out: the
-   ARM7 arena's or the sound heap's room, else the actors' heap with 8 KB
-   left (0: no copy this time, asked again) */
+/* (w_clock.inc's copy, out and in) a block while a CLOCK actor's state goes
+   out or comes: the ARM7 arena's or the sound heap's room, else the actors'
+   heap with 8 KB left (0: no copy this time, asked again) */
 extern "C" void *coop_wclk_buf(u32 size) {
     void *p = coop_spare_alloc(size);
     if (p == 0 && g_game_heap != 0 && g_game_heap->v_max_allocatable_size() >= size + 8192)

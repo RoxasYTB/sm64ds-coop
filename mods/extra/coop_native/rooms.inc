@@ -159,6 +159,7 @@ static int coop_rm_mac_eq(const volatile u8 *a, const u8 *b) {
             return 0;
     return 1;
 }
+#pragma section coop_rmui begin /* (the new rooms' order, coop_rooms_letters': ov075) */
 static int coop_rm_mac_cmp(const u8 *a, const u8 *b) {
     int i;
     for (i = 0; i < 6; i++)
@@ -166,6 +167,7 @@ static int coop_rm_mac_cmp(const u8 *a, const u8 *b) {
             return a[i] < b[i] ? -1 : 1;
     return 0;
 }
+#pragma section coop_rmui end
 static u32 coop_rm_rand(void) {
     s_rand = s_rand * 1103515245u + 12345u + (u32)OS_GetTick();
     return s_rand >> 16;
@@ -1482,7 +1484,7 @@ static void coop_rm_place(dScEntry_c *s, int n) { /* the hovered room's line-up,
     }
     e->m_player_count = (u8)n; /* (no "appended" sound) */
 }
-#pragma section coop_rmui end
+/* (the hovered room's: ov075 too, coop_anim.cpp's figures ask it there) */
 static const CoopRoom *coop_rm_hovered(void) {
     return s_room_n > 0 && s_sel >= 0 && s_sel < s_room_n ? &s_room[s_room_order[s_sel]] : 0;
 }
@@ -1499,7 +1501,6 @@ extern "C" int coop_rooms_preview(int p, int *c, int *nc) {
     }
     return 1;
 }
-#pragma section coop_rmui begin
 static void coop_rm_select(int i) {
     const CoopRoom *r;
     if (s_room_n == 0)
@@ -1873,8 +1874,8 @@ static int coop_rooms_walking(dScEntry_c *s) {
     }
     return 0;
 }
-static int coop_rooms_screen_on(void) { return s_rs_on != 0; }
 #pragma section coop_rmui begin
+static int coop_rooms_screen_on(void) { return s_rs_on != 0; } /* (lobby.inc's, ov075) */
 static void coop_rooms_host_frame(int block) {
     coop_hp_frame(COOP_RM_RT, block);
 }

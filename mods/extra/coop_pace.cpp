@@ -854,12 +854,14 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    clear loop's bound, 391, from a literal now).
    16 more in lean and 16 less in release for l12's 496 bytes (G5's walker put back on
    its ledge, B's held meetings).
+   4 less for the lobby's code in ov075 (coop_four.cpp's lobby characters, rooms.inc's
+   hovered room, coop_error.cpp's letters: 828 bytes out of the extras' code).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

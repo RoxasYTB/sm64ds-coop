@@ -340,15 +340,18 @@ static void coop_world_pkg_play(const CoopWorldEv *e) {
 /* our player's collider met cc of t (w its id; kind 2: a puppet, w its aid)
    with flags, before the core sends it: 1, a package sends it itself, later */
 static int coop_world_pkg_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {
-    /* (the resident packages' lines: here) */
-    if (coop_g7b_meet(cc, t, w, flags, kind)) return 1; /* G7b: a hit on a puppet, its own act */
+    /* (the resident packages' lines: here, G7b's last: it holds any object's meeting and sends its HIT
+       2 frames on, so the lines that send their own event instead, and no HIT, come first. B4's review
+       of 4f9f095, 27/12: B4's, WP-K's, WP-S's and the levels' lines were never reached) */
     if (kind != 2 && t != 0 && coop_wcap_meet(t, w))
         return 1; /* WP-K: a cap's, a flower's, a feather's take goes out as its own event (w_cap.inc) */
     if (coop_b4_meet(t, kind))
         return 1;
     if (kind == 0 && coop_wps_meet(t))
         return 1; /* (WP-S: a star taken goes out as its event, never as a HIT) */
-    return coop_world_lv_meet(cc, t, w, flags, kind);
+    if (coop_world_lv_meet(cc, t, w, flags, kind))
+        return 1; /* (a level's package: B1's Bowser, B2's kings) */
+    return coop_g7b_meet(cc, t, w, flags, kind); /* G7b: a hit on a puppet, its own act; an object's, held for its verdict */
 }
 /* a COOP_WEV_LEVEL (HOOKS.md wpw-level, wps-level): its key's package (0x10-0x1f WP-W, 0x20-0x2f WP-S, 0x40-0x47 WP-Y) */
 static void coop_world_level_in(const CoopWorldEv *e) {

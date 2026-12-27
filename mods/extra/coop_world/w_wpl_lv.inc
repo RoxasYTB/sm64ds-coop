@@ -334,7 +334,14 @@ static void WPL_F(wpl_node)(const PathRef *r, s32 n, s32 i, FxVec3 *v) {
    once a rider set them off; a rider sinks it 40 units (5 a frame), it
    bobs at its sink. Its decider's snapshot: its state (and whether a rider
    is on it), its node, its speed (half units), its frames in that state,
-   its place (x, z units), its sink, its bob's phase. ---- */
+   its place (x, z units), its sink, its bob's phase; sent even far from
+   every other player (COOP_WCF_ALWAYS): one that runs on its own from the
+   level's start (param bit 8: LLL's on path 0, did 2, and Chief Chilly's
+   course's) ran on each console from its own entry in the level, two copies
+   at two moments of the same legs with nobody within COOP_WNEAR (G12's
+   scanner, l34lean 2J, 27/12: 500 apart, both players at the start,
+   11 000 away); and a rider far from the others rode a lift that moved on
+   its console alone. ---- */
 #define WPL_AMI_SNAP 11
 static void WPL_F(wpl_ami_put)(const dActor_c *a, u8 *d) {
     const daObjFl_Amilift_c *L = (const daObjFl_Amilift_c *)a;
@@ -499,7 +506,8 @@ static CoopWorldClass WPL_F(s_wpl_cls)[] = {
     {PROFILE_WC_OBJ05, WPL_CAGE_SNAP, WPL_CF, WPL_F(wpl_cage_put), WPL_F(wpl_cage_take), 0, WPL_F(wpl_cage_want)},
 #endif
 #ifdef WPL_HAS_AMI
-    {PROFILE_FL_AMILIFT, WPL_AMI_SNAP, WPL_CF, WPL_F(wpl_ami_put), WPL_F(wpl_ami_take), 0, WPL_F(wpl_ami_want)},
+    {PROFILE_FL_AMILIFT, WPL_AMI_SNAP, WPL_CF | COOP_WCF_ALWAYS, WPL_F(wpl_ami_put), WPL_F(wpl_ami_take), 0,
+     WPL_F(wpl_ami_want)},
 #endif
 #ifdef WPL_HAS_LINE
     {PROFILE_KM2_SUSUMU, WPL_LINE_SNAP, WPL_CF, WPL_F(wpl_line_put), WPL_F(wpl_line_take), 0, WPL_F(wpl_line_want)},

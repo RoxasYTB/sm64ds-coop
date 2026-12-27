@@ -41,6 +41,7 @@
 #include "game/actors/npc/racing_penguin.h"
 #include "game/actors/trigger/ice_slide_manager.h"
 #include "game/actors/item/power_star.h"
+#include "game/actors/item/coin.h" /* (WP-C: the slide's blue coin, w_race_lv.inc; here, outside every level's section) */
 #include "game/stage/course_timer.h"
 #include "game/player/player_dialog_ids.h"
 #include "engine/file/shared_file_ref.h"

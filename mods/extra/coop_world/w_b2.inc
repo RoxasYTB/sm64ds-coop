@@ -64,6 +64,7 @@ extern "C" void sound_set_range0(void);
 #define B2_KNOCK_BACK 1 /* hit from behind (retail: ANIM_DAMAGE_B, knocked on along his walk; else from the front, back) */
 #define B2_KNOCK_DIR  2 /* his m_direction +1 (else -1) */
 #define B2_KNOCK_ON   0x80 /* (CoopB2.knock: one came; bits 2-3 the HP it is for) */
+#define B2_STOP    0xb5 /* the Wiggler's stop where its head hurt a player, its console's: arg[1] its HP (m_health - 1) */
 #define B2_HURT_HIT   0
 #define B2_HURT_RESET 1 /* (King Bob-omb at home, alone long enough: retail's full HP back, the authority's) */
 #define B2_TALK_INTRO  1
@@ -127,7 +128,7 @@ struct CoopB2 {
 /* the lab's: 0 events out 1 bosses followed 2 snapshots taken 3 events taken 4 copies brought down
    5 remote throws (bumped) 6 held by a remote player 7 talks of a puppet passed 8 grabs of a puppet
    9 intros of a puppet 10 patterns taken 11 snapshots put at once 12 hits out 13 tests
-   14 blasts on King Bob-omb not his hit here (another player's Bob-omb) */
+   14 blasts on King Bob-omb not his hit here (another player's Bob-omb) 15 the Wiggler's stops taken (B2_STOP) */
 u32 g_coop_b2_st[16];
 #define B2ST(i) (g_coop_b2_st[i]++)
 /* the lab's test word (lab cmd 6): cmd | part << 8: 1 a hit decided here, on the boss's part,
@@ -202,6 +203,10 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_WIG_DAMAGE 5
 #define B2_WIG_DAMAGETALK 6
 #define B2_WIG_DEAD 7
+#define B2_WIG_DAMAGE_STOP 8 /* (its head hurt a player: 8 stop, 9 its 90 frames' wait, 10 its walk again) */
+#define B2_WIG_DAMAGE_START 10
+#define B2_WIG_PLACED (1u << 0 | 1u << B2_WIG_MOVE_START | 1u << B2_WIG_MOVE | 1u << B2_WIG_DAMAGE | 1u << B2_WIG_DAMAGETALK | \
+                       1u << B2_WIG_DAMAGE_STOP | 1u << 9 | 1u << B2_WIG_DAMAGE_START) /* (its states its snapshots place) */
 #define B2_WIG_START_MAX 30 /* frames its walk start may wait for a puppet's held step (retail: ~18 for its talker) */
 
 static int coop_b2_puppet(const daPly_c *p) { return p != 0 && coop_world_is_puppet((const dActor_c *)p); }
@@ -1057,6 +1062,19 @@ B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_b2_ops)
 /* ---- Wiggler ---- */
 static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     daPly_c *ours = g_players[0];
+    int me = coop_world_me();
+    g->m_angle.y = g->m_segment_rot[0].y; /* (its heading in its snapshots: retail moves it along m_segment_rot[0].y,
+                                             its m_angle.y unused past its creation) */
+    /* its stomp here (its B2_HURT out just now): its copies slide where it slid here, ours to decide till it walks
+       again (retail's slide turns toward each console's nearest player: the lab, b2-s35, 217 apart for its talk) */
+    if (g->m_state == B2_WIG_DAMAGE && s->st != B2_WIG_DAMAGE && s->by == me && !coop_world_am_authority())
+        coop_world_claim(s->wid);
+    else if (g->m_state == B2_WIG_MOVE && coop_world_owner(s->wid) == me && !coop_world_am_authority())
+        coop_world_give(s->wid, coop_world_authority());
+    /* its stop where its head hurt a player here: its copies stop too (retail: each console its own; the lab,
+       b2-s35: stopped here 2.5 s, walking on there, 760 apart) */
+    if (g->m_state == B2_WIG_DAMAGE_STOP && s->st != B2_WIG_DAMAGE_STOP)
+        coop_b2_send(s->wid, B2_STOP, (u8)(g->m_health - 1), 0, 0);
     /* its talks with our player: their start (its intro: the others' may not have begun it) and their
        end out (its retail wait is a one-frame step), with its HP (the hit that talk was for) */
     if (g->m_state == B2_WIG_MOVE_STOP && s->st != B2_WIG_MOVE_STOP && g->m_player == ours && !(s->sent & B2_SENT_INTRO)) {
@@ -1114,6 +1132,14 @@ static void coop_b2_wig_force(daHanachan_c *g, CoopB2 *s, int hp, int aid) {
     B2ST(4);
 }
 static void coop_b2_wig_event(daHanachan_c *g, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
+    if (e->arg[0] == B2_STOP) { /* (its head hurt a player there) */
+        if (g->m_state == B2_WIG_MOVE && (s8)e->arg[1] == g->m_health - 1) {
+            g->set_state(B2_WIG_DAMAGE_STOP);
+            s->st = B2_WIG_DAMAGE_STOP; /* (not ours to send on) */
+            B2ST(15);
+        }
+        return;
+    }
     if (e->arg[0] != B2_TALK)
         return;
     if (e->arg[1] == B2_TALK_INTRO && (g->m_state == 0 /* STATE_DEMOWAIT */ || g->m_state == B2_WIG_DEMOCALL)) {
@@ -1140,11 +1166,15 @@ static void coop_lv26_b2_down(dActor_c *a, CoopB2 *s) { coop_b2_wig_force((daHan
 static void coop_lv26_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     coop_b2_wig_event((daHanachan_c *)a, s, e, q);
 }
+/* toward its decider's place: walking, stomped (its stomper's then: its slide, its talk), stopped by its head */
 static void coop_lv26_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daHanachan_c *g = (daHanachan_c *)a;
     (void)s;
-    if (g->m_state == B2_WIG_MOVE || g->m_state == 0 /* STATE_DEMOWAIT */)
-        coop_b2_place(a, d, 0);
+    if ((u32)g->m_state > 15 || !((1u << g->m_state) & B2_WIG_PLACED))
+        return;
+    coop_b2_place(a, d, 0);
+    if (g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK)
+        g->m_segment_rot[0].y = g->m_prev_angle.y = (s16)coop_w_get16(d + 6); /* (its heading there: its slide's) */
 }
 #if COOP_DEBUG
 static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {

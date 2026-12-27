@@ -371,11 +371,15 @@ static void coop_wtalk_mine(CoopWtalkRec *r, int kind, int ours, int talker_ours
 }
 
 /* ---- rewards: ours out (what the NPC's update gave), theirs put out here ---- */
-/* a STAR of another's: 1 the first here (the caller sets its NPC's fields then) */
+/* a STAR of another's: 1 the first here, or one put out again (the caller sets its NPC's fields then). The
+   mother penguin's or the snowman head's after the first (one baby, one body: never two gives at once), none of its
+   number near (its star taken long ago): given again, its giver back in the level with a world of its own: out here
+   too (WP-S, for G5's CCM 2). Toad's stays once everywhere (two talks at once) */
 static int coop_wtalk_star_in(dActor_c *a, int kind, CoopWtalkRec *r, const CoopWorldEv *e) {
     FxVec3 p;
     u8 param = (u8)(e->arg[1] & 0x7f);
-    if (r->out & 1) {
+    int first = !(r->out & 1);
+    if (!first && kind < WTALK_KIND_MOTHER) {
         WTALK_ST(8);
         return 0;
     }
@@ -390,7 +394,7 @@ static int coop_wtalk_star_in(dActor_c *a, int kind, CoopWtalkRec *r, const Coop
     p.z = (s32)(s16)coop_w_get16(e->arg + 6) << 12;
     if (coop_wtalk_star_near((u8)(param & 15), &p)) {
         WTALK_ST(8);
-        return 1;
+        return first;
     }
     dActor_c::spawn(PROFILE_STAR, param, p, 0, a->m_area_id, -1);
     WTALK_ST(7);

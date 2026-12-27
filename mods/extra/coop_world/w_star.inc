@@ -415,7 +415,13 @@ static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
    console counts all players' silver stars: unmarked, it took every console's camera. Its first frame's mark it keeps
    (one changed on the way left its hold on our world: frozen); none heard of here, nobody's (7: a console come after
    the five). Two players' last two within the way's delay: the later one each console heard of is the other's (no
-   cinematic then, never two) */
+   cinematic then, never two).
+   A star taken over there goes here while its entry is under 255 frames old: its copy here, late, into its taker's
+   hands for its dance. One with its key later on is another one, given again, the take long over: it comes out (CCM's
+   mother penguin, her baby brought back again by a player who came back into the level while another one stayed
+   there: her star went at once, nothing after her words, on every console; G5). The red coins' and the 100 coins'
+   stars never come out again all the same (coop_wps_red_check, coop_wps_born_in: the entry, whatever its age); the
+   100 coins' one a console arriving puts out goes as before, at any age (its own count past 100 again) */
 static void coop_wps_star_frame(daStar_c *s) {
     s32 st = s->m_state;
     CoopWpsTaken *t;
@@ -431,7 +437,7 @@ static void coop_wps_star_frame(daStar_c *s) {
         return;
     }
     if (coop_world_wid(s) == COOP_WID_NONE && !s->should_be_killed &&
-        (t = coop_wps_taken_of(coop_wps_key(s))) != 0 && t->aid != (u8)coop_world_me() &&
+        (t = coop_wps_taken_of(coop_wps_key(s))) != 0 && t->aid != (u8)coop_world_me() && (t->age != 255 || (t->idf & 0x80)) &&
         coop_wps_dist2(&s->m_pos, t->x << 19, t->z << 19) < COOP_WPS_NEAR2(COOP_WPS_STAR_NEAR))
         coop_wps_star_gone(s, t->aid, t->kind, t->age == 255); /* (its dance over by now: no picture) */
 }

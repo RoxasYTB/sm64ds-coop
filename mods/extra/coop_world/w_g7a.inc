@@ -78,8 +78,7 @@ static u16 coop_g7a_flags_of(const daPly_c *p) {
     for (k = 0; k < 13; k++)
         if (s_g7a_off[k] != 0 && ((const u8 *)p)[s_g7a_off[k]] != 0)
             f |= 1u << k;
-    if (p->md_cc_ac_pos_c.flags & DCC_CHAR_PROJECTILE)
-        f |= COOP_WPLY_PROJ;
+    f |= coop_fx_flags(p); /* COOP_WPLY_PROJ, COOP_WPLY_DIZZY (wbt_interface.cpp) */
     return (u16)(f ^ COOP_WPLY_NO_BODY);
 }
 /* each frame (classes.inc's coop_world_pkg_frame, after the core's): ours
@@ -183,8 +182,9 @@ static int coop_g7a_low(u32 st) {
            st == (u32)&st_dive || st == (u32)&st_sweep_kick || st == (u32)&st_slide_kick;
 }
 /* coop_puppet_behavior's held path, each frame, after its animation and before
-   its body cylinder goes in: st its truth's state */
-extern "C" void coop_g7a_expose(daPly_c *p, int aid, u32 st) {
+   its body cylinder goes in: st its truth's state. Its flags back (its owner's
+   COOP_WPLY_*, none yet: what its state says): coop_fx_echo's dizzy stars */
+extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
     int a = aid & 3, ch;
     u16 fl;
     G7A_ST(0);
@@ -235,6 +235,7 @@ extern "C" void coop_g7a_expose(daPly_c *p, int aid, u32 st) {
         if (fl & COOP_WPLY_PROJ)
             c->flags |= DCC_CHAR_PROJECTILE;
     }
+    return fl;
 }
 /* its own code runs (coop_puppet_behavior's return 0: a cutscene's player,
    VS, no co-op): its own calls go through this frame */

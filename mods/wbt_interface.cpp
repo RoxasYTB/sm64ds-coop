@@ -4,8 +4,17 @@
 #include "game/player/player_actor.h"
 #include "game/actor/game_actor.h"
 #include "coop.h"
+#include "coop_world.h"
 #include "engine/particle/particle_engine.h"
 #include "nitro/hw/memory_map.h"
+#include "engine/math/matrix_stack.h"
+#include "engine/model/model_dual_anim.h"
+#include "engine/particle/particle_effect_ids.h"
+#include "engine/math/vector3.h"
+#include "nitro/fx/fx_vector.h"
+#include "nitro/fx/fx_trigonometry.h"
+#include "audio/sound_player.h"
+#include "audio/sound_ids.h"
 extern "C" char _ZN5g_oam14g_mm_cap_iconsE[], _ZN5g_oam17g_mm_vs_cap_iconsE[];
 #define coop_minimap_cap_icons _ZN5g_oam14g_mm_cap_iconsE
 #define coop_minimap_vs_cap_icons _ZN5g_oam17g_mm_vs_cap_iconsE
@@ -27,6 +36,9 @@ static inline int coop_on(void) { return 0; }
 static inline int coop_on(void) { return coop_is_active() && g_game_mode != 1 && !coop_native(); }
 #endif
 
+#if COOP_NOLS /* (a session sends no CoopFx: the calls below only start the effect here) */
+static inline void coop_particle_note(u32, u32, fx32, fx32, fx32, const Vector316f *, int = 0) {}
+#else
 /* sm64ds-coop: the particles our player's code starts go to the other
    console too (d_a_ply_methods calls these instead of Particle::EffectSystem's). */
 static CoopPlayerState *coop_local_stats(void) {
@@ -75,6 +87,7 @@ static void coop_particle_note(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const V
     c->d[1] = d ? d->y : 0;
     c->d[2] = d ? d->z : 0;
 }
+#endif
 
 /* the running/sliding/landing dust: its own helpers, ids 0x3ffe / 0x3ffd */
 extern "C++" void coop_dust_at(fx32 x, fx32 y, fx32 z) {
@@ -110,6 +123,7 @@ extern "C++" u32 coop_new_bubble(const FxVec3 &v) {
     return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
 }
 
+#if !COOP_NOLS
 static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) {
     switch (kind) {
     case 1: return ParticleFx::EffectSystem::new_fit_water(uid, pid, x, y, z, d);
@@ -122,6 +136,7 @@ static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 
     }
     return (u32)ParticleFx::EffectSystem::New(uid, pid, x, y, z, d, 0);
 }
+#endif
 
 extern "C++" void *coop_particle_simple(u32 pid, fx32 x, fx32 y, fx32 z) {
     coop_particle_note(U32_MAX, pid, x, y, z, 0);
@@ -134,6 +149,9 @@ extern "C++" int coop_particle_new(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, con
     return ParticleFx::EffectSystem::New(uid, pid, x, y, z, d, cb);
 }
 
+#if COOP_NOLS /* (a session: coop_particle_note keeps none, coop_on() is 0 under COOP_NATIVE) */
+void coop_particle_out(void) {}
+#else
 /* each frame: drop the emitters our player no longer keeps */
 void coop_particle_out(void) {
     CoopSync *sy = coop_get_sync();
@@ -145,7 +163,188 @@ void coop_particle_out(void) {
         if ((u16)(sy->logFrame - sy->emF[k]) > 1)
             st->em[k].pid = 0;
 }
+#endif
 
+#if COOP_NOLS
+/* (a session sends no CoopFx: coop_powers_in's caller, the old puppet path, never runs) */
+void coop_particle_in(daPly_c *, const CoopFx *) {}
+
+/* sm64ds-coop (1.4): a copy's own effects, started on each console from what its truth
+   shows, each frame (coop_puppet_behavior's held path, after coop_g7a_expose has put its
+   owner's shallow water and mega on it). Its own code starts none of them while it is
+   held, and a session sends no effect. Its landing puff (spawn_mega_landing_puff:
+   st_land_init, st_hurt's first frame on the ground, st_thrown's slide; st_walk after an
+   air state when its one st_land step was not seen, and a jump kick's landing), its dust
+   as it brakes, turns round or slides, down a wall too (spawn_ground_dust, play_slide_sound_and_dust,
+   their slip sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
+   st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
+   (coop_echo_pound), its tongue stopped
+   at the player it meets and that hit shown (coop_echo_tongue). They draw from
+   the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
+   sprint and dash dust and the run dust as it lands (its owner's stick, touch screen and
+   dash button). */
+extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
+    st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
+    st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound;
+/* (Yoshi's copy, its eat animation going out) its tongue stopped at the player in its way, as its
+   owner's was (check_tongue_hit: that player's body met, end_tongue) where the copy, its animation
+   carried on by its age (coop_frame_on), would put it through: cut at that player's body (minus its
+   distance: at most that long, its rewind shorter), its hit shown (a Yoshi is swallowed instead) */
+#pragma thumb on
+static void coop_echo_tongue(daPly_c *p, dExtAnm2Model_c *m) {
+    Mat4x3 *hb = p->m_models.m_head_models[(p->m_use_alt_body_model << 2) + 3]->data.transforms;
+    VecFx32 r, t, c;
+    daPly_c *hit = 0;
+    s32 best = 0;
+    int k;
+    MTX_MultVec43(&hb[0].t, &m->mat4x3, &r);
+    MTX_MultVec43(&hb[3].t, &m->mat4x3, &t);
+    r.x <<= 3, r.y <<= 3, r.z <<= 3, t.x <<= 3, t.y <<= 3, t.z <<= 3;
+    for (k = 0; k < 4; k++) {
+        daPly_c *q = g_players[k];
+        s32 cx, cz, sx, sz, rad, dot, d;
+        if (q == 0 || q == p || (q->m_flags & ACTOR_MFLAG_NOT_VISIBLE))
+            continue;
+        rad = q->md_cc_ac_pos_c.radius;
+        c.x = q->m_pos.x, c.y = r.y, c.z = q->m_pos.z;
+        d = VEC_Distance(&r, &c) - rad;
+        if (d > VEC_Distance(&r, &t) || r.y < q->m_pos.y || r.y > q->m_pos.y + q->md_cc_ac_pos_c.height)
+            continue; /* (not reached, or its tongue above or below it) */
+        cx = (c.x - r.x) >> 12, cz = (c.z - r.z) >> 12, sx = (t.x - r.x) >> 12, sz = (t.z - r.z) >> 12;
+        dot = cx * sx + cz * sz;
+        rad >>= 12;
+        if (dot <= 0 || (s64)(cx * cx + cz * cz - rad * rad) * (sx * sx + sz * sz) > (s64)dot * dot)
+            continue; /* (behind it, or beside its way) */
+        if (hit == 0 || d < best)
+            hit = q, best = d;
+    }
+    if (hit == 0)
+        return;
+    p->m_tongue_hit_dist = -(best > FX32_ONE ? best : FX32_ONE);
+    if (hit->create_param != PLAYER_CHAR_YOSHI) {
+        s16 ang = vec3_horz_angle(&hit->m_pos, &p->m_pos);
+        u32 i = ((u16)ang >> 4) * 2;
+        Vector316f dir;
+        VecFx32 o, v;
+        dir.x = FX_SinCosTable_[i], dir.y = 0, dir.z = FX_SinCosTable_[i + 1];
+        v.x = 0, v.y = FX32_CONST(50), v.z = FX32_CONST(50);
+        vec3_rotate_y_and_translate((FxVec3 *)&o, &hit->m_pos, ang, (FxVec3 *)&v);
+        ParticleFx::EffectSystem::New(0, PTCL_TONGUE_HIT_A, o.x, o.y, o.z, &dir, 0);
+        ParticleFx::EffectSystem::New(0, PTCL_TONGUE_HIT_B, o.x, o.y, o.z, &dir, 0);
+        Audio::play_char_voice(0, NCS_SE_PT_YOSSY_PACHIN, p->m_cam_space_pos);
+    }
+}
+/* (its ground pound landing, as its owner's st_ground_pound_main has it on its first frame on the ground: its
+   sound, and its burst by its form, Wario's, or the others', its dry ones out of shallow water; not the camera's
+   shake, its owner's) */
+static void coop_echo_pound(daPly_c *p) {
+    fx32 x = p->m_pos.x, y = p->m_pos.y, z = p->m_pos.z;
+    int dry = !p->m_is_in_shallow_water;
+    if (p->m_is_mega) {
+        Audio::play_bank0(NCS_SE_PT_BIG_HIPATTACK, p->m_cam_space_pos);
+        ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_A, x, y + FX32_CONST(20), z);
+        ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_B, x, y + FX32_CONST(20), z);
+        if (dry) {
+            ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_DRY_A, x, y + FX32_CONST(20), z);
+            ParticleFx::EffectSystem::new_simple(PTCL_MEGA_GROUND_POUND_DRY_B, x, y + FX32_CONST(60), z);
+        }
+        return;
+    }
+    Audio::play_bank0((u32)p->m_ground_sound_type + NCS_SE_PT_HIPATTACK_NOCODE, p->m_cam_space_pos);
+    if (p->create_param != PLAYER_CHAR_WARIO) {
+        ParticleFx::EffectSystem::new_simple(PTCL_GROUND_POUND, x, y + FX32_CONST(10), z);
+        if (dry) {
+            ParticleFx::EffectSystem::new_simple(PTCL_GROUND_POUND_DRY_A, x, y + FX32_CONST(60), z);
+            ParticleFx::EffectSystem::new_simple(PTCL_GROUND_POUND_DRY_B, x, y + FX32_CONST(60), z);
+        }
+    } else {
+        ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_A, x, y + FX32_CONST(10), z);
+        ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_B, x, y + FX32_CONST(10), z);
+        if (dry) {
+            ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_DRY_A, x, y + FX32_CONST(50), z);
+            ParticleFx::EffectSystem::new_simple(PTCL_WARIO_GROUND_POUND_DRY_B, x, y + FX32_CONST(50), z);
+        }
+    }
+}
+#define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
+#define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
+/* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
+   animation: its truth's, coop_head_held put it on it) */
+extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
+    int a = aid & 3, puff = 0, air = COOP_ECHO_AIR[a];
+    u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
+    u32 fl = coop_g7a_expose(p, aid, st);
+    if (!p->m_is_airborne && !p->m_is_in_shallow_water) {
+        if (st == (u32)&st_thrown)
+            puff = p->m_horz_speed != 0; /* (st_thrown_main: each frame it slides, landed) */
+        else if (st != was)
+            puff = st == (u32)&st_land || st == (u32)&st_hurt ||
+                   (st == (u32)&st_walk && air &&
+                    (was == (u32)&st_jump || was == (u32)&st_fall || was == (u32)&st_long_jump ||
+                     was == (u32)&st_side_flip || was == (u32)&st_wall_jump || was == (u32)&st_spin ||
+                     was == (u32)&st_punch_kick || was == (u32)&st_small_launch_up));
+        else
+            puff = st == (u32)&st_hurt && air; /* (hit in the air: its phase 0 lands) */
+    }
+    COOP_ECHO_AIR[a] = p->m_is_airborne;
+    COOP_ECHO_ST[a] = st;
+    if (puff)
+        p->spawn_mega_landing_puff();
+    if (st == (u32)&st_thrown || st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide ||
+        st == (u32)&st_slide_kick || st == (u32)&st_crouch)
+        p->play_slide_sound_and_dust();
+    else {
+        int slip = st == (u32)&st_wall_slide && p->m_is_airborne; /* (st_wall_slide_main: down its wall) */
+        if (slip) {
+            if (p->m_is_mega)
+                ParticleFx::mega_running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
+            else
+                ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
+        } else if ((st == (u32)&st_walk && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
+                   (st == (u32)&st_turn_around && anim != PLAYER_ANIM_TRNED)) {
+            p->spawn_ground_dust(); /* (update_walking_speed's braking, st_turn_around_main's slip) */
+            slip = anim != PLAYER_ANIM_BREND; /* (st_walk_main's NCS_SE_PL_SLIP: braking, not its end) */
+        }
+        if (slip)
+            p->m_looping_sound_handle = sound_keep_looping_at_scaled(p->m_looping_sound_handle, NCS_SEQARC_PLAYER,
+                p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
+    }
+    if (st == (u32)&st_ground_pound && air && !p->m_is_airborne)
+        coop_echo_pound(p);
+    if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
+        coop_echo_tongue(p, p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)]);
+    if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && (fl & COOP_WPLY_DIZZY))) {
+        dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
+        VecFx32 v;
+        MTX_MultVec43(&m->data.transforms[15].t, &m->mat4x3, &v);
+        p->m_particle1 = (s32)ParticleFx::EffectSystem::New(p->m_particle1, PTCL_DIZZY_STARS,
+            v.x << 3, (v.y << 3) + FX32_CONST(80), v.z << 3, 0, 0);
+    }
+}
+#pragma thumb off
+/* the owner's side of two of G7a's flags (w_g7a.inc's coop_g7a_flags_of): its body cylinder
+   as a projectile, and its dizzy stars (st_hurt_main's update_dizzy_stars: phase 2 while its
+   timer runs, not its knockback before) */
+extern "C" u32 coop_fx_flags(const daPly_c *p) {
+    u32 f = (p->md_cc_ac_pos_c.flags & DCC_CHAR_PROJECTILE) ? COOP_WPLY_PROJ : 0;
+    if (p->m_state == &st_hurt && p->m_state_phase == 2 && p->m_state_timer != 0)
+        f |= COOP_WPLY_DIZZY;
+    return f;
+}
+
+/* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out
+   and the notes: 252): a mods/ unit keeps its retail size, and its neighbours their places */
+asm void coop_fx_echo_pad(void) {
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+}
+#else
 /* on the puppet's console: the same effects, at the puppet */
 void coop_particle_in(daPly_c *p, const CoopFx *fx) {
     const CoopPlayerState *st = (const CoopPlayerState *)((const u8 *)fx - 28);
@@ -185,6 +384,7 @@ void coop_particle_in(daPly_c *p, const CoopFx *fx) {
             coop_particle_start(c->kind, 0, c->pid & COOP_PTCL_ID_MASK, x, y, z, (c->pid & COOP_PTCL_DIR) ? &d : 0);
     }
 }
+#endif
 
 
 

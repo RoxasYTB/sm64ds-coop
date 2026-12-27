@@ -402,6 +402,9 @@ static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
         k->m_prev_angle.y = c;
         k->m_horz_speed = now;
     } else if (e->arg[0] == B4_CBUMP) {
+        daPly_c *h = coop_world_player(e->from);
+        if (h != 0) /* (its player was hurt there, whatever ours does here: handle_hit's burst, at its copy) */
+            ParticleFx::EffectSystem::new_simple(PTCL_CHIEF_CHILLY_HIT_PLAYER, h->m_pos.x, h->m_pos.y, h->m_pos.z);
         if (cur != B4C_CHASE && cur != B4C_TURN) {
             B4_ST(6);
             return;

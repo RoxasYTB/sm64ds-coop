@@ -440,8 +440,12 @@ static CoopWorldClass WCN(cls_) = {0, COOP_WCLK_LEN, COOP_WCF_TICK | COOP_WCF_AL
 static const CoopWorldClass *WCN(cls)(u16 profile) {
     return coop_wclk_is(profile) ? &WCN(cls_) : 0;
 }
-CoopLvPkg WCN(pkg) = {COOP_LV_MAGIC, COOP_WCN_NUM, {0, 0, 0}, WCN(cls), WCN(net_frame), 0, 0, 0, WCN(stream_out), WCN(stream_in)};
+#ifndef COOP_WCN_CLK
+#define COOP_WCN_CLK 0 /* (its level's fast-forward, CoopLvPkg.clk: RR's, w_clock_rr.inc) */
 #endif
+CoopLvPkg WCN(pkg) = {COOP_LV_MAGIC, COOP_WCN_NUM, {0, 0, 0}, WCN(cls), WCN(net_frame), 0, 0, 0, WCN(stream_out), WCN(stream_in), COOP_WCN_CLK};
+#endif
+#undef COOP_WCN_CLK
 #undef COOP_WCN_TAKE
 #undef WCN_H
 #undef WCN

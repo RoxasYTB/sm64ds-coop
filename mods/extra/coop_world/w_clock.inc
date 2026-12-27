@@ -688,6 +688,8 @@ extern "C" void coop_wclk_frame(void) {
 #define COOP_WCN_LV 28
 #define COOP_WCN_NUM 28
 #pragma section coop_lv28 begin
+#include "coop_world/w_clock_rr.inc" /* (G12 27/12: RR's turntables and flamethrowers jumped, its package's clk) */
+#define COOP_WCN_CLK coop_lv28_wclk_rr_clk
 #include "coop_world/w_clock_net.inc"
 #pragma section coop_lv28 end
 #undef COOP_WCN_LV

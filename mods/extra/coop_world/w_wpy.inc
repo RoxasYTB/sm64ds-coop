@@ -17,10 +17,10 @@
      a Yoshi's own state code), and both swallow it.
    - Its eggs have no id (B's package leaves PROFILE_YOSHI_EGG to us): they
      go by their thrower and a number. LAY makes the egg behind the puppet
-     (coop_eggs_lay: the meeting's own, eggs.inc); THROW sends it off from
-     there with its owner's target and heading, the base game's own flight
-     from then on (seek_homing, seek_straight) on every console, each death
-     going out as its KILL; BURST ends a copy a few frames later at most.
+     (coop_eggs_lay: the meeting's own, eggs.inc); THROW sends it off at the
+     puppet's hand height with its owner's target and heading, the base game's
+     own flight from then on (seek_homing, seek_straight) on every console, each
+     death going out as its KILL; BURST ends a copy a few frames later at most.
    - A copy pays nothing (its kind only): its coins, blue coin and silver
      star are born at its thrower's (CORE-API §2.6, §11.8), who claims its
      target and what it meets, so a kill's loot is born there too.
@@ -45,6 +45,7 @@ enum { COOP_WPY_IN, COOP_WPY_SPIT, COOP_WPY_GONE, COOP_WPY_EGG };
 #define COOP_WPY_ROOM      0x2400   /* the actors' heap's largest block kept above this by a copy (BoB, WF, SSL, RR in 4P) */
 #define COOP_WPY_DOOM      6        /* frames a copy in flight has left once its egg burst */
 #define COOP_WPY_EGGS      8        /* ours (one behind, the rest in flight) and the others' copies */
+#define COOP_WPY_HAND      FX32_CONST(70) /* an egg let go over its Yoshi's feet (its hand, the throw's frame 6) */
 #ifndef COOP_FAR_BELOW
 #define COOP_FAR_BELOW (-0x20000000) /* (coop_native/actor_fixes.inc's: y of a puppet parked below every level) */
 #endif
@@ -370,11 +371,16 @@ static void coop_wpy_level_in(const CoopWorldEv *e) {
         p->m_held_obj_queue[0] = 0;
     g->change_yegg_state(COOP_WPY_SEEK); /* (its own target here: its owner's in its place) */
     g->m_targeted_count = 0; /* (and that pick forgotten: a re-seek finding nothing would burst it at once) */
-    if (p->m_carry_matrix != 0) { /* (out of the puppet's hand, as update_model_matrix: from behind it, low, it met the slope) */
-        g->m_pos.x = g->m_prev_pos.x = p->m_carry_matrix->t.x << 3;
-        g->m_pos.y = g->m_prev_pos.y = p->m_carry_matrix->t.y << 3;
-        g->m_pos.z = g->m_prev_pos.z = p->m_carry_matrix->t.z << 3;
-    }
+    /* off at its puppet's hand height, as its egg there: held up in the hand through the throw,
+       let go at its frame 6. The puppet holds nothing (no carry matrix: update_bone_matrices), and
+       from behind it, low, its sphere met the ground at its first step and burst it (G7b). Its last
+       meeting with the ground there forgotten too: the held frames refresh it in the air there,
+       and seek_homing bursts on it (get_result_flag1) before its first step, seek_straight on a
+       wall's (is_on_wall) */
+    g->m_pos.x = g->m_prev_pos.x = p->m_pos.x;
+    g->m_pos.y = g->m_prev_pos.y = p->m_pos.y + COOP_WPY_HAND;
+    g->m_pos.z = g->m_prev_pos.z = p->m_pos.z;
+    g->m_with_mesh_clsn.m_sphere_clsn.flags = 0;
     g->mTargetId = x != 0 ? x->unique_id : 0;
     g->m_angle.y = g->m_prev_angle.y = (s16)coop_w_get16(e->arg + 3);
     g->m_flags |= ACTOR_FLAG_THROWN;

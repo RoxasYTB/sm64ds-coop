@@ -102,8 +102,13 @@ static u8 s_slot_out, s_slot_aid; /* the next slice we send: its index, whose (h
    One link for 2 to 4 players (the user's choice, 2026-12-07: one code to
    keep, not a 2-player one besides): every host makes this one. The
    2-player link's code is still there, unused, until it goes. */
+/* (dead, l39) coop_four_menu and coop_four_reset: in the title's overlay (OV007, tools/fast_mod_build.py
+   OV_SECTIONS), the title's alone (coop_menu_hook, coop_title_quit: coop_native/title.inc); their data resident */
+#pragma define_section coop_ov007 ".coop_ov007" ".coop_ov007_bss" RWX
+#pragma section coop_ov007 begin
 extern "C" void coop_four_menu(void) {
 }
+#pragma section coop_ov007 end
 extern "C" int coop_want_four(void) {
     return 1;
 }
@@ -1008,7 +1013,7 @@ extern "C" u8 coop_chars_67(void) {
     return v;
 }
 /* (coop_join_char, coop_my_lobby_char and coop_lobby_char: in the lobby scene's
-   overlay, ov075, tools/fast_mod_build.py OV075_SECTIONS: only the lobby's
+   overlay, ov075, tools/fast_mod_build.py OV_SECTIONS: only the lobby's
    screen code asks them, lobby.inc, hooks.inc and coop_anim.cpp's, all there) */
 #pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
 #pragma section coop_rmui begin
@@ -1191,6 +1196,7 @@ extern "C" int coop_wm_down_wait(int ms) {
     return s_wm_down != 0;
 }
 /* this file's link state as at boot (a new HOST or JOIN after a quit) */
+#pragma section coop_ov007 begin
 extern "C" void coop_four_reset(void) {
     int i;
     MI_CpuClear8(s_recv_4, sizeof(s_recv_4));
@@ -1223,3 +1229,4 @@ extern "C" void coop_four_reset(void) {
     s_transfer_seq = 0;
 #endif
 }
+#pragma section coop_ov007 end

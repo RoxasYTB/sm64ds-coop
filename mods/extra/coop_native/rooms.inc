@@ -590,7 +590,7 @@ extern "C" int coop_rooms_enter(void) {
    loaded whenever the screen can be up, poisoned in a level), not in the
    resident binary (1.3.8: a level's heap as 1.3.7's). Resident: the tick, the
    beacons and scans, coop_rm_screen_off, the preview, the browse's head
-   (tools/fast_mod_build.py OV075_SECTIONS). No const in there: a const goes
+   (tools/fast_mod_build.py OV_SECTIONS). No const in there: a const goes
    to .rodata, resident. */
 static void *s_ui_p;        /* the buffers while the screen is up (0 off) */
 static volatile u8 s_rs_on; /* 0 off, 1 asked (OBJ hidden a frame), 2 up */

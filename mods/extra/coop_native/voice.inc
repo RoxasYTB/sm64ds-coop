@@ -336,6 +336,7 @@ extern "C" void coop_save_sync(u8 *mine, u8 peer, int inStage) {
    (results 3..5 without the green mode) starts as the co-op host. */
 #include "menu/core/menu_state.h"
 extern void *s_cursor; /* ov007's Ov007Cursor (unit020b2cdc): its first word is its state machine */
+#pragma section coop_ov007 begin /* (OV007's alone: coop_menu_hook, title.inc) */
 static int coop_menu_no_solo(int result) {
     MenuMenuState *cs;
     if (s_cursor != 0 && (cs = *(MenuMenuState **)s_cursor) != 0) {
@@ -348,3 +349,4 @@ static int coop_menu_no_solo(int result) {
         coop_set_save_select_green(1);
     return result;
 }
+#pragma section coop_ov007 end

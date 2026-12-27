@@ -296,6 +296,14 @@ static int coop_b4_ots_anim(daOts_c *o) {
             return k;
     return 0;
 }
+/* (dead, l39) daOts_c's hooks (mods/bully_base.cpp: OV064, the Bullies' bank) and what they alone call: in
+   OV064 (tools/fast_mod_build.py OV_SECTIONS), not resident. Every reference to them comes from OV064
+   (move/movescan.py on l38: coop_b4_ots_floor_a from daOts_c::StepProc, coop_b4_ots_contact_a from
+   daOts_c::behavior_common); none from a table, a pointer or a hook of ours: they run only with OV064 loaded.
+   Code only (s_b4, s_b4dk: resident). The regions below: coop_b4_ots_by and coop_b4_minion stay out (the
+   events' code and w_b4_lv.inc call them). */
+#pragma define_section coop_ov064 ".coop_ov064" ".coop_ov064_bss" RWX
+#pragma section coop_ov064 begin
 static int coop_b4_ots_shared(daOts_c *o) {
     if (o->actor_id_value != PROFILE_BOSS_DONKETU && o->actor_id_value != PROFILE_ICE_DONKETU)
         return 0;
@@ -313,6 +321,7 @@ static CoopWid coop_b4_dk(daOts_c *o) {
         return COOP_WID_NONE;
     return coop_world_wid(o);
 }
+#pragma section coop_ov064 end
 
 /* (WP-S's camera rule) a boss Bully's last hitter, aid: its mark (COOP_ACTOR_CINE), which its star takes
    as it comes out (coop_native/cine.inc: the star's cinematic on that player's console alone). The
@@ -321,6 +330,7 @@ static void coop_b4_ots_by(daOts_c *o, int aid) {
     if (o->actor_id_value != PROFILE_DONKETU)
         COOP_ACTOR_CINE(o) = (u8)((COOP_ACTOR_CINE(o) & ~7) | (aid + 1));
 }
+#pragma section coop_ov064 begin
 /* check_floor_death, its fall its decider's alone (bully_base.cpp's, + B4_DIE, B4_LAVA on its id w): a
    boss's, the authority's */
 static void coop_b4_ots_floor(daOts_c *o, CoopWid w) {
@@ -422,6 +432,7 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     if (code == B4_KNOCK)
         s_b4.lock = COOP_B4_LOCK;
 }
+#pragma section coop_ov064 end
 /* one of the Big Bully's three in a session: k 1..3 by where it came out (the ring of
    daBDonketu_c::init_resources: 0, 120, 240 degrees, 500 units out), its Big Bully in *boss; 0: not one */
 static int coop_b4_minion(daOts_c *o, daOts_c **boss) {
@@ -437,6 +448,7 @@ static int coop_b4_minion(daOts_c *o, daOts_c **boss) {
     dz = (o->tail().m_home_pos.z - b->tail().m_home_pos.z) >> 12;
     return dz < 0 ? 1 : dx > 0 ? 2 : 3;
 }
+#pragma section coop_ov064 begin
 /* (bully_base.cpp's behavior_common: its check_mario_collision) our player's contact with a boss Bully
    or one of the Big Bully's three, and its answer out; the others' retail */
 static void coop_b4_ots_contact_h(daOts_c *o) {
@@ -485,6 +497,7 @@ static void coop_b4_ots_floor_h(daOts_c *o) {
         coop_b4_send(coop_world_wid(boss), arg, 7);
     }
 }
+#pragma section coop_ov064 end
 
 /* the snapshot: x, y, z, angle >> 8, course >> 8, speed, speed y (units), state | hops << 3 | anim << 5, timer */
 static void coop_b4_bully_put(const dActor_c *a, u8 *d) {
@@ -738,8 +751,10 @@ static void coop_b4_frame(void) {
 #pragma push /* (HOOKS.md thumb: an ARM zone, the state before it back after) */
 #pragma thumb off
 #pragma dont_inline on
+#pragma section coop_ov064 begin /* (OV064 too: above) */
 extern "C" void coop_b4_ots_contact_a(daOts_c *o) { coop_b4_ots_contact_h(o); }
 extern "C" void coop_b4_ots_floor_a(daOts_c *o) { coop_b4_ots_floor_h(o); }
+#pragma section coop_ov064 end
 #pragma dont_inline reset
 #pragma pop
 

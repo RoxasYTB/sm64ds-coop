@@ -94,7 +94,7 @@ s32 g_coop_b4_dbg[8];
 
 /* CoopWorldEv.arg[0] of a COOP_WEV_CLASS about one of these */
 enum {
-    B4_KNOCK = 0x41,  /* (a Bully) knocked back: [1] walk anim (1) | our frame << 1, [2] its course >> 8,
+    B4_KNOCK = 0x41,  /* (a Bully) knocked back: [1] walk anim (1), [2] its course >> 8,
                          [3] its speed (units), [4..7] x, z where it was (units) */
     B4_MEGA = 0x42,   /* (a Bully) sent flying by a mega player: [1] its aid, [2..3] its course */
     B4_DIE = 0x43,    /* (a Bully, its decider: a boss's, the authority) in a pit (1), or gone long ago
@@ -168,7 +168,12 @@ static void coop_b4_get_xyz(const u8 *d, FxVec3 *p) {
 static s32 coop_b4_adiff(s16 a, s16 b) { s16 d = (s16)(a - b); return d < 0 ? -d : d; }
 /* FX_MUL without the 64-bit product (Thumb: no smull, and no _ll_mul in the link): |a| < 2^27, |b| <= 1.0 */
 static s32 coop_b4_fxmul(s32 a, s32 b) { return ((a >> 4) * (b >> 4)) >> 4; }
-/* our frames since the sender's (its low 7 bits): the frames its copy ran on since, about */
+/* a Bully's knock (B4_KNOCK): our frames since the sender's hit, about: the link's way, as the core's snapshots
+   (coop_w_snap_in's 2), never our F against the sender's: F differs by up to 6 frames between consoles (k7b4c4, 4J:
+   its decider put him 6 frames too far down his slide, a witness 377 in a frame; A2, 2J: the frames really gone by
+   put him where the hitter's console had him, 1 unit off) */
+#define COOP_B4_AGE 2
+/* our frames since the sender's (its low 7 bits): the frames its copy ran on since, about (Chief Chilly's B4_CHIT) */
 static s32 coop_b4_age(u32 f7) {
     s32 age = (s32)((u32)(s_w.s.F + 1 - f7) & 0x7f);
     return age > 20 ? 20 : age;
@@ -191,6 +196,10 @@ static void coop_b4_put_at(dActor_c *a, s32 x0, s32 z0, s16 c, s32 d) {
     s32 ex = x - a->m_pos.x, ez = z - a->m_pos.z;
     if (coop_w_abs(ex) + coop_w_abs(ez) > (600 << 12))
         return; /* (far off here: the snapshots bring it) */
+    if (a->actor_id_value != PROFILE_KING_DONKETU && !coop_world_decides(a)) {
+        ex >>= 1; /* (a Bully on a console that only watches it: half the way now, its decider's snapshots the rest; */
+        ez >>= 1; /*  k7b4c3, 3J: the whole way was 287 in a frame there; Chief Chilly's as before) */
+    }
     a->m_pos.x += ex; a->m_pos.z += ez;
     a->m_prev_pos.x += ex; a->m_prev_pos.z += ez;
 }
@@ -402,7 +411,7 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
         return;
     coop_b4_ots_by(o, s_w.s.me & 3);
     arg[0] = (u8)code;
-    arg[1] = (u8)((coop_b4_ots_anim(o) == B4_OTS_WALK ? 1 : 0) | (u32)(s_w.s.F & 0x7f) << 1);
+    arg[1] = (u8)(coop_b4_ots_anim(o) == B4_OTS_WALK ? 1 : 0);
     arg[2] = (u8)((u16)o->m_prev_angle.y >> 8);
     arg[3] = (u8)((u32)o->m_horz_speed >> 12);
     coop_w_put16(arg + 4, (u32)(o->m_pos.x >> 12));
@@ -537,7 +546,7 @@ static int coop_b4_knock_in(daOts_c *o, const CoopWorldEv *e) {
     if (t.m_state == daOts_c::STATE_KNOCKED_BACK)
         return 0;
     coop_b4_ots_by(o, e->from);
-    d = coop_b4_slide((s32)e->arg[3] << 12, t.m_horz_decel, coop_b4_age(e->arg[1] >> 1), &now);
+    d = coop_b4_slide((s32)e->arg[3] << 12, t.m_horz_decel, COOP_B4_AGE, &now);
     coop_b4_put_at(o, coop_b4_g16(e->arg + 4) << 12 | 0x800, coop_b4_g16(e->arg + 6) << 12 | 0x800, c, d);
     o->m_prev_angle.y = c;
     o->m_horz_speed = now;

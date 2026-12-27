@@ -74,14 +74,16 @@ static void coop_wtake_class(const CoopWorldEv *e) {
     u32 k, sl;
     if (a == 0)
         return;
-    /* another's free take of a coin (an ask is not here; a verdict, arg[0] 1, is the authority's word): its
-       sender's coins (its count before it, arg[2-3]) plus the coin's 1, 2 or 5 (yellow, red, blue), now, as its
-       blob sets them later (31 parts: up to 2.5 s, sc3 27/12, G12's coins row). A set, not an add: a take heard
-       after its blob gives the blob's number again, never one more (num_coins, all players' coins, makes the 100
-       coins' star at our own take). Its red coins wait for the blob. No 100 coins' star here (WP-S: the taker's
-       BORN comes after this event; coop_wps_h100 at the blob). e->from: < 4 (coop_world_in's aid) */
+    /* another's take of a coin, free or its verdict (an ask is not here): its taker's (arg[1]) coins, its count
+       before it (arg[2-3]: a free take's sender's; a verdict's, its asker's, 0xffff when another's take came
+       first and told them, nk2 27/12: G12's coins row 2.3-2.8 s after a disputed take) plus the coin's 1, 2 or 5
+       (yellow, red, blue), now, as its blob sets them later (31 parts: up to 2.5 s, sc3 27/12). A set, not an
+       add: a take heard after its blob gives the blob's number again, never one more (num_coins, all players'
+       coins, makes the 100 coins' star at our own take). Its red coins wait for the blob. No 100 coins' star
+       here (WP-S: the taker's BORN comes after this event; coop_wps_h100 at the blob). Slot 0 is ours: our own
+       collect counts it */
     k = a->actor_id_value - PROFILE_COIN;
-    if (e->arg[0] == 0 && k < 3u && (sl = s_w.s.slot[e->from]) < 4)
+    if (k < 3u && e->arg[1] < 4 && *(const u16 *)(e->arg + 2) != 0xffff && (sl = s_w.s.slot[e->arg[1]]) - 1 < 3u)
         g_num_coins[sl] = (short)(*(const u16 *)(e->arg + 2) + 1 + k + (k & 2));
     if (coop_take_in(a, e->arg[1]))
         return;
@@ -111,9 +113,9 @@ static void coop_wtake_verdict(const CoopWorldEv *e) {
     g_coop_cine_ctx = 0; /* (WP-S: its payout is its taker's own action, not its sender's: a star it makes is its cinematic) */
     coop_wtake_class(e);
 }
-/* the authority: aid takes w (ask: it waits for the answer). The first take stands: its aid (-1: ours could
-   not go out, not now) */
-static int coop_wtake_decide(CoopWid w, int aid, int ask) {
+/* the authority: aid takes w (ask: it waits for the answer; cnt: its coins before it). The first take stands:
+   its aid (-1: ours could not go out, not now) */
+static int coop_wtake_decide(CoopWid w, int aid, int ask, u32 cnt) {
     dActor_c *a = coop_world_find(w);
     u32 uid = a != 0 ? a->unique_id : 0;
     CoopWTake *b = 0;
@@ -143,6 +145,8 @@ static int coop_wtake_decide(CoopWid w, int aid, int ask) {
     } else if (b->aid == aid && !ask)
         return aid;
     coop_wtake_ev(&v, w, 1, b->aid);
+    *(u16 *)(v.arg + 2) = (u16)(fresh ? cnt : 0xffff); /* (its asker's coins: it takes it; else another's take
+                                                         came first, it told them) */
     if (!coop_world_send(&v) && b->aid == me) {
         b->on = (u8)!fresh; /* (our own ask's verdict: as if not heard yet) */
         return -1;
@@ -169,7 +173,7 @@ extern "C" int coop_world_take(dActor_c *a) {
         }
     }
     if (coop_world_am_authority()) {
-        aid = coop_wtake_decide(w, me, near);
+        aid = coop_wtake_decide(w, me, near, (u16)g_num_coins[0]);
         if (aid < 0)
             return 0; /* (the queue full: again at the next touch) */
         near = aid != me;
@@ -192,7 +196,7 @@ static void coop_world_take_in(const CoopWorldEv *e) {
     if (e->arg[1] != COOP_WTAKE_ASK)
         coop_wtake_class(e); /* (another's free take; an ask is for the authority only) */
     if (coop_world_am_authority())
-        coop_wtake_decide(e->wid, e->from, e->arg[1] == COOP_WTAKE_ASK);
+        coop_wtake_decide(e->wid, e->from, e->arg[1] == COOP_WTAKE_ASK, *(const u16 *)(e->arg + 2));
 }
 /* each frame (coop_world_pkg_frame) */
 static void coop_wtake_frame(void) {

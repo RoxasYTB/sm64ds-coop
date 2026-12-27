@@ -150,10 +150,14 @@ static void coop_wr_nk_post(daRNk_c *k) {
         WRST(18);
     }
     if (st == daRNk_c::STATE_RACE && sp >= COOP_WR_NK_RUN && !s_wr.launched && dec) {
-        coop_wr_race_new(me, (u16)coop_world_clock()); /* (our player said yes: the race is ours) */
+        /* our player said yes: the race is ours, from our timer's start (0 at a yes here). A race run alone
+           (retail's: no session) when a session comes: its frames so far back on the clock, or its START at
+           the session's start and a newcomer's timer from there (wrb2, 27/12: 2P, 272 and 1076 frames short) */
+        u32 ran = g_race_timer.m_is_running ? (u32)g_race_timer.get_time() / 17506 : 0; /* (race_timer.inc's TPF) */
+        coop_wr_race_new(me, (u16)((u32)coop_world_clock() - ran));
         s_wr.applied = 1;
         coop_wr_send_clk(COOP_WR_C_START, me, s_wr.startClk);
-        coop_log(544, me, s_wr.startClk, 0);
+        coop_log(544, me, s_wr.startClk, (s32)ran);
     }
     if (dec && st == daRNk_c::STATE_POST_RACE_TALK && sp >= COOP_WR_NK_RESULT_END && !s_wr.resultOut && s_wr.launched) {
         u8 won = k->m_player_won != 0;

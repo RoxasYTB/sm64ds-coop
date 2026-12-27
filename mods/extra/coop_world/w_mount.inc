@@ -21,7 +21,12 @@
    lower aid's; the other lets go. Its wake (a climber at its tree) is its
    waker's: out with its anchor (COOP_WPH_OWL_WAKE), the copies elsewhere
    wake there, the waker's puppet the one they wait on to talk (G7a: a
-   puppet never talks here).
+   puppet never talks here). Asleep, it takes the height of its nearest
+   player if climbing (update_dormant), and a puppet never climbs here: a
+   climber's console claims it, and asleep its snapshots go out too, a
+   player near it or not (COOP_WCF_ALWAYS: CCM's is 8,000 units from its
+   trees), so every console has its decider's height (G12's scanner, CCM
+   4P, 27/12: 67.6 s at two heights, unseen, its wake then from there).
    Its talk is its talker's console's (the owner from then, a claim); the
    others show it turned to the talker's puppet. Its hover (a random wander)
    comes from its decider's snapshots (COOP_WCF_NEAREST, claimed by a touch,
@@ -150,7 +155,7 @@ extern daOwl_c::MachineState s_owl_talk_state;
 extern daOwl_c::MachineState s_carrying_state;
 extern daOwl_c::MachineState s_owl_return_state;
 #define COOP_WPH_OWL_SNAP    13 /* x, y, z (s16 units), its angle y, its wander's >> 8, state | talk << 3, opacity, timer, bob >> 8 */
-#define COOP_WPH_OWL_EVERY   8  /* frames between two snapshots while it hovers (and one at each change) */
+#define COOP_WPH_OWL_EVERY   8  /* frames between two snapshots while it hovers or sleeps (and one at each change) */
 #define COOP_WPH_OWL_OPAQUE  0x1f
 #define COOP_WPH_OWL_DONE    2  /* its talk over (hoot.cpp's TALK_DONE): any player may grab it */
 #define COOP_WPH_OWL_STEP    5  /* units a frame it hovers (update_hover) */
@@ -161,7 +166,7 @@ typedef struct CoopWphOwl {
     u8 rider;           /* whose player hangs from it here (COOP_AID_NONE: nobody) */
     u8 anchorOk;        /* ax..az: its anchor, from its wake */
     u8 told;            /* the members its wake went to (a bit an aid) */
-    u8 snapSt, pad;     /* its state | talk in our last snapshot */
+    u8 snapSt, climbed; /* its state | talk in our last snapshot; asleep, our player followed (its climb claimed it) */
     s16 ax, ay, az;     /* its anchor (units) */
     s32 snapF;          /* our last snapshot's frame */
     CoopWphRef ref;
@@ -248,8 +253,8 @@ static int coop_wph_owl_want(const dActor_c *a) {
     const daOwl_c *o = (const daOwl_c *)a;
     CoopWphOwl *r = coop_wph_owl_rec(coop_world_wid(a), 0);
     int st = coop_wph_owl_st(o);
-    if (st != COOP_WPH_OS_HOVER && st != COOP_WPH_OS_TALK)
-        return 0; /* (asleep: nothing shown; carrying: its rider's records; going home: the same everywhere) */
+    if (st > COOP_WPH_OS_TALK)
+        return 0; /* (asleep, hovering, talking: sent; carrying: its rider's records; going home: the same everywhere) */
     return r == 0 || (u8)(st | (o->m_talk_state & 3) << 3) != r->snapSt || (u32)(s_w.s.F - r->snapF) >= COOP_WPH_OWL_EVERY;
 }
 static void coop_wph_owl_take(dActor_c *a, const u8 *d, s32 age) {
@@ -261,9 +266,9 @@ static void coop_wph_owl_take(dActor_c *a, const u8 *d, s32 age) {
     u8 p[COOP_WSNAP_POS];
     if (r == 0 || st == COOP_WPH_OS_CARRY || st == COOP_WPH_OS_NONE)
         return; /* (in its rider's hands: the records say where) */
-    if (sst != COOP_WPH_OS_HOVER && sst != COOP_WPH_OS_TALK)
-        return;
-    if (st == COOP_WPH_OS_DORMANT) { /* awake there, asleep here (a wake not seen: a member come late) */
+    if (sst > COOP_WPH_OS_TALK || (sst == COOP_WPH_OS_DORMANT && st != COOP_WPH_OS_DORMANT))
+        return; /* (carrying, going home, or asleep there and awake here: nothing to take; asleep at both: on below, its place) */
+    if (st == COOP_WPH_OS_DORMANT && sst != COOP_WPH_OS_DORMANT) { /* awake there, asleep here (a wake not seen: a member come late) */
         if (!r->anchorOk) {
             r->ax = (s16)coop_w_get16(d);
             r->ay = (s16)coop_w_get16(d + 2);
@@ -329,6 +334,15 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     CoopWid w = r->w;
     u8 dec = coop_wph_decider(w), here;
     ours = p0 != 0 && p0->m_held_obj == (dActor_c *)o && p0->is_state(daPly_c::s_state_owl);
+    if (st == COOP_WPH_OS_DORMANT) { /* asleep: our player up a tree, its nearest (update_dormant's): one claim a climb */
+        here = p0 != 0 && o->m_talk_target == p0; /* (followed at the last stage: set there each frame, cleared here) */
+        if (here) {
+            if (!r->climbed)
+                coop_world_claim(w); /* (once: a nearer one's handover, or two climbing at once, settled for that climb) */
+            o->m_talk_target = 0;
+        }
+        r->climbed = here;
+    }
     for (k = 0; k < 4; k++)
         if (coop_wph_pup(k) != 0 && s_w.pup[k].heldWid == w && (theirs < 0 || k == dec))
             theirs = k;

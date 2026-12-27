@@ -16,7 +16,9 @@ extern "C" u8 g_num_players;
 /* A kill the sync makes (the world transfer, an object gone over there) of
    an actor a player has: in Yoshi's mouth, in its hands, on its tongue, the
    one it rides or that holds it. Killed now, that player's pointer would
-   dangle (the next frame reads it: a data abort). It goes once let go. */
+   dangle (the next frame reads it: a data abort). It goes once let go.
+   (Not static: coop_world's packages kill with it too, a Spiny dead by a
+   member's word in w_g7a_foes.inc.) */
 #define COOP_KILL_N 8
 static dActor_c *s_kill_a[COOP_KILL_N];
 static u32 s_kill_u[COOP_KILL_N];
@@ -33,7 +35,7 @@ static int coop_player_has(const dActor_c *a) {
     return 0;
 }
 static void coop_sanbo_cut(dActor_c *a); /* (a Pokey's part out of its chain first) */
-static void coop_sync_kill(dActor_c *a) {
+void coop_sync_kill(dActor_c *a) {
     int i;
     if (!coop_player_has(a)) {
         coop_sanbo_cut(a);

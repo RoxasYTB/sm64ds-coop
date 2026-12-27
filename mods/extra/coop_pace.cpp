@@ -861,10 +861,12 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    1312 more in lean for l14, the lobby's 1312 bytes out of the resident code: lean's
    arena stays at l13's 0x02180420 for the heap test (l13phm: with lean's arena 32
    bytes up, a console lost a block of about 1460 bytes in HMC); the release takes them.
+   1312 less in lean for l15: lean's heap takes them too, as that block comes and goes from
+   one pass to the next on one ROM (l9, l10, l13, l14), whatever the arena.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[1324] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
 #else

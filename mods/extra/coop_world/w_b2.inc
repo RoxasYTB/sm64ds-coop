@@ -39,6 +39,7 @@
 #include "game/actors/enemy/bob_omb.h"
 #include "game/actors/enemy/whomp.h"
 #include "game/actors/boss/goomboss.h"
+#include "msl/msl_core.h"
 #include "game/actors/boss/eyerok.h"
 #include "game/actors/boss/wiggler.h"
 #include "game/camera/camera.h"
@@ -58,6 +59,12 @@ extern "C" void sound_set_range0(void);
 #define B2_TALK    0xb1 /* arg[1] B2_TALK_*, arg[2] 0 its talk began, 1 its talk is over (the sender's player talked) */
 #define B2_GRAB    0xb2 /* King Bob-omb took the sender's player in his hands */
 #define B2_PATTERN 0xb3 /* Eyerok's body: arg[1] s_fight_phase, arg[2] its body state (4..9: s_body_patternN_state) */
+#define B2_KNOCK   0xb4 /* his knockback, its hit's console's (after its B2_HURT): the Goomboss's, arg[1] B2_KNOCK_*, arg[2]
+                           his size after (his HP); King Bob-omb's (a blast), arg[2] his HP after */
+#define B2_KNOCK_BACK 1 /* hit from behind (retail: ANIM_DAMAGE_B, knocked on along his walk; else from the front, back) */
+#define B2_KNOCK_DIR  2 /* his m_direction +1 (else -1) */
+#define B2_KNOCK_ON   0x80 /* (CoopB2.knock: one came; bits 2-3 the HP it is for) */
+#define B2_STOP    0xb5 /* the Wiggler's stop where its head hurt a player, its console's: arg[1] its HP (m_health - 1) */
 #define B2_HURT_HIT   0
 #define B2_HURT_RESET 1 /* (King Bob-omb at home, alone long enough: retail's full HP back, the authority's) */
 #define B2_TALK_INTRO  1
@@ -67,9 +74,8 @@ extern "C" void sound_set_range0(void);
 #define B2_SNAP 12      /* x, y, z (units) 0-5, angle 6-7, HP of parts 0..2 8-10, flags 11 */
 #define B2_SNAP_INTRO 1 /* flags: its intro talk is over (Eyerok: its body awake) */
 #define B2_LOOK 16      /* frames between two looks for a boss not yet followed */
-#define B2_KINGS 1 /* the kings in the build, each once the lab has tried him: 1 King Bob-omb (BoB), 2 King Whomp
-                       (WF), 3 both. King Whomp out (the bot's wf.tower can not reach him yet): his package out of
-                       the build, WF as with the core alone */
+#define B2_KINGS 3 /* the kings in the build, each once the lab has tried him: 1 King Bob-omb (BoB), 2 King Whomp
+                       (WF), 3 both. King Whomp in for the lab's bot (the routes package's wf.tower, 5c877cf) */
 #define B2_HOLD_MAX 300 /* frames a talk of another console's may hold a boss here (then it goes on) */
 #define B2_FAR (400 << 12) /* a snapshot this far off (fx32, |x|+|y|+|z|): put there at once */
 #define B2_HOLD_SUB 0x40 /* (a sub-state none of their steps has: their update does nothing) */
@@ -77,7 +83,7 @@ extern "C" void sound_set_range0(void);
 enum { B2_KBO = 1, B2_KW, B2_KK, B2_EYE, B2_WIG };
 
 /* what we follow of a level's boss (its level part's g_coop_b2_NN, in that overlay's bss: 0 at each
-   load; the lab reads it at the xMAP's address while that level runs): 28 bytes, 40 in debug builds */
+   load; the lab reads it at the xMAP's address while that level runs): 32 bytes (29 used), 40 in debug builds */
 struct CoopB2 {
     u16 wid;            /* 0  (kind 0: none followed) */
     u8 kind;            /* 2  B2_* (0: none) */
@@ -108,6 +114,8 @@ struct CoopB2 {
     u8 cine;            /* 26 (36 in debug builds) the camera rule: its cinematic's trigger, aid + 1 (0: none), its mark
                                  for its next update (coop_b2_cine_put) */
     u8 waker;           /* 27 (37) Eyerok: its wake's trigger, aid + 1 (0: asleep; two wakes: the lower aid's) */
+    u8 knock;           /* 28 (38) his last knockback as its hit's console played it (B2_KNOCK: B2_KNOCK_ON, the HP it is
+                                 for in bits 2-3; the Goomboss: its side, his direction (B2_KNOCK_*); 0: none came) */
 };
 #define B2_SENT_INTRO      1
 #define B2_SENT_INTRO_END  2
@@ -119,7 +127,8 @@ struct CoopB2 {
 #if COOP_DEBUG
 /* the lab's: 0 events out 1 bosses followed 2 snapshots taken 3 events taken 4 copies brought down
    5 remote throws (bumped) 6 held by a remote player 7 talks of a puppet passed 8 grabs of a puppet
-   9 intros of a puppet 10 patterns taken 11 snapshots put at once 12 hits out 13 tests */
+   9 intros of a puppet 10 patterns taken 11 snapshots put at once 12 hits out 13 tests
+   14 blasts on King Bob-omb not his hit here (another player's Bob-omb) 15 the Wiggler's stops taken (B2_STOP) */
 u32 g_coop_b2_st[16];
 #define B2ST(i) (g_coop_b2_st[i]++)
 /* the lab's test word (lab cmd 6): cmd | part << 8: 1 a hit decided here, on the boss's part,
@@ -194,7 +203,12 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_WIG_DAMAGE 5
 #define B2_WIG_DAMAGETALK 6
 #define B2_WIG_DEAD 7
+#define B2_WIG_DAMAGE_STOP 8 /* (its head hurt a player: 8 stop, 9 its 90 frames' wait, 10 its walk again) */
+#define B2_WIG_DAMAGE_START 10
+#define B2_WIG_PLACED (1u << 0 | 1u << B2_WIG_MOVE_START | 1u << B2_WIG_MOVE | 1u << B2_WIG_DAMAGE | 1u << B2_WIG_DAMAGETALK | \
+                       1u << B2_WIG_DAMAGE_STOP | 1u << 9 | 1u << B2_WIG_DAMAGE_START) /* (its states its snapshots place) */
 #define B2_WIG_START_MAX 30 /* frames its walk start may wait for a puppet's held step (retail: ~18 for its talker) */
+#define B2_WIG_AIM_HOLD 30 /* frames a copy's own turn pick waits after a snapshot (its decider's aim meanwhile) */
 
 static int coop_b2_puppet(const daPly_c *p) { return p != 0 && coop_world_is_puppet((const dActor_c *)p); }
 static void coop_b2_send(CoopWid w, u8 code, u8 a1, u8 a2, u8 a3) {
@@ -457,8 +471,9 @@ static int coop_b2_kbo_st(daBombking_c *k) { /* (B2_KST_N: none of them) */
 }
 static void coop_b2_kbo_set(daBombking_c *k, int st) { k->king_bob_omb_set_state(k_b2_kbo_st[st]); }
 /* down to hp by his own landing: a hop in place, his HP one more (the
-   landing's sounds, dust, damage and, at 0, his defeat talk) */
-static void coop_b2_kbo_force(daBombking_c *k, int hp) {
+   landing's sounds, dust, damage and, at 0, his defeat talk); by a blast (its console's B2_KNOCK for that HP
+   came): retail's knockback, its hops at that console's place (coop_lv06_b2_take) */
+static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
     int st = coop_b2_kbo_st(k);
     if (B2_KBO_IN(st, B2_KBO_HANDS)) {
         if (hp > 0) /* (a player in his hands: no hop, his HP only) */
@@ -473,6 +488,14 @@ static void coop_b2_kbo_force(daBombking_c *k, int hp) {
         return;
     }
     k->m_health = hp + 1;
+    if ((s->knock & B2_KNOCK_ON) && ((s->knock >> 2) & 3) == hp) {
+        /* (set from the frame hook, before his update: his tick_knockback, before update_pos, would see last frame's
+           ground and land at once; enter_thrown clears it, enter_knockback does not) */
+        k->m_with_mesh_clsn.clear_ground_flag();
+        coop_b2_kbo_set(k, B2_KST_KNOCKBACK); /* (enter_knockback: his HP one less, his first hop) */
+        B2ST(4);
+        return;
+    }
     coop_b2_kbo_set(k, B2_KST_THROWN);
     k->m_horz_speed = 0; /* (in place) */
     B2ST(4);
@@ -480,14 +503,16 @@ static void coop_b2_kbo_force(daBombking_c *k, int hp) {
 /* a blast is his hit on its Bob-omb's console only (retail's check_knockback_hit takes any): each copy
    of him throws its own Bob-ombs at its nearest player, a puppet too. A Bob-omb's player is its
    m_chase_player (retail's chase): who carried or kicked it last, else whom it chases */
+#define B2_BMB_MAX_HIT_STATE 2 /* (bob_omb.cpp BMB_MAX_HIT_STATE: a kick past that state does nothing) */
 static void coop_b2_bmb_own(dActor_c *a) {
     daBmb_c *b = (daBmb_c *)a;
     dActor_c *p;
     if (a == 0 || a->actor_id_value != PROFILE_BOMBHEI)
         return;
     p = (dActor_c *)b->m_carrier;
-    if (p == 0 && (b->md_cc_c.hit_flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) != 0)
-        p = dActor_c::find_with_id(b->md_cc_c.other_owner); /* (its kick, its update's next) */
+    if (p == 0 && (b->md_cc_c.hit_flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) != 0 &&
+        b->m_state >= 0 && b->m_state <= B2_BMB_MAX_HIT_STATE)
+        p = dActor_c::find_with_id(b->md_cc_c.other_owner); /* (its kick, its update's next: one it takes) */
     if (p != 0 && p->actor_id_value == PROFILE_PLAYER)
         b->m_chase_player = (daPly_c *)p;
 }
@@ -516,6 +541,7 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     /* his retail reset at home, alone long enough (full HP, his intro again): out as the authority's */
     if (st == B2_KST_INACTIVE && k->m_health == B2_KBO_HP && s->hp[0] < B2_KBO_HP && coop_world_am_authority()) {
         s->hp[0] = B2_KBO_HP;
+        s->knock = 0; /* (a knockback of before: none of these HP) */
         coop_b2_send(s->wid, B2_HURT, 0, B2_KBO_HP, B2_HURT_RESET);
     }
     /* a remote throw's landing is its thrower's to count */
@@ -538,6 +564,10 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     if (st == B2_KST_HELD && k->m_held_actor != 0) {
         int h = coop_world_aid_of((const dActor_c *)k->m_held_actor);
         s->holder = h >= 0 ? (u8)h : COOP_AID_NONE;
+        /* his talker his last holder, as retail makes it the last player he threw: his defeat's talk, then his
+           star, that of the player whose throw beat him (the lab, b2-s32: Luigi's from the intro, Mario's throw,
+           Luigi's console took the star's camera) */
+        k->m_talking_player = k->m_held_actor;
     }
     /* our player in his hands: ours to say (the victim decides) */
     if (st == B2_KST_GRAB_PLAYER && k->m_held_actor == ours && ours != 0) {
@@ -593,14 +623,30 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
             B2ST(7);
         }
     }
-    /* his decider is the authority again once he is down (G5's claim made the holder his) */
-    if (st != B2_KST_HELD && st != B2_KST_THROWN && coop_world_owner(s->wid) == me && !coop_world_am_authority()
+    /* his decider is the authority again once he is down (G5's claim made the holder his; a blast of ours, us
+       till he is up) */
+    if (st != B2_KST_HELD && st != B2_KST_THROWN && st != B2_KST_KNOCKBACK && coop_world_owner(s->wid) == me &&
+        !coop_world_am_authority()
 #ifdef COOP_WH_GRAB
         && coop_world_held_pinned(s->wid) < 0
 #endif
     )
         coop_world_give(s->wid, coop_world_authority());
-    s->st = (u8)coop_b2_kbo_st(k); /* (as he is now: an enter of his may have moved him on) */
+    /* the camera rule: his star (born in his update, tick_defeated once his talker's talk is over) his talker's
+       (retail: his last holder; another's: our camera as his update found it) */
+    st = coop_b2_kbo_st(k); /* (as he is now: an enter of his may have moved him on) */
+    /* his knockback by our blast (its B2_HURT out just now): his copies hop it too, at our place, ours to decide
+       till he is up (retail's hops turn at random near the arena's centre, each console its own; the lab, b2-s32:
+       knocked back here, in place there, 850 apart for 7 s) */
+    if (st == B2_KST_KNOCKBACK && s->st != B2_KST_KNOCKBACK && s->by == me) {
+        coop_b2_send(s->wid, B2_KNOCK, 0, (u8)(k->m_health < 0 ? 0 : k->m_health), 0);
+        if (k->m_health <= 0)
+            k->m_talking_player = g_players[0]; /* (beaten by our blast: his defeat talk and his star ours, the trigger's) */
+        if (!coop_world_am_authority())
+            coop_world_claim(s->wid);
+    }
+    s->cine = st == B2_KST_DEFEATED ? coop_b2_tag(k->m_talking_player, (u8)(coop_world_me() + 1)) : 0;
+    s->st = (u8)st;
     s->sub = k->m_action_step;
 }
 static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
@@ -610,8 +656,20 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
         s8 hp = (s8)e->arg[2];
         if (e->from == coop_world_authority() && hp > s->hp[0] && hp <= B2_KBO_HP) {
             s->hp[0] = hp;
+            s->knock = 0;
             if (k->m_health < hp)
                 k->m_health = hp;
+        }
+        return;
+    }
+    if (e->arg[0] == B2_KNOCK) { /* (its blast's console's, after its B2_HURT) */
+        s8 hp = (s8)e->arg[2];
+        s->knock = (u8)(B2_KNOCK_ON | (hp & 3) << 2);
+        if (hp == 0)
+            k->m_talking_player = q; /* (beaten by that blast: his defeat talk and his star its player's) */
+        if (st == B2_KST_THROWN && k->m_horz_speed == 0 && k->m_health == hp + 1 && s->hp[0] == hp) {
+            coop_b2_kbo_set(k, B2_KST_KNOCKBACK); /* (its B2_HURT's hop in place begun here: that knockback instead) */
+            B2ST(4);
         }
         return;
     }
@@ -644,26 +702,29 @@ static int coop_lv06_b2_hp(dActor_c *a, int part) {
 }
 static void coop_lv06_b2_down(dActor_c *a, CoopB2 *s) {
     if (!s->bump && ((daBombking_c *)a)->m_health > s->hp[0])
-        coop_b2_kbo_force((daBombking_c *)a, s->hp[0]);
+        coop_b2_kbo_force((daBombking_c *)a, s, s->hp[0]);
 }
-/* toward the authority's place while he walks on his own (not in hands, not flying) */
+/* toward his decider's place while he walks on his own (not in hands, not flying), and in a blast's knockback
+   (its console's then: its hops, its turns) */
 static void coop_lv06_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daBombking_c *g = (daBombking_c *)a;
     int st = coop_b2_kbo_st(g);
     (void)s;
-    if (B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(INACTIVE) | B2_KM(ACTIVATE) | B2_KM(THROW_BOMB)))
-        coop_b2_place(a, d, B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME)));
+    if (B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(INACTIVE) | B2_KM(ACTIVATE) | B2_KM(THROW_BOMB) | B2_KM(KNOCKBACK)))
+        coop_b2_place(a, d, B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(KNOCKBACK)));
+    if (st == B2_KST_KNOCKBACK)
+        g->m_target_ang_y = g->m_angle.y; /* (his next hops that way, not his own random turn) */
     if ((d[11] & B2_SNAP_INTRO) && st == B2_KST_INACTIVE && !g->m_intro_talked)
         g->m_intro_talked = 1; /* (its intro was over before we came) */
 }
 static u8 coop_lv06_b2_flags(const dActor_c *a) { return ((const daBombking_c *)a)->m_intro_talked ? B2_SNAP_INTRO : 0; }
 #if COOP_DEBUG
 static void coop_lv06_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
-    (void)s; (void)part;
-    coop_b2_kbo_force((daBombking_c *)a, hp);
+    (void)part;
+    coop_b2_kbo_force((daBombking_c *)a, s, hp);
 }
 #endif
-static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 0, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,
+static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,
                                coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test)};
 B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)
 #pragma section coop_lv06 end
@@ -717,14 +778,19 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
             s->hold = 0;
         }
     }
+    /* the camera rule: his star (born in his update, DEFEAT_SPAWN_STAR) his pounder's (another's: our camera as
+       his update found it) */
+    s->cine = b->m_state == B2_KW_DEFEATED ? coop_b2_tag(b->m_pounder, (u8)(coop_world_me() + 1)) : 0;
     s->st = (u8)b->m_state;
     s->sub = b->m_sub_state;
 }
 /* down to hp: his own pound while he lies on his face, else (a while off it) his HP at once */
 static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
     if (b->m_hit_points <= hp || b->m_state == B2_KW_DEFEATED || b->m_state == B2_KW_KING_BEATEN ||
-        b->m_state == B2_KW_WAITING)
+        b->m_state == B2_KW_WAITING) {
+        s->hold2 = 0; /* (ours took him there first: the next one's wait from its start) */
         return;
+    }
     if (b->m_state == B2_KW_GETTING_UP && b->m_sub_state == B2_KW_LIE_IDLE) {
         b->m_hit_points = (u8)(hp + 1); /* (king_on_ground: its sound, its damage, at 0 his defeat) */
         b->m_pounded = 1;
@@ -739,6 +805,7 @@ static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
     b->m_hit_points = (u8)hp;
     if (hp == 0) {
         b->m_pounder = coop_b2_ply(aid);
+        b->m_horz_speed = 0; /* (in place: DEFEATED's update_pos moves him on, its talk held up to B2_HOLD_MAX) */
         b->m_state = B2_KW_DEFEATED;
         b->m_sub_state = B2_KW_DEFEAT_START_TALK;
     }
@@ -784,7 +851,7 @@ static void coop_lv07_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) { /* (hi
     }
 }
 #endif
-static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 0, coop_lv07_b2_hp, coop_lv07_b2_step, coop_lv07_b2_down,
+static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 1, coop_lv07_b2_hp, coop_lv07_b2_step, coop_lv07_b2_down,
                                coop_lv07_b2_event, coop_lv07_b2_take, coop_lv07_b2_flags, B2_TEST(coop_lv07_b2_test)};
 B2_LEVEL(07, SUBLEVEL_BATTAN_KING_MAP, PROFILE_BATANKING, s_lv07_b2_ops)
 #pragma section coop_lv07 end
@@ -1003,6 +1070,19 @@ B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_b2_ops)
 /* ---- Wiggler ---- */
 static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     daPly_c *ours = g_players[0];
+    int me = coop_world_me();
+    g->m_angle.y = g->m_segment_rot[0].y; /* (its heading in its snapshots: retail moves it along m_segment_rot[0].y,
+                                             its m_angle.y unused past its creation) */
+    /* its stomp here (its B2_HURT out just now): its copies slide where it slid here, ours to decide till it walks
+       again (retail's slide turns toward each console's nearest player: the lab, b2-s35, 217 apart for its talk) */
+    if (g->m_state == B2_WIG_DAMAGE && s->st != B2_WIG_DAMAGE && s->by == me && !coop_world_am_authority())
+        coop_world_claim(s->wid);
+    else if (g->m_state == B2_WIG_MOVE && coop_world_owner(s->wid) == me && !coop_world_am_authority())
+        coop_world_give(s->wid, coop_world_authority());
+    /* its stop where its head hurt a player here: its copies stop too (retail: each console its own; the lab,
+       b2-s35: stopped here 2.5 s, walking on there, 760 apart) */
+    if (g->m_state == B2_WIG_DAMAGE_STOP && s->st != B2_WIG_DAMAGE_STOP)
+        coop_b2_send(s->wid, B2_STOP, (u8)(g->m_health - 1), 0, 0);
     /* its talks with our player: their start (its intro: the others' may not have begun it) and their
        end out (its retail wait is a one-frame step), with its HP (the hit that talk was for) */
     if (g->m_state == B2_WIG_MOVE_STOP && s->st != B2_WIG_MOVE_STOP && g->m_player == ours && !(s->sent & B2_SENT_INTRO)) {
@@ -1060,6 +1140,14 @@ static void coop_b2_wig_force(daHanachan_c *g, CoopB2 *s, int hp, int aid) {
     B2ST(4);
 }
 static void coop_b2_wig_event(daHanachan_c *g, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
+    if (e->arg[0] == B2_STOP) { /* (its head hurt a player there) */
+        if (g->m_state == B2_WIG_MOVE && (s8)e->arg[1] == g->m_health - 1) {
+            g->set_state(B2_WIG_DAMAGE_STOP);
+            s->st = B2_WIG_DAMAGE_STOP; /* (not ours to send on) */
+            B2ST(15);
+        }
+        return;
+    }
     if (e->arg[0] != B2_TALK)
         return;
     if (e->arg[1] == B2_TALK_INTRO && (g->m_state == 0 /* STATE_DEMOWAIT */ || g->m_state == B2_WIG_DEMOCALL)) {
@@ -1086,11 +1174,29 @@ static void coop_lv26_b2_down(dActor_c *a, CoopB2 *s) { coop_b2_wig_force((daHan
 static void coop_lv26_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     coop_b2_wig_event((daHanachan_c *)a, s, e, q);
 }
+/* its snapshot's flags: where it turns to (m_target_angle_y, its high byte). Retail picks it on each console from
+   that console's g_actor_rng and nearest player, and turns its head toward it at its speed's rate: the lab (b2-s37)
+   saw its copies 18 degrees apart for good once walking, up to 160 before its first stomp */
+static u8 coop_lv26_b2_flags(const dActor_c *a) {
+    return (u8)(((u16)((const daHanachan_c *)a)->m_target_angle_y + 0x80) >> 8);
+}
+/* toward its decider's place: walking, stomped (its stomper's then: its slide, its talk), stopped by its head.
+   Walking (its wait before its fight, its walk start, its walk): its heading and where it turns to, its decider's;
+   its own pick held while snapshots come (its timer: the frames to its next one, but in its walk start) */
 static void coop_lv26_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daHanachan_c *g = (daHanachan_c *)a;
+    int walk = g->m_state == 0 /* STATE_DEMOWAIT */ || g->m_state == B2_WIG_MOVE_START || g->m_state == B2_WIG_MOVE;
     (void)s;
-    if (g->m_state == B2_WIG_MOVE || g->m_state == 0 /* STATE_DEMOWAIT */)
-        coop_b2_place(a, d, 0);
+    if ((u32)g->m_state > 15 || !((1u << g->m_state) & B2_WIG_PLACED))
+        return;
+    coop_b2_place(a, d, 0);
+    if (walk || g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK)
+        g->m_segment_rot[0].y = g->m_prev_angle.y = (s16)coop_w_get16(d + 6); /* (its heading there) */
+    if (walk) {
+        g->m_target_angle_y = (s16)(d[11] << 8);
+        if (g->m_state != B2_WIG_MOVE_START)
+            g->m_state_timer = B2_WIG_AIM_HOLD;
+    }
 }
 #if COOP_DEBUG
 static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
@@ -1099,7 +1205,7 @@ static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 }
 #endif
 static CoopB2Ops s_lv26_b2_ops = {PROFILE_HANACHAN, B2_WIG, 1, coop_lv26_b2_hp, coop_lv26_b2_step, coop_lv26_b2_down,
-                               coop_lv26_b2_event, coop_lv26_b2_take, 0, B2_TEST(coop_lv26_b2_test)};
+                               coop_lv26_b2_event, coop_lv26_b2_take, coop_lv26_b2_flags, B2_TEST(coop_lv26_b2_test)};
 B2_LEVEL(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_b2_ops)
 #pragma section coop_lv26 end
 
@@ -1195,20 +1301,55 @@ static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
     } else {
         s->cine = g->m_state == B2_KK_KNOCKBACK && g->m_size_index == 0 ? coop_b2_tag(coop_b2_ply(s->by), me1) : 0;
     }
+    /* his knockback by our hit (its B2_HURT out just now, from the frame above): its side and his direction, for
+       his copies (their own hit code never ran: from the front, maybe the wrong way round) */
+    if (g->m_state == B2_KK_KNOCKBACK && s->st != B2_KK_KNOCKBACK && s->by == (u8)coop_world_me()) {
+        coop_b2_send(s->wid, B2_KNOCK,
+                     (u8)((g->is_anim_playing(B2_KK_ANIM_DAMAGE_B) ? B2_KNOCK_BACK : 0) | (g->m_direction > 0 ? B2_KNOCK_DIR : 0)),
+                     g->m_size_index, 0);
+    }
     s->st = (u8)g->m_state;
     s->sub = g->m_sub_state;
 }
-/* down to hp: his own knockback (front), one size down */
-static void coop_b2_kk_force(daKuriKing_c *g, int hp) {
+/* his knockback as its hit's console played it (k: B2_KNOCK_*), at that speed along the ring: retail's
+   handle_cylinder_hits, hit from the front back along his walk, from behind on along it */
+static void coop_b2_kk_knock(daKuriKing_c *g, u8 k, s32 speed) {
+    g->m_direction = (k & B2_KNOCK_DIR) ? 1 : -1;
+    g->play_anim((k & B2_KNOCK_BACK) ? B2_KK_ANIM_DAMAGE_B : B2_KK_ANIM_DAMAGE_F);
+    g->m_walk_speed = (s16)(((k & B2_KNOCK_BACK) ? speed : -speed) * g->m_direction);
+}
+/* down to hp: his knockback, one size down; its side and his direction its hit's console's when its B2_KNOCK
+   came (the lab, b2-s32: hit from behind there, from the front here, his two copies knocked 900 apart), else
+   from the front till it comes (coop_b2_kk_event) */
+static void coop_b2_kk_force(daKuriKing_c *g, CoopB2 *s, int hp) {
+    u8 k = s->knock;
     if (g->m_size_index <= hp || (g->m_state != B2_KK_WALK && g->m_state != B2_KK_BEHIND))
         return; /* (where his hits count: later) */
     g->m_size_index = (u8)(hp + 1);
-    g->play_anim(B2_KK_ANIM_DAMAGE_F);
-    g->m_walk_speed = (s16)(g->m_direction * -B2_KK_KNOCKBACK_SPEED);
+    if (!(k & B2_KNOCK_ON) || ((k >> 2) & 3) != hp)
+        k = g->m_direction > 0 ? B2_KNOCK_DIR : 0;
+    coop_b2_kk_knock(g, k, B2_KK_KNOCKBACK_SPEED);
     g->change_state(B2_KK_KNOCKBACK);
     B2ST(4);
 }
 static void coop_b2_kk_event(daKuriKing_c *g, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
+    if (e->arg[0] == B2_KNOCK) {
+        u8 k = (u8)(B2_KNOCK_ON | (e->arg[2] & 3) << 2 | (e->arg[1] & (B2_KNOCK_BACK | B2_KNOCK_DIR)));
+        if (s->by == (u8)coop_world_me())
+            return; /* (two hits at that size, here and there in the latency: ours held (the lowest aid,
+                       coop_b2_event_with), its knockback ours; the other console takes ours) */
+        s->knock = k;
+        /* its B2_HURT played here already, from the front (that order on the link; an authority's snapshot first):
+           set right where it differs, at the speed he is at */
+        if (g->m_state == B2_KK_KNOCKBACK && g->m_size_index == e->arg[2] &&
+            ((g->is_anim_playing(B2_KK_ANIM_DAMAGE_B) != 0) != ((k & B2_KNOCK_BACK) != 0) ||
+             (g->m_direction > 0) != ((k & B2_KNOCK_DIR) != 0))) {
+            s32 v = g->m_walk_speed;
+            coop_b2_kk_knock(g, k, v < 0 ? -v : v);
+            B2ST(4);
+        }
+        return;
+    }
     if (e->arg[0] != B2_TALK)
         return;
     if (e->arg[1] == B2_TALK_DEFEAT && e->arg[2] == 1)
@@ -1223,20 +1364,25 @@ static void coop_b2_kk_event(daKuriKing_c *g, CoopB2 *s, const CoopWorldEv *e, d
 
 static int coop_lv45_b2_hp(dActor_c *a, int part) { return part != 0 ? -1 : ((daKuriKing_c *)a)->m_size_index; }
 static void coop_lv45_b2_step(dActor_c *a, CoopB2 *s) { coop_b2_kk((daKuriKing_c *)a, s); }
-static void coop_lv45_b2_down(dActor_c *a, CoopB2 *s) { coop_b2_kk_force((daKuriKing_c *)a, s->hp[0]); }
+static void coop_lv45_b2_down(dActor_c *a, CoopB2 *s) { coop_b2_kk_force((daKuriKing_c *)a, s, s->hp[0]); }
 static void coop_lv45_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     coop_b2_kk_event((daKuriKing_c *)a, s, e, q);
 }
 static void coop_lv45_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daKuriKing_c *g = (daKuriKing_c *)a;
     (void)s;
-    if (g->m_state == B2_KK_WALK || g->m_state == B2_KK_BEHIND)
+    if (g->m_state == B2_KK_WALK || g->m_state == B2_KK_BEHIND) {
         coop_b2_place(a, d, 1);
+        /* his place on the ring is his walk angle's: walk_along_ring puts him there each frame he is on the
+           ground, so the place above held for one frame only (the lab, b2-s32: his two copies 1400 apart once
+           their nearest players differed). That angle from the place, his next step on from it */
+        g->m_walk_angle = CoreLib::atan2(g->m_pos.x, g->m_pos.z);
+    }
 }
 #if COOP_DEBUG
 static void coop_lv45_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
-    (void)s; (void)part;
-    coop_b2_kk_force((daKuriKing_c *)a, hp);
+    (void)part;
+    coop_b2_kk_force((daKuriKing_c *)a, s, hp);
 }
 #endif
 static CoopB2Ops s_lv45_b2_ops = {PROFILE_KURIKING, B2_KK, 1, coop_lv45_b2_hp, coop_lv45_b2_step, coop_lv45_b2_down,

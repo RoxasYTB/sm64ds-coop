@@ -268,12 +268,15 @@ static void coop_echo_pound(daPly_c *p) {
 }
 #define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
 #define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
+#define COOP_ECHO_HS  ((s32 *)(sWbtBssTail + 0x38)) /* [aid]: its copy's horizontal speed, last frame */
+extern int g_sub_sound_id;
 /* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
-    int a = aid & 3, puff = 0, air = COOP_ECHO_AIR[a];
+    int a = aid & 3, puff = 0, dust = 0, air = COOP_ECHO_AIR[a];
     u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
     u32 fl = coop_g7a_expose(p, aid, st);
+    s32 h = p->m_horz_speed;
     if (!p->m_is_airborne && !p->m_is_in_shallow_water) {
         if (st == (u32)&st_thrown)
             puff = p->m_horz_speed != 0; /* (st_thrown_main: each frame it slides, landed) */
@@ -296,10 +299,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     else {
         int slip = st == (u32)&st_wall_slide && p->m_is_airborne; /* (st_wall_slide_main: down its wall) */
         if (slip) {
-            if (p->m_is_mega)
-                ParticleFx::mega_running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
-            else
-                ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
+            dust = 1;
         } else if ((st == (u32)&st_walk && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
                    (st == (u32)&st_turn_around && anim != PLAYER_ANIM_TRNED)) {
             p->spawn_ground_dust(); /* (update_walking_speed's braking, st_turn_around_main's slip) */
@@ -308,6 +308,17 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
         if (slip)
             p->m_looping_sound_handle = sound_keep_looping_at_scaled(p->m_looping_sound_handle, NCS_SEQARC_PLAYER,
                 p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
+    }
+    if (st == (u32)&st_walk && h > COOP_ECHO_HS[a] && h > p->scale_by_char_factor(FX32_CONST(20)) &&
+        h < p->scale_by_char_factor(FX32_CONST(36)) && !p->m_is_in_shallow_water && g_sub_sound_id != NCS_BGM_MUGEN)
+        dust = 1; /* (st_walk_main's update_run_dust, from the speed its truth gives it: its owner's dash, the speed
+                     going up past a walk's 20 and below 36; not its touch screen's run past 38, not known here) */
+    COOP_ECHO_HS[a] = h;
+    if (dust) {
+        if (p->m_is_mega)
+            ParticleFx::mega_running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
+        else
+            ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
     }
     if (st == (u32)&st_ground_pound && air && !p->m_is_airborne)
         coop_echo_pound(p);
@@ -333,16 +344,13 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
 }
 
 /* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out
-   and the notes: 252): a mods/ unit keeps its retail size, and its neighbours their places */
+   and the notes: 140): a mods/ unit keeps its retail size, and its neighbours their places */
 asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0
 }
 #else
 /* on the puppet's console: the same effects, at the puppet */

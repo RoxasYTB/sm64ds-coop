@@ -1018,7 +1018,7 @@ extern "C" void coop_lobby_drop_old(void) {
    BTP is the cap head's). Files: per character M, L, W: body, head, wait,
    wait_end; Luigi's head BTP; M, L, W's capless heads. (code, not a table: a
    mod's .rodata does not survive the link) The dressing's code is in the lobby scene's
-   overlay (ov075, tools/fast_mod_build.py OV075_SECTIONS): only an ENTRY scene with its
+   overlay (ov075, tools/fast_mod_build.py OV_SECTIONS): only an ENTRY scene with its
    figures runs it; the files' release (coop_lobby_drop) stays resident. */
 #pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
 #pragma section coop_rmui begin

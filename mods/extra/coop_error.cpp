@@ -692,7 +692,7 @@ extern OamEntry *s_recruit_text_sprites_by_language[COOP_ER_LANGS];
 #define COOP_LZ_DISP_HI    15
 #define COOP_FONT16_CODES  256  /* the sheet: 16 glyphs a row, 16 rows */
 /* (the letters' code and their buffers: in the lobby scene's overlay, ov075,
-   tools/fast_mod_build.py OV075_SECTIONS: only coop_lobby_link_x's lobby part
+   tools/fast_mod_build.py OV_SECTIONS: only coop_lobby_link_x's lobby part
    calls coop_lobby_friends, an ENTRY scene alive. Its buffers there too, its
    bss cleared at each load: the slots and the letters made anew at each call,
    the game's lists, s_recruit_text_sprites_by_language, in ov075's data,

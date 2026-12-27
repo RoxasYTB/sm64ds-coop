@@ -667,23 +667,69 @@ def coopx_final(text):
 # Code and data of ours only the lobby scene's screen runs: in its overlay (ov075,
 # loaded whenever that screen can be up, unloaded in a level), not resident.
 # Sources put them there with `#pragma section coop_rmui` (rooms.inc).
-OV075_SECTIONS = ((".coop_rmui", "        . = ALIGN(32);\n        OV075_BSS_START = .;"),
-                  (".coop_rmui_bss", "        . = ALIGN(32);\n        OV075_BSS_END = .;"))
+# The same for code only one other overlay calls (dead, l39: move/movescan.py, every reference to it from
+# that overlay's code, none from a table, a pointer or a hook of ours): coop_ov064 in OV064, the Bullies'
+# bank (daOts_c's hooks, coop_world/w_b4.inc), coop_ov007 in OV007, the title (coop_native/title.inc,
+# coop_four.cpp). Code only there: an overlay's data is new at each load (its .bss cleared), ours stays
+# resident (ovsec_check stops the build on a section with data). Each stays below the biggest overlay
+# its children are placed after (OV063, OV002): nothing after it moves (ovsec_check again).
+OV_SECTIONS = (("OV075", ".coop_rmui", "        . = ALIGN(32);\n        OV075_BSS_START = .;"),
+               ("OV075", ".coop_rmui_bss", "        . = ALIGN(32);\n        OV075_BSS_END = .;"),
+               ("OV064", ".coop_ov064", "        . = ALIGN(32);\n        OV064_BSS_START = .;"),
+               ("OV007", ".coop_ov007", "        . = ALIGN(32);\n        OV007_BSS_START = .;"))
 
 
 def ov075_final(text):
-    for sec, marker in OV075_SECTIONS:
+    for ov, sec, marker in OV_SECTIONS:
         names = []
         for o in extra_objects():
             with open(o, "rb") as f:
-                if any(x.name == sec for x in ELFFile(f).iter_sections()):
-                    names.append(o.name)
+                elf = ELFFile(f)
+                for i, x in enumerate(elf.iter_sections()):
+                    if x.name == sec and x["sh_size"] > 0 and o.name not in names:
+                        names.append(o.name)
+                    if ov == "OV075" or x.name not in (sec, sec + "_bss") or x["sh_size"] == 0:
+                        continue
+                    sym = elf.get_section_by_name(".symtab")
+                    objs = [y.name for y in (sym.iter_symbols() if sym else ())
+                            if y["st_info"]["type"] == "STT_OBJECT" and y["st_shndx"] == i]
+                    if x.name != sec or objs:
+                        sys.exit(f"!! {o.name}: {x.name}, data in {ov}'s section {objs[:4]} (code only there: "
+                                 f"an overlay's data is new at each load; fast_mod_build OV_SECTIONS)")
         if not names:
             continue
         assert text.count(marker) == 1, marker
         text = text.replace(marker, "        . = ALIGN(4);\n" + "".join(f"        {n}({sec})\n" for n in names) + marker, 1)
-        log(f"lcf: {', '.join(names)} ({sec}) in ov075")
+        log(f"lcf: {', '.join(names)} ({sec}) in {ov.lower()}")
     return text
+
+
+def ovsec_check(ref, s, lcf_text):
+    """(OV_SECTIONS) each overlay holding code of ours but ov075 (its child: the arena alone, far below) ends
+    before the others its children are placed after: nothing after it moves. Past one, the build stops."""
+    import modbuild as MB
+    kids = {}
+    for c, ps in MB.parents_of(lcf_text).items():
+        for q in ps:
+            kids.setdefault(q, []).append(ps)
+    for ov in sorted({o for o, _, _ in OV_SECTIONS} - {"OV075"}):
+        if f"{ov}@base" not in s or f"{ov}_BSS_END" not in s:
+            continue
+        grew = (s[f"{ov}_BSS_END"] - s[f"{ov}@base"]) - (ref[f"{ov}_BSS_END"] - ref[f"{ov}@base"])
+        rooms = []
+        for ps in kids.get(ov, []):
+            top = [q for q in ps if q != ov and f"{q}_BSS_END" in s]
+            if not top:
+                sys.exit(f"!! {ov}: an overlay after it after nothing else (fast_mod_build OV_SECTIONS)")
+            top = max(top, key=lambda q: s[f"{q}_BSS_END"])
+            rooms.append((s[f"{top}_BSS_END"] - s[f"{ov}_BSS_END"], top))
+        if not rooms:
+            sys.exit(f"!! {ov}: no overlay after it (fast_mod_build OV_SECTIONS: where it ends is not checked)")
+        room, top = min(rooms)
+        if room < 0:
+            sys.exit(f"!! {ov}: {-room:,} bytes past {top}, the biggest its children are placed after: they "
+                     f"and the arena would move (less of ours in {ov}, fast_mod_build OV_SECTIONS)")
+        log(f"overlays: {ov} {grew:+,} bytes, {room:,} left under {top}")
 
 
 # Code and data of ours for one level only: in that level's own overlay (s_level_overlay_ids,
@@ -927,6 +973,7 @@ def link_and_rom(lcf_text, objects_txt):
     except KeyError as e:
         log(f"levels: no report ({e} not in the links' symbols)")
     level_check(s)
+    ovsec_check(ref, s, lcf_text)
     log(f"main arena from 0x{s['SDK_MAIN_ARENA_LO']:08x} (retail 0x0214eaa0), itcm free "
         f"{report['itcmFree']} bytes ({report['itcmUsable']} usable), no overlap")
     print("[5/5] ROM")

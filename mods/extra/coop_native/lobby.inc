@@ -264,7 +264,9 @@ extern dScEntry_c::VsStepSet s_entry_recruit_steps; /* recruit ("Touch to start"
 #define COOP_JOIN_HOLD 30
 #define COOP_JOIN_DRESS_MAX 60 /* (issue #61) frames a guest's arrival waits for its figures' looks (2 s) */
 static dScEntry_c *s_join_scene;
+#pragma section coop_ov007 begin /* (OV007's alone: coop_title_quit) */
 static void coop_join_forget(void) { s_join_scene = 0; } /* (a quit: the next lobby is new, wherever it is) */
+#pragma section coop_ov007 end
 static u8 s_join_t, s_join_ok, s_start_gate, s_host_gone, s_friends_in, s_join_dress_t;
 static int coop_rm_dressed(int t); /* (rooms.inc, ov075: the seated figures in their looks, or t frames waited) */
 extern "C" void coop_lobby_friends(int on); /* (coop_error.cpp) */

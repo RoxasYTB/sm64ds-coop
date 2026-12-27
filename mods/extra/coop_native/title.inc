@@ -16,6 +16,9 @@ static u8 s_title_clear;
 static void coop_join_forget(void); /* (below, by s_join_scene) */
 extern "C" u8 g_coop_stopped;
 u8 g_coop_stopped; /* coop_stop_x ran (practice alone, a lost link, the lobby left): the next title clears */
+#pragma section coop_ov007 begin /* (dead, l39: coop_title_quit to coop_menu_hook, OV007's alone: dScDSMT_c's
+   behavior and init_resources call coop_menu_hook and coop_title_soft_reset, nothing else; their data above,
+   resident: s_title_uid tells a new title from the last one) */
 static void coop_title_quit(int result) {
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
     if (g_current_scene != 0 && g_current_scene->unique_id != s_title_uid) { /* a new title */
@@ -39,6 +42,7 @@ static void coop_title_quit(int result) {
     coop_join_forget();
     coop_log(255, 2, 0, 0);
 }
+#pragma section coop_ov007 end
 /* ---- the title after a soft reset ----
    The title's face alternates between Mario and Yoshi on each visit, and a
    soft reset (L+R+START+SELECT, or A on CONNECTION LOST) keeps that choice:
@@ -57,6 +61,7 @@ static void coop_title_quit(int result) {
 #include "menu/core/settings_screen.h"
 extern MenuBootArgs g_dsmt_boot_args;
 extern "C" void clear_soft_reset(void);
+#pragma section coop_ov007 begin
 extern "C" void coop_title_soft_reset(void) {
     if (g_dsmt_boot_args.status == BOOT_STATUS_SOFT_RESET || g_mb_segment_buffer != 0)
         g_dsmt_boot_args.boot_flags &= ~1; /* (next_figure_index: 0 = Mario) */
@@ -75,6 +80,7 @@ int coop_menu_hook(int result) {
     }
     return result;
 }
+#pragma section coop_ov007 end
 
 /* A view direction both consoles share, for logic that aims at "the camera"
    (a cap or feather popping out of a block): the camera yaw of the player

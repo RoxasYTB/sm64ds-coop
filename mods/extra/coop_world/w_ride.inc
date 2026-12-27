@@ -626,7 +626,9 @@ CoopLvPkg coop_lv14_g6 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv1
    levels' overlays); the others replay their whole way, their passenger's
    puppet on them (the path lifts, the carpets: a lift that returns when left
    has its 300 again at each frame's first update from the puppet's stood_on;
-   G12's copy takes no actor over 0x3fc, nor any in HMC or the pyramid).
+   G12's copy takes an actor of up to 0x59c bytes, COOP_WCLK_OFS + 4 *
+   COOP_WCLK_MAXW, in each level its net is in: HMC and the pyramid too
+   since e5d3a66, the pyramid's lift, one-way, among them).
    Their behavior priorities (their profile ids, 31 to 140) are under the
    players' (191): each updates before every player in a frame. A departure
    in its passenger's step (the path lifts' after_clsn, the step's m_move)

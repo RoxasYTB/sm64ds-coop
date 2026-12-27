@@ -66,12 +66,13 @@ extern "C" void coop_zoom_look(daPly_c *p) {
         coop_zoom_pitch(p);
 }
 
-/* frame (20.12) `lag` frames on, when the animation is that long; else as is */
-static fx32 coop_frame_on(dExtFrameCtrl_c *c, u32 afr, s32 lag) {
+/* frame (20.12) `lag` frames on, when the animation is that long; else as is (its frame
+   control by reference: no null test for the base conversion, its callers' never null) */
+static fx32 coop_frame_on(dExtFrameCtrl_c &c, u32 afr, s32 lag) {
     u32 fr = afr << 8;
     if (lag > 0 && lag < 16) {
         u32 on = fr + (u32)lag * FX32_ONE;
-        if ((on >> 12) < c->get_frame_count())
+        if ((on >> 12) < c.get_frame_count())
             fr = on;
     }
     return (fx32)fr;
@@ -84,8 +85,8 @@ static void coop_anim_at(daPly_c *p, u16 anim, u16 afr, s32 lag, int flags) {
     p->set_anim(anim, flags, FX32_ONE, 0);
     body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body)
-        body->curr_frame = coop_frame_on(body, afr, lag);
-    face->curr_frame = coop_frame_on(face, 0, lag);
+        body->curr_frame = coop_frame_on(*body, afr, lag);
+    face->curr_frame = coop_frame_on(*face, 0, lag);
 }
 
 #if !COOP_NOLS /* (no lockstep: dead, its callers are lockstep only) */
@@ -165,7 +166,8 @@ void coop_anim_adopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag) {
    eat at 0). Only Yoshi shows m_head_models[3] and plays these animations:
    another character's copy just keeps its unseen one shut. The tongue cut
    short by a wall: the copy's own probe (tongue_wall_probe, retail's, from
-   its posed head), once a meal as st_yoshi_power's, its sparks here too; and
+   its posed head) while its tongue goes out (PLAYER_ANIM_Y_EAT, as
+   st_yoshi_power's TONGUE_OUT step) till its first hit, its sparks here too; and
    the cut, coop_puppet_behavior's after its prepare_draw (daPly_c::behavior's
    place: prepare_draw poses the head's bones). Without it the copy's tongue
    stood its full length through the wall, the floor or the player it met for
@@ -191,7 +193,7 @@ void coop_head_held(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
         p->advance_anims(); /* (the body's frame is put back below) */
     body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     if (body) {
-        body->curr_frame = coop_frame_on(body, afr, lag);
+        body->curr_frame = coop_frame_on(*body, afr, lag);
         { /* (every copy: another character's never shows this head, nor plays these) */
             dExtAnmModel_c *h = (dExtAnmModel_c *)p->m_models.m_head_models[PLAYER_CHAR_YOSHI], *from = body;
             u32 k = (u32)aid - PLAYER_ANIM_Y_EAT;
@@ -200,8 +202,8 @@ void coop_head_held(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
                 h->curr_frame = 0;
                 from = h;
                 p->m_tongue_hit_dist = 0;
-            } else if (p->m_tongue_hit_dist == 0)
-                p->tongue_wall_probe(); /* (once a meal, as st_yoshi_power's: its tongue's wall, cut by coop_puppet_behavior) */
+            } else if (k == 0 && p->m_tongue_hit_dist == 0)
+                p->tongue_wall_probe(); /* (its tongue going out, as st_yoshi_power's TONGUE_OUT step: its wall, cut by coop_puppet_behavior) */
             h->copy_state_from(*from, (char *)s_coop_yoshi_heads[k]->file_ptr);
         }
     }

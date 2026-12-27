@@ -68,6 +68,10 @@ _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
 # coop_native.cpp: a caller of a retail body's copy (coop_hook's tramp: a code buffer called through a cast), every
 # frame (coop_take_damage and coop_add_system call theirs through a volatile pointer, a BLX register: Thumb)
 +coop_camera_ease
+# coop_prof.cpp (COOP_PERF builds only): the callers of its two trampolines (ARM code in a data buffer, called through
+# a cast: its #pragma thumb off)
++coop_profile_load_file
++coop_profile_send_gx
 # coop_native.cpp, ITCM (view.inc, closest_player.inc: every actor, every frame)
 +coop_view_ra
 +coop_clip_c

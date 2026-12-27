@@ -7,6 +7,22 @@
 extern dCamera_c *g_camera;
 #include "engine/math/calc.h"
 #include "engine/render/sprite_oam.h"
+/* ProcessTree::CallbackList, whose run_callbacks the timed loop below calls (FManagerC::m_connect_manage):
+   game/framework/process_manager.h only declares it, and the decomp defines it in
+   src/game/framework/process_tree_node.cpp, not in a header. Its definition here, the same token for token */
+namespace ProcessTree {
+struct CallbackList {
+    fBase_c::SceneTreeNode* head;
+    fBase_c::process_function callback;
+
+    CallbackList(fBase_c::process_function& p)
+    {
+        callback = p;
+        head = 0;
+    }
+    int run_callbacks();
+};
+}
 /* Every 64 game frames (~2 s at 30 fps), on the bottom screen:
      row 1: vblanks lost in the window (a game frame is 2 vblanks; each one
             more is a dropped picture), the worst frame (vblanks), the mean

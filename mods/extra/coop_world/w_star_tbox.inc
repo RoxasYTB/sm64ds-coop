@@ -257,3 +257,19 @@ static int COOP_WPT(in)(const CoopWorldEv *e) {
         COOP_WPT(s).a.syncT = 1; /* (ours, with it: everyone's) */
     return 1;
 }
+/* (WP-C, coordinator 27/12 19:19, B's NÉ) the bubble a chest gives a player under water (treasure_chest.cpp's
+   update_opening: OBJ_ABUKU, param 0, at its reveal, its call site writing in it): made by one console, its maker's
+   decider (the chest's), the others' copy made at its place (MAKE; their own born dead, DEAD). With its wid a player's
+   touch goes out (a HIT) and pops it on every console, as it pops it here (a puppet marks nothing, cc.inc); the
+   decider's DESPAWN is the net. The copy the core makes (made 1; the decider's own: its call site wrote it): up at
+   the call site's half a unit a frame. */
+static void COOP_WPT(abuku_born)(dActor_c *a, dActor_c *parent, int made) {
+    (void)parent;
+    if (made == 1)
+        a->m_speed.y = FX32_CONST(0.5);
+}
+static struct {
+    CoopWorldDyn line;
+    u16 end; /* (the next line's profile, 0: the table's end, coop_wdyn_in reads no more of it) */
+} COOP_WPT(dyn) = {{PROFILE_OBJ_ABUKU, COOP_WDF_MAKE | COOP_WDF_DEAD, 0, 0, COOP_WPT(abuku_born), 0, 0xffff, 0, 0, 0, 0, 0}, 0};
+static CoopLvTab COOP_WPT(tab) = {&COOP_WPT(dyn).line};

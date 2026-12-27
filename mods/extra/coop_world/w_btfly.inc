@@ -21,11 +21,36 @@
 #define BTF_GROUP_PLAIN 0x10
 #define BTF_GROUP_BOMB 0x20
 #define BTF_BOB_FRAMES 100          /* (butterfly.cpp's BTFLY_BOB_FRAMES: init_resources' count for a swarm's) */
+#define BTF_WAIT 1                  /* (butterfly.cpp's BTFLY_STATE_WAIT, _FOLLOW_PLAYER, _RETURN_HOME) */
+#define BTF_FOLLOW 2
+#define BTF_HOME 3
+#define BTF_FOLLOW_R FX32_CONST(1200) /* (update_follow_player's: past this from its home, flat, it goes back) */
 typedef int (*BtfBehavior)(daBtfly_c *);
 extern "C" BtfBehavior _ZTV9daBtfly_c[]; /* (ov100: its class's vtable) */
 #endif
 
 static BtfBehavior BTF(retail); /* (its level's: retail's behavior, ov100 loaded again with each level) */
+/* (WP-C, coordinator 28/12, BOT-S1's WF: a butterfly at Luigi's feet on his console, at its home on Mario's, 8.3 s)
+   Retail's swarm butterfly wakes at 1000 (3D), goes home past 1200 from its home (flat), and keeps going home while
+   a player is within 3000: a threshold one console crossed a few frames before the other (a puppet a few frames
+   late) left them in two states for as long as the player stayed. Here, waiting or going home, it follows again as
+   soon as the nearest player is within 1200 of its home (flat), its follow's own test: one state for one place of
+   the players, on every console (each one's flight from there its own, a few frames apart). */
+static void BTF(follow)(daBtfly_c *b) {
+    daPly_c *p;
+    FxVec3 d;
+    if (b->m_state != BTF_WAIT && b->m_state != BTF_HOME)
+        return;
+    p = b->closest_player();
+    if (p == 0)
+        return;
+    vec3_sub(&d, &b->m_home_pos, &p->m_pos);
+    if (vec3_horz_len(&d) > BTF_FOLLOW_R)
+        return;
+    if (b->m_state == BTF_WAIT)
+        b->m_prev_angle.y = vec3_horz_angle(&b->m_pos, &p->m_pos); /* (update_wait's: its heading to the player) */
+    b->m_state = BTF_FOLLOW;
+}
 static int BTF(behavior)(daBtfly_c *b) {
     u16 *seed = (u16 *)((u8 *)b + BTF_SEED_AT);
     u32 g = b->create_param & BTF_GROUP_MASK;
@@ -42,6 +67,7 @@ static int BTF(behavior)(daBtfly_c *b) {
     was = coop_world_rng_in(coop_world_seed(*seed, (u32)b->m_state << 16 ^ (u32)b->m_state_timer));
     r = BTF(retail)(b);
     coop_world_rng_out(was);
+    BTF(follow)(b);
     return r;
 }
 /* each frame (its level's packages): the butterflies' behavior ours, once the level's ov100 is in (retail's vtable again) */

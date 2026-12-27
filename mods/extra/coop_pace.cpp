@@ -873,12 +873,14 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    12 less in coop_door_step_nols).
    28 less in lean and in release for l22's 28 bytes (WP-P's shown door swing played on to
    shut: coop_wd_drive, coop_door_step_nols, coop_doors_drop_slot), the arena kept.
+   24 more in lean and 8 less in release for l23's 8 bytes (G7b's line last in
+   coop_world_pkg_meet): lean's pad, at 4, cannot give 8.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
-#elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+#elif COOP_NOLS
+extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

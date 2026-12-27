@@ -156,7 +156,8 @@ static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
    The authority stays the same while its player is in RR. Each console streams a Lakitu it walks or throws for, and
    a member takes its way round from its walk's decider's record, its count from the authority's. A count never
    goes back 1-3 (an older word come late: no throw played twice), a Spiny gets no name another one has here (that
-   one of no throw's), and the throws, once ours, wait 1 s at least (the last thrower's word on its way) ---- */
+   one of no throw's). The authority throws once the world has been on a second (a newcomer takes itself for it
+   till its member's first block is taken: G7b's review of 3fcafd3), its first throw 1 s on at least ---- */
 #pragma section coop_lv28 begin
 #define COOP_G7A_JGM_N 4     /* RR's Lakitus followed at once */
 #define COOP_G7A_JGM_HOVER 0 /* lakitu.cpp's STATE_HOVER and STATE_THROW (s_jgm_states' order) */
@@ -175,7 +176,8 @@ static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
                                 till its member's first block is taken (coop_w_pick_auth), and named its transfer's */
 #define COOP_G7A_GRAVE 30    /* our walks (~2 s) a Spiny dead by a member's word keeps its name: a word on it the
                                 authority sent before that death makes none here (coop_lv28_tgz_make) */
-#define COOP_G7A_JGM_TAKE 30 /* frames (1 s): a Lakitu's throws ours from now (the authority's): none before */
+#define COOP_G7A_JGM_TAKE 30 /* frames (1 s): a Lakitu's throws ours from now (the authority's), its first one not at
+                                once (a copy's timer was held at 3) */
 static struct {
     CoopWid wid;
     u8 used, mine, seen; /* (in use; its throws ours last frame: the authority's; a word of the authority's came) */
@@ -380,20 +382,22 @@ static void coop_lv28_tgz_late(int i, const daTgz_c *t) {
    console that walks it (its way round) and from the authority (its count) */
 static void coop_lv28_jgm_frame(daJgm_c *j) {
     CoopWid w = coop_world_wid(j);
-    int k;
+    int k, th;
     if (w == COOP_WID_NONE || (k = coop_lv28_jgm_slot(w)) < 0)
         return;
     s_g7a_jgm[k].here = 1;
     s_g7a_jgm[k].walk = (u8)(coop_world_decides(j) != 0);
-    if (coop_world_am_authority() && s_g7a_jgm[k].mine) {
+    th = coop_world_am_authority() && s_g7a_on >= COOP_G7A_ON_WAIT; /* (a second of the world on first: a newcomer
+                                                takes itself for the authority till its member's first block is taken) */
+    if (th && s_g7a_jgm[k].mine) {
         if (j->m_state == COOP_G7A_JGM_THROW && s_g7a_jgm[k].last != COOP_G7A_JGM_THROW) {
             s_g7a_jgm[k].count = (u8)((s_g7a_jgm[k].count + 1) & 0x7f);
             s_g7a_jgm[k].tagq = 1;
         }
         s_g7a_jgm[k].last = (u8)j->m_state;
     } else {
-        s_g7a_jgm[k].mine = (u8)(coop_world_am_authority() != 0); /* (ours from now: the count goes on from its last
-                                                                    word, a throw of it still to play played) */
+        s_g7a_jgm[k].mine = (u8)th; /* (ours from now: the count goes on from its last word, a throw of it still to
+                                       play played) */
         s_g7a_jgm[k].last = (u8)j->m_state;
         if (j->m_state == COOP_G7A_JGM_HOVER) {
             if (s_g7a_jgm[k].pend) {

@@ -723,6 +723,10 @@ static void coop_g7b_play(const CoopWorldEv *e) {
         by->m_angle.y = (s16)coop_w_get16(e->arg + 2);
         coop_g7b_front(&out, by, by->m_angle.y, FX32_CONST(80));
         by->spawn_attack_hit_effect(&out);
+        /* hurt()'s burst there too, a player's attack's (its 3: _A and _B, 80 above the feet): the streaks
+           its console alone showed (SYNC-FX, the Chief Chilly clip: Wario's punch on Yoshi, 27/12) */
+        ParticleFx::EffectSystem::new_simple(PTCL_PLAYER_HURT_A, by->m_pos.x, by->m_pos.y + FX32_CONST(80), by->m_pos.z);
+        ParticleFx::EffectSystem::new_simple(PTCL_PLAYER_HURT_B, by->m_pos.x, by->m_pos.y + FX32_CONST(80), by->m_pos.z);
         by->play_landing_sound((u32)e->arg[4] | (u32)e->arg[5] << 8 | (u32)e->arg[6] << 16);
         by->m_angle.y = keep;
         G7ST(15);

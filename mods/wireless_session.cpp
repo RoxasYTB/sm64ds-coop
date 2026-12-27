@@ -2832,6 +2832,7 @@ static void coop_apply_death(int id) {
     a->mark_for_destruction();
 }
 void coop_follow_to(int level);
+void coop_follow_eater(int level); /* (coop_follow_to, its ending's no level: lobby.inc) */
 extern "C" void coop_flags_recv(const CoopPlayerState *ps); /* the other's save word, ORed into ours */
 void coop_sync_world(CoopFx *fx) {
     CoopSync *rt = coop_get_sync();
@@ -2919,7 +2920,7 @@ void coop_sync_world(CoopFx *fx) {
         u8 n;
         s32 d;
         if (g_players[slot] != 0 && g_players[0]->m_eating_player == g_players[slot] && pst->levelId != (u8)g_current_sublevel)
-            coop_follow_to(pst->levelId); /* it swallowed us and left */
+            coop_follow_eater(pst->levelId); /* it swallowed us and left */
         if (coop_native()) {
             /* native sync: each console's level is its own (a shared one runs
                in lockstep), only the save is merged, wherever each one is */

@@ -231,8 +231,13 @@ static CoopBlobPeer *coop_blob_1(void) {
 }
 static void coop_blob_for(int aid) { s_blob_current = aid < 0 ? 0 : &s_blob_p[aid & (COOP_MAX_PLAYERS - 1)]; }
 static int coop_my_level(void) {
-    if (g_players[0] == 0 || g_next_sublevel >= 0 || g_current_sublevel < 0)
-        return COOP_NO_LEVEL; /* not playing a level (menus, star select, leaving) */
+    /* (issue #63) g_game_mode 2: the ending and its credits, from the castle's fall
+       (ContinueIfNecessary) to the last script's end. Their levels (the castle
+       grounds, then BoB, WF, ... one scene each) are no level of ours: a console
+       there met our ending's Mario and ran a session with it. coop_entry_frame
+       publishes no level either. */
+    if (g_players[0] == 0 || g_next_sublevel >= 0 || g_current_sublevel < 0 || g_game_mode == 2)
+        return COOP_NO_LEVEL; /* not playing a level (menus, star select, leaving, the ending) */
     return (u8)g_current_sublevel;
 }
 /* the other's newest control part says it is out of the session's level

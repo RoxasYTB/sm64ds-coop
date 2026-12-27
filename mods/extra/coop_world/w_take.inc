@@ -108,6 +108,7 @@ static void coop_wtake_verdict(const CoopWorldEv *e) {
     }
     if (e->arg[1] == COOP_WTAKE_ASK)
         coop_world_gone_in((int)e->wid); /* (dead at the authority: here too, as its KILL) */
+    g_coop_cine_ctx = 0; /* (WP-S: its payout is its taker's own action, not its sender's: a star it makes is its cinematic) */
     coop_wtake_class(e);
 }
 /* the authority: aid takes w (ask: it waits for the answer). The first take stands: its aid (-1: ours could

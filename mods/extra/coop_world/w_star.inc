@@ -480,18 +480,17 @@ static void coop_wps_born_in(const CoopWorldEv *e) {
     if (coop_wps_taken_of(key) != 0 || coop_wps_star_near(key, 0) != 0)
         return;
     coop_wps_get_pos(e->arg + 2, &p);
-    if (param == 0x20) { /* the 100 coins' (spawn_hundred_coin_star): its bit, so ours never comes */
-        if (Event::get_bit(31))
-            return;
-        Event::set_bit(31);
-    }
     /* (out there before we came: as it stands, no cutscene; a red coins' one, its marker done by the set) */
     s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, old ? id : param, p, 0, -1, -1);
     if (s == 0)
         return;
     s->add_star_marker();
-    if (param == 0x20)
+    if (param == 0x20) { /* the 100 coins' (spawn_hundred_coin_star): its bit, so ours never comes. Not read
+                            first: a console arriving has it, the meeting's union of the blobs (coop_meet_sync,
+                            its frame 3) brought it from the one the star is out on, before our state (frame 30) */
+        Event::set_bit(31);
         s_wps.hundred = s->unique_id;
+    }
     WST(10);
 }
 

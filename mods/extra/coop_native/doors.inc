@@ -45,10 +45,12 @@ extern "C++" void play_bank3_sound_at_position(unsigned int a, const FxVec3 *b);
 extern daPly_c::MachineState st_no_control; /* st_no_control */
 extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_animation_file; /* the star's pose (under water) */
 /* The other player's star (coop_star_other): what state_collect_begin/Hold/Talk
-   show of it, nothing else (no sound object, camera, music, message, save,
-   particles): on the player, at scale 1 (3 mega), the pose playing, while
-   the player is in that dance's no-control state; then it goes (or after
-   5 s if the dance never comes, or when the session ends). */
+   show of it, nothing else (no sound object, camera, music, message, save):
+   on the player, at scale 1 (3 mega), the pose playing and its sparkles
+   (spawn_collect_effects, till the pose ends; its effects' ids cleared first,
+   as Collect does: a flight's trail not taken for them), while the player is
+   in that dance's no-control state; then it goes (or after 5 s if the dance
+   never comes, or when the session ends). */
 static int coop_star_puppet(daStar_c *s) {
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
 #if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
@@ -76,10 +78,12 @@ static int coop_star_puppet(daStar_c *s) {
         s->stop_motion();
         s->m_anm_model1.set_anim((BCAFile *)(q->m_is_underwater ? g_power_star_swim_get_animation_file : g_power_star_get_animation_file).file_ptr,
                               ANIM_PLAY_ONCE, FX32_ONE, 0);
+        s->m_particle[0] = s->m_particle[1] = 0;
     }
     s->m_pos = q->m_pos;
     s->m_prev_angle.y = q->m_angle.y;
     s->m_anm_model1.advance();
+    s->spawn_collect_effects();
     s->update_model_matrix();
     return 2;
 }

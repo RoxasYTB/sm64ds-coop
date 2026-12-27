@@ -911,12 +911,19 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    copy effects, Yoshi's tongue and ground pound; dead's s_by_id in the DTCM, after _dadd;
    WP-C's chest bubble, B's Wiggler and G7a's step 0 in their overlays): the release's
    phase stays 20.
+   16 less in lean and in release for l42's 272 bytes more before _dadd (B1's ending guard
+   (b) back, players.inc and actor_fixes.inc; WP-S's star given again and its taker's star
+   kept in its hands till its dance ends, coop_star_puppet and coop_gone_apply; B's THI
+   plants for one back; WP-H's Hoot drawing each wander alike, coop_wph_owl_frame, w_mount.inc;
+   WP-L's platforms at rest not resent, wpl_want, w_wpl.inc; WP-B3's King Boo key in OV055,
+   WP-C's fish and chest in their overlays, B's Wiggler in .coop_lv26): 16 less rather than
+   16 more.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

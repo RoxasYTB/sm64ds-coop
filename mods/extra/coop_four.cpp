@@ -1007,6 +1007,11 @@ extern "C" u8 coop_chars_67(void) {
         v = coop_save_char_put(v, a, (pd >> (2 * a - 2)) & 3);
     return v;
 }
+/* (coop_join_char, coop_my_lobby_char and coop_lobby_char: in the lobby scene's
+   overlay, ov075, tools/fast_mod_build.py OV075_SECTIONS: only the lobby's
+   screen code asks them, lobby.inc, hooks.inc and coop_anim.cpp's, all there) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 /* a guest's character as the host's file keeps it for a guest's aid: the
    plan's (whole in every packet; the file comes a slice a packet, and its
    byte 67 changes as a console comes in), once our file is made ours (the
@@ -1017,6 +1022,7 @@ static int coop_join_char(const CoopRuntime *rt, int aid) {
         return coop_saved_char_of(rt->savedFile, aid);
     return (pd & 0x80) && aid > 0 ? (pd >> (2 * aid - 2)) & 3 : -1;
 }
+#pragma section coop_rmui end
 /* the aid seated at lobby seat `seat` (-1: none) */
 extern "C" int coop_seat_aid(int seat) {
     const CoopRuntime *rt = COOP_RT;
@@ -1030,6 +1036,7 @@ extern "C" int coop_seat_aid(int seat) {
     }
     return -1;
 }
+#pragma section coop_rmui begin
 /* this console's own saved character (the host's file: ours, or the one the
    host sent), -1 not known yet */
 extern "C" int coop_my_lobby_char(void) {
@@ -1087,6 +1094,7 @@ extern "C" int coop_lobby_char(int slot) {
         return c; /* (a guest's, 1.3.9) */
     return coop_saved_char_of(f, slot);
 }
+#pragma section coop_rmui end
 /* Each player's lost caps, as its own file has them (file_flags 24..26:
    cap_loss.inc), in its lobby state: eventSeq and eventType are free there
    (its name fills pos..hatCharacter, eventParam its length; in a stage they

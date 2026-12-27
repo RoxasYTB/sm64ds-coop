@@ -691,6 +691,14 @@ extern OamEntry *s_recruit_text_sprites_by_language[COOP_ER_LANGS];
 #define COOP_LZ_LEN_MIN    3
 #define COOP_LZ_DISP_HI    15
 #define COOP_FONT16_CODES  256  /* the sheet: 16 glyphs a row, 16 rows */
+/* (the letters' code and their buffers: in the lobby scene's overlay, ov075,
+   tools/fast_mod_build.py OV075_SECTIONS: only coop_lobby_link_x's lobby part
+   calls coop_lobby_friends, an ENTRY scene alive. Its buffers there too, its
+   bss cleared at each load: the slots and the letters made anew at each call,
+   the game's lists, s_recruit_text_sprites_by_language, in ov075's data,
+   theirs again at each load) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 static OamEntry s_letter_oam[COOP_FR_MAX];
 static OamEntry *s_letter_game[COOP_ER_LANGS]; /* the game's lists, while ours is in */
 static u8 s_letter_slot[COOP_FONT16_CODES];
@@ -716,10 +724,6 @@ static void coop_letter_give(void) {
 #else
 static u8 s_letter_stage[COOP_FR_STAGE] __attribute__((aligned(32)));
 #endif
-/* (the letters' code: in the lobby scene's overlay, ov075, tools/fast_mod_build.py OV075_SECTIONS:
-   only coop_lobby_link_x's lobby part calls coop_lobby_friends, an ENTRY scene alive) */
-#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
-#pragma section coop_rmui begin
 /* one byte of the font's sheet at p: into its glyph's slot, if one */
 static void coop_letter_keep(u32 p, u8 v) {
     u32 t = p / COOP_ER_TILE_BYTES, r = t / COOP_ER_SHEET_W, c = t % COOP_ER_SHEET_W;

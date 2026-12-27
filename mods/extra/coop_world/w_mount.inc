@@ -30,7 +30,9 @@
    Its talk is its talker's console's (the owner from then, a claim); the
    others show it turned to the talker's puppet. Its hover (a random wander)
    comes from its decider's snapshots (COOP_WCF_NEAREST, claimed by a touch,
-   a wake, a talk, a grab), its way home is the same everywhere.
+   a wake, a talk, a grab), each wander's next way drawn alike everywhere
+   between them (G7a's shared seed: the wander it had, the same everywhere), its way
+   home is the same everywhere.
 
    Dorrie: Hazy Maze Cave's only (its code in that level's overlay,
    coop_lv13_wph: CORE-API.md §10). A platform its rider steers (it swims
@@ -159,6 +161,7 @@ extern daOwl_c::MachineState s_owl_return_state;
 #define COOP_WPH_OWL_OPAQUE  0x1f
 #define COOP_WPH_OWL_DONE    2  /* its talk over (hoot.cpp's TALK_DONE): any player may grab it */
 #define COOP_WPH_OWL_STEP    5  /* units a frame it hovers (update_hover) */
+#define COOP_WPH_OWL_HOLD    50   /* hoot.cpp's OWL_UPDATE_HOVER_STATE_TIMER_FRAMES: a wander's frames at least */
 enum { COOP_WPH_OS_DORMANT, COOP_WPH_OS_HOVER, COOP_WPH_OS_TALK, COOP_WPH_OS_CARRY, COOP_WPH_OS_RETURN, COOP_WPH_OS_NONE };
 typedef struct CoopWphOwl {
     CoopWid w;          /* its id (COOP_WID_NONE: a free line) */
@@ -342,6 +345,20 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
             o->m_talk_target = 0;
         }
         r->climbed = here;
+    }
+    if (st == COOP_WPH_OS_HOVER && o->m_state_timer <= 1) {
+        /* its wander's next way, drawn here as update_hover would at this frame's stage (behavior() steps its timer
+           to 0 first), alike on every console (G7a's shared seed, as WP-C's fish): seeded by the wander it had (its
+           decider's, in each snapshot), never by a console's own stream. Its low 4 bits count the draws (32 draws
+           before a wander comes back, 15 ways of 16 in 48), the others a new way; its time as update_hover's, from
+           the same draw (its bits 16 to 21: 0 to 63 frames more, +1 as behavior() steps it first). With it above 0,
+           update_hover draws no more: each console drew from its own stream there (s37, the free flight at 58-60
+           i/s: copies up to 205 units apart till its decider's next snapshot) */
+        u32 b = (u16)o->m_wander_angle_y >> 8; /* (no pointer kept across the draw: 4 bytes less) */
+        int s = (int)b;
+        u32 v = (u32)random_int_internal(&s);
+        o->m_wander_angle_y = (s16)((b + 1 + (v >> 12 << 4)) << 8); /* (its top byte: v's bits 12 to 15 its way) */
+        o->m_state_timer = (u16)((v << 10 >> 26) + COOP_WPH_OWL_HOLD + 1);
     }
     for (k = 0; k < 4; k++)
         if (coop_wph_pup(k) != 0 && s_w.pup[k].heldWid == w && (theirs < 0 || k == dec))

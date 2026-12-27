@@ -23,8 +23,11 @@
    token that says otherwise for a second is put right.
 
    A holder that leaves (the session, or the level: a death's too) holding
-   it lets go here: its puppet, parked under the level, drops it, and a baby
-   penguin's held state ends with it.
+   it, or with its release not played here yet (our stage stood meanwhile: a
+   pause), lets go here: its puppet, parked under the level, drops it, and a
+   baby penguin's held state ends with it. The last other one gone ends the
+   session here: its first frame without one still does that, in the level
+   we stayed in.
 
    A Bob-omb its holder (or thrower) has going off: where, out
    (COOP_WH_BOOM); every other console's goes off there, its own fuse's
@@ -449,10 +452,14 @@ static void coop_wh_class_event(dActor_c *a, const CoopWorldEv *e) { coop_world_
 static void coop_wh_frame(void) {
     int k, me = coop_wh_me();
     if (!s_w.on) {
+        k = s_wh.level;
         s_wh.level = -2; /* (the next session's first frame starts afresh) */
-        return;
-    }
-    if (s_wh.level != s_w.s.level) {
+        if (k != s_w.s.level || s_w.s.F >= 0)
+            return;
+        /* no session running (a start over's runs from its frame 0, its members not in yet), we still in its
+           level: what the gone held lets go (below), this once. Two players, the other's death with CCM's baby
+           penguin: it stayed in its parked hands */
+    } else if (s_wh.level != s_w.s.level) {
         s_wh.level = s_w.s.level;
         coop_wh_level();
     }
@@ -497,7 +504,7 @@ static void coop_wh_frame(void) {
                 HST(21);
             }
         }
-        if (t->st == COOP_WH_HELD && t->holder < 4 && !coop_w_has(t->holder)) {
+        if ((t->st == COOP_WH_HELD || t->rel != 0) && t->holder < 4 && !coop_w_has(t->holder)) {
             daPly_c *q = coop_world_held_hands(a);
             if (q != 0 && q != g_players[0])
                 coop_world_held_let(q, COOP_WH_HOW_DROP); /* (its holder left: it falls) */
@@ -511,6 +518,7 @@ static void coop_wh_frame(void) {
                 ((daPgBby_c *)a)->change_state(COOP_WH_PG_KEEP);
             }
             t->st = COOP_WH_FREE;
+            t->rel = 0; /* (its release taken here, its puppet parked before it played it) */
         }
         if (t->st == COOP_WH_FLYING) {
             s32 d = coop_w_abs(a->m_pos.x - a->m_prev_pos.x) + coop_w_abs(a->m_pos.y - a->m_prev_pos.y) +

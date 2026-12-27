@@ -897,12 +897,16 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    constructors and destructors of s_wride_pup and s_wpy, never called, their FxVec3
    members VecFx32, w_ride.inc and w_wpy.inc; WP-H's sleeping Hoot, w_mount.inc, a
    multiple of 32).
+   8 less in lean and 12 less in release for l39 (dead's: code that only one overlay calls,
+   in that overlay, 1,984 bytes less in lean, a multiple of 32, and 1,916 of text in
+   release; B's put_pos 24 less; SYNC-FX's burst on the victim's copy, w_g7b.inc, +32;
+   WP-C's fish and perched birds, mods/fish.cpp and mods/perched_bird.cpp, +0 in the arena).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

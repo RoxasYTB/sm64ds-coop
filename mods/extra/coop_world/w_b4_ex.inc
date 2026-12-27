@@ -162,6 +162,15 @@ static int coop_b4_chilly_hold(daPly_c *me) {
     int k, why = 0;
     if (s_b4c.intro)
         return 0;
+    if (g_coop_boss_hold) { /* (the arena's own wait, issue #12: no boss talk begins while a player is on its way or the
+                               session forms, the same frames on every console) nothing decided yet, nothing counted. A
+                               console that came first saw no one here, took his intro for its own and kept it, while the
+                               authority picked as the session formed was another (the lowest aid within COOP_WAUTH_TIE
+                               frames): his talk on both, his fight begun on one while the other still talked (G12 27/12,
+                               2.9 s). Decided as the arena lets go, as Bowser's (coop_b1_no_talk) */
+        s_b4c.calm = 0;
+        return 1;
+    }
     if (me->get_talk_state() == PLAYER_TALK_NONE && (s_b4c.hold < B4C_HOLD_MEET + B4C_HOLD_SNAP || (s_w.on && s_b4c.seen))) {
         if (s_w.on)
             /* met: his intro is the authority's player's alone, unless we are the authority for good (G7a 27/12,

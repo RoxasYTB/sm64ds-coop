@@ -248,15 +248,17 @@ extern "C" void coop_wclk_copy(const dActor_c *a) { (void)a; }
 #endif
 
 /* a CLOCK snapshot: its lag (F - tick, 21 bits: its bits 16-20 in d[3]'s
-   2-6), F's low byte, the band (d[3]'s bits 0-1: g_level_entry_band's 0-3) */
+   2-6), F's low byte, the band (d[3]'s bits 0-1: g_level_entry_band's 0-3),
+   d[3]'s bit 7: one of G6's lifts that waits at its start here (coop_wclk_take) */
 static void coop_wclk_put(const dActor_c *a, u8 *d) {
     u32 F = (u32)s_w.s.F, L = F - coop_wclk_tick(a);
+    s32 since;
     int k = coop_wclk_find(coop_world_wid(a));
     if (k < g_coop_wclk_n) /* (a correction on its way here, a shift: the phase it keeps) */
         L -= (u32)(s32)(s16)(u16)(L - s_wc.fix[k].lag);
     coop_w_put16(d, L);
     d[2] = (u8)F;
-    d[3] = (u8)((coop_wpw_band_out() & 3) | (L >> 16 & 31) << 2);
+    d[3] = (u8)((coop_wpw_band_out() & 3) | (L >> 16 & 31) << 2 | (coop_wride_go_st((dActor_c *)a, &since, 0) > 0) << 7);
     g_coop_wclk_st[0]++;
 }
 static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
@@ -294,11 +296,13 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
     if ((u32)coop_w_abs(e) > g_coop_wclk_st[7])
         g_coop_wclk_st[7] = (u32)coop_w_abs(e);
     k = coop_wclk_find(w);
-    if (e != 0 && coop_wride_go_st(a, &since, 0) > 0) { /* (G6's, waiting for its passenger here: at its start whatever
-            its tick, its wait's updates leave it as it is; its decider's phase at once, neither its whole state nor a
-            replay. A copy stood still while its state came, its passenger here counted its wait meanwhile, then it ran
-            the copy's time at once: RR's carpet ~2000 on under a newcomer, G7a's p3v. A replay under a passenger: a
-            donut block's count) */
+    if (e != 0 && (d[3] & 0x80) && !(k < g_coop_wclk_n && (s_wc.shift >> k & 1)) && coop_wride_go_st(a, &since, 0) > 0) {
+        /* (G6's, waiting at its start there and here, whatever its tick: its wait's updates leave it as it is; its
+           decider's phase at once, neither its whole state nor a replay. A copy stood still while its state came, its
+           passenger here counted its wait meanwhile, then it ran the copy's time at once: RR's carpet ~2000 on under a
+           newcomer, G7a's p3v. A replay under a passenger: a donut block's count. Its decider's on its way or at its
+           end (a one-way DP_LIFT settled), its state or its replay as before; a departure's shift on its way here
+           (coop_wride_go_shift before its first update: BK_LIFT01's m_move) kept, G7b) */
         coop_wclk_tick_set(a, (u32)F - lag);
         if (k < g_coop_wclk_n)
             coop_wclk_drop(k);

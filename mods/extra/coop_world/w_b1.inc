@@ -70,6 +70,7 @@
    CoopLvPkg resident too. */
 #include "game/actors/boss/bowser.h"
 #include "game/actors/boss/bowser_tail.h"
+#include "game/actors/boss/bowser_fire.h"
 #include "game/actors/boss/bowser_fire_sea_arena.h"
 #include "game/actors/boss/bowser_sky_arena.h"
 #include "game/actors/enemy/spike_bomb.h"
@@ -99,6 +100,17 @@ void decompress_lz16(void *src, void *dst);
 }
 extern daPly_c::MachineState st_walk;
 extern dCamera_c *g_camera;
+extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (0 before each behavior) */
+/* (his fire's class, ov060: its behavior() wrapped, coop_b1_fire) */
+typedef s32 (*CoopB1Behavior)(dActor_c *);
+extern "C" CoopB1Behavior _ZTV11daKpaFire_c[];
+#define COOP_B1_FIRE_SLOT    6 /* (an actor's behavior() in its vtable) */
+/* (bowser_fire.cpp's variants) */
+#define COOP_B1_FIRE_GROW    1 /* his spit into the sky's: its flights from its rolls */
+#define COOP_B1_FIRE_SCATTER 3 /* aimed at closest_player at its first frame */
+#define COOP_B1_FIRE_SPRAY   5 /* his breath's (from his mouth fire): a fall from its roll as it lands */
+#define COOP_B1_FIRE_FALL    6
+#define COOP_B1_FIRE_TOSS    7
 extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk while it is set (issue #12's, boss_arena.inc) */
 
 /* his states (bowser.cpp's BowserState) */

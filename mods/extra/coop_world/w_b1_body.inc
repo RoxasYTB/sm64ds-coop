@@ -46,6 +46,8 @@ static struct {
     s32 putF;           /* the frame of our last snapshot of him */
     s32 askF;
     int rng;            /* his own random number */
+    daPly_c *tgt;       /* his target after his last behavior (his decider's): his fire's scatter aims at it (coop_b1_fire) */
+    u8  fireEp, fireN;  /* his fires of his own (coop_b1_fire_id): the epoch of the last one, their count in it */
     u8  at[3];          /* coop_b1_hooks' calls: their words in their callers */
 #if COOP_DEBUG
     u8  age;            /* (the lab's) his last snapshot's age */
@@ -447,9 +449,10 @@ static void coop_b1_follow(daKpa_c *k) {
         coop_b1_ended(k, d); /* (we came after his end) */
         return;
     }
-    if (k->m_hold_state != COOP_B1_HOLD_HELD && k->m_state != COOP_B1_INTRO_WAIT && k->m_state != COOP_B1_INTRO &&
+    if (k->m_hold_state != COOP_B1_HOLD_HELD &&
         !(k->m_state == COOP_B1_DEFEATED && k->m_step >= COOP_B1_DEAD_TALK) && !(S == COOP_B1_DEFEATED && st >= COOP_B1_DEAD_TALK))
-        coop_world_take_pos(k, d, 2); /* (held: in its puppet's hands; his intro: ours; his end: in place) */
+        coop_world_take_pos(k, d, 2); /* (held: in its puppet's hands; his end: in place; his intro too, his decider's
+                                         place and angle: G7a 27/12, G12's Dark World 255 apart 5.5 s) */
     if (k->m_state == COOP_B1_DEFEATED) {
         if (S == COOP_B1_DEFEATED)
             coop_b1_dead_follow(k, st, d[12] >> 7);
@@ -460,7 +463,13 @@ static void coop_b1_follow(daKpa_c *k) {
         return; /* (held, let go: the grab's events) */
     if (S == COOP_B1_INTRO_WAIT || S == COOP_B1_INTRO) {
         if (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO) {
-            s_b1.ep = d[11]; /* (his intro is each console's own) */
+            if (S == COOP_B1_INTRO && k->m_state == COOP_B1_INTRO_WAIT) {
+                k->m_state = COOP_B1_INTRO; /* his decider's talk began: his walk here too, from its step, with no talk
+                                               (coop_b1_no_talk: start_talk refused at its end; G7a 27/12) */
+                k->m_step = (u8)st;
+                k->m_timer = 0;
+            }
+            s_b1.ep = d[11];
             s_b1.pred = 0;
             s_b1.mism = 0;
         }
@@ -649,6 +658,7 @@ static void coop_b1_loop(daKpa_c *k) {
     g_coop_boss_hold = hold;
     s_b1.rng = g_actor_rng.value;
     g_actor_rng.value = rng;
+    s_b1.tgt = k->m_target_player;
     coop_b1_post(k, s0, st0, t0, h0);
 #if COOP_DEBUG
     g_coop_b1_st[12] = (u32)(k->m_state & 0xff) | (u32)k->m_step << 8 | (u32)(k->m_hold_state & 0xff) << 16 | (u32)(u8)k->m_health << 24;
@@ -680,6 +690,46 @@ static void coop_b1_rearm(daKirai_c *m) {
         return;
     coop_b1_put16(p, coop_b1_mine_id(m));
     coop_b1_send(k, COOP_B1_EV_REARM, p, 2);
+}
+/* his fire's number in its seed (coop_b1_fire): the same on every console, and one fire's alone. A child's draws
+   at its birth came from its parent's seed: a flight's or a bounce's phase, a fall's or a toss's heading (never
+   changed after). His own fires (a spray of his breath, a grow of his spit into the sky) drew nothing of theirs:
+   their rank in his attack, at his epoch as his rolls' seed has it (coop_b1_post), kept in their padding from
+   their first behavior. (A number from their kind alone gave every spray's fall the same heading and coin) */
+static u32 coop_b1_fire_id(daKpaFire_c *f) {
+    u16 *id = (u16 *)f->pad_37a;
+    u8 e;
+    if (f->m_variant == COOP_B1_FIRE_FALL || f->m_variant == COOP_B1_FIRE_TOSS)
+        return (u16)f->m_prev_angle.y;
+    if (f->m_variant != COOP_B1_FIRE_GROW && f->m_variant != COOP_B1_FIRE_SPRAY)
+        return f->m_phase_offset; /* (his mouth fire and a scatter draw nothing that lasts: 0) */
+    if (f->m_tick_count == 0) {
+        e = (u8)(((s_b1.ep + 4 * s_b1.pred) & 0xfc) | (s_b1.ep & 3));
+        if (e != s_b1.fireEp) {
+            s_b1.fireEp = e;
+            s_b1.fireN = 0;
+        }
+        *id = (u16)(e << 8 | ++s_b1.fireN);
+    }
+    return *id;
+}
+/* his fire's behavior (daKpaFire_c, its vtable's: coop_b1_hooks). Its draws were each console's own: its flight,
+   its splits, its bounces, its falls, its coins (g_actor_rng), and its scatter aimed at each console's closest
+   player (G12's Sky: 580 apart, on one side only 1.9 s). In a session they come from its own seed: its number
+   (coop_b1_fire_id), its kind and its age; the scatter aims at his target, his decider's (G7a 27/12, the
+   coordinator's 17:42: overlay only) */
+static s32 coop_b1_fire(dActor_c *a) {
+    daKpaFire_c *f = (daKpaFire_c *)a;
+    int was;
+    s32 r;
+    if (!s_b1.on)
+        return f->daKpaFire_c::behavior(); /* (retail's: a call by its name, not through the vtable) */
+    was = coop_world_rng_in(coop_world_seed(coop_b1_fire_id(f) | (u32)f->m_variant << 16, (u32)f->m_tick_count));
+    if (f->m_variant == COOP_B1_FIRE_SCATTER && f->m_frame_count == 0 && s_b1.tgt != 0)
+        g_closest_player_cache = s_b1.tgt; /* (before_behavior cleared it: update_scatter's closest_player) */
+    r = f->daKpaFire_c::behavior();
+    coop_world_rng_out(was);
+    return r;
 }
 #pragma push
 #pragma thumb off /* (called by his overlay's ARM code: a BL, no change of state; tools/arm_only.txt) */
@@ -713,6 +763,9 @@ static void coop_b1_hooks(void) {
     coop_b1_bl(0, _ZN7daKpa_c8behaviorEv, _ZN7daKpa_c11bowser_loopEv, (void (*)())&coop_b1_loop_a);
     coop_b1_bl(1, _ZN7daKpa_c10act_thrownEv, _ZN7daKpa_c14check_hit_mineEv, (void (*)())&coop_b1_hit_mine_a);
     coop_b1_bl(2, _ZN9daKirai_c11state_spentEv, _ZN9daKirai_c5rearmEv, (void (*)())&coop_b1_rearm_a);
+    if (_ZTV11daKpaFire_c[COOP_B1_FIRE_SLOT] != coop_b1_fire) /* (his fire's vtable: retail's again at each load;
+                                                                   nothing kept of it: s_b1 is cleared for a new Bowser) */
+        _ZTV11daKpaFire_c[COOP_B1_FIRE_SLOT] = coop_b1_fire;
 }
 
 /* ---- his class ---- */

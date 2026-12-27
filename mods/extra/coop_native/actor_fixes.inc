@@ -1229,8 +1229,16 @@ int coop_puppet_behavior(daPly_c *p) {
     s8 localArea;
     dExtAnm2Model_c *body;
     CoopSyncMember *pm = coop_sync_member_of(p->m_player_no); /* its console in the session (0: none) */
-    if (coop_script_player(p))
+    if (coop_script_player(p)) {
+        /* (issue #63) its health is its number's slot: our copy of another
+           player's (health_objects.inc), where retail has it full
+           (set_player_globals). In the ending (the credits' WF: a fall, 2 every
+           time) a copy of 2 or less killed it, and its death took this console
+           out of its credits (kill_player: the castle grounds, a life lost). */
+        if (g_game_mode == GAME_MODE_CASTLE_FALL)
+            g_player_health[p->m_player_no] = 2176;
         return COOP_G7A_FREE(p); /* (the cutscene runs it) */
+    }
     if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (!COOP_NOLS && coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
         return COOP_G7A_FREE(p); /* in a session: the other player runs its real code (VS), from
                      its spawn frame (a hidden one from before stays hidden till then) */

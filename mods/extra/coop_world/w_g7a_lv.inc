@@ -18,7 +18,8 @@
      (big_snowman_breath.cpp:256-285; a puppet's start_talk is refused): its talk's end goes out (key 0x58),
      its breath for all; a talk begun here ends as it is.
    - CCM: the slide's star (daSCre_c, star_spawner.cpp: its player within 100 when it first runs) comes out
-     only for the player back from the slide: landed, it goes to the others as it stands (WP-S's BORN_OLD). */
+     only for the player back from the slide: landed, it goes to the others where it stands (key 0x5a), in the
+     place of the copy WP-S's arrival made of it in flight (up in the air there). */
 #include "game/actors/enemy/tornado.h"
 #include "game/actors/object/rolling_rock.h"
 #include "game/actors/enemy/fire_piranha_plant.h"
@@ -29,6 +30,7 @@
 #include "audio/sound_ids.h"
 #define COOP_G7A_LV_SNM  0x58 /* (COOP_WEV_LEVEL, G7a's keys 0x58-0x5f: HOOKS.md g7a-lv) SL's snowman: its talk is over */
 #define COOP_G7A_LV_ROCK 0x59 /* (COOP_WEV_LEVEL) HMC's star rock broken: arg[1] its star, arg[2..7] x, z, y (units) */
+#define COOP_G7A_LV_SLIDE 0x5a /* (COOP_WEV_LEVEL) CCM's slide star landed: arg[1] its star, arg[2..7] x, z, y (units) */
 #define COOP_G7A_GROCK_STAR_SPAWNER 1 /* (rolling_rock.cpp's GROCK_*: not in its header) */
 #define COOP_G7A_GROCK_STAR 3
 #define COOP_G7A_GROCK_FAR  224 /* (GROCK_SPAWN_TIME_FAR) a launcher's period far from every player */
@@ -318,6 +320,7 @@ static u8 s_lv10_g7a_told; /* its star told (cleared once it is gone) */
 static void coop_lv10_g7a_frame(void) {
     dActor_c *a;
     daStar_c *s;
+    CoopWorldEv e;
     int seen = 0;
     if (!coop_world_on())
         return;
@@ -326,13 +329,47 @@ static void coop_lv10_g7a_frame(void) {
         if ((s->mStarID & 15) != COOP_G7A_CCM_STAR || (a->create_param & 0xf0) != 0x40 || coop_world_wid(a) != COOP_WID_NONE)
             continue;
         seen = 1;
-        if (!s_lv10_g7a_told && s->m_state == daStar_c::STATE_IDLE && !a->should_be_killed && s->m_player == 0 &&
-            coop_wps_born_out(COOP_WPS_C_BORN_OLD, COOP_G7A_CCM_STAR | 0x40, &a->m_pos)) {
-            s_lv10_g7a_told = 1; /* (landed: as it stands there, WP-S's born_in) */
+        if (s_lv10_g7a_told || s->m_state != daStar_c::STATE_IDLE || a->should_be_killed || s->m_player != 0)
+            continue;
+        e.type = COOP_WEV_LEVEL;
+        e.from = 0;
+        e.wid = COOP_WID_NONE;
+        e.arg[0] = COOP_G7A_LV_SLIDE;
+        e.arg[1] = COOP_G7A_CCM_STAR;
+        coop_wps_put_pos(e.arg + 2, &a->m_pos);
+        if (coop_world_send(&e)) {
+            s_lv10_g7a_told = 1; /* (landed: where it stands there) */
             G7LV_ST(4);
         }
     }
     if (!seen)
         s_lv10_g7a_told = 0;
+}
+/* (key 0x5a) a member's slide star landed there: ours where it stands. WP-S's arrival made a copy of it
+   in flight (our level's state out 30 frames after a new member, the player back from the slide one:
+   coop_wps_born_in, as it stands, up in the air there): that copy goes, and one comes where it landed.
+   Ours from our own ride (to its mark here too) stays, as does a copy already there */
+static int coop_lv10_g7a_level_in(const CoopWorldEv *e) {
+    dActor_c *a;
+    daStar_c *s;
+    FxVec3 p;
+    if (e->arg[0] != COOP_G7A_LV_SLIDE)
+        return 0;
+    if (coop_wps_taken_of(COOP_G7A_CCM_STAR) != 0)
+        return 1;
+    coop_wps_get_pos(e->arg + 2, &p);
+    for (a = dActor_c::find_with_actor_id(PROFILE_STAR, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_STAR, a)) {
+        s = (daStar_c *)a;
+        if ((s->mStarID & 15) != COOP_G7A_CCM_STAR || a->should_be_killed || coop_world_wid(a) != COOP_WID_NONE || s->m_player != 0)
+            continue;
+        if ((a->create_param & 0xf0) == 0x40 || coop_w_abs((a->m_pos.x - p.x) >> 12) + coop_w_abs((a->m_pos.y - p.y) >> 12) +
+                                                         coop_w_abs((a->m_pos.z - p.z) >> 12) < 100)
+            return 1; /* (ours, or a copy where it landed) */
+        a->mark_for_destruction(); /* (a copy made in flight) */
+    }
+    s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, COOP_G7A_CCM_STAR, p, 0, -1, -1);
+    if (s != 0)
+        s->add_star_marker(); /* (as coop_wps_born_in has it) */
+    return 1;
 }
 #pragma section coop_lv10 end

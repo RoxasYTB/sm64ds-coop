@@ -489,6 +489,9 @@ static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
     }
     k->m_health = hp + 1;
     if ((s->knock & B2_KNOCK_ON) && ((s->knock >> 2) & 3) == hp) {
+        /* (set from the frame hook, before his update: his tick_knockback, before update_pos, would see last frame's
+           ground and land at once; enter_thrown clears it, enter_knockback does not) */
+        k->m_with_mesh_clsn.clear_ground_flag();
         coop_b2_kbo_set(k, B2_KST_KNOCKBACK); /* (enter_knockback: his HP one less, his first hop) */
         B2ST(4);
         return;
@@ -1328,6 +1331,9 @@ static void coop_b2_kk_force(daKuriKing_c *g, CoopB2 *s, int hp) {
 static void coop_b2_kk_event(daKuriKing_c *g, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     if (e->arg[0] == B2_KNOCK) {
         u8 k = (u8)(B2_KNOCK_ON | (e->arg[2] & 3) << 2 | (e->arg[1] & (B2_KNOCK_BACK | B2_KNOCK_DIR)));
+        if (s->by == (u8)coop_world_me())
+            return; /* (two hits at that size, here and there in the latency: ours held (the lowest aid,
+                       coop_b2_event_with), its knockback ours; the other console takes ours) */
         s->knock = k;
         /* its B2_HURT played here already, from the front (that order on the link; an authority's snapshot first):
            set right where it differs, at the speed he is at */

@@ -22,7 +22,7 @@
                                  coop_native/clock.inc's time for them allows (COOP_WCLK_HOLD_T) */
 #define COOP_WCLK_TRANS  60   /* frames (2 s): a snapshot older than this, or of another session frame's count, is dropped */
 #define COOP_WCLK_AHEAD  30   /* frames: or newer than our F by more (a member's clock a few frames behind its authority's: 5 seen in 4P) */
-#define COOP_WCLK_FAR    7200 /* frames (4 min): a gap past this is not replayed */
+#define COOP_WCLK_FAR    7200 /* frames (4 min): a gap past this is not replayed (but in a level without the net: coop_wclk_take) */
 #define COOP_WCLK_FF_FAR 30000 /* frames (16 min): or past this, one its level's package fast-forwards (CoopLvPkg.clk:
                                   its whole cycles jumped; TTC's mechanisms, w_clock_ff.inc), not copied till then */
 #define COOP_WCLK_BAND_WAIT 300 /* frames (10 s): TTC's band not come by then, ours (w_clock_net.inc's TTC wait) */
@@ -323,12 +323,22 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
     }
     ff = e > 0 && coop_world_lv_clk(a, COOP_LV_CLK_CAN, 0, 0) ? COOP_WCLK_FF_FAR : 0; /* (its level's fast-forward's: up to this) */
 #if COOP_WCLK_COPY
-    if (COOP_WCLK_NET_ON && (e > (ff != 0 ? ff : COOP_WCLK_COPY_AT) || e < -COOP_WCLK_COPY_AT) && coop_wclk_copyable(a)) {
+    if (!COOP_WCLK_NET_ON) {
+        if (s_w.inLvl >= 3 && F >= 3)
+            ff = COOP_WCLK_FF_FAR;
+        /* (G12 28/12, the coordinator's, from B's reading of BOT-S1's BoB: a player back in a level 340 s after his
+           death, its bridge's lifts 250 apart from his first frame there to the end) a level without the net, from its
+           3rd frame and the session's 3rd on (a net's level: its net ran by then, coop_world_pkg_frame): a gap past
+           COOP_WCLK_FAR is replayed all the same, up to COOP_WCLK_FF_FAR (16 min: coop_wclk_fix's gap fits in its s16),
+           nothing else would ever bring it in */
+    } else if ((e > (ff != 0 ? ff : COOP_WCLK_COPY_AT) || e < -COOP_WCLK_COPY_AT) && coop_wclk_copyable(a)) {
         if (k < g_coop_wclk_n)
             coop_wclk_drop(k);
         coop_wclk_need(w); /* (too long to replay: its state) */
         return;
     }
+#else
+    ff = COOP_WCLK_FF_FAR; /* (no net in any level: the same) */
 #endif
     if (e == 0 || e > (ff != 0 ? ff : COOP_WCLK_FAR)) {
         if (k < g_coop_wclk_n)

@@ -142,7 +142,7 @@ extern "C" dActor_c *coop_world_find(CoopWid w) {
 }
 
 /* ---- events ---- */
-static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 8, 0, 8, 8, 4, 8, 8, 2}; /* (..., CLASS, LEVEL, PLY, ACT, PLACE, TAKE) */
+static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 8, 0, 8, 8, 4, 8, 8, 4}; /* (..., CLASS, LEVEL, PLY, ACT, PLACE, TAKE: its sender's coins in 2-3, WP-K) */
 extern "C" int coop_world_send(const CoopWorldEv *e) {
     if (!s_w.on || (u32)e->type - 1 >= COOP_WEV_N - 1)
         return 0;

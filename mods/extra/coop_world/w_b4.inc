@@ -168,16 +168,13 @@ static void coop_b4_get_xyz(const u8 *d, FxVec3 *p) {
 static s32 coop_b4_adiff(s16 a, s16 b) { s16 d = (s16)(a - b); return d < 0 ? -d : d; }
 /* FX_MUL without the 64-bit product (Thumb: no smull, and no _ll_mul in the link): |a| < 2^27, |b| <= 1.0 */
 static s32 coop_b4_fxmul(s32 a, s32 b) { return ((a >> 4) * (b >> 4)) >> 4; }
-/* a Bully's knock (B4_KNOCK): our frames since the sender's hit, about: the link's way, as the core's snapshots
-   (coop_w_snap_in's 2), never our F against the sender's: F differs by up to 6 frames between consoles (k7b4c4, 4J:
-   its decider put him 6 frames too far down his slide, a witness 377 in a frame; A2, 2J: the frames really gone by
-   put him where the hitter's console had him, 1 unit off) */
+/* a knock from another console (a Bully's B4_KNOCK, Chief Chilly's B4_CHIT 0): our frames since the sender's hit,
+   about: the link's way, as the core's snapshots (coop_w_snap_in's 2), never our F against the sender's: F differs
+   by up to 6 frames between consoles (k7b4c4, 4J: its decider put him 6 frames too far down his slide, a witness 377
+   in a frame; A2, 2J: the frames really gone by put him where the hitter's console had him, 1 unit off). Chief
+   Chilly's, on F: our F 4 behind the hitter's made it -1, 127 in 7 bits, held at 20: 19 frames down his slide at
+   once (418 at his 32 of speed, past 600 at his 65: not put at all) */
 #define COOP_B4_AGE 2
-/* our frames since the sender's (its low 7 bits): the frames its copy ran on since, about (Chief Chilly's B4_CHIT) */
-static s32 coop_b4_age(u32 f7) {
-    s32 age = (s32)((u32)(s_w.s.F + 1 - f7) & 0x7f);
-    return age > 20 ? 20 : age;
-}
 /* a slide of speed hs slowed by dec a frame, frames times: its way (fx32) and its speed after */
 static s32 coop_b4_slide(s32 hs, s32 dec, s32 frames, s32 *now) {
     s32 d = 0;

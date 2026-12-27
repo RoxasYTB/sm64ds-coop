@@ -198,6 +198,7 @@ static u8 s_lv19_b4_gen, s_lv19_b4_told; /* (bss: 0 at each load) the member it 
 static void coop_lv19_b4_frame(void) {
     dActor_c *a;
     u8 d[COOP_WSNAP_MAX];
+    coop_lv19_g7a_frame(); /* (G7a: the snowman's talk, w_g7a_lv.inc) */
     if (s_b4.tell != 0) {
         if (s_lv19_b4_gen != s_b4.gen) {
             s_lv19_b4_gen = s_b4.gen;
@@ -220,5 +221,6 @@ static void coop_lv19_b4_frame(void) {
     coop_b4_bully_put(a, d);
     coop_b4_snap_out(d, COOP_B4_BSNAP);
 }
-CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_b4_cls, coop_lv19_b4_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_b4_cls, coop_lv19_b4_frame, 0,
+                          coop_lv19_g7a_level_in, 0, 0, 0}; /* (G7a's key 0x58: the snowman) */
 #pragma section coop_lv19 end

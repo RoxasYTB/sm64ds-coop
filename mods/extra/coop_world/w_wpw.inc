@@ -651,8 +651,11 @@ CoopLvPkg coop_lv09_wpw = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, coop
 static void coop_lv13_wpw_frame(void) {
     coop_lv13_wpw_bframe();
     coop_wpw_flush();
+    coop_lv13_g7a_frame(); /* (G7a: the star rock, w_g7a_lv.inc) */
 }
-CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, 0, coop_lv13_wpw_frame, 0, coop_lv13_wpw_blevel_in, 0, 0, 0};
+static int coop_lv13_wpw_level_in(const CoopWorldEv *e) { return coop_lv13_g7a_level_in(e) || coop_lv13_wpw_blevel_in(e); }
+CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, 0, coop_lv13_wpw_frame, 0, coop_lv13_wpw_level_in, 0, 0, 0,
+                           coop_lv13_g7a_clk}; /* (G7a: the rock launchers' gap) */
 #undef WPW_L
 #undef WPW_SW
 #undef WPW_SW_EV
@@ -688,7 +691,9 @@ static void coop_lv16_wpw_event(dActor_c *a, const CoopWorldEv *e) { /* a plate 
     }
 }
 static CoopWorldClass s_wpw_lv16_cls = {PROFILE_DL_PYRAMID_DUMMY, 0, 0, 0, 0, coop_lv16_wpw_event, 0};
-static const CoopWorldClass *coop_lv16_wpw_cls(u16 profile) { return profile == PROFILE_DL_PYRAMID_DUMMY ? &s_wpw_lv16_cls : 0; }
+static const CoopWorldClass *coop_lv16_wpw_cls(u16 profile) {
+    return profile == PROFILE_DL_PYRAMID_DUMMY ? &s_wpw_lv16_cls : coop_lv16_g7a_cls(profile); /* (G7a: the tornado, w_g7a_lv.inc) */
+}
 static void coop_lv16_wpw_frame(void) {
     int k, pl = 0;
     u8 arr, now;
@@ -992,6 +997,7 @@ static u8 s_wpw_lv24_n;
 static u16 s_wpw_lv24_prof[2] = {PROFILE_TD_FUTA, PROFILE_TD_WATER};
 static void coop_lv24_wpw_frame(void) {
     int k;
+    coop_lv24_g7a_frame(); /* (G7a: the fire piranha plants' star, w_g7a_lv.inc) */
     coop_lv24_wpw_bframe();
     coop_lv24_wpw_b.now = 0;
     coop_wpw_find(s_wpw_lv24_o, &s_wpw_lv24_n, 4, s_wpw_lv24_prof, 2);

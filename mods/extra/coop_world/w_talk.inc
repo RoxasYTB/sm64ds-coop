@@ -763,5 +763,8 @@ static CoopWorldClass s_wtalk_lv10_cls[2] = {
 static const CoopWorldClass *coop_wtalk_lv10_cls(u16 profile) {
     return profile == PROFILE_PENGUIN_MOTHER ? &s_wtalk_lv10_cls[0] : profile == PROFILE_BIG_SNOWMAN_BODY ? &s_wtalk_lv10_cls[1] : 0;
 }
-CoopLvPkg coop_lv10_wpt = {COOP_LV_MAGIC, SUBLEVEL_SNOW_MT, {0, 0, 0}, coop_wtalk_lv10_cls, 0, 0, 0, 0, 0, 0};
+static void coop_lv10_g7a_frame(void); /* (G7a: the slide's star, w_g7a_lv.inc; declared in this section: its code in it) */
+static int coop_lv10_g7a_level_in(const CoopWorldEv *e); /* (G7a's key 0x5a: the slide's star where it landed) */
+CoopLvPkg coop_lv10_wpt = {COOP_LV_MAGIC, SUBLEVEL_SNOW_MT, {0, 0, 0}, coop_wtalk_lv10_cls, coop_lv10_g7a_frame, 0,
+                           coop_lv10_g7a_level_in, 0, 0, 0};
 #pragma section coop_lv10 end

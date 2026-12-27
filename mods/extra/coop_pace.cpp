@@ -906,10 +906,15 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    collision.inc; G7b's verdict that takes the oldest slot, w_g7b.inc, 32 less; B1's ending
    without guard (b), players.inc and actor_fixes.inc; G7a's Chief Chilly intro, in OV057
    only): the release's pad, at 12, cannot give 16.
+   20 more in lean and none in release for l41's 1,420 bytes more before _dadd in lean and
+   1,376 in release (B's born objects, one console makes each, and their rings; SYNC-FX's
+   copy effects, Yoshi's tongue and ground pound; dead's s_by_id in the DTCM, after _dadd;
+   WP-C's chest bubble, B's Wiggler and G7a's step 0 in their overlays): the release's
+   phase stays 20.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
 #else

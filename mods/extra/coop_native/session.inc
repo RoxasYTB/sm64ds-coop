@@ -360,8 +360,10 @@ void coop_own_entrance(void) {
     daPly_c *p = g_players[0];
     int id = g_current_entrance_id, aid = coop_get_local_aid() & 3, k = id + aid;
     s32 dx, dz;
-    if (e == 0 || p == 0 || id >= s_num_entrance_objs)
-        return;
+    if (aid == 0 || e == 0 || p == 0 || id >= s_num_entrance_objs)
+        return; /* (aid 0: the game's own spawn on record id, its way in already played. Set again on id's record,
+                    the stand's ground probe was undone: the playroom's entrance 4, the minigames' way back, is 50
+                    under its floor, and the player fell through it, the life lost; 1.4, since 724948d) */
     if (!coop_entrance_near((p->m_pos.x >> 12) - e[id].x, (p->m_pos.z >> 12) - e[id].z))
         return; /* (far from its entrance: a cutscene's spot) */
     if (k < s_num_entrance_objs) {
@@ -373,7 +375,7 @@ void coop_own_entrance(void) {
             p->m_pos.y = (s32)e[k].y << 12;
             p->m_pos.z = (s32)e[k].z << 12;
             p->m_angle.y = e[k].rot.y;
-            return; /* (aid 0 always: id itself) */
+            return;
         }
     }
     if (coop_entrance_spread(p))

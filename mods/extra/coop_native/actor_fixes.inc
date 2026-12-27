@@ -70,6 +70,7 @@ static void coop_hot_own(void) { /* (out of ITCM: once) */
     COOP_HOT.own[PROFILE_PENGUIN_MOTHER >> 5] |= 1u << (PROFILE_PENGUIN_MOTHER & 31);
     COOP_HOT.own[PROFILE_BIG_SNOWMAN_HEAD >> 5] |= 1u << (PROFILE_BIG_SNOWMAN_HEAD & 31);
     COOP_HOT.own[PROFILE_BIG_SNOWMAN_BODY >> 5] |= 1u << (PROFILE_BIG_SNOWMAN_BODY & 31);
+    coop_world_dyn_hold_mask(COOP_HOT.own); /* (the launchers another console may decide: coop_world/w_dyn.inc) */
 #endif
     COOP_HOT.ownOk = 1;
 }
@@ -830,6 +831,14 @@ static void coop_mips_hook(daMip_c *m) {
 /* dActor_c::before_init_resources (game_actor.cpp branches here): retail's, and
    the rabbits' init hooked */
 extern "C" bool coop_before_init(dActor_c *a) {
+#if COOP_NOLS
+    if (g_coop_wdyn_dead) { /* (coop_spawn: another console makes it, our copy comes on its word: born dead
+                               here as one killed before, its call site writing in it safely, w_dyn.inc) */
+        g_coop_wdyn_dead = 0;
+        a->mark_for_destruction();
+        return true;
+    }
+#endif
     if (!(a->m_flags & ACTOR_FLAG_SPAWN_IF_DEAD) && a->get_bit_in_death_table() != 0) {
         a->mark_for_destruction();
         return true;
@@ -986,8 +995,17 @@ static void coop_sync_pre(dActor_c *a) {
 #pragma section ITCM end
 /* 1: no update */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#if COOP_NOLS
+extern "C" void coop_cannon_seed(dActor_c *a); /* (coop_cannon.cpp: a water bomb cannon's aim) */
+#endif
 static int coop_sync_own_run(dActor_c *a) {
     daPly_c *q1 = g_players[1];
+#if COOP_NOLS
+    if (coop_world_dyn_hold(a))
+        return 1; /* (HOLD: a launcher another console decides, what it makes comes on its word, w_dyn.inc) */
+    if (a->actor_id_value == PROFILE_CANNON && s_rng_own)
+        coop_cannon_seed(a); /* (its aim the same on every console: coop_cannon.cpp) */
+#endif
     if (q1 == 0)
         q1 = g_players[2] != 0 ? g_players[2] : g_players[3]; /* (any other player: the talks find which) */
     if (a->actor_id_value == 187 || a->actor_id_value == 229 || a->actor_id_value == PROFILE_PLAYER) /* MIP (the key rabbit), OBJ_MIP_KEY, players (coop_mips_pre) */

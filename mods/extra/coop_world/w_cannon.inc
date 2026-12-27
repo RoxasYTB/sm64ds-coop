@@ -7,3 +7,7 @@
    level package in WF's overlay: coop_lv07_cannon (lv_pkgs.inc), its class and
    its frame there. */
 extern "C" void coop_wpc_event(dActor_c *a, const CoopWorldEv *e); /* coop_cannon.cpp */
+/* (B, coordinator 27/12 19:59) the water bomb cannons' snapshot (variants 0, 1: their aim for one who comes), coop_cannon.cpp */
+extern "C" void coop_cannon_put(const dActor_c *a, u8 *d);
+extern "C" void coop_cannon_take(dActor_c *a, const u8 *d, s32 age);
+extern "C" int coop_cannon_want(const dActor_c *a);

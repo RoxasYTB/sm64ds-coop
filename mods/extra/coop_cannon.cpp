@@ -126,6 +126,7 @@
    WALL 8x; in: 100 more), 267 F wid how (a ride: a puppet's starts at step*10+slot, ends at
    90+how*100+slot (how 0 no shot, 1 its truth's, 2 its CNN_SHOT); 80: ours starts),
    268 F wid aid (a wall broken by a shot: out aid, in 10+aid; 99: a lid opened by the bit). */
+#pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX /* (word for word as coop_native.cpp: coop_cannon_seed) */
 #include "game/game_common.h"
 #include "base_types.h"
 #include "coop.h"
@@ -145,9 +146,67 @@
 #include "game/stage/area_ids.h"
 #include "nitro/mi/mi_memory_ops.h"
 #include "audio/sound_ids.h"
+#include "engine/math/course_random.h"
 #endif
 
 #pragma thumb on /* (as the world core: half the bytes; nothing here is hot) */
+
+#if COOP_NOLS
+/* (B 27/12, DESYNC.md's BoB rows: the water bombs a player meets on the way to the Chomp are the water bomb
+   cannons', WATERBOMB 3, each console's own) A water bomb cannon (variant 0, 1) draws its next aim (pick_next_aim:
+   a pitch and a yaw) as it turns to it after each shot; from the frame's stream (coop_sync_rng) the consoles,
+   a few frames apart, drew two aims. Here, at each of its updates (coop_sync_own_run, its stream its own then:
+   coop_sync_rng's, put back at the next actor), its stream is seeded by its id and its aim now: an aim it
+   reached, its last one; at its first update, its rest (45 degrees, its home's yaw), init's aim drawn again so
+   (pad_17e: its mark). So each one aims the same way on every console, shot after shot, and its bombs fly
+   alike (each its own, a few frames apart). One who comes once it shot: the authority's snapshot (coop_cannon_take). */
+#pragma section ITCM begin /* (no heap: the ITCM's autoload source lies under the .bss; not hot) */
+extern "C" void coop_cannon_seed(dActor_c *a) {
+    daCnn_c *c = (daCnn_c *)a;
+    u32 b = c->pad_17e[0] == 0 ? (u32)(u16)DEG(45) | (u32)(u16)c->m_home_angle_y << 16
+                               : (u32)(u16)c->m_target_pitch | (u32)(u16)c->m_target_angle_y << 16;
+    g_actor_rng.value = (int)coop_world_seed((u16)a->m_death_table_id, b);
+    if (c->pad_17e[0] == 0) {
+        c->pad_17e[0] = 1;
+        if (c->m_variant != 2) /* (the player cannon draws no aim) */
+            c->pick_next_aim();
+    }
+}
+/* (B 27/12, the coordinator 19:59) A member who comes to the level once a cannon shot finds it at its first aim. So
+   the level's authority sends each water bomb cannon's aim, state and count (its class line, classes.inc: 6 bytes;
+   never the player cannon's, variant 2: want); its copy takes them, and from the first snapshot it shoots the same
+   way at the same time; its next aims, drawn from its id and that aim (coop_cannon_seed), are the authority's. In
+   step (its state, its count within 16), its own count goes on: its shot at its own 60, none missed or doubled. */
+#define CNN_STATE_FIRE 1 /* (cannon.cpp's STATE_FIRE: m_timer counts the shot down from CNN_FIRE_FRAMES) */
+extern "C" int coop_cannon_want(const dActor_c *a) { return ((const daCnn_c *)a)->m_variant != 2; }
+extern "C" void coop_cannon_put(const dActor_c *a, u8 *d) {
+    const daCnn_c *c = (const daCnn_c *)a;
+    d[0] = (u8)c->m_target_pitch;
+    d[1] = (u8)((u16)c->m_target_pitch >> 8);
+    d[2] = (u8)c->m_target_angle_y;
+    d[3] = (u8)((u16)c->m_target_angle_y >> 8);
+    d[4] = (u8)c->m_state;
+    d[5] = (u8)(c->m_timer > 255 ? 255 : c->m_timer);
+}
+extern "C" void coop_cannon_take(dActor_c *a, const u8 *d, s32 age) {
+    daCnn_c *c = (daCnn_c *)a;
+    s32 t = d[5] - age;
+    if (c->m_variant == 2)
+        return;
+    c->pad_17e[0] = 1; /* (its first aim not drawn here: coop_cannon_seed) */
+    c->m_target_pitch = (s16)(d[0] | d[1] << 8);
+    c->m_target_angle_y = (s16)(d[2] | d[3] << 8);
+    if (d[4] == c->m_state && (u32)(c->m_timer - t + 16) <= 32)
+        return;
+    c->m_state = d[4];
+    c->m_timer = t < 0 ? 0 : t;
+    if (d[4] == CNN_STATE_FIRE) { /* (the authority's barrel on its aim: so is ours) */
+        c->m_prev_angle.x = c->m_angle.x = c->m_target_pitch;
+        c->m_prev_angle.y = c->m_angle.y = c->m_target_angle_y;
+    }
+}
+#pragma section ITCM end
+#endif
 
 extern daPly_c *g_players[];
 extern dCamera_c *g_camera;

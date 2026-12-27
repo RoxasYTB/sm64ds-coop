@@ -125,6 +125,12 @@ extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec
                                 const Vector316 *rot, s8 areaID, s16 death_table_id) {
     int cap = 0;
     dActor_c *o;
+#if COOP_NOLS
+    int dv;
+    u16 dp = 0;
+    if (death_table_id < -1)
+        death_table_id = -1; /* (a born maker's own id passed on: never its wid, CORE-API.md §11.2) */
+#endif
     if (coop_native_running() && g_camera != 0) {
         if (actor_id_value == PROFILE_FEATHER && rot != 0 && (u16)rot->y == (u16)(g_camera->m_angle_y + DEG(90)))
             ((Vector316 *)rot)->y = (s16)(coop_view_yaw_at(pos) + DEG(90));
@@ -135,10 +141,18 @@ extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec
          actor_id_value - PROFILE_KURIBO < 3u) && death_table_id < 0)
         /* a cap's, a flower's, a feather's, a capped Goomba's copy's id: the same everywhere (coop_world/w_cap.inc) */
         death_table_id = coop_wcap_spawn_id(actor_id_value, COOP_HOT.nsCur, spawn_param, pos);
+    dv = coop_world_dyn_spawn(actor_id_value, spawn_param, death_table_id, &dp); /* (a child every console shares:
+        its maker's decider makes it, coop_world/w_dyn.inc) */
+    if (dv == 1)
+        return 0; /* (ONE: made there, our copy comes on its word) */
+    g_coop_wdyn_dead = (u8)(dv == 2); /* (DEAD: born dead here, coop_before_init) */
 #endif
     ((SpawnArg *)(void *)pos)->stage_next_spawn(rot, areaID, death_table_id);
     o = (dActor_c *)dBase_c::spawn(actor_id_value, g_current_scene, spawn_param, 2);
 #if COOP_NOLS
+    g_coop_wdyn_dead = 0;
+    if (o != 0 && dv == 3)
+        coop_world_dyn_new(o, spawn_param, dp); /* (ours: its wid, its word next frame) */
     if (o != 0 && actor_id_value == PROFILE_OBJ_MARIO_CAP)
         coop_wcap_spawned(o);
 #endif

@@ -88,3 +88,6 @@ COOP_LV(SUBLEVEL_KOOPA1_MAP, coop_lv35_wpw, 0)     /* its switches */
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wpw, 0)     /* its switch */
 COOP_LV(SUBLEVEL_PLAYROOM, coop_lv50_wmips, 0) /* (w_mips.inc: the closet, a puppet's touch) */
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_cannon, 0) /* WP-C: the walls a cannon shot breaks (coop_cannon.cpp) */
+COOP_LV(SUBLEVEL_MAIN_CASTLE, coop_lv01_btf_pkg, 0)     /* (B, w_btfly.inc; WP-C) the castle grounds' butterflies, the 1-up they give */
+COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_btf_pkg, 0) /* (B, w_btfly.inc) the butterflies' draws, the 1-up they give */
+COOP_LV(SUBLEVEL_TIBI_DEKA_T, coop_lv25_btf_pkg, 0)    /* (B, w_btfly.inc) the butterflies' draws, the 1-up they give */

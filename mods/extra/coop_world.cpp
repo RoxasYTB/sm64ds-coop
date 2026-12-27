@@ -31,6 +31,8 @@ u32 g_coop_world_st[16];
 #define COOP_WHDR 17         /* the block's header (coop_world_out) */
 #define COOP_WSCAN 40        /* actors looked at a frame (owners, snapshots) */
 #define COOP_WNEAR 3000      /* units: an object this near another player is sent */
+#define COOP_WFAR 6000       /* (G7a 27/12) units: one this near, 8 frames in 32 (the clock's), with half the picks free (a
+                                walker 3000-5000 from the others drifted 7-42 s, then jumped: the Fly Guy, the Skeeters) */
 #define COOP_WESNAP (400 << 12)
 #define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
 #define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
@@ -353,6 +355,8 @@ static void coop_w_scan(void) {
                     b = k;
                 }
             }
+            if (!near && (db >> 20) < (u32)COOP_WFAR * COOP_WFAR >> 20 && !(s_w.clock & 0x18) && s_w.snapN < COOP_WSNAPS / 2)
+                near = 1; /* (the far crown: a quarter of the time; a pass of 320 actors or less fits in its 8 frames) */
             if ((c->flags & COOP_WCF_NEAREST) && b != me &&
                 (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN)) {
                 CoopWid hw = w;

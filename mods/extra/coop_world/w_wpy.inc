@@ -81,8 +81,10 @@ static struct {
     dActor_c *mouth; /* the object in our mouth, announced */
     u32 muid;
     CoopWid mwid;
-    struct { dActor_c *x; u32 uid; FxVec3 at; } pm[4]; /* what we put in each puppet's mouth (let go if the session ends or
-                                                          its member leaves), where it was while its puppet was not parked */
+    struct { dActor_c *x; u32 uid; VecFx32 at; } pm[4]; /* what we put in each puppet's mouth (let go if the session ends
+                                                           or its member leaves), where it was while its puppet was not
+                                                           parked (VecFx32: an FxVec3 made s_wpy an object to construct,
+                                                           its ctor and dtor never called) */
     CoopWpyEgg eg[COOP_WPY_EGGS];
 } s_wpy;
 
@@ -250,8 +252,8 @@ static void coop_wpy_let_go(int a, int eggs) {
     if (coop_wpy_alive(x, s_wpy.pm[a].uid) && (x->m_flags & COOP_WPY_IN_MOUTH)) {
         x->m_flags &= ~COOP_WPY_FLAGS;
         x->m_eating_player = 0;
-        x->m_pos = s_wpy.pm[a].at;
-        x->m_prev_pos = s_wpy.pm[a].at;
+        x->m_pos = *(const FxVec3 *)&s_wpy.pm[a].at;
+        x->m_prev_pos = *(const FxVec3 *)&s_wpy.pm[a].at;
     }
     s_wpy.pm[a].x = 0;
     if (!eggs)

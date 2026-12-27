@@ -216,7 +216,8 @@ static struct CoopWridePup {
     s32 rx, ry, rz;     /* its place (fx32, the collider's frame) */
     s32 vx, vy, vz;     /* its step on it per frame */
     s32 ex, ey, ez;     /* shown - base: eased out */
-    FxVec3 shown;       /* where it showed last frame */
+    VecFx32 shown;      /* where it showed last frame (VecFx32: an FxVec3, its empty constructor and destructor, made
+                           s_wride_pup an object to construct, with a ctor, a dtor and an __arraydtor never called) */
     dActor_c *a;        /* its floor's object here (found once) */
     u32 auid;
     CoopWid aw;

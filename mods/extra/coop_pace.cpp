@@ -888,12 +888,15 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    coop_door_held static with no lockstep, coop_pace's two log counters under COOP_LOG,
    coop_world_ev_len and coop_g7a_flags never called); mods/extra's last ARM code off
    the hot path in Thumb, 352 bytes less (11 x 32), needed none.
+   8 less in lean and in release for 88 bytes less (the compiler's constructors and
+   destructors of s_wride_pup and s_wpy, never called: their FxVec3 members VecFx32,
+   w_ride.inc and w_wpy.inc).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

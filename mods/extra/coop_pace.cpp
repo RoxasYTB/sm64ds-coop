@@ -888,12 +888,17 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    the ending's script keep their health, players.inc, and WP-C's cap hint's Bob-omb made on
    every console, coop_rb_hint, actor_fixes.inc; coop_world -56: WP-L's two hopping Mr.
    Blizzards of CCM, w_wpl.inc).
+   20 more in lean and in release for l37's 660 bytes less (dead's: mods/extra's last ARM
+   code off the hot path in Thumb, and the dead code, coop_door_stars and coop_door_held
+   static with no lockstep, coop_pace's two log counters under COOP_LOG, coop_world_ev_len
+   and coop_g7a_flags never called; B's rings of the others' truths 16 -> 8; G7b's egg
+   off its puppet's hand, w_wpy.inc): the release's pad, at 12, cannot give 12.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[36] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

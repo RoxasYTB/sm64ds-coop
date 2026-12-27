@@ -1267,7 +1267,7 @@ int coop_puppet_behavior(daPly_c *p) {
            else the newest one carried on; its head and spine as that
            animation has them, coop_head.cpp) */
         s32 run = s_sync.F - 1;
-        const CoopLinkStepOwn *t = &pm->rxr[run & 15];
+        const CoopLinkStepOwn *t = &pm->rxr[COOP_NS_AT(run)];
         FxVec3 off;
 #if COOP_NOLS
         (void)run;
@@ -1286,14 +1286,14 @@ int coop_puppet_behavior(daPly_c *p) {
             t = &pm->rx;
         coop_head_held(p, t->st, t->anim, t->afr, (s16)((s16)run - t->f));
 #endif
-        if (coop_sync_talk_stats(t->st) && pm->rxv[t->f & 15].f == t->f && (pm->rxv[t->f & 15].tm & COOP_TM_TALK)) {
+        if (coop_sync_talk_stats(t->st) && pm->rxv[COOP_NS_AT(t->f)].f == t->f && (pm->rxv[COOP_NS_AT(t->f)].tm & COOP_TM_TALK)) {
             /* its look up (or down) at the one it talks to, as its owner has it */
-            p->m_head_rot[0] = (s16)((s8)(u8)pm->rxv[t->f & 15].tm << 8);
+            p->m_head_rot[0] = (s16)((s8)(u8)pm->rxv[COOP_NS_AT(t->f)].tm << 8);
             p->m_head_rot[1] = p->m_head_rot[2] = 0;
             p->m_head_rot_mode = 3;
         }
-        if (pm->rxv[t->f & 15].f == t->f)
-            coop_sync_once(p, pm->rxv[t->f & 15].tm); /* (what its state's code will find on its way back) */
+        if (pm->rxv[COOP_NS_AT(t->f)].f == t->f)
+            coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_g7a_expose(p, pm->aid, t->st);
 #endif

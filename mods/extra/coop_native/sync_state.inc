@@ -97,6 +97,15 @@ struct CoopSyncV {
 #define COOP_NS_IN 32
 #endif
 #define COOP_NS_IN_AT(f) ((f) & (COOP_NS_IN - 1))
+/* The rings of its truths (rxr, rxv), by frame. No lockstep: read at its newest
+   truth and the one before (nols.inc, players.inc, actor_fixes.inc, doors.inc),
+   each checked by its frame, so 8 hold (a truth 8 frames late is dropped). */
+#if COOP_NOLS
+#define COOP_NS_RING 8
+#else
+#define COOP_NS_RING 16
+#endif
+#define COOP_NS_AT(f) ((f) & (COOP_NS_RING - 1))
 struct CoopSyncMember {
         u8 aid, slot;        /* its link aid, its player's g_players / m_player_no slot */
         u8 started, seen;    /* its start state is here / its records were seen this session */
@@ -114,10 +123,10 @@ struct CoopSyncMember {
         u8 pre;              /* 4-player mode: in the session we start over from, at the same frame: seen as such */
         u8 keeps;            /* 4-player mode: its last record's COOP_SESS_KEEPS (its counters went with it: parked, not folded) */
         CoopLinkStepOwn rx;        /* its own player, newest received: its puppet here */
-        CoopLinkStepOwn rxr[16];   /* every truth received, by frame (it can run ahead) */
-        CoopLinkStepOwn hist[16];  /* our run of its player, by frame */
-        CoopSyncV rxv[16];     /* its truth speeds, by frame */
+        CoopLinkStepOwn rxr[COOP_NS_RING]; /* every truth received, by frame (it can run ahead) */
+        CoopSyncV rxv[COOP_NS_RING];       /* its truth speeds, by frame */
 #if !COOP_NOLS /* (no lockstep: no compare of our run with its truths) */
+        CoopLinkStepOwn hist[16];  /* our run of its player, by frame */
         CoopSyncV hv[16];      /* our run of its player's speeds, by frame */
 #endif
         s32 rxDone;          /* last frame checked */

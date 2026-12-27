@@ -144,7 +144,7 @@ extern "C" u32 coop_held_truth(int slot, FxVec3 *pos, u8 *step) {
     if (pm == 0)
         return 0;
     t = &pm->rx;
-    v = &pm->rxv[t->f & 15];
+    v = &pm->rxv[COOP_NS_AT(t->f)];
     if (!coop_native_running() || s_sync.F <= COOP_LS_MEET || pm->stDiff < 2 || coop_frame_from_16(t->f) < 0)
         return 0;
     pos->x = t->x; pos->y = t->y; pos->z = t->z;

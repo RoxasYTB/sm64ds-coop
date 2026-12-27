@@ -614,6 +614,7 @@ extern "C" int coop_sync_step(void) {
         coop_sync_take(&s_sync.me, g_players[0], F - 1);
         coop_sync_take_v(&s_sync.mv, g_players[0], F - 1);
     }
+#if !COOP_NOLS /* (no lockstep: our run of the others' players is never compared) */
     if (F > 0) {
         int k;
         for (k = 0; k < s_sync.nm; k++) {
@@ -622,11 +623,10 @@ extern "C" int coop_sync_step(void) {
             if (q == 0)
                 continue;
             coop_sync_take(&pm->hist[(F - 1) & 15], q, F - 1);
-#if !COOP_NOLS
             coop_sync_take_v(&pm->hv[(F - 1) & 15], q, F - 1);
-#endif
         }
     }
+#endif
 #if COOP_PERF
     s_perf_s[2] = OS_GetTickLo();
 #endif

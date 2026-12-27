@@ -48,8 +48,8 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
         int f;
         tr = 0;
         for (f = COOP_LS_MEET - 1; f >= 0 && tr == 0; f--)
-            if (coop_frame_from_16(pm->rxr[f & 15].f) == f)
-                tr = &pm->rxr[f & 15];
+            if (coop_frame_from_16(pm->rxr[COOP_NS_AT(f)].f) == f)
+                tr = &pm->rxr[COOP_NS_AT(f)];
         if (tr != 0) {
             other.x = tr->x; other.y = tr->y; other.z = tr->z;
             ang.y = tr->ry;

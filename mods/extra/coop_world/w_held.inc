@@ -684,25 +684,27 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
     if (t != 0 && (t->st == COOP_WH_HELD || t->rel != 0 ||
                    (t->st == COOP_WH_FLYING && coop_world_owner(w) != t->holder)))
         return;
-    if (d[9] == 0 && ((s32)(s16)coop_w_get16(d + 2) << 12) - a->m_pos.y > COOP_WH_LEDGE) { /* (d[9]: its decider's height a frame, coop_world_put_pos) */
+    if (d[9] >= 0x80) /* (d[9]: its decider's height a frame, an s8, coop_world_put_pos; below 0 read as a u8, one Thumb
+        load: no ldrsb's index) its decider's falling: where it goes
+        from there is not foretold, in x, y or z (it may land, or stop by an edge): at age 0, coop_world_take_pos takes
+        the snapshot's place, its speed unused. Our copy's own gravity and steps play the fall; foretold (two frames of
+        the snapshot's speed), one taken as it lands put our copy under its floor, past the edge it stopped by (CCM's
+        baby penguin set down at its platform's south edge: 46 under and 12 past the edge in a frame, g5w13; y alone not
+        foretold, still 2 runs in 3, g5w15; G7b's review). (So is one going down any slope: coop_world_put_pos's >> 12
+        makes any descent -1. Two frames behind at its walk's speed at most) */
+        age = 0;
+    else if (d[9] == 0 && ((s32)(s16)coop_w_get16(d + 2) << 12) - a->m_pos.y > COOP_WH_LEDGE) {
         coop_wh_put_at(a, d); /* (the snapshot's place: x, y, z its first 6 bytes, coop_world_put_pos) */
-        a->m_angle.y = (s16)coop_w_get16(d + 6);
         a->m_horz_speed = 0;
         a->m_speed.y = COOP_WH_STAND; /* (standing, as its decider's: its own first step from there finds its floor,
             and its edge guard holds it, as its decider's (daPgBby_c::guard_step_height: on the ground only). At 0, a
             baby penguin fleeing Mario's puppet, its decider's 3.6 units from the edge, stepped 5 units from there, past it,
             in the air: put back every 22 frames, 15 times in 5 s, g5w15) */
         HST(23);
-        return;
+        age = 0; /* (and taken there at once: its decider's angle, no gap left to close. G5 adds no code to l12's, its
+            arena where it was: at +16 bytes, l13's arena 32 further, HMC's heap lost a block of ~1 460 bytes on two
+            consoles of 4 in heap4, coordinator 27/12 01:31, though none of this runs there) */
     }
-    if ((s8)d[9] < 0) /* its decider's falling: where it goes from there is not foretold, in x, y or z (it may land, or
-        stop by an edge): at age 0, coop_world_take_pos takes the snapshot's place, its speed unused. Our copy's own
-        gravity and steps play the fall; foretold (two frames of the snapshot's speed), one taken as it lands put our
-        copy under its floor, past the edge it stopped by (CCM's baby penguin set down at its platform's south edge: 46
-        under and 12 past the edge in a frame, g5w13; y alone not foretold, still 2 runs in 3, g5w15; G7b's review).
-        (So is one going down any slope: coop_world_put_pos's >> 12 makes any descent -1. Two frames behind at its walk's
-        speed at most) */
-        age = 0;
     coop_world_take_pos(a, d, age);
 }
 extern "C" int coop_world_held_by(CoopWid w) {

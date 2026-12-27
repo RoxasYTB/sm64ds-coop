@@ -110,10 +110,14 @@ static void coop_g7a_eyk_take(dActor_c *a, const u8 *d, s32 age) {
     if (e->mStateID != COOP_G7A_EYK_STATE_DIE)
         e->m_circle_angle = 0; /* (its own turns since the last one: not a fall) */
 }
+static int coop_world_lv_level_in(const CoopWorldEv *e); /* (classes.inc) */
 static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
     daEykn_c *e = (daEykn_c *)a;
-    if (ev->type == COOP_WEV_STATE && ev->arg[0] == COOP_G7A_EYK_FALL && e->mStateID != COOP_G7A_EYK_STATE_DIE)
-        e->set_state(COOP_G7A_EYK_STATE_DIE);
+    if (ev->type == COOP_WEV_STATE && ev->arg[0] == COOP_G7A_EYK_FALL) {
+        if (e->mStateID != COOP_G7A_EYK_STATE_DIE)
+            e->set_state(COOP_G7A_EYK_STATE_DIE);
+    } else
+        (void)coop_world_lv_level_in(ev); /* (WP-B3, 27/12: its shots, by its level's package: w_boo_eye.inc) */
 }
 /* ---- RR's Lakitu (JUGEM): a walker (classes.inc), and its way round by RR's own package. Within 400 of
    its player it circles it (daJgm_c::update_flight: its heading m_angle.y plus or minus

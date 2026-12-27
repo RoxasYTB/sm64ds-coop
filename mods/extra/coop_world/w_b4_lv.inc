@@ -159,6 +159,7 @@ static int coop_lv14_b4_tell(void) {
 static void coop_lv14_b4_frame(void) {
     dActor_c *a;
     u8 d[COOP_WSNAP_MAX];
+    coop_lv14_eyes(); /* (WP-B3: LLL's two Mr. I's shots, their decider's, w_boo_eye.inc: no package of its own here) */
     if (s_b4.tell != 0 && (!s_w.on || !coop_world_am_authority() || !coop_lv14_b4_tell()))
         s_b4.tell = 0;
     a = coop_b4_snap_due();
@@ -168,7 +169,8 @@ static void coop_lv14_b4_frame(void) {
     coop_b4_bully_put(a, d);
     coop_b4_snap_out(d, COOP_B4_BSNAP);
 }
-CoopLvPkg coop_lv14_b4 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv14_b4_cls, coop_lv14_b4_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv14_b4 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv14_b4_cls, coop_lv14_b4_frame, 0,
+                          coop_lv14_eye_in /* (WP-B3: a Mr. I's blink, w_boo_eye.inc) */, 0, 0, 0};
 #pragma section coop_lv14 end
 
 #pragma section coop_lv19 begin

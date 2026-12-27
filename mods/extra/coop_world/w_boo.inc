@@ -19,7 +19,8 @@
    - the bookshelf (BOOKSHELF): a book our player pushes is pushed everywhere
      (B3_KEY_BOOK: the same order), its opening is everyone's (B3_KEY_SHELF);
    - Big Mr. I (EYEKUN_BOSS): its death on any console is everyone's (B3_KEY_EYE:
-     no death table bit out of Luigi's course), each its own star;
+     no death table bit out of Luigi's course), each its own star; its shots its
+     authority's, as each Mr. I's its decider's (w_boo_eye.inc: B3_LV_EYE_BLINK, 27/12);
    - a member who comes in later gets every one-way state again (each member
      sends its own: B3_RESYNC, the union), counted with no talk.
    Where the code is (CORE-API.md §10): resident, only what several levels run
@@ -108,6 +109,8 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_HIT_SHRINK 0x255      /* TRS_HIT_SHRINK */
 #define B3_TRAP_STEP_SHIFT 8     /* TRS_TRAP_STEP_SHIFT (the staircase's step: create_param >> 8 & 3) */
 #define B3_EYE_DIE 2             /* mr_i.cpp's STATE_DIE */
+#define B3_EYE_ATTACK 1          /* mr_i.cpp's STATE_ATTACK */
+#define B3_EYE_SHOT_DELAY 83     /* mr_i.cpp's EYKN_SHOT_DELAY: set as its blink begins, and at its shot */
 /* flying_book.cpp's / mansion_trap_door.cpp's */
 #define B3_BOOK_HIT_ATTACKED 1   /* its collider's "pushed" flag (flying_book.cpp HIT_ATTACKED) */
 #define B3_BOOK_RETRACT_Z (40 << 12)
@@ -145,6 +148,9 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_KEY_KING_TALK 0x37 /* King Boo's intro begun on a member's console (its talk): arg[1] aid, his intro its */
 #define B3_KEY_KING_OVER 0x38 /* King Boo's defeat's talk over on a member's console: arg[1] aid (the others' keys fall) */
 #define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
+#define B3_LV_EYE_BLINK 0x51 /* (a COOP_WEV_STATE on a Mr. I, in that range: G7a's class hands it to its level's package's
+                                level_in) its decider's begins the blink before a shot: arg[1] at that player (aid),
+                                arg[2..3] facing (w_boo_eye.inc) */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
 #define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */
@@ -253,6 +259,7 @@ static u16 s_lv12_mgr_y;
 #include "coop_world/w_boo_word.inc" /* (the one-way states' words, their resending) */
 #include "coop_world/w_boo_big.inc" /* (its three Big Boos' class) */
 #include "coop_world/w_boo_mgr.inc" /* (the merry-go-round's turn, the tilting floor) */
+#include "coop_world/w_boo_eye.inc" /* (its three Mr. I's shots and Big Mr. I's, their decider's) */
 #undef B3_WITH_TRAPS
 #undef B3_WITH_KING
 #undef B3_WITH_BIG
@@ -582,6 +589,8 @@ static void coop_lv12_eye(void) { /* our copy's death out (its circling, a hit, 
 }
 static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
     daEykn_c *m = (daEykn_c *)a;
+    if (coop_lv12_eye_in(e))
+        return; /* (its authority's blink: w_boo_eye.inc) */
     if (a->actor_id_value != PROFILE_EYEKUN_BOSS || e->type != COOP_WEV_STATE || e->arg[0] != B3_KEY_EYE)
         return;
     s_lv12_eye = 1;
@@ -632,12 +641,13 @@ static void coop_lv12_frame(void) {
         }
     coop_lv12_books();
     coop_lv12_eye();
+    coop_lv12_eyes();
     coop_lv12_mgr_stop();
 #ifdef COOP_WDF_ONE
     coop_lv12_spawner();
 #endif
 }
-CoopLvPkg coop_lv12_boo = {COOP_LV_MAGIC, SUBLEVEL_TERESA_HOUSE, {0, 0, 0}, coop_lv12_cls, coop_lv12_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv12_boo = {COOP_LV_MAGIC, SUBLEVEL_TERESA_HOUSE, {0, 0, 0}, coop_lv12_cls, coop_lv12_frame, 0, coop_lv12_eye_in, 0, 0, 0};
 #pragma section coop_lv12 end
 
 /* ======== the castle's courtyard (SUBLEVEL_MAIN_GARDEN): the cage Boo, in its overlay ======== */
@@ -694,6 +704,7 @@ CoopLvPkg coop_lv03_boo = {COOP_LV_MAGIC, SUBLEVEL_MAIN_GARDEN, {0, 0, 0}, 0, co
 #pragma section coop_lv46 begin
 #define B3P(n) coop_lv46_##n
 #include "coop_world/w_boo_mgr.inc"
+#include "coop_world/w_boo_eye.inc" /* (its Mr. I's shots, its decider's) */
 #undef B3P
 static CoopWorldClass s_lv46_cls[1] = {
     {PROFILE_TERESAPIT, B3_PIT_SNAP, COOP_WCF_NEAREST, coop_lv46_pit_put, coop_lv46_pit_take, 0, coop_lv46_pit_want},
@@ -701,9 +712,18 @@ static CoopWorldClass s_lv46_cls[1] = {
 static const CoopWorldClass *coop_lv46_cls(u16 profile) { return profile == PROFILE_TERESAPIT ? &s_lv46_cls[0] : 0; }
 static void coop_lv46_frame(void) {
     coop_lv46_mgr(); /* (alone too: no jump when a session begins) */
+    coop_lv46_eyes();
 }
-CoopLvPkg coop_lv46_boo = {COOP_LV_MAGIC, SUBLEVEL_EX_L_MAP, {0, 0, 0}, coop_lv46_cls, coop_lv46_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv46_boo = {COOP_LV_MAGIC, SUBLEVEL_EX_L_MAP, {0, 0, 0}, coop_lv46_cls, coop_lv46_frame, 0, coop_lv46_eye_in, 0, 0, 0};
 #pragma section coop_lv46 end
+
+/* ======== Lethal Lava Land (SUBLEVEL_FIRE_LAND): its two Mr. I's shots, in its overlay (no package of
+   ours: its six at most, and its room in the levels' slot; WP-B4's runs them, w_b4_lv.inc) ======== */
+#pragma section coop_lv14 begin
+#define B3P(n) coop_lv14_##n
+#include "coop_world/w_boo_eye.inc"
+#undef B3P
+#pragma section coop_lv14 end
 
 /* ======== King Boo's arena (SUBLEVEL_EX_LUIGI): King Boo's class, in its overlay ======== */
 #pragma section coop_lv47 begin

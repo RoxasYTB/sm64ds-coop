@@ -1,0 +1,57 @@
+/* coop_world/w_boo_eye.inc (WP-B3, 27/12): a Mr. I's shots (EYEKUN), and Big Mr. I's (EYEKUN_BOSS), their
+   decider's on every console. Included by w_boo.inc in the section of each level with one (B3P(n): that
+   level's names): Big Boo's Haunt (three and Big Mr. I), Lethal Lava Land (two), Luigi's course (one).
+
+   Each console ran its own Mr. I: it turns on the spot and sees a player only within 2.2 degrees of its
+   facing (look_for_player), then turns to it, and its shot timer runs down while it stands still; at zero
+   it blinks twice (start_eye_anim, update_eye_anim) and shoots at the blink's end (st_attack_main: its
+   beam, EYEKUN_BEAM, and its sound). Its facing, its target and its timer were each console's own (G7a's
+   class streams no facing: its turns would add up to a dizzy fall), so a beam came on one console alone
+   (DESYNC.md, LLL 2P, 21:34: 2.0 s at 364 from Luigi, none on Mario's screen).
+   Now the console that decides a Mr. I (its class's: the nearest player's for one, the authority's for
+   Big Mr. I) tells each blink as it begins (B3_LV_EYE_BLINK, a COOP_WEV_STATE: at that player, its
+   facing; G7a's class hands it to its level's package, Big Mr. I's is ours); on the others it never begins
+   one of its own (its timer held), and blinks by that word: in its attack, at that player, facing that
+   way (its turn not counted as one: m_turn_ref_angle_y too). At the blink's end its own update shoots,
+   as retail's: its beam and its sound on every console, a link's delay apart. What it hits: each
+   console's own player, as before (daEyBm_c::hurt_player). */
+#define B3_EYE_T(e) (&(e)->m_shot_timer) /* [0] its shot timer, [1] its blink's step (m_sub_state) */
+
+/* each frame of a session: a copy holds its timer (no blink of its own: 85 or 84 after its update, never 83,
+   so one that becomes the decider in the middle of the blink it was told does not tell it again); ours tells
+   its blink as it begins (start_eye_anim sets the timer: told, one less; its shot sets it again, at rest) */
+static void B3P(eyes)(void) {
+    dActor_c *a;
+    int aid;
+    if (!coop_world_on())
+        return;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+        daEykn_c *e = (daEykn_c *)a;
+        u8 *t = B3_EYE_T(e);
+        if ((u32)(a->actor_id_value - PROFILE_EYEKUN) > 1u)
+            continue; /* (a Mr. I, Big Mr. I) */
+        if (!coop_world_decides(a))
+            t[0] = B3_EYE_SHOT_DELAY + 2;
+        else if (t[0] == B3_EYE_SHOT_DELAY && t[1] != 0 && e->mStateID == B3_EYE_ATTACK &&
+                 (aid = coop_world_aid_of(e->m_target)) >= 0) {
+            coop_g7a_foe_send(coop_world_wid(a), B3_LV_EYE_BLINK, (u32)aid | (u32)(u16)a->m_angle.y << 8);
+            t[0] = B3_EYE_SHOT_DELAY - 1; /* (an unshared one's: about no object, nobody plays it) */
+        }
+    }
+}
+/* a member's Mr. I begins its blink (a COOP_WEV_STATE on it: G7a's class's event, or Big Mr. I's): ours
+   blinks, at that player, its way */
+static int B3P(eye_in)(const CoopWorldEv *ev) {
+    daEykn_c *e;
+    daPly_c *p;
+    if (ev->type != COOP_WEV_STATE || ev->arg[0] != B3_LV_EYE_BLINK)
+        return 0;
+    e = (daEykn_c *)coop_world_find(ev->wid); /* (a Mr. I: only their classes' events come here) */
+    if (e != 0 && e->mStateID != B3_EYE_DIE && (p = coop_world_player(ev->arg[1])) != 0 && !coop_world_decides(e)) {
+        e->set_state(B3_EYE_ATTACK); /* (st_attack_init: its timers, its eye at rest) */
+        e->m_target = p;
+        e->m_angle.y = e->m_turn_ref_angle_y = (s16)(ev->arg[2] | ev->arg[3] << 8);
+        B3_EYE_T(e)[1] = 1; /* (BLINK_STEP_CLOSE_1: start_eye_anim's) */
+    }
+    return 1;
+}

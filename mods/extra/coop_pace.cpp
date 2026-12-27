@@ -893,12 +893,16 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    static with no lockstep, coop_pace's two log counters under COOP_LOG, coop_world_ev_len
    and coop_g7a_flags never called; B's rings of the others' truths 16 -> 8; G7b's egg
    off its puppet's hand, w_wpy.inc): the release's pad, at 12, cannot give 12.
+   8 less in lean and in release for l38's 88 bytes less (dead's: the compiler's
+   constructors and destructors of s_wride_pup and s_wpy, never called, their FxVec3
+   members VecFx32, w_ride.inc and w_wpy.inc; WP-H's sleeping Hoot, w_mount.inc, a
+   multiple of 32).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[36] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

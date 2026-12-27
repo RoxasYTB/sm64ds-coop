@@ -841,6 +841,19 @@ extern "C" bool coop_before_init(dActor_c *a) {
         coop_mips_hook((daMip_c *)a);
     return true;
 }
+/* (WP-C, DESYNC.md §2) A pink Bob-omb with a cap hint (param 0xb26-0xb28: "red,
+   green, yellow caps seen around here") is not made, in retail, for that cap's own
+   character, nor when the player's cap is lost: its init_resources reads
+   closest_player()'s character and has_player_lost_cap() (bob_omb_buddy.cpp). A
+   level loads with the session ended (coop_sync_pre_scene), our player alone in
+   g_players, so each console read its own: WF's and JRB's Mario hint was on the
+   others' consoles, not on Mario's. In co-op (the room up: every console of it,
+   a late one too) that test is not made: the Bob-omb is there for every player,
+   its words those of the talker's character (as in retail); alone, the retail
+   test. Its call in mods/bob_omb_buddy.cpp: this one. */
+extern "C" int coop_rb_hint(dActor_c *a) {
+    return !coop_native() && a->create_param - 0xb26u < 3u; /* (is_character_specific) */
+}
 /* before a rabbit's update: its nearest player, one of its character; 1: none here, it waits */
 static int coop_mips_own(daMip_c *m) {
     daPly_c *p;

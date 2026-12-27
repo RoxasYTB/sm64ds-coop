@@ -678,14 +678,16 @@ extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v); /* (
 #define COOP_WPT(n) coop_lv08_t_##n
 #pragma section coop_lv08 begin
 #include "coop_world/w_star_tbox.inc"
-CoopLvPkg coop_lv08_wps = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_IRIE, {0, 0, 0}, 0, coop_lv08_t_frame, 0, coop_lv08_t_in, 0, 0, 0};
+CoopLvPkg coop_lv08_wps = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_IRIE, {0, 0, 0}, 0, coop_lv08_t_frame, 0, coop_lv08_t_in, 0, 0, 0,
+                           0, &coop_lv08_t_tab};
 #pragma section coop_lv08 end
 #undef COOP_WPT
 /* its ship: one chest */
 #define COOP_WPT(n) coop_lv09_t_##n
 #pragma section coop_lv09 begin
 #include "coop_world/w_star_tbox.inc"
-CoopLvPkg coop_lv09_wps = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, 0, coop_lv09_t_frame, 0, coop_lv09_t_in, 0, 0, 0};
+CoopLvPkg coop_lv09_wps = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, 0, coop_lv09_t_frame, 0, coop_lv09_t_in, 0, 0, 0,
+                           0, &coop_lv09_t_tab};
 #pragma section coop_lv09 end
 #undef COOP_WPT
 /* Dire, Dire Docks: its manta ray and its jet, its three chests */
@@ -702,7 +704,8 @@ static void coop_lv18_both_frame(void) {
 static int coop_lv18_both_in(const CoopWorldEv *e) {
     return coop_lv18_t_in(e) || coop_lv18_level_in(e);
 }
-CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coop_lv18_both_frame, 0, coop_lv18_both_in, 0, 0, 0};
+CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coop_lv18_both_frame, 0, coop_lv18_both_in, 0, 0, 0,
+                           0, &coop_lv18_t_tab};
 #pragma section coop_lv18 end
 #undef COOP_WPR
 #undef COOP_WPT

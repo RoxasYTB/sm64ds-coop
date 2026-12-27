@@ -37,6 +37,9 @@ u32 g_coop_world_st[16];
 #define COOP_WNEAR 3000      /* units: an object this near another player is sent */
 #define COOP_WFAR 6000       /* (G7a 27/12) units: one this near, 8 frames in 32 (the clock's), with half the picks free (a
                                 walker 3000-5000 from the others drifted 7-42 s, then jumped: the Fly Guy, the Skeeters) */
+#define COOP_WARRIVE 128     /* (B 28/12) frames (4 s): a session's first (a member came, F from 0 again), from its frame 2
+                                on (the newcomer's pick of its authority made, as w_clock.inc's burst): every object we
+                                decide sent, the far ones too (coop_w_scan) */
 #define COOP_WESNAP (400 << 12)
 #define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
 #define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
@@ -334,10 +337,14 @@ static u32 coop_w_dist2(const dActor_c *a, int aid) {
     if (dz > 20000) dz = 20000;
     return (u32)(dx * dx) + (u32)(dy * dy) + (u32)(dz * dz);
 }
-/* each frame: a few actors looked at; ours handed to a nearer player's console, and snapshotted */
+/* each frame: a few actors looked at; ours handed to a nearer player's console, and snapshotted. A session's
+   first frames (COOP_WARRIVE): every one of ours, near or far, the scan held where the places ran out (none passed
+   over). A newcomer's level is the level's start (one back after a death, CCM reloaded after a star), ours went on
+   meanwhile, and nothing else sends one far from its player: BoB's Goombas, Bob-ombs and Chomp at two places for
+   249 s (BOT-S1, l39lean), CCM's lower Goombas for 721 s (BOT-S2) */
 static void coop_w_scan(void) {
     dActor_c *a = dActor_c::next_after(0);
-    int i, pos = 0, me = s_w.s.me & 3;
+    int i, pos = 0, me = s_w.s.me & 3, arr = (u32)s_w.s.F - 2 < COOP_WARRIVE;
     s_w.snapN = s_w.snapNow = 0;
     if (a == 0)
         return;
@@ -369,6 +376,8 @@ static void coop_w_scan(void) {
             }
             if (!near && (db >> 20) < (u32)COOP_WFAR * COOP_WFAR >> 20 && !(s_w.clock & 0x18) && s_w.snapN < COOP_WSNAPS / 2)
                 near = 1; /* (the far crown: a quarter of the time; a pass of 320 actors or less fits in its 8 frames) */
+            if (arr && b != me)
+                near = 1; /* (the arrival's: far ones too, someone else here) */
             if ((c->flags & COOP_WCF_NEAREST) && b != me &&
                 (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN)) {
                 CoopWid hw = w;
@@ -387,6 +396,8 @@ static void coop_w_scan(void) {
             a = dActor_c::next_after(0);
             pos = 0;
         }
+        if (arr && s_w.snapN >= COOP_WSNAPS)
+            break; /* (the arrival's: the rest from here next frame) */
     }
     s_w.scan = (u16)pos;
 }

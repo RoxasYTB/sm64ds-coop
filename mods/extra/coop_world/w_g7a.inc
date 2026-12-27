@@ -139,9 +139,6 @@ extern "C" void coop_g7a_play(const CoopWorldEv *e) {
     s_g7a.flOk |= (u8)(1u << a);
     G7A_ST(4);
 }
-extern "C" int coop_g7a_flags(int aid) {
-    return ((s_g7a.flOk >> (aid & 3)) & 1) ? (int)s_g7a.fl[aid & 3] : -1;
-}
 
 /* its power-ups as its owner has them (wbt_state.cpp's coop_powers_in, v1.0):
    no local end, no local blink (its owner's flags end them) */

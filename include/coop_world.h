@@ -123,9 +123,8 @@ typedef struct CoopWorldEv {
     u8  type;    /* COOP_WEV_* */
     u8  from;    /* its sender's aid (set on receipt) */
     u16 wid;     /* what it is about (COOP_WID_NONE: nothing) */
-    u8  arg[8];  /* by type (only its type's bytes go out: coop_world_ev_len) */
+    u8  arg[8];  /* by type (only its type's bytes go out: coop_world.cpp's s_wev_len) */
 } CoopWorldEv;
-int coop_world_ev_len(int type);            /* the arg bytes a type sends */
 int coop_world_send(const CoopWorldEv *e);  /* out to every member, in order, until each has it (0: the queue is full) */
 
 /* ---- who decides ---- */
@@ -368,7 +367,6 @@ int  coop_g7a_guarded(const daPly_c *p); /* 1: the world's calls on p do nothing
 void coop_g7a_pass(int on);         /* 1 .. 0: our own calls into a puppet's code go through (nested) */
 int  coop_g7a_start_holding(const daPly_c *p); /* (G5's start_holding, first) 1: refused (it returns 0, touches nothing) */
 int  coop_g7a_be_thrown(const daPly_c *p);     /* (G7b's be_thrown, first) 1: refused (it returns at once) */
-int  coop_g7a_flags(int aid);       /* its COOP_WPLY_* (-1: none came yet) */
 /* lab counters (COOP_DEBUG builds only): 0 exposed 3 PLY out 4 PLY in
    5 calls refused (debug: g_coop_g7a_blk, by hook) 6 hooks put in 8 forms changed 9 mega on/off;
    g_coop_g7a_hk: each hook's (1 in, 2 refused: pc-relative, 3 another's there, 4 its rewriter's: start_holding 12,

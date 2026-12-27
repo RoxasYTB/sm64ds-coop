@@ -176,8 +176,12 @@ extern "C" void coop_cannon_seed(dActor_c *a) {
    the level's authority sends each water bomb cannon's aim, state and count (its class line, classes.inc: 6 bytes;
    never the player cannon's, variant 2: want); its copy takes them, and from the first snapshot it shoots the same
    way at the same time; its next aims, drawn from its id and that aim (coop_cannon_seed), are the authority's. In
-   step (its state, its count within 16), its own count goes on: its shot at its own 60, none missed or doubled. */
+   step (its state, its count within 2 of the authority's, the link's 2 frames a snapshot's age), its own count goes
+   on: its shot at its own 60, at the authority's frame give or take 2 (the coordinator 27/12 22:5x: ±16 before). Out
+   of step, both firing, the count never crosses the shot frame: the authority's shot gone and not ours, ours at our
+   next frame; ours gone and not the authority's, ours left as it is (none skipped, none twice). */
 #define CNN_STATE_FIRE 1 /* (cannon.cpp's STATE_FIRE: m_timer counts the shot down from CNN_FIRE_FRAMES) */
+#define CNN_SHOT_FRAME 60 /* (cannon.cpp's: the ball out when m_timer, just counted down, is 60) */
 extern "C" int coop_cannon_want(const dActor_c *a) { return ((const daCnn_c *)a)->m_variant != 2; }
 extern "C" void coop_cannon_put(const dActor_c *a, u8 *d) {
     const daCnn_c *c = (const daCnn_c *)a;
@@ -196,8 +200,15 @@ extern "C" void coop_cannon_take(dActor_c *a, const u8 *d, s32 age) {
     c->pad_17e[0] = 1; /* (its first aim not drawn here: coop_cannon_seed) */
     c->m_target_pitch = (s16)(d[0] | d[1] << 8);
     c->m_target_angle_y = (s16)(d[2] | d[3] << 8);
-    if (d[4] == c->m_state && (u32)(c->m_timer - t + 16) <= 32)
-        return;
+    if (d[4] == c->m_state) {
+        if (d[4] != CNN_STATE_FIRE || (u32)(c->m_timer - t + 2) <= 4)
+            return; /* (in step: its own count goes on) */
+        if ((c->m_timer > CNN_SHOT_FRAME) != (t > CNN_SHOT_FRAME)) { /* (the shot frame between them: never crossed) */
+            if (c->m_timer <= CNN_SHOT_FRAME)
+                return; /* (ours went first: the next one is in step) */
+            t = CNN_SHOT_FRAME + 1; /* (theirs went, not ours: ours at our next frame) */
+        }
+    }
     c->m_state = d[4];
     c->m_timer = t < 0 ? 0 : t;
     if (d[4] == CNN_STATE_FIRE) { /* (the authority's barrel on its aim: so is ours) */

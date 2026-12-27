@@ -56,7 +56,7 @@
 #define COOP_G7B_KEPT 4        /* our verdicts sent, kept for a later answer that adds to one (coop_g7b_frame) */
 #define COOP_G7B_KEEP (COOP_WHOLD + 2) /* frames one is kept from its last send: a lasting meeting is held again
                                          COOP_WHOLD frames on, its verdict out at its age 2 (G7b's review of 6a3f637) */
-#define COOP_G7B_GOT 4         /* the verdicts we got (a power of 2) */
+#define COOP_G7B_GOT 4         /* the verdicts we got */
 #define COOP_G7B_TTL 45        /* frames a verdict or a pose waits for its HIT or PHIT */
 #define COOP_G7B_FLAG_DEATH 0x10000000u /* (dEnemyBase_c::kill_by_attack clears it twice) */
 #define COOP_G7B_WARIO 2         /* PLAYER_CHAR_WARIO */
@@ -632,11 +632,14 @@ static void coop_g7b_play(const CoopWorldEv *e) {
     switch (e->arg[0]) {
     case COOP_G7B_ACT_VERDICT: {
         struct CoopG7bGot *g = coop_g7b_got(e->wid, e->from);
-        for (k = 0; g == 0 && k < COOP_G7B_GOT; k++)
-            if (s_g7b.got[k].ttl == 0)
-                g = &s_g7b.got[k];
-        if (g == 0)
-            g = &s_g7b.got[(e->wid + e->from) & (COOP_G7B_GOT - 1)]; /* (all taken: one goes) */
+        if (g == 0) { /* a free one (ttl 0), else the oldest: never a fresh one whose HIT has not played here yet (THI's big Goombas in 4P) */
+            g = &s_g7b.got[0];
+            for (k = 1; k < COOP_G7B_GOT; k++)
+                if (s_g7b.got[k].ttl < g->ttl)
+                    g = &s_g7b.got[k];
+            if (g->ttl != 0)
+                G7ST(24); /* (one still kept goes) */
+        }
         g->wid = e->wid;
         g->from = e->from;
         g->bits = e->arg[1];

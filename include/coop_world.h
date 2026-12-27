@@ -211,6 +211,30 @@ int coop_world_take(dActor_c *a); /* (CORE-API.md §11.7, coop_world/w_take.inc)
                                      it is about to take: 1 take it now, 0 not now (another has it, or the authority
                                      decides: its class's event gets the verdict, COOP_WEV_TAKE) */
 
+/* ---- a shared seed (B, G7a 27/12): a retail draw the same on every console ----
+   Retail code that draws (g_actor_rng) where every console must draw alike (a butterfly's release, a boss's
+   flames): seed it from what every console shares (an object's placement, a boss's phase; never the frame,
+   never a count of our own), run it, put the stream back:
+       int was = coop_world_rng_in(coop_world_seed(a, b));
+       ... the retail code ...
+       coop_world_rng_out(was);
+   Inline: no resident byte, so a level package's code may use it too. The LCG takes any seed, 0 too. */
+static inline u32 coop_world_seed(u32 a, u32 b) {
+    u32 h = a * COOP_HASH_GOLDEN ^ b * COOP_HASH_MIX1;
+    h ^= h >> 16;
+    h *= COOP_HASH_LOWBIAS1;
+    h ^= h >> 15;
+    h *= COOP_HASH_LOWBIAS2;
+    return h ^ h >> 16;
+}
+static inline int coop_world_rng_swap(int *v, int seed) {
+    int was = *v;
+    *v = seed;
+    return was;
+}
+#define coop_world_rng_in(seed) coop_world_rng_swap(&g_actor_rng.value, (int)(seed)) /* g_actor_rng's value before */
+#define coop_world_rng_out(was) ((void)(g_actor_rng.value = (was)))
+
 /* ---- level packages: a package's code in its level's own overlay (CORE-API.md §10) ----
    A level's overlay (s_level_overlay_ids, stage_scene.cpp) is loaded only while that level runs,
    in the slot every level overlay shares: code there costs no resident byte, up to the overlay's

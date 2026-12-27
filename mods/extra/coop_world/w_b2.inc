@@ -208,6 +208,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_WIG_PLACED (1u << 0 | 1u << B2_WIG_MOVE_START | 1u << B2_WIG_MOVE | 1u << B2_WIG_DAMAGE | 1u << B2_WIG_DAMAGETALK | \
                        1u << B2_WIG_DAMAGE_STOP | 1u << 9 | 1u << B2_WIG_DAMAGE_START) /* (its states its snapshots place) */
 #define B2_WIG_START_MAX 30 /* frames its walk start may wait for a puppet's held step (retail: ~18 for its talker) */
+#define B2_WIG_AIM_HOLD 30 /* frames a copy's own turn pick waits after a snapshot (its decider's aim meanwhile) */
 
 static int coop_b2_puppet(const daPly_c *p) { return p != 0 && coop_world_is_puppet((const dActor_c *)p); }
 static void coop_b2_send(CoopWid w, u8 code, u8 a1, u8 a2, u8 a3) {
@@ -1166,15 +1167,29 @@ static void coop_lv26_b2_down(dActor_c *a, CoopB2 *s) { coop_b2_wig_force((daHan
 static void coop_lv26_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     coop_b2_wig_event((daHanachan_c *)a, s, e, q);
 }
-/* toward its decider's place: walking, stomped (its stomper's then: its slide, its talk), stopped by its head */
+/* its snapshot's flags: where it turns to (m_target_angle_y, its high byte). Retail picks it on each console from
+   that console's g_actor_rng and nearest player, and turns its head toward it at its speed's rate: the lab (b2-s37)
+   saw its copies 18 degrees apart for good once walking, up to 160 before its first stomp */
+static u8 coop_lv26_b2_flags(const dActor_c *a) {
+    return (u8)(((u16)((const daHanachan_c *)a)->m_target_angle_y + 0x80) >> 8);
+}
+/* toward its decider's place: walking, stomped (its stomper's then: its slide, its talk), stopped by its head.
+   Walking (its wait before its fight, its walk start, its walk): its heading and where it turns to, its decider's;
+   its own pick held while snapshots come (its timer: the frames to its next one, but in its walk start) */
 static void coop_lv26_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daHanachan_c *g = (daHanachan_c *)a;
+    int walk = g->m_state == 0 /* STATE_DEMOWAIT */ || g->m_state == B2_WIG_MOVE_START || g->m_state == B2_WIG_MOVE;
     (void)s;
     if ((u32)g->m_state > 15 || !((1u << g->m_state) & B2_WIG_PLACED))
         return;
     coop_b2_place(a, d, 0);
-    if (g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK)
-        g->m_segment_rot[0].y = g->m_prev_angle.y = (s16)coop_w_get16(d + 6); /* (its heading there: its slide's) */
+    if (walk || g->m_state == B2_WIG_DAMAGE || g->m_state == B2_WIG_DAMAGETALK)
+        g->m_segment_rot[0].y = g->m_prev_angle.y = (s16)coop_w_get16(d + 6); /* (its heading there) */
+    if (walk) {
+        g->m_target_angle_y = (s16)(d[11] << 8);
+        if (g->m_state != B2_WIG_MOVE_START)
+            g->m_state_timer = B2_WIG_AIM_HOLD;
+    }
 }
 #if COOP_DEBUG
 static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
@@ -1183,7 +1198,7 @@ static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 }
 #endif
 static CoopB2Ops s_lv26_b2_ops = {PROFILE_HANACHAN, B2_WIG, 1, coop_lv26_b2_hp, coop_lv26_b2_step, coop_lv26_b2_down,
-                               coop_lv26_b2_event, coop_lv26_b2_take, 0, B2_TEST(coop_lv26_b2_test)};
+                               coop_lv26_b2_event, coop_lv26_b2_take, coop_lv26_b2_flags, B2_TEST(coop_lv26_b2_test)};
 B2_LEVEL(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_b2_ops)
 #pragma section coop_lv26 end
 

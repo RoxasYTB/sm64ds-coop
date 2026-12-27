@@ -264,7 +264,7 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
     CoopWid w = coop_world_wid(a);
     u32 lag = coop_w_get16(d) | (u32)(d[3] >> 2 & 31) << 16, b = d[3] & 3;
     int k;
-    s32 ff;
+    s32 ff, since;
     (void)age;
     if (F < 0 || tr < -COOP_WCLK_AHEAD || tr > COOP_WCLK_TRANS || w == COOP_WID_NONE) {
         g_coop_wclk_st[2]++;
@@ -294,6 +294,16 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
     if ((u32)coop_w_abs(e) > g_coop_wclk_st[7])
         g_coop_wclk_st[7] = (u32)coop_w_abs(e);
     k = coop_wclk_find(w);
+    if (e != 0 && coop_wride_go_st(a, &since, 0) > 0) { /* (G6's, waiting for its passenger here: at its start whatever
+            its tick, its wait's updates leave it as it is; its decider's phase at once, neither its whole state nor a
+            replay. A copy stood still while its state came, its passenger here counted its wait meanwhile, then it ran
+            the copy's time at once: RR's carpet ~2000 on under a newcomer, G7a's p3v. A replay under a passenger: a
+            donut block's count) */
+        coop_wclk_tick_set(a, (u32)F - lag);
+        if (k < g_coop_wclk_n)
+            coop_wclk_drop(k);
+        return;
+    }
     ff = e > 0 && coop_world_lv_clk(a, COOP_LV_CLK_CAN, 0, 0) ? COOP_WCLK_FF_FAR : 0; /* (its level's fast-forward's: up to this) */
 #if COOP_WCLK_COPY
     if (COOP_WCLK_NET_ON && (e > (ff != 0 ? ff : COOP_WCLK_COPY_AT) || e < -COOP_WCLK_COPY_AT) && coop_wclk_copyable(a)) {

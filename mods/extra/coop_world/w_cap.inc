@@ -30,8 +30,10 @@
      too (the cap 447 - W), then its own stomp death at once (its copy made
      there: W). Where it died already (its HIT played first) or sleeps:
      nothing (the echoes too). A copy wakes on each console by its own cap
-     logic (retail's: that console's player); one Yoshi swallows is its
-     console's own (-1), as before (WP-Y's GONE ends it elsewhere).
+     logic (retail's: that console's player), not while a player wears its
+     cap (taken, the cap's map slot goes at once: coop_wcap_gate); one Yoshi
+     swallows is its console's own (-1), as before (WP-Y's GONE ends it
+     elsewhere).
    - A power flower or a feather (POWER_UP_ITEM, FEATHER) on the ground is
      the same: one out of a '?' block has 447 - the block's id; our player's
      touch (coop_wcap_meet, where the core would send it) goes out as its
@@ -306,6 +308,14 @@ extern "C" int coop_wcap_gate(dActor_c *a) {
     w = coop_world_wid(a);
     fl = COOP_WCAP_FL(cap);
     if (w != COOP_WID_NONE && !a->should_be_killed && g_players[0] != 0) {
+        if (cap->m_taken && (fl & COOP_WCAP_REL))
+            cap->m_cap_icon.m_slot = -1; /* an enemy's cap taken, by our player or a puppet: its map slot given back
+                now (coop_cap_slots_check), so its end no longer has its list looked at again (dCapIcon_c::unlink, a
+                slot held: cap_icon_mgr_clear_dispatched). Looked at again with the dispatchers' neutral player
+                (coop_cap_tick), the copy its Goomba left at its home woke there with that cap while a player wore
+                it: on the console of a player who was not its character, at once (QA 27/12, capkey2 l31lean: Luigi
+                took Mario's, the copy woke at Yoshi's), at the taker's once its change ended. It sleeps now till the
+                list is looked at again for another reason (a cap knocked off that player, its end), as the base game's */
         if (fl & COOP_WCAP_ANN) {
             fl &= ~COOP_WCAP_ANN;
             coop_wcap_announce(cap, w);

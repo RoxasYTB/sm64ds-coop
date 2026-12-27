@@ -479,7 +479,12 @@ static int WPL_F(wpl_line_want)(const dActor_c *a) {
 #endif
 
 /* ---- this level's classes, its package ---- */
-#define WPL_CF 0 /* (no COOP_WCF_NEAREST, no COOP_WCF_RIDER: wpl_want hands it on, wpl_frame claims it) */
+/* (no COOP_WCF_NEAREST, no COOP_WCF_RIDER: wpl_want hands it on, wpl_frame claims it.) Sent even far from every
+   other player (COOP_WCF_ALWAYS): they are drawn thousands of units away (WDW's arrow lifts to 4096, most to
+   8192), and a rider farther than COOP_WNEAR from the others moved, tilted or sank its platform on its console
+   alone; the others saw its player ride on nothing, then the platform jump to its place once they came within
+   COOP_WNEAR. wpl_want keeps the rate: 5 a second under a rider, one every 2 s at rest. */
+#define WPL_CF COOP_WCF_ALWAYS
 static CoopWorldClass WPL_F(s_wpl_cls)[] = {
 #ifdef WPL_HAS_GURA
     {PROFILE_FL_GURA, WPL_GURA_SNAP, WPL_CF, WPL_F(wpl_gura_put), WPL_F(wpl_gura_take), 0, WPL_F(wpl_gura_want)},
@@ -506,8 +511,7 @@ static CoopWorldClass WPL_F(s_wpl_cls)[] = {
     {PROFILE_WC_OBJ05, WPL_CAGE_SNAP, WPL_CF, WPL_F(wpl_cage_put), WPL_F(wpl_cage_take), 0, WPL_F(wpl_cage_want)},
 #endif
 #ifdef WPL_HAS_AMI
-    {PROFILE_FL_AMILIFT, WPL_AMI_SNAP, WPL_CF | COOP_WCF_ALWAYS, WPL_F(wpl_ami_put), WPL_F(wpl_ami_take), 0,
-     WPL_F(wpl_ami_want)},
+    {PROFILE_FL_AMILIFT, WPL_AMI_SNAP, WPL_CF, WPL_F(wpl_ami_put), WPL_F(wpl_ami_take), 0, WPL_F(wpl_ami_want)},
 #endif
 #ifdef WPL_HAS_LINE
     {PROFILE_KM2_SUSUMU, WPL_LINE_SNAP, WPL_CF, WPL_F(wpl_line_put), WPL_F(wpl_line_take), 0, WPL_F(wpl_line_want)},

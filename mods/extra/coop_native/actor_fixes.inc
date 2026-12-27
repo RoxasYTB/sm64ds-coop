@@ -1224,10 +1224,12 @@ void coop_player_apply_fx(daPly_c *p);
 #define COOP_G7A_FREE(p) 0
 #endif
 int coop_puppet_behavior(daPly_c *p) {
+#if !COOP_NATIVE
     s16 ry;
     u16 aid, afr;
     s8 localArea;
     dExtAnm2Model_c *body;
+#endif
     CoopSyncMember *pm = coop_sync_member_of(p->m_player_no); /* its console in the session (0: none) */
     if (coop_script_player(p)) {
         /* (issue #63) its health is its number's slot: our copy of another
@@ -1300,8 +1302,24 @@ int coop_puppet_behavior(daPly_c *p) {
         if (p->m_is_body_clsn_enabled) /* (no lockstep: it marks no object here, coop_world/cc.inc) */
             p->md_cc_ac_pos_c.refresh_frame();
         p->prepare_draw(); /* its model, shadow, and what it carries in its hands */
+        {   /* Yoshi's tongue cut where its probe met a wall (coop_head_held), as daPly_c::behavior's
+               after its prepare_draw, which poses the head's bones from its animation */
+            s32 d = p->m_tongue_hit_dist;
+            if (d != 0)
+                p->m_models.m_head_models[(p->m_use_alt_body_model << 2) + 3]->data.transforms[3].t.z = (d < 0 ? -d : d) >> 3;
+        }
         return 1;
     }
+#if COOP_NATIVE /* (G7a, 27/12: coop_native() is coop_is_active() here, true since the first test: the
+                    replication's copy below it never ran) */
+    if (p->m_pos.y != COOP_FAR_BELOW) /* no session: no puppet either, the other is not here */
+        coop_parked_release(p); /* (parked from here: what it held let go) */
+    p->m_pos.y = COOP_FAR_BELOW;
+    p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
+    p->md_cc_ac_pos_c.clear();
+    coop_eggs_drop(p); /* nor its eggs (its owner keeps them: they come back at the next meeting) */
+    return 1;
+#else
     if (coop_native()) { /* no session: no puppet either, the other is not here */
         if (p->m_pos.y != COOP_FAR_BELOW)
             coop_parked_release(p); /* (parked from here: what it held let go) */
@@ -1334,6 +1352,7 @@ int coop_puppet_behavior(daPly_c *p) {
     coop_player_apply_fx(p);
     p->prepare_draw();
     return 1;
+#endif
 }
 
 /* Talking (st_talk) under native sync. The message box is this console's

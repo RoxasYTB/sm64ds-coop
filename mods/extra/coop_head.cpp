@@ -17,6 +17,7 @@
 #include "game/player/player_actor.h"
 #include "engine/model/model_animated.h"
 #include "engine/model/model_dual_anim.h"
+#include "engine/file/shared_file_ref.h"
 #include "engine/model/model_texture_pattern.h"
 #include "engine/input/controller_state.h"
 #include "game/player/player_input_log.h"
@@ -153,6 +154,30 @@ void coop_anim_adopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag) {
 }
 #endif
 
+/* Yoshi's mouth and tongue are his head's own animation (an eat file on
+   m_head_models[3]), set by st_yoshi_power with the body's (its tongue's
+   end, its spit, its fire) and stepped there frame for frame with the body:
+   never in a copy, whose head stayed shut (SYNC-FX, the Chief Chilly clip,
+   27/12). Each head file has its body file's frame count (eat 5, out 10, fail 16, success 20):
+   the copy's head takes the body's frame state (copy_state_from) with the
+   eat file of the body's eat animation (the rewind too: PLAYER_ANIM_Y_EAT
+   backwards); any other animation, the shut mouth (reset_yoshi_mouth_anim's
+   eat at 0). Only Yoshi shows m_head_models[3] and plays these animations:
+   another character's copy just keeps its unseen one shut. The tongue cut
+   short by a wall: the copy's own probe (tongue_wall_probe, retail's, from
+   its posed head), once a meal as st_yoshi_power's, its sparks here too; and
+   the cut, coop_puppet_behavior's after its prepare_draw (daPly_c::behavior's
+   place: prepare_draw poses the head's bones). Without it the copy's tongue
+   stood its full length through the wall, the floor or the player it met for
+   most of a second (SYNC-FX 2J lab, 27/12). The copy's head is its owner's a
+   few frames late: against a slanted wall its cut can differ from the
+   owner's by a few units. */
+extern AnimationFileRef g_y_head_eat_animation_file, g_y_head_eat_out_animation_file,
+        g_y_head_eat_fail_animation_file, g_y_head_eat_success_animation_file;
+static AnimationFileRef *const s_coop_yoshi_heads[4] = {
+        &g_y_head_eat_animation_file, &g_y_head_eat_out_animation_file,       /* PLAYER_ANIM_Y_EAT, _OUT */
+        &g_y_head_eat_fail_animation_file, &g_y_head_eat_success_animation_file}; /* _FAIL, _SUCCESS */
+
 /* coop_puppet_behavior, held (no logic of its own): the owner's animation at
    its frame now, the face stepped as advance_anims does, and the bones as
    that animation has them. What ours had added to the head and spine is
@@ -165,8 +190,21 @@ void coop_head_held(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag) {
     else
         p->advance_anims(); /* (the body's frame is put back below) */
     body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
-    if (body)
+    if (body) {
         body->curr_frame = coop_frame_on(body, afr, lag);
+        { /* (every copy: another character's never shows this head, nor plays these) */
+            dExtAnmModel_c *h = (dExtAnmModel_c *)p->m_models.m_head_models[PLAYER_CHAR_YOSHI], *from = body;
+            u32 k = (u32)aid - PLAYER_ANIM_Y_EAT;
+            if (k >= 4) { /* (no eat animation: the shut mouth, the head's own state at 0; its next meal probed anew) */
+                k = 0;
+                h->curr_frame = 0;
+                from = h;
+                p->m_tongue_hit_dist = 0;
+            } else if (p->m_tongue_hit_dist == 0)
+                p->tongue_wall_probe(); /* (once a meal, as st_yoshi_power's: its tongue's wall, cut by coop_puppet_behavior) */
+            h->copy_state_from(*from, (char *)s_coop_yoshi_heads[k]->file_ptr);
+        }
+    }
     p->reset_head_and_spine_rot();
     if (st == (u32)&st_camera_zoom) {
         p->look_at_camera();

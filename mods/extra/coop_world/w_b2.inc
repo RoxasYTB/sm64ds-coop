@@ -1185,14 +1185,17 @@ static void coop_lv26_b2_down(dActor_c *a, CoopB2 *s) { coop_b2_wig_force((daHan
 static void coop_lv26_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     coop_b2_wig_event((daHanachan_c *)a, s, e, q);
 }
-/* its snapshot's flags: B2_SNAP_INTRO its fight on (its intro talk over: its walk start on), and where it turns to
-   (m_target_angle_y, its 7 high bits). Retail picks that on each console from that console's g_actor_rng and
-   nearest player, and turns its head toward it at its speed's rate: the lab (b2-s37) saw its copies 18 degrees
-   apart for good once walking, up to 160 before its first stomp */
+/* its snapshot's flags: B2_SNAP_INTRO its fight on (its intro talk over: its walk start on; never once it is beaten,
+   m_defeated: its death and the small one's walk after, where a newcomer's fresh copy would fight again at 1 HP, and
+   its jump on it give a second star: G7b 27/12), and where it turns to (m_target_angle_y, its 7 high bits). Retail
+   picks that on each console from that console's g_actor_rng and nearest player, and turns its head toward it at its
+   speed's rate: the lab (b2-s37) saw its copies 18 degrees apart for good once walking, up to 160 before its first
+   stomp */
 #define B2_WIG_AIM 0xfe
 static u8 coop_lv26_b2_flags(const dActor_c *a) {
     const daHanachan_c *g = (const daHanachan_c *)a;
-    return (u8)(((u32)(u16)g->m_target_angle_y + 0x100) >> 9 << 1 | (g->m_state >= B2_WIG_MOVE_START ? B2_SNAP_INTRO : 0));
+    return (u8)(((u32)(u16)g->m_target_angle_y + 0x100) >> 9 << 1 |
+                (g->m_state >= B2_WIG_MOVE_START && !g->m_defeated ? B2_SNAP_INTRO : 0));
 }
 /* toward its decider's place: walking, stomped (its stomper's then: its slide, its talk), stopped by its head.
    Walking (its wait before its fight, its walk start, its walk): its heading and where it turns to, its decider's;

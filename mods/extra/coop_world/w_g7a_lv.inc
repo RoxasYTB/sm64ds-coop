@@ -17,6 +17,8 @@
      leftover counter gone. Their leader beaten on another console stays there as their counter (STATE_DEFEATED,
      its death bit set), and its KILL took it here: the others waited for it for good, never out again
      (state_wait: find_with_id of their leader 0). The first one alive here leads them now (G7b's review).
+     Their fireballs (FPAKUN_BALL, variant 3) each console spat its own (its aim, its frame): born shared now,
+     their plant's decider's, the others' a copy (its line in WP-W's package: THI's tab, nothing resident).
    - SL: the big snowman's breath (daSnmBth_c) blows only after its talk with this console's player
      (big_snowman_breath.cpp:256-285; a puppet's start_talk is refused): its talk's end goes out (key 0x58),
      its breath for all; a talk begun here ends as it is.
@@ -26,6 +28,7 @@
 #include "game/actors/enemy/tornado.h"
 #include "game/actors/object/rolling_rock.h"
 #include "game/actors/enemy/fire_piranha_plant.h"
+#include "game/actors/enemy/piranha_fireball.h"
 #include "game/actors/npc/big_snowman_breath.h"
 #include "game/actors/item/power_star.h"
 #include "engine/particle/particle_engine.h"
@@ -303,6 +306,27 @@ static void coop_lv24_g7a_frame(void) {
     if (s != 0)
         G7LV_ST(3);
 }
+/* the plants' fireballs, born shared (G7a 28/12). Each plant spat its own at its frame of its own animation, aimed at
+   its console's nearest player (fire_piranha_plant.cpp:404-427), so a fireball flew on one screen alone, burning
+   there (BOT-S5's s5g, t3lean: 38 lasting, up to 3.8 s). Their plant's decider makes them now, the others' spit none
+   (ONE: spawn_fireball tests its spawn, game_actor.cpp:796), and the core makes their copy at its place: spawned
+   with no angle, it gets here what spawn_fireball and the plant gave the first (its speeds, 30 and 10; the plant's
+   aim, its heading as PLACE's, its pitch 22.5 degrees), so it flies the same line (KEEPS_HEADING: variant 3, the
+   plants' alone), its link's few frames behind. A hit on a player there ends it there and, replayed, here (cc.inc:
+   its wid) */
+static void coop_lv24_g7a_fball(dActor_c *a, dActor_c *parent, int made) {
+    (void)parent;
+    if (made) {
+        a->m_angle.y = a->m_prev_angle.y;
+        a->m_angle.x = a->m_prev_angle.x = (s16)DEG(22.5);
+        a->m_horz_speed = FX32_CONST(30);
+        ((daFPknBall_c *)a)->m_target_speed = FX32_CONST(10);
+    }
+}
+static CoopWorldDyn s_lv24_g7a_dyn[] = {
+    {PROFILE_FPAKUN_BALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv24_g7a_fball, 0, 7, 3, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv24_g7a_tab = {s_lv24_g7a_dyn}; /* (WP-W's package of THI, coop_lv24_wpw: its tab) */
 #pragma section coop_lv24 end
 
 /* ======== 19 SL: the snowman's breath ======== */

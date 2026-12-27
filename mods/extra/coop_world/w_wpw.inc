@@ -1013,7 +1013,8 @@ static void coop_lv24_wpw_frame(void) {
         }
     }
 }
-CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, 0, coop_lv24_wpw_frame, 0, coop_lv24_wpw_blevel_in, 0, 0, 0};
+CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, 0, coop_lv24_wpw_frame, 0, coop_lv24_wpw_blevel_in, 0, 0, 0,
+                           0, &s_lv24_g7a_tab}; /* (G7a: the plants' fireballs born shared, w_g7a_lv.inc) */
 #undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO

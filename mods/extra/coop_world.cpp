@@ -4,9 +4,11 @@
    played here), coop_world/classes.inc (what each kind of object shares).
    nols.inc (coop_native.cpp) feeds it: the session each frame, each record's
    world block in and out, the puppets' truths. */
+#pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX /* (word for word as coop_native.cpp: w_dyn.inc's cold code) */
 #include "base_types.h"
 #include "coop.h"
 #include "coop_world.h"
+#include "coop_rt.h" /* (w_dyn.inc: its rings behind CoopRuntime) */
 #if COOP_NOLS
 #include "game/actor/game_actor.h"
 #include "game/player/player_actor.h"
@@ -14,6 +16,8 @@
 #include "engine/collision/hitbox.h"
 #include "nitro/fx/fx_types.h"
 #include "engine/math/calc.h"
+#include "engine/math/course_random.h"
+#include "game/actors/object/butterfly.h" /* (w_btfly.inc) */
 #include "nitro/fx/fx_coprocessor.h"
 #include "nitro/mi/mi_memory_ops.h"
 
@@ -31,6 +35,8 @@ u32 g_coop_world_st[16];
 #define COOP_WHDR 17         /* the block's header (coop_world_out) */
 #define COOP_WSCAN 40        /* actors looked at a frame (owners, snapshots) */
 #define COOP_WNEAR 3000      /* units: an object this near another player is sent */
+#define COOP_WFAR 6000       /* (G7a 27/12) units: one this near, 8 frames in 32 (the clock's), with half the picks free (a
+                                walker 3000-5000 from the others drifted 7-42 s, then jumped: the Fly Guy, the Skeeters) */
 #define COOP_WESNAP (400 << 12)
 #define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
 #define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
@@ -83,6 +89,7 @@ static void coop_w_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
 static u32 coop_w_get16(const u8 *d) { return (u32)(d[0] | d[1] << 8); }
 static s32 coop_w_abs(s32 v) { return v < 0 ? -v : v; }
 static int coop_w_has(int aid) { return (s_w.s.mask >> (aid & 3)) & 1; }
+#define COOP_W_SHARED(w) ((w) < COOP_WID_DIDS || COOP_WID_IS_DYN(w)) /* (a level object's wid, a born one's) */
 
 #include "coop_world/classes.inc"
 
@@ -126,16 +133,16 @@ extern "C" void coop_world_truth(int aid, const s32 *step, u8 age) {
 
 /* ---- ids ---- */
 extern "C" CoopWid coop_world_wid(const dActor_c *a) {
-    if (a == 0 || a->actor_id_value == PROFILE_PLAYER || (u32)(s32)a->m_death_table_id >= COOP_WID_DIDS)
+    if (a == 0 || a->actor_id_value == PROFILE_PLAYER || !COOP_W_SHARED((CoopWid)a->m_death_table_id))
         return COOP_WID_NONE;
     return (CoopWid)a->m_death_table_id;
 }
 extern "C" dActor_c *coop_world_find(CoopWid w) {
-    return w < COOP_WID_DIDS ? coop_find_object((int)w) : 0;
+    return COOP_W_SHARED(w) ? coop_find_object((int)(s16)w) : 0; /* (a born one's wid is its m_death_table_id, an s16) */
 }
 
 /* ---- events ---- */
-static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 6, 0, 8, 8, 4, 8, 8, 2}; /* (..., CLASS, LEVEL, PLY, ACT, PLACE, TAKE) */
+static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 8, 0, 8, 8, 4, 8, 8, 2}; /* (..., CLASS, LEVEL, PLY, ACT, PLACE, TAKE) */
 extern "C" int coop_world_send(const CoopWorldEv *e) {
     if (!s_w.on || (u32)e->type - 1 >= COOP_WEV_N - 1)
         return 0;
@@ -187,9 +194,10 @@ extern "C" int coop_world_am_authority(void) { return coop_world_authority() == 
 extern "C" int coop_world_auth_final(void) { return s_w.on && s_w.authMask != 0xff; } /* (coop_w_pick_auth: for the packages' waits, B4's and WP-W's) */
 extern "C" u8 coop_world_owner(CoopWid w) {
     u8 o;
-    if (w >= COOP_WID_DIDS || !s_w.on)
+    if (!COOP_W_SHARED(w) || !s_w.on)
         return COOP_AID_NONE;
-    o = s_w.own[w];
+    o = w < COOP_WID_DIDS ? s_w.own[w] : (u8)((w >> 12) & 3); /* (a born one: its maker's console; claims and
+        handovers not yet for them: coop_world_claim and give pass them by) */
     return o < 4 && coop_w_has(o) ? o : COOP_AID_NONE; /* (one who left: nobody's, the authority's) */
 }
 extern "C" int coop_world_decides(const dActor_c *a) {
@@ -342,6 +350,8 @@ static void coop_w_scan(void) {
     for (i = 0; i < COOP_WSCAN && a != 0; i++) {
         const CoopWorldClass *c = coop_world_class(a->actor_id_value);
         CoopWid w = c != 0 ? coop_world_wid(a) : COOP_WID_NONE;
+        if (c != 0 && (c->flags & COOP_WCF_DYN) && !COOP_WID_IS_DYN(w))
+            w = COOP_WID_NONE; /* (a born-only class: not the level's own of its profile) */
         if (w != COOP_WID_NONE && !a->should_be_killed && !(c->flags & COOP_WCF_CLOCK) && coop_world_decides(a)) {
             u32 dm = coop_w_dist2(a, me), db = 0xffffffffu;
             int k, b = me, near = (c->flags & COOP_WCF_ALWAYS) != 0;
@@ -357,6 +367,8 @@ static void coop_w_scan(void) {
                     b = k;
                 }
             }
+            if (!near && (db >> 20) < (u32)COOP_WFAR * COOP_WFAR >> 20 && !(s_w.clock & 0x18) && s_w.snapN < COOP_WSNAPS / 2)
+                near = 1; /* (the far crown: a quarter of the time; a pass of 320 actors or less fits in its 8 frames) */
             if ((c->flags & COOP_WCF_NEAREST) && b != me &&
                 (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN)) {
                 CoopWid hw = w;
@@ -423,6 +435,31 @@ static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
     ST(9);
 }
 
+#include "coop_world/w_dyn.inc" /* (B) the objects born in play */
+/* (B) the butterflies' draws, alike on every console: in the overlays of WF and THI's tiny island (w_btfly.inc), and
+   (WP-C, coordinator 27/12 19:19) of the castle's grounds (its 2); not TTM's 1 (its overlay has no room: accepted) */
+#define BTF_LV 01
+#define BTF_NUM 1
+#pragma section coop_lv01 begin
+#include "coop_world/w_btfly.inc"
+#pragma section coop_lv01 end
+#undef BTF_LV
+#undef BTF_NUM
+#define BTF_LV 07
+#define BTF_NUM 7
+#pragma section coop_lv07 begin
+#include "coop_world/w_btfly.inc"
+#pragma section coop_lv07 end
+#undef BTF_LV
+#undef BTF_NUM
+#define BTF_LV 25
+#define BTF_NUM 25
+#pragma section coop_lv25 begin
+#include "coop_world/w_btfly.inc"
+#pragma section coop_lv25 end
+#undef BTF_LV
+#undef BTF_NUM
+
 /* ---- each frame (before the stage runs) ---- */
 static void coop_w_level(void) {
     MI_CpuFill8(s_w.own, COOP_AID_NONE, sizeof(s_w.own));
@@ -432,6 +469,7 @@ static void coop_w_level(void) {
     s_w.claimN = 0;
     s_w.scan = 0;
     s_w.hitN = s_w.hitOldN = s_w.repN = 0;
+    s_wd.n = 0; /* (the born ones' numbers: the level's actors all new) */
 }
 static void coop_w_session_end(void) {
     /* the events not every member took go with it, and their seqs are not used again: a member still
@@ -450,6 +488,7 @@ static void coop_w_session_end(void) {
     s_w.claimN = 0;
     s_w.repN = 0;
     s_w.ann = 0;
+    coop_wdyn_end(); /* (its births' words with it) */
 }
 /* the members changed, the session going on: what we knew of one that left or came is from before (one
    back, its own session over meanwhile: its seqs went on, an old want of ours would drop them). A newcomer
@@ -499,6 +538,7 @@ extern "C" void coop_world_restart(void) {
 }
 extern "C" void coop_world_frame(const CoopWorldSes *s) {
     int on = s->F >= 0 && (s->mask & ~(1u << (s->me & 3)) & 15) != 0;
+    s_wd.parent = 0; /* (coop_world_parent_set's, if a package left it) */
     if (s->level != s_w.s.level || !s_w.sesOk) {
         s_w.s.level = s->level;
         coop_w_level();
@@ -529,6 +569,7 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
     coop_w_prune();
     coop_w_announce();
     coop_w_scan();
+    coop_wdyn_frame(); /* (after the scan: a birth's first snapshot first in the block) */
 }
 
 /* ---- the record's world block ----
@@ -637,7 +678,17 @@ static void coop_w_play(const CoopWorldEv *e) {
     case COOP_WEV_LEVEL:
         coop_world_level_in(e);
         break;
-    default: /* (COOP_WEV_SPAWN, COOP_WEV_DESPAWN: not yet; a package's own type: classes.inc) */
+    case COOP_WEV_SPAWN: /* (the born objects: w_dyn.inc) its args kept till its PLACE */
+        coop_w_put16(s_wdr.pend[e->from & 3], e->wid);
+        MI_CpuCopy8(e->arg, s_wdr.pend[e->from & 3] + 2, 8);
+        break;
+    case COOP_WEV_PLACE:
+        coop_wdyn_make(e);
+        break;
+    case COOP_WEV_DESPAWN:
+        coop_wdyn_despawn_in(e->wid);
+        break;
+    default: /* (a package's own type: classes.inc) */
         coop_world_pkg_play(e);
         break;
     }

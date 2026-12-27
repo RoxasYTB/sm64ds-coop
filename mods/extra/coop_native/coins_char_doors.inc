@@ -155,6 +155,10 @@ extern "C" void coop_char_doors_x(CoopRuntime *rt) {
    another player is (a Yoshi with Mario, Luigi and Wario: ~12 KB), till the
    heap ran out. dActor_c::before_cleanup_resources' body (mods/game_actor.cpp). */
 extern "C" int coop_actor_before_cleanup(dActor_c *a) {
+#if COOP_NOLS
+    if (a->m_death_table_id < -1)
+        coop_world_dyn_end(a); /* (a born one: ours, its DESPAWN, coop_world/w_dyn.inc) */
+#endif
     if (a->actor_id_value == 353 /* DOOR */) {
         int idx = ((daDoor_c *)a)->m_key_model_idx;
         if (idx >= 1 && idx <= 3)

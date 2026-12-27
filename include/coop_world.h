@@ -63,7 +63,10 @@ typedef u16 CoopWid;
 #define COOP_WID_STREAM 0xfffd /* (a snapshot's wid) a package's bulk, in the room the snapshots left (G12: classes.inc) */
 #define COOP_WID_LVSTREAM 0xfffc /* (a snapshot's wid) a level package's bulk: its level (1 byte), its bytes (CoopLvPkg) */
 #define COOP_WID_DIDS 512    /* 0..511: a level object's death table id (m_death_table_id) */
-#define COOP_WID_DYN  0x8000 /* (reserved) an object a console spawned: COOP_WID_DYN | aid << 12 | its number */
+#define COOP_WID_DYN  0x8000 /* an object born in play: COOP_WID_DYN | its maker's aid << 12 | its number (0x8000-0xbfff,
+                                in its m_death_table_id: CORE-API.md §11, coop_world/w_dyn.inc) */
+#define COOP_WID_IS_DYN(w) (((w) & 0xc000) == COOP_WID_DYN)
+#define COOP_WID_PLY(aid) (0xfff0 | (aid)) /* (a COOP_WEV_SPAWN's maker) a player: its aid */
 #define COOP_AID_NONE 0xff
 CoopWid coop_world_wid(const dActor_c *a);  /* a's id (COOP_WID_NONE: not shared: each console runs its own) */
 dActor_c *coop_world_find(CoopWid w);       /* the live object of that id here (0: none) */
@@ -102,8 +105,9 @@ enum {
     COOP_WEV_PHIT,    /* ...a puppet's (wid: its aid): its own console plays it on its own player */
     COOP_WEV_OWN,     /* wid decided by arg[0] from now (a handover, a claim, the authority's ruling) */
     COOP_WEV_STATE,   /* wid's state: arg[0] its key, arg[1..4] its value (a switch, a door, a box): its class's event */
-    COOP_WEV_SPAWN,   /* (reserved) wid (COOP_WID_DYN) spawned: arg[0..1] profile, arg[2..5] param */
-    COOP_WEV_DESPAWN, /* (reserved) wid (COOP_WID_DYN) gone */
+    COOP_WEV_SPAWN,   /* wid (COOP_WID_DYN) born at its maker's decider: arg[0..1] profile (bits 0-8), its area + 1
+                         (bits 9-12), arg[2..5] param, arg[6..7] its maker's wid (COOP_WID_PLY: a player); a PLACE follows */
+    COOP_WEV_DESPAWN, /* wid (COOP_WID_DYN) gone at its decider: a copy here has its line's wait, then goes */
     COOP_WEV_CLASS,   /* its class's own: arg[0] its code, arg[1..7] its payload (CoopWorldClass.event) */
     COOP_WEV_LEVEL,   /* the level's state, no object (wid COOP_WID_NONE): arg[0] its key, arg[1..7] its value:
                          coop_world_level_in (classes.inc), keys by package: 0x10-0x1f WP-W, 0x20-0x2f WP-S,
@@ -152,6 +156,9 @@ typedef struct CoopWorldClass {
 #define COOP_WCF_CLAIM   0x02 /* our player's colliders meeting it make it ours (pushed, grabbed, kicked) */
 #define COOP_WCF_CLOCK   0x04 /* moved by the level clock (coop_world_clock): no snapshot, no owner */
 #define COOP_WCF_ALWAYS  0x08 /* snapshots even far from every other player (a boss) */
+#define COOP_WCF_DYN     0x10 /* (B) only the born copies of its profile (a COOP_WID_DYN wid), not the level's own of it
+                                 (the bombs, not their droppers). The class flags' last free bit: the next flag goes in
+                                 the line's CoopWorldDyn or in G7a's table line */
 const CoopWorldClass *coop_world_class(u16 profile); /* (0: not shared: its retail code on each console, alone) */
 /* the common snapshot: position (x, y, z >> 12), angle y, step per frame >> 12: 11 bytes */
 #define COOP_WSNAP_POS 11
@@ -209,6 +216,48 @@ int coop_world_snap_now(CoopWid w, const u8 *d, int len); /* a snapshot of ours 
 int coop_world_take(dActor_c *a); /* (CORE-API.md §11.7, coop_world/w_take.inc) our player's collect code, a shared object
                                      it is about to take: 1 take it now, 0 not now (another has it, or the authority
                                      decides: its class's event gets the verdict, COOP_WEV_TAKE) */
+
+/* ---- (B, CORE-API.md §11, lots/b-dyn.md) objects born in play: one console makes each ----
+   The decider of its maker (the actor whose code makes it, or coop_world_parent_set's) makes it with its
+   retail code and gives it its wid; its word goes out the next frame (COOP_WEV_SPAWN, COOP_WEV_PLACE, its
+   class's first snapshot). The others never make it with their own code: ONE (their spawn gives 0: a call
+   site that tests it), DEAD (born dead, as one killed before: a site that does not), HOLD (the launcher
+   itself held: its update does not run there); the core makes their copy at the PLACE (MAKE), with the
+   same wid. Each copy ends by its own code (a replayed HIT); its decider's DESPAWN is the net. Its
+   maker's console decides it (the authority once it left; AUTH: the authority, its maker each console's own): coop_world_wid, find, owner and decides, the
+   snapshots of its class and the replayed HITs are as for a level object; claim and give not yet (they
+   pass it by), nor is a member who comes told the ones born before (lots/b-dyn.md: their lives are
+   short). One line per shared child: */
+enum { /* (enum, not macros: B3's and WP-D's code under #ifdef COOP_WDF_ONE / COOP_WDF_MAKE waits for its own switch) */
+    COOP_WDF_MAKE  = 0x01, /* the others' copy made by the core at the PLACE (coop_spawn, as its maker did) */
+    COOP_WDF_ONE   = 0x02, /* elsewhere its spawn gives 0 (its call site tests it) */
+    COOP_WDF_KEEP  = 0x04, /* not shared: each console its own (a line that keeps a narrower param out of a wider one) */
+    COOP_WDF_PLACE = 0x08, /* the copy takes the PLACE's course (m_prev_angle.y) */
+    COOP_WDF_DEAD  = 0x10, /* elsewhere it is born dead (the default with no ONE: a call site that writes in it) */
+    COOP_WDF_HOLD  = 0x20, /* its launcher (hprof, hval) not run where it is not decided (an unseen one: no model) */
+    COOP_WDF_AUTH  = 0x40  /* a maker each console has its own (no wid: a butterfly): the level's authority makes it */
+};
+typedef struct CoopWorldDyn {
+    u16 profile;      /* the child's actor_id_value (0 ends a table) */
+    u8  flags;        /* COOP_WDF_* */
+    u8  wait;         /* frames a copy may outlive its decider's DESPAWN (its own end first) (0: 30) */
+    dActor_c *(*make)(dActor_c *parent, const CoopWorldEv *spawn); /* (reserved: 0; MAKE's copy is the core's, at the PLACE) */
+    void (*born)(dActor_c *a, dActor_c *parent, int made); /* each console, its wid set (made 1: the core's copy) (0: none) */
+    void (*gone)(dActor_c *a); /* a copy still here wait frames after the DESPAWN (0: destroyed; never one a player holds or stands on) */
+    u16 pmask, pval;  /* shared when (param & pmask) == pval (its low 16 bits) */
+    u16 hprof, hval;  /* HOLD (resident lines): its launcher, profile hprof with (param & pmask) == hval */
+    u16 sfx, pad;     /* the sound its launcher plays there, played here as its copy comes (0: none) */
+} CoopWorldDyn;
+void coop_world_parent_set(dActor_c *a); /* the maker of what is born now (a retail call replayed out of its actor: WP-D's
+                                            break, B3's respawn), 0 after it; the core puts it back to 0 each frame */
+/* (coop_native's hooks: coop_spawn, coop_before_init, coop_sync_cull, the cleanup) */
+int  coop_world_dyn_spawn(u32 profile, u32 param, s16 did, u16 *parent); /* before a spawn: 0 as retail, 1 none (ONE),
+                                            2 born dead (DEAD), 3 ours to tell (its maker's wid: coop_world_dyn_new after) */
+void coop_world_dyn_new(dActor_c *a, u32 param, u16 parent);
+int  coop_world_dyn_hold(const dActor_c *a); /* 1: a HOLD launcher another console decides: its update not run here */
+void coop_world_dyn_hold_mask(u32 *own); /* the HOLD launchers' profiles, in coop_sync_cull's */
+void coop_world_dyn_end(dActor_c *a);    /* a born one's cleanup: ours, its DESPAWN */
+extern u8 g_coop_wdyn_dead;              /* the next actor born dead (coop_before_init) */
 
 /* ---- a shared seed (B, G7a 27/12): a retail draw the same on every console ----
    Retail code that draws (g_actor_rng) where every console must draw alike (a butterfly's release, a boss's
@@ -320,6 +369,10 @@ static inline int coop_world_rng_swap(int *v, int seed) {
 #pragma define_section coop_lv51 ".coop_lv51" ".coop_lv51_bss" RWX
 #endif
 #define COOP_LV_MAGIC 0x564c5043 /* "CPLV": a pointer into another level's overlay finds no such word there */
+typedef struct CoopLvTab {   /* (B and G7a 27/12) a level package's data lines, read at each use */
+    const CoopWorldDyn *dyn; /* its born children (dyn.inc's lines), ended by a profile 0 (0: none) */
+    /* (G7a: cls and kind next, here at the end) */
+} CoopLvTab;
 typedef struct CoopLvPkg {
     u32 magic;  /* COOP_LV_MAGIC */
     s8  level;  /* its level (SUBLEVEL_*): its line's */
@@ -336,6 +389,7 @@ typedef struct CoopLvPkg {
     s32 (*clk)(dActor_c *a, int op, s32 e, int n); /* (G12 26/12 l7, HOOKS.md g12-clk) a CLOCK actor of its level behind
                                                       its decider by e updates (n its extra updates now, then those
                                                       left): op COOP_LV_CLK_*; the updates it jumped (CAN: 1 it can) */
+    const CoopLvTab *tab; /* (B, G7a 27/12) its data lines (0: none) */
 } CoopLvPkg;
 #define COOP_LV_CLK_SEE  0 /* (coop_native/clock.inc) its state seen (its gate, its update or an extra one): n > 0, it may jump */
 #define COOP_LV_CLK_GATE 1 /* its gate, its gap e and its extra updates n known (coop_wclk_fix): before its update, it may jump */

@@ -322,23 +322,34 @@ static void coop_blob_step(void) {
            just after it, and gave that player's count from before. A silver
            star taken next was then counted twice (its 5th frame skipped:
            coop_silver_end), or once too few (the star appeared on one console
-           only). The blob next to it is the newer one. */
+           only). The blob next to it is the newer one. The wait is counted
+           here, not on the session's frame: F starts from 0 at each arrival,
+           and with the change long ago (or never: 0) its first 150 frames
+           waited too. A death's return gave every member's counters 0 for
+           5 s (each console's end, a leave's, zeroed them: BOT-S6, BOT-S1, l41).
+           At a session's start the counters are taken again from the first
+           whole blob, whatever its version (none is 0): an unchanged one
+           (its player idle) came back with the version taken before. */
         static u8 s_count_ver;
         static s8 s_stars_seen; /* (all players' silver stars) */
-        static s32 s_stars_seen_f;
+        static u8 s_stars_wait; /* (calls to go) */
         int k, nk = s_four ? s_sync.nm : 1, settled;
         s8 n = (s8)num_vs_stars_obtained();
         if (n != s_stars_seen) {
             s_stars_seen = n;
-            s_stars_seen_f = s_sync.F;
+            s_stars_wait = COOP_STARS_SETTLE;
         }
-        settled = (u32)(s_sync.F - s_stars_seen_f) >= COOP_STARS_SETTLE;
-        for (k = 0; k < nk && settled && coop_native_running() && s_sync.F > COOP_LS_MEET; k++) {
+        settled = s_stars_wait == 0;
+        if (!settled)
+            s_stars_wait--;
+        for (k = 0; k < nk && coop_native_running(); k++) {
             int slot = s_four ? s_sync.m[k].slot : 1;
             u8 *cv = s_four ? &s_blob_p[s_sync.m[k].aid & (COOP_MAX_PLAYERS - 1)].cntVer : &s_count_ver;
             if (s_four)
                 coop_blob_for(s_sync.m[k].aid);
-            if (coop_blob_ready() && *cv != coop_blob_1()->haveVer) {
+            if (s_sync.F <= COOP_LS_MEET)
+                *cv = 0;
+            else if (settled && coop_blob_ready() && *cv != coop_blob_1()->haveVer) {
                 *cv = coop_blob_1()->haveVer;
                 if (g_num_coins[slot] != (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8) || g_num_red_coins[slot] != (s8)coop_blob_1()->have[3])
                     coop_log(63, g_num_coins[slot], coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8, g_num_red_coins[slot] * 10 + coop_blob_1()->have[3]);

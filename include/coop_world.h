@@ -262,8 +262,8 @@ extern u8 g_coop_wdyn_dead;              /* the next actor born dead (coop_befor
 
 /* ---- a shared seed (B, G7a 27/12): a retail draw the same on every console ----
    Retail code that draws (g_actor_rng) where every console must draw alike (a butterfly's release, a boss's
-   flames): seed it from what every console shares (an object's placement, a boss's phase; never the frame,
-   never a count of our own), run it, put the stream back:
+   flames): seed it from what every console shares (an object's placement, a boss's phase, an object's own age
+   since its birth; never the frame, never a count of this console's), run it, put the stream back:
        int was = coop_world_rng_in(coop_world_seed(a, b));
        ... the retail code ...
        coop_world_rng_out(was);

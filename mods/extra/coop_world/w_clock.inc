@@ -601,8 +601,11 @@ static void coop_wclk_ask_out(void) {}
     X(PROFILE_BUBBLE, w) X(PROFILE_SHARK, w) X(PROFILE_MANTA, w) X(PROFILE_OBJ_VOLCANO_CANNON, w) \
     X(PROFILE_WATER_HAKIDASI, w) X(PROFILE_WATER_TATUMAKI, w) X(PROFILE_WATER_SUIKOMI, w) \
     X(PROFILE_BIRIKYU, w) X(PROFILE_SNOWMAN_BREATH, w) X(PROFILE_CLOCK_SHORT, w) X(PROFILE_CLOCK_LONG, w) \
-    X(PROFILE_CLOCK_HURIKO, w) X(PROFILE_TORNADO, w) X(PROFILE_ONIMASU, w) X(PROFILE_SLIDE_BOX, w) \
+    X(PROFILE_CLOCK_HURIKO, w) X(PROFILE_ONIMASU, w) X(PROFILE_SLIDE_BOX, w) \
     X(PROFILE_OBJ_SHELL, w) X(PROFILE_OBJ_FLAMETHROWER, w) X(PROFILE_FL_PUZZLE, w) \
+    /* (G7a 27/12, SYNC-PLAN step 0: the launchers of THI's iron balls and HMC's rocks, JRB's rising ship; the
+       TORNADO out, SSL's own class with its nearest player's console deciding: w_g7a_lv.inc) */ \
+    X(PROFILE_IRONBALL, w) X(PROFILE_GORO_ROCK, w) X(PROFILE_KI_FUNE_UP, w) \
     /* (G6's: still till a passenger, its start the passenger's console's) */ \
     X(PROFILE_RC_TIKUWA, w) X(PROFILE_BK_LIFT01, w) X(PROFILE_RC_CARPET, w) X(PROFILE_DP_LIFT, w) X(PROFILE_KM2_AGARU, w)
 #define COOP_WCLK_B(p, w) | ((p) >> 5 == (w) ? 1u << ((p) & 31) : 0u)

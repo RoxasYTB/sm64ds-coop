@@ -117,8 +117,10 @@ static const u8 s_wpd_kinds[PROFILE_PILE - PROFILE_BLOCK_L + 1] = {
 static int coop_wpd_kind(u32 profile) {
     if (profile - PROFILE_BLOCK_L <= PROFILE_PILE - PROFILE_BLOCK_L)
         return s_wpd_kinds[profile - PROFILE_BLOCK_L];
-    if (profile == PROFILE_BK_FUTA || profile == PROFILE_ICE_BOARD)
-        return COOP_WPD_KILLS;
+    if (profile == PROFILE_BK_FUTA || profile == PROFILE_ICE_BOARD ||
+        profile - PROFILE_BK_LIFT01 <= PROFILE_BK_DOSSUNBAR_S - PROFILE_BK_LIFT01)
+        return COOP_WPD_KILLS; /* (G7a 27/12: WF's tower steps and bars, 52-54, broken by a Mega player: kill() there and
+                                  here; their class stays the CLOCK one, coop_world_pkg_class) */
     return profile == PROFILE_BK_BOTAOSI ? COOP_WPD_BOARD : COOP_WPD_NONE; /* (Whomp's plank: coop_lv07_wpd) */
 }
 /* (HOOKS.md g12-class) our profiles' class: no snapshot, no owner (the hitter's console decides each hit) */

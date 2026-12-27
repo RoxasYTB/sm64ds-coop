@@ -39,6 +39,8 @@ extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overla
 #include "coop_world/lv_test.inc"
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #include "coop_world/w_b1.inc" /* WP-B1: Bowser's three fights (their levels' sections) */
+#include "coop_world/w_g7a_lv.inc" /* G7a: SSL's tornado, HMC's star rock, THI's plants' star, SL's snowman, CCM's slide star
+                                       (their levels' sections; their hooks in w_wpw.inc, w_b4_lv.inc, w_talk.inc) */
 #include "coop_world/w_wpw.inc" /* WP-W: the level's global states (its level parts: after lv_sections.inc) */
 #include "coop_world/w_mips.inc" /* (WP-M: the rabbits, and the closet's level package) */
 #include "coop_world/w_mky_cap.inc" /* (issues, #50: the thief Ukiki's cap number checked; resident, its hook in TTM's overlay) */
@@ -204,7 +206,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
        nearest player none (coop_world/w_g7a_foes.inc) */
     COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
     COOP_WCLASS_WALKER(PROFILE_MENBO),
-    {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_g7a_heyho_take, coop_g7a_heyho_event},
+    {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos, coop_g7a_heyho_take, coop_g7a_heyho_event}, /* (ALWAYS, G7a 27/12: it flies 2600-4800 from the others, G12's SL, SSL, TTM, RR) */
     COOP_WCLASS_WALKER(PROFILE_SPIDER),
     COOP_WCLASS_WALKER(PROFILE_YUREI_MUCHO),
     COOP_WCLASS_WALKER(PROFILE_BASABASA),

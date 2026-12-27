@@ -1,0 +1,333 @@
+/* coop_world/w_g7a_lv.inc (G7a 27/12, SYNC-PLAN.md step 0): what each console decided alone in five levels,
+   now the same on all, in their levels' overlays (nothing resident but the lab's counters; their hooks in
+   the levels' packages that were there already: HOOKS.md g7a-lv). Included after w_star.inc (its stars'
+   helpers) and before w_wpw.inc, w_b4_lv.inc (their packages call ours); w_talk.inc's, before us, declares
+   ours in its section.
+   - SSL: the tornado (daTor_c) chased the nearest player of each console (tornado.cpp:115): its own class
+     now, the nearest player's console deciding (NEAREST), sent even far from the others (ALWAYS): its place,
+     its heading, its state and timers (16 bytes); a console whose player it carries takes it (CLAIM).
+   - HMC: the rolling star rock (daGrock_c GROCK_STAR) has no id: its break, our player's, goes out as a
+     level event (key 0x59): broken there too, its star out there as here (flying to its mark, its cinematic
+     the breaker's: g_coop_cine_ctx, coop_world_in). Its launchers (CLOCK, w_clock.inc): a long gap jumped
+     with no rock made (coop_lv13_g7a_clk), not ~14 rocks at once under a newcomer.
+   - THI (huge): the five fire piranha plants count their deaths in their leader's copy, each console its
+     own (fire_piranha_plant.cpp:470-492): one removed by the core's KILL (its HIT lost) never counts, and no
+     star comes out there. All five dead here and no star of theirs: it comes out (flying to its mark, no
+     one's cinematic).
+   - SL: the big snowman's breath (daSnmBth_c) blows only after its talk with this console's player
+     (big_snowman_breath.cpp:256-285; a puppet's start_talk is refused): its talk's end goes out (key 0x58),
+     its breath for all; a talk begun here ends as it is.
+   - CCM: the slide's star (daSCre_c, star_spawner.cpp: its player within 100 when it first runs) comes out
+     only for the player back from the slide: landed, it goes to the others as it stands (WP-S's BORN_OLD). */
+#include "game/actors/enemy/tornado.h"
+#include "game/actors/object/rolling_rock.h"
+#include "game/actors/enemy/fire_piranha_plant.h"
+#include "game/actors/npc/big_snowman_breath.h"
+#include "game/actors/item/power_star.h"
+#include "engine/particle/particle_engine.h"
+#include "engine/particle/particle_effect_ids.h"
+#include "audio/sound_ids.h"
+#define COOP_G7A_LV_SNM  0x58 /* (COOP_WEV_LEVEL, G7a's keys 0x58-0x5f: HOOKS.md g7a-lv) SL's snowman: its talk is over */
+#define COOP_G7A_LV_ROCK 0x59 /* (COOP_WEV_LEVEL) HMC's star rock broken: arg[1] its star, arg[2..7] x, z, y (units) */
+#define COOP_G7A_GROCK_STAR_SPAWNER 1 /* (rolling_rock.cpp's GROCK_*: not in its header) */
+#define COOP_G7A_GROCK_STAR 3
+#define COOP_G7A_GROCK_FAR  224 /* (GROCK_SPAWN_TIME_FAR) a launcher's period far from every player */
+#define COOP_G7A_GROCK_NEAR 112 /* (GROCK_SPAWN_TIME_NEAR) within 6000 of one */
+#define COOP_G7A_GROCK_FIVE 5   /* (GROCK_STAR_SPAWN_COUNT) its rocks before a star rock */
+#define COOP_G7A_PKN_N 5        /* (fire_piranha_plant.cpp's PKN_GROUP_SIZE) */
+#define COOP_G7A_PKN_WAIT 30    /* frames: all five dead here and no star out of them by then: ours */
+#define COOP_G7A_CCM_STAR 1     /* (cool_cool_mountain.cpp's star 1 objects: the STAR_CREATE's param 0xff01) */
+#if COOP_DEBUG
+/* (the lab's) 0 rock breaks sent, 1 played here (our copy found), 2 their stars out here, 3 THI's star out
+   here, 4 CCM's star told, 5 snowman talks taken, 6 tornado claims (it carried our player), 7 launcher gaps jumped */
+extern "C" u32 g_coop_g7a_lv_st[8];
+u32 g_coop_g7a_lv_st[8];
+#define G7LV_ST(i) (g_coop_g7a_lv_st[i]++)
+#else
+#define G7LV_ST(i) ((void)0)
+#endif
+
+/* ======== 16 SSL: the tornado ======== */
+#pragma section coop_lv16 begin
+/* its decider: the common place (0-10), its heading (11-12), its state | carrying << 2 (13), its timers (14, 15) */
+static void coop_lv16_g7a_tor_put(const dActor_c *a, u8 *d) {
+    const daTor_c *t = (const daTor_c *)a;
+    u32 v;
+    coop_world_put_pos(a, d);
+    coop_w_put16(d + 11, (u16)a->m_prev_angle.y);
+    d[13] = (u8)((t->m_state & 3) | (t->m_trigger_count != 0) << 2);
+    v = t->m_state_timer;
+    d[14] = (u8)(v > 510 ? 255 : v >> 1);
+    v = t->m_chase_timer;
+    d[15] = (u8)(v > 1020 ? 255 : v >> 2);
+}
+/* the others: its place eased, its heading; its state and timers only when its state is not ours (each copy's
+   timers run on as its decider's, a frame apart); carrying our player, ours (it moves it) */
+static void coop_lv16_g7a_tor_take(dActor_c *a, const u8 *d, s32 age) {
+    daTor_c *t = (daTor_c *)a;
+    daPly_c *me = g_players[0];
+    u32 st = d[13] & 3, tr = d[13] >> 2 & 1;
+    if (me != 0 && me->m_attached_actor == a && me->is_tornado_spinning()) {
+        coop_world_claim(coop_world_wid(a));
+        G7LV_ST(6);
+        return;
+    }
+    coop_world_take_pos(a, d, age);
+    a->m_prev_angle.y = (s16)coop_w_get16(d + 11);
+    if ((u32)t->m_state != st || (u32)(t->m_trigger_count != 0) != tr) { /* (behavior() sets m_state alone: no state function) */
+        t->m_state = (s32)st;
+        t->m_trigger_count = (u8)tr;
+        t->m_state_timer = (u16)((d[14] << 1) + age);
+        t->m_chase_timer = (u16)((d[15] << 2) + age);
+    }
+}
+static CoopWorldClass s_lv16_g7a_tor = {PROFILE_TORNADO, 16, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS,
+                                        coop_lv16_g7a_tor_put, coop_lv16_g7a_tor_take, 0, 0};
+static const CoopWorldClass *coop_lv16_g7a_cls(u16 profile) { return profile == PROFILE_TORNADO ? &s_lv16_g7a_tor : 0; }
+#pragma section coop_lv16 end
+
+/* ======== 13 HMC: the star rock, its launchers ======== */
+#pragma section coop_lv13 begin
+static struct {
+    u32 uid[2];    /* the star rocks rolling a frame ago */
+    s32 at[2][3];  /* their places then (x, y, z: an FxVec3 here would have its destructor registered) */
+    u8 key[2];     /* their stars */
+} s_lv13_g7a;
+static s32 coop_lv13_g7a_far(const dActor_c *a, s32 x, s32 z) { /* (units, x and z) */
+    return coop_w_abs((a->m_pos.x - x) >> 12) + coop_w_abs((a->m_pos.z - z) >> 12);
+}
+/* each frame: a star rock rolling a frame ago, gone now with its star just out near it (no id, flying to its
+   mark): broken here, by our player (or a puppet's punch here) */
+static void coop_lv13_g7a_frame(void) {
+    dActor_c *a, *s;
+    CoopWorldEv e;
+    FxVec3 p;
+    int k, n = 0;
+    if (!coop_world_on())
+        return;
+    for (k = 0; k < 2; k++) {
+        if (s_lv13_g7a.uid[k] == 0 || ((a = dActor_c::find_with_id(s_lv13_g7a.uid[k])) != 0 && !a->should_be_killed))
+            continue;
+        for (s = dActor_c::find_with_actor_id(PROFILE_STAR, 0); s != 0; s = dActor_c::find_with_actor_id(PROFILE_STAR, s))
+            if ((((daStar_c *)s)->mStarID & 15) == s_lv13_g7a.key[k] && (s->create_param & 0xf0) == 0x40 &&
+                coop_world_wid(s) == COOP_WID_NONE && coop_lv13_g7a_far(s, s_lv13_g7a.at[k][0], s_lv13_g7a.at[k][2]) < 600)
+                break;
+        if (s == 0)
+            continue; /* (fallen off: no star) */
+        e.type = COOP_WEV_LEVEL;
+        e.from = 0;
+        e.wid = COOP_WID_NONE;
+        e.arg[0] = COOP_G7A_LV_ROCK;
+        e.arg[1] = s_lv13_g7a.key[k];
+        p.x = s_lv13_g7a.at[k][0];
+        p.y = s_lv13_g7a.at[k][1];
+        p.z = s_lv13_g7a.at[k][2];
+        coop_wps_put_pos(e.arg + 2, &p);
+        if (coop_world_send(&e))
+            G7LV_ST(0);
+    }
+    s_lv13_g7a.uid[0] = s_lv13_g7a.uid[1] = 0;
+    for (a = dActor_c::find_with_actor_id(PROFILE_GORO_ROCK, 0); a != 0 && n < 2; a = dActor_c::find_with_actor_id(PROFILE_GORO_ROCK, a))
+        if (((daGrock_c *)a)->m_type == COOP_G7A_GROCK_STAR && !a->should_be_killed) {
+            s_lv13_g7a.uid[n] = a->unique_id;
+            s_lv13_g7a.at[n][0] = a->m_pos.x;
+            s_lv13_g7a.at[n][1] = a->m_pos.y;
+            s_lv13_g7a.at[n][2] = a->m_pos.z;
+            s_lv13_g7a.key[n++] = (u8)(((daGrock_c *)a)->mStarID & 15);
+        }
+}
+/* (key 0x59) a member's player broke its star rock: our copy broken as there (rolling_rock.cpp's
+   handle_cylinder_hit, its star below), its launcher's star rock out for good (its star is), its star out here
+   from where it broke there, flying to its mark (the breaker's cinematic: coop_world_in's g_coop_cine_ctx) */
+static int coop_lv13_g7a_level_in(const CoopWorldEv *e) {
+    dActor_c *a, *r = 0;
+    daGrock_c *g;
+    FxVec3 p;
+    u32 key = e->arg[1];
+    s32 bd = 0x7fffffff, d;
+    int k;
+    if (e->arg[0] != COOP_G7A_LV_ROCK)
+        return 0;
+    coop_wps_get_pos(e->arg + 2, &p);
+    for (a = dActor_c::find_with_actor_id(PROFILE_GORO_ROCK, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_GORO_ROCK, a)) {
+        g = (daGrock_c *)a;
+        if (a->should_be_killed || (g->mStarID & 15) != key)
+            continue;
+        if (g->m_type == COOP_G7A_GROCK_STAR_SPAWNER)
+            g->m_star_rock_out = 1;
+        else if (g->m_type == COOP_G7A_GROCK_STAR && (d = coop_lv13_g7a_far(a, p.x, p.z)) < bd) {
+            bd = d;
+            r = a;
+        }
+    }
+    if (r != 0) {
+        play_bank3_sound_at_position(NCS_SE_SCT_ROCK_BURST, &r->m_cam_space_pos);
+        r->triple_poof_dust();
+        ParticleFx::EffectSystem::new_simple(PTCL_BIG_STEELIE_BREAK, r->m_pos.x, r->m_pos.y, r->m_pos.z);
+        r->untrack_star(((daGrock_c *)r)->m_track_star_id);
+        r->mark_for_destruction();
+        for (k = 0; k < 2; k++)
+            if (s_lv13_g7a.uid[k] == r->unique_id)
+                s_lv13_g7a.uid[k] = 0; /* (not ours to tell) */
+        G7LV_ST(1);
+    }
+    if (coop_wps_taken_of(key) == 0 && coop_wps_star_near(key, 0) == 0 &&
+        dActor_c::spawn(PROFILE_STAR, key | 0x40, p, 0, r != 0 ? r->m_area_id : -1, -1) != 0)
+        G7LV_ST(2);
+    return 1;
+}
+/* (its CLOCK gate, coop_native/clock.inc) a launcher behind its decider by e updates: past one period, all but
+   that period jumped (its timer and count as its updates leave them, no rock made: their rocks are out of
+   their way by then), the rest replayed; CAN: 1 (no net in HMC: a gap up to COOP_WCLK_FF_FAR jumped, not dropped) */
+static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
+    daGrock_c *g = (daGrock_c *)a;
+    u32 t, th, d, k = 0, j;
+    s32 dist;
+    (void)n;
+    if (a->actor_id_value != PROFILE_GORO_ROCK || g->m_type > COOP_G7A_GROCK_STAR_SPAWNER)
+        return 0;
+    if (op == COOP_LV_CLK_CAN)
+        return 1;
+    if (op != COOP_LV_CLK_GATE || e <= COOP_G7A_GROCK_FAR)
+        return 0;
+    j = (u32)e - COOP_G7A_GROCK_FAR;
+    t = g->m_state_timer;
+    dist = a->dist_to_c_player();
+    if (dist > FX32_CONST(1500)) { /* (daGrock_c::behavior: past th, a rock and the timer back to 0, then +1) */
+        th = dist < FX32_CONST(6000) ? COOP_G7A_GROCK_NEAR : COOP_G7A_GROCK_FAR;
+        d = t >= th ? 0 : th - t;
+        if (j > d) {
+            k = 1 + (j - 1 - d) / th;
+            t = 1 + (j - 1 - d) % th;
+        } else {
+            t += j;
+        }
+    } else {
+        t += j;
+    }
+    g->m_state_timer = (u16)(t > 0xffff ? 0xffff : t);
+    k += g->m_spawn_count;
+    g->m_spawn_count = (u8)(k > COOP_G7A_GROCK_FIVE ? COOP_G7A_GROCK_FIVE : k); /* (5 and more: its next one a star rock) */
+    coop_wclk_tick_set(a, coop_wclk_tick(a) + j);
+    G7LV_ST(7);
+    return (s32)j;
+}
+#pragma section coop_lv13 end
+
+/* ======== 24 THI (huge): the fire piranha plants' star ======== */
+#pragma section coop_lv24 begin
+static struct {
+    s16 did[COOP_G7A_PKN_N]; /* the plants' death ids */
+    u8 n, key, done, wait;
+    s32 at[3];               /* the last one alive's place (x, y, z: no FxVec3 in a static) */
+} s_lv24_g7a;
+static void coop_lv24_g7a_frame(void) {
+    dActor_c *a;
+    daStar_c *s;
+    FxVec3 p;
+    u8 kc;
+    int k;
+    if (!coop_world_on() || s_lv24_g7a.done)
+        return;
+    for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a)) {
+        s16 w = a->m_death_table_id;
+        if (w < 0)
+            continue;
+        for (k = 0; k < s_lv24_g7a.n && s_lv24_g7a.did[k] != w; k++)
+            ;
+        if (k == s_lv24_g7a.n && k < COOP_G7A_PKN_N)
+            s_lv24_g7a.did[s_lv24_g7a.n++] = w;
+        s_lv24_g7a.key = (u8)(((daFPkn_c *)a)->mStarID & 15);
+        if (!death_table_get_bit(w)) {
+            s_lv24_g7a.at[0] = a->m_pos.x;
+            s_lv24_g7a.at[1] = a->m_pos.y;
+            s_lv24_g7a.at[2] = a->m_pos.z;
+        }
+    }
+    if (s_lv24_g7a.n < COOP_G7A_PKN_N)
+        return; /* (some dead before we came: never made here; their star, if out somewhere, came with WP-S's BORN_OLD) */
+    for (k = 0; k < COOP_G7A_PKN_N; k++)
+        if (!death_table_get_bit(s_lv24_g7a.did[k])) {
+            s_lv24_g7a.wait = 0;
+            return;
+        }
+    if (++s_lv24_g7a.wait < COOP_G7A_PKN_WAIT)
+        return;
+    s_lv24_g7a.done = 1;
+    if (coop_wps_taken_of(s_lv24_g7a.key) != 0 || coop_wps_star_near(s_lv24_g7a.key, 0) != 0)
+        return; /* (counted here: its own star) */
+    p.x = s_lv24_g7a.at[0];
+    p.y = s_lv24_g7a.at[1];
+    p.z = s_lv24_g7a.at[2];
+    kc = g_coop_cine_ctx;
+    g_coop_cine_ctx = 7; /* (nobody's cinematic: cine.inc) */
+    s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, s_lv24_g7a.key | 0x40, p, 0, -1, -1);
+    g_coop_cine_ctx = kc;
+    if (s != 0)
+        G7LV_ST(3);
+}
+#pragma section coop_lv24 end
+
+/* ======== 19 SL: the snowman's breath ======== */
+#pragma section coop_lv19 begin
+static u32 s_lv19_g7a_mem; /* the members told (its talk over here) */
+static void coop_lv19_g7a_frame(void) {
+    dActor_c *a;
+    CoopWorldEv e;
+    u32 m;
+    if (!coop_world_on()) {
+        s_lv19_g7a_mem = 0;
+        return;
+    }
+    m = coop_world_members() & ~(1u << coop_world_me());
+    s_lv19_g7a_mem &= m; /* (one gone: told again if it comes back) */
+    if ((m & ~s_lv19_g7a_mem) == 0)
+        return;
+    a = dActor_c::find_with_actor_id(PROFILE_SNOWMAN_BREATH, 0);
+    if (a == 0 || !((daSnmBth_c *)a)->m_talk_done)
+        return;
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_LEVEL;
+    e.wid = COOP_WID_NONE;
+    e.arg[0] = COOP_G7A_LV_SNM;
+    if (coop_world_send(&e))
+        s_lv19_g7a_mem = m; /* (a member come since: told again) */
+}
+static int coop_lv19_g7a_level_in(const CoopWorldEv *e) {
+    daSnmBth_c *s;
+    if (e->arg[0] != COOP_G7A_LV_SNM)
+        return 0;
+    s = (daSnmBth_c *)dActor_c::find_with_actor_id(PROFILE_SNOWMAN_BREATH, 0);
+    if (s != 0 && !s->m_talk_done && s->m_talk_state == 0) {
+        s->m_talk_done = 1; /* (its breath now, as there; a talk begun here ends as it is: G12) */
+        s_lv19_g7a_mem = coop_world_members() & ~(1u << coop_world_me()); /* (they know) */
+        G7LV_ST(5);
+    }
+    return 1;
+}
+#pragma section coop_lv19 end
+
+/* ======== 10 CCM: the slide's star ======== */
+#pragma section coop_lv10 begin
+static u8 s_lv10_g7a_told; /* its star told (cleared once it is gone) */
+static void coop_lv10_g7a_frame(void) {
+    dActor_c *a;
+    daStar_c *s;
+    int seen = 0;
+    if (!coop_world_on())
+        return;
+    for (a = dActor_c::find_with_actor_id(PROFILE_STAR, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_STAR, a)) {
+        s = (daStar_c *)a;
+        if ((s->mStarID & 15) != COOP_G7A_CCM_STAR || (a->create_param & 0xf0) != 0x40 || coop_world_wid(a) != COOP_WID_NONE)
+            continue;
+        seen = 1;
+        if (!s_lv10_g7a_told && s->m_state == daStar_c::STATE_IDLE && !a->should_be_killed && s->m_player == 0 &&
+            coop_wps_born_out(COOP_WPS_C_BORN_OLD, COOP_G7A_CCM_STAR | 0x40, &a->m_pos)) {
+            s_lv10_g7a_told = 1; /* (landed: as it stands there, WP-S's born_in) */
+            G7LV_ST(4);
+        }
+    }
+    if (!seen)
+        s_lv10_g7a_told = 0;
+}
+#pragma section coop_lv10 end

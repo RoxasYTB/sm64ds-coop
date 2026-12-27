@@ -186,7 +186,7 @@ extern "C" int coop_sync_cull(dActor_c *a) {
     if (id == PROFILE_PLAYER || id == PROFILE_CAMERA || COOP_HOT.water != 0) /* a player, the camera: its own water height; any actor of a room with its own water (coop_water_height_in) */
         coop_water_height_in(a);
     if (!coop_native_running()) {
-        s_sync_current = a; /* (once stopped too: coop_other_dying) */
+        s_sync_current = a; /* (once stopped too: coop_death_stays) */
 #if COOP_NOLS
         /* a door still showing another one's swing as the session stopped (its player gone, ours
            alone here): on to shut, ours (coop_door_step, doors_nols.inc), not the retail's swing,
@@ -1268,9 +1268,9 @@ int coop_puppet_behavior(daPly_c *p) {
            (set_player_globals). In the ending (the credits' WF: a fall, 2 every
            time) a copy of 2 or less killed it, and its death took this console
            out of its credits (kill_player: the castle grounds, a life lost).
-           Ours too: not Mario, it is out of the credits' script and stands
-           at each level's entrance on its own health, full here each frame
-           (HMC's end: 2; Rainbow Ride: 8 down to 1 in 6 s, then dead: QA's end3l). */
+           Ours too: not Mario, it is out of the credits' script
+           (coop_death_stays) and stands at each level's entrance on its own
+           health (HMC's end: 2). */
         if (g_game_mode == GAME_MODE_CASTLE_FALL)
             g_player_health[p->m_player_no] = g_player_health[0] = 2176;
         return COOP_G7A_FREE(p); /* (the cutscene runs it) */

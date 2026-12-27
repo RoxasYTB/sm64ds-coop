@@ -370,7 +370,10 @@ static void coop_w_scan(void) {
             if (!near && (db >> 20) < (u32)COOP_WFAR * COOP_WFAR >> 20 && !(s_w.clock & 0x18) && s_w.snapN < COOP_WSNAPS / 2)
                 near = 1; /* (the far crown: a quarter of the time; a pass of 320 actors or less fits in its 8 frames) */
             if ((c->flags & COOP_WCF_NEAREST) && b != me &&
-                (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN)) {
+                (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN) &&
+                (c->want != coop_wkrb_want || coop_wkrb_want(a))) { /* (a Goomba asleep or dying stays: its coin comes at
+                its bounces' end, its decider's, the killer's; given on the way, the coin was the other's and the egg's
+                taker was refused it (WP-K's d13, be1 nk3lean)) */
                 CoopWid hw = w;
                 coop_world_give(hw, (u8)b); /* (its player is the nearer: its console decides from now) */
             } else if (near && c->len != 0 && c->put != 0 && s_w.snapN < COOP_WSNAPS && (c->want == 0 || c->want(a))) {

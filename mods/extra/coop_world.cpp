@@ -553,6 +553,7 @@ static void coop_w_session_end(void) {
     s_w.claimN = 0;
     s_w.repN = 0;
     s_w.ann = 0;
+    coop_wmips_keys_end(); /* (WP-S: a rewarded rabbit key's copy goes with it, w_mips.inc) */
     coop_wdyn_end(); /* (its births' words with it) */
 }
 /* the members changed, the session going on: what we knew of one that left or came is from before (one

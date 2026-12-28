@@ -746,6 +746,11 @@ static void coop_w_play(const CoopWorldEv *e) {
             r->by = e->from;
             r->ply = e->type == COOP_WEV_PHIT;
         }
+#if COOP_STATS
+        else
+            ST(5); /* (rep full this frame: the hit not played, its seq gone; the lab's count, none in a lean or
+                      release build; coop_world_replay_hit's too) */
+#endif
         break;
     case COOP_WEV_OWN:
         coop_w_own_in(e->from, e->wid, e->arg[0]);

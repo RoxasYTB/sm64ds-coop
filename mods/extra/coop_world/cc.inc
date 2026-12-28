@@ -164,6 +164,10 @@ extern "C" void coop_cc_after(void) {
 /* (HOOKS.md g5-rep) a hit to play after the next pass, as a COOP_WEV_HIT taken is */
 extern "C" int coop_world_replay_hit(CoopWid w, u16 off, u32 flags, u8 by) {
     CoopWRep *r;
+#if COOP_STATS
+    if (s_w.on && s_w.repN >= COOP_WREP)
+        ST(5); /* (rep full: refused, as coop_w_play's dropped hits; the lab's count, none in a lean or release build) */
+#endif
     if (!s_w.on || s_w.repN >= COOP_WREP || off >= 0x800 || (off & 3) || by >= 4)
         return 0;
     r = &s_w.rep[s_w.repN++];

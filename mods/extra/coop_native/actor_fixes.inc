@@ -385,10 +385,12 @@ static int coop_water_height_low_slot(void) { /* the slot of the session's lowes
 }
 #endif
 extern "C" void coop_water_height_out(void) {
-    if (s_water_height_save)
-        s_water_height_player[((daPly_c *)s_water_height_current)->m_player_no & 3] = g_water_height;
-    if (s_water_height_save && (((daPly_c *)s_water_height_current)->m_player_no & 3) == coop_water_height_low_slot())
-        s_water_height_world = g_water_height;
+    if (s_water_height_save) {
+        u32 k = ((daPly_c *)s_water_height_current)->m_player_no & 3;
+        s_water_height_player[k] = g_water_height;
+        if (k == (u32)coop_water_height_low_slot() || s_water_height_world == (s32)0x80000000)
+            s_water_height_world = g_water_height; /* (WATER_HEIGHT_NONE, none found yet: the first one found) */
+    }
     g_water_height = s_water_height_world;
     s_water_height_current = 0;
 }

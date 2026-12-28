@@ -20,14 +20,18 @@
     - a console whose copy gives the reward plays it (a prediction) and asks
       the authority (REQ); its ruling (GO) gives it on every console: our
       pieces set back to Q 1 if they are home (a pure set: nothing moves
-      there; else at their next wrap), the manager's phase 1, the coins each
-      console's own (a dropped coin's rule: b-ids.md), and one coin more in
-      the manager's count, the hold's own (no console's pieces go on before
-      the authority's);
+      there; else at their next wrap), the manager's phase 1, the coins the
+      authority's (WP-K's born coins, dyn.inc: the pieces are CLOCK actors
+      with no owner, their decider the authority, which makes the coins and
+      links and counts them; the others' are its copies, neither linked nor
+      counted), and one coin more in the manager's count, the hold's own (no
+      console's pieces go on before the authority's);
     - a console holding asks again every 64 frames (REQ: the authority gone,
       or not sure yet, its ruling lost);
     - the authority departs once that coin is all its count has (its own
-      coins out, then gone, as retail): DEP, with its first piece's phase and tick now;
+      coins out, then gone, as retail): DEP, with its first piece's phase and tick now
+      (an authority gone with coins still out: the new one counts none of
+      them, so it departs early);
       on every console the count goes to 0 (coins left stay) and the
       manager's phase to 2 (retail has none: no reward again, no piece lets
       out a coin), and from then on each piece stays set to the authority's

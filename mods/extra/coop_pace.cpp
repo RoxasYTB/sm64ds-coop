@@ -981,12 +981,15 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    release; WP-S's lab counts; G12's LLL bubbles and fade in, 32 more; WP-B1's Bowser and WP-B4's
    Big Bully's sink, their overlays only; by l53's first build, phase 16 in both with 24 and 4):
    28 and 8.
+   4 more in lean and in release for l54's 60 bytes more before _dadd in lean and in release
+   (SYNC-FX's splash, bubbles and step drops, 8 more; B's Bob-omb born at its decider's, 48
+   more; dead's a4, 4 more; WP-B1's Bowser, his overlays only; by their sizes): 32 and 12.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

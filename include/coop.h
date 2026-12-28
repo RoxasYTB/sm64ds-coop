@@ -27,7 +27,7 @@ extern "C" {
 #define COOP_NOLS 1
 #endif
 #if COOP_NOLS
-#define COOP_PROTO       0x01B9
+#define COOP_PROTO       0x0140  /* the 1.4's link word (its release; the no-lockstep line's 0x01B9 before it) */
 #else
 #define COOP_PROTO       0x0139
 #endif

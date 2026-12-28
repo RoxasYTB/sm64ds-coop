@@ -1026,12 +1026,18 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    (G5's baby penguin fallen off the level gone home at once, 44 more; WP-S's lost silver star out of
    its maker's count at its copy's birth, 28 more; B's capped Goomba's copy waking with its decider,
    64 more; G7a's fire piranha plants at their decider's phase, their overlays only; by their sizes): 24 and 12.
+   the same in lean and 8 less in release for l62's 1,344 bytes more before _dadd in lean and 1,352 in release
+   (the probe build l62p's 1,128 and 1,132, then WP-K's fort bricks, B's star bases and G7a's Mr. I and blows that kill, 216 and 220:
+   B's shared 1-ups, walkers' landing dust, coin record and capped Goombas asleep, SL's ice; WP-B1's ending for all
+   and the 80 stars' door; WP-K's coin counts; WP-C's WDW wave; G5's Bob-omb come out lit; SYNC-FX's sticks, wind,
+   Yoshi's bubble, flight trail and dust; G7a's Lakitus, Mr. I's shots and a killing blow's stars; WP-S's silver
+   and red coins' stars told again; the 1.4's COOP_PROTO): 24 and 4.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
 extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

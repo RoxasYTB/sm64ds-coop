@@ -35,6 +35,7 @@ extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay l
 extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*: the packages' lines) */
 #include "coop_world/w_wpd.inc" /* WP-D: the scenery a player hits (bricks, "?" blocks, posts, ice) */
+#include "coop_world/w_wan.inc" /* (B) BoB's Chain Chomp: its landings its decider's (its class, its package) */
 #include "coop_world/w_star.inc" /* (WP-S: its water rings and chests in coop_lv08, 09, 18) */
 #include "coop_world/lv_test.inc"
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
@@ -186,7 +187,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO),
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO_S),
     COOP_WCLASS_WALKER(PROFILE_BOMBHEI),
-    COOP_WCLASS_WALKER(PROFILE_WANWAN),
+    /* (WANWAN: its class in BoB's package, w_wan.inc, with its landings' event) */
     {PROFILE_WATERBOMB, COOP_WSNAP_POS, COOP_WCF_DYN, coop_world_put_pos, coop_world_take_pos, 0}, /* (B: the born bombs,
         not their droppers, w_dyn.inc: a bomb's maker's console decides it) */
     {PROFILE_COIN, COOP_WSNAP_POS + 1, COOP_WCF_DYN, coop_wcoin_put, coop_wcoin_take, 0}, /* (WP-K: the born coins, not

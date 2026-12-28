@@ -527,7 +527,11 @@ static const CoopWorldClass *WPL_F(wpl_cls)(u16 profile) {
     for (c = WPL_F(s_wpl_cls); c->profile != 0; c++)
         if (c->profile == profile)
             return c;
+#ifdef WPL_CLS_MORE
+    return WPL_CLS_MORE(profile); /* (another package's classes on this line: its cls) */
+#else
     return 0;
+#endif
 }
 
 #ifdef WPL_HOLD_ON
@@ -583,7 +587,13 @@ static void WPL_F(wpl_lvframe)(void) {
 #define WPL_FRAME wpl_frame
 #endif
 
-CoopLvPkg WPL_PKG = {COOP_LV_MAGIC, WPL_LEVEL, {0, 0, 0}, WPL_F(wpl_cls), WPL_FRAME, 0, 0, 0, 0, 0};
+CoopLvPkg WPL_PKG = {COOP_LV_MAGIC, WPL_LEVEL, {0, 0, 0}, WPL_F(wpl_cls), WPL_FRAME, 0, 0, 0, 0, 0
+#ifdef WPL_TAB_MORE
+    , 0, WPL_TAB_MORE /* (another package's data lines on this line: its CoopLvTab) */
+#endif
+};
+#undef WPL_CLS_MORE
+#undef WPL_TAB_MORE
 #undef WPL_CF
 #undef WPL_FRAME
 #undef WPL_HOLD_ON

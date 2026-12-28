@@ -57,14 +57,15 @@ extern int g_water_height;
 
 static struct {
     u16 fl[4];          /* each aid's COOP_WPLY_* (its COOP_WEV_PLY) */
-    u16 sf[4];          /* each aid's 2nd half: bit 0 its COOP_G7A_SF, 1-15 its water (g_water_height >> 17) */
+    u16 sf[4];          /* each aid's 2nd half: bit 0 its COOP_G7A_SF, 1-15 its water (g_water_height >> 17), or
+                           in quicksand 0x4000 + its depth (m_sink_depth >> 15) */
     u8  flOk;           /* the aids whose came, in this level */
     u8  pass;           /* coop_g7a_pass: our own calls into a puppet's code */
     u8  sentMask;       /* the members ours last went to */
     s8  level;          /* the level flOk is of */
     u8  ch[4];          /* each aid's last form byte (CoopPuppet.ch) */
     u8  chN[4];         /* the frames it has held */
-    u16 sent, sentSf;   /* ours, last sent */
+    u16 sent, sentSf;   /* ours, last sent (sentSf: the whole 2nd half) */
     s32 sentF;          /* when (0: never) */
     s32 ownF[4];        /* by slot: the frame its own code last ran (coop_g7a_free) */
 } s_g7a;
@@ -93,6 +94,7 @@ extern "C" void coop_g7a_frame(void) {
     const daPly_c *me = g_players[0];
     u8 others;
     u16 fl, sf;
+    u32 w;
     if (!s_w.on || me == 0) {
         s_g7a.sentMask = 0;
         s_g7a.flOk = 0;
@@ -111,7 +113,17 @@ extern "C" void coop_g7a_frame(void) {
         return;
     }
     fl = coop_g7a_flags_of(me);
-    sf = me->m_state_flags & COOP_G7A_SF; /* (not its own code's: they change every few frames) */
+    w = (u32)g_water_height >> 17; /* (our water: the world's before the stage runs, our player's, kept deep down where
+        probe_surfaces finds none above it; 32 units low at most, WATER_HEIGHT_NONE as itself. SYNC-FX's cause 3: a
+        copy's under water, none found) */
+    if (me->m_sink_depth != 0) /* (in quicksand, on its ground or jumping out: our water none of its business then) */
+        w = ((u32)COOP_G7A_NO_WATER >> 17) + ((u32)me->m_sink_depth >> 15); /* (its depth instead, 8 units a step,
+            0x4000-0x7bff never a water's (-524 288 to -32 800). Only update_quicksand puts it, never run on a copy,
+            and update_player_matrices draws the model that deep under m_pos: our copy stood on SSL's and the
+            pyramid's sands, ours sunk to 60 in a medium one, to 160 in a deep one, 180 and on as it died there
+            (SYNC-FX 28/12). Not only with no water: g_water_height keeps the last one probe_surfaces found) */
+    sf = (u16)((u32)me->m_state_flags << 20 >> 31 | w << 1); /* (its COOP_G7A_SF, bit 11 (coop_g7a_sf_bit), not its
+        own code's: they change every few frames) */
     if ((u32)(s_w.s.F - s_g7a.sentF) < ((fl ^ s_g7a.sent) & COOP_G7A_WET ? COOP_G7A_WGAP : COOP_G7A_GAP) ||
         s_w.qn >= COOP_G7A_QMAX)
         return; /* (u32: a new session's frames start again) */
@@ -125,9 +137,7 @@ extern "C" void coop_g7a_frame(void) {
         for (k = 0; k < 8; k++)
             e.arg[k] = 0;
         coop_w_put16(e.arg, fl);
-        coop_w_put16(e.arg + 2, sf >> 11 | ((u32)g_water_height >> 17) << 1); /* (our water: the world's
-            before the stage runs, our player's, kept deep down where probe_surfaces finds none above it; 32 units
-            low at most, WATER_HEIGHT_NONE as itself. SYNC-FX's cause 3: a copy's under water, none found) */
+        coop_w_put16(e.arg + 2, sf);
         if (coop_world_send(&e)) {
             s_g7a.sent = fl;
             s_g7a.sentSf = sf;
@@ -220,13 +230,18 @@ extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
         G7A_ST(8);
     }
     fl = 0; /* (none yet: what its state says) */
+    p->m_sink_depth = 0; /* (its owner's quicksand's depth, below: none yet) */
     if ((s_g7a.flOk >> a) & 1) {
+        u32 w = (u32)s_g7a.sf[a] >> 1;
         fl = s_g7a.fl[a];
         p->m_state_flags = (u16)((p->m_state_flags & ~COOP_G7A_SF) | (s_g7a.sf[a] & 1) << 11);
-        if (g_water_height == COOP_G7A_NO_WATER) /* (its slot's here, coop_water_height_in's: none found, its
+        if ((w >> 10) - 16 < 15) /* (0x4000-0x7bff: none, or its quicksand's depth, coop_g7a_frame's) */
+            p->m_sink_depth = (s32)(w << 18 >> 3); /* (its owner's, 8 units less at most: its model and shadow that
+                deep, update_player_matrices) */
+        else if (g_water_height == COOP_G7A_NO_WATER) /* (its slot's here, coop_water_height_in's: none found, its
             probe looks 300 above it. Deep down from the start (the aquarium), a late arrival, a fast dive: its
             owner's, till coop_echo_probe finds the surface) */
-            g_water_height = (s32)((u32)s_g7a.sf[a] >> 1 << 17);
+            g_water_height = (s32)(w << 17);
     }
     if (st == (u32)&st_swim) /* (its owner's m_is_underwater is 1 there, st_swim_init's till st_swim_main's way out;
                                 its word may come a frame after its state: in swim, not under water, never) */

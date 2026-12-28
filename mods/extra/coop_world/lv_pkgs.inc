@@ -111,3 +111,4 @@ COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_mnb, 0)    /* (WP-C) */
 COOP_LV(SUBLEVEL_MAIN_CASTLE, coop_lv01_btf_pkg, 0)     /* (B, w_btfly.inc; WP-C) the castle grounds' butterflies, the 1-up they give */
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_btf_pkg, 0) /* (B, w_btfly.inc) the butterflies' draws, the 1-up they give */
 COOP_LV(SUBLEVEL_TIBI_DEKA_T, coop_lv25_btf_pkg, 0)    /* (B, w_btfly.inc) the butterflies' draws, the 1-up they give */
+COOP_LV(SUBLEVEL_VS_ISLAND, coop_lv43_g7a, 0) /* (G7a, w_g7a_lv.inc: the Sunshine Isles' Lakitus, their Spinies) */

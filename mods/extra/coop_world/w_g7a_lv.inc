@@ -332,7 +332,7 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
    ours, puts its spawner's back (the param it was made with, read at its init alone), so the copy's init finds the
    same variant and path (ibllean's copies, without it: a spawner each, still: G7a's thit cells 28/12). TTM's since
    l54 (BOT-S4's ttm.62 2J on l51: 782 apart for 1.6 s), once its overlay had room. Their spawners out of the CLOCK
-   list (w_clock.inc) */
+   list (w_clock.inc). The tiny island's born its own: its spawner on its path's first node (WP-B4 28/12) */
 #define COOP_G7A_IBL_LINE(born) \
     {PROFILE_IRONBALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, born, 0, 0, 0, 0, 0, 0, 0}
 #define COOP_G7A_IBL_BORN(name) \
@@ -515,7 +515,24 @@ static CoopLvTab s_lv24_g7a_tab = {s_lv24_g7a_dyn}; /* (WP-W's package of THI, c
 
 /* ======== 25 THI (tiny): its iron balls ======== */
 #pragma section coop_lv25 begin
-COOP_G7A_IBL_BORN(coop_lv25_g7a_ibl)
+/* (G7a 28/12, WP-B4's reading of the Fort's, BOT-S6's s75) Its spawner stands on its path's first node
+   (tiny_huge_island_tiny.cpp: (-1355, 80, -633), path 0's node 0): the decider's ball, born there, skips that node at
+   its init (rolling_iron_ball.cpp:594-597) and heads for the next, (-1415, 28, -686), down the slope; the core's
+   copy, put where that ball was a frame on, does not: it headed back up for the node behind it, round it, then down,
+   behind the decider's all the way (the Fort's: 300-400). The copy's path now the decider's ball's, from the first
+   node for the second (WP-B4's coop_lv42_b4_ibl, w_b4_lv.inc). BoB's, the huge island's and TTM's spawners stand 129
+   to 615 before their first node: both head for it there, COOP_G7A_IBL_BORN's */
+static void coop_lv25_g7a_ibl(dActor_c *a, dActor_c *parent, int made) {
+    daIbl_c *b = (daIbl_c *)a;
+    if (!made) {
+        if (parent != 0)
+            a->create_param = parent->create_param;
+    } else if (b->m_path_node_index == 0) { /* (the core's copy, its init past, its course PLACE's) */
+        b->m_prev_node_pos = b->m_next_node_pos; /* (its init's next: the first node) */
+        b->m_path_node_index = 1;
+        b->m_path_ptr.get_node(b->m_next_node_pos, 1);
+    }
+}
 static CoopWorldDyn s_lv25_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv25_g7a_ibl), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv25_g7a_tab = {s_lv25_g7a_dyn}; /* (WP-W's package of THI's tiny island, coop_lv25_wpw: its tab) */
 COOP_G7A_IBL_COME(coop_lv25_g7a_come) /* (WP-W's frame of the tiny island calls it) */

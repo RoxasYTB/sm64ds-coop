@@ -242,28 +242,53 @@ extern "C" void coop_world_give(CoopWid w, u8 aid) {
     coop_w_set_owner(w, aid);
     coop_w_ev(COOP_WEV_OWN, w, &aid);
 }
-/* an owner change from aid (the authority settles two claims of one object at once: the first holds) */
+/* an owner change from aid, in the authority's order. A member takes the authority's word, the word of the one
+   it knew deciding (a handover: a stale one, after the authority's word on it, comes from one no longer deciding
+   here: dead's review of 46e20ca, the host's block played first, its ruling and its own claim in it), and any
+   word of an object it knew no owner of (a newcomer's: the tells, coop_w_announce). Another member's claim or
+   handover of one it knew waits for the authority's word: the authority says again each change it takes, and
+   rules two claims of one object at once (the first holds). In 3P and 4P a guest's word reaches the other guests
+   through the host, its ruling played first: the losing claim was taken after it, by the winner too, and nobody
+   decided the object, its copies apart till the end (HMC 4 4J's Goomba did 15, 61 s, c0 and c2 sure of c1, c1
+   and c3 of c2: WP-K, BOT-S2's b32; BoB 7 4J's did 11, BOT-S1's s1za; at Yoshi's join in BoB 7 4J, the tells of
+   two members each sure of deciding did 11 and 187, each sure of the other's after, 61 s: BOT-S1, l50lean) */
 static void coop_w_own_in(u8 from, CoopWid w, u8 aid) {
     int k;
+    u8 o, v;
     if (w >= COOP_WID_DIDS || aid >= 4)
         return;
-    if (from == s_w.auth || from != aid || !coop_world_am_authority()) {
-        coop_w_set_owner(w, aid); /* (the authority's ruling, a handover, or not ours to judge) */
-        return;
+    o = coop_world_owner(w);
+    if (!coop_world_am_authority()) {
+        if (from != s_w.auth && from != o && o != COOP_AID_NONE)
+            return; /* (its word waits for the authority's) */
+        goto take;
     }
-    for (k = 0; k < s_w.claimN; k++) {
-        CoopWClaim *c = &s_w.claim[k];
-        if (c->wid == w && c->aid != aid && (u32)(s_w.s.F - c->F) <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
-            /* (unsigned: a claim from before a member's join, the session's frame back to 0 since, is not at once) */
-            u8 win = c->aid; /* (two claims at once: the first holds) */
-            coop_w_set_owner(w, win);
-            coop_w_ev(COOP_WEV_OWN, w, &win);
-            ST(12);
-            return;
+    if (from == aid) { /* (a claim: judged) */
+        for (k = 0; k < s_w.claimN; k++) {
+            CoopWClaim *c = &s_w.claim[k];
+            if (c->wid == w && c->aid != aid && (u32)(s_w.s.F - c->F) <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
+                /* (unsigned: a claim from before a member's join, the session's frame back to 0 since, is not at once) */
+                aid = c->aid; /* (two claims at once: the first holds) */
+                ST(12);
+                goto say;
+            }
         }
+        coop_w_claim_note(w, aid);
     }
+    if (s_w.own[w] == aid)
+        return;
+    if (s_w.qn + 2 < COOP_WQ || (from != o && o != COOP_AID_NONE)) {
+        /* (a change, said even with our pick not final, a member's first record to come: dead. With our queue
+           nearly full (a member's first ack not come yet, a burst of handovers: dead's counters, 6 runs of 261 at
+           14-16, HMC's Dorrie) only what the others would not take from its sender: a word on one another member
+           decides, a claim or a handover from one not deciding it (G7b: KB1 held here, w_b1_body.inc at giveAt);
+           the decider's handover, a word on one nobody decides, they take) */
+say:
+        v = aid;
+        coop_w_ev(COOP_WEV_OWN, w, &v); /* (our word: the members' order) */
+    }
+take:
     coop_w_set_owner(w, aid);
-    coop_w_claim_note(w, aid);
 }
 /* the authority: the member longest in the level; it stays while it is here */
 static void coop_w_pick_auth(void) {
@@ -735,6 +760,9 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
     s_w.chOk |= (u8)(1u << a);
     s_w.pup[a].ch = blk[1];
     s_w.inL[a] = (u16)coop_w_get16(blk + 2);
+    coop_w_pick_auth(); /* (its events played with a pick knowing it: a newcomer, its own authority till a record came,
+                           takes the tells and the changes still queued at their senders, says none again: G7b's
+                           review of d01dd62, its word a stale handover at the authority, BoB 4J, Yoshi's join) */
     newer = !((s_w.lastFOk >> a) & 1) || (s16)(f - s_w.lastF[a]) > 0;
     if (newer) { /* (a late older record: its floor and hands are from before) */
         s_w.pup[a].floorWid = (u16)coop_w_get16(blk + 6);

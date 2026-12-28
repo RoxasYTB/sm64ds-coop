@@ -63,6 +63,11 @@ struct CoopWClkFix {
 #define COOP_WCLK_OFS     0x5c /* copied from m_pos on */
 #define COOP_WCLK_CW      2    /* words a record */
 #define COOP_WCLK_MAXW    336  /* words at most past m_pos (a 0x5a0-byte actor: ONIMASU's 0x594 fits) */
+#define COOP_WCLK_ASKW    333  /* (G12 28/12, l44) words at most past m_pos of one our copy asks for (coop_wclk_copyable):
+                                  ONIMASU's 334 left out, its gap replayed. Its 167 records, one at most a frame in the
+                                  room a world block of 46 bytes leaves, never all came in SSL (BOT-S3's l41c, back
+                                  2 min on: one box held there 50 s by a copy begun again and again, the two others out
+                                  of phase as long, their turn after it); MAXW kept for the nets' overlays */
 #define COOP_WCLK_CHDR    6    /* a record's bytes before its words: wid, Tc, its first word / CW, its words' skip bits
                                   (bits 0-1) and Tc's bits 16-20 (2-6) */
 #define COOP_WCLK_COPYS   ((COOP_WCLK_MAXW + COOP_WCLK_CW - 1) / COOP_WCLK_CW)
@@ -228,13 +233,13 @@ extern "C" int coop_wclk_held(const dActor_c *a) {
     return s_wc.in.st == 2 && coop_world_wid(a) == s_wc.in.wid;
 }
 
-/* a copy can take it: its heap block within COOP_WCLK_MAXW words past m_pos.
-   A larger one (SNOWMAN_BREATH, RR's and BitS's DORIFU) replays its gap
-   instead: its decider would never answer, and the net, one copy at a time,
-   would ask it again and again */
+/* a copy can take it: its heap block within COOP_WCLK_ASKW words past m_pos.
+   A larger one (SNOWMAN_BREATH, RR's and BitS's DORIFU, SSL's ONIMASU)
+   replays its gap instead: its decider would never answer, and the net, one
+   copy at a time, would ask it again and again */
 static int coop_wclk_copyable(const dActor_c *a) {
     const u8 *p = (const u8 *)a;
-    return *(const u16 *)(p - 16) == 21828 && (*(const u32 *)(p - 12) & ~3u) <= COOP_WCLK_OFS + 4 * COOP_WCLK_MAXW;
+    return *(const u16 *)(p - 16) == 21828 && (*(const u32 *)(p - 12) & ~3u) <= COOP_WCLK_OFS + 4 * COOP_WCLK_ASKW;
 }
 /* (WP-W, after band_in: what its start did not set again) its state from its decider */
 extern "C" void coop_wclk_copy(const dActor_c *a) { /* (one at tick 0 has not run: its start set again is its state) */
@@ -323,15 +328,15 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
     }
     ff = e > 0 && coop_world_lv_clk(a, COOP_LV_CLK_CAN, 0, 0) ? COOP_WCLK_FF_FAR : 0; /* (its level's fast-forward's: up to this) */
 #if COOP_WCLK_COPY
-    if (!COOP_WCLK_NET_ON) {
+    if (!COOP_WCLK_NET_ON || !coop_wclk_copyable(a)) {
         if (s_w.inLvl >= 3 && F >= 3)
             ff = COOP_WCLK_FF_FAR;
         /* (G12 28/12, the coordinator's, from B's reading of BOT-S1's BoB: a player back in a level 340 s after his
            death, its bridge's lifts 250 apart from his first frame there to the end) a level without the net, from its
            3rd frame and the session's 3rd on (a net's level: its net ran by then, coop_world_pkg_frame): a gap past
            COOP_WCLK_FAR is replayed all the same, up to COOP_WCLK_FF_FAR (16 min: coop_wclk_fix's gap fits in its s16),
-           nothing else would ever bring it in */
-    } else if ((e > (ff != 0 ? ff : COOP_WCLK_COPY_AT) || e < -COOP_WCLK_COPY_AT) && coop_wclk_copyable(a)) {
+           nothing else would ever bring it in. (l44) One the net cannot copy, in a net's level too (SSL's Tox Boxes) */
+    } else if (e > (ff != 0 ? ff : COOP_WCLK_COPY_AT) || e < -COOP_WCLK_COPY_AT) {
         if (k < g_coop_wclk_n)
             coop_wclk_drop(k);
         coop_wclk_need(w); /* (too long to replay: its state) */

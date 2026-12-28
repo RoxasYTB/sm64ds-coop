@@ -320,7 +320,7 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
 }
 #pragma section coop_lv13 end
 
-/* ======== 6 BoB, 24 and 25 THI: the iron balls, born shared (their lines below, in each level's section) ======== */
+/* ======== 6 BoB, 22 TTM, 24 and 25 THI: the iron balls, born shared (their lines below, in each level's section) ======== */
 /* (G7a 28/12) A spawner (IRONBALL variant 0) sends a ball down its slope when the player nearest it is under it and
    512 to 7000 away (rolling_iron_ball.cpp:476-533): each console its own nearest player, its own count, so their
    balls rolled at other places of the slope, or on one console alone (G12's scanner: THI's tiny island 2300 apart,
@@ -330,8 +330,9 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
    same slope by its own code (no class line: no snapshot spent). A ball's init takes its variant from its param and
    keeps the rest (create_param >>= 4, rolling_iron_ball.cpp:581-583), and its word sends create_param: its born,
    ours, puts its spawner's back (the param it was made with, read at its init alone), so the copy's init finds the
-   same variant and path (ibllean's copies, without it: a spawner each, still: G7a's thit cells 28/12). TTM's
-   overlay has no room: its balls as before. Their spawners out of the CLOCK list (w_clock.inc) */
+   same variant and path (ibllean's copies, without it: a spawner each, still: G7a's thit cells 28/12). TTM's since
+   l54 (BOT-S4's ttm.62 2J on l51: 782 apart for 1.6 s), once its overlay had room. Their spawners out of the CLOCK
+   list (w_clock.inc) */
 #define COOP_G7A_IBL_LINE(born) \
     {PROFILE_IRONBALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, born, 0, 0, 0, 0, 0, 0, 0}
 #define COOP_G7A_IBL_BORN(name) \
@@ -346,7 +347,8 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
    console ends its spawners' rolling balls (path_slope, roll_off, path_ramp: past free_roll; their spawners' counts
    back by their cleanup); the authority's spawners make the next ones, shared. BoB's two placed free-rolling ones
    (variant 1, param 0x0f01, s_bombhei_map_area0_objects: no spawner's) stay, back only at a reload (G7b's review).
-   Each package's frame, at its start (WP-W's in BoB and the tiny island, ours in the huge one) */
+   Each package's frame, at its start (WP-W's in BoB and the tiny island, ours in the huge one; in TTM, our package's
+   frame alone) */
 #define COOP_G7A_IBL_COME(name) \
     static u32 name##_mem; /* (its bss: 0 at each load) the members last frame (0: no session) */ \
     static void name(void) { \
@@ -526,6 +528,15 @@ static CoopWorldDyn s_lv06_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv06_g7a_ibl), {0
 static CoopLvTab s_lv06_g7a_tab = {s_lv06_g7a_dyn}; /* (WP-W's package of BoB, coop_lv06_wpw: its tab) */
 COOP_G7A_IBL_COME(coop_lv06_g7a_come) /* (WP-W's frame of BoB calls it) */
 #pragma section coop_lv06 end
+
+/* ======== 22 TTM: its iron balls (its one spawner, param 0x20, as the tiny island's), our package ======== */
+#pragma section coop_lv22 begin
+COOP_G7A_IBL_BORN(coop_lv22_g7a_ibl)
+static CoopWorldDyn s_lv22_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv22_g7a_ibl), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv22_g7a_tab = {s_lv22_g7a_dyn};
+COOP_G7A_IBL_COME(coop_lv22_g7a_come) /* (its frame) */
+CoopLvPkg coop_lv22_g7a = {COOP_LV_MAGIC, SUBLEVEL_HIGH_MT, {0, 0, 0}, 0, coop_lv22_g7a_come, 0, 0, 0, 0, 0, 0, &s_lv22_g7a_tab};
+#pragma section coop_lv22 end
 #undef COOP_G7A_IBL_LINE
 #undef COOP_G7A_IBL_BORN
 #undef COOP_G7A_IBL_COME

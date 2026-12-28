@@ -1038,12 +1038,15 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    lean, the release's pad at its floor before): 8 and 20.
    24 more in lean and 8 less in release for l64's 40 bytes more before _dadd in lean and in release
    (B's coin stars' ground bases at the others; the lean's pad at 8 cannot lose 8, its floor 4): 32 and 12.
+   20 less in lean and 12 more in release for l65's 236 bytes less before _dadd in lean and in release
+   (dead's two functions in OV002, -612; B's owner turns, +116; WP-S's Star Sphere box and silver star dance, +104;
+   SYNC-FX's and WP-S's first; the release's pad at 12 cannot lose 20, its floor 4): 12 and 24.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
-#elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+#elif COOP_NOLS
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

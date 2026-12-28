@@ -189,9 +189,9 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_WANWAN),
     {PROFILE_WATERBOMB, COOP_WSNAP_POS, COOP_WCF_DYN, coop_world_put_pos, coop_world_take_pos, 0}, /* (B: the born bombs,
         not their droppers, w_dyn.inc: a bomb's maker's console decides it) */
-    {PROFILE_COIN, COOP_WSNAP_POS, COOP_WCF_DYN, coop_world_put_pos, coop_world_take_pos, 0}, /* (WP-K: the born coins,
-        not the level's, dyn.inc: their flight from their launcher's decider; a take, mods/coin.cpp's) */
-    {PROFILE_BLUE_COIN, COOP_WSNAP_POS, COOP_WCF_DYN, coop_world_put_pos, coop_world_take_pos, 0},
+    {PROFILE_COIN, COOP_WSNAP_POS + 1, COOP_WCF_DYN, coop_wcoin_put, coop_wcoin_take, 0}, /* (WP-K: the born coins, not
+        the level's, dyn.inc: their flight from their launcher's decider, its speed too, w_take.inc; a take, mods/coin.cpp's) */
+    {PROFILE_BLUE_COIN, COOP_WSNAP_POS + 1, COOP_WCF_DYN, coop_wcoin_put, coop_wcoin_take, 0},
     /* G5, the grab token (coop_world/w_held.inc): held, carried, thrown. The
        crates, signs and shells never move on their own: no snapshot, their
        release is played where it was. The rest walk or jump: their place

@@ -209,3 +209,18 @@ static void coop_wtake_frame(void) {
         MI_CpuClear8(&s_wt, sizeof(s_wt));
     }
 }
+/* (WP-K, 28/12) a born coin's snapshot (classes.inc's COIN and BLUE_COIN lines): the common position one, then its
+   horizontal speed (units a frame). spawn_coins gives each coin of a burst its own course and speed once made (a
+   Spindrift's three: 10 to 33 units a frame); the copy is made with the course (coop_wdyn_make, its PLACE) and no
+   speed, and the snapshot its maker puts with it (coop_wdyn_tell, before the coin ever ran: its step 0) brought none.
+   The copy went up and down at its birth place while its maker's flew out: SL's Spindrift coins 305 to 443 apart for
+   1.3 to 6.0 s (WP-S, l45lean), 615 apart, drawn on both screens, in 4P (l44). Its rise is each console's own: 36
+   units a frame at its init, the same everywhere */
+static void coop_wcoin_put(const dActor_c *a, u8 *d) {
+    d[COOP_WSNAP_POS] = (u8)(a->m_horz_speed >> 12);
+    coop_world_put_pos(a, d);
+}
+static void coop_wcoin_take(dActor_c *a, const u8 *d, s32 age) {
+    a->m_horz_speed = (s32)d[COOP_WSNAP_POS] << 12;
+    coop_world_take_pos(a, d, age);
+}

@@ -286,7 +286,7 @@ static void coop_echo_pound(daPly_c *p) {
         ParticleFx::EffectSystem::new_simple((u32)(*b << 21) >> 21, p->m_pos.x, p->m_pos.y + (*b >> 11 << 13), p->m_pos.z);
 }
 #define COOP_ECHO_E   (sWbtBssTail + 0x24)         /* aid's bytes at + aid, four apart (one address for them all): */
-#define COOP_E_AIR 0  /* its copy's m_is_airborne, last frame */
+#define COOP_E_AIR 0  /* its copy's m_is_airborne, last frame (bit 1) and the frame before (bit 0) */
 /* (4, 8: free) */
 #define COOP_E_SH 12  /* its copy's m_is_in_shallow_water, last frame */
 #define COOP_E_FR 16  /* its copy's body frame, last frame */
@@ -337,7 +337,7 @@ static int coop_echo_probe(daPly_c *p, int water) {
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     int a = aid & 3, ball = p->m_is_balloon; /* (coop_g7a_powers put it: its owner's, last frame) */
     u8 *e = COOP_ECHO_E + a;
-    int air = e[COOP_E_AIR];
+    int air = e[COOP_E_AIR] >> 1;
     u32 wk = e[COOP_E_K], k, anim = p->m_char_file_base >> 2;
     u32 fl = coop_g7a_expose(p, aid, st), sh = p->m_is_in_shallow_water, ab = p->m_is_airborne, mg = p->m_is_mega;
     dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
@@ -360,9 +360,11 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
                            (k == COOP_K_HURT && air)))     /* (hit in the air: its phase 0 lands) */
             p->spawn_mega_landing_puff();
     }
-    e[COOP_E_AIR] = (u8)ab;
     e[COOP_E_K] = (u8)k;
-    if (k - COOP_K_BUTT_SLIDE < 5) /* (its slides, st_thrown, st_crouch) */
+    /* (its slides, st_thrown, st_crouch. A slide makes its dust in its phase 0 only, by the m_is_airborne its last
+       frame left (its main runs before its ground is looked at): none as it lands from a hop (its phase 1, back to 0
+       on that frame), so here its owner on the ground at the end of both its last frames) */
+    if (k - COOP_K_BUTT_SLIDE < 5 && (k - COOP_K_BUTT_SLIDE >= 2 || e[COOP_E_AIR] == 0))
         p->play_slide_sound_and_dust();
     else {
         int slip = k == COOP_K_WALL_SLIDE && ab; /* (st_wall_slide_main: down its wall) */
@@ -379,6 +381,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             p->m_looping_sound_handle = sound_keep_looping_at_scaled(p->m_looping_sound_handle, NCS_SEQARC_PLAYER,
                 p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
     }
+    e[COOP_E_AIR] = (u8)(ab << 1 | air);
     if (k == COOP_K_WALK) { /* (st_walk_main's update_run_dust, run on it as on its owner's console: by its owner's
                                stick and buttons as they came (frame.inc puts its record in its slot, the stage's
                                check_input reads it through its owner's controller mode), its m_state_arg as
@@ -511,10 +514,6 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
             f |= COOP_WPLY_HURT_BIG;
     }
     return f;
-}
-/* (never run) the rest of the unit's retail size: its neighbours keep their places */
-asm void coop_fx_echo_pad(void) {
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 
 #else

@@ -452,8 +452,11 @@ static void coop_b1_follow(daKpa_c *k) {
     }
     if (k->m_hold_state != COOP_B1_HOLD_HELD &&
         !(k->m_state == COOP_B1_DEFEATED && k->m_step >= COOP_B1_DEAD_TALK) && !(S == COOP_B1_DEFEATED && st >= COOP_B1_DEAD_TALK))
-        coop_world_take_pos(k, d, 2); /* (held: in its puppet's hands; his end: in place; his intro too, his decider's
-                                         place and angle: G7a 27/12, G12's Dark World 255 apart 5.5 s) */
+        coop_world_take_pos(k, d, k->m_with_mesh_clsn.is_on_ground() ? 2 : 0); /* (held: in its puppet's hands; his end:
+            in place; his intro too, his decider's place and angle: G7a 27/12, G12's Dark World 255 apart 5.5 s. In the
+            air, thrown, hopping or dying, his decider's place as it was, not two frames on: ours flies on its own
+            speed; put two frames of his throw ahead of it, 120-210 on, it came down short of the edge his flew over,
+            its stand-up's footfalls and its bounces' dust on our console alone, BOT-S6's s55, 177 and 178) */
     if (k->m_state == COOP_B1_DEFEATED) {
         if (S == COOP_B1_DEFEATED)
             coop_b1_dead_follow(k, st, d[12] >> 7);
@@ -945,11 +948,12 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
     case COOP_B1_EV_REL_NOW:
     case COOP_B1_EV_REL_AFTER: {
         daPly_c *p = coop_world_player(from);
-        s32 sw;
+        s32 sw, yaw;
         if (s_b1.holder != from || k->m_hold_state != COOP_B1_HOLD_HELD)
             break;
         B1_ST(10);
         sw = (s16)coop_b1_get16(e->arg + 1);
+        yaw = (s16)coop_b1_get16(e->arg + 3);
         if (t != 0) { /* (the tail's act_holding, its holder's) */
             t->m_state = COOP_B1_TAIL_COOL;
             t->m_timer = 0;
@@ -957,9 +961,19 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
         }
         if (p != 0 && t != 0 && p->m_held_obj == t)
             p->m_held_obj = 0;
+        if (p != 0 && k->m_grabbed_player == p) { /* his launch's place, its holder's: his last hold (held_update) with
+            its yaw and swing on our puppet, not our puppet's own, frames late at his swing's 22 degrees a frame (ours
+            set off from elsewhere on his circle) */
+            s16 y = p->m_angle.y, v = p->m_angle_y_speed;
+            p->m_angle.y = (s16)yaw;
+            p->m_angle_y_speed = (s16)sw;
+            k->held_update();
+            p->m_angle.y = y;
+            p->m_angle_y_speed = v;
+        }
         k->on_tail_released();
         k->m_swing_speed = sw;
-        k->m_angle.y = (s16)coop_b1_get16(e->arg + 3);
+        k->m_angle.y = (s16)yaw;
         k->m_angle.x = (s16)-(sw < 0 ? -sw : sw);
         k->m_hold_state = e->arg[0] == COOP_B1_EV_REL_NOW ? COOP_B1_HOLD_NOW : COOP_B1_HOLD_AFTER;
         s_b1.holder = COOP_AID_NONE;

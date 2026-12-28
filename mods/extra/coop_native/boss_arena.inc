@@ -245,6 +245,7 @@ static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
 }
 extern "C" void coop_flags_step(void); /* mods/extra/coop_flags.cpp */
 #define COOP_STARS_SETTLE 150 /* frames (5 s): far past a blob's ~50 frames on the way, its newer one has come */
+#define COOP_BLOB_HOLD 240    /* frames (8 s, 5 rounds of its parts): our blob new at a round's start only (coop_blob_step) */
 extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp: the silver stars of every player in the level) */
 static void coop_blob_step(void) {
     CoopLinkStep *o;
@@ -273,7 +274,10 @@ static void coop_blob_step(void) {
         coop_blob_fill(b);
         for (i = 0; i < (int)sizeof(b) && !diff; i++)
             diff = b[i] != s_blob.me[i];
-        if (diff) {
+        /* (B 28/12) a session's first COOP_BLOB_HOLD frames (F from 0: a member came), a new one only at a round's
+           start: each new one reset the parts put together there (coop_blob_recv), so a newcomer never had one whole
+           while a coin went every second (TTM's slide, its coins taken before it came there 3-5 s on: BOT-S4, WP-K) */
+        if (diff && (s_blob.part == 0 || s_sync.phase == 0 || (u32)s_sync.F >= COOP_BLOB_HOLD)) {
             coop_copy(b, s_blob.me, sizeof(b));
             s_blob.meVer = (u8)(s_blob.meVer % 7 + 1);
         }

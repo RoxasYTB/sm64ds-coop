@@ -234,7 +234,7 @@ extern "C" int coop_wclk_held(const dActor_c *a) {
 }
 
 /* a copy can take it: its heap block within COOP_WCLK_ASKW words past m_pos.
-   A larger one (SNOWMAN_BREATH, RR's and BitS's DORIFU, SSL's ONIMASU)
+   A larger one (RR's and BitS's DORIFU, SSL's ONIMASU)
    replays its gap instead: its decider would never answer, and the net, one
    copy at a time, would ask it again and again */
 static int coop_wclk_copyable(const dActor_c *a) {
@@ -623,13 +623,15 @@ static void coop_wclk_ask_out(void) {}
     X(156 /* KM3_KAITENDAI */, w) X(PROFILE_DOSUN, w) X(PROFILE_DONKAKU, w) X(PROFILE_DONGURU, w) \
     X(PROFILE_BUBBLE, w) X(PROFILE_SHARK, w) X(PROFILE_MANTA, w) X(PROFILE_OBJ_VOLCANO_CANNON, w) \
     X(PROFILE_WATER_HAKIDASI, w) X(PROFILE_WATER_TATUMAKI, w) X(PROFILE_WATER_SUIKOMI, w) \
-    X(PROFILE_BIRIKYU, w) X(PROFILE_SNOWMAN_BREATH, w) X(PROFILE_CLOCK_SHORT, w) X(PROFILE_CLOCK_LONG, w) \
+    X(PROFILE_BIRIKYU, w) X(PROFILE_CLOCK_SHORT, w) X(PROFILE_CLOCK_LONG, w) \
     X(PROFILE_CLOCK_HURIKO, w) X(PROFILE_ONIMASU, w) X(PROFILE_SLIDE_BOX, w) \
     X(PROFILE_OBJ_SHELL, w) X(PROFILE_OBJ_FLAMETHROWER, w) X(PROFILE_FL_PUZZLE, w) \
     /* (G7a 27/12, SYNC-PLAN step 0: the launchers of HMC's rocks, JRB's rising ship; the TORNADO out, SSL's own
        class with its nearest player's console deciding: w_g7a_lv.inc; 28/12: the iron balls' spawners out, their
        balls born shared, w_g7a_lv.inc: one console's spawner makes them; B 28/12: SL's ice block shooter out, its shots
-       born shared, w_b4_lv.inc's SL line) */ \
+       born shared, w_b4_lv.inc's SL line; SL's snowman breath out, each console's blowing at its nearest player (its
+       puffs random: nothing in it to put in phase; its talk over on both, the blown one's puppet in its reach here, no
+       puff here for 8 s, its gate the one hold of it: BOT-S4's sl.1) */ \
     X(PROFILE_GORO_ROCK, w) X(PROFILE_KI_FUNE_UP, w) \
     /* (G6's: still till a passenger, its start the passenger's console's) */ \
     X(PROFILE_RC_TIKUWA, w) X(PROFILE_BK_LIFT01, w) X(PROFILE_RC_CARPET, w) X(PROFILE_DP_LIFT, w) X(PROFILE_KM2_AGARU, w)

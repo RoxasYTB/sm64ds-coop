@@ -101,6 +101,11 @@ static void coop_nols_gone_scan(void) {
 }
 extern "C" void coop_world_gone_in(int did) {
     int k;
+    s32 at = s_sync.F;
+    if (did < 0) { /* (~its did: due at our next scan, taken by a puppet's tongue, coop_w_play) */
+        did = ~did;
+        at -= COOP_NOLS_KILL_LATER;
+    }
     if ((u32)did >= 512)
         return;
     g_coop_nols_st[1]++;
@@ -111,11 +116,11 @@ extern "C" void coop_world_gone_in(int did) {
         u32 id = s_nols_g.did[0];
         coop_gone_apply((int)(id >> 5), 1u << (id & 31));
         s_nols_g.did[0] = (u16)did;
-        s_nols_g.at[0] = s_sync.F;
+        s_nols_g.at[0] = at;
         return;
     }
     s_nols_g.did[s_nols_g.n] = (u16)did;
-    s_nols_g.at[s_nols_g.n++] = s_sync.F;
+    s_nols_g.at[s_nols_g.n++] = at;
 }
 /* our record's world block: in[0..4] (in[5], the newest input, stays: its
    pause, messages and character are read) and hash, hashFrame */

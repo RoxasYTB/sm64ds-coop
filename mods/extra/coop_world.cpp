@@ -86,6 +86,7 @@ static struct {
     u16 annW;           /* (a newcomer) the next death id whose owner we tell again, if ours */
     u8 ann;             /* 1: telling them (coop_w_announce) */
     u8 snapRot;         /* the scan's picks' turn in the block, 0..11 (one on after a block that left one out) | COOP_WROT_LEFT */
+    u16 eaten;          /* 1 + the wid a puppet's tongue took last (its HIT taken), 0: none */
 } s_w;
 
 static void coop_w_put16(u8 *d, u32 v) { d[0] = (u8)v; d[1] = (u8)(v >> 8); }
@@ -501,6 +502,7 @@ static void coop_w_level(void) {
     s_w.claimN = 0;
     s_w.scan = 0;
     s_w.hitN = s_w.hitOldN = s_w.repN = 0;
+    s_w.eaten = 0; /* (its wid another object here: its KILL at once would cut the death its HIT plays, G7b) */
     s_wd.n = 0; /* (the born ones' numbers: the level's actors all new) */
 }
 static void coop_w_session_end(void) {
@@ -681,12 +683,17 @@ extern "C" void coop_world_out(u8 *blk) {
 static void coop_w_play(const CoopWorldEv *e) {
     switch (e->type) {
     case COOP_WEV_KILL:
-        coop_world_gone_in((int)e->wid);
+        coop_world_gone_in(e->wid + 1 == s_w.eaten ? ~(int)e->wid : (int)e->wid);
         break;
     case COOP_WEV_HIT:
     case COOP_WEV_PHIT:
         if (e->type == COOP_WEV_PHIT && e->wid != (s_w.s.me & 3))
             break; /* (another console's player: its own console plays it) */
+        if (e->type == COOP_WEV_HIT && (e->arg[1] & (DCC_YOSHI_TONGUE >> 8)))
+            s_w.eaten = (u16)(e->wid + 1); /* (a Yoshi's tongue: what it takes there, its mouth, its spit and its swallow,
+                is its player's code, not the object's, and never a puppet's here. Its death there (swallowed, or spat
+                at another) plays nothing here: its KILL goes at once, not 60 frames on. WF 5 4J's Goomba did 69,
+                eaten by Yoshi, stood 1.77 s at Mario's, Luigi's and Wario's: BOT-S1, l50lean) */
         if (s_w.repN < COOP_WREP) {
             CoopWRep *r = &s_w.rep[s_w.repN++];
             r->wid = e->wid;

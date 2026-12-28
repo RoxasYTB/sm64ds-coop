@@ -202,7 +202,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_HELD(PROFILE_BLOCK_S),
     COOP_WCLASS_HELD(PROFILE_TATEFUDA),
     COOP_WCLASS_HELD(PROFILE_SHELL),
-    COOP_WCLASS_HELD_WALKER(PROFILE_BOMBHEI),
+    {PROFILE_BOMBHEI, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wh_take_pos, coop_wh_class_event,
+     coop_wh_bmb_want}, /* (its fuse its decider's too: coop_wh_bmb_want) */
     COOP_WCLASS_HELD_WALKER(PROFILE_BATTA_BLOCK),
     COOP_WCLASS_HELD_WALKER(PROFILE_PENGUIN_BABY),
     /* G7a (COUVERTURE §4 group 5): the enemies no package had, walkers like the Goomba; the

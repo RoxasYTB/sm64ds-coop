@@ -98,6 +98,8 @@ u16 g_coop_held_st[24]; /* (lab) */
                         ACTOR_FLAG_SWUNG | ACTOR_FLAG_LET_GO)
 
 enum { COOP_WH_FREE = 0, COOP_WH_HELD = 1, COOP_WH_FLYING = 2 };
+#define COOP_WH_BATTA 0x80 /* (cst) a crazed crate's token: none of a crate's states */
+void death_table_set_bit(int id); /* (stage_scene.cpp: retail's, the current level's death row) */
 struct CoopWhTok {
     u16 wid;      /* COOP_WID_NONE: an empty slot */
     u8 holder;    /* its holder's aid (FLYING: its thrower's) */
@@ -109,7 +111,7 @@ struct CoopWhTok {
     s16 ang;      /* its holder's angle then */
     u8 still;     /* frames it has not moved (FLYING) */
     u8 boom;      /* 1: its going off sent (ours) or come (another's) */
-    u8 cst;       /* a crate's state last frame (0xff: not seen yet) */
+    u8 cst;       /* a crate's state last frame (0xff: not seen yet; COOP_WH_BATTA: a crazed crate's token) */
     u8 land;      /* 1: its thrower's landing place come (at), ours put there once it lies still */
     s32 F;        /* our frame of its last change */
 };
@@ -477,6 +479,12 @@ static void coop_wh_frame(void) {
         a = coop_world_find(t->wid);
         if (a == 0 || a->should_be_killed) {
             if (t->st != COOP_WH_HELD || (u32)(s_w.s.F - t->F) > COOP_WH_FLY) {
+                if (t->cst == COOP_WH_BATTA && t->st != COOP_WH_HELD && t->wid < COOP_WID_DIDS)
+                    death_table_set_bit(t->wid); /* (a crazed crate gone out of its holder's hands: broken, gone for
+                        good as retail's for the level's visit, in the death row too, WP-D's way for its blocks,
+                        w_wpd.inc. Its KILL and the blob take it to a console back in the level: its new copy at
+                        home stood there alone, its holder dead with it in its hands, BOT-S3's ssl.21, 92.9 s.
+                        Still held: a level's end, not a break. A level object's id only) */
                 t->wid = COOP_WID_NONE; /* (gone: broken, exploded, eaten) */
                 continue;
             }
@@ -496,7 +504,7 @@ static void coop_wh_frame(void) {
             }
             t->land = 0; /* (no landing place for it: back home, and again there later) */
         }
-        t->cst = (u8)cs;
+        t->cst = a->actor_id_value == PROFILE_BATTA_BLOCK ? COOP_WH_BATTA : (u8)cs; /* (a crazed crate's: known once gone) */
         /* its thrower's landing place: ours there once it lies still too (taken again: its holder's) */
         if (t->land && t->st != COOP_WH_FLYING && (t->st == COOP_WH_HELD || cs == daObjBlockS_c::STATE_IDLE)) {
             t->land = 0;

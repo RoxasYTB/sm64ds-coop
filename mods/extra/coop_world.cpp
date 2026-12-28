@@ -242,28 +242,43 @@ extern "C" void coop_world_give(CoopWid w, u8 aid) {
     coop_w_set_owner(w, aid);
     coop_w_ev(COOP_WEV_OWN, w, &aid);
 }
-/* an owner change from aid (the authority settles two claims of one object at once: the first holds) */
+/* an owner change from aid, in the authority's order. A member takes the authority's word, a handover to it, and
+   any word of an object it knew no owner of (a newcomer's: the tells, coop_w_announce). Another member's claim or
+   handover of one it knew waits for the authority's word: the authority says again each change it takes, and
+   rules two claims of one object at once (the first holds). In 3P and 4P a guest's word reaches the other guests
+   through the host, its ruling played first: the losing claim was taken after it, by the winner too, and nobody
+   decided the object, its copies apart till the end (HMC 4 4J's Goomba did 15, 61 s, c0 and c2 sure of c1, c1
+   and c3 of c2: WP-K, BOT-S2's b32; BoB 7 4J's did 11, BOT-S1's s1za; at Yoshi's join in BoB 7 4J, the tells of
+   two members each sure of deciding did 11 and 187, each sure of the other's after, 61 s: BOT-S1, l50lean) */
 static void coop_w_own_in(u8 from, CoopWid w, u8 aid) {
-    int k;
+    int k, me = s_w.s.me & 3, say = 0;
     if (w >= COOP_WID_DIDS || aid >= 4)
         return;
-    if (from == s_w.auth || from != aid || !coop_world_am_authority()) {
-        coop_w_set_owner(w, aid); /* (the authority's ruling, a handover, or not ours to judge) */
+    if (s_w.auth != me) {
+        if (from == s_w.auth || aid == me || coop_world_owner(w) == COOP_AID_NONE)
+            coop_w_set_owner(w, aid);
         return;
     }
-    for (k = 0; k < s_w.claimN; k++) {
-        CoopWClaim *c = &s_w.claim[k];
-        if (c->wid == w && c->aid != aid && (u32)(s_w.s.F - c->F) <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
-            /* (unsigned: a claim from before a member's join, the session's frame back to 0 since, is not at once) */
-            u8 win = c->aid; /* (two claims at once: the first holds) */
-            coop_w_set_owner(w, win);
-            coop_w_ev(COOP_WEV_OWN, w, &win);
-            ST(12);
-            return;
+    if (from == aid) { /* (a claim: judged) */
+        for (k = 0; k < s_w.claimN; k++) {
+            CoopWClaim *c = &s_w.claim[k];
+            if (c->wid == w && c->aid != aid && (u32)(s_w.s.F - c->F) <= COOP_WCLAIM_WIN && coop_w_has(c->aid)) {
+                /* (unsigned: a claim from before a member's join, the session's frame back to 0 since, is not at once) */
+                aid = c->aid; /* (two claims at once: the first holds) */
+                say = 1;
+                ST(12);
+                break;
+            }
         }
+        if (!say)
+            coop_w_claim_note(w, aid);
     }
+    if (s_w.own[w] != aid && s_w.authMask != 0xff)
+        say = 1; /* (a change, said once our pick is final: a newcomer sure of itself till the others' records come
+                    takes the tells, says none) */
     coop_w_set_owner(w, aid);
-    coop_w_claim_note(w, aid);
+    if (say)
+        coop_w_ev(COOP_WEV_OWN, w, &aid); /* (our word: the members' order) */
 }
 /* the authority: the member longest in the level; it stays while it is here */
 static void coop_w_pick_auth(void) {

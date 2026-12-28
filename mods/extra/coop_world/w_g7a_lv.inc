@@ -506,6 +506,11 @@ static void coop_lv24_g7a_fball(dActor_c *a, dActor_c *parent, int made) {
     ((daFPknBall_c *)a)->m_target_speed = FX32_CONST(10);
 }
 COOP_G7A_IBL_BORN(coop_lv24_g7a_ibl)
+/* (G7a 28/12) the five's phase, as the small ones' (w_fpkn.inc's COOP_FPKN_PHASE): their class, their decider the
+   nearest player's console (their fireballs' maker too, ONE: the authority's till now), in WP-W's package (its cls) */
+COOP_FPKN_PHASE(24)
+static CoopWorldClass s_lv24_g7a_fpk = {PROFILE_FIREPAKUN, 2, COOP_WCF_NEAREST, coop_lv24_fpkn_put, coop_lv24_fpkn_take, 0};
+static const CoopWorldClass *coop_lv24_g7a_cls(u16 profile) { return profile == PROFILE_FIREPAKUN ? &s_lv24_g7a_fpk : 0; }
 static CoopWorldDyn s_lv24_g7a_dyn[] = {
     {PROFILE_FPAKUN_BALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 8, 0, coop_lv24_g7a_fball, 0, 7, 3, 0, 0, 0, 0},
     COOP_G7A_IBL_LINE(coop_lv24_g7a_ibl),

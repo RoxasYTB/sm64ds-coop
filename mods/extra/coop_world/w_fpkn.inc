@@ -2,7 +2,7 @@
    (FIREPAKUN_S, daFPkn_c: THI's tiny island 1, Bowser in the Sky 2; THI's huge island's FIREPAKUN are G7a's,
    w_g7a_lv.inc). Each plant spat its own fireball at its own spit frame (fire_piranha_plant.cpp:404-427, variant 3:
    KEEPS_HEADING), aimed at its own console's closest player: a fireball on one screen alone, its burn there. Now
-   the plant's decider makes it, the nearest player's console (the class here, no state); the others'
+   the plant's decider makes it, the nearest player's console (the class here, its phase: G7a's, below); the others'
    spawn_fireball gives 0 (ONE: it tests its spawn, game_actor.cpp:796) and the core makes their copy at its place.
    The copy's born is G7a's (coop_lv24_g7a_fball): its speeds, its heading and pitch, its flight so far. The spit's
    sound is each console's own plant's (sfx 0). In each level's overlay: nothing const. Their packages: THI's tiny
@@ -12,8 +12,42 @@
 #include "game/actors/enemy/piranha_fireball.h"
 #define COOP_FPKN_MOUTH 0x5a /* (fire_piranha_plant.cpp's PKN_MOUTH_HEIGHT) */
 #define COOP_FPKN_STEP 0x999 /* (piranha_fireball.cpp's FPKN_ACCEL_STEP) */
+/* (G7a 28/12, B's OK) a plant's phase, the huge island's five too (w_g7a_lv.inc). Each console's came out on its own
+   clock, 100 frames in (state_wait), from that console's own start, every player as near it on each: THI's tiny
+   island's half a cycle apart for good (97 frames of 202), the huge island's second hit by Luigi under the ground at
+   Mario's, dead there 3.1 s later (its KILL), the group's counts apart after (BOT-S5's s6k, l57lean). Its decider's
+   state goes out, and its frames in it (2 bytes). A copy keeps that clock (its own coming out its link's few frames
+   after its decider's, as its fireball's copy; retail's: its sound, its animation, its group's count, its aim),
+   goes in as its decider's has been in a while (not before its own spit's end: its sound), and comes out as soon
+   as it can once its decider's came out not long ago (before its fireball). Not while it spins (its death here:
+   words from before the hit), nor out of its own as its decider's waits for a player in reach (a lone one out)
+   or is beaten (its leader DEFEATED there, a hit lost here) */
+#define COOP_FPKN_WAIT 1    /* (fire_piranha_plant.cpp's STATE_WAIT; SPIT 2) */
+#define COOP_FPKN_OUT 100   /* (its PKN_RESPAWN_FRAMES: a waiting one's frames in, out at 101; past, it waits) */
+#define COOP_FPKN_FIRE 0x3a /* (its PKN_FIRE_FRAME) */
+#define COOP_FPKN_LATE 8    /* frames: a copy out as its decider's has been in that long goes in */
+#define COOP_FPKN_PHASE(nn)                                                                                             \
+    static void coop_lv##nn##_fpkn_put(const dActor_c *a, u8 *d) {                                                      \
+        u32 n = ((const daFPkn_c *)a)->m_state_timer;                                                                   \
+        d[0] = (u8)((const daFPkn_c *)a)->m_state;                                                                      \
+        d[1] = (u8)(n > 0xff ? 0xff : n);                                                                               \
+    }                                                                                                                   \
+    static void coop_lv##nn##_fpkn_take(dActor_c *a, const u8 *d, s32 age) {                                            \
+        daFPkn_c *p = (daFPkn_c *)a;                                                                                    \
+        u32 s = (u32)p->m_state - COOP_FPKN_WAIT, t = d[0], n = d[1];                                                   \
+        if (s > 1 || p->m_spin_count != 0)                                                                              \
+            return;                                                                                                     \
+        if (t != COOP_FPKN_WAIT + 1) { /* (its decider's in: WAIT, or beaten, DEFEATED, or new, INIT) */                \
+            if (s != 0 && n < COOP_FPKN_LATE)                                                                           \
+                return;                                                                                                 \
+            p->m_state = COOP_FPKN_WAIT;                                                                                \
+            p->m_state_timer = (u16)(t == COOP_FPKN_WAIT && n <= COOP_FPKN_OUT + 1 ? n : 0);                            \
+        } else if (s == 0 && n < COOP_FPKN_FIRE) /* (out: SPIT) */                                                      \
+            p->m_state_timer = COOP_FPKN_OUT + 1;                                                                       \
+    }
 /* the copy (made 1), spawned with no angle: as spawn_fireball and its plant gave the first one (G7a's, its words) */
 #define COOP_FPKN_PKG(nn)                                                                                              \
+    COOP_FPKN_PHASE(nn)                                                                                                 \
     static void coop_lv##nn##_fpkn_born(dActor_c *a, dActor_c *parent, int made) {                                    \
         s32 v = FX32_CONST(30), d = 0, w, path = 0;                                                                     \
         if (!made)                                                                                                      \
@@ -38,7 +72,8 @@
         ((daFPknBall_c *)a)->m_distance_flown = path;                                                                   \
         ((daFPknBall_c *)a)->m_target_speed = FX32_CONST(10);                                                           \
     }                                                                                                                   \
-    static CoopWorldClass s_lv##nn##_fpkn_cls = {PROFILE_FIREPAKUN_S, 0, COOP_WCF_NEAREST, 0, 0, 0};                    \
+    static CoopWorldClass s_lv##nn##_fpkn_cls = {PROFILE_FIREPAKUN_S, 2, COOP_WCF_NEAREST, coop_lv##nn##_fpkn_put,      \
+                                                 coop_lv##nn##_fpkn_take, 0};                                           \
     static const CoopWorldClass *coop_lv##nn##_fpkn_class(u16 profile) {                                               \
         return profile == PROFILE_FIREPAKUN_S ? &s_lv##nn##_fpkn_cls : 0;                                              \
     }

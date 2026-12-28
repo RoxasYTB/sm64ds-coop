@@ -598,19 +598,31 @@ extern "C" char _ZN19daPropeller_Heyho_c12st_fire_mainEv[], _ZN8dActor_c14spawn_
 #define COOP_G7A_HEYHO_FIRE 5   /* COOP_WEV_STATE key: wid spat at arg[1]'s player (its aid; 4: none), facing arg[2..3] */
 #define COOP_G7A_HEYHO_AT 0x10c /* st_fire_main's call of dActor_c::spawn_fireball, as built (fly_guy.cpp) */
 #define COOP_ARM_BL_BIT 0x01000000u /* b -> bl */
+#include "game/actors/enemy/piranha_fireball.h"
+/* st_fire_main's spawn_fireball (the only call we take: coop_g7a_heyho_hook checks its bl), with its
+   arguments, for ours and a copy. Its ball at a player another console runs (its puppet here; ours is
+   g_players[0]) burns nobody here, so it went round that puppet till its 1 500 flown (BOT-S4's TTM 2J on
+   l51: 3.4 s at Luigi's copy on Mario's console, gone at once on Luigi's, which it burnt). Here it goes out
+   where it meets that player, with its distance's poof (never later than retail's) */
+static void coop_g7a_heyho_shot(dActor_c *a, const FxVec3 *pos, const Vector316 *rot, const daPly_c *p) {
+    daFPknBall_c *b = (daFPknBall_c *)a->spawn_fireball(*pos, rot, FX32_CONST(30), FX32_CONST(10), 1);
+    s32 d;
+    if (b != 0 && p != 0 && p != g_players[0] && (d = vec3_dist(&b->m_pos, &p->m_pos)) < b->m_max_distance)
+        b->m_max_distance = d;
+}
 /* (st_fire_main's call, by coop_g7a_heyho_fire) ours spits and tells whom it aimed at; a copy, nothing */
-static dActor_c *coop_g7a_heyho_spit(dActor_c *a, const FxVec3 *pos, const Vector316 *rot, fx32 hs, fx32 ts, u32 cp) {
+static void coop_g7a_heyho_spit(dActor_c *a, const FxVec3 *pos, const Vector316 *rot) {
     CoopWid w = coop_world_wid(a);
+    daPly_c *p = 0;
     if (s_w.on && w != COOP_WID_NONE) {
-        daPly_c *p;
         int aid;
         if (!coop_world_decides(a))
-            return 0; /* (a copy: its decider's word spits here) */
+            return; /* (a copy: its decider's word spits here) */
         p = a->closest_player(); /* (st_fire_main's aim) */
-        aid = p != 0 ? coop_world_aid_of(p) : -1;
+        aid = coop_world_aid_of(p); /* (-1 for none) */
         coop_g7a_foe_send(w, COOP_G7A_HEYHO_FIRE, (u32)(aid < 0 ? 4 : aid) | (u32)(u16)rot->y << 8);
     }
-    return a->spawn_fireball(*pos, rot, hs, ts, cp);
+    coop_g7a_heyho_shot(a, pos, rot, p);
 }
 /* a copy: its decider's place and heading. take_pos sets m_angle.y, but the Fly Guy flies by
    m_prev_angle.y and copies it back over m_angle.y each frame (fly_guy.cpp:217), and its wander turns it
@@ -632,11 +644,12 @@ static void coop_g7a_heyho_event(dActor_c *a, const CoopWorldEv *ev) {
     p = ev->arg[1] < 4 ? coop_world_player(ev->arg[1]) : 0;
     if (p != 0)
         r.x = vec3_vert_angle(&a->m_pos, &p->m_pos);
-    a->spawn_fireball(a->m_pos, &r, FX32_CONST(30), FX32_CONST(10), 1); /* (st_fire_main's) */
+    coop_g7a_heyho_shot(a, &a->m_pos, &r, p);
 }
 #pragma thumb off /* (st_fire_main's bl lands here: ARM, tools/arm_only.txt) */
-extern "C" dActor_c *coop_g7a_heyho_fire(dActor_c *a, const FxVec3 *pos, const Vector316 *rot, fx32 hs, fx32 ts, u32 cp) {
-    return coop_g7a_heyho_spit(a, pos, rot, hs, ts, cp);
+/* (its hs, ts, cp: 30, 10, 1, coop_g7a_heyho_shot's; st_fire_main drops what it returns) */
+extern "C" void coop_g7a_heyho_fire(dActor_c *a, const FxVec3 *pos, const Vector316 *rot) {
+    coop_g7a_heyho_spit(a, pos, rot);
 }
 #pragma thumb on
 /* each frame: st_fire_main's call to us, once its overlay (ov070, an address ov071-074 share) is in */

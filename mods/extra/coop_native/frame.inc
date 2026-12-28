@@ -255,6 +255,21 @@ static void coop_sync_capture(s32 F) {
     s_sync.msgWas = g_msg_box_open;
     cur.pad = (u8)((s_sync.msgSeq & COOP_IN_MSG_SEQ) | s_sync.msgAns << COOP_IN_ANS_SHIFT);
     coop_lock_in(&cur, F, s_link_step_w + 1, want); /* a lock here: no input out (coop_lock.cpp) */
+#if COOP_NOLS
+    {   /* sm64ds-coop (1.4): out, the stick our check_input made, not our touch: its delta from its origin as it
+           left it (dx, dy, unclamped), from (128, 96); none while it gave none (a touch's first 5 frames, the
+           dead zone). A copy reads only its owner's newest record (COOP_NS_IN): a release or a touch of a frame
+           or two it never saw, and its own origin, its 5 frames of a touch again (cnt) or of a new one (delay),
+           at other frames than its owner's: a stick unlike its owner's while the finger stays (its run's dust,
+           218: BOT-S3's l50s F436, Luigi's touch taken again, origin (158, 79), 1024 then 0; his copy's a new
+           one, origin (128, 96), 3868). Each copy's origin is (128, 96) again every frame (the records' loop);
+           ours reads its own touch there, and the lock's sample (coop_lock_in, above) is ours as it was */
+        const PadInputState *c = &g_controller_inputs[0];
+        s32 m = c->mag != 0;
+        cur.tx = (u8)(128 + (m ? c->dx : 0));
+        cur.ty = (u8)(96 + (m ? c->dy : 0));
+    }
+#endif
 #if !COOP_NOLS /* (no lockstep: no repair) */
     if (s_repair_want && s_four && !s_repair_join) { /* (whom: from all the fingerprints held now) */
         u8 t = coop_repair_pick(coop_get_local_aid() & (COOP_MAX_PLAYERS - 1));
@@ -1050,8 +1065,14 @@ extern "C" int coop_sync_step(void) {
         r->keys = in->keys & COOP_IN_KEYS;
         r->input_yaw = in->yaw;
         s_sync.camYaw[slot] = in->yaw; /* (kept: a pause puts the live yaw in the record) */
+#if COOP_NOLS
+        r->touch.x = slot == 0 ? g_local_input_record.touch.x : in->tx; /* (ours its own touch; the others' the stick
+                                                                           their owners' made, coop_sync_capture) */
+        r->touch.y = slot == 0 ? g_local_input_record.touch.y : in->ty;
+#else
         r->touch.x = in->tx;
         r->touch.y = in->ty;
+#endif
         r->touch.touch = in->touch & 1;
         /* Our own player stops the frame our pause menu opens and goes on
            the frame it closes; the other console learns it COOP_LS_DELAY
@@ -1082,6 +1103,11 @@ extern "C" int coop_sync_step(void) {
         g_controller_inputs[slot].mode = (u8)((in->touch >> 1) & 3);
         if (slot == 0)
             s_sync.modeSet = g_controller_inputs[slot].mode;
+#if COOP_NOLS
+        else /* (its origin (128, 96) for check_input, no 5 frames of a touch again nor of a new one: its owner's
+                stick as it came, coop_sync_capture) */
+            *(u32 *)&g_controller_inputs[slot].tx = 128u | 96u << 8; /* (tx, ty; delay, cnt 0) */
+#endif
         coop_cap_record(slot, F, in); /* its player's lost cap (cap_loss.inc) */
     }
     coop_rec_chars_end(coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), F); /* (issue #54) */

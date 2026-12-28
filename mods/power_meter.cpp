@@ -922,10 +922,12 @@ void dMeter_c::render_coin_count() {
  * TOUCHES NO FIELD; the ROM body takes no `this` and now ignores the one it is
  * passed. Byte-free.
  */
+extern "C" int coop_wps_red_hud(void); /* sm64ds-coop: num_red_coins(), or the level's red coins between two sessions
+                                          (coop_world/w_star.inc) */
 void dMeter_c::render_red_coins() {
     /* sm64ds-coop: the red coins and silver stars of every player */
     int flag = num_vs_stars_obtained();
-    int count = (unsigned char)num_red_coins();
+    int count = (unsigned char)coop_wps_red_hud();
     int sl = flag ? METER_RED_COIN_Y_LOWERED : METER_ICON_Y;
     for (int i = 0; i < count; i++) {
         g_oam::render(false, &g_oam::RED_COIN, METER_ICON_ROW_X + i * METER_RED_COIN_STEP, sl, -1, 1, 0);

@@ -336,6 +336,15 @@ extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins
 static inline u32 coop_wps_red_cap(int n) { return n > 8 ? 8u : (u32)n; } /* (inline: G7b, 4 o less) */
 extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(num_red_coins()); }
 extern "C" u32 coop_wps_red_next(void) { return coop_wps_red_cap(num_red_coins() + 1); }
+/* (mods/power_meter.cpp: render_red_coins) the HUD's red coins: num_red_coins(), or our set's when more (the level's
+   red coins every member took, emptied at a stage's change only). A session's end (coop_sync_end) parks the others'
+   counts (g_num_players 1) till the next one starts: our own alone there (B 28/12, QA's Secret Aquarium 4J, BOT-S6's
+   s69: Wario's 8 gone some 3 s as Mario left with the star). In a session the two agree, but for a coin two took
+   (num_red_coins() one past till its give-back) */
+extern "C" int coop_wps_red_hud(void) {
+    int n = num_red_coins();
+    return n > s_wps.nRed ? n : s_wps.nRed;
+}
 /* the 100 coins' star when another member's coins brought the total there: no give_coins here for them (mods/coin.cpp's
    coop_take_in counts none: a member's count is its blob's, coop_native/boss_arena.inc), so no spawn_hundred_coin_star.
    Two members, each at its own coin within a blob's way (~45 frames) of the other's: each one saw 99, none came out.

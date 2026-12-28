@@ -122,6 +122,9 @@ struct CoopSyncMember {
         u8 lost;             /* 4-player mode: it left, its last frame unknown (the session ends here) */
         u8 pre;              /* 4-player mode: in the session we start over from, at the same frame: seen as such */
         u8 keeps;            /* 4-player mode: its last record's COOP_SESS_KEEPS (its counters went with it: parked, not folded) */
+#if COOP_NOLS
+        u8 wind;             /* its floor a wind, by its newest truth's record (d19: coop_sync_take; the hole before rx) */
+#endif
         CoopLinkStepOwn rx;        /* its own player, newest received: its puppet here */
         CoopLinkStepOwn rxr[COOP_NS_RING]; /* every truth received, by frame (it can run ahead) */
         CoopSyncV rxv[COOP_NS_RING];       /* its truth speeds, by frame */

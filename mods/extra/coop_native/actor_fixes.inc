@@ -1432,7 +1432,8 @@ int coop_puppet_behavior(daPly_c *p) {
         coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
         coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
         coop_echo_sleep(p, t->anim); /* (its sleep bubble) */
-        coop_echo_state_fx(p, pm->aid, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its flame, its sparks) */
+        coop_echo_state_fx(p, pm->aid | (u32)pm->wind << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
+                                                                     flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
         coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
         coop_echo_leaves(p, t); /* (its leaves down a tree) */
 #endif

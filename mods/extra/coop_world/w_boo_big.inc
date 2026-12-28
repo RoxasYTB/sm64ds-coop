@@ -169,7 +169,12 @@ static void B3P(king_frame)(daTrs_c *t) {
         if (t->m_sub_state >= B3_KING_PLACED && !COOP_CINE_QUIET(t) && !(B3F(t) & B3F_AT) && B3P(king_at_send)(t))
             B3F(t) |= B3F_AT; /* (his place by our talker: the quiet ones' his there too, unseen) */
     }
-    if (B3P(down)(t)) {
+    if (B3P(down)(t) || (t->m_state == B3_BIG_HIT && t->m_hit_points == 1 && t->m_state_timer == 0)) {
+        /* (and his last hit's start, before his update takes its point: his death flies where his nearest faces at
+            its step 0, update_during_death, so his last hitter his nearest from there, NEAR, its way one on every
+            console and its end one place: his defeat's ghosts (147, 148) and his key from it. Each console's own
+            nearest put them apart: 147 on one screen alone 1.0 to 1.7 s, his key 100 to 200 apart in its fall,
+            QA's kb2h and kb2w on l48lean, 06:3x) */
         if (B3P(kdown) == 0) /* (whose, as his defeat began here, its aid + 1: kept, a member's body meeting him since
                                 names that member, cc.inc, and our own attack clears it, not his defeat's player) */
             B3P(kdown) = (u8)(COOP_CINE_QUIET(t) ? (COOP_ACTOR_CINE(t) & 7) : coop_world_me() + 1);

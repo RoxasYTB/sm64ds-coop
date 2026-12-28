@@ -313,7 +313,39 @@ static void coop_lv12_mgr_stop(void) {
     m->m_angle.y = (e > -4 && e < 4) ? (s16)s_lv12_mgr_y : (s16)(m->m_angle.y + e - (e >> 2));
 }
 
-#ifdef COOP_WDF_ONE
+/* ---- the merry-go-round's Boos, born shared (CORE-API.md §11; B3 28/12). Each console's spawner made its own five
+   (no wid: no class), so two players in its room fought each their own Boos, each console's Big Boo woken by its own
+   five deaths. Now only the spawner's decider (NEAREST: the console of the player nearest it) makes one
+   (update_child_spawner); elsewhere its spawn gives 0 (ONE: it tests it), the core makes the copy at its place
+   (MAKE, PLACE), and its born (made 1) marks it as its spawner does: its spawner (its count; cleanup_resources
+   counts its end there) and its merry-go-round (is_trap_occupied). Its decider is then its maker's console (no claim,
+   no give: the core's), its chase eased to it by the class's snapshots, its death the HIT replayed. A member who
+   comes to the level after a birth is not told it (the core's rule): it gets the ones born after ---- */
+#define B3_SPAWNER 3      /* TRS_VARIANT_CHILD_SPAWNER (the merry-go-round's) */
+#define B3_MGR_BOO 0xfff1 /* TRS_SPAWN_HIGH_BITS | 1: update_child_spawner's Boo */
+static daTrs_c *coop_lv12_spawner_of(void) {
+    dActor_c *f = 0;
+    while ((f = dActor_c::find_with_actor_id(PROFILE_TERESA, f)) != 0)
+        if (B3_LIVE(f) && ((daTrs_c *)f)->m_variant == B3_SPAWNER)
+            return (daTrs_c *)f;
+    return 0;
+}
+static void coop_lv12_mgr_born(dActor_c *a, dActor_c *parent, int made) {
+    daTrs_c *t = (daTrs_c *)a, *s;
+    dActor_c *m;
+    if (!made)
+        return; /* (its spawner's code made it here: what it sets is set) */
+    s = coop_lv12_spawner_of();
+    m = dActor_c::find_with_actor_id(PROFILE_MERRYGOROUND, 0);
+    if (s != 0)
+        t->m_spawner_id = s->unique_id;
+    if (m != 0) /* (find_trap's, as its spawner's: that one maybe not yet run here, an unseen spawner culled) */
+        t->m_cached_actor_id = m->unique_id;
+}
+static CoopWorldDyn s_lv12_dyn[] = {
+    {PROFILE_TERESA, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv12_mgr_born, 0, 0xffff, B3_MGR_BOO, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv12_tab = {s_lv12_dyn};
 /* ---- the merry-go-round's spawner: its count of the Boos it made. Only its decider makes them (ONE); the
    others count each try that made none. When it turns to us (NEAREST) its count is made again from its Boos
    here and their deaths, its spawns held while a SPAWN the console before us sent may still come ---- */
@@ -323,7 +355,7 @@ static u8 s_lv12_sdec, s_lv12_shold; /* its decider us last frame; frames its sp
 #define B3_SP_COOLDOWN 1   /* SPAWNER_STATE_COOLDOWN */
 #define B3_SP_WAIT 60      /* TRS_UPDATE_CHILD_SPAWNER_STATE_TIMER_FRAMES_LIMIT */
 static void coop_lv12_spawner(void) {
-    daTrs_c *s = coop_wboo_spawner();
+    daTrs_c *s = coop_lv12_spawner_of();
     dActor_c *f = 0;
     int d, n = 0;
     if (s == 0)
@@ -344,7 +376,6 @@ static void coop_lv12_spawner(void) {
     if (s->m_state == B3_SP_COOLDOWN && s->m_state_timer > B3_SP_WAIT)
         s->m_state_timer = B3_SP_WAIT;
 }
-#endif
 
 /* ---- the ghost hunt ---- */
 /* its Big Boo (find_parent_big_boo's, as its message step finds it: its inactive state may never have run here) */
@@ -661,11 +692,10 @@ static void coop_lv12_frame(void) {
     coop_lv12_eye();
     coop_lv12_eyes();
     coop_lv12_mgr_stop();
-#ifdef COOP_WDF_ONE
     coop_lv12_spawner();
-#endif
 }
-CoopLvPkg coop_lv12_boo = {COOP_LV_MAGIC, SUBLEVEL_TERESA_HOUSE, {0, 0, 0}, coop_lv12_cls, coop_lv12_frame, 0, coop_lv12_eye_in, 0, 0, 0};
+CoopLvPkg coop_lv12_boo = {COOP_LV_MAGIC, SUBLEVEL_TERESA_HOUSE, {0, 0, 0}, coop_lv12_cls, coop_lv12_frame, 0, coop_lv12_eye_in, 0, 0, 0,
+                           0, &s_lv12_tab}; /* (its tab: the merry-go-round's Boos born shared) */
 #pragma section coop_lv12 end
 
 /* ======== the castle's courtyard (SUBLEVEL_MAIN_GARDEN): the cage Boo, in its overlay ======== */

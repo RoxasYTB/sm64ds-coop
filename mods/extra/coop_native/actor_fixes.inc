@@ -1463,9 +1463,17 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_echo_swim(p, pm->slot, st); /* (its swim pitch, its landing's dust) */
         }
         coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
-        coop_echo_state_fx(p, pm->aid | (u32)pm->wind << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
+        coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
                                                                      flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
-        coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
+        {   /* (218, BBH 3 2P and 4P: a copy's run dust alone as it walks, Luigi's, Yoshi's: its stick from its touch at
+               0.875 or more, its owner's not) update_run_dust's stick test as its owner's went (its record's bit 1,
+               coop_sync_take), for its echo only: never its dust where its owner made none */
+            s16 *mg = &g_controller_inputs[pm->slot].mag, m = *mg;
+            if (!(pm->wind & 2) && m >= FX32_CONST(0.875))
+                *mg = FX32_CONST(0.875) - 1;
+            coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
+            *mg = m;
+        }
         coop_echo_leaves(p, t); /* (its leaves down a tree) */
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from

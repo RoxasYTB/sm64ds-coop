@@ -23,15 +23,16 @@
       there; else at their next wrap), the manager's phase 1, the coins the
       authority's (WP-K's born coins, dyn.inc: the pieces are CLOCK actors
       with no owner, their decider the authority, which makes the coins and
-      links and counts them; the others' are its copies, neither linked nor
-      counted), and one coin more in the manager's count, the hold's own (no
-      console's pieces go on before the authority's);
+      links and counts them; the others' are its copies, linked and counted
+      here once our pieces hold: COOP_WPZ(link)), and one coin more in the
+      manager's count, the hold's own (no console's pieces go on before the
+      authority's);
     - a console holding asks again every 64 frames (REQ: the authority gone,
       or not sure yet, its ruling lost);
     - the authority departs once that coin is all its count has (its own
       coins out, then gone, as retail): DEP, with its first piece's phase and tick now
-      (an authority gone with coins still out: the new one counts none of
-      them, so it departs early);
+      (an authority gone with coins still out: the new one counted their
+      copies, so it departs once they are gone too);
       on every console the count goes to 0 (coins left stay) and the
       manager's phase to 2 (retail has none: no reward again, no piece lets
       out a coin), and from then on each piece stays set to the authority's
@@ -138,6 +139,28 @@ static void COOP_WPZ(fix)(void) {
         coop_wclk_shift(q, (int)n);
     }
 }
+/* the authority's coins here (dyn.inc's COIN line: a copy at its place, over the piece that let it out there),
+   linked to our manager and counted, as retail's spawn_coin does with its own, once our pieces hold. A piece's
+   collision is off with no player within 384 of it (dBgActor_c::is_clsn_in_range, its clip radius): only the
+   manager's link gives a coin over it its floor (daCoin_c::state_bounce), so a copy without it fell into the lava
+   (B's reading of DESYNC 285, LLL 3 in 4J on l44lean: Mario's coins of the reward at his alone, 6.7 s). Its end
+   takes it out of the count (cleanup_resources, never under 0), our DEP sets it at 0, and an authority come later
+   departs once these are gone too, as retail */
+static void COOP_WPZ(link)(daObjFl_Coin_c *m) {
+    dActor_c *c = 0;
+    daObjFl_Puzzle_c *q;
+    while ((c = dActor_c::find_with_actor_id(PROFILE_COIN, c)) != 0) {
+        if (((daCoin_c *)c)->m_puzzle_manager_id != 0 || (c->create_param & 0xf) != 2)
+            continue; /* (linked: ours, or done; or not a piece's, OBJ_FL_COIN_PIECE_COIN_PARAM) */
+        for (q = COOP_WPZ(next)(0); q != 0; q = COOP_WPZ(next)(q))
+            if ((u32)(c->m_pos.x - q->m_pos.x + FX32_CONST(240)) < (u32)FX32_CONST(480) &&
+                (u32)(c->m_pos.z - q->m_pos.z + FX32_CONST(240)) < (u32)FX32_CONST(480)) { /* (over it: half a cell) */
+                ((daCoin_c *)c)->m_puzzle_manager_id = (s32)m->unique_id;
+                m->m_live_coin_count++;
+                break;
+            }
+    }
+}
 static void COOP_WPZ(frame)(void) {
     daObjFl_Coin_c *m = (daObjFl_Coin_c *)dActor_c::find_with_actor_id(PROFILE_FL_COIN, 0);
     daObjFl_Puzzle_c *q;
@@ -174,8 +197,11 @@ static void COOP_WPZ(frame)(void) {
                              since the hold, a frame without it (a cutscene's) no departure) */
         COOP_WPZ(out)(COOP_WPZ_DEP);
     }
-    if (COOP_WPZ(s).st == COOP_WPZ_HELD && !COOP_WPZ(s).a.sure && (coop_world_clock() & 63) == 0)
-        COOP_WPZ(out)(COOP_WPZ_REQ); /* (again: the authority gone, or not sure yet) */
+    if (COOP_WPZ(s).st == COOP_WPZ_HELD) {
+        COOP_WPZ(link)(m);
+        if (!COOP_WPZ(s).a.sure && (coop_world_clock() & 63) == 0)
+            COOP_WPZ(out)(COOP_WPZ_REQ); /* (again: the authority gone, or not sure yet) */
+    }
     if (r & (COOP_WPA_SURE | COOP_WPA_SYNC))
         COOP_WPZ(out)(COOP_WPZ(s).st); /* (ours now; or a member arriving: our phase (REF), our GO, our DEP) */
 }

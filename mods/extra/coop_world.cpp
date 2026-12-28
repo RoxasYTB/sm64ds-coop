@@ -528,7 +528,9 @@ static void coop_w_level(void) {
     s_w.scan = 0;
     s_w.hitN = s_w.hitOldN = s_w.repN = 0;
     s_w.eaten = 0; /* (its wid another object here: its KILL at once would cut the death its HIT plays, G7b) */
-    s_wd.n = 0; /* (the born ones' numbers: the level's actors all new) */
+    /* (not s_wd.n: our born ones' numbers go on, a level's start too. One who died and loaded the level again took 1
+       again while the others still had its old ones alive: its new births not made there, a copy here already
+       (coop_wdyn_make), and the old copy given the new one's word. WP-B3 28/12: BBH's carousel Boos, BOT-S2's b43) */
 }
 static void coop_w_session_end(void) {
     /* the events not every member took go with it, and their seqs are not used again: a member still

@@ -22,10 +22,14 @@
       jingle, the message, the key) never runs with a puppet, only its
       animation and its place. Its end (released, or a glowing one's save
       question) goes out (COOP_WMIPS_EV_FREE): released everywhere.
-    - the key is spawned on the catcher's console only (caught_main), flies
-      to it and gives it the reward (the save bit and the minigame); the
-      reward goes out (COOP_WMIPS_EV_KEY) and every console takes it into its
-      file and its minigames, as each did in lockstep.
+    - the key is born on the catcher's console (caught_main, dyn.inc), flies
+      to it and gives it the reward (the save bit and the minigame); a held
+      copy elsewhere. Its decider's reward goes out on the key's own id
+      (COOP_WMIPS_EV_KEY), whoever took it (a puppet too, its catcher's
+      console gone in the flight): every console with a copy takes it into
+      its file and its minigames and marks its copy, which goes if it is ever
+      decided here (no second flight, no second key). A console with no copy
+      has the bits from the save's words (coop_flags).
     - a released rabbit talks to whoever touches it, on that one's console:
       a puppet's touch (a COOP_WEV_HIT taken) is never played here. The same
       for the closet (coop_lv50_wmips, the playroom's overlay): its menu, the
@@ -85,7 +89,7 @@ static void *const s_wmips_pair[8] = {s_mip_idle_state, s_startle_state, s_flee_
 enum { /* its class events (COOP_WEV_CLASS arg[0]; 0xf0..0xff: G5's grab token) */
     COOP_WMIPS_EV_CAUGHT = 1, /* caught by the sender's player: arg[1] 1 in its mouth (a Yoshi) */
     COOP_WMIPS_EV_FREE,       /* its catch over, released: arg[1..6] where (x, y, z units), arg[7] its heading >> 8 */
-    COOP_WMIPS_EV_KEY         /* its key taken by the sender's player: arg[1] the key's kind, arg[2] that player's character */
+    COOP_WMIPS_EV_KEY         /* (on the key's own id) taken by a player of its decider's: arg[1] the key's kind, arg[2] that player's character */
 };
 
 struct CoopWmips {
@@ -350,17 +354,6 @@ static void coop_wmips_event(dActor_c *a, const CoopWorldEv *e) {
             break;
         coop_wmips_free_here(m, e->arg + 1);
         break;
-    case COOP_WMIPS_EV_KEY: { /* its reward, into our file and our minigames too */
-        int kind = e->arg[1];
-        WMIPS_ST(5);
-        if (kind == COOP_WMIPS_KEY_SPECIAL)
-            g_save_block.file.file_flags |= COOP_WMIPS_SPECIAL_TAKEN;
-        else if (kind == COOP_WMIPS_KEY_RABBIT)
-            g_save_block.file.file_flags |= FILE_FLAG_RABBIT_7_KEY_TAKEN;
-        else if (kind < COOP_WMIPS_KEY_RABBIT)
-            collect_minigame_key(kind, e->arg[2] & 3);
-        break;
-    }
     default:
         break;
     }
@@ -466,27 +459,47 @@ extern "C" void coop_wmips_post(daMip_c *m) {
     s->phase = (u8)ph;
 }
 
-/* ---- the key: its reward out (coop_mips_pre, before each key's update) ---- */
+/* ---- the key: its reward out (coop_mips_pre, before each key's update), and in (its class's event) ---- */
+#define COOP_WMIPS_KEY_GIVEN (-1) /* a copy's m_mip_unique_id once its reward came (0 from its new: a copy knows no rabbit) */
 static u32 s_wmips_key_uid; /* the key whose reward went out last */
 extern "C" void coop_wmips_key(dActor_c *a) {
     daObj_Mip_Key_c *k = (daObj_Mip_Key_c *)a;
-    dActor_c *r;
     CoopWid w;
     u8 arg[8];
-    if (!s_w.on || k->m_state != &s_mip_key_carried_state || k->m_player == 0 || k->m_player != g_players[0] ||
-        a->unique_id == s_wmips_key_uid)
+    if (k->m_player == 0) { /* (not taken here) */
+        if (k->m_mip_unique_id == COOP_WMIPS_KEY_GIVEN && coop_world_decides(a))
+            a->mark_for_destruction(); /* (WP-S 28/12) its taker's console gone in its talk, the copy ours now: it
+                goes, as that talk's end (its DESPAWN) would have taken it. Before, it ran from its birth again and
+                flew to our nearest player, a second key (another character's bit) and a second talk. (Never one
+                taken here: its talk's end frees its taker, finish_conversation) */
         return;
+    }
+    if (!s_w.on || k->m_state != &s_mip_key_carried_state || !coop_world_decides(a) || a->unique_id == s_wmips_key_uid)
+        return; /* (its decider's, whoever took it: our player, or a puppet, WP-S 28/12) */
     s_wmips_key_uid = a->unique_id;
-    r = dActor_c::find_with_id((u32)k->m_mip_unique_id);
-    w = r != 0 ? coop_world_wid(r) : COOP_WID_NONE;
+    w = coop_world_wid(a);
     if (w == COOP_WID_NONE)
-        return; /* (its rabbit gone: the save's words carry the bits, coop_flags) */
+        return; /* (born unannounced, no copy anywhere: the save's words carry the bits, coop_flags) */
     MI_CpuClear8(arg, sizeof(arg));
     arg[0] = COOP_WMIPS_EV_KEY;
     arg[1] = (u8)k->m_key_kind;
     arg[2] = (u8)(k->m_player->create_param & 3);
     coop_wmips_send(w, arg);
     WMIPS_ST(2);
+}
+/* its copy's, here: the reward into our file and our minigames (as its taker's console did), the copy marked */
+static void coop_wmips_key_event(dActor_c *a, const CoopWorldEv *e) {
+    int kind = e->arg[1];
+    if (e->arg[0] != COOP_WMIPS_EV_KEY)
+        return; /* (no other event on a key's id: no STATE, never held, G5's) */
+    WMIPS_ST(5);
+    ((daObj_Mip_Key_c *)a)->m_mip_unique_id = COOP_WMIPS_KEY_GIVEN;
+    if (kind == COOP_WMIPS_KEY_SPECIAL)
+        g_save_block.file.file_flags |= COOP_WMIPS_SPECIAL_TAKEN;
+    else if (kind == COOP_WMIPS_KEY_RABBIT)
+        g_save_block.file.file_flags |= FILE_FLAG_RABBIT_7_KEY_TAKEN;
+    else if (kind < COOP_WMIPS_KEY_RABBIT)
+        collect_minigame_key(kind, e->arg[2] & 3);
 }
 
 /* ---- the closet, in the playroom's overlay (CORE-API.md §10: coop_lv50, OV058, where its own

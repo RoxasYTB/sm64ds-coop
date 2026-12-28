@@ -732,16 +732,18 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
    places coming) */
 #define COOP_WH_BMB_NOTICE 0x2000 /* (DEG(45): daBmb_c::init_resources' m_notice_angle; its low byte 0, as 0's) */
 #define COOP_WH_BMB_FUSE (0x96 - 12) /* (BMB_FUSE_FRAMES, notice_player's, less a place's way here, the scan's turn
-    and the link's: ours goes off first, where its decider's is, at most 0.4 s before. Lit as long, half the time its
-    decider's place from back home (RESPAWN: m_pos there at once) came first and put ours there, still burning) */
+    and the link's: ours goes off first, where its decider's is, at most 0.4 s before. One lit later goes off when its
+    decider's is out: coop_wh_take_pos) */
 typedef char CoopWhBmbFields[(u32) & ((daBmb_c *)0)->m_notice_angle == (u32) & ((daBmb_c *)0)->m_fuse + 2 &&
-                                     (u32) & ((daBmb_c *)0)->m_should_render == (u32) & ((daBmb_c *)0)->m_fuse + 9
+                                     (u32) & ((daBmb_c *)0)->m_should_render == (u32) & ((daBmb_c *)0)->m_fuse + 9 &&
+                                     (u32) & ((daBmb_c *)0)->pad_3f7 == (u32) & ((daBmb_c *)0)->m_fuse + 13
                                  ? 1
-                                 : -1]; /* (one base for the three: f, below) */
+                                 : -1]; /* (one base for the four: f, below) */
 static int coop_wh_bmb_want(const dActor_c *a) {
     u8 *f = (u8 *)&((daBmb_c *)a)->m_fuse;
     u16 *y = (u16 *)&a->m_angle.y;
     f[3] = COOP_WH_BMB_NOTICE >> 8; /* (m_notice_angle's high byte) */
+    f[13] = 0; /* (ours deciding: no copy's lock left when it goes, coop_wh_take_pos) */
     *y = (u16)(*y >> 1 << 1 | (u32)(COOP_WH_BMB_BOOM - *(u16 *)f) >> 31); /* (its fuse past its last frames) */
     return 1;
 }
@@ -764,6 +766,32 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
     if (t != 0 && (t->st == COOP_WH_HELD || t->rel != 0 ||
                    (t->st == COOP_WH_FLYING && coop_world_owner(w) != t->holder)))
         return;
+    /* a Bob-omb's chase and end: its decider's (coop_wh_bmb_want). Its snapshot says lit, not how long: a copy lit
+       late burnt on past its decider's blast, and its decider's place from back home (RESPAWN) put it there, still
+       burning, to go off there alone (SSL 2 4J: Wario's, 0.9 s after Luigi's, BOT-S3's l55q 12:37:34.756; effect 21
+       at Wario's alone, 125 from that home, l50q). Its decider's out (its last frames, or gone off) and ours burning:
+       ours goes off where it is, in its last frames. One gone off first came back at once (update_respawn: off screen,
+       our player 2000 away) and its decider's next lit place lit it again there, a second blast 4.6 s on (l55q 44.74,
+       did 9): pad_3f7 (0 from fBase_c::operator new) says lit from this fuse of its decider's, and one gone off since
+       waits, blind, where its respawn put it, till its decider's is out */
+    if (a->actor_id_value == PROFILE_BOMBHEI) {
+        u8 *f = (u8 *)&((daBmb_c *)a)->m_fuse;
+        u32 lit = d[6] & 1; /* (its decider's fuse burning, past its last frames) */
+        if (*(u16 *)f != 0) {
+            if (lit == 0) {
+                ((daBmb_c *)a)->light_fuse(COOP_WH_BMB_BOOM);
+                return;
+            }
+        } else if ((lit & f[13]) != 0) {
+            f[3] = 0;
+            return;
+        }
+        lit &= f[9]; /* (and ours shown: m_should_render, 1 or 0) */
+        f[13] = (u8)lit;
+        f[3] = (u8)(lit * (COOP_WH_BMB_NOTICE >> 8)); /* (m_notice_angle: eyes while that burns) */
+        if (lit != 0)
+            ((daBmb_c *)a)->light_fuse(COOP_WH_BMB_FUSE);
+    }
     if (d[9] >= 0x80) /* (d[9]: its decider's height a frame, an s8, coop_world_put_pos; below 0 read as a u8, one Thumb
         load: no ldrsb's index) its decider's falling: where it goes
         from there is not foretold, in x, y or z (it may land, or stop by an edge): at age 0, coop_world_take_pos takes
@@ -786,13 +814,6 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
             consoles of 4 in heap4, coordinator 27/12 01:31, though none of this runs there) */
     }
     coop_world_take_pos(a, d, age);
-    if (a->actor_id_value == PROFILE_BOMBHEI) { /* (its chase its decider's: coop_wh_bmb_want) */
-        u8 *f = (u8 *)&((daBmb_c *)a)->m_fuse;
-        u32 lit = d[6] & f[9]; /* (its decider's fuse burning, ours shown: m_should_render, 1 or 0) */
-        f[3] = (u8)(lit * (COOP_WH_BMB_NOTICE >> 8)); /* (m_notice_angle: eyes while that burns) */
-        if (lit != 0)
-            ((daBmb_c *)a)->light_fuse(COOP_WH_BMB_FUSE);
-    }
 }
 extern "C" int coop_world_held_by(CoopWid w) {
     const CoopWhTok *t = coop_wh_tok(w);

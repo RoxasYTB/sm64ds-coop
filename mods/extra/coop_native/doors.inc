@@ -62,8 +62,10 @@ extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_anim
 static int coop_star_puppet(daStar_c *s) {
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
 #if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
+    int land = 0;
     int on = coop_native_running() && q != 0 && s->m_player == q &&
-             (q->is_in_no_control_kind(s_star_puppet_k) || coop_wps_truth_noctrl(q) || (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE));
+             (q->is_in_no_control_kind(s_star_puppet_k) || (land = coop_wps_truth_noctrl(q)) == 1 ||
+              (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE));
 #else
     int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(s_star_puppet_k);
 #endif
@@ -75,7 +77,16 @@ static int coop_star_puppet(daStar_c *s) {
             s_star_puppet = 0;
             s->m_bits.visible = 0;
             s->mark_for_destruction();
+            return 2;
         }
+#if COOP_NOLS
+        if (land) { /* its owner's landing (2): the star above it, as state_collect_begin keeps it there till the ground */
+            s->m_bits.visible = 1;
+            s->m_pos = q->m_pos;
+            s->m_pos.y += FX32_CONST(200);
+            s->update_model_matrix();
+        }
+#endif
         return 2;
     }
     s_star_puppet_t = (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) ? COOP_STAR_PUP_HELD : 0; /* (held: none to wait at its end) */

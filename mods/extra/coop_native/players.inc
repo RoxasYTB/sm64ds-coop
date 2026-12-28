@@ -495,10 +495,17 @@ extern "C" void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k) {
     s_star_puppet_t = 0;
     coop_log(51, s_sync.F, s->mStarID, k | 0x10);
 }
-/* its owner's player in no control now (its newest truth): its dance */
+/* its owner's player in no control now (its newest truth): 1 its dance, 2 its landing first
+   (PLAYER_NOCTRL_STEP_LAND, start_no_control_facing_camera: a frame on the ground, a fall's in the air; there
+   the dance and its sparkles wait for the ground. Begun here at the take, they began and ended a fall early:
+   BOT-S4's TTM 4, 2P, the taker's landing 0.8 s after its take came here) */
+extern "C" u32 coop_held_truth(int slot, FxVec3 *pos, u8 *step); /* (doors.inc) */
 static int coop_wps_truth_noctrl(const daPly_c *q) {
-    const CoopSyncMember *pm = q != 0 ? coop_sync_member_of(q->m_player_no) : 0;
-    return pm != 0 && pm->rx.f >= 0 && pm->rx.st == (u32)&st_no_control;
+    FxVec3 at;
+    u8 step;
+    if (q == 0 || coop_held_truth(q->m_player_no, &at, &step) != (u32)&st_no_control)
+        return 0;
+    return step == PLAYER_NOCTRL_STEP_LAND ? 2 : 1; /* (255: its step not sent) */
 }
 #pragma pop
 #endif

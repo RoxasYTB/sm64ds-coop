@@ -84,7 +84,14 @@
    80-star door's is_mario is its is_special for another character (no "only Mario" talk, it
    opens as for him; the other star doors untouched), and with 80 stars the stairs' music and fog
    are never the endless ones (daMugenBGM_c::behavior's test of the character gone). Each console
-   its own player's, alone too; a new load of ov002 or ov100 is retail code again, put in anew. */
+   its own player's, alone too; a new load of ov002 or ov100 is retail code again, put in anew.
+
+   The ending's flight is Mario's for every character too: the player animation table's two lines
+   for it (ED_FLY_START, ED_FLY) give Luigi, Wario and Yoshi Yoshi's two poses of the ending's cake
+   scene, whose take-off never came (coop_b1_fly). The Sky's package puts Mario's files in those
+   lines, the castle grounds' (coop_lv01_b1, the ending's level, in OV009, nothing resident but its
+   line) puts retail's back before the ending's Yoshi takes his poses from them; each once no
+   player holds one of the two lines. (ov002, the table's, stays loaded from one level to the next.) */
 #include "game/actors/boss/bowser.h"
 #include "game/actors/boss/bowser_tail.h"
 #include "game/actors/boss/bowser_fire.h"
@@ -108,6 +115,7 @@
 #include "engine/render/sprite_oam.h"      /* (g_oam::g_mm_spike_bomb) */
 #include "engine/render/sprite_attributes.h"
 #include "engine/heap/memory_api.h"
+#include "engine/file/shared_file_ref.h" /* (the player animation table's lines: coop_b1_fly) */
 
 #include "game/player/player_controls.h" /* (g_active_player_slot) */
 
@@ -126,6 +134,14 @@ int coop_eat_refused(daPly_c *o); /* (coop_native/caps.inc: a player out of its 
 extern daPly_c::MachineState st_walk, st_ending_fly, st_in_yoshi_mouth, st_yoshi_power;
 extern dCamera_c *g_camera;
 extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (0 before each behavior) */
+extern SharedFileRef *const g_player_anim_files[196]; /* (the table's head, anim * 4 + character on to its end: coop_b1_fly) */
+extern AnimationFileRef g_y_ed_look_cam_animation_file, g_y_ed_turn_animation_file; /* (the flight lines' retail files
+                                                                                      for Luigi, Wario, Yoshi) */
+#define COOP_B1_FLY_CHARS 4 /* (a line's files, one per character) */
+#define COOP_B1_FLY_LINE(anim) ((SharedFileRef **)g_player_anim_files + (anim) * COOP_B1_FLY_CHARS)
+/* a player that holds one of the two flight lines' files (set_anim releases the file of the line it loaded) */
+#define COOP_B1_FLY_HELD(p) \
+    ((p) != 0 && (p)->m_char_file_base - (u32)(PLAYER_ANIM_ED_FLY_START * COOP_B1_FLY_CHARS) < 2 * COOP_B1_FLY_CHARS)
 /* (his fire's class, ov060: its behavior() wrapped, coop_b1_fire) */
 typedef s32 (*CoopB1Behavior)(dActor_c *);
 extern "C" CoopB1Behavior _ZTV11daKpaFire_c[];
@@ -265,7 +281,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #ifndef COOP_B1_RESIDENT
 #define COOP_B1_RESIDENT 0
 #endif
-extern CoopLvPkg coop_lv36_b1, coop_lv38_b1, coop_lv40_b1, coop_lv05_b1;
+extern CoopLvPkg coop_lv36_b1, coop_lv38_b1, coop_lv40_b1, coop_lv05_b1, coop_lv01_b1;
 void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no player has it; out of the namespaces) */
 #if COOP_B1_RESIDENT
 #define B1_LV  0 /* (the three: each fight's parts, by its sublevel) */
@@ -373,3 +389,25 @@ static void coop_b1_heroes(void) {
 }
 CoopLvPkg coop_lv05_b1 = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_2F, {0, 0, 0}, 0, coop_b1_05::coop_b1_heroes, 0, 0, 0, 0, 0};
 #pragma section coop_lv05 end
+
+/* the castle grounds (OV009), the ending's level: the flight lines retail's again (the Sky's package put Mario's
+   files in them: coop_b1_fly) before the ending's Yoshi takes his two poses from them, its cake scene's anim
+   scripts 14 and 15 (s_cutscene_ending_cake_for_mario, its player 3) */
+#pragma section coop_lv01 begin
+namespace coop_b1_01 {
+static void coop_b1_unfly(void) {
+    SharedFileRef **s = COOP_B1_FLY_LINE(PLAYER_ANIM_ED_FLY_START), **f = COOP_B1_FLY_LINE(PLAYER_ANIM_ED_FLY);
+    int i;
+    if (s[1] == &g_y_ed_look_cam_animation_file)
+        return;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++)
+        if (COOP_B1_FLY_HELD(g_players[i]))
+            return;
+    for (i = 1; i < COOP_B1_FLY_CHARS; i++) {
+        s[i] = &g_y_ed_look_cam_animation_file;
+        f[i] = &g_y_ed_turn_animation_file;
+    }
+}
+}
+CoopLvPkg coop_lv01_b1 = {COOP_LV_MAGIC, SUBLEVEL_MAIN_CASTLE, {0, 0, 0}, 0, coop_b1_01::coop_b1_unfly, 0, 0, 0, 0, 0};
+#pragma section coop_lv01 end

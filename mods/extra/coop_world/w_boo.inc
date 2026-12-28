@@ -50,6 +50,7 @@
 #include "game/actors/enemy/flying_book.h"
 #include "game/actors/enemy/mr_i.h"
 #include "game/actors/enemy/mr_i_projectile.h"
+#include "game/actors/enemy/piranha_fireball.h"
 #include "game/stage/area_ids.h"
 #include "game/actors/item/key.h"
 #include "game/actors/item/star_marker.h"
@@ -813,5 +814,27 @@ static void coop_lv47_frame(void) {
             coop_lv47_big_pre((daTrs_c *)a);
         }
 }
-CoopLvPkg coop_lv47_boo = {COOP_LV_MAGIC, SUBLEVEL_EX_LUIGI, {0, 0, 0}, coop_lv47_cls, coop_lv47_frame, 0, coop_lv47_level_in, 0, 0, 0};
+/* King Boo's fireballs (update_key_boo_attack: spawn_fireball at his breath's frame, FPAKUN_BALL variant 4: it
+   turns toward its console's nearest player and leaves a coin): each console spat its own at its own attack (his
+   timer drawn there), so they burned on one screen alone (G12 on l42lean, k1: two lasting, up to 4.3 s, 54 from a
+   player). His decider (the level's authority: ALWAYS) makes them now; elsewhere they are born dead (DEAD: his code
+   writes in the ball it gets, m_mirrored and m_max_distance), and the core makes their copy at its place, set here
+   as his code and spawn_fireball set his */
+static void coop_lv47_fball(dActor_c *a, dActor_c *parent, int made) {
+    daTrs_c *k = coop_wboo_trs(parent);
+    if (!made)
+        return;
+    a->m_angle.y = a->m_prev_angle.y;
+    a->m_angle.x = a->m_prev_angle.x = (s16)DEG(22.5);
+    a->m_horz_speed = FX32_CONST(20);
+    ((daFPknBall_c *)a)->m_target_speed = 0x6999; /* (TRS_FIREBALL_TARGET_SPEED) */
+    ((daFPknBall_c *)a)->m_mirrored = (u8)(k != 0 && k->m_boo_flags.mirrored);
+    ((daFPknBall_c *)a)->m_max_distance = FX32_CONST(1000);
+}
+static CoopWorldDyn s_lv47_dyn[] = {
+    {PROFILE_FPAKUN_BALL, COOP_WDF_MAKE | COOP_WDF_DEAD | COOP_WDF_PLACE, 0, 0, coop_lv47_fball, 0, 7, 4, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv47_tab = {s_lv47_dyn};
+CoopLvPkg coop_lv47_boo = {COOP_LV_MAGIC, SUBLEVEL_EX_LUIGI, {0, 0, 0}, coop_lv47_cls, coop_lv47_frame, 0, coop_lv47_level_in, 0, 0, 0,
+                           0, &s_lv47_tab};
 #pragma section coop_lv47 end

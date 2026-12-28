@@ -78,7 +78,7 @@ static u16 coop_g7a_flags_of(const daPly_c *p) {
     for (k = 0; k < 13; k++)
         if (s_g7a_off[k] != 0 && ((const u8 *)p)[s_g7a_off[k]] != 0)
             f |= 1u << k;
-    f |= coop_fx_flags(p); /* COOP_WPLY_PROJ, COOP_WPLY_DIZZY (wbt_interface.cpp) */
+    f |= coop_fx_flags(p); /* COOP_WPLY_PROJ, COOP_WPLY_DIZZY, COOP_WPLY_HURT(_BIG) (wbt_interface.cpp) */
     return (u16)(f ^ COOP_WPLY_NO_BODY);
 }
 /* each frame (classes.inc's coop_world_pkg_frame, after the core's): ours

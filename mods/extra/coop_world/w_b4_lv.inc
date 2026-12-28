@@ -260,9 +260,31 @@ static void coop_lv19_b4_frame(void) {
    sl.1, l42lean: 48 times). Out of the CLOCK list now (w_clock.inc): its decider's makes them (no class: nobody's
    claim, the level's authority; AUTH as well with no wid), the others' none (ONE: its call site tests nothing), and
    the core makes their copy at its place (MAKE,
-   PLACE), sliding the same lane by its own code (no class line: no snapshot spent) */
+   PLACE), sliding the same lane by its own code (no class line: no snapshot spent).
+   (B 28/12) Its copy where its maker's is: their word comes the event queue's frames late (11 in 4J, the copies
+   495 behind for their whole slide, BOT-S4's sl.1 on l61), their place the one of its word. Its maker's level clock
+   at its birth now rides in its param's high half (none of its code reads its param; the core tells it whole),
+   its copy that many frames down its lane and its wait as many shorter (each console's level clock its
+   authority's, within the link's frames; one less: the copy's first run, this frame). Its course is its init's
+   own, -90 degrees (sliding_ice.cpp, whatever its shooter's): -x */
+static void coop_lv19_shot_born(dActor_c *a, dActor_c *parent, int made) {
+    u32 n;
+    s32 dx;
+    (void)parent;
+    if (!made) {
+        a->create_param = (a->create_param & 0xffffu) | (u32)s_w.clock << 16;
+        return;
+    }
+    n = (u32)(u16)((u32)s_w.clock - (a->create_param >> 16)) - 1u;
+    if (n >= 90u)
+        return; /* (none to make up, or a clock not yet its authority's) */
+    dx = (s32)n * a->m_horz_speed;
+    a->m_pos.x -= dx;
+    a->m_prev_pos.x -= dx;
+    ((daObjSlIceBlock_c *)a)->m_delay_timer -= (u16)n; /* (its init's 100) */
+}
 static CoopWorldDyn s_lv19_b_dyn[] = {
-    {93 /* SL_ICEBLOCK_SHOT */, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {93 /* SL_ICEBLOCK_SHOT */, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, coop_lv19_shot_born, 0, 0, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv19_b_tab = {s_lv19_b_dyn};
 CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_b4_cls, coop_lv19_b4_frame, 0,

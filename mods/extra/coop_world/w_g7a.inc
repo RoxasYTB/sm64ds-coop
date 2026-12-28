@@ -33,7 +33,7 @@
 #include "game/actors/enemy/piranha_fireball.h" /* (a burning copy's ball: coop_g7a_expose) */
 
 extern SharedFileRef *const g_player_anim_files[196];
-extern daPly_c::MachineState st_swim, st_ground_pound, st_burn_fire;
+extern daPly_c::MachineState st_swim, st_ground_pound, st_burn_fire, st_dead_pit;
 extern daPly_c::MachineState st_crouch, st_crawl, st_butt_slide, st_stomach_slide, st_dive, st_sweep_kick, st_slide_kick;
 
 #if COOP_DEBUG /* (the lab's counters) */
@@ -119,7 +119,8 @@ extern "C" void coop_g7a_frame(void) {
         copy's under water, none found) */
     if (me->m_sink_depth != 0) /* (in quicksand, on its ground or jumping out: our water none of its business then) */
         w = ((u32)COOP_G7A_NO_WATER >> 17) + ((u32)me->m_sink_depth >> 15); /* (its depth instead, 8 units a step,
-            0x4000-0x7bff never a water's (-524 288 to -32 800). Only update_quicksand puts it, never run on a copy,
+            0x4000-0x7bff never a water's (-524 288 to -32 800). update_quicksand puts it, st_dead_pit_main sinks
+            it, a jump out of it lifts it, none of them run on a copy (its death's own pace there: coop_g7a_expose),
             and update_player_matrices draws the model that deep under m_pos: our copy stood on SSL's and the
             pyramid's sands, ours sunk to 60 in a medium one, to 160 in a deep one, 180 and on as it died there
             (SYNC-FX 28/12). Not only with no water: g_water_height keeps the last one probe_surfaces found) */
@@ -206,6 +207,7 @@ static int coop_g7a_low(u32 st) {
    COOP_WPLY_*, none yet: what its state says): coop_fx_echo's dizzy stars */
 extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
     int a = aid & 3, ch;
+    s32 *sk = &p->m_sink_depth; /* (its owner's quicksand's depth: below) */
     u16 fl;
     G7A_ST(0);
     /* the form its cap gives it: its owner's, once it holds (CoopPuppet.ch is
@@ -231,15 +233,21 @@ extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
         G7A_ST(8);
     }
     fl = 0; /* (none yet: what its state says) */
-    p->m_sink_depth = 0; /* (its owner's quicksand's depth, below: none yet) */
+    *sk = st == (u32)&st_dead_pit && p->m_char_file_base >> 2 == PLAYER_ANIM_FALL_SAND ? ((*sk >> 12) + 7) << 12 : 0;
+        /* (none yet, its owner's word below. Its owner swallowed by the sand, die(3)'s animation: 7 deeper each frame
+            there, st_dead_pit_main's step 3, from 1 in a deadly sand (update_quicksand's surface 9). Our words, 8
+            frames apart and late, never caught it: its copy stood on the sand as Luigi sank to 51 in SSL (QA's sink2,
+            l57 28/12). Its death's pace here, its owner's word where deeper) */
     if ((s_g7a.flOk >> a) & 1) {
         u32 w = (u32)s_g7a.sf[a] >> 1;
         fl = s_g7a.fl[a];
         p->m_state_flags = (u16)((p->m_state_flags & ~COOP_G7A_SF) | (s_g7a.sf[a] & 1) << 11);
-        if ((w >> 10) - 16 < 15) /* (0x4000-0x7bff: none, or its quicksand's depth, coop_g7a_frame's) */
-            p->m_sink_depth = (s32)(w << 18 >> 3); /* (its owner's, 8 units less at most: its model and shadow that
-                deep, update_player_matrices) */
-        else if (g_water_height == COOP_G7A_NO_WATER) /* (its slot's here, coop_water_height_in's: none found, its
+        if ((w >> 10) - 16 < 15) { /* (0x4000-0x7bff: none, or its quicksand's depth, coop_g7a_frame's) */
+            s32 z = (s32)(w << 18 >> 3); /* (its owner's, 8 units less at most: its model and shadow that deep,
+                update_player_matrices) */
+            if (z > *sk)
+                *sk = z;
+        } else if (g_water_height == COOP_G7A_NO_WATER) /* (its slot's here, coop_water_height_in's: none found, its
             probe looks 300 above it. Deep down from the start (the aquarium), a late arrival, a fast dive: its
             owner's, till coop_echo_probe finds the surface) */
             g_water_height = (s32)(w << 17);

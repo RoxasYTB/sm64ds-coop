@@ -441,12 +441,23 @@ static void coop_wps_taken_out(daStar_c *s) {
 /* s taken by aid's player on its console (old: before we knew, its dance over) */
 static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
     daPly_c *q = coop_world_player(aid);
+    daStarBase_c *b;
     if (s->should_be_killed || s->m_player != 0)
         return; /* (ours too, both before either knew: both keep it, both dance) */
     WST(7);
     if (s->actor_id_value != PROFILE_SILVER_STAR) {
         if (g_game_mode != 1 && s->mStarID < 8 && s->m_home_state != daStar_c::STATE_WAIT_MARKER)
             collect_star_in_cur_level(s->mStarID); /* (the save: as the collector's) */
+        /* (WP-S 29/12, the coordinator: BOT-NAV's l63b, Sunshine and the Fort, its box whole on Luigi's screen till the
+           end) the Star Sphere's star (kind's KIND_SILVER_STARS, its taker's m_kind): its glass box breaks here at its take
+           as at its taker's in that frame (check_pickup, a touch or Yoshi's tongue: the box's collect, its glass, shards
+           300-302, hidden); one taken before we knew, hidden with nothing; one not shown here yet, never shown (its
+           flags as its collect leaves them: held, hidden) */
+        if ((kind & 15) == daStar_c::KIND_SILVER_STARS && (b = (daStarBase_c *)dActor_c::find_with_id(s->m_marker_id)) != 0) {
+            if (!old && b->m_bits.visible)
+                b->collect();
+            b->m_flags = 1; /* (hold) */
+        }
         if (!old && q != 0) {
             coop_wps_star_other(s, q, (u8)(kind >> 4));
             return;

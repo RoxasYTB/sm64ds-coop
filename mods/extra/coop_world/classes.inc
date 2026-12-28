@@ -183,9 +183,9 @@ static u32 coop_world_lv_evbits(void) { return s_lv_lines_ev; } /* (every line's
 /* the walkers: their place from their decider, their own code everywhere */
 #define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0}
 static const CoopWorldClass s_coop_world_classes[] = {
-    {PROFILE_KURIBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0,
+    {PROFILE_KURIBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wkrb_take, 0,
      coop_wkrb_want}, /* (WP-K: no place out while it sleeps or dies, w_cap.inc; the 71 capped ones of the levels are
-        all KURIBO) */
+        all KURIBO. A copy asleep wakes at its decider's first place: B, d14) */
     COOP_WCLASS_WALKER(PROFILE_KURIBO_S),
     COOP_WCLASS_WALKER(PROFILE_KURIBO_L),
     COOP_WCLASS_WALKER(PROFILE_NOKONOKO),

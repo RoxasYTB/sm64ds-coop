@@ -110,6 +110,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_SE_KING_DAMAGE 338    /* NCS_SE_SCT_KTL_DAMAGE */
 #define B3_SE_KING_WARP_IN 339   /* NCS_SE_SCT_KTL_WARP_IN */
 #define B3_SE_KING_WARP_OUT 340  /* NCS_SE_SCT_KTL_WARP_OUT */
+#define B3_SE_KING_FIRE_OUT 343  /* NCS_SE_SCT_KTL_FIRE_GO_OUT (his fireball's at its end) */
 #define B3_KEY_CARRY 3           /* daObjKey_c's carry (start_collect's: KEY_ANIM_CARRY) */
 #define B3_KEY_HIDDEN 0x40000    /* its hidden flag (w_b1_body.inc's COOP_B1_KEY_HIDDEN) */
 #define B3_HIT_SHRINK 0x255      /* TRS_HIT_SHRINK */
@@ -166,6 +167,7 @@ typedef struct B3Beam { u32 id; s16 p[3]; u16 life; } B3Beam; /* a beam last fra
                                 begins the blink before a shot: arg[1] at that player (aid), arg[2..3] facing (w_boo_eye.inc) */
 #define B3_LV_BOO_WAKE  0x52 /* (COOP_WEV_LEVEL on a courtyard Boo's wid: coop_lv03_level_in) woken by its decider */
 #define B3_LV_EYE_END   0x53 /* (COOP_WEV_LEVEL, no wid) a beam burst on its sender's player: arg[1..6] its place x, y, z, [7] its life */
+#define B3_LV_FIRE_END  0x54 /* (COOP_WEV_LEVEL, no wid) King Boo's fireball burst on its sender's player: arg[1..2] its wid (w_boo_big.inc) */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
 #define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */
@@ -824,6 +826,7 @@ static void coop_lv47_frame(void) {
                 coop_lv47_king_alone((daTrs_c *)a);
         return;
     }
+    coop_lv47_balls(); /* (his fireballs' ends) */
     while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
         if (B3_LIVE(a)) {
             if (((daTrs_c *)a)->m_variant == B3_KING)

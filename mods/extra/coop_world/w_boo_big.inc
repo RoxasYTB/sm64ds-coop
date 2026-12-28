@@ -255,7 +255,75 @@ static void B3P(king_alone)(daTrs_c *t) {
     if (t->m_state == B3_KING_INTRO && (t->m_sub_state == B3_KING_INTRO_WAIT || t->m_sub_state == B3_KING_INTRO_TALK))
         t->m_talk_player = g_players[0];
 }
-static int B3P(level_in)(const CoopWorldEv *e) { /* (COOP_WEV_LEVEL) a member's player took his key */
+/* (each frame of a session) his fireballs (FPAKUN_BALL, born shared: w_boo.inc's s_lv47_dyn). One burns the
+   player it meets on that player's console only (a puppet marks no object here, cc.inc: its update's hit by a
+   player), and goes there with its burst (disappear_poof_dust_at: 295 and 296) and its sound; elsewhere it flew on
+   through that player's puppet, to its range's end or its decider's DESPAWN (QA's kb2w on l49lean, 06:57:34: 295
+   on Luigi's screen alone 0.73 s, a ball fewer there for a read). As the Mr. I's beams (w_boo_eye.inc's
+   B3_LV_EYE_END): a ball of ours gone short of its range's end, last seen near our player, burnt it (or met a wall
+   there, the same everywhere) and says so by its wid; elsewhere its copy bursts there as here, and goes */
+#define B3_FB_N 6      /* (balls followed at once: his attacks leave 5 at most) */
+#define B3_FB_GONE 224 /* units (B3_EYE_GONE's) */
+static B3Beam B3P(fb)[B3_FB_N]; /* (last frame's: id its wid, life what is left of its range less a step; bss: 0 at each entry) */
+static void B3P(balls)(void) {
+    daPly_c *me = g_players[0];
+    B3Beam *m, *f;
+    dActor_c *a;
+    FxVec3 q;
+    CoopWorldEv e;
+    for (m = B3P(fb); m < B3P(fb) + B3_FB_N; m++) {
+        if (m->id == 0 || ((a = coop_world_find((CoopWid)m->id)) != 0 && !a->should_be_killed))
+            continue;
+        q.x = (s32)m->p[0] << 12;
+        q.y = (s32)m->p[1] << 12;
+        q.z = (s32)m->p[2] << 12;
+        if ((s16)m->life > 0 && me != 0 && vec3_dist(&me->m_pos, &q) >> 12 < B3_FB_GONE) {
+            MI_CpuClear8(&e, sizeof(e));
+            e.type = COOP_WEV_LEVEL;
+            e.wid = COOP_WID_NONE;
+            e.arg[0] = B3_LV_FIRE_END;
+            coop_w_put16(e.arg + 1, m->id);
+            coop_world_send(&e);
+        }
+        m->id = 0;
+    }
+    for (a = 0; (a = dActor_c::find_with_actor_id(PROFILE_FPAKUN_BALL, a)) != 0;) {
+        const daFPknBall_c *b = (const daFPknBall_c *)a;
+        u32 w = coop_world_wid(a);
+        if (a->should_be_killed || !COOP_WID_IS_DYN(w))
+            continue;
+        for (m = B3P(fb), f = 0; m < B3P(fb) + B3_FB_N && m->id != w; m++)
+            if (m->id == 0 && f == 0)
+                f = m;
+        if (m == B3P(fb) + B3_FB_N && (m = f) == 0)
+            continue; /* (all followed: this one not) */
+        m->id = w;
+        m->p[0] = (s16)(a->m_pos.x >> 12); /* (before its update: its last step to come, 20 a frame) */
+        m->p[1] = (s16)(a->m_pos.y >> 12);
+        m->p[2] = (s16)(a->m_pos.z >> 12);
+        m->life = (u16)((b->m_max_distance - b->m_distance_flown - a->m_horz_speed) >> 12); /* (<= 0: its range's end
+                                                                                          its next step) */
+    }
+}
+static int B3P(level_in)(const CoopWorldEv *e) { /* (COOP_WEV_LEVEL) a member's player took his key; his fireball
+                                                   burst on a member's player */
+    if (e->arg[0] == B3_LV_FIRE_END) {
+        u32 w = coop_w_get16(e->arg + 1), i;
+        dActor_c *a = coop_world_find((CoopWid)w);
+        for (i = 0; i < B3_FB_N; i++)
+            if (B3P(fb)[i].id == w)
+                B3P(fb)[i].id = 0; /* (its going not told back) */
+        if (a != 0 && a->actor_id_value == PROFILE_FPAKUN_BALL && !a->should_be_killed) {
+            FxVec3 p = a->m_pos; /* (its update's burst at a player: its place 80 up, its side of the mirror) */
+            if (((const daFPknBall_c *)a)->m_mirrored)
+                p.x = -p.x;
+            p.y += FX32_CONST(80);
+            a->disappear_poof_dust_at(p);
+            play_bank3_sound_at_position(B3_SE_KING_FIRE_OUT, &a->m_cam_space_pos);
+            a->mark_for_destruction();
+        }
+        return 1;
+    }
     if (e->arg[0] != B3_LV_KING_KEY)
         return 0;
     if (!B3P(key_by))

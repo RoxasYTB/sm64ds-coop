@@ -191,11 +191,12 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    (coop_echo_pound), its tongue stopped
    at the player it meets and that hit shown (coop_echo_tongue), its run's dust (update_run_dust itself, by its
    owner's stick and buttons), its dash charge's dust and the boost's after it (from its run animation), its
+   dust on a very slippery floor as its stick lets go (update_walk_anim's: its wait animation in st_walk), its
    steps' sand, snow or flowers (play_landing_effects, coop_echo_probe), their drops in
    shallow water, its water's splash, surface and bubbles, check_water_entry's splash as it goes in or out of
    shallow water in the air, and its balloon's bursts and sound as it turns into one and back. They draw from
-   the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: its dust on a very slippery
-   floor, its stick let go (update_walk_anim), its steps' sounds. */
+   the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: its steps' sounds, its
+   leaves down a tree (spawn_climb_slide_particle: it does not know its tree, start_climb is refused to it). */
 extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
     st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
     st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound, st_swim, st_hurt_water, st_hold_light,
@@ -334,7 +335,7 @@ static int coop_echo_probe(daPly_c *p, int water) {
 /* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
-    int a = aid & 3, dust = 0, ball = p->m_is_balloon; /* (coop_g7a_powers put it: its owner's, last frame) */
+    int a = aid & 3, ball = p->m_is_balloon; /* (coop_g7a_powers put it: its owner's, last frame) */
     u8 *e = COOP_ECHO_E + a;
     int air = e[COOP_E_AIR];
     u32 wk = e[COOP_E_K], k, anim = p->m_char_file_base >> 2;
@@ -365,8 +366,10 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
         p->play_slide_sound_and_dust();
     else {
         int slip = k == COOP_K_WALL_SLIDE && ab; /* (st_wall_slide_main: down its wall) */
-        if (slip) {
-            dust = 1;
+        if (slip || (k == COOP_K_WALK && wk == k && anim == PLAYER_ANIM_WAIT && h != 0)) {
+            p->spawn_ground_dust(); /* (and update_walk_anim's, a very slippery floor, its stick let go: its wait
+                                       animation in st_walk while it moves, past st_walk_init's frame; stopped,
+                                       st_walk_main waits for st_wait there with no dust) */
         } else if ((k == COOP_K_WALK && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
                    (k == COOP_K_TURN_AROUND && anim != PLAYER_ANIM_TRNED)) {
             p->spawn_ground_dust(); /* (update_walking_speed's braking, st_turn_around_main's slip) */
@@ -399,17 +402,11 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
         else if (k == COOP_K_WAIT) {
             if (c < 30)
                 c++;
-            else if (!sh)
-                dust = 1;
+            else
+                p->spawn_ground_dust();
         } else if (c != 0)
             c--, p->spawn_ground_dust();
         e[COOP_E_DC] = (u8)c;
-    }
-    if (dust) {
-        if (mg)
-            ParticleFx::mega_running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
-        else
-            ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
     }
     if (k == COOP_K_GROUND_POUND && air && !ab)
         coop_echo_pound(p);
@@ -514,6 +511,10 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
             f |= COOP_WPLY_HURT_BIG;
     }
     return f;
+}
+/* (never run) the rest of the unit's retail size: its neighbours keep their places */
+asm void coop_fx_echo_pad(void) {
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 
 #else

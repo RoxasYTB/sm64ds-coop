@@ -732,6 +732,16 @@ static int coop_b1_no_talk(const daKpa_c *k) {
     return (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO) && k->m_talk_step == COOP_B1_TALK_START &&
            !coop_world_decides(k);
 }
+#if COOP_DEBUG
+/* (the lab's) his state after his behavior, a session or not (BOT-S6's s83, 2P: alone after the other's death, his
+   defeat at a mine there went unseen, the lab reading the session's last frame: its bot tried his tail 30 s under
+   his body lying for his talk) */
+static void coop_b1_dbg(const daKpa_c *k) {
+    g_coop_b1_st[12] = (u32)(k->m_state & 0xff) | (u32)k->m_step << 8 | (u32)(k->m_hold_state & 0xff) << 16 | (u32)(u8)k->m_health << 24;
+    g_coop_b1_st[13] = (u32)s_b1.ep | (u32)s_b1.dec << 8 | (u32)s_b1.pred << 16 | (u32)s_b1.mism << 24;
+    g_coop_b1_st[14] = (u32)k->m_timer | (u32)k->m_talk_step << 16 | (u32)(k->m_step_counter > 255 ? 255 : k->m_step_counter) << 24;
+}
+#endif
 /* bowser_loop, as daKpa_c::behavior calls it (its call sent here): his sync around it (the retail
    behavior picked the closest player before: his decider's here, or ours in his talks) */
 static void coop_b1_loop(daKpa_c *k) {
@@ -741,6 +751,9 @@ static void coop_b1_loop(daKpa_c *k) {
     daPly_c *p = 0;
     if (!s_b1.on || k->unique_id != s_b1.uid) {
         k->bowser_loop();
+#if COOP_DEBUG
+        coop_b1_dbg(k);
+#endif
         return;
     }
     coop_b1_pre(k);
@@ -769,9 +782,7 @@ static void coop_b1_loop(daKpa_c *k) {
     s_b1.tgt = k->m_target_player;
     coop_b1_post(k, s0, st0, t0, h0);
 #if COOP_DEBUG
-    g_coop_b1_st[12] = (u32)(k->m_state & 0xff) | (u32)k->m_step << 8 | (u32)(k->m_hold_state & 0xff) << 16 | (u32)(u8)k->m_health << 24;
-    g_coop_b1_st[13] = (u32)s_b1.ep | (u32)s_b1.dec << 8 | (u32)s_b1.pred << 16 | (u32)s_b1.mism << 24;
-    g_coop_b1_st[14] = (u32)k->m_timer | (u32)k->m_talk_step << 16 | (u32)(k->m_step_counter > 255 ? 255 : k->m_step_counter) << 24;
+    coop_b1_dbg(k);
     B1_ST(15);
 #endif
 }

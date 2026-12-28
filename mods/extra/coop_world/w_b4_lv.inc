@@ -56,8 +56,25 @@ static void coop_lv14_b4_down(daBDonketu_c *b, const u8 *d) {
 }
 static void coop_lv14_b4_take(dActor_c *a, const u8 *d, s32 age) {
     daBDonketu_c *b = (daBDonketu_c *)a;
-    if ((d[10] & 7) >= daOts_c::STATE_DYING)
-        return; /* (dying there: its event; for a console that came, what it is told then) */
+    if ((d[10] & 7) >= daOts_c::STATE_DYING) {
+        /* (dying there: its event; for a console that came, what it is told then.) Ours sinking too, its event
+           here early or late: its sink's frame and place, so its smoke, its poof and its star come out with its
+           decider's (l50q 4J: 0.8 s apart on two consoles, QA's effects 18, 275, 294); ours deeper waits there
+           for its decider's (its frame's 5 down given back), never back up out of the lava */
+        if ((d[10] & 7) == daOts_c::STATE_DYING && b->tail().m_state == daOts_c::STATE_DYING && !a->should_be_killed) {
+            FxVec3 p;
+            coop_b4_get_xyz(d, &p);
+            p.y -= FX32_CONST(5) * age;
+            b->tail().m_home_pos.x = p.x;
+            b->tail().m_home_pos.z = p.z;
+            if (p.y > a->m_pos.y + FX32_CONST(5))
+                p.y = a->m_pos.y + FX32_CONST(5);
+            a->m_pos = p;
+            a->m_prev_pos = p;
+            b->m_state_timer = (u16)(d[11] + age);
+        }
+        return;
+    }
     if (b->m_num_bullies_killed < COOP_B4_BB_THREE)
         coop_lv14_b4_down(b, d);
     else if (b->m_num_bullies_killed < COOP_B4_BB_DOWN)

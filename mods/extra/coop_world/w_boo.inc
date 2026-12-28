@@ -861,9 +861,7 @@ static void coop_lv03_cage(daTrs_c *t) {
     t->m_state = B3_TRS_DYING;
     t->m_state_timer = 0;
     if (t->m_boo_flags.carrying) {
-        coop_world_parent_set((dActor_c *)t); /* (B 28/12) its maker, as BBH's hunt Boo (coop_lv12_word) */
         r = dActor_c::spawn(t->m_carried_id, 0, t->m_carried_pos, 0, t->m_area_idx, -1);
-        coop_world_parent_set(0);
         if (r != 0) {
             r->m_speed.x = r->m_speed.z = 0;
             r->m_speed.y = 50 << 12;

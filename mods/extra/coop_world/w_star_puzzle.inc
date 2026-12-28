@@ -145,13 +145,24 @@ static void COOP_WPZ(fix)(void) {
    manager's link gives a coin over it its floor (daCoin_c::state_bounce), so a copy without it fell into the lava
    (B's reading of DESYNC 285, LLL 3 in 4J on l44lean: Mario's coins of the reward at his alone, 6.7 s). Its end
    takes it out of the count (cleanup_resources, never under 0), our DEP sets it at 0, and an authority come later
-   departs once these are gone too, as retail */
+   departs once these are gone too, as retail. The authority's own one untold (no wid: its birth found the births'
+   ring full, w_dyn.inc's 8, its 14 in a frame; BOT-S3's LLL 1 in 4J on l49: 6 at Mario's alone, 6.8 s) is born again
+   for the core (its word at its place then, its birth's jump again there), one try a frame once the ring is full
+   (B 28/12: never one with its wid, nor one going) */
 static void COOP_WPZ(link)(daObjFl_Coin_c *m) {
     dActor_c *c = 0;
     daObjFl_Puzzle_c *q;
+    int t = COOP_WPZ(s).a.sure;
     while ((c = dActor_c::find_with_actor_id(PROFILE_COIN, c)) != 0) {
-        if (((daCoin_c *)c)->m_puzzle_manager_id != 0 || (c->create_param & 0xf) != 2)
-            continue; /* (linked: ours, or done; or not a piece's, OBJ_FL_COIN_PIECE_COIN_PARAM) */
+        if ((c->create_param & 0xf) != 2)
+            continue; /* (not a piece's, OBJ_FL_COIN_PIECE_COIN_PARAM) */
+        if (((daCoin_c *)c)->m_puzzle_manager_id != 0) { /* (linked: ours, or done) */
+            if (t && c->m_death_table_id == -1 && !c->should_be_killed) { /* (-1: no wid, a born one's < -1 too) */
+                coop_world_dyn_new(c, c->create_param, COOP_WID_NONE); /* (its maker for born only: none, COIN's) */
+                t = c->m_death_table_id != -1;
+            }
+            continue;
+        }
         for (q = COOP_WPZ(next)(0); q != 0; q = COOP_WPZ(next)(q))
             if ((u32)(c->m_pos.x - q->m_pos.x + FX32_CONST(240)) < (u32)FX32_CONST(480) &&
                 (u32)(c->m_pos.z - q->m_pos.z + FX32_CONST(240)) < (u32)FX32_CONST(480)) { /* (over it: half a cell) */

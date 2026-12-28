@@ -103,22 +103,25 @@ static CoopWorldClass s_lv16_g7a_tor = {PROFILE_TORNADO, 16, COOP_WCF_NEAREST | 
    segment knocked off (punch, kick, fire: STATE_KNOCKBACK; Yoshi's tongue: IN_MOUTH; a mega: MEGA_KILL) went at
    the hitter's console only, the Pokey whole elsewhere in view. Its body grows back (update_leader: under a
    middle one's gap at once, the foot's 90 frames on), so its length shows a hit a frame at most. Its decider's
-   place says how many of its segments are out of its chain (theirs its root, m_root_pos, the head's) and whether
-   one was its foot (none under it), in its angle's 3 low bits (8 in 65 536 of a turn: 11 bytes still, two in a
-   world block). A copy knocks off as many of its own, the foot or the one just above it, away from its nearest
-   player (the hitter's puppet: Wario's farther), and its body grows back as there. Neither twice: its head's
-   m_timer (a leader's sprout count, unread while stacked, set again by enter_leader) keeps the count it
-   answered, and its own out of its chain count too (one that console's decider knocked off before it handed
-   it over). (A hit by a copy's player is not passed on: the nearest player's console decides, the hitter's) */
+   place says how many of its segments are out of its chain (theirs its root, m_root_pos, the head's), whether
+   one was its foot (none under it) and how many bodies its chain has (0-4), in its angle's 6 low bits (64 in
+   65 536 of a turn: 11 bytes still, two in a world block). A copy knocks off as many of its own, the foot or the
+   one just above it, away from its nearest player (the hitter's puppet: Wario's farther), and as many more as
+   leave it its decider's length at most. Neither twice: its head's m_timer (a leader's sprout count, unread
+   while stacked, set again by enter_leader) keeps the count it answered, and its own out of its chain count too
+   (one that console's decider knocked off before it handed it over). Its body grows back as its decider's: its
+   foot (a leader under 4, grown) sprouts at once while its decider's chain is longer, and not before it (its
+   sprout count held at 2 s: alone, with no place of its decider's past that, it grows back as in solo; a decider's
+   not built yet, never run there, says 4); its head alone
+   (its m_timer its sprout count) not while some of its decider's are out of its chain (stacked again, its
+   m_timer their count). (l51: BOT-S3's ssl.20, l49h run 1: a punch knocked off a middle one, its foot sprouted
+   at once, then the foot and the new one went: 3 off and 2 left at its decider's, 3 off and 1 left at the
+   copy's, whose regrowth was then 2.5 s ahead, a body on one screen 5.2 s.) (A hit by a copy's player is not
+   passed on: the nearest player's console decides, the hitter's; there, its body grows back at once) */
 #define COOP_G7A_PKY_KNOCKBACK 2 /* (pokey.cpp's STATE_KNOCKBACK) */
+#define COOP_G7A_PKY_LEADER 1    /* (STATE_LEADER: its foot, that walks and sprouts) */
+#define COOP_G7A_PKY_HOLD 60     /* (a copy's sprout count at least: 2 s) */
 extern daPly_c *g_closest_player_cache; /* (closest_player's answer, its actor's: 0 before each update) */
-static dActor_c *coop_g7a_pokey_foot(const dActor_c *a) {
-    const daSanbo_c *s = (const daSanbo_c *)a;
-    int k;
-    for (k = 0; s->m_next_segment != 0 && k < COOP_G7A_POKEY_SEGS; k++)
-        s = s->m_next_segment;
-    return (dActor_c *)s;
-}
 /* its segments out of its chain here (0-3) | 4 if one was its foot */
 static u32 coop_lv16_g7a_pky_gone(const daSanbo_c *h) {
     dActor_c *b = 0;
@@ -136,32 +139,49 @@ static u32 coop_lv16_g7a_pky_gone(const daSanbo_c *h) {
     return n;
 }
 static void coop_lv16_g7a_pky_put(const dActor_c *a, u8 *d) {
-    coop_world_put_pos(coop_g7a_pokey_foot(a), d);
-    d[6] = (u8)((d[6] & ~7) | coop_lv16_g7a_pky_gone((const daSanbo_c *)a));
+    const daSanbo_c *f = (const daSanbo_c *)a;
+    u32 n;
+    for (n = 0; f->m_next_segment != 0 && n < 7; n++)
+        f = f->m_next_segment;
+    if (((const daSanbo_c *)a)->m_instant_sprout != 0)
+        n = 4; /* (not built yet here: its four at once when it first runs, enter_leader's, pokey.cpp:277-289) */
+    coop_world_put_pos(f, d);
+    d[6] = (u8)((d[6] & ~0x3fu) | n << 3 | coop_lv16_g7a_pky_gone((const daSanbo_c *)a));
 }
 static void coop_lv16_g7a_pky_take(dActor_c *a, const u8 *d, s32 age) {
-    daSanbo_c *h = (daSanbo_c *)a, *s, *t;
-    u32 g = d[6] & 3, k, j;
-    if ((0x11u >> (h->m_state & 31) & 1) != 0) { /* (STACKED 0, STACKED_GROWING 4: its body under it) */
+    daSanbo_c *h = (daSanbo_c *)a, *f, *t;
+    u32 g = d[6] & 3, L = d[6] >> 3 & 7, k = 0, n;
+    int stacked = (0x11u >> (h->m_state & 31) & 1) != 0; /* (STACKED 0, STACKED_GROWING 4: its body under it) */
+    if (stacked) {
         k = coop_lv16_g7a_pky_gone(h) & 3;
         if (k < h->m_timer)
             k = h->m_timer;
-        for (; k < g; k++) {
-            for (j = 0, t = s = h; s->m_next_segment != 0 && j < COOP_G7A_POKEY_SEGS; j++)
-                t = s, s = s->m_next_segment;
-            if (s == h)
-                break;
-            if (t != h && !(d[6] & 4))
-                s = t; /* (the one just above its foot) */
-            g_closest_player_cache = 0;
-            if ((s->m_hit_actor = s->closest_player()) == 0)
-                break;
-            s->change_state(COOP_G7A_PKY_KNOCKBACK);
-        }
-        g_closest_player_cache = 0; /* (worked out again for whoever asks next) */
-        h->m_timer = (u8)g;
     }
-    coop_world_take_pos(coop_g7a_pokey_foot(a), d, age);
+    for (;;) { /* (f its foot, t the one above it, n its bodies) */
+        for (n = 0, t = f = h; f->m_next_segment != 0 && n < 7; n++)
+            t = f, f = f->m_next_segment;
+        if (!stacked || f == h || (k >= g && n <= L))
+            break;
+        if (t == h || (d[6] & 4) != 0)
+            t = f; /* (its foot; else the one just above it) */
+        g_closest_player_cache = 0;
+        if ((t->m_hit_actor = t->closest_player()) == 0)
+            break;
+        t->change_state(COOP_G7A_PKY_KNOCKBACK);
+        k++;
+    }
+    g_closest_player_cache = 0; /* (worked out again for whoever asks next) */
+    if (stacked)
+        h->m_timer = (u8)g;
+    else if (g != 0)
+        L = n; /* (its head alone: not while its decider's are out of its chain) */
+    if (f->m_state == COOP_G7A_PKY_LEADER && n < 4 && (0x13u >> (h->m_state & 31) & 1) != 0) {
+        if (n < L && f->m_scale.x == FX32_ONE)
+            f->m_timer = 0; /* (its decider's longer: it sprouts at its update; grown: a stacked one grows no more) */
+        else if (f->m_timer < COOP_G7A_PKY_HOLD)
+            f->m_timer = COOP_G7A_PKY_HOLD; /* (not before its decider's) */
+    }
+    coop_world_take_pos(f, d, age);
 }
 static CoopWorldClass s_lv16_g7a_pky = {PROFILE_SANBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM,
                                         coop_lv16_g7a_pky_put, coop_lv16_g7a_pky_take, 0, 0};

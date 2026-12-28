@@ -129,6 +129,7 @@ static dBgW *coop_wride_collider(const dActor_c *a, u8 cid) {
 #ifdef COOP_ACTOR_TICK /* (with G12's CLOCK actors: an object that waits for a passenger leaves at its passenger's tick) */
 static void coop_wride_go_look(dActor_c *a, CoopWid w);
 static int coop_wride_go_st(dActor_c *a, s32 *since, int leave);
+static void coop_wclk_tick_set(dActor_c *a, u32 t); /* (G12's, w_clock.inc) */
 #endif
 
 /* ---- ours, out ---- */
@@ -622,7 +623,9 @@ CoopLvPkg coop_lv14_g6 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv1
    (KM2_AGARU), WF's rising steps (BK_LIFT01 of kind 2). Each must leave at a
    tick every copy shares. Its passenger's console tells that tick
    (COOP_WSTATE_GO; again every 2 s while it travels and a member is new
-   here); the others' puppets do not count in its wait (their steps come 2-3
+   here; out of a session, in RR, it looks all the same, its tell refused,
+   so a member come meanwhile has it: coop_lv28_g6); the others'
+   puppets do not count in its wait (their steps come 2-3
    frames late), their copies leave at the event, set on by the updates they
    missed (G12's coop_wclk_shift: more updates, or a hold, the tick left
    alone). Two passengers at once: the earliest tick holds. A copy more than
@@ -816,8 +819,14 @@ extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
                                                                                                 late: the others replay) */
     if (st > 0) { /* (it waits here) */
         n = (s16)(u16)(COOP_ACTOR_TICK(a) - t0); /* (the updates since it left there) */
-        if (n < -COOP_WCLK_SHIFT_MAX)
-            return; /* (our tick far behind: a copy still coming to its phase, the next tell) */
+        if (n < -COOP_WCLK_SHIFT_MAX) { /* (our tick far behind: a copy still coming to its phase. Its wait's updates
+                leave it as it is: its tick the departure's, it leaves now, its catch-up runs its way (coop_wclk_fix).
+                The next tell found it no nearer: the catch-up's 48 a frame go to those in view first, RR's 58, and the
+                tells to a member new here end with its 20 s. WP-L, BOT-S5's 4P RR on l46lean: carpet 1 35.7 s at its
+                start at Yoshi's, come 60 s after Mario) */
+            coop_wclk_tick_set(a, coop_wclk_tick(a) - (u32)n);
+            n = 0;
+        }
         if (n <= COOP_WRIDE_GO_MAX || !cp) {
             coop_wride_go_st(a, &since, 1); /* (it leaves) */
             if (s_wride_go.look == w)
@@ -839,4 +848,25 @@ extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
     coop_wride_go_shift(a, w, n);
     WRIDE_ST(13);
 }
+/* (RR's package, its frame: coop_world_lv_frame, each frame, in a session or
+   not) out of a session (our record's look, coop_world_ride_floor, none
+   then): our waiting lift's departure looked at all the same, its tell
+   refused but its tick kept, told to a member new here once one comes (the
+   tells while it travels). A path lift's since is 0: its departure out of a
+   session known no other way. RR's carpets alone, in its overlay: no
+   resident byte but its line (a path lift in another level: none reported). WP-L,
+   BOT-S5's RR on l46lean, 2P and 4P: Mario alone on carpet 0, Luigi came 14 s
+   on, the carpet 23 s at its start on his screen, never told */
+#pragma section coop_lv28 begin
+static void coop_lv28_g6_frame(void) {
+    dActor_c *a;
+    CoopWid w;
+    if (!s_w.on && g_players[0] != 0) {
+        coop_wride_floor_of(g_players[0], &a);
+        w = coop_world_wid(a); /* (none: as coop_world_ride_floor's, no object) */
+        coop_wride_go_look(w != COOP_WID_NONE ? a : 0, w);
+    }
+}
+CoopLvPkg coop_lv28_g6 = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, 0, coop_lv28_g6_frame, 0, 0, 0, 0, 0};
+#pragma section coop_lv28 end
 #endif

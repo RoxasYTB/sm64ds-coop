@@ -114,7 +114,12 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_EYE_DIE 2             /* mr_i.cpp's STATE_DIE */
 #define B3_EYE_ATTACK 1          /* mr_i.cpp's STATE_ATTACK */
 #define B3_EYE_SHOT_DELAY 83     /* mr_i.cpp's EYKN_SHOT_DELAY: set as its blink begins, and at its shot */
-#define B3_EYE_REACH 110         /* units: a beam this near a puppet's feet ends (w_boo_eye.inc) */
+#define B3_EYE_GONE 224          /* units: a beam gone with life left this near our player burst on it (w_boo_eye.inc;
+                                    its cylinder on our player's at our head: 35 + 40 across, 150 + 25 up, and a frame's 10) */
+#define B3_EYE_NEAR 300          /* units: a member's beam end, ours this near it ends (w_boo_eye.inc), */
+#define B3_EYE_YOUNG 16          /* frames: if its life is at most 16 over the one told */
+#define B3_EYE_OLD 64            /* frames: and at most 64 under it (a Mr. I's next beam 83 on: never that one) */
+typedef struct B3Beam { u32 id; s16 p[3]; u16 life; } B3Beam; /* a beam last frame: unique_id, place, life */
 /* flying_book.cpp's / mansion_trap_door.cpp's */
 #define B3_BOOK_HIT_ATTACKED 1   /* its collider's "pushed" flag (flying_book.cpp HIT_ATTACKED) */
 #define B3_BOOK_RETRACT_Z (40 << 12)
@@ -157,6 +162,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_LV_EYE_BLINK 0x51 /* (COOP_WEV_LEVEL on a Mr. I's wid: its level's packages' level_in) its decider's
                                 begins the blink before a shot: arg[1] at that player (aid), arg[2..3] facing (w_boo_eye.inc) */
 #define B3_LV_BOO_WAKE  0x52 /* (COOP_WEV_LEVEL on a courtyard Boo's wid: coop_lv03_level_in) woken by its decider */
+#define B3_LV_EYE_END   0x53 /* (COOP_WEV_LEVEL, no wid) a beam burst on its sender's player: arg[1..6] its place x, y, z, [7] its life */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
 #define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */

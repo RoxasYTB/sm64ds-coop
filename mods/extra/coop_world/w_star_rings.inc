@@ -368,7 +368,7 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
     u16 *t;
     dActor_c *r;
     (void)n;
-    if (op != COOP_LV_CLK_SEE || e <= 0)
+    if (e <= 0 || op > COOP_LV_CLK_GATE)
         return 0;
 #if COOP_WPR_MANTA
     if (a->actor_id_value == PROFILE_MANTA) {
@@ -387,7 +387,7 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
         iv = 80;
     } else
         return 0;
-    if (*t == 1 && e > COOP_WPR_LIFE) {
+    if (*t == 1 && e - (op == COOP_LV_CLK_SEE) >= COOP_WPR_LIFE) {
         /* (dead's, the coordinator's 05:24: BOT-S3's DDD 6 in 4J on l47lean, the 4th's heap full at its coming, a
            jet's ring's new failing; each frame's births of a replay, gone at once since, still a block each till the
            next frame's DELETE: up to 10 a frame at 240 updates) its next update's birth (its timer down to 0 then),
@@ -395,14 +395,17 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
            as that birth sets it (its update takes it down to its interval: no birth), its list's slot as that birth
            moves it, empty (0, retail's, as at its start), as G12 a lava bubble's birth past its life. Its timer and
            list serve its births alone (manta_ray.cpp, jet_stream.cpp: read nowhere else): one with none to give
-           (its 5 passed, its star out; a jet without rings) the same */
+           (its 5 passed, its star out; a jet without rings) the same. At SEE (after an update) the next one's ring
+           is e - 1 updates before the gap's end, another update now (or e, its next frame's own: the gap the same
+           then, its GATE's); at GATE (before its own update, e its gap after it) e: a frame where G12's budget gave
+           it no update more (n 0: no SEE) has its own update's birth seen there */
         *t = (u16)(iv + 1);
         ids[*w] = 0;
         if (++*w >= COOP_WPR_SLOTS)
             *w = 0;
         return 0;
     }
-    if (*t != iv)
+    if (op != COOP_LV_CLK_SEE || *t != iv)
         return 0;
     r = dActor_c::find_with_id((u32)ids[(*w + COOP_WPR_SLOTS - 1) % COOP_WPR_SLOTS]);
     if (r == 0 || r->actor_id_value != PROFILE_WATER_RING || ((daWater_Ring_c *)r)->m_state_timer != COOP_WPR_LIFE)

@@ -180,8 +180,8 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    shows, each frame (coop_puppet_behavior's held path, after coop_g7a_expose has put its
    owner's shallow water and mega on it). Its own code starts none of them while it is
    held, and a session sends no effect. Its landing puff (spawn_mega_landing_puff:
-   st_land_init, st_hurt's first frame on the ground, st_thrown's slide; st_walk after an
-   air state when its one st_land step was not seen, and a jump kick's landing), its dust
+   st_land_init, st_hurt's first frame on the ground, st_thrown's slide; st_walk, a butt or
+   belly slide after an air state when its one st_land frame was not seen, and a jump kick's landing), its dust
    as it brakes, turns round or slides, down a wall too (spawn_ground_dust, play_slide_sound_and_dust,
    their slip sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
    st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
@@ -310,17 +310,20 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     u32 fl = coop_g7a_expose(p, aid, st);
     dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     s32 h = p->m_horz_speed;
-    if (!p->m_is_airborne && !p->m_is_in_shallow_water) {
-        if (st == (u32)&st_thrown)
-            puff = p->m_horz_speed != 0; /* (st_thrown_main: each frame it slides, landed) */
-        else if (st != was)
-            puff = st == (u32)&st_land || st == (u32)&st_hurt ||
-                   (st == (u32)&st_walk && air &&
-                    (was == (u32)&st_jump || was == (u32)&st_fall || was == (u32)&st_long_jump ||
-                     was == (u32)&st_side_flip || was == (u32)&st_wall_jump || was == (u32)&st_spin ||
-                     was == (u32)&st_punch_kick || was == (u32)&st_small_launch_up));
-        else
-            puff = st == (u32)&st_hurt && air; /* (hit in the air: its phase 0 lands) */
+    if (!p->m_is_in_shallow_water) {
+        /* (an air state that lands through st_land: there one frame only when st_land_main takes it at once
+           into a slide, a slippery slope's hop, that frame not always seen here; on the slope it can show
+           in the air already, st_land_init's puff its own) */
+        int land = was == (u32)&st_jump || was == (u32)&st_fall || was == (u32)&st_long_jump ||
+                   was == (u32)&st_side_flip || was == (u32)&st_wall_jump || was == (u32)&st_spin ||
+                   was == (u32)&st_small_launch_up;
+        if (st != was)
+            puff = st == (u32)&st_land || ((st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide) && land) ||
+                   (!p->m_is_airborne && (st == (u32)&st_hurt ||
+                                          (st == (u32)&st_walk && air && (land || was == (u32)&st_punch_kick))));
+        else if (!p->m_is_airborne)
+            puff = st == (u32)&st_thrown ? h != 0      /* (st_thrown_main: each frame it slides, landed) */
+                                         : st == (u32)&st_hurt && air; /* (hit in the air: its phase 0 lands) */
     }
     COOP_ECHO_AIR[a] = p->m_is_airborne;
     COOP_ECHO_ST[a] = st;
@@ -413,12 +416,11 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
 }
 
 /* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out,
-   the notes, and the wrappers COOP_OPT_NATIVE_DIRECT never calls: 84): a mods/ unit keeps its retail size,
-   and its neighbours their places (COOP_OPT_NATIVE_DIRECT 0, never built: those wrappers back, 340 over) */
+   the notes, and the wrappers COOP_OPT_NATIVE_DIRECT never calls: 48): a mods/ unit keeps its retail size,
+   and its neighbours their places (COOP_OPT_NATIVE_DIRECT 0, never built: those wrappers back, 376 over) */
 asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 #else
 /* on the puppet's console: the same effects, at the puppet */

@@ -87,6 +87,7 @@
 #include "game/actors/npc/dorrie.h"
 #include "game/actors/npc/dorrie_cap.h"
 #include "game/actors/enemy/ukiki.h"
+#include "game/actors/enemy/klepto_condor.h" /* (the Klepto: SSL's package, at the end) */
 #include "engine/file/shared_file_ref.h"
 #include "engine/math/vector3.h"
 #include "game/player/player_dialog_ids.h" /* (PLAYER_TALK_HELD) */
@@ -897,3 +898,146 @@ static const CoopWorldClass *coop_wph_dsy_cls(u16 profile) {
 }
 CoopLvPkg coop_lv13_wph = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, coop_wph_dsy_cls, coop_wph_dsy_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv13 end
+
+/* ======== the Klepto (daJango_c, w_wpg's FLYER): its decider's state and path node; Shifting Sand Land's overlay ========
+   (28/12, BOT-S3's ssl.21 on l50s and l50i: its copies 796 apart for 1.2 s, 939 for 1.3 s, 5,000 to 7,500 from the
+   players) its place alone was shared: each copy chose its next node (change_target: the one nearest its nearest
+   player, or one at random) and its circle's end (a random timer) on its own, so between two of its decider's places
+   each flew its own way. Its decider's state and node go out as they change, and every 90 frames (a member come):
+   COOP_WEV_LEVEL 0x60 (HOOKS.md wph-level), arg[1] its state (1 fly_path, 2 circle, 3 swoop, 4 hurt), arg[2] its
+   node, arg[3] its rise to the far node, arg[4] the node its circle is at, arg[5..6] a swoop's turn (m_state_param).
+   A copy takes its state (never into or out of a hurt: the core's hits play those on each copy) and its node; one
+   circling leaves only at its decider's word (its timer held, no pick of its own), one flying while its decider
+   circles flies to that node first. Its place stays the class's (the snapshots: the circle has no centre to share). */
+#define COOP_WJNG_KEY   0x60
+#define COOP_WJNG_AGAIN 90 /* frames between two words of the same state (a member come since) */
+extern u8 s_fly_path_state[], s_circle_state[], s_swoop_state[], s_hurt_state[]; /* (klepto_condor.cpp's records, OV062) */
+#pragma section coop_lv16 begin
+static struct {
+    CoopWphRef ref;      /* the Klepto */
+    s32 findF, tellF;    /* the session's frame at our last look for it, at our last word (its decider) */
+    u8 st, node, told;   /* (its decider) its state and node at our last word; told: 1 since it is ours */
+    u8 heard, hnode;     /* (a copy) its decider's state and node at its last word (heard 0: none yet) */
+    u8 cnode;            /* the node ours flew to last */
+    u8 pad[2];
+} s_wjng; /* (the overlay's bss: 0 at each entry in the level) */
+static dActor_c *coop_wjng_find(int now) {
+    dActor_c *k = coop_wph_ref(&s_wjng.ref);
+    if (k == 0 && (now || (u32)(s_w.s.F - s_wjng.findF) >= COOP_WPH_SCAN)) {
+        s_wjng.findF = s_w.s.F;
+        k = dActor_c::find_with_actor_id(PROFILE_JANGO, 0);
+        coop_wph_ref_set(&s_wjng.ref, k);
+        s_wjng.cnode = 0xff; /* (no node flown to yet) */
+    }
+    return k;
+}
+static void *coop_wjng_rec(int c) {
+    if (c == 1)
+        return s_fly_path_state;
+    if (c == 2)
+        return s_circle_state;
+    if (c == 3)
+        return s_swoop_state;
+    return s_hurt_state;
+}
+static int coop_wjng_code(const daJango_c *k) {
+    int c;
+    for (c = 1; c <= 4; c++)
+        if (k->m_state == coop_wjng_rec(c))
+            return c;
+    return 0; /* (none of those: its rise is never entered) */
+}
+/* the node its circle is at (m_path_node_pos: the node it reached, as it is) */
+static u8 coop_wjng_reach(const daJango_c *k) {
+    PathRef path;
+    FxVec3 n;
+    int i;
+    path.from_id(k->mPathId);
+    for (i = 0; i < 4; i++) {
+        path.get_node(n, i);
+        if (n.x == k->m_path_node_pos.x && n.z == k->m_path_node_pos.z)
+            return (u8)i;
+    }
+    return (u8)k->m_path_node_index;
+}
+static void coop_wjng_frame(void) {
+    daJango_c *k;
+    int c;
+    CoopWorldEv e;
+    if (!s_w.on) {
+        s_wjng.told = s_wjng.heard = 0;
+        return;
+    }
+    k = (daJango_c *)coop_wjng_find(0);
+    if (k == 0)
+        return;
+    c = coop_wjng_code(k);
+    if (c == 1)
+        s_wjng.cnode = (u8)k->m_path_node_index;
+    if (coop_world_decides((const dActor_c *)k)) {
+        s_wjng.heard = 0;
+        if (s_wjng.told && c == s_wjng.st && (u8)k->m_path_node_index == s_wjng.node &&
+            (u32)(s_w.s.F - s_wjng.tellF) < COOP_WJNG_AGAIN)
+            return;
+        MI_CpuClear8(&e, sizeof(e));
+        e.type = COOP_WEV_LEVEL;
+        e.wid = coop_world_wid(k);
+        e.arg[0] = COOP_WJNG_KEY;
+        e.arg[1] = (u8)c;
+        e.arg[2] = (u8)k->m_path_node_index;
+        e.arg[3] = k->m_rise_to_far_node;
+        e.arg[4] = coop_wjng_reach(k);
+        e.arg[5] = (u8)k->m_state_param;
+        e.arg[6] = (u8)(k->m_state_param >> 8);
+        if (coop_world_send(&e)) {
+            s_wjng.st = (u8)c;
+            s_wjng.node = e.arg[2];
+            s_wjng.told = 1;
+            s_wjng.tellF = s_w.s.F;
+        }
+        return;
+    }
+    s_wjng.told = 0;
+    if (s_wjng.heard == 0 || c != 2)
+        return;
+    if (s_wjng.heard == 1 && s_wjng.cnode != s_wjng.hnode) {
+        k->m_path_node_index = s_wjng.hnode; /* (ours circling elsewhere than its decider's way: there) */
+        k->m_rise_to_far_node = 0;
+        k->change_state(s_fly_path_state);
+        return;
+    }
+    if (k->m_state_timer < 2)
+        k->m_state_timer = 2; /* (its circle left at its decider's word alone) */
+    k->m_path_pick_tick = 1;  /* (change_target: no pick of its own) */
+}
+static int coop_wjng_level_in(const CoopWorldEv *e) {
+    daJango_c *k;
+    int c, h;
+    if (e->arg[0] != COOP_WJNG_KEY)
+        return 0;
+    k = (daJango_c *)coop_wjng_find(1);
+    if (k == 0 || coop_world_wid(k) != e->wid || coop_world_decides((const dActor_c *)k))
+        return 1;
+    h = e->arg[1];
+    c = coop_wjng_code(k);
+    s_wjng.heard = (u8)h;
+    s_wjng.hnode = e->arg[2];
+    if (h < 1 || h > 3 || c < 1 || c > 3)
+        return 1; /* (a hurt: the core's hits play it on each copy) */
+    if (h == 2 && c == 1) {
+        k->m_path_node_index = e->arg[4]; /* (its decider circling: ours flies to that node first) */
+        return 1;
+    }
+    if (h == 1 && c == 2 && s_wjng.cnode == e->arg[2])
+        return 1; /* (ours there first: it waits for its decider, circling) */
+    k->m_path_node_index = e->arg[2];
+    if (h != c) {
+        k->m_rise_to_far_node = e->arg[3]; /* (read by its fly_path's entry; mid-flight, its rise is its own) */
+        k->change_state(coop_wjng_rec(h));
+        if (h == 3)
+            k->m_state_param = (s16)(e->arg[5] | e->arg[6] << 8); /* (its decider's turn, not ours at random) */
+    }
+    return 1;
+}
+CoopLvPkg coop_lv16_wph = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, 0, coop_wjng_frame, 0, coop_wjng_level_in, 0, 0, 0};
+#pragma section coop_lv16 end

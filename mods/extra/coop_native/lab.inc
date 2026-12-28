@@ -173,6 +173,13 @@ static void coop_lab_tick(void) {
                    the count at 8, the first one's number 9, past its btp's 9 frames (btp_apply_frame's
                    OS_Terminate: BOT-NAV's cx9, Bowser in the Dark World alone after its 8 reds, l47lean) */
                 MI_CpuClear8(g_num_red_coins, COOP_MAX_PLAYERS);
+                /* ...its silver stars' and coins' counts too, as a death's return clears them: the silver ones'
+                   kept at 5, the replay's silver stars' star came out at once (its run_idle: their sum at 5) and
+                   its five silver ones counted for nothing (power_star.cpp: none past 5); the coins kept past 100,
+                   the replay's first coin brought the 100 coin star out (its event bit cleared above, the count
+                   not: coin.cpp) (a bot's replay of the same level, h1 -> h2) */
+                MI_CpuClear8(g_num_stage_stars, COOP_MAX_PLAYERS);
+                MI_CpuClear8(g_num_coins, COOP_MAX_PLAYERS * sizeof(short));
             }
             load_level_no_return((int)(a & U8_MAX), (a >> 8) & U8_MAX, (u32)(int)(((a >> 16) & U8_MAX) - 1), 0);
             if (a >> 24 & 1) {

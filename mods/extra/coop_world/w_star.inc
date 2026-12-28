@@ -433,10 +433,18 @@ static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
 /* (WP-S 28/12, the coordinator: its fall in a pit) the silver star a hurt drops, our copy of another's (made: its
    dyn.inc line's): a free marker of its own, as its maker's has (drop_star's seek_new_marker; gate 1: no number; none
    free, none, as there), so its own fall in a pit puts it back on a marker (return_to_home) and not out, its maker's
-   snapshots then on its maker's */
-static void coop_wps_sdrop_born(dActor_c *a, dActor_c *, int made) {
-    if (made)
+   snapshots then on its maker's. And (WP-S 28/12, BOT-S6's s83 on l58) the star off its maker's count here at once,
+   as there (drop_star's give_vs_stars -1): its blob brings it ~2 s later, and no blob comes in for 150 frames after
+   a change of the silver stars counted here (coop_peer_counters): ours taking it within those 2 s counted it twice
+   for 5 s (the HUD's silver stars; at a 5th, the sphere's star out here alone). Its blob's count after: the same (a
+   set). Its SPAWN later than that blob (a long loss): one too few here till its next blob */
+static void coop_wps_sdrop_born(dActor_c *a, dActor_c *p, int made) {
+    if (made && p != 0) {
+        s8 *c = &g_num_stage_stars[((daPly_c *)p)->m_player_no];
         ((daStar_c *)a)->seek_new_marker(0, 1);
+        if (*c > 0)
+            --*c;
+    }
 }
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     u32 idf = e->arg[1];

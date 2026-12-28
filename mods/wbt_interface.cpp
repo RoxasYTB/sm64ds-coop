@@ -345,25 +345,33 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     {   /* (st_walk_main's update_run_dust: its owner's stick at full tilt, with the touch screen or the dash button,
            is what puts its run animation on it (update_walk_anim, no m_is_walk_pace): below 36 each frame, from 0, and
            the touch screen's 15 frames once past 38 (its m_state_wait_timer, counted down each frame as behavior
-           does, and its m_state_arg till below 28), taken for the dash button's too: not known here) */
+           does, and its m_state_arg till below 28, set anew at each entry into st_walk as st_walk_init does), taken
+           for the dash button's too: not known here) */
+        s32 k = p->scale_by_char_factor(FX32_ONE), k36 = 36 * k;
         u8 *rt = COOP_ECHO_RT + a;
-        s32 k = p->scale_by_char_factor(FX32_ONE);
-        if (rt[0] != 0)
-            rt[0]--;
-        if (st == (u32)&st_walk && (anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SU_RUN) &&
-            !p->m_is_in_shallow_water && g_sub_sound_id != NCS_BGM_MUGEN) {
-            if (h < 36 * k)
-                dust = 1;
-            if (rt[4] != 0) {
-                if (rt[0] != 0)
+        u32 t = rt[0], arm = rt[4];
+        if (t != 0)
+            t--;
+        if (st == (u32)&st_walk) {
+            if (was != st)
+                arm = (u32)(k36 - h) >> 31; /* (st_walk_init's m_state_arg, at each entry: h > 36) */
+            if ((anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SU_RUN) && !p->m_is_in_shallow_water &&
+                g_sub_sound_id != NCS_BGM_MUGEN) {
+                if (h < k36)
                     dust = 1;
-                if (h < 28 * k)
-                    rt[4] = 0;
-            } else if (h > 38 * k) {
-                rt[0] = 16;
-                rt[4] = 1;
+                if (arm != 0) {
+                    if (t != 0)
+                        dust = 1;
+                    if (h < 28 * k)
+                        arm = 0;
+                } else if (h > 38 * k) {
+                    t = 16;
+                    arm = 1;
+                }
             }
         }
+        rt[0] = (u8)t;
+        rt[4] = (u8)arm;
     }
     if (dust) {
         if (p->m_is_mega)
@@ -405,13 +413,12 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
 }
 
 /* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out,
-   the notes, and the wrappers COOP_OPT_NATIVE_DIRECT never calls: 112): a mods/ unit keeps its retail size,
-   and its neighbours their places (COOP_OPT_NATIVE_DIRECT 0, never built: those wrappers back, 312 over) */
+   the notes, and the wrappers COOP_OPT_NATIVE_DIRECT never calls: 84): a mods/ unit keeps its retail size,
+   and its neighbours their places (COOP_OPT_NATIVE_DIRECT 0, never built: those wrappers back, 340 over) */
 asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 #else
 /* on the puppet's console: the same effects, at the puppet */

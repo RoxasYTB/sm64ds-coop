@@ -152,6 +152,8 @@
 #include "engine/math/matrix_stack.h"
 #include "game/actors/enemy/snufit.h" /* (the Snufits: their levels' packages, at the end) */
 #include "game/actors/enemy/skeeter.h" /* (the Skeeters: their levels' packages, at the end) */
+#include "game/actors/enemy/bill_blaster.h" /* (the Bill Blasters: WF's walls' package, DDD's Skeeters') */
+#include "game/actors/enemy/bullet_bill.h"
 #endif
 
 #pragma thumb on /* (as the world core: half the bytes; nothing here is hot) */
@@ -1169,10 +1171,47 @@ extern "C" void coop_wpc_event(dActor_c *a, const CoopWorldEv *e) {
         break;
     }
 }
+/* ---- (WP-C 28/12, the coordinator 12:26, B's study 12:38) the Bill Blasters (BK_KILLER_DAI, bill_blaster.cpp: WF
+   2, DDD 3, placed nowhere else). Each console's fired its own Bullet Bill (KILLER, param 0: no other code spawns
+   one) once the one before was gone and its closest player, puppets too, stood 800-1500 before it, within 45
+   degrees; each Bill chased its own console's closest player: two players near one saw two Bills. Born shared
+   now. The launcher's class has no state: its decider is the nearest player's console, the one it fires at as a
+   rule, where its Bill is born. The others' is born dead (DEAD: the call site writes in it, its unique id and
+   its launcher) and the core makes their copy at its PLACE. A copy's born gives it its course (made with no
+   rotation, its m_angle 0, put back over its m_prev_angle at its behavior's end) and its launcher both ways:
+   the copy's wall test passes that launcher's own mesh, as its decider's Bill's does, and that launcher waits
+   for the copy's end (find_with_id) as the decider's waits for its Bill. Born dead again only between the cone's
+   first frame and the copy's coming, about one latency. Its place and course its decider's snapshots (the born
+   water bombs' class), each console's chase between two. In both levels' overlays, no line of their own (WF's
+   walls' package, DDD's Skeeters'): arena unchanged ---- */
+#define COOP_BKD_PARTS(nn)                                                                                        \
+    static void coop_lv##nn##_klr_born(dActor_c *a, dActor_c *parent, int made) {                               \
+        if (!made)                                                                                                \
+            return; /* (ours: the spawn's course; its launcher the call site's) */                                \
+        a->m_angle.y = a->m_prev_angle.y;                                                                         \
+        if (parent != 0 && parent->actor_id_value == PROFILE_BK_KILLER_DAI) {                                     \
+            ((daObjBkKillerdai_c *)parent)->m_spawned_unique_id = a->unique_id;                                   \
+            ((daKlr_c *)a)->m_launcher = parent;                                                                  \
+        }                                                                                                         \
+    }                                                                                                             \
+    static CoopWorldClass s_lv##nn##_bkd_class = {PROFILE_BK_KILLER_DAI, 0, COOP_WCF_NEAREST, 0, 0, 0, 0};       \
+    static CoopWorldClass s_lv##nn##_klr_class = {PROFILE_KILLER, COOP_WSNAP_POS, COOP_WCF_DYN,                  \
+                                                  coop_world_put_pos, coop_world_take_pos, 0, 0};                 \
+    static const CoopWorldClass *coop_lv##nn##_bkd_cls(u16 profile) {                                            \
+        return profile == PROFILE_BK_KILLER_DAI ? &s_lv##nn##_bkd_class                                          \
+               : profile == PROFILE_KILLER      ? &s_lv##nn##_klr_class                                          \
+                                                : 0;                                                              \
+    }                                                                                                             \
+    static CoopWorldDyn s_lv##nn##_klr_dyn[] = {                                                                  \
+            {PROFILE_KILLER, COOP_WDF_MAKE | COOP_WDF_DEAD | COOP_WDF_PLACE, 0, 0, coop_lv##nn##_klr_born, 0,     \
+             0xffff, 0, 0, 0, 0, 0},                                                                              \
+            {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};                                                                \
+    static CoopLvTab s_lv##nn##_klr_tab = {s_lv##nn##_klr_dyn};
 /* ---- no lockstep, Whomp's Fortress only: the walls a shot breaks, in WF's overlay (CORE-API.md §10:
    its CoopLvPkg's class for BK_KABE00/01 and its frame; out of WF none of it runs, nor exists) ---- */
 extern CoopLvPkg coop_lv07_cannon; /* (coop_world/lv_pkgs.inc's line) */
 #pragma section coop_lv07 begin /* (declared in coop_world.h) */
+COOP_BKD_PARTS(07) /* (the Bill Blasters: their class, their Bills' line) */
 typedef void (*CnnWallFn)(dActor_c *wall, dActor_c *other);
 static u16 s_wall_w[2]; /* (its bss: 0 at each load) walls our shot broke whose CNN_WALL found the core's
                            queue full, their id + 1: again */
@@ -1221,7 +1260,7 @@ static void cnn_wall_event(dActor_c *a, const CoopWorldEv *e) {
 }
 static CoopWorldClass s_wall_class = {PROFILE_BK_KABE00, 0, 0, 0, 0, cnn_wall_event, 0}; /* (not const) */
 static const CoopWorldClass *cnn_wall_cls(u16 profile) {
-    return profile == PROFILE_BK_KABE00 || profile == PROFILE_BK_KABE01 ? &s_wall_class : 0;
+    return profile == PROFILE_BK_KABE00 || profile == PROFILE_BK_KABE01 ? &s_wall_class : coop_lv07_bkd_cls(profile);
 }
 static void cnn_wall_frame(void) {
     int k;
@@ -1238,7 +1277,8 @@ static void cnn_wall_frame(void) {
             cnn_wall_hook(e);
     }
 }
-CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, cnn_wall_cls, cnn_wall_frame, 0, 0, 0, 0, 0};
+CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, cnn_wall_cls, cnn_wall_frame, 0, 0, 0, 0, 0,
+                             0, &s_lv07_klr_tab};
 #pragma section coop_lv07 end
 
 /* ---- (WP-C, the coordinator 28/12: the fish) A school (a FISH spawner's fish, born in play) comes
@@ -1489,7 +1529,7 @@ COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
    COOP_WCLK_STOPPED never holds for it, its behavior stops itself from OFF_SCREEN) goes at its decider's
    snapshots and at each take, every copy swims and is drawn wherever it is, as the fish spawners. (Not sent
    while it stood instead: the other's swam on with no correction, a jump when it ran.) ---- */
-#define COOP_MNB_PKG(nn, lv)                                                                                      \
+#define COOP_MNB_PKG(nn, lv, more, tab) /* (more: its level's other classes, of profile; tab its lines) */       \
     static void coop_lv##nn##_mnb_take(dActor_c *a, const u8 *d, s32 age) {                                      \
         coop_world_take_pos(a, d, age);                                                                           \
         a->m_prev_angle.y = a->m_angle.y;                                                                         \
@@ -1505,15 +1545,16 @@ COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
                                                   coop_world_put_pos, coop_lv##nn##_mnb_take, 0,                  \
                                                   coop_lv##nn##_mnb_want};                                        \
     static const CoopWorldClass *coop_lv##nn##_mnb_cls(u16 profile) {                                            \
-        return profile == PROFILE_MENBO ? &s_lv##nn##_mnb_class : 0;                                              \
+        return profile == PROFILE_MENBO ? &s_lv##nn##_mnb_class : more;                                           \
     }                                                                                                             \
-    CoopLvPkg coop_lv##nn##_mnb = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_lv##nn##_mnb_cls, 0, 0, 0, 0, 0, 0, 0, 0};
+    CoopLvPkg coop_lv##nn##_mnb = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_lv##nn##_mnb_cls, 0, 0, 0, 0, 0, 0, 0, tab};
 extern CoopLvPkg coop_lv18_mnb, coop_lv21_mnb; /* (lv_pkgs.inc's lines) */
 #pragma section coop_lv18 begin
-COOP_MNB_PKG(18, SUBLEVEL_WATER_LAND)
+COOP_BKD_PARTS(18) /* (DDD's Bill Blasters, above) */
+COOP_MNB_PKG(18, SUBLEVEL_WATER_LAND, coop_lv18_bkd_cls(profile), &s_lv18_klr_tab)
 #pragma section coop_lv18 end
 #pragma section coop_lv21 begin
-COOP_MNB_PKG(21, SUBLEVEL_WATER_CITY)
+COOP_MNB_PKG(21, SUBLEVEL_WATER_CITY, 0, 0)
 #pragma section coop_lv21 end
 #endif
 

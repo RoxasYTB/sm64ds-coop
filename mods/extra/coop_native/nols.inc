@@ -15,6 +15,7 @@
    killed here as soon as they are read. The world transfer does not run. */
 #if COOP_NOLS
 #include "coop_world.h"
+#include "game/actor/enemy.h" /* (dEnemyBase_c::m_death_state: coop_world_gone_in) */
 static void coop_gone_apply(int w, u32 bits); /* (boss_arena.inc) */
 static u32 *coop_gone_row(void);              /* (title.inc) */
 static void coop_sync_spawn(CoopSyncMember *pm); /* (players.inc) */
@@ -99,15 +100,28 @@ static void coop_nols_gone_scan(void) {
             }
     }
 }
+/* (B 28/12, G7b's word) the enemies whose death plays out in dEnemyBase_c::update_death, and whose death bit
+   is set only at its end (enemy.cpp: stomped, knocked back, burnt): a KILL comes once theirs is done. Bits from
+   PROFILE_KURIBO on: the Goombas (200-202), the Koopas (203, 204), Mr. Blizzard (223), the Skeeter (230) */
+#define COOP_NOLS_DIES 0x4080001fu
 extern "C" void coop_world_gone_in(int did) {
     int k;
     s32 at = s_sync.F;
+    dActor_c *a;
+    u32 p;
     if (did < 0) { /* (~its did: due at our next scan, taken by a puppet's tongue, coop_w_play) */
         did = ~did;
         at -= COOP_NOLS_KILL_LATER;
     }
     if ((u32)did >= 512)
         return;
+    /* one of those not dying here: the HIT replayed here played no death (G7b's verdict missed, or it never
+       came), and nothing will. Due at our next scan, not 60 frames on (WF 5 4J's Goomba did 69 stood 1.97 s at
+       three consoles, BOT-S1 s1zj; TTM's did 1 and 2 1.7 s at their decider, BOT-S4, both l55lean) */
+    a = coop_world_find((CoopWid)did);
+    if (a != 0 && (p = (u32)(a->actor_id_value - PROFILE_KURIBO)) < 32 && (COOP_NOLS_DIES >> p & 1) &&
+        ((const dEnemyBase_c *)a)->m_death_state == 0)
+        at = s_sync.F - COOP_NOLS_KILL_LATER;
     g_coop_nols_st[1]++;
     for (k = 0; k < s_nols_g.n; k++)
         if (s_nols_g.did[k] == did)

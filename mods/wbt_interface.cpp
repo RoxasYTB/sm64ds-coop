@@ -289,7 +289,7 @@ static void coop_echo_pound(daPly_c *p) {
 #define COOP_E_AIR 0  /* its copy's m_is_airborne, last frame (bit 1) and the frame before (bit 0) */
 /* (4, 8: free) */
 #define COOP_E_SH 12  /* its copy's m_is_in_shallow_water, last frame */
-#define COOP_E_FR 16  /* its copy's body frame, last frame */
+#define COOP_E_FR 16  /* its truth's body frame, last frame */
 #define COOP_E_WET 20 /* not 0 from its copy's st_swim (or metal or mega under water) till it is out of the water: its swim
                          trail's frames left, plus one */
 #define COOP_E_DC 24  /* its dash charge standing (m_state_work, up to 30), then its boost walking (m_dash_boost_timer,
@@ -334,9 +334,9 @@ static int coop_echo_probe(daPly_c *p, int water) {
     }
     return r;
 }
-/* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
+/* (in coop_g7a_expose's place there, its arguments and its truth's frame: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
-extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
+extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
     int a = aid & 3, ball = p->m_is_balloon; /* (coop_g7a_powers put it: its owner's, last frame) */
     u8 *e = COOP_ECHO_E + a;
     int air = e[COOP_E_AIR] >> 1;
@@ -466,9 +466,11 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     {   /* (its steps, after its water's probe: their drops at its surface. Frames 4 and 19 of its walk, run, soft
            step or sunk walk, as update_walk_anim's will_hit_frame; st_walk, and a dash's start in st_wait; and as it
            carries something, update_carry_walk_anim's: st_hold_light and st_hold_heavy, their walk, Wario's run, the
-           heavy walk. A copy's frame is its truth's carried on at speed 1: passed since its last frame, its loop's
-           end too, not a few frames back) */
-        u32 f = (u32)m->curr_frame >> 12, w = e[COOP_E_FR], fw = f - w;
+           heavy walk. Its truth's own frame (afr), passed since its last frame, its loop's end too, not a few frames
+           back: not the copy's, its truth's carried on by its age at speed 1, ahead of a slow walk's, that passed 4
+           or 19 its truth left its walk before, or passed one again after an older truth: the copy of Mario at a door
+           in BBH's shallow water, the castle's fountain) */
+        u32 f = afr >> 4, w = e[COOP_E_FR], fw = f - w;
         e[COOP_E_FR] = (u8)f;
         if (k - COOP_K_WALK < 4 && !mg && /* (st_walk, st_wait, st_hold_light, st_hold_heavy) */
             (anim == PLAYER_ANIM_WALK || anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SOFT_STEP ||
@@ -485,9 +487,10 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
                 ParticleFx::EffectSystem::new_simple(f, p->m_pos.x, p->m_pos.y, p->m_pos.z);
         }
     }
-    if (e[COOP_E_SH] != sh && ab && !mg)
+    if (e[COOP_E_SH] != sh && ab && !(fl & (COOP_WPLY_MEGA | COOP_WPLY_UNDERWATER)))
         ParticleFx::EffectSystem::new_splash(p->m_pos.x, g_water_height, p->m_pos.z);
-    e[COOP_E_SH] = (u8)sh; /* (check_water_entry's splash: in or out of its water in the air) */
+    e[COOP_E_SH] = (u8)sh; /* (check_water_entry's splash: in or out of its water in the air. Not under water: there
+                              its owner's goes off 300 under its surface, its probe's reach, and on again, no splash) */
     if (k != COOP_K_SWIM && p->m_pos.y + FX32_CONST(70) > g_water_height)
         e[COOP_E_WET] = 0; /* (out of its water: above its surface, as when it walks out of it, st_walk; none known
                                  (WATER_HEIGHT_NONE, a level's load) out too) */

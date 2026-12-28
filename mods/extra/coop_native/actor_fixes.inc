@@ -1300,6 +1300,7 @@ static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its 
         *s = (u8)slot;
         p->update_swim_pitch();
         *s = 0;
+        s_fx_hid = 0; /* (its bubbles, out of view here, rise into it: coop_fx_hide's off for its echo, next) */
         return;
     }
     if (st == (u32)&st_land) {
@@ -1380,7 +1381,7 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
-        coop_fx_echo(p, pm->aid, t->st); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
+        coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
         coop_echo_leaves(p, t); /* (its leaves down a tree) */
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from

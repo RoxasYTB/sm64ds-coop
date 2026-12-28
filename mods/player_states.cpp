@@ -2812,14 +2812,16 @@ void daPly_c::update_pos_with_surface_forces(dCc_c *clsn) {
     clamp_swim_height();
 }
 
-/* Surface type 18, tested from check_ground_events: with fewer than 80 stars (or any character
- * but Mario) shifts the player and the camera (dCamera_c::warp, whose only caller this is)
- * by the constant s_endless_stairs_offset, then re-probes the ground below. */
+/* Surface type 18, tested from check_ground_events: with fewer than 80 stars shifts the player and
+ * the camera (dCamera_c::warp, whose only caller this is) by the constant s_endless_stairs_offset,
+ * then re-probes the ground below. sm64ds-coop 1.4 (the user's choice of 28/12, #63's ending for all):
+ * every character with 80 stars climbs out to Bowser in the Sky, in co-op and alone (retail: Mario's
+ * form only, create_param; the ending's hero stays Mario). */
 int daPly_c::loop_endless_stairs() {
     extern dCamera_c *g_camera;
     FxVec3 pos;
     FxVec3 off;
-    if (count_stars() < ENDLESS_STAIRS_STAR_COUNT || create_param != PLAYER_CHAR_MARIO) {
+    if (count_stars() < ENDLESS_STAIRS_STAR_COUNT) {
         VEC_Add(&m_pos, &s_endless_stairs_offset, &m_pos);
         off.x = s_endless_stairs_offset.x;
         off.y = s_endless_stairs_offset.y;

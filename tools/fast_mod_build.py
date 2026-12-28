@@ -681,11 +681,14 @@ def coopx_final(text):
 # for no resident byte: coop_ov078 in OV078, bank 2's second (BoB's: King Bob-omb's, coop_world/w_b2.inc),
 # coop_ov094 in OV094, bank 5's first (TTM's: the Ukiki's, coop_world/w_mount.inc), and LLL's Big Bully in
 # coop_ov064 (bank 0's third, LLL's: coop_world/w_b4_lv.inc). Code only too: the level's data stays in it.
+# (dead, l53) coop_ov090 in OV090, bank 4's second (DDD's and WDW's, the manta ray's own): DDD's water rings
+# (coop_world/w_star_rings.inc).
 OV_SECTIONS = (("OV075", ".coop_rmui", "        . = ALIGN(32);\n        OV075_BSS_START = .;"),
                ("OV075", ".coop_rmui_bss", "        . = ALIGN(32);\n        OV075_BSS_END = .;"),
                ("OV064", ".coop_ov064", "        . = ALIGN(32);\n        OV064_BSS_START = .;"),
                ("OV007", ".coop_ov007", "        . = ALIGN(32);\n        OV007_BSS_START = .;"),
                ("OV078", ".coop_ov078", "        . = ALIGN(32);\n        OV078_BSS_START = .;"),
+               ("OV090", ".coop_ov090", "        . = ALIGN(32);\n        OV090_BSS_START = .;"),
                ("OV094", ".coop_ov094", "        . = ALIGN(32);\n        OV094_BSS_START = .;"))
 
 

@@ -729,6 +729,7 @@ CoopLvPkg coop_lv09_wps = {COOP_LV_MAGIC, SUBLEVEL_KAIZOKU_SHIP, {0, 0, 0}, 0, c
 #define COOP_WPR(n) coop_lv18_##n
 #define COOP_WPT(n) coop_lv18_t_##n
 #define COOP_WPR_MANTA 1
+#define COOP_WPR_BANK 1 /* (dead 28/12) its rings' code in OV090, the manta ray's bank (w_star_rings.inc) */
 #pragma section coop_lv18 begin
 #include "coop_world/w_star_rings.inc"
 #include "coop_world/w_star_tbox.inc"
@@ -745,6 +746,7 @@ CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coo
 #undef COOP_WPR
 #undef COOP_WPT
 #undef COOP_WPR_MANTA
+#undef COOP_WPR_BANK
 
 /* Lethal Lava Land: its puzzle's reward, its pieces' hold (w_star_puzzle.inc) */
 #define COOP_WPZ(n) coop_lv14_z_##n

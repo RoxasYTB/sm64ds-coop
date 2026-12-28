@@ -118,8 +118,9 @@ extern "C" void coop_fix_life_icon_heads(void) {
    most): 4x4 tiles the VS sheet leaves blank (and the key, the stats glyphs
    do not use): 0x180, 0x10d, 0x109, 0x190. */
 static const u16 s_minimap_area[4] = {384, 269, 265, 400};
-static u8 s_minimap_px[32 * 32];
-static u8 s_minimap_cap_px[32 * 32]; /* our cap apart (coop_minimap_cap_row) */
+/* the head's pixels (low nibble); above, our cap apart (coop_minimap_cap_row), or with none apart
+   16 on a pixel of the head's own colours */
+static u8 s_minimap_px[32 * 32] __attribute__((aligned(4)));
 static u8 s_minimap_cap_row;         /* its VS row, 0: none */
 static u16 s_minimap_palette[4][16]; /* each area's row */
 static u16 s_minimap_use[3];     /* the story indices each character's own icons use (0: not known yet) */
@@ -194,30 +195,27 @@ static int coop_minimap_cap_row(const OamEntry *s, int form, const u16 *story) {
     }
     return best;
 }
-static void coop_minimap_put(int area, const u8 *px) {
+static void coop_minimap_put(int area, int sh) { /* (sh: 0 the head, 4 the cap apart) */
     volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
     int xx, yy;
     for (yy = 0; yy < 32; yy++)
         for (xx = 0; xx < 32; xx += 4) {
-            const u8 *q = &px[yy * 32 + xx];
+            u32 q = *(const u32 *)&s_minimap_px[yy * 32 + xx] >> sh & 0x0f0f0f0f;
+            q |= q >> 4;
             obj[(s_minimap_area[area] + (yy >> 3) * 32 + (xx >> 3)) * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] =
-                (u16)(q[0] | q[1] << 4 | q[2] << 8 | q[3] << 12);
+                (u16)((q & 0xff) | (q >> 8 & 0xff00));
         }
 }
 /* cap_row: 0, or the cap's pieces apart (COOP_MINIMAP_CAP_AREA, in VS row cap_row's nearest colours) */
 static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16 *story, int cap_row) {
     u16 *pal = s_minimap_palette[area], use = coop_minimap_use(own), taken;
-    static u8 ownpx[32 * 32]; /* (a pixel of the head's own colours) */
     u8 map[3][16];
     int n, k, w, h, xx, yy;
     MI_CpuClear8(s_minimap_px, sizeof(s_minimap_px));
-    MI_CpuClear8(ownpx, sizeof(ownpx));
     MI_CpuFill8(map, 255, sizeof(map));
     for (k = 0; k < 16; k++)
         pal[k] = story[own * 16 + k];
     taken = use;
-    if (cap_row != 0)
-        MI_CpuClear8(s_minimap_cap_px, sizeof(s_minimap_cap_px));
     for (n = 0; n < 2 && s[n].attr3 != 65535; n++)
         ;
     for (k = n; k >= 0; k--) { /* the last entry is the bottom one */
@@ -234,8 +232,10 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
         for (yy = 0; yy < h; yy++)
             for (xx = 0; xx < w; xx++) {
                 int cx = ax + 16 + xx, cy = ay + 16 + yy, m = coop_minimap_tile(t + (yy >> 3) * 32 + (xx >> 3)), v, j;
+                u8 *o;
                 if (m < 0 || cx < 0 || cx >= 32 || cy < 0 || cy >= 32)
                     continue;
+                o = &s_minimap_px[cy * 32 + cx];
                 v = (s_minimap_story[m * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] >> ((xx & 3) * 4)) & 15;
                 if (v == 0)
                     continue;
@@ -243,10 +243,10 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
                     if ((j = map[row][v]) == 255)
                         map[row][v] = (u8)(j = coop_minimap_near_d((const volatile u16 *)(HW_DB_OBJ_PLTT + cap_row * 32),
                                                                    story[row * 16 + v], 0));
-                    s_minimap_cap_px[cy * 32 + cx] = (u8)j;
+                    *o = (u8)((*o & 15) | j << 4);
                     continue;
                 }
-                if (!mine && ownpx[cy * 32 + cx]) /* (the head's own colours above the cap) */
+                if (!mine && (*o & 16)) /* (the head's own colours above the cap) */
                     continue;
                 if (mine)
                     j = v;
@@ -265,13 +265,12 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
                     }
                     map[row][v] = (u8)j;
                 }
-                s_minimap_px[cy * 32 + cx] = (u8)j;
-                ownpx[cy * 32 + cx] = (u8)mine;
+                *o = (u8)((*o & 0xf0) | j | (mine && cap_row == 0 ? 16 : 0));
             }
     }
-    coop_minimap_put(area, s_minimap_px);
+    coop_minimap_put(area, 0);
     if (cap_row != 0)
-        coop_minimap_put(COOP_MINIMAP_CAP_AREA, s_minimap_cap_px);
+        coop_minimap_put(COOP_MINIMAP_CAP_AREA, 4);
 }
 static u32 coop_minimap_sig(int area) { /* (the VS sheet loaded again over it: its tile r1 c1) */
     volatile u32 *t = (volatile u32 *)(HW_DB_OBJ_VRAM + (s_minimap_area[area] + 33) * 32);

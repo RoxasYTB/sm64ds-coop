@@ -41,6 +41,7 @@ extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overla
 #include "coop_world/lv_test.inc"
 #include "coop_world/w_b2.inc" /* WP-B2: the bosses to grab or to hit (after lv_sections.inc: its level sections; their lines: lv_pkgs.inc) */
 #include "coop_world/w_b1.inc" /* WP-B1: Bowser's three fights (their levels' sections) */
+#include "coop_world/w_rock.inc" /* (B) the Monty Moles' rocks (HMC's and TTM's packages: before theirs) */
 #include "coop_world/w_g7a_lv.inc" /* G7a: SSL's tornado, HMC's star rock, THI's plants' star, SL's snowman, CCM's slide star
                                        (their levels' sections; their hooks in w_wpw.inc, w_b4_lv.inc, w_talk.inc) */
 #include "coop_world/w_wpw.inc" /* WP-W: the level's global states (its level parts: after lv_sections.inc) */

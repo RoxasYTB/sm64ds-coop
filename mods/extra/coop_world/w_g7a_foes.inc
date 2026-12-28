@@ -34,8 +34,8 @@
       what it drew and did (COOP_WEV_STATE: its partner, its coming up and
       facing, its move); a copy does none of it: it hands the turn to nobody
       (its decider's word gives it), comes up by its decider's word only, and
-      once up looks round until its decider's move comes (no rock of its
-      own). By hooks on the mole's own code (ov080: only while a mole is
+      once up looks round until its decider's move comes (its rock then
+      born dead, its decider's copied: B's w_rock.inc). By hooks on the mole's own code (ov080: only while a mole is
       here, OV079 and OV081 share its place).
    The ones that stand still and only answer the nearest player (the piranha
    plants, the Flame Chomp, the coffins, the book generator) have no line:

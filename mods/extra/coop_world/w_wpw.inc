@@ -660,7 +660,8 @@ static void coop_lv13_wpw_frame(void) {
 }
 static int coop_lv13_wpw_level_in(const CoopWorldEv *e) { return coop_lv13_g7a_level_in(e) || coop_lv13_wpw_blevel_in(e); }
 CoopLvPkg coop_lv13_wpw = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, 0, coop_lv13_wpw_frame, 0, coop_lv13_wpw_level_in, 0, 0, 0,
-                           coop_lv13_g7a_clk}; /* (G7a: the rock launchers' gap) */
+                           coop_lv13_g7a_clk, /* (G7a: the rock launchers' gap) */
+                           &s_lv13_rock_tab}; /* (B 28/12, the coordinator's: the Monty Moles' rocks, w_rock.inc) */
 #undef WPW_L
 #undef WPW_SW
 #undef WPW_SW_EV

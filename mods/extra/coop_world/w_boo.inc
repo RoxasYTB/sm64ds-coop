@@ -347,8 +347,21 @@ static void coop_lv12_mgr_born(dActor_c *a, dActor_c *parent, int made) {
     if (m != 0) /* (find_trap's, as its spawner's: that one maybe not yet run here, an unseen spawner culled) */
         t->m_cached_actor_id = m->unique_id;
 }
+/* ---- the library's flying books (SHOOT_BOOK, flying_book.cpp). A BOOK_GENERATOR (4 in the manor) throws one
+   straight on its course every 40 frames and more while its nearest player is within 600 and 45 degrees of its
+   aim: each console threw its own at its own frames (its count from its level's load), two players side by side
+   saw other books. Now its decider's alone (NEAREST: s_lv12_cls), the others' spawn gives 0 (ONE: its result not
+   read); their copy at its place on its course (PLACE: m_prev_angle.y, its flight's), its face turned as its init
+   turns it (DEG(180) past the spawn's rot, none for a copy); it ends by its own code on each console (a wall, the
+   floor, a player: the HIT replayed). A book switch's (one pushed out of order: spawn_shoot_book, param 0 too) stays
+   its pusher's alone, as before: its maker has no wid (its shelf made it, death id -1), so the core leaves it ---- */
+static void coop_lv12_book_born(dActor_c *a, dActor_c *parent, int made) {
+    if (made)
+        a->m_angle.y = (s16)(a->m_prev_angle.y + 0x8000);
+}
 static CoopWorldDyn s_lv12_dyn[] = {
     {PROFILE_TERESA, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv12_mgr_born, 0, 0xffff, B3_MGR_BOO, 0, 0, 0, 0},
+    {PROFILE_SHOOT_BOOK, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv12_book_born, 0, 0xffff, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv12_tab = {s_lv12_dyn};
 /* ---- the merry-go-round's spawner: its count of the Boos it made. Only its decider makes them (ONE); the
@@ -692,16 +705,20 @@ static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
 }
 
 /* ---- the package ---- */
-static CoopWorldClass s_lv12_cls[5] = { /* (the bookshelf, Big Mr. I, the merry-go-round: events only; the tilting floor, the Big Boos) */
+static CoopWorldClass s_lv12_cls[6] = { /* (the bookshelf, Big Mr. I, the merry-go-round: events only; the tilting floor, the Big Boos;
+                                           the book generators: their nearest player's, no state) */
     {PROFILE_BOOKSHELF, 0, 0, 0, 0, coop_lv12_shelf_event, 0},
     {PROFILE_EYEKUN_BOSS, 0, 0, 0, 0, coop_lv12_eye_event, 0},
     {PROFILE_TERESAPIT, B3_PIT_SNAP, COOP_WCF_NEAREST, coop_lv12_pit_put, coop_lv12_pit_take, 0, coop_lv12_pit_want},
     {PROFILE_MERRYGOROUND, 0, COOP_WCF_CLOCK, 0, 0, coop_lv12_mgr_event, 0},
     {PROFILE_BOSS_TERESA, COOP_WSNAP_POS, COOP_WCF_ALWAYS, coop_lv12_big_put, coop_lv12_big_take, coop_lv12_big_event, coop_lv12_big_want},
+    {PROFILE_BOOK_GENERATOR, 0, COOP_WCF_NEAREST, 0, 0, 0, 0},
 };
 static const CoopWorldClass *coop_lv12_cls(u16 profile) {
     if (profile == PROFILE_BOOKSHELF)
         return &s_lv12_cls[0];
+    if (profile == PROFILE_BOOK_GENERATOR)
+        return &s_lv12_cls[5];
     if (profile == PROFILE_TERESAPIT)
         return &s_lv12_cls[2];
     if (profile == PROFILE_MERRYGOROUND)

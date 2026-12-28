@@ -123,10 +123,12 @@ extern "C++" void coop_new_big_splash(fx32 x, fx32 y, fx32 z) {
 }
 #endif
 
+#pragma thumb on
 extern "C++" u32 coop_new_bubble(const FxVec3 &v) {
     coop_particle_note(1, 1, v.x, v.y, v.z, 0, 7); /* kept: the ring stays free for the splashes */
     return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
 }
+#pragma thumb off
 
 #if !COOP_NOLS
 static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) {
@@ -277,7 +279,8 @@ static void coop_echo_pound(daPly_c *p) {
 #define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
 #define COOP_ECHO_RT  ((u8 *)(sWbtBssTail + 0x38))  /* [aid]: its run dust's frames left, [aid + 4]: past 38 */
 #define COOP_ECHO_FR  ((u8 *)(sWbtBssTail + 0x48))  /* [aid]: its copy's body frame, last frame */
-#define COOP_ECHO_WET ((u8 *)(sWbtBssTail + 0x4c))  /* [aid]: 1 from its copy's st_swim till it is out of the water */
+#define COOP_ECHO_WET ((u8 *)(sWbtBssTail + 0x4c))  /* [aid]: 1 from its copy's st_swim (or metal or mega under
+                                                       water) till it is out of the water */
 extern int g_sub_sound_id, g_water_height;
 extern int clps_is_water(int *);
 /* (probe_surfaces' probes at a copy, which runs none: its floor from 160 above it, its sound type back (none: 0),
@@ -421,8 +424,9 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
            ground: behavior's surface effect) */
         coop_echo_probe(p, 1);
         if (st != (u32)&st_swim) {
-            if (!p->m_is_airborne)
-                p->spawn_water_surface_effect(h);
+            if ((fl & (COOP_WPLY_UNDERWATER | COOP_WPLY_MEGA)) != COOP_WPLY_UNDERWATER && !p->m_is_airborne)
+                p->spawn_water_surface_effect(h); /* (under water: behavior's none, but a mega's own,
+                                                     update_mega_water_surface_effect) */
         } else {
             if (!COOP_ECHO_WET[a])
                 p->spawn_water_splash();
@@ -436,6 +440,9 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     if (st != (u32)&st_swim && p->m_pos.y + FX32_CONST(70) > g_water_height)
         COOP_ECHO_WET[a] = 0; /* (out of its water: above its surface, as when it walks out of it, st_walk; none known
                                  (WATER_HEIGHT_NONE, a level's load) out too) */
+    if ((fl & COOP_WPLY_UNDERWATER) && (fl & (COOP_WPLY_METAL | COOP_WPLY_MEGA)))
+        COOP_ECHO_WET[a] = 1; /* (metal or mega at its bottom, st_metal_water_ground: its st_swim, when that ends there,
+                                 comes with no splash; a swimmer is never one) */
     if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && (fl & COOP_WPLY_DIZZY))) {
         p->m_particle1 = (s32)ParticleFx::EffectSystem::New(p->m_particle1, PTCL_DIZZY_STARS,
             v.x << 3, (v.y << 3) + FX32_CONST(80), v.z << 3, 0, 0);
@@ -504,12 +511,9 @@ extern "C" u16 g_life_icon_yoshi[];
 void coop_fix_life_icon(void) {
     volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_PLTT;
     int i, p;
-    for (p = 10; p <= 13; p++) {
-        obj[p * 16 + 14] = GX_RGB(31, 9, 1); /* the scales: every Yoshi's red-orange, the red one's too */
-        obj[p * 16 + 15] = GX_RGB(31, 17, 12);
-    }
-    p = coop_get_local_aid() & 3;
-    p = p == 0 ? 13 : 9 + p;
+    for (p = 10; p <= 13; p++) /* the scales: every Yoshi's red-orange, the red one's too (colours 14 and 15, a word) */
+        *(volatile u32 *)&obj[p * 16 + 14] = GX_RGB(31, 9, 1) | GX_RGB(31, 17, 12) << 16;
+    p = ((coop_get_local_aid() + 3) & 3) + 10; /* (aid 0: row 13, aids 1-3: rows 10-12) */
     for (i = 0; i < 2; i++)
         g_life_icon_yoshi[i * 4 + 2] = (u16)((g_life_icon_yoshi[i * 4 + 2] & OAM_ATTR2_NO_PALETTE) | (p << OAM_ATTR2_PALETTE_SHIFT));
     /* co-op loads the VS minimap sheet: its caps need the VS cap icons (palettes) */

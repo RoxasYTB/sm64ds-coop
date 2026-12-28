@@ -470,19 +470,42 @@ static int coop_lv24_g7a_level_in(const CoopWorldEv *e) {
    with no angle, it gets here what spawn_fireball and the plant gave the first (its speeds, 30 and 10; the plant's
    aim, its heading as PLACE's, its pitch 22.5 degrees), so it flies the same line (KEEPS_HEADING: variant 3, the
    plants' alone), its link's few frames behind. A hit on a player there ends it there and, replayed, here (cc.inc:
-   its wid) */
+   its wid). (l51, B's s5y on THI 1 4J, l48: a copy's trail on two screens 0.5 and 1 s after the first had gone.) A
+   copy began a new flight at its PLACE, where the first was at its tell: its speed 30 again, its distance flown 0,
+   so 1,500 more to fly and the same line done faster. Its flight so far is its drop under its plant's mouth (the
+   plant's m_max_scale x 0x5a, fire_piranha_plant.cpp:424) over sin 22.5 degrees (x 167/64), and its speed the
+   first's after that much (30, 0x999 less a frame, down to 10: piranha_fireball.cpp:257). It ends where the first
+   did, as late as its link (its DESPAWN's): it may outlive that 8 frames, no longer 30 (what a hit on a player at
+   another console ended there and here) */
+#define COOP_G7A_FBL_MOUTH 0x5a /* (fire_piranha_plant.cpp's PKN_MOUTH_HEIGHT) */
+#define COOP_G7A_FBL_STEP 0x999 /* (piranha_fireball.cpp's FPKN_ACCEL_STEP) */
 static void coop_lv24_g7a_fball(dActor_c *a, dActor_c *parent, int made) {
-    (void)parent;
-    if (made) {
-        a->m_angle.y = a->m_prev_angle.y;
-        a->m_angle.x = a->m_prev_angle.x = (s16)DEG(22.5);
-        a->m_horz_speed = FX32_CONST(30);
-        ((daFPknBall_c *)a)->m_target_speed = FX32_CONST(10);
-    }
+    s32 v = FX32_CONST(30), d = 0, w, path = 0;
+    if (!made)
+        return;
+    a->m_angle.y = a->m_prev_angle.y;
+    a->m_angle.x = a->m_prev_angle.x = (s16)DEG(22.5);
+    if (parent != 0 &&
+        (path = parent->m_pos.y + ((daFPkn_c *)parent)->m_max_scale * COOP_G7A_FBL_MOUTH - a->m_pos.y) > 0) {
+        if (path > FX32_CONST(600)) /* (past 1,500 to fly: its end at once; no overflow below) */
+            path = FX32_CONST(600);
+        path = path * 167 >> 6;
+        for (; v > FX32_CONST(10); v = w) {
+            w = v - COOP_G7A_FBL_STEP;
+            if (w < FX32_CONST(10))
+                w = FX32_CONST(10);
+            if ((d += w) > path)
+                break;
+        }
+    } else
+        path = 0;
+    a->m_horz_speed = v;
+    ((daFPknBall_c *)a)->m_distance_flown = path;
+    ((daFPknBall_c *)a)->m_target_speed = FX32_CONST(10);
 }
 COOP_G7A_IBL_BORN(coop_lv24_g7a_ibl)
 static CoopWorldDyn s_lv24_g7a_dyn[] = {
-    {PROFILE_FPAKUN_BALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv24_g7a_fball, 0, 7, 3, 0, 0, 0, 0},
+    {PROFILE_FPAKUN_BALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 8, 0, coop_lv24_g7a_fball, 0, 7, 3, 0, 0, 0, 0},
     COOP_G7A_IBL_LINE(coop_lv24_g7a_ibl),
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv24_g7a_tab = {s_lv24_g7a_dyn}; /* (WP-W's package of THI, coop_lv24_wpw: its tab) */

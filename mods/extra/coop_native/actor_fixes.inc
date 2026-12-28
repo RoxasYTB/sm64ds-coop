@@ -1283,6 +1283,31 @@ static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
                 return;
             }
 }
+/* sm64ds-coop (1.4): a copy's swim pitch, as its owner's. st_swim_main's update_swim_pitch runs on it while its truth
+   is st_swim, by its owner's stick as it came (frame.inc puts it in its slot, as coop_fx_echo's update_run_dust; slot
+   0 after it, as behavior leaves it): its m_prev_angle.x toward it, its m_angle.x, its model's offsets
+   (update_swim_tilt there: no floor nor wall in a copy's m_clsn_flags, its m_angle.z left at 0). Its own were 0
+   always: drawn flat, and its head (its bubbles' test and place) not where its owner's is: at the surface it stayed
+   under the water, bubbles its owner, its head out, never made (the aquarium, DDD's). Flat again out of st_swim
+   (its m_prev_angle.x says it: only this puts one on a copy), as change_state leaves a player (a balloon's height:
+   coop_g7a_powers puts it back after, in coop_fx_echo). Not flat in st_swim_main's entry step: at most 15 frames
+   into the water, its pitch ahead of its owner's that much */
+extern daPly_c::MachineState st_swim;
+static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
+    u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
+    if (st == (u32)&st_swim) {
+        u8 *s = &g_active_player_slot;
+        *s = (u8)slot;
+        p->update_swim_pitch();
+        *s = 0;
+    } else if (a[3] != 0) {
+        s32 *o = &p->m_model_offset_y; /* (its y, then its z: player_actor.h) */
+        a[3] = 0;
+        a[0] = 0;
+        o[0] = 0;
+        o[1] = 0;
+    }
+}
 #else
 #define COOP_G7A_FREE(p) 0
 #endif
@@ -1347,6 +1372,7 @@ int coop_puppet_behavior(daPly_c *p) {
         if (pm->rxv[COOP_NS_AT(t->f)].f == t->f)
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
+        coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
         coop_fx_echo(p, pm->aid, t->st); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
         coop_echo_leaves(p, t); /* (its leaves down a tree) */
 #endif

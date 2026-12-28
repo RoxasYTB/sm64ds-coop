@@ -13,7 +13,10 @@ extern CoopLvPkg coop_lv14_b4, coop_lv19_b4;
 #define COOP_B4_BB_THREE 3 /* (big_bully.cpp's BDONKETU_NUM_BULLIES) its three beaten: it falls from the sky */
 #define COOP_B4_BB_DOWN  4 /* (BDONKETU_BOSS_PHASE) landed: it fights */
 
-#pragma section coop_lv14 begin
+/* (dead, l45) the Big Bully's code in OV064, the Bullies' bank, LLL's (stage_scene.cpp s_level_actor_banks:
+   loaded and dropped with LLL's overlay; tools/fast_mod_build.py OV_SECTIONS), not in LLL's overlay: its
+   room in the level slot. Code only: its data (s_lv14_b4_cls, s_lv14_b4_gen and _told, the package) in LLL's */
+#pragma section coop_ov064 begin
 /* ======== the Big Bully (daBDonketu_c) and its three ======== */
 /* the Big Bully's k here, still on its feet (0: gone, or falling already) */
 static daOts_c *coop_lv14_b4_minion_find(daOts_c *boss, int k) {
@@ -111,6 +114,8 @@ static void coop_lv14_b4_event(dActor_c *a, const CoopWorldEv *e) {
     }
     coop_b4_bully_in(b, e, 0);
 }
+#pragma section coop_ov064 end
+#pragma section coop_lv14 begin
 static CoopWorldClass s_lv14_b4_cls = {PROFILE_BOSS_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put,
                                         coop_lv14_b4_take, coop_lv14_b4_event, coop_b4_want};
 static const CoopWorldClass *coop_lv14_b4_cls(u16 profile) { return profile == PROFILE_BOSS_DONKETU ? &s_lv14_b4_cls : 0; }
@@ -118,6 +123,8 @@ static const CoopWorldClass *coop_lv14_b4_cls(u16 profile) { return profile == P
    where it fell already, it finds nothing to do), the boss beaten. 1: the queue was full, the rest
    next frame */
 static u8 s_lv14_b4_gen, s_lv14_b4_told; /* (bss: 0 at each load) the member it is for, the events out */
+#pragma section coop_lv14 end
+#pragma section coop_ov064 begin /* (OV064 too: above) */
 static int coop_lv14_b4_tell(void) {
     dActor_c *a;
     u8 arg[8];
@@ -169,6 +176,8 @@ static void coop_lv14_b4_frame(void) {
     coop_b4_bully_put(a, d);
     coop_b4_snap_out(d, COOP_B4_BSNAP);
 }
+#pragma section coop_ov064 end
+#pragma section coop_lv14 begin
 CoopLvPkg coop_lv14_b4 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv14_b4_cls, coop_lv14_b4_frame, 0,
                           coop_lv14_eye_in /* (WP-B3: a Mr. I's blink, w_boo_eye.inc) */, 0, 0, 0};
 #pragma section coop_lv14 end

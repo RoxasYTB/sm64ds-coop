@@ -463,6 +463,12 @@ static char *k_b2_kbo_st[B2_KST_N] = {s_inactive_state, s_intro_talk_state, s_ac
 /* on his feet, walking on his own: a hit lands there, a grab takes him */
 #define B2_KBO_FREE (B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(THROW_BOMB) | B2_KM(ACTIVATE) | B2_KM(DAMAGED) | B2_KM(GET_UP))
 #define B2_KBO_HANDS (B2_KM(GRAB_PLAYER) | B2_KM(CARRY_PLAYER) | B2_KM(THROW_PLAYER)) /* (a player in his hands) */
+/* (dead, l45) his code, from here to coop_lv06_b2_test, in OV078, his own bank, BoB's (stage_scene.cpp
+   s_level_actor_banks: loaded and dropped with BoB's overlay; tools/fast_mod_build.py OV_SECTIONS), not in
+   BoB's overlay: its room in the level slot. Code only: his data, above and below, stays in BoB's */
+#pragma section coop_lv06 end
+#pragma define_section coop_ov078 ".coop_ov078" ".coop_ov078_bss" RWX
+#pragma section coop_ov078 begin
 static int coop_b2_kbo_st(daBombking_c *k) { /* (B2_KST_N: none of them) */
     int j;
     for (j = 0; j < B2_KST_N && (char *)k->m_state != k_b2_kbo_st[j]; j++)
@@ -735,6 +741,8 @@ static void coop_lv06_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     coop_b2_kbo_force((daBombking_c *)a, s, hp);
 }
 #endif
+#pragma section coop_ov078 end
+#pragma section coop_lv06 begin
 static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,
                                coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test)};
 B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)

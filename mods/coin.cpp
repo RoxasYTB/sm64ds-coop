@@ -532,10 +532,15 @@ int daCoin_c::check_player_hit() {
  *   collected, even with our player gone from it, unless ours already).
  * - Another's: our copy ends (its death table bit, coop_sync_kill: once let go, in a Yoshi's
  *   mouth or on its tongue), with no sound, heal, life or count here (its taker's console has
- *   them, its blob its count; a silver star: WP-S's TAKEN ends our copy, w_star.inc). A red coin
- *   still in its brick here (its taker's hit on the brick not played yet): the brick holds itself
- *   instead, so its break later neither touches the coin gone nor makes coins of its own
- *   (brick_block.cpp: notify_linked_actor, spawn_coins with no linked actor). A red coin's
+ *   them, its blob its count; a silver star: WP-S's TAKEN ends our copy, w_star.inc). A coin's
+ *   sparkle shows here too, as at its taker's: its disappear timer 0, its end puts it up
+ *   (cleanup_resources, PTCL_ITEM_VANISH, effect 210; a placed coin's timer is 210 from its
+ *   init, never counted down at rest: none here before, SYNC-FX on BOT-S6 s38, PSS 4J). A red
+ *   coin still in its brick here (its taker's hit on the brick not played yet): the brick holds
+ *   itself instead, so its break later neither touches the coin gone nor makes coins of its own
+ *   (brick_block.cpp: notify_linked_actor, spawn_coins with no linked actor). Any brick linked
+ *   to it, with no test of m_in_brick_block: only its brick ever is (link_to_block), and once
+ *   broken that one has done with it (notify_linked_actor on itself: nothing). A red coin's
  *   number shows here too (the 1.4's rule: what is seen is the same, but the camera and its
  *   taker's HUD; BOT-S5 s5s TTC 6, at its taker's only): collect_red_coin's, all players'
  *   red coins with this one (its taker's count here comes with its blob, up to 2.5 s on), at
@@ -546,20 +551,21 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc, C++) */
 extern "C" int coop_take_in(dActor_c *a, int aid) {
     daPly_c *p = coop_world_player(aid);
     dActor_c *b = 0;
-    u32 k = a->actor_id_value;
-    if (k - PROFILE_COIN >= 3u && k != PROFILE_ONEUPKINOKO && k != PROFILE_SILVER_STAR)
+    u32 k = a->actor_id_value, c = k - PROFILE_COIN; /* (c: 0-2 a coin, 1 a red one) */
+    if (c >= 3u && k != PROFILE_ONEUPKINOKO && k != PROFILE_SILVER_STAR)
         return 0;
     if (a->should_be_killed == 0) {
         if (p == g_players[0]) {
             if (k != PROFILE_SILVER_STAR || ((daStar_c *)a)->m_player == 0)
                 a->on_turn_into_egg(*p);
         } else if (k != PROFILE_SILVER_STAR) {
-            if (k == PROFILE_RED_COIN) {
+            if (c < 3u)
+                ((daCoin_c *)a)->m_disappear_timer = 0;
+            if (c == PROFILE_RED_COIN - PROFILE_COIN) {
                 a->spawn_number(a->m_pos, (u32)num_red_coins() + 1, 0, 0, 0);
-                if (((daCoin_c *)a)->m_in_brick_block)
-                    while ((b = dActor_c::find_with_actor_id(ACTOR_BLOCK_L, b)) != 0)
-                        if (((daObjBlockL_c *)b)->m_linked_actor == a)
-                            ((daObjBlockL_c *)b)->m_linked_actor = b;
+                while ((b = dActor_c::find_with_actor_id(ACTOR_BLOCK_L, b)) != 0)
+                    if (((daObjBlockL_c *)b)->m_linked_actor == a)
+                        ((daObjBlockL_c *)b)->m_linked_actor = b;
             }
             a->track_in_death_table();
             coop_sync_kill(a);

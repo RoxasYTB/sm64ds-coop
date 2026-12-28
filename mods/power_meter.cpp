@@ -187,6 +187,7 @@ void deallocate(void *handle);
 }
 signed char num_red_coins(void); /* sm64ds-coop: C++ names (d_s_stage_methods) */
 short num_coins(void);
+extern "C" int coop_hud_coins(void); /* sm64ds-coop: num_coins() with the coins parked between two sessions (coop_native/title.inc) */
 extern unsigned char count_stars(void);
 
 /* Mode 1 is versus mode. This int-returning predicate is what makes the ROM
@@ -892,7 +893,7 @@ void dMeter_c::render_coin_count() {
             return;
         int i;
         int sb = METER_STAR_X;
-        calculate_digits(num_coins()); /* sm64ds-coop: every player's coins */
+        calculate_digits(coop_hud_coins()); /* sm64ds-coop: every player's coins (coop_native/title.inc) */
         for (i = 2; i >= 0; i--) {
             signed char d = m_digits[i];
             if (d >= 0) {

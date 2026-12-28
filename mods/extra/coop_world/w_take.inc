@@ -68,23 +68,31 @@ static CoopWTakeMine *coop_wtake_mine(CoopWid w, int mk) {
    to its class's event (WP-K's caps: w_cap.inc) */
 extern "C" int coop_take_in(dActor_c *a, int aid); /* (mods/coin.cpp) */
 extern short g_num_coins[]; /* (stage_scene.cpp: each player's coins, by its player number) */
+/* our coins once our take of a stands (its event's arg[2-3]): a coin's 1, 2 or 5 more (yellow, red, blue);
+   0xffff for what is not a coin */
+static u32 coop_wtake_cnt(const dActor_c *a) {
+    u32 k = a != 0 ? (u32)(a->actor_id_value - PROFILE_COIN) : 3u;
+    return k < 3u ? (u32)(u16)(g_num_coins[0] + 1 + k + (k & 2)) : 0xffffu;
+}
 static void coop_wtake_class(const CoopWorldEv *e) {
     dActor_c *a = coop_world_find(e->wid);
     const CoopWorldClass *c;
-    u32 k, sl;
+    u32 sl;
+    /* another's take of a coin, free or its verdict (an ask is not here): its taker's (arg[1]) coins after it
+       (arg[2-3]: a free take's sender's; a verdict's, its asker's, 0xffff when another's take came first and
+       told them, nk2 27/12: G12's coins row 2.3-2.8 s after a disputed take; 0xffff too for what is not a coin),
+       now, as its blob sets them later (31 parts: up to 2.5 s, sc3 27/12), the coin here or not. Read off the
+       coin here before, one gone or never made here (an enemy's, born on some consoles only) left its taker's
+       count to the blob, held up to 5 s by a star's settle (COOP_STARS_SETTLE): BOT-S3's SSL 2 4J on l59q,
+       Luigi's 4th coin 3.2 s behind on the two consoles of four that had no copy of it. A set, not an add: a
+       take heard after its blob gives the blob's number again, never one more (num_coins, all players' coins,
+       makes the 100 coins' star at our own take). Its red coins wait for the blob. No 100 coins' star here
+       (WP-S: the taker's BORN comes after this event; coop_wps_h100 at the blob). Slot 0 is ours: our own
+       collect counts it */
+    if (e->arg[1] < 4 && *(const u16 *)(e->arg + 2) != 0xffff && (sl = s_w.s.slot[e->arg[1]]) - 1 < 3u)
+        g_num_coins[sl] = (short)*(const u16 *)(e->arg + 2);
     if (a == 0)
         return;
-    /* another's take of a coin, free or its verdict (an ask is not here): its taker's (arg[1]) coins, its count
-       before it (arg[2-3]: a free take's sender's; a verdict's, its asker's, 0xffff when another's take came
-       first and told them, nk2 27/12: G12's coins row 2.3-2.8 s after a disputed take) plus the coin's 1, 2 or 5
-       (yellow, red, blue), now, as its blob sets them later (31 parts: up to 2.5 s, sc3 27/12). A set, not an
-       add: a take heard after its blob gives the blob's number again, never one more (num_coins, all players'
-       coins, makes the 100 coins' star at our own take). Its red coins wait for the blob. No 100 coins' star
-       here (WP-S: the taker's BORN comes after this event; coop_wps_h100 at the blob). Slot 0 is ours: our own
-       collect counts it */
-    k = a->actor_id_value - PROFILE_COIN;
-    if (k < 3u && e->arg[1] < 4 && *(const u16 *)(e->arg + 2) != 0xffff && (sl = s_w.s.slot[e->arg[1]]) - 1 < 3u)
-        g_num_coins[sl] = (short)(*(const u16 *)(e->arg + 2) + 1 + k + (k & 2));
     if (coop_take_in(a, e->arg[1]))
         return;
     c = coop_world_class(a->actor_id_value);
@@ -97,8 +105,8 @@ static void coop_wtake_ev(CoopWorldEv *e, CoopWid w, int verdict, int aid) {
     e->wid = w;
     e->arg[0] = (u8)verdict;
     e->arg[1] = (u8)aid;
-    *(u16 *)(e->arg + 2) = (u16)g_num_coins[0]; /* (our coins before a take of ours, coop_wtake_class's: a local event,
-                                                    arg + 2 at 6, aligned) */
+    *(u16 *)(e->arg + 2) = (u16)coop_wtake_cnt(coop_world_find(w)); /* (our coins after a take of ours, coop_wtake_class's:
+                                                    a local event, arg + 2 at 6, aligned) */
 }
 /* a verdict (heard, or ours as the authority) */
 static void coop_wtake_verdict(const CoopWorldEv *e) {
@@ -113,7 +121,7 @@ static void coop_wtake_verdict(const CoopWorldEv *e) {
     g_coop_cine_ctx = 0; /* (WP-S: its payout is its taker's own action, not its sender's: a star it makes is its cinematic) */
     coop_wtake_class(e);
 }
-/* the authority: aid takes w (ask: it waits for the answer; cnt: its coins before it). The first take stands:
+/* the authority: aid takes w (ask: it waits for the answer; cnt: its coins after it). The first take stands:
    its aid (-1: ours could not go out, not now) */
 static int coop_wtake_decide(CoopWid w, int aid, int ask, u32 cnt) {
     dActor_c *a = coop_world_find(w);
@@ -173,7 +181,7 @@ extern "C" int coop_world_take(dActor_c *a) {
         }
     }
     if (coop_world_am_authority()) {
-        aid = coop_wtake_decide(w, me, near, (u16)g_num_coins[0]);
+        aid = coop_wtake_decide(w, me, near, coop_wtake_cnt(a));
         if (aid < 0)
             return 0; /* (the queue full: again at the next touch) */
         near = aid != me;

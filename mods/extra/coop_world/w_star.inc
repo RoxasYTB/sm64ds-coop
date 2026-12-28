@@ -183,6 +183,7 @@ static s32 coop_wps_dist2(const FxVec3 *a, s32 x, s32 z) { /* (units squared, x 
     return dx * dx + dz * dz;
 }
 static int coop_wps_born_out(u32 code, u32 param, const FxVec3 *p);
+extern "C" void coop_world_dyn_retell(dActor_c *a); /* (w_dyn.inc) */
 
 #include "coop_world/w_star_lvl.inc"
 
@@ -257,6 +258,7 @@ static void coop_wps_red_check(u32 filter, s8 area) {
         star->m_star_flags |= daStar_c::FLAG_COIN_REWARD;
         star->m_marker_id = marker->unique_id;
         WST(n >= COOP_WPS_RED_STAR ? 4 : 5);
+        coop_wps_born_out(COOP_WPS_C_BORN_OLD, filter | 0x40, &pos); /* (WP-S 28/12, BOT-NAV's bitfs.1 on l61) */
     }
     marker->m_bits.spawned = 1; /* (out now, or taken already, or out: never again) */
 }
@@ -462,13 +464,16 @@ static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
    as there (drop_star's give_vs_stars -1): its blob brings it ~2 s later, and no blob comes in for 150 frames after
    a change of the silver stars counted here (coop_peer_counters): ours taking it within those 2 s counted it twice
    for 5 s (the HUD's silver stars; at a 5th, the sphere's star out here alone). Its blob's count after: the same (a
-   set). Its SPAWN later than that blob (a long loss): one too few here till its next blob */
+   set). Its SPAWN later than that blob (a long loss): one too few here till its next blob. One told again to a member
+   new here (coop_world_dyn_retell, no maker: p 0): its marker, no count's change */
 static void coop_wps_sdrop_born(dActor_c *a, dActor_c *p, int made) {
-    if (made && p != 0) {
-        s8 *c = &g_num_stage_stars[((daPly_c *)p)->m_player_no];
+    if (made) {
         ((daStar_c *)a)->seek_new_marker(0, 1);
-        if (*c > 0)
-            --*c;
+        if (p != 0) {
+            s8 *c = &g_num_stage_stars[((daPly_c *)p)->m_player_no];
+            if (*c > 0)
+                --*c;
+        }
     }
 }
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
@@ -722,6 +727,9 @@ extern "C" void coop_wps_frame(void) {
     if (s_wps.resendT != 0 && --s_wps.resendT == 0) {
         s_wps.resend = 1;
         s_wps.cursor = 0;
+        for (a = dActor_c::find_with_actor_id(PROFILE_SILVER_STAR, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_SILVER_STAR, a))
+            if (COOP_WID_IS_DYN((CoopWid)a->m_death_table_id) && !a->should_be_killed)
+                coop_world_dyn_retell(a); /* (a hurt's star, ours or a copy: WP-S 28/12, WP-H's st12 on l61) */
     }
     if (s_wps.resend)
         coop_wps_resend_step();

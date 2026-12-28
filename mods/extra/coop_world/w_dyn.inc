@@ -277,3 +277,10 @@ static void coop_wdyn_end(void) {
     MI_CpuClear8(&s_wdr, sizeof(s_wdr));
     s_wd.n = n;
 }
+/* (WP-S 28/12, WP-H's st12 on l61) one of ours or a copy, its word again (SPAWN, PLACE, first snapshot) for a member
+   new here: its maker gone from the level left our copy (a session's end keeps the copies) and came back to none;
+   one who has it takes nothing (coop_wdyn_make: here already). No maker (no parent: no count's -1 there) */
+extern "C" void coop_world_dyn_retell(dActor_c *a) {
+    if (s_wd.annN < COOP_WDYN_ANN)
+        s_wdr.ann[(s_wd.annH + s_wd.annN++) & (COOP_WDYN_ANN - 1)] = (u16)a->m_death_table_id | (u32)COOP_WID_NONE << 16;
+}

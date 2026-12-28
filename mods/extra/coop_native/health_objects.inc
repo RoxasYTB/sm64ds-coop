@@ -495,7 +495,9 @@ static int coop_entering(void) {
 }
 /* This console could start a session now (alone in a level, free). */
 static int coop_boss_on(void);
+#if !COOP_NOLS || COOP_LOG /* (boss_arena.inc) */
 static int coop_boss_fight(void);
+#endif
 /* (no lockstep: a box open, a boss's music, an arena's fight begun stop no
    meeting. Each was the world transfer's: the newcomer's world was put over
    by the source's, a box's talker or a boss's fight in it lost. With none,
@@ -513,8 +515,11 @@ static int coop_boss_fight(void);
    alone 7 s).) */
 static int coop_can_meet(void) {
     return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !g_game_paused && !s_blob.cool &&
-           coop_my_level() != s_no_room_level && !coop_intro_due() &&
-           (COOP_NOLS || (!coop_entering() && !g_msg_box_open && !coop_boss_on() && !coop_boss_fight()));
+           coop_my_level() != s_no_room_level && !coop_intro_due()
+#if !COOP_NOLS
+           && !coop_entering() && !g_msg_box_open && !coop_boss_on() && !coop_boss_fight()
+#endif
+        ;
 }
 #if COOP_LOG
 /* (log 169 why 1) which of coop_can_meet's tests fail: 1 not native, 2 no

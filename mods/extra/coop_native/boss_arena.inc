@@ -160,6 +160,11 @@ static void coop_gone_apply(int w, u32 bits) {
         }
 #endif
         if (a != 0 && a->actor_id_value != PROFILE_PILE && /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
+#if COOP_NOLS
+            /* (B 28/12) nor a coin star's ground base: its bit is "its star taken", it stays (power_star.cpp's
+               collect, nols.inc's coop_world_gone_in), a member come in after the take too */
+            (a->actor_id_value != PROFILE_STARBASE || ((daStarBase_c *)a)->m_state != 0) &&
+#endif
             ((u32)(a->actor_id_value - PROFILE_STAR) > 1 || ((daStar_c *)a)->m_player == 0 ||
              ((daStar_c *)a)->m_player != g_players[0]))
             /* (nor a star or a silver star in our player's hands, WP-S: its bit is its copy's over there, put in our

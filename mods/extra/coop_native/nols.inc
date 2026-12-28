@@ -133,9 +133,13 @@ extern "C" void coop_world_gone_in(int did) {
            collected there (its glass, its sparks 300-302, hidden): its collect here too (its sparks at one
            console 1.0 s, Goomboss 2 in 2J, s92: l61). A ground base (m_state 0: a coin star's, power_star.cpp's
            collect only tracks it) stays shown there: here too (hidden here alone 12.2 s, sparks 1.0 s, Goomboss 1
-           in 2J, BOT-NAV on l62). One hidden already: nothing */
+           in 2J, BOT-NAV on l62). One hidden already: nothing. Its bit here as there at once, ours not to send:
+           the blob's pass then leaves it (coop_gone_apply, its end there: a ground base gone here alone 12.5 s,
+           Goomboss 1 in 2J; its bit there alone 2.5 s, BITFS and BITS 1 in 2J; BOT-NAV on l63b) */
         if (((daStarBase_c *)a)->m_state != 0 && ((daStarBase_c *)a)->m_bits.visible)
             ((daStarBase_c *)a)->collect();
+        s_nols_g.shadow[did >> 5] |= 1u << (did & 31);
+        a->track_in_death_table();
         return;
     }
     if (a != 0 && (p = (u32)(a->actor_id_value - PROFILE_KURIBO)) < 32 && (COOP_NOLS_DIES >> p & 1) &&

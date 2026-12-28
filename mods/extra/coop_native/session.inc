@@ -70,7 +70,7 @@ extern "C" int coop_slot_of_aid(int aid) {
 static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
 /* sm64ds-coop (1.4): our running dust (218), our landing puff (179) and our bubbles (196) this frame, for our copies
    elsewhere (the record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes
-   none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine, coop_echo_bubble) */
+   none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine; a copy's bubble in coop_fx_echo) */
 #define COOP_FXEV_DUST 2
 #define COOP_FXEV_PUFF 4
 #define COOP_FXEV_BUBBLE 8

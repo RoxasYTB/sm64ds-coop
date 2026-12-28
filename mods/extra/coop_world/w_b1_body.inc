@@ -43,6 +43,10 @@ static struct {
     u8  keep;           /* 1 + act_dead's step held over his behavior (0: none) */
     u16 pieceSent;      /* the Sky's pieces sent (by variant) */
     u16 pieceUp;        /* the Sky's pieces seen up here (by variant, kept over a session's end) */
+    u16 pieceWait;      /* the Sky's pieces fallen at his decider's before our first snapshot of him, up here: their
+                           falls asked of his decider's console (COOP_B1_PIECE_ASK, coop_b1_settle) */
+    u8  pieceAsk;       /* our first snapshot of him taken (what fell before it: asked then) */
+    s32 pieceF;         /* the frame we asked */
     s32 onF;            /* our frames in this session */
     s32 putF;           /* the frame of our last snapshot of him */
     s32 askF;
@@ -211,6 +215,73 @@ static u32 coop_b1_fallen(void) {
     }
     s_b1.pieceUp |= (u16)up;
     return s_b1.pieceUp & ~up;
+}
+/* (a newcomer) the pieces of ours in m we asked about: gone if p < 0 (they fell long ago at his decider's), else
+   where his decider's are, at their fall's frame p (state_fall's place and speed after p frames of it; ours fallen
+   meanwhile put back up first) */
+static void coop_b1_settle(u32 m, int p) {
+    dActor_c *a = 0;
+    m &= s_b1.pieceWait;
+    if (m == 0)
+        return;
+    s_b1.pieceWait &= (u16)~m;
+    s_b1.pieceSent |= (u16)m; /* (not sent from here: coop_b1_pieces) */
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KOOPA3BG, a)) != 0) {
+        daKpa3Bg_c *g = (daKpa3Bg_c *)a;
+        s32 s = 0;
+        int i, q = g->m_state == COOP_B1_PIECE_FALL ? g->m_phase : 0;
+        if (!((m >> g->m_variant) & 1) || a->should_be_killed)
+            continue;
+        if (p < 0) {
+            a->mark_for_destruction();
+            continue;
+        }
+        for (i = 0; i < p || i < q; i++) {
+            s = i < COOP_B1_PIECE_RISE ? FX32_CONST(8) : s > -FX32_CONST(26) ? s - FX32_CONST(4) : -FX32_CONST(30);
+            if (i < p) {
+                g->m_pos.y += s;
+                g->m_speed.y = s;
+            }
+            if (i < q)
+                g->m_pos.y -= s;
+        }
+        g->m_phase = (u16)p;
+        g->m_state = COOP_B1_PIECE_FALL;
+    }
+}
+/* (his decider, a newcomer's COOP_B1_PIECE_ASK) the pieces falling here and their fall's frames, three an event; the
+   last event's bit 0: the others that fell here are gone (coop_b1_told) */
+static void coop_b1_tell(const daKpa_c *k) {
+    dActor_c *a = 0;
+    u8 p[7];
+    int n = 0;
+    MI_CpuClear8(p, sizeof(p));
+    for (;;) {
+        const daKpa3Bg_c *g = (const daKpa3Bg_c *)(a = dActor_c::find_with_actor_id(PROFILE_KOOPA3BG, a));
+        if (a != 0 && (g->m_state != COOP_B1_PIECE_FALL || a->should_be_killed))
+            continue;
+        if (a != 0)
+            coop_b1_put16(p + 1 + 2 * n++, g->m_variant | (u32)(g->m_phase + 1) << 4);
+        if (n == 3 || a == 0) {
+            p[0] = (u8)(COOP_B1_PIECE_TOLD | (a == 0));
+            coop_b1_send(k, COOP_B1_EV_PIECE, p, 7);
+            if (a == 0)
+                return;
+            MI_CpuClear8(p, sizeof(p));
+            n = 0;
+        }
+    }
+}
+/* (a newcomer) his decider's console's answer to our ask (COOP_B1_PIECE_TOLD) */
+static void coop_b1_told(const u8 *arg) {
+    int i;
+    for (i = 2; i < 8; i += 2) {
+        u32 w = coop_b1_get16(arg + i);
+        if (w != 0)
+            coop_b1_settle(1u << (w & 15), (int)(w >> 4) - 1);
+    }
+    if (arg[1] & 1)
+        coop_b1_settle(COOP_B1_PIECES, -1); /* (the rest we asked about: gone there) */
 }
 #endif
 
@@ -452,10 +523,23 @@ static void coop_b1_follow(daKpa_c *k) {
         k->m_health = (s8)hp; /* (it only goes down: a newcomer's) */
 #if B1_SKY
     if (coop_b1_is_sky(k)) {
-        u32 m = ((u32)(d[14] >> 4) | (u32)(d[15] & 63) << 4) & ~coop_b1_fallen(), v;
+        u32 m = ((u32)(d[14] >> 4) | (u32)(d[15] & 63) << 4) & ~coop_b1_fallen() & ~(u32)s_b1.pieceWait, v;
+        if (!s_b1.pieceAsk) {
+            s_b1.pieceAsk = 1;
+            if (m != 0) { /* (fallen there before we came: his decider's console asked where they are, falling or gone.
+                    Put to fall from their start here, they fell again on our screen alone, 10 s those gone there, 8 s
+                    and up to 960 above theirs those falling there: BOT-S6's s77, the Sky in 4P, a decoy back from its
+                    death) */
+                u8 q = COOP_B1_PIECE_ASK;
+                s_b1.pieceWait = (u16)m;
+                s_b1.pieceF = s_b1.f;
+                coop_b1_send(k, COOP_B1_EV_PIECE, &q, 1);
+                m = 0;
+            }
+        }
         for (v = 0; m != 0; v++, m >>= 1)
             if (m & 1)
-                coop_b1_piece_in((int)v); /* (fallen at his decider's before we came) */
+                coop_b1_piece_in((int)v); /* (fallen at his decider's since: its event lost or late) */
     }
 #endif
 #if B1_KEY
@@ -1121,7 +1205,13 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
 #endif
 #if B1_SKY
     case COOP_B1_EV_PIECE:
-        coop_b1_piece_in(e->arg[1]);
+        if (e->arg[1] == COOP_B1_PIECE_ASK) {
+            if (coop_world_decides(k))
+                coop_b1_tell(k);
+        } else if (e->arg[1] & COOP_B1_PIECE_TOLD)
+            coop_b1_told(e->arg);
+        else
+            coop_b1_piece_in(e->arg[1]);
         break;
 #endif
     case COOP_B1_EV_REARM: {
@@ -1332,8 +1422,11 @@ static void coop_b1_frame(void) {
     s_b1.onF++;
     coop_b1_cine(k);
 #if B1_SKY
-    if (coop_b1_is_sky(k))
+    if (coop_b1_is_sky(k)) {
         coop_b1_fallen(); /* (the pieces seen up: his snapshot's mask, whoever decides him later) */
+        if (s_b1.pieceWait != 0 && s_b1.f - s_b1.pieceF > COOP_B1_PIECE_WAIT)
+            coop_b1_settle(COOP_B1_PIECES, -1); /* (no answer: gone all the same) */
+    }
 #endif
     t = coop_b1_tail(k);
     if (t != 0)

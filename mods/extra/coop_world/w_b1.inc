@@ -51,7 +51,8 @@
      fresh): no intro there, as on any other console than his decider's
      (no talk, no camera); a fight on takes
      him to its state with no talk (coop_b1_force), his health as low, the
-     Sky's fallen pieces fall (his snapshot's mask); after his end (his
+     Sky's pieces fallen there (his snapshot's mask) where his decider's are,
+     falling or gone (COOP_B1_PIECE_ASK); after his end (his
      snapshot, now and then) he is at his end at once, hidden, and his key
      comes out only if nobody took it (coop_b1_ended).
    The damage he, his fire, his shockwave and his mines do to a player is
@@ -171,6 +172,11 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_PIECE_START 0
 #define COOP_B1_PIECE_CHECK 1
 #define COOP_B1_PIECE_FALL  2
+#define COOP_B1_PIECE_RISE  22   /* its state_fall's frames up, 8 a frame; then down, 4 a frame faster, 30 at most */
+#define COOP_B1_PIECE_ASK   0x40 /* COOP_B1_EV_PIECE's arg[1]: a newcomer asks his decider's console what fell there */
+#define COOP_B1_PIECE_TOLD  0x80 /* ...its answer: arg[2..7] up to three pieces falling there (variant | (its fall's
+                                    frame + 1) << 4; 0: none), bit 0 the last (the others asked about are gone there) */
+#define COOP_B1_PIECE_WAIT  30   /* frames a newcomer waits for it (then those still asked about go all the same) */
 /* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his
    defeat talk over << 7 | 13 step (4 bits), health << 4, target's aid << 6 | 14 timer (4 bits,
    at most 15), the Sky's fallen pieces 0-3 << 4 | 15 its pieces 4-9, else 1 + his key's taker's
@@ -193,7 +199,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_INTRO     0x05 /* its sender's intro talk is over */
 #define COOP_B1_EV_ASK       0x06 /* its sender's player came to his defeat talk */
 #define COOP_B1_EV_KEY       0x07 /* its sender's player took his key */
-#define COOP_B1_EV_PIECE     0x08 /* the Sky's floor: arg[1] the piece he made fall */
+#define COOP_B1_EV_PIECE     0x08 /* the Sky's floor: arg[1] the piece he made fall (else COOP_B1_PIECE_ASK, _TOLD) */
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
 #define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading, arg[3] its number */
 #define COOP_B1_EV_RING      0x0b /* the Sky: his landing back on his floor's shockwave: arg[1..6] his place (x, y, z) */

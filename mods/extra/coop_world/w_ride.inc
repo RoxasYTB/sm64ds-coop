@@ -623,8 +623,9 @@ CoopLvPkg coop_lv14_g6 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv1
    (KM2_AGARU), WF's rising steps (BK_LIFT01 of kind 2). Each must leave at a
    tick every copy shares. Its passenger's console tells that tick
    (COOP_WSTATE_GO; again every 2 s while it travels and a member is new
-   here; out of a session, in RR, it looks all the same, its tell refused,
-   so a member come meanwhile has it: coop_lv28_g6); the others'
+   here; out of a session, in RR, LLL's volcano, WF, the pyramid and the fire
+   sea, it looks all the same, its tell refused, so a member come meanwhile
+   has it: COOP_WRIDE_GO_PKG, below); the others'
    puppets do not count in its wait (their steps come 2-3
    frames late), their copies leave at the event, set on by the updates they
    missed (G12's coop_wclk_shift: more updates, or a hold, the tick left
@@ -848,25 +849,43 @@ extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
     coop_wride_go_shift(a, w, n);
     WRIDE_ST(13);
 }
-/* (RR's package, its frame: coop_world_lv_frame, each frame, in a session or
-   not) out of a session (our record's look, coop_world_ride_floor, none
-   then): our waiting lift's departure looked at all the same, its tell
-   refused but its tick kept, told to a member new here once one comes (the
-   tells while it travels). A path lift's since is 0: its departure out of a
-   session known no other way. RR's carpets alone, in its overlay: no
-   resident byte but its line (a path lift in another level: none reported). WP-L,
-   BOT-S5's RR on l46lean, 2P and 4P: Mario alone on carpet 0, Luigi came 14 s
-   on, the carpet 23 s at its start on his screen, never told */
+/* (the package of each level with such an object, its frame:
+   coop_world_lv_frame, each frame, in a session or not) out of a session (our
+   record's look, coop_world_ride_floor, none then): our waiting lift's
+   departure looked at all the same, its tell refused but its tick kept, told
+   to a member new here once one comes (the tells while it travels). A path
+   lift's since is 0: its departure out of a session known no other way. Each
+   level's in its own overlay: no resident byte but its line (a macro, not a
+   function: its code in each one). RR's carpets (WP-L, BOT-S5's RR on
+   l46lean, 2P and 4P: Mario alone on carpet 0, Luigi came 14 s on, the carpet
+   23 s at its start on his screen, never told); then, as WP-L's audit of the
+   ridden platforms found from the code (28/12), the volcano's two path lifts
+   (their ways 17 s and 10 s long), WF's rising step, the pyramid's lift; the
+   fire sea's elevator in WP-L's package there (w_wpl_lv.inc's WPL_HAS_GO: no
+   line more) */
+#define COOP_WRIDE_GO_ALONE() \
+    do { \
+        dActor_c *a_; \
+        CoopWid w_; \
+        if (!s_w.on && g_players[0] != 0) { \
+            coop_wride_floor_of(g_players[0], &a_); \
+            w_ = coop_world_wid(a_); /* (none: as coop_world_ride_floor's, no object) */ \
+            coop_wride_go_look(w_ != COOP_WID_NONE ? a_ : 0, w_); \
+        } \
+    } while (0)
+#define COOP_WRIDE_GO_PKG(nn, lv) \
+    static void coop_lv##nn##_g6_frame(void) { COOP_WRIDE_GO_ALONE(); } \
+    CoopLvPkg coop_lv##nn##_g6 = {COOP_LV_MAGIC, lv, {0, 0, 0}, 0, coop_lv##nn##_g6_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv28 begin
-static void coop_lv28_g6_frame(void) {
-    dActor_c *a;
-    CoopWid w;
-    if (!s_w.on && g_players[0] != 0) {
-        coop_wride_floor_of(g_players[0], &a);
-        w = coop_world_wid(a); /* (none: as coop_world_ride_floor's, no object) */
-        coop_wride_go_look(w != COOP_WID_NONE ? a : 0, w);
-    }
-}
-CoopLvPkg coop_lv28_g6 = {COOP_LV_MAGIC, SUBLEVEL_RAINBOW_CRUISE, {0, 0, 0}, 0, coop_lv28_g6_frame, 0, 0, 0, 0, 0};
+COOP_WRIDE_GO_PKG(28, SUBLEVEL_RAINBOW_CRUISE)
 #pragma section coop_lv28 end
+#pragma section coop_lv15 begin
+COOP_WRIDE_GO_PKG(15, SUBLEVEL_FIRE_MT)
+#pragma section coop_lv15 end
+#pragma section coop_lv07 begin
+COOP_WRIDE_GO_PKG(07, SUBLEVEL_BATTAN_KING_MAP)
+#pragma section coop_lv07 end
+#pragma section coop_lv17 begin
+COOP_WRIDE_GO_PKG(17, SUBLEVEL_DESERT_PY)
+#pragma section coop_lv17 end
 #endif

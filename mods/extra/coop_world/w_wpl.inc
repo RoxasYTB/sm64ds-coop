@@ -77,13 +77,14 @@
 #include "coop_world/w_wpl_lv.inc"
 #pragma section coop_lv22 end
 
-/* BFS: tilting platforms, the lift on its line */
+/* BFS: tilting platforms, the lift on its line; its elevator's departure out of a session (G6's, w_ride.inc) */
 #pragma section coop_lv37 begin
 #define WPL_SFX _lv37
 #define WPL_LEVEL SUBLEVEL_KOOPA2_MAP
 #define WPL_PKG coop_lv37_wpl
 #define WPL_HAS_GURA
 #define WPL_HAS_LINE
+#define WPL_HAS_GO
 #include "coop_world/w_wpl_lv.inc"
 #pragma section coop_lv37 end
 

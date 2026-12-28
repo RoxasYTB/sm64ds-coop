@@ -114,7 +114,7 @@ static void COOP_WPZ(dep)(daObjFl_Coin_c *m) {
     m->m_live_coin_count = 0;
 }
 /* each piece set to the authority's phase at its own tick (G12: n more updates, COOP_WCLK_RUNS a frame, or a hold
-   of |n| frames; the shortest way round), COOP_WCLK_SHIFT_MAX at most a frame. Each frame: a shift moves the tick back at
+   of |n| frames; the quicker way, in time), COOP_WCLK_SHIFT_MAX at most a frame. Each frame: a shift moves the tick back at
    once (its updates come after), so a piece reads n 0 from then on, or the rest; one G12 had no place for, or n
    0 (coop_wclk_shift's: nothing), is set next frame. The ticks' difference is signed (ours a frame or two behind
    the authority's at its DEP: the sessions' frames, 3 apart at most), and a piece in phase takes the reference
@@ -134,8 +134,21 @@ static void COOP_WPZ(fix)(void) {
             COOP_WPZ(s).refP = (u16)Q;
             COOP_WPZ(s).refT = COOP_ACTOR_TICK(q);
         }
-        if ((u32)(n + COOP_WCLK_SHIFT_MAX) > 2 * COOP_WCLK_SHIFT_MAX)
-            n >>= 2; /* (|n| past COOP_WCLK_SHIFT_MAX: 325 at most, a quarter of it now) */
+        if ((n < -COOP_WCLK_SHIFT_MAX || (n < 0 && g_coop_fade_hold != 0)) && (COOP_WPZ(s).st != 0 || !COOP_WPZ(s).touched))
+            n += COOP_WPZ_CYCLE; /* (a piece ahead whose wait would be past COOP_WCLK_SHIFT_MAX frames goes on round its
+                                    cycle: COOP_WCLK_RUNS a frame shared by every CLOCK actor (COOP_WCLK_BUDGET), its 14
+                                    pieces one after the other, k x (650 - |n|) / 48 frames for k in view, a wait |n| for
+                                    all at once: the even point ~130 for 12; up to it, a wait as before. Always on while
+                                    our fade in waits, behind it, its corrections due holding it, as coop_wclk_hold_frame
+                                    does. Not a wait of up to 325 frames in view: BOT-NAV's LLL 4J l62, Yoshi in last, 7
+                                    pieces a cell off 7.4 s; DDD 6 4J, still in LLL, one 9.2 s. G12 28/12, G7b's
+                                    threshold) */
+        if (n > COOP_WCLK_SHIFT_MAX)
+            n = COOP_WCLK_SHIFT_MAX; /* (the rest next frame: its tick set back at once, a piece reads only what is left) */
+        else if (n < -COOP_WCLK_SHIFT_MAX)
+            n >>= 2; /* (WP-S's guard: a piece touched, no reward yet (st 0), waits as before, a quarter of |n| now; a round
+                        would pass its home before the authority's, our copy giving the reward first, our pieces home
+                        till its GO, up to 650 updates on, the reward no longer at the same time everywhere) */
         coop_wclk_shift(q, (int)n);
     }
 }

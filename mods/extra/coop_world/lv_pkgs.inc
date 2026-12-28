@@ -38,6 +38,7 @@ COOP_LV(SUBLEVEL_SNOW_LAND, coop_lv19_b4, 0) /* (WP-B4, w_b4_lv.inc: the Chill B
 COOP_LV(SUBLEVEL_WATER_CITY, coop_lv21_wpl, 0) /* (WP-L: WDW's floating boards, arrow lifts, cage lifts) */
 COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wpl, 0) /* (WP-L: TTM's rolling log) */
 COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wph, 0) /* (WP-H, w_mount.inc: the cage's Ukiki, its way to the cage told) */
+COOP_LV(SUBLEVEL_DESERT_LAND, coop_lv16_wph, 0) /* (WP-H, w_mount.inc: the Klepto, its decider's state and path node) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_race, 0)  /* WP-R: Koopa the Quick */
 COOP_LV(SUBLEVEL_TIBI_DEKA_IN, coop_lv26_b2, 0)    /* WP-B2: Wiggler */
 COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_g7a, 0) /* (G7a, w_g7a_foes.inc: RR's Lakitu, its way round) */

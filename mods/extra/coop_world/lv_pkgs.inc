@@ -93,6 +93,8 @@ COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_fsh, 0)   /* (WP-C) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_fsh, 0)  /* (WP-C) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_T, coop_lv25_fsh, 0)  /* (WP-C) */
 COOP_LV(SUBLEVEL_SUISOU, coop_lv30_fsh, 0)       /* (WP-C) */
+COOP_LV(SUBLEVEL_CAVE, coop_lv13_snf, 0)         /* WP-C (coop_cannon.cpp): the Snufits, their shots born shared */
+COOP_LV(SUBLEVEL_METAL_SWITCH, coop_lv33_snf, 0) /* (WP-C) */
 COOP_LV(SUBLEVEL_MAIN_CASTLE, coop_lv01_btf_pkg, 0)     /* (B, w_btfly.inc; WP-C) the castle grounds' butterflies, the 1-up they give */
 COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_btf_pkg, 0) /* (B, w_btfly.inc) the butterflies' draws, the 1-up they give */
 COOP_LV(SUBLEVEL_TIBI_DEKA_T, coop_lv25_btf_pkg, 0)    /* (B, w_btfly.inc) the butterflies' draws, the 1-up they give */

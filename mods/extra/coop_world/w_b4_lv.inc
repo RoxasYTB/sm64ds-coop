@@ -9,7 +9,7 @@
    after it is told the boss is beaten (B4_DIE, how 2): its copy is gone at once, no star of its
    own (the star still out there comes to it from WP-S: COOP_WPS_C_BORN_OLD), its star marker let
    go as retail's death lets it go. */
-extern CoopLvPkg coop_lv14_b4, coop_lv19_b4;
+extern CoopLvPkg coop_lv14_b4, coop_lv19_b4, coop_lv42_b4;
 #define COOP_B4_BB_THREE 3 /* (big_bully.cpp's BDONKETU_NUM_BULLIES) its three beaten: it falls from the sky */
 #define COOP_B4_BB_DOWN  4 /* (BDONKETU_BOSS_PHASE) landed: it fights */
 
@@ -284,3 +284,34 @@ static CoopWorldClass s_lv06_b4_ibl = {PROFILE_IRONBALL, COOP_WSNAP_POS, 0, coop
                                        coop_lv06_b4_ibl_want};
 static const CoopWorldClass *coop_lv06_b4_ibl_cls(u16 profile) { return profile == PROFILE_IRONBALL ? &s_lv06_b4_ibl : 0; }
 #pragma section coop_lv06 end
+
+#pragma section coop_lv42 begin
+/* ======== 42 the Secret of Battle Fort (VS_CROSS): its iron balls, born shared ======== */
+/* (B4 28/12, BOT-S6's s56 fort.ck-2p 080135 on l50lean, 2J) Its spawners' balls (IRONBALL, no did: each one born)
+   had no line here: each console's spawners rolled their own, from its own nearest player and its own count, so
+   their balls went round the fort at other places of the way (71 lasting episodes in 140, one 2,260 apart for 5.9 s
+   on Luigi's screen). G7a's way for BoB and THI's (w_g7a_lv.inc's COOP_G7A_IBL_LINE, _BORN and _COME, written out
+   word for word: a change there is one here too): the authority's spawners make them (AUTH), the others' none (ONE),
+   the core makes each copy at its place on its course (PLACE), with its spawner's param at its init (born); at a
+   member's arrival every console ends its spawners' rolling balls, the authority's make the next ones, shared */
+static void coop_lv42_b4_ibl(dActor_c *a, dActor_c *parent, int made) {
+    if (!made && parent != 0)
+        a->create_param = parent->create_param;
+}
+static CoopWorldDyn s_lv42_b4_dyn[] = {
+    {PROFILE_IRONBALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, coop_lv42_b4_ibl, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv42_b4_tab = {s_lv42_b4_dyn};
+static u32 s_lv42_b4_mem; /* (its bss: 0 at each load) the members last frame (0: no session) */
+static void coop_lv42_b4_frame(void) {
+    u32 m = coop_world_on() ? coop_world_members() : 0;
+    dActor_c *a = 0;
+    if (m & ~s_lv42_b4_mem & ~(1u << coop_world_me()))
+        while ((a = dActor_c::find_with_actor_id(PROFILE_IRONBALL, a)) != 0)
+            if (((daIbl_c *)a)->m_variant > da_ibl_kind_free_roll && !a->should_be_killed) /* (a spawner's ball) */
+                a->mark_for_destruction();
+    s_lv42_b4_mem = m;
+}
+CoopLvPkg coop_lv42_b4 = {COOP_LV_MAGIC, SUBLEVEL_VS_CROSS, {0, 0, 0}, 0, coop_lv42_b4_frame, 0, 0, 0, 0, 0, 0,
+                          &s_lv42_b4_tab};
+#pragma section coop_lv42 end

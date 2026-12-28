@@ -46,6 +46,7 @@ COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_g6, 0) /* (G6, w_ride.inc: RR's carpe
 COOP_LV(SUBLEVEL_PEACH_SLIDER, coop_lv29_race, 0) /* WP-R: the slide's star */
 COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wpl, 0) /* (WP-L: BFS's tilting platforms, its lift on a line) */
 COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_wpl, 0) /* (WP-L: BS's lift on a line) */
+COOP_LV(SUBLEVEL_VS_CROSS, coop_lv42_b4, 0) /* (WP-B4, w_b4_lv.inc: the Secret of Battle Fort's iron balls, born shared) */
 COOP_LV(SUBLEVEL_EX_M_MAP, coop_lv44_wpl, 0) /* (WP-L: the Goomboss's course's tilting platforms) */
 COOP_LV(SUBLEVEL_EX_MARIO, coop_lv45_b2, 0)        /* WP-B2: Goomboss */
 COOP_LV(SUBLEVEL_EX_W_MAP, coop_lv48_wpl, 0) /* (WP-L: Chief Chilly's course's tilting platforms, its net lift) */

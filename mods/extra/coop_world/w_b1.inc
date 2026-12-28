@@ -10,7 +10,8 @@
    (COOP_B1_EV_ASK: the authority gives him to it). Every console runs his
    retail code: daKpa_c::behavior's call of bowser_loop goes to
    coop_b1_loop, with these around it (coop_b1_hooks: three calls of his
-   overlay sent here, the retail functions untouched):
+   overlay sent here, four in the Fire Sea's and the Sky's, the retail
+   functions untouched):
    - his state machine's choices are his decider's. The others never leave
      his idle state on their own (his pickers' rolls, the players' places):
      they take his decider's state from his snapshot, at its step 0, when
@@ -55,15 +56,18 @@
      comes out only if nobody took it (coop_b1_ended).
    The damage he, his fire, his shockwave and his mines do to a player is
    that player's console's (coop_ply_vulnerable). His fire is each
-   console's own (its rows from his rolls). Our player's meetings with his
-   body are not sent (coop_b1_meet: they only hurt the one who meets him).
+   console's own (its rows from his rolls). His floor spit's fireballs (the
+   Fire Sea's, the Sky's) are his decider's: the others spit none of their
+   own, and one from his mouth at its word (COOP_B1_EV_SPIT). Our player's
+   meetings with his body are not sent (coop_b1_meet: they only hurt the
+   one who meets him).
 
    Where: w_b1_body.inc, once a fight, in that level's overlay (CORE-API.md §10: OV044, OV046,
    OV048, loaded with the level, in the slot all level overlays share), each copy with only its
    fight's parts (B1_FS the floor's tilt, B1_SKY its pieces, B1_KEY the key) and its own
    CoopLvPkg (coop_world/lv_pkgs.inc): nothing of him resident but those three lines. (The sections
    are declared in coop_world.h.) His
-   overlay's three calls sent to the loaded copy (coop_b1_hooks) are safe: ov060 is loaded for
+   overlay's calls sent to the loaded copy (coop_b1_hooks) are safe: ov060 is loaded for
    these three levels only, with their overlay, and both go together (stage_scene.cpp's
    load_level_overlays, unload_level_overlays); a new load is retail code again.
    COOP_B1_RESIDENT 1 (a measure only): one copy for the three, resident, with their three
@@ -79,6 +83,7 @@
 #include "game/stage/area_ids.h"
 #include "engine/math/course_random.h"
 #include "engine/math/vector3.h"
+#include "nitro/fx/fx_trigonometry.h"    /* (FX_SinIdx: coop_b1_spit_in) */
 #include "engine/animation/frame_control.h"
 #include "audio/sound_player.h"
 #include "nitro/os/os_cache_ops.h"
@@ -93,6 +98,7 @@ extern "C" {
 /* (his overlay's calls coop_b1_hooks sends to ours: ov060, loaded with him) */
 extern char _ZN7daKpa_c8behaviorEv[], _ZN7daKpa_c11bowser_loopEv[], _ZN7daKpa_c10act_thrownEv[];
 extern char _ZN7daKpa_c14check_hit_mineEv[], _ZN9daKirai_c11state_spentEv[], _ZN9daKirai_c5rearmEv[];
+extern char _ZN7daKpa_c24act_spit_fire_onto_floorEv[], _ZN8dActor_c14spawn_fireballERK6FxVec3PK9Vector316iij[];
 /* (the mines' minimap icon: the story sheet's, coop_b1_mine_icon) */
 void *load_file(int handle);
 void deallocate(void *ptr);
@@ -183,6 +189,14 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_KEY       0x07 /* its sender's player took his key */
 #define COOP_B1_EV_PIECE     0x08 /* the Sky's floor: arg[1] the piece he made fall */
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
+#define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading */
+/* (act_spit_fire_onto_floor's fireball: from his mouth, KPA_FLOOR_FIRE_MOUTH_OFFSET ahead and 88 up, its pitch,
+   its speeds) */
+#define COOP_B1_MOUTH        0xe8
+#define COOP_B1_MOUTH_Y      FX32_CONST(88)
+#define COOP_B1_SPIT_PITCH   FX32_CONST(1)
+#define COOP_B1_SPIT_SPEED   FX32_CONST(30)
+#define COOP_B1_SPIT_TARGET  FX32_CONST(10)
 /* the mines' minimap icon (issue #64: coop_b1_mine_icon) */
 #define COOP_B1_MINE_SHEET   553    /* d_2d_btm_icon_ncg.bin: the story's bottom-screen icon sheet (LZ) */
 #define COOP_B1_MINE_SHEET_T0 0x100 /* ...its first tile (sub OBJ +0x2000), 0x2000 bytes */

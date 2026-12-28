@@ -8,7 +8,7 @@
    step counter << 24 15 his behaviors in a session 16 his last change's lag here (his decider's
    timer in the snapshot + its age: frames from his decider's change to ours) | the longest << 16
    17 the lags' sum 18 their count 19 the last snapshot's age | the oldest << 16
-   20 coop_b1_hooks' calls sent here (bit 0 bowser_loop, 1 check_hit_mine, 2 rearm) */
+   20 coop_b1_hooks' calls sent here (bit 0 bowser_loop, 1 check_hit_mine, 2 rearm, 3 spawn_fireball) */
 u32 g_coop_b1_st[21];
 #endif
 
@@ -48,7 +48,7 @@ static struct {
     int rng;            /* his own random number */
     daPly_c *tgt;       /* his target after his last behavior (his decider's): his fire's scatter aims at it (coop_b1_fire) */
     u8  fireEp, fireN;  /* his fires of his own (coop_b1_fire_id): the epoch of the last one, their count in it */
-    u8  at[3];          /* coop_b1_hooks' calls: their words in their callers */
+    u8  at[4];          /* coop_b1_hooks' calls: their words in their callers */
 #if COOP_DEBUG
     u8  age;            /* (the lab's) his last snapshot's age */
 #endif
@@ -732,11 +732,44 @@ static s32 coop_b1_fire(dActor_c *a) {
     coop_world_rng_out(was);
     return r;
 }
+#if B1_FS || B1_SKY
+/* act_spit_fire_onto_floor's call of spawn_fireball (sent here: coop_b1_hooks): his decider's fireball, told to
+   the others (COOP_B1_EV_SPIT); a copy spits none of its own. Each console spat at its own animation's frame
+   (KPA_FLOOR_FIRE_FRAME) as it followed his decider's state, a fireball lost or one more (G12's BitS 4P: one
+   console's alone 3.0 s, 35 to 64 from a player) */
+static dActor_c *coop_b1_spit(daKpa_c *k, const FxVec3 *pos, const Vector316 *dir, fx32 hs, fx32 ts, u32 cp) {
+    if (s_b1.on && k->unique_id == s_b1.uid) {
+        u8 p[2];
+        if (!s_b1.dec)
+            return 0; /* (its call keeps nothing of it) */
+        coop_b1_put16(p, (u16)dir->y);
+        coop_b1_send(k, COOP_B1_EV_SPIT, p, 2);
+    }
+    return k->spawn_fireball(*pos, dir, hs, ts, cp);
+}
+/* his decider's floor fireball here (COOP_B1_EV_SPIT): from his mouth, as act_spit_fire_onto_floor puts it, at
+   his decider's heading */
+static void coop_b1_spit_in(daKpa_c *k, s16 yaw) {
+    FxVec3 pos = k->m_pos;
+    Vector316 dir = k->m_angle;
+    dir.y = yaw;
+    pos.x += FX_SinIdx((u16)yaw >> 4) * COOP_B1_MOUTH;
+    pos.y += COOP_B1_MOUTH_Y;
+    pos.z += FX_CosIdx((u16)yaw >> 4) * COOP_B1_MOUTH;
+    dir.x = COOP_B1_SPIT_PITCH;
+    k->spawn_fireball(pos, &dir, COOP_B1_SPIT_SPEED, COOP_B1_SPIT_TARGET, 0);
+}
+#endif
 #pragma push
 #pragma thumb off /* (called by his overlay's ARM code: a BL, no change of state; tools/arm_only.txt) */
 static void coop_b1_loop_a(daKpa_c *k) { coop_b1_loop(k); }
 static int coop_b1_hit_mine_a(daKpa_c *k) { return coop_b1_hit_mine(k); }
 static void coop_b1_rearm_a(daKirai_c *m) { coop_b1_rearm(m); }
+#if B1_FS || B1_SKY
+static dActor_c *coop_b1_spit_a(daKpa_c *k, const FxVec3 *pos, const Vector316 *dir, fx32 hs, fx32 ts, u32 cp) {
+    return coop_b1_spit(k, pos, dir, hs, ts, cp);
+}
+#endif
 #pragma pop
 /* the BL to from in fn (its only call in his overlay) a BL to to (its word's place kept in s_b1.at[i]) */
 static void coop_b1_bl(int i, const char *fn, const char *from, void (*to)()) {
@@ -764,6 +797,10 @@ static void coop_b1_hooks(void) {
     coop_b1_bl(0, _ZN7daKpa_c8behaviorEv, _ZN7daKpa_c11bowser_loopEv, (void (*)())&coop_b1_loop_a);
     coop_b1_bl(1, _ZN7daKpa_c10act_thrownEv, _ZN7daKpa_c14check_hit_mineEv, (void (*)())&coop_b1_hit_mine_a);
     coop_b1_bl(2, _ZN9daKirai_c11state_spentEv, _ZN9daKirai_c5rearmEv, (void (*)())&coop_b1_rearm_a);
+#if B1_FS || B1_SKY
+    coop_b1_bl(3, _ZN7daKpa_c24act_spit_fire_onto_floorEv, _ZN8dActor_c14spawn_fireballERK6FxVec3PK9Vector316iij,
+               (void (*)())&coop_b1_spit_a);
+#endif
     if (_ZTV11daKpaFire_c[COOP_B1_FIRE_SLOT] != coop_b1_fire) /* (his fire's vtable: retail's again at each load;
                                                                    nothing kept of it: s_b1 is cleared for a new Bowser) */
         _ZTV11daKpaFire_c[COOP_B1_FIRE_SLOT] = coop_b1_fire;
@@ -938,6 +975,11 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
             m->rearm();
         break;
     }
+#if B1_FS || B1_SKY
+    case COOP_B1_EV_SPIT:
+        coop_b1_spit_in(k, (s16)coop_b1_get16(e->arg + 1));
+        break;
+#endif
     }
 }
 /* our player's meeting with his body: not sent (it only hurts the one who meets him, there) */

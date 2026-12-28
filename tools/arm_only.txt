@@ -42,6 +42,9 @@ _ZN10coop_b1_3815coop_b1_rearm_aEP9daKirai_c
 _ZN10coop_b1_4014coop_b1_loop_aEP7daKpa_c
 _ZN10coop_b1_4018coop_b1_hit_mine_aEP7daKpa_c
 _ZN10coop_b1_4015coop_b1_rearm_aEP9daKirai_c
+# ...and in the Fire Sea's and the Sky's, his floor spit's call of spawn_fireball
+_ZN10coop_b1_3814coop_b1_spit_aEP7daKpa_cPK6FxVec3PK9Vector316iij
+_ZN10coop_b1_4014coop_b1_spit_aEP7daKpa_cPK6FxVec3PK9Vector316iij
 
 # '!': a hook site with room for one B (a function shorter than 8 bytes whose address mods/extra takes; brcheck
 # fails on one this list does not name): its hook is one B to an ARM target above, checked by hand.

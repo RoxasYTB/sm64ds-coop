@@ -735,7 +735,8 @@ CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coo
 #define COOP_WPZ(n) coop_lv14_z_##n
 #pragma section coop_lv14 begin
 #include "coop_world/w_star_puzzle.inc"
-CoopLvPkg coop_lv14_wps = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, 0, coop_lv14_z_frame, 0, coop_lv14_z_in, 0, 0, 0};
+CoopLvPkg coop_lv14_wps = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, 0, coop_lv14_z_frame, 0, coop_lv14_z_in, 0, 0, 0,
+                           coop_lv14_z_clk /* (its pieces' whole cycles jumped, WP-L) */};
 #pragma section coop_lv14 end
 #undef COOP_WPZ
 

@@ -210,3 +210,23 @@ static int COOP_WPZ(in)(const CoopWorldEv *e) {
     }
     return 1;
 }
+/* (CoopLvPkg.clk, HOOKS.md g12-clk; WP-L 28/12, BOT-S3's LLL in 2J and 4J: pieces a cell off at a member's arrival,
+   3 to 61 s) a member come to LLL, or back in it, more than COOP_WCLK_COPY_AT (2 min) after its pieces: each piece
+   waited for the net's copy of its state, one at a time (~4.5 s each), a cell off meanwhile (wplpzl2 on l45lean, 2J:
+   back 148 s on, 5 pieces of 14 still off a minute later; back 234 s on, the last one in phase 55 s on; back 66 s on,
+   replayed in the fade: in phase at once). Out of the reward's hold a piece is a pure function of its tick, and 650
+   updates take it out and home again (its script's whole cycle, COOP_WPZ_CYCLE): its gap's whole cycles are jumped at
+   its gate (its tick on, nothing else of it changes), the rest (under 650) replayed in the fade, its 240 a frame. A
+   hold's phase (the coins' wait) stays fix()'s, from the authority's REF or DEP, as with a replay */
+static s32 COOP_WPZ(clk)(dActor_c *a, int op, s32 e, int n) {
+    (void)n;
+    if (a->actor_id_value != PROFILE_FL_PUZZLE || op == COOP_LV_CLK_SEE)
+        return 0;
+    if (op == COOP_LV_CLK_CAN)
+        return 1; /* (a gap up to COOP_WCLK_FF_FAR replayed with its jumps, not copied) */
+    if (e < COOP_WPZ_CYCLE)
+        return 0;
+    e -= (u32)e % COOP_WPZ_CYCLE;
+    coop_wclk_tick_set(a, coop_wclk_tick(a) + (u32)e);
+    return e;
+}

@@ -322,7 +322,14 @@ extern "C" void coop_world_take_pos(dActor_c *a, const u8 *d, s32 age) {
     }
     a->m_pos.x += ex; a->m_pos.y += ey; a->m_pos.z += ez;
     a->m_prev_pos.x += ex; a->m_prev_pos.y += ey; a->m_prev_pos.z += ez;
-    a->m_angle.y = (s16)coop_w_get16(d + 6);
+    ex = (s16)coop_w_get16(d + 6);
+    /* its heading too: the walkers (Goomba, Bob-omb, Skeeter, Chomp, Bully, Whomp) turn and move by m_prev_angle,
+       which their behavior() copies into m_angle each frame; the heading alone undone the next frame, each copy
+       walked its own way between two snapshots (G5 28/12: two Bob-omb copies circling out of phase). Only where
+       the two were the same: one facing off its walk (a Goomba's back turned) keeps its own */
+    if (a->m_prev_angle.y == a->m_angle.y)
+        a->m_prev_angle.y = (s16)ex;
+    a->m_angle.y = (s16)ex;
 }
 /* the squared distance (units) from a to aid's player (big when none) */
 static u32 coop_w_dist2(const dActor_c *a, int aid) {

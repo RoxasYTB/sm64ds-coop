@@ -289,11 +289,14 @@ static void coop_wr_star_out(u8 param, const FxVec3 *p) {
     WRST(8);
     coop_log(541, param, p->x >> 12, p->z >> 12);
 }
-/* the place only (its turns after the race are its own here: toward our player) */
+/* the place only (its turns after the race are its own here: toward our player). Its walking heading kept too:
+   take_pos sets it where it was the facing, and behavior() copies it back into m_angle (koopa_the_quick.cpp:251):
+   turned to the other console's player till its next TURN step (G7b's review of d9ad403) */
 static void coop_wr_take_place(dActor_c *a, const u8 *d, s32 age) {
-    s16 y = a->m_angle.y;
+    s16 y = a->m_angle.y, py = a->m_prev_angle.y;
     coop_world_take_pos(a, d, age);
     a->m_angle.y = y;
+    a->m_prev_angle.y = py;
 }
 /* fn to `to` (ldr pc pair) once its first words are the retail ones w (its overlay there), the
    retail body in tramp (COOP_WR_THUMB_TO_ARM, w's first two, the jump back). A pair to another

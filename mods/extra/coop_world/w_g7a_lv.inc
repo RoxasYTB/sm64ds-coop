@@ -254,8 +254,10 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
    comes is not told the ones born before, their lives being short), so each one rolled on its console alone to its
    end (BOT-S5's s5p, thi.1 2J on l43lean: from the session's start, 7.2 s at Mario's only, two places 2,464 apart
    10.2 s, 3.0 s at Luigi's only, all with no wid: born while each one was there alone). At a member's arrival every
-   console ends its rolling balls (their spawners' counts back by their cleanup); the authority's spawners make the
-   next ones, shared. Each package's frame, at its start (WP-W's in BoB and the tiny island, ours in the huge one) */
+   console ends its spawners' rolling balls (path_slope, roll_off, path_ramp: past free_roll; their spawners' counts
+   back by their cleanup); the authority's spawners make the next ones, shared. BoB's two placed free-rolling ones
+   (variant 1, param 0x0f01, s_bombhei_map_area0_objects: no spawner's) stay, back only at a reload (G7b's review).
+   Each package's frame, at its start (WP-W's in BoB and the tiny island, ours in the huge one) */
 #define COOP_G7A_IBL_COME(name) \
     static u32 name##_mem; /* (its bss: 0 at each load) the members last frame (0: no session) */ \
     static void name(void) { \
@@ -263,7 +265,7 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
         dActor_c *a = 0; \
         if (m & ~name##_mem & ~(1u << coop_world_me())) \
             while ((a = dActor_c::find_with_actor_id(PROFILE_IRONBALL, a)) != 0) \
-                if (((daIbl_c *)a)->m_variant != 0 && !a->should_be_killed) /* (a ball: its spawners are variant 0) */ \
+                if (((daIbl_c *)a)->m_variant > da_ibl_kind_free_roll && !a->should_be_killed) /* (a spawner's ball: G7b) */ \
                     a->mark_for_destruction(); \
         name##_mem = m; \
     }

@@ -196,7 +196,8 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    dash button), its steps' sounds. */
 extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
     st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
-    st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound, st_swim, st_hurt_water;
+    st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound, st_swim, st_hurt_water, st_hold_light,
+    st_hold_heavy;
 /* (Yoshi's copy, its eat animation going out) its tongue stopped at the player in its way, as its
    owner's was (check_tongue_hit: that player's body met, end_tongue) where the copy, its animation
    carried on by its age (coop_frame_on), would put it through: cut at that player's body (minus its
@@ -210,7 +211,8 @@ static void coop_echo_tongue(daPly_c *p, dExtAnm2Model_c *m) {
     int k;
     MTX_MultVec43(&hb[0].t, &m->mat4x3, &r);
     MTX_MultVec43(&hb[3].t, &m->mat4x3, &t);
-    r.x <<= 3, r.y <<= 3, r.z <<= 3, t.x <<= 3, t.y <<= 3, t.z <<= 3;
+    vec3_lsl_in_place((FxVec3 *)&r, 3);
+    vec3_lsl_in_place((FxVec3 *)&t, 3);
     for (k = 0; k < 4; k++) {
         daPly_c *q = g_players[k];
         s32 cx, cz, sx, sz, rad, dot, d;
@@ -388,15 +390,17 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
     }
     {   /* (its steps: frames 4 and 19 of its walk, run, soft step or sunk walk, as update_walk_anim's will_hit_frame;
-           st_walk, and a dash's start in st_wait. A copy's frame is its truth's carried on at speed 1: passed since
-           its last frame, its loop's end too, not a few frames back) */
+           st_walk, and a dash's start in st_wait; and as it carries something, update_carry_walk_anim's: st_hold_light
+           and st_hold_heavy, their walk, Wario's run, the heavy walk. A copy's frame is its truth's carried on at
+           speed 1: passed since its last frame, its loop's end too, not a few frames back) */
         u32 f = (u32)m->curr_frame >> 12, w = COOP_ECHO_FR[a];
         COOP_ECHO_FR[a] = (u8)f;
-        if ((st == (u32)&st_walk || st == (u32)&daPly_c::s_state_wait) && !p->m_is_mega &&
+        if ((st == (u32)&st_walk || st == (u32)&daPly_c::s_state_wait || st == (u32)&st_hold_light ||
+             st == (u32)&st_hold_heavy) && !p->m_is_mega &&
             (anim == PLAYER_ANIM_WALK || anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SOFT_STEP ||
-             anim == PLAYER_ANIM_SDROP_WALK) &&
+             anim == PLAYER_ANIM_SDROP_WALK || anim == PLAYER_ANIM_H_CARRY_WALK) &&
             (w < f ? (w < 4 && f >= 4) || (w < 19 && f >= 19) : w > f + 8 && (w < 19 || f >= 4))) {
-            /* (update_walk_anim's play_landing_effects: its floor's own dust, sand, snow or flowers) */
+            /* (play_landing_effects', update_carry_walk_anim's: its floor's own dust, sand, snow or flowers) */
             f = (u32)coop_echo_probe(p, 0);
             f = f == 6 ? PTCL_MEGA_FOOTSTEP_SNOW : f == 8 ? PTCL_MEGA_FOOTSTEP_SAND : f == 9 ? PTCL_MEGA_FOOTSTEP_FLOWER : 0;
             if (f != 0)
@@ -536,9 +540,5 @@ void coop_fix_life_icon(void) {
     }
 }
 #pragma thumb off
-/* (never run) what is left of the 28 bytes the red Yoshi's own scale colours took in coop_fix_life_icon (20 to
-   coop_fx_echo's copy effects): a mods/ unit keeps its retail size, and its neighbours their places */
-asm void coop_fix_life_icon_pad(void) {
-    mov r0, r0
-    mov r0, r0
-}
+/* (the unit's pads, the 28 bytes the red Yoshi's own scale colours took in coop_fix_life_icon, went to coop_fx_echo's
+   copy effects: a mods/ unit keeps its retail size, and its neighbours their places) */

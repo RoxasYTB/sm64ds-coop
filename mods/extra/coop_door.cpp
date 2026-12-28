@@ -183,12 +183,13 @@ static void coop_wgate_send(daStarGate_c *g) {
     if (e.wid != COOP_WID_NONE && coop_world_send(&e))
         WGST(9);
 }
-/* st_wait_main's test for our player: the gate lets it through now (no message, no unlock) */
+/* st_wait_main's test for our player: the gate lets it through now (no message, no unlock); the 80-star
+   door every character's with its stars, as castle 2F's package makes st_wait_main (WP-B1, w_b1.inc) */
 static int coop_wgate_may(daStarGate_c *g) {
     const DaStarGateInfo *e = &s_star_gate_infos[g->create_param];
     if (g_save_block.file.file_flags & (COOP_DOOR_STAR_UNLOCKED << e->save_flag))
         return 1;
-    return e->numStars == 80 && !(g->m_scale.z > 0 && (count_stars() < e->numStars || g_save_block.file.m_character != 0));
+    return e->numStars == 80 && !(g->m_scale.z > 0 && count_stars() < e->numStars);
 }
 static void coop_wgate_hold(daStarGate_c *g) { /* open already: held open for one more */
     if (g->m_terminal_velocity == 0)

@@ -1333,8 +1333,6 @@ extern daPly_c::MachineState st_swim, st_land, st_fly;
 extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (mods/particle_tracker_contents.cpp) */
 #include "engine/particle/particle_engine.h"
 #include "engine/particle/particle_effect_ids.h"
-#pragma push
-#pragma thumb off /* (player_states.cpp's calls, ARM to ARM) */
 /* sm64ds-coop (1.4): player_states.cpp's running dust (coop_dust_at: all of a player's 218 but a mega's) and landing
    puff (spawn_mega_landing_puff's, 179): ours made and marked for our copies elsewhere (s_fxev, coop_sync_take), a
    copy's echo's none (s_echo: its owner's, coop_puppet_behavior) */
@@ -1352,10 +1350,9 @@ extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
         s_fxev |= COOP_FXEV_PUFF;
     p->spawn_ground_puff_here(raycast);
 }
-#pragma pop
 /* sm64ds-coop (1.4): st_swim_main's bubbles (196, its head 30 under its water: player_states.cpp's coop_new_bubble,
-   wbt_interface.cpp's as a session sends no CoopFx), ours marked; a copy's by its owner's word (coop_fx_echo). In
-   Thumb as wbt_interface.cpp's was (player_states.cpp's call the same) */
+   wbt_interface.cpp's as a session sends no CoopFx), ours marked; a copy's by its owner's word (coop_fx_echo). The
+   three in Thumb, as wbt_interface.cpp's coop_new_bubble was: player_states.cpp's calls by BLX, no veneer */
 extern "C++" u32 coop_bubble_mine(const FxVec3 &v) {
     if (g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
         s_fxev |= COOP_FXEV_BUBBLE;

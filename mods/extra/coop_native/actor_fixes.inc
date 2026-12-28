@@ -1319,6 +1319,23 @@ static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its 
         o[1] = 0;
     }
 }
+/* sm64ds-coop (1.4): a copy's sleep bubble (Yoshi's), as its owner's. st_wait_main's lying step
+   (PLAYER_WAIT_STEP_LYING, its animation PLAYER_ANIM_LIE_WAIT: the step's only one, and only that step's) grows and
+   shrinks it on its animation's frames (update_sleep_bubble), from 0 the frame it lies down, a little more at each
+   loop's end (m_state_arg 1), drawn from then (m_sleep_stage 2: has_sleep_bubble). A copy runs none of it, and a
+   session sends no CoopFx (COOP_FX_HEAD_SLEEP_BUBBLE, coop_player_apply_fx's: before one): its stage 0 always, no
+   bubble ever (QA, JRB 1 4P). Here by its truth's animation, on its owner's frames (coop_head_held, above); out of
+   it its stage and its bubble 0, as its owner's when it lies down again */
+static inline void coop_echo_sleep(daPly_c *p, u32 anim) {
+    if (anim == PLAYER_ANIM_LIE_WAIT) {
+        p->m_sleep_stage = 2;
+        p->m_state_arg = 1; /* (a walk's back at its entry: coop_fx_echo) */
+        p->update_sleep_bubble();
+    } else {
+        p->m_sleep_stage = 0;
+        p->m_sleep_bubble_scale.x = 0;
+    }
+}
 #else
 #define COOP_G7A_FREE(p) 0
 #endif
@@ -1384,6 +1401,7 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
+        coop_echo_sleep(p, t->anim); /* (its sleep bubble) */
         coop_echo_state_fx(p, pm->aid, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its flame, its sparks) */
         coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
         coop_echo_leaves(p, t); /* (its leaves down a tree) */

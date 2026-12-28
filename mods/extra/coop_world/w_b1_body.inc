@@ -823,22 +823,32 @@ static void coop_b1_rearm(daKirai_c *m) {
 /* his fire's number in its seed (coop_b1_fire): the same on every console, and one fire's alone. A child's draws
    at its birth came from its parent's seed: a flight's or a bounce's phase, a fall's or a toss's heading (never
    changed after). His own fires (a spray of his breath, a grow of his spit into the sky) drew nothing of theirs:
-   their rank in his attack, at his epoch as his rolls' seed has it (coop_b1_post), kept in their padding from
-   their first behavior. (A number from their kind alone gave every spray's fall the same heading and coin) */
+   at his epoch as his rolls' seed has it (coop_b1_post), and a spray's row of his breath at its first behavior
+   (get_mouth_fire_row: his animation's frame, the same for one spray on every console) or a grow's rank in his
+   attack, kept in their padding from their first behavior. (A number from their kind alone gave every spray's
+   fall the same heading and coin. A spray's rank in his attack: one row more or less on a console gave all the
+   next ones there another seed, another size, their flames there 2 to 4 s longer or shorter, BOT-S6's s93 on
+   l62: 156, 157 and 159 at Luigi's alone 3.8 s) */
 static u32 coop_b1_fire_id(daKpaFire_c *f) {
     u16 *id = (u16 *)f->pad_37a;
-    u8 e;
+    daKpa_c *k;
+    u8 e, n;
     if (f->m_variant == COOP_B1_FIRE_FALL || f->m_variant == COOP_B1_FIRE_TOSS)
         return (u16)f->m_prev_angle.y;
     if (f->m_variant != COOP_B1_FIRE_GROW && f->m_variant != COOP_B1_FIRE_SPRAY)
         return f->m_phase_offset; /* (his mouth fire and a scatter draw nothing that lasts: 0) */
     if (f->m_tick_count == 0) {
         e = (u8)(((s_b1.ep + 4 * s_b1.pred) & 0xfc) | (s_b1.ep & 3));
-        if (e != s_b1.fireEp) {
-            s_b1.fireEp = e;
-            s_b1.fireN = 0;
+        if (f->m_variant == COOP_B1_FIRE_SPRAY && (k = coop_b1_bowser()) != 0)
+            n = (u8)k->get_mouth_fire_row();
+        else {
+            if (e != s_b1.fireEp) {
+                s_b1.fireEp = e;
+                s_b1.fireN = 0;
+            }
+            n = ++s_b1.fireN;
         }
-        *id = (u16)(e << 8 | ++s_b1.fireN);
+        *id = (u16)(e << 8 | n);
     }
     return *id;
 }

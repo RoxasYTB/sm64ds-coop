@@ -189,8 +189,9 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
    (coop_echo_pound), its tongue stopped
    at the player it meets and that hit shown (coop_echo_tongue), its run's dust (update_run_dust, from its
-   run animation), its steps' sand, snow or flowers (play_landing_effects, coop_echo_probe), its water's splash,
-   surface and bubbles, and its balloon's bursts and sound as it turns into one and back. They draw from
+   run animation), its steps' sand, snow or flowers (play_landing_effects, coop_echo_probe), their drops in
+   shallow water, its water's splash, surface and bubbles, check_water_entry's splash as it goes in or out of
+   shallow water in the air, and its balloon's bursts and sound as it turns into one and back. They draw from
    the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
    dash's boost dust and the run dust as it lands (its owner's stick, touch screen and
    dash button), its steps' sounds. */
@@ -207,12 +208,15 @@ static void coop_echo_tongue(daPly_c *p, dExtAnm2Model_c *m) {
     Mat4x3 *hb = p->m_models.m_head_models[(p->m_use_alt_body_model << 2) + 3]->data.transforms;
     VecFx32 r, t, c;
     daPly_c *hit = 0;
-    s32 best = 0;
+    s32 best = 0, len, way;
     int k;
     MTX_MultVec43(&hb[0].t, &m->mat4x3, &r);
     MTX_MultVec43(&hb[3].t, &m->mat4x3, &t);
     vec3_lsl_in_place((FxVec3 *)&r, 3);
     vec3_lsl_in_place((FxVec3 *)&t, 3);
+    len = VEC_Distance(&r, &t);
+    c.x = t.x, c.y = r.y, c.z = t.z;
+    way = VEC_Distance(&r, &c) >> 12; /* (its way's length seen from above) */
     for (k = 0; k < 4; k++) {
         daPly_c *q = g_players[k];
         s32 cx, cz, sx, sz, rad, dot, d;
@@ -221,12 +225,14 @@ static void coop_echo_tongue(daPly_c *p, dExtAnm2Model_c *m) {
         rad = q->md_cc_ac_pos_c.radius;
         c.x = q->m_pos.x, c.y = r.y, c.z = q->m_pos.z;
         d = VEC_Distance(&r, &c) - rad;
-        if (d > VEC_Distance(&r, &t) || r.y < q->m_pos.y || r.y > q->m_pos.y + q->md_cc_ac_pos_c.height)
+        if (d > len || r.y < q->m_pos.y || r.y > q->m_pos.y + q->md_cc_ac_pos_c.height)
             continue; /* (not reached, or its tongue above or below it) */
         cx = (c.x - r.x) >> 12, cz = (c.z - r.z) >> 12, sx = (t.x - r.x) >> 12, sz = (t.z - r.z) >> 12;
         dot = cx * sx + cz * sz;
-        rad >>= 12;
-        if (dot <= 0 || (s64)(cx * cx + cz * cz - rad * rad) * (sx * sx + sz * sz) > (s64)dot * dot)
+        rad = (rad >> 12) * way; /* (beside its way: its centre farther from it than its radius, the cross product
+                                    against the radius times the way's length: within the tongue's reach, no overflow) */
+        sx = cx * sz - cz * sx;
+        if (dot <= 0 || sx > rad || sx < -rad)
             continue; /* (behind it, or beside its way) */
         if (hit == 0 || d < best)
             hit = q, best = d;
@@ -242,8 +248,8 @@ static void coop_echo_tongue(daPly_c *p, dExtAnm2Model_c *m) {
         dir.x = FX_SinCosTable_[i], dir.y = 0, dir.z = FX_SinCosTable_[i + 1];
         v.x = 0, v.y = FX32_CONST(50), v.z = FX32_CONST(50);
         vec3_rotate_y_and_translate((FxVec3 *)&o, &hit->m_pos, ang, (FxVec3 *)&v);
-        ParticleFx::EffectSystem::New(0, PTCL_TONGUE_HIT_A, o.x, o.y, o.z, &dir, 0);
-        ParticleFx::EffectSystem::New(0, PTCL_TONGUE_HIT_B, o.x, o.y, o.z, &dir, 0);
+        for (i = PTCL_TONGUE_HIT_A; i <= PTCL_TONGUE_HIT_B; i++)
+            ParticleFx::EffectSystem::New(0, i, o.x, o.y, o.z, &dir, 0);
         Audio::play_char_voice(0, NCS_SE_PT_YOSSY_PACHIN, p->m_cam_space_pos);
     }
 }
@@ -277,12 +283,28 @@ static void coop_echo_pound(daPly_c *p) {
     for (; b < e; b++)
         ParticleFx::EffectSystem::new_simple((u32)(*b << 21) >> 21, p->m_pos.x, p->m_pos.y + (*b >> 11 << 13), p->m_pos.z);
 }
-#define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
-#define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
-#define COOP_ECHO_RT  ((u8 *)(sWbtBssTail + 0x38))  /* [aid]: its run dust's frames left, [aid + 4]: past 38 */
-#define COOP_ECHO_FR  ((u8 *)(sWbtBssTail + 0x48))  /* [aid]: its copy's body frame, last frame */
-#define COOP_ECHO_WET ((u8 *)(sWbtBssTail + 0x4c))  /* [aid]: 1 from its copy's st_swim (or metal or mega under
-                                                       water) till it is out of the water */
+#define COOP_ECHO_E   (sWbtBssTail + 0x24)         /* aid's bytes at + aid, four apart (one address for them all): */
+#define COOP_E_AIR 0  /* its copy's m_is_airborne, last frame */
+#define COOP_E_RT 4   /* its run dust's frames left */
+#define COOP_E_ARM 8  /* its run dust: past 38 */
+#define COOP_E_SH 12  /* its copy's m_is_in_shallow_water, last frame */
+#define COOP_E_FR 16  /* its copy's body frame, last frame */
+#define COOP_E_WET 20 /* not 0 from its copy's st_swim (or metal or mega under water) till it is out of the water: its swim
+                         trail's frames left, plus one */
+#define COOP_E_HS 24  /* its copy's speed in units, last frame */
+#define COOP_E_HD 28  /* its owner's hurt stars (COOP_WPLY_HURT, COOP_WPLY_HURT_BIG >> 14), last frame */
+#define COOP_E_K 32   /* its truth's state's COOP_K_*, last frame */
+/* (the states the effects below look at, by their number: 0 none of them, then coop_echo_states' order; the air
+   states that land through st_land last. In the unit's .text, its .data has no room) */
+enum { COOP_K_NONE, COOP_K_BUTT_SLIDE, COOP_K_STOMACH_SLIDE, COOP_K_THROWN, COOP_K_SLIDE_KICK, COOP_K_CROUCH, COOP_K_WALK,
+       COOP_K_WAIT, COOP_K_HOLD_LIGHT, COOP_K_HOLD_HEAVY, COOP_K_LAND, COOP_K_HURT, COOP_K_PUNCH_KICK, COOP_K_WALL_SLIDE,
+       COOP_K_TURN_AROUND, COOP_K_GROUND_POUND, COOP_K_SWIM, COOP_K_DIZZY, COOP_K_AIR, COOP_K_N = COOP_K_AIR + 7 };
+#pragma section wbt_text begin
+static daPly_c::MachineState *coop_echo_states[COOP_K_N - 1] = {&st_butt_slide, &st_stomach_slide, &st_thrown,
+    &st_slide_kick, &st_crouch, &st_walk, &daPly_c::s_state_wait, &st_hold_light, &st_hold_heavy, &st_land, &st_hurt,
+    &st_punch_kick, &st_wall_slide, &st_turn_around, &st_ground_pound, &st_swim, &st_dizzy_stars,
+    &st_jump, &st_fall, &st_long_jump, &st_side_flip, &st_wall_jump, &st_spin, &st_small_launch_up};
+#pragma section wbt_text end
 extern int g_sub_sound_id, g_water_height;
 extern int clps_is_water(int *);
 /* (probe_surfaces' probes at a copy, which runs none: its floor from 160 above it, its sound type back (none: 0),
@@ -310,41 +332,41 @@ static int coop_echo_probe(daPly_c *p, int water) {
 /* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
-    int a = aid & 3, dust = 0, air = COOP_ECHO_AIR[a], ball = p->m_is_balloon; /* (coop_g7a_powers put it: its
-                                                                                    owner's, last frame) */
-    u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
-    u32 fl = coop_g7a_expose(p, aid, st);
+    int a = aid & 3, dust = 0, ball = p->m_is_balloon; /* (coop_g7a_powers put it: its owner's, last frame) */
+    u8 *e = COOP_ECHO_E + a;
+    int air = e[COOP_E_AIR];
+    u32 wk = e[COOP_E_K], k, anim = p->m_char_file_base >> 2;
+    u32 fl = coop_g7a_expose(p, aid, st), sh = p->m_is_in_shallow_water, ab = p->m_is_airborne, mg = p->m_is_mega;
     dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     s32 h = p->m_horz_speed;
     VecFx32 v; /* (its head, body bone 15: its bubbles and its stars) */
     MTX_MultVec43(&m->data.transforms[15].t, &m->mat4x3, &v);
-    if (!p->m_is_in_shallow_water) {
+    vec3_lsl_in_place((FxVec3 *)&v, 3);
+    for (k = COOP_K_N - 1; k != 0 && (u32)coop_echo_states[k - 1] != st; k--)
+        ;
+    if (!sh) {
         /* (an air state that lands through st_land: there one frame only when st_land_main takes it at once
            into a slide, a slippery slope's hop, that frame not always seen here; on the slope it can show
            in the air already, st_land_init's puff its own) */
-        int land = was == (u32)&st_jump || was == (u32)&st_fall || was == (u32)&st_long_jump ||
-                   was == (u32)&st_side_flip || was == (u32)&st_wall_jump || was == (u32)&st_spin ||
-                   was == (u32)&st_small_launch_up;
-        if (st != was) {
-            if (st == (u32)&st_land || ((st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide) && land) ||
-                (!p->m_is_airborne && (st == (u32)&st_hurt ||
-                                       (st == (u32)&st_walk && air && (land || was == (u32)&st_punch_kick)))))
+        int land = wk >= COOP_K_AIR;
+        if (k != wk) { /* (two states none of them: never a puff) */
+            if (k == COOP_K_LAND || (k - COOP_K_BUTT_SLIDE < 2 && land) ||
+                (!ab && (k == COOP_K_HURT || (k == COOP_K_WALK && air && (land || wk == COOP_K_PUNCH_KICK)))))
                 p->spawn_mega_landing_puff();
-        } else if (!p->m_is_airborne && ((st == (u32)&st_thrown && h != 0) || /* (st_thrown_main: each frame it slides, landed) */
-                                         (st == (u32)&st_hurt && air)))     /* (hit in the air: its phase 0 lands) */
+        } else if (!ab && ((k == COOP_K_THROWN && h != 0) || /* (st_thrown_main: each frame it slides, landed) */
+                           (k == COOP_K_HURT && air)))     /* (hit in the air: its phase 0 lands) */
             p->spawn_mega_landing_puff();
     }
-    COOP_ECHO_AIR[a] = p->m_is_airborne;
-    COOP_ECHO_ST[a] = st;
-    if (st == (u32)&st_thrown || st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide ||
-        st == (u32)&st_slide_kick || st == (u32)&st_crouch)
+    e[COOP_E_AIR] = (u8)ab;
+    e[COOP_E_K] = (u8)k;
+    if (k - COOP_K_BUTT_SLIDE < 5) /* (its slides, st_thrown, st_crouch) */
         p->play_slide_sound_and_dust();
     else {
-        int slip = st == (u32)&st_wall_slide && p->m_is_airborne; /* (st_wall_slide_main: down its wall) */
+        int slip = k == COOP_K_WALL_SLIDE && ab; /* (st_wall_slide_main: down its wall) */
         if (slip) {
             dust = 1;
-        } else if ((st == (u32)&st_walk && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
-                   (st == (u32)&st_turn_around && anim != PLAYER_ANIM_TRNED)) {
+        } else if ((k == COOP_K_WALK && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
+                   (k == COOP_K_TURN_AROUND && anim != PLAYER_ANIM_TRNED)) {
             p->spawn_ground_dust(); /* (update_walking_speed's braking, st_turn_around_main's slip) */
             slip = anim != PLAYER_ANIM_BREND; /* (st_walk_main's NCS_SE_PL_SLIP: braking, not its end) */
         }
@@ -353,113 +375,145 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
                 p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
     }
     {   /* (st_walk_main's update_run_dust: its owner's stick at full tilt, with the touch screen or the dash button,
-           is what puts its run animation on it (update_walk_anim, no m_is_walk_pace): below 36 each frame, from 0, and
-           the touch screen's 15 frames once past 38 (its m_state_wait_timer, counted down each frame as behavior
-           does, and its m_state_arg till below 28, set anew at each entry into st_walk as st_walk_init does), taken
-           for the dash button's too: not known here) */
-        s32 k = p->scale_by_char_factor(FX32_ONE), k36 = 36 * k;
-        u8 *rt = COOP_ECHO_RT + a;
-        u32 t = rt[0], arm = rt[4];
+           is what puts its run animation on it (update_walk_anim, no m_is_walk_pace): below 36 each frame, from 0,
+           while its speed goes up (at full tilt it does, by 1 a frame towards 40: a lesser tilt holds it lower, a
+           stick let go holds it, then brakes), and the touch screen's 15 frames once past 38 (its
+           m_state_wait_timer, counted down each frame as behavior does, and its m_state_arg till below 28, set
+           anew at each entry into st_walk as st_walk_init does), taken for the dash button's too: not known here) */
+        s32 u = p->scale_by_char_factor(FX32_ONE), u36 = 36 * u; /* (its unit, by its form) */
+        u32 t = e[COOP_E_RT], arm = e[COOP_E_ARM];
         if (t != 0)
             t--;
-        if (st == (u32)&st_walk) {
-            if (was != st)
-                arm = (u32)(k36 - h) >> 31; /* (st_walk_init's m_state_arg, at each entry: h > 36) */
-            if ((anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SU_RUN) && !p->m_is_in_shallow_water &&
+        if (k == COOP_K_WALK) {
+            if (wk != k)
+                arm = (u32)(u36 - h) >> 31; /* (st_walk_init's m_state_arg, at each entry: h > 36) */
+            if ((anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SU_RUN) && !sh &&
                 g_sub_sound_id != NCS_BGM_MUGEN) {
-                if (h < k36)
+                if (h < u36 && (u32)(h >> 12) > e[COOP_E_HS])
                     dust = 1;
                 if (arm != 0) {
                     if (t != 0)
                         dust = 1;
-                    if (h < 28 * k)
+                    if (h < 28 * u)
                         arm = 0;
-                } else if (h > 38 * k) {
+                } else if (h > 38 * u) {
                     t = 16;
                     arm = 1;
                 }
             }
         }
-        rt[0] = (u8)t;
-        rt[4] = (u8)arm;
+        e[COOP_E_RT] = (u8)t;
+        e[COOP_E_ARM] = (u8)arm;
+        e[COOP_E_HS] = (u8)(h >> 12);
     }
     if (dust) {
-        if (p->m_is_mega)
+        if (mg)
             ParticleFx::mega_running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
         else
             ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
     }
-    {   /* (its steps: frames 4 and 19 of its walk, run, soft step or sunk walk, as update_walk_anim's will_hit_frame;
-           st_walk, and a dash's start in st_wait; and as it carries something, update_carry_walk_anim's: st_hold_light
-           and st_hold_heavy, their walk, Wario's run, the heavy walk. A copy's frame is its truth's carried on at
-           speed 1: passed since its last frame, its loop's end too, not a few frames back) */
-        u32 f = (u32)m->curr_frame >> 12, w = COOP_ECHO_FR[a];
-        COOP_ECHO_FR[a] = (u8)f;
-        if ((st == (u32)&st_walk || st == (u32)&daPly_c::s_state_wait || st == (u32)&st_hold_light ||
-             st == (u32)&st_hold_heavy) && !p->m_is_mega &&
-            (anim == PLAYER_ANIM_WALK || anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SOFT_STEP ||
-             anim == PLAYER_ANIM_SDROP_WALK || anim == PLAYER_ANIM_H_CARRY_WALK) &&
-            (w < f ? (w < 4 && f >= 4) || (w < 19 && f >= 19) : w > f + 8 && (w < 19 || f >= 4))) {
-            /* (play_landing_effects', update_carry_walk_anim's: its floor's own dust, sand, snow or flowers) */
-            f = (u32)coop_echo_probe(p, 0);
-            f = f == 6 ? PTCL_MEGA_FOOTSTEP_SNOW : f == 8 ? PTCL_MEGA_FOOTSTEP_SAND : f == 9 ? PTCL_MEGA_FOOTSTEP_FLOWER : 0;
-            if (f != 0)
-                ParticleFx::EffectSystem::new_simple(f, p->m_pos.x, p->m_pos.y, p->m_pos.z);
-        }
-    }
-    if (st == (u32)&st_ground_pound && air && !p->m_is_airborne)
+    if (k == COOP_K_GROUND_POUND && air && !ab)
         coop_echo_pound(p);
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
         coop_echo_tongue(p, m);
-    if ((fl ^ ball * COOP_WPLY_BALLOON) & COOP_WPLY_BALLOON) {
-        /* (init_balloon_mario's bursts and sound as its owner turns into a balloon, end_balloon's as it is back: its
-           owner's m_is_balloon from coop_g7a_expose, 0 or 1, a new copy's 0: none as it shows in a level. Not the
-           power-up music, its owner's) */
-        u32 i;
-        for (i = PTCL_BALLOON_POWER_A; i <= PTCL_BALLOON_POWER_B; i++)
-            ParticleFx::EffectSystem::new_simple(i, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
-        Audio::play_bank0(NCS_SE_PT_BALOON_CHG + ball, p->m_cam_space_pos); /* (NCS_SE_PT_BALOON_RET next to it) */
+    {   /* (hurt()'s two stars as its owner is hit out of the water, by its damage: 1, or more (COOP_WPLY_HURT,
+           COOP_WPLY_HURT_BIG, from coop_fx_flags as they come); init_balloon_mario's bursts and sound as its owner turns
+           into a balloon, end_balloon's as it is back: its owner's m_is_balloon from coop_g7a_expose, 0 or 1, a new
+           copy's 0: none as it shows in a level. Not the power-up music, its owner's) */
+        u32 i = 0, hd = fl >> 14;
+        if (hd != e[COOP_E_HD] && hd != 0)
+            i = PTCL_PLAYER_HURT_ONE_B - hd; /* (1: HURT_ONE_A, 3: HURT_A) */
+        e[COOP_E_HD] = (u8)hd;
+        if ((fl ^ ball * COOP_WPLY_BALLOON) & COOP_WPLY_BALLOON) {
+            i = i << 16 | PTCL_BALLOON_POWER_A; /* (both: a balloon hit, its stars then st_hurt's end_balloon) */
+            Audio::play_bank0(NCS_SE_PT_BALOON_CHG + ball, p->m_cam_space_pos); /* (NCS_SE_PT_BALOON_RET next to it) */
+        }
+        for (; i != 0; i >>= 16) {
+            ParticleFx::EffectSystem::new_simple((u16)i, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
+            ParticleFx::EffectSystem::new_simple((u16)i + 1, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
+        }
     }
-    if (st == (u32)&st_swim || p->m_is_in_shallow_water) {
+    if (k == COOP_K_SWIM || sh) {
         /* (its water: probe_surfaces' from 300 above it, kept deeper down, in its own slot of g_water_height
            (coop_water_height_in put it in place for its update, coop_water_height_out keeps it). Swimming
            (st_swim_main): check_water_entry's splash as it comes in from out of the water, its surface effect
            while its head is out (update_swim_water_surface), its bubbles from its head under; wading, on the
            ground: behavior's surface effect) */
         coop_echo_probe(p, 1);
-        if (st != (u32)&st_swim) {
-            if ((fl & (COOP_WPLY_UNDERWATER | COOP_WPLY_MEGA)) != COOP_WPLY_UNDERWATER && !p->m_is_airborne)
+        if (k != COOP_K_SWIM) {
+            if ((fl & (COOP_WPLY_UNDERWATER | COOP_WPLY_MEGA)) != COOP_WPLY_UNDERWATER && !ab)
                 p->spawn_water_surface_effect(h); /* (under water: behavior's none, but a mega's own,
                                                      update_mega_water_surface_effect) */
         } else {
-            if (!COOP_ECHO_WET[a])
+            u32 w = e[COOP_E_WET];
+            if (!w) {
                 p->spawn_water_splash();
-            COOP_ECHO_WET[a] = 1;
+                w = 21; /* (check_water_entry's m_jump_combo_timer, 20: st_swim_main's trail while it runs) */
+            }
+            if (w > 1) {
+                w--;
+                p->m_particle3 = ParticleFx::EffectSystem::new_check_water(p->m_particle3, PTCL_SWIM_TRAIL,
+                    p->m_pos.x, p->m_pos.y + FX32_CONST(50), p->m_pos.z, 0);
+            }
+            e[COOP_E_WET] = (u8)w;
             if (!p->is_head_underwater())
                 p->spawn_water_surface_effect(h);
-            if ((v.y << 3) < g_water_height - FX32_CONST(30))
-                ParticleFx::EffectSystem::new_bubble(v.x << 3, v.y << 3, v.z << 3);
+            if (v.y < g_water_height - FX32_CONST(30))
+                ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
         }
     }
-    if (st != (u32)&st_swim && p->m_pos.y + FX32_CONST(70) > g_water_height)
-        COOP_ECHO_WET[a] = 0; /* (out of its water: above its surface, as when it walks out of it, st_walk; none known
+    {   /* (its steps, after its water's probe: their drops at its surface. Frames 4 and 19 of its walk, run, soft
+           step or sunk walk, as update_walk_anim's will_hit_frame; st_walk, and a dash's start in st_wait; and as it
+           carries something, update_carry_walk_anim's: st_hold_light and st_hold_heavy, their walk, Wario's run, the
+           heavy walk. A copy's frame is its truth's carried on at speed 1: passed since its last frame, its loop's
+           end too, not a few frames back) */
+        u32 f = (u32)m->curr_frame >> 12, w = e[COOP_E_FR], fw = f - w;
+        e[COOP_E_FR] = (u8)f;
+        if (k - COOP_K_WALK < 4 && !mg && /* (st_walk, st_wait, st_hold_light, st_hold_heavy) */
+            (anim == PLAYER_ANIM_WALK || anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SOFT_STEP ||
+             anim == PLAYER_ANIM_SDROP_WALK || anim == PLAYER_ANIM_H_CARRY_WALK) &&
+            fw + 8 >= 8 && (3 - w < fw || 18 - w < fw)) {
+            /* (frame 4 or 19 in (w, f], over its loop's end too: unsigned, 3 - w < f - w is w < 4 <= f, and past
+               the end (f below w) 4 <= f or w < 4; not 1 to 8 frames back) */
+            /* (play_landing_effects', update_carry_walk_anim's: in shallow water its drops, then its floor's own
+               dust, sand, snow or flowers) */
+            if (sh)
+                p->m_particle1 = ParticleFx::EffectSystem::new_check_water_ripple(p->m_particle1,
+                    PTCL_SHALLOW_WATER_LAND, p->m_pos.x, g_water_height, p->m_pos.z, 0);
+            f = (u32)coop_echo_probe(p, 0);
+            f = f == 6 ? PTCL_MEGA_FOOTSTEP_SNOW : f == 8 ? PTCL_MEGA_FOOTSTEP_SAND : f == 9 ? PTCL_MEGA_FOOTSTEP_FLOWER : 0;
+            if (f != 0)
+                ParticleFx::EffectSystem::new_simple(f, p->m_pos.x, p->m_pos.y, p->m_pos.z);
+        }
+    }
+    if (e[COOP_E_SH] != sh && ab && !mg)
+        ParticleFx::EffectSystem::new_splash(p->m_pos.x, g_water_height, p->m_pos.z);
+    e[COOP_E_SH] = (u8)sh; /* (check_water_entry's splash: in or out of its water in the air) */
+    if (k != COOP_K_SWIM && p->m_pos.y + FX32_CONST(70) > g_water_height)
+        e[COOP_E_WET] = 0; /* (out of its water: above its surface, as when it walks out of it, st_walk; none known
                                  (WATER_HEIGHT_NONE, a level's load) out too) */
     if ((fl & COOP_WPLY_UNDERWATER) && (fl & (COOP_WPLY_METAL | COOP_WPLY_MEGA)))
-        COOP_ECHO_WET[a] = 1; /* (metal or mega at its bottom, st_metal_water_ground: its st_swim, when that ends there,
+        e[COOP_E_WET] = 1; /* (metal or mega at its bottom, st_metal_water_ground: its st_swim, when that ends there,
                                  comes with no splash; a swimmer is never one) */
-    if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && (fl & COOP_WPLY_DIZZY))) {
+    if (k == COOP_K_DIZZY || (k == COOP_K_HURT && (fl & COOP_WPLY_DIZZY))) {
         p->m_particle1 = (s32)ParticleFx::EffectSystem::New(p->m_particle1, PTCL_DIZZY_STARS,
-            v.x << 3, (v.y << 3) + FX32_CONST(80), v.z << 3, 0, 0);
+            v.x, v.y + FX32_CONST(80), v.z, 0, 0);
     }
 }
 #pragma thumb off
-/* the owner's side of two of G7a's flags (w_g7a.inc's coop_g7a_flags_of): its body cylinder
-   as a projectile, and its dizzy stars (st_hurt_main's update_dizzy_stars: phase 2 while its
-   timer runs, not its knockback before) */
+/* the owner's side of four of G7a's flags (w_g7a.inc's coop_g7a_flags_of): its body cylinder
+   as a projectile, its dizzy stars (st_hurt_main's update_dizzy_stars: phase 2 while its
+   timer runs, not its knockback before), and its hurt stars' damage */
 extern "C" u32 coop_fx_flags(const daPly_c *p) {
     u32 f = (p->md_cc_ac_pos_c.flags & DCC_CHAR_PROJECTILE) ? COOP_WPLY_PROJ : 0;
-    if (p->m_state == &st_hurt && p->m_state_phase == 2 && p->m_state_timer != 0)
-        f |= COOP_WPLY_DIZZY;
+    if (p->m_state == &st_hurt) {
+        if (p->m_state_phase == 2 && p->m_state_timer != 0)
+            f |= COOP_WPLY_DIZZY;
+        if (p->m_hurt_damage != 0) /* (hurt()'s, till it lands: its stars came with it) */
+            f |= COOP_WPLY_HURT;
+        if (p->m_hurt_damage > 1)
+            f |= COOP_WPLY_HURT_BIG;
+    }
     return f;
 }
 

@@ -441,7 +441,7 @@ extern u32 g_coop_wride_st[16];                               /* lab counters (w
 #define COOP_WPLY_HURT       0x4000 /* its hurt stars: st_hurt's m_hurt_damage, till it lands (not a byte: coop_fx_echo) */
 #define COOP_WPLY_HURT_BIG   0x8000 /* the same, its damage 2 or more */
 u32  coop_g7a_expose(daPly_c *p, int aid, u32 st); /* (coop_puppet_behavior's held path; st: its truth's state) its COOP_WPLY_* */
-void coop_fx_echo(daPly_c *p, int aid, u32 st); /* (in its place there) it, then a copy's own effects from its truth (wbt_interface.cpp) */
+void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr); /* (in its place there) it, then a copy's own effects from its truth (wbt_interface.cpp; afr: its truth's frame) */
 u32  coop_fx_flags(const daPly_c *p); /* (coop_g7a_flags_of) COOP_WPLY_PROJ, COOP_WPLY_DIZZY, COOP_WPLY_HURT(_BIG) of a player (wbt_interface.cpp) */
 int  coop_g7a_free(daPly_c *p);     /* (its own code runs this frame: its own calls go through) 0 */
 void coop_g7a_spawned(int slot);    /* (coop_sync_spawn) */

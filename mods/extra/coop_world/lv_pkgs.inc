@@ -75,6 +75,7 @@ COOP_LV(SUBLEVEL_KOOPA1_BOSS, coop_lv36_b1, 0) /* WP-B1 (w_b1.inc): Bowser's fig
 COOP_LV(SUBLEVEL_KOOPA2_BOSS, coop_lv38_b1, 0)
 COOP_LV(SUBLEVEL_KOOPA3_BOSS, coop_lv40_b1, 0)
 COOP_LV(SUBLEVEL_CASTLE_2F, coop_lv05_b1, 0) /* (WP-B1, w_b1.inc: the 80-star door, the endless stairs' music and fog, Mario's for every character) */
+COOP_LV(SUBLEVEL_MAIN_CASTLE, coop_lv01_b1, 0) /* (WP-B1, w_b1.inc: the ending's flight lines of the animation table retail's again, for the ending's Yoshi) */
 COOP_LV(SUBLEVEL_EX_L_MAP, coop_lv46_boo, 0) /* WP-B3 (w_boo.inc): the merry-go-round, the tilting floor */
 COOP_LV(SUBLEVEL_EX_LUIGI, coop_lv47_boo, 0) /* WP-B3 (w_boo.inc): King Boo */
 COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_wps, 0) /* (WP-S: its chests) */

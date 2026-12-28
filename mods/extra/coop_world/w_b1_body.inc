@@ -1472,10 +1472,33 @@ static void coop_b1_end(daKpa_c *k) {
         Event::set_bit(EVENT_COLLECTING_STAR); /* (collect_last_key's KEY_EVENT) */
     }
 }
+/* The ending's flight, Mario's for every character (every character reaches the Sky since 28/12): the player
+   animation table's lines for ED_FLY_START and ED_FLY (anim * 4 + character, at the table's end in ov002) give
+   Luigi, Wario and Yoshi two of Yoshi's ending poses (his look at the camera, his turn), so their take-off waited
+   for a frame 90 they never reach (jumbo_star_cutscene_taking_off): they stood at the arena's middle with their
+   wings while Mario flew. Mario's files for them (their bones are his: most of the table's lines share one file),
+   once no player holds one of the two lines; the castle grounds' package puts retail's back (coop_b1_unfly: the
+   ending's Yoshi plays his poses from them). */
+static void coop_b1_fly(void) {
+    SharedFileRef **s = COOP_B1_FLY_LINE(PLAYER_ANIM_ED_FLY_START), **f = COOP_B1_FLY_LINE(PLAYER_ANIM_ED_FLY);
+    int i;
+    if (s[1] == s[0])
+        return; /* (done: ov002 stays loaded from one level to the next) */
+    for (i = 0; i < COOP_MAX_PLAYERS; i++)
+        if (COOP_B1_FLY_HELD(g_players[i]))
+            return;
+    for (i = 1; i < COOP_B1_FLY_CHARS; i++) {
+        s[i] = s[0];
+        f[i] = f[0];
+    }
+}
 #endif
 static void coop_b1_frame(void) {
     daKpa_c *k = coop_b1_bowser();
     daKpaTail_c *t;
+#if B1_SKY
+    coop_b1_fly(); /* (alone too, Bowser there or not) */
+#endif
     if (k == 0)
         return;
     coop_b1_mine_icon(k); /* (issue #64) */

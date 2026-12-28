@@ -1353,6 +1353,14 @@ extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
     p->spawn_ground_puff_here(raycast);
 }
 #pragma pop
+/* sm64ds-coop (1.4): st_swim_main's bubbles (196, its head 30 under its water: player_states.cpp's coop_new_bubble,
+   wbt_interface.cpp's as a session sends no CoopFx), ours marked; a copy's by its owner's word (coop_fx_echo). In
+   Thumb as wbt_interface.cpp's was (player_states.cpp's call the same) */
+extern "C++" u32 coop_bubble_mine(const FxVec3 &v) {
+    if (g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
+        s_fxev |= COOP_FXEV_BUBBLE;
+    return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
+}
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
     u8 *s = &g_active_player_slot;
@@ -1483,21 +1491,27 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
-        s_echo = 1; /* (its echoes' running dust and landing puff none: its owner's, below) */
-        coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
-        coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
-        coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
-                                                                     flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
-        coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
-        coop_echo_leaves(p, t); /* (its leaves down a tree) */
-        s_echo = 0;
-        {   /* sm64ds-coop (1.4): its running dust (218) and its landing puff (179) as its owner made them, when it made
-               them: its records' word (coop_sync_take), none of its echoes' own. BBH 1, its punches at a Boo (BOT-NAV's
-               all45 on l62): its kick's landing puff, st_walk one frame, never seen here; dust its echo made alone, BBH 3's
-               too (Luigi's, Yoshi's: its stick from its touch, not its owner's), SL 1's landing of one frame */
+        {   /* sm64ds-coop (1.4): its running dust (218), its landing puff (179) and its bubbles (196) as its owner made
+               them, when it made them: its records' word (coop_sync_take), none of its echoes' own. BBH 1, its punches
+               at a Boo (BOT-NAV's all45 on l62): its kick's landing puff, st_walk one frame, never seen here; dust its
+               echo made alone, BBH 3's too (Luigi's, Yoshi's: its stick from its touch, not its owner's), SL 1's landing
+               of one frame */
             u32 e = pm->fxev;
             e |= e >> 4;
             pm->fxev = 0;
+            s_echo = (u8)(e | 0x80); /* (its echoes' running dust and landing puff none: its owner's, below; its bubbles
+                                        at its head by its owner's word, coop_fx_echo) */
+        }
+        {
+            u32 e;
+            coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
+            coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
+            coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a
+                                                                     wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
+            coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
+            coop_echo_leaves(p, t); /* (its leaves down a tree) */
+            e = s_echo; /* (its owner's, again: nothing kept across its echoes) */
+            s_echo = 0;
             if (e & COOP_FXEV_DUST)
                 ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
             if (e & COOP_FXEV_PUFF)

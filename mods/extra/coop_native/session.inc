@@ -68,14 +68,16 @@ extern "C" int coop_slot_of_aid(int aid) {
 }
 /* A member's records and our run of its player, empty (a new session). */
 static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
-/* sm64ds-coop (1.4): our running dust (218) and our landing puff (179) this frame, for our copies elsewhere (the
-   record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes none (s_echo,
-   coop_puppet_behavior: coop_dust_mine, coop_puff_mine) */
+/* sm64ds-coop (1.4): our running dust (218), our landing puff (179) and our bubbles (196) this frame, for our copies
+   elsewhere (the record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes
+   none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine, coop_echo_bubble) */
 #define COOP_FXEV_DUST 2
 #define COOP_FXEV_PUFF 4
-static struct { u8 ev, echo; } s_fx; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b) */
-#define s_fxev s_fx.ev
-#define s_echo s_fx.echo
+#define COOP_FXEV_BUBBLE 8
+extern "C" u8 g_coop_fx[2]; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b; [1] wbt_interface.cpp's too) */
+u8 g_coop_fx[2];
+#define s_fxev g_coop_fx[0]
+#define s_echo g_coop_fx[1] /* (in its copy's echoes 0x80 and its owner's effects: coop_puppet_behavior) */
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     int i;
     s_sync_merge_all = 1;
@@ -833,7 +835,7 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     /* (d19) its floor a wind (probe_surfaces', each frame) where check_ground_events reads it: try_enter_wind_carry's
        flow up and loop sound this frame on its console, out of st_wind_carry too (metal, mega, on the ground) and
        none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng. Bits 1
-       and 2: our dust and our puff since the last (s_fxev) */
+       to 3: our dust, our puff and our bubbles since the last (s_fxev) */
     o->pad = (p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update) | s_fxev;
     s_fxev = 0;
 #else

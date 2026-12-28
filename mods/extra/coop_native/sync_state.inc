@@ -119,7 +119,7 @@ struct CoopSyncMember {
         u8 stDiff;           /* truths in a row whose state our run could not take */
         u8 pupOn, pupStep;   /* held: its owner's state shown over the stage's run (coop_puppet_in), ours put back after */
 #if COOP_NOLS
-        u8 fxev;             /* its two newest records' effects (rng bits 1, 2: coop_sync_take; the older's 4 up), its echo makes
+        u8 fxev;             /* its two newest records' effects (rng bits 1 to 3: coop_sync_take; the older's 4 up), its echo makes
                                 them (coop_puppet_behavior; the hole before pupSt) */
 #endif
         u32 pupSt;
@@ -127,7 +127,7 @@ struct CoopSyncMember {
         u8 pre;              /* 4-player mode: in the session we start over from, at the same frame: seen as such */
         u8 keeps;            /* 4-player mode: its last record's COOP_SESS_KEEPS (its counters went with it: parked, not folded) */
 #if COOP_NOLS
-        u8 wind;             /* its newest truth's record: bit 0 its floor a wind (d19), bits 1, 2 its effects (fxev), coop_sync_take;
+        u8 wind;             /* its newest truth's record: bit 0 its floor a wind (d19), bits 1 to 3 its effects (fxev), coop_sync_take;
                                 the hole before rx */
 #endif
         CoopLinkStepOwn rx;        /* its own player, newest received: its puppet here */

@@ -1015,12 +1015,19 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    particle unit's pad, in its unit; dead's actor index for 352 nodes, its bss only, and its lab
    counter; WP-C's Skeeter guards and WP-S's JRB chest mark, their overlays only; by their sizes):
    16 and 4.
+   16 more in lean and in release for l60's 144 bytes more before _dadd in lean and in release
+   (WP-S's rewarded rabbit key's copy gone at the session's end, 56 more, and the HUD's red coins
+   between two sessions, 28 more; G7a's copy sinking in the quicksand at its death's pace, 36 more;
+   B's HUD coins counted at the call and the hundred-coin star from that count, 24 more; B's WF and
+   Goomboss piranha plants and WP-B1's Sky floor pieces, their overlays only; SYNC-FX's hurt stars
+   on the ground, wbt_interface.cpp at its size; WP-B1's lab words of Bowser's state, COOP_DEBUG's
+   overlays only; by their sizes): 32 and 20.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

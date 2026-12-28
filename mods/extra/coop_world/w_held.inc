@@ -91,6 +91,7 @@ u16 g_coop_held_st[24]; /* (lab) */
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
 #define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
 #define COOP_WH_PG_KEEP 0     /* daPgBby_c's STATE_KEEP_DISTANCE */
+#define COOP_WH_PG_VOID (-(6144 << 12)) /* daPgBby_c::check_respawn's line: a baby penguin under it fell off the level */
 #define COOP_WH_PUSH_END 8    /* frames with no push from our player: its push is over */
 #define COOP_WH_RIDE_NEAR (300 << 12) /* a shell this near a puppet whose ride starts: the one it got on */
 #define COOP_WH_RIDE_LOOK 30  /* frames from a puppet's ride's start a shell is looked for */
@@ -490,6 +491,14 @@ static void coop_wh_frame(void) {
             }
             continue;
         }
+        if (a->actor_id_value == PROFILE_PENGUIN_BABY && a->m_pos.y < COOP_WH_PG_VOID)
+            a->m_pos = ((daPgBby_c *)a)->m_spawn_pos; /* (fallen off the level: home at once, as retail's check_respawn
+                puts one under its line, but for its wait till its home is off screen: its decider's camera may face it
+                for good. CCM 2 2J, BOT-S2's ccm.2-2p-0-145308 on l58lean: Mario, hurt over the pit, let it go there and
+                died; at Luigi's, who decided it from then on and stood at the entry 2 080 from its home, it lay on the
+                pit's floor at y -8000, and Mario's new copy, home, took that place from his return: lost to both. The
+                parked hands of a holder gone with it too (y -131072): home before its keep_distance below. Held by
+                one still alive under the line, falling to its death: its carry puts it back in its hands) */
         if (a->actor_id_value == PROFILE_BOMBHEI) {
             if (t->holder == me)
                 coop_wh_boom_out(t, (const daBmb_c *)a);

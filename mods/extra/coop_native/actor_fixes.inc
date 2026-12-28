@@ -1253,6 +1253,36 @@ extern "C" u32 coop_sync_render_flags(dActor_c *a) {
 void coop_player_apply_fx(daPly_c *p);
 #if COOP_NOLS
 #define COOP_G7A_FREE(p) coop_g7a_free(p) /* (its own code runs: its own calls go through, G7a) */
+/* sm64ds-coop (1.4): a copy's leaves as it climbs or slides down a tree, as its owner's (st_climb_main's
+   spawn_climb_slide_particle, each frame it moves in its hold step: a tree, above its quarter). No session pass
+   offers it a climb (coop_cc_mark: a copy marks no object), so its tree is the one at its owner's place
+   (st_climb_main puts it there, Wario 16 off), from the trees' own lists (tree.cpp, ov002 as the player's code:
+   the colliders' list holds none yet, the trees run after the players), its collider lent to it for that call.
+   Not here: the leaves of the 14 frames after it takes a tree above its quarter (st_climb_init's
+   m_jump_combo_timer) */
+#include "engine/collision/hitbox_position.h"
+struct CoopTreeNode { /* (tree.cpp's TreeNode) */
+    FxVec3 pos;
+    dCcPos_c clsn;
+    CoopTreeNode *next;
+};
+typedef char CoopTreeNodeSize[sizeof(CoopTreeNode) == 0x4c ? 1 : -1];
+extern CoopTreeNode *s_tree_list_by_variant[5]; /* (tree.cpp: its trees, by variant) */
+extern daPly_c::MachineState st_climb;
+static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
+    CoopTreeNode **l, *n;
+    if (t->st != (u32)&st_climb || t->anim == PLAYER_ANIM_TREE_START || p->m_speed.y == 0)
+        return; /* (PLAYER_ANIM_TREE_START: its grab step) */
+    for (l = s_tree_list_by_variant; l != s_tree_list_by_variant + 5; l++)
+        for (n = *l; n != 0; n = n->next)
+            if ((((u32)(n->clsn.pos.x - t->x + FX32_CONST(32))) | (u32)(n->clsn.pos.z - t->z + FX32_CONST(32))) >> 18 == 0) {
+                p->m_climb_clsn = &n->clsn;
+                p->m_attach_offset_y = t->y - n->clsn.pos.y;
+                p->spawn_climb_slide_particle();
+                p->m_climb_clsn = 0;
+                return;
+            }
+}
 #else
 #define COOP_G7A_FREE(p) 0
 #endif
@@ -1318,6 +1348,7 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_fx_echo(p, pm->aid, t->st); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
+        coop_echo_leaves(p, t); /* (its leaves down a tree) */
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from
            before it: its cap, power-ups, eggs, cylinders) Its body still meets

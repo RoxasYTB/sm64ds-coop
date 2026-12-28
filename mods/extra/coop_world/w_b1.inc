@@ -124,6 +124,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 /* his states (bowser.cpp's BowserState) */
 #define COOP_B1_IDLE        0x00
 #define COOP_B1_THROWN      0x01
+#define COOP_B1_RECOVER     0x02
 #define COOP_B1_DEFEATED    0x04
 #define COOP_B1_INTRO_WAIT  0x05
 #define COOP_B1_INTRO       0x06

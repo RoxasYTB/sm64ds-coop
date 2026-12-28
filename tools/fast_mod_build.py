@@ -683,7 +683,12 @@ def coopx_final(text):
 # coop_ov064 (bank 0's third, LLL's: coop_world/w_b4_lv.inc). Code only too: the level's data stays in it.
 # (dead, l53) coop_ov090 in OV090, bank 4's second (DDD's and WDW's, the manta ray's own): DDD's water rings
 # (coop_world/w_star_rings.inc).
+# (dead, l65) coop_ov002 in OV002, the player's (mods/player_states.cpp): code only its own code calls. OV002 is the
+# biggest of its group: the levels' slot after it sits at its retail place + D (640 bytes above OV002's end in l64,
+# lean and rel), so OV002 grows into that gap and nothing moves; past it (ovsec_check says it), the slot and the arena
+# move up as much, as for any byte of the resident code.
 OV_SECTIONS = (("OV075", ".coop_rmui", "        . = ALIGN(32);\n        OV075_BSS_START = .;"),
+               ("OV002", ".coop_ov002", "        . = ALIGN(32);\n        OV002_BSS_START = .;"),
                ("OV075", ".coop_rmui_bss", "        . = ALIGN(32);\n        OV075_BSS_END = .;"),
                ("OV064", ".coop_ov064", "        . = ALIGN(32);\n        OV064_BSS_START = .;"),
                ("OV007", ".coop_ov007", "        . = ALIGN(32);\n        OV007_BSS_START = .;"),
@@ -739,6 +744,14 @@ def ovsec_check(ref, s, lcf_text):
         if not rooms:
             sys.exit(f"!! {ov}: no overlay after it (fast_mod_build OV_SECTIONS: where it ends is not checked)")
         room, top = min(rooms)
+        if ov == "OV002" and room < 0:  # (the biggest of its group: its children at their retail place + D, not after it)
+            dd, end = s["ARM9_BSS_END"] - ref["ARM9_BSS_END"], (s[f"{ov}_BSS_END"] + 31) & ~31
+            kid = [c for c, ps in MB.parents_of(lcf_text).items() if ov in ps and f"{c}@base" in s]
+            push = max([s[f"{c}@base"] - ref[f"{c}@base"] - dd for c in kid if s[f"{c}@base"] <= end] + [0])
+            if push > 0:  # (as before coop_ov002: what OV002 grows past the gap moves the slot and the arena)
+                log(f"overlays: !! {ov} {push:,} bytes past its place: the levels' slot and the arena moved up as much "
+                    f"(fast_mod_build OV_SECTIONS)")
+            room, top = min((s[f"{c}@base"] - s[f"{ov}_BSS_END"], c) for c in kid)
         if room < 0:
             sys.exit(f"!! {ov}: {-room:,} bytes past {top}, the biggest its children are placed after: they "
                      f"and the arena would move (less of ours in {ov}, fast_mod_build OV_SECTIONS)")

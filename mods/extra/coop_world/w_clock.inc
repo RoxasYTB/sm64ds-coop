@@ -634,7 +634,13 @@ static void coop_wclk_ask_out(void) {}
        puff here for 8 s, its gate the one hold of it: BOT-S4's sl.1) */ \
     X(PROFILE_GORO_ROCK, w) X(PROFILE_KI_FUNE_UP, w) \
     /* (G6's: still till a passenger, its start the passenger's console's) */ \
-    X(PROFILE_RC_TIKUWA, w) X(PROFILE_BK_LIFT01, w) X(PROFILE_RC_CARPET, w) X(PROFILE_DP_LIFT, w) X(PROFILE_KM2_AGARU, w)
+    X(PROFILE_RC_TIKUWA, w) X(PROFILE_BK_LIFT01, w) X(PROFILE_RC_CARPET, w) X(PROFILE_DP_LIFT, w) X(PROFILE_KM2_AGARU, w) \
+    /* (B 28/12, l47) SL's bridge penguin: its round nine fixed steps (s_pg_dfdr_patrol_steps: so far at so fast along \
+       their heading, bridge_penguin.cpp), counted in its own updates, no random draw, no gravity, no hit (md_cc_ac_c \
+       cleared each frame): its place its update count's. Its authority's place alone (d67ccb9) still let each copy \
+       step on its own between two snapshots (438 apart for 1.2 s in 2J, l45): its tick in phase here. A replayed \
+       update's steps are unheard (play_bank3_sound_at at its m_cam_space_pos, out of reach) */ \
+    X(PROFILE_PENGUIN_DEFENDER, w)
 #define COOP_WCLK_B(p, w) | ((p) >> 5 == (w) ? 1u << ((p) & 31) : 0u)
 #define COOP_WCLK_W(w) (0u COOP_WCLK_PROFILES(COOP_WCLK_B, w))
 extern "C" const u32 g_coop_wclk_bits[12] = {COOP_WCLK_W(0), COOP_WCLK_W(1), COOP_WCLK_W(2), COOP_WCLK_W(3), COOP_WCLK_W(4),

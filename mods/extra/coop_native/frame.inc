@@ -263,11 +263,16 @@ static void coop_sync_capture(s32 F) {
            at other frames than its owner's: a stick unlike its owner's while the finger stays (its run's dust,
            218: BOT-S3's l50s F436, Luigi's touch taken again, origin (158, 79), 1024 then 0; his copy's a new
            one, origin (128, 96), 3868). Each copy's origin is (128, 96) again every frame (the records' loop);
-           ours reads its own touch there, and the lock's sample (coop_lock_in, above) is ours as it was */
-        const PadInputState *c = &g_controller_inputs[0];
-        s32 m = c->mag != 0;
-        cur.tx = (u8)(128 + (m ? c->dx : 0));
-        cur.ty = (u8)(96 + (m ? c->dy : 0));
+           ours reads its own touch there, and the lock's sample (coop_lock_in, above) is ours as it was. Its touch
+           bit only while our check_input read a touch: a camera arrow held, the D-pad walks us, not the stick of
+           our last touch (G7b) */
+        const u16 *c = (const u16 *)g_controller_inputs; /* (ours: dx, dy, mag at 8; their low bytes) */
+        u32 x = 128, y = 96;
+        if (c[4] != 0)
+            x += c[0], y += c[1];
+        cur.tx = (u8)x;
+        cur.ty = (u8)y;
+        cur.touch &= ((const u8 *)c)[20] - 2u; /* (touching, 0 or 1: ~1 or ~0) */
     }
 #endif
 #if !COOP_NOLS /* (no lockstep: no repair) */
@@ -1065,15 +1070,19 @@ extern "C" int coop_sync_step(void) {
         r->keys = in->keys & COOP_IN_KEYS;
         r->input_yaw = in->yaw;
         s_sync.camYaw[slot] = in->yaw; /* (kept: a pause puts the live yaw in the record) */
-#if COOP_NOLS
-        r->touch.x = slot == 0 ? g_local_input_record.touch.x : in->tx; /* (ours its own touch; the others' the stick
-                                                                           their owners' made, coop_sync_capture) */
-        r->touch.y = slot == 0 ? g_local_input_record.touch.y : in->ty;
-#else
         r->touch.x = in->tx;
         r->touch.y = in->ty;
-#endif
         r->touch.touch = in->touch & 1;
+#if COOP_NOLS
+        if (slot == 0) { /* (ours its own touch, raw: the bit out is check_input's touching, which this bit makes,
+                             from 0 it never came back (G7b); the others' the stick their owners' made, coop_sync_capture) */
+            const InputLogRecord *l = &g_local_input_record;
+            u32 xy = *(const u32 *)&l->touch.x; /* (x, y) */
+            u32 t = l->touch.touch;
+            *(u32 *)&r->touch.x = xy;
+            r->touch.touch = (u16)t;
+        }
+#endif
         /* Our own player stops the frame our pause menu opens and goes on
            the frame it closes; the other console learns it COOP_LS_DELAY
            frames later (its run of us is then put back by the corrections).

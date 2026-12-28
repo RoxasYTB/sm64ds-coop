@@ -422,7 +422,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
            into a balloon, end_balloon's as it is back: its owner's m_is_balloon from coop_g7a_expose, 0 or 1, a new
            copy's 0: none as it shows in a level. Not the power-up music, its owner's) */
         u32 i = 0, hd = fl >> 14;
-        if (hd != e[COOP_E_HD] && hd != 0)
+        if (e[COOP_E_HD] == 0 && hd != 0) /* (from none only: its big one goes as it lands from a hit in the air) */
             i = PTCL_PLAYER_HURT_ONE_B - hd; /* (1: HURT_ONE_A, 3: HURT_A) */
         e[COOP_E_HD] = (u8)hd;
         if ((fl ^ ball * COOP_WPLY_BALLOON) & COOP_WPLY_BALLOON) {
@@ -509,22 +509,21 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
    as a projectile, its dizzy stars (st_hurt_main's update_dizzy_stars: phase 2 while its
    timer runs, not its knockback before), and its hurt stars' damage */
 extern "C" u32 coop_fx_flags(const daPly_c *p) {
-    u32 f = (p->md_cc_ac_pos_c.flags & DCC_CHAR_PROJECTILE) ? COOP_WPLY_PROJ : 0;
+    u32 f = (p->md_cc_ac_pos_c.flags & DCC_CHAR_PROJECTILE) * (COOP_WPLY_PROJ / DCC_CHAR_PROJECTILE);
     if (p->m_state == &st_hurt) {
         if (p->m_state_phase == 2 && p->m_state_timer != 0)
             f |= COOP_WPLY_DIZZY;
-        if (p->m_hurt_damage != 0) /* (hurt()'s, till it lands: its stars came with it) */
+        if (p->m_state_arg & 2) { /* (st_hurt_init's HURT_ARG_INVINCIBLE, all of its st_hurt: hurt()'s damage, its
+                                     stars came with it. Not m_hurt_damage: hit on the ground, st_hurt_main's first
+                                     frame takes it, at times in the frame it came, ours never sent with it: WP-B3, King
+                                     Boo's body, its copy fell with none) */
             f |= COOP_WPLY_HURT;
-        if (p->m_hurt_damage > 1)
-            f |= COOP_WPLY_HURT_BIG;
+            if ((p->m_state_step | p->m_hurt_damage) & HURT_KIND_BIG) /* (2 or 3, the game's: in the air its damage
+                                     till it lands, on the ground hurt()'s kind, both with their bit 1) */
+                f |= COOP_WPLY_HURT_BIG;
+        }
     }
     return f;
-}
-/* (never run) the rest of the unit's retail size: its neighbours keep their places */
-asm void coop_fx_echo_pad(void) {
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
 }
 
 #else

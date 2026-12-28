@@ -144,6 +144,7 @@
 #include "game/actors/object/cannon_shutter.h"
 #include "game/actors/object/fortress_wall.h"
 #include "game/actors/object/fish.h" /* (the fish's schools: their levels' packages, at the end) */
+#include "engine/file/shared_file_ref.h"
 #include "game/stage/area_ids.h"
 #include "nitro/mi/mi_memory_ops.h"
 #include "audio/sound_ids.h"
@@ -1260,6 +1261,7 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
 #define FSH_FLEE 4
 #define FSH_REC 15
 #define FSH_REACTIVE(a) (((daFish_c *)(a))->m_is_spawner == 0 && ((daFish_c *)(a))->m_variant == 0)
+extern SharedFileRef *const s_fish_swim_animation_files[3]; /* (fish.cpp, resident .rodata) by model */
 #define COOP_FSH_PKG(nn, lv)                                                                                      \
     static u32 coop_lv##nn##_fsh_mem; /* (its bss: 0 at each load) the members last frame */                     \
     static u16 coop_lv##nn##_fsh_turn; /* (bss) the reactive fish streamed in this round */                       \
@@ -1305,6 +1307,10 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
                 if (((daFish_c *)a)->m_state != d[14]) {                                                          \
                     ((daFish_c *)a)->m_state = d[14];                                                             \
                     ((daFish_c *)a)->m_state_timer = 0; /* (from its start: its draws, its speed) */              \
+                    if (d[14] == FSH_FLEE) /* (its swim, as run_idle puts it at its own flight; G7a) */          \
+                        ((daFish_c *)a)->m_anm_model.set_anim(                                                    \
+                                (BCAFile *)s_fish_swim_animation_files[((daFish_c *)a)->m_model_index]->file_ptr, \
+                                ANIM_LOOP, FX32_ONE, 0);                                                          \
                 }                                                                                                 \
                 return;                                                                                           \
             }                                                                                                     \

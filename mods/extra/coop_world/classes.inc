@@ -259,8 +259,11 @@ static const CoopWorldClass s_coop_world_classes[] = {
     /* WP-P: doors and star doors (coop_world/w_door.inc) */
     COOP_WCLASS_EVENTS(PROFILE_DOOR, coop_wdoor_ev),
     COOP_WCLASS_EVENTS(PROFILE_STAR_GATE, coop_wgate_ev),
-    /* WP-B3 (w_boo.inc): a Boo, its nearest player's (Big Boo, King Boo: their levels' packages) */
-    {PROFILE_TERESA, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_wboo_put, coop_wboo_take, coop_wboo_event, coop_wboo_want},
+    /* WP-B3 (w_boo.inc): a Boo, its nearest player's (Big Boo, King Boo: their levels' packages). ALWAYS: a chasing
+       Boo 3,000 or more from the other players went its own way there between the far crown's snapshots (the
+       courtyard's west ones, 3,000-4,600 from a player in the east: did 16 at two places 1.6 s, up to 1,026 apart,
+       on both screens, and 1.9-3.0 s near its home, QA yard1 l45lean); one asleep sends nothing (coop_wboo_want) */
+    {PROFILE_TERESA, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_wboo_put, coop_wboo_take, coop_wboo_event, coop_wboo_want},
     /* WP-B4 (w_b4.inc): the level authority's, its snapshot first in its record (coop_b4_frame) */
     {PROFILE_DONKETU, COOP_B4_BSNAP, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_b4_bully_put, coop_b4_dk_take, coop_b4_dk_event, 0}, /* (the other Bullies: the core's scan) */
     /* (the Big Bully, the Chill Bully, Chief Chilly and the arena's ice: their levels' packages, w_b4_lv.inc,

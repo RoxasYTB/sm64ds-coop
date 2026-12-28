@@ -544,6 +544,7 @@ CoopLvPkg coop_lv04_wpw = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_B1, {0, 0, 0}, coop_lv
 #define WPW_MONO 0
 #include "coop_world/w_wpw_lv.inc"
 static void coop_lv06_wpw_frame(void) {
+    coop_lv06_g7a_come(); /* (G7a: the iron balls at a member's arrival, w_g7a_lv.inc) */
     coop_lv06_wpw_bframe();
     coop_wpw_flush();
 }
@@ -1039,6 +1040,7 @@ static void coop_lv25_wpw_frame(void) {
     int k;
     u8 now;
     int drained;
+    coop_lv25_g7a_come(); /* (G7a: the iron balls at a member's arrival, w_g7a_lv.inc) */
     coop_lv25_wpw_bframe();
     now = coop_lv25_wpw_b.now;
     drained = ((coop_lv25_wpw_b.eSeen & coop_lv25_wpw_b.eMono) >> COOP_WPW_MONO_BIT) & 1;

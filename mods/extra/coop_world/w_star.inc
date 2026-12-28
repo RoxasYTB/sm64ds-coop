@@ -10,7 +10,10 @@
      plays). Their star comes out where that set reaches 8 (the marker, 120
      above, as retail), on every console, never twice. A coin two players
      took before either knew stays the lowest aid's: the other gives its
-     count back (its blob tells the rest, issue #52's way).
+     count back (its blob tells the rest, issue #52's way). A player's count
+     is its own console's: here, its slot is its blob's (~50 frames on the
+     way, longer as it changes again: 2-3.5 s for each coin, BOT-S6 s40), and
+     its event's count at once.
    - stars. Our player's touch of one goes out as no HIT (coop_wps_meet): a
      puppet never takes one here. Ours taken goes out. Theirs taken goes here
      as coop_star_other had it in 1.3.9: gone, in that player's hands for its
@@ -40,7 +43,8 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
 }
 
 #define COOP_WPS_C_RED   0x20 /* red coins taken: arg[1..6] three of the set's entries (wid | its star << 9 | by aid << 12,
-                                 0xffff: none), arg[7] 1: sent to a console arriving (the coins go there) */
+                                 0xffff: none), arg[7] 1: sent to a console arriving (the coins go there), else its
+                                 sender's count << 1 (its g_num_red_coins[0], after this coin) */
 #define COOP_WPS_C_TAKEN 0x21 /* a star taken: arg[1] its key (coop_wps_key) | old 0x20 | by its own wid 0x40,
                                  arg[2] its kind | its talk kind << 4, arg[3..5] x, z, y / 128 */
 #define COOP_WPS_C_BORN  0x25 /* a star with no id out: arg[1] its param, arg[2..7] x, z, y (units) */
@@ -294,13 +298,16 @@ static int coop_wps_red_out(int k, u32 old) {
 }
 static void coop_wps_red_in(const CoopWorldEv *e) {
     int j;
+    u32 sl = s_w.s.slot[e->from & 3];
+    if (!(e->arg[7] & 1) && sl - 1 < 3u)
+        g_num_red_coins[sl] = (s8)(e->arg[7] >> 1); /* its sender's count, now: a set, as its blob's later */
     for (j = 0; j < 3; j++) {
         u32 v = (u16)coop_wps_get16(e->arg + 1 + 2 * j);
         dActor_c *c;
         if (v == 0xffff)
             continue;
         coop_wps_red_note(v, 0);
-        if (e->arg[7] && (c = coop_world_find((CoopWid)(v & 0x1ff))) != 0 && c->actor_id_value == PROFILE_RED_COIN && !c->should_be_killed)
+        if ((e->arg[7] & 1) && (c = coop_world_find((CoopWid)(v & 0x1ff))) != 0 && c->actor_id_value == PROFILE_RED_COIN && !c->should_be_killed)
             ((daCoin_c *)c)->kill_and_track_in_death_table(); /* (taken before we came) */
         coop_wps_red_check(v >> 9 & 7, -1);
     }
@@ -315,7 +322,7 @@ extern "C" void coop_wps_red_count(daCoin_c *c, daPly_c *player) {
     if (!coop_world_on() || w == COOP_WID_NONE || aid < 0)
         return;
     k = coop_wps_red_note(w | (u32)c->m_spawn_filter << 9 | (u32)aid << 12, mine);
-    if (mine && k >= 0 && coop_wps_red_out(k, 0))
+    if (mine && k >= 0 && coop_wps_red_out(k, (u32)g_num_red_coins[0] << 1)) /* (our count: after a give-back too) */
         WST(0);
     coop_wps_red_check(c->m_spawn_filter, c->m_area_id);
 }

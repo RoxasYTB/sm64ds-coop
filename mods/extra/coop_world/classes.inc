@@ -287,7 +287,10 @@ static const CoopWorldClass s_coop_world_classes[] = {
     {PROFILE_CANNON, 6, 0, coop_cannon_put, coop_cannon_take, coop_wpc_event, coop_cannon_want},
     /* WP-G: the enemies that grab a player (coop_world/w_wpg.inc) */
     COOP_WCLASS_WPG_HOLHEI,
-    COOP_WCLASS_WPG_WALKER(PROFILE_POPOI),
+    COOP_WCLASS_WPG_FLYER(PROFILE_POPOI), /* (G5 28/12, ALWAYS: each copy wanders its own console's way, its heading
+        and how long from g_actor_rng (heave_ho.cpp enter_wander_state); the far crown's place 8 frames in 32 let them
+        go 236 apart, 3,310 from the players (TTC 6 2J, BOT-S5's s5s; popsim.py: one place in 64 frames, 1.3 s at most
+        past 198 apart; one in 12 or less, none)) */
     COOP_WCLASS_WPG_WALKER(PROFILE_BAKUBAKU),
     COOP_WCLASS_WPG_FLYER(PROFILE_JANGO),
     {PROFILE_MONKEY_THIEF, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos, coop_wg_take_pos, 0}, /* (WP-H,

@@ -1,5 +1,16 @@
 /* The particle emitters (src/engine/particle/particle_tracker_contents.cpp), the co-op's version at the unit's
-   retail size: the whole unit in Thumb, and in its room a copy's effects its truth's state makes (below). */
+   retail size. In a session each player updates with its own water height (coop_water_height_in, actor_fixes.inc),
+   but the water callbacks (fitWater: a surface's rings; checkWater: a swimmer's trail; checkWaterRipple, splash:
+   drops into rings; bubble; fitWaterSimple: the rings) read g_water_height in tick_emitters, after every update:
+   the world's (our player's). Another player's copy swimming in other water than ours (ours never in one, or in
+   another) had its rings set on that height and its bubbles and trail killed on the spot: Mario's surface rings in
+   Tall, Tall Mountain's pond seen on his console alone (BOT-S4, 4P). Here each emitter keeps the player who last
+   asked for it (pad_00b: his g_players slot; 0, ours or no player's: the world's, as before), made or renewed (New,
+   by find_emitter) in his update or by a callback of an emitter of his (a bubble's ring: pad_005[0], 4 | his
+   slot, while tick_emitters runs it), and its callback runs on his water. The systems every player shares (the
+   rings', the bubbles', the splashes') follow the last one: two players in two waters at once, the rings of one on
+   the other's height, as every copy's were. Its room, and a copy's effects its truth's state makes (below): the
+   whole unit in Thumb, at its retail size to the byte. */
 #include "engine/particle/particle_engine.h"
 #include "engine/particle/particle_effect_ids.h"
 #include "game/player/player_actor.h"
@@ -11,7 +22,22 @@
 #define PA_SYSTEM_SELF_DESTRUCT     0x4000
 #define PA_FIXED_POLYGON_ID     5
 
+extern int g_water_height;
+extern s32 s_water_height_player[]; /* (coop_native, actor_fixes.inc: each g_players slot's water height) */
+extern void *s_water_height_current; /* (the actor whose update has its water height in place) */
+extern u8 s_water_height_save;       /* (1: that actor is a player) */
+
 #pragma thumb on
+
+/* the player who asks for an emitter: in tick_emitters its callback's emitter's (4 | his slot), else the player
+   whose update runs, else none (0: the world's) */
+static u32 coop_ptcl_player(const dPa_c::level_c* level)
+{
+    u32 k = level->pad_005[0];
+    if (k == 0 && s_water_height_current != 0 && s_water_height_save)
+        k = ((daPly_c*)s_water_height_current)->m_player_no;
+    return k & 3;
+}
 
 bool dPa_c::level_c::LevelEmitter::entry(
         u32 id, u32 name_id, FxVec3& position, const Vector316f* direction, callback_c* callback
@@ -64,6 +90,7 @@ dPa_c::level_c::level_c()
     } while (emitter != &m_emitter[PA_EMITTERS_PER_LEVEL]);
     m_last_id = 0;
     m_free_no = 0;
+    pad_005[0] = 0; /* (no callback's emitter running: tick_emitters' own) */
     for (i = 0; i < PA_NUM_BUCKETS; i++)
         m_table[i] = 0;
 }
@@ -76,12 +103,16 @@ static inline int is_requested(const dPa_c::level_c::LevelEmitter* emitter)
 void dPa_c::level_c::tick_emitters()
 {
     LevelEmitter* emitter = m_emitter;
+    s32 w = g_water_height; /* (the world's: what the updates left) */
     int i;
     for (i = 0; i < PA_EMITTERS_PER_LEVEL; i++, emitter++) {
         if (emitter->m_id == 0)
             continue;
         if (emitter->m_callback != 0) {
             bool callback_active = emitter->m_status == 1;
+            u32 k = emitter->pad_00b;
+            pad_005[0] = (u8)(4 | k);
+            g_water_height = k != 0 ? s_water_height_player[k] : w;
             if (emitter->m_callback->on_update(*emitter->m_emitter, callback_active))
                 emitter->m_status = 1;
         }
@@ -92,6 +123,8 @@ void dPa_c::level_c::tick_emitters()
         cut_table(emitter);
         m_free_no = i;
     }
+    pad_005[0] = 0;
+    g_water_height = w;
 }
 
 void dPa_c::level_c::release_all()
@@ -113,8 +146,10 @@ dPa_c::level_c::LevelEmitter* dPa_c::level_c::find_emitter(u32 id)
         return 0;
     LevelEmitter* emitter = m_table[id & PA_BUCKET_MASK];
     while (emitter) {
-        if (id == emitter->m_id)
+        if (id == emitter->m_id) {
+            emitter->pad_00b = (u8)coop_ptcl_player(this); /* (renewed: whose water) */
             return emitter;
+        }
         emitter = emitter->m_next;
     }
     return 0;
@@ -131,6 +166,7 @@ u32 dPa_c::level_c::entry(u32 name_id, FxVec3& position, const Vector316f* direc
                 ++m_last_id;
             if (!emitter->entry(m_last_id, name_id, position, direction, callback))
                 return 0;
+            emitter->pad_00b = (u8)coop_ptcl_player(this); /* (whose water) */
             add_table(emitter);
             return m_last_id;
         }
@@ -216,40 +252,3 @@ extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
         *h = ParticleFx::EffectSystem::New(*h, id, p->m_pos.x, y, z, 0, 0);
 }
 #pragma thumb off
-/* (never run) the rest of the unit's retail size: its neighbours keep their places */
-asm void coop_ptcl_pad(void)
-{
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-}

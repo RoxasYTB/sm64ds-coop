@@ -366,10 +366,12 @@ static int coop_mips_is_player(daPly_c *p) {
    keep the last value written for every player (a level's load:
    WATER_HEIGHT_NONE), and on every console but the lowest aid's the objects
    near our player (ours to run) saw no water. */
-static s32 s_water_height_player[COOP_MAX_PLAYERS]; /* each slot's */
+s32 s_water_height_player[COOP_MAX_PLAYERS]; /* each slot's (and each particle emitter's, by the player who asks
+                                                for it: mods/particle_tracker_contents.cpp) */
 static s32 s_water_height_world;                 /* the value left between the players' updates */
-static u8 s_water_height_ok, s_water_height_save;
-static void *s_water_height_current;                 /* the actor whose update has its value in place */
+static u8 s_water_height_ok;
+u8 s_water_height_save;                          /* (1: the actor below is a player; the emitters read both) */
+void *s_water_height_current;                    /* the actor whose update has its value in place */
 extern int g_water_height;
 #if COOP_NOLS
 #define coop_water_height_low_slot() 0 /* (ours) */

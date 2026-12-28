@@ -69,13 +69,11 @@
 #define COOP_WPD_POPS  4   /* "?" blocks bouncing at once with their prize's seed (coop_wpd_bounce) */
 #define COOP_WPD_RED   32  /* frames between two looks for a red coin left in a brick that is no more */
 #define COOP_WPD_WAIT  30  /* (WF) frames from a member's arrival to the plank's fall out to it */
-#ifdef COOP_WDF_MAKE
-/* (identities, CORE-API §11.1) a break's coins are born, over there, in its hitter's player's code: here
-   from its puppet, so that each copy takes the wid its hitter gave it, in order */
+/* (identities, CORE-API §11.1) a break's or a sink's coins are born in its hitter's player's code: here from
+   its puppet, whose spawn gives 0 (dyn.inc's COIN line, ONE), its copies the hitter's. (WP-K 28/12: it sat under
+   #ifdef COOP_WDF_MAKE, an enum, so off: a brick broken over there gave its 3 coins here too, ours alone, no
+   wid, taken twice; the Secret of the Fort's front brick, l61 2J) */
 #define COOP_WPD_PARENT(p) coop_world_parent_set((dActor_c *)(p))
-#else
-#define COOP_WPD_PARENT(p) ((void)0)
-#endif
 
 #if COOP_DEBUG
 /* lab counters (/api/mem at the xMAP's address): 0 results sent, 1 results played here,

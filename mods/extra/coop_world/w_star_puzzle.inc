@@ -134,7 +134,15 @@ static void COOP_WPZ(fix)(void) {
             COOP_WPZ(s).refP = (u16)Q;
             COOP_WPZ(s).refT = COOP_ACTOR_TICK(q);
         }
-        if ((u32)(n + COOP_WCLK_SHIFT_MAX) > 2 * COOP_WCLK_SHIFT_MAX)
+        if (g_coop_fade_hold != 0) { /* (our fade in waits: always on, behind it, COOP_WCLK_SHIFT_MAX a frame, its corrections
+                                        due holding it, its second at most, as coop_wclk_hold_frame does; not a hold of |n|
+                                        frames past it in our view: BOT-NAV's LLL 4J l62, Yoshi in last, 7 pieces a cell
+                                        off 7.4 s. G12 28/12) */
+            if (n < 0)
+                n += COOP_WPZ_CYCLE;
+            if (n > COOP_WCLK_SHIFT_MAX)
+                n = COOP_WCLK_SHIFT_MAX;
+        } else if ((u32)(n + COOP_WCLK_SHIFT_MAX) > 2 * COOP_WCLK_SHIFT_MAX)
             n >>= 2; /* (|n| past COOP_WCLK_SHIFT_MAX: 325 at most, a quarter of it now) */
         coop_wclk_shift(q, (int)n);
     }

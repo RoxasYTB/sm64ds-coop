@@ -961,7 +961,7 @@ static int coop_mips_pre(dActor_c *a) {
     { /* OBJ_MIP_KEY loose: to the rabbit's catcher (state_loose reads closest_player) */
         daObj_Mip_Key_c *k = (daObj_Mip_Key_c *)a;
 #if COOP_NOLS
-        coop_wmips_key(a); /* taken by our player: its reward out (coop_world/w_mips.inc) */
+        coop_wmips_key(a); /* taken: its decider's reward out; a rewarded copy ours now: gone (coop_world/w_mips.inc) */
 #endif
         if (k->m_state == &s_mip_key_loose_state && s_mips_catcher != 0 && k->m_mip_unique_id == (s32)s_mips_uid &&
             coop_mips_is_player(s_mips_catcher)) {

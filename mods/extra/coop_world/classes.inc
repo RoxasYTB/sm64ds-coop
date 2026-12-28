@@ -290,7 +290,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WPG_WALKER(PROFILE_POPOI),
     COOP_WCLASS_WPG_WALKER(PROFILE_BAKUBAKU),
     COOP_WCLASS_WPG_FLYER(PROFILE_JANGO),
-    COOP_WCLASS_WPG_WALKER(PROFILE_MONKEY_THIEF),
+    {PROFILE_MONKEY_THIEF, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos, coop_wg_take_pos, 0}, /* (WP-H,
+        ALWAYS: it waits 3,800-4,300 from the others, the far crown's 8 frames in 32 there: its copies 184 apart for 2 s, s42) */
     COOP_WCLASS_WPG_WALKER(PROFILE_HYUHYU),
     {0, 0, 0, 0, 0, 0}
 };

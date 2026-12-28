@@ -15,6 +15,8 @@
 #include "nitro/fx/fx_trigonometry.h"
 #include "audio/sound_player.h"
 #include "audio/sound_ids.h"
+#include "engine/collision/terrain_query_ground.h" /* (coop_echo_step: its floor probe) */
+#include "engine/collision/surface_params.h"
 extern "C" char _ZN5g_oam14g_mm_cap_iconsE[], _ZN5g_oam17g_mm_vs_cap_iconsE[];
 #define coop_minimap_cap_icons _ZN5g_oam14g_mm_cap_iconsE
 #define coop_minimap_vs_cap_icons _ZN5g_oam17g_mm_vs_cap_iconsE
@@ -89,6 +91,8 @@ static void coop_particle_note(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const V
 }
 #endif
 
+#if !(COOP_NATIVE && COOP_OPT_NATIVE_DIRECT) /* (COOP_OPT_NATIVE_DIRECT: player_states.cpp and game_actor.cpp
+   call the retail ones, these are never called: their place is coop_fx_echo_pad's) */
 /* the running/sliding/landing dust: its own helpers, ids 0x3ffe / 0x3ffd */
 extern "C++" void coop_dust_at(fx32 x, fx32 y, fx32 z) {
     coop_particle_note(0, COOP_PTCL_RUN_DUST, x, y, z, 0);
@@ -117,6 +121,7 @@ extern "C++" void coop_new_big_splash(fx32 x, fx32 y, fx32 z) {
     coop_particle_note(0, 1, x, y, z, 0, 6);
     ParticleFx::EffectSystem::new_big_splash(x, y, z);
 }
+#endif
 
 extern "C++" u32 coop_new_bubble(const FxVec3 &v) {
     coop_particle_note(1, 1, v.x, v.y, v.z, 0, 7); /* kept: the ring stays free for the splashes */
@@ -138,6 +143,7 @@ static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 
 }
 #endif
 
+#if !(COOP_NATIVE && COOP_OPT_NATIVE_DIRECT)
 extern "C++" void *coop_particle_simple(u32 pid, fx32 x, fx32 y, fx32 z) {
     coop_particle_note(U32_MAX, pid, x, y, z, 0);
     return ParticleFx::EffectSystem::new_simple(pid, x, y, z);
@@ -148,6 +154,7 @@ extern "C++" int coop_particle_new(u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, con
     coop_particle_note(uid, pid, x, y, z, d);
     return ParticleFx::EffectSystem::New(uid, pid, x, y, z, d, cb);
 }
+#endif
 
 #if COOP_NOLS /* (a session: coop_particle_note keeps none, coop_on() is 0 under COOP_NATIVE) */
 void coop_particle_out(void) {}
@@ -179,10 +186,11 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    their slip sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
    st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
    (coop_echo_pound), its tongue stopped
-   at the player it meets and that hit shown (coop_echo_tongue). They draw from
+   at the player it meets and that hit shown (coop_echo_tongue), its sprint's dust (update_run_dust, from its
+   speed) and its steps' sand, snow or flowers (play_landing_effects, coop_echo_step). They draw from
    the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
-   sprint and dash dust and the run dust as it lands (its owner's stick, touch screen and
-   dash button). */
+   dash's boost dust and the run dust as it lands (its owner's stick, touch screen and
+   dash button), its steps' sounds. */
 extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
     st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
     st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound;
@@ -269,13 +277,38 @@ static void coop_echo_pound(daPly_c *p) {
 #define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
 #define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
 #define COOP_ECHO_HS  ((s32 *)(sWbtBssTail + 0x38)) /* [aid]: its copy's horizontal speed, last frame */
+#define COOP_ECHO_FR  ((u8 *)(sWbtBssTail + 0x48))  /* [aid]: its copy's body frame, last frame */
 extern int g_sub_sound_id;
+/* (update_walk_anim's play_landing_effects at a copy's step: its floor's own dust, sand, snow or flowers. A copy
+   runs no probe_surfaces: its floor probed at its step as probe_surfaces does, from 160 above it) */
+static void coop_echo_step(daPly_c *p) {
+    dBgCh_Gnd rg;
+    VecFx32 v; /* (not an FxVec3: its inline destructor, camera_teardown.o's in the link, not this unit's) */
+    u32 id;
+    v.x = p->m_pos.x;
+    v.y = p->m_pos.y + FX32_CONST(160);
+    v.z = p->m_pos.z;
+    rg.set_obj_and_pos(*(const FxVec3 *)&v, p);
+    if (!rg.detect_clsn())
+        return;
+    id = rg.surface.clps.get_sound_type();
+    if (id == 6)
+        id = PTCL_MEGA_FOOTSTEP_SNOW;
+    else if (id == 8)
+        id = PTCL_MEGA_FOOTSTEP_SAND;
+    else if (id == 9)
+        id = PTCL_MEGA_FOOTSTEP_FLOWER;
+    else
+        return;
+    ParticleFx::EffectSystem::new_simple(id, p->m_pos.x, p->m_pos.y, p->m_pos.z);
+}
 /* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     int a = aid & 3, puff = 0, dust = 0, air = COOP_ECHO_AIR[a];
     u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
     u32 fl = coop_g7a_expose(p, aid, st);
+    dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     s32 h = p->m_horz_speed;
     if (!p->m_is_airborne && !p->m_is_in_shallow_water) {
         if (st == (u32)&st_thrown)
@@ -320,12 +353,22 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
         else
             ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
     }
+    {   /* (its steps: frames 4 and 19 of its walk, run, soft step or sunk walk, as update_walk_anim's will_hit_frame;
+           st_walk, and a dash's start in st_wait. A copy's frame is its truth's carried on at speed 1: passed since
+           its last frame, its loop's end too, not a few frames back) */
+        u32 f = (u32)m->curr_frame >> 12, w = COOP_ECHO_FR[a];
+        COOP_ECHO_FR[a] = (u8)f;
+        if ((st == (u32)&st_walk || st == (u32)&daPly_c::s_state_wait) && !p->m_is_mega &&
+            (anim == PLAYER_ANIM_WALK || anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SOFT_STEP ||
+             anim == PLAYER_ANIM_SDROP_WALK) &&
+            (w < f ? (w < 4 && f >= 4) || (w < 19 && f >= 19) : w > f + 8 && (w < 19 || f >= 4)))
+            coop_echo_step(p);
+    }
     if (st == (u32)&st_ground_pound && air && !p->m_is_airborne)
         coop_echo_pound(p);
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
-        coop_echo_tongue(p, p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)]);
+        coop_echo_tongue(p, m);
     if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && (fl & COOP_WPLY_DIZZY))) {
-        dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
         VecFx32 v;
         MTX_MultVec43(&m->data.transforms[15].t, &m->mat4x3, &v);
         p->m_particle1 = (s32)ParticleFx::EffectSystem::New(p->m_particle1, PTCL_DIZZY_STARS,
@@ -343,14 +386,15 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
     return f;
 }
 
-/* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out
-   and the notes: 140): a mods/ unit keeps its retail size, and its neighbours their places */
+/* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out,
+   the notes, and the wrappers COOP_OPT_NATIVE_DIRECT never calls: 156): a mods/ unit keeps its retail size,
+   and its neighbours their places (COOP_OPT_NATIVE_DIRECT 0, never built: those wrappers back, 268 over) */
 asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 #else
 /* on the puppet's console: the same effects, at the puppet */

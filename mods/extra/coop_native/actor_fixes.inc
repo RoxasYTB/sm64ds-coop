@@ -417,14 +417,24 @@ extern "C" void coop_water_height_out(void) {
    Every other actor (no room, a room with no water) keeps the world's. */
 #include "game/actors/object/wet_dry_water.h"
 static s32 s_room_water[8]; /* by room: its water's height (COOP_HOT.water's bits) */
+/* (WP-C 28/12, l62) And each water's wave: it bobs 15 up and down over 128 updates (its m_phase_angle, 2.8125
+   degrees an update from 0 at its load), each console's from its own load. Two consoles in the level 2 s apart had
+   their waves half a period apart, their surfaces up to 30 apart: a Skeeter over a shallow floor was on the water
+   at one, its legs' ripples there (effect 234), and stood on the floor at the other, none (BOT-S4's WDW 1 in 4P on
+   l59, 0.8 s). Here, in a session, each water's phase goes to the session frame's (F x 2.8125 degrees, the same on
+   every console to a few frames), at most a step a frame faster or slower: no jump when F starts again at a member's
+   arrival, every console there in 64 frames at most. */
 static void coop_room_water_frame(void) { /* (coop_hot_frame: for the frame that runs next) */
     dActor_c *w = 0;
     u32 m = 0, r;
     if (coop_native_running() && g_current_sublevel == SUBLEVEL_WATER_CITY)
         while ((w = dActor_c::find_with_actor_id(PROFILE_WC_MIZU, w)) != 0) {
-            r = (u32)(s32)((daObjWc_Mizu_c *)w)->m_true_area_id;
+            daObjWc_Mizu_c *z = (daObjWc_Mizu_c *)w;
+            s32 d = (s16)((COOP_HOT.F << 9) - z->m_phase_angle); /* (its wave behind F's or ahead: above) */
+            z->m_phase_angle += (s16)(d > 512 ? 512 : d < -512 ? -512 : d);
+            r = (u32)(s32)z->m_true_area_id;
             if (r < 8) {
-                s_room_water[r] = ((daObjWc_Mizu_c *)w)->m_water_height;
+                s_room_water[r] = z->m_water_height;
                 m |= 1u << r;
             }
         }

@@ -153,8 +153,12 @@ static void coop_wclk_hold_frame(u32 t) {
                 g_coop_fade_hold = COOP_WCLK_HOLD; /* (begun: its second from here) */
         }
         COOP_WCLK_HS(3, 1);
-        if (p != 0 || !ran)
-            s_wn.hok = 0; /* (one out of phase, or no actor ran: the level's first frame, its actors just made) */
+        if (p != 0 || !ran || g_coop_wclk_n != 0)
+            s_wn.hok = 0; /* (one out of phase, or no actor ran: the level's first frame, its actors just made; or a
+                             correction due, an unseen one's too: their updates due in its time, within its second.
+                             BOT-S6's Goomboss 2J s66: Luigi back from his fall, the fade let go with those in his view
+                             in phase, his 9 EMM_YUKA and 7 EMM_LOG unseen ~2 100 updates behind had w_clock.inc's 48
+                             a frame for the whole level, out of phase 20 s as they came into his view; G12 28/12) */
         else if (s_wn.hok < 255)
             s_wn.hok++;
         if (s_wn.ht != 0 && t - s_wn.tl > COOP_WCLK_HOLD_LATE) { /* (one with extra updates: not a load's) */

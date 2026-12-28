@@ -297,8 +297,13 @@ static const CoopWorldClass s_coop_world_classes[] = {
         past 198 apart; one in 12 or less, none)) */
     COOP_WCLASS_WPG_WALKER(PROFILE_BAKUBAKU),
     COOP_WCLASS_WPG_FLYER(PROFILE_JANGO),
-    {PROFILE_MONKEY_THIEF, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos, coop_wg_take_pos, 0}, /* (WP-H,
-        ALWAYS: it waits 3,800-4,300 from the others, the far crown's 8 frames in 32 there: its copies 184 apart for 2 s, s42) */
+    {PROFILE_MONKEY_THIEF, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos, coop_wg_take_pos, coop_wh_class_event}, /* (WP-H,
+        ALWAYS: it waits 3,800-4,300 from the others, the far crown's 8 frames in 32 there: its copies 184 apart for 2 s, s42.
+        Its event G5's grab token's: its holder's puppet holds it here too, it takes or gives back the cap there as on its
+        holder's console, its own grabbed state run with the puppet: that one's talk refused (G7a's change_state guard,
+        no box here), its camera hold undone (the grab played here makes it the holder's cinematic: WP-S's quiet actor),
+        its give-back with no cap made a let-go (w_mky_cap.inc); dropped here once the puppet's truth ends its talk, or at
+        the holder's release. Before, the grab went out but nothing here played it: its copy ran off with no cap) */
     COOP_WCLASS_WPG_WALKER(PROFILE_HYUHYU),
     {0, 0, 0, 0, 0, 0}
 };

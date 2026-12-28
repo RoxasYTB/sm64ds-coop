@@ -326,9 +326,7 @@ static void coop_wh_boom_in(dActor_c *a, const CoopWorldEv *e) {
         coop_wh_put_at(a, e->arg + 1);
         a->m_horz_speed = 0;
     }
-    if (b->m_fuse == 0 || b->m_fuse > COOP_WH_BMB_BOOM)
-        b->m_fuse = COOP_WH_BMB_BOOM; /* (daBmb_c::light_fuse) */
-    a->m_flags &= ~ACTOR_MFLAG_CLIP_BEHAVIOR;
+    b->light_fuse(COOP_WH_BMB_BOOM); /* (its fuse's last frames, and its behavior run off screen too) */
     HST(17);
 }
 /* another's in its holder's hands or flying from them: where and when it
@@ -711,6 +709,34 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
     }
 }
 
+/* a Bob-omb's chase: its decider's. Each console's copy saw a player alone (daBmb_c::notice_player: its nearest
+   player within 400, in its 45 degrees), lit its fuse and ran at it there only: the fuse's smoke (effect 25) at
+   Luigi's alone 4.0 s, Mario's copy walking by Mario with none (BoB 7 2J, BOT-S1's s1w 040156; at Mario's alone
+   5.0 s in s1u; 4J, s1v 042201: at Luigi's, not Wario's, 4.8 s, and the dust of its hop, effect 179, 0.7 s). Now
+   its decider's fuse comes with its place: its angle's low bit (a 65 536th of a turn; its own update sets its angle
+   again), lit and not in its last frames (those a blast's, a fire's or an egg's, each console's own). A copy shown
+   lights its own there (daBmb_c::light_fuse: its behavior run off screen too), its smoke and its blast as its
+   decider's, and sees only then (m_notice_angle 0 at its decider's other places, coop_wh_take_pos): it hops at its
+   player as its decider's did, its dust with it. One coming back (RESPAWN, not shown) lights none: its fuse would
+   wait for its respawn, whose end stops its behavior off screen again, then smoke and go off by our player once seen
+   (G7a). Its decider sees again before each of its own places (so the console it is handed to does). (The snapshot
+   stays 11 bytes: two a world block, B. A session's end leaves a copy blind till the level is loaded again, nobody's
+   places coming) */
+#define COOP_WH_BMB_NOTICE 0x2000 /* (DEG(45): daBmb_c::init_resources' m_notice_angle; its low byte 0, as 0's) */
+#define COOP_WH_BMB_FUSE (0x96 - 12) /* (BMB_FUSE_FRAMES, notice_player's, less a place's way here, the scan's turn
+    and the link's: ours goes off first, where its decider's is, at most 0.4 s before. Lit as long, half the time its
+    decider's place from back home (RESPAWN: m_pos there at once) came first and put ours there, still burning) */
+typedef char CoopWhBmbFields[(u32) & ((daBmb_c *)0)->m_notice_angle == (u32) & ((daBmb_c *)0)->m_fuse + 2 &&
+                                     (u32) & ((daBmb_c *)0)->m_should_render == (u32) & ((daBmb_c *)0)->m_fuse + 9
+                                 ? 1
+                                 : -1]; /* (one base for the three: f, below) */
+static int coop_wh_bmb_want(const dActor_c *a) {
+    u8 *f = (u8 *)&((daBmb_c *)a)->m_fuse;
+    u16 *y = (u16 *)&a->m_angle.y;
+    f[3] = COOP_WH_BMB_NOTICE >> 8; /* (m_notice_angle's high byte) */
+    *y = (u16)(*y >> 1 << 1 | (u32)(COOP_WH_BMB_BOOM - *(u16 *)f) >> 31); /* (its fuse past its last frames) */
+    return 1;
+}
 /* the snapshot of a held class: none while in a player's hands (the hands
    say where), and only its thrower's while it flies. A copy fallen off a
    ledge its decider's stands on is put there, standing: three quarters of the
@@ -752,6 +778,13 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
             consoles of 4 in heap4, coordinator 27/12 01:31, though none of this runs there) */
     }
     coop_world_take_pos(a, d, age);
+    if (a->actor_id_value == PROFILE_BOMBHEI) { /* (its chase its decider's: coop_wh_bmb_want) */
+        u8 *f = (u8 *)&((daBmb_c *)a)->m_fuse;
+        u32 lit = d[6] & f[9]; /* (its decider's fuse burning, ours shown: m_should_render, 1 or 0) */
+        f[3] = (u8)(lit * (COOP_WH_BMB_NOTICE >> 8)); /* (m_notice_angle: eyes while that burns) */
+        if (lit != 0)
+            ((daBmb_c *)a)->light_fuse(COOP_WH_BMB_FUSE);
+    }
 }
 extern "C" int coop_world_held_by(CoopWid w) {
     const CoopWhTok *t = coop_wh_tok(w);

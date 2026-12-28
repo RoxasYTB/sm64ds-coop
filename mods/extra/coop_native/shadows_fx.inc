@@ -136,8 +136,9 @@ extern "C" void coop_drop_shadow_xyz(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *
    (retail: the callers get 0 and skip; live emitters go on). Particles are
    per console already (their own random state and pool; the camera's
    weather, the pause). Put back at every COOP_RNG_BACK. Not for: bosses,
-   our player, the other one unless off screen or far (CamBits 3 / 7: not
-   drawn here; its own console spawns them), Mr. I and Pokey (their
+   our player, the other one unless far (CamBits 7: not drawn here; off
+   screen only, its dust and splashes come into view as it moves or the
+   camera turns, as in retail's VS), Mr. I and Pokey (their
    death smoke takes from_unique_id of New's result unchecked: 0 reads junk). */
 /* (s_fx_hid: coop_add_system, the particle manager's spawn, gives none) */
 extern "C" char _ZN10ParticleFx11Coordinator10add_systemEiR6FxVec3[];
@@ -159,7 +160,7 @@ static void coop_fx_hide(dActor_c *a, int boss) {
     s_perf_oth_a = a; /* (log 80: an update for the other player alone) */
 #endif
     if (boss || s_fx_hid || id == PROFILE_SANBO || id == PROFILE_SANBO_BODY || id == PROFILE_EYEKUN || id == PROFILE_EYEKUN_BOSS ||
-        (id == PROFILE_PLAYER && (!coop_other_slot(a) || !(CamBits(a) & 1))))
+        (id == PROFILE_PLAYER && (!coop_other_slot(a) || !(CamBits(a) & 4))))
         return;
     if (g_particle_control == 0 || (m = g_particle_control->m_manager) == 0)
         return;

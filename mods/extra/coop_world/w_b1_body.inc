@@ -41,6 +41,9 @@ static struct {
     s32 introF;         /* the frame his decider's own intro talk ended */
     u8  askSent, talkGiven, endDone, keySent, keyBy; /* (keyBy: 1 + the aid who took his key) */
     u8  keep;           /* 1 + act_dead's step held over his behavior (0: none) */
+#if B1_SKY
+    u8  grand;          /* the Grand Star's take (COOP_B1_END_*: coop_b1_end; kept over a session's end) */
+#endif
     u16 pieceSent;      /* the Sky's pieces sent (by variant) */
     u16 pieceUp;        /* the Sky's pieces seen up here (by variant, kept over a session's end) */
     u16 pieceWait;      /* the Sky's pieces fallen at his decider's before our first snapshot of him, up here: their
@@ -95,10 +98,17 @@ static void coop_b1_reset(u32 uid) {
     /* his key's taker, kept for the same Bowser: a session gone (its taker left), the next one's newcomers are
        told (his snapshot's d[15]), so none has a second key born (coop_b1_ended) */
     u8 kb = uid != s_b1.uid ? 0 : s_b1.keyBy ? s_b1.keyBy : s_b1.keySent ? (u8)(coop_world_me() + 1) : 0;
+#if B1_SKY
+    u8 gr = uid == s_b1.uid ? s_b1.grand : 0; /* (the Grand Star's take: its others gone into their endings, ours yet
+                                                 to come) */
+#endif
     MI_CpuClear8(&s_b1, sizeof(s_b1));
     s_b1.uid = uid;
     s_b1.pieceUp = up;
     s_b1.keyBy = kb;
+#if B1_SKY
+    s_b1.grand = gr;
+#endif
     s_b1.holder = s_b1.pend = COOP_AID_NONE;
 }
 static int coop_b1_level(void) {
@@ -1243,6 +1253,9 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
     case COOP_B1_EV_RING:
         coop_b1_ring_in(k, e->arg + 1);
         break;
+    case COOP_B1_EV_END:
+        s_b1.grand |= COOP_B1_END_TOLD; /* (ours at its first frame free: coop_b1_end) */
+        break;
 #endif
     }
 }
@@ -1406,6 +1419,60 @@ static void coop_b1_mine_icon(const daKpa_c *k) {
     g_oam::g_mm_spike_bomb.attr2 =
         (u16)(s_b1_mine_sig != 0 && obj[COOP_B1_MINE_PROBE] == s_b1_mine_sig ? COOP_B1_MINE_ATTR2_VS : COOP_B1_MINE_ATTR2);
 }
+#if B1_SKY
+/* The Grand Star (#63, the user's decision of 28/12): its take by one is the ending of every player in his arena,
+   each on its own console, alone in it (mode 2: no level) to its THE END; one elsewhere plays on. Our player's take
+   (collect_last_key: st_ending_fly, the star gone, KEY_EVENT) is told at once (COOP_B1_EV_END, on his wid: the
+   members who have him); on hearing it each console's player takes its own copy the taker's way, once that copy
+   is at its hover (its flight's camera and the world held still are its player's at his decider's: let go there,
+   coop_b1_star_cine) and the player free: ours hidden in a Yoshi's mouth comes out (its eater's ending would take it
+   to the castle, coop_follow_eater), as coop_native's coop_mouth_out lets one out; ours dying, fallen off, in a
+   talk, a door or its entrance (coop_eat_refused) waits, our copy of the star gone meanwhile (a death leaves his
+   level: no ending, as for one elsewhere). Each save then its own, the star once. */
+static void coop_b1_end(daKpa_c *k) {
+    daPly_c *p = g_players[0], *e;
+    daObjKey_c *s;
+    if (p == 0)
+        return;
+    if ((u32)p->m_state == (u32)&st_ending_fly) {
+        if (!(s_b1.grand & COOP_B1_END_SENT)) {
+            s_b1.grand |= COOP_B1_END_SENT;
+            if (coop_world_on())
+                coop_b1_send(k, COOP_B1_EV_END, 0, 0);
+        }
+        return;
+    }
+    if (!(s_b1.grand & COOP_B1_END_TOLD))
+        return;
+    s = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_LAST_STAR, 0);
+    if (s != 0 ? s->m_step != COOP_B1_STAR_WAIT : !(s_b1.grand & COOP_B1_END_GONE))
+        return; /* (not born here yet, or in its flight) */
+    e = p->m_eating_player;
+    if ((u32)p->m_state == (u32)&st_in_yoshi_mouth) {
+        if (p->m_state_step != PLAYER_MOUTH_STEP_HIDDEN || e == 0 || (u32)e->m_state == (u32)&st_yoshi_power)
+            return; /* (on its tongue, spat out, an egg, its eater's mouth at work: once out, or hidden) */
+        if (e->m_obj_in_mouth == (dActor_c *)p)
+            e->clear_mouth_object(); /* (coop_mouth_empty's) */
+        e->m_state_flags &= ~2;
+        e->m_mouth_hold_timer = 0;
+        p->m_flags &= ~COOP_B1_MOUTH_FLAGS;
+        p->m_eating_player = 0; /* (st_in_yoshi_mouth's cleanup at the change: its collision, its opacity) */
+    } else if (coop_eat_refused(p) || p->m_pos.y < k->m_home_pos.y - COOP_B1_END_LOW) {
+        if (s != 0) {
+            coop_sync_kill(s);
+            s_b1.grand |= COOP_B1_END_GONE;
+        }
+        return;
+    }
+    s_b1.grand = COOP_B1_END_SENT;
+    if (s != 0)
+        s->collect_last_key(*p);
+    else {
+        p->start_ending_fly();
+        Event::set_bit(EVENT_COLLECTING_STAR); /* (collect_last_key's KEY_EVENT) */
+    }
+}
+#endif
 static void coop_b1_frame(void) {
     daKpa_c *k = coop_b1_bowser();
     daKpaTail_c *t;
@@ -1414,6 +1481,10 @@ static void coop_b1_frame(void) {
     coop_b1_mine_icon(k); /* (issue #64) */
     coop_b1_hooks();
     s_b1.f++;
+#if B1_SKY
+    if (coop_b1_is_sky(k))
+        coop_b1_end(k); /* (in a session or out of one: its others gone into their endings) */
+#endif
     if (!coop_world_on()) {
         if (s_b1.on) { /* (alone again: his retail code) */
             coop_b1_drop(k, coop_b1_tail(k));

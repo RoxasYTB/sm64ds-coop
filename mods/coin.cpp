@@ -63,6 +63,7 @@
 #define COIN_TIMER_FOREVER 65535
 #define COIN_TIMER_LONG 61440
 extern "C" fx32 coop_coin_mag(const VecFx32 *camSpace);
+extern "C" int coop_hud_coins(void); /* sm64ds-coop: num_coins() and the coins parked between two sessions (coop_native/title.inc) */
 #include "engine/collision/surface_attributes.h"
 #include "engine/model/model_base.h"
 #include "engine/collision/terrain_query_actor.h"
@@ -464,7 +465,6 @@ void daCoin_c::collect_yellow_coin(daPly_c *player) {
  * star a marker. */
 void spawn_hundred_coin_star(char *raw) {
     extern signed char g_current_sublevel;
-    extern short num_coins(void);
 
     daPly_c *player = (daPly_c *)raw;
     daStar_c* star;
@@ -475,8 +475,8 @@ void spawn_hundred_coin_star(char *raw) {
     if (sublevel_to_level(g_current_sublevel) >= COURSE_KOOPA1)
         return;
     if (player == 0) return;
-    if (num_coins() < 100)
-        return; /* sm64ds-coop: the coins of all players together */
+    if (coop_hud_coins() < 100)
+        return; /* sm64ds-coop: the coins of all players together, the parked ones too: the HUD's (coop_native/title.inc) */
     player_pos = &player->m_pos;
     spawn_pos.x = player_pos->x;
     y = player_pos->y;

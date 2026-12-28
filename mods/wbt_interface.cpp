@@ -485,9 +485,10 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
                 ParticleFx::EffectSystem::new_simple(f, p->m_pos.x, p->m_pos.y, p->m_pos.z);
         }
     }
-    if (e[COOP_E_SH] != sh && ab && !mg)
+    if (e[COOP_E_SH] != sh && ab && !(fl & (COOP_WPLY_MEGA | COOP_WPLY_UNDERWATER)))
         ParticleFx::EffectSystem::new_splash(p->m_pos.x, g_water_height, p->m_pos.z);
-    e[COOP_E_SH] = (u8)sh; /* (check_water_entry's splash: in or out of its water in the air) */
+    e[COOP_E_SH] = (u8)sh; /* (check_water_entry's splash: in or out of its water in the air. Not under water: there
+                              its owner's goes off 300 under its surface, its probe's reach, and on again, no splash) */
     if (k != COOP_K_SWIM && p->m_pos.y + FX32_CONST(70) > g_water_height)
         e[COOP_E_WET] = 0; /* (out of its water: above its surface, as when it walks out of it, st_walk; none known
                                  (WATER_HEIGHT_NONE, a level's load) out too) */

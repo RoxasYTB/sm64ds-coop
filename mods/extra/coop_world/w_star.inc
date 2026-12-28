@@ -29,6 +29,8 @@
 #include "game/actors/item/coin.h"
 #include "game/actors/item/power_star.h"
 #include "game/actors/item/star_marker.h"
+#include "engine/particle/particle_engine.h"
+#include "engine/particle/particle_effect_ids.h"
 #include "game/stage/stage_events.h"
 #include "game/stage/area_ids.h" /* (COURSE_KOOPA1: the courses with a coin record) */
 #include "engine/save/save_file.h"
@@ -452,7 +454,15 @@ static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
     }
     /* (a silver star: no count here, its taker's blob brings it, from its give there (state_collect_talk): the Star
        Sphere's star comes out here as it does there, its mark (coop_wps_star_frame) in place since this event. A count
-       here at the event came after that frame's marks: the star out unmarked, every console's camera taken) */
+       here at the event came after that frame's marks: the star out unmarked, every console's camera taken). Its
+       sparkles here where it was, as its taker's (spawn_collect_effects' 277 278; WP-S 28/12, the coordinator: gone with
+       nothing, BOT-NAV's Sunshine 1 l62), its take not long over; no number (its taker's count: its blob's, later) */
+    if (!old && s->actor_id_value == PROFILE_SILVER_STAR) {
+        FxVec3 c = s->compute_star_center();
+        c.y += FX32_CONST(50);
+        ParticleFx::EffectSystem::new_simple(PTCL_STAR_COLLECT_A, c.x, c.y, c.z);
+        ParticleFx::EffectSystem::new_simple(PTCL_STAR_COLLECT_B, c.x, c.y, c.z);
+    }
     s->m_bits.visible = 0;
     s->untrack_star(s->m_marker_slot);
     s->kill_and_track_in_death_table();

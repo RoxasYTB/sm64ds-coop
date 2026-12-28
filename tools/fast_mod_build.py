@@ -748,13 +748,34 @@ LEVEL_SEC = re.compile(r"\.coop_lv(\d\d)(_bss)?")
 # a byte of arena, as a resident one. A level overlay that grows into the reserve moves nothing.
 # One past the slot fails the build (level_report). A later need raises it by multiples of 32.
 LEVEL_SLOT_RESERVE = 1696
+# The dbg build (the journal compiled in, COOP_LOG 1: its calls in every level's own code) has
+# LEVEL_SLOT_RESERVE_LOG bytes more of slot, so of arena less (the coordinator, 28/12 01:47: l43's
+# dbg had BoB 64 and LLL 32 bytes past the slot; l44 and l45 add BoB 248, BitFS and BitS 320).
+# The lean (COOP_LOG 0) and the release keep LEVEL_SLOT_RESERVE: their layout does not change.
+LEVEL_SLOT_RESERVE_LOG = 2048
+
+
+def coop_log_build():
+    """the journal compiled in (COOP_LOG 1), as include/coop.h sets it: -DCOOP_LOG= in COOP_XFLAGS,
+    else a `#define COOP_LOG 0` line (the lean's), else COOP_LOG follows COOP_DEBUG (-DCOOP_DEBUG=,
+    else its #define: 1 in the lean and the dbg, 0 in the release)"""
+    xf = os.environ.get("COOP_XFLAGS", "")
+    h = (INCLUDE / "coop.h").read_text(errors="replace")
+    m = re.search(r"-DCOOP_LOG=(\d+)", xf) or re.search(r"^#define COOP_LOG (\d+)\s*$", h, re.M)
+    if not m:
+        m = re.search(r"-DCOOP_DEBUG=(\d+)", xf) or re.search(r"^#define COOP_DEBUG (\d+)\s*$", h, re.M)
+    return bool(m) and m[1] != "0"
+
+
+def level_slot_reserve():
+    return LEVEL_SLOT_RESERVE + (LEVEL_SLOT_RESERVE_LOG if coop_log_build() else 0)
 
 
 def level_slot(ref):
-    """(the biggest retail level overlay, the slot's size: its size + LEVEL_SLOT_RESERVE)"""
+    """(the biggest retail level overlay, the slot's size: its size + level_slot_reserve())"""
     ovs = [f"OV{LEVEL_OV0 + k:03d}" for k in range(LEVELS)]
     big = max(ovs, key=lambda o: ref[f"{o}_BSS_END"] - ref[f"{o}@base"])
-    return big, ref[f"{big}_BSS_END"] - ref[f"{big}@base"] + LEVEL_SLOT_RESERVE
+    return big, ref[f"{big}_BSS_END"] - ref[f"{big}@base"] + level_slot_reserve()
 
 
 def level_sections():
@@ -794,7 +815,7 @@ def level_report(ref, s):
     big, slot = level_slot(ref)
     over = [(o, size(s, o) - slot) for o in ovs if size(s, o) > slot]
     if over:
-        sys.exit(f"!! levels: past the slot ({slot:,} bytes: {big} + {LEVEL_SLOT_RESERVE:,}): "
+        sys.exit(f"!! levels: past the slot ({slot:,} bytes: {big} + {level_slot_reserve():,}): "
                  + ", ".join(f"{o} {n:+,} bytes" for o, n in over)
                  + " (code of that level's own out of its overlay, or less of it)")
     rep = {}
@@ -803,7 +824,7 @@ def level_report(ref, s):
         rep[o] = {"level": lv, "grew": size(s, o) - size(ref, o), "room": slot - size(s, o)}
         log(f"levels: {o} (level {lv}) {rep[o]['grew']:+,} bytes, {rep[o]['room']:,} left in the slot")
     full = max(ovs, key=lambda o: size(s, o))
-    log(f"levels: the slot {slot:,} bytes ({big} + {LEVEL_SLOT_RESERVE:,}), the fullest {full}: "
+    log(f"levels: the slot {slot:,} bytes ({big} + {level_slot_reserve():,}), the fullest {full}: "
         f"{slot - size(s, full):,} left")
     return {"levelOverlays": rep, "levelSlot": slot, "levelSlotGrew": 0}
 

@@ -397,6 +397,7 @@ CoopLvPkg coop_lv06_race = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop
 #define WR_NK 1
 #define WR_PG 0
 #define WR_PSS 0
+#define WR_DROP 1 /* (B 28/12, WP-C) its race over everywhere at its racer's return (coop_wr_nk_drop), as in THI */
 #include "coop_world/w_race_lv.inc"
 #endif
 #pragma section coop_lv06 end
@@ -421,8 +422,7 @@ CoopLvPkg coop_lv24_race = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, coop
 #define WR_NK 1
 #define WR_PG 0
 #define WR_PSS 0
-#define WR_DROP 1 /* (B 28/12) its race over everywhere at its racer's return (coop_wr_nk_drop): here only, BoB's
-                     overlay without its 288 bytes (256 left in l43; the same case there, not seen yet) */
+#define WR_DROP 1 /* (B 28/12) its race over everywhere at its racer's return (coop_wr_nk_drop); BoB's too (WP-C) */
 #include "coop_world/w_race_lv.inc"
 #endif
 #pragma section coop_lv24 end

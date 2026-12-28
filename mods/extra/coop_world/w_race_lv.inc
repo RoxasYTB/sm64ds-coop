@@ -85,25 +85,42 @@ static void coop_wr_nk_end(daRNk_c *k) {
 #if WR_DROP
 /* (B 28/12, DESYNC.md 221) another's race with no result, its launcher's level begun anew (a death, a door: its own
    copy told our START back, COOP_WR_C_DROP): over here too, as there. Koopa where he was made (on_create's place,
-   path, state and idle), his music and our timer off; the race state clean at the next follow (its id gone) */
-static void coop_wr_nk_drop(daRNk_c *k) {
-    if (k->m_is_racing)
+   path, state and idle), his music and our timer off; the race state clean at the next follow (its id gone).
+   (WP-C 28/12, BoB's too) his own fields, all past m_state, from t = &k->m_state at short offsets: in Thumb a
+   field more than 124 bytes into k is a literal and a load each (228 bytes a copy: BoB's overlay without the
+   room). Never inlined, so t stays a base and its offsets stay short */
+#define WR_NK_OFS(m) ((u32) & ((daRNk_c *)0)->m - (u32) & ((daRNk_c *)0)->m_state)
+#define WR_NK_AT(ty, m) (*(ty *)(t + WR_NK_OFS(m)))
+#pragma dont_inline on
+static void coop_wr_nk_drop(daRNk_c *k, u8 *t) {
+    s32 x, y, z;
+    if (WR_NK_AT(u8, m_is_racing))
         Audio::stop_loaded_music_layer2();
-    k->m_pos = k->m_spawn_pos;
-    k->m_prev_path_pt = k->m_spawn_pos;
-    k->m_cur_path_pt = 0;
-    k->m_path_ptr.get_node(k->m_path_target, 0);
+    x = WR_NK_AT(s32, m_spawn_pos.x);
+    y = WR_NK_AT(s32, m_spawn_pos.y);
+    z = WR_NK_AT(s32, m_spawn_pos.z);
+    k->m_pos.x = x;
+    k->m_pos.y = y;
+    k->m_pos.z = z;
+    WR_NK_AT(s32, m_prev_path_pt.x) = x;
+    WR_NK_AT(s32, m_prev_path_pt.y) = y;
+    WR_NK_AT(s32, m_prev_path_pt.z) = z;
+    WR_NK_AT(s32, m_cur_path_pt) = 0;
+    WR_NK_AT(PathRef, m_path_ptr).get_node(WR_NK_AT(FxVec3, m_path_target), 0);
     k->m_horz_speed = 0;
-    k->m_state = daRNk_c::STATE_WAIT_FOR_PLAYER;
-    k->m_step = 0;
+    WR_NK_AT(s32, m_state) = daRNk_c::STATE_WAIT_FOR_PLAYER;
+    WR_NK_AT(u8, m_step) = 0;
     k->m_state_timer = 0;
-    k->m_has_finished = 0;
-    k->m_is_racing = 0;
+    WR_NK_AT(u8, m_has_finished) = 0;
+    WR_NK_AT(u8, m_is_racing) = 0;
     k->m_anm_model.set_anim((BCAFile *)gda_r_nk_nokonoko_wait1_animation_file.file_ptr, 0, FX32_ONE, 0);
     g_show_race_timer = 0;
     g_race_timer.stop_timer();
     s_wr.id = 0;
 }
+#pragma dont_inline reset
+#undef WR_NK_AT
+#undef WR_NK_OFS
 #endif
 static void coop_wr_nk_pre(daRNk_c *k) {
     daPly_c *me = coop_wr_me();
@@ -319,7 +336,7 @@ static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
 #if WR_DROP
     case COOP_WR_C_DROP:
         if (s_wr.launched && s_wr.launcher == e->from && s_wr.result == 0xff)
-            coop_wr_nk_drop(k);
+            coop_wr_nk_drop(k, (u8 *)&k->m_state);
         break;
 #endif
     case COOP_WR_C_STAR:

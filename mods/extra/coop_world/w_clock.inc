@@ -605,7 +605,7 @@ static void coop_wclk_ask_out(void) {}
     X(PROFILE_CT_MECHA08A, w) X(PROFILE_CT_MECHA08B, w) X(PROFILE_CT_MECHA09, w) X(PROFILE_CT_MECHA10, w) \
     X(PROFILE_CT_MECHA11, w) X(121 /* CT_MECHA12L */, w) X(PROFILE_CT_MECHA12S, w) X(PROFILE_PATH_LIFT, w) \
     X(PROFILE_UPDOWN_LIFT, w) X(PROFILE_HS_UPDOWN_LIFT, w) X(89 /* WL_POLELIFT */, w) X(PROFILE_DP_BROCK, w) \
-    X(PROFILE_EWM_ICE_BLOCK, w) X(174 /* EMM_LOG */, w) X(PROFILE_EMM_YUKA, w) X(PROFILE_BK_UKISIMA, w) X(PROFILE_SL_ICEBLOCK, w) \
+    X(PROFILE_EWM_ICE_BLOCK, w) X(174 /* EMM_LOG */, w) X(PROFILE_EMM_YUKA, w) X(PROFILE_BK_UKISIMA, w) \
     X(PROFILE_BK_ROTEBAR, w) X(PROFILE_BK_DOSSUNBAR_L, w) X(PROFILE_BK_DOSSUNBAR_S, w) \
     X(PROFILE_BK_TRANSBAR, w) X(PROFILE_FL_LONDON, w) X(PROFILE_FL_UKIYUKA, w) X(PROFILE_FL_UKIYUKA_L, w) \
     X(PROFILE_FL_SEESAW, w) X(PROFILE_FL_KOMA_D, w) X(PROFILE_FL_KOMA_U, w) X(PROFILE_FL_UKI_KI, w) \
@@ -623,7 +623,8 @@ static void coop_wclk_ask_out(void) {}
     X(PROFILE_OBJ_SHELL, w) X(PROFILE_OBJ_FLAMETHROWER, w) X(PROFILE_FL_PUZZLE, w) \
     /* (G7a 27/12, SYNC-PLAN step 0: the launchers of HMC's rocks, JRB's rising ship; the TORNADO out, SSL's own
        class with its nearest player's console deciding: w_g7a_lv.inc; 28/12: the iron balls' spawners out, their
-       balls born shared, w_g7a_lv.inc: one console's spawner makes them) */ \
+       balls born shared, w_g7a_lv.inc: one console's spawner makes them; B 28/12: SL's ice block shooter out, its shots
+       born shared, w_b4_lv.inc's SL line) */ \
     X(PROFILE_GORO_ROCK, w) X(PROFILE_KI_FUNE_UP, w) \
     /* (G6's: still till a passenger, its start the passenger's console's) */ \
     X(PROFILE_RC_TIKUWA, w) X(PROFILE_BK_LIFT01, w) X(PROFILE_RC_CARPET, w) X(PROFILE_DP_LIFT, w) X(PROFILE_KM2_AGARU, w)

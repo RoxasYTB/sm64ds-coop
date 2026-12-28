@@ -195,15 +195,16 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_KEY       0x07 /* its sender's player took his key */
 #define COOP_B1_EV_PIECE     0x08 /* the Sky's floor: arg[1] the piece he made fall */
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
-#define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading */
+#define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading, arg[3] its number */
 #define COOP_B1_EV_RING      0x0b /* the Sky: his landing back on his floor's shockwave: arg[1..6] his place (x, y, z) */
-#define COOP_B1_EV_BALL      0x0c /* his floor fireball burnt its sender's player: arg[1..6] its last place (x, y, z) */
+#define COOP_B1_EV_BALL      0x0c /* his floor fireball burnt its sender's player: arg[1..6] its last place (x, y, z),
+                                     arg[7] its number */
 /* his floor fireballs (coop_b1_balls) */
-#define COOP_B1_BALLS        4    /* followed at once (three a spit's turn, four seconds each at most) */
+#define COOP_B1_BALLS        6    /* followed at once (three a spit's turn, five seconds each at most: two turns) */
 #define COOP_B1_BALL_GONE    224  /* units from our player: one gone there short of its range's end burnt it (King
                                      Boo's B3_FB_GONE) */
-#define COOP_B1_BALL_NEAR    300  /* units: ours nearest the place a member's went from (a spit's next one 16
-                                     to 22 frames behind, 200 or more: s58's Fire Sea) */
+#define COOP_B1_BALL_NEAR    512  /* units: ours of a member's gone one's number lies within this of its place
+                                     (two lags ahead of it at his decider's, at 30 a frame at most) */
 /* (act_spit_fire_onto_floor's fireball: from his mouth, KPA_FLOOR_FIRE_MOUTH_OFFSET ahead and 88 up, its pitch,
    its speeds) */
 #define COOP_B1_MOUTH        0xe8

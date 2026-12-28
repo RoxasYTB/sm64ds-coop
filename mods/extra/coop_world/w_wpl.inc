@@ -105,6 +105,7 @@
 #define WPL_LEVEL SUBLEVEL_EX_M_MAP
 #define WPL_PKG coop_lv44_wpl
 #define WPL_HAS_GURA
+#define WPL_CLS_MORE coop_lv44_pkn_class /* (B 28/12, WP-L's OK: its six piranha plants, w_fpkn.inc) */
 #include "coop_world/w_wpl_lv.inc"
 #pragma section coop_lv44 end
 

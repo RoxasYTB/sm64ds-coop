@@ -71,7 +71,7 @@ static CoopLvTab s_lv39_fpkn_tab = {s_lv39_fpkn_dyn};
    player's console (its class, no state), the others' spawn given 0 (ONE: it tests it and tries again); the copy
    comes at its place and takes over from our growing plant as retail's does (its lunge at its frame, the plant
    gone). Their code in each level's overlay: nothing const. WF's in the butterflies' package (coop_world.cpp's
-   BTF_CLS and BTF_DYN_MORE) */
+   BTF_CLS and BTF_DYN_MORE), the Goomboss's course's in WP-L's (w_wpl.inc's WPL_CLS_MORE) */
 #include "game/actors/enemy/piranha_plant.h"
 #define COOP_PKN_DIE 5            /* (piranha_plant.cpp's STATE_DIE; then SHRINK 6, GONE 7, REGROW 8) */
 #define COOP_PKN_GONE 7
@@ -95,17 +95,19 @@ static CoopLvTab s_lv39_fpkn_tab = {s_lv39_fpkn_dyn};
         } else if (s - COOP_PKN_DIE <= 1 && t < COOP_PKN_DIE)                                                          \
             coop_world_claim(coop_world_wid(a));                                                                       \
     }                                                                                                                  \
+    static CoopWorldClass s_lv##nn##_pkn_cls = {PROFILE_PAKUN, 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_lv##nn##_pkn_put, \
+                                                coop_lv##nn##_pkn_take, 0};
+/* a level's growing plants (PAKUN2): the copy of the plant one turns into, and their classes */
+#define COOP_PKN_GROW(nn)                                                                                              \
     static void coop_lv##nn##_pkn_born(dActor_c *a, dActor_c *parent, int made) {                                     \
         if (made && parent != 0 && parent->actor_id_value == PROFILE_PAKUN2) {                                        \
             ((daPkn_c *)a)->enter_lunge((u16)((u32)(((daFPkn_c *)parent)->m_anm_model.curr_frame << 4) >> 16));       \
             parent->mark_for_destruction();                                                                            \
         }                                                                                                              \
     }                                                                                                                  \
-    static CoopWorldClass s_lv##nn##_pkn_cls[2] = {                                                                    \
-        {PROFILE_PAKUN, 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_lv##nn##_pkn_put, coop_lv##nn##_pkn_take, 0},       \
-        {PROFILE_PAKUN2, 0, COOP_WCF_NEAREST, 0, 0, 0}};                                                               \
+    static CoopWorldClass s_lv##nn##_pkn2_cls = {PROFILE_PAKUN2, 0, COOP_WCF_NEAREST, 0, 0, 0};                        \
     static const CoopWorldClass *coop_lv##nn##_pkn_class(u16 profile) {                                               \
-        return profile == PROFILE_PAKUN ? &s_lv##nn##_pkn_cls[0] : profile == PROFILE_PAKUN2 ? &s_lv##nn##_pkn_cls[1] : 0; \
+        return profile == PROFILE_PAKUN ? &s_lv##nn##_pkn_cls : profile == PROFILE_PAKUN2 ? &s_lv##nn##_pkn2_cls : 0;  \
     }
 /* the plant a growing one turns into (its spawn's param 0; a level's placed ones are not born) */
 #define COOP_PKN_LINE(nn)                                                                                              \
@@ -114,4 +116,11 @@ static CoopLvTab s_lv39_fpkn_tab = {s_lv39_fpkn_dyn};
 /* ======== 07 WF: its 4 plants and its 3 growing ones (the butterflies' package: coop_world.cpp) ======== */
 #pragma section coop_lv07 begin
 COOP_PKN_PKG(07)
+COOP_PKN_GROW(07)
 #pragma section coop_lv07 end
+
+/* ======== 44 the Goomboss's course: its 6 plants (WP-L's package, w_wpl.inc's WPL_CLS_MORE: WP-L's OK, 28/12) ======== */
+#pragma section coop_lv44 begin
+COOP_PKN_PKG(44)
+static const CoopWorldClass *coop_lv44_pkn_class(u16 profile) { return profile == PROFILE_PAKUN ? &s_lv44_pkn_cls : 0; }
+#pragma section coop_lv44 end

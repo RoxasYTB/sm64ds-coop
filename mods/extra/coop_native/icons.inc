@@ -120,7 +120,7 @@ extern "C" void coop_fix_life_icon_heads(void) {
 static const u16 s_minimap_area[4] = {384, 269, 265, 400};
 /* the head's pixels (low nibble); above, our cap apart (coop_minimap_cap_row), or with none apart
    16 on a pixel of the head's own colours */
-static u8 s_minimap_px[32 * 32] __attribute__((aligned(4)));
+#define s_minimap_px s_scratch.px /* (eggs.inc's block, the red palette's too: each one call's) */
 static u8 s_minimap_cap_row;         /* its VS row, 0: none */
 static u16 s_minimap_palette[4][16]; /* each area's row */
 static u16 s_minimap_use[3];     /* the story indices each character's own icons use (0: not known yet) */

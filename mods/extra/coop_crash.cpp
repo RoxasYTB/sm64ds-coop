@@ -35,7 +35,7 @@
    Armed at boot (coop_crash_boot, NitroMain): the plain screen until the
    game's first frame, the full one from then (coop_crash_arm, coop_tick).
    Its buffers (the text, the crash thread's stack, the exception's, the held
-   threads') take no room in play: they are the actor index's pool, lent at
+   threads') take no room in play: they are the actor index's block, lent at
    the crash (coop_alist.cpp coop_actor_index_room), and the crash thread is
    made then. The freeze watchdog only in a session. */
 #include "base_types.h"
@@ -760,8 +760,9 @@ static void coop_crash_static(void) {
 /* ---- the crash thread */
 #define COOP_CR_STACK_BYTES 0xc00 /* 3 KB: the error screen, the font loads, the sound (~1 KB seen) */
 #define COOP_CR_PRIO        0
-/* All of it in the actor index's pool (coop_alist.cpp, 8 KB), lent at the
-   crash: the map, the crash thread's stack, the exception's, the held ones'. */
+/* All of it in the actor index's block (coop_alist.cpp, 7.8 KB: its pool,
+   hash and chains), lent at the crash: the map, the crash thread's stack, the
+   exception's, the held ones'. */
 #define COOP_CR_EX_STACK_BYTES 0x800 /* 2 KB (the plain screen in an interrupt: ~900 bytes seen) */
 #define COOP_CR_MEM_BYTES (COOP_CR_MAP_BYTES + COOP_CR_STACK_BYTES + COOP_CR_EX_STACK_BYTES + COOP_CR_HOLD_BYTES)
 #define COOP_CR_MEM_ALIGN 8

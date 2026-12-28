@@ -1292,15 +1292,22 @@ static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
    (its m_prev_angle.x says it: only this puts one on a copy), as change_state leaves a player (a balloon's height:
    coop_g7a_powers puts it back after, in coop_fx_echo). Not flat in st_swim_main's entry step: at most 15 frames
    into the water, its pitch ahead of its owner's that much */
-extern daPly_c::MachineState st_swim;
+extern daPly_c::MachineState st_swim, st_land;
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
+    u8 *s = &g_active_player_slot;
     if (st == (u32)&st_swim) {
-        u8 *s = &g_active_player_slot;
         *s = (u8)slot;
         p->update_swim_pitch();
         *s = 0;
-    } else if (a[3] != 0) {
+        return;
+    }
+    if (st == (u32)&st_land) {
+        *s = (u8)slot;
+        p->spawn_landing_run_dust(); /* (st_land_main's, each frame: its dust, its stick held) */
+        *s = 0;
+    }
+    if (a[3] != 0) {
         s32 *o = &p->m_model_offset_y; /* (its y, then its z: player_actor.h) */
         a[3] = 0;
         a[0] = 0;

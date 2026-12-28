@@ -70,6 +70,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 /* boo.cpp's (its own defines) */
 #define B3_TRS_INACTIVE 0
 #define B3_TRS_CHASE 1
+#define B3_TRS_BOUNCED 2 /* BOO_STATE_BOUNCED_ON: its attack met a player, it is knocked back (update_after_bounced_on) */
 #define B3_TRS_DYING 3
 #define B3_TRS_DEFEATED 5
 #define B3_TRS_EMERGE 6
@@ -187,11 +188,13 @@ static daTrs_c *coop_wboo_trs(dActor_c *a) {
     return a != 0 && (a->actor_id_value == PROFILE_TERESA || a->actor_id_value == PROFILE_BOSS_TERESA) ? (daTrs_c *)a : 0;
 }
 /* ---- the classes ---- */
-/* a Boo whose chase runs: its place may come from its decider */
+/* a Boo whose chase runs: its place may come from its decider. Its knockback too (BOUNCED_ON: its attack met a
+   player): each console's own, at its own time and way (its puppet a link behind that player, or not met there),
+   put it 366 to 589 apart for 1.0 to 1.5 s till its chase again (QA's yard0 and yard1 on l48lean, 06:39-06:43) */
 #define B3_CHASERS 0x747 /* the variants update_boo / update_leashed_boo run: 0, 1, 2, 6, 8, 9, 10 */
 static int coop_wboo_free(const daTrs_c *t) {
     return t->m_variant < 16 && ((B3_CHASERS >> t->m_variant) & 1) &&
-           (t->m_state == B3_TRS_CHASE || t->m_state == B3_TRS_EMERGE) && is_area_showing(t->m_area_idx);
+           ((u32)(t->m_state - B3_TRS_CHASE) < 2u || t->m_state == B3_TRS_EMERGE) && is_area_showing(t->m_area_idx);
 }
 static int coop_wboo_want(const dActor_c *a) { return coop_wboo_free((const daTrs_c *)a); }
 static void coop_wboo_put(const dActor_c *a, u8 *d) {
@@ -201,7 +204,7 @@ static void coop_wboo_put(const dActor_c *a, u8 *d) {
 static void coop_wboo_take(dActor_c *a, const u8 *d, s32 age) {
     daTrs_c *t = (daTrs_c *)a;
     u8 b[COOP_WSNAP_POS];
-    if (!coop_wboo_free(t) || (d[9] != B3_TRS_CHASE && d[9] != B3_TRS_EMERGE))
+    if (!coop_wboo_free(t) || ((u32)(d[9] - B3_TRS_CHASE) >= 2u && d[9] != B3_TRS_EMERGE)) /* (chase, knockback, emerge) */
         return;
     MI_CpuCopy8(d, b, COOP_WSNAP_POS);
     b[9] = 0;

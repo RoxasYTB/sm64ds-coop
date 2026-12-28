@@ -1537,43 +1537,46 @@ COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
    Skeeter 54 more than 100 apart a quarter of the time (BOT-S4's wdw.66 in 2P on l55lean, high water, players
    still). Its snapshot's byte 9 (put_pos's height step, near 0 on the water) carries its state now: idle 0,
    patrol 1, rest 2, dash 3, and its rest's frames left / 4. A copy takes the same state (its set_state: its
-   init, its animation) and, resting, the same frames left less its age: it dashes at its decider's frame. Not a
-   dying one (its death's animation). ---- */
+   init, its animation) and, resting, the same frames left, 4 down at most, about its age (2): it dashes a frame
+   before its decider to two after. Not a dying one (its death's animation). Nor back into the state it just left
+   on its own, by a snapshot older than its switch (G7b, l57): a rest taken in the decider's last frames of rest
+   (its frames left 8 or fewer: a link that late too) to a copy dashing already, which slowed 25 frames and dashed
+   again, 700 off; a dash taken in the decider's last frames of a dash to a copy resting already, still slowing (its
+   speed), which dashed a whole one again. ---- */
 #define COOP_MNB_PKG(nn, lv, more, tab) /* (more: its level's other classes, of profile; tab its lines) */       \
+    static daMenbo_c::state_fn *s_lv##nn##_mnb_st[4] = {s_idle_state, s_patrol_state, s_water_rest_state,        \
+                                                         s_water_chase_state}; /* (its byte's 0-3; not const) */  \
     static void coop_lv##nn##_mnb_put(const dActor_c *a, u8 *d) {                                                \
         const daMenbo_c *m = (const daMenbo_c *)a;                                                                \
-        u32 t = (u32)m->m_state_timer >> 2;                                                                       \
+        u32 k = 3;                                                                                                \
+        while (k != 0 && m->m_state != s_lv##nn##_mnb_st[k])                                                      \
+            k--;                                                                                                  \
+        ((dActor_c *)a)->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER; /* (at its decider's snapshots) */            \
         coop_world_put_pos(a, d);                                                                                 \
-        d[9] = (u8)((m->m_state == s_patrol_state ? 1 : m->m_state == s_water_rest_state ? 2                     \
-                     : m->m_state == s_water_chase_state ? 3 : 0) | (t > 63 ? 63 : t) << 2);                      \
+        d[9] = (u8)(k | (m->m_state_timer & 0xfc)); /* (its rest's frames left: 181 at most) */                  \
     }                                                                                                             \
     static void coop_lv##nn##_mnb_take(dActor_c *a, const u8 *d, s32 age) {                                      \
         daMenbo_c *m = (daMenbo_c *)a;                                                                            \
-        daMenbo_c::state_fn *st = (d[9] & 3) == 1 ? s_patrol_state : (d[9] & 3) == 2 ? s_water_rest_state        \
-                                : (d[9] & 3) == 3 ? s_water_chase_state : s_idle_state;                           \
-        s32 t = (s32)(d[9] >> 2) * 4 - age;                                                                       \
+        u32 k = d[9] & 3, t = d[9] & 0xfc; /* (its rest's frames left, 4 down: about its age) */                  \
         u8 p[COOP_WSNAP_POS];                                                                                     \
         MI_CpuCopy8(d, p, COOP_WSNAP_POS);                                                                        \
         p[9] = 0; /* (its state's byte: no height step) */                                                        \
         coop_world_take_pos(a, p, age);                                                                           \
         if (m->m_death_state == ENEMY_DEATH_NONE) {                                                               \
-            if (m->m_state != st)                                                                                 \
-                m->set_state(st);                                                                                 \
-            if (st == s_water_rest_state)                                                                         \
-                m->m_state_timer = (u16)(t > 0 ? t : 0);                                                          \
+            if (m->m_state != s_lv##nn##_mnb_st[k] &&                                                             \
+                !(k == 2 && t <= 8 && m->m_state == s_lv##nn##_mnb_st[3]) &&                                       \
+                !(k == 3 && m->m_state == s_lv##nn##_mnb_st[2] && m->m_horz_speed > 0))                            \
+                m->set_state(s_lv##nn##_mnb_st[k]); /* (not back into what it left on its own: G7b) */            \
+            if (k == 2 && m->m_state == s_lv##nn##_mnb_st[2])                                                     \
+                m->m_state_timer = (u16)t;                                                                        \
         }                                                                                                         \
         a->m_prev_angle.y = a->m_angle.y;                                                                         \
         m->m_target_angle_y = a->m_angle.y;                                                                       \
         a->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER;                                                              \
     }                                                                                                             \
-    static int coop_lv##nn##_mnb_want(const dActor_c *a) {                                                        \
-        ((dActor_c *)a)->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER;                                                \
-        return 1;                                                                                                 \
-    }                                                                                                             \
     static CoopWorldClass s_lv##nn##_mnb_class = {PROFILE_MENBO, COOP_WSNAP_POS,                                 \
                                                   COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS,            \
-                                                  coop_lv##nn##_mnb_put, coop_lv##nn##_mnb_take, 0,               \
-                                                  coop_lv##nn##_mnb_want};                                        \
+                                                  coop_lv##nn##_mnb_put, coop_lv##nn##_mnb_take, 0, 0};           \
     static const CoopWorldClass *coop_lv##nn##_mnb_cls(u16 profile) {                                            \
         return profile == PROFILE_MENBO ? &s_lv##nn##_mnb_class : more;                                           \
     }                                                                                                             \

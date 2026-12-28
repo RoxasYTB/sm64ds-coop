@@ -58,9 +58,11 @@
    that player's console's (coop_ply_vulnerable). His fire is each
    console's own (its rows from his rolls). His floor spit's fireballs (the
    Fire Sea's, the Sky's) are his decider's: the others spit none of their
-   own, and one from his mouth at its word (COOP_B1_EV_SPIT). Our player's
-   meetings with his body are not sent (coop_b1_meet: they only hurt the
-   one who meets him).
+   own, and one from his mouth at its word (COOP_B1_EV_SPIT). The Sky's
+   shockwave of his landing back on his floor is his decider's too: the
+   others make none of their own, and one where his decider's came down at
+   its word (COOP_B1_EV_RING). Our player's meetings with his body are not
+   sent (coop_b1_meet: they only hurt the one who meets him).
 
    Where: w_b1_body.inc, once a fight, in that level's overlay (CORE-API.md §10: OV044, OV046,
    OV048, loaded with the level, in the slot all level overlays share), each copy with only its
@@ -99,6 +101,7 @@ extern "C" {
 extern char _ZN7daKpa_c8behaviorEv[], _ZN7daKpa_c11bowser_loopEv[], _ZN7daKpa_c10act_thrownEv[];
 extern char _ZN7daKpa_c14check_hit_mineEv[], _ZN9daKirai_c11state_spentEv[], _ZN9daKirai_c5rearmEv[];
 extern char _ZN7daKpa_c24act_spit_fire_onto_floorEv[], _ZN8dActor_c14spawn_fireballERK6FxVec3PK9Vector316iij[];
+extern char _ZN7daKpa_c19act_jump_onto_stageEv[], _ZN7daKpa_c15spawn_shockwaveEv[];
 /* (the mines' minimap icon: the story sheet's, coop_b1_mine_icon) */
 void *load_file(int handle);
 void deallocate(void *ptr);
@@ -190,6 +193,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_PIECE     0x08 /* the Sky's floor: arg[1] the piece he made fall */
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
 #define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading */
+#define COOP_B1_EV_RING      0x0b /* the Sky: his landing back on his floor's shockwave: arg[1..6] his place (x, y, z) */
 /* (act_spit_fire_onto_floor's fireball: from his mouth, KPA_FLOOR_FIRE_MOUTH_OFFSET ahead and 88 up, its pitch,
    its speeds) */
 #define COOP_B1_MOUTH        0xe8

@@ -5,6 +5,12 @@
    step puts its course back from (m_prev_angle.y = m_angle.y), so its PLACE's course goes in m_angle too (as G7a's
    fireball, w_g7a_lv.inc). Its maker's own: its spawn gave both the same */
 static void coop_wdyn_krpa_born(dActor_c *a, dActor_c *, int) { a->m_angle.y = a->m_prev_angle.y; }
+/* (B 28/12) a Mr. Blizzard's snowball: the copy its maker's here holds and throws, as its own spawn did (its id, ours
+   gave 0). Its maker's own: its spawn set it */
+static void coop_wdyn_snwb_born(dActor_c *a, dActor_c *parent, int made) {
+    if (made && parent != 0)
+        ((daSnowman_c *)parent)->m_snowball_id = a->unique_id;
+}
 static const CoopWorldDyn s_coop_world_dyn[] = {
     /* BoB's water bombs (WATERBOMB 1). Their dropper (WATERBOMB 0, placed, no model) drops one on the player
        nearest it every 5 s, its call site writing in it at once (DEAD): only its decider's runs (HOLD), the
@@ -46,4 +52,11 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        chase each console's (no snapshot: its 105 frames end it everywhere alike), its burn our player's own, its
        swallow WP-Y's MOUTH. Its spit's sound comes from each console's own Chomp (sfx 0) */
     {PROFILE_KERONPA_FIRE, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_wdyn_krpa_born, 0, 0xffff, 0, 0, 0, 0, 0},
+    /* (B 28/12, the coordinator 12:26) a Mr. Blizzard's snowball (param 0, mr_blizzard.cpp's state_spawn_snowball_enter;
+       CCM, SL, Chief Chilly's course): each console's Mr. Blizzard made its own, held it and threw it at its own
+       closest player. Now its decider's alone (CCM's: WP-L's class, the nearest player's; SL's and Chief Chilly's
+       course: the authority's), the others' spawn gives 0 (ONE: its site tests it), their copy at its place, held
+       and thrown by their own Mr. Blizzard (its born: its m_snowball_id), at its own throw frame. Its burst and its
+       hurt each console's own */
+    {PROFILE_SNOWBALL, COOP_WDF_MAKE | COOP_WDF_ONE, 0, 0, coop_wdyn_snwb_born, 0, 0xffff, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

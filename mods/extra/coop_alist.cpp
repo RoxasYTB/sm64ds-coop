@@ -33,9 +33,10 @@ struct CoopActorIndexList {
 };
 extern CoopActorIndexList s_actor_list; /* mods/d_actor.cpp's ActorList */
 
-#define COOP_AI_N 384   /* nodes indexed at most (dead 28/12: was 512; the most seen 261, DDD 6 in 4J, in WP-B4's
-                           inventory of every level; past it the list walk, as retail, until it is short again) */
-#define COOP_AI_HBITS 9 /* hash slots, 1 << 9 (was 1024): the most nodes, 0.75 full; 261, the most seen, half */
+#define COOP_AI_N 352   /* nodes indexed at most (dead 28/12: was 512, then 384; the most seen 261, DDD 6 in 4J, in
+                           WP-B4's inventory of every level; past it the list walk, as retail, until it is short
+                           again, below 288: 261 still indexed; the least that keeps the crash screen's room, below) */
+#define COOP_AI_HBITS 9 /* hash slots, 1 << 9 (was 1024): the most nodes, 0.69 full; 261, the most seen, half */
 #define COOP_AI_H (1 << COOP_AI_HBITS)
 #define COOP_AI_IDS PROFILE_COUNT /* (an actor ID is its profile's, below PROFILE_COUNT: actor_core.cpp,
    actor_id_value = m_tmp_ct_prof_name; was 0x200, 484 resident bytes more) */

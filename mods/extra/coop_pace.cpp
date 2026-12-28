@@ -942,12 +942,17 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    coop_cannon.cpp; G7a's map heads out of the plan, 12 less, icons.inc; WP-K's red number and
    coins' sparkle, WP-L's LLL puzzle and dead's OV002 room in mods/, their overlays or 0): 24
    and 16.
+   8 less in lean and in release for l48's 24 bytes less before _dadd (G12's SL bridge penguin a
+   CLOCK profile, w_clock.inc, 20 less; SYNC-FX's copy's water, hurt stars, run dust and balloon,
+   wbt_interface.cpp and actor_fixes.inc, 8 less; WP-C's Skeeter, coop_cannon.cpp, 4 more; G5's
+   Heave-Ho, WP-B3's courtyard Boo and King Boo, WP-B4's BoB iron balls and WP-S's LLL puzzle
+   coins in classes.inc, their overlays or 0): 16 and 8.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
-#elif COOP_NOLS
 extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
+#elif COOP_NOLS
+extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

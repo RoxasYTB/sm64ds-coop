@@ -105,6 +105,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_D9_MIRRORED 0x40      /* (his snapshot's d[9]: his side of the mirror) */
 #define B3_D9_BACK 0x80          /* (his relocation's second half: on his way back) */
 #define B3_BGM_BOSS 45           /* NCS_BGM_BOSS */
+#define B3_SE_KING_DAMAGE 338    /* NCS_SE_SCT_KTL_DAMAGE */
 #define B3_SE_KING_WARP_IN 339   /* NCS_SE_SCT_KTL_WARP_IN */
 #define B3_SE_KING_WARP_OUT 340  /* NCS_SE_SCT_KTL_WARP_OUT */
 #define B3_KEY_CARRY 3           /* daObjKey_c's carry (start_collect's: KEY_ANIM_CARRY) */

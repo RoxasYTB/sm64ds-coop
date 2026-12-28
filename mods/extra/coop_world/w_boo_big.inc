@@ -285,10 +285,17 @@ static void B3P(big_take)(dActor_c *a, const u8 *d, s32 age) {
     /* a hit the authority took and we did not: its points (the lowest holds) */
     if (hp > 0 && hp < t->m_hit_points && t->m_state != B3_BIG_HIT) {
 #if B3_WITH_KING
-        if (t->m_variant == B3_KING) { /* (his hit's end there: he went) */
-            B3P(king_shrink)(t, hp);
-            if (B3P(big_moves)(t, t->m_state))
-                B3P(king_out)(t);
+        if (t->m_variant == B3_KING) { /* (his hit's start there: ours plays it, update_key_boo_hit's point and
+                                          shrink, his knockback our nearest's way; he goes when it ends, and comes
+                                          back where the authority's comes back: B3P(king_take). Going at once came
+                                          back where the authority's was hit, to go again: k1 l45lean, 2.1 s) */
+            if (B3P(big_moves)(t, t->m_state)) {
+                B3P(king_shrink)(t, hp + 1);
+                t->m_state = B3_BIG_HIT;
+                t->m_state_timer = 0;
+                play_bank3_sound_at_position(B3_SE_KING_DAMAGE, &t->m_cam_space_pos);
+            } else
+                B3P(king_shrink)(t, hp);
             return;
         }
 #endif

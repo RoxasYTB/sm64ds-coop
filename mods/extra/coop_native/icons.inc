@@ -339,8 +339,10 @@ void coop_map_player_icon(int slot, int x, int y, int big) {
     int heads, area, s;
     OamEntry l[2];
     u32 key;
-    if (slot != 0 && coop_native() && !coop_native_running())
-        return; /* the other player is elsewhere (hidden here) */
+    if (!coop_minimap_shown(slot))
+        return; /* the other player is elsewhere (hidden here), or (3-4 players) out of the session's plan: its
+                   area went to the next non-Yoshi shown (the count below), whose head it would show in its own
+                   colours (a Mario ending his level after his star: Luigi's head, or Wario's in Mario's row) */
     area = 0; /* the non-Yoshis before it */
     for (s = 0; s < slot; s++)
         if (coop_minimap_shown(s) && (g_players[s]->m_character & 3) != 3)

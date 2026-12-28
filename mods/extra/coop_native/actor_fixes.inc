@@ -1333,6 +1333,24 @@ extern daPly_c::MachineState st_swim, st_land, st_fly;
 extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (mods/particle_tracker_contents.cpp) */
 #include "engine/particle/particle_engine.h"
 #include "engine/particle/particle_effect_ids.h"
+#pragma push
+#pragma thumb off /* (player_states.cpp's calls, ARM to ARM) */
+/* sm64ds-coop (1.4): player_states.cpp's running dust (coop_dust_at: all of a player's 218 but a mega's) and landing
+   puff (spawn_mega_landing_puff's, 179): ours made and marked for our copies elsewhere (s_fxev, coop_sync_take), a
+   copy's echo's none (s_echo: its owner's, coop_puppet_behavior) */
+extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
+    if (s_echo)
+        return;
+    s_fxev |= COOP_FXEV_DUST;
+    ParticleFx::running_sliding_dust_at(x, y, z);
+}
+extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
+    if (s_echo)
+        return;
+    s_fxev |= COOP_FXEV_PUFF;
+    p->spawn_ground_puff_here(raycast);
+}
+#pragma pop
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
     u8 *s = &g_active_player_slot;
@@ -1463,28 +1481,25 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
-        {   /* (218) its landing of one frame, gone past here (its truths two at once: SL 1, BOT-S4): st_land_main's
-               spawn_landing_run_dust once still, by the truth before the newest (its stick held), no echo run by it */
-            const CoopLinkStepOwn *u = &pm->rxr[COOP_NS_AT(t->f - 1)];
-            u32 st = t->st, d = (u8)(t->f - pm->shown);
-            pm->shown = (u8)t->f;
-            if (d >= 2 && u->f == (s16)(t->f - 1) && u->st == (u32)&st_land)
-                st = (u32)&st_land;
-            coop_echo_swim(p, pm->slot, st); /* (its swim pitch, its landing's dust) */
-        }
+        s_echo = 1; /* (its echoes' running dust and landing puff none: its owner's, below) */
+        coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
         coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
         coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
                                                                      flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
-        {   /* (218, BBH 3 2P and 4P: a copy's run dust alone as it walks, Luigi's, Yoshi's: its stick from its touch at
-               0.875 or more, its owner's not) update_run_dust's stick test as its owner's went (its record's bit 1,
-               coop_sync_take), for its echo only: never its dust where its owner made none */
-            s16 *mg = &g_controller_inputs[pm->slot].mag, m = *mg;
-            if (!(pm->wind & 2) && m >= FX32_CONST(0.875))
-                *mg = FX32_CONST(0.875) - 1;
-            coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
-            *mg = m;
-        }
+        coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
         coop_echo_leaves(p, t); /* (its leaves down a tree) */
+        s_echo = 0;
+        {   /* sm64ds-coop (1.4): its running dust (218) and its landing puff (179) as its owner made them, when it made
+               them: its records' word (coop_sync_take), none of its echoes' own. BBH 1, its punches at a Boo (BOT-NAV's
+               all45 on l62): its kick's landing puff, st_walk one frame, never seen here; dust its echo made alone, BBH 3's
+               too (Luigi's, Yoshi's: its stick from its touch, not its owner's), SL 1's landing of one frame */
+            u32 e = pm->fxev;
+            pm->fxev = 0;
+            if (e & COOP_FXEV_DUST)
+                ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
+            if (e & COOP_FXEV_PUFF)
+                p->spawn_ground_puff_here(0);
+        }
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from
            before it: its cap, power-ups, eggs, cylinders) Its body still meets

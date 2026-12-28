@@ -261,7 +261,9 @@ void coop_hit_death_plane(int);   /* hit_death_plane, same */
 #if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
 #define coop_particle_simple ParticleFx::EffectSystem::new_simple
 #define coop_particle_new ParticleFx::EffectSystem::New
-#define coop_dust_at ParticleFx::running_sliding_dust_at
+#define coop_dust_at coop_dust_mine /* sm64ds-coop (1.4): coop_native's (actor_fixes.inc), ours marked for our copies */
+extern "C" void coop_dust_mine(fx32, fx32, fx32);
+extern "C" void coop_puff_mine(daPly_c *, int);
 #define coop_mega_dust_at ParticleFx::mega_running_sliding_dust_at
 #define coop_new_fit_water ParticleFx::EffectSystem::new_fit_water
 #define coop_new_check_water_ripple ParticleFx::EffectSystem::new_check_water_ripple
@@ -2990,7 +2992,11 @@ void daPly_c::spawn_mega_landing_puff() {
     if (g_sub_sound_id == NCS_BGM_MUGEN)
         return;
     if (m_is_mega == 0) {
+#if COOP_NATIVE && COOP_OPT_NATIVE_DIRECT
+        coop_puff_mine(this, 0); /* sm64ds-coop (1.4): ours marked for our copies, a copy's echo's none (actor_fixes.inc) */
+#else
         spawn_ground_puff_here(0);
+#endif
         return;
     }
     v.x = this->m_pos.x;

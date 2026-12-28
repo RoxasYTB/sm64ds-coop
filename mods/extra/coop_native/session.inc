@@ -651,6 +651,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
         pm->rx = p->own;
 #if COOP_NOLS
         pm->wind = p->rng; /* (its floor a wind: the record's spare byte, coop_sync_publish) */
+        pm->fxev |= p->rng; /* (its effects, two records at once both: coop_puppet_behavior makes them) */
 #endif
     }
     if (coop_frame_from_16(p->own.f) >= 0) {
@@ -803,6 +804,12 @@ static void coop_sync_publish(void) {
 #include "engine/model/model_animated.h"
 #include "engine/model/model_dual_anim.h"
 #include "engine/collision/surface_params.h" /* (SURFACE_TYPE_WIND: coop_sync_take) */
+/* sm64ds-coop (1.4): our running dust (218) and our landing puff (179) this frame, for our copies elsewhere (the
+   record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes none (s_echo,
+   coop_puppet_behavior: coop_dust_mine, coop_puff_mine) */
+#define COOP_FXEV_DUST 2
+#define COOP_FXEV_PUFF 4
+static u8 s_fxev, s_echo;
 static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     o->f = (s16)f;
@@ -819,10 +826,10 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
 #if COOP_NOLS
     /* (d19) its floor a wind (probe_surfaces', each frame) where check_ground_events reads it: try_enter_wind_carry's
        flow up and loop sound this frame on its console, out of st_wind_carry too (metal, mega, on the ground) and
-       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng.
-       Bit 1 (218): its stick at 0.875 or more, update_run_dust's test, its copies' run dust by it (coop_puppet_behavior) */
-    o->pad = (p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update) |
-             (g_controller_inputs[0].mag >= FX32_CONST(0.875)) << 1;
+       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng. Bits 1
+       and 2: our dust and our puff since the last (s_fxev) */
+    o->pad = (p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update) | s_fxev;
+    s_fxev = 0;
 #else
     o->pad = 0;
 #endif

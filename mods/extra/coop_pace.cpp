@@ -1022,12 +1022,16 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    Goomboss piranha plants and WP-B1's Sky floor pieces, their overlays only; SYNC-FX's hurt stars
    on the ground, wbt_interface.cpp at its size; WP-B1's lab words of Bowser's state, COOP_DEBUG's
    overlays only; by their sizes): 32 and 20.
+   8 less in lean and in release for l61's 136 bytes more before _dadd in lean and in release
+   (G5's baby penguin fallen off the level gone home at once, 44 more; WP-S's lost silver star out of
+   its maker's count at its copy's birth, 28 more; B's capped Goomba's copy waking with its decider,
+   64 more; G7a's fire piranha plants at their decider's phase, their overlays only; by their sizes): 24 and 12.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

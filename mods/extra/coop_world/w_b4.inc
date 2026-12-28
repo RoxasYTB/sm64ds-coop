@@ -228,6 +228,9 @@ static void coop_b4_ease_rest(dActor_c *a, s16 ang, s16 c, s32 hs, s32 vy) {
     if (coop_w_abs(a->m_speed.y - vy) > 0x3000)
         a->m_speed.y = vy;
 }
+/* (dead, l48) OV064, the Bullies' bank: see "the Bullies (daOts_c)" below */
+#pragma define_section coop_ov064 ".coop_ov064" ".coop_ov064_bss" RWX
+#pragma section coop_ov064 begin
 /* a boss of ours in a session: its id kept for coop_b4_frame (0: retail, alone) */
 static int coop_b4_shared(dActor_c *a) {
     CoopWid w;
@@ -246,6 +249,7 @@ static int coop_b4_shared(dActor_c *a) {
     B4_DBG(6, w);
     return 1;
 }
+#pragma section coop_ov064 end
 static int coop_b4_send(CoopWid w, const u8 *arg, int counter) {
     CoopWorldEv e;
     int r;
@@ -266,8 +270,10 @@ static int coop_b4_send_dk(CoopWid w, const u8 *arg, int counter) {
     s_b4.hot = hot;
     return r;
 }
+#pragma section coop_ov064 begin
 /* (CoopWorldClass.want) never through the core's scan: coop_b4_frame sends it */
 static int coop_b4_want(const dActor_c *a) { (void)a; return 0; }
+#pragma section coop_ov064 end
 /* another Bully's line (its id w): the spare if every line is taken */
 static CoopB4Dk *coop_b4_dk_of(CoopWid w) {
     int k;
@@ -300,9 +306,11 @@ static int coop_b4_ots_anim(daOts_c *o) {
    OV064 (tools/fast_mod_build.py OV_SECTIONS), not resident. Every reference to them comes from OV064
    (move/movescan.py on l38: coop_b4_ots_floor_a from daOts_c::StepProc, coop_b4_ots_contact_a from
    daOts_c::behavior_common); none from a table, a pointer or a hook of ours: they run only with OV064 loaded.
-   Code only (s_b4, s_b4dk: resident). The regions below: coop_b4_ots_by and coop_b4_minion stay out (the
-   events' code and w_b4_lv.inc call them). */
-#pragma define_section coop_ov064 ".coop_ov064" ".coop_ov064_bss" RWX
+   Code only (s_b4, s_b4dk: resident). The regions below: coop_b4_ots_by stays out (the events' code calls it).
+   (dead, l48) coop_b4_minion in too, with coop_b4_shared and coop_b4_want above, coop_b4_snap_due and
+   coop_b4_snap_out below: since c7c2768 LLL's code (w_b4_lv.inc) is in OV064, and their other callers are the
+   levels that load it (SL's, EX_WARIO's Chief Chilly: s_level_actor_banks, bank 0's third), coop_b4_want by
+   address in those levels' class tables (move/movescan.py --two and move/multibank.py on l47). */
 #pragma section coop_ov064 begin
 static int coop_b4_ots_shared(daOts_c *o) {
     if (o->actor_id_value != PROFILE_BOSS_DONKETU && o->actor_id_value != PROFILE_ICE_DONKETU)
@@ -432,7 +440,6 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     if (code == B4_KNOCK)
         s_b4.lock = COOP_B4_LOCK;
 }
-#pragma section coop_ov064 end
 /* one of the Big Bully's three in a session: k 1..3 by where it came out (the ring of
    daBDonketu_c::init_resources: 0, 120, 240 degrees, 500 units out), its Big Bully in *boss; 0: not one */
 static int coop_b4_minion(daOts_c *o, daOts_c **boss) {
@@ -448,7 +455,6 @@ static int coop_b4_minion(daOts_c *o, daOts_c **boss) {
     dz = (o->tail().m_home_pos.z - b->tail().m_home_pos.z) >> 12;
     return dz < 0 ? 1 : dx > 0 ? 2 : 3;
 }
-#pragma section coop_ov064 begin
 /* (bully_base.cpp's behavior_common: its check_mario_collision) our player's contact with a boss Bully
    or one of the Big Bully's three, and its answer out; the others' retail */
 static void coop_b4_ots_contact_h(daOts_c *o) {
@@ -697,6 +703,7 @@ static int coop_b4_tell_newcomer(void) {
     }
     return 0;
 }
+#pragma section coop_ov064 begin /* (OV064 too: above) */
 /* (the authority) the boss whose snapshot is due this frame (0: none): its code ran lately (near a
    player), 1 frame in 2, every frame for a while after a change */
 static dActor_c *coop_b4_snap_due(void) {
@@ -717,6 +724,7 @@ static void coop_b4_snap_out(const u8 *d, int n) {
     if (coop_world_snap_now(s_b4.wid, d, n))
         B4_ST(0);
 }
+#pragma section coop_ov064 end
 /* (coop_world_pkg_frame) each frame before the stage, before the level's part (the boss's snapshot) */
 static void coop_b4_frame(void) {
     if (s_b4.level != s_w.s.level) {

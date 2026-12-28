@@ -80,6 +80,7 @@
 #include "game/actors/boss/bowser_fire_sea_arena.h"
 #include "game/actors/boss/bowser_sky_arena.h"
 #include "game/actors/enemy/spike_bomb.h"
+#include "game/actors/enemy/piranha_fireball.h" /* (daFPknBall_c: coop_b1_balls) */
 #include "game/actors/item/key.h"
 #include "game/camera/camera.h"
 #include "game/stage/area_ids.h"
@@ -195,6 +196,13 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
 #define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading */
 #define COOP_B1_EV_RING      0x0b /* the Sky: his landing back on his floor's shockwave: arg[1..6] his place (x, y, z) */
+#define COOP_B1_EV_BALL      0x0c /* his floor fireball burnt its sender's player: arg[1..6] its last place (x, y, z) */
+/* his floor fireballs (coop_b1_balls) */
+#define COOP_B1_BALLS        4    /* followed at once (three a spit's turn, four seconds each at most) */
+#define COOP_B1_BALL_GONE    224  /* units from our player: one gone there short of its range's end burnt it (King
+                                     Boo's B3_FB_GONE) */
+#define COOP_B1_BALL_NEAR    300  /* units: ours nearest the place a member's went from (a spit's next one 16
+                                     to 22 frames behind, 200 or more: s58's Fire Sea) */
 /* (act_spit_fire_onto_floor's fireball: from his mouth, KPA_FLOOR_FIRE_MOUTH_OFFSET ahead and 88 up, its pitch,
    its speeds) */
 #define COOP_B1_MOUTH        0xe8

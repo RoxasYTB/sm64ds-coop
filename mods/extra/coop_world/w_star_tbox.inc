@@ -37,6 +37,10 @@
 #define COOP_WPT_CLIP 0x1        /* (treasure_chest.cpp's MFLAG_CLIP_BEHAVIOR) */
 #define COOP_WPT_N 8
 #define COOP_WPT_NONE 0xff
+#define COOP_WPT_ICON_POWER 2 /* (game_actor.cpp's STAR_MARKER_POWER_STAR: a star not taken when its marker was set) */
+extern dActor_c *g_star_markers[]; /* (stage_scene.cpp: the map's star marks, each its actor) */
+extern u8 g_star_marker_types[];    /* (their kinds) */
+int is_star_collected_in_cur_level(int star_idx); /* (stage_scene.cpp) */
 #endif
 
 static struct {
@@ -93,7 +97,10 @@ static void COOP_WPT(open)(daObjTbox_c *b, int n, int quiet) {
         if (b->m_is_last_chest) {
             b->m_state_timer = COOP_WPT(s).star;
             b->m_flags &= ~COOP_WPT_CLIP; /* (as retail's last chest: its open state runs, to its star) */
-        }
+        } else if (b->m_order == n && b->m_tracked_star_id >= 0 && g_star_markers[b->m_tracked_star_id] == b)
+            b->untrack_star(b->m_tracked_star_id); /* (WP-S 28/12, QA's JRB 1) its star out there already, or taken: its
+                mark went there with it (untrack_and_spawn_star, its star's own, gone at its take); kept here, it blinked
+                on our map after the take (a chest with no star: its id 0, unset, another's slot) */
         return;
     }
     b->m_is_last_chest = b->m_order == n; /* (its star 45 frames after, as retail) */
@@ -190,6 +197,12 @@ static void COOP_WPT(frame)(void) {
     for (a = dActor_c::find_with_actor_id(PROFILE_TREASURE_BOX, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_TREASURE_BOX, a)) {
         daObjTbox_c *b = (daObjTbox_c *)a;
         u32 s = (u32)b->m_state, t = b->m_state_timer;
+        /* (WP-S 28/12, QA's JRB 1 in 2J and 4J, l54/l55lean: the star's mark blinking on the bay's maps after its take
+           in the ship) its star taken over there, never out of this chest here: its mark goes once its bit is in our
+           save (the save's words), as at its taker's. One taken before we came stays retail's (its kind collected) */
+        if (b->m_tracked_star_id >= 0 && g_star_markers[b->m_tracked_star_id] == b &&
+            g_star_marker_types[b->m_tracked_star_id] == COOP_WPT_ICON_POWER && is_star_collected_in_cur_level(b->mStarID))
+            b->untrack_star(b->m_tracked_star_id);
         if ((k = b->m_order - 1) >= COOP_WPT_N)
             continue;
         if (COOP_WPT(s).st[k] != COOP_WPT_NONE && !(COOP_WPT(s).forced >> k & 1) && coop_world_on()) {

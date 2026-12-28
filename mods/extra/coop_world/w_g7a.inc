@@ -43,6 +43,9 @@ u32 g_coop_g7a_st[16];
 #endif
 
 #define COOP_G7A_GAP     8   /* frames between two of our COOP_WEV_PLY (the queue is the others' too) */
+#define COOP_G7A_WGAP    2   /* the same when its water flags changed (a landing in shallow water 4 frames after a
+                                jump out of it: its splash, its drops; SYNC-FX 28/12, BOT-S1's JRB 2J) */
+#define COOP_G7A_WET (COOP_WPLY_UNDERWATER | COOP_WPLY_SHALLOW)
 #define COOP_G7A_AGAIN 120   /* frames: ours again (one lost to a full queue) */
 #define COOP_G7A_QMAX    8   /* ours waits while the queue holds this many */
 #define COOP_G7A_SF PLAYER_SF_HELD_BY_MESSAGE /* m_state_flags' bits the world reads (King Bob-omb, Hoot, Mips) */
@@ -106,7 +109,8 @@ extern "C" void coop_g7a_frame(void) {
     }
     fl = coop_g7a_flags_of(me);
     sf = me->m_state_flags & COOP_G7A_SF; /* (not its own code's: they change every few frames) */
-    if ((u32)(s_w.s.F - s_g7a.sentF) < COOP_G7A_GAP || s_w.qn >= COOP_G7A_QMAX)
+    if ((u32)(s_w.s.F - s_g7a.sentF) < ((fl ^ s_g7a.sent) & COOP_G7A_WET ? COOP_G7A_WGAP : COOP_G7A_GAP) ||
+        s_w.qn >= COOP_G7A_QMAX)
         return; /* (u32: a new session's frames start again) */
     if (fl != s_g7a.sent || sf != s_g7a.sentSf || (others & ~s_g7a.sentMask) != 0 ||
         (u32)(s_w.s.F - s_g7a.sentF) >= COOP_G7A_AGAIN) { /* (again: one lost to a full queue, a zero too) */
@@ -210,11 +214,14 @@ extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
         s_g7a.pass--;
         G7A_ST(8);
     }
+    fl = 0; /* (none yet: what its state says) */
     if ((s_g7a.flOk >> a) & 1) {
         fl = s_g7a.fl[a];
         p->m_state_flags = (u16)((p->m_state_flags & ~COOP_G7A_SF) | (s_g7a.sf[a] & COOP_G7A_SF));
-    } else /* (none yet: what its state says) */
-        fl = st == (u32)&st_swim ? COOP_WPLY_UNDERWATER : 0;
+    }
+    if (st == (u32)&st_swim) /* (its owner's m_is_underwater is 1 there, st_swim_init's till st_swim_main's way out;
+                                its word may come a frame after its state: in swim, not under water, never) */
+        fl |= COOP_WPLY_UNDERWATER;
     coop_g7a_powers(p, fl);
     {
         u32 g = fl ^ COOP_WPLY_NO_BODY, k;

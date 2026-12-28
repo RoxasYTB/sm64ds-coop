@@ -169,6 +169,8 @@ typedef struct B3Beam { u32 id; s16 p[3]; u16 life; } B3Beam; /* a beam last fra
 #define B3_LV_BOO_WAKE  0x52 /* (COOP_WEV_LEVEL on a courtyard Boo's wid: coop_lv03_level_in) woken by its decider */
 #define B3_LV_EYE_END   0x53 /* (COOP_WEV_LEVEL, no wid) a beam burst on its sender's player: arg[1..6] its place x, y, z, [7] its life */
 #define B3_LV_FIRE_END  0x54 /* (COOP_WEV_LEVEL, no wid) King Boo's fireball burst on its sender's player: arg[1..2] its wid (w_boo_big.inc) */
+#define B3_LV_MGR_COUNT 0x55 /* (COOP_WEV_LEVEL, no wid) a member came: the merry-go-round's counts on its sender's console,
+                                arg[1] its Big Boo's Boos defeated, arg[2] its spawner's Boos ended (coop_lv12_level_in) */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
 #define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */
@@ -378,6 +380,37 @@ static void coop_lv12_spawner(void) {
         s->m_state = B3_SP_COOLDOWN;
     if (s->m_state == B3_SP_COOLDOWN && s->m_state_timer > B3_SP_WAIT)
         s->m_state_timer = B3_SP_WAIT;
+}
+/* the merry-go-round's counts, a member come: its Big Boo's (update_big_boo_inactive: out at TRS_BOOS_TO_DEFEAT)
+   and its spawner's (update_child_spawner: done at TRS_NUM_CHILD_BOOS) are each console's own, counted at each
+   of its Boos' ends; one whose level began again (dead, BOT-S2's b43) counts from 0, its Big Boo late or never out.
+   Each member says its own as its one-way states go again (coop_lv12_resend's frame before), each takes the most */
+static daTrs_c *coop_lv12_big_mgr(void) {
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
+        if (((daTrs_c *)a)->m_variant == B3_BIG_MGR)
+            return (daTrs_c *)a;
+    return 0;
+}
+static void coop_lv12_counts_out(void) {
+    daTrs_c *b = coop_lv12_big_mgr(), *s = coop_lv12_spawner_of();
+    CoopWorldEv e;
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_LEVEL;
+    e.wid = COOP_WID_NONE;
+    e.arg[0] = B3_LV_MGR_COUNT;
+    e.arg[1] = (u8)(b != 0 ? b->m_boo_defeat_count : 0);
+    e.arg[2] = (u8)(s != 0 ? s->m_child_deaths : 0);
+    coop_world_send(&e);
+}
+static void coop_lv12_counts_in(const CoopWorldEv *e) {
+    daTrs_c *b = coop_lv12_big_mgr(), *s = coop_lv12_spawner_of();
+    if (b != 0 && b->m_boo_defeat_count < e->arg[1])
+        b->m_boo_defeat_count = e->arg[1];
+    if (s != 0 && s->m_child_deaths < e->arg[2]) {
+        s->m_child_deaths = e->arg[2];
+        s_lv12_sdec = 0; /* (its count again: coop_lv12_spawner) */
+    }
 }
 
 /* ---- the ghost hunt ---- */
@@ -696,6 +729,8 @@ static void coop_lv12_frame(void) {
         }
     if (come)
         s_lv12_sdec = 0; /* (its spawner's count again from the Boos here, its spawns held: coop_lv12_spawner) */
+    if (coop_lv12_w.rsT == 1)
+        coop_lv12_counts_out(); /* (a member came 59 frames ago: our one-way states again next frame) */
     while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
         if (B3_LIVE(a)) {
             coop_lv12_big_pre((daTrs_c *)a);
@@ -707,7 +742,14 @@ static void coop_lv12_frame(void) {
     coop_lv12_mgr_stop();
     coop_lv12_spawner();
 }
-CoopLvPkg coop_lv12_boo = {COOP_LV_MAGIC, SUBLEVEL_TERESA_HOUSE, {0, 0, 0}, coop_lv12_cls, coop_lv12_frame, 0, coop_lv12_eye_in, 0, 0, 0,
+static int coop_lv12_level_in(const CoopWorldEv *e) { /* (COOP_WEV_LEVEL) the merry-go-round's counts, the Mr. I's words */
+    if (e->type == COOP_WEV_LEVEL && e->arg[0] == B3_LV_MGR_COUNT) {
+        coop_lv12_counts_in(e);
+        return 1;
+    }
+    return coop_lv12_eye_in(e);
+}
+CoopLvPkg coop_lv12_boo = {COOP_LV_MAGIC, SUBLEVEL_TERESA_HOUSE, {0, 0, 0}, coop_lv12_cls, coop_lv12_frame, 0, coop_lv12_level_in, 0, 0, 0,
                            0, &s_lv12_tab}; /* (its tab: the merry-go-round's Boos born shared) */
 #pragma section coop_lv12 end
 

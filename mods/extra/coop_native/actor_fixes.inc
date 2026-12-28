@@ -1353,11 +1353,22 @@ static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its 
    it its stage and its bubble 0, as its owner's when it lies down again. As its owner wakes (the lying step's
    PLAYER_ANIM_LIE_END, set there only), its bubble's pop, sound and voice (play_yoshi_wake_up_effect: Yoshi's, out
    of shallow water), not its bubble just gone (G7b) */
-static inline void coop_echo_sleep(daPly_c *p, u32 anim) {
+static inline void coop_echo_sleep(daPly_c *p, u32 anim, u32 afr) {
     if (anim == PLAYER_ANIM_LIE_WAIT) {
+        /* one step of its bubble a frame of its truth's, at its truth's frame (no lag: coop_puppet_behavior), as its
+           owner's: none for a frame its truth repeats, those it skipped there, none after a gap (8 on), from there
+           on; the loop's end in it (59 to 0: 5, on frames 0 to 3, no steps). A step more at each loop's end grew it
+           to 0x4000 (QA's bubble2, l58lean: 0x1a10 there) */
+        u32 f = afr >> 4, n = (f - p->m_state_arg) & 63;
+        if (p->m_sleep_stage != 2)
+            n = 1; /* (its first frame there) */
         p->m_sleep_stage = 2;
-        p->m_state_arg = 1; /* (a walk's back at its entry: coop_fx_echo) */
-        p->update_sleep_bubble();
+        p->m_state_arg = (u8)f; /* (its owner's 1 there: not 0 at the pop's frame, 59; a walk's back at its entry:
+                                   coop_fx_echo) */
+        if (n - 1 < 8)
+            do
+                p->update_sleep_bubble();
+            while (--n != 0);
     } else {
         if (anim == PLAYER_ANIM_LIE_END && p->m_sleep_stage != 0)
             p->play_yoshi_wake_up_effect(); /* (its stage's 2 the frame before: the wake's first frame) */
@@ -1413,7 +1424,8 @@ int coop_puppet_behavior(daPly_c *p) {
             return 1;
         }
         p->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
-        coop_head_held(p, t->st, t->anim, t->afr, coop_nols_lag(pm->aid));
+        coop_head_held(p, t->st, t->anim, t->afr, t->anim == PLAYER_ANIM_LIE_WAIT ? 0 : coop_nols_lag(pm->aid)); /* (asleep:
+                                                                     at its truth's frame, its bubble's steps by it) */
         coop_world_held_puppet(p); /* what its holder's console says it holds, in its hands (coop_world/w_held.inc) */
 #else
         if (t->f != (s16)run)
@@ -1431,7 +1443,7 @@ int coop_puppet_behavior(daPly_c *p) {
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
         coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
-        coop_echo_sleep(p, t->anim); /* (its sleep bubble) */
+        coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
         coop_echo_state_fx(p, pm->aid | (u32)pm->wind << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
                                                                      flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
         coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */

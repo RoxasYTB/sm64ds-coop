@@ -931,12 +931,17 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    _dadd, collision.inc and icons.inc; WP-H's Hoot, SYNC-FX's steps and dust, B's Chain Chomp
    and Koopa race, WP-C's race in BoB and butterflies in their overlays, in mods/ or 0): the
    pads, at 4 and 8, cannot give 20.
+   12 less in release only for l46's 108 bytes more before _dadd there (B's blob at a round's
+   start and newcomer's parts, his scan's two picks and Spindrift's death, WP-C's Snufits' shots
+   and G12's stopped fountain's replay; the lab's warp tick in lean only): the lean's 128 bytes
+   keep its 16 (G7a's iron balls, WP-B3's Mr. I's beam, WP-C's fish and SYNC-FX's water in
+   their overlays or 0).
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
 extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

@@ -352,3 +352,49 @@ static int COOP_WPR(level_in)(const CoopWorldEv *e) {
     }
     return 0;
 }
+/* (CoopLvPkg.clk, HOOKS.md g12-clk: SEE only; BOT-S3's DDD 6 in 4J on l45lean, after two arrivals: rings at the
+   newcomer's alone for 6.5 s, off every screen, the manta's trail and 15 of the jet's stacked at its mouth, three a
+   frame) at a member's coming G12 replays a launcher's gap (the manta, a jet: CLOCK actors), its 240 updates a frame,
+   its rings' births in them, not its rings' own updates: each came out new, at the launcher's place then. A ring born
+   in a replayed update, e updates before the gap's end (SEE's e), gets them now (its own update, run as G12 runs a
+   launcher's), or goes if e is past its life (WATER_RING_ACTIVE_FRAMES: gone by now over there), as G12 drops a lava
+   bubble born too long ago (clock.inc). A birth: the launcher's timer at its interval (set at the birth only, after
+   its update's decrement: RAY_RING_INTERVAL, WATER_HAKIDASI_RING_SPAWN_INTERVAL), its list's newest ring new (its
+   timer still at its life: not run yet) */
+#define COOP_WPR_LIFE 200
+extern daPly_c *g_closest_player_cache; /* (0 before each update: closest_player's answer, its actor's) */
+static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
+    const s32 *ids;
+    s32 w;
+    dActor_c *r;
+    (void)n;
+    if (op != COOP_LV_CLK_SEE || e <= 0)
+        return 0;
+#if COOP_WPR_MANTA
+    if (a->actor_id_value == PROFILE_MANTA && ((daManta_c *)a)->m_state_timer == 39) {
+        ids = ((daManta_c *)a)->m_ring_i_ds;
+        w = ((daManta_c *)a)->m_ring_write;
+    } else
+#endif
+        if (a->actor_id_value == PROFILE_WATER_HAKIDASI && ((daWater_Hakidasi_c *)a)->m_state_timer == 80) {
+        ids = (const s32 *)((daWater_Hakidasi_c *)a)->m_spawned_i_ds;
+        w = ((daWater_Hakidasi_c *)a)->m_spawned_head;
+    } else
+        return 0;
+    r = dActor_c::find_with_id((u32)ids[(w + COOP_WPR_SLOTS - 1) % COOP_WPR_SLOTS]);
+    if (r == 0 || r->actor_id_value != PROFILE_WATER_RING || ((daWater_Ring_c *)r)->m_state_timer != COOP_WPR_LIFE)
+        return 0; /* (no ring of this update: its spawn failed) */
+    if (e >= COOP_WPR_LIFE)
+        r->mark_for_destruction();
+    else
+        while (e-- > 0 && !r->should_be_killed) {
+            g_closest_player_cache = 0;
+            r->behavior();
+            ((daWater_Ring_c *)r)->md_cc_ac_pos_c.unlink(); /* (G7a: each update queues its collider again, never off
+                                                                the list: twice in a frame, a loop the collision pass
+                                                                never leaves. New, at the list's head: off it, the list as
+                                                                before; this frame's pass without it, its own update's
+                                                                next frame queues it once) */
+        }
+    return 0;
+}

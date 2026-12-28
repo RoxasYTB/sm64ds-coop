@@ -732,7 +732,7 @@ static int coop_lv18_both_in(const CoopWorldEv *e) {
     return coop_lv18_t_in(e) || coop_lv18_level_in(e);
 }
 CoopLvPkg coop_lv18_wps = {COOP_LV_MAGIC, SUBLEVEL_WATER_LAND, {0, 0, 0}, 0, coop_lv18_both_frame, 0, coop_lv18_both_in, 0, 0, 0,
-                           0, &coop_lv18_t_tab};
+                           coop_lv18_clk, &coop_lv18_t_tab};
 #pragma section coop_lv18 end
 #undef COOP_WPR
 #undef COOP_WPT

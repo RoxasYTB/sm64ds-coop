@@ -1270,6 +1270,15 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
    Now 7 bytes a fish, two in a record, one in a block a snapshot fills: its name (16 bits of its seed; two fish of
    one name, the nearest to its place), its place's x and z (its y its birth's, the same everywhere: a fish never
    moves up or down), its facing (7 bits) and its flight (bit 0). */
+/* (WP-C 28/12, BOT-S5's THI 1 in 4P on l46lean: the school of the spawner at (-5700, -3300, -1200), 2,800 to 3,200
+   from the nearest player, at Wario's and Yoshi's and not at Mario's for 19.4 s) A spawner out of the logic's view
+   (in 4P its reach 10/16 of retail's) neither makes its school nor ends it, and that view differs from one console
+   to another at its edge. So in a session its spawners always run (`run`; not in the castle's hall: its fifty
+   fish left to the view, for the castle's heap in 4P; nor in DDD for now, its 4P peak at an arrival to measure
+   first: BOT-S3's 4P there on l47lean, a coming console out of memory for a water ring), their births (5000 from
+   the nearest player) and ends (6000) from the players alone; and the fish of a school going leave at once, their
+   own update run or not. Alone: retail's (but the spawners a session made run: they keep it till the level's next
+   load). */
 #define FSH_AWAY 1 /* (fish.cpp's STATE_WAIT_PLAYER_AWAY: its school out) */
 #define FSH_GONE 2 /* (STATE_WAIT_SCHOOL_GONE: its fish go, then its birth again) */
 #define FSH_IDLE 3 /* (fish.cpp's STATE_IDLE and STATE_FLEE: a reactive fish's) */
@@ -1279,18 +1288,27 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
 #define FSH_NAME(a) ((u16)((u32)((daFish_c *)(a))->m_seed ^ (u32)((daFish_c *)(a))->m_seed >> 16))
 #define FSH_ABS(v) ((v) < 0 ? -(v) : (v))
 extern SharedFileRef *const s_fish_swim_animation_files[3]; /* (fish.cpp, resident .rodata) by model */
-#define COOP_FSH_PKG(nn, lv)                                                                                      \
+#define COOP_FSH_PKG(nn, lv, run)                                                                                 \
     static u32 coop_lv##nn##_fsh_mem; /* (its bss: 0 at each load) the members last frame */                     \
     static u16 coop_lv##nn##_fsh_turn; /* (bss) the reactive fish streamed in this round */                       \
     static void coop_lv##nn##_fsh_frame(void) {                                                                  \
-        u32 m = coop_world_members(), add = m & ~coop_lv##nn##_fsh_mem & ~(1u << coop_world_me());                \
+        u32 m = coop_world_members(), add = m & ~coop_lv##nn##_fsh_mem & ~(1u << coop_world_me()), g = 0;         \
         dActor_c *a = 0, *sp;                                                                                     \
         coop_lv##nn##_fsh_mem = m;                                                                                \
-        if (add == 0)                                                                                             \
+        if (run ? (m & ~(1u << coop_world_me())) == 0 : add == 0) /* (alone: retail's; run 0: an arrival only,   \
+            the body before `run`, G7a 28/12: not a byte more in DDD's and the hall's overlays) */                 \
             return;                                                                                               \
         while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                          \
-            if (((daFish_c *)a)->m_is_spawner != 0 && ((daFish_c *)a)->m_state == FSH_AWAY)                       \
-                ((daFish_c *)a)->m_state = FSH_GONE;                                                              \
+            if (((daFish_c *)a)->m_is_spawner != 0) {                                                             \
+                if (run) /* (its births and ends from the players alone, never from a console's own view) */      \
+                    a->m_flags &= ~(u32)(ACTOR_MFLAG_CLIP_BEHAVIOR | ACTOR_MFLAG_NO_FORCE_THINK);                 \
+                if ((!run || add != 0) && ((daFish_c *)a)->m_state == FSH_AWAY)                                   \
+                    ((daFish_c *)a)->m_state = FSH_GONE;                                                          \
+                if (run)                                                                                          \
+                    g |= ((daFish_c *)a)->m_state == FSH_GONE;                                                    \
+            }                                                                                                     \
+        if (run && g == 0)                                                                                        \
+            return;                                                                                               \
         while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0) /* (its fish: gone now, as at their     \
             own update, which one out of every view does not run) */                                              \
             if (((daFish_c *)a)->m_is_spawner == 0 &&                                                             \
@@ -1377,22 +1395,22 @@ extern CoopLvPkg coop_lv02_fsh, coop_lv08_fsh, coop_lv18_fsh, coop_lv24_fsh, coo
    its school nor makes one). Born again together at each arrival, as in the levels below (no reactive fish here
    for their stream). */
 #pragma section coop_lv02 begin
-COOP_FSH_PKG(02, SUBLEVEL_CASTLE_1F)
+COOP_FSH_PKG(02, SUBLEVEL_CASTLE_1F, 0)
 #pragma section coop_lv02 end
 #pragma section coop_lv08 begin
-COOP_FSH_PKG(08, SUBLEVEL_KAIZOKU_IRIE)
+COOP_FSH_PKG(08, SUBLEVEL_KAIZOKU_IRIE, 1)
 #pragma section coop_lv08 end
 #pragma section coop_lv18 begin
-COOP_FSH_PKG(18, SUBLEVEL_WATER_LAND)
+COOP_FSH_PKG(18, SUBLEVEL_WATER_LAND, 0)
 #pragma section coop_lv18 end
 #pragma section coop_lv24 begin
-COOP_FSH_PKG(24, SUBLEVEL_TIBI_DEKA_D)
+COOP_FSH_PKG(24, SUBLEVEL_TIBI_DEKA_D, 1)
 #pragma section coop_lv24 end
 #pragma section coop_lv25 begin
-COOP_FSH_PKG(25, SUBLEVEL_TIBI_DEKA_T)
+COOP_FSH_PKG(25, SUBLEVEL_TIBI_DEKA_T, 1)
 #pragma section coop_lv25 end
 #pragma section coop_lv30 begin
-COOP_FSH_PKG(30, SUBLEVEL_SUISOU)
+COOP_FSH_PKG(30, SUBLEVEL_SUISOU, 1)
 #pragma section coop_lv30 end
 
 /* ---- (WP-C 28/12, BOT-S6's cotmc.2 in 2P on l43lean, DESYNC.md:295; G7a's study, g7a-out/champs/snufit.md) the

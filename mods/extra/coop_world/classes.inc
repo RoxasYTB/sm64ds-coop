@@ -288,6 +288,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
     /* WP-M, the rabbits (coop_world/w_mips.inc): each decided by the nearest
        player of its lot's character, its catch and its end as events */
     {PROFILE_MIP, COOP_WMIPS_SNAP, COOP_WCF_ALWAYS, coop_wmips_put, coop_wmips_take, coop_wmips_event, coop_wmips_want},
+    {PROFILE_OBJ_MIP_KEY, COOP_WSNAP_POS, COOP_WCF_DYN | COOP_WCF_ALWAYS, coop_world_put_pos, coop_world_take_pos, 0}, /* (WP-S
+        28/12) a key's copy, its place alone: its flight and its taker's hands at its catcher's (dyn.inc: held there) */
     /* WP-C (canons): the player cannon's events, coop_cannon.cpp (WF's walls: its level package, lv_pkgs.inc);
        (B, coordinator 27/12 19:59) the water bomb cannons' aim, state and count for one who comes, 6 bytes, the
        authority's: never the player cannon's (want) */

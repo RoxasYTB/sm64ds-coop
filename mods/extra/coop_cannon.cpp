@@ -1483,16 +1483,18 @@ COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
    near another player or not (ALWAYS: DDD's five, WDW's four). Its line 12 bytes in each of the two levels.
    A decider whose copy stood, out of its view, sent that place at each pass, and the other's, swimming in its
    player's view, came back to it each time (WP-H, BOT-S3's l50 4J DDD: Wario's copy, its decider's, stood while
-   Yoshi's swam, 703 apart for 1.5 s, did 19). So at each of its snapshots its decider's copy loses its profile's
-   one clip flag (0x10000002: CLIP_RENDER alone; COOP_WCLK_STOPPED never holds for it, its behavior stops itself
-   from OFF_SCREEN), no view stops it, drawn wherever it is; a copy taking a snapshot has the flag back, retail's
-   view again. (Not sent while it stood instead: the other's swam on with no correction, a jump when it ran.) ---- */
+   Yoshi's swam, 703 apart for 1.5 s, did 19). Its decider's copy alone kept running then, the others' stood
+   where drawn: its legs' ripples (effect 234) on one screen only, the Skeeter on both, 3.0 s (BOT-S4's l52 4J
+   WDW 1). So in a session no view stops a copy: its profile's one clip flag (0x10000002: CLIP_RENDER alone;
+   COOP_WCLK_STOPPED never holds for it, its behavior stops itself from OFF_SCREEN) goes at its decider's
+   snapshots and at each take, every copy swims and is drawn wherever it is, as the fish spawners. (Not sent
+   while it stood instead: the other's swam on with no correction, a jump when it ran.) ---- */
 #define COOP_MNB_PKG(nn, lv)                                                                                      \
     static void coop_lv##nn##_mnb_take(dActor_c *a, const u8 *d, s32 age) {                                      \
         coop_world_take_pos(a, d, age);                                                                           \
         a->m_prev_angle.y = a->m_angle.y;                                                                         \
         ((daMenbo_c *)a)->m_target_angle_y = a->m_angle.y;                                                        \
-        a->m_flags |= ACTOR_MFLAG_CLIP_RENDER;                                                                    \
+        a->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER;                                                              \
     }                                                                                                             \
     static int coop_lv##nn##_mnb_want(const dActor_c *a) {                                                        \
         ((dActor_c *)a)->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER;                                                \

@@ -328,6 +328,14 @@ extern "C" void coop_wps_red_count(daCoin_c *c, daPly_c *player) {
 }
 /* (mods/coin.cpp: collect_red_coin's star at the 8th) in a session, the set's (coop_wps_red_check) */
 extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins(); }
+/* (mods/coin.cpp: collect_red_coin's number and sound, coop_take_in's number for another's take) the number a red
+   coin shows, never past 8: its btp has 9 frames (0-8), a 9 stops the game (btp_apply_frame's OS_Terminate, BOT-NAV's
+   cx9 after a lab warp). In a session the count can be one past for a while: a coin two players took (till the
+   loser gives it back), a taker's count heard before its take, a coin taken here that was gone elsewhere before an
+   arrival heard of it */
+static u32 coop_wps_red_cap(int n) { return n > 8 ? 8u : (u32)n; }
+extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(num_red_coins()); }
+extern "C" u32 coop_wps_red_next(void) { return coop_wps_red_cap(num_red_coins() + 1); }
 /* the 100 coins' star when another member's coins brought the total there: no give_coins here for them (mods/coin.cpp's
    coop_take_in counts none: a member's count is its blob's, coop_native/boss_arena.inc), so no spawn_hundred_coin_star.
    Two members, each at its own coin within a blob's way (~45 frames) of the other's: each one saw 99, none came out.

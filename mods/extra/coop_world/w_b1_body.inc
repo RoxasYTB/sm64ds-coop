@@ -50,6 +50,13 @@ static struct {
     daPly_c *tgt;       /* his target after his last behavior (his decider's): his fire's scatter aims at it (coop_b1_fire) */
     u8  fireEp, fireN;  /* his fires of his own (coop_b1_fire_id): the epoch of the last one, their count in it */
     u8  at[5];          /* coop_b1_hooks' calls: their words in their callers */
+#if B1_FS || B1_SKY
+    struct {
+        u32 id;         /* its unique id (0: none) */
+        s16 p[3];       /* its place before its update (units) */
+        s16 life;       /* what is left of its range less a step (units) */
+    } ball[COOP_B1_BALLS]; /* his floor fireballs last frame (coop_b1_balls) */
+#endif
 #if COOP_DEBUG
     u8  age;            /* (the lab's) his last snapshot's age */
 #endif
@@ -356,6 +363,10 @@ static void coop_b1_force(daKpa_c *k, int S, u8 E) {
 #if B1_FS
     if ((from == COOP_B1_TILT) != (S == COOP_B1_TILT))
         coop_b1_tilt(k, from, S);
+    if (S == COOP_B1_TILT && (from == COOP_B1_JUMP || from == COOP_B1_RECOVER))
+        k->spawn_boss_landing_dust_here(1); /* his landing that tilts the floor, his decider's: ours, frames behind
+            it and in the air still (the fight's first jump 5 after his: coop_b1_follow), has none of its own
+            (bowser_land's, act_jump's), BOT-S6's s58: 27 for 2.3 s on his decider's console alone */
 #endif
     k->m_state = S;
     k->m_step = 0;
@@ -452,11 +463,14 @@ static void coop_b1_follow(daKpa_c *k) {
     }
     if (k->m_hold_state != COOP_B1_HOLD_HELD &&
         !(k->m_state == COOP_B1_DEFEATED && k->m_step >= COOP_B1_DEAD_TALK) && !(S == COOP_B1_DEFEATED && st >= COOP_B1_DEAD_TALK))
-        coop_world_take_pos(k, d, k->m_with_mesh_clsn.is_on_ground() ? 2 : 0); /* (held: in its puppet's hands; his end:
+        coop_world_take_pos(k, d, (k->m_with_mesh_clsn.m_flags & (BGCH_ACTR_ON_GROUND | BGCH_ACTR_JUST_HIT_GROUND)) ==
+                                          BGCH_ACTR_ON_GROUND ? 2 : 0); /* (held: in its puppet's hands; his end:
             in place; his intro too, his decider's place and angle: G7a 27/12, G12's Dark World 255 apart 5.5 s. In the
             air, thrown, hopping or dying, his decider's place as it was, not two frames on: ours flies on its own
             speed; put two frames of his throw ahead of it, 120-210 on, it came down short of the edge his flew over,
-            its stand-up's footfalls and its bounces' dust on our console alone, BOT-S6's s55, 177 and 178) */
+            its stand-up's footfalls and its bounces' dust on our console alone, BOT-S6's s55, 177 and 178. The frame
+            after a landing too: two frames of his decider's fall put ours under the floor, on it again the next frame,
+            its bounce undone and its throw over at its first landing where his bounced on 500 to a mine, s58) */
     if (k->m_state == COOP_B1_DEFEATED) {
         if (S == COOP_B1_DEFEATED)
             coop_b1_dead_follow(k, st, d[12] >> 7);
@@ -465,6 +479,7 @@ static void coop_b1_follow(daKpa_c *k) {
     }
     if (k->m_hold_state != COOP_B1_HOLD_NONE || H != COOP_B1_HOLD_NONE)
         return; /* (held, let go: the grab's events) */
+    k->m_bounce_on_land = (u8)(d[15] >> 7); /* (his decider's: coop_b1_put) */
     if (S == COOP_B1_INTRO_WAIT || S == COOP_B1_INTRO) {
         if (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO) {
             if (S == COOP_B1_INTRO && k->m_state == COOP_B1_INTRO_WAIT) {
@@ -763,6 +778,69 @@ static void coop_b1_spit_in(daKpa_c *k, s16 yaw) {
     dir.x = COOP_B1_SPIT_PITCH;
     k->spawn_fireball(pos, &dir, COOP_B1_SPIT_SPEED, COOP_B1_SPIT_TARGET, 0);
 }
+/* (each frame of a session) his floor fireballs (FPAKUN_BALL): one burns the player it meets on that player's
+   console only (a puppet marks no object: cc.inc) and goes there with its burst (disappear_poof_dust_at: 295,
+   296); elsewhere it flew on through that player's puppet to its range's end, 3 s more, its trail and sparks
+   there alone (BOT-S6's s58, the Fire Sea's FPAKUN_BALL, 160, 161). As King Boo's (w_boo_big.inc): one of ours
+   gone short of its range's end, last seen near our player, burnt it and says where it was (COOP_B1_EV_BALL);
+   one a player jumped over flies on everywhere */
+static void coop_b1_balls(const daKpa_c *k) {
+    daPly_c *me = g_players[0];
+    dActor_c *a;
+    int i, f;
+    for (i = 0; i < COOP_B1_BALLS; i++) {
+        FxVec3 q;
+        if (s_b1.ball[i].id == 0 || ((a = dActor_c::find_with_id(s_b1.ball[i].id)) != 0 && !a->should_be_killed))
+            continue;
+        q.x = (s32)s_b1.ball[i].p[0] << 12;
+        q.y = (s32)s_b1.ball[i].p[1] << 12;
+        q.z = (s32)s_b1.ball[i].p[2] << 12;
+        if (s_b1.ball[i].life > 0 && me != 0 && vec3_dist(&me->m_pos, &q) >> 12 < COOP_B1_BALL_GONE)
+            coop_b1_send(k, COOP_B1_EV_BALL, (const u8 *)s_b1.ball[i].p, 6); /* (its s16s: coop_b1_get16's order) */
+        s_b1.ball[i].id = 0;
+    }
+    for (a = 0; (a = dActor_c::find_with_actor_id(PROFILE_FPAKUN_BALL, a)) != 0;) {
+        const daFPknBall_c *b = (const daFPknBall_c *)a;
+        if (a->should_be_killed)
+            continue;
+        for (i = 0, f = -1; i < COOP_B1_BALLS && s_b1.ball[i].id != a->unique_id; i++)
+            if (s_b1.ball[i].id == 0 && f < 0)
+                f = i;
+        if (i == COOP_B1_BALLS && (i = f) < 0)
+            continue; /* (all followed: this one not) */
+        s_b1.ball[i].id = a->unique_id;
+        s_b1.ball[i].p[0] = (s16)(a->m_pos.x >> 12);
+        s_b1.ball[i].p[1] = (s16)(a->m_pos.y >> 12);
+        s_b1.ball[i].p[2] = (s16)(a->m_pos.z >> 12);
+        s_b1.ball[i].life = (s16)((b->m_max_distance - b->m_distance_flown - a->m_horz_speed) >> 12); /* (<= 0: its
+                                                                                       range's end its next step) */
+    }
+}
+/* a member's player burnt by his floor fireball there (COOP_B1_EV_BALL): ours nearest its place bursts there as
+   it did and goes, not told back */
+static void coop_b1_ball_in(const u8 *p) {
+    dActor_c *a = 0, *n = 0;
+    FxVec3 q;
+    u32 d, best = (u32)COOP_B1_BALL_NEAR << 12;
+    int i;
+    q.x = (s32)(s16)coop_b1_get16(p) << 12;
+    q.y = (s32)(s16)coop_b1_get16(p + 2) << 12;
+    q.z = (s32)(s16)coop_b1_get16(p + 4) << 12;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_FPAKUN_BALL, a)) != 0)
+        if (!a->should_be_killed && (d = (u32)vec3_dist(&a->m_pos, &q)) < best) {
+            best = d;
+            n = a;
+        }
+    if (n == 0)
+        return;
+    for (i = 0; i < COOP_B1_BALLS; i++)
+        if (s_b1.ball[i].id == n->unique_id)
+            s_b1.ball[i].id = 0;
+    q = n->m_pos; /* (its update's burst at a player: its place 80 up) */
+    q.y += FX32_CONST(80);
+    n->disappear_poof_dust_at(q);
+    n->mark_for_destruction();
+}
 #endif
 #if B1_SKY
 /* act_jump_onto_stage's call of spawn_shockwave (sent here: coop_b1_hooks): his decider's ring, told to the others
@@ -875,6 +953,9 @@ static void coop_b1_put(const dActor_c *a, u8 *d) {
     if (!coop_b1_is_sky(k))
         d[15] = (u8)(s_b1.keyBy ? s_b1.keyBy : s_b1.keySent ? coop_world_me() + 1 : 0); /* 1 + his key's taker (0: none) */
 #endif
+    d[15] |= (u8)(k->m_bounce_on_land << 7); /* his bounce on landing (on_tail_released's, off where a throw ends): off on
+        one console where the other's bounced on, the hop of the mine he meets next falls once there and never ends
+        (act_hit_mine counts three), sliding him on over the floor to its edge, BOT-S6's s58: 5,500 across the Sky */
     s_b1.putF = s_b1.f;
 }
 static void coop_b1_take(dActor_c *a, const u8 *d, s32 age) {
@@ -1028,6 +1109,9 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
 #if B1_FS || B1_SKY
     case COOP_B1_EV_SPIT:
         coop_b1_spit_in(k, (s16)coop_b1_get16(e->arg + 1));
+        break;
+    case COOP_B1_EV_BALL:
+        coop_b1_ball_in(e->arg + 1);
         break;
 #endif
 #if B1_SKY
@@ -1232,6 +1316,9 @@ static void coop_b1_frame(void) {
         coop_b1_tail_frame(k, t, coop_world_me());
 #if B1_KEY
     coop_b1_key_frame(k);
+#endif
+#if B1_FS || B1_SKY
+    coop_b1_balls(k);
 #endif
     if (s_b1.ep != s_b1.snapEp && coop_world_decides(k) && coop_b1_want(k)) {
         u8 d[COOP_B1_SNAP]; /* his change out at once, first (the scan's turn may be frames away) */

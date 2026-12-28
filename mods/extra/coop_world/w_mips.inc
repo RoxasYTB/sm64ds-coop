@@ -501,6 +501,16 @@ static void coop_wmips_key_event(dActor_c *a, const CoopWorldEv *e) {
     else if (kind < COOP_WMIPS_KEY_RABBIT)
         collect_minigame_key(kind, e->arg[2] & 3);
 }
+/* (WP-S 28/12, QA's mk2box on l57lean: in 2P, the catcher's console out of the level, its key's talk open) the
+   session over (coop_w_session_end): a rewarded copy goes, its reward in our file, its talk its taker's. Our hook
+   (coop_mips_pre) runs in a session only (coop_sync_cull stops at !coop_native_running()): alone here, the copy ran
+   from its birth again, flew to our player and gave a second key (its character's bit: 0x3), 6 s on */
+static void coop_wmips_keys_end(void) {
+    dActor_c *k = 0;
+    while ((k = dActor_c::find_with_actor_id(PROFILE_OBJ_MIP_KEY, k)) != 0)
+        if (((daObj_Mip_Key_c *)k)->m_mip_unique_id == COOP_WMIPS_KEY_GIVEN)
+            k->mark_for_destruction();
+}
 
 /* ---- the closet, in the playroom's overlay (CORE-API.md §10: coop_lv50, OV058, where its own
    code is): a puppet's touch is its own console's talk, menu and minigames, never played here.

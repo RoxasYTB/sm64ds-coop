@@ -306,6 +306,8 @@ static daPly_c::MachineState *coop_echo_states[COOP_K_N - 1] = {&st_butt_slide, 
     &st_slide_kick, &st_crouch, &st_walk, &daPly_c::s_state_wait, &st_hold_light, &st_hold_heavy, &st_land, &st_hurt,
     &st_punch_kick, &st_wall_slide, &st_turn_around, &st_ground_pound, &st_swim, &st_dizzy_stars,
     &st_jump, &st_fall, &st_long_jump, &st_side_flip, &st_wall_jump, &st_spin, &st_small_launch_up};
+static u8 coop_echo_prints[4] = {PTCL_MEGA_FOOTSTEP_SNOW, 0, PTCL_MEGA_FOOTSTEP_SAND, PTCL_MEGA_FOOTSTEP_FLOWER}; /* (a step's
+    print by its floor's sound type, from 6: snow, none, sand, flowers) */
 #pragma section wbt_text end
 extern int g_sub_sound_id, g_water_height;
 extern "C" u8 g_active_player_slot; /* (the slot whose buttons a player's code reads) */
@@ -474,14 +476,12 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             fw + 8 >= 8 && (3 - w < fw || 18 - w < fw)) {
             /* (frame 4 or 19 in (w, f], over its loop's end too: unsigned, 3 - w < f - w is w < 4 <= f, and past
                the end (f below w) 4 <= f or w < 4; not 1 to 8 frames back) */
-            /* (play_landing_effects', update_carry_walk_anim's: in shallow water its drops, then its floor's own
-               dust, sand, snow or flowers) */
+            /* (play_landing_effects', update_carry_walk_anim's: in shallow water its drops alone, out of it its
+               floor's own sand, snow or flowers) */
             if (sh)
                 p->m_particle1 = ParticleFx::EffectSystem::new_check_water_ripple(p->m_particle1,
                     PTCL_SHALLOW_WATER_LAND, p->m_pos.x, g_water_height, p->m_pos.z, 0);
-            f = (u32)coop_echo_probe(p, 0);
-            f = f == 6 ? PTCL_MEGA_FOOTSTEP_SNOW : f == 8 ? PTCL_MEGA_FOOTSTEP_SAND : f == 9 ? PTCL_MEGA_FOOTSTEP_FLOWER : 0;
-            if (f != 0)
+            else if ((f = (u32)coop_echo_probe(p, 0) - 6) < 4 && (f = coop_echo_prints[f]) != 0)
                 ParticleFx::EffectSystem::new_simple(f, p->m_pos.x, p->m_pos.y, p->m_pos.z);
         }
     }
@@ -514,6 +514,10 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
             f |= COOP_WPLY_HURT_BIG;
     }
     return f;
+}
+/* (never run) the rest of the unit's retail size: its neighbours keep their places */
+asm void coop_fx_echo_pad(void) {
+    mov r0, r0
 }
 
 #else

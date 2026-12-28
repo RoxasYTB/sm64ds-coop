@@ -1300,6 +1300,7 @@ static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its 
         *s = (u8)slot;
         p->update_swim_pitch();
         *s = 0;
+        s_fx_hid = 0; /* (its bubbles, out of view here, rise into it: coop_fx_hide's off for its echo, next) */
         return;
     }
     if (st == (u32)&st_land) {

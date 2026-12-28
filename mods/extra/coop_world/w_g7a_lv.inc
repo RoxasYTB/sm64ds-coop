@@ -277,12 +277,34 @@ static struct {
     s32 at[3];                /* the last one alive's place (x, y, z: no FxVec3 in a static) */
 } s_lv24_g7a;
 COOP_G7A_IBL_COME(coop_lv24_g7a_come)
+/* their star out at p: those still alive here killed (their leader left as their counter, its count short: gone, as
+   where its count made their star), its star out unless here already, in nobody's cinematic. After our wait, or at
+   once on the BORN of a console where it came out (WP-S 28/12: BOT-S5's s5v thi.1 4J, l46lean: Luigi's out, Wario's
+   2.9 s later: its fifth's death there waited its KILL, its HIT lost, the plant down there, 60 frames
+   (COOP_NOLS_KILL_LATER, nols.inc), then our wait). tell: ours after our wait, its BORN to the others still waiting */
+static void coop_lv24_g7a_out(const FxVec3 *p, int tell) {
+    dActor_c *a;
+    u8 kc;
+    s_lv24_g7a.done = 1;
+    for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a))
+        if (a->m_death_table_id >= 0 && !a->should_be_killed)
+            a->kill_and_track_in_death_table();
+    if (coop_wps_taken_of(s_lv24_g7a.key) != 0 || coop_wps_star_near(s_lv24_g7a.key, 0) != 0)
+        return; /* (counted here: its own star) */
+    kc = g_coop_cine_ctx;
+    g_coop_cine_ctx = 7; /* (nobody's cinematic: cine.inc) */
+    if ((a = dActor_c::spawn(PROFILE_STAR, s_lv24_g7a.key | 0x40, *p, 0, -1, -1)) != 0) {
+        G7LV_ST(3);
+        if (tell)
+            coop_wps_born_out(COOP_WPS_C_BORN, s_lv24_g7a.key | 0x40, &a->m_pos);
+    }
+    g_coop_cine_ctx = kc;
+}
 static void coop_lv24_g7a_frame(void) {
     dActor_c *a;
     daFPkn_c *f, *ldr = 0, *up = 0;
     daStar_c *s;
     FxVec3 p;
-    u8 kc;
     int live = 0, out = 0;
     u32 lid = 0;
     coop_lv24_g7a_come(); /* (its iron balls at a member's arrival) */
@@ -331,24 +353,26 @@ static void coop_lv24_g7a_frame(void) {
     }
     /* none of them alive here: those beaten before we came too, killed at our meeting before we saw them (BOT-S5's
        s5e, B's review: counted by the death ids seen, they were not, and no star came out for a late one) */
+    if (s_lv24_g7a.wait == 0 && (s = coop_wps_star_near(s_lv24_g7a.key, 0)) != 0 &&
+        !coop_wps_born_out(COOP_WPS_C_BORN, s_lv24_g7a.key | 0x40, &s->m_pos))
+        return; /* (their star out here as they all died: our fifth's death made it, retail's (fire_piranha_plant.cpp:
+                   470-492). Its BORN to the others, theirs out at once (below); the queue full: again next frame) */
     if (++s_lv24_g7a.wait < COOP_G7A_PKN_WAIT)
         return;
-    s_lv24_g7a.done = 1;
-    for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a))
-        if (a->m_death_table_id >= 0 && !a->should_be_killed)
-            a->kill_and_track_in_death_table(); /* (their leader left here as their counter, its count short: gone, as
-                                                   where its count made their star) */
-    if (coop_wps_taken_of(s_lv24_g7a.key) != 0 || coop_wps_star_near(s_lv24_g7a.key, 0) != 0)
-        return; /* (counted here: its own star) */
     p.x = s_lv24_g7a.at[0];
     p.y = s_lv24_g7a.at[1];
     p.z = s_lv24_g7a.at[2];
-    kc = g_coop_cine_ctx;
-    g_coop_cine_ctx = 7; /* (nobody's cinematic: cine.inc) */
-    s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, s_lv24_g7a.key | 0x40, p, 0, -1, -1);
-    g_coop_cine_ctx = kc;
-    if (s != 0)
-        G7LV_ST(3);
+    coop_lv24_g7a_out(&p, 1);
+}
+/* (WP-W's package of THI, coop_lv24_wpw: its level_in) their star's BORN (w_star.inc's COOP_WPS_C_BORN, the param
+   its star's: none of w_star.inc's own, which plays only the 100 coins'): out here now, at its place there */
+static int coop_lv24_g7a_level_in(const CoopWorldEv *e) {
+    FxVec3 p;
+    if (e->arg[0] != COOP_WPS_C_BORN || e->arg[1] != (u8)(s_lv24_g7a.key | 0x40) || !s_lv24_g7a.seen || s_lv24_g7a.done)
+        return 0;
+    coop_wps_get_pos(e->arg + 2, &p);
+    coop_lv24_g7a_out(&p, 0);
+    return 1;
 }
 /* the plants' fireballs, born shared (G7a 28/12). Each plant spat its own at its frame of its own animation, aimed at
    its console's nearest player (fire_piranha_plant.cpp:404-427), so a fireball flew on one screen alone, burning

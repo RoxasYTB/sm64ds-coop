@@ -54,10 +54,10 @@ _ZN10coop_b1_4014coop_b1_spit_aEP7daKpa_cPK6FxVec3PK9Vector316iij
 # '+': mods/extra ARM code by choice (hot, ITCM, asm, a code buffer's caller), not required: brcheck lists the ARM
 # functions of mods/extra this list does not name, with their size, and fails past --arm-slack bytes (256): an
 # unbalanced #pragma thumb off turns the rest of a file ARM (twice the bytes). A name or a pattern (fnmatch).
-# coop_world.cpp (its #pragma push / thumb off / pop: cc.inc, the collision pass with no lockstep, hot)
-+coop_cc_*
-+coop_world_met
-+coop_world_replay_hit
+# coop_world.cpp (its #pragma push / thumb off / pop: cc.inc, the collision pass with no lockstep): its pair loop,
+# hot, and the two asm b's targets (mods/hitbox.cpp, mods/player_states.cpp); the rest of cc.inc, a meeting's, a hit's
+# and the pass's end, in Thumb (its own push / thumb on / pop, dead 28/12)
++coop_cc_process
 +coop_ply_vulnerable
 # the packages' ARM entry points (mods/*.cpp's asm b lands on ARM; brcheck checks those relocations): WP-H's
 # release_owl, G7a's mole route, G7b's kill and forward; on to their Thumb bodies (WP-B4's: below, its own lines)

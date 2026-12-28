@@ -19,6 +19,10 @@
 extern "C" int coop_collision_skip(u32 a, u32 b); /* (collision.inc) */
 void d_cc_c_start_player_climb(u32 id, dCc_c *self); /* (mods/hitbox.cpp) */
 
+#pragma push
+#pragma thumb on /* (dead 28/12) what a meeting, a hit replayed or the pass's end runs, not each pair: Thumb, half the
+                    bytes, as the rest of coop_world.cpp. The pair loop (coop_cc_process) stays ARM, hot, its way in
+                    an asm b (mods/hitbox.cpp); coop_ply_vulnerable too (mods/player_states.cpp's asm b) */
 /* 0: an object (or none), 1: our player, 2: a puppet */
 static int coop_cc_kind(u32 id) {
     int k;
@@ -184,7 +188,7 @@ extern "C" int coop_world_met(CoopWid w, u16 *off, int max) {
     }
     return n;
 }
-
+#pragma pop /* (ARM again: the pair loop, below) */
 extern "C" void coop_cc_process(void) {
     u32 ownerID;
     fx32 vertical_overlap;

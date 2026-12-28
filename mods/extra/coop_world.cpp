@@ -822,5 +822,6 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
 #pragma push
 #pragma thumb off
 #include "coop_world/cc.inc"
-#pragma pop /* (cc.inc alone in ARM: what the compiler makes at the end of this file, its destructors, in Thumb) */
+#pragma pop /* (cc.inc's pair loop and asm b targets alone in ARM, its own thumb on for the rest: what the compiler
+                makes at the end of this file, its destructors, in Thumb) */
 #endif

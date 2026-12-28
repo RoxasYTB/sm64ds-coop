@@ -58,6 +58,14 @@ static struct {
     u8 cine[2];               /* the camera rule: the last counted ring's passer, aid + 1 (0: none known); its star's
                                  cinematic that player's (its launcher's mark at 5, its BORN's context) */
 } COOP_WPR(s);
+#if COOP_WPR_BANK
+/* (dead 28/12, l53) its code, from here to its end, in OV090, bank 4's second, DDD's (the manta ray's own,
+   manta_ray.o; stage_scene.cpp s_level_actor_banks: loaded and dropped with DDD's overlay; tools/fast_mod_build.py
+   OV_SECTIONS), not in DDD's overlay: its room in the level slot. Code only: its data, above, stays in DDD's */
+#pragma section coop_lv18 end
+#pragma define_section coop_ov090 ".coop_ov090" ".coop_ov090_bss" RWX
+#pragma section coop_ov090 begin
+#endif
 
 /* 1: a is a launcher with rings, its fields in v */
 static int COOP_WPR(view)(dActor_c *a, CoopWprView *v) {
@@ -428,3 +436,7 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
                                    its own update comes next, its before_behavior's reset passed) */
     return 0;
 }
+#if COOP_WPR_BANK
+#pragma section coop_ov090 end
+#pragma section coop_lv18 begin
+#endif

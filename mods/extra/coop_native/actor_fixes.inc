@@ -1295,6 +1295,31 @@ static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
                 return;
             }
 }
+#if COOP_NOLS
+/* sm64ds-coop (1.4): the others' sticks under our cutscene script (d16). The stage's check_input, before the actors,
+   zeroes every controller while a script runs with no message box: the copies' too, whose owners play on (the
+   script is ours alone), and their echoes with them, which read their slots (a run's dust, a landing's, a swim's
+   pitch: BOT-S3's l50s, a copy at its speed with no dust). Once a frame, at the first copy's echoes (the players run
+   by aid, ours not always first: coop_native_order), check_input again as with no script: their sticks and buttons
+   as their owners' consoles make them; ours put back as the script left it (its stick, put after check_input) */
+extern "C" void _ZN10dScStage_c11check_inputEv(void *); /* (its this unused) */
+typedef struct { u32 w[6]; } CoopPadWords; /* (a PadInputState's 24 bytes, in words: g_controller_inputs 8-aligned) */
+static s32 s_cut_f;
+static void coop_cut_sticks(void) {
+    u8 *s = g_running_kuppa_script;
+    CoopPadWords k;
+    if (s_cut_f == s_sync.F)
+        return;
+    s_cut_f = s_sync.F;
+    if (s == 0 || g_msg_box_open != 0)
+        return;
+    k = *(const CoopPadWords *)g_controller_inputs;
+    g_running_kuppa_script = 0;
+    _ZN10dScStage_c11check_inputEv(0);
+    g_running_kuppa_script = s;
+    *(CoopPadWords *)g_controller_inputs = k;
+}
+#endif
 /* sm64ds-coop (1.4): a copy's swim pitch, as its owner's. st_swim_main's update_swim_pitch runs on it while its truth
    is st_swim, by its owner's stick as it came (frame.inc puts it in its slot, as coop_fx_echo's update_run_dust; slot
    0 after it, as behavior leaves it): its m_prev_angle.x toward it, its m_angle.x, its model's offsets
@@ -1304,11 +1329,22 @@ static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
    (its m_prev_angle.x says it: only this puts one on a copy), as change_state leaves a player (a balloon's height:
    coop_g7a_powers puts it back after, in coop_fx_echo). Not flat in st_swim_main's entry step: at most 15 frames
    into the water, its pitch ahead of its owner's that much */
-extern daPly_c::MachineState st_swim, st_land;
+extern daPly_c::MachineState st_swim, st_land, st_fly;
 extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (mods/particle_tracker_contents.cpp) */
+#include "engine/particle/particle_engine.h"
+#include "engine/particle/particle_effect_ids.h"
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
     u8 *s = &g_active_player_slot;
+    if (st == (u32)&st_fly) { /* sm64ds-coop (1.4): a copy's flight trail (BOT-S6's Rainbow 2P, 209 on its owner's
+                                 console alone): st_fly_main's PTCL_FLY_BODY, in its m_particle1, each frame its speed
+                                 is 40 or more, update_fly_motion's from its speeds as its truth's carry them (its
+                                 vertical and horizontal ones its speed by its pitch); not its direction (no pitch) */
+        s32 h = p->m_horz_speed >> 8, v = p->m_speed.y >> 8;
+        if (h * h + v * v >= 640 * 640)
+            p->m_particle1 = ParticleFx::EffectSystem::New(p->m_particle1, PTCL_FLY_BODY, p->m_pos.x, p->m_pos.y,
+                                                           p->m_pos.z, 0, 0);
+    }
     if (st == (u32)&st_swim) {
         *s = (u8)slot;
         p->update_swim_pitch();
@@ -1338,11 +1374,22 @@ static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its 
    it its stage and its bubble 0, as its owner's when it lies down again. As its owner wakes (the lying step's
    PLAYER_ANIM_LIE_END, set there only), its bubble's pop, sound and voice (play_yoshi_wake_up_effect: Yoshi's, out
    of shallow water), not its bubble just gone (G7b) */
-static inline void coop_echo_sleep(daPly_c *p, u32 anim) {
+static inline void coop_echo_sleep(daPly_c *p, u32 anim, u32 afr) {
     if (anim == PLAYER_ANIM_LIE_WAIT) {
+        /* one step of its bubble a frame of its truth's, at its truth's frame (no lag: coop_puppet_behavior), as its
+           owner's: none for a frame its truth repeats, those it skipped there, none after a gap (8 on), from there
+           on; the loop's end in it (59 to 0: 5, on frames 0 to 3, no steps). A step more at each loop's end grew it
+           to 0x4000 (QA's bubble2, l58lean: 0x1a10 there) */
+        u32 f = afr >> 4, n = (f - p->m_state_arg) & 63;
+        if (p->m_sleep_stage != 2)
+            n = 1; /* (its first frame there) */
         p->m_sleep_stage = 2;
-        p->m_state_arg = 1; /* (a walk's back at its entry: coop_fx_echo) */
-        p->update_sleep_bubble();
+        p->m_state_arg = (u8)f; /* (its owner's 1 there: not 0 at the pop's frame, 59; a walk's back at its entry:
+                                   coop_fx_echo) */
+        if (n - 1 < 8)
+            do
+                p->update_sleep_bubble();
+            while (--n != 0);
     } else {
         if (anim == PLAYER_ANIM_LIE_END && p->m_sleep_stage != 0)
             p->play_yoshi_wake_up_effect(); /* (its stage's 2 the frame before: the wake's first frame) */
@@ -1398,7 +1445,8 @@ int coop_puppet_behavior(daPly_c *p) {
             return 1;
         }
         p->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
-        coop_head_held(p, t->st, t->anim, t->afr, coop_nols_lag(pm->aid));
+        coop_head_held(p, t->st, t->anim, t->afr, t->anim == PLAYER_ANIM_LIE_WAIT ? 0 : coop_nols_lag(pm->aid)); /* (asleep:
+                                                                     at its truth's frame, its bubble's steps by it) */
         coop_world_held_puppet(p); /* what its holder's console says it holds, in its hands (coop_world/w_held.inc) */
 #else
         if (t->f != (s16)run)
@@ -1414,9 +1462,19 @@ int coop_puppet_behavior(daPly_c *p) {
         if (pm->rxv[COOP_NS_AT(t->f)].f == t->f)
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
-        coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
-        coop_echo_sleep(p, t->anim); /* (its sleep bubble) */
-        coop_echo_state_fx(p, pm->aid, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its flame, its sparks) */
+        coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
+        {   /* (218) its landing of one frame, gone past here (its truths two at once: SL 1, BOT-S4): st_land_main's
+               spawn_landing_run_dust once still, by the truth before the newest (its stick held), no echo run by it */
+            const CoopLinkStepOwn *u = &pm->rxr[COOP_NS_AT(t->f - 1)];
+            u32 st = t->st, d = (u8)(t->f - pm->shown);
+            pm->shown = (u8)t->f;
+            if (d >= 2 && u->f == (s16)(t->f - 1) && u->st == (u32)&st_land)
+                st = (u32)&st_land;
+            coop_echo_swim(p, pm->slot, st); /* (its swim pitch, its landing's dust) */
+        }
+        coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
+        coop_echo_state_fx(p, pm->aid | (u32)pm->wind << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
+                                                                     flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
         coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
         coop_echo_leaves(p, t); /* (its leaves down a tree) */
 #endif

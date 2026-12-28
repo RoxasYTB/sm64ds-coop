@@ -647,8 +647,12 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
         pm->egg = p->own.pad; /* its egg at the start (coop_sync_publish) */
         pm->started = 1;
     }
-    if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f))
+    if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f)) {
         pm->rx = p->own;
+#if COOP_NOLS
+        pm->wind = p->rng; /* (its floor a wind: the record's spare byte, coop_sync_publish) */
+#endif
+    }
     if (coop_frame_from_16(p->own.f) >= 0) {
         pm->rxr[COOP_NS_AT(p->own.f)] = p->own;
         if (coop_frame_from_16(p->own.f) >= COOP_NS_VF) {
@@ -774,7 +778,7 @@ static void coop_sync_publish(void) {
        star count (a door's, coop_door_stars) */
     o->own.pad = coop_frame_from_16(s_sync.me.f) < COOP_NS_VF ? s_sync.segg : coop_stars_out(s_sync.F);
 #if COOP_NOLS
-    o->rng = 0; /* (no lockstep: no random-state compare; the byte stays in the record) */
+    o->rng = s_sync.me.pad; /* (no lockstep: no random-state compare; the byte: our floor a wind, coop_sync_take) */
 #else
     o->rng = (u8)s_sync.rngMine[s_sync.me.f & 15];
 #endif
@@ -798,6 +802,7 @@ static void coop_sync_publish(void) {
    with its own: a mismatch (COOP 35) is a desync of the puppet. */
 #include "engine/model/model_animated.h"
 #include "engine/model/model_dual_anim.h"
+#include "engine/collision/surface_params.h" /* (SURFACE_TYPE_WIND: coop_sync_take) */
 static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     o->f = (s16)f;
@@ -811,7 +816,14 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     o->mouth = (u16)((p->m_mouth_hold_timer & COOP_NS_MM) | (p->m_is_airborne != 0 ? 32768u : 0));
     o->mouth |= (u16)((p->m_invincible_timer > COOP_NS_INV_MASK ? COOP_NS_INV_MASK : p->m_invincible_timer) << COOP_NS_INV_SHIFT);
     o->area = p->m_area_id;
+#if COOP_NOLS
+    /* (d19) its floor a wind (probe_surfaces', each frame) where check_ground_events reads it: try_enter_wind_carry's
+       flow up and loop sound this frame on its console, out of st_wind_carry too (metal, mega, on the ground) and
+       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng */
+    o->pad = p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update;
+#else
     o->pad = 0;
+#endif
 }
 extern daPly_c::MachineState st_talk; /* st_talk */
 /* In a talk the state timer means nothing: the field carries the head's

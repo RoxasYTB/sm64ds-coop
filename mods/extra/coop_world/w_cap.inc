@@ -88,10 +88,11 @@ static void coop_wcap_ev(CoopWorldEv *e, u8 type, CoopWid w, u8 code) {
     e->wid = w;
     e->arg[0] = code;
 }
-/* a capped Goomba g's cap let go or end, out */
-static void coop_wkrb_send(dActor_c *g) {
+/* a capped Goomba g's cap let go or end, out (asleep 1: its copy asleep here, told at an arrival, w_dyn.inc) */
+static void coop_wkrb_send(dActor_c *g, u32 asleep) {
     CoopWorldEv e;
     coop_wcap_ev(&e, COOP_WEV_LEVEL, (CoopWid)g->m_death_table_id, COOP_WCAP_KEY_KRB);
+    e.arg[1] = (u8)asleep;
     coop_world_send(&e);
 }
 /* dActor_c::spawn of a cap, a flower, a feather or a Goomba with no death id (title.inc coop_spawn): its id (-1: its own here) */
@@ -108,7 +109,7 @@ extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, cons
         if (!coop_is_active() || parent == 0 || parent->actor_id_value != profile || (u32)parent->m_death_table_id >= (u32)n)
             return -1;
         parent->untrack_in_death_table(); /* (its death's bit, cleared by retail just after: set, no copy would be made) */
-        coop_wkrb_send(parent); /* (one played here goes out again: a copy there, asleep; none with the world off) */
+        coop_wkrb_send(parent, 0); /* (one played here goes out again: a copy there, asleep; none with the world off) */
         return parent->m_death_table_id;
     }
     if (!coop_world_on() || g_players[0] == 0)
@@ -122,7 +123,7 @@ extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, cons
         if (pw < COOP_WID_DIDS) { /* (a level object's: not a born one's, COOP_WID_DYN, G7a 27/12) */
             id = (COOP_WID_DIDS - 1 - COOP_WCAP_DOORS) - pw; /* let go by an enemy, out of a '?' block, a landed wind cap's */
             if (parent->actor_id_value - PROFILE_KURIBO < 3u) {
-                coop_wkrb_send(parent); /* (a Goomba's cap, the only thing one lets go: let go there too, and its end) */
+                coop_wkrb_send(parent, 0); /* (a Goomba's cap, the only thing one lets go: let go there too, and its end) */
                 /* its icon's kind (create_param's bits 8-11) back for its copy, made by respawn_if_has_cap from it:
                    masked off at its init, so retail's copy has kind 0 and the cap's next carrier was the oldest
                    kind-0 one or this copy by the order of each console's own spawns (27/12 gbc5: BoB's 188
@@ -262,6 +263,14 @@ static void coop_wcap_level_in(const CoopWorldEv *e) {
         daKrb_c *g = (daKrb_c *)coop_world_find(w);
         if (g == 0 || g->actor_id_value - PROFILE_KURIBO >= 3u || g->m_is_dormant || g->m_eating_player != 0)
             return; /* (dead here, its copy asleep: an echo's too) */
+        if (e->arg[1]) { /* (B 28/12, d14's b45) asleep at its decider's, awake here: this console came into the level
+            after its death, its level from its start. Asleep here too, as respawn_if_has_cap's copy (unseen, held by
+            w_dyn.inc's coop_world_dyn_hold, woken by its decider's first place), no death nor cap let go */
+            g->m_is_dormant = 1;
+            g->m_dormant_flags = g->m_flags;
+            g->m_flags &= ~0x10000001u;
+            return;
+        }
         pos.x = pos.z = 0;
         pos.y = 108 << 12; /* (its cap's place on it: release_cap's callers') */
         s_wkrb_by = g;

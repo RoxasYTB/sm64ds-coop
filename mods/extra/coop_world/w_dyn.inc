@@ -152,6 +152,9 @@ extern "C" int coop_world_dyn_hold(const dActor_c *a) {
         jumps' dust 178 at Luigi's alone). Its decider's place, sent awake only, wakes it (w_cap.inc's coop_wkrb_take) */
         if (((const daKrb_c *)a)->m_is_dormant != 1)
             return 0;
+        if (s_w.s.F == 3 && coop_world_decides(a)) /* (B 28/12, d14's b45) its sleep told once at each arrival (F: -1
+            out of one): a console come into the level after its death has it fresh and awake (coop_wcap_level_in) */
+            coop_wkrb_send((dActor_c *)a, 1);
     } else
         for (l = s_coop_world_dyn;; l++) {
             if (!s_w.on || l->profile == 0)

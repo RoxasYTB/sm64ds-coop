@@ -505,11 +505,15 @@ static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
 #undef BTF_NUM
 #define BTF_LV 07
 #define BTF_NUM 7
+#define BTF_CLS coop_lv07_pkn_class          /* (B 28/12) its piranha plants and its growing ones (w_fpkn.inc) */
+#define BTF_DYN_MORE COOP_PKN_LINE(07)       /* (the plants its growing ones turn into) */
 #pragma section coop_lv07 begin
 #include "coop_world/w_btfly.inc"
 #pragma section coop_lv07 end
 #undef BTF_LV
 #undef BTF_NUM
+#undef BTF_CLS
+#undef BTF_DYN_MORE
 #define BTF_LV 25
 #define BTF_NUM 25
 #define BTF_CLS coop_lv25_fpkn_class          /* (B 28/12) its small fire piranha (w_fpkn.inc) */

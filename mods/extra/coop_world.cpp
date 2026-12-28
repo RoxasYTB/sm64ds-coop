@@ -18,6 +18,7 @@
 #include "engine/math/calc.h"
 #include "engine/math/course_random.h"
 #include "game/actors/object/butterfly.h" /* (w_btfly.inc) */
+#include "game/actors/object/sliding_ice.h" /* (w_b4_lv.inc: SL's ice block shots) */
 #include "nitro/fx/fx_coprocessor.h"
 #include "nitro/mi/mi_memory_ops.h"
 

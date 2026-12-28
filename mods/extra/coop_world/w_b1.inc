@@ -44,7 +44,8 @@
      music stops, he twirls up, the key or the star comes out at the same
      place, its camera that player's: quiet here); whoever takes the key, the
      others see it go with that puppet (COOP_B1_EV_KEY); the Sky's star is
-     each console's own (its ending);
+     each console's own, and its take by one the ending of every player in
+     his arena, each on its own console (COOP_B1_EV_END: coop_b1_end, #63);
    - the Sky's floor: a piece he lands on falls at his decider's only
      (COOP_B1_EV_PIECE); the floor's end (his health at 1) follows his state;
    - a newcomer (a member come in the middle of his fight, its copy of him
@@ -85,6 +86,7 @@
 #include "game/actors/item/key.h"
 #include "game/camera/camera.h"
 #include "game/stage/area_ids.h"
+#include "game/stage/stage_events.h" /* (Event::set_bit: coop_b1_end) */
 #include "engine/math/course_random.h"
 #include "engine/math/vector3.h"
 #include "nitro/fx/fx_trigonometry.h"    /* (FX_SinIdx: coop_b1_spit_in) */
@@ -109,8 +111,9 @@ extern char _ZN7daKpa_c19act_jump_onto_stageEv[], _ZN7daKpa_c15spawn_shockwaveEv
 void *load_file(int handle);
 void deallocate(void *ptr);
 void decompress_lz16(void *src, void *dst);
+int coop_eat_refused(daPly_c *o); /* (coop_native/caps.inc: a player out of its own control, or dying) */
 }
-extern daPly_c::MachineState st_walk;
+extern daPly_c::MachineState st_walk, st_ending_fly, st_in_yoshi_mouth, st_yoshi_power;
 extern dCamera_c *g_camera;
 extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (0 before each behavior) */
 /* (his fire's class, ov060: its behavior() wrapped, coop_b1_fire) */
@@ -177,6 +180,13 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_PIECE_TOLD  0x80 /* ...its answer: arg[2..7] up to three pieces falling there (variant | (its fall's
                                     frame + 1) << 4; 0: none), bit 0 the last (the others asked about are gone there) */
 #define COOP_B1_PIECE_WAIT  30   /* frames a newcomer waits for it (then those still asked about go all the same) */
+/* the Grand Star's take (s_b1.grand: coop_b1_end) */
+#define COOP_B1_END_TOLD    1    /* a member's take heard (COOP_B1_EV_END) */
+#define COOP_B1_END_SENT    2    /* ours told, or ours ended after another's (no echo) */
+#define COOP_B1_END_GONE    4    /* our copy of the star gone (heard while our player could not end) */
+#define COOP_B1_STAR_WAIT   3    /* daObjKey_c's FLY_STEP_WAIT_TOUCH: its flight over, its camera let go (key.cpp) */
+#define COOP_B1_MOUTH_FLAGS 0x60000 /* m_flags: on a Yoshi's tongue, in his mouth (MFLAG_YOSHI_MOUTH_A, _B) */
+#define COOP_B1_END_LOW     FX32_CONST(300) /* under his home (his floor) by more: fallen off (reset_fallen_off_stage's) */
 /* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his
    defeat talk over << 7 | 13 step (4 bits), health << 4, target's aid << 6 | 14 timer (4 bits,
    at most 15), the Sky's fallen pieces 0-3 << 4 | 15 its pieces 4-9, else 1 + his key's taker's
@@ -205,6 +215,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_RING      0x0b /* the Sky: his landing back on his floor's shockwave: arg[1..6] his place (x, y, z) */
 #define COOP_B1_EV_BALL      0x0c /* his floor fireball burnt its sender's player: arg[1..6] its last place (x, y, z),
                                      arg[7] its number */
+#define COOP_B1_EV_END       0x0d /* the Sky: its sender's player took the Grand Star (#63: the ending for all) */
 /* his floor fireballs (coop_b1_balls) */
 #define COOP_B1_BALLS        6    /* followed at once (three a spit's turn, five seconds each at most: two turns) */
 #define COOP_B1_BALL_GONE    224  /* units from our player: one gone there short of its range's end burnt it (King
@@ -297,7 +308,7 @@ CoopLvPkg coop_lv38_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA2_BOSS, {0, 0, 0}, coop_b
 #undef B1_FS
 #undef B1_SKY
 #undef B1_KEY
-/* the Sky's fight (OV048): the floor's pieces (its star: each console's own) */
+/* the Sky's fight (OV048): the floor's pieces, the Grand Star's take (the ending for all) */
 #define B1_LV  40
 #define B1_FS  0
 #define B1_SKY 1

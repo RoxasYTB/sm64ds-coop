@@ -330,7 +330,15 @@ static int coop_wclk_ff(dActor_c *a, s32 e, int n) {
    tick, the gap left), 180 updates of its gap in one, in phase from its
    snapshot on rather than after 48 a frame shared with every CLOCK actor of
    LLL (BOT-S3's l42a: a bubble born at its decider's 3.7 s after Luigi's
-   arrival, none at his) */
+   arrival, none at his). (l46, G7a's reading of l45, the coordinator's
+   02:5x) A stopped fountain's replay (coop_wclk_gate) ran with its view's
+   0x08 (ACTOR_MFLAG_OFF_SCREEN) on: with no retail session (g_session_state
+   0) its is_too_far_away_from_player(1500) then ends each update at 1500
+   from every player before its timer (lava_bubble.cpp:83), its phase lost
+   for good. Its decider ran those updates with the bit off (with its 0x01
+   a fountain off the players' view is stopped: no update): each replayed
+   update has it off, put back after (COOP_WCLK_STOPPED reads it; the drawing
+   reads CamBits), as TTC's belt (w_clock_net.inc) */
 #define COOP_WCLK_BBL_T(a)     (*(u16 *)((u8 *)(a) + 0x100))
 #define COOP_WCLK_BBL_WAIT     180
 #define COOP_WCLK_BBL_LIFE     135
@@ -346,6 +354,7 @@ static void coop_wclk_runs(dActor_c *a) {
     if (n > s_wn.fe)
         n = s_wn.fe;
     while (n-- > 0 && !a->should_be_killed) {
+        u32 off = 0;
         if (s_wn.hold != 0 && s_wn.ht + ((u32)OS_GetTick() - t0) >= s_wn.htmax)
             break; /* (the fade in waits: this frame's time for them spent) */
         coop_wclk_cc_back();
@@ -368,10 +377,13 @@ static void coop_wclk_runs(dActor_c *a) {
                 if (s_wn.fe > COOP_WCLK_BBL_LIFE && COOP_WCLK_BBL_T(a) == 1)
                     COOP_WCLK_BBL_T(a) = COOP_WCLK_BBL_WAIT + 1; /* (a birth whose bubble is gone by now at its
                                                                    decider's: down to the timer its birth sets, no bubble) */
+                off = a->m_flags & ACTOR_MFLAG_OFF_SCREEN; /* (on screen, as its decider ran it) */
+                a->m_flags &= ~ACTOR_MFLAG_OFF_SCREEN;
             }
             coop_wclk_rng(a); /* (its tick's stream: its decider's copy drew from it at this tick) */
         }
         a->behavior();
+        a->m_flags |= off;
         COOP_RNG_BACK();
         if (++COOP_ACTOR_TICK(a) == 0)
             COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8); /* (its tick's bits 16-20) */

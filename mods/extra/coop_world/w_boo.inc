@@ -48,6 +48,7 @@
 #include "game/actors/enemy/boo.h"
 #include "game/actors/object/mansion_trap_door.h"
 #include "game/actors/enemy/flying_book.h"
+#include "game/actors/enemy/coffin.h"
 #include "game/actors/enemy/mr_i.h"
 #include "game/actors/enemy/mr_i_projectile.h"
 #include "game/actors/enemy/piranha_fireball.h"
@@ -347,8 +348,21 @@ static void coop_lv12_mgr_born(dActor_c *a, dActor_c *parent, int made) {
     if (m != 0) /* (find_trap's, as its spawner's: that one maybe not yet run here, an unseen spawner culled) */
         t->m_cached_actor_id = m->unique_id;
 }
+/* ---- the library's flying books (SHOOT_BOOK, flying_book.cpp). A BOOK_GENERATOR (4 in the manor) throws one
+   straight on its course every 40 frames and more while its nearest player is within 600 and 45 degrees of its
+   aim: each console threw its own at its own frames (its count from its level's load), two players side by side
+   saw other books. Now its decider's alone (NEAREST: s_lv12_cls), the others' spawn gives 0 (ONE: its result not
+   read); their copy at its place on its course (PLACE: m_prev_angle.y, its flight's), its face turned as its init
+   turns it (DEG(180) past the spawn's rot, none for a copy); it ends by its own code on each console (a wall, the
+   floor, a player: the HIT replayed). A book switch's (one pushed out of order: spawn_shoot_book, param 0 too) stays
+   its pusher's alone, as before: its maker has no wid (its shelf made it, death id -1), so the core leaves it ---- */
+static void coop_lv12_book_born(dActor_c *a, dActor_c *parent, int made) {
+    if (made)
+        a->m_angle.y = (s16)(a->m_prev_angle.y + 0x8000);
+}
 static CoopWorldDyn s_lv12_dyn[] = {
     {PROFILE_TERESA, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv12_mgr_born, 0, 0xffff, B3_MGR_BOO, 0, 0, 0, 0},
+    {PROFILE_SHOOT_BOOK, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv12_book_born, 0, 0xffff, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv12_tab = {s_lv12_dyn};
 /* ---- the merry-go-round's spawner: its count of the Boos it made. Only its decider makes them (ONE); the
@@ -691,17 +705,74 @@ static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
     m->set_state(B3_EYE_DIE); /* (its spin, its star here) */
 }
 
+/* ---- the coffins (CASKET, 6 in the manor, coffin.cpp). Lying, one stands up as its nearest player comes within
+   300 of its foot and its count (60 frames there since its last fall, none before the first) is out: up 60 frames,
+   shaking its last 30, then down with a quake and its dust. Each console's stood up at its own frames (its nearest
+   player there, a latency apart; its count its own). Now its nearest player's console decides it (NEAREST): it
+   tells its state as it changes (B3_CASKETF: the state told, + 1) and at its snapshot's turn (one byte). The others
+   go to its state where its word changes (B3_CASKETW: the last state heard, + 1; an old word after their own fall
+   is no new rise): set_state, its sound, its own rise or fall from where it is. Theirs lies with its count held
+   (up on its decider's word only), given back to 60 once theirs (alone too). A fixed one (param 1): no snapshot ---- */
+#define B3_CASKET_UP 1      /* CASKET_STATE_STAND_UP (0: CASKET_STATE_WAIT) */
+#define B3_CASKET_COUNT 60  /* OBJ_CASKET_ST_WAIT_INIT_STATE_TIMER_FRAMES */
+#define B3_CASKET_FIXED 1   /* OBJ_CASKET_FIXED_SETTING (param & 0xff) */
+#define B3_CASKETF(c) (((u8 *)(c))[0x32a]) /* (its last two bytes: padding, sizeof 0x32c) */
+#define B3_CASKETW(c) (((u8 *)(c))[0x32b])
+static void coop_lv12_casket_put(const dActor_c *a, u8 *d) {
+    d[0] = (u8)((const daObjCasket_c *)a)->m_state;
+}
+static void coop_lv12_casket_take(dActor_c *a, const u8 *d, s32 age) {
+    daObjCasket_c *c = (daObjCasket_c *)a;
+    int st = d[0] & B3_CASKET_UP;
+    (void)age;
+    if (B3_CASKETW(c) == st + 1)
+        return; /* (no change in its decider's: ours went on alone) */
+    B3_CASKETW(c) = (u8)(st + 1);
+    if (c->m_state != st)
+        c->set_state(st);
+}
+static int coop_lv12_casket_want(const dActor_c *a) {
+    return (a->create_param & 0xff) != B3_CASKET_FIXED;
+}
+static void coop_lv12_caskets(void) { /* (each frame, alone too: its count ours again) */
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_CASKET, a)) != 0) {
+        daObjCasket_c *c = (daObjCasket_c *)a;
+        u8 d = (u8)c->m_state;
+        if (!B3_LIVE(a))
+            continue;
+        if (!coop_world_decides(a)) {
+            B3_CASKETF(c) = 0; /* (told again once ours) */
+            if (d != B3_CASKET_UP)
+                c->m_state_timer = 0xffff; /* (lying: up on its decider's word only) */
+            continue;
+        }
+        B3_CASKETW(c) = 0; /* (its next decider's first word taken as a change) */
+        if (c->m_state_timer > B3_CASKET_COUNT)
+            c->m_state_timer = B3_CASKET_COUNT; /* (held as a copy: its own count again) */
+        if (B3_CASKETF(c) != d + 1 && coop_lv12_casket_want(a) && coop_world_snap_now(coop_world_wid(a), &d, 1))
+            B3_CASKETF(c) = (u8)(d + 1);
+    }
+}
+
 /* ---- the package ---- */
-static CoopWorldClass s_lv12_cls[5] = { /* (the bookshelf, Big Mr. I, the merry-go-round: events only; the tilting floor, the Big Boos) */
+static CoopWorldClass s_lv12_cls[7] = { /* (the bookshelf, Big Mr. I, the merry-go-round: events only; the tilting floor, the Big Boos;
+                                           the book generators: their nearest player's, no state; the coffins) */
     {PROFILE_BOOKSHELF, 0, 0, 0, 0, coop_lv12_shelf_event, 0},
     {PROFILE_EYEKUN_BOSS, 0, 0, 0, 0, coop_lv12_eye_event, 0},
     {PROFILE_TERESAPIT, B3_PIT_SNAP, COOP_WCF_NEAREST, coop_lv12_pit_put, coop_lv12_pit_take, 0, coop_lv12_pit_want},
     {PROFILE_MERRYGOROUND, 0, COOP_WCF_CLOCK, 0, 0, coop_lv12_mgr_event, 0},
     {PROFILE_BOSS_TERESA, COOP_WSNAP_POS, COOP_WCF_ALWAYS, coop_lv12_big_put, coop_lv12_big_take, coop_lv12_big_event, coop_lv12_big_want},
+    {PROFILE_BOOK_GENERATOR, 0, COOP_WCF_NEAREST, 0, 0, 0, 0},
+    {PROFILE_CASKET, 1, COOP_WCF_NEAREST, coop_lv12_casket_put, coop_lv12_casket_take, 0, coop_lv12_casket_want},
 };
 static const CoopWorldClass *coop_lv12_cls(u16 profile) {
     if (profile == PROFILE_BOOKSHELF)
         return &s_lv12_cls[0];
+    if (profile == PROFILE_BOOK_GENERATOR)
+        return &s_lv12_cls[5];
+    if (profile == PROFILE_CASKET)
+        return &s_lv12_cls[6];
     if (profile == PROFILE_TERESAPIT)
         return &s_lv12_cls[2];
     if (profile == PROFILE_MERRYGOROUND)
@@ -715,6 +786,7 @@ static void coop_lv12_frame(void) {
     int come;
     coop_lv12_resend(); /* (a session on or not: the members it saw last) */
     coop_lv12_mgr();    /* (alone too: no jump when a session begins) */
+    coop_lv12_caskets(); /* (alone too: a count held as a copy given back) */
     if (!coop_world_on())
         return;
     come = coop_lv12_w.rsT == B3_RESYNC_DELAY - 1; /* (a member came this frame: coop_lv12_resend's) */

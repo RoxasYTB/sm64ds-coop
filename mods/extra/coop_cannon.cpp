@@ -149,6 +149,8 @@
 #include "nitro/mi/mi_memory_ops.h"
 #include "audio/sound_ids.h"
 #include "engine/math/course_random.h"
+#include "engine/math/matrix_stack.h"
+#include "game/actors/enemy/snufit.h" /* (the Snufits: their levels' packages, at the end) */
 #endif
 
 #pragma thumb on /* (as the world core: half the bytes; nothing here is hot) */
@@ -1333,6 +1335,66 @@ COOP_FSH_PKG(25, SUBLEVEL_TIBI_DEKA_T)
 #pragma section coop_lv30 begin
 COOP_FSH_PKG(30, SUBLEVEL_SUISOU)
 #pragma section coop_lv30 end
+
+/* ---- (WP-C 28/12, BOT-S6's cotmc.2 in 2P on l43lean, DESYNC.md:295; G7a's study, g7a-out/champs/snufit.md) the
+   Snufits (YUREI_MUCHO: four in the Cavern of the Metal Cap, four in HMC, placed nowhere else). Their shots
+   (PROPELLER_HEYHO_FIRE, param 1: a Snufit's alone; a Fly Guy spits FPAKUN_BALL) each console fired its own, at its
+   attack's frames, at its console's nearest player (update_shoot, snufit.cpp:366): a shot flew on one screen alone,
+   both ways, up to 2.0 s. Born shared now, as G7a's piranhas' fireballs (c5d23c8): the Snufit's decider fires them,
+   the others' spawn gets 0 (ONE: the call site tests it, its sound inside: the line's sfx) and the core makes their
+   copy at its PLACE. A shot flies by its speed, no angle: 30 along its Snufit's m_angle.y and m_angle.x, put after
+   its spawn. Its decider's born puts that yaw in its m_prev_angle.y (the PLACE's; the shot's own only for its
+   model, a ball) and that pitch in its param's high half (its SPAWN's; the shot reads only its low byte, at its
+   init); a copy's born gives it the same speed from them, by the same matrices, its link's few frames behind. A hit
+   ends it there and, replayed, here.
+   The Snufit itself was at two places (341 for 2.3 s in Luigi's view; 572 in G12's lot g): its place sent only near
+   another player (the far crown's quarter of the time past 3000), and each copy went its own way between two:
+   take_pos puts m_angle.y, but it flies by m_prev_angle.y (put back over m_angle.y each frame), turning to its own
+   random m_target_angle (enter_idle). Its class here now, out of the core's table: ALWAYS, and its take as the Fly
+   Guy's (coop_g7a_heyho_take), its decider's heading for both. In both levels' overlays; their lines 12 bytes each,
+   resident (lv_pkgs.inc), the core's class line 20 less. ---- */
+#define COOP_SNF_PKG(nn, lv)                                                                                      \
+    static void coop_lv##nn##_snf_shot(dActor_c *a, dActor_c *parent, int made) {                               \
+        FxVec3 s;                                                                                                 \
+        if (!made) { /* (ours, at its birth: its Snufit's aim, its speed's next in update_shoot) */              \
+            if (parent != 0) {                                                                                    \
+                a->m_prev_angle.y = parent->m_angle.y;                                                            \
+                a->create_param |= (u32)(u16)parent->m_angle.x << 16;                                             \
+            }                                                                                                     \
+            return;                                                                                               \
+        }                                                                                                         \
+        s.x = 0; /* (a copy: update_shoot's speed) */                                                             \
+        s.y = 0;                                                                                                  \
+        s.z = FX32_CONST(30);                                                                                     \
+        matrix4_x3_from_rotation_y(&g_scratch_mtx, a->m_prev_angle.y);                                            \
+        matrix4_x3_apply_in_place_to_rotation_x(&g_scratch_mtx, (s16)(a->create_param >> 16));                   \
+        MTX_MultVec43(&s, &g_scratch_mtx, &a->m_speed);                                                           \
+    }                                                                                                             \
+    static void coop_lv##nn##_snf_take(dActor_c *a, const u8 *d, s32 age) {                                      \
+        coop_world_take_pos(a, d, age);                                                                           \
+        a->m_prev_angle.y = a->m_angle.y;                                                                         \
+        ((daYurei_Mucho_c *)a)->m_target_angle = a->m_angle.y;                                                    \
+    }                                                                                                             \
+    static CoopWorldClass s_lv##nn##_snf_class = {PROFILE_YUREI_MUCHO, COOP_WSNAP_POS,                           \
+                                                  COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS,            \
+                                                  coop_world_put_pos, coop_lv##nn##_snf_take, 0, 0};              \
+    static const CoopWorldClass *coop_lv##nn##_snf_cls(u16 profile) {                                            \
+        return profile == PROFILE_YUREI_MUCHO ? &s_lv##nn##_snf_class : 0;                                       \
+    }                                                                                                             \
+    static CoopWorldDyn s_lv##nn##_snf_dyn[] = {                                                                  \
+            {PROFILE_PROPELLER_HEYHO_FIRE, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0,                   \
+             coop_lv##nn##_snf_shot, 0, 0xffff, 1, 0, 0, NCS_SE_SCT_MCH_SHOT, 0},                                 \
+            {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};                                                                \
+    static CoopLvTab s_lv##nn##_snf_tab = {s_lv##nn##_snf_dyn};                                                   \
+    CoopLvPkg coop_lv##nn##_snf = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_lv##nn##_snf_cls, 0, 0, 0, 0, 0, 0, 0,   \
+                                   &s_lv##nn##_snf_tab};
+extern CoopLvPkg coop_lv13_snf, coop_lv33_snf; /* (lv_pkgs.inc's lines) */
+#pragma section coop_lv13 begin
+COOP_SNF_PKG(13, SUBLEVEL_CAVE)
+#pragma section coop_lv13 end
+#pragma section coop_lv33 begin
+COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
+#pragma section coop_lv33 end
 #endif
 
 #if COOP_DEBUG_LEVEL >= 0

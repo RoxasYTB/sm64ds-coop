@@ -26,6 +26,11 @@
 #define BTF_HOME 3
 #define BTF_FOLLOW_R FX32_CONST(1200) /* (update_follow_player's: past this from its home, flat, it goes back) */
 #define BTF_FOLLOW_DY FX32_CONST(1000) /* (update_wait's 1000: no wake for a player that far above or below) */
+#define BTF_KIND_SWARM 0            /* (butterfly.cpp's BTFLY_KIND_SWARM) */
+#define BTF_SEED(b) ((u16 *)((u8 *)(b) + BTF_SEED_AT))
+#define BTF_REC 11                  /* a swarm butterfly away from its home in its level's stream (WP-C 28/12): its name
+                                       (its seed), its place, its heading and pitch (their high bytes), its way home
+                                       (bit 7) and its count */
 extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (0 before each behavior) */
 typedef int (*BtfBehavior)(daBtfly_c *);
 extern "C" BtfBehavior _ZTV9daBtfly_c[]; /* (ov100: its class's vtable) */
@@ -99,10 +104,77 @@ static void BTF(frame)(void) {
         _ZTV9daBtfly_c[BTF_BEHAVIOR_SLOT] = BTF(behavior);
     }
 }
+/* (WP-C, coordinator 28/12 05:19, BOT-S1's WF 5 in 4P on l46lean, DESYNC.md:354-355: as Wario came in, two butterflies
+   686 and 570 apart for 3.0 and 1.8 s; as Yoshi did, one for 2.5 s) Its state is the same everywhere (BTF(follow): the
+   nearest player to its home), not its place: a console coming in has its swarm at home, where the others' already fly
+   by a player. The authority streams its swarm butterflies away from home (following or going back) in turn, one a
+   record: the others take its place (eased, at once when far), its heading and pitch, its state and its count (its
+   draws from there the same). Its name its seed (two of one name: the nearest); one not run here yet (no seed)
+   waits. */
+static u16 BTF(turn); /* (bss) the butterflies away streamed in this round */
+static int BTF(out)(u8 *d, int room) {
+    dActor_c *a = 0;
+    daBtfly_c *b;
+    u32 k = 0;
+    if (room < BTF_REC || !coop_world_am_authority())
+        return 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BUTTERFLY, a)) != 0) {
+        b = (daBtfly_c *)a;
+        if (b->m_kind == BTF_KIND_SWARM && (u32)(b->m_state - BTF_FOLLOW) <= (u32)(BTF_HOME - BTF_FOLLOW) &&
+            *BTF_SEED(b) != 0 && k++ >= BTF(turn)) {
+            BTF(turn) = (u16)k;
+            coop_w_put16(d, *BTF_SEED(b));
+            coop_w_put16(d + 2, (u32)(a->m_pos.x >> 12));
+            coop_w_put16(d + 4, (u32)(a->m_pos.y >> 12));
+            coop_w_put16(d + 6, (u32)(a->m_pos.z >> 12));
+            d[8] = (u8)((u16)a->m_prev_angle.y >> 8);
+            d[9] = (u8)((u16)a->m_prev_angle.x >> 8);
+            d[10] = (u8)((b->m_state == BTF_HOME) << 7 | ((u32)b->m_state_timer & 0x7f));
+            return BTF_REC;
+        }
+    }
+    BTF(turn) = 0; /* (the round over: from the first again) */
+    return 0;
+}
+static void BTF(in)(int aid, const u8 *d, int len, s16 f) {
+    dActor_c *a = 0, *c = 0;
+    daBtfly_c *b;
+    u8 t[11];
+    u32 m, best = 0xffffffffu;
+    s32 x, y, z;
+    (void)f;
+    if (len != BTF_REC || aid != coop_world_authority())
+        return;
+    x = (s16)coop_w_get16(d + 2);
+    y = (s16)coop_w_get16(d + 4);
+    z = (s16)coop_w_get16(d + 6);
+    while ((a = dActor_c::find_with_actor_id(PROFILE_BUTTERFLY, a)) != 0) { /* (of its name, the nearest) */
+        b = (daBtfly_c *)a;
+        if (b->m_kind == BTF_KIND_SWARM && (u32)(b->m_state - BTF_WAIT) <= (u32)(BTF_HOME - BTF_WAIT) &&
+            (u32)*BTF_SEED(b) == coop_w_get16(d) &&
+            (m = (u32)coop_w_abs(x - (a->m_pos.x >> 12)) + (u32)coop_w_abs(y - (a->m_pos.y >> 12)) +
+                 (u32)coop_w_abs(z - (a->m_pos.z >> 12))) < best) {
+            best = m;
+            c = a;
+        }
+    }
+    if (c == 0)
+        return;
+    b = (daBtfly_c *)c;
+    MI_CpuCopy8(d + 2, t, 6); /* (the core's snapshot: its place, its heading, no step) */
+    t[6] = 0;
+    t[7] = d[8];
+    t[8] = t[9] = t[10] = 0;
+    coop_world_take_pos(c, t, 0);
+    c->m_prev_angle.y = c->m_angle.y; /* (its behavior puts m_angle.y from it) */
+    c->m_prev_angle.x = (s16)((u32)d[9] << 8);
+    b->m_state = d[10] & 0x80 ? BTF_HOME : BTF_FOLLOW;
+    b->m_state_timer = d[10] & 0x7f;
+}
 /* the 1-up a butterfly turns into (butterfly.cpp's spawn, param 0: its call site does not read it, ONE); a ? block's or
    an item tag's of the level too, made by its decider (their wid) */
 static CoopWorldDyn BTF(dyn)[] = {
     {PROFILE_ONEUPKINOKO, COOP_WDF_ONE | COOP_WDF_MAKE | COOP_WDF_AUTH, 0, 0, 0, 0, 0xffff, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab BTF(tab) = {BTF(dyn)};
-CoopLvPkg BTF(pkg) = {COOP_LV_MAGIC, BTF_NUM, {0, 0, 0}, 0, BTF(frame), 0, 0, 0, 0, 0, 0, &BTF(tab)};
+CoopLvPkg BTF(pkg) = {COOP_LV_MAGIC, BTF_NUM, {0, 0, 0}, 0, BTF(frame), 0, 0, 0, BTF(out), BTF(in), 0, &BTF(tab)};

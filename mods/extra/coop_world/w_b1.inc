@@ -211,6 +211,8 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_END_SENT    2    /* ours told, or ours ended after another's (no echo) */
 #define COOP_B1_END_GONE    4    /* our copy of the star gone (heard while our player could not end) */
 #define COOP_B1_STAR_WAIT   3    /* daObjKey_c's FLY_STEP_WAIT_TOUCH: its flight over, its camera let go (key.cpp) */
+#define COOP_B1_STAR_HOVER  FX32_CONST(200) /* its hover over its birth's place (key.cpp's KEY_HOVER_Y) */
+#define COOP_B1_STAR_HIT_OFF 1   /* its hitbox off over its flight (KEY_HITBOX_OFF) */
 #define COOP_B1_MOUTH_FLAGS 0x60000 /* m_flags: on a Yoshi's tongue, in his mouth (MFLAG_YOSHI_MOUTH_A, _B) */
 #define COOP_B1_END_LOW     FX32_CONST(300) /* under his home (his floor) by more: fallen off (reset_fallen_off_stage's) */
 /* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his

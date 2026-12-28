@@ -490,9 +490,43 @@ static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
     k->m_talk_step++;
     k->init_animation(COOP_B1_ANIM_DEAD_ED, ANIM_PLAY_ONCE);
 }
+/* a newcomer's key or star just born (coop_b1_ended) where his decider's is: born at his place, the middle's after
+   his end (dead_hide), the key flew up and down there, at another place than his decider's (it falls where he
+   was), and the star flew its flight there (its camera's and its wait's 1.2 s, its rise and its bounce) when
+   theirs waited at its hover: a newcomer looked for it elsewhere (BOT-S6's s94 on l62, a decoy back from its
+   death: 283 1.3 s, Wario's alone). The key at his decider's key's place (his snapshot's after his end:
+   coop_b1_put), at rest; the star at its hover (his place is its birth's, theirs: theirs flew to the middle
+   from his), its flight over (no camera taken, its hitbox on), as key.cpp's FLY_STEP_BOUNCE leaves it. (One come
+   in theirs' flight sees it at its hover a little early) */
+static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
+    daObjKey_c *o;
+#if B1_SKY
+    if (coop_b1_is_sky(k)) {
+        if ((o = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_LAST_STAR, 0)) == 0)
+            return;
+        o->m_pos.y = o->m_home_pos.y + COOP_B1_STAR_HOVER;
+        o->m_speed.y = 0;
+        o->m_vert_accel = 0;
+        o->m_step = COOP_B1_STAR_WAIT;
+        o->md_cc_ac_pos_c.flags &= ~COOP_B1_STAR_HIT_OFF;
+        return;
+    }
+#endif
+#if B1_KEY
+    if ((o = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) == 0)
+        return;
+    o->m_pos.x = o->m_prev_pos.x = (s32)(s16)coop_b1_get16(d) << 12; /* (no sweep from the middle: its floor's
+                                                                          check from where it was) */
+    o->m_pos.y = o->m_prev_pos.y = ((s32)(s16)coop_b1_get16(d + 2) + 1) << 12; /* (a unit over its floor) */
+    o->m_pos.z = o->m_prev_pos.z = (s32)(s16)coop_b1_get16(d + 4) << 12;
+    o->m_speed.y = 0; /* (its pop's: it lands where it is) */
+#endif
+    (void)k;
+    (void)d;
+}
 /* a newcomer after his end (his decider's talk over before we came, our copy of him fresh): his end here at once,
-   hidden as his end leaves him (dead_hide), no talk; his key comes out (where his decider's did: his place is its)
-   only if nobody took it, the Sky's star always (each console's own) */
+   hidden as his end leaves him (dead_hide), no talk; his key comes out only if nobody took it, the Sky's star
+   always (each console's own), where his decider's are (coop_b1_prize_at) */
 static void coop_b1_ended(daKpa_c *k, const u8 *d) {
     coop_world_take_pos(k, d, 2);
     k->m_talk_step = COOP_B1_TALK_OVER;
@@ -515,6 +549,7 @@ static void coop_b1_ended(daKpa_c *k, const u8 *d) {
 #if B1_SKY
         coop_b1_star_cine(k);
 #endif
+        coop_b1_prize_at(k, d);
     }
     B1_ST(2);
 }
@@ -1066,6 +1101,12 @@ static void coop_b1_hooks(void) {
 static void coop_b1_put(const dActor_c *a, u8 *d) {
     const daKpa_c *k = (const daKpa_c *)a;
     int aid = coop_world_aid_of(k->m_target_player), hp = k->m_health, done = 0;
+#if B1_KEY
+    const dActor_c *o;
+    if (!coop_b1_is_sky(k) && k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_TALK + 1 &&
+        (o = dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) != 0)
+        a = o; /* (hidden: his key's place for a newcomer, coop_b1_prize_at; never taken elsewhere after his end) */
+#endif
     coop_world_put_pos(a, d);
     if (aid < 0)
         aid = coop_world_me();

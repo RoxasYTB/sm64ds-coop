@@ -341,11 +341,19 @@ static void coop_wg_holhei_event(dActor_c *a, const CoopWorldEv *e) {
 /* the walkers' place (coop_world_take_pos), its heading kept: these actors move by m_prev_angle,
    which behavior() copies into m_angle each frame */
 static void coop_wg_take_pos(dActor_c *a, const u8 *d, s32 age) {
-    if (a->m_flags & (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED | ACTOR_FLAG_THROWN))
-        return; /* (in a player's hands, or thrown by one: the holder's) */
+    if (a->m_flags & (ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED))
+        return; /* (in a player's hands: the holder's) */
 #if defined(COOP_WH_GRAB)
-    if (coop_world_held_pinned(coop_world_wid(a)) >= 0)
-        return;
+    if (coop_world_held_by(coop_world_wid(a)) >= 0)
+        return; /* (held, as the grab token says (w_held.inc), its puppet's hands not there yet. Thrown, it runs off
+            on its own legs at once, its decider's places taken (a thrown thing's 300 frames, COOP_WH_FLY, are for what
+            lands). Not by ACTOR_FLAG_THROWN either: the thief Ukiki's code never clears it, and its give-back is a
+            throw (drop_actor of a NOT_THROWABLE one: st_throw). A copy thrown by its holder's puppet (dc20441) took
+            none of its decider's places again and went its own way: off the truth from 3 s after the throw (228 at
+            most) up to the run's end, 13.8 s later, unseen there (BOT-S4's s4zi 101637, l51) */
+#else
+    if (a->m_flags & ACTOR_FLAG_THROWN)
+        return; /* (thrown by one: the holder's) */
 #endif
     coop_world_take_pos(a, d, age);
     a->m_prev_angle.y = a->m_angle.y;

@@ -210,11 +210,20 @@ void dPa_c::level_c::cut_table(LevelEmitter* emitter)
      go by its swim speed, m_prev_vert_speed, the moving ones (232) while it is not 0, and in st_swim's entry step
      (PLAYER_SWIM_STEP_ENTER, 0) it never is (that step ends at 0). The copy's (coop_fx_echo, next) go by its
      horizontal speed, there always 0 (split at its pitch's -90 degrees): the still ones (233). Its m_horz_speed 1
-     for them in that step, its truth's again the next frame (nols.inc).
-   Not their direction, its facing: they come from a point with no axis speed (the game's particle file), it moves
+     for them in that step, its truth's again the next frame (nols.inc);
+   - its wind's flow as a wind carries it up (BOT-S6's Chief Chilly 4P, BOT-S2's CCM 2 2P): its owner's each frame
+     its floor is a wind (type 19: check_ground_events' try_enter_wind_carry, up, 700 under it, its st_wind_carry
+     from there). A copy has no floor: here by that state, as there. Not one out of the wind and still carried (its
+     flow till it lands), nor one over it in no st_wind_carry (metal, mega, on the ground: none); nor its loop sound
+     (4 bytes short).
+   Not the others' direction, its facing: they come from a point with no axis speed (the particle file), it moves
    none. Not here: their sounds */
 extern "C" u8 sWbtBssTail[];
-extern daPly_c::MachineState st_hurt, st_burn_fire, st_burn_lava, st_electrocute, st_swim;
+extern daPly_c::MachineState st_hurt, st_burn_fire, st_burn_lava, st_electrocute, st_swim, st_wind_carry;
+/* daPly_c::spawn_current_flow_particle, its Vector316f by value as the compiler passes it (in r1 and r2: x and y,
+   then z), here built in them: through the stack, as it copies one, 28 bytes more */
+extern "C" void _ZN7daPly_c27spawn_current_flow_particleE10Vector316f(daPly_c* p, u32 xy, u32 z);
+#define coop_flow_up _ZN7daPly_c27spawn_current_flow_particleE10Vector316f
 extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
 {
     u32 tag = sWbtBssTail[0x24 + 32 + (aid & 3)]; /* (the stars' test, below: read first, 8 bytes less) */
@@ -228,7 +237,10 @@ extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
         h = &bonk, id = n = PTCL_WALL_BONK;
     } else if (st == (u32)&st_electrocute)
         id = PTCL_ELECTROCUTE_A, n = PTCL_ELECTROCUTE_C;
-    else {
+    else if (st == (u32)&st_wind_carry) {
+        coop_flow_up(p, (u32)FX32_ONE << 16, 0); /* (try_enter_wind_carry's flow, up: x 0, y 1.0, z 0) */
+        n = 0; /* (none of the loop's: the one epilogue) */
+    } else {
         z -= FX32_CONST(30);
         if (st != (u32)&st_burn_fire) {
             if (st != (u32)&st_burn_lava || g_current_sublevel == SUBLEVEL_SNOW_LAND
@@ -244,18 +256,11 @@ extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
         *h = ParticleFx::EffectSystem::New(*h, id, p->m_pos.x, y, z, 0, 0);
 }
 #pragma thumb off
-/* (never run) the rest of the unit's retail size, 56 bytes (dead: add_table, find_emitter, tick_emitters and
-   LevelEmitter::entry the same work in fewer): its neighbours keep their places, and a next fix has its room */
+/* (never run) the rest of the unit's retail size, 24 bytes (dead's 56: add_table, find_emitter, tick_emitters and
+   LevelEmitter::entry the same work in fewer; 32 of them the wind's flow, above): its neighbours keep their places,
+   and a next fix has its room */
 asm void coop_ptcl_pad(void)
 {
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
     mov r0, r0
     mov r0, r0
     mov r0, r0

@@ -373,6 +373,39 @@ static int coop_wclk_ff(dActor_c *a, s32 e, int n) {
    NNS_FndGetAllocatableSizeForExpHeapEx, a heap in pieces in 4J, its CPU
    short): 8 births at most between two, 0.9 KB each in DDD, within its 12 KB */
 #define COOP_WCLK_HEAP_KEEP    12288
+/* (G12 28/12, BOT-S3's LLL lll.21 on l47h: after Mario's 2nd return, two
+   bubbles at his console alone 4.2 s, in view) a replay's birth gave a new
+   bubble, g updates (the gap left after that update) younger than its
+   decider's: up to 4.5 s alive here after that one was gone, near the
+   fountain while that one went its way. It runs those g updates now, as
+   WP-S's DDD rings (w_star_rings.inc): each as before_behavior starts it
+   (its place its last one), its collider off the frame's list again after
+   it (the fountain's own is disabled: never queued), its particles hidden
+   as the fountain's replay (s_fx_hid, till COOP_RNG_BACK). The newest actor
+   (fBase_c's constructor takes the next unique id), a bubble not run yet
+   (its timer at its life): none on a failed spawn. Its timer 180 after an
+   update: a birth, or one skipped past its life (g at least its life). In
+   OV064, the bank of daBbl_c's code: loaded while a bubble is (no
+   resident byte, as dead's Bullies' code there) */
+#pragma define_section coop_ov064 ".coop_ov064" ".coop_ov064_bss" RWX
+#pragma section coop_ov064 begin
+#pragma dont_inline on
+static void coop_wclk_bbl_kid(const dActor_c *a, s32 g) {
+    dActor_c *b;
+    if (COOP_WCLK_BBL_T(a) != COOP_WCLK_BBL_WAIT || g >= COOP_WCLK_BBL_LIFE ||
+        (b = dActor_c::find_with_id(fBase_c::m_root_unique_id - 1)) == 0 || b->actor_id_value != PROFILE_BUBBLE ||
+        COOP_WCLK_BBL_T(b) != COOP_WCLK_BBL_LIFE)
+        return;
+    while (g-- > 0 && !b->should_be_killed) {
+        b->m_prev_pos = b->m_pos;
+        g_closest_player_cache = 0; /* (its own closest player, not the last one's) */
+        b->behavior();
+        coop_wclk_cc_back();
+    }
+    g_closest_player_cache = 0;
+}
+#pragma dont_inline reset
+#pragma section coop_ov064 end
 static void coop_wclk_runs(dActor_c *a) {
     FxVec3 cs = a->m_cam_space_pos;
     int n = s_wn.more;
@@ -419,6 +452,8 @@ static void coop_wclk_runs(dActor_c *a) {
             coop_wclk_rng(a); /* (its tick's stream: its decider's copy drew from it at this tick) */
         }
         a->behavior();
+        if (a->actor_id_value == PROFILE_BUBBLE)
+            coop_wclk_bbl_kid(a, s_wn.fe - 1); /* (its bubble born now, if any: its updates due) */
         a->m_flags |= off;
         COOP_RNG_BACK();
         if (++COOP_ACTOR_TICK(a) == 0)

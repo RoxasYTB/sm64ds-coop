@@ -1453,7 +1453,15 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
-        coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
+        {   /* (218) its landing of one frame, gone past here (its truths two at once: SL 1, BOT-S4): st_land_main's
+               spawn_landing_run_dust once still, by the truth before the newest (its stick held), no echo run by it */
+            const CoopLinkStepOwn *u = &pm->rxr[COOP_NS_AT(t->f - 1)];
+            u32 st = t->st, d = (u8)(t->f - pm->shown);
+            pm->shown = (u8)t->f;
+            if (d >= 2 && u->f == (s16)(t->f - 1) && u->st == (u32)&st_land)
+                st = (u32)&st_land;
+            coop_echo_swim(p, pm->slot, st); /* (its swim pitch, its landing's dust) */
+        }
         coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
         coop_echo_state_fx(p, pm->aid | (u32)pm->wind << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its
                                                                      flame, its sparks; bit 2: its wind's flow, coop_sync_take) */

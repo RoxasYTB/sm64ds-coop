@@ -30,6 +30,9 @@
 #include "game/actors/item/power_star.h"
 #include "game/actors/item/star_marker.h"
 #include "game/stage/stage_events.h"
+#include "game/stage/area_ids.h" /* (COURSE_KOOPA1: the courses with a coin record) */
+#include "engine/save/save_file.h"
+#include "game/game_mode.h"
 
 extern int give_red_coins(int i, int amt);
 extern s8 num_red_coins(void);
@@ -39,6 +42,8 @@ extern s8 g_num_red_coins[];
 extern s8 g_num_stage_stars[];
 extern short g_num_coins[];
 extern unsigned char g_game_mode;
+int sublevel_to_level(int);
+int coop_hud_coins(void); /* (coop_native/title.inc: the HUD's coins, the team's) */
 void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone here, in q's hands for its dance */
 }
 
@@ -46,7 +51,9 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
                                  0xffff: none), arg[7] 1: sent to a console arriving (the coins go there), else its
                                  sender's count << 1 (its g_num_red_coins[0], after this coin) */
 #define COOP_WPS_C_TAKEN 0x21 /* a star taken: arg[1] its key (coop_wps_key) | old 0x20 | by its own wid 0x40,
-                                 arg[2] its kind | its talk kind << 4, arg[3..5] x, z, y / 128 */
+                                 arg[2] its kind | its talk kind << 4, arg[3..5] x, z, y / 128,
+                                 arg[6] the team's coins at the take (coop_hud_coins, 255 at most), its course's coin
+                                 record (not old's: none) */
 #define COOP_WPS_C_BORN  0x25 /* a star with no id out: arg[1] its param, arg[2..7] x, z, y (units) */
 #define COOP_WPS_C_BORN_OLD 0x26 /* one out there before we came: the same, put as it stands (no cutscene) */
 /* (0x22 secret coins, 0x24 star switches: w_star_lvl.inc; 0x23 water rings: w_star_rings.inc, their levels' overlays) */
@@ -61,7 +68,8 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
 #define COOP_WPS_STAR_NEAR 2000   /* units */
 #define COOP_WPS_NEAR2(r) ((r) * (r))
 
-struct CoopWpsTaken { u8 idf, kind, aid, age; s8 x, z, y, pad; }; /* (idf: arg[1]'s, old aside; x, z, y / 128) */
+struct CoopWpsTaken { u8 idf, kind, aid, age; s8 x, z, y; u8 coins; }; /* (idf: arg[1]'s, old aside; x, z, y / 128;
+                                                                         coins: ours, the team's at the take, arg[6]) */
 static struct {
     u32 plyId;              /* our player's unique_id: another one, another stage (everything starts over) */
     u32 mask;               /* the members our level's state went to */
@@ -396,18 +404,35 @@ static int coop_wps_taken_ev(const CoopWpsTaken *t, u32 old, CoopWid on) {
     e.arg[3] = (u8)t->x;
     e.arg[4] = (u8)t->z;
     e.arg[5] = (u8)t->y;
-    e.arg[6] = e.arg[7] = 0;
+    e.arg[6] = t->coins; /* (our take's: its course's coin record, coop_wps_taken_in; old's, none) */
+    e.arg[7] = 0;
     return coop_wps_send(&e, on);
 }
-/* our player took s: out (by its own id when it has one: it lives there) */
+/* (B 28/12, d8: the user) the course's coin record to n if higher, as retail's at its taker (power_star.cpp): a course
+   with a record only (from COURSE_KOOPA1 on none, the castle none), not in VS mode */
+static void coop_wps_record(u32 n) {
+    int lvl = sublevel_to_level(g_current_sublevel);
+    if (g_game_mode != GAME_MODE_VS && (u32)lvl < COURSE_KOOPA1)
+        SaveImage::set_coin_record_if_higher(lvl, (u8)n);
+}
+/* our player took s: out (by its own id when it has one: it lives there). Its record (d8, the user): the team's coins,
+   read here once, set here at once and out in arg[6] for every console there, a silver star's aside. Retail's at its
+   collect's end, its own coins (power_star.cpp, at its retail size), are never more: its taker still in its dance */
 static void coop_wps_taken_out(daStar_c *s) {
     CoopWid w = coop_world_wid(s);
-    u32 idf = coop_wps_key(s) | (w != COOP_WID_NONE ? 0x40 : 0);
+    u32 idf = coop_wps_key(s) | (w != COOP_WID_NONE ? 0x40 : 0), n = (u32)coop_hud_coins();
     CoopWpsTaken *t;
+    if (n > 255)
+        n = 255;
     s_wps.sent = s->unique_id;
+    if (!(idf & 0x10))
+        coop_wps_record(n);
     t = coop_wps_taken_note(idf, (s->m_kind & 15) | (s->pick_talk_state() & 15) << 4, (u32)coop_world_me(), &s->m_pos);
-    if (t != 0 && coop_wps_taken_ev(t, 0, w))
-        WST(6);
+    if (t != 0) {
+        t->coins = (u8)n;
+        if (coop_wps_taken_ev(t, 0, w))
+            WST(6);
+    }
 }
 /* s taken by aid's player on its console (old: before we knew, its dance over) */
 static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
@@ -454,6 +479,10 @@ static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     p.z = (s32)(s8)e->arg[4] << 19;
     p.y = (s32)(s8)e->arg[5] << 19;
     coop_wps_taken_note(idf & 0xdf, e->arg[2], e->from, &p);
+    /* (a star's take as it came, a silver star's aside: its taker's record here too, the team's coins at the take,
+       d8. Its star here or not yet: the record is the course's) */
+    if (!(idf & 0x30))
+        coop_wps_record(e->arg[6]);
     if (idf & 0x40)
         s = a != 0 && coop_wps_meet(a) ? (daStar_c *)a : 0;
     else

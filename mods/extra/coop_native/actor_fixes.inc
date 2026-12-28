@@ -1325,13 +1325,17 @@ static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its 
    loop's end (m_state_arg 1), drawn from then (m_sleep_stage 2: has_sleep_bubble). A copy runs none of it, and a
    session sends no CoopFx (COOP_FX_HEAD_SLEEP_BUBBLE, coop_player_apply_fx's: before one): its stage 0 always, no
    bubble ever (QA, JRB 1 4P). Here by its truth's animation, on its owner's frames (coop_head_held, above); out of
-   it its stage and its bubble 0, as its owner's when it lies down again */
+   it its stage and its bubble 0, as its owner's when it lies down again. As its owner wakes (the lying step's
+   PLAYER_ANIM_LIE_END, set there only), its bubble's pop, sound and voice (play_yoshi_wake_up_effect: Yoshi's, out
+   of shallow water), not its bubble just gone (G7b) */
 static inline void coop_echo_sleep(daPly_c *p, u32 anim) {
     if (anim == PLAYER_ANIM_LIE_WAIT) {
         p->m_sleep_stage = 2;
         p->m_state_arg = 1; /* (a walk's back at its entry: coop_fx_echo) */
         p->update_sleep_bubble();
     } else {
+        if (anim == PLAYER_ANIM_LIE_END && p->m_sleep_stage != 0)
+            p->play_yoshi_wake_up_effect(); /* (its stage's 2 the frame before: the wake's first frame) */
         p->m_sleep_stage = 0;
         p->m_sleep_bubble_scale.x = 0;
     }

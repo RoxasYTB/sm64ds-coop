@@ -85,6 +85,7 @@ static void coop_health_step(s32 F) {
 #include "game/actors/object/stump.h"
 #include "game/actors/object/chain_chomp_fence.h"
 #include "game/actors/enemy/chain_chomp.h"
+#include "game/actors/enemy/spindrift.h" /* (boss_arena.inc's coop_gone_apply) */
 #include "game/actors/object/sign_post.h"
 #define COOP_OBJ_AT 75
 #define COOP_OBJ_N 9

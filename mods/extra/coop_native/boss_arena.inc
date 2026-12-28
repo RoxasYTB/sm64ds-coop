@@ -146,6 +146,14 @@ static void coop_gone_apply(int w, u32 bits) {
             ((da1up_c *)a)->update_spawner();
             continue;
         }
+        if (a != 0 && a->actor_id_value == PROFILE_HUWAHUWA && !a->should_be_killed && g_coop_fade_hold == 0) {
+            /* a Spindrift killed over there, its replayed hit missed here (jumped_on_by_player: the puppet's
+               fall and height over our copy, theirs up to 617 apart): its own death, its puff and sound, its
+               coins refused here (the killer's console decides it: classes.inc's COIN line); none in a
+               level's held fade in, the share's first pass, deaths of before (WP-K, BOT-S4's sl.1, l42lean) */
+            ((daHuwa_c *)a)->kill_with_coins();
+            continue;
+        }
         if (a != 0 && a->actor_id_value != PROFILE_PILE && /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
             ((u32)(a->actor_id_value - PROFILE_STAR) > 1 || ((daStar_c *)a)->m_player == 0 ||
              ((daStar_c *)a)->m_player != g_players[0]))

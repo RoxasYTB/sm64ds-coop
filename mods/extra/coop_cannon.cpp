@@ -1261,12 +1261,20 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
    idle. Its spawner counted those two for good, waiting in STATE_WAIT_SCHOOL_GONE, no new school there: 3 fish on
    his screen alone for 36 s. So each fish of a school going (its spawner idle, or gone) leaves now, updated or not
    (its cleanup counts it out: its spawner, back to STATE_WAIT_FOR_PLAYER at its next update, makes the new one). */
+/* (WP-C 28/12, BOT-S6's aquarium 1 in 4P on l46lean, DESYNC.md:344: its 80 reactive fish, one a block, and none in a
+   block a snapshot left short: each one taken every 2.7 s at best. Between two, each console's own nearest player,
+   its puppets a few frames late, took them two ways: 16 fish up to 785 apart for 1.0 to 2.2 s, most out of sight)
+   Now 7 bytes a fish, two in a record, one in a block a snapshot fills: its name (16 bits of its seed; two fish of
+   one name, the nearest to its place), its place's x and z (its y its birth's, the same everywhere: a fish never
+   moves up or down), its facing (7 bits) and its flight (bit 0). */
 #define FSH_AWAY 1 /* (fish.cpp's STATE_WAIT_PLAYER_AWAY: its school out) */
 #define FSH_GONE 2 /* (STATE_WAIT_SCHOOL_GONE: its fish go, then its birth again) */
 #define FSH_IDLE 3 /* (fish.cpp's STATE_IDLE and STATE_FLEE: a reactive fish's) */
 #define FSH_FLEE 4
-#define FSH_REC 15
+#define FSH_REC 7 /* a fish's bytes in a record (two at most: COOP_WSNAP_MAX) */
 #define FSH_REACTIVE(a) (((daFish_c *)(a))->m_is_spawner == 0 && ((daFish_c *)(a))->m_variant == 0)
+#define FSH_NAME(a) ((u16)((u32)((daFish_c *)(a))->m_seed ^ (u32)((daFish_c *)(a))->m_seed >> 16))
+#define FSH_ABS(v) ((v) < 0 ? -(v) : (v))
 extern SharedFileRef *const s_fish_swim_animation_files[3]; /* (fish.cpp, resident .rodata) by model */
 #define COOP_FSH_PKG(nn, lv)                                                                                      \
     static u32 coop_lv##nn##_fsh_mem; /* (its bss: 0 at each load) the members last frame */                     \
@@ -1289,43 +1297,72 @@ extern SharedFileRef *const s_fish_swim_animation_files[3]; /* (fish.cpp, reside
     static int coop_lv##nn##_fsh_out(u8 *d, int room) {                                                          \
         dActor_c *a = 0;                                                                                          \
         u32 k = 0, s;                                                                                             \
+        int n = 0;                                                                                                \
         if (room < FSH_REC || !coop_world_am_authority())                                                         \
             return 0;                                                                                             \
         while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                          \
             if (FSH_REACTIVE(a) && k++ >= coop_lv##nn##_fsh_turn) {                                               \
                 coop_lv##nn##_fsh_turn = (u16)k;                                                                  \
-                coop_world_put_pos(a, d);                                                                         \
-                s = (u32)((daFish_c *)a)->m_seed;                                                                 \
-                d[11] = (u8)s;                                                                                    \
-                d[12] = (u8)(s >> 8);                                                                             \
-                d[13] = (u8)(s >> 16);                                                                            \
-                d[14] = (u8)((daFish_c *)a)->m_state;                                                             \
-                return FSH_REC;                                                                                   \
+                s = FSH_NAME(a);                                                                                  \
+                d[n] = (u8)s;                                                                                     \
+                d[n + 1] = (u8)(s >> 8);                                                                          \
+                s = (u32)(a->m_pos.x >> 12);                                                                      \
+                d[n + 2] = (u8)s;                                                                                 \
+                d[n + 3] = (u8)(s >> 8);                                                                          \
+                s = (u32)(a->m_pos.z >> 12);                                                                      \
+                d[n + 4] = (u8)s;                                                                                 \
+                d[n + 5] = (u8)(s >> 8);                                                                          \
+                d[n + 6] = (u8)(((u16)a->m_angle.y >> 8 & 0xfe) | (((daFish_c *)a)->m_state == FSH_FLEE));       \
+                n += FSH_REC;                                                                                     \
+                if (n + FSH_REC > room)                                                                           \
+                    return n;                                                                                     \
             }                                                                                                     \
         coop_lv##nn##_fsh_turn = 0; /* (the round over: from the first again) */                                  \
-        return 0;                                                                                                 \
+        return n;                                                                                                 \
     }                                                                                                             \
     static void coop_lv##nn##_fsh_in(int aid, const u8 *d, int len, s16 f) {                                    \
-        dActor_c *a = 0;                                                                                          \
-        u32 key;                                                                                                  \
+        dActor_c *a, *b;                                                                                          \
+        u8 t[11];                                                                                                 \
+        u32 m, best;                                                                                              \
+        s32 x, z;                                                                                                 \
         (void)f;                                                                                                  \
-        if (len != FSH_REC || aid != coop_world_authority() || (u32)(d[14] - FSH_IDLE) > FSH_FLEE - FSH_IDLE)     \
+        if (aid != coop_world_authority())                                                                        \
             return;                                                                                               \
-        key = d[11] | (u32)d[12] << 8 | (u32)d[13] << 16;                                                         \
-        while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                          \
-            if (FSH_REACTIVE(a) && ((u32)((daFish_c *)a)->m_seed & 0xffffffu) == key) {                           \
-                coop_world_take_pos(a, d, 2); /* (about our frames since: the core's own snapshots') */          \
-                a->m_prev_angle.y = a->m_angle.y; /* (its facing: its behavior puts m_angle from it) */           \
-                if (((daFish_c *)a)->m_state != d[14]) {                                                          \
-                    ((daFish_c *)a)->m_state = d[14];                                                             \
-                    ((daFish_c *)a)->m_state_timer = 0; /* (from its start: its draws, its speed) */              \
-                    if (d[14] == FSH_FLEE) /* (its swim, as run_idle puts it at its own flight; G7a) */          \
-                        ((daFish_c *)a)->m_anm_model.set_anim(                                                    \
-                                (BCAFile *)s_fish_swim_animation_files[((daFish_c *)a)->m_model_index]->file_ptr, \
-                                ANIM_LOOP, FX32_ONE, 0);                                                          \
+        for (; len >= FSH_REC; d += FSH_REC, len -= FSH_REC) {                                                    \
+            x = (s16)(d[2] | d[3] << 8);                                                                          \
+            z = (s16)(d[4] | d[5] << 8);                                                                          \
+            a = b = 0;                                                                                            \
+            best = 0xffffffffu;                                                                                   \
+            while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0) /* (of its name, the nearest) */     \
+                if (FSH_REACTIVE(a) && (u32)FSH_NAME(a) == (u32)(d[0] | d[1] << 8) &&                             \
+                    (m = (u32)FSH_ABS(x - (a->m_pos.x >> 12)) + (u32)FSH_ABS(z - (a->m_pos.z >> 12))) < best) {   \
+                    best = m;                                                                                     \
+                    b = a;                                                                                        \
                 }                                                                                                 \
-                return;                                                                                           \
+            if (b == 0)                                                                                           \
+                continue;                                                                                         \
+            m = (u32)(b->m_pos.y >> 12); /* (the core's snapshot: its own y, no step) */                         \
+            t[0] = d[2];                                                                                          \
+            t[1] = d[3];                                                                                          \
+            t[2] = (u8)m;                                                                                         \
+            t[3] = (u8)(m >> 8);                                                                                  \
+            t[4] = d[4];                                                                                          \
+            t[5] = d[5];                                                                                          \
+            t[6] = 0;                                                                                             \
+            t[7] = (u8)(d[6] & 0xfe);                                                                             \
+            t[8] = t[9] = t[10] = 0;                                                                              \
+            coop_world_take_pos(b, t, 0);                                                                         \
+            b->m_prev_angle.y = b->m_angle.y; /* (its facing: its behavior puts m_angle from it) */               \
+            m = d[6] & 1 ? FSH_FLEE : FSH_IDLE;                                                                   \
+            if ((u32)((daFish_c *)b)->m_state != m) {                                                             \
+                ((daFish_c *)b)->m_state = (s32)m;                                                                \
+                ((daFish_c *)b)->m_state_timer = 0; /* (from its start: its draws, its speed) */                  \
+                if (m == FSH_FLEE) /* (its swim, as run_idle puts it at its own flight; G7a) */                   \
+                    ((daFish_c *)b)->m_anm_model.set_anim(                                                        \
+                            (BCAFile *)s_fish_swim_animation_files[((daFish_c *)b)->m_model_index]->file_ptr,     \
+                            ANIM_LOOP, FX32_ONE, 0);                                                              \
             }                                                                                                     \
+        }                                                                                                         \
     }                                                                                                             \
     CoopLvPkg coop_lv##nn##_fsh = {COOP_LV_MAGIC, lv, {0, 0, 0}, 0, coop_lv##nn##_fsh_frame, 0, 0, 0,          \
                                    coop_lv##nn##_fsh_out, coop_lv##nn##_fsh_in};

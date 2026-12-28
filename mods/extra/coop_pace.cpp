@@ -1001,12 +1001,17 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    born at its decider's, 48 more; B's small fire piranhas, WP-B1's fireballs told gone, WP-B3's
    flying books and coffins, WP-C's Bullet Bills and Skeeters, their overlays only; SYNC-FX's
    surface rings, in its particle unit's own pad; by their sizes): 28 and 16.
+   4 more in lean and in release for l58's 124 bytes more before _dadd in lean and in release
+   (dead's Bob-omb copy going off with its decider's, 48 more; G12's LLL fountains in phase out
+   of the frame's budget, their catch-up capped, 28 more; SYNC-FX's Yoshi sleep bubble, 48 more;
+   B's Monty Mole rocks, their overlays only; SYNC-FX's emitter water, in its particle unit; by
+   their sizes): 32 and 20.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

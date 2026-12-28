@@ -333,7 +333,7 @@ extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins
    cx9 after a lab warp). In a session the count can be one past for a while: a coin two players took (till the
    loser gives it back), a taker's count heard before its take, a coin taken here that was gone elsewhere before an
    arrival heard of it */
-static u32 coop_wps_red_cap(int n) { return n > 8 ? 8u : (u32)n; }
+static inline u32 coop_wps_red_cap(int n) { return n > 8 ? 8u : (u32)n; } /* (inline: G7b, 4 o less) */
 extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(num_red_coins()); }
 extern "C" u32 coop_wps_red_next(void) { return coop_wps_red_cap(num_red_coins() + 1); }
 /* the 100 coins' star when another member's coins brought the total there: no give_coins here for them (mods/coin.cpp's

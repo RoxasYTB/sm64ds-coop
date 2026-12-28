@@ -374,8 +374,13 @@ static void coop_w_scan(void) {
                     b = k;
                 }
             }
-            if (!near && (db >> 20) < (u32)COOP_WFAR * COOP_WFAR >> 20 && !(s_w.clock & 0x18) && s_w.snapN < COOP_WSNAPS / 2)
-                near = 1; /* (the far crown: a quarter of the time; a pass of 320 actors or less fits in its 8 frames) */
+            if (!near && ((db >> 20) < (u32)COOP_WFAR * COOP_WFAR >> 20 || !COOP_WCLK_STOPPED(a)) && !(s_w.clock & 0x18) &&
+                s_w.snapN < COOP_WSNAPS / 2)
+                near = 1; /* (the far crown: a quarter of the time; a pass of 320 actors or less fits in its 8 frames. (B 28/12)
+                   With it, one the players' view keeps running here, the others however far: ours moved, theirs stood or
+                   went its own way, two places for 3-27 s and nothing sent (BoB's Bob-omb, Goomba and Chomp, BOT-NAV; CCM's
+                   Goomba by the mother penguin, BOT-S2; WDW's Skeeter, BOT-S4; l41lean). One stopped here stands: theirs
+                   took its last place as it ran) */
             if (arr && b != me)
                 near = 1; /* (the arrival's: far ones too, someone else here) */
             if ((c->flags & COOP_WCF_NEAREST) && b != me &&

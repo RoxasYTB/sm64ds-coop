@@ -385,7 +385,10 @@ static void coop_w_scan(void) {
                    took its last place as it ran) */
             if (arr && b != me)
                 near = 1; /* (the arrival's: far ones too, someone else here) */
-            if ((c->flags & COOP_WCF_NEAREST) && b != me &&
+            /* not given in the arrival's window: sent there instead. Its newcomer had no snapshot of it yet, its
+               copy as its level made it; given at the first pass, that copy became the truth, the others' jumped
+               back to it (WP-B4 28/12: LLL's small Bully at two places just after Luigi's window, BOT-S3's lll.1) */
+            if ((c->flags & COOP_WCF_NEAREST) && b != me && !arr &&
                 (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN) &&
                 (c->want != coop_wkrb_want || coop_wkrb_want(a))) { /* (a Goomba asleep or dying stays: its coin comes at
                 its bounces' end, its decider's, the killer's; given on the way, the coin was the other's and the egg's

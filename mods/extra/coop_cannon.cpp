@@ -1237,7 +1237,7 @@ static void cnn_wall_frame(void) {
 CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, cnn_wall_cls, cnn_wall_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv07 end
 
-/* ---- (WP-C, the coordinator 28/12: the fish, no network) A school (a FISH spawner's fish, born in play) comes
+/* ---- (WP-C, the coordinator 28/12: the fish) A school (a FISH spawner's fish, born in play) comes
    out the same on every console (fish.cpp: its places and its draws from its spawner's place, 9f134ca), but at
    each console's own time: as a player comes near, so at each one's own entry, and again at a re-entry (its
    level loaded again: its schools new, the others' as old as their stay). The same fish swam at two places.
@@ -1246,10 +1246,23 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
    is_spawner_idle; then retail's birth near a player). So every console's schools start again together. In each
    FISH level's overlay (JRB, DDD, THI's two islands, the aquarium; the castle's hall had none left out of
    step), its line 12 bytes, resident (coop_world/lv_pkgs.inc). ---- */
+/* (WP-C 28/12, BOT-S3's DDD 6 in 2P on l42lean, the guest leading: a fish 1,070 apart, gaps up to 34.6 s and 66 s;
+   the aquarium's 1,118 s) Their draws alike and their schools born again together are not enough: a reactive fish
+   (no wanderer) swims to the nearest player and flees him as its console sees him, another's puppet a few frames
+   late, and each console has its own births and ends of a school (5000 and 6000 from a player): the same fish took
+   two ways. The authority streams them, one fish a record in turn (its level stream, 15 bytes): its place, facing
+   and step (coop_world_put_pos), its name (its seed's low 24 bits, the same on every console: its birth's place,
+   never drawn from after its birth for a reactive fish) and its state. The others take its place (eased, put at
+   once when far: coop_world_take_pos) and its state, a new one from its start (its draws, the same everywhere). */
 #define FSH_AWAY 1 /* (fish.cpp's STATE_WAIT_PLAYER_AWAY: its school out) */
 #define FSH_GONE 2 /* (STATE_WAIT_SCHOOL_GONE: its fish go, then its birth again) */
+#define FSH_IDLE 3 /* (fish.cpp's STATE_IDLE and STATE_FLEE: a reactive fish's) */
+#define FSH_FLEE 4
+#define FSH_REC 15
+#define FSH_REACTIVE(a) (((daFish_c *)(a))->m_is_spawner == 0 && ((daFish_c *)(a))->m_variant == 0)
 #define COOP_FSH_PKG(nn, lv)                                                                                      \
     static u32 coop_lv##nn##_fsh_mem; /* (its bss: 0 at each load) the members last frame */                     \
+    static u16 coop_lv##nn##_fsh_turn; /* (bss) the reactive fish streamed in this round */                       \
     static void coop_lv##nn##_fsh_frame(void) {                                                                  \
         u32 m = coop_world_members(), add = m & ~coop_lv##nn##_fsh_mem & ~(1u << coop_world_me());                \
         dActor_c *a = 0;                                                                                          \
@@ -1259,7 +1272,45 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
                 if (((daFish_c *)a)->m_is_spawner != 0 && ((daFish_c *)a)->m_state == FSH_AWAY)                   \
                     ((daFish_c *)a)->m_state = FSH_GONE;                                                          \
     }                                                                                                             \
-    CoopLvPkg coop_lv##nn##_fsh = {COOP_LV_MAGIC, lv, {0, 0, 0}, 0, coop_lv##nn##_fsh_frame, 0, 0, 0, 0, 0};
+    static int coop_lv##nn##_fsh_out(u8 *d, int room) {                                                          \
+        dActor_c *a = 0;                                                                                          \
+        u32 k = 0, s;                                                                                             \
+        if (room < FSH_REC || !coop_world_am_authority())                                                         \
+            return 0;                                                                                             \
+        while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                          \
+            if (FSH_REACTIVE(a) && k++ >= coop_lv##nn##_fsh_turn) {                                               \
+                coop_lv##nn##_fsh_turn = (u16)k;                                                                  \
+                coop_world_put_pos(a, d);                                                                         \
+                s = (u32)((daFish_c *)a)->m_seed;                                                                 \
+                d[11] = (u8)s;                                                                                    \
+                d[12] = (u8)(s >> 8);                                                                             \
+                d[13] = (u8)(s >> 16);                                                                            \
+                d[14] = (u8)((daFish_c *)a)->m_state;                                                             \
+                return FSH_REC;                                                                                   \
+            }                                                                                                     \
+        coop_lv##nn##_fsh_turn = 0; /* (the round over: from the first again) */                                  \
+        return 0;                                                                                                 \
+    }                                                                                                             \
+    static void coop_lv##nn##_fsh_in(int aid, const u8 *d, int len, s16 f) {                                    \
+        dActor_c *a = 0;                                                                                          \
+        u32 key;                                                                                                  \
+        (void)f;                                                                                                  \
+        if (len != FSH_REC || aid != coop_world_authority() || (u32)(d[14] - FSH_IDLE) > FSH_FLEE - FSH_IDLE)     \
+            return;                                                                                               \
+        key = d[11] | (u32)d[12] << 8 | (u32)d[13] << 16;                                                         \
+        while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                          \
+            if (FSH_REACTIVE(a) && ((u32)((daFish_c *)a)->m_seed & 0xffffffu) == key) {                           \
+                coop_world_take_pos(a, d, 2); /* (about our frames since: the core's own snapshots') */          \
+                a->m_prev_angle.y = a->m_angle.y; /* (its facing: its behavior puts m_angle from it) */           \
+                if (((daFish_c *)a)->m_state != d[14]) {                                                          \
+                    ((daFish_c *)a)->m_state = d[14];                                                             \
+                    ((daFish_c *)a)->m_state_timer = 0; /* (from its start: its draws, its speed) */              \
+                }                                                                                                 \
+                return;                                                                                           \
+            }                                                                                                     \
+    }                                                                                                             \
+    CoopLvPkg coop_lv##nn##_fsh = {COOP_LV_MAGIC, lv, {0, 0, 0}, 0, coop_lv##nn##_fsh_frame, 0, 0, 0,          \
+                                   coop_lv##nn##_fsh_out, coop_lv##nn##_fsh_in};
 extern CoopLvPkg coop_lv08_fsh, coop_lv18_fsh, coop_lv24_fsh, coop_lv25_fsh, coop_lv30_fsh; /* (lv_pkgs.inc's lines) */
 #pragma section coop_lv08 begin
 COOP_FSH_PKG(08, SUBLEVEL_KAIZOKU_IRIE)

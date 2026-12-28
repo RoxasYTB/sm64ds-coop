@@ -16,6 +16,7 @@
 #if COOP_NOLS
 #include "coop_world.h"
 #include "game/actor/enemy.h" /* (dEnemyBase_c::m_death_state: coop_world_gone_in) */
+#include "game/actors/item/star_marker.h" /* (daStarBase_c::collect: coop_world_gone_in) */
 static void coop_gone_apply(int w, u32 bits); /* (boss_arena.inc) */
 static u32 *coop_gone_row(void);              /* (title.inc) */
 static void coop_sync_spawn(CoopSyncMember *pm); /* (players.inc) */
@@ -126,6 +127,15 @@ extern "C" void coop_world_gone_in(int did) {
        alone, QA's EFFETS.md), on a KILL's first word only (not a tongue's: eaten there, no puff), Mr. Blizzard's
        none (its melt and spin end with no puff) */
     a = coop_world_find((CoopWid)did);
+    if (a != 0 && a->actor_id_value == PROFILE_STARBASE) {
+        /* (B 28/12) a star's base: its star taken there, its collect (its glass, its sparks 300-302, hidden) and
+           its death bit set, left alive. Its KILL here its collect too, never its end (it stood at its taker's
+           alone 14.3 s, BITFS 1, BOT-NAV; its sparks at one console 1.0 s, Goomboss 2 in 2J, s92: l61), hidden
+           here as there. One hidden already: nothing */
+        if (((daStarBase_c *)a)->m_bits.visible)
+            ((daStarBase_c *)a)->collect();
+        return;
+    }
     if (a != 0 && (p = (u32)(a->actor_id_value - PROFILE_KURIBO)) < 32 && (COOP_NOLS_DIES >> p & 1) &&
         ((const dEnemyBase_c *)a)->m_death_state == 0) {
         if (at == s_sync.F && p != PROFILE_SNOWMAN - PROFILE_KURIBO)

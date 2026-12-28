@@ -700,7 +700,9 @@ static void coop_lv03_cage(daTrs_c *t) {
 #define B3_COIN_BOO 6        /* TRS_VARIANT_COIN (the three) */
 #define B3_RED_BOO 10        /* TRS_VARIANT_RED_COIN */
 #define B3_TRIO_PARAM 0xfff6 /* TRS_SPAWN_HIGH_BITS | TRS_VARIANT_COIN: spawn_courtyard_boo_triplet's three */
-#define B3_TRIO_DID 509      /* the three's death table ids, 509-511 (the courtyard's own end before 64) */
+#define B3_TRIO_DID (COOP_WID_DOORS - 64 - 3) /* the three's death table ids, 381-383: under the doors'
+   (448-511, coop_wd_ids: the courtyard's 511) and the caps a level object lets go (447 - its id, w_cap.inc:
+   402-447 at most here), over the level's ids (46 at most) and our knocked-off caps' (the 16 after them) */
 static u8 coop_lv03_t;       /* (frames: the words again) */
 static void coop_lv03_wake(dActor_c *a) { /* its decider's: woken */
     CoopWorldEv ev;
@@ -720,7 +722,8 @@ static void coop_lv03_frame(void) {
         if ((a->create_param & 0xffff) == B3_TRIO_PARAM && k < 3) { /* (one of the three: born, a session on or not) */
             if (a->m_death_table_id == -1) {
                 a->m_death_table_id = (s16)(B3_TRIO_DID + k);
-                a->m_angle.y = t->m_prev_angle.y = (s16)(k * 0x5555); /* (its course: drawn on each console) */
+                a->m_angle.y = t->m_prev_angle.y = t->m_home_angle_y = (s16)(k * 0x5555); /* (its course: drawn on each
+                                                                                    console; home too, its return there) */
             }
             k++;
         }

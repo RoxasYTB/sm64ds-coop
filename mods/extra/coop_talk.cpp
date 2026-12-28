@@ -36,7 +36,7 @@
    While an NPC updates for the other player's talk here (the Buddy's scene,
    King Bob-omb's talks), whatever it does to our camera is undone after its
    update: where the camera looks and stands, its hold bit (hold_for_script, 8) and
-   the cannon view hold_for_script clears. Shakes stay. */
+   the cannon view hold_for_script clears, with its circle. Shakes stay. */
 #include "base_types.h"
 #include "coop.h"
 #include "game/player/player_actor.h"
@@ -59,6 +59,7 @@ extern daPly_c::MachineState st_talk; /* st_talk */
 extern daPly_c::MachineState st_no_control; /* st_no_control */
 extern daPly_c *g_closest_player_cache;             /* closest_player's answer, this actor */
 extern "C++" u8 g_in_cannon_view;              /* this console's cannon view */
+extern struct dFdBrightness_c *g_transition_fader; /* (game_decls.h's: in the cannon view, its circle) */
 dActor_c *coop_find_object(int id);             /* (mods/wbt_context.cpp) */
 extern "C" {
 void coop_talk_bump(void);     /* a closed box more in our record (coop_native.cpp) */
@@ -289,6 +290,7 @@ static dCamera_c *s_talk_camera; /* the camera guarded (0: none) */
 static s32 s_talk_look[3], s_talk_pos[3]; /* (plain words: a static FxVec3 registers a destructor) */
 static u32 s_talk_hold;
 static u8 s_talk_view;
+static struct dFdBrightness_c *s_talk_fd; /* (g_transition_fader) */
 static daRedBombhei_c *s_talk_park;
 static u8 s_talk_park_step;
 static void coop_talk_guard(void) {
@@ -300,6 +302,7 @@ static void coop_talk_guard(void) {
     s_talk_pos[0] = c->pos.x; s_talk_pos[1] = c->pos.y; s_talk_pos[2] = c->pos.z;
     s_talk_hold = c->m_flags & 8;
     s_talk_view = g_in_cannon_view;
+    s_talk_fd = g_transition_fader;
 }
 /* (coop_answer_slow, right after the NPC's update) */
 #if COOP_NOLS
@@ -317,6 +320,8 @@ extern "C" void coop_talk_after(void) {
         c->pos.x = s_talk_pos[0]; c->pos.y = s_talk_pos[1]; c->pos.z = s_talk_pos[2];
         c->m_flags = (c->m_flags & ~8u) | s_talk_hold;
         g_in_cannon_view = s_talk_view;
+        if (s_talk_view) /* (hold_for_script's end_cannon_view_wipe dropped our circle) */
+            g_transition_fader = s_talk_fd;
     }
     if (s_talk_park != 0) {
         if (s_talk_park->m_cutscene_step == TK_PARK)

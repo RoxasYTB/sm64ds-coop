@@ -43,9 +43,10 @@ bool dPa_c::level_c::LevelEmitter::entry(
         u32 id, u32 name_id, FxVec3& position, const Vector316f* direction, callback_c* callback
 )
 {
-    ParticleFx::EffectSystemDef::PoolData& data = *g_particle_control->m_manager->m_definitions[name_id].data;
+    ParticleFx::Coordinator* manager = g_particle_control->m_manager; /* (read once) */
+    ParticleFx::EffectSystemDef::PoolData& data = *manager->m_definitions[name_id].data;
     data.flags &= ~PA_SYSTEM_SELF_DESTRUCT;
-    m_emitter = g_particle_control->m_manager->add_system(name_id, position);
+    m_emitter = manager->add_system(name_id, position);
     if (m_emitter == 0)
         return false;
     if (name_id == 0x52 || name_id == 0x50) {
@@ -55,11 +56,12 @@ bool dPa_c::level_c::LevelEmitter::entry(
     }
     m_saved_callback_value = data.callback_value;
     data.callback_value = 0;
-    if (direction != 0) {
-        ParticleFx::EffectSystem* created_system = m_emitter;
-        created_system->direction.x = direction->x;
-        created_system->direction.y = direction->y;
-        created_system->direction.z = direction->z;
+    if (direction != 0) { /* (as halfwords: the same bits, by ldrh's offsets) */
+        u16* to = (u16*)&m_emitter->direction;
+        const u16* from = (const u16*)direction;
+        to[0] = from[0];
+        to[1] = from[1];
+        to[2] = from[2];
     }
     if (callback != 0)
         callback->emit_particles(*m_emitter);
@@ -95,11 +97,6 @@ dPa_c::level_c::level_c()
         m_table[i] = 0;
 }
 
-static inline int is_requested(const dPa_c::level_c::LevelEmitter* emitter)
-{
-    return emitter->m_status == 1;
-}
-
 void dPa_c::level_c::tick_emitters()
 {
     LevelEmitter* emitter = m_emitter;
@@ -109,14 +106,14 @@ void dPa_c::level_c::tick_emitters()
         if (emitter->m_id == 0)
             continue;
         if (emitter->m_callback != 0) {
-            bool callback_active = emitter->m_status == 1;
             u32 k = emitter->pad_00b;
             pad_005[0] = (u8)(4 | k);
             g_water_height = k != 0 ? s_water_height_player[k] : w;
-            if (emitter->m_callback->on_update(*emitter->m_emitter, callback_active))
+            /* (its m_status as the bool: a used emitter's is 0 or 1, set by entry, New and here alone) */
+            if (emitter->m_callback->on_update(*emitter->m_emitter, *(const bool*)&emitter->m_status))
                 emitter->m_status = 1;
         }
-        if (is_requested(emitter)) {
+        if (emitter->m_status == 1) {
             emitter->m_status = 0;
             continue;
         }
@@ -142,9 +139,7 @@ void dPa_c::level_c::release_all()
 
 dPa_c::level_c::LevelEmitter* dPa_c::level_c::find_emitter(u32 id)
 {
-    if (id == 0)
-        return 0;
-    LevelEmitter* emitter = m_table[id & PA_BUCKET_MASK];
+    LevelEmitter* emitter = m_table[id & PA_BUCKET_MASK]; /* (id 0: none, as before; no emitter in the table has it) */
     while (emitter) {
         if (id == emitter->m_id) {
             emitter->pad_00b = (u8)coop_ptcl_player(this); /* (renewed: whose water) */
@@ -170,22 +165,19 @@ u32 dPa_c::level_c::entry(u32 name_id, FxVec3& position, const Vector316f* direc
             add_table(emitter);
             return m_last_id;
         }
-        m_free_no = (m_free_no + 1) % 64;
+        m_free_no = (m_free_no + 1) & (PA_EMITTERS_PER_LEVEL - 1); /* (% 64, without _s32_div_f) */
     }
     return 0;
 }
 
 void dPa_c::level_c::add_table(LevelEmitter* emitter)
 {
-    int index = emitter->m_id & PA_BUCKET_MASK;
-    LevelEmitter* head = m_table[index];
-    if (head == 0) {
-        m_table[index] = emitter;
-    } else {
+    LevelEmitter** slot = &m_table[emitter->m_id & PA_BUCKET_MASK];
+    LevelEmitter* head = *slot;
+    emitter->m_next = head; /* (0 with no head: as entry left it) */
+    if (head != 0)
         head->m_pre = emitter;
-        emitter->m_next = m_table[index];
-        m_table[index] = emitter;
-    }
+    *slot = emitter;
 }
 
 void dPa_c::level_c::cut_table(LevelEmitter* emitter)
@@ -252,3 +244,22 @@ extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
         *h = ParticleFx::EffectSystem::New(*h, id, p->m_pos.x, y, z, 0, 0);
 }
 #pragma thumb off
+/* (never run) the rest of the unit's retail size, 56 bytes (dead: add_table, find_emitter, tick_emitters and
+   LevelEmitter::entry the same work in fewer): its neighbours keep their places, and a next fix has its room */
+asm void coop_ptcl_pad(void)
+{
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+}

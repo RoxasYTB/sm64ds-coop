@@ -127,6 +127,22 @@ static int B3P(king_take)(daTrs_c *t, const u8 *d, int st) {
         t->m_boo_flags.mirrored ^= 1; /* (the other side of the mirror: its place follows) */
     return 1;
 }
+/* his intro's place out, once WAIT_MIRROR_FADE has set it by our talker (a quiet console's King Boo waits at
+   INTRO_STEP_START_TALK where he was: 398 from ours for his intro's 4 s, G12 on l42lean k1 and k2; then his fight
+   began at the authority's place, ours sliding there if the authority was quiet) */
+static int B3P(king_at_send)(const daTrs_c *t) {
+    CoopWorldEv e;
+    u16 x = (u16)(t->m_pos.x >> 12), z = (u16)(t->m_pos.z >> 12);
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_STATE;
+    e.wid = coop_world_wid(t);
+    e.arg[0] = B3_KEY_KING_AT;
+    e.arg[1] = (u8)x;
+    e.arg[2] = (u8)(x >> 8);
+    e.arg[3] = (u8)z;
+    e.arg[4] = (u8)(z >> 8);
+    return e.wid == COOP_WID_NONE || coop_world_send(&e);
+}
 /* (its level's frame, before its update) */
 static void B3P(king_frame)(daTrs_c *t) {
     daPly_c *me = g_players[0], *p;
@@ -150,6 +166,8 @@ static void B3P(king_frame)(daTrs_c *t) {
         if (t->m_sub_state >= B3_KING_TALKING && !COOP_CINE_QUIET(t) && !(B3F(t) & B3F_TALK) &&
             B3P(send)(coop_world_wid(t), B3_KEY_KING_TALK, (u8)coop_world_me(), 0))
             B3F(t) |= B3F_TALK; /* (our talk begun: his intro ours, the others' quiet) */
+        if (t->m_sub_state >= B3_KING_PLACED && !COOP_CINE_QUIET(t) && !(B3F(t) & B3F_AT) && B3P(king_at_send)(t))
+            B3F(t) |= B3F_AT; /* (his place by our talker: the quiet ones' his there too, unseen) */
     }
     if (B3P(down)(t)) {
         if (B3P(kdown) == 0) /* (whose, as his defeat began here, its aid + 1: kept, a member's body meeting him since
@@ -305,6 +323,14 @@ static void B3P(big_event)(dActor_c *a, const CoopWorldEv *e) { /* a member's de
 #if B3_WITH_KING
     if (e->arg[0] == B3_KEY_KING_OVER) { /* his defeat's talk over on a member's console: ours ends (B3P(king_frame)) */
         B3F(t) |= B3F_OVER;
+        return;
+    }
+    if (e->arg[0] == B3_KEY_KING_AT) { /* his intro's place on its talk's console: ours there while quiet (unseen:
+                                          not faded in yet), his fight begins there (B3P(king_skip)) */
+        if (t->m_variant == B3_KING && t->m_state == B3_KING_INTRO && t->m_sub_state < B3_KING_TALKING) {
+            t->m_pos.x = (s32)(s16)coop_w_get16(e->arg + 1) << 12;
+            t->m_pos.z = (s32)(s16)coop_w_get16(e->arg + 3) << 12;
+        }
         return;
     }
     if (e->arg[0] == B3_KEY_KING_TALK) { /* a member's talk begun: his intro its, ours quiet if not begun */

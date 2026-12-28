@@ -83,14 +83,17 @@ static void B3P(king_skip)(daTrs_c *t, const u8 *d) {
     sound_set_range6();
     B3ST(9);
 }
-static void B3P(king_out)(daTrs_c *t) { /* it goes (update_key_boo_chase's relocation start) */
+/* it goes (update_key_boo_chase's relocation start): its fade at retail's step, 30 frames on, as the authority's,
+   a link's delay behind it (B3_KING_HOLD here faded it at once, about 1 s before the authority's: his vanish
+   effects on one screen 1.2 s, G12 on l47lean, B3's k3 05:33:27); B3P(king_frame)'s hold keeps it gone after */
+static void B3P(king_out)(daTrs_c *t) {
     t->m_state = B3_KING_RELOCATE;
     t->m_state_timer = 0;
     t->md_cc_ac_pos_c.flags |= DCC_DISABLED;
     t->m_target_opacity = 0;
     t->m_horz_speed = 0;
     t->stop();
-    t->m_relocate_timer = B3_KING_HOLD;
+    t->m_relocate_timer = B3_KING_OUT_FRAMES;
     play_bank3_sound_at_position(B3_SE_KING_WARP_IN, &t->m_cam_space_pos);
 }
 /* (the snapshot's first step for King Boo) 1: its place and points as a Big Boo's next */

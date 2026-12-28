@@ -342,11 +342,27 @@ static int coop_wclk_ff(dActor_c *a, s32 e, int n) {
 #define COOP_WCLK_BBL_T(a)     (*(u16 *)((u8 *)(a) + 0x100))
 #define COOP_WCLK_BBL_WAIT     180
 #define COOP_WCLK_BBL_LIFE     135
+/* (dead 28/12, the coordinator's from BOT-S3's DDD 6 in 4J on l47lean: Yoshi's
+   console, come almost 2 min after the level's first, ended on OS_Terminate,
+   coop_anim_heap_alloc <- Memory::allocate <- fBase_c::operator new <-
+   da_water_ring_c) a replay's births come out new in the actors' heap
+   (g_game_heap: 0x3B000 bytes made once at boot, before any actor; every
+   actor's block, fBase_c::operator new; a failure there ends the game, its
+   flags' 0x4000), all alive at once where its decider's are gone: there the
+   jet's and the manta's rings, 0.9 KB each. No replayed update while that
+   heap's largest free block is under COOP_WCLK_HEAP_KEEP: the rest of its gap
+   runs in the frames after, as its blocks come back (its gap is its tick's:
+   coop_wclk_fix's next, nothing lost). Read before its first replayed update
+   and every 8th after (G12's: each read walks its whole free list,
+   NNS_FndGetAllocatableSizeForExpHeapEx, a heap in pieces in 4J, its CPU
+   short): 8 births at most between two, 0.9 KB each in DDD, within its 12 KB */
+#define COOP_WCLK_HEAP_KEEP    12288
 static void coop_wclk_runs(dActor_c *a) {
     FxVec3 cs = a->m_cam_space_pos;
     int n = s_wn.more;
     u8 shad = s_shadow_models_rendered;
     u32 t0 = (u32)OS_GetTick();
+    int k = 0; /* (its replayed updates here: the actors' heap read at the 1st and every 8th, below) */
     s_wn.moreA = 0;
     s_shadow_models_rendered = 1;
     s_wn.fe -= coop_world_lv_clk(a, COOP_LV_CLK_SEE, s_wn.fe, n); /* (its update just run: its level's fast-forward
@@ -357,6 +373,10 @@ static void coop_wclk_runs(dActor_c *a) {
         u32 off = 0;
         if (s_wn.hold != 0 && s_wn.ht + ((u32)OS_GetTick() - t0) >= s_wn.htmax)
             break; /* (the fade in waits: this frame's time for them spent) */
+        if ((k++ & 7) == 0 && g_game_heap->v_max_allocatable_size() < COOP_WCLK_HEAP_KEEP) {
+            g_coop_wclk_st[17]++; /* (the lab's: G7a's, a level's own run under it would never catch up) */
+            break; /* (the actors' heap short: above) */
+        }
         coop_wclk_cc_back();
         a->m_prev_pos = a->m_pos;
         a->m_cam_space_pos.x = a->m_cam_space_pos.y = a->m_cam_space_pos.z = S32_MAX; /* (its sounds: unheard) */

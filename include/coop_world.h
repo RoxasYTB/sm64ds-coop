@@ -496,10 +496,11 @@ void coop_wclk_frame(void);             /* (coop_native/clock.inc) each frame, a
 void coop_wclk_native_frame(void);      /* (coop_world_pkg_frame) coop_native/clock.inc's frame, then coop_wclk_frame */
 extern u8  g_coop_wclk_n;               /* corrections due (0: no CLOCK actor's gate looks further) */
 extern u8  g_coop_wclk_cp;              /* 1: a copy here stands still while its state comes (G2's net) */
-extern u32 g_coop_wclk_st[17];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
+extern u32 g_coop_wclk_st[18];          /* the lab's: put, taken, dropped, corrections, holds, extra updates, bands, largest gap,
                                            taken in phase, taken out of phase, copies asked, taken, sent, their records,
                                            TTC's band wait at our last arrival (frames), bands given to WP-W at an arrival,
-                                           bands given to WP-W once our mechanisms ran (come late) */
+                                           bands given to WP-W once our mechanisms ran (come late), replays cut short by
+                                           the actors' heap (coop_native/clock.inc's COOP_WCLK_HEAP_KEEP) */
 extern u8  g_coop_wclk_bh;              /* TTC's band at our arrival: 1 our CLOCK actors there stand at their start (from
                                            the level change on) till TTC's net lets them go, 2 the authority's came (given
                                            to WP-W next frame, coop_wpw_band_in), 3 given (they stand one frame more: WP-W's

@@ -324,7 +324,13 @@ static int coop_wclk_ff(dActor_c *a, s32 e, int n) {
    no bubble; one of the gap's last 135 updates is born, late by the gap
    left then (one at most a fountain). A level object only (its death table
    id): the placed ones are the fountains (param1's bit 0, m_jumps 0 at
-   +0x310), the bubbles they give are born with none */
+   +0x310), the bubbles they give are born with none. (l45, the 2nd
+   package; the coordinator 01:51) Its updates between two births only take
+   its timer down: a replay's update first jumps them all (its timer, its
+   tick, the gap left), 180 updates of its gap in one, in phase from its
+   snapshot on rather than after 48 a frame shared with every CLOCK actor of
+   LLL (BOT-S3's l42a: a bubble born at its decider's 3.7 s after Luigi's
+   arrival, none at his) */
 #define COOP_WCLK_BBL_T(a)     (*(u16 *)((u8 *)(a) + 0x100))
 #define COOP_WCLK_BBL_WAIT     180
 #define COOP_WCLK_BBL_LIFE     135
@@ -348,10 +354,22 @@ static void coop_wclk_runs(dActor_c *a) {
         g_closest_player_cache = 0;
         coop_fx_hide(a, 0);
         if (a->m_death_table_id >= 0) {
+            if (a->actor_id_value == PROFILE_BUBBLE) {
+                u32 m = COOP_WCLK_BBL_T(a) - 1u, k; /* (its updates before its next birth, all at once: its timer
+                                                       down in them, nothing else; the last of its gap left to run) */
+                if (m >= (u32)s_wn.fe)
+                    m = (u32)s_wn.fe - 1u;
+                COOP_WCLK_BBL_T(a) = (u16)(COOP_WCLK_BBL_T(a) - m);
+                k = COOP_ACTOR_TICK(a) + m;
+                COOP_ACTOR_TICK(a) = (u16)k;
+                if (k >> 16)
+                    COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8); /* (its tick's bits 16-20) */
+                s_wn.fe -= (s32)m;
+                if (s_wn.fe > COOP_WCLK_BBL_LIFE && COOP_WCLK_BBL_T(a) == 1)
+                    COOP_WCLK_BBL_T(a) = COOP_WCLK_BBL_WAIT + 1; /* (a birth whose bubble is gone by now at its
+                                                                   decider's: down to the timer its birth sets, no bubble) */
+            }
             coop_wclk_rng(a); /* (its tick's stream: its decider's copy drew from it at this tick) */
-            if (a->actor_id_value == PROFILE_BUBBLE && s_wn.fe > COOP_WCLK_BBL_LIFE && COOP_WCLK_BBL_T(a) == 1)
-                COOP_WCLK_BBL_T(a) = COOP_WCLK_BBL_WAIT + 1; /* (a fountain's birth whose bubble is gone by now at its
-                                                               decider's: down to the timer its birth sets, no bubble) */
         }
         a->behavior();
         COOP_RNG_BACK();

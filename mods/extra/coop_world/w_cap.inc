@@ -301,6 +301,18 @@ static int coop_wkrb_want(const dActor_c *a) {
     const daKrb_c *g = (const daKrb_c *)a;
     return !(g->m_is_dormant | g->m_death_state);
 }
+/* (CoopWorldClass.take) its decider's place. (B 28/12, d14) A copy asleep here while another console decides it has no
+   update (w_dyn.inc's coop_world_dyn_hold: its own cap list's wake, this console's alone, not taken). Its decider
+   sends its place awake only (above): the first one wakes it, at its next update, as retail's (get_cap_state: the
+   icon's REAL bit; its puff 290 too), its hold ended (its dormancy 2) */
+static void coop_wkrb_take(dActor_c *a, const u8 *d, s32 age) {
+    daKrb_c *g = (daKrb_c *)a;
+    coop_world_take_pos(a, d, age); /* (first: a alone kept over the call) */
+    if (g->m_is_dormant) {
+        g->m_is_dormant = 2;
+        g->m_cap_icon.m_flags |= CAPICON_FLAG_REAL;
+    }
+}
 /* before each cap's update (coop_native/caps.inc coop_cap_gate): 1, a puppet's touch dropped */
 extern "C" int coop_wcap_gate(dActor_c *a) {
     daObjMarioCap_c *cap = (daObjMarioCap_c *)a;

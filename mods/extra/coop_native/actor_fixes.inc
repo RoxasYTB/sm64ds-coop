@@ -59,7 +59,7 @@ static void coop_whirlpool_pre(dActor_c *a) {
    0xf6 (coop_whirlpool_pre), the flower 0x132 (coop_flower_gate, FIXES.md
    FLOWER), the star switch 0x0c (coop_star_switch_pre). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
-static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
+static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u | 1u << (PROFILE_KURIBO & 31), 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
                                75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 0, 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;

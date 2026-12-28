@@ -142,13 +142,24 @@ extern "C" void coop_world_dyn_end(dActor_c *a) {
     }
 }
 
-/* ---- a launcher held (HOLD: resident lines) ---- */
+/* ---- a launcher held (HOLD: resident lines); a capped Goomba's copy asleep ---- */
 extern "C" int coop_world_dyn_hold(const dActor_c *a) {
     const CoopWorldDyn *l;
-    for (l = s_coop_world_dyn; s_w.on && l->profile != 0; l++)
-        if ((l->flags & COOP_WDF_HOLD) && a->actor_id_value == l->hprof && (a->create_param & l->pmask) == l->hval)
-            return !coop_world_decides(a);
-    return 0;
+    if (a->actor_id_value == PROFILE_KURIBO) { /* (B 28/12, WP-K's d14) asleep (respawn_if_has_cap's: its id W, c1be59b),
+        another console its decider: no update. Its wake is its cap's (get_cap_state: the icon's REAL bit), each
+        console's own cap list's (its cap taken or gone there first: the copy its best there), so it woke on one console
+        alone and walked off while it slept at its decider's (BOT-S2's hmc.4 4J, l49: 4.5 s at Wario's; b46, l56: its
+        jumps' dust 178 at Luigi's alone). Its decider's place, sent awake only, wakes it (w_cap.inc's coop_wkrb_take) */
+        if (((const daKrb_c *)a)->m_is_dormant != 1)
+            return 0;
+    } else
+        for (l = s_coop_world_dyn;; l++) {
+            if (!s_w.on || l->profile == 0)
+                return 0;
+            if ((l->flags & COOP_WDF_HOLD) && a->actor_id_value == l->hprof && (a->create_param & l->pmask) == l->hval)
+                break;
+        }
+    return coop_world_decides(a) ^ 1; /* (its 0 or 1: one tail for both) */
 }
 extern "C" void coop_world_dyn_hold_mask(u32 *own) {
     const CoopWorldDyn *l;

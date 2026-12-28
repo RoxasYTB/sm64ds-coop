@@ -1247,8 +1247,8 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
    Here, as a member comes into the level's session (every console sees it, a few frames apart), each school
    out goes and is born again: its spawner back to STATE_WAIT_SCHOOL_GONE (its fish go by themselves,
    is_spawner_idle; then retail's birth near a player). So every console's schools start again together. In each
-   FISH level's overlay (JRB, DDD, THI's two islands, the aquarium; the castle's hall had none left out of
-   step), its line 12 bytes, resident (coop_world/lv_pkgs.inc). ---- */
+   FISH level's overlay (JRB, DDD, THI's two islands, the aquarium, the castle's hall: below), its line 12 bytes,
+   resident (coop_world/lv_pkgs.inc). ---- */
 /* (WP-C 28/12, BOT-S3's DDD 6 in 2P on l42lean, the guest leading: a fish 1,070 apart, gaps up to 34.6 s and 66 s;
    the aquarium's 1,118 s) Their draws alike and their schools born again together are not enough: a reactive fish
    (no wanderer) swims to the nearest player and flees him as its console sees him, another's puppet a few frames
@@ -1331,7 +1331,16 @@ extern SharedFileRef *const s_fish_swim_animation_files[3]; /* (fish.cpp, reside
     }                                                                                                             \
     CoopLvPkg coop_lv##nn##_fsh = {COOP_LV_MAGIC, lv, {0, 0, 0}, 0, coop_lv##nn##_fsh_frame, 0, 0, 0,          \
                                    coop_lv##nn##_fsh_out, coop_lv##nn##_fsh_in};
-extern CoopLvPkg coop_lv08_fsh, coop_lv18_fsh, coop_lv24_fsh, coop_lv25_fsh, coop_lv30_fsh; /* (lv_pkgs.inc's lines) */
+extern CoopLvPkg coop_lv02_fsh, coop_lv08_fsh, coop_lv18_fsh, coop_lv24_fsh, coop_lv25_fsh, coop_lv30_fsh; /* (lv_pkgs.inc's lines) */
+/* (WP-C 28/12, BOT-S3's 4J on l44lean, DESYNC.md:282-284: DDD 6, LLL 1 and 3, SSL 2) In the castle's hall, as the
+   players wait for their turn to go in (arrivals 9 to 44 s apart), its aquarium's schools (area 7, ten, wanderers:
+   their swim from their own seed alone) were on some consoles only, up to 85.7 s, the players at the same places:
+   each console's own story (its entry, the session's reach then: a spawner out of the logic's view neither ends
+   its school nor makes one). Born again together at each arrival, as in the levels below (no reactive fish here
+   for their stream). */
+#pragma section coop_lv02 begin
+COOP_FSH_PKG(02, SUBLEVEL_CASTLE_1F)
+#pragma section coop_lv02 end
 #pragma section coop_lv08 begin
 COOP_FSH_PKG(08, SUBLEVEL_KAIZOKU_IRIE)
 #pragma section coop_lv08 end

@@ -5,6 +5,7 @@
    resident, read even out of its level: coop_world_pkg_evbits). In level order; several packages
    may share a level (at most COOP_LV_MAX loaded at once). */
 COOP_LV(SUBLEVEL_CASTLE_1F, coop_lv02_trap, 0) /* WP-P: the castle's trapdoor (coop_world/w_trap.inc) */
+COOP_LV(SUBLEVEL_CASTLE_1F, coop_lv02_fsh, 0)  /* WP-C (coop_cannon.cpp): the hall's aquarium, its schools born again as a member comes */
 COOP_LV(SUBLEVEL_MAIN_GARDEN, coop_lv03_boo, 0) /* WP-B3 (w_boo.inc): the cage Boo */
 #if COOP_LV_TEST
 COOP_LV(SUBLEVEL_BOMBHEI_MAP, coop_lv06_test, 0) /* (lv_test.inc: the mechanism's own test, never in a release) */

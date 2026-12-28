@@ -54,6 +54,7 @@ static void coop_wclk_rng(const dActor_c *a);
 static void coop_wclk_rng_cull(const dActor_c *a, int r);
 static void coop_wclk_carry(dActor_c *a);
 static int coop_wclk_ff(dActor_c *a, s32 e, int n);
+static int coop_wclk_bbl_on(dActor_c *a, int r); /* (OV064: LLL's lava bubbles, below) */
 /* (ARM: mods/game_actor.cpp's bl and b land here) dActor_c::before_behavior's
    gate: coop_sync_cull's (3 run, 2 stop, 0 retail's), then a CLOCK actor's
    (coop_wclk_is's test, here in place: every actor comes by), and the
@@ -69,6 +70,8 @@ extern "C" int coop_wclk_cull(dActor_c *a) {
     s_wn.hran = 1; /* (the fade's hold: the stage's actors run) */
     if (id < 384 && (g_coop_wclk_bits[id >> 5] >> (id & 31) & 1)) {
         COOP_ACTOR_TICK_HI(a) |= hi & 0xf8;
+        if (id == PROFILE_BUBBLE)
+            r = coop_wclk_bbl_on(a, r); /* (never stopped by the players' view: below) */
         if (r == 2)
             r = coop_wclk_exit(a); /* (the level-clear screen: it runs on) */
         if (s_wn.hold != 0 && !(CamBits(a) & 1) && s_wn.hpend != 255 && coop_wclk_unready(a))
@@ -390,6 +393,31 @@ static int coop_wclk_ff(dActor_c *a, s32 e, int n) {
 #pragma define_section coop_ov064 ".coop_ov064" ".coop_ov064_bss" RWX
 #pragma section coop_ov064 begin
 #pragma dont_inline on
+/* (G12 28/12, QA's eyed3-l50lean and BOT-S3's l50s/l50q, LLL 2J and 4J: a
+   bubble's flame and smoke (77, 78) on one console only, up to 2.4 s, a
+   bubble on one only up to 4.2 s, in view of the other; QA's with both in by
+   the lab's warp, no return: one just born at the fountain of (500, 0, 4850)
+   on Luigi's alone 0.93 s, 1 000 from him) the players' view is the same on
+   every console but for the other players' places and camera yaws, which come
+   late (a remote player's view is from its puppet): at its edge a fountain
+   (its MFLAG_CLIP_BEHAVIOR) ran on one console and stood on the other, no
+   update, no birth there; a bubble out of every view and 1 500 from every
+   player went at once on one (is_too_far_away_from_player: its OFF_SCREEN)
+   and lived on at the other; and a replay gave a bubble the fountain's updates
+   since its birth, not the frames (a fountain stops, its bubbles do not).
+   LLL's bubbles (its 7 fountains, no other level's) are not the view's: a
+   fountain runs every frame and its timer every update, a bubble lives its 135
+   updates, the same on every console, its phase the clock's alone (its
+   particles none where it is not drawn: coop_fx_hide). Not alone (r 0:
+   retail's gate after this), the exit screens as before (coop_wclk_exit) */
+static int coop_wclk_bbl_on(dActor_c *a, int r) {
+    if (r == 2 && COOP_WCLK_STOPPED(a)) {
+        a->m_prev_pos = a->m_pos; /* (coop_sync_cull's tail, which its stop skips) */
+        r = 3;
+    }
+    a->m_flags &= ~ACTOR_MFLAG_OFF_SCREEN;
+    return r;
+}
 static void coop_wclk_bbl_kid(const dActor_c *a, s32 g) {
     dActor_c *b;
     if (COOP_WCLK_BBL_T(a) != COOP_WCLK_BBL_WAIT || g >= COOP_WCLK_BBL_LIFE ||

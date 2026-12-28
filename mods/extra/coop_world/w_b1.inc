@@ -137,6 +137,10 @@ extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (
 extern SharedFileRef *const g_player_anim_files[196]; /* (the table's head, anim * 4 + character on to its end: coop_b1_fly) */
 extern AnimationFileRef g_y_ed_look_cam_animation_file, g_y_ed_turn_animation_file; /* (the flight lines' retail files
                                                                                       for Luigi, Wario, Yoshi) */
+extern "C" u32 g_kuppa_script_player_i_ds[COOP_MAX_PLAYERS]; /* (cutscene_script.cpp: its own players' ids, by
+                                                                 character: coop_b1_cake_yoshi) */
+extern "C" void *g_mb_segment_buffer; /* the link runtime (coop_rt.h: coop_b1_cake_yoshi) */
+#define COOP_B1_YOSHI_STEP 2 /* m_vs_yoshi_material_param per colour (daPly_c::render) */
 #define COOP_B1_FLY_CHARS 4 /* (a line's files, one per character) */
 #define COOP_B1_FLY_LINE(anim) ((SharedFileRef **)g_player_anim_files + (anim) * COOP_B1_FLY_CHARS)
 /* a player that holds one of the two flight lines' files (set_anim releases the file of the line it loaded) */
@@ -408,6 +412,31 @@ static void coop_b1_unfly(void) {
         f[i] = &g_y_ed_turn_animation_file;
     }
 }
+/* The ending's cake has a Yoshi of the script where our player is not Yoshi (CutsceneScript::find_script_player),
+   drawn with its number 0 (coop_native's opening.inc, coop_player_render): its colours were its number's plus our
+   aid's (daPly_c::render), red, yellow or out of the four (white) on one console or another (BOT-S6's s93 and s94
+   on l62). In a session, those of the session's first Yoshi by aid (each console's character as it sent it, the
+   same on every console), as a puppet's are from our player's, else the game's green; ours, where we play Yoshi,
+   keeps its own. Alone, nothing (no colour drawn there). */
+static void coop_b1_cake_yoshi(void) {
+    const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
+    daPly_c *y, *q = g_players[0];
+    int aid, me, n = 0;
+    if (q == 0 || !coop_is_active() || g_kuppa_script_player_i_ds[PLAYER_CHAR_YOSHI] == 0 ||
+        (y = (daPly_c *)dActor_c::find_with_id(g_kuppa_script_player_i_ds[PLAYER_CHAR_YOSHI])) == 0)
+        return;
+    me = rt->localAid & (COOP_MAX_PLAYERS - 1);
+    for (aid = COOP_MAX_PLAYERS - 1; aid >= 0; aid--) /* (the first by aid last) */
+        if (((aid == me ? rt->localState.character : rt->peers[aid].character) & 3) == PLAYER_CHAR_YOSHI &&
+            (aid == me || (rt->connectedMask & (1u << aid))))
+            n = aid;
+    y->m_vs_yoshi_material_param = q->m_vs_yoshi_material_param + (n - me) * COOP_B1_YOSHI_STEP; /* (render adds
+        our aid's: its number 0 while drawn) */
 }
-CoopLvPkg coop_lv01_b1 = {COOP_LV_MAGIC, SUBLEVEL_MAIN_CASTLE, {0, 0, 0}, 0, coop_b1_01::coop_b1_unfly, 0, 0, 0, 0, 0};
+static void coop_b1_01_frame(void) {
+    coop_b1_unfly();
+    coop_b1_cake_yoshi();
+}
+}
+CoopLvPkg coop_lv01_b1 = {COOP_LV_MAGIC, SUBLEVEL_MAIN_CASTLE, {0, 0, 0}, 0, coop_b1_01::coop_b1_01_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv01 end

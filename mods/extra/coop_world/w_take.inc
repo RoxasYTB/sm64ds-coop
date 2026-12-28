@@ -215,12 +215,28 @@ static void coop_wtake_frame(void) {
    speed, and the snapshot its maker puts with it (coop_wdyn_tell, before the coin ever ran: its step 0) brought none.
    The copy went up and down at its birth place while its maker's flew out: SL's Spindrift coins 305 to 443 apart for
    1.3 to 6.0 s (WP-S, l45lean), 615 apart, drawn on both screens, in 4P (l44). Its rise is each console's own: 36
-   units a frame at its init, the same everywhere */
+   units a frame at its init, the same everywhere.
+   Bit 7 (a coin's speed is 110 at most): the water still met (BGCH_DETECT_WATER, till StepProc's splash). The copy
+   is put where its maker's is, three quarters of the way: one put under the surface before its own step met it
+   never splashed, and the big splash was on its maker's screen only (BOT-S4's SL 1 2J s4zb 081842 and s4zg 092450,
+   l50lean and l51: a Spindrift's coin in the icy water, the 221 on Mario's console, 0.5 and 0.7 s; its copy 36 away
+   on Luigi's). Its maker's in the water and ours not yet: its big splash here, once (the water no longer met, as
+   StepProc leaves it). Its sound and its slow sinking are not played here (room: the copy sinks as its maker's
+   snapshots put it) */
+#include "game/actors/item/coin.h"
+#include "engine/particle/particle_engine.h"
+#define COOP_WCOIN_DRY(a) \
+    ((u32)(((const daCoin_c *)(a))->m_with_mesh_clsn.m_raycast_line.m_detect_flags & BGCH_DETECT_WATER) << 6)
 static void coop_wcoin_put(const dActor_c *a, u8 *d) {
-    d[COOP_WSNAP_POS] = (u8)(a->m_horz_speed >> 12);
+    d[COOP_WSNAP_POS] = (u8)((u32)(a->m_horz_speed >> 12) | COOP_WCOIN_DRY(a));
     coop_world_put_pos(a, d);
 }
 static void coop_wcoin_take(dActor_c *a, const u8 *d, s32 age) {
-    a->m_horz_speed = (s32)d[COOP_WSNAP_POS] << 12;
+    u32 v = d[COOP_WSNAP_POS];
+    a->m_horz_speed = (s32)((v << 25) >> 13); /* (bit 7 out) */
     coop_world_take_pos(a, d, age);
+    if (COOP_WCOIN_DRY(a) > v) { /* (ours 0x80, its maker's below: in the water) */
+        ParticleFx::EffectSystem::new_big_splash(a->m_pos.x, a->m_pos.y, a->m_pos.z);
+        ((daCoin_c *)a)->m_with_mesh_clsn.stop_detecting_water();
+    }
 }

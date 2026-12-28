@@ -115,17 +115,23 @@ extern "C" void coop_world_gone_in(int did) {
     }
     if ((u32)did >= 512)
         return;
-    /* one of those not dying here: the HIT replayed here played no death (G7b's verdict missed, or it never
-       came), and nothing will. Due at our next scan, not 60 frames on (WF 5 4J's Goomba did 69 stood 1.97 s at
-       three consoles, BOT-S1 s1zj; TTM's did 1 and 2 1.7 s at their decider, BOT-S4, both l55lean) */
-    a = coop_world_find((CoopWid)did);
-    if (a != 0 && (p = (u32)(a->actor_id_value - PROFILE_KURIBO)) < 32 && (COOP_NOLS_DIES >> p & 1) &&
-        ((const dEnemyBase_c *)a)->m_death_state == 0)
-        at = s_sync.F - COOP_NOLS_KILL_LATER;
     g_coop_nols_st[1]++;
     for (k = 0; k < s_nols_g.n; k++)
         if (s_nols_g.did[k] == did)
             return;
+    /* one of those not dying here: the HIT replayed here played no death (G7b's verdict missed, or it never
+       came), and nothing will. Due at our next scan, not 60 frames on (WF 5 4J's Goomba did 69 stood 1.97 s at
+       three consoles, BOT-S1 s1zj; TTM's did 1 and 2 1.7 s at their decider, BOT-S4, both l55lean). (B 28/12) Its
+       puff with it, as its death's end over there (spawn_coin, enemy.cpp: 290 and 291, WF 5 4J's at its killer's
+       alone, QA's EFFETS.md), on a KILL's first word only (not a tongue's: eaten there, no puff), Mr. Blizzard's
+       none (its melt and spin end with no puff) */
+    a = coop_world_find((CoopWid)did);
+    if (a != 0 && (p = (u32)(a->actor_id_value - PROFILE_KURIBO)) < 32 && (COOP_NOLS_DIES >> p & 1) &&
+        ((const dEnemyBase_c *)a)->m_death_state == 0) {
+        if (at == s_sync.F && p != PROFILE_SNOWMAN - PROFILE_KURIBO)
+            a->poof_dust();
+        at = s_sync.F - COOP_NOLS_KILL_LATER;
+    }
     if (s_nols_g.n >= 16) { /* (full: the oldest now) */
         u32 id = s_nols_g.did[0];
         coop_gone_apply((int)(id >> 5), 1u << (id & 31));

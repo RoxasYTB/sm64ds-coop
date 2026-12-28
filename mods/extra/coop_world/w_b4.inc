@@ -436,6 +436,9 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     coop_w_put16(arg + 4, (u32)(o->m_pos.x >> 12));
     coop_w_put16(arg + 6, (u32)(o->m_pos.z >> 12));
     if (o->actor_id_value == PROFILE_DONKETU) {
+        if (code == B4_KNOCK)
+            coop_b4_dk_of(w)->mis = 0; /* (our knock: the timers' rule keeps it, not its decider's knock before
+                                          it; one of the Big Bully's three: w his, no line of its own) */
         coop_b4_send_dk(w, arg, 4); /* (its decider plays it, or we decide: its knock's new state holds
                                        ours against its decider's older snapshots meanwhile, COOP_B4_DK_NEW) */
         return;

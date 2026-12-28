@@ -90,6 +90,7 @@ u16 g_coop_held_st[24]; /* (lab) */
 #define COOP_WH_SWIM_STEP_GRAB 7      /* PLAYER_SWIM_STEP_GRAB: its end writes m_held_obj unchecked */
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
 #define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
+#define COOP_WH_BMB_BASE 0x10000000 /* bob_omb.cpp's BMB_FLAGS_BASE: off in begin_respawn, on again in state5 */
 #define COOP_WH_PG_KEEP 0     /* daPgBby_c's STATE_KEEP_DISTANCE */
 #define COOP_WH_PG_VOID (-(6144 << 12)) /* daPgBby_c::check_respawn's line: a baby penguin under it fell off the level */
 #define COOP_WH_PUSH_END 8    /* frames with no push from our player: its push is over */
@@ -734,11 +735,11 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
    again), lit and not in its last frames (those a blast's, a fire's or an egg's, each console's own). A copy shown
    lights its own there (daBmb_c::light_fuse: its behavior run off screen too), its smoke and its blast as its
    decider's, and sees only then (m_notice_angle 0 at its decider's other places, coop_wh_take_pos): it hops at its
-   player as its decider's did, its dust with it. One coming back (RESPAWN, not shown) lights none: its fuse would
-   wait for its respawn, whose end stops its behavior off screen again, then smoke and go off by our player once seen
-   (G7a). Its decider sees again before each of its own places (so the console it is handed to does). (The snapshot
-   stays 11 bytes: two a world block, B. A session's end leaves a copy blind till the level is loaded again, nobody's
-   places coming) */
+   player as its decider's did, its dust with it. One coming back (RESPAWN, not shown) does not light there: its fuse
+   would wait for its respawn, whose end stops its behavior off screen again, then smoke and go off by our player once
+   seen (G7a). It comes out first, as state5 does, and lights then (coop_wh_take_pos). Its decider sees again before
+   each of its own places (so the console it is handed to does). (The snapshot stays 11 bytes: two a world block, B.
+   A session's end leaves a copy blind till the level is loaded again, nobody's places coming) */
 #define COOP_WH_BMB_NOTICE 0x2000 /* (DEG(45): daBmb_c::init_resources' m_notice_angle; its low byte 0, as 0's) */
 #define COOP_WH_BMB_FUSE (0x96 - 12) /* (BMB_FUSE_FRAMES, notice_player's, less a place's way here, the scan's turn
     and the link's: ours goes off first, where its decider's is, at most 0.4 s before. One lit later goes off when its
@@ -794,6 +795,16 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
         } else if ((lit & f[13]) != 0) {
             f[3] = 0;
             return;
+        }
+        if (lit != 0 && ((daBmb_c *)a)->m_state == COOP_WH_BMB_RESPAWN) {
+            /* its decider's out and burning, ours still back home, unseen: daBmb_c::state5 brings it out once our
+               player is 2000 away and its home off screen, each console's own. Yoshi's console had its Bob-omb out,
+               in Yoshi's mouth, its smoke there alone 1.97 s (BoB 7 4J, BOT-S1's l61lean 161406). Ours comes out as
+               state5 does (BMB_FLAGS_BASE; its MFLAG_CLIP_BEHAVIOR cleared by light_fuse just below), where its
+               decider's is, and lights */
+            ((daBmb_c *)a)->begin_walk();
+            a->m_flags |= COOP_WH_BMB_BASE;
+            f[9] = 1;
         }
         lit &= f[9]; /* (and ours shown: m_should_render, 1 or 0) */
         f[13] = (u8)lit;

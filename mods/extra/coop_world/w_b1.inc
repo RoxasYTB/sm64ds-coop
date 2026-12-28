@@ -89,6 +89,7 @@
 #include "nitro/fx/fx_trigonometry.h"    /* (FX_SinIdx: coop_b1_spit_in) */
 #include "engine/animation/frame_control.h"
 #include "audio/sound_player.h"
+#include "audio/sound_ids.h"          /* (NCS_SE_SCT_KPP_LAND: coop_b1_force) */
 #include "nitro/os/os_cache_ops.h"
 #include "nitro/hw/memory_map.h"           /* (HW_DB_OBJ_VRAM) */
 #include "engine/render/sprite_oam.h"      /* (g_oam::g_mm_spike_bomb) */

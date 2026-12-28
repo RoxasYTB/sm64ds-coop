@@ -363,10 +363,13 @@ static void coop_b1_force(daKpa_c *k, int S, u8 E) {
 #if B1_FS
     if ((from == COOP_B1_TILT) != (S == COOP_B1_TILT))
         coop_b1_tilt(k, from, S);
-    if (S == COOP_B1_TILT && (from == COOP_B1_JUMP || from == COOP_B1_RECOVER))
+    if (S == COOP_B1_TILT && (from == COOP_B1_JUMP || from == COOP_B1_RECOVER)) {
         k->spawn_boss_landing_dust_here(1); /* his landing that tilts the floor, his decider's: ours, frames behind
             it and in the air still (the fight's first jump 5 after his: coop_b1_follow), has none of its own
             (bowser_land's, act_jump's), BOT-S6's s58: 27 for 2.3 s on his decider's console alone */
+        play_bank3_sound_at(NCS_SE_SCT_KPP_LAND, &k->m_cam_space_pos); /* and its thud (bowser_land's), else heard at
+            his decider's alone (G7b's) */
+    }
 #endif
     k->m_state = S;
     k->m_step = 0;

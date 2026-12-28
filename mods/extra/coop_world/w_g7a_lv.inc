@@ -361,8 +361,16 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
         name##_mem = m; \
     }
 
-/* ======== 24 THI (huge): the fire piranha plants' star, their fireballs; its iron balls ======== */
+/* ======== 24 THI (huge): the fire piranha plants' star, their fireballs; its iron balls; its Lakitus ======== */
 #pragma section coop_lv24 begin
+/* (G7a 28/12, SYNC-AUDIT.md's 9) its Lakitus and their Spinies, RR's way (w_g7a_jgm.inc): each console's own
+   Spinies till now (as the Sunshine Isles': 260 to 650 apart in 2J, l61). Their frame ours (coop_lv24_g7a_frame),
+   their stream WP-W's package's (coop_lv24_wpw's stream_out and stream_in): no line of their own, 0 resident */
+#define G7J(x) coop_lv24_##x
+#define G7JS(x) s_g7a24_##x
+#include "coop_world/w_g7a_jgm.inc"
+#undef G7J
+#undef G7JS
 static struct {
     u8 seen, key, done, wait; /* (seen: one of them here, its star's id known) */
     s32 at[3];                /* the last one alive's place (x, y, z: no FxVec3 in a static) */
@@ -399,6 +407,7 @@ static void coop_lv24_g7a_frame(void) {
     int live = 0, out = 0;
     u32 lid = 0;
     coop_lv24_g7a_come(); /* (its iron balls at a member's arrival) */
+    coop_lv24_frame();    /* (its Lakitus and their Spinies, w_g7a_jgm.inc: each other frame, the world off too) */
     if (!coop_world_on() || s_lv24_g7a.done)
         return;
     for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a)) {
@@ -517,6 +526,19 @@ static CoopWorldDyn s_lv24_g7a_dyn[] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv24_g7a_tab = {s_lv24_g7a_dyn}; /* (WP-W's package of THI, coop_lv24_wpw: its tab) */
 #pragma section coop_lv24 end
+
+/* ======== 43 the Sunshine Isles: their Lakitus and their Spinies ======== */
+/* (G7a 28/12, SYNC-AUDIT.md's 9) RR's way (w_g7a_jgm.inc): each console's own Spinies till now (the stars' bot's
+   sunshine 2J on l61: 260 to 650 apart for 12.7, 11.0 and 5.7 s). Our package, its line in lv_pkgs.inc */
+#pragma section coop_lv43 begin
+#define G7J(x) coop_lv43_##x
+#define G7JS(x) s_g7a43_##x
+#include "coop_world/w_g7a_jgm.inc"
+#undef G7J
+#undef G7JS
+CoopLvPkg coop_lv43_g7a = {COOP_LV_MAGIC, SUBLEVEL_VS_ISLAND, {0, 0, 0}, 0, coop_lv43_frame, 0, 0, 0, coop_lv43_jugem_out,
+                           coop_lv43_jugem_in, 0};
+#pragma section coop_lv43 end
 
 /* ======== 25 THI (tiny): its iron balls ======== */
 #pragma section coop_lv25 begin

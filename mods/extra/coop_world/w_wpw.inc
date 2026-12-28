@@ -1020,9 +1020,9 @@ static void coop_lv24_wpw_frame(void) {
     }
 }
 static int coop_lv24_wpw_level_in(const CoopWorldEv *e) { return coop_lv24_g7a_level_in(e) || coop_lv24_wpw_blevel_in(e); }
-CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, coop_lv24_g7a_cls, coop_lv24_wpw_frame, 0, coop_lv24_wpw_level_in, 0, 0, 0,
-                           0, &s_lv24_g7a_tab}; /* (G7a: the plants' fireballs born shared, w_g7a_lv.inc; their star's BORN;
-                                                    their phase, their class) */
+CoopLvPkg coop_lv24_wpw = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, coop_lv24_g7a_cls, coop_lv24_wpw_frame, 0, coop_lv24_wpw_level_in, 0,
+                           coop_lv24_jugem_out, coop_lv24_jugem_in, 0, &s_lv24_g7a_tab}; /* (G7a: the plants' fireballs
+                           born shared, w_g7a_lv.inc; their star's BORN; their phase, their class; its Lakitus' stream) */
 #undef WPW_L
 #undef WPW_SW
 #undef WPW_MONO

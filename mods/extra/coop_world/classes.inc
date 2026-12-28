@@ -210,7 +210,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
        round by RR's package, lv_pkgs.inc), the ones that stand still and answer the nearest player
        none (coop_world/w_g7a_foes.inc); Mr. Blizzard: CCM's package (w_wpl.inc, coop_lv10_wpl) */
     COOP_WCLASS_WALKER(PROFILE_HUWAHUWA),
-    COOP_WCLASS_WALKER(PROFILE_MENBO),
+    /* (the Skeeter, MENBO: its class in DDD's and WDW's packages, coop_cannon.cpp, WP-C) */
     {PROFILE_PROPELLER_HEYHO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos, coop_g7a_heyho_take, coop_g7a_heyho_event}, /* (ALWAYS, G7a 27/12: it flies 2600-4800 from the others, G12's SL, SSL, TTM, RR) */
     COOP_WCLASS_WALKER(PROFILE_SPIDER),
     /* (the Snufit, YUREI_MUCHO: its class in HMC's and the cavern's packages, coop_cannon.cpp, WP-C) */

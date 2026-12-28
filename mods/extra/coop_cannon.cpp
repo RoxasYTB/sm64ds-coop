@@ -151,6 +151,7 @@
 #include "engine/math/course_random.h"
 #include "engine/math/matrix_stack.h"
 #include "game/actors/enemy/snufit.h" /* (the Snufits: their levels' packages, at the end) */
+#include "game/actors/enemy/skeeter.h" /* (the Skeeters: their levels' packages, at the end) */
 #endif
 
 #pragma thumb on /* (as the world core: half the bytes; nothing here is hot) */
@@ -1407,6 +1408,37 @@ COOP_SNF_PKG(13, SUBLEVEL_CAVE)
 #pragma section coop_lv33 begin
 COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
 #pragma section coop_lv33 end
+
+/* ---- (WP-C 28/12, B's: the Skeeters, DESYNC.md:175, 192, 284, 289, 319) The Skeeter (MENBO, skeeter.cpp): its
+   class here, out of the core's table. Its walk draws at random, and out of the logic's view its behavior stands
+   (speed 0), which one console may see and not the other: Mario's copy stood while Luigi's swam, 1,779 apart for
+   28 s (BOT-S3's DDD 6, l45lean); WDW's at two places 3.5 s, before Mario's eyes (BOT-S4). The walker's take put
+   its place and m_angle.y, but behavior() puts m_angle.y back from m_prev_angle.y each frame: between two
+   snapshots each copy swam its own way. Here its decider's heading is its own and its target's (m_target_angle_y,
+   turned to at 7 degrees a frame on land, at 22.5 at a wall on the water), and its snapshot goes out at each pass,
+   near another player or not (ALWAYS: DDD's five, WDW's four). Its line 12 bytes in each of the two levels.
+   (B: a decider whose copy stands, out of its view, sends that place at each pass, and the other's, swimming in
+   its player's view, comes back to it each time: if the bot shows it, the class's want, with COOP_WCLK_STOPPED.) ---- */
+#define COOP_MNB_PKG(nn, lv)                                                                                      \
+    static void coop_lv##nn##_mnb_take(dActor_c *a, const u8 *d, s32 age) {                                      \
+        coop_world_take_pos(a, d, age);                                                                           \
+        a->m_prev_angle.y = a->m_angle.y;                                                                         \
+        ((daMenbo_c *)a)->m_target_angle_y = a->m_angle.y;                                                        \
+    }                                                                                                             \
+    static CoopWorldClass s_lv##nn##_mnb_class = {PROFILE_MENBO, COOP_WSNAP_POS,                                 \
+                                                  COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS,            \
+                                                  coop_world_put_pos, coop_lv##nn##_mnb_take, 0, 0};              \
+    static const CoopWorldClass *coop_lv##nn##_mnb_cls(u16 profile) {                                            \
+        return profile == PROFILE_MENBO ? &s_lv##nn##_mnb_class : 0;                                              \
+    }                                                                                                             \
+    CoopLvPkg coop_lv##nn##_mnb = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_lv##nn##_mnb_cls, 0, 0, 0, 0, 0, 0, 0, 0};
+extern CoopLvPkg coop_lv18_mnb, coop_lv21_mnb; /* (lv_pkgs.inc's lines) */
+#pragma section coop_lv18 begin
+COOP_MNB_PKG(18, SUBLEVEL_WATER_LAND)
+#pragma section coop_lv18 end
+#pragma section coop_lv21 begin
+COOP_MNB_PKG(21, SUBLEVEL_WATER_CITY)
+#pragma section coop_lv21 end
 #endif
 
 #if COOP_DEBUG_LEVEL >= 0

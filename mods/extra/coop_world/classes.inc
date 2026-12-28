@@ -180,10 +180,13 @@ static void coop_world_lv_stream_in(int aid, const u8 *d, int len, s16 f) {
 static u32 coop_world_lv_evbits(void) { return s_lv_lines_ev; } /* (every line's: resident, its level loaded or not) */
 #include "coop_world/w_b4.inc" /* (WP-B4: the boss Bullies, Chief Chilly, his arena's ice) */
 
-/* the walkers: their place from their decider, their own code everywhere */
-#define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, 0}
+/* the walkers: their place from their decider, their own code everywhere, their landing dust their decider's
+   (coop_w_walker_ev, coop_dust: coop_world.cpp) */
+extern "C" void coop_w_walker_ev(dActor_c *a, const CoopWorldEv *e);
+#define COOP_WCLASS_WALKER(p) {(p), COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_world_take_pos, \
+                               coop_w_walker_ev}
 static const CoopWorldClass s_coop_world_classes[] = {
-    {PROFILE_KURIBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wkrb_take, 0,
+    {PROFILE_KURIBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos, coop_wkrb_take, coop_w_walker_ev,
      coop_wkrb_want}, /* (WP-K: no place out while it sleeps or dies, w_cap.inc; the 71 capped ones of the levels are
         all KURIBO. A copy asleep wakes at its decider's first place: B, d14) */
     COOP_WCLASS_WALKER(PROFILE_KURIBO_S),

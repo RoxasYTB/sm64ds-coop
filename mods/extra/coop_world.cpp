@@ -192,6 +192,46 @@ static void coop_w_prune(void) {
     s_w.qn = (u8)(s_w.qn - n);
 }
 
+/* ---- the walkers' landing dust (B 28/12) ----
+   dActor_c::landing_dust and huge_landing_dust (mods/game_actor.cpp: their bodies here, huge 1): a walker's (its class
+   classes.inc's walker, its event coop_w_walker_ev) its decider's only, the others' at its word (COOP_WEV_CLASS
+   COOP_WWALK_DUST), each at its own copy. Each copy ran its own retail AI between two snapshots, its own hops (a
+   Goomba's jump at its own nearest player), and made its dust at its own landings: 178 at one console alone
+   (SYNC-FX's and BOT-S6's Goomboss 2J, 0.63 s; QA's EFFETS.md). Not the Chain Chomp's (its own class, w_wan.inc),
+   nor the ..._at workers (Bowser's steps and bounces: his flight the same everywhere, WP-B1) */
+#define COOP_WWALK_DUST 1 /* (the walkers' class code) a landing's dust: arg[1] bit 0 its raycast, bit 1 the huge one */
+#pragma push
+#pragma thumb on
+static void coop_w_dust_make(dActor_c *a, int how) {
+    FxVec3 p = a->m_pos;
+    if (how & 2)
+        a->landing_dust_at(p, (how & 1) != 0); /* (the huge one: their names crossed, mods/game_actor.cpp) */
+    else
+        a->huge_landing_dust_at(p, (how & 1) != 0);
+}
+extern "C" void coop_w_walker_ev(dActor_c *a, const CoopWorldEv *e) {
+    if (e->type == COOP_WEV_CLASS && e->arg[0] == COOP_WWALK_DUST)
+        coop_w_dust_make(a, e->arg[1]);
+}
+#pragma pop
+#pragma push
+#pragma thumb off /* (the B of mods/game_actor.cpp's asm lands on it: tools/arm_only.txt) */
+extern "C" void coop_dust(dActor_c *a, bool ray, int huge) {
+    int how = (int)ray | huge << 1; /* (a bool: 0 or 1) */
+    CoopWid w = coop_world_wid(a);
+    const CoopWorldClass *c;
+    if (s_w.on && w != COOP_WID_NONE && (c = coop_world_class(a->actor_id_value)) != 0 && c->event == coop_w_walker_ev) {
+        u8 g[8]; /* (coop_w_ev reads its type's 8) */
+        if (!coop_world_decides(a))
+            return; /* (a copy: its decider's at its word) */
+        g[0] = COOP_WWALK_DUST;
+        g[1] = (u8)how;
+        coop_w_ev(COOP_WEV_CLASS, w, g);
+    }
+    coop_w_dust_make(a, how);
+}
+#pragma pop
+
 /* ---- who decides ---- */
 extern "C" u8 coop_world_authority(void) { return s_w.on ? s_w.auth : (u8)(s_w.s.me & 3); }
 extern "C" int coop_world_am_authority(void) { return coop_world_authority() == (s_w.s.me & 3); }

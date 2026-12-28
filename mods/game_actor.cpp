@@ -1153,14 +1153,14 @@ int dActor_c::spawn_ground_puff(FxVec3 *pos, int do_raycast) {
 }
 
 /* landing_dust and huge_landing_dust call each other's `...At` worker; the names
-   are imported and the ROM really is crossed (see dActor_c.h). */
-void dActor_c::landing_dust(bool do_raycast)
+   are imported and the ROM really is crossed (see dActor_c.h).
+   sm64ds-coop: their bodies are coop_dust (mods/extra/coop_world.cpp: a walker's
+   its decider's only, the others' at its word), r2 1 for the huge one. */
+extern "C" void coop_dust(dActor_c *a, bool do_raycast, int huge);
+asm void dActor_c::landing_dust(bool do_raycast)
 {
-    FxVec3 pos;
-    pos.x = m_pos.x;
-    pos.y = m_pos.y;
-    pos.z = m_pos.z;
-    huge_landing_dust_at(pos, do_raycast);
+    mov r2, #0
+    b coop_dust
 }
 
 /* Particle 0xb2 40.0 above pos, optionally first dropping pos onto the
@@ -1177,13 +1177,10 @@ void dActor_c::huge_landing_dust_at(FxVec3 &pos, bool do_raycast) {
     coop_particle_simple(PTCL_LANDING_DUST, pos.x, pos.y, pos.z);
 }
 
-void dActor_c::huge_landing_dust(bool do_raycast)
+asm void dActor_c::huge_landing_dust(bool do_raycast)
 {
-    FxVec3 pos;
-    pos.x = m_pos.x;
-    pos.y = m_pos.y;
-    pos.z = m_pos.z;
-    landing_dust_at(pos, do_raycast);
+    mov r2, #1
+    b coop_dust
 }
 
 /* As huge_landing_dust_at, with particle 0xb1 raised 90.0. */

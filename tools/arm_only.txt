@@ -100,3 +100,5 @@ _ZN10coop_b1_4014coop_b1_ring_aEP7daKpa_c
 +coop_b4_chilly_change
 # coop_world/w_wan.inc, coop_lv06_wan_frame: the BL it writes in daWanwan_c::behavior lands on it
 coop_lv06_wan_land
+# coop_world.cpp, coop_dust: the B of mods/game_actor.cpp's asm landing_dust and huge_landing_dust
+coop_dust

@@ -241,13 +241,12 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
 #define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading, arg[3] its number */
 #define COOP_B1_EV_RING      0x0b /* the Sky: his landing back on his floor's shockwave: arg[1..6] his place (x, y, z) */
-#define COOP_B1_EV_BALL      0x0c /* his floor fireball burnt its sender's player: arg[1..6] its last place (x, y, z),
-                                     arg[7] its number */
+#define COOP_B1_EV_BALL      0x0c /* his floor fireball gone short of its range's end at its sender's (its player
+                                     burnt, a wall, its floor gone): arg[1..6] its last place (x, y, z), arg[7] its
+                                     number */
 #define COOP_B1_EV_END       0x0d /* the Sky: its sender's player took the Grand Star (#63: the ending for all) */
 /* his floor fireballs (coop_b1_balls) */
 #define COOP_B1_BALLS        6    /* followed at once (three a spit's turn, five seconds each at most: two turns) */
-#define COOP_B1_BALL_GONE    224  /* units from our player: one gone there short of its range's end burnt it (King
-                                     Boo's B3_FB_GONE) */
 #define COOP_B1_BALL_NEAR    512  /* units: ours of a member's gone one's number lies within this of its place
                                      (two lags ahead of it at his decider's, at 30 a frame at most) */
 #define COOP_B1_BALL_TOLD    (-0x8000) /* its life: a member's gone one, ours goes at our next coop_b1_balls (no range

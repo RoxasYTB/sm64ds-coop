@@ -956,12 +956,12 @@ static void coop_b1_spit_in(daKpa_c *k, s16 yaw, u8 n) {
    console only (a puppet marks no object: cc.inc) and goes there with its burst (disappear_poof_dust_at: 295,
    296); elsewhere it flew on through that player's puppet to its range's end, 3 s more, its trail and sparks
    there alone (BOT-S6's s58, the Fire Sea's FPAKUN_BALL, 160, 161). As King Boo's (w_boo_big.inc): one of ours
-   gone short of its range's end, last seen near our player, burnt it and says where it was and its number
-   (COOP_B1_EV_BALL); one a member said gone (coop_b1_ball_in) goes here, at the next frame, with the burst it had
-   there;
-   one a player jumped over flies on everywhere */
+   gone short of its range's end says where it was and its number (COOP_B1_EV_BALL): near our player it burnt it,
+   elsewhere a wall or its floor gone took it here alone (BOT-S6's s93 on l62: the Sky's 295, 296 at Luigi's
+   alone 1.4 s, both players 1,400 away, Mario's ball flying on there); one a member said gone (coop_b1_ball_in)
+   goes here, at the next frame, with the burst it had there; one at its range's end goes on every console by
+   itself; one a player jumped over flies on everywhere */
 static void coop_b1_balls(const daKpa_c *k) {
-    daPly_c *me = g_players[0];
     int i;
     for (i = 0; i < COOP_B1_BALLS; i++) {
         daFPknBall_c *b;
@@ -986,14 +986,14 @@ static void coop_b1_balls(const daKpa_c *k) {
             q.y += FX32_CONST(80);
             b->disappear_poof_dust_at(q);
             b->mark_for_destruction();
-        } else if (s_b1.ball[i].life > 0 && me != 0 && vec3_dist(&me->m_pos, &q) >> 12 < COOP_B1_BALL_GONE)
+        } else if (s_b1.ball[i].life > 0)
             coop_b1_send(k, COOP_B1_EV_BALL, (const u8 *)s_b1.ball[i].p, 7); /* (its s16s in coop_b1_get16's order,
                                                                                 then its number) */
         s_b1.ball[i].id = 0;
     }
 }
-/* a member's player burnt by his floor fireball there (COOP_B1_EV_BALL): ours of its number bursts there as it
-   did and goes, not told back. Not the nearest: ours flies two lags ahead of the member's at his decider's, the
+/* a member's floor fireball of his gone short of its range's end there (COOP_B1_EV_BALL: its player burnt, or a
+   wall or its floor gone there alone): ours of its number bursts there as it did and goes, not told back. Not the nearest: ours flies two lags ahead of the member's at his decider's, the
    spit's next one nearer past a lag of 4 to 5 frames, and, ours gone already (it burnt ours too), its neighbour
    went in its place (G7b's). It goes at our next coop_b1_balls, after one update of its own: told with its spit
    (the sender's player at his mouth), ours went before its first, no trail nor sparks here, the sender's there

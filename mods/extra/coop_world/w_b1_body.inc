@@ -8,7 +8,8 @@
    step counter << 24 15 his behaviors in a session 16 his last change's lag here (his decider's
    timer in the snapshot + its age: frames from his decider's change to ours) | the longest << 16
    17 the lags' sum 18 their count 19 the last snapshot's age | the oldest << 16
-   20 coop_b1_hooks' calls sent here (bit 0 bowser_loop, 1 check_hit_mine, 2 rearm, 3 spawn_fireball) */
+   20 coop_b1_hooks' calls sent here (bit 0 bowser_loop, 1 check_hit_mine, 2 rearm, 3 spawn_fireball,
+   4 spawn_shockwave) */
 u32 g_coop_b1_st[21];
 #endif
 
@@ -48,7 +49,7 @@ static struct {
     int rng;            /* his own random number */
     daPly_c *tgt;       /* his target after his last behavior (his decider's): his fire's scatter aims at it (coop_b1_fire) */
     u8  fireEp, fireN;  /* his fires of his own (coop_b1_fire_id): the epoch of the last one, their count in it */
-    u8  at[4];          /* coop_b1_hooks' calls: their words in their callers */
+    u8  at[5];          /* coop_b1_hooks' calls: their words in their callers */
 #if COOP_DEBUG
     u8  age;            /* (the lab's) his last snapshot's age */
 #endif
@@ -760,6 +761,35 @@ static void coop_b1_spit_in(daKpa_c *k, s16 yaw) {
     k->spawn_fireball(pos, &dir, COOP_B1_SPIT_SPEED, COOP_B1_SPIT_TARGET, 0);
 }
 #endif
+#if B1_SKY
+/* act_jump_onto_stage's call of spawn_shockwave (sent here: coop_b1_hooks): his decider's ring, told to the others
+   with his place (COOP_B1_EV_RING); a copy makes none of its own. His landing back on his floor asks each console's
+   own floor under him (a piece of it: he jumps again, no ring; else a ring), and the answers were not the same
+   everywhere (BOT-S6's s55: the ring at Mario's console alone 3.0 s, its shock there too; at Luigi's, his decider's,
+   he had come down on a piece) */
+static void coop_b1_ring(daKpa_c *k) {
+    if (s_b1.on && k->unique_id == s_b1.uid) {
+        u8 p[6];
+        if (!s_b1.dec)
+            return;
+        coop_b1_put16(p, (u32)(k->m_pos.x >> 12));
+        coop_b1_put16(p + 2, (u32)(k->m_pos.y >> 12));
+        coop_b1_put16(p + 4, (u32)(k->m_pos.z >> 12));
+        coop_b1_send(k, COOP_B1_EV_RING, p, 6);
+    }
+    k->spawn_shockwave();
+}
+/* his decider's ring here (COOP_B1_EV_RING): spawn_shockwave's, at his decider's place (ours may be up: a copy that
+   came down on a piece jumps again) */
+static void coop_b1_ring_in(daKpa_c *k, const u8 *a) {
+    FxVec3 was = k->m_pos;
+    k->m_pos.x = (s32)(s16)coop_b1_get16(a) << 12;
+    k->m_pos.y = (s32)(s16)coop_b1_get16(a + 2) << 12;
+    k->m_pos.z = (s32)(s16)coop_b1_get16(a + 4) << 12;
+    k->spawn_shockwave();
+    k->m_pos = was;
+}
+#endif
 #pragma push
 #pragma thumb off /* (called by his overlay's ARM code: a BL, no change of state; tools/arm_only.txt) */
 static void coop_b1_loop_a(daKpa_c *k) { coop_b1_loop(k); }
@@ -769,6 +799,9 @@ static void coop_b1_rearm_a(daKirai_c *m) { coop_b1_rearm(m); }
 static dActor_c *coop_b1_spit_a(daKpa_c *k, const FxVec3 *pos, const Vector316 *dir, fx32 hs, fx32 ts, u32 cp) {
     return coop_b1_spit(k, pos, dir, hs, ts, cp);
 }
+#endif
+#if B1_SKY
+static void coop_b1_ring_a(daKpa_c *k) { coop_b1_ring(k); }
 #endif
 #pragma pop
 /* the BL to from in fn (its only call in his overlay) a BL to to (its word's place kept in s_b1.at[i]) */
@@ -800,6 +833,9 @@ static void coop_b1_hooks(void) {
 #if B1_FS || B1_SKY
     coop_b1_bl(3, _ZN7daKpa_c24act_spit_fire_onto_floorEv, _ZN8dActor_c14spawn_fireballERK6FxVec3PK9Vector316iij,
                (void (*)())&coop_b1_spit_a);
+#endif
+#if B1_SKY
+    coop_b1_bl(4, _ZN7daKpa_c19act_jump_onto_stageEv, _ZN7daKpa_c15spawn_shockwaveEv, (void (*)())&coop_b1_ring_a);
 #endif
     if (_ZTV11daKpaFire_c[COOP_B1_FIRE_SLOT] != coop_b1_fire) /* (his fire's vtable: retail's again at each load;
                                                                    nothing kept of it: s_b1 is cleared for a new Bowser) */
@@ -978,6 +1014,11 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
 #if B1_FS || B1_SKY
     case COOP_B1_EV_SPIT:
         coop_b1_spit_in(k, (s16)coop_b1_get16(e->arg + 1));
+        break;
+#endif
+#if B1_SKY
+    case COOP_B1_EV_RING:
+        coop_b1_ring_in(k, e->arg + 1);
         break;
 #endif
     }

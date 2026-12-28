@@ -1341,13 +1341,15 @@ extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (m
 extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
     if (s_echo)
         return;
-    s_fxev |= COOP_FXEV_DUST;
+    if (g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
+        s_fxev |= COOP_FXEV_DUST;
     ParticleFx::running_sliding_dust_at(x, y, z);
 }
 extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
     if (s_echo)
         return;
-    s_fxev |= COOP_FXEV_PUFF;
+    if (p == g_players[0])
+        s_fxev |= COOP_FXEV_PUFF;
     p->spawn_ground_puff_here(raycast);
 }
 #pragma pop

@@ -96,7 +96,10 @@ s32 g_coop_b4_dbg[8];
    by itself, or a knock of ours against its decider's older snapshots (its slide and hops keep its timer at 0, then
    10 frames to get up and its chase's first 12). After that, its decider's state and place at once, whatever the pace
    of its snapshots: they come from the core's scan, not every frame or two like a boss's, and six of them in a row
-   (COOP_B4_MIS) were seconds of its copy left where it was (did 16 at two places 450 apart for 4.8 s, on screen) */
+   (COOP_B4_MIS) were seconds of its copy left where it was (did 16 at two places 450 apart for 4.8 s, on screen).
+   A knock from its decider (CoopB4Dk.mis) is no state of ours to keep: its decider's next other state at once
+   (B4 28/12, BOT-S3's lll.1-2p 064622 on l49lean: did 16 knocked from Luigi's bumps, its copy at Mario's
+   pinned under the platform's side by them, its slide keeping its timer at 0: 2.5 s 203 off, on Luigi's screen) */
 #define COOP_B4_EASE_FAR (400 << 12)
 
 /* CoopWorldEv.arg[0] of a COOP_WEV_CLASS about one of these */
@@ -153,7 +156,8 @@ static struct {
 #define COOP_B4_DKN 24
 typedef struct CoopB4Dk {
     u16 wid;
-    u8 mis;          /* 0 (coop_b4_ots_take's *mis: an ordinary Bully's waits on its states' timers) */
+    u8 mis;          /* 1: knocked by its decider (coop_b4_ots_take's *mis: its decider's next other state taken at
+                        once, not on the states' timers), till that take */
     u8 gone;         /* 1: fallen, or sent flying (told again to a newcomer) */
 } CoopB4Dk;
 static CoopB4Dk s_b4dk[COOP_B4_DKN + 1];
@@ -218,7 +222,8 @@ static void coop_b4_ease(dActor_c *a, const u8 *d, s16 c, s32 hs, s32 age) {
     }
     ex = t.x - a->m_pos.x; ey = t.y - a->m_pos.y; ez = t.z - a->m_pos.z;
     if (coop_w_abs(ex) + coop_w_abs(ey) + coop_w_abs(ez) <= COOP_B4_EASE_FAR) {
-        ex -= ex >> 2; ey -= ey >> 2; ez -= ez >> 2; /* (three quarters now) */
+        ex -= ex >> 2; ez -= ez >> 2; /* (three quarters now; its height the whole way: a copy under a ledge, eased
+            into it, was pushed back out under it, BOT-S3's lll.1-2p 064622) */
     }
     a->m_pos.x += ex; a->m_pos.y += ey; a->m_pos.z += ez;
     a->m_prev_pos.x += ex; a->m_prev_pos.y += ey; a->m_prev_pos.z += ez;
@@ -540,7 +545,7 @@ static void coop_b4_ots_take(daOts_c *o, const u8 *d, s32 age, u8 *mis, int lock
         if (lock) {
             if (++*mis < COOP_B4_MIS)
                 return;
-        } else if (o->m_state_timer < COOP_B4_DK_NEW || d[11] < COOP_B4_DK_NEW)
+        } else if (!*mis && (o->m_state_timer < COOP_B4_DK_NEW || d[11] < COOP_B4_DK_NEW))
             return;
         t.m_state = st; /* (its state, after a few: a turn, a ledge we did not see) */
         t.m_hop_count = (u8)((d[10] >> 3) & 3);
@@ -548,8 +553,9 @@ static void coop_b4_ots_take(daOts_c *o, const u8 *d, s32 age, u8 *mis, int lock
         if (an >= B4_OTS_DEATH && an <= B4_OTS_WALK)
             o->m_anm_model.set_anim(coop_b4_bca(o, an), ANIM_LOOP, st == daOts_c::STATE_CHASE ? 0x2000 : FX32_ONE, 0);
         B4_ST(3);
-    }
-    *mis = 0;
+        *mis = 0;
+    } else if (lock)
+        *mis = 0; /* (an ordinary Bully's knock by its decider kept through the same state's snapshots) */
     coop_b4_ease(o, d, c, hs, age);
     coop_b4_ease_rest(o, ang, c, hs, vy);
 }
@@ -668,9 +674,10 @@ static void coop_b4_bully_in(daOts_c *o, const CoopWorldEv *e, CoopB4Dk *dk) {
     default:
         return;
     }
-    if (dk != 0)
-        dk->mis = 0;
-    else
+    if (dk != 0) {
+        u8 ow = coop_world_owner(dk->wid);
+        dk->mis = e->from == (ow != COOP_AID_NONE ? ow : coop_world_authority()); /* (its decider's knock) */
+    } else
         s_b4.mis = 0;
     B4_ST(5);
 }

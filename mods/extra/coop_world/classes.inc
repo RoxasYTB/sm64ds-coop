@@ -224,7 +224,13 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_GAMAGUCHI),
     COOP_WCLASS_WALKER(PROFILE_PUKUPUKU),
     COOP_WCLASS_WALKER(PROFILE_PIANO),
-    COOP_WCLASS_WALKER(PROFILE_PENGUIN_DEFENDER),
+    /* (B 28/12) SL's bridge penguin: its place from the level's authority alone, never handed over nor claimed. Its
+       round is its own count, nine steps of so far at so fast along their heading (bridge_penguin.cpp's state_walk),
+       not its place: a copy's place and facing were its decider's, its steps its own, and a nearer player's console
+       took it on from that place in its own step. Sent far too since 7e8f580 (the far crown), on 4 consoles its round
+       went on west past the bridge's end, into the void, one handover after another, the star out of reach (BOT-S4's
+       sl.1 4J, l44lean) */
+    {PROFILE_PENGUIN_DEFENDER, COOP_WSNAP_POS, 0, coop_world_put_pos, coop_world_take_pos, 0},
     {PROFILE_SANBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_pokey_put, coop_g7a_pokey_take, 0},
     {PROFILE_EYEKUN, 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_eyk_put, coop_g7a_eyk_take, coop_g7a_eyk_event},
     {PROFILE_CHOROPU, 0, COOP_WCF_NEAREST | COOP_WCF_CLAIM, 0, 0, coop_g7a_mole_event},

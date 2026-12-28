@@ -1274,11 +1274,11 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
    from the nearest player, at Wario's and Yoshi's and not at Mario's for 19.4 s) A spawner out of the logic's view
    (in 4P its reach 10/16 of retail's) neither makes its school nor ends it, and that view differs from one console
    to another at its edge. So in a session its spawners always run (`run`; not in the castle's hall: its fifty
-   fish left to the view, for the castle's heap in 4P; nor in DDD for now, its 4P peak at an arrival to measure
-   first: BOT-S3's 4P there on l47lean, a coming console out of memory for a water ring), their births (5000 from
-   the nearest player) and ends (6000) from the players alone; and the fish of a school going leave at once, their
-   own update run or not. Alone: retail's (but the spawners a session made run: they keep it till the level's next
-   load). */
+   fish left to the view, for the castle's heap in 4P; in DDD since dead's water rings in OV090 gave its overlay
+   room back, its 4P peak at an arrival measured by dead first: BOT-S3's 4P there on l47lean, a coming console out
+   of memory for a water ring), their births (5000 from the nearest player) and ends (6000) from the players
+   alone; and the fish of a school going leave at once, their own update run or not. Alone: retail's (but the
+   spawners a session made run: they keep it till the level's next load). */
 #define FSH_AWAY 1 /* (fish.cpp's STATE_WAIT_PLAYER_AWAY: its school out) */
 #define FSH_GONE 2 /* (STATE_WAIT_SCHOOL_GONE: its fish go, then its birth again) */
 #define FSH_IDLE 3 /* (fish.cpp's STATE_IDLE and STATE_FLEE: a reactive fish's) */
@@ -1296,7 +1296,7 @@ extern SharedFileRef *const s_fish_swim_animation_files[3]; /* (fish.cpp, reside
         dActor_c *a = 0, *sp;                                                                                     \
         coop_lv##nn##_fsh_mem = m;                                                                                \
         if (run ? (m & ~(1u << coop_world_me())) == 0 : add == 0) /* (alone: retail's; run 0: an arrival only,   \
-            the body before `run`, G7a 28/12: not a byte more in DDD's and the hall's overlays) */                 \
+            the body before `run`, G7a 28/12: not a byte more in the hall's overlay) */                           \
             return;                                                                                               \
         while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                          \
             if (((daFish_c *)a)->m_is_spawner != 0) {                                                             \
@@ -1401,7 +1401,7 @@ COOP_FSH_PKG(02, SUBLEVEL_CASTLE_1F, 0)
 COOP_FSH_PKG(08, SUBLEVEL_KAIZOKU_IRIE, 1)
 #pragma section coop_lv08 end
 #pragma section coop_lv18 begin
-COOP_FSH_PKG(18, SUBLEVEL_WATER_LAND, 0)
+COOP_FSH_PKG(18, SUBLEVEL_WATER_LAND, 1)
 #pragma section coop_lv18 end
 #pragma section coop_lv24 begin
 COOP_FSH_PKG(24, SUBLEVEL_TIBI_DEKA_D, 1)

@@ -536,6 +536,7 @@ CoopLvPkg coop_lv04_wpw = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_B1, {0, 0, 0}, coop_lv
 
 /* ---- 06 BoB: its purple switch (one, permanent: param 0xff00, bit 0) ---- */
 #pragma section coop_lv06 begin
+static const CoopWorldClass *coop_lv06_b4_ibl_cls(u16 profile); /* (B4: its two rolling iron balls, w_b4_lv.inc) */
 #define WPW_L(x) coop_lv06_wpw_##x
 #define WPW_SW 1
 #define WPW_SW_N 1
@@ -551,8 +552,9 @@ static void coop_lv06_wpw_frame(void) {
 CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_lv06_wpw_bcls, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0,
                            0, &s_lv06_g7a_tab}; /* (G7a: the iron balls born shared, w_g7a_lv.inc) */
 #else
-CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, 0, coop_lv06_wpw_frame, 0, coop_lv06_wpw_blevel_in, 0, 0, 0,
-                           0, &s_lv06_g7a_tab}; /* (G7a: the iron balls born shared, w_g7a_lv.inc) */
+CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_lv06_b4_ibl_cls, coop_lv06_wpw_frame, 0,
+                           coop_lv06_wpw_blevel_in, 0, 0, 0, 0, &s_lv06_g7a_tab}; /* (G7a: the iron balls born shared,
+                           w_g7a_lv.inc; B4: the two rolling ones' class) */
 #endif
 #undef WPW_L
 #undef WPW_SW

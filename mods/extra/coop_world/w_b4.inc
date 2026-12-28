@@ -43,6 +43,7 @@
 #include "game/player/player_dialog_ids.h"
 #include "game/actors/boss/chief_chilly.h"
 #include "game/actors/object/chilly_arena_ice.h"
+#include "game/actors/object/rolling_iron_ball.h" /* (w_b4_lv.inc: BoB's two rolling iron balls) */
 #include "engine/collision/terrain_query_ground.h"
 #include "engine/collision/surface_params.h"
 #include "engine/file/shared_file_ref.h"

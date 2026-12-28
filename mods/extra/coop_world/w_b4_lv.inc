@@ -251,3 +251,36 @@ static CoopLvTab s_lv19_b_tab = {s_lv19_b_dyn};
 CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_b4_cls, coop_lv19_b4_frame, 0,
                           coop_lv19_g7a_level_in, 0, 0, 0, 0, &s_lv19_b_tab}; /* (G7a's key 0x58: the snowman; B's tab) */
 #pragma section coop_lv19 end
+
+#pragma section coop_lv06 begin
+/* ======== 6 BoB: its two rolling iron balls (IRONBALL, variant 1: free_roll) ======== */
+/* (B4 28/12, DESYNC 324: BoB's star 7 in 2J, BOT-S1's s1u) The level's own two (param 0x0f01, death ids 5 and 6)
+   had no class: each console rolled its own from its own load (a member back after a death: his at their start),
+   told nothing, two places 297-840 apart for up to 29.6 s, drawn on a screen in one of those. Their place, speed
+   and heading now come from the level's authority alone, at the scan's turn as for any class. Flags 0: never handed
+   over, so the spawners, which this class covers too, stay the authority's, and it alone makes their balls
+   (w_g7a_lv.inc). The spawners and their born balls (path_slope, then roll_off) get nothing: want, and take for a
+   born ball's first snapshot (coop_wdyn_tell). The heading goes in m_angle.y's bytes: a ball's turn is its
+   m_prev_angle.y (a wall's bounce, rolling_iron_ball.cpp:418-475) and it never reads m_angle. The speed goes into
+   m_speed, which its roll goes on from. Its line: WP-W's BoB package's cls (w_wpw.inc) */
+static int coop_lv06_b4_ibl_want(const dActor_c *a) { return ((const daIbl_c *)a)->m_variant == da_ibl_kind_free_roll; }
+static void coop_lv06_b4_ibl_put(const dActor_c *a, u8 *d) {
+    coop_world_put_pos(a, d);
+    coop_w_put16(d + 6, (u16)a->m_prev_angle.y);
+}
+static void coop_lv06_b4_ibl_take(dActor_c *a, const u8 *d, s32 age) {
+    s16 ry = a->m_angle.y;
+    if (!coop_lv06_b4_ibl_want(a))
+        return;
+    coop_world_take_pos(a, d, age);
+    a->m_prev_angle.y = a->m_angle.y;
+    a->m_angle.y = ry;
+    a->m_speed.x = (s32)(s8)d[8] << 12;
+    a->m_speed.y = (s32)(s8)d[9] << 12;
+    a->m_speed.z = (s32)(s8)d[10] << 12;
+    a->m_horz_speed = vec3_horz_len(&a->m_speed);
+}
+static CoopWorldClass s_lv06_b4_ibl = {PROFILE_IRONBALL, COOP_WSNAP_POS, 0, coop_lv06_b4_ibl_put, coop_lv06_b4_ibl_take, 0,
+                                       coop_lv06_b4_ibl_want};
+static const CoopWorldClass *coop_lv06_b4_ibl_cls(u16 profile) { return profile == PROFILE_IRONBALL ? &s_lv06_b4_ibl : 0; }
+#pragma section coop_lv06 end

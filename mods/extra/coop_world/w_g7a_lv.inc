@@ -549,7 +549,8 @@ COOP_G7A_IBL_COME(coop_lv06_g7a_come) /* (WP-W's frame of BoB calls it) */
 /* ======== 22 TTM: its iron balls (its one spawner, param 0x20, as the tiny island's), our package ======== */
 #pragma section coop_lv22 begin
 COOP_G7A_IBL_BORN(coop_lv22_g7a_ibl)
-static CoopWorldDyn s_lv22_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv22_g7a_ibl), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+/* (B 28/12, G7a's OK) its Monty Moles' rocks (w_rock.inc) */
+static CoopWorldDyn s_lv22_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv22_g7a_ibl), COOP_ROCK_LINE(22), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv22_g7a_tab = {s_lv22_g7a_dyn};
 COOP_G7A_IBL_COME(coop_lv22_g7a_come) /* (its frame) */
 CoopLvPkg coop_lv22_g7a = {COOP_LV_MAGIC, SUBLEVEL_HIGH_MT, {0, 0, 0}, 0, coop_lv22_g7a_come, 0, 0, 0, 0, 0, 0, &s_lv22_g7a_tab};

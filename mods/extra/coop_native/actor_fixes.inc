@@ -1319,11 +1319,22 @@ static void coop_cut_sticks(void) {
    (its m_prev_angle.x says it: only this puts one on a copy), as change_state leaves a player (a balloon's height:
    coop_g7a_powers puts it back after, in coop_fx_echo). Not flat in st_swim_main's entry step: at most 15 frames
    into the water, its pitch ahead of its owner's that much */
-extern daPly_c::MachineState st_swim, st_land;
+extern daPly_c::MachineState st_swim, st_land, st_fly;
 extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (mods/particle_tracker_contents.cpp) */
+#include "engine/particle/particle_engine.h"
+#include "engine/particle/particle_effect_ids.h"
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
     u8 *s = &g_active_player_slot;
+    if (st == (u32)&st_fly) { /* sm64ds-coop (1.4): a copy's flight trail (BOT-S6's Rainbow 2P, 209 on its owner's
+                                 console alone): st_fly_main's PTCL_FLY_BODY, in its m_particle1, each frame its speed
+                                 is 40 or more, update_fly_motion's from its speeds as its truth's carry them (its
+                                 vertical and horizontal ones its speed by its pitch); not its direction (no pitch) */
+        s32 h = p->m_horz_speed >> 8, v = p->m_speed.y >> 8;
+        if (h * h + v * v >= 640 * 640)
+            p->m_particle1 = ParticleFx::EffectSystem::New(p->m_particle1, PTCL_FLY_BODY, p->m_pos.x, p->m_pos.y,
+                                                           p->m_pos.z, 0, 0);
+    }
     if (st == (u32)&st_swim) {
         *s = (u8)slot;
         p->update_swim_pitch();

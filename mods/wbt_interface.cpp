@@ -187,8 +187,8 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
    (coop_echo_pound), its tongue stopped
    at the player it meets and that hit shown (coop_echo_tongue), its run's dust (update_run_dust, from its
-   run animation), its steps' sand, snow or flowers (play_landing_effects, coop_echo_probe) and its water's splash,
-   surface and bubbles. They draw from
+   run animation), its steps' sand, snow or flowers (play_landing_effects, coop_echo_probe), its water's splash,
+   surface and bubbles, and its balloon's bursts and sound as it turns into one and back. They draw from
    the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
    dash's boost dust and the run dust as it lands (its owner's stick, touch screen and
    dash button), its steps' sounds. */
@@ -280,12 +280,12 @@ static void coop_echo_pound(daPly_c *p) {
 #define COOP_ECHO_WET ((u8 *)(sWbtBssTail + 0x4c))  /* [aid]: 1 from its copy's st_swim till it is out of the water */
 extern int g_sub_sound_id, g_water_height;
 extern int clps_is_water(int *);
-#define COOP_ECHO_NONE ((s32)0x80000000) /* (player_states.cpp's PLY_NO_FLOOR_Y) */
-/* (probe_surfaces' probes at a copy, which runs none: its floor from 160 above it, its sound type back, or its
-   water from 300 above it, its surface back; none (deeper in its water too): COOP_ECHO_NONE) */
-static s32 coop_echo_probe(daPly_c *p, int water) {
+/* (probe_surfaces' probes at a copy, which runs none: its floor from 160 above it, its sound type back (none: 0),
+   or its water from 300 above it, its surface put in g_water_height (none, deeper in its water too: kept), 0 back) */
+static int coop_echo_probe(daPly_c *p, int water) {
     dBgCh_Gnd rg;
     VecFx32 v; /* (not an FxVec3: its inline destructor, camera_teardown.o's in the link, not this unit's) */
+    int r = 0;
     v.x = p->m_pos.x;
     v.y = p->m_pos.y + (water ? FX32_CONST(300) : FX32_CONST(160));
     v.z = p->m_pos.z;
@@ -294,14 +294,19 @@ static s32 coop_echo_probe(daPly_c *p, int water) {
         rg.stop_detecting_ordinary();
     }
     rg.set_obj_and_pos(*(const FxVec3 *)&v, p);
-    if (!rg.detect_clsn() || (water && !clps_is_water((int *)&rg.surface)))
-        return COOP_ECHO_NONE;
-    return water ? rg.clsn_y : rg.surface.clps.get_sound_type();
+    if (rg.detect_clsn()) {
+        if (!water)
+            r = rg.surface.clps.get_sound_type();
+        else if (clps_is_water((int *)&rg.surface))
+            g_water_height = rg.clsn_y;
+    }
+    return r;
 }
 /* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
-    int a = aid & 3, puff = 0, dust = 0, air = COOP_ECHO_AIR[a];
+    int a = aid & 3, dust = 0, air = COOP_ECHO_AIR[a], ball = p->m_is_balloon; /* (coop_g7a_powers put it: its
+                                                                                    owner's, last frame) */
     u32 was = COOP_ECHO_ST[a], anim = p->m_char_file_base >> 2;
     u32 fl = coop_g7a_expose(p, aid, st);
     dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
@@ -315,18 +320,17 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
         int land = was == (u32)&st_jump || was == (u32)&st_fall || was == (u32)&st_long_jump ||
                    was == (u32)&st_side_flip || was == (u32)&st_wall_jump || was == (u32)&st_spin ||
                    was == (u32)&st_small_launch_up;
-        if (st != was)
-            puff = st == (u32)&st_land || ((st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide) && land) ||
-                   (!p->m_is_airborne && (st == (u32)&st_hurt ||
-                                          (st == (u32)&st_walk && air && (land || was == (u32)&st_punch_kick))));
-        else if (!p->m_is_airborne)
-            puff = st == (u32)&st_thrown ? h != 0      /* (st_thrown_main: each frame it slides, landed) */
-                                         : st == (u32)&st_hurt && air; /* (hit in the air: its phase 0 lands) */
+        if (st != was) {
+            if (st == (u32)&st_land || ((st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide) && land) ||
+                (!p->m_is_airborne && (st == (u32)&st_hurt ||
+                                       (st == (u32)&st_walk && air && (land || was == (u32)&st_punch_kick)))))
+                p->spawn_mega_landing_puff();
+        } else if (!p->m_is_airborne && ((st == (u32)&st_thrown && h != 0) || /* (st_thrown_main: each frame it slides, landed) */
+                                         (st == (u32)&st_hurt && air)))     /* (hit in the air: its phase 0 lands) */
+            p->spawn_mega_landing_puff();
     }
     COOP_ECHO_AIR[a] = p->m_is_airborne;
     COOP_ECHO_ST[a] = st;
-    if (puff)
-        p->spawn_mega_landing_puff();
     if (st == (u32)&st_thrown || st == (u32)&st_butt_slide || st == (u32)&st_stomach_slide ||
         st == (u32)&st_slide_kick || st == (u32)&st_crouch)
         p->play_slide_sound_and_dust();
@@ -400,15 +404,22 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
         coop_echo_pound(p);
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
         coop_echo_tongue(p, m);
+    if ((fl ^ ball * COOP_WPLY_BALLOON) & COOP_WPLY_BALLOON) {
+        /* (init_balloon_mario's bursts and sound as its owner turns into a balloon, end_balloon's as it is back: its
+           owner's m_is_balloon from coop_g7a_expose, 0 or 1, a new copy's 0: none as it shows in a level. Not the
+           power-up music, its owner's) */
+        u32 i;
+        for (i = PTCL_BALLOON_POWER_A; i <= PTCL_BALLOON_POWER_B; i++)
+            ParticleFx::EffectSystem::new_simple(i, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
+        Audio::play_bank0(NCS_SE_PT_BALOON_CHG + ball, p->m_cam_space_pos); /* (NCS_SE_PT_BALOON_RET next to it) */
+    }
     if (st == (u32)&st_swim || p->m_is_in_shallow_water) {
         /* (its water: probe_surfaces' from 300 above it, kept deeper down, in its own slot of g_water_height
            (coop_water_height_in put it in place for its update, coop_water_height_out keeps it). Swimming
            (st_swim_main): check_water_entry's splash as it comes in from out of the water, its surface effect
            while its head is out (update_swim_water_surface), its bubbles from its head under; wading, on the
            ground: behavior's surface effect) */
-        s32 y = coop_echo_probe(p, 1);
-        if (y != COOP_ECHO_NONE)
-            g_water_height = y;
+        coop_echo_probe(p, 1);
         if (st != (u32)&st_swim) {
             if (!p->m_is_airborne)
                 p->spawn_water_surface_effect(h);
@@ -424,7 +435,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
     }
     if (st != (u32)&st_swim && p->m_pos.y + FX32_CONST(70) > g_water_height)
         COOP_ECHO_WET[a] = 0; /* (out of its water: above its surface, as when it walks out of it, st_walk; none known
-                                 (COOP_ECHO_NONE: a level's load) out too) */
+                                 (WATER_HEIGHT_NONE, a level's load) out too) */
     if (st == (u32)&st_dizzy_stars || (st == (u32)&st_hurt && (fl & COOP_WPLY_DIZZY))) {
         p->m_particle1 = (s32)ParticleFx::EffectSystem::New(p->m_particle1, PTCL_DIZZY_STARS,
             v.x << 3, (v.y << 3) + FX32_CONST(80), v.z << 3, 0, 0);
@@ -521,10 +532,9 @@ void coop_fix_life_icon(void) {
     }
 }
 #pragma thumb off
-/* (never run) what is left of the 28 bytes the red Yoshi's own scale colours took in coop_fix_life_icon (16 to
+/* (never run) what is left of the 28 bytes the red Yoshi's own scale colours took in coop_fix_life_icon (20 to
    coop_fx_echo's copy effects): a mods/ unit keeps its retail size, and its neighbours their places */
 asm void coop_fix_life_icon_pad(void) {
-    mov r0, r0
     mov r0, r0
     mov r0, r0
 }

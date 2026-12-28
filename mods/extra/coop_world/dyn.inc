@@ -21,4 +21,10 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        authority's (its fire a cap or a coin by its own closest player), a copy at its place on the others; its
        take is w_cap.inc's (coop_wcap_race, the TAKEN event: the taker's puppet puts it on) */
     {PROFILE_OBJ_MARIO_CAP, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0xff, 0x0b, 0, 0, 0, 0},
+    /* (WP-S 28/12, the coordinator, BOT-S6's g5mips on l50: the key at its catcher's alone, 11.8 s) a rabbit's key: made
+       by its rabbit's decider, its catcher's console (w_mips.inc: the rabbit claimed at its catch), its flight and its
+       taker's hands there; the others' copy at its place, held (HOLD, any param: no update where not decided, so no
+       flight, no taking, no reward, talk or jingle there; drawn still, coop_sync_render_flags), its place its catcher's
+       snapshots (classes.inc), gone 2 frames after its DESPAWN (its taker's talk over) */
+    {PROFILE_OBJ_MIP_KEY, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_HOLD, 2, 0, 0, 0, 0, 0, PROFILE_OBJ_MIP_KEY, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

@@ -30,9 +30,10 @@
 #include "engine/model/model_animated.h"
 #include "engine/model/model_dual_anim.h"
 #include "nitro/os/os_cache_ops.h"
+#include "game/actors/enemy/piranha_fireball.h" /* (a burning copy's ball: coop_g7a_expose) */
 
 extern SharedFileRef *const g_player_anim_files[196];
-extern daPly_c::MachineState st_swim, st_ground_pound;
+extern daPly_c::MachineState st_swim, st_ground_pound, st_burn_fire;
 extern daPly_c::MachineState st_crouch, st_crawl, st_butt_slide, st_stomach_slide, st_dive, st_sweep_kick, st_slide_kick;
 
 #if COOP_DEBUG /* (the lab's counters) */
@@ -246,6 +247,14 @@ extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
     if (st == (u32)&st_swim) /* (its owner's m_is_underwater is 1 there, st_swim_init's till st_swim_main's way out;
                                 its word may come a frame after its state: in swim, not under water, never) */
         fl |= COOP_WPLY_UNDERWATER;
+    else if (st == (u32)&st_burn_fire) { /* (its owner burning: a Fly Guy's ball that met it there went out, burnt
+            or not, daFPknBall_c::behavior's. Its copy here burns no puppet: the nearest goes out as it comes by, at its
+            own end's poof. Its variant 1 only, the Fly Guy's (w_g7a_foes.inc: coop_g7a_heyho_shot); 0 and 4 drop
+            something at that end) */
+        daFPknBall_c *b = (daFPknBall_c *)p->closest_with_actor_id(PROFILE_FPAKUN_BALL);
+        if (b != 0 && b->m_variant == 1 && vec3_dist(&b->m_pos, &p->m_pos) < FX32_CONST(150))
+            b->m_max_distance = 0;
+    }
     coop_g7a_powers(p, fl);
     {
         u32 g = fl ^ COOP_WPLY_NO_BODY, k;

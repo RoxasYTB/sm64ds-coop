@@ -42,7 +42,8 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        its own code's there, its place its class's snapshots (classes.inc: the common position one), its take
        coop_world_take's (mods/coin.cpp's coop_star_collect), a copy taken elsewhere gone by its TAKEN (w_star.inc).
        Past its DESPAWN (taken here: its maker's gone by our TAKEN) a copy here lives 254 frames: ours taking it
-       ends by its own code, our count at its give 1-2 s on (state_collect_talk). Not shared: its fall in a pit
-       (the copies, no marker there, go; its maker's back on a free marker, at its console alone) */
-    {PROFILE_SILVER_STAR, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_OURS, 255, 0, 0, 0, 0x100, 0x100, 0, 0, 0, 0},
+       ends by its own code, our count at its give 1-2 s on (state_collect_talk). Its fall in a pit: back on a free
+       marker, the copy's its own (its born, w_star.inc), then on its maker's by its maker's snapshots */
+    {PROFILE_SILVER_STAR, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_OURS, 255, 0, coop_wps_sdrop_born, 0,
+     0x100, 0x100, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

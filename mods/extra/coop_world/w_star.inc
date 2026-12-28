@@ -421,6 +421,14 @@ static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
     s->untrack_star(s->m_marker_slot);
     s->kill_and_track_in_death_table();
 }
+/* (WP-S 28/12, the coordinator: its fall in a pit) the silver star a hurt drops, our copy of another's (made: its
+   dyn.inc line's): a free marker of its own, as its maker's has (drop_star's seek_new_marker; gate 1: no number; none
+   free, none, as there), so its own fall in a pit puts it back on a marker (return_to_home) and not out, its maker's
+   snapshots then on its maker's */
+static void coop_wps_sdrop_born(dActor_c *a, dActor_c *, int made) {
+    if (made)
+        ((daStar_c *)a)->seek_new_marker(0, 1);
+}
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     u32 idf = e->arg[1];
     FxVec3 p;

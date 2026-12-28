@@ -438,18 +438,26 @@ extern "C" int coop_wclk_shift(dActor_c *a, int n) {
    so the far ones too) a CLOCK actor's snapshot now? Its lag only changes
    when one copy stood still and the other ran: once every 256 frames (8 s)
    each, staggered by its id (the scan comes by every few frames), every 64
-   while a member is new here (its first 20 s); 2 a frame at most (the
-   others' places), none while nobody else is here. A session's first frames
-   (a member came: the session begins again, F from 0) are the newcomer's
-   fade in, which waits for the phase of each one in its view: the burst's
-   (coop_wclk_burst) */
+   while a member is new here (its first 20 s), at each pass of the scan in
+   its first 4 s; 2 a frame at most (the others' places), none while nobody
+   else is here. A session's first frames (a member came: the session begins
+   again, F from 0) are the newcomer's fade in, which waits for the phase of
+   each one in its view: the burst's (coop_wclk_burst). A member back in the
+   level (after a death, or out and in again) has no burst, the session going
+   on: its fade in waits 1 s at most, and a phase sent once every 64 frames
+   came up to 2 s late (BoB's bridge lift at another height 1.2 s, BOT-S1,
+   l41lean); every 8 its first 4 s, it comes in a pass of the scan */
 static u32 coop_w_dist2(const dActor_c *a, int aid); /* (coop_world.cpp, after its classes) */
-static u32 coop_wclk_others(void) { /* 0: nobody else here, 63: a member new here (its first 20 s), 255: others */
-    u32 m = 0;
+static u32 coop_wclk_others(void) { /* 0: nobody else here, 7: a member in its first 128 frames here (4 s), 63: its first
+                                       600 (20 s), 255: others */
+    u32 m = 0, l;
     int k;
     for (k = 0; k < 4; k++)
-        if (k != (s_w.s.me & 3) && coop_w_has(k) && m != 63)
-            m = s_w.inL[k] < 600 ? 63 : 255;
+        if (k != (s_w.s.me & 3) && coop_w_has(k)) {
+            l = s_w.inL[k] < 128 ? 7 : s_w.inL[k] < 600 ? 63 : 255;
+            if (m == 0 || l < m)
+                m = l;
+        }
     return m;
 }
 static int coop_wclk_want(const dActor_c *a) {

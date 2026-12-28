@@ -600,29 +600,25 @@ extern "C" char _ZN19daPropeller_Heyho_c12st_fire_mainEv[], _ZN8dActor_c14spawn_
 #define COOP_ARM_BL_BIT 0x01000000u /* b -> bl */
 #include "game/actors/enemy/piranha_fireball.h"
 /* st_fire_main's spawn_fireball (the only call we take: coop_g7a_heyho_hook checks its bl), with its
-   arguments, for ours and a copy. Its ball at a player another console runs (its puppet here; ours is
-   g_players[0]) burns nobody here, so it went round that puppet till its 1 500 flown (BOT-S4's TTM 2J on
-   l51: 3.4 s at Luigi's copy on Mario's console, gone at once on Luigi's, which it burnt). Here it goes out
-   where it meets that player, with its distance's poof (never later than retail's) */
-static void coop_g7a_heyho_shot(dActor_c *a, const FxVec3 *pos, const Vector316 *rot, const daPly_c *p) {
-    daFPknBall_c *b = (daFPknBall_c *)a->spawn_fireball(*pos, rot, FX32_CONST(30), FX32_CONST(10), 1);
-    s32 d;
-    if (b != 0 && p != 0 && p != g_players[0] && (d = vec3_dist(&b->m_pos, &p->m_pos)) < b->m_max_distance)
-        b->m_max_distance = d;
+   arguments, for ours and a copy: retail's ball. At a player another console runs (its puppet here; ours is
+   g_players[0]) it burns nobody here and goes round that puppet till its 1 500 flown, as there round a
+   player it missed; one that burnt it goes out here once its puppet burns (coop_g7a_expose: BOT-S4's TTM
+   2J on l51, 3.4 s round Luigi's copy at Mario's). Cut where it met that puppet, it went out at a player it
+   missed there (BOT-S4's TTM 2J on l56: 5 balls 1.0-2.4 s at Luigi's alone) */
+static void coop_g7a_heyho_shot(dActor_c *a, const FxVec3 *pos, const Vector316 *rot) {
+    a->spawn_fireball(*pos, rot, FX32_CONST(30), FX32_CONST(10), 1);
 }
 /* (st_fire_main's call, by coop_g7a_heyho_fire) ours spits and tells whom it aimed at; a copy, nothing */
 static void coop_g7a_heyho_spit(dActor_c *a, const FxVec3 *pos, const Vector316 *rot) {
     CoopWid w = coop_world_wid(a);
-    daPly_c *p = 0;
     if (s_w.on && w != COOP_WID_NONE) {
         int aid;
         if (!coop_world_decides(a))
             return; /* (a copy: its decider's word spits here) */
-        p = a->closest_player(); /* (st_fire_main's aim) */
-        aid = coop_world_aid_of(p); /* (-1 for none) */
+        aid = coop_world_aid_of(a->closest_player()); /* (st_fire_main's aim; -1 for none) */
         coop_g7a_foe_send(w, COOP_G7A_HEYHO_FIRE, (u32)(aid < 0 ? 4 : aid) | (u32)(u16)rot->y << 8);
     }
-    coop_g7a_heyho_shot(a, pos, rot, p);
+    coop_g7a_heyho_shot(a, pos, rot);
 }
 /* a copy: its decider's place and heading. take_pos sets m_angle.y, but the Fly Guy flies by
    m_prev_angle.y and copies it back over m_angle.y each frame (fly_guy.cpp:217), and its wander turns it
@@ -644,7 +640,7 @@ static void coop_g7a_heyho_event(dActor_c *a, const CoopWorldEv *ev) {
     p = ev->arg[1] < 4 ? coop_world_player(ev->arg[1]) : 0;
     if (p != 0)
         r.x = vec3_vert_angle(&a->m_pos, &p->m_pos);
-    coop_g7a_heyho_shot(a, &a->m_pos, &r, p);
+    coop_g7a_heyho_shot(a, &a->m_pos, &r);
 }
 #pragma thumb off /* (st_fire_main's bl lands here: ARM, tools/arm_only.txt) */
 /* (its hs, ts, cp: 30, 10, 1, coop_g7a_heyho_shot's; st_fire_main drops what it returns) */
@@ -818,7 +814,11 @@ static void coop_g7a_mole_event(dActor_c *a, const CoopWorldEv *ev) {
         m->m_has_turn = 0;
         if (p != 0 && p->actor_id_value == PROFILE_CHOROPU)
             p->m_has_turn = 1;
-    } else if (ev->arg[0] == COOP_G7A_MOLE_UP && ev->arg[3] == m->m_times_hit) { /* (else a hit came first: a late word) */
+    } else if (ev->arg[0] == COOP_G7A_MOLE_UP) {
+        m->m_times_hit = ev->arg[3]; /* (its decider's count, knock_underground's 1-up's. Not a test: a count apart
+            here, a newcomer's mole from 0 or a hit played on one side only, dropped every word after it, and the mole
+            came up on its decider's screen alone: TTM's 5th, BOT-S4's 2J on l55 and l56, its 41 and 42 at Mario's
+            alone. What a word late after a hit here costs: one look round up here, its leap back) */
         m->m_angle.y = (s16)v;
         if (m->m_state != da_choropu_st_emerge) /* (coming up here already: the word of a decider that took it meanwhile) */
             COOP_G7A_MOLE_GO_UP(m) = 1;

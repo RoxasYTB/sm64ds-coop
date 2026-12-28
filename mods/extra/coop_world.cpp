@@ -589,6 +589,19 @@ static void coop_w_announce(void) {
         }
     }
 }
+void death_table_set_bit(int id); /* (retail, stage_scene.cpp: none for id < 0, no bound above) */
+/* (B 28/12, after d130e00's KILL at once) on_turn_into_egg at player_states.cpp's three sites where our Yoshi's
+   mouth ends what it holds (release_held_and_mouth_objs, the egg, player_turn_mouthful_into_egg's swallow). One it
+   ends with no death bit (mark_for_destruction alone: the Crazed Crate, the Pokey, the Fwoosh, a Scuttlebug, a
+   Spiny, an Ukiki, a baby penguin, a Goomba with a cap) went here alone: no KILL told the others, their copy stood
+   on. Its bit now, as kill_and_track_in_death_table's: the nols scan tells its KILL (at once there, the tongue's
+   ~did: coop_world_gone_in), gone here and there till the level's next load. (did >> 9: past the 512 a level's
+   row holds, a placed one's never, one born -1) */
+extern "C" void coop_world_egg(dActor_c *a, daPly_c &p) {
+    a->on_turn_into_egg(p);
+    if (a->should_be_killed && ((u32)a->m_death_table_id >> 9) == 0)
+        death_table_set_bit(a->m_death_table_id);
+}
 /* (nols.inc) our session left for another one in this level (a merge, frame.inc): what we knew of
    it goes as at its end, the world on (the next one's members: coop_w_members) */
 extern "C" void coop_world_restart(void) {

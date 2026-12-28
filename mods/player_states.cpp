@@ -2080,6 +2080,9 @@ int daPly_c::has_no_cap() {
     return m_has_no_cap != 0;
 }
 
+extern "C" void coop_world_egg(dActor_c *a, daPly_c &p); /* (sm64ds-coop, mods/extra/coop_world.cpp: its on_turn_into_egg,
+    and the death bit of an object it ends with none: our Yoshi's three sites below, the mouth emptied, the egg, the swallow) */
+
 /* Empties both hands: drops the held object (clear_held_obj_queue, release_held_actor) and, with arg
  * 0, clears Yoshi's mouth: resets the mouth anim, spits a swallowed player out through
  * be_spit_out, or hands any other object on_turn_into_egg (code 0 from on_yoshi_try_eat leaves it in
@@ -2101,7 +2104,7 @@ void daPly_c::release_held_and_mouth_objs(int arg) {
             ((daPly_c *)obj)->be_spit_out();
             (this->m_state_flags) &= ~2;
         } else {
-            obj->on_turn_into_egg(*this);
+            coop_world_egg(obj, *this);
         }
     }
     this->m_obj_in_mouth = 0;
@@ -13621,7 +13624,7 @@ int daPly_c::st_swallow_main() {
                 ((daPly_c *)(void *)m_obj_in_mouth)->turn_into_yoshi_egg();
                 Audio::play_char_voice(0, NCS_SE_PT_YOSSY_EGG, m_cam_space_pos);
             } else {
-                mouth_obj->on_turn_into_egg(*this);
+                coop_world_egg(mouth_obj, *this);
                 void *q = m_obj_in_mouth;
                 if (((dActor_c *)q)->on_yoshi_try_eat() != 1 &&
                     (unsigned short)(m_state_flags & PLAYER_SF_FIRE_IN_MOUTH) == 0) {
@@ -14127,7 +14130,7 @@ void player_turn_mouthful_into_egg(daPly_c &player) {
     }
     player.clear_no_control();
     mouth_actor = player.m_obj_in_mouth;
-    mouth_actor->on_turn_into_egg(player);
+    coop_world_egg(mouth_actor, player);
     if (player.is_state(st_yoshi_power)) {
         player.change_state(st_walk);
     }

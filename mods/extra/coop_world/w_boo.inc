@@ -496,7 +496,13 @@ static void coop_lv12_word(daTrs_c *t, int dead) {
         t->md_cc_ac_pos_c.flags |= DCC_DISABLED; /* its death as its killer's hit (get_attack_status, begin_defeat) */
         t->m_talk_player = by;
         t->m_boo_flags.hit_by_param3_player = 0;
+        /* (B 28/12) its coin's maker this Boo, its decider's alone (its killer's: CLAIM): played here from the
+           level's frame, no actor's process runs, the coin was each console's own (a blue one at the 3 others
+           6.9 s, its killer's taken, BBH 4J, BOT-NAV's all45 on l62). Here the others' spawn gives 0 (ONE), their
+           copy its decider's at its place, its take gone for all (dyn.inc's BLUE_COIN line) */
+        coop_world_parent_set((dActor_c *)t);
         t->begin_defeat();
+        coop_world_parent_set(0);
         t->m_state_timer = 0;
         return;
     }

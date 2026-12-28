@@ -128,11 +128,13 @@ extern "C" void coop_world_gone_in(int did) {
        none (its melt and spin end with no puff) */
     a = coop_world_find((CoopWid)did);
     if (a != 0 && a->actor_id_value == PROFILE_STARBASE) {
-        /* (B 28/12) a star's base: its star taken there, its collect (its glass, its sparks 300-302, hidden) and
-           its death bit set, left alive. Its KILL here its collect too, never its end (it stood at its taker's
-           alone 14.3 s, BITFS 1, BOT-NAV; its sparks at one console 1.0 s, Goomboss 2 in 2J, s92: l61), hidden
-           here as there. One hidden already: nothing */
-        if (((daStarBase_c *)a)->m_bits.visible)
+        /* (B 28/12) a star's base: its star taken there, its death bit set, left alive, never its end here (it
+           stood at its taker's alone 14.3 s, BITFS 1, BOT-NAV). A glass box (m_state != 0, a silver set's too)
+           collected there (its glass, its sparks 300-302, hidden): its collect here too (its sparks at one
+           console 1.0 s, Goomboss 2 in 2J, s92: l61). A ground base (m_state 0: a coin star's, power_star.cpp's
+           collect only tracks it) stays shown there: here too (hidden here alone 12.2 s, sparks 1.0 s, Goomboss 1
+           in 2J, BOT-NAV on l62). One hidden already: nothing */
+        if (((daStarBase_c *)a)->m_state != 0 && ((daStarBase_c *)a)->m_bits.visible)
             ((daStarBase_c *)a)->collect();
         return;
     }

@@ -320,7 +320,10 @@ static void coop_lv12_mgr_stop(void) {
    (MAKE, PLACE), and its born (made 1) marks it as its spawner does: its spawner (its count; cleanup_resources
    counts its end there) and its merry-go-round (is_trap_occupied). Its decider is then its maker's console (no claim,
    no give: the core's), its chase eased to it by the class's snapshots, its death the HIT replayed. A member who
-   comes to the level after a birth is not told it (the core's rule): it gets the ones born after ---- */
+   comes is not told the ones born before (the core's rule), and the ones its console made before it went (dead,
+   its level again) stay elsewhere as its, frozen, it has them no more (BOT-S2's b43 on l52: 40 to 50 s, two Boos
+   its spawner's count kept): when a member comes, they go on every console, no death counted, and its spawner's
+   decider makes them again for all (coop_lv12_frame) ---- */
 #define B3_SPAWNER 3      /* TRS_VARIANT_CHILD_SPAWNER (the merry-go-round's) */
 #define B3_MGR_BOO 0xfff1 /* TRS_SPAWN_HIGH_BITS | 1: update_child_spawner's Boo */
 static daTrs_c *coop_lv12_spawner_of(void) {
@@ -676,13 +679,23 @@ static const CoopWorldClass *coop_lv12_cls(u16 profile) {
 }
 static void coop_lv12_frame(void) {
     dActor_c *a = 0;
+    int come;
     coop_lv12_resend(); /* (a session on or not: the members it saw last) */
     coop_lv12_mgr();    /* (alone too: no jump when a session begins) */
     if (!coop_world_on())
         return;
+    come = coop_lv12_w.rsT == B3_RESYNC_DELAY - 1; /* (a member came this frame: coop_lv12_resend's) */
     while ((a = dActor_c::find_with_actor_id(PROFILE_TERESA, a)) != 0)
-        if (B3_LIVE(a) && ((daTrs_c *)a)->m_variant == B3_HUNT && coop_world_wid(a) != COOP_WID_NONE)
-            coop_lv12_hunt((daTrs_c *)a); /* (no death id: a capped Boo's dormant copy, its console's own) */
+        if (B3_LIVE(a)) {
+            if (((daTrs_c *)a)->m_variant == B3_HUNT && coop_world_wid(a) != COOP_WID_NONE)
+                coop_lv12_hunt((daTrs_c *)a); /* (no death id: a capped Boo's dormant copy, its console's own) */
+            else if (come && (a->create_param & 0xffff) == B3_MGR_BOO) {
+                ((daTrs_c *)a)->m_spawner_id = 0; /* (no death at its spawner: cleanup_resources) */
+                a->mark_for_destruction();
+            }
+        }
+    if (come)
+        s_lv12_sdec = 0; /* (its spawner's count again from the Boos here, its spawns held: coop_lv12_spawner) */
     while ((a = dActor_c::find_with_actor_id(PROFILE_BOSS_TERESA, a)) != 0)
         if (B3_LIVE(a)) {
             coop_lv12_big_pre((daTrs_c *)a);

@@ -429,7 +429,16 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     r->told &= (u8)(here | 1u << me); /* (one gone from here: told again when back, its copy asleep there) */
     if ((here & ~r->told) && r->anchorOk && dec == me && st != COOP_WPH_OS_DORMANT)
         coop_wph_owl_tell(r);
-    r->st = (u8)coop_wph_owl_st(o);
+    k = coop_wph_owl_st(o);
+    if ((r->st == COOP_WPH_OS_TALK) != (k == COOP_WPH_OS_TALK) && coop_world_decides((const dActor_c *)o)) {
+        /* its talk begun or over at its decider: its snapshot first in this frame's record, not at its scan's next
+           pass (s47, the host talking: its copy 0.75 s on its way first, the host's pass long, two picks a frame; the
+           claim above is read before it there, the events first) */
+        u8 d[COOP_WPH_OWL_SNAP];
+        coop_wph_owl_put((const dActor_c *)o, d);
+        coop_world_snap_now(w, d, COOP_WPH_OWL_SNAP);
+    }
+    r->st = (u8)k;
 }
 
 /* ======== the cage's Ukiki (daMky_c): its cage follows it on each console; Tall, Tall Mountain's overlay ======== */

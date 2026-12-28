@@ -95,6 +95,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_KING_INTRO_WAIT 1     /* INTRO_STEP_WAIT */
 #define B3_KING_INTRO_TALK 2     /* INTRO_STEP_START_TALK */
 #define B3_KING_TALKING 3        /* INTRO_STEP_CAMERA_TO_PLAYER: his talk begun */
+#define B3_KING_PLACED 6         /* INTRO_STEP_PAUSE: his place set (INTRO_STEP_WAIT_MIRROR_FADE: by his talker's) */
 #define B3_OPACITY_FULL 0xff     /* TRS_OPACITY_FULL */
 #define B3_KING_WARP_FRAMES 120  /* TRS_UPDATE_KEY_BOO_HIT_RELOCATE_TIMER_FRAMES */
 #define B3_KING_HOLD 16          /* (frames: a timer of ours kept above 0 while the authority's runs) */
@@ -135,6 +136,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3F_SKIP   64 /* King Boo: a member's fight begun while ours was not yet in his intro: skipped there */
 #define B3F_TALK  128 /* King Boo: his intro's talk begun here, out (B3_KEY_KING_TALK: the cinematic ours) */
 #define B3F_OVER   2  /* King Boo: his defeat's talk over, ours out or a member's in (B3_KEY_KING_OVER; a hunt Boo's B3F_WORD) */
+#define B3F_AT     4  /* King Boo: his intro's place out (B3_KEY_KING_AT; a small Boo's B3F_TAKEN) */
 #define B3_KILLER(t) ((t)->pad_5d6[1]) /* its killer's aid (B3F_WORD) */
 #define B3_BOOKF(b) ((b)->pad_44a[0]) /* a book switch's: 1 its push is known (ours sent, or theirs played) */
 #define B3_SHELFF(s) ((s)->pad_13e[0]) /* the bookshelf's: 1 its opening went out */
@@ -150,6 +152,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_KEY_KING_IN  0x36 /* King Boo's fight begun on a member's console (his intro over): arg[1] aid */
 #define B3_KEY_KING_TALK 0x37 /* King Boo's intro begun on a member's console (its talk): arg[1] aid, his intro its */
 #define B3_KEY_KING_OVER 0x38 /* King Boo's defeat's talk over on a member's console: arg[1] aid (the others' keys fall) */
+#define B3_KEY_KING_AT  0x39 /* King Boo's intro place on his talk's console (WAIT_MIRROR_FADE's): arg[1..2] x, arg[3..4] z */
 #define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
 #define B3_LV_EYE_BLINK 0x51 /* (COOP_WEV_LEVEL on a Mr. I's wid: its level's packages' level_in) its decider's
                                 begins the blink before a shot: arg[1] at that player (aid), arg[2..3] facing (w_boo_eye.inc) */

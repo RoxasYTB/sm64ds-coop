@@ -134,7 +134,7 @@ static void COOP_WPZ(fix)(void) {
             COOP_WPZ(s).refP = (u16)Q;
             COOP_WPZ(s).refT = COOP_ACTOR_TICK(q);
         }
-        if (n < -COOP_WCLK_SHIFT_MAX || (n < 0 && g_coop_fade_hold != 0))
+        if ((n < -COOP_WCLK_SHIFT_MAX || (n < 0 && g_coop_fade_hold != 0)) && (COOP_WPZ(s).st != 0 || !COOP_WPZ(s).touched))
             n += COOP_WPZ_CYCLE; /* (a piece ahead whose wait would be past COOP_WCLK_SHIFT_MAX frames goes on round its
                                     cycle: COOP_WCLK_RUNS a frame shared by every CLOCK actor (COOP_WCLK_BUDGET), its 14
                                     pieces one after the other, k x (650 - |n|) / 48 frames for k in view, a wait |n| for
@@ -145,6 +145,10 @@ static void COOP_WPZ(fix)(void) {
                                     threshold) */
         if (n > COOP_WCLK_SHIFT_MAX)
             n = COOP_WCLK_SHIFT_MAX; /* (the rest next frame: its tick set back at once, a piece reads only what is left) */
+        else if (n < -COOP_WCLK_SHIFT_MAX)
+            n >>= 2; /* (WP-S's guard: a piece touched, no reward yet (st 0), waits as before, a quarter of |n| now; a round
+                        would pass its home before the authority's, our copy giving the reward first, our pieces home
+                        till its GO, up to 650 updates on, the reward no longer at the same time everywhere) */
         coop_wclk_shift(q, (int)n);
     }
 }

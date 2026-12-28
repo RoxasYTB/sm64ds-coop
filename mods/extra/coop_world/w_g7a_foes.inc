@@ -84,20 +84,7 @@ static void coop_g7a_foe_send(CoopWid w, u8 key, u32 v) {
     coop_world_send(&e);
 }
 
-/* ---- the Pokey: its lowest segment's place ---- */
-static dActor_c *coop_g7a_pokey_foot(const dActor_c *a) {
-    const daSanbo_c *s = (const daSanbo_c *)a;
-    int k;
-    for (k = 0; s->m_next_segment != 0 && k < COOP_G7A_POKEY_SEGS; k++)
-        s = s->m_next_segment;
-    return (dActor_c *)s;
-}
-static void coop_g7a_pokey_put(const dActor_c *a, u8 *d) {
-    coop_world_put_pos(coop_g7a_pokey_foot(a), d);
-}
-static void coop_g7a_pokey_take(dActor_c *a, const u8 *d, s32 age) {
-    coop_world_take_pos(coop_g7a_pokey_foot(a), d, age);
-}
+/* (the Pokey: SSL's package, w_g7a_lv.inc) */
 
 /* ---- Mr. I: a copy falls by its decider's word ---- */
 static void coop_g7a_eyk_put(const dActor_c *a, u8 *d) {

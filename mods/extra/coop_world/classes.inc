@@ -225,7 +225,7 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_PUKUPUKU),
     COOP_WCLASS_WALKER(PROFILE_PIANO),
     /* (SL's bridge penguin, PENGUIN_DEFENDER: a CLOCK profile since l47, w_clock.inc's list, its tick in phase) */
-    {PROFILE_SANBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_pokey_put, coop_g7a_pokey_take, 0},
+    /* (the Pokey, SANBO: its class in SSL's package, w_g7a_lv.inc, G7a) */
     {PROFILE_EYEKUN, 1, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_g7a_eyk_put, coop_g7a_eyk_take, coop_g7a_eyk_event},
     {PROFILE_CHOROPU, 0, COOP_WCF_NEAREST | COOP_WCF_CLAIM, 0, 0, coop_g7a_mole_event},
     /* G6 (puppets standing on objects, w_ride.inc): the seesaws' tilt from

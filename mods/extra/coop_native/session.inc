@@ -819,8 +819,10 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
 #if COOP_NOLS
     /* (d19) its floor a wind (probe_surfaces', each frame) where check_ground_events reads it: try_enter_wind_carry's
        flow up and loop sound this frame on its console, out of st_wind_carry too (metal, mega, on the ground) and
-       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng */
-    o->pad = p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update;
+       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng.
+       Bit 1 (218): its stick at 0.875 or more, update_run_dust's test, its copies' run dust by it (coop_puppet_behavior) */
+    o->pad = (p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update) |
+             (g_controller_inputs[0].mag >= FX32_CONST(0.875)) << 1;
 #else
     o->pad = 0;
 #endif

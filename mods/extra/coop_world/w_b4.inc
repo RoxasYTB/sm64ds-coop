@@ -90,6 +90,13 @@ s32 g_coop_b4_dbg[8];
 #define COOP_B4_HOT   30   /* frames of a snapshot every frame after a change */
 #define COOP_B4_LOCK  12   /* frames our own answer holds against the authority's older snapshots */
 #define COOP_B4_MIS    6   /* the authority's snapshots in another state: its state put here */
+#define COOP_B4_DK_NEW 12  /* (B4 28/12, DESYNC's LLL star 1 in 4J on l45q, BOT-S3's lll.1-4p 034912) an ordinary
+   Bully's copy in another state than its decider's snapshot keeps its own while either state is newer than this, in
+   frames (its m_state_timer, d[11] for its decider's): a turn or a chase one side began first and the other follows
+   by itself, or a knock of ours against its decider's older snapshots (its slide and hops keep its timer at 0, then
+   10 frames to get up and its chase's first 12). After that, its decider's state and place at once, whatever the pace
+   of its snapshots: they come from the core's scan, not every frame or two like a boss's, and six of them in a row
+   (COOP_B4_MIS) were seconds of its copy left where it was (did 16 at two places 450 apart for 4.8 s, on screen) */
 #define COOP_B4_EASE_FAR (400 << 12)
 
 /* CoopWorldEv.arg[0] of a COOP_WEV_CLASS about one of these */
@@ -146,7 +153,7 @@ static struct {
 #define COOP_B4_DKN 24
 typedef struct CoopB4Dk {
     u16 wid;
-    u8 mis;          /* its decider's snapshots in another state, in a row */
+    u8 mis;          /* 0 (coop_b4_ots_take's *mis: an ordinary Bully's waits on its states' timers) */
     u8 gone;         /* 1: fallen, or sent flying (told again to a newcomer) */
 } CoopB4Dk;
 static CoopB4Dk s_b4dk[COOP_B4_DKN + 1];
@@ -424,8 +431,8 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     coop_w_put16(arg + 4, (u32)(o->m_pos.x >> 12));
     coop_w_put16(arg + 6, (u32)(o->m_pos.z >> 12));
     if (o->actor_id_value == PROFILE_DONKETU) {
-        coop_b4_send_dk(w, arg, 4); /* (its decider plays it, or we decide: its line's mis holds ours
-                                       against its decider's older snapshots meanwhile) */
+        coop_b4_send_dk(w, arg, 4); /* (its decider plays it, or we decide: its knock's new state holds
+                                       ours against its decider's older snapshots meanwhile, COOP_B4_DK_NEW) */
         return;
     }
     coop_b4_send(w, arg, 4);
@@ -511,8 +518,8 @@ static void coop_b4_bully_put(const dActor_c *a, u8 *d) {
     d[10] = (u8)((t.m_state & 7) | (t.m_hop_count & 3) << 3 | coop_b4_ots_anim(o) << 5);
     d[11] = (u8)(o->m_state_timer > 255 ? 255 : o->m_state_timer);
 }
-/* toward its decider's snapshot: *mis its snapshots in another state in a row; lock: a boss's (our
-   answer held while s_b4.lock runs) */
+/* toward its decider's snapshot: a boss's (lock: our answer held while s_b4.lock runs) state after *mis
+   of its snapshots in another state in a row, an ordinary Bully's once neither state is new (COOP_B4_DK_NEW) */
 static void coop_b4_ots_take(daOts_c *o, const u8 *d, s32 age, u8 *mis, int lock) {
     daOts_c::BullyTail &t = o->tail();
     s32 st = d[10] & 7, an = d[10] >> 5, hs = (s32)(s8)d[8] << 12, vy = (s32)(s8)d[9] << 12;
@@ -530,7 +537,10 @@ static void coop_b4_ots_take(daOts_c *o, const u8 *d, s32 age, u8 *mis, int lock
     }
     if (st != t.m_state) {
         B4_ST(15);
-        if (++*mis < COOP_B4_MIS)
+        if (lock) {
+            if (++*mis < COOP_B4_MIS)
+                return;
+        } else if (o->m_state_timer < COOP_B4_DK_NEW || d[11] < COOP_B4_DK_NEW)
             return;
         t.m_state = st; /* (its state, after a few: a turn, a ledge we did not see) */
         t.m_hop_count = (u8)((d[10] >> 3) & 3);

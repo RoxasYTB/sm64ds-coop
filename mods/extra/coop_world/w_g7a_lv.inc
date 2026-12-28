@@ -98,7 +98,76 @@ static void coop_lv16_g7a_tor_take(dActor_c *a, const u8 *d, s32 age) {
 }
 static CoopWorldClass s_lv16_g7a_tor = {PROFILE_TORNADO, 16, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS,
                                         coop_lv16_g7a_tor_put, coop_lv16_g7a_tor_take, 0, 0};
-static const CoopWorldClass *coop_lv16_g7a_cls(u16 profile) { return profile == PROFILE_TORNADO ? &s_lv16_g7a_tor : 0; }
+/* ---- (G7a 28/12, l49) the Pokey (SANBO, pokey.cpp), out of the core's table: SSL's alone (its four). Its head
+   is the level's object, its place its lowest segment's (the one that walks). Its body, born of it, has no wid: a
+   segment knocked off (punch, kick, fire: STATE_KNOCKBACK; Yoshi's tongue: IN_MOUTH; a mega: MEGA_KILL) went at
+   the hitter's console only, the Pokey whole elsewhere in view. Its body grows back (update_leader: under a
+   middle one's gap at once, the foot's 90 frames on), so its length shows a hit a frame at most. Its decider's
+   place says how many of its segments are out of its chain (theirs its root, m_root_pos, the head's) and whether
+   one was its foot (none under it), in its angle's 3 low bits (8 in 65 536 of a turn: 11 bytes still, two in a
+   world block). A copy knocks off as many of its own, the foot or the one just above it, away from its nearest
+   player (the hitter's puppet: Wario's farther), and its body grows back as there. Neither twice: its head's
+   m_timer (a leader's sprout count, unread while stacked, set again by enter_leader) keeps the count it
+   answered, and its own out of its chain count too (one that console's decider knocked off before it handed
+   it over). (A hit by a copy's player is not passed on: the nearest player's console decides, the hitter's) */
+#define COOP_G7A_PKY_KNOCKBACK 2 /* (pokey.cpp's STATE_KNOCKBACK) */
+extern daPly_c *g_closest_player_cache; /* (closest_player's answer, its actor's: 0 before each update) */
+static dActor_c *coop_g7a_pokey_foot(const dActor_c *a) {
+    const daSanbo_c *s = (const daSanbo_c *)a;
+    int k;
+    for (k = 0; s->m_next_segment != 0 && k < COOP_G7A_POKEY_SEGS; k++)
+        s = s->m_next_segment;
+    return (dActor_c *)s;
+}
+/* its segments out of its chain here (0-3) | 4 if one was its foot */
+static u32 coop_lv16_g7a_pky_gone(const daSanbo_c *h) {
+    dActor_c *b = 0;
+    u32 n = 0;
+    while ((b = dActor_c::find_with_actor_id(PROFILE_SANBO_BODY, b)) != 0) {
+        const daSanbo_c *s = (const daSanbo_c *)b;
+        if ((0x2cu >> (s->m_state & 31) & 1) != 0 && s->m_root_pos.x == h->m_root_pos.x &&
+            s->m_root_pos.z == h->m_root_pos.z) { /* (KNOCKBACK 2, IN_MOUTH 3, MEGA_KILL 5) */
+            if ((n & 3) != 3)
+                n++;
+            if (s->m_next_segment == 0)
+                n |= 4;
+        }
+    }
+    return n;
+}
+static void coop_lv16_g7a_pky_put(const dActor_c *a, u8 *d) {
+    coop_world_put_pos(coop_g7a_pokey_foot(a), d);
+    d[6] = (u8)((d[6] & ~7) | coop_lv16_g7a_pky_gone((const daSanbo_c *)a));
+}
+static void coop_lv16_g7a_pky_take(dActor_c *a, const u8 *d, s32 age) {
+    daSanbo_c *h = (daSanbo_c *)a, *s, *t;
+    u32 g = d[6] & 3, k, j;
+    if ((0x11u >> (h->m_state & 31) & 1) != 0) { /* (STACKED 0, STACKED_GROWING 4: its body under it) */
+        k = coop_lv16_g7a_pky_gone(h) & 3;
+        if (k < h->m_timer)
+            k = h->m_timer;
+        for (; k < g; k++) {
+            for (j = 0, t = s = h; s->m_next_segment != 0 && j < COOP_G7A_POKEY_SEGS; j++)
+                t = s, s = s->m_next_segment;
+            if (s == h)
+                break;
+            if (t != h && !(d[6] & 4))
+                s = t; /* (the one just above its foot) */
+            g_closest_player_cache = 0;
+            if ((s->m_hit_actor = s->closest_player()) == 0)
+                break;
+            s->change_state(COOP_G7A_PKY_KNOCKBACK);
+        }
+        g_closest_player_cache = 0; /* (worked out again for whoever asks next) */
+        h->m_timer = (u8)g;
+    }
+    coop_world_take_pos(coop_g7a_pokey_foot(a), d, age);
+}
+static CoopWorldClass s_lv16_g7a_pky = {PROFILE_SANBO, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM,
+                                        coop_lv16_g7a_pky_put, coop_lv16_g7a_pky_take, 0, 0};
+static const CoopWorldClass *coop_lv16_g7a_cls(u16 profile) {
+    return profile == PROFILE_TORNADO ? &s_lv16_g7a_tor : profile == PROFILE_SANBO ? &s_lv16_g7a_pky : 0;
+}
 #pragma section coop_lv16 end
 
 /* ======== 13 HMC: the star rock, its launchers ======== */

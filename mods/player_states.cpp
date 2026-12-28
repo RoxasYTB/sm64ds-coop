@@ -189,6 +189,8 @@
 #define FIND_EAT_TARGET_ANGLE DEG(50)
 #define PLAYER_ATTACK_HIT_MASK 0x27fe0
 #define STAR_DROP_SPAWN_PARAM 16
+#define STAR_DROP_SILVER_SPAWN_PARAM 0x110 /* (sm64ds-coop, WP-S 28/12) bit 8 its own (power_star.cpp reads 0x7f, 0xf0 and
+                                              0xf only): every console's copy of it (coop_world/dyn.inc) */
 #define HURT_WORK_ANIM_MASK 0xf
 #define HURT_WORK_VARIANT_MASK 0xf0
 #define SLEEP_BUBBLE_POP_FRAME 59
@@ -15268,7 +15270,7 @@ int daPly_c::drop_star() {
         if (IsVsMode())
             spawned = spawn(da_ply_actor_star, STAR_DROP_SPAWN_PARAM, pos, 0, this->m_area_id, -1);
         else
-            spawned = spawn(da_ply_actor_silver_star, STAR_DROP_SPAWN_PARAM, pos, 0, this->m_area_id, -1);
+            spawned = spawn(da_ply_actor_silver_star, STAR_DROP_SILVER_SPAWN_PARAM, pos, 0, this->m_area_id, -1);
 
         if (spawned != 0) {
             ((daStar_c *)spawned)->seek_new_marker(this, 0);

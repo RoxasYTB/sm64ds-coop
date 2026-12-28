@@ -35,4 +35,14 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        (param 4 as well, question_block.cpp's spawn_prize_bob_omb: a cap block with its cap lost, prize 7): its
        maker the block, the authority's, as its coins; its call site tests 0 before its chase and its fuse (G7b) */
     {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, 0, 0, 0xffff, 4, 0, 0, 0, 0},
+    /* (WP-S 28/12, the coordinator: WP-H's st2, Sunshine Isles in 2P on l55lean, the silver star a hit made it drop
+       at its taker's alone, 84.7 s) the silver star our player's hurt drops (daPly_c::drop_star, its param's bit 8:
+       STAR_DROP_SILVER_SPAWN_PARAM there; the others' silver stars 0x10, a block's 0x10-0x1f): ours (OURS: our
+       player's own, its hurter's code running under water), the others' copy at its place and course. Its bounces
+       its own code's there, its place its class's snapshots (classes.inc: the common position one), its take
+       coop_world_take's (mods/coin.cpp's coop_star_collect), a copy taken elsewhere gone by its TAKEN (w_star.inc).
+       Past its DESPAWN (taken here: its maker's gone by our TAKEN) a copy here lives 254 frames: ours taking it
+       ends by its own code, our count at its give 1-2 s on (state_collect_talk). Not shared: its fall in a pit
+       (the copies, no marker there, go; its maker's back on a free marker, at its console alone) */
+    {PROFILE_SILVER_STAR, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_OURS, 255, 0, 0, 0, 0x100, 0x100, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

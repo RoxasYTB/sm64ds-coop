@@ -238,7 +238,9 @@ enum { /* (enum, not macros: B3's and WP-D's code under #ifdef COOP_WDF_ONE / CO
     COOP_WDF_PLACE = 0x08, /* the copy takes the PLACE's course (m_prev_angle.y) */
     COOP_WDF_DEAD  = 0x10, /* elsewhere it is born dead (the default with no ONE: a call site that writes in it) */
     COOP_WDF_HOLD  = 0x20, /* its launcher (hprof, hval) not run where it is not decided (an unseen one: no model) */
-    COOP_WDF_AUTH  = 0x40  /* a maker each console has its own (no wid: a butterfly): the level's authority makes it */
+    COOP_WDF_AUTH  = 0x40, /* a maker each console has its own (no wid: a butterfly): the level's authority makes it */
+    COOP_WDF_OURS  = 0x80  /* (WP-S 28/12) ours whatever code runs: our player's own (the silver star its hurt drops,
+                              daPly_c::drop_star, inside its hurter's call under water: st_hurt_water_init) */
 };
 typedef struct CoopWorldDyn {
     u16 profile;      /* the child's actor_id_value (0 ends a table) */

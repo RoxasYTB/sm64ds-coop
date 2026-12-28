@@ -276,7 +276,8 @@ static const CoopWorldClass s_coop_world_classes[] = {
        snapshot, no owner (each console runs them; what a player does to them
        goes out as WP-S's events: these about the object, the rest the level's) */
     {PROFILE_STAR, 0, 0, 0, 0, coop_wps_ev},
-    {PROFILE_SILVER_STAR, 0, 0, 0, 0, coop_wps_ev},
+    {PROFILE_SILVER_STAR, COOP_WSNAP_POS, COOP_WCF_DYN, coop_world_put_pos, coop_world_take_pos, coop_wps_ev}, /* (WP-S 28/12:
+       the one a hurt drops, born (dyn.inc), its place its maker's; the level's own no snapshot, no owner) */
     {PROFILE_STAR_SWITCH, 0, 0, 0, 0, coop_wps_ev},
     /* WP-T, the NPCs' talks (coop_world/w_talk.inc): each talk its talker's
        console's, the NPC busy elsewhere, its reward out once by event. No

@@ -74,7 +74,7 @@ extern "C" int coop_world_dyn_spawn(u32 prof, u32 param, s16 did, u16 *parent) {
     int aid;
     CoopWid pw;
     if (!s_w.on || s_wd.making || did >= 0 || (l = coop_wdyn_line(prof, param)) == 0 || (l->flags & COOP_WDF_KEEP) ||
-        (p = coop_wdyn_parent()) == 0)
+        (p = (l->flags & COOP_WDF_OURS) ? (dActor_c *)g_players[0] : coop_wdyn_parent()) == 0)
         return 0; /* (not shared, or the core's own copy) */
     aid = coop_world_aid_of(p); /* (a player's: its console makes it) */
     pw = aid >= 0 ? (CoopWid)COOP_WID_PLY(aid) : coop_world_wid(p);

@@ -954,12 +954,20 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    Pokey in SSL's package, classes.inc and w_g7a_foes.inc, 96 less; WP-S's DDD rings and THI's
    fire plants' star, SYNC-FX's run dust, WP-C's reactive fish and WP-B3's King Boo, their
    overlays or 0): 4 and 24.
+   24 more in lean and 20 less in release for l50's 376 bytes less before _dadd in lean and 332
+   in release (dead's dead code out of the build and five Bullies' functions in OV064, 864 less
+   in lean and 820 in release; SYNC-FX's copy's leaves, 152 more; G12's CLOCK through the
+   level-clear screen, 72 more, and LLL's lava bubbles, 16 more; G5's Bob-omb fuse, 56 more;
+   G7a's map heads, 52 more; dead's CLOCK replay guard, 52 more; WP-K's born coins' speed, 44
+   more, and capped Goomba's id, 8 more; WP-S's cannon circle, 24 more; WP-L's LLL grid, 8 more;
+   WP-C's butterflies and fish, WP-S's DDD rings, SYNC-FX's foam and WP-B3's King Boo, their
+   overlays or 0; 4 more than their sum in both, by the build): 28 and 4.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

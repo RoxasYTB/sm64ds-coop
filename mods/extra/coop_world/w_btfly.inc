@@ -25,6 +25,8 @@
 #define BTF_FOLLOW 2
 #define BTF_HOME 3
 #define BTF_FOLLOW_R FX32_CONST(1200) /* (update_follow_player's: past this from its home, flat, it goes back) */
+#define BTF_FOLLOW_DY FX32_CONST(1000) /* (update_wait's 1000: no wake for a player that far above or below) */
+extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (0 before each behavior) */
 typedef int (*BtfBehavior)(daBtfly_c *);
 extern "C" BtfBehavior _ZTV9daBtfly_c[]; /* (ov100: its class's vtable) */
 #endif
@@ -33,19 +35,39 @@ static BtfBehavior BTF(retail); /* (its level's: retail's behavior, ov100 loaded
 /* (WP-C, coordinator 28/12, BOT-S1's WF: a butterfly at Luigi's feet on his console, at its home on Mario's, 8.3 s)
    Retail's swarm butterfly wakes at 1000 (3D), goes home past 1200 from its home (flat), and keeps going home while
    a player is within 3000: a threshold one console crossed a few frames before the other (a puppet a few frames
-   late) left them in two states for as long as the player stayed. Here, waiting or going home, it follows again as
-   soon as the nearest player is within 1200 of its home (flat), its follow's own test: one state for one place of
-   the players, on every console (each one's flight from there its own, a few frames apart). */
+   late) left them in two states for as long as the player stayed. Here it follows while the nearest player to its
+   home is within 1200 of it flat (its follow's own test) and less than 1000 above or below it (the coordinator 28/12:
+   as retail's wake, never up to a player far above), and goes home otherwise, waiting, going home or following: one
+   state for one place of the players, on every console (each one's flight from there its own, a few frames apart). */
 static void BTF(follow)(daBtfly_c *b) {
     daPly_c *p;
     FxVec3 d;
-    if (b->m_state != BTF_WAIT && b->m_state != BTF_HOME)
-        return;
+    s32 x, y, z;
+    int near;
+    if ((u32)(b->m_state - BTF_WAIT) > (u32)(BTF_HOME - BTF_WAIT))
+        return; /* (the swarm's three states only: a released one's are its own) */
+    x = b->m_pos.x; /* (G7b: the nearest to its home, as update_follow_player asks, not to where it flies back now: */
+    y = b->m_pos.y; /*  update_return_home's answer, in the cache, is from there) */
+    z = b->m_pos.z;
+    b->m_pos.x = b->m_home_pos.x;
+    b->m_pos.y = b->m_home_pos.y;
+    b->m_pos.z = b->m_home_pos.z;
+    g_closest_player_cache = 0;
     p = b->closest_player();
+    g_closest_player_cache = 0;
+    b->m_pos.x = x;
+    b->m_pos.y = y;
+    b->m_pos.z = z;
     if (p == 0)
         return;
     vec3_sub(&d, &b->m_home_pos, &p->m_pos);
-    if (vec3_horz_len(&d) > BTF_FOLLOW_R)
+    near = vec3_horz_len(&d) <= BTF_FOLLOW_R && d.y < BTF_FOLLOW_DY && d.y > -BTF_FOLLOW_DY;
+    if (b->m_state == BTF_FOLLOW) {
+        if (!near)
+            b->m_state = BTF_HOME; /* (update_follow_player's own way home) */
+        return;
+    }
+    if (!near)
         return;
     if (b->m_state == BTF_WAIT)
         b->m_prev_angle.y = vec3_horz_angle(&b->m_pos, &p->m_pos); /* (update_wait's: its heading to the player) */

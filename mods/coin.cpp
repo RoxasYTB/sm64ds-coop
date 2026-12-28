@@ -535,7 +535,12 @@ int daCoin_c::check_player_hit() {
  *   them, its blob its count; a silver star: WP-S's TAKEN ends our copy, w_star.inc). A red coin
  *   still in its brick here (its taker's hit on the brick not played yet): the brick holds itself
  *   instead, so its break later neither touches the coin gone nor makes coins of its own
- *   (brick_block.cpp: notify_linked_actor, spawn_coins with no linked actor). A copy killed
+ *   (brick_block.cpp: notify_linked_actor, spawn_coins with no linked actor). A red coin's
+ *   number shows here too (the 1.4's rule: what is seen is the same, but the camera and its
+ *   taker's HUD; BOT-S5 s5s TTC 6, at its taker's only): collect_red_coin's, all players'
+ *   red coins with this one (its taker's count here comes with its blob, up to 2.5 s on), at
+ *   the coin (its taker's: 100 above it; no room here for the vector). Every placed red coin
+ *   is of a star's set (spawn filter 1-7: 208, 26 sets of 8): no filter's test. A copy killed
  *   already: nothing. */
 void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc, C++) */
 extern "C" int coop_take_in(dActor_c *a, int aid) {
@@ -549,10 +554,13 @@ extern "C" int coop_take_in(dActor_c *a, int aid) {
             if (k != PROFILE_SILVER_STAR || ((daStar_c *)a)->m_player == 0)
                 a->on_turn_into_egg(*p);
         } else if (k != PROFILE_SILVER_STAR) {
-            if (k == PROFILE_RED_COIN && ((daCoin_c *)a)->m_in_brick_block)
-                while ((b = dActor_c::find_with_actor_id(ACTOR_BLOCK_L, b)) != 0)
-                    if (((daObjBlockL_c *)b)->m_linked_actor == a)
-                        ((daObjBlockL_c *)b)->m_linked_actor = b;
+            if (k == PROFILE_RED_COIN) {
+                a->spawn_number(a->m_pos, (u32)num_red_coins() + 1, 0, 0, 0);
+                if (((daCoin_c *)a)->m_in_brick_block)
+                    while ((b = dActor_c::find_with_actor_id(ACTOR_BLOCK_L, b)) != 0)
+                        if (((daObjBlockL_c *)b)->m_linked_actor == a)
+                            ((daObjBlockL_c *)b)->m_linked_actor = b;
+            }
             a->track_in_death_table();
             coop_sync_kill(a);
         }

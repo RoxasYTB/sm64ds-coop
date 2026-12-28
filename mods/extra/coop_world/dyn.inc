@@ -27,4 +27,10 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        flight, no taking, no reward, talk or jingle there; drawn still, coop_sync_render_flags), its place its catcher's
        snapshots (classes.inc), gone 2 frames after its DESPAWN (its taker's talk over) */
     {PROFILE_OBJ_MIP_KEY, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_HOLD, 2, 0, 0, 0, 0, 0, PROFILE_OBJ_MIP_KEY, 0, 0, 0},
+    /* (B, 28/12, DESYNC.md's s67 row, BOT-S6) the Bob-omb an ENEMY_CREATE drops as its switch's Event bit rises
+       (param 4, enemy_trigger_switch.cpp, the Secret of the Fort's walkway): each console's dropped its own. Now
+       its decider's alone (a placed one, its did: the nearest player's console, classes.inc), the others' spawn gives 0 (ONE: its call site
+       tests it before chase_closest_player), their copy at its place; its walk and its fuse by its class (G5's
+       BOMBHEI line, coop_wh_bmb_want), its grab by G5's token */
+    {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, 0, 0, 0xffff, 4, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

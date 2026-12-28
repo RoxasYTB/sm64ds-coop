@@ -310,6 +310,11 @@ static const CoopWorldClass s_coop_world_classes[] = {
         its give-back with no cap made a let-go (w_mky_cap.inc); dropped here once the puppet's truth ends its talk, or at
         the holder's release. Before, the grab went out but nothing here played it: its copy ran off with no cap) */
     COOP_WCLASS_WPG_WALKER(PROFILE_HYUHYU),
+    /* (B 28/12, dyn.inc's BOMBHEI line) an ENEMY_CREATE: no state, its decider the nearest player's console (its
+       switch's presser, as a rule), where its Event bit rises at once: the Bob-omb it drops is born there. The
+       others' bit rises later, by the blob's union (health_objects.inc), and their spawn gives none (ONE). Its own
+       code runs everywhere, so a decider given it sees no old rise */
+    {PROFILE_ENEMY_CREATE, 0, COOP_WCF_NEAREST, 0, 0, 0},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES PROFILE_COUNT /* (profile ids are below it; was 512: 121 resident bytes more) */

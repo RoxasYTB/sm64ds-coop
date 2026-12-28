@@ -119,8 +119,8 @@ struct CoopSyncMember {
         u8 stDiff;           /* truths in a row whose state our run could not take */
         u8 pupOn, pupStep;   /* held: its owner's state shown over the stage's run (coop_puppet_in), ours put back after */
 #if COOP_NOLS
-        u8 fxev;             /* its records' effects gathered (rng bits 1, 2: coop_sync_take), its echo makes them (coop_puppet_behavior;
-                                the hole before pupSt) */
+        u8 fxev;             /* its two newest records' effects (rng bits 1, 2: coop_sync_take; the older's 4 up), its echo makes
+                                them (coop_puppet_behavior; the hole before pupSt) */
 #endif
         u32 pupSt;
         u8 lost;             /* 4-player mode: it left, its last frame unknown (the session ends here) */

@@ -68,6 +68,12 @@ extern "C" int coop_slot_of_aid(int aid) {
 }
 /* A member's records and our run of its player, empty (a new session). */
 static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
+/* sm64ds-coop (1.4): our running dust (218) and our landing puff (179) this frame, for our copies elsewhere (the
+   record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes none (s_echo,
+   coop_puppet_behavior: coop_dust_mine, coop_puff_mine) */
+#define COOP_FXEV_DUST 2
+#define COOP_FXEV_PUFF 4
+static u8 s_fxev, s_echo;
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     int i;
     s_sync_merge_all = 1;
@@ -156,6 +162,9 @@ static void coop_sync_reset(void) {
     s_sync.desync = 0;
     s_sync.keyOn = COOP_HOT.keySet = 0;
     COOP_HOT.F = s_sync.F = 0;
+#if COOP_NOLS
+    s_fxev = 0; /* (ours of before the session, none in its first record: G7b) */
+#endif
     s_link_step_w = COOP_LS_MEET - 1;
     s_sync.stallMax = 0;
     MI_CpuClear8(s_sync.loc, sizeof(s_sync.loc));
@@ -651,7 +660,8 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
         pm->rx = p->own;
 #if COOP_NOLS
         pm->wind = p->rng; /* (its floor a wind: the record's spare byte, coop_sync_publish) */
-        pm->fxev |= p->rng; /* (its effects, two records at once both: coop_puppet_behavior makes them) */
+        pm->fxev = (u8)(pm->fxev << 4 | p->rng); /* (its effects of its two newest records, two at once both; none older
+                                                   kept, its copy not shown meanwhile: away, not here yet, G7b) */
 #endif
     }
     if (coop_frame_from_16(p->own.f) >= 0) {
@@ -804,12 +814,6 @@ static void coop_sync_publish(void) {
 #include "engine/model/model_animated.h"
 #include "engine/model/model_dual_anim.h"
 #include "engine/collision/surface_params.h" /* (SURFACE_TYPE_WIND: coop_sync_take) */
-/* sm64ds-coop (1.4): our running dust (218) and our landing puff (179) this frame, for our copies elsewhere (the
-   record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes none (s_echo,
-   coop_puppet_behavior: coop_dust_mine, coop_puff_mine) */
-#define COOP_FXEV_DUST 2
-#define COOP_FXEV_PUFF 4
-static u8 s_fxev, s_echo;
 static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     o->f = (s16)f;

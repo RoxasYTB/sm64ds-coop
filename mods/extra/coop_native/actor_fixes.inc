@@ -1496,6 +1496,7 @@ int coop_puppet_behavior(daPly_c *p) {
                all45 on l62): its kick's landing puff, st_walk one frame, never seen here; dust its echo made alone, BBH 3's
                too (Luigi's, Yoshi's: its stick from its touch, not its owner's), SL 1's landing of one frame */
             u32 e = pm->fxev;
+            e |= e >> 4;
             pm->fxev = 0;
             if (e & COOP_FXEV_DUST)
                 ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);

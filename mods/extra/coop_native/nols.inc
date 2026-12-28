@@ -38,7 +38,7 @@ static s32 coop_nols_abs(s32 v) { return v < 0 ? -v : v; }
 static struct {
     u32 shadow[16];      /* the row as last scanned (and as applied from the others) */
     s8 level;            /* the sublevel the shadow is of (-2: none) */
-    u8 n, pad[2];
+    u8 n, late, pad[1]; /* (late: coop_gone_apply called for a KILL due, a death of the session its hit missed here) */
     u16 did[16];         /* KILLs taken, applied COOP_NOLS_KILL_LATER frames after at[] */
     s32 at[16];          /* the frame each was taken */
 } s_nols_g = {{0}, -2};
@@ -67,8 +67,11 @@ static void coop_nols_gone_scan(void) {
             /* (unsigned, from when it was taken: one taken before a member's join, the session's frame back to 0
                since, is due at once) */
             u32 id = s_nols_g.did[k];
-            if (!(row[id >> 5] & (1u << (id & 31))))
+            if (!(row[id >> 5] & (1u << (id & 31)))) {
+                s_nols_g.late = 1;
                 coop_gone_apply((int)(id >> 5), 1u << (id & 31)); /* (its death did not play here: it goes now) */
+                s_nols_g.late = 0;
+            }
             s_nols_g.did[k] = s_nols_g.did[s_nols_g.n - 1];
             s_nols_g.at[k] = s_nols_g.at[s_nols_g.n - 1];
             s_nols_g.n--;

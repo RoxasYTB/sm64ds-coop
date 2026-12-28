@@ -162,6 +162,13 @@ static void coop_lab_tick(void) {
                    left for the next warp: every later level "wait" (lab pbench) */
                 if (g_num_lives < COOP_LAB_LIVES)
                     g_num_lives = COOP_LAB_LIVES;
+                /* ...and its objects back, as a death's way through the castle has them: a warp to the
+                   level it was in kept its death table (the stage clears it at a death's return, the
+                   castle, a boss or another course only), what went in its first visit gone, Tiny-Huge
+                   Island's 1-up spawner with it, its three mushrooms on the other console only after a
+                   bot's death (BOT-S5's thi.1, l43lean) */
+                MI_CpuClear8(s_actor_death_table, sizeof(s_actor_death_table));
+                s_event_flags = 0;
             }
             load_level_no_return((int)(a & U8_MAX), (a >> 8) & U8_MAX, (u32)(int)(((a >> 16) & U8_MAX) - 1), 0);
             if (a >> 24 & 1) {

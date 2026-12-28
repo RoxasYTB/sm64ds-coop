@@ -63,6 +63,11 @@ extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v); /* (
 #define COOP_G7A_EYK_FALL 1        /* COOP_WEV_STATE key: its decider's Mr. I falls dizzy */
 #define COOP_G7A_EYK_STATE_DIE 2   /* mr_i.cpp's STATE_DIE (g_eykn_states[2]) */
 #define COOP_G7A_EYK_SENT 4        /* the falls sent last (a fall lasts ~100 frames: one look a frame finds it) */
+#define COOP_G7A_EYK_BEAM 6        /* COOP_WEV_STATE key: its decider's Mr. I starts a shot at arg[1]'s player (aid) */
+#define COOP_G7A_EYK_STATE_ATTACK 1 /* mr_i.cpp's STATE_ATTACK */
+#define COOP_G7A_EYK_DELAY 83      /* its EYKN_SHOT_DELAY: its shot timer as a blink starts, and as it shoots */
+#define COOP_G7A_EYK_BLINK 2       /* its m_sub_state once a blink's first frame is played (BLINK_STEP_OPEN_1) */
+#define COOP_G7A_EYK_START 1       /* (BLINK_STEP_CLOSE_1: start_eye_anim's) */
 #define COOP_G7A_POKEY_SEGS 8      /* a Pokey's segments (head and 4 bodies: SANBO_SPROUT_BELOW_INDEX) */
 
 static struct {
@@ -86,7 +91,7 @@ static void coop_g7a_foe_send(CoopWid w, u8 key, u32 v) {
 
 /* (the Pokey: SSL's package, w_g7a_lv.inc) */
 
-/* ---- Mr. I: a copy falls by its decider's word ---- */
+/* ---- Mr. I: a copy falls, and shoots, by its decider's word ---- */
 static void coop_g7a_eyk_put(const dActor_c *a, u8 *d) {
     d[0] = (u8)((const daEykn_c *)a)->mStateID;
 }
@@ -99,8 +104,16 @@ static void coop_g7a_eyk_take(dActor_c *a, const u8 *d, s32 age) {
 }
 static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
     daEykn_c *e = (daEykn_c *)a;
-    if (ev->type == COOP_WEV_STATE && ev->arg[0] == COOP_G7A_EYK_FALL && e->mStateID != COOP_G7A_EYK_STATE_DIE)
+    daPly_c *p;
+    if (ev->type != COOP_WEV_STATE || e->mStateID == COOP_G7A_EYK_STATE_DIE)
+        return;
+    if (ev->arg[0] == COOP_G7A_EYK_FALL)
         e->set_state(COOP_G7A_EYK_STATE_DIE);
+    else if (ev->arg[0] == COOP_G7A_EYK_BEAM && (p = coop_world_player(ev->arg[1])) != 0) {
+        e->set_state(COOP_G7A_EYK_STATE_ATTACK); /* (its eyes open, its timer 0: held again by our next look) */
+        e->m_target = p;
+        e->m_sub_state = COOP_G7A_EYK_START; /* (its decider's blink, here: st_attack_main shoots as it ends, at p) */
+    }
 }
 /* ---- RR's Lakitu (JUGEM): a walker (classes.inc), and its way round by RR's own package. Within 400 of
    its player it circles it (daJgm_c::update_flight: its heading m_angle.y plus or minus
@@ -231,7 +244,7 @@ static void coop_g7a_heyho_hook(void) {
     IC_InvalidateRange((void *)p, 4);
 }
 /* each frame (coop_world_pkg_frame): the moles' hooks in their levels; in Mr. I's, the falls of ours
-   out, once each */
+   out, once each, and its shots */
 static void coop_g7a_mole_hooks(void);
 /* the moray's star, the camera rule (WP-S's cine.inc): behavior gives its star out on every console, once
    its closest_player (a puppet there too) is within 250 of it, and the star's "a star appears" took every
@@ -267,15 +280,29 @@ extern "C" void coop_g7a_foes_frame(void) {
         return;
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         CoopWid w;
+        daEykn_c *e = (daEykn_c *)a;
         if (a->actor_id_value == PROFILE_MORAY) {
             coop_g7a_moray_cine(a);
             continue;
         }
-        if (a->actor_id_value != PROFILE_EYEKUN || ((daEykn_c *)a)->mStateID != COOP_G7A_EYK_STATE_DIE)
+        if (a->actor_id_value != PROFILE_EYEKUN || (w = coop_world_wid(a)) == COOP_WID_NONE)
             continue;
-        w = coop_world_wid(a);
-        if (w == COOP_WID_NONE || !coop_world_decides(a))
+        /* its shots by its decider (SYNC-AUDIT.md's 67, 28/12: each copy shot its own, at its own target; the stars'
+           bot's King Boo 2J on l61, a beam at Mario's alone 0.5 s). st_attack_main shoots as a blink ends, one
+           starting as its shot timer runs out (its yaw still): a copy's held off 0, it starts none of its own; ours
+           tells each start, at whom (its m_target: 0xff, none), the copies start theirs there (coop_g7a_eyk_event).
+           Once each: its timer one under a start's (no part till its shot sets it again) */
+        if (!coop_world_decides(a)) {
+            e->m_shot_timer = 2;
             continue;
+        }
+        if (e->mStateID != COOP_G7A_EYK_STATE_DIE) {
+            if (e->m_shot_timer == COOP_G7A_EYK_DELAY && e->m_sub_state == COOP_G7A_EYK_BLINK) {
+                e->m_shot_timer = COOP_G7A_EYK_DELAY - 1;
+                coop_g7a_foe_send(w, COOP_G7A_EYK_BEAM, (u32)coop_world_aid_of(e->m_target));
+            }
+            continue;
+        }
         for (k = 0; k < s_g7a_foe.sentN && s_g7a_foe.sent[k] != w; k++)
             ;
         if (k < s_g7a_foe.sentN)

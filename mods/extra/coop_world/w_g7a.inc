@@ -49,12 +49,15 @@ u32 g_coop_g7a_st[16];
 #define COOP_G7A_AGAIN 120   /* frames: ours again (one lost to a full queue) */
 #define COOP_G7A_QMAX    8   /* ours waits while the queue holds this many */
 #define COOP_G7A_SF PLAYER_SF_HELD_BY_MESSAGE /* m_state_flags' bits the world reads (King Bob-omb, Hoot, Mips) */
+typedef char coop_g7a_sf_bit[COOP_G7A_SF == 1u << 11 ? 1 : -1]; /* (one bit: bit 0 of the word's 2nd half) */
+#define COOP_G7A_NO_WATER ((s32)0x80000000) /* WATER_HEIGHT_NONE (a level's load) */
+extern int g_water_height;
 #define COOP_G7A_STEADY  8   /* frames a member's form byte holds before its puppet takes it (its own
                                 change flickers create_param every 2 or 3 frames: player_states.cpp) */
 
 static struct {
     u16 fl[4];          /* each aid's COOP_WPLY_* (its COOP_WEV_PLY) */
-    u16 sf[4];          /* each aid's m_state_flags (COOP_G7A_SF) */
+    u16 sf[4];          /* each aid's 2nd half: bit 0 its COOP_G7A_SF, 1-15 its water (g_water_height >> 17) */
     u8  flOk;           /* the aids whose came, in this level */
     u8  pass;           /* coop_g7a_pass: our own calls into a puppet's code */
     u8  sentMask;       /* the members ours last went to */
@@ -122,7 +125,9 @@ extern "C" void coop_g7a_frame(void) {
         for (k = 0; k < 8; k++)
             e.arg[k] = 0;
         coop_w_put16(e.arg, fl);
-        coop_w_put16(e.arg + 2, sf);
+        coop_w_put16(e.arg + 2, sf >> 11 | ((u32)g_water_height >> 17) << 1); /* (our water: the world's
+            before the stage runs, our player's, kept deep down where probe_surfaces finds none above it; 32 units
+            low at most, WATER_HEIGHT_NONE as itself. SYNC-FX's cause 3: a copy's under water, none found) */
         if (coop_world_send(&e)) {
             s_g7a.sent = fl;
             s_g7a.sentSf = sf;
@@ -217,7 +222,11 @@ extern "C" u32 coop_g7a_expose(daPly_c *p, int aid, u32 st) {
     fl = 0; /* (none yet: what its state says) */
     if ((s_g7a.flOk >> a) & 1) {
         fl = s_g7a.fl[a];
-        p->m_state_flags = (u16)((p->m_state_flags & ~COOP_G7A_SF) | (s_g7a.sf[a] & COOP_G7A_SF));
+        p->m_state_flags = (u16)((p->m_state_flags & ~COOP_G7A_SF) | (s_g7a.sf[a] & 1) << 11);
+        if (g_water_height == COOP_G7A_NO_WATER) /* (its slot's here, coop_water_height_in's: none found, its
+            probe looks 300 above it. Deep down from the start (the aquarium), a late arrival, a fast dive: its
+            owner's, till coop_echo_probe finds the surface) */
+            g_water_height = (s32)((u32)s_g7a.sf[a] >> 1 << 17);
     }
     if (st == (u32)&st_swim) /* (its owner's m_is_underwater is 1 there, st_swim_init's till st_swim_main's way out;
                                 its word may come a frame after its state: in swim, not under water, never) */

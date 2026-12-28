@@ -9,9 +9,10 @@
    for its star's cutscene) and the talks and locks a nearest player gets.
    An actor's COOP_ACTOR_CINE byte names that player (coop_world.h). Its update, on another console
    than that player's ("quiet"): the camera as it found it after it (its hold bit, its look and place,
-   its focus and framed actor, the cannon view), and its star cutscene hold (the one mask its kind sets
-   and reads) hidden from the rest of our world: the quiet actors alone see it, as their trigger's
-   world does there (a star's camera steps run to their end, a switch's clock stops as long as there).
+   its focus and framed actor, the cannon view and its circle), and its star cutscene hold (the one mask
+   its kind sets and reads) hidden from the rest of our world: the quiet actors alone see it, as their
+   trigger's world does there (a star's camera steps run to their end, a switch's clock stops as long as
+   there).
    COOP_CINE_NEAR: closest_player is that player in its update: its puppet on the other consoles (a lock
    or a talk retail gives its nearest player goes to the puppet, whose own console plays it; G7a refuses
    it here), our own player on its own console (its talk there even with a puppet nearer; B3, 15:10).
@@ -23,6 +24,7 @@
 #include "engine/task/frame_counters.h"
 extern dCamera_c *g_camera;
 extern unsigned int g_next_actor_update_mask;
+extern struct dFdBrightness_c *g_transition_fader; /* (game_decls.h's) */
 extern "C" {
 u8 g_coop_cine_ctx;
 }
@@ -34,7 +36,8 @@ static struct {
     CoopCineCam cam;
     CoopCineFoc foc;
     u32 hold;      /* the camera's script hold bit */
-    u8 view;       /* g_in_cannon_view (set_flag_3 ends the cannon view's wipe) */
+    struct dFdBrightness_c *fd; /* g_transition_fader: in the cannon view, its circle */
+    u8 view;       /* g_in_cannon_view (set_flag_3 ends the cannon view's wipe: the view, its circle) */
     u8 vm, vmAcc;  /* a quiet actor holds the star cutscene: last frame's, this frame's */
     u8 F;          /* (g_global_timer's low byte: the frame vm is from; it runs out of a session too) */
 } s_cine;
@@ -79,6 +82,7 @@ static void coop_cine_in(dActor_c *a) {
     s_cine.foc = *(CoopCineFoc *)&c->m_framed_actor;
     s_cine.hold = c->m_flags & CAMERA_FLAG_SCRIPT_HOLD;
     s_cine.view = g_in_cannon_view;
+    s_cine.fd = g_transition_fader;
 }
 /* (coop_after_behavior, while a context is set) */
 static void coop_cine_out(fBase_c *b) {
@@ -97,6 +101,8 @@ static void coop_cine_out(fBase_c *b) {
         *(CoopCineFoc *)&c->m_framed_actor = s_cine.foc;
         c->m_flags = (c->m_flags & ~(u32)CAMERA_FLAG_SCRIPT_HOLD) | s_cine.hold;
         g_in_cannon_view = s_cine.view;
+        if (s_cine.view) /* (a talk's hold_for_script, a held Ukiki's on its carrier's puppet: our circle back) */
+            g_transition_fader = s_cine.fd;
     }
     /* its hold: what it set now, or kept of its own (shown to it, not ours: not its) */
     added = s_cine.real == 0 && ((k & COOP_CINE_HOLD) || s_cine.vm);

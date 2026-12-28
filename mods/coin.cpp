@@ -535,8 +535,9 @@ int daCoin_c::check_player_hit() {
  *   collected, even with our player gone from it, unless ours already).
  * - Another's: our copy ends (its death table bit, coop_sync_kill: once let go, in a Yoshi's
  *   mouth or on its tongue), with no sound, heal, life or count here (its taker's console has
- *   them, its blob its count; a silver star: WP-S's TAKEN ends our copy, w_star.inc, its glass
- *   box collected here as there). A coin's
+ *   them, its blob its count; a silver star: WP-S's TAKEN ends our copy, w_star.inc; its
+ *   marker left alone, as at its taker's: check_pickup collects a marker for the silver
+ *   stars' power star only, its glass box, never for a silver star). A coin's
  *   sparkle shows here too, as at its taker's: its disappear timer 0, its end puts it up
  *   (cleanup_resources, PTCL_ITEM_VANISH, effect 210; a placed coin's timer is 210 from its
  *   init, never counted down at rest: none here before, SYNC-FX on BOT-S6 s38, PSS 4J). A red
@@ -574,9 +575,6 @@ extern "C" int coop_take_in(dActor_c *a, int aid) {
             }
             a->track_in_death_table();
             coop_sync_kill(a);
-        } else if ((b = dActor_c::find_with_id(((daStar_c *)a)->m_marker_id)) != 0 && ((daStarBase_c *)b)->m_bits.visible) {
-            ((daStarBase_c *)b)->collect(); /* (B 28/12: a silver star's glass box, as at its taker's, check_pickup; its
-                                               sparks 300 there alone 0.7 s, Fort 1 in 2J, BOT-NAV on l62) */
         }
     }
     return 1;

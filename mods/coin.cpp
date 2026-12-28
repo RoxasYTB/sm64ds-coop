@@ -390,11 +390,14 @@ void daCoin_c::collect_blue_coin(daPly_c *player) {
 #if COOP_NOLS
 extern "C" void coop_wps_red_count(daCoin_c *c, daPly_c *player);
 extern "C" int coop_wps_red_n(void);
+extern "C" u32 coop_wps_red_shown(void); /* (its number, never past 8: w_star.inc) */
 #define COOP_GIVE_RED(c, p) coop_wps_red_count((c), (p))
 #define COOP_RED_N() coop_wps_red_n()
+#define COOP_RED_SHOWN() coop_wps_red_shown()
 #else
 #define COOP_GIVE_RED(c, p) give_red_coins((p)->m_player_no, 1)
 #define COOP_RED_N() num_red_coins()
+#define COOP_RED_SHOWN() num_red_coins()
 #endif
 void daCoin_c::collect_red_coin(daPly_c *player) {
     FxVec3 pos;
@@ -418,8 +421,8 @@ void daCoin_c::collect_red_coin(daPly_c *player) {
         pos = m_pos;
         pos.y += FX32_CONST(100);
         popup_pos = pos;
-        spawn_number(popup_pos, num_red_coins(), 0, 0, 0);
-        sound_play_bank2_2_d(num_red_coins() + NCS_SE_SYS_REDCOIN);
+        spawn_number(popup_pos, COOP_RED_SHOWN(), 0, 0, 0);
+        sound_play_bank2_2_d(COOP_RED_SHOWN() + NCS_SE_SYS_REDCOIN);
     }
 
     give_coins(player->m_player_no, 2);
@@ -548,6 +551,7 @@ int daCoin_c::check_player_hit() {
  *   is of a star's set (spawn filter 1-7: 208, 26 sets of 8): no filter's test. A copy killed
  *   already: nothing. */
 void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc, C++) */
+extern "C" u32 coop_wps_red_next(void);
 extern "C" int coop_take_in(dActor_c *a, int aid) {
     daPly_c *p = coop_world_player(aid);
     dActor_c *b = 0;
@@ -562,7 +566,7 @@ extern "C" int coop_take_in(dActor_c *a, int aid) {
             if (c < 3u)
                 ((daCoin_c *)a)->m_disappear_timer = 0;
             if (c == PROFILE_RED_COIN - PROFILE_COIN) {
-                a->spawn_number(a->m_pos, (u32)num_red_coins() + 1, 0, 0, 0);
+                a->spawn_number(a->m_pos, coop_wps_red_next(), 0, 0, 0); /* (never past 8: w_star.inc) */
                 while ((b = dActor_c::find_with_actor_id(ACTOR_BLOCK_L, b)) != 0)
                     if (((daObjBlockL_c *)b)->m_linked_actor == a)
                         ((daObjBlockL_c *)b)->m_linked_actor = b;

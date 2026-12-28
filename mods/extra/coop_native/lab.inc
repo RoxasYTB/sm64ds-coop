@@ -169,6 +169,10 @@ static void coop_lab_tick(void) {
                    bot's death (BOT-S5's thi.1, l43lean) */
                 MI_CpuClear8(s_actor_death_table, sizeof(s_actor_death_table));
                 s_event_flags = 0;
+                /* ...and its red coins' counts with it, as the stage clears them: kept, the eight came back with
+                   the count at 8, the first one's number 9, past its btp's 9 frames (btp_apply_frame's
+                   OS_Terminate: BOT-NAV's cx9, Bowser in the Dark World alone after its 8 reds, l47lean) */
+                MI_CpuClear8(g_num_red_coins, COOP_MAX_PLAYERS);
             }
             load_level_no_return((int)(a & U8_MAX), (a >> 8) & U8_MAX, (u32)(int)(((a >> 16) & U8_MAX) - 1), 0);
             if (a >> 24 & 1) {

@@ -26,6 +26,13 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        (classes.inc, the common position one), its take by coop_world_take (mods/coin.cpp) */
     {PROFILE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {PROFILE_BLUE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    /* (B 28/12, G7a's, the user's d8) the 1-ups born in play, param 0: a Monty Moles' group's (monty_mole.cpp:411,
+       knock_underground: each console's count at 7 at the same hit, each its own 1-up, the one a player took still
+       on the others), a '?' block's (question_block.cpp:794), an item tag's (block_item_tag.cpp:94), a butterfly's
+       (butterfly.cpp:152: w_btfly.inc's level line after this one). Made by their maker's decider, the authority for
+       a maker each console has its own (none of these call sites reads its spawn: ONE), their copy at its place;
+       its take one player's (mods/extra_life_mushroom.cpp's coop_world_take): gone for all, the life the taker's */
+    {PROFILE_ONEUPKINOKO, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0xffff, 0, 0, 0, 0, 0},
     /* (WP-K, 27/12, DESYNC.md's BitS cap row) the cap a fire lets go for a Yoshi (type 0xb: Bowser's flames,
        KPA_FIRE_CAP_TYPE, bowser_fire.cpp; a Fire Piranha's fireballs, FPKN_CAP_SPAWN_KIND): the level's
        authority's (its fire a cap or a coin by its own closest player), a copy at its place on the others; its

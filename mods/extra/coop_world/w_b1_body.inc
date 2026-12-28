@@ -54,9 +54,9 @@ static struct {
     u8  nball;          /* the number of his next floor fireball (his decider's count, COOP_B1_EV_SPIT's) */
     struct {
         u32 id;         /* its unique id (0: none) */
-        s16 p[3];       /* its place before its update (units) */
+        s16 p[3];       /* its place before its update (units); told gone, the sender's (COOP_B1_EV_BALL) */
         u8  n;          /* its number (sent after p: COOP_B1_EV_BALL) */
-        s16 life;       /* what is left of its range less a step (units) */
+        s16 life;       /* what is left of its range less a step (units; COOP_B1_BALL_TOLD: told gone) */
     } ball[COOP_B1_BALLS]; /* his floor fireballs last frame (coop_b1_ball_tag, coop_b1_balls) */
 #endif
 #if COOP_DEBUG
@@ -807,18 +807,21 @@ static void coop_b1_spit_in(daKpa_c *k, s16 yaw, u8 n) {
    296); elsewhere it flew on through that player's puppet to its range's end, 3 s more, its trail and sparks
    there alone (BOT-S6's s58, the Fire Sea's FPAKUN_BALL, 160, 161). As King Boo's (w_boo_big.inc): one of ours
    gone short of its range's end, last seen near our player, burnt it and says where it was and its number
-   (COOP_B1_EV_BALL);
+   (COOP_B1_EV_BALL); one a member said gone (coop_b1_ball_in) goes here, at the next frame, with the burst it had
+   there;
    one a player jumped over flies on everywhere */
 static void coop_b1_balls(const daKpa_c *k) {
     daPly_c *me = g_players[0];
     int i;
     for (i = 0; i < COOP_B1_BALLS; i++) {
-        const daFPknBall_c *b;
+        daFPknBall_c *b;
         FxVec3 q;
         if (s_b1.ball[i].id == 0)
             continue;
-        b = (const daFPknBall_c *)dActor_c::find_with_id(s_b1.ball[i].id);
-        if (b != 0 && !b->should_be_killed) {
+        b = (daFPknBall_c *)dActor_c::find_with_id(s_b1.ball[i].id);
+        if (b != 0 && b->should_be_killed)
+            b = 0;
+        if (b != 0 && s_b1.ball[i].life != COOP_B1_BALL_TOLD) {
             s_b1.ball[i].p[0] = (s16)(b->m_pos.x >> 12);
             s_b1.ball[i].p[1] = (s16)(b->m_pos.y >> 12);
             s_b1.ball[i].p[2] = (s16)(b->m_pos.z >> 12);
@@ -829,7 +832,11 @@ static void coop_b1_balls(const daKpa_c *k) {
         q.x = (s32)s_b1.ball[i].p[0] << 12;
         q.y = (s32)s_b1.ball[i].p[1] << 12;
         q.z = (s32)s_b1.ball[i].p[2] << 12;
-        if (s_b1.ball[i].life > 0 && me != 0 && vec3_dist(&me->m_pos, &q) >> 12 < COOP_B1_BALL_GONE)
+        if (b != 0) { /* (told gone: its burst at the burnt player's, as his console's update put it, 80 up) */
+            q.y += FX32_CONST(80);
+            b->disappear_poof_dust_at(q);
+            b->mark_for_destruction();
+        } else if (s_b1.ball[i].life > 0 && me != 0 && vec3_dist(&me->m_pos, &q) >> 12 < COOP_B1_BALL_GONE)
             coop_b1_send(k, COOP_B1_EV_BALL, (const u8 *)s_b1.ball[i].p, 7); /* (its s16s in coop_b1_get16's order,
                                                                                 then its number) */
         s_b1.ball[i].id = 0;
@@ -838,7 +845,10 @@ static void coop_b1_balls(const daKpa_c *k) {
 /* a member's player burnt by his floor fireball there (COOP_B1_EV_BALL): ours of its number bursts there as it
    did and goes, not told back. Not the nearest: ours flies two lags ahead of the member's at his decider's, the
    spit's next one nearer past a lag of 4 to 5 frames, and, ours gone already (it burnt ours too), its neighbour
-   went in its place (G7b's) */
+   went in its place (G7b's). It goes at our next coop_b1_balls, after one update of its own: told with its spit
+   (the sender's player at his mouth), ours went before its first, no trail nor sparks here, the sender's there
+   0.5 to 0.7 s; and it bursts at the sender's place, not ours further on (BOT-S6's s69, the Fire Sea in 4P: 160,
+   161 at Luigi's and Yoshi's alone, 295, 296 up to 1.2 s) */
 static void coop_b1_ball_in(const u8 *p) {
     FxVec3 q;
     int i;
@@ -850,11 +860,8 @@ static void coop_b1_ball_in(const u8 *p) {
         if (s_b1.ball[i].id == 0 || s_b1.ball[i].n != p[6] || (n = dActor_c::find_with_id(s_b1.ball[i].id)) == 0 ||
             n->should_be_killed || (u32)vec3_dist(&n->m_pos, &q) >= (u32)COOP_B1_BALL_NEAR << 12)
             continue;
-        s_b1.ball[i].id = 0;
-        q = n->m_pos; /* (its update's burst at a player: its place 80 up) */
-        q.y += FX32_CONST(80);
-        n->disappear_poof_dust_at(q);
-        n->mark_for_destruction();
+        MI_CpuCopy8(p, s_b1.ball[i].p, 6);
+        s_b1.ball[i].life = COOP_B1_BALL_TOLD;
         return;
     }
 }

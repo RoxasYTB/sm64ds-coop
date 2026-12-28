@@ -205,6 +205,8 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
                                      Boo's B3_FB_GONE) */
 #define COOP_B1_BALL_NEAR    512  /* units: ours of a member's gone one's number lies within this of its place
                                      (two lags ahead of it at his decider's, at 30 a frame at most) */
+#define COOP_B1_BALL_TOLD    (-0x8000) /* its life: a member's gone one, ours goes at our next coop_b1_balls (no range
+                                     is that short) */
 /* (act_spit_fire_onto_floor's fireball: from his mouth, KPA_FLOOR_FIRE_MOUTH_OFFSET ahead and 88 up, its pitch,
    its speeds) */
 #define COOP_B1_MOUTH        0xe8

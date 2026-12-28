@@ -673,10 +673,20 @@ def coopx_final(text):
 # coop_four.cpp). Code only there: an overlay's data is new at each load (its .bss cleared), ours stays
 # resident (ovsec_check stops the build on a section with data). Each stays below the biggest overlay
 # its children are placed after (OV063, OV002): nothing after it moves (ovsec_check again).
+# (dead, l45) And code only one level's own code calls, in a bank that level loads: load_level_overlays
+# (stage_scene.cpp) loads a level's overlay, then its banks (s_level_actor_banks: s_actor_bank_overlay_ids),
+# and unload_level_overlays drops them together; the core runs a level's code only while its overlay is
+# the one loaded (s_loaded_level_overlay), so its banks are loaded then too (in VS mode no bank loads:
+# co-op never runs there, IsVsMode). Its code in a bank frees its level's overlay (the slot they share)
+# for no resident byte: coop_ov078 in OV078, bank 2's second (BoB's: King Bob-omb's, coop_world/w_b2.inc),
+# coop_ov094 in OV094, bank 5's first (TTM's: the Ukiki's, coop_world/w_mount.inc), and LLL's Big Bully in
+# coop_ov064 (bank 0's third, LLL's: coop_world/w_b4_lv.inc). Code only too: the level's data stays in it.
 OV_SECTIONS = (("OV075", ".coop_rmui", "        . = ALIGN(32);\n        OV075_BSS_START = .;"),
                ("OV075", ".coop_rmui_bss", "        . = ALIGN(32);\n        OV075_BSS_END = .;"),
                ("OV064", ".coop_ov064", "        . = ALIGN(32);\n        OV064_BSS_START = .;"),
-               ("OV007", ".coop_ov007", "        . = ALIGN(32);\n        OV007_BSS_START = .;"))
+               ("OV007", ".coop_ov007", "        . = ALIGN(32);\n        OV007_BSS_START = .;"),
+               ("OV078", ".coop_ov078", "        . = ALIGN(32);\n        OV078_BSS_START = .;"),
+               ("OV094", ".coop_ov094", "        . = ALIGN(32);\n        OV094_BSS_START = .;"))
 
 
 def ov075_final(text):

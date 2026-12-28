@@ -461,6 +461,12 @@ static struct {
     u8 on;               /* a session's (0: its lines from before put right at the next look) */
     u8 pad[3];
 } s_wph_mky; /* (the overlay's bss: 0 at each entry in the level) */
+/* (dead, l45) its code, from here to coop_wph_mky_frame, in OV094, bank 5's first, TTM's (stage_scene.cpp
+   s_level_actor_banks: loaded and dropped with TTM's overlay; tools/fast_mod_build.py OV_SECTIONS), not in
+   TTM's overlay: its room in the level slot. Code only: its data, above and below, stays in TTM's */
+#pragma section coop_lv22 end
+#pragma define_section coop_ov094 ".coop_ov094" ".coop_ov094_bss" RWX
+#pragma section coop_ov094 begin
 /* a session begun since our last look: what an earlier one told forgotten */
 static void coop_wph_mky_sync(void) {
     if (!s_wph_mky.on) {
@@ -596,6 +602,8 @@ static void coop_wph_mky_frame(void) {
         s_wph_mky.mkySub = (u8)sub;
     }
 }
+#pragma section coop_ov094 end
+#pragma section coop_lv22 begin
 static CoopWorldClass s_wph_mky_class = {PROFILE_MONKEY_STAR, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM,
                                          coop_world_put_pos, coop_wph_mky_take, coop_wph_mky_ev, 0};
 static const CoopWorldClass *coop_wph_mky_cls(u16 profile) {

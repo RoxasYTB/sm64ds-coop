@@ -47,14 +47,22 @@ extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overla
 #define COOP_LV(lv, name, ev) extern CoopLvPkg name; /* (not const: in its overlay, cf. coop_world.h) */
 #include "coop_world/lv_pkgs.inc"
 #undef COOP_LV
-#define COOP_LV(lv, name, ev) {(s8)(lv), &name, (u32)(ev)},
-static const struct CoopLvLine {
-    s8 lv;
-    CoopLvPkg *p;
-    u32 ev;
-} s_lv_lines[] = {
+/* each line's package and level, two tables (dead 28/12: one of {s8, pointer, u32} took 12 bytes a line, 3 of them
+   padding, and every evbits but a few is 0), all the lines' evbits one constant */
+#define COOP_LV(lv, name, ev) &name,
+static CoopLvPkg *const s_lv_lines_p[] = {
 #include "coop_world/lv_pkgs.inc"
-    {-1, 0, 0}};
+    0};
+#undef COOP_LV
+#define COOP_LV(lv, name, ev) (s8)(lv),
+static const s8 s_lv_lines_lv[] = {
+#include "coop_world/lv_pkgs.inc"
+    -1};
+#undef COOP_LV
+#define COOP_LV(lv, name, ev) | (u32)(ev)
+static const u32 s_lv_lines_ev = 0u
+#include "coop_world/lv_pkgs.inc"
+    ;
 #undef COOP_LV
 #define COOP_LV_MAX 6 /* (a level's packages loaded at once: the build stops on a level with more, tools/fast_mod_build.py level_check) */
 static int s_lv_ov = -2;                     /* the overlay s_lv_pkg is for (-2: none looked up yet) */
@@ -67,11 +75,11 @@ static int coop_world_lv_pkgs(void) {
     if (ov != s_lv_ov) {
         s_lv_ov = ov;
         s_lv_n = 0;
-        for (k = 0; s_lv_lines[k].p != 0; k++) {
-            const CoopLvPkg *p = s_lv_lines[k].p;
-            if (ov < 0 || s_lv_lines[k].lv < 0 || s_level_overlay_ids[s_lv_lines[k].lv] != ov)
+        for (k = 0; s_lv_lines_p[k] != 0; k++) {
+            const CoopLvPkg *p = s_lv_lines_p[k];
+            if (ov < 0 || s_lv_lines_lv[k] < 0 || s_level_overlay_ids[s_lv_lines_lv[k]] != ov)
                 continue; /* (not this level's: its overlay is not here, nor may it be read) */
-            if (p->magic != COOP_LV_MAGIC || p->level != s_lv_lines[k].lv || s_lv_n >= COOP_LV_MAX)
+            if (p->magic != COOP_LV_MAGIC || p->level != s_lv_lines_lv[k] || s_lv_n >= COOP_LV_MAX)
                 continue; /* (a line naming a package of another level's section) */
             s_lv_line[s_lv_n] = (u8)k;
             s_lv_pkg[s_lv_n++] = p;
@@ -166,13 +174,7 @@ static void coop_world_lv_stream_in(int aid, const u8 *d, int len, s16 f) {
         if (s_lv_line[k] == d[0] && s_lv_pkg[k]->stream_in != 0)
             s_lv_pkg[k]->stream_in(aid, d + 1, len - 1, f);
 }
-static u32 coop_world_lv_evbits(void) { /* (every line's: resident, its level loaded or not) */
-    u32 m = 0;
-    int k;
-    for (k = 0; s_lv_lines[k].p != 0; k++)
-        m |= s_lv_lines[k].ev;
-    return m;
-}
+static u32 coop_world_lv_evbits(void) { return s_lv_lines_ev; } /* (every line's: resident, its level loaded or not) */
 #include "coop_world/w_b4.inc" /* (WP-B4: the boss Bullies, Chief Chilly, his arena's ice) */
 
 /* the walkers: their place from their decider, their own code everywhere */

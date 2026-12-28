@@ -765,6 +765,8 @@ static void coop_crash_static(void) {
    exception's, the held ones'. */
 #define COOP_CR_EX_STACK_BYTES 0x800 /* 2 KB (the plain screen in an interrupt: ~900 bytes seen) */
 #define COOP_CR_MEM_BYTES (COOP_CR_MAP_BYTES + COOP_CR_STACK_BYTES + COOP_CR_EX_STACK_BYTES + COOP_CR_HOLD_BYTES)
+/* (7,424: coop_alist.cpp's CoopActorIndexRoomFits holds this total too, the block's least size; a bigger total
+   there as well, or coop_crash_boot finds no room and arms nothing) */
 #define COOP_CR_MEM_ALIGN 8
 extern "C" void *coop_actor_index_room(u32 *bytes);
 extern "C" void coop_actor_index_lend(void);

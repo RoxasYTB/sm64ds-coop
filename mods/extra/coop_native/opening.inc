@@ -19,8 +19,9 @@ extern "C" int coop_script_player(const daPly_c *p) { /* (mods/wireless_session.
    session's players, not for a cutscene's, which retail always draws (the
    opening's Luigi and Wario, numbers 2 and 3, were not drawn in a 2-player
    session). Such a player is drawn as player 0 is: its number only gates that
-   and picks a Yoshi's colours, and a cutscene's players are Mario, Luigi and
-   Wario. */
+   and picks a Yoshi's colours. The ending's cake has a Yoshi of the script
+   where ours is not Yoshi: in a session its colours are set each frame there
+   (coop_world's w_b1.inc, the castle grounds' package: coop_b1_cake_yoshi). */
 /* The opening's first part (Peach's letter, Lakitu's flight, the pipes:
    s_cutscene_intro_peach_letter to s_cutscene_intro_peach_mario_appears) puts our
    Yoshi asleep on the castle roof on its frame 0 (set_pose_from_record), where its

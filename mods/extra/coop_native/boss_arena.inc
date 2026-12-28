@@ -171,39 +171,51 @@ static void coop_gone_apply(int w, u32 bits) {
             coop_sync_kill(a);
     }
 }
+#define COOP_BLOB_HOLD 240    /* frames (8 s, 5 rounds of its parts): our blob new at a round's start only (coop_blob_step) */
 static void coop_share_step(void) {
+    CoopBlobPeer *pb = coop_blob_1(); /* (B 28/12: once, not at each use) */
     int w;
     s_by_id_n = 0; /* a new coop_object_by_id batch */
-    if (!coop_blob_ready() || !coop_same_star() || coop_my_level() == COOP_NO_LEVEL || coop_blob_1()->pLevel != (u8)g_current_sublevel) {
-        if (coop_my_level() != COOP_NO_LEVEL && coop_blob_1()->pCtl && coop_blob_1()->pLevel != (u8)g_current_sublevel && coop_blob_1()->pLevel != COOP_NO_LEVEL)
-            coop_blob_1()->shFirst = 1; /* it is elsewhere: when it comes, at once again */
+    if (!coop_blob_ready() || !coop_same_star() || coop_my_level() == COOP_NO_LEVEL || pb->pLevel != (u8)g_current_sublevel) {
+        if (coop_my_level() != COOP_NO_LEVEL && pb->pCtl && pb->pLevel != (u8)g_current_sublevel && pb->pLevel != COOP_NO_LEVEL)
+            pb->shFirst = 1; /* it is elsewhere: when it comes, at once again */
         return;
     }
-    coop_object_step(coop_blob_1()->shFirst); /* object states, the same way */
-    if (coop_blob_1()->shFirst) {
-        coop_blob_1()->shFirst = 0;
-        coop_blob_1()->shVer = coop_blob_1()->haveVer;
+    coop_object_step(pb->shFirst); /* object states, the same way */
+    if (pb->shFirst) {
+        pb->shFirst = 0;
+        pb->shVer = pb->haveVer;
         for (w = 0; w < 16; w++) {
-            coop_blob_1()->shPrev[w] = coop_have_word(w);
-            coop_gone_apply(w, coop_blob_1()->shPrev[w]);
+            pb->shPrev[w] = coop_have_word(w);
+            coop_gone_apply(w, pb->shPrev[w]);
         }
         return;
     }
-    if (coop_blob_1()->shVer != coop_blob_1()->haveVer) { /* a new blob: what went over there since */
-        coop_blob_1()->shVer = coop_blob_1()->haveVer;
+    if (pb->shVer != pb->haveVer) { /* a new blob: what went over there since */
+        u32 *q = pb->shPend;
+        /* (B 28/12) a session's first COOP_BLOB_HOLD frames: at this frame's tick, not two rounds on. What went there
+           before we met has no KILL (its bit rose out of a session), and the meeting's blob may be older than it:
+           TTM's slide in 4J, its coins 33 and 34 taken at Mario's as both came in, 5.73 s at Luigi's by the two
+           rounds (BOT-S4's s4zl, l56). A death of the session plays here from its HIT: its bit rises at its end
+           over there, a round or more before its blob is here */
+        if (s_sync.phase != 0 && (u32)s_sync.F < COOP_BLOB_HOLD) {
+            q = pb->shOld;
+            pb->shT = 44;
+        }
+        pb->shVer = pb->haveVer;
         for (w = 0; w < 16; w++) {
             u32 v = coop_have_word(w);
-            coop_blob_1()->shPend[w] |= v & ~coop_blob_1()->shPrev[w];
-            coop_blob_1()->shPrev[w] = v;
+            q[w] |= v & ~pb->shPrev[w];
+            pb->shPrev[w] = v;
         }
     }
-    if (++coop_blob_1()->shT >= 45) {
-        coop_blob_1()->shT = 0;
+    if (++pb->shT >= 45) {
+        pb->shT = 0;
         for (w = 0; w < 16; w++) {
-            if (coop_blob_1()->shOld[w])
-                coop_gone_apply(w, coop_blob_1()->shOld[w] & coop_blob_1()->shPrev[w]);
-            coop_blob_1()->shOld[w] = coop_blob_1()->shPend[w];
-            coop_blob_1()->shPend[w] = 0;
+            if (pb->shOld[w])
+                coop_gone_apply(w, pb->shOld[w] & pb->shPrev[w]);
+            pb->shOld[w] = pb->shPend[w];
+            pb->shPend[w] = 0;
         }
     }
 }
@@ -258,7 +270,6 @@ static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
 }
 extern "C" void coop_flags_step(void); /* mods/extra/coop_flags.cpp */
 #define COOP_STARS_SETTLE 150 /* frames (5 s): far past a blob's ~50 frames on the way, its newer one has come */
-#define COOP_BLOB_HOLD 240    /* frames (8 s, 5 rounds of its parts): our blob new at a round's start only (coop_blob_step) */
 extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp: the silver stars of every player in the level) */
 static void coop_blob_step(void) {
     CoopLinkStep *o;

@@ -338,10 +338,12 @@ static u32 coop_w_dist2(const dActor_c *a, int aid) {
     return (u32)(dx * dx) + (u32)(dy * dy) + (u32)(dz * dz);
 }
 /* each frame: a few actors looked at; ours handed to a nearer player's console, and snapshotted. A session's
-   first frames (COOP_WARRIVE): every one of ours, near or far, the scan held at two picks a frame (none passed
-   over). A newcomer's level is the level's start (one back after a death, CCM reloaded after a star), ours went on
-   meanwhile, and nothing else sends one far from its player: BoB's Goombas, Bob-ombs and Chomp at two places for
-   249 s (BOT-S1, l39lean), CCM's lower Goombas for 721 s (BOT-S2) */
+   first frames (COOP_WARRIVE): every one of ours, near or far. A newcomer's level is the level's start (one back
+   after a death, CCM reloaded after a star), ours went on meanwhile, and nothing else sends one far from its
+   player: BoB's Goombas, Bob-ombs and Chomp at two places for 249 s (BOT-S1, l39lean), CCM's lower Goombas for
+   721 s (BOT-S2). The scan held at two picks a frame, none passed over (B 28/12: the arrival's alone till l46; past
+   it a near one after the fourth pick of its 40 waited a pass, and two picks of four left the block, the others'
+   turn spent: LLL's small Bully at two places 1.8 s, 456-530 apart, just after Luigi's window, BOT-S3's lll.1) */
 static void coop_w_scan(void) {
     dActor_c *a = dActor_c::next_after(0);
     int i, pos = 0, me = s_w.s.me & 3, arr = (u32)s_w.s.F - 2 < COOP_WARRIVE;
@@ -404,9 +406,9 @@ static void coop_w_scan(void) {
             a = dActor_c::next_after(0);
             pos = 0;
         }
-        if (arr && s_w.snapN >= COOP_WSNAPS / 2)
-            break; /* (the arrival's: the rest from here next frame. Two: the world block's room after its header, 29 o,
-                      holds two position snapshots; a pick left out had spent its want, the rabbit 53's (G7b)) */
+        if (s_w.snapN >= COOP_WSNAPS / 2)
+            break; /* (the rest from here next frame. Two: the world block's room after its header, 29 o, holds two
+                      position snapshots; a pick left out had spent its want, the rabbit 53's (G7b)) */
     }
     s_w.scan = (u16)pos;
 }

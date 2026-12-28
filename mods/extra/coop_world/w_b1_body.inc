@@ -490,9 +490,43 @@ static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
     k->m_talk_step++;
     k->init_animation(COOP_B1_ANIM_DEAD_ED, ANIM_PLAY_ONCE);
 }
+/* a newcomer's key or star just born (coop_b1_ended) where his decider's is: born at his place, the middle's after
+   his end (dead_hide), the key flew up and down there, at another place than his decider's (it falls where he
+   was), and the star flew its flight there (its camera's and its wait's 1.2 s, its rise and its bounce) when
+   theirs waited at its hover: a newcomer looked for it elsewhere (BOT-S6's s94 on l62, a decoy back from its
+   death: 283 1.3 s, Wario's alone). The key at his decider's key's place (his snapshot's after his end:
+   coop_b1_put), at rest; the star at its hover (his place is its birth's, theirs: theirs flew to the middle
+   from his), its flight over (no camera taken, its hitbox on), as key.cpp's FLY_STEP_BOUNCE leaves it. (One come
+   in theirs' flight sees it at its hover a little early) */
+static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
+    daObjKey_c *o;
+#if B1_SKY
+    if (coop_b1_is_sky(k)) {
+        if ((o = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_LAST_STAR, 0)) == 0)
+            return;
+        o->m_pos.y = o->m_home_pos.y + COOP_B1_STAR_HOVER;
+        o->m_speed.y = 0;
+        o->m_vert_accel = 0;
+        o->m_step = COOP_B1_STAR_WAIT;
+        o->md_cc_ac_pos_c.flags &= ~COOP_B1_STAR_HIT_OFF;
+        return;
+    }
+#endif
+#if B1_KEY
+    if ((o = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) == 0)
+        return;
+    o->m_pos.x = o->m_prev_pos.x = (s32)(s16)coop_b1_get16(d) << 12; /* (no sweep from the middle: its floor's
+                                                                          check from where it was) */
+    o->m_pos.y = o->m_prev_pos.y = ((s32)(s16)coop_b1_get16(d + 2) + 1) << 12; /* (a unit over its floor) */
+    o->m_pos.z = o->m_prev_pos.z = (s32)(s16)coop_b1_get16(d + 4) << 12;
+    o->m_speed.y = 0; /* (its pop's: it lands where it is) */
+#endif
+    (void)k;
+    (void)d;
+}
 /* a newcomer after his end (his decider's talk over before we came, our copy of him fresh): his end here at once,
-   hidden as his end leaves him (dead_hide), no talk; his key comes out (where his decider's did: his place is its)
-   only if nobody took it, the Sky's star always (each console's own) */
+   hidden as his end leaves him (dead_hide), no talk; his key comes out only if nobody took it, the Sky's star
+   always (each console's own), where his decider's are (coop_b1_prize_at) */
 static void coop_b1_ended(daKpa_c *k, const u8 *d) {
     coop_world_take_pos(k, d, 2);
     k->m_talk_step = COOP_B1_TALK_OVER;
@@ -515,6 +549,7 @@ static void coop_b1_ended(daKpa_c *k, const u8 *d) {
 #if B1_SKY
         coop_b1_star_cine(k);
 #endif
+        coop_b1_prize_at(k, d);
     }
     B1_ST(2);
 }
@@ -823,22 +858,32 @@ static void coop_b1_rearm(daKirai_c *m) {
 /* his fire's number in its seed (coop_b1_fire): the same on every console, and one fire's alone. A child's draws
    at its birth came from its parent's seed: a flight's or a bounce's phase, a fall's or a toss's heading (never
    changed after). His own fires (a spray of his breath, a grow of his spit into the sky) drew nothing of theirs:
-   their rank in his attack, at his epoch as his rolls' seed has it (coop_b1_post), kept in their padding from
-   their first behavior. (A number from their kind alone gave every spray's fall the same heading and coin) */
+   at his epoch as his rolls' seed has it (coop_b1_post), and a spray's row of his breath at its first behavior
+   (get_mouth_fire_row: his animation's frame, the same for one spray on every console) or a grow's rank in his
+   attack, kept in their padding from their first behavior. (A number from their kind alone gave every spray's
+   fall the same heading and coin. A spray's rank in his attack: one row more or less on a console gave all the
+   next ones there another seed, another size, their flames there 2 to 4 s longer or shorter, BOT-S6's s93 on
+   l62: 156, 157 and 159 at Luigi's alone 3.8 s) */
 static u32 coop_b1_fire_id(daKpaFire_c *f) {
     u16 *id = (u16 *)f->pad_37a;
-    u8 e;
+    daKpa_c *k;
+    u8 e, n;
     if (f->m_variant == COOP_B1_FIRE_FALL || f->m_variant == COOP_B1_FIRE_TOSS)
         return (u16)f->m_prev_angle.y;
     if (f->m_variant != COOP_B1_FIRE_GROW && f->m_variant != COOP_B1_FIRE_SPRAY)
         return f->m_phase_offset; /* (his mouth fire and a scatter draw nothing that lasts: 0) */
     if (f->m_tick_count == 0) {
         e = (u8)(((s_b1.ep + 4 * s_b1.pred) & 0xfc) | (s_b1.ep & 3));
-        if (e != s_b1.fireEp) {
-            s_b1.fireEp = e;
-            s_b1.fireN = 0;
+        if (f->m_variant == COOP_B1_FIRE_SPRAY && (k = coop_b1_bowser()) != 0)
+            n = (u8)k->get_mouth_fire_row();
+        else {
+            if (e != s_b1.fireEp) {
+                s_b1.fireEp = e;
+                s_b1.fireN = 0;
+            }
+            n = ++s_b1.fireN;
         }
-        *id = (u16)(e << 8 | ++s_b1.fireN);
+        *id = (u16)(e << 8 | n);
     }
     return *id;
 }
@@ -911,12 +956,12 @@ static void coop_b1_spit_in(daKpa_c *k, s16 yaw, u8 n) {
    console only (a puppet marks no object: cc.inc) and goes there with its burst (disappear_poof_dust_at: 295,
    296); elsewhere it flew on through that player's puppet to its range's end, 3 s more, its trail and sparks
    there alone (BOT-S6's s58, the Fire Sea's FPAKUN_BALL, 160, 161). As King Boo's (w_boo_big.inc): one of ours
-   gone short of its range's end, last seen near our player, burnt it and says where it was and its number
-   (COOP_B1_EV_BALL); one a member said gone (coop_b1_ball_in) goes here, at the next frame, with the burst it had
-   there;
-   one a player jumped over flies on everywhere */
+   gone short of its range's end says where it was and its number (COOP_B1_EV_BALL): near our player it burnt it,
+   elsewhere a wall or its floor gone took it here alone (BOT-S6's s93 on l62: the Sky's 295, 296 at Luigi's
+   alone 1.4 s, both players 1,400 away, Mario's ball flying on there); one a member said gone (coop_b1_ball_in)
+   goes here, at the next frame, with the burst it had there; one at its range's end goes on every console by
+   itself; one a player jumped over flies on everywhere */
 static void coop_b1_balls(const daKpa_c *k) {
-    daPly_c *me = g_players[0];
     int i;
     for (i = 0; i < COOP_B1_BALLS; i++) {
         daFPknBall_c *b;
@@ -941,14 +986,14 @@ static void coop_b1_balls(const daKpa_c *k) {
             q.y += FX32_CONST(80);
             b->disappear_poof_dust_at(q);
             b->mark_for_destruction();
-        } else if (s_b1.ball[i].life > 0 && me != 0 && vec3_dist(&me->m_pos, &q) >> 12 < COOP_B1_BALL_GONE)
+        } else if (s_b1.ball[i].life > 0)
             coop_b1_send(k, COOP_B1_EV_BALL, (const u8 *)s_b1.ball[i].p, 7); /* (its s16s in coop_b1_get16's order,
                                                                                 then its number) */
         s_b1.ball[i].id = 0;
     }
 }
-/* a member's player burnt by his floor fireball there (COOP_B1_EV_BALL): ours of its number bursts there as it
-   did and goes, not told back. Not the nearest: ours flies two lags ahead of the member's at his decider's, the
+/* a member's floor fireball of his gone short of its range's end there (COOP_B1_EV_BALL: its player burnt, or a
+   wall or its floor gone there alone): ours of its number bursts there as it did and goes, not told back. Not the nearest: ours flies two lags ahead of the member's at his decider's, the
    spit's next one nearer past a lag of 4 to 5 frames, and, ours gone already (it burnt ours too), its neighbour
    went in its place (G7b's). It goes at our next coop_b1_balls, after one update of its own: told with its spit
    (the sender's player at his mouth), ours went before its first, no trail nor sparks here, the sender's there
@@ -1056,6 +1101,12 @@ static void coop_b1_hooks(void) {
 static void coop_b1_put(const dActor_c *a, u8 *d) {
     const daKpa_c *k = (const daKpa_c *)a;
     int aid = coop_world_aid_of(k->m_target_player), hp = k->m_health, done = 0;
+#if B1_KEY
+    const dActor_c *o;
+    if (!coop_b1_is_sky(k) && k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_TALK + 1 &&
+        (o = dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) != 0)
+        a = o; /* (hidden: his key's place for a newcomer, coop_b1_prize_at; never taken elsewhere after his end) */
+#endif
     coop_world_put_pos(a, d);
     if (aid < 0)
         aid = coop_world_me();

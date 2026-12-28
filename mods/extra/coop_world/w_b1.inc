@@ -215,6 +215,8 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_END_SENT    2    /* ours told, or ours ended after another's (no echo) */
 #define COOP_B1_END_GONE    4    /* our copy of the star gone (heard while our player could not end) */
 #define COOP_B1_STAR_WAIT   3    /* daObjKey_c's FLY_STEP_WAIT_TOUCH: its flight over, its camera let go (key.cpp) */
+#define COOP_B1_STAR_HOVER  FX32_CONST(200) /* its hover over its birth's place (key.cpp's KEY_HOVER_Y) */
+#define COOP_B1_STAR_HIT_OFF 1   /* its hitbox off over its flight (KEY_HITBOX_OFF) */
 #define COOP_B1_MOUTH_FLAGS 0x60000 /* m_flags: on a Yoshi's tongue, in his mouth (MFLAG_YOSHI_MOUTH_A, _B) */
 #define COOP_B1_END_LOW     FX32_CONST(300) /* under his home (his floor) by more: fallen off (reset_fallen_off_stage's) */
 /* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his
@@ -243,13 +245,12 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_REARM     0x09 /* a mine back: arg[1..2] its id */
 #define COOP_B1_EV_SPIT      0x0a /* his floor spit's fireball: arg[1..2] his heading, arg[3] its number */
 #define COOP_B1_EV_RING      0x0b /* the Sky: his landing back on his floor's shockwave: arg[1..6] his place (x, y, z) */
-#define COOP_B1_EV_BALL      0x0c /* his floor fireball burnt its sender's player: arg[1..6] its last place (x, y, z),
-                                     arg[7] its number */
+#define COOP_B1_EV_BALL      0x0c /* his floor fireball gone short of its range's end at its sender's (its player
+                                     burnt, a wall, its floor gone): arg[1..6] its last place (x, y, z), arg[7] its
+                                     number */
 #define COOP_B1_EV_END       0x0d /* the Sky: its sender's player took the Grand Star (#63: the ending for all) */
 /* his floor fireballs (coop_b1_balls) */
 #define COOP_B1_BALLS        6    /* followed at once (three a spit's turn, five seconds each at most: two turns) */
-#define COOP_B1_BALL_GONE    224  /* units from our player: one gone there short of its range's end burnt it (King
-                                     Boo's B3_FB_GONE) */
 #define COOP_B1_BALL_NEAR    512  /* units: ours of a member's gone one's number lies within this of its place
                                      (two lags ahead of it at his decider's, at 30 a frame at most) */
 #define COOP_B1_BALL_TOLD    (-0x8000) /* its life: a member's gone one, ours goes at our next coop_b1_balls (no range

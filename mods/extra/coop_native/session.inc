@@ -73,7 +73,9 @@ static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
    coop_puppet_behavior: coop_dust_mine, coop_puff_mine) */
 #define COOP_FXEV_DUST 2
 #define COOP_FXEV_PUFF 4
-static u8 s_fxev, s_echo;
+static struct { u8 ev, echo; } s_fx; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b) */
+#define s_fxev s_fx.ev
+#define s_echo s_fx.echo
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     int i;
     s_sync_merge_all = 1;

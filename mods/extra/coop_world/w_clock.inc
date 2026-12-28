@@ -386,7 +386,7 @@ extern "C" int coop_wclk_fix(const dActor_c *a, s16 *err, int stop) {
     if (e < 0)
         return -1;
     if (a->actor_id_value == PROFILE_BUBBLE)
-        return e < COOP_WCLK_HRUNS ? e : COOP_WCLK_HRUNS;
+        return e < COOP_WCLK_RUNS ? e : COOP_WCLK_RUNS;
     /* (G12 28/12, BOT-S3's l55i lll.1 in 2J, Luigi back in LLL: its 7 fountains
        came into Mario's phase 4.2 s after the session's start, all in the same
        frame, once the CLOCK actors in Luigi's view had had their 524 updates each
@@ -394,7 +394,10 @@ extern "C" int coop_wclk_fix(const dActor_c *a, s16 *err, int stop) {
        one console only. A fountain's replay jumps its timer from one birth to
        the next (coop_native/clock.inc's coop_wclk_runs): a few updates for its
        whole gap, a bubble's at most. So its gap at once, as soon as its phase
-       comes, out of the budget that the others share) */
+       comes, out of the budget that the others share: COOP_WCLK_RUNS turns a
+       frame, 8 640 updates of its gap, all of LLL's (a gap past COOP_WCLK_COPY_AT
+       is copied there); the volcano's two, without the net, replay up to
+       COOP_WCLK_FF_FAR in a few frames rather than one long one (G7b's review) */
     if (s_wc.rid1 == (u16)(w + 1))
         return 0; /* (our player on it, or jumping from it: as it is, its gap kept for once it is off. Its updates due at
                      once, the fade's hold's too, would take it its way from under our player: the pyramid's lift, our

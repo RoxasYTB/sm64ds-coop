@@ -218,11 +218,27 @@ static void coop_lv19_b4_frame(void) {
         s_b4.tell = 0;
     }
     a = coop_b4_snap_due();
+    if (a == 0 && s_w.on && coop_world_am_authority() && (u32)s_w.s.F - 2 < COOP_WARRIVE && !(s_w.s.F & 15) &&
+        s_b4.wid != COOP_WID_NONE)
+        a = coop_world_find(s_b4.wid); /* (B 28/12) a member's arrival, ours far from every player, its code not run
+            here: its place to the newcomer all the same, every 16 frames of B's window (coop_w_scan), the core's scan
+            never sends it (coop_b4_want). A newcomer's at its start meanwhile, 233-309 off, 7-11 s (BOT-S4's sl.1,
+            l41lean and l42lean) */
     if (a == 0 || a->actor_id_value != PROFILE_ICE_DONKETU)
         return;
     coop_b4_bully_put(a, d);
     coop_b4_snap_out(d, COOP_B4_BSNAP);
 }
+/* (B 28/12) SL's ice block shooter (PROFILE_SL_ICEBLOCK, sliding_ice.cpp): a shot down its lane every 20 frames, each
+   console its own, its CLOCK catch-up making them where it came in view: on one screen alone, up to 4 s (BOT-S4's
+   sl.1, l42lean: 48 times). Out of the CLOCK list now (w_clock.inc): its decider's makes them (no class: nobody's
+   claim, the level's authority; AUTH as well with no wid), the others' none (ONE: its call site tests nothing), and
+   the core makes their copy at its place (MAKE,
+   PLACE), sliding the same lane by its own code (no class line: no snapshot spent) */
+static CoopWorldDyn s_lv19_b_dyn[] = {
+    {93 /* SL_ICEBLOCK_SHOT */, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv19_b_tab = {s_lv19_b_dyn};
 CoopLvPkg coop_lv19_b4 = {COOP_LV_MAGIC, SUBLEVEL_SNOW_LAND, {0, 0, 0}, coop_lv19_b4_cls, coop_lv19_b4_frame, 0,
-                          coop_lv19_g7a_level_in, 0, 0, 0}; /* (G7a's key 0x58: the snowman) */
+                          coop_lv19_g7a_level_in, 0, 0, 0, 0, &s_lv19_b_tab}; /* (G7a's key 0x58: the snowman; B's tab) */
 #pragma section coop_lv19 end

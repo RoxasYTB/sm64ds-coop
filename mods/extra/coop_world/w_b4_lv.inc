@@ -310,10 +310,23 @@ static const CoopWorldClass *coop_lv06_b4_ibl_cls(u16 profile) { return profile 
    on Luigi's screen). G7a's way for BoB and THI's (w_g7a_lv.inc's COOP_G7A_IBL_LINE, _BORN and _COME, written out
    word for word: a change there is one here too): the authority's spawners make them (AUTH), the others' none (ONE),
    the core makes each copy at its place on its course (PLACE), with its spawner's param at its init (born); at a
-   member's arrival every console ends its spawners' rolling balls, the authority's make the next ones, shared */
+   member's arrival every console ends its spawners' rolling balls, the authority's make the next ones, shared.
+   (B4 28/12, BOT-S6's s75 fort.ck-2p 115509 on l53lean, 2J) Its two spawners stand on their paths' first nodes
+   (versus_crossroads.cpp: (-2850, 0, 1000) and (1000, 0, 2850), paths 0 and 1), so the decider's ball, born there,
+   skips that node at its init (rolling_iron_ball.cpp:594-597) and heads for the next; the core's copy, put where
+   that ball was a frame on, does not: it turned back for the node behind it, round it by the wall, then on, 300-400
+   behind the decider's all the way round (its effects 15, 293 and 294 at its end late with it, 7 lasting episodes).
+   The copy's path now the decider's ball's: from the first node, for the second */
 static void coop_lv42_b4_ibl(dActor_c *a, dActor_c *parent, int made) {
-    if (!made && parent != 0)
-        a->create_param = parent->create_param;
+    daIbl_c *b = (daIbl_c *)a;
+    if (!made) {
+        if (parent != 0)
+            a->create_param = parent->create_param;
+    } else if (b->m_path_node_index == 0) {
+        b->m_prev_node_pos = b->m_next_node_pos; /* (its init's next: the first node) */
+        b->m_path_node_index = 1;
+        b->m_path_ptr.get_node(b->m_next_node_pos, 1);
+    }
 }
 static CoopWorldDyn s_lv42_b4_dyn[] = {
     {PROFILE_IRONBALL, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, coop_lv42_b4_ibl, 0, 0, 0, 0, 0, 0, 0},

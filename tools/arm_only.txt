@@ -98,3 +98,5 @@ _ZN10coop_b1_4014coop_b1_ring_aEP7daKpa_c
 # chilly_arena_ice.cpp's calls, each a call on to its Thumb body
 +coop_b4_*_a
 +coop_b4_chilly_change
+# coop_world/w_wan.inc, coop_lv06_wan_frame: the BL it writes in daWanwan_c::behavior lands on it
+coop_lv06_wan_land

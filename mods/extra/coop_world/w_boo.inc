@@ -98,6 +98,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_KING_PLACED 6         /* INTRO_STEP_PAUSE: his place set (INTRO_STEP_WAIT_MIRROR_FADE: by his talker's) */
 #define B3_OPACITY_FULL 0xff     /* TRS_OPACITY_FULL */
 #define B3_KING_WARP_FRAMES 120  /* TRS_UPDATE_KEY_BOO_HIT_RELOCATE_TIMER_FRAMES */
+#define B3_KING_OUT_FRAMES 120   /* TRS_UPDATE_KEY_BOO_CHASE_RELOCATE_TIMER_FRAMES (his fade from 90 down) */
 #define B3_KING_HOLD 16          /* (frames: a timer of ours kept above 0 while the authority's runs) */
 #define B3_KING_TALK_MAX 1024    /* (frames, about 34 s at 30 a second: his defeat's talk on another console waited for at most here) */
 #define B3_KING_ATTACK_FRAMES 212   /* TRS_ATTACK_FRAMES + TRS_ATTACK_JITTER_MASK / 2 (its draw's middle) */

@@ -340,13 +340,18 @@ void coop_map_player_icon(int slot, int x, int y, int big) {
     OamEntry l[2];
     u32 key;
     if (!coop_minimap_shown(slot))
-        return; /* the other player is elsewhere (hidden here), or (3-4 players) out of the session's plan: its
-                   area went to the next non-Yoshi shown (the count below), whose head it would show in its own
-                   colours (a Mario ending his level after his star: Luigi's head, or Wario's in Mario's row) */
-    area = 0; /* the non-Yoshis before it */
-    for (s = 0; s < slot; s++)
-        if (coop_minimap_shown(s) && (g_players[s]->m_character & 3) != 3)
-            area++;
+        return; /* the other player is elsewhere (hidden here), or (3-4 players) out of the session's plan */
+    /* Its area: the one its head is in, else one no shown non-Yoshi's head is in. A player gone frees its
+       area, and no other head moves: a head written at once over a gone one's area showed in its colours for a
+       frame, under the frame before's OAM (a Mario ending his level: Luigi's head in Mario's row) */
+    for (area = 0; area < 4 && (s_minimap_key[area] & 0x80000300u) != (0x80000000u | (u32)slot << 8); area++)
+        ;
+    if (area == 4)
+        for (area = 0; area < 4; area++) {
+            s = s_minimap_key[area] >> 8 & 3;
+            if ((s32)s_minimap_key[area] >= 0 || !coop_minimap_shown(s) || (g_players[s]->m_character & 3) == 3)
+                break;
+        }
     heads = sy->storyPalOk && s_minimap_story_ok && area < 4;
     {   /* (log 62 on a change: what the icon shows) */
         static u8 s_map_last[COOP_MAX_PLAYERS];

@@ -17,6 +17,7 @@
 #include "audio/sound_ids.h"
 #include "engine/collision/terrain_query_ground.h" /* (coop_echo_probe: its floor and water probes) */
 #include "engine/collision/surface_params.h"
+#include "engine/math/calc.h"
 extern "C" char _ZN5g_oam14g_mm_cap_iconsE[], _ZN5g_oam17g_mm_vs_cap_iconsE[];
 #define coop_minimap_cap_icons _ZN5g_oam14g_mm_cap_iconsE
 #define coop_minimap_vs_cap_icons _ZN5g_oam17g_mm_vs_cap_iconsE
@@ -188,13 +189,14 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    their slip sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
    st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
    (coop_echo_pound), its tongue stopped
-   at the player it meets and that hit shown (coop_echo_tongue), its run's dust (update_run_dust, from its
-   run animation), its steps' sand, snow or flowers (play_landing_effects, coop_echo_probe), their drops in
+   at the player it meets and that hit shown (coop_echo_tongue), its run's dust (update_run_dust itself, by its
+   owner's stick and buttons), its dash charge's dust and the boost's after it (from its run animation), its
+   dust on a very slippery floor as its stick lets go (update_walk_anim's: its wait animation in st_walk), its
+   steps' sand, snow or flowers (play_landing_effects, coop_echo_probe), their drops in
    shallow water, its water's splash, surface and bubbles, check_water_entry's splash as it goes in or out of
    shallow water in the air, and its balloon's bursts and sound as it turns into one and back. They draw from
-   the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
-   dash's boost dust and the run dust as it lands (its owner's stick, touch screen and
-   dash button), its steps' sounds. */
+   the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: its steps' sounds, its
+   leaves down a tree (spawn_climb_slide_particle: it does not know its tree, start_climb is refused to it). */
 extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
     st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
     st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound, st_swim, st_hurt_water, st_hold_light,
@@ -284,14 +286,14 @@ static void coop_echo_pound(daPly_c *p) {
         ParticleFx::EffectSystem::new_simple((u32)(*b << 21) >> 21, p->m_pos.x, p->m_pos.y + (*b >> 11 << 13), p->m_pos.z);
 }
 #define COOP_ECHO_E   (sWbtBssTail + 0x24)         /* aid's bytes at + aid, four apart (one address for them all): */
-#define COOP_E_AIR 0  /* its copy's m_is_airborne, last frame */
-#define COOP_E_RT 4   /* its run dust's frames left */
-#define COOP_E_ARM 8  /* its run dust: past 38 */
+#define COOP_E_AIR 0  /* its copy's m_is_airborne, last frame (bit 1) and the frame before (bit 0) */
+/* (4, 8: free) */
 #define COOP_E_SH 12  /* its copy's m_is_in_shallow_water, last frame */
 #define COOP_E_FR 16  /* its copy's body frame, last frame */
 #define COOP_E_WET 20 /* not 0 from its copy's st_swim (or metal or mega under water) till it is out of the water: its swim
                          trail's frames left, plus one */
-#define COOP_E_HS 24  /* its copy's speed in units, last frame */
+#define COOP_E_DC 24  /* its dash charge standing (m_state_work, up to 30), then its boost walking (m_dash_boost_timer,
+                         from 30) */
 #define COOP_E_HD 28  /* its owner's hurt stars (COOP_WPLY_HURT, COOP_WPLY_HURT_BIG >> 14), last frame */
 #define COOP_E_K 32   /* its truth's state's COOP_K_*, last frame */
 /* (the states the effects below look at, by their number: 0 none of them, then coop_echo_states' order; the air
@@ -306,6 +308,7 @@ static daPly_c::MachineState *coop_echo_states[COOP_K_N - 1] = {&st_butt_slide, 
     &st_jump, &st_fall, &st_long_jump, &st_side_flip, &st_wall_jump, &st_spin, &st_small_launch_up};
 #pragma section wbt_text end
 extern int g_sub_sound_id, g_water_height;
+extern "C" u8 g_active_player_slot; /* (the slot whose buttons a player's code reads) */
 extern int clps_is_water(int *);
 /* (probe_surfaces' probes at a copy, which runs none: its floor from 160 above it, its sound type back (none: 0),
    or its water from 300 above it, its surface put in g_water_height (none, deeper in its water too: kept), 0 back) */
@@ -332,9 +335,9 @@ static int coop_echo_probe(daPly_c *p, int water) {
 /* (in coop_g7a_expose's place there, the same arguments: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
-    int a = aid & 3, dust = 0, ball = p->m_is_balloon; /* (coop_g7a_powers put it: its owner's, last frame) */
+    int a = aid & 3, ball = p->m_is_balloon; /* (coop_g7a_powers put it: its owner's, last frame) */
     u8 *e = COOP_ECHO_E + a;
-    int air = e[COOP_E_AIR];
+    int air = e[COOP_E_AIR] >> 1;
     u32 wk = e[COOP_E_K], k, anim = p->m_char_file_base >> 2;
     u32 fl = coop_g7a_expose(p, aid, st), sh = p->m_is_in_shallow_water, ab = p->m_is_airborne, mg = p->m_is_mega;
     dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
@@ -357,14 +360,18 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
                            (k == COOP_K_HURT && air)))     /* (hit in the air: its phase 0 lands) */
             p->spawn_mega_landing_puff();
     }
-    e[COOP_E_AIR] = (u8)ab;
     e[COOP_E_K] = (u8)k;
-    if (k - COOP_K_BUTT_SLIDE < 5) /* (its slides, st_thrown, st_crouch) */
+    /* (its slides, st_thrown, st_crouch. A slide makes its dust in its phase 0 only, by the m_is_airborne its last
+       frame left (its main runs before its ground is looked at): none as it lands from a hop (its phase 1, back to 0
+       on that frame), so here its owner on the ground at the end of both its last frames) */
+    if (k - COOP_K_BUTT_SLIDE < 5 && (k - COOP_K_BUTT_SLIDE >= 2 || e[COOP_E_AIR] == 0))
         p->play_slide_sound_and_dust();
     else {
         int slip = k == COOP_K_WALL_SLIDE && ab; /* (st_wall_slide_main: down its wall) */
-        if (slip) {
-            dust = 1;
+        if (slip || (k == COOP_K_WALK && wk == k && anim == PLAYER_ANIM_WAIT && h != 0)) {
+            p->spawn_ground_dust(); /* (and update_walk_anim's, a very slippery floor, its stick let go: its wait
+                                       animation in st_walk while it moves, past st_walk_init's frame; stopped,
+                                       st_walk_main waits for st_wait there with no dust) */
         } else if ((k == COOP_K_WALK && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
                    (k == COOP_K_TURN_AROUND && anim != PLAYER_ANIM_TRNED)) {
             p->spawn_ground_dust(); /* (update_walking_speed's braking, st_turn_around_main's slip) */
@@ -374,43 +381,35 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             p->m_looping_sound_handle = sound_keep_looping_at_scaled(p->m_looping_sound_handle, NCS_SEQARC_PLAYER,
                 p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
     }
-    {   /* (st_walk_main's update_run_dust: its owner's stick at full tilt, with the touch screen or the dash button,
-           is what puts its run animation on it (update_walk_anim, no m_is_walk_pace): below 36 each frame, from 0,
-           while its speed goes up (at full tilt it does, by 1 a frame towards 40: a lesser tilt holds it lower, a
-           stick let go holds it, then brakes), and the touch screen's 15 frames once past 38 (its
-           m_state_wait_timer, counted down each frame as behavior does, and its m_state_arg till below 28, set
-           anew at each entry into st_walk as st_walk_init does), taken for the dash button's too: not known here) */
-        s32 u = p->scale_by_char_factor(FX32_ONE), u36 = 36 * u; /* (its unit, by its form) */
-        u32 t = e[COOP_E_RT], arm = e[COOP_E_ARM];
-        if (t != 0)
-            t--;
-        if (k == COOP_K_WALK) {
-            if (wk != k)
-                arm = (u32)(u36 - h) >> 31; /* (st_walk_init's m_state_arg, at each entry: h > 36) */
-            if ((anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SU_RUN) && !sh &&
-                g_sub_sound_id != NCS_BGM_MUGEN) {
-                if (h < u36 && (u32)(h >> 12) > e[COOP_E_HS])
-                    dust = 1;
-                if (arm != 0) {
-                    if (t != 0)
-                        dust = 1;
-                    if (h < 28 * u)
-                        arm = 0;
-                } else if (h > 38 * u) {
-                    t = 16;
-                    arm = 1;
-                }
-            }
-        }
-        e[COOP_E_RT] = (u8)t;
-        e[COOP_E_ARM] = (u8)arm;
-        e[COOP_E_HS] = (u8)(h >> 12);
+    e[COOP_E_AIR] = (u8)(ab << 1 | air);
+    if (k == COOP_K_WALK) { /* (st_walk_main's update_run_dust, run on it as on its owner's console: by its owner's
+                               stick and buttons as they came (frame.inc puts its record in its slot, the stage's
+                               check_input reads it through its owner's controller mode), its m_state_arg as
+                               st_walk_init puts it at each entry, its m_state_wait_timer counted down below as
+                               behavior does: this is the start of behavior, before its slot is put) */
+        u8 s = g_active_player_slot;
+        if (wk != k)
+            p->m_state_arg = (u32)(p->scale_by_char_factor(FX32_CONST(36)) - h) >> 31; /* (h > 36) */
+        g_active_player_slot = p->m_player_no;
+        p->update_run_dust();
+        g_active_player_slot = s;
     }
-    if (dust) {
-        if (mg)
-            ParticleFx::mega_running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
-        else
-            ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
+    dec_if_above0_short(&p->m_state_wait_timer);
+    {   /* (st_wait's dash charge, update_wait_anim: the dash button held puts its run animation on it, then its
+           dust each frame past 30 (its m_state_work), not mega (none there); walking out of a full one, the boost it
+           gives (update_walking_speed's m_dash_boost_timer): 30 frames of spawn_ground_dust while the dash button
+           keeps its run on) */
+        u32 c = e[COOP_E_DC];
+        if (anim != PLAYER_ANIM_RUN || k - COOP_K_WALK >= 2 || (wk != k && c < 30)) /* (st_walk and st_wait only) */
+            c = 0;
+        else if (k == COOP_K_WAIT) {
+            if (c < 30)
+                c++;
+            else
+                p->spawn_ground_dust();
+        } else if (c != 0)
+            c--, p->spawn_ground_dust();
+        e[COOP_E_DC] = (u8)c;
     }
     if (k == COOP_K_GROUND_POUND && air && !ab)
         coop_echo_pound(p);

@@ -292,12 +292,9 @@ static int coop_coin_keeper(int gone) {
     }
     return me;
 }
-/* (B 28/12) the coins still parked here after this frame's step: the HUD shows them with ours (coop_hud_coins) */
-static u16 s_hud_park;
 static void coop_coin_park_step(void) {
     const CoopRuntime *rt = COOP_RT;
     int a, lv = coop_my_level();
-    s_hud_park = 0;
     if (s_coin_park_visit != s_level_visit || lv == COOP_NO_LEVEL)
         return;
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
@@ -310,10 +307,8 @@ static void coop_coin_park_step(void) {
         /* (still here, not said yet, on its way (some 8 seconds at most: else
            a menu, the title), or in another part of the course with its
            counters: issue #52) */
-        if (rt != 0 && (rt->connectedMask & (1u << a)) && (!s_blob_p[a].pCtl || at == (u8)lv || (at == COOP_NO_LEVEL && ++k->wait != 0) || coop_course_keeps(lv, at))) {
-            s_hud_park += (u16)k->coins;
+        if (rt != 0 && (rt->connectedMask & (1u << a)) && (!s_blob_p[a].pCtl || at == (u8)lv || (at == COOP_NO_LEVEL && ++k->wait != 0) || coop_course_keeps(lv, at)))
             continue;
-        }
         k->on = 0;
         coop_log(287, a, k->coins, coop_coin_keeper(a));
         if (coop_coin_keeper(a) != coop_get_local_aid())
@@ -329,9 +324,20 @@ static void coop_coin_park_step(void) {
    4J (QA, BOT-S6 s69, l54lean), as Mario left with the star, Wario's 23 coins fell to his own 6 for ~3 s. The
    coins still parked now show with ours, in a session too. A counter is parked, its keeper's or back with its
    player (coop_peer_counters unparks it), so it never shows twice. (An int: no extension here, and the HUD's call
-   the same code. The red coins as well cost 96 bytes of arena: WP-S's set has them, w_star.inc) */
+   the same code. The red coins as well cost 96 bytes of arena: WP-S's set has them, w_star.inc.) (G7b's review)
+   Counted at the call, not at the step: a session's end parks and zeroes a slot at once (coop_sync_end), an arrival
+   gives it back and unparks it at once (players.inc), each after this frame's step, so no frame shows a counter
+   twice or not at all. The hundred-coin star reads it too (mods/coin.cpp: what the HUD shows brings it out, the
+   coordinator and WP-S 28/12; its event bit still one a level here) */
 short num_coins(void); /* (C++ names: d_s_stage_methods) */
-extern "C" int coop_hud_coins(void) { return num_coins() + s_hud_park; }
+extern "C" int coop_hud_coins(void) {
+    int a, n = num_coins();
+    if (s_coin_park_visit == s_level_visit)
+        for (a = 0; a < COOP_MAX_PLAYERS; a++)
+            if (s_coin_park[a].on)
+                n += s_coin_park[a].coins;
+    return n;
+}
 /* Our session ends (issue #52). Staying in the level, our counters stay
    ours: the others park them (COOP_SESS_KEEPS in our last record), they come
    back with us when we meet. Leaving it, the game starts them over, or keeps

@@ -177,19 +177,25 @@ void dPa_c::level_c::cut_table(LevelEmitter* emitter)
      PTCL_PLAYER_BURN_A and _B each frame, in its m_particle1 and 2, 30 behind its place (the fire's 50 up), the
      lava's not in the snow's levels nor while it falls;
    - its sparks (the Amps, Bowser's shock waves): st_electrocute_main's PTCL_ELECTROCUTE_A to _C each frame, in its
-     m_particle1 to 3, 50 above it.
+     m_particle1 to 3, 50 above it;
+   - its surface rings as it swims in (BOT-S1's JRB 1, BOT-S2's b45 in BBH 2's pool): update_swim_water_surface's
+     go by its swim speed, m_prev_vert_speed, the moving ones (232) while it is not 0, and in st_swim's entry step
+     (PLAYER_SWIM_STEP_ENTER, 0) it never is (that step ends at 0). The copy's (coop_fx_echo, next) go by its
+     horizontal speed, there always 0 (split at its pitch's -90 degrees): the still ones (233). Its m_horz_speed 1
+     for them in that step, its truth's again the next frame (nols.inc).
    Not their direction, its facing: they come from a point with no axis speed (the game's particle file), it moves
    none. Not here: their sounds */
 extern "C" u8 sWbtBssTail[];
-extern daPly_c::MachineState st_hurt, st_burn_fire, st_burn_lava, st_electrocute;
+extern daPly_c::MachineState st_hurt, st_burn_fire, st_burn_lava, st_electrocute, st_swim;
 extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
 {
+    u32 tag = sWbtBssTail[0x24 + 32 + (aid & 3)]; /* (the stars' test, below: read first, 8 bytes less) */
     fx32 y = p->m_pos.y + FX32_CONST(50), z = p->m_pos.z;
     s32 bonk = 0; /* (the stars' handle: start_wall_bonk's New(0, ...)) */
     s32* h = &p->m_particle1;
     u32 id = PTCL_PLAYER_BURN_A, n = PTCL_PLAYER_BURN_B;
     if (st == (u32)&st_hurt) {
-        if (sWbtBssTail[0x24 + 32 + (aid & 3)] == 11 || !(step & 0x20))
+        if (tag == 11 || !(step & 0x20))
             return;
         h = &bonk, id = n = PTCL_WALL_BONK;
     } else if (st == (u32)&st_electrocute)
@@ -198,8 +204,11 @@ extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
         z -= FX32_CONST(30);
         if (st != (u32)&st_burn_fire) {
             if (st != (u32)&st_burn_lava || g_current_sublevel == SUBLEVEL_SNOW_LAND
-                || g_current_sublevel == SUBLEVEL_EX_WARIO || p->m_speed.y < 0)
-                return;
+                || g_current_sublevel == SUBLEVEL_EX_WARIO || p->m_speed.y < 0) {
+                if (st == (u32)&st_swim && step == PLAYER_SWIM_STEP_ENTER)
+                    p->m_horz_speed = 1; /* (its surface rings swimming in, above) */
+                n = 0; /* (none of them: the loop below runs none) */
+            }
             y -= FX32_CONST(50);
         }
     }
@@ -210,10 +219,6 @@ extern "C" void coop_echo_state_fx(daPly_c* p, u32 aid, u32 st, u32 step)
 /* (never run) the rest of the unit's retail size: its neighbours keep their places */
 asm void coop_ptcl_pad(void)
 {
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
     mov r0, r0
     mov r0, r0
     mov r0, r0

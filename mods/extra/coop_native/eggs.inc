@@ -14,7 +14,14 @@ extern u32 s_particle_pal_vram_low_cursor, s_particle_pal_vram_high_cursor; /* (
 unsigned int vram_alloc_palette_from_end(const void *src, unsigned int size); /* palette VRAM, from the top */
 static struct { BMDFile *file; u32 pid; u32 vram; u8 k; } s_red_palette[24]; /* (k: the colour, 1-3: three colours with 4 players) */
 static u8 s_red_palette_n;
-static u16 s_red_buffer[256];
+/* the red palette's colours (coop_red_palette: made, flushed and copied to VRAM in the call) and icons.inc's 32x32
+   icon pixels (coop_minimap_compose: made and put in OBJ VRAM in the call), both of the main thread, neither calling
+   the other: one block (dead 28/12, 512 bytes) */
+static union {
+    u16 red[256];
+    u8 px[32 * 32];
+} s_scratch __attribute__((aligned(4)));
+#define s_red_buffer s_scratch.red
 static void coop_egg_reset(void) { s_red_palette_n = 0; }
 /* Yoshi's egg (one at most: it eats only with none held), as the game carries
    it to the next level (daPly_c::behavior): its m_param_high, 0 = none. */

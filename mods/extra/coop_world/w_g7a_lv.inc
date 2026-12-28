@@ -29,6 +29,7 @@
      place of the copy WP-S's arrival made of it in flight (up in the air there). */
 #include "game/actors/enemy/tornado.h"
 #include "game/actors/object/rolling_rock.h"
+#include "game/actors/object/rolling_iron_ball.h"
 #include "game/actors/enemy/fire_piranha_plant.h"
 #include "game/actors/enemy/piranha_fireball.h"
 #include "game/actors/npc/big_snowman_breath.h"
@@ -249,6 +250,25 @@ static s32 coop_lv13_g7a_clk(dActor_c *a, int op, s32 e, int n) {
         if (!made && parent != 0) \
             a->create_param = parent->create_param; \
     }
+/* (G7a 28/12, l46) The balls born before a member came: nobody tells him of them (CORE-API.md §11: a member who
+   comes is not told the ones born before, their lives being short), so each one rolled on its console alone to its
+   end (BOT-S5's s5p, thi.1 2J on l43lean: from the session's start, 7.2 s at Mario's only, two places 2,464 apart
+   10.2 s, 3.0 s at Luigi's only, all with no wid: born while each one was there alone). At a member's arrival every
+   console ends its spawners' rolling balls (path_slope, roll_off, path_ramp: past free_roll; their spawners' counts
+   back by their cleanup); the authority's spawners make the next ones, shared. BoB's two placed free-rolling ones
+   (variant 1, param 0x0f01, s_bombhei_map_area0_objects: no spawner's) stay, back only at a reload (G7b's review).
+   Each package's frame, at its start (WP-W's in BoB and the tiny island, ours in the huge one) */
+#define COOP_G7A_IBL_COME(name) \
+    static u32 name##_mem; /* (its bss: 0 at each load) the members last frame (0: no session) */ \
+    static void name(void) { \
+        u32 m = coop_world_on() ? coop_world_members() : 0; \
+        dActor_c *a = 0; \
+        if (m & ~name##_mem & ~(1u << coop_world_me())) \
+            while ((a = dActor_c::find_with_actor_id(PROFILE_IRONBALL, a)) != 0) \
+                if (((daIbl_c *)a)->m_variant > da_ibl_kind_free_roll && !a->should_be_killed) /* (a spawner's ball: G7b) */ \
+                    a->mark_for_destruction(); \
+        name##_mem = m; \
+    }
 
 /* ======== 24 THI (huge): the fire piranha plants' star, their fireballs; its iron balls ======== */
 #pragma section coop_lv24 begin
@@ -256,6 +276,7 @@ static struct {
     u8 seen, key, done, wait; /* (seen: one of them here, its star's id known) */
     s32 at[3];                /* the last one alive's place (x, y, z: no FxVec3 in a static) */
 } s_lv24_g7a;
+COOP_G7A_IBL_COME(coop_lv24_g7a_come)
 static void coop_lv24_g7a_frame(void) {
     dActor_c *a;
     daFPkn_c *f, *ldr = 0, *up = 0;
@@ -264,6 +285,7 @@ static void coop_lv24_g7a_frame(void) {
     u8 kc;
     int live = 0, out = 0;
     u32 lid = 0;
+    coop_lv24_g7a_come(); /* (its iron balls at a member's arrival) */
     if (!coop_world_on() || s_lv24_g7a.done)
         return;
     for (a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_FIREPAKUN, a)) {
@@ -358,6 +380,7 @@ static CoopLvTab s_lv24_g7a_tab = {s_lv24_g7a_dyn}; /* (WP-W's package of THI, c
 COOP_G7A_IBL_BORN(coop_lv25_g7a_ibl)
 static CoopWorldDyn s_lv25_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv25_g7a_ibl), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv25_g7a_tab = {s_lv25_g7a_dyn}; /* (WP-W's package of THI's tiny island, coop_lv25_wpw: its tab) */
+COOP_G7A_IBL_COME(coop_lv25_g7a_come) /* (WP-W's frame of the tiny island calls it) */
 #pragma section coop_lv25 end
 
 /* ======== 6 BoB: its iron balls (the summit's) ======== */
@@ -365,9 +388,11 @@ static CoopLvTab s_lv25_g7a_tab = {s_lv25_g7a_dyn}; /* (WP-W's package of THI's 
 COOP_G7A_IBL_BORN(coop_lv06_g7a_ibl)
 static CoopWorldDyn s_lv06_g7a_dyn[] = {COOP_G7A_IBL_LINE(coop_lv06_g7a_ibl), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv06_g7a_tab = {s_lv06_g7a_dyn}; /* (WP-W's package of BoB, coop_lv06_wpw: its tab) */
+COOP_G7A_IBL_COME(coop_lv06_g7a_come) /* (WP-W's frame of BoB calls it) */
 #pragma section coop_lv06 end
 #undef COOP_G7A_IBL_LINE
 #undef COOP_G7A_IBL_BORN
+#undef COOP_G7A_IBL_COME
 
 /* ======== 19 SL: the snowman's breath ======== */
 #pragma section coop_lv19 begin

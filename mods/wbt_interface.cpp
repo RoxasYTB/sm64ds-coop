@@ -196,7 +196,7 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    shallow water, its water's splash, surface and bubbles, check_water_entry's splash as it goes in or out of
    shallow water in the air, and its balloon's bursts and sound as it turns into one and back. They draw from
    the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: its steps' sounds, its
-   leaves down a tree (spawn_climb_slide_particle: it does not know its tree, start_climb is refused to it). */
+   leaves down a tree (actor_fixes.inc's coop_echo_leaves). */
 extern daPly_c::MachineState st_land, st_hurt, st_thrown, st_walk, st_jump, st_fall, st_long_jump, st_side_flip,
     st_wall_jump, st_spin, st_punch_kick, st_small_launch_up, st_turn_around, st_dizzy_stars, st_butt_slide,
     st_stomach_slide, st_slide_kick, st_crouch, st_wall_slide, st_ground_pound, st_swim, st_hurt_water, st_hold_light,

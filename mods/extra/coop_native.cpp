@@ -7,6 +7,8 @@
 /* the title's overlay (OV007, tools/fast_mod_build.py OV_SECTIONS): code only the title scene (dScDSMT_c,
    mods/menu_scene.cpp) calls, its data resident (title.inc, voice.inc, lobby.inc) */
 #pragma define_section coop_ov007 ".coop_ov007" ".coop_ov007_bss" RWX
+/* the player's overlay (OV002, OV_SECTIONS): code only mods/player_states.cpp calls (session.inc) */
+#pragma define_section coop_ov002 ".coop_ov002" ".coop_ov002_bss" RWX
 #include "base_types.h"
 #include "coop.h"
 #include "nitro/hw/memory_map.h"

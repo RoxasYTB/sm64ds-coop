@@ -5,6 +5,8 @@
    nols.inc (coop_native.cpp) feeds it: the session each frame, each record's
    world block in and out, the puppets' truths. */
 #pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX /* (word for word as coop_native.cpp: w_dyn.inc's cold code) */
+/* the player's overlay (OV002, tools/fast_mod_build.py OV_SECTIONS): code only mods/player_states.cpp calls (w_g7b.inc) */
+#pragma define_section coop_ov002 ".coop_ov002" ".coop_ov002_bss" RWX
 #include "base_types.h"
 #include "coop.h"
 #include "coop_world.h"

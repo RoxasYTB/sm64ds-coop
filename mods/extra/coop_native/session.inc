@@ -420,6 +420,7 @@ static void coop_spread_step(void) {
 /* Player 0's init_resources: a level starts. Alone at once, no waiting: a
    session starts when both are in it (coop_meet_now). */
 extern "C" void coop_ping_reset(void); /* coop_actors.cpp: the pictures' meshes due */
+#pragma section coop_ov002 begin /* (dead, l65: its one caller is player_states.cpp, OV002's) */
 void coop_native_begin(void) {
     if (g_mb_segment_buffer != 0) /* (alone: no runtime) */
         coop_get_sync()->dc[6] = 0; /* a new player: its own entrance due (coop_own_entrance). The marker alone never
@@ -448,6 +449,7 @@ void coop_native_begin(void) {
     coop_crash_log_on();
     coop_log(21, 255, (u8)g_current_sublevel, 0);
 }
+#pragma section coop_ov002 end
 
 /* The state fingerprint: the actors' random state, the level objects, the
    spawned ones, a part each (coop_spawn.cpp; not the players' random state,

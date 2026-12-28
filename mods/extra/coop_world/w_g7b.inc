@@ -444,6 +444,7 @@ extern "C" void coop_g7b_fwd_t(daPly_c *t, int ev) {
 /* each frame in the stage (our player's update_player_contact): the
    puppets held, as their eater decided till their truth shows it: hidden,
    no body */
+#pragma section coop_ov002 begin /* (dead, l65: its one caller is player_states.cpp's update_player_contact, OV002's) */
 extern "C" void coop_g7b_mouths(void) {
     int k;
     for (k = 1; k < 4; k++) {
@@ -496,6 +497,7 @@ extern "C" void coop_g7b_mouths(void) {
         }
     }
 }
+#pragma section coop_ov002 end
 /* a COOP_G7B_ACT_FWD from e->from: ours to play (wid: us), or what shows */
 static void coop_g7b_on_fwd(const CoopWorldEv *e) {
     int me = coop_world_me(), ev = e->arg[1], held;

@@ -58,12 +58,14 @@ extern s8 g_current_sublevel;
 void coop_race_since(u32 frames); /* (coop_native/race_timer.inc) our timer, running, at that many frames */
 }
 extern AnimationFileRef g_r_nk_nokonoko_walk_st_animation_file; /* (ov062) Koopa's run start */
+extern AnimationFileRef gda_r_nk_nokonoko_wait1_animation_file; /* (ov062) his idle (on_create's) */
 void play_bank3_sound_at_position(u32 id, const FxVec3 *pos);
 
 #define COOP_WR_C_START  0x30 /* (COOP_WEV_CLASS on the racer) its race began: arg[1] the launcher, arg[2..3] the clock then */
 #define COOP_WR_C_TOUCH  0x31 /* arg[1]'s player at the end first (the flag, the goal): arg[2..3] the clock then */
 #define COOP_WR_C_RESULT 0x32 /* its result, shown: arg[1] 1 the players won, 0 the racer */
 #define COOP_WR_C_STAR   0x33 /* its star out: arg[1] its param, arg[2..7] x, y, z (units) */
+#define COOP_WR_C_DROP   0x34 /* (B 28/12, Koopa) its launcher's race gone there (its level begun anew): over everywhere */
 #define COOP_WR_K_SLIDE  0x38 /* (COOP_WEV_LEVEL key, HOOKS.md wpr-level) the slide's star out: arg[1] its param, arg[2..7] x, y, z */
 #define COOP_WR_SLIDE_PARAM 0x42 /* the slide's star (daPly_c::check_ground_events) */
 
@@ -418,6 +420,8 @@ CoopLvPkg coop_lv24_race = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_D, {0, 0, 0}, coop
 #define WR_NK 1
 #define WR_PG 0
 #define WR_PSS 0
+#define WR_DROP 1 /* (B 28/12) its race over everywhere at its racer's return (coop_wr_nk_drop): here only, BoB's
+                     overlay without its 288 bytes (256 left in l43; the same case there, not seen yet) */
 #include "coop_world/w_race_lv.inc"
 #endif
 #pragma section coop_lv24 end

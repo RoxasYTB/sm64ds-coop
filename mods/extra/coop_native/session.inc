@@ -68,6 +68,16 @@ extern "C" int coop_slot_of_aid(int aid) {
 }
 /* A member's records and our run of its player, empty (a new session). */
 static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
+/* sm64ds-coop (1.4): our running dust (218), our landing puff (179) and our bubbles (196) this frame, for our copies
+   elsewhere (the record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes
+   none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine; a copy's bubble in coop_fx_echo) */
+#define COOP_FXEV_DUST 2
+#define COOP_FXEV_PUFF 4
+#define COOP_FXEV_BUBBLE 8
+extern "C" u8 g_coop_fx[2]; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b; [1] wbt_interface.cpp's too) */
+u8 g_coop_fx[2];
+#define s_fxev g_coop_fx[0]
+#define s_echo g_coop_fx[1] /* (in its copy's echoes 0x80 and its owner's effects: coop_puppet_behavior) */
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     int i;
     s_sync_merge_all = 1;
@@ -156,6 +166,9 @@ static void coop_sync_reset(void) {
     s_sync.desync = 0;
     s_sync.keyOn = COOP_HOT.keySet = 0;
     COOP_HOT.F = s_sync.F = 0;
+#if COOP_NOLS
+    s_fxev = 0; /* (ours of before the session, none in its first record: G7b) */
+#endif
     s_link_step_w = COOP_LS_MEET - 1;
     s_sync.stallMax = 0;
     MI_CpuClear8(s_sync.loc, sizeof(s_sync.loc));
@@ -651,6 +664,8 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
         pm->rx = p->own;
 #if COOP_NOLS
         pm->wind = p->rng; /* (its floor a wind: the record's spare byte, coop_sync_publish) */
+        pm->fxev = (u8)(pm->fxev << 4 | p->rng); /* (its effects of its two newest records, two at once both; none older
+                                                   kept, its copy not shown meanwhile: away, not here yet, G7b) */
 #endif
     }
     if (coop_frame_from_16(p->own.f) >= 0) {
@@ -819,10 +834,10 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
 #if COOP_NOLS
     /* (d19) its floor a wind (probe_surfaces', each frame) where check_ground_events reads it: try_enter_wind_carry's
        flow up and loop sound this frame on its console, out of st_wind_carry too (metal, mega, on the ground) and
-       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng.
-       Bit 1 (218): its stick at 0.875 or more, update_run_dust's test, its copies' run dust by it (coop_puppet_behavior) */
-    o->pad = (p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update) |
-             (g_controller_inputs[0].mag >= FX32_CONST(0.875)) << 1;
+       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng. Bits 1
+       to 3: our dust, our puff and our bubbles since the last (s_fxev) */
+    o->pad = (p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update) | s_fxev;
+    s_fxev = 0;
 #else
     o->pad = 0;
 #endif

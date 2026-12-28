@@ -198,7 +198,8 @@ static u32 wpl_d(const dActor_c *a, int aid) {
     return (u32)(coop_w_abs(p->m_pos.x - a->m_pos.x) + coop_w_abs(p->m_pos.y - a->m_pos.y) + coop_w_abs(p->m_pos.z - a->m_pos.z)) >> 12;
 }
 /* (the classes' want, its decider's, the core's scan) a member new in the
-   level: told that ours decides it; our player off it: handed to a nearer
+   level: told that ours decides it, and its snapshot with it (each platform
+   every WPL_TELL, one every WPL_TELL_GAP); our player off it: handed to a nearer
    player's console, about as COOP_WCF_NEAREST would (not while our player rides it:
    the first rider holds until it leaves); then its snapshot's turn: now if
    key (its discrete state) changed since the last one, else every
@@ -219,13 +220,17 @@ static int wpl_want(const dActor_c *a, int key, int busy) {
         s_wpl_lv.last[k].F = (u16)(F - WPL_IDLE);
         s_wpl_lv.last[k].tell = (u16)(F - WPL_TELL);
     }
-    if (coop_world_owner(w) == me && (u16)(F - s_wpl_lv.last[k].tell) >= WPL_TELL &&
-        (u16)(F - s_wpl_lv.tellF) >= WPL_TELL_GAP)
+    if ((u16)(F - s_wpl_lv.last[k].tell) >= WPL_TELL && (u16)(F - s_wpl_lv.tellF) >= WPL_TELL_GAP)
         for (j = 0; j < 4; j++)
             if (j != me && ((m >> j) & 1) && s_w.inL[j] < WPL_NEW) {
-                coop_world_give(w, (u8)me); /* (an OWN of ours) */
+                if (coop_world_owner(w) == me)
+                    coop_world_give(w, (u8)me); /* (an OWN of ours; none for the authority's own, theirs already) */
                 s_wpl_lv.last[k].tell = F;
                 s_wpl_lv.tellF = F;
+                s_wpl_lv.last[k].key = (u8)~key; /* (its snapshot with it, at rest too, one platform every
+                    WPL_TELL_GAP frames: the newcomer's own copy on another leg put right. BOT-S3's 4ja, LLL in 4J:
+                    LLL's grid that waits for a rider (did 3) on its way back on Luigi's console, just arrived,
+                    3 495 from its rest, 10,7 s; its decider, the authority with nobody near, said nothing more) */
                 WPL_ST(3);
                 break;
             }

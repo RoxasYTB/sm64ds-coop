@@ -364,24 +364,52 @@ static int COOP_WPR(level_in)(const CoopWorldEv *e) {
 #define COOP_WPR_LIFE 200
 extern daPly_c *g_closest_player_cache; /* (0 before each update: closest_player's answer, its actor's) */
 static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
-    const s32 *ids;
-    s32 w;
+    s32 *ids, *w, iv;
+    u16 *t;
     dActor_c *r;
     (void)n;
-    if (op != COOP_LV_CLK_SEE || e <= 0)
+    if (e <= 0 || op > COOP_LV_CLK_GATE)
         return 0;
 #if COOP_WPR_MANTA
-    if (a->actor_id_value == PROFILE_MANTA && ((daManta_c *)a)->m_state_timer == 39) {
-        ids = ((daManta_c *)a)->m_ring_i_ds;
-        w = ((daManta_c *)a)->m_ring_write;
+    if (a->actor_id_value == PROFILE_MANTA) {
+        daManta_c *m = (daManta_c *)a;
+        t = &m->m_state_timer;
+        ids = m->m_ring_i_ds;
+        w = &m->m_ring_write;
+        iv = 39;
     } else
 #endif
-        if (a->actor_id_value == PROFILE_WATER_HAKIDASI && ((daWater_Hakidasi_c *)a)->m_state_timer == 80) {
-        ids = (const s32 *)((daWater_Hakidasi_c *)a)->m_spawned_i_ds;
-        w = ((daWater_Hakidasi_c *)a)->m_spawned_head;
+        if (a->actor_id_value == PROFILE_WATER_HAKIDASI) {
+        daWater_Hakidasi_c *h = (daWater_Hakidasi_c *)a;
+        t = &h->m_state_timer;
+        ids = (s32 *)h->m_spawned_i_ds;
+        w = &h->m_spawned_head;
+        iv = 80;
     } else
         return 0;
-    r = dActor_c::find_with_id((u32)ids[(w + COOP_WPR_SLOTS - 1) % COOP_WPR_SLOTS]);
+    if (*t == 1 && e - (op == COOP_LV_CLK_SEE) >= COOP_WPR_LIFE) {
+        /* (dead's, the coordinator's 05:24: BOT-S3's DDD 6 in 4J on l47lean, the 4th's heap full at its coming, a
+           jet's ring's new failing; each frame's births of a replay, gone at once since, still a block each till the
+           next frame's DELETE: up to 10 a frame at 240 updates) its next update's birth (its timer down to 0 then),
+           its ring e - 1 updates before the gap's end, gone by then at its decider's: not born at all here. Its timer
+           as that birth sets it (its update takes it down to its interval: no birth), its list's slot as that birth
+           moves it, empty (0, retail's, as at its start), as G12 a lava bubble's birth past its life. Its timer and
+           list serve its births alone (manta_ray.cpp, jet_stream.cpp: read nowhere else): one with none to give
+           (its 5 passed, its star out; a jet without rings) the same. At SEE (after an update) the next one's ring
+           is e - 1 updates before the gap's end, another update now (or e, its next frame's own: the gap the same
+           then, its GATE's); at GATE (before its own update, e its gap after it) e: a frame where G12's budget gave
+           it no update more (n 0: no SEE) has its own update's birth seen there. Its last update's ring not aged at
+           its SEE (none came: n 0) is aged at its next GATE, e its gap still (its decider's ring e updates older),
+           while it has not run (its timer at its life: its collider not in this frame's list yet) */
+        *t = (u16)(iv + 1);
+        ids[*w] = 0;
+        if (++*w >= COOP_WPR_SLOTS)
+            *w = 0;
+        return 0;
+    }
+    if (*t != iv)
+        return 0;
+    r = dActor_c::find_with_id((u32)ids[(*w + COOP_WPR_SLOTS - 1) % COOP_WPR_SLOTS]);
     if (r == 0 || r->actor_id_value != PROFILE_WATER_RING || ((daWater_Ring_c *)r)->m_state_timer != COOP_WPR_LIFE)
         return 0; /* (no ring of this update: its spawn failed) */
     if (e >= COOP_WPR_LIFE)
@@ -396,5 +424,7 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
                                                                 before; this frame's pass without it, its own update's
                                                                 next frame queues it once) */
         }
+    g_closest_player_cache = 0; /* (its rings' closest player, horz_angle_to_c_player's, not the launcher's: at GATE
+                                   its own update comes next, its before_behavior's reset passed) */
     return 0;
 }

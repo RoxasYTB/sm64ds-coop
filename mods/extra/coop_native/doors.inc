@@ -50,24 +50,35 @@ extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_anim
    (spawn_collect_effects, till the pose ends; its effects' ids cleared first,
    as Collect does: a flight's trail not taken for them), while the player is
    in that dance's no-control state; then it goes (or after 5 s if the dance
-   never comes, or when the session ends). */
+   never comes, or when the session ends). A star of a level with words after
+   its dance (PLAYER_NOCTRL_STAR_STAY: the castle's, Bowser's levels', the
+   character rooms') stays on after it while its owner is held by its save's
+   and its star count's messages (state_save_message: G7a's flag on the
+   puppet, nothing else sets it but Mips), as it stays over there. The flag
+   comes some frames after the dance's end (COOP_G7A_GAP): the star waits
+   COOP_STAR_PUP_HELD frames for it (none: no save, it goes then), and goes
+   as the flag goes. */
+#define COOP_STAR_PUP_HELD 30 /* frames */
 static int coop_star_puppet(daStar_c *s) {
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
 #if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
-    int on = coop_native_running() && q != 0 && s->m_player == q && (q->is_in_no_control_kind(s_star_puppet_k) || coop_wps_truth_noctrl(q));
+    int on = coop_native_running() && q != 0 && s->m_player == q &&
+             (q->is_in_no_control_kind(s_star_puppet_k) || coop_wps_truth_noctrl(q) || (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE));
 #else
     int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(s_star_puppet_k);
 #endif
     CamBits(s) = 0;
     s->md_cc_c.clear();
     if (!on) {
-        if (s_star_puppet_on || ++s_star_puppet_t > 300 || !coop_native_running() || q == 0 || s->m_player != q) {
+        if (++s_star_puppet_t > (!s_star_puppet_on ? 300 : s_star_puppet_k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
+            !coop_native_running() || q == 0 || s->m_player != q) {
             s_star_puppet = 0;
             s->m_bits.visible = 0;
             s->mark_for_destruction();
         }
         return 2;
     }
+    s_star_puppet_t = (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) ? COOP_STAR_PUP_HELD : 0; /* (held: none to wait at its end) */
     if (!s_star_puppet_on) {
         s_star_puppet_on = 1;
         s->m_bits.visible = 1;

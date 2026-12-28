@@ -186,8 +186,8 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    their slip sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
    st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
    (coop_echo_pound), its tongue stopped
-   at the player it meets and that hit shown (coop_echo_tongue), its sprint's dust (update_run_dust, from its
-   speed) and its steps' sand, snow or flowers (play_landing_effects, coop_echo_step). They draw from
+   at the player it meets and that hit shown (coop_echo_tongue), its run's dust (update_run_dust, from its
+   run animation) and its steps' sand, snow or flowers (play_landing_effects, coop_echo_step). They draw from
    the effects' own random state (gSPLRandomState), never g_actor_rng. Not here: the
    dash's boost dust and the run dust as it lands (its owner's stick, touch screen and
    dash button), its steps' sounds. */
@@ -276,7 +276,7 @@ static void coop_echo_pound(daPly_c *p) {
 }
 #define COOP_ECHO_AIR ((u8 *)(sWbtBssTail + 0x24))  /* [aid]: its copy's m_is_airborne, last frame */
 #define COOP_ECHO_ST  ((u32 *)(sWbtBssTail + 0x28)) /* [aid]: its truth's state, last frame */
-#define COOP_ECHO_HS  ((s32 *)(sWbtBssTail + 0x38)) /* [aid]: its copy's horizontal speed, last frame */
+#define COOP_ECHO_RT  ((u8 *)(sWbtBssTail + 0x38))  /* [aid]: its run dust's frames left, [aid + 4]: past 38 */
 #define COOP_ECHO_FR  ((u8 *)(sWbtBssTail + 0x48))  /* [aid]: its copy's body frame, last frame */
 extern int g_sub_sound_id;
 /* (update_walk_anim's play_landing_effects at a copy's step: its floor's own dust, sand, snow or flowers. A copy
@@ -342,11 +342,29 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             p->m_looping_sound_handle = sound_keep_looping_at_scaled(p->m_looping_sound_handle, NCS_SEQARC_PLAYER,
                 p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
     }
-    if (st == (u32)&st_walk && h > COOP_ECHO_HS[a] && h > p->scale_by_char_factor(FX32_CONST(20)) &&
-        h < p->scale_by_char_factor(FX32_CONST(36)) && !p->m_is_in_shallow_water && g_sub_sound_id != NCS_BGM_MUGEN)
-        dust = 1; /* (st_walk_main's update_run_dust, from the speed its truth gives it: its owner's dash, the speed
-                     going up past a walk's 20 and below 36; not its touch screen's run past 38, not known here) */
-    COOP_ECHO_HS[a] = h;
+    {   /* (st_walk_main's update_run_dust: its owner's stick at full tilt, with the touch screen or the dash button,
+           is what puts its run animation on it (update_walk_anim, no m_is_walk_pace): below 36 each frame, from 0, and
+           the touch screen's 15 frames once past 38 (its m_state_wait_timer, counted down each frame as behavior
+           does, and its m_state_arg till below 28), taken for the dash button's too: not known here) */
+        u8 *rt = COOP_ECHO_RT + a;
+        s32 k = p->scale_by_char_factor(FX32_ONE);
+        if (rt[0] != 0)
+            rt[0]--;
+        if (st == (u32)&st_walk && (anim == PLAYER_ANIM_RUN || anim == PLAYER_ANIM_SU_RUN) &&
+            !p->m_is_in_shallow_water && g_sub_sound_id != NCS_BGM_MUGEN) {
+            if (h < 36 * k)
+                dust = 1;
+            if (rt[4] != 0) {
+                if (rt[0] != 0)
+                    dust = 1;
+                if (h < 28 * k)
+                    rt[4] = 0;
+            } else if (h > 38 * k) {
+                rt[0] = 16;
+                rt[4] = 1;
+            }
+        }
+    }
     if (dust) {
         if (p->m_is_mega)
             ParticleFx::mega_running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
@@ -387,14 +405,13 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
 }
 
 /* (never run) the rest of what the old path took (coop_particle_start, coop_particle_in, coop_particle_out,
-   the notes, and the wrappers COOP_OPT_NATIVE_DIRECT never calls: 156): a mods/ unit keeps its retail size,
-   and its neighbours their places (COOP_OPT_NATIVE_DIRECT 0, never built: those wrappers back, 268 over) */
+   the notes, and the wrappers COOP_OPT_NATIVE_DIRECT never calls: 112): a mods/ unit keeps its retail size,
+   and its neighbours their places (COOP_OPT_NATIVE_DIRECT 0, never built: those wrappers back, 312 over) */
 asm void coop_fx_echo_pad(void) {
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
     mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
+    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 #else
 /* on the puppet's console: the same effects, at the puppet */

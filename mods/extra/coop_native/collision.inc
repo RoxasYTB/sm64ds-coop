@@ -295,7 +295,7 @@ static const CoopCollisionF *coop_collision_scan(const CoopCollisionF *q, const 
     return q;
 }
 #pragma section ITCM end
-static struct CoopCollisionG { fx32 x, y, z, h, r; u32 o; } s_collision_g[COOP_CC_N];
+static struct CoopCollisionG { fx32 x, z, r; u32 o; } s_collision_g[COOP_CC_N]; /* (y and h: s_collision_f's, the DTCM) */
 static dCc_c *s_collision_l[COOP_CC_N];
 #if !COOP_OPT_CC_NOSHIFT || COOP_LOG
 static u32 s_collision_o[COOP_CC_N]; /* (the owners coop_collision_gather_shift read) */
@@ -327,9 +327,7 @@ static void coop_collision_put(int i, dCc_c *c, u32 o) {
     s_collision_f[i].y = p->y;
     s_collision_f[i].h = c->height;
     s_collision_g[i].x = p->x;
-    s_collision_g[i].y = p->y;
     s_collision_g[i].z = p->z;
-    s_collision_g[i].h = c->height;
     s_collision_g[i].r = c->radius;
     s_collision_g[i].o = o;
 }
@@ -484,7 +482,7 @@ static void coop_collision_process(void) {
     if (n >= 0) {
         for (i = i0; i < n; i++) {
             u32 hf = s_collision_f[i].f, hv = s_collision_f[i].v;
-            fx32 hx = s_collision_g[i].x, hy = s_collision_g[i].y, hz = s_collision_g[i].z, hh = s_collision_g[i].h, hr = s_collision_g[i].r + 2;
+            fx32 hx = s_collision_g[i].x, hy = s_collision_f[i].y, hz = s_collision_g[i].z, hh = s_collision_f[i].h, hr = s_collision_g[i].r + 2;
             ownerID = s_collision_g[i].o;
             const CoopCollisionF *q, *qe = &s_collision_f[n];
             for (q = &s_collision_f[i]; (q = coop_collision_scan(q + 1, qe, &s_collision_f[i])) < qe;) { /* (the flag and height rejects: coop_collision_scan) */
@@ -492,9 +490,9 @@ static void coop_collision_process(void) {
                 shared_flags = (hf & q->v) | (hv & q->f);
                 j = q - s_collision_f;
                 g = &s_collision_g[j];
-                separation.y = g->y - hy;
+                separation.y = q->y - hy;
                 if (separation.y < 0)
-                    vertical_overlap = g->h + separation.y;
+                    vertical_overlap = q->h + separation.y;
                 else
                     vertical_overlap = hh - separation.y;
                 if (vertical_overlap <= 0)
@@ -525,9 +523,9 @@ static void coop_collision_process(void) {
                     hf = s_collision_f[i].f;
                     hv = s_collision_f[i].v;
                     hx = s_collision_g[i].x;
-                    hy = s_collision_g[i].y;
+                    hy = s_collision_f[i].y;
                     hz = s_collision_g[i].z;
-                    hh = s_collision_g[i].h;
+                    hh = s_collision_f[i].h;
                     hr = s_collision_g[i].r + 2;
                 }
             }

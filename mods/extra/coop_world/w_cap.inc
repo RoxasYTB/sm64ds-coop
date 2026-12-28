@@ -98,18 +98,21 @@ static void coop_wkrb_send(dActor_c *g) {
 extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, const FxVec3 *pos) {
     int type = (int)(param & 0xff), id = -1, n = s_next_death_table_id, kind = 0, cap = profile == PROFILE_OBJ_MARIO_CAP;
     s_wcap_kind = 0;
-    if (!coop_world_on() || g_players[0] == 0)
-        return -1;
     if (s_wkrb_by != 0)
         parent = s_wkrb_by; /* (a Goomba's cap let go here: its) */
     if (profile - PROFILE_KURIBO < 3u) { /* respawn_if_has_cap: a capped Goomba's copy, its maker's id (one swallowed:
-        made in its eater's update, its own) */
-        if (parent == 0 || parent->actor_id_value != profile || (u32)parent->m_death_table_id >= (u32)n)
+        made in its eater's update, its own), in a session even with nobody else in the level. Made with no id there
+        (the world off), the copy of one killed before a member came was ours alone: at the meeting, two capped
+        Goombas at its home, each console's own, each walking its own way, a hit on one nothing to the other
+        (BOT-S2's hmc.4, HMC's entrance: 12 to 28 s, up to 600 apart) */
+        if (!coop_is_active() || parent == 0 || parent->actor_id_value != profile || (u32)parent->m_death_table_id >= (u32)n)
             return -1;
         parent->untrack_in_death_table(); /* (its death's bit, cleared by retail just after: set, no copy would be made) */
-        coop_wkrb_send(parent); /* (one played here goes out again: a copy there, asleep) */
+        coop_wkrb_send(parent); /* (one played here goes out again: a copy there, asleep; none with the world off) */
         return parent->m_death_table_id;
     }
+    if (!coop_world_on() || g_players[0] == 0)
+        return -1;
     if (cap && parent != 0 && parent->actor_id_value == PROFILE_OBJ_MARIO_CAP && ((daObjMarioCap_c *)parent)->m_taken &&
         parent->create_param == param && (u32)parent->m_death_table_id < COOP_WID_DIDS)
         return parent->m_death_table_id; /* a respawning cap made again: its place's id */

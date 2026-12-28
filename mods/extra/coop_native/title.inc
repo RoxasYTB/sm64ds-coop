@@ -114,6 +114,19 @@ static s16 s_cap_camera;
 static void coop_egg_hook(dActor_c *o); /* the red Yoshi's red shards (below) */
 static void coop_silver_tag(dActor_c *o); /* a carried silver star's carrier (below) */
 #if COOP_NOLS
+/* (B 28/12) A Scuttlebug's death leaves its death id out of the table in retail (daSpd_c::kill_with_coins: a
+   walking one destroyed, one of a ceiling back on it): a member coming later had it alive, its decider's console
+   without it, none to send it, each newcomer's copy its own way (HMC's entrance, killed before the others came:
+   BOT-S2's hmc.4, 13-26 s, 644 apart in 4J). In its own update (its kill, not the level's end: on_pending_destroy,
+   daSpd_c's empty one, vtable slot 12 as eggs.inc's), its bit set: a KILL to those here, the blob's row for those
+   to come */
+void death_table_set_bit(int id); /* (retail, stage_scene.cpp: none for id < 0) */
+static void coop_spd_pending_destroy(dActor_c *a) {
+    if (s_sync_current == a)
+        death_table_set_bit(a->m_death_table_id);
+}
+#endif
+#if COOP_NOLS
 extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, const FxVec3 *pos); /* (coop_world/w_cap.inc) */
 extern "C" void coop_wcap_spawned(dActor_c *o);
 #endif
@@ -166,6 +179,10 @@ extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec
     }
     if (o != 0 && actor_id_value == 9) /* a Yoshi egg */
         coop_egg_hook(o);
+#if COOP_NOLS
+    if (o != 0 && actor_id_value == PROFILE_SPIDER)
+        (*(void (***)(dActor_c *))(void *)o)[12] = coop_spd_pending_destroy; /* (its overlay's vtable, reloaded with it) */
+#endif
     if (o != 0 && actor_id_value == PROFILE_SILVER_STAR && death_table_id < 0 && coop_native())
         coop_silver_tag(o); /* a silver star with no death id of its own */
     return o;

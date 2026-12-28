@@ -152,6 +152,7 @@ void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no play
 #define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
 #define B3_LV_EYE_BLINK 0x51 /* (COOP_WEV_LEVEL on a Mr. I's wid: its level's packages' level_in) its decider's
                                 begins the blink before a shot: arg[1] at that player (aid), arg[2..3] facing (w_boo_eye.inc) */
+#define B3_LV_BOO_WAKE  0x52 /* (COOP_WEV_LEVEL on a courtyard Boo's wid: coop_lv03_level_in) woken by its decider */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
 #define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */
@@ -687,16 +688,71 @@ static void coop_lv03_cage(daTrs_c *t) {
         t->m_boo_flags.carrying = 0;
     }
 }
+/* The courtyard's chasers: the red coins' eight (placed) and the three spawn_courtyard_boo_triplet makes (did -1:
+   no wid, so no class, each console its own: DESYNC.md's courtyard line, 48 s in 2J, all of its 4J lines; G7a's
+   study, champs/teresa.md). The three get the same wid on every console as they are born (their maker's order),
+   a death table id no object of the courtyard has (its table cleared at each castle room's entry, so never
+   another room's). Each console's update_inactive wakes a Boo at 1500 from its closest player: a copy woke on its
+   own (its puppet nearer, or later than the truth) or never (a console come after), and an asleep copy takes no
+   place (coop_wboo_take). So its decider's wake is the only one: a copy's own is held (back to INACTIVE before its
+   next update), its decider's word wakes it, told again every 64 frames while it is awake (a member who comes) */
+#define B3_COIN_BOO 6        /* TRS_VARIANT_COIN (the three) */
+#define B3_RED_BOO 10        /* TRS_VARIANT_RED_COIN */
+#define B3_TRIO_PARAM 0xfff6 /* TRS_SPAWN_HIGH_BITS | TRS_VARIANT_COIN: spawn_courtyard_boo_triplet's three */
+#define B3_TRIO_DID 509      /* the three's death table ids, 509-511 (the courtyard's own end before 64) */
+static u8 coop_lv03_t;       /* (frames: the words again) */
+static void coop_lv03_wake(dActor_c *a) { /* its decider's: woken */
+    CoopWorldEv ev;
+    ev.type = COOP_WEV_LEVEL;
+    ev.wid = coop_world_wid(a);
+    ev.arg[0] = B3_LV_BOO_WAKE;
+    coop_world_send(&ev);
+}
 static void coop_lv03_frame(void) {
     dActor_c *a = 0;
+    daTrs_c *t;
+    int k = 0;
+    u8 f = coop_lv03_t++;
     coop_lv03_resend();
-    if (!coop_world_on())
-        return;
-    while ((a = dActor_c::find_with_actor_id(PROFILE_TERESA, a)) != 0)
-        if (B3_LIVE(a) && ((daTrs_c *)a)->m_variant == B3_CAGE)
-            coop_lv03_cage((daTrs_c *)a);
+    while ((a = dActor_c::find_with_actor_id(PROFILE_TERESA, a)) != 0) {
+        t = (daTrs_c *)a;
+        if ((a->create_param & 0xffff) == B3_TRIO_PARAM && k < 3) { /* (one of the three: born, a session on or not) */
+            if (a->m_death_table_id == -1) {
+                a->m_death_table_id = (s16)(B3_TRIO_DID + k);
+                a->m_angle.y = t->m_prev_angle.y = (s16)(k * 0x5555); /* (its course: drawn on each console) */
+            }
+            k++;
+        }
+        if (!B3_LIVE(a) || !coop_world_on())
+            continue;
+        if (t->m_variant == B3_CAGE) {
+            coop_lv03_cage(t);
+            continue;
+        }
+        if (t->m_variant != B3_COIN_BOO && t->m_variant != B3_RED_BOO)
+            continue;
+        if (t->m_state == B3_TRS_EMERGE && t->m_prev_state == B3_TRS_INACTIVE && t->m_state_timer == 0) {
+            if (!coop_world_decides(a)) /* (woken by its own last update: a copy's, held) */
+                t->m_state = B3_TRS_INACTIVE;
+            else
+                coop_lv03_wake(a);
+        } else if ((f & 3) == 0 && ((f >> 2) & 15) == (coop_world_wid(a) & 15) &&
+                   (t->m_state == B3_TRS_CHASE || t->m_state == B3_TRS_EMERGE) && coop_world_decides(a))
+            coop_lv03_wake(a);
+    }
 }
-CoopLvPkg coop_lv03_boo = {COOP_LV_MAGIC, SUBLEVEL_MAIN_GARDEN, {0, 0, 0}, 0, coop_lv03_frame, 0, 0, 0, 0, 0};
+static int coop_lv03_level_in(const CoopWorldEv *ev) { /* its decider's word: woken here too, as update_inactive does */
+    daTrs_c *t;
+    if (ev->type != COOP_WEV_LEVEL || ev->arg[0] != B3_LV_BOO_WAKE)
+        return 0;
+    t = coop_wboo_trs(coop_world_find(ev->wid));
+    if (t != 0 && t->m_state == B3_TRS_INACTIVE) {
+        t->m_state = t->m_prev_state = B3_TRS_EMERGE; /* (its prev too: not one woken here) */
+        t->m_state_timer = 0;
+    }
+    return 1;
+}
+CoopLvPkg coop_lv03_boo = {COOP_LV_MAGIC, SUBLEVEL_MAIN_GARDEN, {0, 0, 0}, 0, coop_lv03_frame, 0, coop_lv03_level_in, 0, 0, 0};
 #pragma section coop_lv03 end
 
 /* ======== Luigi's course (SUBLEVEL_EX_L_MAP): its merry-go-round and its tilting floor, in its overlay ======== */

@@ -29,8 +29,6 @@
 #include "game/actors/item/coin.h"
 #include "game/actors/item/power_star.h"
 #include "game/actors/item/star_marker.h"
-#include "engine/particle/particle_engine.h"
-#include "engine/particle/particle_effect_ids.h"
 #include "game/stage/stage_events.h"
 #include "game/stage/area_ids.h" /* (COURSE_KOOPA1: the courses with a coin record) */
 #include "engine/save/save_file.h"
@@ -53,7 +51,8 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
                                  0xffff: none), arg[7] 1: sent to a console arriving (the coins go there), else its
                                  sender's count << 1 (its g_num_red_coins[0], after this coin) */
 #define COOP_WPS_C_TAKEN 0x21 /* a star taken: arg[1] its key (coop_wps_key) | old 0x20 | by its own wid 0x40,
-                                 arg[2] its kind | its talk kind << 4, arg[3..5] x, z, y / 128,
+                                 arg[2] its kind (a silver star's: its taker's count after it, its number) | its talk
+                                 kind << 4, arg[3..5] x, z, y / 128,
                                  arg[6] the team's coins at the take (coop_hud_coins, 255 at most), its course's coin
                                  record (not old's: none) */
 #define COOP_WPS_C_BORN  0x25 /* a star with no id out: arg[1] its param, arg[2..7] x, z, y (units) */
@@ -431,7 +430,8 @@ static void coop_wps_taken_out(daStar_c *s) {
     s_wps.sent = s->unique_id;
     if (!(idf & 0x10))
         coop_wps_record(n);
-    t = coop_wps_taken_note(idf, (s->m_kind & 15) | (s->pick_talk_state() & 15) << 4, (u32)coop_world_me(), &s->m_pos);
+    t = coop_wps_taken_note(idf, (idf & 0x10 ? (u32)g_num_stage_stars[g_players[0]->m_player_no] + 1 : s->m_kind & 15) |
+                                     (s->pick_talk_state() & 15) << 4, (u32)coop_world_me(), &s->m_pos);
     if (t != 0) {
         t->coins = (u8)n;
         if (coop_wps_taken_ev(t, 0, w))
@@ -441,27 +441,34 @@ static void coop_wps_taken_out(daStar_c *s) {
 /* s taken by aid's player on its console (old: before we knew, its dance over) */
 static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
     daPly_c *q = coop_world_player(aid);
+    daStarBase_c *b;
     if (s->should_be_killed || s->m_player != 0)
         return; /* (ours too, both before either knew: both keep it, both dance) */
     WST(7);
     if (s->actor_id_value != PROFILE_SILVER_STAR) {
         if (g_game_mode != 1 && s->mStarID < 8 && s->m_home_state != daStar_c::STATE_WAIT_MARKER)
             collect_star_in_cur_level(s->mStarID); /* (the save: as the collector's) */
-        if (!old && q != 0) {
-            coop_wps_star_other(s, q, (u8)(kind >> 4));
-            return;
+        /* (WP-S 29/12, the coordinator: BOT-NAV's l63b, Sunshine and the Fort, its box whole on Luigi's screen till the
+           end) the Star Sphere's star (kind's KIND_SILVER_STARS, its taker's m_kind): its glass box breaks here at its take
+           as at its taker's in that frame (check_pickup, a touch or Yoshi's tongue: the box's collect, its glass, shards
+           300-302, hidden); one taken before we knew, hidden with nothing; one not shown here yet, never shown (its
+           flags as its collect leaves them: held, hidden) */
+        if ((kind & 15) == daStar_c::KIND_SILVER_STARS && (b = (daStarBase_c *)dActor_c::find_with_id(s->m_marker_id)) != 0) {
+            if (!old && b->m_bits.visible)
+                b->collect();
+            b->m_flags = 1; /* (hold) */
         }
-    }
+    } else
+        s->m_talk_step = (u8)kind; /* (its number at its dance's end, coop_star_puppet: kind's low 4 bits) */
     /* (a silver star: no count here, its taker's blob brings it, from its give there (state_collect_talk): the Star
        Sphere's star comes out here as it does there, its mark (coop_wps_star_frame) in place since this event. A count
-       here at the event came after that frame's marks: the star out unmarked, every console's camera taken). Its
-       sparkles here where it was, as its taker's (spawn_collect_effects' 277 278; WP-S 28/12, the coordinator: gone with
-       nothing, BOT-NAV's Sunshine 1 l62), its take not long over; no number (its taker's count: its blob's, later) */
-    if (!old && s->actor_id_value == PROFILE_SILVER_STAR) {
-        FxVec3 c = s->compute_star_center();
-        c.y += FX32_CONST(50);
-        ParticleFx::EffectSystem::new_simple(PTCL_STAR_COLLECT_A, c.x, c.y, c.z);
-        ParticleFx::EffectSystem::new_simple(PTCL_STAR_COLLECT_B, c.x, c.y, c.z);
+       here at the event came after that frame's marks: the star out unmarked, every console's camera taken). Its take
+       here (WP-S 29/12, the coordinator: BOT-NAV's l63b Sunshine, 270 277 278 and its number at its taker's only) as a
+       star's, in q's hands for its dance (coop_star_puppet, its sparkles 277 278; its trail 270 and its number there
+       too, its taker's count after it), with no sound, count nor freeze here */
+    if (!old && q != 0) {
+        coop_wps_star_other(s, q, (u8)(kind >> 4));
+        return;
     }
     s->m_bits.visible = 0;
     s->untrack_star(s->m_marker_slot);

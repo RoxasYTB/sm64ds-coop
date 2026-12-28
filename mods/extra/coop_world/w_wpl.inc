@@ -94,6 +94,8 @@
 #define WPL_LEVEL SUBLEVEL_KOOPA3_MAP
 #define WPL_PKG coop_lv39_wpl
 #define WPL_HAS_LINE
+#define WPL_CLS_MORE coop_lv39_fpkn_class /* (B 28/12, WP-L's OK: its two fire piranhas, w_fpkn.inc) */
+#define WPL_TAB_MORE &s_lv39_fpkn_tab     /* (their fireballs' line) */
 #include "coop_world/w_wpl_lv.inc"
 #pragma section coop_lv39 end
 

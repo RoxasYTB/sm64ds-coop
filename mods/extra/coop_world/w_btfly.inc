@@ -175,6 +175,15 @@ static void BTF(in)(int aid, const u8 *d, int len, s16 f) {
    an item tag's of the level too, made by its decider (their wid) */
 static CoopWorldDyn BTF(dyn)[] = {
     {PROFILE_ONEUPKINOKO, COOP_WDF_ONE | COOP_WDF_MAKE | COOP_WDF_AUTH, 0, 0, 0, 0, 0xffff, 0, 0, 0, 0, 0},
+#ifdef BTF_DYN_MORE
+    BTF_DYN_MORE, /* (another part of this level's, on this package's line: coop_world.cpp) */
+#endif
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab BTF(tab) = {BTF(dyn)};
-CoopLvPkg BTF(pkg) = {COOP_LV_MAGIC, BTF_NUM, {0, 0, 0}, 0, BTF(frame), 0, 0, 0, BTF(out), BTF(in), 0, &BTF(tab)};
+CoopLvPkg BTF(pkg) = {COOP_LV_MAGIC, BTF_NUM, {0, 0, 0},
+#ifdef BTF_CLS
+                      BTF_CLS, /* (its classes, the same) */
+#else
+                      0,
+#endif
+                      BTF(frame), 0, 0, 0, BTF(out), BTF(in), 0, &BTF(tab)};

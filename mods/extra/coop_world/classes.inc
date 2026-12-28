@@ -12,6 +12,7 @@
 #include "coop_world/w_g7b.inc" /* G7b: the puppet as its player's hand, player against player */
 #include "coop_world/w_race.inc" /* WP-R: the races (their level parts: lv_pkgs.inc) */
 #include "coop_world/w_ride.inc"
+#include "coop_world/w_fpkn.inc" /* (B) the small fire piranhas' fireballs: in THI's tiny island's and BitS's overlays (before WP-L's: its BitS package carries them) */
 #include "coop_world/w_wpl.inc" /* WP-L: the platforms their rider moves, tilts or rolls (a resident core; their classes in their levels' packages) */
 #include "coop_world/w_mount.inc"
 #include "coop_world/w_wpy.inc" /* WP-Y: Yoshi's mouth and eggs */

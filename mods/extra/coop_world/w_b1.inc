@@ -75,7 +75,16 @@
    these three levels only, with their overlay, and both go together (stage_scene.cpp's
    load_level_overlays, unload_level_overlays); a new load is retail code again.
    COOP_B1_RESIDENT 1 (a measure only): one copy for the three, resident, with their three
-   CoopLvPkg resident too. */
+   CoopLvPkg resident too.
+
+   The way up to the Sky is every character's with 80 stars (the user's of 28/12: the endless
+   stairs, player_states.cpp loop_endless_stairs). Castle 2F's package (coop_lv05_b1, in OV013,
+   nothing resident but its line) puts two words of retail code in, each frame their overlays are
+   loaded (g_loaded_overlays), so that the rest of the way is Mario's for every character: the
+   80-star door's is_mario is its is_special for another character (no "only Mario" talk, it
+   opens as for him; the other star doors untouched), and with 80 stars the stairs' music and fog
+   are never the endless ones (daMugenBGM_c::behavior's test of the character gone). Each console
+   its own player's, alone too; a new load of ov002 or ov100 is retail code again, put in anew. */
 #include "game/actors/boss/bowser.h"
 #include "game/actors/boss/bowser_tail.h"
 #include "game/actors/boss/bowser_fire.h"
@@ -94,6 +103,7 @@
 #include "audio/sound_player.h"
 #include "audio/sound_ids.h"          /* (NCS_SE_SCT_KPP_LAND: coop_b1_force) */
 #include "nitro/os/os_cache_ops.h"
+#include "engine/file/overlay_control.h" /* (OVERLAY_2_ID, OVERLAY_100_ID: coop_lv05_b1) */
 #include "nitro/hw/memory_map.h"           /* (HW_DB_OBJ_VRAM) */
 #include "engine/render/sprite_oam.h"      /* (g_oam::g_mm_spike_bomb) */
 #include "engine/render/sprite_attributes.h"
@@ -255,7 +265,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #ifndef COOP_B1_RESIDENT
 #define COOP_B1_RESIDENT 0
 #endif
-extern CoopLvPkg coop_lv36_b1, coop_lv38_b1, coop_lv40_b1;
+extern CoopLvPkg coop_lv36_b1, coop_lv38_b1, coop_lv40_b1, coop_lv05_b1;
 void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc: once no player has it; out of the namespaces) */
 #if COOP_B1_RESIDENT
 #define B1_LV  0 /* (the three: each fight's parts, by its sublevel) */
@@ -325,3 +335,41 @@ CoopLvPkg coop_lv40_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA3_BOSS, {0, 0, 0}, coop_b
 #undef B1_SKY
 #undef B1_KEY
 #endif
+
+/* castle 2F (OV013): the 80-star door and the endless stairs' music and fog, Mario's for every character
+   with 80 stars (the header's end) */
+extern "C" char _ZN12daStarGate_c12st_wait_mainEP7daPly_c[], _ZN12daMugenBGM_c8behaviorEv[];
+struct CoopB1OvSlot { /* (file_load.cpp's OverlaySlot) */
+    int id, start, size;
+};
+extern CoopB1OvSlot g_loaded_overlays[12];
+#define COOP_B1_DOOR_AT   0x78        /* st_wait_main's "movne r6, #0": is_mario 0 for another character */
+#define COOP_B1_DOOR_WAS  0x13a06000u
+#define COOP_B1_DOOR_NOW  0x11a06005u /* movne r6, r5: its is_special (r5) instead (1 at the 80-star door only) */
+#define COOP_B1_MUGEN_AT  0xec        /* behavior's "beq" past the endless part (80 stars and Mario) */
+#define COOP_B1_MUGEN_WAS 0x0a000029u
+#define COOP_B1_MUGEN_NOW 0xea000029u /* b: past it with 80 stars, whoever the character */
+#pragma section coop_lv05 begin
+namespace coop_b1_05 {
+static void coop_b1_word(int ov, char *fn, int at, u32 was, u32 now) {
+    u32 *w = (u32 *)(fn + at);
+    int i;
+    for (i = 0; i < 12; i++)
+        if (g_loaded_overlays[i].id == ov) {
+            if (*w == was) {
+                *w = now;
+                DC_FlushRange((const void *)w, 4);
+                IC_InvalidateRange((void *)w, 4);
+            }
+            return;
+        }
+}
+static void coop_b1_heroes(void) {
+    coop_b1_word((int)&OVERLAY_100_ID, _ZN12daStarGate_c12st_wait_mainEP7daPly_c, COOP_B1_DOOR_AT, COOP_B1_DOOR_WAS,
+                 COOP_B1_DOOR_NOW);
+    coop_b1_word((int)&OVERLAY_2_ID, _ZN12daMugenBGM_c8behaviorEv, COOP_B1_MUGEN_AT, COOP_B1_MUGEN_WAS,
+                 COOP_B1_MUGEN_NOW);
+}
+}
+CoopLvPkg coop_lv05_b1 = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_2F, {0, 0, 0}, 0, coop_b1_05::coop_b1_heroes, 0, 0, 0, 0, 0};
+#pragma section coop_lv05 end

@@ -59,6 +59,7 @@ static int coop_boss_want(void) {
     }
     return 0;
 }
+#if !COOP_NOLS || COOP_LOG /* (dead, l48) with no lockstep coop_can_meet asks it no more: its journal's why alone */
 /* A fight begun in this arena, ours or another's there (no session with
    it: coop_can_meet): no meeting then. A newcomer to a session in the middle
    of a fight (the 4-player start over) had its own boss's intro open its box
@@ -76,6 +77,7 @@ static int coop_boss_fight(void) {
             return 1;
     return 0;
 }
+#endif
 /* every frame, before the session's step (coop_sync_step) */
 static void coop_boss_step(void) {
     int lv = coop_my_level();

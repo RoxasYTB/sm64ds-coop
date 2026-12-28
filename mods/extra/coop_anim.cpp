@@ -355,8 +355,14 @@ struct SndHeap;
 extern struct SndHeap *s_snd_heap;     /* (sound_player.cpp) its first word: the frame heap */
 extern int s_heap_state_before_voices; /* the level above the stage's group */
 extern int s_heap_state_after_voices;  /* the level above the voices */
-static HeapBase *s_sx_heap, *s_sy_heap; /* the root's spill, the world transfer's tables (coop_sy_alloc) */
-static u32 s_sx_lo, s_sx_end, s_sy_lo, s_sy_end; /* each one's block, the frame heap's tail: from lo, the tail before */
+static HeapBase *s_sx_heap; /* the root's spill */
+static u32 s_sx_lo, s_sx_end; /* its block, the frame heap's tail: from lo, the tail before */
+#if COOP_NOLS /* (dead, l48) no world transfer, so no heap for its tables (coop_sy_alloc): never one made */
+#define s_sy_heap ((HeapBase *)0)
+#else
+static HeapBase *s_sy_heap; /* the world transfer's tables (coop_sy_alloc) */
+static u32 s_sy_lo, s_sy_end; /* its block, the frame heap's tail */
+#endif
 static u8 s_sx_late; /* the spill's empty while the tables' was below it: its room back after theirs */
 static NNSiFndFrmHeapHead *coop_sx_frame(void) {
     NNSiFndHeapHead *h = s_snd_heap != 0 ? *(NNSiFndHeapHead **)s_snd_heap : 0;
@@ -452,6 +458,7 @@ static void *coop_sx_alloc(u32 size, int align) {
         coop_sx_heap_out(); /* (made too small for it) */
     return p;
 }
+#if !COOP_NOLS /* (no lockstep: the world transfer's only, its one caller coop_spare_alloc_late below) */
 /* The world transfer's tables (late_arrival.inc) when the ARM7 arena's heap
    and the spill's are short (4 players in Hazy Maze Cave with a loader: ~28
    KB, ~32 KB in the actors' heap that must keep its own): the rest of the
@@ -488,6 +495,7 @@ static void *coop_sy_alloc(u32 size) {
         coop_sy_heap_out();
     return p;
 }
+#endif
 /* The sound heap's room above its head the others' voices leave (voice.inc,
    on top of the music's), consoles in play: with no ARM7 arena's heap and
    this one not made, in a stage, COOP_SX_WANT2 / 4 from its tail (all there
@@ -587,8 +595,10 @@ static void coop_anim_heap_free(HeapBase *h, void *p) { /* Heap_t::deallocate */
     h->v_deallocate(p);
     if (h == s_sx_heap && coop_sx_empty(h))
         coop_sx_heap_out(); /* (the last block from the sound heap's room) */
+#if !COOP_NOLS
     else if (h == s_sy_heap && coop_sx_empty(h))
         coop_sy_heap_out();
+#endif
 }
 static int coop_anim_heap_size(HeapBase *h, void *p) { /* Heap_t::size_of_block */
     int i = p != 0 ? coop_gap_find((u32)p) : -1, size;

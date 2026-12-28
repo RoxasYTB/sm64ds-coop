@@ -308,8 +308,17 @@ extern "C" int coop_wcap_gate(dActor_c *a) {
     CoopWorldEv e;
     u32 who;
     u8 fl;
+    daPly_c *me = g_players[0];
     if (!coop_world_on())
         return 0;
+    /* Our player with no cap: its own character's resting caps (kind 4, CAPICON_KIND_RESET: the thief Ukiki's
+       give-back, TOUCH_WAIT) shown, as retail's cap_icon_mgr_dispatch_no_cap shows them. A session's dispatch
+       (coop_cap_tick, as a neutral player) never looks again at a list set aside at the level's start, none of its
+       caps there: TTM's give-back lay dormant at its taker's feet, on the host and on the guest (BOT-S4 s4zg 092758,
+       s4zi 101637, l51). No map icon for it (no slot taken) */
+    if (me != 0 && cap->m_icon_kind == CAPICON_KIND_RESET && cap->m_cap_icon.m_character == me->m_character &&
+        me->has_no_cap())
+        cap->m_cap_icon.m_flags |= CAPICON_FLAG_REAL;
     w = coop_world_wid(a);
     fl = COOP_WCAP_FL(cap);
     if (w != COOP_WID_NONE && !a->should_be_killed && g_players[0] != 0) {

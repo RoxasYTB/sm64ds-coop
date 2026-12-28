@@ -390,6 +390,11 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
         while (e-- > 0 && !r->should_be_killed) {
             g_closest_player_cache = 0;
             r->behavior();
+            ((daWater_Ring_c *)r)->md_cc_ac_pos_c.unlink(); /* (G7a: each update queues its collider again, never off
+                                                                the list: twice in a frame, a loop the collision pass
+                                                                never leaves. New, at the list's head: off it, the list as
+                                                                before; this frame's pass without it, its own update's
+                                                                next frame queues it once) */
         }
     return 0;
 }

@@ -925,12 +925,18 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    coop_wclk_take; dead's aid 0 kept at its way in, coop_own_entrance; WP-C's fish schools'
    lines in lv_pkgs.inc; G7a's born balls, WP-B3's Mr. I, SYNC-FX's run dust and B1's guard
    (b) in their overlays, in mods/ or 0): 4 less rather than 28 more.
+   12 more in lean and in release for l44's 84 bytes more before _dadd (B's egg's coin at its
+   killer's and the far crown's objects, coop_w_scan; WP-L's CLOCK phase at a member's return,
+   coop_wclk_others; dead's collision cache and minimap heads, 3,584 bytes of bss less after
+   _dadd, collision.inc and icons.inc; WP-H's Hoot, SYNC-FX's steps and dust, B's Chain Chomp
+   and Koopa race, WP-C's race in BoB and butterflies in their overlays, in mods/ or 0): the
+   pads, at 4 and 8, cannot give 20.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

@@ -146,14 +146,17 @@ static void coop_gone_apply(int w, u32 bits) {
             ((da1up_c *)a)->update_spawner();
             continue;
         }
-        if (a != 0 && a->actor_id_value == PROFILE_HUWAHUWA && !a->should_be_killed && g_coop_fade_hold == 0) {
-            /* a Spindrift killed over there, its replayed hit missed here (jumped_on_by_player: the puppet's
-               fall and height over our copy, theirs up to 617 apart): its own death, its puff and sound, its
-               coins refused here (the killer's console decides it: classes.inc's COIN line); none in a
-               level's held fade in, the share's first pass, deaths of before (WP-K, BOT-S4's sl.1, l42lean) */
+#if COOP_NOLS
+        if (a != 0 && s_nols_g.late && a->actor_id_value == PROFILE_HUWAHUWA && !a->should_be_killed) {
+            /* a Spindrift killed over there in our session, its replayed hit missed here (jumped_on_by_player:
+               the puppet's fall and height over our copy, theirs up to 617 apart), its KILL due (nols.inc): its
+               own death, its puff and sound, its coins the level's authority's (dyn.inc's COIN line, AUTH: here
+               if we are it, the killer's refused then). Not the share's passes: deaths of before, met in the
+               level (G7b) (WP-K, BOT-S4's sl.1, l42lean) */
             ((daHuwa_c *)a)->kill_with_coins();
             continue;
         }
+#endif
         if (a != 0 && a->actor_id_value != PROFILE_PILE && /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
             ((u32)(a->actor_id_value - PROFILE_STAR) > 1 || ((daStar_c *)a)->m_player == 0 ||
              ((daStar_c *)a)->m_player != g_players[0]))

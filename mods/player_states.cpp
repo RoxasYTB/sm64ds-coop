@@ -22692,6 +22692,8 @@ int coop_models(dActor_c *a, dExtSimpleModel_c **out);
 dExtAnmModel_c *coop_anim_model(dActor_c *a);
 extern "C" void matrix4_x3_from_rotation_zxy_ext(Mat4x3 *, int, int, int);
 
+#if !COOP_NATIVE /* (dead, l47) as their one caller, coop_sync_enemies (wireless_session.cpp): the native sync
+                    runs the enemies on every console, and these 640 bytes of OV002 went with it, called by nothing */
 /* Something we run whose state the others mirror: any object with a shared
    id that moves or plays an animation (spinning in place, like a coin, is
    the same everywhere). */
@@ -22733,6 +22735,7 @@ void coop_pose_out(dActor_c *a, CoopEnemy *e) {
         e->st = (u8)((dEnemyBase_c *)a)->m_death_state;
     e->aux = (u8)((f > COOP_ENEMY_AUX_FUSE_MASK ? COOP_ENEMY_AUX_FUSE_MASK : f) | (a->m_eating_player != 0 ? COOP_ENEMY_AUX_HIDDEN : 0));
 }
+#endif
 
 /* One packet entry -> our copy, which runs no update of its own (but a
    platform's, coop_is_bg). */

@@ -491,9 +491,11 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
         ParticleFx::EffectSystem::new_splash(p->m_pos.x, g_water_height, p->m_pos.z);
     e[COOP_E_SH] = (u8)sh; /* (check_water_entry's splash: in or out of its water in the air. Not under water: there
                               its owner's goes off 300 under its surface, its probe's reach, and on again, no splash) */
-    if (k != COOP_K_SWIM && p->m_pos.y + FX32_CONST(70) > g_water_height)
-        e[COOP_E_WET] = 0; /* (out of its water: above its surface, as when it walks out of it, st_walk; none known
-                                 (WATER_HEIGHT_NONE, a level's load) out too) */
+    if (k != COOP_K_SWIM && !(fl & COOP_WPLY_UNDERWATER))
+        e[COOP_E_WET] = 0; /* (out of its water as its owner is: check_water_entry's test, its splash only from out of
+                              it. Not by its own height: hit at its surface (st_hurt_water, its owner held 80 under it),
+                              shown a little higher, it came back into st_swim with a splash its owner never made:
+                              QA, the yard's fountain, 221 at Mario's only) */
     if ((fl & COOP_WPLY_UNDERWATER) && (fl & (COOP_WPLY_METAL | COOP_WPLY_MEGA)))
         e[COOP_E_WET] = 1; /* (metal or mega at its bottom, st_metal_water_ground: its st_swim, when that ends there,
                                  comes with no splash; a swimmer is never one) */
@@ -520,6 +522,8 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
 }
 /* (never run) the rest of the unit's retail size: its neighbours keep their places */
 asm void coop_fx_echo_pad(void) {
+    mov r0, r0
+    mov r0, r0
     mov r0, r0
 }
 

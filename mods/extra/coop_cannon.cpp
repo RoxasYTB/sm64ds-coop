@@ -1257,6 +1257,12 @@ CoopLvPkg coop_lv07_cannon = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}
    and step (coop_world_put_pos), its name (its seed's low 24 bits, the same on every console: its birth's place,
    never drawn from after its birth for a reactive fish) and its state. The others take its place (eased, put at
    once when far: coop_world_take_pos) and its state, a new one from its start (its draws, the same everywhere). */
+/* (WP-C 28/12, BOT-S5's THI 1 in 2P on l43lean, DESYNC.md:207: a player dead and back) As he came back, the other
+   console's school out went, but only its fish near enough to a view to run their update (4264-4379 from the
+   nearest player: gone; 4770 and 4778: stayed, still): a fish leaves at its own update, when it sees its spawner
+   idle. Its spawner counted those two for good, waiting in STATE_WAIT_SCHOOL_GONE, no new school there: 3 fish on
+   his screen alone for 36 s. So each fish of a school going (its spawner idle, or gone) leaves now, updated or not
+   (its cleanup counts it out: its spawner, back to STATE_WAIT_FOR_PLAYER at its next update, makes the new one). */
 #define FSH_AWAY 1 /* (fish.cpp's STATE_WAIT_PLAYER_AWAY: its school out) */
 #define FSH_GONE 2 /* (STATE_WAIT_SCHOOL_GONE: its fish go, then its birth again) */
 #define FSH_IDLE 3 /* (fish.cpp's STATE_IDLE and STATE_FLEE: a reactive fish's) */
@@ -1269,12 +1275,18 @@ extern SharedFileRef *const s_fish_swim_animation_files[3]; /* (fish.cpp, reside
     static u16 coop_lv##nn##_fsh_turn; /* (bss) the reactive fish streamed in this round */                       \
     static void coop_lv##nn##_fsh_frame(void) {                                                                  \
         u32 m = coop_world_members(), add = m & ~coop_lv##nn##_fsh_mem & ~(1u << coop_world_me());                \
-        dActor_c *a = 0;                                                                                          \
+        dActor_c *a = 0, *sp;                                                                                     \
         coop_lv##nn##_fsh_mem = m;                                                                                \
-        if (add != 0)                                                                                             \
-            while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                      \
-                if (((daFish_c *)a)->m_is_spawner != 0 && ((daFish_c *)a)->m_state == FSH_AWAY)                   \
-                    ((daFish_c *)a)->m_state = FSH_GONE;                                                          \
+        if (add == 0)                                                                                             \
+            return;                                                                                               \
+        while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0)                                          \
+            if (((daFish_c *)a)->m_is_spawner != 0 && ((daFish_c *)a)->m_state == FSH_AWAY)                       \
+                ((daFish_c *)a)->m_state = FSH_GONE;                                                              \
+        while ((a = dActor_c::find_with_actor_id(PROFILE_FISH, a)) != 0) /* (its fish: gone now, as at their     \
+            own update, which one out of every view does not run) */                                              \
+            if (((daFish_c *)a)->m_is_spawner == 0 &&                                                             \
+                ((sp = dActor_c::find_with_id(((daFish_c *)a)->m_spawner_id)) == 0 || ((daFish_c *)sp)->m_state == FSH_GONE)) \
+                a->mark_for_destruction();                                                                        \
     }                                                                                                             \
     static int coop_lv##nn##_fsh_out(u8 *d, int room) {                                                          \
         dActor_c *a = 0;                                                                                          \

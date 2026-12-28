@@ -1285,6 +1285,31 @@ static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
                 return;
             }
 }
+#if COOP_NOLS
+/* sm64ds-coop (1.4): the others' sticks under our cutscene script (d16). The stage's check_input, before the actors,
+   zeroes every controller while a script runs with no message box: the copies' too, whose owners play on (the
+   script is ours alone), and their echoes with them, which read their slots (a run's dust, a landing's, a swim's
+   pitch: BOT-S3's l50s, a copy at its speed with no dust). Once a frame, at the first copy's echoes (the players run
+   by aid, ours not always first: coop_native_order), check_input again as with no script: their sticks and buttons
+   as their owners' consoles make them; ours put back as the script left it (its stick, put after check_input) */
+extern "C" void _ZN10dScStage_c11check_inputEv(void *); /* (its this unused) */
+typedef struct { u32 w[6]; } CoopPadWords; /* (a PadInputState's 24 bytes, in words: g_controller_inputs 8-aligned) */
+static s32 s_cut_f;
+static void coop_cut_sticks(void) {
+    u8 *s = g_running_kuppa_script;
+    CoopPadWords k;
+    if (s_cut_f == s_sync.F)
+        return;
+    s_cut_f = s_sync.F;
+    if (s == 0 || g_msg_box_open != 0)
+        return;
+    k = *(const CoopPadWords *)g_controller_inputs;
+    g_running_kuppa_script = 0;
+    _ZN10dScStage_c11check_inputEv(0);
+    g_running_kuppa_script = s;
+    *(CoopPadWords *)g_controller_inputs = k;
+}
+#endif
 /* sm64ds-coop (1.4): a copy's swim pitch, as its owner's. st_swim_main's update_swim_pitch runs on it while its truth
    is st_swim, by its owner's stick as it came (frame.inc puts it in its slot, as coop_fx_echo's update_run_dust; slot
    0 after it, as behavior leaves it): its m_prev_angle.x toward it, its m_angle.x, its model's offsets
@@ -1404,6 +1429,7 @@ int coop_puppet_behavior(daPly_c *p) {
         if (pm->rxv[COOP_NS_AT(t->f)].f == t->f)
             coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
+        coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
         coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
         coop_echo_sleep(p, t->anim); /* (its sleep bubble) */
         coop_echo_state_fx(p, pm->aid, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a wall, its flame, its sparks) */

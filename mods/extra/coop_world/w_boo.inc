@@ -60,6 +60,7 @@
 u8 is_area_showing(int areaId);
 extern "C" {
 extern signed char g_current_sublevel;
+extern short g_player_health[]; /* by m_player_no (sync_state.inc's): its POWER in its high byte */
 extern dCamera_c *g_camera; /* (boo.cpp's, King Boo's) */
 extern void sound_set_range0(void);
 }

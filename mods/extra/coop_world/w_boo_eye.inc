@@ -92,8 +92,9 @@ static void B3P(eyes)(void) {
         }
         if (k > 1u)
             continue; /* (a Mr. I, Big Mr. I) */
-        if (!coop_world_decides(a))
-            t[0] = B3_EYE_SHOT_DELAY + 2;
+        if (!coop_world_decides(a) || (e->m_target != 0 && g_player_health[e->m_target->m_player_no] < 0x100))
+            t[0] = B3_EYE_SHOT_DELAY + 2; /* (its target dead too: QA's eyed on l49lean, 06:54:42, a shot on Luigi's
+               screen alone at his body as it closed; on Mario's its copy, nobody near it, slept in its blink) */
         else if (t[0] == B3_EYE_SHOT_DELAY && t[1] != 0 && e->mStateID == B3_EYE_ATTACK) {
             CoopWorldEv ev; /* (its arg[4..7] not read) */
             ev.type = COOP_WEV_LEVEL;

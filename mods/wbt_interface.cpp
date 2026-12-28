@@ -425,12 +425,12 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st) {
             i = PTCL_PLAYER_HURT_ONE_B - hd; /* (1: HURT_ONE_A, 3: HURT_A) */
         e[COOP_E_HD] = (u8)hd;
         if ((fl ^ ball * COOP_WPLY_BALLOON) & COOP_WPLY_BALLOON) {
-            i = PTCL_BALLOON_POWER_A;
+            i = i << 16 | PTCL_BALLOON_POWER_A; /* (both: a balloon hit, its stars then st_hurt's end_balloon) */
             Audio::play_bank0(NCS_SE_PT_BALOON_CHG + ball, p->m_cam_space_pos); /* (NCS_SE_PT_BALOON_RET next to it) */
         }
-        if (i != 0) {
-            ParticleFx::EffectSystem::new_simple(i, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
-            ParticleFx::EffectSystem::new_simple(i + 1, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
+        for (; i != 0; i >>= 16) {
+            ParticleFx::EffectSystem::new_simple((u16)i, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
+            ParticleFx::EffectSystem::new_simple((u16)i + 1, p->m_pos.x, p->m_pos.y + FX32_CONST(80), p->m_pos.z);
         }
     }
     if (k == COOP_K_SWIM || sh) {
@@ -515,10 +515,6 @@ extern "C" u32 coop_fx_flags(const daPly_c *p) {
             f |= COOP_WPLY_HURT_BIG;
     }
     return f;
-}
-/* (never run) the rest of the unit's retail size: its neighbours keep their places */
-asm void coop_fx_echo_pad(void) {
-    mov r0, r0; mov r0, r0; mov r0, r0; mov r0, r0
 }
 
 #else

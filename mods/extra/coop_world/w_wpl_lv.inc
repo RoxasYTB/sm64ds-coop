@@ -538,6 +538,10 @@ static const CoopWorldClass *WPL_F(wpl_cls)(u16 profile) {
 static void WPL_F(wpl_lvframe)(void) {
     int k;
     u16 pr;
+#if defined(WPL_HAS_GO) && defined(COOP_ACTOR_TICK)
+    COOP_WRIDE_GO_ALONE(); /* (BFS's elevator, KM2_AGARU: its departure out of a session, as in RR, w_ride.inc's
+                              COOP_WRIDE_GO_PKG; here, in this package's frame: no line more) */
+#endif
     wpl_frame();
     for (k = 0; k < WPL_HMAX; k++) {
         dActor_c *a = WPL_F(s_wpl_hold)[k].a;
@@ -607,6 +611,7 @@ CoopLvPkg WPL_PKG = {COOP_LV_MAGIC, WPL_LEVEL, {0, 0, 0}, WPL_F(wpl_cls), WPL_FR
 #undef WPL_HAS_CAGE
 #undef WPL_HAS_AMI
 #undef WPL_HAS_LINE
+#undef WPL_HAS_GO
 #undef WPL_SFX
 #undef WPL_LEVEL
 #undef WPL_PKG

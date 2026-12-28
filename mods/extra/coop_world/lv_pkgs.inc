@@ -44,6 +44,9 @@ COOP_LV(SUBLEVEL_TIBI_DEKA_IN, coop_lv26_b2, 0)    /* WP-B2: Wiggler */
 COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_g7a, 0) /* (G7a, w_g7a_foes.inc: RR's Lakitu, its way round) */
 #ifdef COOP_ACTOR_TICK
 COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_g6, 0) /* (G6, w_ride.inc: RR's carpets, a departure looked at out of a session; WP-L) */
+COOP_LV(SUBLEVEL_FIRE_MT, coop_lv15_g6, 0) /* (G6, w_ride.inc: LLL's volcano, its path lifts, the same; WP-L) */
+COOP_LV(SUBLEVEL_BATTAN_KING_MAP, coop_lv07_g6, 0) /* (G6, w_ride.inc: WF's rising step, the same; WP-L; WF's 6th line, COOP_LV_MAX) */
+COOP_LV(SUBLEVEL_DESERT_PY, coop_lv17_g6, 0) /* (G6, w_ride.inc: the pyramid's lift, the same; WP-L) */
 #endif
 COOP_LV(SUBLEVEL_PEACH_SLIDER, coop_lv29_race, 0) /* WP-R: the slide's star */
 COOP_LV(SUBLEVEL_KOOPA2_MAP, coop_lv37_wpl, 0) /* (WP-L: BFS's tilting platforms, its lift on a line) */

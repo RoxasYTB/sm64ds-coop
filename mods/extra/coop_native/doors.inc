@@ -57,7 +57,9 @@ extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_anim
    puppet, nothing else sets it but Mips), as it stays over there. The flag
    comes some frames after the dance's end (COOP_G7A_GAP): the star waits
    COOP_STAR_PUP_HELD frames for it (none: no save, it goes then), and goes
-   as the flag goes. */
+   as the flag goes. A silver star the same (WP-S 29/12), with its trail
+   (270) each frame and its taker's number at its end (its count after it:
+   coop_wps_star_gone's m_talk_step). */
 #define COOP_STAR_PUP_HELD 30 /* frames */
 static int coop_star_puppet(daStar_c *s) {
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
@@ -74,6 +76,9 @@ static int coop_star_puppet(daStar_c *s) {
     if (!on) {
         if (++s_star_puppet_t > (!s_star_puppet_on ? 300 : s_star_puppet_k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
             !coop_native_running() || q == 0 || s->m_player != q) {
+            if (s_star_puppet_on && s->actor_id_value == PROFILE_SILVER_STAR) /* (WP-S 29/12: its number at its end, as
+                                                                                 its taker's; coop_wps_star_gone) */
+                s->spawn_number(s->compute_star_center(), s->m_talk_step & 15, true, 0, q);
             s_star_puppet = 0;
             s->m_bits.visible = 0;
             s->mark_for_destruction();
@@ -107,6 +112,7 @@ static int coop_star_puppet(daStar_c *s) {
     s->m_anm_model1.advance();
     s->spawn_collect_effects();
     s->update_model_matrix();
+    s->update_silver_trail_effect(); /* (a silver star's trail 270, each frame as its behavior's: WP-S 29/12) */
     return 2;
 }
 /* The door's save bit, from the first frame of its unlock (retail: the

@@ -452,11 +452,14 @@ static void coop_b1_follow(daKpa_c *k) {
     }
     if (k->m_hold_state != COOP_B1_HOLD_HELD &&
         !(k->m_state == COOP_B1_DEFEATED && k->m_step >= COOP_B1_DEAD_TALK) && !(S == COOP_B1_DEFEATED && st >= COOP_B1_DEAD_TALK))
-        coop_world_take_pos(k, d, k->m_with_mesh_clsn.is_on_ground() ? 2 : 0); /* (held: in its puppet's hands; his end:
+        coop_world_take_pos(k, d, (k->m_with_mesh_clsn.m_flags & (BGCH_ACTR_ON_GROUND | BGCH_ACTR_JUST_HIT_GROUND)) ==
+                                          BGCH_ACTR_ON_GROUND ? 2 : 0); /* (held: in its puppet's hands; his end:
             in place; his intro too, his decider's place and angle: G7a 27/12, G12's Dark World 255 apart 5.5 s. In the
             air, thrown, hopping or dying, his decider's place as it was, not two frames on: ours flies on its own
             speed; put two frames of his throw ahead of it, 120-210 on, it came down short of the edge his flew over,
-            its stand-up's footfalls and its bounces' dust on our console alone, BOT-S6's s55, 177 and 178) */
+            its stand-up's footfalls and its bounces' dust on our console alone, BOT-S6's s55, 177 and 178. The frame
+            after a landing too: two frames of his decider's fall put ours under the floor, on it again the next frame,
+            its bounce undone and its throw over at its first landing where his bounced on 500 to a mine, s58) */
     if (k->m_state == COOP_B1_DEFEATED) {
         if (S == COOP_B1_DEFEATED)
             coop_b1_dead_follow(k, st, d[12] >> 7);
@@ -465,6 +468,7 @@ static void coop_b1_follow(daKpa_c *k) {
     }
     if (k->m_hold_state != COOP_B1_HOLD_NONE || H != COOP_B1_HOLD_NONE)
         return; /* (held, let go: the grab's events) */
+    k->m_bounce_on_land = (u8)(d[15] >> 7); /* (his decider's: coop_b1_put) */
     if (S == COOP_B1_INTRO_WAIT || S == COOP_B1_INTRO) {
         if (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO) {
             if (S == COOP_B1_INTRO && k->m_state == COOP_B1_INTRO_WAIT) {
@@ -875,6 +879,9 @@ static void coop_b1_put(const dActor_c *a, u8 *d) {
     if (!coop_b1_is_sky(k))
         d[15] = (u8)(s_b1.keyBy ? s_b1.keyBy : s_b1.keySent ? coop_world_me() + 1 : 0); /* 1 + his key's taker (0: none) */
 #endif
+    d[15] |= (u8)(k->m_bounce_on_land << 7); /* his bounce on landing (on_tail_released's, off where a throw ends): off on
+        one console where the other's bounced on, the hop of the mine he meets next falls once there and never ends
+        (act_hit_mine counts three), sliding him on over the floor to its edge, BOT-S6's s58: 5,500 across the Sky */
     s_b1.putF = s_b1.f;
 }
 static void coop_b1_take(dActor_c *a, const u8 *d, s32 age) {

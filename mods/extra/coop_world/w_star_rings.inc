@@ -398,14 +398,16 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
            (its 5 passed, its star out; a jet without rings) the same. At SEE (after an update) the next one's ring
            is e - 1 updates before the gap's end, another update now (or e, its next frame's own: the gap the same
            then, its GATE's); at GATE (before its own update, e its gap after it) e: a frame where G12's budget gave
-           it no update more (n 0: no SEE) has its own update's birth seen there */
+           it no update more (n 0: no SEE) has its own update's birth seen there. Its last update's ring not aged at
+           its SEE (none came: n 0) is aged at its next GATE, e its gap still (its decider's ring e updates older),
+           while it has not run (its timer at its life: its collider not in this frame's list yet) */
         *t = (u16)(iv + 1);
         ids[*w] = 0;
         if (++*w >= COOP_WPR_SLOTS)
             *w = 0;
         return 0;
     }
-    if (op != COOP_LV_CLK_SEE || *t != iv)
+    if (*t != iv)
         return 0;
     r = dActor_c::find_with_id((u32)ids[(*w + COOP_WPR_SLOTS - 1) % COOP_WPR_SLOTS]);
     if (r == 0 || r->actor_id_value != PROFILE_WATER_RING || ((daWater_Ring_c *)r)->m_state_timer != COOP_WPR_LIFE)
@@ -422,5 +424,7 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
                                                                 before; this frame's pass without it, its own update's
                                                                 next frame queues it once) */
         }
+    g_closest_player_cache = 0; /* (its rings' closest player, horz_angle_to_c_player's, not the launcher's: at GATE
+                                   its own update comes next, its before_behavior's reset passed) */
     return 0;
 }

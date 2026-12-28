@@ -47,6 +47,7 @@ u32 g_coop_wclk_hs[7];
 #define COOP_WCLK_HS(i, n) ((void)0)
 #endif
 static int coop_wclk_gate(dActor_c *a, int r);
+static int coop_wclk_exit(dActor_c *a);
 static void coop_wclk_runs(dActor_c *a);
 static void coop_wclk_cc_back(void);
 static void coop_wclk_rng(const dActor_c *a);
@@ -68,6 +69,8 @@ extern "C" int coop_wclk_cull(dActor_c *a) {
     s_wn.hran = 1; /* (the fade's hold: the stage's actors run) */
     if (id < 384 && (g_coop_wclk_bits[id >> 5] >> (id & 31) & 1)) {
         COOP_ACTOR_TICK_HI(a) |= hi & 0xf8;
+        if (r == 2)
+            r = coop_wclk_exit(a); /* (the level-clear screen: it runs on) */
         if (s_wn.hold != 0 && !(CamBits(a) & 1) && s_wn.hpend != 255 && coop_wclk_unready(a))
             s_wn.hpend++; /* (the fade in waits: one in view out of phase) */
         if ((g_coop_wclk_n | g_coop_wclk_cp | g_coop_wclk_bh) != 0)
@@ -247,6 +250,19 @@ extern "C" int coop_wclk_band_others(int trans) {
 static void coop_wclk_carry(dActor_c *a) {
     if (coop_wclk_is(a->actor_id_value))
         COOP_ACTOR_TICK_HI(a) = (u8)(COOP_ACTOR_TICK_HI(a) + 8);
+}
+/* (coop_sync_cull stopped it: 2) the level-clear screen (a course's star, its
+   return to the castle: daPly_c::update_level_enter_show_key) stops this
+   console's world under a session; a CLOCK actor runs on, as on every other
+   console, unless the players' view stops it (3, or 2). Stopped at its
+   decider's (the level's authority, the first one in), its lag grew while
+   that screen stayed and every other copy held as long: the castle's clock
+   hands still for the others 3 min (G12 28/12, BOT-S5's TTC 6 4J, l46lean) */
+static int coop_wclk_exit(dActor_c *a) {
+    if (g_level_clear_screen_active == 0 || COOP_WCLK_STOPPED(a))
+        return 2;
+    a->m_prev_pos = a->m_pos; /* (coop_sync_cull's tail, which that screen's stop skips) */
+    return 3;
 }
 /* (r: coop_sync_cull's) 3: run it (n more updates after, s_wn.more), 2: hold
    it a frame (ahead). Stopped by the players' view (its decider's copy too)

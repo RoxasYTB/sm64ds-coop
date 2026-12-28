@@ -1,6 +1,10 @@
 /* coop_world/w_dyn.inc's lines (B, CORE-API.md §11.4, lots/b-dyn.md): the children born in play that every
    console shares, resident (a level's own go in its package's table, CoopLvPkg.tab). One line each
    (CoopWorldDyn, coop_world.h); the first line of a profile whose param matches holds. */
+/* (B 28/12) a flaming Chomp's fire: the copy made with no rotation (its m_angle 0) heads where its chase's first
+   step puts its course back from (m_prev_angle.y = m_angle.y), so its PLACE's course goes in m_angle too (as G7a's
+   fireball, w_g7a_lv.inc). Its maker's own: its spawn gave both the same */
+static void coop_wdyn_krpa_born(dActor_c *a, dActor_c *, int) { a->m_angle.y = a->m_prev_angle.y; }
 static const CoopWorldDyn s_coop_world_dyn[] = {
     /* BoB's water bombs (WATERBOMB 1). Their dropper (WATERBOMB 0, placed, no model) drops one on the player
        nearest it every 5 s, its call site writing in it at once (DEAD): only its decider's runs (HOLD), the
@@ -35,4 +39,11 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        (param 4 as well, question_block.cpp's spawn_prize_bob_omb: a cap block with its cap lost, prize 7): its
        maker the block, the authority's, as its coins; its call site tests 0 before its chase and its fuse (G7b) */
     {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, 0, 0, 0xffff, 4, 0, 0, 0, 0},
+    /* (B 28/12, the coordinator 12:26) a flaming Chomp's fire (param 0, flame_chomp.cpp's execute_spit; 29 Chomps:
+       SSL, DDD, WDW, THI, TTC, RR, the moat's cave, BitFS, BitS): each console's Chomp spat its own, each fire chased
+       its own console's closest player, two fires on screen and the burn in one. Now its Chomp's decider's alone
+       (classes.inc), the others' spawn gives 0 (ONE: its result unused), their copy at its place and course; its
+       chase each console's (no snapshot: its 105 frames end it everywhere alike), its burn our player's own, its
+       swallow WP-Y's MOUTH. Its spit's sound comes from each console's own Chomp (sfx 0) */
+    {PROFILE_KERONPA_FIRE, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_wdyn_krpa_born, 0, 0xffff, 0, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

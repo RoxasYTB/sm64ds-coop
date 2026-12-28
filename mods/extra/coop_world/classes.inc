@@ -315,6 +315,11 @@ static const CoopWorldClass s_coop_world_classes[] = {
        others' bit rises later, by the blob's union (health_objects.inc), and their spawn gives none (ONE). Its own
        code runs everywhere, so a decider given it sees no old rise */
     {PROFILE_ENEMY_CREATE, 0, COOP_WCF_NEAREST, 0, 0, 0},
+    /* (B 28/12, the coordinator 12:26, dyn.inc's KERONPA_FIRE line) a flaming Chomp: no state, its decider the nearest
+       player's console, where the fire it spits is born (its idle timer runs while a player is within 700 of it,
+       puppets too: about the same spit everywhere, one latency apart). Unclassed, its did made it the authority's,
+       however far */
+    {PROFILE_KERONPA, 0, COOP_WCF_NEAREST, 0, 0, 0},
     {0, 0, 0, 0, 0, 0}
 };
 #define COOP_WCLASS_PROFILES PROFILE_COUNT /* (profile ids are below it; was 512: 121 resident bytes more) */

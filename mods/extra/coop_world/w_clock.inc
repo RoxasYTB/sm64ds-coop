@@ -39,9 +39,12 @@
    same frame), 9 taken out of phase, 10 copies asked, 11 copies taken, 12
    copies sent (as the decider), 13 copy records sent, 14 frames TTC's
    mechanisms stood at our last arrival (its band's wait), 15 their starts set
-   again (its band), 16 bands come once they ran (their states asked) */
+   again (its band), 16 bands come once they ran (their states asked), 17
+   replays cut short by the actors' heap (its largest free block under
+   coop_native/clock.inc's COOP_WCLK_HEAP_KEEP: a level whose own run keeps it
+   under that would never catch up, its sweep's to see) */
 extern "C" {
-u32 g_coop_wclk_st[17];
+u32 g_coop_wclk_st[18];
 u8 g_coop_wclk_n;  /* corrections due (each CLOCK actor's gate reads it: 0, nothing to look up) */
 u8 g_coop_wclk_cp; /* 1: a copy here stands still while its state comes (coop_wclk_held) */
 u8 g_coop_wclk_bh; /* TTC's band at our arrival: 1 our CLOCK actors there stand at their start (from the level change

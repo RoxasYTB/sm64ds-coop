@@ -189,6 +189,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_KW_TIP_STEP 304   /* DEG(1.67): his pitch speed's step a frame */
 #define B2_KW_TIP_SLOPE 0x15 /* BTN_KING_TIP_LIFT_SLOPE */
 extern AnimationFileRef g_battan_king_attack01_animation_file; /* (his fall's start: retail's s_battan_animation_files[5]) */
+extern AnimationFileRef g_battan_king_attack02_animation_file; /* (his slam's, lying: s_battan_animation_files[6]) */
 /* Goomboss (daKuriKing_c, ov074) */
 #define B2_KK_INTRO_TALK 0
 #define B2_KK_INTRO_TALK_END 1
@@ -895,36 +896,50 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
     s->st = (u8)b->m_state;
     s->sub = b->m_sub_state;
 }
+/* (x74) on his face at once, as his slam left him (update_slamming_down's end, its anim's last frame; no slam of its
+   own: its dust and its quake were his decider's, long before), his lying's steps from their start, pounds taken
+   (its stood-on hook: a newcomer's, never slammed here, had none) */
+static void coop_b2_kw_lie(daBtn_c *g) {
+    g->m_anm_model.set_anim((BCAFile *)g_battan_king_attack02_animation_file.file_ptr, ANIM_PLAY_ONCE, FX32_ONE, 0);
+    g->m_anm_model.curr_frame = (s32)(g->m_anm_model.num_frames_and_flags & ANIM_FRAME_COUNT_MASK) - FX32_ONE;
+    g->m_angle.x = 0x4000; /* (DEG(90)) */
+    g->m_tip_lift = FX32_CONST(83);
+    g->m_pitch_speed = 0;
+    g->m_horz_speed = 0;
+    g->m_speed.y = 0;
+    g->m_flags |= B2_KW_TOPPLING;
+    g->m_moving_mesh_collider.stood_on_callback = (on_stood_upon)coop_b2_kw_stood;
+    g->m_state = B2_KW_GETTING_UP;
+    g->m_sub_state = B2_KW_LIE_IDLE;
+    g->m_state_timer = 0;
+}
 /* down to hp: his own pound while he lies on his face, else (a while off it) his HP at once. (x60) Beaten there,
-   ours up (walking, or waiting: a newcomer's, his intro not played here) is beaten at once, held in his talk's end
-   there: a Luigi back in WF just as Mario's third pound came had his King walk on 5.47 s after Mario's was gone,
-   his star out, his dust at Luigi's alone (BOT-NAV's hop54.wf1 2J on l66s2). Held, not START_TALK: his update's
-   start_talk on the puppet, there before our step (coop_b2_kw) could hold it */
+   ours up (walking, or waiting: a newcomer's, his intro not played here) is beaten at once: a Luigi back in WF just
+   as Mario's third pound came had his King walk on 5.47 s after Mario's was gone, his star out, his dust at Luigi's
+   alone (BOT-NAV's hop54.wf1 2J on l66s2). (x74) On his face first, then that pound as king_on_ground plays it (its
+   sound, its effect, his damage, his defeat; his talk held by our step before his update starts it): put straight
+   in his defeat, he stood frozen through Mario's talk there, up to B2_HOLD_MAX (G7b's review of x60) */
 static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
     if (b->m_hit_points <= hp || b->m_state == B2_KW_DEFEATED || b->m_state == B2_KW_KING_BEATEN ||
         (b->m_state == B2_KW_WAITING && hp != 0)) {
         s->hold2 = 0; /* (ours took him there first: the next one's wait from its start) */
         return;
     }
-    if (b->m_state == B2_KW_GETTING_UP && b->m_sub_state == B2_KW_LIE_IDLE) {
-        b->m_hit_points = (u8)(hp + 1); /* (king_on_ground: its sound, its damage, at 0 his defeat) */
-        b->m_pounded = 1;
-        b->m_pounder = coop_b2_ply(aid);
+    if (b->m_state != B2_KW_GETTING_UP || b->m_sub_state != B2_KW_LIE_IDLE) {
+        if ((hp != 0 || b->m_state > B2_KW_KING_WALKING) && ++s->hold2 < B2_KW_OFF_BACK)
+            return; /* (not on his face here yet: a while for it) */
         s->hold2 = 0;
-        B2ST(4);
-        return;
+        if (hp != 0) {
+            b->m_hit_points = (u8)hp;
+            B2ST(4);
+            return;
+        }
+        coop_b2_kw_lie(b);
     }
-    if ((hp != 0 || b->m_state > B2_KW_KING_WALKING) && ++s->hold2 < B2_KW_OFF_BACK)
-        return; /* (not on his face here yet: a while for it) */
+    b->m_hit_points = (u8)(hp + 1); /* (king_on_ground: its sound, its damage, at 0 his defeat) */
+    b->m_pounded = 1;
+    b->m_pounder = coop_b2_ply(aid);
     s->hold2 = 0;
-    b->m_hit_points = (u8)hp;
-    if (hp == 0) {
-        b->m_pounder = coop_b2_ply(aid);
-        b->m_horz_speed = 0; /* (in place: DEFEATED's update_pos moves him on, its talk held up to B2_HOLD_MAX) */
-        b->m_state = B2_KW_DEFEATED;
-        b->m_sub_state = B2_HOLD_SUB;
-        s->hold = 0;
-    }
     B2ST(4);
 }
 static void coop_b2_kw_event(daBtn_c *b, CoopB2 *s, const CoopWorldEv *e) {
@@ -997,6 +1012,9 @@ static void coop_lv07_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
         coop_b2_place(a, d, 1);
         if (st - B2_KW_LEANING_IN <= B2_KW_FALLING_ON_FACE - B2_KW_LEANING_IN)
             coop_b2_kw_fall(g, (st == B2_KW_FALLING_ON_FACE ? B2_KW_LEAN_N : 0) + (int)t + B2_KW_AGE, y);
+        else if (st == B2_KW_GETTING_UP && g->m_state_timer >= B2_KW_WARM)
+            coop_b2_kw_lie(g); /* (x74) on his face there (up: KING_WALKING, coop_lv07_b2_flags), ours walking past its
+                                  warm-up (a newcomer's: his intro over, his fall long before): lying too */
     } else if (g->m_state == B2_KW_GETTING_UP && g->m_sub_state < B2_KW_LIE_HURT) {
         /* lying: up once his decider is, past BTN_MIN_LIE_FRAMES (retail's flag his decider's: our own player's
            squash under him here undone at the next snapshot, long before them). His decider up, in his walk or his

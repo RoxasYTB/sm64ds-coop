@@ -21,7 +21,8 @@
    leaf kept where it is if the other one's is COOP_WD_KEEP frames old at
    most. Another one's swing that comes while ours goes on shows once ours
    is over and the leaf shut a frame, from its frame then (its player still
-   in the doorway). A shown leaf never jumps ahead: it starts shut, then
+   in the doorway); a later one's through a plain door another one's shows
+   takes it over, the leaf held till it comes to it (x84). A shown leaf never jumps ahead: it starts shut, then
    opens to its swing's frame COOP_WD_CATCH frames a frame at most, so a
    late one (a late event, a held swing) catches it up (coop_wd_show,
    coop_wd_drive). A shown swing whose player goes (into another level:
@@ -89,7 +90,7 @@ struct CoopWDoor {
     u8 st, lf;  /* our step's last look: 0 none of ours, 1 swing, 2 change, 3 arrival; the leaf's frame then */
     u8 sk, sa;  /* another one's shown: 0 none, 1 swing, 2 change, 3 shut (its walk out to come); its aid */
     s16 sT;     /* its start on our level clock (low 16 bits) */
-    u16 hold;   /* frames shut; 1 with sk 0: another one's swing to show once ours is over */
+    u16 hold;   /* frames shut (sk 3); sk 0, 1-2: another one's swing to show once ours is over; sk 1: a later one's wait (x84) */
 };
 typedef char CoopWDoorFits[sizeof(CoopWDoor) == 8 ? 1 : -1]; /* (game_actor.h: m_horz_speed, then m_vert_accel) */
 static struct { u32 uid; u8 n, pad[3]; } s_wd; /* the newest door or gate when numbered; how many have ids */
@@ -250,6 +251,9 @@ static int coop_wd_drive(daDoor_c *d, CoopWDoor *e) {
     n = coop_wd_age(e->sT);
     if (n > last)
         n = last;
+    if (e->hold != 0 && n < was && ++e->hold < COOP_WD_HOLD)
+        n = was; /* (x84: a later one's swing took it over, coop_wdoor_take: the leaf where it is till that swing
+                    comes to it. hold is 0 in any other shown swing: coop_wd_show, and sk 3's own count returned) */
     if (n > was + COOP_WD_CATCH)
         n = was + COOP_WD_CATCH; /* (behind its swing: catching up, no jump) */
     d->m_model.curr_frame = n << 12;
@@ -296,6 +300,7 @@ static int coop_wd_join(daDoor_c *d, CoopWDoor *e, daPly_c *p0) {
         d->m_model.curr_frame = lf << 12; /* (its leaf where it was) */
     d->pad_146[0] = 0;
     e->sk = 0;
+    e->hold = 0; /* (x84's hold: ours now) */
     WDST(3);
     coop_log(73, s_sync.F, 23, lf);
     return 1;
@@ -324,6 +329,11 @@ extern "C" void coop_wdoor_take(dActor_c *a, int from, const u8 *arg) {
             if (kind == 1 && e->sk >= 2)
                 WDST(7); /* its walk out */
             coop_wd_show(d, e, kind, from, T, var);
+        } else if (kind == 1 && e->sk == 1 && d->m_key_model_idx == 0 && n < coop_wd_age(e->sT)) {
+            /* (x84, 3 and 4 players) a later swing of another one through the door one's shows: the leaf on to its
+               end, held meanwhile (coop_wd_drive). Dropped, the leaf shut at the first one's end on the second one
+               still in the doorway here, who walked through it shut */
+            goto later;
         } else {
             WDST(4);
         }
@@ -333,6 +343,7 @@ extern "C" void coop_wdoor_take(dActor_c *a, int from, const u8 *arg) {
         c = st == (void *)s_open_close_state || st == (void *)s_char_change_state || st == (void *)s_open_close_near_end_state;
         WDST(c ? 4 : 5);
         if (c && kind == 1) { /* (its swing then, from where it is: once ours is over, coop_door_step_nols) */
+        later:
             e->sa = (u8)from;
             e->sT = T;
             e->hold = 1;

@@ -243,6 +243,15 @@ static void coop_nols_drive(s32 F) {
                 g_coop_nols_st[5]++;
             coop_sync_spawn(pm);
             P->on = 0;
+            q = g_players[pm->slot];
+            if (q != 0 && (pm->in[COOP_NS_IN_AT(pm->last)].touch & COOP_IN_PAUSED)) {
+                /* (B 29/12, x146) born under its owner's pause menu: none of its code till CONTINUE
+                   (coop_sync_own_run's pause, before before_behavior's view), it stayed its init's hidden,
+                   its shadow alone on a newcomer's screen (QA: 8 s, BoB and Bowser's arena). Shown at its
+                   truth's pose, as one paused in a session already formed stands */
+                q->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
+                coop_head_held(q, t->st, t->anim, t->afr, 0);
+            }
         }
         q = g_players[pm->slot];
         if (q == 0)

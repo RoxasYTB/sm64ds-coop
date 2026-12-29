@@ -264,6 +264,8 @@ void coop_hit_death_plane(int);   /* hit_death_plane, same */
 #define coop_dust_at coop_dust_mine /* sm64ds-coop (1.4): coop_native's (actor_fixes.inc), ours marked for our copies */
 extern "C" void coop_dust_mine(fx32, fx32, fx32);
 extern "C" void coop_puff_mine(daPly_c *, int);
+#define coop_mega_dive_sound coop_mega_dive_mine /* sm64ds-coop (1.4): coop_native's, ours marked for our copies */
+extern "C" void coop_mega_dive_mine(u32, const FxVec3 &);
 #define coop_new_bubble coop_bubble_mine /* sm64ds-coop (1.4): coop_native's (actor_fixes.inc), ours marked for our copies */
 #define coop_mega_dust_at ParticleFx::mega_running_sliding_dust_at
 #define coop_new_fit_water ParticleFx::EffectSystem::new_fit_water
@@ -283,6 +285,7 @@ extern "C" void coop_flow_mine(daPly_c *, Vector316f);
 #else
 #define coop_hurt_simple coop_particle_simple
 #define coop_wind_flow(v) spawn_current_flow_particle(v)
+#define coop_mega_dive_sound Audio::play_bank0
 void *coop_particle_simple(u32, fx32, fx32, fx32); /* sm64ds-coop */
 void coop_dust_at(fx32, fx32, fx32);
 u32 coop_new_check_water_ripple(u32, u32, fx32, fx32, fx32, const Vector316f *);
@@ -10129,7 +10132,7 @@ void daPly_c::spawn_water_splash() {
         coop_new_big_splash(m_pos.x, g_water_height, m_pos.z);
 
     if (m_is_mega)
-        Audio::play_bank0(NCS_SE_PT_BIG_DIVE, m_cam_space_pos);
+        coop_mega_dive_sound(NCS_SE_PT_BIG_DIVE, m_cam_space_pos); /* sm64ds-coop (1.4): ours marked (coop_mega_dive_mine) */
     else
         Audio::play_bank0(NCS_SE_PT_DIVE_WATER, m_cam_space_pos);
 }

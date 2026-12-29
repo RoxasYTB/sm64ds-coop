@@ -1387,8 +1387,8 @@ extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (m
 /* sm64ds-coop (1.4): player_states.cpp's running dust (coop_dust_at: all of a player's 218 but a mega's) and landing
    puff (spawn_mega_landing_puff's, 179): ours made and marked for our copies elsewhere (s_fxev, coop_sync_take), a
    copy's echo's none (s_echo: its owner's, coop_puppet_behavior) */
-extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's, wbt_interface.cpp's coop_hurt_mine,
-                                          coop_splash_mine, coop_dive_mine and coop_flow_mine) */
+extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's, coop_mega_dive_mine's, wbt_interface.cpp's
+                                          coop_hurt_mine, coop_splash_mine, coop_dive_mine and coop_flow_mine) */
     if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
         s_fxev |= (u8)bits;
 }
@@ -1406,6 +1406,13 @@ extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
     if (p == g_players[0])
         s_fxev |= COOP_FXEV_PUFF;
     p->spawn_ground_puff_here(raycast);
+}
+/* (x80) spawn_water_splash's, a mega's: its big dive's sound, its dive marked with it (its big splash unmarked, as a
+   mega's dive was). Its copies' spawn_water_splash by its word, a mega's there too: coop_fx_echo's in st_swim,
+   coop_puppet_behavior's out of it (x16) */
+extern "C" void coop_mega_dive_mine(u32 id, const FxVec3 &v) {
+    Audio::play_bank0(id, v);
+    coop_fx_mark(COOP_FXEV_DIVE);
 }
 /* sm64ds-coop (1.4): st_swim_main's bubbles (196, its head 30 under its water: player_states.cpp's coop_new_bubble,
    wbt_interface.cpp's as a session sends no CoopFx), ours marked; a copy's by its owner's word (coop_fx_echo). The

@@ -226,7 +226,11 @@ static int coop_wr_nk_behavior(daRNk_c *k) {
     int r;
     if (!coop_world_on()) {
         daPly_c *me = g_players[0];
-        if (k->m_player != 0 && k->m_player != me && !coop_wr_is_player(k->m_player))
+        /* (WP-C's talker survey, 29/12) any other is no player now: a launcher's puppet his player here (coop_wr_nk_start)
+           whose console left in his race (2P: a fall, a death, its console off) is a body parked below the level, never
+           run (actor_fixes.inc:1635-1640). He waited for it at the end for good (koopa_the_quick.cpp:569-582,
+           AFTER_RACE_STEP_WAIT's distance): no result, no star, no chat with us for the visit */
+        if (me != 0 && k->m_player != 0 && k->m_player != me)
             k->m_player = me;
         return ((int (*)(daRNk_c *))COOP_WR_BODY(s_t_nk))(k);
     }
@@ -518,7 +522,9 @@ static void coop_wr_pg_post(daPgRcer_c *p) {
 static int coop_wr_pg_behavior(daPgRcer_c *p) {
     int r;
     if (!coop_world_on()) {
-        if (p->m_talk_player != 0 && p->m_talk_player != g_players[0] && !coop_wr_is_player(p->m_talk_player))
+        /* (as Koopa's above) its launcher's parked body (coop_wr_pg_start) no talker: its final text waited at the
+           slide's end for that body to come near (racing_penguin.cpp:562-570) */
+        if (g_players[0] != 0 && p->m_talk_player != 0 && p->m_talk_player != g_players[0])
             p->m_talk_player = g_players[0];
         return ((int (*)(daPgRcer_c *))COOP_WR_BODY(s_t_pg))(p);
     }

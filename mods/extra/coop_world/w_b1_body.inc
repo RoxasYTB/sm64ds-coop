@@ -619,19 +619,22 @@ static void coop_b1_join_tell(const daKpa_c *k, int aid) {
    rows, a sky spit's fires and their seeds from there on, as his decider's: coop_b1_fire_id). Forced from its start as
    l65 did if another epoch came first (his attack over there), or no answer in time (coop_b1_follow). (From its start,
    l65: his breath's first row came 2 s after the force here, his decider's breath at its end or over). Then his decider's
-   records of his fires and floor fireballs out before (coop_b1_tell_in); none after no answer or another epoch first */
+   records of his fires and floor fireballs out before (coop_b1_tell_in); none after no answer */
 static void coop_b1_join_in(daKpa_c *k, const u8 *p) {
-    int S = s_b1.snap[12] & 31, fa = coop_b1_fire_attack(S);
-    if (!s_b1.joinAsked || s_b1.f - s_b1.joinF > COOP_B1_TELL_F || p[1] != s_b1.joinEp || p[1] != s_b1.snap[11] ||
-        (fa && (!s_b1.joinWait || p[4] >= COOP_B1_ANIMS)) || k->m_hold_state != COOP_B1_HOLD_NONE || k->m_state == COOP_B1_DEFEATED)
-        return;
+    int S = s_b1.snap[12] & 31, fa = coop_b1_fire_attack(S), at = p[1] == s_b1.snap[11];
+    if (!s_b1.joinAsked || s_b1.f - s_b1.joinF > COOP_B1_TELL_F ||
+        (fa && at && (!s_b1.joinWait || p[1] != s_b1.joinEp || p[4] >= COOP_B1_ANIMS || k->m_hold_state != COOP_B1_HOLD_NONE ||
+                      k->m_state == COOP_B1_DEFEATED)))
+        return; /* (his fire attack now, ours not put at its frame: ours from its start, its own fires, l65's) */
     s_b1.joinAsked = 0;
-    s_b1.tellIn = 1;
+    s_b1.tellIn = 1; /* his records taken, another epoch first or not: his attack's frame went with them, the fires of his
+        sky spit out before and his floor fireballs none on our screen till they burnt out (BOT-S6's s98 on l66, the Sky
+        in 4P: Wario back with no fire on its floor, 5 s; x59) */
     s_b1.tellInF = s_b1.f;
     s_b1.joinE = p[1];
     s_b1.joinN = 255;
     MI_CpuClear8(s_b1.lastRec, COOP_B1_REC);
-    if (!fa)
+    if (!fa || !at)
         return;
     s_b1.joinWait = 0;
     coop_b1_force(k, S, p[1]);
@@ -1336,6 +1339,14 @@ static void coop_b1_tell_start(daKpa_c *k, int aid) {
     s_b1.tellN[aid] = coop_b1_join_n(k);
     s_b1.tellEnd[aid] = s_b1.f + COOP_B1_TELL_F;
 #if B1_FS || B1_SKY
+    while ((a = dActor_c::find_with_actor_id(PROFILE_FPAKUN_BALL, a)) != 0) {
+        for (i = 0; i < COOP_B1_BALLS && s_b1.ball[i].id != a->unique_id; i++)
+            ;
+        if (i == COOP_B1_BALLS && !a->should_be_killed)
+            coop_b1_ball_tag(a, s_b1.nball); /* one from his time alone (spat out of a session: no number) his spit's
+                now, told: missed on the newcomer's screen 5 s and more (BOT-S6's s99 on l66, the Fire Sea in 2P, 2
+                there, 3 at his decider's; the Sky in 4P, 1 at the three back, 2 at his decider's; x10) */
+    }
     s_b1.tellBall[aid] = s_b1.nball;
     for (i = 0; i < COOP_B1_BALLS; i++)
         s_b1.ball[i].told &= (u8)~(1u << aid);

@@ -284,6 +284,7 @@ static void coop_wclk_put(const dActor_c *a, u8 *d) {
     d[3] = (u8)b;
     g_coop_wclk_st[0]++;
 }
+#include "game/actors/platform/rotating_up_down_platform.h" /* (coop_wclk_take: a rotating lift's loop, WP-L x37) */
 static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
     s32 F = s_w.s.F, tr = (s8)(u8)((u32)F - d[2]), e;
     CoopWid w = coop_world_wid(a);
@@ -315,6 +316,25 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
     }
 #endif
     e = COOP_WCLK_E((u32)F - coop_wclk_tick(a) - lag); /* (21 bits: a gap of 18 min and more is no smaller one) */
+    if (e > 0 && a->actor_id_value == PROFILE_UPDOWN_LIFT) {
+        /* (WP-L 29/12, x37, BOT-NAV's l64 wf1 2J: Luigi back in WF after a death, Mario there 2 min more, the tower's
+           two lifts half a loop off Mario's 15 and 19 s; l65 bob 4J: Yoshi's 572 below the others' 5 s) a rotating lift
+           (daObjRotateUpdownLift_c) is a pure function of its tick: its loop of 10 waypoints, 5 units an update, snapped
+           at each (no rng, no player; a Mega player's kill alone stops one), its pitch 180 degrees on a loop. Its whole
+           state is the same 2 loops on: 928 updates in WF (BATTAN's path, m_variant 1: 464 a loop, every waypoint's
+           change on both consoles, WP-L's cas17 reads on l64lean), 704 in the others (352: the same corners, its climbs
+           420 units, not 700; the game's own fixed point, which gives WF's 464, gives those at any yaw). Its whole 2
+           loops of a gap jumped here, its tick on, its state as it is: neither the net's copy past COOP_WCLK_COPY_AT
+           (one at a time, each lift standing still meanwhile, the other at its own phase: WF's) nor minutes replayed at
+           48 updates a frame behind those in view (BoB's, unseen, as its reads suggest); the rest, under 2 loops,
+           replayed (the fade's hold: 240 a frame in view) */
+        u32 p = ((const daObjRotateUpdownLift_c *)a)->m_variant ? 928u : 704u, t = coop_wclk_tick(a);
+        while ((u32)e >= p) {
+            e -= (s32)p;
+            t += p;
+        }
+        coop_wclk_tick_set(a, t);
+    }
     g_coop_wclk_st[e == 0 ? 8 : 9]++;
     if ((u32)coop_w_abs(e) > g_coop_wclk_st[7])
         g_coop_wclk_st[7] = (u32)coop_w_abs(e);

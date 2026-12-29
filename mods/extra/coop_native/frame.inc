@@ -481,6 +481,7 @@ static void coop_star_camera_release(void); /* (players.inc: a star the other to
 #if COOP_NOLS
 static void coop_meet_watch(void); /* (four_sessions.inc) */
 #endif
+extern "C++" fBase_c *g_current_scene; /* (title.inc too) the root scene: the stage while g_players[0] is set */
 extern "C" int coop_sync_step(void) {
 
     s32 F;
@@ -490,6 +491,14 @@ extern "C" int coop_sync_step(void) {
     int slot, waited = 0, held = 0, late, bossAsk;
 #endif
     u16 vt, vt0;
+    /* (G5 29/12, x145's family) the stage dying: its fade over, dScene_c::before_behavior marks it, its
+       connect_proc makes it DYING and marks its actors (none goes before), their blocks go back, then its
+       cleanup_resources clears g_players and g_camera, then g_scene_alive 0 (coop_sync_pre_scene ends the
+       session there). Those frames g_players[k] and g_camera name freed blocks another may hold already:
+       nothing below runs on them (coop_mouth_free, coop_star_camera_release, coop_puppet_out, the packages'
+       frames, the session's take wrote or read there). The screen black, our last record sent again (coop_tick) */
+    if (g_players[0] != 0 && g_current_scene->alive_state == FBASE_STATE_DYING)
+        return 0;
     coop_hot_run();
     coop_star_camera_release();
     coop_trace_y(0);

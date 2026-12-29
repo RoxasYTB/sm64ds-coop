@@ -891,6 +891,45 @@ static void coop_lv03_wake(dActor_c *a) { /* its decider's: woken */
     ev.arg[0] = B3_LV_BOO_WAKE;
     coop_world_send(&ev);
 }
+/* (WP-B3 29/12, x151) a red coin Boo's coin, out of its begin_defeat on each console (its HIT replayed there), had no
+   id (-1): each console's own, its take its taker's alone, a copy gone only at the taker's puppet's touch at its own
+   pace there (Mario's taken 0.3 s after it came out stood at Luigi's 331 s, castle1 2J on l69lean, BOT-S2), and out
+   of WP-S's set (coop_wps_red_count: no star at the eighth in a session). Its Boo's id now, the same everywhere: its
+   take everyone's (coop_world_take, its KILL after), in the set. Its next frame, before its 10 with no touch end.
+   One coin a Boo, once (B3F_RED): the nearest with no id within B3_RED_NEAR (x and z) of its carried place, so two
+   Boos beaten together never give one id to both coins (their pairing may differ from one console to another, their
+   count never). A session on or not: one beaten before a member came has its coin named too. Alone, its take stays
+   retail's (coop_world_take, coop_wps_red_count, the star at the eighth: num_red_coins), its death table bit set
+   (kill_and_track_in_death_table), every castle entry clearing the tables (no placed object with these ids) */
+#define B3_RED_DID(d) (B3_TRIO_DID - 1 - (d)) /* 317-380: under the three's, over our knocked-off caps' */
+#define B3_RED_NEAR (128 << 12)
+#define B3F_RED 32 /* a red coin Boo's: its coin named (King Boo's B3F_INTRO: no King Boo in the courtyard) */
+static void coop_lv03_red(daTrs_c *t) {
+    dActor_c *c = 0, *n = 0;
+    s32 d, e, best = B3_RED_NEAR;
+    if ((B3F(t) & B3F_RED) || (u32)t->m_death_table_id >= 64)
+        return;
+    while ((c = dActor_c::find_with_actor_id(PROFILE_RED_COIN, c)) != 0) {
+        if (c->m_death_table_id != -1)
+            continue;
+        d = c->m_pos.x - t->m_carried_pos.x;
+        e = c->m_pos.z - t->m_carried_pos.z;
+        if (d < 0)
+            d = -d;
+        if (e < 0)
+            e = -e;
+        if (d < e)
+            d = e;
+        if (d < best) {
+            best = d;
+            n = c;
+        }
+    }
+    if (n != 0) {
+        n->m_death_table_id = (s16)B3_RED_DID(t->m_death_table_id);
+        B3F(t) |= B3F_RED;
+    }
+}
 static void coop_lv03_frame(void) {
     dActor_c *a = 0;
     daTrs_c *t;
@@ -907,7 +946,11 @@ static void coop_lv03_frame(void) {
             }
             k++;
         }
-        if (!B3_LIVE(a) || !coop_world_on())
+        if (!B3_LIVE(a))
+            continue;
+        if (t->m_variant == B3_RED_BOO && t->m_state == B3_TRS_DYING)
+            coop_lv03_red(t); /* (x151: a session on or not) */
+        if (!coop_world_on())
             continue;
         if (t->m_variant == B3_CAGE) {
             coop_lv03_cage(t);

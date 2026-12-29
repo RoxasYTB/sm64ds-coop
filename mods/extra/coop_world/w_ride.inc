@@ -72,7 +72,6 @@ u32 g_coop_wride_st[16];
 #define COOP_WRIDE_SNAP (500 << 12)    /* a gap past this is put at once (a warp, a door) */
 #define COOP_WRIDE_STEP (128 << 12)    /* a step on the floor past this: a new place, not a step */
 #define COOP_WRIDE_RANGE (30000 << 12) /* a place on the floor past this does not fit the snapshot */
-#define COOP_WRIDE_BACK 256            /* a record this far before the last place: frames counted from 0 again */
 #define COOP_WRIDE_FOOT_OLD 150        /* a landing told this many level clock frames late is not played (its
                                        block may have stood again since: a fall is 4 + 90 frames) */
 
@@ -236,9 +235,13 @@ static void coop_world_ride_in(int aid, const u8 *d, int len, s16 f) {
     P->vx = P->vy = P->vz = 0;
     if (P->ok && P->floor == floor && P->cid == d[0]) {
         s32 df = (s16)(f - P->f);
-        if (df <= 0 && df > -COOP_WRIDE_BACK)
-            return; /* (not newer; far older: its frames counted again, a new level) */
-        if (df <= COOP_WRIDE_XMAX) {
+        /* (G7a 29/12, x56) its step only from a newer place a few frames before. The core passes a newer record's
+           only (coop_world_in, by its own last frame, forgotten at a session's end): one not newer here is a session
+           begun again, its frames from 0 (coop_sync_reset), this place from the one before. Dropped as old (up to 256
+           frames back), the puppet was put each frame at its last place of the session before, over its truth, till
+           its frames passed that one: Mario at Luigi's on the Fire Sea arena's floor 2.5 s, his last place there at
+           frame 77 (BOT-S6's s97, l66lean, 03:34:39), Luigi at Mario's 5.3 s (WP-B1's s95 fs38) */
+        if (df > 0 && df <= COOP_WRIDE_XMAX) {
             P->vx = (rx - P->rx) / df;
             P->vy = (ry - P->ry) / df;
             P->vz = (rz - P->rz) / df;

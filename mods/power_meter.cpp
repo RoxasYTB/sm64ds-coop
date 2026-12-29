@@ -188,6 +188,7 @@ void deallocate(void *handle);
 signed char num_red_coins(void); /* sm64ds-coop: C++ names (d_s_stage_methods) */
 short num_coins(void);
 extern "C" int coop_hud_coins(void); /* sm64ds-coop: num_coins() with the coins parked between two sessions (coop_native/title.inc) */
+extern "C" int coop_hud_stars(void); /* sm64ds-coop: num_vs_stars_obtained() with the silver stars parked between two sessions (coop_native/title.inc) */
 extern unsigned char count_stars(void);
 
 /* Mode 1 is versus mode. This int-returning predicate is what makes the ROM
@@ -927,7 +928,7 @@ extern "C" int coop_wps_red_hud(void); /* sm64ds-coop: num_red_coins(), or the l
                                           (coop_world/w_star.inc) */
 void dMeter_c::render_red_coins() {
     /* sm64ds-coop: the red coins and silver stars of every player */
-    int flag = num_vs_stars_obtained();
+    int flag = coop_hud_stars();
     int count = (unsigned char)coop_wps_red_hud();
     int sl = flag ? METER_RED_COIN_Y_LOWERED : METER_ICON_Y;
     for (int i = 0; i < count; i++) {
@@ -1020,7 +1021,7 @@ void dMeter_c::render_star_count() {
  */
 void dMeter_c::render_silver_stars() {
     int sl = 0;
-    unsigned short n = (short)num_vs_stars_obtained();
+    unsigned short n = (short)coop_hud_stars(); /* sm64ds-coop: every player's, the parked ones too (coop_native/title.inc) */
     int sb;
     if (sl < n) {
         sb = METER_ICON_ROW_X;

@@ -505,19 +505,20 @@ static int coop_b2_kbo_st(daBombking_c *k) { /* (B2_KST_N: none of them) */
    waited for its slot (tick_chase). BoB 1 2J, BOT-NAV's l67lean 051321: Mario's King with it 43 s, unlit; Luigi's
    copy, thrown there, went off at its first unlit snapshot (coop_wh_take_pos), alone. Now let go as at its release
    (lit, after its nearest player): it falls from his hand, its decider's place and end its copies'. A remote blast's
-   knockback (B2_KNOCK) there does what its own does before the release: his Bob-ombs off, hurting none */
+   knockback (B2_KNOCK) in his chase, his throw or with a player in his hands does what his own does there (tick_chase,
+   tick_throw_bomb, the hands' ticks: detonate_spawned_bombs): his Bob-ombs off, hurting none, on every console as at
+   the blast's (its own tick's). Before, there only in his throw: a console late in its throw set its copies off while
+   his decider, chasing already, kept them (dead's review) */
 static void coop_b2_kbo_set(daBombking_c *k, int st) {
-    int i = k->m_spawn_slot;
+    int i = k->m_spawn_slot, cur = coop_b2_kbo_st(k);
     daBmb_c *b;
-    if (coop_b2_kbo_st(k) == B2_KST_THROW_BOMB && k->m_spawned_thrown[i] == 0 &&
-        (b = (daBmb_c *)dActor_c::find_with_id((u32)k->m_spawned_id[i])) != 0) {
-        if (st == B2_KST_KNOCKBACK) {
-            k->detonate_spawned_bombs();
-        } else {
-            b->chase_closest_player();
-            b->m_carry_matrix = 0;
-            k->m_spawned_thrown[i] = 1;
-        }
+    if (st == B2_KST_KNOCKBACK && B2_KBO_IN(cur, B2_KBO_HANDS | B2_KM(CHASE) | B2_KM(THROW_BOMB)))
+        k->detonate_spawned_bombs();
+    else if (cur == B2_KST_THROW_BOMB && k->m_spawned_thrown[i] == 0 &&
+             (b = (daBmb_c *)dActor_c::find_with_id((u32)k->m_spawned_id[i])) != 0) {
+        b->chase_closest_player();
+        b->m_carry_matrix = 0;
+        k->m_spawned_thrown[i] = 1;
     }
     k->king_bob_omb_set_state(k_b2_kbo_st[st]);
 }

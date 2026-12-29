@@ -494,12 +494,21 @@ static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
     int st = coop_b2_kbo_st(k);
     int knock = (s->knock & B2_KNOCK_ON) && ((s->knock >> 2) & 3) == hp;
     if (B2_KBO_IN(st, B2_KBO_HANDS)) {
-        if (hp > 0) /* (a player in his hands: no hop, his HP only) */
-            k->m_health = hp;
-        return;
-    }
-    if (!B2_KBO_IN(st, B2_KBO_FREE) || !k->m_with_mesh_clsn.is_on_ground())
-        return; /* (in the air, in hands, at home, beaten: later) */
+        if (!knock) {
+            if (hp > 0) /* (a player in his hands: no hop, his HP only) */
+                k->m_health = hp;
+            return;
+        }
+        /* a blast's knockback (its B2_KNOCK, coop_lv06_b2_event) in his hands: retail's (tick_grab_player's), the
+           player let go. Without, a grab of our player here as the blast knocked him back at his decider's: his
+           throw here, his hops there, 870 apart 4.2 s, his dust (177, 27) at one console alone (BoB 1 2J, x20) */
+        if (k->m_held_actor != 0) {
+            k->m_held_actor->be_thrown(0, FX32_CONST(80), k->m_angle.y);
+            k->m_talking_player = k->m_held_actor;
+            k->m_held_actor = 0;
+        }
+    } else if (!B2_KBO_IN(st, B2_KBO_FREE) || !k->m_with_mesh_clsn.is_on_ground())
+        return; /* (in the air, at home, beaten: later) */
     if (st == B2_KST_DAMAGED && (hp > 0 || !knock)) {
         k->m_health = hp; /* (his landing's damage plays already: a remote throw's, its verdict just after) */
         if (hp <= 0) {
@@ -687,6 +696,8 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
     if (e->arg[0] == B2_KNOCK) { /* (its blast's console's, after its B2_HURT) */
         s8 hp = (s8)e->arg[2];
         s->knock = (u8)(B2_KNOCK_ON | (hp & 3) << 2);
+        if (B2_KBO_IN(st, B2_KBO_HANDS) && s->hp[0] == hp)
+            coop_b2_kbo_force(k, s, hp); /* (its B2_HURT: his HP only, in his hands; now that knockback) */
         if (hp == 0)
             k->m_talking_player = q; /* (beaten by that blast: his defeat talk and his star its player's) */
         if (st == B2_KST_THROWN && k->m_horz_speed == 0 && k->m_health == hp + 1 && s->hp[0] == hp) {

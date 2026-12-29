@@ -881,6 +881,11 @@ static void coop_mips_hook(daMip_c *m) {
 }
 /* dActor_c::before_init_resources (game_actor.cpp branches here): retail's, and
    the rabbits' init hooked */
+#if COOP_NOLS
+extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
+extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay (one a level: DDD's, DDD alone) */
+extern "C" void coop_lv18_ddd_init(dActor_c *a); /* (x172, health_objects.inc: DDD's overlay) */
+#endif
 extern "C" bool coop_before_init(dActor_c *a) {
 #if COOP_NOLS
     if (g_coop_wdyn_dead) { /* (coop_spawn: another console makes it, our copy comes on its word: born dead
@@ -896,6 +901,11 @@ extern "C" bool coop_before_init(dActor_c *a) {
     }
     if (!a->fBase_c::before_init_resources())
         return false;
+#if COOP_NOLS
+    if (s_loaded_level_overlay == s_level_overlay_ids[SUBLEVEL_WATER_LAND]) /* (in DDD, its overlay loaded: nothing
+                                                                                resident calls into it otherwise) */
+        coop_lv18_ddd_init(a); /* (x172) the sub's actors take the state DDD's members loaded */
+#endif
     coop_cine_born(a); /* (WP-S: a star, a key born in another player's cinematic, cine.inc) */
     if (a->actor_id_value == PROFILE_MIP)
         coop_mips_hook((daMip_c *)a);

@@ -1560,7 +1560,7 @@ COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
    (its frames left 8 or fewer: a link that late too) to a copy dashing already, which slowed 25 frames and dashed
    again, 700 off; a dash taken in the decider's last frames of a dash to a copy resting already, still slowing (its
    speed), which dashed a whole one again. ---- */
-#define COOP_MNB_PKG(nn, lv, more, tab) /* (more: its level's other classes, of profile; tab its lines) */       \
+#define COOP_MNB_PKG(nn, lv, more, tab, frm) /* (more: its level's other classes, of profile; tab its lines; frm its frame) */ \
     static daMenbo_c::state_fn *s_lv##nn##_mnb_st[4] = {s_idle_state, s_patrol_state, s_water_rest_state,        \
                                                          s_water_chase_state}; /* (its byte's 0-3; not const) */  \
     static void coop_lv##nn##_mnb_put(const dActor_c *a, u8 *d) {                                                \
@@ -1597,14 +1597,15 @@ COOP_SNF_PKG(33, SUBLEVEL_METAL_SWITCH)
     static const CoopWorldClass *coop_lv##nn##_mnb_cls(u16 profile) {                                            \
         return profile == PROFILE_MENBO ? &s_lv##nn##_mnb_class : more;                                           \
     }                                                                                                             \
-    CoopLvPkg coop_lv##nn##_mnb = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_lv##nn##_mnb_cls, 0, 0, 0, 0, 0, 0, 0, tab};
+    CoopLvPkg coop_lv##nn##_mnb = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_lv##nn##_mnb_cls, frm, 0, 0, 0, 0, 0, 0, tab};
 extern CoopLvPkg coop_lv18_mnb, coop_lv21_mnb; /* (lv_pkgs.inc's lines) */
+extern "C" void coop_lv18_ddd_frame(void); /* (x172, coop_native/health_objects.inc: DDD's overlay) */
 #pragma section coop_lv18 begin
 COOP_BKD_PARTS(18) /* (DDD's Bill Blasters, above) */
-COOP_MNB_PKG(18, SUBLEVEL_WATER_LAND, coop_lv18_bkd_cls(profile), &s_lv18_klr_tab)
+COOP_MNB_PKG(18, SUBLEVEL_WATER_LAND, coop_lv18_bkd_cls(profile), &s_lv18_klr_tab, coop_lv18_ddd_frame) /* (x172) */
 #pragma section coop_lv18 end
 #pragma section coop_lv21 begin
-COOP_MNB_PKG(21, SUBLEVEL_WATER_CITY, 0, 0)
+COOP_MNB_PKG(21, SUBLEVEL_WATER_CITY, 0, 0, 0)
 #pragma section coop_lv21 end
 #endif
 

@@ -894,6 +894,10 @@ extern "C" void coop_cannon_pre(dActor_c *a) {
     s_cnn.seenF = s_cnn.f;
     if (run && coop_world_on())
         cnn_pre(c);
+    else if (!coop_world_on() && c->m_state == 3 && c->m_load_step >= CNN_STEP_RISE)
+        cnn_ride_end(c, 0, 0); /* (x157) a puppet's ride, its session over with its console (2P: the world off at
+            once, coop_world.cpp's frame, so cnn_pre never saw its rider gone): stowed as its player gone. Steps 8-11
+            are no case of state_load's: risen at its last aim for good, and a cannon past state 2 takes no one */
     if (c->m_state == 3 && c->m_load_step >= 4 && c->m_load_step < CNN_STEP_RISE)
         coop_cannon_stow(c);
     r = c->m_state == 3 ? c->m_player : 0;

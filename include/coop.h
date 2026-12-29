@@ -538,7 +538,7 @@ typedef struct CoopLinkStepIn {
 /* (no lockstep, 1.4) the record's rng: its sender's effects since its last (coop_native's session.inc, s_fxev: marked
    as they are made, coop_dust_mine and the others; its copies' echoes make them, coop_puppet_behavior) */
 #define COOP_FXEV_FLOW   0x01 /* try_enter_wind_carry's flow up (231) this frame: kept till its next record (d19) */
-#define COOP_FXEV_DUST   0x02 /* the running dust (218) */
+#define COOP_FXEV_DUST   0x02 /* the running dust (218), in a frame it made a grain (x156: coop_fx_mark) */
 #define COOP_FXEV_PUFF   0x04 /* the landing puff (179) */
 #define COOP_FXEV_BUBBLE 0x08 /* st_swim_main's bubbles (196) */
 #define COOP_FXEV_POUND  0x08 /* (the same bit, by its state) st_ground_pound_main's landing: its sound and dust

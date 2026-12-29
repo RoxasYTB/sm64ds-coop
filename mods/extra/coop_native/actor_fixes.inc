@@ -1517,7 +1517,7 @@ int coop_puppet_behavior(daPly_c *p) {
 #if COOP_NOLS
         (void)run;
         t = &pm->rx; /* (no lockstep: its newest truth, carried on by its age: nols.inc) */
-        if (t->f < 0 || t->st == 0) { /* none yet: not shown */
+        if (t->st == 0) { /* none yet: not shown (x97: its f, 16 bits, is below 0 from 32768 on, 18 min) */
             p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
             p->md_cc_ac_pos_c.clear();
             p->m_attack_clsn.clear();

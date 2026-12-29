@@ -77,4 +77,12 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        marker, the copy's its own (its born, w_star.inc), then on its maker's by its maker's snapshots */
     {PROFILE_SILVER_STAR, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_OURS, 255, 0, coop_wps_sdrop_born, 0,
      0x100, 0x100, 0, 0, 0, 0},
+    /* (WP-S 29/12, x73: BOT-NAV's bob3 2J on l66, the west plateau Goomba's silver star 1098 apart for 11.2 s, both
+       moving) a silver star that bounces off on its own (param 0x10: a Goomba's pay_out_reward, Klepto's drop, an
+       egg's): each console's own bounced its own way (on_bounce_land: away from its closest player). Its maker's
+       decider's (a Goomba's: its decider's, as its death); the others' born dead (DEAD: their call sites write in it,
+       a Goomba's jingle and marker there as retail's), their copy at its place and course, its place its class's
+       snapshots, as the hurt's above; a free marker of its own (coop_wps_sbounce_born) */
+    {PROFILE_SILVER_STAR, COOP_WDF_MAKE | COOP_WDF_DEAD | COOP_WDF_PLACE, 255, 0, coop_wps_sbounce_born, 0, 0xffff, 0x10,
+     0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

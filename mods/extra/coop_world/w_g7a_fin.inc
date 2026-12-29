@@ -11,7 +11,7 @@
    outlives the grounds). A session writes that block where it runs; here we write it where none does (a hero; a free
    player alone while a hero is shown), its state 0 once we leave (the credits, a door, a pipe: f carries no mark, a
    session's runs through every 16-bit value). A hero: its record's first word CINÉ-FIN's (coop_fin_tell: 'L', 0xf0 + its
-   script's number, its frame + 1), or ours where the game's own ending runs (one hero: 0xf0, the script's frame + 1), from
+   script's number, its frame + 1, the taker, the heroes; one hero, the game's own ending: coop_fin_alone's, the same), from
    its fall on in this load of the grounds only (the credits never come back here as a hero); the spare bytes of the block
    we write: its body's height (m_model_offset_y >> 4, a kiss's) in mouth, its cap (m_has_no_cap) in the pad's bit 7, its
    character in its bits 0-1, the pad's bit 6 our mark.
@@ -206,9 +206,13 @@ static void coop_gh_pose(int k, int a, int me, int ch, int col, const CoopLinkSt
 static void coop_gh_frame(void) {
     const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
     daPly_c *q = g_players[0];
-    u32 *o = (u32 *)(void *)coop_send_enemies();
-    int a, me = rt->localAid & (COOP_MAX_PLAYERS - 1), spawn = 0, mode2 = g_game_mode == GAME_MODE_CASTLE_FALL, hero, on;
+    u32 *o;
+    int a, me, spawn = 0, mode2 = g_game_mode == GAME_MODE_CASTLE_FALL, hero, on;
     u8 was = s_gh.shown;
+    if (rt == 0) /* (no runtime: no link, nothing; the 1.4 has no solo, G7b 29/12: no read at 0 ever) */
+        return;
+    o = (u32 *)(void *)coop_send_enemies();
+    me = rt->localAid & (COOP_MAX_PLAYERS - 1);
     if (mode2 && (g_running_kuppa_script == s_cutscene_ending_mario_fall || (*o & 0xffff) == ('L' | 0xf1 << 8)))
         s_gh.fell = 1; /* (its fall: the game's, or CINÉ-FIN's first step, told before us this frame) */
     hero = mode2 && s_gh.fell;

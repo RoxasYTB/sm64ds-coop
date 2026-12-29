@@ -32,6 +32,7 @@
 #define COOP_WTAKE_BOOK 8               /* (a power of 2) */
 #define COOP_WTAKE_MINE 4
 #define COOP_WTAKE_ASK  0xff            /* (arg[1] of an ask: no one has it yet; of a verdict: no one, it is dead) */
+#define COOP_WTAKE_MOUTH 0x60000        /* (MFLAG_YOSHI_MOUTH_A | MFLAG_YOSHI_MOUTH_B: on a tongue, in a mouth) */
 unsigned int death_table_get_bit(int id); /* (stage_scene.cpp: this level's row) */
 typedef struct CoopWTake {
     u32 uid;     /* its copy's unique_id at the authority (0: none there) */
@@ -93,8 +94,11 @@ static void coop_wtake_class(const CoopWorldEv *e) {
        collect counts it */
     if (e->arg[1] < 4 && *(const u16 *)(e->arg + 2) != 0xffff && (sl = s_w.s.slot[e->arg[1]]) - 1 < 3u)
         g_num_coins[sl] = (short)*(const u16 *)(e->arg + 2);
-    if (a == 0)
-        return;
+    if (a == 0 || (e->arg[1] == coop_world_me() && (a->m_flags & COOP_WTAKE_MOUTH)))
+        return; /* (WP-K 29/12, x98) ours, on our Yoshi's tongue or in its mouth (licked while our ask waited for this
+                   verdict): its swallow pays it, as the base game's (coop_world_egg). Paid here, on_turn_into_egg killed
+                   it under the mouth's pointer (kill_and_track_in_death_table: no actor's end clears m_obj_in_mouth),
+                   and the swallow paid it again out of a freed actor */
     s_wtake_n = e->arg[4]; /* (coop_take_in's: coop_wps_red_next) */
     if (coop_take_in(a, e->arg[1]))
         return;

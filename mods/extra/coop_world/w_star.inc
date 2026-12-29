@@ -500,6 +500,17 @@ static void coop_wps_sdrop_born(dActor_c *a, dActor_c *p, int made) {
         ((daStar_c *)a)->seek_new_marker((daPly_c *)p, p == 0);
     }
 }
+/* (WP-S 29/12, x73) a silver star that bounces off on its own (param 0x10: a Goomba's, Klepto's drop, an egg's), our
+   copy of its maker's (made: its dyn.inc line's): a free marker of its own, as its maker's has (link_random_free_marker,
+   retail's: a free one, none alive on it; the Goomba's here is, its star born dead), so its own fall in a pit puts it
+   back home (return_to_home) and not out. None free, none: its draw's division by 0 gives index 0, its list's 0 (G7b's
+   reading of _u32_div_f), where seek_new_marker would relink; its draw of g_actor_rng here harmless (the draws that must
+   match go through coop_world_rng_in) */
+static void coop_wps_sbounce_born(dActor_c *a, dActor_c *p, int made) {
+    (void)p;
+    if (made)
+        ((daStar_c *)a)->link_random_free_marker();
+}
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     u32 idf = e->arg[1];
     FxVec3 p;

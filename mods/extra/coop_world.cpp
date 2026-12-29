@@ -149,7 +149,7 @@ extern "C" dActor_c *coop_world_find(CoopWid w) {
 }
 
 /* ---- events ---- */
-static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 8, 0, 8, 8, 4, 8, 8, 4}; /* (..., CLASS, LEVEL, PLY, ACT, PLACE, TAKE: its sender's coins in 2-3, WP-K) */
+static const u8 s_wev_len[COOP_WEV_N] = {0, 2, 6, 6, 1, 5, 8, 0, 8, 8, 4, 8, 8, 5}; /* (..., CLASS, LEVEL, PLY, ACT, PLACE, TAKE: its sender's coins in 2-3, WP-K; its red coin's number in 4, WP-S) */
 extern "C" int coop_world_send(const CoopWorldEv *e) {
     if (!s_w.on || (u32)e->type - 1 >= COOP_WEV_N - 1)
         return 0;
@@ -193,6 +193,18 @@ static void coop_w_prune(void) {
     s_w.qh = (u8)((s_w.qh + n) % COOP_WQ);
     s_w.q0 = (u8)(s_w.q0 + n);
     s_w.qn = (u8)(s_w.qn - n);
+}
+/* (WP-S 29/12) our blob's death row (coop_native's coop_blob_step: row, 64 bytes, a bit a did) as last sent (sent) while
+   events of ours wait for a member (coop_w_prune), in a session's first frames: there the others take a new bit at once
+   (boss_arena.inc's coop_share_step, its COOP_BLOB_HOLD 240; their F 2-4 frames from ours: 15 more), and a red coin's
+   came before its take, waiting behind others in our block (the bot's hop mode, 8 in a second): killed with no take
+   there, no number (Goomboss 1 2J, BOT-NAV on l64: the 6th's at Mario's alone, its whole 0.97 s). Held, the deaths since
+   have their events (a death's KILL, coop_nols_gone_scan; its take before it), the blob the rest: ours of before the
+   session (no KILL out of one, coop_world_send) in our last blob already, made at each change then. Later the others
+   wait 45 to 90 frames for a new bit: no hold */
+extern "C" void coop_world_row_hold(u8 *row, const u8 *sent) {
+    if (s_w.qn != 0 && (u32)s_w.s.F < 255)
+        MI_CpuCopy8(sent, row, 64);
 }
 
 /* ---- the walkers' landing dust (B 28/12) ----

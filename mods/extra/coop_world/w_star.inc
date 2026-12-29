@@ -346,7 +346,8 @@ extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins
    arrival heard of it */
 static inline u32 coop_wps_red_cap(int n) { return n > 8 ? 8u : (u32)n; } /* (inline: G7b, 4 o less) */
 extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(num_red_coins()); }
-extern "C" u32 coop_wps_red_next(void) { return coop_wps_red_cap(num_red_coins() + 1); }
+extern "C" u32 coop_wps_red_next(void) { return s_wtake_n; } /* (WP-S 29/12: coop_take_in's alone, in a take's play: its taker's
+                                                                number, its arg[4], w_take.inc) */
 /* (mods/power_meter.cpp: render_red_coins) the HUD's red coins: num_red_coins(), or our set's when more (the level's
    red coins every member took, emptied at a stage's change only). A session's end (coop_sync_end) parks the others'
    counts (g_num_players 1) till the next one starts: our own alone there (B 28/12, QA's Secret Aquarium 4J, BOT-S6's

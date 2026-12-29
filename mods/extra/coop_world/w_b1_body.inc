@@ -870,6 +870,11 @@ static void coop_b1_post(daKpa_c *k, int s0, u8 st0, u16 t0, int h0) {
         k->m_step = (u8)(s_b1.keep - 1);
         s_b1.keep = 0;
     }
+    if (h0 != COOP_B1_HOLD_NONE) /* held, or let go this frame: no touch of the floor from before his hold. A hold runs
+        no collision, so a grab on his landing frame kept that frame's flag over it, and act_thrown's first frame puffed
+        his bounce's dust (177) and its thud where he was let go. Each console's grab its own frame: on one console only
+        (end2-t1 01:12:31, x55) */
+        k->m_with_mesh_clsn.m_flags &= ~(u32)BGCH_ACTR_JUST_HIT_GROUND;
     s1 = k->m_state;
     if (s_b1.dec) {
         if (s0 == COOP_B1_INTRO && (s1 == COOP_B1_IDLE || s1 == COOP_B1_JUMP) && !coop_b1_intro_over()) {

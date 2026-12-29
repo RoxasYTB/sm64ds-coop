@@ -1282,7 +1282,9 @@ static void coop_fin_frame(void) {
         s_fin.wait = 1;
     }
     if (s_fin.state == COOP_FIN_S_BYE) {
-        g_running_kuppa_script = s_cutscene_end_waving; /* (its own second frame) */
+        if (g_kuppa_script_frame != 0) /* (else our copy's one frame is still to be played: the level's first ones go by without
+                                          the script's) */
+            g_running_kuppa_script = s_cutscene_end_waving; /* (its own second frame) */
         coop_fin_keep();
         return;
     }

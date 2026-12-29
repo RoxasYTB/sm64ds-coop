@@ -219,8 +219,8 @@ void coop_particle_in(daPly_c *, const CoopFx *) {}
    held, and a session sends no effect. Its landing puff (spawn_mega_landing_puff:
    st_land_init, st_hurt's first frame on the ground, st_thrown's slide; st_walk, a butt or
    belly slide after an air state when its one st_land frame was not seen, and a jump kick's landing), its dust
-   as it brakes, turns round or slides, down a wall too (spawn_ground_dust, play_slide_sound_and_dust,
-   their slip sound), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
+   as it brakes, turns round or slides, down a wall too (spawn_ground_dust; their slip sound its owner's own,
+   nols.inc's coop_nols_snd: x179), its dizzy stars (update_dizzy_stars' PTCL_DIZZY_STARS, not its GRABBABLE:
    st_dizzy_stars, and st_hurt's phase 2 from its owner's COOP_WPLY_DIZZY), its ground pound's landing
    (coop_echo_pound), its tongue stopped
    at the player it meets and that hit shown (coop_echo_tongue), its run's dust (update_run_dust itself, by its
@@ -399,23 +399,20 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
     /* (its slides, st_thrown, st_crouch. A slide makes its dust in its phase 0 only, by the m_is_airborne its last
        frame left (its main runs before its ground is looked at): none as it lands from a hop (its phase 1, back to 0
        on that frame), so here its owner on the ground at the end of both its last frames) */
-    if (k - COOP_K_BUTT_SLIDE < 5 && (k - COOP_K_BUTT_SLIDE >= 2 || e[COOP_E_AIR] == 0))
-        p->play_slide_sound_and_dust();
-    else {
-        int slip = k == COOP_K_WALL_SLIDE && ab; /* (st_wall_slide_main: down its wall) */
-        if (slip || (k == COOP_K_WALK && wk == k && anim == PLAYER_ANIM_WAIT && h != 0)) {
-            p->spawn_ground_dust(); /* (and update_walk_anim's, a very slippery floor, its stick let go: its wait
-                                       animation in st_walk while it moves, past st_walk_init's frame; stopped,
-                                       st_walk_main waits for st_wait there with no dust) */
-        } else if ((k == COOP_K_WALK && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
-                   (k == COOP_K_TURN_AROUND && anim != PLAYER_ANIM_TRNED)) {
-            p->spawn_ground_dust(); /* (update_walking_speed's braking, st_turn_around_main's slip) */
-            slip = anim != PLAYER_ANIM_BREND; /* (st_walk_main's NCS_SE_PL_SLIP: braking, not its end) */
-        }
-        if (slip)
-            p->m_looping_sound_handle = sound_keep_looping_at_scaled(p->m_looping_sound_handle, NCS_SEQARC_PLAYER,
-                p->m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE, &p->m_cam_space_pos, p->m_horz_speed, 0);
-    }
+    /* (x179) their dust only: the loops of its slides and slips (NCS_SE_PL_SLIP by its floor) are its owner's own,
+       as its states kept them there (player_states.cpp's coop_lps), played at nols.inc's coop_nols_snd; none here, so
+       never one its owner made not, nor one of no floor (3 skids of 9 here, BOT-S1's x179) */
+    if (k - COOP_K_BUTT_SLIDE < 5 && (k - COOP_K_BUTT_SLIDE >= 2 || e[COOP_E_AIR] == 0)) {
+        if (h != 0 && !ab)
+            p->spawn_ground_dust(); /* (play_slide_sound_and_dust's, by its checks) */
+    } else if ((k == COOP_K_WALL_SLIDE && ab) || /* (st_wall_slide_main: down its wall) */
+               (k == COOP_K_WALK && wk == k && anim == PLAYER_ANIM_WAIT && h != 0) ||
+               (k == COOP_K_WALK && (anim == PLAYER_ANIM_BRAKE || anim == PLAYER_ANIM_BREND)) ||
+               (k == COOP_K_TURN_AROUND && anim != PLAYER_ANIM_TRNED))
+        p->spawn_ground_dust(); /* (update_walk_anim's, a very slippery floor, its stick let go: its wait animation in
+                                   st_walk while it moves, past st_walk_init's frame; stopped, st_walk_main waits for
+                                   st_wait there with no dust. Then update_walking_speed's braking, st_turn_around_main's
+                                   slip) */
     e[COOP_E_AIR] = (u8)(ab << 1 | air);
     if (k == COOP_K_WALK) { /* (st_walk_main's update_run_dust, run on it as on its owner's console: by its owner's
                                stick and buttons as they came (frame.inc puts its record in its slot, the stage's
@@ -626,4 +623,23 @@ void coop_fix_life_icon(void) {
 }
 #pragma thumb off
 /* (the unit's pads, the 28 bytes the red Yoshi's own scale colours took in coop_fix_life_icon, went to coop_fx_echo's
-   copy effects: a mods/ unit keeps its retail size, and its neighbours their places) */
+   copy effects: a mods/ unit keeps its retail size, and its neighbours their places. Never run: the 64 bytes its slip
+   sound took there, x179's, its owner's own now) */
+asm void coop_fx_echo_pad(void) {
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+    mov r0, r0
+}

@@ -229,7 +229,11 @@ static void coop_nols_world(s32 F) { /* (the core's view of the session, each fr
 /* (x137) its owner's voice and sounds as its state code played them there (voice.inc's coop_vo, coop_b0...): here at
    its copy q, in its character's voice (off the screen too, as its owner's would be). Its truths fresh (its newest less
    than half a second past the one taken: COOP_FX_AGE, as its effects': none after our pause or a hole in the link),
-   not at its first truth here nor in a session's first frames: its owner's last ones, said before, taken as said */
+   not at its first truth here nor in a session's first frames: its owner's last ones, said before, taken as said. Its
+   loop kept only then, and its truth 8 frames old at most: it stops by itself (snd_reg_table_sweep, a frame not kept)
+   once its owner's stops, it leaves (not driven), dies, goes through a door, into a cannon or a cutscene (no slip
+   there), its records stop (age 8) or our session ends (no drive). In a part of the level not shown its place is far:
+   sound_keep_looping_at_scaled keeps none. Its own handle: two copies' slips, and ours, each theirs */
 static void coop_nols_snd(daPly_c *q, struct CoopNolsPup *P, const CoopSyncMember *pm, s32 F) {
     const CoopLinkStepOwn *t = &pm->rx;
     const CoopLinkStep4X *x = coop_recv_4_x(pm->aid);
@@ -244,8 +248,16 @@ static void coop_nols_snd(daPly_c *q, struct CoopNolsPup *P, const CoopSyncMembe
             }
             Audio::play_char_voice(c, v, *at);
         }
-        if (e != P->se)
-            Audio::play_bank0(e << 22 >> 23, *at);
+        if (e != P->se) {
+            u32 i = e << 22 >> 23;
+            if (e & 1)
+                sound_play_at_with_pitch(0, i, at, q->m_horz_speed); /* (a step: by its speed) */
+            else
+                Audio::play_bank0(i, *at);
+        }
+        if (x->cmd[2] != 0 && P->age < 8) /* (its loop: kept while its records say so and keep coming) */
+            q->m_looping_sound_handle = sound_keep_looping_at_scaled(q->m_looping_sound_handle, 0, x->cmd[2], at,
+                                                                    q->m_horz_speed, 0);
     }
     P->vo = (u8)b;
     P->se = (u16)e;

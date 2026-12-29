@@ -28,12 +28,14 @@ extern "C" u32 g_coop_nols_st[12];
 static u8 s_sync_generate, s_sync_role, s_sync_generate_done;
 static u8 s_sync_pending, s_sync_pending_n; /* 4-player mode: a session given, waiting to see its members (coop_sync_pending_start) */
 static u8 s_sync_ahead; /* (no lockstep) by aid: the members gone over before us to the start over the host's plan gives us too */
-static struct CoopSnd { /* (x137) voice.inc's coop_vo, coop_b0, coop_b0p (asm: these offsets) */
+static struct CoopSnd { /* (x137) voice.inc's coop_vo, coop_b0, coop_b0p, coop_lps (asm: these offsets) */
     const FxVec3 *me; /* our player's place (its m_cam_space_pos) at our last record: a sound there is ours */
     u32 se;           /* its newest sound since that record (0: none) */
     u32 vo;           /* ...and voice, + 1 (0: none) */
     u8 vw, pad;       /* our record's 4X: its voice (bits 0-5) and a count (6-7), in cmd[0]; */
-    u16 sw;           /* its sound (bits 1-9; bit 0 kept 0) and a count (10-15), in cmdLast */
+    u16 sw;           /* its sound (bits 1-9; bit 0: a step, by its speed) and a count (10-15), in cmdLast */
+    u32 sp, lp;       /* its newest step (by its speed) and its loop (its slip) since our last record (0: none) */
+    u8 ll, lh;        /* (x179) the loop our last record told (0: none), and the records it is told in yet at least */
 } s_snd;
 extern "C" int coop_four(void);
 extern "C" void coop_recv_4_diag(int F);

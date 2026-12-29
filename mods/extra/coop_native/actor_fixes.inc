@@ -1384,6 +1384,16 @@ extern "C++" u32 coop_bubble_mine(const FxVec3 &v) {
         s_fxev |= COOP_FXEV_BUBBLE;
     return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
 }
+/* (a copy's bubble, its owner's word: coop_fx_echo's) At its head, 30 under its water at least, as its owner's head
+   was. Its head here a little higher than its owner's near the surface (each console's own lead and bob) put it out
+   of the water: its callback killed it at once. DDD 6 4P and COTMC 1 2P (BOT-NAV, l66): a bubble 2 to 20 under the
+   surface on one console, none on the other (x2) */
+extern "C" void coop_echo_bubble(const VecFx32 *v) {
+    fx32 y = g_water_height - FX32_CONST(30); /* (its slot's, in place for its update: coop_water_height_in) */
+    if (v->y < y)
+        y = v->y;
+    ParticleFx::EffectSystem::new_bubble(v->x, y, v->z);
+}
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
     u8 *s = &g_active_player_slot;
@@ -1554,7 +1564,19 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
             coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, v->step); /* (its stars at a
                                                                      wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
-            coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
+            {   /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) Its height its
+                   truth's there: is_head_underwater's test (a swimmer's rings while its head is out), its water's and
+                   floor's probes. In swim its rings' kind by its vertical speed, as update_swim_water_surface's
+                   m_prev_vert_speed, not its horizontal one. COTMC 1 2P (BOT-NAV, l66): a swimmer's rings on the
+                   other's console alone, its head out there a little before or after its owner's (x50) */
+                fx32 y = p->m_pos.y, h = p->m_horz_speed;
+                p->m_pos.y = t->y;
+                if (t->st == (u32)&st_swim)
+                    p->m_horz_speed = p->m_speed.y;
+                coop_fx_echo(p, pm->aid, t->st, t->afr);
+                p->m_pos.y = y;
+                p->m_horz_speed = h;
+            }
             coop_echo_leaves(p, t); /* (its leaves down a tree) */
             e = s_echo; /* (its owner's, again: nothing kept across its echoes) */
             s_echo = 0;
@@ -1567,6 +1589,11 @@ int coop_puppet_behavior(daPly_c *p) {
                 q.x = t->x, q.y = t->y, q.z = t->z; /* (spawn_ground_puff moves it) */
                 p->spawn_ground_puff(&q, 0);
             }
+            /* (its owner's way into the water out of st_swim: metal, check_water_entry's st_metal_water_ground, or a
+               no-control landing; coop_fx_echo's in st_swim alone. JRB 7 2P (BOT-NAV, l64 to l66): metal Wario's dive,
+               its splash on his console alone, x16) */
+            if ((e & COOP_FXEV_DIVE) && t->st != (u32)&st_swim)
+                p->spawn_water_splash();
         }
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from

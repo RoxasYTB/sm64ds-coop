@@ -930,7 +930,8 @@ CoopLvPkg coop_lv13_wph = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, coop_wph_dsy
    node, arg[3] its rise to the far node, arg[4] the node its circle is at, arg[5..6] a swoop's turn (m_state_param).
    A copy takes its state (never into or out of a hurt: the core's hits play those on each copy) and its node; one
    circling leaves only at its decider's word (its timer held, no pick of its own), one flying while its decider
-   circles flies to that node first. Its place stays the class's (the snapshots: the circle has no centre to share). */
+   circles flies to that node first. Its place stays the class's (the snapshots: the circle has no centre to share).
+   Its star (its first star's act), the tiny island's Klepto's too: w_jng_star.inc (x72). */
 #define COOP_WJNG_KEY   0x60
 #define COOP_WJNG_AGAIN 90 /* frames between two words of the same state (a member come since) */
 extern u8 s_fly_path_state[], s_circle_state[], s_swoop_state[], s_hurt_state[]; /* (klepto_condor.cpp's records, OV062) */
@@ -982,10 +983,14 @@ static u8 coop_wjng_reach(const daJango_c *k) {
     }
     return (u8)k->m_path_node_index;
 }
+#define WJS_LV 16
+#include "coop_world/w_jng_star.inc" /* (its star: dropped at every console, its end its decider's; x72) */
+#undef WJS_LV
 static void coop_wjng_frame(void) {
     daJango_c *k;
     int c;
     CoopWorldEv e;
+    coop_lv16_wjs_frame();
     if (!s_w.on) {
         s_wjng.told = s_wjng.heard = 0;
         return;
@@ -1036,7 +1041,7 @@ static int coop_wjng_level_in(const CoopWorldEv *e) {
     daJango_c *k;
     int c, h;
     if (e->arg[0] != COOP_WJNG_KEY)
-        return 0;
+        return coop_lv16_wjs_level_in(e);
     k = (daJango_c *)coop_wjng_find(1);
     if (k == 0 || coop_world_wid(k) != e->wid || coop_world_decides((const dActor_c *)k))
         return 1;
@@ -1063,3 +1068,11 @@ static int coop_wjng_level_in(const CoopWorldEv *e) {
 }
 CoopLvPkg coop_lv16_wph = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, 0, coop_wjng_frame, 0, coop_wjng_level_in, 0, 0, 0};
 #pragma section coop_lv16 end
+
+/* ======== the tiny island's Klepto: its star (w_jng_star.inc; x72), its overlay's ======== */
+#pragma section coop_lv25 begin
+#define WJS_LV 25
+#include "coop_world/w_jng_star.inc"
+#undef WJS_LV
+CoopLvPkg coop_lv25_wph = {COOP_LV_MAGIC, SUBLEVEL_TIBI_DEKA_T, {0, 0, 0}, 0, coop_lv25_wjs_frame, 0, coop_lv25_wjs_level_in, 0, 0, 0};
+#pragma section coop_lv25 end

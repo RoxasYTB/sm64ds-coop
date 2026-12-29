@@ -41,6 +41,7 @@ COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_wph, 0) /* (WP-H, w_mount.inc: the cage's Uk
 COOP_LV(SUBLEVEL_HIGH_MT, coop_lv22_g7a, 0) /* (G7a, w_g7a_lv.inc: TTM's iron balls, born shared) */
 COOP_LV(SUBLEVEL_DESERT_LAND, coop_lv16_wph, 0) /* (WP-H, w_mount.inc: the Klepto, its decider's state and path node) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_race, 0)  /* WP-R: Koopa the Quick */
+COOP_LV(SUBLEVEL_TIBI_DEKA_T, coop_lv25_wph, 0) /* (WP-H, w_mount.inc and w_jng_star.inc: the Klepto's star, dropped at every console, its end its decider's) */
 COOP_LV(SUBLEVEL_TIBI_DEKA_IN, coop_lv26_b2, 0)    /* WP-B2: Wiggler */
 COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_g7a, 0) /* (G7a, w_g7a_foes.inc: RR's Lakitu, its way round) */
 #ifdef COOP_ACTOR_TICK

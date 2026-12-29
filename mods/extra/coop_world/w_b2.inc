@@ -772,6 +772,16 @@ static void coop_lv06_b2_bmb_born(dActor_c *a, dActor_c *parent, int made) {
             return;
         }
 }
+/* (G5 29/12, x39) its maker's gone (its blast there): ours goes off now, where it is, its fuse's last frames as a
+   blast another's hands sent (coop_wh_boom_in), its own blast first if that came (wait 1). It stood lit by Luigi
+   1.0 s after Mario's was gone (BOT-NAV's l66 031116: a copy's 30 frames, then gone with no blast), its fuse lit
+   later than its maker's (its throw here, or its first snapshot's). One on a Yoshi's tongue or in his mouth is left
+   to its own end, its blast emptying the mouth first (bob_omb.cpp's explode): his m_obj_in_mouth is no m_held_obj,
+   coop_wdyn_end_copy's test, no destruction under it (G7a 29/12) */
+static void coop_lv06_b2_bmb_gone(dActor_c *a) {
+    if (!(a->m_flags & 0xe0000u)) /* (bob_omb.cpp's BMB_FLAGS_YOSHI_MOUTH) */
+        ((daBmb_c *)a)->light_fuse(COOP_WH_BMB_BOOM);
+}
 #pragma section coop_ov078 end
 #pragma section coop_lv06 begin
 /* (G5 29/12, x39) his Bob-ombs (BOMBHEI 2, king_bob_omb.cpp's enter_throw_bomb: its call site tests 0), born at
@@ -779,7 +789,8 @@ static void coop_lv06_b2_bmb_born(dActor_c *a, dActor_c *parent, int made) {
    blasts (21-24) and its carry (19) on one screen alone (BoB 1 2J, BOT-NAV's l64lean 001508). Their walk and their
    fuse by their class (G5's BOMBHEI line), their grab by G5's token */
 static CoopWorldDyn s_lv06_b2_dyn[] = {
-    {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv06_b2_bmb_born, 0, 0xffff, 2, 0, 0, 0, 0},
+    {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 1, 0, coop_lv06_b2_bmb_born, coop_lv06_b2_bmb_gone,
+     0xffff, 2, 0, 0, 0, 0},
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv06_b2_tab = {s_lv06_b2_dyn};
 static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,

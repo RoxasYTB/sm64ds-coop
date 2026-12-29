@@ -106,7 +106,7 @@ s32 g_coop_b4_dbg[8];
 
 /* CoopWorldEv.arg[0] of a COOP_WEV_CLASS about one of these */
 enum {
-    B4_KNOCK = 0x41,  /* (a Bully) knocked back: [1] walk anim (1), [2] its course >> 8,
+    B4_KNOCK = 0x41,  /* (a Bully) knocked back: [1] walk anim (1) | no flash (2: x23), [2] its course >> 8,
                          [3] its speed (units), [4..7] x, z where it was (units) */
     B4_MEGA = 0x42,   /* (a Bully) sent flying by a mega player: [1] its aid, [2..3] its course */
     B4_DIE = 0x43,    /* (a Bully, its decider: a boss's, the authority) in a pit (1), or gone long ago

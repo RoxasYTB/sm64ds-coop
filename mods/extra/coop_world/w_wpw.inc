@@ -565,7 +565,7 @@ CoopLvPkg coop_lv06_wpw = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop_
 #undef WPW_SW_EV
 #pragma section coop_lv06 end
 
-/* ---- 08 JRB: its purple switches ---- */
+/* ---- 08 JRB: its purple switch ---- */
 #pragma section coop_lv08 begin
 #define WPW_L(x) coop_lv08_wpw_##x
 #define WPW_SW 1
@@ -779,7 +779,7 @@ CoopLvPkg coop_lv16_wpw = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, coop_
 #undef WPW_SW_TIMED
 #pragma section coop_lv16 end
 
-/* ---- 18 SL: its purple switches ---- */
+/* ---- 18 DDD: its purple switch (SUBLEVEL_WATER_LAND) ---- */
 #pragma section coop_lv18 begin
 #define WPW_L(x) coop_lv18_wpw_##x
 #define WPW_SW 1
@@ -1177,7 +1177,7 @@ static void coop_lv27_wpw_frame(void) {
 CoopLvPkg coop_lv27_wpw = {COOP_LV_MAGIC, SUBLEVEL_CLOCK_TOWER, {0, 0, 0}, 0, coop_lv27_wpw_frame, 0, 0, 0, 0, 0};
 #pragma section coop_lv27 end
 
-/* ---- 28 RR: its purple switches ---- */
+/* ---- 28 RR: its purple switch ---- */
 #pragma section coop_lv28 begin
 #define WPW_L(x) coop_lv28_wpw_##x
 #define WPW_SW 1
@@ -1285,7 +1285,7 @@ CoopLvPkg coop_lv35_wpw = {COOP_LV_MAGIC, SUBLEVEL_KOOPA1_MAP, {0, 0, 0}, coop_l
 #undef WPW_SW_TIMED
 #pragma section coop_lv35 end
 
-/* ---- 39 Bowser in the Sky: its purple switches ---- */
+/* ---- 39 Bowser in the Sky: its purple switch ---- */
 #pragma section coop_lv39 begin
 #define WPW_L(x) coop_lv39_wpw_##x
 #define WPW_SW 1

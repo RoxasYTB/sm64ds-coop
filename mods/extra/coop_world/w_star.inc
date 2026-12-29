@@ -67,6 +67,7 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
 #define COOP_WPS_RED_SETTLE 150   /* frames: num_red_coins() at 8 with our set short of it, the star all the same */
 #define COOP_WPS_RESEND_WAIT 30   /* frames from a new member to our level's state out to it */
 #define COOP_WPS_STAR_NEAR 2000   /* units */
+#define COOP_WPS_STAR_GET_ANIM 0x6f /* the create_param of the retail's get-anim star (power_star.cpp STAR_PARAM_GET_ANIM) */
 #define COOP_WPS_NEAR2(r) ((r) * (r))
 
 struct CoopWpsTaken { u8 idf, kind, aid, age; s8 x, z, y; u8 coins; }; /* (idf: arg[1]'s, old aside; x, z, y / 128;
@@ -497,6 +498,7 @@ static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     u32 idf = e->arg[1];
     FxVec3 p;
     daStar_c *s;
+    daPly_c *q;
     p.x = (s32)(s8)e->arg[3] << 19;
     p.z = (s32)(s8)e->arg[4] << 19;
     p.y = (s32)(s8)e->arg[5] << 19;
@@ -509,8 +511,17 @@ static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
         s = a != 0 && coop_wps_meet(a) ? (daStar_c *)a : 0;
     else
         s = coop_wps_star_near(idf, &p); /* (no id: the nearest) */
-    if (s == 0) {
-        WST(8); /* (not out here yet: it goes as it comes) */
+    if (s == 0 || s->m_player != 0) {
+        WST(8); /* (not out here yet: it goes as it comes. Or in someone's hands: ours, both took it before either knew,
+                   both keep it; its taker's, this event again: its copy then gone at once, one at a time) */
+        /* (WP-S 29/12, BOT-NAV's l64 WF 7 2J, x34: each screen had the star over its own player's head alone, the
+           other one dancing with none) its taker's dance here with a star in its hands all the same, as its console
+           shows it: a copy, the retail's get-anim star (no collision, star id, marker nor death table; out of our
+           stars' events: coop_wps_star_kind_ok), in q's hands as one taken over there (coop_wps_star_other,
+           coop_star_puppet: gone at its dance's end; one at a time). A silver star's: none (its number at its end) */
+        if (!(idf & 0x30) && (q = coop_world_player(e->from)) != 0 &&
+            (s = (daStar_c *)dActor_c::spawn(PROFILE_STAR, COOP_WPS_STAR_GET_ANIM, q->m_pos, 0, q->m_area_id, -1)) != 0)
+            coop_wps_star_other(s, q, (u8)(e->arg[2] >> 4));
         return;
     }
     coop_wps_star_gone(s, e->from, e->arg[2], (idf & 0x20) != 0);

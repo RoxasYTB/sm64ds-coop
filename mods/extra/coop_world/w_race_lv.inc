@@ -558,12 +558,17 @@ static void coop_wr_pg_put(const dActor_c *a, u8 *d) {
 static int coop_wr_pg_want(const dActor_c *a) {
     return ((const daPgRcer_c *)a)->m_action != COOP_WR_PG_WAIT || (coop_world_clock() & 63) == 0;
 }
+/* (x187) its race launched there, not told here: x148's ask (coop_wr_nk_take's), the penguin's. A newcomer in its
+   race (CCM's slide) had no race of it, as Koopa's (B's review of x148) */
+static u8 s_pg_ask;
 static void coop_wr_pg_take(dActor_c *a, const u8 *d, s32 age) {
     daPgRcer_c *p = (daPgRcer_c *)a;
     u8 st = d[11] & 15, idx = d[12];
     coop_wr_follow(a, 2);
     s_wr.rst = st;
     WRST(11);
+    if ((d[14] & 16) && !s_wr.launched && (s_pg_ask++ & 15) == 0)
+        coop_wr_send(COOP_WR_C_ASK, 0, 0);
     if (p->m_action == COOP_WR_PG_RACE && st == COOP_WR_PG_RACE && s_wr.applied) {
         coop_world_take_pos(a, d, age);
         if (idx != (u8)p->m_path_node_index && idx > 0 && idx < p->m_path.count_points()) {
@@ -622,6 +627,9 @@ static void coop_wr_pg_event(dActor_c *a, const CoopWorldEv *e) {
         if (!coop_world_decides(p))
             p->m_penguin_won = s_wr.result != 1;
         coop_log(549, s_wr.result, 100 + p->m_action, p->m_action_step);
+        break;
+    case COOP_WR_C_ASK:
+        coop_wr_retell(); /* (x187: ours to tell, its decider's alone) */
         break;
     case COOP_WR_C_STAR:
         coop_wr_star_in(a, e);

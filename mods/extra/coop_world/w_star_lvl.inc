@@ -73,6 +73,11 @@ static void coop_wps_scoin_gone(u32 w) {
     if (!coop_wps_u16_has(s_wpl.sc, s_wpl.nSc, w) && s_wpl.nSc < COOP_WPS_SCS)
         s_wpl.sc[s_wpl.nSc++] = (u16)w;
 }
+/* (WP-S 29/12, x106, Wet-Dry World's 5: three in item blocks, two under push blocks) a block's coin (link_to_block,
+   its collider off) collect()s when the block breaks or goes 300 from home (question_block.cpp, push_block.cpp),
+   the block's pointer to it kept till then: one passed here before that counted again (a follower's: gone, read
+   where it was). Each passed here has no leader now (a collect() of it counts nothing: find_with_id(0), unique ids
+   from 1), and a block's is left (off, it draws nothing, as the leader's) */
 static void coop_wps_scoin_in(const CoopWorldEv *e) { /* what a console there had passed: passed here */
     dActor_c *a;
     int k;
@@ -83,7 +88,8 @@ static void coop_wps_scoin_in(const CoopWorldEv *e) { /* what a console there ha
             continue;
         coop_wps_scoin_gone(w);
         c->md_cc_ac_c.flags |= DCC_DISABLED;
-        if (c->m_group_role != 1)
+        c->m_leader_unique_id = 0;
+        if (c->m_group_role != 1 && !c->m_clsn_disabled)
             c->mark_for_destruction();
     }
     if (e->arg[1] != 0 && e->arg[1] < 5) /* the leader's count */

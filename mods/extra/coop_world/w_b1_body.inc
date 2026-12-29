@@ -44,6 +44,7 @@ static struct {
     u8  keep;           /* 1 + act_dead's step held over his behavior (0: none) */
 #if B1_SKY
     u8  grand;          /* the Grand Star's take (COOP_B1_END_*: coop_b1_end; kept over a session's end) */
+    u8  flyF, flyers;   /* frames ours waits for its flight; the others ready for it (coop_b1_fly_ready) */
 #endif
     u16 pieceSent;      /* the Sky's pieces sent (by variant) */
     u16 pieceUp;        /* the Sky's pieces seen up here (by variant, kept over a session's end) */
@@ -193,6 +194,7 @@ static daKirai_c *coop_b1_mine(u32 id) {
             return (daKirai_c *)a;
     return 0;
 }
+static void coop_b1_heroes_are(int by, int mask); /* (the Sky's: the ending's heroes, with coop_b1_end) */
 static void coop_b1_send(const daKpa_c *k, u8 code, const u8 *p, int n) {
     CoopWorldEv e;
     int i;
@@ -1869,7 +1871,12 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
         coop_b1_ring_in(k, e->arg + 1);
         break;
     case COOP_B1_EV_END:
+        if (e->arg[2]) {
+            s_b1.flyers |= 1 << (e->from & 3);
+            break;
+        }
         s_b1.grand |= COOP_B1_END_TOLD; /* (ours at its first frame free: coop_b1_end) */
+        coop_b1_heroes_are(e->from & 3, e->arg[1]);
         break;
     case COOP_B1_EV_STAR:
         coop_b1_star_in(e->arg + 1);
@@ -2056,17 +2063,60 @@ static void coop_b1_mine_icon(const daKpa_c *k) {
    to the castle, coop_follow_eater), as coop_native's coop_mouth_out lets one out; ours dying, fallen off, in a
    talk, a door or its entrance (coop_eat_refused) waits, our copy of the star gone meanwhile (a death leaves his
    level: no ending, as for one elsewhere). Each save then its own, the star once. */
+/* the ending's heroes (the castle's scene, w_fin.inc: rt->fin): by's take, mask's aids; two takes at once: the first
+   aid's, the same on every console */
+static void coop_b1_heroes_are(int by, int mask) {
+    CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
+    int was = rt->fin;
+    if ((was & 0x80) && (was >> 4 & 3) < by)
+        by = was >> 4 & 3;
+    rt->fin = (u8)(0x80 | by << 4 | ((was | mask) & 15) | 1 << coop_world_me());
+}
+/* The flight begins together. Each player falls to the arena's middle first (st_ending_fly): the star's taker from
+   where it took it, in the air, the others from the floor, 1 to 2 s before it; kept to the castle, then on (the
+   flight's sparkles, the white fade, the lines on one side alone: BOT-S6's x6 on l65). His landing's animation
+   over, each tells it and waits, standing, for the ending's others (one gone, or who cannot end, not for long). */
+static void coop_b1_fly_ready(daKpa_c *k, daPly_c *p) {
+    const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
+    dExtFrameCtrl_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
+    int others = rt->fin & rt->connectedMask & 15 & ~(1 << coop_world_me());
+    if (p->m_state_phase != 0 || p->m_state_work == 0)
+        return; /* (in the air still; gone) */
+    if (s_b1.flyF == 0) {
+        u8 ready[2];
+        if (m->curr_frame < (s32)((m->get_frame_count() - 2) << 12))
+            return;
+        ready[0] = 0;
+        ready[1] = 1;
+        coop_b1_send(k, COOP_B1_EV_END, ready, 2);
+        p->set_anim(PLAYER_ANIM_WAIT, 0, FX32_ONE, 0);
+    }
+    if (++s_b1.flyF > COOP_B1_FLY_LAG && ((s_b1.flyers & others) == others || s_b1.flyF > COOP_B1_FLY_WAIT)) {
+        p->set_anim(PLAYER_ANIM_LAEND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0); /* (over: he goes on) */
+        m->curr_frame = (s32)(m->get_frame_count() << 12) - 1;
+    }
+}
 static void coop_b1_end(daKpa_c *k) {
     daPly_c *p = g_players[0], *e;
     daObjKey_c *s;
     if (p == 0)
         return;
+    if (s_b1.grand == 0 && g_mb_segment_buffer != 0)
+        ((CoopRuntime *)g_mb_segment_buffer)->fin = 0; /* (an ending before) */
     if ((u32)p->m_state == (u32)&st_ending_fly) {
         if (!(s_b1.grand & COOP_B1_END_SENT)) {
             s_b1.grand |= COOP_B1_END_SENT;
-            if (coop_world_on())
-                coop_b1_send(k, COOP_B1_EV_END, 0, 0);
+            if (coop_world_on()) {
+                u8 a, mask = 0;
+                for (a = 0; a < COOP_MAX_PLAYERS; a++)
+                    if (coop_world_player(a) != 0)
+                        mask |= 1 << a;
+                coop_b1_heroes_are(coop_world_me(), mask);
+                coop_b1_send(k, COOP_B1_EV_END, &mask, 1);
+            }
         }
+        if (coop_world_on())
+            coop_b1_fly_ready(k, p);
         return;
     }
     if (!(s_b1.grand & COOP_B1_END_TOLD))

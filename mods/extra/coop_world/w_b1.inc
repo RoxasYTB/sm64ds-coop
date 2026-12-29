@@ -230,6 +230,8 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_STAR_GRAVITY (-0x2000) /* (KEY_GRAVITY) its fall over FLY_STEP_BOUNCE */
 #define COOP_B1_MOUTH_FLAGS 0x60000 /* m_flags: on a Yoshi's tongue, in his mouth (MFLAG_YOSHI_MOUTH_A, _B) */
 #define COOP_B1_END_LOW     FX32_CONST(300) /* under his home (his floor) by more: fallen off (reset_fallen_off_stage's) */
+#define COOP_B1_FLY_WAIT    90   /* frames a player waits, standing, for the ending's others to land (coop_b1_fly_ready) */
+#define COOP_B1_FLY_LAG     3    /* ...ours after we told them: the event's way */
 /* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his
    defeat talk over << 7 | 13 step (4 bits), health << 4, target's aid << 6 | 14 timer (4 bits,
    at most 15), the Sky's fallen pieces 0-3 << 4 | 15 its pieces 4-9, else 1 + his key's taker's
@@ -259,7 +261,8 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_EV_BALL      0x0c /* his floor fireball gone short of its range's end at its sender's (its player
                                      burnt, a wall, its floor gone): arg[1..6] its last place (x, y, z), arg[7] its
                                      number */
-#define COOP_B1_EV_END       0x0d /* the Sky: its sender's player took the Grand Star (#63: the ending for all) */
+#define COOP_B1_EV_END       0x0d /* the Sky: its sender's player took the Grand Star (#63: the ending for all): arg[1]
+                                     the ending's players (by aid); arg[2] 1: down, ready to fly (coop_b1_fly_ready) */
 #define COOP_B1_EV_STAR      0x0e /* the Sky: his decider's Grand Star in its flight, for a newcomer's COOP_B1_PIECE_ASK
                                      after his end: arg[1] 0, its step << 1, its bounce << 3, arg[2] its wait, arg[3..6]
                                      its x, z, arg[7] its speed up; then arg[1] 1, arg[2..7] its y, its speed on (>> 4),
@@ -449,6 +452,7 @@ static void coop_b1_heroes(void) {
 CoopLvPkg coop_lv05_b1 = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_2F, {0, 0, 0}, 0, coop_b1_05::coop_b1_heroes, 0, 0, 0, 0, 0};
 #pragma section coop_lv05 end
 
+#include "coop_world/w_fin.inc" /* (the ending's castle, for every player who has it: coop_fin_frame) */
 /* the castle grounds (OV009), the ending's level: the flight lines retail's again (the Sky's package put Mario's
    files in them: coop_b1_fly) before the ending's Yoshi takes his two poses from them, its cake scene's anim
    scripts 14 and 15 (s_cutscene_ending_cake_for_mario, its player 3) */
@@ -491,6 +495,7 @@ static void coop_b1_cake_yoshi(void) {
 static void coop_b1_01_frame(void) {
     coop_b1_unfly();
     coop_b1_cake_yoshi();
+    coop_fin::coop_fin_frame();
 }
 }
 CoopLvPkg coop_lv01_b1 = {COOP_LV_MAGIC, SUBLEVEL_MAIN_CASTLE, {0, 0, 0}, 0, coop_b1_01::coop_b1_01_frame, 0, 0, 0, 0, 0};

@@ -683,6 +683,7 @@ def coopx_final(text):
 # coop_ov064 (bank 0's third, LLL's: coop_world/w_b4_lv.inc). Code only too: the level's data stays in it.
 # (dead, l53) coop_ov090 in OV090, bank 4's second (DDD's and WDW's, the manta ray's own): DDD's water rings
 # (coop_world/w_star_rings.inc).
+# (CINÉ-FIN) coop_ov089 in OV089, bank 4's first (the castle grounds'): the ending with every player (coop_world/w_fin.inc).
 # (dead, l65) coop_ov002 in OV002, the player's (mods/player_states.cpp): code only its own code calls. OV002 is the
 # biggest of its group: the levels' slot after it sits at its retail place + D (640 bytes above OV002's end in l64,
 # lean and rel), so OV002 grows into that gap and nothing moves; past it (ovsec_check says it), the slot and the arena
@@ -693,6 +694,7 @@ OV_SECTIONS = (("OV075", ".coop_rmui", "        . = ALIGN(32);\n        OV075_BS
                ("OV064", ".coop_ov064", "        . = ALIGN(32);\n        OV064_BSS_START = .;"),
                ("OV007", ".coop_ov007", "        . = ALIGN(32);\n        OV007_BSS_START = .;"),
                ("OV078", ".coop_ov078", "        . = ALIGN(32);\n        OV078_BSS_START = .;"),
+               ("OV089", ".coop_ov089", "        . = ALIGN(32);\n        OV089_BSS_START = .;"),
                ("OV090", ".coop_ov090", "        . = ALIGN(32);\n        OV090_BSS_START = .;"),
                ("OV094", ".coop_ov094", "        . = ALIGN(32);\n        OV094_BSS_START = .;"),
                ("OV062", ".coop_ov062", "        . = ALIGN(32);\n        OV062_BSS_START = .;"),  # (dead, l69: the Chuckya's)

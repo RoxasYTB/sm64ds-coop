@@ -7,6 +7,7 @@
 
 What changes (extracted/dsd, the retail extraction):
   - data/message/msg_data_*.bin: tools/add_coop_messages.py (our texts);
+  - data/sound_data.sdat: tools/add_coop_voices.py (Peach's calls, assets/voice/);
   - banner/banner.yaml: the titles (BANNER_TITLE below);
   - banner/bitmap.png, palette.png: the icon's pixels, assets/banner_*.patch;
   - data/DSMT/EUR/texBank_?.bmd: the HOST/JOIN title menu atlases,
@@ -205,7 +206,11 @@ def apply():
     r = subprocess.run([sys.executable, str(TOOLS / "add_coop_messages.py")], capture_output=True, text=True)
     if r.returncode:
         sys.exit("!! add_coop_messages.py:\n" + r.stdout + r.stderr)
-    print(f"coop assets: {changed} file(s) written; messages: {r.stdout.strip().count('written')} bank(s) written")
+    v = subprocess.run([sys.executable, str(TOOLS / "add_coop_voices.py")], capture_output=True, text=True)
+    if v.returncode:
+        sys.exit("!! add_coop_voices.py:\n" + v.stdout + v.stderr)
+    print(f"coop assets: {changed} file(s) written; messages: {r.stdout.strip().count('written')} bank(s) written;"
+          f" voices: {v.stdout.strip() or 'already there'}")
 
 
 if __name__ == "__main__":

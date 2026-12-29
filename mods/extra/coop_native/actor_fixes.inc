@@ -1589,6 +1589,11 @@ int coop_puppet_behavior(daPly_c *p) {
                 q.x = t->x, q.y = t->y, q.z = t->z; /* (spawn_ground_puff moves it) */
                 p->spawn_ground_puff(&q, 0);
             }
+            /* (its owner's way into the water out of st_swim: metal, check_water_entry's st_metal_water_ground, or a
+               no-control landing; coop_fx_echo's in st_swim alone. JRB 7 2P (BOT-NAV, l64 to l66): metal Wario's dive,
+               its splash on his console alone, x16) */
+            if ((e & COOP_FXEV_DIVE) && t->st != (u32)&st_swim)
+                p->spawn_water_splash();
         }
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from

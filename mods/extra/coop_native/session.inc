@@ -28,7 +28,8 @@ extern "C" u32 g_coop_nols_st[12];
 static u8 s_sync_generate, s_sync_role, s_sync_generate_done;
 static u8 s_sync_pending, s_sync_pending_n; /* 4-player mode: a session given, waiting to see its members (coop_sync_pending_start) */
 static u8 s_sync_ahead; /* (no lockstep) by aid: the members gone over before us to the start over the host's plan gives us too */
-static struct CoopSnd { /* (x137) voice.inc's coop_vo, coop_b0, coop_b0p, coop_lps, coop_lpp (asm: these offsets) */
+struct CoopSnd { /* voice.inc's coop_vo, coop_b0, coop_b0p, coop_lps, wbt_interface.cpp's coop_lpp (asm: these
+                    offsets; not static, for the last) */
     const FxVec3 *me; /* our player's place (its m_cam_space_pos) at our last record: a sound there is ours */
     u32 se;           /* its newest sound since that record (0: none) */
     u32 vo;           /* ...and voice, + 1 (0: none) */

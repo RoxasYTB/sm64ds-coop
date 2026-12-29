@@ -216,7 +216,8 @@ void coop_voice_group(void *g) {
    Told in our record's 4X (four_sessions.inc), each copy plays them there at its place, in its character's voice
    (nols.inc's coop_nols_snd). Left on their calls, the copies' echoes making them already: the pound's
    (wbt_interface.cpp), the dive's splash and Yoshi's wake (actor_fixes.inc), a stomp's and a hit's on a player
-   (w_g7b.inc). And sound_keep_looping_at_with_pitch (a pole's or a tree's slide, the wings, by their pitch: coop_lpp).
+   (w_g7b.inc). And sound_keep_looping_at_with_pitch (a pole's or a tree's slide, the wings, by their pitch):
+   wbt_interface.cpp's coop_lpp, in that unit's pad.
    Solo and VS: only played, as before */
 extern "C" u32 _ZN5Audio15play_char_voiceEjjRK6FxVec3(u32 character, u32 voice, const FxVec3 *pos); /* (their names in */
 extern "C" void _ZN5Audio10play_bank0EjRK6FxVec3(u32 id, const FxVec3 *pos);                        /*  the link) */
@@ -252,21 +253,6 @@ extern "C" asm int coop_lps(int h, int arc, int id, const FxVec3 *pos, int scale
     ldreq   r12, =s_snd
     streq   r2, [r12, #20]
     b       sound_keep_looping_at_scaled
-}
-/* sound_keep_looping_at_with_pitch: a pole's or a tree's slide (play_climb_slide_sound), the wings
-   (st_fly's NCS_SE_PL_FLY_LV); its place the 6th argument, its pitch the 5th (the stack's words 1 and 0). Its archive
-   is 0 at both its calls: r1 a scratch here, given back 0 */
-extern "C" asm int coop_lpp(int h, int arc, int id, int vol, int pitch, const FxVec3 *pos, short fade) {
-    ldr     r12, =s_snd
-    ldr     r1, [sp, #4]
-    ldr     r12, [r12]
-    cmp     r12, r1
-    ldreq   r12, =s_snd
-    streq   r2, [r12, #20]
-    ldreq   r1, [sp]
-    streq   r1, [r12, #28]
-    mov     r1, #0
-    b       sound_keep_looping_at_with_pitch
 }
 #pragma pop
 /* A session starts (coop_sync_spawn): the other's voice, unless ours is not

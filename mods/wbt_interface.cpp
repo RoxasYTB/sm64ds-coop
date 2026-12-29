@@ -622,21 +622,29 @@ void coop_fix_life_icon(void) {
     }
 }
 #pragma thumb off
-/* (the unit's pads, the 28 bytes the red Yoshi's own scale colours took in coop_fix_life_icon, went to coop_fx_echo's
-   copy effects: a mods/ unit keeps its retail size, and its neighbours their places. Never run: the 64 bytes its slip
-   sound took there, x179's, its owner's own now) */
-asm void coop_fx_echo_pad(void) {
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
-    mov r0, r0
+/* (the unit's pads: a mods/ unit keeps its retail size, and its neighbours their places. The 28 bytes the red Yoshi's
+   own scale colours took in coop_fix_life_icon went to coop_fx_echo's copy effects; the 64 its slip sound took there,
+   its owner's own now, to coop_lpp and coop_fx_echo_pad below)
+   Our player's sound_keep_looping_at_with_pitch, a pole's or a tree's slide (play_climb_slide_sound) and the wings
+   (st_fly's NCS_SE_PL_FLY_LV), as voice.inc's wrappers in coop_native.cpp: ours (its place, the 6th argument, at
+   session.inc's s_snd.me) noted with its pitch (the 5th; the stack's words 1 and 0) for our record, then the same
+   call (a B: its arguments, its stack and its return as they were). Its archive is 0 at both its calls: r1 a scratch
+   here, given back 0 */
+struct CoopSnd;
+extern CoopSnd s_snd;
+extern "C" asm int coop_lpp(int h, int arc, int id, int vol, int pitch, const FxVec3 *pos, short fade) {
+    ldr     r12, =s_snd
+    ldr     r1, [sp, #4]
+    ldr     r12, [r12]
+    cmp     r12, r1
+    ldreq   r12, =s_snd
+    streq   r2, [r12, #20]
+    ldreq   r1, [sp]
+    streq   r1, [r12, #28]
+    mov     r1, #0
+    b       sound_keep_looping_at_with_pitch
+}
+asm void coop_fx_echo_pad(void) { /* (never run) */
     mov r0, r0
     mov r0, r0
     mov r0, r0

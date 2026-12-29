@@ -210,12 +210,13 @@ void coop_voice_group(void *g) {
 }
 /* (x137, no lockstep) player_states.cpp's sounds: a copy runs no state code, so none of its owner's were heard (1.3.9
    had them, the lockstep ran it). Its calls of Audio::play_char_voice (all), Audio::play_bank0 (its jumps, landings,
-   punches, rolls, swims...) and sound_play_at_with_pitch (its steps) come here: ours (at s_snd.me) noted, then the
-   same call (a B: its arguments and its return as they were). Told in our record's 4X (four_sessions.inc), each copy
-   plays them there at its place, in its character's voice (nols.inc's coop_nols_snd). Left on their calls, the
-   copies' echoes making them already: the pound's (wbt_interface.cpp), the dive's splash and Yoshi's wake
-   (actor_fixes.inc), a stomp's and a hit's on a player (w_g7b.inc). Not told yet: a step's speed, the loops kept each
-   frame (its slips, a pole's slide, its wings). Solo and VS: only played, as before */
+   punches, rolls, swims...), sound_play_at_with_pitch (its steps, by its speed) and sound_keep_looping_at_scaled (its
+   slips: a skid as it brakes or turns, a wall's slide, kept each frame) come here: ours (at s_snd.me) noted, then the
+   same call (a B: its arguments, its stack and its return as they were). Told in our record's 4X (four_sessions.inc),
+   each copy plays them there at its place, in its character's voice (nols.inc's coop_nols_snd). Left on their calls,
+   the copies' echoes making them already: the pound's (wbt_interface.cpp), the dive's splash and Yoshi's wake
+   (actor_fixes.inc), the slide's loop (coop_fx_echo's play_slide_sound_and_dust), a stomp's and a hit's on a player
+   (w_g7b.inc). Not told yet: a pole's slide and the wings' loops (with a pitch). Solo and VS: only played, as before */
 extern "C" u32 _ZN5Audio15play_char_voiceEjjRK6FxVec3(u32 character, u32 voice, const FxVec3 *pos); /* (their names in */
 extern "C" void _ZN5Audio10play_bank0EjRK6FxVec3(u32 id, const FxVec3 *pos);                        /*  the link) */
 #pragma push
@@ -240,8 +241,16 @@ extern "C" asm void coop_b0p(int arc, int id, const FxVec3 *pos, int pitch) {
     ldr     r12, [r12]
     cmp     r12, r2
     ldreq   r12, =s_snd
-    streq   r1, [r12, #4]
+    streq   r1, [r12, #16]
     b       sound_play_at_with_pitch
+}
+extern "C" asm int coop_lps(int h, int arc, int id, const FxVec3 *pos, int scale, short fade) {
+    ldr     r12, =s_snd
+    ldr     r12, [r12]
+    cmp     r12, r3
+    ldreq   r12, =s_snd
+    streq   r2, [r12, #20]
+    b       sound_keep_looping_at_scaled
 }
 #pragma pop
 /* A session starts (coop_sync_spawn): the other's voice, unless ours is not

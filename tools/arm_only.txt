@@ -72,6 +72,7 @@ _ZN10coop_b1_4014coop_b1_ring_aEP7daKpa_c
 +coop_vo
 +coop_b0
 +coop_b0p
++coop_lps
 # FX_MUL's long multiply inline (Thumb has none): w_wpl_core.inc's wpl_mul (WP-L), coop_cannon.cpp's aim step (WP-C)
 +wpl_mul
 +coop_cannon_aim_step

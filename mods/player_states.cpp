@@ -1307,6 +1307,7 @@ int coop_alarm_long(u32 h, u32 a, u32 b, const FxVec3 &pos, s16 e);
 extern "C" u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos); /* sm64ds-coop (x137): Audio::play_char_voice, ours told to our copies (coop_native/voice.inc) */
 extern "C" void coop_b0(u32 id, const FxVec3 &pos); /* sm64ds-coop (x137): Audio::play_bank0, ours told (coop_native/voice.inc) */
 extern "C" void coop_b0p(int arc, int id, const FxVec3 *pos, int pitch); /* (x137) sound_play_at_with_pitch: the steps */
+extern "C" int coop_lps(int h, int arc, int id, const FxVec3 *pos, int scale, short fade); /* (x137) sound_keep_looping_at_scaled: its slips */
 
 
 class dFdColor_c;
@@ -11132,7 +11133,7 @@ int daPly_c::st_wall_slide_main() {
         } else {
             coop_dust_at(m_pos.x, m_pos.y, m_pos.z);
         }
-        m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
+        m_looping_sound_handle = coop_lps(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                             &m_cam_space_pos, m_horz_speed, 0);
         if ((g_controller_inputs[g_active_player_slot].pressed) & 2) {
             if (m_state_timer) {
@@ -12268,7 +12269,7 @@ int daPly_c::st_turn_around_main() {
         }
     } else {
         spawn_ground_dust();
-        m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
+        m_looping_sound_handle = coop_lps(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                             &m_cam_space_pos, m_horz_speed, 0);
     }
 
@@ -12357,7 +12358,7 @@ int daPly_c::st_walk_main() {
 
     if (m_is_braking != 0) {
         if (!this->is_anim(PLAYER_ANIM_BREND)) {
-            int result = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
+            int result = coop_lps(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                        &m_cam_space_pos, m_horz_speed, 0);
             m_looping_sound_handle = result;
         }
@@ -17097,7 +17098,7 @@ int daPly_c::st_butt_slide_main() {
                 this->change_state(st_jump);
                 return 1;
             }
-            m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
+            m_looping_sound_handle = coop_lps(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                                 &m_cam_space_pos, m_horz_speed, 0);
         } else {
             m_state_step = 0;

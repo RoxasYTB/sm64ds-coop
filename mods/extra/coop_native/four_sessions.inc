@@ -176,10 +176,12 @@ extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
         x->cmd[i] = 0;
     {   /* (x137) our player's newest voice and sound since our last record, as player_states.cpp played them (voice.inc's
            coop_vo, coop_b0, coop_b0p), each with a count: a state, a record lost loses none (the next carries it), a
-           burst plays its last. A voice 0-55, Yoshi's sounds of its archive (252-258: its tongue, swallow, spit, egg,
+           burst plays its last; and the loop it kept (coop_lps) since then, one record a frame (coop_sync_step's send). A voice 0-55, Yoshi's sounds of its archive (252-258: its tongue, swallow, spit, egg,
            fire, throw) as 56-62 */
         struct CoopSnd *n = &s_snd;
         u32 v = n->vo - 1, e = n->se << 1;
+        if (e == 0 && n->sp != 0)
+            e = n->sp << 1 | 1; /* (bit 0: a step, by its speed) */
         if (v >= 252)
             v -= 196; /* (none: past 63) */
         else if (v >= 56)
@@ -190,8 +192,11 @@ extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
             n->sw = (u16)(((n->sw >> 10) + 1) << 10 | e);
         x->cmd[0] = n->vw;
         x->cmdLast = (s16)n->sw;
+        x->cmd[2] = (u8)n->lp; /* (its loop this frame: 226-241, 0 none) */
         n->se = 0;
         n->vo = 0;
+        n->sp = 0;
+        n->lp = 0;
         n->me = &g_players[0]->m_cam_space_pos; /* (none: a place no sound has) */
     }
 #else

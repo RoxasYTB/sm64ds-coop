@@ -813,6 +813,11 @@ static void coop_b1_follow(daKpa_c *k) {
     } else {
         s_b1.mism = 0;
     }
+    if (S == COOP_B1_WALK && k->m_state == S && d[11] == s_b1.ep && st > COOP_B1_WALK_GAIT && k->m_step <= COOP_B1_WALK_GAIT) {
+        k->m_step = (u8)st; /* his walk's stop: his decider's, here now (coop_b1_post) */
+        k->m_anm_model.curr_frame = 0;
+        k->m_step_counter = 0;
+    }
 }
 /* before his behavior (a session) */
 static void coop_b1_pre(daKpa_c *k) {
@@ -890,6 +895,16 @@ static void coop_b1_post(daKpa_c *k, int s0, u8 st0, u16 t0, int h0) {
         }
         if (s_b1.weHold && s0 == COOP_B1_THROWN && s1 != COOP_B1_THROWN && k->m_hold_state == COOP_B1_HOLD_NONE && s_b1.giveAt == 0)
             s_b1.giveAt = s_b1.f + COOP_B1_GIVE; /* landed: his decider again soon */
+    } else if (s1 == COOP_B1_WALK && s0 == s1 && st0 <= COOP_B1_WALK_GAIT && k->m_step > COOP_B1_WALK_GAIT &&
+               (s_b1.snap[12] & 31) == s1 && (s_b1.snap[13] & 15) <= COOP_B1_WALK_GAIT && s_b1.snap[11] == s_b1.ep) {
+        /* his walk's stop is his decider's: his slow gait ends once he faces his target there (act_walk_to_mario: within
+           45 degrees at a stride's end), his target's place on each console its own (one's player, a puppet on the
+           other's). Ours stopped on its own 1.7 to 5 s before his decider's, which walked on, and stood till his
+           snapshots sent it back to its walk's start (COOP_B1_MISM_PRED): his steps' dust on one screen only (BOT-S6's
+           l65, the Sky and the Fire Sea, x47: 178 1.2 s). So ours strides on, a stride at a time, till his snapshot's
+           step is his stop (then at once: coop_b1_follow) */
+        k->m_step = st0;
+        B1_ST(4);
     } else if (s1 != s0 && h0 == COOP_B1_HOLD_NONE && k->m_hold_state == COOP_B1_HOLD_NONE) {
         if (s0 == COOP_B1_IDLE || s1 == COOP_B1_HURT_HOP || s1 == COOP_B1_DEFEATED ||
             (s0 == COOP_B1_INTRO && (s1 == COOP_B1_IDLE || s1 == COOP_B1_JUMP))) {

@@ -640,6 +640,10 @@ static void coop_b1_join_in(daKpa_c *k, const u8 *p) {
     s_b1.tellInF = s_b1.f;
     s_b1.joinE = p[1];
     s_b1.joinN = 255;
+    if (!at && (s8)((p[1] & 0xfc) - (s_b1.snap[11] & 0xfc)) > 0)
+        s_b1.joinN = -1; /* (his answer from an epoch none of his snapshots showed us yet: his state there ours from its
+            start when one does, its fires our own, his records those of the epochs before. 255 there undid each of
+            ours at its birth for 8 s, none of his attack on our screen) */
     MI_CpuClear8(s_b1.lastRec, COOP_B1_REC);
     if (!fa || !at)
         return;
@@ -2170,6 +2174,24 @@ static void coop_b1_fly(void) {
     }
 }
 #endif
+/* (WP-K 29/12, x107, BOT-S6's l67 Sky and Fire Sea) his fires' coins (bowser_fire.cpp:338: the authority's, dyn.inc's
+   COIN line, AUTH) for the one who came back after a death too. One dropped while we were alone (the world off:
+   coop_world_dyn_spawn's 0, ours alone, its did -1) is told now as made here (coop_world_dyn_new: its wid, SPAWN,
+   PLACE); one told before, again (coop_world_dyn_retell: its maker's console started the level over, none there).
+   They stood on one screen only, 5 to 7 s at each return. At the world's return here, and at frame 10 of each start
+   over (a join in four: the world on throughout, its members all started by then, nols.inc's COOP_NS_VF); a console
+   that has it takes nothing (coop_wdyn_make) */
+static void coop_b1_coins_tell(void) {
+    dActor_c *a = 0;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_COIN, a)) != 0) {
+        if (a->should_be_killed)
+            continue;
+        if (a->m_death_table_id == -1)
+            coop_world_dyn_new(a, a->create_param, COOP_WID_NONE);
+        else if (COOP_WID_IS_DYN((u16)a->m_death_table_id))
+            coop_world_dyn_retell(a);
+    }
+}
 static void coop_b1_frame(void) {
     daKpa_c *k = coop_b1_bowser();
     daKpaTail_c *t;
@@ -2200,6 +2222,8 @@ static void coop_b1_frame(void) {
         coop_b1_cam_wait(k);
         return;
     }
+    if (!s_b1.on || s_w.s.F == 10)
+        coop_b1_coins_tell(); /* (x107) */
     s_b1.on = 1;
     s_b1.onF++;
     coop_b1_cine(k);

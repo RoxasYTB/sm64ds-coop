@@ -50,9 +50,13 @@ static struct {
 static void coop_cine_in(dActor_c *a) {
     dCamera_c *c = g_camera;
     u8 k = COOP_ACTOR_CINE(a), t = (u8)(k & 7);
+    if (k & COOP_CINE_PUP)
+        s_star_puppet = a->unique_id; /* (WP-S 29/12, x134: a star in another player's hands here, its update its
+                                         picture's, coop_sync_cull's next test: coop_star_puppet) */
     if (t != 0 && (!coop_world_on() ||
                    (a->actor_id_value == PROFILE_STAR && ((daStar_c *)a)->m_player != 0 && ((daStar_c *)a)->m_player == g_players[0]))) {
-        COOP_ACTOR_CINE(a) = k = (u8)(k & COOP_CINE_HOLD); /* (our player took it: its collection's cinematic ours; no session: all ours) */
+        COOP_ACTOR_CINE(a) = k = (u8)(k & (COOP_CINE_HOLD | 0x70)); /* (our player took it: its collection's cinematic ours; no
+                                                                        session: all ours. A picture's mark kept, x134) */
         t = 0;
     }
     g_coop_cine_ctx = t;

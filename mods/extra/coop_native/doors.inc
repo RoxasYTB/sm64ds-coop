@@ -64,15 +64,18 @@ extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_anim
 #define COOP_STAR_PUP_SHELL 15 /* (WP-S 29/12, x133) its talk kind, a silver star taken on a shell (w_star.inc's COOP_WPS_SHELL) */
 #define COOP_STAR_PUP_SPIN 30  /* frames: state_spin_and_end's STAR_SPIN_VS_STAR_FRAME, its number's */
 static int coop_star_puppet(daStar_c *s) {
+    struct CoopStarPup *p = &s_star_pup[COOP_ACTOR_CINE(s) >> 4 & (COOP_MAX_PLAYERS - 1)]; /* (x134: its slot's, its mark's) */
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
 #if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
     int land = 0;
-    int on = coop_native_running() && q != 0 && s->m_player == q && !s_star_puppet_cut &&
-             (q->is_in_no_control_kind(s_star_puppet_k) || (land = coop_wps_truth_noctrl(q)) == 1 ||
+    int on = coop_native_running() && q != 0 && s->m_player == q && !s_star_pup_cut &&
+             (q->is_in_no_control_kind(p->k) || (land = coop_wps_truth_noctrl(q)) == 1 ||
               (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE));
 #else
-    int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(s_star_puppet_k);
+    int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(p->k);
 #endif
+    if (p->id != s->unique_id)
+        goto gone; /* (x134: not its slot's own: a newer one put there over it, its taker's next take, coop_star_other) */
     CamBits(s) = 0;
     s->md_cc_c.clear();
     /* (WP-S 29/12, x4: BOT-NAV's BoB 3 2J on l65, its sparkles 277 278 1.2 s apart, and Sunshine's numbers at its
@@ -86,13 +89,13 @@ static int coop_star_puppet(daStar_c *s) {
            and any other take here in those 5 s with none in its hands) its taker on a shell, no dance there
            (state_spin_and_end): over it, turning, its sparkles and its trail for COOP_STAR_PUP_SPIN frames, then its
            number and its count (its end below), as there */
-        if (s_star_puppet_k == COOP_STAR_PUP_SHELL && q != 0 && !s_star_puppet_cut && s_star_puppet_t < COOP_STAR_PUP_SPIN) {
-            if (s_star_puppet_t++ == 0) {
+        if (p->k == COOP_STAR_PUP_SHELL && q != 0 && !s_star_pup_cut && p->t < COOP_STAR_PUP_SPIN) {
+            if (p->t++ == 0) {
                 s->m_particle[0] = s->m_particle[1] = 0;
                 s->m_state = daStar_c::STATE_SPIN_AND_END; /* (its sparkles at its center, not 50 over it: spawn_collect_effects,
                                                                WP-L's note; its behavior runs no more) */
             }
-            s_star_puppet_on = 1;
+            p->on = 1;
             s->m_bits.visible = 1;
             s->m_pos = q->m_pos;
             s->m_pos.y += FX32_CONST(260);
@@ -100,9 +103,9 @@ static int coop_star_puppet(daStar_c *s) {
             goto turn;
         }
 #endif
-        if (++s_star_puppet_t > (!s_star_puppet_on ? 300 : s_star_puppet_k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
+        if (++p->t > (!p->on ? 300 : p->k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
             !coop_native_running() || q == 0 || s->m_player != q) {
-            if (s_star_puppet_on && s->actor_id_value == PROFILE_SILVER_STAR) { /* (WP-S 29/12: its number at its end,
+            if (p->on && s->actor_id_value == PROFILE_SILVER_STAR) { /* (WP-S 29/12: its number at its end,
                                                                                    as its taker's; coop_wps_star_gone) */
                 s->spawn_number(s->compute_star_center(), s->m_talk_step & 15, true, 0, q);
                 /* (WP-S 29/12, Sunshine 2J on l65: 3 silver stars on its taker's screen, 1 here) and its taker's count
@@ -111,7 +114,7 @@ static int coop_star_puppet(daStar_c *s) {
                 if (q != 0 && g_num_stage_stars[q->m_player_no] < (s8)(s->m_talk_step & 15))
                     g_num_stage_stars[q->m_player_no] = (s8)(s->m_talk_step & 15);
             }
-            s_star_puppet = 0;
+        gone: /* (its slot's id stays: no other actor has it, a newer one's put takes the slot) */
             s->m_bits.visible = 0;
             s->mark_for_destruction();
             return 2;
@@ -130,14 +133,14 @@ static int coop_star_puppet(daStar_c *s) {
 #endif
         return 2;
     }
-    s_star_puppet_t = (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) ? COOP_STAR_PUP_HELD : 0; /* (held: none to wait at its end) */
+    p->t = (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) ? COOP_STAR_PUP_HELD : 0; /* (held: none to wait at its end) */
     /* (held by its save's messages: where its dance left it, as state_save_message keeps
        it there, its owner free some frames between the question and « File saved. »;
        G7a 29/12, x41: Luigi ran 1.7 m there, his star 1.3 s over him here, Chilly 1 2J) */
-    if (!s_star_puppet_t)
+    if (!p->t)
         s->m_pos = q->m_pos;
-    if (!s_star_puppet_on) {
-        s_star_puppet_on = 1;
+    if (!p->on) {
+        p->on = 1;
         s->m_bits.visible = 1;
         s->m_bits.collected_model = 0;
         s->m_bits.no_spin = 1;

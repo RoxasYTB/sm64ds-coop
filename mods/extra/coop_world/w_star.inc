@@ -582,8 +582,10 @@ static void coop_wps_star_frame(daStar_c *s) {
     CoopWpsTaken *t;
     if (!coop_wps_star_kind_ok(s))
         return;
-    if (s->m_kind == daStar_c::KIND_SILVER_STARS && ((s->m_star_flags & daStar_c::FLAG_SWITCH_STAR) | s->m_appear_timer) == 0)
-        COOP_ACTOR_CINE(s) = (u8)(7 - s_wps.silT); /* (no hold nor near of its own before it) */
+    if (s->m_kind == daStar_c::KIND_SILVER_STARS &&
+        ((s->m_star_flags & daStar_c::FLAG_SWITCH_STAR) | s->m_appear_timer | (u32)s->m_player) == 0)
+        COOP_ACTOR_CINE(s) = (u8)(7 - s_wps.silT); /* (no hold nor near of its own before it. In someone's hands, none: one
+                                                       taken over there before it came out here keeps its mark there, x134) */
     if (s->m_player != 0) {
         if (s->m_player == g_players[0] && s->unique_id != s_wps.sent &&
             ((st >= daStar_c::STATE_COLLECT_BEGIN && st <= daStar_c::STATE_COLLECT_TALK) || st == daStar_c::STATE_SAVE_MESSAGE ||

@@ -164,6 +164,8 @@ extern daOwl_c::MachineState s_owl_return_state;
 #define COOP_WPH_OWL_DONE    2  /* its talk over (hoot.cpp's TALK_DONE): any player may grab it */
 #define COOP_WPH_OWL_STEP    5  /* units a frame it hovers (update_hover) */
 #define COOP_WPH_OWL_HOLD    50   /* hoot.cpp's OWL_UPDATE_HOVER_STATE_TIMER_FRAMES: a wander's frames at least */
+#define COOP_WPH_OWL_NEAR    1536 /* units: the players it talks to (retail's, its waker, is by its tree: its anchor 894 from
+                                     the tree's foot, its wander 400 round it) */
 enum { COOP_WPH_OS_DORMANT, COOP_WPH_OS_HOVER, COOP_WPH_OS_TALK, COOP_WPH_OS_CARRY, COOP_WPH_OS_RETURN, COOP_WPH_OS_NONE };
 typedef struct CoopWphOwl {
     CoopWid w;          /* its id (COOP_WID_NONE: a free line) */
@@ -431,13 +433,33 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     if ((here & ~r->told) && r->anchorOk && dec == me && st != COOP_WPH_OS_DORMANT)
         coop_wph_owl_tell(r);
     k = coop_wph_owl_st(o);
-    if ((r->st == COOP_WPH_OS_TALK) != (k == COOP_WPH_OS_TALK) && coop_world_decides((const dActor_c *)o)) {
-        /* its talk begun or over at its decider: its snapshot first in this frame's record, not at its scan's next
-           pass (s47, the host talking: its copy 0.75 s on its way first, the host's pass long, two picks a frame; the
-           claim above is read before it there, the events first) */
-        u8 d[COOP_WPH_OWL_SNAP];
-        coop_wph_owl_put((const dActor_c *)o, d);
-        coop_world_snap_now(w, d, COOP_WPH_OWL_SNAP);
+    ours = coop_world_decides((const dActor_c *)o); /* (from here: we decide it) */
+    if (k == COOP_WPH_OS_HOVER && o->m_talk_state == 0) {
+        /* its talk (none yet): its decider's player's, him near it, else nobody's; our player near it and its decider's
+           far or gone, ours (claimed: ours at our next frame). Retail talks to its target at any range, its waker by its
+           tree. (x38, l64lean SL 5 2J: Mario woke it, fell in the lake and came back; its talk Luigi's puppet on Mario's
+           console, Mario's puppet on Luigi's: no player could talk to it, nor ride it. G7b: its decider's player alone
+           froze in its talk anywhere in the level) */
+        o->m_talk_target = 0;
+        if (p0 != 0 && vec3_dist(&o->m_pos, &p0->m_pos) < COOP_WPH_OWL_NEAR << 12) {
+            if (ours)
+                o->m_talk_target = p0;
+            else if ((q = coop_world_player(dec)) == 0 || vec3_dist(&o->m_pos, &q->m_pos) >= COOP_WPH_OWL_NEAR << 12)
+                coop_world_claim(w);
+        }
+    }
+    if (ours) {
+        if ((r->st == COOP_WPH_OS_TALK) != (k == COOP_WPH_OS_TALK)
+            || (k == COOP_WPH_OS_HOVER && (u32)(s_w.s.F - r->snapF) >= COOP_WPH_OWL_EVERY)) {
+            /* its talk begun or over here: its snapshot first in this frame's record, not at its scan's next pass
+               (s47, the host talking: its copy 0.75 s on its way first, the host's pass long, two picks a frame; the
+               claim above is read before it there, the events first). Hovering, every COOP_WPH_OWL_EVERY frames too
+               (x38: Luigi deciding the whole level, his scan back at the owl only every 1.6 to 2.0 s, each copy's
+               wander drawn from its own place meanwhile, 544 and 758 units apart) */
+            u8 d[COOP_WPH_OWL_SNAP];
+            coop_wph_owl_put((const dActor_c *)o, d);
+            coop_world_snap_now(w, d, COOP_WPH_OWL_SNAP);
+        }
     }
     r->st = (u8)k;
 }

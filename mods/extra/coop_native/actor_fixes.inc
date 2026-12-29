@@ -25,9 +25,30 @@ static void coop_jugem_pre(dActor_c *a) {
    only that player's own console has it die (its copies: m_player_killed,
    as if done). Retail's drag never ends (its catch dies, the level loads
    again): here, once another console's catch has left the level, it spins
-   again, free to catch ours. */
+   again, free to catch ours.
+   No lockstep (SYNC-FX, l67): ours only. Its spin draws in and catches our
+   player alone, its drag drags and kills ours alone; another's copy is where
+   its truth is, dragged on its owner's console by that console's whirlpool.
+   Before, here, a copy nearer than ours was drawn in, caught and dragged on
+   this console's own course (where its owner was not), and ours, in reach,
+   was left alone. A drag whose catch is not ours (a state come from another
+   console): it spins again. */
 #include "game/actors/object/whirlpool.h"
 extern daWater_Tatumaki_c::MachineState s_drag_state, s_spin_state;
+#if COOP_NOLS
+extern daPly_c::MachineState st_dead_pit; /* (die(9)'s, enter_whirlpool) */
+static void coop_whirlpool_pre(dActor_c *a) {
+    daWater_Tatumaki_c *w = (daWater_Tatumaki_c *)a;
+    daPly_c *p = g_players[0];
+    if (p == 0)
+        return;
+    g_closest_player_cache = p; /* (its closest_player, in every state) */
+    if (w->m_state == &s_drag_state && p->m_state != &st_dead_pit) {
+        w->m_player_killed = 0; /* (its next catch of ours killed at the bottom) */
+        w->set_state(&s_spin_state);
+    }
+}
+#else
 extern "C++" s8 g_current_area_id;
 #define COOP_WHIRL_NOBODY 1 /* m_unused_word: a drag that caught nobody (0: not looked yet) */
 static void coop_whirlpool_pre(dActor_c *a) {
@@ -50,6 +71,7 @@ static void coop_whirlpool_pre(dActor_c *a) {
     if (p != g_players[0])
         w->m_player_killed = 1;
 }
+#endif
 /* Actor IDs with a case of their own in coop_sync_cull: the cap 0x10d, Whomps
    0xa4/0xa5, the chomp 0xdb, MIP 0xbb, the star 0xb2, players 0xbf, the
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses

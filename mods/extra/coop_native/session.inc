@@ -35,6 +35,7 @@ static struct CoopSnd { /* (x137) voice.inc's coop_vo, coop_b0, coop_b0p, coop_l
     u8 vw, pad;       /* our record's 4X: its voice (bits 0-5) and a count (6-7), in cmd[0]; */
     u16 sw;           /* its sound (bits 1-9; bit 0: a step, by its speed) and a count (10-15), in cmdLast */
     u32 sp, lp;       /* its newest step (by its speed) and its loop (its slip) since our last record (0: none) */
+    u8 ll, lh;        /* (x179) the loop our last record told (0: none), and the records it is told in yet at least */
 } s_snd;
 extern "C" int coop_four(void);
 extern "C" void coop_recv_4_diag(int F);

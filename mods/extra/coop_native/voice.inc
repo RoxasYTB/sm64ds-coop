@@ -211,11 +211,11 @@ void coop_voice_group(void *g) {
 /* (x137, no lockstep) player_states.cpp's sounds: a copy runs no state code, so none of its owner's were heard (1.3.9
    had them, the lockstep ran it). Its calls of Audio::play_char_voice (all), Audio::play_bank0 (its jumps, landings,
    punches, rolls, swims...), sound_play_at_with_pitch (its steps, by its speed) and sound_keep_looping_at_scaled (its
-   slips: a skid as it brakes or turns, a wall's slide, kept each frame) come here: ours (at s_snd.me) noted, then the
-   same call (a B: its arguments, its stack and its return as they were). Told in our record's 4X (four_sessions.inc),
-   each copy plays them there at its place, in its character's voice (nols.inc's coop_nols_snd). Left on their calls,
-   the copies' echoes making them already: the pound's (wbt_interface.cpp), the dive's splash and Yoshi's wake
-   (actor_fixes.inc), the slide's loop (coop_fx_echo's play_slide_sound_and_dust), a stomp's and a hit's on a player
+   slips: a skid as it brakes or turns, a wall's slide, a slide's (play_slide_sound_and_dust: x179), kept each frame)
+   come here: ours (at s_snd.me) noted, then the same call (a B: its arguments, its stack and its return as they were).
+   Told in our record's 4X (four_sessions.inc), each copy plays them there at its place, in its character's voice
+   (nols.inc's coop_nols_snd). Left on their calls, the copies' echoes making them already: the pound's
+   (wbt_interface.cpp), the dive's splash and Yoshi's wake (actor_fixes.inc), a stomp's and a hit's on a player
    (w_g7b.inc). Not told yet: a pole's slide and the wings' loops (with a pitch). Solo and VS: only played, as before */
 extern "C" u32 _ZN5Audio15play_char_voiceEjjRK6FxVec3(u32 character, u32 voice, const FxVec3 *pos); /* (their names in */
 extern "C" void _ZN5Audio10play_bank0EjRK6FxVec3(u32 id, const FxVec3 *pos);                        /*  the link) */

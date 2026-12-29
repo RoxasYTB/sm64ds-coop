@@ -2998,7 +2998,7 @@ void daPly_c::play_slide_sound_and_dust() {
     else
         { coop_dust_at(this->m_pos.x, this->m_pos.y, this->m_pos.z); }
 
-    m_looping_sound_handle = sound_keep_looping_at_scaled(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
+    m_looping_sound_handle = coop_lps(m_looping_sound_handle, 0, m_ground_sound_type + NCS_SE_PL_SLIP_NOCODE,
                                         &m_cam_space_pos, this->m_horz_speed, 0);
 }
 

@@ -59,18 +59,8 @@ extern "C" void coop_feather_pre(dActor_c *a) {
 #include "game/actors/object/whirlpool.h"
 extern daWater_Tatumaki_c::MachineState s_drag_state, s_spin_state;
 #if COOP_NOLS
-extern daPly_c::MachineState st_dead_pit; /* (die(9)'s, enter_whirlpool) */
-static void coop_whirlpool_pre(dActor_c *a) {
-    daWater_Tatumaki_c *w = (daWater_Tatumaki_c *)a;
-    daPly_c *p = g_players[0];
-    if (p == 0)
-        return;
-    g_closest_player_cache = p; /* (its closest_player, in every state) */
-    if (w->m_state == &s_drag_state && p->m_state != &st_dead_pit) {
-        w->m_player_killed = 0; /* (its next catch of ours killed at the bottom) */
-        w->set_state(&s_spin_state);
-    }
-}
+/* (SYNC-FX 29/12, l69) ours alone: in DDD's overlay now, its package's fx (coop_world/w_fx_lv.inc, COOP_LVFX_WHIRL),
+   as the jet stream's (COOP_LVFX_JET, x70) */
 #else
 extern "C++" s8 g_current_area_id;
 #define COOP_WHIRL_NOBODY 1 /* m_unused_word: a drag that caught nobody (0: not looked yet) */
@@ -100,12 +90,13 @@ static void coop_whirlpool_pre(dActor_c *a) {
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses
    (coop_is_boss), the door 0x161, the star gate 0x162, the door key 0x11a
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
-   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the whirlpool
-   0xf6 (coop_whirlpool_pre), the flower 0x132 (coop_flower_gate, FIXES.md
+   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the jet stream
+   0xf5 (no lockstep) and the whirlpool 0xf6 (coop_whirlpool_pre; no lockstep: their levels' packages, w_fx_lv.inc),
+   the flower 0x132 (coop_flower_gate, FIXES.md
    FLOWER), the star switch 0x0c (coop_star_switch_pre), the wing feather 0x159
    (coop_feather_pre, from coop_world_dyn_hold). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
-static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u | 1u << (PROFILE_KURIBO & 31), 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
+static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u | 1u << (PROFILE_KURIBO & 31), 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31) | (u32)COOP_NOLS << (PROFILE_WATER_HAKIDASI & 31),
                                75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 1u << (PROFILE_FEATHER & 31), 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
@@ -1045,8 +1036,16 @@ static void coop_sync_pre(dActor_c *a) {
         coop_jugem_pre(a);
     if (a->actor_id_value == PROFILE_POWER_UP_ITEM) /* POWER_UP_ITEM: the mirror room's, Luigi's only (issue #24) */
         coop_flower_gate(a);
+#if COOP_NOLS
+    {   /* WATER_HAKIDASI, WATER_TATUMAKI: ours alone (x70, issue #31), by their levels' packages (coop_world/w_fx_lv.inc) */
+        u32 k = (u32)(a->actor_id_value - PROFILE_WATER_HAKIDASI);
+        if (k <= 1)
+            coop_world_lv_fx(a, k + COOP_LVFX_JET); /* (COOP_LVFX_JET, COOP_LVFX_WHIRL) */
+    }
+#else
     if (a->actor_id_value == PROFILE_WATER_TATUMAKI) /* WATER_TATUMAKI: drags and kills its catch only (issue #31) */
         coop_whirlpool_pre(a);
+#endif
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)g_players[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         coop_cannon_debug_warp();
@@ -1316,8 +1315,9 @@ void coop_player_apply_fx(daPly_c *p);
    offers it a climb (coop_cc_mark: a copy marks no object), so its tree is the one at its owner's place
    (st_climb_main puts it there, Wario 16 off), from the trees' own lists (tree.cpp, ov002 as the player's code:
    the colliders' list holds none yet, the trees run after the players), its collider lent to it for that call.
-   Not here: the leaves of the 14 frames after it takes a tree above its quarter (st_climb_init's
-   m_jump_combo_timer) */
+   And the leaves of the frames after it takes a tree above its quarter (st_climb_init's m_jump_combo_timer, 15
+   frames from its grab's PLAYER_ANIM_TREE_START: its first 15, a headstand's climb none, as retail's). SL 5 2P
+   (BOT-NAV, l66): its grab's snow (186) at its owner's console alone, 0.5 s (x79) */
 #include "engine/collision/hitbox_position.h"
 struct CoopTreeNode { /* (tree.cpp's TreeNode) */
     FxVec3 pos;
@@ -1329,8 +1329,13 @@ extern CoopTreeNode *s_tree_list_by_variant[5]; /* (tree.cpp: its trees, by vari
 extern daPly_c::MachineState st_climb;
 static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
     CoopTreeNode **l, *n;
-    if (t->st != (u32)&st_climb || t->anim == PLAYER_ANIM_TREE_START || p->m_speed.y == 0)
-        return; /* (PLAYER_ANIM_TREE_START: its grab step) */
+    if (t->st != (u32)&st_climb)
+        return;
+    if (t->anim == PLAYER_ANIM_TREE_START) { /* (its grab step: its leaves in its first 15 frames, x79) */
+        if (t->afr >= 15 << 4)
+            return;
+    } else if (p->m_speed.y == 0) /* (then its moves) */
+        return;
     for (l = s_tree_list_by_variant; l != s_tree_list_by_variant + 5; l++)
         for (n = *l; n != 0; n = n->next)
             if ((((u32)(n->clsn.pos.x - t->x + FX32_CONST(32))) | (u32)(n->clsn.pos.z - t->z + FX32_CONST(32))) >> 18 == 0) {
@@ -1382,23 +1387,32 @@ extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (m
 /* sm64ds-coop (1.4): player_states.cpp's running dust (coop_dust_at: all of a player's 218 but a mega's) and landing
    puff (spawn_mega_landing_puff's, 179): ours made and marked for our copies elsewhere (s_fxev, coop_sync_take), a
    copy's echo's none (s_echo: its owner's, coop_puppet_behavior) */
-extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's, wbt_interface.cpp's coop_hurt_mine,
-                                          coop_splash_mine, coop_dive_mine and coop_flow_mine) */
+extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's, coop_mega_dive_mine's, wbt_interface.cpp's
+                                          coop_hurt_mine, coop_splash_mine, coop_dive_mine and coop_flow_mine) */
     if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
         s_fxev |= (u8)bits;
 }
+#pragma section coop_ov002 begin /* (l69: its one caller is player_states.cpp, OV002's) */
 extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
     if (s_echo)
         return;
     ParticleFx::running_sliding_dust_at(x, y, z);
     coop_fx_mark(COOP_FXEV_DUST);
 }
+#pragma section coop_ov002 end
 extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
     if (s_echo)
         return;
     if (p == g_players[0])
         s_fxev |= COOP_FXEV_PUFF;
     p->spawn_ground_puff_here(raycast);
+}
+/* (x80) spawn_water_splash's, a mega's: its big dive's sound, its dive marked with it (its big splash unmarked, as a
+   mega's dive was). Its copies' spawn_water_splash by its word, a mega's there too: coop_fx_echo's in st_swim,
+   coop_puppet_behavior's out of it (x16) */
+extern "C" void coop_mega_dive_mine(u32 id, const FxVec3 &v) {
+    Audio::play_bank0(id, v);
+    coop_fx_mark(COOP_FXEV_DIVE);
 }
 /* sm64ds-coop (1.4): st_swim_main's bubbles (196, its head 30 under its water: player_states.cpp's coop_new_bubble,
    wbt_interface.cpp's as a session sends no CoopFx), ours marked; a copy's by its owner's word (coop_fx_echo). The
@@ -1600,20 +1614,22 @@ int coop_puppet_behavior(daPly_c *p) {
             u32 e;
             coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
             coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
-            coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, v->step); /* (its stars at a
-                                                                     wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
+            coop_echo_state_fx(p, pm->aid | coop_world_lv_fx((dActor_c *)p, COOP_LVFX_FLOW | pm->wind) << 2, t->st,
+                               v->step); /* (its stars at a wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take,
+                                            up: not its level's wind floor's, x65, coop_world/w_fx_lv.inc) */
             {   /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) Its height its
                    truth's there: is_head_underwater's test (a swimmer's rings while its head is out), its water's and
-                   floor's probes. In swim its rings' kind by its vertical speed, as update_swim_water_surface's
-                   m_prev_vert_speed, not its horizontal one. COTMC 1 2P (BOT-NAV, l66): a swimmer's rings on the
-                   other's console alone, its head out there a little before or after its owner's (x50) */
-                fx32 y = p->m_pos.y, h = p->m_horz_speed;
+                   floor's probes. COTMC 1 2P (BOT-NAV, l66): a swimmer's rings on the other's console alone, its head
+                   out there a little before or after its owner's (x50). Its rings' kind by its horizontal speed, its
+                   owner's (tv->h): 0 when its owner's m_prev_vert_speed is (update_swim_water_surface's: its swim
+                   speed, split by its pitch). Not by its vertical one, which is neither: 1.5 up as it rises still
+                   under the surface (get_water_idle_vert_speed), 0 as it swims along it (update_swim_water_surface
+                   pins it). DDD 6 4P (BOT-NAV, l67): moving rings (232) on a still floater's copy, 5.2 s, still ones
+                   (233) on a swimmer's, 4.1 s (x50) */
+                fx32 y = p->m_pos.y;
                 p->m_pos.y = t->y;
-                if (t->st == (u32)&st_swim)
-                    p->m_horz_speed = p->m_speed.y;
                 coop_fx_echo(p, pm->aid, t->st, t->afr);
                 p->m_pos.y = y;
-                p->m_horz_speed = h;
             }
             coop_echo_leaves(p, t); /* (its leaves down a tree) */
             e = s_echo; /* (its owner's, again) */

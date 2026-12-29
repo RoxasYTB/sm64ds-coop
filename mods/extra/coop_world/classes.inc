@@ -113,6 +113,14 @@ extern "C" s32 coop_world_lv_clk(dActor_c *a, int op, s32 e, int n) {
             return s_lv_pkg[k]->clk(a, op, e, n);
     return 0;
 }
+/* (SYNC-FX 29/12, l69) a level's own effect: its first package's, a fx package (CoopLvFxTab, coop_world/w_fx_lv.inc;
+   their lines first in lv_pkgs.inc, before any other of their levels'); op & 1 with none (out of their levels:
+   retail's, the flow up) */
+extern "C" u32 coop_world_lv_fx(dActor_c *a, u32 op) {
+    if (coop_world_lv_pkgs() != 0 && s_lv_pkg[0]->pad[0] == COOP_LV_FX)
+        return ((const CoopLvFxTab *)s_lv_pkg[0]->tab)->fx(a, op);
+    return op & 1;
+}
 static void coop_world_lv_frame(void) {
     int k, n = coop_world_lv_pkgs();
     for (k = 0; k < n; k++)

@@ -398,6 +398,19 @@ typedef struct CoopLvPkg {
                                                       left): op COOP_LV_CLK_*; the updates it jumped (CAN: 1 it can) */
     const CoopLvTab *tab; /* (B, G7a 27/12) its data lines (0: none) */
 } CoopLvPkg;
+/* (SYNC-FX 29/12, l69) a level's own effects of a player or an object (coop_world/w_fx_lv.inc: the arena keeps none
+   of them): its package's pad[0] COOP_LV_FX, its tab a CoopLvFxTab (no data lines), op COOP_LVFX_* */
+#define COOP_LV_FX 'F'
+typedef struct CoopLvFxTab {
+    CoopLvTab t; /* (its dyn 0) */
+    u32 (*fx)(dActor_c *a, u32 op);
+} CoopLvFxTab;
+#define COOP_LVFX_FLOW  0     /* (coop_puppet_behavior, | its owner's word: COOP_FXEV_*, its pm->wind) a copy a's wind: 1
+                                 back its flow up (coop_echo_state_fx's, its word's bit 0), 0 none (none, or its wind
+                                 floor's made here) */
+#define COOP_LVFX_JET   0x100 /* (coop_sync_pre, in ITCM) a jet stream a (WATER_HAKIDASI), before its update: ours alone */
+#define COOP_LVFX_WHIRL 0x101 /* (the same) a whirlpool a (WATER_TATUMAKI), before its update: ours alone */
+u32 coop_world_lv_fx(dActor_c *a, u32 op); /* (classes.inc) the loaded level's package's fx; op & 1 with none */
 #define COOP_LV_CLK_SEE  0 /* (coop_native/clock.inc) its state seen (its gate, its update or an extra one): n > 0, it may jump */
 #define COOP_LV_CLK_GATE 1 /* its gate, its gap e and its extra updates n known (coop_wclk_fix): before its update, it may jump */
 #define COOP_LV_CLK_CAN  2 /* (w_clock.inc's take) 1: its gap is the package's (replayed with its jumps, not copied) */

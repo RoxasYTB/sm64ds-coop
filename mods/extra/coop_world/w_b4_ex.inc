@@ -149,8 +149,13 @@ static int coop_b4_cset_t(daKing_Donketu_c *k, daKing_Donketu_c::MachineState *p
         B4_ST(19);
     }
     k->m_state = p;
-    if (coop_b4_cidx(p) >= B4C_FALL)
+    if (coop_b4_cidx(p) >= B4C_FALL) {
         s_b4c.beaten = 1;
+        if (!s_w.on) { /* (x95) beaten with no session here: his id kept (coop_b4_shared's in one), for the tell */
+            s_b4.wid = coop_world_wid(k);
+            s_b4.prof = PROFILE_KING_DONKETU;
+        }
+    }
     r = p->enter == 0 ? 1 : (k->*(p->enter))();
     if (dec != 0)
         coop_b4_cstate_out(k, dec);

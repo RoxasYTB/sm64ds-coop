@@ -462,12 +462,12 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     if (code == B4_KNOCK)
         s_b4.lock = COOP_B4_LOCK;
 }
-/* one of the Big Bully's three in a session: k 1..3 by where it came out (the ring of
-   daBDonketu_c::init_resources: 0, 120, 240 degrees, 500 units out), its Big Bully in *boss; 0: not one */
-static int coop_b4_minion(daOts_c *o, daOts_c **boss) {
+/* one of the Big Bully's three: k 1..3 by where it came out (the ring of daBDonketu_c::init_resources: 0, 120,
+   240 degrees, 500 units out), its Big Bully in *boss; 0: not one. Session or not (coop_b4_minion: in one) */
+static int coop_b4_minion_k(daOts_c *o, daOts_c **boss) {
     daOts_c *b;
     s32 dx, dz;
-    if (!s_w.on || o->actor_id_value != PROFILE_DONKETU || ((daDonketu_c *)o)->m_big_bully_id == 0)
+    if (o->actor_id_value != PROFILE_DONKETU || ((daDonketu_c *)o)->m_big_bully_id == 0)
         return 0;
     b = (daOts_c *)dActor_c::find_with_id((u32)((daDonketu_c *)o)->m_big_bully_id);
     if (b == 0 || b->actor_id_value != PROFILE_BOSS_DONKETU || coop_world_wid(b) == COOP_WID_NONE)
@@ -476,6 +476,29 @@ static int coop_b4_minion(daOts_c *o, daOts_c **boss) {
     dx = (o->tail().m_home_pos.x - b->tail().m_home_pos.x + FX32_CONST(100)) >> 12;
     dz = (o->tail().m_home_pos.z - b->tail().m_home_pos.z) >> 12;
     return dz < 0 ? 1 : dx > 0 ? 2 : 3;
+}
+static int coop_b4_minion(daOts_c *o, daOts_c **boss) { return s_w.on ? coop_b4_minion_k(o, boss) : 0; }
+/* (x95, WP-H 29/12) a Bully's fall with no session here (our player alone in the level): noted as a fall in a
+   session is (another one gone, the Big Bully's three in mdead, the boss gone), so that a member that comes is told
+   (coop_b4_tell_newcomer, the level's part on s_b4.tell) by the authority, this console then (the longest in the
+   level, coop_w_pick_auth): its copy there gone at once, the boss's star still out coming from WP-S
+   (COOP_WPS_C_BORN_OLD). All gone from the level, all anew (s_b4 at each level, coop_b4_frame). Solo, VS: noted,
+   never told (no session). Not noted: one flown off by an invincible player alone (check_mario_collision's) */
+static void coop_b4_alone_gone(daOts_c *o) {
+    daOts_c *b;
+    int k = coop_b4_minion_k(o, &b);
+    CoopWid w = coop_world_wid(o);
+    if (k != 0)
+        s_b4.mdead |= (u8)(1u << k);
+    else if (w == COOP_WID_NONE)
+        return;
+    else if (o->actor_id_value == PROFILE_DONKETU)
+        coop_b4_dk_of(w)->gone = 1;
+    else if (o->actor_id_value == PROFILE_BOSS_DONKETU || o->actor_id_value == PROFILE_ICE_DONKETU) {
+        s_b4.wid = w;
+        s_b4.prof = o->actor_id_value;
+        s_b4.gone = 1;
+    }
 }
 /* (bully_base.cpp's behavior_common: its check_mario_collision) our player's contact with a boss Bully
    or one of the Big Bully's three, and its answer out; the others' retail */
@@ -515,6 +538,8 @@ static void coop_b4_ots_floor_h(daOts_c *o) {
     }
     mk = coop_b4_minion(o, &boss);
     o->check_floor_death();
+    if (!s_w.on && st0 < daOts_c::STATE_DYING && t.m_state >= daOts_c::STATE_DYING)
+        coop_b4_alone_gone(o); /* (x95: no session here) */
     if (mk && st0 < daOts_c::STATE_DYING && t.m_state >= daOts_c::STATE_DYING) {
         u8 arg[8];
         s32 dy = t.m_state == daOts_c::STATE_DYING ? (o->m_pos.y - t.m_home_pos.y + FX32_CONST(5)) >> 12 : 0;

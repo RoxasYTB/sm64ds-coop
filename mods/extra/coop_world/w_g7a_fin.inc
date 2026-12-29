@@ -14,7 +14,7 @@
    script's number, its frame + 1, the taker, the heroes; one hero, the game's own ending: coop_fin_alone's, the same), from
    its fall on in this load of the grounds only (the credits never come back here as a hero); the spare bytes of the block
    we write: its body's height (m_model_offset_y >> 4, a kiss's) in mouth, its cap (m_has_no_cap) in the pad's bit 7, its
-   character in its bits 0-1, the pad's bit 6 our mark.
+   character in its bits 0-1, the cap in its hand in its bits 2-3 (coop_gh_capk), the pad's bit 6 our mark.
    Here: a free player sees each hero (his fall, his flight, the script's poses); a hero sees each free player in the
    grounds (the other heroes stay the script's players, CINÉ-FIN's). Four heroes or alone: no body, nothing. */
 #include "nitro/os/os_cpu_mode.h"
@@ -30,7 +30,8 @@ void coop_head_held(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag); /* (coop_hea
 namespace coop_gh {
 #define COOP_GH_STALE 150  /* frames with no new block: its body hidden (5 s: a console paused, off, a level left unsaid) */
 #define COOP_GH_DROP  60   /* frames hidden: its body gone (its models' heap back) */
-#define COOP_GH_ME    0x40 /* own.pad: a block of ours (bits 0-1 its character, bit 7 no cap) */
+#define COOP_GH_ME    0x40 /* own.pad: a block of ours (bits 0-1 its character, 2-3 the cap in its hand, 7 no cap) */
+#define COOP_GH_CAP   0x0c /* ...the cap in its hand (coop_gh_capk) */
 #define COOP_GH_YOSHI 2    /* m_vs_yoshi_material_param per colour (daPly_c::render; w_b1.inc's COOP_B1_YOSHI_STEP) */
 #define COOP_GH_VT    40   /* daPly_c's vtable, its slots copied (fBase_c's 17, dActor_c's 13, the rest daPly_c's or past) */
 #define COOP_GH_VT_UPDATE 6 /* fBase_c::behavior */
@@ -39,7 +40,8 @@ namespace coop_gh {
                              Wario, cutscene_script.cpp): their bodies too, after the aids' */
 #define COOP_GH_N  (COOP_MAX_PLAYERS + COOP_GH_XN)
 #define COOP_GH_XB 12     /* bytes of one in its record's in[1..] (no session writes them there): x, y, z in quarter units
-                             (s16), its angle's high byte, 0x80 | its character | no cap << 2, its animation, its frame */
+                             (s16), its angle's high byte, 0x80 | its character | no cap << 2 | the cap in its hand << 3,
+                             its animation, its frame */
 typedef s32 (*CoopGhFn)(daPly_c *);
 static struct {
     CoopLinkStepOwn t[COOP_MAX_PLAYERS]; /* by aid: its newest block, read whole */
@@ -48,6 +50,8 @@ static struct {
     u8 age[COOP_MAX_PLAYERS];            /* frames since its block last changed (255: more) */
     u8 off[COOP_GH_N];                   /* frames its body has been hidden (255: more) */
     u8 xin[COOP_GH_XN * COOP_GH_XB];     /* the lone hero's script players, as its record had them */
+    u32 cap[COOP_GH_N];                  /* by body: the cap in its hand, its unique_id (0: none) */
+    u8 capk[COOP_GH_N];                  /* ...its kind, as made (coop_gh_capk's; 0: none) */
     u8 hero;                             /* by aid: its record says it plays the ending */
     u8 shown;                            /* by body: shown this frame */
     u8 seen;                             /* 0: the grounds just loaded, 1: their first frame, 2: on */
@@ -60,6 +64,8 @@ static int coop_gh_lone(u32 w) { u32 m = w >> 28; return m != 0 && (m & (m - 1))
                                                                                      game's own scene, RETAIL) */
 static void coop_gh_xout(daPly_c *q, int lone);
 static void coop_gh_xframe(int me, int *spawn);
+static u32 coop_gh_capk(const daPly_c *p);
+static void coop_gh_cap(daPly_c *p, int k, u32 kind);
 }
 #pragma section coop_lv01 end
 /* its code in OV089, bank 4's first, the castle grounds' (stage_scene.cpp s_level_actor_banks: loaded and dropped with
@@ -107,7 +113,7 @@ static void coop_gh_out(daPly_c *q, int leaving) {
     o->st = leaving ? 0 : (u32)q->m_state;
     o->mouth = (u16)(q->m_model_offset_y >> 4);
     o->area = q->m_area_id;
-    o->pad = (u8)(COOP_GH_ME | (q->create_param & 3) | (q->m_has_no_cap ? 0x80 : 0));
+    o->pad = (u8)(COOP_GH_ME | (q->create_param & 3) | coop_gh_capk(q) << 2 | (q->m_has_no_cap ? 0x80 : 0));
     coop_gh_xout(q, !leaving && coop_gh_lone(*(const u32 *)(const void *)coop_send_enemies()));
     OS_RestoreInterrupts(e);
 }
@@ -119,6 +125,7 @@ static daPly_c *coop_gh_body(int a) {
     return p;
 }
 static void coop_gh_hide(daPly_c *p, int a) {
+    coop_gh_cap(p, a, 0); /* (the cap in its hand gone with it) */
     p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
     if (s_gh.off[a] < 255)
         s_gh.off[a]++;
@@ -184,6 +191,7 @@ static void coop_gh_pose(int k, int a, int me, int ch, int col, const CoopLinkSt
     if ((t->pad & COOP_GH_ME) != 0 && (s_gh.hero >> a & 1) != 0) { /* (a hero's: its height in a kiss, its cap) */
         p->m_model_offset_y = (s32)(s16)t->mouth << 4;
         p->m_has_no_cap = (u8)(t->pad >> 7);
+        coop_gh_cap(p, k, (u32)(t->pad & COOP_GH_CAP) >> 2);
     }
     if (anim < PLAYER_ANIM_COUNT)
         coop_head_held(p, t->st, (u16)anim, t->afr, s_gh.age[a]);
@@ -279,7 +287,7 @@ static void coop_gh_xout(daPly_c *q, int lone) {
         d[4] = (u8)(p->m_pos.z >> 10);
         d[5] = (u8)(p->m_pos.z >> 18);
         d[6] = (u8)((u16)p->m_angle.y >> 8);
-        d[7] = (u8)(0x80 | (p->create_param & 3) | (p->m_has_no_cap ? 4 : 0));
+        d[7] = (u8)(0x80 | (p->create_param & 3) | (p->m_has_no_cap ? 4 : 0) | coop_gh_capk(p) << 3);
         d[8] = (u8)(p->m_char_file_base >> 2);
         d[9] = (u8)(p->m_char_file_base >> 10);
         d[10] = (u8)fr;
@@ -320,10 +328,42 @@ static void coop_gh_xframe(int me, int *spawn) {
             t->afr = (u16)(d[10] | d[11] << 8);
             t->st = 1;
             t->mouth = 0;
-            t->pad = (u8)(COOP_GH_ME | (d[7] & 3) | (d[7] & 4) << 5);
+            t->pad = (u8)(COOP_GH_ME | (d[7] & 3) | (d[7] & 4) << 5 | (d[7] >> 1 & COOP_GH_CAP));
             coop_gh_pose(COOP_MAX_PLAYERS + k, a, me, d[7] & 3, 0, t, spawn);
         } else if ((p = coop_gh_body(COOP_MAX_PLAYERS + k)) != 0)
             coop_gh_hide(p, COOP_MAX_PLAYERS + k);
+    }
+}
+#define COOP_GH_CAP_TYPE 0x13 /* (cap.cpp: TYPE_ENDING_A, B, C are 0x14-0x16) */
+/* p's cap in its hand (a hero's, a script player's): the kind of the actor change_anim_script makes for its ending's
+   script (ED_CAP_OFF, ED_KISS_WAIT, ED_KISS_TO_POSE: 8-10, the cap's types 0x14-0x16), 1-3; 0 none */
+static u32 coop_gh_capk(const daPly_c *p) {
+    u32 s = (u32)p->m_anim_script_id - 7;
+    return p->m_cap_actor != 0 && s - 1 < 3 ? s : 0;
+}
+/* (body p, its place k: a hero's) the cap in its hand as its block says (kind: coop_gh_capk's; x174): retail's actor, made
+   as change_anim_script makes it (its own animation from its start, as the hero's there), kept on the body as
+   update_anim_script keeps it on its player; its collider off (refresh_frame: never in the list, so no player meets it,
+   none takes it, no tongue). Another kind, another cap (retail's change); one that ends by itself (the toss) is not made
+   again */
+static void coop_gh_cap(daPly_c *p, int k, u32 kind) {
+    dActor_c *c = s_gh.cap[k] != 0 ? dActor_c::find_with_id(s_gh.cap[k]) : 0;
+    if (kind != s_gh.capk[k]) {
+        if (c != 0 && !c->should_be_killed)
+            c->mark_for_destruction();
+        s_gh.capk[k] = (u8)kind;
+        s_gh.cap[k] = 0;
+        c = kind != 0 ? dActor_c::spawn(PROFILE_OBJ_MARIO_CAP, (kind + COOP_GH_CAP_TYPE) | (p->create_param & 3) << 8,
+                                        p->m_pos, 0, p->m_area_id, -1)
+                      : 0;
+        if (c == 0)
+            return;
+        ((daObjMarioCap_c *)c)->md_cc_ac_c.flags |= DCC_DISABLED;
+        s_gh.cap[k] = c->unique_id;
+    }
+    if (c != 0) {
+        c->m_pos = p->m_pos;
+        c->m_angle = p->m_angle;
     }
 }
 }

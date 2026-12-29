@@ -769,12 +769,17 @@ static void coop_fin_camera(int from, s32 u) { /* (u: 0 to 5, fx12) */
 static void coop_fin_fov(int wide, int step) {
     approach_linear2(g_camera->m_fov_angle, (s16)(wide ? COOP_FIN_WIDE(s_fin.fov) : s_fin.fov), (s16)step);
 }
-/* just kissed: Mario throws his cap (retail's), each other his own file as he looks at Mario kissed */
+/* Mario's part, whoever has it (a Yoshi: no cap): his cap is in his hand from the talk until he throws it in the last view,
+   as he is kissed too; every other hero's is on his head from the first view to the last */
+static int coop_fin_bare(int h) { return h == COOP_FIN_LEAD && s_fin.ch[h] != PLAYER_CHAR_YOSHI; }
+/* just kissed: that one is about to throw it (retail's), each other his own file as he looks at Mario kissed (a Mario: Luigi's) */
 static void coop_fin_react(int h) {
-    if (s_fin.ch[h] == PLAYER_CHAR_MARIO)
+    if (coop_fin_bare(h))
         coop_fin_toss(h);
     else
-        coop_fin_do(h, COOP_FIN_ANIM, s_fin.ch[h] == PLAYER_CHAR_YOSHI ? COOP_FIN_A_SHY : COOP_FIN_A_KISS_POSE);
+        coop_fin_do(h, COOP_FIN_ANIM, s_fin.ch[h] == PLAYER_CHAR_YOSHI   ? COOP_FIN_A_SHY
+                                      : s_fin.ch[h] == PLAYER_CHAR_MARIO ? COOP_FIN_A_AMAZED
+                                                                         : COOP_FIN_A_KISS_POSE);
 }
 /* retail's last view, everyone around Peach (its script's end: its camera draws back from the close view, put here where
    retail has the one kissed): each in his part's place there, Mario's part throwing his cap (since _POSED frames, unseen
@@ -784,7 +789,7 @@ static void coop_fin_everyone(void) {
     int h, c, y = coop_fin_y(0);
     for (h = 0; h < s_fin.n; h++) {
         c = s_fin.ch[h];
-        if (h == COOP_FIN_LEAD && c != PLAYER_CHAR_YOSHI)
+        if (coop_fin_bare(h))
             continue;
         coop_fin_do(h, COOP_FIN_ANIM, h == COOP_FIN_LEAD ? COOP_FIN_A_VICTORY : c == PLAYER_CHAR_MARIO ? COOP_FIN_A_AMAZED : COOP_FIN_A_KISS_POSE);
     }
@@ -811,10 +816,7 @@ static void coop_fin_kiss(int f) {
             if (s_fin.wait != 1) /* (the first of the frames held) */
                 continue;
             coop_fin_do(h, COOP_FIN_ANIM, COOP_FIN_A_WAIT); /* (standing: st_wait) */
-            coop_fin_do(h, COOP_FIN_ANIM,
-                        s_fin.ch[h] == PLAYER_CHAR_MARIO || (h == COOP_FIN_LEAD && h == last && s_fin.ch[h] != PLAYER_CHAR_YOSHI)
-                            ? COOP_FIN_A_KISS_WAIT /* (his cap to throw then) */
-                            : COOP_FIN_A_STILL);
+            coop_fin_do(h, COOP_FIN_ANIM, coop_fin_bare(h) ? COOP_FIN_A_KISS_WAIT : COOP_FIN_A_STILL);
         }
         coop_fin_hold(COOP_FIN_BEAT); /* (until all are there: her kiss's first frame again) */
         coop_fin_kissed(peach, 0);
@@ -847,10 +849,10 @@ static void coop_fin_kiss(int f) {
     h = COOP_FIN_LEAVE + yoshi * COOP_FIN_HOP;
     if (t == h)
         coop_fin_say(k, s_fin.ch[k] == PLAYER_CHAR_MARIO ? COOP_FIN_V_YES_MARIO : COOP_FIN_V_YES);
-    if (k != COOP_FIN_LEAD || k < last || yoshi) { /* (Mario's part the last kissed: his cap's throw, below) */
+    if (k < last || !coop_fin_bare(k)) { /* (Mario's part the last kissed: his cap's throw, below) */
         if (t == h)
             coop_fin_react(k);
-        turn = s_fin_own[s_fin.ch[k]].turn;
+        turn = s_fin_own[coop_fin_bare(k) ? PLAYER_CHAR_MARIO : s_fin.ch[k] == PLAYER_CHAR_MARIO ? PLAYER_CHAR_LUIGI : s_fin.ch[k]].turn; /* (his file's) */
         if (t >= h && t <= h + COOP_FIN_TURN) /* (from her, half of it: his file's first look) */
             coop_fin_turn(coop_fin_who(k), 0x8000 + (turn - 0x8000) / 2, turn, coop_fin_ease(t - h, COOP_FIN_TURN));
     }
@@ -875,7 +877,7 @@ static void coop_fin_kiss(int f) {
         }
     }
     h = COOP_FIN_FIRST + last * COOP_FIN_CYCLE + COOP_FIN_END;
-    if (f == h - COOP_FIN_POSED && s_fin.ch[COOP_FIN_LEAD] != PLAYER_CHAR_YOSHI)
+    if (f == h - COOP_FIN_POSED && coop_fin_bare(COOP_FIN_LEAD))
         coop_fin_toss(COOP_FIN_LEAD);
     if (f == h)
         coop_fin_everyone();

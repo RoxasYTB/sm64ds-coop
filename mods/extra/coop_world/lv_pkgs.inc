@@ -4,6 +4,11 @@
    CoopLvPkg (defined in its .coop_lvNN section), evbits: the s_event_flags bits it owns (0: none;
    resident, read even out of its level: coop_world_pkg_evbits). In level order; several packages
    may share a level (at most COOP_LV_MAX loaded at once). */
+#if COOP_NOLS /* (SYNC-FX 29/12, l69: coop_world/w_fx_lv.inc) the players' effects of these levels only, their fx: FIRST,
+                 before any other line of their levels (coop_world_lv_fx reads their first package's) */
+COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_fx, 0)   /* the jet stream pushes ours alone (x70) */
+COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_fx, 0)     /* its jet stream, its whirlpool: ours alone (x70, issue #31) */
+#endif
 COOP_LV(SUBLEVEL_CASTLE_1F, coop_lv02_trap, 0) /* WP-P: the castle's trapdoor (coop_world/w_trap.inc) */
 COOP_LV(SUBLEVEL_CASTLE_1F, coop_lv02_fsh, 0)  /* WP-C (coop_cannon.cpp): the hall's aquarium, its schools born again as a member comes */
 COOP_LV(SUBLEVEL_MAIN_GARDEN, coop_lv03_boo, 0) /* WP-B3 (w_boo.inc): the cage Boo */

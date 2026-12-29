@@ -59,18 +59,8 @@ extern "C" void coop_feather_pre(dActor_c *a) {
 #include "game/actors/object/whirlpool.h"
 extern daWater_Tatumaki_c::MachineState s_drag_state, s_spin_state;
 #if COOP_NOLS
-extern daPly_c::MachineState st_dead_pit; /* (die(9)'s, enter_whirlpool) */
-static void coop_whirlpool_pre(dActor_c *a) {
-    daWater_Tatumaki_c *w = (daWater_Tatumaki_c *)a;
-    daPly_c *p = g_players[0];
-    if (p == 0)
-        return;
-    g_closest_player_cache = p; /* (its closest_player, in every state) */
-    if (w->m_state == &s_drag_state && p->m_state != &st_dead_pit) {
-        w->m_player_killed = 0; /* (its next catch of ours killed at the bottom) */
-        w->set_state(&s_spin_state);
-    }
-}
+/* (SYNC-FX 29/12, l69) ours alone: in DDD's overlay now, its package's fx (coop_world/w_fx_lv.inc, COOP_LVFX_WHIRL),
+   as the jet stream's (COOP_LVFX_JET, x70) */
 #else
 extern "C++" s8 g_current_area_id;
 #define COOP_WHIRL_NOBODY 1 /* m_unused_word: a drag that caught nobody (0: not looked yet) */
@@ -100,12 +90,13 @@ static void coop_whirlpool_pre(dActor_c *a) {
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses
    (coop_is_boss), the door 0x161, the star gate 0x162, the door key 0x11a
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
-   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the whirlpool
-   0xf6 (coop_whirlpool_pre), the flower 0x132 (coop_flower_gate, FIXES.md
+   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the jet stream
+   0xf5 (no lockstep) and the whirlpool 0xf6 (coop_whirlpool_pre; no lockstep: their levels' packages, w_fx_lv.inc),
+   the flower 0x132 (coop_flower_gate, FIXES.md
    FLOWER), the star switch 0x0c (coop_star_switch_pre), the wing feather 0x159
    (coop_feather_pre, from coop_world_dyn_hold). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
-static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u | 1u << (PROFILE_KURIBO & 31), 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
+static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u | 1u << (PROFILE_KURIBO & 31), 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31) | (u32)COOP_NOLS << (PROFILE_WATER_HAKIDASI & 31),
                                75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 1u << (PROFILE_FEATHER & 31), 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
@@ -1045,8 +1036,16 @@ static void coop_sync_pre(dActor_c *a) {
         coop_jugem_pre(a);
     if (a->actor_id_value == PROFILE_POWER_UP_ITEM) /* POWER_UP_ITEM: the mirror room's, Luigi's only (issue #24) */
         coop_flower_gate(a);
+#if COOP_NOLS
+    {   /* WATER_HAKIDASI, WATER_TATUMAKI: ours alone (x70, issue #31), by their levels' packages (coop_world/w_fx_lv.inc) */
+        u32 k = (u32)(a->actor_id_value - PROFILE_WATER_HAKIDASI);
+        if (k <= 1)
+            coop_world_lv_fx(a, k + COOP_LVFX_JET); /* (COOP_LVFX_JET, COOP_LVFX_WHIRL) */
+    }
+#else
     if (a->actor_id_value == PROFILE_WATER_TATUMAKI) /* WATER_TATUMAKI: drags and kills its catch only (issue #31) */
         coop_whirlpool_pre(a);
+#endif
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)g_players[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         coop_cannon_debug_warp();

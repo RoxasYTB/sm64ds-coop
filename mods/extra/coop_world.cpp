@@ -618,6 +618,7 @@ static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
 #undef BTF_NUM
 #undef BTF_CLS
 #undef BTF_DYN_MORE
+#include "coop_world/w_fx_lv.inc" /* (SYNC-FX, l69) the players' effects of some levels only, in their overlays */
 
 /* ---- each frame (before the stage runs) ---- */
 static void coop_w_level(void) {

@@ -88,12 +88,19 @@ static void coop_wr_nk_end(daRNk_c *k) {
    path, state and idle), his music and our timer off; the race state clean at the next follow (its id gone).
    (WP-C 28/12, BoB's too) his own fields, all past m_state, from t = &k->m_state at short offsets: in Thumb a
    field more than 124 bytes into k is a literal and a load each (228 bytes a copy: BoB's overlay without the
-   room). Never inlined, so t stays a base and its offsets stay short */
+   room). Never inlined, so t stays a base and its offsets stay short.
+   (B 29/12, x195, WP-L's review of x193) waiting or running only, as the penguin's: past his run the race ends as it
+   is. In his end's talk (POST_RACE_TALK, from his start_talk to his result message up: RESULT_END, its RESULT) its
+   player is held there (st_talk), and Koopa waiting again never lets go (start_talk refused past its TURN step,
+   player_states.cpp:6239-6242): that player and its level held for good */
 #define WR_NK_OFS(m) ((u32) & ((daRNk_c *)0)->m - (u32) & ((daRNk_c *)0)->m_state)
 #define WR_NK_AT(ty, m) (*(ty *)(t + WR_NK_OFS(m)))
 #pragma dont_inline on
 static void coop_wr_nk_drop(daRNk_c *k, u8 *t) {
     s32 x, y, z;
+    if (WR_NK_AT(s32, m_state) != daRNk_c::STATE_WAIT_FOR_PLAYER &&
+        (WR_NK_AT(s32, m_state) != daRNk_c::STATE_RACE || WR_NK_AT(u8, m_step) < COOP_WR_NK_RUN))
+        return;
     if (WR_NK_AT(u8, m_is_racing))
         Audio::stop_loaded_music_layer2();
     x = WR_NK_AT(s32, m_spawn_pos.x);

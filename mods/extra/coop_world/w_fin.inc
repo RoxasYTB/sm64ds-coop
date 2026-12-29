@@ -229,7 +229,7 @@ static struct CoopFinOwn {
     {0, 16, 0x8000, 0, 0},
     {-38, 38, 0xc000, 0, 0},
     {35, 13, 0xa000, 40, 19},
-    {67, 122, 0x8000, 65, 0},
+    {50, 111, 0x8000, 65, 0}, /* (on the head he has: his other one, his mouth full, has a longer nose) */
 };
 /* her walks: from where (x, y, z), by how much, how far bowed aside then ahead (fx12), her angle on the way and what it
    turns by, her angle at rest, the frames she already walks for: round the one just kissed to the next (her dress clears
@@ -1282,7 +1282,9 @@ static void coop_fin_frame(void) {
         s_fin.wait = 1;
     }
     if (s_fin.state == COOP_FIN_S_BYE) {
-        g_running_kuppa_script = s_cutscene_end_waving; /* (its own second frame) */
+        if (g_kuppa_script_frame != 0) /* (else our copy's one frame is still to be played: the level's first ones go by without
+                                          the script's) */
+            g_running_kuppa_script = s_cutscene_end_waving; /* (its own second frame) */
         coop_fin_keep();
         return;
     }

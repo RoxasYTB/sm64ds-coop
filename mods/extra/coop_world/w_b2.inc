@@ -211,10 +211,11 @@ extern AnimationFileRef g_battan_king_attack01_animation_file; /* (his fall's st
 #define B2_EYE_SPECIAL_PICKS 3 /* IWANTE_SPECIAL_PATTERN_PICKS */
 #define B2_EYE_DECIDE_LATE 300 /* frames a body waits for the authority's pick, then picks itself */
 #define B2_EYE_TALK_LATE B2_HOLD_MAX /* frames a body waits for its puppet talker's box to close (B2_TALK 1, its
-    console's), past its hands' rise. (x102) Its box never shows here: a puppet's state is its owner's only while the
-    stage runs (coop_puppet_in), not in this frame hook, so 90 here began the fight 1.5 s after the hands rose on
-    every screen but the talker's, the talker still reading, and its star 1.5 s into the last box (WP-C's night
-    review, 29/12) */
+    console's), past its hands' rise; its intro's ends too at the authority's first pick (a console that came in the
+    fight: that box closed before it came). (x102) Its box never shows here: a puppet's state is its owner's only while
+    the stage runs (coop_puppet_in), not in this frame hook, so 90 here began the fight 3 s after the hands rose on
+    every screen but the talker's, the talker still reading, and its star 3 s into the last box (WP-C's night review,
+    29/12) */
 #define B2_EYE_WAKE 3 /* s_completion_count past IWANTE_NUM_HANDS: body_dormant_execute wakes it */
 #define B2_EYE_BOTH 3 /* HANDS_BOTH (s_hands_alive, s_hands_ready: part 1 | part 2) */
 /* Wiggler (daHanachan_c): 4 HP, its third stomp beats it */
@@ -1160,8 +1161,9 @@ static void coop_b2_eye(daIwante_c *b, CoopB2 *s) {
         int on = coop_b2_puppet(p) && p->get_talk_state() >= 0;
         if (on)
             s->talkEnd = 1;
-        if (!coop_b2_puppet(p) || ((s->talkEnd || s_hands_alive != B2_EYE_BOTH || s_hands_ready == B2_EYE_BOTH) &&
-                                   ++s->hold >= (s->talkEnd ? B2_HOLD_MAX : B2_EYE_TALK_LATE)))
+        if (!coop_b2_puppet(p) || (s->eyePend != 0 && s_hands_alive == B2_EYE_BOTH) ||
+            ((s->talkEnd || s_hands_alive != B2_EYE_BOTH || s_hands_ready == B2_EYE_BOTH) &&
+             ++s->hold >= (s->talkEnd ? B2_HOLD_MAX : B2_EYE_TALK_LATE)))
             b->m_talk_player = g_players[0];
         else if ((on || !s->talkEnd) && b->m_timer2 < 2)
             b->m_timer2 = 2;

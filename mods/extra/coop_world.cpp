@@ -43,6 +43,8 @@ u32 g_coop_world_st[16];
 #define COOP_WARRIVE 128     /* (B 28/12) frames (4 s): a session's first (a member came, F from 0 again), from its frame 2
                                 on (the newcomer's pick of its authority made, as w_clock.inc's burst): every object we
                                 decide sent, the far ones too (coop_w_scan) */
+#define COOP_WNEW 512        /* (WP-K 29/12, x136's point 3) our frames in the level under this: a newcomer here, a
+                                retold item made (coop_wdyn_item_born) */
 #define COOP_WESNAP (400 << 12)
 #define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
 #define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
@@ -661,6 +663,7 @@ static void coop_w_session_end(void) {
 /* the members changed, the session going on: what we knew of one that left or came is from before (one
    back, its own session over meanwhile: its seqs went on, an old want of ours would drop them). A newcomer
    knows none of our objects' owners: ours told again, a few a frame (coop_w_announce) */
+static void coop_w_alone_born(void);
 static void coop_w_members(u8 ch, u8 add) {
     int a;
     ch &= 15;
@@ -679,6 +682,7 @@ static void coop_w_members(u8 ch, u8 add) {
     if (add & 15) {
         s_w.ann = 1;
         s_w.annW = 0;
+        coop_w_alone_born(); /* (WP-K 29/12, x136's point 3: our items for it, at its coming, B 29/12) */
     }
 }
 static void coop_w_announce(void) {
@@ -717,6 +721,50 @@ extern "C" void coop_world_restart(void) {
     if (s_w.on)
         coop_w_session_end();
 }
+/* (WP-K 29/12, x136's point 3, B's guard) a retold item (its SPAWN's maker its own wid: coop_w_alone_born; its born
+   code's p the copy itself, made with that wid, coop_wdyn_make) is made by a newcomer alone (our frames in the level
+   under COOP_WNEW): a console there before has its copy (coop_wdyn_make: here already), or saw it end a moment ago
+   (taken, its take crossing the word): made again there, it stood till its DESPAWN's wait, some 1 s, its take paid
+   twice (B 29/12). Our item lines' born (dyn.inc: a coin's, a 1-up's, a Yoshi's cap). No birth's maker is itself (its
+   first word's p: its maker, or 0). Its maker's own (made 0: coop_world_dyn_new's, its p the actor whose code ran
+   last, ours at frame 10 out of any actor's) is never ended */
+static void coop_wdyn_item_born(dActor_c *a, dActor_c *p, int made) {
+    if (made && p == a && (s_w.inLvl >> 9) != 0) /* (COOP_WNEW) */
+        a->mark_for_destruction();
+}
+/* (WP-K 29/12, x136, the coordinator: x107 in every level) the items born in play while we were alone (the world off:
+   coop_world_dyn_spawn's 0, ours alone, did -1): a foe's, a box's or a block's coins, a block's 1-up, a fire's cap for
+   a Yoshi. Each stood on our screen alone (a coin till its end, 7 s; a 1-up or a cap till taken). Told now as made here
+   (coop_world_dyn_new: our wid, SPAWN, PLACE) at the world's return, its newcomer in our members then (each event kept
+   till all of them took it), and at each member's coming while it is on (coop_w_members: one come late, its start
+   records lost, a host's relay in four, B 29/12; one that has it takes nothing). Nine or more at once:
+   the ring's 8 told, the rest ours alone as before. A placed one's did is its row's (>= 0); a taken cap rides its
+   taker; a coin paid to a player (param 8: give_player_coins, its copy with no player to follow, B 29/12) is not told.
+   Our item lines (their born: the coins, the 1-ups, the cap; not the iron balls or the ice shots, their born code is
+   their maker's). No world in VS or a lone game.
+   (point 3, the coordinator) One shared already, still here at the authority (its maker's or a copy): told again, its
+   wid the same, for the newcomer (a player back after its death, a third or fourth come): it
+   saw none of them, nor its taker's take (a take out of nothing). The others have it (here already), or take nothing
+   (coop_wdyn_item_born); the one it was made by (back after its death: its console had no copy) decides it again */
+static void coop_w_alone_born(void) {
+    dActor_c *a = 0;
+    const CoopWorldDyn *l;
+    s32 d;
+    while ((a = dActor_c::next_after(a)) != 0)
+        if (!a->should_be_killed && (a->create_param & 15) != 8 && (l = coop_wdyn_line(a->actor_id_value, a->create_param)) != 0 &&
+            l->born == coop_wdyn_item_born && (a->actor_id_value != PROFILE_OBJ_MARIO_CAP || !((daObjMarioCap_c *)a)->m_taken)) {
+            if ((d = a->m_death_table_id) == -1) {
+                if ((u32)(a->actor_id_value - PROFILE_COIN) < 3u) /* (x136, its end: a coin's copy starts its own 210
+                    frames, coin.cpp's init; ours the same now, both blink and go together, its DESPAWN with its copy's
+                    own end, not 1 s after ours with no blink there) */
+                    ((daCoin_c *)a)->m_disappear_timer = 210;
+                coop_world_dyn_new(a, a->create_param, COOP_WID_NONE);
+            } else if (d < -1 && coop_world_am_authority()) /* (a born one's wid: COOP_WID_DYN, an s16
+                under -1; a placed one's >= 0) its word again, its maker its own wid (coop_world_dyn_retell's maker is
+                none: WP-S's born code reads its 0 as a member new here) */
+                coop_wdyn_retell(a, (u32)d);
+        }
+}
 extern "C" void coop_world_frame(const CoopWorldSes *s) {
     int on = s->F >= 0 && (s->mask & ~(1u << (s->me & 3)) & 15) != 0;
     s_wd.parent = 0; /* (coop_world_parent_set's, if a package left it) */
@@ -734,6 +782,8 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
                            going on: each one's newest record taken is from before, its next one newer (coop_world_in) */
         s_w.lastFOk = 0;
     s_w.s = *s;
+    if (on && !s_w.on)
+        coop_w_alone_born(); /* (x136) */
     s_w.on = (u8)on;
     s_w.inLvl = s->inLvl;
     s_w.clock++;

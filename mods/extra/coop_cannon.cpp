@@ -1465,13 +1465,19 @@ COOP_FSH_PKG(30, SUBLEVEL_SUISOU, 1)
    its spawn. Its decider's born puts that yaw in its m_prev_angle.y (the PLACE's; the shot's own only for its
    model, a ball) and that pitch in its param's high half (its SPAWN's; the shot reads only its low byte, at its
    init); a copy's born gives it the same speed from them, by the same matrices, its link's few frames behind. A hit
-   ends it there and, replayed, here.
+   ends it there and, replayed, here. Each of its ends puffs (update_fly: a wall, the ground, its 200 frames, a
+   player; effects 295 and 296, and its sound), but a copy its decider's DESPAWN found still here went with none:
+   30 frames on, or at once when the core's 4 places for those were taken (a Snufit's bursts, each held its 30
+   frames), before the replayed HIT that would have ended it (BOT-NAV's cotmc.1 in 2P on l66lean, x67: a shot's
+   puff at Mario's alone, 0.5 s, where it met him). Now its line's gone ends it as its own code does, puff and sound,
+   3 frames on at most (its own end first: the HIT replayed the frame after its DESPAWN).
    The Snufit itself was at two places (341 for 2.3 s in Luigi's view; 572 in G12's lot g): its place sent only near
    another player (the far crown's quarter of the time past 3000), and each copy went its own way between two:
    take_pos puts m_angle.y, but it flies by m_prev_angle.y (put back over m_angle.y each frame), turning to its own
    random m_target_angle (enter_idle). Its class here now, out of the core's table: ALWAYS, and its take as the Fly
    Guy's (coop_g7a_heyho_take), its decider's heading for both. In both levels' overlays; their lines 12 bytes each,
    resident (lv_pkgs.inc), the core's class line 20 less. ---- */
+extern "C++" void play_bank3_sound_at_position(unsigned int a, const FxVec3 *b); /* (retail's, door.cpp) */
 #define COOP_SNF_PKG(nn, lv)                                                                                      \
     static void coop_lv##nn##_snf_shot(dActor_c *a, dActor_c *parent, int made) {                               \
         FxVec3 s;                                                                                                 \
@@ -1489,6 +1495,13 @@ COOP_FSH_PKG(30, SUBLEVEL_SUISOU, 1)
         matrix4_x3_apply_in_place_to_rotation_x(&g_scratch_mtx, (s16)(a->create_param >> 16));                   \
         MTX_MultVec43(&s, &g_scratch_mtx, &a->m_speed);                                                           \
     }                                                                                                             \
+    static void coop_lv##nn##_snf_gone(dActor_c *a) { /* (a copy, its decider's shot gone: update_fly's end) */   \
+        if (a->should_be_killed)                                                                                  \
+            return; /* (its own end played) */                                                                    \
+        a->small_poof_dust();                                                                                     \
+        play_bank3_sound_at_position(NCS_SE_SCT_DISAPPEAR, &a->m_cam_space_pos);                                  \
+        a->mark_for_destruction();                                                                                \
+    }                                                                                                             \
     static void coop_lv##nn##_snf_take(dActor_c *a, const u8 *d, s32 age) {                                      \
         coop_world_take_pos(a, d, age);                                                                           \
         a->m_prev_angle.y = a->m_angle.y;                                                                         \
@@ -1501,8 +1514,8 @@ COOP_FSH_PKG(30, SUBLEVEL_SUISOU, 1)
         return profile == PROFILE_YUREI_MUCHO ? &s_lv##nn##_snf_class : 0;                                       \
     }                                                                                                             \
     static CoopWorldDyn s_lv##nn##_snf_dyn[] = {                                                                  \
-            {PROFILE_PROPELLER_HEYHO_FIRE, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0,                   \
-             coop_lv##nn##_snf_shot, 0, 0xffff, 1, 0, 0, NCS_SE_SCT_MCH_SHOT, 0},                                 \
+            {PROFILE_PROPELLER_HEYHO_FIRE, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 3, 0,                   \
+             coop_lv##nn##_snf_shot, coop_lv##nn##_snf_gone, 0xffff, 1, 0, 0, NCS_SE_SCT_MCH_SHOT, 0},            \
             {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};                                                                \
     static CoopLvTab s_lv##nn##_snf_tab = {s_lv##nn##_snf_dyn};                                                   \
     CoopLvPkg coop_lv##nn##_snf = {COOP_LV_MAGIC, lv, {0, 0, 0}, coop_lv##nn##_snf_cls, 0, 0, 0, 0, 0, 0, 0,   \

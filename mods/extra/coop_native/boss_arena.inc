@@ -240,6 +240,21 @@ extern "C" int coop_share_pending(void) {
     }
     return 0;
 }
+#pragma section coop_lv26 begin
+/* (B 29/12, x19) another console's player in our level on our star, by its control part (fresh): the Wiggler's call
+   held till our session with it is on (w_b2.inc's coop_lv26_b2_frame_with; THI's room, its overlay: in it) */
+extern "C" int coop_b2_peer_here(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != me && (rt->connectedMask >> a & 1) && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)g_current_sublevel &&
+            (pb->pStar == 0 || pb->pStar - 1 == g_current_star_id))
+            return 1;
+    }
+    return 0;
+}
+#pragma section coop_lv26 end
 
 /* A control part or a blob part of another console's (its record's echoH). */
 static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {

@@ -1436,14 +1436,20 @@ static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 #endif
 static CoopB2Ops s_lv26_b2_ops = {PROFILE_HANACHAN, B2_WIG, 1, coop_lv26_b2_hp, coop_lv26_b2_step, coop_lv26_b2_down,
                                coop_lv26_b2_event, coop_lv26_b2_take, coop_lv26_b2_flags, B2_TEST(coop_lv26_b2_test)};
-/* its call held too while our session here is not on yet, another player here (the fade held at our arrival,
-   coop_native/clock.inc: its decider's word to come, coop_b2_wig's wait then). Without, at Luigi's arrival his box
-   opened before his session came (x19) */
+extern "C" int coop_b2_peer_here(void); /* (boss_arena.inc: in this overlay too) */
+/* its call held too while our session here is not on yet (or its follow not begun), another console's player here
+   on our star (its control part), B2_HOLD_MAX at most (s->hold2: its follow clears it); coop_b2_wig's wait then (its
+   decider's word). Without, at Luigi's arrival his box opened before his session came (x19). Till l66 the fade's
+   hold held it (g_coop_fade_hold): let go once no CLOCK actor in view is out of phase, before that session may come.
+   Luigi back from his death in THI 6 2J had his box open 14.6 s, his Wiggler yellow at home while Mario's fought
+   (BOT-NAV, l66s2; x19 again) */
 static void coop_lv26_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
     daHanachan_c *g;
-    if (g_coop_fade_hold != 0 && !coop_world_on() &&
-        (g = (daHanachan_c *)dActor_c::find_with_actor_id(PROFILE_HANACHAN, 0)) != 0 && g->m_state == B2_WIG_DEMOCALL)
+    if (s->kind == 0 && s->hold2 < B2_HOLD_MAX && coop_b2_peer_here() &&
+        (g = (daHanachan_c *)dActor_c::find_with_actor_id(PROFILE_HANACHAN, 0)) != 0 && g->m_state == B2_WIG_DEMOCALL) {
         g->m_state = 0; /* (STATE_DEMOWAIT, not its init: as coop_b2_wig's) */
+        s->hold2++;
+    }
     coop_b2_frame_with(s, o);
 }
 B2_LEVEL_FW(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_b2_ops, coop_lv26_b2_frame_with)

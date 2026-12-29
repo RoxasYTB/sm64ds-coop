@@ -1603,12 +1603,15 @@ int coop_puppet_behavior(daPly_c *p) {
                them, when it made them: its records' word (coop_sync_take), none of its echoes' own. BBH 1, its punches
                at a Boo (BOT-NAV's all45 on l62): its kick's landing puff, st_walk one frame, never seen here; dust its
                echo made alone, BBH 3's too (Luigi's, Yoshi's: its stick from its touch, not its owner's), SL 1's landing
-               of one frame */
-            u32 e = pm->fxev;
-            e |= e >> 8;
-            pm->fxev = 0;
-            s_echo = (u8)(e | 1); /* (its echoes' running dust and landing puff none: its owner's, below; its bubbles at its
-                                     head, its hurt stars, its splash and its dive by its owner's word, coop_fx_echo) */
+               of one frame. (x17) Those that flipped in its newest record since the one its last frame took (pm->fxev:
+               that one's word, its frame's low byte up; coop_sync_merge_member), once: those of records never seen here
+               too, a burst's (the link keeps a member's newest alone), two in a frame. THI 3 4P, JRB 5 2P (BOT-NAV, l68,
+               l69): a hurt's stars and its puff at its owner's console alone, 0.5 s */
+            u32 w = pm->wind;
+            s_echo = (u8)(((w ^ pm->fxev) & COOP_FXEV_FLIP) | 1); /* (its echoes' running dust and landing puff none: its
+                owner's, below; its bubbles at its head, its hurt stars, its splash and its dive by its owner's word,
+                coop_fx_echo) */
+            pm->fxev = (u16)(t->f << 8 | w);
         }
         {
             u32 e;

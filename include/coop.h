@@ -547,9 +547,13 @@ typedef struct CoopLinkStepIn {
 #define COOP_FXEV_HURT1  0x20 /* (with COOP_FXEV_HURT) the same, its damage 1 (203 and 204) */
 #define COOP_FXEV_SPLASH 0x40 /* check_water_entry's splash, in or out of shallow water in the air (223) */
 #define COOP_FXEV_DIVE   0x80 /* spawn_water_splash's (206, 207, 221), st_swim_main's trail 20 frames from it (205) */
-#define COOP_FXEV_ONCE   0xf0 /* (x17) the one-shots (the stars, the splash, the dive), again in their player's next two
-                                 records: none lost with one never received. The others (the dust, the puff, the
-                                 bubbles, the pound; the flow kept) once each, as they came */
+#define COOP_FXEV_FLIP   0xfe /* (x17) in the record a bit for each of the others that flips at each (COOP_FXEV_FLOW the
+                                 flow's state; a hurt of 1 flips COOP_FXEV_HURT1 too, two hurts never that close: its
+                                 m_invincible_timer): its copy makes those that flipped since the record its last frame
+                                 took, once (coop_sync_take, coop_puppet_behavior). None lost with records never
+                                 received or two of them in a frame: the link keeps a member's newest alone */
+#define COOP_FX_AGE      15   /* (x17) the flips of a record half a second or more after the one its copy's last frame
+                                 took none: never later than that (coop_sync_merge_member) */
 typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the truth */
     s16 f;            /* -1 = none yet */
     s16 ry;

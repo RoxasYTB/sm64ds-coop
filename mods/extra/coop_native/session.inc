@@ -28,6 +28,7 @@ extern "C" u32 g_coop_nols_st[12];
 static u8 s_sync_generate, s_sync_role, s_sync_generate_done;
 static u8 s_sync_pending, s_sync_pending_n; /* 4-player mode: a session given, waiting to see its members (coop_sync_pending_start) */
 static u8 s_sync_ahead; /* (no lockstep) by aid: the members gone over before us to the start over the host's plan gives us too */
+static u8 s_vo; /* (x137) our player's newest voice (bits 0-5, coop_vo) and a count of them (6-7), in our record's 4X */
 extern "C" int coop_four(void);
 extern "C" void coop_recv_4_diag(int F);
 #if COOP_LOG

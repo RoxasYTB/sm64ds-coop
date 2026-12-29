@@ -208,6 +208,16 @@ void coop_voice_group(void *g) {
     COOP_VO_T(full * 1000 + og * 10 + k); /* (log 35, perf: 1xxx ours read again too) */
 #undef COOP_VO_T
 }
+/* (x137, no lockstep) Audio::play_char_voice of player_states.cpp (all its calls): a copy runs no state code, so none of its
+   owner's voices was heard (1.3.9 had them, the lockstep ran it). Ours told (s_vo, in our record's 4X: four_sessions.inc),
+   each copy says it there at its place, in its character's voice (coop_nols_drive). Voices 0-55, Yoshi's sounds of that
+   archive 252-258 (its tongue, swallow, spit, egg, fire, throw) as 56-62. Solo and VS: only played, as before */
+u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos) {
+    u32 v = voice < 56 ? voice : voice - 252 < 7 ? voice - 196 : 63;
+    if (v < 63 && g_players[0] != 0 && &pos == &g_players[0]->m_cam_space_pos)
+        s_vo = (u8)(((s_vo + 64) & 0xc0) | v);
+    return Audio::play_char_voice(character, voice, pos);
+}
 /* A session starts (coop_sync_spawn): the other's voice, unless ours is not
    loaded (as retail there) or its is already in (the level load's). Only
    its archives and the music are read: ours stays. */

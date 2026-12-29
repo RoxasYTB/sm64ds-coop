@@ -174,6 +174,7 @@ extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
     x->cmdLast = 0;
     for (i = 0; i < COOP_LS4_NCMD; i++)
         x->cmd[i] = 0;
+    x->cmd[0] = s_vo; /* (x137) our voice (voice.inc's coop_vo) */
 #else
     int i;
     x->cmdLast = (s16)s_transfer_publish_last;

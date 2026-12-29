@@ -3060,7 +3060,7 @@ int daPly_c::apply_current_flow() {
         dir.y = SIN(vert);
         dir.x = FX_MUL(COS(vert), SIN(horz));
         dir.z = FX_MUL(COS(vert), COS(horz));
-        spawn_current_flow_particle(dir);
+        coop_wind_flow(dir); /* sm64ds-coop (1.4): ours marked for our copies (coop_flow_mine; theirs: its level's fx, x65) */
         m_surface_sound_handle = Audio::play_long(m_surface_sound_handle, 3, NCS_SE_SCL_BLOWUP_WIND, m_cam_space_pos, 0);
         if (m_is_metal != 0 || m_is_no_control != 0 || is_flying() != 0)
             return 0;

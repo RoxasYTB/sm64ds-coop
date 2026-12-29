@@ -1,7 +1,7 @@
 /* coop_world.cpp's part (w_fx_lv.inc includes it once a level, in that level's section): one level's copy of the
    players' effects its own geometry or its own objects make (SYNC-FX 29/12, l69; their arena 0: nothing resident but
    its line: CoopLvFxTab). FXL_LV the level on two digits, FXL_NUM its SUBLEVEL_*, FXL_OPS its parts: 1 its jet
-   streams, 2 its whirlpool. FXL(x) coop_lvNN_fx_x, its package coop_lvNN_fx (nothing const). */
+   streams, 2 its whirlpool, 4 its wind floors. FXL(x) coop_lvNN_fx_x, its package coop_lvNN_fx (nothing const). */
 #define FXL_P(lv, x) coop_lv##lv##_fx##x
 #define FXL_Q(lv, x) FXL_P(lv, x)
 #define FXL(x) FXL_Q(FXL_LV, x)
@@ -11,7 +11,29 @@
 #pragma thumb on /* (a few frames' code: half the bytes) */
 #pragma dont_inline on
 static u32 FXL(_fn)(dActor_c *a, u32 op) {
-    u32 r = op & 1; /* (none read) */
+    u32 r = op & 1; /* (a copy's word: its flow up, coop_echo_state_fx's bit 2, but on a wind floor; the others: none read) */
+#if FXL_OPS & 4
+    if (op < COOP_LVFX_JET && r != 0) { /* (x65) a copy a's flow, its owner's word (COOP_FXEV_FLOW: apply_current_flow
+                                         marks ours too, coop_flow_mine). On a wind floor (SURFACE_TYPE_CURRENT) here:
+                                         along its path, by its own apply_current_flow with no control (no push: its
+                                         place is its truth's), its wind's sound with it, 0 back; elsewhere the wind
+                                         carry's, up. SL 5 2P (BOT-NAV, l66): the wind floor's flow at its owner's alone.
+                                         One way out: the probe's destructor once */
+        daPly_c *p = (daPly_c *)a;
+        dBgCh_Gnd rg;
+        rg.set_obj_and_pos(p->m_pos, p);
+        rg.pos.y += FX32_CONST(160); /* (probe_surfaces' floor probe, from 160 up) */
+        if (rg.detect_clsn() && rg.surface.clps.get_surface_type() == SURFACE_TYPE_CURRENT) {
+            u8 nc = p->m_is_no_control;
+            p->m_surface_type = SURFACE_TYPE_CURRENT; /* (a copy's own, never set otherwise) */
+            p->m_floor_path_id = rg.surface.clps.get_path_id();
+            p->m_is_no_control = 1;
+            p->apply_current_flow();
+            p->m_is_no_control = nc;
+            r = 0;
+        }
+    }
+#endif
 #if FXL_OPS & 3
     if (op >= COOP_LVFX_JET && g_players[0] != 0) {
         daPly_c *p = g_players[0];

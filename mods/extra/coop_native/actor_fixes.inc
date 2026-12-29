@@ -1601,8 +1601,9 @@ int coop_puppet_behavior(daPly_c *p) {
             u32 e;
             coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
             coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
-            coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, v->step); /* (its stars at a
-                                                                     wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
+            coop_echo_state_fx(p, pm->aid | coop_world_lv_fx((dActor_c *)p, COOP_LVFX_FLOW | pm->wind) << 2, t->st,
+                               v->step); /* (its stars at a wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take,
+                                            up: not its level's wind floor's, x65, coop_world/w_fx_lv.inc) */
             {   /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) Its height its
                    truth's there: is_head_underwater's test (a swimmer's rings while its head is out), its water's and
                    floor's probes. In swim its rings' kind by its vertical speed, as update_swim_water_surface's

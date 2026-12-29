@@ -405,6 +405,9 @@ typedef struct CoopLvFxTab {
     CoopLvTab t; /* (its dyn 0) */
     u32 (*fx)(dActor_c *a, u32 op);
 } CoopLvFxTab;
+#define COOP_LVFX_FLOW  0     /* (coop_puppet_behavior, | its owner's word: COOP_FXEV_*, its pm->wind) a copy a's wind: 1
+                                 back its flow up (coop_echo_state_fx's, its word's bit 0), 0 none (none, or its wind
+                                 floor's made here) */
 #define COOP_LVFX_JET   0x100 /* (coop_sync_pre, in ITCM) a jet stream a (WATER_HAKIDASI), before its update: ours alone */
 #define COOP_LVFX_WHIRL 0x101 /* (the same) a whirlpool a (WATER_TATUMAKI), before its update: ours alone */
 u32 coop_world_lv_fx(dActor_c *a, u32 op); /* (classes.inc) the loaded level's package's fx; op & 1 with none */

@@ -8,6 +8,11 @@
                  before any other line of their levels (coop_world_lv_fx reads their first package's) */
 COOP_LV(SUBLEVEL_KAIZOKU_IRIE, coop_lv08_fx, 0)   /* the jet stream pushes ours alone (x70) */
 COOP_LV(SUBLEVEL_WATER_LAND, coop_lv18_fx, 0)     /* its jet stream, its whirlpool: ours alone (x70, issue #31) */
+COOP_LV(SUBLEVEL_SNOW_LAND, coop_lv19_fx, 0)      /* a copy's wind floor flow (x65) */
+COOP_LV(SUBLEVEL_TIBI_DEKA_D, coop_lv24_fx, 0)    /* (x65) */
+COOP_LV(SUBLEVEL_RAINBOW_CRUISE, coop_lv28_fx, 0) /* (x65) */
+COOP_LV(SUBLEVEL_KOOPA3_MAP, coop_lv39_fx, 0)     /* (x65) */
+COOP_LV(SUBLEVEL_EX_W_MAP, coop_lv48_fx, 0)       /* (x65) */
 #endif
 COOP_LV(SUBLEVEL_CASTLE_1F, coop_lv02_trap, 0) /* WP-P: the castle's trapdoor (coop_world/w_trap.inc) */
 COOP_LV(SUBLEVEL_CASTLE_1F, coop_lv02_fsh, 0)  /* WP-C (coop_cannon.cpp): the hall's aquarium, its schools born again as a member comes */

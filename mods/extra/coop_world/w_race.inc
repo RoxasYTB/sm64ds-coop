@@ -33,7 +33,7 @@
    Tiny-Huge Island, Koopa; Cool, Cool Mountain's slide, the penguin and the
    slider manager; the Princess's Secret Slide, its star). Resident: what
    race_timer.inc calls at our player's goal on the slide (coop_wr_slide_star),
-   the race's state (s_wr, 32 bytes) and the helpers the copies share. Its hooks: the racers' behavior (daRNk_c,
+   the race's state (s_wr, 36 bytes) and the helpers the copies share. Its hooks: the racers' behavior (daRNk_c,
    daRFlag_c in ov062, daPgRcer_c in ov019) in each frame of their level, its
    first two words kept to run the retail body. Nothing in the ITCM. */
 #include "game/actors/npc/koopa_the_quick.h"
@@ -196,6 +196,7 @@ static struct {
     u8 choiceSet, choiceKeep;
     u8 meCheat;      /* (the penguin) our player took the shortcut or fell */
     s32 fall;        /* ...its fall, as check_fall_cheat counts it */
+    u16 touchClk;    /* (x191, Koopa) the clock as the first player at the flag touched it (shared: 1) */
 } s_wr;
 
 static daPly_c *coop_wr_me(void) { return coop_world_player(coop_world_me()); }
@@ -339,7 +340,7 @@ static void coop_wr_retell(void) {
     coop_world_give(s_wr.wid, (u8)coop_world_me());
     coop_wr_send_clk(COOP_WR_C_START, s_wr.launcher, s_wr.startClk);
     if (s_wr.shared)
-        coop_wr_send_clk(COOP_WR_C_TOUCH, s_wr.launcher, s_wr.startClk);
+        coop_wr_send_clk(COOP_WR_C_TOUCH, s_wr.launcher, s_wr.touchClk); /* (x191: its time, Koopa's race's) */
     if (s_wr.result != 0xff)
         coop_wr_send(COOP_WR_C_RESULT, &s_wr.result, 1);
     WRST(20);

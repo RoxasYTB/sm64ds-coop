@@ -1087,20 +1087,28 @@ static void coop_b1_kids(const daKpaFire_c *f, u32 u0) {
         r = (k = coop_b1_bowser()) != 0 ? (u8)k->get_mouth_fire_row() : 0;
     for (; u0 != fBase_c::m_root_unique_id; u0++) {
         dActor_c *c = dActor_c::find_with_id(u0);
-        if (c != 0 && c->actor_id_value == PROFILE_KOOPAFIRE)
+        if (c != 0 && c->actor_id_value == PROFILE_KOOPAFIRE) {
             ((daKpaFire_c *)c)->m_sound_id = (s32)r;
+            c->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER; /* (from its first frame: coop_b1_fire) */
+        }
     }
 }
 /* his fire's behavior (daKpaFire_c, its vtable's: coop_b1_hooks). Its draws were each console's own: its flight,
    its splits, its bounces, its falls, its coins (g_actor_rng), and its scatter aimed at each console's closest
    player (G12's Sky: 580 apart, on one side only 1.9 s). In a session they come from its own seed: its number
    (coop_b1_fire_id), its kind and its age; its closest player is his target, his decider's: the scatter's aim,
-   and a burnt-out fire's cap for a Yoshi (G7a 27/12, the coordinator's 17:42: overlay only) */
+   and a burnt-out fire's cap for a Yoshi (G7a 27/12, the coordinator's 17:42: overlay only).
+   Its flames are particles only (its render nothing, its shadow drawn in its update): retail's draws them on any
+   screen, its profile's one clip flag (CLIP_RENDER) stopping a render with nothing in it. Here that flag gave it
+   the session's view (coop_sync_cull): out of a camera's reach (3 072 at two) its update there started no
+   particle (coop_fx_hide), its fire alive, a burning one 72 to 152 from its flame on the other screen (BOT-S6's
+   l65 Sky, x7: 156/157 on one side only 3.2 to 3.5 s). So it goes: every fire's flames on every screen, as retail's */
 static s32 coop_b1_fire(dActor_c *a) {
     daKpaFire_c *f = (daKpaFire_c *)a;
     int was;
     u32 id, u0;
     s32 r;
+    a->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER;
     if (!s_b1.on)
         return f->daKpaFire_c::behavior(); /* (retail's: a call by its name, not through the vtable) */
     id = coop_b1_fire_id(f);

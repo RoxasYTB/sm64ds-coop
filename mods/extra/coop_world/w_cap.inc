@@ -214,7 +214,10 @@ static void coop_wcap_class_ev(dActor_c *a, const CoopWorldEv *e) {
         return;
     if (a->actor_id_value != PROFILE_OBJ_MARIO_CAP) { /* a flower, a feather */
         if (e->arg[0] == COOP_WCAP_EV_GONE && !a->should_be_killed) {
-            a->small_poof_dust();
+            if (a->actor_id_value == PROFILE_FEATHER) /* (WP-K 29/12, x96) what its taker's screen shows: a feather's
+                sparkle (wing_feather.cpp's touch: PTCL_ITEM_VANISH), a flower none (check_pickup). A puff before, here
+                alone, on every screen but its taker's */
+                ParticleFx::EffectSystem::new_simple(PTCL_ITEM_VANISH, a->m_pos.x, a->m_pos.y, a->m_pos.z);
             coop_sync_kill(a); /* (taken by its sender while on our Yoshi's tongue or in its mouth: it goes once let go,
                 swallowed there as the base game's; killed at once, that Yoshi's pointer to it dangled. G7b, 27/12) */
         }

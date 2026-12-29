@@ -24,6 +24,7 @@
 extern u8 *g_running_kuppa_script;
 extern u16 g_kuppa_script_frame;
 extern u8 g_game_mode;
+extern u8 g_level_entry_band;
 extern u8 s_cutscene_ending_mario_fall[], s_cutscene_ending_mario_land[], s_cutscene_ending_mario_land_hold[];
 extern u8 s_cutscene_ending_mario_land_closeup[], s_cutscene_ending_start_music[], s_cutscene_ending_stars_free_peach[];
 extern u8 s_cutscene_ending_peach_descends[], s_cutscene_ending_mario_to_peach[];
@@ -504,6 +505,8 @@ static void coop_fin_cast(int fin) {
     coop_fin_list(fin & 15, fin >> 4 & 3);
     for (h = 0, rt->finCh = 0; h < s_fin.n; h++)
         rt->finCh |= s_fin.ch[h] << 2 * s_fin.aid[h];
+    g_level_entry_band = 0; /* (the credits' clock and Wet-Dry World's water: else as high as each one jumped into the last
+                               painting or hole, one screen's clock faster than another's, x202) */
     coop_fin_born();
     coop_fin_files();
     coop_fin_scripts(1);

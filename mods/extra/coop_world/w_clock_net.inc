@@ -375,6 +375,8 @@ static void WCN(ask)(void) {
    coop_wclk_ttc_band); the frames they stood for its band */
 static u8 s_ttc_go, s_ttc_late, s_ttc_band;
 static u16 s_ttc_wait;
+#include "game/game_mode.h" /* (GAME_MODE_CASTLE_FALL: the ending and its credits) */
+extern unsigned char g_game_mode;
 /* (TTC's net alone) the belts' behavior (daObjCtMecha04_c, CT_MECHA04L and
    04S: slot 6 of its class's vtable, in ov065's .data, loaded and unloaded
    with this overlay, TTC's: our frame sets it again at each load). Out of
@@ -417,7 +419,9 @@ static void coop_wclk_ttc_wait(void) {
     }
     if (!s_ttc_go) {
         s_ttc_go = 1;
-        if (g_coop_wclk_bh == 1 && !(coop_native() && coop_wclk_band_others(1)))
+        /* (the credits' scene there: each console plays it by itself from its first frame, its band the same for all,
+           coop_fin_cast; a guest waited 3 s, its mechanisms that late behind the host's till the scene's end, x202) */
+        if (g_coop_wclk_bh == 1 && (g_game_mode == GAME_MODE_CASTLE_FALL || !(coop_native() && coop_wclk_band_others(1))))
             g_coop_wclk_bh = 0;
     }
     if (g_coop_wclk_bh == 1 && (++s_ttc_wait > COOP_WCLK_BAND_WAIT || (s_w.on && s_w.authMask != 0xff && s_w.auth == (s_w.s.me & 3)) ||

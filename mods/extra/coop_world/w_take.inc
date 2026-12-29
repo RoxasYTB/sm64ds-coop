@@ -32,6 +32,7 @@
 #define COOP_WTAKE_BOOK 8               /* (a power of 2) */
 #define COOP_WTAKE_MINE 4
 #define COOP_WTAKE_ASK  0xff            /* (arg[1] of an ask: no one has it yet; of a verdict: no one, it is dead) */
+#define COOP_WTAKE_MOUTH 0x60000        /* (MFLAG_YOSHI_MOUTH_A | MFLAG_YOSHI_MOUTH_B: on a tongue, in a mouth) */
 unsigned int death_table_get_bit(int id); /* (stage_scene.cpp: this level's row) */
 typedef struct CoopWTake {
     u32 uid;     /* its copy's unique_id at the authority (0: none there) */
@@ -93,8 +94,11 @@ static void coop_wtake_class(const CoopWorldEv *e) {
        collect counts it */
     if (e->arg[1] < 4 && *(const u16 *)(e->arg + 2) != 0xffff && (sl = s_w.s.slot[e->arg[1]]) - 1 < 3u)
         g_num_coins[sl] = (short)*(const u16 *)(e->arg + 2);
-    if (a == 0)
-        return;
+    if (a == 0 || (e->arg[1] == coop_world_me() && (a->m_flags & COOP_WTAKE_MOUTH)))
+        return; /* (WP-K 29/12, x98) ours, on our Yoshi's tongue or in its mouth (licked while our ask waited for this
+                   verdict): its swallow pays it, as the base game's (coop_world_egg). Paid here, on_turn_into_egg killed
+                   it under the mouth's pointer (kill_and_track_in_death_table: no actor's end clears m_obj_in_mouth),
+                   and the swallow paid it again out of a freed actor */
     s_wtake_n = e->arg[4]; /* (coop_take_in's: coop_wps_red_next) */
     if (coop_take_in(a, e->arg[1]))
         return;
@@ -180,7 +184,8 @@ extern "C" int coop_world_take(dActor_c *a) {
     m = coop_wtake_mine(w, 0);
     if (m != 0)
         return m->won; /* (ours, the next touches too, with nothing more sent; asked or lost: nothing as long) */
-    for (aid = 0; aid < 4 && !near; aid++) {
+    for (aid = (a->m_flags & COOP_WTAKE_MOUTH) ? 4 : 0; aid < 4 && !near; aid++) { /* (x99: on our Yoshi's tongue or in
+        its mouth, coop_wtake_frame's: its take free, the others not looked at; WP-Y puts no coin in a copy's mouth) */
         daPly_c *p = aid == me ? 0 : coop_world_player(aid);
         if (p != 0) {
             s32 dx = p->m_pos.x - a->m_pos.x, dy = p->m_pos.y - a->m_pos.y, dz = p->m_pos.z - a->m_pos.z;
@@ -217,6 +222,7 @@ static void coop_world_take_in(const CoopWorldEv *e) {
 /* each frame (coop_world_pkg_frame) */
 static void coop_wtake_frame(void) {
     int k;
+    dActor_c *x = g_players[0] != 0 ? g_players[0]->m_obj_in_mouth : 0;
     for (k = 0; k < COOP_WTAKE_MINE; k++)
         if (s_wt.mine[k].t != 0)
             s_wt.mine[k].t--;
@@ -224,6 +230,15 @@ static void coop_wtake_frame(void) {
         s_wtake_lvl = g_current_sublevel;
         MI_CpuClear8(&s_wt, sizeof(s_wt));
     }
+    /* (WP-K 29/12, x99) a coin our Yoshi's tongue took: its take out now, free (an ask's verdict could not take it
+       back from the mouth). The tongue's catch (check_tongue_hit, take_into_mouth) and the swallow that pays it
+       (player_turn_mouthful_into_egg, coop_world_egg) never went through coop_world_take, and WP-Y leaves coins to
+       the takes (coop_wpy_skip): the others' copy stood where it was till its KILL, some 0.6 s, went with no
+       sparkle, and its taker's coins came with its blob, up to 2.5 s on. Now they end it as any take of another's
+       (coop_take_in: its sparkle, a red one's number), its taker's count with it. Each frame it is in the mouth: our
+       line (COOP_WTAKE_HOLD frames) sends it once; the swallow comes 8 frames after the tongue's return */
+    if (x != 0 && (u32)(x->actor_id_value - PROFILE_COIN) < 3u)
+        coop_world_take(x);
 }
 /* (WP-K, 28/12) a born coin's snapshot (classes.inc's COIN and BLUE_COIN lines): the common position one, then its
    horizontal speed (units a frame). spawn_coins gives each coin of a burst its own course and speed once made (a

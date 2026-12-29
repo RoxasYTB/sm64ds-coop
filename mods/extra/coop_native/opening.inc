@@ -44,7 +44,7 @@ extern u8 *g_running_kuppa_script;
 #define COOP_YOSHI_PALETTE_STEP 2 /* m_vs_yoshi_material_param per colour (daPly_c::render) */
 #define COOP_ACTOR_RENDER_SLOT 9 /* an actor's render() in its vtable */
 typedef s32 (*CoopRenderFn)(daPly_c *);
-static CoopRenderFn s_player_render_original;
+extern "C" s32 _ZN7daPly_c6renderEv(daPly_c *); /* daPly_c::render */
 static int coop_opening_on_roof(void) {
     const u8 *s = g_running_kuppa_script;
     return s == s_cutscene_intro_peach_letter || s == s_cutscene_intro_peach_fly_to_pipe ||
@@ -91,12 +91,12 @@ static s32 coop_player_render(daPly_c *p) {
     if (p->m_player_no != 0 && coop_script_player(p)) {
         u8 no = p->m_player_no;
         p->m_player_no = 0;
-        r = s_player_render_original(p);
+        r = _ZN7daPly_c6renderEv(p);
         p->m_player_no = no;
         return r;
     }
     if (p != coop_roof_yoshi())
-        return s_player_render_original(p);
+        return _ZN7daPly_c6renderEv(p);
     me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
     n = coop_roof_sleepers(me);
     home = p->m_pos;
@@ -109,24 +109,23 @@ static s32 coop_player_render(daPly_c *p) {
         p->m_pos = at;
         p->m_vs_yoshi_material_param = colour + (aid - me) * COOP_YOSHI_PALETTE_STEP; /* (render adds our aid's) */
         p->update_player_matrices();
-        r = s_player_render_original(p);
+        r = _ZN7daPly_c6renderEv(p);
     }
     p->m_pos = home;
     p->m_vs_yoshi_material_param = colour;
     p->update_player_matrices();
     return r;
 }
-/* each frame (coop_native_frame): daPly_c's vtable (ov002 .data, reloaded with it), while our player is one. Between two
-   levels g_players[0] is still the last level's, its memory given back (the next level's start clears it): another
-   actor's vtable read there gave its render for the players', and this console drew none any more, its own included
-   (BOT-S6's x145: the credits and the farewell without the heroes, on three consoles out of four) */
-extern "C" char _ZTV7daPly_c[];
+/* each frame (coop_native_frame): daPly_c's vtable (ov002 .data, reloaded with it), or a package's copy of it. Only while
+   that is what g_players[0] has: our player destroyed (the ending's cake, a level left) it is still there, in memory given
+   back, with another actor's vtable or none. Its render kept from there for the players' (daPly_c::render is called by its
+   name now), this console drew no player any more, its own included, until it was turned off (BOT-S6's x145: the credits
+   and the farewell without the heroes, on three consoles out of four) */
 static void coop_player_render_hook(void) {
-    CoopRenderFn *vt = (CoopRenderFn *)(void *)(_ZTV7daPly_c + 8);
-    if (g_players[0] == 0 || *(CoopRenderFn **)(void *)g_players[0] != vt)
-        return; /* (a package's copy of it, coop_b1_fly_beside: made from this one, done already) */
-    if (vt[COOP_ACTOR_RENDER_SLOT] != coop_player_render) {
-        s_player_render_original = vt[COOP_ACTOR_RENDER_SLOT];
+    CoopRenderFn *vt;
+    if (g_players[0] == 0)
+        return;
+    vt = *(CoopRenderFn **)(void *)g_players[0];
+    if ((u32)vt >> 24 == 2 && vt[COOP_ACTOR_RENDER_SLOT] == _ZN7daPly_c6renderEv)
         vt[COOP_ACTOR_RENDER_SLOT] = coop_player_render;
-    }
 }

@@ -1387,12 +1387,14 @@ extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's,
     if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
         s_fxev |= (u8)bits;
 }
+#pragma section coop_ov002 begin /* (l69: its one caller is player_states.cpp, OV002's) */
 extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
     if (s_echo)
         return;
     ParticleFx::running_sliding_dust_at(x, y, z);
     coop_fx_mark(COOP_FXEV_DUST);
 }
+#pragma section coop_ov002 end
 extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
     if (s_echo)
         return;

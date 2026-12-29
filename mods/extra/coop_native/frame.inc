@@ -817,7 +817,8 @@ extern "C" int coop_sync_step(void) {
         coop_meet_cool();
         return 0;
     }
-    if (!coop_is_active() || (!coop_sync_all_seen() && F > 90)) {
+    if (!coop_is_active() || (!s_four && !coop_sync_all_seen() && F > 90)) { /* (4-player mode: the unseen go alone,
+                                                                                 coop_sync_any_gone, B 29/12) */
         coop_sync_end(2);
         coop_meet_cool();
         return 0;

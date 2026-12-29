@@ -510,9 +510,17 @@ static int coop_sync_any_gone(void) { /* the session ends (4-player mode: one le
     int k;
 #if COOP_NOLS
     if (s_four) { /* (no lockstep: one lost goes now, the others play on: coop_sync_drop) */
-        for (k = 0; k < s_sync.nm; k++)
-            if (s_sync.m[k].lost && s_sync.m[k].endF < 0) {
-                s_sync.m[k].endF = s_sync.m[k].last;
+        CoopSyncMember *pm;
+        /* (B 29/12, night review) one never seen here by our 91st frame goes alone too (frame.inc's end of all is the
+           2-player mode's now). It ended the session of all: a newcomer that never came (its START in its pending start,
+           off), every member apart 6 s. One of ours that left as we went over (pre: counted as seen) stayed for good,
+           never seen nor lost (its records not this session's): its ack held our records' last at 8, and the level's
+           others were never in a session with us till we left it (the plan wants two runners or none). Its counters
+           parked (keeps, 0 here till now: a last record's alone sets it, with endF): back with it, never folded */
+        for (pm = s_sync.m; pm < s_sync.m + s_sync.nm; pm++)
+            if ((pm->lost || (!pm->seen && s_sync.F > 90)) && pm->endF < 0) {
+                pm->keeps = (u8)!pm->lost;
+                pm->endF = pm->last;
                 g_coop_nols_st[6]++;
             }
         return 0;

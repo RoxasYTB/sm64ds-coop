@@ -345,12 +345,12 @@ extern "C" int coop_hud_coins(void) {
    counted twice once we met again, ours and the keeper's fold, more red
    coins than there are (one more past 8 froze both consoles, seen on real
    hardware). So they stay with the players who stay, as when we
-   leave the course, and ours go once one of them is seen past our last
-   frame (its keeper took them there: coop_give_step); if no one is seen
+   leave the course, and ours go once one of them says it folded them
+   (its keeper took them there: coop_give_step); if no one is seen
    staying (all on their way out), they go with us. Returns COOP_SESS_KEEPS's
    bit; sets our last record's s_end_ran. */
 static struct {
-    s16 D, coins;            /* the frame our last record lets us go at, low bits (coop_sync_drop); our counters then */
+    s16 coins;               /* our counters at our last record */
     s8 red, stars;
     u8 on, mask, epoch, gen; /* the players seen staying, by aid; the session */
 } s_give;
@@ -374,7 +374,6 @@ static int coop_counters_leave(void) {
         return 1;
     s_give.on = 1;
     s_give.mask = (u8)mask;
-    s_give.D = (s16)(o->last + 1);
     s_give.epoch = s_sync.epoch;
     s_give.gen = s_sync_generate;
     s_give.coins = g_num_coins[0];
@@ -383,13 +382,16 @@ static int coop_counters_leave(void) {
     return 0;
 }
 /* Each frame from there (our wipe, the next level): a player seen staying
-   that ran the frame our record lets us go at folded ours into its keeper's
-   (its truth's frame, own.f; a last record says if the leavers of the
-   frame after it went too, s_end_ran); one that left before it, or went
-   elsewhere, did not. Ours go at the first (what we had then: we may have
-   met others since, another session's ends come and go), stay once none is
-   left (all left with us: a fall of two at once), or once the game started
-   them over (we went on to another course). */
+   that folded ours into its keeper's says so (its records' x->wxf bit 4 +
+   our aid, coop_fold_slot's s_folded; WP-S 29/12, x118: with no lockstep
+   its frame was no proof, our F and its own 2 to 4 apart: one 2-player
+   stayer, its F late, folded ours and ended its session at a frame under
+   ours, we kept them too, twice on both HUDs once we met again, the 100
+   coins' star early); one that left without, or went elsewhere, did not.
+   Ours go at the first (what we had then: we may have met others since,
+   another session's ends come and go), stay once none is left (all left
+   with us: a fall of two at once), or once the game started them over (we
+   went on to another course). */
 static void coop_give_step(void) {
     const CoopRuntime *rt = COOP_RT;
     int a, lv;
@@ -406,10 +408,7 @@ static void coop_give_step(void) {
             continue;
         r = coop_recv_4_link_step(a);
         if (r->magic == 'L' && r->epoch == s_give.epoch && COOP_GEN(r->sess) == s_give.gen && (rt->connectedMask >> a & 1)) {
-            /* (the last frame whose leavers it let go: its truth's, own.f;
-               in its last record one more if it says so, x->wxf bit 1) */
-            s16 ran = (s16)(r->own.f + ((r->sess & 3) == 0 && (coop_recv_4_x(a)->wxf >> 1 & 1)));
-            if ((s16)(ran - s_give.D) >= 0) {
+            if (coop_recv_4_x(a)->wxf >> 4 >> (coop_get_local_aid() & (COOP_MAX_PLAYERS - 1)) & 1) {
                 coop_log(322, a, g_num_coins[0], g_num_red_coins[0] * 10 + g_num_stage_stars[0]);
                 g_num_coins[0] = (short)(g_num_coins[0] > s_give.coins ? g_num_coins[0] - s_give.coins : 0);
                 g_num_red_coins[0] = (s8)(g_num_red_coins[0] > s_give.red ? g_num_red_coins[0] - s_give.red : 0);

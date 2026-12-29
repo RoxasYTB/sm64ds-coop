@@ -67,6 +67,11 @@ _ZN10coop_b1_4014coop_b1_ring_aEP7daKpa_c
 +coop_g7a_mole_route
 +coop_g7b_kill_by_attack
 +coop_g7b_fwd
+# coop_native/voice.inc (x137): player_states.cpp's sound calls (ARM BLs) land on them, each on to its retail ARM
+# target by a B (its arguments, stack and return untouched)
++coop_vo
++coop_b0
++coop_b0p
 # FX_MUL's long multiply inline (Thumb has none): w_wpl_core.inc's wpl_mul (WP-L), coop_cannon.cpp's aim step (WP-C)
 +wpl_mul
 +coop_cannon_aim_step

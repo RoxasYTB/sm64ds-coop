@@ -1304,7 +1304,9 @@ int coop_music_back(daPly_c *p);
 void coop_talk_bgm(daPly_c *p);
 bool coop_ground_sub(u32 a, u32 b, u32 c, fx32 d, int e);
 int coop_alarm_long(u32 h, u32 a, u32 b, const FxVec3 &pos, s16 e);
-u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos); /* sm64ds-coop (x137): Audio::play_char_voice, ours told to our copies (coop_native/voice.inc) */
+extern "C" u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos); /* sm64ds-coop (x137): Audio::play_char_voice, ours told to our copies (coop_native/voice.inc) */
+extern "C" void coop_b0(u32 id, const FxVec3 &pos); /* sm64ds-coop (x137): Audio::play_bank0, ours told (coop_native/voice.inc) */
+extern "C" void coop_b0p(int arc, int id, const FxVec3 *pos, int pitch); /* (x137) sound_play_at_with_pitch: the steps */
 
 
 class dFdColor_c;
@@ -1817,10 +1819,10 @@ void daPly_c::change_anim_script(unsigned int script_id) {
         this->m_root_motion_mode = 1;
         break;
     case 2:
-        Audio::play_bank0(NCS_SE_PT_OP_LETSGO_M, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_OP_LETSGO_M, m_cam_space_pos);
         break;
     case 4:
-        Audio::play_bank0(NCS_SE_PT_OP_CASTLE_W, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_OP_CASTLE_W, m_cam_space_pos);
         break;
     default:
         break;
@@ -1913,7 +1915,7 @@ int daPly_c::play_bank3_sound(unsigned char *params, int beginFrame, int end_fra
 
 int daPly_c::play_bank0_sound(unsigned char *params, int beginFrame, int end_frame) {
     unsigned int v = read_unaligned_int(params);
-    Audio::play_bank0(v, m_cam_space_pos);
+    coop_b0(v, m_cam_space_pos);
     return 1;
 }
 
@@ -2938,7 +2940,7 @@ void daPly_c::spawn_mega_footstep() {
         coop_particle_simple(PTCL_HEAVY_STEP, out.x, out.y, out.z);
     }
 
-    Audio::play_bank0(NCS_SE_PT_BIG_WALK, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_BIG_WALK, m_cam_space_pos);
 
     if (m_is_in_shallow_water != 0 && m_is_underwater == 0) {
         new_id = coop_new_check_water_ripple(m_particle1, PTCL_HEAVY_STEP_RIPPLE,
@@ -4019,7 +4021,7 @@ void daPly_c::start_wall_bonk(int dmg) {
     FxVec3 offset;
     Vector316 vec;
 
-    Audio::play_bank0(NCS_SE_PT_WALL_HIT, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_WALL_HIT, m_cam_space_pos);
     m_angle.y = m_prev_angle.y;
     m_angle.z = 0;
     m_angle.x = m_angle.z;
@@ -4508,14 +4510,14 @@ void daPly_c::play_landing_sound_once() {
         return;
     this->m_land_sound_played = 1;
     if (this->m_is_metal) {
-        Audio::play_bank0(NCS_SE_PT_METAL_LAND, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_METAL_LAND, m_cam_space_pos);
         return;
     }
     if (this->m_is_mega) {
-        Audio::play_bank0(NCS_SE_PT_BIG_LAND, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_BIG_LAND, m_cam_space_pos);
         return;
     }
-    Audio::play_bank0(this->m_ground_sound_type + NCS_SE_PT_LAND_NOCODE, m_cam_space_pos);
+    coop_b0(this->m_ground_sound_type + NCS_SE_PT_LAND_NOCODE, m_cam_space_pos);
 }
 
 /* The states of Super Mario 64's spline animation. The ends of a path
@@ -5544,7 +5546,7 @@ int daPly_c::st_stuck_in_ground_main() {
         dExtAnmModel_c *anim = m_models.m_body_models[this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0)];
         if (anim->will_hit_frame(s_stuck_in_ground_pop_out_frames[m_state_step])) {
             spawn_stuck_in_ground_particles();
-            Audio::play_bank0(NCS_SE_PT_OUT_OF_GROUND, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_OUT_OF_GROUND, m_cam_space_pos);
         }
     }
         if (this->finished_anim()) {
@@ -5585,7 +5587,7 @@ int daPly_c::st_stuck_in_ground_init() {
     release_held_actor();
     unsigned char idx = m_state_step;
     this->set_anim(s_stuck_in_ground_start_anims[idx], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
-    Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_SINK_NOCODE, m_cam_space_pos);
+    coop_b0(m_ground_sound_type + NCS_SE_PT_SINK_NOCODE, m_cam_space_pos);
     spawn_stuck_in_ground_particles();
     m_speed.y = 0;
     m_horz_speed = 0;
@@ -5922,7 +5924,7 @@ int daPly_c::st_dead_hit_main() {
             t = m_state_step & HURT_SOURCE_MASK;
             if (t == 0 || t == HURT_SOURCE_EFFECT)
                 drop_star();
-            Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
+            coop_b0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
             coop_vo(m_character, NCS_SE_VO_FALL_BUT, m_cam_space_pos);
             m_state_arg = 1;
         }
@@ -6349,7 +6351,7 @@ int daPly_c::st_teleport_main() {
             m_opacity = 0;
             coop_warp_snap(this); /* sm64ds-coop: g_camera->snap_to_player(), for this console's player only */
             coop_vo(m_character, NCS_SE_VO_PRESSED, m_cam_space_pos);
-            Audio::play_bank0(NCS_SE_PT_WARP, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_WARP, m_cam_space_pos);
             m_state_step = 1;
         }
         break;
@@ -6402,7 +6404,7 @@ int daPly_c::st_teleport_init() {
     m_state_step = 0;
     m_horz_speed = 0;
     this->set_anim(PLAYER_ANIM_WAIT, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
-    Audio::play_bank0(NCS_SE_PT_WARP, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_WARP, m_cam_space_pos);
     return 1;
 }
 
@@ -6688,7 +6690,7 @@ void daPly_c::update_level_enter_fall() {
     {
         int model = this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[model]->will_hit_frame(0)) {
-            Audio::play_bank0(NCS_SE_PT_ROLL, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_ROLL, m_cam_space_pos);
         }
     }
 
@@ -7249,13 +7251,13 @@ int daPly_c::update_door_reward() {
             }
             switch (this->create_param) {
             case PLAYER_CHAR_MARIO:
-                Audio::play_bank0(NCS_SE_PT_DEBUT_MARIO, m_cam_space_pos);
+                coop_b0(NCS_SE_PT_DEBUT_MARIO, m_cam_space_pos);
                 break;
             case PLAYER_CHAR_LUIGI:
-                Audio::play_bank0(NCS_SE_PT_DEBUT_LUIGI, m_cam_space_pos);
+                coop_b0(NCS_SE_PT_DEBUT_LUIGI, m_cam_space_pos);
                 break;
             case PLAYER_CHAR_WARIO:
-                Audio::play_bank0(NCS_SE_PT_DEBUT_WARIO, m_cam_space_pos);
+                coop_b0(NCS_SE_PT_DEBUT_WARIO, m_cam_space_pos);
                 break;
             }
         } else {
@@ -7469,7 +7471,7 @@ int daPly_c::update_boo_cage_shrink() {
             this->m_state_step = PLAYER_NOCTRL_STEP_BOO_CAGE_FALL;
             this->m_vert_accel = -FX32_CONST(4);
             m_angle.x = DEG(90);
-            Audio::play_bank0(NCS_SE_PT_KAGO, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_KAGO, m_cam_space_pos);
         }
     }
     return 0;
@@ -7494,7 +7496,7 @@ int daPly_c::update_boo_cage_rise() {
     if (this->is_anim(PLAYER_ANIM_ROLL) != 0) {
         mid = this->get_body_model_id((create_param) & PLAYER_PARAM_CHAR_MASK, 0);
         if (m_models.m_body_models[mid]->will_hit_frame(0) != 0) {
-            Audio::play_bank0(NCS_SE_PT_ROLL, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_ROLL, m_cam_space_pos);
         }
     }
     return 0;
@@ -7853,7 +7855,7 @@ void daPly_c::start_boo_cage_jump() {
     this->m_is_body_clsn_enabled = 0;
     if (this->m_is_airborne) {
         this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
-        Audio::play_bank0(NCS_SE_PT_ROLL, this->m_cam_space_pos);
+        coop_b0(NCS_SE_PT_ROLL, this->m_cam_space_pos);
     } else {
         this->set_anim(PLAYER_ANIM_2JMP1, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
         this->play_jump_sound(0);
@@ -8579,9 +8581,9 @@ int daPly_c::play_climb_step_sound() {
         unsigned char f = m_state_arg;
         if (f != 0) return f;
         if (m_climb_clsn->flags & DCC_TREE) /* a tree */
-            Audio::play_bank0(NCS_SE_PT_TREE_UP, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_TREE_UP, m_cam_space_pos);
         else
-            Audio::play_bank0(NCS_SE_PT_POLE_UP, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_POLE_UP, m_cam_space_pos);
         m_state_arg = 1;
         return 1;
     }
@@ -9305,7 +9307,7 @@ int daPly_c::st_metal_water_water_main() {
             m_terminal_velocity = -FX32_CONST(75);
         }
         if (m_is_airborne == 0) {
-            Audio::play_bank0(NCS_SE_PT_METAL_LAND_W, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_METAL_LAND_W, m_cam_space_pos);
             FxVec3 pos = m_pos;
             if (m_is_mega != 0) {
                 pos.y += FX32_CONST(25);
@@ -9346,7 +9348,7 @@ int daPly_c::st_metal_water_water_init() {
     } else {
         this->set_anim(PLAYER_ANIM_LAND, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     }
-    Audio::play_bank0(NCS_SE_PT_METAL_JUMP_W, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_METAL_JUMP_W, m_cam_space_pos);
     m_state_work = 0;
     return 1;
 }
@@ -9414,7 +9416,7 @@ int daPly_c::st_metal_water_ground_main() {
                 0 ||
             m_models.m_body_models[this->get_body_model_id((unsigned char)create_param, 0)]->will_hit_frame(
                 PLY_FOOTSTEP_FRAME_B) != 0) {
-            sound_play_at_with_pitch(0, NCS_SE_PT_METAL_WALK_W, &m_cam_space_pos, m_horz_speed);
+            coop_b0p(0, NCS_SE_PT_METAL_WALK_W, &m_cam_space_pos, m_horz_speed);
         }
     }
     advance_anims();
@@ -9507,7 +9509,7 @@ void daPly_c::start_paddle_stroke1() {
     m_state_step = PLAYER_SWIM_STEP_STROKE1;
     m_state_timer = 15;
     m_state_work &= 0xfe;
-    Audio::play_bank0(NCS_SE_PT_SWIM_HAND, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_SWIM_HAND, m_cam_space_pos);
 }
 
 /* Pitch against the floor or ceiling, roll from m_angle_x_speed. */
@@ -9800,7 +9802,7 @@ int daPly_c::st_swim_main() {
             this->set_anim(PLAYER_ANIM_SWIM, PLAYER_ANIM_FLAG_LOOP, FX32_ONE, 0);
             if (m_models.m_body_models[this->get_body_model_id((unsigned char)create_param, 0)]->will_hit_frame(
                     0) != 0) {
-                Audio::play_bank0(NCS_SE_PT_SWIM_FOOT, m_cam_space_pos);
+                coop_b0(NCS_SE_PT_SWIM_FOOT, m_cam_space_pos);
             }
         } else {
             start_paddle_stroke2();
@@ -9879,7 +9881,7 @@ int daPly_c::st_swim_main() {
         }
         if (m_models.m_body_models[this->get_body_model_id((unsigned char)create_param, 0)]->will_hit_frame(0) !=
             0) {
-            Audio::play_bank0(NCS_SE_PT_SWIM_FOOT, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_SWIM_FOOT, m_cam_space_pos);
         }
         break;
     case PLAYER_SWIM_STEP_THROW:
@@ -10022,7 +10024,7 @@ int daPly_c::update_swim_water_surface() {
     if (is_head_underwater() == 0) {
         if (m_state_arg == 0) {
             m_state_arg |= 1;
-            Audio::play_bank0(NCS_SE_PT_FACE_UP, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_FACE_UP, m_cam_space_pos);
             m_particle1 = 0;
         }
         spawn_water_surface_effect(m_prev_vert_speed);
@@ -10452,7 +10454,7 @@ int daPly_c::st_ceiling_grate_main() {
             anim.speed = spd;
         }
         if (this->finished_anim() != 0) {
-            Audio::play_bank0(NCS_SE_PT_UNTEI, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_UNTEI, m_cam_space_pos);
             if (g_controller_inputs[g_active_player_slot].mag != 0) {
                 m_state_work ^= 1;
                 this->set_anim(s_ceiling_grate_anims[(m_state_work & 1) + 2], PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
@@ -10973,7 +10975,7 @@ int daPly_c::st_ledge_grab_main() {
         int id = this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0);
         dExtAnmModel_c *anim = m_models.m_body_models[id];
         if (anim->will_hit_frame(ANIM_HANG_JUMP_UP_LAND_SOUND_FRAME))
-            Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_LAND_NOCODE, m_cam_space_pos);
+            coop_b0(m_ground_sound_type + NCS_SE_PT_LAND_NOCODE, m_cam_space_pos);
     }
     advance_anims();
     return 1;
@@ -11178,7 +11180,7 @@ int daPly_c::st_crawl_main() {
             dExtAnmModel_c *anim = m_models.m_body_models[id];
             if (anim->will_hit_frame(PLY_CRAWL_STEP_FRAME_A) ||
                 m_models.m_body_models[this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0)]->will_hit_frame(PLY_CRAWL_STEP_FRAME_B)) {
-                Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_CRAWL_NOCODE, m_cam_space_pos);
+                coop_b0(m_ground_sound_type + NCS_SE_PT_CRAWL_NOCODE, m_cam_space_pos);
             }
             int shifted = m_horz_speed >> 2;
             dExtFrameCtrl_c &anim3 = *m_models.m_body_models[get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0)];
@@ -11677,7 +11679,7 @@ void daPly_c::update_carry_walk_anim(u32 param) {
         return;
     }
 
-    sound_play_at_with_pitch(0, m_ground_sound_type + NCS_SE_PT_WALK_NOCODE, &m_cam_space_pos, m_horz_speed);
+    coop_b0p(0, m_ground_sound_type + NCS_SE_PT_WALK_NOCODE, &m_cam_space_pos, m_horz_speed);
 
     state = m_ground_sound_type;
     target = -1;
@@ -11871,7 +11873,7 @@ int daPly_c::st_wait_main() {
                                    ->will_hit_frame(ANIM_MARIO_TAPWAIST_FRAME_A) ||
                                m_models.m_body_models[this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0)]
                                    ->will_hit_frame(ANIM_MARIO_TAPWAIST_FRAME_B)) {
-                        Audio::play_bank0(NCS_SE_PT_MARIO_TAPWAIST, m_cam_space_pos);
+                        coop_b0(NCS_SE_PT_MARIO_TAPWAIST, m_cam_space_pos);
                     }
                     break;
                 }
@@ -11884,7 +11886,7 @@ int daPly_c::st_wait_main() {
                         int id_e = this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0);
                         dExtAnmModel_c *anim_e = m_models.m_body_models[id_e];
                         if (anim_e->will_hit_frame(ANIM_LUIGI_HANDRUB_FRAME)) {
-                            Audio::play_bank0(NCS_SE_PT_HANDRUB, m_cam_space_pos);
+                            coop_b0(NCS_SE_PT_HANDRUB, m_cam_space_pos);
                         }
                     }
                     break;
@@ -11893,12 +11895,12 @@ int daPly_c::st_wait_main() {
                     int id_f = this->get_body_model_id(x1 & PLAYER_PARAM_CHAR_MASK, 0);
                     dExtAnmModel_c *anim_f = m_models.m_body_models[id_f];
                     if (anim_f->will_hit_frame(ANIM_WARIO_NECK_FRAME)) {
-                        Audio::play_bank0(NCS_SE_PT_WARIO_NECK, m_cam_space_pos);
+                        coop_b0(NCS_SE_PT_WARIO_NECK, m_cam_space_pos);
                     } else if (m_models.m_body_models[this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0)]
                                    ->will_hit_frame(ANIM_WARIO_SHOULDER_FRAME_A) ||
                                m_models.m_body_models[this->get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0)]
                                    ->will_hit_frame(ANIM_WARIO_SHOULDER_FRAME_B)) {
-                        Audio::play_bank0(NCS_SE_PT_WARIO_SHOULDER, m_cam_space_pos);
+                        coop_b0(NCS_SE_PT_WARIO_SHOULDER, m_cam_space_pos);
                     }
                     break;
                 }
@@ -11906,7 +11908,7 @@ int daPly_c::st_wait_main() {
                     int id_i = this->get_body_model_id(x1 & PLAYER_PARAM_CHAR_MASK, 0);
                     dExtAnmModel_c *anim_i = m_models.m_body_models[id_i];
                     if (anim_i->will_hit_frame(ANIM_YOSHI_BOUND_FRAME)) {
-                        Audio::play_bank0(NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
+                        coop_b0(NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
                     }
                     break;
                 }
@@ -12067,7 +12069,7 @@ void daPly_c::play_yoshi_wake_up_effect() {
     if (this->create_param != PLAYER_CHAR_YOSHI)
         return;
     Audio::play_bank0(NCS_SE_PT_YOSSY_BUBBLE, this->m_cam_space_pos);
-    coop_vo(this->m_character, NCS_SE_VO_SLEEP_STOP, this->m_cam_space_pos);
+    Audio::play_char_voice(this->m_character, NCS_SE_VO_SLEEP_STOP, this->m_cam_space_pos);
     off.x = 0;
     off.y = FX32_CONST(30);
     off.z = FX32_CONST(100);
@@ -12831,18 +12833,18 @@ void daPly_c::play_landing_effects() {
                                                            m_pos.x, g_water_height, m_pos.z, 0);
     }
     if (m_sink_depth > FX32_CONST(50)) {
-        Audio::play_bank0(NCS_SE_PT_DEEPSANDWALK, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_DEEPSANDWALK, m_cam_space_pos);
     } else if (m_state_step >= WALK_SLOW_SOUND_FRAMES) {
         if (m_is_metal == 0) {
-            Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_SLOWWALK_NOCODE, m_cam_space_pos);
+            coop_b0(m_ground_sound_type + NCS_SE_PT_SLOWWALK_NOCODE, m_cam_space_pos);
         } else {
-            Audio::play_bank0(NCS_SE_PT_METAL_SLOWWALK, m_cam_space_pos);
+            coop_b0(NCS_SE_PT_METAL_SLOWWALK, m_cam_space_pos);
         }
     } else {
         if (m_is_metal == 0) {
-            sound_play_at_with_pitch(0, m_ground_sound_type + NCS_SE_PT_WALK_NOCODE, &m_cam_space_pos, m_horz_speed);
+            coop_b0p(0, m_ground_sound_type + NCS_SE_PT_WALK_NOCODE, &m_cam_space_pos, m_horz_speed);
         } else {
-            sound_play_at_with_pitch(0, NCS_SE_PT_METAL_WALK_W, &m_cam_space_pos, m_horz_speed);
+            coop_b0p(0, NCS_SE_PT_METAL_WALK_W, &m_cam_space_pos, m_horz_speed);
         }
     }
     if (g_sub_sound_id == NCS_BGM_MUGEN)
@@ -12891,7 +12893,7 @@ int daPly_c::st_bonk_main() {
             }
 
             if (m_state_arg == 0) {
-                Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
+                coop_b0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
                 coop_vo(m_character, NCS_SE_VO_FALL_BUT, m_cam_space_pos);
                 m_state_arg = 1;
             }
@@ -15218,7 +15220,7 @@ void daPly_c::bounce_off(fx32 f) {
     this->change_state(st_jump);
     this->m_speed.y = f;
     coop_vo(this->m_character, NCS_SE_VO_STEP, this->m_cam_space_pos);
-    Audio::play_bank0(NCS_SE_PT_STEP_HIT, this->m_cam_space_pos);
+    coop_b0(NCS_SE_PT_STEP_HIT, this->m_cam_space_pos);
 }
 
 int daPly_c::blow_off_cap() {
@@ -15346,7 +15348,7 @@ int daPly_c::st_hurt_main() {
         update_hurt_knockback();
         m_state_timer = 0;
         if ((m_state_step & 7) >= 2) {
-            Audio::play_bank0((u32)m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
+            coop_b0((u32)m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
             coop_vo(m_character, NCS_SE_VO_FALL_BUT, m_cam_space_pos);
         }
         if (m_hurt_damage != 0) {
@@ -15729,7 +15731,7 @@ int daPly_c::st_swing_player_main() {
             this->m_angle.y += this->m_angle_y_speed;
             if ((this->m_angle_y_speed <= -DEG(1.40625) && before < this->m_angle.y) ||
                 (this->m_angle_y_speed >= DEG(1.40625) && before > this->m_angle.y))
-                Audio::play_bank0(NCS_SE_PT_WARIO_SWING, m_cam_space_pos);
+                coop_b0(NCS_SE_PT_WARIO_SWING, m_cam_space_pos);
         }
         offset.x = 0;
         offset.y = FX32_CONST(50);
@@ -16980,7 +16982,7 @@ int daPly_c::st_slide_kick_main() {
 
 int daPly_c::st_slide_kick_init() {
     extern CourseRandom s_player_rng;
-    Audio::play_bank0(NCS_SE_PT_SIDE_JUMP_ROLL, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_SIDE_JUMP_ROLL, m_cam_space_pos);
     unsigned int r = random_int_internal(&s_player_rng.value);
     coop_vo(m_character, s_slide_kick_voices[(r >> 4) & 1], m_cam_space_pos);
     this->set_anim(PLAYER_ANIM_SLIDING_KICK, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
@@ -17117,7 +17119,7 @@ int daPly_c::st_butt_slide_main() {
         if (m_is_airborne == 0) {
             if (m_land_sound_played == 0) {
                 m_land_sound_played = 1;
-                Audio::play_bank0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
+                coop_b0(m_ground_sound_type + NCS_SE_PT_BOUND_NOCODE, m_cam_space_pos);
             }
             if (m_state_work == 0 && m_floor_normal.y >= SLIDE_BOUNCE_MIN_NORMAL_Y) {
                 m_speed.y = -m_prev_vert_speed / 2;
@@ -17360,7 +17362,7 @@ int daPly_c::st_stomach_slide_init() {
 
 int daPly_c::st_dive_init() {
     extern CourseRandom s_player_rng;
-    Audio::play_bank0(NCS_SE_PT_SIDE_JUMP_ROLL, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_SIDE_JUMP_ROLL, m_cam_space_pos);
     unsigned int r = random_int_internal(&s_player_rng.value);
     coop_vo(m_character, s_dive_voices[(r >> 4) & 1], m_cam_space_pos);
     this->set_anim(PLAYER_ANIM_SLDCT, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
@@ -17522,13 +17524,13 @@ void daPly_c::start_punch_kick_step() {
     }
     coop_vo(m_character, s_punch_kick_voices[idx], m_cam_space_pos);
     if ((m_is_mega) != 0) {
-        Audio::play_bank0(NCS_SE_PT_BIG_PUNCHKICK, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_BIG_PUNCHKICK, m_cam_space_pos);
         return;
     }
     if ((m_punch_kick_step) != 2) {
-        Audio::play_bank0(NCS_SE_PT_PUNCH_SWING, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_PUNCH_SWING, m_cam_space_pos);
     } else {
-        Audio::play_bank0(NCS_SE_PT_KICK_SWING, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_KICK_SWING, m_cam_space_pos);
     }
 }
 
@@ -17724,7 +17726,7 @@ int daPly_c::st_ground_pound_init() {
       anim = PLAYER_ANIM_SU_HIPSR;
   this->set_anim(anim, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
   m_state_step = 2;
-  Audio::play_bank0(NCS_SE_PT_ROLL, m_cam_space_pos);
+  coop_b0(NCS_SE_PT_ROLL, m_cam_space_pos);
   md_cc_ac_pos_c.flags |= DCC_GROUND_POUND;
   return 1;
 }
@@ -17873,7 +17875,7 @@ void daPly_c::update_balloon_wobble(short *angle, short *velocity) {
 void daPly_c::play_balloon_bounce_sound() {
     if (m_state_arg)
         return;
-    Audio::play_bank0(NCS_SE_PT_BALOON_BOUND, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_BALOON_BOUND, m_cam_space_pos);
     m_state_arg = BALLOON_BOUNCE_SOUND_FRAMES;
 }
 
@@ -17923,7 +17925,7 @@ s32 daPly_c::st_balloon_main() {
             if (m_speed.y > FX32_CONST(12))
                 m_speed.y = FX32_CONST(12);
         }
-        Audio::play_bank0(NCS_SE_PT_BALOON_JUMP, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_BALOON_JUMP, m_cam_space_pos);
         m_state_timer = 8;
     }
 
@@ -18019,7 +18021,7 @@ void daPly_c::end_balloon() {
     v.y = m_pos.y + FX32_CONST(80);
     coop_particle_simple(PTCL_BALLOON_POWER_A, v.x, v.y, v.z);
     coop_particle_simple(PTCL_BALLOON_POWER_B, v.x, v.y, v.z);
-    Audio::play_bank0(NCS_SE_PT_BALOON_RET, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_BALOON_RET, m_cam_space_pos);
 }
 
 void daPly_c::init_balloon_mario() {
@@ -18041,7 +18043,7 @@ void daPly_c::init_balloon_mario() {
     coop_particle_simple(PTCL_BALLOON_POWER_A, v.x, v.y, v.z);
     coop_particle_simple(PTCL_BALLOON_POWER_B, v.x, v.y, v.z);
 
-    Audio::play_bank0(NCS_SE_PT_BALOON_CHG, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_BALOON_CHG, m_cam_space_pos);
 }
 
 int daPly_c::st_wind_carry_main() {
@@ -18176,7 +18178,7 @@ int daPly_c::st_cannon_main() {
         md_cc_ac_pos_c.flags |= DCC_GROUND_POUND;
         coop_cannon_fly(p, m_player_no); /* sm64ds-coop: our camera's pitch back */
         play_bank3_sound_at_position(NCS_SE_SCT_THO_LAUNCH, &m_cam_space_pos);
-        Audio::play_bank0(NCS_SE_PT_GO_UP, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_GO_UP, m_cam_space_pos);
         coop_vo(m_character, NCS_SE_VO_JUMP_T0, m_cam_space_pos);
         clear_no_control();
         m_is_control_disabled = 0;
@@ -18636,7 +18638,7 @@ int daPly_c::st_fly_main() {
     if (m_prev_vert_speed >= FX32_CONST(48)) {
         if (m_prev_angle.x > DEG(11.25)) {
             if (m_state_arg == 0) {
-                Audio::play_bank0(NCS_SE_PT_GO_UP, m_cam_space_pos);
+                coop_b0(NCS_SE_PT_GO_UP, m_cam_space_pos);
                 play_jump_sound(2);
                 m_state_arg++;
             }
@@ -19045,7 +19047,7 @@ void daPly_c::spin_bounce(fx32 f) {
         return;
     this->m_speed.y = f;
     coop_vo(this->m_character, NCS_SE_VO_POIN, this->m_cam_space_pos);
-    Audio::play_bank0(NCS_SE_PT_STEP_HIT, this->m_cam_space_pos);
+    coop_b0(NCS_SE_PT_STEP_HIT, this->m_cam_space_pos);
     this->m_state_phase = 1;
     this->change_state(st_spin);
 }
@@ -19145,9 +19147,9 @@ int daPly_c::st_long_jump_init() {
         m_horz_speed = FX32_CONST(60);
     }
     if (m_is_metal == 0) {
-        Audio::play_bank0((u32)m_ground_sound_type + NCS_SE_PT_JUMP_NOCODE, m_cam_space_pos);
+        coop_b0((u32)m_ground_sound_type + NCS_SE_PT_JUMP_NOCODE, m_cam_space_pos);
     } else {
-        Audio::play_bank0(NCS_SE_PT_METAL_JUMP, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_METAL_JUMP, m_cam_space_pos);
     }
     coop_vo(m_character, NCS_SE_VO_JUMP_B0, m_cam_space_pos);
     return 1;
@@ -19206,7 +19208,7 @@ int daPly_c::st_side_flip_main() {
             dExtFrameCtrl_c &anim = *m_models.m_body_models[get_body_model_id(create_param & PLAYER_PARAM_CHAR_MASK, 0)];
             u32 w = anim.curr_frame;
             if ((u16)(w >> 12) == 16) {
-                Audio::play_bank0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
+                coop_b0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
             }
         }
     }
@@ -19225,7 +19227,7 @@ int daPly_c::st_water_jump_init() {
     this->set_anim(PLAYER_ANIM_JUMP, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     m_speed.y = FX32_CONST(42);
     m_horz_speed = FX32_CONST(18);
-    Audio::play_bank0(NCS_SE_PT_JUMP_FROM_WATER, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_JUMP_FROM_WATER, m_cam_space_pos);
     play_jump_sound(0);
     return 1;
 }
@@ -19344,7 +19346,7 @@ int daPly_c::st_slide_kick_recover_init() {
     m_speed.y = FX32_CONST(32);
     this->set_anim(PLAYER_ANIM_ROLL, PLAYER_ANIM_FLAG_ONCE, FX32_ONE, 0);
     play_jump_sound(0);
-    Audio::play_bank0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
+    coop_b0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
     return 1;
 }
 
@@ -19559,7 +19561,7 @@ int daPly_c::st_jump_main() {
                 u32 w = anim.curr_frame;
                 u16 t = (u16)(w >> 12);
                 if (t == 4 || t == 24 || t == 44) {
-                    Audio::play_bank0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
+                    coop_b0(NCS_SE_PT_ROLL_SWING, m_cam_space_pos);
                 }
             }
         } else {
@@ -19675,9 +19677,9 @@ inline int random_int_inline(int *state) {
 void daPly_c::play_jump_sound(int jump_stage) {
     extern CourseRandom s_player_rng;
     if ((m_is_metal) == 0) {
-        Audio::play_bank0((m_ground_sound_type) + NCS_SE_PT_JUMP_NOCODE, m_cam_space_pos);
+        coop_b0((m_ground_sound_type) + NCS_SE_PT_JUMP_NOCODE, m_cam_space_pos);
     } else {
-        Audio::play_bank0(NCS_SE_PT_METAL_JUMP, m_cam_space_pos);
+        coop_b0(NCS_SE_PT_METAL_JUMP, m_cam_space_pos);
     }
     int voice = (jump_stage * 2) + (random_int_inline(&s_player_rng.value) & 1);
     coop_vo(m_character, s_jump_voices[voice], m_cam_space_pos);

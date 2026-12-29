@@ -208,16 +208,42 @@ void coop_voice_group(void *g) {
     COOP_VO_T(full * 1000 + og * 10 + k); /* (log 35, perf: 1xxx ours read again too) */
 #undef COOP_VO_T
 }
-/* (x137, no lockstep) Audio::play_char_voice of player_states.cpp (all its calls): a copy runs no state code, so none of its
-   owner's voices was heard (1.3.9 had them, the lockstep ran it). Ours told (s_vo, in our record's 4X: four_sessions.inc),
-   each copy says it there at its place, in its character's voice (coop_nols_drive). Voices 0-55, Yoshi's sounds of that
-   archive 252-258 (its tongue, swallow, spit, egg, fire, throw) as 56-62. Solo and VS: only played, as before */
-u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos) {
-    u32 v = voice < 56 ? voice : voice - 252 < 7 ? voice - 196 : 63;
-    if (v < 63 && g_players[0] != 0 && &pos == &g_players[0]->m_cam_space_pos)
-        s_vo = (u8)(((s_vo + 64) & 0xc0) | v);
-    return Audio::play_char_voice(character, voice, pos);
+/* (x137, no lockstep) player_states.cpp's sounds: a copy runs no state code, so none of its owner's were heard (1.3.9
+   had them, the lockstep ran it). Its calls of Audio::play_char_voice (all), Audio::play_bank0 (its jumps, landings,
+   punches, rolls, swims...) and sound_play_at_with_pitch (its steps) come here: ours (at s_snd.me) noted, then the
+   same call (a B: its arguments and its return as they were). Told in our record's 4X (four_sessions.inc), each copy
+   plays them there at its place, in its character's voice (nols.inc's coop_nols_snd). Left on their calls, the
+   copies' echoes making them already: the pound's (wbt_interface.cpp), the dive's splash and Yoshi's wake
+   (actor_fixes.inc), a stomp's and a hit's on a player (w_g7b.inc). Not told yet: a step's speed, the loops kept each
+   frame (its slips, a pole's slide, its wings). Solo and VS: only played, as before */
+extern "C" u32 _ZN5Audio15play_char_voiceEjjRK6FxVec3(u32 character, u32 voice, const FxVec3 *pos); /* (their names in */
+extern "C" void _ZN5Audio10play_bank0EjRK6FxVec3(u32 id, const FxVec3 *pos);                        /*  the link) */
+#pragma push
+#pragma thumb off /* (ARM: a B to an ARM function, the callers ARM) */
+extern "C" asm u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos) {
+    ldr     r12, =s_snd
+    ldr     r3, [r12]
+    cmp     r3, r2
+    addeq   r3, r1, #1
+    streq   r3, [r12, #8]
+    b       _ZN5Audio15play_char_voiceEjjRK6FxVec3
 }
+extern "C" asm void coop_b0(u32 id, const FxVec3 &pos) {
+    ldr     r12, =s_snd
+    ldr     r2, [r12]
+    cmp     r2, r1
+    streq   r0, [r12, #4]
+    b       _ZN5Audio10play_bank0EjRK6FxVec3
+}
+extern "C" asm void coop_b0p(int arc, int id, const FxVec3 *pos, int pitch) {
+    ldr     r12, =s_snd
+    ldr     r12, [r12]
+    cmp     r12, r2
+    ldreq   r12, =s_snd
+    streq   r1, [r12, #4]
+    b       sound_play_at_with_pitch
+}
+#pragma pop
 /* A session starts (coop_sync_spawn): the other's voice, unless ours is not
    loaded (as retail there) or its is already in (the level load's). Only
    its archives and the music are read: ours stays. */

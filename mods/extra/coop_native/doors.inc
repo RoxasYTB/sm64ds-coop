@@ -96,9 +96,13 @@ static int coop_star_puppet(daStar_c *s) {
             return 2;
         }
 #if COOP_NOLS
-        if (land) { /* its owner's landing (2): the star above it, as state_collect_begin keeps it there till the ground */
+        if (land) { /* its owner's landing (2): the star above it, as state_collect_begin keeps it there till the ground.
+                       (WP-S 29/12, x92) Over its last frame's place (m_prev_pos, coop_nols_drive's: its step back), as
+                       there: the star's state, before its player's move, reads where it was (200 less its fall, its
+                       taker's screen), not its place this frame (200 on the dot here, 30 over its head and then on its
+                       cap) */
             s->m_bits.visible = 1;
-            s->m_pos = q->m_pos;
+            s->m_pos = q->m_prev_pos;
             s->m_pos.y += FX32_CONST(200);
             s->update_model_matrix();
         }

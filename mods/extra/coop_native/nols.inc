@@ -18,6 +18,7 @@
 #include "game/actor/enemy.h" /* (dEnemyBase_c::m_death_state: coop_world_gone_in) */
 #include "game/actors/item/star_marker.h" /* (daStarBase_c::collect: coop_world_gone_in) */
 #include "audio/sound_player.h" /* (Audio::play_char_voice: a copy's voice, x137) */
+#include "audio/sound_ids.h"    /* (NCS_SE_PL_SLIP_NOCODE: a copy's loops) */
 static void coop_gone_apply(int w, u32 bits); /* (boss_arena.inc) */
 static u32 *coop_gone_row(void);              /* (title.inc) */
 static void coop_sync_spawn(CoopSyncMember *pm); /* (players.inc) */
@@ -233,7 +234,7 @@ static void coop_nols_world(s32 F) { /* (the core's view of the session, each fr
    loop kept only then, and its truth 8 frames old at most: it stops by itself (snd_reg_table_sweep, a frame not kept)
    once its owner's stops, it leaves (not driven), dies, goes through a door, into a cannon or a cutscene (no slip
    there), its records stop (age 8) or our session ends (no drive). In a part of the level not shown its place is far:
-   sound_keep_looping_at_scaled keeps none. Its own handle: two copies' slips, and ours, each theirs */
+   neither keep keeps one. Its own handle: two copies' slips, slides, poles and wings, and ours, each theirs */
 static void coop_nols_snd(daPly_c *q, struct CoopNolsPup *P, const CoopSyncMember *pm, s32 F) {
     const CoopLinkStepOwn *t = &pm->rx;
     const CoopLinkStep4X *x = coop_recv_4_x(pm->aid);
@@ -255,9 +256,15 @@ static void coop_nols_snd(daPly_c *q, struct CoopNolsPup *P, const CoopSyncMembe
             else
                 Audio::play_bank0(i, *at);
         }
-        if (x->cmd[2] != 0 && P->age < 8) /* (its loop: kept while its records say so and keep coming) */
-            q->m_looping_sound_handle = sound_keep_looping_at_scaled(q->m_looping_sound_handle, 0, x->cmd[2], at,
-                                                                    q->m_horz_speed, 0);
+        if (x->cmd[2] != 0 && P->age < 8) { /* (its loop: kept while its records say so and keep coming) */
+            u32 l = x->cmd[2];
+            if (l >= NCS_SE_PL_SLIP_NOCODE) /* (its slips, by its speed) */
+                q->m_looping_sound_handle = sound_keep_looping_at_scaled(q->m_looping_sound_handle, 0, l, at,
+                                                                        q->m_horz_speed, 0);
+            else /* (the wings, a tree's slide, a pole's: 256 on, by their pitch) */
+                q->m_looping_sound_handle = sound_keep_looping_at_with_pitch(q->m_looping_sound_handle, 0, l + 256, 3,
+                                                                            (s8)x->cmd[3] * 8, at, 0);
+        }
     }
     P->vo = (u8)b;
     P->se = (u16)e;

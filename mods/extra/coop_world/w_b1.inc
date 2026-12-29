@@ -217,6 +217,8 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_STAR_WAIT   3    /* daObjKey_c's FLY_STEP_WAIT_TOUCH: its flight over, its camera let go (key.cpp) */
 #define COOP_B1_STAR_HOVER  FX32_CONST(200) /* its hover over its birth's place (key.cpp's KEY_HOVER_Y) */
 #define COOP_B1_STAR_HIT_OFF 1   /* its hitbox off over its flight (KEY_HITBOX_OFF) */
+#define COOP_B1_STAR_FLY    1    /* FLY_STEP_FLY: its wait at its birth's place (m_state_timer to 70), then its rise */
+#define COOP_B1_STAR_GRAVITY (-0x2000) /* (KEY_GRAVITY) its fall over FLY_STEP_BOUNCE */
 #define COOP_B1_MOUTH_FLAGS 0x60000 /* m_flags: on a Yoshi's tongue, in his mouth (MFLAG_YOSHI_MOUTH_A, _B) */
 #define COOP_B1_END_LOW     FX32_CONST(300) /* under his home (his floor) by more: fallen off (reset_fallen_off_stage's) */
 /* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his
@@ -249,6 +251,10 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
                                      burnt, a wall, its floor gone): arg[1..6] its last place (x, y, z), arg[7] its
                                      number */
 #define COOP_B1_EV_END       0x0d /* the Sky: its sender's player took the Grand Star (#63: the ending for all) */
+#define COOP_B1_EV_STAR      0x0e /* the Sky: his decider's Grand Star in its flight, for a newcomer's COOP_B1_PIECE_ASK
+                                     after his end: arg[1] 0, its step << 1, its bounce << 3, arg[2] its wait, arg[3..6]
+                                     its x, z, arg[7] its speed up; then arg[1] 1, arg[2..7] its y, its speed on (>> 4),
+                                     its heading (coop_b1_star_in) */
 /* his floor fireballs (coop_b1_balls) */
 #define COOP_B1_BALLS        6    /* followed at once (three a spit's turn, five seconds each at most: two turns) */
 #define COOP_B1_BALL_NEAR    512  /* units: ours of a member's gone one's number lies within this of its place

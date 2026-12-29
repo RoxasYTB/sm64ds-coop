@@ -50,6 +50,11 @@ static struct {
                            falls asked of his decider's console (COOP_B1_PIECE_ASK, coop_b1_settle) */
     u8  pieceAsk;       /* our first snapshot of him taken (what fell before it: asked then) */
     s32 pieceF;         /* the frame we asked */
+#if B1_SKY
+    u8  starAsk;        /* our Grand Star born at its hover after his end (coop_b1_prize_at): 1 its flight asked with
+                           the pieces, 2 its first part here (COOP_B1_EV_STAR, coop_b1_star_in) */
+    u8  starA[7];       /* ...that part */
+#endif
     s32 onF;            /* our frames in this session */
     s32 putF;           /* the frame of our last snapshot of him */
     s32 askF;
@@ -282,6 +287,57 @@ static void coop_b1_tell(const daKpa_c *k) {
         }
     }
 }
+/* (his decider, a newcomer's COOP_B1_PIECE_ASK) our Grand Star in its flight (its wait, its rise, its bounce): two
+   events (COOP_B1_EV_STAR). None at its hover (the newcomer's is there), none not born */
+static void coop_b1_star_tell(const daKpa_c *k) {
+    const daObjKey_c *o = (const daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_LAST_STAR, 0);
+    u8 p[7];
+    if (o == 0 || o->m_step < COOP_B1_STAR_FLY || o->m_step >= COOP_B1_STAR_WAIT)
+        return;
+    p[0] = (u8)(o->m_step << 1 | (o->m_bounce_count != 0) << 3);
+    p[1] = (u8)(o->m_state_timer > 255 ? 255 : o->m_state_timer);
+    coop_b1_put16(p + 2, (u32)(o->m_pos.x >> 12));
+    coop_b1_put16(p + 4, (u32)(o->m_pos.z >> 12));
+    p[6] = (u8)(o->m_speed.y >> 12);
+    coop_b1_send(k, COOP_B1_EV_STAR, p, 7);
+    p[0] = 1;
+    coop_b1_put16(p + 1, (u32)(o->m_pos.y >> 12));
+    coop_b1_put16(p + 3, (u32)(o->m_horz_speed >> 4));
+    coop_b1_put16(p + 5, (u16)o->m_prev_angle.y);
+    coop_b1_send(k, COOP_B1_EV_STAR, p, 7);
+}
+/* (a newcomer after his end) his decider's Grand Star in its flight (COOP_B1_EV_STAR): ours, put at its hover at its
+   birth (coop_b1_prize_at), at his decider's star's place in its flight's step with its wait and speeds, its hitbox
+   off; its flight's camera steps quiet here (its mark: coop_b1_star_cine). As l65 (at its hover) with no answer, a
+   late one (COOP_B1_PIECE_WAIT), or ours taken or gone meanwhile. (l65's hover alone: ours waited there up to 7 s
+   before his decider's, still in its wait at his place or in its flight to the middle) */
+static void coop_b1_star_in(const u8 *p) {
+    daObjKey_c *o;
+    const u8 *a = s_b1.starA;
+    if (!(p[0] & 1)) {
+        if (s_b1.starAsk == 1) {
+            MI_CpuCopy8(p, s_b1.starA, 7);
+            s_b1.starAsk = 2;
+        }
+        return;
+    }
+    if (s_b1.starAsk != 2 || s_b1.f - s_b1.pieceF > COOP_B1_PIECE_WAIT ||
+        (o = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_LAST_STAR, 0)) == 0 || o->m_step != COOP_B1_STAR_WAIT ||
+        o->m_anim_id != 0 || o->should_be_killed)
+        return;
+    s_b1.starAsk = 0;
+    o->m_step = (u8)((a[0] >> 1) & 3);
+    o->m_bounce_count = (u8)((a[0] >> 3) & 1);
+    o->m_state_timer = a[1];
+    o->m_pos.x = (s32)(s16)coop_b1_get16(a + 2) << 12;
+    o->m_pos.y = (s32)(s16)coop_b1_get16(p + 1) << 12;
+    o->m_pos.z = (s32)(s16)coop_b1_get16(a + 4) << 12;
+    o->m_speed.y = (s32)(s8)a[6] << 12;
+    o->m_horz_speed = (s32)coop_b1_get16(p + 3) << 4;
+    o->m_prev_angle.y = (s16)coop_b1_get16(p + 5);
+    o->m_vert_accel = o->m_step == COOP_B1_STAR_FLY ? 0 : COOP_B1_STAR_GRAVITY;
+    o->md_cc_ac_pos_c.flags |= COOP_B1_STAR_HIT_OFF;
+}
 /* (a newcomer) his decider's console's answer to our ask (COOP_B1_PIECE_TOLD) */
 static void coop_b1_told(const u8 *arg) {
     int i;
@@ -495,9 +551,9 @@ static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
    was), and the star flew its flight there (its camera's and its wait's 1.2 s, its rise and its bounce) when
    theirs waited at its hover: a newcomer looked for it elsewhere (BOT-S6's s94 on l62, a decoy back from its
    death: 283 1.3 s, Wario's alone). The key at his decider's key's place (his snapshot's after his end:
-   coop_b1_put), at rest; the star at its hover (his place is its birth's, theirs: theirs flew to the middle
-   from his), its flight over (no camera taken, its hitbox on), as key.cpp's FLY_STEP_BOUNCE leaves it. (One come
-   in theirs' flight sees it at its hover a little early) */
+   coop_b1_put) with its speed up; the star at its hover (his place is its birth's, theirs: theirs flew to the middle
+   from his), its flight over (no camera taken, its hitbox on), as key.cpp's FLY_STEP_BOUNCE leaves it, then in his
+   decider's star's flight if it was in it (coop_b1_star_in) */
 static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
     daObjKey_c *o;
 #if B1_SKY
@@ -509,6 +565,7 @@ static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
         o->m_vert_accel = 0;
         o->m_step = COOP_B1_STAR_WAIT;
         o->md_cc_ac_pos_c.flags &= ~COOP_B1_STAR_HIT_OFF;
+        s_b1.starAsk = 1; /* (his decider's in its flight: ours there, coop_b1_star_in) */
         return;
     }
 #endif
@@ -519,7 +576,8 @@ static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
                                                                           check from where it was) */
     o->m_pos.y = o->m_prev_pos.y = ((s32)(s16)coop_b1_get16(d + 2) + 1) << 12; /* (a unit over its floor) */
     o->m_pos.z = o->m_prev_pos.z = (s32)(s16)coop_b1_get16(d + 4) << 12;
-    o->m_speed.y = 0; /* (its pop's: it lands where it is) */
+    o->m_speed.y = (s32)(s8)d[9] << 12; /* (his decider's key's in its rise, its fall or its bounce: ours goes on as that
+        one does; at rest 0. l65's 0: ours fell from rest where theirs rose or fell on) */
 #endif
     (void)k;
     (void)d;
@@ -571,10 +629,10 @@ static void coop_b1_follow(daKpa_c *k) {
         u32 m = ((u32)(d[14] >> 4) | (u32)(d[15] & 63) << 4) & ~coop_b1_fallen() & ~(u32)s_b1.pieceWait, v;
         if (!s_b1.pieceAsk) {
             s_b1.pieceAsk = 1;
-            if (m != 0) { /* (fallen there before we came: his decider's console asked where they are, falling or gone.
-                    Put to fall from their start here, they fell again on our screen alone, 10 s those gone there, 8 s
-                    and up to 960 above theirs those falling there: BOT-S6's s77, the Sky in 4P, a decoy back from its
-                    death) */
+            if (m != 0 || (S == COOP_B1_DEFEATED && (d[12] >> 7))) { /* (fallen there before we came: his decider's
+                    console asked where they are, falling or gone. Put to fall from their start here, they fell again on
+                    our screen alone, 10 s those gone there, 8 s and up to 960 above theirs those falling there: BOT-S6's
+                    s77, the Sky in 4P, a decoy back from its death. After his end, his star's flight too: coop_b1_star_in) */
                 u8 q = COOP_B1_PIECE_ASK;
                 s_b1.pieceWait = (u16)m;
                 s_b1.pieceF = s_b1.f;
@@ -1278,8 +1336,10 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
 #if B1_SKY
     case COOP_B1_EV_PIECE:
         if (e->arg[1] == COOP_B1_PIECE_ASK) {
-            if (coop_world_decides(k))
+            if (coop_world_decides(k)) {
                 coop_b1_tell(k);
+                coop_b1_star_tell(k);
+            }
         } else if (e->arg[1] & COOP_B1_PIECE_TOLD)
             coop_b1_told(e->arg);
         else
@@ -1306,6 +1366,9 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
         break;
     case COOP_B1_EV_END:
         s_b1.grand |= COOP_B1_END_TOLD; /* (ours at its first frame free: coop_b1_end) */
+        break;
+    case COOP_B1_EV_STAR:
+        coop_b1_star_in(e->arg + 1);
         break;
 #endif
     }

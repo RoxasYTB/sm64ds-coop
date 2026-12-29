@@ -79,6 +79,7 @@ typedef struct CoopRuntime {
     u8 four;        /* the 4-player mode (COOP_GGID4_LO, compact packets: mods/extra/coop_four.cpp) */
     u8 fin;         /* (in its padding) the ending's heroes, told with the Grand Star's take: 0x80, its taker's aid << 4,
                        their aids' mask (coop_world/w_fin.inc) */
+    u8 finCh;       /* (the same) their characters then, two bits an aid: the credits' farewell has them again, whoever left since */
 } CoopRuntime;
 #ifdef __cplusplus
 extern "C" {

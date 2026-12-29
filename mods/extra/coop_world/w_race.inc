@@ -416,6 +416,7 @@ CoopLvPkg coop_lv06_race = {COOP_LV_MAGIC, SUBLEVEL_BOMBHEI_MAP, {0, 0, 0}, coop
 #define WR_NK 0
 #define WR_PG 1
 #define WR_PSS 0
+#define WR_DROP 1 /* (x193) its race over everywhere at its racer's return, as Koopa's */
 #include "coop_world/w_race_lv.inc"
 #pragma section coop_lv11 end
 

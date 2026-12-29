@@ -406,16 +406,23 @@ static CoopWorldClass s_cls_nk = {PROFILE_RACE_NOKO, 16, COOP_WCF_ALWAYS, coop_w
 static u32 s_w_pg[4] = {0xe92d4010u, 0xe1a04000u, 0, 0xe2840f49u}; /* daPgRcer_c::behavior (its bl: any) */
 static u32 s_t_pg[5];
 static int coop_wr_pg_racing(const daPgRcer_c *p) { return p->m_action == COOP_WR_PG_RACE; }
-static void coop_wr_pg_start(daPgRcer_c *p, daPly_c *me) {
-    daPly_c *q = coop_world_player(s_wr.launcher);
-    p->m_talk_player = q != 0 ? q : me;
+/* its race's marks cleared (a new penguin's are 0), then its state st: a START played here (its race), or (x193) its
+   race dropped (its wait). Not inlined: its far fields' base made once */
+#pragma dont_inline on
+static void coop_wr_pg_clean(daPgRcer_c *p, s32 st) {
     p->m_penguin_finished = 0;
     p->m_player_cheated = 0;
     p->m_penguin_won = 0;
     p->m_penguin_checkpoints = 0;
     p->m_player_checkpoints = 0;
     p->m_fall_accum = 0;
-    p->set_state(COOP_WR_PG_RACE); /* (init_state_race: its dive, as after its countdown) */
+    p->set_state(st);
+}
+#pragma dont_inline reset
+static void coop_wr_pg_start(daPgRcer_c *p, daPly_c *me) {
+    daPly_c *q = coop_world_player(s_wr.launcher);
+    p->m_talk_player = q != 0 ? q : me;
+    coop_wr_pg_clean(p, COOP_WR_PG_RACE); /* (init_state_race: its dive, as after its countdown) */
     play_bank3_sound_at(NCS_SE_SCT_READY_GO_SHOT, &p->m_cam_space_pos);
     s_wr.applied = 1;
     s_wr.meDone = 0;
@@ -600,6 +607,12 @@ static void coop_wr_pg_event(dActor_c *a, const CoopWorldEv *e) {
     case COOP_WR_C_START:
         if (s_wr.launched && s_wr.launcher == e->arg[1])
             break;
+#if WR_DROP
+        if (e->arg[1] == me) {
+            coop_wr_send(COOP_WR_C_DROP, 0, 0); /* (x193, as Koopa's) ours told back and we have none: our level began anew */
+            break;
+        }
+#endif
         if (s_wr.launched && s_wr.launcher == me && coop_wr_pg_racing(p))
             break;
         coop_wr_race_new(e->arg[1], (u16)coop_w_get16(e->arg + 2));
@@ -610,6 +623,22 @@ static void coop_wr_pg_event(dActor_c *a, const CoopWorldEv *e) {
         }
         coop_log(547, e->arg[1], s_wr.startClk, 100 + p->m_action);
         break;
+#if WR_DROP
+    case COOP_WR_C_DROP:
+        /* (x193, B's review of x187) its launcher's race gone there (its level begun anew), still on here: over here too,
+           as Koopa's (coop_wr_nk_drop). The penguin where init_resources put it (its path's first node, the next one
+           ahead), waiting, its marks clean; the race state clean at the next follow (its id gone). Waiting or racing
+           only: past its run the race ends as it is (its talk dropped, its player held: st_talk waits for a message) */
+        if (s_wr.launched && s_wr.launcher == e->from && s_wr.result == 0xff &&
+            (p->m_action == COOP_WR_PG_WAIT || coop_wr_pg_racing(p))) {
+            p->m_path_node_index = 0;
+            p->m_path.get_node(p->m_pos, 0);
+            p->advance_path_node();
+            coop_wr_pg_clean(p, COOP_WR_PG_WAIT);
+            s_wr.id = 0;
+        }
+        break;
+#endif
     case COOP_WR_C_TOUCH:
         WRST(5);
         s_wr.shared = 1;

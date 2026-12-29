@@ -1256,9 +1256,17 @@ static int coop_lv17_b2_hp(dActor_c *a, int part) { /* (its hands: parts 1, 2) *
 }
 static void coop_lv17_b2_step(dActor_c *a, CoopB2 *s) { coop_b2_eye((daIwante_c *)a, s); }
 static void coop_lv17_b2_down(dActor_c *a, CoopB2 *s) {
+    daIwante_c *b = (daIwante_c *)a;
     int part;
+    /* (x122) one hand beaten there, ours not past its intro (a console that came in the fight, its copy woken by
+       the snapshot): that hand's end waits for its talk's end here (then this, each frame). body_talk_execute
+       ends a talk with a hand down as its defeat (eyerok.cpp: its star, its body gone): our Eyerok went and its
+       star came out here while the others fought on. Both beaten: at once, as before (its defeat's talk next) */
+    if ((s->hp[1] > 0 || s->hp[2] > 0) &&
+        (B2_EYE_IS(b, s_body_dormant_state) || (B2_EYE_IS(b, s_body_talk_state) && s_hands_alive == B2_EYE_BOTH)))
+        return;
     for (part = 1; part <= 2; part++)
-        coop_b2_eye_force((daIwante_c *)a, part, s->hp[part]);
+        coop_b2_eye_force(b, part, s->hp[part]);
 }
 static void coop_lv17_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     coop_b2_eye_event((daIwante_c *)a, s, e, q);

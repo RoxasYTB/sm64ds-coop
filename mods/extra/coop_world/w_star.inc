@@ -617,7 +617,11 @@ static void coop_wps_born_in(const CoopWorldEv *e) {
     int old = e->arg[0] == COOP_WPS_C_BORN_OLD && param != 0x20;
     if (!old && param != 0x20)
         return; /* (a ring star: its level's package puts it, as its spawner does: w_star_rings.inc) */
-    if (coop_wps_taken_of(key) != 0 || coop_wps_star_near(key, 0) != 0)
+    /* (WP-S 29/12, G5's R2 on WP-H's x72) one dropped there (its launch to its marker, 0x40: a Klepto's, falling
+       off its claws, JANGO_STAR_PARAM_DROP) is out here too while our Klepto still has its own in its claws
+       (KIND_HELD, 0x50): its word heard late (a loss of 0.4 s and more), ours held kept that one out, and once
+       ours let go (w_jng_star.inc: no star falls) none was left here till the level's end */
+    if (coop_wps_taken_of(key) != 0 || ((s = coop_wps_star_near(key, 0)) != 0 && !((param & 0x40) && s->m_kind == daStar_c::KIND_HELD)))
         return;
     coop_wps_get_pos(e->arg + 2, &p);
     /* (out there before we came: as it stands, no cutscene; a red coins' one, its marker done by the set) */

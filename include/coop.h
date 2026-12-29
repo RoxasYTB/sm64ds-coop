@@ -547,6 +547,9 @@ typedef struct CoopLinkStepIn {
 #define COOP_FXEV_HURT1  0x20 /* (with COOP_FXEV_HURT) the same, its damage 1 (203 and 204) */
 #define COOP_FXEV_SPLASH 0x40 /* check_water_entry's splash, in or out of shallow water in the air (223) */
 #define COOP_FXEV_DIVE   0x80 /* spawn_water_splash's (206, 207, 221), st_swim_main's trail 20 frames from it (205) */
+#define COOP_FXEV_ONCE   0xf0 /* (x17) the one-shots (the stars, the splash, the dive), again in their player's next two
+                                 records: none lost with one never received. The others (the dust, the puff, the
+                                 bubbles, the pound; the flow kept) once each, as they came */
 typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the truth */
     s16 f;            /* -1 = none yet */
     s16 ry;

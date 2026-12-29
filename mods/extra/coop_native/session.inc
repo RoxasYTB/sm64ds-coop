@@ -74,10 +74,12 @@ static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
    none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine, coop_hurt_mine,
    coop_splash_mine, coop_dive_mine, coop_flow_mine; a copy's bubbles, stars and splashes in coop_fx_echo). The flow
    kept from its newest record till the next (pm->wind), the others once (COOP_FXEV_*: coop.h) */
-extern "C" u8 g_coop_fx[2]; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b; [1] wbt_interface.cpp's too) */
-u8 g_coop_fx[2];
+extern "C" u8 g_coop_fx[4]; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b; [1] wbt_interface.cpp's too) */
+u8 g_coop_fx[4];
 #define s_fxev g_coop_fx[0]
 #define s_echo g_coop_fx[1] /* (in its copy's echoes its owner's effects, and bit 0: coop_puppet_behavior) */
+#define s_fxo1 g_coop_fx[2] /* (x17) our one-shots (COOP_FXEV_ONCE) of our last record, again in this one... */
+#define s_fxo2 g_coop_fx[3] /* ...and of the one before (coop_sync_take; one each here, coop_sync_merge_member) */
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     int i;
     s_sync_merge_all = 1;
@@ -167,7 +169,7 @@ static void coop_sync_reset(void) {
     s_sync.keyOn = COOP_HOT.keySet = 0;
     COOP_HOT.F = s_sync.F = 0;
 #if COOP_NOLS
-    s_fxev = 0; /* (ours of before the session, none in its first record: G7b) */
+    s_fxev = s_fxo1 = s_fxo2 = 0; /* (ours of before the session, none in its first records: G7b, x17) */
 #endif
     s_link_step_w = COOP_LS_MEET - 1;
     s_sync.stallMax = 0;
@@ -663,11 +665,19 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
         pm->started = 1;
     }
     if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f)) {
+#if COOP_NOLS
+        u32 b = p->rng;
+        /* (x17) its one-shots (COOP_FXEV_ONCE) in its next two records again (coop_sync_take): those its last one here
+           had, made already, out while it is two frames back at most (a record each frame). One never received, its
+           one-shots in the next two. COTMC 1 2P (BOT-NAV, l66): Mario's hurt stars at his console alone */
+        if ((u32)(s16)(p->own.f - pm->rx.f) <= 2)
+            b &= ~(u32)(pm->wind & COOP_FXEV_ONCE);
+#endif
         pm->rx = p->own;
 #if COOP_NOLS
         pm->wind = p->rng; /* (its wind's flow: the record's spare byte, coop_sync_publish) */
-        pm->fxev = (u16)(pm->fxev << 8 | p->rng); /* (its effects of its two newest records, two at once both; none older
-                                                    kept, its copy not shown meanwhile: away, not here yet, G7b) */
+        pm->fxev = (u16)(pm->fxev << 8 | b); /* (its effects of its two newest records, two at once both; none older
+                                               kept, its copy not shown meanwhile: away, not here yet, G7b) */
 #endif
     }
     if (coop_frame_from_16(p->own.f) >= 0) {
@@ -839,7 +849,9 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
        none once out of the wind, still carried. Not our floor's type, as before: in a frame with no ground step
        (behavior's update_event, its goto past update_ground_collision) it stays a wind's with no flow of ours (BOT-NAV's
        THI 3 4P, l64: Yoshi's copy's flow on Wario's console alone, its owner's update run) */
-    o->pad = s_fxev;
+    o->pad = (u8)(s_fxev | s_fxo1 | s_fxo2); /* (x17: our one-shots of our last two records again) */
+    s_fxo2 = s_fxo1;
+    s_fxo1 = (u8)(s_fxev & COOP_FXEV_ONCE);
     s_fxev = 0;
 #else
     o->pad = 0;

@@ -575,6 +575,7 @@ static void coop_wtalk_frame(void) { coop_wtalk_sync(); }
 extern CoopLvPkg coop_lv10_wpt;
 #pragma section coop_lv10 begin /* (declared in coop_world.h) */
 static u16 s_wtalk_lv10_body1; /* the snowman body's wid + 1, the key of its head's events (0: none yet; 0 at each load) */
+static u8 s_wtalk_lv10_held; /* 1: its head held past its star for another's talk, none out yet (coop_wtalk_lv10_frame) */
 static daPly_c *coop_wtalk_lv10_talker(dActor_c *a, int kind) {
     if (kind == WTALK_KIND_MOTHER)
         return ((daPgMthr_c *)a)->m_player;
@@ -646,8 +647,10 @@ static void coop_wtalk_lv10_busy(dActor_c *a, int kind, CoopWtalkRec *r, daPly_c
         daBgSnmHed_c *h = (daBgSnmHed_c *)a;
         if (h->m_state_value == WTALK_HED_CRY)
             h->m_state_timer = WTALK_HED_TALK_WAIT; /* (its next talk waits) */
-        else if (h->m_state_value == WTALK_HED_GIVE && h->m_substate == 0)
+        else if (h->m_state_value == WTALK_HED_GIVE && h->m_substate == 0) {
             h->m_substate = WTALK_HED_DONE; /* (its star is the talker's: STAR) */
+            s_wtalk_lv10_held = 1;
+        }
     }
 }
 static void coop_wtalk_lv10_unbusy(dActor_c *a, int kind, CoopWtalkRec *r) {
@@ -663,6 +666,7 @@ static void coop_wtalk_lv10_unbusy(dActor_c *a, int kind, CoopWtalkRec *r) {
         daBgSnmHed_c *h = (daBgSnmHed_c *)a;
         if (h->m_state_value == WTALK_HED_GIVE && h->m_substate == WTALK_HED_DONE && !(r->out & 1))
             h->m_substate = 0; /* (no star came: ours may talk) */
+        s_wtalk_lv10_held = 0;
     } /* (the mother's cooldown runs out on its own, as there: its stand clears m_player) */
 }
 /* what its update gave our player's talk: out */
@@ -715,8 +719,10 @@ static void coop_wtalk_lv10_pre(dActor_c *a, int kind) {
         daBgSnmBdy_c *b = (daBgSnmBdy_c *)a;
         if (b->m_talk_player != g_players[0] && b->m_state_value == WTALK_BDY_ROLL)
             b->m_player_reached_path = 0;
-    } else if (kind == WTALK_KIND_HEAD && (r->out & 1) && ((daBgSnmHed_c *)a)->m_state_value == WTALK_HED_GIVE)
+    } else if (kind == WTALK_KIND_HEAD && (r->out & 1) && ((daBgSnmHed_c *)a)->m_state_value == WTALK_HED_GIVE) {
         ((daBgSnmHed_c *)a)->m_substate = WTALK_HED_DONE; /* (a star of another's out here, none of its own) */
+        s_wtalk_lv10_held = 0;
+    }
     coop_wtalk_lv10_keep(a, kind, r->pre);
     s_wtalk.curR = r;
 }
@@ -745,8 +751,10 @@ static void coop_wtalk_lv10_event(dActor_c *a, const CoopWorldEv *e) {
             return;
         if (kind == WTALK_KIND_MOTHER)
             ((daPgMthr_c *)a)->m_gave_star = 1;
-        else if (kind == WTALK_KIND_HEAD && ((daBgSnmHed_c *)a)->m_state_value == WTALK_HED_GIVE)
+        else if (kind == WTALK_KIND_HEAD && ((daBgSnmHed_c *)a)->m_state_value == WTALK_HED_GIVE) {
             ((daBgSnmHed_c *)a)->m_substate = WTALK_HED_DONE;
+            s_wtalk_lv10_held = 0;
+        }
     } else if (e->arg[0] == WTALK_BITS && kind == WTALK_KIND_MOTHER) {
         ((daPgMthr_c *)a)->m_gave_star |= (u8)(e->arg[1] & 1);
         ((daPgMthr_c *)a)->m_holding_baby |= (u8)(e->arg[1] >> 1 & 1);
@@ -769,6 +777,18 @@ static const CoopWorldClass *coop_wtalk_lv10_cls(u16 profile) {
 }
 static void coop_lv10_g7a_frame(void); /* (G7a: the slide's star, w_g7a_lv.inc; declared in this section: its code in it) */
 static int coop_lv10_g7a_level_in(const CoopWorldEv *e); /* (G7a's key 0x5a: the slide's star where it landed) */
-CoopLvPkg coop_lv10_wpt = {COOP_LV_MAGIC, SUBLEVEL_SNOW_MT, {0, 0, 0}, coop_wtalk_lv10_cls, coop_lv10_g7a_frame, 0,
+/* each frame (the package's): a head held for another's talk when the world went off before its star (that
+   talker gone, or we left them) let go, as unbusy does, for our player's talk; none held alone (WP-S 29/12,
+   x152, WP-C's found: at 2 players its star never came again for the visit) */
+static void coop_wtalk_lv10_frame(void) {
+    if (s_wtalk_lv10_held && !coop_world_on()) {
+        daBgSnmHed_c *h = (daBgSnmHed_c *)dActor_c::find_with_actor_id(PROFILE_BIG_SNOWMAN_HEAD, 0);
+        s_wtalk_lv10_held = 0;
+        if (h != 0 && h->m_state_value == WTALK_HED_GIVE && h->m_substate == WTALK_HED_DONE)
+            h->m_substate = 0; /* (no star came: ours may talk) */
+    }
+    coop_lv10_g7a_frame();
+}
+CoopLvPkg coop_lv10_wpt = {COOP_LV_MAGIC, SUBLEVEL_SNOW_MT, {0, 0, 0}, coop_wtalk_lv10_cls, coop_wtalk_lv10_frame, 0,
                            coop_lv10_g7a_level_in, 0, 0, 0};
 #pragma section coop_lv10 end

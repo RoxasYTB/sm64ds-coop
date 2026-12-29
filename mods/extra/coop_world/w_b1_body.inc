@@ -554,14 +554,19 @@ static void coop_b1_force(daKpa_c *k, int S, u8 E) {
 #if B1_FS
     if ((from == COOP_B1_TILT) != (S == COOP_B1_TILT))
         coop_b1_tilt(k, from, S);
-    if (S == COOP_B1_TILT && (from == COOP_B1_JUMP || from == COOP_B1_RECOVER)) {
-        k->spawn_boss_landing_dust_here(1); /* his landing that tilts the floor, his decider's: ours, frames behind
-            it and in the air still (the fight's first jump 5 after his: coop_b1_follow), has none of its own
-            (bowser_land's, act_jump's), BOT-S6's s58: 27 for 2.3 s on his decider's console alone */
+#endif
+    if (!s_b1.pred && S != COOP_B1_RECOVER && S != COOP_B1_THROWN && S != COOP_B1_HURT_HOP &&
+        (((from == COOP_B1_JUMP || from == COOP_B1_QUICK_JUMP) && k->m_step < 2) || (from == COOP_B1_RECOVER && k->m_step < 3))) {
+        k->spawn_boss_landing_dust_here(1); /* his landing, his decider's: ours in his jump still, never down (in the air,
+            frames behind, or put in it from its start by another epoch just before), has none of its own (bowser_land's,
+            act_big_jump's): BOT-S6's s58, the Fire Sea's tilt, 27 for 2.3 s on his decider's console alone; x58, the Sky
+            in 4P, a decider gone, 27 on the new one's alone 0.77 s; s99 on l66, 27 and its ring (281) 3.3 s at his
+            decider's alone after a return. (Not a jump of our own guess, pred: a landing there too, ours) */
         play_bank3_sound_at(NCS_SE_SCT_KPP_LAND, &k->m_cam_space_pos); /* and its thud (bowser_land's), else heard at
             his decider's alone (G7b's) */
+        if (from == COOP_B1_JUMP)
+            k->spawn_shockwave(); /* (act_big_jump's ring at its landing, each console's own) */
     }
-#endif
     k->m_state = S;
     k->m_step = 0;
     k->m_timer = 0;
@@ -619,19 +624,22 @@ static void coop_b1_join_tell(const daKpa_c *k, int aid) {
    rows, a sky spit's fires and their seeds from there on, as his decider's: coop_b1_fire_id). Forced from its start as
    l65 did if another epoch came first (his attack over there), or no answer in time (coop_b1_follow). (From its start,
    l65: his breath's first row came 2 s after the force here, his decider's breath at its end or over). Then his decider's
-   records of his fires and floor fireballs out before (coop_b1_tell_in); none after no answer or another epoch first */
+   records of his fires and floor fireballs out before (coop_b1_tell_in); none after no answer */
 static void coop_b1_join_in(daKpa_c *k, const u8 *p) {
-    int S = s_b1.snap[12] & 31, fa = coop_b1_fire_attack(S);
-    if (!s_b1.joinAsked || s_b1.f - s_b1.joinF > COOP_B1_TELL_F || p[1] != s_b1.joinEp || p[1] != s_b1.snap[11] ||
-        (fa && (!s_b1.joinWait || p[4] >= COOP_B1_ANIMS)) || k->m_hold_state != COOP_B1_HOLD_NONE || k->m_state == COOP_B1_DEFEATED)
-        return;
+    int S = s_b1.snap[12] & 31, fa = coop_b1_fire_attack(S), at = p[1] == s_b1.snap[11];
+    if (!s_b1.joinAsked || s_b1.f - s_b1.joinF > COOP_B1_TELL_F ||
+        (fa && at && (!s_b1.joinWait || p[1] != s_b1.joinEp || p[4] >= COOP_B1_ANIMS || k->m_hold_state != COOP_B1_HOLD_NONE ||
+                      k->m_state == COOP_B1_DEFEATED)))
+        return; /* (his fire attack now, ours not put at its frame: ours from its start, its own fires, l65's) */
     s_b1.joinAsked = 0;
-    s_b1.tellIn = 1;
+    s_b1.tellIn = 1; /* his records taken, another epoch first or not: his attack's frame went with them, the fires of his
+        sky spit out before and his floor fireballs none on our screen till they burnt out (BOT-S6's s98 on l66, the Sky
+        in 4P: Wario back with no fire on its floor, 5 s; x59) */
     s_b1.tellInF = s_b1.f;
     s_b1.joinE = p[1];
     s_b1.joinN = 255;
     MI_CpuClear8(s_b1.lastRec, COOP_B1_REC);
-    if (!fa)
+    if (!fa || !at)
         return;
     s_b1.joinWait = 0;
     coop_b1_force(k, S, p[1]);
@@ -711,6 +719,7 @@ static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
    hidden as his end leaves him (dead_hide), no talk; his key comes out only if nobody took it, the Sky's star
    always (each console's own), where his decider's are (coop_b1_prize_at) */
 static void coop_b1_ended(daKpa_c *k, const u8 *d) {
+    daKpaTail_c *t;
     coop_world_take_pos(k, d, 2);
     k->m_talk_step = COOP_B1_TALK_OVER;
     k->m_cutscene_step = COOP_B1_CAM_RELEASE;
@@ -734,6 +743,17 @@ static void coop_b1_ended(daKpa_c *k, const u8 *d) {
 #endif
         coop_b1_prize_at(k, d);
     }
+#if B1_KEY
+    if (!coop_b1_is_sky(k) && (d[13] & 15) == COOP_B1_DEAD_TALK + 1) { /* his hidden body at his decider's height and
+        heading (coop_b1_put), not his key's: at the key's in its rise, 418 under theirs, BOT-S6's s98 on l66, the Fire Sea
+        in 4P, 25 s (x10) */
+        k->m_pos.y = (s32)(s16)coop_b1_get16(d + 6) << 12;
+        k->m_angle.y = k->m_prev_angle.y = (s16)(d[8] | d[10] << 8);
+    }
+#endif
+    if ((t = coop_b1_tail(k)) != 0)
+        t->daKpaTail_c::behavior(); /* (his tail behind him once: off our screen at his start, it ran no more, 1,777 from
+                                       theirs there) */
     B1_ST(2);
 }
 /* a snapshot of his decider's, before his behavior */
@@ -1250,7 +1270,11 @@ static void coop_b1_spit_in(daKpa_c *k, s16 yaw, u8 n) {
    goes here, at the next frame, with the burst it had there; one at its range's end goes on every console by
    itself; one a player jumped over flies on everywhere */
 static void coop_b1_balls(const daKpa_c *k) {
-    int i;
+    int i, t = coop_world_aid_of(s_b1.tgt);
+    u8 m = (u8)(t < 0 ? 0 : (t + 1) | COOP_CINE_NEAR); /* his target, his decider's (coop_b1_loop): each one's closest
+        player in its update (coop_native/cine.inc). Each console's own closest steered it, a player's own or a puppet a
+        few frames behind: two players about as far, two ways, 750 to 840 apart 1.2 to 1.9 s (BOT-S6's s98, s99 on l66,
+        the Fire Sea in 2P and 4P; x8). As his fires' scatter (coop_b1_fire) */
     for (i = 0; i < COOP_B1_BALLS; i++) {
         daFPknBall_c *b;
         FxVec3 q;
@@ -1260,6 +1284,7 @@ static void coop_b1_balls(const daKpa_c *k) {
         if (b != 0 && b->should_be_killed)
             b = 0;
         if (b != 0 && s_b1.ball[i].life != COOP_B1_BALL_TOLD) {
+            B1_CINE_SET(b, m);
             s_b1.ball[i].p[0] = (s16)(b->m_pos.x >> 12);
             s_b1.ball[i].p[1] = (s16)(b->m_pos.y >> 12);
             s_b1.ball[i].p[2] = (s16)(b->m_pos.z >> 12);
@@ -1336,6 +1361,14 @@ static void coop_b1_tell_start(daKpa_c *k, int aid) {
     s_b1.tellN[aid] = coop_b1_join_n(k);
     s_b1.tellEnd[aid] = s_b1.f + COOP_B1_TELL_F;
 #if B1_FS || B1_SKY
+    while ((a = dActor_c::find_with_actor_id(PROFILE_FPAKUN_BALL, a)) != 0) {
+        for (i = 0; i < COOP_B1_BALLS && s_b1.ball[i].id != a->unique_id; i++)
+            ;
+        if (i == COOP_B1_BALLS && !a->should_be_killed)
+            coop_b1_ball_tag(a, s_b1.nball); /* one from his time alone (spat out of a session: no number) his spit's
+                now, told: missed on the newcomer's screen 5 s and more (BOT-S6's s99 on l66, the Fire Sea in 2P, 2
+                there, 3 at his decider's; the Sky in 4P, 1 at the three back, 2 at his decider's; x10) */
+    }
     s_b1.tellBall[aid] = s_b1.nball;
     for (i = 0; i < COOP_B1_BALLS; i++)
         s_b1.ball[i].told &= (u8)~(1u << aid);
@@ -1607,11 +1640,18 @@ static void coop_b1_put(const dActor_c *a, u8 *d) {
     int aid = coop_world_aid_of(k->m_target_player), hp = k->m_health, done = 0;
 #if B1_KEY
     const dActor_c *o;
-    if (!coop_b1_is_sky(k) && k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_TALK + 1 &&
-        (o = dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) != 0)
+    int hid = !coop_b1_is_sky(k) && k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_TALK + 1;
+    if (hid && (o = dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) != 0)
         a = o; /* (hidden: his key's place for a newcomer, coop_b1_prize_at; never taken elsewhere after his end) */
 #endif
     coop_world_put_pos(a, d);
+#if B1_KEY
+    if (hid) { /* ...and his own height and heading (coop_b1_ended), in its heading and its side speeds */
+        coop_b1_put16(d + 6, (u32)(k->m_pos.y >> 12));
+        d[8] = (u8)k->m_angle.y;
+        d[10] = (u8)((u16)k->m_angle.y >> 8);
+    }
+#endif
     if (aid < 0)
         aid = coop_world_me();
     if (hp < 0)
@@ -1884,6 +1924,15 @@ static void coop_b1_tail_frame(daKpa_c *k, daKpaTail_c *t, int me) {
         if (o != COOP_AID_NONE && o != me && !s_b1.relSent) {
             if (++s_b1.lostN > COOP_B1_LOST)
                 coop_b1_lost(k, t, s_b1.pend == o ? o : COOP_AID_NONE);
+        } else if (s_b1.relSent && !s_b1.dec) { /* our throw of him before the race lost was seen: never his decider
+            here, so never given back (giveAt), ours held for good, the others' grabs pending only and ours not sent till
+            his fight's end (WP-C's review) */
+            if (++s_b1.lostN > COOP_B1_LOST) {
+                s_b1.weHold = 0;
+                s_b1.lostN = 0;
+                s_b1.giveAt = 0;
+                s_b1.holder = COOP_AID_NONE;
+            }
         } else {
             s_b1.lostN = 0;
         }

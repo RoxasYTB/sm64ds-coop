@@ -458,7 +458,13 @@ static u32 coop_w_dist2(const dActor_c *a, int aid) {
    player: BoB's Goombas, Bob-ombs and Chomp at two places for 249 s (BOT-S1, l39lean), CCM's lower Goombas for
    721 s (BOT-S2). The scan held at two picks a frame, none passed over (B 28/12: the arrival's alone till l46; past
    it a near one after the fourth pick of its 40 waited a pass, and two picks of four left the block, the others'
-   turn spent: LLL's small Bully at two places 1.8 s, 456-530 apart, just after Luigi's window, BOT-S3's lll.1) */
+   turn spent: LLL's small Bully at two places 1.8 s, 456-530 apart, just after Luigi's window, BOT-S3's lll.1).
+   (B 29/12, x1) The nearest rule's handovers: the authority's alone, from its one view (its copies follow their
+   deciders' snapshots), for every object of the rule, ours or not (o: its decider). Each decider handed its own from
+   its own copy: two copies apart, each nearer the other console's player, the object went back and forth at each
+   pass, and a giver sends no snapshot: none out for 29.1 s, each copy its own way (BoB 7 4J's Bob-omb did 16, 1,524
+   apart, its decider c3, then c1, then each sure of the other: BOT-NAV's bob.7 on l66s2). From one view, one going
+   back needs its first decider's player a quarter nearer again, and 300 */
 static void coop_w_scan(void) {
     dActor_c *a = dActor_c::next_after(0);
     int i, pos = 0, me = s_w.s.me & 3, arr = (u32)s_w.s.F - 2 < COOP_WARRIVE;
@@ -474,14 +480,17 @@ static void coop_w_scan(void) {
     for (i = 0; i < COOP_WSCAN && a != 0; i++) {
         const CoopWorldClass *c = coop_world_class(a->actor_id_value);
         CoopWid w = c != 0 ? coop_world_wid(a) : COOP_WID_NONE;
+        int o;
         if (c != 0 && (c->flags & COOP_WCF_DYN) && !COOP_WID_IS_DYN(w))
             w = COOP_WID_NONE; /* (a born-only class: not the level's own of its profile) */
-        if (w != COOP_WID_NONE && !a->should_be_killed && !(c->flags & COOP_WCF_CLOCK) && coop_world_decides(a)) {
-            u32 dm = coop_w_dist2(a, me), db = 0xffffffffu;
-            int k, b = me, near = (c->flags & COOP_WCF_ALWAYS) != 0;
+        if (w != COOP_WID_NONE && !a->should_be_killed && !(c->flags & COOP_WCF_CLOCK) &&
+            ((o = coop_world_owner(w)) != COOP_AID_NONE || (o = s_w.auth) >= 0) && /* (o: its decider, coop_world_decides') */
+            (o == me || (s_w.auth == me && (c->flags & COOP_WCF_NEAREST)))) {
+            u32 dm = coop_w_dist2(a, o), db = 0xffffffffu;
+            int k, b = o, near = (c->flags & COOP_WCF_ALWAYS) != 0;
             for (k = 0; k < 4; k++) {
                 u32 d;
-                if (k == me || !coop_w_has(k))
+                if (k == o || !coop_w_has(k))
                     continue;
                 d = coop_w_dist2(a, k);
                 if (d < (u32)COOP_WNEAR * COOP_WNEAR)
@@ -498,19 +507,21 @@ static void coop_w_scan(void) {
                    went its own way, two places for 3-27 s and nothing sent (BoB's Bob-omb, Goomba and Chomp, BOT-NAV; CCM's
                    Goomba by the mother penguin, BOT-S2; WDW's Skeeter, BOT-S4; l41lean). One stopped here stands: theirs
                    took its last place as it ran) */
-            if (arr && b != me)
+            if (arr && b != o)
                 near = 1; /* (the arrival's: far ones too, someone else here) */
             /* not given in the arrival's window: sent there instead. Its newcomer had no snapshot of it yet, its
                copy as its level made it; given at the first pass, that copy became the truth, the others' jumped
                back to it (WP-B4 28/12: LLL's small Bully at two places just after Luigi's window, BOT-S3's lll.1) */
-            if ((c->flags & COOP_WCF_NEAREST) && b != me && !arr &&
+            if ((c->flags & COOP_WCF_NEAREST) && s_w.auth == me && w < COOP_WID_DIDS && b != o && !arr && /* (a born one is not given,
+                coop_world_give passes it by; taken that way, no snapshot of it went out either: the King's Bob-ombs by
+                Luigi, two places 1.9 s, 1,518 apart, their blast at Mario's alone: BOT-NAV's bob.1 2J on l66s2) */
                 (db < dm - (dm >> 2) /* (a quarter nearer) */ && dm - db > (u32)COOP_WHYST_MIN * COOP_WHYST_MIN) &&
                 (c->want != coop_wkrb_want || coop_wkrb_want(a))) { /* (a Goomba asleep or dying stays: its coin comes at
                 its bounces' end, its decider's, the killer's; given on the way, the coin was the other's and the egg's
                 taker was refused it (WP-K's d13, be1 nk3lean)) */
                 CoopWid hw = w;
                 coop_world_give(hw, (u8)b); /* (its player is the nearer: its console decides from now) */
-            } else if (near && c->len != 0 && c->put != 0 && s_w.snapN < COOP_WSNAPS && (c->want == 0 || c->want(a))) {
+            } else if (o == me && near && c->len != 0 && c->put != 0 && s_w.snapN < COOP_WSNAPS && (c->want == 0 || c->want(a))) {
                 u8 *d = s_w.snap[s_w.snapN];
                 coop_w_put16(d, w);
                 d[2] = c->len;

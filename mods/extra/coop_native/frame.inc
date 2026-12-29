@@ -1139,6 +1139,10 @@ extern "C" int coop_sync_step(void) {
 #endif
     coop_view_frame(); /* the logic culling's cameras for frame F */
     coop_lock_out(F, &g_player_input_records[0]); /* a lock on: our menus read our real pad (coop_lock.cpp) */
+#if !COOP_NOLS /* (B 29/12, x126) no lockstep: the copies run no state of their own (coop_nols_drive), so the bit is our own
+                  talk's alone (player_states.cpp's event freeze), between its start and its box: no pause there in the
+                  base game, our player out of control (is_pause_disabled). Hidden there, the stage's step cleaned every
+                  shadow (stage_scene.cpp:4935, clean_all), the frozen actors' gone till the talk's end */
     {   /* Issue #11: a player's talk (st_talk_main) sets ACTOR_UPDATE_MASK_TALK in
            g_next_actor_update_mask on every console running that player, and the
            stage opens its pause menu only with the mask clear: nobody could
@@ -1153,6 +1157,7 @@ extern "C" int coop_sync_step(void) {
             coop_log(260, F, 0, 0);
         }
     }
+#endif
     if (g_game_paused && s_sync.slotPaused[0]) {
         /* our player stands still: the pause menu reads the live input (no delay) */
         g_player_input_records[0].keys = g_local_input_record.keys;

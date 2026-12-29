@@ -675,6 +675,18 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
         pm->egg = p->own.pad; /* its egg at the start (coop_sync_publish) */
         pm->started = 1;
     }
+#if COOP_NOLS
+    else if (!pm->started && p->own.st != 0 && coop_frame_from_16(p->own.f) >= COOP_NS_VF) {
+        /* (B 29/12, x125) none of its start records came (its first COOP_NS_VF frames', 0.33 s: its link's hiccup at
+           its arrival, its level's load there): never started, no puppet of it here the whole visit, nor in the world's
+           session (coop_nols_world). Now from its truth: where it stands, its form its real character (its newest
+           input's, as its spawn's), G7a's form once its world block comes; no egg */
+        u32 t = p->in[COOP_LS_N - 1].touch;
+        pm->sx = p->own.x; pm->sy = p->own.y; pm->sz = p->own.z; pm->sry = p->own.ry;
+        pm->sch = (u8)((t & COOP_IN_HAS_PLAYER) ? (t >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK : 0);
+        pm->started = 1;
+    }
+#endif
     if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f)) {
 #if COOP_NOLS
         u32 b = p->rng;

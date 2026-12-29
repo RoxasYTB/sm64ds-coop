@@ -502,6 +502,7 @@ static int coop_b4_tell_ice(void) {
     dActor_c *a;
     u8 arg[8];
     int n = 0;
+    u32 live = 0;
     if (s_b4_ice_gen != s_b4.gen) {
         s_b4_ice_gen = s_b4.gen;
         s_b4_ice_told = 0;
@@ -516,22 +517,13 @@ static int coop_b4_tell_ice(void) {
             return 1;
         s_b4c.told = 1;
     }
-    if (s_b4c.broke != 0 && !s_b4c.iced && s_b4.wid != COOP_WID_NONE && s_b4.prof == PROFILE_KING_DONKETU) {
-        MI_CpuClear8(arg, sizeof(arg)); /* (the pieces sunk here, gone: no actor below to send theirs) */
-        arg[0] = B4_ICE;
-        arg[1] = (u8)s_b4c.broke;
-        arg[2] = (u8)(s_b4c.broke >> 8);
-        arg[3] = (u8)(s_b4c.broke >> 16);
-        if (!coop_b4_send(s_b4.wid, arg, 9))
-            return 1;
-        s_b4c.iced = 1;
-    }
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         CoopWid w;
         if ((a->actor_id_value != PROFILE_EWB_ICE_A && a->actor_id_value != PROFILE_EWB_ICE_B
              && a->actor_id_value != PROFILE_EWB_ICE_C)
             || ((daObjEwbIce_c *)a)->m_state == &s_ewb_ice_report_state)
             continue;
+        live |= 1u << coop_b4_ice_bit((daObjEwbIce_c *)a); /* (broken, still here: sinking, 400 frames) */
         w = coop_world_wid(a);
         if (w == COOP_WID_NONE || n++ < s_b4_ice_told)
             continue;
@@ -540,6 +532,18 @@ static int coop_b4_tell_ice(void) {
         if (!coop_b4_send(w, arg, 9))
             return 1;
         s_b4_ice_told++;
+    }
+    live = s_b4c.broke & ~live; /* (the pieces sunk here and gone: no actor above to send theirs; one still
+                                    sinking sinks there too, from its own B4_ICE, not gone at once: WP-B4) */
+    if (live != 0 && !s_b4c.iced && s_b4.wid != COOP_WID_NONE && s_b4.prof == PROFILE_KING_DONKETU) {
+        MI_CpuClear8(arg, sizeof(arg));
+        arg[0] = B4_ICE;
+        arg[1] = (u8)live;
+        arg[2] = (u8)(live >> 8);
+        arg[3] = (u8)(live >> 16);
+        if (!coop_b4_send(s_b4.wid, arg, 9))
+            return 1;
+        s_b4c.iced = 1;
     }
     s_b4_ice_told = 0;
     return 0;

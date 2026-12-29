@@ -1564,7 +1564,19 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
             coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, v->step); /* (its stars at a
                                                                      wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
-            coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
+            {   /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) Its height its
+                   truth's there: is_head_underwater's test (a swimmer's rings while its head is out), its water's and
+                   floor's probes. In swim its rings' kind by its vertical speed, as update_swim_water_surface's
+                   m_prev_vert_speed, not its horizontal one. COTMC 1 2P (BOT-NAV, l66): a swimmer's rings on the
+                   other's console alone, its head out there a little before or after its owner's (x50) */
+                fx32 y = p->m_pos.y, h = p->m_horz_speed;
+                p->m_pos.y = t->y;
+                if (t->st == (u32)&st_swim)
+                    p->m_horz_speed = p->m_speed.y;
+                coop_fx_echo(p, pm->aid, t->st, t->afr);
+                p->m_pos.y = y;
+                p->m_horz_speed = h;
+            }
             coop_echo_leaves(p, t); /* (its leaves down a tree) */
             e = s_echo; /* (its owner's, again: nothing kept across its echoes) */
             s_echo = 0;

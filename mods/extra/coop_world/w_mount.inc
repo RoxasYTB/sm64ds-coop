@@ -668,7 +668,13 @@ static void coop_wph_frame(void) {
     CoopWphOwl *r = &s_wph.owl;
     daOwl_c *o;
     if (!s_w.on) {
-        s_wph.on = 0;
+        if (s_wph.on && (o = (daOwl_c *)dActor_c::find_with_actor_id(PROFILE_OWL, 0)) != 0
+            && o->m_current_state == &s_owl_hover_state && o->m_talk_state == 0)
+            o->m_talk_state = COOP_WPH_OWL_DONE;
+            /* (x153, WP-C's: at 2, its waker gone before its talk, the world over at once. Our frame below sets its
+               talk to nobody each frame, retail sets it at its wake alone (hoot.cpp update_dormant), its ride after
+               its talk alone: no talk, no ride the whole visit. Its ride free now, its talk skipped: its waker's) */
+        s_wph.on = 0; /* (once, at the world's end: the owl of this frame's list, found here) */
         return;
     }
     coop_wph_sync();

@@ -554,14 +554,19 @@ static void coop_b1_force(daKpa_c *k, int S, u8 E) {
 #if B1_FS
     if ((from == COOP_B1_TILT) != (S == COOP_B1_TILT))
         coop_b1_tilt(k, from, S);
-    if (S == COOP_B1_TILT && (from == COOP_B1_JUMP || from == COOP_B1_RECOVER)) {
-        k->spawn_boss_landing_dust_here(1); /* his landing that tilts the floor, his decider's: ours, frames behind
-            it and in the air still (the fight's first jump 5 after his: coop_b1_follow), has none of its own
-            (bowser_land's, act_jump's), BOT-S6's s58: 27 for 2.3 s on his decider's console alone */
+#endif
+    if (!s_b1.pred && S != COOP_B1_RECOVER && S != COOP_B1_THROWN && S != COOP_B1_HURT_HOP &&
+        (((from == COOP_B1_JUMP || from == COOP_B1_QUICK_JUMP) && k->m_step < 2) || (from == COOP_B1_RECOVER && k->m_step < 3))) {
+        k->spawn_boss_landing_dust_here(1); /* his landing, his decider's: ours in his jump still, never down (in the air,
+            frames behind, or put in it from its start by another epoch just before), has none of its own (bowser_land's,
+            act_big_jump's): BOT-S6's s58, the Fire Sea's tilt, 27 for 2.3 s on his decider's console alone; x58, the Sky
+            in 4P, a decider gone, 27 on the new one's alone 0.77 s; s99 on l66, 27 and its ring (281) 3.3 s at his
+            decider's alone after a return. (Not a jump of our own guess, pred: a landing there too, ours) */
         play_bank3_sound_at(NCS_SE_SCT_KPP_LAND, &k->m_cam_space_pos); /* and its thud (bowser_land's), else heard at
             his decider's alone (G7b's) */
+        if (from == COOP_B1_JUMP)
+            k->spawn_shockwave(); /* (act_big_jump's ring at its landing, each console's own) */
     }
-#endif
     k->m_state = S;
     k->m_step = 0;
     k->m_timer = 0;

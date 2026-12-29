@@ -177,6 +177,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_WALK        0x0e /* act_walk_to_mario (TURN_TO_TARGET) */
 #define COOP_B1_WALK_GAIT   2    /* ...its last slow gait's step (KPA_WALK_STEPS_SLOW_GAIT), its stop next */
 #define COOP_B1_ANIM_CHAIN  0x0f
+#define COOP_B1_QUICK_JUMP  0x11 /* act_quick_jump */
 #define COOP_B1_TILT        0x13
 /* his hold states, his tail's */
 #define COOP_B1_HOLD_NONE   0

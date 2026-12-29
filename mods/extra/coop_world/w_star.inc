@@ -487,12 +487,15 @@ static void coop_wps_star_gone(daStar_c *s, int aid, u32 kind, int old) {
    new here (coop_world_dyn_retell, no maker: p 0): its marker, no count's change */
 static void coop_wps_sdrop_born(dActor_c *a, dActor_c *p, int made) {
     if (made) {
-        ((daStar_c *)a)->seek_new_marker(0, 1);
         if (p != 0) {
             s8 *c = &g_num_stage_stars[((daPly_c *)p)->m_player_no];
             if (*c > 0)
                 --*c;
         }
+        /* (WP-S 29/12, x4: BoB 3 2J, a hurt Mario's three drops by the tree, each one's number on his screen only,
+           1.8 s) and its number over its maker's puppet, its count after it, as drop_star's seek_new_marker(this, 0)
+           shows it there (gate 0: STAR_NUMBER_DELAY_FRAMES on); none for one told again to a member new here */
+        ((daStar_c *)a)->seek_new_marker((daPly_c *)p, p == 0);
     }
 }
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {

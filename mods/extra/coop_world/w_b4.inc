@@ -579,23 +579,29 @@ static int coop_b4_knock_in(daOts_c *o, const CoopWorldEv *e) {
     s16 c = (s16)(e->arg[2] << 8 | 0x80);
     daPly_c *by = coop_world_player(e->from);
     s32 now, d;
-    if (t.m_state == daOts_c::STATE_KNOCKED_BACK)
-        return 0;
-    coop_b4_ots_by(o, e->from);
-    d = coop_b4_slide((s32)e->arg[3] << 12, t.m_horz_decel, COOP_B4_AGE, &now);
-    coop_b4_put_at(o, coop_b4_g16(e->arg + 4) << 12 | 0x800, coop_b4_g16(e->arg + 6) << 12 | 0x800, c, d);
-    o->m_prev_angle.y = c;
-    o->m_horz_speed = now;
-    o->m_anm_model.set_anim(coop_b4_bca(o, (e->arg[1] & 1) ? B4_OTS_WALK : B4_OTS_HIT), ANIM_LOOP, FX32_ONE, 0);
-    t.m_state = daOts_c::STATE_KNOCKED_BACK;
-    t.m_hop_count = 0;
-    o->m_state_timer = 0;
+    int r = 0;
+    /* (G5 29/12, x23) knocked back here already (an earlier knock, or its decider's as its snapshot has it): no
+       second knock here, but the hit landed at its hitter's, its flash and sound here too, as on that screen (SL 2
+       4J: the Chill Bully's 246 at one console alone 1.3 s, BOT-NAV's l64 013004; LLL 2 2J: one of the Big
+       Bully's three, 001345) */
+    if (t.m_state != daOts_c::STATE_KNOCKED_BACK) {
+        coop_b4_ots_by(o, e->from);
+        d = coop_b4_slide((s32)e->arg[3] << 12, t.m_horz_decel, COOP_B4_AGE, &now);
+        coop_b4_put_at(o, coop_b4_g16(e->arg + 4) << 12 | 0x800, coop_b4_g16(e->arg + 6) << 12 | 0x800, c, d);
+        o->m_prev_angle.y = c;
+        o->m_horz_speed = now;
+        o->m_anm_model.set_anim(coop_b4_bca(o, (e->arg[1] & 1) ? B4_OTS_WALK : B4_OTS_HIT), ANIM_LOOP, FX32_ONE, 0);
+        t.m_state = daOts_c::STATE_KNOCKED_BACK;
+        t.m_hop_count = 0;
+        o->m_state_timer = 0;
+        r = 1;
+    }
     if (!(e->arg[1] & 1) && by != 0)
         o->spawn_hit_particles((char *)by);
     o->play_hit_sound();
     if (e->arg[1] & 1)
         o->play_shell_hit_sound();
-    return 1;
+    return r;
 }
 /* a Bully's fall (B4_DIE, B4_MDIE): where it fell there, as check_floor_death has it; gone at once
    for a newcomer (B4_DIE how 2: it fell long ago) */

@@ -813,6 +813,11 @@ static void coop_b1_follow(daKpa_c *k) {
     } else {
         s_b1.mism = 0;
     }
+    if (S == COOP_B1_WALK && k->m_state == S && d[11] == s_b1.ep && st > COOP_B1_WALK_GAIT && k->m_step <= COOP_B1_WALK_GAIT) {
+        k->m_step = (u8)st; /* his walk's stop: his decider's, here now (coop_b1_post) */
+        k->m_anm_model.curr_frame = 0;
+        k->m_step_counter = 0;
+    }
 }
 /* before his behavior (a session) */
 static void coop_b1_pre(daKpa_c *k) {
@@ -890,6 +895,16 @@ static void coop_b1_post(daKpa_c *k, int s0, u8 st0, u16 t0, int h0) {
         }
         if (s_b1.weHold && s0 == COOP_B1_THROWN && s1 != COOP_B1_THROWN && k->m_hold_state == COOP_B1_HOLD_NONE && s_b1.giveAt == 0)
             s_b1.giveAt = s_b1.f + COOP_B1_GIVE; /* landed: his decider again soon */
+    } else if (s1 == COOP_B1_WALK && s0 == s1 && st0 <= COOP_B1_WALK_GAIT && k->m_step > COOP_B1_WALK_GAIT &&
+               (s_b1.snap[12] & 31) == s1 && (s_b1.snap[13] & 15) <= COOP_B1_WALK_GAIT && s_b1.snap[11] == s_b1.ep) {
+        /* his walk's stop is his decider's: his slow gait ends once he faces his target there (act_walk_to_mario: within
+           45 degrees at a stride's end), his target's place on each console its own (one's player, a puppet on the
+           other's). Ours stopped on its own 1.7 to 5 s before his decider's, which walked on, and stood till his
+           snapshots sent it back to its walk's start (COOP_B1_MISM_PRED): his steps' dust on one screen only (BOT-S6's
+           l65, the Sky and the Fire Sea, x47: 178 1.2 s). So ours strides on, a stride at a time, till his snapshot's
+           step is his stop (then at once: coop_b1_follow) */
+        k->m_step = st0;
+        B1_ST(4);
     } else if (s1 != s0 && h0 == COOP_B1_HOLD_NONE && k->m_hold_state == COOP_B1_HOLD_NONE) {
         if (s0 == COOP_B1_IDLE || s1 == COOP_B1_HURT_HOP || s1 == COOP_B1_DEFEATED ||
             (s0 == COOP_B1_INTRO && (s1 == COOP_B1_IDLE || s1 == COOP_B1_JUMP))) {
@@ -1087,20 +1102,28 @@ static void coop_b1_kids(const daKpaFire_c *f, u32 u0) {
         r = (k = coop_b1_bowser()) != 0 ? (u8)k->get_mouth_fire_row() : 0;
     for (; u0 != fBase_c::m_root_unique_id; u0++) {
         dActor_c *c = dActor_c::find_with_id(u0);
-        if (c != 0 && c->actor_id_value == PROFILE_KOOPAFIRE)
+        if (c != 0 && c->actor_id_value == PROFILE_KOOPAFIRE) {
             ((daKpaFire_c *)c)->m_sound_id = (s32)r;
+            c->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER; /* (from its first frame: coop_b1_fire) */
+        }
     }
 }
 /* his fire's behavior (daKpaFire_c, its vtable's: coop_b1_hooks). Its draws were each console's own: its flight,
    its splits, its bounces, its falls, its coins (g_actor_rng), and its scatter aimed at each console's closest
    player (G12's Sky: 580 apart, on one side only 1.9 s). In a session they come from its own seed: its number
    (coop_b1_fire_id), its kind and its age; its closest player is his target, his decider's: the scatter's aim,
-   and a burnt-out fire's cap for a Yoshi (G7a 27/12, the coordinator's 17:42: overlay only) */
+   and a burnt-out fire's cap for a Yoshi (G7a 27/12, the coordinator's 17:42: overlay only).
+   Its flames are particles only (its render nothing, its shadow drawn in its update): retail's draws them on any
+   screen, its profile's one clip flag (CLIP_RENDER) stopping a render with nothing in it. Here that flag gave it
+   the session's view (coop_sync_cull): out of a camera's reach (3 072 at two) its update there started no
+   particle (coop_fx_hide), its fire alive, a burning one 72 to 152 from its flame on the other screen (BOT-S6's
+   l65 Sky, x7: 156/157 on one side only 3.2 to 3.5 s). So it goes: every fire's flames on every screen, as retail's */
 static s32 coop_b1_fire(dActor_c *a) {
     daKpaFire_c *f = (daKpaFire_c *)a;
     int was;
     u32 id, u0;
     s32 r;
+    a->m_flags &= ~(u32)ACTOR_MFLAG_CLIP_RENDER;
     if (!s_b1.on)
         return f->daKpaFire_c::behavior(); /* (retail's: a call by its name, not through the vtable) */
     id = coop_b1_fire_id(f);

@@ -17,6 +17,7 @@
    queued again (s_shadow_models_rendered, as once the shadows are drawn). */
 #include "engine/heap/heap_core.h"
 #include "engine/heap/memory_api.h"
+#include "game/actors/object/sliding_box.h" /* (coop_wclk_box: JRB's box on its ship) */
 extern "C" mHeap::Heap_t *g_game_heap; /* (coop_anim.cpp) the actors' heap */
 extern "C" void *coop_spare_alloc(u32 size); /* (coop_anim.cpp) the ARM7 arena's heap, else the sound heap's room */
 static struct { /* (one place: Thumb's literals) */
@@ -55,6 +56,7 @@ static void coop_wclk_rng_cull(const dActor_c *a, int r);
 static void coop_wclk_carry(dActor_c *a);
 static int coop_wclk_ff(dActor_c *a, s32 e, int n);
 static int coop_wclk_bbl_on(dActor_c *a, int r); /* (OV064: LLL's lava bubbles, below) */
+static void coop_wclk_box(dActor_c *a);         /* (JRB's sliding box on its rocking ship, below) */
 /* (ARM: mods/game_actor.cpp's bl and b land here) dActor_c::before_behavior's
    gate: coop_sync_cull's (3 run, 2 stop, 0 retail's), then a CLOCK actor's
    (coop_wclk_is's test, here in place: every actor comes by), and the
@@ -72,6 +74,8 @@ extern "C" int coop_wclk_cull(dActor_c *a) {
         COOP_ACTOR_TICK_HI(a) |= hi & 0xf8;
         if (id == PROFILE_BUBBLE)
             r = coop_wclk_bbl_on(a, r); /* (never stopped by the players' view: below) */
+        else if (id == PROFILE_SLIDE_BOX)
+            coop_wclk_box(a); /* (under its ship's deck: back above it, below) */
         if (r == 2)
             r = coop_wclk_exit(a); /* (the level-clear screen: it runs on) */
         if (s_wn.hold != 0 && !(CamBits(a) & 1) && s_wn.hpend != 255 && coop_wclk_unready(a))
@@ -252,6 +256,23 @@ extern "C" int coop_wclk_band_others(int trans) {
 }
 #pragma section coop_lv27 end
 #endif
+/* (G12 29/12, x75: BOT-NAV's JRB 2 2J on l66, the box on the rocking ship's deck at Mario's, on the sea floor under it
+   at Luigi's 5 s, the lab's x75e 30 s and on) a newcomer's CLOCK actors catch up each by itself (coop_wclk_runs, up to
+   COOP_WCLK_HRUNS a frame while its fade in waits): the ship (KI_FUNE_UP) took its tilt ahead before its box
+   (SLIDE_BOX) first fell on the deck, or between two of the box's frames; the deck went past it, no floor under it then
+   but the sea's (its slide on there the ship's, in phase; its height the sea floor's, for good). Retail's box never
+   goes below its ship's place (the deck at 430 to 610 above it): one there falls again from above the deck */
+#define COOP_WCLK_BOX_LIFT (800 * FX32_ONE) /* (above its ship's place: the deck's highest under the box, ~610, and some) */
+#pragma section coop_lv08 begin /* (JRB's own overlay, OV016, the box's code's too: no box without it) */
+#pragma dont_inline on
+static void coop_wclk_box(dActor_c *a) {
+    daSlide_Box_c *b = (daSlide_Box_c *)a;
+    dActor_c *s = b->m_ship; /* (0 till its first update found it) */
+    if (s != 0 && b->m_pos.y < s->m_pos.y)
+        b->m_prev_pos.y = b->m_pos.y = s->m_pos.y + COOP_WCLK_BOX_LIFT;
+}
+#pragma dont_inline reset
+#pragma section coop_lv08 end
 /* its tick's u16 went round (dActor_c::after_behavior): a CLOCK actor's bits
    16-20 one more (the other actors' tick is 16 bits: their CamBits whole) */
 static void coop_wclk_carry(dActor_c *a) {

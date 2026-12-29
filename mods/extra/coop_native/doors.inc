@@ -87,8 +87,11 @@ static int coop_star_puppet(daStar_c *s) {
            (state_spin_and_end): over it, turning, its sparkles and its trail for COOP_STAR_PUP_SPIN frames, then its
            number and its count (its end below), as there */
         if (s_star_puppet_k == COOP_STAR_PUP_SHELL && q != 0 && !s_star_puppet_cut && s_star_puppet_t < COOP_STAR_PUP_SPIN) {
-            if (s_star_puppet_t++ == 0)
+            if (s_star_puppet_t++ == 0) {
                 s->m_particle[0] = s->m_particle[1] = 0;
+                s->m_state = daStar_c::STATE_SPIN_AND_END; /* (its sparkles at its center, not 50 over it: spawn_collect_effects,
+                                                               WP-L's note; its behavior runs no more) */
+            }
             s_star_puppet_on = 1;
             s->m_bits.visible = 1;
             s->m_pos = q->m_pos;

@@ -501,7 +501,8 @@ static int coop_lv06_wpd_in(const CoopWorldEv *e) {
     s_lv06_wpd.chomp = (u32)w->unique_id;
     w->set_state(COOP_WPD_CHOMP_OUT); /* (try_start_release_cutscene's, without its lock) */
     w->m_chain_broken = 1;
-    d = coop_world_clock() - (s32)coop_wpd_get32(e->arg + 2);
+    s_lv06_wpd.clk = (s32)coop_wpd_get32(e->arg + 2); /* (x171) its first frame's clock: ours to tell again (below) */
+    d = coop_world_clock() - s_lv06_wpd.clk;
     if (d > 0)
         w->m_action_timer = (u16)(d < w->m_action_timer ? w->m_action_timer - d : 0);
     return 1;
@@ -530,8 +531,11 @@ static void coop_lv06_wpd_frame(void) {
     }
     if (w->m_state == COOP_WPD_CHOMP_OUT && w->m_release_step != 0 && w->m_death_table_id >= 0)
         w->m_death_table_id = -1; /* (its hops on: ours alone, as on every console; see above) */
-    if (s_w.s.F == 2 && (u32)w->unique_id == s_lv06_wpd.chomp && s_lv06_wpd.mark == 0 && w->m_state == COOP_WPD_CHOMP_OUT)
-        s_lv06_wpd.tell = 1; /* (B 28/12) a member came while ours is out (F from 0 again; its frame 2: the newcomer's
+    if (s_w.s.F == 2 && (u32)w->unique_id == s_lv06_wpd.chomp && w->m_state == COOP_WPD_CHOMP_OUT &&
+        (s_lv06_wpd.mark == 0 || (!coop_w_has((s_lv06_wpd.mark & 7) - 1) && coop_world_am_authority())))
+        s_lv06_wpd.tell = 1; /* (x171, WP-C 29/12: another's whose pounder left, by the authority, its word's clock:
+                                else nobody told it, the newcomer's stayed chained 3-5 s, then the blob's 7 put it away
+                                with no sound) (B 28/12) a member came while ours is out (F from 0 again; its frame 2: the newcomer's
                                 pick of its authority made): told again, its first frame's clock. Out already on the
                                 others (their test); the newcomer's breaks out late, from its post, where it stayed
                                 chained 11.2 s till the blob's 7 put it away (BOT-S1, BoB 7, l41lean). Gone at the

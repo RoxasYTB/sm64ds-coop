@@ -970,7 +970,9 @@ extern "C" int coop_cannon_peer_gate(int slot, u8 levelId, s8 areaId) {
 #if !COOP_NOLS
     u32 *held;
 #endif
-    if (!coop_is_peer_in_stage(slot, levelId, areaId))
+    /* (one of our session's is in our level: his state, which says it too, comes a slice a packet at 3-4 players, up to a
+       second after his body, whose shadow was alone on the ground till then) */
+    if (!coop_sync_has_slot(slot) && !coop_is_peer_in_stage(slot, levelId, areaId))
         return 0;
     /* a body not updated yet (spawned by the meeting after the update, a
        join): m_body_model_id is still 0, Mario's model, until its update

@@ -47,6 +47,8 @@ u32 g_coop_world_st[16];
 #define COOP_WHYST_MIN 300   /* units: another player's console takes an object nearer by this... */
 #define COOP_WSNAPS 4        /* snapshots picked a frame (as many as fit go out) */
 #define COOP_WROT_LEFT 0x80  /* snapRot: one of the scan's picks left out by coop_world_snap_now (its turn one on after the block) */
+#define COOP_WSTARVE 4       /* (WP-K 29/12, x35) blocks in a row with snapshots picked and none out, the events'
+                                room: the next one keeps its first one's room from them (coop_world_out) */
 #define COOP_WHOLD 8         /* frames (a power of 2): a meeting that lasts goes out again this often (cc.inc) */
 #define COOP_WREP 8          /* hits to play after the next collision pass */
 #define COOP_WHITS 8         /* our player's meetings a frame (each one sent once) */
@@ -734,9 +736,17 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
    11 events | snapshots << 4 | 12 the acks we have (bit a), our authority (bit 7: picked knowing every
    member, bits 4-5: its aid) | 13-16 the next seq we want of each aid |
    17.. events (type, wid, its args), then snapshots (wid, len, bytes) */
+static u8 s_wstarve; /* (coop_world_out's blocks in a row with a snapshot picked, none out) */
 extern "C" void coop_world_out(u8 *blk) {
-    int pos = COOP_WHDR, ne = 0, ns = 0, k;
+    int pos = COOP_WHDR, ne = 0, ns = 0, k, lim = COOP_WORLD_BLK;
     const daPly_c *p = g_players[0];
+    /* (WP-K 29/12, x35) the events first, the room all theirs: a birth's SPAWN and PLACE, 11 o each, sent again till
+       acked (2 blocks), left no snapshot of ours out for 3 to 15 blocks at each break of a brick (its 3 coins, its
+       KILL: l65lean BoB 2J, 0.79 s), its coins' and their neighbours' picks lost there. One rolled away here, its
+       copy stood at the brick there, 1 401 apart for 3.5 s, a born Bob-omb 1.73 s with it (BOT-NAV's bob.4, l64lean).
+       After COOP_WSTARVE such blocks, the first pick's room kept: the events' tail a block later, their order kept */
+    if (s_wstarve >= COOP_WSTARVE)
+        lim -= s_w.snapLen[0];
     MI_CpuClear8(blk, COOP_WORLD_BLK);
     blk[0] = COOP_WMAGIC;
     blk[1] = s_w.s.ch;
@@ -748,7 +758,7 @@ extern "C" void coop_world_out(u8 *blk) {
     for (k = 0; k < s_w.qn && ne < 15; k++) {
         const CoopWorldEv *e = &s_w.q[(s_w.qh + k) % COOP_WQ];
         int n = s_wev_len[e->type];
-        if (pos + 3 + n > COOP_WORLD_BLK)
+        if (pos + 3 + n > lim)
             break;
         blk[pos] = e->type;
         coop_w_put16(blk + pos + 1, e->wid);
@@ -785,6 +795,7 @@ extern "C" void coop_world_out(u8 *blk) {
         if (cut)
             s_w.snapRot = (u8)(t >= 11 ? 0 : t + 1); /* (once a block: 0..11, the same turns for 1 to 4 picks) */
     }
+    s_wstarve = (u8)(ns != 0 || s_w.snapN == 0 ? 0 : s_wstarve + 1); /* (one on what it stands on: none kept) */
     k = 0; /* (a package's bulk, in the room left: G12, the resident ones' and the level's in turn) */
     if (ns < 15 && (s_w.s.F & 1) != 0)
         k = coop_world_lv_stream_out(blk + pos, COOP_WORLD_BLK - pos);

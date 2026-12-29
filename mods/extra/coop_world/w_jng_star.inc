@@ -40,6 +40,7 @@ typedef struct CoopWjs {
     u16 n, hn;       /* our frames in the level (the first 64: a look for it each, then every COOP_WPH_SCAN); n at its first word */
     CoopWid wid;     /* its id (our words', once it is gone too) */
     u8 heard, told;  /* 1 its star dropped (there or here), 2 ended (there or here); told: 1 a word of ours out since */
+    u8 mm;           /* (WP-S 29/12, x143) the world's members at our last look */
 } CoopWjs;
 #endif
 static CoopWjs WJS(s); /* (the overlay's bss: 0 at each entry in the level) */
@@ -73,8 +74,14 @@ static void WJS(frame)(void) {
     CoopWjs *s = &WJS(s);
     daJango_c *k = WJS(find)();
     dActor_c *h;
-    if (!s_w.on)
-        s->told = 0; /* (a member come: told at once) */
+    u8 m = (u8)coop_world_members();
+    /* (a member come: told at once, once it is in the world's members. WP-S 29/12, x143, WP-B1's: at 3 or 4 players,
+       the world on through an arrival, the word of F 0 went before a newcomer's first record, acked by the others
+       alone, the next one 90 frames on: its Klepto's star in its claws there till then, with the fallen one born
+       there 30 frames after that record, two stars there ~1 s) */
+    if (!s_w.on || (m & ~s->mm))
+        s->told = 0;
+    s->mm = m;
     if (k == 0) {
         if (s->held != 0 && (h = dActor_c::find_with_id((u32)s->held)) != 0 && h->actor_id_value == PROFILE_STAR && !h->should_be_killed)
             h->mark_for_destruction(); /* (it went with its star in its claws: its star with it) */

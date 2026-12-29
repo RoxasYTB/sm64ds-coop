@@ -361,8 +361,14 @@ static void coop_blob_step(void) {
     if (coop_four()) { /* every other console's, from its relayed record */
         int a;
         for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            if (a != coop_get_local_aid())
-                coop_blob_recv(&s_blob_p[a], coop_recv_4_link_step(a));
+            if (a != coop_get_local_aid()) {
+                if (COOP_RT->connectedMask >> a & 1)
+                    coop_blob_recv(&s_blob_p[a], coop_recv_4_link_step(a));
+                else /* (off the link: its last record, relayed as "left", is no one's visit now. Read on, its gone
+                        bits went on applying at each entry of its level on its star, e.g. its red coins gone for
+                        good there, the star out of reach till power-off) */
+                    s_blob_p[a].pCtl = s_blob_p[a].haveOk = 0;
+            }
     } else {
         coop_blob_recv(coop_blob_1(), p);
         if (p->magic != 'L')

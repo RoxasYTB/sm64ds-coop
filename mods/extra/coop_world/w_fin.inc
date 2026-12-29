@@ -109,7 +109,7 @@ namespace coop_fin {
 #define COOP_FIN_CAM     76  /* the camera's way: back to see her walk, then close to him */
 #define COOP_FIN_HIDE    44  /* the one just kissed goes behind her, then out of the view as it closes on the next (seen past */
 #define COOP_FIN_BEHIND_HER 140 /* her, he was gone at once): that far from his place, a Yoshi's wider view _WIDER, */
-#define COOP_FIN_BEHIND_WIDER 230
+#define COOP_FIN_BEHIND_WIDER 240
 #define COOP_FIN_OUT     82  /* then out of the next views too */
 #define COOP_FIN_TURN    8   /* a turn, a walk's first and last steps */
 #define COOP_FIN_BOW     20  /* his nose comes to her lips' height, then leaves it */

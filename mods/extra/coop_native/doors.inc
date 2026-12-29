@@ -76,9 +76,15 @@ static int coop_star_puppet(daStar_c *s) {
     if (!on) {
         if (++s_star_puppet_t > (!s_star_puppet_on ? 300 : s_star_puppet_k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
             !coop_native_running() || q == 0 || s->m_player != q) {
-            if (s_star_puppet_on && s->actor_id_value == PROFILE_SILVER_STAR) /* (WP-S 29/12: its number at its end, as
-                                                                                 its taker's; coop_wps_star_gone) */
+            if (s_star_puppet_on && s->actor_id_value == PROFILE_SILVER_STAR) { /* (WP-S 29/12: its number at its end,
+                                                                                   as its taker's; coop_wps_star_gone) */
                 s->spawn_number(s->compute_star_center(), s->m_talk_step & 15, true, 0, q);
+                /* (WP-S 29/12, Sunshine 2J on l65: 3 silver stars on its taker's screen, 1 here) and its taker's count
+                   here with it, as there at its give, not from its blob 2 to 5 s later (none counted within
+                   COOP_STARS_SETTLE frames of a change, hop's takes 2 s apart). Its blob's after it: the same (a set) */
+                if (q != 0 && g_num_stage_stars[q->m_player_no] < (s8)(s->m_talk_step & 15))
+                    g_num_stage_stars[q->m_player_no] = (s8)(s->m_talk_step & 15);
+            }
             s_star_puppet = 0;
             s->m_bits.visible = 0;
             s->mark_for_destruction();

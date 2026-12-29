@@ -229,7 +229,12 @@ static const CoopWorldClass s_coop_world_classes[] = {
     COOP_WCLASS_WALKER(PROFILE_CHAIR),
     COOP_WCLASS_WALKER(PROFILE_KILLER_BOOK),
     COOP_WCLASS_WALKER(PROFILE_MORAY),
-    COOP_WCLASS_WALKER(PROFILE_WANWAN2),
+    /* (B 29/12, x57) the unchained Chomp roams at 23 a frame, its copies each their own way between two snapshots: far
+       from every other player, the far crown's one in 32 frames left them 662 apart for 1.8 s, on both screens (BoB 3
+       2J, did 180, every player 2,197 or more from it: BOT-NAV on l66s2). Its snapshots at each pass, as a boss's
+       (ALWAYS) */
+    {PROFILE_WANWAN2, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, coop_world_put_pos,
+     coop_world_take_pos, coop_w_walker_ev},
     COOP_WCLASS_WALKER(PROFILE_GAMAGUCHI),
     COOP_WCLASS_WALKER(PROFILE_PUKUPUKU),
     COOP_WCLASS_WALKER(PROFILE_PIANO),

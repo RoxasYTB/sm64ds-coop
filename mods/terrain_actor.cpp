@@ -87,7 +87,7 @@ static inline int is_actor_id(const dActor_c *actor, int id) {
 
 #include "engine/collision/terrain_event.h"
 #include "coop.h" /* sm64ds-coop: hits on level objects go through coop_object_event */
-#if COOP_NOLS /* sm64ds-coop 1.4 (WP-D): no lockstep. Our player's hit plays here, then its
+#if COOP_NOLS /* sm64ds-coop 1.4: no lockstep. Our player's hit plays here, then its
    result goes to the others: coop_wpd_hit (mods/extra/coop_world/w_wpd.inc), in
    coop_object_event's place (the lockstep's: it only passed the hit on) */
 extern "C" void coop_wpd_hit(dActor_c *owner, dActor_c *other, int kind);

@@ -124,8 +124,8 @@ extern "C" void coop_cap_tick(void) {
             if (s_cap_as != 255)
                 for (i = 0; i < 3; i++) {
                     /* (set aside only, back to unset: an active list keeps its state; looked at again with its cap
-                       already shown, it saw no other kind and was set aside for good. 27/12 gbc5: BoB's Mario list
-                       on the console of a Luigi joined by a Yoshi, its capped Goomba never back there) */
+                       already shown, a list sees no other kind and is set aside for good: on the console of a Luigi
+                       joined by a Yoshi, BoB's Mario list would never bring its capped Goomba back) */
                     g_cap_icon_request_flags[i] &= ~2;
                     g_cap_icon_dispatch_flags[i] &= ~3;
                 }

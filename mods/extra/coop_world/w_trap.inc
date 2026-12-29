@@ -1,4 +1,4 @@
-/* coop_world.cpp's part (classes.inc): WP-P, the castle's trapdoor (C1_TRAP 36,
+/* coop_world.cpp's part (classes.inc): the castle's trapdoor (C1_TRAP 36,
    Bowser's: castle_trap.cpp), CASTLE_1F's alone: a level package, its code
    and data in that level's overlay (OV010, CORE-API.md §10), its line in
    coop_world/lv_pkgs.inc; nothing of it resident.

@@ -204,7 +204,7 @@ u8 dsmt_menu_callback(s32 command) {
     } else if (command == 21) {
         /* the mini-game block (slot 3: unlocked, NEW!, records), before the
            files (20), as the game reads it: read_file_data keeps only the
-           rabbits of mg.unlocked (x108) */
+           rabbits of mg.unlocked */
         if (SaveImage::read_minigame_data(&g_minigame_save) == 0)
             failed = 1;
     } else if (command == 22) {

@@ -1,7 +1,7 @@
-/* coop_world/w_mount.inc: WP-H, the mounts and the carriers with no lockstep
+/* coop_world/w_mount.inc: the mounts and the carriers with no lockstep
    (1.4): Hoot (OWL), Dorrie (DOSSY), the cage's Ukiki (MONKEY_STAR) and, by
    it, its cage (HM_BASKET). A part of classes.inc (coop_world.cpp, Thumb: s_w and
-   G6's w_ride.inc are in reach; one function in ARM, coop_wph_release_owl,
+   w_ride.inc are in reach; one function in ARM, coop_wph_release_owl,
    for mods/player_states.cpp's branch).
 
    The rule: what carries a player is that player's console's (A): its rider
@@ -20,25 +20,25 @@
    its decider's holds (the first claim, the authority's ruling), else the
    lower aid's; the other lets go. Its wake (a climber at its tree) is its
    waker's: out with its anchor (COOP_WPH_OWL_WAKE), the copies elsewhere
-   wake there, the waker's puppet the one they wait on to talk (G7a: a
+   wake there, the waker's puppet the one they wait on to talk (a
    puppet never talks here). Asleep, it takes the height of its nearest
    player if climbing (update_dormant), and a puppet never climbs here: a
    climber's console claims it, and asleep its snapshots go out too, a
    player near it or not (COOP_WCF_ALWAYS: CCM's is 8,000 units from its
-   trees), so every console has its decider's height (G12's scanner, CCM
-   4P, 27/12: 67.6 s at two heights, unseen, its wake then from there).
+   trees), so every console has its decider's height (else a copy can stay
+   at another height for over a minute, unseen, and wake from there).
    Its talk is its talker's console's (the owner from then, a claim); the
    others show it turned to the talker's puppet. Its hover (a random wander)
    comes from its decider's snapshots (its last claimer's: a touch, a wake,
-   a talk, a grab; no COOP_WCF_NEAREST handover, or its talker's talk went
+   a talk, a grab; no COOP_WCF_NEAREST handover, or its talker's talk would go
    to the nearest player's console), each wander's next way drawn alike everywhere
-   between them (G7a's shared seed: the wander it had, the same everywhere), its way
+   between them (a shared seed: the wander it had, the same everywhere), its way
    home is the same everywhere.
 
    Dorrie: Hazy Maze Cave's only (its code in that level's overlay,
    coop_lv13_wph: CORE-API.md §10). A platform its rider steers (it swims
-   the way its rider faces; G6 carries the puppets on it everywhere, with
-   no stood_on call: it is not one of G6's pure carriers, 1f0beb9, so a
+   the way its rider faces; w_ride.inc carries the puppets on it everywhere, with
+   no stood_on call: it is not one of w_ride.inc's pure carriers, so a
    copy sees no puppet on its head or back and its decider's snapshots say
    it all): ours while our player stands on it and its decider's does
    not, and ours too when our player stands on its lowered head and its
@@ -46,8 +46,8 @@
    control and its end are its own console's). Its decider sends its state
    every frame while anyone rides it (x, z, angle, speed, turn, its state
    and step, its animation's frame), every 8 frames otherwise, a player
-   near it or not (COOP_WCF_ALWAYS, l7: its lake is seen from far off,
-   and a copy out of phase, a member's come late from its spawn, was put
+   near it or not (COOP_WCF_ALWAYS: its lake is seen from far off,
+   and a copy out of phase, a member's come late from its spawn, would be put
    in place only once a player came within COOP_WNEAR of its decider's);
    the others ease to it, their copy never raising its head on its own
    (its decider does), and never touched while their own player is the
@@ -56,20 +56,20 @@
    softlock). The Wario cap on its head (star 1, DOSSY_CAP): our player's
    to take here (a puppet's touch is its own console's); taken, it is gone
    everywhere (COOP_WPH_DSY_CAP, and a bit of the snapshot for a member come
-   late); the cap it leaves, and the taker's new form, are WP-K's.
+   late); the cap it leaves and the taker's new form go as any other cap's.
 
    The cage's Ukiki: Tall, Tall Mountain's only (that level's overlay,
-   coop_lv22_wph). Grabbed and held by G5 (the grab token, its holder's);
+   coop_lv22_wph). Grabbed and held through w_held.inc (the grab token, its holder's);
    its holder's yes to its question (or Yoshi's) sends it to the cage
    (COOP_WPH_MKY_CAGE, its place): every copy runs its path from there. Its
-   talk at the cage is its talker's (the closest player there: G7a, a
+   talk at the cage is its talker's (the closest player there: a
    puppet never talks); its end goes out (COOP_WPH_MKY_TALKED), the copies
    still waiting for a talk jump onto the cage then. Each copy pushes its
-   own cage off and its own star comes out of it (WP-S: one star for all,
+   own cage off and its own star comes out of it (one star for all,
    by its number: the cage has no line of its own). Our player's talk there
    ends by our player even when a puppet comes nearer meanwhile (retail asks
    its closest player each frame: our player's box would wait for good).
-   The camera rule (user 26/12, coop_native/cine.inc): the star the cage lets
+   The camera rule (coop_native/cine.inc): the star the cage lets
    out when it lands flies with retail's cinematic (the camera on it, the
    players held) on its talker's console only, the one whose talk sent Ukiki
    onto it; each copy of the cage carries that player (COOP_ACTOR_CINE, ours
@@ -77,12 +77,12 @@
    update takes it.
 
    The events are COOP_WEV_CLASS ones, each class's own codes (0x50..0x5f;
-   0xf0.. are G5's, on any class):
+   0xf0.. are w_held.inc's, on any class):
      0x50 WAKE   (owl) arg[1..6] its anchor (x, y, z: units)
      0x51 CAP    (Dorrie) the Wario cap on its head taken (touched, or eaten by Yoshi)
      0x58 CAGE   (Ukiki) its holder said yes: arg[1..6] where (x, y, z)
      0x59 TALKED (Ukiki) its talk at the cage over: arg[1..6] where, arg[7] its angle >> 8
-   Codes 0xf0.. on Ukiki's id are G5's (coop_world_held_event). */
+   Codes 0xf0.. on Ukiki's id are w_held.inc's (coop_world_held_event). */
 #include "game/actors/npc/hoot.h"
 #include "game/actors/npc/dorrie.h"
 #include "game/actors/npc/dorrie_cap.h"
@@ -312,8 +312,8 @@ static void coop_wph_owl_take(dActor_c *a, const u8 *d, s32 age) {
     o->m_prev_angle.y = (s16)coop_w_get16(d + 6);
     o->m_wander_angle_y = (s16)((u32)d[8] << 8);
     {   /* its timer 2 at least: a take comes after this frame's coop_wph_owl_frame (frame.inc's merges are after the
-           packages' frame), so a 0 or 1 here left update_hover its own draw at this frame's stage, from this console's
-           own stream (s40, the free flight: 3 of each copy's 19 draws, just after a snapshot sent as its decider's
+           packages' frame), so a 0 or 1 here would leave update_hover its own draw at this frame's stage, from this
+           console's own stream (in free flight, 3 of each copy's 19 draws, just after a snapshot sent as its decider's
            timer ran out); at 2 our next frame draws it, from the wander just taken, as its decider did */
         s32 tm = (s32)d[11] - age;
         o->m_state_timer = (u16)(tm > 1 ? tm : 2);
@@ -358,12 +358,12 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     }
     if (st == COOP_WPH_OS_HOVER && o->m_state_timer <= 1) {
         /* its wander's next way, drawn here as update_hover would at this frame's stage (behavior() steps its timer
-           to 0 first), alike on every console (G7a's shared seed, as WP-C's fish): seeded by the wander it had (its
+           to 0 first), alike on every console (a shared seed, as the fish's): seeded by the wander it had (its
            decider's, in each snapshot), never by a console's own stream. Its low 4 bits count the draws (32 draws
            before a wander comes back, 15 ways of 16 in 48), the others a new way; its time as update_hover's, from
            the same draw (its bits 16 to 21: 0 to 63 frames more, +1 as behavior() steps it first). With it above 0,
-           update_hover draws no more: each console drew from its own stream there (s37, the free flight at 58-60
-           i/s: copies up to 205 units apart till its decider's next snapshot) */
+           update_hover draws no more: each console would draw from its own stream there (in free flight, copies up
+           to 205 units apart till its decider's next snapshot) */
         u32 b = (u16)o->m_wander_angle_y >> 8; /* (no pointer kept across the draw: 4 bytes less) */
         int s = (int)b;
         u32 v = (u32)random_int_internal(&s);
@@ -419,7 +419,7 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
         q = coop_wph_pup(k);
         if (q != 0 && k != theirs && q->m_held_obj == (dActor_c *)o) {
 #ifdef COOP_WH_GRAB
-            coop_world_held_let(q, COOP_WH_HOW_ALL); /* (G5's token for what it held: its flags cleared) */
+            coop_world_held_let(q, COOP_WH_HOW_ALL); /* (the grab token for what it held: its flags cleared) */
 #endif
             q->m_held_obj = 0;
             WPH_ST(3);
@@ -437,9 +437,9 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
     if (k == COOP_WPH_OS_HOVER && o->m_talk_state == 0) {
         /* its talk (none yet): its decider's player's, him near it, else nobody's; our player near it and its decider's
            far or gone, ours (claimed: ours at our next frame). Retail talks to its target at any range, its waker by its
-           tree. (x38, l64lean SL 5 2J: Mario woke it, fell in the lake and came back; its talk Luigi's puppet on Mario's
-           console, Mario's puppet on Luigi's: no player could talk to it, nor ride it. G7b: its decider's player alone
-           froze in its talk anywhere in the level) */
+           tree. (Else, its waker fallen in the lake and back, its talk can be the other's puppet on each console: no
+           player could talk to it, nor ride it. Its decider's player alone would freeze in its talk anywhere in the
+           level) */
         o->m_talk_target = 0;
         if (p0 != 0 && vec3_dist(&o->m_pos, &p0->m_pos) < COOP_WPH_OWL_NEAR << 12) {
             if (ours)
@@ -452,10 +452,10 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
         if ((r->st == COOP_WPH_OS_TALK) != (k == COOP_WPH_OS_TALK)
             || (k == COOP_WPH_OS_HOVER && (u32)(s_w.s.F - r->snapF) >= COOP_WPH_OWL_EVERY)) {
             /* its talk begun or over here: its snapshot first in this frame's record, not at its scan's next pass
-               (s47, the host talking: its copy 0.75 s on its way first, the host's pass long, two picks a frame; the
+               (the host talking, its pass long, two picks a frame, its copy would be 0.75 s on its way first; the
                claim above is read before it there, the events first). Hovering, every COOP_WPH_OWL_EVERY frames too
-               (x38: Luigi deciding the whole level, his scan back at the owl only every 1.6 to 2.0 s, each copy's
-               wander drawn from its own place meanwhile, 544 and 758 units apart) */
+               (a console deciding the whole level comes back to the owl in its scan only every 1.6 to 2.0 s, each
+               copy's wander drawn from its own place meanwhile, up to 758 units apart) */
             u8 d[COOP_WPH_OWL_SNAP];
             coop_wph_owl_put((const dActor_c *)o, d);
             coop_world_snap_now(w, d, COOP_WPH_OWL_SNAP);
@@ -495,7 +495,7 @@ static struct {
     u8 on;               /* a session's (0: its lines from before put right at the next look) */
     u8 pad[3];
 } s_wph_mky; /* (the overlay's bss: 0 at each entry in the level) */
-/* (dead, l45) its code, from here to coop_wph_mky_frame, in OV094, bank 5's first, TTM's (stage_scene.cpp
+/* its code, from here to coop_wph_mky_frame, in OV094, bank 5's first, TTM's (stage_scene.cpp
    s_level_actor_banks: loaded and dropped with TTM's overlay; tools/fast_mod_build.py OV_SECTIONS), not in
    TTM's overlay: its room in the level slot. Code only: its data, above and below, stays in TTM's */
 #pragma section coop_lv22 end
@@ -554,7 +554,7 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
     daMky_c *m = (daMky_c *)a;
 #ifdef COOP_WH_GRAB
     if (coop_world_held_event(a, e))
-        return; /* (the grab token's: G5) */
+        return; /* (the grab token's: w_held.inc) */
 #endif
     if (e->type != COOP_WEV_CLASS)
         return;
@@ -578,11 +578,11 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
         }
     }
 }
-/* (x175) held by one gone (its console off; at 2 the world's end): G5's let-go (w_held.inc: its holder left, it
-   falls) left its own end to st_star_grabbed_main, a line from its holder's hands to it (detect_raycast_clsn), from
-   a parked body (y COOP_FAR_BELOW): at 2, l69lean, it met the mountain's inside 1 090 under the summit, WAIT there,
-   gone 3 s, then home on its perch (xmky2-l69lean-s52). Its end here as retail's but with no line, where it was
-   held (G5's baby penguin's way); its flags off too, or its contact would grab it again with no player */
+/* held by one gone (its console off; at 2 the world's end): the let-go of w_held.inc (its holder left, it falls)
+   would leave its end to st_star_grabbed_main, a line from its holder's hands to it (detect_raycast_clsn), from a
+   parked body (y COOP_FAR_BELOW): at 2 it meets the mountain's inside 1,090 under the summit, waits there (WAIT),
+   gone 3 s, then goes home to its perch. Its end here is retail's but with no line, where it was held (as w_held.inc's
+   baby penguin); its held flags cleared too, of no use with no holder (CARRIED would skip update_floor_and_walls) */
 static void coop_wph_mky_let(daMky_c *m) {
     daPly_c *q = m->m_player;
     if (m->m_state != COOP_WPH_MKY_STAR_GRABBED || q == 0 || q == g_players[0] || coop_world_aid_of(q) >= 0)
@@ -600,7 +600,7 @@ static void coop_wph_mky_frame(void) {
     u8 arg[7];
     if (!s_w.on) {
         if (s_wph_mky.on && (m = (daMky_c *)coop_wph_ref(&s_wph_mky.mky)) != 0)
-            coop_wph_mky_let(m); /* (x175: the world's end, G5's let-go this frame) */
+            coop_wph_mky_let(m); /* (the world's end: w_held.inc's let-go this frame) */
         s_wph_mky.on = 0;
         return;
     }
@@ -612,7 +612,7 @@ static void coop_wph_mky_frame(void) {
         coop_wph_ref_set(&s_wph_mky.mky, m);
     }
     if (m != 0)
-        coop_wph_mky_let(m); /* (x175: a member gone at 3-4, G5's let-go this frame) */
+        coop_wph_mky_let(m); /* (a member gone at 3 or 4: w_held.inc's let-go this frame) */
     if (m != 0) {
         s32 st = m->m_state, sub = m->m_sub_state;
         CoopWid w = coop_world_wid(m);
@@ -693,9 +693,9 @@ static void coop_wph_frame(void) {
         if (s_wph.on && (o = (daOwl_c *)dActor_c::find_with_actor_id(PROFILE_OWL, 0)) != 0
             && o->m_current_state == &s_owl_hover_state && o->m_talk_state == 0)
             o->m_talk_state = COOP_WPH_OWL_DONE;
-            /* (x153, WP-C's: at 2, its waker gone before its talk, the world over at once. Our frame below sets its
-               talk to nobody each frame, retail sets it at its wake alone (hoot.cpp update_dormant), its ride after
-               its talk alone: no talk, no ride the whole visit. Its ride free now, its talk skipped: its waker's) */
+            /* (at 2, its waker gone before its talk, the world over at once: our frame below sets its talk to
+               nobody each frame, retail sets it at its wake alone (hoot.cpp update_dormant), its ride after its
+               talk alone, so no talk and no ride the whole visit. Its ride free now, its talk skipped: its waker's) */
         s_wph.on = 0; /* (once, at the world's end: the owl of this frame's list, found here) */
         return;
     }
@@ -950,16 +950,16 @@ CoopLvPkg coop_lv13_wph = {COOP_LV_MAGIC, SUBLEVEL_CAVE, {0, 0, 0}, coop_wph_dsy
 #pragma section coop_lv13 end
 
 /* ======== the Klepto (daJango_c, w_wpg's FLYER): its decider's state and path node; Shifting Sand Land's overlay ========
-   (28/12, BOT-S3's ssl.21 on l50s and l50i: its copies 796 apart for 1.2 s, 939 for 1.3 s, 5,000 to 7,500 from the
-   players) its place alone was shared: each copy chose its next node (change_target: the one nearest its nearest
+   With its place alone shared, each copy would choose its next node (change_target: the one nearest its nearest
    player, or one at random) and its circle's end (a random timer) on its own, so between two of its decider's places
-   each flew its own way. Its decider's state and node go out as they change, and every 90 frames (a member come):
+   each would fly its own way (copies up to 939 apart for over a second, far from the players). Its decider's state
+   and node go out as they change, and every 90 frames (a member come):
    COOP_WEV_LEVEL 0x60 (HOOKS.md wph-level), arg[1] its state (1 fly_path, 2 circle, 3 swoop, 4 hurt), arg[2] its
    node, arg[3] its rise to the far node, arg[4] the node its circle is at, arg[5..6] a swoop's turn (m_state_param).
    A copy takes its state (never into or out of a hurt: the core's hits play those on each copy) and its node; one
    circling leaves only at its decider's word (its timer held, no pick of its own), one flying while its decider
    circles flies to that node first. Its place stays the class's (the snapshots: the circle has no centre to share).
-   Its star (its first star's act), the tiny island's Klepto's too: w_jng_star.inc (x72). */
+   Its star (its first star's act), the tiny island's Klepto's too: w_jng_star.inc. */
 #define COOP_WJNG_KEY   0x60
 #define COOP_WJNG_AGAIN 90 /* frames between two words of the same state (a member come since) */
 extern u8 s_fly_path_state[], s_circle_state[], s_swoop_state[], s_hurt_state[]; /* (klepto_condor.cpp's records, OV062) */
@@ -970,7 +970,7 @@ static struct {
     u8 st, node, told;   /* (its decider) its state and node at our last word; told: 1 since it is ours */
     u8 heard, hnode;     /* (a copy) its decider's state and node at its last word (heard 0: none yet) */
     u8 cnode;            /* the node ours flew to last */
-    u8 mm, pad[1];       /* (WP-S 29/12, x143) the world's members at our last look */
+    u8 mm, pad[1];       /* the world's members at our last look */
 } s_wjng; /* (the overlay's bss: 0 at each entry in the level) */
 static dActor_c *coop_wjng_find(int now) {
     dActor_c *k = coop_wph_ref(&s_wjng.ref);
@@ -1012,7 +1012,7 @@ static u8 coop_wjng_reach(const daJango_c *k) {
     return (u8)k->m_path_node_index;
 }
 #define WJS_LV 16
-#include "coop_world/w_jng_star.inc" /* (its star: dropped at every console, its end its decider's; x72) */
+#include "coop_world/w_jng_star.inc" /* (its star: dropped at every console, its end its decider's) */
 #undef WJS_LV
 static void coop_wjng_frame(void) {
     daJango_c *k;
@@ -1024,7 +1024,7 @@ static void coop_wjng_frame(void) {
         return;
     }
     if (s_w.s.mask & ~s_wjng.mm)
-        s_wjng.told = 0; /* (x143, as its star's word: a member come, once in the world's members, told at once, not 90
+        s_wjng.told = 0; /* (as its star's word: a member come, once in the world's members, is told at once, not 90
                             frames on, its copy there flying its own way till then) */
     s_wjng.mm = (u8)s_w.s.mask;
     k = (daJango_c *)coop_wjng_find(0);
@@ -1101,7 +1101,7 @@ static int coop_wjng_level_in(const CoopWorldEv *e) {
 CoopLvPkg coop_lv16_wph = {COOP_LV_MAGIC, SUBLEVEL_DESERT_LAND, {0, 0, 0}, 0, coop_wjng_frame, 0, coop_wjng_level_in, 0, 0, 0};
 #pragma section coop_lv16 end
 
-/* ======== the tiny island's Klepto: its star (w_jng_star.inc; x72), its overlay's ======== */
+/* ======== the tiny island's Klepto: its star (w_jng_star.inc), its overlay's ======== */
 #pragma section coop_lv25 begin
 #define WJS_LV 25
 #include "coop_world/w_jng_star.inc"

@@ -139,11 +139,9 @@ extern "C" void coop_intro_aid(void) {
     else
         g_link_local_player_id = 0;
 }
-static void coop_loading_scene_beep(void); /* (the end of this file) */
 static void coop_entry_voice_up(dScEntry_c *s, u8 *prm); /* (ov075) */
 static void coop_entry_voice(dScEntry_c *s) {
     u8 *prm = (u8 *)NNS_SndArcGetSeqArcParam(2, 290);
-    coop_loading_scene_beep();
     if (s == 0) {
         if (s_voice_mute != 0 && prm != 0)
             prm[2] = (u8)(s_voice_mute - 1);
@@ -198,27 +196,5 @@ static void coop_entry_voice_up(dScEntry_c *s, u8 *prm) {
     }
 }
 #pragma section coop_rmui end
-
-/* The guest's "LOADING GAME DATA..." (dScMB_c, scene 0x168, link mode 2:
-   coop_guest_wait_link) with the lobby's waiting beep. dScMB_c plays no loop of
-   its own (only 0x11f, NCS_SE_BTL_FINISH_DOWNLOAD, with its fade to the
-   lobby); the beep is dScEntry_c::update_recruit's: sound_play_if_not_active(h,
-   2, 0x11c) every frame, NCS_SE_BTL_CONNECTING (NCS_SEQARC_SYSTEM, bank
-   NCS_BANK_SE_SYSTEM on NCS_WAVE_RESIDENT: all in the static group, so no
-   group to load, and no music). The sound registry (g_sound_registry) keeps
-   a sound only while it is asked for again before each frame's sweep
-   (sound_update, snd_reg_table_sweep), so asking every frame here loops it, and
-   it stops once the guest leaves link mode 2 for the lobby (coop_guest_wait_link
-   drops to 0 as the scene starts its fade and chime) or the scene is gone
-   (dScene_c::before_cleanup_resources clears the registry). */
-int sound_play_if_not_active(int handle, int bank, int id, short arg);
-extern "C" int link_get_mode(void); /* the link mode */
-static int s_loading_scene_beep;
-static void coop_loading_scene_beep(void) {
-    fBase_c *sc = g_current_scene;
-    if (sc == 0 || sc->actor_id_value != PROFILE_MULTIBOOT || link_get_mode() != 2 || !coop_is_active() || coop_is_host()) {
-        s_loading_scene_beep = 0;
-        return;
-    }
-    s_loading_scene_beep = sound_play_if_not_active(s_loading_scene_beep, 2, 284, 0);
-}
+/* (dead: the guest's "LOADING GAME DATA..." beep removed. dScMB_c is a Download Play child's boot
+   only (dScene_c::prepare_to_spawn_boot), and since the rooms (1.3.8) no guest goes there: talks_bosses.inc) */

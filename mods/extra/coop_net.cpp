@@ -110,9 +110,13 @@ extern "C" void coop_net_recv(void) {
 /* the end of a session step's hold (coop_sync_step); count: a frame that
    judges the link */
 extern "C" void coop_net_held(int held, int count) {
+#if COOP_NOLS
+    (void)held; /* (no lockstep: never held, frame.inc; its lost frames 0 then) */
+#else
     s_net.held = (u8)held;
-    s_net.count = (u8)count;
     s_net.hold = held ? (u16)(OS_GetVBlankCount() - s_net.vb) : 0;
+#endif
+    s_net.count = (u8)count;
 }
 
 static void coop_net_window(void) {
@@ -125,9 +129,11 @@ static int coop_net_raw(int end) {
     if (end)
         r = s_net.wm >= 2 ? 3 : s_net.wm + 1;
     if (s_net.f != 0) {
+#if !COOP_NOLS /* (no lockstep: no hold, lost stays 0) */
         k = s_net.lost <= 2 ? 3 : s_net.lost <= 6 ? 2 : s_net.lost <= 15 ? 1 : 0;
         if (k < r)
             r = k;
+#endif
         k = s_net.gap <= 4 ? 3 : s_net.gap <= 8 ? 2 : s_net.gap <= 20 ? 1 : 0;
         if (k < r)
             r = k;
@@ -151,10 +157,18 @@ static void coop_net_give(void);
 extern "C" void coop_net_frame(void) {
     const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
     u32 v = OS_GetVBlankCount(), dv = v - s_net.vb, rx, gap, quiet;
+#if COOP_NOLS
+    int count = s_net.count, r;
+#else
     int held = s_net.held, count = s_net.count, hold = s_net.hold, r;
+#endif
     OSIntrMode e;
     s_net.vb = v;
+#if COOP_NOLS
+    s_net.count = 0;
+#else
     s_net.held = s_net.count = 0;
+#endif
     s_net.oam = s_net.oamNow; /* (the last frame's OAM is the one shown) */
     s_net.oamNow = -1;
     if (g_level_clear_screen_active != 0)
@@ -181,10 +195,15 @@ extern "C" void coop_net_frame(void) {
         return;
     }
     /* (a frame longer than its hold explains: a load, our own stall, not judged) */
+#if COOP_NOLS
+    if (count && dv <= 4) { /* (no lockstep: no hold, so no lost frames) */
+        s_net.f++;
+#else
     if (count && dv <= (u32)hold + 4 && dv < 600) {
         s_net.f++;
         if (held && dv > 2)
             s_net.lost = (u16)(s_net.lost + dv - 2);
+#endif
         if (rx == 0 && dv >= 2 && s_net.miss < 255) /* (not a 1-vblank catch-up frame) */
             s_net.miss++;
         if (gap > s_net.gap)

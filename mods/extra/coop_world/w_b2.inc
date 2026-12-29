@@ -858,6 +858,14 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     if (b->m_moving_mesh_collider.stood_on_callback == (on_stood_upon)daBtn_c::on_stood_upon)
         b->m_moving_mesh_collider.stood_on_callback = (on_stood_upon)coop_b2_kw_stood;
+    /* back at his start (every player 895 below him, whomp.cpp's walk: his intro anew): its words anew. (x103)
+       Kept, the second intro went out nowhere: a copy whose nearest player was a puppet stood there for good (its
+       start_talk refused), its snapshots pulling the talker's King back; a stale INTRO end let a third one walk at
+       once (WP-C's night review, 29/12) */
+    if (b->m_state == B2_KW_WAITING && s->st != B2_KW_WAITING) {
+        s->sent &= (u8)~(B2_SENT_INTRO | B2_SENT_INTRO_END);
+        s->talkEnd = 0;
+    }
     /* his intro with our player: out when it begins and when he walks */
     if (b->m_state == B2_KW_WAITING && b->m_sub_state != B2_KW_INTRO_WAIT_PLAYER && b->m_sub_state != B2_HOLD_SUB &&
         !(s->sent & B2_SENT_INTRO) && ours != 0 && ours->m_talk_actor == (fBase_c *)b && ours->get_talk_state() != PLAYER_TALK_NONE) {

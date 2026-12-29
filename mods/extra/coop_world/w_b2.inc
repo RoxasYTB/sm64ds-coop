@@ -719,9 +719,17 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
        till he is up (retail's hops turn at random near the arena's centre, each console its own; the lab, b2-s32:
        knocked back here, in place there, 850 apart for 7 s) */
     if (st == B2_KST_KNOCKBACK && s->st != B2_KST_KNOCKBACK && s->by == me) {
-        coop_b2_send(s->wid, B2_KNOCK, 0, (u8)(k->m_health < 0 ? 0 : k->m_health), 0);
+        /* (x182) beaten by a blast: his defeat talk and his star his nearest player's, the one at him (arg[1], its
+           aid, the same on every console). A blast's console is its Bob-omb's decider, his own Bob-ombs' his own
+           decider's: ours took his talk wherever our player was, a box out of nowhere at the host still at the
+           start, the guest who beat him at the summit waiting on it for his star (BOT-S2, BoB 1 2J, l68 and l69).
+           His nearest fresh: the frame hook emptied the cache for his step (coop_b2_frame_with); a body parked
+           here is no puppet: ours, as before */
+        daPly_c *c = k->closest_player();
+        int t = coop_b2_puppet(c) ? coop_world_aid_of((const dActor_c *)c) : me;
+        coop_b2_send(s->wid, B2_KNOCK, (u8)t, (u8)(k->m_health < 0 ? 0 : k->m_health), 0);
         if (k->m_health <= 0)
-            k->m_talking_player = g_players[0]; /* (beaten by our blast: his defeat talk and his star ours, the trigger's) */
+            k->m_talking_player = coop_b2_ply(t);
         if (!coop_world_am_authority())
             coop_world_claim(s->wid);
     }
@@ -756,7 +764,8 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
         if (B2_KBO_IN(st, B2_KBO_HANDS) && s->hp[0] == hp)
             coop_b2_kbo_force(k, s, hp); /* (its B2_HURT: his HP only, in his hands; now that knockback) */
         if (hp == 0)
-            k->m_talking_player = q; /* (beaten by that blast: his defeat talk and his star its player's) */
+            k->m_talking_player = coop_b2_ply(e->arg[1]); /* (beaten by that blast: his talk and his star its nearest
+                                                               player's there, x182) */
         if (st == B2_KST_THROWN && k->m_horz_speed == 0 && k->m_health == hp + 1 && s->hp[0] == hp) {
             coop_b2_kbo_set(k, B2_KST_KNOCKBACK); /* (its B2_HURT's hop in place begun here: that knockback instead) */
             B2ST(4);

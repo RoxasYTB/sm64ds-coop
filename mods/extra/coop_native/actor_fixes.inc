@@ -1336,12 +1336,16 @@ extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (m
 /* sm64ds-coop (1.4): player_states.cpp's running dust (coop_dust_at: all of a player's 218 but a mega's) and landing
    puff (spawn_mega_landing_puff's, 179): ours made and marked for our copies elsewhere (s_fxev, coop_sync_take), a
    copy's echo's none (s_echo: its owner's, coop_puppet_behavior) */
+extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's, wbt_interface.cpp's coop_hurt_mine,
+                                          coop_splash_mine, coop_dive_mine and coop_flow_mine) */
+    if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
+        s_fxev |= (u8)bits;
+}
 extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
     if (s_echo)
         return;
-    if (g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
-        s_fxev |= COOP_FXEV_DUST;
     ParticleFx::running_sliding_dust_at(x, y, z);
+    coop_fx_mark(COOP_FXEV_DUST);
 }
 extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
     if (s_echo)
@@ -1494,10 +1498,10 @@ int coop_puppet_behavior(daPly_c *p) {
                echo made alone, BBH 3's too (Luigi's, Yoshi's: its stick from its touch, not its owner's), SL 1's landing
                of one frame */
             u32 e = pm->fxev;
-            e |= e >> 4;
+            e |= e >> 8;
             pm->fxev = 0;
-            s_echo = (u8)(e | 0x80); /* (its echoes' running dust and landing puff none: its owner's, below; its bubbles
-                                        at its head by its owner's word, coop_fx_echo) */
+            s_echo = (u8)(e | 1); /* (its echoes' running dust and landing puff none: its owner's, below; its bubbles at its
+                                     head, its hurt stars, its splash and its dive by its owner's word, coop_fx_echo) */
         }
         {
             u32 e;

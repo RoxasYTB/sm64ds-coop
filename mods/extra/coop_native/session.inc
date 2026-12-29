@@ -68,16 +68,16 @@ extern "C" int coop_slot_of_aid(int aid) {
 }
 /* A member's records and our run of its player, empty (a new session). */
 static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
-/* sm64ds-coop (1.4): our running dust (218), our landing puff (179) and our bubbles (196) this frame, for our copies
+/* sm64ds-coop (1.4): our wind's flow (231), our running dust (218), our landing puff (179), our bubbles (196), our hurt
+   stars (203 and 204, 201 and 202), our splash (223) and our dive's (206, 207, 221) this frame, for our copies
    elsewhere (the record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes
-   none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine; a copy's bubble in coop_fx_echo) */
-#define COOP_FXEV_DUST 2
-#define COOP_FXEV_PUFF 4
-#define COOP_FXEV_BUBBLE 8
+   none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine, coop_hurt_mine,
+   coop_splash_mine, coop_dive_mine, coop_flow_mine; a copy's bubbles, stars and splashes in coop_fx_echo). The flow
+   kept from its newest record till the next (pm->wind), the others once (COOP_FXEV_*: coop.h) */
 extern "C" u8 g_coop_fx[2]; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b; [1] wbt_interface.cpp's too) */
 u8 g_coop_fx[2];
 #define s_fxev g_coop_fx[0]
-#define s_echo g_coop_fx[1] /* (in its copy's echoes 0x80 and its owner's effects: coop_puppet_behavior) */
+#define s_echo g_coop_fx[1] /* (in its copy's echoes its owner's effects, and bit 0: coop_puppet_behavior) */
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     int i;
     s_sync_merge_all = 1;
@@ -665,9 +665,9 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
     if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f)) {
         pm->rx = p->own;
 #if COOP_NOLS
-        pm->wind = p->rng; /* (its floor a wind: the record's spare byte, coop_sync_publish) */
-        pm->fxev = (u8)(pm->fxev << 4 | p->rng); /* (its effects of its two newest records, two at once both; none older
-                                                   kept, its copy not shown meanwhile: away, not here yet, G7b) */
+        pm->wind = p->rng; /* (its wind's flow: the record's spare byte, coop_sync_publish) */
+        pm->fxev = (u16)(pm->fxev << 8 | p->rng); /* (its effects of its two newest records, two at once both; none older
+                                                    kept, its copy not shown meanwhile: away, not here yet, G7b) */
 #endif
     }
     if (coop_frame_from_16(p->own.f) >= 0) {
@@ -834,11 +834,12 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     o->mouth |= (u16)((p->m_invincible_timer > COOP_NS_INV_MASK ? COOP_NS_INV_MASK : p->m_invincible_timer) << COOP_NS_INV_SHIFT);
     o->area = p->m_area_id;
 #if COOP_NOLS
-    /* (d19) its floor a wind (probe_surfaces', each frame) where check_ground_events reads it: try_enter_wind_carry's
-       flow up and loop sound this frame on its console, out of st_wind_carry too (metal, mega, on the ground) and
-       none once out of the wind, still carried. Its copies' (coop_echo_state_fx) by this, the record's rng. Bits 1
-       to 3: our dust, our puff and our bubbles since the last (s_fxev) */
-    o->pad = (p->m_surface_type == SURFACE_TYPE_WIND && !p->m_skip_ground_update) | s_fxev;
+    /* (d19) our effects since the last (s_fxev), the record's rng: bit 0 try_enter_wind_carry's flow up this frame
+       (coop_flow_mine; its copies' by it, coop_echo_state_fx), out of st_wind_carry too (metal, mega, on the ground),
+       none once out of the wind, still carried. Not our floor's type, as before: in a frame with no ground step
+       (behavior's update_event, its goto past update_ground_collision) it stays a wind's with no flow of ours (BOT-NAV's
+       THI 3 4P, l64: Yoshi's copy's flow on Wario's console alone, its owner's update run) */
+    o->pad = s_fxev;
     s_fxev = 0;
 #else
     o->pad = 0;

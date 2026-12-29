@@ -1045,12 +1045,16 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    (WP-S's stars and silver stars told at the others, +212; WP-H's Hoot, +132; SYNC-FX's copies' effects, +108;
    WP-K's snapshot room, +56; B's session end, +12; G7a's held star, +8; in the build 4 less than their sum;
    B's bosses, G5's and WP-B1's in their overlays; the lean's pad at 12 cannot lose 12, its floor 4): 32 and 12.
+   24 less in lean and 20 more in release for l67's 152 bytes more before _dadd in lean and 140 in release
+   (SYNC-FX's whirlpool, -92, and its swim effects, +104; WP-L's lifts, +56; B's landing dust, nearest rule and
+   freed DESPAWN places; dead's version screen, -64, and its colliders' counter in lean, +12; G7a's floor place, -8;
+   WP-S's coins, -4; the release's pad at 12 cannot lose 12, its floor 4): 8 and 32.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[8] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

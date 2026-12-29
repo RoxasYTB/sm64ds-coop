@@ -511,6 +511,23 @@ static void coop_wps_sbounce_born(dActor_c *a, dActor_c *p, int made) {
     if (made)
         ((daStar_c *)a)->link_random_free_marker();
 }
+/* (WP-S 29/12, x78: TTC 7 2J on l66, its silver stars at two places up to 47 s, 11,340 apart, on both screens and
+   their maps) a silver star bouncing on its own (state_bounce: TTC 7's five, param 0x17, and x73's dropped ones) lands
+   away from its closest player or toward its farthest (on_bounce_land), each console its own way from there. Its
+   snapshot (its nearest player's console's, the level's own too): its place and step (coop_world_put_pos'), its
+   heading (m_prev_angle.y, its bounces' way) in its angle's place; its spin (m_angle.y, update_model_matrix's) each
+   console's own. One not bouncing (at home, on its way to a marker, taken) sends none */
+static void coop_wps_sput(const dActor_c *a, u8 *d) {
+    coop_world_put_pos(a, d);
+    coop_w_put16(d + 6, (u16)a->m_prev_angle.y);
+}
+static void coop_wps_stake(dActor_c *a, const u8 *d, s32 age) {
+    s16 spin = a->m_angle.y;
+    coop_world_take_pos(a, d, age);
+    a->m_prev_angle.y = (s16)coop_w_get16(d + 6);
+    a->m_angle.y = spin;
+}
+static int coop_wps_swant(const dActor_c *a) { return ((const daStar_c *)a)->m_state == daStar_c::STATE_BOUNCE; }
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     u32 idf = e->arg[1];
     FxVec3 p;

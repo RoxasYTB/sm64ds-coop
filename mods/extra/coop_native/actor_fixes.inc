@@ -1403,6 +1403,24 @@ static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its 
    it its stage and its bubble 0, as its owner's when it lies down again. As its owner wakes (the lying step's
    PLAYER_ANIM_LIE_END, set there only), its bubble's pop, sound and voice (play_yoshi_wake_up_effect: Yoshi's, out
    of shallow water), not its bubble just gone (G7b) */
+/* sm64ds-coop (1.4): Yoshi's fire as its owner breathes it (BOT-NAV's SL 3 2P, l64: 316 and 317 at Yoshi's console
+   alone), st_yoshi_power_main's PLAYER_YOSHI_STEP_BREATHE_FIRE: each frame its timer runs, its animation held at its
+   frame 4 (its own return before advance_anims), 64 ahead of it and 55 up, its way, in its m_particle1 and 2. By its
+   truth's step and timer (its record's speeds, that frame's), its frame 4 on: the frame its animation comes to 4 one
+   early (that frame's advance after its test) */
+static void coop_echo_fire(daPly_c *p, const CoopLinkStepOwn *t, const CoopSyncV *v) {
+    if (t->st != (u32)&st_yoshi_power || v->step != PLAYER_YOSHI_STEP_BREATHE_FIRE || !(v->tm << 17) ||
+        t->afr < 4 << 4)
+        return; /* (v: its truth's frame's, coop_puppet_behavior; its timer: tm's 15 low bits) */
+    const s16 *sc = &FX_SinCosTable_[((u16)p->m_angle.y >> 4) * 2];
+    Vector316f d;
+    s32 *h = &p->m_particle1;
+    u32 id = PTCL_YOSHI_FIRE_A;
+    d.x = sc[0], d.y = 0, d.z = sc[1];
+    for (; id <= PTCL_YOSHI_FIRE_B; id++, h++)
+        *h = (s32)ParticleFx::EffectSystem::New(*h, id, p->m_pos.x + (d.x << 6), p->m_pos.y + FX32_CONST(55),
+            p->m_pos.z + (d.z << 6), &d, 0);
+}
 static inline void coop_echo_sleep(daPly_c *p, u32 anim, u32 afr) {
     if (anim == PLAYER_ANIM_LIE_WAIT) {
         /* one step of its bubble a frame of its truth's, at its truth's frame (no lag: coop_puppet_behavior), as its
@@ -1482,14 +1500,19 @@ int coop_puppet_behavior(daPly_c *p) {
             t = &pm->rx;
         coop_head_held(p, t->st, t->anim, t->afr, (s16)((s16)run - t->f));
 #endif
-        if (coop_sync_talk_stats(t->st) && pm->rxv[COOP_NS_AT(t->f)].f == t->f && (pm->rxv[COOP_NS_AT(t->f)].tm & COOP_TM_TALK)) {
+        const CoopSyncV *v = &pm->rxv[COOP_NS_AT(t->f)]; /* (its speeds' record of its truth's frame, if it came: v->f) */
+        if (coop_sync_talk_stats(t->st) && v->f == t->f && (v->tm & COOP_TM_TALK)) {
             /* its look up (or down) at the one it talks to, as its owner has it */
-            p->m_head_rot[0] = (s16)((s8)(u8)pm->rxv[COOP_NS_AT(t->f)].tm << 8);
+            p->m_head_rot[0] = (s16)((s8)(u8)v->tm << 8);
             p->m_head_rot[1] = p->m_head_rot[2] = 0;
             p->m_head_rot_mode = 3;
         }
-        if (pm->rxv[COOP_NS_AT(t->f)].f == t->f)
-            coop_sync_once(p, pm->rxv[COOP_NS_AT(t->f)].tm); /* (what its state's code will find on its way back) */
+        if (v->f == t->f) {
+            coop_sync_once(p, v->tm); /* (what its state's code will find on its way back) */
+#if COOP_NOLS
+            coop_echo_fire(p, t, v); /* (Yoshi's fire) */
+#endif
+        }
 #if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
         coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
         {   /* sm64ds-coop (1.4): its running dust (218), its landing puff (179) and its bubbles (196) as its owner made
@@ -1507,7 +1530,7 @@ int coop_puppet_behavior(daPly_c *p) {
             u32 e;
             coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
             coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
-            coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, pm->rxv[COOP_NS_AT(t->f)].step); /* (its stars at a
+            coop_echo_state_fx(p, pm->aid | (u32)(pm->wind & 1) << 2, t->st, v->step); /* (its stars at a
                                                                      wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take) */
             coop_fx_echo(p, pm->aid, t->st, t->afr); /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) */
             coop_echo_leaves(p, t); /* (its leaves down a tree) */

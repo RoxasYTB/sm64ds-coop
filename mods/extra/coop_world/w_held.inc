@@ -129,9 +129,17 @@ static struct {
 } s_wh = {{{0}}, -2};
 
 static u8 coop_wh_me(void) { return (u8)(s_w.s.me & 3); }
+/* (G5 29/12, x162 and x39) what the token follows: a level object (its death table id) or one born in play (B's,
+   dyn.inc: the Bob-omb an ENEMY_CREATE or a block drops, the King's, w_b2.inc). The token came first (25/12), for
+   the level's alone: a born Bob-omb in its holder's hands stayed where it was taken at the others', their puppet's
+   hands empty, its grab refused there (BoB 1 2J, x145h's bob1: the King's on the ground by Mario's copy at Luigi's
+   1.6 s; BoB 4 4J, BOT-NAV's l69s4 bob.4-4p-0-075525: at Mario's alone in his hands 3.0 s, an ENEMY_CREATE 1 011
+   away, x162). One compare: coop_world_wid gives no wid between a level object's (0-511) and a born one's
+   (0x8000-0xbfff), and COOP_WID_NONE is past them (COOP_W_SHARED's two cost 80 bytes at these four sites) */
+#define COOP_WH_WID(w) ((u32)(w) < COOP_WID_DYN + 0x4000)
 static CoopWhTok *coop_wh_tok(CoopWid w) {
     int k;
-    if (w >= COOP_WID_DIDS)
+    if (!COOP_WH_WID(w))
         return 0;
     for (k = 0; k < COOP_WH_N; k++)
         if (s_wh.t[k].wid == w)
@@ -141,7 +149,7 @@ static CoopWhTok *coop_wh_tok(CoopWid w) {
 static CoopWhTok *coop_wh_new(CoopWid w) {
     CoopWhTok *t = coop_wh_tok(w), *old = 0;
     int k;
-    if (t != 0 || w >= COOP_WID_DIDS)
+    if (t != 0 || !COOP_WH_WID(w))
         return t;
     for (k = 0; k < COOP_WH_N; k++) { /* an empty slot, else the oldest free one, else the oldest flying */
         CoopWhTok *c = &s_wh.t[k];
@@ -390,7 +398,7 @@ extern "C" int coop_world_held_event(dActor_c *a, const CoopWorldEv *e) {
     u8 code = e->arg[0], me = coop_wh_me(), from = e->from;
     CoopWid w = e->wid;
     CoopWhTok *t;
-    if (e->type != COOP_WEV_CLASS || code < COOP_WH_GRAB || w >= COOP_WID_DIDS)
+    if (e->type != COOP_WEV_CLASS || code < COOP_WH_GRAB || !COOP_WH_WID(w))
         return 0;
     if (!s_w.on)
         return 1;
@@ -574,7 +582,7 @@ static void coop_wh_frame(void) {
         }
         if (s_wh.seenFor[k] != COOP_WH_NET)
             continue;
-        if (hw < COOP_WID_DIDS) { /* it holds hw for a second now */
+        if (COOP_WH_WID(hw)) { /* it holds hw for a second now */
             t = coop_wh_new(hw);
             if (t != 0 && !(t->st == COOP_WH_HELD && t->holder == k) &&
                 !(g_players[0] != 0 && g_players[0]->m_held_obj == coop_world_find(hw) && coop_world_find(hw) != 0)) {

@@ -795,6 +795,11 @@ B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)
 
 #pragma section coop_lv07 begin
 /* ---- King Whomp ---- */
+/* (l67) his code, from here to coop_lv07_b2_test, in OV094, a bank WF loads (stage_scene.cpp s_level_actor_banks:
+   WF's bank 5 at 1, TTM's too, its Ukiki's code there, w_mount.inc's section) and drops with it, not in WF's
+   overlay: its room in the level slot (0 o left in lean, x21). Code only: his ops and his package stay in WF's */
+#pragma section coop_lv07 end
+#pragma section coop_ov094 begin
 /* his back ignores a puppet: its pound and its coins are its own console's */
 #pragma push
 #pragma thumb off /* (ARM: the game's code calls it through its collider's stood_on_callback) */
@@ -939,6 +944,8 @@ static void coop_lv07_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) { /* (hi
     }
 }
 #endif
+#pragma section coop_ov094 end
+#pragma section coop_lv07 begin
 static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 1, coop_lv07_b2_hp, coop_lv07_b2_step, coop_lv07_b2_down,
                                coop_lv07_b2_event, coop_lv07_b2_take, coop_lv07_b2_flags, B2_TEST(coop_lv07_b2_test)};
 B2_LEVEL(07, SUBLEVEL_BATTAN_KING_MAP, PROFILE_BATANKING, s_lv07_b2_ops)

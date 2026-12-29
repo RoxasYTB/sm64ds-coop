@@ -587,6 +587,10 @@ static void coop_wps_star_frame(daStar_c *s) {
             coop_wps_taken_out(s);
         return;
     }
+    /* (WP-S 29/12, x93: a star taken in the air spun on each screen at its own angle, 3 to 157 degrees apart, the
+       one each console's had since it came out there) out, in nobody's hands, its spin (update_model_matrix's 16.875
+       degrees a frame, m_angle.y nothing else's) from the level's clock: in its taker's hands the same on each */
+    s->m_angle.y = (s16)(s_w.clock * 0xc00);
     if (coop_world_wid(s) == COOP_WID_NONE && !s->should_be_killed &&
         (t = coop_wps_taken_of(coop_wps_key(s))) != 0 && t->aid != (u8)coop_world_me() && (t->age != 255 || (t->idf & 0x80)) &&
         coop_wps_dist2(&s->m_pos, t->x << 19, t->z << 19) < COOP_WPS_NEAR2(COOP_WPS_STAR_NEAR))

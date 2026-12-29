@@ -275,7 +275,7 @@ static void G7J(tgz_frame)(daTgz_c *t) {
     }
 }
 /* each other frame, before the stage: the level's Lakitus and Spinies in one walk of the actor list (~800 nodes), then
-   each Spiny gone since told (dead here), unless its Lakitu is gone too (the level left: all its actors going) */
+   each Spiny gone since told (dead here), unless the level is left (g_next_sublevel: all its actors going) */
 static void G7J(frame)(void) {
     dActor_c *a;
     int i, k;

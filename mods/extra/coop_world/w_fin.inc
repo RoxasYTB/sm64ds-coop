@@ -29,6 +29,7 @@ extern u8 s_cutscene_ending_mario_land_closeup[], s_cutscene_ending_start_music[
 extern u8 s_cutscene_ending_mario_to_peach[];
 extern u8 s_cutscene_ending_peach_wakeup[], s_cutscene_ending_dialog[], s_cutscene_ending_kiss[], s_cutscene_ending_cake_for_mario[];
 extern "C" const CoopLinkStep *coop_recv_4_link_step(int aid); /* (coop_four.cpp) a console's newest record */
+extern "C" int coop_four(void); /* (a room of three or four: two have no such records, coop_fin_told) */
 void evaluate_cubic_spline(FxVec3 *out, s32 t, FxVec3 *p0, FxVec3 *p1, FxVec3 *p2, FxVec3 *p3); /* (a B-spline's piece) */
 struct CoopFinStep { s32 anim, flags; }; /* (player_states.cpp's anim_script_step) */
 extern "C" CoopFinStep *s_anim_scripts[];
@@ -105,9 +106,9 @@ namespace coop_fin {
 #define COOP_FIN_HOP     8   /* a Yoshi that long after: he hops, too tall for the close view */
 #define COOP_FIN_GO      48  /* her walk to the next one */
 #define COOP_FIN_CAM     76  /* the camera's way: back to see her walk, then close to him */
-#define COOP_FIN_HIDE    44  /* the one just kissed goes behind her as she stops before the next (seen past her both sides, */
-#define COOP_FIN_HIDDEN  76  /* he was gone at once): there by the close view, _BEHIND_HER from his place, */
-#define COOP_FIN_BEHIND_HER 100
+#define COOP_FIN_HIDE    44  /* the one just kissed goes behind her, then out of the view as it closes on the next (seen past */
+#define COOP_FIN_BEHIND_HER 140 /* her, he was gone at once): that far from his place, a Yoshi's wider view _WIDER, */
+#define COOP_FIN_BEHIND_WIDER 230
 #define COOP_FIN_OUT     82  /* then out of the next views too */
 #define COOP_FIN_TURN    8   /* a turn, a walk's first and last steps */
 #define COOP_FIN_BOW     20  /* his nose comes to her lips' height, then leaves it */
@@ -151,6 +152,8 @@ static struct {
     u8 named;    /* Peach's calls have their place in the sound memory (coop_fin_voices), at snd */
     s16 fov;     /* the scene's own (a Yoshi's kiss is seen wider) */
     s16 tilt[COOP_MAX_PLAYERS]; /* a Yoshi's head, lowered (coop_fin_face) */
+    u8 cut;      /* frames left of a view's first ones (coop_fin_melt) */
+    FxVec3 eye;  /* the camera's place, last frame's */
     u8 *snd, *snd_end; /* what the sound memory had left (coop_fin_voices) */
 } s_fin;
 #define COOP_FIN_S_NEW    0
@@ -180,7 +183,6 @@ static u16 s_fin_rows[COOP_FIN_ROWS] = {0x2e0, 0x2e4, 0x2e1, 0x2e5, 0x2f0, 0x2f1
                                        file in the game's table) */
 static SharedFileRef *s_fin_files[COOP_FIN_ROWS * 4 + 3];
 #define COOP_FIN_ONCE 0x40000000
-#define COOP_FIN_SHY_IN 11 /* (a Yoshi's file out of his shyness: its frame nearest to how he stands) */
 static u16 s_fin_sits; /* the file of a Yoshi's wait between two lines, the opening's: he sits down and gets up in it (retail's
                           ending has none walk). His ending's in its place (coop_fin_files) until they are in */
 #define COOP_FIN_YOSHI_FILE(anim) (g_player_anim_files[(anim) * 4 + PLAYER_CHAR_YOSHI]->fileID)
@@ -195,16 +197,15 @@ static CoopFinStep s_fin_steps[] = { /* (< 0: a row of ours, coop_fin_files) */
     {~COOP_FIN_R_TURN, COOP_FIN_ONCE}, {0, 0},                       /* 11 */
     {~COOP_FIN_R_AMAZED, 0},                                         /* 13 */
     {PLAYER_ANIM_STAR_GET, COOP_FIN_ONCE}, {0, 0},                   /* 14 */
-    {PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE}, {PLAYER_ANIM_ED_KISS_TO_POSE, COOP_FIN_ONCE}, /* 16 (a Yoshi's files: out of
-                                                                      his shyness, played backward: coop_fin_keep; shy; */
-    {PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE}, {PLAYER_ANIM_ED_WAIT, 0}, /* out of it) */
-    {~COOP_FIN_R_TOSS, COOP_FIN_ONCE}, {0, 0},                       /* 20 */
+    {PLAYER_ANIM_ED_KISS_TO_POSE, COOP_FIN_ONCE}, {PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE}, /* 16 (a Yoshi's files: shy, */
+    {PLAYER_ANIM_ED_WAIT, 0},                                        /* out of it) */
+    {~COOP_FIN_R_TOSS, COOP_FIN_ONCE}, {0, 0},                       /* 19 */
 };
 static struct CoopFinScript {
     s32 script; /* (its number; its steps here, the game's once ours are in place) */
     CoopFinStep *steps;
 } s_fin_scripts[] = {
-    {COOP_FIN_A_TOSS, s_fin_steps + 20}, /* (first: coop_fin_toss) */
+    {COOP_FIN_A_TOSS, s_fin_steps + 19}, /* (first: coop_fin_toss) */
     {COOP_FIN_A_LEFT, s_fin_steps}, {COOP_FIN_A_RIGHT, s_fin_steps + 2}, {COOP_FIN_A_NOD, s_fin_steps + 4},
     {COOP_FIN_A_LOOK_UP, s_fin_steps + 8}, {14, s_fin_steps + 9}, {15, s_fin_steps + 11}, /* (the cake's calls) */
     {COOP_FIN_A_STILL, s_fin_steps + 10}, {COOP_FIN_A_AMAZED, s_fin_steps + 13},
@@ -241,6 +242,8 @@ static s16 s_fin_cam[4][6] = {
     {-330, 139, 10, -40, 76, -10},  /* her walk */
     {-350, 141, 40, -75, 76, 30},
 };
+#define COOP_FIN_NEARER 50 /* (the row's end at three or four: the camera there would be over the terrace's wall, seen), */
+#define COOP_FIN_LOWER  16 /* looking that much lower: his feet in it */
 /* the voices (coop_fin_voices): a wave archive of one character's, the place in its table where a plain voice of his finds its
    wave, the wave put there: his cry as time runs out in the minigame of the face in the crowd, for the short jump's
    voice (once kissed: Mario's own is a long jump's), and his throw's, in its own place (Yoshi's needs his other archive, empty) */
@@ -264,12 +267,32 @@ static struct CoopFinWave {
 /* a name's two lines (coop_fin_call): its text, her voice (her first "Yoshi!") */
 static u8 s_fin_called[18] = {8, COOP_FIN_MESSAGE, 0, 0, 0, 0, 0, 0, 10, COOP_FIN_SOUND, 0, 0, 0, 0, 0x06, 0x01, 0, 0};
 
+/* a pose into the next one (coop_fin_melt) */
+#define COOP_FIN_MELT  8  /* frames it takes */
+#define COOP_FIN_BONES 21 /* Peach's; a player's: */
+#define COOP_FIN_BODY  16
+static struct CoopFinMelt {
+    u32 file;  /* its animation's */
+    int left;  /* frames */
+    s16 ang;   /* as last drawn: his turn, his place, his body's from it, each joint's angles */
+    s32 pos[3], root[3];
+    s16 was[COOP_FIN_BONES][3];
+    s16 turn[COOP_FIN_BONES][3]; /* what they changed by with the new file, going as frames go: his joints' angles, */
+    s32 at[3], in[3];            /* his place, his body's */
+} s_fin_melt[COOP_MAX_PLAYERS + 1]; /* (the last: Peach) */
+#define COOP_FIN_VT        40 /* daPly_c's vtable, its slots copied (its own are its first) */
+#define COOP_FIN_VT_BEFORE 10 /* fBase_c::before_render */
+#define COOP_FIN_VT_MODEL  7  /* dExtAnmModel_c's */
+#define COOP_FIN_VT_VERTS  3  /* its update_verts */
+static void *s_fin_vt[1 + COOP_FIN_VT], *s_fin_vt_peach[1 + COOP_FIN_VT_MODEL]; /* (the game's; its copy, one ours) */
+
 /* its code, from here to its end, in OV089, bank 4's first, the castle grounds' (stage_scene.cpp s_level_actor_banks: loaded
    and dropped with their overlay; tools/fast_mod_build.py OV_SECTIONS), not in their overlay: its room in the level slot.
    Code only: its data, above, stays in theirs */
 #pragma section coop_lv01 end
 #pragma define_section coop_ov089 ".coop_ov089" ".coop_ov089_bss" RWX
 #pragma section coop_ov089 begin
+static s32 coop_fin_abs(s32 v) { return v < 0 ? -v : v; }
 static void coop_fin_swap(int i) {
     CoopFinStep **g = &s_anim_scripts[s_fin_scripts[i].script - 1], *s = *g;
     *g = s_fin_scripts[i].steps;
@@ -558,6 +581,10 @@ static void coop_fin_tell(void) {
     if (coop_is_active()) /* (else the link is gone: nobody waits for anybody any more) */
         *(u32 *)(void *)coop_send_enemies() = COOP_FIN_TOLD(s_fin.step, s_fin.wait != 0 ? 0 : g_kuppa_script_frame + 1);
 }
+/* aid a's, as he told it (two consoles: the other's) */
+static u32 coop_fin_told(int a) {
+    return *(const u32 *)(coop_four() ? (const void *)coop_recv_4_link_step(a) : (const void *)coop_recv_enemies());
+}
 /* such a script's first frame: 1, this frame again, the others are not all there yet (max frames at most; s_fin.wait is
    that frame's count, coop_fin_frame); one of them left it already: from where he is now (s_fin.late) */
 static int coop_fin_hold(int max) {
@@ -565,7 +592,7 @@ static int coop_fin_hold(int max) {
     int h, all = 1, late = 0;
     for (h = 0; h < s_fin.n && coop_is_active(); h++) {
         int a = s_fin.aid[h], f;
-        u32 w = *(const u32 *)(const void *)coop_recv_4_link_step(a);
+        u32 w = coop_fin_told(a);
         if (a == s_fin.me || !(rt->connectedMask >> a & 1))
             continue;
         if ((u16)w < COOP_FIN_TOLD(s_fin.step, 0))
@@ -618,14 +645,6 @@ static void coop_fin_keep(void) {
         if (a == COOP_FIN_A_NOD && (step == 3 || (step == 2 && f >= 30))) /* (the star's light in his hand) */
             p->m_particle1 = ParticleFx::EffectSystem::New(p->m_particle1, PTCL_ED_PUTUP_WAIT, p->m_pos.x,
                                                            p->m_pos.y + FX32_CONST(75), p->m_pos.z, 0, 0);
-        if (a == COOP_FIN_A_SHY && step == 0) { /* (from standing to shy: no file of its own, his pose jumped) */
-            if (p->m_char_file_base != PLAYER_ANIM_ED_CAP_OFF_WAIT * 4)
-                p->set_anim(PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE, FX32_ONE, COOP_FIN_SHY_IN);
-            else if (f == 0)
-                p->m_anim_script_step = 1;
-            else
-                m->curr_frame = (f - 2) << 12; /* (his own update adds one) */
-        }
         if (a == COOP_FIN_A_TOSS && !s_fin.all && f >= COOP_FIN_HUSH) /* (his cry is the last view's: not behind Peach, on
                                                                          the next one's kiss) */
             m->curr_frame = COOP_FIN_HUSH << 12;
@@ -721,6 +740,104 @@ static void coop_fin_give(int frame, int close) {
     }
 }
 
+/* ---- no pose gone in one frame. A player's model goes from one file to the next at once, and his ending's files do not all
+   join (the game blends its enemies' and its menus' poses: ModelParts::blend_bones). Here, within a view, what a new
+   file changes in his joints, with what his place and his turn change then (some files have the body a step ahead, or
+   turned), is given back, then goes in _MELT frames. A view's first frames are as the game has them ---- */
+static s32 coop_fin_ease(int a, int b);
+static int coop_fin_far(const s32 *a, const s32 *b) {
+    return (coop_fin_abs(a[0] - b[0]) + coop_fin_abs(a[1] - b[1]) + coop_fin_abs(a[2] - b[2])) >> 12;
+}
+/* hero k's model, or Peach's (n: its joints; file: its animation's, 0 no blend into it), its joints' angles just put for this
+   frame: 1, some changed here */
+static int coop_fin_melt(int k, dActor_c *a, dExtAnmModel_c *m, int n, u32 file, int join) {
+    struct CoopFinMelt *b = &s_fin_melt[k];
+    ModelJoint *j = m->data.bones;
+    s32 *pos = &a->m_pos.x, *root = &j[1].trans_x, d[3], e;
+    int i, c, left;
+    if (coop_fin_far(&s_fin.eye.x, &g_camera->pos.x) > 60)
+        s_fin.cut = 3;
+    if (file != b->file) {
+        b->left = b->file != 0 && join && coop_fin_far(b->pos, pos) < 100 && coop_fin_abs((s16)(b->ang - a->m_angle.y)) < 0x2000
+                      ? COOP_FIN_MELT
+                      : 0;
+        b->file = file;
+        b->was[0][1] += b->ang - a->m_angle.y;
+        for (c = 0; c < 3; c++) {
+            b->at[c] = b->pos[c] - pos[c];
+            b->in[c] = b->root[c] - root[c];
+        }
+        for (i = 0; i < n; i++) {
+            s16 *r = (s16 *)&j[i].rot_x, *w = b->was[i], *t = b->turn[i], o[3]; /* (o: the same turn, by its other three angles) */
+            int x = 0;
+            for (c = 0; c < 3; c++) {
+                t[c] = (s16)(w[c] - r[c]);
+                o[c] = (s16)((c == 1 ? -w[c] : w[c]) + 0x8000 - r[c]);
+                x += coop_fin_abs(t[c]) - coop_fin_abs(o[c]);
+            }
+            for (c = 0; c < 3 && x > 0; c++)
+                t[c] = o[c];
+        }
+    }
+    left = s_fin.cut != 0 ? 0 : b->left;
+    b->left = left - (left != 0);
+    e = coop_fin_ease(b->left, COOP_FIN_MELT);
+    for (c = 0; c < 3; c++) {
+        d[c] = FX_MUL(b->at[c], e);
+        b->pos[c] = pos[c] + d[c];
+        d[c] >>= 3; /* (a model is drawn eight times its file's size) */
+        b->root[c] = root[c] += FX_MUL(b->in[c], e);
+    }
+    vec3_rotate_y_and_translate((FxVec3 *)&j[0].trans_x, (FxVec3 *)&j[0].trans_x, -a->m_angle.y, (FxVec3 *)d);
+    for (i = 0; i < n; i++)
+        for (c = 0; c < 3; c++)
+            b->was[i][c] = (&j[i].rot_x)[c] += FX_MUL(b->turn[i][c], e);
+    b->ang = a->m_angle.y;
+    return left;
+}
+/* a hero just before he is drawn (his cap in his hand is an actor, by its own file: these join as they are) */
+static int coop_fin_drawn(daPly_c *p) {
+    int h, r = ((int (*)(daPly_c *))((void **)s_fin_vt[0])[COOP_FIN_VT_BEFORE])(p);
+    dExtAnm2Model_c *m = p->m_models.m_body_models[p->get_body_model_id(p->create_param & 7, 0)];
+    for (h = 0; h < s_fin.n && coop_fin_who(h) != p; h++)
+        ;
+    if (h == s_fin.n || !coop_fin_melt(h, p, m, COOP_FIN_BODY, p->m_char_file_base + 1, p->m_cap_actor == 0))
+        return r;
+    m->data.update_verts_using_bones();
+    if (s_fin.ch[h] == PLAYER_CHAR_YOSHI) /* (his head is a model of its own) */
+        p->m_models.m_head_models[PLAYER_CHAR_YOSHI]->pose_from_root(m->data.transforms[COOP_FIN_BODY - 1]);
+    return r;
+}
+static void coop_fin_peach_verts(dExtAnmModel_c *m) {
+    m->update_bones_only();
+    coop_fin_melt(COOP_MAX_PLAYERS, CutsceneScript::find_demo_actor(COOP_FIN_PEACH), m, COOP_FIN_BONES, (u32)m->file, 1);
+    m->data.update_verts_using_bones();
+}
+/* an object's vtable: ours, a copy of its own but for one slot (fn), or its own again (fn 0) */
+static void coop_fin_vtable(void *of, void **vt, int n, int slot, void *fn) {
+    void ***v = (void ***)of;
+    int i;
+    if (fn == 0 && *v == vt + 1)
+        *v = (void **)vt[0];
+    if (fn == 0 || *v == vt + 1)
+        return;
+    vt[0] = (void *)*v;
+    for (i = 0; i < n; i++)
+        vt[1 + i] = (*v)[i];
+    vt[1 + slot] = fn;
+    *v = vt + 1;
+}
+static void coop_fin_blend(int on) {
+    dActor_c *peach = CutsceneScript::find_demo_actor(COOP_FIN_PEACH);
+    int h;
+    for (h = 0; h < s_fin.n; h++)
+        if (coop_fin_who(h) != 0)
+            coop_fin_vtable(coop_fin_who(h), s_fin_vt, COOP_FIN_VT, COOP_FIN_VT_BEFORE, on ? (void *)&coop_fin_drawn : 0);
+    if (peach != 0 && ((daDemo_c *)peach)->m_anm_model != 0)
+        coop_fin_vtable(((daDemo_c *)peach)->m_anm_model, s_fin_vt_peach, COOP_FIN_VT_MODEL, COOP_FIN_VT_VERTS,
+                        on ? (void *)&coop_fin_peach_verts : 0);
+}
+
 /* ---- the kiss ---- */
 /* a hero's place in the row; Peach's height before him */
 static int coop_fin_x(int h) { return ((s_fin.n > 3) - h) * COOP_FIN_STEP; }
@@ -780,6 +897,8 @@ static void coop_fin_camera(int from, s32 u) { /* (u: 0 to 5, fx12) */
             v[k].x = (q[0] + coop_fin_x(h)) << 12;
             v[k].y = (q[1] + coop_fin_y(h)) << 12;
             v[k].z = (q[2] + coop_fin_z(h)) << 12;
+            if (i == 1 && coop_fin_x(h) < -200)
+                (e == 0 ? v[k].x : v[k].y) += e == 0 ? FX32_CONST(COOP_FIN_NEARER) : -FX32_CONST(COOP_FIN_LOWER);
         }
         evaluate_cubic_spline(e ? &g_camera->lookAt : &g_camera->pos, u & (FX32_ONE - 1), &v[0], &v[1], &v[2], &v[3]);
     }
@@ -872,8 +991,8 @@ static void coop_fin_kiss(int f) {
         if (t == COOP_FIN_LEAVE) /* (a Yoshi's hop: once shy, _HOP later) */
             coop_fin_react(k);
         turn = s_fin_own[coop_fin_bare(k) ? PLAYER_CHAR_MARIO : s_fin.ch[k] == PLAYER_CHAR_MARIO ? PLAYER_CHAR_LUIGI : s_fin.ch[k]].turn; /* (his file's) */
-        if (t >= h && t <= h + COOP_FIN_TURN) /* (from her, half of it: his file's first look) */
-            coop_fin_turn(coop_fin_who(k), 0x8000 + (turn - 0x8000) / 2, turn, coop_fin_ease(t - h, COOP_FIN_TURN));
+        if (t >= h && t <= h + COOP_FIN_TURN) /* (from her) */
+            coop_fin_turn(coop_fin_who(k), 0x8000, turn, coop_fin_ease(t - h, COOP_FIN_TURN));
     }
     if (peach != 0 && (f == COOP_FIN_BACK || (k + 1 < last && t == COOP_FIN_LEAVE + COOP_FIN_GO + COOP_FIN_BACK)))
         ((daDemo_c *)peach)->m_anm_model->speed =
@@ -892,7 +1011,8 @@ static void coop_fin_kiss(int f) {
         }
         if (t >= COOP_FIN_HIDE && t < COOP_FIN_OUT && (p = coop_fin_who(k)) != 0)
             p->m_pos.z = (coop_fin_z(k) << 12) + (s_fin_own[s_fin.ch[k]].z << 10) -
-                         COOP_FIN_BEHIND_HER * coop_fin_ease(t - COOP_FIN_HIDE, COOP_FIN_HIDDEN - COOP_FIN_HIDE);
+                         (s_fin.ch[k + 1] == PLAYER_CHAR_YOSHI ? COOP_FIN_BEHIND_WIDER : COOP_FIN_BEHIND_HER) *
+                             coop_fin_ease(t - COOP_FIN_HIDE, COOP_FIN_OUT - COOP_FIN_HIDE);
         if (t == COOP_FIN_OUT) { /* (by the castle's door) */
             coop_fin_do(k, COOP_FIN_ANIM, COOP_FIN_A_WAIT);
             coop_fin_stand(k, k * 80 - 80, 430, 0);
@@ -938,6 +1058,9 @@ static void coop_fin_frame(void) {
         g_running_kuppa_script = s_fin_buf;
     }
     s = s_fin.script;
+    s_fin.cut -= s_fin.cut != 0;
+    s_fin.eye = g_camera->pos;
+    coop_fin_blend(1);
     coop_fin_keep();
     coop_fin_face(s, g_kuppa_script_frame);
     if (s == s_cutscene_ending_kiss && !s_fin.all)
@@ -965,6 +1088,7 @@ static void coop_fin_frame(void) {
     if (s == s_cutscene_ending_cake_for_mario && g_kuppa_script_frame == 600) { /* (they are in) */
         coop_fin_scripts(!s_fin.toss);
         COOP_FIN_YOSHI_FILE(PLAYER_ANIM_OP_WAIT) = s_fin_sits;
+        coop_fin_blend(0);
         coop_fin_quiet();
     }
     coop_fin_tell();

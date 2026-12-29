@@ -1861,8 +1861,8 @@ static int coop_rm_dressed(int t) {
             return 0;
     return 1;
 }
-#pragma section coop_rmui end
-/* the joiner's walk: "YOU ARE" (coop_lobby_link's go) once every figure stands */
+/* the joiner's walk: "YOU ARE" (coop_lobby_link's go) once every figure stands (dead, l71: ov075's, its caller's
+   coop_entry_scene() first) */
 static int coop_rooms_walking(dScEntry_c *s) {
     int p;
     if (s_rm_state != COOP_RM_JOINED || s == 0 || s->m_ent_obj == 0)
@@ -1878,7 +1878,6 @@ static int coop_rooms_walking(dScEntry_c *s) {
     }
     return 0;
 }
-#pragma section coop_rmui begin
 static int coop_rooms_screen_on(void) { return s_rs_on != 0; } /* (lobby.inc's, ov075) */
 static void coop_rooms_host_frame(int block) {
     coop_hp_frame(COOP_RM_RT, block);

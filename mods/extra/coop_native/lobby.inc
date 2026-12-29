@@ -336,11 +336,11 @@ static void coop_lobby_names(void) {
    start that lobby's session under the list (the parchment faded white). */
 #define COOP_ARM_CMP_R4_4 0xe3540004u /* cmp r4, #4 */
 #define COOP_ARM_CMP_R4_5 0xe3540005u /* cmp r4, #5 */
+/* (dead, l71: ov075's, the ENTRY scene alive: its caller's coop_entry_scene()) */
+#pragma section coop_rmui begin
 static void coop_recruit_full_wait(void) {
     volatile u32 *w;
     u32 want;
-    if (coop_entry_scene() == 0)
-        return;
     w = (volatile u32 *)(void *)(_ZN10dScEntry_c14update_recruitEv + 116);
     want = coop_is_active() ? COOP_ARM_CMP_R4_5 : COOP_ARM_CMP_R4_4;
     if ((*w & ~1u) == COOP_ARM_CMP_R4_4 && *w != want) {
@@ -349,15 +349,17 @@ static void coop_recruit_full_wait(void) {
         IC_InvalidateRange((void *)w, 4);
     }
 }
+#pragma section coop_rmui end
 static void coop_lobby_link_up(dScEntry_c *s); /* (ov075) */
 extern "C" void coop_lobby_link_x(void) {
     dScEntry_c *s;
     int i;
     coop_uid_base();
-    coop_recruit_full_wait();
+    if (coop_entry_scene() != 0)
+        coop_recruit_full_wait(); /* (ov075) */
     if (coop_rooms_browse()) /* a guest choosing its room, no link yet (rooms.inc) */
         return;
-    if (coop_host_file_wait(coop_entry_scene()) || coop_rooms_walking(coop_entry_scene()))
+    if (coop_host_file_wait(coop_entry_scene()) || ((s = coop_entry_scene()) != 0 && coop_rooms_walking(s))) /* (ov075's walk) */
         ((CoopRuntime *)g_mb_segment_buffer)->goDelay = 0; /* a late guest: the host's file first (coop_save.cpp), its walk in */
     coop_lobby_link();
     coop_lobby_names();

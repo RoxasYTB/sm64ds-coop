@@ -247,10 +247,11 @@ static int coop_wr_flag_behavior(daRFlag_c *f) {
         dActor_c *r = s_wr.kind == 1 ? dActor_c::find_with_id(s_wr.id) : 0;
         daRNk_c *k = (daRNk_c *)r;
         if (me != 0 && k != 0 && f->md_cc_ac_c.other_owner == me->unique_id && !s_wr.meDone && coop_wr_nk_racing(k)) {
+            if (!s_wr.shared)
+                s_wr.touchClk = (u16)coop_world_clock(); /* (x191: ours the first, its time on every screen) */
             s_wr.meDone = 1;
             s_wr.shared = 1;
             f->m_has_touched_flag = 1;
-            g_race_timer.stop_timer();
             f->m_victory_timer = 1;
             Audio::play_sub(NCS_BGM_GOAL, SOUND_VOLUME_DUCKED, SOUND_VOLUME_MAX, 107 << 12, 0);
             coop_wr_send_clk(COOP_WR_C_TOUCH, (u8)coop_world_me(), (u16)coop_world_clock());
@@ -335,6 +336,8 @@ static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
         break;
     case COOP_WR_C_TOUCH:
         WRST(5);
+        if (!s_wr.shared)
+            s_wr.touchClk = coop_w_get16(e->arg + 2); /* (x191: the first's, or told again) */
         s_wr.shared = 1;
         f = coop_wr_flag(k);
         if (f != 0 && f->m_has_touched_flag == 0)
@@ -753,6 +756,15 @@ static void coop_wr_frame(void) {
         s_members = 0;
         return;
     }
+#if WR_NK
+    /* (x191) Koopa's race is the team's: the first player at the flag stops every timer, ours too, at his time, the same
+       on every screen (BOT-S1's x148 run: Mario's 0'51"85, Luigi's on to Koopa's 1'13"68). Ours, running yet: not in
+       our pause (its end starts it again, stopped here the frame after), nor once Koopa's end stopped it (END) */
+    if (s_wr.shared && s_wr.applied && g_race_timer.m_is_running) {
+        coop_race_since((u16)(s_wr.touchClk - s_wr.startClk));
+        g_race_timer.stop_timer();
+    }
+#endif
 #if WR_PG
     coop_wr_slider();
 #endif

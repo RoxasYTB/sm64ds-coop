@@ -147,6 +147,14 @@ static void WPW_L(watch)(void) {
     for (k = 0; k < WPW_L(b).n; k++) {
         struct CoopWpwObj *o = &WPW_L(b).o[k];
         u8 s;
+#if WPW_SW_TIMED
+        if (o->by < 4 && !((s_wpw.mem >> o->by) & 1))
+            o->by = COOP_AID_NONE; /* (x164, WP-C's events round: its presser gone, mid-time at 3-4 (a fall, a star, its
+                console off), its end is ours to send. Else a member whose copy rests out of its area (star_switch.cpp's
+                behavior: IDLE, its bit untouched) kept the bit, its blocks there for good, gone elsewhere: it stood on
+                nothing on the others' screens. Several ends told: the receivers clear a bit they still have only.
+                Out of a session s_wpw.mem is 0: none sent then) */
+#endif
         if (o->a == 0)
             continue;
         s = (u8)((daObjSwitch_c *)o->a)->m_state;

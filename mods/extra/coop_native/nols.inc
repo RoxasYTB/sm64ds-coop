@@ -228,8 +228,10 @@ static void coop_nols_drive(s32 F) {
         const CoopSyncV *tv;
         daPly_c *q;
         s32 n, gx, gy, gz;
-        if (pm->endF >= 0 || !pm->started || t->f < 0 || t->st == 0 || F < COOP_LS_MEET)
-            continue; /* (leaving: its last pose stays; not here yet) */
+        if (pm->endF >= 0 || !pm->started || t->st == 0 || F < COOP_LS_MEET)
+            continue; /* (leaving: its last pose stays; not here yet: st 0, its rx cleared (coop_sync_member_clear).
+                         Never its f: an s16, negative past 32 767 frames, 18 min of a session without an arrival,
+                         its puppet then stood still 18 min: WP-B3, x97) */
         if (!P->spawned) {
             P->spawned = 1;
             if (F > COOP_LS_MEET)

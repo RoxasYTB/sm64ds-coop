@@ -456,6 +456,9 @@ CoopLvPkg coop_lv05_b1 = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_2F, {0, 0, 0}, 0, coop_
 /* the castle grounds (OV009), the ending's level: the flight lines retail's again (the Sky's package put Mario's
    files in them: coop_b1_fly) before the ending's Yoshi takes his two poses from them, its cake scene's anim
    scripts 14 and 15 (s_cutscene_ending_cake_for_mario, its player 3) */
+namespace coop_gh {
+static void coop_gh_frame(void); /* (G7a, w_g7a_fin.inc in OV089: the ending seen from both sides, after coop_fin_frame) */
+}
 #pragma section coop_lv01 begin
 namespace coop_b1_01 {
 static void coop_b1_unfly(void) {
@@ -496,6 +499,7 @@ static void coop_b1_01_frame(void) {
     coop_b1_unfly();
     coop_b1_cake_yoshi();
     coop_fin::coop_fin_frame();
+    coop_gh::coop_gh_frame();
 }
 }
 CoopLvPkg coop_lv01_b1 = {COOP_LV_MAGIC, SUBLEVEL_MAIN_CASTLE, {0, 0, 0}, 0, coop_b1_01::coop_b1_01_frame, 0, 0, 0, 0, 0};

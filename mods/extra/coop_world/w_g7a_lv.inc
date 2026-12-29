@@ -684,3 +684,4 @@ static int coop_lv10_g7a_level_in(const CoopWorldEv *e) {
     return 1;
 }
 #pragma section coop_lv10 end
+#include "coop_world/w_g7a_fin.inc" /* (the castle grounds: the ending seen from both sides, G7a 29/12) */

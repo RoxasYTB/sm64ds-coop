@@ -201,8 +201,12 @@ u8 dsmt_menu_callback(s32 command) {
             copy_file_save_data(save_slot, files, -1, &g_save_block.file);
             dsmt_update_boot_args(save_slot);
         }
-    } else if (command == 21 || command == 23) {
-        /* Minigames removed in sm64ds-coop */
+    } else if (command == 21) {
+        /* the mini-game block (slot 3: unlocked, NEW!, records), before the
+           files (20), as the game reads it: read_file_data keeps only the
+           rabbits of mg.unlocked (x108) */
+        if (SaveImage::read_minigame_data(&g_minigame_save) == 0)
+            failed = 1;
     } else if (command == 22) {
         s32 save_slot;
         for (save_slot = 0; save_slot < 3; save_slot++) {
@@ -210,6 +214,8 @@ u8 dsmt_menu_callback(s32 command) {
             if ((file_buffer->file_flags & 1) == 0)
                 SaveImage::erase_save_file(save_slot, (char *)file_buffer);
         }
+    } else if (command == 23) {
+        SaveImage::save_minigames(&g_minigame_save); /* (the block found bad: a fresh one written) */
     } else if (command == 19) {
         Audio::stop_loaded_music_layer1(60);
     }

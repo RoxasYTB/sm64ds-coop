@@ -83,7 +83,8 @@ extern int g_frame_step;
 #define COOP_ER_W          256
 #define COOP_ER_TITLE_Y    56   /* the title's top (16 high) */
 #define COOP_ER_LINES_ROW  12   /* the first line's tile row (y 96) */
-#define COOP_ER_LINES_MAX  4
+#define COOP_ER_LINES_MAX  5    /* (x63: the version screen's two, its use and A's two) */
+#define COOP_ER_CR_LINES   4    /* the crash screen's */
 #define COOP_ER_LINE_CHARS 48
 #define COOP_ER_TITLE_MAX  20
 #define COOP_ER_GAP16      (-1) /* between two title letters (their outlines touch, as dsfont's) */
@@ -347,7 +348,7 @@ int CoopErCallback::graph_callback3() {
    alone they would take twice their size from a heap that may have none. So none: a file
    goes through s_error_line (main RAM: VRAM takes no byte stores) into the main BG's
    VRAM above the lines' tiles, copied on as words, and is read from there. */
-#define COOP_ER_FONT_AT ((u8 *)HW_BG_VRAM + 0x10000) /* (bank A: the lines' tiles end at 0xA020) */
+#define COOP_ER_FONT_AT ((u8 *)HW_BG_VRAM + 0x10000) /* (bank A: the lines' tiles, from 0x4000, end at 0x6820) */
 static const u8 *coop_error_font(int id) {
     FSFile f;
     u8 *at = COOP_ER_FONT_AT;
@@ -578,9 +579,6 @@ static void coop_error_screen_back(const char *title, const char *l0, const char
     l[2] = l2;
     coop_error_show_back(title, l, 3, 0, back);
 }
-extern "C" void coop_error_screen(const char *title, const char *l0, const char *l1, const char *l2) {
-    coop_error_screen_back(title, l0, l1, l2, 0);
-}
 /* 1 while an error screen is up (the freeze watchdog's, coop_crash.cpp) */
 extern "C" int coop_error_on(void) { return s_error.on; }
 
@@ -592,7 +590,7 @@ struct CoopErrorText {
     const char *verTitle, *verHost, *verOlder, *verMine, *verUse; /* VERSION MISMATCH */
     const char *lostTitle, *lost0, *lost1, *lost2;              /* CONNECTION LOST */
     const char *friends;                                         /* the lobby's "WAITING FOR FRIENDS..." */
-    const char *crTitle, *frTitle, *cr[COOP_ER_LINES_MAX];       /* the crash screen (coop_crash.cpp): crash, freeze */
+    const char *crTitle, *frTitle, *cr[COOP_ER_CR_LINES];        /* the crash screen (coop_crash.cpp): crash, freeze */
 };
 /* (UTF-8 escapes: the compiler reads its sources as Shift-JIS; a string is cut where a hex digit follows one) */
 static const CoopErrorText s_error_text[COOP_ER_LANGS] = {
@@ -637,10 +635,12 @@ static int coop_error_cat(char *d, int i, const char *s) {
     return i;
 }
 extern "C" u16 g_coop_proto_want;
-/* a host of another version (coop_host_ver_ok): its version and ours */
+/* a host of another version (the rooms, rooms.inc coop_room_found): its version and ours, then
+   A to the title as CONNECTION LOST (x63: it had no way out) */
 extern "C" void coop_error_version(u16 host) {
     const CoopErrorText *t = coop_error_texts();
     char v[8], l0[COOP_ER_LINE_CHARS + 1], l1[COOP_ER_LINE_CHARS + 1];
+    const char *l[COOP_ER_LINES_MAX];
     int i;
     coop_error_ver(v, host == 0 ? COOP_PROTO_LAST_UNSENT : host); /* (builds before 1.3.4 send 0) */
     i = coop_error_cat(l0, 0, t->verHost);
@@ -650,7 +650,12 @@ extern "C" void coop_error_version(u16 host) {
     coop_error_ver(v, g_coop_proto_want);
     i = coop_error_cat(l1, 0, t->verMine);
     coop_error_cat(l1, i, v);
-    coop_error_screen(t->verTitle, l0, l1, t->verUse);
+    l[0] = l0;
+    l[1] = l1;
+    l[2] = t->verUse;
+    l[3] = t->lost1; /* (both: the German sentence goes on in the second) */
+    l[4] = t->lost2;
+    coop_error_show_back(t->verTitle, l, COOP_ER_LINES_MAX, 0, 1); /* (A: the title) */
 }
 /* a guest whose host is gone (in a level, in the lobby) */
 extern "C" void coop_error_host_lost(void) {
@@ -662,7 +667,7 @@ extern "C" void coop_error_host_lost(void) {
    bottom screen (sub: the debug font's text map) */
 extern "C" void coop_error_crash(int freeze, const u16 *sub) {
     const CoopErrorText *t = coop_error_texts();
-    coop_error_show(freeze ? t->frTitle : t->crTitle, t->cr, COOP_ER_LINES_MAX, sub);
+    coop_error_show(freeze ? t->frTitle : t->crTitle, t->cr, COOP_ER_CR_LINES, sub);
 }
 
 /* ---- the co-op lobby's "WAITING FOR FRIENDS..." (v1.3.4: "OPPONENTS")

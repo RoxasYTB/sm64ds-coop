@@ -113,10 +113,9 @@ extern "C" int coop_want_four(void) {
     return 1;
 }
 /* A host's beacon (coop_on_scan): its protocol version (game id bytes 6-7) is
-   ours, or the guest does not join it (and says so: coop_native.cpp
-   coop_ver_signal, the error screen). The solo game never scans. */
+   ours, or the guest does not join it (and says so: rooms.inc, coop_error_version,
+   the error screen). The solo game never scans. */
 static u8 s_ver_bad;
-static u16 s_ver_host; /* (the host's, coop_error_version) */
 extern "C" u16 g_coop_proto_want;
 u16 g_coop_proto_want = COOP_PROTO; /* (a variable: the lab's guest of another version pokes it) */
 #define COOP_SSID_TAG0   'S'
@@ -136,15 +135,8 @@ extern "C" int coop_host_ver_ok(const u8 *gi) {
     }
     if (!s_ver_bad)
         coop_log(280, gi[6] | gi[7] << 8, g_coop_proto_want, 0);
-    s_ver_host = (u16)(gi[6] | gi[7] << 8);
     s_ver_bad = 1;
     return 0;
-}
-extern "C" int coop_ver_bad(void) {
-    return s_ver_bad;
-}
-extern "C" u16 coop_ver_host(void) {
-    return s_ver_host;
 }
 /* The other way: a guest of another version that joins anyway (v1.3.2 and
    older check no version in the beacon; v1.3.3 joins a 0 only, so no

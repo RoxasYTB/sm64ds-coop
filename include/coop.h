@@ -14,8 +14,8 @@ extern "C" {
 #define COOP_GGID_LO     0x64C2 /* +1 per packet layout change: older builds do not pair (C2: whole blob in the bulk room) */
 /* The beacon's second game id word: the link's protocol version (issue: a
    v1.3.2 paired with a v1.3.3 and drifted). A guest joins a host of its own
-   version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
-   sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
+   version only (coop_four.cpp coop_host_ver_ok; another's: the error screen,
+   rooms.inc coop_error_version); builds before 1.3.4 sent 0 and
    join a 0 only. */
 /* COOP_NOLS 1 (agent B's prototype, branch stab/no-lockstep): no lockstep.
    Each console runs its own player only, with no input delay, and never

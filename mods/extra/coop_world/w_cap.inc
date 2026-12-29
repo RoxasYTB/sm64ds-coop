@@ -241,8 +241,11 @@ static int coop_wcap_meet(dActor_c *t, CoopWid w) {
     if (t->actor_id_value != PROFILE_OBJ_MARIO_CAP && t->actor_id_value != PROFILE_POWER_UP_ITEM &&
         t->actor_id_value != PROFILE_FEATHER)
         return 0;
-    if (t->actor_id_value == PROFILE_OBJ_MARIO_CAP || p == 0 || (t->m_flags & (COOP_WCAP_MOUTH_A | COOP_WCAP_MOUTH_B)))
-        return 1;
+    if (t->actor_id_value == PROFILE_OBJ_MARIO_CAP || p == 0 || (t->m_flags & (COOP_WCAP_MOUTH_A | COOP_WCAP_MOUTH_B)) ||
+        (t->actor_id_value == PROFILE_FEATHER && (p->create_param & PLAYER_PARAM_CHAR_MASK) != PLAYER_CHAR_MARIO))
+        return 1; /* (WP-K 29/12, x83) a feather is Mario's (a '?' block's prize for Mario alone): another's touch takes
+            nothing, as G5's FEATHER pre in coop_sync_cull clears it there (its own touch would end it for anyone,
+            init_wing_feathers refusing the wings alone) */
     if (t->actor_id_value == PROFILE_POWER_UP_ITEM) {
         u32 ch = p->create_param & PLAYER_PARAM_CHAR_MASK;
         dActor_c *h = p->m_held_obj, *m = p->m_obj_in_mouth;

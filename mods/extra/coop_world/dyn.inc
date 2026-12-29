@@ -11,6 +11,14 @@ static void coop_wdyn_snwb_born(dActor_c *a, dActor_c *parent, int made) {
     if (made && parent != 0)
         ((daSnowman_c *)parent)->m_snowball_id = a->unique_id;
 }
+/* (B 29/12, x1) a Bob-omb's copy blind from its birth: its fuse its decider's alone (G5's coop_wh_take_pos sets its eyes
+   at each snapshot, lit or not). Till its first came, init_resources' 45 degrees let it see our player, light and run at
+   him there alone, then go off alone at its decider's unlit snapshot (BoB 1 2J, BOT-NAV on l67: its blast at Luigi's
+   alone, 0.93 s). Its maker's own sees: its spawn's chase lit it there */
+static void coop_wdyn_bmb_born(dActor_c *a, dActor_c *, int made) {
+    if (made)
+        ((daBmb_c *)a)->m_notice_angle = 0;
+}
 static const CoopWorldDyn s_coop_world_dyn[] = {
     /* BoB's water bombs (WATERBOMB 1). Their dropper (WATERBOMB 0, placed, no model) drops one on the player
        nearest it every 5 s, its call site writing in it at once (DEAD): only its decider's runs (HOLD), the
@@ -51,7 +59,7 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        fuse by its class (G5's BOMBHEI line, coop_wh_bmb_want), its grab by G5's token. A block's prize Bob-omb too
        (param 4 as well, question_block.cpp's spawn_prize_bob_omb: a cap block with its cap lost, prize 7): its
        maker the block, the authority's, as its coins; its call site tests 0 before its chase and its fuse (G7b) */
-    {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, 0, 0, 0xffff, 4, 0, 0, 0, 0},
+    {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_wdyn_bmb_born, 0, 0xffff, 4, 0, 0, 0, 0},
     /* (B 28/12, the coordinator 12:26) a flaming Chomp's fire (param 0, flame_chomp.cpp's execute_spit; 29 Chomps:
        SSL, DDD, WDW, THI, TTC, RR, the moat's cave, BitFS, BitS): each console's Chomp spat its own, each fire chased
        its own console's closest player, two fires on screen and the burn in one. Now its Chomp's decider's alone

@@ -119,10 +119,13 @@ static void coop_silver_tag(dActor_c *o); /* a carried silver star's carrier (be
    without it, none to send it, each newcomer's copy its own way (HMC's entrance, killed before the others came:
    BOT-S2's hmc.4, 13-26 s, 644 apart in 4J). In its own update (its kill, not the level's end: on_pending_destroy,
    daSpd_c's empty one, vtable slot 12 as eggs.inc's), its bit set: a KILL to those here, the blob's row for those
-   to come */
+   to come. In a co-op game only, alone in it too (dead and G5, l69: one killed before the others came is that case):
+   coop_sync_cull sets s_sync_current out of one as well, and out of the co-op (VS, a game of no co-op) a killed one
+   comes back as retail's when its level part is loaded again in the same visit (game_actor.cpp's death bit test,
+   the table cleared only at a new level), its coins with it */
 void death_table_set_bit(int id); /* (retail, stage_scene.cpp: none for id < 0) */
 static void coop_spd_pending_destroy(dActor_c *a) {
-    if (s_sync_current == a)
+    if (s_sync_current == a && coop_is_active() && g_game_mode != GAME_MODE_VS) /* (actor_fixes.inc's test) */
         death_table_set_bit(a->m_death_table_id);
 }
 #endif

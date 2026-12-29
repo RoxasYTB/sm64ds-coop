@@ -50,6 +50,7 @@ static struct {
     u16 pieceWait;      /* the Sky's pieces fallen at his decider's before our first snapshot of him, up here: their
                            falls asked of his decider's console (COOP_B1_PIECE_ASK, coop_b1_settle) */
     u8  pieceAsk;       /* our first snapshot of him taken (what fell before it: asked then) */
+    u8  mineAsk;        /* ...his mines' states asked then (coop_b1_mines_in) */
     s32 pieceF;         /* the frame we asked */
     u8  joinAsk;        /* our first snapshot of him in his fight taken */
     u8  joinWait;       /* ...in his fire attack: its frame asked of his decider's console (COOP_B1_EV_JOIN), his
@@ -205,6 +206,33 @@ static void coop_b1_send(const daKpa_c *k, u8 code, const u8 *p, int n) {
         e.arg[i] = i - 1 < n ? p[i - 1] : 0;
     coop_world_send(&e);
     B1_ST(0);
+}
+/* (his decider, newcomer aid's COOP_B1_MINES_ASK) his mines' states here: bit n his n-th mine spent (on every console
+   the same order, his level's) */
+static void coop_b1_mines_tell(const daKpa_c *k, int aid) {
+    dActor_c *a = 0;
+    u8 p[2];
+    int n;
+    p[0] = (u8)aid;
+    p[1] = 0;
+    for (n = 0; n < COOP_B1_MINES && (a = dActor_c::find_with_actor_id(PROFILE_KIRAI, a)) != 0; n++)
+        if (((daKirai_c *)a)->m_state_index != COOP_B1_MINE_ARMED)
+            p[1] |= (u8)(1u << n);
+    coop_b1_send(k, COOP_B1_EV_MINES, p, 2);
+}
+/* (a newcomer) his decider's answer: his mines as there. Ours were all armed at our level's load, his spent ones
+   (blown up by his hits, none back yet: the authority's, once all are spent) there on our screen alone: BOT-S6's
+   s97 on l66, the Sky in 2P, one there 40 s on the screen of a player back in his fight (x66) */
+static void coop_b1_mines_in(u32 spent) {
+    dActor_c *a = 0;
+    int n;
+    for (n = 0; n < COOP_B1_MINES && (a = dActor_c::find_with_actor_id(PROFILE_KIRAI, a)) != 0; n++, spent >>= 1) {
+        daKirai_c *m = (daKirai_c *)a;
+        if ((spent & 1) && m->m_state_index == COOP_B1_MINE_ARMED)
+            m->disarm(); /* (with no blast: his was) */
+        else if (!(spent & 1) && m->m_state_index == COOP_B1_MINE_SPENT)
+            m->rearm();
+    }
 }
 /* the state his intro talk's end starts his fight with (run_intro_talk's) */
 static u8 coop_b1_fight_start(const daKpa_c *k) {
@@ -715,6 +743,11 @@ static void coop_b1_follow(daKpa_c *k) {
     if (!s_b1.snapNew)
         return;
     s_b1.snapNew = 0;
+    if (!s_b1.mineAsk) { /* (our first snapshot of him: his mines' states asked) */
+        u8 q = COOP_B1_MINES_ASK;
+        s_b1.mineAsk = 1;
+        coop_b1_send(k, COOP_B1_EV_MINES, &q, 1);
+    }
     S = d[12] & 31;
     H = (d[12] >> 5) & 3;
     st = d[13] & 15;
@@ -1776,6 +1809,13 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
             m->rearm();
         break;
     }
+    case COOP_B1_EV_MINES:
+        if (e->arg[1] == COOP_B1_MINES_ASK) {
+            if (coop_world_decides(k))
+                coop_b1_mines_tell(k, from);
+        } else if (e->arg[1] == coop_world_me())
+            coop_b1_mines_in(e->arg[2]);
+        break;
 #if B1_FS || B1_SKY
     case COOP_B1_EV_SPIT:
         coop_b1_spit_in(k, (s16)coop_b1_get16(e->arg + 1), e->arg[3]);

@@ -1384,6 +1384,16 @@ extern "C++" u32 coop_bubble_mine(const FxVec3 &v) {
         s_fxev |= COOP_FXEV_BUBBLE;
     return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
 }
+/* (a copy's bubble, its owner's word: coop_fx_echo's) At its head, 30 under its water at least, as its owner's head
+   was. Its head here a little higher than its owner's near the surface (each console's own lead and bob) put it out
+   of the water: its callback killed it at once. DDD 6 4P and COTMC 1 2P (BOT-NAV, l66): a bubble 2 to 20 under the
+   surface on one console, none on the other (x2) */
+extern "C" void coop_echo_bubble(const VecFx32 *v) {
+    fx32 y = g_water_height - FX32_CONST(30); /* (its slot's, in place for its update: coop_water_height_in) */
+    if (v->y < y)
+        y = v->y;
+    ParticleFx::EffectSystem::new_bubble(v->x, y, v->z);
+}
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
     u8 *s = &g_active_player_slot;

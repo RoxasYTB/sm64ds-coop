@@ -366,6 +366,7 @@ static int coop_echo_probe(daPly_c *p, int water) {
     return r;
 }
 extern "C" u8 g_coop_fx[2]; /* (coop_native, session.inc: [1] in a copy's echoes its owner's effects) */
+extern "C" void coop_echo_bubble(const VecFx32 *v); /* (coop_native, actor_fixes.inc: a copy's bubble, under its water) */
 /* (in coop_g7a_expose's place there, its arguments and its truth's frame: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */
 extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
@@ -493,8 +494,9 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
                 p->spawn_water_surface_effect(h);
             if (g_coop_fx[1] & 8) /* sm64ds-coop (1.4): its bubbles at its head as its owner made them (COOP_FXEV_BUBBLE,
                                      coop_puppet_behavior; DDD 6 4P, BOT-NAV's l63b: one at Yoshi's console and Wario's, none
-                                     at Mario's, by its head's height alone, a little off its owner's at the surface) */
-                ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
+                                     at Mario's, by its head's height alone, a little off its owner's at the surface), under
+                                     its water (coop_echo_bubble, x2) */
+                coop_echo_bubble(&v);
         }
     }
     {   /* (its steps, after its water's probe: their drops at its surface. Frames 4 and 19 of its walk, run, soft

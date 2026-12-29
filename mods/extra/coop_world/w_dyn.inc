@@ -259,9 +259,13 @@ static void coop_wdyn_despawn_in(CoopWid w) {
     coop_wdyn_end_copy(w); /* (no room to wait: now) */
 }
 
-/* our births' words, oldest first, as the queue has room: each frame, and at a birth that finds the ring full */
+/* our births' words, oldest first, as the queue has room: each frame, and at a birth that finds the ring full.
+   (B 29/12, x198) never with the world off: coop_world_send takes nothing then, and a word taken from the ring is gone.
+   coop_w_alone_born runs at the world's start before s_w.on (coop_world_frame): x181's drain there lost the first 8
+   items born alone (their wids given, never told: a friend come to a block's 10 coins saw 2); kept, they go out at
+   this frame's coop_wdyn_frame, the 9th and 10th ours alone (WDST(7)), as before x181 */
 static void coop_wdyn_ann_out(void) {
-    while (s_wd.annN != 0 && s_w.qn + 3 < COOP_WQ) {
+    while (s_wd.annN != 0 && s_w.on && s_w.qn + 3 < COOP_WQ) {
         u32 e = s_wdr.ann[s_wd.annH];
         dActor_c *a = coop_world_find((CoopWid)e);
         s_wd.annH = (u8)((s_wd.annH + 1) & (COOP_WDYN_ANN - 1));

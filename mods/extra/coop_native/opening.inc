@@ -116,12 +116,15 @@ static s32 coop_player_render(daPly_c *p) {
     p->update_player_matrices();
     return r;
 }
-/* each frame (coop_native_frame): daPly_c's vtable (ov002 .data, reloaded with it) */
+/* each frame (coop_native_frame): daPly_c's vtable (ov002 .data, reloaded with it), while our player is one. Between two
+   levels g_players[0] is still the last level's, its memory given back (the next level's start clears it): another
+   actor's vtable read there gave its render for the players', and this console drew none any more, its own included
+   (BOT-S6's x145: the credits and the farewell without the heroes, on three consoles out of four) */
+extern "C" char _ZTV7daPly_c[];
 static void coop_player_render_hook(void) {
-    CoopRenderFn *vt;
-    if (g_players[0] == 0)
-        return;
-    vt = *(CoopRenderFn **)(void *)g_players[0];
+    CoopRenderFn *vt = (CoopRenderFn *)(void *)(_ZTV7daPly_c + 8);
+    if (g_players[0] == 0 || *(CoopRenderFn **)(void *)g_players[0] != vt)
+        return; /* (a package's copy of it, coop_b1_fly_beside: made from this one, done already) */
     if (vt[COOP_ACTOR_RENDER_SLOT] != coop_player_render) {
         s_player_render_original = vt[COOP_ACTOR_RENDER_SLOT];
         vt[COOP_ACTOR_RENDER_SLOT] = coop_player_render;

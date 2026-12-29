@@ -482,6 +482,10 @@ static void coop_peer_counters(int slot) { /* (the blob: coop_blob_1's) */
     g_num_coins[slot] = (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8);
     g_num_red_coins[slot] = (s8)coop_blob_1()->have[3];
     g_num_stage_stars[slot] = (s8)coop_blob_1()->have[4];
+    /* (B 29/12, night review) its own count here: its park not shown too (coop_hud_coins). A join's start over parks
+       every member's (coop_sync_end) and the counters' loop gives them again from frame 4 (boss_arena.inc), before its
+       spawn unparks it (players.inc): both on our HUD a frame or more, at each join, the 100 coins' star with them */
+    s_coin_park[coop_puppet_to_aid(slot) & (COOP_MAX_PLAYERS - 1)].on = 0;
 }
 /* The other player's character changed (a character door on its console):
    the same body swap here. set_real_character writes the save's character (put

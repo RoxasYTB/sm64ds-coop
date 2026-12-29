@@ -1404,6 +1404,10 @@ static void coop_coin_park(int slot) {
         s_coin_park_visit = s_level_visit;
     }
     coop_log(286, aid, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
+    if (!k->on) /* (B 29/12, night review) one given back (coop_peer_counters) or to its keeper is spent: none of it again.
+                   Added to, every join's start over (coop_sync_end) put its count again over the last: a pipe to another
+                   part of the course after two joins, its coins three times on our HUD, early the 100 coins' star */
+        k->coins = k->red = k->stars = 0;
     k->coins = (s16)(k->coins + g_num_coins[slot]);
     k->red = (s8)(k->red + g_num_red_coins[slot]);
     k->stars = (s8)(k->stars + g_num_stage_stars[slot]);

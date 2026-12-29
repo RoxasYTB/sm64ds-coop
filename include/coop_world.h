@@ -119,7 +119,8 @@ enum {
                          (wid: the object, or the player's aid) */
     COOP_WEV_PLACE,   /* (B, CORE-API.md §11.5) a born object's place: arg[0..5] x, y, z >> 12, arg[6..7] its angle y */
     COOP_WEV_TAKE,    /* (§11.7, coop_world/w_take.inc) a take of wid: arg[0] 0 by its sender (arg[1] its aid; 0xff: it
-                         asks the authority), 1 the authority's verdict (arg[1] the aid that takes it) */
+                         asks the authority), 1 the authority's verdict (arg[1] the aid that takes it); arg[2-3] its
+                         taker's coins after it (WP-K), arg[4] a red coin's number there (WP-S) */
     /* a new type: here, before COOP_WEV_N, its length in s_wev_len (coop_world.cpp), played by coop_world_pkg_play */
     COOP_WEV_N
 };

@@ -276,6 +276,10 @@ static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
 extern "C" void coop_flags_step(void); /* mods/extra/coop_flags.cpp */
 #define COOP_STARS_SETTLE 150 /* frames (5 s): far past a blob's ~50 frames on the way, its newer one has come */
 extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp: the silver stars of every player in the level) */
+#if COOP_NOLS
+extern "C" void coop_world_row_hold(u8 *row, const u8 *sent); /* (coop_world.cpp: its 255, COOP_BLOB_HOLD + 15) */
+typedef char CoopWorldRowHoldF[COOP_BLOB_HOLD + 15 == 255 ? 1 : -1];
+#endif
 static void coop_blob_step(void) {
     CoopLinkStep *o;
     const CoopLinkStep *p;
@@ -301,6 +305,10 @@ static void coop_blob_step(void) {
         u8 b[COOP_BLOB_PARTS * 3];
         int i, diff = s_blob.meVer == 0;
         coop_blob_fill(b);
+#if COOP_NOLS
+        coop_world_row_hold(b + 10, s_blob.me + 10); /* (WP-S 29/12) our death row as last sent while events of ours wait
+                                                        for a member, in a session's first frames (coop_world.cpp) */
+#endif
         for (i = 0; i < (int)sizeof(b) && !diff; i++)
             diff = b[i] != s_blob.me[i];
         /* (B 28/12) a session's first COOP_BLOB_HOLD frames (F from 0: a member came), a new one only at a round's

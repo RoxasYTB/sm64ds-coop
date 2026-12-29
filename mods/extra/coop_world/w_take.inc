@@ -67,7 +67,9 @@ static CoopWTakeMine *coop_wtake_mine(CoopWid w, int mk) {
    coop_take_in (in their overlay: on_turn_into_egg for its taker, as Yoshi's mouth); any other object's goes
    to its class's event (WP-K's caps: w_cap.inc) */
 extern "C" int coop_take_in(dActor_c *a, int aid); /* (mods/coin.cpp) */
+extern s8 num_red_coins(void); /* (d_s_stage_methods: every player's red coins here) */
 extern short g_num_coins[]; /* (stage_scene.cpp: each player's coins, by its player number) */
+static u8 s_wtake_n; /* (WP-S 29/12) the last take played's red coin number (its arg[4]): coop_take_in's, coop_wps_red_next */
 /* our coins once our take of a stands (its event's arg[2-3]): a coin's 1, 2 or 5 more (yellow, red, blue);
    0xffff for what is not a coin */
 static u32 coop_wtake_cnt(const dActor_c *a) {
@@ -93,6 +95,7 @@ static void coop_wtake_class(const CoopWorldEv *e) {
         g_num_coins[sl] = (short)*(const u16 *)(e->arg + 2);
     if (a == 0)
         return;
+    s_wtake_n = e->arg[4]; /* (coop_take_in's: coop_wps_red_next) */
     if (coop_take_in(a, e->arg[1]))
         return;
     c = coop_world_class(a->actor_id_value);
@@ -100,6 +103,7 @@ static void coop_wtake_class(const CoopWorldEv *e) {
         c->event(a, e);
 }
 static void coop_wtake_ev(CoopWorldEv *e, CoopWid w, int verdict, int aid) {
+    u32 sl;
     MI_CpuClear8(e, sizeof(*e));
     e->type = COOP_WEV_TAKE;
     e->wid = w;
@@ -107,6 +111,10 @@ static void coop_wtake_ev(CoopWorldEv *e, CoopWid w, int verdict, int aid) {
     e->arg[1] = (u8)aid;
     *(u16 *)(e->arg + 2) = (u16)coop_wtake_cnt(coop_world_find(w)); /* (our coins after a take of ours, coop_wtake_class's:
                                                     a local event, arg + 2 at 6, aligned) */
+    sl = (u32)num_red_coins() + 1; /* (WP-S 29/12) a red coin's number here, collect_red_coin's after it (never past 8: a 9 stops
+                                      the game, w_star.inc): the one shown at the others with the take (coop_take_in), not
+                                      one from their counts (its blob before its take there: its count one past) */
+    e->arg[4] = (u8)(sl > 8 ? 8 : sl);
 }
 /* a verdict (heard, or ours as the authority) */
 static void coop_wtake_verdict(const CoopWorldEv *e) {

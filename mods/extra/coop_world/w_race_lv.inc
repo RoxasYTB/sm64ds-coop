@@ -252,6 +252,10 @@ static int coop_wr_flag_behavior(daRFlag_c *f) {
             s_wr.meDone = 1;
             s_wr.shared = 1;
             f->m_has_touched_flag = 1;
+            /* stopped here at once, at the first's time, as the level's frame does: with the session gone right
+               after, nothing else would (the retail flag is touched already) */
+            coop_race_since((u16)(s_wr.touchClk - s_wr.startClk));
+            g_race_timer.stop_timer();
             f->m_victory_timer = 1;
             Audio::play_sub(NCS_BGM_GOAL, SOUND_VOLUME_DUCKED, SOUND_VOLUME_MAX, 107 << 12, 0);
             coop_wr_send_clk(COOP_WR_C_TOUCH, (u8)coop_world_me(), (u16)coop_world_clock());

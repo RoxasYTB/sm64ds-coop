@@ -253,19 +253,36 @@ static void coop_wtake_frame(void) {
    l50lean and l51: a Spindrift's coin in the icy water, the 221 on Mario's console, 0.5 and 0.7 s; its copy 36 away
    on Luigi's). Its maker's in the water and ours not yet: its big splash here, once (the water no longer met, as
    StepProc leaves it). Its sound and its slow sinking are not played here (room: the copy sinks as its maker's
-   snapshots put it) */
+   snapshots put it).
+   (x35, the coordinator 29/12) Bits 0-6 at 0x7f, no coin's speed: its maker's at rest (BEHAVIOR_RESTING, state_rest:
+   its timers alone). One come to rest on a slope stays there; its copy, made later with its own rise from its birth
+   place, bounced and slid on down, each snapshot put it back three quarters of the way and its own bounce took it
+   down again: BoB's by brick C at rest at y 305 on a 24-degree slope, its copies at the slope's foot (y 15), 800 away
+   for 1.77 s on the three others' consoles (BOT-NAV's bob.4 4J 075525, l69). Here too then, at rest on its place
+   (three puts: 63/64 of the gap, all of it past 400) */
 #include "game/actors/item/coin.h"
 #include "engine/particle/particle_engine.h"
 #define COOP_WCOIN_DRY(a) \
     ((u32)(((const daCoin_c *)(a))->m_with_mesh_clsn.m_raycast_line.m_detect_flags & BGCH_DETECT_WATER) << 6)
+#define COOP_WCOIN_REST 0x7f
+#define COOP_WCOIN_RESTING 4 /* (coin.cpp's BEHAVIOR_RESTING: s_coin_states[4], state_rest) */
 static void coop_wcoin_put(const dActor_c *a, u8 *d) {
-    d[COOP_WSNAP_POS] = (u8)((u32)(a->m_horz_speed >> 12) | COOP_WCOIN_DRY(a));
+    u32 v = (u32)(a->m_horz_speed >> 12);
+    if (((const daCoin_c *)a)->m_behavior_type == COOP_WCOIN_RESTING)
+        v = COOP_WCOIN_REST;
+    d[COOP_WSNAP_POS] = (u8)(v | COOP_WCOIN_DRY(a));
     coop_world_put_pos(a, d);
 }
 static void coop_wcoin_take(dActor_c *a, const u8 *d, s32 age) {
-    u32 v = d[COOP_WSNAP_POS];
+    u32 v = d[COOP_WSNAP_POS], n = 1;
     a->m_horz_speed = (s32)((v << 25) >> 13); /* (bit 7 out) */
-    coop_world_take_pos(a, d, age);
+    if ((v & COOP_WCOIN_REST) == COOP_WCOIN_REST) { /* (x35) its maker's at rest */
+        ((daCoin_c *)a)->m_behavior_type = COOP_WCOIN_RESTING;
+        a->m_horz_speed = 0;
+        n = 3;
+    }
+    while (n-- != 0)
+        coop_world_take_pos(a, d, age);
     if (COOP_WCOIN_DRY(a) > v) { /* (ours 0x80, its maker's below: in the water) */
         ParticleFx::EffectSystem::new_big_splash(a->m_pos.x, a->m_pos.y, a->m_pos.z);
         ((daCoin_c *)a)->m_with_mesh_clsn.stop_detecting_water();

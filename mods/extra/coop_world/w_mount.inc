@@ -467,10 +467,12 @@ static void coop_wph_owl_frame(CoopWphOwl *r, daOwl_c *o) {
 /* ======== the cage's Ukiki (daMky_c): its cage follows it on each console; Tall, Tall Mountain's overlay ======== */
 extern AnimationFileRef g_monkey_run_animation_file;
 extern AnimationFileRef g_monkey_wait3_animation_file;
-#define COOP_WPH_MKY_STAR_GRABBED 4  /* ukiki.cpp's STATE_* */
+#define COOP_WPH_MKY_KEEP_AWAY    1  /* ukiki.cpp's STATE_* */
+#define COOP_WPH_MKY_STAR_GRABBED 4
 #define COOP_WPH_MKY_STAR_EATEN   6
 #define COOP_WPH_MKY_LEAVE_MOUTH  7
 #define COOP_WPH_MKY_PUSH_CAGE    8
+#define COOP_WPH_MKY_WAIT         9
 #define COOP_WPH_PUSH_TURN_TO_PLAYER 1 /* ukiki.cpp's PUSH_STEP_* */
 #define COOP_WPH_PUSH_TALK        2
 #define COOP_WPH_PUSH_WAIT_TALK   3
@@ -576,11 +578,29 @@ static void coop_wph_mky_ev(dActor_c *a, const CoopWorldEv *e) {
         }
     }
 }
+/* (x175) held by one gone (its console off; at 2 the world's end): G5's let-go (w_held.inc: its holder left, it
+   falls) left its own end to st_star_grabbed_main, a line from its holder's hands to it (detect_raycast_clsn), from
+   a parked body (y COOP_FAR_BELOW): at 2, l69lean, it met the mountain's inside 1 090 under the summit, WAIT there,
+   gone 3 s, then home on its perch (xmky2-l69lean-s52). Its end here as retail's but with no line, where it was
+   held (G5's baby penguin's way); its flags off too, or its contact would grab it again with no player */
+static void coop_wph_mky_let(daMky_c *m) {
+    daPly_c *q = m->m_player;
+    if (m->m_state != COOP_WPH_MKY_STAR_GRABBED || q == 0 || q == g_players[0] || coop_world_aid_of(q) >= 0)
+        return; /* (ours, or a member's: its own end, retail's) */
+    if (q->m_held_obj == (dActor_c *)m)
+        q->m_held_obj = 0;
+    m->m_flags &= ~(ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED | ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED);
+    m->change_state(vec3_dist(&m->m_perch_pos, &m->m_pos) < FX32_CONST(1300) &&
+                    m->m_pos.y > m->m_perch_pos.y - FX32_CONST(300) ? COOP_WPH_MKY_KEEP_AWAY : COOP_WPH_MKY_WAIT);
+    m->m_player = 0;
+}
 static void coop_wph_mky_frame(void) {
     daMky_c *m;
     daPly_c *p0 = g_players[0];
     u8 arg[7];
     if (!s_w.on) {
+        if (s_wph_mky.on && (m = (daMky_c *)coop_wph_ref(&s_wph_mky.mky)) != 0)
+            coop_wph_mky_let(m); /* (x175: the world's end, G5's let-go this frame) */
         s_wph_mky.on = 0;
         return;
     }
@@ -591,6 +611,8 @@ static void coop_wph_mky_frame(void) {
         m = (daMky_c *)dActor_c::find_with_actor_id(PROFILE_MONKEY_STAR, 0);
         coop_wph_ref_set(&s_wph_mky.mky, m);
     }
+    if (m != 0)
+        coop_wph_mky_let(m); /* (x175: a member gone at 3-4, G5's let-go this frame) */
     if (m != 0) {
         s32 st = m->m_state, sub = m->m_sub_state;
         CoopWid w = coop_world_wid(m);

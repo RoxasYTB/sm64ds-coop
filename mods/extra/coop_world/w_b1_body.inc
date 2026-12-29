@@ -1924,6 +1924,15 @@ static void coop_b1_tail_frame(daKpa_c *k, daKpaTail_c *t, int me) {
         if (o != COOP_AID_NONE && o != me && !s_b1.relSent) {
             if (++s_b1.lostN > COOP_B1_LOST)
                 coop_b1_lost(k, t, s_b1.pend == o ? o : COOP_AID_NONE);
+        } else if (s_b1.relSent && !s_b1.dec) { /* our throw of him before the race lost was seen: never his decider
+            here, so never given back (giveAt), ours held for good, the others' grabs pending only and ours not sent till
+            his fight's end (WP-C's review) */
+            if (++s_b1.lostN > COOP_B1_LOST) {
+                s_b1.weHold = 0;
+                s_b1.lostN = 0;
+                s_b1.giveAt = 0;
+                s_b1.holder = COOP_AID_NONE;
+            }
         } else {
             s_b1.lostN = 0;
         }

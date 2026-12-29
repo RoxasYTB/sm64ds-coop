@@ -140,6 +140,7 @@ extern AnimationFileRef g_y_ed_look_cam_animation_file, g_y_ed_turn_animation_fi
 extern "C" u32 g_kuppa_script_player_i_ds[COOP_MAX_PLAYERS]; /* (cutscene_script.cpp: its own players' ids, by
                                                                  character: coop_b1_cake_yoshi) */
 extern "C" void *g_mb_segment_buffer; /* the link runtime (coop_rt.h: coop_b1_cake_yoshi) */
+extern "C" SharedFileRef *const s_koopa_animation_files[]; /* (bowser.cpp: his animations, init_animation's index) */
 #define COOP_B1_YOSHI_STEP 2 /* m_vs_yoshi_material_param per colour (daPly_c::render) */
 #define COOP_B1_FLY_CHARS 4 /* (a line's files, one per character) */
 #define COOP_B1_FLY_LINE(anim) ((SharedFileRef **)g_player_anim_files + (anim) * COOP_B1_FLY_CHARS)
@@ -255,6 +256,14 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
                                      after his end: arg[1] 0, its step << 1, its bounce << 3, arg[2] its wait, arg[3..6]
                                      its x, z, arg[7] its speed up; then arg[1] 1, arg[2..7] its y, its speed on (>> 4),
                                      its heading (coop_b1_star_in) */
+#define COOP_B1_EV_JOIN      0x0f /* a newcomer's ask at its first snapshot of him in his fire attack (arg[1] 0); his
+                                     decider's answer (arg[1] COOP_B1_JOIN_TOLD): arg[2] his epoch, arg[3] his step |
+                                     floor shots << 4 | animation flags >> 24, arg[4] his fire timer, arg[5] his animation,
+                                     arg[6] its frame, arg[7] its speed >> 8 (coop_b1_join_in) */
+#define COOP_B1_JOIN_TOLD    1
+#define COOP_B1_JOIN_WAIT    30   /* frames a newcomer's copy holds off his attack for the answer (then from its start) */
+#define COOP_B1_ANIMS        28   /* his animations (KPA_NUM_ANIMATION_FILES) */
+#define COOP_B1_FIRE_PERIOD  5    /* his sky spit's: a fire every 5 of his fire timer (KPA_FIRE_PERIOD) */
 /* his floor fireballs (coop_b1_balls) */
 #define COOP_B1_BALLS        6    /* followed at once (three a spit's turn, five seconds each at most: two turns) */
 #define COOP_B1_BALL_NEAR    512  /* units: ours of a member's gone one's number lies within this of its place

@@ -50,6 +50,11 @@ static struct {
                            falls asked of his decider's console (COOP_B1_PIECE_ASK, coop_b1_settle) */
     u8  pieceAsk;       /* our first snapshot of him taken (what fell before it: asked then) */
     s32 pieceF;         /* the frame we asked */
+    u8  joinAsk;        /* our first snapshot of him in his fight taken */
+    u8  joinWait;       /* ...in his fire attack: its frame asked of his decider's console (COOP_B1_EV_JOIN), his
+                           state held off here for the answer */
+    u8  joinEp;         /* ...the epoch asked about */
+    s32 joinF;          /* ...the frame we asked */
 #if B1_SKY
     u8  starAsk;        /* our Grand Star born at its hover after his end (coop_b1_prize_at): 1 its flight asked with
                            the pieces, 2 its first part here (COOP_B1_EV_STAR, coop_b1_star_in) */
@@ -521,6 +526,49 @@ static void coop_b1_force(daKpa_c *k, int S, u8 E) {
     s_b1.rng = coop_b1_seed(E);
     B1_ST(2);
 }
+/* his fire attacks: a newcomer's from his decider's frame (coop_b1_join_in) */
+static int coop_b1_fire_attack(int S) { return S == COOP_B1_FIRE_BREATH || S == COOP_B1_FIREBALLS || S == COOP_B1_ANIM_CHAIN; }
+/* (his decider, a newcomer's COOP_B1_EV_JOIN) his fire attack's frame here: its step, its timers, his animation, its
+   frame and speed (none out of one) */
+static void coop_b1_join_tell(const daKpa_c *k) {
+    u8 p[7];
+    int i;
+    if (!coop_b1_fire_attack(k->m_state))
+        return;
+    for (i = 0; i < COOP_B1_ANIMS && (u32)k->m_anm_model.file != (u32)s_koopa_animation_files[i]->file_ptr; i++)
+        ;
+    if (i == COOP_B1_ANIMS)
+        return;
+    p[0] = COOP_B1_JOIN_TOLD;
+    p[1] = s_b1.ep;
+    p[2] = (u8)((k->m_step & 15) | (k->m_fireball_shots & 3) << 4 | (k->m_anm_model.num_frames_and_flags & ANIM_FLAG_MASK) >> 24);
+    p[3] = (u8)(k->m_fire_timer > 255 ? 255 : k->m_fire_timer);
+    p[4] = (u8)i;
+    p[5] = (u8)(k->m_anm_model.curr_frame >> 12);
+    p[6] = (u8)(k->m_anim_speed >> 8);
+    coop_b1_send(k, COOP_B1_EV_JOIN, p, 7);
+}
+/* (a newcomer) his decider's answer: his fire attack here from his decider's frame, not from its start (a breath's
+   rows, a sky spit's fires and their seeds from there on, as his decider's: coop_b1_fire_id). Forced from its start as
+   l65 did if another epoch came first (his attack over there), or no answer in time (coop_b1_follow). (From its start,
+   l65: his breath's first row came 2 s after the force here, his decider's breath at its end or over) */
+static void coop_b1_join_in(daKpa_c *k, const u8 *p) {
+    int S = s_b1.snap[12] & 31;
+    if (!s_b1.joinWait || p[1] != s_b1.joinEp || p[1] != s_b1.snap[11] || p[4] >= COOP_B1_ANIMS || !coop_b1_fire_attack(S) ||
+        k->m_hold_state != COOP_B1_HOLD_NONE || k->m_state == COOP_B1_DEFEATED)
+        return;
+    s_b1.joinWait = 0;
+    coop_b1_force(k, S, p[1]);
+    k->m_step = (u8)(p[2] & 15);
+    k->m_fireball_shots = (u8)((p[2] >> 4) & 3);
+    k->m_fire_timer = p[3];
+    k->m_timer = (u16)(1 + p[5]); /* (past its first frame: act_spit_fire_onto_floor draws its shots there) */
+    k->init_animation(p[4], (int)((u32)(p[2] & 0xc0) << 24)); /* (its flags: played once or looped) */
+    k->m_anm_model.curr_frame = (fx32)p[5] << 12;
+    k->m_anim_speed = (fx32)p[6] << 8;
+    s_b1.fireEp = p[1];
+    s_b1.fireN = (u8)((p[3] + COOP_B1_FIRE_PERIOD - 1) / COOP_B1_FIRE_PERIOD); /* (his sky spit's fires so far) */
+}
 /* his defeat on another console: its talk's steps (st, done: its end) */
 static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
     if (k->m_step == COOP_B1_DEAD_WAIT && st >= COOP_B1_DEAD_TALK && st != COOP_B1_DEAD_HOLD) { /* (its player came) */
@@ -685,6 +733,21 @@ static void coop_b1_follow(daKpa_c *k) {
             s_b1.mism = 0;
         }
         return;
+    }
+    if (!s_b1.joinAsk) { /* (our first snapshot of him in his fight: a newcomer's, in his fire attack) */
+        s_b1.joinAsk = 1;
+        if (coop_b1_fire_attack(S) && k->m_state != S && d[11] != s_b1.ep) {
+            u8 q = 0;
+            s_b1.joinWait = 1;
+            s_b1.joinEp = d[11];
+            s_b1.joinF = s_b1.f;
+            coop_b1_send(k, COOP_B1_EV_JOIN, &q, 1);
+        }
+    }
+    if (s_b1.joinWait) {
+        if (d[11] == s_b1.joinEp && s_b1.f - s_b1.joinF <= COOP_B1_JOIN_WAIT)
+            return; /* (his attack's frame asked: coop_b1_join_in) */
+        s_b1.joinWait = 0;
     }
     if (d[11] != s_b1.ep) {
         if (k->m_state == S) { /* ours ran the same */
@@ -1346,6 +1409,12 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
             coop_b1_piece_in(e->arg[1]);
         break;
 #endif
+    case COOP_B1_EV_JOIN:
+        if (e->arg[1] == COOP_B1_JOIN_TOLD)
+            coop_b1_join_in(k, e->arg + 1);
+        else if (coop_world_decides(k))
+            coop_b1_join_tell(k);
+        break;
     case COOP_B1_EV_REARM: {
         daKirai_c *m = coop_b1_mine(coop_b1_get16(e->arg + 1));
         if (m != 0 && m->m_state_index == COOP_B1_MINE_SPENT)

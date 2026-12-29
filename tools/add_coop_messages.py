@@ -24,6 +24,8 @@ TEXT = {  # shown in game when the link to the other console is lost
 START_Q = {"eng": "Start the game?", "frn": "Lancer la partie ?", "gmn": "Spiel starten?",
            "itl": "Avviare la partita?", "spn": "Empezar la partida?"}
 
+HEROES = ("Mario", "Luigi", "Wario")
+
 def main():
     ORIG.mkdir(parents=True, exist_ok=True)
     for lang in ["eng", "frn", "gmn", "itl", "spn"]:
@@ -35,6 +37,9 @@ def main():
         msgs = doc["messages"]
         assert len(msgs) == 711, len(msgs)
         msgs[680]["text"] = START_Q[lang]  # was "Practice alone?": the lobby's start prompt
+        for k, hero in enumerate(HEROES):  # the ending with several players: Peach says each one's name, as "Yoshi!" in the
+            # game (coop_world/w_fin.inc); over lines never shown
+            msgs[5 + k] = dict(msgs[4], index=5 + k, text=msgs[4]["text"].replace("Yoshi", hero))
         for t in TEXT.get(lang, TEXT["eng"]):
             msgs.append({"index": len(msgs), "info_hex": "96000300", "text": t})
         inf = bytearray.fromhex(doc["inf_header_hex"])
@@ -43,6 +48,7 @@ def main():
         out = MB.build_bank(doc)
         back = MB.parse_bank(out, name)["messages"]
         assert back[680]["text"] == START_Q[lang]
+        assert [m["text"].strip("¡!") for m in back[5:8]] == list(HEROES), back[5:8]
         assert [m["text"] for m in back[-2:]] == [m["text"] for m in msgs[-2:]], back[-2:]
         dst = DIR / name
         if dst.is_file() and dst.read_bytes() == out:

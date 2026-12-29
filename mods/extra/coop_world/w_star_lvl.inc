@@ -119,8 +119,25 @@ static void coop_wps_switch_mark(daObjSwitch_c *w, u8 t) {
     if (s != 0)
         COOP_ACTOR_CINE(s) = (u8)((COOP_ACTOR_CINE(s) & ~7) | t);
 }
+/* (x168) the switch's own bytes, free in retail's (fBase_c's new zeroes them) */
+#define COOP_WPS_SW_TOLD(w) (*(u16 *)(w)->pad_31e) /* a press told to us arriving: its ticking's frames there, our ticking's start */
+#define COOP_WPS_SW_ONCE(w) ((w)->pad_352[0])      /* pressed here once (a press told to a console arriving then is not ours: ours ended first) */
 static void coop_wps_switch_frame(daObjSwitch_c *w) {
     int k, f = -1;
+    s32 t = -1;
+    daStar_c *s;
+    /* (x170) its star taken by another player: our copy in that player's hands (coop_wps_star_other), its behavior
+       off, its state never STATE_COLLECT_BEGIN, where retail's ticking stops at its taker's take (state_ticking_main):
+       its tick and the music ducked went on here through the whole dance there (3 s). Here it stops as retail's
+       does then: expired, up again (its star kept: m_player), idle, the music back up */
+    if (w->m_state == 2) {
+        if ((s = (daStar_c *)dActor_c::find_with_id(w->m_target_actor_id)) != 0 && s->m_player != 0 && s->m_player != g_players[0])
+            w->set_state(4); /* (SWITCH_STATE_EXPIRED) */
+        else if (COOP_WPS_SW_TOLD(w) != 0)
+            w->m_timer = COOP_WPS_SW_TOLD(w); /* (x168) */
+    }
+    if (w->m_state != 1)
+        COOP_WPS_SW_TOLD(w) = 0; /* (x168: its ticking begun, or ended before) */
     for (k = 0; k < COOP_WPS_SWS; k++) {
         if (s_wpl.swId[k] == (u16)w->unique_id)
             break;
@@ -135,22 +152,33 @@ static void coop_wps_switch_frame(daObjSwitch_c *w) {
         return;
     }
     if (s_wpl.swSt[k] == 0 && w->m_state == 1) { /* (SWITCH_STATE_IDLE to _PRESSED) */
+        if (!(s_wpl.swForced >> k & 1)) {
+            coop_wps_switch_mark(w, 0); /* (our press: its star's cinematic ours) */
+            t = 0;
+        }
+        s_wpl.swForced &= (u8)~(1u << k);
+        COOP_WPS_SW_ONCE(w) = 1;
+    } else if (s_wps.resendT == 1 && (u32)(w->m_state - 1) <= 1)
+        t = w->m_timer + 3; /* (x168) to a console arriving, as its level's state goes out (the next frame,
+                               coop_wps_resend_step): its ticking's frames at its start there, 3 frames on (its press's) */
+    if (t >= 0) {
         CoopWorldEv e;
         CoopWid id = coop_world_wid(w);
         MI_CpuClear8(e.arg, sizeof(e.arg));
         e.arg[0] = COOP_WPS_C_PRESS;
-        if (!(s_wpl.swForced >> k & 1))
-            coop_wps_switch_mark(w, 0); /* (our press: its star's cinematic ours) */
-        if (!(s_wpl.swForced >> k & 1) && id != COOP_WID_NONE && coop_wps_send(&e, id))
+        coop_wps_put16(e.arg + 1, t);
+        if (id != COOP_WID_NONE && coop_wps_send(&e, id))
             WST(14);
-        s_wpl.swForced &= (u8)~(1u << k);
     }
     s_wpl.swSt[k] = (s8)w->m_state;
 }
-static void coop_wps_press_in(dActor_c *a) {
+static void coop_wps_press_in(dActor_c *a, const CoopWorldEv *e) {
     int k;
-    if (a == 0 || a->actor_id_value != PROFILE_STAR_SWITCH || ((daObjSwitch_c *)a)->m_state != 0)
+    u16 t = (u16)coop_wps_get16(e->arg + 1); /* (x168: its frames there, a press told to a console arriving; 0 a press now) */
+    if (a == 0 || a->actor_id_value != PROFILE_STAR_SWITCH || ((daObjSwitch_c *)a)->m_state != 0 ||
+        (t != 0 && COOP_WPS_SW_ONCE((daObjSwitch_c *)a)))
         return;
+    COOP_WPS_SW_TOLD((daObjSwitch_c *)a) = t;
     for (k = 0; k < COOP_WPS_SWS; k++)
         if (s_wpl.swId[k] == (u16)a->unique_id)
             s_wpl.swForced |= (u8)(1u << k);
@@ -259,7 +287,7 @@ static void coop_wps_lvl_ev(dActor_c *a, const CoopWorldEv *e) {
         coop_wps_scoin_in(e);
         break;
     case COOP_WPS_C_PRESS:
-        coop_wps_press_in(a);
+        coop_wps_press_in(a, e);
         break;
     case COOP_WPS_C_BCSW:
         coop_wps_bc_in(e);

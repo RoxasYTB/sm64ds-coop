@@ -33,6 +33,7 @@ static daKing_Donketu_c::MachineState *s_b4_cst[B4C_N] = {
                              flags while a session forms, a provisional authority) */
 static struct {
     u32 ply;      /* our player's unique_id (another: another stage, all again) */
+    u32 broke;    /* the arena's ice broken here, coop_b4_ice_bit's: told to a console that came (sunk, gone) */
     u16 hold;     /* frames his intro waited */
     u8 intro;     /* 1: his intro ours (begun, or let go: never skipped then) */
     u8 seen;      /* 1: the authority's snapshot taken */
@@ -41,6 +42,7 @@ static struct {
     u8 told;      /* (the authority) ...told to the member s_b4.gen counts */
     u8 gen;
     u8 calm;      /* frames held since its reason went */
+    u8 iced;      /* (the authority) its broken ice told to that member */
 } s_b4c;
 
 /* ======== Chief Chilly (daKing_Donketu_c) ======== */
@@ -345,6 +347,25 @@ static void coop_b4_chilly_take(dActor_c *a, const u8 *d, s32 age) {
     coop_b4_ease(k, d, c, hs, age);
     coop_b4_ease_rest(k, ang, c, hs, vy);
 }
+/* an arena ice's bit: B by its spawn index 0-7 (Chief Chilly's 8 waypoints), C 8-15, A 16 */
+static int coop_b4_ice_bit(const daObjEwbIce_c *ice) {
+    return ice->m_variant == 0 ? 16 : (ice->m_variant == 2 ? 8 : 0) + (ice->m_spawn_index & 7);
+}
+/* (the authority's tell, its B4_ICE on him) the pieces sunk there and gone: here as well, at once
+   (a piece still sinking there has its own B4_ICE; the arena, A, never goes) */
+static void coop_b4_ice_gone(u32 m) {
+    dActor_c *a;
+    for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+        daObjEwbIce_c *ice = (daObjEwbIce_c *)a;
+        int bit;
+        if ((a->actor_id_value != PROFILE_EWB_ICE_B && a->actor_id_value != PROFILE_EWB_ICE_C)
+            || ice->m_state != &s_ewb_ice_report_state || !((m >> (bit = coop_b4_ice_bit(ice))) & 1))
+            continue;
+        s_b4c.broke |= 1u << bit;
+        a->mark_for_destruction();
+        B4_ST(10);
+    }
+}
 /* Chief Chilly's event: another console's answer, a hit at the edge (the authority), its ruling
    (no switch: its table would be .rodata, resident) */
 static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
@@ -352,6 +373,10 @@ static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
     s16 c = (s16)(e->arg[2] << 8 | 0x80);
     s32 now, d;
     FxVec3 p;
+    if (e->arg[0] == B4_ICE) {
+        coop_b4_ice_gone((u32)e->arg[1] | (u32)e->arg[2] << 8 | (u32)e->arg[3] << 16);
+        return;
+    }
     if (e->arg[0] == B4_CSTATE) {
         s = e->arg[1] & 15;
         hits = coop_b4_cbyte_in(k, e->arg[1]); /* (beaten there: his mark here, before his end) */
@@ -360,8 +385,9 @@ static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
             B4_ST(8);
             return;
         }
-        if (r == 0 && (s >= B4C_N || coop_b4_ctalk(cur) || cur == s || (cur >= B4C_FALL && s < B4C_FALL))) {
-            B4_ST(6); /* (his talk first here: the snapshots after) */
+        if (r == 0 && (s >= B4C_N || coop_b4_ctalk(cur) || cur == s || cur >= B4C_FALL)) {
+            B4_ST(6); /* (his talk first here: the snapshots after; his fall on here, his own end: the tell's
+                         B4C_DEFEAT has no place, it put him at the origin) */
             return;
         }
         k->m_hits_remaining = hits;
@@ -427,7 +453,8 @@ static void coop_b4_chilly_in(daKing_Donketu_c *k, const CoopWorldEv *e) {
 
 /* ======== the arena's ice (daObjEwbIce_c) ======== */
 static void coop_b4_ice_break(daObjEwbIce_c *ice) {
-    int bit = ice->m_variant == 0 ? 16 : (ice->m_variant == 2 ? 8 : 0) + (ice->m_spawn_index & 7);
+    int bit = coop_b4_ice_bit(ice);
+    s_b4c.broke |= 1u << bit;
     if (ice->m_variant != 0)
         ice->set_state(&s_ewb_ice_sink_state);
     else
@@ -479,6 +506,7 @@ static int coop_b4_tell_ice(void) {
         s_b4_ice_gen = s_b4.gen;
         s_b4_ice_told = 0;
         s_b4c.told = 0;
+        s_b4c.iced = 0;
     }
     if (s_b4c.beaten && !s_b4c.told && s_b4.wid != COOP_WID_NONE && s_b4.prof == PROFILE_KING_DONKETU) {
         MI_CpuClear8(arg, sizeof(arg));
@@ -487,6 +515,16 @@ static int coop_b4_tell_ice(void) {
         if (!coop_b4_send(s_b4.wid, arg, 7))
             return 1;
         s_b4c.told = 1;
+    }
+    if (s_b4c.broke != 0 && !s_b4c.iced && s_b4.wid != COOP_WID_NONE && s_b4.prof == PROFILE_KING_DONKETU) {
+        MI_CpuClear8(arg, sizeof(arg)); /* (the pieces sunk here, gone: no actor below to send theirs) */
+        arg[0] = B4_ICE;
+        arg[1] = (u8)s_b4c.broke;
+        arg[2] = (u8)(s_b4c.broke >> 8);
+        arg[3] = (u8)(s_b4c.broke >> 16);
+        if (!coop_b4_send(s_b4.wid, arg, 9))
+            return 1;
+        s_b4c.iced = 1;
     }
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         CoopWid w;

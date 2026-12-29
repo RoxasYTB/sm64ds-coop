@@ -251,6 +251,8 @@ static void coop_nols_drive(s32 F) {
                    truth's pose, as one paused in a session already formed stands */
                 q->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
                 coop_head_held(q, t->st, t->anim, t->afr, 0);
+                q->prepare_draw(); /* (G5) its body's model (m_body_model_id: 0 in a new one, Mario's), matrices and
+                                      shadow, as coop_puppet_behavior's; the pause's update_player_matrices after */
             }
         }
         q = g_players[pm->slot];

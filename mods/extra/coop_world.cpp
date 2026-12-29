@@ -716,6 +716,24 @@ extern "C" void coop_world_restart(void) {
     if (s_w.on)
         coop_w_session_end();
 }
+/* (WP-K 29/12, x136, the coordinator: x107 in every level) the items born in play while we were alone (the world off:
+   coop_world_dyn_spawn's 0, ours alone, did -1): a foe's, a box's or a block's coins, a block's 1-up, a fire's cap for
+   a Yoshi. Each stood on our screen alone (a coin till its end, 7 s; a 1-up or a cap till taken). Told now as made here
+   (coop_world_dyn_new: our wid, SPAWN, PLACE) at the world's return, its newcomer in our members then (each event kept
+   till all of them took it). One shared keeps its wid, never told again: a take crossing its word would make it again
+   there. Nine or more at once: the ring's 8 told, the rest ours alone as before. A placed one's did is its row's
+   (>= 0); a taken cap rides its taker. The lines made by the authority for a maker every console has (AUTH), with no
+   birth code of their own: the coins, the 1-ups, the cap (not the iron balls or the ice shots: their born code is
+   their maker's, at its birth). No world in VS or a lone game */
+static void coop_w_alone_born(void) {
+    dActor_c *a = 0;
+    const CoopWorldDyn *l;
+    while ((a = dActor_c::next_after(a)) != 0)
+        if (a->m_death_table_id == -1 && !a->should_be_killed && (l = coop_wdyn_line(a->actor_id_value, a->create_param)) != 0 &&
+            (l->flags & COOP_WDF_AUTH) && l->born == 0 &&
+            (a->actor_id_value != PROFILE_OBJ_MARIO_CAP || !((daObjMarioCap_c *)a)->m_taken))
+            coop_world_dyn_new(a, a->create_param, COOP_WID_NONE);
+}
 extern "C" void coop_world_frame(const CoopWorldSes *s) {
     int on = s->F >= 0 && (s->mask & ~(1u << (s->me & 3)) & 15) != 0;
     s_wd.parent = 0; /* (coop_world_parent_set's, if a package left it) */
@@ -733,6 +751,8 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
                            going on: each one's newest record taken is from before, its next one newer (coop_world_in) */
         s_w.lastFOk = 0;
     s_w.s = *s;
+    if (on && !s_w.on)
+        coop_w_alone_born(); /* (x136) */
     s_w.on = (u8)on;
     s_w.inLvl = s->inLvl;
     s_w.clock++;

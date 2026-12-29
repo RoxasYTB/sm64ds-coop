@@ -115,8 +115,10 @@ static void B3P(resend)(void) {
         CoopWid w = (CoopWid)(g & (COOP_WID_DIDS - 1));
         u8 key = (u8)(B3_KEY_HUNT + (g >> 9));
         if (B3P(still)(w, key)) {
-            if (!B3P(send)(w, key, (u8)coop_world_me(), B3_RESYNC))
-                break; /* (the queue full: next frame) */
+            if (s_w.qn >= COOP_WQ / 2)
+                break; /* (our queue half full: the rest next frame; a full one pushes our oldest event out, which
+                          a member not yet past it never gets: coop_world_send) */
+            B3P(send)(w, key, (u8)coop_world_me(), B3_RESYNC);
             B3ST(11);
         }
         B3P(w).rs++;

@@ -517,7 +517,7 @@ static int coop_sync_any_gone(void) { /* the session ends (4-player mode: one le
     if (s_four) { /* (no lockstep: one lost goes now, the others play on: coop_sync_drop) */
         CoopSyncMember *pm;
         /* (B 29/12, night review) one never seen here by our 91st frame goes alone too (frame.inc's end of all is the
-           2-player mode's now). It ended the session of all: a newcomer that never came (its START in its pending start,
+           2-player mode's now). It ended the session of all: a newcomer that never came (a pipe or a door in its pending start,
            off), every member apart 6 s. One of ours that left as we went over (pre: counted as seen) stayed for good,
            never seen nor lost (its records not this session's): its ack held our records' last at 8, and the level's
            others were never in a session with us till we left it (the plan wants two runners or none). Its counters

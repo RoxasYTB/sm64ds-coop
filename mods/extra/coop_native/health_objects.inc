@@ -514,10 +514,14 @@ static int coop_boss_fight(void);
    the others waited for it 45 frames, all cooled 180 (level 49 in 4P: each
    alone 7 s).) */
 static int coop_can_meet(void) {
-    return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !g_game_paused && !s_blob.cool &&
+    /* (B 29/12, x120, QA's LOTCHECK 9.1) no lockstep: our pause menu open stops no meeting either. A session's pause
+       stands our player still, untouchable, the world on behind the menu (actor_fixes.inc, before_behavior); a newcomer
+       waited for our menu's close, each alone: in Bowser's arena, our player not on its screen 8 s, both sessions' net
+       caught at 10 s (QA's boss-pause, 2 out of 2) */
+    return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !s_blob.cool &&
            coop_my_level() != s_no_room_level && !coop_intro_due()
 #if !COOP_NOLS
-           && !coop_entering() && !g_msg_box_open && !coop_boss_on() && !coop_boss_fight()
+           && !g_game_paused && !coop_entering() && !g_msg_box_open && !coop_boss_on() && !coop_boss_fight()
 #endif
         ;
 }

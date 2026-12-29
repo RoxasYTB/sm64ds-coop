@@ -693,6 +693,14 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     s->st = (u8)st;
     s->sub = k->m_action_step;
 }
+/* (x51) of two grabs at once, aid a's over aid b's: his decider's player's first (his owner, else the authority), else
+   the lower aid's. One decider for them all, the same at every console: one player in his hands on every screen */
+static int coop_b2_kbo_first(const CoopB2 *s, int a, int b) {
+    int d = coop_world_owner(s->wid);
+    if (d == COOP_AID_NONE)
+        d = coop_world_authority();
+    return a == d || (b != d && a < b);
+}
 static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     daBombking_c *k = (daBombking_c *)a;
     int st = coop_b2_kbo_st(k);
@@ -720,7 +728,15 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
         return;
     }
     if (e->arg[0] == B2_GRAB) {
-        if (B2_KBO_IN(st, B2_KBO_FREE & ~B2_KM(DAMAGED))) {
+        /* (x51) a grab there while another player is in his hands here (two grabs at once, each console's King his
+           own player): the first by coop_b2_kbo_first his here too, ours let go as retail lets go at a blast (x20's).
+           Without, a player in his hands on one screen, another on the other (BoB 1 2J) */
+        daPly_c *h = k->m_held_actor;
+        int swap = B2_KBO_IN(st, B2_KBO_HANDS) && h != 0 && h != q &&
+                   coop_b2_kbo_first(s, e->from, coop_world_aid_of((const dActor_c *)h));
+        if (B2_KBO_IN(st, B2_KBO_FREE & ~B2_KM(DAMAGED)) || swap) {
+            if (swap && h == g_players[0])
+                h->be_thrown(0, FX32_CONST(80), k->m_angle.y);
             k->m_held_actor = q;
             k->m_horz_speed = 0;
             coop_b2_kbo_set(k, B2_KST_GRAB_PLAYER);

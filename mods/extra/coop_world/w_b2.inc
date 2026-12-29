@@ -172,9 +172,22 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_KW_DEFEAT_SPAWN_STAR 3
 #define B2_KW_OFF_BACK 60 /* frames a remote pound waits for him to lie down here, then his HP at once */
 #define B2_KW_LEANING_IN 3
+#define B2_KW_FALLING_ON_FACE 4
 #define B2_KW_SLAMMING_DOWN 5
 #define B2_KW_LIE_HURT 10    /* LIE_STEP_HURT_DONE (under it: lying, his rise his timer's or a squashed player's) */
 #define B2_KW_WARM 30        /* BTN_CHASE_WARMUP_FRAMES (his walk's frames before his chase, his fall) */
+#define B2_KW_NEAR FX32_CONST(500) /* a copy's walk held off his chase within it: past his lean's 400 (update_king_walking's)
+                                      by more than a frame's run of both (x52, G7b: 600 had it walk 200 while its decider ran) */
+/* (x52) his fall's clock, in updates since his lean began: LEANING_IN's 0-13 (his lean anim at that + 1, BTN_LEAN_TIP_FRAME
+   15 at 13's), then FALLING_ON_FACE's (its timer + B2_KW_LEAN_N: its hop at 0, its tip from BTN_FALL_HOP_FRAMES on) */
+#define B2_KW_LEAN_N 14
+#define B2_KW_AGE 2          /* a snapshot's frames since it was taken (coop_w_snap_in's age, the link's) */
+#define B2_KW_CLOCK_MAX 15   /* (the timer's nibble in his snapshot's flags: FALLING_ON_FACE's 15 still below its slam) */
+#define B2_KW_TOPPLING 0x2000000 /* BTN_ACTOR_FLAG_TOPPLING (update_leaning_in's at his tip) */
+#define B2_KW_HOP_V 0x46000  /* s_fall_speed_by_kind[1], the king's */
+#define B2_KW_HOP_FRAMES 8   /* BTN_FALL_HOP_FRAMES */
+#define B2_KW_TIP_STEP 304   /* DEG(1.67): his pitch speed's step a frame */
+#define B2_KW_TIP_SLOPE 0x15 /* BTN_KING_TIP_LIFT_SLOPE */
 extern AnimationFileRef g_battan_king_attack01_animation_file; /* (his fall's start: retail's s_battan_animation_files[5]) */
 /* Goomboss (daKuriKing_c, ov074) */
 #define B2_KK_INTRO_TALK 0
@@ -809,6 +822,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other) {
     daBtn_c::on_stood_upon(c, owner, other);
 }
 #pragma pop
+static void coop_lv07_b2_cput(const dActor_c *a, u8 *d); /* (his class's put: B2_LEVEL, below) */
 static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     if (b->m_moving_mesh_collider.stood_on_callback == (on_stood_upon)daBtn_c::on_stood_upon)
@@ -846,12 +860,19 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
         }
     }
     /* a copy's falls and rises its decider's (coop_lv07_b2_take: his state in its snapshots), none of its own: his
-       chase (his fall at 400 from his front player) held under its warm-up within 600. Without, a newcomer's (Luigi
-       back after a fall) fell 2.9 s after Mario's each time, his boss dust (27) at one console alone 2.2-2.4 s
+       chase (his fall at 400 from his front player) held under its warm-up within B2_KW_NEAR. Without, a newcomer's
+       (Luigi back after a fall) fell 2.9 s after Mario's each time, his boss dust (27) at one console alone 2.2-2.4 s
        (BOT-NAV's wf1 2J, l64lean; x21) */
     if (!coop_world_decides((const dActor_c *)b) && b->m_state == B2_KW_KING_WALKING &&
-        b->m_front_dist < FX32_CONST(600) && b->m_state_timer > B2_KW_WARM)
+        b->m_front_dist < B2_KW_NEAR && b->m_state_timer > B2_KW_WARM)
         b->m_state_timer = B2_KW_WARM; /* (behavior counts it after his update: 30 there, no chase) */
+    /* (x52) his lean's first word out now, first in our record, not at the scan's turn of WF's actors (its 14 frames
+       could pass by: its copies' falls began from a late one): theirs 2 frames after his (coop_lv07_b2_take) */
+    if (b->m_state == B2_KW_LEANING_IN && s->st != B2_KW_LEANING_IN && coop_world_decides((const dActor_c *)b)) {
+        u8 d[B2_SNAP];
+        coop_lv07_b2_cput((const dActor_c *)b, d);
+        coop_world_snap_now(s->wid, d, B2_SNAP);
+    }
     /* the camera rule: his star (born in his update, DEFEAT_SPAWN_STAR) his pounder's (another's: our camera as
        his update found it) */
     s->cine = b->m_state == B2_KW_DEFEATED ? coop_b2_tag(b->m_pounder, (u8)(coop_world_me() + 1)) : 0;
@@ -906,33 +927,81 @@ static void coop_lv07_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
     (void)q;
     coop_b2_kw_event((daBtn_c *)a, s, e);
 }
+/* (x52) his fall begun at his decider's, c updates ago there (its word's clock and age): here from that point, as his
+   updates there had it, update_king_walking's lean, update_leaning_in's tip, update_falling_on_face's hop and tip
+   (y: his ground's, his walk's, under it). Without, a copy's fall began at its lean at the word, late by its clock and
+   its age: a late word's (its decider in its fall already) more than its lean's 14 frames behind (G7b, x21's) */
+static void coop_b2_kw_fall(daBtn_c *g, int c, s32 y) {
+    s32 f;
+    int k, n;
+    g->m_anm_model.set_anim((BCAFile *)g_battan_king_attack01_animation_file.file_ptr, ANIM_PLAY_ONCE, FX32_ONE, 0);
+    if (c < B2_KW_LEAN_N) {
+        f = c + 1; /* (a frame short of his tip at most: its will_hit_frame at 15 sees it) */
+        g->m_state = B2_KW_LEANING_IN;
+    } else {
+        k = c - B2_KW_LEAN_N; /* (FALLING_ON_FACE's timer, at his next update) */
+        if (k > B2_KW_CLOCK_MAX)
+            k = B2_KW_CLOCK_MAX; /* (his slam near: no terminal speed in his hop yet) */
+        f = B2_KW_LEAN_N + 1 + k;
+        g->m_state = B2_KW_FALLING_ON_FACE;
+        g->m_state_timer = (u16)k;
+        g->m_sub_state = 0;
+        g->m_horz_speed = 0;
+        g->m_flags |= B2_KW_TOPPLING;
+        if (k > 0) { /* (his hop k - 1 updates ago: its speed and its height now) */
+            k--;
+            g->m_speed.y = B2_KW_HOP_V + k * g->m_vert_accel;
+            y += k * B2_KW_HOP_V + g->m_vert_accel * (k * (k + 1) >> 1) - g->m_pos.y;
+            g->m_pos.y += y;
+            g->m_prev_pos.y += y;
+            n = k + 1 - B2_KW_HOP_FRAMES; /* (his tip's steps) */
+            if (n > 0) {
+                g->m_pitch_speed = n * B2_KW_TIP_STEP;
+                g->m_angle.x = (s16)(B2_KW_TIP_STEP * (n * (n + 1) >> 1)); /* (under 90: k under 17) */
+                g->m_tip_lift = g->m_angle.x * B2_KW_TIP_SLOPE; /* (under its 83 there) */
+            }
+        }
+    }
+    f <<= 12;
+    if (f >= (s32)(g->m_anm_model.num_frames_and_flags & ANIM_FRAME_COUNT_MASK))
+        f = (s32)(g->m_anm_model.num_frames_and_flags & ANIM_FRAME_COUNT_MASK) - FX32_ONE;
+    g->m_anm_model.curr_frame = f;
+}
 static void coop_lv07_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daBtn_c *g = (daBtn_c *)a;
-    u32 st = d[11]; /* (his decider's state, coop_lv07_b2_flags) */
+    u32 st = d[11] & 15, t = d[11] >> 4; /* (his decider's state, its timer in his fall: coop_lv07_b2_flags) */
     (void)s;
     if (g->m_state == B2_KW_KING_WALKING) {
+        s32 y = g->m_pos.y;
         coop_b2_place(a, d, 1);
-        if (st - B2_KW_LEANING_IN <= B2_KW_SLAMMING_DOWN - B2_KW_LEANING_IN) { /* (his fall begun there: here now, as
-            update_king_walking's) */
-            g->m_anm_model.set_anim((BCAFile *)g_battan_king_attack01_animation_file.file_ptr, ANIM_PLAY_ONCE, FX32_ONE, 0);
-            g->m_state = B2_KW_LEANING_IN;
-        }
+        if (st - B2_KW_LEANING_IN <= B2_KW_FALLING_ON_FACE - B2_KW_LEANING_IN)
+            coop_b2_kw_fall(g, (st == B2_KW_FALLING_ON_FACE ? B2_KW_LEAN_N : 0) + (int)t + B2_KW_AGE, y);
     } else if (g->m_state == B2_KW_GETTING_UP && g->m_sub_state < B2_KW_LIE_HURT) {
         /* lying: up once his decider is, past BTN_MIN_LIE_FRAMES (retail's flag his decider's: our own player's
-           squash under him here undone at the next snapshot, long before them) */
-        g->m_player_squashed = st == B2_KW_KING_WALKING;
+           squash under him here undone at the next snapshot, long before them). His decider up, in his walk or his
+           next fall already (its word late: x52) */
+        g->m_player_squashed = st - B2_KW_KING_WALKING <= B2_KW_FALLING_ON_FACE - B2_KW_KING_WALKING;
     }
     if (st != B2_KW_WAITING && g->m_state == B2_KW_WAITING && g->m_sub_state == B2_KW_INTRO_WAIT_PLAYER)
         g->m_sub_state = B2_KW_INTRO_WAIT_MSG_CLOSE; /* (its intro was over before we came) */
 }
 /* his snapshot's flags: his state (his intro over past WAITING), KING_WALKING while he gets up or a player
-   squashed under him has him up (BTN_MIN_LIE_FRAMES): a copy's rise */
+   squashed under him has him up (BTN_MIN_LIE_FRAMES): a copy's rise. In his fall its timer too, bits 4-7 (x52:
+   SLAMMING_DOWN as FALLING_ON_FACE's end, its slam a frame or two on) */
 static u8 coop_lv07_b2_flags(const dActor_c *a) {
     const daBtn_c *b = (const daBtn_c *)a;
-    u32 st = b->m_state;
+    u32 st = b->m_state, t = b->m_state_timer;
     if (st == B2_KW_GETTING_UP && (b->m_sub_state > B2_KW_LIE_HURT || b->m_player_squashed))
         st = B2_KW_KING_WALKING;
-    return (u8)st;
+    if (st == B2_KW_SLAMMING_DOWN) {
+        st = B2_KW_FALLING_ON_FACE;
+        t = B2_KW_CLOCK_MAX;
+    }
+    if (st - B2_KW_LEANING_IN > B2_KW_FALLING_ON_FACE - B2_KW_LEANING_IN)
+        t = 0;
+    if (t > B2_KW_CLOCK_MAX)
+        t = B2_KW_CLOCK_MAX;
+    return (u8)(st | t << 4);
 }
 #if COOP_DEBUG
 static void coop_lv07_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) { /* (his own pound by our player, lying) */

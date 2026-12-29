@@ -514,21 +514,11 @@ static int coop_wps_truth_noctrl(const daPly_c *q) {
    session is its owner's: its console restarts and the session ends, and
    its copy here waits for that. Once the session stopped in the level
    (practice alone, a lost link) its copy stays until the next level: its
-   death is still not ours (a life lost, the level left). Nor, in the ending
-   (issue #63), is a cutscene's own player's (coop_script_player). Each
-   credits scene poses Mario, and find_script_player gives ours for him only
-   when ours is Mario (retail's taker of the last star always is: the endless
-   stairs let no one else through). With any other taker the script spawns
-   its own Mario, out of g_players: in Rainbow Ride's scene he falls (out of
-   the camera, below the ship), and his death took this console out of its
-   credits, a life lost. Ours, any other, stands at each credits level's
-   entrance, its health full there (coop_puppet_behavior): its death is ours. */
+   death is still not ours (a life lost, the level left). */
 extern "C" void kill_player(void);
 void hit_death_plane(int arg);
 extern "C" u8 g_coop_stopped; /* (title.inc) */
 static int coop_death_stays(void) {
-    if (g_game_mode == GAME_MODE_CASTLE_FALL && coop_script_player((const daPly_c *)s_sync_current))
-        return 1;
     return (coop_native_running() || g_coop_stopped) && coop_other_slot(s_sync_current);
 }
 void coop_kill_player(void) {

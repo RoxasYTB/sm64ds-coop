@@ -1,4 +1,4 @@
-/* coop_world/w_boo_big.inc (WP-B3): Big Boo's and King Boo's class (BOSS_TERESA), in the overlay of each level
+/* coop_world/w_boo_big.inc: Big Boo's and King Boo's class (BOSS_TERESA), in the overlay of each level
    that has them: Big Boo's Haunt (its three Big Boos), King Boo's arena (King Boo: B3_WITH_KING 1 there only).
    w_boo.inc includes it in each one's section, after w_boo_word.inc; B3P(name) names its functions for that
    section (nothing const: CORE-API.md §10).
@@ -37,9 +37,9 @@ static void B3P(big_put)(const dActor_c *a, u8 *d) {
    The authority's King Boo leads; ours follows its phase. While a session runs ours attacks and relocates
    only as the authority's does (their timers held here: B3P(king_frame)); it goes when the authority's goes
    and comes back where the authority's came back (unseen till then); its side of the mirror, its place and
-   its hit points are the authority's. The camera rule (user 26/12, WP-S's COOP_ACTOR_CINE): a cinematic is
+   its hit points are the authority's. The camera rule (COOP_ACTOR_CINE): a cinematic is
    its trigger's alone, the others keep their camera and controls and see what it does. His intro: the first
-   console whose own player comes to him and begins its talk (G7a: start_talk on a puppet does nothing, so a
+   console whose own player comes to him and begins its talk (start_talk on a puppet does nothing, so a
    puppet that walked in first is not its talker here) says so (B3_KEY_KING_TALK); a console whose talk has
    not begun then has his intro quiet (its trigger's puppet his talker: no talk, no camera, no box) till his
    fight begins (B3_KEY_KING_IN, or the authority's past its intro): skipped, as for a member who came in
@@ -47,7 +47,7 @@ static void B3P(big_put)(const dActor_c *a, u8 *d) {
    (cc.inc names it, B3_KEY_BIG_DOWN's arg[2] too), with our player his nearest there (COOP_CINE_NEAR on its
    own console, cine.inc); elsewhere his talk waits, unseen (that player's puppet his nearest: its start_talk
    does nothing), till it ends there (B3_KEY_KING_OVER, that player gone, or B3_KING_TALK_MAX frames), and the
-   key falls then, as there (QA l37: 0.8 to 1.4 s before when it ended at once). Its key: below (B3P(king_key)). */
+   key falls then, as there (an end at once would drop it 0.8 to 1.4 s early). Its key: below (B3P(king_key)). */
 static u8 B3P(kd9), B3P(kok), B3P(key_sent), B3P(key_by), B3P(kdown); /* the authority's last d[9]; 1: one came;
                        key: ours out; 1 + the aid who took it; his defeat: its player, aid + 1 (bss: 0 at each entry) */
 static void B3P(king_shrink)(daTrs_c *t, int hp) { /* its hit points the authority's (update_key_boo_hit's shrink) */
@@ -84,8 +84,8 @@ static void B3P(king_skip)(daTrs_c *t, const u8 *d) {
     B3ST(9);
 }
 /* it goes (update_key_boo_chase's relocation start): its fade at retail's step, 30 frames on, as the authority's,
-   a link's delay behind it (B3_KING_HOLD here faded it at once, about 1 s before the authority's: his vanish
-   effects on one screen 1.2 s, G12 on l47lean, B3's k3 05:33:27); B3P(king_frame)'s hold keeps it gone after */
+   a link's delay behind it (B3_KING_HOLD here would fade it at once, about 1 s before the authority's: his vanish
+   effects on one screen 1.2 s); B3P(king_frame)'s hold keeps it gone after */
 static void B3P(king_out)(daTrs_c *t) {
     t->m_state = B3_KING_RELOCATE;
     t->m_state_timer = 0;
@@ -131,8 +131,8 @@ static int B3P(king_take)(daTrs_c *t, const u8 *d, int st) {
     return 1;
 }
 /* his intro's place out, once WAIT_MIRROR_FADE has set it by our talker (a quiet console's King Boo waits at
-   INTRO_STEP_START_TALK where he was: 398 from ours for his intro's 4 s, G12 on l42lean k1 and k2; then his fight
-   began at the authority's place, ours sliding there if the authority was quiet) */
+   INTRO_STEP_START_TALK where he was: 398 from ours for his intro's 4 s; then his fight begins at the
+   authority's place, ours sliding there if the authority is quiet) */
 static int B3P(king_at_send)(const daTrs_c *t) {
     CoopWorldEv e;
     u16 x = (u16)(t->m_pos.x >> 12), z = (u16)(t->m_pos.z >> 12);
@@ -176,8 +176,8 @@ static void B3P(king_frame)(daTrs_c *t) {
         /* (and his last hit's start, before his update takes its point: his death flies where his nearest faces at
             its step 0, update_during_death, so his last hitter his nearest from there, NEAR, its way one on every
             console and its end one place: his defeat's ghosts (147, 148) and his key from it. Each console's own
-            nearest put them apart: 147 on one screen alone 1.0 to 1.7 s, his key 100 to 200 apart in its fall,
-            QA's kb2h and kb2w on l48lean, 06:3x) */
+            nearest would put them apart: 147 on one screen alone 1.0 to 1.7 s, his key 100 to 200 apart in its
+            fall) */
         if (B3P(kdown) == 0) /* (whose, as his defeat began here, its aid + 1: kept, a member's body meeting him since
                                 names that member, cc.inc, and our own attack clears it, not his defeat's player) */
             B3P(kdown) = (u8)(COOP_CINE_QUIET(t) ? (COOP_ACTOR_CINE(t) & 7) : coop_world_me() + 1);
@@ -265,9 +265,9 @@ static void B3P(king_alone)(daTrs_c *t) {
 }
 /* (each frame of a session) his fireballs (FPAKUN_BALL, born shared: w_boo.inc's s_lv47_dyn). One burns the
    player it meets on that player's console only (a puppet marks no object here, cc.inc: its update's hit by a
-   player), and goes there with its burst (disappear_poof_dust_at: 295 and 296) and its sound; elsewhere it flew on
-   through that player's puppet, to its range's end or its decider's DESPAWN (QA's kb2w on l49lean, 06:57:34: 295
-   on Luigi's screen alone 0.73 s, a ball fewer there for a read). As the Mr. I's beams (w_boo_eye.inc's
+   player), and goes there with its burst (disappear_poof_dust_at: 295 and 296) and its sound; elsewhere it would
+   fly on through that player's puppet, to its range's end or its decider's DESPAWN (its burst, 295, on one
+   screen alone). As the Mr. I's beams (w_boo_eye.inc's
    B3_LV_EYE_END): a ball of ours gone short of its range's end, last seen near our player, burnt it (or met a wall
    there, the same everywhere) and says so by its wid; elsewhere its copy bursts there as here, and goes */
 #define B3_FB_N 6      /* (balls followed at once: his attacks leave 5 at most) */
@@ -363,8 +363,8 @@ static void B3P(big_take)(dActor_c *a, const u8 *d, s32 age) {
 #if B3_WITH_KING
         if (t->m_variant == B3_KING) { /* (his hit's start there: ours plays it, update_key_boo_hit's point and
                                           shrink, his knockback our nearest's way; he goes when it ends, and comes
-                                          back where the authority's comes back: B3P(king_take). Going at once came
-                                          back where the authority's was hit, to go again: k1 l45lean, 2.1 s) */
+                                          back where the authority's comes back: B3P(king_take). Going at once
+                                          would bring him back where the authority's was hit, then away again) */
             if (B3P(big_moves)(t, t->m_state)) {
                 B3P(king_shrink)(t, hp + 1);
                 t->m_state = B3_BIG_HIT;

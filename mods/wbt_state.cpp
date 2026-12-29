@@ -263,8 +263,8 @@ extern "C" void coop_object_event(dActor_c *owner, dActor_c *other, int kind) {
 
 /* The live object with this shared id (not a player). Not a dying one: connect_proc
    clears should_be_killed as it moves the actor to the delete list (alive_state
-   DYING), where it stays found until deleted (WP-B3, HOOKS.md b3-dying: a Boo's end
-   played twice). One still being created (PENDING) is found, as before. */
+   DYING), where it would stay found until deleted (a Boo's end would be
+   played twice). One still being created (PENDING) is found. */
 dActor_c *coop_find_object(int id) {
     dActor_c *a;
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))

@@ -897,10 +897,10 @@ extern "C" void coop_crash_exception(u32 context, void *arg) {
 }
 
 /* ---- OS_Terminate: a heap's fail-fast (Heap_t::allocate, an allocation it
-   cannot make: the title's face demo 10 KB short, 26/12) and the SDK's own
+   cannot make, such as the title's face demo 10 KB short) and the SDK's own
    stops. Retail goes on to GameExceptionHandler, whose screen
    (run_crash_screen_frame) shows only after a key sequence: the console
-   looked frozen, at the title as in a level. coop_crash_boot puts a jump to
+   would look frozen, at the title as in a level. coop_crash_boot puts a jump to
    coop_crash_terminate over OS_Terminate's first two words: the crash screen
    then, as for an exception (the call's place, the calls under it; the crash
    thread's screen, or in an interrupt the plain one), each one set up from

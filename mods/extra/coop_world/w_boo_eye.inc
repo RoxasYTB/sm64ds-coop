@@ -1,29 +1,26 @@
-/* coop_world/w_boo_eye.inc (WP-B3, 27/12): a Mr. I's shots (EYEKUN), and Big Mr. I's (EYEKUN_BOSS), their
+/* coop_world/w_boo_eye.inc: a Mr. I's shots (EYEKUN), and Big Mr. I's (EYEKUN_BOSS), their
    decider's on every console. Included by w_boo.inc in the section of each level with one (B3P(n): that
    level's names): Big Boo's Haunt (three and Big Mr. I), Lethal Lava Land (two), Luigi's course (one).
 
-   Each console ran its own Mr. I: it turns on the spot and sees a player only within 2.2 degrees of its
-   facing (look_for_player), then turns to it, and its shot timer runs down while it stands still; at zero
-   it blinks twice (start_eye_anim, update_eye_anim) and shoots at the blink's end (st_attack_main: its
-   beam, EYEKUN_BEAM, and its sound). Its facing, its target and its timer were each console's own (G7a's
-   class streams no facing: its turns would add up to a dizzy fall), so a beam came on one console alone
-   (DESYNC.md, LLL 2P, 21:34: 2.0 s at 364 from Luigi, none on Mario's screen).
-   Now the console that decides a Mr. I (its class's: the nearest player's for one, the authority's for
+   A Mr. I turns on the spot and sees a player only within 2.2 degrees of its facing (look_for_player),
+   then turns to it, and its shot timer runs down while it stands still; at zero it blinks twice
+   (start_eye_anim, update_eye_anim) and shoots at the blink's end (st_attack_main: its beam, EYEKUN_BEAM,
+   and its sound). Its facing, its target and its timer are each console's own (its class streams no
+   facing: its turns would add up to a dizzy fall), so left to itself a beam comes on one console alone.
+   So the console that decides a Mr. I (its class's: the nearest player's for one, the authority's for
    Big Mr. I) tells each blink as it begins (B3_LV_EYE_BLINK, a COOP_WEV_LEVEL on its wid: at that player,
    its facing; the core hands it to the level's packages' level_in: nothing resident); on the others it never begins
    one of its own (its timer held), and blinks by that word: in its attack, at that player, facing that
    way (its turn not counted as one: m_turn_ref_angle_y too). At the blink's end its own update shoots,
    as retail's: its beam and its sound on every console, a link's delay apart. What it hurts: each
-   console's own player, as before (daEyBm_c::hurt_player). A beam bursts on that player only (a
-   puppet marks no object here, cc.inc): elsewhere it flew through the puppet for its whole life, 4 s
-   more there (G12's scanner, e2 27/12 23:47: "only EYEKUN_BEAM"). Ending it by a puppet (f5c091e) was
-   wrong both ways, the puppet a link behind its player (l43lean e1a, 28/12 02:08: ends 156 and 183 vbl
-   apart, one on Luigi's screen alone 1.6 s): a beam Luigi dodged burst on his puppet, one that hit him
-   flew past it. Now the console whose player it met says so: a beam of ours gone with life left (not its
-   end of life) whose last place was within B3_EYE_GONE of our player burst on it (or on a wall there,
-   the same everywhere), and its place and life go out (B3_LV_EYE_END); elsewhere the beam nearest that
-   place, of about that life, ends (its life to 1: its own update bursts it, no hurt). A Yoshi that
-   swallows one: the same. */
+   console's own player (daEyBm_c::hurt_player). A beam bursts on that player only (a puppet marks no
+   object here, cc.inc): elsewhere it would fly through the puppet for its whole life, 4 s more there.
+   Ending it by a puppet is wrong both ways, the puppet a link behind its player: a beam Luigi dodged
+   would burst on his puppet, one that hit him would fly past it. So the console whose player it met says
+   so: a beam of ours gone with life left (not its end of life) whose last place was within B3_EYE_GONE of
+   our player burst on it (or on a wall there, the same everywhere), and its place and life go out
+   (B3_LV_EYE_END); elsewhere the beam nearest that place, of about that life, ends (its life to 1: its own
+   update bursts it, no hurt). A Yoshi that swallows one: the same. */
 #define B3_EYE_T(e) (&(e)->m_shot_timer) /* [0] its shot timer, [1] its blink's step (m_sub_state) */
 #define B3_BM_N 6 /* (beams followed at once: a level's Mr. I's, a few each) */
 static B3Beam B3P(bm)[B3_BM_N]; /* (our beams last frame; bss: 0 at each entry) */
@@ -93,8 +90,8 @@ static void B3P(eyes)(void) {
         if (k > 1u)
             continue; /* (a Mr. I, Big Mr. I) */
         if (!coop_world_decides(a) || (e->m_target != 0 && g_player_health[e->m_target->m_player_no] < 0x100))
-            t[0] = B3_EYE_SHOT_DELAY + 2; /* (its target dead too: QA's eyed on l49lean, 06:54:42, a shot on Luigi's
-               screen alone at his body as it closed; on Mario's its copy, nobody near it, slept in its blink) */
+            t[0] = B3_EYE_SHOT_DELAY + 2; /* (its target dead too: else a shot comes on one screen alone at that
+               body as it closes, while elsewhere its copy, nobody near it, sleeps in its blink) */
         else if (t[0] == B3_EYE_SHOT_DELAY && t[1] != 0 && e->mStateID == B3_EYE_ATTACK) {
             CoopWorldEv ev; /* (its arg[4..7] not read) */
             ev.type = COOP_WEV_LEVEL;

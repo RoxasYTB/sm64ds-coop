@@ -143,7 +143,7 @@ extern "C" void coop_drop_shadow_xyz(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *
 /* (s_fx_hid: coop_add_system, the particle manager's spawn, gives none) */
 extern "C" char _ZN10ParticleFx11Coordinator10add_systemEiR6FxVec3[];
 static u32 s_add_system_t[4];
-/* (Thumb: the code buffer called through a volatile pointer, a BLX register, HOOKS.md « thumb » case 4;
+/* (Thumb: the code buffer called through a volatile pointer, so by a BLX register;
    add_system returns by bx lr only) */
 static ParticleFx::EffectSystem *coop_add_system(ParticleFx::Coordinator *m, int def, FxVec3 &pos) {
     ParticleFx::EffectSystem *(*volatile fn)(ParticleFx::Coordinator *, int, FxVec3 &) =
@@ -170,7 +170,7 @@ static void coop_fx_hide(dActor_c *a, int boss) {
 #endif
 }
 #pragma section ITCM end
-/* (WP-B3 29/12, x20) s_fx_hid for the world's packages: v from now, the old one back. BoB's Chain Chomp's landing at
+/* s_fx_hid for the world's packages: v from now, the old one back. BoB's Chain Chomp's landing at
    its decider, told to the others: they make its dust at its word wherever they look, ours is made too, its update
    hidden here or not (coop_world/w_wan.inc) */
 extern "C" int coop_fx_hid_swap(int v) {

@@ -473,6 +473,8 @@ static void coop_fin_line(u8 *d, int h, int kiss) {
    (coop_fin_clip), then each before his kiss, the first as the talk ends: she turns to him, not to Mario's part */
 #define COOP_FIN_YOSHI 4 /* "Yoshi!" (0xc: the same, at the door) */
 #define COOP_FIN_NAMES 5 /* (tools/add_coop_messages.py: "Mario!", "Luigi!", "Wario!") */
+#define COOP_FIN_TO_YOU 15 /* the dialog's "...and it's all thanks to you!", "grâce à toi" in French */
+#define COOP_FIN_THANKS 11 /* (tools/add_coop_messages.py: the same to them all, "grâce à vous") */
 #define COOP_FIN_NAME(h) ((u8)(s_fin.ch[h] == PLAYER_CHAR_YOSHI ? COOP_FIN_YOSHI : COOP_FIN_NAMES + s_fin.ch[h]))
 static void coop_fin_when(u8 *d, int first, int last) { /* a line's frames */
     d[2] = (u8)first, d[3] = (u8)(first >> 8), d[4] = (u8)last, d[5] = (u8)(last >> 8);
@@ -521,6 +523,8 @@ static void coop_fin_copy(const u8 *s) {
             }
             if (type == COOP_FIN_MESSAGE && (s[6] == COOP_FIN_YOSHI || s[6] == 0xc))
                 d[6] = COOP_FIN_NAME(0);
+            if (type == COOP_FIN_MESSAGE && s[6] == COOP_FIN_TO_YOU)
+                d[6] = COOP_FIN_THANKS;
             if (type == COOP_FIN_SOUND && !s_fin.named && s_fin.ch[0] != PLAYER_CHAR_YOSHI && s[7] == 1 && (s[6] == 0x06 || s[6] == 0x12))
                 continue; /* (no room for her voice: the name is only written) */
             if (talk && type == COOP_FIN_PEACH && s[7] == COOP_FIN_P_STEP_UP) {

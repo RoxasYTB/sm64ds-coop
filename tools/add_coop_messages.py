@@ -22,9 +22,13 @@ TEXT = {  # shown in game when the link to the other console is lost
 }
 
 START_Q = {"eng": "Start the game?", "frn": "Lancer la partie ?", "gmn": "Spiel starten?",
-           "itl": "Avviare la partita?", "spn": "Empezar la partida?"}
+           "itl": "Avviare la partita?", "spn": "¿Empezar la partida?"}
 
 HEROES = ("Mario", "Luigi", "Wario")
+# Peach's "...and it's all thanks to you!" (15) to them all with two heroes or more (coop_world/w_fin.inc), over a
+# line never shown (11, empty in French); "grâce à toi" in French only, the others' fit them all ("euer", "vostro"...)
+THANKS = 11
+TO_ALL = {"frn": "... et ceci grâce à vous!"}
 
 def main():
     ORIG.mkdir(parents=True, exist_ok=True)
@@ -40,6 +44,7 @@ def main():
         for k, hero in enumerate(HEROES):  # the ending with several players: Peach says each one's name, as "Yoshi!" in the
             # game (coop_world/w_fin.inc); over lines never shown
             msgs[5 + k] = dict(msgs[4], index=5 + k, text=msgs[4]["text"].replace("Yoshi", hero))
+        msgs[THANKS] = dict(msgs[15], index=THANKS, text=TO_ALL.get(lang, msgs[15]["text"]))
         for t in TEXT.get(lang, TEXT["eng"]):
             msgs.append({"index": len(msgs), "info_hex": "96000300", "text": t})
         inf = bytearray.fromhex(doc["inf_header_hex"])
@@ -49,6 +54,7 @@ def main():
         back = MB.parse_bank(out, name)["messages"]
         assert back[680]["text"] == START_Q[lang]
         assert [m["text"].strip("¡!") for m in back[5:8]] == list(HEROES), back[5:8]
+        assert back[THANKS]["text"] == TO_ALL.get(lang, back[15]["text"]) and back[THANKS]["info_hex"] == back[15]["info_hex"]
         assert [m["text"] for m in back[-2:]] == [m["text"] for m in msgs[-2:]], back[-2:]
         dst = DIR / name
         if dst.is_file() and dst.read_bytes() == out:

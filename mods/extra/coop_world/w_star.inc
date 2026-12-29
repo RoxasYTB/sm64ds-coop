@@ -799,6 +799,16 @@ extern "C" void coop_wps_frame(void) {
 #if COOP_DEBUG
     coop_wps_cine_dbg(me);
 #endif
+    /* (WP-S 29/12, x165, WP-C's found: before the session's test) our count at 8 for COOP_WPS_RED_SETTLE frames, the
+       set's star out if none is. A member gone at 2 players, our 8th coin taken before its parked counters came back
+       here (coop_sync_end, then their fold) counted ours alone (coop_wps_red_n: num_red_coins out of a session), and
+       its fold's 8 waited here for a session that was over: no star till the level's exit. Alone ever, the set is
+       empty and red_check gives up (n 0); the marker's spawned bit and the taken list keep a second star out */
+    if (num_red_coins() < COOP_WPS_RED_STAR)
+        s_wps.redLong = 0;
+    else if (s_wps.redLong < 255 && ++s_wps.redLong == COOP_WPS_RED_SETTLE) /* (the set short of 8: a coin with no id) */
+        for (k = 1; k <= 7; k++)
+            coop_wps_red_check((u32)k, -1);
     if (!coop_world_on()) {
         s_wps.mask = 0; /* (the next session's members get our state) */
         return;
@@ -819,11 +829,6 @@ extern "C" void coop_wps_frame(void) {
     }
     if (s_wps.resend)
         coop_wps_resend_step();
-    if (num_red_coins() < COOP_WPS_RED_STAR)
-        s_wps.redLong = 0;
-    else if (s_wps.redLong < 255 && ++s_wps.redLong == COOP_WPS_RED_SETTLE) /* (the set short of 8: a coin with no id) */
-        for (k = 1; k <= 7; k++)
-            coop_wps_red_check((u32)k, -1);
     for (k = 0; k < s_wps.nTaken; k++)
         if (s_wps.taken[k].age < 255)
             s_wps.taken[k].age++;

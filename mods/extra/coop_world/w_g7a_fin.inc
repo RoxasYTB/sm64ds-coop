@@ -11,12 +11,13 @@
    outlives the grounds). A session writes that block where it runs; here we write it where none does (a hero; a free
    player alone while a hero is shown), its state 0 once we leave (the credits, a door, a pipe: f carries no mark, a
    session's runs through every 16-bit value). A hero: its record's first word CINÉ-FIN's (coop_fin_tell: 'L', 0xf0 + its
-   script's number, its frame + 1, the taker, the heroes; one hero, the game's own ending: coop_fin_alone's, the same), from
-   its fall on in this load of the grounds only (the credits never come back here as a hero); the spare bytes of the block
-   we write: its body's height (m_model_offset_y >> 4, a kiss's) in mouth, its cap (m_has_no_cap) in the pad's bit 7, its
-   character in its bits 0-1, the cap in its hand in its bits 2-3 (coop_gh_capk), the pad's bit 6 our mark.
+   script's number, its frame + 1, the taker, the heroes), from its fall on in this load of the grounds only (the credits
+   never come back here as a hero); the spare bytes of the block we write: its body's height (m_model_offset_y >> 4, a
+   kiss's) in mouth, its cap (m_has_no_cap) in the pad's bit 7, its character in its bits 0-1, the cap in its hand in its
+   bits 2-3 (coop_gh_capk), the pad's bit 6 our mark.
    Here: a free player sees each hero (his fall, his flight, the script's poses); a hero sees each free player in the
-   grounds (the other heroes stay the script's players, CINÉ-FIN's). Four heroes or alone: no body, nothing. */
+   grounds (the other heroes stay the script's players, CINÉ-FIN's; one hero has none). Four heroes or alone: no body,
+   nothing. */
 #include "nitro/os/os_cpu_mode.h"
 extern "C" const CoopLinkStep *coop_recv_4_link_step(int aid); /* (coop_four.cpp) a console's newest record */
 extern "C" int coop_four(void);
@@ -36,34 +37,22 @@ namespace coop_gh {
 #define COOP_GH_VT    40   /* daPly_c's vtable, its slots copied (fBase_c's 17, dActor_c's 13, the rest daPly_c's or past) */
 #define COOP_GH_VT_UPDATE 6 /* fBase_c::behavior */
 #define COOP_GH_VT_DRAW   9 /* fBase_c::render (coop_native/opening.inc's COOP_ACTOR_RENDER_SLOT) */
-#define COOP_GH_XN 3      /* a lone hero's script players besides its own player (the game's scene: Mario, Yoshi, Luigi,
-                             Wario, cutscene_script.cpp): their bodies too, after the aids' */
-#define COOP_GH_N  (COOP_MAX_PLAYERS + COOP_GH_XN)
-#define COOP_GH_XB 12     /* bytes of one in its record's in[1..] (no session writes them there): x, y, z in quarter units
-                             (s16), its angle's high byte, 0x80 | its character | no cap << 2 | the cap in its hand << 3,
-                             its animation, its frame */
 typedef s32 (*CoopGhFn)(daPly_c *);
 static struct {
     CoopLinkStepOwn t[COOP_MAX_PLAYERS]; /* by aid: its newest block, read whole */
-    CoopLinkStepOwn xt[COOP_GH_XN];      /* the lone hero's script players, as blocks */
-    u32 uid[COOP_GH_N];                  /* by aid, then the script players: its body's unique_id (0: none) */
+    u32 uid[COOP_MAX_PLAYERS];           /* by aid: its body's unique_id (0: none) */
     u8 age[COOP_MAX_PLAYERS];            /* frames since its block last changed (255: more) */
-    u8 off[COOP_GH_N];                   /* frames its body has been hidden (255: more) */
-    u8 xin[COOP_GH_XN * COOP_GH_XB];     /* the lone hero's script players, as its record had them */
-    u32 cap[COOP_GH_N];                  /* by body: the cap in its hand, its unique_id (0: none) */
-    u8 capk[COOP_GH_N];                  /* ...its kind, as made (coop_gh_capk's; 0: none) */
+    u8 off[COOP_MAX_PLAYERS];            /* frames its body has been hidden (255: more) */
+    u32 cap[COOP_MAX_PLAYERS];           /* by aid: the cap in its body's hand, its unique_id (0: none) */
+    u8 capk[COOP_MAX_PLAYERS];           /* ...its kind, as made (coop_gh_capk's; 0: none) */
     u8 hero;                             /* by aid: its record says it plays the ending */
-    u8 shown;                            /* by body: shown this frame */
+    u8 shown;                            /* by aid: its body shown this frame */
     u8 seen;                             /* 0: the grounds just loaded, 1: their first frame, 2: on */
     u8 fell;                             /* the ending's fall ran in this load of the grounds: in mode 2, a hero */
     s16 our;                             /* our block's f, where we write it */
     CoopGhFn draw;                       /* daPly_c's render, as its vtable had it */
     void *vt[COOP_GH_VT];                /* the bodies' vtable */
 } s_gh;
-static int coop_gh_lone(u32 w) { u32 m = w >> 28; return m != 0 && (m & (m - 1)) == 0; } /* (CINÉ-FIN's word: one hero, the
-                                                                                     game's own scene, RETAIL) */
-static void coop_gh_xout(daPly_c *q, int lone);
-static void coop_gh_xframe(int me, int *spawn);
 static u32 coop_gh_capk(const daPly_c *p);
 static void coop_gh_cap(daPly_c *p, int k, u32 kind);
 }
@@ -79,9 +68,9 @@ static int coop_gh_told(u32 w) { return (w & 0xff) == 'L' && (w >> 8 & 0xff) >= 
    hidden by the players' clip bits): shown or hidden as our last frame said (G7b 29/12) */
 static s32 coop_gh_update(daPly_c *p) {
     int k;
-    for (k = 0; k < COOP_GH_N && s_gh.uid[k] != p->unique_id; k++)
+    for (k = 0; k < COOP_MAX_PLAYERS && s_gh.uid[k] != p->unique_id; k++)
         ;
-    p->m_flags = k < COOP_GH_N && (s_gh.shown >> k & 1) != 0 ? p->m_flags & ~0x38u : p->m_flags | 0x38u;
+    p->m_flags = k < COOP_MAX_PLAYERS && (s_gh.shown >> k & 1) != 0 ? p->m_flags & ~0x38u : p->m_flags | 0x38u;
     return 1;
 }
 static s32 coop_gh_draw(daPly_c *p) { /* (as player 0: drawn wherever its console is) */
@@ -114,7 +103,6 @@ static void coop_gh_out(daPly_c *q, int leaving) {
     o->mouth = (u16)(q->m_model_offset_y >> 4);
     o->area = q->m_area_id;
     o->pad = (u8)(COOP_GH_ME | (q->create_param & 3) | coop_gh_capk(q) << 2 | (q->m_has_no_cap ? 0x80 : 0));
-    coop_gh_xout(q, !leaving && coop_gh_lone(*(const u32 *)(const void *)coop_send_enemies()));
     OS_RestoreInterrupts(e);
 }
 /* aid a's body (0: none) */
@@ -132,8 +120,8 @@ static void coop_gh_hide(daPly_c *p, int a) {
     if (s_gh.off[a] > COOP_GH_DROP && !p->should_be_killed)
         p->mark_for_destruction();
 }
-/* a new body (k: its place in s_gh) of aid a's console, character ch, where its block says, its vtable ours */
-static daPly_c *coop_gh_new(int k, int a, int me, int ch, const CoopLinkStepOwn *t) {
+/* a new body of aid a's console, character ch, where its block says, its vtable ours */
+static daPly_c *coop_gh_new(int a, int me, int ch, const CoopLinkStepOwn *t) {
     daPly_c *p;
     FxVec3 at;
     Vector316 ang;
@@ -161,13 +149,12 @@ static daPly_c *coop_gh_new(int k, int a, int me, int ch, const CoopLinkStepOwn 
         s_gh.vt[COOP_GH_VT_DRAW] = (void *)&coop_gh_draw;
     }
     *(void ***)(void *)p = s_gh.vt;
-    s_gh.uid[k] = p->unique_id;
+    s_gh.uid[a] = p->unique_id;
     return p;
 }
-/* body k (aid a's console's) as its block says, its character ch, the colour of aid col's Yoshi (spawned at most one a
-   frame: *spawn) */
-static void coop_gh_pose(int k, int a, int me, int ch, int col, const CoopLinkStepOwn *t, int *spawn) {
-    daPly_c *p = coop_gh_body(k), *q = g_players[0];
+/* the body of aid a's console as its block says, its character ch (spawned at most one a frame: *spawn) */
+static void coop_gh_pose(int a, int me, int ch, const CoopLinkStepOwn *t, int *spawn) {
+    daPly_c *p = coop_gh_body(a), *q = g_players[0];
     u32 anim = t->anim;
     if (p != 0 && (p->should_be_killed || (p->create_param & 3) != (u32)ch)) {
         if (!p->should_be_killed)
@@ -175,12 +162,12 @@ static void coop_gh_pose(int k, int a, int me, int ch, int col, const CoopLinkSt
         return;
     }
     if (p == 0) {
-        if (*spawn || (p = coop_gh_new(k, a, me, ch, t)) == 0)
+        if (*spawn || (p = coop_gh_new(a, me, ch, t)) == 0)
             return;
         *spawn = 1;
     }
-    s_gh.off[k] = 0;
-    s_gh.shown |= (u8)(1 << k);
+    s_gh.off[a] = 0;
+    s_gh.shown |= (u8)(1 << a);
     p->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
     p->m_pos.x = t->x;
     p->m_pos.y = t->y;
@@ -191,7 +178,7 @@ static void coop_gh_pose(int k, int a, int me, int ch, int col, const CoopLinkSt
     if ((t->pad & COOP_GH_ME) != 0 && (s_gh.hero >> a & 1) != 0) { /* (a hero's: its height in a kiss, its cap) */
         p->m_model_offset_y = (s32)(s16)t->mouth << 4;
         p->m_has_no_cap = (u8)(t->pad >> 7);
-        coop_gh_cap(p, k, (u32)(t->pad & COOP_GH_CAP) >> 2);
+        coop_gh_cap(p, a, (u32)(t->pad & COOP_GH_CAP) >> 2);
     }
     if (anim < PLAYER_ANIM_COUNT)
         coop_head_held(p, t->st, (u16)anim, t->afr, s_gh.age[a]);
@@ -205,7 +192,7 @@ static void coop_gh_pose(int k, int a, int me, int ch, int col, const CoopLinkSt
         p->reset_head_and_spine_rot();
     } /* (else its pose as it was) */
     if (q != 0)
-        p->m_vs_yoshi_material_param = q->m_vs_yoshi_material_param + (col - me) * COOP_GH_YOSHI; /* (drawn as player 0:
+        p->m_vs_yoshi_material_param = q->m_vs_yoshi_material_param + (a - me) * COOP_GH_YOSHI; /* (drawn as player 0:
                                                                                     render adds our aid's) */
     p->md_cc_ac_pos_c.clear();
     p->m_attack_clsn.clear();
@@ -252,12 +239,11 @@ static void coop_gh_frame(void) {
                          : coop_gh_told(w) && (s_gh.t[a].pad & COOP_GH_ME) != 0); /* (a hero, its block ours) */
         }
         if (want)
-            coop_gh_pose(a, a, me, hero ? rt->peers[a].character & 3 : s_gh.t[a].pad & 3, a, &s_gh.t[a], &spawn);
+            coop_gh_pose(a, me, hero ? rt->peers[a].character & 3 : s_gh.t[a].pad & 3, &s_gh.t[a], &spawn);
         else if ((p = coop_gh_body(a)) != 0)
             coop_gh_hide(p, a);
     }
     s_gh.seen = 2;
-    coop_gh_xframe(hero || !on ? -1 : me, &spawn); /* (a free player: a lone hero's script players) */
     if (!on)
         return;
     if (!coop_native_running() && (hero || (was | s_gh.shown) != 0)) /* (no session writes our block: we do) */
@@ -267,81 +253,14 @@ static void coop_gh_frame(void) {
 #pragma section coop_ov089 end
 #pragma section coop_lv01 begin /* (OV009's room: CINÉ-FIN 29/12, OV089 near full) */
 namespace coop_gh {
-/* (our record, a lone hero's, the interrupts off) its script players but our own, 3 at most: 0x80 off where none */
-static void coop_gh_xout(daPly_c *q, int lone) {
-    u8 *d = (u8 *)(void *)&((CoopLinkStep *)(void *)coop_send_enemies())->in[1];
-    int i, k = 0;
-    for (i = 0; i < COOP_MAX_PLAYERS && k < COOP_GH_XN; i++) {
-        u32 id = g_kuppa_script_player_i_ds[i];
-        daPly_c *p;
-        dExtAnm2Model_c *body;
-        u32 fr;
-        if (!lone || id == 0 || id == q->unique_id || (p = (daPly_c *)dActor_c::find_with_id(id)) == 0)
-            continue;
-        body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
-        fr = body ? (u32)body->curr_frame >> 8 : 0;
-        d[0] = (u8)(p->m_pos.x >> 10);
-        d[1] = (u8)(p->m_pos.x >> 18);
-        d[2] = (u8)(p->m_pos.y >> 10);
-        d[3] = (u8)(p->m_pos.y >> 18);
-        d[4] = (u8)(p->m_pos.z >> 10);
-        d[5] = (u8)(p->m_pos.z >> 18);
-        d[6] = (u8)((u16)p->m_angle.y >> 8);
-        d[7] = (u8)(0x80 | (p->create_param & 3) | (p->m_has_no_cap ? 4 : 0) | coop_gh_capk(p) << 3);
-        d[8] = (u8)(p->m_char_file_base >> 2);
-        d[9] = (u8)(p->m_char_file_base >> 10);
-        d[10] = (u8)fr;
-        d[11] = (u8)(fr >> 8);
-        d += COOP_GH_XB;
-        k++;
-    }
-    for (; k < COOP_GH_XN; k++, d += COOP_GH_XB)
-        d[7] = 0;
-}
-/* (a free player's frame, me -1 elsewhere) the lone hero's script players, by its record, with its body: theirs too, its
-   lag theirs; the script's Yoshi green (aid 0's colour, as coop_b1_cake_yoshi alone) */
-static void coop_gh_xframe(int me, int *spawn) {
-    int a, k;
-    for (a = 0; me >= 0 && a < COOP_MAX_PLAYERS; a++) {
-        const CoopLinkStep *r;
-        OSIntrMode e;
-        int lone;
-        if ((s_gh.shown >> a & 1) == 0 || (r = coop_gh_rec(a, me)) == 0)
-            continue;
-        e = OS_DisableInterrupts();
-        if ((lone = coop_gh_lone(*(const u32 *)(const void *)r)) != 0)
-            MI_CpuCopy8(&r->in[1], s_gh.xin, sizeof(s_gh.xin));
-        OS_RestoreInterrupts(e);
-        if (lone)
-            break;
-    }
-    for (k = 0; k < COOP_GH_XN; k++) {
-        const u8 *d = s_gh.xin + k * COOP_GH_XB;
-        CoopLinkStepOwn *t = &s_gh.xt[k];
-        daPly_c *p;
-        if (me >= 0 && a < COOP_MAX_PLAYERS && (d[7] & 0x80) != 0) {
-            t->x = (s32)(s16)(d[0] | d[1] << 8) << 10;
-            t->y = (s32)(s16)(d[2] | d[3] << 8) << 10;
-            t->z = (s32)(s16)(d[4] | d[5] << 8) << 10;
-            t->ry = (s16)(d[6] << 8);
-            t->anim = (u16)(d[8] | d[9] << 8);
-            t->afr = (u16)(d[10] | d[11] << 8);
-            t->st = 1;
-            t->mouth = 0;
-            t->pad = (u8)(COOP_GH_ME | (d[7] & 3) | (d[7] & 4) << 5 | (d[7] >> 1 & COOP_GH_CAP));
-            coop_gh_pose(COOP_MAX_PLAYERS + k, a, me, d[7] & 3, 0, t, spawn);
-        } else if ((p = coop_gh_body(COOP_MAX_PLAYERS + k)) != 0)
-            coop_gh_hide(p, COOP_MAX_PLAYERS + k);
-    }
-}
 #define COOP_GH_CAP_TYPE 0x13 /* (cap.cpp: TYPE_ENDING_A, B, C are 0x14-0x16) */
-/* p's cap in its hand (a hero's, a script player's): the kind of the actor change_anim_script makes for its ending's
+/* p's cap in its hand (a hero's): the kind of the actor change_anim_script makes for its ending's
    script (ED_CAP_OFF, ED_KISS_WAIT, ED_KISS_TO_POSE: 8-10, the cap's types 0x14-0x16), 1-3; 0 none */
 static u32 coop_gh_capk(const daPly_c *p) {
     u32 s = (u32)p->m_anim_script_id - 7;
     return p->m_cap_actor != 0 && s - 1 < 3 ? s : 0;
 }
-/* (body p, its place k: a hero's) the cap in its hand as its block says (kind: coop_gh_capk's; x174): retail's actor, made
+/* (body p, aid k's: a hero's) the cap in its hand as its block says (kind: coop_gh_capk's; x174): retail's actor, made
    as change_anim_script makes it (its own animation from its start, as the hero's there), kept on the body as
    update_anim_script keeps it on its player; its collider off (refresh_frame: never in the list, so no player meets it,
    none takes it, no tongue). Another kind, another cap (retail's change); one that ends by itself (the toss) is not made

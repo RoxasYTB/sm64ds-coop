@@ -731,8 +731,13 @@ static void coop_w_alone_born(void) {
     while ((a = dActor_c::next_after(a)) != 0)
         if (a->m_death_table_id == -1 && !a->should_be_killed && (l = coop_wdyn_line(a->actor_id_value, a->create_param)) != 0 &&
             (l->flags & COOP_WDF_AUTH) && l->born == 0 &&
-            (a->actor_id_value != PROFILE_OBJ_MARIO_CAP || !((daObjMarioCap_c *)a)->m_taken))
+            (a->actor_id_value != PROFILE_OBJ_MARIO_CAP || !((daObjMarioCap_c *)a)->m_taken)) {
+            if ((u32)(a->actor_id_value - PROFILE_COIN) < 3u) /* (x136, its end: a coin's copy starts its own 210 frames,
+                coin.cpp's init; ours the same now, both blink and go together, its DESPAWN with its copy's own end, not
+                1 s after ours with no blink there) */
+                ((daCoin_c *)a)->m_disappear_timer = 210;
             coop_world_dyn_new(a, a->create_param, COOP_WID_NONE);
+        }
 }
 extern "C" void coop_world_frame(const CoopWorldSes *s) {
     int on = s->F >= 0 && (s->mask & ~(1u << (s->me & 3)) & 15) != 0;

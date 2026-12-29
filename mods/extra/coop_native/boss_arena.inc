@@ -275,6 +275,7 @@ static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
 }
 extern "C" void coop_flags_step(void); /* mods/extra/coop_flags.cpp */
 #define COOP_STARS_SETTLE 150 /* frames (5 s): far past a blob's ~50 frames on the way, its newer one has come */
+#define COOP_COIN_KEEP 400 /* frames of a session (13 s, WP-S x44): COOP_BLOB_HOLD, then two of 4J's slowest rounds (76) */
 extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp: the silver stars of every player in the level) */
 #if COOP_NOLS
 extern "C" void coop_world_row_hold(u8 *row, const u8 *sent); /* (coop_world.cpp: its 255, COOP_BLOB_HOLD + 15) */
@@ -394,14 +395,22 @@ static void coop_blob_step(void) {
         for (k = 0; k < nk && coop_native_running(); k++) {
             int slot = s_four ? s_sync.m[k].slot : 1;
             u8 *cv = s_four ? &s_blob_p[s_sync.m[k].aid & (COOP_MAX_PLAYERS - 1)].cntVer : &s_count_ver;
+            CoopBlobPeer *pb;
             if (s_four)
                 coop_blob_for(s_sync.m[k].aid);
+            pb = coop_blob_1();
+            /* (WP-S 29/12, x44: BoB 4 4J on l64s4, Yoshi's coins 2.5 s behind at console 0, 5 s after he came; 2J too,
+               Mario's first coin back to 0 at Luigi's for 1.9 s) in a session's first COOP_COIN_KEEP frames, a blob of
+               its whose coins are below its count here (its take's event: coop_wtake_class) waits: one made before that
+               take, still on its way (over there a new one only at a round's start in its first COOP_BLOB_HOLD frames),
+               its next one has it. After them, as before (a fall of its own: a red coin given back) */
             if (s_sync.F <= COOP_LS_MEET)
                 *cv = 0;
-            else if (settled && coop_blob_ready() && *cv != coop_blob_1()->haveVer) {
-                *cv = coop_blob_1()->haveVer;
-                if (g_num_coins[slot] != (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8) || g_num_red_coins[slot] != (s8)coop_blob_1()->have[3])
-                    coop_log(63, g_num_coins[slot], coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8, g_num_red_coins[slot] * 10 + coop_blob_1()->have[3]);
+            else if (settled && coop_blob_ready() && *cv != pb->haveVer &&
+                     ((u32)s_sync.F >= COOP_COIN_KEEP || (u32)(pb->have[1] | pb->have[2] << 8) >= (u32)(u16)g_num_coins[slot])) {
+                *cv = pb->haveVer;
+                if (g_num_coins[slot] != (short)(pb->have[1] | pb->have[2] << 8) || g_num_red_coins[slot] != (s8)pb->have[3])
+                    coop_log(63, g_num_coins[slot], pb->have[1] | pb->have[2] << 8, g_num_red_coins[slot] * 10 + pb->have[3]);
                 coop_peer_counters(slot);
 #if COOP_NOLS
                 coop_wps_h100(g_players[slot]); /* (WP-S: its coins the last counted here: the 100 coins' star, if no taker's came out) */

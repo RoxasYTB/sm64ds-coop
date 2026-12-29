@@ -498,7 +498,29 @@ static int coop_b2_kbo_st(daBombking_c *k) { /* (B2_KST_N: none of them) */
         ;
     return j;
 }
-static void coop_b2_kbo_set(daBombking_c *k, int st) { k->king_bob_omb_set_state(k_b2_kbo_st[st]); }
+/* his state set by our code. (G5 29/12, x39 ter) Retail ends his bomb throw at its release (tick_throw_bomb) or by a
+   knockback (its check_knockback_hit: detonate_spawned_bombs), never with its Bob-omb still in his hand; ours (a
+   remote player's grab of him or his of one, a remote throw's landing) left it there: INERT on his hand's matrix
+   (update_hand_matrix), its fuse unburnt (update_inert_variant), never thrown nor gone off, and his next throws
+   waited for its slot (tick_chase). BoB 1 2J, BOT-NAV's l67lean 051321: Mario's King with it 43 s, unlit; Luigi's
+   copy, thrown there, went off at its first unlit snapshot (coop_wh_take_pos), alone. Now let go as at its release
+   (lit, after its nearest player): it falls from his hand, its decider's place and end its copies'. A remote blast's
+   knockback (B2_KNOCK) there does what its own does before the release: his Bob-ombs off, hurting none */
+static void coop_b2_kbo_set(daBombking_c *k, int st) {
+    int i = k->m_spawn_slot;
+    daBmb_c *b;
+    if (coop_b2_kbo_st(k) == B2_KST_THROW_BOMB && k->m_spawned_thrown[i] == 0 &&
+        (b = (daBmb_c *)dActor_c::find_with_id((u32)k->m_spawned_id[i])) != 0) {
+        if (st == B2_KST_KNOCKBACK) {
+            k->detonate_spawned_bombs();
+        } else {
+            b->chase_closest_player();
+            b->m_carry_matrix = 0;
+            k->m_spawned_thrown[i] = 1;
+        }
+    }
+    k->king_bob_omb_set_state(k_b2_kbo_st[st]);
+}
 /* down to hp by his own landing: a hop in place, his HP one more (the
    landing's sounds, dust, damage and, at 0, his defeat talk); by a blast (its console's B2_KNOCK for that HP
    came): retail's knockback, its hops at that console's place (coop_lv06_b2_take). Just landed from a remote

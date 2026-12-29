@@ -1389,6 +1389,12 @@ extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (m
    copy's echo's none (s_echo: its owner's, coop_puppet_behavior) */
 extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's, coop_mega_dive_mine's, wbt_interface.cpp's
                                           coop_hurt_mine, coop_splash_mine, coop_dive_mine and coop_flow_mine) */
+    /* (x156) our running dust only in a frame it made a grain: a console's one emitter of it for every player's, half
+       a grain a call (218's rate), its count carried from frame to frame (simpleCallback_c's value: the last frame's
+       all this one) over all its calls, ours and our copies'. Its copies make one each (coop_puppet_behavior). BBH 3
+       2P and 4P, SL 1 4P (BOT-NAV, l63 to l69): a player's 218 on some consoles alone, 0.5 s */
+    if (bits == COOP_FXEV_DUST && g_particle_control->m_running_sliding_dust_callback.value < 0x800)
+        return;
     if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
         s_fxev |= (u8)bits;
 }
@@ -1642,8 +1648,19 @@ int coop_puppet_behavior(daPly_c *p) {
             e = s_echo; /* (its owner's, again) */
             /* (where its owner made them, its truth's place: the same on every console. Not its copy's, each its own
                lead: BoB 2 4P, Wario's puff around his copy at Luigi's, his copy ahead at Yoshi's, x22) */
-            if (e & COOP_FXEV_DUST)
+            if (e & COOP_FXEV_DUST) {
+                /* (x156) a grain, as its owner's made one (coop_fx_mark), whatever this console's count, and the count
+                   left as it was: ours by our own calls alone. Not forced and left (G7b): two copies' grains in turn,
+                   3P and 4P, every frame ended on one, ours none or two a frame */
+                dPa_c *pa = g_particle_control;
+                dPa_c::level_c::LevelEmitter *em = pa->m_level.find_emitter(pa->m_running_sliding_dust_system_id);
+                s16 v = pa->m_running_sliding_dust_callback.value, c = em != 0 ? em->m_emitter->callback_value : 0;
+                pa->m_running_sliding_dust_callback.value = 0x800;
                 ParticleFx::running_sliding_dust_at(t->x, t->y, t->z);
+                pa->m_running_sliding_dust_callback.value = v;
+                if (em != 0)
+                    em->m_emitter->callback_value = c;
+            }
             if (e & COOP_FXEV_PUFF) {
                 FxVec3 q;
                 q.x = t->x, q.y = t->y, q.z = t->z; /* (spawn_ground_puff moves it) */

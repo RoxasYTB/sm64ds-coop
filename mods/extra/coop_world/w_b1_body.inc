@@ -883,6 +883,10 @@ static void coop_b1_pre(daKpa_c *k) {
         s_b1.ep = coop_b1_next(s_b1.ep, me);
         s_b1.pred = 0;
         s_b1.mism = 0;
+        if (k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_WAIT)
+            s_b1.talkGiven = 0; /* (WP-C 29/12) his talk given to one gone before it began here (none of its DEAD_TALK
+                snapshots came): ours to give again. Kept, the others' asks went unheard, 3 and 4 players: beaten
+                on the ground at theirs, no talk, till our own player came to him (dead_wait_for_mario) */
     }
     s_b1.dec = (u8)dec;
     if (!dec) {

@@ -16,6 +16,10 @@ extern CoopLvPkg coop_lv14_b4, coop_lv19_b4, coop_lv42_b4;
 /* (dead, l45) the Big Bully's code in OV064, the Bullies' bank, LLL's (stage_scene.cpp s_level_actor_banks:
    loaded and dropped with LLL's overlay; tools/fast_mod_build.py OV_SECTIONS), not in LLL's overlay: its
    room in the level slot. Code only: its data (s_lv14_b4_cls, s_lv14_b4_gen and _told, the package) in LLL's */
+#pragma section coop_lv14 begin
+static u8 s_lv14_b4_mis[2], s_lv14_b4_turn; /* (bss, x128) each Big Bully's s_b4.mis (by s_lv14_b4_w's index, below),
+                                               and whose snapshot when both fight (1: the other's) */
+#pragma section coop_lv14 end
 #pragma section coop_ov064 begin
 /* ======== the Big Bully (daBDonketu_c) and its three ======== */
 /* the Big Bully's k here, still on its feet (0: gone, or falling already) */
@@ -51,7 +55,8 @@ static void coop_lv14_b4_down(daBDonketu_c *b, const u8 *d) {
     b->m_speed.y = 0;
     coop_b4_get_xyz(d, &b->m_pos);
     b->m_prev_pos = b->m_pos;
-    s_b4.mis = COOP_B4_MIS - 1; /* (the snapshot's state at once: coop_b4_ots_take, just after) */
+    s_lv14_b4_mis[1] = COOP_B4_MIS - 1; /* (the snapshot's state at once: coop_b4_ots_take, just after; x128: the
+                                           one with three's own count) */
     B4_ST(16);
 }
 static void coop_lv14_b4_take(dActor_c *a, const u8 *d, s32 age) {
@@ -79,7 +84,8 @@ static void coop_lv14_b4_take(dActor_c *a, const u8 *d, s32 age) {
         coop_lv14_b4_down(b, d);
     else if (b->m_num_bullies_killed < COOP_B4_BB_DOWN)
         return; /* (falling from the sky here: it lands its own way, the snapshots after) */
-    coop_b4_ots_take((daOts_c *)a, d, age, &s_b4.mis, 1);
+    coop_b4_ots_take((daOts_c *)a, d, age, &s_lv14_b4_mis[b->m_num_bullies_killed != 0xff], 1); /* (x128: its own count,
+        the two's snapshots in turn: a shared one, the other's in its state, reset it at each) */
 }
 /* the Big Bully's event about one of its three (on its id): that one here, if still on its feet */
 static void coop_lv14_b4_minion_in(daOts_c *boss, const CoopWorldEv *e) {
@@ -132,6 +138,7 @@ static void coop_lv14_b4_event(dActor_c *a, const CoopWorldEv *e) {
         return;
     }
     coop_b4_bully_in(b, e, 0);
+    s_lv14_b4_mis[b->m_num_bullies_killed != 0xff] = 0; /* (x128: its count anew, as coop_b4_bully_in's s_b4.mis) */
 }
 #pragma section coop_ov064 end
 #pragma section coop_lv14 begin
@@ -187,10 +194,30 @@ static int coop_lv14_b4_tell(void) {
     }
     return 0;
 }
+#define COOP_LV14_B4_NEAR FX32_CONST(1500) /* (bully_base.cpp's is_too_far_away_from_player: its code runs nearer) */
+extern "C" int g_closest_player_dist; /* (closest_player's distance: its last answer's) */
+/* (x128) the other Big Bully than a, if it fights too: down (the one on its own always is), not gone, a player
+   near it (its code running there); 0: none */
+static dActor_c *coop_lv14_b4_other(dActor_c *a) {
+    int k = ((daBDonketu_c *)a)->m_num_bullies_killed == 0xff; /* (the other's index) */
+    daPly_c *keep = g_closest_player_cache;
+    dActor_c *o;
+    if (s_lv14_b4_w[k] == 0 || (o = coop_world_find((CoopWid)(s_lv14_b4_w[k] - 1))) == 0 || o == a ||
+        o->actor_id_value != PROFILE_BOSS_DONKETU || o->should_be_killed ||
+        ((daBDonketu_c *)o)->m_num_bullies_killed < COOP_B4_BB_DOWN)
+        return 0;
+    g_closest_player_cache = 0; /* (its own nearest player, not the cache's) */
+    o->closest_player();
+    g_closest_player_cache = keep;
+    return g_closest_player_dist < COOP_LV14_B4_NEAR ? o : 0;
+}
 /* each frame, after w_b4.inc's (its countdowns): what to tell a console that came, the Big Bully's
-   snapshot once it is down */
+   snapshot once it is down. (x128) Both fighting at once (two teams, 4 players): in turn. s_b4's boss is the
+   last whose code ran, the one with three (after the other in the update order): the one on its own had
+   none once the other's code ran, even before that one came down (its three still up: no snapshot at all),
+   each screen's copy of it its own, chasing its own player there, its pushes from elsewhere jumps */
 static void coop_lv14_b4_frame(void) {
-    dActor_c *a;
+    dActor_c *a, *o;
     u8 d[COOP_WSNAP_MAX];
     coop_lv14_eyes(); /* (WP-B3: LLL's two Mr. I's shots, their decider's, w_boo_eye.inc: no package of its own here) */
     if (s_lv14_b4_w[0] == 0 || s_lv14_b4_w[1] == 0) /* (both from the load on: its first frame) each one's id, the tell's */
@@ -202,8 +229,15 @@ static void coop_lv14_b4_frame(void) {
     if (s_b4.tell != 0 && (!s_w.on || !coop_world_am_authority() || !coop_lv14_b4_tell()))
         s_b4.tell = 0;
     a = coop_b4_snap_due();
-    if (a == 0 || a->actor_id_value != PROFILE_BOSS_DONKETU
-        || ((daBDonketu_c *)a)->m_num_bullies_killed < COOP_B4_BB_DOWN)
+    if (a == 0 || a->actor_id_value != PROFILE_BOSS_DONKETU)
+        return;
+    o = coop_lv14_b4_other(a);
+    if (o != 0 && (((daBDonketu_c *)a)->m_num_bullies_killed < COOP_B4_BB_DOWN || (s_lv14_b4_turn ^= 1) != 0)) {
+        coop_b4_bully_put(o, d); /* (its own state changes not hurried: s_b4.hot is a's) */
+        coop_world_snap_now(coop_world_wid(o), d, COOP_B4_BSNAP);
+        return;
+    }
+    if (((daBDonketu_c *)a)->m_num_bullies_killed < COOP_B4_BB_DOWN)
         return;
     coop_b4_bully_put(a, d);
     coop_b4_snap_out(d, COOP_B4_BSNAP);

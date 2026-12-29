@@ -341,10 +341,13 @@ static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
         break;
     case COOP_WR_C_END:
         /* (x114) his end on the decider's screen, our player not there first: our time his there, on every screen
-           (not in our pause: its stop is the pause menu's there, and our timer stopped since stays as it is) */
+           (not in our pause: its stop is the pause menu's there, and our timer stopped since stays as it is).
+           (x140) Its count first, while ours runs (coop_race_since), then its stop: the time from that count, as a
+           session's end keeps it (coop_race_to_clock). Its time alone went back to our own count there: Luigi's
+           0'49"97 his 0'49"87 once Mario left (WP-L's review, bob2 2J l69s4) */
         if (!s_wr.meDone && s_wr.applied && !coop_world_decides(k) && !g_game_paused) {
+            coop_race_since((u32)coop_w_get16(e->arg + 2));
             g_race_timer.stop_timer();
-            g_race_timer.m_time = (s64)(u32)((u32)coop_w_get16(e->arg + 2) * 17506u);
         }
         break;
 #if WR_DROP

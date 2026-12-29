@@ -804,7 +804,8 @@ static void coop_lv12_frame(void) {
                 coop_lv12_hunt((daTrs_c *)a); /* (no death id: a capped Boo's dormant copy, its console's own) */
             else if (come && (a->create_param & 0xffff) == B3_MGR_BOO) {
                 ((daTrs_c *)a)->m_spawner_id = 0; /* (no death at its spawner: cleanup_resources) */
-                a->mark_for_destruction();
+                coop_sync_kill(a); /* (one in our Yoshi's mouth, its message up, goes once he lets it go: gone now,
+                                      his pointers to it would point at a freed actor) */
             }
         }
     if (come)

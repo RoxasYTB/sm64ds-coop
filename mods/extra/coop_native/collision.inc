@@ -275,8 +275,13 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
    in two actors) for every head, ~n*n/2 line fills a frame once a level's
    actors no longer fit the 4 KB data cache. Nothing in the loop writes
    these fields, a climb (d_cc_c_start_player_climb) may move a player: snapshot again
-   after one. More than COOP_CC_N colliders: the list walk as before. */
-#define COOP_CC_N 192
+   after one. More than COOP_CC_N colliders: the list walk as before (nothing written past
+   COOP_CC_N; g_coop_cc_full counts those frames in the debug builds, the lab reads it).
+   (dead, l67) 192 -> 152, room for 140 others: s_collision_l is never cleared, so its
+   highest entry is the most others the gather ever wrote. Read in the labs of 29/12
+   03:18-03:45 (BOT-NAV, QA, G12): 103 at most, Bob-omb Battlefield 3J (4J: BoB 91, Dire Dire
+   Docks 64, Tall Tall Mountain and Wet-Dry World 59, LLL 46, HMC 43, JRB 41; WF 2J 54): 36 % above. */
+#define COOP_CC_N 152
 struct CoopCollisionF { u32 f, v; fx32 y, h; };
 #define s_collision_f ((CoopCollisionF *)COOP_DTCM_COLLISION) /* (DTCM: the n*n/2 flag tests never miss) */
 typedef char CoopCollisionFFits[COOP_CC_N * sizeof(CoopCollisionF) <= 3072 ? 1 : -1];
@@ -297,6 +302,10 @@ static const CoopCollisionF *coop_collision_scan(const CoopCollisionF *q, const 
 #pragma section ITCM end
 static struct CoopCollisionG { fx32 x, z, r; u32 o; } s_collision_g[COOP_CC_N]; /* (y and h: s_collision_f's, the DTCM) */
 static dCc_c *s_collision_l[COOP_CC_N];
+#if COOP_DEBUG
+extern "C" u32 g_coop_cc_full;
+u32 g_coop_cc_full; /* (lab: read in RAM) the frames past COOP_CC_N, the list walk's */
+#endif
 #if !COOP_OPT_CC_NOSHIFT || COOP_LOG
 static u32 s_collision_o[COOP_CC_N]; /* (the owners coop_collision_gather_shift read) */
 #endif
@@ -541,6 +550,9 @@ static void coop_collision_process(void) {
 #endif
         return;
     }
+#if COOP_DEBUG
+    g_coop_cc_full++;
+#endif
     if (coop_native_running())
         coop_collision_canon();
     head = dCc_c::s_list_head;

@@ -511,6 +511,23 @@ static void coop_wps_sbounce_born(dActor_c *a, dActor_c *p, int made) {
     if (made)
         ((daStar_c *)a)->link_random_free_marker();
 }
+/* (WP-S 29/12, x78: TTC 7 2J on l66, its silver stars at two places up to 47 s, 11,340 apart, on both screens and
+   their maps) a silver star bouncing on its own (state_bounce: TTC 7's five, param 0x17, and x73's dropped ones) lands
+   away from its closest player or toward its farthest (on_bounce_land), each console its own way from there. Its
+   snapshot (its nearest player's console's, the level's own too): its place and step (coop_world_put_pos'), its
+   heading (m_prev_angle.y, its bounces' way) in its angle's place; its spin (m_angle.y, update_model_matrix's) each
+   console's own. One not bouncing (at home, on its way to a marker, taken) sends none */
+static void coop_wps_sput(const dActor_c *a, u8 *d) {
+    coop_world_put_pos(a, d);
+    coop_w_put16(d + 6, (u16)a->m_prev_angle.y);
+}
+static void coop_wps_stake(dActor_c *a, const u8 *d, s32 age) {
+    s16 spin = a->m_angle.y;
+    coop_world_take_pos(a, d, age);
+    a->m_prev_angle.y = (s16)coop_w_get16(d + 6);
+    a->m_angle.y = spin;
+}
+static int coop_wps_swant(const dActor_c *a) { return ((const daStar_c *)a)->m_state == daStar_c::STATE_BOUNCE; }
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     u32 idf = e->arg[1];
     FxVec3 p;
@@ -570,6 +587,10 @@ static void coop_wps_star_frame(daStar_c *s) {
             coop_wps_taken_out(s);
         return;
     }
+    /* (WP-S 29/12, x93: a star taken in the air spun on each screen at its own angle, 3 to 157 degrees apart, the
+       one each console's had since it came out there) out, in nobody's hands, its spin (update_model_matrix's 16.875
+       degrees a frame, m_angle.y nothing else's) from the level's clock: in its taker's hands the same on each */
+    s->m_angle.y = (s16)(s_w.clock * 0xc00);
     if (coop_world_wid(s) == COOP_WID_NONE && !s->should_be_killed &&
         (t = coop_wps_taken_of(coop_wps_key(s))) != 0 && t->aid != (u8)coop_world_me() && (t->age != 255 || (t->idf & 0x80)) &&
         coop_wps_dist2(&s->m_pos, t->x << 19, t->z << 19) < COOP_WPS_NEAR2(COOP_WPS_STAR_NEAR))
@@ -596,7 +617,11 @@ static void coop_wps_born_in(const CoopWorldEv *e) {
     int old = e->arg[0] == COOP_WPS_C_BORN_OLD && param != 0x20;
     if (!old && param != 0x20)
         return; /* (a ring star: its level's package puts it, as its spawner does: w_star_rings.inc) */
-    if (coop_wps_taken_of(key) != 0 || coop_wps_star_near(key, 0) != 0)
+    /* (WP-S 29/12, G5's R2 on WP-H's x72) one dropped there (its launch to its marker, 0x40: a Klepto's, falling
+       off its claws, JANGO_STAR_PARAM_DROP) is out here too while our Klepto still has its own in its claws
+       (KIND_HELD, 0x50): its word heard late (a loss of 0.4 s and more), ours held kept that one out, and once
+       ours let go (w_jng_star.inc: no star falls) none was left here till the level's end */
+    if (coop_wps_taken_of(key) != 0 || ((s = coop_wps_star_near(key, 0)) != 0 && !((param & 0x40) && s->m_kind == daStar_c::KIND_HELD)))
         return;
     coop_wps_get_pos(e->arg + 2, &p);
     /* (out there before we came: as it stands, no cutscene; a red coins' one, its marker done by the set) */

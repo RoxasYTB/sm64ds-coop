@@ -154,9 +154,12 @@ static void coop_lab_warp_clear(void);
 #else
 #define coop_lab_warp_clear() ((void)0)
 #endif
+static u8 s_folded; /* (issue #52, x118) by aid: the leavers this session whose counters we folded (coop_fold_slot);
+                       x->wxf's bits 4-7, its leaver's proof (coop_give_step) */
 static void coop_sync_reset(void) {
     int i;
     coop_lab_warp_clear(); /* (a lab teleport still due: not into the next level) */
+    s_folded = 0;
     s_four = (u8)(coop_four() != 0);
     if (!s_four)
         s_sync_generate = s_sync_role = 0;
@@ -1388,6 +1391,7 @@ static void coop_fold_slot(int slot, int to) {
     if (slot <= 0 || slot >= COOP_MAX_PLAYERS || to < 0 || to >= COOP_MAX_PLAYERS || to == slot || (g_next_sublevel >= 0 && !coop_counters_kept()))
         return;
     coop_log(259, slot * 10 + to, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
+    s_folded |= (u8)(1u << (coop_puppet_to_aid(slot) & (COOP_MAX_PLAYERS - 1)));
     g_num_coins[to] = (short)(g_num_coins[to] + g_num_coins[slot] > 255 ? 255 : g_num_coins[to] + g_num_coins[slot]);
     g_num_red_coins[to] = (s8)(g_num_red_coins[to] + g_num_red_coins[slot] > COOP_RED_COINS ? COOP_RED_COINS : g_num_red_coins[to] + g_num_red_coins[slot]);
     g_num_stage_stars[to] = (s8)(g_num_stage_stars[to] + g_num_stage_stars[slot]);

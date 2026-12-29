@@ -215,12 +215,18 @@ extern "C" void coop_world_row_hold(u8 *row, const u8 *sent) {
    COOP_WWALK_DUST), each at its own copy. Each copy ran its own retail AI between two snapshots, its own hops (a
    Goomba's jump at its own nearest player), and made its dust at its own landings: 178 at one console alone
    (SYNC-FX's and BOT-S6's Goomboss 2J, 0.63 s; QA's EFFETS.md). Not the Chain Chomp's (its own class, w_wan.inc),
-   nor the ..._at workers (Bowser's steps and bounces: his flight the same everywhere, WP-B1) */
-#define COOP_WWALK_DUST 1 /* (the walkers' class code) a landing's dust: arg[1] bit 0 its raycast, bit 1 the huge one */
+   nor the ..._at workers (Bowser's steps and bounces: his flight the same everywhere, WP-B1). At its decider's place
+   (its word's, x54): a copy's own hops apart from its decider's between two snapshots, its dust at the copy was
+   elsewhere on each screen (BoB 2 4J, a Goomba's, 1.2 s at Wario's) */
+#define COOP_WWALK_DUST 1 /* (the walkers' class code) a landing's dust: arg[1] bit 0 its raycast, bit 1 the huge one;
+                             arg[2..7] its place, units (x, y, z: coop_world_put_pos's) */
 #pragma push
 #pragma thumb on
-static void coop_w_dust_make(dActor_c *a, int how) {
-    FxVec3 p = a->m_pos;
+static void coop_w_dust_make(dActor_c *a, int how, const u8 *d) {
+    FxVec3 p;
+    int k;
+    for (k = 0; k < 3; k++)
+        (&p.x)[k] = (s32)(s16)coop_w_get16(d + 2 * k) << 12;
     if (how & 2)
         a->landing_dust_at(p, (how & 1) != 0); /* (the huge one: their names crossed, mods/game_actor.cpp) */
     else
@@ -228,7 +234,7 @@ static void coop_w_dust_make(dActor_c *a, int how) {
 }
 extern "C" void coop_w_walker_ev(dActor_c *a, const CoopWorldEv *e) {
     if (e->type == COOP_WEV_CLASS && e->arg[0] == COOP_WWALK_DUST)
-        coop_w_dust_make(a, e->arg[1]);
+        coop_w_dust_make(a, e->arg[1], e->arg + 2);
 }
 #pragma pop
 #pragma push
@@ -237,15 +243,16 @@ extern "C" void coop_dust(dActor_c *a, bool ray, int huge) {
     int how = (int)ray | huge << 1; /* (a bool: 0 or 1) */
     CoopWid w = coop_world_wid(a);
     const CoopWorldClass *c;
+    u8 g[2 + COOP_WSNAP_POS]; /* (coop_w_ev reads its type's 8: its code, how, its place) */
+    coop_world_put_pos(a, g + 2);
     if (s_w.on && w != COOP_WID_NONE && (c = coop_world_class(a->actor_id_value)) != 0 && c->event == coop_w_walker_ev) {
-        u8 g[8]; /* (coop_w_ev reads its type's 8) */
         if (!coop_world_decides(a))
             return; /* (a copy: its decider's at its word) */
         g[0] = COOP_WWALK_DUST;
         g[1] = (u8)how;
         coop_w_ev(COOP_WEV_CLASS, w, g);
     }
-    coop_w_dust_make(a, how);
+    coop_w_dust_make(a, how, g + 2); /* (ours at that place too, to the unit) */
 }
 #pragma pop
 

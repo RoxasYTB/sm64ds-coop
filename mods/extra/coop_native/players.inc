@@ -276,9 +276,16 @@ static u16 s_star_ep;   /* epoch + 1 of the session whose other player took a st
 static s8 s_star_ret;   /* g_return_sublevel / g_return_entrance_id at that moment */
 static u8 s_star_ret_e;
 #define s_star_puppet COOP_HOT.starPup /* unique_id of that star, held up here as a picture (coop_star_puppet) */
-static u8 s_star_puppet_k, s_star_puppet_on;
-static u8 s_star_puppet_cut; /* (WP-S 29/12, x115) its end now, its taker's next take come (coop_wps_star_other) */
-static u16 s_star_puppet_t;
+/* (WP-S 29/12) its state in one block: one base for its loads (Thumb: a pool word and a load each, one global apart) */
+static struct {
+    u8 k, on;
+    u8 cut; /* (WP-S 29/12, x115) its end now, its taker's next take come (coop_wps_star_other) */
+    u16 t;
+} s_star_pup;
+#define s_star_puppet_k s_star_pup.k
+#define s_star_puppet_on s_star_pup.on
+#define s_star_puppet_cut s_star_pup.cut
+#define s_star_puppet_t s_star_pup.t
 /* A star taken over there while its "a star appears" (or flies to its
    marker) camera runs here (daStar_c::step_camera_cutscene: the camera held
    for the script, on the star) dies before its sequence ends: the camera

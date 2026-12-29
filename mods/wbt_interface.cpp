@@ -445,7 +445,8 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
             c--, p->spawn_ground_dust();
         e[COOP_E_DC] = (u8)c;
     }
-    if (k == COOP_K_GROUND_POUND && air && !ab)
+    if (k == COOP_K_GROUND_POUND && (g_coop_fx[1] & COOP_FXEV_POUND)) /* (its owner's landing, as it made it:
+                                    coop_pound_shake. Not at its own: WF 7 4P, x45) */
         coop_echo_pound(p);
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
         coop_echo_tongue(p, m);

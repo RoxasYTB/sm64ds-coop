@@ -541,6 +541,8 @@ typedef struct CoopLinkStepIn {
 #define COOP_FXEV_DUST   0x02 /* the running dust (218) */
 #define COOP_FXEV_PUFF   0x04 /* the landing puff (179) */
 #define COOP_FXEV_BUBBLE 0x08 /* st_swim_main's bubbles (196) */
+#define COOP_FXEV_POUND  0x08 /* (the same bit, by its state) st_ground_pound_main's landing: its sound and dust
+                                 (coop_pound_shake; none at an event or a fall's damage in that frame, WF 7 4P: x45) */
 #define COOP_FXEV_HURT   0x10 /* hurt()'s stars, its damage more than 1 (201 and 202) */
 #define COOP_FXEV_HURT1  0x20 /* (with COOP_FXEV_HURT) the same, its damage 1 (203 and 204) */
 #define COOP_FXEV_SPLASH 0x40 /* check_water_entry's splash, in or out of shallow water in the air (223) */

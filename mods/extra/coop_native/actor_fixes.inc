@@ -1536,10 +1536,15 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_echo_leaves(p, t); /* (its leaves down a tree) */
             e = s_echo; /* (its owner's, again: nothing kept across its echoes) */
             s_echo = 0;
+            /* (where its owner made them, its truth's place: the same on every console. Not its copy's, each its own
+               lead: BoB 2 4P, Wario's puff around his copy at Luigi's, his copy ahead at Yoshi's, x22) */
             if (e & COOP_FXEV_DUST)
-                ParticleFx::running_sliding_dust_at(p->m_pos.x, p->m_pos.y, p->m_pos.z);
-            if (e & COOP_FXEV_PUFF)
-                p->spawn_ground_puff_here(0);
+                ParticleFx::running_sliding_dust_at(t->x, t->y, t->z);
+            if (e & COOP_FXEV_PUFF) {
+                FxVec3 q;
+                q.x = t->x, q.y = t->y, q.z = t->z; /* (spawn_ground_puff moves it) */
+                p->spawn_ground_puff(&q, 0);
+            }
         }
 #endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from
@@ -1665,6 +1670,9 @@ int coop_camera_wait(void) {
    other player's pound also shakes ours, as strongly as our own pound would
    (measured from our player, which our camera follows). Render-only. */
 void coop_pound_shake(dCamera_c *cam, const FxVec3 *point, int strength) {
+#if COOP_NOLS
+    coop_fx_mark(COOP_FXEV_POUND); /* (ours: its copies' sound and dust, wbt_interface.cpp's coop_echo_pound) */
+#endif
     cam->shake_from_point(point, strength);
     if (coop_native_running() && g_players[0] != 0 && point != &g_players[0]->m_pos &&
         coop_other_slot((const u8 *)point - ((const u8 *)&g_players[0]->m_pos - (const u8 *)g_players[0])))

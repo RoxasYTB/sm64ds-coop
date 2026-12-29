@@ -1,7 +1,7 @@
-/* sm64ds-coop: the other player on this console (play build). A mods/extra
-   file: no retail slot. Under a session both consoles run both players'
-   logic bit for bit; what is here only changes what this console draws or
-   shows (its own camera, screen brightness, touch-screen arrows). Called
+/* sm64ds-coop: the other players on this console (play build). A mods/extra
+   file: no retail slot. In a session each console runs its own player alone,
+   the others are puppets of their truths; what is here only changes what it draws
+   or shows (its own camera, screen brightness, touch-screen arrows). Called
    from mods/d_a_ply_methods.cpp through call-target swaps. */
 #include "base_types.h"
 #include "coop.h"

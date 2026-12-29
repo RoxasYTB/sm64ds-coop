@@ -1527,7 +1527,11 @@ int coop_puppet_behavior(daPly_c *p) {
     if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (!COOP_NOLS && coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
         return COOP_G7A_FREE(p); /* in a session: the other player runs its real code (VS), from
                      its spawn frame (a hidden one from before stays hidden till then) */
+#if COOP_NOLS /* (x86: one in the session we start over from too, from frame 0, below) */
+    if (coop_native_running() && pm != 0 && (s_sync.F > COOP_LS_MEET || pm->pre == 1)) {
+#else
     if (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0) {
+#endif
         /* held (coop_sync_fix): a state our run cannot take (a ledge, a pole,
            a door, met mid-action): no logic of its own till the states meet
            again, where NsFix put it, the owner's animation at its frame
@@ -1541,8 +1545,18 @@ int coop_puppet_behavior(daPly_c *p) {
 #if COOP_NOLS
         (void)run;
         t = &pm->rx; /* (no lockstep: its newest truth, carried on by its age: nols.inc) */
-        if (t->st == 0) { /* none yet: not shown (x97: its f, 16 bits, is below 0 from 32768 on, 18 min) */
-            p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
+        if (t->st == 0 || s_sync.F <= COOP_LS_MEET) { /* none yet: not shown (x97: its f, 16 bits, is below 0 from 32768
+                                                          on, 18 min) */
+            /* (x86) but one shown in the session we start over from (a newcomer came, 3 and 4 players), its truth
+               not here again yet: as it was (its pose, its animation, its place, its eggs, what it holds), drawn,
+               none of its code, not parked. One hidden then: not shown, a newcomer's way (pre 2, players.inc) */
+            if (pm->pre == 1 && s_sync.F < COOP_PEER_SHOWN && !(p->m_flags & ACTOR_MFLAG_NOT_VISIBLE)) {
+                p->prepare_draw(); /* (its matrices and shadow as they were) */
+            } else {
+                if (pm->pre)
+                    pm->pre = 2;
+                p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
+            }
             p->md_cc_ac_pos_c.clear();
             p->m_attack_clsn.clear();
             return 1;

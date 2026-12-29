@@ -53,6 +53,7 @@
 extern dCamera_c *g_camera;
 extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v);
 extern "C" void sound_set_range0(void);
+extern "C" void sound_set_range2(void);
 
 /* the events: COOP_WEV_CLASS on the boss's wid, arg[0] the code (G5's are 0xf0..0xff) */
 #define B2_HURT    0xb0 /* arg[1] part (Eyerok's hands 1, 2; else 0), arg[2] its HP after (s8), arg[3] B2_HURT_* */
@@ -801,8 +802,18 @@ static void coop_lv06_b2_down(dActor_c *a, CoopB2 *s) {
     if (!s->bump && ((daBombking_c *)a)->m_health > s->hp[0])
         coop_b2_kbo_force((daBombking_c *)a, s, s->hp[0]);
 }
+/* (x138) his fight's music, his m_music_layer3 (king_bob_omb.cpp: 1 from his first activation, his music begun at his
+   intro talk's end, till his defeat or his reset at home), in his snapshot's flags; his reset's clock and its flags */
+#define B2_SNAP_MUSIC 2
+#define B2_KBO_ALONE 200            /* BK_INACTIVE_MUSIC_FRAMES (tick_inactive: past it, his reset) */
+#define B2_KBO_AWAKE 0x10000002     /* BK_FLAGS_BASE | BK_FLAG_CLIP_RENDER (enter_activate's: his update off screen too) */
 /* toward his decider's place while he walks on his own (not in hands, not flying), and in a blast's knockback
-   (its console's then: its hops, its turns) */
+   (its console's then: its hops, its turns). (x138) At home, his fight's music his decider's: a player come while
+   it plays had the level's for the whole fight (his music begins at his intro talk's end alone, tick_intro_talk;
+   BoB 1 2J, BOT-S1's s1snd.2 on the l69: Luigi come 25 s in, the level's 43 s, till the King was beaten), now his
+   from his first snapshot, his clock on as at the end of a fight (his update off screen too); his reset at his
+   decider's, not before (our clock held: a reset of ours first, then a snapshot of before his decider's, gave the
+   music again), ours just after it (his next update: the music off, his HP, his intro again) */
 static void coop_lv06_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daBombking_c *g = (daBombking_c *)a;
     int st = coop_b2_kbo_st(g);
@@ -811,10 +822,27 @@ static void coop_lv06_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
         coop_b2_place(a, d, B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(KNOCKBACK)));
     if (st == B2_KST_KNOCKBACK)
         g->m_target_ang_y = g->m_angle.y; /* (his next hops that way, not his own random turn) */
-    if ((d[11] & B2_SNAP_INTRO) && st == B2_KST_INACTIVE && !g->m_intro_talked)
+    if (st != B2_KST_INACTIVE)
+        return;
+    if ((d[11] & B2_SNAP_INTRO) && !g->m_intro_talked)
         g->m_intro_talked = 1; /* (its intro was over before we came) */
+    if (!(d[11] & B2_SNAP_MUSIC)) {
+        if (g->m_music_layer3 == 1)
+            g->m_music_layer3_timer = B2_KBO_ALONE;
+        return;
+    }
+    g->m_music_layer3_timer = 0;
+    if (g->m_music_layer3 == 0) {
+        sound_set_range2();
+        Audio::load_and_set_music_layer3(NCS_BGM_BOSS);
+        g->m_music_layer3 = 1;
+        g->m_flags = B2_KBO_AWAKE;
+    }
 }
-static u8 coop_lv06_b2_flags(const dActor_c *a) { return ((const daBombking_c *)a)->m_intro_talked ? B2_SNAP_INTRO : 0; }
+static u8 coop_lv06_b2_flags(const dActor_c *a) {
+    const daBombking_c *k = (const daBombking_c *)a;
+    return (u8)((k->m_intro_talked ? B2_SNAP_INTRO : 0) | (k->m_music_layer3 == 1 ? B2_SNAP_MUSIC : 0));
+}
 #if COOP_DEBUG
 static void coop_lv06_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     (void)part;

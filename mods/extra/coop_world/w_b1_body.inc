@@ -2047,6 +2047,50 @@ static void coop_b1_fly_ready(daKpa_c *k, daPly_c *p) {
         m->curr_frame = (s32)(m->get_frame_count() << 12) - 1;
     }
 }
+/* ...and they fly side by side: the flight is at the same place for each (the arena's middle, then one path), all four drawn
+   in one another, on every console. The star's taker is drawn there, the others beside and behind him, by their aids: the
+   same picture everywhere. Their places are not touched, only what is drawn: just before it (fBase_c::before_render),
+   by a vtable of this package's (the players of the arena go with it), a copy of theirs but for that one */
+#define COOP_B1_VT        40 /* daPly_c's vtable, its slots copied (its own are its first) */
+#define COOP_B1_VT_BEFORE 10 /* fBase_c::before_render */
+typedef int (*CoopB1Before)(daPly_c *);
+static struct {
+    CoopB1Before before;
+    void *vt[COOP_B1_VT];
+} s_b1Fly;
+static s8 s_b1_beside[3][2] = {{65, -55}, {-65, -55}, {0, -110}}; /* (aside, ahead of him, in twos) */
+static int coop_b1_fly_drawn(daPly_c *p) {
+    const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
+    int r = s_b1Fly.before(p), a, k = 0, by = rt->fin >> 4 & 3;
+    FxVec3 at, off;
+    for (a = 0; a < COOP_MAX_PLAYERS && coop_world_player(a) != p; a++)
+        k += a != by;
+    if (r == 0 || a == by || k > 2 || !(rt->fin & 0x80) || (u32)p->m_state != (u32)&st_ending_fly)
+        return r;
+    at = p->m_pos;
+    off.x = s_b1_beside[k][0] * FX32_CONST(2);
+    off.y = 0;
+    off.z = s_b1_beside[k][1] * FX32_CONST(2);
+    vec3_rotate_y_and_translate(&p->m_pos, &at, p->m_angle.y, &off);
+    p->update_player_matrices();
+    p->m_pos = at;
+    return r;
+}
+static void coop_b1_fly_beside(void) {
+    int i, k;
+    for (i = 0; i < COOP_MAX_PLAYERS; i++) {
+        void **v;
+        if (g_players[i] == 0 || (v = *(void ***)(void *)g_players[i]) == s_b1Fly.vt)
+            continue;
+        if (s_b1Fly.before == 0) {
+            for (k = 0; k < COOP_B1_VT; k++)
+                s_b1Fly.vt[k] = v[k];
+            s_b1Fly.before = (CoopB1Before)v[COOP_B1_VT_BEFORE];
+            s_b1Fly.vt[COOP_B1_VT_BEFORE] = (void *)&coop_b1_fly_drawn;
+        }
+        *(void ***)(void *)g_players[i] = s_b1Fly.vt;
+    }
+}
 static void coop_b1_end(daKpa_c *k) {
     daPly_c *p = g_players[0], *e;
     daObjKey_c *s;
@@ -2066,8 +2110,10 @@ static void coop_b1_end(daKpa_c *k) {
                 coop_b1_send(k, COOP_B1_EV_END, &mask, 1);
             }
         }
-        if (coop_world_on())
+        if (coop_world_on()) {
             coop_b1_fly_ready(k, p);
+            coop_b1_fly_beside();
+        }
         return;
     }
     if (!(s_b1.grand & COOP_B1_END_TOLD))

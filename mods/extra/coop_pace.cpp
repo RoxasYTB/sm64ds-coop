@@ -1055,12 +1055,17 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    other block; WP-S's silver star's free marker; WP-H's Klepto's star; SYNC-FX's one-shot effects again and a
    copy's dive; the lean's pad at 8 cannot lose 8, its floor 4; the 24 within the rodata's end, aligned to 32, the
    arena at l62's): 32 and 28.
+   28 less in lean and 16 less in release for l69's 1572 bytes less before _dadd in lean and 1520 in release
+   (dead's transfer and pacing code out; the arrivals, sessions and joins of B, WP-B1, WP-B3, WP-B4 and G12; WP-C's
+   and WP-H's bosses; WP-S's stars and counters; WP-K's flowers, feathers and Yoshi's tongue; G5's doors, King
+   Bob-omb and wing feather; WP-L's mini-game block; G7a's Spinies; CINÉ-FIN's ending for every player; the lean's
+   pad down to its floor 4): 4 and 12.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

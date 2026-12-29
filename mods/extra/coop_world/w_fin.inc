@@ -49,12 +49,12 @@ void DC_FlushRange(const void *p, u32 n);
 namespace coop_fin {
 
 /* the four parts, by hero (the players who have the ending, by number); a script's player's line (by retail's
-   character: 0 Mario, 1 Luigi, 2 Wario, 3 Yoshi) is the hero's who has that part */
+   character: 0 Mario, 1 Luigi, 2 Wario, 3 Yoshi) is the hero's who has that part. One hero: Mario's, nobody else's; Yoshi's
+   in the cake, the one she calls from the door */
 #define COOP_FIN_SIDE 0 /* Yoshi's: by Peach's side, called by her twice */
-#define COOP_FIN_LEAD 1 /* Mario's: before her */
+#define COOP_FIN_LEAD (s_fin.n > 1) /* Mario's: before her */
 #define COOP_FIN_RIGHT 2 /* Luigi's */
 #define COOP_FIN_MIDDLE 3 /* Wario's */
-#define COOP_FIN_PART(type) (((type) + 1) & 3)
 #define COOP_FIN_PLAYERS 3 /* (a line's type up to there: a player's) */
 /* the players' script commands (daPly_c::run_command), the camera's and Peach's, the scripts' own */
 #define COOP_FIN_POSE  0
@@ -160,7 +160,7 @@ static struct {
     u8 *snd, *snd_end; /* what the sound memory had left (coop_fin_voices) */
 } s_fin;
 #define COOP_FIN_S_NEW    0
-#define COOP_FIN_S_RETAIL 1 /* one hero: the game's own (told all the same: coop_fin_alone) */
+#define COOP_FIN_S_RETAIL 1 /* out of a session: the game's own */
 #define COOP_FIN_S_ON     2
 #define COOP_FIN_S_BYE    3 /* the credits' farewell (coop_fin_bye) */
 
@@ -215,7 +215,9 @@ static struct CoopFinScript {
     {COOP_FIN_A_STILL, s_fin_steps + 10}, {COOP_FIN_A_AMAZED, s_fin_steps + 13},
     {COOP_FIN_A_VICTORY, s_fin_steps + 14}, {COOP_FIN_A_SHY, s_fin_steps + 16},
 };
-static s16 s_fin_land[COOP_MAX_PLAYERS] = {-96, 96, -288, 288}; /* where each lands: retail's places */
+#define COOP_FIN_LAND_X 96 /* (retail's Mario's) */
+static s16 s_fin_land[COOP_MAX_PLAYERS] = {-COOP_FIN_LAND_X, COOP_FIN_LAND_X, -288, 288}; /* where each lands: retail's places (one
+                                                      hero: before the door, coop_fin_list) */
 /* what each character does of himself: the lean he waits his kiss in is Mario's (his file fits them all); measured on the
    models at her kiss's 45th frame, as retail's Mario is: her lips on the tip of his nose, hers clear of it */
 static struct CoopFinOwn {
@@ -453,9 +455,10 @@ static void coop_fin_list(int mask, int take) {
         if (k == take)
             s_fin.take = (u8)h;
         s_fin.aid[h] = (u8)k;
-        s_fin.ch[h] = s_fin.slot[h] = (u8)((k == s_fin.me ? g_players[0]->create_param : rt->peers[k].character) & 3);
+        s_fin.ch[h] = s_fin.slot[h] = (u8)((k == s_fin.me ? g_players[0]->m_character : rt->peers[k].hatCharacter) & 3);
         s_fin.id[h] = k == s_fin.me ? 0 : 0xffffffff;
     }
+    s_fin_land[0] = s_fin.n == 1 ? 0 : -COOP_FIN_LAND_X;
 }
 /* their actors: ours, the ones the script had born for its first frame, new ones for the others */
 static void coop_fin_born(void) {
@@ -550,6 +553,13 @@ static void coop_fin_line(u8 *d, int h, int kiss) {
 #define COOP_FIN_NAMES 5 /* (tools/add_coop_messages.py: "Mario!", "Luigi!", "Wario!") */
 #define COOP_FIN_TO_YOU 15 /* the dialog's "...and it's all thanks to you!", "grâce à toi" in French */
 #define COOP_FIN_THANKS 11 /* (tools/add_coop_messages.py: the same to them all, "grâce à vous") */
+#define COOP_FIN_TO_ONE 21 /* (the same to one hero: "grazie al tuo aiuto") */
+#define COOP_FIN_THANK_ALL 16 /* "Thank you all!" */
+#define COOP_FIN_SPECIAL 17 /* "We have to do something special for you...", "Listen...", "Let's bake a delicious cake...": to one, */
+#define COOP_FIN_ONE_BY  9  /* that much lower (the game's own lines for a Yoshi alone, never shown) */
+#define COOP_FIN_NOBODY  140 /* the wake-up, to one hero: the brothers are there by that frame (retail's) */
+#define COOP_FIN_SOONER  110
+#define COOP_FIN_FOR_HEROES 20 /* "...for my heroes..." */
 #define COOP_FIN_NAME(h) ((u8)(s_fin.ch[h] == PLAYER_CHAR_YOSHI ? COOP_FIN_YOSHI : COOP_FIN_NAMES + s_fin.ch[h]))
 static void coop_fin_when(u8 *d, int first, int last) { /* a line's frames */
     d[2] = (u8)first, d[3] = (u8)(first >> 8), d[4] = (u8)last, d[5] = (u8)(last >> 8);
@@ -567,10 +577,11 @@ static u8 *coop_fin_call(u8 *d, int h, int at) {
 static void coop_fin_copy(const u8 *s) {
     u8 *d = s_fin_buf + COOP_FIN_LINE;
     int fall = s == s_cutscene_ending_mario_fall, close = s == s_cutscene_ending_mario_land_closeup, kiss = s == s_cutscene_ending_kiss;
-    int talk = s == s_cutscene_ending_dialog;
+    int talk = s == s_cutscene_ending_dialog, cake = s == s_cutscene_ending_cake_for_mario, wake = s == s_cutscene_ending_peach_wakeup;
+    int one = s_fin.n == 1;
     int ours = fall || close || s == s_cutscene_ending_mario_land || s == s_cutscene_ending_mario_land_hold, i, h;
-    if (s == s_cutscene_ending_peach_wakeup || s == s_cutscene_ending_cake_for_mario)
-        coop_fin_clip(0, s == s_cutscene_ending_cake_for_mario);
+    if (wake || cake)
+        coop_fin_clip(0, cake);
     if (talk) {
         coop_fin_clip(0, COOP_FIN_BEFORE);
         d = coop_fin_call(d, 0, COOP_FIN_CALL_1);
@@ -580,12 +591,12 @@ static void coop_fin_copy(const u8 *s) {
     if (!kiss || s_fin.all)
         for (; *s != 0; s += *s) {
             int type = s[1], player = type <= COOP_FIN_PLAYERS;
-            h = COOP_FIN_PART(type);
+            h = (type + (s_fin.n > 1 || cake)) & 3;
             if (fall && (s[4] | s[5]) == 0)
                 continue;
             if (!player && s_fin.state == COOP_FIN_S_BYE)
                 continue;
-            if (kiss && (s[2] < COOP_FIN_ALL || type == COOP_FIN_PEACH || (player && s[6] != COOP_FIN_POSE)))
+            if (kiss && (s[2] < COOP_FIN_ALL || (type == COOP_FIN_PEACH && !one) || (player && s[6] != COOP_FIN_POSE)))
                 continue;
             if (player ? ours || h >= s_fin.n : type == COOP_FIN_CAMERA && s[6] == COOP_FIN_CAM_BEHIND)
                 continue;
@@ -594,17 +605,31 @@ static void coop_fin_copy(const u8 *s) {
             if (player)
                 coop_fin_line(d, h, kiss);
             if (close && type == COOP_FIN_CAMERA) {
-                i = s_fin_land[s_fin.take] - s_fin_land[COOP_FIN_LEAD];
+                i = s_fin_land[s_fin.take] - COOP_FIN_LAND_X;
                 coop_fin_shift(d + 7, i);
                 coop_fin_shift(d + 13, i);
             }
             if (type == COOP_FIN_MESSAGE && (s[6] == COOP_FIN_YOSHI || s[6] == 0xc))
                 d[6] = COOP_FIN_NAME(0);
             if (type == COOP_FIN_MESSAGE && s[6] == COOP_FIN_TO_YOU)
-                d[6] = COOP_FIN_THANKS;
-            if (type == COOP_FIN_SOUND && !s_fin.named && s_fin.ch[0] != PLAYER_CHAR_YOSHI && s[7] == 1 && (s[6] == 0x06 || s[6] == 0x12))
+                d[6] = one ? COOP_FIN_TO_ONE : COOP_FIN_THANKS;
+            if (one) {
+                for (i = 2; wake && i <= 4; i += 2) { /* (nobody runs in: she wakes that much earlier) */
+                    int f = s[i] | s[i + 1] << 8;
+                    if (f >= COOP_FIN_NOBODY && f != 0xffff)
+                        d[i] = (u8)(f - COOP_FIN_SOONER), d[i + 1] = (u8)((f - COOP_FIN_SOONER) >> 8);
+                }
+                if ((type == COOP_FIN_MESSAGE && s[6] == COOP_FIN_THANK_ALL) || (type == COOP_FIN_SOUND && s[7] == 1 && s[6] == 0x0c) ||
+                    (type == COOP_FIN_PEACH && s[6] == COOP_FIN_PEACH_ANIM && s[7] == COOP_FIN_P_NOTICE))
+                    continue;
+                if (type == COOP_FIN_MESSAGE && s[6] >= COOP_FIN_SPECIAL && s[6] <= COOP_FIN_FOR_HEROES)
+                    d[6] = s[6] == COOP_FIN_FOR_HEROES ? COOP_FIN_NAME(0) : (u8)(s[6] - COOP_FIN_ONE_BY);
+                if (type == COOP_FIN_SOUND && s[7] == 1 && s[6] == 0x11)
+                    d[6] = 0x12; /* (his name, as at the door) */
+            }
+            if (type == COOP_FIN_SOUND && !s_fin.named && s_fin.ch[0] != PLAYER_CHAR_YOSHI && s[7] == 1 && (d[6] == 0x06 || d[6] == 0x12))
                 continue; /* (no room for her voice: the name is only written) */
-            if (talk && type == COOP_FIN_PEACH && s[7] == COOP_FIN_P_STEP_UP) {
+            if (talk && type == COOP_FIN_PEACH && s[7] == COOP_FIN_P_STEP_UP && !one) {
                 coop_fin_when(d, COOP_FIN_CALL_1, COOP_FIN_CALL_1);
                 d[7] = COOP_FIN_P_NOTICE;
             }
@@ -656,16 +681,6 @@ static void coop_fin_tell(void) {
     if (coop_is_active()) /* (else the link is gone: nobody waits for anybody any more) */
         *(u32 *)(void *)coop_send_enemies() =
             COOP_FIN_TOLD(s_fin.step, s_fin.wait != 0 ? 0 : g_kuppa_script_frame + 1) | s_fin.aid[s_fin.take] << 26 | s_fin.mask << 28;
-}
-/* one hero: the game's own scripts, told from here, by their places in the scene (another, the credits' end: nothing) */
-static void coop_fin_alone(const u8 *s) {
-    int k;
-    for (k = 0; k < COOP_FIN_N_CAKE; k++)
-        if (s_fin_scene[k] == s) {
-            s_fin.step = (u8)(k + 1);
-            coop_fin_tell();
-            return;
-        }
 }
 /* aid a's, as he told it (two consoles: the other's) */
 static u32 coop_fin_told(int a) {
@@ -754,7 +769,7 @@ static void coop_fin_face(const u8 *s, int frame) {
     for (h = 0; h < s_fin.n; h++) {
         daPly_c *p = coop_fin_who(h);
         if (p == 0 || s_fin.ch[h] != PLAYER_CHAR_YOSHI ||
-            !(s_fin.all ? h != COOP_FIN_SIDE && (h != COOP_FIN_LEAD || frame >= COOP_FIN_ALL + 26) /* (turned to us) */
+            !(s_fin.all ? (h == COOP_FIN_LEAD ? frame >= COOP_FIN_ALL + 26 /* (turned to us) */ : h != COOP_FIN_SIDE)
                         : on && h == s_fin.take)) {
             s_fin.tilt[h] = 0;
             continue;
@@ -807,7 +822,7 @@ static void coop_fin_fall(int frame, int land) {
    back from there with no file of its own: at the close view's first frame */
 #define COOP_FIN_HOLD_TURN 10
 static void coop_fin_give(int frame, int close) {
-    int t = s_fin.take, right = t == COOP_FIN_RIGHT || (t == COOP_FIN_SIDE && s_fin.n <= COOP_FIN_RIGHT), h, a;
+    int t = s_fin.take, right = t == COOP_FIN_RIGHT || (t == COOP_FIN_SIDE && s_fin.n == COOP_FIN_RIGHT), h, a;
     for (h = 0; h < s_fin.n; h++) {
         a = 0;
         if (h == t) {
@@ -1139,22 +1154,21 @@ static void coop_fin_blend(int on) {
 #define COOP_FIN_LAND_Z 2000 /* (where they land; the ground there) */
 #define COOP_FIN_LAND_Y 790
 #define COOP_FIN_DOWN  30  /* (the landing script's frame) the first one lands */
-/* where hero h lands (alone: retail's Mario) */
-static s32 coop_fin_landed(int h) { return s_fin_land[s_fin.n == 1 ? COOP_FIN_LEAD : h] << 12; }
-/* what the heroes' own bodies do not make here: the dust they land in, the sparkles of the cap thrown in the last view (alone:
-   the kiss script's end; a Yoshi there has none) */
+/* where hero h lands */
+static s32 coop_fin_landed(int h) { return s_fin_land[h] << 12; }
+/* what the heroes' own bodies do not make here: the dust they land in, the sparkles of the cap thrown in the last view (a
+   Yoshi there has none) */
 static void coop_fin_sparks(int step, int f) {
     int h;
     for (h = 0; h < s_fin.n && step == COOP_FIN_N_LAND; h++)
         if (f == COOP_FIN_DOWN + coop_fin_turn_of(h) * (COOP_FIN_APART / COOP_FIN_FALL))
             ParticleFx::EffectSystem::new_simple(PTCL_GROUND_PUFF, coop_fin_landed(h), FX32_CONST(COOP_FIN_LAND_Y + 25), FX32_CONST(COOP_FIN_LAND_Z));
-    if (f == COOP_FIN_ALL + COOP_FIN_CRY - COOP_FIN_POSED && (s_fin.n == 1 ? step == COOP_FIN_N_KISS : step == COOP_FIN_N_ALL && s_fin.ch[COOP_FIN_LEAD] != PLAYER_CHAR_YOSHI))
+    if (f == COOP_FIN_ALL + COOP_FIN_CRY - COOP_FIN_POSED && step == COOP_FIN_N_ALL && s_fin.ch[COOP_FIN_LEAD] != PLAYER_CHAR_YOSHI)
         ParticleFx::EffectSystem::new_simple(PTCL_ED_KISS_THROW, FX32_CONST(-100), FX32_CONST(928 + 80), FX32_CONST(800));
 }
 /* that script's lines for the two at that frame; or, passed over, those of one frame it had left (their places and gestures) */
 static void coop_fin_lines(int frame, int left, int star) {
-    u8 *l = s_fin.n == 1 || s_fin.step == 1 ? s_fin_scene[s_fin.step - 1] : s_fin_buf + COOP_FIN_LINE; /* (one hero: the game's own;
-                                                                              the fall's copy: without its first frame) */
+    u8 *l = s_fin.step == 1 ? s_fin_scene[0] : s_fin_buf + COOP_FIN_LINE; /* (the fall's copy: without its first frame) */
     for (; *l != 0; l += *l) {
         int first = (s16)(l[2] | l[3] << 8), last = (s16)(l[4] | l[5] << 8);
         if ((l[1] != COOP_FIN_PEACH && l[1] != COOP_FIN_STAR) || (left ? first != last || first < frame : first > frame || (last >= 0 && last < frame)))
@@ -1222,8 +1236,7 @@ static void coop_fin_see(void) {
         s_fin.step++;
         s_fin.all = s_fin.step == COOP_FIN_N_ALL;
         s_fin_seen.next = s_fin.all ? COOP_FIN_ALL : 0;
-        if (s_fin.n > 1)
-            coop_fin_copy(s_fin_scene[s_fin.step - 1]);
+        coop_fin_copy(s_fin_scene[s_fin.step - 1]);
     }
     n = f == 0 ? s_fin_seen.next == 0 : f + COOP_FIN_LAG - s_fin_seen.next; /* (f: their frame + 1; 0: they wait at its first) */
     if (f != 0 && n > -3 && n < 5)
@@ -1232,9 +1245,9 @@ static void coop_fin_see(void) {
         f = s_fin_seen.next++;
         coop_fin_lines(f, 0, step <= COOP_FIN_N_STAR);
         coop_fin_sparks(step, f);
-        if (step == COOP_FIN_N_KISS && s_fin.n > 1)
+        if (step == COOP_FIN_N_KISS)
             coop_fin_her(peach, f);
-        if (step == COOP_FIN_N_ALL)
+        if (step == COOP_FIN_N_ALL && s_fin.n > 1)
             coop_fin_home(peach, f - COOP_FIN_ALL);
         if (n > 1)
             peach->behavior(); /* (each frame passed over; this one's: the game's) */
@@ -1266,15 +1279,14 @@ static void coop_fin_frame(void) {
     if (s_fin.state == COOP_FIN_S_NEW) {
         int fin = rt != 0 ? rt->fin : 0;
         s_fin.state = COOP_FIN_S_RETAIL;
-        if (!(fin & 0x80) || (fin & (fin - 1) & 15) == 0 || !(fin >> (rt->localAid & 3) & 1))
-            s = 0;
+        if (!(fin & 0x80) || !(fin >> (rt->localAid & 3) & 1))
+            return;
         if (s == s_cutscene_end_waving) {
             s_fin.state = COOP_FIN_S_BYE;
             coop_fin_bye(fin);
             g_kuppa_script_frame = 0;
             g_running_kuppa_script = s_fin_buf;
-        } else if (s != s_cutscene_ending_mario_fall && rt != 0)
-            coop_fin_list(1 << (rt->localAid & 3), rt->localAid & 3);
+        }
         if (s != s_cutscene_ending_mario_fall)
             return;
         coop_fin_cast(fin);
@@ -1288,11 +1300,8 @@ static void coop_fin_frame(void) {
         coop_fin_keep();
         return;
     }
-    if (s_fin.state != COOP_FIN_S_ON) {
-        if (s_fin.n != 0)
-            coop_fin_alone(s);
+    if (s_fin.state != COOP_FIN_S_ON)
         return;
-    }
     if (s_fin.wait != 0)
         g_kuppa_script_frame = 0; /* (coop_fin_hold) */
     if (s != s_fin_buf) { /* a script's first frame */
@@ -1315,14 +1324,15 @@ static void coop_fin_frame(void) {
         coop_fin_fall(g_kuppa_script_frame, s == s_cutscene_ending_mario_land);
     if (s == s_cutscene_ending_mario_land_hold || s == s_cutscene_ending_mario_land_closeup)
         coop_fin_give(g_kuppa_script_frame, s == s_cutscene_ending_mario_land_closeup);
-    if (s == s_cutscene_ending_mario_to_peach && g_kuppa_script_frame < COOP_FIN_THERE && s_fin.ch[COOP_FIN_SIDE] == PLAYER_CHAR_WARIO &&
+    if (s == s_cutscene_ending_mario_to_peach && g_kuppa_script_frame < COOP_FIN_THERE && s_fin.n > 1 && s_fin.ch[COOP_FIN_SIDE] == PLAYER_CHAR_WARIO &&
         (p = coop_fin_who(COOP_FIN_SIDE)) != 0) /* (straight ahead) */
         p->m_horz_speed = (p->m_pos.z - (COOP_FIN_THERE_Z << 12)) / (COOP_FIN_THERE - (int)g_kuppa_script_frame);
     if (s == s_cutscene_ending_peach_wakeup && g_kuppa_script_frame == COOP_FIN_BEHIND && (p = coop_fin_who(COOP_FIN_RIGHT)) != 0)
         p->m_pos.z += s_fin_own[s_fin.ch[COOP_FIN_RIGHT]].back << 12;
     if (s == s_cutscene_ending_kiss && s_fin.all) {
         int f = g_kuppa_script_frame - COOP_FIN_ALL;
-        coop_fin_home(CutsceneScript::find_demo_actor(COOP_FIN_PEACH), f);
+        if (s_fin.n > 1) /* (one hero: the game's own line) */
+            coop_fin_home(CutsceneScript::find_demo_actor(COOP_FIN_PEACH), f);
         coop_fin_fov(0, 0x60);
         if (f == COOP_FIN_CRY - COOP_FIN_POSED && s_fin.ch[COOP_FIN_LEAD] != PLAYER_CHAR_MARIO) /* (Mario's: the game's) */
             coop_fin_say(COOP_FIN_LEAD, COOP_FIN_V_THROW);

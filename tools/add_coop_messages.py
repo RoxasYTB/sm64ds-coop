@@ -29,6 +29,16 @@ HEROES = ("Mario", "Luigi", "Wario")
 # line never shown (11, empty in French); "grâce à toi" in French only, the others' fit them all ("euer", "vostro"...)
 THANKS = 11
 TO_ALL = {"frn": "... et ceci grâce à vous!"}
+# with one hero, to him alone: the same (21, a line never shown), then the game's own lines for a Yoshi alone, never shown
+# (8 to 10: "We have to do something special for you...", "Listen...", "Let's bake a delicious cake..."), where they are
+# empty, in English or name Yoshi
+TO_ONE = {
+    "eng": {21: "...and it's all thanks to you!"},
+    "frn": {21: "... et ceci grâce à toi!", 8: "Tu mérites une récompense... ", 9: "Alors...", 10: "préparons un délicieux gâteau... "},
+    "gmn": {21: "...und das ist allein dein Verdienst!", 10: "lass uns einen leckeren Kuchen backen..."},
+    "itl": {21: "... grazie al tuo aiuto!", 8: "Dobbiamo farti un regalo...", 9: "Che ne dici...", 10: "di una deliziosa torta?"},
+    "spn": {21: "... ¡y todo gracias a ti!"},
+}
 
 def main():
     ORIG.mkdir(parents=True, exist_ok=True)
@@ -45,6 +55,8 @@ def main():
             # game (coop_world/w_fin.inc); over lines never shown
             msgs[5 + k] = dict(msgs[4], index=5 + k, text=msgs[4]["text"].replace("Yoshi", hero))
         msgs[THANKS] = dict(msgs[15], index=THANKS, text=TO_ALL.get(lang, msgs[15]["text"]))
+        for k, t in TO_ONE[lang].items():
+            msgs[k] = dict(msgs[15], index=k, text=t)
         for t in TEXT.get(lang, TEXT["eng"]):
             msgs.append({"index": len(msgs), "info_hex": "96000300", "text": t})
         inf = bytearray.fromhex(doc["inf_header_hex"])
@@ -54,6 +66,7 @@ def main():
         back = MB.parse_bank(out, name)["messages"]
         assert back[680]["text"] == START_Q[lang]
         assert [m["text"].strip("¡!") for m in back[5:8]] == list(HEROES), back[5:8]
+        assert all(back[k]["text"] == t for k, t in TO_ONE[lang].items())
         assert back[THANKS]["text"] == TO_ALL.get(lang, back[15]["text"]) and back[THANKS]["info_hex"] == back[15]["info_hex"]
         assert [m["text"] for m in back[-2:]] == [m["text"] for m in msgs[-2:]], back[-2:]
         dst = DIR / name

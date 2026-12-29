@@ -199,11 +199,13 @@ static u32 wpl_d(const dActor_c *a, int aid) {
 }
 /* (the classes' want, its decider's, the core's scan) a member new in the
    level: told that ours decides it, and its snapshot with it (each platform
-   every WPL_TELL, one every WPL_TELL_GAP); our player off it: handed to a nearer
-   player's console, about as COOP_WCF_NEAREST would (not while our player rides it:
-   the first rider holds until it leaves); then its snapshot's turn: now if
-   key (its discrete state) changed since the last one, else every
-   WPL_BUSY frames while busy, WPL_IDLE at rest */
+   every WPL_TELL, one every WPL_TELL_GAP); our player off it, the authority's own
+   alone: handed to a nearer player's console, as the core's nearest rule
+   (coop_w_scan, B's x1) from its one view, a quarter nearer and COOP_WHYST_MIN,
+   none in a session's COOP_WARRIVE window (not while our player rides it: the
+   first rider holds until it leaves); then its snapshot's turn: now if key
+   (its discrete state) changed since the last one, else every WPL_BUSY frames
+   while busy, WPL_IDLE at rest */
 static int wpl_want(const dActor_c *a, int key, int busy) {
     CoopWid w = coop_world_wid(a);
     u32 m = coop_world_members(), dm, db = 0xffffffffu, d;
@@ -246,7 +248,15 @@ static int wpl_want(const dActor_c *a, int key, int busy) {
                     b = j;
                 }
             }
-        if (b >= 0 && db < dm - (dm >> 3) /* (an eighth nearer) */ && dm - db > (u32)COOP_WHYST_MIN) {
+        /* (WP-L 29/12, the coordinator's from B's x1) each decider handed its own on from its own copy: two copies
+           over 300 apart, each nearer the other console's player, could go back and forth at each pass, and a giver
+           sends no snapshot (the core's Bob-omb did 16 in BoB 7 4J, BOT-NAV's l66s2). The authority alone now, its own
+           alone, from its one view: a guest that decides only sends, and one handed on comes back by a ride alone
+           (wpl_frame's claim, the first rider holds). None in a session's first COOP_WARRIVE frames, as the core's
+           (its newcomer's copy as its level made it; the tell above sends ours first). None nearer: db stays
+           0xffffffff, never under three quarters of dm */
+        if (s_w.auth == me && (u32)s_w.s.F - 2 >= COOP_WARRIVE && db < dm - (dm >> 2) /* (a quarter nearer) */ &&
+            dm - db > (u32)COOP_WHYST_MIN) {
             coop_world_give(w, (u8)b); /* (its player is the nearer: its console decides from now) */
             WPL_ST(2);
             return 0;

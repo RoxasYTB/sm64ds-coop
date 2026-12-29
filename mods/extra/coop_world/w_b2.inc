@@ -1638,9 +1638,24 @@ static void coop_b2_kk_vanish(daKuriKing_c *g) {
     g->m_timer = B2_KK_DEFEAT_WAIT_FRAMES;
     g->m_sub_state = B2_KK_DEFEAT_SPAWN_KEY;
 }
+/* (x131) his talker p now, in a gone one's place: ours, his defeat talk over (its box never ours: MESSAGE would
+   wait on our talk for good, HOLD_SUB on that member's end, never coming); a puppet's, held as its own till its
+   console's end (out at once there: coop_b2_kk) */
+static void coop_b2_kk_gone(daKuriKing_c *g, daPly_c *p) {
+    g->m_talk_player = p;
+    if (p == g_players[0] && g->m_state == B2_KK_DEFEAT &&
+        (g->m_sub_state == B2_KK_DEFEAT_MESSAGE || g->m_sub_state == B2_HOLD_SUB))
+        g->m_sub_state = B2_KK_DEFEAT_CLEAR;
+}
 static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
     daPly_c *ours = g_players[0], *p;
     u8 me1 = (u8)(coop_world_me() + 1), was = s->cine;
+    /* (x131) his talker gone (a member's body parked here, never run again: not ours, no puppet): the authority's
+       player (x113's). Held for that member's box, he stood beaten for good, no key */
+    if (g->m_talk_player != 0 && g->m_talk_player != ours && !coop_b2_puppet(g->m_talk_player)) {
+        coop_b2_kk_gone(g, coop_b2_ply(coop_world_authority()));
+        s->hold = 0;
+    }
     /* his talks with our player: out */
     if (g->m_state == B2_KK_INTRO_TALK_END && g->m_talk_player == ours && !(s->sent & B2_SENT_INTRO)) {
         coop_b2_send(s->wid, B2_TALK, B2_TALK_INTRO, 0, 0);
@@ -1665,7 +1680,9 @@ static void coop_b2_kk(daKuriKing_c *g, CoopB2 *s) {
     /* his defeat: his last hit's player talks to him (the camera rule), a puppet past its box; ours with a
        puppet nearer: retail's start for our player (his update's asks that puppet: refused) */
     if (g->m_state == B2_KK_KNOCKBACK && g->m_size_index == 0 && g->m_walk_speed == 0 && g->m_anm_model.finished()) {
-        p = coop_b2_ply(s->by);
+        p = coop_world_player(s->by);
+        if (p == 0) /* (x131) its console gone: the authority's (else ours, on every console: each its own talk) */
+            p = coop_b2_ply(coop_world_authority());
         if (coop_b2_puppet(p))
             ;
         else if (ours != 0 && coop_b2_puppet(g->closest_player()) && ours->start_talk(*g, 1))
@@ -1796,5 +1813,14 @@ static void coop_lv45_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 #endif
 static CoopB2Ops s_lv45_b2_ops = {PROFILE_KURIKING, B2_KK, 1, coop_lv45_b2_hp, coop_lv45_b2_step, coop_lv45_b2_down,
                                coop_lv45_b2_event, coop_lv45_b2_take, 0, B2_TEST(coop_lv45_b2_test)};
-B2_LEVEL(45, SUBLEVEL_EX_MARIO, PROFILE_KURIKING, s_lv45_b2_ops)
+/* (x131) the last other member gone (no session: coop_b2_frame_with goes at once, no step), our first frame alone:
+   his talker gone is our player, his defeat talk over, as his step does in a session (x113's) */
+static void coop_lv45_b2_fw(CoopB2 *s, const CoopB2Ops *o) {
+    daKuriKing_c *g;
+    if (s->kind != 0 && !coop_world_on() && (g = (daKuriKing_c *)dActor_c::find_with_id(s->uid)) != 0 &&
+        g->actor_id_value == PROFILE_KURIKING && g->m_talk_player != 0 && g->m_talk_player != g_players[0])
+        coop_b2_kk_gone(g, g_players[0]);
+    coop_b2_frame_with(s, o);
+}
+B2_LEVEL_FW(45, SUBLEVEL_EX_MARIO, PROFILE_KURIKING, s_lv45_b2_ops, coop_lv45_b2_fw)
 #pragma section coop_lv45 end

@@ -1315,8 +1315,9 @@ void coop_player_apply_fx(daPly_c *p);
    offers it a climb (coop_cc_mark: a copy marks no object), so its tree is the one at its owner's place
    (st_climb_main puts it there, Wario 16 off), from the trees' own lists (tree.cpp, ov002 as the player's code:
    the colliders' list holds none yet, the trees run after the players), its collider lent to it for that call.
-   Not here: the leaves of the 14 frames after it takes a tree above its quarter (st_climb_init's
-   m_jump_combo_timer) */
+   And the leaves of the frames after it takes a tree above its quarter (st_climb_init's m_jump_combo_timer, 15
+   frames from its grab's PLAYER_ANIM_TREE_START: its first 15, a headstand's climb none, as retail's). SL 5 2P
+   (BOT-NAV, l66): its grab's snow (186) at its owner's console alone, 0.5 s (x79) */
 #include "engine/collision/hitbox_position.h"
 struct CoopTreeNode { /* (tree.cpp's TreeNode) */
     FxVec3 pos;
@@ -1328,8 +1329,13 @@ extern CoopTreeNode *s_tree_list_by_variant[5]; /* (tree.cpp: its trees, by vari
 extern daPly_c::MachineState st_climb;
 static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
     CoopTreeNode **l, *n;
-    if (t->st != (u32)&st_climb || t->anim == PLAYER_ANIM_TREE_START || p->m_speed.y == 0)
-        return; /* (PLAYER_ANIM_TREE_START: its grab step) */
+    if (t->st != (u32)&st_climb)
+        return;
+    if (t->anim == PLAYER_ANIM_TREE_START) { /* (its grab step: its leaves in its first 15 frames, x79) */
+        if (t->afr >= 15 << 4)
+            return;
+    } else if (p->m_speed.y == 0) /* (then its moves) */
+        return;
     for (l = s_tree_list_by_variant; l != s_tree_list_by_variant + 5; l++)
         for (n = *l; n != 0; n = n->next)
             if ((((u32)(n->clsn.pos.x - t->x + FX32_CONST(32))) | (u32)(n->clsn.pos.z - t->z + FX32_CONST(32))) >> 18 == 0) {

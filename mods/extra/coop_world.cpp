@@ -753,6 +753,9 @@ static void coop_w_alone_born(void) {
     while ((a = dActor_c::next_after(a)) != 0)
         if (!a->should_be_killed && (a->create_param & 15) != 8 && (l = coop_wdyn_line(a->actor_id_value, a->create_param)) != 0 &&
             l->born == coop_wdyn_item_born && (a->actor_id_value != PROFILE_OBJ_MARIO_CAP || !((daObjMarioCap_c *)a)->m_taken)) {
+            if (s_wd.annN >= COOP_WDYN_ANN) /* (x181, WP-B1 29/12) more than 8 alive, the ring full: x158's drain, its
+                oldest told as the queue has room (a block's 10 coins: the 9th and 10th were never told to the newcomer) */
+                coop_wdyn_ann_out();
             if ((d = a->m_death_table_id) == -1) {
                 if ((u32)(a->actor_id_value - PROFILE_COIN) < 3u) /* (x136, its end: a coin's copy starts its own 210
                     frames, coin.cpp's init; ours the same now, both blink and go together, its DESPAWN with its copy's

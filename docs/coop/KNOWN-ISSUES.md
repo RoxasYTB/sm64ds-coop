@@ -9,8 +9,12 @@ What we know is still wrong or limited. For the rest, see the
   a moment before it catches up.
 - The host switching off ends the game for everyone: a DS game cannot pass the
   host role to another console.
-- The other players do not see the ending of someone who finishes the game while
-  they are in another level.
+- Only the players who are in the last fight are in the ending. In front of the
+  castle, the others see it and keep playing. Inside the castle, or in another
+  level, they do not see it.
+- The short scene for your first cap, and the hints the first time you get a power,
+  do not play while someone else is in your level: the level would have to stop for
+  everyone.
 - "Saved" shows before the save is on the cartridge. Wait about 2 seconds before
   you turn the console off. The previous save stays valid.
 

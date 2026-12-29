@@ -69,8 +69,10 @@ static CoopWTakeMine *coop_wtake_mine(CoopWid w, int mk) {
    to its class's event (WP-K's caps: w_cap.inc) */
 extern "C" int coop_take_in(dActor_c *a, int aid); /* (mods/coin.cpp) */
 extern s8 num_red_coins(void); /* (d_s_stage_methods: every player's red coins here) */
+extern "C" int coop_wps_red_hud(void); /* (w_star.inc: the HUD's red coins, the set's when more) */
 extern short g_num_coins[]; /* (stage_scene.cpp: each player's coins, by its player number) */
-static u8 s_wtake_n; /* (WP-S 29/12) the last take played's red coin number (its arg[4]): coop_take_in's, coop_wps_red_next */
+static const CoopWorldEv *s_wtake_e; /* (WP-S 29/12) the take playing (coop_wtake_class): coop_take_in's, coop_wps_red_next (its red
+                                        coin's number, arg[4]; x192: the coin into our set) */
 /* our coins once our take of a stands (its event's arg[2-3]): a coin's 1, 2 or 5 more (yellow, red, blue);
    0xffff for what is not a coin */
 static u32 coop_wtake_cnt(const dActor_c *a) {
@@ -99,7 +101,7 @@ static void coop_wtake_class(const CoopWorldEv *e) {
                    verdict): its swallow pays it, as the base game's (coop_world_egg). Paid here, on_turn_into_egg killed
                    it under the mouth's pointer (kill_and_track_in_death_table: no actor's end clears m_obj_in_mouth),
                    and the swallow paid it again out of a freed actor */
-    s_wtake_n = e->arg[4]; /* (coop_take_in's: coop_wps_red_next) */
+    s_wtake_e = e; /* (coop_take_in's: coop_wps_red_next) */
     if (coop_take_in(a, e->arg[1]))
         return;
     c = coop_world_class(a->actor_id_value);
@@ -115,9 +117,12 @@ static void coop_wtake_ev(CoopWorldEv *e, CoopWid w, int verdict, int aid) {
     e->arg[1] = (u8)aid;
     *(u16 *)(e->arg + 2) = (u16)coop_wtake_cnt(coop_world_find(w)); /* (our coins after a take of ours, coop_wtake_class's:
                                                     a local event, arg + 2 at 6, aligned) */
-    sl = (u32)num_red_coins() + 1; /* (WP-S 29/12) a red coin's number here, collect_red_coin's after it (never past 8: a 9 stops
-                                      the game, w_star.inc): the one shown at the others with the take (coop_take_in), not
-                                      one from their counts (its blob before its take there: its count one past) */
+    sl = (u32)coop_wps_red_hud() + 1; /* (WP-S 29/12) a red coin's number here, collect_red_coin's after it (never past 8: a 9
+                                      stops the game, w_star.inc): the one shown at the others with the take (coop_take_in), not
+                                      one from their counts (its blob before its take there: its count one past). (x190) The
+                                      HUD's count, not num_red_coins(): the others' counters come on their blobs, held in a
+                                      session's first COOP_COIN_KEEP frames while ours of their coins is ahead (TTM 2J, x178:
+                                      Mario's 8 at Luigi's 0 for 10.9 s, his HUD at 8 from the set) */
     e->arg[4] = (u8)(sl > 8 ? 8 : sl);
 }
 /* a verdict (heard, or ours as the authority) */

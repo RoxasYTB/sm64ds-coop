@@ -351,9 +351,24 @@ extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins
    loser gives it back), a taker's count heard before its take, a coin taken here that was gone elsewhere before an
    arrival heard of it */
 static inline u32 coop_wps_red_cap(int n) { return n > 8 ? 8u : (u32)n; } /* (inline: G7b, 4 o less) */
-extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(num_red_coins()); }
-extern "C" u32 coop_wps_red_next(void) { return s_wtake_n; } /* (WP-S 29/12: coop_take_in's alone, in a take's play: its taker's
-                                                                number, its arg[4], w_take.inc) */
+extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(coop_wps_red_hud()); } /* (x190: the HUD's, w_take.inc) */
+/* (WP-S 29/12: coop_take_in's alone, in another's take of a red coin playing here: its taker's number, arg[4], w_take.inc)
+   x192 (BOT-NAV's bob6 4J on l69): that coin, gone from our screen now, goes into the set now with its taker, so our HUD
+   counts it and the 8th's star comes out as that coin goes, as at its taker's. Its taker's RED word (coop_wps_red_out,
+   11 o) travels behind its TAKE in the world's queue: 29 o of events a block, every other block, the queue on only once
+   every member acked it. At the 8th (the 7th's words still unacked, the star's after it) it came 134 to 151 vblanks after
+   the coin went at the three others (the lab at 8.5 vbl/s), their HUD at 7 till then, the star with it. The word still
+   comes: the same entry, nothing more (two takers: the lowest aid's, red_note's). Ours: our own collect's
+   (coop_wps_red_count); no aid (0xff): nothing */
+extern "C" u32 coop_wps_red_next(void) {
+    const CoopWorldEv *e = s_wtake_e;
+    daCoin_c *c = (daCoin_c *)coop_world_find(e->wid);
+    if (e->arg[1] < 4) {
+        coop_wps_red_note(e->wid | (u32)c->m_spawn_filter << 9 | (u32)e->arg[1] << 12, 0);
+        coop_wps_red_check(c->m_spawn_filter, c->m_area_id);
+    }
+    return e->arg[4];
+}
 /* (mods/power_meter.cpp: render_red_coins) the HUD's red coins: num_red_coins(), or our set's when more (the level's
    red coins every member took, emptied at a stage's change only). A session's end (coop_sync_end) parks the others'
    counts (g_num_players 1) till the next one starts: our own alone there (B 28/12, QA's Secret Aquarium 4J, BOT-S6's

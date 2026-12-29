@@ -208,8 +208,13 @@ static void coop_nols_world(s32 F) { /* (the core's view of the session, each fr
     for (k = 0; k < 4; k++)
         w.slot[k] = 255;
     w.slot[w.me] = 0;
-    for (k = 0; k < s_sync.nm; k++)
-        if (s_sync.m[k].endF < 0 && s_sync.m[k].started) {
+    for (k = 0; k < s_sync.nm; k++) /* (B 29/12, night review) one of the session we started over from (pre: a join, the world
+                                       going on) counts from our new frame 0, till its first record here, 10 frames at most
+                                       (one that left as we went over: no event of ours waits for it longer). Only the
+                                       started ones counted: at each join the first console over was alone a frame or four,
+                                       its world's session ended (coop_w_session_end): its events not acked by all gone for
+                                       good, its owners, its born ones' words, a held key or a boss's state with them */
+        if (s_sync.m[k].endF < 0 && (s_sync.m[k].started || (s_sync.m[k].pre && F < COOP_NS_VF))) {
             w.mask |= (u8)(1u << (s_sync.m[k].aid & 3));
             w.slot[s_sync.m[k].aid & 3] = s_sync.m[k].slot;
         }

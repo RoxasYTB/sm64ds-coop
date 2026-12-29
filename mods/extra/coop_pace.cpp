@@ -1041,12 +1041,16 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    20 less in lean and 12 more in release for l65's 236 bytes less before _dadd in lean and in release
    (dead's two functions in OV002, -612; B's owner turns, +116; WP-S's Star Sphere box and silver star dance, +104;
    SYNC-FX's and WP-S's first; the release's pad at 12 cannot lose 20, its floor 4): 12 and 24.
+   20 more in lean and 12 less in release for l66's 524 bytes more before _dadd in lean and in release
+   (WP-S's stars and silver stars told at the others, +212; WP-H's Hoot, +132; SYNC-FX's copies' effects, +108;
+   WP-K's snapshot room, +56; B's session end, +12; G7a's held star, +8; in the build 4 less than their sum;
+   B's bosses, G5's and WP-B1's in their overlays; the lean's pad at 12 cannot lose 12, its floor 4): 32 and 12.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

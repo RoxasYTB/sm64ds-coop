@@ -171,6 +171,11 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_KW_DEFEAT_START_TALK 0
 #define B2_KW_DEFEAT_SPAWN_STAR 3
 #define B2_KW_OFF_BACK 60 /* frames a remote pound waits for him to lie down here, then his HP at once */
+#define B2_KW_LEANING_IN 3
+#define B2_KW_SLAMMING_DOWN 5
+#define B2_KW_LIE_HURT 10    /* LIE_STEP_HURT_DONE (under it: lying, his rise his timer's or a squashed player's) */
+#define B2_KW_WARM 30        /* BTN_CHASE_WARMUP_FRAMES (his walk's frames before his chase, his fall) */
+extern AnimationFileRef g_battan_king_attack01_animation_file; /* (his fall's start: retail's s_battan_animation_files[5]) */
 /* Goomboss (daKuriKing_c, ov074) */
 #define B2_KK_INTRO_TALK 0
 #define B2_KK_INTRO_TALK_END 1
@@ -824,6 +829,13 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
             s->hold = 0;
         }
     }
+    /* a copy's falls and rises its decider's (coop_lv07_b2_take: his state in its snapshots), none of its own: his
+       chase (his fall at 400 from his front player) held under its warm-up within 600. Without, a newcomer's (Luigi
+       back after a fall) fell 2.9 s after Mario's each time, his boss dust (27) at one console alone 2.2-2.4 s
+       (BOT-NAV's wf1 2J, l64lean; x21) */
+    if (!coop_world_decides((const dActor_c *)b) && b->m_state == B2_KW_KING_WALKING &&
+        b->m_front_dist < FX32_CONST(600) && b->m_state_timer > B2_KW_WARM)
+        b->m_state_timer = B2_KW_WARM; /* (behavior counts it after his update: 30 there, no chase) */
     /* the camera rule: his star (born in his update, DEFEAT_SPAWN_STAR) his pounder's (another's: our camera as
        his update found it) */
     s->cine = b->m_state == B2_KW_DEFEATED ? coop_b2_tag(b->m_pounder, (u8)(coop_world_me() + 1)) : 0;
@@ -880,13 +892,32 @@ static void coop_lv07_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
 }
 static void coop_lv07_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daBtn_c *g = (daBtn_c *)a;
+    u32 st = d[11]; /* (his decider's state, coop_lv07_b2_flags) */
     (void)s;
-    if (g->m_state == B2_KW_KING_WALKING)
+    if (g->m_state == B2_KW_KING_WALKING) {
         coop_b2_place(a, d, 1);
-    if ((d[11] & B2_SNAP_INTRO) && g->m_state == B2_KW_WAITING && g->m_sub_state == B2_KW_INTRO_WAIT_PLAYER)
+        if (st - B2_KW_LEANING_IN <= B2_KW_SLAMMING_DOWN - B2_KW_LEANING_IN) { /* (his fall begun there: here now, as
+            update_king_walking's) */
+            g->m_anm_model.set_anim((BCAFile *)g_battan_king_attack01_animation_file.file_ptr, ANIM_PLAY_ONCE, FX32_ONE, 0);
+            g->m_state = B2_KW_LEANING_IN;
+        }
+    } else if (g->m_state == B2_KW_GETTING_UP && g->m_sub_state < B2_KW_LIE_HURT) {
+        /* lying: up once his decider is, past BTN_MIN_LIE_FRAMES (retail's flag his decider's: our own player's
+           squash under him here undone at the next snapshot, long before them) */
+        g->m_player_squashed = st == B2_KW_KING_WALKING;
+    }
+    if (st != B2_KW_WAITING && g->m_state == B2_KW_WAITING && g->m_sub_state == B2_KW_INTRO_WAIT_PLAYER)
         g->m_sub_state = B2_KW_INTRO_WAIT_MSG_CLOSE; /* (its intro was over before we came) */
 }
-static u8 coop_lv07_b2_flags(const dActor_c *a) { return ((const daBtn_c *)a)->m_state != B2_KW_WAITING ? B2_SNAP_INTRO : 0; }
+/* his snapshot's flags: his state (his intro over past WAITING), KING_WALKING while he gets up or a player
+   squashed under him has him up (BTN_MIN_LIE_FRAMES): a copy's rise */
+static u8 coop_lv07_b2_flags(const dActor_c *a) {
+    const daBtn_c *b = (const daBtn_c *)a;
+    u32 st = b->m_state;
+    if (st == B2_KW_GETTING_UP && (b->m_sub_state > B2_KW_LIE_HURT || b->m_player_squashed))
+        st = B2_KW_KING_WALKING;
+    return (u8)st;
+}
 #if COOP_DEBUG
 static void coop_lv07_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) { /* (his own pound by our player, lying) */
     daBtn_c *b = (daBtn_c *)a;

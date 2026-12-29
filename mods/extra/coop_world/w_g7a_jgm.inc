@@ -246,7 +246,6 @@ static void G7J(jgm_frame)(daJgm_c *j) {
 /* a Spiny, alive (each other frame): a new one named; ours (the authority's) its place kept for the stream, a copy
    kept to the authority's way */
 static void G7J(tgz_frame)(daTgz_c *t) {
-    dActor_c *l;
     int i;
     for (i = 0; i < COOP_G7A_TGZ_N && !(G7JS(tgz)[i].used && G7JS(tgz)[i].uid == t->unique_id); i++)
         ;
@@ -264,8 +263,8 @@ static void G7J(tgz_frame)(daTgz_c *t) {
     }
     if (G7JS(tgz)[i].seq == COOP_G7A_NOSEQ && G7JS(on) >= COOP_G7A_ON_WAIT)
         G7J(tgz_late)(i, t);
-    if (G7JS(tgz)[i].seq == COOP_G7A_NOSEQ || (l = coop_world_find(G7JS(tgz)[i].wid)) == 0)
-        return;
+    if (G7JS(tgz)[i].seq == COOP_G7A_NOSEQ)
+        return; /* (its Lakitu's wid a name only: its Spinies shared on once it is dead, x105 WP-B4 29/12) */
     if (coop_world_am_authority()) {
         G7JS(tgz)[i].mine = 1;
         coop_world_put_pos(t, G7JS(tgz)[i].pos);
@@ -276,7 +275,7 @@ static void G7J(tgz_frame)(daTgz_c *t) {
     }
 }
 /* each other frame, before the stage: the level's Lakitus and Spinies in one walk of the actor list (~800 nodes), then
-   each Spiny gone since told (dead here), unless its Lakitu is gone too (the level left: all its actors going) */
+   each Spiny gone since told (dead here), unless the level is left (g_next_sublevel: all its actors going) */
 static void G7J(frame)(void) {
     dActor_c *a;
     int i, k;
@@ -311,9 +310,8 @@ static void G7J(frame)(void) {
             continue;
         }
         G7JS(tgz)[i].used = 0; /* (gone) */
-        if (G7JS(tgz)[i].told || G7JS(tgz)[i].seq == COOP_G7A_NOSEQ || (a = coop_world_find(G7JS(tgz)[i].wid)) == 0 ||
-            !COOP_G7A_LIVE(a))
-            continue;
+        if (G7JS(tgz)[i].told || G7JS(tgz)[i].seq == COOP_G7A_NOSEQ || g_next_sublevel >= 0)
+            continue; /* (the level left: all its actors going; its Lakitu dead: its Spinies' deaths told still) */
         for (k = 0; k < 3 && G7JS(dead)[k].reps != 0; k++)
             ;
         G7JS(dead)[k].wid = G7JS(tgz)[i].wid; /* (four at once at most: else the last one's place) */
@@ -399,13 +397,13 @@ static void G7J(jugem_in)(int aid, const u8 *d, int len, s16 f) {
             return;
         w = (CoopWid)(d[1] | d[2] << 8);
         a = coop_world_find(w);
-        if (a == 0 || a->actor_id_value != PROFILE_JUGEM || coop_world_am_authority() || coop_world_authority() != aid)
-            return; /* (not the authority's word) */
+        if ((a != 0 && a->actor_id_value != PROFILE_JUGEM) || coop_world_am_authority() || coop_world_authority() != aid)
+            return; /* (not the authority's word; its Lakitu dead: its Spinies known here still guided) */
         if (d[3] >= COOP_G7A_LATE && d[3] != COOP_G7A_NOSEQ && (s = G7J(jgm_slot)(w)) >= 0 &&
             (g = d[3] - COOP_G7A_LATE + 1 > 126 ? 126 : d[3] - COOP_G7A_LATE + 1) > G7JS(jgm)[s].late)
             G7JS(jgm)[s].late = (u8)g; /* (ours from a handover on: past the authority's; 0..126, never NOSEQ) */
         if ((i = G7J(tgz_of)(w, d[3])) < 0 && (i = G7J(tgz_adopt)(w, d[3], d + 4)) == -1)
-            i = G7J(tgz_make)(a, w, d[3], d + 4);
+            i = a != 0 ? G7J(tgz_make)(a, w, d[3], d + 4) : -1; /* (a new one: from its Lakitu, alive) */
         if (i < 0)
             return; /* (its throw still to come here, dead here, or no room) */
         if ((t = G7J(tgz_actor)(i)) == 0 || (t->m_state != COOP_G7A_TGZ_SPIN && t->m_state != COOP_G7A_TGZ_WALK))

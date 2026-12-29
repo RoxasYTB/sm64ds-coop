@@ -1495,9 +1495,13 @@ int coop_puppet_behavior(daPly_c *p) {
            out of its credits (kill_player: the castle grounds, a life lost).
            Ours too: not Mario, it is out of the credits' script
            (coop_death_stays) and stands at each level's entrance on its own
-           health (HMC's end: 2). */
-        if (g_game_mode == GAME_MODE_CASTLE_FALL)
+           health (HMC's end: 2); not drawn there: the camera passes some of
+           them (CCM's cabin, BOT-S6's x145), and the pictures are Mario's */
+        if (g_game_mode == GAME_MODE_CASTLE_FALL) {
             g_player_health[p->m_player_no] = g_player_health[0] = 2176;
+            if (g_current_sublevel != SUBLEVEL_MAIN_CASTLE)
+                g_players[0]->m_opacity = 0; /* (its shadow with it: update_player_matrices) */
+        }
         return COOP_G7A_FREE(p); /* (the cutscene runs it) */
     }
     if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (!COOP_NOLS && coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))

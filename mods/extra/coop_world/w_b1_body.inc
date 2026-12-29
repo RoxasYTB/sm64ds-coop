@@ -2048,10 +2048,13 @@ static void coop_b1_fly_ready(daKpa_c *k, daPly_c *p) {
     }
 }
 /* ...and they fly side by side: the flight is at the same place for each (the arena's middle, then one path), all four drawn
-   in one another, on every console. The star's taker is drawn there, the others beside and behind him, by their aids: the
-   same picture everywhere, all from our own player's place on the path (each console's copies fly it a few frames early or
-   late: one was a body higher). Their places are not touched, only what is drawn: just before it (fBase_c::before_render),
-   by a vtable of this package's (the players of the arena go with it), a copy of theirs but for that one */
+   in one another, on every console. Player 1 is drawn there, the others beside and behind him in their order: the same
+   picture everywhere, all from our own player's place on the path once it is off the ground (each console's copies fly it
+   a few frames late: one was a body higher, each saw himself ahead of the others; a held copy has its owner's state, not
+   its phase), body from body: a copy's moves in its animation, ours with its place, that motion taken out of it
+   (m_root_motion_mode: a copy jumped twice as high). Their places are not touched, only what is drawn: just before it
+   (fBase_c::before_render), by a vtable of this package's (the players of the arena go with it), a copy of theirs but for
+   that one */
 #define COOP_B1_VT        40 /* daPly_c's vtable, its slots copied (its own are its first) */
 #define COOP_B1_VT_BEFORE 10 /* fBase_c::before_render */
 typedef int (*CoopB1Before)(daPly_c *);
@@ -2059,34 +2062,40 @@ static struct {
     CoopB1Before before;
     void *vt[COOP_B1_VT];
 } s_b1Fly;
-static s8 s_b1_beside[3][2] = {{65, -55}, {-65, -55}, {0, -110}}; /* (aside, ahead of him, in twos) */
+static s8 s_b1_beside[COOP_MAX_PLAYERS][2] = {{0, 0}, {65, -55}, {-65, -55}, {0, -110}}; /* (aside, ahead of the first, in twos) */
+#define COOP_B1_BODY(p) ((p)->m_models.m_body_models[(p)->get_body_model_id((p)->create_param & PLAYER_PARAM_CHAR_MASK, 0)])
 static int coop_b1_fly_drawn(daPly_c *p) {
     const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
-    daPly_c *of = g_players[0]; /* (whose place it is drawn from: ours, once both are off the ground) */
-    int r = s_b1Fly.before(p), a, k = 0, by = rt->fin >> 4 & 3;
-    FxVec3 at, off;
-    s16 pitch, turn;
+    daPly_c *of = g_players[0]; /* (whose place it is drawn from) */
+    int r = s_b1Fly.before(p), a, k = 0;
+    FxVec3 at, off, his, its;
+    Vector316 turn;
+    s32 up;
     for (a = 0; a < COOP_MAX_PLAYERS && coop_world_player(a) != p; a++)
-        k += a != by;
+        k += rt->fin >> a & 1;
     if (r == 0 || a >= COOP_MAX_PLAYERS || !(rt->fin & 0x80) || (u32)p->m_state != (u32)&st_ending_fly)
         return r;
-    if (p->m_state_phase == 0 || (u32)of->m_state != (u32)&st_ending_fly || of->m_state_phase == 0)
+    if ((u32)of->m_state != (u32)&st_ending_fly || of->m_state_phase == 0)
         of = p;
     at = p->m_pos;
-    pitch = p->m_angle.x;
-    turn = p->m_angle.y;
-    off.x = off.y = off.z = 0;
-    if (a != by) {
-        off.x = s_b1_beside[k][0] * FX32_CONST(2);
-        off.z = s_b1_beside[k][1] * FX32_CONST(2);
-    }
+    turn = p->m_angle;
+    up = p->m_model_offset_y;
+    off.x = s_b1_beside[k][0] * FX32_CONST(2);
+    off.y = 0;
+    off.z = s_b1_beside[k][1] * FX32_CONST(2);
     vec3_rotate_y_and_translate(&p->m_pos, &of->m_pos, of->m_angle.y, &off);
-    p->m_angle.x = of->m_angle.x;
-    p->m_angle.y = of->m_angle.y;
+    p->m_angle = of->m_angle;
+    p->m_model_offset_y = of->m_model_offset_y;
+    p->update_player_matrices();
+    MTX_MultVec43(&COOP_B1_BODY(of)->data.transforms[1].t, &COOP_B1_BODY(p)->mat4x3, &his); /* (1: the bone its files move) */
+    MTX_MultVec43(&COOP_B1_BODY(p)->data.transforms[1].t, &COOP_B1_BODY(p)->mat4x3, &its);
+    p->m_pos.x += (his.x - its.x) << 3;
+    p->m_pos.y += (his.y - its.y) << 3;
+    p->m_pos.z += (his.z - its.z) << 3;
     p->update_player_matrices();
     p->m_pos = at;
-    p->m_angle.x = pitch;
-    p->m_angle.y = turn;
+    p->m_angle = turn;
+    p->m_model_offset_y = up;
     return r;
 }
 static void coop_b1_fly_beside(void) {

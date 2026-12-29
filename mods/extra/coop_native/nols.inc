@@ -145,8 +145,13 @@ extern "C" void coop_world_gone_in(int did) {
     }
     if (a != 0 && (p = (u32)(a->actor_id_value - PROFILE_KURIBO)) < 32 && (COOP_NOLS_DIES >> p & 1) &&
         ((const dEnemyBase_c *)a)->m_death_state == 0) {
-        if (at == s_sync.F && p != PROFILE_SNOWMAN - PROFILE_KURIBO)
-            a->poof_dust();
+        if (at == s_sync.F && p != PROFILE_SNOWMAN - PROFILE_KURIBO) {
+            if (p == PROFILE_KURIBO_S - PROFILE_KURIBO)
+                a->small_poof_dust(); /* (a tiny Goomba that runs into a player ends there in the small puff, 295 and
+                                         296, goomba.cpp: not the big one, seen 0.4 s at the other console in THI) */
+            else
+                a->poof_dust();
+        }
         at = s_sync.F - COOP_NOLS_KILL_LATER;
     }
     if (s_nols_g.n >= 16) { /* (full: the oldest now) */

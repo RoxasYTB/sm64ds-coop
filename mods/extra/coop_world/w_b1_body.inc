@@ -719,6 +719,7 @@ static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
    hidden as his end leaves him (dead_hide), no talk; his key comes out only if nobody took it, the Sky's star
    always (each console's own), where his decider's are (coop_b1_prize_at) */
 static void coop_b1_ended(daKpa_c *k, const u8 *d) {
+    daKpaTail_c *t;
     coop_world_take_pos(k, d, 2);
     k->m_talk_step = COOP_B1_TALK_OVER;
     k->m_cutscene_step = COOP_B1_CAM_RELEASE;
@@ -742,6 +743,17 @@ static void coop_b1_ended(daKpa_c *k, const u8 *d) {
 #endif
         coop_b1_prize_at(k, d);
     }
+#if B1_KEY
+    if (!coop_b1_is_sky(k) && (d[13] & 15) == COOP_B1_DEAD_TALK + 1) { /* his hidden body at his decider's height and
+        heading (coop_b1_put), not his key's: at the key's in its rise, 418 under theirs, BOT-S6's s98 on l66, the Fire Sea
+        in 4P, 25 s (x10) */
+        k->m_pos.y = (s32)(s16)coop_b1_get16(d + 6) << 12;
+        k->m_angle.y = k->m_prev_angle.y = (s16)(d[8] | d[10] << 8);
+    }
+#endif
+    if ((t = coop_b1_tail(k)) != 0)
+        t->daKpaTail_c::behavior(); /* (his tail behind him once: off our screen at his start, it ran no more, 1,777 from
+                                       theirs there) */
     B1_ST(2);
 }
 /* a snapshot of his decider's, before his behavior */
@@ -1623,11 +1635,18 @@ static void coop_b1_put(const dActor_c *a, u8 *d) {
     int aid = coop_world_aid_of(k->m_target_player), hp = k->m_health, done = 0;
 #if B1_KEY
     const dActor_c *o;
-    if (!coop_b1_is_sky(k) && k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_TALK + 1 &&
-        (o = dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) != 0)
+    int hid = !coop_b1_is_sky(k) && k->m_state == COOP_B1_DEFEATED && k->m_step == COOP_B1_DEAD_TALK + 1;
+    if (hid && (o = dActor_c::find_with_actor_id(PROFILE_OBJ_KEY, 0)) != 0)
         a = o; /* (hidden: his key's place for a newcomer, coop_b1_prize_at; never taken elsewhere after his end) */
 #endif
     coop_world_put_pos(a, d);
+#if B1_KEY
+    if (hid) { /* ...and his own height and heading (coop_b1_ended), in its heading and its side speeds */
+        coop_b1_put16(d + 6, (u32)(k->m_pos.y >> 12));
+        d[8] = (u8)k->m_angle.y;
+        d[10] = (u8)((u16)k->m_angle.y >> 8);
+    }
+#endif
     if (aid < 0)
         aid = coop_world_me();
     if (hp < 0)

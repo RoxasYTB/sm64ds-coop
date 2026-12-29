@@ -1,4 +1,4 @@
-/* coop_world/w_boo_word.inc (WP-B3): the one-way states' words and their resending, in a level's overlay.
+/* coop_world/w_boo_word.inc: the one-way states' words and their resending, in a level's overlay.
    w_boo.inc includes it in the section of each level that has such states (the courtyard, Big Boo's Haunt,
    King Boo's arena); B3P(name) names its functions and its table for that section (nothing const:
    CORE-API.md §10). Its table is the overlay's bss: empty at each entry, its level loaded again with it.
@@ -58,7 +58,7 @@ static int B3P(say)(dActor_c *a, u8 key) { /* our word on a one-way state (noted
 }
 #if B3_WITH_BIG
 /* a member's word on a one-way state: what it sets off here (a boss's defeat, a star) its cinematic's player's
-   (arg[2] >> 4; the camera rule, WP-S's cine.inc: on every other console its camera and lock given back) */
+   (arg[2] >> 4; the camera rule, cine.inc: on every other console its camera and lock given back) */
 static void B3P(cine)(dActor_c *o, const CoopWorldEv *e) {
     u8 t = (u8)(e->arg[2] >> 4 & 7);
     if (t == 0)

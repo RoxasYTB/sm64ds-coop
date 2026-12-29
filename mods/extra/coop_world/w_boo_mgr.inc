@@ -1,17 +1,17 @@
-/* coop_world/w_boo_mgr.inc (WP-B3): the merry-go-round's turn and the tilting floor's tilt, in a level's
+/* coop_world/w_boo_mgr.inc: the merry-go-round's turn and the tilting floor's tilt, in a level's
    overlay. w_boo.inc includes it in the section of each level that has them (Big Boo's Haunt, Luigi's
    course); B3P(name) names its functions for that section (nothing const: CORE-API.md §10).
    - The merry-go-round (MERRYGOROUND, daTrsTrap_c's TRAP_MERRY_GO_ROUND) turns MERRY_GO_ROUND_SPIN a frame
-     from its level's load, so each console had its own turn. Its turn is now the level clock's (the
+     from its level's load, so each console would have its own turn. Its turn is the level clock's (the
      authority's frames, coop_world_clock), set before its update adds its spin: the same on every console,
      its riders carried by that spin as alone; alone too (no jump when a session begins). Where the clock
-     jumped (a member's, longer here, now the authority), its angle eases there if it is seen or ridden, else
-     it is set at once. Once stopped (m_state 1: its Big Boo's defeat,
+     jumps (a member's, longer here, becoming the authority), its angle eases there if it is seen or ridden,
+     else it is set at once. Once stopped (m_state 1: its Big Boo's defeat,
      award_star_and_arm_trap, played on each console) it is its own.
    - The tilting floor (TERESAPIT, TRAP_TILTING) tilts toward its riders (stood_on: a puppet's too, TERESAPIT
-     being among G6's plain bearers, 4cff38b). Its tilt and its speed come from its decider (NEAREST: its
-     rider's console), as G6's seesaws: the others' copies, tilted meanwhile by their puppets, eased to it
-     (three quarters of the gap a snapshot). */
+     being among w_ride.inc's plain bearers, s_wride_carry). Its tilt and its speed come from its decider
+     (NEAREST: its rider's console), as the seesaws' (w_ride.inc): the others' copies, tilted meanwhile by
+     their puppets, eased to it (three quarters of the gap a snapshot). */
 #ifndef B3_MGR_SPIN
 #define B3_MGR_SPIN 0x80 /* MERRY_GO_ROUND_SPIN: DEG(0.703125) */
 #define B3_PIT_SNAP 4    /* its tilt, its tilt's speed (s16 each) */

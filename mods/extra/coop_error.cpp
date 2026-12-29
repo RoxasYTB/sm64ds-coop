@@ -83,7 +83,7 @@ extern int g_frame_step;
 #define COOP_ER_W          256
 #define COOP_ER_TITLE_Y    56   /* the title's top (16 high) */
 #define COOP_ER_LINES_ROW  12   /* the first line's tile row (y 96) */
-#define COOP_ER_LINES_MAX  5    /* (x63: the version screen's two, its use and A's two) */
+#define COOP_ER_LINES_MAX  5    /* (the version screen's: its two, its use and A's two) */
 #define COOP_ER_CR_LINES   4    /* the crash screen's */
 #define COOP_ER_LINE_CHARS 48
 #define COOP_ER_TITLE_MAX  20
@@ -636,7 +636,7 @@ static int coop_error_cat(char *d, int i, const char *s) {
 }
 extern "C" u16 g_coop_proto_want;
 /* a host of another version (the rooms, rooms.inc coop_room_found): its version and ours, then
-   A to the title as CONNECTION LOST (x63: it had no way out) */
+   A to the title as CONNECTION LOST, so that the screen always has a way out */
 extern "C" void coop_error_version(u16 host) {
     const CoopErrorText *t = coop_error_texts();
     char v[8], l0[COOP_ER_LINE_CHARS + 1], l1[COOP_ER_LINE_CHARS + 1];
@@ -707,7 +707,7 @@ static OamEntry s_letter_oam[COOP_FR_MAX];
 static OamEntry *s_letter_game[COOP_ER_LANGS]; /* the game's lists, while ours is in */
 static u8 s_letter_slot[COOP_FONT16_CODES];
 #define COOP_LZ_WIN        4096 /* LZ10: a reference reaches 4 KB back */
-/* (dead 28/12: was in the error screen's block, with its line and map; here, as the slots: ov075 is
+/* (here, as the slots, not in the error screen's block with its line and map: ov075 is
    placed before the arena alone, far below it, so its bss costs no resident byte) */
 static u8 s_letter_window[COOP_LZ_WIN];
 #if COOP_NOLS

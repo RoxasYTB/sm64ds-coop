@@ -72,13 +72,12 @@ extern "C++" s8 g_num_lives;
 /* a cmd 1 or 3 this console cannot run yet stays (no ack) until it can: no
    player (a menu, a level loading), its scene already ending (a level change
    under way, the session's own), a level change asked, or the scene's fade
-   not at its start. An ack lost it: the console stayed where it was, nothing
-   said (QA's wing case, 26/12: a guest left behind looked like the coop's; a
-   cmd 3 sent in a level change ran nowhere, the new level kept the old
-   character). Run in an arrival's fade-in, its load_level stopped the fade
-   there: the console frozen for good (QA's JOIN in progress, 26/12: the cmd 3
-   46 frames into the hall's fade-in; LAB-RULES' "a warp during an arrival
-   never ends"). Each wait in the journal: log 263 (cmd, why: COOP_LAB_WHY_*,
+   not at its start. Acked and dropped, it would leave the console where it
+   is, nothing said (a guest left behind looks like the coop's own fault; a
+   cmd 3 sent in a level change would run nowhere, the new level keeping the
+   old character). Run in an arrival's fade-in, its load_level would stop the
+   fade there: the console frozen for good (a warp during an arrival would
+   never end). Each wait in the journal: log 263 (cmd, why: COOP_LAB_WHY_*,
    the arg's low 24 bits) at its start and at each change of why, log 264
    (cmd | the cmd acked in its place << 8, frames waited, arg) at its end */
 #define COOP_LAB_WHY_NO_PLAYER 1
@@ -146,38 +145,38 @@ static void coop_lab_tick(void) {
                 g_save_block.file.m_character = (u8)(a & 3);
                 /* ...and its form: load_entrance_objects spawns the file's character in
                    g_player_characters[0]'s form, which only the castle sets back to the
-                   character (daPly_c's init): elsewhere the body stayed (G7a, e169aa1:
-                   four Yoshis, each with another character underneath) */
+                   character (daPly_c's init): elsewhere the body would stay (four
+                   Yoshis, each with another character underneath) */
                 g_player_characters[0] = (u8)(a & 3);
                 a = (u8)g_current_sublevel;
             } else {
                 /* a warp is a new visit, health full: a lab warp has no way back,
-                   and the hits an idle player took level after level (the
-                   courtyard's Boos) then drowned it in the bay's ship, a death
-                   to the castle grounds on that console alone (4P sweep L10/L11) */
+                   and the hits an idle player takes level after level (the
+                   courtyard's Boos) would drown it in the bay's ship, a death
+                   to the castle grounds on that console alone */
                 g_player_health[0] = 2176;
                 /* ...and lives back to the start's: a 4P bench's walks and jumps
-                   fell off level after level (Bowser in the Dark World's start, the
-                   Tiny-Huge Island) until the GAME OVER scene, where no player is
-                   left for the next warp: every later level "wait" (lab pbench) */
+                   fall off level after level (Bowser in the Dark World's start, the
+                   Tiny-Huge Island) and would reach the GAME OVER scene, where no player
+                   is left for the next warp: every later level a "wait" */
                 if (g_num_lives < COOP_LAB_LIVES)
                     g_num_lives = COOP_LAB_LIVES;
                 /* ...and its objects back, as a death's way through the castle has them: a warp to the
-                   level it was in kept its death table (the stage clears it at a death's return, the
+                   level it is in would keep its death table (the stage clears it at a death's return, the
                    castle, a boss or another course only), what went in its first visit gone, Tiny-Huge
                    Island's 1-up spawner with it, its three mushrooms on the other console only after a
-                   bot's death (BOT-S5's thi.1, l43lean) */
+                   bot's death */
                 MI_CpuClear8(s_actor_death_table, sizeof(s_actor_death_table));
                 s_event_flags = 0;
-                /* ...and its red coins' counts with it, as the stage clears them: kept, the eight came back with
-                   the count at 8, the first one's number 9, past its btp's 9 frames (btp_apply_frame's
-                   OS_Terminate: BOT-NAV's cx9, Bowser in the Dark World alone after its 8 reds, l47lean) */
+                /* ...and its red coins' counts with it, as the stage clears them: kept, the eight would come back
+                   with the count at 8, the first one's number 9, past its btp's 9 frames (btp_apply_frame's
+                   OS_Terminate: Bowser in the Dark World alone after its 8 reds) */
                 MI_CpuClear8(g_num_red_coins, COOP_MAX_PLAYERS);
                 /* ...its silver stars' and coins' counts too, as a death's return clears them: the silver ones'
-                   kept at 5, the replay's silver stars' star came out at once (its run_idle: their sum at 5) and
-                   its five silver ones counted for nothing (power_star.cpp: none past 5); the coins kept past 100,
-                   the replay's first coin brought the 100 coin star out (its event bit cleared above, the count
-                   not: coin.cpp) (a bot's replay of the same level, h1 -> h2) */
+                   kept at 5, a replay's silver stars' star would come out at once (its run_idle: their sum at 5)
+                   and its five silver ones count for nothing (power_star.cpp: none past 5); the coins kept past
+                   100, a replay's first coin would bring the 100 coin star out (its event bit cleared above, the
+                   count not: coin.cpp) */
                 MI_CpuClear8(g_num_stage_stars, COOP_MAX_PLAYERS);
                 MI_CpuClear8(g_num_coins, COOP_MAX_PLAYERS * sizeof(short));
             }

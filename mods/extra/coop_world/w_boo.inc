@@ -1,4 +1,4 @@
-/* coop_world/w_boo.inc (WP-B3): the Boos, Big Boo, King Boo and the manor's
+/* coop_world/w_boo.inc: the Boos, Big Boo, King Boo and the manor's
    traps with no lockstep (classes.inc includes it: coop_world.cpp's Thumb part).
    Who decides what (include/coop_world.h):
    - an ordinary Boo (TERESA): its nearest player's console (NEAREST | CLAIM),
@@ -20,7 +20,7 @@
      (B3_KEY_BOOK: the same order), its opening is everyone's (B3_KEY_SHELF);
    - Big Mr. I (EYEKUN_BOSS): its death on any console is everyone's (B3_KEY_EYE:
      no death table bit out of Luigi's course), each its own star; its shots its
-     authority's, as each Mr. I's its decider's (w_boo_eye.inc: B3_LV_EYE_BLINK, 27/12);
+     authority's, as each Mr. I's its decider's (w_boo_eye.inc: B3_LV_EYE_BLINK);
    - a member who comes in later gets every one-way state again (each member
      sends its own: B3_RESYNC, the union), counted with no talk.
    Where the code is (CORE-API.md §10): resident, only what several levels run
@@ -43,8 +43,7 @@
    their deaths as a placed Boo's (the replayed HIT).
    King Boo (w_boo_big.inc): the authority's leads his fight; a member who
    comes in the middle of it has no intro and no talk; his key is taken once
-   (B3_LV_KING_KEY: on the others it goes with the taker's puppet).
-   What waits (lots/b3.md). */
+   (B3_LV_KING_KEY: on the others it goes with the taker's puppet). */
 #include "game/actors/enemy/boo.h"
 #include "game/actors/object/mansion_trap_door.h"
 #include "game/actors/enemy/flying_book.h"
@@ -153,7 +152,7 @@ typedef struct B3Beam { u32 id; s16 p[3]; u16 life; } B3Beam; /* a beam last fra
 #define B3_SHELFF(s) ((s)->pad_13e[0]) /* the bookshelf's: 1 its opening went out */
 
 /* COOP_WEV_STATE keys on our classes' objects (arg[1..4]; arg[2] >> 4: the cinematic's player, aid + 1: the camera
-   rule, WP-S's COOP_ACTOR_CINE; what it sets off here plays on that player's console, ours keeps its camera) */
+   rule, COOP_ACTOR_CINE; what it sets off here plays on that player's console, ours keeps its camera) */
 #define B3_KEY_HUNT     0x30 /* a hunt Boo killed: arg[1] its killer's aid, arg[2] B3_RESYNC */
 #define B3_KEY_BIG_DOWN 0x31 /* a Big Boo, King Boo defeated: arg[1] aid, arg[2] B3_RESYNC */
 #define B3_KEY_BOOK     0x32 /* a book pushed: arg[1] its switch (create_param), arg[2] aid */
@@ -164,7 +163,7 @@ typedef struct B3Beam { u32 id; s16 p[3]; u16 life; } B3Beam; /* a beam last fra
 #define B3_KEY_KING_TALK 0x37 /* King Boo's intro begun on a member's console (its talk): arg[1] aid, his intro its */
 #define B3_KEY_KING_OVER 0x38 /* King Boo's defeat's talk over on a member's console: arg[1] aid (the others' keys fall) */
 #define B3_KEY_KING_AT  0x39 /* King Boo's intro place on his talk's console (WAIT_MIRROR_FADE's): arg[1..2] x, arg[3..4] z */
-#define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, WP-B3's keys 0x50-0x57: HOOKS.md b3-level) his key taken: arg[1] aid */
+#define B3_LV_KING_KEY  0x50 /* (COOP_WEV_LEVEL, the Boos' keys 0x50-0x57) his key taken: arg[1] aid */
 #define B3_LV_EYE_BLINK 0x51 /* (COOP_WEV_LEVEL on a Mr. I's wid: its level's packages' level_in) its decider's
                                 begins the blink before a shot: arg[1] at that player (aid), arg[2..3] facing (w_boo_eye.inc) */
 #define B3_LV_BOO_WAKE  0x52 /* (COOP_WEV_LEVEL on a courtyard Boo's wid: coop_lv03_level_in) woken by its decider */
@@ -198,8 +197,8 @@ static daTrs_c *coop_wboo_trs(dActor_c *a) {
 }
 /* ---- the classes ---- */
 /* a Boo whose chase runs: its place may come from its decider. Its knockback too (BOUNCED_ON: its attack met a
-   player): each console's own, at its own time and way (its puppet a link behind that player, or not met there),
-   put it 366 to 589 apart for 1.0 to 1.5 s till its chase again (QA's yard0 and yard1 on l48lean, 06:39-06:43) */
+   player): left to each console, at its own time and way (its puppet a link behind that player, or not met there),
+   it would put the copies 366 to 589 apart for 1.0 to 1.5 s till their chase again */
 #define B3_CHASERS 0x747 /* the variants update_boo / update_leashed_boo run: 0, 1, 2, 6, 8, 9, 10 */
 static int coop_wboo_free(const daTrs_c *t) {
     return t->m_variant < 16 && ((B3_CHASERS >> t->m_variant) & 1) &&
@@ -318,17 +317,17 @@ static void coop_lv12_mgr_stop(void) {
     m->m_angle.y = (e > -4 && e < 4) ? (s16)s_lv12_mgr_y : (s16)(m->m_angle.y + e - (e >> 2));
 }
 
-/* ---- the merry-go-round's Boos, born shared (CORE-API.md §11; B3 28/12). Each console's spawner made its own five
-   (no wid: no class), so two players in its room fought each their own Boos, each console's Big Boo woken by its own
-   five deaths. Now only the spawner's decider (NEAREST: the console of the player nearest it) makes one
+/* ---- the merry-go-round's Boos, born shared (CORE-API.md §11). Left alone, each console's spawner makes its own
+   five (no wid: no class), so two players in its room would fight each their own Boos, each console's Big Boo woken
+   by its own five deaths. So only the spawner's decider (NEAREST: the console of the player nearest it) makes one
    (update_child_spawner); elsewhere its spawn gives 0 (ONE: it tests it), the core makes the copy at its place
    (MAKE, PLACE), and its born (made 1) marks it as its spawner does: its spawner (its count; cleanup_resources
    counts its end there) and its merry-go-round (is_trap_occupied). Its decider is then its maker's console (no claim,
    no give: the core's), its chase eased to it by the class's snapshots, its death the HIT replayed. A member who
    comes is not told the ones born before (the core's rule), and the ones its console made before it went (dead,
-   its level again) stay elsewhere as its, frozen, it has them no more (BOT-S2's b43 on l52: 40 to 50 s, two Boos
-   its spawner's count kept): when a member comes, they go on every console, no death counted, and its spawner's
-   decider makes them again for all (coop_lv12_frame) ---- */
+   its level again) would stay elsewhere as its, frozen, still in its spawner's count, while it has them no more:
+   when a member comes, they go on every console, no death counted, and its spawner's decider makes them again for
+   all (coop_lv12_frame) ---- */
 #define B3_SPAWNER 3      /* TRS_VARIANT_CHILD_SPAWNER (the merry-go-round's) */
 #define B3_MGR_BOO 0xfff1 /* TRS_SPAWN_HIGH_BITS | 1: update_child_spawner's Boo */
 static daTrs_c *coop_lv12_spawner_of(void) {
@@ -352,12 +351,12 @@ static void coop_lv12_mgr_born(dActor_c *a, dActor_c *parent, int made) {
 }
 /* ---- the library's flying books (SHOOT_BOOK, flying_book.cpp). A BOOK_GENERATOR (4 in the manor) throws one
    straight on its course every 40 frames and more while its nearest player is within 600 and 45 degrees of its
-   aim: each console threw its own at its own frames (its count from its level's load), two players side by side
-   saw other books. Now its decider's alone (NEAREST: s_lv12_cls), the others' spawn gives 0 (ONE: its result not
-   read); their copy at its place on its course (PLACE: m_prev_angle.y, its flight's), its face turned as its init
-   turns it (DEG(180) past the spawn's rot, none for a copy); it ends by its own code on each console (a wall, the
-   floor, a player: the HIT replayed). A book switch's (one pushed out of order: spawn_shoot_book, param 0 too) stays
-   its pusher's alone, as before: its maker has no wid (its shelf made it, death id -1), so the core leaves it ---- */
+   aim: each console would throw its own at its own frames (its count from its level's load), two players side by
+   side seeing other books. So it is its decider's alone (NEAREST: s_lv12_cls), the others' spawn gives 0 (ONE: its
+   result not read); their copy at its place on its course (PLACE: m_prev_angle.y, its flight's), its face turned
+   as its init turns it (DEG(180) past the spawn's rot, none for a copy); it ends by its own code on each console (a
+   wall, the floor, a player: the HIT replayed). A book switch's (one pushed out of order: spawn_shoot_book, param 0
+   too) stays its pusher's alone: its maker has no wid (its shelf made it, death id -1), so the core leaves it ---- */
 static void coop_lv12_book_born(dActor_c *a, dActor_c *parent, int made) {
     if (made)
         a->m_angle.y = (s16)(a->m_prev_angle.y + 0x8000);
@@ -399,7 +398,7 @@ static void coop_lv12_spawner(void) {
 }
 /* the merry-go-round's counts, a member come: its Big Boo's (update_big_boo_inactive: out at TRS_BOOS_TO_DEFEAT)
    and its spawner's (update_child_spawner: done at TRS_NUM_CHILD_BOOS) are each console's own, counted at each
-   of its Boos' ends; one whose level began again (dead, BOT-S2's b43) counts from 0, its Big Boo late or never out.
+   of its Boos' ends; one whose level began again (after a death) counts from 0, its Big Boo late or never out.
    Each member says its own as its one-way states go again (coop_lv12_resend's frame before), each takes the most */
 static daTrs_c *coop_lv12_big_mgr(void) {
     dActor_c *a = 0;
@@ -498,10 +497,10 @@ static void coop_lv12_word(daTrs_c *t, int dead) {
         t->md_cc_ac_pos_c.flags |= DCC_DISABLED; /* its death as its killer's hit (get_attack_status, begin_defeat) */
         t->m_talk_player = by;
         t->m_boo_flags.hit_by_param3_player = 0;
-        /* (B 28/12) its coin's maker this Boo, its decider's alone (its killer's: CLAIM): played here from the
-           level's frame, no actor's process runs, the coin was each console's own (a blue one at the 3 others
-           6.9 s, its killer's taken, BBH 4J, BOT-NAV's all45 on l62). Here the others' spawn gives 0 (ONE), their
-           copy its decider's at its place, its take gone for all (dyn.inc's BLUE_COIN line) */
+        /* its coin's maker this Boo, its decider's alone (its killer's: CLAIM): played here from the level's
+           frame, no actor's process runs, so the coin would be each console's own (a blue one left at the others
+           while its killer's is taken). Here the others' spawn gives 0 (ONE), their copy its decider's at its
+           place, its take gone for all (dyn.inc's BLUE_COIN line) */
         coop_world_parent_set((dActor_c *)t);
         t->begin_defeat();
         coop_world_parent_set(0);
@@ -560,8 +559,8 @@ static void coop_lv12_hunt(daTrs_c *t) {
 
 /* ---- Big Boo: its fight over before we came (coop_lv12_big_event), what it leaves ---- */
 /* its star out here too, where it ends on its fighter's console (state_fly_to_marker's: its marker, 200 above),
-   as it stands: no flight, no cutscene (WP-S's BORN_OLD way). Out of its room here, ours had none: its fighter's
-   star, not taken there yet, was nowhere here (27/12, H8j). One taken over there goes as it comes (w_star.inc:
+   as it stands: no flight, no cutscene (COOP_WPS_C_BORN_OLD's way). Out of its room here, ours would have none:
+   its fighter's star, not taken there yet, would be nowhere here. One taken over there goes as it comes (w_star.inc:
    coop_wps_star_frame, its save too) */
 static void coop_lv12_big_star(daTrs_c *t) {
     u32 id = (t->create_param >> 8) & 15; /* (TRS_STAR_ID_PARAM_SHIFT: its icon's star, from its param) */
@@ -706,7 +705,7 @@ static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
     if (m->mStateID == B3_EYE_DIE)
         return;
     if (e->arg[2] & B3_RESYNC) {
-        a->mark_for_destruction(); /* (dead before we came: its star, if still out, comes from WP-S) */
+        a->mark_for_destruction(); /* (dead before we came: its star, if still out, comes from w_star.inc) */
         return;
     }
     coop_lv12_cine(a, e); /* (its star's cinematic: its killer's) */
@@ -715,12 +714,13 @@ static void coop_lv12_eye_event(dActor_c *a, const CoopWorldEv *e) {
 
 /* ---- the coffins (CASKET, 6 in the manor, coffin.cpp). Lying, one stands up as its nearest player comes within
    300 of its foot and its count (60 frames there since its last fall, none before the first) is out: up 60 frames,
-   shaking its last 30, then down with a quake and its dust. Each console's stood up at its own frames (its nearest
-   player there, a latency apart; its count its own). Now its nearest player's console decides it (NEAREST): it
-   tells its state as it changes (B3_CASKETF: the state told, + 1) and at its snapshot's turn (one byte). The others
-   go to its state where its word changes (B3_CASKETW: the last state heard, + 1; an old word after their own fall
-   is no new rise): set_state, its sound, its own rise or fall from where it is. Theirs lies with its count held
-   (up on its decider's word only), given back to 60 once theirs (alone too). A fixed one (param 1): no snapshot ---- */
+   shaking its last 30, then down with a quake and its dust. Each console's copy would stand up at its own frames
+   (its nearest player there, a latency apart; its count its own), so its nearest player's console decides it
+   (NEAREST): it tells its state as it changes (B3_CASKETF: the state told, + 1) and at its snapshot's turn (one
+   byte). The others go to its state where its word changes (B3_CASKETW: the last state heard, + 1; an old word
+   after their own fall is no new rise): set_state, its sound, its own rise or fall from where it is. Theirs lies
+   with its count held (up on its decider's word only), given back to 60 once theirs (alone too). A fixed one
+   (param 1): no snapshot ---- */
 #define B3_CASKET_UP 1      /* CASKET_STATE_STAND_UP (0: CASKET_STATE_WAIT) */
 #define B3_CASKET_COUNT 60  /* OBJ_CASKET_ST_WAIT_INIT_STATE_TIMER_FRAMES */
 #define B3_CASKET_FIXED 1   /* OBJ_CASKET_FIXED_SETTING (param & 0xff) */
@@ -872,13 +872,13 @@ static void coop_lv03_cage(daTrs_c *t) {
     }
 }
 /* The courtyard's chasers: the red coins' eight (placed) and the three spawn_courtyard_boo_triplet makes (did -1:
-   no wid, so no class, each console its own: DESYNC.md's courtyard line, 48 s in 2J, all of its 4J lines; G7a's
-   study, champs/teresa.md). The three get the same wid on every console as they are born (their maker's order),
-   a death table id no object of the courtyard has (its table cleared at each castle room's entry, so never
-   another room's). Each console's update_inactive wakes a Boo at 1500 from its closest player: a copy woke on its
-   own (its puppet nearer, or later than the truth) or never (a console come after), and an asleep copy takes no
-   place (coop_wboo_take). So its decider's wake is the only one: a copy's own is held (back to INACTIVE before its
-   next update), its decider's word wakes it, told again every 64 frames while it is awake (a member who comes) */
+   no wid, so no class, each console its own). The three get the same wid on every console as they are born
+   (their maker's order), a death table id no object of the courtyard has (its table cleared at each castle room's
+   entry, so never another room's). Each console's update_inactive wakes a Boo at 1500 from its closest player: a
+   copy would wake on its own (its puppet nearer, or later than the truth) or never (a console come after), and an
+   asleep copy takes no place (coop_wboo_take). So its decider's wake is the only one: a copy's own is held (back to
+   INACTIVE before its next update), its decider's word wakes it, told again every 64 frames while it is awake (for
+   a member who comes) */
 #define B3_COIN_BOO 6        /* TRS_VARIANT_COIN (the three) */
 #define B3_RED_BOO 10        /* TRS_VARIANT_RED_COIN */
 #define B3_TRIO_PARAM 0xfff6 /* TRS_SPAWN_HIGH_BITS | TRS_VARIANT_COIN: spawn_courtyard_boo_triplet's three */
@@ -893,11 +893,11 @@ static void coop_lv03_wake(dActor_c *a) { /* its decider's: woken */
     ev.arg[0] = B3_LV_BOO_WAKE;
     coop_world_send(&ev);
 }
-/* (WP-B3 29/12, x151) a red coin Boo's coin, out of its begin_defeat on each console (its HIT replayed there), had no
-   id (-1): each console's own, its take its taker's alone, a copy gone only at the taker's puppet's touch at its own
-   pace there (Mario's taken 0.3 s after it came out stood at Luigi's 331 s, castle1 2J on l69lean, BOT-S2), and out
-   of WP-S's set (coop_wps_red_count: no star at the eighth in a session). Its Boo's id now, the same everywhere: its
-   take everyone's (coop_world_take, its KILL after), in the set. Its next frame, before its 10 with no touch end.
+/* a red coin Boo's coin, out of its begin_defeat on each console (its HIT replayed there), comes with no id (-1):
+   each console's own, its take its taker's alone, a copy gone only when the taker's puppet touches it there, at its
+   own pace, if ever, and out of the red coins' set (coop_wps_red_count: no star at the eighth in a session). So it
+   gets an id from its Boo's (B3_RED_DID), the same everywhere: its take everyone's (coop_world_take, its KILL
+   after), in the set. Named on its Boo's next frame, before its 10 frames with no touch end.
    One coin a Boo, once (B3F_RED): the nearest with no id within B3_RED_NEAR (x and z) of its carried place, so two
    Boos beaten together never give one id to both coins (their pairing may differ from one console to another, their
    count never). A session on or not: one beaten before a member came has its coin named too. Alone, its take stays
@@ -932,15 +932,15 @@ static void coop_lv03_red(daTrs_c *t) {
         B3F(t) |= B3F_RED;
     }
 }
-/* (WP-B3 29/12, x189) a red coin Boo's coin left out when a member comes: its Boo beaten before, dead there with no
-   defeat played (its KILL, its blob's bit), so no coin there, its take everyone's all the same but its coin seen by
-   its maker's alone. Each member tells its own again (B3_LV_RED_COIN), with the one-way states' resend (B3_RESYNC_DELAY
-   frames on: coop_lv03_resend), one a frame (8 at most here) while our queue is under half full (a full one pushes our
-   oldest event out: coop_world_send), none taken, nor in a Yoshi's mouth (COOP_WTAKE_MOUTH). A console with no copy of
-   it, nor its death table bit, makes it at that place with its id, falling to rest as its maker's lies (no launch, no
-   launch sound; its time limit off, begin_defeat's 0). One here already: left (each member tells its own) */
-static u8 coop_lv03_rr;     /* (x189) the red coins told again: on */
-static u32 coop_lv03_rm[2]; /* (x189) those told this time (their id - B3_RED_DID(63)) */
+/* a red coin Boo's coin, missing when a member comes: its Boo, beaten before, is dead there with no defeat played
+   (its KILL, its blob's bit), so no coin there, its take everyone's all the same but its coin seen by its maker's
+   alone. Each member tells its own again (B3_LV_RED_COIN), with the one-way states' resend (B3_RESYNC_DELAY
+   frames on: coop_lv03_resend), one a frame (8 at most here) while our queue is under half full (a full one pushes
+   our oldest event out: coop_world_send), none taken, nor in a Yoshi's mouth (COOP_WTAKE_MOUTH). A console with no
+   copy of it, nor its death table bit, makes it at that place with its id, falling to rest as its maker's lies (no
+   launch, no launch sound; its time limit off, begin_defeat's 0). One here already: left (each member tells its own) */
+static u8 coop_lv03_rr;     /* the red coins told again: on */
+static u32 coop_lv03_rm[2]; /* those told this time (their id - B3_RED_DID(63)) */
 static void coop_lv03_reds(void) {
     dActor_c *c = 0;
     CoopWorldEv ev;
@@ -992,7 +992,7 @@ static void coop_lv03_frame(void) {
     int k = 0;
     u8 f = coop_lv03_t++, r = coop_lv03_w.rsT;
     coop_lv03_resend();
-    if (r == 1) { /* (x189) the one-way states told again now (a member came): our red coins left out too */
+    if (r == 1) { /* the one-way states told again now (a member came): our red coins too */
         coop_lv03_rr = 1;
         coop_lv03_rm[0] = coop_lv03_rm[1] = 0;
     }
@@ -1011,7 +1011,7 @@ static void coop_lv03_frame(void) {
         if (!B3_LIVE(a))
             continue;
         if (t->m_variant == B3_RED_BOO && t->m_state == B3_TRS_DYING)
-            coop_lv03_red(t); /* (x151: a session on or not) */
+            coop_lv03_red(t); /* (a session on or not) */
         if (!coop_world_on())
             continue;
         if (t->m_variant == B3_CAGE) {
@@ -1034,7 +1034,7 @@ static int coop_lv03_level_in(const CoopWorldEv *ev) { /* its decider's word: wo
     daTrs_c *t;
     if (ev->type != COOP_WEV_LEVEL)
         return 0;
-    if (ev->arg[0] == B3_LV_RED_COIN) { /* (x189) */
+    if (ev->arg[0] == B3_LV_RED_COIN) { /* a red coin told again (coop_lv03_reds) */
         coop_lv03_red_in(ev);
         return 1;
     }
@@ -1068,7 +1068,7 @@ CoopLvPkg coop_lv46_boo = {COOP_LV_MAGIC, SUBLEVEL_EX_L_MAP, {0, 0, 0}, coop_lv4
 #pragma section coop_lv46 end
 
 /* ======== Lethal Lava Land (SUBLEVEL_FIRE_LAND): its two Mr. I's shots, in its overlay (no package of
-   ours: its six at most, and its room in the levels' slot; WP-B4's runs them, w_b4_lv.inc) ======== */
+   ours: its six at most, and its room in the levels' slot; coop_lv14_b4 runs them, w_b4_lv.inc) ======== */
 #pragma section coop_lv14 begin
 #define B3P(n) coop_lv14_##n
 #include "coop_world/w_boo_eye.inc"
@@ -1110,9 +1110,9 @@ static void coop_lv47_frame(void) {
         }
 }
 /* King Boo's fireballs (update_key_boo_attack: spawn_fireball at his breath's frame, FPAKUN_BALL variant 4: it
-   turns toward its console's nearest player and leaves a coin): each console spat its own at its own attack (his
-   timer drawn there), so they burned on one screen alone (G12 on l42lean, k1: two lasting, up to 4.3 s, 54 from a
-   player). His decider (the level's authority: ALWAYS) makes them now; elsewhere they are born dead (DEAD: his code
+   turns toward its console's nearest player and leaves a coin): left to each console, each would spit its own at
+   its own attack (his timer drawn there), so they would burn on one screen alone (up to 4.3 s, 54 from a player).
+   His decider (the level's authority: ALWAYS) makes them; elsewhere they are born dead (DEAD: his code
    writes in the ball it gets, m_mirrored and m_max_distance), and the core makes their copy at its place, set here
    as his code and spawn_fireball set his */
 static void coop_lv47_fball(dActor_c *a, dActor_c *parent, int made) {

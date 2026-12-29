@@ -17,6 +17,7 @@
 #include "coop_world.h"
 #include "game/actor/enemy.h" /* (dEnemyBase_c::m_death_state: coop_world_gone_in) */
 #include "game/actors/item/star_marker.h" /* (daStarBase_c::collect: coop_world_gone_in) */
+#include "audio/sound_player.h" /* (Audio::play_char_voice: a copy's voice, x137) */
 static void coop_gone_apply(int w, u32 bits); /* (boss_arena.inc) */
 static u32 *coop_gone_row(void);              /* (title.inc) */
 static void coop_sync_spawn(CoopSyncMember *pm); /* (players.inc) */
@@ -182,7 +183,8 @@ static struct CoopNolsPup {
     u8 on;            /* a truth followed since the session began */
     u8 age;           /* our frames since it came */
     u8 spawned;       /* its body spawned this session (coop_sync_spawn) */
-    u8 pad[3];
+    u8 vo;            /* (x137) its owner's voice word last seen (coop_vo) */
+    u16 se;           /* (x137) ...and sound word (coop_b0, coop_b0p) */
     s32 tx, ty, tz;   /* that truth's position */
     s32 vx, vy, vz;   /* its step per frame */
     s32 ex, ey, ez;   /* shown - target: eased out */
@@ -223,6 +225,32 @@ static void coop_nols_world(s32 F) { /* (the core's view of the session, each fr
     w.inLvl = s_level_age;
     coop_world_frame(&w);
 }
+#pragma dont_inline on
+/* (x137) its owner's voice and sounds as its state code played them there (voice.inc's coop_vo, coop_b0...): here at
+   its copy q, in its character's voice (off the screen too, as its owner's would be). Its truths fresh (its newest less
+   than half a second past the one taken: COOP_FX_AGE, as its effects': none after our pause or a hole in the link),
+   not at its first truth here nor in a session's first frames: its owner's last ones, said before, taken as said */
+static void coop_nols_snd(daPly_c *q, struct CoopNolsPup *P, const CoopSyncMember *pm, s32 F) {
+    const CoopLinkStepOwn *t = &pm->rx;
+    const CoopLinkStep4X *x = coop_recv_4_x(pm->aid);
+    u32 b = x->cmd[0], e = (u16)x->cmdLast;
+    if (P->on && (s16)(t->f - P->f) < COOP_FX_AGE && F > COOP_LS_MEET + 6) { /* (+6: players.inc's COOP_PEER_SHOWN) */
+        const FxVec3 *at = &q->m_cam_space_pos; /* (in a part of the level not shown: far, none heard, before_behavior) */
+        if (b != P->vo) {
+            u32 c = q->m_character, v = b & 63;
+            if (v >= 56) { /* (Yoshi's sounds, as player_states.cpp: character 0) */
+                c = 0;
+                v += 196;
+            }
+            Audio::play_char_voice(c, v, *at);
+        }
+        if (e != P->se)
+            Audio::play_bank0(e << 22 >> 23, *at);
+    }
+    P->vo = (u8)b;
+    P->se = (u16)e;
+}
+#pragma dont_inline reset
 static void coop_nols_drive(s32 F) {
     int k;
     (void)F;
@@ -259,6 +287,7 @@ static void coop_nols_drive(s32 F) {
         if (q == 0)
             continue;
         pm->stDiff = 2; /* held: never its own code (coop_puppet_behavior, coop_puppet_in) */
+        coop_nols_snd(q, P, pm, F); /* (x137) */
         if (!P->on || (s16)(t->f - P->f) > 0) { /* a newer truth */
             const CoopLinkStepOwn *b = &pm->rxr[COOP_NS_AT(t->f - 1)];
             s32 vx = 0, vy = 0, vz = 0, d = (s16)(t->f - P->f);

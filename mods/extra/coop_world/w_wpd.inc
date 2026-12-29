@@ -447,6 +447,7 @@ CoopLvPkg coop_lv07_wpd = {COOP_LV_MAGIC, SUBLEVEL_BATTAN_KING_MAP, {0, 0, 0}, 0
 #define COOP_WPD_K_CHOMP   0x49 /* BoB's Chain Chomp (its event: no wid, the level's one), by the sender's player: arg[1] the code */
 #define COOP_WPD_C_SINK    1    /* its post sinks: arg[7] its steps left (one at least kept here) */
 #define COOP_WPD_C_OUT     2    /* it breaks out: arg[2..5] the level clock (coop_world_clock) at its first frame */
+#define COOP_WPD_CHOMP_WALK 1   /* (chain_chomp.cpp STATE_WALK) */
 #define COOP_WPD_CHOMP_OUT 3    /* (chain_chomp.cpp STATE_ESCAPE_DEMO) */
 extern CoopLvPkg coop_lv06_wpd;
 #pragma section coop_lv06 begin
@@ -519,6 +520,15 @@ static void coop_lv06_wpd_frame(void) {
 #endif
     if (st != 0 && st == (u32)w->m_stump_unique_id && coop_world_on() && w->m_state != COOP_WPD_CHOMP_OUT)
         (void)coop_lv06_wpd_send(COOP_WPD_C_SINK, s_wpd.stumpLeft, 0); /* (our pound on its post, last frame) */
+    /* (retail's try locks its nearest player: a puppet refuses (w_g7a.inc's guard), and the chomp stayed chained for as
+       long as a player of another console stood nearer than its pounder. A post at 0 is our pound's: our player's lock) */
+    if (w->m_state == COOP_WPD_CHOMP_WALK) {
+        daObjPile_c *p = (daObjPile_c *)dActor_c::find_with_id(w->m_stump_unique_id);
+        if (p != 0 && p->m_steps_left == 0 && g_players[0] != 0 && g_players[0]->set_no_control_state(PLAYER_NOCTRL_FACE_CAMERA, -1, 0)) {
+            w->set_state(COOP_WPD_CHOMP_OUT);
+            w->m_chain_broken = 1;
+        }
+    }
     if (w->m_state == COOP_WPD_CHOMP_OUT && (u32)w->unique_id != s_lv06_wpd.chomp) {
         /* out here with no word from another: ours (whoever its lock took: our player, or a puppet nearer) */
 #ifdef COOP_ACTOR_CINE

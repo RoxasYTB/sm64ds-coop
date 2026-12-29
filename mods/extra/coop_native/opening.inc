@@ -126,6 +126,6 @@ static void coop_player_render_hook(void) {
     if (g_players[0] == 0)
         return;
     vt = *(CoopRenderFn **)(void *)g_players[0];
-    if ((u32)vt >> 24 == 2 && vt[COOP_ACTOR_RENDER_SLOT] == _ZN7daPly_c6renderEv)
+    if ((u32)vt >> 22 == 8 /* (in the 4 MB we may read) */ && vt[COOP_ACTOR_RENDER_SLOT] == _ZN7daPly_c6renderEv)
         vt[COOP_ACTOR_RENDER_SLOT] = coop_player_render;
 }

@@ -372,9 +372,9 @@ static int COOP_WPR(level_in)(const CoopWorldEv *e) {
 #define COOP_WPR_LIFE 200
 extern daPly_c *g_closest_player_cache; /* (0 before each update: closest_player's answer, its actor's) */
 static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
-    s32 *ids, *w, iv;
+    s32 *ids, *w, iv, k;
     u16 *t;
-    dActor_c *r;
+    dActor_c *r, **hit;
     (void)n;
     if (e <= 0 || op > COOP_LV_CLK_GATE)
         return 0;
@@ -384,6 +384,7 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
         t = &m->m_state_timer;
         ids = m->m_ring_i_ds;
         w = &m->m_ring_write;
+        hit = &m->m_hit_ring;
         iv = 39;
     } else
 #endif
@@ -392,9 +393,23 @@ static s32 COOP_WPR(clk)(dActor_c *a, int op, s32 e, int n) {
         t = &h->m_state_timer;
         ids = (s32 *)h->m_spawned_i_ds;
         w = &h->m_spawned_head;
+        hit = &h->m_passed_ring;
         iv = 80;
     } else
         return 0;
+    if (op == COOP_LV_CLK_GATE && e >= COOP_WPR_LIFE) {
+        /* (WP-K 29/12, x46: BOT-NAV's DDD 7 in 4J on l64lean, Yoshi's console come last: one of the manta's rings at
+           its alone 3.7 s, off its screen, in Luigi's view) the rings out at a gap's replay are its own phase's, made
+           in its level's first frames before the authority's phase came: theirs at their decider's were gone e
+           updates ago, past a ring's life, and the replay ages only its own births. Gone here too, each slot empty
+           and the passed one with them; the births of the gap's last COOP_WPR_LIFE updates come as above */
+        for (k = 0; k < COOP_WPR_SLOTS; k++)
+            if (ids[k] != 0 && (r = dActor_c::find_with_id((u32)ids[k])) != 0 && r->actor_id_value == PROFILE_WATER_RING) {
+                r->mark_for_destruction();
+                ids[k] = 0;
+            }
+        *hit = 0;
+    }
     if (*t == 1 && e - (op == COOP_LV_CLK_SEE) >= COOP_WPR_LIFE) {
         /* (dead's, the coordinator's 05:24: BOT-S3's DDD 6 in 4J on l47lean, the 4th's heap full at its coming, a
            jet's ring's new failing; each frame's births of a replay, gone at once since, still a block each till the

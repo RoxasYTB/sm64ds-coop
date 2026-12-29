@@ -122,6 +122,7 @@ struct CoopB2 {
 #define B2_SENT_GRAB       4
 #define B2_SENT_DEFEAT     8
 #define B2_SENT_DEFEAT_END 16
+#define B2_TOOK            32 /* (the Wiggler: a snapshot of its decider's taken here) */
 
 
 #if COOP_DEBUG
@@ -209,6 +210,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
                        1u << B2_WIG_DAMAGE_STOP | 1u << 9 | 1u << B2_WIG_DAMAGE_START) /* (its states its snapshots place) */
 #define B2_WIG_START_MAX 30 /* frames its walk start may wait for a puppet's held step (retail: ~18 for its talker) */
 #define B2_WIG_AIM_HOLD 30 /* frames a copy's own turn pick waits after a snapshot (its decider's aim meanwhile) */
+#define B2_WIG_CALL_WAIT 16 /* frames a call held here waits past its decider's first snapshot, per aid + 1 (its call's B2_TALK first) */
 
 static int coop_b2_puppet(const daPly_c *p) { return p != 0 && coop_world_is_puppet((const dActor_c *)p); }
 static void coop_b2_send(CoopWid w, u8 code, u8 a1, u8 a2, u8 a3) {
@@ -423,9 +425,11 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
 }
 
 /* a level's part: its boss's state (that overlay's bss), its class (asked again each use: coop_world_class),
-   its hooks (called only while its overlay is loaded), its CoopLvPkg (its line in lv_pkgs.inc) */
+   its hooks (called only while its overlay is loaded), its CoopLvPkg (its line in lv_pkgs.inc); its frame fw
+   (coop_b2_frame_with, or its level part's own before it: the Wiggler's) */
 #define B2_TAB 0 /* (its level's data lines, a CoopLvTab: 0 none; BoB's, below) */
-#define B2_LEVEL(nn, sub, prof, ops)                                                                     \
+#define B2_LEVEL(nn, sub, prof, ops) B2_LEVEL_FW(nn, sub, prof, ops, coop_b2_frame_with)
+#define B2_LEVEL_FW(nn, sub, prof, ops, fw)                                                              \
     extern "C" CoopB2 g_coop_b2_##nn;                                                                    \
     CoopB2 g_coop_b2_##nn;                                                                               \
     static void coop_lv##nn##_b2_cput(const dActor_c *a, u8 *d) { coop_b2_put_with(a, d, &g_coop_b2_##nn, &ops); } \
@@ -437,7 +441,7 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
     static CoopWorldClass s_lv##nn##_b2_cls = {(prof), B2_SNAP, COOP_WCF_ALWAYS, coop_lv##nn##_b2_cput,      \
                                                coop_lv##nn##_b2_ctake, coop_lv##nn##_b2_cevent, 0};              \
     static const CoopWorldClass *coop_lv##nn##_b2_cls(u16 profile) { return profile == (prof) ? &s_lv##nn##_b2_cls : 0; } \
-    static void coop_lv##nn##_b2_frame(void) { coop_b2_frame_with(&g_coop_b2_##nn, &ops); }               \
+    static void coop_lv##nn##_b2_frame(void) { fw(&g_coop_b2_##nn, &ops); }                               \
     static int coop_lv##nn##_b2_meet(dCc_c *cc, dActor_c *t, CoopWid w, u32 flags, int kind) {              \
         (void)cc; (void)w; (void)flags; /* (our player's meeting with it: not a COOP_WEV_HIT, B2_HURT) */  \
         return kind != 2 && t != 0 && t->actor_id_value == (prof);                                       \
@@ -1167,6 +1171,14 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     s->cine = g->m_player != 0 ? coop_b2_tag(g->m_player, (u8)(coop_world_me() + 1)) : 0;
     s->st = (u8)g->m_state;
     s->sub = 0;
+    /* its call here (our player's box) held while another console may have its talk: we are not the authority (or
+       it is not picked yet), till its decider's first snapshot (coop_lv26_b2_take: its fight on there, or beaten)
+       and B2_WIG_CALL_WAIT frames more per aid (its decider's own call first, a lower aid's next: its B2_TALK, our copy
+       its puppet's), B2_HOLD_MAX at most. Without, Luigi's box opened at each arrival of his, his copy at full HP and
+       at home 12.7 and 16.5 s while Mario's walked, its head's 106 there alone (BOT-NAV's thi6 2J, l64lean; x19) */
+    if (g->m_state == B2_WIG_DEMOCALL && (!coop_world_am_authority() || !coop_world_auth_final()) &&
+        (!(s->sent & B2_TOOK) || ++s->hold2 < (me + 1) * B2_WIG_CALL_WAIT) && ++s->hold < B2_HOLD_MAX)
+        g->m_state = 0; /* (STATE_DEMOWAIT, not its init: its update calls again, its caller its nearest again) */
 #if COOP_DEBUG
     s->dbg[0] = (u8)coop_world_aid_of((const dActor_c *)g->m_player);
 #endif
@@ -1218,7 +1230,8 @@ static void coop_lv26_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
 }
 /* its snapshot's flags: B2_SNAP_INTRO its fight on (its intro talk over: its walk start on; never once it is beaten,
    m_defeated: its death and the small one's walk after, where a newcomer's fresh copy would fight again at 1 HP, and
-   its jump on it give a second star: G7b 27/12), and where it turns to (m_target_angle_y, its 7 high bits). Retail
+   its jump on it give a second star: G7b 27/12; a beaten one's is told by its HP, 0), and where it turns to
+   (m_target_angle_y, its 7 high bits). Retail
    picks that on each console from that console's g_actor_rng and nearest player, and turns its head toward it at its
    speed's rate: the lab (b2-s37) saw its copies 18 degrees apart for good once walking, up to 160 before its first
    stomp */
@@ -1234,7 +1247,19 @@ static u8 coop_lv26_b2_flags(const dActor_c *a) {
 static void coop_lv26_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daHanachan_c *g = (daHanachan_c *)a;
     int walk;
-    if ((d[11] & B2_SNAP_INTRO) &&
+    s->sent |= B2_TOOK;
+    if (g->m_state <= B2_WIG_DEMOCALL && s->hp[0] == 0) {
+        /* beaten there (its agreed HP 0: its last stomp's): a newcomer's fresh copy the small one at once, as its death
+           left it there (its segments half as far apart, half their size), walking: no talk, no fight, no death and
+           no star of its own (its star there, WP-S's) */
+        for (walk = 0; walk < 5; walk++) {
+            g->m_segment_spacing[walk] >>= 1;
+            g->m_segment_scale[walk].x = g->m_segment_scale[walk].y = g->m_segment_scale[walk].z = FX32_CONST(0.5);
+        }
+        g->m_health = 1;
+        g->m_defeated = g->m_intro_done = 1;
+        g->set_state(B2_WIG_MOVE);
+    } else if ((d[11] & B2_SNAP_INTRO) &&
         (g->m_state <= B2_WIG_DEMOCALL || (g->m_state == B2_WIG_MOVE_STOP && coop_b2_puppet(g->m_player)))) {
         /* a newcomer (DESYNC.md's THI Wiggler rows: its copy fresh, its fight on there; s4 and s5, 18 s): no intro
            talk of its player here (the camera rule: its intro its talker's, long over), nor a wait for that one's
@@ -1272,7 +1297,17 @@ static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 #endif
 static CoopB2Ops s_lv26_b2_ops = {PROFILE_HANACHAN, B2_WIG, 1, coop_lv26_b2_hp, coop_lv26_b2_step, coop_lv26_b2_down,
                                coop_lv26_b2_event, coop_lv26_b2_take, coop_lv26_b2_flags, B2_TEST(coop_lv26_b2_test)};
-B2_LEVEL(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_b2_ops)
+/* its call held too while our session here is not on yet, another player here (the fade held at our arrival,
+   coop_native/clock.inc: its decider's word to come, coop_b2_wig's wait then). Without, at Luigi's arrival his box
+   opened before his session came (x19) */
+static void coop_lv26_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
+    daHanachan_c *g;
+    if (g_coop_fade_hold != 0 && !coop_world_on() &&
+        (g = (daHanachan_c *)dActor_c::find_with_actor_id(PROFILE_HANACHAN, 0)) != 0 && g->m_state == B2_WIG_DEMOCALL)
+        g->m_state = 0; /* (STATE_DEMOWAIT, not its init: as coop_b2_wig's) */
+    coop_b2_frame_with(s, o);
+}
+B2_LEVEL_FW(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_b2_ops, coop_lv26_b2_frame_with)
 #pragma section coop_lv26 end
 
 #pragma section coop_lv45 begin

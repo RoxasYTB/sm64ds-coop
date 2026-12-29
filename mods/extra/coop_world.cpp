@@ -632,6 +632,10 @@ static void coop_w_session_end(void) {
     s_w.claimN = 0;
     s_w.repN = 0;
     s_w.ann = 0;
+    /* our last pass's snapshots with it: out of a session no scan clears them (coop_world_frame), and coop_world_out
+       put them in the next session's first records, a dead session's states given as ours (WP-B1, x53: BitS 2J,
+       Luigi's new Bowser Mario's old one, his tile 8 broken there alone 45.6 s, BOT-S6's end2-t0b, l65lean) */
+    s_w.snapN = s_w.snapNow = 0;
     coop_wmips_keys_end(); /* (WP-S: a rewarded rabbit key's copy goes with it, w_mips.inc) */
     coop_wdyn_end(); /* (its births' words with it) */
 }

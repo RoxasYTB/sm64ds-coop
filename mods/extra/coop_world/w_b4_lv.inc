@@ -118,7 +118,9 @@ static void coop_lv14_b4_event(dActor_c *a, const CoopWorldEv *e) {
     if (e->arg[0] == B4_DIE && (e->arg[1] & 3) == 2) { /* (beaten before we came: gone, its three too) */
         if (b->m_death_state != 0 || b->tail().m_state >= daOts_c::STATE_DYING || b->should_be_killed)
             return;
-        coop_lv14_b4_minions_gone(b);
+        if (b->m_num_bullies_killed != 0xff) /* (big_bully.cpp's BDONKETU_ALL_BULLIES_DONE: the one on its own, no
+                                                three of its own: the other's three left as they are here) */
+            coop_lv14_b4_minions_gone(b);
         b->untrack_star(b->m_track_star_id);
         b->mark_for_destruction();
         s_b4.gone = 1;
@@ -136,14 +138,20 @@ static void coop_lv14_b4_event(dActor_c *a, const CoopWorldEv *e) {
 static CoopWorldClass s_lv14_b4_cls = {PROFILE_BOSS_DONKETU, COOP_B4_BSNAP, COOP_WCF_ALWAYS, coop_b4_bully_put,
                                         coop_lv14_b4_take, coop_lv14_b4_event, coop_b4_want};
 static const CoopWorldClass *coop_lv14_b4_cls(u16 profile) { return profile == PROFILE_BOSS_DONKETU ? &s_lv14_b4_cls : 0; }
-/* (the authority, s_b4.tell: a member came a second ago) the three that fell (each one's event again:
-   where it fell already, it finds nothing to do), the boss beaten. 1: the queue was full, the rest
-   next frame */
-static u8 s_lv14_b4_gen, s_lv14_b4_told; /* (bss: 0 at each load) the member it is for, the events out */
+/* (the authority, s_b4.tell: a member came a second ago) each Big Bully beaten here (gone, or sinking), the three
+   that fell (each one's event again: where it fell already, it finds nothing to do). LLL has two, both there for
+   every star (ov022's list: the one on its own, star 1, and the one with three, star 2): s_b4's boss was the last
+   one whose code ran and its gone either's, so a member back after the first one sank, while the second fought,
+   had that live one gone on every screen but the authority's, the beaten one up again on that member's, the three
+   not told (WP-C's night review, 29/12). 1: the queue was full, the rest next frame */
+static u8 s_lv14_b4_gen, s_lv14_b4_told; /* (bss: 0 at each load) the member it is for, the events out (bits 6, 7:
+                                            each Big Bully's end) */
+static u16 s_lv14_b4_w[2]; /* (bss) each Big Bully's id + 1 (0: not seen yet): [0] the one on its own, [1] the other */
 #pragma section coop_lv14 end
 #pragma section coop_ov064 begin /* (OV064 too: above) */
 static int coop_lv14_b4_tell(void) {
     dActor_c *a;
+    daOts_c *o;
     u8 arg[8];
     int n = 0, k;
     if (s_lv14_b4_gen != s_b4.gen) {
@@ -151,15 +159,17 @@ static int coop_lv14_b4_tell(void) {
         s_lv14_b4_told = 0;
     }
     MI_CpuClear8(arg, sizeof(arg));
-    if (s_b4.gone && s_b4.wid != COOP_WID_NONE && s_b4.prof == PROFILE_BOSS_DONKETU) {
-        if (s_lv14_b4_told == 0) {
-            arg[0] = B4_DIE;
-            arg[1] = 2;
-            if (!coop_b4_send(s_b4.wid, arg, 7))
-                return 1;
-            s_lv14_b4_told = 1;
-        }
-        return 0;
+    arg[1] = 2;
+    for (k = 0; k < 2; k++) {
+        if (s_lv14_b4_w[k] == 0 || (s_lv14_b4_told & (0x40 << k)))
+            continue;
+        o = (daOts_c *)coop_world_find((CoopWid)(s_lv14_b4_w[k] - 1));
+        if (o != 0 && !o->should_be_killed && o->m_death_state == 0 && o->tail().m_state < daOts_c::STATE_DYING)
+            continue; /* (on its feet here) */
+        arg[0] = B4_DIE;
+        if (!coop_b4_send((CoopWid)(s_lv14_b4_w[k] - 1), arg, 7))
+            return 1;
+        s_lv14_b4_told |= (u8)(0x40 << k);
     }
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
         CoopWid w;
@@ -167,10 +177,9 @@ static int coop_lv14_b4_tell(void) {
             || (w = coop_world_wid(a)) == COOP_WID_NONE)
             continue;
         for (k = 1; k <= 3; k++) {
-            if (!((s_b4.mdead >> k) & 1) || n++ < s_lv14_b4_told)
+            if (!((s_b4.mdead >> k) & 1) || n++ < (s_lv14_b4_told & 15))
                 continue;
             arg[0] = (u8)(B4_MDIE | k);
-            arg[1] = 2;
             if (!coop_b4_send(w, arg, 7))
                 return 1;
             s_lv14_b4_told++;
@@ -184,6 +193,12 @@ static void coop_lv14_b4_frame(void) {
     dActor_c *a;
     u8 d[COOP_WSNAP_MAX];
     coop_lv14_eyes(); /* (WP-B3: LLL's two Mr. I's shots, their decider's, w_boo_eye.inc: no package of its own here) */
+    if (s_lv14_b4_w[0] == 0 || s_lv14_b4_w[1] == 0) /* (both from the load on: its first frame) each one's id, the tell's */
+        for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a)) {
+            CoopWid w;
+            if (a->actor_id_value == PROFILE_BOSS_DONKETU && (w = coop_world_wid(a)) != COOP_WID_NONE)
+                s_lv14_b4_w[((daBDonketu_c *)a)->m_num_bullies_killed != 0xff] = (u16)(w + 1);
+        }
     if (s_b4.tell != 0 && (!s_w.on || !coop_world_am_authority() || !coop_lv14_b4_tell()))
         s_b4.tell = 0;
     a = coop_b4_snap_due();

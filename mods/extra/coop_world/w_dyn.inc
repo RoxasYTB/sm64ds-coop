@@ -295,6 +295,11 @@ static void coop_wdyn_end(void) {
    SPAWN's maker, its low 16 bits (WP-K 29/12, x136's point 3: coop_w_alone_born's, its own wid, a retold item) */
 #pragma dont_inline on
 static void coop_wdyn_retell(dActor_c *a, u32 by) {
+    int k;
+    for (k = 0; k < COOP_WDYN_GONE; k++) /* (B 29/12: a copy waiting out its DESPAWN is not told again: the newcomer's
+                                             copy would never hear that DESPAWN, a ghost item for good) */
+        if ((u16)s_wdr.gone[k] == (u16)a->m_death_table_id)
+            return;
     if (s_wd.annN < COOP_WDYN_ANN)
         s_wdr.ann[(s_wd.annH + s_wd.annN++) & (COOP_WDYN_ANN - 1)] = (u16)a->m_death_table_id | by << 16;
 }

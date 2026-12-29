@@ -478,6 +478,11 @@ static void coop_error_display(void) {
     GXS_DispOn();
 }
 
+/* (dead, l71) the version screen's own code (coop_error_ver, coop_error_cat, coop_error_version) in the lobby
+   scene's overlay (OV075, fast_mod_build OV_SECTIONS), not resident: its one caller is coop_rm_browse_ui's (rooms.inc,
+   there too), and the screen it shows waits for A within it, the lobby still loaded */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 /* "v1.3.4" from a protocol word (COOP_PROTO: a digit a nibble) */
 static void coop_error_ver(char *d, u16 v) {
     d[0] = 'v';
@@ -488,6 +493,7 @@ static void coop_error_ver(char *d, u16 v) {
     d[5] = (char)('0' + (v & 15));
     d[6] = 0;
 }
+#pragma section coop_rmui end
 
 /* the screen, for good: the title, up to COOP_ER_LINES_MAX lines under it;
    on the bottom screen the same, or (sub) a text map in the debug font */
@@ -628,6 +634,7 @@ static const CoopErrorText *coop_error_texts(void) {
     int l = get_language_index();
     return &s_error_text[l >= 0 && l < COOP_ER_LANGS ? l : 0];
 }
+#pragma section coop_rmui begin /* (dead, l71: the lobby's overlay, as coop_error_ver) */
 static int coop_error_cat(char *d, int i, const char *s) {
     while (*s && i < COOP_ER_LINE_CHARS)
         d[i++] = *s++;
@@ -657,6 +664,7 @@ extern "C" void coop_error_version(u16 host) {
     l[4] = t->lost2;
     coop_error_show_back(t->verTitle, l, COOP_ER_LINES_MAX, 0, 1); /* (A: the title) */
 }
+#pragma section coop_rmui end
 /* a guest whose host is gone (in a level, in the lobby) */
 extern "C" void coop_error_host_lost(void) {
     const CoopErrorText *t = coop_error_texts();

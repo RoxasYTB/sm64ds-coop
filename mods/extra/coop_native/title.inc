@@ -256,6 +256,7 @@ struct CoopBlobPeer {
     u8 pNextA, pBossGo; /* (issue #12) the boss arena it goes to, its arena's fight begun (coop_boss_want) */
     /* gone-table sharing */
     u8 shFirst, shVer, shT, shLevel;
+    u8 pDdd;         /* (x172) its control part's bits 0-2, COOP_DDD_* (its Dire, Dire Docks as loaded there): a pad byte */
     u32 shPrev[16];  /* its row last seen */
     u32 shPend[16];  /* newly gone over there, applied at the next tick... */
     u32 shOld[16];   /* ...these at this one */

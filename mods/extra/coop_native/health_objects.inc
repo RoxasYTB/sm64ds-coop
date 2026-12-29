@@ -428,6 +428,7 @@ static void coop_blob_control_in(CoopBlobPeer *pb, u32 g) {
     pb->pStar = (u8)((g >> 24) & 15);
     pb->pNextA = (u8)((g >> 28) & 7);
     pb->pBossGo = (u8)(g >> 31);
+    pb->pDdd = (u8)(g & 7); /* (x172) */
     pb->pCtl = 1;
     pb->ctlAge = 0;
     if (pb->pVer != pb->rxVer)
@@ -541,9 +542,79 @@ static void coop_meet_cool(void) {
     s_blob.cool = 180; /* 3 s */
     s_blob.coolLevel = coop_blob_1()->pLevel;
 }
+#if COOP_NOLS
+static u8 s_ddd_out; /* (x172) our control part's bits 0-2: DDD's package frame's (below), read in no other level */
+#endif
 static u32 coop_blob_control(void) {
     int meet = s_sync.phase == 0 ? coop_can_meet() : s_sync.F <= COOP_LS_MEET;
     return 31u << 3 | (u32)coop_my_level() << 8 | (u32)s_blob.meVer << 16 | (u32)coop_blob_1()->haveVer << 19 |
            (u32)(coop_blob_1()->haveOk != 0) << 22 | (u32)(meet != 0) << 23 |
-           (u32)((g_current_star_id + 1) & 15) << 24 | (u32)coop_boss_control() << 28;
+           (u32)((g_current_star_id + 1) & 15) << 24 | (u32)coop_boss_control() << 28
+#if COOP_NOLS
+           | s_ddd_out /* (x172: bits 0-2, free in part 31) */
+#endif
+           ;
 }
+#if COOP_NOLS
+/* (x172, coordinator 29/12) Dire, Dire Docks' sub. Its actors (the sub, its shutter, the Bill Blaster on its deck, the
+   poles that rise once it left) read file_flags & 0x204 (Bowser in the Fire Sea beaten) in their init alone, and so
+   does the minimap (minimap.cpp's DDD tiles). Those flags reach every console of the room as soon as one has them
+   (coop_flags.cpp): one who stayed in DDD keeps the sub it loaded before the victory, one who comes in after it makes
+   the poles. Two docks. The one who comes takes the level as it is: those actors, and the minimap made after them,
+   read the state that its level's authority loaded (else the one all its members there say, else ours), told in our
+   control part's bits 0-2 (part 31's: a data part's version field there, never read; out of DDD they mean nothing,
+   its level not 18). Our own flags are back at the next frame (coop_lv18_ddd_frame, DDD's Skeeters' package frame:
+   the minimap, a dBase_c, is made last). */
+#define COOP_DDD_FLAGS 0x204u /* (OBJ_WL_SUBMARINE_SAVE_FLAGS, the readable decomp's submarine.cpp) */
+#define COOP_DDD_POLES 89     /* (g_profile_wl_polelift's id, dock_pole.cpp; profile_ids.h has no name for it): 89 to 91,
+                                 PROFILE_WL_SUBMARINE 90, PROFILE_WL_KOOPA_SHUTTER 91 */
+#define COOP_DDD_SUB 1        /* the sub there */
+#define COOP_DDD_SAID 2       /* (bit 0 said: in DDD, those actors made) */
+#define COOP_DDD_AUTH 4       /* (said by its level's authority) */
+extern "C" int coop_world_am_authority(void);
+#pragma section coop_lv18 begin
+static u8 s_ddd_mine, s_ddd_pick, s_ddd_hold; /* (DDD's overlay bss: 0 at each load) our bits; 0 ours, 1 no sub, 2 the sub */
+static u16 s_ddd_old;                          /* our own flags & COOP_DDD_FLAGS while held */
+/* the state DDD's members on our star loaded: its authority's, else the one they all say; -1 none (ours) */
+static int coop_lv18_ddd_theirs(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), r = -1;
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        int s = pb->pDdd & COOP_DDD_SUB;
+        if (a == me || !(rt->connectedMask >> a & 1) || !pb->pCtl || pb->ctlAge > 30 || pb->pLevel != SUBLEVEL_WATER_LAND ||
+            pb->pStar - 1 != g_current_star_id || !(pb->pDdd & COOP_DDD_SAID))
+            continue;
+        if (pb->pDdd & COOP_DDD_AUTH)
+            return s;
+        r = r < 0 || r == s ? s : 2; /* (2: two of them differ) */
+    }
+    return r > 1 ? -1 : r;
+}
+/* (coop_before_init) one of them before its init: the state picked at the first, held for each */
+extern "C" void coop_lv18_ddd_init(dActor_c *a) {
+    u32 *f = &g_save_block.file.file_flags;
+    u16 p = a->actor_id_value;
+    if (p != PROFILE_BK_KILLER_DAI && (u16)(p - COOP_DDD_POLES) >= 3u)
+        return;
+    if (s_ddd_mine == 0) {
+        int s = coop_lv18_ddd_theirs();
+        s_ddd_pick = (u8)(s + 1);
+        s_ddd_mine = (u8)(COOP_DDD_SAID | (s >= 0 ? s : (*f & COOP_DDD_FLAGS) == 0));
+    }
+    if (s_ddd_pick != 0 && !s_ddd_hold) {
+        s_ddd_old = (u16)(*f & COOP_DDD_FLAGS);
+        s_ddd_hold = 1;
+        *f = s_ddd_pick == 2 ? *f & ~COOP_DDD_FLAGS : *f | COOP_DDD_FLAGS;
+    }
+}
+/* (DDD's package frame, each frame before our record: coop_cannon.cpp's coop_lv18_mnb) our own flags back, our bits */
+extern "C" void coop_lv18_ddd_frame(void) {
+    if (s_ddd_hold) {
+        s_ddd_hold = 0;
+        g_save_block.file.file_flags = (g_save_block.file.file_flags & ~COOP_DDD_FLAGS) | s_ddd_old;
+    }
+    s_ddd_out = (u8)(s_ddd_mine == 0 ? 0 : s_ddd_mine | (coop_world_am_authority() ? COOP_DDD_AUTH : 0));
+}
+#pragma section coop_lv18 end
+#endif

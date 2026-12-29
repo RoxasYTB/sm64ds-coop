@@ -252,18 +252,32 @@ def rom_vtable_at_point(name):
     return any(layout.relocs(m).get(s.addr) is not None for m, s in layout.all_symbol_names().get(name, ()))
 
 
-def extra_vtables(obj_path):
+def defined_vtables(data):
+    """The vtables an object defines (its _ZTV names in a section of its own): our compiler's, each its 8 bytes of
+    header at its symbol, its address point (the vptr) at +8."""
+    elf = ELFFile(io.BytesIO(data))
+    symtab = elf.get_section_by_name(".symtab")
+    if symtab is None:
+        return set()
+    return {s.name for s in symtab.iter_symbols() if s.name.startswith("_ZTV") and s["st_shndx"] != "SHN_UNDEF"}
+
+
+def extra_vtables(obj_path, ours):
     """mods/extra has no stock object to learn from: its references to a vtable the ROM holds at its address point
     (rom_vtable_at_point) take our compiler's 8 bytes of header off here, as coop_fit's do (WP-B4 73cfd8b; B4, in
     coop_error.o: CoopErCallback's typeinfo vptr, and its base's vptr while `CoopErCallback cb` is built). Runs
     after strip_dup_rtti: a dropped duplicate's relocations are empty. In place, like strip_dup_rtti (the object
-    is kept until its source changes). Returns {name: references moved}."""
+    is kept until its source changes). Returns {name: references moved}.
+    ours: {name: the object} for the vtables one of our own objects defines and the link keeps (fit_mods): the ROM's
+    stock table is not the one linked then, ours is, its header at its symbol: its +8 stays (the coordinator 29/12:
+    player_states.cpp's _ZTV7daPly_c, whose +8 in coop_native.o went to +0, the first fix of x145 wrong for it).
+    One at +0 there was moved by a build before this rule, its object kept since: its +8 back. Both in the log."""
     raw = bytearray(obj_path.read_bytes())
     elf = ELFFile(io.BytesIO(raw))
     symtab = elf.get_section_by_name(".symtab")
     if symtab is None:
         return {}
-    point, moved = {}, {}
+    point, moved, kept, back = {}, {}, {}, {}
     for sec in elf.iter_sections():
         if sec["sh_type"] not in ("SHT_REL", "SHT_RELA") or not sec["sh_size"]:
             continue
@@ -278,6 +292,13 @@ def extra_vtables(obj_path):
             if sec["sh_type"] == "SHT_REL":
                 sys.exit(f"!! {obj_path.name}: a REL relocation to {sym.name} (extra_vtables reads RELA addends only)")
             addend = struct.unpack_from("<i", raw, off + 8)[0]
+            if sym.name in ours:
+                if addend == 0:
+                    struct.pack_into("<i", raw, off + 8, 8)
+                    back[sym.name] = back.get(sym.name, 0) + 1
+                elif addend == 8:
+                    kept[sym.name] = kept.get(sym.name, 0) + 1
+                continue
             if addend < 8:
                 continue
             if sym.name not in point:
@@ -292,7 +313,12 @@ def extra_vtables(obj_path):
                     f"{sym.name}{addend:+#x} -> {addend - 8:+#x}")
             struct.pack_into("<i", raw, off + 8, addend - 8)
             moved[sym.name] = moved.get(sym.name, 0) + 1
-    if moved:
+    for name, k in sorted(kept.items()):
+        log(f"{obj_path.name}: {k} reference(s) to {name}+0x8 kept (defined by our {ours[name]}, its header at its symbol)")
+    for name, k in sorted(back.items()):
+        log(f"{obj_path.name}: {k} reference(s) to {name}+0x0 back to +0x8 (defined by our {ours[name]}; moved by a build "
+            f"before)")
+    if moved or back:
         obj_path.write_bytes(raw)
     return moved
 
@@ -488,22 +514,25 @@ def fit_mods(srcs):
     print("[2/5] fit")
     import layout
     fitted, extra_secs = {}, {}
+    # (the coordinator 29/12) the units first, then mods/extra: the vtables our units define and the link keeps (in
+    # the unit's object and in its fit: not a copy the fit drops for the ROM's own) known to extra_vtables
+    extras, ours = [], {}
     for src in srcs:
         obj = BUILD / "mods" / src.relative_to(REPO / "mods").with_suffix(".o")
         check_itcm_obj(obj)
         if src.parent.name == "extra":
             if strip_dup_rtti(obj):
                 log(f"stripped duplicate ancestor RTTI in {obj.name}")
-            moved = extra_vtables(obj)
-            if moved:
-                log(f"{obj.name}: {sum(moved.values())} vtable reference(s) to the address point ("
-                    + ", ".join(f"{n} x{k}" for n, k in sorted(moved.items())) + ")")
+            extras.append(obj)
             continue
         unit = unit_for(src.stem)
         out = (COOP / "src" / unit.path).with_suffix(".o")
         out.parent.mkdir(parents=True, exist_ok=True)
-        data, kinds, missing = coop_fit(obj.read_bytes(), unit)
+        raw = obj.read_bytes()
+        data, kinds, missing = coop_fit(raw, unit)
         out.write_bytes(data)
+        for name in defined_vtables(raw) & defined_vtables(data):
+            ours.setdefault(name, obj.name)
         fitted[unit.path] = out
         new_kinds = sorted(k for k in kinds if k not in unit.ranges)
         if new_kinds:
@@ -511,6 +540,12 @@ def fit_mods(srcs):
         log(f"{src.name} -> {unit.path} ({unit.module})"
             + (f", new sections {new_kinds}" if new_kinds else "")
             + (f", {len(missing)} stock name(s) not defined: {missing[:4]}" if missing else ""))
+    # (an extra object's own vtables are its own classes', none the ROM holds: extra_vtables never moves them)
+    for obj in extras:
+        moved = extra_vtables(obj, ours)
+        if moved:
+            log(f"{obj.name}: {sum(moved.values())} vtable reference(s) to the address point ("
+                + ", ".join(f"{n} x{k}" for n, k in sorted(moved.items())) + ")")
     return fitted, extra_secs
 
 

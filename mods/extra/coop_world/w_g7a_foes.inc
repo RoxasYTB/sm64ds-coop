@@ -51,6 +51,7 @@
 #include "game/actors/enemy/spiny.h"
 #include "audio/sound_ids.h" /* (NCS_SE_SCT_ENEMYDOWN) */
 extern void play_bank3_sound_at_position(unsigned int id, const FxVec3 *v); /* (as w_b2.inc, included after us) */
+extern s8 g_next_sublevel; /* (stage_scene.cpp: the level a change goes to, -1 none; w_g7a_jgm.inc's Spinies) */
 #include "game/stage/area_ids.h" /* (SUBLEVEL_*, g_current_sublevel) */
 #include "engine/math/course_random.h"
 #include "engine/math/calc.h"

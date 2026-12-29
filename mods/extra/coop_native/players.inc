@@ -125,7 +125,8 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
 #endif
     }
 #endif
-    coop_eggs_give(g_players[pm->slot], pm->egg); /* its owner's egg, here as on its console */
+    if (pm->pre != 1) /* (x86: one kept shown keeps its eggs, its owner's LAY played on it meanwhile: coop_world/w_wpy.inc) */
+        coop_eggs_give(g_players[pm->slot], pm->egg); /* its owner's egg, here as on its console */
     coop_blob_for(s_four ? pm->aid : -1);
     coop_health_spawn(pm->slot); /* its owner's health, not what an earlier session left in its slot */
     coop_peer_counters(pm->slot);
@@ -153,16 +154,23 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
    Until then its body showed whatever it held (the parked body's last pose,
    a fresh body's Mario model before its first update): an instant "Mario"
    where a red Yoshi arrives. Neither it nor its shadow drawn before
-   COOP_PEER_SHOWN (daPly_c::render's coop_cannon_peer_gate, coop_shadow_render_all). */
+   COOP_PEER_SHOWN (daPly_c::render's coop_cannon_peer_gate, coop_shadow_render_all).
+   (x86) Save one shown in the session we start over from (a newcomer came, 3 and 4 players: pre 1): kept as
+   it was till its truth is here again (coop_puppet_behavior), drawn all along. Pre 2: not shown then (parked,
+   not here yet), a newcomer's way. Slot 0 (ours, never a member's): whether any is held back. */
 #define COOP_PEER_SHOWN (COOP_LS_MEET + 6)
-extern "C" int coop_peer_settling(void) {
-    return coop_native_running() && s_sync.F < COOP_PEER_SHOWN;
+extern "C" int coop_peer_settling(int slot) {
+    const CoopSyncMember *pm;
+    if (!coop_native_running() || s_sync.F >= COOP_PEER_SHOWN)
+        return 0;
+    pm = coop_sync_member_of(slot);
+    return pm == 0 || pm->pre != 1;
 }
-static int coop_peer_shadow(const dExtShadowModel_c *m) { /* another player's drop shadow */
+static int coop_peer_shadow(const dExtShadowModel_c *m) { /* another player's drop shadow, its body held back */
     int s;
     for (s = 1; s < COOP_MAX_PLAYERS; s++)
         if (g_players[s] != 0 && m == &g_players[s]->m_shadow_model)
-            return 1;
+            return coop_peer_settling(s);
     return 0;
 }
 /* The update order by aid too: on the guest its own player (created first

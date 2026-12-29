@@ -67,7 +67,7 @@ static void coop_shadow_render_all(void) {
 #if COOP_PERF
     u16 t0 = OS_GetTickLo();
 #endif
-    int met = coop_peer_settling(); /* (players just met: none of theirs, players.inc) */
+    int met = coop_peer_settling(0); /* (players just met: none of theirs, but those kept shown, players.inc) */
     for (; node != 0; node = node->next)
         if ((roof == 0 || node != &roof->m_shadow_model) && !(met && coop_peer_shadow(node)))
             coop_shadow_draw(node->data, node->mat, &node->scale, node->opacity);

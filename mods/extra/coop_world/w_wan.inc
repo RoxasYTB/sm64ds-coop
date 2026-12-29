@@ -8,7 +8,13 @@
    COOP_WWAN_LAND); a copy plays none of its own, and its decider's at its word, at that place (its own may be
    up: its hop goes on, its snapshots bring it down). Its class is here, the core's walker with its event (the
    core's table has no line for it: a package's class is for a profile the core's table has not). Its release
-   (WP-D, w_wpd.inc) unshares it (m_death_table_id -1): from there each console plays its own, as before. */
+   (WP-D, w_wpd.inc) unshares it (m_death_table_id -1): from there each console plays its own, as before.
+   (WP-B3 29/12, x20) Its decider's own dust is made as its copies' are, wherever its camera looks: its update one for
+   the other players alone here (out of our camera: coop_fx_hide) made no particle, theirs at its word came all the
+   same (an event's, out of any update). BoB 7 4J, Mario's console the Chomp's decider (given at the end of his arrival's
+   window, back by the lab's warp), the Chomp 169 off its landing, out of his camera: its dust at Luigi's, Wario's and
+   Yoshi's, none at his, 0.6 s, his camera on it (BOT-NAV, l69lean; the scanner's FX_HIDE: his WANWAN hidden) */
+extern "C" int coop_fx_hid_swap(int v); /* (coop_native/shadows_fx.inc) */
 extern CoopLvPkg coop_lv06_wan;
 #pragma section coop_lv06 begin
 extern "C" char _ZN10daWanwan_c8behaviorEv[], _ZN10daWanwan_c20play_landing_effectsEv[];
@@ -32,6 +38,7 @@ static const CoopWorldClass *coop_lv06_wan_cls(u16 profile) { return profile == 
 #pragma push
 #pragma thumb off /* (called by its overlay's ARM code: a BL, no change of state; tools/arm_only.txt) */
 extern "C" void coop_lv06_wan_land(daWanwan_c *w) {
+    int h = -1;
     if (coop_world_on() && coop_world_wid(w) != COOP_WID_NONE) {
         CoopWorldEv e;
         int k;
@@ -53,9 +60,12 @@ extern "C" void coop_lv06_wan_land(daWanwan_c *w) {
             }
             e.arg[7] = 0;
             (void)coop_world_send(&e); /* (the queue full: theirs lost, ours still made) */
+            h = coop_fx_hid_swap(0); /* (x20: ours made as theirs, above) */
         }
     }
     w->play_landing_effects();
+    if (h >= 0)
+        (void)coop_fx_hid_swap(h);
 }
 #pragma pop
 /* behavior's BL to play_landing_effects one to coop_lv06_wan_land (its overlay reloaded with the level: retail's

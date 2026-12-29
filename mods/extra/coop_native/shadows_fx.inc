@@ -170,3 +170,11 @@ static void coop_fx_hide(dActor_c *a, int boss) {
 #endif
 }
 #pragma section ITCM end
+/* (WP-B3 29/12, x20) s_fx_hid for the world's packages: v from now, the old one back. BoB's Chain Chomp's landing at
+   its decider, told to the others: they make its dust at its word wherever they look, ours is made too, its update
+   hidden here or not (coop_world/w_wan.inc) */
+extern "C" int coop_fx_hid_swap(int v) {
+    int o = s_fx_hid;
+    s_fx_hid = (u8)v;
+    return o;
+}

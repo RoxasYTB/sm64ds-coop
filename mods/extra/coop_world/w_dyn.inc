@@ -133,9 +133,16 @@ static void coop_wdyn_tell(dActor_c *a, u32 e) {
     WDST(0);
 }
 #pragma section ITCM end
-/* its cleanup: one of ours that goes, its DESPAWN (a net: none when the queue is full) */
+/* its cleanup: one of ours that goes, its DESPAWN (a net: none when the queue is full). A copy that goes frees its
+   DESPAWN's place at once (B 29/12): one ended by its own code (its hit replayed) kept it its whole wait, and in a
+   Snufit's bursts the 4 were taken, the next copy ended at its DESPAWN with no puff, before the hit that would have
+   ended it (WP-C, BOT-NAV's cotmc.1 2J on l66lean; x67) */
 extern "C" void coop_world_dyn_end(dActor_c *a) {
     CoopWid w = (CoopWid)a->m_death_table_id;
+    int k;
+    for (k = 0; k < COOP_WDYN_GONE; k++)
+        if ((u16)s_wdr.gone[k] == w)
+            s_wdr.gone[k] = 0;
     if (s_w.on && COOP_WID_IS_DYN(w) && s_w.qn + 1 < COOP_WQ && coop_world_decides(a)) {
         coop_w_ev(COOP_WEV_DESPAWN, w, 0);
         WDST(4);

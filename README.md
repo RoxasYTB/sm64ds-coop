@@ -16,15 +16,15 @@ consoles, one castle, one save file, over local wireless.
   Yoshis, each with their own camera and map.
 - **One adventure.** Stars, coins, doors, caps and switches count for everyone.
 
-This is a test build, so expect bugs, and please [report them](#report-a-bug).
+Found a bug? Please [report it](#report-a-bug).
 
 ## What's new in 1.4
 
 - The consoles no longer wait for each other: each one plays its own player at
   full speed, and the level stays the same on every screen.
 - Only the player who starts a cutscene watches it. The others keep playing.
-- Every character can go to the last Bowser, and the ending plays for everyone
-  in the arena.
+- Every character can go to the last Bowser. Everyone who beats him is in the
+  ending, and Peach thanks each of you by name.
 - Yoshi's eggs hit the other players, with no damage.
 - Fixes for the bugs reported since 1.3.9.
 
@@ -132,8 +132,8 @@ comptent pour tout le monde.
 
 **Nouveautés de la 1.4 :** les consoles ne s'attendent plus, chacune fait jouer
 son joueur à pleine vitesse. Seul le joueur qui déclenche une cinématique la
-regarde. Tous les personnages peuvent aller jusqu'au dernier Bowser, et la fin se
-lance pour tous ceux qui sont dans l'arène. **La 1.4.0 ne marche pas avec la
+regarde. Tous les personnages peuvent aller jusqu'au dernier Bowser. Tous ceux qui
+le battent sont dans la fin, et Peach remercie chacun par son nom. **La 1.4.0 ne marche pas avec la
 1.3.9 ni les versions d'avant.**
 
 **Installer**

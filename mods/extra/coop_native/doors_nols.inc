@@ -90,7 +90,7 @@ struct CoopWDoor {
     u8 st, lf;  /* our step's last look: 0 none of ours, 1 swing, 2 change, 3 arrival; the leaf's frame then */
     u8 sk, sa;  /* another one's shown: 0 none, 1 swing, 2 change, 3 shut (its walk out to come); its aid */
     s16 sT;     /* its start on our level clock (low 16 bits) */
-    u16 hold;   /* frames shut; 1 with sk 0: another one's swing to show once ours is over */
+    u16 hold;   /* frames shut (sk 3); sk 0, 1-2: another one's swing to show once ours is over; sk 1: a later one's wait (x84) */
 };
 typedef char CoopWDoorFits[sizeof(CoopWDoor) == 8 ? 1 : -1]; /* (game_actor.h: m_horz_speed, then m_vert_accel) */
 static struct { u32 uid; u8 n, pad[3]; } s_wd; /* the newest door or gate when numbered; how many have ids */

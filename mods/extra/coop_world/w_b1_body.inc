@@ -638,6 +638,10 @@ static void coop_b1_join_in(daKpa_c *k, const u8 *p) {
     s_b1.tellInF = s_b1.f;
     s_b1.joinE = p[1];
     s_b1.joinN = 255;
+    if (!at && (s8)((p[1] & 0xfc) - (s_b1.snap[11] & 0xfc)) > 0)
+        s_b1.joinN = -1; /* (his answer from an epoch none of his snapshots showed us yet: his state there ours from its
+            start when one does, its fires our own, his records those of the epochs before. 255 there undid each of
+            ours at its birth for 8 s, none of his attack on our screen) */
     MI_CpuClear8(s_b1.lastRec, COOP_B1_REC);
     if (!fa || !at)
         return;

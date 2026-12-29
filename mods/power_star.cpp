@@ -274,6 +274,8 @@ extern signed char g_num_stage_stars[];
 }
 
 extern "C" int num_vs_stars_obtained(void);
+extern "C" int coop_hud_stars(void); /* sm64ds-coop: num_vs_stars_obtained() with the silver stars parked between two
+                                        sessions, the HUD's (coop_native/title.inc): what it shows brings the star out */
 extern "C" {
 extern ModelFileRef g_star_box_model_file;
 extern ModelFileRef g_star_base_model_file;
@@ -436,7 +438,7 @@ s32 daStar_c::init_resources()
             } else {
                 return 0;
             }
-            if (num_vs_stars_obtained() == STAR_NUM_VS_STARS) {
+            if (coop_hud_stars() == STAR_NUM_VS_STARS) {
                 m_scale.x = FX32_ONE;
                 m_scale.y = FX32_ONE;
                 m_scale.z = FX32_ONE;
@@ -973,7 +975,7 @@ void daStar_c::run_idle()
 
     if (m_kind == KIND_SILVER_STARS) {
         en = 0;
-        if (!m_bits.switch_star && num_vs_stars_obtained() == STAR_NUM_VS_STARS) {
+        if (!m_bits.switch_star && coop_hud_stars() == STAR_NUM_VS_STARS) { /* sm64ds-coop: the HUD's count */
             lim = STAR_VS_APPEAR_FRAMES;
             step = STAR_VS_APPEAR_SCALE_STEP;
             en = 1;

@@ -95,6 +95,11 @@ static int coop_star_puppet(daStar_c *s) {
         return 2;
     }
     s_star_puppet_t = (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) ? COOP_STAR_PUP_HELD : 0; /* (held: none to wait at its end) */
+    /* (held by its save's messages: where its dance left it, as state_save_message keeps
+       it there, its owner free some frames between the question and « File saved. »;
+       G7a 29/12, x41: Luigi ran 1.7 m there, his star 1.3 s over him here, Chilly 1 2J) */
+    if (!s_star_puppet_t)
+        s->m_pos = q->m_pos;
     if (!s_star_puppet_on) {
         s_star_puppet_on = 1;
         s->m_bits.visible = 1;
@@ -107,7 +112,6 @@ static int coop_star_puppet(daStar_c *s) {
                               ANIM_PLAY_ONCE, FX32_ONE, 0);
         s->m_particle[0] = s->m_particle[1] = 0;
     }
-    s->m_pos = q->m_pos;
     s->m_prev_angle.y = q->m_angle.y;
     s->m_anm_model1.advance();
     s->spawn_collect_effects();

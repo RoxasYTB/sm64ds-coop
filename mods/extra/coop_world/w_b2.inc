@@ -1393,6 +1393,45 @@ B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_b2_ops)
 
 #pragma section coop_lv26 begin
 /* ---- Wiggler ---- */
+/* its talk with another console's player (m_player not ours): past its box, that console's end awaited. (x130) Its
+   talker gone (a member's body parked here, never run again: no puppet; out of a session: none is), that end now,
+   the authority's player in its place if a puppet (x113's: the camera rule). Ours could not be: its retail waits
+   (MOVE_STOP's, DAMAGETALK's, MOVE_START's) would read our talk, never begun; a puppet's are passed by here. Without,
+   it stood for good where that member's talk had held it, its waits on that body (wiggler.cpp:290, 449, 527) */
+static void coop_b2_wig_held(daHanachan_c *g, CoopB2 *s) {
+    daPly_c *p;
+    if (!coop_b2_puppet(g->m_player)) {
+        if (g->m_state == B2_WIG_DAMAGE)
+            g->set_state(B2_WIG_DAMAGETALK); /* (its start_talk never asked of that body, nor of a stand-in) */
+        if (g->m_state == B2_WIG_MOVE_STOP)
+            s->talkEnd = B2_TALK_INTRO;
+        else if (g->m_state == B2_WIG_DAMAGETALK)
+            s->talkEnd = B2_TALK_DAMAGE;
+        if (coop_b2_puppet(p = coop_world_player(coop_world_authority())))
+            g->m_player = p;
+    }
+    if (g->m_state == B2_WIG_DEMOCALL) { /* (its box would open on the puppet: ours) */
+        g->set_state(B2_WIG_MOVE_STOP);
+        s->hold = 0;
+        B2ST(9);
+    } else if (g->m_state == B2_WIG_MOVE_STOP && (s->talkEnd == B2_TALK_INTRO || ++s->hold > B2_HOLD_MAX)) {
+        Audio::load_and_set_music_layer3(NCS_BGM_BOSS); /* (no box of ours: no end_talk) */
+        g->set_state(B2_WIG_MOVE_START);
+        s->hold = 0;
+        s->talkEnd = 0;
+    } else if (g->m_state == B2_WIG_DAMAGE && g->m_anm_models[0].finished()) {
+        g->set_state(B2_WIG_DAMAGETALK); /* (start_talk refuses the puppet: past its box) */
+        s->hold = 0;
+        B2ST(7);
+    } else if (g->m_state == B2_WIG_DAMAGETALK && (s->talkEnd == B2_TALK_DAMAGE || ++s->hold > B2_HOLD_MAX)) {
+        g->set_state(g->m_health > 1 ? B2_WIG_MOVE_START : B2_WIG_DEAD);
+        s->hold = 0;
+        s->talkEnd = 0;
+    } else if (g->m_state == B2_WIG_MOVE_START && ++s->hold > B2_WIG_START_MAX) {
+        g->set_state(B2_WIG_MOVE); /* (its retail wait lets the puppet's held step go: often past already) */
+        s->hold = 0;
+    }
+}
 static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
     daPly_c *ours = g_players[0];
     int me = coop_world_me();
@@ -1421,29 +1460,8 @@ static void coop_b2_wig(daHanachan_c *g, CoopB2 *s) {
         if (s->st == B2_WIG_DAMAGETALK || s->st == B2_WIG_MOVE_STOP)
             s->talkEnd = 0; /* (an end taken after our last look, its talk left since by the retail wait: not the next one's) */
     }
-    if (coop_b2_puppet(g->m_player)) {
-        if (g->m_state == B2_WIG_DEMOCALL) { /* (its box would open on the puppet: ours) */
-            g->set_state(B2_WIG_MOVE_STOP);
-            s->hold = 0;
-            B2ST(9);
-        } else if (g->m_state == B2_WIG_MOVE_STOP && (s->talkEnd == B2_TALK_INTRO || ++s->hold > B2_HOLD_MAX)) {
-            Audio::load_and_set_music_layer3(NCS_BGM_BOSS); /* (no box of ours: no end_talk) */
-            g->set_state(B2_WIG_MOVE_START);
-            s->hold = 0;
-            s->talkEnd = 0;
-        } else if (g->m_state == B2_WIG_DAMAGE && g->m_anm_models[0].finished()) {
-            g->set_state(B2_WIG_DAMAGETALK); /* (start_talk refuses the puppet: past its box) */
-            s->hold = 0;
-            B2ST(7);
-        } else if (g->m_state == B2_WIG_DAMAGETALK && (s->talkEnd == B2_TALK_DAMAGE || ++s->hold > B2_HOLD_MAX)) {
-            g->set_state(g->m_health > 1 ? B2_WIG_MOVE_START : B2_WIG_DEAD);
-            s->hold = 0;
-            s->talkEnd = 0;
-        } else if (g->m_state == B2_WIG_MOVE_START && ++s->hold > B2_WIG_START_MAX) {
-            g->set_state(B2_WIG_MOVE); /* (its retail wait lets the puppet's held step go: often past already) */
-            s->hold = 0;
-        }
-    }
+    if (g->m_player != 0 && g->m_player != ours)
+        coop_b2_wig_held(g, s);
     /* the camera rule: its talks its talker's (its intro's caller, its stomper; its caller here was the
        nearest, the first word from elsewhere took it from a puppet's or our box not open yet), its star its
        last stomper's (another's: our camera as its update found it) */
@@ -1590,6 +1608,11 @@ static void coop_lv26_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
         g->m_state = 0; /* (STATE_DEMOWAIT, not its init: as coop_b2_wig's) */
         s->hold2++;
     }
+    /* (x130) no session (the last other member gone: coop_b2_frame_with goes at once, no step): a talker not ours is
+       gone, its talk over as coop_b2_wig_held has it, each frame till it walks (its MOVE_START's) */
+    if (!coop_world_on() && (g = (daHanachan_c *)dActor_c::find_with_actor_id(PROFILE_HANACHAN, 0)) != 0 &&
+        g->m_player != 0 && g->m_player != g_players[0])
+        coop_b2_wig_held(g, s);
     coop_b2_frame_with(s, o);
 }
 B2_LEVEL_FW(26, SUBLEVEL_TIBI_DEKA_IN, PROFILE_HANACHAN, s_lv26_b2_ops, coop_lv26_b2_frame_with)

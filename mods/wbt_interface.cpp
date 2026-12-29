@@ -137,12 +137,9 @@ extern "C++" u32 coop_new_bubble(const FxVec3 &v) {
    first of its two, HURT_ONE_A for a damage of 1, HURT_A for more; a copy's own is never hurt, is_vulnerable),
    check_water_entry's splash, spawn_water_splash's big one (not a copy's echo's: s_echo) and try_enter_wind_carry's
    flow. In Thumb: player_states.cpp's calls by BLX, no veneer; none of them looks at what the effect gives back.
-   BOT-NAV's l64, in COTMC 1, the Goomboss 2, JRB 7 2P and THI 3 4P: stars, a dive and its trail at the owner's
-   console alone, a splash and a flow at a copy's alone. The echoes' ways before, each able to lose them or make one:
-   G7a's word for the stars (8 frames apart at most, behind the world's queue: a st_hurt cut short, into the water,
-   never told), its shallow water's (late) against its own air for the splash, its st_swim taken again for the dive
-   (its way out of the water by G7a, late), its floor's type for the flow (kept in a frame with no ground step,
-   behavior's update_event) */
+   A copy never guesses them from its own states, which loses some and makes others: a st_hurt cut short or into the
+   water, a shallow water read late against its own air, a st_swim taken again on its late way out of the water, a
+   floor's type kept in a frame with no ground step (behavior's update_event) */
 extern "C" void coop_fx_mark(u32 bits);
 #pragma thumb on
 extern "C++" void coop_hurt_mine(u32 pid, fx32 x, fx32 y, fx32 z) {
@@ -444,7 +441,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
         e[COOP_E_DC] = (u8)c;
     }
     if (k == COOP_K_GROUND_POUND && (g_coop_fx[1] & COOP_FXEV_POUND)) /* (its owner's landing, as it made it:
-                                    coop_pound_shake. Not at its own: WF 7 4P, x45) */
+                                    coop_pound_shake; never at the copy's own landing) */
         coop_echo_pound(p);
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
         coop_echo_tongue(p, m);
@@ -476,8 +473,8 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
                 p->m_pos.y < g_water_height + FX32_CONST(16))
                 p->spawn_water_surface_effect(h); /* (under water: behavior's none, but a mega's own,
                     update_mega_water_surface_effect. Its feet at its water at most: check_water_entry's 10 under it,
-                    a run on it. Not above: its owner's flag late, its water an old one, below it or none here. WF 6
-                    2P (BOT-NAV, l67): still rings at Luigi's copy by the cannon at Mario's alone, 0.87 s, x50) */
+                    a run on it. Not above: its owner's flag comes late and its water may be an old one, below it or
+                    none here, which would leave still rings at a copy by WF's cannon) */
         } else {
             u32 w = e[COOP_E_WET];
             if (g_coop_fx[1] & COOP_FXEV_DIVE) { /* (its owner's dive, in the frame it came: coop_dive_mine) */
@@ -492,10 +489,9 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
             e[COOP_E_WET] = (u8)w;
             if (!p->is_head_underwater())
                 p->spawn_water_surface_effect(h);
-            if (g_coop_fx[1] & 8) /* sm64ds-coop (1.4): its bubbles at its head as its owner made them (COOP_FXEV_BUBBLE,
-                                     coop_puppet_behavior; DDD 6 4P, BOT-NAV's l63b: one at Yoshi's console and Wario's, none
-                                     at Mario's, by its head's height alone, a little off its owner's at the surface), under
-                                     its water (coop_echo_bubble, x2) */
+            if (g_coop_fx[1] & 8) /* sm64ds-coop (1.4): its bubbles at its head as its owner made them
+                                     (COOP_FXEV_BUBBLE, coop_puppet_behavior), not by its head's height alone, a
+                                     little off its owner's at the surface; under its water (coop_echo_bubble) */
                 coop_echo_bubble(&v);
         }
     }
@@ -535,7 +531,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
     }
 }
 #pragma thumb off
-/* the owner's side of two of G7a's flags (w_g7a.inc's coop_g7a_flags_of): its body cylinder
+/* the owner's side of two flags of w_g7a.inc (coop_g7a_flags_of): its body cylinder
    as a projectile, its dizzy stars (st_hurt_main's update_dizzy_stars: phase 2 while its
    timer runs, not its knockback before). Its hurt stars: the record's (coop_hurt_mine) */
 extern "C" u32 coop_fx_flags(const daPly_c *p) {

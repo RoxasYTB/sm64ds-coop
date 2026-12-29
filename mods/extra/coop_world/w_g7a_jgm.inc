@@ -1,7 +1,7 @@
-/* (G7a) a level's Lakitus and their Spinies, the same on every console (w_g7a_foes.inc's RR comment says how): RR's
-   first, then (28/12, SYNC-AUDIT.md's 9) the Sunshine Isles' and THI huge's (w_g7a_lv.inc), each console's own Spinies
-   till then. Included once in each such level's section, its names given: G7J(x) its functions', G7JS(x) its statics'
-   (RR's as they were: coop_lv28_x, s_g7a_x); its defines w_g7a_foes.inc's (COOP_G7A_JGM_N...). No include guard. */
+/* A level's Lakitus and their Spinies, the same on every console (w_g7a_foes.inc's RR comment says how): RR's, the
+   Sunshine Isles' and THI huge's (w_g7a_lv.inc). Included once in each such level's section, its names given: G7J(x)
+   its functions', G7JS(x) its statics' (RR's keep theirs: coop_lv28_x, s_g7a_x); its defines are w_g7a_foes.inc's
+   (COOP_G7A_JGM_N...). No include guard. */
 static struct {
     CoopWid wid;
     u8 used, mine, seen; /* (in use; its throws ours last frame: the authority's; a word of the authority's came) */
@@ -264,7 +264,7 @@ static void G7J(tgz_frame)(daTgz_c *t) {
     if (G7JS(tgz)[i].seq == COOP_G7A_NOSEQ && G7JS(on) >= COOP_G7A_ON_WAIT)
         G7J(tgz_late)(i, t);
     if (G7JS(tgz)[i].seq == COOP_G7A_NOSEQ)
-        return; /* (its Lakitu's wid a name only: its Spinies shared on once it is dead, x105 WP-B4 29/12) */
+        return; /* (its Lakitu's wid a name only: its Spinies stay shared once it is dead) */
     if (coop_world_am_authority()) {
         G7JS(tgz)[i].mine = 1;
         coop_world_put_pos(t, G7JS(tgz)[i].pos);

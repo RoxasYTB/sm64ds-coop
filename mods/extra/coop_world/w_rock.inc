@@ -1,13 +1,12 @@
-/* coop_world's level packages' parts (B 28/12, the coordinator 12:26 and 12:57, G7a's OK 12:56): the Monty Moles'
-   rocks (CHORO_ROCK, monty_mole.cpp), in their two levels: HMC's (WP-W's package, coop_lv13_wpw: its tab, here) and
-   TTM's (G7a's, coop_lv22_g7a: its table, w_g7a_lv.inc). A mole up throws one (update_throw_rock, :176-184: param 0,
-   30 a frame along its heading plus 5.6 degrees, up by its nearest player's distance, 600 at most); one that lands
-   breaks in two (:578-599: param 1, each its own way by g_actor_rng, 15 a frame, 5 up) and goes. Each console's mole
-   threw its own (a copy throws on its decider's word, G7a's coop_g7a_mole_do, a latency on) and broke it its own way.
-   Now the mole's decider's alone, the others' born dead (DEAD: both call sites write in theirs), their copy at its
-   place, its way (PLACE), its speeds below; a shard its big rock's decider's alone too. No class: their flight is
-   their own code's on each console, as their decider's, and their hit on a player each console's own player's (a
-   puppet takes none). In each level's overlay: nothing const */
+/* coop_world's level packages' parts: the Monty Moles' rocks (CHORO_ROCK, monty_mole.cpp), in their two levels: HMC's
+   (its package, coop_lv13_wpw: its tab, here) and TTM's (coop_lv22_g7a: its table, w_g7a_lv.inc). A mole up throws one
+   (update_throw_rock, :176-184: param 0, 30 a frame along its heading plus 5.6 degrees, up by its nearest player's
+   distance, 600 at most); one that lands breaks in two (:578-599: param 1, each its own way by g_actor_rng, 15 a frame,
+   5 up) and goes. Only the mole's decider throws it (a mole's copy throws on its decider's word, coop_g7a_mole_do, a
+   latency later): the others' are born dead (DEAD: both call sites write in theirs), their copy at its place, its way
+   (PLACE), its speeds below; a shard is its big rock's decider's alone too. No class: their flight is their own code's
+   on each console, as their decider's, and their hit on a player each console's own player's (a puppet takes none).
+   In each level's overlay: nothing const */
 extern daPly_c *g_closest_player_cache; /* (closest_player's answer, this actor) */
 /* the copy (made 1), spawned with no angle: its speeds as its call site gave the first one */
 #define COOP_ROCK_PKG(nn)                                                                                              \
@@ -31,14 +30,14 @@ extern daPly_c *g_closest_player_cache; /* (closest_player's answer, this actor)
 #define COOP_ROCK_LINE(nn)                                                                                             \
     {PROFILE_CHORO_ROCK, COOP_WDF_MAKE | COOP_WDF_DEAD | COOP_WDF_PLACE, 0, 0, coop_lv##nn##_rock_born, 0, 0, 0, 0, 0, 0, 0}
 
-/* ======== 13 HMC: WP-W's package (w_wpw.inc), its table ======== */
+/* ======== 13 HMC: its package (w_wpw.inc), its table ======== */
 #pragma section coop_lv13 begin
 COOP_ROCK_PKG(13)
 static CoopWorldDyn s_lv13_rock_dyn[] = {COOP_ROCK_LINE(13), {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv13_rock_tab = {s_lv13_rock_dyn};
 #pragma section coop_lv13 end
 
-/* ======== 22 TTM: G7a's package (w_g7a_lv.inc), a line in its table ======== */
+/* ======== 22 TTM: its package (w_g7a_lv.inc), a line in its table ======== */
 #pragma section coop_lv22 begin
 COOP_ROCK_PKG(22)
 #pragma section coop_lv22 end

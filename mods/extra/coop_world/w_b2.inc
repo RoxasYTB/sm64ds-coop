@@ -653,7 +653,12 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
         }
     }
 #endif
-    if (st != B2_KST_INACTIVE && k->m_talking_player == 0) /* (his return home and his defeat read it unchecked) */
+    /* (his return home and his defeat read it unchecked) none, or gone: the authority's player. (x113) Gone is a
+       member's body parked here, never run again (not ours, no puppet): his last holder had left, then his return
+       home (thrown off the summit) showed his message on that body (king_bob_omb.cpp:713-718) and his home talk held
+       our camera on him for good, his talk never over (583-612) (WP-C's night review, 29/12) */
+    if (st != B2_KST_INACTIVE && (k->m_talking_player == 0 ||
+                                  (k->m_talking_player != ours && !coop_b2_puppet(k->m_talking_player))))
         k->m_talking_player = coop_b2_ply(coop_world_authority());
     /* his talks with a puppet: past its box, its talk's end awaited */
     if (coop_b2_puppet(k->m_talking_player) && k->m_with_mesh_clsn.is_on_ground()) {

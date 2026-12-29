@@ -655,8 +655,9 @@ static void coop_wps_resend_step(void) {
                         once it stops, where it stays. Told mid-flight, it was made there as it stood (a placed one),
                         up in its arc for good: BOT-NAV's sl.2 4J on l66, Luigi back in the course as the Chill Bully
                         fell, none of his own (B4_DIE how 2), his star 4 s in the air. Held at most COOP_WPS_FLY_WAIT
-                        frames (one in an area not shown here stands still: retail's before_behavior) */
-                s_wps.hold = 0;
+                        frames (one in an area not shown here stands still: retail's before_behavior); its count
+                        from 0 at each round's start and after each one told (G7b: one refused at the end, the
+                        queue full, told the next frame) */
                 ok = coop_wps_born_out(COOP_WPS_C_BORN_OLD,
                                        o->create_param == 0x20 ? 0x20 : (o->mStarID & 15) | ((o->create_param & 0xf0) == 0x40 ? 0x40 : 0), &o->m_pos);
             } else
@@ -670,6 +671,7 @@ static void coop_wps_resend_step(void) {
         if (!ok)
             return; /* (the queue full: again next frame) */
         s_wps.cursor++;
+        s_wps.hold = 0;
     }
 }
 
@@ -768,6 +770,7 @@ extern "C" void coop_wps_frame(void) {
     if (s_wps.resendT != 0 && --s_wps.resendT == 0) {
         s_wps.resend = 1;
         s_wps.cursor = 0;
+        s_wps.hold = 0;
         for (a = dActor_c::find_with_actor_id(PROFILE_SILVER_STAR, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_SILVER_STAR, a))
             if (COOP_WID_IS_DYN((CoopWid)a->m_death_table_id) && !a->should_be_killed)
                 coop_world_dyn_retell(a); /* (a hurt's star, ours or a copy: WP-S 28/12, WP-H's st12 on l61) */

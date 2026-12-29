@@ -432,15 +432,19 @@ static void coop_wps_taken_out(daStar_c *s) {
     CoopWid w = coop_world_wid(s);
     u32 idf = coop_wps_key(s) | (w != COOP_WID_NONE ? 0x40 : 0), n = (u32)coop_hud_coins();
     CoopWpsTaken *t;
+    u32 k = (idf & 0x10 ? (u32)g_num_stage_stars[g_players[0]->m_player_no] + 1 : s->m_kind & 15) |
+            (s->m_state == daStar_c::STATE_SPIN_AND_END ? COOP_WPS_SHELL : s->pick_talk_state() & 15) << 4;
     if (n > 255)
         n = 255;
     s_wps.sent = s->unique_id;
     if (!(idf & 0x10))
         coop_wps_record(n);
-    t = coop_wps_taken_note(idf, (idf & 0x10 ? (u32)g_num_stage_stars[g_players[0]->m_player_no] + 1 : s->m_kind & 15) |
-                                     (s->m_state == daStar_c::STATE_SPIN_AND_END ? COOP_WPS_SHELL : s->pick_talk_state() & 15) << 4,
-                             (u32)coop_world_me(), &s->m_pos);
+    t = coop_wps_taken_note(idf, k, (u32)coop_world_me(), &s->m_pos);
     if (t != 0) {
+        t->kind = (u8)k; /* (WP-S 29/12, x197: the 5 silver stars of a set have one key, its id's, and one entry by their
+                            wid, their first's; each take after it went out with that one's number and talk kind: at the
+                            others its number 1 again at its dance's end, its count to its blob 2 to 5 s later, x115's,
+                            and a take on a shell a dance's, nothing seen, x133's. WP-S's 3 consoles on l70) */
         t->coins = (u8)n;
         if (coop_wps_taken_ev(t, 0, w))
             WST(6);

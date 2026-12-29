@@ -156,9 +156,12 @@ extern "C" void coop_entry_frame(void) {
            state, published each frame by our player, goes out with no level, so no
            console shows our ending's Mario as a puppet in its own level
            (coop_is_peer_in_stage). IN_STAGE stays: with it cleared a peer reads
-           the lobby's name and file in its place. */
-        if (rt != 0 && g_game_mode == 2)
+           the lobby's name and file in its place. Nor the credits' Mario
+           (coop_credits_mario): the host keeps each guest's in its file. */
+        if (rt != 0 && g_game_mode == 2) {
             rt->localState.levelId = COOP_NO_LEVEL;
+            rt->localState.character = rt->localState.hatCharacter = s_own_char;
+        }
     }
     coop_rooms_tick(); /* (the beacons, the scans: rooms.inc) */
     coop_lobby_cap_out(); /* (our lost caps in our lobby state, for the figures: coop_four.cpp) */

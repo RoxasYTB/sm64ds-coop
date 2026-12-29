@@ -1534,17 +1534,10 @@ int coop_puppet_behavior(daPly_c *p) {
     if (coop_script_player(p)) {
         /* (issue #63) its health is its number's slot: our copy of another
            player's (health_objects.inc), where retail has it full
-           (set_player_globals). In the ending (the credits' WF: a fall, 2 every
-           time) a copy of 2 or less killed it, and its death took this console
-           out of its credits (kill_player: the castle grounds, a life lost).
-           Ours too: not Mario, it is out of the credits' script
-           (coop_death_stays) and stands at each level's entrance on its own
-           health (HMC's end: 2); not drawn there: the camera passes some of
-           them (CCM's cabin, BOT-S6's x145), and the pictures are Mario's */
+           (set_player_globals). Ours too: the credits start on it */
         if (g_game_mode == GAME_MODE_CASTLE_FALL) {
-            g_player_health[p->m_player_no] = g_player_health[0] = 2176;
-            if (g_current_sublevel != SUBLEVEL_MAIN_CASTLE)
-                g_players[0]->m_opacity = 0; /* (its shadow with it: update_player_matrices) */
+            g_player_health[0] = 2176;
+            g_player_health[p->m_player_no] = 2176;
         }
         return COOP_G7A_FREE(p); /* (the cutscene runs it) */
     }

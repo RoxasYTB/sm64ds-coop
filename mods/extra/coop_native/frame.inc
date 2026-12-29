@@ -526,6 +526,7 @@ extern "C" int coop_sync_step(void) {
     coop_cap_hook_in();
     coop_spread_step();
     coop_player_render_hook(); /* (the cutscenes' players, a new file's sleepers on the roof) */
+    coop_credits_mario();
     if (coop_my_level() != COOP_NO_LEVEL && s_level_age < 65535 && !coop_intro_due())
         s_level_age++; /* (the opening's end is the level's start: the players meet there as newcomers do) */
     coop_give_step(); /* our counters, left with the players who stay: given once they took them (issue #52) */

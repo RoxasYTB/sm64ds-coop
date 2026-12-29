@@ -535,6 +535,16 @@ typedef struct CoopLinkStepIn {
 #define COOP_TM_TALK       0x4000u
 #define COOP_TM_TALK_ID    0x3f
 #define COOP_TM_TALK_SHIFT 8
+/* (no lockstep, 1.4) the record's rng: its sender's effects since its last (coop_native's session.inc, s_fxev: marked
+   as they are made, coop_dust_mine and the others; its copies' echoes make them, coop_puppet_behavior) */
+#define COOP_FXEV_FLOW   0x01 /* try_enter_wind_carry's flow up (231) this frame: kept till its next record (d19) */
+#define COOP_FXEV_DUST   0x02 /* the running dust (218) */
+#define COOP_FXEV_PUFF   0x04 /* the landing puff (179) */
+#define COOP_FXEV_BUBBLE 0x08 /* st_swim_main's bubbles (196) */
+#define COOP_FXEV_HURT   0x10 /* hurt()'s stars, its damage more than 1 (201 and 202) */
+#define COOP_FXEV_HURT1  0x20 /* (with COOP_FXEV_HURT) the same, its damage 1 (203 and 204) */
+#define COOP_FXEV_SPLASH 0x40 /* check_water_entry's splash, in or out of shallow water in the air (223) */
+#define COOP_FXEV_DIVE   0x80 /* spawn_water_splash's (206, 207, 221), st_swim_main's trail 20 frames from it (205) */
 typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the truth */
     s16 f;            /* -1 = none yet */
     s16 ry;

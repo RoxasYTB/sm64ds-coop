@@ -270,9 +270,19 @@ extern "C" void coop_puff_mine(daPly_c *, int);
 #define coop_new_check_water_ripple ParticleFx::EffectSystem::new_check_water_ripple
 #define coop_new_fit_water_raised ParticleFx::EffectSystem::new_fit_water_raised
 #define coop_new_check_water ParticleFx::EffectSystem::new_check_water
-#define coop_new_splash ParticleFx::EffectSystem::new_splash
-#define coop_new_big_splash ParticleFx::EffectSystem::new_big_splash
+/* sm64ds-coop (1.4): wbt_interface.cpp's, ours marked for our copies (COOP_FXEV_*): hurt()'s stars, check_water_entry's
+   splash, spawn_water_splash's big one, try_enter_wind_carry's flow */
+#define coop_hurt_simple coop_hurt_mine
+#define coop_new_splash coop_splash_mine
+#define coop_new_big_splash coop_dive_mine
+#define coop_wind_flow(v) coop_flow_mine(this, v)
+void coop_hurt_mine(u32, fx32, fx32, fx32);
+void coop_splash_mine(fx32, fx32, fx32);
+void coop_dive_mine(fx32, fx32, fx32);
+extern "C" void coop_flow_mine(daPly_c *, Vector316f);
 #else
+#define coop_hurt_simple coop_particle_simple
+#define coop_wind_flow(v) spawn_current_flow_particle(v)
 void *coop_particle_simple(u32, fx32, fx32, fx32); /* sm64ds-coop */
 void coop_dust_at(fx32, fx32, fx32);
 u32 coop_new_check_water_ripple(u32, u32, fx32, fx32, fx32, const Vector316f *);
@@ -15129,10 +15139,10 @@ int daPly_c::hurt(const FxVec3 &a, u32 b, fx32 dmg, u8 scale_by_char, u8 effect_
             if (spawnParticles != 0) {
                 FxVec3 v(this->m_pos.x, this->m_pos.y + FX32_CONST(80), this->m_pos.z);
                 if (this->m_hurt_damage == 1) {
-                    coop_particle_simple(PTCL_PLAYER_HURT_ONE_A, v.x, v.y, v.z);
+                    coop_hurt_simple(PTCL_PLAYER_HURT_ONE_A, v.x, v.y, v.z); /* sm64ds-coop (1.4): ours marked */
                     coop_particle_simple(PTCL_PLAYER_HURT_ONE_B, v.x, v.y, v.z);
                 } else {
-                    coop_particle_simple(PTCL_PLAYER_HURT_A, v.x, v.y, v.z);
+                    coop_hurt_simple(PTCL_PLAYER_HURT_A, v.x, v.y, v.z);
                     coop_particle_simple(PTCL_PLAYER_HURT_B, v.x, v.y, v.z);
                 }
             }
@@ -18090,7 +18100,7 @@ int daPly_c::try_enter_wind_carry() {
         v.z = 0;
         v.y = FX32_CONST(1);
         v.x = v.z;
-        spawn_current_flow_particle(v);
+        coop_wind_flow(v); /* sm64ds-coop (1.4): ours marked for our copies (coop_flow_mine) */
     }
     m_surface_sound_handle = Audio::play_long(m_surface_sound_handle, 3, NCS_SE_SCL_BLOWUP_WIND, m_cam_space_pos, 0);
     if (is_state(st_wind_carry) || is_state(st_cannon) || is_state(daPly_c::s_state_owl) ||

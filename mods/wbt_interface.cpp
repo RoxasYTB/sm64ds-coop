@@ -124,12 +124,46 @@ extern "C++" void coop_new_big_splash(fx32 x, fx32 y, fx32 z) {
 }
 #endif
 
+#if !(COOP_NATIVE && COOP_OPT_NATIVE_DIRECT)
 #pragma thumb on
 extern "C++" u32 coop_new_bubble(const FxVec3 &v) {
     coop_particle_note(1, 1, v.x, v.y, v.z, 0, 7); /* kept: the ring stays free for the splashes */
     return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
 }
 #pragma thumb off
+#else
+/* sm64ds-coop (1.4): ours marked for our copies elsewhere, after the effect (coop_native's coop_fx_mark: s_fxev,
+   coop_sync_take, COOP_FXEV_*), a copy's by its owner's word (coop_fx_echo, coop_echo_state_fx): hurt()'s stars (the
+   first of its two, HURT_ONE_A for a damage of 1, HURT_A for more; a copy's own is never hurt, is_vulnerable),
+   check_water_entry's splash, spawn_water_splash's big one (not a copy's echo's: s_echo) and try_enter_wind_carry's
+   flow. In Thumb: player_states.cpp's calls by BLX, no veneer; none of them looks at what the effect gives back.
+   BOT-NAV's l64, in COTMC 1, the Goomboss 2, JRB 7 2P and THI 3 4P: stars, a dive and its trail at the owner's
+   console alone, a splash and a flow at a copy's alone. The echoes' ways before, each able to lose them or make one:
+   G7a's word for the stars (8 frames apart at most, behind the world's queue: a st_hurt cut short, into the water,
+   never told), its shallow water's (late) against its own air for the splash, its st_swim taken again for the dive
+   (its way out of the water by G7a, late), its floor's type for the flow (kept in a frame with no ground step,
+   behavior's update_event) */
+extern "C" void coop_fx_mark(u32 bits);
+#pragma thumb on
+extern "C++" void coop_hurt_mine(u32 pid, fx32 x, fx32 y, fx32 z) {
+    ParticleFx::EffectSystem::new_simple(pid, x, y, z);
+    coop_fx_mark(pid << 30 >> 26); /* (its 2 low bits: HURT_A's 1, COOP_FXEV_HURT; HURT_ONE_A's 3, COOP_FXEV_HURT1 too) */
+}
+extern "C++" void coop_splash_mine(fx32 x, fx32 y, fx32 z) {
+    ParticleFx::EffectSystem::new_splash(x, y, z);
+    coop_fx_mark(COOP_FXEV_SPLASH);
+}
+extern "C++" void coop_dive_mine(fx32 x, fx32 y, fx32 z) {
+    ParticleFx::EffectSystem::new_big_splash(x, y, z);
+    coop_fx_mark(COOP_FXEV_DIVE);
+}
+extern "C" void _ZN7daPly_c27spawn_current_flow_particleE10Vector316f(daPly_c *p, u32 xy, u32 z);
+extern "C" void coop_flow_mine(daPly_c *p, u32 xy, u32 z) { /* (its Vector316f by value: in r1 and r2) */
+    _ZN7daPly_c27spawn_current_flow_particleE10Vector316f(p, xy, z);
+    coop_fx_mark(COOP_FXEV_FLOW);
+}
+#pragma thumb off
+#endif
 
 #if !COOP_NOLS
 static u32 coop_particle_start(int kind, u32 uid, u32 pid, fx32 x, fx32 y, fx32 z, const Vector316f *d) {
@@ -287,14 +321,11 @@ static void coop_echo_pound(daPly_c *p) {
 }
 #define COOP_ECHO_E   (sWbtBssTail + 0x24)         /* aid's bytes at + aid, four apart (one address for them all): */
 #define COOP_E_AIR 0  /* its copy's m_is_airborne, last frame (bit 1) and the frame before (bit 0) */
-/* (4, 8: free) */
-#define COOP_E_SH 12  /* its copy's m_is_in_shallow_water, last frame */
+/* (4, 8, 12 and 28: free) */
 #define COOP_E_FR 16  /* its truth's body frame, last frame */
-#define COOP_E_WET 20 /* not 0 from its copy's st_swim (or metal or mega under water) till it is out of the water: its swim
-                         trail's frames left, plus one */
+#define COOP_E_WET 20 /* in its copy's st_swim from its owner's dive (COOP_FXEV_DIVE): its swim trail's frames left, plus one */
 #define COOP_E_DC 24  /* its dash charge standing (m_state_work, up to 30), then its boost walking (m_dash_boost_timer,
                          from 30) */
-#define COOP_E_HD 28  /* its owner's hurt stars (COOP_WPLY_HURT, COOP_WPLY_HURT_BIG >> 14), last frame */
 #define COOP_E_K 32   /* its truth's state's COOP_K_*, last frame */
 /* (the states the effects below look at, by their number: 0 none of them, then coop_echo_states' order; the air
    states that land through st_land last. In the unit's .text, its .data has no room) */
@@ -418,14 +449,13 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
         coop_echo_pound(p);
     if (anim == PLAYER_ANIM_Y_EAT && p->m_tongue_hit_dist == 0) /* (coop_head_held's 0 again after its meal) */
         coop_echo_tongue(p, m);
-    {   /* (hurt()'s two stars as its owner is hit out of the water, by its damage: 1, or more (COOP_WPLY_HURT,
-           COOP_WPLY_HURT_BIG, from coop_fx_flags as they come); init_balloon_mario's bursts and sound as its owner turns
-           into a balloon, end_balloon's as it is back: its owner's m_is_balloon from coop_g7a_expose, 0 or 1, a new
-           copy's 0: none as it shows in a level. Not the power-up music, its owner's) */
-        u32 i = 0, hd = fl >> 14;
-        if (e[COOP_E_HD] == 0 && hd != 0) /* (from none only: its big one goes as it lands from a hit in the air) */
-            i = PTCL_PLAYER_HURT_ONE_B - hd; /* (1: HURT_ONE_A, 3: HURT_A) */
-        e[COOP_E_HD] = (u8)hd;
+    {   /* (hurt()'s two stars as its owner is hit out of the water, by its damage: 1, or more, its owner's word in the
+           frame they came (COOP_FXEV_HURT, COOP_FXEV_HURT1: coop_hurt_mine); init_balloon_mario's bursts and sound as
+           its owner turns into a balloon, end_balloon's as it is back: its owner's m_is_balloon from coop_g7a_expose, 0
+           or 1, a new copy's 0: none as it shows in a level. Not the power-up music, its owner's) */
+        u32 i = 0, hd = (u32)g_coop_fx[1] << 26 >> 30;
+        if (hd != 0)
+            i = PTCL_PLAYER_HURT_A - 1 + hd; /* (1: HURT_A, 3: HURT_ONE_A, its 2 low bits) */
         if ((fl ^ ball * COOP_WPLY_BALLOON) & COOP_WPLY_BALLOON) {
             i = i << 16 | PTCL_BALLOON_POWER_A; /* (both: a balloon hit, its stars then st_hurt's end_balloon) */
             Audio::play_bank0(NCS_SE_PT_BALOON_CHG + ball, p->m_cam_space_pos); /* (NCS_SE_PT_BALOON_RET next to it) */
@@ -448,7 +478,7 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
                                                      update_mega_water_surface_effect) */
         } else {
             u32 w = e[COOP_E_WET];
-            if (!w) {
+            if (g_coop_fx[1] & COOP_FXEV_DIVE) { /* (its owner's dive, in the frame it came: coop_dive_mine) */
                 p->spawn_water_splash();
                 w = 21; /* (check_water_entry's m_jump_combo_timer, 20: st_swim_main's trail while it runs) */
             }
@@ -490,42 +520,25 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
                 ParticleFx::EffectSystem::new_simple(f, p->m_pos.x, p->m_pos.y, p->m_pos.z);
         }
     }
-    if (e[COOP_E_SH] != sh && ab && !(fl & (COOP_WPLY_MEGA | COOP_WPLY_UNDERWATER)))
+    if (g_coop_fx[1] & COOP_FXEV_SPLASH) /* (check_water_entry's splash, in or out of its water in the air: its
+                                            owner's, in the frame it came, coop_splash_mine) */
         ParticleFx::EffectSystem::new_splash(p->m_pos.x, g_water_height, p->m_pos.z);
-    e[COOP_E_SH] = (u8)sh; /* (check_water_entry's splash: in or out of its water in the air. Not under water: there
-                              its owner's goes off 300 under its surface, its probe's reach, and on again, no splash) */
-    if (k != COOP_K_SWIM && !(fl & COOP_WPLY_UNDERWATER))
-        e[COOP_E_WET] = 0; /* (out of its water as its owner is: check_water_entry's test, its splash only from out of
-                              it. Not by its own height: hit at its surface (st_hurt_water, its owner held 80 under it),
-                              shown a little higher, it came back into st_swim with a splash its owner never made:
-                              QA, the yard's fountain, 221 at Mario's only) */
-    if ((fl & COOP_WPLY_UNDERWATER) && (fl & (COOP_WPLY_METAL | COOP_WPLY_MEGA)))
-        e[COOP_E_WET] = 1; /* (metal or mega at its bottom, st_metal_water_ground: its st_swim, when that ends there,
-                                 comes with no splash; a swimmer is never one) */
+    if (k != COOP_K_SWIM)
+        e[COOP_E_WET] = 0; /* (its trail's frames, out of st_swim: none left, its owner's next dive starts them again.
+                              Metal or mega at its bottom, st_metal_water_ground, its st_swim when that ends: none) */
     if (k == COOP_K_DIZZY || (k == COOP_K_HURT && (fl & COOP_WPLY_DIZZY))) {
         p->m_particle1 = (s32)ParticleFx::EffectSystem::New(p->m_particle1, PTCL_DIZZY_STARS,
             v.x, v.y + FX32_CONST(80), v.z, 0, 0);
     }
 }
 #pragma thumb off
-/* the owner's side of four of G7a's flags (w_g7a.inc's coop_g7a_flags_of): its body cylinder
+/* the owner's side of two of G7a's flags (w_g7a.inc's coop_g7a_flags_of): its body cylinder
    as a projectile, its dizzy stars (st_hurt_main's update_dizzy_stars: phase 2 while its
-   timer runs, not its knockback before), and its hurt stars' damage */
+   timer runs, not its knockback before). Its hurt stars: the record's (coop_hurt_mine) */
 extern "C" u32 coop_fx_flags(const daPly_c *p) {
     u32 f = (p->md_cc_ac_pos_c.flags & DCC_CHAR_PROJECTILE) * (COOP_WPLY_PROJ / DCC_CHAR_PROJECTILE);
-    if (p->m_state == &st_hurt) {
-        if (p->m_state_phase == 2 && p->m_state_timer != 0)
-            f |= COOP_WPLY_DIZZY;
-        if (p->m_state_arg & 2) { /* (st_hurt_init's HURT_ARG_INVINCIBLE, all of its st_hurt: hurt()'s damage, its
-                                     stars came with it. Not m_hurt_damage: hit on the ground, st_hurt_main's first
-                                     frame takes it, at times in the frame it came, ours never sent with it: WP-B3, King
-                                     Boo's body, its copy fell with none) */
-            f |= COOP_WPLY_HURT;
-            if ((p->m_state_step | p->m_hurt_damage) & HURT_KIND_BIG) /* (2 or 3, the game's: in the air its damage
-                                     till it lands, on the ground hurt()'s kind, both with their bit 1) */
-                f |= COOP_WPLY_HURT_BIG;
-        }
-    }
+    if (p->m_state == &st_hurt && p->m_state_phase == 2 && p->m_state_timer != 0)
+        f |= COOP_WPLY_DIZZY;
     return f;
 }
 

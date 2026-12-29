@@ -33,7 +33,7 @@
 #include "game/actors/enemy/piranha_fireball.h" /* (a burning copy's ball: coop_g7a_expose) */
 
 extern SharedFileRef *const g_player_anim_files[196];
-extern daPly_c::MachineState st_swim, st_ground_pound, st_burn_fire, st_dead_pit, st_dead_hit;
+extern daPly_c::MachineState st_swim, st_ground_pound, st_burn_fire, st_dead_pit;
 extern daPly_c::MachineState st_crouch, st_crawl, st_butt_slide, st_stomach_slide, st_dive, st_sweep_kick, st_slide_kick;
 
 #if COOP_DEBUG /* (the lab's counters) */
@@ -86,11 +86,8 @@ static u16 coop_g7a_flags_of(const daPly_c *p) {
     for (k = 0; k < 13; k++)
         if (s_g7a_off[k] != 0 && ((const u8 *)p)[s_g7a_off[k]] != 0)
             f |= 1u << k;
-    f |= coop_fx_flags(p); /* COOP_WPLY_PROJ, COOP_WPLY_DIZZY, COOP_WPLY_HURT(_BIG) (wbt_interface.cpp) */
-    if (p->m_state == &st_dead_hit && p->m_hurt_damage != 0) /* (a blow that kills: hurt()'s stars, then st_hurt to
-                    st_dead_hit in the same frame, coop_fx_flags' st_hurt never seen; its blow kept all along, 0 for
-                    its other ways in: a fall, its POWER at 0 already, Bowser's landing. SYNC-FX's 201, 28/12) */
-        f |= ((p->m_hurt_damage & HURT_KIND_BIG) | 1) * COOP_WPLY_HURT; /* (HURT_BIG: 2 * HURT, HURT_KIND_BIG 2) */
+    f |= coop_fx_flags(p); /* COOP_WPLY_PROJ, COOP_WPLY_DIZZY (wbt_interface.cpp; the hurt stars by the record,
+                              a blow that kills too: coop_hurt_mine) */
     return (u16)(f ^ COOP_WPLY_NO_BODY);
 }
 /* each frame (classes.inc's coop_world_pkg_frame, after the core's): ours

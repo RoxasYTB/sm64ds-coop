@@ -942,7 +942,7 @@ static struct {
     u8 st, node, told;   /* (its decider) its state and node at our last word; told: 1 since it is ours */
     u8 heard, hnode;     /* (a copy) its decider's state and node at its last word (heard 0: none yet) */
     u8 cnode;            /* the node ours flew to last */
-    u8 pad[2];
+    u8 mm, pad[1];       /* (WP-S 29/12, x143) the world's members at our last look */
 } s_wjng; /* (the overlay's bss: 0 at each entry in the level) */
 static dActor_c *coop_wjng_find(int now) {
     dActor_c *k = coop_wph_ref(&s_wjng.ref);
@@ -995,6 +995,10 @@ static void coop_wjng_frame(void) {
         s_wjng.told = s_wjng.heard = 0;
         return;
     }
+    if (s_w.s.mask & ~s_wjng.mm)
+        s_wjng.told = 0; /* (x143, as its star's word: a member come, once in the world's members, told at once, not 90
+                            frames on, its copy there flying its own way till then) */
+    s_wjng.mm = (u8)s_w.s.mask;
     k = (daJango_c *)coop_wjng_find(0);
     if (k == 0)
         return;

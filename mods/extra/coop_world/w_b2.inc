@@ -424,6 +424,7 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
 
 /* a level's part: its boss's state (that overlay's bss), its class (asked again each use: coop_world_class),
    its hooks (called only while its overlay is loaded), its CoopLvPkg (its line in lv_pkgs.inc) */
+#define B2_TAB 0 /* (its level's data lines, a CoopLvTab: 0 none; BoB's, below) */
 #define B2_LEVEL(nn, sub, prof, ops)                                                                     \
     extern "C" CoopB2 g_coop_b2_##nn;                                                                    \
     CoopB2 g_coop_b2_##nn;                                                                               \
@@ -442,7 +443,7 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
         return kind != 2 && t != 0 && t->actor_id_value == (prof);                                       \
     }                                                                                                    \
     CoopLvPkg coop_lv##nn##_b2 = {COOP_LV_MAGIC, (sub), {0, 0, 0}, coop_lv##nn##_b2_cls, coop_lv##nn##_b2_frame, \
-                                  0, 0, coop_lv##nn##_b2_meet, 0, 0};
+                                  0, 0, coop_lv##nn##_b2_meet, 0, 0, 0, B2_TAB};
 
 /* ---- the level parts (one boss each, its level's overlay) ---- */
 #if B2_KINGS & 1 /* King Bob-omb (without: BoB as with the core alone) */
@@ -517,22 +518,9 @@ static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
     k->m_horz_speed = 0; /* (in place) */
     B2ST(4);
 }
-/* a blast is his hit on its Bob-omb's console only (retail's check_knockback_hit takes any): each copy
-   of him throws its own Bob-ombs at its nearest player, a puppet too. A Bob-omb's player is its
-   m_chase_player (retail's chase): who carried or kicked it last, else whom it chases */
-#define B2_BMB_MAX_HIT_STATE 2 /* (bob_omb.cpp BMB_MAX_HIT_STATE: a kick past that state does nothing) */
-static void coop_b2_bmb_own(dActor_c *a) {
-    daBmb_c *b = (daBmb_c *)a;
-    dActor_c *p;
-    if (a == 0 || a->actor_id_value != PROFILE_BOMBHEI)
-        return;
-    p = (dActor_c *)b->m_carrier;
-    if (p == 0 && (b->md_cc_c.hit_flags & (DCC_KICK | DCC_BREAKDANCE | DCC_SLIDE_KICK)) != 0 &&
-        b->m_state >= 0 && b->m_state <= B2_BMB_MAX_HIT_STATE)
-        p = dActor_c::find_with_id(b->md_cc_c.other_owner); /* (its kick, its update's next: one it takes) */
-    if (p != 0 && p->actor_id_value == PROFILE_PLAYER)
-        b->m_chase_player = (daPly_c *)p;
-}
+/* his Bob-ombs: his decider's King's alone, every console's (s_lv06_b2_dyn, G5 29/12, x39; each console's King
+   threw his own before, at its nearest player). A blast is his hit at the console that decides its Bob-omb only:
+   one hit a blast (retail's check_knockback_hit takes any) */
 static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     daBombking_c *k = (daBombking_c *)a;
     u8 me = (u8)coop_world_me();
@@ -540,20 +528,28 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     int st = coop_b2_kbo_st(k);
     int fly = st == B2_KST_THROWN && k->m_action_step == B2_KBO_FLY;
     int i;
-    /* his Bob-ombs and the one in our hands: whose they are. Another player's blast on him (none's: the
-       authority's) is not his hit here, but there: that player's own Bob-omb (his next update reads this) */
-    for (i = 0; i < 2; i++)
-        if (k->m_spawned_id[i] != 0)
-            coop_b2_bmb_own(dActor_c::find_with_id((u32)k->m_spawned_id[i]));
-    if (ours != 0)
-        coop_b2_bmb_own(ours->m_held_obj);
     if ((k->m_hurt_clsn.hit_flags & DCC_EXPLOSION) && k->m_hurt_clsn.other_owner != 0) {
-        daBmb_c *b = (daBmb_c *)dActor_c::find_with_id(k->m_hurt_clsn.other_owner);
-        if (b != 0 && b->actor_id_value == PROFILE_BOMBHEI && b->m_chase_player != ours &&
-            (b->m_chase_player != 0 || !coop_world_am_authority())) {
+        dActor_c *b = dActor_c::find_with_id(k->m_hurt_clsn.other_owner);
+        if (b != 0 && b->actor_id_value == PROFILE_BOMBHEI && !coop_world_decides(b)) {
             k->m_hurt_clsn.hit_flags &= ~DCC_EXPLOSION;
             B2ST(14);
         }
+    }
+    /* not his decider here: no throw of his own (his sweep of his slots waits with it). His decider's Bob-omb come
+       (marked 2) is his to throw while he chases (enter_throw_bomb's spawn, a free slot's: his decider's, none
+       here), after the throw he is in (its Bob-omb his till its release: one a slot); else it goes on without him */
+    if (!coop_world_decides(a)) {
+        k->m_throw_cooldown = 2;
+        for (i = 0; i < 2; i++)
+            if (k->m_spawned_thrown[i] == 2 && st != B2_KST_THROW_BOMB) {
+                k->m_spawned_thrown[i] = st != B2_KST_CHASE;
+                if (st == B2_KST_CHASE) {
+                    k->m_spawn_slot = i;
+                    coop_world_parent_set(a);
+                    coop_b2_kbo_set(k, st = B2_KST_THROW_BOMB);
+                    coop_world_parent_set(0);
+                }
+            }
     }
     /* his retail reset at home, alone long enough (full HP, his intro again): out as the authority's */
     if (st == B2_KST_INACTIVE && k->m_health == B2_KBO_HP && s->hp[0] < B2_KBO_HP && coop_world_am_authority()) {
@@ -741,11 +737,38 @@ static void coop_lv06_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
     coop_b2_kbo_force((daBombking_c *)a, s, hp);
 }
 #endif
+/* (G5 29/12, x39) one of his Bob-ombs come from his decider: his here, in a slot of his that is free (0, or its
+   Bob-omb gone: his own sweep of them waits for his throws, held off here), marked 2: not thrown yet, his throw to
+   start (coop_lv06_b2_step). His decider's: its spawn set it */
+static void coop_lv06_b2_bmb_born(dActor_c *a, dActor_c *parent, int made) {
+    daBombking_c *k = (daBombking_c *)parent;
+    int i;
+    if (!made || k == 0 || k->actor_id_value != PROFILE_BOMBKING)
+        return;
+    for (i = 0; i < 2; i++)
+        if (k->m_spawned_id[i] == 0 || dActor_c::find_with_id((u32)k->m_spawned_id[i]) == 0) {
+            k->m_spawned_id[i] = (s32)a->unique_id;
+            k->m_spawned_thrown[i] = 2;
+            return;
+        }
+}
 #pragma section coop_ov078 end
 #pragma section coop_lv06 begin
+/* (G5 29/12, x39) his Bob-ombs (BOMBHEI 2, king_bob_omb.cpp's enter_throw_bomb: its call site tests 0), born at
+   his decider's alone (B's born children, dyn.inc): each console's King threw his own, each its smoke (25), its
+   blasts (21-24) and its carry (19) on one screen alone (BoB 1 2J, BOT-NAV's l64lean 001508). Their walk and their
+   fuse by their class (G5's BOMBHEI line), their grab by G5's token */
+static CoopWorldDyn s_lv06_b2_dyn[] = {
+    {PROFILE_BOMBHEI, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE, 0, 0, coop_lv06_b2_bmb_born, 0, 0xffff, 2, 0, 0, 0, 0},
+    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+static CoopLvTab s_lv06_b2_tab = {s_lv06_b2_dyn};
 static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,
                                coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test)};
+#undef B2_TAB
+#define B2_TAB &s_lv06_b2_tab
 B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)
+#undef B2_TAB
+#define B2_TAB 0
 #pragma section coop_lv06 end
 #endif /* B2_KINGS & 1 */
 #if B2_KINGS & 2 /* King Whomp (without: WF as with the core alone) */

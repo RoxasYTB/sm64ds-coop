@@ -35,7 +35,7 @@ static struct {
     u8 nSc, scCount, alive, swForced; /* (alive, swForced: bits) */
     u16 bcId;                 /* the blue coin switch (unique_id & 0xffff; 0: none seen) */
     s16 bcF;                  /* its press's clock frame, as it stands here */
-    u8 bcOn;                  /* 1: pressed here (ours seen, or theirs played) */
+    u8 bcOn;                  /* 1: pressed here (ours seen, or theirs played); 2: ours, its frame not known yet (x166) */
 } s_wpl;
 
 static void coop_wps_lvl_clear(void) {
@@ -164,12 +164,26 @@ static daObjBC_Switch_c *coop_wps_bc(void) { /* the level's (0: none, or gone) *
     dActor_c *a = dActor_c::find_with_actor_id(PROFILE_BC_SWITCH, 0);
     return a != 0 && !a->should_be_killed ? (daObjBC_Switch_c *)a : 0;
 }
+/* (WP-B1 29/12, x166, WP-C's find) our press none of our frames saw (bcOn 2: made while we were alone, these hooks
+   idle with the world off) dated from its switch's own time at its first word out or its first meeting with
+   another's, the clock then the one of all (a non-authority's eased or jumped to the authority's in a session's first
+   frames): its fall 5 frames (20 a frame over 100), its timer set and counted at its stop's (blue_coin_switch.cpp's
+   behavior), seed - timer since; still falling, just pressed: clock - 1, as one seen at its next frame. Undated
+   before: frame 0 at a first session (a newcomer's coins at 1, never gone: coin.cpp's state_rest counts down to 1
+   and then tests it), or a later session's first frame, theirs a whole time longer */
+static void coop_wps_bc_date(const daObjBC_Switch_c *w) {
+    if (s_wpl.bcOn != 2)
+        return;
+    s_wpl.bcOn = 1;
+    s_wpl.bcF = (s16)(coop_world_clock() - 1 - (w->m_coin_timer != 0 ? w->m_coin_timer_seed - w->m_coin_timer + 4 : 0));
+}
 /* our press out (and to a console arriving, while it still runs): 1 sent, 0 the queue full, -1 none to send */
 static int coop_wps_bc_out(void) {
     CoopWorldEv e;
     daObjBC_Switch_c *w = coop_wps_bc();
     if (w == 0 || !s_wpl.bcOn || (u16)w->unique_id != s_wpl.bcId || (w->m_coin_timer == 1 && w->m_pos.y <= w->m_stop_pos_y))
         return -1;
+    coop_wps_bc_date(w);
     MI_CpuClear8(e.arg, sizeof(e.arg));
     e.arg[0] = COOP_WPS_C_BCSW;
     coop_wps_put16(e.arg + 1, s_wpl.bcF);
@@ -178,20 +192,21 @@ static int coop_wps_bc_out(void) {
 static void coop_wps_bc_frame(daObjBC_Switch_c *w) {
     if ((u16)w->unique_id != s_wpl.bcId) {
         s_wpl.bcId = (u16)w->unique_id;
-        s_wpl.bcOn = w->m_pressed;
+        s_wpl.bcOn = (u8)(w->m_pressed << 1); /* (x166: pressed already, while we were alone: coop_wps_bc_date) */
         return;
     }
     if (s_wpl.bcOn || !w->m_pressed)
         return;
-    s_wpl.bcOn = 1; /* (pressed in the stage's last frame: by our player; G6's 1f0beb9 on, a puppet presses
+    s_wpl.bcOn = 2; /* (pressed in the stage's last frame: by our player; G6's 1f0beb9 on, a puppet presses
                        nothing here (before it, a puppet's prediction, whose own console's press comes with an
-                       earlier frame: the first one stands) */
-    s_wpl.bcF = (s16)(coop_world_clock() - 1);
+                       earlier frame: the first one stands). Or while we were alone since our last look, x166:
+                       dated by coop_wps_bc_date, in coop_wps_bc_out now) */
     if (coop_world_on() && coop_wps_bc_out() > 0)
         WST(14);
 }
-/* the coins out and the switch's time d frames shorter (at least 1 left) */
-static u16 coop_wps_bc_less(u32 t, s32 d) { return (u16)(t > (u32)d + 1 ? t - (u32)d : 1); }
+/* the coins out and the switch's time d frames shorter (at least 2 left: x166, a coin's state_rest counts down then
+   tests 1, one at 1 never went) */
+static u16 coop_wps_bc_less(u32 t, s32 d) { return (u16)(t > (u32)d + 2 ? t - (u32)d : 2); }
 static void coop_wps_bc_in(const CoopWorldEv *e) {
     daObjBC_Switch_c *w = coop_wps_bc();
     s32 f = coop_wps_get16(e->arg + 1), d;
@@ -211,16 +226,15 @@ static void coop_wps_bc_in(const CoopWorldEv *e) {
         WSTN(14, 1 << 8);
         return;
     }
-    if (!s_wpl.bcOn) {
-        s_wpl.bcOn = 1;
-        s_wpl.bcF = (s16)f;
-        return;
-    }
+    if (!s_wpl.bcOn)
+        s_wpl.bcOn = 2; /* (x166: ours, pressed while we were alone, none of our looks since: its own frame first, then
+                           the first one stands, as for two presses; a puppet presses none here since G6's 1f0beb9) */
+    coop_wps_bc_date(w);
     if ((d = (s16)(s_wpl.bcF - (s16)f)) <= 0)
         return; /* (ours came first, or the same) */
     s_wpl.bcF = (s16)f;
     w->m_coin_timer_seed = coop_wps_bc_less(w->m_coin_timer_seed, d);
-    if (w->m_coin_timer != 0)
+    if (w->m_coin_timer > 2) /* (x166: one over, 1, left as it is: no tick again) */
         w->m_coin_timer = coop_wps_bc_less(w->m_coin_timer, d);
     for (a = dActor_c::find_with_actor_id(PROFILE_BLUE_COIN, 0); a != 0; a = dActor_c::find_with_actor_id(PROFILE_BLUE_COIN, a))
         if (((daCoin_c *)a)->m_coin_flags & 1) /* (out: CoinFlagBits.active) */

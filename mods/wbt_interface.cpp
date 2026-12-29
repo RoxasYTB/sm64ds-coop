@@ -365,7 +365,7 @@ static int coop_echo_probe(daPly_c *p, int water) {
     }
     return r;
 }
-extern "C" u8 g_coop_fx[2]; /* (coop_native, session.inc: [1] in a copy's echoes its owner's effects) */
+extern "C" u8 g_coop_fx[4]; /* (coop_native, session.inc: [1] in a copy's echoes its owner's effects) */
 extern "C" void coop_echo_bubble(const VecFx32 *v); /* (coop_native, actor_fixes.inc: a copy's bubble, under its water) */
 /* (in coop_g7a_expose's place there, its arguments and its truth's frame: it runs it first, its flags back. Its
    animation: its truth's, coop_head_held put it on it) */

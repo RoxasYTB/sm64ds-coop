@@ -9,8 +9,9 @@
    timer in the snapshot + its age: frames from his decider's change to ours) | the longest << 16
    17 the lags' sum 18 their count 19 the last snapshot's age | the oldest << 16
    20 coop_b1_hooks' calls sent here (bit 0 bowser_loop, 1 check_hit_mine, 2 rearm, 3 spawn_fireball,
-   4 spawn_shockwave) */
-u32 g_coop_b1_st[21];
+   4 spawn_shockwave) 21 records out (a newcomer's: his fires and floor fireballs out before its ask) | made
+   here << 16 22 ours gone as his decider's (told) | records again (each one twice) << 16 */
+u32 g_coop_b1_st[23];
 #endif
 
 static struct {
@@ -50,6 +51,32 @@ static struct {
                            falls asked of his decider's console (COOP_B1_PIECE_ASK, coop_b1_settle) */
     u8  pieceAsk;       /* our first snapshot of him taken (what fell before it: asked then) */
     s32 pieceF;         /* the frame we asked */
+    u8  joinAsk;        /* our first snapshot of him in his fight taken */
+    u8  joinWait;       /* ...in his fire attack: its frame asked of his decider's console (COOP_B1_EV_JOIN), his
+                           state held off here for the answer */
+    u8  joinEp;         /* ...the epoch asked about */
+    s32 joinF;          /* ...the frame we asked */
+    u8  joinAsked;      /* ...asked, no answer yet */
+    u8  tellIn;         /* ...answered: his decider's records of what was out before our join made here from tellInF on
+                           (coop_b1_tell_in); his epoch then, and the last of his own fires of it out (coop_b1_join_n) */
+    u8  joinE;
+    s16 joinN;
+    s32 tellInF;
+    u8  tellCyc;        /* (his decider) a newcomer's ask: a record of each of his fires and floor fireballs out before
+                           it, to its aid (tellE, tellN, tellBall, till tellEnd), each one told it once (COOP_B1_TOLD
+                           << aid), till none is left (coop_b1_tell_out); each one twice (tellRep: a block lost) */
+    u8  tellRep;
+    u8  tellRec[COOP_B1_REC];
+    u8  lastRec[COOP_B1_REC]; /* (a newcomer) its last record from him (the same again: made already) */
+    u8  tellE[COOP_MAX_PLAYERS];
+    u8  tellBall[COOP_MAX_PLAYERS]; /* ...his floor fireballs' next number then */
+    s16 tellN[COOP_MAX_PLAYERS];
+    s32 tellEnd[COOP_MAX_PLAYERS];
+#if B1_SKY
+    u8  starAsk;        /* our Grand Star born at its hover after his end (coop_b1_prize_at): 1 its flight asked with
+                           the pieces, 2 its first part here (COOP_B1_EV_STAR, coop_b1_star_in) */
+    u8  starA[7];       /* ...that part */
+#endif
     s32 onF;            /* our frames in this session */
     s32 putF;           /* the frame of our last snapshot of him */
     s32 askF;
@@ -63,8 +90,10 @@ static struct {
         u32 id;         /* its unique id (0: none) */
         s16 p[3];       /* its place before its update (units); told gone, the sender's (COOP_B1_EV_BALL) */
         u8  n;          /* its number (sent after p: COOP_B1_EV_BALL) */
+        u8  told;       /* (his decider) its record out to newcomer aid: bit aid (coop_b1_tell_out) */
         s16 life;       /* what is left of its range less a step (units; COOP_B1_BALL_TOLD: told gone) */
     } ball[COOP_B1_BALLS]; /* his floor fireballs last frame (coop_b1_ball_tag, coop_b1_balls) */
+    u8  made[COOP_B1_MADE], madeOk, madeN; /* the numbers of his last floor fireballs had here (coop_b1_ball_had) */
 #endif
 #if COOP_DEBUG
     u8  age;            /* (the lab's) his last snapshot's age */
@@ -282,6 +311,57 @@ static void coop_b1_tell(const daKpa_c *k) {
         }
     }
 }
+/* (his decider, a newcomer's COOP_B1_PIECE_ASK) our Grand Star in its flight (its wait, its rise, its bounce): two
+   events (COOP_B1_EV_STAR). None at its hover (the newcomer's is there), none not born */
+static void coop_b1_star_tell(const daKpa_c *k) {
+    const daObjKey_c *o = (const daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_LAST_STAR, 0);
+    u8 p[7];
+    if (o == 0 || o->m_step < COOP_B1_STAR_FLY || o->m_step >= COOP_B1_STAR_WAIT)
+        return;
+    p[0] = (u8)(o->m_step << 1 | (o->m_bounce_count != 0) << 3);
+    p[1] = (u8)(o->m_state_timer > 255 ? 255 : o->m_state_timer);
+    coop_b1_put16(p + 2, (u32)(o->m_pos.x >> 12));
+    coop_b1_put16(p + 4, (u32)(o->m_pos.z >> 12));
+    p[6] = (u8)(o->m_speed.y >> 12);
+    coop_b1_send(k, COOP_B1_EV_STAR, p, 7);
+    p[0] = 1;
+    coop_b1_put16(p + 1, (u32)(o->m_pos.y >> 12));
+    coop_b1_put16(p + 3, (u32)(o->m_horz_speed >> 4));
+    coop_b1_put16(p + 5, (u16)o->m_prev_angle.y);
+    coop_b1_send(k, COOP_B1_EV_STAR, p, 7);
+}
+/* (a newcomer after his end) his decider's Grand Star in its flight (COOP_B1_EV_STAR): ours, put at its hover at its
+   birth (coop_b1_prize_at), at his decider's star's place in its flight's step with its wait and speeds, its hitbox
+   off; its flight's camera steps quiet here (its mark: coop_b1_star_cine). As l65 (at its hover) with no answer, a
+   late one (COOP_B1_PIECE_WAIT), or ours taken or gone meanwhile. (l65's hover alone: ours waited there up to 7 s
+   before his decider's, still in its wait at his place or in its flight to the middle) */
+static void coop_b1_star_in(const u8 *p) {
+    daObjKey_c *o;
+    const u8 *a = s_b1.starA;
+    if (!(p[0] & 1)) {
+        if (s_b1.starAsk == 1) {
+            MI_CpuCopy8(p, s_b1.starA, 7);
+            s_b1.starAsk = 2;
+        }
+        return;
+    }
+    if (s_b1.starAsk != 2 || s_b1.f - s_b1.pieceF > COOP_B1_PIECE_WAIT ||
+        (o = (daObjKey_c *)dActor_c::find_with_actor_id(PROFILE_LAST_STAR, 0)) == 0 || o->m_step != COOP_B1_STAR_WAIT ||
+        o->m_anim_id != 0 || o->should_be_killed)
+        return;
+    s_b1.starAsk = 0;
+    o->m_step = (u8)((a[0] >> 1) & 3);
+    o->m_bounce_count = (u8)((a[0] >> 3) & 1);
+    o->m_state_timer = a[1];
+    o->m_pos.x = (s32)(s16)coop_b1_get16(a + 2) << 12;
+    o->m_pos.y = (s32)(s16)coop_b1_get16(p + 1) << 12;
+    o->m_pos.z = (s32)(s16)coop_b1_get16(a + 4) << 12;
+    o->m_speed.y = (s32)(s8)a[6] << 12;
+    o->m_horz_speed = (s32)coop_b1_get16(p + 3) << 4;
+    o->m_prev_angle.y = (s16)coop_b1_get16(p + 5);
+    o->m_vert_accel = o->m_step == COOP_B1_STAR_FLY ? 0 : COOP_B1_STAR_GRAVITY;
+    o->md_cc_ac_pos_c.flags |= COOP_B1_STAR_HIT_OFF;
+}
 /* (a newcomer) his decider's console's answer to our ask (COOP_B1_PIECE_TOLD) */
 static void coop_b1_told(const u8 *arg) {
     int i;
@@ -465,6 +545,79 @@ static void coop_b1_force(daKpa_c *k, int S, u8 E) {
     s_b1.rng = coop_b1_seed(E);
     B1_ST(2);
 }
+/* his fire attacks: a newcomer's from his decider's frame (coop_b1_join_in) */
+static int coop_b1_fire_attack(int S) { return S == COOP_B1_FIRE_BREATH || S == COOP_B1_FIREBALLS || S == COOP_B1_ANIM_CHAIN; }
+/* the last of his own fires out by now in his attack, by their numbers (coop_b1_fire_id): his breath's row, his sky
+   spit's rank (-1 none yet; 255 all, or none in his state) */
+static s16 coop_b1_join_n(daKpa_c *k) {
+    int r;
+    if (k->m_state == COOP_B1_FIRE_BREATH)
+        return (s16)((k->m_fire_timer + COOP_B1_FIRE_PERIOD - 1) / COOP_B1_FIRE_PERIOD);
+    if (k->m_state != COOP_B1_ANIM_CHAIN)
+        return 255;
+    r = k->get_mouth_fire_row();
+    if (r >= 0)
+        return (s16)r;
+    return (s16)((u32)k->m_anm_model.file == (u32)s_koopa_animation_files[COOP_B1_ANIM_FIRE_ED]->file_ptr ? 255 : -1);
+}
+/* a fire's first (root: one of his own fires' numbers, epoch << 8 | n, | COOP_B1_ROOT_TAG; else one of before the
+   session) out at his epoch e's fire n (coop_b1_join_n) */
+static int coop_b1_old(u32 root, u8 e, s16 n) {
+    s8 d = (s8)(((root >> 8) & 0xfc) - (e & 0xfc));
+    return !(root & COOP_B1_ROOT_TAG) || d < 0 || (d == 0 && (s16)(root & 0xff) <= n);
+}
+/* (his decider, newcomer aid's COOP_B1_EV_JOIN) his epoch; in his fire attack, its frame here: its step, its timers,
+   his animation, its frame and speed (none out of one: no answer) */
+static void coop_b1_join_tell(const daKpa_c *k, int aid) {
+    u8 p[7];
+    int i = 0;
+    MI_CpuClear8(p, sizeof(p));
+    p[0] = (u8)(COOP_B1_JOIN_TOLD | (aid & 3) << 1);
+    p[1] = s_b1.ep;
+    if (coop_b1_fire_attack(k->m_state)) {
+        for (; i < COOP_B1_ANIMS && (u32)k->m_anm_model.file != (u32)s_koopa_animation_files[i]->file_ptr; i++)
+            ;
+        if (i == COOP_B1_ANIMS)
+            return;
+        p[2] = (u8)((k->m_step & 15) | (k->m_fireball_shots & 3) << 4 | (k->m_anm_model.num_frames_and_flags & ANIM_FLAG_MASK) >> 24);
+        p[3] = (u8)(k->m_fire_timer > 255 ? 255 : k->m_fire_timer);
+        p[4] = (u8)i;
+        p[5] = (u8)(k->m_anm_model.curr_frame >> 12);
+        p[6] = (u8)(k->m_anim_speed >> 8);
+    }
+    coop_b1_send(k, COOP_B1_EV_JOIN, p, 7);
+}
+/* (a newcomer) his decider's answer: his fire attack here from his decider's frame, not from its start (a breath's
+   rows, a sky spit's fires and their seeds from there on, as his decider's: coop_b1_fire_id). Forced from its start as
+   l65 did if another epoch came first (his attack over there), or no answer in time (coop_b1_follow). (From its start,
+   l65: his breath's first row came 2 s after the force here, his decider's breath at its end or over). Then his decider's
+   records of his fires and floor fireballs out before (coop_b1_tell_in); none after no answer or another epoch first */
+static void coop_b1_join_in(daKpa_c *k, const u8 *p) {
+    int S = s_b1.snap[12] & 31, fa = coop_b1_fire_attack(S);
+    if (!s_b1.joinAsked || s_b1.f - s_b1.joinF > COOP_B1_TELL_F || p[1] != s_b1.joinEp || p[1] != s_b1.snap[11] ||
+        (fa && (!s_b1.joinWait || p[4] >= COOP_B1_ANIMS)) || k->m_hold_state != COOP_B1_HOLD_NONE || k->m_state == COOP_B1_DEFEATED)
+        return;
+    s_b1.joinAsked = 0;
+    s_b1.tellIn = 1;
+    s_b1.tellInF = s_b1.f;
+    s_b1.joinE = p[1];
+    s_b1.joinN = 255;
+    MI_CpuClear8(s_b1.lastRec, COOP_B1_REC);
+    if (!fa)
+        return;
+    s_b1.joinWait = 0;
+    coop_b1_force(k, S, p[1]);
+    k->m_step = (u8)(p[2] & 15);
+    k->m_fireball_shots = (u8)((p[2] >> 4) & 3);
+    k->m_fire_timer = p[3];
+    k->m_timer = (u16)(1 + p[5]); /* (past its first frame: act_spit_fire_onto_floor draws its shots there) */
+    k->init_animation(p[4], (int)((u32)(p[2] & 0xc0) << 24)); /* (its flags: played once or looped) */
+    k->m_anm_model.curr_frame = (fx32)p[5] << 12;
+    k->m_anim_speed = (fx32)p[6] << 8;
+    s_b1.fireEp = p[1];
+    s_b1.fireN = (u8)((p[3] + COOP_B1_FIRE_PERIOD - 1) / COOP_B1_FIRE_PERIOD); /* (his sky spit's fires so far) */
+    s_b1.joinN = coop_b1_join_n(k);
+}
 /* his defeat on another console: its talk's steps (st, done: its end) */
 static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
     if (k->m_step == COOP_B1_DEAD_WAIT && st >= COOP_B1_DEAD_TALK && st != COOP_B1_DEAD_HOLD) { /* (its player came) */
@@ -495,9 +648,9 @@ static void coop_b1_dead_follow(daKpa_c *k, int st, int done) {
    was), and the star flew its flight there (its camera's and its wait's 1.2 s, its rise and its bounce) when
    theirs waited at its hover: a newcomer looked for it elsewhere (BOT-S6's s94 on l62, a decoy back from its
    death: 283 1.3 s, Wario's alone). The key at his decider's key's place (his snapshot's after his end:
-   coop_b1_put), at rest; the star at its hover (his place is its birth's, theirs: theirs flew to the middle
-   from his), its flight over (no camera taken, its hitbox on), as key.cpp's FLY_STEP_BOUNCE leaves it. (One come
-   in theirs' flight sees it at its hover a little early) */
+   coop_b1_put) with its speed up; the star at its hover (his place is its birth's, theirs: theirs flew to the middle
+   from his), its flight over (no camera taken, its hitbox on), as key.cpp's FLY_STEP_BOUNCE leaves it, then in his
+   decider's star's flight if it was in it (coop_b1_star_in) */
 static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
     daObjKey_c *o;
 #if B1_SKY
@@ -509,6 +662,7 @@ static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
         o->m_vert_accel = 0;
         o->m_step = COOP_B1_STAR_WAIT;
         o->md_cc_ac_pos_c.flags &= ~COOP_B1_STAR_HIT_OFF;
+        s_b1.starAsk = 1; /* (his decider's in its flight: ours there, coop_b1_star_in) */
         return;
     }
 #endif
@@ -519,7 +673,8 @@ static void coop_b1_prize_at(const daKpa_c *k, const u8 *d) {
                                                                           check from where it was) */
     o->m_pos.y = o->m_prev_pos.y = ((s32)(s16)coop_b1_get16(d + 2) + 1) << 12; /* (a unit over its floor) */
     o->m_pos.z = o->m_prev_pos.z = (s32)(s16)coop_b1_get16(d + 4) << 12;
-    o->m_speed.y = 0; /* (its pop's: it lands where it is) */
+    o->m_speed.y = (s32)(s8)d[9] << 12; /* (his decider's key's in its rise, its fall or its bounce: ours goes on as that
+        one does; at rest 0. l65's 0: ours fell from rest where theirs rose or fell on) */
 #endif
     (void)k;
     (void)d;
@@ -571,10 +726,10 @@ static void coop_b1_follow(daKpa_c *k) {
         u32 m = ((u32)(d[14] >> 4) | (u32)(d[15] & 63) << 4) & ~coop_b1_fallen() & ~(u32)s_b1.pieceWait, v;
         if (!s_b1.pieceAsk) {
             s_b1.pieceAsk = 1;
-            if (m != 0) { /* (fallen there before we came: his decider's console asked where they are, falling or gone.
-                    Put to fall from their start here, they fell again on our screen alone, 10 s those gone there, 8 s
-                    and up to 960 above theirs those falling there: BOT-S6's s77, the Sky in 4P, a decoy back from its
-                    death) */
+            if (m != 0 || (S == COOP_B1_DEFEATED && (d[12] >> 7))) { /* (fallen there before we came: his decider's
+                    console asked where they are, falling or gone. Put to fall from their start here, they fell again on
+                    our screen alone, 10 s those gone there, 8 s and up to 960 above theirs those falling there: BOT-S6's
+                    s77, the Sky in 4P, a decoy back from its death. After his end, his star's flight too: coop_b1_star_in) */
                 u8 q = COOP_B1_PIECE_ASK;
                 s_b1.pieceWait = (u16)m;
                 s_b1.pieceF = s_b1.f;
@@ -615,6 +770,7 @@ static void coop_b1_follow(daKpa_c *k) {
         return; /* (held, let go: the grab's events) */
     k->m_bounce_on_land = (u8)(d[15] >> 7); /* (his decider's: coop_b1_put) */
     if (S == COOP_B1_INTRO_WAIT || S == COOP_B1_INTRO) {
+        s_b1.joinAsk = 1; /* (his fight seen from its start) */
         if (k->m_state == COOP_B1_INTRO_WAIT || k->m_state == COOP_B1_INTRO) {
             if (S == COOP_B1_INTRO && k->m_state == COOP_B1_INTRO_WAIT) {
                 k->m_state = COOP_B1_INTRO; /* his decider's talk began: his walk here too, from its step, with no talk
@@ -627,6 +783,19 @@ static void coop_b1_follow(daKpa_c *k) {
             s_b1.mism = 0;
         }
         return;
+    }
+    if (!s_b1.joinAsk) { /* (our first snapshot of him in his fight: a newcomer's. His fire attack held for its frame) */
+        u8 q = 0;
+        s_b1.joinAsk = s_b1.joinAsked = 1;
+        s_b1.joinWait = (u8)(coop_b1_fire_attack(S) && k->m_state != S && d[11] != s_b1.ep);
+        s_b1.joinEp = d[11];
+        s_b1.joinF = s_b1.f;
+        coop_b1_send(k, COOP_B1_EV_JOIN, &q, 1);
+    }
+    if (s_b1.joinWait) {
+        if (d[11] == s_b1.joinEp && s_b1.f - s_b1.joinF <= COOP_B1_JOIN_WAIT)
+            return; /* (his attack's frame asked: coop_b1_join_in) */
+        s_b1.joinWait = 0;
     }
     if (d[11] != s_b1.ep) {
         if (k->m_state == S) { /* ours ran the same */
@@ -858,15 +1027,14 @@ static void coop_b1_rearm(daKirai_c *m) {
 /* his fire's number in its seed (coop_b1_fire): the same on every console, and one fire's alone. A child's draws
    at its birth came from its parent's seed: a flight's or a bounce's phase, a fall's or a toss's heading (never
    changed after). His own fires (a spray of his breath, a grow of his spit into the sky) drew nothing of theirs:
-   at his epoch as his rolls' seed has it (coop_b1_post), and a spray's row of his breath at its first behavior
-   (get_mouth_fire_row: his animation's frame, the same for one spray on every console) or a grow's rank in his
-   attack, kept in their padding from their first behavior. (A number from their kind alone gave every spray's
+   at his epoch as his rolls' seed has it (coop_b1_post), and a spray's row of his breath it came out at
+   (get_mouth_fire_row: his animation's frame, the same for one spray on every console; coop_b1_kids) or a grow's
+   rank in his attack, kept in their padding from their first behavior. (A number from their kind alone gave every spray's
    fall the same heading and coin. A spray's rank in his attack: one row more or less on a console gave all the
    next ones there another seed, another size, their flames there 2 to 4 s longer or shorter, BOT-S6's s93 on
    l62: 156, 157 and 159 at Luigi's alone 3.8 s) */
 static u32 coop_b1_fire_id(daKpaFire_c *f) {
     u16 *id = (u16 *)f->pad_37a;
-    daKpa_c *k;
     u8 e, n;
     if (f->m_variant == COOP_B1_FIRE_FALL || f->m_variant == COOP_B1_FIRE_TOSS)
         return (u16)f->m_prev_angle.y;
@@ -874,8 +1042,8 @@ static u32 coop_b1_fire_id(daKpaFire_c *f) {
         return f->m_phase_offset; /* (his mouth fire and a scatter draw nothing that lasts: 0) */
     if (f->m_tick_count == 0) {
         e = (u8)(((s_b1.ep + 4 * s_b1.pred) & 0xfc) | (s_b1.ep & 3));
-        if (f->m_variant == COOP_B1_FIRE_SPRAY && (k = coop_b1_bowser()) != 0)
-            n = (u8)k->get_mouth_fire_row();
+        if (f->m_variant == COOP_B1_FIRE_SPRAY)
+            n = (u8)f->m_sound_id; /* (its row: its first behavior came a frame later, his animation on) */
         else {
             if (e != s_b1.fireEp) {
                 s_b1.fireEp = e;
@@ -887,6 +1055,42 @@ static u32 coop_b1_fire_id(daKpaFire_c *f) {
     }
     return *id;
 }
+/* a fire's first (coop_b1_old): his own fire's number; a child's, its parent's (coop_b1_kids) */
+static u32 coop_b1_root(const daKpaFire_c *f) {
+    if (f->m_variant == COOP_B1_FIRE_GROW || f->m_variant == COOP_B1_FIRE_SPRAY)
+        return *(const u16 *)f->pad_37a | COOP_B1_ROOT_TAG;
+    return (u32)f->m_sound_id & ~COOP_B1_TOLD_ALL;
+}
+/* its draws' number as coop_b1_fire_id has it (read only) */
+static u32 coop_b1_key(const daKpaFire_c *f) {
+    if (f->m_variant == COOP_B1_FIRE_GROW || f->m_variant == COOP_B1_FIRE_SPRAY)
+        return *(const u16 *)f->pad_37a;
+    if (f->m_variant == COOP_B1_FIRE_FALL || f->m_variant == COOP_B1_FIRE_TOSS)
+        return (u16)f->m_prev_angle.y;
+    return f->m_phase_offset;
+}
+/* (a newcomer, a fire's first behavior) his decider's to make here: one of his own out before our join, its copy his
+   decider's record (or gone there). (The others: their parents' children here, his told) */
+static int coop_b1_told(const daKpaFire_c *f, u32 id) {
+    return s_b1.tellIn && !s_b1.dec && s_b1.f - s_b1.tellInF <= COOP_B1_TELL_F &&
+           (f->m_variant == COOP_B1_FIRE_GROW || f->m_variant == COOP_B1_FIRE_SPRAY) &&
+           coop_b1_old(id | COOP_B1_ROOT_TAG, s_b1.joinE, s_b1.joinN);
+}
+/* its children born in its behavior (unique ids from u0): its first's number, its told marks; his mouth fire's
+   sprays, his breath's row they came out at (coop_b1_fire_id) */
+static void coop_b1_kids(const daKpaFire_c *f, u32 u0) {
+    daKpa_c *k;
+    u32 r;
+    if (f->m_variant != COOP_B1_FIRE_MOUTH)
+        r = coop_b1_root(f) | ((u32)f->m_sound_id & COOP_B1_TOLD_ALL);
+    else
+        r = (k = coop_b1_bowser()) != 0 ? (u8)k->get_mouth_fire_row() : 0;
+    for (; u0 != fBase_c::m_root_unique_id; u0++) {
+        dActor_c *c = dActor_c::find_with_id(u0);
+        if (c != 0 && c->actor_id_value == PROFILE_KOOPAFIRE)
+            ((daKpaFire_c *)c)->m_sound_id = (s32)r;
+    }
+}
 /* his fire's behavior (daKpaFire_c, its vtable's: coop_b1_hooks). Its draws were each console's own: its flight,
    its splits, its bounces, its falls, its coins (g_actor_rng), and its scatter aimed at each console's closest
    player (G12's Sky: 580 apart, on one side only 1.9 s). In a session they come from its own seed: its number
@@ -895,18 +1099,39 @@ static u32 coop_b1_fire_id(daKpaFire_c *f) {
 static s32 coop_b1_fire(dActor_c *a) {
     daKpaFire_c *f = (daKpaFire_c *)a;
     int was;
+    u32 id, u0;
     s32 r;
     if (!s_b1.on)
         return f->daKpaFire_c::behavior(); /* (retail's: a call by its name, not through the vtable) */
-    was = coop_world_rng_in(coop_world_seed(coop_b1_fire_id(f) | (u32)f->m_variant << 16, (u32)f->m_tick_count));
+    id = coop_b1_fire_id(f);
+    if (f->m_tick_count == 0 && coop_b1_told(f, id)) {
+        f->mark_for_destruction(); /* (its copy his decider's record: coop_b1_tell_in) */
+        B1_STA(22, 1);
+        return 1;
+    }
+    was = coop_world_rng_in(coop_world_seed(id | (u32)f->m_variant << 16, (u32)f->m_tick_count));
     if (s_b1.tgt != 0) /* (before_behavior cleared it; its two closest_player calls: a scatter's aim and a burnt-out
                           fire's Yoshi test, his target's on every console: B1's review) */
         g_closest_player_cache = s_b1.tgt;
+    u0 = fBase_c::m_root_unique_id;
     r = f->daKpaFire_c::behavior();
     coop_world_rng_out(was);
+    if (fBase_c::m_root_unique_id != u0)
+        coop_b1_kids(f, u0);
     return r;
 }
 #if B1_FS || B1_SKY
+/* his floor fireball n had here already (by its spit or a record); else marked so */
+static int coop_b1_ball_had(u8 n) {
+    int i;
+    for (i = 0; i < COOP_B1_MADE; i++)
+        if (((s_b1.madeOk >> i) & 1) && s_b1.made[i] == n)
+            return 1;
+    s_b1.made[s_b1.madeN] = n;
+    s_b1.madeOk |= (u8)(1u << s_b1.madeN);
+    s_b1.madeN = (u8)((s_b1.madeN + 1) & (COOP_B1_MADE - 1));
+    return 0;
+}
 /* his floor fireball a spawned here (0: none), his decider's number n: followed from now on (coop_b1_balls), the
    others' of the same number the same ball (COOP_B1_EV_BALL) */
 static void coop_b1_ball_tag(const dActor_c *a, u8 n) {
@@ -945,6 +1170,8 @@ static dActor_c *coop_b1_spit(daKpa_c *k, const FxVec3 *pos, const Vector316 *di
 static void coop_b1_spit_in(daKpa_c *k, s16 yaw, u8 n) {
     FxVec3 pos = k->m_pos;
     Vector316 dir = k->m_angle;
+    if (coop_b1_ball_had(n))
+        return; /* (made from his decider's record already: coop_b1_tell_in) */
     dir.y = yaw;
     pos.x += FX_SinIdx((u16)yaw >> 4) * COOP_B1_MOUTH;
     pos.y += COOP_B1_MOUTH_Y;
@@ -1016,6 +1243,222 @@ static void coop_b1_ball_in(const u8 *p) {
     }
 }
 #endif
+/* ---- a newcomer's fires and floor fireballs out before its join: his decider's records to it (a level package's
+   stream, classes.inc's coop_world_lv_stream_out), each one twice (the second one the same: a block lost),
+   COOP_B1_REC bytes: 0 its kind (0 a floor fireball) | sub << 3 | its newcomer's aid << 5 | its frames' bit 8 << 7,
+   1 its frames (a fireball: its number), 2-3 x, 4-6 y (1/256), 7-8 z (units), 9-10 its draws' number (coop_b1_key;
+   a fireball: its heading), 11-12 its heading (a fall's, a toss's: its size; a fireball: its frames), 13 its speed
+   up (a fall's, a toss's on its floor: COOP_B1_LANDED; a flight's: its first, at most 15 | its speed on's step << 4;
+   a fireball: 12-13 its range flown). The rest as its frames have it: a spray's pitch from its row, a spray's and a
+   grow's size, a flight's size by its kind ---- */
+static void coop_b1_put_pos(u8 *d, const FxVec3 *p) {
+    u32 y = (u32)(p->y >> 4);
+    coop_b1_put16(d + 2, (u32)(p->x >> 12));
+    d[4] = (u8)y;
+    d[5] = (u8)(y >> 8);
+    d[6] = (u8)(y >> 16);
+    coop_b1_put16(d + 7, (u32)(p->z >> 12));
+}
+/* (his decider) a fire as good made again elsewhere: not in its first frame, nor in the frame its floor stops it
+   or bounces it (its copy a frame off there) */
+static int coop_b1_ready(daKpaFire_c *f) {
+    return f->m_tick_count != 0 && (f->m_landed != 0 || (f->m_vert_accel != 0 && !f->m_with_mesh_clsn.is_on_ground()));
+}
+/* (his decider) newcomer aid's ask (COOP_B1_EV_JOIN): his epoch and last fire now (coop_b1_join_n), his next floor
+   fireball; a record of each one out before to it */
+static void coop_b1_tell_start(daKpa_c *k, int aid) {
+    dActor_c *a = 0;
+    int i;
+    if (aid < 0 || aid >= COOP_MAX_PLAYERS)
+        return;
+    s_b1.tellE[aid] = s_b1.ep;
+    s_b1.tellN[aid] = coop_b1_join_n(k);
+    s_b1.tellEnd[aid] = s_b1.f + COOP_B1_TELL_F;
+#if B1_FS || B1_SKY
+    s_b1.tellBall[aid] = s_b1.nball;
+    for (i = 0; i < COOP_B1_BALLS; i++)
+        s_b1.ball[i].told &= (u8)~(1u << aid);
+#endif
+    (void)i;
+    s_b1.tellCyc = 1;
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KOOPAFIRE, a)) != 0)
+        ((daKpaFire_c *)a)->m_sound_id &= ~(COOP_B1_TOLD << aid);
+}
+/* (his decider) a record of one of his fires or floor fireballs out before newcomer o's ask, not told it yet (0:
+   none now, -1: none left) */
+static int coop_b1_tell_one(u8 *d, int o) {
+    dActor_c *a = 0;
+    u32 m = COOP_B1_TOLD << o;
+    int left = 0;
+#if B1_FS || B1_SKY
+    int i;
+    for (i = 0; i < COOP_B1_BALLS; i++) {
+        daFPknBall_c *b;
+        if (s_b1.ball[i].id == 0 || ((s_b1.ball[i].told >> o) & 1) || s_b1.ball[i].life == COOP_B1_BALL_TOLD ||
+            (s8)(s_b1.ball[i].n - s_b1.tellBall[o]) >= 0 || (b = (daFPknBall_c *)dActor_c::find_with_id(s_b1.ball[i].id)) == 0 ||
+            b->should_be_killed)
+            continue;
+        s_b1.ball[i].told |= (u8)(1u << o);
+        d[0] = (u8)(o << 5);
+        d[1] = s_b1.ball[i].n;
+        coop_b1_put_pos(d, &b->m_pos);
+        coop_b1_put16(d + 9, (u16)b->m_prev_angle.y);
+        d[11] = (u8)(b->m_state_timer > 255 ? 255 : b->m_state_timer);
+        coop_b1_put16(d + 12, (u32)(b->m_distance_flown >> 12));
+        return COOP_B1_REC;
+    }
+#endif
+    while ((a = dActor_c::find_with_actor_id(PROFILE_KOOPAFIRE, a)) != 0) {
+        daKpaFire_c *f = (daKpaFire_c *)a;
+        int v = f->m_variant, s0;
+        if (f->should_be_killed || v == COOP_B1_FIRE_MOUTH || v == COOP_B1_FIRE_SCATTER || ((u32)f->m_sound_id & m) ||
+            !coop_b1_old(coop_b1_root(f), s_b1.tellE[o], s_b1.tellN[o]))
+            continue;
+        if (!coop_b1_ready(f)) {
+            left = 1; /* (next frame) */
+            continue;
+        }
+        f->m_sound_id |= (s32)m;
+        d[0] = (u8)(v | f->m_sub_variant << 3 | o << 5 | ((f->m_frame_count >> 8) & 1) << 7);
+        d[1] = (u8)f->m_frame_count;
+        coop_b1_put_pos(d, &f->m_pos);
+        coop_b1_put16(d + 9, coop_b1_key(f));
+        coop_b1_put16(d + 11, v == COOP_B1_FIRE_FALL || v == COOP_B1_FIRE_TOSS ? (u32)f->m_fire_scale : (u16)f->m_prev_angle.y);
+        d[13] = (u8)(f->m_speed.y >> 12);
+        if (f->m_landed != 0)
+            d[13] = COOP_B1_LANDED;
+        else if (v == COOP_B1_FIRE_FLIGHT) { /* (its speed up from its first, its terminal one's frames on alike) */
+            s0 = (f->m_speed.y >> 12) + f->m_frame_count;
+            d[13] = (u8)((s0 > 15 ? 15 : s0) | (f->m_horz_speed / (f->m_sub_variant ? COOP_B1_FLIGHT_STEP1 : COOP_B1_FLIGHT_STEP0)) << 4);
+        }
+        return COOP_B1_REC;
+    }
+    return left ? 0 : -1;
+}
+/* (his decider; the package's stream_out) the next record to a newcomer, each one twice */
+static int coop_b1_tell_out(u8 *d, int room) {
+    daKpa_c *k;
+    int o, r;
+    if (!s_b1.tellCyc || !s_b1.on || room < COOP_B1_REC || (k = coop_b1_bowser()) == 0)
+        return 0;
+    if (s_b1.tellRep) {
+        s_b1.tellRep = 0;
+        MI_CpuCopy8(s_b1.tellRec, d, COOP_B1_REC);
+        return COOP_B1_REC;
+    }
+    s_b1.tellCyc = 0;
+    if (!coop_world_decides(k))
+        return 0;
+    for (o = 0; o < COOP_MAX_PLAYERS; o++) {
+        if (s_b1.tellEnd[o] == 0)
+            continue;
+        if (s_b1.f - s_b1.tellEnd[o] > 0 || (r = coop_b1_tell_one(d, o)) < 0) {
+            s_b1.tellEnd[o] = 0; /* (its time over, or all told) */
+            continue;
+        }
+        s_b1.tellCyc = 1; /* (his snapshot every other block meanwhile: coop_b1_want) */
+        if (r > 0) {
+            MI_CpuCopy8(d, s_b1.tellRec, COOP_B1_REC);
+            s_b1.tellRep = 1;
+            B1_STA(21, 1);
+            return r;
+        }
+    }
+    return 0;
+}
+/* (a newcomer; the package's stream_in) his decider's record to us: the fire or the floor fireball made here as it is
+   there, if not made already */
+static void coop_b1_tell_in(int aid, const u8 *d, int len, s16 fr) {
+    daKpa_c *k = coop_b1_bowser();
+    daKpaFire_c *f;
+    FxVec3 p;
+    Vector316 r;
+    int v = d[0] & 7, n = d[1] | (d[0] >> 7) << 8, was, i;
+    (void)aid;
+    (void)fr;
+    if (len < COOP_B1_REC || k == 0 || !s_b1.on || !s_b1.tellIn || s_b1.dec || ((d[0] >> 5) & 3) != coop_world_me() ||
+        s_b1.f - s_b1.tellInF > COOP_B1_TELL_F)
+        return;
+    for (i = 0; i < COOP_B1_REC && d[i] == s_b1.lastRec[i]; i++)
+        ;
+    if (i == COOP_B1_REC) {
+        B1_STA(22, 0x10000);
+        return; /* (its second time) */
+    }
+    MI_CpuCopy8(d, s_b1.lastRec, COOP_B1_REC);
+    p.x = (s32)(s16)coop_b1_get16(d + 2) << 12;
+    p.y = (s32)((u32)d[4] << 8 | (u32)d[5] << 16 | (u32)d[6] << 24) >> 4;
+    p.z = (s32)(s16)coop_b1_get16(d + 7) << 12;
+    r.x = r.y = r.z = 0;
+    if (v == 0) {
+#if B1_FS || B1_SKY
+        daFPknBall_c *b;
+        u8 nb = s_b1.nball;
+        if (coop_b1_ball_had(d[1]))
+            return;
+        r = k->m_angle;
+        r.x = COOP_B1_SPIT_PITCH;
+        r.y = (s16)coop_b1_get16(d + 9);
+        b = (daFPknBall_c *)k->spawn_fireball(p, &r, COOP_B1_SPIT_SPEED, COOP_B1_SPIT_TARGET, 0);
+        if (b == 0)
+            return;
+        b->m_state_timer = d[11];
+        b->m_horz_speed = COOP_B1_SPIT_SPEED - COOP_B1_BALL_SLOW * d[11]; /* (approach_linear's, to its target speed) */
+        if (b->m_horz_speed < COOP_B1_SPIT_TARGET)
+            b->m_horz_speed = COOP_B1_SPIT_TARGET;
+        b->m_distance_flown = (s32)coop_b1_get16(d + 12) << 12;
+        coop_b1_ball_tag(b, d[1]);
+        s_b1.nball = nb; /* (his decider's next: his spits') */
+        B1_STA(21, 0x10000);
+#endif
+        return;
+    }
+    if (v == COOP_B1_FIRE_MOUTH || v == COOP_B1_FIRE_SCATTER)
+        return;
+    was = coop_world_rng_in(coop_world_seed(coop_b1_get16(d + 9) | (u32)v << 16, (u32)n)); /* (its init's rolls: none of
+                                                                                              ours, all set below) */
+    f = (daKpaFire_c *)dActor_c::spawn(PROFILE_KOOPAFIRE, (u32)(((d[0] >> 3) & 3) << 4 | v), p, &r, k->m_area_id, -1);
+    coop_world_rng_out(was);
+    if (f == 0)
+        return;
+    B1_STA(21, 0x10000);
+    f->m_tick_count = n;
+    f->m_frame_count = (u16)n;
+    f->m_speed.y = (s32)(s8)d[13] << 12;
+    if (v == COOP_B1_FIRE_FALL || v == COOP_B1_FIRE_TOSS) {
+        f->m_prev_angle.y = (s16)coop_b1_get16(d + 9);
+        f->m_fire_scale = (s32)coop_b1_get16(d + 11);
+        if (d[13] == COOP_B1_LANDED) {
+            f->m_landed = 1;
+            f->m_speed.y = f->m_horz_speed = f->m_vert_accel = 0;
+        }
+        return;
+    }
+    f->m_prev_angle.y = (s16)coop_b1_get16(d + 11);
+    if (v == COOP_B1_FIRE_GROW || v == COOP_B1_FIRE_SPRAY)
+        *(u16 *)f->pad_37a = (u16)coop_b1_get16(d + 9);
+    else
+        f->m_phase_offset = (u16)coop_b1_get16(d + 9);
+    if (v == COOP_B1_FIRE_GROW)
+        f->m_fire_scale = FX32_CONST(2) + COOP_B1_GROW_STEP * n;
+    else if (v == COOP_B1_FIRE_SPRAY) { /* (its pitch from its row's, down a step a frame to its last: update_spray) */
+        int row = d[9] == COOP_B1_ROW_WRAP || d[9] > COOP_B1_ROW_LAST ? 0 : d[9];
+        s16 a0 = (s16)(s_mouth_pose_rows[row * 5 + 4] + COOP_B1_MOUTH_PITCH);
+        for (i = 0; i < n && a0 > COOP_B1_SPRAY_LOW; i++)
+            a0 -= COOP_B1_SPRAY_DIP;
+        f->m_prev_angle.x = a0;
+        f->m_speed.y = 0;
+        f->m_fire_scale = FX32_CONST(2) + COOP_B1_SPRAY_GROW * (n < COOP_B1_SPRAY_GROWN ? n : COOP_B1_SPRAY_GROWN);
+    } else if (v == COOP_B1_FIRE_FLIGHT) {
+        s32 s = (d[13] & 15) - n, t = f->m_sub_variant ? COOP_B1_FLIGHT_LOW1 : COOP_B1_FLIGHT_LOW0;
+        f->m_speed.y = (s < t ? t : s) << 12;
+        f->m_horz_speed = (d[13] >> 4) * (f->m_sub_variant ? COOP_B1_FLIGHT_STEP1 : COOP_B1_FLIGHT_STEP0);
+        f->m_fire_scale = f->m_sub_variant ? FX32_CONST(8) : FX32_CONST(5);
+    } else {
+        f->m_fire_scale = FX32_CONST(5); /* (a bounce: its scatter's) */
+        f->m_kpa_unique_id = (s32)k->unique_id;
+    }
+}
 #if B1_SKY
 /* act_jump_onto_stage's call of spawn_shockwave (sent here: coop_b1_hooks): his decider's ring, told to the others
    with his place (COOP_B1_EV_RING); a copy makes none of its own. His landing back on his floor asks each console's
@@ -1152,11 +1595,13 @@ static void coop_b1_take(dActor_c *a, const u8 *d, s32 age) {
     s_b1.snapNew = 1; /* (his behavior takes it: coop_b1_follow) */
     s_b1.seen = 1;
 }
-static int coop_b1_want(const dActor_c *a) { /* (after his end: every COOP_B1_ENDED_EVERY frames, for a newcomer) */
+static int coop_b1_want_now(const dActor_c *a) { /* (after his end: every COOP_B1_ENDED_EVERY frames, for a newcomer) */
     const daKpa_c *k = (const daKpa_c *)a;
     return !(k->m_state == COOP_B1_DEFEATED && (k->m_step == COOP_B1_DEAD_TALK + 1 || k->m_step == COOP_B1_DEAD_FINAL + 1)) ||
            s_b1.f - s_b1.putF >= COOP_B1_ENDED_EVERY;
 }
+/* (the scan's) every other block his decider's records' meanwhile (coop_b1_tell_out: none fits beside his snapshot) */
+static int coop_b1_want(const dActor_c *a) { return coop_b1_want_now(a) && !(s_b1.tellCyc && (s_b1.f & 1)); }
 /* aid's player holds his tail here */
 static void coop_b1_hold(daKpa_c *k, daKpaTail_c *t, int aid) {
     daPly_c *p = coop_world_player(aid);
@@ -1278,14 +1723,25 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
 #if B1_SKY
     case COOP_B1_EV_PIECE:
         if (e->arg[1] == COOP_B1_PIECE_ASK) {
-            if (coop_world_decides(k))
+            if (coop_world_decides(k)) {
                 coop_b1_tell(k);
+                coop_b1_star_tell(k);
+            }
         } else if (e->arg[1] & COOP_B1_PIECE_TOLD)
             coop_b1_told(e->arg);
         else
             coop_b1_piece_in(e->arg[1]);
         break;
 #endif
+    case COOP_B1_EV_JOIN:
+        if (e->arg[1] & COOP_B1_JOIN_TOLD) {
+            if ((e->arg[1] >> 1) == coop_world_me())
+                coop_b1_join_in(k, e->arg + 1); /* (ours) */
+        } else if (coop_world_decides(k)) {
+            coop_b1_join_tell(k, from);
+            coop_b1_tell_start(k, from);
+        }
+        break;
     case COOP_B1_EV_REARM: {
         daKirai_c *m = coop_b1_mine(coop_b1_get16(e->arg + 1));
         if (m != 0 && m->m_state_index == COOP_B1_MINE_SPENT)
@@ -1306,6 +1762,9 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
         break;
     case COOP_B1_EV_END:
         s_b1.grand |= COOP_B1_END_TOLD; /* (ours at its first frame free: coop_b1_end) */
+        break;
+    case COOP_B1_EV_STAR:
+        coop_b1_star_in(e->arg + 1);
         break;
 #endif
     }
@@ -1593,7 +2052,7 @@ static void coop_b1_frame(void) {
 #if B1_FS || B1_SKY
     coop_b1_balls(k);
 #endif
-    if (s_b1.ep != s_b1.snapEp && coop_world_decides(k) && coop_b1_want(k)) {
+    if (s_b1.ep != s_b1.snapEp && coop_world_decides(k) && coop_b1_want_now(k)) {
         u8 d[COOP_B1_SNAP]; /* his change out at once, first (the scan's turn may be frames away) */
         coop_b1_put(k, d);
         if (coop_world_snap_now(coop_world_wid(k), d, COOP_B1_SNAP))

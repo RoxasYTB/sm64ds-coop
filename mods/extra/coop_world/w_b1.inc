@@ -140,6 +140,8 @@ extern AnimationFileRef g_y_ed_look_cam_animation_file, g_y_ed_turn_animation_fi
 extern "C" u32 g_kuppa_script_player_i_ds[COOP_MAX_PLAYERS]; /* (cutscene_script.cpp: its own players' ids, by
                                                                  character: coop_b1_cake_yoshi) */
 extern "C" void *g_mb_segment_buffer; /* the link runtime (coop_rt.h: coop_b1_cake_yoshi) */
+extern "C" SharedFileRef *const s_koopa_animation_files[]; /* (bowser.cpp: his animations, init_animation's index) */
+extern "C" const u16 s_mouth_pose_rows[]; /* (bowser_fire.cpp: his mouth fire's place and angles by row, 5 each) */
 #define COOP_B1_YOSHI_STEP 2 /* m_vs_yoshi_material_param per colour (daPly_c::render) */
 #define COOP_B1_FLY_CHARS 4 /* (a line's files, one per character) */
 #define COOP_B1_FLY_LINE(anim) ((SharedFileRef **)g_player_anim_files + (anim) * COOP_B1_FLY_CHARS)
@@ -151,7 +153,11 @@ typedef s32 (*CoopB1Behavior)(dActor_c *);
 extern "C" CoopB1Behavior _ZTV11daKpaFire_c[];
 #define COOP_B1_FIRE_SLOT    6 /* (an actor's behavior() in its vtable) */
 /* (bowser_fire.cpp's variants) */
+#define COOP_B1_FIRE_MOUTH   0 /* his mouth's (his breath's rows) */
 #define COOP_B1_FIRE_GROW    1 /* his spit into the sky's: its flights from its rolls */
+#define COOP_B1_FIRE_FLIGHT  2
+#define COOP_B1_FIRE_SCATTER 3 /* (its first frame only: its three bounces) */
+#define COOP_B1_FIRE_BOUNCE  4
 #define COOP_B1_FIRE_SPRAY   5 /* his breath's (from his mouth fire): a fall from its roll as it lands */
 #define COOP_B1_FIRE_FALL    6
 #define COOP_B1_FIRE_TOSS    7
@@ -217,6 +223,8 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_STAR_WAIT   3    /* daObjKey_c's FLY_STEP_WAIT_TOUCH: its flight over, its camera let go (key.cpp) */
 #define COOP_B1_STAR_HOVER  FX32_CONST(200) /* its hover over its birth's place (key.cpp's KEY_HOVER_Y) */
 #define COOP_B1_STAR_HIT_OFF 1   /* its hitbox off over its flight (KEY_HITBOX_OFF) */
+#define COOP_B1_STAR_FLY    1    /* FLY_STEP_FLY: its wait at its birth's place (m_state_timer to 70), then its rise */
+#define COOP_B1_STAR_GRAVITY (-0x2000) /* (KEY_GRAVITY) its fall over FLY_STEP_BOUNCE */
 #define COOP_B1_MOUTH_FLAGS 0x60000 /* m_flags: on a Yoshi's tongue, in his mouth (MFLAG_YOSHI_MOUTH_A, _B) */
 #define COOP_B1_END_LOW     FX32_CONST(300) /* under his home (his floor) by more: fallen off (reset_fallen_off_stage's) */
 /* his snapshot: COOP_WSNAP_POS, then 11 epoch | 12 state (5 bits), hold state << 5, his
@@ -249,6 +257,42 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
                                      burnt, a wall, its floor gone): arg[1..6] its last place (x, y, z), arg[7] its
                                      number */
 #define COOP_B1_EV_END       0x0d /* the Sky: its sender's player took the Grand Star (#63: the ending for all) */
+#define COOP_B1_EV_STAR      0x0e /* the Sky: his decider's Grand Star in its flight, for a newcomer's COOP_B1_PIECE_ASK
+                                     after his end: arg[1] 0, its step << 1, its bounce << 3, arg[2] its wait, arg[3..6]
+                                     its x, z, arg[7] its speed up; then arg[1] 1, arg[2..7] its y, its speed on (>> 4),
+                                     its heading (coop_b1_star_in) */
+#define COOP_B1_EV_JOIN      0x0f /* a newcomer's ask at its first snapshot of him in his fight (arg[1] 0); his decider's
+                                     answer (arg[1] COOP_B1_JOIN_TOLD | its asker's aid << 1): arg[2] his epoch; in his
+                                     fire attack arg[3] his step | floor shots << 4 | animation flags >> 24, arg[4] his
+                                     fire timer, arg[5] his animation, arg[6] its frame, arg[7] its speed >> 8
+                                     (coop_b1_join_in); then his records (coop_b1_tell_out) */
+#define COOP_B1_JOIN_TOLD    1
+#define COOP_B1_JOIN_WAIT    30   /* frames a newcomer's copy holds off his attack for the answer (then from its start) */
+#define COOP_B1_ANIMS        28   /* his animations (KPA_NUM_ANIMATION_FILES) */
+#define COOP_B1_FIRE_PERIOD  5    /* his sky spit's: a fire every 5 of his fire timer (KPA_FIRE_PERIOD) */
+#define COOP_B1_ANIM_FIRE_ED 7    /* his breath's end (ANIM_FIRE_ED): its rows all out */
+#define COOP_B1_ROW_WRAP     30   /* his breath's row as long as its animation (fire's): row 0's place (update_ride_mouth) */
+#define COOP_B1_ROW_LAST     40   /* (fire's last frame + KPA_FIRE_ROW_OFFSET) */
+#define COOP_B1_TELL_F       240  /* frames (8 s) of a newcomer's ask at most: his decider's records of his fires and floor
+                                     fireballs out before it (coop_b1_tell_out, coop_b1_tell_in) */
+#define COOP_B1_REC          14   /* a record's bytes: one beside an event in a block without his snapshot */
+#define COOP_B1_ROOT_TAG     0x10000 /* a fire's m_sound_id (only his mouth fire's plays): the number of its first, his own
+                                        fire (coop_b1_fire_id), | this (coop_b1_kids) */
+#define COOP_B1_TOLD         0x20000 /* ...and told to newcomer aid: << aid (coop_b1_tell_out); its children born told */
+#define COOP_B1_TOLD_ALL     (COOP_B1_TOLD * 15)
+#define COOP_B1_LANDED       0x80 /* a record's speed up: a fall's, a toss's on its floor */
+#define COOP_B1_MADE         8    /* his floor fireballs' numbers had here last (coop_b1_ball_had) */
+#define COOP_B1_MOUTH_PITCH  0x818 /* (bowser_fire.cpp's KPA_FIRE_MOUTH_PITCH) his breath's spray: its first pitch's add */
+#define COOP_B1_SPRAY_LOW    0x800 /* ...down 0x200 a frame (DEG(2.8125)) while over this (update_spray) */
+#define COOP_B1_SPRAY_DIP    0x200
+#define COOP_B1_SPRAY_GROW   0x255 /* ...its size up from 2.0 so much a frame, 21 frames (KPA_FIRE_SPRAY_GROWTH) */
+#define COOP_B1_SPRAY_GROWN  21
+#define COOP_B1_GROW_STEP    FX32_CONST(0.125) /* a sky spit's grow: its size up a frame (update_grow_and_split) */
+#define COOP_B1_FLIGHT_STEP0 0x3800 /* a flight's speed on: a roll of 10 times this (sub 0), or COOP_B1_FLIGHT_STEP1 */
+#define COOP_B1_FLIGHT_STEP1 0x800
+#define COOP_B1_FLIGHT_LOW0  (-8) /* ...its speed's floor, units (s_terminal_velocity_by_sub_variant) */
+#define COOP_B1_FLIGHT_LOW1  (-6)
+#define COOP_B1_BALL_SLOW    0x999 /* a floor fireball's speed down a frame to its target (FPKN_ACCEL_STEP) */
 /* his floor fireballs (coop_b1_balls) */
 #define COOP_B1_BALLS        6    /* followed at once (three a spit's turn, five seconds each at most: two turns) */
 #define COOP_B1_BALL_NEAR    512  /* units: ours of a member's gone one's number lies within this of its place
@@ -277,9 +321,11 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 
 #if COOP_DEBUG
 #define B1_ST(i) (g_coop_b1_st[i]++)
+#define B1_STA(i, n) (g_coop_b1_st[i] += (n))
 #define B1_LAG() coop_b1_lag()
 #else
 #define B1_ST(i) ((void)0)
+#define B1_STA(i, n) ((void)0)
 #define B1_LAG() ((void)0)
 #endif
 
@@ -317,7 +363,7 @@ namespace coop_b1_36 {
 #include "coop_world/w_b1_body.inc"
 }
 CoopLvPkg coop_lv36_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA1_BOSS, {0, 0, 0}, coop_b1_36::coop_b1_cls, coop_b1_36::coop_b1_frame, 0, 0,
-                          coop_b1_36::coop_b1_meet, 0, 0};
+                          coop_b1_36::coop_b1_meet, coop_b1_36::coop_b1_tell_out, coop_b1_36::coop_b1_tell_in};
 #pragma section coop_lv36 end
 #undef B1_LV
 #undef B1_FS
@@ -333,7 +379,7 @@ namespace coop_b1_38 {
 #include "coop_world/w_b1_body.inc"
 }
 CoopLvPkg coop_lv38_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA2_BOSS, {0, 0, 0}, coop_b1_38::coop_b1_cls, coop_b1_38::coop_b1_frame, 0, 0,
-                          coop_b1_38::coop_b1_meet, 0, 0};
+                          coop_b1_38::coop_b1_meet, coop_b1_38::coop_b1_tell_out, coop_b1_38::coop_b1_tell_in};
 #pragma section coop_lv38 end
 #undef B1_LV
 #undef B1_FS
@@ -349,7 +395,7 @@ namespace coop_b1_40 {
 #include "coop_world/w_b1_body.inc"
 }
 CoopLvPkg coop_lv40_b1 = {COOP_LV_MAGIC, SUBLEVEL_KOOPA3_BOSS, {0, 0, 0}, coop_b1_40::coop_b1_cls, coop_b1_40::coop_b1_frame, 0, 0,
-                          coop_b1_40::coop_b1_meet, 0, 0};
+                          coop_b1_40::coop_b1_meet, coop_b1_40::coop_b1_tell_out, coop_b1_40::coop_b1_tell_in};
 #pragma section coop_lv40 end
 #undef B1_LV
 #undef B1_FS

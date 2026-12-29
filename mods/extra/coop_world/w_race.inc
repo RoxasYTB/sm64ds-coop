@@ -53,6 +53,7 @@
 extern "C" {
 extern daPly_c *g_closest_player_cache; /* closest_player's answer, this actor (0: none yet) */
 extern u8 g_msg_choice_result;
+extern u8 g_game_paused;
 extern u8 g_show_race_timer;
 extern CourseTimer g_race_timer;
 extern s8 g_current_sublevel;
@@ -67,6 +68,7 @@ void play_bank3_sound_at_position(u32 id, const FxVec3 *pos);
 #define COOP_WR_C_RESULT 0x32 /* its result, shown: arg[1] 1 the players won, 0 the racer */
 #define COOP_WR_C_STAR   0x33 /* its star out: arg[1] its param, arg[2..7] x, y, z (units) */
 #define COOP_WR_C_DROP   0x34 /* (B 28/12, Koopa) its launcher's race gone there (its level begun anew): over everywhere */
+#define COOP_WR_C_END    0x35 /* (x114, Koopa) at his end on the decider's screen: arg[1] its console, arg[2..3] the race's frames */
 #define COOP_WR_K_SLIDE  0x38 /* (COOP_WEV_LEVEL key, HOOKS.md wpr-level) the slide's star out: arg[1] its param, arg[2..7] x, y, z */
 #define COOP_WR_SLIDE_PARAM 0x42 /* the slide's star (daPly_c::check_ground_events) */
 

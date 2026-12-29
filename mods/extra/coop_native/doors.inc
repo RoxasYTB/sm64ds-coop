@@ -69,6 +69,9 @@ static int coop_star_puppet(daStar_c *s) {
 #if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
     int land = 0;
     int on = coop_native_running() && q != 0 && s->m_player == q && !s_star_pup_cut &&
+             coop_sync_has_slot(q->m_player_no) && /* (WP-S 29/12, x169, WP-C's found) its console still in the session:
+                 switched off during its save's question at 3 or 4, its parked copy kept its last word's message flag
+                 for good (w_g7a.inc, none comes after it), the star in its hands all the rest of the level */
              (q->is_in_no_control_kind(p->k) || (land = coop_wps_truth_noctrl(q)) == 1 ||
               (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE));
 #else

@@ -497,20 +497,15 @@ static void coop_wps_sdrop_born(dActor_c *a, dActor_c *p, int made) {
     }
 }
 /* (WP-S 29/12, x73) a silver star that bounces off on its own (param 0x10: a Goomba's, Klepto's drop, an egg's), our
-   copy of its maker's (made: its dyn.inc line's): a free marker of its own, as its maker's has (link_random_free_marker's
-   free one: a silver star's, none alive on it; the Goomba's here is, its star born dead), so its own fall in a pit puts
-   it back home (return_to_home) and not out; none free, none (seek_new_marker's draw has none to draw from: a division
-   by 0) */
+   copy of its maker's (made: its dyn.inc line's): a free marker of its own, as its maker's has (link_random_free_marker,
+   retail's: a free one, none alive on it; the Goomba's here is, its star born dead), so its own fall in a pit puts it
+   back home (return_to_home) and not out. None free, none: its draw's division by 0 gives index 0, its list's 0 (G7b's
+   reading of _u32_div_f), where seek_new_marker would relink; its draw of g_actor_rng here harmless (the draws that must
+   match go through coop_world_rng_in) */
 static void coop_wps_sbounce_born(dActor_c *a, dActor_c *p, int made) {
-    daStarBase_c *m = 0;
     (void)p;
     if (made)
-        while ((m = (daStarBase_c *)dActor_c::find_with_actor_id(PROFILE_STARBASE, m)) != 0)
-            if (m->m_state == daStar_c::STATE_LAND && dActor_c::find_with_id(m->m_linked_star_id) == 0) {
-                ((daStar_c *)a)->m_marker_id = m->unique_id;
-                m->link_silver_star_and_star_marker((daStar_c *)a);
-                return;
-            }
+        ((daStar_c *)a)->link_random_free_marker();
 }
 static void coop_wps_taken_in(dActor_c *a, const CoopWorldEv *e) {
     u32 idf = e->arg[1];

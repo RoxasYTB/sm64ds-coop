@@ -86,6 +86,7 @@ struct CoopWClkIn {
     u8 st, lagOk;         /* 0 none, 1 asked, 2 taking (it stands still), 3 all in, our player on it (in once off it,
                              w_clock_net.inc); its lag known (a snapshot meanwhile) */
     u8 TcHi;              /* Tc's bits 16-20 */
+    u8 memb;              /* the members at our last frame (coop_wclk_frame, x173: one gone meanwhile; the pad before t) */
     s32 t;                /* when it was asked, or its last record */
     u32 got[(COOP_WCLK_COPYS + 31) / 32]; /* its records come (their words kept aside till all are in: w_clock_net.inc) */
 };
@@ -723,6 +724,19 @@ extern "C" void coop_wclk_frame(void) {
 #endif
     }
     s_wc.lastF = s_w.s.F;
+#if COOP_WCLK_COPY
+    /* (G12 29/12, x173, WP-C's review) a member gone while we ask for a copy or take it, at 3-4: its decider's
+       records may come no more (one who left: its objects the authority's, coop_w_members; the authority picked
+       again), and net_frame let it stand still till 90 frames after its last record (3 s: a belt of TTC, a carpet
+       of RR past COPY_AT). Asked again once the authority is known (one that left it: nobody answers before):
+       any member gone, a copy stopped halfway is clean (its words kept aside till all are in, w_clock_net.inc),
+       the next one asked of its decider of now */
+    if (s_w.authMask != 0xff) {
+        if ((u8)(s_wc.in.st - 1) < 2 && (s_wc.in.memb & ~s_w.s.mask & 15) != 0)
+            s_wc.in.t = s_w.s.F - 241; /* (past net_frame's 240 and 90: in_end there, its block back, asked again) */
+        s_wc.in.memb = (u8)s_w.s.mask;
+    }
+#endif
     if (s_w.on) {
         coop_wclk_burst();
         coop_wclk_ask_out();

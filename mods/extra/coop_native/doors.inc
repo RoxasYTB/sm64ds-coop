@@ -73,6 +73,11 @@ static int coop_star_puppet(daStar_c *s) {
 #endif
     CamBits(s) = 0;
     s->md_cc_c.clear();
+    /* (WP-S 29/12, x4: BOT-NAV's BoB 3 2J on l65, its sparkles 277 278 1.2 s apart, and Sunshine's numbers at its
+       spot) compute_star_center's cache cleared each frame, as behavior's first lines do (its behavior never runs
+       here): its sparkles, its trail and its number where the star is now, in q's hands, not where it last was out
+       there before its take (every one of them there all its dance) */
+    s->m_center.x = s->m_center.y = s->m_center.z = 0;
     if (!on) {
         if (++s_star_puppet_t > (!s_star_puppet_on ? 300 : s_star_puppet_k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
             !coop_native_running() || q == 0 || s->m_player != q) {

@@ -1682,8 +1682,12 @@ static int coop_rm_browse_ui(CoopRuntime *rt, dScEntry_c *s, int linked) {
     }
     /* another version's host and none of ours: its error (coop_error.cpp) */
     if (s_bad_seen && s_room_n == 0) {
-        if (++s_bad_t >= COOP_RM_BAD_VER_AT)
-            coop_error_version(s_bad_ver);
+        if (++s_bad_t >= COOP_RM_BAD_VER_AT) {
+            s_bad_t = 0;
+            coop_rm_screen_off();          /* (first, as BACK's: s_rs_on 0 again, or the next JOIN skips its screen's start) */
+            coop_error_version(s_bad_ver); /* (x63: back with A, the title at the next frame) */
+            return 1;                      /* (nothing more of the rooms: the radio is down) */
+        }
     } else {
         s_bad_t = 0;
     }

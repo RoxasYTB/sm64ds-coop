@@ -427,8 +427,8 @@ extern "C" void coop_crash_test(u32 kind);
    stops the colour fade where it is (dScene_c::set_and_stop_color_fader). The
    stage's behavior waits for the fade at its start, the scene's for it at its
    end, and neither comes: the console stays in the level for good, its player
-   frozen (the stage ending), every later level change refused (QA's JOIN in
-   progress, 26/12: the lab's cmd 3 46 frames into the hall's fade-in). After
+   frozen (the stage ending), every later level change refused (a join in
+   progress: the lab's cmd 3 sent 46 frames into the hall's fade-in). After
    COOP_FADE_STUCK_FRAMES so, the fade goes back to its start: the stage then
    takes the change (log 269: the fade's point, the level asked). */
 #include "engine/display/screen_fader.h"

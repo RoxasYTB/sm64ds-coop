@@ -372,7 +372,7 @@ extern "C" void coop_net_level_retail(void) {
 
 /* The guest's "LOADING GAME DATA..." (dScMB_c): no icon (retail draws it only while
    g_session_state is set, which coop_guest_wait_link keeps at 0). Each frame of the wait.
-   (dead, x63: nothing more, coop_ver_signal gone: talks_bosses.inc; the call kept,
+   (dead: nothing more, coop_ver_signal gone: talks_bosses.inc; the call kept,
    mods/wireless_session.cpp's size is retail's) */
 extern "C" void coop_net_loading_scene(void) {
 }

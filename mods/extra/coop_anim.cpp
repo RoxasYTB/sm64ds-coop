@@ -357,7 +357,7 @@ extern int s_heap_state_before_voices; /* the level above the stage's group */
 extern int s_heap_state_after_voices;  /* the level above the voices */
 static HeapBase *s_sx_heap; /* the root's spill */
 static u32 s_sx_lo, s_sx_end; /* its block, the frame heap's tail: from lo, the tail before */
-#if COOP_NOLS /* (dead, l48) no world transfer, so no heap for its tables (coop_sy_alloc): never one made */
+#if COOP_NOLS /* no world transfer, so no heap for its tables (coop_sy_alloc): never one made */
 #define s_sy_heap ((HeapBase *)0)
 #else
 static HeapBase *s_sy_heap; /* the world transfer's tables (coop_sy_alloc) */

@@ -1,4 +1,4 @@
-/* coop_world.cpp's part (classes.inc): WP-P, the doors and star doors. What
+/* coop_world.cpp's part (classes.inc): the doors and star doors. What
    they do is coop_native.cpp's (coop_native/doors_nols.inc: the doors) and
    coop_door.cpp's (the star gates; the castle's trapdoor is CASTLE_1F's level
    package, coop_world/w_trap.inc): each event about

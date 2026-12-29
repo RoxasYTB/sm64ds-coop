@@ -16,7 +16,7 @@ static struct { BMDFile *file; u32 pid; u32 vram; u8 k; } s_red_palette[24]; /* 
 static u8 s_red_palette_n;
 /* the red palette's colours (coop_red_palette: made, flushed and copied to VRAM in the call) and icons.inc's 32x32
    icon pixels (coop_minimap_compose: made and put in OBJ VRAM in the call), both of the main thread, neither calling
-   the other: one block (dead 28/12, 512 bytes) */
+   the other: one block for both (two would take 512 bytes more) */
 static union {
     u16 red[256];
     u8 px[32 * 32];

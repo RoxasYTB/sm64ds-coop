@@ -223,8 +223,8 @@ def main():
         if typ not in (R_ABS32, R_PC24, R_THM_CALL): continue
         tv = sv & ~1; ts = state(sndx, tv) if sndx else '?'
         if sinfo & 15 == 1: ts = 'a'  # (a data object, a code buffer: ARM words; not the state of the mapping symbol
-        # before it, the code's that ends its block: a Thumb one there made coop_crash_test's ARM BL into its undefined
-        # word an error, 27/12)
+        # before it, the code's that ends its block: a Thumb one there would make coop_crash_test's ARM BL into its
+        # undefined word an error)
         who = '%#x %s' % (a, fname(sec, a))
         if typ == R_PC24:
             w = word(sec, a)

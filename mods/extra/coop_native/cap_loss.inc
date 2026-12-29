@@ -200,7 +200,7 @@ extern "C" int coop_take_damage(daPly_c *p, int damage, int do_pre) {
     int r;
 #if COOP_NOLS
     if (coop_g7a_guarded(p))
-        return 0; /* a puppet: its own console hurts it (G7a) */
+        return 0; /* a puppet: its own console hurts it */
 #endif
     s_cap_force = p;
     r = fn(p, damage, do_pre);

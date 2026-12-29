@@ -182,7 +182,7 @@ def main():
     at = sym_offset(rom)
     big = 0x20000 << CARD_256MBIT
     if at + len(blob) > len(rom) and len(rom) < big and at + len(blob) <= big:
-        # (coordinator 26/12 10:10, B 10:12: a 256 Mbit card, blank as a real one up to its 32 MB, then the table)
+        # (a 256 Mbit card, blank as a real one up to its 32 MB, then the table)
         rom.extend(bytes([BLANK]) * (big - len(rom)))
         rom[HDR_CAPACITY] = max(rom[HDR_CAPACITY], CARD_256MBIT)
         struct.pack_into("<H", rom, HDR_CRC, header_crc(rom))

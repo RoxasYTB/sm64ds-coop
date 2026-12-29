@@ -333,26 +333,23 @@ static void coop_coin_park_step(void) {
    twice or not at all. The hundred-coin star reads it too (mods/coin.cpp: what the HUD shows brings it out, the
    coordinator and WP-S 28/12; its event bit still one a level here) */
 short num_coins(void); /* (C++ names: d_s_stage_methods) */
-extern "C" int coop_hud_coins(void) {
-    int a, n = num_coins();
+extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp) */
+/* n and the parked counters' coins (stars 0) or silver stars (stars 1) */
+#pragma dont_inline on
+static int coop_hud_park(int n, int stars) {
+    const CoopCoinPark *k;
     if (s_coin_park_visit == s_level_visit)
-        for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            if (s_coin_park[a].on)
-                n += s_coin_park[a].coins;
+        for (k = s_coin_park; k < s_coin_park + COOP_MAX_PLAYERS; k++)
+            if (k->on)
+                n += stars ? k->stars : k->coins;
     return n;
 }
+#pragma dont_inline reset
+extern "C" int coop_hud_coins(void) { return coop_hud_park(num_coins(), 0); }
 /* (WP-S 29/12, x167, WP-C's found) the HUD's silver stars the same (render_silver_stars, and render_red_coins' row
    under them): every player's in the level and the ones still parked. A player gone, the count showed ours alone for
    1 to 3 s till its keeper's fold (at 3 or 4, as long as it was away). Their star's 5 counts what it counts (power_star.cpp) */
-extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp) */
-extern "C" int coop_hud_stars(void) {
-    int a, n = num_vs_stars_obtained();
-    if (s_coin_park_visit == s_level_visit)
-        for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            if (s_coin_park[a].on)
-                n += s_coin_park[a].stars;
-    return n;
-}
+extern "C" int coop_hud_stars(void) { return coop_hud_park(num_vs_stars_obtained(), 1); }
 /* Our session ends (issue #52). Staying in the level, our counters stay
    ours: the others park them (COOP_SESS_KEEPS in our last record), they come
    back with us when we meet. Leaving it, the game starts them over, or keeps

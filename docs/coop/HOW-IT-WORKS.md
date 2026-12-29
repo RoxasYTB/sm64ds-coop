@@ -69,8 +69,8 @@ from the console that made it, so every console speaks of the same one.
 
 The camera, the message boxes, the cutscenes, the pause, the dance after a star
 and its fanfare belong to the player who starts them. The others see that player
-do it and keep playing. The one exception is the ending, which starts for every
-player in the last arena.
+do it and keep playing. The one exception is the ending: every player who is in
+the last arena plays a part in it, in the order of the lobby.
 
 ## What the game needed
 
@@ -105,15 +105,16 @@ measured with four players, in the levels that leave the least memory.
 
 ## Build details
 
-The co-op builds on the readable decompilation (sm64ds-decomp-readable, the
+The co-op builds on the
+[readable decompilation](https://github.com/RoxasYTB/sm64ds-decomp-readable), the
 [sm64ds-decomp](https://github.com/tangosdev/sm64ds-decomp) fork where the
 `func_0201a4bc` / `data_0209d514` placeholders have real names:
-`WaitForNextFrame`, `gVBlanksThisFrame`). Our files use its names, and each
-`mods/*.cpp` is the readable file it replaces with our changes. That
-repository is private until its video is out:
-`./setup.sh --readable <its path or URL>` puts it in
-`../sm64ds-deps/decomp-readable` at the pinned commit with
-`patches/decomp-readable.patch`; then `./build.sh`.
+`WaitForNextFrame`, `gVBlanksThisFrame`. Our files use its names, and each
+`mods/*.cpp` is the readable file it replaces with our changes. `./setup.sh`
+puts it in `../sm64ds-deps/decomp-readable` at the pinned commit with
+`patches/decomp-readable.patch`; then `./build.sh`. Your own ROM and the
+compiler are not included: the options at the top of `setup.sh` say where to
+put them.
 
 `tools/readable_port.py` is how the names got there: it replays the readable
 decompilation's rename registers (`symbols/renames/*.tsv`) on our files,

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # setup.sh: the decomp checkout the coop builds in, once per machine.
-#   ./setup.sh --readable SRC [--rom ROM.nds] [--mwccarm DIR] [--bin DIR] [--build DIR]
-# The readable decomp (sm64ds-decomp-readable: a path or a git URL; private for now) at
-# its pinned commit, into $SM64DS_DECOMP (default ../sm64ds-deps/decomp-readable), with
+#   ./setup.sh [--readable SRC] [--rom ROM.nds] [--mwccarm DIR] [--bin DIR] [--build DIR]
+# The readable decomp (https://github.com/RoxasYTB/sm64ds-decomp-readable, or SRC: a path or
+# a git URL) at its pinned commit, into $SM64DS_DECOMP (default ../sm64ds-deps/decomp-readable), with
 # patches/decomp-readable.patch (our few edits to its config and build tools) applied.
 # build.sh builds there.
 # The retail ROM, the toolchain (tools/mwccarm) and the binaries (tools/bin: wibo, dsd.exe)
@@ -15,7 +15,7 @@ set -euo pipefail
 
 PIN=932010026892f78f324b38996a74e976b233e9bd
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROM="" MW="" BIN="" BLD="" READABLE=""
+ROM="" MW="" BIN="" BLD="" READABLE="https://github.com/RoxasYTB/sm64ds-decomp-readable"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --readable) READABLE="$2"; shift 2 ;;
@@ -30,10 +30,6 @@ done
 DECOMP="${SM64DS_DECOMP:-$(cd "${REPO_DIR}/.." && pwd)/sm64ds-deps/decomp-readable}"
 PATCH="${REPO_DIR}/patches/decomp-readable.patch"
 if [[ ! -d "${DECOMP}/.git" ]]; then
-    if [[ -z "${READABLE}" ]]; then
-        echo "!! no decomp in ${DECOMP}: ./setup.sh --readable <sm64ds-decomp-readable path or URL>" >&2
-        exit 2
-    fi
     git clone -q --no-checkout "${READABLE}" "${DECOMP}"
     git -C "${DECOMP}" checkout -q "${PIN}"
     git -C "${DECOMP}" apply "${PATCH}"

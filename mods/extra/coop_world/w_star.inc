@@ -66,6 +66,7 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
 #endif
 #define COOP_WPS_RED_SETTLE 150   /* frames: num_red_coins() at 8 with our set short of it, the star all the same */
 #define COOP_WPS_RESEND_WAIT 30   /* frames from a new member to our level's state out to it */
+#define COOP_WPS_FLY_WAIT 150     /* frames at most a star of ours on its way holds that back (a rise, a flight, a landing: 134) */
 #define COOP_WPS_STAR_NEAR 2000   /* units */
 #define COOP_WPS_STAR_GET_ANIM 0x6f /* the create_param of the retail's get-anim star (power_star.cpp STAR_PARAM_GET_ANIM) */
 #define COOP_WPS_NEAR2(r) ((r) * (r))
@@ -81,6 +82,7 @@ static struct {
     CoopWpsTaken taken[COOP_WPS_TAKENS];
     u8 nRed, nTaken, resend, cursor, resendT, redLong;
     u8 silT;                /* 7 - the last silver star's taker's aid + 1 (0: none heard of here): the Star Sphere's star's cinematic */
+    u8 hold;                /* frames a star of ours on its way has held our state back (COOP_WPS_FLY_WAIT) */
 } s_wps;
 #if COOP_LOG
 /* lab counters (debug builds with the journal, /api/mem at the xMAP's address):
@@ -647,10 +649,17 @@ static void coop_wps_resend_step(void) {
                 ok = coop_wps_taken_ev(&s_wps.taken[c], 0x20, COOP_WID_NONE);
         } else if ((c -= s_wps.nTaken) < 4) {
             daStar_c *o = coop_wps_out_nth(c);
-            if (o != 0)
+            if (o != 0) {
+                if (o->m_state <= daStar_c::STATE_LAND && ++s_wps.hold < COOP_WPS_FLY_WAIT)
+                    return; /* (WP-S x69) still on its way (its launch, rise, flight to its marker, landing): told
+                        once it stops, where it stays. Told mid-flight, it was made there as it stood (a placed one),
+                        up in its arc for good: BOT-NAV's sl.2 4J on l66, Luigi back in the course as the Chill Bully
+                        fell, none of his own (B4_DIE how 2), his star 4 s in the air. Held at most COOP_WPS_FLY_WAIT
+                        frames (one in an area not shown here stands still: retail's before_behavior) */
+                s_wps.hold = 0;
                 ok = coop_wps_born_out(COOP_WPS_C_BORN_OLD,
                                        o->create_param == 0x20 ? 0x20 : (o->mStarID & 15) | ((o->create_param & 0xf0) == 0x40 ? 0x40 : 0), &o->m_pos);
-            else
+            } else
                 s_wps.cursor = (u8)(s_wps.nTaken + 3); /* (no more out) */
         } else if ((c -= 4) * 3 < s_wps.nRed)
             ok = coop_wps_red_out(c * 3, 1);

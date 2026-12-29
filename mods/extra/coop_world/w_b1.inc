@@ -270,6 +270,11 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
                                      (coop_b1_join_in); then his records (coop_b1_tell_out) */
 #define COOP_B1_JOIN_TOLD    1
 #define COOP_B1_JOIN_WAIT    30   /* frames a newcomer's copy holds off his attack for the answer (then from its start) */
+#define COOP_B1_EV_MINES     0x10 /* his mines: a newcomer's ask at its first snapshot of him (arg[1] COOP_B1_MINES_ASK);
+                                     his decider's answer: arg[1] its asker's aid, arg[2] bit n his n-th mine spent there
+                                     (coop_b1_mines_in) */
+#define COOP_B1_MINES_ASK    0x80
+#define COOP_B1_MINES        8    /* ...the most in his fights (the Fire Sea's eight) */
 #define COOP_B1_ANIMS        28   /* his animations (KPA_NUM_ANIMATION_FILES) */
 #define COOP_B1_FIRE_PERIOD  5    /* his sky spit's: a fire every 5 of his fire timer (KPA_FIRE_PERIOD) */
 #define COOP_B1_ANIM_FIRE_ED 7    /* his breath's end (ANIM_FIRE_ED): its rows all out */

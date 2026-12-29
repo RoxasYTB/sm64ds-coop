@@ -1,6 +1,6 @@
-/* coop_world/classes.inc's part (G7a): the enemies no package had (COUVERTURE
-   §4 group 5), their own cases. Included by classes.inc (one translation unit
-   with coop_world.cpp: s_w and coop_w_put16 are in reach).
+/* coop_world/classes.inc's part: the enemies no level's code had, their own
+   cases. Included by classes.inc (one translation unit with coop_world.cpp:
+   s_w and coop_w_put16 are in reach).
 
    Most of them walk, swim or fly: their lines in classes.inc are the
    walkers' (their place from their decider, the nearest player's console, as
@@ -9,7 +9,7 @@
       and once its body has grown the head rides on top while the lowest
       segment walks (daSanbo_c::update_stacked_body): the head's snapshot is
       the lowest segment's place, and goes to the lowest segment here;
-    - Mr. Blizzard (SNOWMAN): now CCM's package (w_wpl.inc, coop_lv10_wpl):
+    - Mr. Blizzard (SNOWMAN): now CCM's code (w_wpl.inc, coop_lv10_wpl):
       the ones that hop along a path (type 0, CCM's two) their whole state,
       the others none, as here before (they rise where they stand, turn to
       their player and fall dizzy when it circles them faster than they
@@ -35,12 +35,12 @@
       facing, its move); a copy does none of it: it hands the turn to nobody
       (its decider's word gives it), comes up by its decider's word only, and
       once up looks round until its decider's move comes (its rock then
-      born dead, its decider's copied: B's w_rock.inc). By hooks on the mole's own code (ov080: only while a mole is
+      born dead, its decider's copied: w_rock.inc). By hooks on the mole's own code (ov080: only while a mole is
       here, OV079 and OV081 share its place).
    The ones that stand still and only answer the nearest player (the piranha
    plants, the Flame Chomp, the coffins, the book generator) have no line:
    their own code does the same on every console, a hit comes with its
-   COOP_WEV_HIT (lots/g7a.md). */
+   COOP_WEV_HIT. */
 #include "game/actors/enemy/mr_i.h"
 #include "game/actors/enemy/mr_blizzard.h"
 #include "game/actors/enemy/pokey.h"
@@ -116,41 +116,41 @@ static void coop_g7a_eyk_event(dActor_c *a, const CoopWorldEv *ev) {
         e->m_sub_state = COOP_G7A_EYK_START; /* (its decider's blink, here: st_attack_main shoots as it ends, at p) */
     }
 }
-/* ---- RR's Lakitu (JUGEM): a walker (classes.inc), and its way round by RR's own package. Within 400 of
+/* ---- RR's Lakitu (JUGEM): a walker (classes.inc), and its way round by RR's own code. Within 400 of
    its player it circles it (daJgm_c::update_flight: its heading m_angle.y plus or minus
    turn_offset_from_dist, by m_turn_dir), and each wall it meets turns it the other way
    (update_wall_and_water: m_turn_dir ^= 1). RR's east turntable carries a block round with it: a copy
-   that meets a wall the other does not goes round the other way till another wall (lab p3k, l10lean,
-   26/12 23:09: gap p95 160, max 256, jumps of 110-120 in 0.2 s). The console deciding a Lakitu streams
+   that meets a wall the other does not would go round the other way till another wall (gaps of 160 at
+   p95, 256 at most, jumps of 110-120 in 0.2 s). The console deciding a Lakitu streams
    its m_turn_dir (its wid, then it) in each record with room for it; a copy takes it on from its
-   decider's word only. In RR's overlay, nothing resident but its line in lv_pkgs.inc (27/12, for l13's
-   heap: its first take, d6a9e6f, put it in the Lakitu's snapshot, 68 resident bytes).
-   Its Spinies (27/12, the coordinator 00:10, for l14): each console threw its own, when its own timer ran out
-   with fewer than 4 Spinies about (update_hover_state), and each walked its own way (st_walk_init's
-   course_random); after a minute their numbers parted and a throw came 2.5-5 s later on one console (lab p3o,
-   26/12 23:54). Now only the deciding console's Lakitu picks its throws: its byte carries its throws' count too
+   decider's word only. In RR's overlay, nothing resident but its line in lv_pkgs.inc (in the Lakitu's
+   snapshot it would cost 68 resident bytes).
+   Its Spinies: left alone, each console throws its own, when its own timer runs out with fewer than 4 Spinies
+   about (update_hover_state), and each walks its own way (st_walk_init's course_random); after a minute their
+   numbers part and a throw comes 2.5-5 s later on one console. Here only the deciding console's Lakitu picks
+   its throws: its byte carries its throws' count too
    (bits 1-7), and a copy throws once when its decider's count goes on (lakitu.cpp's set_state(STATE_THROW): its
    state handlers, then enter_throw_state), its own timer held off zero meanwhile. Each console names each new
    Spiny by its Lakitu's wid and that throw's number (the nearest Lakitu throwing, its Spiny still to come); the
    deciding console streams its Spinies' places in turn (coop_world_put_pos), and a copy takes them while it
    spins or walks, and walks its decider's way only; a Spiny dead anywhere (a fall, a Yoshi, a mega hit) is dead
    everywhere (its wid and number told eight times; one told dead before it came dies as it comes). A newcomer's
-   Spinies take their names from their decider's word, by the nearest place (G7b's review, 00:55); none is told
+   Spinies take their names from their decider's word, by the nearest place; none is told
    dead once its Lakitu is gone (the level left: all its actors going); all in one walk of the actor list, each
    other frame. A Spiny of no throw's on its deciding console (thrown while it was alone in RR: no session, none of
    this ran) takes a late name there, 0x80 on, by the nearest Lakitu it decides; a copy with no Spiny of a name its
-   decider streams makes one at that place (lab p3v, 27/12 01:28: the newcomer had none of the 3 its decider threw
-   alone, 14 s of numbers apart, till they fell), unless that one died here, or its throw is still to come here.
+   decider streams makes one at that place (otherwise a newcomer has none of those its decider threw
+   alone, its numbers 14 s apart till they fall), unless that one died here, or its throw is still to come here.
    A late name waits for a second of the world on (a newcomer takes itself for the authority for a few frames), and a
-   Spiny dead by a word keeps its name 2 s: a word sent before that death makes none (G7b's review, 01:52).
-   Its throws and its Spinies are the level authority's (27/12 03:35), its way round its walk's decider's: the walker's
-   decider is the nearest player's console, and with three players under it that changed every few throws; a throw
-   came on one console only, 2.7 s after its last, its Spiny on the others 7 s later (lab p3z, 3J, 1 throw in 46).
+   Spiny dead by a word keeps its name 2 s: a word sent before that death makes none.
+   Its throws and its Spinies are the level authority's, its way round its walk's decider's: the walker's
+   decider is the nearest player's console, and with three players under it that changes every few throws; a throw
+   would come on one console only, 2.7 s after its last, its Spiny on the others 7 s later (3 players: 1 throw in 46).
    The authority stays the same while its player is in RR. Each console streams a Lakitu it walks or throws for, and
    a member takes its way round from its walk's decider's record, its count from the authority's. A count never
    goes back 1-3 (an older word come late: no throw played twice), a Spiny gets no name another one has here (that
    one of no throw's). The authority throws once the world has been on a second (a newcomer takes itself for it
-   till its member's first block is taken: G7b's review of 3fcafd3), its first throw 1 s on at least ---- */
+   till its member's first block is taken), its first throw 1 s on at least ---- */
 #pragma section coop_lv28 begin
 #define COOP_G7A_JGM_N 4     /* a level's Lakitus followed at once (RR's, the Sunshine Isles', THI huge's) */
 #define COOP_G7A_JGM_HOVER 0 /* lakitu.cpp's STATE_HOVER and STATE_THROW (s_jgm_states' order) */
@@ -188,9 +188,9 @@ extern "C" char _ZN19daPropeller_Heyho_c12st_fire_mainEv[], _ZN8dActor_c14spawn_
 /* st_fire_main's spawn_fireball (the only call we take: coop_g7a_heyho_hook checks its bl), with its
    arguments, for ours and a copy: retail's ball. At a player another console runs (its puppet here; ours is
    g_players[0]) it burns nobody here and goes round that puppet till its 1 500 flown, as there round a
-   player it missed; one that burnt it goes out here once its puppet burns (coop_g7a_expose: BOT-S4's TTM
-   2J on l51, 3.4 s round Luigi's copy at Mario's). Cut where it met that puppet, it went out at a player it
-   missed there (BOT-S4's TTM 2J on l56: 5 balls 1.0-2.4 s at Luigi's alone) */
+   player it missed; one that burnt it goes out here once its puppet burns (coop_g7a_expose; otherwise it goes
+   round the copy 3.4 s more in TTM). Cut where it meets that puppet, it would go out at a player it missed there
+   (in TTM, 5 balls seen 1.0-2.4 s on one console alone) */
 static void coop_g7a_heyho_shot(dActor_c *a, const FxVec3 *pos, const Vector316 *rot) {
     a->spawn_fireball(*pos, rot, FX32_CONST(30), FX32_CONST(10), 1);
 }
@@ -247,8 +247,8 @@ static void coop_g7a_heyho_hook(void) {
 /* each frame (coop_world_pkg_frame): the moles' hooks in their levels; in Mr. I's, the falls of ours
    out, once each, and its shots */
 static void coop_g7a_mole_hooks(void);
-/* the moray's star, the camera rule (WP-S's cine.inc): behavior gives its star out on every console, once
-   its closest_player (a puppet there too) is within 250 of it, and the star's "a star appears" took every
+/* the moray's star, the camera rule (cine.inc): behavior gives its star out on every console, once
+   its closest_player (a puppet there too) is within 250 of it, and the star's "a star appears" would take every
    camera. Each frame before the stage, the moray names that player (aid + 1) while one is near its star:
    the star born in its update takes it, and plays on that player's console alone. No lock, no talk: no
    COOP_CINE_NEAR */
@@ -288,8 +288,8 @@ extern "C" void coop_g7a_foes_frame(void) {
         }
         if (a->actor_id_value != PROFILE_EYEKUN || (w = coop_world_wid(a)) == COOP_WID_NONE)
             continue;
-        /* its shots by its decider (SYNC-AUDIT.md's 67, 28/12: each copy shot its own, at its own target; the stars'
-           bot's King Boo 2J on l61, a beam at Mario's alone 0.5 s). st_attack_main shoots as a blink ends, one
+        /* its shots by its decider (otherwise each copy shoots its own, at its own target: a beam on one console
+           alone for 0.5 s). st_attack_main shoots as a blink ends, one
            starting as its shot timer runs out (its yaw still): a copy's held off 0, it starts none of its own; ours
            tells each start, at whom (its m_target: 0xff, none), the copies start theirs there (coop_g7a_eyk_event).
            Once each: its timer one under a start's (no part till its shot sets it again) */
@@ -334,7 +334,7 @@ static char *const s_g7a_mole_fn[COOP_G7A_MOLE_HOOKS] = {_ZN11daChoropu_c9pass_t
 /* their first words, as built: stmdb sp!, {r4, r5, lr} twice, stmdb sp!, {r4, lr} */
 static const u32 s_g7a_mole_w0[COOP_G7A_MOLE_HOOKS] = {0xe92d4030u, 0xe92d4030u, 0xe92d4010u};
 static u32 s_g7a_mole_t[COOP_G7A_MOLE_HOOKS][4]; /* (as coop_g7a_hook's: mov r12, #k; b the common; its first word; b on) */
-/* (dead, l69) from here to coop_g7a_mole_event, in OV080, the moles' bank (monty_mole.cpp; stage_scene.cpp
+/* from here to coop_g7a_mole_event, in OV080, the moles' bank (monty_mole.cpp; stage_scene.cpp
    s_level_actor_banks, bank 2 at 4), loaded and dropped with every mole: coop_g7a_mole_go is reached only from
    ov080's own code (its hooks, coop_g7a_mole_hooks, put again at each load), the event only with a mole here (the
    core's). Code only (tools/fast_mod_build.py OV_SECTIONS): the hooks' tables above stay resident */
@@ -422,9 +422,9 @@ static void coop_g7a_mole_event(dActor_c *a, const CoopWorldEv *ev) {
             p->m_has_turn = 1;
     } else if (ev->arg[0] == COOP_G7A_MOLE_UP) {
         m->m_times_hit = ev->arg[3]; /* (its decider's count, knock_underground's 1-up's. Not a test: a count apart
-            here, a newcomer's mole from 0 or a hit played on one side only, dropped every word after it, and the mole
-            came up on its decider's screen alone: TTM's 5th, BOT-S4's 2J on l55 and l56, its 41 and 42 at Mario's
-            alone. What a word late after a hit here costs: one look round up here, its leap back) */
+            here, a newcomer's mole from 0 or a hit played on one side only, would drop every word after it, and the
+            mole would come up on its decider's screen alone (TTM's 5th star). What a word late after a hit here
+            costs: one look round up here, its leap back) */
         m->m_angle.y = (s16)v;
         if (m->m_state != da_choropu_st_emerge) /* (coming up here already: the word of a decider that took it meanwhile) */
             COOP_G7A_MOLE_GO_UP(m) = 1;

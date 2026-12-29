@@ -149,9 +149,14 @@ extern "C" void coop_world_dyn_end(dActor_c *a) {
     }
 }
 
-/* ---- a launcher held (HOLD: resident lines); a capped Goomba's copy asleep ---- */
+/* ---- a launcher held (HOLD: resident lines); a capped Goomba's copy asleep; a wing feather's pre ---- */
+extern "C" void coop_feather_pre(dActor_c *a); /* (G5 29/12, x83: coop_native/actor_fixes.inc) */
 extern "C" int coop_world_dyn_hold(const dActor_c *a) {
     const CoopWorldDyn *l;
+    if (a->actor_id_value == PROFILE_FEATHER) { /* (G5 29/12, x83) its closest player a Mario, others' touches off */
+        coop_feather_pre((dActor_c *)a);
+        return 0;
+    }
     if (a->actor_id_value == PROFILE_KURIBO) { /* (B 28/12, WP-K's d14) asleep (respawn_if_has_cap's: its id W, c1be59b),
         another console its decider: no update. Its wake is its cap's (get_cap_state: the icon's REAL bit), each
         console's own cap list's (its cap taken or gone there first: the copy its best there), so it woke on one console

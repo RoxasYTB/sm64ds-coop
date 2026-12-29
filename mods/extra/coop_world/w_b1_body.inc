@@ -1270,7 +1270,11 @@ static void coop_b1_spit_in(daKpa_c *k, s16 yaw, u8 n) {
    goes here, at the next frame, with the burst it had there; one at its range's end goes on every console by
    itself; one a player jumped over flies on everywhere */
 static void coop_b1_balls(const daKpa_c *k) {
-    int i;
+    int i, t = coop_world_aid_of(s_b1.tgt);
+    u8 m = (u8)(t < 0 ? 0 : (t + 1) | COOP_CINE_NEAR); /* his target, his decider's (coop_b1_loop): each one's closest
+        player in its update (coop_native/cine.inc). Each console's own closest steered it, a player's own or a puppet a
+        few frames behind: two players about as far, two ways, 750 to 840 apart 1.2 to 1.9 s (BOT-S6's s98, s99 on l66,
+        the Fire Sea in 2P and 4P; x8). As his fires' scatter (coop_b1_fire) */
     for (i = 0; i < COOP_B1_BALLS; i++) {
         daFPknBall_c *b;
         FxVec3 q;
@@ -1280,6 +1284,7 @@ static void coop_b1_balls(const daKpa_c *k) {
         if (b != 0 && b->should_be_killed)
             b = 0;
         if (b != 0 && s_b1.ball[i].life != COOP_B1_BALL_TOLD) {
+            B1_CINE_SET(b, m);
             s_b1.ball[i].p[0] = (s16)(b->m_pos.x >> 12);
             s_b1.ball[i].p[1] = (s16)(b->m_pos.y >> 12);
             s_b1.ball[i].p[2] = (s16)(b->m_pos.z >> 12);

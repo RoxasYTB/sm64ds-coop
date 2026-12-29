@@ -172,6 +172,8 @@ typedef struct B3Beam { u32 id; s16 p[3]; u16 life; } B3Beam; /* a beam last fra
 #define B3_LV_FIRE_END  0x54 /* (COOP_WEV_LEVEL, no wid) King Boo's fireball burst on its sender's player: arg[1..2] its wid (w_boo_big.inc) */
 #define B3_LV_MGR_COUNT 0x55 /* (COOP_WEV_LEVEL, no wid) a member came: the merry-go-round's counts on its sender's console,
                                 arg[1] its Big Boo's Boos defeated, arg[2] its spawner's Boos ended (coop_lv12_level_in) */
+#define B3_LV_RED_COIN  0x56 /* (COOP_WEV_LEVEL on a courtyard red coin Boo's coin's wid, 317-380: coop_lv03_level_in) a
+                                member came: that coin out on its sender's console, arg[1..6] its place x, y, z, [7] its area */
 #define B3_RESYNC 1          /* (sent again to a member who came: no talk, no star, at once) */
 #define B3_REVERT_FRAMES 90  /* a member's kill played here with no word from its killer: alive again */
 #define B3_RESYNC_DELAY 60   /* frames after a member comes, the one-way states again */
@@ -930,12 +932,72 @@ static void coop_lv03_red(daTrs_c *t) {
         B3F(t) |= B3F_RED;
     }
 }
+/* (WP-B3 29/12, x189) a red coin Boo's coin left out when a member comes: its Boo beaten before, dead there with no
+   defeat played (its KILL, its blob's bit), so no coin there, its take everyone's all the same but its coin seen by
+   its maker's alone. Each member tells its own again (B3_LV_RED_COIN), with the one-way states' resend (B3_RESYNC_DELAY
+   frames on: coop_lv03_resend), one a frame (8 at most here) while our queue is under half full (a full one pushes our
+   oldest event out: coop_world_send), none taken, nor in a Yoshi's mouth (COOP_WTAKE_MOUTH). A console with no copy of
+   it, nor its death table bit, makes it at that place with its id, falling to rest as its maker's lies (no launch, no
+   launch sound; its time limit off, begin_defeat's 0). One here already: left (each member tells its own) */
+static u8 coop_lv03_rr;     /* (x189) the red coins told again: on */
+static u32 coop_lv03_rm[2]; /* (x189) those told this time (their id - B3_RED_DID(63)) */
+static void coop_lv03_reds(void) {
+    dActor_c *c = 0;
+    CoopWorldEv ev;
+    u32 k;
+    if (!coop_world_on()) {
+        coop_lv03_rr = 0;
+        return;
+    }
+    if (s_w.qn >= COOP_WQ / 2)
+        return; /* (the queue half full: later, so that no older event of ours is pushed out, coop_world_send) */
+    while ((c = dActor_c::find_with_actor_id(PROFILE_RED_COIN, c)) != 0) {
+        k = (u32)(c->m_death_table_id - B3_RED_DID(63));
+        if (k >= 64 || c->should_be_killed || (c->m_flags & COOP_WTAKE_MOUTH) || ((coop_lv03_rm[k >> 5] >> (k & 31)) & 1))
+            continue;
+        MI_CpuClear8(&ev, sizeof(ev));
+        ev.type = COOP_WEV_LEVEL;
+        ev.wid = (CoopWid)c->m_death_table_id;
+        ev.arg[0] = B3_LV_RED_COIN;
+        coop_w_put16(ev.arg + 1, (u32)(c->m_pos.x >> 12));
+        coop_w_put16(ev.arg + 3, (u32)(c->m_pos.y >> 12));
+        coop_w_put16(ev.arg + 5, (u32)(c->m_pos.z >> 12));
+        ev.arg[7] = (u8)c->m_area_id;
+        coop_world_send(&ev);
+        coop_lv03_rm[k >> 5] |= 1u << (k & 31);
+        return; /* (one a frame) */
+    }
+    coop_lv03_rr = 0;
+}
+static void coop_lv03_red_in(const CoopWorldEv *ev) {
+    FxVec3 p;
+    daCoin_c *c;
+    if ((u32)(ev->wid - B3_RED_DID(63)) >= 64 || coop_world_find(ev->wid) != 0 || death_table_get_bit(ev->wid))
+        return;
+    p.x = (s32)(s16)coop_w_get16(ev->arg + 1) << 12;
+    p.y = (s32)(s16)coop_w_get16(ev->arg + 3) << 12;
+    p.z = (s32)(s16)coop_w_get16(ev->arg + 5) << 12;
+    c = (daCoin_c *)dActor_c::spawn(PROFILE_RED_COIN, 0x10, p, 0, (s8)ev->arg[7], -1); /* (its fall, state_drop: down to
+                                                                       rest; spawn filter 1, begin_defeat's) */
+    if (c != 0) {
+        c->m_death_table_id = (s16)ev->wid;
+        c->m_speed.y = 0;
+        c->m_coin_flags &= ~2; /* (COIN_FLAG_LAUNCH_SOUND) */
+        c->m_disappear_timer = 0;
+    }
+}
 static void coop_lv03_frame(void) {
     dActor_c *a = 0;
     daTrs_c *t;
     int k = 0;
-    u8 f = coop_lv03_t++;
+    u8 f = coop_lv03_t++, r = coop_lv03_w.rsT;
     coop_lv03_resend();
+    if (r == 1) { /* (x189) the one-way states told again now (a member came): our red coins left out too */
+        coop_lv03_rr = 1;
+        coop_lv03_rm[0] = coop_lv03_rm[1] = 0;
+    }
+    if (coop_lv03_rr)
+        coop_lv03_reds();
     while ((a = dActor_c::find_with_actor_id(PROFILE_TERESA, a)) != 0) {
         t = (daTrs_c *)a;
         if ((a->create_param & 0xffff) == B3_TRIO_PARAM && k < 3) { /* (one of the three: born, a session on or not) */
@@ -970,7 +1032,13 @@ static void coop_lv03_frame(void) {
 }
 static int coop_lv03_level_in(const CoopWorldEv *ev) { /* its decider's word: woken here too, as update_inactive does */
     daTrs_c *t;
-    if (ev->type != COOP_WEV_LEVEL || ev->arg[0] != B3_LV_BOO_WAKE)
+    if (ev->type != COOP_WEV_LEVEL)
+        return 0;
+    if (ev->arg[0] == B3_LV_RED_COIN) { /* (x189) */
+        coop_lv03_red_in(ev);
+        return 1;
+    }
+    if (ev->arg[0] != B3_LV_BOO_WAKE)
         return 0;
     t = coop_wboo_trs(coop_world_find(ev->wid));
     if (t != 0 && t->m_state == B3_TRS_INACTIVE) {

@@ -52,7 +52,8 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
                                  sender's count << 1 (its g_num_red_coins[0], after this coin) */
 #define COOP_WPS_C_TAKEN 0x21 /* a star taken: arg[1] its key (coop_wps_key) | old 0x20 | by its own wid 0x40,
                                  arg[2] its kind (a silver star's: its taker's count after it, its number) | its talk
-                                 kind << 4, arg[3..5] x, z, y / 128,
+                                 kind << 4 (COOP_WPS_SHELL: a silver star taken on a shell, no dance), arg[3..5] x, z,
+                                 y / 128,
                                  arg[6] the team's coins at the take (coop_hud_coins, 255 at most), its course's coin
                                  record (not old's: none) */
 #define COOP_WPS_C_BORN  0x25 /* a star with no id out: arg[1] its param, arg[2..7] x, z, y (units) */
@@ -68,6 +69,8 @@ void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k); /* (players.inc) gone h
 #define COOP_WPS_RESEND_WAIT 30   /* frames from a new member to our level's state out to it */
 #define COOP_WPS_FLY_WAIT 150     /* frames at most a star of ours on its way holds that back (a rise, a flight, a landing: 134) */
 #define COOP_WPS_STAR_NEAR 2000   /* units */
+#define COOP_WPS_SHELL 15 /* (WP-S 29/12, x133) the talk kind of a silver star taken on a shell (state_spin_and_end: no
+                             dance; doors.inc's coop_star_puppet, the same value). A star's own are 0 to 3 */
 #define COOP_WPS_STAR_GET_ANIM 0x6f /* the create_param of the retail's get-anim star (power_star.cpp STAR_PARAM_GET_ANIM) */
 #define COOP_WPS_NEAR2(r) ((r) * (r))
 
@@ -435,7 +438,8 @@ static void coop_wps_taken_out(daStar_c *s) {
     if (!(idf & 0x10))
         coop_wps_record(n);
     t = coop_wps_taken_note(idf, (idf & 0x10 ? (u32)g_num_stage_stars[g_players[0]->m_player_no] + 1 : s->m_kind & 15) |
-                                     (s->pick_talk_state() & 15) << 4, (u32)coop_world_me(), &s->m_pos);
+                                     (s->m_state == daStar_c::STATE_SPIN_AND_END ? COOP_WPS_SHELL : s->pick_talk_state() & 15) << 4,
+                             (u32)coop_world_me(), &s->m_pos);
     if (t != 0) {
         t->coins = (u8)n;
         if (coop_wps_taken_ev(t, 0, w))

@@ -221,7 +221,6 @@ static int coop_sync_drop(s32 F) {
         coop_sync_member_clear(&s_sync.m[s_sync.nm], 255, 255);
         n++;
     }
-    s_drop_f = (s16)F;
     if (n)
         coop_hot_member();
     return n;

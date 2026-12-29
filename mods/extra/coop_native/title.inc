@@ -351,7 +351,7 @@ extern "C" int coop_hud_coins(void) {
    leave the course, and ours go once one of them says it folded them
    (its keeper took them there: coop_give_step); if no one is seen
    staying (all on their way out), they go with us. Returns COOP_SESS_KEEPS's
-   bit; sets our last record's s_end_ran. */
+   bit. */
 static struct {
     s16 coins;               /* our counters at our last record */
     s8 red, stars;
@@ -359,9 +359,7 @@ static struct {
 } s_give;
 static int coop_counters_leave(void) {
     const CoopRuntime *rt = COOP_RT;
-    const CoopLinkStep *o = (const CoopLinkStep *)(const void *)coop_send_enemies();
     int j, mask = 0;
-    s_end_ran = (u8)((s16)(s_drop_f - o->own.f) == 1);
     if (!s_four || rt == 0)
         return 0; /* (the 2-player mode: no last record) */
     if (g_next_sublevel < 0)

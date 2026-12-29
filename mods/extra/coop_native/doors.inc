@@ -61,11 +61,13 @@ extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_anim
    (270) each frame and its taker's number at its end (its count after it:
    coop_wps_star_gone's m_talk_step). */
 #define COOP_STAR_PUP_HELD 30 /* frames */
+#define COOP_STAR_PUP_SHELL 15 /* (WP-S 29/12, x133) its talk kind, a silver star taken on a shell (w_star.inc's COOP_WPS_SHELL) */
+#define COOP_STAR_PUP_SPIN 30  /* frames: state_spin_and_end's STAR_SPIN_VS_STAR_FRAME, its number's */
 static int coop_star_puppet(daStar_c *s) {
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
 #if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
     int land = 0;
-    int on = coop_native_running() && q != 0 && s->m_player == q &&
+    int on = coop_native_running() && q != 0 && s->m_player == q && !s_star_puppet_cut &&
              (q->is_in_no_control_kind(s_star_puppet_k) || (land = coop_wps_truth_noctrl(q)) == 1 ||
               (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE));
 #else
@@ -79,6 +81,22 @@ static int coop_star_puppet(daStar_c *s) {
        there before its take (every one of them there all its dance) */
     s->m_center.x = s->m_center.y = s->m_center.z = 0;
     if (!on) {
+#if COOP_NOLS
+        /* (WP-S 29/12, x133: a silver star taken on a shell, nothing of it here, its number and count 2.5 to 5 s late,
+           and any other take here in those 5 s with none in its hands) its taker on a shell, no dance there
+           (state_spin_and_end): over it, turning, its sparkles and its trail for COOP_STAR_PUP_SPIN frames, then its
+           number and its count (its end below), as there */
+        if (s_star_puppet_k == COOP_STAR_PUP_SHELL && q != 0 && !s_star_puppet_cut && s_star_puppet_t < COOP_STAR_PUP_SPIN) {
+            if (s_star_puppet_t++ == 0)
+                s->m_particle[0] = s->m_particle[1] = 0;
+            s_star_puppet_on = 1;
+            s->m_bits.visible = 1;
+            s->m_pos = q->m_pos;
+            s->m_pos.y += FX32_CONST(260);
+            s->m_angle.y += 0x800; /* (11.25 degrees a frame, update_model_matrix's 16.875 with it) */
+            goto turn;
+        }
+#endif
         if (++s_star_puppet_t > (!s_star_puppet_on ? 300 : s_star_puppet_k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
             !coop_native_running() || q == 0 || s->m_player != q) {
             if (s_star_puppet_on && s->actor_id_value == PROFILE_SILVER_STAR) { /* (WP-S 29/12: its number at its end,
@@ -129,6 +147,9 @@ static int coop_star_puppet(daStar_c *s) {
     }
     s->m_prev_angle.y = q->m_angle.y;
     s->m_anm_model1.advance();
+#if COOP_NOLS
+turn:
+#endif
     s->spawn_collect_effects();
     s->update_model_matrix();
     s->update_silver_trail_effect(); /* (a silver star's trail 270, each frame as its behavior's: WP-S 29/12) */

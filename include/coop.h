@@ -589,7 +589,7 @@ typedef struct CoopLinkStep4X {
     s16 cmdLast;              /* the world transfer's source: the frame of cmd[NCMD - 1] */
     u8  cmd[COOP_LS4_NCMD];   /* ...its apply counts by frame (as CoopTransfer's) */
     u8  age8;                 /* frames in this level / 8 (255: more) */
-    u8  wxf;                  /* bit 0: a world transfer runs here; bit 1 (a last record): its frame own.f + 1's leavers went too (issue #52) */
+    u8  wxf;                  /* bit 0: a world transfer runs here; bits 4-7, by aid: the leavers whose counters we folded (issue #52, x118) */
 } CoopLinkStep4X;                   /* 8 bytes */
 typedef struct CoopLinkStep4 {
     CoopLinkStep ls;                /* its console's record (ls.ack: ours, set on receipt) */

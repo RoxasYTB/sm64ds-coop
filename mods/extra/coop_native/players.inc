@@ -276,8 +276,16 @@ static u16 s_star_ep;   /* epoch + 1 of the session whose other player took a st
 static s8 s_star_ret;   /* g_return_sublevel / g_return_entrance_id at that moment */
 static u8 s_star_ret_e;
 #define s_star_puppet COOP_HOT.starPup /* unique_id of that star, held up here as a picture (coop_star_puppet) */
-static u8 s_star_puppet_k, s_star_puppet_on;
-static u16 s_star_puppet_t;
+/* (WP-S 29/12) its state in one block: one base for its loads (Thumb: a pool word and a load each, one global apart) */
+static struct {
+    u8 k, on;
+    u8 cut; /* (WP-S 29/12, x115) its end now, its taker's next take come (coop_wps_star_other) */
+    u16 t;
+} s_star_pup;
+#define s_star_puppet_k s_star_pup.k
+#define s_star_puppet_on s_star_pup.on
+#define s_star_puppet_cut s_star_pup.cut
+#define s_star_puppet_t s_star_pup.t
 /* A star taken over there while its "a star appears" (or flies to its
    marker) camera runs here (daStar_c::step_camera_cutscene: the camera held
    for the script, on the star) dies before its sequence ends: the camera
@@ -483,7 +491,13 @@ static void coop_star_save_other(daStar_c *s) {
 /* No lockstep (WP-S, coop_world/w_star.inc): star s taken by puppet q's
    console (its event). It goes here as coop_star_other has it for a star our
    run of q took: gone for good, its hold on our world let go, and q's dance
-   shows it in its hands (coop_star_puppet: while q's truth has no control). */
+   shows it in its hands (coop_star_puppet: while q's truth has no control).
+   (WP-S 29/12, x115: BOT-S1's LLL 7 2J on l67, Mario's silver stars 1 at
+   Luigi's for 2.5 s after his 5th) a silver one in q's own hands still: its
+   end here now, its number and its count (its dance over there: a new take),
+   and this one in them. In another player's, or a power star (its take's
+   event again: its copy, coop_wps_ev): this one goes, as before (one at a time) */
+static int coop_star_puppet(daStar_c *s); /* (doors.inc) */
 extern "C" void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k) {
     dActor_c *was = s_star_puppet != 0 ? dActor_c::find_with_id(s_star_puppet) : 0;
     s->m_player = q;
@@ -494,8 +508,13 @@ extern "C" void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k) {
     s->md_cc_c.clear();
     coop_star_free(s);
     if (was != 0 && was != s && !was->should_be_killed) {
-        s->mark_for_destruction(); /* (one star in a puppet's hands at a time) */
-        return;
+        if (((daStar_c *)was)->m_player != q || was->actor_id_value != PROFILE_SILVER_STAR) {
+            s->mark_for_destruction(); /* (one star in a puppet's hands at a time) */
+            return;
+        }
+        s_star_puppet_on = s_star_puppet_cut = 1;
+        coop_star_puppet((daStar_c *)was); /* (its end) */
+        s_star_puppet_cut = 0;
     }
     s_star_puppet = s->unique_id;
     s_star_puppet_k = k;

@@ -67,6 +67,7 @@ static dActor_c *coop_wdyn_parent(void) {
 }
 extern "C" void coop_world_parent_set(dActor_c *a) { s_wd.parent = a; }
 
+static void coop_wdyn_ann_out(void); /* (below) */
 /* ---- a birth here ---- */
 extern "C" int coop_world_dyn_spawn(u32 prof, u32 param, s16 did, u16 *parent) {
     const CoopWorldDyn *l;
@@ -82,6 +83,11 @@ extern "C" int coop_world_dyn_spawn(u32 prof, u32 param, s16 did, u16 *parent) {
         return 0; /* (its maker is each console's own: so is it) */
     if (aid >= 0 ? aid == (s_w.s.me & 3) : pw == COOP_WID_NONE ? coop_world_am_authority() : coop_world_decides(p)) {
         *parent = pw;
+        if (s_wd.annN >= COOP_WDYN_ANN) /* (WP-S 29/12, x158, BOT-S4's wdw.3 2J on l69) the ring full: its oldest told
+            now, as the queue has room (each written by its maker: a spray's loop sets each one before the next). An item
+            block's 10 coins come in one frame: the 9th and the 10th found it full, no wid, never told, their whole life
+            at the breaker's console alone (WDW 3's three blocks; any burst of more than 8 the same) */
+            coop_wdyn_ann_out();
         return 3;
     }
     if (l->flags & COOP_WDF_ONE) {
@@ -253,10 +259,9 @@ static void coop_wdyn_despawn_in(CoopWid w) {
     coop_wdyn_end_copy(w); /* (no room to wait: now) */
 }
 
-/* ---- each frame, after the scan (coop_world_frame) ---- */
-static void coop_wdyn_frame(void) {
-    int k;
-    while (s_wd.annN != 0 && s_w.qn + 3 < COOP_WQ) { /* (our births, oldest first, as the queue has room) */
+/* our births' words, oldest first, as the queue has room: each frame, and at a birth that finds the ring full */
+static void coop_wdyn_ann_out(void) {
+    while (s_wd.annN != 0 && s_w.qn + 3 < COOP_WQ) {
         u32 e = s_wdr.ann[s_wd.annH];
         dActor_c *a = coop_world_find((CoopWid)e);
         s_wd.annH = (u8)((s_wd.annH + 1) & (COOP_WDYN_ANN - 1));
@@ -264,6 +269,11 @@ static void coop_wdyn_frame(void) {
         if (a != 0) /* (gone before its word: it was only here, a frame) */
             coop_wdyn_tell(a, e);
     }
+}
+/* ---- each frame, after the scan (coop_world_frame) ---- */
+static void coop_wdyn_frame(void) {
+    int k;
+    coop_wdyn_ann_out();
     for (k = 0; k < COOP_WDYN_GONE; k++) { /* the DESPAWNs' copies still here */
         u32 g = s_wdr.gone[k];
         if (g == 0)

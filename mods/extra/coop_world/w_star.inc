@@ -351,7 +351,7 @@ extern "C" int coop_wps_red_n(void) { return coop_world_on() ? 0 : num_red_coins
    loser gives it back), a taker's count heard before its take, a coin taken here that was gone elsewhere before an
    arrival heard of it */
 static inline u32 coop_wps_red_cap(int n) { return n > 8 ? 8u : (u32)n; } /* (inline: G7b, 4 o less) */
-extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(num_red_coins()); }
+extern "C" u32 coop_wps_red_shown(void) { return coop_wps_red_cap(coop_wps_red_hud()); } /* (x190: the HUD's, w_take.inc) */
 extern "C" u32 coop_wps_red_next(void) { return s_wtake_n; } /* (WP-S 29/12: coop_take_in's alone, in a take's play: its taker's
                                                                 number, its arg[4], w_take.inc) */
 /* (mods/power_meter.cpp: render_red_coins) the HUD's red coins: num_red_coins(), or our set's when more (the level's

@@ -199,6 +199,12 @@ static void coop_wr_nk_post(daRNk_c *k) {
         coop_wr_send_clk(COOP_WR_C_START, me, s_wr.startClk);
         coop_log(544, me, s_wr.startClk, (s32)ran);
     }
+    if (dec && s_wr.launched && s_wr.st == daRNk_c::STATE_RACE && st >= daRNk_c::STATE_PULL_UP)
+        /* (x114) his end here: the race's frames, ours (stopped by his end just now) or, our player first, since
+           its start. The others' own end came one frame apart from screen to screen (bob2 4J, l67: 0'49"77 and
+           0'49"74) */
+        coop_wr_send_clk(COOP_WR_C_END, me, (u16)(s_wr.meDone ? (u32)coop_world_clock() - s_wr.startClk
+                                                              : (u32)g_race_timer.get_time() / 17506));
     if (dec && st == daRNk_c::STATE_POST_RACE_TALK && sp >= COOP_WR_NK_RESULT_END && !s_wr.resultOut && s_wr.launched) {
         u8 won = k->m_player_won != 0;
         s_wr.result = won;
@@ -332,6 +338,14 @@ static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
         if (!coop_world_decides(k))
             k->m_player_won = s_wr.result;
         coop_log(549, s_wr.result, k->m_state, k->m_step);
+        break;
+    case COOP_WR_C_END:
+        /* (x114) his end on the decider's screen, our player not there first: our time his there, on every screen
+           (not in our pause: its stop is the pause menu's there, and our timer stopped since stays as it is) */
+        if (!s_wr.meDone && s_wr.applied && !coop_world_decides(k) && !g_game_paused) {
+            g_race_timer.stop_timer();
+            g_race_timer.m_time = (s64)(u32)((u32)coop_w_get16(e->arg + 2) * 17506u);
+        }
         break;
 #if WR_DROP
     case COOP_WR_C_DROP:

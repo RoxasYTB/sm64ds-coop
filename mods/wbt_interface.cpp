@@ -475,9 +475,12 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
            ground: behavior's surface effect) */
         coop_echo_probe(p, 1);
         if (k != COOP_K_SWIM) {
-            if ((fl & (COOP_WPLY_UNDERWATER | COOP_WPLY_MEGA)) != COOP_WPLY_UNDERWATER && !ab)
+            if ((fl & (COOP_WPLY_UNDERWATER | COOP_WPLY_MEGA)) != COOP_WPLY_UNDERWATER && !ab &&
+                p->m_pos.y < g_water_height + FX32_CONST(16))
                 p->spawn_water_surface_effect(h); /* (under water: behavior's none, but a mega's own,
-                                                     update_mega_water_surface_effect) */
+                    update_mega_water_surface_effect. Its feet at its water at most: check_water_entry's 10 under it,
+                    a run on it. Not above: its owner's flag late, its water an old one, below it or none here. WF 6
+                    2P (BOT-NAV, l67): still rings at Luigi's copy by the cannon at Mario's alone, 0.87 s, x50) */
         } else {
             u32 w = e[COOP_E_WET];
             if (g_coop_fx[1] & COOP_FXEV_DIVE) { /* (its owner's dive, in the frame it came: coop_dive_mine) */

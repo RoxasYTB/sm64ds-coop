@@ -1150,8 +1150,10 @@ static void coop_fin_see(void) {
         return;
     }
     peach = CutsceneScript::find_demo_actor(COOP_FIN_PEACH);
-    if (peach == 0) { /* as he comes; or a scene of his own took her away with it (CutsceneScript::wrap_up) */
-        if (g_running_kuppa_script != 0 || s_fin_seen.tries > 2 || g_game_heap->v_max_allocatable_size() < COOP_FIN_ROOM)
+    if (peach == 0) { /* as he comes; or a scene of his own took her away with it (CutsceneScript::wrap_up). Not once the
+                         cake is on here: she is in the castle, by her own line, a frame before their word says so */
+        if (g_running_kuppa_script != 0 || s_fin.step == COOP_FIN_N_CAKE || s_fin_seen.tries > 2 ||
+            g_game_heap->v_max_allocatable_size() < COOP_FIN_ROOM)
             return;
         s_fin_seen.tries++;
         g_game_mode = 2; /* (the ending's files, not the opening's: daDemo_c::init_resources, called there) */

@@ -274,12 +274,20 @@ static void coop_wr_nk_put(const dActor_c *a, u8 *d) {
 static int coop_wr_nk_want(const dActor_c *a) {
     return ((const daRNk_c *)a)->m_state != daRNk_c::STATE_WAIT_FOR_PLAYER || (coop_world_clock() & 63) == 0;
 }
+/* (x148) his race launched there (its snapshot's bit), not told here: its START lost to a newcomer (one told once, at
+   its start or as the member came in: BoB 2 2J, BOT-S1's s1snd.5 on the l69, Luigi in 30 s into the race, the level's
+   music 23 s, the race's and his timer never, till Mario was at the flag). Asked again, its decider's retell
+   (coop_wr_retell: START, its clock, TOUCH, RESULT): his race from its start's clock here, its music, our timer at its
+   frames since; at our first such snapshot, then every 16 till told */
+static u8 s_nk_ask;
 static void coop_wr_nk_take(dActor_c *a, const u8 *d, s32 age) {
     daRNk_c *k = (daRNk_c *)a;
     u8 st = d[11] & 15, pt = d[12];
     coop_wr_follow(a, 1);
     s_wr.rst = st;
     WRST(11);
+    if ((d[14] & 4) && !s_wr.launched && (s_nk_ask++ & 15) == 0)
+        coop_wr_send(COOP_WR_C_ASK, 0, 0);
     if (k->m_state == daRNk_c::STATE_RACE && st == daRNk_c::STATE_RACE && s_wr.applied) {
         coop_world_take_pos(a, d, age);
         k->m_prev_angle.y = k->m_angle.y; /* (his facing: behavior sets m_angle from it) */
@@ -360,6 +368,9 @@ static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
             coop_wr_nk_drop(k, (u8 *)&k->m_state);
         break;
 #endif
+    case COOP_WR_C_ASK:
+        coop_wr_retell(); /* (x148: ours to tell, its decider's alone) */
+        break;
     case COOP_WR_C_STAR:
         coop_wr_star_in(a, e);
         break;

@@ -836,7 +836,18 @@ static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, 
                                coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test)};
 #undef B2_TAB
 #define B2_TAB &s_lv06_b2_tab
-B2_LEVEL(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops)
+/* (x113) the last other member gone (no session: coop_b2_frame_with goes at once, no step), our first frame alone:
+   his talker gone (that member's body parked here, never run again) is our player, as his step does in a session
+   (WP-H's review: in 2P the session ends with that member) */
+static void coop_lv06_b2_fw(CoopB2 *s, const CoopB2Ops *o) {
+    daBombking_c *k;
+    if (s->kind != 0 && !coop_world_on() && (k = (daBombking_c *)dActor_c::find_with_id(s->uid)) != 0 &&
+        k->actor_id_value == PROFILE_BOMBKING && coop_b2_kbo_st(k) != B2_KST_INACTIVE &&
+        k->m_talking_player != g_players[0])
+        k->m_talking_player = g_players[0];
+    coop_b2_frame_with(s, o);
+}
+B2_LEVEL_FW(06, SUBLEVEL_BOMBHEI_MAP, PROFILE_BOMBKING, s_lv06_b2_ops, coop_lv06_b2_fw)
 #undef B2_TAB
 #define B2_TAB 0
 #pragma section coop_lv06 end

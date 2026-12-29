@@ -895,7 +895,13 @@ extern "C" bool coop_before_init(dActor_c *a) {
         return true;
     }
 #endif
-    if (!(a->m_flags & ACTOR_FLAG_SPAWN_IF_DEAD) && a->get_bit_in_death_table() != 0) {
+    if ((!(a->m_flags & ACTOR_FLAG_SPAWN_IF_DEAD) && a->get_bit_in_death_table() != 0)
+#if COOP_NOLS
+        /* (x200, the user 29/12) Tall, Tall Mountain's butterflies: none, on any console. Each drew its own, one
+           screen's by its player for 23 s and not on the other's; its overlay has no room for w_btfly.inc's. */
+        || (a->actor_id_value == PROFILE_BUTTERFLY && s_loaded_level_overlay == s_level_overlay_ids[SUBLEVEL_HIGH_MT])
+#endif
+    ) {
         a->mark_for_destruction();
         return true;
     }

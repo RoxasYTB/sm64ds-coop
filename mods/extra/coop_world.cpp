@@ -590,7 +590,7 @@ static void coop_w_snap_in(int from, CoopWid w, const u8 *d, int len) {
 
 #include "coop_world/w_dyn.inc" /* (B) the objects born in play */
 /* (B) the butterflies' draws, alike on every console: in the overlays of WF and THI's tiny island (w_btfly.inc), and
-   (WP-C, coordinator 27/12 19:19) of the castle's grounds (its 2); not TTM's 1 (its overlay has no room: accepted) */
+   (WP-C, coordinator 27/12 19:19) of the castle's grounds (its 2); not TTM's 1 (its overlay has no room: it has none, coop_before_init) */
 #define BTF_LV 01
 #define BTF_NUM 1
 #pragma section coop_lv01 begin

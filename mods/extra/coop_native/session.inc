@@ -1432,11 +1432,6 @@ static void coop_coin_park(int slot) {
 }
 static void coop_mouth_part_all(void); /* (actor_fixes.inc) */
 static int coop_counters_leave(void); /* (title.inc: our session ends, issue #52) */
-/* (issue #52) the last frame whose leavers went (coop_sync_drop, each frame
-   of a 4-player session), and our last record's word on it: its frame
-   own.f + 1's went too (x->wxf bit 1: coop_give_step) */
-static s16 s_drop_f;
-static u8 s_end_ran;
 static void coop_sync_end(int why) {
     CoopLinkStep *o = (CoopLinkStep *)(void *)coop_send_enemies();
     int was = s_sync.phase != 0;

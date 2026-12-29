@@ -28,6 +28,7 @@ extern u8 s_cutscene_ending_mario_fall[], s_cutscene_ending_mario_land[], s_cuts
 extern u8 s_cutscene_ending_mario_land_closeup[], s_cutscene_ending_start_music[], s_cutscene_ending_stars_free_peach[];
 extern u8 s_cutscene_ending_peach_descends[], s_cutscene_ending_mario_to_peach[];
 extern u8 s_cutscene_ending_peach_wakeup[], s_cutscene_ending_dialog[], s_cutscene_ending_kiss[], s_cutscene_ending_cake_for_mario[];
+extern u8 s_cutscene_end_waving[];
 extern "C" const CoopLinkStep *coop_recv_4_link_step(int aid); /* (coop_four.cpp) a console's newest record */
 extern "C" int coop_four(void); /* (a room of three or four: two have no such records, coop_fin_told) */
 void evaluate_cubic_spline(FxVec3 *out, s32 t, FxVec3 *p0, FxVec3 *p1, FxVec3 *p2, FxVec3 *p3); /* (a B-spline's piece) */
@@ -161,6 +162,7 @@ static struct {
 #define COOP_FIN_S_NEW    0
 #define COOP_FIN_S_RETAIL 1 /* one hero: the game's own (told all the same: coop_fin_alone) */
 #define COOP_FIN_S_ON     2
+#define COOP_FIN_S_BYE    3 /* the credits' farewell (coop_fin_bye) */
 
 /* the script played: first a line of ours, never reached (a script with nothing left to do ends: CutsceneScript::process),
    then the game's */
@@ -456,11 +458,10 @@ static void coop_fin_list(int mask, int take) {
     }
 }
 /* their actors: ours, the ones the script had born for its first frame, new ones for the others */
-static void coop_fin_cast(int fin) {
+static void coop_fin_born(void) {
     u32 *ids = g_kuppa_script_player_i_ds;
     int mine = g_players[0]->create_param & 3, k, h, c, nos = 1, slot = 0;
     dActor_c *p;
-    coop_fin_list(fin & 15, fin >> 4 & 3);
     for (h = 0; h < s_fin.n; h++) {
         c = s_fin.ch[h];
         if (s_fin.id[h] == 0 || c == mine || ids[c] == 0)
@@ -493,6 +494,14 @@ static void coop_fin_cast(int fin) {
         ids[slot] = s_fin.id[h];
         s_fin.slot[h] = (u8)slot++;
     }
+}
+static void coop_fin_cast(int fin) {
+    CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
+    int h;
+    coop_fin_list(fin & 15, fin >> 4 & 3);
+    for (h = 0, rt->finCh = 0; h < s_fin.n; h++)
+        rt->finCh |= s_fin.ch[h] << 2 * s_fin.aid[h];
+    coop_fin_born();
     coop_fin_files();
     coop_fin_scripts(1);
     if ((s_fin_melt = (struct CoopFinMelt *)::operator new[](COOP_FIN_MELTS * sizeof(struct CoopFinMelt))) != 0)
@@ -574,6 +583,8 @@ static void coop_fin_copy(const u8 *s) {
             h = COOP_FIN_PART(type);
             if (fall && (s[4] | s[5]) == 0)
                 continue;
+            if (!player && s_fin.state == COOP_FIN_S_BYE)
+                continue;
             if (kiss && (s[2] < COOP_FIN_ALL || type == COOP_FIN_PEACH || (player && s[6] != COOP_FIN_POSE)))
                 continue;
             if (player ? ours || h >= s_fin.n : type == COOP_FIN_CAMERA && s[6] == COOP_FIN_CAM_BEHIND)
@@ -600,6 +611,38 @@ static void coop_fin_copy(const u8 *s) {
             d += *s;
         }
     *d = 0;
+}
+
+/* The credits' last scene, the farewell: Peach and four heroes wave before the castle. Theirs again, by the ending's rule:
+   each in the place of his part (player 1 in Yoshi's, by her side, then Mario's, Luigi's, Wario's), himself, in his colour,
+   the same on every console. A part nobody has keeps one of the game's characters not there yet, its own if it can. The
+   players' lines are all on the scene's first frame, gone by for the game's own at the level's load: again, from a copy, for
+   them; then the game's script goes on (its end gives the sounds back: CutsceneScript::wrap_up) */
+static void coop_fin_bye(int fin) {
+    const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
+    int h, c, k, left = 15;
+    coop_fin_list(fin & 15, fin >> 4 & 3);
+    for (h = 0; h < s_fin.n; h++) {
+        s_fin.ch[h] = s_fin.slot[h] = (u8)(rt->finCh >> 2 * s_fin.aid[h] & 3);
+        left &= ~(1 << s_fin.ch[h]);
+    }
+    for (; h < COOP_MAX_PLAYERS; h++)
+        s_fin.id[h] = 0;
+    for (k = 0; k < 2; k++)
+        for (h = s_fin.n; h < COOP_MAX_PLAYERS; h++) {
+            c = (h + COOP_FIN_PLAYERS) & 3; /* (COOP_FIN_PART's, back) */
+            if (s_fin.id[h] != 0 || (k == 0 && !(left >> c & 1)))
+                continue;
+            for (; !(left >> c & 1); c = (c + 1) & 3)
+                ;
+            left &= ~(1 << c);
+            s_fin.ch[h] = (u8)c;
+            s_fin.aid[h] = 0; /* (a Yoshi's colour: the game's green) */
+            s_fin.id[h] = 0xffffffff;
+        }
+    s_fin.n = COOP_MAX_PLAYERS;
+    coop_fin_born();
+    coop_fin_copy(s_cutscene_end_waving);
 }
 
 /* our place in the scene, for the others: in our packets' record, where only a session writes (none runs here), its
@@ -674,7 +717,7 @@ static void coop_fin_keep(void) {
         int a, step, f;
         if (p == 0)
             continue;
-        if (s_fin.ch[h] == PLAYER_CHAR_YOSHI && s_fin.aid[h] != s_fin.me)
+        if (s_fin.ch[h] == PLAYER_CHAR_YOSHI && s_fin.id[h] != 0)
             p->m_vs_yoshi_material_param =
                 g_players[0]->m_vs_yoshi_material_param + (s_fin.aid[h] - s_fin.me) * COOP_B1_YOSHI_STEP;
         a = p->m_anim_script_id;
@@ -1223,15 +1266,25 @@ static void coop_fin_frame(void) {
     if (s_fin.state == COOP_FIN_S_NEW) {
         int fin = rt != 0 ? rt->fin : 0;
         s_fin.state = COOP_FIN_S_RETAIL;
-        if (!(fin & 0x80) || (fin & (fin - 1) & 15) == 0 || s != s_cutscene_ending_mario_fall) {
-            if (rt != 0)
-                coop_fin_list(1 << (rt->localAid & 3), rt->localAid & 3);
+        if (!(fin & 0x80) || (fin & (fin - 1) & 15) == 0 || !(fin >> (rt->localAid & 3) & 1))
+            s = 0;
+        if (s == s_cutscene_end_waving) {
+            s_fin.state = COOP_FIN_S_BYE;
+            coop_fin_bye(fin);
+            g_kuppa_script_frame = 0;
+            g_running_kuppa_script = s_fin_buf;
+        } else if (s != s_cutscene_ending_mario_fall && rt != 0)
+            coop_fin_list(1 << (rt->localAid & 3), rt->localAid & 3);
+        if (s != s_cutscene_ending_mario_fall)
             return;
-        }
-        rt->fin = 0;
         coop_fin_cast(fin);
         s_fin.state = COOP_FIN_S_ON; /* (its first frame again: it went by at the level's load, for the game's own) */
         s_fin.wait = 1;
+    }
+    if (s_fin.state == COOP_FIN_S_BYE) {
+        g_running_kuppa_script = s_cutscene_end_waving; /* (its own second frame) */
+        coop_fin_keep();
+        return;
     }
     if (s_fin.state != COOP_FIN_S_ON) {
         if (s_fin.n != 0)

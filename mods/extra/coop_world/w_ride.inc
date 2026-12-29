@@ -659,8 +659,8 @@ CoopLvPkg coop_lv14_g6 = {COOP_LV_MAGIC, SUBLEVEL_FIRE_LAND, {0, 0, 0}, coop_lv1
 static struct {
     CoopWid look;   /* the waiting one our player stood on at the last look (kept one look on when it was armed) */
     s8 lv;          /* the level these are of (their wids: another's in the next) */
-    u8 pad;
-    CoopWid wid;    /* the one our player made leave (COOP_WID_NONE: none) */
+    u8 mine;        /* 1: wid is our player's departure, 0 one our copy follows (told by the authority alone) */
+    CoopWid wid;    /* the departure we tell a member new here (COOP_WID_NONE: none) */
     u16 t0;         /* its tick then */
     s32 F;          /* our last tell of it */
     CoopWid inWid;  /* the departure our copy follows: its object, its tick */
@@ -783,6 +783,7 @@ static void coop_wride_go_look(dActor_c *a, CoopWid w) {
     if (st == 0) {
         s_wride_go.wid = s_wride_go.inWid = s_wride_go.look; /* (the departure our copy follows: a tell of an earlier one sets it on) */
         s_wride_go.t0 = s_wride_go.inT0 = (u16)(COOP_ACTOR_TICK(b) - since);
+        s_wride_go.mine = 1;
         coop_wride_go_tell();
     }
     if (a != 0 && coop_wride_go_st(a, &since, 0) > 0)
@@ -795,7 +796,7 @@ static void coop_wride_go_look(dActor_c *a, CoopWid w) {
         s_wride_go.F = s_w.s.F; /* (the next look in 2 s) */
         if (b == 0 || coop_wride_go_st(b, &since, 0) != 0)
             s_wride_go.wid = COOP_WID_NONE; /* (waiting again, or gone) */
-        else
+        else if (s_wride_go.mine || s_w.auth == (s_w.s.me & 3)) /* (ours, or the authority's: one its teller left) */
             for (k = 0; k < 4; k++)
                 if (k != (s_w.s.me & 3) && coop_w_has(k) && s_w.inL[k] < 600) {
                     coop_wride_go_tell(); /* (a member new here: its copy may not have it) */
@@ -843,6 +844,16 @@ extern "C" void coop_world_ride_go_ev(dActor_c *a, const CoopWorldEv *e) {
     }
     s_wride_go.inWid = w;
     s_wride_go.inT0 = t0; /* (this tell's again: not again) */
+    /* (WP-L 29/12, x163, WP-C's found: RR 2P, Mario's carpet on its way with Luigi on it, Mario dead and back, the session
+       again: his copy at its start the whole lap, Luigi still on it there; SSL's pyramid lift down here, up there for
+       good) the departure our copy follows, the authority's to tell a member new here (coop_wride_go_look) when its
+       teller is gone, its tick the earliest told (a later one of ours set on to it, as our copy) */
+    if (s_wride_go.wid == COOP_WID_NONE) {
+        s_wride_go.wid = w;
+        s_wride_go.mine = 0;
+    }
+    if (s_wride_go.wid == w)
+        s_wride_go.t0 = t0;
     if (n > COOP_WRIDE_GO_MAX && cp) {
         coop_wclk_copy(a); /* (too long to replay, still waiting or left that late here (a member come late, its
                               player on it before the tell): its decider's state) */

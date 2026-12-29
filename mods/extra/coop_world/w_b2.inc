@@ -171,6 +171,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_KW_DEFEAT_START_TALK 0
 #define B2_KW_DEFEAT_SPAWN_STAR 3
 #define B2_KW_OFF_BACK 60 /* frames a remote pound waits for him to lie down here, then his HP at once */
+#define B2_KW_HP 3        /* BATTAN_KING_HIT_POINTS (his face's texture-pattern at 0 there, a frame on per pound) */
 #define B2_KW_LEANING_IN 3
 #define B2_KW_FALLING_ON_FACE 4
 #define B2_KW_SLAMMING_DOWN 5
@@ -913,6 +914,15 @@ static void coop_b2_kw_lie(daBtn_c *g) {
     g->m_sub_state = B2_KW_LIE_IDLE;
     g->m_state_timer = 0;
 }
+/* (x74) his HP at hp, his face as his pounds left it (king_on_ground's advance, one a pound, his last's none): his
+   face's frame, a newcomer's at 0, was a frame behind his decider's for each pound not played here */
+static void coop_b2_kw_hp(daBtn_c *g, int hp) {
+    int k;
+    g->m_hit_points = (u8)hp;
+    g->m_texture_sequence.curr_frame = 0;
+    for (k = hp; k < B2_KW_HP; k++)
+        g->m_texture_sequence.advance();
+}
 /* down to hp: his own pound while he lies on his face, else (a while off it) his HP at once. (x60) Beaten there,
    ours up (walking, or waiting: a newcomer's, his intro not played here) is beaten at once: a Luigi back in WF just
    as Mario's third pound came had his King walk on 5.47 s after Mario's was gone, his star out, his dust at Luigi's
@@ -920,8 +930,11 @@ static void coop_b2_kw_lie(daBtn_c *g) {
    sound, its effect, his damage, his defeat; his talk held by our step before his update starts it): put straight
    in his defeat, he stood frozen through Mario's talk there, up to B2_HOLD_MAX (G7b's review of x60) */
 static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
-    if (b->m_hit_points <= hp || b->m_state == B2_KW_DEFEATED || b->m_state == B2_KW_KING_BEATEN ||
-        (b->m_state == B2_KW_WAITING && hp != 0)) {
+    if (b->m_state == B2_KW_WAITING && hp != 0 && b->m_hit_points > hp)
+        coop_b2_kw_hp(b, hp); /* (x74) his pounds there before his fight here (a newcomer's, at his first snapshot, in
+                                 his intro): at once, unheard. Left to his lying, one of them played there again (its
+                                 sound, its effect at its pounder's, his damage, long after it; G7b's review) */
+    if (b->m_hit_points <= hp || b->m_state == B2_KW_DEFEATED || b->m_state == B2_KW_KING_BEATEN) {
         s->hold2 = 0; /* (ours took him there first: the next one's wait from its start) */
         return;
     }
@@ -930,13 +943,13 @@ static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
             return; /* (not on his face here yet: a while for it) */
         s->hold2 = 0;
         if (hp != 0) {
-            b->m_hit_points = (u8)hp;
+            coop_b2_kw_hp(b, hp);
             B2ST(4);
             return;
         }
         coop_b2_kw_lie(b);
     }
-    b->m_hit_points = (u8)(hp + 1); /* (king_on_ground: its sound, its damage, at 0 his defeat) */
+    coop_b2_kw_hp(b, hp + 1); /* (king_on_ground: its sound, its damage, at 0 his defeat) */
     b->m_pounded = 1;
     b->m_pounder = coop_b2_ply(aid);
     s->hold2 = 0;

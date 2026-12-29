@@ -26,6 +26,7 @@ extern u16 g_kuppa_script_frame;
 extern u8 g_game_mode;
 extern u8 s_cutscene_ending_mario_fall[], s_cutscene_ending_mario_land[], s_cutscene_ending_mario_land_hold[];
 extern u8 s_cutscene_ending_mario_land_closeup[], s_cutscene_ending_start_music[], s_cutscene_ending_stars_free_peach[];
+extern u8 s_cutscene_ending_mario_to_peach[];
 extern u8 s_cutscene_ending_peach_wakeup[], s_cutscene_ending_dialog[], s_cutscene_ending_kiss[], s_cutscene_ending_cake_for_mario[];
 extern "C" const CoopLinkStep *coop_recv_4_link_step(int aid); /* (coop_four.cpp) a console's newest record */
 void evaluate_cubic_spline(FxVec3 *out, s32 t, FxVec3 *p0, FxVec3 *p1, FxVec3 *p2, FxVec3 *p3); /* (a B-spline's piece) */
@@ -104,7 +105,10 @@ namespace coop_fin {
 #define COOP_FIN_HOP     8   /* a Yoshi that long after: he hops, too tall for the close view */
 #define COOP_FIN_GO      48  /* her walk to the next one */
 #define COOP_FIN_CAM     76  /* the camera's way: back to see her walk, then close to him */
-#define COOP_FIN_OUT     82  /* the one before is out of the view, behind her: out of the next ones too */
+#define COOP_FIN_HIDE    44  /* the one just kissed goes behind her as she stops before the next (seen past her both sides, */
+#define COOP_FIN_HIDDEN  76  /* he was gone at once): there by the close view, _BEHIND_HER from his place, */
+#define COOP_FIN_BEHIND_HER 100
+#define COOP_FIN_OUT     82  /* then out of the next views too */
 #define COOP_FIN_TURN    8   /* a turn, a walk's first and last steps */
 #define COOP_FIN_BOW     20  /* his nose comes to her lips' height, then leaves it */
 /* her kiss's file has her body a step ahead of where she is: that much at its first frame, back from its frame _BACK to
@@ -176,6 +180,10 @@ static u16 s_fin_rows[COOP_FIN_ROWS] = {0x2e0, 0x2e4, 0x2e1, 0x2e5, 0x2f0, 0x2f1
                                        file in the game's table) */
 static SharedFileRef *s_fin_files[COOP_FIN_ROWS * 4 + 3];
 #define COOP_FIN_ONCE 0x40000000
+#define COOP_FIN_SHY_IN 11 /* (a Yoshi's file out of his shyness: its frame nearest to how he stands) */
+static u16 s_fin_sits; /* the file of a Yoshi's wait between two lines, the opening's: he sits down and gets up in it (retail's
+                          ending has none walk). His ending's in its place (coop_fin_files) until they are in */
+#define COOP_FIN_YOSHI_FILE(anim) (g_player_anim_files[(anim) * 4 + PLAYER_CHAR_YOSHI]->fileID)
 static CoopFinStep s_fin_steps[] = { /* (< 0: a row of ours, coop_fin_files) */
     {~COOP_FIN_R_LEFT, COOP_FIN_ONCE}, {~COOP_FIN_R_LEFT_WAIT, 0},   /* 0 */
     {~COOP_FIN_R_RIGHT, COOP_FIN_ONCE}, {~COOP_FIN_R_RIGHT_WAIT, 0}, /* 2 */
@@ -187,14 +195,16 @@ static CoopFinStep s_fin_steps[] = { /* (< 0: a row of ours, coop_fin_files) */
     {~COOP_FIN_R_TURN, COOP_FIN_ONCE}, {0, 0},                       /* 11 */
     {~COOP_FIN_R_AMAZED, 0},                                         /* 13 */
     {PLAYER_ANIM_STAR_GET, COOP_FIN_ONCE}, {0, 0},                   /* 14 */
-    {PLAYER_ANIM_ED_KISS_TO_POSE, COOP_FIN_ONCE}, {PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE}, {PLAYER_ANIM_ED_WAIT, 0}, /* 16 */
-    {~COOP_FIN_R_TOSS, COOP_FIN_ONCE}, {0, 0},                       /* 19 */
+    {PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE}, {PLAYER_ANIM_ED_KISS_TO_POSE, COOP_FIN_ONCE}, /* 16 (a Yoshi's files: out of
+                                                                      his shyness, played backward: coop_fin_keep; shy; */
+    {PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE}, {PLAYER_ANIM_ED_WAIT, 0}, /* out of it) */
+    {~COOP_FIN_R_TOSS, COOP_FIN_ONCE}, {0, 0},                       /* 20 */
 };
 static struct CoopFinScript {
     s32 script; /* (its number; its steps here, the game's once ours are in place) */
     CoopFinStep *steps;
 } s_fin_scripts[] = {
-    {COOP_FIN_A_TOSS, s_fin_steps + 19}, /* (first: coop_fin_toss) */
+    {COOP_FIN_A_TOSS, s_fin_steps + 20}, /* (first: coop_fin_toss) */
     {COOP_FIN_A_LEFT, s_fin_steps}, {COOP_FIN_A_RIGHT, s_fin_steps + 2}, {COOP_FIN_A_NOD, s_fin_steps + 4},
     {COOP_FIN_A_LOOK_UP, s_fin_steps + 8}, {14, s_fin_steps + 9}, {15, s_fin_steps + 11}, /* (the cake's calls) */
     {COOP_FIN_A_STILL, s_fin_steps + 10}, {COOP_FIN_A_AMAZED, s_fin_steps + 13},
@@ -280,6 +290,8 @@ static void coop_fin_files(void) {
         if (s_fin_steps[i].anim < 0)
             s_fin_steps[i].anim = n + ~s_fin_steps[i].anim;
     coop_fin_scripts(1);
+    s_fin_sits = COOP_FIN_YOSHI_FILE(PLAYER_ANIM_OP_WAIT);
+    COOP_FIN_YOSHI_FILE(PLAYER_ANIM_OP_WAIT) = COOP_FIN_YOSHI_FILE(PLAYER_ANIM_ED_WAIT);
 }
 
 static daPly_c *coop_fin_who(int h) {
@@ -334,7 +346,8 @@ static void coop_fin_voices(void) {
             continue;
         a = (u32 *)NNS_SndArcGetFileAddress(f);
         if (a != 0 && (u8 *)a < s_fin.snd) { /* (the game's own, whole) */
-            a[15 + w->at] = a[15 + w->wave];
+            if (w->wave != COOP_FIN_NONE)
+                a[15 + w->at] = a[15 + w->wave];
             DC_FlushRange(a, COOP_FIN_TABLE);
             continue;
         }
@@ -605,8 +618,14 @@ static void coop_fin_keep(void) {
         if (a == COOP_FIN_A_NOD && (step == 3 || (step == 2 && f >= 30))) /* (the star's light in his hand) */
             p->m_particle1 = ParticleFx::EffectSystem::New(p->m_particle1, PTCL_ED_PUTUP_WAIT, p->m_pos.x,
                                                            p->m_pos.y + FX32_CONST(75), p->m_pos.z, 0, 0);
-        if (a == COOP_FIN_A_SHY && step == 1 && f >= 7) /* (upright again: his file then looks up) */
-            p->m_anim_script_step = 2;
+        if (a == COOP_FIN_A_SHY && step == 0) { /* (from standing to shy: no file of its own, his pose jumped) */
+            if (p->m_char_file_base != PLAYER_ANIM_ED_CAP_OFF_WAIT * 4)
+                p->set_anim(PLAYER_ANIM_ED_CAP_OFF_WAIT, COOP_FIN_ONCE, FX32_ONE, COOP_FIN_SHY_IN);
+            else if (f == 0)
+                p->m_anim_script_step = 1;
+            else
+                m->curr_frame = (f - 2) << 12; /* (his own update adds one) */
+        }
         if (a == COOP_FIN_A_TOSS && !s_fin.all && f >= COOP_FIN_HUSH) /* (his cry is the last view's: not behind Peach, on
                                                                          the next one's kiss) */
             m->curr_frame = COOP_FIN_HUSH << 12;
@@ -850,7 +869,7 @@ static void coop_fin_kiss(int f) {
     if (t == h)
         coop_fin_say(k, s_fin.ch[k] == PLAYER_CHAR_MARIO ? COOP_FIN_V_YES_MARIO : COOP_FIN_V_YES);
     if (k < last || !coop_fin_bare(k)) { /* (Mario's part the last kissed: his cap's throw, below) */
-        if (t == h)
+        if (t == COOP_FIN_LEAVE) /* (a Yoshi's hop: once shy, _HOP later) */
             coop_fin_react(k);
         turn = s_fin_own[coop_fin_bare(k) ? PLAYER_CHAR_MARIO : s_fin.ch[k] == PLAYER_CHAR_MARIO ? PLAYER_CHAR_LUIGI : s_fin.ch[k]].turn; /* (his file's) */
         if (t >= h && t <= h + COOP_FIN_TURN) /* (from her, half of it: his file's first look) */
@@ -871,6 +890,9 @@ static void coop_fin_kiss(int f) {
             if (t == COOP_FIN_LEAVE + COOP_FIN_GO)
                 coop_fin_kissed(peach, k + 1);
         }
+        if (t >= COOP_FIN_HIDE && t < COOP_FIN_OUT && (p = coop_fin_who(k)) != 0)
+            p->m_pos.z = (coop_fin_z(k) << 12) + (s_fin_own[s_fin.ch[k]].z << 10) -
+                         COOP_FIN_BEHIND_HER * coop_fin_ease(t - COOP_FIN_HIDE, COOP_FIN_HIDDEN - COOP_FIN_HIDE);
         if (t == COOP_FIN_OUT) { /* (by the castle's door) */
             coop_fin_do(k, COOP_FIN_ANIM, COOP_FIN_A_WAIT);
             coop_fin_stand(k, k * 80 - 80, 430, 0);
@@ -884,6 +906,8 @@ static void coop_fin_kiss(int f) {
 }
 
 #define COOP_FIN_BEHIND 341 /* (the wake-up's frame that has her seen from behind them) */
+#define COOP_FIN_THERE  31  /* the first one's run to Peach is a Yoshi's, there by that frame: a Wario, a step late, was not */
+#define COOP_FIN_THERE_Z 650 /* stopped there and slid past her: as fast as it takes */
 /* each frame of the castle grounds, before the script's own (CutsceneScript::process) */
 static void coop_fin_frame(void) {
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
@@ -922,6 +946,9 @@ static void coop_fin_frame(void) {
         coop_fin_fall(g_kuppa_script_frame, s == s_cutscene_ending_mario_land);
     if (s == s_cutscene_ending_mario_land_hold || s == s_cutscene_ending_mario_land_closeup)
         coop_fin_give(g_kuppa_script_frame, s == s_cutscene_ending_mario_land_closeup);
+    if (s == s_cutscene_ending_mario_to_peach && g_kuppa_script_frame < COOP_FIN_THERE && s_fin.ch[COOP_FIN_SIDE] == PLAYER_CHAR_WARIO &&
+        (p = coop_fin_who(COOP_FIN_SIDE)) != 0) /* (straight ahead) */
+        p->m_horz_speed = (p->m_pos.z - (COOP_FIN_THERE_Z << 12)) / (COOP_FIN_THERE - (int)g_kuppa_script_frame);
     if (s == s_cutscene_ending_peach_wakeup && g_kuppa_script_frame == COOP_FIN_BEHIND && (p = coop_fin_who(COOP_FIN_RIGHT)) != 0)
         p->m_pos.z += s_fin_own[s_fin.ch[COOP_FIN_RIGHT]].back << 12;
     if (s == s_cutscene_ending_kiss && s_fin.all) {
@@ -937,6 +964,7 @@ static void coop_fin_frame(void) {
     }
     if (s == s_cutscene_ending_cake_for_mario && g_kuppa_script_frame == 600) { /* (they are in) */
         coop_fin_scripts(!s_fin.toss);
+        COOP_FIN_YOSHI_FILE(PLAYER_ANIM_OP_WAIT) = s_fin_sits;
         coop_fin_quiet();
     }
     coop_fin_tell();

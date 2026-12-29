@@ -16,6 +16,29 @@ static void coop_jugem_pre(dActor_c *a) {
     if (((daC_Jugem_c *)a)->m_variant == 1 && g_players[0] != 0)
         g_closest_player_cache = g_players[0];
 }
+/* ---- a wing feather (G5 29/12, x83, with WP-K's w_cap.inc) ----
+   Mario's alone (question_block.cpp: a power flower for the others). Retail's behavior puffs it when its closest
+   player is not Mario and ends it at any player's touch: in a session another player nearer than Mario puffed it,
+   and a touch by one who is not Mario, or by another's copy, ended it here. From coop_world_dyn_hold (own, in a
+   session only: alone and in VS, retail's): its closest player ours if Mario, else another's Mario here, else
+   ours (its puff, as alone); a touch kept only if our Mario's (another's: on its own console, its GONE here) */
+#include "game/actors/item/wing_feather.h"
+extern "C" void coop_feather_pre(dActor_c *a) {
+    daPly_c *m = g_players[0];
+    u32 keep = 0;
+    int s;
+    if (m == 0 || g_game_mode == GAME_MODE_VS)
+        return;
+    if (m->create_param == PLAYER_CHAR_MARIO)
+        keep = m->unique_id;
+    else
+        for (s = 1; s < COOP_MAX_PLAYERS; s++) /* (a copy: its console's player in this level) */
+            if (g_players[s] != 0 && g_players[s]->create_param == PLAYER_CHAR_MARIO)
+                m = g_players[s];
+    g_closest_player_cache = m;
+    if (((daFeather_c *)a)->md_cc_ac_c.other_owner != keep)
+        ((daFeather_c *)a)->md_cc_ac_c.other_owner = 0;
+}
 /* ---- Dire, Dire Docks' whirlpool (issue #31) ----
    daWater_Tatumaki_c's drag reads closest_player() every frame (whoever is
    nearest is dragged) and calls kill_player() at the bottom: this console's
@@ -79,10 +102,11 @@ static void coop_whirlpool_pre(dActor_c *a) {
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
    cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the whirlpool
    0xf6 (coop_whirlpool_pre), the flower 0x132 (coop_flower_gate, FIXES.md
-   FLOWER), the star switch 0x0c (coop_star_switch_pre). Every other actor
+   FLOWER), the star switch 0x0c (coop_star_switch_pre), the wing feather 0x159
+   (coop_feather_pre, from coop_world_dyn_hold). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
 static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u | 1u << (PROFILE_KURIBO & 31), 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
-                               75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 0, 6u};
+                               75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 1u << (PROFILE_FEATHER & 31), 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
     for (i = 0; i < 12; i++)

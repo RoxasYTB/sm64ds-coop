@@ -759,8 +759,10 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
    member, bits 4-5: its aid) | 13-16 the next seq we want of each aid |
    17.. events (type, wid, its args), then snapshots (wid, len, bytes) */
 static u8 s_wstarve; /* (coop_world_out's blocks in a row with a snapshot picked, none out) */
+static u16 s_wqk; /* (x35 bis) the queue our last block's events came from: its first seq | its length << 8 (0xffff: none) */
 extern "C" void coop_world_out(u8 *blk) {
     int pos = COOP_WHDR, ne = 0, ns = 0, k, lim = COOP_WORLD_BLK;
+    u32 qk = (u32)s_w.q0 | (u32)s_w.qn << 8;
     const daPly_c *p = g_players[0];
     /* (WP-K 29/12, x35) the events first, the room all theirs: a birth's SPAWN and PLACE, 11 o each, sent again till
        acked (2 blocks), left no snapshot of ours out for 3 to 15 blocks at each break of a brick (its 3 coins, its
@@ -769,6 +771,14 @@ extern "C" void coop_world_out(u8 *blk) {
        After COOP_WSTARVE such blocks, the first pick's room kept: the events' tail a block later, their order kept */
     if (s_wstarve >= COOP_WSTARVE)
         lim -= s_w.snapLen[0];
+    /* (WP-K 29/12, x35 bis) the queue as our last block sent it, its events in it: none in this one, its room the
+       snapshots'. Each one went again in every block till acked (the link's way and back, 3 to 6 frames), a burst's
+       head taking all the room: a brick's break (its K_HIT, its 3 coins' SPAWN and PLACE, its KILL: 82 o, 3 blocks'
+       room) queued up to 0.9 s on asus, longer on Cassandra, one snapshot of ours out in COOP_WSTARVE + 1 blocks. A coin
+       that rolled off the ledge here stood on it there, 1 231 apart for 2.43 s (BOT-NAV's bob.4 2J, l66lean). Sent
+       every other block till acked now: none later (an ack or a new one sends at once), a lost block's a block later */
+    if (s_wqk == qk)
+        lim = 0;
     MI_CpuClear8(blk, COOP_WORLD_BLK);
     blk[0] = COOP_WMAGIC;
     blk[1] = s_w.s.ch;
@@ -789,6 +799,7 @@ extern "C" void coop_world_out(u8 *blk) {
         ne++;
         ST(1);
     }
+    s_wqk = (u16)(ne != 0 ? qk : 0xffff); /* (x35 bis) */
     k = coop_world_pkg_ride_out(blk + pos, COOP_WORLD_BLK - pos); /* (our player's place on it, the first snapshot: G6) */
     if (k > 0 && pos + k <= COOP_WORLD_BLK) {
         pos += k;

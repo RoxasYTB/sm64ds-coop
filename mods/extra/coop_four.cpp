@@ -576,6 +576,10 @@ extern "C" void coop_send_4(void) {
 #if COOP_LOG
             s_send_4_skip++;
 #endif
+#if COOP_NOLS /* (alone, the plan made still: else the numbers of the consoles gone stayed given, and
+                 Bowser's intro camera held its 45 frames for nobody, w_b1_body.inc coop_b1_planned) */
+            coop_sync_plan_make(&s_plan_4);
+#endif
             return;
         }
 #if !COOP_NOLS

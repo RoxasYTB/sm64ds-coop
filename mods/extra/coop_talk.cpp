@@ -124,9 +124,9 @@ static int coop_talk_ready(dActor_c *a, daPly_c *q) {
 #if !COOP_NOLS /* (no lockstep: coop_talk_truth's only) */
 static s32 s_talk_free_fs[4] = {-FX32_CONST(16), -FX32_CONST(16), -FX32_CONST(16), -FX32_CONST(16)}; /* the owner's last truth not in a talk */
 static s32 s_talk_last_fs[4];
-#endif
 static u8 s_talk_arms[4];              /* 1 + the record count the forced talk's first box waits from */
 static dActor_c *s_talk_arm_as[4];
+#endif
 /* coop_sync_fix, every truth with its speeds (tm, step: coop_sync_take_v's), before
    its hold: 1 = our run of the other player was put in the owner's talk.
    base: the other's closed-box count in the record of frame tf. */
@@ -271,12 +271,17 @@ extern "C" void coop_talk_koopa_free(void) {
 /* coop_talk_opened: the count a talker's box waits to move from (now: this
    frame's record), the forced talk's first one counted from its owner's. */
 extern "C" u8 coop_talk_base(daPly_c *p, u8 now) {
+#if COOP_NOLS /* (no lockstep: no forced talk, s_talk_arms was coop_talk_truth's) */
+    (void)p;
+    return now;
+#else
     int sl = p->m_player_no & 3;
     u8 b = s_talk_arms[sl];
     if (b == 0 || sl == 0 || p != g_players[sl])
         return now;
     s_talk_arms[sl] = 0;
     return (dActor_c *)(void *)p->m_talk_actor == s_talk_arm_as[sl] ? (u8)(b - 1) : now;
+#endif
 }
 
 /* its talk cylinder met q (dCc_c::process's talk bit), read by its idle */
@@ -291,8 +296,10 @@ static s32 s_talk_look[3], s_talk_pos[3]; /* (plain words: a static FxVec3 regis
 static u32 s_talk_hold;
 static u8 s_talk_view;
 static struct dFdBrightness_c *s_talk_fd; /* (g_transition_fader) */
+#if !COOP_NOLS /* (no lockstep: the Buddy is WP-T's, w_talk.inc) */
 static daRedBombhei_c *s_talk_park;
 static u8 s_talk_park_step;
+#endif
 static void coop_talk_guard(void) {
     dCamera_c *c = g_camera;
     if (c == 0 || s_talk_camera != 0)
@@ -323,13 +330,16 @@ extern "C" void coop_talk_after(void) {
         if (s_talk_view) /* (hold_for_script's end_cannon_view_wipe dropped our circle) */
             g_transition_fader = s_talk_fd;
     }
+#if !COOP_NOLS
     if (s_talk_park != 0) {
         if (s_talk_park->m_cutscene_step == TK_PARK)
             s_talk_park->m_cutscene_step = s_talk_park_step;
         s_talk_park = 0;
     }
+#endif
 }
 
+#if !COOP_NOLS /* (no lockstep: the Buddy is WP-T's, w_talk.inc; coop_talk_npc never comes here) */
 /* The Buddy's cannon scene (state 2). */
 static daRedBombhei_c *s_talk_cs; /* the scene whose steps the count below times */
 static u8 s_talk_base, s_talk_sent;
@@ -397,6 +407,7 @@ static int coop_talk_buddy(daRedBombhei_c *b, daPly_c *q, int start) {
     b->m_cutscene_step = TK_PARK;
     return 1;
 }
+#endif
 
 /* coop_sync_own_run, before the update of an actor of ours (in a session):
    1 = coop_talk_after after it. */
@@ -416,7 +427,9 @@ extern "C" int coop_talk_npc(dActor_c *a) {
     for (sl = 1; sl < 4 && q == 0; sl++) { /* the other player in this NPC's talk (else the first one here) */
         daPly_c *c = g_players[sl];
         if (c != 0 && ((dActor_c *)(void *)c->m_talk_actor == a ||
+#if !COOP_NOLS
                        (a->actor_id_value == TK_BUDDY && ((daRedBombhei_c *)a)->m_talk_player == c) ||
+#endif
                        (a->actor_id_value == TK_KING && ((daBombking_c *)a)->m_talking_player == c)))
             q = c;
     }
@@ -427,8 +440,10 @@ extern "C" int coop_talk_npc(dActor_c *a) {
     talk = coop_talk_talking(q) && (dActor_c *)(void *)q->m_talk_actor == a;
     start = talk && q->m_state_step == 0; /* in its talk, the NPC not yet (coop_talk_truth) */
     switch (a->actor_id_value) {
+#if !COOP_NOLS /* (no lockstep: the Buddy and Toad are WP-T's, coop_wtalk_npc above) */
     case TK_BUDDY:
         return coop_talk_buddy((daRedBombhei_c *)a, q, start);
+#endif
     case TK_KANBAN:
         if (start && ((daObjKanban_c *)a)->m_talking_player == 0)
             coop_talk_poke(&((daObjKanban_c *)a)->md_cc_ac_pos_c, q);
@@ -437,10 +452,12 @@ extern "C" int coop_talk_npc(dActor_c *a) {
         if (start && ((daObjTatefuda_c *)a)->m_state == daObjTatefuda_c::STATE_IDLE)
             coop_talk_poke(&((daObjTatefuda_c *)a)->md_cc_ac_c, q);
         return 0;
+#if !COOP_NOLS
     case TK_TOAD:
         if (start && ((daKinopio_c *)a)->m_state == 0)
             coop_talk_poke(&((daKinopio_c *)a)->m_collider, q);
         return 0;
+#endif
     case TK_KING: {
         daBombking_c *k = (daBombking_c *)a;
         if (start && k->m_intro_talked == 0)

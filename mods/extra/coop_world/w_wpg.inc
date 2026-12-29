@@ -271,7 +271,7 @@ static void coop_wg_frame_others(void) {
         }
         {
             daHolhei_c *h = (daHolhei_c *)a;
-            if (!r->thrown && h->m_state == &s_lift_loop_state && h->m_state_timer <= 1) {
+            if (!r->thrown && h->m_held == 0 && h->m_state == &s_lift_loop_state && h->m_state_timer <= 1) { /* (our own grab's spin: its own, the two at once, COOP_WG_GRAB) */
                 h->m_state_timer = 2; /* (spinning till its victim's throw comes) */
                 WGST(12);
             }

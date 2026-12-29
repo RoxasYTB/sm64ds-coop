@@ -300,7 +300,8 @@ static void coop_vblank_pace(void) {
 #if !COOP_NOLS
         s_vblank_catch = 0; /* (no catch-up wake here: the next frame's commit would hide this one's) */
 #endif
-        coop_early_wake_commit();
+        if (g_graph_callback == (void *)&s_stage_graph_callback) /* (else the error screen's since: not the level's planes over it) */
+            coop_early_wake_commit();
     }
 #endif
 #if COOP_LOG

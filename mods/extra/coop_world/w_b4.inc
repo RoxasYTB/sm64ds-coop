@@ -54,6 +54,7 @@
 #include "nitro/fx/fx_trigonometry.h"
 
 extern daPly_c *g_closest_player_cache;             /* closest_player's answer, this actor */
+extern "C" int coop_ply_vulnerable(daPly_c *p);     /* (cc.inc: daPly_c::is_vulnerable, hurt()'s first test) */
 extern "C++" void play_bank3_sound_at_position(unsigned int a, const FxVec3 *b);
 extern daKing_Donketu_c::MachineState s_king_donketu_intro_talk_state, s_intro_talk_end_state,
         s_king_donketu_chase_state, s_turn_to_spawn_state, s_hit_reaction_state, s_knocked_off_edge_state,
@@ -416,6 +417,7 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
     daPly_c *me = g_players[0];
     s32 st0 = t.m_state, ds0 = o->m_death_state;
     int mine = me != 0 && o->md_cc_ac_c.other_owner == me->unique_id;
+    int lit = mine && coop_ply_vulnerable(me); /* (x23) its bump's flash: hurt()'s answer, as it is before it */
     u8 arg[8];
     o->check_mario_collision();
     if (!mine)
@@ -439,7 +441,11 @@ static void coop_b4_ots_contact(daOts_c *o, CoopWid w, int code) {
         return;
     coop_b4_ots_by(o, s_w.s.me & 3);
     arg[0] = (u8)code;
-    arg[1] = (u8)(coop_b4_ots_anim(o) == B4_OTS_WALK ? 1 : 0);
+    /* (G5 29/12, x23) bit 1: no flash. Its walk's two (bully_base.cpp's check_mario_collision): on a shell, its
+       flash always; a bump, its flash only if our player was hurt (not if invincible, already hurt, a cap's power).
+       Without, ours flashed and theirs never (LLL 2 2J, BOT-NAV's l66 034220: 246 at Luigi's alone 1.3 s, his bump
+       by one of the Big Bully's three, at Mario's alone twice 0.5 s) */
+    arg[1] = (u8)(coop_b4_ots_anim(o) == B4_OTS_WALK ? 1 | (!lit && !me->is_on_shell()) << 1 : 0);
     arg[2] = (u8)((u16)o->m_prev_angle.y >> 8);
     arg[3] = (u8)((u32)o->m_horz_speed >> 12);
     coop_w_put16(arg + 4, (u32)(o->m_pos.x >> 12));
@@ -596,7 +602,7 @@ static int coop_b4_knock_in(daOts_c *o, const CoopWorldEv *e) {
         o->m_state_timer = 0;
         r = 1;
     }
-    if (!(e->arg[1] & 1) && by != 0)
+    if (!(e->arg[1] & 2) && by != 0) /* (its hitter's flash, B4_KNOCK's bit 1: an attack's always, its walk's told) */
         o->spawn_hit_particles((char *)by);
     o->play_hit_sound();
     if (e->arg[1] & 1)

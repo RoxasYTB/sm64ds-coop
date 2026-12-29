@@ -222,6 +222,12 @@ static void coop_wg_victim(void) {
 }
 
 /* ---- the others' grabs ---- */
+/* (dead, l69) the Chuckya's class code (its event and its take with coop_wg_r, its put) in OV062, its bank's
+   (chuckya.cpp; stage_scene.cpp s_level_actor_banks, bank 0 at 1), loaded and dropped with every Chuckya: the core
+   calls a class only with one of its objects here (coop_w_snap_in, its events, dyn.inc's put), so OV062 is in.
+   Code only (tools/fast_mod_build.py OV_SECTIONS): s_wgr and s_wgv stay resident */
+#pragma define_section coop_ov062 ".coop_ov062" ".coop_ov062_bss" RWX
+#pragma section coop_ov062 begin
 static struct CoopWgR *coop_wg_r(CoopWid w, int aid, int make) {
     int k, free = -1;
     for (k = 0; k < COOP_WG_N; k++) {
@@ -241,6 +247,7 @@ static struct CoopWgR *coop_wg_r(CoopWid w, int aid, int make) {
     s_wgr[free].n = 0;
     return &s_wgr[free];
 }
+#pragma section coop_ov062 end
 static void coop_wg_frame_others(void) {
     int k;
     for (k = 0; k < COOP_WG_N; k++) {
@@ -272,6 +279,7 @@ static void coop_wg_frame_others(void) {
     }
 }
 /* a COOP_WEV_CLASS about a Chuckya */
+#pragma section coop_ov062 begin
 static void coop_wg_holhei_event(dActor_c *a, const CoopWorldEv *e) {
     daHolhei_c *h = (daHolhei_c *)a;
     daPly_c *me = g_players[0];
@@ -336,6 +344,7 @@ static void coop_wg_holhei_event(dActor_c *a, const CoopWorldEv *e) {
         return;
     }
 }
+#pragma section coop_ov062 end
 
 /* ---- snapshots ---- */
 /* the walkers' place (coop_world_take_pos), its heading kept: these actors move by m_prev_angle,
@@ -359,6 +368,7 @@ static void coop_wg_take_pos(dActor_c *a, const u8 *d, s32 age) {
     a->m_prev_angle.y = a->m_angle.y;
 }
 /* a Chuckya's: its place and its grab state (12 bytes) */
+#pragma section coop_ov062 begin
 static void coop_wg_holhei_put(const dActor_c *a, u8 *d) {
     coop_world_put_pos(a, d);
     d[11] = (u8)coop_wg_st((const daHolhei_c *)a);
@@ -388,6 +398,7 @@ static void coop_wg_holhei_take(dActor_c *a, const u8 *d, s32 age) {
     if (h->m_state == &s_walk_state)
         h->m_target_ang_y = ang; /* (its heading, not our own walk's pick) */
 }
+#pragma section coop_ov062 end
 
 static s8 s_wg_level = -2; /* the level s_wgv and s_wgr are of (their wids are its death ids) */
 static void coop_wg_frame(void) {

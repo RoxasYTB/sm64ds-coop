@@ -333,6 +333,12 @@ static char *const s_g7a_mole_fn[COOP_G7A_MOLE_HOOKS] = {_ZN11daChoropu_c9pass_t
 /* their first words, as built: stmdb sp!, {r4, r5, lr} twice, stmdb sp!, {r4, lr} */
 static const u32 s_g7a_mole_w0[COOP_G7A_MOLE_HOOKS] = {0xe92d4030u, 0xe92d4030u, 0xe92d4010u};
 static u32 s_g7a_mole_t[COOP_G7A_MOLE_HOOKS][4]; /* (as coop_g7a_hook's: mov r12, #k; b the common; its first word; b on) */
+/* (dead, l69) from here to coop_g7a_mole_event, in OV080, the moles' bank (monty_mole.cpp; stage_scene.cpp
+   s_level_actor_banks, bank 2 at 4), loaded and dropped with every mole: coop_g7a_mole_go is reached only from
+   ov080's own code (its hooks, coop_g7a_mole_hooks, put again at each load), the event only with a mole here (the
+   core's). Code only (tools/fast_mod_build.py OV_SECTIONS): the hooks' tables above stay resident */
+#pragma define_section coop_ov080 ".coop_ov080" ".coop_ov080_bss" RWX
+#pragma section coop_ov080 begin
 /* a mole's move: its state and its animation, as update_emerge's end sets them */
 static void coop_g7a_mole_do(daChoropu_c *m, int st) {
     AnimationFileRef *f = st == da_choropu_st_throw_rock ? &g_choropu_throw_animation_file
@@ -431,6 +437,7 @@ static void coop_g7a_mole_event(dActor_c *a, const CoopWorldEv *ev) {
         COOP_G7A_MOLE_WAIT(m) = 0;
     }
 }
+#pragma section coop_ov080 end
 #pragma thumb off /* (the hooks' way in: ARM, as w_g7a.inc's: a C call on to the Thumb code) */
 extern "C" u32 coop_g7a_mole_route(const u32 *regs, u32 k) {
     return coop_g7a_mole_go((daChoropu_c *)regs[0], k);

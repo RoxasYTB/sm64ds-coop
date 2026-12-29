@@ -694,7 +694,9 @@ OV_SECTIONS = (("OV075", ".coop_rmui", "        . = ALIGN(32);\n        OV075_BS
                ("OV007", ".coop_ov007", "        . = ALIGN(32);\n        OV007_BSS_START = .;"),
                ("OV078", ".coop_ov078", "        . = ALIGN(32);\n        OV078_BSS_START = .;"),
                ("OV090", ".coop_ov090", "        . = ALIGN(32);\n        OV090_BSS_START = .;"),
-               ("OV094", ".coop_ov094", "        . = ALIGN(32);\n        OV094_BSS_START = .;"))
+               ("OV094", ".coop_ov094", "        . = ALIGN(32);\n        OV094_BSS_START = .;"),
+               ("OV062", ".coop_ov062", "        . = ALIGN(32);\n        OV062_BSS_START = .;"),  # (dead, l69: the Chuckya's)
+               ("OV080", ".coop_ov080", "        . = ALIGN(32);\n        OV080_BSS_START = .;"))  # (the Monty Moles')
 
 
 def ov075_final(text):

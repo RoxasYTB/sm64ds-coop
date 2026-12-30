@@ -1077,11 +1077,12 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    pole and the wings heard at the copies): 24 and 32.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32.
-   12 less in both for l75's bytes before _dadd (the events' queue; l74 had _dadd at 16): 12 and 20. */
+   12 less in both for l75's bytes before _dadd (the events' queue; l74 had _dadd at 16): 12 and 20.
+   4 more in both for l76's bytes before _dadd (the hurt stars, the flips, King Whomp's steps): 16 and 24. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

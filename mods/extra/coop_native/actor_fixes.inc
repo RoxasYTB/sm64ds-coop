@@ -1414,6 +1414,8 @@ extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's,
     if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
         s_fxev |= (u8)bits;
 }
+static u8 s_stuck; /* (coop_echo_stuck: bit aid, gone in; bit aid + 4, popped out) */
+extern daPly_c::MachineState st_stuck_in_ground;
 static u8 s_mwAir; /* (coop_echo_metal: bit aid, in the air there last frame) */
 #pragma section coop_ov002 begin /* (l69: its one caller is player_states.cpp, OV002's) */
 extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
@@ -1445,6 +1447,27 @@ static void coop_echo_metal(daPly_c *p, u32 aid, u32 st) {
             p->m_pos.x, p->m_pos.y + (m ? FX32_CONST(25) : FX32_CONST(50)), p->m_pos.z);
     }
 }
+/* (30/12, x215: CCM 4 and SSL 4 2J) a copy stuck in the snow or the sand (st_stuck_in_ground): its burst as it goes in
+   and as it pops out (st_stuck_in_ground_main's, its end animation at s_stuck_in_ground_pop_out_frames), its owner's
+   console alone made them. Its kind its level's, as its owner's m_state_arg there. Its sounds: its owner's own */
+static void coop_echo_stuck(daPly_c *p, u32 aid, const CoopLinkStepOwn *t) {
+    u32 b = 1u << (aid & 3), s = s_stuck, was = s, an = t->anim, arg;
+    if (t->st != (u32)&st_stuck_in_ground) {
+        s_stuck = (u8)(s & ~(b | b << 4));
+        return;
+    }
+    s |= b;
+    if ((an == PLAYER_ANIM_SDROP_LEG_END && t->afr >= 40 << 4) || (an == PLAYER_ANIM_SDROP_HEAD_END && t->afr >= 30 << 4) ||
+        (an == PLAYER_ANIM_SDROP_HIP_END && t->afr >= 36 << 4))
+        s |= b << 4;
+    if (s == was)
+        return;
+    s_stuck = (u8)s;
+    arg = p->m_state_arg;
+    p->m_state_arg = g_current_sublevel == SUBLEVEL_DESERT_LAND ? 1 : g_current_sublevel == SUBLEVEL_RAINBOW_MARIO ? 2 : 0;
+    p->spawn_stuck_in_ground_particles();
+    p->m_state_arg = (u8)arg;
+}
 #pragma section coop_ov002 end
 extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
     if (s_echo)
@@ -1464,9 +1487,16 @@ extern "C" void coop_mega_dive_mine(u32 id, const FxVec3 &v) {
    wbt_interface.cpp's as a session sends no CoopFx), ours marked; a copy's by its owner's word (coop_fx_echo). The
    three in Thumb, as wbt_interface.cpp's coop_new_bubble was: player_states.cpp's calls by BLX, no veneer */
 extern "C++" u32 coop_bubble_mine(const FxVec3 &v) {
-    if (g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
+    /* (30/12, x216) marked only in a call that made one, as the dust's (x156): its emitter's count goes from call to call,
+       every swimmer's here in it, so a short dive's one bubble came at its owner's alone (JRB 7 2J, Sunshine 2J) */
+    dPa_c *pa = g_particle_control;
+    s16 was = pa->m_bubble_callback.value;
+    u32 id = ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
+    dPa_c::level_c::LevelEmitter *em = pa->m_level.find_emitter(id);
+    if (g_active_player_slot == 0 && em != 0 && em->m_emitter->callback_value <= was) /* (ours: not a copy's own code, the
+                                                                                         credits' players') */
         s_fxev |= COOP_FXEV_BUBBLE;
-    return ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
+    return id;
 }
 /* (a copy's bubble, its owner's word: coop_fx_echo's) At its head, 30 under its water at least, as its owner's head
    was. Its head here a little higher than its owner's near the surface (each console's own lead and bob) put it out
@@ -1476,7 +1506,16 @@ extern "C" void coop_echo_bubble(const VecFx32 *v) {
     fx32 y = g_water_height - FX32_CONST(30); /* (its slot's, in place for its update: coop_water_height_in) */
     if (v->y < y)
         y = v->y;
-    ParticleFx::EffectSystem::new_bubble(v->x, y, v->z);
+    {   /* (x216) one, whatever the count here, the count left as it was */
+        dPa_c *pa = g_particle_control;
+        dPa_c::level_c::LevelEmitter *em = pa->m_level.find_emitter(pa->m_bubble_system_id);
+        s16 was = pa->m_bubble_callback.value, c = em != 0 ? em->m_emitter->callback_value : 0;
+        pa->m_bubble_callback.value = 0xfff;
+        ParticleFx::EffectSystem::new_bubble(v->x, y, v->z);
+        pa->m_bubble_callback.value = was;
+        if (em != 0)
+            em->m_emitter->callback_value = c;
+    }
 }
 static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
     u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
@@ -1678,6 +1717,7 @@ int coop_puppet_behavior(daPly_c *p) {
                 p->m_pos.y = y;
             }
             coop_echo_metal(p, pm->aid, t->st);
+            coop_echo_stuck(p, pm->aid, t); /* (its burst in and out of the snow or the sand) */
             coop_echo_leaves(p, t); /* (its leaves down a tree) */
             e = s_echo; /* (its owner's, again) */
             /* (where its owner made them, its truth's place: the same on every console. Not its copy's, each its own

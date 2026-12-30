@@ -36,9 +36,6 @@
    member here stands on it (its newest record's floor). */
 #pragma push
 #pragma thumb on
-#include "game/actors/object/flamethrower.h"
-#define COOP_WCLK_RR_FLAME 120 /* (daObjFlamethrower_c's cycle: PHASE_FRAMES on, as many off) */
-#define COOP_WCLK_RR_FLAMES 11 /* (its flames on at most: RR's 12 segments less one) */
 #if COOP_DEBUG
 u32 g_coop_wclk_rr[3]; /* (the lab's) turntables jumped, flamethrowers jumped, their updates jumped */
 #define COOP_WCLK_RRS(i, n) (g_coop_wclk_rr[i] += (u32)(n))
@@ -64,30 +61,12 @@ static s32 coop_lv28_wclk_rr_clk(dActor_c *a, int op, s32 e, int n) {
         a->m_prev_angle.y = (s16)(a->m_prev_angle.y + e * a->m_prev_angle.z);
         a->m_angle.y = a->m_prev_angle.y;
         COOP_WCLK_RRS(0, 1);
-    } else if (p == PROFILE_OBJ_FLAMETHROWER) {
-        daObjFlamethrower_c *f = (daObjFlamethrower_c *)a;
-        u32 u;
-        if (op == COOP_LV_CLK_CAN)
-            return 1;
-        if (coop_wclk_tick(a) == 0)
-            return 0; /* (its first update not run yet: replayed first) */
-        /* its tick then's: update t (from 1) sets it on (u = (t - 1) % 120 below 60) or off, its timer
-           down from 60, its flames one more on (11 at most), one less off (daObjFlamethrower_c::behavior) */
-        u = (coop_wclk_tick(a) + (u32)e - 1) % COOP_WCLK_RR_FLAME;
-        f->m_state = (u8)(u < COOP_WCLK_RR_FLAME / 2);
-        if (u >= COOP_WCLK_RR_FLAME / 2)
-            u -= COOP_WCLK_RR_FLAME / 2;
-        f->m_timer = (u16)(COOP_WCLK_RR_FLAME / 2 - u);
-        f->m_active_flames = (u8)(f->m_state ? (u < COOP_WCLK_RR_FLAMES ? u : COOP_WCLK_RR_FLAMES)
-                                             : (u < COOP_WCLK_RR_FLAMES ? COOP_WCLK_RR_FLAMES - u : 0));
-        COOP_WCLK_RRS(1, 1);
     } else {
-        return coop_lv28_wclk_per_clk(a, op, e, n); /* (30/12, x219: its wings, swings, arms and lifts) */
+        return coop_lv28_wclk_per_clk(a, op, e, n); /* (30/12, x219: its wings, swings, arms, lifts and flames, their whole
+                                                         rounds: RR's others too now, the rest of a flame's not kept waiting) */
     }
     coop_wclk_tick_set(a, coop_wclk_tick(a) + (u32)e);
     COOP_WCLK_RRS(2, e);
     return e;
 }
-#undef COOP_WCLK_RR_FLAME
-#undef COOP_WCLK_RR_FLAMES
 #pragma pop

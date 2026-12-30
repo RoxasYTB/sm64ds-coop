@@ -834,6 +834,8 @@ extern "C" void coop_wclk_frame(void) {
 #define COOP_WCN_LV 37
 #define COOP_WCN_NUM 37
 #pragma section coop_lv37 begin
+#include "coop_world/w_clock_per.inc" /* (30/12, x219) */
+#define COOP_WCN_CLK coop_lv37_wclk_per_clk
 #include "coop_world/w_clock_net.inc"
 #pragma section coop_lv37 end
 #undef COOP_WCN_LV
@@ -841,6 +843,8 @@ extern "C" void coop_wclk_frame(void) {
 #define COOP_WCN_LV 39
 #define COOP_WCN_NUM 39
 #pragma section coop_lv39 begin
+#include "coop_world/w_clock_per.inc" /* (30/12, x219) */
+#define COOP_WCN_CLK coop_lv39_wclk_per_clk
 #include "coop_world/w_clock_net.inc"
 #pragma section coop_lv39 end
 #undef COOP_WCN_LV

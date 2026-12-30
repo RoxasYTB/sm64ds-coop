@@ -10,7 +10,9 @@
    turning platforms' angle 1 024 updates a turn, its turning bridge 1 122 (its stops with it).
    RR: its two lifts 2 x (80 + 14); its wings 64 (m_frame << 10); its swings 256 (from 45 degrees at rest, + or - 4 a
    frame of a frame); its arms' angle alone, at their speed: 512.
-   The Dark World (10.5 s, its flames 60 on, 60 off).
+   The Dark World (10.5 s): 4 x 60, 256, 2 x (69 + 14), its flames 60 on, 60 off; the Fire Sea (22.9 s): 256, 255 moves
+   and two rests of 59 with one between, 2 x (150 + 14), 2 x (60 + 14), 258 up and 258 down (its sines' sums nil,
+   computed over a round); the Sky: 256, 2 x (80 + 14), 2 x (78 + 14), its turntables' angle at their speed, any gap.
    SSL: its Tox Boxes' moves, 8 updates a roll, 21 a stop: 24 rolls and 27 stops, 16 and 18, 16 and 19 (not one along a
    path, m_move_kind 3, nor one knocked away: m_move_dir past 5). The net cannot copy those (COOP_WCLK_ASKW). */
 #define WCN_P(lv, x) coop_lv##lv##_wclk_##x /* (w_clock_net.inc's, included next: its own again there) */
@@ -21,10 +23,19 @@
                               (p) == PROFILE_BK_UKISIMA ? 1024u : (p) == PROFILE_BK_ROTEBAR ? 1122u : 0u)
 #elif COOP_WCN_NUM == 28
 #define COOP_WCP_ROUND(a, p) ((p) == PROFILE_RC_HANE ? 64u : (p) == PROFILE_RC_BURANKO ? 256u : \
-                              (p) == PROFILE_RC_RIFT01 ? 188u : (p) == PROFILE_RC_GURUGURU ? 512u : 0u)
+                              (p) == PROFILE_RC_RIFT01 ? 188u : (p) == PROFILE_RC_GURUGURU ? 512u : \
+                              (p) == PROFILE_OBJ_FLAMETHROWER ? 120u : 0u)
 #elif COOP_WCN_NUM == 35
 #define COOP_WCP_ROUND(a, p) ((p) == PROFILE_KM1_UKISHIMA ? 240u : (p) == PROFILE_KM1_KURUMAJIKU ? 256u : \
                               (p) == PROFILE_KM1_DERU ? 166u : (p) == PROFILE_OBJ_FLAMETHROWER ? 120u : 0u)
+#elif COOP_WCN_NUM == 37
+#define COOP_WCP_ROUND(a, p) ((p) == PROFILE_KM2_AMI_BOU ? 256u : (p) == PROFILE_KM2_UKISHIMA ? 374u : \
+                              (p) == PROFILE_KM2_RIFUT02 ? 328u : (p) == PROFILE_KM2_RIFUT01 ? 148u : \
+                              (p) == PROFILE_KM2_NOBIRU ? 516u : (p) == PROFILE_OBJ_FLAMETHROWER ? 120u : 0u)
+#elif COOP_WCN_NUM == 39
+#define COOP_WCP_TURN(p) ((p) == 156 /* KM3_KAITENDAI */)
+#define COOP_WCP_ROUND(a, p) ((p) == PROFILE_KM3_KURUMAJIKU ? 256u : (p) == PROFILE_KM3_DERU01 ? 188u : \
+                              (p) == PROFILE_KM3_DERU02 ? 184u : (p) == PROFILE_OBJ_FLAMETHROWER ? 120u : 0u)
 #else
 #include "game/actors/enemy/tox_box.h"
 static u32 WCN(tox)(const daOnms_c *a) {
@@ -40,6 +51,18 @@ static s32 WCN(per_clk)(dActor_c *a, int op, s32 e, int n) {
     (void)n;
     if (op == COOP_LV_CLK_SEE)
         return 0;
+#ifdef COOP_WCP_TURN
+    if (COOP_WCP_TURN(p)) { /* (as RR's, w_clock_rr.inc) */
+        if (op == COOP_LV_CLK_CAN)
+            return 1;
+        if (e <= 0)
+            return 0;
+        a->m_prev_angle.y = (s16)(a->m_prev_angle.y + e * a->m_prev_angle.z);
+        a->m_angle.y = a->m_prev_angle.y;
+        coop_wclk_tick_set(a, coop_wclk_tick(a) + (u32)e);
+        return e;
+    }
+#endif
     r = COOP_WCP_ROUND(a, p);
     if (r == 0 || op == COOP_LV_CLK_CAN)
         return r != 0;
@@ -52,6 +75,7 @@ static s32 WCN(per_clk)(dActor_c *a, int op, s32 e, int n) {
 }
 #pragma pop
 #undef COOP_WCP_ROUND
+#undef COOP_WCP_TURN
 #undef WCN
 #undef WCN_P
 #undef WCN_Q

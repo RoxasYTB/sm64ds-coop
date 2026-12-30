@@ -28,6 +28,9 @@ static void coop_cap_player_hooks(void) {
     coop_hook(_ZN7daPly_c10has_no_capEv, (void *)&coop_has_no_cap, 0);
     coop_hook(_ZN7daPly_c17is_collecting_capEv, (void *)&coop_is_collecting_cap, 0);
     coop_hook(_ZN7daPly_c11take_damageEii, (void *)&coop_take_damage, s_take_damage_t);
+#if COOP_NOLS
+    coop_g7a_hooks(); /* the effect functions do nothing on a puppet (coop_world/w_g7a.inc) */
+#endif
 }
 static void coop_cap_hooks(void) {
     coop_hook(_ZN9SaveImage19has_player_lost_capEv, (void *)&coop_cap_has_lost, 0);
@@ -47,7 +50,7 @@ static void coop_boss_hooks(void) {
     coop_hook(_ZN8dActor_c16dist_to_c_playerEv, (void *)&coop_dist_to_c, 0);
     coop_hook(_ZN8dActor_c25closest_non_vanish_playerEv, (void *)&coop_closest_non_vanish, 0);
     coop_hook((void *)&camera_ease_out_toward, (void *)&coop_camera_ease, s_camera_ease_t);
-    coop_hook((void *)&dCc_c::process, (void *)&coop_collision_process, 0);
+    coop_hook((void *)&dCc_c::process, (void *)&coop_collision_process_a, 0); /* (one word: an ARM way in) */
     coop_hook((void *)&dExtShadowModel_c::render_all, (void *)&coop_shadow_render_all, 0);
     coop_hook(_ZN8dActor_c22drop_shadow_rad_heightER17dExtShadowModel_cR6Mat4x3iih, (void *)&coop_drop_shadow_rh, 0);
     coop_hook(_ZN8dActor_c21drop_shadow_scale_xyzER17dExtShadowModel_cR6Mat4x3iiih, (void *)&coop_drop_shadow_xyz, 0);
@@ -136,12 +139,9 @@ extern "C" void coop_intro_aid(void) {
     else
         g_link_local_player_id = 0;
 }
-static void coop_loading_scene_beep(void); /* (the end of this file) */
+static void coop_entry_voice_up(dScEntry_c *s, u8 *prm); /* (ov075) */
 static void coop_entry_voice(dScEntry_c *s) {
     u8 *prm = (u8 *)NNS_SndArcGetSeqArcParam(2, 290);
-    int c, i, ok;
-    u32 n;
-    coop_loading_scene_beep();
     if (s == 0) {
         if (s_voice_mute != 0 && prm != 0)
             prm[2] = (u8)(s_voice_mute - 1);
@@ -153,6 +153,13 @@ static void coop_entry_voice(dScEntry_c *s) {
         }
         return;
     }
+    coop_entry_voice_up(s, prm);
+}
+/* the lobby's part (ov075: the ENTRY scene alive) */
+#pragma section coop_rmui begin
+static void coop_entry_voice_up(dScEntry_c *s, u8 *prm) {
+    int c, i, ok;
+    u32 n;
     if (s != s_voice_scene) {
         s_voice_scene = s;
         s_voice_tried = 0;
@@ -188,27 +195,6 @@ static void coop_entry_voice(dScEntry_c *s) {
             Audio::play2_d(1, 33 + 64 * c);
     }
 }
-
-/* The guest's "LOADING GAME DATA..." (dScMB_c, scene 0x168, link mode 2:
-   coop_guest_wait_link) with the lobby's waiting beep. dScMB_c plays no loop of
-   its own (only 0x11f, NCS_SE_BTL_FINISH_DOWNLOAD, with its fade to the
-   lobby); the beep is dScEntry_c::update_recruit's: sound_play_if_not_active(h,
-   2, 0x11c) every frame, NCS_SE_BTL_CONNECTING (NCS_SEQARC_SYSTEM, bank
-   NCS_BANK_SE_SYSTEM on NCS_WAVE_RESIDENT: all in the static group, so no
-   group to load, and no music). The sound registry (g_sound_registry) keeps
-   a sound only while it is asked for again before each frame's sweep
-   (sound_update, snd_reg_table_sweep), so asking every frame here loops it, and
-   it stops once the guest leaves link mode 2 for the lobby (coop_guest_wait_link
-   drops to 0 as the scene starts its fade and chime) or the scene is gone
-   (dScene_c::before_cleanup_resources clears the registry). */
-int sound_play_if_not_active(int handle, int bank, int id, short arg);
-extern "C" int link_get_mode(void); /* the link mode */
-static int s_loading_scene_beep;
-static void coop_loading_scene_beep(void) {
-    fBase_c *sc = g_current_scene;
-    if (sc == 0 || sc->actor_id_value != PROFILE_MULTIBOOT || link_get_mode() != 2 || !coop_is_active() || coop_is_host()) {
-        s_loading_scene_beep = 0;
-        return;
-    }
-    s_loading_scene_beep = sound_play_if_not_active(s_loading_scene_beep, 2, 284, 0);
-}
+#pragma section coop_rmui end
+/* (dead: the guest's "LOADING GAME DATA..." beep removed. dScMB_c is a Download Play child's boot
+   only (dScene_c::prepare_to_spawn_boot), and since the rooms (1.3.8) no guest goes there: talks_bosses.inc) */

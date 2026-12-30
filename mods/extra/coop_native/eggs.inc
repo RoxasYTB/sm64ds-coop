@@ -14,7 +14,14 @@ extern u32 s_particle_pal_vram_low_cursor, s_particle_pal_vram_high_cursor; /* (
 unsigned int vram_alloc_palette_from_end(const void *src, unsigned int size); /* palette VRAM, from the top */
 static struct { BMDFile *file; u32 pid; u32 vram; u8 k; } s_red_palette[24]; /* (k: the colour, 1-3: three colours with 4 players) */
 static u8 s_red_palette_n;
-static u16 s_red_buffer[256];
+/* the red palette's colours (coop_red_palette: made, flushed and copied to VRAM in the call) and icons.inc's 32x32
+   icon pixels (coop_minimap_compose: made and put in OBJ VRAM in the call), both of the main thread, neither calling
+   the other: one block for both (two would take 512 bytes more) */
+static union {
+    u16 red[256];
+    u8 px[32 * 32];
+} s_scratch __attribute__((aligned(4)));
+#define s_red_buffer s_scratch.red
 static void coop_egg_reset(void) { s_red_palette_n = 0; }
 /* Yoshi's egg (one at most: it eats only with none held), as the game carries
    it to the next level (daPly_c::behavior): its m_param_high, 0 = none. */
@@ -48,6 +55,9 @@ static void coop_eggs_give(daPly_c *p, u8 egg) {
     if (p == 0 || p->m_held_obj_queue == 0)
         return;
     coop_eggs_drop(p);
+#if COOP_NOLS
+    egg &= 3; /* (a copy pays nothing: its owner's coins and star are born there, coop_world/w_wpy.inc) */
+#endif
     if (egg == 0 || (p->create_param & PLAYER_PARAM_CHAR_MASK) != 3)
         return;
     p->m_egg_params = egg;
@@ -58,6 +68,10 @@ static void coop_eggs_give(daPly_c *p, u8 egg) {
     }
     coop_log(61, s_sync.F, egg, 0);
 }
+#if COOP_NOLS
+/* (coop_world/w_wpy.inc) a member's new egg, behind its puppet: the one there before goes */
+extern "C" void coop_eggs_lay(daPly_c *p, u8 egg) { coop_eggs_give(p, egg); }
+#endif
 #include "engine/file/shared_file_ref.h"
 #include "nitro/os/os_cache_ops.h"
 extern "C" void *load_file(int handle);

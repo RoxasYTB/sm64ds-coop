@@ -34,8 +34,11 @@ static void coop_object_size(const OamEntry *a, int *w, int *h) {
 /* The story sheet's player icons, kept here (the VS sheet holds the sub OBJ
    tiles): heads r4-7 c0-11 (48 tiles), caps worn by another r0-3 c9-17 (36),
    no-cap hairs r4-5 c18-27 (20). */
-static u16 s_minimap_story[104 * 16];
-static u8 s_minimap_story_ok;
+extern "C" {
+u16 s_minimap_story[104 * 16] __attribute__((aligned(32))); /* (coop_error.cpp's line too: no map under its screen, the next
+                                                              level loads them again) */
+u8 s_minimap_story_ok;
+}
 static u32 s_minimap_key[4], s_minimap_sig[4]; /* each area's (coop_map_player_icon) */
 static int coop_minimap_tile(int t) { /* its index in s_minimap_story, -1 */
     int r = (t - 256) >> 5, c = t & 31;
@@ -118,8 +121,9 @@ extern "C" void coop_fix_life_icon_heads(void) {
    most): 4x4 tiles the VS sheet leaves blank (and the key, the stats glyphs
    do not use): 0x180, 0x10d, 0x109, 0x190. */
 static const u16 s_minimap_area[4] = {384, 269, 265, 400};
-static u8 s_minimap_px[32 * 32];
-static u8 s_minimap_cap_px[32 * 32]; /* our cap apart (coop_minimap_cap_row) */
+/* the head's pixels (low nibble); above, our cap apart (coop_minimap_cap_row), or with none apart
+   16 on a pixel of the head's own colours */
+#define s_minimap_px s_scratch.px /* (eggs.inc's block, the red palette's too: each one call's) */
 static u8 s_minimap_cap_row;         /* its VS row, 0: none */
 static u16 s_minimap_palette[4][16]; /* each area's row */
 static u16 s_minimap_use[3];     /* the story indices each character's own icons use (0: not known yet) */
@@ -194,30 +198,27 @@ static int coop_minimap_cap_row(const OamEntry *s, int form, const u16 *story) {
     }
     return best;
 }
-static void coop_minimap_put(int area, const u8 *px) {
+static void coop_minimap_put(int area, int sh) { /* (sh: 0 the head, 4 the cap apart) */
     volatile u16 *obj = (volatile u16 *)HW_DB_OBJ_VRAM;
     int xx, yy;
     for (yy = 0; yy < 32; yy++)
         for (xx = 0; xx < 32; xx += 4) {
-            const u8 *q = &px[yy * 32 + xx];
+            u32 q = *(const u32 *)&s_minimap_px[yy * 32 + xx] >> sh & 0x0f0f0f0f;
+            q |= q >> 4;
             obj[(s_minimap_area[area] + (yy >> 3) * 32 + (xx >> 3)) * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] =
-                (u16)(q[0] | q[1] << 4 | q[2] << 8 | q[3] << 12);
+                (u16)((q & 0xff) | (q >> 8 & 0xff00));
         }
 }
 /* cap_row: 0, or the cap's pieces apart (COOP_MINIMAP_CAP_AREA, in VS row cap_row's nearest colours) */
 static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16 *story, int cap_row) {
     u16 *pal = s_minimap_palette[area], use = coop_minimap_use(own), taken;
-    static u8 ownpx[32 * 32]; /* (a pixel of the head's own colours) */
     u8 map[3][16];
     int n, k, w, h, xx, yy;
     MI_CpuClear8(s_minimap_px, sizeof(s_minimap_px));
-    MI_CpuClear8(ownpx, sizeof(ownpx));
     MI_CpuFill8(map, 255, sizeof(map));
     for (k = 0; k < 16; k++)
         pal[k] = story[own * 16 + k];
     taken = use;
-    if (cap_row != 0)
-        MI_CpuClear8(s_minimap_cap_px, sizeof(s_minimap_cap_px));
     for (n = 0; n < 2 && s[n].attr3 != 65535; n++)
         ;
     for (k = n; k >= 0; k--) { /* the last entry is the bottom one */
@@ -234,8 +235,10 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
         for (yy = 0; yy < h; yy++)
             for (xx = 0; xx < w; xx++) {
                 int cx = ax + 16 + xx, cy = ay + 16 + yy, m = coop_minimap_tile(t + (yy >> 3) * 32 + (xx >> 3)), v, j;
+                u8 *o;
                 if (m < 0 || cx < 0 || cx >= 32 || cy < 0 || cy >= 32)
                     continue;
+                o = &s_minimap_px[cy * 32 + cx];
                 v = (s_minimap_story[m * 16 + (yy & 7) * 2 + ((xx & 7) >> 2)] >> ((xx & 3) * 4)) & 15;
                 if (v == 0)
                     continue;
@@ -243,10 +246,10 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
                     if ((j = map[row][v]) == 255)
                         map[row][v] = (u8)(j = coop_minimap_near_d((const volatile u16 *)(HW_DB_OBJ_PLTT + cap_row * 32),
                                                                    story[row * 16 + v], 0));
-                    s_minimap_cap_px[cy * 32 + cx] = (u8)j;
+                    *o = (u8)((*o & 15) | j << 4);
                     continue;
                 }
-                if (!mine && ownpx[cy * 32 + cx]) /* (the head's own colours above the cap) */
+                if (!mine && (*o & 16)) /* (the head's own colours above the cap) */
                     continue;
                 if (mine)
                     j = v;
@@ -265,13 +268,12 @@ static void coop_minimap_compose(int area, const OamEntry *s, int own, const u16
                     }
                     map[row][v] = (u8)j;
                 }
-                s_minimap_px[cy * 32 + cx] = (u8)j;
-                ownpx[cy * 32 + cx] = (u8)mine;
+                *o = (u8)((*o & 0xf0) | j | (mine && cap_row == 0 ? 16 : 0));
             }
     }
-    coop_minimap_put(area, s_minimap_px);
+    coop_minimap_put(area, 0);
     if (cap_row != 0)
-        coop_minimap_put(COOP_MINIMAP_CAP_AREA, s_minimap_cap_px);
+        coop_minimap_put(COOP_MINIMAP_CAP_AREA, 4);
 }
 static u32 coop_minimap_sig(int area) { /* (the VS sheet loaded again over it: its tile r1 c1) */
     volatile u32 *t = (volatile u32 *)(HW_DB_OBJ_VRAM + (s_minimap_area[area] + 33) * 32);
@@ -300,9 +302,9 @@ static void coop_vs_palette_load(void) { /* (d_2d_battle_btm_icon_ncl.bin, rows 
     for (r = 10; r <= 13; r++)
         for (i = 0; i < 16; i++)
             s_vs_palette[r - 10][i] = h[(r - 9) * 16 + i];
-    for (r = 10; r <= 13; r++) { /* (coop_fix_life_icon's cap colours) */
-        s_vs_palette[r - 10][14] = r == 10 ? 6815 : 1343;
-        s_vs_palette[r - 10][15] = r == 10 ? 15199 : 12863;
+    for (r = 10; r <= 13; r++) { /* (coop_fix_life_icon's scale colours: every Yoshi's red-orange) */
+        s_vs_palette[r - 10][14] = 1343;  /* GX_RGB(31, 9, 1) */
+        s_vs_palette[r - 10][15] = 12863; /* GX_RGB(31, 17, 12) */
     }
     s_vs_palette_ok = 1;
     deallocate(h);
@@ -340,12 +342,19 @@ void coop_map_player_icon(int slot, int x, int y, int big) {
     int heads, area, s;
     OamEntry l[2];
     u32 key;
-    if (slot != 0 && coop_native() && !coop_native_running())
-        return; /* the other player is elsewhere (hidden here) */
-    area = 0; /* the non-Yoshis before it */
-    for (s = 0; s < slot; s++)
-        if (coop_minimap_shown(s) && (g_players[s]->m_character & 3) != 3)
-            area++;
+    if (!coop_minimap_shown(slot))
+        return; /* the other player is elsewhere (hidden here), or (3-4 players) out of the session's plan */
+    /* Its area: the one its head is in, else one no shown non-Yoshi's head is in. A player gone frees its
+       area, and no other head moves: a head written at once over a gone one's area showed in its colours for a
+       frame, under the frame before's OAM (a Mario ending his level: Luigi's head in Mario's row) */
+    for (area = 0; area < 4 && (s_minimap_key[area] & 0x80000300u) != (0x80000000u | (u32)slot << 8); area++)
+        ;
+    if (area == 4)
+        for (area = 0; area < 4; area++) {
+            s = s_minimap_key[area] >> 8 & 3;
+            if ((s32)s_minimap_key[area] >= 0 || !coop_minimap_shown(s) || (g_players[s]->m_character & 3) == 3)
+                break;
+        }
     heads = sy->storyPalOk && s_minimap_story_ok && area < 4;
     {   /* (log 62 on a change: what the icon shows) */
         static u8 s_map_last[COOP_MAX_PLAYERS];
@@ -417,9 +426,39 @@ extern "C" OamEntry g_life_icon_wario[], g_life_icon_mario[], g_life_icon_luigi[
 static void coop_lab_tick(void);
 extern "C" void coop_crash_test(u32 kind);
 #endif
+/* A level change asked during the scene's fade (an arrival's fade-in): load_level
+   stops the colour fade where it is (dScene_c::set_and_stop_color_fader). The
+   stage's behavior waits for the fade at its start, the scene's for it at its
+   end, and neither comes: the console stays in the level for good, its player
+   frozen (the stage ending), every later level change refused (a join in
+   progress: the lab's cmd 3 sent 46 frames into the hall's fade-in). After
+   COOP_FADE_STUCK_FRAMES so, the fade goes back to its start: the stage then
+   takes the change (log 269: the fade's point, the level asked). */
+#include "engine/display/screen_fader.h"
+extern "C" dFader_c *g_scene_fader; /* the scene's fade (dScene_c::set_faders) */
+#define COOP_FADE_STUCK_FRAMES 10
+#define COOP_FADE_RESUME_FRAMES 30 /* (the scene's own fade: scene_base.cpp SCENE_FADE_FRAMES) */
+static u8 s_fade_stuck;
+extern "C" u8 g_coop_fade_unstick_n; /* (its count, for the gates of a build with no journal: lean, release) */
+u8 g_coop_fade_unstick_n;
+static void coop_fade_unstick(void) {
+    dFader_c *f = g_scene_fader;
+    if (g_next_sublevel < 0 || f == 0 || f->speed != 0 || !f->is_between_start_and_end() ||
+        g_current_scene == 0 || g_current_scene->actor_id_value != PROFILE_STAGE) {
+        s_fade_stuck = 0;
+        return;
+    }
+    if (++s_fade_stuck < COOP_FADE_STUCK_FRAMES)
+        return;
+    s_fade_stuck = 0;
+    g_coop_fade_unstick_n++;
+    coop_log(269, f->curr_interp, g_next_sublevel, 0);
+    (void)f->set_backward_time(COOP_FADE_RESUME_FRAMES, 0);
+}
 extern "C" void coop_fix_star_sel_icon_x(void) {
     int i, p = sWbtBssTail[32], ch, star;
     CoopSync *sy = coop_get_sync();
+    coop_fade_unstick(); /* (every frame, every scene) */
 #if COOP_DEBUG
     coop_lab_tick(); /* (every frame, every scene: the lab's mailbox) */
 #endif

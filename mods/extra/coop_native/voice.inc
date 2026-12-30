@@ -208,6 +208,53 @@ void coop_voice_group(void *g) {
     COOP_VO_T(full * 1000 + og * 10 + k); /* (log 35, perf: 1xxx ours read again too) */
 #undef COOP_VO_T
 }
+/* (x137, no lockstep) player_states.cpp's sounds: a copy runs no state code, so none of its owner's were heard (1.3.9
+   had them, the lockstep ran it). Its calls of Audio::play_char_voice (all), Audio::play_bank0 (its jumps, landings,
+   punches, rolls, swims...), sound_play_at_with_pitch (its steps, by its speed) and sound_keep_looping_at_scaled (its
+   slips: a skid as it brakes or turns, a wall's slide, a slide's (play_slide_sound_and_dust: x179), kept each frame)
+   come here: ours (at s_snd.me) noted, then the same call (a B: its arguments, its stack and its return as they were).
+   Told in our record's 4X (four_sessions.inc), each copy plays them there at its place, in its character's voice
+   (nols.inc's coop_nols_snd). Left on their calls, the copies' echoes making them already: the pound's
+   (wbt_interface.cpp), the dive's splash and Yoshi's wake (actor_fixes.inc), a stomp's and a hit's on a player
+   (w_g7b.inc). And sound_keep_looping_at_with_pitch (a pole's or a tree's slide, the wings, by their pitch):
+   wbt_interface.cpp's coop_lpp, in that unit's pad.
+   Solo and VS: only played, as before */
+extern "C" u32 _ZN5Audio15play_char_voiceEjjRK6FxVec3(u32 character, u32 voice, const FxVec3 *pos); /* (their names in */
+extern "C" void _ZN5Audio10play_bank0EjRK6FxVec3(u32 id, const FxVec3 *pos);                        /*  the link) */
+#pragma push
+#pragma thumb off /* (ARM: a B to an ARM function, the callers ARM) */
+extern "C" asm u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos) {
+    ldr     r12, =s_snd
+    ldr     r3, [r12]
+    cmp     r3, r2
+    addeq   r3, r1, #1
+    streq   r3, [r12, #8]
+    b       _ZN5Audio15play_char_voiceEjjRK6FxVec3
+}
+extern "C" asm void coop_b0(u32 id, const FxVec3 &pos) {
+    ldr     r12, =s_snd
+    ldr     r2, [r12]
+    cmp     r2, r1
+    streq   r0, [r12, #4]
+    b       _ZN5Audio10play_bank0EjRK6FxVec3
+}
+extern "C" asm void coop_b0p(int arc, int id, const FxVec3 *pos, int pitch) {
+    ldr     r12, =s_snd
+    ldr     r12, [r12]
+    cmp     r12, r2
+    ldreq   r12, =s_snd
+    streq   r1, [r12, #16]
+    b       sound_play_at_with_pitch
+}
+extern "C" asm int coop_lps(int h, int arc, int id, const FxVec3 *pos, int scale, short fade) {
+    ldr     r12, =s_snd
+    ldr     r12, [r12]
+    cmp     r12, r3
+    ldreq   r12, =s_snd
+    streq   r2, [r12, #20]
+    b       sound_keep_looping_at_scaled
+}
+#pragma pop
 /* A session starts (coop_sync_spawn): the other's voice, unless ours is not
    loaded (as retail there) or its is already in (the level load's). Only
    its archives and the music are read: ours stays. */
@@ -336,6 +383,7 @@ extern "C" void coop_save_sync(u8 *mine, u8 peer, int inStage) {
    (results 3..5 without the green mode) starts as the co-op host. */
 #include "menu/core/menu_state.h"
 extern void *s_cursor; /* ov007's Ov007Cursor (unit020b2cdc): its first word is its state machine */
+#pragma section coop_ov007 begin /* (OV007's alone: coop_menu_hook, title.inc) */
 static int coop_menu_no_solo(int result) {
     MenuMenuState *cs;
     if (s_cursor != 0 && (cs = *(MenuMenuState **)s_cursor) != 0) {
@@ -348,3 +396,4 @@ static int coop_menu_no_solo(int result) {
         coop_set_save_select_green(1);
     return result;
 }
+#pragma section coop_ov007 end

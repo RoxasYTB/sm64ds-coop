@@ -15,8 +15,8 @@ void d_cc_c_start_player_climb(u32 id, dCc_c *self);
 /* Two bodies at one spot: retail pushes the list's second +x, the first -x.
    Two players' colliders are listed in another order on each console
    (each its own first, at a session's start), so each owner pushed its own
-   player the same way and the two left together: the side goes by aid
-   here, the same on every console (the lower aid -x). */
+   player the same way and the two left together: the way apart goes by aid
+   here, the same on every console (coop_collision_tie). */
 static int coop_player_aid(u32 uid) {
     dActor_c *a = (dActor_c *)dActor_c::find_with_id(uid);
     CoopSyncMember *pm;
@@ -29,14 +29,56 @@ static int coop_player_aid(u32 uid) {
     pm = coop_sync_member_of(slot);
     return pm != 0 ? pm->aid : -1;
 }
-static fx32 coop_collision_tie(u32 head, u32 other) {
-    int ah, ao;
+/* By "the lower aid -x" alone, three or four players at one spot all went
+   -x but the highest: the pushes overwrite one another in the list's order,
+   and each player's last pair, with a higher aid, sent it -x. Those then
+   pushed themselves off one another's late copies, together (THI's small
+   island, entrance 4, 4P 26/12, QA tx4t: three players 550 off it, into the
+   water). Each player has its own way now, aid a toward +x, +z, -x, -z
+   (s_tie_x, s_tie_z): the pair's separation is u(other's aid) - u(head's),
+   at length 1 (adjacent aids: 1/sqrt 2 on both axes; opposite ones: the
+   other's own way). With a player's pushes added up (coop_collision_add),
+   each goes its own way. An object, or out of a session: +x, retail's. */
+static const s8 s_tie_x[4] = {1, 0, -1, 0}, s_tie_z[4] = {0, 1, 0, -1};
+static void coop_collision_tie(u32 head, u32 other, FxVec3 *s) {
+    int ah, ao, k;
+    s->x = FX32_ONE;
+    s->z = 0;
     if (!coop_native_running() || head == 0 || other == 0)
-        return 4096;
+        return;
     ah = coop_player_aid(head);
     ao = coop_player_aid(other);
-    return (ah >= 0 && ao >= 0 && ah > ao) ? -4096 : 4096;
+    if (ah < 0 || ao < 0 || ah == ao)
+        return;
+    ah &= 3;
+    ao &= 3;
+    k = ((ao - ah) & 1) ? 2896 : 2048; /* (FX32 1/sqrt 2; 1/2: u(ao) - u(ah) is 2 u(ao)) */
+    s->x = (s_tie_x[ao] - s_tie_x[ah]) * k;
+    s->z = (s_tie_z[ao] - s_tie_z[ah]) * k;
 }
+#if COOP_NOLS
+/* Two players' bodies (ours, a puppet's): retail's pushes overwrite one
+   another in the list's order, so a player between two others went with
+   the first, pushed off the last one only, and with the late copies the two
+   could leave together. Theirs add up, at most COOP_PUSH_MAX a frame on
+   each axis (one pair's own most, half its two radii): a player goes off
+   all the players it touches. */
+#define COOP_PUSH_MAX FX32_CONST(40)
+static int coop_collision_players(u32 a, u32 b) {
+    int k, n = 0;
+    if (a == 0 || b == 0)
+        return 0;
+    for (k = 0; k < 4; k++)
+        if (g_players[k] != 0 && (g_players[k]->unique_id == a || g_players[k]->unique_id == b))
+            n++;
+    return n == 2;
+}
+static void coop_collision_add(FxVec3 *p, const FxVec3 *keep) {
+    fx32 x = p->x + keep->x, z = p->z + keep->z;
+    p->x = x > COOP_PUSH_MAX ? COOP_PUSH_MAX : x < -COOP_PUSH_MAX ? -COOP_PUSH_MAX : x;
+    p->z = z > COOP_PUSH_MAX ? COOP_PUSH_MAX : z < -COOP_PUSH_MAX ? -COOP_PUSH_MAX : z;
+}
+#endif
 /* The players' colliders, in aid order at the list's head (native sync):
    each console links its own player's first (the actors' order), and with
    three bodies touching the pushes overwrite one another in list order, so
@@ -94,9 +136,27 @@ static dActor_c *coop_mips_cc_owner(dCc_c *c) {
 }
 static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid, u32 shared_flags, FxVec3 &separation,
                         fx32 vertical_overlap, fx32 horizontal_distance, fx32 overlap) {
-    int r = 0;
+    int r = 0, m = 3; /* (m: bit 0 head may be pushed and climbed, bit 1 other) */
+#if COOP_NOLS
+    FxVec3 keepA, keepB;
+    int pp; /* (two players' bodies: their pushes add up) */
+#endif
     if (coop_mips_refuse(head, other))
         return r; /* (a rabbit and a player of another character: no touch) */
+#if COOP_NOLS
+    /* no lockstep: who may mark whom, our player's meetings out, as the
+       core's own pass does (coop_world/cc.inc): a puppet marks no object
+       here, nor pushes one */
+    m = coop_cc_mark(head, other, ownerID, oid, shared_flags);
+    keepA = head->pushback;
+    keepB = other->pushback;
+    pp = coop_collision_players(ownerID, oid);
+    if (shared_flags & DCC_TOUCH) {
+        overlap -= FX32_CONST(80); /* (hitbox.cpp's) */
+        if (overlap < 0)
+            return r;
+    }
+#else
     head->hit_flags = other->flags;
     other->hit_flags = head->flags;
     head->other_owner = oid;
@@ -108,6 +168,7 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
         if (overlap < 0)
             return r;
     }
+#endif
     {
         u32 flags = head->flags;
         if (flags & 2)
@@ -115,6 +176,12 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
         u32 other_flags = other->flags;
         if (other_flags & 2)
             return r;
+#if COOP_NOLS
+        if (pp) { /* (this pair's push alone, the others' added after) */
+            head->pushback.x = head->pushback.z = 0;
+            other->pushback.x = other->pushback.z = 0;
+        }
+#endif
         if (flags & 4) {
             if (other_flags & 4) {
                 if (separation.y < 0) {
@@ -140,8 +207,10 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
                         overlap = 0;
                     else
                         overlap = FX_Div(adj, horizontal_distance);
-                    d_cc_c_start_player_climb(head->other_owner, head);
+                    if (m & 1) {
+                        d_cc_c_start_player_climb(head->other_owner, head);
                         r = 1;
+                    }
                 } else
                     overlap = FX_Div(overlap, horizontal_distance);
                 other->pushback.x = FX_MUL(separation.x, overlap);
@@ -161,8 +230,10 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
                     overlap = 0;
                 else
                     overlap = FX_Div(adj, horizontal_distance);
-                d_cc_c_start_player_climb(other->other_owner, other);
+                if (m & 2) {
+                    d_cc_c_start_player_climb(other->other_owner, other);
                     r = 1;
+                }
             } else
                 overlap = FX_Div(overlap, horizontal_distance);
             head->pushback.x = -FX_MUL(separation.x, overlap);
@@ -186,6 +257,16 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
             other->pushback.z = FX_MUL(separation.z, ratio);
         }
     }
+#if COOP_NOLS
+    if (!(m & 1))
+        head->pushback = keepA;
+    else if (pp)
+        coop_collision_add(&head->pushback, &keepA);
+    if (!(m & 2))
+        other->pushback = keepB;
+    else if (pp)
+        coop_collision_add(&other->pushback, &keepB);
+#endif
     return r;
 }
 /* The colliders as one compact snapshot, read by the pair rejects (most
@@ -194,8 +275,13 @@ static int coop_collision_touch(dCc_c *head, dCc_c *other, u32 ownerID, u32 oid,
    in two actors) for every head, ~n*n/2 line fills a frame once a level's
    actors no longer fit the 4 KB data cache. Nothing in the loop writes
    these fields, a climb (d_cc_c_start_player_climb) may move a player: snapshot again
-   after one. More than COOP_CC_N colliders: the list walk as before. */
-#define COOP_CC_N 192
+   after one. More than COOP_CC_N colliders: the list walk as before (nothing written past
+   COOP_CC_N; g_coop_cc_full counts those frames in the debug builds, the lab reads it).
+   (dead, l67) 192 -> 152, room for 140 others: s_collision_l is never cleared, so its
+   highest entry is the most others the gather ever wrote. Read in the labs of 29/12
+   03:18-03:45 (BOT-NAV, QA, G12): 103 at most, Bob-omb Battlefield 3J (4J: BoB 91, Dire Dire
+   Docks 64, Tall Tall Mountain and Wet-Dry World 59, LLL 46, HMC 43, JRB 41; WF 2J 54): 36 % above. */
+#define COOP_CC_N 152
 struct CoopCollisionF { u32 f, v; fx32 y, h; };
 #define s_collision_f ((CoopCollisionF *)COOP_DTCM_COLLISION) /* (DTCM: the n*n/2 flag tests never miss) */
 typedef char CoopCollisionFFits[COOP_CC_N * sizeof(CoopCollisionF) <= 3072 ? 1 : -1];
@@ -214,8 +300,12 @@ static const CoopCollisionF *coop_collision_scan(const CoopCollisionF *q, const 
     return q;
 }
 #pragma section ITCM end
-static struct CoopCollisionG { fx32 x, y, z, h, r; u32 o; } s_collision_g[COOP_CC_N];
+static struct CoopCollisionG { fx32 x, z, r; u32 o; } s_collision_g[COOP_CC_N]; /* (y and h: s_collision_f's, the DTCM) */
 static dCc_c *s_collision_l[COOP_CC_N];
+#if COOP_DEBUG
+extern "C" u32 g_coop_cc_full;
+u32 g_coop_cc_full; /* (lab: read in RAM) the frames past COOP_CC_N, the list walk's */
+#endif
 #if !COOP_OPT_CC_NOSHIFT || COOP_LOG
 static u32 s_collision_o[COOP_CC_N]; /* (the owners coop_collision_gather_shift read) */
 #endif
@@ -238,6 +328,7 @@ static inline u32 coop_collision_own(dCc_c *c) {
         return (*(dActor_c **)((u8 *)c + 48))->unique_id;
     return c->get_owner_id();
 }
+#pragma section ITCM begin /* (dead, ITCM: hot code, out of main RAM: no heap; of the 2,560 usable bytes, B's 1,152 in lean (1,088 in release), this lot's 1,280, 128 left): each collider, each frame (the gather, the snap) */
 static void coop_collision_put(int i, dCc_c *c, u32 o) {
     const FxVec3 *p = coop_collision_pos(c);
     s_collision_f[i].f = c->flags;
@@ -245,12 +336,11 @@ static void coop_collision_put(int i, dCc_c *c, u32 o) {
     s_collision_f[i].y = p->y;
     s_collision_f[i].h = c->height;
     s_collision_g[i].x = p->x;
-    s_collision_g[i].y = p->y;
     s_collision_g[i].z = p->z;
-    s_collision_g[i].h = c->height;
     s_collision_g[i].r = c->radius;
     s_collision_g[i].o = o;
 }
+#pragma section ITCM end
 static void coop_collision_snap(int i, int n) {
     for (; i < n; i++)
         coop_collision_put(i, s_collision_l[i], coop_collision_own(s_collision_l[i]));
@@ -326,6 +416,7 @@ extern "C" u32 g_coop_perf_ab; /* (lab, cmd 5: bit 0x200000, this one off; frame
    stable) at 12 - np .. 11, just below; *start = 12 - np, the first index
    the pass walks. More others than COOP_CC_N - 12: -1, the list walk (as
    the gather above past COOP_CC_N). */
+#pragma section ITCM begin /* (each frame: the list walked once, coop_collision_put) */
 static int coop_collision_gather(int *start) {
     dCc_c *pl[12], *c;
     u32 po[12], uid[4];
@@ -375,6 +466,7 @@ static int coop_collision_gather(int *start) {
     }
     return no;
 }
+#pragma section ITCM end
 #else
 static int coop_collision_gather(int *start) {
     *start = 0;
@@ -399,7 +491,7 @@ static void coop_collision_process(void) {
     if (n >= 0) {
         for (i = i0; i < n; i++) {
             u32 hf = s_collision_f[i].f, hv = s_collision_f[i].v;
-            fx32 hx = s_collision_g[i].x, hy = s_collision_g[i].y, hz = s_collision_g[i].z, hh = s_collision_g[i].h, hr = s_collision_g[i].r + 2;
+            fx32 hx = s_collision_g[i].x, hy = s_collision_f[i].y, hz = s_collision_g[i].z, hh = s_collision_f[i].h, hr = s_collision_g[i].r + 2;
             ownerID = s_collision_g[i].o;
             const CoopCollisionF *q, *qe = &s_collision_f[n];
             for (q = &s_collision_f[i]; (q = coop_collision_scan(q + 1, qe, &s_collision_f[i])) < qe;) { /* (the flag and height rejects: coop_collision_scan) */
@@ -407,9 +499,9 @@ static void coop_collision_process(void) {
                 shared_flags = (hf & q->v) | (hv & q->f);
                 j = q - s_collision_f;
                 g = &s_collision_g[j];
-                separation.y = g->y - hy;
+                separation.y = q->y - hy;
                 if (separation.y < 0)
-                    vertical_overlap = g->h + separation.y;
+                    vertical_overlap = q->h + separation.y;
                 else
                     vertical_overlap = hh - separation.y;
                 if (vertical_overlap <= 0)
@@ -425,7 +517,7 @@ static void coop_collision_process(void) {
                 horizontal_distance = vec3_horz_len(&separation);
                 if (horizontal_distance == 0) {
                     horizontal_distance = FX32_CONST(1);
-                    separation.x = coop_collision_tie(ownerID, oid);
+                    coop_collision_tie(ownerID, oid, &separation);
                 }
                 overlap = hr - 2 + g->r - horizontal_distance;
 #if COOP_DEBUG
@@ -440,9 +532,9 @@ static void coop_collision_process(void) {
                     hf = s_collision_f[i].f;
                     hv = s_collision_f[i].v;
                     hx = s_collision_g[i].x;
-                    hy = s_collision_g[i].y;
+                    hy = s_collision_f[i].y;
                     hz = s_collision_g[i].z;
-                    hh = s_collision_g[i].h;
+                    hh = s_collision_f[i].h;
                     hr = s_collision_g[i].r + 2;
                 }
             }
@@ -450,11 +542,17 @@ static void coop_collision_process(void) {
             s_collision_l[i]->next = 0;
         }
         dCc_c::s_list_head = 0;
+#if COOP_NOLS
+        coop_cc_after(); /* (the others' hits, after the pass: coop_world/cc.inc) */
+#endif
 #if COOP_PERF
         s_perf_collision += (u16)(OS_GetTickLo() - t0);
 #endif
         return;
     }
+#if COOP_DEBUG
+    g_coop_cc_full++;
+#endif
     if (coop_native_running())
         coop_collision_canon();
     head = dCc_c::s_list_head;
@@ -484,7 +582,7 @@ static void coop_collision_process(void) {
             horizontal_distance = vec3_horz_len(&separation);
             if (horizontal_distance == 0) {
                 horizontal_distance = FX32_CONST(1);
-                separation.x = coop_collision_tie(ownerID, oid);
+                coop_collision_tie(ownerID, oid, &separation);
             }
             overlap = head->radius + other->radius - horizontal_distance;
 #if COOP_DEBUG
@@ -504,7 +602,22 @@ static void coop_collision_process(void) {
             dCc_c::s_list_head = head;
         }
     }
+#if COOP_NOLS
+    coop_cc_after();
+#endif
 #if COOP_PERF
     s_perf_collision += (u16)(OS_GetTickLo() - t0);
 #endif
 }
+/* the hook's way in (hooks.inc): dCc_c::process is one word with no lockstep (mods/hitbox.cpp: b coop_cc_process),
+   and coop_hook writes two for a Thumb target (ldr pc, then the address): the second was the first of
+   d_cc_c_start_player_climb, and the first climb jumped through r12 (26/12, WF: a frozen console). ARM, the hook
+   is one B again (tools/arm_only.txt). In ITCM: the main RAM's layout behind it does not move. */
+#pragma section ITCM begin
+#pragma push
+#pragma thumb off
+extern "C" asm void coop_collision_process_a(void) {
+    ldr     pc, =coop_collision_process
+}
+#pragma pop
+#pragma section ITCM end

@@ -22,6 +22,7 @@
 #include "coop.h"
 #include "coop_names.h"
 #include "game/actor/game_actor.h"
+#include "game/actor/profile_ids.h"
 #include "game/framework/process_tree_node.h"
 #include "nitro/os/os_cache_ops.h"
 #include "nitro/os/os_cpu_mode.h"
@@ -32,39 +33,51 @@ struct CoopActorIndexList {
 };
 extern CoopActorIndexList s_actor_list; /* mods/d_actor.cpp's ActorList */
 
-#define COOP_AI_N 512   /* nodes indexed at most */
-#define COOP_AI_H 1024  /* hash slots (a power of 2, twice the nodes) */
-#define COOP_AI_IDS 0x200
+#define COOP_AI_N 352   /* nodes indexed at most (dead 28/12: was 512, then 384; the most seen 261, DDD 6 in 4J, in
+                           WP-B4's inventory of every level; past it the list walk, as retail, until it is short
+                           again, below 288: 261 still indexed; the least that keeps the crash screen's room, below) */
+#define COOP_AI_HBITS 9 /* hash slots, 1 << 9 (was 1024): the most nodes, 0.69 full; 261, the most seen, half */
+#define COOP_AI_H (1 << COOP_AI_HBITS)
+#define COOP_AI_IDS PROFILE_COUNT /* (an actor ID is its profile's, below PROFILE_COUNT: actor_core.cpp,
+   actor_id_value = m_tmp_ct_prof_name; was 0x200, 484 resident bytes more) */
 struct CoopActorIndex {
     u32 uid;
     FLiNdBaC *node;
-    s16 nx, pv; /* the same actor ID's next / previous (pool index, -1 none) */
+    s16 nx, pv; /* the same actor ID's next (pool index, -1: the last) / previous (the first's: the last) */
     u16 id;
 };
-static CoopActorIndex s_actor_index[COOP_AI_N];
-static s16 s_actor_index_h[COOP_AI_H];  /* pool index + 1, 0 empty */
-static s16 s_actor_index_hd[COOP_AI_IDS], s_actor_index_tl[COOP_AI_IDS];
+/* one block: the crash screen's room (coop_actor_index_room), all of it lent at a crash */
+static struct {
+    CoopActorIndex pool[COOP_AI_N];
+    s16 h[COOP_AI_H]; /* pool index + 1, 0 empty */
+    s16 hd[COOP_AI_IDS]; /* each actor ID's first (-1 none), its last the first's pv (dead 28/12: no table of lasts) */
+} s_actor_index_all;
+#define s_actor_index    s_actor_index_all.pool
+#define s_actor_index_h  s_actor_index_all.h
+#define s_actor_index_hd s_actor_index_all.hd
+/* (coop_crash.cpp's COOP_CR_MEM_BYTES, 7,424, from its 8-aligned start: a smaller room and no crash screen at all) */
+typedef char CoopActorIndexRoomFits[sizeof(s_actor_index_all) >= 7424 + 8 ? 1 : -1];
 static s16 s_actor_index_free;          /* the free pool entries' chain (through nx) */
 static u8 s_actor_index_on;             /* the index holds every node of the list */
 static u16 s_actor_index_n;
 
-/* The crash screen's room (coop_crash.cpp): the pool, lent from a crash or a
-   freeze on (its map and stacks there; the game's threads then held, none
-   indexes again), the index off before (the lookups walk the list). */
+/* The crash screen's room (coop_crash.cpp): the index's block, lent from a
+   crash or a freeze on (its map and stacks there; the game's threads then
+   held, none indexes again), the index off before (the lookups walk the list). */
 extern "C" void *coop_actor_index_room(u32 *bytes) {
-    *bytes = sizeof(s_actor_index);
-    return s_actor_index;
+    *bytes = sizeof(s_actor_index_all);
+    return &s_actor_index_all;
 }
 extern "C" void coop_actor_index_lend(void) { s_actor_index_on = 0; }
 
-static inline u32 coop_actor_index_hash(u32 uid) { return (uid * COOP_HASH_GOLDEN) >> 22; } /* (10 bits) */
+static inline u32 coop_actor_index_hash(u32 uid) { return (uid * COOP_HASH_GOLDEN) >> (32 - COOP_AI_HBITS); }
 
 static void coop_actor_index_clear(void) {
     int i;
     for (i = 0; i < COOP_AI_H; i++)
         s_actor_index_h[i] = 0;
     for (i = 0; i < COOP_AI_IDS; i++)
-        s_actor_index_hd[i] = s_actor_index_tl[i] = -1;
+        s_actor_index_hd[i] = -1;
     for (i = 0; i < COOP_AI_N; i++)
         s_actor_index[i].nx = (s16)(i + 1 < COOP_AI_N ? i + 1 : -1);
     s_actor_index_free = 0;
@@ -74,7 +87,7 @@ static void coop_actor_index_clear(void) {
 static int coop_actor_index_add(FLiNdBaC *n) {
     fBase_c *o = n->owner;
     u32 uid = o->unique_id, h = coop_actor_index_hash(uid), id = (u16)o->actor_id_value;
-    s16 k = s_actor_index_free;
+    s16 k = s_actor_index_free, f;
     CoopActorIndex *e;
     if (k < 0 || id >= COOP_AI_IDS)
         return 0;
@@ -84,12 +97,14 @@ static int coop_actor_index_add(FLiNdBaC *n) {
     e->node = n;
     e->id = (u16)id;
     e->nx = -1;
-    e->pv = s_actor_index_tl[id];
-    if (s_actor_index_tl[id] >= 0)
-        s_actor_index[s_actor_index_tl[id]].nx = k;
-    else
+    if ((f = s_actor_index_hd[id]) < 0) { /* its ID's first: its own last */
         s_actor_index_hd[id] = k;
-    s_actor_index_tl[id] = k;
+        e->pv = k;
+    } else { /* after the last (the first's pv), the last now */
+        e->pv = s_actor_index[f].pv;
+        s_actor_index[e->pv].nx = k;
+        s_actor_index[f].pv = k;
+    }
     while (s_actor_index_h[h] != 0)
         h = (h + 1) & (COOP_AI_H - 1);
     s_actor_index_h[h] = (s16)(k + 1);
@@ -116,14 +131,14 @@ static void coop_actor_index_delete(FLiNdBaC *n) {
     }
     k = (s16)(s_actor_index_h[h] - 1);
     e = &s_actor_index[k];
-    if (e->pv >= 0)
+    j = s_actor_index_hd[e->id];
+    if (j == k) { /* its ID's first: the next one first, the last kept */
+        if ((s_actor_index_hd[e->id] = e->nx) >= 0)
+            s_actor_index[e->nx].pv = e->pv;
+    } else {
         s_actor_index[e->pv].nx = e->nx;
-    else
-        s_actor_index_hd[e->id] = e->nx;
-    if (e->nx >= 0)
-        s_actor_index[e->nx].pv = e->pv;
-    else
-        s_actor_index_tl[e->id] = e->pv;
+        s_actor_index[e->nx >= 0 ? e->nx : j].pv = e->pv; /* (the last: the first's pv) */
+    }
     e->nx = s_actor_index_free;
     s_actor_index_free = k;
     s_actor_index_n--;

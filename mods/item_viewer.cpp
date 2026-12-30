@@ -57,7 +57,7 @@
 
 #define ITEMVIEW_POLYGON_ID           27
 #define ITEMVIEW_POLYGON_ID_FILE_MENU 28
-#define ITEMVIEW_ALT_LANG_WIDTH       72
+#define ITEMVIEW_ALT_LANG_WIDTH       96 /* coop: HOST/JOIN are 96 wide in Italian too (retail VS/Rec Room: 72) */
 #define ITEMVIEW_ALT_LANG_DEPTH_SHIFT 0xc
 #define ITEMVIEW_NUMBER_DEPTH         20
 #define ITEMVIEW_NUM_DIGITS           3
@@ -815,16 +815,19 @@ extern const s32 g_item_depths[4] = {
 };
 extern const MenuHitBox g_item8_hit_box_de = { { 0, 0, 0, 0 }, -40, -16, 40, 16 };
 extern const MenuHitBox g_item8_hit_box_it = { { 0, 0, 0, 0 }, -48, -16, 48, 16 };
+/* coop: the Italian title buttons take these rows instead of g_item_layouts (retail: ADVENTURE
+ * centred, VS at x 38, Rec Room at x 219); same places as the other languages: ADVENTURE parked
+ * off-screen, HOST x 64, JOIN x 192. */
 extern const MenuItemLayout g_item_layouts_es[3] = {
-    0, 128, 168, 0, 48, 0, 38, 168, -80, 0, 0, 219, 168, 80, 0,
+    0, 128, 448, 0, 48, 0, 64, 168, -72, 0, 0, 192, 168, 72, 0,
 };
 extern const u8 g_item_sprite_sizes[16][2] = {
     0,  0,  128, 40, 96,  40, 40, 40, /* coop: HOST/JOIN 96x40 */ 80, 16, 40,  40, 32, 32, 64, 32,
     16, 16, 56,  32, 120, 32, 72, 48, 72, 40, 128, 40, 72, 40, 0,  0,
 };
 extern const MenuHitBox g_item_hit_boxes_es[2] = {
-    { { 0, 0, 0, 0 }, -52, -20, 52, 20 },
-    { { 0, 0, 0, 0 }, -36, -20, 36, 20 },
+    { { 0, 0, 0, 0 }, 0, 0, 0, 0 },       /* coop: ADVENTURE untouchable in Italian too */
+    { { 0, 0, 0, 0 }, -48, -20, 48, 20 }, /* coop: HOST/JOIN 96x40 */
 };
 extern const MenuItemLayout g_item_layouts[24] = {
     /* coop: ADVENTURE parked off-screen; HOST centred x=0x40, JOIN x=0xc0 */

@@ -35,6 +35,9 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
 #endif
     if (me == 0)
         return;
+#if COOP_NOLS
+    coop_g7a_spawned(pm->slot); /* (the spawn's calls on it go through: G7a) */
+#endif
     /* a meeting mid-level: each where it stands */
     other.x = pm->sx; other.y = pm->sy; other.z = pm->sz;
     ang.x = ang.z = 0;
@@ -45,8 +48,8 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
         int f;
         tr = 0;
         for (f = COOP_LS_MEET - 1; f >= 0 && tr == 0; f--)
-            if (coop_frame_from_16(pm->rxr[f & 15].f) == f)
-                tr = &pm->rxr[f & 15];
+            if (coop_frame_from_16(pm->rxr[COOP_NS_AT(f)].f) == f)
+                tr = &pm->rxr[COOP_NS_AT(f)];
         if (tr != 0) {
             other.x = tr->x; other.y = tr->y; other.z = tr->z;
             ang.y = tr->ry;
@@ -71,8 +74,16 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
             coop_cap_change_now(q);
         }
     } else {   /* its body: the form it wears (sch) and the one it really is (its record) */
+#if COOP_NOLS
+        const CoopLinkStepIn *r = &pm->in[COOP_NS_IN_AT(pm->last)]; /* (its newest: frames are not common) */
+#else
         const CoopLinkStepIn *r = &pm->in[COOP_LS_MEET & 31];
+#endif
         u32 real = (r->touch & COOP_IN_HAS_PLAYER) ? (u32)((r->touch >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK) : (u32)(pm->sch & 3);
+#if COOP_NOLS
+        if (coop_world_char_of(pm->aid & 3) >= 0)
+            real = (u32)(coop_world_char_of(pm->aid & 3) >> 2) & 3; /* (its world block's: no input frame is common) */
+#endif
         u8 keep = g_carried_yoshi_egg_params;
         /* the egg carried in is our own Yoshi's: init_resources (run inside
            Spawn) would give it to any Yoshi it creates */
@@ -114,7 +125,8 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
 #endif
     }
 #endif
-    coop_eggs_give(g_players[pm->slot], pm->egg); /* its owner's egg, here as on its console */
+    if (pm->pre != 1) /* (x86: one kept shown keeps its eggs, its owner's LAY played on it meanwhile: coop_world/w_wpy.inc) */
+        coop_eggs_give(g_players[pm->slot], pm->egg); /* its owner's egg, here as on its console */
     coop_blob_for(s_four ? pm->aid : -1);
     coop_health_spawn(pm->slot); /* its owner's health, not what an earlier session left in its slot */
     coop_peer_counters(pm->slot);
@@ -142,16 +154,23 @@ static void coop_sync_spawn(CoopSyncMember *pm) {
    Until then its body showed whatever it held (the parked body's last pose,
    a fresh body's Mario model before its first update): an instant "Mario"
    where a red Yoshi arrives. Neither it nor its shadow drawn before
-   COOP_PEER_SHOWN (daPly_c::render's coop_cannon_peer_gate, coop_shadow_render_all). */
+   COOP_PEER_SHOWN (daPly_c::render's coop_cannon_peer_gate, coop_shadow_render_all).
+   (x86) Save one shown in the session we start over from (a newcomer came, 3 and 4 players: pre 1): kept as
+   it was till its truth is here again (coop_puppet_behavior), drawn all along. Pre 2: not shown then (parked,
+   not here yet), a newcomer's way. Slot 0 (ours, never a member's): whether any is held back. */
 #define COOP_PEER_SHOWN (COOP_LS_MEET + 6)
-extern "C" int coop_peer_settling(void) {
-    return coop_native_running() && s_sync.F < COOP_PEER_SHOWN;
+extern "C" int coop_peer_settling(int slot) {
+    const CoopSyncMember *pm;
+    if (!coop_native_running() || s_sync.F >= COOP_PEER_SHOWN)
+        return 0;
+    pm = coop_sync_member_of(slot);
+    return pm == 0 || pm->pre != 1;
 }
-static int coop_peer_shadow(const dExtShadowModel_c *m) { /* another player's drop shadow */
+static int coop_peer_shadow(const dExtShadowModel_c *m) { /* another player's drop shadow, its body held back */
     int s;
     for (s = 1; s < COOP_MAX_PLAYERS; s++)
         if (g_players[s] != 0 && m == &g_players[s]->m_shadow_model)
-            return 1;
+            return coop_peer_settling(s);
     return 0;
 }
 /* The update order by aid too: on the guest its own player (created first
@@ -256,9 +275,29 @@ void exit_level(void);
 static u16 s_star_ep;   /* epoch + 1 of the session whose other player took a star */
 static s8 s_star_ret;   /* g_return_sublevel / g_return_entrance_id at that moment */
 static u8 s_star_ret_e;
-#define s_star_puppet COOP_HOT.starPup /* unique_id of that star, held up here as a picture (coop_star_puppet) */
-static u8 s_star_puppet_k, s_star_puppet_on;
-static u16 s_star_puppet_t;
+#define s_star_puppet COOP_HOT.starPup /* unique_id of the star whose update runs now as a picture (coop_cine_in's,
+                                          from its mark: coop_star_puppet) */
+/* (WP-S 29/12, x134: at 3 or 4 players, two players' takes under 1 s apart, the 2nd one's dance here with nothing
+   in its hands, no number, its count 2.5 s late from its blob) each other player's star in its hands here, one
+   each, by its slot (one in all before): its unique_id and its state, one block (one base for their loads). The star
+   carries COOP_CINE_PUP | its slot << 4 in its COOP_ACTOR_CINE byte: coop_cine_in, first in its update (coop_sync_cull),
+   routes it there */
+static struct CoopStarPup {
+    u32 id;
+    u16 t;
+    u8 k, on;
+} s_star_pup[COOP_MAX_PLAYERS];
+static u8 s_star_pup_cut; /* (WP-S 29/12, x115) its end now, its taker's next take come (coop_wps_star_other) */
+#define COOP_CINE_PUP 0x40 /* (x134) COOP_ACTOR_CINE's bits 4-6 (free: cine.inc's are 0-3 and 7): 0x40 | its slot << 4 */
+/* star s a picture in slot i's player's hands from now (its update coop_star_puppet's, from its next one) */
+static void coop_star_pup_put(daStar_c *s, int i, u8 k) {
+    struct CoopStarPup *p = &s_star_pup[i];
+    p->id = s->unique_id;
+    p->t = 0;
+    p->k = k;
+    p->on = 0;
+    COOP_ACTOR_CINE(s) |= (u8)(COOP_CINE_PUP | i << 4); /* (a star put once: its bits 4-6 0 till then) */
+}
 /* A star taken over there while its "a star appears" (or flies to its
    marker) camera runs here (daStar_c::step_camera_cutscene: the camera held
    for the script, on the star) dies before its sequence ends: the camera
@@ -279,8 +318,8 @@ static void coop_star_camera_end(daStar_c *s) {
     if (q == COOP_STAR_CAM_NONE)
         return;
     s->m_cam_seq = COOP_STAR_CAM_NONE;
-    if (q == COOP_STAR_CAM_FLY_START || q == COOP_STAR_CAM_APPEAR_START || g_camera == 0)
-        return; /* not started: nothing held yet */
+    if (q == COOP_STAR_CAM_FLY_START || q == COOP_STAR_CAM_APPEAR_START || g_camera == 0 || COOP_CINE_QUIET(s))
+        return; /* not started: nothing held yet (another player's: never held here, coop_native/cine.inc) */
     coop_log(310, s_sync.F, s->mStarID, q);
     if (q < COOP_STAR_CAM_END) {
         g_camera->set_look_at(s->m_cam_look_at);
@@ -325,10 +364,7 @@ static int coop_star_other(daStar_c *s) {
     s->m_bits.visible = 0;
     s->untrack_star(s->m_marker_slot);
     s->track_in_death_table(); /* gone for good; until the dance ends, a picture on it */
-    s_star_puppet = s->unique_id;
-    s_star_puppet_k = k;
-    s_star_puppet_on = 0;
-    s_star_puppet_t = 0;
+    coop_star_pup_put(s, s->m_player->m_player_no, k);
     coop_star_free(s);
     coop_log(51, s_sync.F, s->mStarID, k);
     return 1;
@@ -458,6 +494,56 @@ static void coop_star_save_other(daStar_c *s) {
     coop_log(298, s_sync.F, s->mStarID, s->m_talk_step);
     s->m_talk_step = 6; /* SAVE_STEP_FINISH */
 }
+#if COOP_NOLS
+#pragma push
+#pragma thumb on /* (WP-S: cold, half the bytes; Thumb anyway since 9a19a7e, and kept so with COOP_XARM=1) */
+/* No lockstep (WP-S, coop_world/w_star.inc): star s taken by puppet q's
+   console (its event). It goes here as coop_star_other has it for a star our
+   run of q took: gone for good, its hold on our world let go, and q's dance
+   shows it in its hands (coop_star_puppet: while q's truth has no control).
+   (WP-S 29/12, x115: BOT-S1's LLL 7 2J on l67, Mario's silver stars 1 at
+   Luigi's for 2.5 s after his 5th) a silver one in q's own hands still: its
+   end here now, its number and its count (its dance over there: a new take),
+   and this one in them. A power star in them (its take's event again: its
+   copy, coop_wps_ev): this one goes, as before. (x134) Another player's star
+   in its hands stops none: one each */
+static int coop_star_puppet(daStar_c *s); /* (doors.inc) */
+extern "C" void coop_wps_star_other(daStar_c *s, daPly_c *q, u8 k) {
+    struct CoopStarPup *p = &s_star_pup[q->m_player_no & (COOP_MAX_PLAYERS - 1)];
+    dActor_c *was = p->id != 0 ? dActor_c::find_with_id(p->id) : 0;
+    s->m_player = q;
+    s->m_bits.visible = 0;
+    s->untrack_star(s->m_marker_slot);
+    s->track_in_death_table();
+    s->md_cc_c.flags |= DCC_DISABLED;
+    s->md_cc_c.clear();
+    coop_star_free(s);
+    if (was != 0 && was != s && !was->should_be_killed) {
+        if (was->actor_id_value != PROFILE_SILVER_STAR) {
+            s->mark_for_destruction(); /* (one star in a puppet's hands at a time) */
+            return;
+        }
+        p->on = s_star_pup_cut = 1;
+        coop_star_puppet((daStar_c *)was); /* (its end) */
+        s_star_pup_cut = 0;
+    }
+    coop_star_pup_put(s, q->m_player_no, k);
+    coop_log(51, s_sync.F, s->mStarID, k | 0x10);
+}
+/* its owner's player in no control now (its newest truth): 1 its dance, 2 its landing first
+   (PLAYER_NOCTRL_STEP_LAND, start_no_control_facing_camera: a frame on the ground, a fall's in the air; there
+   the dance and its sparkles wait for the ground. Begun here at the take, they began and ended a fall early:
+   BOT-S4's TTM 4, 2P, the taker's landing 0.8 s after its take came here) */
+extern "C" u32 coop_held_truth(int slot, FxVec3 *pos, u8 *step); /* (doors.inc) */
+static int coop_wps_truth_noctrl(const daPly_c *q) {
+    FxVec3 at;
+    u8 step;
+    if (q == 0 || coop_held_truth(q->m_player_no, &at, &step) != (u32)&st_no_control)
+        return 0;
+    return step == PLAYER_NOCTRL_STEP_LAND ? 2 : 1; /* (255: its step not sent) */
+}
+#pragma pop
+#endif
 /* daPly_c's death states call kill_player / hit_death_plane, which take this
    console out of the level whoever is dying. The other player's death in a
    session is its owner's: its console restarts and the session ends, and
@@ -467,18 +553,18 @@ static void coop_star_save_other(daStar_c *s) {
 extern "C" void kill_player(void);
 void hit_death_plane(int arg);
 extern "C" u8 g_coop_stopped; /* (title.inc) */
-static int coop_other_dying(void) {
+static int coop_death_stays(void) {
     return (coop_native_running() || g_coop_stopped) && coop_other_slot(s_sync_current);
 }
 void coop_kill_player(void) {
-    if (coop_other_dying()) {
+    if (coop_death_stays()) {
         coop_log(72, s_sync.F, 0, 0);
         return;
     }
     kill_player();
 }
 void coop_hit_death_plane(int arg) {
-    if (coop_other_dying()) {
+    if (coop_death_stays()) {
         coop_log(72, s_sync.F, 1, arg);
         return;
     }

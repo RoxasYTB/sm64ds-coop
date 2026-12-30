@@ -63,7 +63,9 @@ extern "C" void coop_intro_in_place(u32 scene, u32 param, u16 color) {
    Render, before the OAM flush): the head, the star select's four 64x64
    8-bit sprites (OAM::g_player_select_mario; the four share the sheet, so one
    order fits all three), centred on the Yoshi head's panel. The base
-   graph_callback1 just returns 1. (code, not a table) */
+   graph_callback1 just returns 1. (code, not a table; ov075: only an ENTRY scene that is alive
+   has the callback registered) */
+#pragma section coop_rmui begin
 static int coop_intro_gc_1(void *self) {
     OamEntry l[4];
     (void)self;
@@ -76,6 +78,7 @@ static int coop_intro_gc_1(void *self) {
     g_oam::render(true, l, 124, 128, -1, -1, 4096, 4096, 0, -1);
     return 1;
 }
+#pragma section coop_rmui end
 static void coop_entry_voice(dScEntry_c *s); /* (the end of this file) */
 /* the rooms (rooms.inc, 1.3.8) */
 static u32 s_entry_gc_cb3; /* the scene's own graph callback 3 */
@@ -92,6 +95,7 @@ static void coop_rm_screen_off(void);
    YOU ARE face (coop_intro_gc_1), slot 3 the rooms' screen. The vptr stays
    ours until ov075 is loaded again (its static init). */
 static int coop_intro_gc_1(void *self);
+#pragma section coop_rmui begin /* (ov075: the YOU ARE step's and the rooms' screen's) */
 static void coop_entry_gc_hook(void) {
     u32 **o = (u32 **)(void *)&s_entry_graph_callback;
     int i;
@@ -104,6 +108,7 @@ static void coop_entry_gc_hook(void) {
     s_entry_gc_vt[5] = (u32)&coop_rooms_gc_3;
     *o = &s_entry_gc_vt[2];
 }
+#pragma section coop_rmui end
 extern "C" void coop_lobby_cap_out(void);
 /* coop_tick_body, every frame (the link step, after the frame's vblank). */
 #include "nitro/gx/gx_vram_load.h"
@@ -133,15 +138,30 @@ static void coop_star_sel_face(void) {
     GXS_EndLoadOBJExtPltt();
     deallocate(q);
 }
+/* (issue #63) wireless_session.cpp's "it swallowed us and left": an eater in
+   its ending publishes no level (coop_entry_frame), and its ending starts in
+   the castle grounds (sCutsceneEndingMarioFall), where we go, as before. */
+void coop_follow_to(int level);
+void coop_follow_eater(int level) { coop_follow_to(level == COOP_NO_LEVEL ? SUBLEVEL_MAIN_CASTLE : level); }
 extern "C" void coop_save_guest_chars(CoopRuntime *rt); /* (coop_four.cpp) */
+static void coop_entry_frame_up(dScEntry_c *s); /* (ov075) */
 extern "C" void coop_entry_frame(void) {
     dScEntry_c *s = coop_entry_scene();
     fBase_c *sc = g_current_scene;
-    int c, i, k;
     {   /* (1.3.9) the host's guests' characters in its lobby too (in a stage: coop_tick_body) */
         CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
         if (s != 0 && rt != 0 && rt->active && rt->isHost && !(rt->localState.flags & COOP_FLAG_IN_STAGE))
             coop_save_guest_chars(rt);
+        /* (issue #63) the ending and its credits (g_game_mode 2, coop_my_level): our
+           state, published each frame by our player, goes out with no level, so no
+           console shows our ending's Mario as a puppet in its own level
+           (coop_is_peer_in_stage). IN_STAGE stays: with it cleared a peer reads
+           the lobby's name and file in its place. Nor the credits' Mario
+           (coop_credits_mario): the host keeps each guest's in its file. */
+        if (rt != 0 && g_game_mode == 2) {
+            rt->localState.levelId = COOP_NO_LEVEL;
+            rt->localState.character = rt->localState.hatCharacter = s_own_char;
+        }
     }
     coop_rooms_tick(); /* (the beacons, the scans: rooms.inc) */
     coop_lobby_cap_out(); /* (our lost caps in our lobby state, for the figures: coop_four.cpp) */
@@ -149,8 +169,13 @@ extern "C" void coop_entry_frame(void) {
     coop_entry_voice(s);
     if (s != 0 || sc == 0 || sc->actor_id_value != 6) /* (not on a dying ENTRY scene) */
         coop_lobby_mario();
-    if (s == 0)
-        return;
+    if (s != 0)
+        coop_entry_frame_up(s);
+}
+/* the lobby's part (ov075: the ENTRY scene alive) */
+#pragma section coop_rmui begin
+static void coop_entry_frame_up(dScEntry_c *s) {
+    int c, i, k;
     /* "Touch to start": "YOU ARE" instead of "One moment please..." (and of
        the solo start, which waits for link mode 0). While the delay step
        runs, its pending set; past it, at once. */
@@ -213,6 +238,7 @@ extern "C" void coop_entry_frame(void) {
     coop_entry_gc_hook();
     s_intro_face = (u8)(c + 1);
 }
+#pragma section coop_rmui end
 
 /* The co-op lobby's link step (link_step case 3, in place of
    coop_lobby_link, which it runs first).
@@ -239,9 +265,13 @@ extern "C" u8 g_session_player_count; /* the seated player count */
 extern "C" MBUserInfo g_download_play_profiles[4];
 extern dScEntry_c::VsStepSet s_entry_recruit_steps; /* recruit ("Touch to start") */
 #define COOP_JOIN_HOLD 30
+#define COOP_JOIN_DRESS_MAX 60 /* (issue #61) frames a guest's arrival waits for its figures' looks (2 s) */
 static dScEntry_c *s_join_scene;
+#pragma section coop_ov007 begin /* (OV007's alone: coop_title_quit) */
 static void coop_join_forget(void) { s_join_scene = 0; } /* (a quit: the next lobby is new, wherever it is) */
-static u8 s_join_t, s_join_ok, s_start_gate, s_host_gone, s_friends_in;
+#pragma section coop_ov007 end
+static u8 s_join_t, s_join_ok, s_start_gate, s_host_gone, s_friends_in, s_join_dress_t;
+static int coop_rm_dressed(int t); /* (rooms.inc, ov075: the seated figures in their looks, or t frames waited) */
 extern "C" void coop_lobby_friends(int on); /* (coop_error.cpp) */
 static u16 s_join_wait; /* host: frames the guest is linked (a fallback: 10 s) */
 static u8 s_join_ta[COOP_MAX_PLAYERS], s_join_oka[COOP_MAX_PLAYERS]; /* host: each guest's (by aid) */
@@ -306,11 +336,11 @@ static void coop_lobby_names(void) {
    start that lobby's session under the list (the parchment faded white). */
 #define COOP_ARM_CMP_R4_4 0xe3540004u /* cmp r4, #4 */
 #define COOP_ARM_CMP_R4_5 0xe3540005u /* cmp r4, #5 */
+/* (dead, l71: ov075's, the ENTRY scene alive: its caller's coop_entry_scene()) */
+#pragma section coop_rmui begin
 static void coop_recruit_full_wait(void) {
     volatile u32 *w;
     u32 want;
-    if (coop_entry_scene() == 0)
-        return;
     w = (volatile u32 *)(void *)(_ZN10dScEntry_c14update_recruitEv + 116);
     want = coop_is_active() ? COOP_ARM_CMP_R4_5 : COOP_ARM_CMP_R4_4;
     if ((*w & ~1u) == COOP_ARM_CMP_R4_4 && *w != want) {
@@ -319,15 +349,17 @@ static void coop_recruit_full_wait(void) {
         IC_InvalidateRange((void *)w, 4);
     }
 }
+#pragma section coop_rmui end
+static void coop_lobby_link_up(dScEntry_c *s); /* (ov075) */
 extern "C" void coop_lobby_link_x(void) {
     dScEntry_c *s;
-    const CoopPlayerState *ps;
-    int i, hold, block;
+    int i;
     coop_uid_base();
-    coop_recruit_full_wait();
+    if (coop_entry_scene() != 0)
+        coop_recruit_full_wait(); /* (ov075) */
     if (coop_rooms_browse()) /* a guest choosing its room, no link yet (rooms.inc) */
         return;
-    if (coop_host_file_wait(coop_entry_scene()) || coop_rooms_walking(coop_entry_scene()))
+    if (coop_host_file_wait(coop_entry_scene()) || ((s = coop_entry_scene()) != 0 && coop_rooms_walking(s))) /* (ov075's walk) */
         ((CoopRuntime *)g_mb_segment_buffer)->goDelay = 0; /* a late guest: the host's file first (coop_save.cpp), its walk in */
     coop_lobby_link();
     coop_lobby_names();
@@ -337,6 +369,7 @@ extern "C" void coop_lobby_link_x(void) {
         s_join_t = 0;
         s_join_wait = 0;
         s_join_ok = 0;
+        s_join_dress_t = 0;
         s_start_gate = 0;
         s_host_gone = 0;
         s_friends_in = 0;
@@ -346,8 +379,14 @@ extern "C" void coop_lobby_link_x(void) {
     }
     if (s != 0 && !coop_is_active())
         coop_lobby_friends(0); /* (versus mode: the game's "WAITING FOR OPPONENTS...") */
-    if (s == 0 || !coop_is_active())
-        return;
+    if (s != 0 && coop_is_active())
+        coop_lobby_link_up(s);
+}
+/* the lobby's part (ov075: the ENTRY scene alive) */
+#pragma section coop_rmui begin
+static void coop_lobby_link_up(dScEntry_c *s) {
+    const CoopPlayerState *ps;
+    int i, hold, block;
     /* "WAITING FOR FRIENDS..." (coop_error.cpp), once a lobby, at its first
        recruit step (its sheets loaded by then) */
     if (!s_friends_in && !coop_rooms_screen_on() && coop_same_step(&s->m_behavior_step, &s_entry_recruit_steps.m_behavior_slot)) {
@@ -402,7 +441,11 @@ extern "C" void coop_lobby_link_x(void) {
         } else {
             s_host_gone = 0;
         }
-        if (!s_join_ok && (coop_lobby_go() || ++s_join_t >= COOP_JOIN_HOLD))
+        /* (issue #61) and once its figures wear their looks: a game already
+           running seats a guest at once (coop_lobby_go), and its own figure
+           walked in as its seat's Yoshi, its character only once the host's
+           state was whole (coop_lobby_char), 10 frames later */
+        if (!s_join_ok && (coop_lobby_go() || ++s_join_t >= COOP_JOIN_HOLD) && coop_rm_dressed(++s_join_dress_t))
             s_join_ok = 1;
         hold = !s_join_ok;
         if (hold && g_link_posted_player_count > 1)
@@ -450,3 +493,4 @@ extern "C" void coop_lobby_link_x(void) {
         }
     }
 }
+#pragma section coop_rmui end

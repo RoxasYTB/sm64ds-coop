@@ -16,6 +16,9 @@ static u8 s_title_clear;
 static void coop_join_forget(void); /* (below, by s_join_scene) */
 extern "C" u8 g_coop_stopped;
 u8 g_coop_stopped; /* coop_stop_x ran (practice alone, a lost link, the lobby left): the next title clears */
+#pragma section coop_ov007 begin /* (dead, l39: coop_title_quit to coop_menu_hook, OV007's alone: dScDSMT_c's
+   behavior and init_resources call coop_menu_hook and coop_title_soft_reset, nothing else; their data above,
+   resident: s_title_uid tells a new title from the last one) */
 static void coop_title_quit(int result) {
     CoopRuntime *rt = (CoopRuntime *)g_mb_segment_buffer;
     if (g_current_scene != 0 && g_current_scene->unique_id != s_title_uid) { /* a new title */
@@ -39,6 +42,7 @@ static void coop_title_quit(int result) {
     coop_join_forget();
     coop_log(255, 2, 0, 0);
 }
+#pragma section coop_ov007 end
 /* ---- the title after a soft reset ----
    The title's face alternates between Mario and Yoshi on each visit, and a
    soft reset (L+R+START+SELECT, or A on CONNECTION LOST) keeps that choice:
@@ -57,6 +61,7 @@ static void coop_title_quit(int result) {
 #include "menu/core/settings_screen.h"
 extern MenuBootArgs g_dsmt_boot_args;
 extern "C" void clear_soft_reset(void);
+#pragma section coop_ov007 begin
 extern "C" void coop_title_soft_reset(void) {
     if (g_dsmt_boot_args.status == BOOT_STATUS_SOFT_RESET || g_mb_segment_buffer != 0)
         g_dsmt_boot_args.boot_flags &= ~1; /* (next_figure_index: 0 = Mario) */
@@ -75,6 +80,7 @@ int coop_menu_hook(int result) {
     }
     return result;
 }
+#pragma section coop_ov007 end
 
 /* A view direction both consoles share, for logic that aims at "the camera"
    (a cap or feather popping out of a block): the camera yaw of the player
@@ -107,6 +113,26 @@ static short coop_view_yaw_at(const FxVec3 *pos) {
 static s16 s_cap_camera;
 static void coop_egg_hook(dActor_c *o); /* the red Yoshi's red shards (below) */
 static void coop_silver_tag(dActor_c *o); /* a carried silver star's carrier (below) */
+#if COOP_NOLS
+/* (B 28/12) A Scuttlebug's death leaves its death id out of the table in retail (daSpd_c::kill_with_coins: a
+   walking one destroyed, one of a ceiling back on it): a member coming later had it alive, its decider's console
+   without it, none to send it, each newcomer's copy its own way (HMC's entrance, killed before the others came:
+   BOT-S2's hmc.4, 13-26 s, 644 apart in 4J). In its own update (its kill, not the level's end: on_pending_destroy,
+   daSpd_c's empty one, vtable slot 12 as eggs.inc's), its bit set: a KILL to those here, the blob's row for those
+   to come. In a co-op game only, alone in it too (dead and G5, l69: one killed before the others came is that case):
+   coop_sync_cull sets s_sync_current out of one as well, and out of the co-op (VS, a game of no co-op) a killed one
+   comes back as retail's when its level part is loaded again in the same visit (game_actor.cpp's death bit test,
+   the table cleared only at a new level), its coins with it */
+void death_table_set_bit(int id); /* (retail, stage_scene.cpp: none for id < 0) */
+static void coop_spd_pending_destroy(dActor_c *a) {
+    if (s_sync_current == a && coop_is_active() && g_game_mode != GAME_MODE_VS) /* (actor_fixes.inc's test) */
+        death_table_set_bit(a->m_death_table_id);
+}
+#endif
+#if COOP_NOLS
+extern "C" s16 coop_wcap_spawn_id(u32 profile, dActor_c *parent, u32 param, const FxVec3 *pos); /* (coop_world/w_cap.inc) */
+extern "C" void coop_wcap_spawned(dActor_c *o);
+#endif
 struct SpawnArg { /* d_actor.cpp: the spawn position, its rotation, area and death id */
     void stage_next_spawn(const Vector316 *rot, s8 areaID, s16 death_table_id);
 };
@@ -115,13 +141,37 @@ extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec
                                 const Vector316 *rot, s8 areaID, s16 death_table_id) {
     int cap = 0;
     dActor_c *o;
+#if COOP_NOLS
+    int dv;
+    u16 dp = 0;
+    if (death_table_id < -1)
+        death_table_id = -1; /* (a born maker's own id passed on: never its wid, CORE-API.md §11.2) */
+#endif
     if (coop_native_running() && g_camera != 0) {
         if (actor_id_value == PROFILE_FEATHER && rot != 0 && (u16)rot->y == (u16)(g_camera->m_angle_y + DEG(90)))
             ((Vector316 *)rot)->y = (s16)(coop_view_yaw_at(pos) + DEG(90));
         cap = actor_id_value == PROFILE_OBJ_MARIO_CAP && (spawn_param & U8_MAX) == 18;
     }
+#if COOP_NOLS
+    if ((actor_id_value == PROFILE_OBJ_MARIO_CAP || actor_id_value == PROFILE_POWER_UP_ITEM || actor_id_value == PROFILE_FEATHER ||
+         actor_id_value - PROFILE_KURIBO < 3u) && death_table_id < 0)
+        /* a cap's, a flower's, a feather's, a capped Goomba's copy's id: the same everywhere (coop_world/w_cap.inc) */
+        death_table_id = coop_wcap_spawn_id(actor_id_value, COOP_HOT.nsCur, spawn_param, pos);
+    dv = coop_world_dyn_spawn(actor_id_value, spawn_param, death_table_id, &dp); /* (a child every console shares:
+        its maker's decider makes it, coop_world/w_dyn.inc) */
+    if (dv == 1)
+        return 0; /* (ONE: made there, our copy comes on its word) */
+    g_coop_wdyn_dead = (u8)(dv == 2); /* (DEAD: born dead here, coop_before_init) */
+#endif
     ((SpawnArg *)(void *)pos)->stage_next_spawn(rot, areaID, death_table_id);
     o = (dActor_c *)dBase_c::spawn(actor_id_value, g_current_scene, spawn_param, 2);
+#if COOP_NOLS
+    g_coop_wdyn_dead = 0;
+    if (o != 0 && dv == 3)
+        coop_world_dyn_new(o, spawn_param, dp); /* (ours: its wid, its word next frame) */
+    if (o != 0 && actor_id_value == PROFILE_OBJ_MARIO_CAP)
+        coop_wcap_spawned(o);
+#endif
 #if COOP_DEBUG
     if (o == 0) /* lab: a spawn that failed */
         coop_log(244, s_sync.F, (int)actor_id_value | (o != 0) << 16, pos->x >> 12);
@@ -132,6 +182,10 @@ extern "C" dActor_c *coop_spawn(u32 actor_id_value, u32 spawn_param, const FxVec
     }
     if (o != 0 && actor_id_value == 9) /* a Yoshi egg */
         coop_egg_hook(o);
+#if COOP_NOLS
+    if (o != 0 && actor_id_value == PROFILE_SPIDER)
+        (*(void (***)(dActor_c *))(void *)o)[12] = coop_spd_pending_destroy; /* (its overlay's vtable, reloaded with it) */
+#endif
     if (o != 0 && actor_id_value == PROFILE_SILVER_STAR && death_table_id < 0 && coop_native())
         coop_silver_tag(o); /* a silver star with no death id of its own */
     return o;
@@ -202,6 +256,7 @@ struct CoopBlobPeer {
     u8 pNextA, pBossGo; /* (issue #12) the boss arena it goes to, its arena's fight begun (coop_boss_want) */
     /* gone-table sharing */
     u8 shFirst, shVer, shT, shLevel;
+    u8 pDdd;         /* (x172) its control part's bits 0-2, COOP_DDD_* (its Dire, Dire Docks as loaded there): a pad byte */
     u32 shPrev[16];  /* its row last seen */
     u32 shPend[16];  /* newly gone over there, applied at the next tick... */
     u32 shOld[16];   /* ...these at this one */
@@ -217,8 +272,13 @@ static CoopBlobPeer *coop_blob_1(void) {
 }
 static void coop_blob_for(int aid) { s_blob_current = aid < 0 ? 0 : &s_blob_p[aid & (COOP_MAX_PLAYERS - 1)]; }
 static int coop_my_level(void) {
-    if (g_players[0] == 0 || g_next_sublevel >= 0 || g_current_sublevel < 0)
-        return COOP_NO_LEVEL; /* not playing a level (menus, star select, leaving) */
+    /* (issue #63) g_game_mode 2: the ending and its credits, from the castle's fall
+       (ContinueIfNecessary) to the last script's end. Their levels (the castle
+       grounds, then BoB, WF, ... one scene each) are no level of ours: a console
+       there met our ending's Mario and ran a session with it. coop_entry_frame
+       publishes no level either. */
+    if (g_players[0] == 0 || g_next_sublevel >= 0 || g_current_sublevel < 0 || g_game_mode == 2)
+        return COOP_NO_LEVEL; /* not playing a level (menus, star select, leaving, the ending) */
     return (u8)g_current_sublevel;
 }
 /* the other's newest control part says it is out of the session's level
@@ -262,6 +322,35 @@ static void coop_coin_park_step(void) {
         g_num_stage_stars[0] = (s8)(g_num_stage_stars[0] + k->stars);
     }
 }
+/* (B 28/12) the HUD's coins (mods/power_meter.cpp's render_coin_count, out of versus mode). A session's end
+   (coop_sync_end) parks the others' counters and zeroes their slots (g_num_players 1). The next session's start
+   takes them again from their blobs (fbf66b2); between the two, the HUD showed ours alone. In the Secret Aquarium
+   4J (QA, BOT-S6 s69, l54lean), as Mario left with the star, Wario's 23 coins fell to his own 6 for ~3 s. The
+   coins still parked now show with ours, in a session too. A counter is parked, its keeper's or back with its
+   player (coop_peer_counters unparks it), so it never shows twice. (An int: no extension here, and the HUD's call
+   the same code. The red coins as well cost 96 bytes of arena: WP-S's set has them, w_star.inc.) (G7b's review)
+   Counted at the call, not at the step: a session's end parks and zeroes a slot at once (coop_sync_end), an arrival
+   gives it back and unparks it at once (players.inc), each after this frame's step, so no frame shows a counter
+   twice or not at all. The hundred-coin star reads it too (mods/coin.cpp: what the HUD shows brings it out, the
+   coordinator and WP-S 28/12; its event bit still one a level here) */
+short num_coins(void); /* (C++ names: d_s_stage_methods) */
+extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp) */
+/* n and the parked counters' coins (stars 0) or silver stars (stars 1) */
+#pragma dont_inline on
+static int coop_hud_park(int n, int stars) {
+    const CoopCoinPark *k;
+    if (s_coin_park_visit == s_level_visit)
+        for (k = s_coin_park; k < s_coin_park + COOP_MAX_PLAYERS; k++)
+            if (k->on)
+                n += stars ? k->stars : k->coins;
+    return n;
+}
+#pragma dont_inline reset
+extern "C" int coop_hud_coins(void) { return coop_hud_park(num_coins(), 0); }
+/* (WP-S 29/12, x167, WP-C's found) the HUD's silver stars the same (render_silver_stars, and render_red_coins' row
+   under them): every player's in the level and the ones still parked. A player gone, the count showed ours alone for
+   1 to 3 s till its keeper's fold (at 3 or 4, as long as it was away). Their star's 5 counts what it counts (power_star.cpp) */
+extern "C" int coop_hud_stars(void) { return coop_hud_park(num_vs_stars_obtained(), 1); }
 /* Our session ends (issue #52). Staying in the level, our counters stay
    ours: the others park them (COOP_SESS_KEEPS in our last record), they come
    back with us when we meet. Leaving it, the game starts them over, or keeps
@@ -269,20 +358,18 @@ static void coop_coin_park_step(void) {
    counted twice once we met again, ours and the keeper's fold, more red
    coins than there are (one more past 8 froze both consoles, seen on real
    hardware). So they stay with the players who stay, as when we
-   leave the course, and ours go once one of them is seen past our last
-   frame (its keeper took them there: coop_give_step); if no one is seen
+   leave the course, and ours go once one of them says it folded them
+   (its keeper took them there: coop_give_step); if no one is seen
    staying (all on their way out), they go with us. Returns COOP_SESS_KEEPS's
-   bit; sets our last record's s_end_ran. */
+   bit. */
 static struct {
-    s16 D, coins;            /* the frame our last record lets us go at, low bits (coop_sync_drop); our counters then */
+    s16 coins;               /* our counters at our last record */
     s8 red, stars;
     u8 on, mask, epoch, gen; /* the players seen staying, by aid; the session */
 } s_give;
 static int coop_counters_leave(void) {
     const CoopRuntime *rt = COOP_RT;
-    const CoopLinkStep *o = (const CoopLinkStep *)(const void *)coop_send_enemies();
     int j, mask = 0;
-    s_end_ran = (u8)((s16)(s_drop_f - o->own.f) == 1);
     if (!s_four || rt == 0)
         return 0; /* (the 2-player mode: no last record) */
     if (g_next_sublevel < 0)
@@ -298,7 +385,6 @@ static int coop_counters_leave(void) {
         return 1;
     s_give.on = 1;
     s_give.mask = (u8)mask;
-    s_give.D = (s16)(o->last + 1);
     s_give.epoch = s_sync.epoch;
     s_give.gen = s_sync_generate;
     s_give.coins = g_num_coins[0];
@@ -307,13 +393,16 @@ static int coop_counters_leave(void) {
     return 0;
 }
 /* Each frame from there (our wipe, the next level): a player seen staying
-   that ran the frame our record lets us go at folded ours into its keeper's
-   (its truth's frame, own.f; a last record says if the leavers of the
-   frame after it went too, s_end_ran); one that left before it, or went
-   elsewhere, did not. Ours go at the first (what we had then: we may have
-   met others since, another session's ends come and go), stay once none is
-   left (all left with us: a fall of two at once), or once the game started
-   them over (we went on to another course). */
+   that folded ours into its keeper's says so (its records' x->wxf bit 4 +
+   our aid, coop_fold_slot's s_folded; WP-S 29/12, x118: with no lockstep
+   its frame was no proof, our F and its own 2 to 4 apart: one 2-player
+   stayer, its F late, folded ours and ended its session at a frame under
+   ours, we kept them too, twice on both HUDs once we met again, the 100
+   coins' star early); one that left without, or went elsewhere, did not.
+   Ours go at the first (what we had then: we may have met others since,
+   another session's ends come and go), stay once none is left (all left
+   with us: a fall of two at once), or once the game started them over (we
+   went on to another course). */
 static void coop_give_step(void) {
     const CoopRuntime *rt = COOP_RT;
     int a, lv;
@@ -330,10 +419,7 @@ static void coop_give_step(void) {
             continue;
         r = coop_recv_4_link_step(a);
         if (r->magic == 'L' && r->epoch == s_give.epoch && COOP_GEN(r->sess) == s_give.gen && (rt->connectedMask >> a & 1)) {
-            /* (the last frame whose leavers it let go: its truth's, own.f;
-               in its last record one more if it says so, x->wxf bit 1) */
-            s16 ran = (s16)(r->own.f + ((r->sess & 3) == 0 && (coop_recv_4_x(a)->wxf >> 1 & 1)));
-            if ((s16)(ran - s_give.D) >= 0) {
+            if (coop_recv_4_x(a)->wxf >> 4 >> (coop_get_local_aid() & (COOP_MAX_PLAYERS - 1)) & 1) {
                 coop_log(322, a, g_num_coins[0], g_num_red_coins[0] * 10 + g_num_stage_stars[0]);
                 g_num_coins[0] = (short)(g_num_coins[0] > s_give.coins ? g_num_coins[0] - s_give.coins : 0);
                 g_num_red_coins[0] = (s8)(g_num_red_coins[0] > s_give.red ? g_num_red_coins[0] - s_give.red : 0);
@@ -349,6 +435,8 @@ static void coop_give_step(void) {
     if (s_give.mask == 0)
         s_give.on = 0;
 }
+#if !COOP_NOLS /* (no lockstep: its caller, the hold in frame.inc, is lockstep only) */
 static int coop_peer_left(void) {
     return coop_blob_1()->pCtl && coop_blob_1()->pLevel != s_sync.epoch;
 }
+#endif

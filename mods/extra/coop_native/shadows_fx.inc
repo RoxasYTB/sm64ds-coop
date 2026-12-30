@@ -67,7 +67,7 @@ static void coop_shadow_render_all(void) {
 #if COOP_PERF
     u16 t0 = OS_GetTickLo();
 #endif
-    int met = coop_peer_settling(); /* (players just met: none of theirs, players.inc) */
+    int met = coop_peer_settling(0); /* (players just met: none of theirs, but those kept shown, players.inc) */
     for (; node != 0; node = node->next)
         if ((roof == 0 || node != &roof->m_shadow_model) && !(met && coop_peer_shadow(node)))
             coop_shadow_draw(node->data, node->mat, &node->scale, node->opacity);
@@ -136,16 +136,21 @@ extern "C" void coop_drop_shadow_xyz(dActor_c *a, dExtShadowModel_c *s, Mat4x3 *
    (retail: the callers get 0 and skip; live emitters go on). Particles are
    per console already (their own random state and pool; the camera's
    weather, the pause). Put back at every COOP_RNG_BACK. Not for: bosses,
-   our player, the other one unless off screen or far (CamBits 3 / 7: not
-   drawn here; its own console spawns them), Mr. I and Pokey (their
+   our player, the other one unless far (CamBits 7: not drawn here; off
+   screen only, its dust and splashes come into view as it moves or the
+   camera turns, as in retail's VS), Mr. I and Pokey (their
    death smoke takes from_unique_id of New's result unchecked: 0 reads junk). */
 /* (s_fx_hid: coop_add_system, the particle manager's spawn, gives none) */
 extern "C" char _ZN10ParticleFx11Coordinator10add_systemEiR6FxVec3[];
 static u32 s_add_system_t[4];
+/* (Thumb: the code buffer called through a volatile pointer, so by a BLX register;
+   add_system returns by bx lr only) */
 static ParticleFx::EffectSystem *coop_add_system(ParticleFx::Coordinator *m, int def, FxVec3 &pos) {
+    ParticleFx::EffectSystem *(*volatile fn)(ParticleFx::Coordinator *, int, FxVec3 &) =
+        (ParticleFx::EffectSystem * (*)(ParticleFx::Coordinator *, int, FxVec3 &))(void *)s_add_system_t;
     if (s_fx_hid && g_particle_control != 0 && m == g_particle_control->m_manager)
         return 0; /* (as its free list empty: nothing taken) */
-    return ((ParticleFx::EffectSystem * (*)(ParticleFx::Coordinator *, int, FxVec3 &))(void *)s_add_system_t)(m, def, pos);
+    return fn(m, def, pos);
 }
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 static void coop_fx_hide(dActor_c *a, int boss) {
@@ -155,7 +160,7 @@ static void coop_fx_hide(dActor_c *a, int boss) {
     s_perf_oth_a = a; /* (log 80: an update for the other player alone) */
 #endif
     if (boss || s_fx_hid || id == PROFILE_SANBO || id == PROFILE_SANBO_BODY || id == PROFILE_EYEKUN || id == PROFILE_EYEKUN_BOSS ||
-        (id == PROFILE_PLAYER && (!coop_other_slot(a) || !(CamBits(a) & 1))))
+        (id == PROFILE_PLAYER && (!coop_other_slot(a) || !(CamBits(a) & 4))))
         return;
     if (g_particle_control == 0 || (m = g_particle_control->m_manager) == 0)
         return;
@@ -165,3 +170,11 @@ static void coop_fx_hide(dActor_c *a, int boss) {
 #endif
 }
 #pragma section ITCM end
+/* s_fx_hid for the world's packages: v from now, the old one back. BoB's Chain Chomp's landing at
+   its decider, told to the others: they make its dust at its word wherever they look, ours is made too, its update
+   hidden here or not (coop_world/w_wan.inc) */
+extern "C" int coop_fx_hid_swap(int v) {
+    int o = s_fx_hid;
+    s_fx_hid = (u8)v;
+    return o;
+}

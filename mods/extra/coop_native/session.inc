@@ -19,8 +19,26 @@ extern "C" u32 g_coop_perf_ab; /* (the lab's A/B, cmd 5: bit 0x1000000 flips COO
 #define COOP_LS4_D2_ON COOP_OPT_LS4_D2
 #endif
 #define COOP_LS_D() (!s_four || s_sync.nm <= 1 || COOP_LS4_D2_ON ? COOP_LS_DELAY2 : COOP_LS_DELAY)
+#if COOP_NOLS
+static void coop_nols_gone_in(int aid, const CoopLinkStep *p); /* (nols.inc) */
+static void coop_nols_gone_out(CoopLinkStep *o);
+static void coop_nols_reset(void);
+extern "C" u32 g_coop_nols_st[12];
+#endif
 static u8 s_sync_generate, s_sync_role, s_sync_generate_done;
 static u8 s_sync_pending, s_sync_pending_n; /* 4-player mode: a session given, waiting to see its members (coop_sync_pending_start) */
+static u8 s_sync_ahead; /* (no lockstep) by aid: the members gone over before us to the start over the host's plan gives us too */
+struct CoopSnd { /* voice.inc's coop_vo, coop_b0, coop_b0p, coop_lps, wbt_interface.cpp's coop_lpp (asm: these
+                    offsets; not static, for the last) */
+    const FxVec3 *me; /* our player's place (its m_cam_space_pos) at our last record: a sound there is ours */
+    u32 se;           /* its newest sound since that record (0: none) */
+    u32 vo;           /* ...and voice, + 1 (0: none) */
+    u8 vw, pad;       /* our record's 4X: its voice (bits 0-5) and a count (6-7), in cmd[0]; */
+    u16 sw;           /* its sound (bits 1-9; bit 0: a step, by its speed) and a count (10-15), in cmdLast */
+    u32 sp, lp;       /* its newest step (by its speed) and its loop (its slip) since our last record (0: none) */
+    u8 ll, lh;        /* (x179) the loop our last record told (0: none), and the records it is told in yet at least */
+    s32 lq;           /* the pitch of its newest loop kept with one (coop_lpp: a pole's slide, the wings) */
+} s_snd;
 extern "C" int coop_four(void);
 extern "C" void coop_recv_4_diag(int F);
 #if COOP_LOG
@@ -61,6 +79,18 @@ extern "C" int coop_slot_of_aid(int aid) {
 }
 /* A member's records and our run of its player, empty (a new session). */
 static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
+/* sm64ds-coop (1.4): our wind's flow (231), our running dust (218), our landing puff (179), our bubbles (196), our hurt
+   stars (203 and 204, 201 and 202), our splash (223) and our dive's (206, 207, 221) this frame, for our copies
+   elsewhere (the record's rng, coop_sync_take): theirs as we made them, when we made them, theirs of their echoes
+   none (s_echo, coop_puppet_behavior: coop_dust_mine, coop_puff_mine, coop_bubble_mine, coop_hurt_mine,
+   coop_splash_mine, coop_dive_mine, coop_flow_mine; a copy's bubbles, stars and splashes in coop_fx_echo). The flow
+   kept from its newest record till the next (pm->wind), the others once (COOP_FXEV_*: coop.h) */
+extern "C" u8 g_coop_fx[4]; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b; [1] wbt_interface.cpp's too) */
+u8 g_coop_fx[4];
+#define s_fxev g_coop_fx[0]
+static u8 s_fxl[2]; /* (x210) the bits flipped in our last two records (coop_sync_take) */
+#define s_echo g_coop_fx[1] /* (in its copy's echoes its owner's effects, and bit 0: coop_puppet_behavior) */
+#define s_fxo1 g_coop_fx[2] /* (x17) our effects' flips (COOP_FXEV_FLIP: coop_sync_take) */
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     int i;
     s_sync_merge_all = 1;
@@ -69,9 +99,13 @@ static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
     pm->slot = (u8)slot;
     pm->last = COOP_LS_MEET - 1; /* (its records before the meeting are never read) */
     pm->ack = COOP_LS_MEET - 1;
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < COOP_NS_RING; i++) {
+#if COOP_NOLS
+        pm->rxr[i].f = pm->rxv[i].f = -1;
+#else
         pm->hist[i].f = pm->rxr[i].f = pm->hv[i].f = pm->rxv[i].f = -1;
         pm->rngF[i] = -1;
+#endif
     }
     pm->rx.f = -1;
     pm->rxDone = -1;
@@ -131,9 +165,12 @@ static void coop_lab_warp_clear(void);
 #else
 #define coop_lab_warp_clear() ((void)0)
 #endif
+static u8 s_folded; /* (issue #52, x118) by aid: the leavers this session whose counters we folded (coop_fold_slot);
+                       x->wxf's bits 4-7, its leaver's proof (coop_give_step) */
 static void coop_sync_reset(void) {
     int i;
     coop_lab_warp_clear(); /* (a lab teleport still due: not into the next level) */
+    s_folded = 0;
     s_four = (u8)(coop_four() != 0);
     if (!s_four)
         s_sync_generate = s_sync_role = 0;
@@ -145,13 +182,19 @@ static void coop_sync_reset(void) {
     s_sync.desync = 0;
     s_sync.keyOn = COOP_HOT.keySet = 0;
     COOP_HOT.F = s_sync.F = 0;
+#if COOP_NOLS
+    s_fxev = s_fxo1 = 0; /* (ours of before the session, none in its first records: G7b; x17: its members' 0, cleared) */
+#endif
     s_link_step_w = COOP_LS_MEET - 1;
     s_sync.stallMax = 0;
     MI_CpuClear8(s_sync.loc, sizeof(s_sync.loc));
+#if !COOP_NOLS
     for (i = 0; i < 8; i++)
         s_sync.hashF[i] = -1;
+#endif
     s_sync.hashOutF = -1;
     s_sync.started = 0;
+    s_sync_ahead = 0;
     s_sync.me.f = s_sync.mv.f = -1;
     s_sync.holdN = s_sync.alignN = 0;
     COOP_HOT.rngF = s_sync.rngF = -1;
@@ -161,6 +204,12 @@ static void coop_sync_reset(void) {
         s_sync.lastSt[i] = 0;
         s_sync.msgNow[i] = s_sync.talkBase[i] = s_sync.ansNow[i] = 0;
     }
+#if COOP_NOLS
+    /* (a session may begin with our player's box open: coop_can_meet) its talk
+       waits for that box to close, from our count now (0 would let it go on at
+       once, the box still up: a boss waiting for its talker held, Wiggler's) */
+    s_sync.msgNow[0] = s_sync.talkBase[0] = (u8)(s_sync.msgSeq & COOP_IN_MSG_SEQ);
+#endif
     coop_sync_members();
     s_sync.myMode = s_sync.modeSet = g_controller_inputs[0].mode;
     s_sync.healN = s_sync.areaN = s_sync.mouthN = s_sync.rngBadN = s_sync.animN = 0;
@@ -175,13 +224,18 @@ static void coop_sync_reset(void) {
         ((CoopLinkStep *)(void *)coop_send_enemies())->echoH = go;
     }
     coop_log(21, s_sync.epoch, (u8)g_current_sublevel, (int)((u32)g_actor_rng >> 16));
+#if !COOP_NOLS /* (no lockstep: no transfer, no repair, no fingerprints) */
     coop_transfer_clear();
     s_transfer_repair = s_repair_want = s_repair_seen = s_repair_join = 0;
     s_repair_hash_frame = -1;
     MI_CpuFill8(s_fingerprints, 255, sizeof(s_fingerprints));
     s_repair_last = -1000;
     s_transfer_mf = COOP_LS_MEET + 2;
+#endif
     coop_transfer_reset();
+#if COOP_NOLS
+    coop_nols_reset();
+#endif
 }
 /* The co-op adventure starts (every console, from the lobby): the players a
    little apart on the castle grounds instead of one inside the other. A new
@@ -282,24 +336,81 @@ extern "C" u8 s_num_entrance_objs;
 static int coop_entrance_near(s32 dx, s32 dz) {
     return dx > -COOP_ENTRANCE_NEAR && dx < COOP_ENTRANCE_NEAR && dz > -COOP_ENTRANCE_NEAR && dz < COOP_ENTRANCE_NEAR;
 }
+/* An aid with no spot at its entrance (no block, no record of its own near
+   id's: BoB's aids 1 and 2, DDD's 2 and 3, the castle's 2nd floor, the boss
+   arenas) stood on record id inside the others, who were pushed off one
+   another's late copies, together (BoB 26/12: aids 0-2 on one spot 8 s,
+   then off +500 in x with no input). From its spawn it is set COOP_PLACE_D
+   from id by aid, in id's facing: aid 1 to the left, 2 ahead right, 3
+   ahead left (out of each other's bodies, in the camera's view; at least
+   107 from any other aid's spot over every level's entrances, B's
+   e3check.py, 26/12: aids 2 and 3 to the side fell within 50 of WF's,
+   CCM's and RCT's row, 9 in SL's igloo), onto a floor
+   one stands on as on id's, by the player's own probe at both
+   (probe_surfaces): one there, COOP_PLACE_DY from id's in height, not lava,
+   a death floor or quicksand (types 1, 4-9, 19: check_ground_events,
+   update_quicksand) nor a slippery class (3-5: floor_is_slippery), water
+   over it only as over id's, no wall between them 80 above the floors. Else it
+   stays on id, as before. Each console sets its own player by the same
+   rule: one spot on all 4. */
+#define COOP_PLACE_D 150
+#define COOP_PLACE_DY 50
+#define COOP_NO_FLOOR ((s32)0x80000000) /* (the probe's PLY_NO_FLOOR_Y) */
+static const u16 s_place_ang[3] = {0x4000, 0xe000, 0x2000}; /* aid 1, 2, 3: off id's facing */
+static void coop_own_place(daPly_c *p, const LVLOverlay::CourseObject *e0, int aid) {
+    FxVec3 o = p->m_pos, a;
+    s32 g0, gy, w0;
+    u16 t = (u16)(e0->rot.y + s_place_ang[aid - 1]);
+    if ((o.x >> 12) != e0->x || (o.z >> 12) != e0->z)
+        return; /* (not on its spawn: set already) */
+    p->probe_surfaces();
+    g0 = p->m_probed_ground_y;
+    w0 = p->m_water_surface_y > g0; /* (water over id's floor) */
+    p->m_pos.x += FX_SinIdx(t >> 4) * COOP_PLACE_D;
+    p->m_pos.z += FX_CosIdx(t >> 4) * COOP_PLACE_D;
+    p->probe_surfaces();
+    gy = p->m_probed_ground_y;
+    a = p->m_pos;
+    a.y = (s32)((u32)gy + FX32_CONST(80));
+    o.y = (s32)((u32)g0 + FX32_CONST(80));
+    if (g0 == COOP_NO_FLOOR || gy == COOP_NO_FLOOR || ((0x803f2u >> (p->m_surface_type & 31)) & 1) ||
+        p->m_floor_class >= 3 || (p->m_water_surface_y > gy) != w0 || gy - g0 > FX32_CONST(COOP_PLACE_DY) || g0 - gy > FX32_CONST(COOP_PLACE_DY) || p->detect_raycast_clsn(o, a, false)) {
+        p->m_pos.x = o.x; /* (stays on id) */
+        p->m_pos.z = o.z;
+        p->probe_surfaces(); /* (its own floor again: the spot's till its next ground step) */
+    } else if (gy > g0)
+        p->m_pos.y += gy - g0;
+    p->m_prev_pos = p->m_pos;
+    coop_log(336, aid, p->m_pos.x != o.x || p->m_pos.z != o.z, g0 == COOP_NO_FLOOR || gy == COOP_NO_FLOOR ? -524288 : (gy - g0) >> 12);
+    /* 336 place: aid, set (0: on id), the spot's floor above id's (-524288: no floor at one) */
+}
 void coop_own_entrance(void) {
     const LVLOverlay::CourseObject *e = (const LVLOverlay::CourseObject *)s_entrance_objs;
     daPly_c *p = g_players[0];
-    int id = g_current_entrance_id, k = id + (coop_get_local_aid() & 3);
+    int id = g_current_entrance_id, aid = coop_get_local_aid() & 3, k = id + aid;
     s32 dx, dz;
-    if (e == 0 || p == 0 || k >= s_num_entrance_objs)
-        return;
+    if (aid == 0 || e == 0 || p == 0 || id >= s_num_entrance_objs)
+        return; /* (aid 0: the game's own spawn on record id, its way in already played. Set again on id's record,
+                    the stand's ground probe was undone: the playroom's entrance 4, the minigames' way back, is 50
+                    under its floor, and the player fell through it, the life lost; 1.4, since 724948d) */
     if (!coop_entrance_near((p->m_pos.x >> 12) - e[id].x, (p->m_pos.z >> 12) - e[id].z))
         return; /* (far from its entrance: a cutscene's spot) */
-    dx = e[k].x - e[id].x;
-    dz = e[k].z - e[id].z;
-    coop_log(12, k, dx, dz); /* 12 entrance record, its offset from id's */
-    if (coop_entrance_near(dx, dz)) {
-        p->m_pos.x = (s32)e[k].x << 12;
-        p->m_pos.y = (s32)e[k].y << 12;
-        p->m_pos.z = (s32)e[k].z << 12;
-        p->m_angle.y = e[k].rot.y;
+    if (k < s_num_entrance_objs) {
+        dx = e[k].x - e[id].x;
+        dz = e[k].z - e[id].z;
+        coop_log(12, k, dx, dz); /* 12 entrance record, its offset from id's */
+        if (coop_entrance_near(dx, dz)) {
+            p->m_pos.x = (s32)e[k].x << 12;
+            p->m_pos.y = (s32)e[k].y << 12;
+            p->m_pos.z = (s32)e[k].z << 12;
+            p->m_angle.y = e[k].rot.y;
+            return;
+        }
     }
+    if (coop_entrance_spread(p))
+        s_spread = 0; /* (its block's spot first, as coop_spread_step: no sideways step) */
+    else
+        coop_own_place(p, &e[id], aid); /* (no spot of its own: beside id) */
 }
 static void coop_spread_step(void) {
     daPly_c *p = g_players[0];
@@ -325,7 +436,12 @@ static void coop_spread_step(void) {
 /* Player 0's init_resources: a level starts. Alone at once, no waiting: a
    session starts when both are in it (coop_meet_now). */
 extern "C" void coop_ping_reset(void); /* coop_actors.cpp: the pictures' meshes due */
+#pragma section coop_ov002 begin /* (dead, l65: its one caller is player_states.cpp, OV002's) */
 void coop_native_begin(void) {
+    if (g_mb_segment_buffer != 0) /* (alone: no runtime) */
+        coop_get_sync()->dc[6] = 0; /* a new player: its own entrance due (coop_own_entrance). The marker alone never
+                                       saw one after the first level: every level's heap puts our player at one
+                                       address (0x021af578 in BitS and BoB, 26/12), the 4 on record id's spot */
     coop_egg_reset(); /* the stage's palette VRAM starts over */
     coop_ping_reset();
     if (!coop_native())
@@ -341,37 +457,48 @@ void coop_native_begin(void) {
     s_boss_prev = s_boss_last;
     g_coop_boss_hold = 0;
     s_entrance_spread = 1; /* (its first frame: coop_entrance_spread) */
+#if !COOP_NOLS
     coop_transfer_clear();
+#endif
     ((CoopLinkStep *)(void *)coop_send_enemies())->sess = 0;
     coop_share_reset();
     coop_crash_log_on();
     coop_log(21, 255, (u8)g_current_sublevel, 0);
 }
+#pragma section coop_ov002 end
 
 /* The state fingerprint: the actors' random state, the level objects, the
    spawned ones, a part each (coop_spawn.cpp; not the players' random state,
    which only picks voice clips). */
+#if !COOP_NOLS /* (no lockstep: no fingerprints, no desync dump) */
 extern "C" u32 coop_spawn_hash(void);
 extern "C" int coop_spawn_parts(u32 x);
 extern "C" void coop_spawn_dump_arm(s32 F, s32 hf, int parts);
+#endif
 extern "C" void coop_error_host_lost(void); /* (coop_error.cpp: the error screen, for good) */
 #define COOP_HOST_GONE_SILENT 120 /* frames: a guest's lobby, the host linked but silent */
 #define COOP_HOST_GONE_DOWN   1   /* the link to it down: at once (its list is packed again the next frame) */
+#if !COOP_NOLS
 extern "C" void coop_spawn_dump_step(s32 F);
+#endif
 extern "C" void coop_spawn_trace(s32 F, s32 did);
 extern "C" void *s_spawn_trace_player; /* (debug) the player coop_spawn_trace follows: lab trace id -100 - aid */
 #if COOP_DEBUG
 static s32 s_lab_trace_did = -1; /* (the lab's cmd 4: a level object traced, log 136) */
 extern "C" s32 s_lab_trace_f;
 s32 s_lab_trace_f = 128; /* (its frames traced one by one from there: coop_spawn.cpp) */
+#if !COOP_NOLS
 static u8 s_trace_dump;  /* (debug: the traced object's words, after its apply) */
 #endif
-#if COOP_LOG
+#endif
+#if COOP_LOG && !COOP_NOLS
 extern "C" void coop_spawn_ring_f(s32 F);
 #endif
+#if !COOP_NOLS
 static u32 coop_sync_hash(void) {
     return coop_spawn_hash();
 }
+#endif
 
 /* A member's newest lockstep record, as the link received it (the wireless
    IRQ writes it; read it whole with interrupts off). */
@@ -381,6 +508,7 @@ static const CoopLinkStep *coop_sync_recv_of(const CoopSyncMember *pm) {
     return (const CoopLinkStep *)(const void *)coop_recv_enemies();
 }
 /* The session as a whole, from its members. */
+#if !COOP_NOLS /* (no lockstep: nobody waits for the inputs) */
 static s32 coop_sync_min_last(void) { /* every member's input is here up to this frame */
     s32 m = S32_MAX;
     int k;
@@ -393,8 +521,27 @@ static s32 coop_sync_min_last(void) { /* every member's input is here up to this
     }
     return m;
 }
+#endif
 static int coop_sync_any_gone(void) { /* the session ends (4-player mode: one left at a frame unknown) */
     int k;
+#if COOP_NOLS
+    if (s_four) { /* (no lockstep: one lost goes now, the others play on: coop_sync_drop) */
+        CoopSyncMember *pm;
+        /* (B 29/12, night review) one never seen here by our 91st frame goes alone too (frame.inc's end of all is the
+           2-player mode's now). It ended the session of all: a newcomer that never came (a pipe or a door in its pending start,
+           off), every member apart 6 s. One of ours that left as we went over (pre: counted as seen) stayed for good,
+           never seen nor lost (its records not this session's): its ack held our records' last at 8, and the level's
+           others were never in a session with us till we left it (the plan wants two runners or none). Its counters
+           parked (keeps, 0 here till now: a last record's alone sets it, with endF): back with it, never folded */
+        for (pm = s_sync.m; pm < s_sync.m + s_sync.nm; pm++)
+            if ((pm->lost || (!pm->seen && s_sync.F > 90)) && pm->endF < 0) {
+                pm->keeps = (u8)!pm->lost;
+                pm->endF = pm->last;
+                g_coop_nols_st[6]++;
+            }
+        return 0;
+    }
+#endif
     for (k = 0; k < s_sync.nm; k++)
         if (s_four ? s_sync.m[k].lost : s_sync.m[k].gone)
             return 1;
@@ -446,10 +593,29 @@ extern "C" u8 coop_sync_ack_of(int aid) {
             return (u8)s_sync.m[k].last;
     return 0;
 }
+#if COOP_NOLS
+/* (no lockstep) a member's frame came to the host's start over before ours (our frames behind: lag frames, a load):
+   its last record, or one of the session it went to, the one the plan gives us too. We go over at once (frame.inc),
+   it one of that session's members with us (pre): never lost here, nor taken for one whose world is not ours there.
+   1: so (its bit in s_sync_ahead) */
+#pragma dont_inline on
+static int coop_sync_gone_ahead(const CoopSyncMember *pm, const CoopLinkStep *p) {
+    const CoopPlan *pl = coop_plan_4();
+    u8 to = (u8)(pl->pl[coop_get_local_aid() & (COOP_MAX_PLAYERS - 1)] >> 3), g = COOP_GEN(p->sess);
+    if (!pm->seen || pm->endF >= 0 || p->epoch != s_sync.epoch || pl->frOld != s_sync_generate || to == 0 ||
+        to == s_sync_generate || (u8)(pl->pl[pm->aid & (COOP_MAX_PLAYERS - 1)] >> 3) != to || (g != to && g != s_sync_generate))
+        return 0;
+    s_sync_ahead |= (u8)(1u << (pm->aid & (COOP_MAX_PLAYERS - 1)));
+    return 1;
+}
+#pragma dont_inline reset
+#endif
 /* Take whatever new frames a member's latest packet holds. */
 static CoopLinkStep s_recv_snap;
+#if !COOP_NOLS
 static CoopLinkStep4X s_recv_snap_x;
 static void coop_transfer_command_4(int aid, const CoopLinkStep4X *x);
+#endif
 static void coop_sync_merge_member(CoopSyncMember *pm) {
     const CoopLinkStep *p = &s_recv_snap;
     int k;
@@ -457,8 +623,10 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
            and fields of two packets mixed could put an input on a wrong frame */
         OSIntrMode e = OS_DisableInterrupts();
         coop_copy(coop_sync_recv_of(pm), &s_recv_snap, sizeof(CoopLinkStep));
+#if !COOP_NOLS
         if (s_four)
             coop_copy(coop_recv_4_x(pm->aid), &s_recv_snap_x, sizeof(CoopLinkStep4X));
+#endif
         OS_RestoreInterrupts(e);
     }
     if (p->magic != 'L')
@@ -468,11 +636,16 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             /* the 4-player mode: the others play on. Its last record says
                the frame it stopped at: every console runs its player up to
                there and lets it go after (coop_sync_drop) */
+#if COOP_NOLS
+            int ahead = coop_sync_gone_ahead(pm, p);
+#else
+            const int ahead = 0;
+#endif
             if (pm->endF < 0 && p->epoch == s_sync.epoch && (u8)(p->sess & ~COOP_SESS_KEEPS) == (u8)(s_sync_generate << 3) && pm->seen) {
                 for (k = 0; k < COOP_LS_N; k++) {
                     s32 f = coop_frame_from_16(p->last) - (COOP_LS_N - 1) + k;
                     if (f == pm->last + 1) {
-                        pm->in[f & 31] = p->in[k];
+                        pm->in[COOP_NS_IN_AT(f)] = p->in[k];
                         pm->last = f;
                     }
                 }
@@ -481,11 +654,11 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
                     pm->gone = 1;
                     pm->keeps = (u8)((p->sess & COOP_SESS_KEEPS) != 0);
                     coop_log(160, s_sync.F, pm->aid, pm->endF);
-                } else if (!pm->lost) {
+                } else if (!pm->lost && !ahead) {
                     pm->lost = 1; /* (frames of it missing: no common end) */
                     coop_log(161, s_sync.F, pm->aid, pm->last);
                 }
-            } else if (pm->endF < 0 && pm->seen && !pm->lost && (p->epoch != s_sync.epoch || COOP_GEN(p->sess) != s_sync_generate)) {
+            } else if (pm->endF < 0 && pm->seen && !pm->lost && !ahead && (p->epoch != s_sync.epoch || COOP_GEN(p->sess) != s_sync_generate)) {
                 pm->lost = 1; /* elsewhere already, its end never seen */
                 coop_log(161, s_sync.F, pm->aid, -1);
             }
@@ -495,23 +668,52 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             pm->gone = 1; /* it was here and left: stop now, no waiting */
         return;
     }
-    if (!pm->seen && (u16)p->last > 60 && s_sync.F < 30) {
+    if (!pm->seen && !pm->pre && (u16)p->last > 60 && s_sync.F < 30) {
+        /* (not one of the session we start over from, pre: a member's join, the same world going on, its frame
+           ahead of ours by more than 60 when its frames drifted apart there, lag frames) */
         pm->gone = 1;     /* it runs this level since long: its world is not ours */
         pm->lost = 1;
     }
     pm->seen = 1;
     pm->paused = p->sess == 2;
+#if COOP_NOLS
+    if (!pm->lost) /* (one lost, its world not ours (above), on its way out: none of its world, a run of the level
+                      not ours, applied here; it is dropped at once, coop_sync_any_gone and coop_sync_drop) */
+        coop_nols_gone_in(pm->aid, p); /* what its level lost: gone here too, now */
+#endif
     if (coop_frame_from_16(p->own.f) < COOP_NS_VF && (p->sx != 0 || p->sz != 0)) { /* later: its speeds */
         pm->sx = p->sx; pm->sy = p->sy; pm->sz = p->sz; pm->sry = p->sry; pm->sch = p->sch;
         pm->egg = p->own.pad; /* its egg at the start (coop_sync_publish) */
         pm->started = 1;
     }
-    if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f))
+#if COOP_NOLS
+    else if (!pm->started && p->own.st != 0 && coop_frame_from_16(p->own.f) >= COOP_NS_VF) {
+        /* (B 29/12, x125) none of its start records came (its first COOP_NS_VF frames', 0.33 s: its link's hiccup at
+           its arrival, its level's load there): never started, no puppet of it here the whole visit, nor in the world's
+           session (coop_nols_world). Now from its truth: where it stands, its form its real character (its newest
+           input's, as its spawn's), G7a's form once its world block comes; no egg. Its star ours (sch's bits 2-5):
+           0 there, another star's, coop_sync_other_star at F == MEET cut the session, the meeting's cool-down after
+           (WP-H's 2J proof, the coordinator's find); one on another star cuts it itself, it has our records */
+        u32 t = p->in[COOP_LS_N - 1].touch;
+        pm->sx = p->own.x; pm->sy = p->own.y; pm->sz = p->own.z; pm->sry = p->own.ry;
+        pm->sch = (u8)((s_sync.sch & ~3u) | ((t & COOP_IN_HAS_PLAYER) ? (t >> COOP_IN_CHAR_SHIFT) & COOP_IN_CHAR_MASK : 0));
+        pm->started = 1;
+    }
+#endif
+    if (coop_frame_from_16(p->own.f) > coop_frame_from_16(pm->rx.f)) {
         pm->rx = p->own;
+#if COOP_NOLS
+        pm->wind = p->rng; /* (its newest record's word: its flow, its effects' flips; the record's spare byte,
+                              coop_sync_publish) */
+        if ((u8)(p->own.f - (pm->fxev >> 8)) >= COOP_FX_AGE) /* (x17) the record its copy's last frame took half a
+                second back or more (not shown meanwhile, a wait, a new member's 0): its flips from this one on */
+            pm->fxev = (u16)(p->own.f << 8 | p->rng);
+#endif
+    }
     if (coop_frame_from_16(p->own.f) >= 0) {
-        pm->rxr[p->own.f & 15] = p->own;
+        pm->rxr[COOP_NS_AT(p->own.f)] = p->own;
         if (coop_frame_from_16(p->own.f) >= COOP_NS_VF) {
-            CoopSyncV *v = &pm->rxv[p->own.f & 15];
+            CoopSyncV *v = &pm->rxv[COOP_NS_AT(p->own.f)];
             v->f = p->own.f;
             v->h = p->sx;
             v->y = p->sy;
@@ -519,8 +721,10 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             v->tm = (u16)p->sry;
             v->step = p->sch;
         }
+#if !COOP_NOLS
         pm->rng[p->own.f & 15] = p->rng;
         pm->rngF[p->own.f & 15] = p->own.f;
+#endif
     }
     {   /* what it holds of ours (within a few frames of F) */
         s32 a = s_sync.F + (s8)(u8)(p->ack - (u8)s_sync.F);
@@ -541,10 +745,11 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
     for (k = 0; k < COOP_LS_N; k++) {
         s32 f = coop_frame_from_16(p->last) - (COOP_LS_N - 1) + k;
         if (f == pm->last + 1) {
-            pm->in[f & 31] = p->in[k];
+            pm->in[COOP_NS_IN_AT(f)] = p->in[k];
             pm->last = f;
         }
     }
+#if !COOP_NOLS /* (no lockstep: those bytes are the world's, nols.inc) */
     if (s_four)
         coop_transfer_command_4(pm->aid, &s_recv_snap_x); /* (the world's source: its apply counts, as its inputs) */
     if (coop_frame_from_16(p->hashFrame) >= 0) {
@@ -572,6 +777,7 @@ static void coop_sync_merge_member(CoopSyncMember *pm) {
             }
         }
     }
+#endif
 }
 /* (a merge again with no packet since, at the same frame and epoch, takes
    nothing new: the second of each frame, after the publish, mostly. s_recv_n is
@@ -596,7 +802,9 @@ static void coop_sync_merge(void) {
         coop_sync_merge_member(&s_sync.m[k]);
 }
 
+#if !COOP_NOLS
 static s32 s_transfer_publish_last; /* the last frame of the inputs the packet carries (coop_transfer_publish) */
+#endif
 extern "C" u8 coop_stars_out(s32 F); /* (coop_door.cpp) */
 static void coop_sync_publish(void) {
     CoopLinkStep *o = (CoopLinkStep *)(void *)coop_send_enemies();
@@ -610,7 +818,9 @@ static void coop_sync_publish(void) {
     o->epoch = s_sync.epoch;
     o->sess = coop_session_on();
     o->last = (s16)last;
+#if !COOP_NOLS
     s_transfer_publish_last = last;
+#endif
     if (coop_frame_from_16(s_sync.me.f) >= COOP_NS_VF && s_sync.mv.f == s_sync.me.f) { /* spawned by now: our speeds, state timer and step */
         o->sx = s_sync.mv.h; o->sy = s_sync.mv.y; o->sz = s_sync.mv.xz;
         o->sry = (s16)s_sync.mv.tm; o->sch = s_sync.mv.step;
@@ -624,7 +834,11 @@ static void coop_sync_publish(void) {
     /* the spare byte: our egg at the start, with the start state; then our
        star count (a door's, coop_door_stars) */
     o->own.pad = coop_frame_from_16(s_sync.me.f) < COOP_NS_VF ? s_sync.segg : coop_stars_out(s_sync.F);
+#if COOP_NOLS
+    o->rng = s_sync.me.pad; /* (no lockstep: no random-state compare; the byte: our floor a wind, coop_sync_take) */
+#else
     o->rng = (u8)s_sync.rngMine[s_sync.me.f & 15];
+#endif
     o->ack = (u8)s_sync.m[0].last; /* (one member: its inputs held; several: one ack each, the link's) */
     for (k = 0; k < COOP_LS_N; k++) {
         s32 f = last - (COOP_LS_N - 1) + k;
@@ -633,6 +847,9 @@ static void coop_sync_publish(void) {
         else
             MI_CpuClear8(&o->in[k], sizeof(CoopLinkStepIn));
     }
+#if COOP_NOLS
+    coop_nols_gone_out(o); /* (in[0..2]: the gone ring, nols.inc) */
+#endif
 }
 
 /* Player state, both ways. Each console runs only its own player; the other
@@ -642,6 +859,7 @@ static void coop_sync_publish(void) {
    with its own: a mismatch (COOP 35) is a desync of the puppet. */
 #include "engine/model/model_animated.h"
 #include "engine/model/model_dual_anim.h"
+#include "engine/collision/surface_params.h" /* (SURFACE_TYPE_WIND: coop_sync_take) */
 static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     o->f = (s16)f;
@@ -655,7 +873,26 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
     o->mouth = (u16)((p->m_mouth_hold_timer & COOP_NS_MM) | (p->m_is_airborne != 0 ? 32768u : 0));
     o->mouth |= (u16)((p->m_invincible_timer > COOP_NS_INV_MASK ? COOP_NS_INV_MASK : p->m_invincible_timer) << COOP_NS_INV_SHIFT);
     o->area = p->m_area_id;
+#if COOP_NOLS
+    /* (d19) our effects since the last (s_fxev), the record's rng: bit 0 try_enter_wind_carry's flow up this frame
+       (coop_flow_mine; its copies' by it, coop_echo_state_fx), out of st_wind_carry too (metal, mega, on the ground),
+       none once out of the wind, still carried. Not our floor's type, as before: in a frame with no ground step
+       (behavior's update_event, its goto past update_ground_collision) it stays a wind's with no flow of ours (BOT-NAV's
+       THI 3 4P, l64: Yoshi's copy's flow on Wario's console alone, its owner's update run) */
+    {   /* (x17) our effects as flips (COOP_FXEV_FLIP), the flow as it is */
+        /* (30/12, x210) each bit once in 3 records at most, one sooner kept for later: two flips between two records
+           taken there (the link keeps the newest alone, one in two frames at 4) are none. A run's dust and a slide's
+           puffs, one every frame or two, none at all there (BoB 4 2J, 218 1.5 s; BBH 3 4J, 179 1.0 s) */
+        u32 e = s_fxev, f = e & COOP_FXEV_FLIP & ~(u32)(s_fxl[0] | s_fxl[1]), t = s_fxo1 ^ f;
+        o->pad = (u8)((e & COOP_FXEV_FLOW) | t);
+        s_fxo1 = (u8)t;
+        s_fxl[1] = s_fxl[0];
+        s_fxl[0] = (u8)f;
+        s_fxev = (u8)(e & COOP_FXEV_FLIP & ~f);
+    }
+#else
     o->pad = 0;
+#endif
 }
 extern daPly_c::MachineState st_talk; /* st_talk */
 /* In a talk the state timer means nothing: the field carries the head's
@@ -697,7 +934,7 @@ extern "C" u8 g_active_player_slot; /* the slot whose buttons a player's code re
 #define COOP_MEET_ST 1 /* the copies spawned where and as their owners stood after MEET - 1 */
 /* every member's truth for frame MEET - 1 held (its packet of frame MEET: the copies spawn
    from it, the same on every console; each sends its own while it waits, no deadlock) */
-#if COOP_MEET_ST
+#if COOP_MEET_ST && !COOP_NOLS /* (no lockstep: no wait for them) */
 static int coop_sync_meet_truths(void) {
     int k;
     for (k = 0; k < s_sync.nm; k++) {
@@ -713,6 +950,7 @@ static int coop_sync_free_state(u32 st) {
            st == (u32)&st_fall || st == (u32)&st_swim ||
            st == (u32)&st_crouch || st == (u32)&st_crawl;
 }
+#if !COOP_NOLS /* (no lockstep: coop_sync_fix's, below) */
 /* The owner's step in a state whose step (m_state_step) is only where its
    animation is: the wait's idles and sleep stages, a crouch's, a crawl's,
    a ledge hang's. Sent from COOP_NS_VF; before, read off the animation
@@ -756,6 +994,7 @@ static fx32 coop_sync_frame_in(const dExtAnm2Model_c *b, fx32 fr) {
     }
     return fr < 0 ? 0 : fr >= len ? len - 1 : fr;
 }
+#endif
 /* the animation taken plays once or loops as the owner's (bit 15 of tm):
    set_anim's flags are its state's, a loop by default here */
 static void coop_sync_once(daPly_c *q, u32 tm) {
@@ -784,6 +1023,7 @@ static int coop_crash_c(int i) { return s_crash_w[i] > 999 ? 999 : s_crash_w[i];
 void coop_anim_adopt(daPly_c *q, u32 st, u16 anim, u16 afr, s32 lag); /* coop_head.cpp */
 void coop_head_held(daPly_c *p, u32 st, u16 aid, u16 afr, s32 lag);
 extern "C" int coop_talk_truth(daPly_c *q, u32 st, u16 tm, u8 step, s32 tf, u8 base); /* coop_talk.cpp */
+#if !COOP_NOLS /* (no lockstep: every other player a puppet of its newest truth, nols.inc coop_nols_drive) */
 static void coop_sync_fix(CoopSyncMember *pm, s32 F, const CoopLinkStepOwn *t, s32 tf) {
     daPly_c *q = g_players[pm->slot];
     CoopLinkStepOwn *h = &pm->hist[t->f & 15];
@@ -1104,6 +1344,7 @@ static void coop_sync_correct(s32 F) {
     for (k = 0; k < s_sync.nm; k++)
         coop_sync_correct_member(&s_sync.m[k], F);
 }
+#endif
 
 /* The session ends (the other left, never came, or this console leaves the
    level): the next packets say so at once, so the other stops waiting too.
@@ -1133,7 +1374,7 @@ static void coop_puppet_in(void) {
     for (k = 0; k < s_sync.nm; k++) {
         CoopSyncMember *pm = &s_sync.m[k];
         daPly_c *q = g_players[pm->slot];
-        const CoopSyncV *v = &pm->rxv[pm->rx.f & 15];
+        const CoopSyncV *v = &pm->rxv[COOP_NS_AT(pm->rx.f)];
         if (q == 0 || pm->pupOn || !pm->started || pm->stDiff < 2 || s_sync.F <= COOP_LS_MEET || coop_frame_from_16(pm->rx.f) < 0 || pm->rx.st == 0)
             continue;
         pm->pupOn = 1;
@@ -1176,6 +1417,7 @@ static void coop_fold_slot(int slot, int to) {
     if (slot <= 0 || slot >= COOP_MAX_PLAYERS || to < 0 || to >= COOP_MAX_PLAYERS || to == slot || (g_next_sublevel >= 0 && !coop_counters_kept()))
         return;
     coop_log(259, slot * 10 + to, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
+    s_folded |= (u8)(1u << (coop_puppet_to_aid(slot) & (COOP_MAX_PLAYERS - 1)));
     g_num_coins[to] = (short)(g_num_coins[to] + g_num_coins[slot] > 255 ? 255 : g_num_coins[to] + g_num_coins[slot]);
     g_num_red_coins[to] = (s8)(g_num_red_coins[to] + g_num_red_coins[slot] > COOP_RED_COINS ? COOP_RED_COINS : g_num_red_coins[to] + g_num_red_coins[slot]);
     g_num_stage_stars[to] = (s8)(g_num_stage_stars[to] + g_num_stage_stars[slot]);
@@ -1204,6 +1446,10 @@ static void coop_coin_park(int slot) {
         s_coin_park_visit = s_level_visit;
     }
     coop_log(286, aid, g_num_coins[slot], g_num_red_coins[slot] * 10 + g_num_stage_stars[slot]);
+    if (!k->on) /* (B 29/12, night review) one given back (coop_peer_counters) or to its keeper is spent: none of it again.
+                   Added to, every join's start over (coop_sync_end) put its count again over the last: a pipe to another
+                   part of the course after two joins, its coins three times on our HUD, early the 100 coins' star */
+        k->coins = k->red = k->stars = 0;
     k->coins = (s16)(k->coins + g_num_coins[slot]);
     k->red = (s8)(k->red + g_num_red_coins[slot]);
     k->stars = (s8)(k->stars + g_num_stage_stars[slot]);
@@ -1212,11 +1458,6 @@ static void coop_coin_park(int slot) {
 }
 static void coop_mouth_part_all(void); /* (actor_fixes.inc) */
 static int coop_counters_leave(void); /* (title.inc: our session ends, issue #52) */
-/* (issue #52) the last frame whose leavers went (coop_sync_drop, each frame
-   of a 4-player session), and our last record's word on it: its frame
-   own.f + 1's went too (x->wxf bit 1: coop_give_step) */
-static s16 s_drop_f;
-static u8 s_end_ran;
 static void coop_sync_end(int why) {
     CoopLinkStep *o = (CoopLinkStep *)(void *)coop_send_enemies();
     int was = s_sync.phase != 0;
@@ -1227,7 +1468,9 @@ static void coop_sync_end(int why) {
     s_sync.phase = 0;
     coop_hot_run();
     s_sync_pending = 0;
+#if !COOP_NOLS
     coop_transfer_clear();
+#endif
     coop_doors_drop(); /* a door mid-swing for the other player: closed */
     coop_puppet_out();
     if (was)

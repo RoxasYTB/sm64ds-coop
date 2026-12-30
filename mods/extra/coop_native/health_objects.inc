@@ -54,8 +54,8 @@ static void coop_health_step_of(int slot, s32 F) { /* (the blob: coop_blob_1's) 
         pb->hpAt = F;
         return;
     }
-    if (cur == want || want <= 0 || F - pb->hpAt < COOP_HP_HOLD)
-        return;
+    if (cur == want || want <= 0 || (u32)(F - pb->hpAt) < COOP_HP_HOLD)
+        return; /* (unsigned: a hold begun before a member's join, the session's frame back to 0 since, is over) */
     g_player_health[slot] = want;
     pb->hpCur = want;
     pb->hpAt = F;
@@ -85,6 +85,7 @@ static void coop_health_step(s32 F) {
 #include "game/actors/object/stump.h"
 #include "game/actors/object/chain_chomp_fence.h"
 #include "game/actors/enemy/chain_chomp.h"
+#include "game/actors/enemy/spindrift.h" /* (boss_arena.inc's coop_gone_apply) */
 #include "game/actors/object/sign_post.h"
 #define COOP_OBJ_AT 75
 #define COOP_OBJ_N 9
@@ -236,7 +237,12 @@ static u16 coop_object_rec(int i) {
    own kills) goes to coop_find_object, a spawn since (the root id moved) walks
    again. A batch starts with s_by_id_n = 0 (coop_share_step, coop_meet_sync): a
    table never outlives it (deletions free its actors between frames). */
-static dActor_c *s_by_id[512];
+/* (in the DTCM, include/coop.h: zero-wait, and its 2 KB of main RAM given back to
+   the heap. The stack's lowest point is 2,448 bytes above its end (sync_state.inc's
+   map), and each batch fills it before it reads it: between batches it holds nothing) */
+typedef dActor_c *CoopById[512];
+#define s_by_id (*(CoopById *)COOP_DTCM_BYID)
+typedef char CoopByIdFits[sizeof(CoopById) == COOP_DTCM_BYID_SIZE ? 1 : -1];
 static u32 s_by_id_u; /* fBase_c::m_root_unique_id at the walk */
 static int s_by_id_n; /* lookups this batch */
 static dActor_c *coop_object_by_id(int id) {
@@ -422,6 +428,7 @@ static void coop_blob_control_in(CoopBlobPeer *pb, u32 g) {
     pb->pStar = (u8)((g >> 24) & 15);
     pb->pNextA = (u8)((g >> 28) & 7);
     pb->pBossGo = (u8)(g >> 31);
+    pb->pDdd = (u8)(g & 7); /* (x172) */
     pb->pCtl = 1;
     pb->ctlAge = 0;
     if (pb->pVer != pb->rxVer)
@@ -466,6 +473,11 @@ static int coop_blob_ready(void) {
 }
 /* In a course, the other plays the same star (other stars: other objects). */
 static int coop_same_star(void) {
+#if COOP_NOLS
+    const CoopBlobPeer *pb = coop_blob_1();
+    if (coop_in_course() && pb->pCtl && pb->ctlAge <= 30 && pb->pStar != 0)
+        return pb->pStar - 1 == g_current_star_id; /* (its control part first: coop_star_of) */
+#endif
     return !coop_in_course() || coop_blob_1()->have[5] == g_current_star_id;
 }
 static u32 coop_have_word(int w) {
@@ -484,10 +496,35 @@ static int coop_entering(void) {
 }
 /* This console could start a session now (alone in a level, free). */
 static int coop_boss_on(void);
+#if !COOP_NOLS || COOP_LOG /* (boss_arena.inc) */
 static int coop_boss_fight(void);
+#endif
+/* (no lockstep: a box open, a boss's music, an arena's fight begun stop no
+   meeting. Each was the world transfer's: the newcomer's world was put over
+   by the source's, a box's talker or a boss's fight in it lost. With none,
+   each console's player and boss go on as they were; the boss's package
+   brings its copies together. Kept, they cut the world for a whole fight:
+   Wiggler's intro opens as the players land in his room, his music after it,
+   no frame free to meet (B2); in an arena, a pair taking a third whose intro
+   had opened waited for it, broke at F 90 and could meet no more, its own
+   intro open by then: two sessions in one level (B4, level 49). The talk
+   open at the meeting waits for its own box: coop_sync_reset. Our player in
+   its level entrance neither: no copy is placed from its truths, its records
+   place it, the fall or the pipe in too. Kept, a console met at its level's
+   first frame and its entrance began the next: its start broke (log 240 n 0),
+   the others waited for it 45 frames, all cooled 180 (level 49 in 4P: each
+   alone 7 s).) */
 static int coop_can_meet(void) {
-    return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !g_game_paused && !g_msg_box_open && !s_blob.cool &&
-           !coop_boss_on() && coop_my_level() != s_no_room_level && !coop_entering() && !coop_boss_fight() && !coop_intro_due();
+    /* no lockstep: our pause menu open stops no meeting either. A session's pause stands our player still,
+       untouchable, the world on behind the menu (actor_fixes.inc, before_behavior); a newcomer waiting for our
+       menu's close would leave each alone: in Bowser's arena, our player missing from its screen for 8 s, both
+       sessions' net caught at 10 s */
+    return coop_native() && s_sync.phase == 0 && coop_my_level() != COOP_NO_LEVEL && !s_blob.cool &&
+           coop_my_level() != s_no_room_level && !coop_intro_due()
+#if !COOP_NOLS
+           && !g_game_paused && !coop_entering() && !g_msg_box_open && !coop_boss_on() && !coop_boss_fight()
+#endif
+        ;
 }
 #if COOP_LOG
 /* (log 169 why 1) which of coop_can_meet's tests fail: 1 not native, 2 no
@@ -505,9 +542,79 @@ static void coop_meet_cool(void) {
     s_blob.cool = 180; /* 3 s */
     s_blob.coolLevel = coop_blob_1()->pLevel;
 }
+#if COOP_NOLS
+static u8 s_ddd_out; /* (x172) our control part's bits 0-2: DDD's package frame's (below), read in no other level */
+#endif
 static u32 coop_blob_control(void) {
     int meet = s_sync.phase == 0 ? coop_can_meet() : s_sync.F <= COOP_LS_MEET;
     return 31u << 3 | (u32)coop_my_level() << 8 | (u32)s_blob.meVer << 16 | (u32)coop_blob_1()->haveVer << 19 |
            (u32)(coop_blob_1()->haveOk != 0) << 22 | (u32)(meet != 0) << 23 |
-           (u32)((g_current_star_id + 1) & 15) << 24 | (u32)coop_boss_control() << 28;
+           (u32)((g_current_star_id + 1) & 15) << 24 | (u32)coop_boss_control() << 28
+#if COOP_NOLS
+           | s_ddd_out /* (x172: bits 0-2, free in part 31) */
+#endif
+           ;
 }
+#if COOP_NOLS
+/* (x172, coordinator 29/12) Dire, Dire Docks' sub. Its actors (the sub, its shutter, the Bill Blaster on its deck, the
+   poles that rise once it left) read file_flags & 0x204 (Bowser in the Fire Sea beaten) in their init alone, and so
+   does the minimap (minimap.cpp's DDD tiles). Those flags reach every console of the room as soon as one has them
+   (coop_flags.cpp): one who stayed in DDD keeps the sub it loaded before the victory, one who comes in after it makes
+   the poles. Two docks. The one who comes takes the level as it is: those actors, and the minimap made after them,
+   read the state that its level's authority loaded (else the one all its members there say, else ours), told in our
+   control part's bits 0-2 (part 31's: a data part's version field there, never read; out of DDD they mean nothing,
+   its level not 18). Our own flags are back at the next frame (coop_lv18_ddd_frame, DDD's Skeeters' package frame:
+   the minimap, a dBase_c, is made last). */
+#define COOP_DDD_FLAGS 0x204u /* (OBJ_WL_SUBMARINE_SAVE_FLAGS, the readable decomp's submarine.cpp) */
+#define COOP_DDD_POLES 89     /* (g_profile_wl_polelift's id, dock_pole.cpp; profile_ids.h has no name for it): 89 to 91,
+                                 PROFILE_WL_SUBMARINE 90, PROFILE_WL_KOOPA_SHUTTER 91 */
+#define COOP_DDD_SUB 1        /* the sub there */
+#define COOP_DDD_SAID 2       /* (bit 0 said: in DDD, those actors made) */
+#define COOP_DDD_AUTH 4       /* (said by its level's authority) */
+extern "C" int coop_world_am_authority(void);
+#pragma section coop_lv18 begin
+static u8 s_ddd_mine, s_ddd_pick, s_ddd_hold; /* (DDD's overlay bss: 0 at each load) our bits; 0 ours, 1 no sub, 2 the sub */
+static u16 s_ddd_old;                          /* our own flags & COOP_DDD_FLAGS while held */
+/* the state DDD's members on our star loaded: its authority's, else the one they all say; -1 none (ours) */
+static int coop_lv18_ddd_theirs(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), r = -1;
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        int s = pb->pDdd & COOP_DDD_SUB;
+        if (a == me || !(rt->connectedMask >> a & 1) || !pb->pCtl || pb->ctlAge > 30 || pb->pLevel != SUBLEVEL_WATER_LAND ||
+            pb->pStar - 1 != g_current_star_id || !(pb->pDdd & COOP_DDD_SAID))
+            continue;
+        if (pb->pDdd & COOP_DDD_AUTH)
+            return s;
+        r = r < 0 || r == s ? s : 2; /* (2: two of them differ) */
+    }
+    return r > 1 ? -1 : r;
+}
+/* (coop_before_init) one of them before its init: the state picked at the first, held for each */
+extern "C" void coop_lv18_ddd_init(dActor_c *a) {
+    u32 *f = &g_save_block.file.file_flags;
+    u16 p = a->actor_id_value;
+    if (p != PROFILE_BK_KILLER_DAI && (u16)(p - COOP_DDD_POLES) >= 3u)
+        return;
+    if (s_ddd_mine == 0) {
+        int s = coop_lv18_ddd_theirs();
+        s_ddd_pick = (u8)(s + 1);
+        s_ddd_mine = (u8)(COOP_DDD_SAID | (s >= 0 ? s : (*f & COOP_DDD_FLAGS) == 0));
+    }
+    if (s_ddd_pick != 0 && !s_ddd_hold) {
+        s_ddd_old = (u16)(*f & COOP_DDD_FLAGS);
+        s_ddd_hold = 1;
+        *f = s_ddd_pick == 2 ? *f & ~COOP_DDD_FLAGS : *f | COOP_DDD_FLAGS;
+    }
+}
+/* (DDD's package frame, each frame before our record: coop_cannon.cpp's coop_lv18_mnb) our own flags back, our bits */
+extern "C" void coop_lv18_ddd_frame(void) {
+    if (s_ddd_hold) {
+        s_ddd_hold = 0;
+        g_save_block.file.file_flags = (g_save_block.file.file_flags & ~COOP_DDD_FLAGS) | s_ddd_old;
+    }
+    s_ddd_out = (u8)(s_ddd_mine == 0 ? 0 : s_ddd_mine | (coop_world_am_authority() ? COOP_DDD_AUTH : 0));
+}
+#pragma section coop_lv18 end
+#endif

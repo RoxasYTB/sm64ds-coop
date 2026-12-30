@@ -80,6 +80,7 @@ static void coop_gate_rooms(daStarGate_c *g) {
     if (!(g->pad_115[1] & 2) && az != g_current_area_id)
         hide_area(az);
 }
+#if !COOP_NOLS /* (lockstep: with none, coop_gate_step_nols) */
 /* try_open_door for the other player, without its camera hold bit nor the
    touch-screen delay here */
 static int coop_gate_open(daStarGate_c *g, daPly_c *pl, s32 F) {
@@ -92,6 +93,7 @@ static int coop_gate_open(daStarGate_c *g, daPly_c *pl, s32 F) {
     coop_log(73, F, 11, pl->m_area_id);
     return 1;
 }
+#endif
 /* st_open_close_main for the other player: what its console runs, less this
    console's view */
 static void coop_gate_swing(daStarGate_c *g, daPly_c *pl, s32 F) {
@@ -118,12 +120,210 @@ static void coop_gate_swing(daStarGate_c *g, daPly_c *pl, s32 F) {
     v.z = 0;
     vec3_rotate_y_and_translate(&g->m_speed, &g_zero_vector3, g->m_angle.y, &v);
 }
+extern "C" void coop_gates_drop_slot(s32 F, int slot);
+#if COOP_NOLS
+/* ---- With no lockstep (COOP_NOLS, 1.4: WP-P): the castle's part ----
+   The star gates and the character doors' claims (issue #54) are the
+   castle's alone: their code is here, apart from the doors'
+   (coop_native/doors_nols.inc), reached only from coop_door_step (the
+   gates), the doors' code for a character door (coop_wchar_*; once a level,
+   its doors numbered: none) and the gates' class line's handler
+   (w_door.inc). Resident all the same: the gates are in three of the
+   castle's levels (1F, B1, 2F), the claims are the resident doors' code's.
+   The castle's trapdoor, CASTLE_1F's alone, is that level's package
+   (coop_world/w_trap.inc, in its overlay).
+   Each console runs its gates for its own player alone (the retail code):
+   the opener's console decides (its stars, its character, its unlock), and
+   the frame after the gate starts to open for it, it sends one event
+   (COOP_WEV_CLASS on the gate's id, coop_native/doors_nols.inc's numbering,
+   code COOP_WDC_GATE): its start on the level clock (its frames open then
+   too: the start from there while the clocks are not agreed). Every other console
+   opens its own copy for that player (coop_wgate_take: the retail opening's
+   init, less the camera hold, then coop_gate_swing caught up to the
+   opener's frame), or holds it open longer if it is open already (the
+   close timer from the start again, reopened if it was closing): ours goes
+   on, the other one goes through on its truths. Our player at the gate
+   meanwhile, with the right to go through (coop_wgate_may: st_wait_main's
+   own test, on our save): through it with the retail sequence, the gate
+   ours from there (its far room at the end) and held open for it. The
+   unlock (its star, its message) stays its console's; the save bit comes
+   with the save words (coop_flags.cpp). pad_115[2] bit 0: our opening
+   sent. */
+#include "coop_world.h"
+#include "nitro/mi/mi_memory_ops.h"
+extern "C" void coop_wd_ids(const dActor_c *who); /* (coop_native.cpp, doors_nols.inc) */
+#if COOP_DEBUG
+extern "C" u32 g_coop_wdoor_st[16]; /* (doors_nols.inc: its lab counters 9-12) */
+#define WGST(i) (g_coop_wdoor_st[i]++)
+extern "C" u8 g_coop_wdoor_view[64][4];
+#else
+#define WGST(i) ((void)0)
+#endif
+extern "C" int coop_slot_of_aid(int aid);
+extern signed char g_current_sublevel;
+extern daPly_c::MachineState st_no_control;
+#define COOP_WDC_GATE 2 /* COOP_WEV_CLASS code: a star gate's opening (coop_world/w_door.inc) */
+#pragma push
+#pragma thumb on /* (one gate a frame: half the bytes) */
+static void coop_wgate_send(daStarGate_c *g) {
+    CoopWorldEv e;
+    s32 lf = -g->m_horz_speed >> 15; /* (frames open: 8 units a frame) */
+    u16 T = (u16)(coop_world_clock() - lf);
+    MI_CpuClear8(&e, sizeof(e));
+    e.type = COOP_WEV_CLASS;
+    e.wid = coop_world_wid(g);
+    e.arg[0] = COOP_WDC_GATE;
+    e.arg[1] = 1;
+    e.arg[2] = (u8)T;
+    e.arg[3] = (u8)(T >> 8);
+    e.arg[4] = (u8)g->create_param;
+    e.arg[5] = (u8)(g->m_scale.z < 0);
+    e.arg[6] = (u8)(lf > 255 ? 255 : lf);
+    e.arg[7] = (u8)g_current_sublevel;
+    if (e.wid != COOP_WID_NONE && coop_world_send(&e))
+        WGST(9);
+}
+/* st_wait_main's test for our player: the gate lets it through now (no message, no unlock); the 80-star
+   door every character's with its stars, as castle 2F's package makes st_wait_main (WP-B1, w_b1.inc) */
+static int coop_wgate_may(daStarGate_c *g) {
+    const DaStarGateInfo *e = &s_star_gate_infos[g->create_param];
+    if (g_save_block.file.file_flags & (COOP_DOOR_STAR_UNLOCKED << e->save_flag))
+        return 1;
+    return e->numStars == 80 && !(g->m_scale.z > 0 && count_stars() < e->numStars);
+}
+static void coop_wgate_hold(daStarGate_c *g) { /* open already: held open for one more */
+    if (g->m_terminal_velocity == 0)
+        play_bank3_sound_at_position(78, &g->m_cam_space_pos); /* (reopened: NCS_SE_SCT_AUTODOOR_OPEN) */
+    g->m_terminal_velocity = -FX32_CONST(138);
+    g->m_close_door_timer = 0;
+    WGST(12);
+}
+/* (coop_world/w_door.inc) another player's opening */
+extern "C" void coop_wgate_take(dActor_c *a, int from, const u8 *arg) {
+    daStarGate_c *g = (daStarGate_c *)a;
+    daPly_c *q = coop_world_player(from);
+    s32 n, k, F = coop_door_frame();
+    u32 cam;
+    if (arg[0] != COOP_WDC_GATE || (s8)arg[7] != g_current_sublevel || q == 0 || from == coop_world_me())
+        return;
+    WGST(10);
+    n = (s16)(u16)((u16)coop_world_clock() - (u16)(arg[2] | arg[3] << 8));
+    if (n < arg[6] || n > arg[6] + 60)
+        n = arg[6] + 2; /* its clock or ours not the authority's yet: its frame then, and the way */
+    if (g->m_state == &daStarGate_c::s_state_open_close) {
+        coop_wgate_hold(g);
+        return;
+    }
+    if (g->m_state == &daStarGate_c::s_state_unlocking)
+        return; /* our unlock goes on */
+    g->pad_115[1] = coop_gate_shown(g);
+    cam = g_camera->m_flags;
+    g->change_state(&daStarGate_c::s_state_open_close, q); /* (the rooms, the sound; not the camera's hold) */
+    g_camera->m_flags = cam;
+    g->pad_115[0] = (u8)(1 | ((coop_slot_of_aid(from) - 1) & 3) << 4);
+    g->pad_115[2] = 0;
+    for (k = 0; k < n && g->pad_115[0] != 0; k++)
+        coop_gate_swing(g, q, F); /* (to the opener's frame) */
+    WGST(11);
+}
+static int coop_gate_step_nols(daStarGate_c *g, s32 F) {
+    daPly_c *p0 = g_players[0], *q;
+    if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
+        return 1; /* before_behavior's own gate stops it */
+    if (g->m_death_table_id < 0)
+        coop_wd_ids(g);
+#if COOP_DEBUG
+    if (g->m_death_table_id >= COOP_WID_DOORS) {
+        u8 *v = g_coop_wdoor_view[(COOP_WID_DIDS - 1 - g->m_death_table_id) & 63];
+        v[0] = (u8)(-g->m_horz_speed >> 14);
+        v[1] = (u8)(g->pad_115[0] != 0 ? 5 : g->m_state == &daStarGate_c::s_state_open_close);
+        v[2] = (u8)coop_world_clock();
+        v[3] = (u8)(COOP_WID_DIDS - 1 - g->m_death_table_id);
+    }
+#endif
+    if (g->pad_115[0] == 0) { /* ours: an opening just started goes out */
+        if (g->m_state != &daStarGate_c::s_state_open_close)
+            g->pad_115[2] &= ~1;
+        else if (!(g->pad_115[2] & 1) && coop_world_on()) {
+            coop_wgate_send(g);
+            g->pad_115[2] |= 1;
+        }
+        return 1;
+    }
+    q = g_players[1 + ((g->pad_115[0] >> 4) & 3)];
+    if ((g->pad_115[0] & 15) != 1 || g->m_state != &daStarGate_c::s_state_open_close || q == 0 || !coop_world_on()) {
+        coop_gates_drop_slot(F, 1 + ((g->pad_115[0] >> 4) & 3)); /* (gone: closed, not for our player) */
+        return 1;
+    }
+    if (p0 != 0 && p0->m_state != &st_no_control) { /* ours at it: through it too */
+        coop_gate_rel(g, p0);
+        if (g->is_in_front_of_player(p0) && coop_wgate_may(g) &&
+            p0->try_enter_star_door(g->m_pos, (s16)(g->m_scale.z < 0 ? g->m_angle.y : g->m_angle.y + DEG(180))) != 0) {
+            g->change_state(&daStarGate_c::s_state_open_close, p0); /* (its camera's hold: ours) */
+            g->m_close_door_timer = 0;
+            g->pad_115[0] = 0;
+            g->pad_115[2] = 0; /* (sent next frame) */
+            WGST(12);
+            return 1;
+        }
+    }
+    coop_gate_swing(g, q, F);
+    return 2;
+}
+/* ---- The castle's character doors (issue #54) ----
+   Two players becoming one character at once (the two leaves of a
+   character door, each pushed before the other's event came): the change
+   that started first on the level clock keeps it, then the lowest aid, on
+   every console alike from the same events (doors_nols.inc shows them and
+   turns the other one's door white). Each member's claim: the character its
+   change gives + 1 (0: none), its start as sent (the same numbers on every
+   console). One a member: it changes through one door at a time. A claim
+   older than COOP_WC_STALE frames, or a member gone, is none. */
+#define COOP_WC_STALE 500 /* frames (doors_nols.inc: COOP_WD_HOLD, 300, and its walk out) */
+static struct { u8 c[COOP_MAX_PLAYERS]; s16 T[COOP_MAX_PLAYERS]; } s_wc;
+/* aid's claim: c from T (c -1: none; aid -1: everyone's none, a level's doors numbered) */
+extern "C" void coop_wchar_set(int aid, int c, s16 T) {
+    if (aid < 0) {
+        MI_CpuClear8(&s_wc, sizeof(s_wc));
+        return;
+    }
+    s_wc.c[aid & 3] = (u8)(c + 1);
+    s_wc.T[aid & 3] = T;
+}
+/* x's claim on c comes after another one's: then none (1) */
+extern "C" int coop_wchar_lost(int x, int c) {
+    int a;
+    s16 d;
+    x &= 3;
+    if ((u32)c > 2 || s_wc.c[x] != c + 1)
+        return 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        if (a == x || s_wc.c[a] != c + 1)
+            continue;
+        if ((s16)(u16)((u16)coop_world_clock() - (u16)s_wc.T[a]) > COOP_WC_STALE || (a != coop_world_me() && coop_world_player(a) == 0)) {
+            s_wc.c[a] = 0; /* (stale: its door no longer giving it) */
+            continue;
+        }
+        d = (s16)(u16)((u16)s_wc.T[a] - (u16)s_wc.T[x]);
+        if (d < 0 || (d == 0 && a < x)) {
+            s_wc.c[x] = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+#pragma pop
+#endif
 extern "C" int coop_gate_step(dActor_c *a) {
     daStarGate_c *g = (daStarGate_c *)a;
     const DaStarGateInfo *e;
     daPly_c *pl = 0, *q = g_players[1 + ((g->pad_115[0] >> 4) & 3)];
     s32 F = coop_door_frame();
     int aid, slot = 0, special, enough, mario, busy;
+#if COOP_NOLS
+    (void)e; (void)pl; (void)q; (void)aid; (void)slot; (void)special; (void)enough; (void)mario; (void)busy;
+    return coop_gate_step_nols(g, F); /* (no lockstep: above) */
+#else
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
     if (g->pad_115[0] != 0) {
@@ -188,6 +388,7 @@ extern "C" int coop_gate_step(dActor_c *a) {
     if (!coop_gate_open(g, pl, F) && busy)
         return 1;
     return 2;
+#endif
 }
 /* The session ends: a gate opening for the other player (a puppet from now
    on) closes, so the retail one does not finish it for ours */

@@ -252,6 +252,7 @@ extern daPly_c *g_farthest_player_cache;
 /* sm64ds-coop native sync: like VS (g_session_state), what the local camera
    culls still runs, so every console runs the same actors. */
 extern "C" int coop_sync_cull(dActor_c *a);
+extern "C" int coop_wclk_cull(dActor_c *a); /* (G12, mods/extra/coop_native/clock.inc: coop_sync_cull, then the CLOCK actors' gate) */
 extern "C" u32 coop_sync_render_flags(dActor_c *a);
 int dActor_c::before_behavior()
 {
@@ -267,7 +268,11 @@ int dActor_c::before_behavior()
        measured from the players (the same everywhere), the camera's view is
        kept apart for the drawing; the whole gate there (coop_sync_cull: 2 stop,
        3 run, 0 retail's below; coop_sync_render_flags). */
+#if COOP_NOLS
+    int nc = coop_wclk_cull(this);
+#else
     int nc = coop_sync_cull(this);
+#endif
     if (nc != 0)
         return nc & 1;
     int vsLike = g_session_state;
@@ -319,10 +324,20 @@ int dActor_c::before_behavior()
 }
 
 extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success);
+#if COOP_NOLS
+/* (G12) its update counted, then coop_after_behavior, then a CLOCK actor's
+   extra updates (mods/extra/coop_native/clock.inc) */
+extern "C" void coop_wclk_after_behavior(dActor_c *a, u32 vf_success);
+asm void dActor_c::after_behavior(u32 vf_success)
+{
+    b coop_wclk_after_behavior
+}
+#else
 void dActor_c::after_behavior(u32 vf_success)
 {
     coop_after_behavior(this, vf_success); /* fBase_c's, then the views a boss saw go back (mods/extra) */
 }
+#endif
 
 /* Skips render when the area is not showing (0x20), or when the actor is off
    screen (0x08) and m_flags has the profile's 0x02 skip-render bit. */
@@ -733,6 +748,20 @@ void dActor_c::play_landing_sound(u32 flags) {
     }
 }
 
+#if COOP_NOLS
+/* sm64ds-coop 1.4 (G7b, mods/extra/coop_world/w_g7b.inc): the same tests (coop_g7b_jumped_retail,
+   coop_g7b_bumped_retail), and a puppet's stomp replayed here gets its own console's answer, its
+   puppet being late here (coop_g7b_ask). In Thumb */
+#include "coop_world.h"
+#pragma thumb on
+int dActor_c::jumped_on_by_player(dCc_c &clsn, daPly_c &player) {
+    return coop_g7b_ask(this, &player, coop_g7b_jumped_retail(this, &clsn, &player), COOP_G7B_VJ_ASKED);
+}
+int dActor_c::bumped_underneath_by_player(daPly_c &player) {
+    return coop_g7b_ask(this, &player, coop_g7b_bumped_retail(this, &player), COOP_G7B_VB_ASKED);
+}
+#pragma thumb off
+#else
 int dActor_c::jumped_on_by_player(dCc_c &clsn, daPly_c &player) {
     s32 vel = player.m_speed.y;
 
@@ -756,6 +785,7 @@ int dActor_c::bumped_underneath_by_player(daPly_c &player) {
 
     return 0;
 }
+#endif
 
 bool dActor_c::is_player_in_range(s32 max_dist)
 {
@@ -945,11 +975,11 @@ dActor_c *dActor_c::spawn_number(const FxVec3 &pos, u32 value, bool pack_low_nib
                                 dActor_c *owner) {
     daObjNumber_c *number;
 
+    /* sm64ds-coop: a silver number past 5 is shown as 5. Its file has six pictures, 0 to 5, and btp_apply_frame stops
+       the game past them; two consoles can each keep the same star, so a set can count to 6 (BoB 3 2J, BOT-NAV, l77) */
     if (pack_low_nibble)
-        number =
-            static_cast<daObjNumber_c *>(spawn(ACTOR_ID_OBJ_NUMBER, (value & OBJ_NUMBER_VALUE_MASK) | OBJ_NUMBER_SHOWN_PARAM, pos, 0, m_area_id, -1));
-    else
-        number = static_cast<daObjNumber_c *>(spawn(ACTOR_ID_OBJ_NUMBER, value, pos, 0, m_area_id, -1));
+        value = (value > 5 ? 5 : value) | OBJ_NUMBER_SHOWN_PARAM;
+    number = static_cast<daObjNumber_c *>(spawn(ACTOR_ID_OBJ_NUMBER, value, pos, 0, m_area_id, -1));
 
     if (number == 0)
         return number;
@@ -1123,14 +1153,14 @@ int dActor_c::spawn_ground_puff(FxVec3 *pos, int do_raycast) {
 }
 
 /* landing_dust and huge_landing_dust call each other's `...At` worker; the names
-   are imported and the ROM really is crossed (see dActor_c.h). */
-void dActor_c::landing_dust(bool do_raycast)
+   are imported and the ROM really is crossed (see dActor_c.h).
+   sm64ds-coop: their bodies are coop_dust (mods/extra/coop_world.cpp: a walker's
+   its decider's only, the others' at its word), r2 1 for the huge one. */
+extern "C" void coop_dust(dActor_c *a, bool do_raycast, int huge);
+asm void dActor_c::landing_dust(bool do_raycast)
 {
-    FxVec3 pos;
-    pos.x = m_pos.x;
-    pos.y = m_pos.y;
-    pos.z = m_pos.z;
-    huge_landing_dust_at(pos, do_raycast);
+    mov r2, #0
+    b coop_dust
 }
 
 /* Particle 0xb2 40.0 above pos, optionally first dropping pos onto the
@@ -1147,13 +1177,10 @@ void dActor_c::huge_landing_dust_at(FxVec3 &pos, bool do_raycast) {
     coop_particle_simple(PTCL_LANDING_DUST, pos.x, pos.y, pos.z);
 }
 
-void dActor_c::huge_landing_dust(bool do_raycast)
+asm void dActor_c::huge_landing_dust(bool do_raycast)
 {
-    FxVec3 pos;
-    pos.x = m_pos.x;
-    pos.y = m_pos.y;
-    pos.z = m_pos.z;
-    landing_dust_at(pos, do_raycast);
+    mov r2, #1
+    b coop_dust
 }
 
 /* As huge_landing_dust_at, with particle 0xb1 raised 90.0. */

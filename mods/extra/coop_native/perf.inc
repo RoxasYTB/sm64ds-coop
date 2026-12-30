@@ -7,6 +7,22 @@
 extern dCamera_c *g_camera;
 #include "engine/math/calc.h"
 #include "engine/render/sprite_oam.h"
+/* ProcessTree::CallbackList, whose run_callbacks the timed loop below calls (FManagerC::m_connect_manage):
+   game/framework/process_manager.h only declares it, and the decomp defines it in
+   src/game/framework/process_tree_node.cpp, not in a header. Its definition here, the same token for token */
+namespace ProcessTree {
+struct CallbackList {
+    fBase_c::SceneTreeNode* head;
+    fBase_c::process_function callback;
+
+    CallbackList(fBase_c::process_function& p)
+    {
+        callback = p;
+        head = 0;
+    }
+    int run_callbacks();
+};
+}
 /* Every 64 game frames (~2 s at 30 fps), on the bottom screen:
      row 1: vblanks lost in the window (a game frame is 2 vblanks; each one
             more is a dropped picture), the worst frame (vblanks), the mean
@@ -108,7 +124,7 @@ static void coop_perf_step_end(void) {
    updates that ran 0 for the other player alone (coop_fx_hide's test: out of
    this camera and not kept by our view), 1 in a room neither player stands
    in, 2 of the other player; time in tenths of % of a frame (mean), n the
-   updates per frame x10. Kinds 3-4: the other player's two bone passes
+   updates per frame times 10. Kinds 3-4: the other player's two bone passes
    (coop_two.cpp) 3 with its limbs left out, 4 whole; time in ticks per
    frame (mean, 1 tick = 64 cycles), n the frames. */
 static const dActor_c *s_perf_oth_a; /* the actor coop_fx_hide was asked for */

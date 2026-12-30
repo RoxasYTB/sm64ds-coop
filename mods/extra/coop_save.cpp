@@ -298,6 +298,8 @@ extern "C" u8 *coop_ct_own(void) {
     return s_ct[s] + 4;
 }
 typedef int (*CoopSaveFn)(char *, u32, u32);
+/* (Thumb: each code buffer called through a volatile pointer, a BLX register; a cast's call would be a Thumb BL into
+   the data, HOOKS.md « thumb » case 4. save_data_to_cart and read_data_from_cart return by bx lr only) */
 extern "C" int coop_save_write(char *data, u32 size, u32 file) {
     u8 *p;
     u16 sum;
@@ -314,8 +316,9 @@ extern "C" int coop_save_write(char *data, u32 size, u32 file) {
     }
     if (!s_on || link_get_mode() == 2 || file > 3 || size + 10 > coop_save_cap(file) ||
         OSi_ThreadInfo.current != &OSi_LauncherThread) {
+        CoopSaveFn volatile fn = (CoopSaveFn)(void *)s_write_t;
         coop_save_flush(4);
-        return ((CoopSaveFn)(void *)s_write_t)(data, size, file);
+        return fn(data, size, file);
     }
     sum = coop_save_sum((const u8 *)data, size);
     m = OS_DisableInterrupts(); /* (the writer copies an image out with them off) */
@@ -353,9 +356,10 @@ extern "C" int coop_save_write(char *data, u32 size, u32 file) {
     return s_result[file];
 }
 extern "C" int coop_save_read(char *buf, u32 len, u32 slot) {
+    CoopSaveFn volatile fn = (CoopSaveFn)(void *)s_read_t;
     int r;
     coop_save_flush(1);
-    r = ((CoopSaveFn)(void *)s_read_t)(buf, len, slot);
+    r = fn(buf, len, slot);
     if (slot < 3 && len == sizeof(SaveFileData)) /* (1.3.9: its table, retail's sum check passed: 0) */
         coop_ct_read(slot, r == 0 ? (int)coop_save_sum((const u8 *)buf, len) : -1);
     return r;

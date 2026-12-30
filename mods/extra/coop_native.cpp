@@ -1,6 +1,14 @@
 /* sm64ds-coop native sync (lockstep). A mods/extra file: no retail slot, the
    relocatable link places it (tools/fast_mod_build.py, coopx). */
 #pragma define_section ITCM ".itcm" ".itcm.bss" abs32 RWX
+/* the lobby scene's overlay (ov075: tools/fast_mod_build.py OV_SECTIONS): code only an ENTRY
+   scene that is alive runs (coop_entry_scene), the rooms' screen and the lobby's (lobby.inc) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+/* the title's overlay (OV007, tools/fast_mod_build.py OV_SECTIONS): code only the title scene (dScDSMT_c,
+   mods/menu_scene.cpp) calls, its data resident (title.inc, voice.inc, lobby.inc) */
+#pragma define_section coop_ov007 ".coop_ov007" ".coop_ov007_bss" RWX
+/* the player's overlay (OV002, OV_SECTIONS): code only mods/player_states.cpp calls (session.inc) */
+#pragma define_section coop_ov002 ".coop_ov002" ".coop_ov002_bss" RWX
 #include "base_types.h"
 #include "coop.h"
 #include "nitro/hw/memory_map.h"
@@ -43,6 +51,7 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/crash_log.inc"
 #include "coop_native/cap_loss.inc"
 #include "coop_native/session.inc"
+#include "coop_native/nols.inc"
 #include "coop_native/opening.inc"
 #include "coop_native/perf.inc"
 #include "coop_native/late_arrival.inc"
@@ -54,6 +63,7 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/frame.inc"
 #include "coop_native/players.inc"
 #include "coop_native/view.inc"
+#include "coop_native/cine.inc" /* (WP-S) the camera rule: a cinematic on its trigger's console only */
 #include "coop_native/actor_fixes.inc"
 #include "coop_native/title.inc"
 #include "coop_native/health_objects.inc"
@@ -72,3 +82,6 @@ extern "C" int coop_puppet_to_aid(int slot);
 #include "coop_native/shadows_fx.inc"
 #include "coop_native/hooks.inc"
 #include "coop_native/lab.inc"
+#if COOP_NOLS
+#include "coop_native/clock.inc" /* (G12) the CLOCK actors' phase */
+#endif

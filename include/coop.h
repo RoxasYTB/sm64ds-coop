@@ -14,10 +14,29 @@ extern "C" {
 #define COOP_GGID_LO     0x64C2 /* +1 per packet layout change: older builds do not pair (C2: whole blob in the bulk room) */
 /* The beacon's second game id word: the link's protocol version (issue: a
    v1.3.2 paired with a v1.3.3 and drifted). A guest joins a host of its own
-   version only (coop_four.cpp coop_host_ver_ok; another's: the link's error
-   sound, coop_native.cpp coop_ver_signal); builds before 1.3.4 sent 0 and
+   version only (coop_four.cpp coop_host_ver_ok; another's: the error screen,
+   rooms.inc coop_error_version); builds before 1.3.4 sent 0 and
    join a 0 only. */
+/* COOP_NOLS 1 (agent B's prototype, branch stab/no-lockstep): no lockstep.
+   Each console runs its own player only, with no input delay, and never
+   waits for another; the other players are puppets of the truths their
+   owners send every frame (mods/extra/coop_native/nols.inc), and what goes
+   from a level (a coin, an enemy, a box) goes everywhere at once. Its own
+   protocol version: it pairs with no release. */
+#ifndef COOP_NOLS
+#define COOP_NOLS 1
+#endif
+#if COOP_NOLS
+#define COOP_PROTO       0x0140  /* the 1.4's link word (its release; the no-lockstep line's 0x01B9 before it) */
+#else
 #define COOP_PROTO       0x0139
+#endif
+/* The release the screens show (the crash screen's first row, in decimal): raised at each release, apart from
+   COOP_PROTO, the link's word (the no-lockstep line's 0x01B9 pairs with no release: its crash screen said
+   "CO-OP v1.B.9", QA 26/12; a 1.3.10 would have said "v1.3.A") */
+#define COOP_VERSION_MAJOR 1
+#define COOP_VERSION_MINOR 4
+#define COOP_VERSION_PATCH 0
 #define COOP_GGID_HI     COOP_PROTO
 #define COOP_PKT_CHILD   0xC0
 #define COOP_PKT_PARENT  0xC1
@@ -66,6 +85,9 @@ extern "C" {
 #define COOP_DTCM             0x023c0000
 #define COOP_DTCM_HOT         (COOP_DTCM + 0x100)
 #define COOP_DTCM_COLLISION   (COOP_DTCM + 0x400)
+#define COOP_DTCM_BYID        (COOP_DTCM + 0x1000) /* (health_objects.inc's s_by_id) */
+#define COOP_DTCM_BYID_SIZE   0x800
+#define COOP_DTCM_BLOCKS_END  (COOP_DTCM_BYID + COOP_DTCM_BYID_SIZE) /* (the system stack's area above) */
 #define COOP_VRAM_BANK        6
 #define COOP_DISPCNT_OBJ_EXT_PLTT 0x80000000u /* DISPCNT bit 31: OBJ extended palettes */
 
@@ -513,6 +535,25 @@ typedef struct CoopLinkStepIn {
 #define COOP_TM_TALK       0x4000u
 #define COOP_TM_TALK_ID    0x3f
 #define COOP_TM_TALK_SHIFT 8
+/* (no lockstep, 1.4) the record's rng: its sender's effects since its last (coop_native's session.inc, s_fxev: marked
+   as they are made, coop_dust_mine and the others; its copies' echoes make them, coop_puppet_behavior) */
+#define COOP_FXEV_FLOW   0x01 /* try_enter_wind_carry's flow up (231) this frame: kept till its next record (d19) */
+#define COOP_FXEV_DUST   0x02 /* the running dust (218), in a frame it made a grain (x156: coop_fx_mark) */
+#define COOP_FXEV_PUFF   0x04 /* the landing puff (179) */
+#define COOP_FXEV_BUBBLE 0x08 /* st_swim_main's bubbles (196) */
+#define COOP_FXEV_POUND  0x08 /* (the same bit, by its state) st_ground_pound_main's landing: its sound and dust
+                                 (coop_pound_shake; none at an event or a fall's damage in that frame, WF 7 4P: x45) */
+#define COOP_FXEV_HURT   0x10 /* hurt()'s stars, its damage more than 1 (201 and 202) */
+#define COOP_FXEV_HURT1  0x20 /* (with COOP_FXEV_HURT) the same, its damage 1 (203 and 204) */
+#define COOP_FXEV_SPLASH 0x40 /* check_water_entry's splash, in or out of shallow water in the air (223) */
+#define COOP_FXEV_DIVE   0x80 /* spawn_water_splash's (206, 207, 221), st_swim_main's trail 20 frames from it (205) */
+#define COOP_FXEV_FLIP   0xfe /* (x17) in the record a bit for each of the others that flips at each (COOP_FXEV_FLOW the
+                                 flow's state; a hurt of 1 flips COOP_FXEV_HURT1 too, two hurts never that close: its
+                                 m_invincible_timer): its copy makes those that flipped since the record its last frame
+                                 took, once (coop_sync_take, coop_puppet_behavior). None lost with records never
+                                 received or two of them in a frame: the link keeps a member's newest alone */
+#define COOP_FX_AGE      15   /* (x17) the flips of a record half a second or more after the one its copy's last frame
+                                 took none: never later than that (coop_sync_merge_member) */
 typedef struct CoopLinkStepOwn {   /* the sender's own player after frame f: the truth */
     s16 f;            /* -1 = none yet */
     s16 ry;
@@ -552,7 +593,7 @@ typedef struct CoopLinkStep4X {
     s16 cmdLast;              /* the world transfer's source: the frame of cmd[NCMD - 1] */
     u8  cmd[COOP_LS4_NCMD];   /* ...its apply counts by frame (as CoopTransfer's) */
     u8  age8;                 /* frames in this level / 8 (255: more) */
-    u8  wxf;                  /* bit 0: a world transfer runs here; bit 1 (a last record): its frame own.f + 1's leavers went too (issue #52) */
+    u8  wxf;                  /* bit 0: a world transfer runs here; bits 4-7, by aid: the leavers whose counters we folded (issue #52, x118) */
 } CoopLinkStep4X;                   /* 8 bytes */
 typedef struct CoopLinkStep4 {
     CoopLinkStep ls;                /* its console's record (ls.ack: ours, set on receipt) */
@@ -584,6 +625,7 @@ int coop_native_running(void); /* the lockstep is running in this stage */
 void coop_start_file(void);    /* the co-op adventure starts: start_file(1, 0), a new file's opening first, players apart */
 void coop_own_entrance(void);  /* our player's first frame in a level: on its aid's entrance record */
 void coop_native_begin(void);  /* stage start: new session, same seeds everywhere */
+int coop_share_pending(void);  /* a peer here (level, star) whose gone bits of this visit are not taken yet: its blob not whole */
 
 typedef struct CoopPlayerState {
     u8  magic;        /* 0x00: COOP_PKT_CHILD */

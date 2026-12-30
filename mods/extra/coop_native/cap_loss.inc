@@ -21,6 +21,11 @@
      alike (the same run), and the file only for this console's own player; for
      a few frames after a write the records (older than it) are not taken;
    - who "the player" is for a call: coop_cap_who.
+   With no lockstep (COOP_NOLS) frames are not common: a member's bits are
+   read from its newest record (the only one held) at its own frame (lost
+   on its even ones, Toad on its odd ones), and the game's writes here
+   change only our own player's bits: another player's are its own
+   console's (the victim decides), its records bring them.
    daPly_c::has_no_cap reads its own player's bit (the model, the minimap, the
    icons). The Toad holding caps holds one while a player of the session has
    its bit (coop_cap_toad_fix); it gives it to the one who talks to it, if that
@@ -127,6 +132,10 @@ static void coop_cap_write_of(daPly_c *p, int toad, int on) {
     }
     if (p == 0)
         return;
+#if COOP_NOLS
+    if (p != g_players[0])
+        return; /* (another player's bits: its own console's, its records bring them) */
+#endif
     c = p->m_character;
     if (c >= COOP_CAP_CHARS)
         return;
@@ -180,11 +189,21 @@ extern "C" int coop_is_collecting_cap(daPly_c *p) {
 }
 /* daPly_c::take_damage: its own bit (the 1.5x of a capless player), whoever hurts it */
 static u32 s_take_damage_t[4];
+#if COOP_NOLS
+extern "C" int coop_g7a_guarded(const daPly_c *p); /* (coop_world/w_g7a.inc) */
+#endif
+/* (Thumb: the code buffer called through a volatile pointer, a BLX register, HOOKS.md « thumb » case 4;
+   take_damage returns by bx lr only) */
 extern "C" int coop_take_damage(daPly_c *p, int damage, int do_pre) {
+    int (*volatile fn)(daPly_c *, int, int) = (int (*)(daPly_c *, int, int))(void *)s_take_damage_t;
     daPly_c *was = s_cap_force;
     int r;
+#if COOP_NOLS
+    if (coop_g7a_guarded(p))
+        return 0; /* a puppet: its own console hurts it */
+#endif
     s_cap_force = p;
-    r = ((int (*)(daPly_c *, int, int))(void *)s_take_damage_t)(p, damage, do_pre);
+    r = fn(p, damage, do_pre);
     s_cap_force = was;
     return r;
 }
@@ -224,11 +243,20 @@ static void coop_cap_toad_fix(void) {
         }
     }
 }
+/* slot's player's bit (toad: the Toad's) as one of its records gives it */
+static void coop_cap_bit_in(int slot, u32 c, int toad, u32 on) {
+    u8 *m = toad ? &s_cap_toad : &s_cap_lost, was = *m;
+    *m = (u8)(on ? was | (1u << c) : was & ~(1u << c));
+    if (*m != was)
+        coop_log(293, slot << 4 | (int)c, toad | 2, (int)on);
+}
+#if COOP_NOLS
+static CoopSyncMember *coop_sync_member_of(int slot); /* (session.inc) */
+#endif
 /* Frame F's record of slot's player (frame.inc, every slot, in order): its bit
    for F. A new session starts from our own bits alone. */
 static void coop_cap_record(int slot, s32 F, const CoopLinkStepIn *in) {
-    u32 c, o, on;
-    u8 *m, was;
+    u32 c, o;
     if (!s_cap_ok || s_cap_epoch != s_sync.epoch || F < s_cap_F) {
         int k;
         s_cap_ok = 1;
@@ -259,14 +287,21 @@ static void coop_cap_record(int slot, s32 F, const CoopLinkStepIn *in) {
         }
         s_cap_rc[slot] = (u8)c;
     }
+#if COOP_NOLS
+    if (slot != 0) {
+        /* its newest record (`in`), at its own frame pm->last: a member keeps that one alone (COOP_NS_IN 1). Its
+           two newest were read here as in[f & 31], past the end of in[1], into the member's next fields: bits
+           made up, the other players' caps flickered on the model, the map and the icons */
+        const CoopSyncMember *pm = coop_sync_member_of(slot);
+        if (c >= COOP_CAP_CHARS || pm == 0 || pm->last < 0 || (in->keys & COOP_IN_REPAIR))
+            return;
+        coop_cap_bit_in(slot, c, (int)(pm->last & 1), (in->keys & COOP_IN_CAP) != 0);
+        return;
+    }
+#endif
     if (c >= COOP_CAP_CHARS || (in->keys & COOP_IN_REPAIR) || F - s_cap_wf[c] <= COOP_CAP_WINDOW)
         return;
-    on = (in->keys & COOP_IN_CAP) != 0;
-    m = (F & 1) ? &s_cap_toad : &s_cap_lost;
-    was = *m;
-    *m = (u8)(on ? was | (1u << c) : was & ~(1u << c));
-    if (*m != was)
-        coop_log(293, slot << 4 | (int)c, (int)(F & 1) | 2, (int)on);
+    coop_cap_bit_in(slot, c, (int)(F & 1), (in->keys & COOP_IN_CAP) != 0);
 }
 /* after every slot's record of frame F */
 static void coop_cap_frame(s32 F) {

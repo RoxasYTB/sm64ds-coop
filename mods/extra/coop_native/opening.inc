@@ -10,7 +10,7 @@ extern "C" u32 g_kuppa_script_player_i_ds[COOP_SCRIPT_PLAYERS];
 extern "C" int coop_script_player(const daPly_c *p) { /* (mods/wireless_session.cpp too) */
     int i;
     for (i = 0; i < COOP_SCRIPT_PLAYERS; i++)
-        if (g_kuppa_script_player_i_ds[i] != 0 && g_kuppa_script_player_i_ds[i] == p->unique_id)
+        if (g_kuppa_script_player_i_ds[i] == p->unique_id) /* (no actor's is 0) */
             return 1;
     return 0;
 }
@@ -19,8 +19,9 @@ extern "C" int coop_script_player(const daPly_c *p) { /* (mods/wireless_session.
    session's players, not for a cutscene's, which retail always draws (the
    opening's Luigi and Wario, numbers 2 and 3, were not drawn in a 2-player
    session). Such a player is drawn as player 0 is: its number only gates that
-   and picks a Yoshi's colours, and a cutscene's players are Mario, Luigi and
-   Wario. */
+   and picks a Yoshi's colours. The ending's cake has a Yoshi of the script
+   where ours is not Yoshi: in a session its colours are set each frame there
+   (coop_world's w_b1.inc, the castle grounds' package: coop_b1_cake_yoshi). */
 /* The opening's first part (Peach's letter, Lakitu's flight, the pipes:
    s_cutscene_intro_peach_letter to s_cutscene_intro_peach_mario_appears) puts our
    Yoshi asleep on the castle roof on its frame 0 (set_pose_from_record), where its
@@ -43,7 +44,7 @@ extern u8 *g_running_kuppa_script;
 #define COOP_YOSHI_PALETTE_STEP 2 /* m_vs_yoshi_material_param per colour (daPly_c::render) */
 #define COOP_ACTOR_RENDER_SLOT 9 /* an actor's render() in its vtable */
 typedef s32 (*CoopRenderFn)(daPly_c *);
-static CoopRenderFn s_player_render_original;
+extern "C" s32 _ZN7daPly_c6renderEv(daPly_c *); /* daPly_c::render */
 static int coop_opening_on_roof(void) {
     const u8 *s = g_running_kuppa_script;
     return s == s_cutscene_intro_peach_letter || s == s_cutscene_intro_peach_fly_to_pipe ||
@@ -90,12 +91,12 @@ static s32 coop_player_render(daPly_c *p) {
     if (p->m_player_no != 0 && coop_script_player(p)) {
         u8 no = p->m_player_no;
         p->m_player_no = 0;
-        r = s_player_render_original(p);
+        r = _ZN7daPly_c6renderEv(p);
         p->m_player_no = no;
         return r;
     }
     if (p != coop_roof_yoshi())
-        return s_player_render_original(p);
+        return _ZN7daPly_c6renderEv(p);
     me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
     n = coop_roof_sleepers(me);
     home = p->m_pos;
@@ -108,21 +109,41 @@ static s32 coop_player_render(daPly_c *p) {
         p->m_pos = at;
         p->m_vs_yoshi_material_param = colour + (aid - me) * COOP_YOSHI_PALETTE_STEP; /* (render adds our aid's) */
         p->update_player_matrices();
-        r = s_player_render_original(p);
+        r = _ZN7daPly_c6renderEv(p);
     }
     p->m_pos = home;
     p->m_vs_yoshi_material_param = colour;
     p->update_player_matrices();
     return r;
 }
-/* each frame (coop_native_frame): daPly_c's vtable (ov002 .data, reloaded with it) */
+/* The credits have Mario for every player, as retail's (its last star's taker always is: the endless stairs let no one else
+   through): ours from the castle's end until the farewell, which has ours again. With another in his place each scene's Mario
+   was one the script made, and what is there only near a player was not there for him: he fell through the top of Whomp's
+   Fortress's tower and below Rainbow Ride's ship (issue #63: his death took this console out of its credits), our own stood
+   at each level's entrance, and a Goomba wore Mario's cap in Tick Tock Clock (BOT-S6's x145, x188). Said by the file at a
+   level's change, for its player's making (load_entrance_objects), and by nothing else: a save, or another console's list of
+   who plays whom (coop_entry_frame), still has ours */
+extern s8 g_next_sublevel;
+extern u8 g_player_characters[];
+static u8 s_own_char; /* ours */
+static void coop_credits_mario(void) {
+    u8 *c = &g_save_block.file.m_character;
+    if (g_game_mode != GAME_MODE_CASTLE_FALL)
+        s_own_char = *c;
+    *c = s_own_char;
+    if (g_game_mode == GAME_MODE_CASTLE_FALL && g_next_sublevel >= 0)
+        *c = g_player_characters[0] = g_next_sublevel == SUBLEVEL_MAIN_CASTLE ? s_own_char : PLAYER_CHAR_MARIO;
+}
+/* each frame (coop_native_frame): daPly_c's vtable (ov002 .data, reloaded with it), or a package's copy of it. Only while
+   that is what g_players[0] has: our player destroyed (the ending's cake, a level left) it is still there, in memory given
+   back, with another actor's vtable or none. Its render kept from there for the players' (daPly_c::render is called by its
+   name now), this console drew no player any more, its own included, until it was turned off (BOT-S6's x145: the credits
+   and the farewell without the heroes, on three consoles out of four) */
 static void coop_player_render_hook(void) {
     CoopRenderFn *vt;
     if (g_players[0] == 0)
         return;
     vt = *(CoopRenderFn **)(void *)g_players[0];
-    if (vt[COOP_ACTOR_RENDER_SLOT] != coop_player_render) {
-        s_player_render_original = vt[COOP_ACTOR_RENDER_SLOT];
+    if ((u32)vt >> 22 == 8 /* (in the 4 MB we may read) */ && vt[COOP_ACTOR_RENDER_SLOT] == _ZN7daPly_c6renderEv)
         vt[COOP_ACTOR_RENDER_SLOT] = coop_player_render;
-    }
 }

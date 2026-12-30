@@ -26,6 +26,14 @@ static int coop_star_of(int aid, int lv, u8 *star) {
         *star = g_current_star_id;
         return 1;
     }
+#if COOP_NOLS
+    if (pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)lv && pb->pStar != 0) {
+        *star = (u8)(pb->pStar - 1); /* (its control part first: every packet's, the star it plays now. A blob
+                                        from its last visit of this level, on another star, kept it out of the
+                                        others' session for minutes: dead, HMC stars 4 to 6) */
+        return 1;
+    }
+#endif
     if (pb->haveOk && pb->have[0] == (u8)lv) {
         *star = pb->have[5];
         return 1;
@@ -83,6 +91,51 @@ static int coop_meet_no(int why, int a, int b) {
 #else
 #define coop_meet_no(why, a, b) 0
 #endif
+#if COOP_NOLS
+/* (no lockstep) the net under the meeting: no session while another member's console plays our level
+   (its control part fresh) for 5 s: log 323 then every 5 s (why we do not start: coop_can_meet_why | 4096
+   pending | 65536 * seconds; our plan's byte << 8 | the number just done; how many there | coop_meet_now_4's
+   last no << 8). Past 10 s nothing of ours keeps it off: the number just done is free again (a plan still
+   giving it: taken), no cooldown. g_coop_meet_net_n: its catches, in every build (the gates of lean and
+   release, as g_coop_fade_unstick_n: 0 expected). In a course, a member on our star only: on another star
+   no session is ours to have (coop_meet_now_4's no 4, the plan's same star), each alone is the game's own
+   way (QA 26/12, signrep3c: two consoles alone on stars 0 and 1 of LLL, the net taken on both). */
+static u16 s_meet_watch;
+extern "C" u8 g_coop_meet_net_n;
+u8 g_coop_meet_net_n;
+static void coop_meet_watch(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, n = 0, lv = coop_my_level(), me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), course;
+    u8 st;
+    if (coop_native_running() || lv == COOP_NO_LEVEL || rt == 0 || !coop_native()) {
+        s_meet_watch = 0;
+        return;
+    }
+    course = coop_in_course();
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != me && (rt->connectedMask & (1u << a)) && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)lv &&
+            (!course || (coop_star_of(a, lv, &st) && st == g_current_star_id)))
+            n++;
+    }
+    if (n == 0) {
+        s_meet_watch = 0;
+        return;
+    }
+    if (++s_meet_watch % 150 != 0)
+        return;
+#if COOP_LOG
+    coop_log(323, coop_can_meet_why() | s_sync_pending << 12 | (s_meet_watch / 30) << 16,
+             (coop_four() ? coop_plan_4()->pl[me] : 0) << 8 | s_sync_generate_done, n | s_meet_why << 8);
+#endif
+    if (s_meet_watch >= 300) {
+        if (s_meet_watch == 300)
+            g_coop_meet_net_n++; /* (once a catch: it frees again every 5 s while nothing meets) */
+        s_sync_generate_done = 0;
+        s_blob.cool = 0;
+    }
+}
+#endif
 static int coop_meet_now_4(void) {
     const CoopPlan *pl = coop_plan_4();
     int me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1), lv = coop_my_level(), a, n = 0, on = 0;
@@ -116,10 +169,59 @@ static int coop_meet_now_4(void) {
 }
 /* what rides along our record (coop_four.cpp) */
 extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
+#if COOP_NOLS /* (no world transfer: cmdLast, cmd[] free, kept at 0: the core's reserve, CORE-API §6) */
+    int i;
+    x->cmdLast = 0;
+    for (i = 0; i < COOP_LS4_NCMD; i++)
+        x->cmd[i] = 0;
+    {   /* (x137) our player's newest voice and sound since our last record, as player_states.cpp played them (voice.inc's
+           coop_vo, coop_b0, coop_b0p), each with a count: a state, a record lost loses none (the next carries it), a
+           burst plays its last; and the loop it kept (coop_lps) since then, one record a frame (coop_sync_step's
+           send). A voice 0-55, Yoshi's sounds of its archive (252-258: its tongue, swallow, spit, egg, fire, throw) as
+           56-62 */
+        struct CoopSnd *n = &s_snd;
+        u32 v = n->vo - 1, e = n->se << 1;
+        if (e == 0 && n->sp != 0)
+            e = n->sp << 1 | 1; /* (bit 0: a step, by its speed) */
+        if (v >= 252)
+            v -= 196; /* (none: past 63) */
+        else if (v >= 56)
+            v = 63; /* (the animation scripts' voices 56-59, the intro's: none, B) */
+        if (v < 63)
+            n->vw = (u8)(((n->vw + 64) & 0xc0) | v);
+        if (e != 0)
+            n->sw = (u16)(((n->sw >> 10) + 1) << 10 | e);
+        x->cmd[0] = n->vw;
+        x->cmdLast = (s16)n->sw;
+        {   /* (x179) its loop this frame (226-241, 0 none), told in 4 records at least from its start: a skid of 1 to 3
+               frames heard at its copies too, its start there though its state be over when its record comes, a
+               record passed over (their newest played) losing none of it. Its byte only: the slips 226-241, the
+               loops with a pitch 260-263 as 4-7 (the wings, a tree's slide, a pole's), their pitch / 8 in cmd[3]
+               (a pole's falls 4 a frame from 0: -1024, its byte's end, 8 s down it) */
+            u32 l = (u8)n->lp;
+            if (l != 0 && l != n->ll)
+                n->lh = 4;
+            if (n->lh != 0) {
+                n->lh--;
+                if (l == 0)
+                    l = n->ll;
+            }
+            n->ll = (u8)l;
+            x->cmd[2] = (u8)l;
+            x->cmd[3] = (u8)(n->lq >> 3);
+        }
+        n->se = 0;
+        n->vo = 0;
+        n->sp = 0;
+        n->lp = 0;
+        n->me = &g_players[0]->m_cam_space_pos; /* (none: a place no sound has) */
+    }
+#else
     int i;
     x->cmdLast = (s16)s_transfer_publish_last;
     for (i = 0; i < COOP_LS4_NCMD; i++)
         x->cmd[i] = s_transfer.cmd[(s_transfer_publish_last - (COOP_LS4_NCMD - 1) + i) & 31];
+#endif
     x->age8 = (u8)(s_level_age >= 255 * 8 ? 255 : s_level_age >> 3);
     /* busy too from an arrival's first pass to its second (asked at the
        first's end, coop_transfer_end; the frames coop_transfer_repair waits for the ask
@@ -128,7 +230,7 @@ extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
        its console kept what moved meanwhile (L8 4P: a goomba on aid 1,
        COOP 20 360 frames later). (60 frames at most: an ask none takes
        stops no arrival.) */
-    x->wxf = (u8)(coop_transfer_flag_now() | s_end_ran << 1); /* (bit 1: issue #52, coop_give_step) */
+    x->wxf = (u8)(coop_transfer_flag_now() | s_folded << 4); /* (bits 4-7: issue #52) */
 }
 /* the host's plan */
 static struct {
@@ -137,6 +239,8 @@ static struct {
     u8 lv[32];                                   /* by number: its level */
     u8 next, frOld, frT;
     s16 fr;
+    u8 mg;                                       /* (no lockstep) the aids given a start over's number out of another
+                                                    session here (a merge): kept while they run their old one */
 } s_plan;
 typedef struct CoopPlanInfo { u8 lv, meet, run, age, busy; s32 f; } CoopPlanInfo;
 static void coop_plan_info(int a, CoopPlanInfo *o) {
@@ -195,16 +299,17 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
     /* what was given: kept while it runs, else for COOP_PLAN_WAIT frames in its level */
     for (a = 0; a < COOP_MAX_PLAYERS; a++) {
         u8 g = s_plan.g[a];
-        if (in[a].run != 0 && in[a].run != g && in[a].run != s_plan.frOld)
+        if (in[a].run != 0 && in[a].run != g && in[a].run != s_plan.frOld && !((s_plan.mg >> a) & 1))
             coop_plan_give(a, in[a].run, s_plan.r[a]); /* (it runs another: that one) */
         else if (g != 0 && in[a].run == g)
-            s_plan.t[a] = 0;
+            s_plan.t[a] = 0, s_plan.mg &= (u8)~(1u << a);
         else if (g != 0 && (in[a].lv != s_plan.lv[g & 31] || ++s_plan.t[a] > COOP_PLAN_WAIT) &&
                  (s_plan.frOld == 0 || in[a].run != s_plan.frOld)) {
             /* (frOld 0 is no start over: a console running nothing loses its
                number too, else a session over kept it forever, never a new one) */
             coop_log(175, a, g, in[a].lv * 1000 + s_plan.lv[g & 31]);
             s_plan.g[a] = s_plan.r[a] = 0;
+            s_plan.mg &= (u8)~(1u << a);
         }
     }
     if (s_plan.frOld != 0) { /* a start over: done when none runs the old number (or given up) */
@@ -218,6 +323,7 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
         for (a = 0; a < COOP_MAX_PLAYERS; a++) {
             u8 lv = in[a].lv, rg = 0, st0 = 0, st;
             int nR = 0, nC = 0, busy = 0, c[COOP_MAX_PLAYERS], src = -1, n = -1, fresh = COOP_PLAN_TRUST, course;
+            int nO = 0, o[COOP_MAX_PLAYERS]; /* (no lockstep) another session's members here: into the main one */
             s32 fmax = 0;
             if (lv == COOP_NO_LEVEL)
                 continue;
@@ -252,6 +358,9 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                         fresh = 0;
                 } else if (in[b].run == 0 && in[b].meet && s_plan.g[b] == 0) {
                     c[nC++] = b;
+                } else if (COOP_NOLS && rg != 0 && in[b].run != 0 && !((s_plan.mg >> b) & 1)) {
+                    o[nO++] = b; /* (two sessions in one level: with no world to copy, the smaller one's members
+                                    join the other's start over, at once: B4, level 49) */
                 }
             }
             if (course) { /* the same star only (the session's, or the first one's) */
@@ -284,12 +393,17 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                         c[k++] = c[b];
                 }
                 nC = k;
+                k = 0;
+                for (b = 0; b < nO; b++) /* (another star's session: other objects, each its own) */
+                    if (ok && coop_star_of(o[b], lv, &st) && st == st0)
+                        o[k++] = o[b];
+                nO = k;
             }
             if (nR >= 2) {
                 u8 g;
-                if (busy || nC == 0)
+                if (busy || nC + nO == 0)
                     continue;
-                n = c[0];
+                n = nC > 0 ? c[0] : o[0];
                 if (in[n].age >= COOP_PLAN_FRESH)
                     fresh = 0;
                 for (b = 0; b < COOP_MAX_PLAYERS && fresh; b++) /* (came together with the group's) */
@@ -303,7 +417,23 @@ extern "C" void coop_sync_plan_make(CoopPlan *out) {
                 for (b = 0; b < COOP_MAX_PLAYERS; b++)
                     if (in[b].lv == lv && in[b].run == rg)
                         coop_plan_give(b, g, fresh ? 0 : b == src ? 1 : 3);
+#if COOP_NOLS
+                {   /* (no world transfer: every newcomer here at once, another session's members too, which go
+                       over at once, the start over's frame being the old session's: frame.inc) */
+                    int k, om = 0;
+                    for (k = 0; k < nC; k++)
+                        coop_plan_give(c[k], g, fresh ? 0 : 2);
+                    for (k = 0; k < nO; k++) {
+                        coop_plan_give(o[k], g, 2);
+                        om |= 1 << o[k];
+                    }
+                    s_plan.mg |= (u8)om;
+                    if (om)
+                        coop_log(324, lv, g, rg * 1000 + om * 10 + nC);
+                }
+#else
                 coop_plan_give(n, g, fresh ? 0 : 2);
+#endif
                 s_plan.frOld = rg;
                 s_plan.frT = 0;
                 s_plan.fr = (s16)(fmax + COOP_PLAN_FR);
@@ -359,7 +489,13 @@ static void coop_meet_sync(void) {
                 s_by_id_n = 0; /* a new coop_object_by_id batch */
                 for (i = 0; i < 4; i++)
                     ev |= (u32)coop_blob_1()->have[6 + i] << (i * 8);
+#if COOP_NOLS
+                s_event_flags |= (s32)(ev & ~coop_world_pkg_evbits()); /* the union, both sides, of the bits no
+                                   package owns: theirs come from their events (a blob taken earlier brought back a
+                                   switch just run out, its bit stuck with no switch running: WP-W) */
+#else
                 s_event_flags |= (s32)ev; /* the union, both sides */
+#endif
                 for (w = 0; w < 16; w++)
                     coop_gone_apply(w, coop_have_word(w));
                 coop_object_apply(0); /* both consoles: the further state of each object */
@@ -367,6 +503,18 @@ static void coop_meet_sync(void) {
         }
         coop_blob_for(-1);
     }
+#if COOP_NOLS
+    {   /* (B 27/12, DESYNC.md's THI return row, G7a's find) a big fire piranha plant is made even dead (its
+           profile's ACTOR_FLAG_SPAWN_IF_DEAD: on_create only puts m_alive at 0, it fights again), so the row
+           bit coop_gone_apply put before it was made (the share's first pass, at once for one back in the
+           level) never kept it away. One whose bit is set here now goes, as on the console that beat it
+           (G7a's 74ff6af: the first one alive then leads them, its counts as seen here) */
+        dActor_c *a;
+        for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
+            if (a->actor_id_value == PROFILE_FIREPAKUN && !a->should_be_killed && a->get_bit_in_death_table())
+                coop_sync_kill(a);
+    }
+#endif
     coop_log(55, g_current_sublevel, g_current_star_id, coop_blob_ready());
 }
 /* The other player's counters, from its blob (both consoles alike). */
@@ -376,6 +524,10 @@ static void coop_peer_counters(int slot) { /* (the blob: coop_blob_1's) */
     g_num_coins[slot] = (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8);
     g_num_red_coins[slot] = (s8)coop_blob_1()->have[3];
     g_num_stage_stars[slot] = (s8)coop_blob_1()->have[4];
+    /* (B 29/12, night review) its own count here: its park not shown too (coop_hud_coins). A join's start over parks
+       every member's (coop_sync_end) and the counters' loop gives them again from frame 4 (boss_arena.inc), before its
+       spawn unparks it (players.inc): both on our HUD a frame or more, at each join, the 100 coins' star with them */
+    s_coin_park[coop_puppet_to_aid(slot) & (COOP_MAX_PLAYERS - 1)].on = 0;
 }
 /* The other player's character changed (a character door on its console):
    the same body swap here. set_real_character writes the save's character (put

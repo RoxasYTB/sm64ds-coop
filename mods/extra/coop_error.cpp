@@ -40,6 +40,14 @@
 #include "engine/render/sprite_attributes.h"
 #include "engine/display/fader_brightness.h"
 #include "nitro/pad/pad_input.h"
+#include "nitro/hw/memory_map.h"
+#if COOP_NOLS
+#include "engine/heap/memory_api.h"
+#include "engine/heap/heap_core.h"
+#include "nitro/fs/fs_file_handle.h"
+#include "nitro/mi/mi_memory_ops.h"
+extern "C" int open_game_file(FSFile *file, unsigned int id);
+#endif
 
 extern "C" {
 void *load_file(int id);
@@ -75,7 +83,8 @@ extern int g_frame_step;
 #define COOP_ER_W          256
 #define COOP_ER_TITLE_Y    56   /* the title's top (16 high) */
 #define COOP_ER_LINES_ROW  12   /* the first line's tile row (y 96) */
-#define COOP_ER_LINES_MAX  4
+#define COOP_ER_LINES_MAX  5    /* (the version screen's: its two, its use and A's two) */
+#define COOP_ER_CR_LINES   4    /* the crash screen's */
 #define COOP_ER_LINE_CHARS 48
 #define COOP_ER_TITLE_MAX  20
 #define COOP_ER_GAP16      (-1) /* between two title letters (their outlines touch, as dsfont's) */
@@ -109,6 +118,7 @@ extern int g_frame_step;
 
 /* BG1, the lines: 256x256 text, 16 colours; its map at 0, its tiles at 16 KB */
 #define COOP_ER_MAP_ENTRIES (32 * 32)
+#define COOP_ER_MAP_BYTES   (COOP_ER_MAP_ENTRIES * 2)
 
 #define COOP_ER_RGB(r, g, b) ((u16)((r) | (g) << 5 | (b) << 10)) /* (BGR555) */
 #define COOP_ER_NIB_LO      15 /* a 4bpp byte's left pixel; its right one above */
@@ -137,21 +147,15 @@ struct CoopErr {
     s32 spin;
 };
 static CoopErr s_error;
-static u16 s_error_oam[COOP_ER_OAM_N * 4];
-/* the screen's line and map, and the lobby's LZ window below (coop_lobby_friends):
-   never in use together (an error screen ends the lobby, the window is
-   written before it is read): one block */
-#define COOP_LZ_WIN        4096 /* LZ10: a reference reaches 4 KB back */
-static union {
-    struct {
-        u8 line[COOP_ER_SHEET_W * 2 * COOP_ER_TILE_BYTES]; /* a line's 32x2 tiles */
-        u16 map[COOP_ER_MAP_ENTRIES];
-    } er;
-    u8 window[COOP_LZ_WIN];
-} s_error_buf __attribute__((aligned(32)));
-#define s_error_line   s_error_buf.er.line
-#define s_error_map    s_error_buf.er.map
-#define s_letter_window s_error_buf.window
+/* the title's sprites, OAM's first COOP_ER_TITLE_MAX entries at each vblank (graph_callback3); the
+   others hidden once on both screens, written there (coop_error_display): nothing else writes OAM while
+   this screen is up (the scene's callback replaced: BeginFrame and commit_display_state leave it) */
+static u16 s_error_oam[COOP_ER_TITLE_MAX * 4] __attribute__((aligned(4))); /* (GX_LoadOAM: a 32-bit DMA) */
+/* a line's 32x2 tiles (its map written into VRAM, coop_error_display; the lobby's LZ window in ov075, below) */
+/* (30/12) in the map's story icons (icons.inc, 3328 bytes): 2 KB of arena back at 4 players */
+extern "C" u16 s_minimap_story[];
+extern "C" u8 s_minimap_story_ok;
+#define s_error_line (*(u8 (*)[COOP_ER_SHEET_W * 2 * COOP_ER_TILE_BYTES])s_minimap_story)
 static u16 s_error_ink[16]; /* (not on the stack: the DMA does not read DTCM) */
 /* the crash screen's (coop_crash.cpp): the bottom screen a 32x24 text map in
    the game's debug font (the hidden crash screen's, g_debug_font_chars: ASCII
@@ -273,6 +277,7 @@ static void coop_error_line(const u8 *font, int k) {
         }
         total += coop_error_span(font, coop_error_t_8(c), 1, 2, &l) + COOP_ER_GAP8;
     }
+    s_minimap_story_ok = 0;
     for (i = 0; i < (int)sizeof(s_error_line); i++)
         s_error_line[i] = 0;
     x = (COOP_ER_W - total) / 2;
@@ -342,10 +347,36 @@ int CoopErCallback::graph_callback3() {
     return 1;
 }
 
+#if COOP_NOLS
+/* The fonts come from c2d, which a full level has let go (coop_anim.cpp coop_txt_out): read
+   alone they would take twice their size from a heap that may have none. So none: a file
+   goes through s_error_line (main RAM: VRAM takes no byte stores) into the main BG's
+   VRAM above the lines' tiles, copied on as words, and is read from there. */
+#define COOP_ER_FONT_AT ((u8 *)HW_BG_VRAM + 0x10000) /* (bank A: the lines' tiles, from 0x4000, end at 0x6820) */
+static const u8 *coop_error_font(int id) {
+    FSFile f;
+    u8 *at = COOP_ER_FONT_AT;
+    s32 n;
+    open_game_file(&f, (unsigned int)id); /* (no heap: c2d's own handle, or the file alone) */
+    do {
+        DC_FlushRange(s_error_line, sizeof(s_error_line));
+        n = FS_ReadFile(&f, s_error_line, sizeof(s_error_line));
+        if (n > 0)
+            MI_CpuCopy32(s_error_line, at, ((u32)n + 3) & ~3u);
+        at += sizeof(s_error_line);
+    } while (n == (s32)sizeof(s_error_line));
+    FS_CloseFile(&f);
+    return COOP_ER_FONT_AT;
+}
+#endif
 /* the display as ours: BG1 the lines, OBJ the title, on both screens */
 static void coop_error_display(void) {
     int i;
+#if !COOP_NOLS
     void *f;
+#else
+    const u8 *f;
+#endif
     GX_DispOff();
     GXS_DispOff();
     disable3_d_engines();
@@ -384,27 +415,34 @@ static void coop_error_display(void) {
     GXS_LoadBGPltt(s_error_ink, 0, sizeof(s_error_ink));
     GX_LoadOBJPltt(s_error_palette_16, 0, sizeof(s_error_palette_16));
     GXS_LoadOBJPltt(s_error_palette_16, 0, sizeof(s_error_palette_16));
-    /* every OAM entry hidden, the map: line k at rows 2k, 2k + 1 from COOP_ER_LINES_ROW */
-    for (i = 0; i < COOP_ER_OAM_N; i++) {
+    /* every OAM entry hidden: the title's in s_error_oam, all 128 of both screens written there (an
+       entry's two words: attr0 and attr1, attr2 and attr3; GX_LoadOAM's place, HW_OAM, HW_DB_OAM) */
+    for (i = 0; i < COOP_ER_TITLE_MAX; i++) {
         s_error_oam[i * 4 + 0] = COOP_ER_OAM_HIDE;
         s_error_oam[i * 4 + 1] = s_error_oam[i * 4 + 2] = s_error_oam[i * 4 + 3] = 0;
     }
-    DC_FlushRange(s_error_oam, sizeof(s_error_oam));
-    GX_LoadOAM(s_error_oam, 0, sizeof(s_error_oam));
-    GXS_LoadOAM(s_error_oam, 0, sizeof(s_error_oam));
-    for (i = 0; i < COOP_ER_MAP_ENTRIES; i++) {
-        int row = i / 32 - COOP_ER_LINES_ROW, col = i % 32; /* (elsewhere: the blank tile after the lines) */
-        s_error_map[i] = (u16)(row >= 0 && row < COOP_ER_LINES_MAX * 2 ? (row >> 1) * (COOP_ER_SHEET_W * 2) + (row & 1) * COOP_ER_SHEET_W + col
-                                                                   : COOP_ER_LINES_MAX * COOP_ER_SHEET_W * 2);
+    for (i = 0; i < COOP_ER_OAM_N * 2; i++) {
+        u32 w = (i & 1) != 0 ? 0 : COOP_ER_OAM_HIDE;
+        ((vu32 *)HW_OAM)[i] = w;
+        ((vu32 *)HW_DB_OAM)[i] = w;
     }
-    DC_FlushRange(s_error_map, sizeof(s_error_map));
-    GX_LoadBG1Scr(s_error_map, 0, sizeof(s_error_map));
+    /* the map, written there too (GX_LoadBG1Scr's place; VRAM takes halfwords): line k at rows 2k,
+       2k + 1 from COOP_ER_LINES_ROW, on both screens but the crash screen's bottom (its own map) */
+    {
+        vu16 *m = (vu16 *)G2_GetBG1ScrPtr(), *ms = (vu16 *)G2S_GetBG1ScrPtr();
+        for (i = 0; i < COOP_ER_MAP_ENTRIES; i++) {
+            int row = i / 32 - COOP_ER_LINES_ROW, col = i % 32; /* (elsewhere: the blank tile after the lines) */
+            u16 v = (u16)(row >= 0 && row < COOP_ER_LINES_MAX * 2 ? (row >> 1) * (COOP_ER_SHEET_W * 2) + (row & 1) * COOP_ER_SHEET_W + col
+                                                                  : COOP_ER_LINES_MAX * COOP_ER_SHEET_W * 2);
+            m[i] = v;
+            if (s_error_sub == 0)
+                ms[i] = v;
+        }
+    }
     if (s_error_sub != 0) {
-        DC_FlushRange((void *)s_error_sub, sizeof(s_error_map));
-        GXS_LoadBG1Scr(s_error_sub, 0, sizeof(s_error_map));
+        DC_FlushRange((void *)s_error_sub, COOP_ER_MAP_BYTES);
+        GXS_LoadBG1Scr(s_error_sub, 0, COOP_ER_MAP_BYTES);
         GXS_LoadBG1Char(g_debug_font_chars, 0, COOP_ER_DEBUG_FONT_BYTES);
-    } else {
-        GXS_LoadBG1Scr(s_error_map, 0, sizeof(s_error_map));
     }
     /* a blank tile after the lines (the rest of the map) */
     for (i = 0; i < COOP_ER_TILE_BYTES; i++)
@@ -414,6 +452,7 @@ static void coop_error_display(void) {
     if (s_error_sub == 0)
         GXS_LoadBG1Char(s_error_line, COOP_ER_LINES_MAX * sizeof(s_error_line), COOP_ER_TILE_BYTES);
     /* the title's font into both OBJ blocks, its letters placed; the lines drawn */
+#if !COOP_NOLS
     f = load_file(COOP_ER_FONT16_FILE);
     if (f != 0) {
         decompress_lz16(f, G2_GetOBJCharPtr());
@@ -427,6 +466,15 @@ static void coop_error_display(void) {
             coop_error_line((const u8 *)f, i);
         deallocate(f);
     }
+#else
+    f = coop_error_font(COOP_ER_FONT16_FILE);
+    decompress_lz16((void *)f, G2_GetOBJCharPtr());
+    decompress_lz16((void *)f, G2S_GetOBJCharPtr());
+    coop_error_title((const u8 *)G2_GetOBJCharPtr());
+    f = coop_error_font(COOP_ER_FONT8_FILE);
+    for (i = 0; i < COOP_ER_LINES_MAX; i++)
+        coop_error_line(f, i);
+#endif
     GX_SetVisiblePlane(GX_PLANEMASK_BG1 | GX_PLANEMASK_OBJ);
     GXS_SetVisiblePlane(GX_PLANEMASK_BG1 | GX_PLANEMASK_OBJ);
     turn_screens_back_on();
@@ -434,6 +482,11 @@ static void coop_error_display(void) {
     GXS_DispOn();
 }
 
+/* (dead, l71) the version screen's own code (coop_error_ver, coop_error_cat, coop_error_version) in the lobby
+   scene's overlay (OV075, fast_mod_build OV_SECTIONS), not resident: its one caller is coop_rm_browse_ui's (rooms.inc,
+   there too), and the screen it shows waits for A within it, the lobby still loaded */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 /* "v1.3.4" from a protocol word (COOP_PROTO: a digit a nibble) */
 static void coop_error_ver(char *d, u16 v) {
     d[0] = 'v';
@@ -444,6 +497,7 @@ static void coop_error_ver(char *d, u16 v) {
     d[5] = (char)('0' + (v & 15));
     d[6] = 0;
 }
+#pragma section coop_rmui end
 
 /* the screen, for good: the title, up to COOP_ER_LINES_MAX lines under it;
    on the bottom screen the same, or (sub) a text map in the debug font */
@@ -535,9 +589,6 @@ static void coop_error_screen_back(const char *title, const char *l0, const char
     l[2] = l2;
     coop_error_show_back(title, l, 3, 0, back);
 }
-extern "C" void coop_error_screen(const char *title, const char *l0, const char *l1, const char *l2) {
-    coop_error_screen_back(title, l0, l1, l2, 0);
-}
 /* 1 while an error screen is up (the freeze watchdog's, coop_crash.cpp) */
 extern "C" int coop_error_on(void) { return s_error.on; }
 
@@ -549,7 +600,7 @@ struct CoopErrorText {
     const char *verTitle, *verHost, *verOlder, *verMine, *verUse; /* VERSION MISMATCH */
     const char *lostTitle, *lost0, *lost1, *lost2;              /* CONNECTION LOST */
     const char *friends;                                         /* the lobby's "WAITING FOR FRIENDS..." */
-    const char *crTitle, *frTitle, *cr[COOP_ER_LINES_MAX];       /* the crash screen (coop_crash.cpp): crash, freeze */
+    const char *crTitle, *frTitle, *cr[COOP_ER_CR_LINES];        /* the crash screen (coop_crash.cpp): crash, freeze */
 };
 /* (UTF-8 escapes: the compiler reads its sources as Shift-JIS; a string is cut where a hex digit follows one) */
 static const CoopErrorText s_error_text[COOP_ER_LANGS] = {
@@ -587,6 +638,7 @@ static const CoopErrorText *coop_error_texts(void) {
     int l = get_language_index();
     return &s_error_text[l >= 0 && l < COOP_ER_LANGS ? l : 0];
 }
+#pragma section coop_rmui begin /* (dead, l71: the lobby's overlay, as coop_error_ver) */
 static int coop_error_cat(char *d, int i, const char *s) {
     while (*s && i < COOP_ER_LINE_CHARS)
         d[i++] = *s++;
@@ -594,10 +646,12 @@ static int coop_error_cat(char *d, int i, const char *s) {
     return i;
 }
 extern "C" u16 g_coop_proto_want;
-/* a host of another version (coop_host_ver_ok): its version and ours */
+/* a host of another version (the rooms, rooms.inc coop_room_found): its version and ours, then
+   A to the title as CONNECTION LOST, so that the screen always has a way out */
 extern "C" void coop_error_version(u16 host) {
     const CoopErrorText *t = coop_error_texts();
     char v[8], l0[COOP_ER_LINE_CHARS + 1], l1[COOP_ER_LINE_CHARS + 1];
+    const char *l[COOP_ER_LINES_MAX];
     int i;
     coop_error_ver(v, host == 0 ? COOP_PROTO_LAST_UNSENT : host); /* (builds before 1.3.4 send 0) */
     i = coop_error_cat(l0, 0, t->verHost);
@@ -607,8 +661,14 @@ extern "C" void coop_error_version(u16 host) {
     coop_error_ver(v, g_coop_proto_want);
     i = coop_error_cat(l1, 0, t->verMine);
     coop_error_cat(l1, i, v);
-    coop_error_screen(t->verTitle, l0, l1, t->verUse);
+    l[0] = l0;
+    l[1] = l1;
+    l[2] = t->verUse;
+    l[3] = t->lost1; /* (both: the German sentence goes on in the second) */
+    l[4] = t->lost2;
+    coop_error_show_back(t->verTitle, l, COOP_ER_LINES_MAX, 0, 1); /* (A: the title) */
 }
+#pragma section coop_rmui end
 /* a guest whose host is gone (in a level, in the lobby) */
 extern "C" void coop_error_host_lost(void) {
     const CoopErrorText *t = coop_error_texts();
@@ -619,7 +679,7 @@ extern "C" void coop_error_host_lost(void) {
    bottom screen (sub: the debug font's text map) */
 extern "C" void coop_error_crash(int freeze, const u16 *sub) {
     const CoopErrorText *t = coop_error_texts();
-    coop_error_show(freeze ? t->frTitle : t->crTitle, t->cr, COOP_ER_LINES_MAX, sub);
+    coop_error_show(freeze ? t->frTitle : t->crTitle, t->cr, COOP_ER_CR_LINES, sub);
 }
 
 /* ---- the co-op lobby's "WAITING FOR FRIENDS..." (v1.3.4: "OPPONENTS")
@@ -647,10 +707,42 @@ extern OamEntry *s_recruit_text_sprites_by_language[COOP_ER_LANGS];
 #define COOP_LZ_LEN_MIN    3
 #define COOP_LZ_DISP_HI    15
 #define COOP_FONT16_CODES  256  /* the sheet: 16 glyphs a row, 16 rows */
+/* (the letters' code and their buffers: in the lobby scene's overlay, ov075,
+   tools/fast_mod_build.py OV_SECTIONS: only coop_lobby_link_x's lobby part
+   calls coop_lobby_friends, an ENTRY scene alive. Its buffers there too, its
+   bss cleared at each load: the slots and the letters made anew at each call,
+   the game's lists, s_recruit_text_sprites_by_language, in ov075's data,
+   theirs again at each load) */
+#pragma define_section coop_rmui ".coop_rmui" ".coop_rmui_bss" RWX
+#pragma section coop_rmui begin
 static OamEntry s_letter_oam[COOP_FR_MAX];
 static OamEntry *s_letter_game[COOP_ER_LANGS]; /* the game's lists, while ours is in */
 static u8 s_letter_slot[COOP_FONT16_CODES];
+#define COOP_LZ_WIN        4096 /* LZ10: a reference reaches 4 KB back */
+/* (here, as the slots, not in the error screen's block with its line and map: ov075 is
+   placed before the arena alone, far below it, so its bss costs no resident byte) */
+static u8 s_letter_window[COOP_LZ_WIN];
+#if COOP_NOLS
+/* no lockstep: the stage a block of the root heap while coop_lobby_friends
+   writes it (the lobby: no level in). The error screens' line stays
+   resident: they open in a level, its heap at its lowest, and the crash
+   screen takes nothing from a heap. Room asked first (Memory::allocate
+   stops the game when short), the font's file after it; short: the game's text */
+#define COOP_FR_ROOM       0x8000 /* (the font's file loaded after: under its 32 KB sheet) */
+static u8 *s_letter_stage;
+static int coop_letter_take(void) {
+    if (Memory::root_heap_ptr->v_max_allocatable_size() < COOP_FR_STAGE + COOP_FR_ROOM)
+        return 0;
+    s_letter_stage = (u8 *)Memory::allocate(COOP_FR_STAGE, 32, Memory::root_heap_ptr);
+    return s_letter_stage != 0;
+}
+static void coop_letter_give(void) {
+    Memory::deallocate(s_letter_stage, Memory::root_heap_ptr);
+    s_letter_stage = 0;
+}
+#else
 static u8 s_letter_stage[COOP_FR_STAGE] __attribute__((aligned(32)));
+#endif
 /* one byte of the font's sheet at p: into its glyph's slot, if one */
 static void coop_letter_keep(u32 p, u8 v) {
     u32 t = p / COOP_ER_TILE_BYTES, r = t / COOP_ER_SHEET_W, c = t % COOP_ER_SHEET_W;
@@ -702,11 +794,19 @@ extern "C" void coop_lobby_friends(int on) {
     for (i = 0; txt[i] != COOP_ER_END; i++)
         if (txt[i] != COOP_ER_SPACE && s_letter_slot[txt[i]] == COOP_FR_NONE && slots < COOP_FR_SLOTS)
             s_letter_slot[txt[i]] = (u8)slots++;
+#if COOP_NOLS
+    if (!coop_letter_take())
+        return;
+#endif
     for (i = 0; i < COOP_FR_STAGE; i++)
         s_letter_stage[i] = 0;
     f = (const u8 *)load_file(COOP_ER_FONT16_FILE);
-    if (f == 0)
+    if (f == 0) {
+#if COOP_NOLS
+        coop_letter_give();
+#endif
         return;
+    }
     coop_letter_inflate(f);
     deallocate((void *)f);
     /* the letters, centred on the wave's x */
@@ -724,12 +824,20 @@ extern "C" void coop_lobby_friends(int on) {
         n++;
         x += w + COOP_FR_GAP;
     }
-    if (n == 0)
+    if (n == 0) {
+#if COOP_NOLS
+        coop_letter_give();
+#endif
         return;
+    }
     for (i = 0; i < n; i++)
         s_letter_oam[i].attr1 = (u16)(((s16)s_letter_oam[i].attr1 - x / 2) & COOP_ER_OAM_X_MASK) | COOP_ER_OAM_16;
     s_letter_oam[n - 1].attr3 = OAM_ATTR3_LAST;
-    DC_FlushRange(s_letter_stage, sizeof(s_letter_stage));
-    GXS_LoadOBJ(s_letter_stage, 0, sizeof(s_letter_stage));
+    DC_FlushRange(s_letter_stage, COOP_FR_STAGE);
+    GXS_LoadOBJ(s_letter_stage, 0, COOP_FR_STAGE); /* (the copy done on return: the block can go) */
+#if COOP_NOLS
+    coop_letter_give();
+#endif
     s_recruit_text_sprites_by_language[lang] = s_letter_oam;
 }
+#pragma section coop_rmui end

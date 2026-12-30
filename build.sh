@@ -32,7 +32,7 @@ fi
 cd "${REPO_DIR}"
 rsync -a --delete mods/ "${DECOMP}/mods/"
 [[ -d menu_edit ]] && rsync -a --delete menu_edit/ "${DECOMP}/menu_edit/"
-rsync -a include/coop.h include/coop_rt.h include/coop_names.h "${DECOMP}/include/"
+rsync -a include/coop.h include/coop_rt.h include/coop_names.h include/coop_world.h "${DECOMP}/include/"
 rsync -a config/coop-drop.txt config/coop-rom-blank.txt "${DECOMP}/config/"
 rsync -a tools/ "${DECOMP}/tools/"
 rsync -a --delete assets/ "${DECOMP}/coop_assets/"

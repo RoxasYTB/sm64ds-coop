@@ -87,6 +87,14 @@ static inline int is_actor_id(const dActor_c *actor, int id) {
 
 #include "engine/collision/terrain_event.h"
 #include "coop.h" /* sm64ds-coop: hits on level objects go through coop_object_event */
+#if COOP_NOLS /* sm64ds-coop 1.4: no lockstep. Our player's hit plays here, then its
+   result goes to the others: coop_wpd_hit (mods/extra/coop_world/w_wpd.inc), in
+   coop_object_event's place (the lockstep's: it only passed the hit on) */
+extern "C" void coop_wpd_hit(dActor_c *owner, dActor_c *other, int kind);
+#undef COOP_OPT_NATIVE_DIRECT
+#define COOP_OPT_NATIVE_DIRECT 0
+#define coop_object_event coop_wpd_hit
+#endif
 
 int TerrainContactEvent::notify_floor_ground_pounded(dActor_c *other) {
     dBgCh_Actr *clsn = (dBgCh_Actr *)this;
@@ -216,6 +224,12 @@ int TerrainContactEvent::notify_front_kicked(dActor_c *mover) {
     return 0;
 }
 
+#if COOP_NOLS /* sm64ds-coop: no lockstep: a push block our player pushes is ours, its last place
+   out once the push is over (the grab token, mods/extra/coop_world/w_held.inc). In Thumb: retail's
+   room holds it and its hook */
+extern "C" void coop_world_held_pushed(dActor_c *a, const dActor_c *by);
+#pragma thumb on
+#endif
 int TerrainContactEvent::notify_wall_pushed(dActor_c *other) {
     dBgCh_Actr *clsn = (dBgCh_Actr *)this;
     if (clsn->is_on_wall()) {
@@ -224,12 +238,18 @@ int TerrainContactEvent::notify_wall_pushed(dActor_c *other) {
             dActor_c *owner = dActor_c::find_with_id(hit->get_clsn_id());
             if (owner != 0) {
                 owner->on_pushed(*other);
+#if COOP_NOLS
+                coop_world_held_pushed(owner, other);
+#endif
                 return 1;
             }
         }
     }
     return 0;
 }
+#if COOP_NOLS
+#pragma thumb off
+#endif
 
 int TerrainContactEvent::notify_wall_hit_by_cannon_blasted_char(dActor_c *other) {
     dBgCh_Actr *clsn = (dBgCh_Actr *)this;

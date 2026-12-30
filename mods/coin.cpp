@@ -31,6 +31,7 @@
 #include "game/actors/item/star_marker.h"
 #include "game/actors/object/brick_block.h"
 #include "game/stage/area_ids.h"
+#include "coop.h" /* (COOP_NOLS: kill_if_collected, the takes) */
 
 #define ACTOR_KAITENDAI 156
 
@@ -62,6 +63,7 @@
 #define COIN_TIMER_FOREVER 65535
 #define COIN_TIMER_LONG 61440
 extern "C" fx32 coop_coin_mag(const VecFx32 *camSpace);
+extern "C" int coop_hud_coins(void); /* sm64ds-coop: num_coins() and the coins parked between two sessions (coop_native/title.inc) */
 #include "engine/collision/surface_attributes.h"
 #include "engine/model/model_base.h"
 #include "engine/collision/terrain_query_actor.h"
@@ -166,6 +168,12 @@ int daCoin_c::kill_if_collected() {
     daStarBase_c *marker;
 
     if (get_bit_in_death_table() == 0) return 0;
+#if COOP_NOLS
+    /* sm64ds-coop, no lockstep: the bit can be another player's take (its KILL, or its take's end
+     * here: coop_take_in), a coin in a Yoshi's mouth or on its tongue here: not now, that Yoshi's
+     * pointer to it would dangle (coop_sync_kill ends it once let go; its swallow, as retail) */
+    if (m_flags & COIN_YOSHI_MOUTH_BITS) return 0;
+#endif
     marker = find_star_marker();
     if (marker) marker->spawn_red_coin_star_if_necessary();
     kill_and_track_in_death_table();
@@ -374,7 +382,24 @@ void daCoin_c::collect_blue_coin(daPly_c *player) {
  * gives 2 coins and 0x200 health. For a coin with a spawn filter of 1..7 it
  * also counts the red coin, puts up the running total as a score popup and plays
  * sound 0x2f + total. When the eighth is collected it spawns a STAR (0xb2) 120
- * units above the coin's STARBASE and hands that marker over to the star. */
+ * units above the coin's STARBASE and hands that marker over to the star.
+ * sm64ds-coop, no lockstep (mods/extra/coop_world/w_star.inc): the coin also
+ * goes into the set of the level's red coins taken by every player
+ * (coop_wps_red_count, with give_red_coins), whose 8th brings the star
+ * everywhere; in a session this one never puts it out (coop_wps_red_n). */
+#include "coop.h"
+#if COOP_NOLS
+extern "C" void coop_wps_red_count(daCoin_c *c, daPly_c *player);
+extern "C" int coop_wps_red_n(void);
+extern "C" u32 coop_wps_red_shown(void); /* (its number, never past 8: w_star.inc) */
+#define COOP_GIVE_RED(c, p) coop_wps_red_count((c), (p))
+#define COOP_RED_N() coop_wps_red_n()
+#define COOP_RED_SHOWN() coop_wps_red_shown()
+#else
+#define COOP_GIVE_RED(c, p) give_red_coins((p)->m_player_no, 1)
+#define COOP_RED_N() num_red_coins()
+#define COOP_RED_SHOWN() num_red_coins()
+#endif
 void daCoin_c::collect_red_coin(daPly_c *player) {
     FxVec3 pos;
     FxVec3 star_pos;
@@ -393,17 +418,17 @@ void daCoin_c::collect_red_coin(daPly_c *player) {
 
     filter = m_spawn_filter;
     if (filter != 0 && filter <= 7) {
-        give_red_coins(player->m_player_no, 1);
+        COOP_GIVE_RED(this, player);
         pos = m_pos;
         pos.y += FX32_CONST(100);
         popup_pos = pos;
-        spawn_number(popup_pos, num_red_coins(), 0, 0, 0);
-        sound_play_bank2_2_d(num_red_coins() + NCS_SE_SYS_REDCOIN);
+        spawn_number(popup_pos, COOP_RED_SHOWN(), 0, 0, 0);
+        sound_play_bank2_2_d(COOP_RED_SHOWN() + NCS_SE_SYS_REDCOIN);
     }
 
     give_coins(player->m_player_no, 2);
     player->heal((COIN_RED_VALUE * COIN_HEAL_PER_COIN));
-    if (num_red_coins() != 8) return;
+    if (COOP_RED_N() != 8) return;
     marker = find_star_marker();
     if (marker == 0) return;
     marker_pos = &marker->m_pos;
@@ -440,7 +465,6 @@ void daCoin_c::collect_yellow_coin(daPly_c *player) {
  * star a marker. */
 void spawn_hundred_coin_star(char *raw) {
     extern signed char g_current_sublevel;
-    extern short num_coins(void);
 
     daPly_c *player = (daPly_c *)raw;
     daStar_c* star;
@@ -451,8 +475,8 @@ void spawn_hundred_coin_star(char *raw) {
     if (sublevel_to_level(g_current_sublevel) >= COURSE_KOOPA1)
         return;
     if (player == 0) return;
-    if (num_coins() < 100)
-        return; /* sm64ds-coop: the coins of all players together */
+    if (coop_hud_coins() < 100)
+        return; /* sm64ds-coop: the coins of all players together, the parked ones too: the HUD's (coop_native/title.inc) */
     player_pos = &player->m_pos;
     spawn_pos.x = player_pos->x;
     y = player_pos->y;
@@ -468,7 +492,104 @@ void spawn_hundred_coin_star(char *raw) {
 /* Collection by the player: if the coin was hit by a player (hit_flags 0x400000)
  * it stops its disappear timer and hands out the reward for its coin type
  * (blue: collect_blue_coin, red: collect_red_coin, else
- * collect_yellow_coin). Returns 1 when it did. */
+ * collect_yellow_coin). Returns 1 when it did.
+ * sm64ds-coop, no lockstep: our player's touch only, and a shared coin's take
+ * first (mods/extra/coop_world/w_take.inc, coop_world_take: with another player
+ * near, the first one there has it; its verdict for us takes it through
+ * on_turn_into_egg, below). A puppet's touch (its player's HIT played here) takes
+ * nothing: that player's take ends our copy. One not shared (born in play, a box's,
+ * a Goomba's: coop_world_wid none, coop_world_take's "as retail"): as before, any
+ * player's touch, our copy gone at once (its taker's count here: its blob). In Thumb,
+ * in this object's room: its one caller is Thumb (mods/extra/coop_actors.cpp,
+ * coop_coin_behavior). */
+#if COOP_NOLS
+#include "game/actor/profile_ids.h"
+#include "coop_world.h"
+extern "C" int coop_world_take(dActor_c *a);
+extern "C" daPly_c *coop_world_player(int aid);
+extern "C" short g_num_coins[];
+#pragma thumb on
+int daCoin_c::check_player_hit() {
+    unsigned int player_id = md_cc_c.other_owner;
+    daPly_c *player;
+    if (player_id == 0 || (player = (daPly_c *)dActor_c::find_with_id(player_id)) == 0 || !(md_cc_c.hit_flags & DCC_PLAYER))
+        return 0;
+    if (player != g_players[0] ? coop_world_wid(this) != COOP_WID_NONE : !coop_world_take(this))
+        return 0;
+    if (should_be_killed)
+        return 1; /* (the authority's own verdict took it just now: done, as a take) */
+    m_disappear_timer = 0;
+    if (m_coin_type == COIN_RED)
+        collect_red_coin(player);
+    else if (m_coin_type == COIN_BLUE)
+        collect_blue_coin(player);
+    else
+        collect_yellow_coin(player);
+    return 1;
+}
+/* The takes' end here, in this overlay (OV002, this object's room: no arena): the core's
+ * (w_take.inc's coop_wtake_class) for each take and verdict about a here, aid its taker.
+ * 1 if a is a coin, a 1-up or a silver star (done here), 0 for any other object.
+ * - Ours (our verdict, or our free take as the authority): the payout as Yoshi's mouth's
+ *   (on_turn_into_egg: the coin's sound, count and heal, the 1-up's life; a silver star
+ *   collected, even with our player gone from it, unless ours already).
+ * - Another's: our copy ends (its death table bit, coop_sync_kill: once let go, in a Yoshi's
+ *   mouth or on its tongue), with no sound, heal, life or count here (its taker's console has
+ *   them, its blob its count; a silver star: WP-S's TAKEN ends our copy, w_star.inc; its
+ *   marker left alone, as at its taker's: check_pickup collects a marker for the silver
+ *   stars' power star only, its glass box, never for a silver star). A coin's
+ *   sparkle shows here too, as at its taker's: its disappear timer 0, its end puts it up
+ *   (cleanup_resources, PTCL_ITEM_VANISH, effect 210; a placed coin's timer is 210 from its
+ *   init, never counted down at rest: none here before, SYNC-FX on BOT-S6 s38, PSS 4J). A red
+ *   coin still in its brick here (its taker's hit on the brick not played yet): the brick holds
+ *   itself instead, so its break later neither touches the coin gone nor makes coins of its own
+ *   (brick_block.cpp: notify_linked_actor, spawn_coins with no linked actor). Any brick linked
+ *   to it, with no test of m_in_brick_block: only its brick ever is (link_to_block), and once
+ *   broken that one has done with it (notify_linked_actor on itself: nothing). A red coin's
+ *   number shows here too (the 1.4's rule: what is seen is the same, but the camera and its
+ *   taker's HUD; BOT-S5 s5s TTC 6, at its taker's only): collect_red_coin's, all players'
+ *   red coins with this one (its taker's count here comes with its blob, up to 2.5 s on), at
+ *   the coin (its taker's: 100 above it; no room here for the vector). Every placed red coin
+ *   is of a star's set (spawn filter 1-7: 208, 26 sets of 8): no filter's test. A copy killed
+ *   already: nothing. */
+void coop_sync_kill(dActor_c *a); /* (coop_native's sync_state.inc, C++) */
+extern "C" u32 coop_wps_red_next(void);
+extern "C" int coop_take_in(dActor_c *a, int aid) {
+    daPly_c *p = coop_world_player(aid);
+    dActor_c *b = 0;
+    u32 k = a->actor_id_value, c = k - PROFILE_COIN; /* (c: 0-2 a coin, 1 a red one) */
+    if (c >= 3u && k != PROFILE_ONEUPKINOKO && k != PROFILE_SILVER_STAR)
+        return 0;
+    if (a->should_be_killed == 0) {
+        if (p == g_players[0]) {
+            if (k != PROFILE_SILVER_STAR || ((daStar_c *)a)->m_player == 0)
+                a->on_turn_into_egg(*p);
+        } else if (k != PROFILE_SILVER_STAR) {
+            if (c < 3u)
+                ((daCoin_c *)a)->m_disappear_timer = 0;
+            if (c == PROFILE_RED_COIN - PROFILE_COIN) {
+                a->spawn_number(a->m_pos, coop_wps_red_next(), 0, 0, 0); /* (never past 8: w_star.inc) */
+                while ((b = dActor_c::find_with_actor_id(ACTOR_BLOCK_L, b)) != 0)
+                    if (((daObjBlockL_c *)b)->m_linked_actor == a)
+                        ((daObjBlockL_c *)b)->m_linked_actor = b;
+            }
+            a->track_in_death_table();
+            coop_sync_kill(a);
+        }
+    }
+    return 1;
+}
+/* mods/power_star.cpp's check_pickup, its collect call (our player's touch; the same size there): a silver
+ * star through the take first. 1 also when the authority's own verdict took it just now (coop_take_in,
+ * inside coop_world_take): check_pickup goes on as after its collect (its marker). */
+extern "C" int coop_star_collect(daStar_c *s, daPly_c *p) {
+    int r;
+    if (s->actor_id_value != PROFILE_SILVER_STAR || ((r = coop_world_take(s)) != 0 && s->m_player == 0))
+        r = s->collect(p);
+    return r;
+}
+#pragma thumb off
+#else
 int daCoin_c::check_player_hit() {
     /* sm64ds-coop: any player (both run on every console, in lockstep) */
     unsigned int player_id = md_cc_c.other_owner;
@@ -489,6 +610,7 @@ int daCoin_c::check_player_hit() {
     }
     return 0;
 }
+#endif
 
 /* Follows m_follow_target: copies its position (raised by 0xc8000), and marks
  * the coin for destruction once the disappear timer, counted up here, passes

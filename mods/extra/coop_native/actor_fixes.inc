@@ -16,6 +16,29 @@ static void coop_jugem_pre(dActor_c *a) {
     if (((daC_Jugem_c *)a)->m_variant == 1 && g_players[0] != 0)
         g_closest_player_cache = g_players[0];
 }
+/* ---- a wing feather (G5 29/12, x83, with WP-K's w_cap.inc) ----
+   Mario's alone (question_block.cpp: a power flower for the others). Retail's behavior puffs it when its closest
+   player is not Mario and ends it at any player's touch: in a session another player nearer than Mario puffed it,
+   and a touch by one who is not Mario, or by another's copy, ended it here. From coop_world_dyn_hold (own, in a
+   session only: alone and in VS, retail's): its closest player ours if Mario, else another's Mario here, else
+   ours (its puff, as alone); a touch kept only if our Mario's (another's: on its own console, its GONE here) */
+#include "game/actors/item/wing_feather.h"
+extern "C" void coop_feather_pre(dActor_c *a) {
+    daPly_c *m = g_players[0];
+    u32 keep = 0;
+    int s;
+    if (m == 0 || g_game_mode == GAME_MODE_VS)
+        return;
+    if (m->create_param == PLAYER_CHAR_MARIO)
+        keep = m->unique_id;
+    else
+        for (s = 1; s < COOP_MAX_PLAYERS; s++) /* (a copy: its console's player in this level) */
+            if (g_players[s] != 0 && g_players[s]->create_param == PLAYER_CHAR_MARIO)
+                m = g_players[s];
+    g_closest_player_cache = m;
+    if (((daFeather_c *)a)->md_cc_ac_c.other_owner != keep)
+        ((daFeather_c *)a)->md_cc_ac_c.other_owner = 0;
+}
 /* ---- Dire, Dire Docks' whirlpool (issue #31) ----
    daWater_Tatumaki_c's drag reads closest_player() every frame (whoever is
    nearest is dragged) and calls kill_player() at the bottom: this console's
@@ -25,9 +48,20 @@ static void coop_jugem_pre(dActor_c *a) {
    only that player's own console has it die (its copies: m_player_killed,
    as if done). Retail's drag never ends (its catch dies, the level loads
    again): here, once another console's catch has left the level, it spins
-   again, free to catch ours. */
+   again, free to catch ours.
+   No lockstep (SYNC-FX, l67): ours only. Its spin draws in and catches our
+   player alone, its drag drags and kills ours alone; another's copy is where
+   its truth is, dragged on its owner's console by that console's whirlpool.
+   Before, here, a copy nearer than ours was drawn in, caught and dragged on
+   this console's own course (where its owner was not), and ours, in reach,
+   was left alone. A drag whose catch is not ours (a state come from another
+   console): it spins again. */
 #include "game/actors/object/whirlpool.h"
 extern daWater_Tatumaki_c::MachineState s_drag_state, s_spin_state;
+#if COOP_NOLS
+/* (SYNC-FX 29/12, l69) ours alone: in DDD's overlay now, its package's fx (coop_world/w_fx_lv.inc, COOP_LVFX_WHIRL),
+   as the jet stream's (COOP_LVFX_JET, x70) */
+#else
 extern "C++" s8 g_current_area_id;
 #define COOP_WHIRL_NOBODY 1 /* m_unused_word: a drag that caught nobody (0: not looked yet) */
 static void coop_whirlpool_pre(dActor_c *a) {
@@ -50,21 +84,31 @@ static void coop_whirlpool_pre(dActor_c *a) {
     if (p != g_players[0])
         w->m_player_killed = 1;
 }
+#endif
 /* Actor IDs with a case of their own in coop_sync_cull: the cap 0x10d, Whomps
    0xa4/0xa5, the chomp 0xdb, MIP 0xbb, the star 0xb2, players 0xbf, the
    closet 0xb6, MIP's key 0xe5, the race NPCs 0xbc/0x103, the bosses
    (coop_is_boss), the door 0x161, the star gate 0x162, the door key 0x11a
    (coop_with_other), the talkers 0xb5/0xb7/0xb8/0xb9/0xbd (coop_talk_npc), the
-   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the whirlpool
-   0xf6 (coop_whirlpool_pre), the flower 0x132 (coop_flower_gate, FIXES.md
-   FLOWER), the star switch 0x0c (coop_star_switch_pre). Every other actor
+   cannon 0xcf (coop_cannon_pre), Lakitu 0xeb (coop_jugem_pre), the jet stream
+   0xf5 (no lockstep) and the whirlpool 0xf6 (coop_whirlpool_pre; no lockstep: their levels' packages, w_fx_lv.inc),
+   the flower 0x132 (coop_flower_gate, FIXES.md
+   FLOWER), the star switch 0x0c (coop_star_switch_pre), the wing feather 0x159
+   (coop_feather_pre, from coop_world_dyn_hold). Every other actor
    skips those tests at one lookup; their code is out of ITCM. */
-static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u, 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31),
-                               75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 0, 6u};
+static const u32 s_sync_own[12] = {1u << PROFILE_STAR_SWITCH, 0, 0, 0, 0, 3152281648u, 135692288u | 1u << (PROFILE_KURIBO & 31), 2080u | 1u << (PROFILE_WATER_TATUMAKI & 31) | (u32)COOP_NOLS << (PROFILE_WATER_HAKIDASI & 31),
+                               75505672u, 1u << (PROFILE_POWER_UP_ITEM & 31), 1u << (PROFILE_FEATHER & 31), 6u};
 static void coop_hot_own(void) { /* (out of ITCM: once) */
     int i;
     for (i = 0; i < 12; i++)
         COOP_HOT.own[i] = s_sync_own[i];
+#if COOP_NOLS
+    /* WP-T's NPCs past 189 (coop_talk_npc): PENGUIN_MOTHER, BIG_SNOWMAN_HEAD, BIG_SNOWMAN_BODY */
+    COOP_HOT.own[PROFILE_PENGUIN_MOTHER >> 5] |= 1u << (PROFILE_PENGUIN_MOTHER & 31);
+    COOP_HOT.own[PROFILE_BIG_SNOWMAN_HEAD >> 5] |= 1u << (PROFILE_BIG_SNOWMAN_HEAD & 31);
+    COOP_HOT.own[PROFILE_BIG_SNOWMAN_BODY >> 5] |= 1u << (PROFILE_BIG_SNOWMAN_BODY & 31);
+    coop_world_dyn_hold_mask(COOP_HOT.own); /* (the launchers another console may decide: coop_world/w_dyn.inc) */
+#endif
     COOP_HOT.ownOk = 1;
 }
 static void coop_sync_pre(dActor_c *a);
@@ -161,6 +205,8 @@ extern "C" int coop_sync_cull(dActor_c *a) {
     int rk;
 #endif
     g_closest_player_cache = 0; /* (before_behavior's: closest_player's answer, fresh) */
+    if (COOP_ACTOR_CINE(a) | g_coop_cine_ctx)
+        coop_cine_in(a); /* (WP-S: another player's cinematic, cine.inc) */
     if (!COOP_HOT.ownOk)
         coop_hot_own();
     own = id < 384 && (COOP_HOT.own[id >> 5] >> (id & 31) & 1);
@@ -177,7 +223,15 @@ extern "C" int coop_sync_cull(dActor_c *a) {
     if (id == PROFILE_PLAYER || id == PROFILE_CAMERA || COOP_HOT.water != 0) /* a player, the camera: its own water height; any actor of a room with its own water (coop_water_height_in) */
         coop_water_height_in(a);
     if (!coop_native_running()) {
-        s_sync_current = a; /* (once stopped too: coop_other_dying) */
+        s_sync_current = a; /* (once stopped too: coop_death_stays) */
+#if COOP_NOLS
+        /* a door still showing another one's swing as the session stopped (its player gone, ours
+           alone here): on to shut, ours (coop_door_step, doors_nols.inc), not the retail's swing,
+           which would end it on our player (the camera behind ours, its rooms); held by our pause
+           as the retail's gate holds it */
+        if (id == PROFILE_DOOR && ((daDoor_c *)a)->pad_146[0] != 0 && !g_game_paused && coop_door_step(a) == 2)
+            return 2;
+#endif
         return 0;
     }
 #if COOP_OPT_RNG_LATE
@@ -343,12 +397,22 @@ static int coop_mips_is_player(daPly_c *p) {
    World, a star in the water, a level's load) goes to every player, as it
    went to the only one. Between the players' updates the level's objects
    read the session's lowest aid player's (the same on every console); the
-   camera (its water line) reads our player's. */
-static s32 s_water_height_player[COOP_MAX_PLAYERS]; /* each slot's */
+   camera (its water line) reads our player's.
+   No lockstep (COOP_NOLS): the objects read our player's too, as alone. The
+   others' copies run none of their code (coop_puppet_behavior): their slots
+   keep the last value written for every player (a level's load:
+   WATER_HEIGHT_NONE), and on every console but the lowest aid's the objects
+   near our player (ours to run) saw no water. */
+s32 s_water_height_player[COOP_MAX_PLAYERS]; /* each slot's (and each particle emitter's, by the player who asks
+                                                for it: mods/particle_tracker_contents.cpp) */
 static s32 s_water_height_world;                 /* the value left between the players' updates */
-static u8 s_water_height_ok, s_water_height_save;
-static void *s_water_height_current;                 /* the actor whose update has its value in place */
+static u8 s_water_height_ok;
+u8 s_water_height_save;                          /* (1: the actor below is a player; the emitters read both) */
+void *s_water_height_current;                    /* the actor whose update has its value in place */
 extern int g_water_height;
+#if COOP_NOLS
+#define coop_water_height_low_slot() 0 /* (ours) */
+#else
 static int coop_water_height_low_slot(void) { /* the slot of the session's lowest aid (0: ours, or no session) */
     int k, best = coop_get_local_aid(), bs = 0;
     if (!coop_native_running())
@@ -358,11 +422,14 @@ static int coop_water_height_low_slot(void) { /* the slot of the session's lowes
             best = s_sync.m[k].aid, bs = s_sync.m[k].slot;
     return bs;
 }
+#endif
 extern "C" void coop_water_height_out(void) {
-    if (s_water_height_save)
-        s_water_height_player[((daPly_c *)s_water_height_current)->m_player_no & 3] = g_water_height;
-    if (s_water_height_save && (((daPly_c *)s_water_height_current)->m_player_no & 3) == coop_water_height_low_slot())
-        s_water_height_world = g_water_height;
+    if (s_water_height_save) {
+        u32 k = ((daPly_c *)s_water_height_current)->m_player_no & 3;
+        s_water_height_player[k] = g_water_height;
+        if (k == (u32)coop_water_height_low_slot() || s_water_height_world == (s32)0x80000000)
+            s_water_height_world = g_water_height; /* (WATER_HEIGHT_NONE, none found yet: the first one found) */
+    }
     g_water_height = s_water_height_world;
     s_water_height_current = 0;
 }
@@ -387,14 +454,24 @@ extern "C" void coop_water_height_out(void) {
    Every other actor (no room, a room with no water) keeps the world's. */
 #include "game/actors/object/wet_dry_water.h"
 static s32 s_room_water[8]; /* by room: its water's height (COOP_HOT.water's bits) */
+/* (WP-C 28/12, l62) And each water's wave: it bobs 15 up and down over 128 updates (its m_phase_angle, 2.8125
+   degrees an update from 0 at its load), each console's from its own load. Two consoles in the level 2 s apart had
+   their waves half a period apart, their surfaces up to 30 apart: a Skeeter over a shallow floor was on the water
+   at one, its legs' ripples there (effect 234), and stood on the floor at the other, none (BOT-S4's WDW 1 in 4P on
+   l59, 0.8 s). Here, in a session, each water's phase goes to the session frame's (F x 2.8125 degrees, the same on
+   every console to a few frames), at most a step a frame faster or slower: no jump when F starts again at a member's
+   arrival, every console there in 64 frames at most. */
 static void coop_room_water_frame(void) { /* (coop_hot_frame: for the frame that runs next) */
     dActor_c *w = 0;
     u32 m = 0, r;
     if (coop_native_running() && g_current_sublevel == SUBLEVEL_WATER_CITY)
         while ((w = dActor_c::find_with_actor_id(PROFILE_WC_MIZU, w)) != 0) {
-            r = (u32)(s32)((daObjWc_Mizu_c *)w)->m_true_area_id;
+            daObjWc_Mizu_c *z = (daObjWc_Mizu_c *)w;
+            s32 d = (s16)((COOP_HOT.F << 9) - z->m_phase_angle); /* (its wave behind F's or ahead: above) */
+            z->m_phase_angle += (s16)(d > 512 ? 512 : d < -512 ? -512 : d);
+            r = (u32)(s32)z->m_true_area_id;
             if (r < 8) {
-                s_room_water[r] = ((daObjWc_Mizu_c *)w)->m_water_height;
+                s_room_water[r] = z->m_water_height;
                 m |= 1u << r;
             }
         }
@@ -804,16 +881,54 @@ static void coop_mips_hook(daMip_c *m) {
 }
 /* dActor_c::before_init_resources (game_actor.cpp branches here): retail's, and
    the rabbits' init hooked */
+#if COOP_NOLS
+extern int s_loaded_level_overlay;      /* (stage_scene.cpp) the level overlay loaded now (-1: none) */
+extern const int s_level_overlay_ids[]; /* (stage_scene.cpp) each level's overlay (one a level: DDD's, DDD alone) */
+extern "C" void coop_lv18_ddd_init(dActor_c *a); /* (x172, health_objects.inc: DDD's overlay) */
+#endif
 extern "C" bool coop_before_init(dActor_c *a) {
-    if (!(a->m_flags & ACTOR_FLAG_SPAWN_IF_DEAD) && a->get_bit_in_death_table() != 0) {
+#if COOP_NOLS
+    if (g_coop_wdyn_dead) { /* (coop_spawn: another console makes it, our copy comes on its word: born dead
+                               here as one killed before, its call site writing in it safely, w_dyn.inc) */
+        g_coop_wdyn_dead = 0;
+        a->mark_for_destruction();
+        return true;
+    }
+#endif
+    if ((!(a->m_flags & ACTOR_FLAG_SPAWN_IF_DEAD) && a->get_bit_in_death_table() != 0)
+#if COOP_NOLS
+        /* (x200, the user 29/12) Tall, Tall Mountain's butterflies: none, on any console. Each drew its own, one
+           screen's by its player for 23 s and not on the other's; its overlay has no room for w_btfly.inc's. */
+        || (a->actor_id_value == PROFILE_BUTTERFLY && s_loaded_level_overlay == s_level_overlay_ids[SUBLEVEL_HIGH_MT])
+#endif
+    ) {
         a->mark_for_destruction();
         return true;
     }
     if (!a->fBase_c::before_init_resources())
         return false;
+#if COOP_NOLS
+    if (s_loaded_level_overlay == s_level_overlay_ids[SUBLEVEL_WATER_LAND]) /* (in DDD, its overlay loaded: nothing
+                                                                                resident calls into it otherwise) */
+        coop_lv18_ddd_init(a); /* (x172) the sub's actors take the state DDD's members loaded */
+#endif
+    coop_cine_born(a); /* (WP-S: a star, a key born in another player's cinematic, cine.inc) */
     if (a->actor_id_value == PROFILE_MIP)
         coop_mips_hook((daMip_c *)a);
     return true;
+}
+/* (WP-C, DESYNC.md §2) A pink Bob-omb with a cap hint (param 0xb26-0xb28: "red,
+   green, yellow caps seen around here") is not made, in retail, for that cap's own
+   character, nor when the player's cap is lost: its init_resources reads
+   closest_player()'s character and has_player_lost_cap() (bob_omb_buddy.cpp). A
+   level loads with the session ended (coop_sync_pre_scene), our player alone in
+   g_players, so each console read its own: WF's and JRB's Mario hint was on the
+   others' consoles, not on Mario's. In co-op (the room up: every console of it,
+   a late one too) that test is not made: the Bob-omb is there for every player,
+   its words those of the talker's character (as in retail); alone, the retail
+   test. Its call in mods/bob_omb_buddy.cpp: this one. */
+extern "C" int coop_rb_hint(dActor_c *a) {
+    return !coop_native() && a->create_param - 0xb26u < 3u; /* (is_character_specific) */
 }
 /* before a rabbit's update: its nearest player, one of its character; 1: none here, it waits */
 static int coop_mips_own(daMip_c *m) {
@@ -833,13 +948,28 @@ static int coop_mips_own(daMip_c *m) {
 /* daMip_c's behavior (its vtable's, hooked as its init): a rabbit that waits
    only plays its animation where it is; before_behavior ran whole (the
    camera's flags: it is drawn) */
+#if COOP_NOLS /* (no lockstep, WP-M: coop_world/w_mips.inc) */
+extern "C" int coop_wmips_pre(daMip_c *m);
+extern "C" void coop_wmips_post(daMip_c *m);
+extern "C" void coop_wmips_key(dActor_c *a);
+#endif
 static s32 coop_mips_behavior(daMip_c *m) {
     if (coop_mips_own(m)) {
         m->m_anm_model.dExtFrameCtrl_c::advance();
         m->update_matrix_and_shadow();
         return 1;
     }
+#if COOP_NOLS
+    if (coop_wmips_pre(m))
+        return 1; /* in a puppet's hands (or mouth): its catcher's console plays its catch */
+    {
+        s32 r = s_mips_behavior_original(m);
+        coop_wmips_post(m); /* our player's catch and its end out, who decides it */
+        return r;
+    }
+#else
     return s_mips_behavior_original(m);
+#endif
 }
 /* a pair's touch: a rabbit and a player of another character pass through (coop_collision_touch) */
 static dActor_c *coop_mips_cc_owner(dCc_c *c);
@@ -895,6 +1025,9 @@ static int coop_mips_pre(dActor_c *a) {
     }
     { /* OBJ_MIP_KEY loose: to the rabbit's catcher (state_loose reads closest_player) */
         daObj_Mip_Key_c *k = (daObj_Mip_Key_c *)a;
+#if COOP_NOLS
+        coop_wmips_key(a); /* taken: its decider's reward out; a rewarded copy ours now: gone (coop_world/w_mips.inc) */
+#endif
         if (k->m_state == &s_mip_key_loose_state && s_mips_catcher != 0 && k->m_mip_unique_id == (s32)s_mips_uid &&
             coop_mips_is_player(s_mips_catcher)) {
             g_closest_player_cache = s_mips_catcher;
@@ -919,8 +1052,16 @@ static void coop_sync_pre(dActor_c *a) {
         coop_jugem_pre(a);
     if (a->actor_id_value == PROFILE_POWER_UP_ITEM) /* POWER_UP_ITEM: the mirror room's, Luigi's only (issue #24) */
         coop_flower_gate(a);
+#if COOP_NOLS
+    {   /* WATER_HAKIDASI, WATER_TATUMAKI: ours alone (x70, issue #31), by their levels' packages (coop_world/w_fx_lv.inc) */
+        u32 k = (u32)(a->actor_id_value - PROFILE_WATER_HAKIDASI);
+        if (k <= 1)
+            coop_world_lv_fx(a, k + COOP_LVFX_JET); /* (COOP_LVFX_JET, COOP_LVFX_WHIRL) */
+    }
+#else
     if (a->actor_id_value == PROFILE_WATER_TATUMAKI) /* WATER_TATUMAKI: drags and kills its catch only (issue #31) */
         coop_whirlpool_pre(a);
+#endif
 #if COOP_DEBUG_LEVEL >= 0
     if (a == (dActor_c *)g_players[0]) /* DEBUG: to Whomp's Fortress (coop_cannon.cpp) */
         coop_cannon_debug_warp();
@@ -929,8 +1070,17 @@ static void coop_sync_pre(dActor_c *a) {
 #pragma section ITCM end
 /* 1: no update */
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
+#if COOP_NOLS
+extern "C" void coop_cannon_seed(dActor_c *a); /* (coop_cannon.cpp: a water bomb cannon's aim) */
+#endif
 static int coop_sync_own_run(dActor_c *a) {
     daPly_c *q1 = g_players[1];
+#if COOP_NOLS
+    if (coop_world_dyn_hold(a))
+        return 1; /* (HOLD: a launcher another console decides, what it makes comes on its word, w_dyn.inc) */
+    if (a->actor_id_value == PROFILE_CANNON && s_rng_own)
+        coop_cannon_seed(a); /* (its aim the same on every console: coop_cannon.cpp) */
+#endif
     if (q1 == 0)
         q1 = g_players[2] != 0 ? g_players[2] : g_players[3]; /* (any other player: the talks find which) */
     if (a->actor_id_value == 187 || a->actor_id_value == 229 || a->actor_id_value == PROFILE_PLAYER) /* MIP (the key rabbit), OBJ_MIP_KEY, players (coop_mips_pre) */
@@ -961,7 +1111,11 @@ static int coop_sync_own_run(dActor_c *a) {
         return 1;
     if (q1 != 0 && (a->actor_id_value == 188 || a->actor_id_value == 259))
         coop_other_answer(a); /* a race NPC reads the other's answer */
+#if COOP_NOLS
+    if (coop_talk_npc(a)) /* (it picks its NPCs itself: 181..189 and WP-T's) */
+#else
     if (a->actor_id_value >= 181 && a->actor_id_value <= 189 && coop_talk_npc(a))
+#endif
         coop_talk_later(); /* an NPC's talk with the other player (coop_talk.cpp): undone after its update */
     return 0;
 }
@@ -970,10 +1124,11 @@ static int coop_sync_own_run(dActor_c *a) {
 static int coop_sync_own_end(dActor_c *a, int boss) {
     if (boss)
         coop_boss_view(a);
-    if (a->actor_id_value == 353) /* DOOR: whichever player reaches it (coop_door_step) */
+    /* DOOR, STAR_GATE (the own IDs from 353 up: coop_door_step, which sends
+       a gate to coop_door.cpp's coop_gate_step). One test, not two: ITCM's
+       bytes. */
+    if (a->actor_id_value >= 353)
         return coop_door_step(a);
-    if (a->actor_id_value == 354) /* STAR_GATE: the same (coop_door.cpp) */
-        return coop_gate_step(a);
     return 1;
 }
 #pragma section ITCM end
@@ -1169,18 +1324,310 @@ extern "C" u32 coop_sync_render_flags(dActor_c *a) {
    pause stay on its owner's console. Under native sync the world still runs
    in lockstep around it. Returns 1 when the update was handled. */
 void coop_player_apply_fx(daPly_c *p);
+#if COOP_NOLS
+#define COOP_G7A_FREE(p) coop_g7a_free(p) /* (its own code runs: its own calls go through, G7a) */
+/* sm64ds-coop (1.4): a copy's leaves as it climbs or slides down a tree, as its owner's (st_climb_main's
+   spawn_climb_slide_particle, each frame it moves in its hold step: a tree, above its quarter). No session pass
+   offers it a climb (coop_cc_mark: a copy marks no object), so its tree is the one at its owner's place
+   (st_climb_main puts it there, Wario 16 off), from the trees' own lists (tree.cpp, ov002 as the player's code:
+   the colliders' list holds none yet, the trees run after the players), its collider lent to it for that call.
+   And the leaves of the frames after it takes a tree above its quarter (st_climb_init's m_jump_combo_timer, 15
+   frames from its grab's PLAYER_ANIM_TREE_START: its first 15, a headstand's climb none, as retail's). SL 5 2P
+   (BOT-NAV, l66): its grab's snow (186) at its owner's console alone, 0.5 s (x79) */
+#include "engine/collision/hitbox_position.h"
+struct CoopTreeNode { /* (tree.cpp's TreeNode) */
+    FxVec3 pos;
+    dCcPos_c clsn;
+    CoopTreeNode *next;
+};
+typedef char CoopTreeNodeSize[sizeof(CoopTreeNode) == 0x4c ? 1 : -1];
+extern CoopTreeNode *s_tree_list_by_variant[5]; /* (tree.cpp: its trees, by variant) */
+extern daPly_c::MachineState st_climb;
+static void coop_echo_leaves(daPly_c *p, const CoopLinkStepOwn *t) {
+    CoopTreeNode **l, *n;
+    if (t->st != (u32)&st_climb)
+        return;
+    if (t->anim == PLAYER_ANIM_TREE_START) { /* (its grab step: its leaves in its first 15 frames, x79) */
+        if (t->afr >= 15 << 4)
+            return;
+    } else if (p->m_speed.y == 0) /* (then its moves) */
+        return;
+    for (l = s_tree_list_by_variant; l != s_tree_list_by_variant + 5; l++)
+        for (n = *l; n != 0; n = n->next)
+            if ((((u32)(n->clsn.pos.x - t->x + FX32_CONST(32))) | (u32)(n->clsn.pos.z - t->z + FX32_CONST(32))) >> 18 == 0) {
+                p->m_climb_clsn = &n->clsn;
+                p->m_attach_offset_y = t->y - n->clsn.pos.y;
+                p->spawn_climb_slide_particle();
+                p->m_climb_clsn = 0;
+                return;
+            }
+}
+#if COOP_NOLS
+/* sm64ds-coop (1.4): the others' sticks under our cutscene script (d16). The stage's check_input, before the actors,
+   zeroes every controller while a script runs with no message box: the copies' too, whose owners play on (the
+   script is ours alone), and their echoes with them, which read their slots (a run's dust, a landing's, a swim's
+   pitch: BOT-S3's l50s, a copy at its speed with no dust). Once a frame, at the first copy's echoes (the players run
+   by aid, ours not always first: coop_native_order), check_input again as with no script: their sticks and buttons
+   as their owners' consoles make them; ours put back as the script left it (its stick, put after check_input) */
+extern "C" void _ZN10dScStage_c11check_inputEv(void *); /* (its this unused) */
+typedef struct { u32 w[6]; } CoopPadWords; /* (a PadInputState's 24 bytes, in words: g_controller_inputs 8-aligned) */
+static s32 s_cut_f;
+static void coop_cut_sticks(void) {
+    u8 *s = g_running_kuppa_script;
+    CoopPadWords k;
+    if (s_cut_f == s_sync.F)
+        return;
+    s_cut_f = s_sync.F;
+    if (s == 0 || g_msg_box_open != 0)
+        return;
+    k = *(const CoopPadWords *)g_controller_inputs;
+    g_running_kuppa_script = 0;
+    _ZN10dScStage_c11check_inputEv(0);
+    g_running_kuppa_script = s;
+    *(CoopPadWords *)g_controller_inputs = k;
+}
+#endif
+/* sm64ds-coop (1.4): a copy's swim pitch, as its owner's. st_swim_main's update_swim_pitch runs on it while its truth
+   is st_swim, by its owner's stick as it came (frame.inc puts it in its slot, as coop_fx_echo's update_run_dust; slot
+   0 after it, as behavior leaves it): its m_prev_angle.x toward it, its m_angle.x, its model's offsets
+   (update_swim_tilt there: no floor nor wall in a copy's m_clsn_flags, its m_angle.z left at 0). Its own were 0
+   always: drawn flat, and its head (its bubbles' test and place) not where its owner's is: at the surface it stayed
+   under the water, bubbles its owner, its head out, never made (the aquarium, DDD's). Flat again out of st_swim
+   (its m_prev_angle.x says it: only this puts one on a copy), as change_state leaves a player (a balloon's height:
+   coop_g7a_powers puts it back after, in coop_fx_echo). Not flat in st_swim_main's entry step: at most 15 frames
+   into the water, its pitch ahead of its owner's that much */
+extern daPly_c::MachineState st_swim, st_land, st_fly;
+extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (mods/particle_tracker_contents.cpp) */
+#include "engine/particle/particle_engine.h"
+#include "engine/particle/particle_effect_ids.h"
+/* sm64ds-coop (1.4): player_states.cpp's running dust (coop_dust_at: all of a player's 218 but a mega's) and landing
+   puff (spawn_mega_landing_puff's, 179): ours made and marked for our copies elsewhere (s_fxev, coop_sync_take), a
+   copy's echo's none (s_echo: its owner's, coop_puppet_behavior) */
+extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's, coop_mega_dive_mine's, wbt_interface.cpp's
+                                          coop_hurt_mine, coop_splash_mine, coop_dive_mine and coop_flow_mine) */
+    /* (x156) our running dust only in a frame it made a grain: a console's one emitter of it for every player's, half
+       a grain a call (218's rate), its count carried from frame to frame (simpleCallback_c's value: the last frame's
+       all this one) over all its calls, ours and our copies'. Its copies make one each (coop_puppet_behavior). BBH 3
+       2P and 4P, SL 1 4P (BOT-NAV, l63 to l69): a player's 218 on some consoles alone, 0.5 s */
+    if (bits == COOP_FXEV_DUST && g_particle_control->m_running_sliding_dust_callback.value < 0x800)
+        return;
+    if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
+        s_fxev |= (u8)bits;
+}
+static u8 s_stuck; /* (coop_echo_stuck: bit aid, gone in; bit aid + 4, popped out) */
+extern daPly_c::MachineState st_stuck_in_ground;
+static u8 s_mwAir; /* (coop_echo_metal: bit aid, in the air there last frame) */
+#pragma section coop_ov002 begin /* (l69: its one caller is player_states.cpp, OV002's) */
+extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
+    if (s_echo)
+        return;
+    ParticleFx::running_sliding_dust_at(x, y, z);
+    coop_fx_mark(COOP_FXEV_DUST);
+}
+/* (30/12, x209) our hurt stars wherever our camera looks: one by an actor out of it (its update for the others alone,
+   coop_fx_hide) made no particle here, its mark all the same: seen on every console but the hurt one's. JRB 5 2J,
+   Mario hit on the ship's deck, his stars on Luigi's screen alone, 0.5 s (BOT-NAV, l73 and l75) */
+extern "C" int coop_fx_hid_swap(int v);
+extern "C++" void coop_hurt_mine(u32 pid, fx32 x, fx32 y, fx32 z);
+extern "C++" void coop_hurt_seen(u32 pid, fx32 x, fx32 y, fx32 z) {
+    int h = coop_fx_hid_swap(0);
+    coop_hurt_mine(pid, x, y, z);
+    coop_fx_hid_swap(h);
+}
+/* (30/12, x207: JRB 7 2J, metal Wario down on the wreck's net, 1.2 s at his console alone) a copy's metal (or mega)
+   landing under water, st_metal_water_water_main's puff: its owner in the air there last frame, on the ground now. Its
+   sound: its owner's own (coop_b0) */
+extern daPly_c::MachineState st_metal_water_ground, st_metal_water_water;
+static void coop_echo_metal(daPly_c *p, u32 aid, u32 st) {
+    u32 b = 1u << (aid & 3), w = st == (u32)&st_metal_water_water, air = s_mwAir;
+    s_mwAir = (u8)(w && p->m_is_airborne ? air | b : air & ~b);
+    if ((air & b) && !p->m_is_airborne && (w || st == (u32)&st_metal_water_ground)) {
+        int m = p->m_is_mega != 0;
+        ParticleFx::EffectSystem::new_simple(m ? PTCL_MEGA_GROUND_PUFF_WATER : PTCL_METAL_LAND_PUFF,
+            p->m_pos.x, p->m_pos.y + (m ? FX32_CONST(25) : FX32_CONST(50)), p->m_pos.z);
+    }
+}
+/* (30/12, x215: CCM 4 and SSL 4 2J) a copy stuck in the snow or the sand (st_stuck_in_ground): its burst as it goes in
+   and as it pops out (st_stuck_in_ground_main's, its end animation at s_stuck_in_ground_pop_out_frames), its owner's
+   console alone made them. Its kind its level's, as its owner's m_state_arg there. Its sounds: its owner's own */
+static void coop_echo_stuck(daPly_c *p, u32 aid, const CoopLinkStepOwn *t) {
+    u32 b = 1u << (aid & 3), s = s_stuck, was = s, an = t->anim, arg;
+    if (t->st != (u32)&st_stuck_in_ground) {
+        s_stuck = (u8)(s & ~(b | b << 4));
+        return;
+    }
+    s |= b;
+    if ((an == PLAYER_ANIM_SDROP_LEG_END && t->afr >= 40 << 4) || (an == PLAYER_ANIM_SDROP_HEAD_END && t->afr >= 30 << 4) ||
+        (an == PLAYER_ANIM_SDROP_HIP_END && t->afr >= 36 << 4))
+        s |= b << 4;
+    if (s == was)
+        return;
+    s_stuck = (u8)s;
+    arg = p->m_state_arg;
+    p->m_state_arg = g_current_sublevel == SUBLEVEL_DESERT_LAND ? 1 : g_current_sublevel == SUBLEVEL_RAINBOW_MARIO ? 2 : 0;
+    p->spawn_stuck_in_ground_particles();
+    p->m_state_arg = (u8)arg;
+}
+#pragma section coop_ov002 end
+extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
+    if (s_echo)
+        return;
+    if (p == g_players[0])
+        s_fxev |= COOP_FXEV_PUFF;
+    p->spawn_ground_puff_here(raycast);
+}
+/* (x80) spawn_water_splash's, a mega's: its big dive's sound, its dive marked with it (its big splash unmarked, as a
+   mega's dive was). Its copies' spawn_water_splash by its word, a mega's there too: coop_fx_echo's in st_swim,
+   coop_puppet_behavior's out of it (x16) */
+extern "C" void coop_mega_dive_mine(u32 id, const FxVec3 &v) {
+    Audio::play_bank0(id, v);
+    coop_fx_mark(COOP_FXEV_DIVE);
+}
+/* sm64ds-coop (1.4): st_swim_main's bubbles (196, its head 30 under its water: player_states.cpp's coop_new_bubble,
+   wbt_interface.cpp's as a session sends no CoopFx), ours marked; a copy's by its owner's word (coop_fx_echo). The
+   three in Thumb, as wbt_interface.cpp's coop_new_bubble was: player_states.cpp's calls by BLX, no veneer */
+extern "C++" u32 coop_bubble_mine(const FxVec3 &v) {
+    /* (30/12, x216) marked only in a call that made one, as the dust's (x156): its emitter's count goes from call to call,
+       every swimmer's here in it, so a short dive's one bubble came at its owner's alone (JRB 7 2J, Sunshine 2J) */
+    dPa_c *pa = g_particle_control;
+    s16 was = pa->m_bubble_callback.value;
+    u32 id = ParticleFx::EffectSystem::new_bubble(v.x, v.y, v.z);
+    dPa_c::level_c::LevelEmitter *em = pa->m_level.find_emitter(id);
+    if (g_active_player_slot == 0 && em != 0 && em->m_emitter->callback_value <= was) /* (ours: not a copy's own code, the
+                                                                                         credits' players') */
+        s_fxev |= COOP_FXEV_BUBBLE;
+    return id;
+}
+/* (a copy's bubble, its owner's word: coop_fx_echo's) At its head, 30 under its water at least, as its owner's head
+   was. Its head here a little higher than its owner's near the surface (each console's own lead and bob) put it out
+   of the water: its callback killed it at once. DDD 6 4P and COTMC 1 2P (BOT-NAV, l66): a bubble 2 to 20 under the
+   surface on one console, none on the other (x2) */
+extern "C" void coop_echo_bubble(const VecFx32 *v) {
+    fx32 y = g_water_height - FX32_CONST(30); /* (its slot's, in place for its update: coop_water_height_in) */
+    if (v->y < y)
+        y = v->y;
+    {   /* (x216) one, whatever the count here, the count left as it was */
+        dPa_c *pa = g_particle_control;
+        dPa_c::level_c::LevelEmitter *em = pa->m_level.find_emitter(pa->m_bubble_system_id);
+        s16 was = pa->m_bubble_callback.value, c = em != 0 ? em->m_emitter->callback_value : 0;
+        pa->m_bubble_callback.value = 0xfff;
+        ParticleFx::EffectSystem::new_bubble(v->x, y, v->z);
+        pa->m_bubble_callback.value = was;
+        if (em != 0)
+            em->m_emitter->callback_value = c;
+    }
+}
+static inline void coop_echo_swim(daPly_c *p, u32 slot, u32 st) { /* (slot: its m_player_no, its pm->slot) */
+    u16 *a = (u16 *)&p->m_angle; /* (x, then m_prev_angle's x 6 bytes on: game_actor.h) */
+    u8 *s = &g_active_player_slot;
+    if (st == (u32)&st_fly) { /* sm64ds-coop (1.4): a copy's flight trail (BOT-S6's Rainbow 2P, 209 on its owner's
+                                 console alone): st_fly_main's PTCL_FLY_BODY, in its m_particle1, each frame its speed
+                                 is 40 or more, update_fly_motion's from its speeds as its truth's carry them (its
+                                 vertical and horizontal ones its speed by its pitch); not its direction (no pitch) */
+        s32 h = p->m_horz_speed >> 8, v = p->m_speed.y >> 8;
+        if (h * h + v * v >= 640 * 640)
+            p->m_particle1 = ParticleFx::EffectSystem::New(p->m_particle1, PTCL_FLY_BODY, p->m_pos.x, p->m_pos.y,
+                                                           p->m_pos.z, 0, 0);
+    }
+    if (st == (u32)&st_swim) {
+        *s = (u8)slot;
+        p->update_swim_pitch();
+        *s = 0;
+        s_fx_hid = 0; /* (its bubbles, out of view here, rise into it: coop_fx_hide's off for its echo, next) */
+        return;
+    }
+    if (st == (u32)&st_land) {
+        *s = (u8)slot;
+        p->spawn_landing_run_dust(); /* (st_land_main's, each frame: its dust, its stick held) */
+        *s = 0;
+    }
+    if (a[3] != 0) {
+        s32 *o = &p->m_model_offset_y; /* (its y, then its z: player_actor.h) */
+        a[3] = 0;
+        a[0] = 0;
+        o[0] = 0;
+        o[1] = 0;
+    }
+}
+/* sm64ds-coop (1.4): a copy's sleep bubble (Yoshi's), as its owner's. st_wait_main's lying step
+   (PLAYER_WAIT_STEP_LYING, its animation PLAYER_ANIM_LIE_WAIT: the step's only one, and only that step's) grows and
+   shrinks it on its animation's frames (update_sleep_bubble), from 0 the frame it lies down, a little more at each
+   loop's end (m_state_arg 1), drawn from then (m_sleep_stage 2: has_sleep_bubble). A copy runs none of it, and a
+   session sends no CoopFx (COOP_FX_HEAD_SLEEP_BUBBLE, coop_player_apply_fx's: before one): its stage 0 always, no
+   bubble ever (QA, JRB 1 4P). Here by its truth's animation, on its owner's frames (coop_head_held, above); out of
+   it its stage and its bubble 0, as its owner's when it lies down again. As its owner wakes (the lying step's
+   PLAYER_ANIM_LIE_END, set there only), its bubble's pop, sound and voice (play_yoshi_wake_up_effect: Yoshi's, out
+   of shallow water), not its bubble just gone (G7b) */
+/* sm64ds-coop (1.4): Yoshi's fire as its owner breathes it (BOT-NAV's SL 3 2P, l64: 316 and 317 at Yoshi's console
+   alone), st_yoshi_power_main's PLAYER_YOSHI_STEP_BREATHE_FIRE: each frame its timer runs, its animation held at its
+   frame 4 (its own return before advance_anims), 64 ahead of it and 55 up, its way, in its m_particle1 and 2. By its
+   truth's step and timer (its record's speeds, that frame's), its frame 4 on: the frame its animation comes to 4 one
+   early (that frame's advance after its test) */
+static void coop_echo_fire(daPly_c *p, const CoopLinkStepOwn *t, const CoopSyncV *v) {
+    if (t->st != (u32)&st_yoshi_power || v->step != PLAYER_YOSHI_STEP_BREATHE_FIRE || !(v->tm << 17) ||
+        t->afr < 4 << 4)
+        return; /* (v: its truth's frame's, coop_puppet_behavior; its timer: tm's 15 low bits) */
+    const s16 *sc = &FX_SinCosTable_[((u16)p->m_angle.y >> 4) * 2];
+    Vector316f d;
+    s32 *h = &p->m_particle1;
+    u32 id = PTCL_YOSHI_FIRE_A;
+    d.x = sc[0], d.y = 0, d.z = sc[1];
+    for (; id <= PTCL_YOSHI_FIRE_B; id++, h++)
+        *h = (s32)ParticleFx::EffectSystem::New(*h, id, p->m_pos.x + (d.x << 6), p->m_pos.y + FX32_CONST(55),
+            p->m_pos.z + (d.z << 6), &d, 0);
+}
+static inline void coop_echo_sleep(daPly_c *p, u32 anim, u32 afr) {
+    if (anim == PLAYER_ANIM_LIE_WAIT) {
+        /* one step of its bubble a frame of its truth's, at its truth's frame (no lag: coop_puppet_behavior), as its
+           owner's: none for a frame its truth repeats, those it skipped there, none after a gap (8 on), from there
+           on; the loop's end in it (59 to 0: 5, on frames 0 to 3, no steps). A step more at each loop's end grew it
+           to 0x4000 (QA's bubble2, l58lean: 0x1a10 there) */
+        u32 f = afr >> 4, n = (f - p->m_state_arg) & 63;
+        if (p->m_sleep_stage != 2)
+            n = 1; /* (its first frame there) */
+        p->m_sleep_stage = 2;
+        p->m_state_arg = (u8)f; /* (its owner's 1 there: not 0 at the pop's frame, 59; a walk's back at its entry:
+                                   coop_fx_echo) */
+        if (n - 1 < 8)
+            do
+                p->update_sleep_bubble();
+            while (--n != 0);
+    } else {
+        if (anim == PLAYER_ANIM_LIE_END && p->m_sleep_stage != 0)
+            p->play_yoshi_wake_up_effect(); /* (its stage's 2 the frame before: the wake's first frame) */
+        p->m_sleep_stage = 0;
+        p->m_sleep_bubble_scale.x = 0;
+    }
+}
+#else
+#define COOP_G7A_FREE(p) 0
+#endif
 int coop_puppet_behavior(daPly_c *p) {
+#if !COOP_NATIVE
     s16 ry;
     u16 aid, afr;
     s8 localArea;
     dExtAnm2Model_c *body;
+#endif
     CoopSyncMember *pm = coop_sync_member_of(p->m_player_no); /* its console in the session (0: none) */
-    if (coop_script_player(p))
-        return 0; /* (the cutscene runs it) */
-    if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
-        return 0; /* in a session: the other player runs its real code (VS), from
+    if (coop_script_player(p)) {
+        /* (issue #63) its health is its number's slot: our copy of another
+           player's (health_objects.inc), where retail has it full
+           (set_player_globals). Ours too: the credits start on it */
+        if (g_game_mode == GAME_MODE_CASTLE_FALL) {
+            g_player_health[0] = 2176;
+            g_player_health[p->m_player_no] = 2176;
+        }
+        return COOP_G7A_FREE(p); /* (the cutscene runs it) */
+    }
+    if (!coop_is_active() || g_game_mode == GAME_MODE_VS || (!COOP_NOLS && coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0 && pm->stDiff < 2))
+        return COOP_G7A_FREE(p); /* in a session: the other player runs its real code (VS), from
                      its spawn frame (a hidden one from before stays hidden till then) */
+#if COOP_NOLS /* (x86: one in the session we start over from too, from frame 0, below) */
+    if (coop_native_running() && pm != 0 && (s_sync.F > COOP_LS_MEET || pm->pre == 1)) {
+#else
     if (coop_native_running() && s_sync.F > COOP_LS_MEET && pm != 0) {
+#endif
         /* held (coop_sync_fix): a state our run cannot take (a ledge, a pole,
            a door, met mid-action): no logic of its own till the states meet
            again, where NsFix put it, the owner's animation at its frame
@@ -1189,24 +1636,129 @@ int coop_puppet_behavior(daPly_c *p) {
            else the newest one carried on; its head and spine as that
            animation has them, coop_head.cpp) */
         s32 run = s_sync.F - 1;
-        const CoopLinkStepOwn *t = &pm->rxr[run & 15];
+        const CoopLinkStepOwn *t = &pm->rxr[COOP_NS_AT(run)];
         FxVec3 off;
+#if COOP_NOLS
+        (void)run;
+        t = &pm->rx; /* (no lockstep: its newest truth, carried on by its age: nols.inc) */
+        if (t->st == 0 || s_sync.F <= COOP_LS_MEET) { /* none yet: not shown (x97: its f, 16 bits, is below 0 from 32768
+                                                          on, 18 min) */
+            /* (x86) but one shown in the session we start over from (a newcomer came, 3 and 4 players), its truth
+               not here again yet: as it was (its pose, its animation, its place, its eggs, what it holds), drawn,
+               none of its code, not parked. One hidden then: not shown, a newcomer's way (pre 2, players.inc) */
+            if (pm->pre == 1 && s_sync.F < COOP_PEER_SHOWN && !(p->m_flags & ACTOR_MFLAG_NOT_VISIBLE)) {
+                p->prepare_draw(); /* (its matrices and shadow as they were) */
+            } else {
+                if (pm->pre)
+                    pm->pre = 2;
+                p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
+            }
+            p->md_cc_ac_pos_c.clear();
+            p->m_attack_clsn.clear();
+            return 1;
+        }
+        p->m_flags &= ~ACTOR_MFLAG_NOT_VISIBLE;
+        coop_head_held(p, t->st, t->anim, t->afr, t->anim == PLAYER_ANIM_LIE_WAIT ? 0 : coop_nols_lag(pm->aid)); /* (asleep:
+                                                                     at its truth's frame, its bubble's steps by it) */
+        coop_world_held_puppet(p); /* what its holder's console says it holds, in its hands (coop_world/w_held.inc) */
+#else
         if (t->f != (s16)run)
             t = &pm->rx;
         coop_head_held(p, t->st, t->anim, t->afr, (s16)((s16)run - t->f));
-        if (coop_sync_talk_stats(t->st) && pm->rxv[t->f & 15].f == t->f && (pm->rxv[t->f & 15].tm & COOP_TM_TALK)) {
+#endif
+        const CoopSyncV *v = &pm->rxv[COOP_NS_AT(t->f)]; /* (its speeds' record of its truth's frame, if it came: v->f) */
+        if (coop_sync_talk_stats(t->st) && v->f == t->f && (v->tm & COOP_TM_TALK)) {
             /* its look up (or down) at the one it talks to, as its owner has it */
-            p->m_head_rot[0] = (s16)((s8)(u8)pm->rxv[t->f & 15].tm << 8);
+            p->m_head_rot[0] = (s16)((s8)(u8)v->tm << 8);
             p->m_head_rot[1] = p->m_head_rot[2] = 0;
             p->m_head_rot_mode = 3;
         }
-        if (pm->rxv[t->f & 15].f == t->f)
-            coop_sync_once(p, pm->rxv[t->f & 15].tm); /* (what its state's code will find on its way back) */
+        if (v->f == t->f) {
+            coop_sync_once(p, v->tm); /* (what its state's code will find on its way back) */
+#if COOP_NOLS
+            coop_echo_fire(p, t, v); /* (Yoshi's fire) */
+#endif
+        }
+#if COOP_NOLS /* what the world reads of a player, its owner's (G7a: coop_world/w_g7a.inc) */
+        coop_cut_sticks(); /* (the copies' sticks under our cutscene, once a frame: before their echoes read them) */
+        {   /* sm64ds-coop (1.4): its running dust (218), its landing puff (179) and its bubbles (196) as its owner made
+               them, when it made them: its records' word (coop_sync_take), none of its echoes' own. BBH 1, its punches
+               at a Boo (BOT-NAV's all45 on l62): its kick's landing puff, st_walk one frame, never seen here; dust its
+               echo made alone, BBH 3's too (Luigi's, Yoshi's: its stick from its touch, not its owner's), SL 1's landing
+               of one frame. (x17) Those that flipped in its newest record since the one its last frame took (pm->fxev:
+               that one's word, its frame's low byte up; coop_sync_merge_member), once: those of records never seen here
+               too, a burst's (the link keeps a member's newest alone), two in a frame. THI 3 4P, JRB 5 2P (BOT-NAV, l68,
+               l69): a hurt's stars and its puff at its owner's console alone, 0.5 s */
+            u32 w = pm->wind;
+            s_echo = (u8)(((w ^ pm->fxev) & COOP_FXEV_FLIP) | 1); /* (its echoes' running dust and landing puff none: its
+                owner's, below; its bubbles at its head, its hurt stars, its splash and its dive by its owner's word,
+                coop_fx_echo) */
+            pm->fxev = (u16)(t->f << 8 | w);
+        }
+        {
+            u32 e;
+            coop_echo_swim(p, pm->slot, t->st); /* (its swim pitch) */
+            coop_echo_sleep(p, t->anim, t->afr); /* (its sleep bubble) */
+            coop_echo_state_fx(p, pm->aid | coop_world_lv_fx((dActor_c *)p, COOP_LVFX_FLOW | pm->wind) << 2, t->st,
+                               v->step); /* (its stars at a wall, its flame, its sparks; bit 2: its wind's flow, coop_sync_take,
+                                            up: not its level's wind floor's, x65, coop_world/w_fx_lv.inc) */
+            {   /* (coop_g7a_expose, then its own effects from what its truth shows: wbt_interface.cpp) Its height its
+                   truth's there: is_head_underwater's test (a swimmer's rings while its head is out), its water's and
+                   floor's probes. COTMC 1 2P (BOT-NAV, l66): a swimmer's rings on the other's console alone, its head
+                   out there a little before or after its owner's (x50). Its rings' kind by its horizontal speed, its
+                   owner's (tv->h): 0 when its owner's m_prev_vert_speed is (update_swim_water_surface's: its swim
+                   speed, split by its pitch). Not by its vertical one, which is neither: 1.5 up as it rises still
+                   under the surface (get_water_idle_vert_speed), 0 as it swims along it (update_swim_water_surface
+                   pins it). DDD 6 4P (BOT-NAV, l67): moving rings (232) on a still floater's copy, 5.2 s, still ones
+                   (233) on a swimmer's, 4.1 s (x50) */
+                fx32 y = p->m_pos.y;
+                p->m_pos.y = t->y;
+                coop_fx_echo(p, pm->aid, t->st, t->afr);
+                p->m_pos.y = y;
+            }
+            coop_echo_metal(p, pm->aid, t->st);
+            coop_echo_stuck(p, pm->aid, t); /* (its burst in and out of the snow or the sand) */
+            coop_echo_leaves(p, t); /* (its leaves down a tree) */
+            e = s_echo; /* (its owner's, again) */
+            s_fx_hid = 0; /* (30/12, x217) these by its owner's word wherever our camera looks (coop_fx_hide's off, till its
+                update's end): a copy out of it came into view with none of its run's dust, 1.5 s with our own player
+                thrown (BoB 4 2J, 218, BOT-NAV, l75 and l76) */
+            /* (where its owner made them, its truth's place: the same on every console. Not its copy's, each its own
+               lead: BoB 2 4P, Wario's puff around his copy at Luigi's, his copy ahead at Yoshi's, x22) */
+            if (e & COOP_FXEV_DUST) {
+                /* (x156) a grain, as its owner's made one (coop_fx_mark), whatever this console's count, and the count
+                   left as it was: ours by our own calls alone. Not forced and left (G7b): two copies' grains in turn,
+                   3P and 4P, every frame ended on one, ours none or two a frame */
+                dPa_c *pa = g_particle_control;
+                dPa_c::level_c::LevelEmitter *em = pa->m_level.find_emitter(pa->m_running_sliding_dust_system_id);
+                s16 v = pa->m_running_sliding_dust_callback.value, c = em != 0 ? em->m_emitter->callback_value : 0;
+                pa->m_running_sliding_dust_callback.value = 0x800;
+                ParticleFx::running_sliding_dust_at(t->x, t->y, t->z);
+                pa->m_running_sliding_dust_callback.value = v;
+                if (em != 0)
+                    em->m_emitter->callback_value = c;
+            }
+            if (e & COOP_FXEV_PUFF) {
+                FxVec3 q;
+                q.x = t->x, q.y = t->y, q.z = t->z; /* (spawn_ground_puff moves it) */
+                p->spawn_ground_puff(&q, 0);
+            }
+            /* (its owner's way into the water out of st_swim: metal, check_water_entry's st_metal_water_ground, or a
+               no-control landing; coop_fx_echo's in st_swim alone. JRB 7 2P (BOT-NAV, l64 to l66): metal Wario's dive,
+               its splash on his console alone, x16) */
+            if ((e & COOP_FXEV_DIVE) && t->st != (u32)&st_swim)
+                p->spawn_water_splash(); /* (s_echo still set: its big splash's mark not ours, coop_fx_mark) */
+            s_echo = 0; /* (nothing kept across its echoes) */
+        }
+#endif
         /* (no coop_player_apply_fx: a session sends no CoopFx, the one here is from
            before it: its cap, power-ups, eggs, cylinders) Its body still meets
            the world as its owner's does there (a Goomba into a sleeper),
            where Behavior puts it (below a ledge, above a pole's top), and no
            hit kept for its state's code when it runs again */
+#if COOP_NOLS
+        coop_world_ride_puppet(p); /* on what its truth stands on, that told as of a rider (G6: coop_world/w_ride.inc) */
+#endif
         off.x = off.y = off.z = 0;
         if (t->st == (u32)&st_ledge_hang)
             off.y = p->m_is_mega ? -FX32_CONST(300) : -FX32_CONST(100);
@@ -1215,11 +1767,34 @@ int coop_puppet_behavior(daPly_c *p) {
         p->md_cc_ac_pos_c.set_pos_relative_to_actor(off);
         p->md_cc_ac_pos_c.clear();
         p->m_attack_clsn.clear();
-        if (p->m_is_body_clsn_enabled)
+        if (p->m_is_body_clsn_enabled) /* (no lockstep: it marks no object here, coop_world/cc.inc) */
             p->md_cc_ac_pos_c.refresh_frame();
         p->prepare_draw(); /* its model, shadow, and what it carries in its hands */
+        {   /* Yoshi's tongue cut where its probe met a wall (coop_head_held) or a player (coop_fx_echo's,
+               minus), as daPly_c::behavior's after its prepare_draw, which poses the head's bones from
+               its animation: at most that long, its rewind shorter (its owner's end_tongue drops its cut,
+               the copy's stays till its eat animation ends: held, it stood out at the wall) */
+            s32 d = p->m_tongue_hit_dist;
+            if (d != 0) {
+                fx32 *z = &p->m_models.m_head_models[(p->m_use_alt_body_model << 2) + 3]->data.transforms[3].t.z;
+                if (d < 0)
+                    d = -d;
+                if (*z > (d >>= 3))
+                    *z = d;
+            }
+        }
         return 1;
     }
+#if COOP_NATIVE /* (G7a, 27/12: coop_native() is coop_is_active() here, true since the first test: the
+                    replication's copy below it never ran) */
+    if (p->m_pos.y != COOP_FAR_BELOW) /* no session: no puppet either, the other is not here */
+        coop_parked_release(p); /* (parked from here: what it held let go) */
+    p->m_pos.y = COOP_FAR_BELOW;
+    p->m_flags |= ACTOR_MFLAG_NOT_VISIBLE;
+    p->md_cc_ac_pos_c.clear();
+    coop_eggs_drop(p); /* nor its eggs (its owner keeps them: they come back at the next meeting) */
+    return 1;
+#else
     if (coop_native()) { /* no session: no puppet either, the other is not here */
         if (p->m_pos.y != COOP_FAR_BELOW)
             coop_parked_release(p); /* (parked from here: what it held let go) */
@@ -1252,6 +1827,7 @@ int coop_puppet_behavior(daPly_c *p) {
     coop_player_apply_fx(p);
     p->prepare_draw();
     return 1;
+#endif
 }
 
 /* Talking (st_talk) under native sync. The message box is this console's
@@ -1271,7 +1847,9 @@ void coop_talk_opened(daPly_c *p) {
    pans) goes out as a closed box, and each console reads a slot's count */
 extern "C" void coop_talk_bump(void) { s_sync.msgSeq++; }
 extern "C" int coop_talk_message_now(int slot) { return s_sync.msgNow[slot & (COOP_MAX_PLAYERS - 1)]; }
+#if !COOP_NOLS /* (no lockstep: coop_talk_step's only, itself lockstep only) */
 extern "C" void coop_talk_set_base(int slot, u8 b) { s_sync.talkBase[slot & (COOP_MAX_PLAYERS - 1)] = b; }
+#endif
 int coop_talk_waiting(daPly_c *p) {
     if (!coop_native_running() || p->m_player_no >= COOP_MAX_PLAYERS)
         return g_msg_box_open != 0;
@@ -1296,6 +1874,9 @@ int coop_camera_wait(void) {
    other player's pound also shakes ours, as strongly as our own pound would
    (measured from our player, which our camera follows). Render-only. */
 void coop_pound_shake(dCamera_c *cam, const FxVec3 *point, int strength) {
+#if COOP_NOLS
+    coop_fx_mark(COOP_FXEV_POUND); /* (ours: its copies' sound and dust, wbt_interface.cpp's coop_echo_pound) */
+#endif
     cam->shake_from_point(point, strength);
     if (coop_native_running() && g_players[0] != 0 && point != &g_players[0]->m_pos &&
         coop_other_slot((const u8 *)point - ((const u8 *)&g_players[0]->m_pos - (const u8 *)g_players[0])))

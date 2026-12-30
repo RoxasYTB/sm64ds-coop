@@ -156,6 +156,8 @@ extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success) {
     (void)b; (void)vf_success; /* (fBase_c's own is empty) */
     if ((void *)b == s_water_height_current)
         coop_water_height_out();
+    if (g_coop_cine_ctx)
+        coop_cine_out(b); /* (WP-S: our camera as that update found it, cine.inc) */
     coop_answer_restore();
     COOP_RNG_BACK();
 #if COOP_PERF
@@ -183,20 +185,11 @@ extern "C" void coop_after_behavior(fBase_c *b, u32 vf_success) {
    plays on, alone or with the others, with no message (its "Partner
    disconnected" box and its A to play on alone are gone), open to the next
    join. */
-/* A guest that found a host of another version (coop_four.cpp
-   coop_host_ver_ok: not joined) leaves its "LOADING GAME DATA..." for the
-   error screen (coop_error.cpp: both versions), once that scene's load is
-   done (its job mounts the 2D archive the screen's fonts come from, and
-   fills the heap the scene keeps). Each console needs the same version. */
-extern "C" int coop_ver_bad(void);
-extern "C" u16 coop_ver_host(void);
-extern "C" int async_job_is_done(void);
-extern mHeap::Heap_t *g_sound_memory_heap;
-extern "C" void coop_error_version(u16 host);
-extern "C" void coop_ver_signal(void) {
-    if (coop_ver_bad() && g_sound_memory_heap != 0 && async_job_is_done())
-        coop_error_version(coop_ver_host());
-}
+/* (dead, x63) coop_ver_signal removed: a guest that met a host of another version left its
+   "LOADING GAME DATA..." (dScMB_c, link mode 2) for the error screen. Since the rooms (1.3.8) no
+   guest goes there (dScMB_c: a Download Play child's boot only, dScene_c::prepare_to_spawn_boot),
+   and coop_host_ver_ok never says no (coop_room_found drops another version's beacon first): the
+   rooms show that screen (rooms.inc, coop_error_version). */
 void coop_tick_outside(void) {
     if (!coop_native_running())
         coop_tick();

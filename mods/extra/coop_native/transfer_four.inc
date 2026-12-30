@@ -1,5 +1,6 @@
 /* coop_native.cpp's part: the 4-player mode's transfer: one source, one newcomer. Included by coop_native.cpp in its
    place (one translation unit: not built alone). */
+#if !COOP_NOLS
 /* ---- the 4-player mode's transfer: one source, one newcomer, and the
    members who have the world already (role 4). Every other member takes
    each stream: the source's chunks are applied by all at the same frames,
@@ -272,3 +273,4 @@ static void coop_transfer_merge_1(void) {
     }
     coop_transfer_man_step();
 }
+#endif /* !COOP_NOLS (no world transfer: late_arrival.inc) */

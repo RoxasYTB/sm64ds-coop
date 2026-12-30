@@ -257,6 +257,9 @@ static void coop_profile_event(int kind, u32 t, s32 c, u32 sp) {
     e->c = (s32)FManagerC::m_now_loop_proc * 10000 + c;
     coop_profile_chain(e->h, 6, sp);
 }
+/* (these three stay ARM: coop_profile_hook_1 writes a B to them, tools/arm_only.txt) */
+#pragma push
+#pragma thumb off
 /* OS_SleepThread: the caller's thread waits (interrupts are off here) */
 extern "C" void coop_profile_sleep(OSThreadQueue *q) {
     u32 t0, t;
@@ -307,11 +310,15 @@ extern "C" int coop_profile_sound_read(u32 id, void *buf, u32 size, u32 off) {
     }
     return r;
 }
+#pragma pop
 
 static int coop_perf_t(u32 t) { /* ticks -> tenths of % of a 30 fps frame (17,455 ticks) */
     u32 v = t < 4000000u ? t * 1000u / 17455u : t / 17455u * 1000u;
     return (int)(v > 999999u ? 999999u : v);
 }
+#pragma push
+#pragma thumb off /* (ARM: these two call their trampolines, ARM code in a data buffer, through a cast:
+                      a Thumb BL there cannot change state; HOOKS.md « thumb », tools/arm_only.txt) */
 extern "C" void *coop_profile_load_file(SharedFileRef *f) {
     u32 t0 = (u32)OS_GetTick(), t;
     u8 in = s_inside;
@@ -334,12 +341,15 @@ extern "C" void coop_profile_send_gx(u32 dmaNo, const void *src, u32 len) {
     ((void (*)(u32, const void *, u32))(void *)s_gx_trampoline)(dmaNo, src, len);
     s_gx_frame += (u16)(OS_GetTickLo() - t0);
 }
+#pragma pop
 
 /* the stacks: what lies below the deepest use so far stays the pattern */
 static void coop_stack_paint(void) {
     u32 here = 0, sp = (u32)&here, *p, *e;
     OSIntrMode m;
     s_stack_lo = OSi_LauncherThread.stackTop + 4; /* (its check word below) */
+    if (s_stack_lo < COOP_DTCM_BLOCKS_END)
+        s_stack_lo = COOP_DTCM_BLOCKS_END; /* (our blocks below, include/coop.h's DTCM map: never painted) */
     if (sp < s_stack_lo + 512 || sp >= OSi_LauncherThread.stack_bottom)
         return; /* not on the launcher thread's stack */
     e = (u32 *)((sp - 256) & ~3u);

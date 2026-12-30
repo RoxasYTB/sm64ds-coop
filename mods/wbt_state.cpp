@@ -261,11 +261,15 @@ extern "C" void coop_object_event(dActor_c *owner, dActor_c *other, int kind) {
 }
 #pragma thumb off
 
-/* The live object with this shared id (not a player). */
+/* The live object with this shared id (not a player). Not a dying one: connect_proc
+   clears should_be_killed as it moves the actor to the delete list (alive_state
+   DYING), where it would stay found until deleted (a Boo's end would be
+   played twice). One still being created (PENDING) is found. */
 dActor_c *coop_find_object(int id) {
     dActor_c *a;
     for (a = dActor_c::next_after(0); a != 0; a = dActor_c::next_after(a))
-        if (a->m_death_table_id == id && a->actor_id_value != PROFILE_PLAYER && !a->should_be_killed)
+        if (a->m_death_table_id == id && a->actor_id_value != PROFILE_PLAYER && !a->should_be_killed
+                && a->alive_state != FBASE_STATE_DYING)
             return a;
     return 0;
 }

@@ -24,6 +24,12 @@ rounded up to a card page (0x200). The table (little endian):
           "daPly_c" and the leaf "update_swim_turn" (a class's methods share
           their prefix)
 
+A table past the end of a 16 MB card (128 Mbit): the ROM grows to a 256 Mbit
+card's 32 MB, blank (0xff) up to its end as a real card, before the table goes
+in; the header's device capacity (0x14) becomes 8 and its CRC (0x15e) is set
+again. SYM_OFF still follows the header's used size: the game reads the table
+with the card's 32-bit addresses, nothing changes there.
+
 Offsets are from the table's start. A region whose overlays share addresses
 is told apart at crash time by the overlay file the game loaded there
 (_ISDbgLib_RegistOverlayInfo gives its ROM offset). Run again on the same
@@ -46,6 +52,9 @@ SIGNATURE = 0x88         # the download play signature after the used size
 PAGE = 0x200
 OVT_ENTRY = 32           # id, ram, ram size, bss, sinit start, end, file id, flags
 BLANK = 0xFF
+HDR_CAPACITY = 0x14      # the device capacity: 128 KB << n (7: 16 MB, 8: 32 MB)
+CARD_256MBIT = 8
+HDR_CRC = 0x15E          # the CRC-16 of the header's bytes before it
 HEADER = struct.Struct("<4sHHIIHH")
 REGION = struct.Struct("<HHIIIII")
 SYMBOL = struct.Struct("<III")
@@ -58,6 +67,16 @@ MEMMAP = re.compile(r"^  ([0-9A-F]{8}) [0-9A-F]{8} ([0-9A-F]{8}) (ARM9|ITCM|OV(\
 def sym_offset(rom):
     used = struct.unpack_from("<I", rom, HDR_USED_SIZE)[0]
     return (used + SIGNATURE + PAGE - 1) & ~(PAGE - 1)
+
+
+def header_crc(rom):
+    """the header's CRC-16 (0xffff, polynomial 0xa001: ndstool's and the BIOS's), of its bytes 0x000-0x15d"""
+    crc = 0xFFFF
+    for b in rom[:HDR_CRC]:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
 
 
 def short_name(name):
@@ -161,6 +180,13 @@ def main():
     proto = coop_proto()
     blob = build(syms, ranges, overlay_files(rom), proto)
     at = sym_offset(rom)
+    big = 0x20000 << CARD_256MBIT
+    if at + len(blob) > len(rom) and len(rom) < big and at + len(blob) <= big:
+        # (a 256 Mbit card, blank as a real one up to its 32 MB, then the table)
+        rom.extend(bytes([BLANK]) * (big - len(rom)))
+        rom[HDR_CAPACITY] = max(rom[HDR_CAPACITY], CARD_256MBIT)
+        struct.pack_into("<H", rom, HDR_CRC, header_crc(rom))
+        print(f"crash_syms: the ROM grown to {big >> 20} MB (header capacity {rom[HDR_CAPACITY]}, its CRC 0x{header_crc(rom):04x})")
     if at + len(blob) > len(rom):
         sys.exit(f"!! crash_syms: {len(blob)} bytes do not fit after 0x{at:x} (ROM {len(rom)})")
     if any(b != BLANK for b in rom[at:]) and rom[at:at + 4] != MAGIC:

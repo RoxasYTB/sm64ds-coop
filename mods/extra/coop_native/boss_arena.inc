@@ -59,6 +59,7 @@ static int coop_boss_want(void) {
     }
     return 0;
 }
+#if !COOP_NOLS || COOP_LOG /* (dead, l48) with no lockstep coop_can_meet asks it no more: its journal's why alone */
 /* A fight begun in this arena, ours or another's there (no session with
    it: coop_can_meet): no meeting then. A newcomer to a session in the middle
    of a fight (the 4-player start over) had its own boss's intro open its box
@@ -76,6 +77,7 @@ static int coop_boss_fight(void) {
             return 1;
     return 0;
 }
+#endif
 /* every frame, before the session's step (coop_sync_step) */
 static void coop_boss_step(void) {
     int lv = coop_my_level();
@@ -133,6 +135,9 @@ static void coop_gone_apply(int w, u32 bits) {
         if (!(bits & 1))
             continue;
         row[w] |= 1u << i; /* not spawned again here */
+#if COOP_NOLS
+        coop_nols_gone_mark(w, 1u << i); /* (another's: not ours to send) */
+#endif
         a = coop_object_by_id(id);
         coop_log(59, id, a != 0 ? a->actor_id_value : -1, s_sync.phase);
         if (a != 0 && (a->actor_id_value == PROFILE_ONEUPKINOKO || a->actor_id_value == PROFILE_SCALEUP_KINOKO) && ((da1up_c *)a)->m_mushroom_type == 9 && !a->should_be_killed) {
@@ -143,46 +148,113 @@ static void coop_gone_apply(int w, u32 bits) {
             ((da1up_c *)a)->update_spawner();
             continue;
         }
-        if (a != 0 && a->actor_id_value != PROFILE_PILE) /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
+#if COOP_NOLS
+        if (a != 0 && s_nols_g.late && a->actor_id_value == PROFILE_HUWAHUWA && !a->should_be_killed) {
+            /* a Spindrift killed over there in our session, its replayed hit missed here (jumped_on_by_player:
+               the puppet's fall and height over our copy, theirs up to 617 apart), its KILL due (nols.inc): its
+               own death, its puff and sound, its coins the level's authority's (dyn.inc's COIN line, AUTH: here
+               if we are it, the killer's refused then). Not the share's passes: deaths of before, met in the
+               level (G7b) (WP-K, BOT-S4's sl.1, l42lean) */
+            ((daHuwa_c *)a)->kill_with_coins();
+            continue;
+        }
+#endif
+        if (a != 0 && a->actor_id_value != PROFILE_PILE && /* a PILE's bit is "its coins given": it stays (coop_object_fill) */
+#if COOP_NOLS
+            /* (B 28/12) nor a coin star's ground base: its bit is "its star taken", it stays (power_star.cpp's
+               collect, nols.inc's coop_world_gone_in), a member come in after the take too */
+            (a->actor_id_value != PROFILE_STARBASE || ((daStarBase_c *)a)->m_state != 0) &&
+#endif
+            ((u32)(a->actor_id_value - PROFILE_STAR) > 1 || ((daStar_c *)a)->m_player == 0 ||
+             ((daStar_c *)a)->m_player != g_players[0]))
+            /* (nor a star or a silver star in our player's hands, WP-S: its bit is its copy's over there, put in our
+               puppet's hands at our take's event (coop_wps_star_other; a silver one killed then). Back here, 60 frames
+               on as its KILL or about 100 as its blob (coop_share_step's two rounds), it took the star from our dance:
+               one that leaves us in the level never ran its finish_collection, our world left frozen for its cutscene,
+               event bit 30 on; Bob-omb Battlefield's 7th gone from Mario's hands before the fade. Its dance's end
+               kills it, as in retail. A silver star's pose and its 5 frames after end near those 60: the same race) */
             coop_sync_kill(a);
     }
 }
+#define COOP_BLOB_HOLD 240    /* frames (8 s, 5 rounds of its parts): our blob new at a round's start only (coop_blob_step) */
 static void coop_share_step(void) {
+    CoopBlobPeer *pb = coop_blob_1(); /* (B 28/12: once, not at each use) */
     int w;
     s_by_id_n = 0; /* a new coop_object_by_id batch */
-    if (!coop_blob_ready() || !coop_same_star() || coop_my_level() == COOP_NO_LEVEL || coop_blob_1()->pLevel != (u8)g_current_sublevel) {
-        if (coop_my_level() != COOP_NO_LEVEL && coop_blob_1()->pCtl && coop_blob_1()->pLevel != (u8)g_current_sublevel && coop_blob_1()->pLevel != COOP_NO_LEVEL)
-            coop_blob_1()->shFirst = 1; /* it is elsewhere: when it comes, at once again */
+    if (!coop_blob_ready() || !coop_same_star() || coop_my_level() == COOP_NO_LEVEL || pb->pLevel != (u8)g_current_sublevel) {
+        if (coop_my_level() != COOP_NO_LEVEL && pb->pCtl && pb->pLevel != (u8)g_current_sublevel && pb->pLevel != COOP_NO_LEVEL)
+            pb->shFirst = 1; /* it is elsewhere: when it comes, at once again */
         return;
     }
-    coop_object_step(coop_blob_1()->shFirst); /* object states, the same way */
-    if (coop_blob_1()->shFirst) {
-        coop_blob_1()->shFirst = 0;
-        coop_blob_1()->shVer = coop_blob_1()->haveVer;
+    coop_object_step(pb->shFirst); /* object states, the same way */
+    if (pb->shFirst) {
+        pb->shFirst = 0;
+        pb->shVer = pb->haveVer;
         for (w = 0; w < 16; w++) {
-            coop_blob_1()->shPrev[w] = coop_have_word(w);
-            coop_gone_apply(w, coop_blob_1()->shPrev[w]);
+            pb->shPrev[w] = coop_have_word(w);
+            coop_gone_apply(w, pb->shPrev[w]);
         }
         return;
     }
-    if (coop_blob_1()->shVer != coop_blob_1()->haveVer) { /* a new blob: what went over there since */
-        coop_blob_1()->shVer = coop_blob_1()->haveVer;
+    if (pb->shVer != pb->haveVer) { /* a new blob: what went over there since */
+        u32 *q = pb->shPend;
+        /* (B 28/12) a session's first COOP_BLOB_HOLD frames: at this frame's tick, not two rounds on. What went there
+           before we met has no KILL (its bit rose out of a session), and the meeting's blob may be older than it:
+           TTM's slide in 4J, its coins 33 and 34 taken at Mario's as both came in, 5.73 s at Luigi's by the two
+           rounds (BOT-S4's s4zl, l56). A death of the session plays here from its HIT: its bit rises at its end
+           over there, a round or more before its blob is here */
+        if (s_sync.phase != 0 && (u32)s_sync.F < COOP_BLOB_HOLD) {
+            q = pb->shOld;
+            pb->shT = 44;
+        }
+        pb->shVer = pb->haveVer;
         for (w = 0; w < 16; w++) {
             u32 v = coop_have_word(w);
-            coop_blob_1()->shPend[w] |= v & ~coop_blob_1()->shPrev[w];
-            coop_blob_1()->shPrev[w] = v;
+            q[w] |= v & ~pb->shPrev[w];
+            pb->shPrev[w] = v;
         }
     }
-    if (++coop_blob_1()->shT >= 45) {
-        coop_blob_1()->shT = 0;
+    if (++pb->shT >= 45) {
+        pb->shT = 0;
         for (w = 0; w < 16; w++) {
-            if (coop_blob_1()->shOld[w])
-                coop_gone_apply(w, coop_blob_1()->shOld[w] & coop_blob_1()->shPrev[w]);
-            coop_blob_1()->shOld[w] = coop_blob_1()->shPend[w];
-            coop_blob_1()->shPend[w] = 0;
+            if (pb->shOld[w])
+                coop_gone_apply(w, pb->shOld[w] & pb->shPrev[w]);
+            pb->shOld[w] = pb->shPend[w];
+            pb->shPend[w] = 0;
         }
     }
 }
+
+/* a peer's gone bits not taken yet this visit (G12's fade hold at a level's
+   entry: an object gone over there, spawned here until its blob is whole,
+   about 1 s): one heard now in our level, on our star, its first pass to come */
+extern "C" int coop_share_pending(void) {
+    int a;
+    if (coop_my_level() == COOP_NO_LEVEL)
+        return 0;
+    for (a = 0; a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != coop_get_local_aid() && pb->shFirst && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)g_current_sublevel &&
+            (!coop_in_course() || pb->pStar == 0 || pb->pStar - 1 == g_current_star_id))
+            return 1;
+    }
+    return 0;
+}
+#pragma section coop_lv26 begin
+/* (B 29/12, x19) another console's player in our level on our star, by its control part (fresh): the Wiggler's call
+   held till our session with it is on (w_b2.inc's coop_lv26_b2_frame_with; THI's room, its overlay: in it) */
+extern "C" int coop_b2_peer_here(void) {
+    const CoopRuntime *rt = COOP_RT;
+    int a, me = coop_get_local_aid() & (COOP_MAX_PLAYERS - 1);
+    for (a = 0; rt != 0 && a < COOP_MAX_PLAYERS; a++) {
+        const CoopBlobPeer *pb = &s_blob_p[a];
+        if (a != me && (rt->connectedMask >> a & 1) && pb->pCtl && pb->ctlAge <= 30 && pb->pLevel == (u8)g_current_sublevel &&
+            (pb->pStar == 0 || pb->pStar - 1 == g_current_star_id))
+            return 1;
+    }
+    return 0;
+}
+#pragma section coop_lv26 end
 
 /* A control part or a blob part of another console's (its record's echoH). */
 static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
@@ -218,7 +290,12 @@ static void coop_blob_recv(CoopBlobPeer *pb, const CoopLinkStep *p) {
 }
 extern "C" void coop_flags_step(void); /* mods/extra/coop_flags.cpp */
 #define COOP_STARS_SETTLE 150 /* frames (5 s): far past a blob's ~50 frames on the way, its newer one has come */
+#define COOP_COIN_KEEP 400 /* frames of a session (13 s, WP-S x44): COOP_BLOB_HOLD, then two of 4J's slowest rounds (76) */
 extern "C" s32 num_vs_stars_obtained(void); /* (stage_scene.cpp: the silver stars of every player in the level) */
+#if COOP_NOLS
+extern "C" void coop_world_row_hold(u8 *row, const u8 *sent); /* (coop_world.cpp: its 255, COOP_BLOB_HOLD + 15) */
+typedef char CoopWorldRowHoldF[COOP_BLOB_HOLD + 15 == 255 ? 1 : -1];
+#endif
 static void coop_blob_step(void) {
     CoopLinkStep *o;
     const CoopLinkStep *p;
@@ -244,9 +321,16 @@ static void coop_blob_step(void) {
         u8 b[COOP_BLOB_PARTS * 3];
         int i, diff = s_blob.meVer == 0;
         coop_blob_fill(b);
+#if COOP_NOLS
+        coop_world_row_hold(b + 10, s_blob.me + 10); /* (WP-S 29/12) our death row as last sent while events of ours wait
+                                                        for a member, in a session's first frames (coop_world.cpp) */
+#endif
         for (i = 0; i < (int)sizeof(b) && !diff; i++)
             diff = b[i] != s_blob.me[i];
-        if (diff) {
+        /* (B 28/12) a session's first COOP_BLOB_HOLD frames (F from 0: a member came), a new one only at a round's
+           start: each new one reset the parts put together there (coop_blob_recv), so a newcomer never had one whole
+           while a coin went every second (TTM's slide, its coins taken before it came there 3-5 s on: BOT-S4, WP-K) */
+        if (diff && (s_blob.part == 0 || s_sync.phase == 0 || (u32)s_sync.F >= COOP_BLOB_HOLD)) {
             coop_copy(b, s_blob.me, sizeof(b));
             s_blob.meVer = (u8)(s_blob.meVer % 7 + 1);
         }
@@ -277,8 +361,14 @@ static void coop_blob_step(void) {
     if (coop_four()) { /* every other console's, from its relayed record */
         int a;
         for (a = 0; a < COOP_MAX_PLAYERS; a++)
-            if (a != coop_get_local_aid())
-                coop_blob_recv(&s_blob_p[a], coop_recv_4_link_step(a));
+            if (a != coop_get_local_aid()) {
+                if (COOP_RT->connectedMask >> a & 1)
+                    coop_blob_recv(&s_blob_p[a], coop_recv_4_link_step(a));
+                else /* (off the link: its last record, relayed as "left", is no one's visit now. Read on, its gone
+                        bits went on applying at each entry of its level on its star, e.g. its red coins gone for
+                        good there, the star out of reach till power-off) */
+                    s_blob_p[a].pCtl = s_blob_p[a].haveOk = 0;
+            }
     } else {
         coop_blob_recv(coop_blob_1(), p);
         if (p->magic != 'L')
@@ -303,27 +393,49 @@ static void coop_blob_step(void) {
            just after it, and gave that player's count from before. A silver
            star taken next was then counted twice (its 5th frame skipped:
            coop_silver_end), or once too few (the star appeared on one console
-           only). The blob next to it is the newer one. */
+           only). The blob next to it is the newer one. The wait is counted
+           here, not on the session's frame: F starts from 0 at each arrival,
+           and with the change long ago (or never: 0) its first 150 frames
+           waited too. A death's return gave every member's counters 0 for
+           5 s (each console's end, a leave's, zeroed them: BOT-S6, BOT-S1, l41).
+           At a session's start the counters are taken again from the first
+           whole blob, whatever its version (none is 0): an unchanged one
+           (its player idle) came back with the version taken before. */
         static u8 s_count_ver;
         static s8 s_stars_seen; /* (all players' silver stars) */
-        static s32 s_stars_seen_f;
+        static u8 s_stars_wait; /* (calls to go) */
         int k, nk = s_four ? s_sync.nm : 1, settled;
         s8 n = (s8)num_vs_stars_obtained();
         if (n != s_stars_seen) {
             s_stars_seen = n;
-            s_stars_seen_f = s_sync.F;
+            s_stars_wait = COOP_STARS_SETTLE;
         }
-        settled = (u32)(s_sync.F - s_stars_seen_f) >= COOP_STARS_SETTLE;
-        for (k = 0; k < nk && settled && coop_native_running() && s_sync.F > COOP_LS_MEET; k++) {
+        settled = s_stars_wait == 0;
+        if (!settled)
+            s_stars_wait--;
+        for (k = 0; k < nk && coop_native_running(); k++) {
             int slot = s_four ? s_sync.m[k].slot : 1;
             u8 *cv = s_four ? &s_blob_p[s_sync.m[k].aid & (COOP_MAX_PLAYERS - 1)].cntVer : &s_count_ver;
+            CoopBlobPeer *pb;
             if (s_four)
                 coop_blob_for(s_sync.m[k].aid);
-            if (coop_blob_ready() && *cv != coop_blob_1()->haveVer) {
-                *cv = coop_blob_1()->haveVer;
-                if (g_num_coins[slot] != (short)(coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8) || g_num_red_coins[slot] != (s8)coop_blob_1()->have[3])
-                    coop_log(63, g_num_coins[slot], coop_blob_1()->have[1] | coop_blob_1()->have[2] << 8, g_num_red_coins[slot] * 10 + coop_blob_1()->have[3]);
+            pb = coop_blob_1();
+            /* (WP-S 29/12, x44: BoB 4 4J on l64s4, Yoshi's coins 2.5 s behind at console 0, 5 s after he came; 2J too,
+               Mario's first coin back to 0 at Luigi's for 1.9 s) in a session's first COOP_COIN_KEEP frames, a blob of
+               its whose coins are below its count here (its take's event: coop_wtake_class) waits: one made before that
+               take, still on its way (over there a new one only at a round's start in its first COOP_BLOB_HOLD frames),
+               its next one has it. After them, as before (a fall of its own: a red coin given back) */
+            if (s_sync.F <= COOP_LS_MEET)
+                *cv = 0;
+            else if (settled && coop_blob_ready() && *cv != pb->haveVer &&
+                     ((u32)s_sync.F >= COOP_COIN_KEEP || (u32)(pb->have[1] | pb->have[2] << 8) >= (u32)(u16)g_num_coins[slot])) {
+                *cv = pb->haveVer;
+                if (g_num_coins[slot] != (short)(pb->have[1] | pb->have[2] << 8) || g_num_red_coins[slot] != (s8)pb->have[3])
+                    coop_log(63, g_num_coins[slot], pb->have[1] | pb->have[2] << 8, g_num_red_coins[slot] * 10 + pb->have[3]);
                 coop_peer_counters(slot);
+#if COOP_NOLS
+                coop_wps_h100(g_players[slot]); /* (WP-S: its coins the last counted here: the 100 coins' star, if no taker's came out) */
+#endif
             }
         }
         coop_blob_for(-1);

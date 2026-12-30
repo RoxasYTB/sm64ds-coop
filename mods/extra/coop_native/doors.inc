@@ -45,25 +45,108 @@ extern "C++" void play_bank3_sound_at_position(unsigned int a, const FxVec3 *b);
 extern daPly_c::MachineState st_no_control; /* st_no_control */
 extern SharedFileRef g_power_star_get_animation_file, g_power_star_swim_get_animation_file; /* the star's pose (under water) */
 /* The other player's star (coop_star_other): what state_collect_begin/Hold/Talk
-   show of it, nothing else (no sound object, camera, music, message, save,
-   particles): on the player, at scale 1 (3 mega), the pose playing, while
-   the player is in that dance's no-control state; then it goes (or after
-   5 s if the dance never comes, or when the session ends). */
+   show of it, nothing else (no sound object, camera, music, message, save):
+   on the player, at scale 1 (3 mega), the pose playing and its sparkles
+   (spawn_collect_effects, till the pose ends; its effects' ids cleared first,
+   as Collect does: a flight's trail not taken for them), while the player is
+   in that dance's no-control state; then it goes (or after 5 s if the dance
+   never comes, or when the session ends). A star of a level with words after
+   its dance (PLAYER_NOCTRL_STAR_STAY: the castle's, Bowser's levels', the
+   character rooms') stays on after it while its owner is held by its save's
+   and its star count's messages (state_save_message: G7a's flag on the
+   puppet, nothing else sets it but Mips), as it stays over there. The flag
+   comes some frames after the dance's end (COOP_G7A_GAP): the star waits
+   COOP_STAR_PUP_HELD frames for it (none: no save, it goes then), and goes
+   as the flag goes. A silver star the same (WP-S 29/12), with its trail
+   (270) each frame and its taker's number at its end (its count after it:
+   coop_wps_star_gone's m_talk_step). */
+#define COOP_STAR_PUP_HELD 30 /* frames */
+#define COOP_STAR_PUP_SHELL 15 /* (WP-S 29/12, x133) its talk kind, a silver star taken on a shell (w_star.inc's COOP_WPS_SHELL) */
+#define COOP_STAR_PUP_SPIN 30  /* frames: state_spin_and_end's STAR_SPIN_VS_STAR_FRAME, its number's */
 static int coop_star_puppet(daStar_c *s) {
+    struct CoopStarPup *p = &s_star_pup[COOP_ACTOR_CINE(s) >> 4 & (COOP_MAX_PLAYERS - 1)]; /* (x134: its slot's, its mark's) */
     daPly_c *q = coop_other_slot(s->m_player) ? s->m_player : 0; /* (the other player it was taken by) */
-    int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(s_star_puppet_k);
+#if COOP_NOLS /* (no lockstep: its truth's state, WP-S: the puppet's own m_state is not its owner's) */
+    int land = 0;
+    int on = coop_native_running() && q != 0 && s->m_player == q && !s_star_pup_cut &&
+             coop_sync_has_slot(q->m_player_no) && /* (WP-S 29/12, x169, WP-C's found) its console still in the session:
+                 switched off during its save's question at 3 or 4, its parked copy kept its last word's message flag
+                 for good (w_g7a.inc, none comes after it), the star in its hands all the rest of the level */
+             (q->is_in_no_control_kind(p->k) || (land = coop_wps_truth_noctrl(q)) == 1 ||
+              (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE));
+#else
+    int on = coop_native_running() && q != 0 && s->m_player == q && q->is_in_no_control_kind(p->k);
+#endif
+    if (p->id != s->unique_id)
+        goto gone; /* (x134: not its slot's own: a newer one put there over it, its taker's next take, coop_star_other) */
     CamBits(s) = 0;
     s->md_cc_c.clear();
+    /* (WP-S 29/12, x4: BOT-NAV's BoB 3 2J on l65, its sparkles 277 278 1.2 s apart, and Sunshine's numbers at its
+       spot) compute_star_center's cache cleared each frame, as behavior's first lines do (its behavior never runs
+       here): its sparkles, its trail and its number where the star is now, in q's hands, not where it last was out
+       there before its take (every one of them there all its dance) */
+    s->m_center.x = s->m_center.y = s->m_center.z = 0;
     if (!on) {
-        if (s_star_puppet_on || ++s_star_puppet_t > 300 || !coop_native_running() || q == 0 || s->m_player != q) {
-            s_star_puppet = 0;
+#if COOP_NOLS
+        /* (WP-S 29/12, x133: a silver star taken on a shell, nothing of it here, its number and count 2.5 to 5 s late,
+           and any other take here in those 5 s with none in its hands) its taker on a shell, no dance there
+           (state_spin_and_end): over it, turning, its sparkles and its trail for COOP_STAR_PUP_SPIN frames, then its
+           number and its count (its end below), as there */
+        if (p->k == COOP_STAR_PUP_SHELL && q != 0 && !s_star_pup_cut && p->t < COOP_STAR_PUP_SPIN) {
+            if (p->t++ == 0) {
+                s->m_particle[0] = s->m_particle[1] = 0;
+                s->m_state = daStar_c::STATE_SPIN_AND_END; /* (its sparkles at its center, not 50 over it: spawn_collect_effects,
+                                                               WP-L's note; its behavior runs no more) */
+            }
+            p->on = 1;
+            s->m_bits.visible = 1;
+            s->m_pos = q->m_pos;
+            s->m_pos.y += FX32_CONST(260);
+            s->m_angle.y += 0x800; /* (11.25 degrees a frame, update_model_matrix's 16.875 with it) */
+            goto turn;
+        }
+#endif
+        if (++p->t > (!p->on ? 300 : p->k == PLAYER_NOCTRL_STAR_STAY &&
+                          s->actor_id_value != PROFILE_SILVER_STAR ? COOP_STAR_PUP_HELD : 0) || /* (x211, 30/12: a silver
+                          star's no save to wait for, its number and its count 30 frames late in a level with words after
+                          its star, Sunshine and the Fort 2J, 1.0 s) */
+            !coop_native_running() || q == 0 || s->m_player != q) {
+            if (p->on && s->actor_id_value == PROFILE_SILVER_STAR) { /* (WP-S 29/12: its number at its end,
+                                                                                   as its taker's; coop_wps_star_gone) */
+                s->spawn_number(s->compute_star_center(), s->m_talk_step & 15, true, 0, q);
+                /* (WP-S 29/12, Sunshine 2J on l65: 3 silver stars on its taker's screen, 1 here) and its taker's count
+                   here with it, as there at its give, not from its blob 2 to 5 s later (none counted within
+                   COOP_STARS_SETTLE frames of a change, hop's takes 2 s apart). Its blob's after it: the same (a set) */
+                if (q != 0 && g_num_stage_stars[q->m_player_no] < (s8)(s->m_talk_step & 15))
+                    g_num_stage_stars[q->m_player_no] = (s8)(s->m_talk_step & 15);
+            }
+        gone: /* (its slot's id stays: no other actor has it, a newer one's put takes the slot) */
             s->m_bits.visible = 0;
             s->mark_for_destruction();
+            return 2;
         }
+#if COOP_NOLS
+        if (land) { /* its owner's landing (2): the star above it, as state_collect_begin keeps it there till the ground.
+                       (WP-S 29/12, x92) Over its last frame's place (m_prev_pos, coop_nols_drive's: its step back), as
+                       there: the star's state, before its player's move, reads where it was (200 less its fall, its
+                       taker's screen), not its place this frame (200 on the dot here, 30 over its head and then on its
+                       cap) */
+            s->m_bits.visible = 1;
+            s->m_pos = q->m_prev_pos;
+            s->m_pos.y += FX32_CONST(200);
+            s->update_model_matrix();
+        }
+#endif
         return 2;
     }
-    if (!s_star_puppet_on) {
-        s_star_puppet_on = 1;
+    p->t = (q->m_state_flags & PLAYER_SF_HELD_BY_MESSAGE) ? COOP_STAR_PUP_HELD : 0; /* (held: none to wait at its end) */
+    /* (held by its save's messages: where its dance left it, as state_save_message keeps
+       it there, its owner free some frames between the question and « File saved. »;
+       G7a 29/12, x41: Luigi ran 1.7 m there, his star 1.3 s over him here, Chilly 1 2J) */
+    if (!p->t)
+        s->m_pos = q->m_pos;
+    if (!p->on) {
+        p->on = 1;
         s->m_bits.visible = 1;
         s->m_bits.collected_model = 0;
         s->m_bits.no_spin = 1;
@@ -72,11 +155,16 @@ static int coop_star_puppet(daStar_c *s) {
         s->stop_motion();
         s->m_anm_model1.set_anim((BCAFile *)(q->m_is_underwater ? g_power_star_swim_get_animation_file : g_power_star_get_animation_file).file_ptr,
                               ANIM_PLAY_ONCE, FX32_ONE, 0);
+        s->m_particle[0] = s->m_particle[1] = 0;
     }
-    s->m_pos = q->m_pos;
     s->m_prev_angle.y = q->m_angle.y;
     s->m_anm_model1.advance();
+#if COOP_NOLS
+turn:
+#endif
+    s->spawn_collect_effects();
     s->update_model_matrix();
+    s->update_silver_trail_effect(); /* (a silver star's trail 270, each frame as its behavior's: WP-S 29/12) */
     return 2;
 }
 /* The door's save bit, from the first frame of its unlock (retail: the
@@ -89,6 +177,7 @@ static void coop_door_flag(daDoor_c *d) {
     else if (d->m_state == (void *)s_unlocking_with_key_state)
         g_save_block.file.file_flags |= COOP_DOOR_KEY_UNLOCKED << e[10];
 }
+#if !COOP_NOLS /* (lockstep: with none, doors_nols.inc) */
 /* The other player missed the door's start here (a puppet of its truths,
    coop_sync_fix hold: here it was not walking or waiting when it reached the
    door): its owner has it in no control and our run did not at the same
@@ -111,15 +200,22 @@ static int coop_door_late(daPly_c *pl, int kind) {
     coop_log(73, s_sync.F, 5, kind);
     return 1;
 }
+#endif
 /* What a door asks of the other player is its console's: its star count
    (the truths' spare byte from COOP_NS_VF on, coop_sync_publish; ours till
    then). A held player's state is not its owner's: it decides nothing
-   (coop_door_step, coop_gate_step), its truths do. (coop_door.cpp too) */
-extern "C" int coop_door_stars(int slot) { /* (slot: the other player's g_players slot) */
+   (coop_door_step, coop_gate_step), its truths do. (coop_door.cpp too, its lockstep gate step: with no lockstep,
+   this file's only, static inline: inlined, no copy; a static one alone still had its copy) */
+#if COOP_NOLS
+#define COOP_DOOR_ASK static inline
+#else
+#define COOP_DOOR_ASK extern "C"
+#endif
+COOP_DOOR_ASK int coop_door_stars(int slot) { /* (slot: the other player's g_players slot) */
     const CoopSyncMember *pm = coop_sync_member_of(slot);
     return pm != 0 && coop_frame_from_16(pm->rx.f) >= COOP_NS_VF ? (int)pm->rx.pad : (int)count_stars();
 }
-extern "C" int coop_door_held(int slot) {
+COOP_DOOR_ASK int coop_door_held(int slot) {
     const CoopSyncMember *pm = coop_sync_member_of(slot);
     return pm != 0 && pm->stDiff >= 2;
 }
@@ -132,7 +228,7 @@ extern "C" u32 coop_held_truth(int slot, FxVec3 *pos, u8 *step) {
     if (pm == 0)
         return 0;
     t = &pm->rx;
-    v = &pm->rxv[t->f & 15];
+    v = &pm->rxv[COOP_NS_AT(t->f)];
     if (!coop_native_running() || s_sync.F <= COOP_LS_MEET || pm->stDiff < 2 || coop_frame_from_16(t->f) < 0)
         return 0;
     pos->x = t->x; pos->y = t->y; pos->z = t->z;
@@ -149,6 +245,7 @@ extern "C" int coop_sync_has_slot(int slot) {
 extern "C" s32 coop_door_frame(void) {
     return coop_native_running() && s_sync.F > COOP_LS_MEET ? s_sync.F : -1;
 }
+#if !COOP_NOLS /* (lockstep: with none, doors_nols.inc) */
 /* A plain or character door the other player went through on its console
    and not here (held, or met mid-way): its truth plays the push or pull
    (no control kind 7, anims 140/141) by this door. It goes in now, the door
@@ -188,6 +285,7 @@ static int coop_door_late_in(daDoor_c *d, daPly_c *pl, void *st) {
     coop_log(73, s_sync.F, 6, n);
     return 1;
 }
+#endif
 /* calculate_relative_player_pos for any player: its offset in the door's frame, in m_scale */
 static void coop_door_rel(daDoor_c *d, daPly_c *p) {
     FxVec3 v;
@@ -242,6 +340,8 @@ static void coop_door_variant(daDoor_c *d, daPly_c *pl, daPly_c *other) {
     }
     if (s_four && g_players[0] != 0 && g_players[0] != pl && g_players[0]->m_character == c)
         taken = 1;
+    if ((g_save_block.file.file_flags & (COOP_DOOR_KEY_UNLOCKED << (c + 2))) == 0)
+        taken = 0; /* (still locked: its own lock, its message or its key; variants 9-11, keys 2-4) */
     d->create_param = (taken && c != pl->m_character) ? 13 : (u32)(c + 9);
 }
 /* the slot a door swings for (pad_146[0] != 0) */
@@ -254,6 +354,7 @@ static void coop_door_rooms(daDoor_c *d) {
     if (!(d->pad_146[1] & 2) && az != g_current_area_id)
         hide_area(az);
 }
+#if !COOP_NOLS /* (lockstep: with none, doors_nols.inc) */
 /* st_open_close_main of a plain door (no latch, no m_key_model_idx), for the other
    player: what its console runs, less this console's view */
 static void coop_door_swing(daDoor_c *d, daPly_c *pl) {
@@ -332,10 +433,20 @@ static int coop_door_unlock(daDoor_c *d, daPly_c *pl) {
         d->set_state(s_unlocking_with_key_state, (int)pl); /* its enter: place_player, the key */
     return 1;
 }
+#endif
+#if COOP_NOLS
+static int coop_door_step_nols(dActor_c *a); /* (no lockstep: doors_nols.inc) */
+#endif
 static int coop_door_step(dActor_c *a) {
     daDoor_c *d = (daDoor_c *)a;
     daPly_c *pl = 0;
     int aid, slot = 0, unl = 0, busy;
+    if (a->actor_id_value == 354)
+        return coop_gate_step(a); /* (STAR_GATE: coop_sync_own_end sends it here, coop_door.cpp) */
+#if COOP_NOLS
+    (void)d; (void)pl; (void)aid; (void)slot; (void)unl; (void)busy;
+    return coop_door_step_nols(a);
+#else
     if (((g_level_clear_screen_active | g_vs_exit_screen_active) & U8_MAX) != 0)
         return 1; /* before_behavior's own gate stops it */
     coop_door_flag(d);
@@ -423,10 +534,12 @@ static int coop_door_step(dActor_c *a) {
         }
     }
     return 2;
+#endif
 }
 /* The session ends: a door swinging for the other player (a puppet from now
    on) closes, so the retail swing does not finish it for ours (the star
-   gates too, coop_door.cpp) */
+   gates too, coop_door.cpp); without lockstep a plain swing shown plays on
+   to shut by our own step instead (coop_sync_cull, doors_nols.inc) */
 extern "C" void coop_gates_drop(s32 F);
 static void coop_doors_drop_slot(int slot);
 extern "C" void coop_warp_drop(int slot); /* (coop_two.cpp) */
@@ -447,6 +560,11 @@ static void coop_doors_drop_slot(int slot) {
         daDoor_c *d = (daDoor_c *)a;
         if (d->pad_146[0] == 0 || (slot != 0 && coop_door_slot(d) != slot))
             continue;
+#if COOP_NOLS
+        if (d->m_state == (void *)s_open_close_state)
+            continue; /* (a plain swing shown: on to shut, then closed, coop_wd_drive, the session stopped too, coop_sync_cull;
+                         snapped shut here, the castle's door did so the moment its player went through into the castle) */
+#endif
         d->pad_146[0] = 0;
         if (d->m_state == (void *)s_open_close_state || d->m_state == (void *)s_char_change_state ||
             d->m_state == (void *)s_unlocking_with_star_state || d->m_state == (void *)s_unlocking_with_key_state) {
@@ -457,3 +575,6 @@ static void coop_doors_drop_slot(int slot) {
         coop_log(73, s_sync.F, 3, 0);
     }
 }
+#if COOP_NOLS
+#include "coop_native/doors_nols.inc"
+#endif

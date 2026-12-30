@@ -1033,6 +1033,10 @@ void link_init(void *parentParam, const void *game_registry) {
     g_link_local_player_id = 0;
     g_link_mode = 0;
     /* sm64ds-coop: never a download-play child (each DS runs its own card) */
+    /* sm64ds-coop: a ROM marked revision 1 (tools/make_usa.py: the USA patch's) is in English, as the USA game, whatever
+       the DS's language: the settings' copy in RAM, which every reader takes. The same code in both ROMs */
+    if (*(volatile u8 *)0x027FFE1E == 1)
+        *(volatile u8 *)0x027FFCE4 = (u8)((*(volatile u8 *)0x027FFCE4 & ~7) | 1);
     OS_GetOwnerInfo(&buf);
     MI_CpuClear8(&g_download_play_profiles[0], 22);
     g_download_play_profiles[0].favoriteColor = buf.favoriteColor;
@@ -2161,8 +2165,8 @@ int coop_is_save_select_green(void) {
 
 /* The co-op HUD uses the VS bottom-screen icons (arc0 file 1 palettes):
    10 red, 11 blue, 12 yellow, 13 green Yoshi, whose scales (colours 14
-   and 15) are black there. Give them the story palette's red-orange (a
-   yellow-orange on the red Yoshi), and draw the life icon in this player's
+   and 15) are black there. Give them the story palette's red-orange (the
+   red Yoshi's too, as every Yoshi's), and draw the life icon in this player's
    colour: host green, then red, blue, yellow. */
 extern "C" u16 g_life_icon_yoshi[];
 
@@ -2333,6 +2337,12 @@ extern daPly_c::MachineState st_walk; /* walk */
 }
 
 /* An interaction another console's player did to ours. `src` is its puppet. */
+#if COOP_NOLS /* sm64ds-coop 1.4: never reached (the native build gets no CoopFx: coop_peer_events);
+                 G7b plays these as COOP_WEV_ACT (mods/extra/coop_world/w_g7b.inc) */
+static void coop_player_on_event(daPly_c *p, daPly_c *src, int ev) {
+    (void)p; (void)src; (void)ev;
+}
+#else
 static void coop_player_on_event(daPly_c *p, daPly_c *src, int ev) {
     switch (ev) {
     case COOP_EV_BOUNCE:
@@ -2366,6 +2376,7 @@ static void coop_player_on_event(daPly_c *p, daPly_c *src, int ev) {
     }
     }
 }
+#endif
 
 void coop_player_sync_eggs(daPly_c *p, int want);
 
@@ -2560,10 +2571,17 @@ int coop_player_bounce(daPly_c *other) {
 
 /* The local player did something to a puppet that only its own console can
    carry out: forward it (the native build: never, coop_player_runs_itself). */
+#if COOP_NOLS /* sm64ds-coop 1.4: no lockstep, a COOP_WEV_ACT to its console (mods/extra/coop_world/w_g7b.inc) */
+extern "C" void coop_g7b_fwd(daPly_c *target, int ev);
+asm void coop_player_fwd(daPly_c *target, int ev) {
+    b coop_g7b_fwd
+}
+#else
 void coop_player_fwd(daPly_c *target, int ev) {
     if (target != 0 && target->m_player_no != 0 && coop_is_active() && !IsVsMode() && !coop_player_runs_itself(target))
         coop_send_event(ev, target->m_player_no, 0);
 }
+#endif
 
 void coop_apply_spawn(const CoopSpawn *q);
 void coop_mark_replay(dActor_c *o);
@@ -2818,6 +2836,7 @@ static void coop_apply_death(int id) {
     a->mark_for_destruction();
 }
 void coop_follow_to(int level);
+void coop_follow_eater(int level); /* (coop_follow_to, its ending's no level: lobby.inc) */
 extern "C" void coop_flags_recv(const CoopPlayerState *ps); /* the other's save word, ORed into ours */
 void coop_sync_world(CoopFx *fx) {
     CoopSync *rt = coop_get_sync();
@@ -2905,7 +2924,7 @@ void coop_sync_world(CoopFx *fx) {
         u8 n;
         s32 d;
         if (g_players[slot] != 0 && g_players[0]->m_eating_player == g_players[slot] && pst->levelId != (u8)g_current_sublevel)
-            coop_follow_to(pst->levelId); /* it swallowed us and left */
+            coop_follow_eater(pst->levelId); /* it swallowed us and left */
         if (coop_native()) {
             /* native sync: each console's level is its own (a shared one runs
                in lockstep), only the save is merged, wherever each one is */

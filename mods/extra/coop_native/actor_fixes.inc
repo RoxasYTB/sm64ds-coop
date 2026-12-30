@@ -1422,6 +1422,16 @@ extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
     ParticleFx::running_sliding_dust_at(x, y, z);
     coop_fx_mark(COOP_FXEV_DUST);
 }
+/* (30/12, x209) our hurt stars wherever our camera looks: one by an actor out of it (its update for the others alone,
+   coop_fx_hide) made no particle here, its mark all the same: seen on every console but the hurt one's. JRB 5 2J,
+   Mario hit on the ship's deck, his stars on Luigi's screen alone, 0.5 s (BOT-NAV, l73 and l75) */
+extern "C" int coop_fx_hid_swap(int v);
+extern "C++" void coop_hurt_mine(u32 pid, fx32 x, fx32 y, fx32 z);
+extern "C++" void coop_hurt_seen(u32 pid, fx32 x, fx32 y, fx32 z) {
+    int h = coop_fx_hid_swap(0);
+    coop_hurt_mine(pid, x, y, z);
+    coop_fx_hid_swap(h);
+}
 /* (30/12, x207: JRB 7 2J, metal Wario down on the wreck's net, 1.2 s at his console alone) a copy's metal (or mega)
    landing under water, st_metal_water_water_main's puff: its owner in the air there last frame, on the ground now. Its
    sound: its owner's own (coop_b0) */

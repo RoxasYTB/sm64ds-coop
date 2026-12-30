@@ -152,7 +152,10 @@ static CoopErr s_error;
    this screen is up (the scene's callback replaced: BeginFrame and commit_display_state leave it) */
 static u16 s_error_oam[COOP_ER_TITLE_MAX * 4] __attribute__((aligned(4))); /* (GX_LoadOAM: a 32-bit DMA) */
 /* a line's 32x2 tiles (its map written into VRAM, coop_error_display; the lobby's LZ window in ov075, below) */
-static u8 s_error_line[COOP_ER_SHEET_W * 2 * COOP_ER_TILE_BYTES] __attribute__((aligned(32)));
+/* (30/12) in the map's story icons (icons.inc, 3328 bytes): 2 KB of arena back at 4 players */
+extern "C" u16 s_minimap_story[];
+extern "C" u8 s_minimap_story_ok;
+#define s_error_line (*(u8 (*)[COOP_ER_SHEET_W * 2 * COOP_ER_TILE_BYTES])s_minimap_story)
 static u16 s_error_ink[16]; /* (not on the stack: the DMA does not read DTCM) */
 /* the crash screen's (coop_crash.cpp): the bottom screen a 32x24 text map in
    the game's debug font (the hidden crash screen's, g_debug_font_chars: ASCII
@@ -274,6 +277,7 @@ static void coop_error_line(const u8 *font, int k) {
         }
         total += coop_error_span(font, coop_error_t_8(c), 1, 2, &l) + COOP_ER_GAP8;
     }
+    s_minimap_story_ok = 0;
     for (i = 0; i < (int)sizeof(s_error_line); i++)
         s_error_line[i] = 0;
     x = (COOP_ER_W - total) / 2;

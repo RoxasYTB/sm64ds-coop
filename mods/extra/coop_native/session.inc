@@ -88,6 +88,7 @@ static u8 s_sync_merge_all = 1; /* (coop_sync_merge) */
 extern "C" u8 g_coop_fx[4]; /* (one address for both in coop_dust_mine, coop_puff_mine: G7b; [1] wbt_interface.cpp's too) */
 u8 g_coop_fx[4];
 #define s_fxev g_coop_fx[0]
+static u8 s_fxl[2]; /* (x210) the bits flipped in our last two records (coop_sync_take) */
 #define s_echo g_coop_fx[1] /* (in its copy's echoes its owner's effects, and bit 0: coop_puppet_behavior) */
 #define s_fxo1 g_coop_fx[2] /* (x17) our effects' flips (COOP_FXEV_FLIP: coop_sync_take) */
 static void coop_sync_member_clear(CoopSyncMember *pm, int aid, int slot) {
@@ -879,11 +880,16 @@ static void coop_sync_take(CoopLinkStepOwn *o, daPly_c *p, s32 f) {
        (behavior's update_event, its goto past update_ground_collision) it stays a wind's with no flow of ours (BOT-NAV's
        THI 3 4P, l64: Yoshi's copy's flow on Wario's console alone, its owner's update run) */
     {   /* (x17) our effects as flips (COOP_FXEV_FLIP), the flow as it is */
-        u32 e = s_fxev, t = s_fxo1 ^ (e & COOP_FXEV_FLIP);
+        /* (30/12, x210) each bit once in 3 records at most, one sooner kept for later: two flips between two records
+           taken there (the link keeps the newest alone, one in two frames at 4) are none. A run's dust and a slide's
+           puffs, one every frame or two, none at all there (BoB 4 2J, 218 1.5 s; BBH 3 4J, 179 1.0 s) */
+        u32 e = s_fxev, f = e & COOP_FXEV_FLIP & ~(u32)(s_fxl[0] | s_fxl[1]), t = s_fxo1 ^ f;
         o->pad = (u8)((e & COOP_FXEV_FLOW) | t);
         s_fxo1 = (u8)t;
+        s_fxl[1] = s_fxl[0];
+        s_fxl[0] = (u8)f;
+        s_fxev = (u8)(e & COOP_FXEV_FLIP & ~f);
     }
-    s_fxev = 0;
 #else
     o->pad = 0;
 #endif

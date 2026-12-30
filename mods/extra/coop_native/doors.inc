@@ -106,7 +106,10 @@ static int coop_star_puppet(daStar_c *s) {
             goto turn;
         }
 #endif
-        if (++p->t > (!p->on ? 300 : p->k == PLAYER_NOCTRL_STAR_STAY ? COOP_STAR_PUP_HELD : 0) ||
+        if (++p->t > (!p->on ? 300 : p->k == PLAYER_NOCTRL_STAR_STAY &&
+                          s->actor_id_value != PROFILE_SILVER_STAR ? COOP_STAR_PUP_HELD : 0) || /* (x211, 30/12: a silver
+                          star's no save to wait for, its number and its count 30 frames late in a level with words after
+                          its star, Sunshine and the Fort 2J, 1.0 s) */
             !coop_native_running() || q == 0 || s->m_player != q) {
             if (p->on && s->actor_id_value == PROFILE_SILVER_STAR) { /* (WP-S 29/12: its number at its end,
                                                                                    as its taker's; coop_wps_star_gone) */

@@ -32,7 +32,8 @@ static void coop_lv06_wan_ev(dActor_c *a, const CoopWorldEv *e) {
     w->play_landing_effects(); /* (its dust where its decider's came down; its sound at ours) */
     w->m_pos = was;
 }
-static CoopWorldClass s_lv06_wan_cls = {PROFILE_WANWAN, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM, coop_world_put_pos,
+static CoopWorldClass s_lv06_wan_cls = {PROFILE_WANWAN, COOP_WSNAP_POS, COOP_WCF_NEAREST | COOP_WCF_CLAIM | COOP_WCF_ALWAYS, /* (x212, 30/12: seen from
+    past COOP_WNEAR, a snapshot a second, 171 apart for 1.4 s, BoB 7 2J) */ coop_world_put_pos,
                                         coop_world_take_pos, coop_lv06_wan_ev, 0}; /* (not const: in its overlay) */
 static const CoopWorldClass *coop_lv06_wan_cls(u16 profile) { return profile == PROFILE_WANWAN ? &s_lv06_wan_cls : 0; }
 #pragma push

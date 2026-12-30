@@ -34,8 +34,11 @@ static void coop_object_size(const OamEntry *a, int *w, int *h) {
 /* The story sheet's player icons, kept here (the VS sheet holds the sub OBJ
    tiles): heads r4-7 c0-11 (48 tiles), caps worn by another r0-3 c9-17 (36),
    no-cap hairs r4-5 c18-27 (20). */
-static u16 s_minimap_story[104 * 16];
-static u8 s_minimap_story_ok;
+extern "C" {
+u16 s_minimap_story[104 * 16] __attribute__((aligned(32))); /* (coop_error.cpp's line too: no map under its screen, the next
+                                                              level loads them again) */
+u8 s_minimap_story_ok;
+}
 static u32 s_minimap_key[4], s_minimap_sig[4]; /* each area's (coop_map_player_icon) */
 static int coop_minimap_tile(int t) { /* its index in s_minimap_story, -1 */
     int r = (t - 256) >> 5, c = t & 31;

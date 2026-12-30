@@ -191,6 +191,7 @@ extern "C" void coop_b2_kw_stood(dBgW *c, dActor_c *owner, dActor_c *other); /* 
 #define B2_KW_TIP_STEP 304   /* DEG(1.67): his pitch speed's step a frame */
 #define B2_KW_TIP_SLOPE 0x15 /* BTN_KING_TIP_LIFT_SLOPE */
 extern AnimationFileRef g_battan_king_attack01_animation_file; /* (his fall's start: retail's s_battan_animation_files[5]) */
+extern AnimationFileRef g_battan_king_walk_animation_file; /* (his walk's, looped: s_battan_animation_files[8 + 3]) */
 extern AnimationFileRef g_battan_king_attack02_animation_file; /* (his slam's, lying: s_battan_animation_files[6]) */
 /* Goomboss (daKuriKing_c, ov074) */
 #define B2_KK_INTRO_TALK 0
@@ -1135,7 +1136,20 @@ static void coop_lv07_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
         coop_b2_place(a, d, 1);
         if (st - B2_KW_LEANING_IN <= B2_KW_FALLING_ON_FACE - B2_KW_LEANING_IN)
             coop_b2_kw_fall(g, (st == B2_KW_FALLING_ON_FACE ? B2_KW_LEAN_N : 0) + (int)t + B2_KW_AGE, y);
-        else if (st == B2_KW_GETTING_UP && g->m_state_timer >= B2_KW_WARM)
+        else if (st == B2_KW_KING_WALKING && t != 0 &&
+                 g->m_anm_model.file == (BCAFile *)g_battan_king_walk_animation_file.file_ptr) {
+            /* (x213, 30/12) his walk's frame his decider's: his steps, each its dust and its halt, were his copies' own.
+               The last before his lean at his decider's alone, 178 0.73 s, WF 1 2J. Left within a unit of it */
+            s32 f = (s32)(t - 1) * (4 << 12) + (4 << 12), n = f - g->m_anm_model.curr_frame; /* (its unit's middle, its
+                                                                                      age's 2 on) */
+            s32 all = (s32)(g->m_anm_model.num_frames_and_flags & ANIM_FRAME_COUNT_MASK);
+            if (n > all >> 1)
+                n -= all;
+            if (n < -(all >> 1))
+                n += all;
+            if (n > 4 << 12 || n < -(4 << 12))
+                g->m_anm_model.curr_frame = f < all ? f : f - all;
+        } else if (st == B2_KW_GETTING_UP && g->m_state_timer >= B2_KW_WARM)
             coop_b2_kw_lie(g); /* (x74) on his face there (up: KING_WALKING, coop_lv07_b2_flags), ours walking past its
                                   warm-up (a newcomer's: his intro over, his fall long before): lying too */
     } else if (g->m_state == B2_KW_GETTING_UP && g->m_sub_state < B2_KW_LIE_HURT) {
@@ -1159,8 +1173,12 @@ static u8 coop_lv07_b2_flags(const dActor_c *a) {
         st = B2_KW_FALLING_ON_FACE;
         t = B2_KW_CLOCK_MAX;
     }
-    if (st - B2_KW_LEANING_IN > B2_KW_FALLING_ON_FACE - B2_KW_LEANING_IN)
+    if (st - B2_KW_LEANING_IN > B2_KW_FALLING_ON_FACE - B2_KW_LEANING_IN) {
         t = 0;
+        if (b->m_state == B2_KW_KING_WALKING &&
+            b->m_anm_model.file == (BCAFile *)g_battan_king_walk_animation_file.file_ptr)
+            t = 1 + ((u32)b->m_anm_model.curr_frame >> 14); /* (x213: his walk's frame, 4 a unit) */
+    }
     if (t > B2_KW_CLOCK_MAX)
         t = B2_KW_CLOCK_MAX;
     return (u8)(st | t << 4);

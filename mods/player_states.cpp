@@ -274,11 +274,11 @@ extern "C" void coop_mega_dive_mine(u32, const FxVec3 &);
 #define coop_new_check_water ParticleFx::EffectSystem::new_check_water
 /* sm64ds-coop (1.4): wbt_interface.cpp's, ours marked for our copies (COOP_FXEV_*): hurt()'s stars, check_water_entry's
    splash, spawn_water_splash's big one, try_enter_wind_carry's flow */
-#define coop_hurt_simple coop_hurt_mine
+#define coop_hurt_simple coop_hurt_seen
 #define coop_new_splash coop_splash_mine
 #define coop_new_big_splash coop_dive_mine
 #define coop_wind_flow(v) coop_flow_mine(this, v)
-void coop_hurt_mine(u32, fx32, fx32, fx32);
+void coop_hurt_seen(u32, fx32, fx32, fx32);
 void coop_splash_mine(fx32, fx32, fx32);
 void coop_dive_mine(fx32, fx32, fx32);
 extern "C" void coop_flow_mine(daPly_c *, Vector316f);

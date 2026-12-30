@@ -470,11 +470,12 @@ extern "C" void coop_fx_echo(daPly_c *p, int aid, u32 st, u32 afr) {
         coop_echo_probe(p, 1);
         if (k != COOP_K_SWIM) {
             if ((fl & (COOP_WPLY_UNDERWATER | COOP_WPLY_MEGA)) != COOP_WPLY_UNDERWATER && !ab &&
-                p->m_pos.y < g_water_height + FX32_CONST(16))
+                p->m_pos.y < g_water_height + FX32_CONST(22))
                 p->spawn_water_surface_effect(h); /* (under water: behavior's none, but a mega's own,
                     update_mega_water_surface_effect. Its feet at its water at most: check_water_entry's 10 under it,
                     a run on it. Not above: its owner's flag comes late and its water may be an old one, below it or
-                    none here, which would leave still rings at a copy by WF's cannon) */
+                    none here, which would leave still rings at a copy by WF's cannon. 22: its owner's water as told, 32
+                    low at most (coop_g7a_frame), where its probe finds none, x214) */
         } else {
             u32 w = e[COOP_E_WET];
             if (g_coop_fx[1] & COOP_FXEV_DIVE) { /* (its owner's dive, in the frame it came: coop_dive_mine) */

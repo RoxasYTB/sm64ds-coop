@@ -1033,6 +1033,10 @@ void link_init(void *parentParam, const void *game_registry) {
     g_link_local_player_id = 0;
     g_link_mode = 0;
     /* sm64ds-coop: never a download-play child (each DS runs its own card) */
+    /* sm64ds-coop: a ROM marked revision 1 (tools/make_usa.py: the USA patch's) is in English, as the USA game, whatever
+       the DS's language: the settings' copy in RAM, which every reader takes. The same code in both ROMs */
+    if (*(volatile u8 *)0x027FFE1E == 1)
+        *(volatile u8 *)0x027FFCE4 = (u8)((*(volatile u8 *)0x027FFCE4 & ~7) | 1);
     OS_GetOwnerInfo(&buf);
     MI_CpuClear8(&g_download_play_profiles[0], 22);
     g_download_play_profiles[0].favoriteColor = buf.favoriteColor;

@@ -638,7 +638,7 @@ static int coop_wps_born_out(u32 code, u32 param, const FxVec3 *p) {
 static void coop_wps_born_in(const CoopWorldEv *e) {
     u32 param = e->arg[1], id = param & 15, key = param == 0x20 ? 0x80 : id;
     FxVec3 p;
-    daStar_c *s;
+    daStar_c *s, *held;
     int old = e->arg[0] == COOP_WPS_C_BORN_OLD && param != 0x20;
     if (!old && param != 0x20)
         return; /* (a ring star: its level's package puts it, as its spawner does: w_star_rings.inc) */
@@ -646,7 +646,7 @@ static void coop_wps_born_in(const CoopWorldEv *e) {
        off its claws, JANGO_STAR_PARAM_DROP) is out here too while our Klepto still has its own in its claws
        (KIND_HELD, 0x50): its word heard late (a loss of 0.4 s and more), ours held kept that one out, and once
        ours let go (w_jng_star.inc: no star falls) none was left here till the level's end */
-    if (coop_wps_taken_of(key) != 0 || ((s = coop_wps_star_near(key, 0)) != 0 && !((param & 0x40) && s->m_kind == daStar_c::KIND_HELD)))
+    if (coop_wps_taken_of(key) != 0 || ((held = coop_wps_star_near(key, 0)) != 0 && !((param & 0x40) && held->m_kind == daStar_c::KIND_HELD)))
         return;
     coop_wps_get_pos(e->arg + 2, &p);
     /* (out there before we came: as it stands, no cutscene; a red coins' one, its marker done by the set) */
@@ -654,6 +654,11 @@ static void coop_wps_born_in(const CoopWorldEv *e) {
     if (s == 0)
         return;
     s->add_star_marker();
+    /* (30/12, x204, jrb.2 2J on l73lean) the moray's, off its tail there before we came: our level made again, our
+       moray had its own on its tail once more (48 s, ours alone). It goes; its unique id gone, the moray's behavior
+       swims on without */
+    if (held != 0 && g_current_sublevel == SUBLEVEL_KAIZOKU_IRIE)
+        held->mark_for_destruction();
     if (param == 0x20) { /* the 100 coins' (spawn_hundred_coin_star): its bit, so ours never comes. Not read
                             first: a console arriving has it, the meeting's union of the blobs (coop_meet_sync,
                             its frame 3) brought it from the one the star is out on, before our state (frame 30) */

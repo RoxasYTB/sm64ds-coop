@@ -826,9 +826,9 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
                5 in jerks, then hopped alone, its dust (179) with it, 0.5 s (BoB 4 2J, l76) */
             daBmb_c *b = (daBmb_c *)a;
             b->light_fuse(COOP_WH_BMB_FUSE);
-            if (b->m_state < COOP_WH_BMB_HOP) {
-                if (b->m_chase_player == 0)
-                    b->m_state = 0, b->m_chase_player = b->closest_player(); /* (STATE_WALK) */
+            if (b->m_state < COOP_WH_BMB_HOP && b->m_chase_player == 0) { /* (once a chase) */
+                b->m_state = 0; /* (STATE_WALK) */
+                b->m_chase_player = b->closest_player();
                 if ((d[6] & 2) != 0) {
                     b->m_state = COOP_WH_BMB_HOP;
                     b->m_horz_speed = 0;

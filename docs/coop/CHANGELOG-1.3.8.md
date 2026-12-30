@@ -153,7 +153,7 @@ started.
 - The caps' crash (#47, #49, #50) is guarded, but we could not make it
   happen in the lab: please tell us if you still see it.
 - The lost cap: a few rare cases are listed in
-  [KNOWN-ISSUES.md](KNOWN-ISSUES.md#lost-cap-v137).
+  [KNOWN-ISSUES.md](https://github.com/RoxasYTB/sm64ds-coop/blob/v1.3.9/docs/coop/KNOWN-ISSUES.md#lost-cap-v137).
 - melonDS with its JIT recompiler on (off by default) runs on after a bad
   memory access, so the crash screen may not come up there.
 - The other known issues of v1.3.4 are still there (Castle Courtyard's

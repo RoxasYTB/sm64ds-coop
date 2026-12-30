@@ -164,7 +164,7 @@ after JOIN is as before. (RedRobocon's idea, on the Discord.)
 - On consoles with a loader in the ARM7's memory (#51): the other players'
   voices can be silent in some levels.
 - The lost cap: a few rare cases are listed in
-  [KNOWN-ISSUES.md](KNOWN-ISSUES.md#lost-cap-v137).
+  [KNOWN-ISSUES.md](https://github.com/RoxasYTB/sm64ds-coop/blob/v1.3.9/docs/coop/KNOWN-ISSUES.md#lost-cap-v137).
 - melonDS with its JIT recompiler on (off by default) runs on after a bad
   memory access, so the crash screen may not come up there.
 - The other known issues of v1.3.4 are still there (Castle Courtyard's
@@ -352,7 +352,7 @@ change pas. (L'idée de RedRobocon, sur le Discord.)
 - Sur les consoles avec un loader dans la mémoire de l'ARM7 (#51) : les
   voix des autres joueurs peuvent être muettes dans certains niveaux.
 - La casquette perdue : quelques cas rares sont listés dans
-  [KNOWN-ISSUES.md](KNOWN-ISSUES.md#lost-cap-v137).
+  [KNOWN-ISSUES.md](https://github.com/RoxasYTB/sm64ds-coop/blob/v1.3.9/docs/coop/KNOWN-ISSUES.md#lost-cap-v137).
 - melonDS avec son recompilateur JIT activé (désactivé par défaut)
   continue après un accès mémoire invalide : l'écran de plantage peut ne
   pas y apparaître.

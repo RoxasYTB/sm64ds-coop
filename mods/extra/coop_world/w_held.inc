@@ -89,6 +89,7 @@ u16 g_coop_held_st[24]; /* (lab) */
 #define COOP_WH_OFF_NONE 0xffff
 #define COOP_WH_SWIM_STEP_GRAB 7      /* PLAYER_SWIM_STEP_GRAB: its end writes m_held_obj unchecked */
 #define COOP_WH_BMB_BOOM 4    /* BMB_FUSE_EXPLODE_FRAMES: a Bob-omb's fuse this short is going off */
+#define COOP_WH_BMB_HOP 2     /* daBmb_c's STATE_NOTICE_HOP: it saw a player */
 #define COOP_WH_BMB_RESPAWN 5 /* daBmb_c's STATE_RESPAWN: gone off, back home */
 #define COOP_WH_BMB_BASE 0x10000000 /* bob_omb.cpp's BMB_FLAGS_BASE: off in begin_respawn, on again in state5 */
 #define COOP_WH_PG_KEEP 0     /* daPgBby_c's STATE_KEEP_DISTANCE */
@@ -742,8 +743,8 @@ extern "C" void coop_world_held_puppet(daPly_c *p) {
    its decider's fuse comes with its place: its angle's low bit (a 65 536th of a turn; its own update sets its angle
    again), lit and not in its last frames (those a blast's, a fire's or an egg's, each console's own). A copy shown
    lights its own there (daBmb_c::light_fuse: its behavior run off screen too), its smoke and its blast as its
-   decider's, and sees only then (m_notice_angle 0 at its decider's other places, coop_wh_take_pos): it hops at its
-   player as its decider's did, its dust with it. One coming back (RESPAWN, not shown) does not light there: its fuse
+   decider's, blind (m_notice_angle 0, coop_wh_take_pos): it hops as its decider's does, its dust with it, told in
+   its angle's next bit (x218). One coming back (RESPAWN, not shown) does not light there: its fuse
    would wait for its respawn, whose end stops its behavior off screen again, then smoke and go off by our player once
    seen (G7a). It comes out first, as state5 does, and lights then (coop_wh_take_pos). Its decider sees again before
    each of its own places (so the console it is handed to does). (The snapshot stays 11 bytes: two a world block, B.
@@ -762,7 +763,8 @@ static int coop_wh_bmb_want(const dActor_c *a) {
     u16 *y = (u16 *)&a->m_angle.y;
     f[3] = COOP_WH_BMB_NOTICE >> 8; /* (m_notice_angle's high byte) */
     f[13] = 0; /* (ours deciding: no copy's lock left when it goes, coop_wh_take_pos) */
-    *y = (u16)(*y >> 1 << 1 | (u32)(COOP_WH_BMB_BOOM - *(u16 *)f) >> 31); /* (its fuse past its last frames) */
+    *y = (u16)(*y >> 2 << 2 | (((daBmb_c *)a)->m_state == COOP_WH_BMB_HOP) << 1 |
+               (u32)(COOP_WH_BMB_BOOM - *(u16 *)f) >> 31); /* (bit 1: in its hop, x218; bit 0: its fuse past its last frames) */
     return 1;
 }
 /* the snapshot of a held class: none while in a player's hands (the hands
@@ -816,9 +818,24 @@ static void coop_wh_take_pos(dActor_c *a, const u8 *d, s32 age) {
         }
         lit &= f[9]; /* (and ours shown: m_should_render, 1 or 0) */
         f[13] = (u8)lit;
-        f[3] = (u8)(lit * (COOP_WH_BMB_NOTICE >> 8)); /* (m_notice_angle: eyes while that burns) */
-        if (lit != 0)
-            ((daBmb_c *)a)->light_fuse(COOP_WH_BMB_FUSE);
+        f[3] = 0; /* (m_notice_angle: blind, its chase its decider's, next) */
+        if (lit != 0) {
+            /* (30/12, x218) lit: its decider's sees its player, hops, then runs at it. Ours hops as that does (d[6]'s
+               bit 1), and runs after, never a hop of its own. Its own eyes before: one born here already lit (BoB's
+               down the mountain) turned on, its player unseen, its angle put back at each place, 40 frames at a walk's
+               5 in jerks, then hopped alone, its dust (179) with it, 0.5 s (BoB 4 2J, l76) */
+            daBmb_c *b = (daBmb_c *)a;
+            b->light_fuse(COOP_WH_BMB_FUSE);
+            if (b->m_state < COOP_WH_BMB_HOP) {
+                if (b->m_chase_player == 0)
+                    b->m_state = 0, b->m_chase_player = b->closest_player(); /* (STATE_WALK) */
+                if ((d[6] & 2) != 0) {
+                    b->m_state = COOP_WH_BMB_HOP;
+                    b->m_horz_speed = 0;
+                    b->m_speed.y = FX32_CONST(20);
+                }
+            }
+        }
     }
     if (d[9] >= 0x80) /* (d[9]: its decider's height a frame, an s8, coop_world_put_pos; below 0 read as a u8, one Thumb
         load: no ldrsb's index) its decider's falling: where it goes

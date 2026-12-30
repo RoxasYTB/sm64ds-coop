@@ -69,6 +69,7 @@ void play_bank3_sound_at_position(u32 id, const FxVec3 *pos);
 #define COOP_WR_C_STAR   0x33 /* its star out: arg[1] its param, arg[2..7] x, y, z (units) */
 #define COOP_WR_C_DROP   0x34 /* (B 28/12, Koopa) its launcher's race gone there (its level begun anew): over everywhere */
 #define COOP_WR_C_END    0x35 /* (x114, Koopa) at his end on the decider's screen: arg[1] its console, arg[2..3] the race's frames */
+#define COOP_WR_C_LAND   0x37 /* (x226, Koopa) his landing from a jump of the race, his decider's: its dust */
 #define COOP_WR_C_ASK    0x36 /* (x148 Koopa, x187 the penguin) a console its race is not told to (its snapshot says
                                  launched): told again */
 #define COOP_WR_K_SLIDE  0x38 /* (COOP_WEV_LEVEL key, HOOKS.md wpr-level) the slide's star out: arg[1] its param, arg[2..7] x, y, z */

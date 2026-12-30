@@ -248,8 +248,26 @@ static struct CoopWgR *coop_wg_r(CoopWid w, int aid, int make) {
     return &s_wgr[free];
 }
 #pragma section coop_ov062 end
+/* (x227, 30/12) aid's puppet, its player struggling in a's hands there (King Bob-omb's too, w_b2.inc): posed by a's
+   hand here as its owner's is by its own a's (update_grabbed_pose), with no shadow. Without, drawn standing at its
+   place, its heading its owner's m_angle.y, the one it was taken at, while a swings it round. Each frame: undone at
+   the next one's start (coop_wg_frame_others). By its animation, not a's state: its throw is its owner's */
+#define coop_wg_pose(q, a) \
+    if ((q)->m_char_file_base == (PLAYER_ANIM_STRUGGLE << 2)) { \
+        (q)->m_grabbed_by_actor = (a); \
+        (q)->m_hide_shadow = 1; \
+    }
 static void coop_wg_frame_others(void) {
     int k;
+    for (k = 1; k < 4; k++) {
+        daPly_c *q = g_players[k];
+        dActor_c *g;
+        if (q != 0 && (g = q->m_grabbed_by_actor) != 0 && g != g_players[0] && g != g_players[1] && g != g_players[2] &&
+            g != g_players[3]) { /* (compared only: it may be gone) */
+            q->m_grabbed_by_actor = 0;
+            q->m_hide_shadow = 0;
+        }
+    }
     for (k = 0; k < COOP_WG_N; k++) {
         struct CoopWgR *r = &s_wgr[k];
         dActor_c *a;
@@ -271,6 +289,9 @@ static void coop_wg_frame_others(void) {
         }
         {
             daHolhei_c *h = (daHolhei_c *)a;
+            daPly_c *q = coop_world_player(r->aid);
+            if (q != 0 && q != g_players[0])
+                coop_wg_pose(q, a)
             if (!r->thrown && h->m_held == 0 && h->m_state == &s_lift_loop_state && h->m_state_timer <= 1) { /* (our own grab's spin: its own, the two at once, COOP_WG_GRAB) */
                 h->m_state_timer = 2; /* (spinning till its victim's throw comes) */
                 WGST(12);

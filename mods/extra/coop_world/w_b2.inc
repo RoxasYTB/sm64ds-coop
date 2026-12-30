@@ -116,6 +116,7 @@ struct CoopB2 {
     u8 cine;            /* 26 (36 in debug builds) the camera rule: its cinematic's trigger, aid + 1 (0: none), its mark
                                  for its next update (coop_b2_cine_put) */
     u8 waker;           /* 27 (37) Eyerok: its wake's trigger, aid + 1 (0: asleep; two wakes: the lower aid's) */
+    u8 age;             /* 29 (39) its snapshot's age, for its take */
     u8 knock;           /* 28 (38) his last knockback as its hit's console played it (B2_KNOCK: B2_KNOCK_ON, the HP it is
                                  for in bits 2-3; the Goomboss: its side, his direction (B2_KNOCK_*); 0: none came) */
 };
@@ -462,7 +463,7 @@ static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
     CoopB2 g_coop_b2_##nn;                                                                               \
     static void coop_lv##nn##_b2_cput(const dActor_c *a, u8 *d) { coop_b2_put_with(a, d, &g_coop_b2_##nn, &ops); } \
     static void coop_lv##nn##_b2_ctake(dActor_c *a, const u8 *d, s32 age) {                                  \
-        (void)age;                                                                                       \
+        g_coop_b2_##nn.age = (u8)age;                                                                    \
         coop_b2_take_with(a, d, &g_coop_b2_##nn, &ops);                                                  \
     }                                                                                                    \
     static void coop_lv##nn##_b2_cevent(dActor_c *a, const CoopWorldEv *e) { coop_b2_event_with(a, e, &g_coop_b2_##nn, &ops); } \
@@ -596,6 +597,32 @@ static int coop_b2_kbo_landed(const daBombking_c *k, const CoopB2 *s, int st) {
         return s->st != B2_KST_BOUNCE || s->sub != sub;
     return st == B2_KST_RETURN_HOME && s->st == B2_KST_RETURN_HOME && sub == B2_KBO_HOME_LANDED && s->sub != sub;
 }
+/* (x51) of two grabs at once, aid a's over aid b's: the authority's player first, else the lower aid's. The same at
+   every console: one player in his hands on every screen. (x227: not his owner's, each victim claims him) */
+static int coop_b2_kbo_first(int a, int b) {
+    int d = coop_world_authority();
+    return a == d || (b != d && a < b);
+}
+/* aid from's player q in his hands there: here too; 0: not from his state here */
+#define B2_KBO_GRAB_T 45 /* frames a grab waits for that */
+static int coop_b2_kbo_take(daBombking_c *k, CoopB2 *s, int from, daPly_c *q) {
+    /* (x51) a grab there while another player is in his hands here (two grabs at once, each console's King his
+       own player): the first by coop_b2_kbo_first his here too, ours let go as retail lets go at a blast (x20's).
+       Without, a player in his hands on one screen, another on the other (BoB 1 2J) */
+    int st = coop_b2_kbo_st(k);
+    daPly_c *h = k->m_held_actor;
+    int swap = B2_KBO_IN(st, B2_KBO_HANDS) && h != 0 && h != q &&
+               coop_b2_kbo_first(from, coop_world_aid_of((const dActor_c *)h));
+    if (!B2_KBO_IN(st, B2_KBO_FREE & ~B2_KM(DAMAGED)) && !swap)
+        return B2_KBO_IN(st, B2_KBO_HANDS);
+    if (swap && h == g_players[0])
+        h->be_thrown(0, FX32_CONST(80), k->m_angle.y);
+    k->m_held_actor = q;
+    k->m_horz_speed = 0;
+    coop_b2_kbo_set(k, B2_KST_GRAB_PLAYER);
+    B2ST(8);
+    return 1;
+}
 static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     daBombking_c *k = (daBombking_c *)a;
     u8 me = (u8)coop_world_me();
@@ -607,6 +634,12 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
        past its landing) makes it at that word (coop_lv06_b2_event): at Mario's alone, 0.63 s (BoB 4 2J, l78) */
     if (s->hold2 != 0)
         s->hold2--;
+    if (s->eyePend != 0) { /* (x225) */
+        daPly_c *q = coop_world_player(s->eyePend - 1);
+        if (s->eyeDecide-- == 0 || !coop_b2_puppet(q) || coop_b2_kbo_take(k, s, s->eyePend - 1, q))
+            s->eyePend = 0;
+        st = coop_b2_kbo_st(k);
+    }
     if (coop_b2_kbo_landed(k, s, st)) {
         s->hold2 = B2_KBO_DUST_T;
         if (coop_world_decides(a))
@@ -669,11 +702,14 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     /* our player in his hands: ours to say (the victim decides) */
     if (st == B2_KST_GRAB_PLAYER && k->m_held_actor == ours && ours != 0) {
         if (!(s->sent & B2_SENT_GRAB)) {
+            coop_world_claim(s->wid); /* (x227: his place and his swing ours while he holds us, as a Chuckya's) */
             coop_b2_send(s->wid, B2_GRAB, 0, 0, 0);
             s->sent |= B2_SENT_GRAB;
         }
     } else if (!B2_KBO_IN(st, B2_KBO_HANDS)) {
         s->sent &= ~B2_SENT_GRAB;
+    } else if (coop_b2_puppet(k->m_held_actor)) {
+        coop_wg_pose(k->m_held_actor, a)
     }
     /* his talks with our player: the others' copy waits on them */
     if (st == B2_KST_INTRO_TALK && k->m_talking_player == ours && !(s->sent & B2_SENT_INTRO)) {
@@ -727,7 +763,8 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     }
     /* his decider is the authority again once he is down (G5's claim made the holder his; a blast of ours, us
        till he is up) */
-    if (st != B2_KST_HELD && st != B2_KST_THROWN && st != B2_KST_KNOCKBACK && coop_world_owner(s->wid) == me &&
+    if (st != B2_KST_HELD && st != B2_KST_THROWN && st != B2_KST_KNOCKBACK &&
+        !(B2_KBO_IN(st, B2_KBO_HANDS) && k->m_held_actor == ours) && coop_world_owner(s->wid) == me &&
         !coop_world_am_authority()
 #ifdef COOP_WH_GRAB
         && coop_world_held_pinned(s->wid) < 0
@@ -759,14 +796,6 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     s->st = (u8)st;
     s->sub = k->m_action_step;
 }
-/* (x51) of two grabs at once, aid a's over aid b's: his decider's player's first (his owner, else the authority), else
-   the lower aid's. One decider for them all, the same at every console: one player in his hands on every screen */
-static int coop_b2_kbo_first(const CoopB2 *s, int a, int b) {
-    int d = coop_world_owner(s->wid);
-    if (d == COOP_AID_NONE)
-        d = coop_world_authority();
-    return a == d || (b != d && a < b);
-}
 static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daPly_c *q) {
     daBombking_c *k = (daBombking_c *)a;
     int st = coop_b2_kbo_st(k);
@@ -789,6 +818,7 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
     }
     if (e->arg[0] == B2_KNOCK) { /* (its blast's console's, after its B2_HURT) */
         s8 hp = (s8)e->arg[2];
+        s->eyePend = 0; /* (let go there) */
         s->knock = (u8)(B2_KNOCK_ON | (hp & 3) << 2);
         if (B2_KBO_IN(st, B2_KBO_HANDS) && s->hp[0] == hp)
             coop_b2_kbo_force(k, s, hp); /* (its B2_HURT: his HP only, in his hands; now that knockback) */
@@ -802,20 +832,10 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
         return;
     }
     if (e->arg[0] == B2_GRAB) {
-        /* (x51) a grab there while another player is in his hands here (two grabs at once, each console's King his
-           own player): the first by coop_b2_kbo_first his here too, ours let go as retail lets go at a blast (x20's).
-           Without, a player in his hands on one screen, another on the other (BoB 1 2J) */
-        daPly_c *h = k->m_held_actor;
-        int swap = B2_KBO_IN(st, B2_KBO_HANDS) && h != 0 && h != q &&
-                   coop_b2_kbo_first(s, e->from, coop_world_aid_of((const dActor_c *)h));
-        if (B2_KBO_IN(st, B2_KBO_FREE & ~B2_KM(DAMAGED)) || swap) {
-            if (swap && h == g_players[0])
-                h->be_thrown(0, FX32_CONST(80), k->m_angle.y);
-            k->m_held_actor = q;
-            k->m_horz_speed = 0;
-            coop_b2_kbo_set(k, B2_KST_GRAB_PLAYER);
-            B2ST(8);
-        }
+        /* (x225, 30/12) his state here not one it can begin from (his get-up, a throw of his, not here yet): kept for a
+           while (coop_lv06_b2_step), not dropped: Luigi in his hands at Luigi's alone 1.0 s (BoB 1 2J, l79) */
+        s->eyePend = coop_b2_kbo_take(k, s, e->from, q) ? 0 : (u8)(e->from + 1);
+        s->eyeDecide = B2_KBO_GRAB_T;
         return;
     }
     if (e->arg[0] != B2_TALK || e->arg[2] != 0)
@@ -842,7 +862,9 @@ static void coop_lv06_b2_down(dActor_c *a, CoopB2 *s) {
 }
 /* (x138) his fight's music, his m_music_layer3 (king_bob_omb.cpp: 1 from his first activation, his music begun at his
    intro talk's end, till his defeat or his reset at home), in his snapshot's flags; his reset's clock and its flags */
+extern u8 g_current_star_id;
 #define B2_SNAP_MUSIC 2
+#define B2_SNAP_SWING 4 /* (x227) swinging a player round on the spot (tick_carry_player, out of star 1) */
 #define B2_KBO_ALONE 200            /* BK_INACTIVE_MUSIC_FRAMES (tick_inactive: past it, his reset) */
 #define B2_KBO_AWAKE 0x10000002     /* BK_FLAGS_BASE | BK_FLAG_CLIP_RENDER (enter_activate's: his update off screen too) */
 /* toward his decider's place while he walks on his own (not in hands, not flying), and in a blast's knockback
@@ -855,9 +877,11 @@ static void coop_lv06_b2_down(dActor_c *a, CoopB2 *s) {
 static void coop_lv06_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
     daBombking_c *g = (daBombking_c *)a;
     int st = coop_b2_kbo_st(g);
-    (void)s;
-    if (B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(INACTIVE) | B2_KM(ACTIVATE) | B2_KM(THROW_BOMB) | B2_KM(KNOCKBACK)))
-        coop_b2_place(a, d, B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(KNOCKBACK)));
+    if (B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(INACTIVE) | B2_KM(ACTIVATE) | B2_KM(THROW_BOMB) | B2_KM(KNOCKBACK)) ||
+        (B2_KBO_IN(st, B2_KBO_HANDS) && g->m_held_actor != g_players[0]))
+        coop_b2_place(a, d, B2_KBO_IN(st, B2_KM(CHASE) | B2_KM(WALK_HOME) | B2_KM(KNOCKBACK) | B2_KBO_HANDS));
+    if (st == B2_KST_CARRY_PLAYER && (d[11] & B2_SNAP_SWING) && g->m_held_actor != g_players[0])
+        a->m_angle.y = a->m_prev_angle.y = (s16)(a->m_angle.y + DEG(22.5) * s->age); /* (where his swing is now) */
     if (st == B2_KST_KNOCKBACK)
         g->m_target_ang_y = g->m_angle.y; /* (his next hops that way, not his own random turn) */
     if (st != B2_KST_INACTIVE)
@@ -879,7 +903,8 @@ static void coop_lv06_b2_take(dActor_c *a, CoopB2 *s, const u8 *d) {
 }
 static u8 coop_lv06_b2_flags(const dActor_c *a) {
     const daBombking_c *k = (const daBombking_c *)a;
-    return (u8)((k->m_intro_talked ? B2_SNAP_INTRO : 0) | (k->m_music_layer3 == 1 ? B2_SNAP_MUSIC : 0));
+    return (u8)((k->m_intro_talked ? B2_SNAP_INTRO : 0) | (k->m_music_layer3 == 1 ? B2_SNAP_MUSIC : 0) |
+                (coop_b2_kbo_st((daBombking_c *)k) == B2_KST_CARRY_PLAYER && g_current_star_id != 1 ? B2_SNAP_SWING : 0));
 }
 #if COOP_DEBUG
 static void coop_lv06_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {

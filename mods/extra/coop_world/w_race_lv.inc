@@ -183,6 +183,7 @@ static void coop_wr_nk_pre(daRNk_c *k) {
         break;
     }
 }
+static u8 s_nk_land; /* (x226) frames since a landing's dust of his here: 45 down to 0 */
 static void coop_wr_nk_post(daRNk_c *k) {
     u8 st = (u8)k->m_state, sp = k->m_step, me = (u8)coop_world_me();
     int dec = coop_world_decides(k);
@@ -225,6 +226,15 @@ static void coop_wr_nk_post(daRNk_c *k) {
         FxVec3 p = k->m_pos;
         p.y += 100 << 12; /* (STAR_SPAWN_HEIGHT: where retail just put it) */
         coop_wr_star_out((u8)((k->mStarID & 15) | 0x40), &p);
+    }
+    /* (x226, 30/12) his landing's dust told: a copy put on his run by a late snapshot had no jump, so none (at Mario's
+       alone 0.73 s, Luigi in the level 30 s into the race, l79) */
+    if (s_nk_land != 0)
+        s_nk_land--;
+    if (s_wr.st == daRNk_c::STATE_RACE && st == daRNk_c::STATE_RACE && s_wr.sp == COOP_WR_NK_JUMP && sp == COOP_WR_NK_RUN) {
+        s_nk_land = 45;
+        if (dec && s_wr.launched)
+            coop_wr_send(COOP_WR_C_LAND, 0, 0);
     }
     s_wr.st = st;
     s_wr.sp = sp;
@@ -387,6 +397,12 @@ static void coop_wr_nk_event(dActor_c *a, const CoopWorldEv *e) {
             coop_wr_nk_drop(k, (u8 *)&k->m_state);
         break;
 #endif
+    case COOP_WR_C_LAND:
+        if (s_nk_land == 0 && k->m_state == daRNk_c::STATE_RACE && k->m_step == COOP_WR_NK_RUN) {
+            s_nk_land = 45;
+            ParticleFx::EffectSystem::new_simple(178 /* PTCL_LANDING_DUST */, k->m_pos.x, k->m_pos.y + 0x28000, k->m_pos.z);
+        }
+        break;
     case COOP_WR_C_ASK:
         coop_wr_retell(); /* (x148: ours to tell, its decider's alone) */
         break;

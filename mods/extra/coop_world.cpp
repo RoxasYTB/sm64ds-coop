@@ -182,6 +182,12 @@ static void coop_w_ev(u8 type, CoopWid w, const u8 *arg) {
         e.arg[k] = k < n ? arg[k] : 0;
     coop_world_send(&e);
 }
+/* (30/12, x224) the frame (its low byte) our queue's head last went out, or became the head: past COOP_WRTO with no
+   ack, a block of ours is lost to a member (at 4 the link keeps the newest of two in a frame), so from the head again
+   (coop_world_out), not once the queue's end is reached: 14 events waiting (a brick, its coins, the King), it stood
+   1.3 s more at Wario's alone (BoB 4 4J, l79) */
+#define COOP_WRTO 10 /* frames: an ack comes in 3 to 9 */
+static u8 s_wheadF;
 /* the events every member has: gone from the queue */
 static void coop_w_prune(void) {
     int a, n = s_w.qn;
@@ -198,6 +204,8 @@ static void coop_w_prune(void) {
     s_w.qh = (u8)((s_w.qh + n) % COOP_WQ);
     s_w.q0 = (u8)(s_w.q0 + n);
     s_w.qn = (u8)(s_w.qn - n);
+    if (n != 0)
+        s_wheadF = (u8)s_w.s.F;
 }
 /* (WP-S 29/12) our blob's death row (coop_native's coop_blob_step: row, 64 bytes, a bit a did) as last sent (sent) while
    events of ours wait for a member (coop_w_prune), in a session's first frames: there the others take a new bit at once
@@ -834,7 +842,9 @@ extern "C" void coop_world_out(u8 *blk) {
        came 2.5 s late (BoB 6), a brick's break 2.3 s (BoB 4), and all that waited behind: the King's knockback, a
        Bob-omb's blast. Once all are out: a block with none, its room the snapshots', then from the head again (a lost
        block's: what came after it was not taken there, its seq not the one wanted) */
-    if (o >= s_w.qn) {
+    if (o <= s_w.qn && (u8)(s_w.s.F - s_wheadF) > COOP_WRTO)
+        o = 0; /* (x224) */
+    else if (o >= s_w.qn) {
         if (o == s_w.qn && s_wev)
             lim = 0;
         o = 0;
@@ -862,6 +872,8 @@ extern "C" void coop_world_out(u8 *blk) {
         o = 0; /* (none: the head's seq, as a queue that dropped its oldest tells it) */
     blk[10] = (u8)(s_w.q0 + o);
     s_wev = (u8)(ne != 0);
+    if (ne != 0 && o == 0)
+        s_wheadF = (u8)s_w.s.F;
     if (ne != 0 || lim == 0)
         s_wnx = (u8)(s_w.q0 + o + ne);
     k = coop_world_pkg_ride_out(blk + pos, COOP_WORLD_BLK - pos); /* (our player's place on it, the first snapshot: G6) */

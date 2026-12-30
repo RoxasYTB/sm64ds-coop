@@ -762,6 +762,8 @@ extern "C" void coop_wclk_frame(void) {
 #define COOP_WCN_LV 07
 #define COOP_WCN_NUM 7
 #pragma section coop_lv07 begin
+#include "coop_world/w_clock_per.inc" /* (30/12, x219: its mechanisms' whole rounds jumped) */
+#define COOP_WCN_CLK coop_lv07_wclk_per_clk
 #include "coop_world/w_clock_net.inc"
 #pragma section coop_lv07 end
 #undef COOP_WCN_LV
@@ -776,6 +778,8 @@ extern "C" void coop_wclk_frame(void) {
 #define COOP_WCN_LV 16
 #define COOP_WCN_NUM 16
 #pragma section coop_lv16 begin
+#include "coop_world/w_clock_per.inc" /* (30/12, x219: its mechanisms' whole rounds jumped) */
+#define COOP_WCN_CLK coop_lv16_wclk_per_clk
 #include "coop_world/w_clock_net.inc"
 #pragma section coop_lv16 end
 #undef COOP_WCN_LV
@@ -811,6 +815,7 @@ extern "C" void coop_wclk_frame(void) {
 #define COOP_WCN_LV 28
 #define COOP_WCN_NUM 28
 #pragma section coop_lv28 begin
+#include "coop_world/w_clock_per.inc" /* (30/12, x219) */
 #include "coop_world/w_clock_rr.inc" /* (G12 27/12: RR's turntables and flamethrowers jumped, its package's clk) */
 #define COOP_WCN_CLK coop_lv28_wclk_rr_clk
 #include "coop_world/w_clock_net.inc"

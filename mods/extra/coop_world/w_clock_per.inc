@@ -1,0 +1,47 @@
+/* coop_world/w_clock_per.inc (30/12, x219): the mechanisms of WF, SSL and RR whose long gap is jumped, as RR's
+   turntables (w_clock_rr.inc), in their levels' overlays (their nets' packages' clk; nothing resident). A member back in
+   a level, its first one there for 90 s, had each of its mechanisms ~3 000 updates behind, replayed one after the other
+   at 48 a frame (COOP_WCLK_BUDGET), 2 s each: WF's five bars then its two Thwomps out of place for 12.9 s, RR's wings,
+   swings and arms for 14.9 s, SSL's Tox Boxes for 3.6 s (ph.py, l77lean; G12's thw.py saw WF's on l69, x85: a Thwomp's
+   dust on one console alone). Each here is a pure function of its tick (no rng, no player, all of its state put back at
+   each round's end), its whole rounds the same: its gap's jumped at its gate, its tick on, the rest replayed (under a
+   round). Their rounds, by their code and read on both consoles (per.py, 160 reads each):
+   WF: its bars that slide 2 x (50 moves + 15 - 1 of pause); its pushers 10 + 25 + 20 + 10 + 5 + 24, both sizes; its
+   turning platforms' angle 1 024 updates a turn, its turning bridge 1 122 (its stops with it).
+   RR: its two lifts 2 x (80 + 14); its wings 64 (m_frame << 10); its swings 256 (from 45 degrees at rest, + or - 4 a
+   frame of a frame); its arms' angle alone, at their speed: 512.
+   SSL: its Tox Boxes' moves, 8 updates a roll, 21 a stop: 24 rolls and 27 stops, 16 and 18, 16 and 19 (not one along a
+   path, m_move_kind 3, nor one knocked away: m_move_dir past 5). The net cannot copy those (COOP_WCLK_ASKW). */
+#if COOP_WCN_NUM == 7
+#define COOP_WCP_ROUND(a, p) ((p) == PROFILE_BK_TRANSBAR ? 128u : (u32)((p) - PROFILE_BK_DOSSUNBAR_L) < 2u ? 94u : \
+                              (p) == PROFILE_BK_UKISIMA ? 1024u : (p) == PROFILE_BK_ROTEBAR ? 1122u : 0u)
+#elif COOP_WCN_NUM == 28
+#define COOP_WCP_ROUND(a, p) ((p) == PROFILE_RC_HANE ? 64u : (p) == PROFILE_RC_BURANKO ? 256u : \
+                              (p) == PROFILE_RC_RIFT01 ? 188u : (p) == PROFILE_RC_GURUGURU ? 512u : 0u)
+#else
+#include "game/actors/enemy/tox_box.h"
+static u32 WCN(tox)(const daOnms_c *a) {
+    u32 k = a->m_move_kind;
+    return (u32)a->m_move_dir > 5u ? 0u : k == 0 ? 759u : k == 1 ? 506u : k == 2 ? 527u : 0u;
+}
+#define COOP_WCP_ROUND(a, p) ((p) == PROFILE_ONIMASU ? WCN(tox)((const daOnms_c *)(a)) : 0u)
+#endif
+#pragma push
+#pragma thumb on
+static s32 WCN(per_clk)(dActor_c *a, int op, s32 e, int n) {
+    u32 p = a->actor_id_value, r, t;
+    (void)n;
+    if (op == COOP_LV_CLK_SEE)
+        return 0;
+    r = COOP_WCP_ROUND(a, p);
+    if (r == 0 || op == COOP_LV_CLK_CAN)
+        return r != 0;
+    t = coop_wclk_tick(a);
+    if (t == 0 || e < (s32)r) /* (its first update not run yet: replayed first) */
+        return 0;
+    e -= (s32)((u32)e % r);
+    coop_wclk_tick_set(a, t + (u32)e);
+    return e;
+}
+#pragma pop
+#undef COOP_WCP_ROUND

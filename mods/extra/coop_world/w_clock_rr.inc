@@ -82,7 +82,7 @@ static s32 coop_lv28_wclk_rr_clk(dActor_c *a, int op, s32 e, int n) {
                                              : (u < COOP_WCLK_RR_FLAMES ? COOP_WCLK_RR_FLAMES - u : 0));
         COOP_WCLK_RRS(1, 1);
     } else {
-        return 0;
+        return coop_lv28_wclk_per_clk(a, op, e, n); /* (30/12, x219: its wings, swings, arms and lifts) */
     }
     coop_wclk_tick_set(a, coop_wclk_tick(a) + (u32)e);
     COOP_WCLK_RRS(2, e);

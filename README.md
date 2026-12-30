@@ -20,6 +20,9 @@ Found a bug? Please [report it](#report-a-bug).
 
 ## What's new in 1.4
 
+- The multiplayer is a native part of the game, rebuilt from its decompiled source
+  code: smoother on a bad connection, with far fewer bugs.
+- The USA game (Rev 1) has its own patch, and plays with the European one.
 - The consoles no longer wait for each other: each one plays its own player at
   full speed, and the level stays the same on every screen.
 - Only the player who starts a cutscene watches it. The others keep playing.
@@ -35,14 +38,18 @@ on the [Releases](../../releases) page.
 
 1. Dump your own cartridge, for example with a modded 3DS or DSi. No ROM is
    provided here, and none will be.
-2. It must be Super Mario 64 DS (Europe) (En,Fr,De,Es,It), code `ASMP` on the
-   label, SHA-1 `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`. Any other version, or
-   a trimmed dump, will not work.
-3. Download the `.xdelta` from the [latest release](../../releases/latest), under
-   *Assets*.
+2. It must be one of these two games. Any other version, or a trimmed dump, will
+   not work.
+   - Europe (En,Fr,De,Es,It), code `ASMP` on the label, SHA-1
+     `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`.
+   - USA, **Rev 1 only** (the first USA version, Rev 0, does not work), code
+     `ASME`, SHA-1 `7bf8a92b259e303899851034d85c531ccdc532e2`.
+3. Download the `.xdelta` of your game (`Europe` or `USA.Rev.1`) from the
+   [latest release](../../releases/latest), under *Assets*.
 4. Apply it to your dump, for example with
-   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). For v1.4.0 the
-   result's SHA-1 is `4b6f7bea1033d1a317f9560485ad69407cfdf62c`.
+   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). For v1.4.0 the result's SHA-1 is
+   `d78c40ef056d5f9df8da1ef1e9cd50b14f4e989c` (Europe) or
+   `238d69bc20704a529ecd2c698ff3a953d3e7c77f` (USA).
 5. Give the patched ROM a short name and keep that name: your save is stored
    under it.
 
@@ -130,7 +137,9 @@ seul château, une seule sauvegarde, en Wi-Fi local. Chacun a son personnage, sa
 caméra et sa carte. Les étoiles, les pièces, les portes et les casquettes
 comptent pour tout le monde.
 
-**Nouveautés de la 1.4 :** les consoles ne s'attendent plus, chacune fait jouer
+**Nouveautés de la 1.4 :** le multijoueur fait partie du jeu lui-même, reconstruit
+depuis son code source décompilé : plus fluide quand la connexion est mauvaise, et
+bien moins de bugs. Le jeu USA (Rev 1) a son patch et joue avec le jeu européen. Les consoles ne s'attendent plus, chacune fait jouer
 son joueur à pleine vitesse. Seul le joueur qui déclenche une cinématique la
 regarde. Tous les personnages peuvent aller jusqu'au dernier Bowser. Tous ceux qui
 le battent sont dans la fin, et Peach remercie chacun par son nom. **La 1.4.0 ne marche pas avec la
@@ -139,10 +148,13 @@ le battent sont dans la fin, et Peach remercie chacun par son nom. **La 1.4.0 ne
 **Installer**
 
 1. Dumpez votre propre cartouche. Aucune ROM n'est fournie ici.
-2. Il faut la version européenne (En,Fr,De,Es,It), code `ASMP` sur l'étiquette,
-   SHA-1 `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`.
-3. Téléchargez le `.xdelta` de la [dernière version](../../releases/latest) et
-   appliquez-le à votre dump avec
+2. Il faut un de ces deux jeux :
+   - Europe (En,Fr,De,Es,It), code `ASMP` sur l'étiquette, SHA-1
+     `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` ;
+   - USA, **Rev 1 seulement** (la première version USA, Rev 0, ne marche pas), code
+     `ASME`, SHA-1 `7bf8a92b259e303899851034d85c531ccdc532e2`.
+3. Téléchargez le `.xdelta` de votre jeu (`Europe` ou `USA.Rev.1`) dans la
+   [dernière version](../../releases/latest) et appliquez-le à votre dump avec
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/).
 4. Donnez un nom court au fichier et gardez-le : la sauvegarde porte ce nom.
 

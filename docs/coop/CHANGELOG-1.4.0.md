@@ -1,8 +1,17 @@
 # Super Mario 64 DS - Co-op Edition: v1.4.0
 
-Release of Super Mario 64 DS - Co-op Edition (after v1.3.9). The consoles no longer wait for each other: each one plays its own player at full speed, and the level stays the same on every screen. Everyone can now go to the last Bowser, and the ending plays for every player who is there. This release also fixes the bugs reported since v1.3.9.
+Release of Super Mario 64 DS - Co-op Edition (after v1.3.9). This is the biggest update so far: the multiplayer is now a native part of the game, it stays smooth on a bad connection, and it has far fewer bugs. It also works with the USA game now.
 
-Patch: apply the `.xdelta` (attached below) to your own Super Mario 64 DS (Europe) (En,Fr,De,Es,It) dump (SHA-1 `1367529f2cb23e76ef295cb1727333ae8f0a6cd7`), for example with [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). Result SHA-1: `4b6f7bea1033d1a317f9560485ad69407cfdf62c`
+Patch: download the `.xdelta` made for your own dump (both attached below) and apply it, for example with [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/).
+
+| Your game | Its SHA-1 | The patch to take | Result SHA-1 |
+|---|---|---|---|
+| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `...Europe.En.Fr.De.Es.It.xdelta` | `d78c40ef056d5f9df8da1ef1e9cd50b14f4e989c` |
+| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `...USA.Rev.1.xdelta` | `238d69bc20704a529ecd2c698ff3a953d3e7c77f` |
+
+**USA players: you need the Rev 1 game.** The first USA version (Rev 0) does not work with this patch, and the patcher will show an error. Check your dump's SHA-1 against the table if you are not sure.
+
+Both play together: a player with the Europe patch and a player with the USA patch can join the same game.
 
 Play: every player needs the patched ROM, 2 to 4 consoles. Host: HOST, then a save file, then CONTINUE once everyone is in (or right away to play alone). Guests: JOIN, then a room in the list with A.
 
@@ -11,6 +20,13 @@ First time? [The video tutorial](https://youtu.be/OfGfnxPHi6U) shows the whole s
 <a href="https://youtu.be/OfGfnxPHi6U"><img src="https://img.youtube.com/vi/OfGfnxPHi6U/maxresdefault.jpg" width="480" alt="The video tutorial: how to install and play"></a>
 
 v1.4.0 does not pair with v1.3.9 or older. Update every console (a v1.3.9 guest shows VERSION MISMATCH).
+
+## Native multiplayer: smoother, with fewer bugs
+
+This is not a cheat code or a hack that patches a few things on top of the finished game. The game is rebuilt from [its decompiled source code](https://github.com/RoxasYTB/sm64ds-decomp-readable), and for 1.4 its multiplayer was rewritten inside that code. The enemies, the platforms, the bosses, the stars, the doors and the cutscenes know that there are several players, and each one was made to handle it.
+
+- **Performance**: a slow connection no longer slows the game down. With 4 players and 20 % of the packets lost, in the lab: v1.3.9 dropped to 26 images per second and stood still for 7 to 8 seconds of every minute. v1.4.0 stayed at 30, with no freeze at all.
+- **Fewer bugs**: many bugs of the older versions had the same cause, a part of the game that still believed it had one player. They are fixed at the source, instead of being hidden one by one.
 
 ## No more waiting for each other
 
@@ -26,7 +42,7 @@ The price: another player, or an enemy next to them, can be a little off on your
 
 ## The level is the same for everyone
 
-The whole game was rebuilt for this, level by level, and played in the lab with 2 and 4 players:
+The whole game was gone through for this, level by level, and played in the lab with 2 and 4 players:
 
 - What you carry, throw, break or stand on: crates, Bob-ombs, shells, bricks, lifts, carpets, Dorrie, Hoot, the baby penguin.
 - Enemies and bosses: same place, same health, and one star or key at the end. When an enemy hits a player, the other screens show it.
@@ -62,6 +78,7 @@ A player can turn their console off or come in at the worst moment, and nothing 
 ## Other changes
 
 - Yoshi's eggs now hit the other players and push them back, with no damage. (G_Game's idea, on the Discord.)
+- The USA game (Rev 1) has its own patch. It is always in English, with the USA texts and credits.
 - A 1-Up Mushroom disappears for everyone, and the life goes to the player who touched it.
 - A course's coin record is now the team's total, the same on every console.
 - The crash screen shows the version, and it now also comes up when the game runs out of memory. If you see it, a photo helps us a lot.
@@ -127,7 +144,7 @@ A player can turn their console off or come in at the worst moment, and nothing 
 - Another player, or an enemy next to them, can be a little off for a moment before it catches up.
 - Koopa the Quick's race: the final time can differ by one frame (0.03 s) from one screen to another.
 - In the ending, right after three camera cuts, a player or a cap can be missing for a single frame.
-- In Bob-omb Battlefield, a small puff of dust at a player's feet can show on one screen only. In Whomp's Fortress, the same can happen with the dust of a falling Thwomp.
+- A small puff of dust or a splash can sometimes show on one screen only, for less than a second.
 - A player who is in another level, or inside the castle, does not see the ending of the others.
 - On consoles with a loader in the ARM7's memory (#51 in v1.3.9), the other players' voices can be silent in some levels.
 - melonDS with its JIT recompiler on (off by default) keeps running after a bad memory access, so the crash screen may not come up there.

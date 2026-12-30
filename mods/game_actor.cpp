@@ -975,11 +975,11 @@ dActor_c *dActor_c::spawn_number(const FxVec3 &pos, u32 value, bool pack_low_nib
                                 dActor_c *owner) {
     daObjNumber_c *number;
 
+    /* sm64ds-coop: a silver number past 5 is shown as 5. Its file has six pictures, 0 to 5, and btp_apply_frame stops
+       the game past them; two consoles can each keep the same star, so a set can count to 6 (BoB 3 2J, BOT-NAV, l77) */
     if (pack_low_nibble)
-        number =
-            static_cast<daObjNumber_c *>(spawn(ACTOR_ID_OBJ_NUMBER, (value & OBJ_NUMBER_VALUE_MASK) | OBJ_NUMBER_SHOWN_PARAM, pos, 0, m_area_id, -1));
-    else
-        number = static_cast<daObjNumber_c *>(spawn(ACTOR_ID_OBJ_NUMBER, value, pos, 0, m_area_id, -1));
+        value = (value > 5 ? 5 : value) | OBJ_NUMBER_SHOWN_PARAM;
+    number = static_cast<daObjNumber_c *>(spawn(ACTOR_ID_OBJ_NUMBER, value, pos, 0, m_area_id, -1));
 
     if (number == 0)
         return number;

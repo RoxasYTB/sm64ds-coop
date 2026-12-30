@@ -1082,11 +1082,12 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    16 more in both for l77's bytes before _dadd (the snow and the sand, the copies' dust in and
    out of view, the Bob-ombs' hop): 24 and 32.
    8 less in both for l78's (the walkers' dust shown at its decider's): 16 and 24.
-   l80's and l81's (the held players' pose, the USA mark): 4 less in the debug build alone: 12 and 24. */
+   l80's and l81's (the held players' pose, the USA mark): 4 less in the debug build alone: 12 and 24.
+   l82's (a beaten boss's death bit): 16 more in lean, 8 less in release: 28 and 16. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[28] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[16] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

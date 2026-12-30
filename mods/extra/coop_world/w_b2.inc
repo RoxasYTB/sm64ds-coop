@@ -119,6 +119,9 @@ struct CoopB2 {
     u8 age;             /* 29 (39) its snapshot's age, for its take */
     u8 knock;           /* 28 (38) his last knockback as its hit's console played it (B2_KNOCK: B2_KNOCK_ON, the HP it is
                                  for in bits 2-3; the Goomboss: its side, his direction (B2_KNOCK_*); 0: none came) */
+    u8 beatN;           /* 30 (40) (coop_b2_gone's count) */
+    s8 slot;            /* 31 (41) its star's marker on the map + 1 (0: none) */
+    u16 beat;           /* 32 (42) the boss seen with no HP left, its did + 1 (0: none) */
 };
 #define B2_SENT_INTRO      1
 #define B2_SENT_INTRO_END  2
@@ -296,7 +299,9 @@ typedef struct CoopB2Ops {
     void (*take)(dActor_c *a, CoopB2 *s, const u8 *d);      /* its place from its decider's snapshot (0: none) */
     u8 (*flags)(const dActor_c *a);                         /* its snapshot's flags (0: none) */
     void (*test)(dActor_c *a, CoopB2 *s, int part, int hp); /* (debug builds: the lab's test word, its hit to hp) */
+    u16 track; /* (x228) its star's marker on the map: its field's offset (0: a key, none) */
 } CoopB2Ops;
+#define B2_TRACK(T, f) ((u16)(u32)&((T *)0)->f)
 static CoopB2 *coop_b2_follow_with(dActor_c *a, CoopB2 *s, const CoopB2Ops *o) {
     CoopWid w;
     int k;
@@ -395,10 +400,38 @@ static void coop_b2_cine_put(dActor_c *a, const CoopB2 *s) {
         t |= COOP_CINE_NEAR;
     COOP_ACTOR_CINE(a) = (u8)((COOP_ACTOR_CINE(a) & COOP_CINE_HOLD) | t);
 }
+void death_table_set_bit(int id); /* (retail, stage_scene.cpp: the current level's death row) */
+/* (x228, 30/12) a boss beaten and gone: its death bit, that retail never sets (mark_for_destruction alone, its course
+   left with its star; the bullies' and the Boos' own words say theirs). A player back in the course before the star was
+   taken, or the first to join one who beat it alone, had it up again, whole, beside its star, at that console alone
+   (Luigi back 8 s after King Whomp's end, WF 1 2J, BOT-NAV on l81). Every B2_LOOK frames, in a session or alone: its
+   defeat's talk and end outlast that; a level left in the fight has it with its HP, nothing set */
+static void coop_b2_gone(CoopB2 *s, const CoopB2Ops *o) {
+    dActor_c *a = 0;
+    if ((++s->beatN & (B2_LOOK - 1)) != 0)
+        return;
+    while ((a = dActor_c::find_with_actor_id(o->profile, a)) != 0 && a->m_death_table_id < 0)
+        ; /* (an Eyerok hand: its body's) */
+    if (a != 0 && !a->should_be_killed) {
+        s->beat = o->hp(a, 0) == 0 || (o->hp(a, 1) == 0 && o->hp(a, 2) == 0) ? (u16)(a->m_death_table_id + 1) : 0;
+        s->slot = o->track != 0 ? (s8)(*((s8 *)a + o->track) + 1) : 0;
+    } else {
+        if (s->beat != 0)
+            death_table_set_bit(s->beat - 1);
+        else if (s->slot > 0) { /* (a newcomer's, gone by that bit, not beaten here: its marker with it, else a second
+                                   star on the map beside the one out) */
+            s->slot--;
+            g_players[0]->untrack_star(s->slot);
+        }
+        s->beat = 0;
+        s->slot = 0;
+    }
+}
 /* each frame, from its level's frame hook (after the core's, before the stage runs) */
 static void coop_b2_frame_with(CoopB2 *s, const CoopB2Ops *o) {
     dActor_c *a;
     int part;
+    coop_b2_gone(s, o);
     if (!coop_world_on()) {
         s->kind = 0;
         return;
@@ -949,7 +982,8 @@ static CoopWorldDyn s_lv06_b2_dyn[] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
 static CoopLvTab s_lv06_b2_tab = {s_lv06_b2_dyn};
 static CoopB2Ops s_lv06_b2_ops = {PROFILE_BOMBKING, B2_KBO, 1, coop_lv06_b2_hp, coop_lv06_b2_step, coop_lv06_b2_down,
-                               coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test)};
+                               coop_lv06_b2_event, coop_lv06_b2_take, coop_lv06_b2_flags, B2_TEST(coop_lv06_b2_test),
+                               B2_TRACK(daBombking_c, m_star_tracked)};
 #undef B2_TAB
 #define B2_TAB &s_lv06_b2_tab
 /* (x113) the last other member gone (no session: coop_b2_frame_with goes at once, no step), our first frame alone:
@@ -1284,7 +1318,8 @@ static void coop_lv07_b2_fw(CoopB2 *s, const CoopB2Ops *o) {
 #pragma section coop_ov094 end
 #pragma section coop_lv07 begin
 static CoopB2Ops s_lv07_b2_ops = {PROFILE_BATANKING, B2_KW, 1, coop_lv07_b2_hp, coop_lv07_b2_step, coop_lv07_b2_down,
-                               coop_lv07_b2_event, coop_lv07_b2_take, coop_lv07_b2_flags, B2_TEST(coop_lv07_b2_test)};
+                               coop_lv07_b2_event, coop_lv07_b2_take, coop_lv07_b2_flags, B2_TEST(coop_lv07_b2_test),
+                               B2_TRACK(daBtn_c, m_track_star_id)};
 B2_LEVEL_FW(07, SUBLEVEL_BATTAN_KING_MAP, PROFILE_BATANKING, s_lv07_b2_ops, coop_lv07_b2_fw)
 #pragma section coop_lv07 end
 #endif /* B2_KINGS & 2 */
@@ -1517,7 +1552,8 @@ static void coop_lv17_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 }
 #endif
 static CoopB2Ops s_lv17_b2_ops = {PROFILE_IWANTE, B2_EYE, 1, coop_lv17_b2_hp, coop_lv17_b2_step, coop_lv17_b2_down,
-                               coop_lv17_b2_event, coop_lv17_b2_take, coop_lv17_b2_flags, B2_TEST(coop_lv17_b2_test)};
+                               coop_lv17_b2_event, coop_lv17_b2_take, coop_lv17_b2_flags, B2_TEST(coop_lv17_b2_test),
+                               B2_TRACK(daIwante_c, m_star_tracked)};
 B2_LEVEL(17, SUBLEVEL_DESERT_PY, PROFILE_IWANTE, s_lv17_b2_ops)
 #pragma section coop_lv17 end
 
@@ -1723,7 +1759,8 @@ static void coop_lv26_b2_test(dActor_c *a, CoopB2 *s, int part, int hp) {
 }
 #endif
 static CoopB2Ops s_lv26_b2_ops = {PROFILE_HANACHAN, B2_WIG, 1, coop_lv26_b2_hp, coop_lv26_b2_step, coop_lv26_b2_down,
-                               coop_lv26_b2_event, coop_lv26_b2_take, coop_lv26_b2_flags, B2_TEST(coop_lv26_b2_test)};
+                               coop_lv26_b2_event, coop_lv26_b2_take, coop_lv26_b2_flags, B2_TEST(coop_lv26_b2_test),
+                               B2_TRACK(daHanachan_c, m_star_track_id)};
 extern "C" int coop_b2_peer_here(void); /* (boss_arena.inc: in this overlay too) */
 /* its call held too while our session here is not on yet (or its follow not begun), another console's player here
    on our star (its control part), B2_HOLD_MAX at most (s->hold2: its follow clears it); coop_b2_wig's wait then (its

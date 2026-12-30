@@ -6,8 +6,8 @@ Patch: download the `.xdelta` made for your own dump (both attached below) and a
 
 | Your game | Its SHA-1 | The patch to take | Result SHA-1 |
 |---|---|---|---|
-| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `...Europe.En.Fr.De.Es.It.xdelta` | `d78c40ef056d5f9df8da1ef1e9cd50b14f4e989c` |
-| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `...USA.Rev.1.xdelta` | `238d69bc20704a529ecd2c698ff3a953d3e7c77f` |
+| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `...Europe.En.Fr.De.Es.It.xdelta` | `a4d45988886324c83cbaba8ef6c9005277514a1d` |
+| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `...USA.Rev.1.xdelta` | `ab6fa2e1d633411f2e86c4d9b629930261def6d6` |
 
 **USA players: you need the Rev 1 game.** The first USA version (Rev 0) does not work with this patch, and the patcher will show an error. Check your dump's SHA-1 against the table if you are not sure.
 
@@ -119,6 +119,7 @@ A player can turn their console off or come in at the worst moment, and nothing 
 - **The other players' dust, splashes, bubbles and hit stars** were missing on your screen. Now you see them, where the player is.
 - **Tick Tock Clock**: two players who jumped in at different clock speeds each kept their own. Now everyone uses the first player's.
 - **Koopa the Quick's race**: a player who came in after the start had their own clock, late, and each clock stopped on its own. Now there is one clock for everyone: a newcomer sees the right time and hears the race music, and the first player at the flag stops it.
+- **A beaten boss came back**: a player who came into the level after a boss was beaten found him alive again, on their screen only. Now he stays beaten for everyone.
 - **Stuck in a Chuckya's hands** (reported on the Discord): the grab now always ends, on every screen.
 - **Wario's throw near a wall** (reported on the Discord): the other player could end up in the void. Now they land by the wall.
 - **Hoot in Tall, Tall Mountain**: the other console saw his passenger fly alone. Now it sees Hoot too.

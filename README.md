@@ -48,8 +48,8 @@ on the [Releases](../../releases) page.
    [latest release](../../releases/latest), under *Assets*.
 4. Apply it to your dump, for example with
    [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). For v1.4.0 the result's SHA-1 is
-   `d78c40ef056d5f9df8da1ef1e9cd50b14f4e989c` (Europe) or
-   `238d69bc20704a529ecd2c698ff3a953d3e7c77f` (USA).
+   `a4d45988886324c83cbaba8ef6c9005277514a1d` (Europe) or
+   `ab6fa2e1d633411f2e86c4d9b629930261def6d6` (USA).
 5. Give the patched ROM a short name and keep that name: your save is stored
    under it.
 

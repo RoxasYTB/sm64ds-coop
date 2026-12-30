@@ -66,6 +66,7 @@ extern "C" void sound_set_range2(void);
 #define B2_KNOCK_DIR  2 /* his m_direction +1 (else -1) */
 #define B2_KNOCK_ON   0x80 /* (CoopB2.knock: one came; bits 2-3 the HP it is for) */
 #define B2_STOP    0xb5 /* the Wiggler's stop where its head hurt a player, its console's: arg[1] its HP (m_health - 1) */
+#define B2_STEP    0xb6 /* (x220) King Whomp's step at his decider: arg[1] his walk's frame there */
 #define B2_HURT_HIT   0
 #define B2_HURT_RESET 1 /* (King Bob-omb at home, alone long enough: retail's full HP back, the authority's) */
 #define B2_TALK_INTRO  1
@@ -994,6 +995,15 @@ static void coop_b2_kw(daBtn_c *b, CoopB2 *s) {
     if (!coop_world_decides((const dActor_c *)b) && b->m_state == B2_KW_KING_WALKING &&
         b->m_front_dist < B2_KW_NEAR && b->m_state_timer > B2_KW_WARM)
         b->m_state_timer = B2_KW_WARM; /* (behavior counts it after his update: 30 there, no chase) */
+    /* (x220, 30/12) his steps (sound, quake, dust) his decider's, a copy's at its word (coop_b2_kw_event), none of its
+       own: 2 frames on of him (x213), it took one he never did, his lean begun right before it (178 at Luigi's alone,
+       0.73 s, WF 1 2J, BOT-NAV, l77). m_step_played: 2 told, or a copy's (retail asks 0 or not) */
+    if (b->m_state == B2_KW_KING_WALKING) {
+        if (b->m_step_played == 1 && coop_world_decides((const dActor_c *)b))
+            coop_b2_send(s->wid, B2_STEP, (u8)(b->m_anm_model.curr_frame >> 12), 0, 0);
+        if (b->m_step_played == 1 || !coop_world_decides((const dActor_c *)b))
+            b->m_step_played = 2;
+    }
     /* (x52) his lean's first word out now, first in our record, not at the scan's turn of WF's actors (its 14 frames
        could pass by: its copies' falls began from a late one): theirs 2 frames after his (coop_lv07_b2_take) */
     if (b->m_state == B2_KW_LEANING_IN && s->st != B2_KW_LEANING_IN && coop_world_decides((const dActor_c *)b)) {
@@ -1066,6 +1076,19 @@ static void coop_b2_kw_force(daBtn_c *b, CoopB2 *s, int hp, int aid) {
     B2ST(4);
 }
 static void coop_b2_kw_event(daBtn_c *b, CoopB2 *s, const CoopWorldEv *e) {
+    if (e->arg[0] == B2_STEP) { /* (x220) as his walk plays it there, whatever ours is at now (his lean) */
+        BCAFile *f = b->m_anm_model.file;
+        s32 c = b->m_anm_model.curr_frame, h = b->m_horz_speed;
+        b->m_anm_model.file = (BCAFile *)g_battan_king_walk_animation_file.file_ptr;
+        b->m_anm_model.curr_frame = e->arg[1] < 15 ? 0 : 0x1e << 12; /* (BTN_WALK_HALT_*: its foot) */
+        b->m_step_played = 0;
+        b->play_sfx_from_pound_animation();
+        b->m_step_played = 2;
+        b->m_anm_model.file = f;
+        b->m_anm_model.curr_frame = c;
+        b->m_horz_speed = h;
+        return;
+    }
     if (e->arg[0] != B2_TALK)
         return;
     if (e->arg[2] == 1) {

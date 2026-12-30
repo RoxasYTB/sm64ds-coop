@@ -825,6 +825,8 @@ extern "C" void coop_wclk_frame(void) {
 #define COOP_WCN_LV 35
 #define COOP_WCN_NUM 35
 #pragma section coop_lv35 begin
+#include "coop_world/w_clock_per.inc" /* (30/12, x219: its mechanisms' whole rounds jumped) */
+#define COOP_WCN_CLK coop_lv35_wclk_per_clk
 #include "coop_world/w_clock_net.inc"
 #pragma section coop_lv35 end
 #undef COOP_WCN_LV

@@ -240,6 +240,7 @@ extern "C" void coop_w_walker_ev(dActor_c *a, const CoopWorldEv *e) {
         coop_w_dust_make(a, e->arg[1], e->arg + 2);
 }
 #pragma pop
+extern "C" int coop_fx_hid_swap(int v); /* (coop_native/shadows_fx.inc) */
 #pragma push
 #pragma thumb off /* (the B of mods/game_actor.cpp's asm lands on it: tools/arm_only.txt) */
 extern "C" void coop_dust(dActor_c *a, bool ray, int huge) {
@@ -254,6 +255,8 @@ extern "C" void coop_dust(dActor_c *a, bool ray, int huge) {
         g[0] = COOP_WWALK_DUST;
         g[1] = (u8)how;
         coop_w_ev(COOP_WEV_CLASS, w, g);
+        coop_fx_hid_swap(0); /* (x221, 30/12) shown there wherever they look: here too, its update hidden (out of our
+            view, coop_fx_hide): a Goomba's at Luigi's alone, 0.7 s, BoB 4 2J. (Off till its update's end) */
     }
     coop_w_dust_make(a, how, g + 2); /* (ours at that place too, to the unit) */
 }

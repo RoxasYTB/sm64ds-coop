@@ -10,14 +10,21 @@
    turning platforms' angle 1 024 updates a turn, its turning bridge 1 122 (its stops with it).
    RR: its two lifts 2 x (80 + 14); its wings 64 (m_frame << 10); its swings 256 (from 45 degrees at rest, + or - 4 a
    frame of a frame); its arms' angle alone, at their speed: 512.
+   The Dark World (10.5 s, its flames 60 on, 60 off).
    SSL: its Tox Boxes' moves, 8 updates a roll, 21 a stop: 24 rolls and 27 stops, 16 and 18, 16 and 19 (not one along a
    path, m_move_kind 3, nor one knocked away: m_move_dir past 5). The net cannot copy those (COOP_WCLK_ASKW). */
+#define WCN_P(lv, x) coop_lv##lv##_wclk_##x /* (w_clock_net.inc's, included next: its own again there) */
+#define WCN_Q(lv, x) WCN_P(lv, x)
+#define WCN(x) WCN_Q(COOP_WCN_LV, x)
 #if COOP_WCN_NUM == 7
 #define COOP_WCP_ROUND(a, p) ((p) == PROFILE_BK_TRANSBAR ? 128u : (u32)((p) - PROFILE_BK_DOSSUNBAR_L) < 2u ? 94u : \
                               (p) == PROFILE_BK_UKISIMA ? 1024u : (p) == PROFILE_BK_ROTEBAR ? 1122u : 0u)
 #elif COOP_WCN_NUM == 28
 #define COOP_WCP_ROUND(a, p) ((p) == PROFILE_RC_HANE ? 64u : (p) == PROFILE_RC_BURANKO ? 256u : \
                               (p) == PROFILE_RC_RIFT01 ? 188u : (p) == PROFILE_RC_GURUGURU ? 512u : 0u)
+#elif COOP_WCN_NUM == 35
+#define COOP_WCP_ROUND(a, p) ((p) == PROFILE_KM1_UKISHIMA ? 240u : (p) == PROFILE_KM1_KURUMAJIKU ? 256u : \
+                              (p) == PROFILE_KM1_DERU ? 166u : (p) == PROFILE_OBJ_FLAMETHROWER ? 120u : 0u)
 #else
 #include "game/actors/enemy/tox_box.h"
 static u32 WCN(tox)(const daOnms_c *a) {
@@ -45,3 +52,6 @@ static s32 WCN(per_clk)(dActor_c *a, int op, s32 e, int n) {
 }
 #pragma pop
 #undef COOP_WCP_ROUND
+#undef WCN
+#undef WCN_P
+#undef WCN_Q

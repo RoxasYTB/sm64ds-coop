@@ -1073,12 +1073,14 @@ extern "C" void coop_pace_perf(s32 F, int held, u32 late) {
    dead's star switch, the lobby's code out of the resident): 28 and 4.
    16 less in lean and 16 more in release for l72's 80 bytes more before _dadd (WP-C's Dire, Dire Docks as its members
    loaded it, WP-B3's Boos as a member comes, no butterfly in Tall, Tall Mountain): 12 and 20.
+   12 more in both for l73's bytes before _dadd (the Chain Chomp's try by its pounder's player, the slides down a
+   pole and the wings heard at the copies): 24 and 32.
    When the extras' text or rodata change, the release's xMAP against the last one
    tells the bytes: (32 - the math library's shift mod 32) mod 32. */
 #if COOP_NOLS && COOP_DEBUG
-extern "C" const u8 coop_layout_pad[12] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[24] = {'p', 'a', 'd'};
 #elif COOP_NOLS
-extern "C" const u8 coop_layout_pad[20] = {'p', 'a', 'd'};
+extern "C" const u8 coop_layout_pad[32] = {'p', 'a', 'd'};
 #else
 extern "C" const u8 coop_layout_pad[4] = {'p', 'a', 'd'};
 #endif

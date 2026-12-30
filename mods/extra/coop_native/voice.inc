@@ -216,7 +216,9 @@ void coop_voice_group(void *g) {
    Told in our record's 4X (four_sessions.inc), each copy plays them there at its place, in its character's voice
    (nols.inc's coop_nols_snd). Left on their calls, the copies' echoes making them already: the pound's
    (wbt_interface.cpp), the dive's splash and Yoshi's wake (actor_fixes.inc), a stomp's and a hit's on a player
-   (w_g7b.inc). Not told yet: a pole's slide and the wings' loops (with a pitch). Solo and VS: only played, as before */
+   (w_g7b.inc). And sound_keep_looping_at_with_pitch (a pole's or a tree's slide, the wings, by their pitch):
+   wbt_interface.cpp's coop_lpp, in that unit's pad.
+   Solo and VS: only played, as before */
 extern "C" u32 _ZN5Audio15play_char_voiceEjjRK6FxVec3(u32 character, u32 voice, const FxVec3 *pos); /* (their names in */
 extern "C" void _ZN5Audio10play_bank0EjRK6FxVec3(u32 id, const FxVec3 *pos);                        /*  the link) */
 #pragma push

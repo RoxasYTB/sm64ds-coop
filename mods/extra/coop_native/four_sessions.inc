@@ -195,8 +195,10 @@ extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
         x->cmdLast = (s16)n->sw;
         {   /* (x179) its loop this frame (226-241, 0 none), told in 4 records at least from its start: a skid of 1 to 3
                frames heard at its copies too, its start there though its state be over when its record comes, a
-               record passed over (their newest played) losing none of it */
-            u32 l = n->lp;
+               record passed over (their newest played) losing none of it. Its byte only: the slips 226-241, the
+               loops with a pitch 260-263 as 4-7 (the wings, a tree's slide, a pole's), their pitch / 8 in cmd[3]
+               (a pole's falls 4 a frame from 0: -1024, its byte's end, 8 s down it) */
+            u32 l = (u8)n->lp;
             if (l != 0 && l != n->ll)
                 n->lh = 4;
             if (n->lh != 0) {
@@ -206,6 +208,7 @@ extern "C" void coop_sync_link_step_4_x(CoopLinkStep4X *x) {
             }
             n->ll = (u8)l;
             x->cmd[2] = (u8)l;
+            x->cmd[3] = (u8)(n->lq >> 3);
         }
         n->se = 0;
         n->vo = 0;

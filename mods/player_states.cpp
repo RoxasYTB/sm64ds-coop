@@ -1308,6 +1308,7 @@ extern "C" u32 coop_vo(u32 character, u32 voice, const FxVec3 &pos); /* sm64ds-c
 extern "C" void coop_b0(u32 id, const FxVec3 &pos); /* sm64ds-coop (x137): Audio::play_bank0, ours told (coop_native/voice.inc) */
 extern "C" void coop_b0p(int arc, int id, const FxVec3 *pos, int pitch); /* (x137) sound_play_at_with_pitch: the steps */
 extern "C" int coop_lps(int h, int arc, int id, const FxVec3 *pos, int scale, short fade); /* (x137) sound_keep_looping_at_scaled: its slips */
+extern "C" int coop_lpp(int h, int arc, int id, int vol, int pitch, const FxVec3 *pos, short fade); /* sound_keep_looping_at_with_pitch: a pole's slide, the wings */
 
 
 class dFdColor_c;
@@ -8599,7 +8600,7 @@ int daPly_c::play_climb_slide_sound() {
     int code = NCS_SE_PL_POLEDOWN;
     if (m_climb_clsn->flags & DCC_TREE) /* a tree */
         code = NCS_SE_PL_TREE_DOWN;
-    int r = sound_keep_looping_at_with_pitch(m_looping_sound_handle, 0, code, 3, v, &m_cam_space_pos, 0);
+    int r = coop_lpp(m_looping_sound_handle, 0, code, 3, v, &m_cam_space_pos, 0);
     m_looping_sound_handle = r;
     return r;
 }
@@ -18676,7 +18677,7 @@ int daPly_c::st_fly_main() {
         if (r1 >= FLY_LOOP_PITCH_MAX) {
             r1 = FLY_LOOP_PITCH_MAX;
         }
-        m_looping_sound_handle = sound_keep_looping_at_with_pitch(m_looping_sound_handle, 0, NCS_SE_PL_FLY_LV, 3, r1, &m_cam_space_pos, 0);
+        m_looping_sound_handle = coop_lpp(m_looping_sound_handle, 0, NCS_SE_PL_FLY_LV, 3, r1, &m_cam_space_pos, 0);
     }
     advance_anims();
     return 1;

@@ -17,7 +17,8 @@
    decider, below. */
 #define COOP_WCLK_FIX    32   /* corrections due at once (s_wc.shift's bits: 32 at most; a newcomer's burst, below) */
 #define COOP_WCLK_RUNS   48   /* an actor's extra updates a frame */
-#define COOP_WCLK_BUDGET 48   /* every actor's a frame: the ones in this console's view first (coop_wclk_fix) */
+#define COOP_WCLK_BUDGET 96   /* every actor's a frame: the ones in this console's view first (coop_wclk_fix). 48 till l78:
+                                 TTC's unseen ones 11.7 s out of phase after 4 minutes away (x222) */
 #define COOP_WCLK_HRUNS  240  /* an actor in view's a frame while the fade in waits (g_coop_fade_hold): as many as
                                  coop_native/clock.inc's time for them allows (COOP_WCLK_HOLD_T) */
 #define COOP_WCLK_TRANS  60   /* frames (2 s): a snapshot older than this, or of another session frame's count, is dropped */

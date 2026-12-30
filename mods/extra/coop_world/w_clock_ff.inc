@@ -238,8 +238,16 @@ static s32 coop_wclk_ff_jump(dActor_c *a, CoopWClkFf *c, s32 e) {
    jump, if seen twice); GATE, after coop_wclk_fix: one begun from
    COOP_WCLK_FF_MIN on, given up below half of it, its jump (its update
    follows); CAN, 1: the random band is not ours. The updates jumped */
+#pragma push
+#undef COOP_WCN_LV
+#define COOP_WCN_LV 27
+#include "coop_world/w_clock_dsn.inc"
+#undef COOP_WCN_LV
+#pragma pop
 static s32 coop_lv27_wclk_ff_clk(dActor_c *a, int op, s32 e, int n) {
     CoopWClkFf *c;
+    if (a->actor_id_value == PROFILE_DOSUN)
+        return coop_lv27_wclk_dsn_clk(a, op, e); /* (x222: its own, in the random band too) */
     if (!COOP_WCLK_FF_PROF(a))
         return 0;
     if (op == COOP_LV_CLK_CAN)

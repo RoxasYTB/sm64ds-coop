@@ -44,11 +44,18 @@ static u32 WCN(tox)(const daOnms_c *a) {
 }
 #define COOP_WCP_ROUND(a, p) ((p) == PROFILE_ONIMASU ? WCN(tox)((const daOnms_c *)(a)) : 0u)
 #endif
+#if COOP_WCN_NUM == 7
+#include "coop_world/w_clock_dsn.inc"
+#endif
 #pragma push
 #pragma thumb on
 static s32 WCN(per_clk)(dActor_c *a, int op, s32 e, int n) {
     u32 p = a->actor_id_value, r, t;
     (void)n;
+#if COOP_WCN_NUM == 7
+    if (p == PROFILE_DOSUN)
+        return WCN(dsn_clk)(a, op, e); /* (x222) */
+#endif
     if (op == COOP_LV_CLK_SEE)
         return 0;
 #ifdef COOP_WCP_TURN

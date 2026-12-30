@@ -585,6 +585,17 @@ static void coop_b2_kbo_force(daBombking_c *k, CoopB2 *s, int hp) {
 /* his Bob-ombs: his decider's King's alone, every console's (s_lv06_b2_dyn, G5 29/12, x39; each console's King
    threw his own before, at its nearest player). A blast is his hit at the console that decides its Bob-omb only:
    one hit a blast (retail's check_knockback_hit takes any) */
+/* (x223, 30/12) his heavy landing (boss dust, 27) seen in his update just before: at the end of a throw (tick_thrown,
+   gone on to his next state in the same update), off the summit and at his bounce there, home again */
+#define B2_KBO_DUST_T 45 /* frames (1.5 s): one of ours as recent is the same landing's */
+static int coop_b2_kbo_landed(const daBombking_c *k, const CoopB2 *s, int st) {
+    int sub = k->m_action_step;
+    if (s->st == B2_KST_THROWN && s->sub == B2_KBO_FLY)
+        return st == B2_KST_THROWN ? sub == B2_KBO_LANDED : B2_KBO_IN(st, B2_KM(DAMAGED) | B2_KM(DEFEATED) | B2_KM(BOUNCE));
+    if (st == B2_KST_BOUNCE)
+        return s->st != B2_KST_BOUNCE || s->sub != sub;
+    return st == B2_KST_RETURN_HOME && s->st == B2_KST_RETURN_HOME && sub == B2_KBO_HOME_LANDED && s->sub != sub;
+}
 static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     daBombking_c *k = (daBombking_c *)a;
     u8 me = (u8)coop_world_me();
@@ -592,6 +603,15 @@ static void coop_lv06_b2_step(dActor_c *a, CoopB2 *s) {
     int st = coop_b2_kbo_st(k);
     int fly = st == B2_KST_THROWN && k->m_action_step == B2_KBO_FLY;
     int i;
+    /* (x223) told by his decider; a copy with none of its own by then (its verdict first, its state put on by our code
+       past its landing) makes it at that word (coop_lv06_b2_event): at Mario's alone, 0.63 s (BoB 4 2J, l78) */
+    if (s->hold2 != 0)
+        s->hold2--;
+    if (coop_b2_kbo_landed(k, s, st)) {
+        s->hold2 = B2_KBO_DUST_T;
+        if (coop_world_decides(a))
+            coop_b2_send(s->wid, B2_STEP, 0, 0, 0);
+    }
     if ((k->m_hurt_clsn.hit_flags & DCC_EXPLOSION) && k->m_hurt_clsn.other_owner != 0) {
         dActor_c *b = dActor_c::find_with_id(k->m_hurt_clsn.other_owner);
         if (b != 0 && b->actor_id_value == PROFILE_BOMBHEI && !coop_world_decides(b)) {
@@ -757,6 +777,13 @@ static void coop_lv06_b2_event(dActor_c *a, CoopB2 *s, const CoopWorldEv *e, daP
             s->knock = 0;
             if (k->m_health < hp)
                 k->m_health = hp;
+        }
+        return;
+    }
+    if (e->arg[0] == B2_STEP) { /* (x223) */
+        if (s->hold2 == 0 && !(st == B2_KST_THROWN && k->m_action_step == B2_KBO_FLY)) { /* (in the air: his own to come) */
+            s->hold2 = B2_KBO_DUST_T;
+            k->spawn_boss_landing_dust_here(1);
         }
         return;
     }

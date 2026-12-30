@@ -1720,6 +1720,9 @@ int coop_puppet_behavior(daPly_c *p) {
             coop_echo_stuck(p, pm->aid, t); /* (its burst in and out of the snow or the sand) */
             coop_echo_leaves(p, t); /* (its leaves down a tree) */
             e = s_echo; /* (its owner's, again) */
+            s_fx_hid = 0; /* (30/12, x217) these by its owner's word wherever our camera looks (coop_fx_hide's off, till its
+                update's end): a copy out of it came into view with none of its run's dust, 1.5 s with our own player
+                thrown (BoB 4 2J, 218, BOT-NAV, l75 and l76) */
             /* (where its owner made them, its truth's place: the same on every console. Not its copy's, each its own
                lead: BoB 2 4P, Wario's puff around his copy at Luigi's, his copy ahead at Yoshi's, x22) */
             if (e & COOP_FXEV_DUST) {

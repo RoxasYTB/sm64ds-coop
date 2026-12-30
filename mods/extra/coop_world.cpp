@@ -35,6 +35,7 @@ u32 g_coop_world_st[16];
 
 #define COOP_WQ 16           /* events kept until every member has them */
 #define COOP_WMAGIC 0x57     /* 'W' */
+#define COOP_WMID 0x40       /* (x205) blk[12]: its events are not our queue's first */
 #define COOP_WHDR 17         /* the block's header (coop_world_out) */
 #define COOP_WSCAN 40        /* actors looked at a frame (owners, snapshots) */
 #define COOP_WNEAR 3000      /* units: an object this near another player is sent */
@@ -813,10 +814,9 @@ extern "C" void coop_world_frame(const CoopWorldSes *s) {
    member, bits 4-5: its aid) | 13-16 the next seq we want of each aid |
    17.. events (type, wid, its args), then snapshots (wid, len, bytes) */
 static u8 s_wstarve; /* (coop_world_out's blocks in a row with a snapshot picked, none out) */
-static u16 s_wqk; /* (x35 bis) the queue our last block's events came from: its first seq | its length << 8 (0xffff: none) */
+static u8 s_wnx, s_wev; /* (x205) the seq our next block's events start at; 1: our last block had some */
 extern "C" void coop_world_out(u8 *blk) {
-    int pos = COOP_WHDR, ne = 0, ns = 0, k, lim = COOP_WORLD_BLK;
-    u32 qk = (u32)s_w.q0 | (u32)s_w.qn << 8;
+    int pos = COOP_WHDR, ne = 0, ns = 0, k, lim = COOP_WORLD_BLK, o = (u8)(s_wnx - s_w.q0);
     const daPly_c *p = g_players[0];
     /* (WP-K 29/12, x35) the events first, the room all theirs: a birth's SPAWN and PLACE, 11 o each, sent again till
        acked (2 blocks), left no snapshot of ours out for 3 to 15 blocks at each break of a brick (its 3 coins, its
@@ -825,14 +825,17 @@ extern "C" void coop_world_out(u8 *blk) {
        After COOP_WSTARVE such blocks, the first pick's room kept: the events' tail a block later, their order kept */
     if (s_wstarve >= COOP_WSTARVE)
         lim -= s_w.snapLen[0];
-    /* (WP-K 29/12, x35 bis) the queue as our last block sent it, its events in it: none in this one, its room the
-       snapshots'. Each one went again in every block till acked (the link's way and back, 3 to 6 frames), a burst's
-       head taking all the room: a brick's break (its K_HIT, its 3 coins' SPAWN and PLACE, its KILL: 82 o, 3 blocks'
-       room) queued up to 0.9 s on asus, longer on Cassandra, one snapshot of ours out in COOP_WSTARVE + 1 blocks. A coin
-       that rolled off the ledge here stood on it there, 1 231 apart for 2.43 s (BOT-NAV's bob.4 2J, l66lean). Sent
-       every other block till acked now: none later (an ack or a new one sends at once), a lost block's a block later */
-    if (s_wqk == qk)
-        lim = 0;
+    /* (30/12, x205; WP-K's x35 bis before it) each block goes on from where the last one's events ended, not from the
+       queue's head again till every member had acked it: a block's room is one coin's (its TAKE, its RED, its KILL: 22
+       o of 29), and a head waited for its ack, 3 to 9 frames, before the next one's. 8 coins in a row at 4 players
+       came 2.5 s late (BoB 6), a brick's break 2.3 s (BoB 4), and all that waited behind: the King's knockback, a
+       Bob-omb's blast. Once all are out: a block with none, its room the snapshots', then from the head again (a lost
+       block's: what came after it was not taken there, its seq not the one wanted) */
+    if (o >= s_w.qn) {
+        if (o == s_w.qn && s_wev)
+            lim = 0;
+        o = 0;
+    }
     MI_CpuClear8(blk, COOP_WORLD_BLK);
     blk[0] = COOP_WMAGIC;
     blk[1] = s_w.s.ch;
@@ -840,8 +843,7 @@ extern "C" void coop_world_out(u8 *blk) {
     coop_w_put16(blk + 4, (u32)s_w.clock);
     coop_w_put16(blk + 6, coop_world_pkg_floor()); /* (what our player stands on: classes.inc, G6) */
     coop_w_put16(blk + 8, p != 0 ? coop_world_wid(p->m_held_obj) : COOP_WID_NONE);
-    blk[10] = s_w.q0;
-    for (k = 0; k < s_w.qn && ne < 15; k++) {
+    for (k = o; k < s_w.qn && ne < 15; k++) {
         const CoopWorldEv *e = &s_w.q[(s_w.qh + k) % COOP_WQ];
         int n = s_wev_len[e->type];
         if (pos + 3 + n > lim)
@@ -853,7 +855,12 @@ extern "C" void coop_world_out(u8 *blk) {
         ne++;
         ST(1);
     }
-    s_wqk = (u16)(ne != 0 ? qk : 0xffff); /* (x35 bis) */
+    if (ne == 0)
+        o = 0; /* (none: the head's seq, as a queue that dropped its oldest tells it) */
+    blk[10] = (u8)(s_w.q0 + o);
+    s_wev = (u8)(ne != 0);
+    if (ne != 0 || lim == 0)
+        s_wnx = (u8)(s_w.q0 + o + ne);
     k = coop_world_pkg_ride_out(blk + pos, COOP_WORLD_BLK - pos); /* (our player's place on it, the first snapshot: G6) */
     if (k > 0 && pos + k <= COOP_WORLD_BLK) {
         pos += k;
@@ -895,8 +902,9 @@ extern "C" void coop_world_out(u8 *blk) {
         ns++;
     }
     blk[11] = (u8)(ne | ns << 4);
-    blk[12] = (u8)(s_w.wantOk | (s_w.auth < 4 && s_w.authMask != 0xff ? 0x80 | s_w.auth << 4 : 0)); /* (and our
-                 pick once made knowing every member: bit 7, the aid in bits 4-5) */
+    blk[12] = (u8)(s_w.wantOk | (s_w.auth < 4 && s_w.authMask != 0xff ? 0x80 | s_w.auth << 4 : 0) |
+                   (o != 0 ? COOP_WMID : 0)); /* (and our
+                 pick once made knowing every member: bit 7, the aid in bits 4-5; bit 6: COOP_WMID) */
     for (k = 0; k < 4; k++)
         blk[13 + k] = s_w.want[k];
 }
@@ -997,7 +1005,7 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
             members in the level about COOP_WAUTH_TIE frames apart, each comparing its own count now with
             the other's of a record before. Both held: the lowest aid named, on every console alike) */
     seq = blk[10];
-    if (((s_w.wantOk >> a) & 1) && (u8)(seq - s_w.want[a]) - 1u < 127u) {
+    if (!(blk[12] & COOP_WMID) && ((s_w.wantOk >> a) & 1) && (u8)(seq - s_w.want[a]) - 1u < 127u) {
         /* its events from our want up to its first one here are gone for good: its queue full dropped its
            oldest (coop_world_send), or its world began again (coop_w_session_end: their seqs not used again).
            Waited for, none of its events would ever play here again: from its first here on */
@@ -1011,11 +1019,11 @@ extern "C" void coop_world_in(int aid, const u8 *blk, s16 f) {
         int n = type < COOP_WEV_N ? s_wev_len[type] : -1;
         if (type == 0 || n < 0 || pos + 3 + n > COOP_WORLD_BLK)
             return; /* (not a block of ours) */
-        if (!((s_w.wantOk >> a) & 1)) { /* its first: from here on */
+        if (!((s_w.wantOk >> a) & 1) && !(blk[12] & COOP_WMID)) { /* its first: from here on */
             s_w.want[a] = seq;
             s_w.wantOk |= (u8)(1u << a);
         }
-        if (seq == s_w.want[a]) {
+        if (((s_w.wantOk >> a) & 1) && seq == s_w.want[a]) {
             CoopWorldEv e;
             e.type = type;
             e.from = (u8)a;

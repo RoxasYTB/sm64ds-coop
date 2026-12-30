@@ -74,6 +74,7 @@ void play_bank3_sound_at_position(u32 id, const FxVec3 *pos);
 #define COOP_WR_K_SLIDE  0x38 /* (COOP_WEV_LEVEL key, HOOKS.md wpr-level) the slide's star out: arg[1] its param, arg[2..7] x, y, z */
 #define COOP_WR_SLIDE_PARAM 0x42 /* the slide's star (daPly_c::check_ground_events) */
 
+#define COOP_WR_NK_JUMP 3   /* ...RACE_STEP_JUMP */
 #define COOP_WR_NK_RUN 2    /* daRNk_c state_race's steps: RACE_STEP_RUN */
 #define COOP_WR_NK_TALK 2   /* state_show_init_text's INIT_TEXT_STEP_TALK (the answer read) */
 #define COOP_WR_NK_RESULT_END 3 /* state_after_race's AFTER_RACE_STEP_WAIT_RESULT_END */

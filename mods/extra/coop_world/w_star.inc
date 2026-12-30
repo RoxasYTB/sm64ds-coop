@@ -273,6 +273,7 @@ static void coop_wps_red_check(u32 filter, s8 area) {
    player). Two takers of one coin: the lowest aid keeps it, on every console
    alike; we give ours back when we lose (our counters: our blob tells the
    others). Its index in the set (-1: no room). */
+static int coop_wps_red_out(int k, u32 old);
 static int coop_wps_red_note(u32 v, int mine) {
     u16 *r;
     u32 me = (u32)coop_world_me(), aid = v >> 12 & 3, ra, keep;
@@ -301,6 +302,10 @@ static int coop_wps_red_note(u32 v, int mine) {
         WST(3); /* (theirs: its console gives it back, from our event) */
 #endif
     *r = (u16)((*r & 0xfff) | keep << 12);
+    /* (30/12, x206) given back: our count goes out again. The others had it from our take, one coin more, till our next
+       blob: 4.2 s, red coins and coins (the Metal Cap's cave 2J, both players on the 8 coins) */
+    if (!mine && ra == me && keep != me)
+        coop_wps_red_out(r - s_wps.red, (u32)g_num_red_coins[0] << 1);
     return r - s_wps.red;
 }
 /* the set's entries from k out, three an event (old: to a console arriving) */
@@ -316,8 +321,12 @@ static int coop_wps_red_out(int k, u32 old) {
 static void coop_wps_red_in(const CoopWorldEv *e) {
     int j;
     u32 sl = s_w.s.slot[e->from & 3];
-    if (!(e->arg[7] & 1) && sl - 1 < 3u)
-        g_num_red_coins[sl] = (s8)(e->arg[7] >> 1); /* its sender's count, now: a set, as its blob's later */
+    if (!(e->arg[7] & 1) && sl - 1 < 3u) {
+        s8 n = (s8)(e->arg[7] >> 1);
+        if (n < g_num_red_coins[sl] && g_num_coins[sl] >= 2)
+            g_num_coins[sl] -= 2; /* (x206: one given back, its 2 coins with it) */
+        g_num_red_coins[sl] = n; /* its sender's count, now: a set, as its blob's later */
+    }
     for (j = 0; j < 3; j++) {
         u32 v = (u16)coop_wps_get16(e->arg + 1 + 2 * j);
         dActor_c *c;

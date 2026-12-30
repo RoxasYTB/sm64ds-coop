@@ -1414,12 +1414,26 @@ extern "C" void coop_fx_mark(u32 bits) { /* (after the effect: coop_dust_mine's,
     if (s_echo == 0 && g_active_player_slot == 0) /* (ours: not a copy's own code, the credits' players') */
         s_fxev |= (u8)bits;
 }
+static u8 s_mwAir; /* (coop_echo_metal: bit aid, in the air there last frame) */
 #pragma section coop_ov002 begin /* (l69: its one caller is player_states.cpp, OV002's) */
 extern "C" void coop_dust_mine(fx32 x, fx32 y, fx32 z) {
     if (s_echo)
         return;
     ParticleFx::running_sliding_dust_at(x, y, z);
     coop_fx_mark(COOP_FXEV_DUST);
+}
+/* (30/12, x207: JRB 7 2J, metal Wario down on the wreck's net, 1.2 s at his console alone) a copy's metal (or mega)
+   landing under water, st_metal_water_water_main's puff: its owner in the air there last frame, on the ground now. Its
+   sound: its owner's own (coop_b0) */
+extern daPly_c::MachineState st_metal_water_ground, st_metal_water_water;
+static void coop_echo_metal(daPly_c *p, u32 aid, u32 st) {
+    u32 b = 1u << (aid & 3), w = st == (u32)&st_metal_water_water, air = s_mwAir;
+    s_mwAir = (u8)(w && p->m_is_airborne ? air | b : air & ~b);
+    if ((air & b) && !p->m_is_airborne && (w || st == (u32)&st_metal_water_ground)) {
+        int m = p->m_is_mega != 0;
+        ParticleFx::EffectSystem::new_simple(m ? PTCL_MEGA_GROUND_PUFF_WATER : PTCL_METAL_LAND_PUFF,
+            p->m_pos.x, p->m_pos.y + (m ? FX32_CONST(25) : FX32_CONST(50)), p->m_pos.z);
+    }
 }
 #pragma section coop_ov002 end
 extern "C" void coop_puff_mine(daPly_c *p, int raycast) {
@@ -1653,6 +1667,7 @@ int coop_puppet_behavior(daPly_c *p) {
                 coop_fx_echo(p, pm->aid, t->st, t->afr);
                 p->m_pos.y = y;
             }
+            coop_echo_metal(p, pm->aid, t->st);
             coop_echo_leaves(p, t); /* (its leaves down a tree) */
             e = s_echo; /* (its owner's, again) */
             /* (where its owner made them, its truth's place: the same on every console. Not its copy's, each its own

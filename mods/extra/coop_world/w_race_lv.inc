@@ -291,7 +291,7 @@ static int coop_wr_nk_want(const dActor_c *a) {
    music 23 s, the race's and his timer never, till Mario was at the flag). Asked again, its decider's retell
    (coop_wr_retell: START, its clock, TOUCH, RESULT): his race from its start's clock here, its music, our timer at its
    frames since; at our first such snapshot, then every 16 till told */
-static u8 s_nk_ask;
+static u8 s_nk_ask, s_nk_step; /* (his step in our last snapshot of him: x208) */
 static void coop_wr_nk_take(dActor_c *a, const u8 *d, s32 age) {
     daRNk_c *k = (daRNk_c *)a;
     u8 st = d[11] & 15, pt = d[12];
@@ -312,6 +312,11 @@ static void coop_wr_nk_take(dActor_c *a, const u8 *d, s32 age) {
                 k->m_prev_path_pt = k->m_pos;
         }
         k->m_horz_speed = (s32)d[13] << 12;
+        /* (30/12, x208: BoB 2 2J, his landing's dust at one console alone, 0.5 s) his jump there, once each: ours took
+           his next path point from this snapshot, its jump passed over. In it now, it lands here as there */
+        if ((d[11] >> 4) == COOP_WR_NK_JUMP && s_nk_step != COOP_WR_NK_JUMP && k->m_step == COOP_WR_NK_RUN)
+            k->begin_jump();
+        s_nk_step = (u8)(d[11] >> 4);
     } else if (k->m_state == daRNk_c::STATE_RACE && st >= daRNk_c::STATE_PULL_UP && s_wr.applied) {
         coop_wr_nk_end(k); /* (there on the decider's screen) */
         coop_wr_take_place(a, d, age);

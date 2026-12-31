@@ -1,0 +1,23 @@
+# Super Mario 64 DS - Co-op Edition: v1.4.1 (draft, not released)
+
+Bug fixes for v1.4.0, and new HOST and JOIN buttons. Every player needs to update: v1.4.1 does not pair with v1.4.0.
+
+| Your game | Its SHA-1 | Result SHA-1 |
+|---|---|---|
+| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `2e2e6bd169df6c0e9ec9ff1590197b3058b8bacc` |
+| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `f1075bf153bf7020039817f241bd1795d7c04dd7` |
+
+## Crashes
+
+- **The ending**: the game could crash after the last Bowser, right before the final scene. The shadow of a player from Bowser's level was still in the game's list when the castle loaded (for [#65](https://github.com/RoxasYTB/sm64ds-coop/issues/65)).
+- **Yoshi eating an enemy that gives a coin** (a Fly Guy, a Piranha Plant): the other player's console could crash. It received a copy of that coin with no player to follow (for [#66](https://github.com/RoxasYTB/sm64ds-coop/issues/66) and [#68](https://github.com/RoxasYTB/sm64ds-coop/issues/68)).
+
+## What the other players see
+
+- A player who is jumped on is now flat on every screen, not only on their own (for [#70](https://github.com/RoxasYTB/sm64ds-coop/issues/70)).
+- A player thrown by Wario no longer stays tilted on the other screens after landing (for [#69](https://github.com/RoxasYTB/sm64ds-coop/issues/69)).
+- The clock in front of Tick Tock Clock should no longer spin like mad when you join a player who has been up there for a long time (for [#67](https://github.com/RoxasYTB/sm64ds-coop/issues/67)). We could not make it happen ourselves, so tell us if you still see it.
+
+## The menu
+
+- New HOST and JOIN buttons, in the game's own style and in its five languages, with lettering by **Thunder**. Thank you!

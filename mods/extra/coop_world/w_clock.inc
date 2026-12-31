@@ -351,7 +351,7 @@ static void coop_wclk_take(dActor_c *a, const u8 *d, s32 age) {
         coop_wclk_tick_set(a, (u32)F - lag);
         e = 0; /* (in phase now: the in-phase way below, its correction dropped) */
     }
-    ff = e > 0 && coop_world_lv_clk(a, COOP_LV_CLK_CAN, 0, 0) ? COOP_WCLK_FF_FAR : 0; /* (its level's fast-forward's: up to this) */
+    ff = e > 0 && coop_world_lv_clk(a, COOP_LV_CLK_CAN, e, 0) ? COOP_WCLK_FF_FAR : 0; /* (its level's fast-forward's: up to this) */
 #if COOP_WCLK_COPY
     if (!COOP_WCLK_NET_ON || !coop_wclk_copyable(a)) {
         if (s_w.inLvl >= 3 && F >= 3)

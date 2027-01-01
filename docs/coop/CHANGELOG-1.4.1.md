@@ -1,4 +1,4 @@
-# Super Mario 64 DS - Co-op Edition: v1.4.1 (draft, not released)
+# Super Mario 64 DS - Co-op Edition: v1.4.1
 
 Bug fixes for v1.4.0, and new HOST and JOIN buttons. Every player needs to update: v1.4.1 does not pair with v1.4.0.
 
@@ -20,6 +20,7 @@ nds-bootstrap (the program TWiLight Menu++ uses to start games) and some flashca
 - When memory runs out while a level loads, the mod now gives back 80 KB of its own instead of stopping.
 - A big picture in the credits is no longer held in memory twice when there is no room for it.
 - All our tests now run with that memory taken, as on those consoles.
+- **Confirmed on real consoles**: Generic Bowser Fan watched the whole ending on two of them, up to THE END, with the last beta. This release is the same ROM.
 - Levels load faster from an SD card, from the second level you enter: the sounds every level shares stay in memory instead of being read again each time, and the game's list of files is read far less often. In our lab, with an SD card of a plausible speed, a level loads about half a second faster (2.8 to 2.3 seconds for Cool, Cool Mountain).
 - We now also test with the real nds-bootstrap, started from an emulated SD card in our lab, like TWiLight Menu++ does on a flashcart. TWiLight Menu++'s menu and the flashcart itself are not emulated.
 

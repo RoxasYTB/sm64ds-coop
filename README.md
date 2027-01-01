@@ -18,6 +18,14 @@ consoles, one castle, one save file, over local wireless.
 
 Found a bug? Please [report it](#report-a-bug).
 
+## What's new in 1.4.1
+
+- The ending and its credits go all the way to the end, also on real consoles.
+- No more crash when Yoshi eats an enemy that gives a coin.
+- Doors, slopes, Wario's throws and Bowser look right on every screen.
+- Levels load faster from an SD card.
+- New HOST and JOIN buttons.
+
 ## What's new in 1.4
 
 - The multiplayer is a native part of the game, rebuilt from its decompiled source
@@ -31,7 +39,7 @@ Found a bug? Please [report it](#report-a-bug).
 - Yoshi's eggs hit the other players, with no damage.
 - Fixes for the bugs reported since 1.3.9.
 
-**1.4.0 does not pair with 1.3.9 or older.** The full notes of every version are
+**1.4.1 does not pair with 1.4.0 or older.** The full notes of every version are
 on the [Releases](../../releases) page.
 
 ## Get it
@@ -47,9 +55,9 @@ on the [Releases](../../releases) page.
 3. Download the `.xdelta` of your game (`Europe` or `USA.Rev.1`) from the
    [latest release](../../releases/latest), under *Assets*.
 4. Apply it to your dump, for example with
-   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). For v1.4.0 the result's SHA-1 is
-   `a4d45988886324c83cbaba8ef6c9005277514a1d` (Europe) or
-   `ab6fa2e1d633411f2e86c4d9b629930261def6d6` (USA).
+   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). For v1.4.1 the result's SHA-1 is
+   `7d2825f20f2f7b31a193906603fcd4250936d94f` (Europe) or
+   `aa95bdd1e4737b2691dad627d77648d64fd39855` (USA).
 5. Give the patched ROM a short name and keep that name: your save is stored
    under it.
 
@@ -161,8 +169,11 @@ depuis son code source décompilé : plus fluide quand la connexion est mauvaise
 bien moins de bugs. Le jeu USA (Rev 1) a son patch et joue avec le jeu européen. Les consoles ne s'attendent plus, chacune fait jouer
 son joueur à pleine vitesse. Seul le joueur qui déclenche une cinématique la
 regarde. Tous les personnages peuvent aller jusqu'au dernier Bowser. Tous ceux qui
-le battent sont dans la fin, et Peach remercie chacun par son nom. **La 1.4.0 ne marche pas avec la
-1.3.9 ni les versions d'avant.**
+le battent sont dans la fin, et Peach remercie chacun par son nom. **Dans la 1.4.1 :** la fin et son
+générique vont jusqu'au bout, aussi sur vraies consoles, plusieurs
+plantages et défauts chez les autres joueurs sont corrigés, et les niveaux chargent
+plus vite depuis une carte SD. **La 1.4.1 ne marche pas avec la 1.4.0 ni les versions
+d'avant.**
 
 **Installer**
 

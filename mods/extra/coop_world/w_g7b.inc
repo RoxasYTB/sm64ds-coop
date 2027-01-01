@@ -84,6 +84,7 @@
 u32 g_coop_g7b_st[32];
 #endif
 
+extern "C++" FxVec3 g_zero_vector3;
 extern "C" {
 extern daPly_c::MachineState st_hurt;
 extern daPly_c::MachineState st_hurt_water;
@@ -693,6 +694,7 @@ static void coop_g7b_play(const CoopWorldEv *e) {
         if (v == 0 || e->from == me)
             break;
         by->m_grabbed_by_actor = v;
+        by->m_state_target = g_zero_vector3; /* (its place in the hands: coop_g7b_grab) */
         by->m_flags |= COOP_G7B_HOLD;
         if (e->wid != me)
             v->m_held_obj = by; /* (a third console: what shows) */

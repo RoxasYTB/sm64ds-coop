@@ -1398,6 +1398,7 @@ static void coop_cut_sticks(void) {
    into the water, its pitch ahead of its owner's that much */
 extern daPly_c::MachineState st_swim, st_land, st_fly;
 extern daPly_c::MachineState st_grabbed, st_thrown, st_cannon, st_squish;
+extern daPly_c::MachineState st_butt_slide, st_stomach_slide, st_no_control;
 extern "C" void coop_echo_state_fx(daPly_c *p, u32 aid, u32 st, u32 step); /* (mods/particle_tracker_contents.cpp) */
 #include "engine/particle/particle_engine.h"
 #include "engine/particle/particle_effect_ids.h"
@@ -1595,10 +1596,20 @@ static void coop_echo_flat(daPly_c *p, const CoopLinkStepOwn *t, const CoopSyncV
     }
     if (t->st == (u32)&st_grabbed || t->st == (u32)&st_swim || t->st == (u32)&st_cannon)
         return;
-    if (t->st == (u32)&st_thrown && (t->mouth & 0x8000)) {
-        a = (s16)(CoreLib::atan2(v->h, v->y) - DEG(90));
-        if (a > 12288)
-            a = 12288;
+    if (t->mouth & 0x8000) {
+        if (t->st == (u32)&st_thrown || t->st == (u32)&st_stomach_slide) {
+            a = (s16)(CoreLib::atan2(v->h, v->y) - DEG(90));
+            if (a > 12288)
+                a = 12288;
+            if (a < 0 && t->st != (u32)&st_thrown)
+                a = 0;
+        }
+    } else if ((t->st == (u32)&st_butt_slide && t->anim != PLAYER_ANIM_SLIPED) ||
+               (t->st == (u32)&st_stomach_slide && t->anim != PLAYER_ANIM_LOST)) {
+        /* (1.4.1, issue #74) sliding on the ground: along the floor here, as its own code does (tilt_to_floor) */
+        p->m_angle.x = (s16)-p->get_slope_angle(0);
+        p->m_angle.z = (s16)-p->get_slope_angle(-DEG(90));
+        return;
     }
     p->m_angle.x = (s16)a;
     p->m_angle.z = 0;
@@ -1800,6 +1811,13 @@ int coop_puppet_behavior(daPly_c *p) {
         p->m_attack_clsn.clear();
         if (p->m_is_body_clsn_enabled) /* (no lockstep: it marks no object here, coop_world/cc.inc) */
             p->md_cc_ac_pos_c.refresh_frame();
+#if COOP_NOLS
+        /* (1.4.1, issue #72) through a door its animation's own walk is in its place already (start_enter_door's and
+           start_unlock_key_door's m_root_motion_mode, at its owner's): taken out of its model here, or it walks twice
+           as far, then jumps back. 1: only out of the model (2 would move it) */
+        p->m_root_motion_mode = t->st == (u32)&st_no_control && (t->anim == PLAYER_ANIM_DOOR_PUSH ||
+                                t->anim == PLAYER_ANIM_DOOR_PULL || t->anim == PLAYER_ANIM_KEY_OPEN);
+#endif
         p->prepare_draw(); /* its model, shadow, and what it carries in its hands */
         {   /* Yoshi's tongue cut where its probe met a wall (coop_head_held) or a player (coop_fx_echo's,
                minus), as daPly_c::behavior's after its prepare_draw, which poses the head's bones from

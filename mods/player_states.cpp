@@ -14802,12 +14802,15 @@ extern "C" int coop_g7b_contact_retail(daPly_c *self, daPly_c *other) {
 }
 /* Wario's grab (its PHIT, w a puppet) on our player: the base game's try_grabbed_by_wario with our
  * state as it is here; the puppet holds us here, its console is told (COOP_G7B_ACT_GRAB) */
+extern "C++" FxVec3 g_zero_vector3;
 extern "C" int coop_g7b_grab(daPly_c *me, daPly_c *w, int aid) {
     CoopWorldEv e;
     if (w->create_param != PLAYER_CHAR_WARIO || w->m_held_obj != 0 || (me->m_flags & ACTOR_FLAG_GRABBABLE) == 0 ||
         !(me->is_state(st_dizzy_stars) || (me->is_state(st_hurt) && me->m_state_timer != 0)) || me->grabbed_by(w) == 0)
         return 0;
     w->m_held_obj = me;
+    me->m_state_target = g_zero_vector3; /* (1.4.1, issues #73, #75) its place in the hands starts from them: a talk or a
+                                         star door left a place of the level there (update_grabbed_pose eases it) */
     me->m_flags = (me->m_flags & ~(ACTOR_FLAG_THROWN | ACTOR_FLAG_DROPPED)) | ACTOR_FLAG_HELD | ACTOR_FLAG_CARRIED;
     coop_g7b_ev(COOP_G7B_ACT_GRAB, (u16)aid, &e);
     coop_world_send(&e);

@@ -561,6 +561,17 @@ static void coop_fb_note(HeapBase *x, int k) {
 #else
 #define COOP_FB_NOTE(x, k) ((void)0)
 #endif
+#if COOP_NOLS
+/* The root full while a level loads, no ARM7 arena's heap (a loader there): the 2D and the
+   language's archives go now, 80 KB at the root's top, not once the level is up (coop_txt_out
+   below). The credits in Hazy Maze Cave: their music leaves the sound heap no room, the cake's
+   picture (42 KB, twice) found none. Not while a file of theirs is open or being copied out
+   (s_arc_live: until unload_auto_mounted_archive, each read's end). 1: one of them was in */
+static u8 s_arc_live;
+static int coop_txt_shed(void);
+#else
+#define coop_txt_shed() 0
+#endif
 static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
     void *p = h->v_allocate(size, align);
     if (p == 0 && h == Memory::root_heap_ptr && coop_anim_shed() != 0)
@@ -572,6 +583,8 @@ static void *coop_anim_heap_alloc(HeapBase *h, u32 size, int align) {
             if ((s_ex_n++ & 63) == 0)
                 coop_log(195, (int)size, (int)h->v_max_allocatable_size(), (int)x->v_max_allocatable_size());
             COOP_FB_NOTE(x, 0);
+        } else if (h == Memory::root_heap_ptr && coop_txt_shed() && (p = h->v_allocate(size, align)) != 0) {
+            ;
         } else if (h == Memory::root_heap_ptr && (p = coop_sx_alloc(size, align)) != 0) {
             if ((s_ex_n++ & 63) == 0) /* (the sound heap's room: its largest block negative) */
                 coop_log(195, (int)size, (int)h->v_max_allocatable_size(), -(int)s_sx_heap->v_max_allocatable_size());
@@ -716,6 +729,7 @@ static unsigned char *coop_arc_data(unsigned int val) { /* get_archived_file_dat
             return 0;
         }
     }
+    s_arc_live = 1;
     return (unsigned char *)NNS_FndGetArchiveFileByIndex(e->archive, val - e->first_file_id);
 }
 static int coop_arc_open(FSFile *file, unsigned int id) { /* open_game_file */
@@ -738,6 +752,7 @@ static int coop_arc_open(FSFile *file, unsigned int id) { /* open_game_file */
             }
         }
         FS_InitFile(file);
+        s_arc_live = 1;
         result = NNS_FndOpenArchiveFileByIndex(file, e->archive, id - e->first_file_id);
     }
     if (result == 0)
@@ -745,6 +760,7 @@ static int coop_arc_open(FSFile *file, unsigned int id) { /* open_game_file */
     return result;
 }
 static void coop_arc_unload(void) { /* unload_auto_mounted_archive */
+    s_arc_live = 0;
     if (s_arc_one != 0) {
         Memory::deallocate(s_arc_one, s_arc_one_heap);
         s_arc_one = 0;
@@ -753,6 +769,43 @@ static void coop_arc_unload(void) { /* unload_auto_mounted_archive */
         return;
     unload_archive(g_auto_mounted_archive);
     g_auto_mounted_archive = -1;
+}
+/* A file read whole into a new block (read_open_file_to_new_block: load_file, load_file_by_id). Retail reads it
+   into a block at the heap's tail, then, one that is not compressed, copies it into a second of its own size.
+   The credits' cake (42 KB) at each of their levels: 84 KB, the second over what Rainbow Ride leaves with a loader
+   in the ARM7 arena, the 2D archives gone (coop_txt_shed). With no room in one block for the copy, the first is
+   the file's: nothing copied. */
+extern "C" {
+void *read_open_file_to_new_block(FSFile *file, int flush);
+int is_lz77_tagged(const void *a);
+void decompress_lz16(void *src, void *dst);
+}
+#define COOP_FILE_LEAST 8 /* (a shorter one: retail stops) */
+static void *coop_file_read_new(FSFile *file, int flush) {
+    u32 size = FS_GetLength(file);
+    u32 *raw;
+    void *p;
+    if (size <= COOP_FILE_LEAST)
+        OS_Terminate();
+    p = raw = (u32 *)Memory::allocate(size, -4);
+    DC_FlushRange(raw, size);
+    if (myFS_ReadFile(file, raw, (int)size) != (int)size)
+        return 0;
+    if (is_lz77_tagged(raw)) {
+        size = get_lz_decompressed_size(raw + 1);
+        p = Memory::allocate(size);
+        decompress_lz16(raw + 1, p);
+    } else if (Memory::default_heap_ptr->v_max_allocatable_size() >= size) {
+        p = Memory::allocate(size);
+        MI_CpuCopy8(raw, p, size);
+    }
+    if (p != raw)
+        Memory::deallocate(raw);
+    FS_CloseFile(file);
+    unload_auto_mounted_archive();
+    if (flush)
+        DC_StoreRange(p, size);
+    return p;
 }
 /* The 2D archive and the language's (c2d, ce?: load_text_narcs) stay mounted from the first
    level to the menu: 80 KB at the root heap's top, right where a full level runs out. Once a
@@ -763,15 +816,24 @@ static void coop_arc_unload(void) { /* unload_auto_mounted_archive */
    again, at the top: the level below has gone by then. */
 extern "C" s32 g_stage_resources_ready;
 static u32 s_txt_uid; /* (the stage scene they went in: its unique_id) */
+static int coop_txt_unload(void) {
+    int i, n = 0;
+    for (i = ARCHIVE_C2D; i < ARCHIVE_TABLE_COUNT; i++)
+        if (i != ARCHIVE_AR1 && i != g_auto_mounted_archive && g_archive_table[i].archive != 0) { /* (ar1: the castle's, in the actors' heap) */
+            unload_archive(i);
+            n = 1;
+        }
+    return n;
+}
+static int coop_txt_shed(void) {
+    return s_arc_live == 0 && g_current_scene != 0 && g_current_scene->actor_id_value == 3 && coop_is_active() && coop_txt_unload();
+}
 static void coop_txt_out(void) {
-    int i;
     if (g_current_scene == 0 || g_current_scene->actor_id_value != 3 || g_stage_resources_ready == 0 ||
         s_txt_uid == g_current_scene->unique_id || !coop_is_active())
         return;
     s_txt_uid = g_current_scene->unique_id;
-    for (i = ARCHIVE_C2D; i < ARCHIVE_TABLE_COUNT; i++)
-        if (i != ARCHIVE_AR1 && i != g_auto_mounted_archive) /* (ar1: the castle's, in the actors' heap) */
-            unload_archive(i);
+    coop_txt_unload();
 }
 #endif
 static void coop_anim_patch(char *fn, void *to) {
@@ -793,6 +855,7 @@ static void coop_anim_hook_in(void) {
     coop_anim_patch((char *)(void *)&unload_auto_mounted_archive, (void *)&coop_arc_unload); /* (the free first) */
     coop_anim_patch((char *)(void *)&open_game_file, (void *)&coop_arc_open);
     coop_anim_patch((char *)(void *)&get_archived_file_data, (void *)&coop_arc_data);
+    coop_anim_patch((char *)(void *)&read_open_file_to_new_block, (void *)&coop_file_read_new);
 #endif
 }
 static void coop_anim_map_in(void) {

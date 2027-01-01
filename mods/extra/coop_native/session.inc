@@ -905,6 +905,7 @@ extern "C" u32 coop_talk_id(const daPly_c *p);
 extern "C" int coop_talk_meet(daPly_c *c, u32 st);
 extern "C" void coop_talk_koopa_free(void);
 extern "C" void coop_talk_step(daPly_c *q, u32 st, u8 step, u8 base);
+#define COOP_STEP_FLAT 0x80
 static void coop_sync_take_v(CoopSyncV *v, daPly_c *p, s32 f) {
     dExtAnm2Model_c *body = p->m_models.m_body_models[p->get_body_model_id(p->create_param & PLAYER_PARAM_CHAR_MASK, 0)];
     u32 tm = p->m_state_timer > S16_MAX ? S16_MAX : p->m_state_timer;
@@ -918,6 +919,11 @@ static void coop_sync_take_v(CoopSyncV *v, daPly_c *p, s32 f) {
         tm = COOP_TM_TALK | (tk & COOP_TM_TALK_ID) << COOP_TM_TALK_SHIFT | (p->m_head_rot_mode == 3 ? (u8)(p->m_head_rot[0] >> 8) : 0);
     v->tm = (u16)(tm | (body != 0 && (body->num_frames_and_flags & ANIM_FLAG_MASK) ? COOP_TM_ONCE : 0));
     v->step = (u8)(p->m_state_step | (tk >> 6) << 4); /* (a talk's steps: 0-8) */
+    /* (31/12, issue #70) out of a talk, bit 7: it is flat (a stomp, a crush, a high fall; its x less than 1: a shrink of
+       all of it, not told), its m_scale.y in 16ths in bits 3-6, its step in 0-2: its copy runs none of it
+       (coop_echo_flat). A step past 7 goes alone (some states count past 15) */
+    if (p->m_scale.y < FX32_ONE && p->m_scale.x >= FX32_ONE && v->step < 8)
+        v->step = (u8)(COOP_STEP_FLAT | (p->m_scale.y >> 8) << 3 | v->step);
 }
 static s32 coop_sync_vx(s32 xz) { return (s32)(s16)(u16)((u32)xz >> 16) * 256; }
 static s32 coop_sync_vz(s32 xz) { return (s32)(s16)(u16)xz * 256; }
@@ -960,7 +966,7 @@ static int coop_sync_step_of(u32 st, const CoopSyncV *tv, int sp, u32 anim) {
         st != (u32)&st_crawl && st != (u32)&st_ledge_hang)
         return -1;
     if (sp)
-        return tv->step;
+        return (tv->step & COOP_STEP_FLAT) && !coop_sync_talk_stats(st) ? tv->step & 7 : tv->step;
     if (st == (u32)&daPly_c::s_state_wait)
         return -1;
     switch (anim) { /* (st_crouch_main, st_crawl_main, st_ledge_hang_main) */

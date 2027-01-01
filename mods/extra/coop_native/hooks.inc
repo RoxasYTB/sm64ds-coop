@@ -41,7 +41,54 @@ static void coop_cap_hooks(void) {
     coop_hook(_Z22clear_cap_held_by_toadv, (void *)&coop_cap_toad_clear, 0);
     coop_cap_player_hooks();
 }
+/* The three wave archives every single-player group has (groups 2 to 42 but 39, the minigames': sound_data.sdat),
+   231 KB, were freed and read again at each scene's group (from a flashcard's SD, a long part of a level's load).
+   Kept: read once above the resident group, the heap's "after the base group" level moved over them. A group
+   without them (the intro's logo, the minigames, VS) gets the heap back to the real base first: their room is its.
+   48 and over (voices, power-up music: above the stage's group) pass through. */
+extern "C" char _Z16load_sound_groupPvP7SndHeap[];
+extern int s_heap_state_after_base_group;
+static u32 s_load_group_t[4];
+static s16 s_base_level; /* the real base's level while they are kept, else 0 */
+static int coop_load_group(u32 g, struct SndHeap *h) {
+    int (*volatile fn)(u32, struct SndHeap *) = (int (*)(u32, struct SndHeap *))(void *)s_load_group_t;
+    int kept = g - 2 <= 40 && g != 39;
+    if (g - 1 < 47 && s_heap_state_after_base_group > 0 && kept != (s_base_level != 0)) {
+        if (kept) {
+            s_base_level = (s16)s_heap_state_after_base_group;
+            NNS_SndArcLoadWaveArc(49, h); /* NCS_WAVE_BGM_RESIDENT, _SE_ACTOBJ, _SE_OBJECT */
+            NNS_SndArcLoadWaveArc(7, h);
+            NNS_SndArcLoadWaveArc(6, h);
+            s_heap_state_after_base_group = NNS_SndHeapSaveState(h);
+        } else {
+            NNS_SndHeapLoadState(h, s_heap_state_after_base_group = s_base_level);
+            s_base_level = 0;
+        }
+    }
+    return fn(g, h);
+}
+/* The ROM's file table: each file opened read its 8-byte entry, a 512-byte page of the cartridge (a jump on a
+   flashcard's SD there, then back for the file: half the jumps of a level's load). Its last page is kept here. */
+#include "nitro/fs/fs_internal_views.h"
+extern "C" FSArchive g_fs_rom_archive;
+extern "C" void CARDi_ReadRom(u32 dma, const void *src, void *dst, u32 len, void (*cb)(void *), void *arg, int async);
+static u32 s_fat_page[128];
+static u32 s_fat_at; /* the page's ROM offset, 0: none */
+static int coop_fat_read(FSArchive *a, void *dst, u32 src, u32 len) {
+    u32 at = src & ~511;
+    if (src - at + len > 512)
+        return a->read_func(a, dst, src, len);
+    if (at != s_fat_at) {
+        CARDi_ReadRom(~0u, (const void *)at, s_fat_page, 512, 0, 0, 0);
+        s_fat_at = at;
+    }
+    MI_CpuCopy8((const u8 *)s_fat_page + (src - at), dst, len);
+    return 0; /* FS_RESULT_SUCCESS: done, nothing to wait for */
+}
 static void coop_boss_hooks(void) {
+    if (g_fs_rom_archive.table_func == g_fs_rom_archive.read_func) /* (not a table in RAM) */
+        g_fs_rom_archive.table_func = coop_fat_read;
+    coop_hook(_Z16load_sound_groupPvP7SndHeap, (void *)&coop_load_group, s_load_group_t);
     coop_hook(_Z11count_starsv, (void *)&coop_number_stars, 0);
     coop_race_hooks(); /* the slide's timer (race_timer.inc) */
     coop_cap_hooks(); /* each player's lost cap (cap_loss.inc) */

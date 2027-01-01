@@ -22,6 +22,14 @@ consoles, one castle, one save file, over local wireless.
 
 Found a bug? Please [report it](#report-a-bug).
 
+## What's new in 1.4.1
+
+- The ending and its credits go all the way to the end, also on real consoles.
+- No more crash when Yoshi eats an enemy that gives a coin.
+- Doors, slopes, Wario's throws and Bowser look right on every screen.
+- Levels load faster from an SD card.
+- New HOST and JOIN buttons.
+
 ## What's new in 1.4
 
 - The multiplayer is a native part of the game, rebuilt from its decompiled source
@@ -35,7 +43,7 @@ Found a bug? Please [report it](#report-a-bug).
 - Yoshi's eggs hit the other players, with no damage.
 - Fixes for the bugs reported since 1.3.9.
 
-**1.4.0 does not pair with 1.3.9 or older.** The full notes of every version are
+**1.4.1 does not pair with 1.4.0 or older.** The full notes of every version are
 on the [Releases](../../releases) page.
 
 ## Get it
@@ -51,9 +59,9 @@ on the [Releases](../../releases) page.
 3. Download the `.xdelta` of your game (`Europe` or `USA.Rev.1`) from the
    [latest release](../../releases/latest), under *Assets*.
 4. Apply it to your dump, for example with
-   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). For v1.4.0 the result's SHA-1 is
-   `a4d45988886324c83cbaba8ef6c9005277514a1d` (Europe) or
-   `ab6fa2e1d633411f2e86c4d9b629930261def6d6` (USA).
+   [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/). For v1.4.1 the result's SHA-1 is
+   `7d2825f20f2f7b31a193906603fcd4250936d94f` (Europe) or
+   `aa95bdd1e4737b2691dad627d77648d64fd39855` (USA).
 5. Give the patched ROM a short name and keep that name: your save is stored
    under it.
 
@@ -101,6 +109,25 @@ If a guest leaves, the others play on. If the host quits, the guests see
 it. A guest's own files are never touched. After *Saved*, wait about 2 seconds
 before you turn the console off.
 
+## How we test for real consoles
+
+On a real DS, most people play from a flashcart's SD card, through
+[TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu). It starts games
+with [nds-bootstrap](https://github.com/DS-Homebrew/nds-bootstrap), which stays in
+the console's memory while you play and reads the game from the SD card. That
+leaves the game less memory and longer loads than a plain cartridge, so a test
+with the ROM opened as a cartridge can miss a crash.
+
+Before each release, we therefore run the patched game in our own lab (several
+melonDS consoles linked over an emulated local wireless) started by the real,
+unmodified nds-bootstrap, from an emulated SD card with a delay on each read. Our
+everyday tests keep the memory nds-bootstrap can use taken.
+
+What this does not cover: TWiLight Menu++'s own menu and the flashcart itself (an
+R4, for example) are not emulated, the SD card's speed is an estimate, and melonDS
+lets through some memory errors that stop a real DS. Reports from real consoles
+are still the best proof, so please send them.
+
 ## Report a bug
 
 Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md),
@@ -146,8 +173,11 @@ depuis son code source décompilé : plus fluide quand la connexion est mauvaise
 bien moins de bugs. Le jeu USA (Rev 1) a son patch et joue avec le jeu européen. Les consoles ne s'attendent plus, chacune fait jouer
 son joueur à pleine vitesse. Seul le joueur qui déclenche une cinématique la
 regarde. Tous les personnages peuvent aller jusqu'au dernier Bowser. Tous ceux qui
-le battent sont dans la fin, et Peach remercie chacun par son nom. **La 1.4.0 ne marche pas avec la
-1.3.9 ni les versions d'avant.**
+le battent sont dans la fin, et Peach remercie chacun par son nom. **Dans la 1.4.1 :** la fin et son
+générique vont jusqu'au bout, aussi sur vraies consoles, plusieurs
+plantages et défauts chez les autres joueurs sont corrigés, et les niveaux chargent
+plus vite depuis une carte SD. **La 1.4.1 ne marche pas avec la 1.4.0 ni les versions
+d'avant.**
 
 **Installer**
 
@@ -175,6 +205,18 @@ consoles.
   REJOINDRE, puis une salle avec A. On peut aussi rejoindre une partie en cours.
 - Tout le monde joue sur la sauvegarde de l'hôte. Celles des invités ne changent
   pas.
+
+**Nos tests, au plus près des vraies consoles**
+
+Sur une vraie DS, on joue le plus souvent depuis la carte SD d'un linker, avec
+TWiLight Menu++. Il lance les jeux avec nds-bootstrap, qui reste en mémoire pendant
+la partie et lit le jeu sur la carte SD : moins de mémoire et des chargements plus
+longs qu'une cartouche. Avant chaque version, nous testons donc le jeu dans notre
+lab (plusieurs melonDS reliés par un Wi-Fi local émulé), lancé par le vrai
+nds-bootstrap depuis une carte SD émulée et ralentie. Le menu de TWiLight Menu++ et
+le linker lui-même (une R4 par exemple) ne sont pas émulés, et la vitesse de la
+carte est une estimation : vos retours sur vraies consoles restent la meilleure
+preuve.
 
 Un bug ? Ouvrez une
 [issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md)

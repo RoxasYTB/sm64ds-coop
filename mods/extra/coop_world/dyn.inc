@@ -33,9 +33,11 @@ static const CoopWorldDyn s_coop_world_dyn[] = {
        Piranha Plant's, a Pokey's, a Koopa's...): made by their launcher's decider, or the level's authority for a
        launcher each console has its own (AUTH: Bowser's flames, bowser_fire.cpp:338); the others' launcher makes
        none (ONE: every call site tests its spawn), their copy at its place, its flight by its class's snapshots
-       (classes.inc, the common position one), its take by coop_world_take (mods/coin.cpp) */
-    {PROFILE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, coop_wdyn_item_born, 0, 0, 0, 0, 0, 0, 0},
-    {PROFILE_BLUE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, coop_wdyn_item_born, 0, 0, 0, 0, 0, 0, 0},
+       (classes.inc, the common position one), its take by coop_world_take (mods/coin.cpp). Never
+       one paid to a player (param 8, give_player_coins: it follows m_follow_target, written after its spawn): its copy
+       had no player to follow, a data abort at its first update (#66, #68) */
+    {PROFILE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, coop_wdyn_item_born, 0, 8, 0, 0, 0, 0, 0},
+    {PROFILE_BLUE_COIN, COOP_WDF_MAKE | COOP_WDF_ONE | COOP_WDF_PLACE | COOP_WDF_AUTH, 0, 0, coop_wdyn_item_born, 0, 8, 0, 0, 0, 0, 0},
     /* (B 28/12, G7a's, the user's d8) the 1-ups born in play, param 0: a Monty Moles' group's (monty_mole.cpp:411,
        knock_underground: each console's count at 7 at the same hit, each its own 1-up, the one a player took still
        on the others), a '?' block's (question_block.cpp:794), an item tag's (block_item_tag.cpp:94), a butterfly's

@@ -186,6 +186,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_HOLD_AFTER  3
 #define COOP_B1_TAIL_COOL   1
 #define COOP_B1_TAIL_HOLD   2
+#define COOP_B1_SWING       4096 /* (DEG(22.5): his holder's fastest turn in a frame) */
 #define COOP_B1_HOLD_FRAMES 150 /* (KPA_HOLD_FRAMES) */
 /* act_dead's steps */
 #define COOP_B1_DEAD_WAIT   2   /* waits for the player to come */
@@ -448,8 +449,27 @@ static void coop_b1_heroes(void) {
     coop_b1_word((int)&OVERLAY_2_ID, _ZN12daMugenBGM_c8behaviorEv, COOP_B1_MUGEN_AT, COOP_B1_MUGEN_WAS,
                  COOP_B1_MUGEN_NOW);
 }
+/* (31/12, issue #67) TTC's clock: a member come up minutes after the other had its hands and its pendulum replay the gap
+   in view, 48 updates a frame (5 minutes: 6 s of a mad clock). The whole gap at once here: a hand turns by its speed an
+   update (daObjClock_c::behavior), the pendulum's swing is the same every 132 (from its start, 256 a frame: computed) */
+static s32 coop_b1_clk(dActor_c *a, int op, s32 e, int n) {
+    u32 p = a->actor_id_value - PROFILE_CLOCK_SHORT;
+    (void)n;
+    if (p > 2 || op == COOP_LV_CLK_SEE)
+        return 0;
+    if (op == COOP_LV_CLK_CAN && e <= COOP_WCLK_FF_FAR)
+        return 1; /* (a longer one, 16 minutes: jumped as it comes, its next word finds it in phase) */
+    if (e <= 0 || (p == 2 && coop_wclk_tick(a) == 0))
+        return 0;
+    if (p == 2)
+        e -= e % 132;
+    else
+        a->m_angle.z = (s16)(a->m_angle.z + e * (p != 0 ? -384 : -32)); /* (s_clock_hand_speeds: the long one, the short one) */
+    coop_wclk_tick_set(a, coop_wclk_tick(a) + (u32)e);
+    return e;
 }
-CoopLvPkg coop_lv05_b1 = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_2F, {0, 0, 0}, 0, coop_b1_05::coop_b1_heroes, 0, 0, 0, 0, 0};
+}
+CoopLvPkg coop_lv05_b1 = {COOP_LV_MAGIC, SUBLEVEL_CASTLE_2F, {0, 0, 0}, 0, coop_b1_05::coop_b1_heroes, 0, 0, 0, 0, 0, coop_b1_05::coop_b1_clk};
 #pragma section coop_lv05 end
 
 #include "coop_world/w_fin.inc" /* (the ending's castle, for every player who has it: coop_fin_frame) */

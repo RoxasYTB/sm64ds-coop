@@ -23,6 +23,7 @@
 #include "nitro/fs/fs_file_handle.h"
 extern u8 *g_running_kuppa_script;
 extern u16 g_kuppa_script_frame;
+extern "C" s32 g_frame_step;
 extern u8 g_game_mode;
 extern u8 g_level_entry_band;
 extern u8 s_cutscene_ending_mario_fall[], s_cutscene_ending_mario_land[], s_cutscene_ending_mario_land_hold[];
@@ -151,6 +152,7 @@ static struct {
     u8 wait;     /* frames held for the others */
     u8 late;     /* this script's frames already gone at the first of them */
     u8 all;      /* the last view (coop_fin_everyone) */
+    u8 slow;     /* ours waits a vblank more a frame (coop_fin_pace) */
     u8 toss;     /* the cap's throw is ours (s_fin_toss) */
     u8 named;    /* Peach's calls have their place in the sound memory (coop_fin_voices), at snd */
     u8 mask;     /* the heroes' aids */
@@ -507,6 +509,12 @@ static void coop_fin_cast(int fin) {
         rt->finCh |= s_fin.ch[h] << 2 * s_fin.aid[h];
     g_level_entry_band = 0; /* (the credits' clock and Wet-Dry World's water: else as high as each one jumped into the last
                                painting or hole, one screen's clock faster than another's, x202) */
+    {   /* (1.4.1, issue #77) no rabbits in the scene: each console's own fled from its player alone, about on one screen and
+           still on the others' */
+        dActor_c *m = 0;
+        while ((m = dActor_c::find_with_actor_id(PROFILE_MIP, m)) != 0)
+            m->mark_for_destruction();
+    }
     coop_fin_born();
     coop_fin_files();
     coop_fin_scripts(1);
@@ -1265,6 +1273,29 @@ static void coop_fin_see(void) {
    coop_fin_files), a hero's may be one of them */
 #define COOP_FIN_ROWS_READY() (coop_fin::s_fin.step != 0)
 
+/* (1.4.1, issue #77) a console with less to draw got ahead of the others, a little more at each script: the one ahead
+   shows its frames a vblank longer till the last of them is there. The scene's frames are the same, and its own
+   last flight, slower in retail too (fly_out_behind_player), is left as it is */
+static void coop_fin_pace(void) {
+    const CoopRuntime *rt = (const CoopRuntime *)g_mb_segment_buffer;
+    int h, ahead = 0;
+    for (h = 0; h < s_fin.n && coop_is_active(); h++) {
+        int a = s_fin.aid[h], d;
+        u32 w = coop_fin_told(a);
+        if (a == s_fin.me || !(rt->connectedMask >> a & 1) || (u8)w != 'L' || COOP_FIN_TOLD_FRAME(w) == 0)
+            continue;
+        d = s_fin.step - ((int)(w >> 8 & 0xff) - 0xf0);
+        if ((d == 0 && (int)g_kuppa_script_frame + 1 - COOP_FIN_TOLD_FRAME(w) > COOP_FIN_LAG + 1) || (d == 1 && g_kuppa_script_frame > COOP_FIN_LAG))
+            ahead = 1;
+    }
+    if (s_fin.wait != 0 || (s_fin.step >= COOP_FIN_N_CAKE && g_kuppa_script_frame >= COOP_FIN_IN))
+        ahead = 0;
+    if (ahead ? g_frame_step == 2 : s_fin.slow) {
+        s_fin.slow = (u8)ahead;
+        g_frame_step = 2 + ahead;
+    }
+}
+
 #pragma section coop_lv01 end
 #pragma section coop_ov089 begin
 #define COOP_FIN_BEHIND 341 /* (the wake-up's frame that has her seen from behind them) */
@@ -1348,6 +1379,7 @@ static void coop_fin_frame(void) {
         coop_fin_blend(0);
         coop_fin_quiet();
     }
+    coop_fin_pace();
     coop_fin_tell();
 }
 #pragma section coop_ov089 end

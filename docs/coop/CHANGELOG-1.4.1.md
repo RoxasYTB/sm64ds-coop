@@ -4,8 +4,8 @@ Bug fixes for v1.4.0, and new HOST and JOIN buttons. Every player needs to updat
 
 | Your game | Its SHA-1 | Result SHA-1 |
 |---|---|---|
-| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `07379d074e514f535805b08693225affb57766f3` |
-| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `7d7cb1a84f150beac4fdb4e03e74511d46206509` |
+| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `7d2825f20f2f7b31a193906603fcd4250936d94f` |
+| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `aa95bdd1e4737b2691dad627d77648d64fd39855` |
 
 ## Crashes
 
@@ -20,6 +20,8 @@ nds-bootstrap (the program TWiLight Menu++ uses to start games) and some flashca
 - When memory runs out while a level loads, the mod now gives back 80 KB of its own instead of stopping.
 - A big picture in the credits is no longer held in memory twice when there is no room for it.
 - All our tests now run with that memory taken, as on those consoles.
+- Levels load faster from an SD card, from the second level you enter: the sounds every level shares stay in memory instead of being read again each time, and the game's list of files is read far less often. In our lab, with an SD card of a plausible speed, a level loads about half a second faster (2.8 to 2.3 seconds for Cool, Cool Mountain).
+- We now also test with the real nds-bootstrap, started from an emulated SD card in our lab, like TWiLight Menu++ does on a flashcart. TWiLight Menu++'s menu and the flashcart itself are not emulated.
 
 ## What the other players see
 

@@ -97,6 +97,25 @@ If a guest leaves, the others play on. If the host quits, the guests see
 it. A guest's own files are never touched. After *Saved*, wait about 2 seconds
 before you turn the console off.
 
+## How we test for real consoles
+
+On a real DS, most people play from a flashcart's SD card, through
+[TWiLight Menu++](https://github.com/DS-Homebrew/TWiLightMenu). It starts games
+with [nds-bootstrap](https://github.com/DS-Homebrew/nds-bootstrap), which stays in
+the console's memory while you play and reads the game from the SD card. That
+leaves the game less memory and longer loads than a plain cartridge, so a test
+with the ROM opened as a cartridge can miss a crash.
+
+Before each release, we therefore run the patched game in our own lab (several
+melonDS consoles linked over an emulated local wireless) started by the real,
+unmodified nds-bootstrap, from an emulated SD card with a delay on each read. Our
+everyday tests keep the memory nds-bootstrap can use taken.
+
+What this does not cover: TWiLight Menu++'s own menu and the flashcart itself (an
+R4, for example) are not emulated, the SD card's speed is an estimate, and melonDS
+lets through some memory errors that stop a real DS. Reports from real consoles
+are still the best proof, so please send them.
+
 ## Report a bug
 
 Open a [new issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md),
@@ -171,6 +190,18 @@ consoles.
   REJOINDRE, puis une salle avec A. On peut aussi rejoindre une partie en cours.
 - Tout le monde joue sur la sauvegarde de l'hôte. Celles des invités ne changent
   pas.
+
+**Nos tests, au plus près des vraies consoles**
+
+Sur une vraie DS, on joue le plus souvent depuis la carte SD d'un linker, avec
+TWiLight Menu++. Il lance les jeux avec nds-bootstrap, qui reste en mémoire pendant
+la partie et lit le jeu sur la carte SD : moins de mémoire et des chargements plus
+longs qu'une cartouche. Avant chaque version, nous testons donc le jeu dans notre
+lab (plusieurs melonDS reliés par un Wi-Fi local émulé), lancé par le vrai
+nds-bootstrap depuis une carte SD émulée et ralentie. Le menu de TWiLight Menu++ et
+le linker lui-même (une R4 par exemple) ne sont pas émulés, et la vitesse de la
+carte est une estimation : vos retours sur vraies consoles restent la meilleure
+preuve.
 
 Un bug ? Ouvrez une
 [issue](https://github.com/RoxasYTB/sm64ds-coop/issues/new?template=bug_report.md)

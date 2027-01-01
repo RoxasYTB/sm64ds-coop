@@ -11,6 +11,15 @@ Bug fixes for v1.4.0, and new HOST and JOIN buttons. Every player needs to updat
 
 - **The ending**: the game could crash after the last Bowser, right before the final scene. The shadow of a player from Bowser's level was still in the game's list when the castle loaded (for [#65](https://github.com/RoxasYTB/sm64ds-coop/issues/65)).
 - **Yoshi eating an enemy that gives a coin** (a Fly Guy, a Piranha Plant): the other player's console could crash. It received a copy of that coin with no player to follow (for [#66](https://github.com/RoxasYTB/sm64ds-coop/issues/66) and [#68](https://github.com/RoxasYTB/sm64ds-coop/issues/68)).
+- **The credits with nds-bootstrap or a flashcard**: the game could run out of memory and stop in the middle of the credits, in the Hazy Maze Cave or Rainbow Ride scene (reported by Generic Bowser Fan on the beta). See below.
+
+## nds-bootstrap and flashcards
+
+nds-bootstrap (the program TWiLight Menu++ uses to start games) and some flashcards stay in the console's memory while you play. On a DS or a DS Lite, they use up to about 150 KB that the original game never touches. The mod used that space as a reserve when it was free, so it had less room on those setups.
+
+- When memory runs out while a level loads, the mod now gives back 80 KB of its own instead of stopping.
+- A big picture in the credits is no longer held in memory twice when there is no room for it.
+- All our tests now run with that memory taken, as on those consoles.
 
 ## What the other players see
 

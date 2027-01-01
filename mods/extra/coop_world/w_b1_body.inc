@@ -762,6 +762,7 @@ static void coop_b1_ended(daKpa_c *k, const u8 *d) {
                                        theirs there) */
     B1_ST(2);
 }
+static void coop_b1_hold(daKpa_c *k, daKpaTail_c *t, int aid);
 /* a snapshot of his decider's, before his behavior */
 static void coop_b1_follow(daKpa_c *k) {
     const u8 *d = s_b1.snap;
@@ -825,8 +826,13 @@ static void coop_b1_follow(daKpa_c *k) {
         s_b1.ep = d[11];
         return; /* (his defeat is for good) */
     }
-    if (k->m_hold_state != COOP_B1_HOLD_NONE || H != COOP_B1_HOLD_NONE)
-        return; /* (held, let go: the grab's events) */
+    if (k->m_hold_state != COOP_B1_HOLD_NONE || H != COOP_B1_HOLD_NONE) { /* (held, let go: the grab's events) */
+        if (H == COOP_B1_HOLD_HELD && k->m_hold_state == COOP_B1_HOLD_NONE && !s_b1.weHold && ++s_b1.mism > COOP_B1_MISM) {
+            s_b1.mism = 0; /* (taken before we came: his holder is his decider, #76) */
+            coop_b1_hold(k, coop_b1_tail(k), coop_world_owner(coop_world_wid(k)));
+        }
+        return;
+    }
     k->m_bounce_on_land = (u8)(d[15] >> 7); /* (his decider's: coop_b1_put) */
     if (S == COOP_B1_INTRO_WAIT || S == COOP_B1_INTRO) {
         s_b1.joinAsk = 1; /* (his fight seen from its start) */
@@ -1757,10 +1763,13 @@ static void coop_b1_event(dActor_c *a, const CoopWorldEv *e) {
     switch (e->arg[0]) {
     case COOP_B1_EV_GRAB:
         B1_ST(8);
-        if (s_b1.weHold || (s_b1.holder != COOP_AID_NONE && s_b1.holder != from))
+        if ((s_b1.weHold && !s_b1.relSent) || (s_b1.holder != COOP_AID_NONE && s_b1.holder != from && !s_b1.weHold))
             s_b1.pend = (u8)from; /* (one holds him: the owner's ruling says, coop_b1_frame) */
-        else
+        else {
+            s_b1.weHold = 0; /* (let go here, not given back yet: another's already, #76) */
+            s_b1.giveAt = 0;
             coop_b1_hold(k, t, from);
+        }
         break;
     case COOP_B1_EV_REL_NOW:
     case COOP_B1_EV_REL_AFTER: {
@@ -1923,8 +1932,10 @@ static void coop_b1_lost(daKpa_c *k, daKpaTail_c *t, int to) {
 static void coop_b1_tail_frame(daKpa_c *k, daKpaTail_c *t, int me) {
     CoopWid w = coop_world_wid(k);
     u8 o = coop_world_owner(w);
-    if (t->m_state == COOP_B1_TAIL_HOLD && t->m_held_player == g_players[0] && !s_b1.weHold) {
-        u8 p = (u8)me; /* our player took his tail (its act_free, our last frame): ours until he lands */
+    if (t->m_state == COOP_B1_TAIL_HOLD && t->m_held_player == g_players[0] && (!s_b1.weHold || s_b1.relSent)) {
+        u8 p = (u8)me; /* our player took his tail (its act_free, our last frame): ours until he lands. Again at once
+            too, our last throw of him not given back yet (relSent): untold, the others saw him lie there, #76 */
+        k->m_hold_step = 0; /* (let go of and taken again before his throw's end: his hold's start, as the others') */
         s_b1.weHold = 1;
         s_b1.relSent = 0;
         s_b1.giveAt = 0;
@@ -1974,9 +1985,12 @@ static void coop_b1_tail_frame(daKpa_c *k, daKpaTail_c *t, int me) {
         daPly_c *p = coop_world_player(s_b1.holder);
         if (p != 0 && t->m_held_player == p) { /* a puppet holds it: its owner's release only */
             s16 y = p->m_angle.y;
+            int v = k->m_swing_speed;
             t->m_hold_countdown = COOP_B1_HOLD_FRAMES;
             p->m_held_obj = t;
-            p->m_angle_y_speed = (s16)(y - s_b1.pupYaw); /* (his swing's tilt: held_update) */
+            v += ((s16)(y - s_b1.pupYaw) - v) >> 2; /* (his swing's tilt: held_update. Evened out: a frame with no record
+                of his turned him 0, the next one twice as far, his tilt up and down with it, #76) */
+            p->m_angle_y_speed = (s16)(v > COOP_B1_SWING ? COOP_B1_SWING : v < -COOP_B1_SWING ? -COOP_B1_SWING : v);
             s_b1.pupYaw = y;
         }
     }

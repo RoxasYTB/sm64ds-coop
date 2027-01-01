@@ -186,6 +186,7 @@ extern "C" u8 g_coop_boss_hold; /* daPly_c::start_talk refuses a boss's talk whi
 #define COOP_B1_HOLD_AFTER  3
 #define COOP_B1_TAIL_COOL   1
 #define COOP_B1_TAIL_HOLD   2
+#define COOP_B1_SWING       4096 /* (DEG(22.5): his holder's fastest turn in a frame) */
 #define COOP_B1_HOLD_FRAMES 150 /* (KPA_HOLD_FRAMES) */
 /* act_dead's steps */
 #define COOP_B1_DEAD_WAIT   2   /* waits for the player to come */

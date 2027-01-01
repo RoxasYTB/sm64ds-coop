@@ -4,8 +4,8 @@ Bug fixes for v1.4.0, and new HOST and JOIN buttons. Every player needs to updat
 
 | Your game | Its SHA-1 | Result SHA-1 |
 |---|---|---|
-| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `2e2e6bd169df6c0e9ec9ff1590197b3058b8bacc` |
-| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `f1075bf153bf7020039817f241bd1795d7c04dd7` |
+| Europe (En,Fr,De,Es,It) | `1367529f2cb23e76ef295cb1727333ae8f0a6cd7` | `08aa3b0a8229552dff1978e5057ac8e20dd6a999` |
+| USA (Rev 1) | `7bf8a92b259e303899851034d85c531ccdc532e2` | `6b1b477f530c59ba282b0a79cc97eeaecc192a8a` |
 
 ## Crashes
 

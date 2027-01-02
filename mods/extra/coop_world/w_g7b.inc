@@ -28,6 +28,10 @@
     - a stomp on a puppet's head is found here, with the base game's test,
       on the puppet's collider after the pass (coop_g7b_stomps): we bounce,
       and the victim's console plays its half (COOP_G7B_ACT_PSTOMP);
+    - two players running at each other, each within 30 degrees of straight at the other: both are
+      knocked back, with no damage, the opening's own knock_away (coop_g7b_bumps). The first console to
+      see it plays its half and sends the other's (COOP_G7B_ACT_PBUMP); one that saw it too is in its
+      knockback already, and takes nothing more;
     - two players on one pole: each console pushes its own (push_apart_climbing_players);
     - Yoshi's tongue: the base game's rule (only a Yoshi is swallowed), the
       eater's console decides, the eaten's plays it (coop_g7b_swallow, below);
@@ -50,7 +54,14 @@
 #define COOP_G7B_ACT_VERDICT 1 /* wid: an object our player met: what its reaction asked (arg[1] COOP_G7B_V*, 2-3 our angle, 4-5 / 6-7 our x / z from it) */
 #define COOP_G7B_ACT_PPOSE   2 /* wid: the aid our attack met: where we were (its PHIT comes next; arg[1] our m_attack_clashed, 2-3 angle, 4-7 x z from it) */
 #define COOP_G7B_ACT_PSTOMP  3 /* wid: the aid we bounced on: its half (squashed) */
+#define COOP_G7B_ACT_PBUMP   10 /* wid: the aid we ran head-on into: its half (arg[2..3] the angle from us to it) */
 /* (the verdict's bits, COOP_G7B_V*: coop_world.h) */
+/* two players running at each other (coop_g7b_bumps) */
+#define COOP_G7B_BUMP_ANGLE DEG(30)         /* each one's facing, from straight at the other: 30 degrees each side */
+#define COOP_G7B_BUMP_SPEED FX32_CONST(18)  /* each one's speed at least: a run, not a walk */
+#define COOP_G7B_BUMP_REACH 150             /* units between them: two bodies, and the frame they close in */
+#define COOP_G7B_BUMP_RISE  FX32_CONST(80)  /* their heights' difference at most */
+#define COOP_G7B_BUMP_SHOWN 20              /* frames one's sparks are not played again here (both consoles may find it) */
 
 #define COOP_G7B_OWN 6         /* our meetings held a frame (more: the core sends them at once) */
 #define COOP_G7B_KEPT 4        /* our verdicts sent, kept for a later answer that adds to one (coop_g7b_frame) */
@@ -94,6 +105,7 @@ extern daPly_c::MachineState st_grabbed;
 extern char g_debug_settings[];
 extern fBase_c *g_current_scene;
 extern char _ZN12dEnemyBase_c14kill_by_attackEP8dActor_cP10dBgCh_Actr[];
+u32 coop_truth_state(int slot); /* (coop_native/doors.inc) */
 int coop_eat_refused(daPly_c *o); /* (coop_native/caps.inc: issue #19) */
 }
 
@@ -115,6 +127,7 @@ static struct {
     u8 gaid, gttl;
     u8 ownN;
     u8 hold;                             /* our player hidden in a puppet's mouth: its timer as counted here (0: not) */
+    u8 bump;                             /* frames a head-on run's sparks are not played again here */
     u8 quiet;                            /* coop_player_fwd sends nothing (an ESCAPE played: hurt's spit) */
 } s_g7b;
 CoopG7bMouth g_coop_g7b_mouth[4];        /* (coop_world.h) by aid: a puppet held in a Yoshi's mouth */
@@ -371,6 +384,61 @@ static void coop_g7b_stomps(void) {
         coop_g7b_pressed(p, 0);
         coop_g7b_ev(COOP_G7B_ACT_PSTOMP, (u16)aid, &e);
         coop_world_send(&e);
+    }
+}
+/* ang is towards the other, to COOP_G7B_BUMP_ANGLE */
+static int coop_g7b_head_on(s16 face, s16 ang) {
+    return (u16)(face - ang + COOP_G7B_BUMP_ANGLE) <= 2 * COOP_G7B_BUMP_ANGLE;
+}
+static void coop_g7b_bump_fx(const daPly_c *a, const daPly_c *b) {
+    if (s_g7b.bump != 0)
+        return;
+    s_g7b.bump = COOP_G7B_BUMP_SHOWN;
+    coop_g7b_clash_fx(a, b);
+    Audio::play_bank0(NCS_SE_PT_WALL_HIT, a->m_cam_space_pos);
+}
+/* our player knocked back from the one at ang from it */
+static void coop_g7b_bumped_back(daPly_c *me, s16 ang) {
+    if (me->is_vulnerable())
+        me->knock_away((u8 *)&ang, 0, 0);
+}
+/* our player and a puppet running at each other, a run each and nothing in their hands (st_walk) */
+static void coop_g7b_bumps(void) {
+    daPly_c *me = g_players[0];
+    int k;
+    if (me == 0 || !me->is_state(st_walk) || me->m_is_airborne != 0 || me->m_horz_speed < COOP_G7B_BUMP_SPEED ||
+        !me->is_vulnerable())
+        return;
+    for (k = 1; k < 4; k++) {
+        daPly_c *p = g_players[k];
+        CoopWorldEv e;
+        FxVec3 a, b;
+        s16 ang;
+        int aid;
+        if (p == 0 || !coop_world_is_puppet(p) || (aid = coop_world_aid_of(p)) < 0)
+            continue;
+        if (p->m_horz_speed < COOP_G7B_BUMP_SPEED || p->m_is_airborne != 0 || p->m_area_id != me->m_area_id ||
+            (u32)(p->m_pos.y - me->m_pos.y + COOP_G7B_BUMP_RISE) > 2u * COOP_G7B_BUMP_RISE)
+            continue;
+        if (vec3_horz_dist(&me->m_pos, &p->m_pos) > FX32_CONST(COOP_G7B_BUMP_REACH))
+            continue;
+        ang = vec3_horz_angle(&me->m_pos, &p->m_pos);
+        if (!coop_g7b_head_on(me->m_angle.y, ang) || !coop_g7b_head_on(p->m_angle.y, (s16)(ang + 0x8000)))
+            continue;
+        if (p->m_invincible_timer != 0 || p->m_is_mega != 0 || p->m_is_vanish != 0 || coop_truth_state(k) != (u32)&st_walk)
+            continue;
+        a = me->m_pos;
+        b = p->m_pos;
+        a.y += FX32_CONST(50);
+        b.y += FX32_CONST(50);
+        if (me->detect_raycast_clsn(a, b, false))
+            continue; /* (a wall between them) */
+        coop_g7b_ev(COOP_G7B_ACT_PBUMP, (u16)aid, &e);
+        coop_w_put16(e.arg + 2, (u16)ang);
+        coop_world_send(&e);
+        coop_g7b_bump_fx(me, p);
+        coop_g7b_bumped_back(me, ang);
+        return;
     }
 }
 /* another's attack (its PHIT) on our player: the base game's own reaction,
@@ -671,6 +739,13 @@ static void coop_g7b_play(const CoopWorldEv *e) {
             coop_g7b_pressed(v, 0); /* (a third console: what shows) */
         break;
     }
+    case COOP_G7B_ACT_PBUMP:
+        if (v == 0)
+            break;
+        coop_g7b_bump_fx(v, by);
+        if (e->wid == me)
+            coop_g7b_bumped_back(v, (s16)(coop_w_get16(e->arg + 2) + 0x8000));
+        break;
     case COOP_G7B_ACT_PCLASH: {
         if (v == 0)
             break;
@@ -905,6 +980,9 @@ extern "C" void coop_g7b_frame(void) {
         s_g7b.gttl--;
     coop_g7b_tick(&g_coop_g7b_mouth[0].eat, sizeof(g_coop_g7b_mouth), 1);
     coop_g7b_stomps();
+    if (s_g7b.bump != 0)
+        s_g7b.bump--;
+    coop_g7b_bumps();
     { /* our player hidden in a puppet's mouth: its eater's mouth timer as the base game
          counts it, our mashes off it (st_in_yoshi_mouth_main): its truth's runs without them */
         daPly_c *me = g_players[0], *y;

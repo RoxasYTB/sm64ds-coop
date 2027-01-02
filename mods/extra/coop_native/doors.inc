@@ -235,6 +235,12 @@ extern "C" u32 coop_held_truth(int slot, FxVec3 *pos, u8 *step) {
     *step = v->f == t->f ? (u8)(v->step & 15) : 255;
     return t->st;
 }
+/* another player's state as its console last said (its copy here can be in another: a puppet's own runs
+   nothing that counts); 0: none */
+extern "C" u32 coop_truth_state(int slot) {
+    const CoopSyncMember *pm = coop_sync_member_of(slot);
+    return pm != 0 && coop_native_running() ? pm->rx.st : 0;
+}
 #pragma section ITCM begin /* (lab LAB_CACHE profile: I-cache misses per byte, fast_mod_build ITCM) */
 extern "C" int coop_sync_has_slot(int slot) {
     if ((u32)slot < COOP_MAX_PLAYERS) /* (coop_sync_member_of's own test) */
